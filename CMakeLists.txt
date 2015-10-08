@@ -74,6 +74,11 @@ option(ENABLE_DEC            "Enable Divide-Expand-Consolidate module"          
 option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             OFF)
 option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
 
+# Gen1Int interface, OpenRSP needs QcMatrix library
+if(ENABLE_GEN1INT OR ENABLE_OPENRSP)
+    set(ENABLE_QCMATRIX ON)
+endif()
+
 set(EXTERNAL_LIBS)
 
 include(ConfigVersion)

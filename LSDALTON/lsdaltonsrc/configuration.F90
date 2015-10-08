@@ -246,6 +246,14 @@ end subroutine config_free
 !> \date March 2010
 SUBROUTINE read_dalton_input(LUPRI,config)
 ! READ THE INPUT FOR THE INTEGRAL 
+#if defined(ENABLE_LS_QCMATRIX)
+use ls_qcmatrix_wrapper, only: ls_qcmatrix_init, &
+                               ls_qcmatrix_input
+#endif
+#if defined(ENABLE_LS_OPENRSP)
+use ls_openrsp_wrapper, only: ls_openrsp_init, &
+                              ls_openrsp_input
+#endif
 use IIDFTINT, only: II_DFTsetFunc,II_DFTaddFunc
 
 implicit none
@@ -823,6 +831,30 @@ DO
   ENDDO
 
    ENDIF
+
+#if defined(ENABLE_LS_QCMATRIX)
+   ! QcMatrix library
+   if (WORD=='**QCMATRIX') then
+       config%do_qcmatrix = .true.
+       ! initializes the QcMatrix interface
+       call ls_qcmatrix_init(config%ls_qcmat_cfg)
+       ! processes input
+       READWORD = .true.
+       call ls_qcmatrix_input(config%ls_qcmat_cfg, LUCMD, LUPRI, READWORD, WORD)
+   end if
+#endif
+
+#if defined(ENABLE_LS_OPENRSP)
+   ! OpenRSP library
+   if (WORD=='**OPENRSP') then
+       config%do_openrsp = .true.
+       ! initializes the OpenRSP interface
+       call ls_openrsp_init(config%ls_openrsp_cfg)
+       ! processes input
+       READWORD = .true.
+       call ls_openrsp_input(config%ls_openrsp_cfg, LUCMD, LUPRI, READWORD, WORD)
+   end if
+#endif
 
    IF (WORD == '*END OF INPUT') THEN
       DONE=.TRUE.
