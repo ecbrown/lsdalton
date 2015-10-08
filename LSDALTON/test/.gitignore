@@ -1,0 +1,4 @@
+*.out.diff
+*.out.filtered
+*.out.reference
+*.stdout
