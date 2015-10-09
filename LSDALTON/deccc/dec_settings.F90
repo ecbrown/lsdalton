@@ -849,16 +849,22 @@ contains
 
     end if
 
-
     ! Repeat atomic fragment calcs after fragment optimization if:
-    ! --------------------------------------------------------
+    ! ------------------------------------------------------------
     ! - First order properties are requested
-    ! - Debug calculations: Include full Molecule, simulate full molecule:
-    ! - MODIFY FOR NEW CORRECTION: A corection is requested in the target CC model (F12)
-    ! - The model used in fragment reduction is different from the target CC model.
-    if ( DECinfo%first_order .or. DECinfo%InclFullMolecule .or. DECinfo%simulate_full .or. &
-       & DECinfo%F12 .or. (DECinfo%ccmodel/=DECinfo%fragopt_red_model )) then
+    ! - Debug calculations: Include full Molecule, simulate full molecule
+    if (DECinfo%first_order .or. DECinfo%InclFullMolecule .or. DECinfo%simulate_full) then
        DECinfo%RepeatAF=.true.
+
+    ! - The model used in fragment reduction is different from the target CC model
+    else if (DECinfo%ccmodel/=DECinfo%fragopt_red_model) then
+       DECinfo%RepeatAF=.true.
+
+    ! - MODIFY FOR NEW CORRECTION: A corection is requested in the target CC model (F12)
+    !   and this correction is not considered in the fragment optimization
+    else if (DECinfo%F12 .and. (.not.DECinfo%F12fragopt)) then
+       DECinfo%RepeatAF=.true.
+
     else
        DECinfo%RepeatAF=.false.
     end if
