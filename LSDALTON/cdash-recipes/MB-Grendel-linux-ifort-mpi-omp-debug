@@ -4,7 +4,7 @@ SCRATCH_DIR=/tmp/tkjaer/LSDAltonIfortMPIdebug
 rm -rf $TMP_DIR 
 rm -rf $SCRATCH_DIR
 
-git clone --recursive git@gitlab.com:dalton/dalton.git $TMP_DIR
+git clone --recursive git@gitlab.com:dalton/lsdalton.git $TMP_DIR
 cd $TMP_DIR
 git log --pretty=format:"%an" --since=1.day > /home/tkjaer/NightlyTestingCdash/SINNERS
 
