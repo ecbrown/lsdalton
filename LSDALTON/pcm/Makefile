@@ -8,7 +8,9 @@ F90_OBJS = ls_pcm_config.o\
            ls_pcm_utils.o\
 	   ls_pcm_write.o\
 	   ls_pcm_integrals.o\
-	   ls_pcm_scf.o
+	   ls_pcm_scf.o \
+	   ls_pcm_linrsp.o \
+	   ls_pcm_precision.o
 
 #C_OBJS = memory.o
 

@@ -71,7 +71,7 @@ use molecular_hessian_mod, only: geohessian_set_default_config
 use xcfun_host,only: xcfun_host_init, USEXCFUN, XCFUNDFTREPORT
 use ls_util,only: capitalize_string
 #ifdef HAS_PCMSOLVER
-use ls_pcm_config, only: pcmtype, ls_pcm_init, ls_pcm_input
+use ls_pcm_config, only: pcmtype, ls_pcm_configure, ls_pcm_input
 #endif
 use LSparameters
 use iidftksmwork, only: dft_dogga_dometa
@@ -149,7 +149,7 @@ implicit none
   call LS_dynamics_init(config%dynamics)
 #ifdef HAS_PCMSOLVER
   ! Polarizable Continuum Model
-  call ls_pcm_init(config%pcm)
+  call ls_pcm_configure(config%pcm)
 #endif
   !Only for testing new sparse matrix library, should be removed afterwards!
   config%sparsetest = .false.
