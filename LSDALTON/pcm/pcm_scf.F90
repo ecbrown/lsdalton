@@ -1,16 +1,16 @@
 !> @file
 !> LSDALTON-side interface routines for the Polarizable Continuum Model
-module ls_pcm_scf
+module pcm_scf
 
 use iso_c_binding
 use typedeftype, only: lssetting
-use ls_pcm_config, only: pcmtype, PCM, pcm_global, context_
-use ls_pcm_precision
+use pcm_config, only: pcmtype, PCM, pcm_global, context_
+use pcm_precision
 use pcmsolver
 
 implicit none
 
-public ls_pcm_scf_driver
+public pcm_scf_driver
 public get_pcm_energy
 
 private
@@ -31,7 +31,7 @@ contains
 !> This subroutine retrieves the uncontracted potentials at cavity points
 !> \latexonly $V_{\mu\nu}^I$ \endlatexonly and contracts them with the
 !> apparent surface charge specified by the charge_name variable.
-subroutine ls_pcm_scf_driver(density_matrix, fock_matrix, pol_ene)
+subroutine pcm_scf_driver(density_matrix, fock_matrix, pol_ene)
 
    use integralinterfacemod, only: II_get_ep_ab
    use matrix_module
@@ -78,7 +78,7 @@ subroutine ls_pcm_scf_driver(density_matrix, fock_matrix, pol_ene)
 
    scf_iteration_counter = scf_iteration_counter + 1
 
-end subroutine ls_pcm_scf_driver
+end subroutine pcm_scf_driver
 
 !> \brief handle to the PCM polarization energy
 !> \author R. Di Remigio
@@ -104,9 +104,9 @@ end function get_pcm_energy
 !>      nuclear and electronic parts;
 subroutine compute_mep_asc(density_matrix)
 
-   use ls_pcm_integrals, only: get_nuclear_mep, get_electronic_mep, get_mep
-   use ls_pcm_config, only: pcm_config
-   use ls_pcm_write, only: ls_pcm_write_file, ls_pcm_write_file_separate
+   use pcm_integrals, only: get_nuclear_mep, get_electronic_mep, get_mep
+   use pcm_config, only: pcm_cfg
+   use pcm_write, only: pcm_write_file, pcm_write_file_separate
    use matrix_module
    use lstiming, only: lstimer
 
@@ -132,7 +132,7 @@ subroutine compute_mep_asc(density_matrix)
    ! The totally symmetric irrep
    irrep = 0
 
-   SeparateMEPandASC: if (.not.(pcm_config%separate)) then
+   SeparateMEPandASC: if (.not.(pcm_cfg%separate)) then
       potName = 'TotMEP'//char(0)
       chgName = 'TotASC'//char(0)
       write(pcm_global%global_print_unit, *) ' * Start calculation of MEP'
@@ -155,7 +155,7 @@ subroutine compute_mep_asc(density_matrix)
       write(pcm_global%global_print_unit, *) ' * Done calculation of ASC'
 
       ! Print some information
-      PrintoutTotal: if (pcm_config%print_level > 5) then
+      PrintoutTotal: if (pcm_cfg%print_level > 5) then
          write(pcm_global%global_print_unit, '(20X, A, 6X, I6)') "MEP and ASC at iteration", scf_iteration_counter
          write(pcm_global%global_print_unit, '(A, T27, A, T62, A)') "Finite element #", "Total MEP", "Total ASC"
          tot_chg = 0.0_dp
@@ -167,7 +167,7 @@ subroutine compute_mep_asc(density_matrix)
       end if PrintoutTotal
 
       ! Write to file MEP and ASC
-      call ls_pcm_write_file(int(pcm_global%nr_points, kind=regint_k), mep, asc)
+      call pcm_write_file(int(pcm_global%nr_points, kind=regint_k), mep, asc)
    else SeparateMEPandASC
       ! Allocation
       allocate(nuc_pot(pcm_global%nr_points))
@@ -213,7 +213,7 @@ subroutine compute_mep_asc(density_matrix)
       write(pcm_global%global_print_unit, *) ' * Done calculation of electronic ASC'
 
       ! Print some information
-      PrintoutSeparate: if (pcm_config%print_level > 5) then
+      PrintoutSeparate: if (pcm_cfg%print_level > 5) then
          write(pcm_global%global_print_unit, '(60X, A, 6X, I6)') "MEP and ASC at iteration", scf_iteration_counter
          write(pcm_global%global_print_unit, '(A, T27, A, T62, A, T97, A, T132, A)') "Finite element #", &
          "Nuclear MEP", "Nuclear ASC", "Electronic MEP", "Electronic ASC"
@@ -240,7 +240,7 @@ subroutine compute_mep_asc(density_matrix)
       call pcmsolver_set_surface_function(context_, pcm_global%nr_points, asc, chgName)
 
       ! Write to file MEP and ASC
-      call ls_pcm_write_file_separate(int(pcm_global%nr_points, kind=regint_k), nuc_pot, nuc_pol_chg, ele_pot, ele_pol_chg)
+      call pcm_write_file_separate(int(pcm_global%nr_points, kind=regint_k), nuc_pot, nuc_pol_chg, ele_pot, ele_pol_chg)
 
       deallocate(nuc_pot)
       deallocate(nuc_pol_chg)

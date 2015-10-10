@@ -415,8 +415,8 @@ if(ENABLE_ICHOR)
 endif(ENABLE_ICHOR)
 
 if(ENABLE_PCMSOLVER)
-    add_lsdalton_runtest(ls_pcm/energy "linsca;runtest;lspcm;pcm")
-    add_lsdalton_runtest(ls_pcm/response "linsca;runtest;lspcm;pcm;lsresponse")
+    add_lsdalton_runtest(pcm/energy "linsca;runtest;pcm")
+    add_lsdalton_runtest(pcm/response "linsca;runtest;pcm;lsresponse")
 endif()
 
 if(DEVELOPMENT_CODE AND NOT ENABLE_RELEASE)

@@ -105,8 +105,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 #endif
   use optimlocMOD, only: optimloc
 #ifdef HAS_PCMSOLVER
-  use ls_pcm_utils, only: init_molecule
-  use ls_pcm_config, only: ls_pcm_initialize, ls_pcm_finalize
+  use pcm_utils, only: init_molecule
+  use pcm_config, only: pcm_initialize, pcm_finalize
 #endif
   implicit none
   logical, intent(in) :: OnMaster
@@ -151,11 +151,11 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         ! Polarizable continuum model calculation
         !
         if (config%pcm%do_pcm) then
-           ! Set molecule object in ls_pcm_utils
+           ! Set molecule object in pcm_utils
            call init_molecule(ls%input%Molecule)
            ! Now initialize PCM
            call lstimer('START ', ts_pcm, te_pcm, lupri)
-           call ls_pcm_initialize(ls%setting, lupri, luerr)
+           call pcm_initialize(ls%setting, lupri, luerr)
            write (lupri,*) 'PCMSolver interface correctly initialized'
            call lstimer('PCMSolver_init', ts_pcm, te_pcm, lupri)
         end if
@@ -776,7 +776,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 #ifdef HAS_PCMSOLVER
   if (config%pcm%do_pcm) then
      ! Now finalize PCM
-     call ls_pcm_finalize
+     call pcm_finalize
      write (lupri,*) 'PCMSolver interface correctly finalized'
   end if
 #endif

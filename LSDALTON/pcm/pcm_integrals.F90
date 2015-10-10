@@ -1,10 +1,10 @@
 !> @file
 !> thin wrappers for integral evaluation routines needed fo PCM
-module ls_pcm_integrals
+module pcm_integrals
 
 use typedeftype, only: lssetting
 use lstiming
-use ls_pcm_precision
+use pcm_precision
 
 implicit none
 
@@ -52,7 +52,7 @@ end subroutine get_mep
 subroutine get_nuclear_mep(nr_points, centers, mep)
 
    use molecule_typetype, only: moleculeinfo, atomitem
-   use ls_pcm_utils, only: get_molecule
+   use pcm_utils, only: get_molecule
 
    integer(kind=regint_k), intent(in)  :: nr_points
    real(kind=dp), intent(in)  :: centers(3, nr_points)
@@ -125,4 +125,4 @@ subroutine get_electronic_mep(nr_points, centers, mep, density_matrix, setting, 
 
 end subroutine get_electronic_mep
 
-end module ls_pcm_integrals
+end module pcm_integrals

@@ -1,10 +1,10 @@
 !> @file
 !> Some utilities for the PCM interface LSDALTON-side
-module ls_pcm_utils
+module pcm_utils
 
 use iso_c_binding
 use molecule_typetype, only: moleculeinfo
-use ls_pcm_precision
+use pcm_precision
 
 implicit none
 
@@ -152,4 +152,4 @@ pure function C_to_Fortran_string(f_string) result(c_string)
 
 end function C_to_Fortran_string
 
-end module ls_pcm_utils
+end module pcm_utils

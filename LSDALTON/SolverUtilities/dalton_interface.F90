@@ -1787,8 +1787,8 @@ CONTAINS
    ! evaluator learns how to handle arbitrary-type arrays.
    ! ===================================================================
 #ifdef HAS_PCMSOLVER
-   use ls_pcm_config
-   use ls_pcm_scf, only: ls_pcm_scf_driver
+   use pcm_config
+   use pcm_scf, only: pcm_scf_driver
 #endif
       IMPLICIT NONE
       integer, INTENT(IN)         :: ndmat, lupri,luerr
@@ -1922,7 +1922,7 @@ CONTAINS
          enddo
       ENDIF
 #ifdef HAS_PCMSOLVER
-      if (pcm_config%do_pcm) then
+      if (pcm_cfg%do_pcm) then
          write(lupri, *) ' * Start calculation of PCM contributions to Fock matrix'
          call lstimer('START ', ts_pcm, te_pcm, lupri)
          ! ndmat is 1
@@ -1930,7 +1930,7 @@ CONTAINS
          do idmat = 1, ndmat
             call mat_init(fockPCM(idmat), nbast, nbast)
             call mat_zero(fockPCM(idmat))
-            call ls_pcm_scf_driver(D(idmat), fockPCM(idmat), Epol)
+            call pcm_scf_driver(D(idmat), fockPCM(idmat), Epol)
             ! Update energy
             Etotal(idmat) = Etotal(idmat) + Epol
             ! Update Fock matrix
@@ -2060,8 +2060,8 @@ CONTAINS
      SUBROUTINE di_GET_GbDs_and_XC_linrsp_Array(GbDs,Gxc,lupri,luerr,&
                         & Bmat,nBmat,nbast,Dmat,do_dft,setting)
 #ifdef HAS_PCMSOLVER
-   use ls_pcm_config
-   use ls_pcm_linrsp, only: ls_pcm_OITasc_mep 
+   use pcm_config
+   use pcm_linrsp, only: pcm_OITasc_mep 
 #endif
         IMPLICIT NONE
         INTEGER, intent(in)           :: lupri,luerr,nBmat,nbast
@@ -2111,12 +2111,12 @@ CONTAINS
 #ifdef HAS_PCMSOLVER
         write(lupri, *) ' * Start calculation of PCM contributions to Linear Response'
         call lstimer('START ', ts_pcm, te_pcm, lupri)
-        if (pcm_config%do_pcm) then
+        if (pcm_cfg%do_pcm) then
            ! Add extra PCM contribution to G
            do iBmat = 1, nBmat
               call mat_init(Gpcm(iBmat), nbast, nbast)
               call mat_zero(Gpcm(iBmat))
-              call ls_pcm_OITasc_mep(Gpcm(iBmat), Bmat(iBmat))
+              call pcm_OITasc_mep(Gpcm(iBmat), Bmat(iBmat))
               call mat_daxpy(-1e0_realk, Gpcm(iBmat), GbDs(iBmat))
               call mat_free(Gpcm(iBmat))
            end do

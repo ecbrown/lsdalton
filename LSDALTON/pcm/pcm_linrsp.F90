@@ -1,16 +1,16 @@
 !> @file
 !> LSDALTON-side interface routines for the Polarizable Continuum Model
-module ls_pcm_linrsp
+module pcm_linrsp
 
 use iso_c_binding
 use typedeftype, only: lssetting
-use ls_pcm_config, only: pcmtype, PCM, pcm_global, context_
-use ls_pcm_precision
+use pcm_config, only: pcmtype, PCM, pcm_global, context_
+use pcm_precision
 use pcmsolver
 
 implicit none
 
-public ls_pcm_OITasc_mep
+public pcm_OITasc_mep
 
 private
 
@@ -33,10 +33,10 @@ contains
 !> the OIT-ASC with the unperturbed MEP.
 !> For the explicit contribution, we might want to use
 !> a nonequilibrium formulation.
-subroutine ls_pcm_OITasc_mep(Gpcm, Bmat)
+subroutine pcm_OITasc_mep(Gpcm, Bmat)
 
-   use ls_pcm_integrals, only: get_electronic_mep
-   use ls_pcm_config, only: pcm_config
+   use pcm_integrals, only: get_electronic_mep
+   use pcm_config, only: pcm_cfg
    use integralinterfacemod, only: II_get_ep_ab
    use matrix_module
    use lstiming, only: lstimer
@@ -95,6 +95,6 @@ subroutine ls_pcm_OITasc_mep(Gpcm, Bmat)
    deallocate(mep)
    deallocate(asc)
 
-end subroutine ls_pcm_OITasc_mep
+end subroutine pcm_OITasc_mep
 
 end module

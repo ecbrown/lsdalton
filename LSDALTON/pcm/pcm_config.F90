@@ -1,10 +1,10 @@
 !> @file
 !> configure PCM input LSDALTON-side
-module ls_pcm_config
+module pcm_config
 
 use, intrinsic :: iso_c_binding
 use typedeftype, only: lssetting
-use ls_pcm_precision
+use pcm_precision
 use pcmsolver
 
 implicit none
@@ -16,10 +16,10 @@ logical :: is_initialized = .false.
 
 public pcmtype
 public PCM
-public ls_pcm_configure
-public ls_pcm_initialize
-public ls_pcm_finalize
-public ls_pcm_input
+public pcm_configure
+public pcm_initialize
+public pcm_finalize
+public pcm_input
 public host_input
 
 type pcmtype
@@ -38,7 +38,7 @@ type PCM
      real(c_double), allocatable :: tess_cent(:)
 end type PCM
 
-type(pcmtype), public    :: pcm_config
+type(pcmtype), public    :: pcm_cfg
 type(PCM),     public    :: pcm_global
 type(c_ptr),   public    :: context_
 integer(kind=regint_k)   :: global_print_unit = -1
@@ -72,7 +72,7 @@ contains
 !> \author R. Di Remigio
 !> \date 2015
 !> \param pcm_input PCM input section
-subroutine ls_pcm_configure(pcm_input)
+subroutine pcm_configure(pcm_input)
 
   type(pcmtype), intent(inout) :: pcm_input
 
@@ -82,9 +82,9 @@ subroutine ls_pcm_configure(pcm_input)
   pcm_input%separate = .false.
   ! Print level is set to 0 by default
   pcm_input%print_level = 0
-  pcm_config = pcm_input
+  pcm_cfg = pcm_input
 
-end subroutine ls_pcm_configure
+end subroutine pcm_configure
 
 !> \brief initializes interface to PCM
 !> \author R. Di Remigio
@@ -92,10 +92,10 @@ end subroutine ls_pcm_configure
 !> \param setting integral settings
 !> \param print_unit global print unit
 !> \param err_unit global error unit
-subroutine ls_pcm_initialize(setting, print_unit, err_unit)
+subroutine pcm_initialize(setting, print_unit, err_unit)
 
   use lstiming, only: lstimer
-  use ls_pcm_utils, only: collect_nctot, collect_atoms, collect_symmetry_info
+  use pcm_utils, only: collect_nctot, collect_atoms, collect_symmetry_info
 
   type(lssetting), intent(in)  :: setting
   integer(kind=regint_k) :: print_unit, err_unit
@@ -118,7 +118,7 @@ subroutine ls_pcm_initialize(setting, print_unit, err_unit)
   centers = 0.0_c_double
   call collect_atoms(charges, centers)
   call collect_symmetry_info(symmetry_info)
-  if (pcm_config%host_provides_input) then
+  if (pcm_cfg%host_provides_input) then
       context_ = pcmsolver_new(PCMSOLVER_READER_HOST, nr_nuclei, charges, centers, symmetry_info)
   else
       context_ = pcmsolver_new(PCMSOLVER_READER_OWN, nr_nuclei, charges, centers, symmetry_info)
@@ -147,14 +147,14 @@ subroutine ls_pcm_initialize(setting, print_unit, err_unit)
 
   call pcmsolver_print(context_)
 
-end subroutine ls_pcm_initialize
+end subroutine pcm_initialize
 
 !> \brief finalizes interface to PCM-SCF
 !> \author R. Di Remigio
 !> \date 2015
 !>
 !> This subroutine finalizes various global objects
-subroutine ls_pcm_finalize()
+subroutine pcm_finalize()
 
    use pcmsolver, only: pcmsolver_delete
 
@@ -168,21 +168,21 @@ subroutine ls_pcm_finalize()
 
    is_initialized = .false.
 
-end subroutine ls_pcm_finalize
+end subroutine pcm_finalize
 
 !> \brief processes PCM input section to its default values
 !> \author R. Di Remigio
 !> \date 2014
-!> \param pcm_input PCM input section
+!> \param pcm_inp PCM input section
 !> \param readword
 !> \param keyword
 !> \param lucmd
 !> \param lupri
-subroutine ls_pcm_input(pcm_input, readword, keyword, lucmd, lupri)
+subroutine pcm_input(pcm_inp, readword, keyword, lucmd, lupri)
 
    use lstiming
    use ls_util, only: lsheader
-   type(pcmtype)           :: pcm_input
+   type(pcmtype)           :: pcm_inp
    integer(kind=regint_k)                 :: lucmd, lupri
    integer(kind=regint_k)                 :: NError, NWarning
    integer(kind=regint_k), dimension(1:2) :: KWordInd
@@ -194,7 +194,7 @@ subroutine ls_pcm_input(pcm_input, readword, keyword, lucmd, lupri)
    logical, intent(inout)   :: readword
    integer(kind=regint_k)                  :: filestatus
 
-   pcm_input%host_provides_input = .false.
+   pcm_inp%host_provides_input = .false.
    call lsheader(lupri, &
    'Input processing for the Polarizable Continuum Model module')
    nerror          = 0
@@ -215,10 +215,10 @@ subroutine ls_pcm_input(pcm_input, readword, keyword, lucmd, lupri)
           Select Case (Keyword(1:7))
             ! Use separate or total potential and charges
             case('.SEPARA')
-              pcm_input%separate = .true.
+              pcm_inp%separate = .true.
             ! Print level
             case('.PRINT ')
-              read(lucmd,*) pcm_input%print_level
+              read(lucmd,*) pcm_inp%print_level
             case default
               Write(lupri,'(/,3A,/)') ' Keyword "',Keyword, &
                 '" is not yet implemented in PCM_Input_Proc.'
@@ -230,10 +230,10 @@ subroutine ls_pcm_input(pcm_input, readword, keyword, lucmd, lupri)
         End If
       Endif
    enddo ReadKeywords
-   pcm_config = pcm_input
-   call report_after_pcm_input(lupri, pcm_input)
+   pcm_cfg = pcm_inp
+   call report_after_pcm_input(lupri, pcm_inp)
 
-end subroutine ls_pcm_input
+end subroutine pcm_input
 
 !> \brief print relevant setting of both LSDALTON and PCMSolver
 !> \author R. Di Remigio
@@ -243,7 +243,7 @@ end subroutine ls_pcm_input
 subroutine report_after_pcm_input(print_unit, pcm_cfg)
 
    use pcmsolver, only: pcmsolver_print
-   use ls_pcm_write, only: init_host_writer
+   use pcm_write, only: init_host_writer
    integer(kind=regint_k), optional, intent(in) :: print_unit
    type(pcmtype), intent(in)     :: pcm_cfg
 
@@ -337,4 +337,4 @@ subroutine host_input(cavity, solver, green) bind(c, name='host_input')
 
 end subroutine host_input
 
-end module ls_pcm_config
+end module pcm_config

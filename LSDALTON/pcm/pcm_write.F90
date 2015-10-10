@@ -1,15 +1,15 @@
 !> @file
 !> write functionality for PCM
-module ls_pcm_write
+module pcm_write
 
-use ls_pcm_precision
+use pcm_precision
 
 implicit none
 
 public init_host_writer
 public host_writer
-public ls_pcm_write_file
-public ls_pcm_write_file_separate
+public pcm_write_file
+public pcm_write_file_separate
 
 private
 
@@ -47,7 +47,7 @@ end subroutine init_host_writer
 subroutine host_writer(message) bind(c, name='host_writer')
 
     use, intrinsic :: iso_c_binding, only: c_char
-    use ls_pcm_utils, only: C_to_Fortran_string
+    use pcm_utils, only: C_to_Fortran_string
 
     character(kind=c_char) :: message(*)
 
@@ -66,7 +66,7 @@ end subroutine host_writer
 !> \param nr_points number of cavity points
 !> \param potentials converged potential at cavity points
 !> \param charges converged charge at cavity points
-subroutine ls_pcm_write_file(nr_points, potentials, charges)
+subroutine pcm_write_file(nr_points, potentials, charges)
 
 ! Passed variables
    integer(kind=regint_k), intent(in) :: nr_points
@@ -105,7 +105,7 @@ subroutine ls_pcm_write_file(nr_points, potentials, charges)
    end do
    write(pcm_file_unit, '(A, F20.12)') 'Sum of apparent surface charges ', tot_chg
 
-end subroutine ls_pcm_write_file
+end subroutine pcm_write_file
 
 !> \brief print converged charges and potentials to file, separate case
 !> \author R. Di Remigio
@@ -115,7 +115,7 @@ end subroutine ls_pcm_write_file
 !> \param nuc_chg nuclear charge at cavity points
 !> \param ele_pot converged electronic potential at cavity points
 !> \param ele_chg converged electronic charge at cavity points
-subroutine ls_pcm_write_file_separate(nr_points, nuc_pot, nuc_chg, ele_pot, ele_chg)
+subroutine pcm_write_file_separate(nr_points, nuc_pot, nuc_chg, ele_pot, ele_chg)
 
 ! Passed variables
    integer(kind=regint_k), intent(in) :: nr_points
@@ -158,6 +158,6 @@ subroutine ls_pcm_write_file_separate(nr_points, nuc_pot, nuc_chg, ele_pot, ele_
    write(pcm_file_unit, '(A, F20.12)') 'Sum of electronic apparent charges ', tot_ele_chg
    write(pcm_file_unit, '(A, F20.12)') 'Sum of apparent surface charges ', tot_nuc_chg + tot_ele_chg
 
-end subroutine ls_pcm_write_file_separate
+end subroutine pcm_write_file_separate
 
 end module

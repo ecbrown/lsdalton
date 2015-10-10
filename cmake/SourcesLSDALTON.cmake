@@ -269,13 +269,13 @@ set(GEOOPT_SOURCES
     LSDALTON/geomopt/dqdx.cpp
     )
 set(LSDALTON_PCM_SOURCES
-    LSDALTON/pcm/ls_pcm_config.F90
-    LSDALTON/pcm/ls_pcm_utils.F90
-    LSDALTON/pcm/ls_pcm_write.F90
-    LSDALTON/pcm/ls_pcm_integrals.F90
-    LSDALTON/pcm/ls_pcm_scf.F90
-    LSDALTON/pcm/ls_pcm_linrsp.F90
-    LSDALTON/pcm/ls_pcm_precision.F90
+    LSDALTON/pcm/pcm_config.F90
+    LSDALTON/pcm/pcm_utils.F90
+    LSDALTON/pcm/pcm_write.F90
+    LSDALTON/pcm/pcm_integrals.F90
+    LSDALTON/pcm/pcm_scf.F90
+    LSDALTON/pcm/pcm_linrsp.F90
+    LSDALTON/pcm/pcm_precision.F90
     )
 set(LINEARS_SOURCES
     LSDALTON/linears/configurationType.F90
