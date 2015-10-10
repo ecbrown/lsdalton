@@ -65,7 +65,7 @@ option(ENABLE_RSP            "Enable Response code in LSDALTON"                 
 option(ENABLE_QMMM_CUDA      "Enable QMMM CUDA library"                         OFF) # radovan: untested
 option(ENABLE_CHEMSHELL      "Compile for ChemShell"                            OFF)
 option(ENABLE_QCMATRIX       "Enable QcMatrix library"                          OFF)
-option(ENABLE_TDRSP          "Enable TDRSP library (need QcMatrix library)"     OFF)
+option(ENABLE_OPENRSP        "Enable OpenRSP library (need QcMatrix library)"   OFF)
 option(ENABLE_BUILTIN_BLAS   "Enable builtin BLAS implementation (slow)"        OFF)
 option(ENABLE_AUTO_BLAS      "Enable CMake to autodetect BLAS"                  ON)
 option(ENABLE_BUILTIN_LAPACK "Enable builtin LAPACK implementation (slow)"      OFF)

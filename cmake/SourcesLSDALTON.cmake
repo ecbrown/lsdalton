@@ -671,6 +671,7 @@ if(ENABLE_QCMATRIX)
     set(LSUTIL_MATRIXU_SOURCES
         ${LSUTIL_MATRIXU_SOURCES}
         LSDALTON/qcmatrix/qcmatrix_backend.F90
+        LSDALTON/lsutil/matp-operations-essential.F90
         )
 endif()
 # collect all free fortran sources

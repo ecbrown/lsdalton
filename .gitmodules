@@ -22,3 +22,6 @@
 [submodule "external/qcmatrix"]
 	path = external/qcmatrix
 	url = https://gitlab.com/bingao/qcmatrix.git
+[submodule "external/openrsp"]
+	path = external/openrsp
+	url = https://gitlab.com/openrsp/openrsp.git
