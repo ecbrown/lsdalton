@@ -1,5 +1,5 @@
-!> @file 
-!> Contains main SCF driver, some module wrappers and miscellaneous 
+!> @file
+!> Contains main SCF driver, some module wrappers and miscellaneous
 
 
 !> \brief new lsdalton routine to have a nicer stop for the slaves and not to
@@ -12,14 +12,14 @@ SUBROUTINE LSDALTON
   logical     :: OnMaster,meminfo_slaves
   integer     :: lupri, luerr
   real(realk) :: t1,t2
-  
+
   !Set the default values
   OnMaster       = .TRUE.
   meminfo_slaves = .FALSE.
   luerr          = 0
   lupri          = 0
 
-  ! setup the calculation 
+  ! setup the calculation
   call lsinit_all(OnMaster,lupri,luerr,t1,t2)
 
   if(OnMaster)then
@@ -63,10 +63,10 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   ! Debug and Testing
   use dal_interface, only: di_debug_general, di_debug_general2
   use extra_output, only: print_orbital_info2
-  ! Profile 
+  ! Profile
   use profile_int, only: di_profile_lsint
-  ! DEC 
-  use DEC_typedef_module, only: DECinfo  
+  ! DEC
+  use DEC_typedef_module, only: DECinfo
   ! PROPERTIES SECTION
 #ifdef VAR_RSP
   use lsdalton_rsp_mod, only: lsdalton_response, get_excitation_energy
@@ -113,8 +113,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
                                 ls_openrsp_finalize
 #endif
 #ifdef HAS_PCMSOLVER
-  use ls_pcm_utils, only: init_molecule
-  use ls_pcm_scf, only: ls_pcm_scf_initialize, ls_pcm_scf_finalize
+  use pcm_utils, only: init_molecule
+  use pcm_config, only: pcm_initialize, pcm_finalize
 #endif
   implicit none
   logical, intent(in) :: OnMaster
@@ -142,6 +142,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   type(matrix) :: tempm1,tempm2
 
   type(LowAccuracyStartType)  :: LAStype
+  real(realk) :: ts_pcm, te_pcm
 
 #if VAR_LSDEBUG
   print *,       "THIS IS A DEBUG BUILD"
@@ -158,13 +159,15 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         ! Polarizable continuum model calculation
         !
         if (config%pcm%do_pcm) then
-           ! Set molecule object in ls_pcm_utils
+           ! Set molecule object in pcm_utils
            call init_molecule(ls%input%Molecule)
            ! Now initialize PCM
-           call ls_pcm_scf_initialize(ls%setting, lupri, luerr)
+           call lstimer('START ', ts_pcm, te_pcm, lupri)
+           call pcm_initialize(ls%setting, lupri, luerr)
            write (lupri,*) 'PCMSolver interface correctly initialized'
+           call lstimer('PCMSolver_init', ts_pcm, te_pcm, lupri)
         end if
-#endif        
+#endif
   ! Timing of individual steps
   CALL LSTIMER('START ',TIMSTR,TIMEND,lupri)
   IF(config%integral%debugIchor)THEN
@@ -172,10 +175,10 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         call II_unittest_Ichor(LUPRI,LUERR,LS%SETTING,&
              & config%integral%debugIchorOption,config%integral%debugIchorLink)
      ELSE
-        call II_unittest_Ichor2Center(LUPRI,LUERR,LS%SETTING)       
+        call II_unittest_Ichor2Center(LUPRI,LUERR,LS%SETTING)
      ENDIF
      !the return statement leads to memory leaks but I do not care about this
-     !for now atleast     
+     !for now atleast
      RETURN
   ENDIF
   IF(config%papitest)THEN
@@ -183,8 +186,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
      call papi_example(LUPRI)
 #endif
   ENDIF
-  IF (config%integral%debugUncontAObatch) THEN 
-     call II_test_uncontAObatch(lupri,luerr,ls%setting) 
+  IF (config%integral%debugUncontAObatch) THEN
+     call II_test_uncontAObatch(lupri,luerr,ls%setting)
      CALL LSTIMER('II_test_uncontAObatch',TIMSTR,TIMEND,lupri)
   ENDIF
 
@@ -196,7 +199,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
   ! Skip Hartree Fock part? Done when a HF calculation has already been carried out and we want to:
   ! (i)   localize orbitals
-  ! (ii)  carry out DEC calculation 
+  ! (ii)  carry out DEC calculation
   ! (iii) Construct PLT file
   if(config%davidOrbLoc%OnlyLocalize .or. (DECinfo%doDEC .and. DECinfo%HFrestart) &
        & .or. config%doplt) then
@@ -216,7 +219,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
      write(lupri,*)
      HFdone=.false.
 
-  else 
+  else
      HFdone=.true.
 
 #ifndef VAR_MPI
@@ -224,30 +227,30 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         !we basicly use the MPICOPY_SETTING routine to place the setting structure
         !in the MPI buffers, deallocate ls%setting and reallocate it again using
         !the MPI buffers - we thereby test some of the functionality of the MPI
-        !system. 
+        !system.
         !This Test would (at this moment) break PARI and other testcases because
         !ls%setting%Molecule(1) will nolonger point to ls%input%molecule
-        !instead the info in ls%input%molecule will be copied to 
+        !instead the info in ls%input%molecule will be copied to
         !ls%setting%Molecule(1),ls%setting%Molecule(2),ls%setting%Molecule(3),...
         !so when you assume a pointer behaviour this test would make the calc crash
-        !with something like  
+        !with something like
         !Reason: Error in Molecule_free - memory previously released
         call TestMPIcopySetting(ls%SETTING)
         CALL LSTIMER('TestMPIcopySetting',TIMSTR,TIMEND,lupri)
      ENDIF
-#endif     
+#endif
      call II_precalc_ScreenMat(LUPRI,LUERR,ls%SETTING)
      CALL LSTIMER('II_precalc_ScreenMat',TIMSTR,TIMEND,lupri)
 
 #ifndef VAR_MPI
      IF(config%doTestMPIcopy)THEN
         !we basicly use the MPICOPY_SCREEN routine to place the screen structure
-        !in the MPI buffers, deallocate screen in screen_mod and reallocate it 
-        !again using the MPI buffers - we thereby test some of the 
-        !functionality of the MPI system. 
+        !in the MPI buffers, deallocate screen in screen_mod and reallocate it
+        !again using the MPI buffers - we thereby test some of the
+        !functionality of the MPI system.
         call TestMPIcopyScreen
      ENDIF
-#endif     
+#endif
 
      CALL Print_Memory_info(lupri,'after II_precalc_ScreesMat')
 
@@ -270,12 +273,12 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
           lsint_fock_data%luerr = luerr
 
           call get_initial_dens(H1,S,D,ls,config)
-          config%decomp%S => S 
+          config%decomp%S => S
           do_decomp = .TRUE.
 !(config%opt%cfg_density_method == config%opt%cfg_f2d_direct_dens .or. &
 !               & config%opt%cfg_density_method == config%opt%cfg_f2d_arh .or. &
 !               & config%decomp%cfg_check_converged_solution .or. &
-!               & config%decomp%cfg_rsp_nexcit > 0) 
+!               & config%decomp%cfg_rsp_nexcit > 0)
 
           if (do_decomp) then
              call decomp_init(nbast,config%decomp)
@@ -318,14 +321,14 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
         CALL Print_Memory_info(lupri,'after II_get_overlap')
 
-        IF (config%integral%debugLSlib) THEN 
+        IF (config%integral%debugLSlib) THEN
            print*,'Lslib_debug'
            call Lslib_debug(lupri,luerr,ls%setting,nbast)
         ENDIF
-        IF (config%integral%debugGGem) THEN 
-           call mem_alloc(GGem,nbast,nbast,nbast,nbast,1) 
-           call II_get_GaussianGeminalFourCenter(lupri,luerr,ls%setting,GGem,nbast,.true.) 
-           call mem_dealloc(GGem) 
+        IF (config%integral%debugGGem) THEN
+           call mem_alloc(GGem,nbast,nbast,nbast,nbast,1)
+           call II_get_GaussianGeminalFourCenter(lupri,luerr,ls%setting,GGem,nbast,.true.)
+           call mem_dealloc(GGem)
         ENDIF
 
         IF (config%doTestHodi) THEN
@@ -377,7 +380,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         do_decomp =.TRUE.!(config%opt%cfg_density_method == config%opt%cfg_f2d_direct_dens .or. &
 !             & config%opt%cfg_density_method == config%opt%cfg_f2d_arh .or. &
 !             & config%decomp%cfg_check_converged_solution .or. &
-!             & config%decomp%cfg_rsp_nexcit > 0) 
+!             & config%decomp%cfg_rsp_nexcit > 0)
 
         if (do_decomp) then
            call decomp_init(nbast,config%decomp)
@@ -409,7 +412,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               CALL Print_Memory_info(lupri,'after Low Accuracy Start')
            ENDIF
 
-           if(config%skipscfloop)then              
+           if(config%skipscfloop)then
               WRITE(config%lupri,*)'The SCF Loop has been skipped!'
               WRITE(config%lupri,*)'Warning: The use of the .SKIPSCFLOOP keyword assumes that the'
               WRITE(config%lupri,*)'fock.restart exist and that it is the final Fock/Kohn-Sham matrix'
@@ -460,7 +463,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            IF(config%decomp%debugAbsOverlap)THEN
               call mat_init(tempm1,nbast,nbast)
               call mat_init(tempm2,nbast,nbast)
-!              This only works for NOGCBASIS               
+!              This only works for NOGCBASIS
 !              call mat_mul(S,CMO,'n','n',1E0_realk,0E0_realk,tempm1)
 !              call mat_mul(CMO,tempm1,'t','n',1E0_realk,0E0_realk,tempm2)
 !              WRITE(lupri,*)'Overlap in MO basis '
@@ -540,7 +543,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            ENDIF
         endif
         !
-        !  Debug integrals 
+        !  Debug integrals
         !
         call di_debug_general2(lupri,luerr,ls,nbast,S,D(1))
 
@@ -577,20 +580,20 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         !we basicly use the MPICOPY_SETTING routine to place the setting structure
         !in the MPI buffers, deallocate ls%setting and reallocate it again using
         !the MPI buffers - we thereby test some of the functionality of the MPI
-        !system  
+        !system
         !This Test would (at this moment) break PARI and other testcases because
         !ls%setting%Molecule(1) will nolonger point to ls%input%molecule
-        !instead the info in ls%input%molecule will be copied to 
+        !instead the info in ls%input%molecule will be copied to
         !ls%setting%Molecule(1),ls%setting%Molecule(2),ls%setting%Molecule(3),...
         !so when you assume a pointer behaviour this test would make the calc crash
-        !with something like  
+        !with something like
         !Reason: Error in Molecule_free - memory previously released
         call TestMPIcopySetting(ls%SETTING)
      ENDIF
-#endif     
+#endif
 
         if (config%InteractionEnergy) then
-           CALL InteractionEnergy(E,config,H1,F,D,S,CMO,ls)           
+           CALL InteractionEnergy(E,config,H1,F,D,S,CMO,ls)
         endif
         if(ls%input%dalton%ADMMBASISFILE)then
            call ADMMbasisOptSub(E,config,H1,F,D,S,CMO,ls)
@@ -598,9 +601,9 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
         !PROPERTIES SECTION
 
-        if (config%opt%cfg_density_method == config%opt%cfg_f2d_direct_dens .or. & 
+        if (config%opt%cfg_density_method == config%opt%cfg_f2d_direct_dens .or. &
              & config%opt%cfg_density_method == config%opt%cfg_f2d_arh .or. &
-             & config%decomp%cfg_check_converged_solution .or. config%decomp%cfg_rsp_nexcit > 0) then   
+             & config%decomp%cfg_check_converged_solution .or. config%decomp%cfg_rsp_nexcit > 0) then
            call get_oao_transformed_matrices(config%decomp,F(1),D(1))
         endif
 
@@ -631,7 +634,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            if (config%decomp%cfg_lcm) then
               ! free Cmo
               call mat_free(Cmo)
-           Endif           
+           Endif
            CALL Print_Memory_info(lupri,'after dynamics - LS_dyn_run')
         endif
 
@@ -693,7 +696,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            call mem_alloc(geomHessian,3*Natoms,3*Natoms)
            write (lupri,*) 'Calculate the Hessian'
            write (*,*)     'Calculate the Hessian'
-           call get_molecular_hessian(geomHessian,Natoms,F(1),D(1),ls%setting,config,lupri,luerr)   
+           call get_molecular_hessian(geomHessian,Natoms,F(1),D(1),ls%setting,config,lupri,luerr)
            call mem_dealloc(geomHessian)
            CALL Print_Memory_info(lupri,'after get_molecular_hessian')
         ENDIF
@@ -741,7 +744,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               write(ls%lupri,*)
               call optimloc(Cmo,config%decomp%nocc,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
            else
-               call lsquit('No localization type was requested',ls%lupri) 
+               call lsquit('No localization type was requested',ls%lupri)
            end if
            ! write localized orbitals
            lun = -1
@@ -794,7 +797,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   !
   ! FINALIZE SECTION - releases memory n'stuff
   !
-  if(HFdone) then  ! only if HF calculation was carried out 
+  if(HFdone) then  ! only if HF calculation was carried out
      CALL mat_free(H1)
      CALL mat_free(F(1))
      CALL mat_free(D(1))
@@ -814,7 +817,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 #ifdef HAS_PCMSOLVER
   if (config%pcm%do_pcm) then
      ! Now finalize PCM
-     call ls_pcm_scf_finalize
+     call pcm_finalize
      write (lupri,*) 'PCMSolver interface correctly finalized'
   end if
 #endif
@@ -854,7 +857,7 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
 #ifdef VAR_PAPI
   use papi_module, only: mypapi_init, eventset
 #endif
-  use gpu_device_handling 
+  use gpu_device_handling
 #ifdef VAR_ICHOR
   use IchorSaveGabMod
 #endif
@@ -864,7 +867,7 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
   integer, intent(inout)     :: lupri, luerr
   real(realk), intent(inout) :: t1,t2
   integer :: signal
-  
+
   !INITIALIZING TIMERS SHOULD ALWAYS BE THE FIRST CALL
   call init_timers
 
@@ -873,7 +876,7 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
   call mypapi_init(eventset)
 #endif
 
-  call Init_GPU_devices   !initialize gpu(s) (acc_init) 
+  call Init_GPU_devices   !initialize gpu(s) (acc_init)
 
   call init_globalmemvar  !initialize the global memory counters
   call NullifyMPIbuffers  !initialize the MPI buffers
@@ -918,7 +921,7 @@ SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
   use lsmpi_type
   use lsmpi_param
 #endif
-  use gpu_device_handling, only: shutdown_GPU_devices 
+  use gpu_device_handling, only: shutdown_GPU_devices
 #ifdef VAR_ICHOR
   use IchorSaveGabMod
 #endif
@@ -933,9 +936,9 @@ SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
   real(realk), intent(inout) :: t1,t2
 
   call shutdown_GPU_devices   !shut down the device (acc_shutdown)
-  
+
   IF(OnMaster)THEN
-     !these routines free matrices and must be called while the 
+     !these routines free matrices and must be called while the
      !slaves are still in mpislave routine
      call free_IIDF_matrix
      call free_AO2GCAO_GCAO2AO()
@@ -944,12 +947,12 @@ SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
 #ifdef VAR_ICHOR
   if(OnMaster)call FreeIchorSaveGabModule()
 #endif
-  
+
 
   !IF MASTER ARRIVED, CALL THE SLAVES TO QUIT AS WELL
 #ifdef VAR_MPI
   if(OnMaster)call ls_mpibcast(LSMPIQUIT,infpar%master,MPI_COMM_LSDALTON)
-#endif  
+#endif
 
 #ifdef VAR_ENABLE_TENSORS
   call tensor_free_bg_buf()
@@ -970,14 +973,14 @@ SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
 
 #ifdef VAR_SCALAPACK
   IF(scalapack_mpi_set)THEN
-     !free communicator 
+     !free communicator
      call LSMPI_COMM_FREE(scalapack_comm)
   ENDIF
 #endif
 
 #ifdef VAR_ENABLE_TENSORS
   IF(pdmm_mpi_set)THEN
-     !free communicator 
+     !free communicator
      call LSMPI_COMM_FREE(pdmm_comm)
   ENDIF
 #endif

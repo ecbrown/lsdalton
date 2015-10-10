@@ -25,7 +25,7 @@ use lattice_type, only: lvec_list_t
 use davidson_settings, only: RedSpaceItem
 use arhDensity, only: solveritem
 #ifdef HAS_PCMSOLVER
-use ls_pcm_config, only: pcmtype
+use pcm_config, only: pcmtype
 #endif
 use precision
 #if defined(ENABLE_LS_QCMATRIX)

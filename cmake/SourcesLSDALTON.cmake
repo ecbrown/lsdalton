@@ -1,6 +1,6 @@
-# WARNING if you add a new set of sources that contain .F90 files 
+# WARNING if you add a new set of sources that contain .F90 files
 # remember to add it to the collection of all free fortran sources
-# LSDALTON_FREE_FORTRAN_SOURCES  
+# LSDALTON_FREE_FORTRAN_SOURCES
 # at the end of the file
 
 #####################################################
@@ -9,12 +9,12 @@
 # The LSUTIL_PRECISION_SOURCES is the first to be compiled
 # and contains only lsutil/ls_precision.F90
 # the next be compiled is LSUTIL_MATRIXM_SOURCES
-# which contains the matrix type definition. 
+# which contains the matrix type definition.
 # then LSUTIL_COMMON_C_SOURCES and
-# LSUTIL_TYPE_SOURCES which should only contain 
-# type definitions and files which only depend on 
+# LSUTIL_TYPE_SOURCES which should only contain
+# type definitions and files which only depend on
 # lsutil/ls_precision.F90 and lsutil/matrix_module.F90
-# then LSUTIL_COMMON_SOURCES2, LSUTIL_COMMON_SOURCES3, 
+# then LSUTIL_COMMON_SOURCES2, LSUTIL_COMMON_SOURCES3,
 # LSUTIL_COMMON_SOURCES4, and LSUTIL_COMMON_SOURCES5 and so on
 # Then at the end some Utillities are gathered in
 # LSUTILLIB_SOURCES
@@ -27,7 +27,7 @@ set(LSUTIL_PRECISION_SOURCES
 set(LSUTIL_MATRIXM_SOURCES
     LSDALTON/lsutil/matrix_module.F90
     )
-#These files are only allowed to use precision or Matrix_module  
+#These files are only allowed to use precision or Matrix_module
 #Usually these only contain type definitians
 set(LSUTIL_COMMON_C_SOURCES
     LSDALTON/lsutil/myPAPI_set_inherit.c
@@ -51,7 +51,7 @@ set(LSUTIL_TYPE_SOURCES
     )
 #These are allowed to depend on the above files
 set(LSUTIL_COMMON_SOURCES2
-    LSDALTON/lsutil/IntegralOutputType.F90 
+    LSDALTON/lsutil/IntegralOutputType.F90
     LSDALTON/lsutil/AOType.F90
     )
 
@@ -125,7 +125,7 @@ set(LSUTIL_TYPEOP_SOURCES
     LSDALTON/lsutil/dft_operations.F90
     LSDALTON/lsutil/dftMem.F90
     LSDALTON/lsutil/Basisinfo_operations.F90
-    LSDALTON/lsutil/IntegralOutput_operations.F90 
+    LSDALTON/lsutil/IntegralOutput_operations.F90
     LSDALTON/lsutil/TYPE-OP.F90
     LSDALTON/lsutil/GCtrans.F90
     LSDALTON/lsutil/Build_AOBATCH.F90
@@ -266,16 +266,18 @@ set(GEOOPT_SOURCES
     LSDALTON/geomopt/ls_opt2.F90
     LSDALTON/geomopt/ls_redint.F90
     LSDALTON/geomopt/q_to_x.F90
-    LSDALTON/geomopt/dqdx.cpp           
+    LSDALTON/geomopt/dqdx.cpp
     )
-set(LSDALTON_PCM_SOURCES	
-    LSDALTON/pcm/ls_pcm_config.F90
-    LSDALTON/pcm/ls_pcm_utils.F90
-    LSDALTON/pcm/ls_pcm_write.F90
-    LSDALTON/pcm/ls_pcm_integrals.F90
-    LSDALTON/pcm/ls_pcm_scf.F90
+set(LSDALTON_PCM_SOURCES
+    LSDALTON/pcm/pcm_config.F90
+    LSDALTON/pcm/pcm_utils.F90
+    LSDALTON/pcm/pcm_write.F90
+    LSDALTON/pcm/pcm_integrals.F90
+    LSDALTON/pcm/pcm_scf.F90
+    LSDALTON/pcm/pcm_linrsp.F90
+    LSDALTON/pcm/pcm_precision.F90
     )
-set(LINEARS_SOURCES	
+set(LINEARS_SOURCES
     LSDALTON/linears/configurationType.F90
     LSDALTON/linears/LocTypes.F90
     LSDALTON/linears/ChargePrec.F90
@@ -325,14 +327,14 @@ set(LINEARS_SOURCES
     LSDALTON/linears/trilevel.F90
     LSDALTON/linears/plt_driver.F90
     )
-set(RSPSOLVER_SOURCES	
+set(RSPSOLVER_SOURCES
     LSDALTON/responsesolver/rsp_cmplx_sym.F90
     LSDALTON/responsesolver/rsp_cmplx_sym_new.F90
     LSDALTON/responsesolver/rsp_complex.F90
     LSDALTON/responsesolver/rsp_solver.F90
     LSDALTON/responsesolver/rsp_std_sym.F90
     )
-set(SOLVERUTIL_SOURCES	
+set(SOLVERUTIL_SOURCES
     LSDALTON/SolverUtilities/arh_density.F90
     LSDALTON/SolverUtilities/dalton_interface.F90
     LSDALTON/SolverUtilities/dd_utilities.F90
@@ -344,7 +346,7 @@ set(SOLVERUTIL_SOURCES
     LSDALTON/SolverUtilities/rsp_precond.F90
     LSDALTON/SolverUtilities/rsp_utilities.F90
     )
-set(RSP_PROPERTIES_SOURCES	
+set(RSP_PROPERTIES_SOURCES
     LSDALTON/rsp_properties/response_prop_noOpenRSP.F90
     LSDALTON/rsp_properties/molecular_hessian.F90
     LSDALTON/rsp_properties/test_molHessian.F90
@@ -682,10 +684,10 @@ set(LSDALTON_FREE_FORTRAN_SOURCES
     ${DDYNAM_SOURCES}
     ${DEC_SOURCES}
     ${GEOOPT_SOURCES}
-    ${LINEARS_SOURCES}	
-    ${RSPSOLVER_SOURCES}	
-    ${SOLVERUTIL_SOURCES}	
-    ${RSP_PROPERTIES_SOURCES}	
+    ${LINEARS_SOURCES}
+    ${RSPSOLVER_SOURCES}
+    ${SOLVERUTIL_SOURCES}
+    ${RSP_PROPERTIES_SOURCES}
     ${PBC_FORTRAN_SOURCES}
     ${FMM_SOURCES}
     ${LSINT_SOURCES}
@@ -711,6 +713,6 @@ set(LSDALTON_FREE_FORTRAN_SOURCES
  )
 if(ENABLE_PCMSOLVER)
     set(LSDALTON_FREE_FORTRAN_SOURCES
-        ${LSDALTON_FREE_FORTRAN_SOURCES} 
+        ${LSDALTON_FREE_FORTRAN_SOURCES}
         ${LSDALTON_PCM_SOURCES})
 endif()
