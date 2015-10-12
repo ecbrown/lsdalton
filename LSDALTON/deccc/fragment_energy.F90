@@ -3901,7 +3901,11 @@ end subroutine AddF12CcouplingCorrection
     select case(ccmodel)
     case(MODEL_MP2)
        ! MP2
-       Eocc = energies(FRAGMODEL_OCCMP2)
+       if(DECinfo%F12) then
+          Eocc = energies(FRAGMODEL_OCCMP2) + energies(FRAGMODEL_MP2f12) 
+       else
+          Eocc = energies(FRAGMODEL_OCCMP2)
+       endif
     case(MODEL_CC2)
        ! CC2
        Eocc = energies(FRAGMODEL_OCCCC2)
@@ -3919,7 +3923,11 @@ end subroutine AddF12CcouplingCorrection
        Eocc = energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_OCCpT)
     case(MODEL_RIMP2)
        ! RI-MP2
-       Eocc = energies(FRAGMODEL_OCCRIMP2)
+       if(DECinfo%F12) then
+          Eocc = energies(FRAGMODEL_OCCMP2) + energies(FRAGMODEL_RIMP2f12) 
+       else
+          Eocc = energies(FRAGMODEL_OCCRIMP2)
+       endif
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
        Eocc = energies(FRAGMODEL_OCCLSTHCRIMP2)
