@@ -14,10 +14,10 @@ public pcm_write_file_separate
 private
 
 character(11), parameter :: pcm_file_name = 'PCM_mep_asc'
-integer(kind=regint_k),       parameter :: pcm_file_unit = 800
+integer,       parameter :: pcm_file_unit = 800
 logical                  :: pcm_file_exists = .false.
 logical                  :: pcm_file_open = .false.
-integer(kind=regint_k)                  :: global_print_unit = -1
+integer                  :: global_print_unit = -1
 
 contains
 
@@ -27,7 +27,7 @@ contains
 !> \param print_unit LSDALTON output print unit
 subroutine init_host_writer(print_unit)
 
-   integer(kind=regint_k) :: print_unit
+   integer :: print_unit
 
    if (global_print_unit .eq. -1) then
      global_print_unit = print_unit
@@ -69,7 +69,7 @@ end subroutine host_writer
 subroutine pcm_write_file(nr_points, potentials, charges)
 
 ! Passed variables
-   integer(kind=regint_k), intent(in) :: nr_points
+   integer, intent(in) :: nr_points
    real(kind=dp), intent(in) :: potentials(nr_points)
    real(kind=dp), intent(in) :: charges(nr_points)
 
@@ -118,7 +118,7 @@ end subroutine pcm_write_file
 subroutine pcm_write_file_separate(nr_points, nuc_pot, nuc_chg, ele_pot, ele_chg)
 
 ! Passed variables
-   integer(kind=regint_k), intent(in) :: nr_points
+   integer, intent(in) :: nr_points
    real(kind=dp), intent(in) :: nuc_pot(nr_points), ele_pot(nr_points)
    real(kind=dp), intent(in) :: nuc_chg(nr_points), ele_chg(nr_points)
 
