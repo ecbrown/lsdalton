@@ -519,7 +519,11 @@ module ls_openrsp_wrapper
             call lsquit('ls_openrsp_run>> call OpenRSPGetRSPFun_f()', lupri)
         end if
 !FIXME: check if closed shell restricted calculation
+        write(lupri,"()")
+        write(lupri,"(A)") "<<Response functions from OpenRSP>>="
         write(lupri,110) 2.0_realk*rsp_funs(1:2*size_rsp_funs)
+        write(lupri,"(A)") "@"
+        write(lupri,"()")
         ! cleans up
         deallocate(rsp_funs)
         nullify(rsp_funs)
