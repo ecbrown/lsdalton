@@ -3194,9 +3194,9 @@ contains
       free_cpu = 0.0E0_realk
       total_gpu = 0
       free_gpu = 0
-      acc_async = .true.
+      acc_async = .false.
 
-      if (DECinfo%acc_sync) acc_async = .false.
+      if (DECinfo%acc_async) acc_async = .true.
 
       use_bg_buf = mem_is_background_buf_init()
       if(use_bg_buf)then
