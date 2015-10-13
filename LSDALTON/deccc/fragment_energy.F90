@@ -3924,7 +3924,7 @@ end subroutine AddF12CcouplingCorrection
     case(MODEL_RIMP2)
        ! RI-MP2
        if(DECinfo%F12) then
-          Eocc = energies(FRAGMODEL_OCCMP2) + energies(FRAGMODEL_RIMP2f12) 
+          Eocc = energies(FRAGMODEL_OCCRIMP2) + energies(FRAGMODEL_RIMP2f12) 
        else
           Eocc = energies(FRAGMODEL_OCCRIMP2)
        endif

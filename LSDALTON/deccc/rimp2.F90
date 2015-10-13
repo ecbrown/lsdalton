@@ -3750,7 +3750,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
 #ifdef VAR_CUBLAS
 
    ! Destroy the CUBLAS context
-   !  stat = cublasDestroy_v2(cublas_handle)
+   ! stat = cublasDestroy_v2(cublas_handle)
 
 #endif
 
