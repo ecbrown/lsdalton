@@ -70,7 +70,7 @@ subroutine pcm_scf_driver(density_matrix, fock_matrix, pol_ene)
                      pcm_global%global_error_unit, &
                      pcm_global%integral_settings, &
                      fock_matrix,                  &
-                     int(pcm_global%nr_points, kind=regint_k),         &
+                     int(pcm_global%nr_points),    &
                      pcm_global%tess_cent,         &
                      asc)
    deallocate(asc)
@@ -138,7 +138,7 @@ subroutine compute_mep_asc(density_matrix)
       write(pcm_global%global_print_unit, *) ' * Start calculation of MEP'
       call lstimer('START ', ts_meptot, te_meptot, pcm_global%global_print_unit)
       ! Calculate the (total) Molecular Electrostatic Potential
-      call get_mep(int(pcm_global%nr_points, kind=regint_k), pcm_global%tess_cent, mep, density_matrix, &
+      call get_mep(int(pcm_global%nr_points), pcm_global%tess_cent, mep, density_matrix, &
                    pcm_global%integral_settings, pcm_global%global_print_unit, pcm_global%global_error_unit)
       call lstimer('MEPtot', ts_meptot, te_meptot, pcm_global%global_print_unit)
       write(pcm_global%global_print_unit, *) ' * Done calculation of MEP'
@@ -167,7 +167,7 @@ subroutine compute_mep_asc(density_matrix)
       end if PrintoutTotal
 
       ! Write to file MEP and ASC
-      call pcm_write_file(int(pcm_global%nr_points, kind=regint_k), mep, asc)
+      call pcm_write_file(int(pcm_global%nr_points), mep, asc)
    else SeparateMEPandASC
       ! Allocation
       allocate(nuc_pot(pcm_global%nr_points))
@@ -183,7 +183,7 @@ subroutine compute_mep_asc(density_matrix)
       chgName1 = 'NucASC'//char(0)
       write(pcm_global%global_print_unit, *) ' * Start calculation of nuclear MEP'
       call lstimer('START ', ts_mepnuc, te_mepnuc, pcm_global%global_print_unit)
-      call get_nuclear_mep(int(pcm_global%nr_points, kind=regint_k), pcm_global%tess_cent, nuc_pot)
+      call get_nuclear_mep(int(pcm_global%nr_points), pcm_global%tess_cent, nuc_pot)
       call lstimer('MEPnuc', ts_mepnuc, te_mepnuc, pcm_global%global_print_unit)
       write(pcm_global%global_print_unit, *) ' * Done calculation of nuclear MEP'
 
@@ -199,7 +199,7 @@ subroutine compute_mep_asc(density_matrix)
       chgName2 = 'EleASC'//char(0)
       write(pcm_global%global_print_unit, *) ' * Start calculation of electronic MEP'
       call lstimer('START ', ts_mepele, te_mepele, pcm_global%global_print_unit)
-      call get_electronic_mep(int(pcm_global%nr_points, kind=regint_k), pcm_global%tess_cent, ele_pot, density_matrix, &
+      call get_electronic_mep(int(pcm_global%nr_points), pcm_global%tess_cent, ele_pot, density_matrix, &
                               pcm_global%integral_settings, pcm_global%global_print_unit, pcm_global%global_error_unit)
       call lstimer('MEPele', ts_mepele, te_mepele, pcm_global%global_print_unit)
       write(pcm_global%global_print_unit, *) ' * Done calculation of electronic MEP'
@@ -240,7 +240,7 @@ subroutine compute_mep_asc(density_matrix)
       call pcmsolver_set_surface_function(context_, pcm_global%nr_points, asc, chgName)
 
       ! Write to file MEP and ASC
-      call pcm_write_file_separate(int(pcm_global%nr_points, kind=regint_k), nuc_pot, nuc_pol_chg, ele_pot, ele_pol_chg)
+      call pcm_write_file_separate(int(pcm_global%nr_points), nuc_pot, nuc_pol_chg, ele_pot, ele_pol_chg)
 
       deallocate(nuc_pot)
       deallocate(nuc_pol_chg)

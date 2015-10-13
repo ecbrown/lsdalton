@@ -29,12 +29,12 @@ subroutine get_mep(nr_points, centers, mep, density, setting, lupri, luerr)
    use matrix_module
    use matrix_operations
 
-   integer(kind=regint_k),         intent(in)  :: nr_points
-   real(kind=dp),         intent(in)  :: centers(3, nr_points)
-   real(kind=dp),         intent(out) :: mep(nr_points)
+   integer,         intent(in)  :: nr_points
+   real(kind=dp),   intent(in)  :: centers(3, nr_points)
+   real(kind=dp),   intent(out) :: mep(nr_points)
    type(matrix),    intent(in)  :: density
    type(lssetting), intent(in)  :: setting
-   integer(kind=regint_k),         intent(in)  :: lupri, luerr
+   integer,         intent(in)  :: lupri, luerr
 
    call get_electronic_mep(nr_points, centers, mep, density, setting, lupri, luerr)
    call get_nuclear_mep(nr_points, centers, mep)
@@ -54,12 +54,12 @@ subroutine get_nuclear_mep(nr_points, centers, mep)
    use molecule_typetype, only: moleculeinfo, atomitem
    use pcm_utils, only: get_molecule
 
-   integer(kind=regint_k), intent(in)  :: nr_points
+   integer,       intent(in)  :: nr_points
    real(kind=dp), intent(in)  :: centers(3, nr_points)
    real(kind=dp), intent(out) :: mep(nr_points)
 
    type(moleculeinfo)   :: molecule
-   real(kind=dp)              :: dist
+   real(kind=dp)        :: dist
    integer(kind=regint_k)              :: i, ipoint
 
    molecule = get_molecule()
@@ -100,13 +100,13 @@ subroutine get_electronic_mep(nr_points, centers, mep, density_matrix, setting, 
    use integralinterfacemod, only: II_get_ep_integrals3, II_get_ep_ab
    use matrix_module
 
-   integer(kind=regint_k),         intent(in)  :: nr_points
+   integer,                intent(in) :: nr_points
    real(kind=dp),         intent(in)  :: centers(3, nr_points)
    real(kind=dp),         intent(out) :: mep(nr_points)
    type(matrix)                 :: density_matrix
    type(lssetting), intent(in)  :: setting
-   integer(kind=regint_k),         intent(in)  :: lupri, luerr
-   integer(kind=regint_k)              :: ipoint
+   integer,         intent(in)  :: lupri, luerr
+   integer(kind=regint_k)       :: ipoint
 
    call II_get_ep_integrals3(lupri,          &
                              luerr,          &

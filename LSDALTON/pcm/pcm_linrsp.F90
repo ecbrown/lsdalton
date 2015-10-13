@@ -58,7 +58,7 @@ subroutine pcm_OITasc_mep(Gpcm, Bmat)
    mep_name = 'OITMEP'//c_null_char
    allocate(mep(pcm_global%nr_points))
    mep = 0e0_dp
-   call get_electronic_mep(int(pcm_global%nr_points, kind=regint_k),         &
+   call get_electronic_mep(int(pcm_global%nr_points),    &
                            pcm_global%tess_cent,         &
                            mep,                          &
                            Bmat,                         &
@@ -86,7 +86,7 @@ subroutine pcm_OITasc_mep(Gpcm, Bmat)
                      pcm_global%global_error_unit, &
                      pcm_global%integral_settings, &
                      Gpcm,                         &
-                     int(pcm_global%nr_points, kind=regint_k), &
+                     int(pcm_global%nr_points),    &
                      pcm_global%tess_cent,         &
                      asc)
    call lstimer('OITPCM', ts_oper, te_oper, pcm_global%global_print_unit)

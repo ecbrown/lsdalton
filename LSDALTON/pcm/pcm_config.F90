@@ -20,7 +20,6 @@ public pcm_configure
 public pcm_initialize
 public pcm_finalize
 public pcm_input
-public host_input
 
 type pcmtype
      logical :: do_pcm
@@ -30,8 +29,8 @@ type pcmtype
 end type pcmtype
 
 type PCM
-     integer(kind=regint_k) :: global_print_unit
-     integer(kind=regint_k) :: global_error_unit
+     integer :: global_print_unit
+     integer :: global_error_unit
      type(lssetting) :: integral_settings
      integer(c_size_t)  :: nr_points
      integer(c_size_t)  :: nr_points_irr
@@ -41,7 +40,7 @@ end type PCM
 type(pcmtype), public    :: pcm_cfg
 type(PCM),     public    :: pcm_global
 type(c_ptr),   public    :: context_
-integer(kind=regint_k)   :: global_print_unit = -1
+integer                  :: global_print_unit = -1
 
 ! *PCMSOL section
 ! cavity specification *PCMSOL section
@@ -98,7 +97,7 @@ subroutine pcm_initialize(setting, print_unit, err_unit)
   use pcm_utils, only: collect_nctot, collect_atoms, collect_symmetry_info
 
   type(lssetting), intent(in)  :: setting
-  integer(kind=regint_k) :: print_unit, err_unit
+  integer :: print_unit, err_unit
 
   type(PCM) :: pcm_tmp
   real(kind=dp) :: tstart, tend
@@ -106,6 +105,7 @@ subroutine pcm_initialize(setting, print_unit, err_unit)
   real(c_double), allocatable :: charges(:)
   real(c_double), allocatable :: centers(:)
   integer(c_int) :: symmetry_info(4)
+  type(PCMInput) :: host_input
 
   if (.not. pcmsolver_is_compatible_library()) then
       call lsquit('Error: incompatible version of PCMSolver library.', -1)
@@ -118,10 +118,11 @@ subroutine pcm_initialize(setting, print_unit, err_unit)
   centers = 0.0_c_double
   call collect_atoms(charges, centers)
   call collect_symmetry_info(symmetry_info)
+  host_input = pcmsolver_input()
   if (pcm_cfg%host_provides_input) then
-      context_ = pcmsolver_new(PCMSOLVER_READER_HOST, nr_nuclei, charges, centers, symmetry_info)
+      context_ = pcmsolver_new(PCMSOLVER_READER_HOST, nr_nuclei, charges, centers, symmetry_info, host_input)
   else
-      context_ = pcmsolver_new(PCMSOLVER_READER_OWN, nr_nuclei, charges, centers, symmetry_info)
+      context_ = pcmsolver_new(PCMSOLVER_READER_OWN, nr_nuclei, charges, centers, symmetry_info, host_input)
   end if
 
   deallocate(charges)
@@ -183,16 +184,16 @@ subroutine pcm_input(pcm_inp, readword, keyword, lucmd, lupri)
    use lstiming
    use ls_util, only: lsheader
    type(pcmtype)           :: pcm_inp
-   integer(kind=regint_k)                 :: lucmd, lupri
-   integer(kind=regint_k)                 :: NError, NWarning
-   integer(kind=regint_k), dimension(1:2) :: KWordInd
+   integer                 :: lucmd, lupri
+   integer                 :: NError, NWarning
+   integer, dimension(1:2) :: KWordInd
    character(len = 1)      :: Prompt
    character(len = 70)     :: Keyword
    character(len = 7), dimension(1:2) :: kwordtable = &
      (/ '.SEPARA', '.PRINT ' /)
    logical :: file_exist, const_ts
    logical, intent(inout)   :: readword
-   integer(kind=regint_k)                  :: filestatus
+   integer                  :: filestatus
 
    pcm_inp%host_provides_input = .false.
    call lsheader(lupri, &
@@ -244,7 +245,7 @@ subroutine report_after_pcm_input(print_unit, pcm_cfg)
 
    use pcmsolver, only: pcmsolver_print
    use pcm_write, only: init_host_writer
-   integer(kind=regint_k), optional, intent(in) :: print_unit
+   integer, optional, intent(in) :: print_unit
    type(pcmtype), intent(in)     :: pcm_cfg
 
    if (present(print_unit)) then
@@ -310,31 +311,78 @@ end subroutine report_after_pcm_input
 !> \author R. Di Remigio
 !> \date 2014
 !> \param cavity struct holding cavity parameters
-!> \param solver struct holding solver parameters
-!> \param green  struct holding Green's functions parameters
-subroutine host_input(cavity, solver, green) bind(c, name='host_input')
 ! Performs syntactic checks on PCMSolver input and fills the data structures
 ! holding input data
+function pcmsolver_input() result(host_input)
 
-   use pcmsolver, only: cavityInput, solverInput, greenInput
+  use pcmsolver, only: PCMInput
 
-   type(cavityInput) :: cavity
-   type(solverInput) :: solver
-   type(greenInput)  :: green
+  type(PCMInput) :: host_input
 
-   cavity%patch_level  = pcmmod_patch_level
-   cavity%coarsity     = pcmmod_coarsity
-   cavity%area         = pcmmod_cavity_area
-   cavity%min_distance = pcmmod_min_distance
-   cavity%der_order    = pcmmod_der_order
-   cavity%scaling      = pcmmod_scaling
-   cavity%min_radius   = pcmmod_min_radius
+  character(kind=c_char, len=1) :: cavity_type(8)
+  character(kind=c_char, len=1) :: radii_set(8)
+  character(kind=c_char, len=1) :: restart_name(20)
+  character(kind=c_char, len=1) :: solver_type(7)
+  character(kind=c_char, len=1) :: solvent(16)
+  character(kind=c_char, len=1) :: equation_type(11)
+  character(kind=c_char, len=1) :: inside_type(7)
+  character(kind=c_char, len=1) :: outside_type(22)
 
-   solver%correction        = pcmmod_correction
-   solver%probe_radius      = pcmmod_probe_radius
+  ! "Tokenize" strings and add c_null_char
+  call tokenize_string(pcmmod_cavity_type, 8_c_int, cavity_type)
+  call tokenize_string(pcmmod_radii_set, 8_c_int, radii_set)
+  call tokenize_string(pcmmod_restart_name, 20_c_int, restart_name)
+  call tokenize_string(pcmmod_solver_type, 7_c_int, solver_type)
+  call tokenize_string(pcmmod_solvent, 16_c_int, solvent)
+  call tokenize_string(pcmmod_equation_type, 11_c_int, equation_type)
+  call tokenize_string(pcmmod_inside_type, 7_c_int, inside_type)
+  call tokenize_string(pcmmod_outside_type, 22_c_int, outside_type)
 
-   green%outside_epsilon = pcmmod_outside_epsilon
+  host_input%cavity_type  = cavity_type
+  host_input%patch_level  = int(pcmmod_patch_level, kind=c_int)
+  host_input%coarsity     = pcmmod_coarsity
+  host_input%area         = pcmmod_cavity_area
+  host_input%min_distance = pcmmod_min_distance
+  host_input%der_order    = int(pcmmod_der_order, kind=c_int)
+  host_input%scaling      = pcmmod_scaling
+  host_input%radii_set    = radii_set
+  host_input%restart_name = restart_name
+  host_input%min_radius   = pcmmod_min_radius
 
-end subroutine host_input
+  host_input%solver_type   = solver_type
+  host_input%solvent       = solvent
+  host_input%equation_type = equation_type
+  host_input%correction    = pcmmod_correction
+  host_input%probe_radius  = pcmmod_probe_radius
+
+  host_input%inside_type     = inside_type
+  host_input%outside_epsilon = pcmmod_outside_epsilon
+  host_input%outside_type    = outside_type
+
+end function pcmsolver_input
+
+pure subroutine tokenize_string(s, l, t)
+
+  integer(c_int), intent(in)         :: l
+  character(kind=c_char, len=*), intent(in)  :: s
+  character(kind=c_char, len=1), intent(out) :: t(l)
+  integer :: i
+
+  ! Transfer
+  do i = 1, size(t)
+    t(i) = s(i:i)
+  end do
+  ! Remove c_null_char at the end
+  ! This should be a clean-up of sorts...
+  i = 1
+  do
+      if (t(i) == c_null_char) exit
+      t(i) = t(i)
+      i = i + 1
+  end do
+  ! Re-add c_null_char
+  t = t//c_null_char
+
+end subroutine tokenize_string
 
 end module pcm_config
