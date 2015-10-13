@@ -47,7 +47,7 @@ module response_noOpenRSP_module
   ! and Stinne Hoest 
   !***********************************************************************
 
-  public lsdalton_response_noOpenRSP
+  public lsdalton_response_noOpenRSP, local_excitation
 
   private
 
@@ -103,6 +103,280 @@ subroutine lsdalton_response_noOpenRSP(ls,config,F,D,S)
   WRITE(config%lupri,*) "*****************************************************"
 
 end subroutine lsdalton_response_noOpenRSP
+
+!> author: Pablo Baudin
+subroutine local_excitation(ls,config,F,D,S,C)
+   implicit none
+   TYPE(lsitem),target     :: ls
+   type(configItem),target :: config
+   !> Unperturbed Fock, Density Overlap an MO Coefficient matrices
+   TYPE(Matrix)            :: F,D,S,C
+   type(rsp_molcfg)        :: molcfg
+
+   ! Local variables
+   type(Matrix)         :: Bgrad(3),DIPLEN(3),GDB(1),Diplen_mo(3)
+   type(Matrix),pointer :: xsol(:), x_mo(:)
+   type(Matrix)         :: tempm1,tempm2,D_mo
+   logical              :: lineq_x
+   real(realk),pointer  :: eival(:),ExciMoments(:,:)
+   integer              :: i,j,ifreq,nfreq,ndim,lupri,luerr,nexci,lueigvec
+   integer              :: ntrial,nrhs,nsol,nomega,nstart
+
+   integer :: p,q,norb,nocc
+   real(realk) :: thres
+
+   if(config%response%RSPSOLVERinput%rsp_mo_precond) then
+      call util_save_MOinfo(F,S,config%decomp%nocc) 
+   endif
+     
+   call init_rsp_molcfg(molcfg,S,ls%setting%MOLECULE(1)%p%Natoms, &
+      & config%decomp%lupri,config%decomp%luerr, &
+      & ls%setting,config%decomp,config%response%rspsolverinput)     
+
+   ! 1. Set number of excitation energies
+   ! ''''''''''''''''''''''''''''''''''''
+   ! (Defined by .NEXCIT in input)
+   lupri = molcfg%lupri
+   luerr = molcfg%luerr
+   write(lupri,*) "LOC-EXC ENTER LOCAL EXCITATION"
+   write(lupri,*) "=============================="
+   print *, "LOC-EXC ENTER LOCAL EXCITATION"
+   print *, "=============================="
+
+   nexci = molcfg%decomp%cfg_rsp_nexcit
+
+   ndim = S%nrow
+   nocc =config%decomp%nocc
+   lineq_x = .FALSE.
+
+   call mem_alloc(xsol,nexci)
+   call mem_alloc(x_mo,nexci)
+   do i = 1,nexci
+      call mat_init(xsol(i),ndim,ndim)
+   enddo
+   call mem_alloc(eival,nexci)
+
+   ntrial = 1     !# of trial vectors in a given iteration (number of RHS)
+   nrhs = 1       !# of RHS only relevant for linear equations (lineq_x = TRUE)
+   nsol = nexci   !# of solution (output) vectors
+   nomega = nexci !If lineq_x, number of laser freqs (input)
+   !Otherwise number of excitation energies (output) 
+   nstart = nexci !Number of start vectors. Only relevant for eigenvalue problem
+
+   !ntrial and nstart seem to be obsolete 
+   call rsp_init(ntrial,nrhs,nsol,nomega,nstart)
+   call rsp_solver(molcfg,D,S,F,lineq_x,nexci,GDB,eival,xsol)
+
+   write(lupri,*) "DBG excitation energy = ",eival
+   print *, "DBG excitation energy = ",eival
+
+   ! Transform eigvec (xsol) to local basis:
+   norb=C%ncol
+   print *, norb, ndim
+   thres=1.0E-3_realk
+
+   ! Get intermediates:
+   ! ------------------
+   do i=1,nexci
+      call util_scriptPx('T',D,S,xsol(i))
+
+      ! X_mo = C^T S X_ao S C
+      ! --------------------- 
+      call mat_init(x_mo(i),ndim,ndim)
+      call util_ao_to_mo_pab(S,C,xsol(i),x_mo(i),.false.)
+      call mat_free(xsol(i))
+
+      write(lupri,*)
+      write(lupri,'(a,i4)') "Excitation vector (in MO basis) num:",i
+      write(lupri,'(a,E10.2)') "Only elements higher than ",thres
+      write(lupri,*)
+      
+      !call mat_print(w1,1,norb,1,norb,lupri)
+      do p=1,nocc
+         do q=1+nocc,norb
+            !if (abs(x_mo(i)%elms(p + (q-1)*norb)) > thres) then
+               write(lupri,'(2x,2I5,2F10.6)') p, q, x_mo(i)%elms(p + (q-1)*norb), x_mo(i)%elms(q + (p-1)*norb)
+            !end if
+         end do
+      end do
+
+   end do
+   call mem_dealloc(xsol)
+
+   ! Transition moments:
+   ! *******************
+   call mat_init(DIPLEN(1),ndim,ndim)
+   call mat_init(DIPLEN(2),ndim,ndim)
+   call mat_init(DIPLEN(3),ndim,ndim)
+   call II_get_integral(LUPRI,LUERR,molcfg%SETTING,DIPLEN,3,'DIPLEN ')
+
+   DO I = 1,3
+      call mat_init(Diplen_mo(I),ndim,ndim)
+      call util_scriptPx('T',D,S,DIPLEN(I))
+      call util_ao_to_mo_pab(S,C,DIPLEN(I),Diplen_mo(I),.true.)
+      call mat_free(DIPLEN(I))
+   ENDDO
+
+   call mem_alloc(ExciMoments,nexci,3)
+   DO J = 1,3        
+      do I = 1, nexci     
+         call mat_init(tempm1,ndim,ndim)
+         call mat_trans(x_mo(I),tempm1)
+         ExciMoments(I,J) = mat_dotproduct(tempm1,Diplen_mo(J))
+         call mat_free(tempm1)
+      enddo
+      call mat_free(Diplen_mo(J))
+   ENDDO
+   do i = 1,nexci
+      call mat_free(x_mo(i))
+   enddo
+   call mem_dealloc(x_mo)
+   call print_excit(ExciMoments,eival,config%response%alphainput,nexci,lupri)
+
+
+   call from_dalton(ls,config,F,D,S,C,nexci,molcfg,eival)
+
+
+   call mem_dealloc(eival)
+   call mem_dealloc(ExciMoments)
+
+
+
+end subroutine local_excitation
+
+!> author: Pablo Baudin
+subroutine from_dalton(ls,config,F,D,S,C,nexci,molcfg,eival)
+   implicit none
+   TYPE(lsitem),target     :: ls
+   type(configItem),target :: config
+   !> Unperturbed Fock, Density Overlap an MO Coefficient matrices
+   TYPE(Matrix)            :: F,D,S,C
+   type(rsp_molcfg)        :: molcfg
+   integer, intent(in)     :: nexci
+   real(realk), intent(in) :: eival(nexci)
+
+   ! Local variables
+   type(Matrix)         :: Bgrad(3),DIPLEN(3),GDB(1),Diplen_mo(3)
+   type(Matrix),pointer :: xsol(:), x_mo(:)
+   type(Matrix)         :: tempm1,tempm2,D_mo
+   logical              :: lineq_x
+   real(realk),pointer  :: ExciMoments(:,:)
+   integer              :: i,j,ifreq,nfreq,ndim,lupri,luerr,lueigvec
+   integer              :: ntrial,nrhs,nsol,nomega,nstart
+
+   integer :: p,q,norb,nocc
+   real(realk) :: thres, wop1, wop2
+   integer :: k,l,nelms, num
+   character*100 :: dummy
+
+   lupri = molcfg%lupri
+   luerr = molcfg%luerr
+   write(lupri,*) "LOC-EXC FROM DALTON EXCITATION"
+   write(lupri,*) "=============================="
+   print *, "LOC-EXC FRON DALTON EXCITATION"
+   print *, "=============================="
+
+
+   ! Transform eigvec (xsol) to local basis:
+   nocc =config%decomp%nocc
+   norb=C%ncol
+   ndim = S%nrow
+   ! Read MO coefficients
+   call mat_zero(C)
+   num = 4 ! number of numbers per line
+   open(unit=98, file='DALTON.MOPUN',status="unknown", FORM="formatted",position='rewind')
+   read(98,'(100a)') dummy
+   print *, dummy
+   do i=1,ndim
+      do j=1,int(ndim/num)
+         read(98,'(4F18.14)') (C%elms( i + (k + (j-1)*num - 1)*ndim ), k=1,4 )
+         !print *, (C%elms( i + (k + (j-1)*num - 1)*ndim ), k=1,4 )
+         !do k=1,4
+         !   l = i + (k + (j-1)*num - 1)*ndim
+         !   print *, i, (k + (j-1)*num), l
+         !   read(98,'(F14.0)') C%elms(l)
+         !   print *, C%elms(l)
+         !end do
+      end do
+      do j=1,mod(ndim,num)
+         l = i + (j + int(ndim/num)*num - 1)*ndim
+         !print *, i, (j + int(ndim/num)*num), l
+         read(98,'(F18.14)') C%elms(l)
+         !print *, C%elms(l)
+      end do
+   end do
+   close(unit=98)
+   call mat_print(C,1,ndim,1,ndim,lupri)
+
+
+   ! Read excitation vector from dalton:
+   open(unit=99, file='xvector.dal',status="unknown", FORM="unformatted")
+
+   call mem_alloc(x_mo,nexci)
+   do i=1,nexci
+      call mat_init(x_mo(i),ndim,ndim)
+      call mat_zero(x_mo(i))
+      read(99) nelms
+      do j=1,nelms
+         read(99) k,l,wop1,wop2
+         x_mo(i)%elms(k+(l-1)*ndim) = wop1
+         x_mo(i)%elms(l+(k-1)*ndim) = wop2
+      end do
+
+
+      write(lupri,*)
+      write(lupri,'(a,i4)') "Excitation vector (in MO basis) num:",i
+      write(lupri,'(a,E10.2)') "Only elements higher than ",thres
+      write(lupri,*)
+
+      !call mat_print(w1,1,norb,1,norb,lupri)
+      do p=1,nocc
+         do q=1+nocc,norb
+            !if (abs(x_mo(i)%elms(p + (q-1)*norb)) > thres) then
+            write(lupri,'(2x,2I5,2F10.6)') p, q, x_mo(i)%elms(p + (q-1)*norb), x_mo(i)%elms(q + (p-1)*norb)
+            !end if
+         end do
+      end do
+
+   end do
+   close(unit=99)
+
+
+   ! Transition moments:
+   ! *******************
+   call mat_init(DIPLEN(1),ndim,ndim)
+   call mat_init(DIPLEN(2),ndim,ndim)
+   call mat_init(DIPLEN(3),ndim,ndim)
+   call II_get_integral(LUPRI,LUERR,molcfg%SETTING,DIPLEN,3,'DIPLEN ')
+
+   DO I = 1,3
+      call mat_init(Diplen_mo(I),ndim,ndim)
+      !call util_scriptPx('T',D,S,DIPLEN(I))
+      call util_ao_to_mo_pab(S,C,DIPLEN(I),Diplen_mo(I),.true.)
+      call mat_free(DIPLEN(I))
+   ENDDO
+
+   call mem_alloc(ExciMoments,nexci,3)
+   DO J = 1,3        
+      do I = 1, nexci     
+         call mat_init(tempm1,ndim,ndim)
+         !call mat_trans(x_mo(I),tempm1)
+         ExciMoments(I,J) = mat_dotproduct(tempm1,Diplen_mo(J))
+         ExciMoments(I,J) = mat_dotproduct(tempm1,Diplen_mo(J))
+         call mat_free(tempm1)
+      enddo
+      call mat_free(Diplen_mo(J))
+   ENDDO
+   do i = 1,nexci
+      call mat_free(x_mo(i))
+   enddo
+   call mem_dealloc(x_mo)
+   call print_excit(ExciMoments,eival,config%response%alphainput,nexci,lupri)
+   call mem_dealloc(ExciMoments)
+
+end subroutine from_dalton
+
+
 
 !> \brief Driver for calculating polarizabilites for frequencies defined in input.
 !> If no frequencies are specified the frequency is set to zero.
@@ -219,7 +493,7 @@ subroutine excitation_energy_driver(molcfg,F,D,S,alphainput)
 
   ndim = S%nrow
   lupri = molcfg%lupri
-  luerr = molcfg%lupri
+  luerr = molcfg%luerr
   lineq_x = .FALSE.
 
   call mem_alloc(xsol,nexci)

@@ -9,7 +9,7 @@ MODULE rsp_util
    private ! Cmo_final,  Cmo_final_saved, orbE_final
    public :: flushed, init_rsp_util, util_save_MOinfo, util_get_CMO,&
         & get_rsp_trials_from_MO, MO_precond, new_std_MO_precond, &
-        & new_complex_precond, MO_precond_complex, util_AO_to_MO,&
+        & new_complex_precond, MO_precond_complex, util_AO_to_MO,util_AO_to_MO_pab,&
         & util_MO_to_AO, util_free_mostuff, util_scriptPx, util_scriptPxOAO
    LOGICAL, SAVE :: flushed, Cmo_final_saved
    type(Matrix), save :: Cmo_final
@@ -307,6 +307,39 @@ CONTAINS
       call mat_free(SC)
 
     end subroutine util_AO_to_MO
+
+
+    subroutine util_AO_to_MO_pab(S,C,X_ao,X_mo,cov)
+      ! if covariant
+      !Transform from the AO covariant basis to the MO basis
+      !X_mo = C^T X_ao C
+      ! else contravariant
+      !Transform from the AO contravariant basis to the MO basis
+      !X_mo = C^T S X_ao S C
+      implicit none
+      logical :: cov
+      type(Matrix), intent(in) :: S,C,X_ao
+      type(Matrix), intent(inout) :: X_mo  !output
+      type(Matrix) :: X,SC
+      integer :: ndim
+      !IF(.NOT.Cmo_final_saved)call lsquit('Cmo_final have not been saved (util_save_MOinfo)',-1
+
+      call mat_init(X,S%nrow,S%ncol)
+      call mat_init(SC,S%nrow,S%ncol)
+      ndim = S%nrow
+      if (cov) then
+        call mat_assign(SC,C)
+      else
+        call mat_mul(S,C,'n','n',1E0_realk,0E0_realk,SC)
+      endif
+      call mat_mul(X_ao,SC,'n','n',1E0_realk,0E0_realk,X)
+      call mat_mul(SC,X,'t','n',1E0_realk,0E0_realk,X_mo)
+
+      call mat_free(X)
+      call mat_free(SC)
+
+    end subroutine util_AO_to_MO_pab
+
 
     subroutine util_MO_to_AO(S,X_mo,X_ao,cov)
       ! if covariant

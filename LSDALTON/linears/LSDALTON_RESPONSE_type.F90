@@ -40,6 +40,8 @@ module lsdalton_response_type_mod
      logical :: doESG
      !> Excited state dipole moment
      logical :: doESD
+     !> use local orbitals to visialize excitations
+     logical :: local_exci
   end type rsp_tasksitem
 
 contains
@@ -68,6 +70,7 @@ contains
     tasksitem%doDTPA = .false.
     tasksitem%doESG = .false.
     tasksitem%doESD = .false.
+    tasksitem%local_exci = .false.
 
   end subroutine rsp_tasks_set_default_config
 

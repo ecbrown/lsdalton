@@ -2579,11 +2579,14 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
      else ! keywords not starting with *
        SELECT CASE(WORD)
        CASE('.NEXCIT') 
-                       READ (LUCMD,*) config%decomp%cfg_rsp_nexcit
-! KK, calculate one-photon absorption strengths for all
-! excitation energies by default when .NEXCIT is specified.
-                       config%response%tasks%doOPA=.true.
-                       config%response%tasks%doResponse=.true.
+          READ (LUCMD,*) config%decomp%cfg_rsp_nexcit
+          ! KK, calculate one-photon absorption strengths for all
+          ! excitation energies by default when .NEXCIT is specified.
+          config%response%tasks%doOPA=.true.
+          config%response%tasks%doResponse=.true.
+       CASE('.LOCAL_EXCI')
+          config%response%tasks%local_exci=.true.
+
        CASE('.FREQ')
                        !ALLOCATE(cfg_rsp_freq(10))
                        !READ(LUCMD,*) cfg_rsp_nfreq,(cfg_rsp_freq(i),i=1,cfg_rsp_nfreq)
