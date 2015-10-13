@@ -374,7 +374,7 @@ if(ENABLE_DEC)
   target_link_libraries(declib lsintlib)
   target_link_libraries(declib linearslib)
 endif()
-  
+
 add_library(
     rsp_propertieslib
     ${RSP_PROPERTIES_SOURCES}
@@ -390,7 +390,7 @@ add_library(
 target_link_libraries(geooptlib lsintlib)
 
 add_library(
-    lsdaltonmain 
+    lsdaltonmain
     ${LSDALTONMAIN_FORTRAN_SOURCES}
     )
 
@@ -407,6 +407,7 @@ target_link_libraries(lsdaltonmain xcfun_interface)
 
 if(ENABLE_PCMSOLVER)
     target_link_libraries(lsdaltonmain lspcm)
+    add_dependencies(lspcm pcmsolver)
     add_dependencies(lsdaltonmain  pcmsolver lspcm)
     add_dependencies(linearslib    pcmsolver lspcm)
     add_dependencies(solverutillib pcmsolver lspcm)
@@ -504,17 +505,17 @@ if(ENABLE_DEC)
   set(LIBS_TO_MERGE ${LIBS_TO_MERGE} declib)
 endif()
 
-set(LIBS_TO_MERGE ${LIBS_TO_MERGE} 
+set(LIBS_TO_MERGE ${LIBS_TO_MERGE}
     solverutillib
     rspsolverlib
     linearslib
     geooptlib
     xcfun_interface
-    lsdaltonmain 
+    lsdaltonmain
     )
 if(ENABLE_PCMSOLVER)
 	set(LIBS_TO_MERGE ${LIBS_TO_MERGE} lspcm)
-endif()	
+endif()
 
 MERGE_STATIC_LIBS(
     rsp_prop
