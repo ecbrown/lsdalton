@@ -20,7 +20,8 @@ module lsdalton_rsp_contribs
   use LSparameters
   use lsdalton_matrix_defop
   use RSPsolver, only: rsp_molcfg
-  use dal_interface , only: di_GET_GbDs, di_GET_GbDs_and_XC_linrsp
+  use dal_interface , only: di_GET_GbDs, di_GET_GbDs_and_XC_linrsp,&
+       & di_get_xc_quadrsp
   use matrix_module, only: Matrixp, matrix
   use matrix_operations, only: mat_init, mat_assign, mat_free
   use integralinterfaceMod
@@ -1528,7 +1529,7 @@ contains
 !!$         end SUBROUTINE II_get_xc_linrsp
 !!$      end interface
 !!$      interface
-!!$         SUBROUTINE II_get_xc_quadrsp(LUPRI,LUERR,SETTING,nbast,b,c,D,T)
+!!$         SUBROUTINE di_get_xc_quadrsp(LUPRI,LUERR,SETTING,nbast,b,c,D,T)
 !!$           use precision
 !!$           use TYPEDEFTYPE, only: LSSETTING
 !!$           use Matrix_module, only: matrix
@@ -1536,7 +1537,7 @@ contains
 !!$           INTEGER               :: LUPRI,LUERR,nbast
 !!$           TYPE(LSSETTING)       :: SETTING
 !!$           TYPE(MATRIX)          :: b,c,D,T
-!!$         end SUBROUTINE II_get_xc_quadrsp
+!!$         end SUBROUTINE di_get_xc_quadrsp
 !!$      end interface
       ! no density functional, then return
       if (.not.mol%setting%do_dft) return
@@ -1568,37 +1569,37 @@ contains
          end if
       else if (n==2) then
          if (D(2)%complex .and. D(3)%complex) &
-            call II_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, &
+            call di_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, &
                                    mat_get_part(D(2), imag=.false.), &
                                    mat_get_part(D(3), imag=.false.), D(1),A(1))
          if (D(2)%complex .and. .not.D(3)%complex) &
-            call II_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, &
+            call di_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, &
                                    mat_get_part(D(2), imag=.false.), D(3), D(1), A(1))
          if (.not.D(2)%complex .and. D(3)%complex) &
-            call II_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, D(2), &
+            call di_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, D(2), &
                                    mat_get_part(D(3), imag=.false.), D(1), A(1))
          if (.not.D(2)%complex .and. .not.D(3)%complex) &
-            call II_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, &
+            call di_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, &
                                    D(2), D(3), D(1), A(1))
          F = F + A(1)
          if (D(2)%complex .and. D(3)%complex) &
-            call II_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, &
+            call di_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, &
                                    mat_get_part(D(2), imag=.false.), &
                                    mat_get_part(D(3), imag=.true.), D(1), A(1))
          if (.not.D(2)%complex .and. D(3)%complex) &
-            call II_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, D(2), &
+            call di_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, D(2), &
                                    mat_get_part(D(3), imag=.true.), D(1), A(1))
          if (D(3)%complex) F = F + (0E0_realk,1E0_realk)*A(1)
          if (D(2)%complex .and. D(3)%complex) &
-            call II_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, &
+            call di_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, &
                                    mat_get_part(D(2), imag=.true.), &
                                    mat_get_part(D(3), imag=.false.), D(1), A(1))
          if (D(2)%complex .and. .not.D(3)%complex) &
-            call II_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, &
+            call di_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, &
                                    mat_get_part(D(2), imag=.true.), D(3), D(1),A(1))
          if (D(2)%complex) F = F + (0E0_realk,1E0_realk)*A(1)
          if (D(2)%complex .and. D(3)%complex) &
-            call II_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, &
+            call di_get_xc_quadrsp(lupri, luerr, mol%setting, nbast, &
                                    mat_get_part(D(2), imag=.true.), &
                                    mat_get_part(D(3), imag=.true.), D(1), A(1))
          if (D(2)%complex .and. D(3)%complex) F = F - A(1)
