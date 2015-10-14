@@ -44,18 +44,20 @@ end subroutine init_host_writer
 !>
 !> This subroutine is called by PCMSolver to print its own output to
 !> LSDALTON output.
-subroutine host_writer(message) bind(c, name='host_writer')
+subroutine host_writer(message, message_length) bind(c, name='host_writer')
 
-    use, intrinsic :: iso_c_binding, only: c_char
-    use pcm_utils, only: C_to_Fortran_string
+    use, intrinsic :: iso_c_binding, only: c_char, c_int
 
-    character(kind=c_char) :: message(*)
+    character(kind=c_char)        :: message(*)
+    integer(c_int), intent(in), value :: message_length
 
+    character(len=message_length) :: f_message
+
+    call pcmsolver_c2f_string(message, f_message, message_length)
     if (global_print_unit .eq. -1) then
-        write(*, '(1000A)') C_to_Fortran_string(message)
+        write(*, '(1000A)') f_message
     else
-        write(global_print_unit, '(1000A)') C_to_Fortran_string(message)
-        flush(global_print_unit)
+        write(global_print_unit, '(1000A)') f_message
     end if
 
 end subroutine host_writer
