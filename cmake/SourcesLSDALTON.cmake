@@ -34,6 +34,7 @@ set(LSUTIL_COMMON_C_SOURCES
     LSDALTON/lsutil/crayio.c
     )
 set(LSUTIL_TYPE_SOURCES
+    LSDALTON/lsutil/LaplaceTransform.F90
     LSDALTON/lsutil/file-operations.F90
     LSDALTON/lsutil/ls_parameters.F90
     LSDALTON/lsutil/LSmatrixType.F90

@@ -10,6 +10,7 @@ use lsmpi_type
 use lsmpi_module
 #endif
 use precision
+use LaplaceTransformMod
 use lstiming
 use lowdin_module
 use screen_mod
@@ -157,15 +158,21 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    character :: intspec(5)
    TYPE(MoleculeInfo),pointer :: molecule1,molecule2,molecule3,molecule4
    !Laplace values
+   real(realk),pointer :: epsLaplace(:)
+   integer :: nepsLaplace
    integer,parameter :: nLaplace=10
-   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ -0.003431, &
-      & -0.023534, -0.088984, -0.275603, -0.757121, -1.906218, -4.485611, &
-      & -10.008000, -21.491075, -45.877205 /)
+! Old Static values
+!   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ -0.003431, &
+!      & -0.023534, -0.088984, -0.275603, -0.757121, -1.906218, -4.485611, &
+!      & -10.008000, -21.491075, -45.877205 /)
    ! OpenACC cannot for some reason copyin a parameter
    !  real(realk),parameter,dimension(10) :: LaplaceW = (/ 0.009348, &
    !       & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
    !       & 7.810243, 16.172017, 35.929402 /)
-   real(realk),pointer :: LaplaceW(:)   
+!   real(realk),pointer :: LaplaceW(:)   
+
+   real(realk) :: LaplaceAmp(nLaplace)   
+   real(realk) :: LaplaceW(nLaplace)  
    ! cublas stuff
    type(c_ptr), target :: handle_cptr
    type(c_ptr) :: cublas_handle
@@ -255,12 +262,12 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ENDIF
    ENDIF
 
-   IF(DECinfo%RIMP2_Laplace)THEN
-      call mem_alloc(LaplaceW,nLaplace,'RIMP2:LaplaceW')
-      LaplaceW = (/ 0.009348, &
-         & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
-         & 7.810243, 16.172017, 35.929402 /)
-   ENDIF
+!   IF(DECinfo%RIMP2_Laplace)THEN
+!      call mem_alloc(LaplaceW,nLaplace,'RIMP2:LaplaceW')
+!      LaplaceW = (/ 0.009348, &
+!         & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
+!         & 7.810243, 16.172017, 35.929402 /)
+!   ENDIF
    IF(present(djik))THEN
       IF(present(blad))THEN
          first_order=.TRUE. !first order integrals are required
@@ -582,6 +589,21 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    end if
 
    IF(DECinfo%RIMP2_Laplace)THEN
+      nepsLaplace = nocc+nvirt
+      call mem_alloc(epsLaplace,nepsLaplace)
+      DO I=1,nocc
+         epsLaplace(I)=EVocc(I)
+      ENDDO
+      DO I=1,nvirt
+         epsLaplace(nocc+I)=EVvirt(I)
+      ENDDO
+      print*,'epsLaplace',epsLaplace
+      call get_laplace_quadrature_points(epsLaplace,nepsLaplace,&
+           & nLaplace,LaplaceW,LaplaceAmp)
+      print*,'LaplaceW',LaplaceW
+      print*,'LaplaceAmp',LaplaceAmp
+      call mem_dealloc(epsLaplace)
+
       !  tau(a,l) = exp(epsilon_A*amp_l)   !l is the laplace points
       call BuildTauVirt(TauVirt,nvirt,nLaplace,EVvirt,LaplaceAmp)
       !  tau(i,l) = exp(-epsilon_I*amp_l)   !l is the laplace points
@@ -2151,7 +2173,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    IF(ChangedDefault)THEN
       call set_default_AOs(oldAORegular,oldAOdfAux) !revert Changes
    ENDIF
-   IF(DECinfo%RIMP2_Laplace) call mem_dealloc(LaplaceW)
+!   IF(DECinfo%RIMP2_Laplace) call mem_dealloc(LaplaceW)
    IF(DECinfo%MemDebugPrint)THEN
       WRITE(DECinfo%output,*)'RIMP2meminfo: Memory After RIMP2 '
       IF(use_bg_buf)THEN
