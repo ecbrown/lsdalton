@@ -599,7 +599,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ENDDO
       print*,'epsLaplace',epsLaplace
       call get_laplace_quadrature_points(epsLaplace,nepsLaplace,&
-           & nLaplace,LaplaceW,LaplaceAmp)
+           & nLaplace,nocc,nvirt,LaplaceW,LaplaceAmp)
       print*,'LaplaceW',LaplaceW
       print*,'LaplaceAmp',LaplaceAmp
       call mem_dealloc(epsLaplace)
