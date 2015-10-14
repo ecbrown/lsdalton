@@ -1380,7 +1380,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                   IF(DECinfo%MemDebugPrint)print*,'STD: alloc tvirt2TMP(',nsize3,')'
                   call mem_alloc(tvirt2TMP,nsize3,'RIMP2:tocc2TMP')
                ENDIF
-               !$acc enter data create(tvirt,tvirt2,tvirt2TMP) copyin(Calpha) 
+               !$acc enter data create(tvirt,tvirt2,tvirt2TMP)
                DO I=1,nTiles
                   offsetO = (I-1)*MaxOccSize
                   !Build tvirt(nocc,MaxOccSize,nvirtOut,nvirt)
