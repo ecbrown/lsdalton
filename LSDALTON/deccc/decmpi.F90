@@ -2561,7 +2561,7 @@ contains
     call ls_mpi_buffer(DECitem%abc_tile_size,Master)
     call ls_mpi_buffer(DECitem%ijk_nbuffs,Master)
     call ls_mpi_buffer(DECitem%abc_nbuffs,Master)
-    call ls_mpi_buffer(DECitem%acc_sync,Master)
+    call ls_mpi_buffer(DECitem%acc_async,Master)
     call ls_mpi_buffer(DECitem%pt_single_prec,Master)
     call ls_mpi_buffer(DECitem%pt_hack,Master)
     call ls_mpi_buffer(DECitem%pt_hack2,Master)

@@ -347,7 +347,7 @@ module dec_typedef_module
      !> number of mpi buffers in ccsdpt abc loop to prefetch tiles
      integer :: abc_nbuffs
      !> do we want to do gpu computations synchronous?
-     logical :: acc_sync
+     logical :: acc_async
      !> do (T) in single precision
      logical :: pt_single_prec
      !> (T) hack variable - used for omitting CCSD
@@ -1802,7 +1802,7 @@ CONTAINS
     DECinfo%abc_tile_size     = 1000000
     DECinfo%ijk_nbuffs        = 1000000
     DECinfo%abc_nbuffs        = 1000000
-    DECinfo%acc_sync          = .false.
+    DECinfo%acc_async          = .false.
     DECinfo%pt_single_prec    = .false.
     DECinfo%pt_hack           = .false.
     DECinfo%pt_hack2          = .false.
