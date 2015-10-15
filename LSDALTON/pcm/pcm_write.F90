@@ -46,7 +46,7 @@ end subroutine init_host_writer
 !> LSDALTON output.
 subroutine host_writer(message, message_length) bind(c, name='host_writer')
 
-    use, intrinsic :: iso_c_binding, only: c_char, c_int
+    use, intrinsic :: iso_c_binding, only: c_char, c_size_t
 
     character(kind=c_char)        :: message(*)
     integer(c_int), intent(in), value :: message_length
