@@ -319,6 +319,8 @@ subroutine ContractTwo4CenterF12IntegralsRIX2_dec(nBA,nBA2,n1,n2,CalphaC,CalphaG
                   tmpG4 = 0.0E0_realk
                   DO beta = 1, nBA
                      tmpR1 = tmpR1 + CalphaC(BETA,p,i)*CalphaC(BETA,q,j)
+                  ENDDO
+                  DO beta = 1, nBA
                      tmpG1 = tmpG1 + CalphaC(BETA,p,i)*CalphaG(BETA,q,j)
                      tmpG2 = tmpG2 + CalphaG(BETA,p,i)*CalphaC(BETA,q,j)
                      tmpG3 = tmpG3 + CalphaG(BETA,p,j)*CalphaC(BETA,q,i)

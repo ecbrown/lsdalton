@@ -287,7 +287,7 @@ contains
           call RIMP2_integrals_and_amplitudes(MyFragment,VOVOocc,t2occ,VOVOvirt,t2virt)
        endif
 
-       ! MP2-F12 Code
+       ! RIMP2-F12 Code
        RIMP2F12: if(DECinfo%F12) then
           if(pair) then
              IF(DECinfo%F12Ccoupling.AND.(MyFragment%isopt.or.DECinfo%F12fragopt))THEN

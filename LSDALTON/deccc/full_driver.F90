@@ -63,6 +63,8 @@ contains
     !> Correlation Energy 
     real(realk),intent(inout) :: Ecorr
     !local variables
+    type(tensor) :: Tai
+    type(tensor) :: Taibj
     real(realk) :: Eerr,Edft
     real(realk) :: Ecorr_rimp2, Ecorr_rimp2f12
     logical :: Success
@@ -90,28 +92,57 @@ contains
           if(DECinfo%ccModel==MODEL_MP2) then
              !This is not a production code - it is too slow.
              call full_canonical_mp2_f12(MyMolecule,MyLsitem,D,Ecorr)
-          elseif(DECinfo%ccModel==MODEL_RIMP2) then
-             call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)       
-             Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_rimp2_f12 the MP2 energy
-             call full_canonical_rimp2_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12)
-             Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
-             write(DECinfo%output,'(/,a)') ' ================================================ '
-             write(DECinfo%output,'(a)')   '                 Energy Summary                   '
-             write(DECinfo%output,'(a,/)') ' ================================================ '
-             write(*,'(/,a)') ' ================================================ '
-             write(*,'(a)')   '                 Energy Summary                   '
-             write(*,'(a,/)') ' ================================================ '
-             write(*,'(1X,a,f20.10)')               'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
-             write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
-             write(*,'(1X,a,f20.10)')               'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
-             write(DECinfo%output,'(1X,a,f20.10)')  'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
-             write(*,'(1X,a,f20.10)')               'RIMP2-F12 CORRECTION TO ENERGY =  ', Ecorr_rimp2+Ecorr_rimp2f12
-             write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
-          
+             elseif(DECinfo%ccModel==MODEL_RIMP2) then
+
+             if(DECinfo%F12CCSD) then
+                print *,"F12CCSD"
+                call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)
+                call full_get_ccsd_singles_and_doubles(MyMolecule,MyLsitem,Tai,Taibj)
+                Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_rimp2_f12 the MP2 energy
+                call full_canonical_rimp2_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12,Taibj%elm4,Tai%elm2)
+                Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
+                write(DECinfo%output,'(/,a)') ' ================================================ '
+                write(DECinfo%output,'(a)')   '                 Energy Summary                   '
+                write(DECinfo%output,'(a,/)') ' ================================================ '
+                write(*,'(/,a)') ' ================================================ '
+                write(*,'(a)')   '                 Energy Summary                   '
+                write(*,'(a,/)') ' ================================================ '
+                write(*,'(1X,a,f20.10)')               'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
+                write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
+                write(*,'(1X,a,f20.10)')               'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
+                write(DECinfo%output,'(1X,a,f20.10)')  'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
+                write(*,'(1X,a,f20.10)')               'RIMP2-F12 CORRECTION TO ENERGY =  ', Ecorr_rimp2+Ecorr_rimp2f12
+                write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
+                print *,"END of RIMP2F12"
+
+                call tensor_free(Taibj)
+                call tensor_free(Tai)
+
+             else
+
+                call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)       
+                Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_rimp2_f12 the MP2 energy
+                call full_canonical_rimp2_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12)
+                Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
+                write(DECinfo%output,'(/,a)') ' ================================================ '
+                write(DECinfo%output,'(a)')   '                 Energy Summary                   '
+                write(DECinfo%output,'(a,/)') ' ================================================ '
+                write(*,'(/,a)') ' ================================================ '
+                write(*,'(a)')   '                 Energy Summary                   '
+                write(*,'(a,/)') ' ================================================ '
+                write(*,'(1X,a,f20.10)')               'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
+                write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
+                write(*,'(1X,a,f20.10)')               'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
+                write(DECinfo%output,'(1X,a,f20.10)')  'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
+                write(*,'(1X,a,f20.10)')               'RIMP2-F12 CORRECTION TO ENERGY =  ', Ecorr_rimp2+Ecorr_rimp2f12
+                write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
+                print *,"END of RIMP2F12"
+             endif
 
           else
              call full_get_ccsd_f12_energy(MyMolecule,MyLsitem,D,Ecorr)
           end if
+
        elseif(DECinfo%ccModel==MODEL_RIMP2)then
           !       call lsquit('RIMP2 currently not implemented for **CC ',-1)
           call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr)       
@@ -1966,7 +1997,7 @@ contains
     print_level = 0 ! this is not used
     solver_ccmodel = DECinfo%ccmodel
     if(DECinfo%ccmodel == MODEL_CCSDpT) solver_ccmodel = MODEL_CCSD
-
+    if(DECinfo%ccmodel == MODEL_RIMP2)  solver_ccmodel = MODEL_CCSD
 
     if(DECinfo%frozencore) then
        ! Pass only valence orbitals

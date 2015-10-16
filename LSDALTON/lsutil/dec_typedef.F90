@@ -86,6 +86,7 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_OCCLSTHCRIMP2  = 25 ! LS-THC-RI-MP2 occupied partitioning scheme
   integer,parameter :: FRAGMODEL_VIRTLSTHCRIMP2 = 26 ! LS-THC-RI-MP2 virtual partitioning scheme
   integer,parameter :: FRAGMODEL_RIMP2f12 = 27  ! RI-MP2F12 energy correction
+  integer,parameter :: FRAGMODEL_RICCSDF12 = 28 ! RI-CCSD(2)F12 energy correction
 
   !> \author Kasper Kristensen
   !> \date June 2010
@@ -371,6 +372,8 @@ module dec_typedef_module
      real(realk) :: F12singlesThr
      !> Maximum subspace dimension in F12 singles solver
      integer :: F12singlesMaxDIIS
+     !> CCSDF12
+     logical :: F12CCSD
      !> Do Natural linear scaling terms seperate from DEC
      logical :: NaturalLinearScalingF12Terms
      !> Do Natural linear scaling term V1 seperate from DEC
@@ -1524,6 +1527,7 @@ public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & FRAGMODEL_OCCRIMP2,FRAGMODEL_VIRTRIMP2,FRAGMODEL_OCCSOS,&
      & FRAGMODEL_VIRTSOS,FRAGMODEL_LAGLSTHCRIMP2,FRAGMODEL_OCCLSTHCRIMP2,&
      & FRAGMODEL_VIRTLSTHCRIMP2,FRAGMODEL_RIMP2f12,&
+     & FRAGMODEL_RICCSDf12,&
      & DECsettings,array2,array3,array4,decorbital,&
      & ri,fullmolecule,decfrag,FullMP2grad,mp2dens,mp2grad,&
      & mp2_batch_construction,mypointer,&
@@ -1760,12 +1764,14 @@ CONTAINS
     DECinfo%F12singlesMaxIter              = 200
     DECinfo%F12singlesThr                  = 1.0e-7
     DECinfo%F12singlesMaxDIIS              = 3
+    DECinfo%F12CCSD                        =.false.
+
     DECinfo%NaturalLinearScalingF12Terms   = .false.
     DECinfo%NaturalLinearScalingF12TermsV1 = .false.
     DECinfo%NaturalLinearScalingF12TermsB1 = .false.
     DECinfo%NaturalLinearScalingF12TermsX1 = .false.
 
-
+   
     DECinfo%SOS                      = .false.
     DECinfo%PureHydrogenDebug        = .false.
     DECinfo%StressTest               = .false.

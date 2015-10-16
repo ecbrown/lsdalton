@@ -55,7 +55,11 @@ module f12_routines_module
        & contracttwo4centerf12integralsrix_ncmpi, contracttwo4centerf12integralsrix3x4_ncmpi, &
        & contracttwo4centerf12integralsrib4mpi, contracttwo4centerf12integralsrib5mpi, &
        & contracttwo4centerf12integralsrib6mpi, contracttwo4centerf12integralsrib7mpi,&
-       & contracttwo4centerf12integralsrib8mpi, contracttwo4centerf12integralsrib9mpi
+       & contracttwo4centerf12integralsrib8mpi, contracttwo4centerf12integralsrib9mpi,&
+       & ContractOne4CenterF12IntegralsRI_v1a, &
+       & ContractTwo4CenterF12IntegralsRI_v2a, &
+       & ContractTwo4CenterF12IntegralsRI_V2X2, &
+       & Contracttwo4centerf12integralsri2v3av4a
 
   !> Coefficient Type
   TYPE ctype
@@ -2852,18 +2856,107 @@ module f12_routines_module
 
 
 
+!============================================================
+!===           Subroutines for RICCSD(2)-F12              ===
+!============================================================
+subroutine ContractOne4CenterF12IntegralsRI_v1a(nBA,n1,n2,n3,noccfull,Calpha,Taibj,EJK)
+   implicit none
+   integer,intent(in)        :: nBA,n1,n2,n3,noccfull
+   real(realk),intent(in)    :: Calpha(nBA,n1,n3)
+   real(realk),intent(in)    :: Taibj(n2,n1,n2,n1)
+   real(realk),intent(inout) :: EJK
+   !local variables
+   real(realk) :: EJ,EK,tmpEJ,tmpEK
+   integer :: I,ALPHA,J,A,B
+   !Exchange Fiijj
+   EK = 0.0E0_realk
+   EJ = 0.0E0_realk
+   print *, "Inside"
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(I,J,&
+   !$OMP ALPHA,tmpEJ,tmpEK) SHARED(Taibj,Calpha,n1,n2,nba,noccfull) REDUCTION(+:EK,EJ)
+   DO I=1,n1
+      DO J=1,n1
+         DO A=1,n2
+            DO B=1,n2
+               tmpEJ = 0.0E0_realk
+               tmpEK = 0.0E0_realk
+               DO ALPHA = 1, NBA
+                  tmpEJ = tmpEJ + Calpha(ALPHA,I,A+noccfull)*Calpha(ALPHA,J,B+noccfull)
+                  tmpEK = tmpEK + Calpha(ALPHA,J,A+noccfull)*Calpha(ALPHA,I,B+noccfull)
+               ENDDO
+               EJ = EJ + tmpEJ*Taibj(A,I,B,J) 
+               EK = EK + tmpEK*Taibj(A,I,B,J) 
+            ENDDO
+         ENDDO
+      ENDDO
+   ENDDO
+   !$OMP END PARALLEL DO
+   EJK = -1.0E0_realk*((5.0E0_realk*0.25E0_realk)*EJ-EK*0.25E0_realk)
+end subroutine ContractOne4CenterF12IntegralsRI_v1a
 
-!==========================================================
-!===           Subroutines for DEC-RIMP2-F12            ===
-!==========================================================
+subroutine ContractTwo4CenterF12IntegralsRI_v2a(nBA,n1,n2,n3,noccfull,CalphaR,CalphaG,Taibj,EJK)
+   
+   integer,intent(in)        :: nBA,n1,n2,n3,noccfull
+   real(realk),intent(in)    :: CalphaR(nBA,n2,n2)
+   real(realk),intent(in)    :: CalphaG(nBA,n2,n1)
+   real(realk),intent(in)    :: Taibj(n3,n1,n3,n1)
+
+   real(realk),intent(inout) :: EJK
+   real(realk)               :: EJ,EK,tmpEJ,tmpEK
+   !local variables
+   integer :: q,p,i,j,alpha,beta,a,b
+   real(realk) :: tmpR,tmpG1,tmpG2
+   !Exchange Ripjq*Gjpiq Scaling(N*N*O*O*Naux)
+   EJ =  0.0E0_realk
+   EK =  0.0E0_realk
+   EJK = 0.0E0_realk
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(q,p,i,j,alpha,beta,&
+   !$OMP tmpR,tmpG1,tmpG2,tmpEJ,tmpEK) SHARED(Taibj,CalphaR,CalphaG,n2,n1,&
+   !$OMP nba,nba2,noccfull) REDUCTION(+:EJ,EK)
+   DO a=1,n3 !nvirt
+      DO b=1,n3 !nvirt
+         DO i=1,n1 !nvirt
+            DO j=1,n1 !nvirt
+               tmpEJ = 0.0E0_realk
+               tmpEK = 0.0E0_realk
+               DO q=1,n2 !nocv
+                  DO p=1,n2 !nocv
+                     tmpR = 0.0E0_realk
+                     DO alpha = 1,NBA
+                        tmpR = tmpR + CalphaR(alpha,a+noccfull,p)*CalphaR(alpha,b+noccfull,q)
+                     ENDDO
+                     tmpG1 = 0.0E0_realk
+                     tmpG2 = 0.0E0_realk
+                     DO beta = 1,NBA
+                        tmpG1 = tmpG1 + CalphaG(beta,p,i)*CalphaG(beta,q,j)
+                        tmpG2 = tmpG2 + CalphaG(beta,p,j)*CalphaG(beta,q,i)
+                     ENDDO
+                     tmpEJ = tmpEJ + tmpR*tmpG1
+                     tmpEK = tmpEK + tmpR*tmpG2
+                  ENDDO
+               ENDDO
+               EJ = EJ + tmpEJ*Taibj(a,i,b,j)  
+               EK = EK + tmpEK*Taibj(a,i,b,j)
+            ENDDO
+         ENDDO
+      ENDDO
+   ENDDO
+   !$OMP END PARALLEL DO
+   EJK = 5.0E0_realk/4.0E0_realk*EJ - 1.0E0_realk/4.0E0_realk*EK 
+end subroutine ContractTwo4CenterF12IntegralsRI_v2a
+
+!============================================================
+!===           Subroutines for RIMP2-F12                  ===
+!============================================================
 
 !Perform on GPU 
-subroutine ContractOne4CenterF12IntegralsRI(nBA,n,Calpha,EJ,EK,dopair_occ_in)
+subroutine ContractOne4CenterF12IntegralsRI(nBA,n,Calpha,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,n
    real(realk),intent(in)    :: Calpha(nBA,n,n)
-   real(realk),intent(inout) :: EJ,EK
+   real(realk),intent(inout) :: EJK
    !local variables
+   real(realk) :: EJ,EK
    integer :: I,ALPHA,J
    real(realk) :: TMP,TMPV(n),TMPI
    !Dopair
@@ -2892,11 +2985,7 @@ subroutine ContractOne4CenterF12IntegralsRI(nBA,n,Calpha,EJ,EK,dopair_occ_in)
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
-
-   !EJK = 7.0/32.0*EJ + 1.0/32.0*EK 
-!   print *,"COULOMBX2:  ",  -1.0E0_realk*(5.0E0_realk*0.25E0_realk)*EJ
-!   print *,"EXCHANGEX2: ",   1.0E0_realk*(0.250_realk*EK) 
-!   print *,"COULOMBX2+EXCHANGEX2:", -1.0E0_realk*((5.0E0_realk*0.25E0_realk)*EJ-EK*0.25E0_realk)   
+   EJK = -1.0E0_realk*((5.0E0_realk*0.25E0_realk)*EJ-EK*0.25E0_realk)
 
 end subroutine ContractOne4CenterF12IntegralsRI
 
@@ -3226,7 +3315,77 @@ subroutine ContractTwo4CenterF12IntegralsRI(nBA,n1,n2,CalphaR,CalphaG,EJK,dopair
    !print *,"COULOMBX2+EXCHANGEX2:", 7.0/32.0*EJ + 1.0/32.0*EK      
 end subroutine ContractTwo4CenterF12IntegralsRI
 
-subroutine ContractTwo4CenterF12IntegralsRI_pf(nBA,n1,n2,CalphaR,CalphaG,NBA2,EJK,dopair_occ_in)
+subroutine ContractTwo4CenterF12IntegralsRI_V2X2(nBA,n1,n2,CalphaR,CalphaGV2,CalphaGX2,CalphaT,NBA2,EV2,EX2)
+   implicit none
+   integer,intent(in)        :: nBA,n1,n2,NBA2
+   real(realk),intent(in)    :: CalphaR(nBA,n1,n2)
+   real(realk),intent(in)    :: CalphaGV2(nBA2,n2,n1)
+   real(realk),intent(in)    :: CalphaGX2(nBA,n2,n1)
+   real(realk),intent(in)    :: CalphaT(nBA,n2,n1)
+   real(realk),intent(inout) :: EV2,EX2
+   !local variables
+   real(realk)               :: EV2J,EV2K
+   real(realk)               :: EX2J,EX2K
+   integer :: q,p,i,j,alpha,beta,gamma
+   real(realk) :: tmpV2R,tmpV2G1,tmpV2G2
+   real(realk) :: tmpX2R,tmpX2G1,tmpX2G2,tmpX2G3,tmpX2G4
+   !Exchange Ripjq*Gjpiq Scaling(N*N*O*O*Naux)
+   EV2J = 0.0E0_realk
+   EV2K = 0.0E0_realk
+   EV2 = 0.0E0_realk
+
+   EX2J = 0.0E0_realk
+   EX2K = 0.0E0_realk
+   EX2 = 0.0E0_realk
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(q,p,i,j,alpha,beta,&
+   !$OMP tmpX2R,tmpV2R,tmpV2G1,tmpV2G2,tmpX2G1,tmpX2G2,tmpX2G3,tmpX2G4) SHARED(CalphaR,CalphaGV2,n2,n1,&
+   !$OMP nba,nba2) REDUCTION(+:EV2J,EV2K)
+   DO q=1,n2 !nocv
+      DO p=1,n2 !nocv
+         DO j=1,n1 !nocc
+            DO i=1,n1 !nocc
+                  tmpV2R = 0.0E0_realk
+                  tmpX2R = 0.0E0_realk
+                  DO alpha = 1,NBA
+                     tmpV2R = tmpV2R + CalphaR(alpha,i,p)*CalphaR(alpha,j,q)
+                     !tmpX2R = tmpX2R + CalphaGV2(ALPHA,p,i)*CalphaT(ALPHA,q,j)
+                  ENDDO
+                  tmpV2G1 = 0.0E0_realk
+                  tmpV2G2 = 0.0E0_realk
+                  DO beta = 1,NBA2
+                     tmpV2G1 = tmpV2G1 + CalphaGV2(beta,p,i)*CalphaGV2(beta,q,j)
+                     tmpV2G2 = tmpV2G2 + CalphaGV2(beta,p,j)*CalphaGV2(beta,q,i)
+                  ENDDO
+
+                  tmpX2G1 = 0.0E0_realk
+                  tmpX2G2 = 0.0E0_realk
+                  DO beta = 1,NBA
+                  !   tmpX2G1 = tmpX2G1 + CalphaG(BETA,p,i)*CalphaT(BETA,q,j)
+                  !   tmpX2G2 = tmpX2G2 + CalphaT(BETA,p,i)*CalphaG(BETA,q,j)
+                  ENDDO
+
+                  tmpX2G3 = 0.0E0_realk
+                  tmpX2G4 = 0.0E0_realk
+                  DO gamma = 1, nBA
+                  !   tmpX2G3 = tmpX2G3 + CalphaT(GAMMA,p,j)*CalphaG(GAMMA,q,i)
+                  !   tmpX2G4 = tmpX2G4 + CalphaG(GAMMA,p,j)*CalphaT(GAMMA,q,i)
+                  ENDDO
+                  !EX2J = EX2J + tmpX2R*(tmpX2G1 + tmpX2G2)
+                  !EX2K = EX2K + tmpX2R*(tmpX2G3 + tmpX2G4)
+
+                  EV2J = EV2J + tmpV2R*tmpV2G1 
+                  EV2K = EV2K + tmpV2R*tmpV2G2
+            ENDDO
+         ENDDO
+      ENDDO
+   ENDDO
+   !$OMP END PARALLEL DO
+   print *,"EV2 EX2: ", EV2, EX2
+   EV2 = 5.0E0_realk/4.0E0_realk*EV2J - 1.0E0_realk/4.0E0_realk*EV2K
+   EX2 = 7.0E0_realk/32.0E0_realk*EX2J + 1.0E0_realk/32.0E0_realk*EX2K 
+end subroutine ContractTwo4CenterF12IntegralsRI_V2X2
+
+subroutine ContractTwo4CenterF12IntegralsRI_pf(nBA,n1,n2,CalphaR,CalphaG,NBA2,EJK)
    implicit none
    integer,intent(in)        :: nBA,n1,n2,NBA2
    real(realk),intent(in)    :: CalphaR(nBA,n1,n2)
@@ -3236,14 +3395,6 @@ subroutine ContractTwo4CenterF12IntegralsRI_pf(nBA,n1,n2,CalphaR,CalphaG,NBA2,EJ
    !local variables
    integer :: q,p,i,j,alpha,beta
    real(realk) :: tmpR,tmpG1,tmpG2
-   !Dopair                                                                          
-   logical,intent(in),optional :: dopair_occ_in(n1,n1)
-   logical :: dopair_occ(n1,n1)
-   if(present(dopair_occ_in)) then
-      dopair_occ = dopair_occ_in
-   else
-      dopair_occ = .TRUE.
-   endif  
    !Exchange Ripjq*Gjpiq Scaling(N*N*O*O*Naux)
    ED =  0.0E0_realk
    EJ =  0.0E0_realk
@@ -3251,12 +3402,11 @@ subroutine ContractTwo4CenterF12IntegralsRI_pf(nBA,n1,n2,CalphaR,CalphaG,NBA2,EJ
    EJK = 0.0E0_realk
    !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(q,p,i,j,alpha,beta,&
    !$OMP tmpR,tmpG1,tmpG2) SHARED(CalphaR,CalphaG,n2,n1,&
-   !$OMP nba,dopair_occ,nba2) REDUCTION(+:EJ,EK)
+   !$OMP nba,nba2) REDUCTION(+:EJ,EK)
    DO q=1,n2 !nocv
       DO p=1,n2 !nocv
          DO j=1,n1 !nocc
             DO i=1,n1 !nocc
-               IF(dopair_occ(I,J)) THEN
                   tmpR = 0.0E0_realk
                   DO alpha = 1,NBA
                      tmpR = tmpR + CalphaR(alpha,i,p)*CalphaR(alpha,j,q)
@@ -3269,7 +3419,6 @@ subroutine ContractTwo4CenterF12IntegralsRI_pf(nBA,n1,n2,CalphaR,CalphaG,NBA2,EJ
                   ENDDO
                   EJ = EJ + tmpR*tmpG1 
                   EK = EK + tmpR*tmpG2
-               ENDIF
             ENDDO
          ENDDO
       ENDDO
@@ -3285,7 +3434,7 @@ subroutine ContractTwo4CenterF12IntegralsRIC(nBA,n1,n2,CalphaV,CalphaD,Taibj,EJK
    real(realk),intent(inout) :: EJK
    real(realk)               :: ED,EJ,EK
    real(realk),pointer       :: Caibj(:,:,:,:)
-   real(realk),intent(in)    :: Taibj(:,:,:,:)
+   real(realk),intent(inout) :: Taibj(:,:,:,:)
    !local variables
    integer :: a,b,i,j,alpha,beta
    real(realk) :: tmp,tmpR,tmpG
@@ -3336,36 +3485,31 @@ subroutine ContractTwo4CenterF12IntegralsRIC(nBA,n1,n2,CalphaV,CalphaD,Taibj,EJK
 end subroutine ContractTwo4CenterF12IntegralsRIC
 
 subroutine ContractTwo4CenterF12IntegralsRIC_pf(MyMolecule,offset,nBA,n1,n2,CalphaV,CalphaD,&
-     & CalphaT,nocv,noccfull,NBA2,EJK,dopair_occ_in)
+     & CalphaT,nocv,noccfull,NBA2,EJK,Taibj)
+
    implicit none 
    type(fullmolecule),intent(in) :: MyMolecule
    integer,intent(in)        :: nBA,n1,n2,offset,NBA2,nocv,noccfull
    real(realk),intent(in)    :: CalphaV(nBA,nocv,n1),CalphaD(nBA,n1,n2)
    real(realk),intent(in)    :: CalphaT(nBA2,n1,nocv)
    real(realk),intent(inout) :: EJK
+   real(realk),intent(inout) :: Taibj(n2,n1,n2,n1)
    !local variables
    integer :: a,b,i,j,alpha,beta,gamma
    real(realk) :: tmpR,tmpG,tmpT,eps
    real(realk) :: EJ,EK
-   !Dopair                                                                          
-   logical,intent(in),optional :: dopair_occ_in(n1,n1)
-   logical :: dopair_occ(n1,n1)
-   if(present(dopair_occ_in)) then
-      dopair_occ = dopair_occ_in
-   else
-      dopair_occ = .TRUE.
-   endif   
+   
+   
    !Exchange Ripjq*Gjpiq Scaling(N*N*O*O*Naux)
    EJ =  0.0E0_realk
    EK =  0.0E0_realk
    !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(a,b,i,j,alpha,beta,&
    !$OMP gamma,tmpR,tmpG,tmpT,eps) SHARED(MyMolecule,offset,nBA,n1,n2,NBA2,&
-   !$OMP CalphaV,CalphaD,CalphaT,EJK,dopair_occ,noccfull) REDUCTION(+:EJ,EK)
+   !$OMP CalphaV,CalphaD,CalphaT,EJK,noccfull,Taibj) REDUCTION(+:EJ,EK)
    DO j=1,n1 !nocc
       DO b=1,n2 !nvirt
          DO i=1,n1 !nocc
             DO a=1,n2 !nvirt 
-               IF(dopair_occ(I,J)) THEN
                   tmpR = 0.0E0_realk
                   DO alpha = 1,NBA
                      tmpR = tmpR + CalphaV(alpha,noccfull+a,i)*CalphaD(alpha,j,b) + CalphaV(alpha,noccfull+b,j)*CalphaD(alpha,i,a)
@@ -3381,19 +3525,16 @@ subroutine ContractTwo4CenterF12IntegralsRIC_pf(MyMolecule,offset,nBA,n1,n2,Calp
                   eps = MyMolecule%oofock%elm2(I+offset,I+offset) &
                      & + MyMolecule%oofock%elm2(J+offset,J+offset) &
                      & - MyMolecule%vvfock%elm2(A,A) - MyMolecule%vvfock%elm2(B,B)
+                 ! Taibj(a,i,b,j) = tmpT/eps
                   eps = tmpT/eps
                   EJ = EJ + tmpR*eps
                   EK = EK + tmpG*eps
-               ENDIF
             ENDDO
          ENDDO
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
    EJK = -5.0E0_realk/4.0E0_realk*EJ + 1.0E0_realk/4.0E0_realk*EK    
-!   print *,"COULOMBE V5:  ", 5.0/4.0*EJ
-!   print *,"EXCHANGE V5: ",  1.0/4.0*EK
-!   print *,"COULOMBE V5 + EXCHANGE: V5", EJK      
 end subroutine ContractTwo4CenterF12IntegralsRIC_pf
 
 subroutine ContractTwo4CenterF12IntegralsRIX(nBA,n1,n2,CalphaG,Fii,EJK,dopair_occ_in)
@@ -3452,62 +3593,48 @@ subroutine ContractTwo4CenterF12IntegralsRIX(nBA,n1,n2,CalphaG,Fii,EJK,dopair_oc
 !   EJK = (ED*(0.5E0_realk) + (7.0/16.0*EJ + 1.0/16.0*EK)) 
 end subroutine ContractTwo4CenterF12IntegralsRIX
 
-subroutine ContractTwo4CenterF12IntegralsRIX_nc(nBA,n1,n2,CalphaC,CalphaG,EJK,dopair_occ_in)
+subroutine ContractTwo4CenterF12IntegralsRIX_nc(nBA,n1,n2,CalphaG,CalphaT,EJK)
    implicit none
    integer,intent(in)        :: nBA,n1,n2
-   real(realk),intent(in)    :: CalphaC(nBA,n2,n1)
    real(realk),intent(in)    :: CalphaG(nBA,n2,n1)
+   real(realk),intent(in)    :: CalphaT(nBA,n2,n1)
    real(realk),intent(inout) :: EJK
    !local variables
    integer :: q,p,i,j,alpha,beta,gamma
    real(realk) :: tmpG1,tmpG2,tmpG3,tmpG4,tmpR1
    real(realk) :: EJ,EK
-   !Dopair                                                                          
-   logical,intent(in),optional :: dopair_occ_in(n1,n1)
-   logical :: dopair_occ(n1,n1)
-   if(present(dopair_occ_in)) then
-      dopair_occ = dopair_occ_in
-   else
-      dopair_occ = .TRUE.
-   endif   
    !Exchange Ripjq*Gjpiq Scaling(N*N*O*O*Naux)
    EJ =  0.0E0_realk
    EK =  0.0E0_realk
    !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(q,p,i,j,alpha,beta,&
-   !$OMP gamma,tmpG1,tmpG2,tmpG3,tmpG4,tmpR1) SHARED(nBA,n1,n2,CalphaC,&
-   !$OMP CalphaG,EJK,dopair_occ) REDUCTION(+:EJ,EK)
+   !$OMP tmpG1,tmpG2,tmpG3,tmpG4,tmpR1) SHARED(nBA,n1,n2,CalphaG,&
+   !$OMP CalphaT,EJK) REDUCTION(+:EJ,EK)
    DO q=1,n2
       DO p=1,n2
          DO i=1,n1
             DO j=1,n1
-               if(dopair_occ(i,j)) then
                   tmpR1 = 0.0E0_realk
                   DO alpha = 1, nBA
-                     tmpR1 = tmpR1 + CalphaC(ALPHA,p,i)*CalphaC(ALPHA,q,j)
+                     tmpR1 = tmpR1 + CalphaG(ALPHA,p,i)*CalphaG(ALPHA,q,j)
                   ENDDO
                   tmpG1 = 0.0E0_realk
-                  DO beta = 1, nBA
-                     tmpG1 = tmpG1 + CalphaC(BETA,p,i)*CalphaG(BETA,q,j)
-                  ENDDO
                   tmpG2 = 0.0E0_realk
-                  DO beta = 1, nBA
-                     tmpG2 = tmpG2 + CalphaG(BETA,p,i)*CalphaC(BETA,q,j)
-                  ENDDO
                   tmpG3 = 0.0E0_realk
                   tmpG4 = 0.0E0_realk
-                  DO gamma = 1, nBA
-                     tmpG3 = tmpG3 + CalphaG(GAMMA,p,j)*CalphaC(GAMMA,q,i)
-                     tmpG4 = tmpG4 + CalphaC(GAMMA,p,j)*CalphaG(GAMMA,q,i)
+                  DO beta = 1, nBA
+                     tmpG1 = tmpG1 + CalphaG(BETA,p,i)*CalphaT(BETA,q,j)
+                     tmpG2 = tmpG2 + CalphaT(BETA,p,i)*CalphaG(BETA,q,j)
+                     tmpG3 = tmpG3 + CalphaT(BETA,p,j)*CalphaG(BETA,q,i)
+                     tmpG4 = tmpG4 + CalphaG(BETA,p,j)*CalphaT(BETA,q,i)
                   ENDDO
                   EJ = EJ + tmpR1*(tmpG1 + tmpG2)
                   EK = EK + tmpR1*(tmpG3 + tmpG4)
-               endif
             ENDDO
          ENDDO
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
-   EJK = 7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK 
+   EJK = 7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK
 end subroutine ContractTwo4CenterF12IntegralsRIX_nc
 
 subroutine ContractTwo4CenterF12IntegralsRIX_ncMPI(nBA,n1,n2,CalphaCMPI,NBA2,&
@@ -3696,10 +3823,10 @@ subroutine ContractTwo4CenterF12IntegralsRIX_nc3(nBA,n1,n2,CalphaC,Fii,EJK,dopai
 end subroutine ContractTwo4CenterF12IntegralsRIX_nc3
 
 subroutine ContractTwo4CenterF12IntegralsRI2V3V4(nBA,NBA2,n1,n2,n3,nocv,&
-      & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,EJK3,EJK4,dopair_occ_in)
+      & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,EJK3,EJK4)
    implicit none
    integer,intent(in)        :: nBA,n1,n2,n3,nocv,NBA2
-   real(realk),intent(in)    :: CalphaRcabs(nBA2,n1,n3)
+   real(realk),intent(in)    :: CalphaRcabs(nBA2,nocv,n3)
    real(realk),intent(in)    :: CalphaGcabs(nBA,n1,n3)
    real(realk),intent(in)    :: CalphaR(nBA2,n1,nocv)
    real(realk),intent(in)    :: CalphaG(nBA,nocv,n1)
@@ -3709,14 +3836,6 @@ subroutine ContractTwo4CenterF12IntegralsRI2V3V4(nBA,NBA2,n1,n2,n3,nocv,&
    real(realk) :: tmpR3,tmpG13,tmpG23
    real(realk) :: tmpR4
    real(realk) :: EJ3, EJ4, EK3, EK4, ED
-   !Dopair                                                                          
-   logical,intent(in),optional :: dopair_occ_in(n1,n1)
-   logical :: dopair_occ(n1,n1)
-   if(present(dopair_occ_in)) then
-      dopair_occ = dopair_occ_in
-   else
-      dopair_occ = .TRUE.
-   endif   
    !Exchange Ripjq*Gjpiq Scaling(N*N*O*O*Naux)
    ED =  0.0E0_realk
    EJ3 =  0.0E0_realk
@@ -3725,42 +3844,38 @@ subroutine ContractTwo4CenterF12IntegralsRI2V3V4(nBA,NBA2,n1,n2,n3,nocv,&
    EK4 =  0.0E0_realk
    !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(m,c,i,j,alpha,beta,&
    !$OMP tmpR3,tmpG13,tmpG23,tmpR4) SHARED(nBA,n1,n2,n3,nocv,CalphaRcabs,NBA2,&
-   !$OMP CalphaGcabs,CalphaR,CalphaG,EJK3,EJK4,dopair_occ) REDUCTION(+:EJ3,EK3,EJ4,EK4,ED)
+   !$OMP CalphaGcabs,CalphaR,CalphaG,EJK3,EJK4) REDUCTION(+:EJ3,EK3,EJ4,EK4,ED)
    DO c=1,n3
       DO m=1,n2 !noccfull
          DO j=1,n1
             !Diagonal
-            IF(dopair_occ(J,J)) THEN
-               tmpR3 = 0.0E0_realk
-               DO alpha = 1,NBA2
-                  tmpR3 = tmpR3 + CalphaR(alpha,j,m)*CalphaRcabs(alpha,j,c)
-               ENDDO
-               tmpG13 = 0.0E0_realk
-               DO beta = 1,NBA
-                  tmpG13 = tmpG13 + CalphaG(beta,m,j)*CalphaGcabs(beta,j,c)
-               ENDDO
-               ED = ED + tmpR3*tmpG13
-            ENDIF
+            tmpR3 = 0.0E0_realk
+            DO alpha = 1,NBA2
+               tmpR3 = tmpR3 + CalphaR(alpha,j,m)*CalphaRcabs(alpha,j,c)
+            ENDDO
+            tmpG13 = 0.0E0_realk
+            DO beta = 1,NBA
+               tmpG13 = tmpG13 + CalphaG(beta,m,j)*CalphaGcabs(beta,j,c)
+            ENDDO
+            ED = ED + tmpR3*tmpG13
             !Non Diagonal
             DO i=j+1,n1
-               IF(dopair_occ(I,J)) THEN
-                  tmpR3 = 0.0E0_realk
-                  tmpR4 = 0.0E0_realk
-                  DO alpha = 1,NBA2
-                     tmpR3 = tmpR3 + CalphaR(alpha,i,m)*CalphaRcabs(alpha,j,c)
-                     tmpR4 = tmpR4 + CalphaR(alpha,j,m)*CalphaRcabs(alpha,i,c)
-                  ENDDO              
-                  tmpG13 = 0.0E0_realk
-                  tmpG23 = 0.0E0_realk
-                  DO beta = 1,NBA
-                     tmpG13 = tmpG13 + CalphaG(beta,m,i)*CalphaGcabs(beta,j,c)
-                     tmpG23 = tmpG23 + CalphaG(beta,m,j)*CalphaGcabs(beta,i,c)
-                  ENDDO
-                  EJ3 = EJ3 + tmpR3*tmpG13 
-                  EK3 = EK3 + tmpR3*tmpG23
-                  EJ4 = EJ4 + tmpR4*tmpG23
-                  EK4 = EK4 + tmpR4*tmpG13
-               ENDIF
+               tmpR3 = 0.0E0_realk
+               tmpR4 = 0.0E0_realk
+               DO alpha = 1,NBA2
+                  tmpR3 = tmpR3 + CalphaR(alpha,i,m)*CalphaRcabs(alpha,j,c)
+                  tmpR4 = tmpR4 + CalphaR(alpha,j,m)*CalphaRcabs(alpha,i,c)
+               ENDDO              
+               tmpG13 = 0.0E0_realk
+               tmpG23 = 0.0E0_realk
+               DO beta = 1,NBA
+                  tmpG13 = tmpG13 + CalphaG(beta,m,i)*CalphaGcabs(beta,j,c)
+                  tmpG23 = tmpG23 + CalphaG(beta,m,j)*CalphaGcabs(beta,i,c)
+               ENDDO
+               EJ3 = EJ3 + tmpR3*tmpG13 
+               EK3 = EK3 + tmpR3*tmpG23
+               EJ4 = EJ4 + tmpR4*tmpG23
+               EK4 = EK4 + tmpR4*tmpG13
             ENDDO
          ENDDO
       ENDDO
@@ -3769,6 +3884,69 @@ subroutine ContractTwo4CenterF12IntegralsRI2V3V4(nBA,NBA2,n1,n2,n3,nocv,&
    EJK3 = ED + 2.5E0_realk*EJ3-0.5E0_realk*EK3
    EJK4 = ED + 2.5E0_realk*EJ4-0.5E0_realk*EK4
 end subroutine ContractTwo4CenterF12IntegralsRI2V3V4
+
+subroutine ContractTwo4CenterF12IntegralsRI2V3aV4a(nBA,NBA2,n1,n2,n3,nocv,&
+      & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,EJK3,EJK4)
+   implicit none
+   integer,intent(in)        :: nBA,n1,n2,n3,nocv,NBA2
+   real(realk),intent(in)    :: CalphaRcabs(nBA2,nocv,n3)
+   real(realk),intent(in)    :: CalphaGcabs(nBA,n1,n3)
+   real(realk),intent(in)    :: CalphaR(nBA2,n1,nocv)
+   real(realk),intent(in)    :: CalphaG(nBA,nocv,n1)
+   real(realk),intent(inout) :: EJK3,EJK4
+   !local variables
+   integer     :: m,c,i,j,alpha,beta
+   real(realk) :: tmpR3,tmpG13,tmpG23
+   real(realk) :: tmpR4
+   real(realk) :: EJ3, EJ4, EK3, EK4, ED
+   !Exchange Ripjq*Gjpiq Scaling(N*N*O*O*Naux)
+   ED =  0.0E0_realk
+   EJ3 =  0.0E0_realk
+   EK3 =  0.0E0_realk
+   EJ4 =  0.0E0_realk
+   EK4 =  0.0E0_realk
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(m,c,i,j,alpha,beta,&
+   !$OMP tmpR3,tmpG13,tmpG23,tmpR4) SHARED(nBA,n1,n2,n3,nocv,CalphaRcabs,NBA2,&
+   !$OMP CalphaGcabs,CalphaR,CalphaG,EJK3,EJK4) REDUCTION(+:EJ3,EK3,EJ4,EK4,ED)
+   DO c=1,n3
+      DO m=1,n2 !noccfull
+         DO j=1,n1
+            !Diagonal
+            tmpR3 = 0.0E0_realk
+            DO alpha = 1,NBA2
+               tmpR3 = tmpR3 + CalphaR(alpha,j,m)*CalphaRcabs(alpha,j,c)
+            ENDDO
+            tmpG13 = 0.0E0_realk
+            DO beta = 1,NBA
+               tmpG13 = tmpG13 + CalphaG(beta,m,j)*CalphaGcabs(beta,j,c)
+            ENDDO
+            ED = ED + tmpR3*tmpG13
+            !Non Diagonal
+            DO i=j+1,n1
+               tmpR3 = 0.0E0_realk
+               tmpR4 = 0.0E0_realk
+               DO alpha = 1,NBA2
+                  tmpR3 = tmpR3 + CalphaR(alpha,i,m)*CalphaRcabs(alpha,j,c)
+                  tmpR4 = tmpR4 + CalphaR(alpha,j,m)*CalphaRcabs(alpha,i,c)
+               ENDDO              
+               tmpG13 = 0.0E0_realk
+               tmpG23 = 0.0E0_realk
+               DO beta = 1,NBA
+                  tmpG13 = tmpG13 + CalphaG(beta,m,i)*CalphaGcabs(beta,j,c)
+                  tmpG23 = tmpG23 + CalphaG(beta,m,j)*CalphaGcabs(beta,i,c)
+               ENDDO
+               EJ3 = EJ3 + tmpR3*tmpG13 
+               EK3 = EK3 + tmpR3*tmpG23
+               EJ4 = EJ4 + tmpR4*tmpG23
+               EK4 = EK4 + tmpR4*tmpG13
+            ENDDO
+         ENDDO
+      ENDDO
+   ENDDO
+   !$OMP END PARALLEL DO
+   EJK3 = ED + 2.5E0_realk*EJ3-0.5E0_realk*EK3
+   EJK4 = ED + 2.5E0_realk*EJ4-0.5E0_realk*EK4
+end subroutine ContractTwo4CenterF12IntegralsRI2V3aV4a
 
 subroutine ContractTwo4CenterF12IntegralsRI2V3V4_p(nBA,n1,n3,n2,nbasis,&
       & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,EJK3,EJK4,dopair_occ_in)

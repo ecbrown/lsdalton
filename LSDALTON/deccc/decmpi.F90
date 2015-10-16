@@ -2614,6 +2614,7 @@ contains
     call ls_mpi_buffer(DECitem%NaturalLinearScalingF12TermsB1,Master)
     call ls_mpi_buffer(DECitem%NaturalLinearScalingF12TermsV1,Master)
     call ls_mpi_buffer(DECitem%NaturalLinearScalingF12TermsX1,Master)
+    call ls_mpi_buffer(DECitem%F12CCSD,Master)
 
     call ls_mpi_buffer(DECitem%PureHydrogenDebug,Master)
     call ls_mpi_buffer(DECitem%StressTest,Master)
