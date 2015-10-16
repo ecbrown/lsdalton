@@ -115,8 +115,8 @@ subroutine local_excitation(ls,config,F,D,S,C)
 
    ! Local variables
    type(Matrix)         :: Bgrad(3),DIPLEN(3),GDB(1),Diplen_mo(3)
-   type(Matrix),pointer :: xsol(:), x_mo(:)
-   type(Matrix)         :: tempm1,tempm2,D_mo
+   type(Matrix),pointer :: xsol(:)
+   type(Matrix)         :: tempm1
    logical              :: lineq_x
    real(realk),pointer  :: eival(:),ExciMoments(:,:)
    integer              :: i,j,ifreq,nfreq,ndim,lupri,luerr,nexci,lueigvec
@@ -150,7 +150,6 @@ subroutine local_excitation(ls,config,F,D,S,C)
    lineq_x = .FALSE.
 
    call mem_alloc(xsol,nexci)
-   call mem_alloc(x_mo,nexci)
    do i = 1,nexci
       call mat_init(xsol(i),ndim,ndim)
    enddo
@@ -173,35 +172,36 @@ subroutine local_excitation(ls,config,F,D,S,C)
    ! Transform eigvec (xsol) to local basis:
    norb=C%ncol
    print *, norb, ndim
-   thres=1.0E-3_realk
+   thres=1.0E-2_realk
 
-   ! Get intermediates:
-   ! ------------------
+
+   ! Get Excitation vector in MO basis:
+   ! ----------------------------------
    do i=1,nexci
-      call util_scriptPx('T',D,S,xsol(i))
+      call util_scriptPx('N',D,S,xsol(i))
 
       ! X_mo = C^T S X_ao S C
       ! --------------------- 
-      call mat_init(x_mo(i),ndim,ndim)
-      call util_ao_to_mo_pab(S,C,xsol(i),x_mo(i),.false.)
-      call mat_free(xsol(i))
+      call mat_init(tempm1,ndim,ndim)
+      call util_ao_to_mo(S,xsol(i),tempm1,.false.)
+      call mat_trans(tempm1,xsol(i))
+      call mat_free(tempm1)
 
       write(lupri,*)
       write(lupri,'(a,i4)') "Excitation vector (in MO basis) num:",i
       write(lupri,'(a,E10.2)') "Only elements higher than ",thres
       write(lupri,*)
       
-      !call mat_print(w1,1,norb,1,norb,lupri)
       do p=1,nocc
          do q=1+nocc,norb
-            !if (abs(x_mo(i)%elms(p + (q-1)*norb)) > thres) then
-               write(lupri,'(2x,2I5,2F10.6)') p, q, x_mo(i)%elms(p + (q-1)*norb), x_mo(i)%elms(q + (p-1)*norb)
-            !end if
+            if (abs(xsol(i)%elms(p + (q-1)*norb)) > thres) then
+               write(lupri,'(2x,2I5,2F10.6)') p, q, abs(xsol(i)%elms(p + (q-1)*norb)), abs(xsol(i)%elms(q + (p-1)*norb))
+            end if
          end do
       end do
 
    end do
-   call mem_dealloc(xsol)
+
 
    ! Transition moments:
    ! *******************
@@ -212,37 +212,29 @@ subroutine local_excitation(ls,config,F,D,S,C)
 
    DO I = 1,3
       call mat_init(Diplen_mo(I),ndim,ndim)
-      call util_scriptPx('T',D,S,DIPLEN(I))
-      call util_ao_to_mo_pab(S,C,DIPLEN(I),Diplen_mo(I),.true.)
+      call util_ao_to_mo(S,DIPLEN(I),Diplen_mo(I),.true.)
       call mat_free(DIPLEN(I))
    ENDDO
 
    call mem_alloc(ExciMoments,nexci,3)
    DO J = 1,3        
       do I = 1, nexci     
-         call mat_init(tempm1,ndim,ndim)
-         call mat_trans(x_mo(I),tempm1)
-         ExciMoments(I,J) = mat_dotproduct(tempm1,Diplen_mo(J))
-         call mat_free(tempm1)
+         ExciMoments(I,J) = -2.0E0_realk*mat_dotproduct(Diplen_mo(J),xsol(I))
       enddo
       call mat_free(Diplen_mo(J))
    ENDDO
    do i = 1,nexci
-      call mat_free(x_mo(i))
+      call mat_free(xsol(i))
    enddo
-   call mem_dealloc(x_mo)
+   call mem_dealloc(xsol)
+
    call print_excit(ExciMoments,eival,config%response%alphainput,nexci,lupri)
-
-
-   call from_dalton(ls,config,F,D,S,C,nexci,molcfg,eival)
-
-
    call mem_dealloc(eival)
    call mem_dealloc(ExciMoments)
-
-
+   call util_free_MOstuff()
 
 end subroutine local_excitation
+
 
 !> author: Pablo Baudin
 subroutine from_dalton(ls,config,F,D,S,C,nexci,molcfg,eival)
@@ -290,19 +282,10 @@ subroutine from_dalton(ls,config,F,D,S,C,nexci,molcfg,eival)
    do i=1,ndim
       do j=1,int(ndim/num)
          read(98,'(4F18.14)') (C%elms( i + (k + (j-1)*num - 1)*ndim ), k=1,4 )
-         !print *, (C%elms( i + (k + (j-1)*num - 1)*ndim ), k=1,4 )
-         !do k=1,4
-         !   l = i + (k + (j-1)*num - 1)*ndim
-         !   print *, i, (k + (j-1)*num), l
-         !   read(98,'(F14.0)') C%elms(l)
-         !   print *, C%elms(l)
-         !end do
       end do
       do j=1,mod(ndim,num)
          l = i + (j + int(ndim/num)*num - 1)*ndim
-         !print *, i, (j + int(ndim/num)*num), l
          read(98,'(F18.14)') C%elms(l)
-         !print *, C%elms(l)
       end do
    end do
    close(unit=98)
@@ -329,12 +312,9 @@ subroutine from_dalton(ls,config,F,D,S,C,nexci,molcfg,eival)
       write(lupri,'(a,E10.2)') "Only elements higher than ",thres
       write(lupri,*)
 
-      !call mat_print(w1,1,norb,1,norb,lupri)
       do p=1,nocc
          do q=1+nocc,norb
-            !if (abs(x_mo(i)%elms(p + (q-1)*norb)) > thres) then
             write(lupri,'(2x,2I5,2F10.6)') p, q, x_mo(i)%elms(p + (q-1)*norb), x_mo(i)%elms(q + (p-1)*norb)
-            !end if
          end do
       end do
 
@@ -348,22 +328,48 @@ subroutine from_dalton(ls,config,F,D,S,C,nexci,molcfg,eival)
    call mat_init(DIPLEN(2),ndim,ndim)
    call mat_init(DIPLEN(3),ndim,ndim)
    call II_get_integral(LUPRI,LUERR,molcfg%SETTING,DIPLEN,3,'DIPLEN ')
-
+   !----------------------------------------------------------
+   ! MO WAY:
    DO I = 1,3
+      call mat_print(DIPLEN(I),1,ndim,1,ndim,lupri)
       call mat_init(Diplen_mo(I),ndim,ndim)
       !call util_scriptPx('T',D,S,DIPLEN(I))
       call util_ao_to_mo_pab(S,C,DIPLEN(I),Diplen_mo(I),.true.)
       call mat_free(DIPLEN(I))
    ENDDO
+   !!----------------------------------------------------------
+   !! AO WAY
+   !call mat_init(tempm1,ndim,ndim)
+   !call mat_mul(D,S,'n','n',1.0E0_realk,0.0E0_realk,tempm1)
+   !DO I = 1,3
+   !   call mat_print(DIPLEN(I),1,ndim,1,ndim,lupri)
+   !   call mat_init(Bgrad(I),ndim,ndim)
+   !   call mat_mul(DIPLEN(I),tempm1,'N','N',1.0E0_realk,0.0E0_realk,Bgrad(I))
+   !   call mat_mul(tempm1,DIPLEN(I),'T','N',-1.0E0_realk,1.0E0_realk,Bgrad(I))
+   !   call mat_free(DIPLEN(I))
+   !   call util_scriptPx('T',D,S,Bgrad(I))
+     
+   !   ! transform to MO
+   !   call mat_init(Diplen_mo(I),ndim,ndim)
+   !   call util_ao_to_mo_pab(S,C,Bgrad(I),Diplen_mo(I),.false.)
+   !ENDDO
+   !call mat_free(tempm1)
+   !!---------------------------------------------------------
+
 
    call mem_alloc(ExciMoments,nexci,3)
    DO J = 1,3        
       do I = 1, nexci     
-         call mat_init(tempm1,ndim,ndim)
+         !call mat_init(tempm1,ndim,ndim)
          !call mat_trans(x_mo(I),tempm1)
-         ExciMoments(I,J) = mat_dotproduct(tempm1,Diplen_mo(J))
-         ExciMoments(I,J) = mat_dotproduct(tempm1,Diplen_mo(J))
-         call mat_free(tempm1)
+
+         ! MO WAY
+         ExciMoments(I,J) = mat_dotproduct(Diplen_mo(J),X_mo(I))
+
+         ! AO WAY
+         !ExciMoments(I,J) = -2.E0_realk*mat_dotproduct(Diplen_mo(J),x_mo(I))
+
+         !call mat_free(tempm1)
       enddo
       call mat_free(Diplen_mo(J))
    ENDDO

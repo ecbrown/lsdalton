@@ -613,9 +613,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
                  call mat_diag_f(F(1),S,eival,Cmo)
                  deallocate(eival)
               end if
-              print *, "DBG",cmo%nrow, cmo%ncol
               call local_excitation(ls,config,F(1),D(1),S,cmo)
-              stop "DONE WITH LOCAL EXCITATION"
+              call mat_free(Cmo)
            ELSE
 #ifdef VAR_RSP
               call lsdalton_response(ls,config,F(1),D(1),S)
