@@ -420,7 +420,7 @@ contains
     ! **********
     nbasis = MyMolecule%nbasis
     nvirt  = MyMolecule%nvirt
-    call determine_CABS_nbast(ncabsAO,mylsitem%setting,DECinfo%output)
+    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output)
 
     ! Set number of occupied orbitals
     if(DECinfo%frozencore) then
@@ -1401,7 +1401,7 @@ contains
     nvirt = MyMolecule%nvirt
     nbasis = MyMolecule%nbasis
     noccfull = nocc
-    call determine_CABS_nbast(ncabsAO,mylsitem%setting,DECinfo%output)
+    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output)
     ! Get full CCSD singles (Tai) and doubles (Taibj) amplitudes
     call full_get_ccsd_singles_and_doubles(MyMolecule,MyLsitem,Tai,Taibj)
 

@@ -228,13 +228,13 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    nocv = nvirt + noccfull
 
    IF(master)THEN
-      call determine_CABS_nbast(ncabsAO,mylsitem%setting,DECinfo%output)
+      call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output)
       call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,MyMolecule%Co%elm2,&
            & MyMolecule%Cv%elm2,CMO_std)
-      call build_CABS_MO(ncabsAO,lupri,mylsitem%setting,CMO_std,CMO_cabs)
+      call build_CABS_MO(ncabsAO,lupri,mylsitem,CMO_std,CMO_cabs)
       call mat_free(CMO_std)
       ncabsMO = CMO_CABS%ncol
-      call build_RI_MO(CMO_RI,nCabsAO,mylsitem%SETTING,lupri)
+      call build_RI_MO(CMO_RI,nCabsAO,mylsitem,lupri)
    ENDIF
 
    ! ***********************************************************

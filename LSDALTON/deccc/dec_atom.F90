@@ -2411,7 +2411,7 @@ contains
     integer :: ncabsAO,i,offset
     real(realk),pointer :: Cocctot(:,:)
 
-    call determine_CABS_nbast(ncabsAO,mylsitem%setting,DECinfo%output)
+    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output)
 
     ! Construct matrix with ALL MO coefficients (core+valence)
     ! --------------------------------------------------------
@@ -2435,7 +2435,7 @@ contains
     call collect_MO_coeff_in_one_matrix_from_real(fragment%nbasis,fragment%nocctot, &
          & fragment%nvirtAOS,Cocctot, fragment%Cv,CMO_std)
     call mem_dealloc(Cocctot)
-    call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem%setting,CMO_std,CMO_cabs)
+    call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_cabs)
     call mat_free(CMO_std)
 
     call mem_alloc(fragment%Ccabs,CMO_cabs%nrow,CMO_cabs%ncol)
@@ -2455,8 +2455,8 @@ contains
     type(matrix) :: CMO_RI
     integer :: ncabsAO
 
-    call determine_CABS_nbast(ncabsAO,mylsitem%setting,DECinfo%output)
-    call build_RI_MO(CMO_RI,ncabsAO,mylsitem%SETTING,DECinfo%output)
+    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output)
+    call build_RI_MO(CMO_RI,ncabsAO,mylsitem,DECinfo%output)
     call mem_alloc(fragment%Cri,ncabsAO,ncabsAO) 
     call mat_to_full(CMO_RI,1.0E0_realk,fragment%Cri)
     call mat_free(CMO_RI)

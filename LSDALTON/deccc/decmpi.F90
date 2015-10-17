@@ -2605,6 +2605,7 @@ contains
     call ls_mpi_buffer(DECitem%F12,Master)
     call ls_mpi_buffer(DECitem%F12fragopt,Master)
     call ls_mpi_buffer(DECitem%F12DEBUG,Master)
+    call ls_mpi_buffer(DECitem%FullcabsAtomicExtent,Master)
     call ls_mpi_buffer(DECitem%F12Ccoupling,Master)
     call ls_mpi_buffer(DECitem%F12singles,Master)
     call ls_mpi_buffer(DECitem%F12singlesMaxIter,Master)
@@ -2621,7 +2622,7 @@ contains
     call ls_mpi_buffer(DECitem%AtomicExtent,Master)
     call ls_mpi_buffer(DECitem%MPMP2,Master)
     !RIMP2 settings
-    call ls_mpi_buffer(DECitem%AuxAtomicExtent,Master)
+    call ls_mpi_buffer(DECitem%FullAuxAtomicExtent,Master)
     call ls_mpi_buffer(DECitem%NAF,Master)
     call ls_mpi_buffer(DECitem%NAFthreshold,Master)
     call ls_mpi_buffer(DECitem%RIMPSubGroupSize,Master)

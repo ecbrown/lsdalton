@@ -202,6 +202,7 @@ contains
     integer(kind=long) :: nSize,nsize1,nsize2,nsize3
     logical :: ChangedDefault
     integer :: oldAOdfAux, oldAORegular, nbasis2
+    TYPE(MoleculeInfo),pointer :: molecule4,molecule3
 
     !========================================================
     !  MPI related stuff
@@ -284,7 +285,7 @@ contains
     !========================================================
     call determine_maxBatchOrbitalsize(DECinfo%output,MyFragment%mylsitem%SETTING,MinAuxBatch,'D')
 
-    IF(DECinfo%AuxAtomicExtent)THEN
+    IF(DECinfo%FullAuxAtomicExtent)THEN
        call getMolecularDimensions(MyFragment%mylsitem%INPUT%AUXMOLECULE,nAtomsAux,nBasis2,nAux)
     ELSE
        call getMolecularDimensions(MyFragment%mylsitem%SETTING%MOLECULE(1)%p,nAtomsAux,nBasis2,nAux)
@@ -717,9 +718,16 @@ contains
     intspec(4) = '2' !The f12 Operator
     intspec(5) = '2' !The f12 Operator 
     !Unique: CalphaXcabsAO(NBA,noccEOS,ncabsAO)
+    IF(DECinfo%FullCabsAtomicExtent)THEN
+       molecule4 => MyFragment%mylsitem%SETTING%MOLECULE(4)%p
+       MyFragment%mylsitem%SETTING%MOLECULE(4)%p => MyFragment%mylsitem%INPUT%AUXMOLECULE
+    ENDIF
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
        & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_RI,ncabsAO,&
        & mynum,numnodes,CalphaXcabsAO,NBA,ABdecompX,ABdecompCreateX,intspec,use_bg_buf)
+    IF(DECinfo%FullCabsAtomicExtent)THEN
+       MyFragment%mylsitem%SETTING%MOLECULE(4)%p => molecule4
+    ENDIF
 
     call LSTIMER('DEC RIMP2F12 START:B2B3',TS2,TE2,DECinfo%output,ForcePrint)   
 
@@ -881,6 +889,10 @@ contains
     intspec(3) = 'C' !CABS AO basis function on center 4
     intspec(4) = 'C' !The Coulomb Operator
     intspec(5) = 'C' !The Coulomb Operator
+    IF(DECinfo%FullCabsAtomicExtent)THEN
+       molecule4 => MyFragment%mylsitem%SETTING%MOLECULE(4)%p
+       MyFragment%mylsitem%SETTING%MOLECULE(4)%p => MyFragment%mylsitem%INPUT%AUXMOLECULE
+    ENDIF
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
          & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABS,ncabsMO,&
          & mynum,numnodes,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
@@ -894,6 +906,9 @@ contains
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
          & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABS,ncabsMO,&
          & mynum,numnodes,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+    IF(DECinfo%FullCabsAtomicExtent)THEN
+       MyFragment%mylsitem%SETTING%MOLECULE(4)%p => molecule4
+    ENDIF
 
     call LSTIMER('DEC RIMP2F12 START:V3V4',TS2,TE2,DECinfo%output,ForcePrint)
 
@@ -1031,15 +1046,21 @@ contains
      call dgemm('N','N',M,N,K,1.0E0_realk,CalphaCocc,M,Fkj,K,0.0E0_realk,CalphaT,M)
 
      intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-     intspec(2) = 'C' !Regular AO basis function on center 4 
-     intspec(3) = 'R' !Cabs AO basis function on center 3
+     intspec(2) = 'C' !Regular AO basis function on center 3 
+     intspec(3) = 'R' !Cabs AO basis function on center 4
      intspec(4) = 'G' !The Gaussian geminal operator g
      intspec(5) = 'G' !The Gaussian geminal operator g
-     
+     IF(DECinfo%FullCabsAtomicExtent)THEN
+        molecule3 => MyFragment%mylsitem%SETTING%MOLECULE(3)%p
+        MyFragment%mylsitem%SETTING%MOLECULE(3)%p => MyFragment%mylsitem%INPUT%AUXMOLECULE
+     ENDIF
      call Build_CalphaMO2(MyFragment%MyLsitem,master,ncabsAO,nbasis,nAux,LUPRI, &
         & FORCEPRINT,wakeslaves,CMO_CABS,ncabsMO,CoAOS,noccAOS, &
         & mynum,numnodes,CalphaCcabsT,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
-     
+     IF(DECinfo%FullCabsAtomicExtent)THEN
+        MyFragment%mylsitem%SETTING%MOLECULE(3)%p => molecule3
+     ENDIF
+
      nsize = NBA*noccEOS*ncabsMO
      call mem_alloc(CalphaP,nsize)
      M = NBA*ncabsMO        
@@ -1132,9 +1153,16 @@ contains
    intspec(3) = 'C' !Regular AO basis function on center 4
    intspec(4) = 'G' !The f12 Operator
    intspec(5) = 'G' !The f12 Operator
+   IF(DECinfo%FullCabsAtomicExtent)THEN
+      molecule4 => MyFragment%mylsitem%SETTING%MOLECULE(4)%p
+      MyFragment%mylsitem%SETTING%MOLECULE(4)%p => MyFragment%mylsitem%INPUT%AUXMOLECULE
+   ENDIF
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
          & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_RI,ncabsAO,&
          & mynum,numnodes,CalphaGcabsAO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+   IF(DECinfo%FullCabsAtomicExtent)THEN
+      MyFragment%mylsitem%SETTING%MOLECULE(4)%p => molecule4
+   ENDIF
 
     nsize = nBA*noccEOS*ncabsAO
     call mem_alloc(CalphaD, nsize)

@@ -3249,6 +3249,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
      print*,'Memory stat before ls_getIntegrals1'
      call stats_globalmem(6)
   ENDIF
+  call ls_setDefaultFragments(setting)
   call ls_getIntegrals1(ao(1),AOempty,ao(2),ao(3),Oper,RegularSpec,ContractedInttype,0,SETTING,LUPRI,LUERR)
   IF(MemDebugPrint)THEN
      print*,'Memory stat after ls_getIntegrals1'

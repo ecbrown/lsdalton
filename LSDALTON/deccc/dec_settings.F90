@@ -519,10 +519,9 @@ contains
 
        !KEYWORDS FOR RIMP2 (.RIMP2) 
        !**************************
-       case('.AUXATOMICEXTENT')
-          !Include all atomic orbitals on all atoms in the molecule (not just fragment) 
-          !maybe need to have a procedure to optimize this set of atoms
-          DECinfo%AuxAtomicExtent  = .true.
+       case('.INCLUDEFULLAUX')
+          !Include all atomic orbitals on all atoms in the molecule 
+          DECinfo%FullAuxAtomicExtent  = .true.
        case('.NAF')
           DECinfo%NAF                      = .true.
        case('.NAFTHRESHOLD')
@@ -632,6 +631,9 @@ contains
           DECinfo%F12=.true.
           DECinfo%F12fragopt=.true.
           doF12 = .TRUE.
+       case('.INCLUDEFULLCABS')
+          !Include all cabsatomic orbitals on all atoms in the molecule 
+          DECinfo%FullCabsAtomicExtent  = .true.
        case('.F12DEBUG')     
           DECinfo%F12=.true.
           DECinfo%F12DEBUG=.true.

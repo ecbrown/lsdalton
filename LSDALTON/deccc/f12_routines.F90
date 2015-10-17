@@ -470,15 +470,15 @@ module f12_routines_module
           doRI = .TRUE.
        endif
     enddo
-    call determine_CABS_nbast(nCabsAO,mylsitem%SETTING,lupri)
+    call determine_CABS_nbast(nCabsAO,mylsitem,lupri)
     IF(doCABS)THEN
        call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,Cocc,Cvirt,CMO_std)
-       call build_CABS_MO(ncabsAO,lupri,mylsitem%setting,CMO_std,CMO_cabs)
+       call build_CABS_MO(ncabsAO,lupri,mylsitem,CMO_std,CMO_cabs)
        call mat_free(CMO_std)
        ncabs = CMO_cabs%ncol
     ENDIF
     IF(doRI)THEN
-       call build_RI_MO(CMO_ri,nCabsAO,mylsitem%SETTING,lupri)
+       call build_RI_MO(CMO_ri,nCabsAO,mylsitem,lupri)
     ENDIF
     do i=1,2
        if(string(i).EQ.'i')then !occupied active
@@ -2004,15 +2004,15 @@ module f12_routines_module
           doRI = .TRUE.
        endif
     enddo
-    call determine_CABS_nbast(nCabsAO,mylsitem%SETTING,lupri)
+    call determine_CABS_nbast(nCabsAO,mylsitem,lupri)
     IF(doCABS)THEN
        call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,Cocc,Cvirt,CMO_std)
-       call build_CABS_MO(ncabsAO,lupri,mylsitem%setting,CMO_std,CMO_cabs)
+       call build_CABS_MO(ncabsAO,lupri,mylsitem,CMO_std,CMO_cabs)
        call mat_free(CMO_std)
        ncabs = CMO_cabs%ncol
     ENDIF
     IF(doRI)THEN
-       call build_RI_MO(CMO_ri,nCabsAO,mylsitem%SETTING,lupri)
+       call build_RI_MO(CMO_ri,nCabsAO,mylsitem,lupri)
     ENDIF
     do i=1,4
        if(string(i).EQ.'i')then !occupied active
@@ -2346,7 +2346,7 @@ module f12_routines_module
     nbasis = MyMolecule%nbasis
     nocc   = MyMolecule%nocc
     nvirt  = MyMolecule%nvirt
-    call determine_CABS_nbast(ncabsAO,mylsitem%setting,DECinfo%output)
+    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output)
     noccfull = nocc
 
     ! Fock matrices

@@ -1168,7 +1168,7 @@ contains
      !     Fock(nCabsAO,nbasis) and be a 
      !     half transfomed matrix
 
-     call determine_CABS_nbast(ncabsAO,MyLsitem%setting,DECinfo%output)
+     call determine_CABS_nbast(ncabsAO,MyLsitem,DECinfo%output)
 
      nocvfull = nocc + nvirt
 
@@ -1201,7 +1201,7 @@ contains
      ! KK - quick and ugly fix to get number of CABS MOs for full molecule
      call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,MyMolecule%Co%elm2,&
           & MyMolecule%Cv%elm2,CMO_std)
-     call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem%setting,CMO_std,CMO_cabs)
+     call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_cabs)
      call mat_free(CMO_std)
      MyMolecule%nCabsMO = CMO_cabs%ncol
      call mat_free(CMO_cabs)
