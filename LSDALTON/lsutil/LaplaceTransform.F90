@@ -35,7 +35,6 @@ MODULE LaplaceTransformMOD
     real(realk) :: thomas_t(10)
 
     tolerance = 1.0e-008
-    write (*,*) 'tolerance    ',tolerance
 
     do j=1,omega
        t(j) = 0.0E0_realk
@@ -60,17 +59,16 @@ MODULE LaplaceTransformMOD
 
     xmin = 2*(eps(N_occ+1) - eps(N_occ))
     xmax = 2*(eps(N_tot) - eps(1))
-    write (*,*) 'xmax, xmin', xmax, xmin
 
-    thomas_p = .true.
+    thomas_p = .false.
     if (thomas_p) then
        thomas_t(:) = -thomas_t
        call q_error(lsq_q1, lsq_q2, thomas_w, thomas_t, omega, eps, N_tot, N_occ, N_virt)
-       write (*,*) 'thomas'
-       write (*,*) 'w', thomas_w
-       write (*,*) 't', thomas_t
-       write (*,*) 'lsq_err', lsq_q1, lsq_q2
-       write (*,*) ''
+       ! write (*,*) 'thomas'
+       ! write (*,*) 'w', thomas_w
+       ! write (*,*) 't', thomas_t
+       ! write (*,*) 'lsq_err', lsq_q1, lsq_q2
+       ! write (*,*) ''
     end if
 
     old_p = .true.
@@ -78,37 +76,33 @@ MODULE LaplaceTransformMOD
        call exponents(t, omega, xmin, xmax)
        call weigths(w, t, omega, eps, N_tot, N_occ, N_virt)
        call q_error(lsq_q1, lsq_q2, w, t, omega, eps, N_tot, N_occ, N_virt)
-       write (*,*) 'original'
-       write (*,*) 'w', w
-       write (*,*) 't', t
-       write (*,*) 'lsq_err', lsq_q1, lsq_q2
-       write (*,*) ''
+       ! write (*,*) 'original'
+       ! write (*,*) 'w', w
+       ! write (*,*) 't', t
+       ! write (*,*) 'lsq_err', lsq_q1, lsq_q2
+       ! write (*,*) ''
     end if
     
     erik_p = .false.
     if (erik_p) then
        call erik(w_new, t_new, omega, xmin, xmax, eps, N_tot, N_occ, N_virt)
        call q_error(lsq_q1, lsq_q2, w_new, t_new, omega, eps, N_tot, N_occ, N_virt)
-       write (*,*) 'erik'
-       write (*,*) 'w', w_new
-       write (*,*) 't', t_new
-       write (*,*) 'lsq_err', lsq_q1, lsq_q2
+       ! write (*,*) 'erik'
+       ! write (*,*) 'w', w_new
+       ! write (*,*) 't', t_new
+       ! write (*,*) 'lsq_err', lsq_q1, lsq_q2
     end if
-    converge_p = .true.
     converge_p = .false.
     if (converge_p) then
        call iterate_wt(w_new, w, t_new, t, omega, xmin, xmax, eps, N_tot, N_occ, N_virt, iterations)
-       write (*,*) 'iterated results, converged in', iterations, 'iterations'
-       write (*,*) 'w', w
-       write (*,*) 't', t
-       write (*,*) 'lsq_err', lsq_q1, lsq_q2
+       ! write (*,*) 'iterated results, converged in', iterations, 'iterations'
+       ! write (*,*) 'w', w
+       ! write (*,*) 't', t
+       ! write (*,*) 'lsq_err', lsq_q1, lsq_q2
     end if
-    
-    ! Flip sign due to THomas' convention
+
+    ! Flip sign due to Thomas' convention
     t(:) = -t(:)
-    write (*,*) 'Final values:'
-    write (*,*) 'w', w
-    write (*,*) 't', t
 
   end subroutine get_laplace_quadrature_points
 
@@ -137,11 +131,6 @@ MODULE LaplaceTransformMOD
     lt0 = -log(xmin)
     ltn = -log(xmax)
     ltincr = (lt0 - ltn)/(omega - 1.0E0_realk - (omega/3))
-!    write (*,*) 'lt0   ', lt0
-!    write (*,*) 'ltn   ', ltn
-!    write (*,*) 'ltincr', ltincr
-!    write (*,*) 'xmin', xmin
-!    write (*,*) 'xmax', xmax
     t = exp(ltn + (step(1:omega))*ltincr)
 
   end subroutine exponents
@@ -163,7 +152,7 @@ MODULE LaplaceTransformMOD
 
     integer :: alpha, beta, ix, jx, ax, bx,j,k
     real(realk) :: x0, x1, eps_aibj, eps_aij
-    real(realk) :: work(5*omega) 
+    real(realk) :: work(5*omega)
     real(realk) :: C(omega), eigvals(omega), tmp(omega)
     real(realk) :: A(omega, omega), U(omega, omega)
     real(realk), parameter :: epsilon = 1.0e-12_realk
@@ -204,7 +193,7 @@ MODULE LaplaceTransformMOD
           end if
        end do
     end do
-    
+
     ! 2) Find eigenvalues of A
     ! A = U eigvals U^+
     ! W = (U eigvals^-1 U^+) C
@@ -242,9 +231,9 @@ MODULE LaplaceTransformMOD
   end subroutine weigths
 
 
-  ! ============================================================================ !
+  ! ========================================================================== !
   ! Get w for a given set of t
-  ! ============================================================================ !
+  ! ========================================================================== !
   subroutine get_w_given_t(w_new, w, t, omega, eps, N_tot, N_occ, N_virt)
     implicit none
 
@@ -345,9 +334,9 @@ MODULE LaplaceTransformMOD
   end subroutine get_w_given_t
 
 
-  ! ============================================================================ !
+  ! ========================================================================== !
   ! Get t for a given set of w
-  ! ============================================================================ !
+  ! ========================================================================== !
   subroutine get_t_given_w(t_new, t, w, omega, eps, N_tot, N_occ, N_virt)
     implicit none
 
@@ -424,11 +413,6 @@ MODULE LaplaceTransformMOD
           hessian_matrix(m, l) = 2.0E0_realk*h_lm
        end do
     end do
-    
-    ! Hw + g = 0
-    ! H = U eigvals U^+
-    ! w = -Hg
-    ! U^+C = UC --> w = -U alpha^-1 U g
     info0 = 0
     info1 = 5*omega
     do j=1,omega
@@ -457,9 +441,9 @@ MODULE LaplaceTransformMOD
 
   end subroutine get_t_given_w
 
-  ! ============================================================================ !
+  ! ========================================================================== !
   ! Eriks algorithm
-  ! ============================================================================ !
+  ! ========================================================================== !
   subroutine erik(w, t, omega, xmin, xmax, eps, N_tot, N_occ, N_virt)
     integer, intent(in) :: omega
     integer, intent(in) :: N_tot
@@ -468,33 +452,29 @@ MODULE LaplaceTransformMOD
     real(realk), intent(in) :: xmin, xmax
     real(realk), intent(in) :: eps(N_tot)
     real(realk), intent(inout) :: w(omega), t(omega)
-    
+
     integer :: ix, jx,i,j
     real(realk) :: tmin, tmax, step
     real(realk) :: beta(omega), y(omega), x(omega), sigma(omega), sigma_d(omega)
     real(realk) :: f(omega,omega), f_d(omega,omega)
-    
+
     tmin = 1./xmax
     tmax = 1./xmin
     step = (tmin - tmax)/(omega - 1)
- 
+
     do j=1,omega
        do i=1,omega
           f(i,j) = 0.0E0_realk
           f_d(i,j) = 0.0E0_realk
        enddo
     enddo
-    
+
     do ix = 1, omega
        y(ix) = tmin - step*(ix-1)
     end do
     do i=1,omega
        x(i) = 1.0E0_realk/y(i)
     enddo
-    ! write (*,*) 'x', x
-    ! write (*,*) 'y', y
-    ! write (*,*) 'w', w
-    ! write (*,*) 't', t
     do i=1,omega
        beta(i) = 0.0E0_realk
     enddo
@@ -522,23 +502,15 @@ MODULE LaplaceTransformMOD
        enddo
        beta(ix) = -f_d(ix, ix)/f(ix, ix)
        w(ix) = exp(beta(ix)*x(ix))*(y(ix) - sigma(ix))
-       !    sigma = 0
-       !    do jx = 1, ix-1
-       !       sigma = sigma + ((-1)**(ix-jx))*w(jx)*exp(-beta(jx)*x(ix))
-       !   end do
-       !   beta(ix) = -y(ix)*log((1./w(ix))*(y(ix) + sigma))
-       !   write(*,*) beta(ix), y(ix), sigma, 1/w(ix)
     end do
     do i=1,omega
        t(i) = beta(i)
     enddo
-    ! write (*,*) 'beta', beta
-    ! write (*,*) 'w', w
   end subroutine erik
 
-  ! ============================================================================ !
+  ! ========================================================================== !
   ! convergence_test
-  ! ============================================================================ !
+  ! ========================================================================== !
   subroutine convergence_test(converged_p, w_new, w, t_new, t, omega, tolerance)
     implicit none
 
@@ -558,10 +530,6 @@ MODULE LaplaceTransformMOD
     w_s = sum(w_d)
     t_s = sum(t_d)
 
-    ! write (*,*) 'wd', w_d
-    ! write (*,*) 'td', t_d
-    ! write (*,*) 'ws', w_s
-    ! write (*,*) 'ts', t_s
     if ((w_s + t_s) < tolerance) then
        converged_p = .true.
     else
@@ -570,9 +538,9 @@ MODULE LaplaceTransformMOD
   end subroutine convergence_test
 
 
-  ! ============================================================================ !
+  ! ========================================================================== !
   ! Iterative optimization of w and t
-  ! ============================================================================ !
+  ! ========================================================================== !
   subroutine iterate_wt(w_out, w_in, t_out, t_in, omega, xmin, xmax, eps, N_tot, N_occ, N_virt, iterations)
     implicit none
 
@@ -587,7 +555,7 @@ MODULE LaplaceTransformMOD
     real(realk), intent(in) :: eps(N_tot)
     real(realk), intent(inout) :: w_out(omega)
     real(realk), intent(inout) :: t_out(omega)
-    
+
     real(realk) :: w_new(omega), t_new(omega), w_prev(omega), t_prev(omega)
     real(realk), parameter :: tolerance = 1.0e-008
     real(realk) :: lsq_q1, lsq_q2
@@ -605,15 +573,10 @@ MODULE LaplaceTransformMOD
     ix = 1
     converged_p = .false.
     do while ((.not. converged_p) .and. (ix < maxitr))
-       write (*,*) 'iteration', ix
        call get_w_given_t(w_new, w_prev, t_prev, omega, eps, N_tot, N_occ, N_virt)
        call get_t_given_w(t_new, t_prev, w_prev, omega, eps, N_tot, N_occ, N_virt)
        call q_error(lsq_q1, lsq_q2, w_new, t_new, omega, eps, N_tot, N_occ, N_virt)
        call convergence_test(converged_p, w_new, w_prev, t_new, t_prev, omega, tolerance)
-       write (*,*) 'w', w_new
-       write (*,*) 't', t_new
-       write (*,*) 'lsq_err', lsq_q1, lsq_q2
-       write (*,*) ''
        do i = 1,omega
           t_prev(i) = t_new(i)
           W_prev(i) = w_new(i)
@@ -696,4 +659,3 @@ subroutine q_error(q1, q2, w, t, omega, eps, N_tot, N_occ, N_virt)
 end subroutine q_error
 
 end MODULE LAPLACETRANSFORMMOD
-
