@@ -93,7 +93,6 @@ contains
              !This is not a production code - it is too slow.
              call full_canonical_mp2_f12(MyMolecule,MyLsitem,D,Ecorr)
              elseif(DECinfo%ccModel==MODEL_RIMP2) then
-
              if(DECinfo%F12CCSD) then
                 print *,"F12CCSD"
                 call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)
@@ -186,6 +185,7 @@ contains
             & 0.0E0_realk,0.0E0_realk,0.0E0_realk,0.0E0_realk)
 
     end if DoCorrelatedCalculation
+
 
   end subroutine full_driver
 

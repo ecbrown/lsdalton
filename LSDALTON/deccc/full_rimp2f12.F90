@@ -20,34 +20,22 @@ use f12ri_util_module,only: GeneralTwo4CenterF12RICoef1112, &
        & F12RIB5,F12RIB5MPI,F12RIB4,F12RIB4MPI
 
 use f12_routines_module,only: &
-     & ContractOne4CenterF12IntegralsRI,&
+     & ContractOne4CenterF12IntegralsRI_V1,&
      & ContractOne4CenterF12IntegralsRI2,&
-     & ContractOne4CenterF12IntegralsRI2_nc,&
+     & ContractOne4CenterF12IntegralsRI_X1,&
      & ContractOne4CenterF12IntegralsRobustRI,&
-     & ContractOne4CenterF12IntegralsRIB23,&
-     & ContractTwo4CenterF12IntegralsRI_pf,&
+     & ContractOne4CenterF12IntegralsRI_B2B3,&
+     & ContractTwo4CenterF12IntegralsRI_V2,&
      & ContractTwo4CenterF12IntegralsRIX,&
-     & ContractTwo4CenterF12IntegralsRIX_nc,&
-     & ContractTwo4CenterF12IntegralsRIX_ncMPI,&
-     & ContractTwo4CenterF12IntegralsRI2V3V4,&
-     & ContractTwo4CenterF12IntegralsRIC_pf,&
-     & ContractTwo4CenterF12IntegralsRIX3X4_nc,&
-     & ContractTwo4CenterF12IntegralsRIX3X4_ncMPI,&
+     & ContractTwo4CenterF12IntegralsRI_X2,&
+     & ContractTwo4CenterF12IntegralsRI_X2MPI,&
+     & ContractTwo4CenterF12IntegralsRI_V3V4,&
+     & ContractTwo4CenterF12IntegralsRI_V5,&
+     & ContractTwo4CenterF12IntegralsRI_X3X4,&
+     & ContractTwo4CenterF12IntegralsRI_X3X4MPI,&
      & Contractone4centerF12integralsri_v1a,&
      & ContractTwo4centerF12integralsri_v2a,&
      & ContractTwo4CenterF12IntegralsRI_V2X2,&
-!     & ContractTwo4CenterF12IntegralsRIB4,&
-!     & ContractTwo4CenterF12IntegralsRIB4MPI,&
-!     & ContractTwo4CenterF12IntegralsRIB5,&
-!     & ContractTwo4CenterF12IntegralsRIB5MPI,&
-!     & ContractTwo4CenterF12IntegralsRIB6,&
-!     & ContractTwo4CenterF12IntegralsRIB6MPI,&
-!     & ContractTwo4CenterF12IntegralsRIB7,&
-!     & ContractTwo4CenterF12IntegralsRIB7MPI,&
-!     & ContractTwo4CenterF12IntegralsRIB8,&
-!     & ContractTwo4CenterF12IntegralsRIB8MPI,&
-!     & ContractTwo4CenterF12IntegralsRIB9,&
-!     & ContractTwo4CenterF12IntegralsRIB9MPI,&
      & get_F12_mixed_MO_Matrices, free_f12_mixed_mo_matrices,&
      & MO_transform_AOMatrix
 
@@ -84,7 +72,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    type(matrix),intent(in) :: Dmat
    !> MP2-F12 correlation energy
    real(realk),intent(inout) :: mp2f12_energy
-   !> CCSDD amplitudes
+   !> CCSD amplitudes
    real(realk),intent(in),optional :: ccsd_Taibj(:,:,:,:)
    real(realk),intent(in),optional :: ccsd_Tai(:,:)
    
@@ -93,9 +81,6 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    !> Canonical MP2 correlation energy
    real(realk) :: mp2_energy
    real(realk) :: E21,Econt(1),E23
-   real(realk) :: ExchangeF12V1,CoulombF12V1
-   real(realk) :: ExchangeF12X1,CoulombF12X1
-   real(realk) :: ExchangeF12B1,CoulombF12B1
    real(realk) :: E_21,E_22,E_23, E_F12, E_21C, E_21Ctmp
    real(realk) :: EV1,EV2,EV3,EV4,EV5,EX1,EX2,EX3,EX4
    real(realk) :: EV1a,EV2a,EV3a,EV4a
@@ -149,8 +134,6 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    !========================================================
    ! Additional variables
    !========================================================
-   real(realk),pointer :: Taibj(:,:,:,:) !amplitudes not integrals
-   real(realk),pointer :: Tai(:,:) !amplitudes not integrals
  
    integer :: offset, noccfull, nocv,AuxMPIstartMy,iAuxMPIextraMy,AuxMPIstartMPI,iAuxMPIextraMPI
    integer,pointer :: nAuxMPI(:)
@@ -423,7 +406,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
          ! Calculate the Fitting Coefficients (alpha|F|ij)
          intspec(4) = 'F' !The Gaussian geminal divided by the Coulomb operator g/r12 (GGemCouOperator)
          intspec(5) = 'F' !The Gaussian geminal divided by the Coulomb operator g/r12 (GGemCouOperator)
-         !Unique: CalphaF(NBA,nocc,nocc)
+         !Unique: CalphaF(NBA,nocc,nocc) Changed to Cfull nocv for CCSDF12 !!!!
          call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,FORCEPRINT, &
               & wakeslaves,Co,nocc,Cfull,nocv,mynum,numnodesstd,CalphaF,NBA,ABdecompF,&
               & ABdecompCreateF,intspec,use_bg_buf)
@@ -431,7 +414,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
          ABdecompCreateF = .FALSE.
          
          !perform this suborutine on the GPU (async)  - you do not need to wait for the results
-         call ContractOne4CenterF12IntegralsRI(NBA,nocc,CalphaF,EV1)
+         call ContractOne4CenterF12IntegralsRI_v1(NBA,nocc,nocv,offset,CalphaF,EV1)
 
          if(DECinfo%F12CCSD) then
             call ContractOne4CenterF12IntegralsRI_v1a(NBA,nocc,nvirt,nocv,noccfull,CalphaF,ccsd_Taibj,EV1a)
@@ -495,7 +478,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
          
          !perform this suborutine on the GPU (async)  - you do not need to wait for the results
          IF(DECinfo%use_canonical)THEN
-            call ContractOne4CenterF12IntegralsRI2(NBA,nocc,CalphaX,Fii%elms,CoulombF12X1,ExchangeF12X1)
+            call ContractOne4CenterF12IntegralsRI2(NBA,nocc,CalphaX,Fii%elms,EX1)
          ELSE
             nsize = NBA*nocc*nocc
             call mem_alloc(CalphaT,nsize)     ! G_ij = C_ik F_kj 
@@ -504,12 +487,12 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
             N = nocc             !columns of Output Matrix
             !call dgemm('N','N',M,N,K,1.0E0_realk,CalphaX,M,Fmm%elms,K,0.0E0_realk,CalphaT,M)
             call dgemm('N','N',M,N,K,1.0E0_realk,CalphaX,M,Fkj,K,0.0E0_realk,CalphaT,M)
-            call ContractOne4CenterF12IntegralsRI2_nc(NBA,nocc,CalphaX,CalphaT,CoulombF12X1,ExchangeF12X1)
+            call ContractOne4CenterF12IntegralsRI_X1(NBA,nocc,CalphaX,CalphaT,EX1)
             call mem_dealloc(CalphaT)
          ENDIF
          !minus is due to the overall minus from equation (41) and (42) due to
          !contribution from the \bar{B}_{ij}^{ij}
-         EX1 = -1.0E0_realk*(0.21875E0_realk*CoulombF12X1 + 0.03125E0_realk*ExchangeF12X1)
+       
          RestartBuffer(3) = EX1
          ComputeTerm(3) = .FALSE.
          call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
@@ -737,7 +720,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
       call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
            & FORCEPRINT,wakeslaves,Co,nocc,CMO_RI%elms,ncabsAO,&
            & mynum,numnodesstd,CalphaXcabsAO,NBA,ABdecompX,ABdecompCreateX,intspec,use_bg_buf)
-      call ContractOne4CenterF12IntegralsRIB23(nBA,nocc,ncabsAO,CalphaXcabsAO,CalphaX,&
+      call ContractOne4CenterF12IntegralsRI_B2B3(nBA,nocc,ncabsAO,CalphaXcabsAO,CalphaX,&
            & hJir%elms,1.0E0_realk,EB2,EB3)
       call mem_dealloc(CalphaXcabsAO)
       call mem_dealloc(CalphaX)
@@ -842,8 +825,8 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
               
 
                !call ContractTwo4CenterF12IntegralsRI_V2X2(nBA,nocc,nocv,CalphaR,CalphaG,CalphaG,CalphaT,NBA2,EV2tmp,EX2tmp)
-               call ContractTwo4CenterF12IntegralsRI_pf(nBA,nocc,nocv,CalphaR,CalphaG,NBA2,EV2tmp)
-               call ContractTwo4CenterF12IntegralsRIX_nc(nBA,nocc,nocv,CalphaG,CalphaT,EX2tmp)
+               call ContractTwo4CenterF12IntegralsRI_V2(nBA,nocc,nocv,CalphaR,CalphaG,NBA2,EV2tmp)
+               call ContractTwo4CenterF12IntegralsRI_X2(nBA,nocc,nocv,CalphaG,CalphaT,EX2tmp)
 
             ELSE
                node = inode-1
@@ -854,8 +837,8 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
                   call mem_alloc(CalphaMPI,nsize)
                ENDIF
                call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
-               call ContractTwo4CenterF12IntegralsRI_pf(nBA,nocc,nocv,CalphaR,CalphaMPI,NBA2,EV2tmp)
-               call ContractTwo4CenterF12IntegralsRIX_ncMPI(nBA,nocc,nocv,CalphaMPI,NBA2,CalphaG,&
+               call ContractTwo4CenterF12IntegralsRI_V2(nBA,nocc,nocv,CalphaR,CalphaMPI,NBA2,EV2tmp)
+               call ContractTwo4CenterF12IntegralsRI_X2MPI(nBA,nocc,nocv,CalphaMPI,NBA2,CalphaG,&
                     & CalphaT,EX2tmp)
                IF(use_bg_buf)THEN
                   call mem_pseudo_dealloc(CalphaMPI)
@@ -868,10 +851,11 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
          ENDDO
       ELSE
          !call ContractTwo4CenterF12IntegralsRI_V2X2(nBA,nocc,nocv,CalphaR,CalphaG,CalphaG,CalphaT,NBA2,EV2,EX2)
-         call ContractTwo4CenterF12IntegralsRI_pf(nBA,nocc,nocv,CalphaR,CalphaG,NBA,EV2)
-         call ContractTwo4CenterF12IntegralsRIX_nc(nBA,nocc,nocv,CalphaG,CalphaT,EX2)  
+         call ContractTwo4CenterF12IntegralsRI_V2(nBA,nocc,nocv,CalphaR,CalphaG,NBA,EV2)
+         call ContractTwo4CenterF12IntegralsRI_X2(nBA,nocc,nocv,CalphaG,CalphaT,EX2)  
       ENDIF
       call mem_dealloc(CalphaT)
+
 #else
 
       if(DECinfo%F12CCSD) then
@@ -887,12 +871,13 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
       call dgemm('N','N',M,N,K,1.0E0_realk,CalphaG,M,Fkj,K,0.0E0_realk,CalphaT,M)
       !call ContractTwo4CenterF12IntegralsRI_V2X2(nBA,nocc,nocv,CalphaR,CalphaG,CalphaG,CalphaT,NBA2,EV2,EX2)
 
-      call ContractTwo4CenterF12IntegralsRI_pf(nBA,nocc,nocv,CalphaR,CalphaG,NBA,EV2)
-      call ContractTwo4CenterF12IntegralsRIX_nc(nBA,nocc,nocv,CalphaG,CalphaT,EX2)
+      call ContractTwo4CenterF12IntegralsRI_V2(nBA,nocc,nocv,CalphaR,CalphaG,NBA,EV2)
+      call ContractTwo4CenterF12IntegralsRI_X2(nBA,nocc,nocv,CalphaG,CalphaT,EX2)
       call mem_dealloc(CalphaT)
-#endif
-      call LSTIMER('FULLRIMP2 F12:V2',TS2,TE2,DECinfo%output,ForcePrint)
 
+#endif
+
+      call LSTIMER('FULLRIMP2 F12:V2',TS2,TE2,DECinfo%output,ForcePrint)
       RestartBuffer(6) = EV2
       RestartBuffer(7) = EX2
       ComputeTerm(6) = .FALSE.
@@ -1050,7 +1035,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
       intspec(5) = 'C' !The Coulomb Operator
       !Unique: CalphaRcabsMO(NBA,nocc,ncabsMO)
       call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
-           & FORCEPRINT,wakeslaves,Cfull,nocv,CMO_CABS%elms,ncabsMO,& !Changed to Cfull due to CCSD
+           & FORCEPRINT,wakeslaves,Cfull,nocv,CMO_CABS%elms,ncabsMO,& !Changed to Cfull due to CCSDF12 !!!
            & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
 
       call LSTIMER('START FULLRIMP2 F12:EV3V4',TS2,TE2,DECinfo%output,ForcePrint)
@@ -1070,7 +1055,8 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
                call ls_mpibcast(CalphaRcabsMO,nsize,node,infpar%lg_comm)   
                IF(size(CalphaR).NE.nsize2)call lsquit('MPI Bcast error in Full RIMP2F12 C2',-1)
                call ls_mpibcast(CalphaR,nsize2,node,infpar%lg_comm)        
-               call ContractTwo4CenterF12IntegralsRI2V3V4(NBA,NBA,nocc,noccfull,ncabsMO,nocv,&
+
+               call ContractTwo4CenterF12IntegralsRI_V3V4(NBA,NBA,nocc,noccfull,ncabsMO,nocv,offset,&
                     & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,EV3tmp,EV4tmp)
             ELSE
                node = inode-1
@@ -1084,7 +1070,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
                ENDIF
                call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
                call ls_mpibcast(CalphaMPI2,nsize2,node,infpar%lg_comm)
-               call ContractTwo4CenterF12IntegralsRI2V3V4(NBA,NBA2,nocc,noccfull,ncabsMO,nocv,&
+               call ContractTwo4CenterF12IntegralsRI_V3V4(NBA,NBA2,nocc,noccfull,ncabsMO,nocv,offset,&
                     & CalphaMPI,CalphaGcabsMO,CalphaMPI2,CalphaG,EV3tmp,EV4tmp)
                IF(use_bg_buf)THEN
                   call mem_pseudo_dealloc(CalphaMPI2)
@@ -1098,12 +1084,12 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
             EV4 = EV4 + EV4tmp         
          ENDDO
       ELSE
-         call ContractTwo4CenterF12IntegralsRI2V3V4(NBA,NBA,nocc,noccfull,ncabsMO,nocv,&
+         call ContractTwo4CenterF12IntegralsRI_V3V4(NBA,NBA,nocc,noccfull,ncabsMO,nocv,offset,&
               & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,EV3,EV4)         
       ENDIF
 #else
       !Do on GPU (Async)
-      call ContractTwo4CenterF12IntegralsRI2V3V4(NBA,NBA,nocc,noccfull,ncabsMO,nocv,&
+      call ContractTwo4CenterF12IntegralsRI_V3V4(NBA,NBA,nocc,noccfull,ncabsMO,nocv,offset,&
          & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,EV3,EV4)   
 
       if(DECinfo%F12CCSD) then
@@ -1153,9 +1139,6 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    !=                                                        = 
    !========================================================== 
 
-   call mem_alloc(Taibj,nvirt,nocc,nvirt,nocc)
-   call mem_alloc(Tai,nvirt,nocc)
-
    IF(ComputeTerm(10))THEN
       m = NBA*nocc       
       k = ncabsMO         ! D_ia = A_ic F_ca
@@ -1178,8 +1161,8 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
                node = mynum            
                IF(size(CalphaR).NE.nsize)call lsquit('MPI Bcast error in Full RIMP2F12 D',-1)
                call ls_mpibcast(CalphaR,nsize,node,infpar%lg_comm)        
-               call ContractTwo4CenterF12IntegralsRIC_pf(MyMolecule,offset,nBA,nocc,nvirt,&
-                    & CalphaG,CalphaT,CalphaR,nocv,noccfull,NBA,EV5tmp,Taibj)
+               call ContractTwo4CenterF12IntegralsRI_V5(MyMolecule,offset,nBA,nocc,nvirt,&
+                    & CalphaG,CalphaT,CalphaR,nocv,noccfull,NBA,EV5tmp)
             ELSE
                node = inode-1
                !recieve
@@ -1189,8 +1172,8 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
                   call mem_alloc(CalphaMPI,nsize)
                ENDIF
                call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
-               call ContractTwo4CenterF12IntegralsRIC_pf(MyMolecule,offset,nBA,nocc,nvirt,&
-                    & CalphaG,CalphaT,CalphaMPI,nocv,noccfull,NBA2,EV5tmp,Taibj)
+               call ContractTwo4CenterF12IntegralsRI_V5(MyMolecule,offset,nBA,nocc,nvirt,&
+                    & CalphaG,CalphaT,CalphaMPI,nocv,noccfull,NBA2,EV5tmp)
                IF(use_bg_buf)THEN
                   call mem_pseudo_dealloc(CalphaMPI)
                ELSE
@@ -1200,15 +1183,14 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
             EV5 = EV5 + EV5tmp
          ENDDO
       ELSE
-         call ContractTwo4CenterF12IntegralsRIC_pf(MyMolecule,offset,nBA,nocc,nvirt,CalphaG,&
-              & CalphaT,CalphaR,nocv,noccfull,NBA,EV5,Taibj)
+         call ContractTwo4CenterF12IntegralsRI_V5(MyMolecule,offset,nBA,nocc,nvirt,CalphaG,&
+              & CalphaT,CalphaR,nocv,noccfull,NBA,EV5)
       ENDIF
 #else
-      call ContractTwo4CenterF12IntegralsRIC_pf(MyMolecule,offset,nBA,nocc,nvirt,CalphaG,&
-           & CalphaT,CalphaR,nocv,noccfull,NBA,EV5,Taibj)
+      call ContractTwo4CenterF12IntegralsRI_V5(MyMolecule,offset,nBA,nocc,nvirt,CalphaG,&
+           & CalphaT,CalphaR,nocv,noccfull,NBA,EV5)
 #endif
       call LSTIMER('FULLRIMP2 F12:EV5',TS2,TE2,DECinfo%output,ForcePrint)
-
       call mem_dealloc(CalphaT)
       RestartBuffer(10) = EV5
       ComputeTerm(10) = .FALSE.
@@ -1228,6 +1210,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V5,RI) = ', EV5
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V5,RI) = ', EV5
 #endif
+
    IF(associated(CalphaR))THEN
       call mem_dealloc(CalphaR)
    ENDIF
@@ -1280,7 +1263,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
                call ls_mpibcast(CalphaGcabsMO,nsize,node,infpar%lg_comm)
                IF(size(CalphaG).NE.nsize2)call lsquit('MPI Bcast error in Full RIMP2F12 E2',-1)
                call ls_mpibcast(CalphaG,nsize2,node,infpar%lg_comm)
-               call ContractTwo4CenterF12IntegralsRIX3X4_nc(NBA,nocc,noccfull,ncabsMO,&
+               call ContractTwo4CenterF12IntegralsRI_X3X4(NBA,nocc,noccfull,ncabsMO,&
                     & CalphaGcabsMO,CalphaG,CalphaT,CalphaP,EX3tmp,EX4tmp,nocv)
             ELSE
                node = inode-1
@@ -1294,7 +1277,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
                ENDIF
                call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
                call ls_mpibcast(CalphaMPI2,nsize2,node,infpar%lg_comm)
-               call ContractTwo4CenterF12IntegralsRIX3X4_ncMPI(NBA,nocc,noccfull,ncabsMO,&
+               call ContractTwo4CenterF12IntegralsRI_X3X4MPI(NBA,nocc,noccfull,ncabsMO,&
                     & CalphaMPI,CalphaMPI2,NBA2,&
                     & CalphaGcabsMO,CalphaG,CalphaT,CalphaP,EX3tmp,EX4tmp,nocv)
                IF(use_bg_buf)THEN
@@ -1309,12 +1292,12 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
             EX4 = EX4 + EX4tmp         
          ENDDO
       ELSE
-         call ContractTwo4CenterF12IntegralsRIX3X4_nc(NBA,nocc,noccfull,ncabsMO,&
+         call ContractTwo4CenterF12IntegralsRI_X3X4(NBA,nocc,noccfull,ncabsMO,&
               & CalphaGcabsMO,CalphaG,CalphaT,CalphaP,EX3,EX4,nocv)
       ENDIF
 #else
       !Do on GPU (Async) while the CPU starts calculating the next fitting Coef.
-      call ContractTwo4CenterF12IntegralsRIX3X4_nc(NBA,nocc,noccfull,ncabsMO,&
+      call ContractTwo4CenterF12IntegralsRI_X3X4(NBA,nocc,noccfull,ncabsMO,&
            & CalphaGcabsMO,CalphaG,CalphaT,CalphaP,EX3,EX4,nocv)
 #endif
       call LSTIMER('FULLRIMP2 F12:EX3X4',TS2,TE2,DECinfo%output,ForcePrint)
@@ -1604,9 +1587,6 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
 
 
 
-
-
-
    if(DECinfo%F12CCSD) then
       call mem_dealloc(CalphaR2)
    endif
@@ -1618,6 +1598,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    call mem_dealloc(ABdecompG)
    
    call mem_dealloc(Co)
+   call mem_dealloc(Cv)
    call mem_dealloc(Fkj)
    
    call mem_dealloc(Cfull)
@@ -1625,9 +1606,6 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    call mat_free(CMO_RI)
    call free_F12_mixed_MO_Matrices(HJir,Krr,Frr,Fac,Fpp,Fii,Fmm,Frm,Fcp,Fic,Fcd)
    call LSTIMER('FULLRIMP2 F12:Step3',TS2,TE2,DECinfo%output,ForcePrint)
-
-   call mem_dealloc(Taibj)
-   call mem_dealloc(Tai)
 
 
 #ifdef VAR_MPI
