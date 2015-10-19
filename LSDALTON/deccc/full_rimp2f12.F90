@@ -1046,7 +1046,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
          DO inode = 1,numnodes
             nbuf1 = nAuxMPI(inode)
             NBA2 = nAuxMPI(inode)
-            nsize = nbuf1*nocc*ncabsMO  !CalphaRcabsMO(NBA,nocc,ncabsMO)
+            nsize = nbuf1*nocv*ncabsMO  !CalphaRcabsMO(NBA,nocv,ncabsMO)
             nsize2 = nbuf1*nocc*nocv    !CalphaR(NBA,nocc,nocv)
             IF(mynum.EQ.inode-1)THEN
                !I Bcast My Own CalphaG
