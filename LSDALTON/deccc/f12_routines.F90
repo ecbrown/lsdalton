@@ -2917,7 +2917,7 @@ subroutine ContractTwo4CenterF12IntegralsRI_v2a(nBA,n1,n2,n3,noccfull,CalphaR,Ca
    EJK = 0.0E0_realk
    !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(q,p,i,j,alpha,beta,&
    !$OMP tmpR,tmpG1,tmpG2,tmpEJ,tmpEK) SHARED(Taibj,CalphaR,CalphaG,n2,n1,&
-   !$OMP nba,nba2,noccfull) REDUCTION(+:EJ,EK)
+   !$OMP n3,nba,nba2,noccfull) REDUCTION(+:EJ,EK)
    DO a=1,n3 !nvirt
       DO b=1,n3 !nvirt
          DO i=1,n1 !nvirt
