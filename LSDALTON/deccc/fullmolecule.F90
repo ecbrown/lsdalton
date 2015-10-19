@@ -1154,7 +1154,7 @@ contains
      type(matrix), intent(in) :: D
      type(matrix) :: CMO_cabs, CMO_std
      integer :: nbasis,nocc,nvirt,noccfull,ncabsAO,nocvfull
-     logical :: FullMolecule
+     logical :: FullMoleculeCalc
 
      nbasis   = MyMolecule%nbasis
      nocc     = MyMolecule%nocc
@@ -1168,8 +1168,8 @@ contains
      !     so Fock(nCabsMO,nbasis) will actually be 
      !     Fock(nCabsAO,nbasis) and be a 
      !     half transfomed matrix
-     FullMolecule = .TRUE.
-     call determine_CABS_nbast(ncabsAO,MyLsitem,DECinfo%output,FullMolecule)
+     FullMoleculeCalc = .TRUE.
+     call determine_CABS_nbast(ncabsAO,MyLsitem,DECinfo%output,FullMoleculeCalc)
 
      nocvfull = nocc + nvirt
 
@@ -1202,7 +1202,7 @@ contains
      ! KK - quick and ugly fix to get number of CABS MOs for full molecule
      call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,MyMolecule%Co%elm2,&
           & MyMolecule%Cv%elm2,CMO_std)
-     call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_cabs,FullMolecule)
+     call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_cabs,FullMoleculeCalc)
      call mat_free(CMO_std)
      MyMolecule%nCabsMO = CMO_cabs%ncol
      call mat_free(CMO_cabs)
