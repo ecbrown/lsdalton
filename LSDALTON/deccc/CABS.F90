@@ -12,23 +12,27 @@ MODULE CABS_operations
 private
 public :: determine_CABS_nbast, build_CABS_MO, build_RI_MO
 CONTAINS
-  subroutine determine_CABS_nbast(nbast_cabs,mylsitem,lupri)
+  subroutine determine_CABS_nbast(nbast_cabs,mylsitem,lupri,FullMolecule)
     implicit none
     integer,intent(inout) :: nbast_cabs
     integer,intent(in) :: lupri
     type(lsitem), intent(inout) :: mylsitem
-    IF(DECinfo%FullCabsAtomicExtent)THEN
-       nbast_cabs = getNbasis(AOdfCABS,ContractedintType,&
-            & mylsitem%INPUT%AUXMOLECULE,LUPRI)       
-    ELSE
+    logical,intent(in) :: FullMolecule
+    !
+    integer :: ncabsO,nAO
+    IF(FullMolecule.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
        nbast_cabs = getNbasis(AOdfCABS,ContractedintType,&
             & mylsitem%SETTING%MOLECULE(1)%p,LUPRI)       
+    ELSE
+       nAO = getNbasis(AORegular,ContractedintType,&
+            & mylsitem%SETTING%MOLECULE(1)%p,LUPRI)       
+       ncabsO = getNbasis(AOdfCABO,ContractedintType,&
+            & mylsitem%INPUT%AUXMOLECULE,LUPRI)       
+       nbast_cabs = ncabsO + nAO
     ENDIF
   end subroutine determine_CABS_nbast
 
-
-
-  subroutine build_CABS_MO(nbast_cabs,lupri,mylsitem,CMO_std,CMO_cabs)
+  subroutine build_CABS_MO(nbast_cabs,lupri,mylsitem,CMO_std,CMO_cabs,FullMolecule)
     implicit none
     !> Number of CABS AOs (CABS+)
     integer,intent(in) :: nbast_cabs
@@ -40,18 +44,23 @@ CONTAINS
     type(matrix),intent(in) :: CMO_std
     !> CABS MOs - will be initialized inside subroutine!
     TYPE(MATRIX),intent(inout)    :: CMO_cabs
+    logical,intent(in) :: FullMolecule
     !
     real(realk)     :: TIMSTR,TIMEND
     type(matrix) :: SAOCABS,S_cabs,tmp,S_minus_sqrt_cabs
-    type(matrix) :: tmp_cabs,Vnull,tmp2,SMOCABS
-    real(realk),pointer :: SV(:),optwrk(:),Sfull(:,:),S_cabsfull(:,:)
+    type(matrix) :: tmp_cabs,Vnull,tmp2,SMOCABS,S
+    real(realk),pointer :: SV(:),optwrk(:),Sfull(:,:),S_cabsfull(:,:),Smixfull(:,:)
     integer,pointer :: IWORK(:)
-    integer     :: lwork,nnull,luerr,IERR,INFO,I,nbastCABO,nov,nAO,iAO
-    logical  :: ODSCREEN,Failed,doMPI
+    integer     :: lwork,nnull,luerr,IERR,INFO,I,nbastCABO,nov,nAO,iAO,J    
+    logical  :: ODSCREEN,Failed,doMPI,VerifyCabs
     TYPE(Molecule_pt) :: molecule(4)
 
     CALL LSTIMER('START ',TIMSTR,TIMEND,lupri)
 
+    VerifyCabs = DECinfo%F12debug
+#ifdef VAR_LSDEBUG
+    VerifyCabs = .TRUE.
+#endif
 
     IERR=0
     ODSCREEN = MYLSITEM%SETTING%SCHEME%OD_SCREEN
@@ -67,21 +76,94 @@ CONTAINS
     MYLSITEM%SETTING%SCHEME%doMPI = .FALSE.
     ! CABSAO,CABSAO overlap matrix
 
-    IF(DECinfo%FullCabsAtomicExtent)THEN
-       do iAO=1,4
+    IF(FullMolecule.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
+       call II_get_mixed_overlap(LUPRI,LUERR,MYLSITEM%SETTING,S_cabs,AOdfCABS,AOdfCABS,.FALSE.,.FALSE.)
+    ELSE
+       !Have to build Overlap special: 
+       !S_cabs have the structure 
+       !
+       !  S_cabs =  (  S   |     *      )
+       !            (  *   |  cabs_only )
+       !
+       call mem_alloc(S_cabsfull,nbast_cabs,nbast_cabs)
+       call II_get_mixed_overlap_full(LUPRI,LUERR,MYLSITEM%SETTING,&
+            & S_cabsfull(1:nAO,1:nAO),nAO,nAO,AORegular,AORegular)
+       nbastCABO = nbast_cabs-nAO
+       do iAO=2,4
           molecule(iAO)%p => mylsitem%SETTING%MOLECULE(iAO)%p
           mylsitem%SETTING%MOLECULE(iAO)%p => mylsitem%INPUT%AUXMOLECULE
        enddo
-    ENDIF
-    call II_get_mixed_overlap(LUPRI,LUERR,MYLSITEM%SETTING,S_cabs,AOdfCABS,AOdfCABS,.FALSE.,.FALSE.)
-    IF(DECinfo%FullCabsAtomicExtent)THEN
+       call II_get_mixed_overlap_full(LUPRI,LUERR,MYLSITEM%SETTING,&
+            & S_cabsfull(1:nAO,nAO+1:nbast_cabs),&
+            & nAO,nbastCABO,AORegular,AOdfCABO)
+       DO I=1,nAO
+          DO J=1,nbastCABO
+             S_cabsfull(nAO+J,I) = S_cabsfull(I,nAO+J)
+          ENDDO
+       ENDDO
+       molecule(1)%p => mylsitem%SETTING%MOLECULE(1)%p
+       mylsitem%SETTING%MOLECULE(1)%p => mylsitem%INPUT%AUXMOLECULE
+       call II_get_mixed_overlap_full(LUPRI,LUERR,MYLSITEM%SETTING,&
+            & S_cabsfull(nAO+1:nbast_cabs,nAO+1:nbast_cabs),&
+            & nbastCABO,nbastCABO,AOdfCABO,AOdfCABO)
        do iAO=1,4
           mylsitem%SETTING%MOLECULE(iAO)%p => molecule(iAO)%p
        enddo
+       call mat_set_from_full(S_cabsfull,1.0E0_realk,S_cabs)
+       VerifyCabs = .FALSE.
     ENDIF
 
-    ! CABS,CABS overlap matrix in orthogonalized basis (S^-1/2)
+    If(VerifyCabs) then
+       !Test that S_cabs have the structure 
+       !  S_cabs =  (  S   |     *      )
+       !            (  *   |  cabs_only )
+       CALL mat_init(S,nAO,nAO)
+       call II_get_mixed_overlap(LUPRI,LUERR,mylsitem%SETTING,S,AORegular,&
+            & AORegular,.FALSE.,.FALSE.)
+       call mem_alloc(Sfull,nAO,nAO)
+       CALL mat_to_full(S,1.0E0_realk,Sfull)
+       CALL mat_free(S)
+       
+       call mem_alloc(S_cabsfull,nbast_cabs,nbast_cabs)
+       CALL mat_to_full(S_cabs,1.0E0_realk,S_cabsfull)
+       call verifyCABS_HaveRegularFirst(Sfull,nAO,S_cabsfull,nbast_cabs,Failed)
+       call mem_dealloc(Sfull)
+       IF(Failed)THEN
+          CALL LSQUIT('Something Wrong CABSAO do not have regular AO first',-1)
+       ELSE
+          !check CABSonly is last 
+          nbastCABO = nbast_cabs - nAO
+          CALL mat_init(S,nbastCABO,nbastCABO)
+          call II_get_mixed_overlap(LUPRI,LUERR,mylsitem%SETTING,S,AOdfCABO,&
+               & AOdfCABO,.FALSE.,.FALSE.)
+          call mem_alloc(Sfull,nbastCABO,nbastCABO)
+          CALL mat_to_full(S,1.0E0_realk,Sfull)
+          CALL mat_free(S)
+          call verifyCABS_HaveCABOLast(Sfull,nbastCABO,nAO,S_cabsfull,nbast_cabs,Failed)
+          call mem_dealloc(Sfull)
+          IF(Failed)THEN
+             CALL LSQUIT('Something Wrong CABSAO do not have CABS only last',-1)
+          ELSE
+             !check last block
+             CALL mat_init(S,nbastCABO,nAO)
+             call II_get_mixed_overlap(LUPRI,LUERR,mylsitem%SETTING,S,AOdfCABO,&
+                  & AORegular,.FALSE.,.FALSE.)
+             call mem_alloc(Sfull,nbastCABO,nAO)
+             CALL mat_to_full(S,1.0E0_realk,Sfull)
+             CALL mat_free(S)
+             call verifyCABS3(Sfull,nbastCABO,nAO,S_cabsfull,nbast_cabs,Failed)
+             call mem_dealloc(Sfull)
+             IF(Failed)THEN
+                CALL LSQUIT('Something Wrong CABS3',-1)
+             ENDIF
+          ENDIF
+       ENDIF
+       call mem_dealloc(S_cabsfull)
+       WRITE(lupri,*)'CABS basis test is successful'
+       print*,'CABS basis test is successful'
+    endif
 
+    ! CABS,CABS overlap matrix in orthogonalized basis (S^-1/2)
     call lowdin_diag(nbast_cabs, S_cabs%elms,tmp_cabs%elms, S_minus_sqrt_cabs%elms, lupri)
 
     call mat_free(tmp_cabs)
@@ -89,18 +171,20 @@ CONTAINS
     CALL mat_init(SAOCABS,nAO,nbast_cabs)
 
     ! AO,CABSAO overlap matrix
-    IF(DECinfo%FullCabsAtomicExtent)THEN
-       do iAO=2,4
-          molecule(iAO)%p => mylsitem%SETTING%MOLECULE(iAO)%p
-          mylsitem%SETTING%MOLECULE(iAO)%p => mylsitem%INPUT%AUXMOLECULE
-       enddo
+    IF(FullMolecule.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
+       call II_get_mixed_overlap(LUPRI,LUERR,mylsitem%setting,SAOCABS,AORegular,AOdfCABS,.FALSE.,.FALSE.)
+    ELSE
+       call mem_alloc(Smixfull,nAO,nbast_cabs)
+       DO I=1,nAO
+          DO J=1,nbast_cabs
+             Smixfull(I,J) = S_cabsfull(I,J)
+          ENDDO
+       ENDDO
+       call mat_set_from_full(Smixfull,1.0E0_realk,SAOCABS)
+       call mem_dealloc(S_cabsfull)
+       call mem_dealloc(Smixfull)
     ENDIF
-    call II_get_mixed_overlap(LUPRI,LUERR,mylsitem%setting,SAOCABS,AORegular,AOdfCABS,.FALSE.,.FALSE.)
-    IF(DECinfo%FullCabsAtomicExtent)THEN
-       do iAO=2,4
-          mylsitem%SETTING%MOLECULE(iAO)%p => molecule(iAO)%p
-       enddo
-    ENDIF
+    
     MYLSITEM%SETTING%SCHEME%doMPI=doMPI
 
     ! Calculate (MO, ortogonalized CABSAO) overlap: C^T S(AO,CABS) SCABS^(-1/2)
@@ -238,49 +322,230 @@ CONTAINS
     ENDDO VerifyCabsJloop3
   end subroutine verifyCABS3
 
-  subroutine build_RI_MO(CMO_RI,nbast_cabs,MYLSITEM,lupri)
+  subroutine build_RI_MO(nbast_cabs,lupri,mylsitem,CMO_std,CMO_ri,FullMolecule)
     implicit none
-    integer :: lupri,nbast_cabs
+    !> Number of CABS AOs (CABS+)
+    integer,intent(in) :: nbast_cabs
+    !> Output file unit number
+    integer,intent(in) :: lupri
+    !> Integral settings
     type(lsitem), intent(inout) :: mylsitem
-    !> RI MOs, matrix is initialized here
-    TYPE(MATRIX),intent(inout)    :: CMO_RI
+    !> Standard MOs
+    type(matrix),intent(in) :: CMO_std
+    !> CABS MOs - will be initialized inside subroutine!
+    TYPE(MATRIX),intent(inout)    :: CMO_ri
+    logical,intent(in) :: FullMolecule
     !
     real(realk)     :: TIMSTR,TIMEND
-    type(matrix) :: S,Smix,S_cabs,tmp,S_minus_sqrt,S_minus_sqrt_cabs
-    type(matrix) :: tmp_cabs,tmp2
-    real(realk),pointer :: SV(:),optwrk(:)
-    integer     :: lwork,nbast,nnull,luerr,IERR,INFO,I,iAO
-    logical     :: doMPI
+    type(matrix) :: SAOCABS,S_cabs,tmp,S_minus_sqrt_cabs
+    type(matrix) :: tmp_cabs,Vnull,tmp2,SMOCABS
+    real(realk),pointer :: SV(:),optwrk(:),Sfull(:,:),S_cabsfull(:,:),Smixfull(:,:)
+    integer,pointer :: IWORK(:)
+    integer     :: lwork,nnull,luerr,IERR,INFO,I,nbastCABO,nov,nAO,iAO,J    
+    logical  :: ODSCREEN,Failed,doMPI
     TYPE(Molecule_pt) :: molecule(4)
 
-    luerr = 6
     CALL LSTIMER('START ',TIMSTR,TIMEND,lupri)
+
+
+    IERR=0
+    ODSCREEN = MYLSITEM%SETTING%SCHEME%OD_SCREEN
+    MYLSITEM%SETTING%SCHEME%OD_SCREEN = .FALSE.
+    luerr = 6
+    nov = CMO_std%ncol  ! number of occupied + virtual MOs
+    nAO = CMO_std%nrow  ! number of AO basis functions
+
     CALL mat_init(S_cabs,nbast_cabs,nbast_cabs)
     call mat_init(tmp_cabs,nbast_cabs,nbast_cabs)
-    doMPI=MYLSITEM%SETTING%SCHEME%doMPI
-    MYLSITEM%SETTING%SCHEME%doMPI=.FALSE.
-    IF(DECinfo%FullCabsAtomicExtent)THEN
-       do iAO=1,4
+    call mat_init(S_minus_sqrt_cabs,nbast_cabs,nbast_cabs)
+    doMPI = MYLSITEM%SETTING%SCHEME%doMPI
+    MYLSITEM%SETTING%SCHEME%doMPI = .FALSE.
+    ! CABSAO,CABSAO overlap matrix
+
+    IF(FullMolecule.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
+       call II_get_mixed_overlap(LUPRI,LUERR,MYLSITEM%SETTING,S_cabs,AOdfCABS,AOdfCABS,.FALSE.,.FALSE.)
+    ELSE
+       !Have to build Overlap special: 
+       !S_cabs have the structure 
+       !
+       !  S_cabs =  (  S   |     *      )
+       !            (  *   |  cabs_only )
+       !
+       call mem_alloc(S_cabsfull,nbast_cabs,nbast_cabs)
+       call II_get_mixed_overlap_full(LUPRI,LUERR,MYLSITEM%SETTING,&
+            & S_cabsfull(1:nAO,1:nAO),nAO,nAO,AORegular,AORegular)
+       nbastCABO = nbast_cabs-nAO
+       do iAO=2,4
           molecule(iAO)%p => mylsitem%SETTING%MOLECULE(iAO)%p
           mylsitem%SETTING%MOLECULE(iAO)%p => mylsitem%INPUT%AUXMOLECULE
        enddo
-    ENDIF
-    call II_get_mixed_overlap(LUPRI,LUERR,MYLSITEM%SETTING,S_cabs,AOdfCABS,AOdfCABS,.FALSE.,.FALSE.)
-    IF(DECinfo%FullCabsAtomicExtent)THEN
+       call II_get_mixed_overlap_full(LUPRI,LUERR,MYLSITEM%SETTING,&
+            & S_cabsfull(1:nAO,nAO+1:nbast_cabs),&
+            & nAO,nbastCABO,AORegular,AOdfCABO)
+       DO I=1,nAO
+          DO J=1,nbastCABO
+             S_cabsfull(nAO+J,I) = S_cabsfull(I,nAO+J)
+          ENDDO
+       ENDDO
+       molecule(1)%p => mylsitem%SETTING%MOLECULE(1)%p
+       mylsitem%SETTING%MOLECULE(1)%p => mylsitem%INPUT%AUXMOLECULE
+       call II_get_mixed_overlap_full(LUPRI,LUERR,MYLSITEM%SETTING,&
+            & S_cabsfull(nAO+1:nbast_cabs,nAO+1:nbast_cabs),&
+            & nbastCABO,nbastCABO,AOdfCABO,AOdfCABO)
        do iAO=1,4
           mylsitem%SETTING%MOLECULE(iAO)%p => molecule(iAO)%p
        enddo
+       call mat_set_from_full(S_cabsfull,1.0E0_realk,S_cabs)
+    ENDIF
+
+    ! CABS,CABS overlap matrix in orthogonalized basis (S^-1/2)
+
+    call lowdin_diag(nbast_cabs, S_cabs%elms,tmp_cabs%elms, S_minus_sqrt_cabs%elms, lupri)
+
+    call mat_free(tmp_cabs)
+    CALL mat_free(S_cabs)
+    CALL mat_init(SAOCABS,nAO,nbast_cabs)
+
+    ! AO,CABSAO overlap matrix
+    IF(FullMolecule.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
+       call II_get_mixed_overlap(LUPRI,LUERR,mylsitem%setting,SAOCABS,AORegular,AOdfCABS,.FALSE.,.FALSE.)
+    ELSE
+       call mem_alloc(Smixfull,nAO,nbast_cabs)
+       DO I=1,nAO
+          DO J=1,nbast_cabs
+             Smixfull(I,J) = S_cabsfull(I,J)
+          ENDDO
+       ENDDO
+       call mat_set_from_full(Smixfull,1.0E0_realk,SAOCABS)
+       call mem_dealloc(S_cabsfull)
+       call mem_dealloc(Smixfull)
     ENDIF
     MYLSITEM%SETTING%SCHEME%doMPI=doMPI
 
-    call mat_init(CMO_RI,nbast_cabs,nbast_cabs)
-    call lowdin_diag(nbast_cabs, S_cabs%elms,tmp_cabs%elms, CMO_RI%elms, lupri)
-    CALL mat_free(S_cabs)
-    call mat_free(tmp_cabs)
+    ! Calculate (MO, ortogonalized CABSAO) overlap: C^T S(AO,CABS) SCABS^(-1/2)
+    call mat_init(tmp,nov,nbast_cabs)
+    call mat_mul(CMO_std,SAOCABS,'T','N',1.0E0_realk,0.0E0_realk,tmp)
+    call mat_init(SMOCABS,nov,nbast_cabs)
+    call mat_mul(tmp,S_minus_sqrt_cabs,'N','N',1.0E0_realk,0.0E0_realk,SMOCABS)
+    call mat_free(tmp)
+    call mat_free(SAOCABS)
 
-    CALL LSTIMER('build_RI_MO',TIMSTR,TIMEND,lupri)
+    call mat_init(tmp,SMOCABS%nrow,SMOCABS%nrow)
+    call mat_init(tmp_cabs,SMOCABS%ncol,SMOCABS%ncol)
+    call mat_zero(tmp)
+    call mat_zero(tmp_cabs)
+
+    call mem_alloc(SV,MIN(SMOCABS%nrow,SMOCABS%ncol))
+    SV=0.0E0_realk
+    call mem_alloc(optwrk,5) 
+    call dgesvd('A','A',SMOCABS%nrow,SMOCABS%ncol,SMOCABS%elms,SMOCABS%nrow, &
+         & SV,tmp%elms,tmp%nrow,tmp_cabs%elms,tmp_cabs%nrow,optwrk,-1,INFO)
+    lwork = INT(optwrk(1))
+    call mem_dealloc(optwrk) 
+    call mem_alloc(optwrk,lwork) 
+    call dgesvd('A','A',SMOCABS%nrow,SMOCABS%ncol,SMOCABS%elms,SMOCABS%nrow, &
+         & SV,tmp%elms,tmp%nrow,tmp_cabs%elms,tmp_cabs%nrow,optwrk,lwork,INFO)
+    IF( INFO.GT.0 ) THEN
+       WRITE(*,*)'The algorithm computing SVD failed to converge.'
+       call lsquit('The algorithm computing SVD failed to converge.',-1)
+    ENDIF
+    call mem_dealloc(optwrk) 
+    nnull = nbast_cabs
+    DO I=1,SIZE(SV)
+       IF(ABS(SV(I)).GT.1.0E-12_realk)THEN
+          nnull=nnull-1
+       ENDIF
+    ENDDO
+
+    IF(nnull.NE.nbast_cabs-MIN(SMOCABS%nrow,SMOCABS%ncol))THEN       
+       print*,'nnull',nnull
+       print*,'nbast_cabs-MIN(SMOCABS%nrow,SMOCABS%ncol)',nbast_cabs-MIN(SMOCABS%nrow,SMOCABS%ncol)
+       print*,'nbast_cabs,MIN(SMOCABS%nrow,SMOCABS%ncol)',nbast_cabs,MIN(SMOCABS%nrow,SMOCABS%ncol)
+       CALL LSQUIT('error in build_CABS_MO',-1)
+    ENDIF
+    call mem_dealloc(SV)
+    call mat_free(tmp)
+    call mat_free(SMOCABS)
+
+    call mat_init(CMO_RI,nbast_cabs,nbast_cabs)
+    call mat_mul(S_minus_sqrt_cabs,tmp_cabs,'N','T',1.0E0_realk,0.0E0_realk,CMO_RI)
+
+    call mat_free(tmp_cabs)
+    call mat_free(S_minus_sqrt_cabs)
+
+    CALL LSTIMER('build_CABS_RI',TIMSTR,TIMEND,lupri)       
+    MYLSITEM%SETTING%SCHEME%OD_SCREEN = ODSCREEN
 
   end subroutine build_RI_MO
+
+!!$  subroutine build_RI_MO(CMO_RI,nbast_cabs,MYLSITEM,lupri,FullMolecule)
+!!$    implicit none
+!!$    integer :: lupri,nbast_cabs
+!!$    type(lsitem), intent(inout) :: mylsitem
+!!$    !> RI MOs, matrix is initialized here
+!!$    TYPE(MATRIX),intent(inout)    :: CMO_RI
+!!$    logical,intent(in) :: FullMolecule
+!!$    !
+!!$    real(realk)     :: TIMSTR,TIMEND
+!!$    type(matrix) :: S,Smix,S_cabs,tmp,S_minus_sqrt,S_minus_sqrt_cabs
+!!$    type(matrix) :: tmp_cabs,tmp2
+!!$    real(realk),pointer :: SV(:),optwrk(:),S_cabsfull(:,:),Smixfull(:,:)
+!!$    integer     :: lwork,nbast,nnull,luerr,IERR,INFO,I,iAO,nAO,nbastCABO,J
+!!$    logical     :: doMPI
+!!$    TYPE(Molecule_pt) :: molecule(4)
+!!$    
+!!$    luerr = 6
+!!$    CALL LSTIMER('START ',TIMSTR,TIMEND,lupri)
+!!$    CALL mat_init(S_cabs,nbast_cabs,nbast_cabs)
+!!$    call mat_init(tmp_cabs,nbast_cabs,nbast_cabs)
+!!$    doMPI=MYLSITEM%SETTING%SCHEME%doMPI
+!!$    MYLSITEM%SETTING%SCHEME%doMPI=.FALSE.
+!!$    IF(FullMolecule.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
+!!$       call II_get_mixed_overlap(LUPRI,LUERR,MYLSITEM%SETTING,S_cabs,AOdfCABS,AOdfCABS,.FALSE.,.FALSE.)
+!!$    ELSE
+!!$       !Have to build Overlap special: 
+!!$       !S_cabs have the structure 
+!!$       !
+!!$       !  S_cabs =  (  S   |     *      )
+!!$       !            (  *   |  cabs_only )
+!!$       !
+!!$       nAO = getNbasis(AORegular,ContractedintType,&
+!!$            & Mylsitem%SETTING%MOLECULE(1)%p,LUPRI)
+!!$       call mem_alloc(S_cabsfull,nbast_cabs,nbast_cabs)
+!!$       call II_get_mixed_overlap_full(LUPRI,LUERR,MYLSITEM%SETTING,&
+!!$            & S_cabsfull(1:nAO,1:nAO),nAO,nAO,AORegular,AORegular)
+!!$       nbastCABO = nbast_cabs-nAO
+!!$       do iAO=2,4
+!!$          molecule(iAO)%p => mylsitem%SETTING%MOLECULE(iAO)%p
+!!$          mylsitem%SETTING%MOLECULE(iAO)%p => mylsitem%INPUT%AUXMOLECULE
+!!$       enddo
+!!$       call II_get_mixed_overlap_full(LUPRI,LUERR,MYLSITEM%SETTING,&
+!!$            & S_cabsfull(1:nAO,nAO+1:nbast_cabs),nAO,nbastCABO,AORegular,AOdfCABO)
+!!$       DO I=1,nAO
+!!$          DO J=1,nbastCABO
+!!$             S_cabsfull(nAO+J,I) = S_cabsfull(I,nAO+J)
+!!$          ENDDO
+!!$       ENDDO
+!!$       molecule(1)%p => mylsitem%SETTING%MOLECULE(1)%p
+!!$       mylsitem%SETTING%MOLECULE(1)%p => mylsitem%INPUT%AUXMOLECULE
+!!$       call II_get_mixed_overlap_full(LUPRI,LUERR,MYLSITEM%SETTING,&
+!!$            & S_cabsfull(nAO+1:nbast_cabs,nAO+1:nbast_cabs),&
+!!$            & nbastCABO,nbastCABO,AOdfCABO,AOdfCABO)
+!!$       do iAO=1,4
+!!$          mylsitem%SETTING%MOLECULE(iAO)%p => molecule(iAO)%p
+!!$       enddo
+!!$       call mat_set_from_full(S_cabsfull,1.0E0_realk,S_cabs)
+!!$    ENDIF
+!!$    MYLSITEM%SETTING%SCHEME%doMPI=doMPI
+!!$
+!!$    call mat_init(CMO_RI,nbast_cabs,nbast_cabs)
+!!$    call lowdin_diag(nbast_cabs, S_cabs%elms,tmp_cabs%elms, CMO_RI%elms, lupri)
+!!$    CALL mat_free(S_cabs)
+!!$    call mat_free(tmp_cabs)
+!!$
+!!$    CALL LSTIMER('build_RI_MO',TIMSTR,TIMEND,lupri)
+!!$
+!!$  end subroutine build_RI_MO
 
   subroutine test_CABS_MO_orthonomality(CMO_cabs,MYLSITEM,lupri)
     implicit none
@@ -298,17 +563,9 @@ CONTAINS
     doMPI=MYLSITEM%SETTING%SCHEME%doMPI
     MYLSITEM%SETTING%SCHEME%doMPI=.FALSE.
     IF(DECinfo%FullCabsAtomicExtent)THEN
-       do iAO=1,4
-          molecule(iAO)%p => mylsitem%SETTING%MOLECULE(iAO)%p
-          mylsitem%SETTING%MOLECULE(iAO)%p => mylsitem%INPUT%AUXMOLECULE
-       enddo
+       call lsquit('FullCabsAtomicExtent not work with test_CABS_MO_orthonomality',-1)
     ENDIF
     call II_get_mixed_overlap(LUPRI,LUERR,MYLSITEM%SETTING,S_cabs,AOdfCABS,AOdfCABS,.FALSE.,.FALSE.)
-    IF(DECinfo%FullCabsAtomicExtent)THEN
-       do iAO=1,4
-          mylsitem%SETTING%MOLECULE(iAO)%p => molecule(iAO)%p
-       enddo
-    ENDIF
     MYLSITEM%SETTING%SCHEME%doMPI=doMPI
 
     call mat_init(tmp2,Cmo_cabs%ncol,nbast_cabs)
@@ -353,17 +610,9 @@ CONTAINS
     doMPI=MYLSITEM%SETTING%SCHEME%doMPI
     MYLSITEM%SETTING%SCHEME%doMPI=.FALSE.
     IF(DECinfo%FullCabsAtomicExtent)THEN
-       do iAO=2,4
-          molecule(iAO)%p => mylsitem%SETTING%MOLECULE(iAO)%p
-          mylsitem%SETTING%MOLECULE(iAO)%p => mylsitem%INPUT%AUXMOLECULE
-       enddo
+       call lsquit('FullCabsAtomicExtent not work with test_CABS_MO_orthogomality',-1)
     ENDIF
     call II_get_mixed_overlap(LUPRI,LUERR,MYLSITEM%SETTING,Smix,AORegular,AOdfCABS,.FALSE.,.FALSE.)
-    IF(DECinfo%FullCabsAtomicExtent)THEN
-       do iAO=2,4
-          mylsitem%SETTING%MOLECULE(iAO)%p => molecule(iAO)%p
-       enddo
-    ENDIF
     MYLSITEM%SETTING%SCHEME%doMPI=doMPI
     call mat_init (tmp2, nbast, nbast_cabs)
     call mat_init (tmp, nbast, Cmo_cabs%ncol)

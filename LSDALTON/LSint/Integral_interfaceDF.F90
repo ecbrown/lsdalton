@@ -3407,6 +3407,9 @@ subroutine GetAOtypes(ao,nAO,intspec)
      ELSE IF (intSpec(i).EQ.'C') THEN
         !   The CABS AO-type basis
         ao(i) = AOdfCABS
+     ELSE IF (intSpec(i).EQ.'O') THEN
+        !   The CABS Only AO-type basis
+        ao(i) = AOdfCABO
      ELSE
         call lsquit('Error in specification of ao1 in GetAOtypes',-1)
      ENDIF

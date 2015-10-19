@@ -161,7 +161,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    real(realk),pointer :: Co(:,:)
    real(realk),pointer :: Cv(:,:)
    integer,parameter :: nTerms = 20  
-   logical :: ComputeTerm(nTerms)
+   logical :: ComputeTerm(nTerms),FullMolecule
    real(realk) :: RestartBuffer(nTerms)
    type(matrix) :: CMO_std
 #ifdef VAR_MPI
@@ -171,7 +171,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    if(MyMolecule%mem_distributed)then
       call lsquit("ERROR(full_canonical_rimp2_f12): does not work with PDM type fullmolecule",-1)
    endif
-
+   FullMolecule = .TRUE.
    E_21C = 0.0E0_realk
    MP2_energy = mp2f12_energy
    mp2f12_energy = 0.0E0_realk
@@ -228,13 +228,13 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    nocv = nvirt + noccfull
 
    IF(master)THEN
-      call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output)
+      call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMolecule)
       call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,MyMolecule%Co%elm2,&
            & MyMolecule%Cv%elm2,CMO_std)
-      call build_CABS_MO(ncabsAO,lupri,mylsitem,CMO_std,CMO_cabs)
+      call build_CABS_MO(ncabsAO,lupri,mylsitem,CMO_std,CMO_cabs,FullMolecule)
+      call build_RI_MO(ncabsAO,lupri,mylsitem,CMO_std,CMO_RI,FullMolecule)
       call mat_free(CMO_std)
       ncabsMO = CMO_CABS%ncol
-      call build_RI_MO(CMO_RI,nCabsAO,mylsitem,lupri)
    ENDIF
 
    ! ***********************************************************

@@ -126,6 +126,10 @@ contains
     !> MO coefficient matrix for the RI MOs
     real(realk), pointer :: CMO_RI(:,:)
 
+    !> TMP 
+    real(realk), pointer :: CMO_CABS_Reg(:,:),CMO_CABSO(:,:)
+    real(realk), pointer :: CMO_RI_Reg(:,:),CMO_RIO(:,:)
+
     integer :: ix, iy, i, j, m, n, k, l, p, q, c, r, s, t, a, b
     real(realk) :: E_21, E_21C, E_22, E_23, E_F12
     real(realk) :: tmp, energy, tmp2
@@ -163,7 +167,7 @@ contains
     real(realk),pointer :: CalphaR(:),CalphaG(:),CalphaF(:),CalphaD(:),CalphaCvirt(:),CalphaCocc(:)
     real(realk),pointer :: CalphaP(:), CalphaCoccT(:)
     real(realk),pointer :: CalphaRcabsMO(:),CalphaGcabsAO(:),CalphaX(:),CalphaCcabsT(:), CalphaT(:)
-    real(realk),pointer :: CalphaGcabsMO(:),CalphaXcabsAO(:)
+    real(realk),pointer :: CalphaGcabsMO(:),CalphaXcabsAO(:),CalphaXcabsAO2(:)
     real(realk),pointer :: ABdecompR(:,:),ABdecompG(:,:)
     real(realk),pointer :: ABdecompF(:,:),Umat(:,:),Rtilde(:,:),ABdecompX(:,:),ABdecompX2(:,:)
     logical :: ABdecompCreateR,ABdecompCreateG,ABdecompCreateF,ABdecompCreateX2
@@ -210,7 +214,7 @@ contains
     integer :: nbuf1, inode
     integer,pointer :: nAuxMPI(:)
     integer :: AuxMPIstartMy,iAuxMPIextraMy,AuxMPIstartMPI,iAuxMPIextraMPI
-    integer :: numnodesstd
+    integer :: numnodesstd,ncabsonly
     real(realk),pointer :: UmatTmp(:,:)
     real(realk) :: factor, EV2tmp, EX2tmp, EV3tmp, EV4tmp, EX3tmp, EX4tmp
     real(realk),pointer :: CalphaMPI(:),CalphaMPI2(:)
@@ -367,7 +371,7 @@ contains
     do i=1, nvirtAOS
        CvAOS(:,i) = MyFragment%Cv(:,i)
     end do
-
+    
     ! ***********************************************************
     ! Creating the F matrix 
     ! ***********************************************************
@@ -386,11 +390,34 @@ contains
     do i=1, ncabsMO
        CMO_Cabs(:,i) = MyFragment%Ccabs(:,i)
     end do
-    
     call mem_alloc(CMO_RI, ncabsAO, ncabsAO)
     do i=1, ncabsAO
        CMO_RI(:,i) = MyFragment%Cri(:,i)
     end do
+    IF(DECinfo%FullCabsAtomicExtent)THEN
+       call mem_alloc(CMO_Cabs_Reg, nbasis, ncabsMO)
+       ncabsonly = ncabsAO - nbasis
+       call mem_alloc(CMO_CabsO, ncabsonly, ncabsMO)
+       call mem_alloc(CMO_RI_Reg, nbasis, ncabsAO)
+       call mem_alloc(CMO_RIO, ncabsonly, ncabsAO)
+       do i=1, ncabsMO
+          do j=1,nbasis
+             CMO_Cabs_Reg(j,i) = CMO_Cabs(j,i)
+          enddo
+          do j=1,ncabsonly
+             CMO_CabsO(j,i) = CMO_Cabs(nbasis+j,i)
+          enddo
+       end do
+       do i=1, ncabsAO
+          do j=1,nbasis
+             CMO_RI_Reg(j,i) = CMO_RI(j,i)
+          enddo
+          do j=1,ncabsonly
+             CMO_RIO(j,i) = CMO_RI(nbasis+j,i)
+          enddo
+       end do
+    ENDIF
+    
 
     ! Creating a CocvAOStot matrix 
     call mem_alloc(Cfull, MyFragment%nbasis, nocvAOS)
@@ -719,14 +746,25 @@ contains
     intspec(5) = '2' !The f12 Operator 
     !Unique: CalphaXcabsAO(NBA,noccEOS,ncabsAO)
     IF(DECinfo%FullCabsAtomicExtent)THEN
+       intspec(3) = 'R' !Regular AO basis function on center 4
+       call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
+            & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_RI_reg,ncabsAO,&
+            & mynum,numnodes,CalphaXcabsAO,NBA,ABdecompX,ABdecompCreateX,intspec,use_bg_buf)
        molecule4 => MyFragment%mylsitem%SETTING%MOLECULE(4)%p
        MyFragment%mylsitem%SETTING%MOLECULE(4)%p => MyFragment%mylsitem%INPUT%AUXMOLECULE
-    ENDIF
-    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
-       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_RI,ncabsAO,&
-       & mynum,numnodes,CalphaXcabsAO,NBA,ABdecompX,ABdecompCreateX,intspec,use_bg_buf)
-    IF(DECinfo%FullCabsAtomicExtent)THEN
+       intspec(3) = 'O' !Cabs Only basis function on center 4
+       call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsonly,nAux,LUPRI,&
+            & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_RIO,ncabsAO,&
+            & mynum,numnodes,CalphaXcabsAO2,NBA,ABdecompX,ABdecompCreateX,intspec,use_bg_buf)
+       call daxpy(NBA*noccEOS*ncabsAO,1E0_realk,CalphaXcabsAO2,1,CalphaXcabsAO,1)
+       call mem_dealloc(CalphaXcabsAO2)
+       !Revert
        MyFragment%mylsitem%SETTING%MOLECULE(4)%p => molecule4
+       intspec(3) = 'C' !CABS AO basis function on center 4
+    ELSE
+       call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
+            & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_RI,ncabsAO,&
+            & mynum,numnodes,CalphaXcabsAO,NBA,ABdecompX,ABdecompCreateX,intspec,use_bg_buf)
     ENDIF
 
     call LSTIMER('DEC RIMP2F12 START:B2B3',TS2,TE2,DECinfo%output,ForcePrint)   
@@ -890,12 +928,27 @@ contains
     intspec(4) = 'C' !The Coulomb Operator
     intspec(5) = 'C' !The Coulomb Operator
     IF(DECinfo%FullCabsAtomicExtent)THEN
+       intspec(3) = 'R' !Regular AO basis function on center 4
+       call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
+            & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABS_reg,ncabsMO,&
+            & mynum,numnodes,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
        molecule4 => MyFragment%mylsitem%SETTING%MOLECULE(4)%p
        MyFragment%mylsitem%SETTING%MOLECULE(4)%p => MyFragment%mylsitem%INPUT%AUXMOLECULE
+       intspec(3) = 'O' !Cabs Only basis function on center 4
+       call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsonly,nAux,LUPRI,&
+            & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABSO,ncabsMO,&
+            & mynum,numnodes,CalphaXcabsAO2,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+       call daxpy(NBA*noccEOS*ncabsMO,1E0_realk,CalphaXcabsAO2,1,CalphaRcabsMO,1)
+       call mem_dealloc(CalphaXcabsAO2)
+       !Revert
+       MyFragment%mylsitem%SETTING%MOLECULE(4)%p => molecule4
+       intspec(3) = 'C' !CABS AO basis function on center 4
+    ELSE
+       call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
+            & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABS,ncabsMO,&
+            & mynum,numnodes,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
     ENDIF
-    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
-         & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABS,ncabsMO,&
-         & mynum,numnodes,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+
 
     !   We need CalphaGocc(NBA,noccEOS,noccEOS) but this is a subset of CalphaG(NBA,noccEOS,nbasis)
     intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
@@ -903,11 +956,27 @@ contains
     intspec(3) = 'C' !CABS AO basis function on center 4
     intspec(4) = 'G' !The Gaussian geminal operator g
     intspec(5) = 'G' !The Gaussian geminal operator g
-    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
-         & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABS,ncabsMO,&
-         & mynum,numnodes,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+
     IF(DECinfo%FullCabsAtomicExtent)THEN
+       intspec(3) = 'R' !Regular AO basis function on center 4
+       call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
+            & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABS_reg,ncabsMO,&
+            & mynum,numnodes,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+       molecule4 => MyFragment%mylsitem%SETTING%MOLECULE(4)%p
+       MyFragment%mylsitem%SETTING%MOLECULE(4)%p => MyFragment%mylsitem%INPUT%AUXMOLECULE
+       intspec(3) = 'O' !Cabs Only basis function on center 4
+       call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsonly,nAux,LUPRI,&
+            & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABSO,ncabsMO,&
+            & mynum,numnodes,CalphaXcabsAO2,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+       call daxpy(NBA*noccEOS*ncabsMO,1E0_realk,CalphaXcabsAO2,1,CalphaGcabsMO,1)
+       call mem_dealloc(CalphaXcabsAO2)
+       !Revert
        MyFragment%mylsitem%SETTING%MOLECULE(4)%p => molecule4
+       intspec(3) = 'C' !CABS AO basis function on center 4
+    ELSE
+       call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
+            & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABS,ncabsMO,&
+            & mynum,numnodes,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
     ENDIF
 
     call LSTIMER('DEC RIMP2F12 START:V3V4',TS2,TE2,DECinfo%output,ForcePrint)
@@ -1051,16 +1120,26 @@ contains
      intspec(4) = 'G' !The Gaussian geminal operator g
      intspec(5) = 'G' !The Gaussian geminal operator g
      IF(DECinfo%FullCabsAtomicExtent)THEN
+        intspec(2) = 'R' !Regular AO basis function on center 4
+        call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
+             & FORCEPRINT,wakeslaves,CMO_CABS_Reg,ncabsMO,CoAOS,noccAOS, &
+             & mynum,numnodes,CalphaCcabsT,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
         molecule3 => MyFragment%mylsitem%SETTING%MOLECULE(3)%p
         MyFragment%mylsitem%SETTING%MOLECULE(3)%p => MyFragment%mylsitem%INPUT%AUXMOLECULE
-     ENDIF
-     call Build_CalphaMO2(MyFragment%MyLsitem,master,ncabsAO,nbasis,nAux,LUPRI, &
-        & FORCEPRINT,wakeslaves,CMO_CABS,ncabsMO,CoAOS,noccAOS, &
-        & mynum,numnodes,CalphaCcabsT,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
-     IF(DECinfo%FullCabsAtomicExtent)THEN
+        intspec(2) = 'O' !Cabs Only basis function on center 4
+        call Build_CalphaMO2(MyFragment%MyLsitem,master,ncabsonly,nbasis,nAux,LUPRI,&
+             & FORCEPRINT,wakeslaves,CMO_CABSO,ncabsMO,CoAOS,noccAOS, &
+             & mynum,numnodes,CalphaXcabsAO2,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+        call daxpy(NBA*noccAOS*ncabsMO,1E0_realk,CalphaXcabsAO2,1,CalphaCcabsT,1)
+        call mem_dealloc(CalphaXcabsAO2)
+        !Revert
         MyFragment%mylsitem%SETTING%MOLECULE(3)%p => molecule3
+        intspec(2) = 'C' !CABS AO basis function on center 4
+     ELSE
+        call Build_CalphaMO2(MyFragment%MyLsitem,master,ncabsAO,nbasis,nAux,LUPRI, &
+             & FORCEPRINT,wakeslaves,CMO_CABS,ncabsMO,CoAOS,noccAOS, &
+             & mynum,numnodes,CalphaCcabsT,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
      ENDIF
-
      nsize = NBA*noccEOS*ncabsMO
      call mem_alloc(CalphaP,nsize)
      M = NBA*ncabsMO        
@@ -1154,14 +1233,25 @@ contains
    intspec(4) = 'G' !The f12 Operator
    intspec(5) = 'G' !The f12 Operator
    IF(DECinfo%FullCabsAtomicExtent)THEN
+      intspec(3) = 'R' !Regular AO basis function on center 4
+      call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
+           & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_RI_reg,ncabsAO,&
+           & mynum,numnodes,CalphaGcabsAO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
       molecule4 => MyFragment%mylsitem%SETTING%MOLECULE(4)%p
       MyFragment%mylsitem%SETTING%MOLECULE(4)%p => MyFragment%mylsitem%INPUT%AUXMOLECULE
-   ENDIF
-   call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
-         & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_RI,ncabsAO,&
-         & mynum,numnodes,CalphaGcabsAO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
-   IF(DECinfo%FullCabsAtomicExtent)THEN
+      intspec(3) = 'O' !Cabs Only basis function on center 4
+      call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsonly,nAux,LUPRI,&
+           & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_RIO,ncabsAO,&
+           & mynum,numnodes,CalphaXcabsAO2,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+      call daxpy(NBA*noccEOS*ncabsAO,1E0_realk,CalphaXcabsAO2,1,CalphaGcabsAO,1)
+      call mem_dealloc(CalphaXcabsAO2)
+      !Revert
       MyFragment%mylsitem%SETTING%MOLECULE(4)%p => molecule4
+      intspec(3) = 'C' !CABS AO basis function on center 4
+   ELSE
+      call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
+           & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_RI,ncabsAO,&
+           & mynum,numnodes,CalphaGcabsAO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
    ENDIF
 
     nsize = nBA*noccEOS*ncabsAO
@@ -1376,7 +1466,12 @@ contains
     call mem_dealloc(Cfull)
     call mem_dealloc(CMO_CABS)
     call mem_dealloc(CMO_RI)
-
+    IF(DECinfo%FullCabsAtomicExtent)THEN
+       call mem_dealloc(CMO_Cabs_Reg)
+       call mem_dealloc(CMO_CabsO)
+       call mem_dealloc(CMO_RI_Reg)
+       call mem_dealloc(CMO_RIO)
+    ENDIF
 
     call LSTIMER('DEC RIMP2:Step3',TS2,TE2,DECinfo%output,ForcePrint)
     call LSTIMER('DEC RIMP2F12',TS,TE,DECinfo%output,ForcePrint)
