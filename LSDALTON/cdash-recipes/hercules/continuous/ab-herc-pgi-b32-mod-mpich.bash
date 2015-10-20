@@ -17,6 +17,8 @@ if [ ! -d $wrk/$lib ]
 then
    cd $wrk
    git clone --recursive git@gitlab.com:dalton/lsdalton.git $lib
+   #
+   git checkout -b aarhus origin/aarhus
 fi
 #
 cd $wrk/$lib
@@ -32,4 +34,4 @@ fi
 #
 cd $bname
 #
-ctest -D Continuous -L dec
+ctest -D Continuous --track aarhus -L dec
