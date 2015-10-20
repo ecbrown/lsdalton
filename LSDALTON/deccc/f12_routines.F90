@@ -48,7 +48,7 @@ module f12_routines_module
        & Contracttwo4centerf12integralsrib4,Contracttwo4centerf12integralsrib5, &
        & Contracttwo4centerf12integralsrib6,Contracttwo4centerf12integralsrib7, Contracttwo4centerf12integralsrib8, &
        & Contracttwo4centerf12integralsrib9, Contracttwo4centerf12integralsRIC, & 
-       & ContractOne4CenterF12IntegralsRI_X1, ContractTwo4CenterF12IntegralsRI_V5, & 
+       & ContractOne4CenterF12IntegralsRI_X1, ContractOne4CenterF12IntegralsRI_X1can, ContractTwo4CenterF12IntegralsRI_V5, & 
        & ContractTwo4CenterF12IntegralsRI_X2, &
        & ContractTwo4CenterF12IntegralsRI_V2, ContractTwo4CenterF12IntegralsRIB6_pf, &
        & contracttwo4centerf12integralsRI_X2mpi, contracttwo4centerf12integralsRI_X3X4mpi, &
@@ -3078,6 +3078,34 @@ subroutine ContractOne4CenterF12IntegralsRI_X1(nBA,n,Calpha,CalphaT,EJK)
    !$OMP END PARALLEL DO
    EJK = -1.0E0_realk*(0.21875E0_realk*EJ + 0.03125E0_realk*EK)
 end subroutine ContractOne4CenterF12IntegralsRI_X1
+
+!Perform on GPU 
+subroutine ContractOne4CenterF12IntegralsRI_X1can(nBA,n,Calpha,Fii,EJK)              
+   implicit none
+   integer,intent(in)        :: nBA,n
+   real(realk),intent(in)    :: Calpha(nBA,n,n)                                                                 
+   real(realk),intent(inout) :: EJK
+   real(realk),intent(IN) :: Fii(n,n)                                                                           
+   !local variables
+   real(realk)              :: EJ, EK
+   integer :: i,alpha,j
+   real(realk) :: tmp1,tmp2,TMPV(n),TMPI
+   EK = 0.0E0_realk                                                                                             
+   EJ = 0.0E0_realk                                                                                             
+   DO i=1,n
+      DO j=1,n
+            tmp1 = 0.0E0_realk                                                                                  
+            tmp2 = 0.0E0_realk                                                                                  
+            DO alpha = 1, nBA
+               tmp1 = tmp1 + Calpha(ALPHA,i,i)*Calpha(ALPHA,j,j)                                                
+               tmp2 = tmp2 + Calpha(ALPHA,i,j)*Calpha(ALPHA,j,i)                                                
+            ENDDO
+            EJ = EJ + tmp1*(Fii(i,i)+Fii(j,j))                                                                  
+            EK = EK + tmp2*(Fii(i,i)+Fii(j,j))                                                                  
+      ENDDO                                                                                                     
+   ENDDO                                                                                                        
+   EJK = -1.0E0_realk*(0.21875E0_realk*EJ + 0.03125E0_realk*EK)
+end subroutine ContractOne4CenterF12IntegralsRI_X1can
 
 subroutine ContractOne4CenterF12IntegralsRobustRI(nBA,ncore,n,nbasis,Rtilde,CalphaR,EJK,dopair_occ_in)
    implicit none

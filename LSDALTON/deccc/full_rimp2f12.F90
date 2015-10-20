@@ -22,6 +22,7 @@ use f12ri_util_module,only: GeneralTwo4CenterF12RICoef1112, &
 use f12_routines_module,only: &
      & ContractOne4CenterF12IntegralsRI_V1,&
      & ContractOne4CenterF12IntegralsRI_X1,&
+     & ContractOne4CenterF12IntegralsRI_X1can,&
      & ContractOne4CenterF12IntegralsRobustRI,&
      & ContractOne4CenterF12IntegralsRI_B2B3,&
      & ContractTwo4CenterF12IntegralsRI_V2,&
@@ -474,7 +475,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
          
          !perform this suborutine on the GPU (async)  - you do not need to wait for the results
          IF(DECinfo%use_canonical)THEN
-            call ContractOne4CenterF12IntegralsRI_X1(NBA,nocc,CalphaX,Fii%elms,EX1)
+            call ContractOne4CenterF12IntegralsRI_X1can(NBA,nocc,CalphaX,Fii%elms,EX1)
          ELSE
             nsize = NBA*nocc*nocc
             call mem_alloc(CalphaT,nsize)     ! G_ij = C_ik F_kj 
