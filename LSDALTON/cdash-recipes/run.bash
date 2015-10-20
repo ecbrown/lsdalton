@@ -7,28 +7,36 @@
 #
 #
 #INPUT
-#host name first
-host=$1
 #this has to be nightly or continuous, maybe an experimental can be added
-buil=$2
+buil=$1
 #full path to the dir where the repos shall be stored
-tmpd=$3
+if [[ $# > 1 ]]
+then
+   tmpd=$2
+else
+   tmpd=""
+fi
 ##################################
+#host name first
+host=$(hostname)
 
-if [[ $buil != "continuous" && $buil != "nightly" ]]
+if [[ $buil != "continuous" && $buil != "nightly" && $buil != "GitlabCI" ]]
 then
    echo "Only continuous and nightly are supported"
    exit
 fi
 
-if [[ -z $tmpd ]]
+if [[ $buil != "GitlabCI" ]]
 then
-   echo "Tmdpdir not given"
-   exit
-fi
-if [[ ! -d $tmpd ]]
-then
-   echo "Tmpdir does not exist!!"
+   if [[ -z $tmpd ]]
+   then
+      echo "Tmdpdir not given"
+      exit
+   fi
+   if [[ ! -d $tmpd ]]
+   then
+      echo "Tmpdir does not exist!!"
+   fi
 fi
 #
 sname=$(basename "$0")
