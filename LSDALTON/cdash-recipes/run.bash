@@ -60,20 +60,19 @@ fi
 if [[ ! -d $p ]]
 then
    echo "Information for host \"$host\" and build \"$buil\" not found"
-   exit
+else
+   for name in $p/*bash
+   do
+      echo $name $tmpd
+      bash $name $tmpd
+      #if nighly remove the repo from the tmp dir  
+      if [[ "$buil" == "nightly" ]]
+      then
+         echo "rm -rf $tmpd/*"$(basename ${name/".bash"/})"*"
+         rm -rf $tmpd/*"$(basename ${name/".bash"/})"*
+      fi
+   done
 fi
-#
-for name in $p/*bash
-do
-   echo $name $tmpd
-   bash $name $tmpd
-   #if nighly remove the repo from the tmp dir  
-   if [[ "$buil" == "nightly" ]]
-   then
-      echo "rm -rf $tmpd/*"$(basename ${name/".bash"/})"*"
-      rm -rf $tmpd/*"$(basename ${name/".bash"/})"*
-   fi
-done
 
 if [[ $Tmpdirmade == "True" ]]
 then
