@@ -40,6 +40,10 @@ then
       mkdir $tmpd
       Tmpdirmade="True"
    fi
+   testext=""
+else
+   testext="-$tmpd"
+   tmpd=::
 fi
 #
 sname=$(basename "$0")
@@ -48,9 +52,9 @@ aname=$(pwd)
 #
 if [[ -z ${pname/"$sname"/} ]]
 then
-   p="$aname"/$host/$buil
+   p="$aname"/$host/$buil$testext
 else
-   p=${pname/"$sname"/}$host/$buil
+   p=${pname/"$sname"/}$host/$buil$testext
 fi
 #check if info for host exists
 if [[ ! -d $p ]]
