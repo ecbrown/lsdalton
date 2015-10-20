@@ -22,4 +22,4 @@ fi
 #
 cd $bname
 #
-ctest -D Nightly --track GitlabCI -L dec -j 4
+ctest -D Nightly --track GitlabCI -L dec
