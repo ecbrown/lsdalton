@@ -17,11 +17,11 @@ if [ ! -d $wrk/$lib ]
 then
    cd $wrk
    git clone --recursive git@gitlab.com:dalton/lsdalton.git $lib
-   #
-   git checkout -b aarhus origin/aarhus
 fi
 #
 cd $wrk/$lib
+#
+git checkout -b aarhus origin/aarhus
 #
 if [ ! -d $wrk/$lib/$bname ]
 then
