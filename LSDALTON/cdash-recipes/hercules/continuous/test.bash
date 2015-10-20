@@ -14,6 +14,7 @@ echo $DALTON_TMPDIR
 echo $(whoami)
 echo $(ls ~/.ssh/*)
 #
+#
 if [ ! -d $bname ]
 then
    ./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --type=debug --check --coverage -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DENABLE_RSP=OFF -DENABLE_XCFUN=OFF -DBUILDNAME="$bname" $bname
