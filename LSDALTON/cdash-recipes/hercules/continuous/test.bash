@@ -9,6 +9,7 @@ export DALTON_TMPDIR=$(pwd)/tmp
 #
 wrk=$1
 lib=lsdalton_$bname
+git submodule update --init --recusive
 #
 if [ ! -d $bname ]
 then
