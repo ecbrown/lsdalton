@@ -96,11 +96,11 @@
  64-bit integers          | OFF
  MPI                      | OFF
  Fortran compiler         | /usr/bin/gfortran
- Fortran compiler version | GNU Fortran (Ubuntu 4.8.2-19ubuntu1) 4.8.2
+ Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
  C compiler               | /usr/bin/gcc
- C compiler version       | gcc (Ubuntu 4.8.2-19ubuntu1) 4.8.2
+ C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
  C++ compiler             | /usr/bin/g++
- C++ compiler version     | g++ (Ubuntu 4.8.2-19ubuntu1) 4.8.2
+ C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
  BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
                           | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
                           | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
@@ -111,12 +111,12 @@
                           | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
                           | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
  Static linking           | OFF
- Last Git revision        | dd30ad7711dca5edfd74f8b03a89d3634a2e87ed
+ Last Git revision        | 1825669fceb58184214ab12b5f6e5d68d003c471
  Git branch               | master
- Configuration time       | 2015-10-05 20:33:28.157702
+ Configuration time       | 2015-10-20 10:53:51.533471
 
 Start simulation
-     Date and time (Linux)  : Mon Oct  5 20:44:05 2015
+     Date and time (Linux)  : Tue Oct 20 11:15:02 2015
      Host name              : pablo-AU                                
                       
  -----------------------------------------
@@ -205,15 +205,15 @@ BASISSETLIBRARY
    
   CALLING BUILD BASIS WITH DEFAULT REGULAR   BASIS
    
- OPENING FILE/home/pablo/Work/dalton_clean/build_serial/basis/6-31G
+ OPENING FILE/home/pablo/Work/lsdtmp/build_serial/basis/6-31G
    
   CALLING BUILD BASIS WITH DEFAULT AUXILIARY BASIS
    
- OPENING FILE/home/pablo/Work/dalton_clean/build_serial/basis/cc-pV5Z-RI
+ OPENING FILE/home/pablo/Work/lsdtmp/build_serial/basis/cc-pV5Z-RI
    
   CALLING BUILD BASIS WITH DEFAULT CABS      BASIS
    
- OPENING FILE/home/pablo/Work/dalton_clean/build_serial/basis/aug-cc-pVDZ
+ OPENING FILE/home/pablo/Work/lsdtmp/build_serial/basis/aug-cc-pVDZ
  PRINT MOLECULE AND BASIS IN FULL INPUT
                       
 THE MOLECULE
@@ -445,8 +445,8 @@ No. of matmuls in get_density:     1
  The Fock energy contribution   -37.796557779723827     
  12    -75.9839744737    0.00000000000   -1.00      0.00000    0.00    0.0000000    9.21E-10  ###
 SCF converged in     12 iterations
- >>>  CPU Time used in **ITER is   0.60 seconds
- >>> wall Time used in **ITER is   0.59 seconds
+ >>>  CPU Time used in **ITER is   0.56 seconds
+ >>> wall Time used in **ITER is   0.56 seconds
 
 Total no. of matmuls in SCF optimization:         52
 
@@ -610,8 +610,8 @@ Linesearch done, we choose previous point
   %LOC%   Min. sigma_2 and orb.number:    1.57   10
   %LOC%   Min. sigma_4 and orb.number:    1.98   10
 
- >>>  CPU Time used in Orbital Localization is   0.69 seconds
- >>> wall Time used in Orbital Localization is   0.69 seconds
+ >>>  CPU Time used in Orbital Localization is   0.63 seconds
+ >>> wall Time used in Orbital Localization is   0.63 seconds
   %LOC%
   %LOC% Localized orbitals written to lcm_orbitals.u
   %LOC%
@@ -895,8 +895,8 @@ Use F12 correction           =            TRUE
 
 
   ** WARNING: CALCULATING ALL PAIRS REGARDLESS OF ESTMATES ** 
- >>>  CPU Time used in DEC Atomic Frags and Estimates is   0.90 seconds
- >>> wall Time used in DEC Atomic Frags and Estimates is   0.90 seconds
+ >>>  CPU Time used in DEC Atomic Frags and Estimates is   0.81 seconds
+ >>> wall Time used in DEC Atomic Frags and Estimates is   0.81 seconds
  Preparing job list...
 
 
@@ -1397,8 +1397,8 @@ Use F12 correction           =            TRUE
  Memstats before F12 fragment_energy calculation
   Allocated memory,     TOTAL                 854.030 kB
   Max allocated memory, TOTAL                          9.517 MB
- >>>  CPU Time used in DEC Atomic and Pair Fragcalc is  34.82 seconds
- >>> wall Time used in DEC Atomic and Pair Fragcalc is  34.80 seconds
+ >>>  CPU Time used in DEC Atomic and Pair Fragcalc is  31.33 seconds
+ >>> wall Time used in DEC Atomic and Pair Fragcalc is  31.38 seconds
 
 
               ===============================================
@@ -1507,9 +1507,10 @@ Use F12 correction           =            TRUE
              **********************************************************
 
                E: Hartree-Fock energy        :      -75.9839744737
-               E: Correlation energy         :       -0.4659864788
+               E: Correlation energy         :       -0.5223657516
                E: F12 singles                :       -0.0563792728
                E: Total RI-MP2-F12 energy    :      -76.5063402253
+               E: DEC energy + skipped pairs :      -76.5063402253
 
                E: Estimated DEC err 1        :        0.0000000000
                E: Estimated DEC err 2        :        0.0006000000
@@ -1528,13 +1529,13 @@ Use F12 correction           =            TRUE
 
 
 ------------------------------------------------------
-Total CPU  time used in DEC          :         36.7223     s
-Total Wall time used in DEC          :         36.7070     s
+Total CPU  time used in DEC          :         33.0328     s
+Total Wall time used in DEC          :         33.0850     s
 ------------------------------------------------------
 
 
 Hostname       : pablo-AU                                          
-Job finished   : Date: 05/10/2015   Time: 20:44:46
+Job finished   : Date: 20/10/2015   Time: 11:15:39
 
 
 
@@ -1544,8 +1545,8 @@ Job finished   : Date: 05/10/2015   Time: 20:44:46
 
 
 
- >>>  CPU Time used in *SCF is  41.08 seconds
- >>> wall Time used in *SCF is  41.06 seconds
+ >>>  CPU Time used in *SCF is  36.93 seconds
+ >>> wall Time used in *SCF is  36.99 seconds
 
 Total no. of matmuls used:                      1071
 Total no. of Fock/KS matrix evaluations:          13
@@ -1641,9 +1642,9 @@ Total no. of Fock/KS matrix evaluations:          13
 
   Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
   This is a non MPI calculation so naturally no memory is allocated on slaves!
- >>>  CPU Time used in LSDALTON is  41.22 seconds
- >>> wall Time used in LSDALTON is  41.21 seconds
+ >>>  CPU Time used in LSDALTON is  37.06 seconds
+ >>> wall Time used in LSDALTON is  37.12 seconds
 
 End simulation
-     Date and time (Linux)  : Mon Oct  5 20:44:46 2015
+     Date and time (Linux)  : Tue Oct 20 11:15:39 2015
      Host name              : pablo-AU                                
