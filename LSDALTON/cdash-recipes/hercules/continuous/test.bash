@@ -9,7 +9,7 @@ export DALTON_TMPDIR=$(pwd)/tmp
 #
 wrk=$1
 lib=lsdalton_$bname
-git submodule update --init --recusive
+#git submodule update --init --recusive
 #
 if [ ! -d $bname ]
 then
@@ -22,4 +22,4 @@ fi
 #
 cd $bname
 #
-ctest -D Continuous -L dec
+ctest -D Nightly -L dec
