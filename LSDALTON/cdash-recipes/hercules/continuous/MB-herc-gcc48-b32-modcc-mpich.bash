@@ -16,7 +16,6 @@ then
    git clone --recursive git@gitlab.com:dalton/lsdalton.git $lib
 fi
 #
-#
 cd $wrk/$lib
 #
 if [ ! -d $wrk/$lib/$bname ]
