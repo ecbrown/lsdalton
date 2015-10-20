@@ -16,7 +16,7 @@ export DALTON_TMPDIR=$wrk/$lib/$bname/tmp
 if [ ! -d $wrk/$lib ]
 then
    cd $wrk
-   git clone --recursive git@gitlab.com:dalton/dalton.git $lib
+   git clone --recursive git@gitlab.com:dalton/lsdalton.git $lib
 fi
 #
 cd $wrk/$lib

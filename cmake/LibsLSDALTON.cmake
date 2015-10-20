@@ -153,6 +153,7 @@ if(ENABLE_RSP)
 add_external(ls-matrix-defop)
 set(LSDALTON_EXTERNAL_LIBS
     ${PROJECT_BINARY_DIR}/external/lib/libmatrix-defop.a
+    ${PROJECT_BINARY_DIR}/lib/libmatrixulib.a
     ${LSDALTON_EXTERNAL_LIBS}
     )
 
@@ -374,7 +375,7 @@ if(ENABLE_DEC)
   target_link_libraries(declib lsintlib)
   target_link_libraries(declib linearslib)
 endif()
-  
+
 add_library(
     rsp_propertieslib
     ${RSP_PROPERTIES_SOURCES}
@@ -389,8 +390,28 @@ add_library(
 
 target_link_libraries(geooptlib lsintlib)
 
+# QcMatrix
+if(ENABLE_QCMATRIX)
+    add_subdirectory(LSDALTON/qcmatrix ${CMAKE_BINARY_DIR}/ls_qcmatrix)
+    add_definitions(-DENABLE_LS_QCMATRIX)
+    add_dependencies(linearslib ls_qcmatrix_wrapper)
+    set(LSDALTON_EXTERNAL_LIBS
+        ${LS_QCMATRIX_LIBS}
+        ${LSDALTON_EXTERNAL_LIBS})
+endif()
+
+# OpenRSP
+if(ENABLE_OPENRSP)
+    add_subdirectory(LSDALTON/openrsp ${CMAKE_BINARY_DIR}/ls_openrsp)
+    add_definitions(-DENABLE_LS_OPENRSP)
+    add_dependencies(linearslib ls_openrsp_wrapper)
+    set(LSDALTON_EXTERNAL_LIBS
+        ${LS_OPENRSP_LIBS}
+        ${LSDALTON_EXTERNAL_LIBS})
+endif()
+
 add_library(
-    lsdaltonmain 
+    lsdaltonmain
     ${LSDALTONMAIN_FORTRAN_SOURCES}
     )
 
@@ -404,9 +425,20 @@ target_link_libraries(lsdaltonmain ddynamlib)
 target_link_libraries(lsdaltonmain rsp_propertieslib)
 target_link_libraries(lsdaltonmain rspsolverlib)
 target_link_libraries(lsdaltonmain xcfun_interface)
+if(ENABLE_QCMATRIX)
+    target_link_libraries(lsdaltonmain
+                          ls_qcmatrix_wrapper
+                          ${LS_QCMATRIX_LIBS})
+endif()
+if(ENABLE_OPENRSP)
+    target_link_libraries(lsdaltonmain
+                          ls_openrsp_wrapper
+                          ${LS_OPENRSP_LIBS})
+endif()
 
 if(ENABLE_PCMSOLVER)
     target_link_libraries(lsdaltonmain lspcm)
+    add_dependencies(lspcm pcmsolver)
     add_dependencies(lsdaltonmain  pcmsolver lspcm)
     add_dependencies(linearslib    pcmsolver lspcm)
     add_dependencies(solverutillib pcmsolver lspcm)
@@ -504,17 +536,23 @@ if(ENABLE_DEC)
   set(LIBS_TO_MERGE ${LIBS_TO_MERGE} declib)
 endif()
 
-set(LIBS_TO_MERGE ${LIBS_TO_MERGE} 
+set(LIBS_TO_MERGE ${LIBS_TO_MERGE}
     solverutillib
     rspsolverlib
     linearslib
     geooptlib
     xcfun_interface
-    lsdaltonmain 
+    lsdaltonmain
     )
 if(ENABLE_PCMSOLVER)
 	set(LIBS_TO_MERGE ${LIBS_TO_MERGE} lspcm)
 endif()	
+if(ENABLE_QCMATRIX)
+    set(LIBS_TO_MERGE ${LIBS_TO_MERGE} ls_qcmatrix_wrapper)
+endif()
+if(ENABLE_OPENRSP)
+    set(LIBS_TO_MERGE ${LIBS_TO_MERGE} ls_openrsp_wrapper)
+endif()
 
 MERGE_STATIC_LIBS(
     rsp_prop

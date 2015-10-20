@@ -2,15 +2,15 @@
 
 Clone the repository:
 ```
-$ git clone --recursive git@gitlab.com:dalton/dalton.git
+$ git clone --recursive git@gitlab.com:dalton/lsdalton.git
 ```
 
 Build the code:
 ```
-$ cd dalton
+$ cd lsdalton
 $ ./setup [--help]
 $ cd build
-$ make [-j4]
+$ make -j
 ```
 
 Run the test set:

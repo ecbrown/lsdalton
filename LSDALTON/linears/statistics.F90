@@ -8,8 +8,8 @@ MODULE scf_stats
    !FIXME:       Without the stat_tab information, the computation crashes
    use opttype
 #ifdef HAS_PCMSOLVER
-   use ls_pcm_scf, only: get_pcm_energy
-   use ls_pcm_config
+   use pcm_scf, only: get_pcm_energy
+   use pcm_config
 #endif
    public
    private :: scf_stats_print_table_header,stat_ao_grad,stat_oao_grad!,scf_stats_print_table !Stinne comment
@@ -313,7 +313,7 @@ MODULE scf_stats
       endif
       Epcm = 0.0_realk
 #ifdef HAS_PCMSOLVER
-      if (pcm_config%do_pcm) then
+      if (pcm_cfg%do_pcm) then
          Epcm = get_pcm_energy()
          WRITE(opt%LUPRI,'("      PCM polarization energy:       ",f24.12)') Epcm 
       endif

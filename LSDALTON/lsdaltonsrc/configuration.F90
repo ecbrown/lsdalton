@@ -71,7 +71,7 @@ use molecular_hessian_mod, only: geohessian_set_default_config
 use xcfun_host,only: xcfun_host_init, USEXCFUN, XCFUNDFTREPORT
 use ls_util,only: capitalize_string
 #ifdef HAS_PCMSOLVER
-use ls_pcm_config, only: pcmtype, ls_pcm_init, ls_pcm_input
+use pcm_config, only: pcmtype, pcm_configure, pcm_input
 #endif
 use LSparameters
 use iidftksmwork, only: dft_dogga_dometa
@@ -149,7 +149,7 @@ implicit none
   call LS_dynamics_init(config%dynamics)
 #ifdef HAS_PCMSOLVER
   ! Polarizable Continuum Model
-  call ls_pcm_init(config%pcm)
+  call pcm_configure(config%pcm)
 #endif
   !Only for testing new sparse matrix library, should be removed afterwards!
   config%sparsetest = .false.
@@ -246,6 +246,14 @@ end subroutine config_free
 !> \date March 2010
 SUBROUTINE read_dalton_input(LUPRI,config)
 ! READ THE INPUT FOR THE INTEGRAL 
+#if defined(ENABLE_LS_QCMATRIX)
+use ls_qcmatrix_wrapper, only: ls_qcmatrix_init, &
+                               ls_qcmatrix_input
+#endif
+#if defined(ENABLE_LS_OPENRSP)
+use ls_openrsp_wrapper, only: ls_openrsp_init, &
+                              ls_openrsp_input
+#endif
 use IIDFTINT, only: II_DFTsetFunc,II_DFTaddFunc
 
 implicit none
@@ -710,7 +718,7 @@ DO
 #ifdef HAS_PCMSOLVER
    IF (WORD(1:5) .EQ. '**PCM') THEN
       config%pcm%do_pcm = .true.
-      call ls_pcm_input(config%pcm,readword,word,&
+      call pcm_input(config%pcm,readword,word,&
            & lucmd,lupri)
    ENDIF
 #endif
@@ -823,6 +831,30 @@ DO
   ENDDO
 
    ENDIF
+
+#if defined(ENABLE_LS_QCMATRIX)
+   ! QcMatrix library
+   if (WORD=='**QCMATRIX') then
+       config%do_qcmatrix = .true.
+       ! initializes the QcMatrix interface
+       call ls_qcmatrix_init(config%ls_qcmat_cfg)
+       ! processes input
+       READWORD = .true.
+       call ls_qcmatrix_input(config%ls_qcmat_cfg, LUCMD, LUPRI, READWORD, WORD)
+   end if
+#endif
+
+#if defined(ENABLE_LS_OPENRSP)
+   ! OpenRSP library
+   if (WORD=='**OPENRSP') then
+       config%do_openrsp = .true.
+       ! initializes the OpenRSP interface
+       call ls_openrsp_init(config%ls_openrsp_cfg)
+       ! processes input
+       READWORD = .true.
+       call ls_openrsp_input(config%ls_openrsp_cfg, LUCMD, LUPRI, READWORD, WORD)
+   end if
+#endif
 
    IF (WORD == '*END OF INPUT') THEN
       DONE=.TRUE.
