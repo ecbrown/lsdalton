@@ -96,11 +96,11 @@
  64-bit integers          | OFF
  MPI                      | OFF
  Fortran compiler         | /usr/bin/gfortran
- Fortran compiler version | GNU Fortran (Ubuntu 4.8.2-19ubuntu1) 4.8.2
+ Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
  C compiler               | /usr/bin/gcc
- C compiler version       | gcc (Ubuntu 4.8.2-19ubuntu1) 4.8.2
+ C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
  C++ compiler             | /usr/bin/g++
- C++ compiler version     | g++ (Ubuntu 4.8.2-19ubuntu1) 4.8.2
+ C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
  BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
                           | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
                           | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
@@ -111,12 +111,12 @@
                           | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
                           | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
  Static linking           | OFF
- Last Git revision        | dd30ad7711dca5edfd74f8b03a89d3634a2e87ed
+ Last Git revision        | 1825669fceb58184214ab12b5f6e5d68d003c471
  Git branch               | master
- Configuration time       | 2015-10-05 20:33:28.157702
+ Configuration time       | 2015-10-20 10:53:51.533471
 
 Start simulation
-     Date and time (Linux)  : Mon Oct  5 20:50:55 2015
+     Date and time (Linux)  : Tue Oct 20 11:20:03 2015
      Host name              : pablo-AU                                
                       
  -----------------------------------------
@@ -203,15 +203,15 @@ BASISSETLIBRARY
    
   CALLING BUILD BASIS WITH DEFAULT REGULAR   BASIS
    
- OPENING FILE/home/pablo/Work/dalton_clean/build_serial/basis/6-31G
+ OPENING FILE/home/pablo/Work/lsdtmp/build_serial/basis/6-31G
    
   CALLING BUILD BASIS WITH DEFAULT AUXILIARY BASIS
    
- OPENING FILE/home/pablo/Work/dalton_clean/build_serial/basis/cc-pVDZ
+ OPENING FILE/home/pablo/Work/lsdtmp/build_serial/basis/cc-pVDZ
    
   CALLING BUILD BASIS WITH DEFAULT CABS      BASIS
    
- OPENING FILE/home/pablo/Work/dalton_clean/build_serial/basis/aug-cc-pVDZ
+ OPENING FILE/home/pablo/Work/lsdtmp/build_serial/basis/aug-cc-pVDZ
  PRINT MOLECULE AND BASIS IN FULL INPUT
                       
 THE MOLECULE
@@ -446,7 +446,7 @@ CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
   Error of red space iteration  4:        0.0000763030 (mu =       0.00, xmax =   0.418775E-02, xnorm =   0.968619E-02, THR =   0.772895E-04)
 Newton equations converged in  4 iterations!
 No. of matmuls in get_density:    62
- >>>  CPU Time used in SCF iteration is   0.05 seconds
+ >>>  CPU Time used in SCF iteration is   0.04 seconds
  >>> wall Time used in SCF iteration is   0.05 seconds
 ** Get Fock matrix number   4
  The Coulomb energy contribution    53.016766711947973     
@@ -482,8 +482,8 @@ Error went down by   93.86%
   Error of red space iteration  6:        0.0000000395 (mu =       0.00, xmax =   0.635828E-04, xnorm =   0.130445E-03, THR =   0.652145E-06)
 Newton equations converged in  6 iterations!
 No. of matmuls in get_density:    81
- >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.05 seconds
+ >>>  CPU Time used in SCF iteration is   0.04 seconds
+ >>> wall Time used in SCF iteration is   0.04 seconds
 ** Get Fock matrix number   5
  The Coulomb energy contribution    53.017003110526964     
  The Exchange energy contribution    10.032297980341221     
@@ -648,8 +648,8 @@ Linesearch done, we choose previous point
   %LOC%   Min. sigma_2 and orb.number:    1.27    7
   %LOC%   Min. sigma_4 and orb.number:    1.46    6
 
- >>>  CPU Time used in Orbital Localization is   0.53 seconds
- >>> wall Time used in Orbital Localization is   0.53 seconds
+ >>>  CPU Time used in Orbital Localization is   0.50 seconds
+ >>> wall Time used in Orbital Localization is   0.50 seconds
  Warning: You use trilevel without a GCbasis. This is not
           recommended and you may be doing something wrong
 
@@ -831,7 +831,7 @@ Error went down by   88.72%
 Newton equations converged in  5 iterations!
 No. of matmuls in get_density:    72
  >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.05 seconds
+ >>> wall Time used in SCF iteration is   0.06 seconds
 ** Get Fock matrix number   5
  The Coulomb energy contribution    46.748228565198687     
  The Exchange energy contribution    8.9522701508510067     
@@ -1108,8 +1108,8 @@ Linesearch done, we choose previous point
   %LOC%   Min. sigma_2 and orb.number:    1.57    6
   %LOC%   Min. sigma_4 and orb.number:    1.98    6
 
- >>>  CPU Time used in Orbital Localization is   0.62 seconds
- >>> wall Time used in Orbital Localization is   0.62 seconds
+ >>>  CPU Time used in Orbital Localization is   0.60 seconds
+ >>> wall Time used in Orbital Localization is   0.61 seconds
   %LOC%
   %LOC% Localized orbitals written to lcm_orbitals.u
   %LOC%
@@ -1223,7 +1223,7 @@ Full molecular calculation is carried out...
  The Exchange energy contribution    1.5444947562217595E-004
  The Fock energy contribution    1.1303757902791384E-004
  ###     15         0.472489437E-09       -0.135379493    
- CCSOL: MAIN LOOP      :  4.35    s
+ CCSOL: MAIN LOOP      :  4.25    s
 
 
 -------------------------------
@@ -1231,8 +1231,8 @@ Full molecular calculation is carried out...
 -------------------------------
 
 Hooray! CC equation is solved!
-CCSOL: Total cpu time    =  0.826     s
-CCSOL: Total wall time   =  0.826     s
+CCSOL: Total cpu time    =  0.807     s
+CCSOL: Total wall time   =  0.813     s
 Singles amplitudes norm  =  0.1897290E-01
 Doubles amplitudes norm  =  0.1957095    
 Total amplitudes norm    =  0.1966270    
@@ -1251,7 +1251,7 @@ Number of CC iterations  =   15
              **********************************************************
 
                E: Hartree-Fock energy        :      -75.9839744726
-               E: Correlation energy         :       -0.4568966593
+               E: Correlation energy         :       -0.5132759375
                E: F12 singles                :       -0.0563792782
                E: Total CCSD-F12 energy      :      -76.4972504101
 
@@ -1266,13 +1266,13 @@ Number of CC iterations  =   15
 
 
 ------------------------------------------------------
-Total CPU  time used in CC           :         15.9615     s
-Total Wall time used in CC           :         15.9530     s
+Total CPU  time used in CC           :         15.6353     s
+Total Wall time used in CC           :         15.7470     s
 ------------------------------------------------------
 
 
 Hostname       : pablo-AU                                          
-Job finished   : Date: 05/10/2015   Time: 20:51:13
+Job finished   : Date: 20/10/2015   Time: 11:20:21
 
 
 
@@ -1282,8 +1282,8 @@ Job finished   : Date: 05/10/2015   Time: 20:51:13
 
 
 
- >>>  CPU Time used in *SCF is  17.05 seconds
- >>> wall Time used in *SCF is  17.04 seconds
+ >>>  CPU Time used in *SCF is  16.70 seconds
+ >>> wall Time used in *SCF is  16.82 seconds
 
 Total no. of matmuls used:                      2703
 Total no. of Fock/KS matrix evaluations:          15
@@ -1379,9 +1379,9 @@ Total no. of Fock/KS matrix evaluations:          15
 
   Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
   This is a non MPI calculation so naturally no memory is allocated on slaves!
- >>>  CPU Time used in LSDALTON is  18.42 seconds
- >>> wall Time used in LSDALTON is  18.41 seconds
+ >>>  CPU Time used in LSDALTON is  18.00 seconds
+ >>> wall Time used in LSDALTON is  18.12 seconds
 
 End simulation
-     Date and time (Linux)  : Mon Oct  5 20:51:13 2015
+     Date and time (Linux)  : Tue Oct 20 11:20:21 2015
      Host name              : pablo-AU                                

@@ -46,7 +46,7 @@
       ----------------------------------------------------------------------------
       Vebjoern Bakken,         University of Oslo,        Norway    (Geometry optimizer)
       Radovan Bast,            KTH Stockholm,             Sweden    (CMake, Testing)
-      Pablo Baudin,            Aarhus University,         Denmark   (DEC)
+      Pablo Baudin,            Aarhus University,         Denmark   (DEC,CCSD)
       Sonia Coriani,           University of Trieste,     Italy     (Response)
       Patrick Ettenhuber,      Aarhus University,         Denmark   (CCSD)
       Trygve Helgaker,         University of Oslo,        Norway    (Supervision)
@@ -88,28 +88,36 @@
      for further information.
   
   
- Who compiled             | kk
- Host                     | kaspers-mbp-2.st.client.au.dk
- System                   | Darwin-13.4.0
+ Who compiled             | pablo
+ Host                     | pablo-AU
+ System                   | Linux-3.13.0-37-generic
  CMake generator          | Unix Makefiles
- Processor                | i386
+ Processor                | x86_64
  64-bit integers          | OFF
  MPI                      | OFF
- Fortran compiler         | /usr/local/bin/gfortran-4.8
- Fortran compiler version | unknown
- C compiler               | /usr/local/bin/gcc-4.8
- C compiler version       | unknown
- C++ compiler             | /usr/local/bin/g++-4.8
- C++ compiler version     | unknown
- Explicit libs            | -framework vecLib
+ Fortran compiler         | /usr/bin/gfortran
+ Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
+ C compiler               | /usr/bin/gcc
+ C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
+ C++ compiler             | /usr/bin/g++
+ C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
+ BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                          | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
+                          | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
+                          | composer_xe_2015.2.164/mkl/lib/intel64/libmkl_core
+                          | .so;/usr/lib/x86_64-linux-gnu/libpthread.so;/usr/l
+                          | ib/x86_64-linux-gnu/libm.so
+ LAPACK                   | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                          | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
+                          | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
  Static linking           | OFF
- Last Git revision        | 8b3cfa9734943025bfe19caab3a2fec973c76e97
+ Last Git revision        | 1825669fceb58184214ab12b5f6e5d68d003c471
  Git branch               | master
- Configuration time       | 2015-08-17 14:13:52.419704
+ Configuration time       | 2015-10-20 10:53:51.533471
 
 Start simulation
-     Date and time (Linux)  : Mon Aug 17 14:17:27 2015
-     Host name              : kaspers-mbp-2.st.client.au.dk           
+     Date and time (Linux)  : Tue Oct 20 11:13:19 2015
+     Host name              : pablo-AU                                
                       
  -----------------------------------------
           PRINTING THE MOLECULE.INP FILE 
@@ -198,11 +206,11 @@ BASISSETLIBRARY
    
   CALLING BUILD BASIS WITH DEFAULT REGULAR   BASIS
    
- OPENING FILE/Users/kk/dalton3/build_debug/basis/STO-3G
+ OPENING FILE/home/pablo/Work/lsdtmp/build_serial/basis/STO-3G
    
   CALLING BUILD BASIS WITH DEFAULT CABS      BASIS
    
- OPENING FILE/Users/kk/dalton3/build_debug/basis/3-21G
+ OPENING FILE/home/pablo/Work/lsdtmp/build_serial/basis/3-21G
  PRINT MOLECULE AND BASIS IN FULL INPUT
                       
 THE MOLECULE
@@ -290,8 +298,8 @@ We perform the calculation in the standard input basis
  >>> wall Time used in *INPUT is   0.00 seconds
  >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
  >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
- >>>  CPU Time used in II_precalc_ScreenMat is   0.13 seconds
- >>> wall Time used in II_precalc_ScreenMat is   0.13 seconds
+ >>>  CPU Time used in II_precalc_ScreenMat is   0.11 seconds
+ >>> wall Time used in II_precalc_ScreenMat is   0.11 seconds
  >>>  CPU Time used in OVERLAP is   0.00 seconds
  >>> wall Time used in OVERLAP is   0.00 seconds
  >>>  CPU Time used in *S is   0.00 seconds
@@ -301,7 +309,7 @@ We perform the calculation in the standard input basis
  >>>  CPU Time used in Kinetic is   0.00 seconds
  >>> wall Time used in Kinetic is   0.00 seconds
  >>>  CPU Time used in *H1 is   0.00 seconds
- >>> wall Time used in *H1 is   0.01 seconds
+ >>> wall Time used in *H1 is   0.00 seconds
 
  Optimize first density for H1 operator
 
@@ -321,13 +329,13 @@ Matrix AO D  has nnz=       144 sparsity:    100.000 %
 ** Get Fock matrix number   1
  >>>  CPU Time used in reg-Jengine is   0.03 seconds
  >>> wall Time used in reg-Jengine is   0.03 seconds
- The Coulomb energy contribution    71.298295732135898     
+ The Coulomb energy contribution    71.298295732135927     
  >>>  CPU Time used in LINK-Kbuild is   0.04 seconds
  >>> wall Time used in LINK-Kbuild is   0.04 seconds
- The Exchange energy contribution    11.559366288936275     
- The Fock energy contribution   -59.738929443199623     
- >>>  CPU Time used in FCK_FO is   0.08 seconds
- >>> wall Time used in FCK_FO is   0.08 seconds
+ The Exchange energy contribution    11.559366288936276     
+ The Fock energy contribution   -59.738929443199638     
+ >>>  CPU Time used in FCK_FO is   0.07 seconds
+ >>> wall Time used in FCK_FO is   0.07 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
 *******************************************************************************************###
@@ -343,24 +351,24 @@ Matrix AO D  has nnz=       144 sparsity:    100.000 %
 No. of matmuls in get_density:     3
  >>>  CPU Time used in G_DENS is   0.00 seconds
  >>> wall Time used in G_DENS is   0.00 seconds
- >>>  CPU Time used in SCF iteration is   0.08 seconds
- >>> wall Time used in SCF iteration is   0.08 seconds
+ >>>  CPU Time used in SCF iteration is   0.07 seconds
+ >>> wall Time used in SCF iteration is   0.07 seconds
 ** Get Fock matrix number   2
  >>>  CPU Time used in reg-Jengine is   0.03 seconds
  >>> wall Time used in reg-Jengine is   0.03 seconds
- The Coulomb energy contribution    62.468950927429347     
+ The Coulomb energy contribution    62.468950927429233     
  >>>  CPU Time used in LINK-Kbuild is   0.04 seconds
  >>> wall Time used in LINK-Kbuild is   0.04 seconds
- The Exchange energy contribution    11.024830985484089     
- The Fock energy contribution   -51.444119941945260     
- >>>  CPU Time used in FCK_FO is   0.08 seconds
- >>> wall Time used in FCK_FO is   0.08 seconds
+ The Exchange energy contribution    11.024830985484066     
+ The Fock energy contribution   -51.444119941945161     
+ >>>  CPU Time used in FCK_FO is   0.07 seconds
+ >>> wall Time used in FCK_FO is   0.07 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
   2    -75.6098830649   -4.52036768597    0.00      0.00000    1.00    0.0000000    1.55E+00  ###
 ** Make average of the last F and D matrices
  config%decomp%nocc, nbast:           7          12
- Fov maxelm  0.18401098330391802     
+ Fov maxelm  0.18401098330392057     
  Used simple averaging
  >>>  CPU Time used in AVERAG is   0.00 seconds
  >>> wall Time used in AVERAG is   0.00 seconds
@@ -369,24 +377,24 @@ No. of matmuls in get_density:     3
 No. of matmuls in get_density:     3
  >>>  CPU Time used in G_DENS is   0.00 seconds
  >>> wall Time used in G_DENS is   0.00 seconds
- >>>  CPU Time used in SCF iteration is   0.08 seconds
- >>> wall Time used in SCF iteration is   0.08 seconds
+ >>>  CPU Time used in SCF iteration is   0.07 seconds
+ >>> wall Time used in SCF iteration is   0.07 seconds
 ** Get Fock matrix number   3
  >>>  CPU Time used in reg-Jengine is   0.03 seconds
- >>> wall Time used in reg-Jengine is   0.04 seconds
- The Coulomb energy contribution    62.364794726570452     
+ >>> wall Time used in reg-Jengine is   0.03 seconds
+ The Coulomb energy contribution    62.364794726570501     
  >>>  CPU Time used in LINK-Kbuild is   0.04 seconds
  >>> wall Time used in LINK-Kbuild is   0.04 seconds
- The Exchange energy contribution    11.050202972783328     
- The Fock energy contribution   -51.314591753787127     
- >>>  CPU Time used in FCK_FO is   0.08 seconds
- >>> wall Time used in FCK_FO is   0.08 seconds
+ The Exchange energy contribution    11.050202972783341     
+ The Fock energy contribution   -51.314591753787155     
+ >>>  CPU Time used in FCK_FO is   0.07 seconds
+ >>> wall Time used in FCK_FO is   0.07 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
   3    -75.7368647236   -0.12698165867    0.00      0.00000    1.00    0.0000000    1.09E+00  ###
 ** Make average of the last F and D matrices
  config%decomp%nocc, nbast:           7          12
- Fov maxelm   1.3629114011566208E-002
+ Fov maxelm   1.3629114011565462E-002
  Queue flushed!
  Used simple averaging
  >>>  CPU Time used in AVERAG is   0.00 seconds
@@ -396,18 +404,18 @@ No. of matmuls in get_density:     3
 No. of matmuls in get_density:     3
  >>>  CPU Time used in G_DENS is   0.00 seconds
  >>> wall Time used in G_DENS is   0.00 seconds
- >>>  CPU Time used in SCF iteration is   0.08 seconds
- >>> wall Time used in SCF iteration is   0.08 seconds
+ >>>  CPU Time used in SCF iteration is   0.07 seconds
+ >>> wall Time used in SCF iteration is   0.07 seconds
 ** Get Fock matrix number   4
  >>>  CPU Time used in reg-Jengine is   0.03 seconds
  >>> wall Time used in reg-Jengine is   0.03 seconds
- The Coulomb energy contribution    62.252554657489924     
+ The Coulomb energy contribution    62.252554657490066     
  >>>  CPU Time used in LINK-Kbuild is   0.04 seconds
  >>> wall Time used in LINK-Kbuild is   0.04 seconds
- The Exchange energy contribution    11.057649841391322     
- The Fock energy contribution   -51.194904816098600     
- >>>  CPU Time used in FCK_FO is   0.08 seconds
- >>> wall Time used in FCK_FO is   0.08 seconds
+ The Exchange energy contribution    11.057649841391351     
+ The Fock energy contribution   -51.194904816098713     
+ >>>  CPU Time used in FCK_FO is   0.07 seconds
+ >>> wall Time used in FCK_FO is   0.07 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
   4    -75.7934430258   -0.05657830217    0.00      0.00000    1.00    0.0000000    7.90E-01  ###
@@ -420,17 +428,17 @@ No. of matmuls in get_density:     3
 No. of matmuls in get_density:     3
  >>>  CPU Time used in G_DENS is   0.00 seconds
  >>> wall Time used in G_DENS is   0.00 seconds
- >>>  CPU Time used in SCF iteration is   0.08 seconds
- >>> wall Time used in SCF iteration is   0.08 seconds
+ >>>  CPU Time used in SCF iteration is   0.07 seconds
+ >>> wall Time used in SCF iteration is   0.07 seconds
 ** Get Fock matrix number   5
  >>>  CPU Time used in reg-Jengine is   0.03 seconds
  >>> wall Time used in reg-Jengine is   0.03 seconds
- The Coulomb energy contribution    62.162537501812736     
+ The Coulomb energy contribution    62.162537501812722     
  >>>  CPU Time used in LINK-Kbuild is   0.04 seconds
  >>> wall Time used in LINK-Kbuild is   0.04 seconds
- The Exchange energy contribution    11.059483870851453     
- The Fock energy contribution   -51.103053630961284     
- >>>  CPU Time used in FCK_FO is   0.08 seconds
+ The Exchange energy contribution    11.059483870851452     
+ The Fock energy contribution   -51.103053630961270     
+ >>>  CPU Time used in FCK_FO is   0.07 seconds
  >>> wall Time used in FCK_FO is   0.07 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
@@ -443,18 +451,18 @@ No. of matmuls in get_density:     3
 No. of matmuls in get_density:     1
  >>>  CPU Time used in G_DENS is   0.00 seconds
  >>> wall Time used in G_DENS is   0.00 seconds
- >>>  CPU Time used in SCF iteration is   0.08 seconds
- >>> wall Time used in SCF iteration is   0.08 seconds
+ >>>  CPU Time used in SCF iteration is   0.07 seconds
+ >>> wall Time used in SCF iteration is   0.07 seconds
 ** Get Fock matrix number   6
- >>>  CPU Time used in reg-Jengine is   0.04 seconds
- >>> wall Time used in reg-Jengine is   0.04 seconds
- The Coulomb energy contribution    61.898661106150456     
+ >>>  CPU Time used in reg-Jengine is   0.03 seconds
+ >>> wall Time used in reg-Jengine is   0.03 seconds
+ The Coulomb energy contribution    61.898661106150556     
  >>>  CPU Time used in LINK-Kbuild is   0.04 seconds
  >>> wall Time used in LINK-Kbuild is   0.04 seconds
- The Exchange energy contribution    11.053315224596110     
- The Fock energy contribution   -50.845345881554344     
- >>>  CPU Time used in FCK_FO is   0.08 seconds
- >>> wall Time used in FCK_FO is   0.08 seconds
+ The Exchange energy contribution    11.053315224596099     
+ The Fock energy contribution   -50.845345881554451     
+ >>>  CPU Time used in FCK_FO is   0.07 seconds
+ >>> wall Time used in FCK_FO is   0.07 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
   6    -75.8549315452   -0.03321432373   -1.00      0.00000    0.00    0.0000000    9.06E-03  ###
@@ -466,18 +474,18 @@ No. of matmuls in get_density:     1
 No. of matmuls in get_density:     1
  >>>  CPU Time used in G_DENS is   0.00 seconds
  >>> wall Time used in G_DENS is   0.00 seconds
- >>>  CPU Time used in SCF iteration is   0.08 seconds
- >>> wall Time used in SCF iteration is   0.08 seconds
+ >>>  CPU Time used in SCF iteration is   0.07 seconds
+ >>> wall Time used in SCF iteration is   0.07 seconds
 ** Get Fock matrix number   7
  >>>  CPU Time used in reg-Jengine is   0.03 seconds
  >>> wall Time used in reg-Jengine is   0.03 seconds
- The Coulomb energy contribution    61.901591238074438     
+ The Coulomb energy contribution    61.901591238074452     
  >>>  CPU Time used in LINK-Kbuild is   0.04 seconds
  >>> wall Time used in LINK-Kbuild is   0.04 seconds
  The Exchange energy contribution    11.053505868253168     
- The Fock energy contribution   -50.848085369821277     
- >>>  CPU Time used in FCK_FO is   0.08 seconds
- >>> wall Time used in FCK_FO is   0.08 seconds
+ The Fock energy contribution   -50.848085369821270     
+ >>>  CPU Time used in FCK_FO is   0.07 seconds
+ >>> wall Time used in FCK_FO is   0.07 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
   7    -75.8549451804   -0.00001363525   -1.00      0.00000    0.00    0.0000000    7.29E-04  ###
@@ -489,17 +497,17 @@ No. of matmuls in get_density:     1
 No. of matmuls in get_density:     1
  >>>  CPU Time used in G_DENS is   0.00 seconds
  >>> wall Time used in G_DENS is   0.00 seconds
- >>>  CPU Time used in SCF iteration is   0.08 seconds
- >>> wall Time used in SCF iteration is   0.08 seconds
+ >>>  CPU Time used in SCF iteration is   0.07 seconds
+ >>> wall Time used in SCF iteration is   0.07 seconds
 ** Get Fock matrix number   8
  >>>  CPU Time used in reg-Jengine is   0.03 seconds
  >>> wall Time used in reg-Jengine is   0.03 seconds
- The Coulomb energy contribution    61.901500112718246     
+ The Coulomb energy contribution    61.901500112718175     
  >>>  CPU Time used in LINK-Kbuild is   0.04 seconds
  >>> wall Time used in LINK-Kbuild is   0.04 seconds
- The Exchange energy contribution    11.053501587384787     
- The Fock energy contribution   -50.847998525333459     
- >>>  CPU Time used in FCK_FO is   0.08 seconds
+ The Exchange energy contribution    11.053501587384773     
+ The Fock energy contribution   -50.847998525333395     
+ >>>  CPU Time used in FCK_FO is   0.07 seconds
  >>> wall Time used in FCK_FO is   0.07 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
@@ -512,18 +520,18 @@ No. of matmuls in get_density:     1
 No. of matmuls in get_density:     1
  >>>  CPU Time used in G_DENS is   0.00 seconds
  >>> wall Time used in G_DENS is   0.00 seconds
- >>>  CPU Time used in SCF iteration is   0.08 seconds
+ >>>  CPU Time used in SCF iteration is   0.07 seconds
  >>> wall Time used in SCF iteration is   0.07 seconds
 ** Get Fock matrix number   9
  >>>  CPU Time used in reg-Jengine is   0.03 seconds
- >>> wall Time used in reg-Jengine is   0.04 seconds
- The Coulomb energy contribution    61.901487375970753     
+ >>> wall Time used in reg-Jengine is   0.03 seconds
+ The Coulomb energy contribution    61.901487375970717     
  >>>  CPU Time used in LINK-Kbuild is   0.04 seconds
  >>> wall Time used in LINK-Kbuild is   0.04 seconds
- The Exchange energy contribution    11.053500863635836     
- The Fock energy contribution   -50.847986512334927     
- >>>  CPU Time used in FCK_FO is   0.08 seconds
- >>> wall Time used in FCK_FO is   0.08 seconds
+ The Exchange energy contribution    11.053500863635822     
+ The Fock energy contribution   -50.847986512334892     
+ >>>  CPU Time used in FCK_FO is   0.07 seconds
+ >>> wall Time used in FCK_FO is   0.07 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
   9    -75.8549452266   -0.00000001095   -1.00      0.00000    0.00    0.0000000    2.05E-05  ###
@@ -535,18 +543,18 @@ No. of matmuls in get_density:     1
 No. of matmuls in get_density:     1
  >>>  CPU Time used in G_DENS is   0.00 seconds
  >>> wall Time used in G_DENS is   0.00 seconds
- >>>  CPU Time used in SCF iteration is   0.08 seconds
- >>> wall Time used in SCF iteration is   0.08 seconds
+ >>>  CPU Time used in SCF iteration is   0.07 seconds
+ >>> wall Time used in SCF iteration is   0.07 seconds
 ** Get Fock matrix number  10
  >>>  CPU Time used in reg-Jengine is   0.03 seconds
  >>> wall Time used in reg-Jengine is   0.03 seconds
- The Coulomb energy contribution    61.901480453062362     
+ The Coulomb energy contribution    61.901480453062383     
  >>>  CPU Time used in LINK-Kbuild is   0.04 seconds
  >>> wall Time used in LINK-Kbuild is   0.04 seconds
- The Exchange energy contribution    11.053500419261537     
- The Fock energy contribution   -50.847980033800823     
- >>>  CPU Time used in FCK_FO is   0.08 seconds
- >>> wall Time used in FCK_FO is   0.08 seconds
+ The Exchange energy contribution    11.053500419261544     
+ The Fock energy contribution   -50.847980033800837     
+ >>>  CPU Time used in FCK_FO is   0.07 seconds
+ >>> wall Time used in FCK_FO is   0.07 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
  10    -75.8549452267   -0.00000000004   -1.00      0.00000    0.00    0.0000000    1.28E-06  ###
@@ -558,24 +566,24 @@ No. of matmuls in get_density:     1
 No. of matmuls in get_density:     1
  >>>  CPU Time used in G_DENS is   0.00 seconds
  >>> wall Time used in G_DENS is   0.00 seconds
- >>>  CPU Time used in SCF iteration is   0.08 seconds
- >>> wall Time used in SCF iteration is   0.08 seconds
+ >>>  CPU Time used in SCF iteration is   0.07 seconds
+ >>> wall Time used in SCF iteration is   0.07 seconds
 ** Get Fock matrix number  11
  >>>  CPU Time used in reg-Jengine is   0.03 seconds
  >>> wall Time used in reg-Jengine is   0.03 seconds
- The Coulomb energy contribution    61.901480835597539     
+ The Coulomb energy contribution    61.901480835597432     
  >>>  CPU Time used in LINK-Kbuild is   0.04 seconds
  >>> wall Time used in LINK-Kbuild is   0.04 seconds
- The Exchange energy contribution    11.053500434634804     
- The Fock energy contribution   -50.847980400962740     
- >>>  CPU Time used in FCK_FO is   0.08 seconds
+ The Exchange energy contribution    11.053500434634781     
+ The Fock energy contribution   -50.847980400962641     
+ >>>  CPU Time used in FCK_FO is   0.07 seconds
  >>> wall Time used in FCK_FO is   0.07 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
  11    -75.8549452267   -0.00000000000   -1.00      0.00000    0.00    0.0000000    2.64E-07  ###
 SCF converged in     11 iterations
- >>>  CPU Time used in **ITER is   0.84 seconds
- >>> wall Time used in **ITER is   0.84 seconds
+ >>>  CPU Time used in **ITER is   0.75 seconds
+ >>> wall Time used in **ITER is   0.75 seconds
 
 Total no. of matmuls in SCF optimization:         60
 
@@ -598,8 +606,8 @@ Calculation of virtual orbital energies converged in     4 iterations!
    ------------------------------
     HOMO-LUMO Gap (iteratively):     0.755194 au
 
- >>>  CPU Time used in HL GAP is   0.21 seconds
- >>> wall Time used in HL GAP is   0.21 seconds
+ >>>  CPU Time used in HL GAP is   0.06 seconds
+ >>> wall Time used in HL GAP is   0.06 seconds
 
 ********************************************************
  it       dE(HF)          exit   RHshift    RHinfo 
@@ -620,17 +628,17 @@ Calculation of virtual orbital energies converged in     4 iterations!
                    LINSCF ITERATIONS:
   It.nr.               Energy                 AO Gradient norm
 ======================================================================
-    1           -71.08951537894870398304      0.352894562931278D+01
-    2           -75.60988306491928767628      0.154588578624100D+01
-    3           -75.73686472359027277435      0.109061658770248D+01
-    4           -75.79344302575835001790      0.790407533664716D+00
-    5           -75.82171722146654246899      0.580376075516561D+00
-    6           -75.85493154519483027798      0.905544103918280D-02
-    7           -75.85494518044681910851      0.729443631777137D-03
-    8           -75.85494521566954517766      0.454848950227897D-03
-    9           -75.85494522662415306513      0.204855962264886D-04
-   10           -75.85494522666159866731      0.128130429518417D-05
-   11           -75.85494522666184025184      0.263970492154081D-06
+    1           -71.08951537894871819390      0.352894562931279D+01
+    2           -75.60988306491921662200      0.154588578624100D+01
+    3           -75.73686472359030119605      0.109061658770248D+01
+    4           -75.79344302575840686131      0.790407533664726D+00
+    5           -75.82171722146649983642      0.580376075516559D+00
+    6           -75.85493154519478764541      0.905544103918844D-02
+    7           -75.85494518044683331937      0.729443631539422D-03
+    8           -75.85494521566948833424      0.454848949901296D-03
+    9           -75.85494522662412464342      0.204855962114358D-04
+   10           -75.85494522666161287816      0.128130428445097D-05
+   11           -75.85494522666179761927      0.263970500100222D-06
 
       SCF converged !!!! 
          >>> Final results from LSDALTON <<<
@@ -754,8 +762,8 @@ Calculation of virtual orbital energies converged in     4 iterations!
 
  >>>  CPU Time used in OVERLAP is   0.00 seconds
  >>> wall Time used in OVERLAP is   0.00 seconds
- >>>  CPU Time used in Orbital Localization is   1.16 seconds
- >>> wall Time used in Orbital Localization is   1.16 seconds
+ >>>  CPU Time used in Orbital Localization is   0.97 seconds
+ >>> wall Time used in Orbital Localization is   0.97 seconds
   %LOC%
   %LOC% Localized orbitals written to lcm_orbitals.u
   %LOC%
@@ -777,36 +785,38 @@ FULL: Local memory use type full :  0.27E-05
 FULL: Distribute matrices        : F
 
  Calculating carmom matrix for DEC calculation...
+ >>>  CPU Time used in build_CABS_MO is   0.01 seconds
+ >>> wall Time used in build_CABS_MO is   0.01 seconds
  >>>  CPU Time used in CS15_INPUT-Mole is   0.04 seconds
  >>> wall Time used in CS15_INPUT-Mole is   0.04 seconds
  >>>  CPU Time used in NucElec is   0.05 seconds
  >>> wall Time used in NucElec is   0.05 seconds
  >>>  CPU Time used in Kinetic is   0.00 seconds
  >>> wall Time used in Kinetic is   0.00 seconds
- >>>  CPU Time used in reg-Jengine is   0.12 seconds
- >>> wall Time used in reg-Jengine is   0.12 seconds
+ >>>  CPU Time used in reg-Jengine is   0.11 seconds
+ >>> wall Time used in reg-Jengine is   0.11 seconds
  >>>  CPU Time used in CS08_INPUT-Mole is   0.04 seconds
  >>> wall Time used in CS08_INPUT-Mole is   0.04 seconds
- >>>  CPU Time used in LINK-Kbuild is   0.56 seconds
- >>> wall Time used in LINK-Kbuild is   0.56 seconds
- >>>  CPU Time used in CS15_INPUT-Mole is   0.06 seconds
- >>> wall Time used in CS15_INPUT-Mole is   0.06 seconds
- >>>  CPU Time used in NucElec is   0.07 seconds
- >>> wall Time used in NucElec is   0.07 seconds
+ >>>  CPU Time used in LINK-Kbuild is   0.50 seconds
+ >>> wall Time used in LINK-Kbuild is   0.50 seconds
+ >>>  CPU Time used in CS15_INPUT-Mole is   0.05 seconds
+ >>> wall Time used in CS15_INPUT-Mole is   0.05 seconds
+ >>>  CPU Time used in NucElec is   0.06 seconds
+ >>> wall Time used in NucElec is   0.06 seconds
  >>>  CPU Time used in Kinetic is   0.00 seconds
  >>> wall Time used in Kinetic is   0.00 seconds
- >>>  CPU Time used in reg-Jengine is   0.13 seconds
- >>> wall Time used in reg-Jengine is   0.13 seconds
- >>>  CPU Time used in LINK-Kbuild is   0.52 seconds
- >>> wall Time used in LINK-Kbuild is   0.52 seconds
+ >>>  CPU Time used in reg-Jengine is   0.12 seconds
+ >>> wall Time used in reg-Jengine is   0.12 seconds
+ >>>  CPU Time used in LINK-Kbuild is   0.47 seconds
+ >>> wall Time used in LINK-Kbuild is   0.47 seconds
  >>>  CPU Time used in NucElec is   0.01 seconds
  >>> wall Time used in NucElec is   0.01 seconds
  >>>  CPU Time used in Kinetic is   0.00 seconds
  >>> wall Time used in Kinetic is   0.00 seconds
- >>>  CPU Time used in reg-Jengine is   0.12 seconds
- >>> wall Time used in reg-Jengine is   0.12 seconds
- >>>  CPU Time used in LINK-Kbuild is   0.27 seconds
- >>> wall Time used in LINK-Kbuild is   0.27 seconds
+ >>>  CPU Time used in reg-Jengine is   0.11 seconds
+ >>> wall Time used in reg-Jengine is   0.11 seconds
+ >>>  CPU Time used in LINK-Kbuild is   0.24 seconds
+ >>> wall Time used in LINK-Kbuild is   0.24 seconds
  >>>  CPU Time used in NucElec is   0.00 seconds
  >>> wall Time used in NucElec is   0.00 seconds
  >>>  CPU Time used in Kinetic is   0.00 seconds
@@ -814,19 +824,19 @@ FULL: Distribute matrices        : F
  >>>  CPU Time used in reg-Jengine is   0.03 seconds
  >>> wall Time used in reg-Jengine is   0.03 seconds
  >>>  CPU Time used in LINK-Kbuild is   0.04 seconds
- >>> wall Time used in LINK-Kbuild is   0.04 seconds
+ >>> wall Time used in LINK-Kbuild is   0.03 seconds
  >>>  CPU Time used in CS15_INPUT-Mole is   0.04 seconds
  >>> wall Time used in CS15_INPUT-Mole is   0.04 seconds
  >>>  CPU Time used in NucElec is   0.05 seconds
  >>> wall Time used in NucElec is   0.05 seconds
  >>>  CPU Time used in Kinetic is   0.00 seconds
  >>> wall Time used in Kinetic is   0.00 seconds
- >>>  CPU Time used in reg-Jengine is   0.12 seconds
- >>> wall Time used in reg-Jengine is   0.12 seconds
- >>>  CPU Time used in LINK-Kbuild is   0.29 seconds
- >>> wall Time used in LINK-Kbuild is   0.29 seconds
- >>>  CPU Time used in DEC: MOL INIT is   2.39 seconds
- >>> wall Time used in DEC: MOL INIT is   2.39 seconds
+ >>>  CPU Time used in reg-Jengine is   0.11 seconds
+ >>> wall Time used in reg-Jengine is   0.11 seconds
+ >>>  CPU Time used in LINK-Kbuild is   0.25 seconds
+ >>> wall Time used in LINK-Kbuild is   0.25 seconds
+ >>>  CPU Time used in DEC: MOL INIT is   2.15 seconds
+ >>> wall Time used in DEC: MOL INIT is   2.15 seconds
  Memory set in input to be:    1.000     GB
 
 
@@ -838,43 +848,27 @@ FULL: Distribute matrices        : F
  >>> wall Time used in NucElec is   0.01 seconds
  >>>  CPU Time used in Kinetic is   0.00 seconds
  >>> wall Time used in Kinetic is   0.00 seconds
- >>>  CPU Time used in reg-Jengine is   0.13 seconds
- >>> wall Time used in reg-Jengine is   0.13 seconds
- >>>  CPU Time used in LINK-Kbuild is   0.51 seconds
- >>> wall Time used in LINK-Kbuild is   0.52 seconds
- >>>  CPU Time used in NucElec is   0.01 seconds
- >>> wall Time used in NucElec is   0.01 seconds
- >>>  CPU Time used in Kinetic is   0.00 seconds
- >>> wall Time used in Kinetic is   0.00 seconds
  >>>  CPU Time used in reg-Jengine is   0.12 seconds
  >>> wall Time used in reg-Jengine is   0.12 seconds
- >>>  CPU Time used in LINK-Kbuild is   0.27 seconds
- >>> wall Time used in LINK-Kbuild is   0.27 seconds
- >>>  CPU Time used in NucElec is   0.01 seconds
- >>> wall Time used in NucElec is   0.01 seconds
- >>>  CPU Time used in Kinetic is   0.00 seconds
- >>> wall Time used in Kinetic is   0.00 seconds
- >>>  CPU Time used in reg-Jengine is   0.12 seconds
- >>> wall Time used in reg-Jengine is   0.12 seconds
- >>>  CPU Time used in LINK-Kbuild is   0.27 seconds
- >>> wall Time used in LINK-Kbuild is   0.27 seconds
- >>>  CPU Time used in F12 SINGLES PREPARATION is   1.50 seconds
- >>> wall Time used in F12 SINGLES PREPARATION is   1.50 seconds
+ >>>  CPU Time used in LINK-Kbuild is   0.46 seconds
+ >>> wall Time used in LINK-Kbuild is   0.46 seconds
+ >>>  CPU Time used in F12 SINGLES PREPARATION is   0.62 seconds
+ >>> wall Time used in F12 SINGLES PREPARATION is   0.62 seconds
 
  Starting F12 singles correction solver
  --------------------------------------
  ###  Iteration     Residual norm         F12 Singles energy
- ###      1          6.998763659            0.00000000000    
- ###      2         0.3215210792E-01      -0.606514638815    
- ###      3         0.2667622207E-02      -0.606895211458    
- ###      4         0.4598999650E-03      -0.606901129862    
- ###      5         0.1828896959E-03      -0.606901769131    
- ###      6         0.4801390414E-05      -0.606901782077    
- ###      7         0.2155264141E-05      -0.606901782216    
- ###      8         0.1216077119E-06      -0.606901782228    
- ###      9         0.3954488107E-07      -0.606901782228    
+ ###      1          6.998763662            0.00000000000    
+ ###      2         0.3215210705E-01      -0.606514638918    
+ ###      3         0.2667622206E-02      -0.606895211544    
+ ###      4         0.4598999876E-03      -0.606901129949    
+ ###      5         0.1828896940E-03      -0.606901769218    
+ ###      6         0.4801390958E-05      -0.606901782163    
+ ###      7         0.2155264459E-05      -0.606901782302    
+ ###      8         0.1216077052E-06      -0.606901782315    
+ ###      9         0.3954486388E-07      -0.606901782315    
 F12 Singles equations solved in    9 iterations!
-F12 Singles energy correction:    -0.606901782228    
+F12 Singles energy correction:    -0.606901782315    
  >>>  CPU Time used in F12 SINGLES SOLVER is   0.00 seconds
  >>> wall Time used in F12 SINGLES SOLVER is   0.00 seconds
 
@@ -899,7 +893,6 @@ Simple orbital thr.                                 =       0.500E-01
 Expansion step size                                 =               5
 Print level                                         =               0
 Fragment-adapted orbitals                           =           FALSE
-Fit Molecular Orbitals                              =            TRUE
 The Integral Screening threshold                    =             1.0000E-10
  
 DEC orbitals will be generated using  simple Lowdin charge analysis
@@ -1022,33 +1015,30 @@ Use F12 correction           =            TRUE
  FOP ===============================================
  FOP
  FOP Fragment includes all orbitals and fragment optimization is skipped
- CABS basis test is successful
- >>>  CPU Time used in build_CABS_MO is   0.02 seconds
- >>> wall Time used in build_CABS_MO is   0.02 seconds
+ >>>  CPU Time used in build_CABS_MO is   0.01 seconds
+ >>> wall Time used in build_CABS_MO is   0.01 seconds
  >>>  CPU Time used in build_RI_MO is   0.01 seconds
  >>> wall Time used in build_RI_MO is   0.01 seconds
- >>>  CPU Time used in FRAGMENT INIT is   0.03 seconds
- >>> wall Time used in FRAGMENT INIT is   0.03 seconds
+ >>>  CPU Time used in FRAGMENT INIT is   0.02 seconds
+ >>> wall Time used in FRAGMENT INIT is   0.02 seconds
  FOP
  FOP ===============================================
  FOP  Site fragment generator for fragment,   2
  FOP ===============================================
  FOP
  FOP Fragment includes all orbitals and fragment optimization is skipped
- CABS basis test is successful
- >>>  CPU Time used in build_CABS_MO is   0.02 seconds
- >>> wall Time used in build_CABS_MO is   0.02 seconds
+ >>>  CPU Time used in build_CABS_MO is   0.01 seconds
+ >>> wall Time used in build_CABS_MO is   0.01 seconds
  >>>  CPU Time used in build_RI_MO is   0.01 seconds
- >>> wall Time used in build_RI_MO is   0.00 seconds
- >>>  CPU Time used in FRAGMENT INIT is   0.03 seconds
- >>> wall Time used in FRAGMENT INIT is   0.03 seconds
- CABS basis test is successful
- >>>  CPU Time used in build_CABS_MO is   0.02 seconds
- >>> wall Time used in build_CABS_MO is   0.02 seconds
+ >>> wall Time used in build_RI_MO is   0.01 seconds
+ >>>  CPU Time used in FRAGMENT INIT is   0.02 seconds
+ >>> wall Time used in FRAGMENT INIT is   0.02 seconds
+ >>>  CPU Time used in build_CABS_MO is   0.01 seconds
+ >>> wall Time used in build_CABS_MO is   0.01 seconds
  >>>  CPU Time used in build_RI_MO is   0.01 seconds
- >>> wall Time used in build_RI_MO is   0.00 seconds
- >>>  CPU Time used in FRAGMENT INIT is   0.03 seconds
- >>> wall Time used in FRAGMENT INIT is   0.03 seconds
+ >>> wall Time used in build_RI_MO is   0.01 seconds
+ >>>  CPU Time used in FRAGMENT INIT is   0.02 seconds
+ >>> wall Time used in FRAGMENT INIT is   0.02 seconds
 #PAIRDIMS# basis,occ,virt       12       7       5
  >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
  >>> wall Time used in MP2workhorse Init: is   0.00 seconds
@@ -1067,25 +1057,25 @@ Use F12 correction           =            TRUE
  Number of atomic basis functions        =      12
  Number of occupied orbitals AOS/EOS     =       7       7
  Number of virtual  orbitals AOS/EOS     =       5       5
- Maximum alpha batch dimension           =      12
+ Maximum alpha batch dimension           =       3
  Maximum gamma batch dimension           =      12
  Maximum virtual batch dimension         =       5
  Number of OMP threads                   =       1
 
  STEP 1 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.303E-03
- Memory required for tmp array 1 (GB)    = 0.166E-03
- Memory required for tmp array 2 (GB)    = 0.403E-04
- Memory required for tmp array 3 (GB)    = 0.968E-04
+ Tot memory required for tmp arrays (GB) = 0.757E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.101E-04
+ Memory required for tmp array 3 (GB)    = 0.242E-04
 
  STEP 2 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.529E-04
+ Tot memory required for tmp arrays (GB) = 0.353E-04
  Memory required for tmp array 1 (GB)    = 0.980E-05
  Memory required for tmp array 2 (GB)    = 0.980E-05
  Memory required for tmp array 3 (GB)    = 0.980E-05
- Memory required for tmp array 4 (GB)    = 0.235E-04
+ Memory required for tmp array 4 (GB)    = 0.588E-05
 
  STEP 3 in integral loop
  -----------------------
@@ -1095,32 +1085,32 @@ Use F12 correction           =            TRUE
 
  Summary
  -----------------------
- Memory required                 (GB)    = 0.303E-03
- Big Array Memory required       (GB)    = 0.319E-03
+ Memory required                 (GB)    = 0.757E-04
+ Big Array Memory required       (GB)    = 0.921E-04
 
  >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
  >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
  BATCH: Number of Gamma batches   =            1
- BATCH: Number of Alpha batches   =            1
+ BATCH: Number of Alpha batches   =            5
  BATCH: Number of virtual batches =           1
  >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
- >>>  CPU Time used in MP2workhorse Screening: is   0.03 seconds
- >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
+ >>>  CPU Time used in MP2workhorse Screening: is   0.04 seconds
+ >>> wall Time used in MP2workhorse Screening: is   0.04 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
  >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
- >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
- >>> wall Time used in INIT MP2-INT is   0.03 seconds
- >>>  CPU Time used in MP2workhorse GammaLoop: is   0.04 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.04 seconds
- >>>  CPU Time used in MP2-INT LOOP is   0.04 seconds
- >>> wall Time used in MP2-INT LOOP is   0.04 seconds
+ >>>  CPU Time used in INIT MP2-INT is   0.04 seconds
+ >>> wall Time used in INIT MP2-INT is   0.04 seconds
+ >>>  CPU Time used in MP2workhorse GammaLoop: is   0.12 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.12 seconds
+ >>>  CPU Time used in MP2-INT LOOP is   0.12 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.12 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -1135,10 +1125,10 @@ Use F12 correction           =            TRUE
  >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
  >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
- >>>  CPU Time used in MP2-INT TOTAL is   0.07 seconds
- >>> wall Time used in MP2-INT TOTAL is   0.08 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.04 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.04 seconds
+ >>>  CPU Time used in MP2-INT TOTAL is   0.16 seconds
+ >>> wall Time used in MP2-INT TOTAL is   0.16 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.11 seconds
  >>>  WALL Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
@@ -1157,10 +1147,12 @@ Use F12 correction           =            TRUE
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
  Memstats before F12 fragment_energy calculation
-  Allocated memory,     TOTAL                 648.540 kB
+  Allocated memory,     TOTAL                 681.628 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in SINGLE L.ENERGY is   0.08 seconds
- >>> wall Time used in SINGLE L.ENERGY is   0.08 seconds
+ >>>  CPU Time used in SINGLE L.ENERGY is   0.16 seconds
+ >>> wall Time used in SINGLE L.ENERGY is   0.16 seconds
+ >>>  CPU Time used in Fragment Energy is   0.16 seconds
+ >>> wall Time used in Fragment Energy is   0.16 seconds
 
 
  ******************************************************************
@@ -1197,8 +1189,8 @@ Use F12 correction           =            TRUE
 
 
   ** WARNING: CALCULATING ALL PAIRS REGARDLESS OF ESTMATES ** 
- >>>  CPU Time used in DEC Atomic Frags and Estimates is   0.16 seconds
- >>> wall Time used in DEC Atomic Frags and Estimates is   0.16 seconds
+ >>>  CPU Time used in DEC Atomic Frags and Estimates is   0.22 seconds
+ >>> wall Time used in DEC Atomic Frags and Estimates is   0.22 seconds
  Preparing job list...
 
 
@@ -1241,9 +1233,8 @@ Use F12 correction           =            TRUE
 
  *** Calculating single and pair interaction energies ***
 
- CABS basis test is successful
- >>>  CPU Time used in build_CABS_MO is   0.02 seconds
- >>> wall Time used in build_CABS_MO is   0.02 seconds
+ >>>  CPU Time used in build_CABS_MO is   0.01 seconds
+ >>> wall Time used in build_CABS_MO is   0.01 seconds
  >>>  CPU Time used in build_RI_MO is   0.01 seconds
  >>> wall Time used in build_RI_MO is   0.01 seconds
 #SINGLEDIMS# basis,occ,virt       12       7       5
@@ -1264,25 +1255,25 @@ Use F12 correction           =            TRUE
  Number of atomic basis functions        =      12
  Number of occupied orbitals AOS/EOS     =       7       4
  Number of virtual  orbitals AOS/EOS     =       5       2
- Maximum alpha batch dimension           =      12
+ Maximum alpha batch dimension           =       3
  Maximum gamma batch dimension           =      12
  Maximum virtual batch dimension         =       5
  Number of OMP threads                   =       1
 
  STEP 1 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.303E-03
- Memory required for tmp array 1 (GB)    = 0.166E-03
- Memory required for tmp array 2 (GB)    = 0.403E-04
- Memory required for tmp array 3 (GB)    = 0.968E-04
+ Tot memory required for tmp arrays (GB) = 0.757E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.101E-04
+ Memory required for tmp array 3 (GB)    = 0.242E-04
 
  STEP 2 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.487E-04
+ Tot memory required for tmp arrays (GB) = 0.311E-04
  Memory required for tmp array 1 (GB)    = 0.980E-05
  Memory required for tmp array 2 (GB)    = 0.560E-05
  Memory required for tmp array 3 (GB)    = 0.980E-05
- Memory required for tmp array 4 (GB)    = 0.235E-04
+ Memory required for tmp array 4 (GB)    = 0.588E-05
 
  STEP 3 in integral loop
  -----------------------
@@ -1292,32 +1283,32 @@ Use F12 correction           =            TRUE
 
  Summary
  -----------------------
- Memory required                 (GB)    = 0.303E-03
- Big Array Memory required       (GB)    = 0.319E-03
+ Memory required                 (GB)    = 0.757E-04
+ Big Array Memory required       (GB)    = 0.921E-04
 
  >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
  >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
  BATCH: Number of Gamma batches   =            1
- BATCH: Number of Alpha batches   =            1
+ BATCH: Number of Alpha batches   =            5
  BATCH: Number of virtual batches =           1
  >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
- >>>  CPU Time used in MP2workhorse Screening: is   0.03 seconds
- >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
+ >>>  CPU Time used in MP2workhorse Screening: is   0.04 seconds
+ >>> wall Time used in MP2workhorse Screening: is   0.04 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
  >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
- >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
- >>> wall Time used in INIT MP2-INT is   0.03 seconds
- >>>  CPU Time used in MP2workhorse GammaLoop: is   0.04 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.04 seconds
- >>>  CPU Time used in MP2-INT LOOP is   0.04 seconds
- >>> wall Time used in MP2-INT LOOP is   0.04 seconds
+ >>>  CPU Time used in INIT MP2-INT is   0.04 seconds
+ >>> wall Time used in INIT MP2-INT is   0.04 seconds
+ >>>  CPU Time used in MP2workhorse GammaLoop: is   0.12 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.12 seconds
+ >>>  CPU Time used in MP2-INT LOOP is   0.12 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.12 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -1332,151 +1323,151 @@ Use F12 correction           =            TRUE
  >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
  >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
- >>>  CPU Time used in MP2-INT TOTAL is   0.07 seconds
- >>> wall Time used in MP2-INT TOTAL is   0.07 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.04 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.04 seconds
+ >>>  CPU Time used in MP2-INT TOTAL is   0.16 seconds
+ >>> wall Time used in MP2-INT TOTAL is   0.16 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.12 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.12 seconds
  >>>  WALL Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
  Memory statistics after allocation of Venergy:
-  Allocated memory,     TOTAL                 566.880 kB
+  Allocated memory,     TOTAL                 592.672 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EV1_timing: is   0.13 seconds
- >>> wall Time used in get_EV1_timing: is   0.13 seconds
+ >>>  CPU Time used in get_EV1_timing: is   0.12 seconds
+ >>> wall Time used in get_EV1_timing: is   0.12 seconds
  Memory statistics after subroutine get_EV1:
-  Allocated memory,     TOTAL                 566.880 kB
+  Allocated memory,     TOTAL                 592.672 kB
   Max allocated memory, TOTAL                          4.444 MB
  >>>  CPU Time used in get_EV2_timing: is   0.11 seconds
  >>> wall Time used in get_EV2_timing: is   0.11 seconds
  Memory statistics after subroutine get_EV2:
-  Allocated memory,     TOTAL                 566.880 kB
+  Allocated memory,     TOTAL                 592.672 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EV3_timing: is   0.74 seconds
- >>> wall Time used in get_EV3_timing: is   0.73 seconds
+ >>>  CPU Time used in get_EV3_timing: is   0.69 seconds
+ >>> wall Time used in get_EV3_timing: is   0.69 seconds
  Memory statistics after subroutine get_EV3:
-  Allocated memory,     TOTAL                 566.880 kB
+  Allocated memory,     TOTAL                 592.672 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EV4_timing: is   0.48 seconds
- >>> wall Time used in get_EV4_timing: is   0.48 seconds
+ >>>  CPU Time used in get_EV4_timing: is   0.46 seconds
+ >>> wall Time used in get_EV4_timing: is   0.46 seconds
  Memory statistics after subroutine get_EV4:
-  Allocated memory,     TOTAL                 566.880 kB
+  Allocated memory,     TOTAL                 592.672 kB
   Max allocated memory, TOTAL                          4.444 MB
  ----------------------------------------
   E21 V term                             
  ----------------------------------------
   E21_CC_term:      0.000000000000000    
-  E21_V_term1:     -5.126092476891205    
-  E21_V_term2:      4.409485780525364    
-  E21_V_term3:     0.3994699031551696E-01
-  E21_V_term4:     0.1823537683729558    
-  E21_V_term5:     0.2666663549191375E-02
+  E21_V_term1:     -5.126092476891183    
+  E21_V_term2:      4.409485780525328    
+  E21_V_term3:     0.3994699031551769E-01
+  E21_V_term4:     0.1823537683729594    
+  E21_V_term5:     0.2666663549191210E-02
  ----------------------------------------
   E21_Vsum:     ***************
  Memory statistics after allocation of Fkj:
-  Allocated memory,     TOTAL                 567.064 kB
+  Allocated memory,     TOTAL                 592.856 kB
   Max allocated memory, TOTAL                          4.444 MB
  Memory statistics after allocation of Fmn:
-  Allocated memory,     TOTAL                 567.456 kB
+  Allocated memory,     TOTAL                 593.248 kB
   Max allocated memory, TOTAL                          4.444 MB
  Memory statistics after allocation of Fab:
-  Allocated memory,     TOTAL                 567.656 kB
+  Allocated memory,     TOTAL                 593.448 kB
   Max allocated memory, TOTAL                          4.444 MB
  Memory statistics after allocation of Xenergy:
-  Allocated memory,     TOTAL                 567.688 kB
+  Allocated memory,     TOTAL                 593.480 kB
   Max allocated memory, TOTAL                          4.444 MB
  >>>  CPU Time used in get_EX1_timing: is   0.32 seconds
  >>> wall Time used in get_EX1_timing: is   0.32 seconds
  Memory statistics after subroutine get_EX1:
-  Allocated memory,     TOTAL                 567.688 kB
+  Allocated memory,     TOTAL                 593.480 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EX2_timing: is   0.22 seconds
- >>> wall Time used in get_EX2_timing: is   0.22 seconds
+ >>>  CPU Time used in get_EX2_timing: is   0.20 seconds
+ >>> wall Time used in get_EX2_timing: is   0.20 seconds
  Memory statistics after subroutine get_EX2:
-  Allocated memory,     TOTAL                 567.688 kB
+  Allocated memory,     TOTAL                 593.480 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EX3_timing: is   1.43 seconds
- >>> wall Time used in get_EX3_timing: is   1.43 seconds
+ >>>  CPU Time used in get_EX3_timing: is   1.40 seconds
+ >>> wall Time used in get_EX3_timing: is   1.40 seconds
  Memory statistics after subroutine get_EX3:
-  Allocated memory,     TOTAL                 567.688 kB
+  Allocated memory,     TOTAL                 593.480 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EX4_timing: is   1.50 seconds
- >>> wall Time used in get_EX4_timing: is   1.49 seconds
+ >>>  CPU Time used in get_EX4_timing: is   1.41 seconds
+ >>> wall Time used in get_EX4_timing: is   1.41 seconds
  Memory statistics after subroutine get_EX4:
-  Allocated memory,     TOTAL                 567.688 kB
+  Allocated memory,     TOTAL                 593.480 kB
   Max allocated memory, TOTAL                          4.444 MB
  ----------------------------------------
   E_22 X term                            
  ----------------------------------------
-  E22_X_term1:     3.665342745277830    
-  E22_X_term2:    -3.426331217783469    
-  E22_X_term3:   -0.1164005659835009E-01
-  E22_X_term4:   -0.1122995633104152    
+  E22_X_term1:     3.665342745277812    
+  E22_X_term2:    -3.426331217783439    
+  E22_X_term3:   -0.1164005659835115E-01
+  E22_X_term4:   -0.1122995633104178    
  ----------------------------------------
-  E22_Xsum:    0.1150719075855955    
+  E22_Xsum:    0.1150719075856042    
  Memory statistics after allocation of Benergy:
-  Allocated memory,     TOTAL                 567.728 kB
+  Allocated memory,     TOTAL                 593.520 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB1_timing: is   0.21 seconds
- >>> wall Time used in get_EB1_timing: is   0.21 seconds
+ >>>  CPU Time used in get_EB1_timing: is   0.19 seconds
+ >>> wall Time used in get_EB1_timing: is   0.19 seconds
  Memory statistics after subroutine get_EB1:
-  Allocated memory,     TOTAL                 567.728 kB
+  Allocated memory,     TOTAL                 593.520 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB2_timing: is   1.14 seconds
- >>> wall Time used in get_EB2_timing: is   1.13 seconds
+ >>>  CPU Time used in get_EB2_timing: is   1.11 seconds
+ >>> wall Time used in get_EB2_timing: is   1.11 seconds
  Memory statistics after subroutine get_EB2:
-  Allocated memory,     TOTAL                 567.728 kB
+  Allocated memory,     TOTAL                 593.520 kB
   Max allocated memory, TOTAL                          4.444 MB
  >>>  CPU Time used in get_EB3_timing: is   1.10 seconds
  >>> wall Time used in get_EB3_timing: is   1.10 seconds
  Memory statistics after subroutine get_EB3:
-  Allocated memory,     TOTAL                 567.728 kB
+  Allocated memory,     TOTAL                 593.520 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB4_timing: is   1.81 seconds
- >>> wall Time used in get_EB4_timing: is   1.81 seconds
+ >>>  CPU Time used in get_EB4_timing: is   1.89 seconds
+ >>> wall Time used in get_EB4_timing: is   1.90 seconds
  Memory statistics after subroutine get_EB4:
-  Allocated memory,     TOTAL                 567.728 kB
+  Allocated memory,     TOTAL                 593.520 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB5_timing: is   0.51 seconds
- >>> wall Time used in get_EB5_timing: is   0.51 seconds
+ >>>  CPU Time used in get_EB5_timing: is   0.55 seconds
+ >>> wall Time used in get_EB5_timing: is   0.55 seconds
  Memory statistics after subroutine get_EB5:
-  Allocated memory,     TOTAL                 567.728 kB
+  Allocated memory,     TOTAL                 593.520 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB6_timing: is   0.07 seconds
- >>> wall Time used in get_EB6_timing: is   0.07 seconds
+ >>>  CPU Time used in get_EB6_timing: is   0.08 seconds
+ >>> wall Time used in get_EB6_timing: is   0.08 seconds
  Memory statistics after subroutine get_EB6:
-  Allocated memory,     TOTAL                 567.728 kB
+  Allocated memory,     TOTAL                 593.520 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB7_timing: is   0.51 seconds
- >>> wall Time used in get_EB7_timing: is   0.51 seconds
+ >>>  CPU Time used in get_EB7_timing: is   0.57 seconds
+ >>> wall Time used in get_EB7_timing: is   0.57 seconds
  Memory statistics after subroutine get_EB7:
-  Allocated memory,     TOTAL                 567.728 kB
+  Allocated memory,     TOTAL                 593.520 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB8_timing: is   2.25 seconds
- >>> wall Time used in get_EB8_timing: is   2.25 seconds
+ >>>  CPU Time used in get_EB8_timing: is   2.76 seconds
+ >>> wall Time used in get_EB8_timing: is   2.77 seconds
  Memory statistics after subroutine get_EB8:
-  Allocated memory,     TOTAL                 567.728 kB
+  Allocated memory,     TOTAL                 593.520 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB9_timing: is   0.58 seconds
- >>> wall Time used in get_EB9_timing: is   0.58 seconds
+ >>>  CPU Time used in get_EB9_timing: is   0.73 seconds
+ >>> wall Time used in get_EB9_timing: is   0.73 seconds
  Memory statistics after subroutine get_EB9:
-  Allocated memory,     TOTAL                 567.728 kB
+  Allocated memory,     TOTAL                 593.520 kB
   Max allocated memory, TOTAL                          4.444 MB
  ----------------------------------------
   E_22 B term                            
  ----------------------------------------
-  E23_B_term1:    0.2732430751945960    
-  E23_B_term2:   -0.8661302842345437    
-  E23_B_term3:    -1.454024065730318    
+  E23_B_term1:    0.2732430751945949    
+  E23_B_term2:   -0.8661302842345486    
+  E23_B_term3:    -1.454024065730319    
   E23_B_term4:    -1.274009044711860    
-  E23_B_term5:     3.215685346821734    
-  E23_B_term6:    0.1503931177014316    
-  E23_B_term7:   -0.1079543481331216    
-  E23_B_term8:    0.2163020686437083    
-  E23_B_term9:   -0.8044195009538073E-03
+  E23_B_term5:     3.215685346821780    
+  E23_B_term6:    0.1503931177014298    
+  E23_B_term7:   -0.1079543481331231    
+  E23_B_term8:    0.2163020686437127    
+  E23_B_term9:   -0.8044195009546151E-03
  ----------------------------------------
-  E23_B_sum:      0.1527014460506721    
+  E23_B_sum:      0.1527014460507119    
  ----------------------------------------------------------------
                    WANGY DEC-MP2-F12 CALCULATION                 
  ----------------------------------------------------------------
@@ -1501,17 +1492,18 @@ Use F12 correction           =            TRUE
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
  Memstats before F12 fragment_energy calculation
-  Allocated memory,     TOTAL                 548.920 kB
+  Allocated memory,     TOTAL                 574.712 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in SINGLE L.ENERGY is  13.16 seconds
- >>> wall Time used in SINGLE L.ENERGY is  13.15 seconds
- CABS basis test is successful
+ >>>  CPU Time used in SINGLE L.ENERGY is  13.85 seconds
+ >>> wall Time used in SINGLE L.ENERGY is  13.88 seconds
+ >>>  CPU Time used in Fragment Energy is  13.85 seconds
+ >>> wall Time used in Fragment Energy is  13.88 seconds
  >>>  CPU Time used in build_CABS_MO is   0.02 seconds
- >>> wall Time used in build_CABS_MO is   0.01 seconds
+ >>> wall Time used in build_CABS_MO is   0.02 seconds
  >>>  CPU Time used in build_RI_MO is   0.01 seconds
- >>> wall Time used in build_RI_MO is   0.00 seconds
- >>>  CPU Time used in FRAGMENT INIT is   0.02 seconds
- >>> wall Time used in FRAGMENT INIT is   0.02 seconds
+ >>> wall Time used in build_RI_MO is   0.01 seconds
+ >>>  CPU Time used in FRAGMENT INIT is   0.03 seconds
+ >>> wall Time used in FRAGMENT INIT is   0.03 seconds
 #PAIRDIMS# basis,occ,virt       12       7       5
  >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
  >>> wall Time used in MP2workhorse Init: is   0.00 seconds
@@ -1530,25 +1522,25 @@ Use F12 correction           =            TRUE
  Number of atomic basis functions        =      12
  Number of occupied orbitals AOS/EOS     =       7       7
  Number of virtual  orbitals AOS/EOS     =       5       5
- Maximum alpha batch dimension           =      12
+ Maximum alpha batch dimension           =       3
  Maximum gamma batch dimension           =      12
  Maximum virtual batch dimension         =       5
  Number of OMP threads                   =       1
 
  STEP 1 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.303E-03
- Memory required for tmp array 1 (GB)    = 0.166E-03
- Memory required for tmp array 2 (GB)    = 0.403E-04
- Memory required for tmp array 3 (GB)    = 0.968E-04
+ Tot memory required for tmp arrays (GB) = 0.757E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.101E-04
+ Memory required for tmp array 3 (GB)    = 0.242E-04
 
  STEP 2 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.529E-04
+ Tot memory required for tmp arrays (GB) = 0.353E-04
  Memory required for tmp array 1 (GB)    = 0.980E-05
  Memory required for tmp array 2 (GB)    = 0.980E-05
  Memory required for tmp array 3 (GB)    = 0.980E-05
- Memory required for tmp array 4 (GB)    = 0.235E-04
+ Memory required for tmp array 4 (GB)    = 0.588E-05
 
  STEP 3 in integral loop
  -----------------------
@@ -1558,32 +1550,32 @@ Use F12 correction           =            TRUE
 
  Summary
  -----------------------
- Memory required                 (GB)    = 0.303E-03
- Big Array Memory required       (GB)    = 0.319E-03
+ Memory required                 (GB)    = 0.757E-04
+ Big Array Memory required       (GB)    = 0.921E-04
 
  >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
  >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
  BATCH: Number of Gamma batches   =            1
- BATCH: Number of Alpha batches   =            1
+ BATCH: Number of Alpha batches   =            5
  BATCH: Number of virtual batches =           1
  >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
- >>>  CPU Time used in MP2workhorse Screening: is   0.03 seconds
- >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
+ >>>  CPU Time used in MP2workhorse Screening: is   0.05 seconds
+ >>> wall Time used in MP2workhorse Screening: is   0.05 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
  >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
- >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
- >>> wall Time used in INIT MP2-INT is   0.03 seconds
- >>>  CPU Time used in MP2workhorse GammaLoop: is   0.04 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.04 seconds
- >>>  CPU Time used in MP2-INT LOOP is   0.04 seconds
- >>> wall Time used in MP2-INT LOOP is   0.04 seconds
+ >>>  CPU Time used in INIT MP2-INT is   0.05 seconds
+ >>> wall Time used in INIT MP2-INT is   0.05 seconds
+ >>>  CPU Time used in MP2workhorse GammaLoop: is   0.17 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.17 seconds
+ >>>  CPU Time used in MP2-INT LOOP is   0.17 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.17 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -1598,151 +1590,151 @@ Use F12 correction           =            TRUE
  >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
  >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
- >>>  CPU Time used in MP2-INT TOTAL is   0.07 seconds
- >>> wall Time used in MP2-INT TOTAL is   0.08 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.04 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.04 seconds
+ >>>  CPU Time used in MP2-INT TOTAL is   0.22 seconds
+ >>> wall Time used in MP2-INT TOTAL is   0.22 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.16 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.16 seconds
  >>>  WALL Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
  Memory statistics after allocation of Venergy:
-  Allocated memory,     TOTAL                 599.200 kB
+  Allocated memory,     TOTAL                 624.992 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EV1_timing: is   0.13 seconds
- >>> wall Time used in get_EV1_timing: is   0.13 seconds
+ >>>  CPU Time used in get_EV1_timing: is   0.17 seconds
+ >>> wall Time used in get_EV1_timing: is   0.17 seconds
  Memory statistics after subroutine get_EV1:
-  Allocated memory,     TOTAL                 599.200 kB
+  Allocated memory,     TOTAL                 624.992 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EV2_timing: is   0.11 seconds
- >>> wall Time used in get_EV2_timing: is   0.11 seconds
+ >>>  CPU Time used in get_EV2_timing: is   0.15 seconds
+ >>> wall Time used in get_EV2_timing: is   0.15 seconds
  Memory statistics after subroutine get_EV2:
-  Allocated memory,     TOTAL                 599.200 kB
+  Allocated memory,     TOTAL                 624.992 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EV3_timing: is   0.74 seconds
- >>> wall Time used in get_EV3_timing: is   0.74 seconds
+ >>>  CPU Time used in get_EV3_timing: is   0.94 seconds
+ >>> wall Time used in get_EV3_timing: is   0.94 seconds
  Memory statistics after subroutine get_EV3:
-  Allocated memory,     TOTAL                 599.200 kB
+  Allocated memory,     TOTAL                 624.992 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EV4_timing: is   0.48 seconds
- >>> wall Time used in get_EV4_timing: is   0.48 seconds
+ >>>  CPU Time used in get_EV4_timing: is   0.62 seconds
+ >>> wall Time used in get_EV4_timing: is   0.62 seconds
  Memory statistics after subroutine get_EV4:
-  Allocated memory,     TOTAL                 599.200 kB
+  Allocated memory,     TOTAL                 624.992 kB
   Max allocated memory, TOTAL                          4.444 MB
  ----------------------------------------
   E21 V term                             
  ----------------------------------------
   E21_CC_term:      0.000000000000000    
-  E21_V_term1:     -2.417584454255648    
-  E21_V_term2:      1.971937294623539    
-  E21_V_term3:     0.1107910960117799    
-  E21_V_term4:     0.1107910960117800    
-  E21_V_term5:     0.1689355449178401E-02
+  E21_V_term1:     -2.417584454255638    
+  E21_V_term2:      1.971937294623521    
+  E21_V_term3:     0.1107910960117827    
+  E21_V_term4:     0.1107910960117828    
+  E21_V_term5:     0.1689355449178488E-02
  ----------------------------------------
   E21_Vsum:     ***************
  Memory statistics after allocation of Fkj:
-  Allocated memory,     TOTAL                 599.552 kB
+  Allocated memory,     TOTAL                 625.344 kB
   Max allocated memory, TOTAL                          4.444 MB
  Memory statistics after allocation of Fmn:
-  Allocated memory,     TOTAL                 599.944 kB
+  Allocated memory,     TOTAL                 625.736 kB
   Max allocated memory, TOTAL                          4.444 MB
  Memory statistics after allocation of Fab:
-  Allocated memory,     TOTAL                 600.144 kB
+  Allocated memory,     TOTAL                 625.936 kB
   Max allocated memory, TOTAL                          4.444 MB
  Memory statistics after allocation of Xenergy:
-  Allocated memory,     TOTAL                 600.176 kB
+  Allocated memory,     TOTAL                 625.968 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EX1_timing: is   0.32 seconds
- >>> wall Time used in get_EX1_timing: is   0.32 seconds
+ >>>  CPU Time used in get_EX1_timing: is   0.39 seconds
+ >>> wall Time used in get_EX1_timing: is   0.39 seconds
  Memory statistics after subroutine get_EX1:
-  Allocated memory,     TOTAL                 600.176 kB
+  Allocated memory,     TOTAL                 625.968 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EX2_timing: is   0.22 seconds
- >>> wall Time used in get_EX2_timing: is   0.22 seconds
+ >>>  CPU Time used in get_EX2_timing: is   0.27 seconds
+ >>> wall Time used in get_EX2_timing: is   0.27 seconds
  Memory statistics after subroutine get_EX2:
-  Allocated memory,     TOTAL                 600.176 kB
+  Allocated memory,     TOTAL                 625.968 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EX3_timing: is   1.45 seconds
- >>> wall Time used in get_EX3_timing: is   1.44 seconds
+ >>>  CPU Time used in get_EX3_timing: is   1.78 seconds
+ >>> wall Time used in get_EX3_timing: is   1.79 seconds
  Memory statistics after subroutine get_EX3:
-  Allocated memory,     TOTAL                 600.176 kB
+  Allocated memory,     TOTAL                 625.968 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EX4_timing: is   1.50 seconds
- >>> wall Time used in get_EX4_timing: is   1.50 seconds
+ >>>  CPU Time used in get_EX4_timing: is   1.79 seconds
+ >>> wall Time used in get_EX4_timing: is   1.80 seconds
  Memory statistics after subroutine get_EX4:
-  Allocated memory,     TOTAL                 600.176 kB
+  Allocated memory,     TOTAL                 625.968 kB
   Max allocated memory, TOTAL                          4.444 MB
  ----------------------------------------
   E_22 X term                            
  ----------------------------------------
-  E22_X_term1:     1.071781610918511    
-  E22_X_term2:   -0.8875912950998501    
-  E22_X_term3:   -0.9129500923251132E-02
-  E22_X_term4:   -0.1236699874577548    
+  E22_X_term1:     1.071781610918510    
+  E22_X_term2:   -0.8875912950998457    
+  E22_X_term3:   -0.9129500923252178E-02
+  E22_X_term4:   -0.1236699874577578    
  ----------------------------------------
-  E22_Xsum:    0.5139082743765541E-01
+  E22_Xsum:    0.5139082743765422E-01
  Memory statistics after allocation of Benergy:
-  Allocated memory,     TOTAL                 600.216 kB
+  Allocated memory,     TOTAL                 626.008 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB1_timing: is   0.20 seconds
- >>> wall Time used in get_EB1_timing: is   0.20 seconds
+ >>>  CPU Time used in get_EB1_timing: is   0.26 seconds
+ >>> wall Time used in get_EB1_timing: is   0.26 seconds
  Memory statistics after subroutine get_EB1:
-  Allocated memory,     TOTAL                 600.216 kB
+  Allocated memory,     TOTAL                 626.008 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB2_timing: is   1.13 seconds
- >>> wall Time used in get_EB2_timing: is   1.13 seconds
+ >>>  CPU Time used in get_EB2_timing: is   1.34 seconds
+ >>> wall Time used in get_EB2_timing: is   1.34 seconds
  Memory statistics after subroutine get_EB2:
-  Allocated memory,     TOTAL                 600.216 kB
+  Allocated memory,     TOTAL                 626.008 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB3_timing: is   1.10 seconds
- >>> wall Time used in get_EB3_timing: is   1.10 seconds
+ >>>  CPU Time used in get_EB3_timing: is   1.24 seconds
+ >>> wall Time used in get_EB3_timing: is   1.24 seconds
  Memory statistics after subroutine get_EB3:
-  Allocated memory,     TOTAL                 600.216 kB
+  Allocated memory,     TOTAL                 626.008 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB4_timing: is   1.95 seconds
- >>> wall Time used in get_EB4_timing: is   1.95 seconds
+ >>>  CPU Time used in get_EB4_timing: is   2.17 seconds
+ >>> wall Time used in get_EB4_timing: is   2.18 seconds
  Memory statistics after subroutine get_EB4:
-  Allocated memory,     TOTAL                 600.216 kB
+  Allocated memory,     TOTAL                 626.008 kB
   Max allocated memory, TOTAL                          4.444 MB
  >>>  CPU Time used in get_EB5_timing: is   0.54 seconds
  >>> wall Time used in get_EB5_timing: is   0.54 seconds
  Memory statistics after subroutine get_EB5:
-  Allocated memory,     TOTAL                 600.216 kB
+  Allocated memory,     TOTAL                 626.008 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB6_timing: is   0.07 seconds
- >>> wall Time used in get_EB6_timing: is   0.07 seconds
+ >>>  CPU Time used in get_EB6_timing: is   0.08 seconds
+ >>> wall Time used in get_EB6_timing: is   0.08 seconds
  Memory statistics after subroutine get_EB6:
-  Allocated memory,     TOTAL                 600.216 kB
+  Allocated memory,     TOTAL                 626.008 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB7_timing: is   0.50 seconds
- >>> wall Time used in get_EB7_timing: is   0.50 seconds
+ >>>  CPU Time used in get_EB7_timing: is   0.52 seconds
+ >>> wall Time used in get_EB7_timing: is   0.52 seconds
  Memory statistics after subroutine get_EB7:
-  Allocated memory,     TOTAL                 600.216 kB
+  Allocated memory,     TOTAL                 626.008 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB8_timing: is   2.27 seconds
- >>> wall Time used in get_EB8_timing: is   2.27 seconds
+ >>>  CPU Time used in get_EB8_timing: is   2.23 seconds
+ >>> wall Time used in get_EB8_timing: is   2.23 seconds
  Memory statistics after subroutine get_EB8:
-  Allocated memory,     TOTAL                 600.216 kB
+  Allocated memory,     TOTAL                 626.008 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB9_timing: is   0.58 seconds
- >>> wall Time used in get_EB9_timing: is   0.58 seconds
+ >>>  CPU Time used in get_EB9_timing: is   0.56 seconds
+ >>> wall Time used in get_EB9_timing: is   0.56 seconds
  Memory statistics after subroutine get_EB9:
-  Allocated memory,     TOTAL                 600.216 kB
+  Allocated memory,     TOTAL                 626.008 kB
   Max allocated memory, TOTAL                          4.444 MB
  ----------------------------------------
   E_22 B term                            
  ----------------------------------------
-  E23_B_term1:    0.1357809693212329    
-  E23_B_term2:    0.2247735184435232E-02
-  E23_B_term3:   -0.6030258764023604    
-  E23_B_term4:   -0.4204824261537231    
-  E23_B_term5:    0.6779823447123319    
-  E23_B_term6:    0.1524641152675573    
-  E23_B_term7:   -0.1197779360875094    
-  E23_B_term8:    0.2400369682191353    
-  E23_B_term9:   -0.3290739349101474E-03
+  E23_B_term1:    0.1357809693212322    
+  E23_B_term2:    0.2247735184432830E-02
+  E23_B_term3:   -0.6030258764023636    
+  E23_B_term4:   -0.4204824261537058    
+  E23_B_term5:    0.6779823447123187    
+  E23_B_term6:    0.1524641152675570    
+  E23_B_term7:   -0.1197779360875129    
+  E23_B_term8:    0.2400369682191531    
+  E23_B_term9:   -0.3290739349106309E-03
  ----------------------------------------
-  E23_B_sum:      0.6489682012618971E-01
+  E23_B_sum:      0.6489682012620082E-01
  ----------------------------------------------------------------
                    WANGY DEC-MP2-F12 CALCULATION                 
  ----------------------------------------------------------------
@@ -1767,15 +1759,16 @@ Use F12 correction           =            TRUE
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
  Memstats before F12 fragment_energy calculation
-  Allocated memory,     TOTAL                 580.952 kB
+  Allocated memory,     TOTAL                 606.744 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in SINGLE L.ENERGY is  13.38 seconds
- >>> wall Time used in SINGLE L.ENERGY is  13.38 seconds
- CABS basis test is successful
- >>>  CPU Time used in build_CABS_MO is   0.02 seconds
- >>> wall Time used in build_CABS_MO is   0.02 seconds
+ >>>  CPU Time used in SINGLE L.ENERGY is  15.27 seconds
+ >>> wall Time used in SINGLE L.ENERGY is  15.30 seconds
+ >>>  CPU Time used in Fragment Energy is  15.27 seconds
+ >>> wall Time used in Fragment Energy is  15.30 seconds
+ >>>  CPU Time used in build_CABS_MO is   0.01 seconds
+ >>> wall Time used in build_CABS_MO is   0.01 seconds
  >>>  CPU Time used in build_RI_MO is   0.01 seconds
- >>> wall Time used in build_RI_MO is   0.00 seconds
+ >>> wall Time used in build_RI_MO is   0.01 seconds
 #SINGLEDIMS# basis,occ,virt       12       7       5
  >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
  >>> wall Time used in MP2workhorse Init: is   0.00 seconds
@@ -1794,25 +1787,25 @@ Use F12 correction           =            TRUE
  Number of atomic basis functions        =      12
  Number of occupied orbitals AOS/EOS     =       7       3
  Number of virtual  orbitals AOS/EOS     =       5       3
- Maximum alpha batch dimension           =      12
+ Maximum alpha batch dimension           =       3
  Maximum gamma batch dimension           =      12
  Maximum virtual batch dimension         =       5
  Number of OMP threads                   =       1
 
  STEP 1 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.303E-03
- Memory required for tmp array 1 (GB)    = 0.166E-03
- Memory required for tmp array 2 (GB)    = 0.403E-04
- Memory required for tmp array 3 (GB)    = 0.968E-04
+ Tot memory required for tmp arrays (GB) = 0.757E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.101E-04
+ Memory required for tmp array 3 (GB)    = 0.242E-04
 
  STEP 2 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.490E-04
+ Tot memory required for tmp arrays (GB) = 0.314E-04
  Memory required for tmp array 1 (GB)    = 0.980E-05
  Memory required for tmp array 2 (GB)    = 0.588E-05
  Memory required for tmp array 3 (GB)    = 0.980E-05
- Memory required for tmp array 4 (GB)    = 0.235E-04
+ Memory required for tmp array 4 (GB)    = 0.588E-05
 
  STEP 3 in integral loop
  -----------------------
@@ -1822,32 +1815,32 @@ Use F12 correction           =            TRUE
 
  Summary
  -----------------------
- Memory required                 (GB)    = 0.303E-03
- Big Array Memory required       (GB)    = 0.319E-03
+ Memory required                 (GB)    = 0.757E-04
+ Big Array Memory required       (GB)    = 0.921E-04
 
  >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
  >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
  BATCH: Number of Gamma batches   =            1
- BATCH: Number of Alpha batches   =            1
+ BATCH: Number of Alpha batches   =            5
  BATCH: Number of virtual batches =           1
  >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
- >>>  CPU Time used in MP2workhorse Screening: is   0.03 seconds
- >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
+ >>>  CPU Time used in MP2workhorse Screening: is   0.04 seconds
+ >>> wall Time used in MP2workhorse Screening: is   0.04 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
  >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
- >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
- >>> wall Time used in INIT MP2-INT is   0.03 seconds
- >>>  CPU Time used in MP2workhorse GammaLoop: is   0.04 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.04 seconds
- >>>  CPU Time used in MP2-INT LOOP is   0.04 seconds
- >>> wall Time used in MP2-INT LOOP is   0.04 seconds
+ >>>  CPU Time used in INIT MP2-INT is   0.04 seconds
+ >>> wall Time used in INIT MP2-INT is   0.04 seconds
+ >>>  CPU Time used in MP2workhorse GammaLoop: is   0.13 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.13 seconds
+ >>>  CPU Time used in MP2-INT LOOP is   0.13 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.13 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -1862,151 +1855,151 @@ Use F12 correction           =            TRUE
  >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
  >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
- >>>  CPU Time used in MP2-INT TOTAL is   0.07 seconds
- >>> wall Time used in MP2-INT TOTAL is   0.07 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.04 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.04 seconds
+ >>>  CPU Time used in MP2-INT TOTAL is   0.17 seconds
+ >>> wall Time used in MP2-INT TOTAL is   0.17 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.12 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.12 seconds
  >>>  WALL Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
  Memory statistics after allocation of Venergy:
-  Allocated memory,     TOTAL                 567.632 kB
+  Allocated memory,     TOTAL                 593.424 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EV1_timing: is   0.13 seconds
- >>> wall Time used in get_EV1_timing: is   0.13 seconds
+ >>>  CPU Time used in get_EV1_timing: is   0.12 seconds
+ >>> wall Time used in get_EV1_timing: is   0.12 seconds
  Memory statistics after subroutine get_EV1:
-  Allocated memory,     TOTAL                 567.632 kB
+  Allocated memory,     TOTAL                 593.424 kB
   Max allocated memory, TOTAL                          4.444 MB
  >>>  CPU Time used in get_EV2_timing: is   0.11 seconds
  >>> wall Time used in get_EV2_timing: is   0.11 seconds
  Memory statistics after subroutine get_EV2:
-  Allocated memory,     TOTAL                 567.632 kB
+  Allocated memory,     TOTAL                 593.424 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EV3_timing: is   0.73 seconds
- >>> wall Time used in get_EV3_timing: is   0.73 seconds
+ >>>  CPU Time used in get_EV3_timing: is   0.70 seconds
+ >>> wall Time used in get_EV3_timing: is   0.70 seconds
  Memory statistics after subroutine get_EV3:
-  Allocated memory,     TOTAL                 567.632 kB
+  Allocated memory,     TOTAL                 593.424 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EV4_timing: is   0.48 seconds
- >>> wall Time used in get_EV4_timing: is   0.48 seconds
+ >>>  CPU Time used in get_EV4_timing: is   0.47 seconds
+ >>> wall Time used in get_EV4_timing: is   0.47 seconds
  Memory statistics after subroutine get_EV4:
-  Allocated memory,     TOTAL                 567.632 kB
+  Allocated memory,     TOTAL                 593.424 kB
   Max allocated memory, TOTAL                          4.444 MB
  ----------------------------------------
   E21 V term                             
  ----------------------------------------
   E21_CC_term:      0.000000000000000    
-  E21_V_term1:     -4.119329685333262    
-  E21_V_term2:      3.619463652766377    
-  E21_V_term3:     0.2384446824655316E-01
-  E21_V_term4:     0.1126965781462550    
-  E21_V_term5:     0.1194498559736304E-02
+  E21_V_term1:     -4.119329685333269    
+  E21_V_term2:      3.619463652766395    
+  E21_V_term3:     0.2384446824655467E-01
+  E21_V_term4:     0.1126965781462562    
+  E21_V_term5:     0.1194498559736309E-02
  ----------------------------------------
   E21_Vsum:     ***************
  Memory statistics after allocation of Fkj:
-  Allocated memory,     TOTAL                 567.760 kB
+  Allocated memory,     TOTAL                 593.552 kB
   Max allocated memory, TOTAL                          4.444 MB
  Memory statistics after allocation of Fmn:
-  Allocated memory,     TOTAL                 568.152 kB
+  Allocated memory,     TOTAL                 593.944 kB
   Max allocated memory, TOTAL                          4.444 MB
  Memory statistics after allocation of Fab:
-  Allocated memory,     TOTAL                 568.352 kB
+  Allocated memory,     TOTAL                 594.144 kB
   Max allocated memory, TOTAL                          4.444 MB
  Memory statistics after allocation of Xenergy:
-  Allocated memory,     TOTAL                 568.384 kB
+  Allocated memory,     TOTAL                 594.176 kB
   Max allocated memory, TOTAL                          4.444 MB
  >>>  CPU Time used in get_EX1_timing: is   0.32 seconds
- >>> wall Time used in get_EX1_timing: is   0.33 seconds
+ >>> wall Time used in get_EX1_timing: is   0.32 seconds
  Memory statistics after subroutine get_EX1:
-  Allocated memory,     TOTAL                 568.384 kB
+  Allocated memory,     TOTAL                 594.176 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EX2_timing: is   0.21 seconds
- >>> wall Time used in get_EX2_timing: is   0.21 seconds
+ >>>  CPU Time used in get_EX2_timing: is   0.23 seconds
+ >>> wall Time used in get_EX2_timing: is   0.23 seconds
  Memory statistics after subroutine get_EX2:
-  Allocated memory,     TOTAL                 568.384 kB
+  Allocated memory,     TOTAL                 594.176 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EX3_timing: is   1.43 seconds
- >>> wall Time used in get_EX3_timing: is   1.43 seconds
+ >>>  CPU Time used in get_EX3_timing: is   1.49 seconds
+ >>> wall Time used in get_EX3_timing: is   1.49 seconds
  Memory statistics after subroutine get_EX3:
-  Allocated memory,     TOTAL                 568.384 kB
+  Allocated memory,     TOTAL                 594.176 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EX4_timing: is   1.48 seconds
- >>> wall Time used in get_EX4_timing: is   1.48 seconds
+ >>>  CPU Time used in get_EX4_timing: is   1.44 seconds
+ >>> wall Time used in get_EX4_timing: is   1.44 seconds
  Memory statistics after subroutine get_EX4:
-  Allocated memory,     TOTAL                 568.384 kB
+  Allocated memory,     TOTAL                 594.176 kB
   Max allocated memory, TOTAL                          4.444 MB
  ----------------------------------------
   E_22 X term                            
  ----------------------------------------
-  E22_X_term1:     3.335126443536726    
-  E22_X_term2:    -3.159883107666048    
-  E22_X_term3:   -0.8476631755207183E-02
-  E22_X_term4:   -0.7236027621901578E-01
+  E22_X_term1:     3.335126443536746    
+  E22_X_term2:    -3.159883107666080    
+  E22_X_term3:   -0.8476631755208651E-02
+  E22_X_term4:   -0.7236027621901858E-01
  ----------------------------------------
-  E22_Xsum:    0.9440642789645456E-01
+  E22_Xsum:    0.9440642789643830E-01
  Memory statistics after allocation of Benergy:
-  Allocated memory,     TOTAL                 568.424 kB
+  Allocated memory,     TOTAL                 594.216 kB
   Max allocated memory, TOTAL                          4.444 MB
  >>>  CPU Time used in get_EB1_timing: is   0.20 seconds
  >>> wall Time used in get_EB1_timing: is   0.20 seconds
  Memory statistics after subroutine get_EB1:
-  Allocated memory,     TOTAL                 568.424 kB
+  Allocated memory,     TOTAL                 594.216 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB2_timing: is   1.12 seconds
- >>> wall Time used in get_EB2_timing: is   1.12 seconds
+ >>>  CPU Time used in get_EB2_timing: is   1.25 seconds
+ >>> wall Time used in get_EB2_timing: is   1.25 seconds
  Memory statistics after subroutine get_EB2:
-  Allocated memory,     TOTAL                 568.424 kB
+  Allocated memory,     TOTAL                 594.216 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB3_timing: is   1.10 seconds
- >>> wall Time used in get_EB3_timing: is   1.10 seconds
+ >>>  CPU Time used in get_EB3_timing: is   1.26 seconds
+ >>> wall Time used in get_EB3_timing: is   1.27 seconds
  Memory statistics after subroutine get_EB3:
-  Allocated memory,     TOTAL                 568.424 kB
+  Allocated memory,     TOTAL                 594.216 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB4_timing: is   1.77 seconds
- >>> wall Time used in get_EB4_timing: is   1.77 seconds
+ >>>  CPU Time used in get_EB4_timing: is   1.87 seconds
+ >>> wall Time used in get_EB4_timing: is   1.87 seconds
  Memory statistics after subroutine get_EB4:
-  Allocated memory,     TOTAL                 568.424 kB
+  Allocated memory,     TOTAL                 594.216 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB5_timing: is   0.50 seconds
- >>> wall Time used in get_EB5_timing: is   0.50 seconds
+ >>>  CPU Time used in get_EB5_timing: is   0.49 seconds
+ >>> wall Time used in get_EB5_timing: is   0.49 seconds
  Memory statistics after subroutine get_EB5:
-  Allocated memory,     TOTAL                 568.424 kB
+  Allocated memory,     TOTAL                 594.216 kB
   Max allocated memory, TOTAL                          4.444 MB
  >>>  CPU Time used in get_EB6_timing: is   0.07 seconds
  >>> wall Time used in get_EB6_timing: is   0.07 seconds
  Memory statistics after subroutine get_EB6:
-  Allocated memory,     TOTAL                 568.424 kB
+  Allocated memory,     TOTAL                 594.216 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB7_timing: is   0.49 seconds
- >>> wall Time used in get_EB7_timing: is   0.50 seconds
+ >>>  CPU Time used in get_EB7_timing: is   0.51 seconds
+ >>> wall Time used in get_EB7_timing: is   0.51 seconds
  Memory statistics after subroutine get_EB7:
-  Allocated memory,     TOTAL                 568.424 kB
+  Allocated memory,     TOTAL                 594.216 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB8_timing: is   2.23 seconds
- >>> wall Time used in get_EB8_timing: is   2.22 seconds
+ >>>  CPU Time used in get_EB8_timing: is   2.24 seconds
+ >>> wall Time used in get_EB8_timing: is   2.25 seconds
  Memory statistics after subroutine get_EB8:
-  Allocated memory,     TOTAL                 568.424 kB
+  Allocated memory,     TOTAL                 594.216 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in get_EB9_timing: is   0.57 seconds
- >>> wall Time used in get_EB9_timing: is   0.57 seconds
+ >>>  CPU Time used in get_EB9_timing: is   0.54 seconds
+ >>> wall Time used in get_EB9_timing: is   0.54 seconds
  Memory statistics after subroutine get_EB9:
-  Allocated memory,     TOTAL                 568.424 kB
+  Allocated memory,     TOTAL                 594.216 kB
   Max allocated memory, TOTAL                          4.444 MB
  ----------------------------------------
   E_22 B term                            
  ----------------------------------------
-  E23_B_term1:    0.2118513123874006    
-  E23_B_term2:   -0.8864959645905891    
-  E23_B_term3:    -1.277359484781791    
-  E23_B_term4:    -1.126251413367113    
-  E23_B_term5:     3.017672538817969    
-  E23_B_term6:    0.1049949296405629    
-  E23_B_term7:   -0.6921958919675229E-01
-  E23_B_term8:    0.1387000492345046    
-  E23_B_term9:   -0.3436983101442345E-03
+  E23_B_term1:    0.2118513123874008    
+  E23_B_term2:   -0.8864959645905639    
+  E23_B_term3:    -1.277359484781768    
+  E23_B_term4:    -1.126251413367038    
+  E23_B_term5:     3.017672538817822    
+  E23_B_term6:    0.1049949296405648    
+  E23_B_term7:   -0.6921958919675492E-01
+  E23_B_term8:    0.1387000492345084    
+  E23_B_term9:   -0.3436983101450548E-03
  ----------------------------------------
-  E23_B_sum:      0.1135486798340473    
+  E23_B_sum:      0.1135486798340269    
  ----------------------------------------------------------------
                    WANGY DEC-MP2-F12 CALCULATION                 
  ----------------------------------------------------------------
@@ -2031,12 +2024,14 @@ Use F12 correction           =            TRUE
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
  Memstats before F12 fragment_energy calculation
-  Allocated memory,     TOTAL                 549.768 kB
+  Allocated memory,     TOTAL                 575.560 kB
   Max allocated memory, TOTAL                          4.444 MB
- >>>  CPU Time used in SINGLE L.ENERGY is  13.02 seconds
- >>> wall Time used in SINGLE L.ENERGY is  13.01 seconds
- >>>  CPU Time used in DEC Atomic and Pair Fragcalc is  39.63 seconds
- >>> wall Time used in DEC Atomic and Pair Fragcalc is  39.62 seconds
+ >>>  CPU Time used in SINGLE L.ENERGY is  13.48 seconds
+ >>> wall Time used in SINGLE L.ENERGY is  13.50 seconds
+ >>>  CPU Time used in Fragment Energy is  13.48 seconds
+ >>> wall Time used in Fragment Energy is  13.50 seconds
+ >>>  CPU Time used in DEC Atomic and Pair Fragcalc is  42.67 seconds
+ >>> wall Time used in DEC Atomic and Pair Fragcalc is  42.75 seconds
 
 
               ===============================================
@@ -2117,9 +2112,6 @@ Use F12 correction           =            TRUE
   Frag1  Frag2     Dist(Ang)        Energy
      1       2      1.1898         -0.1060879646        PF_MP2F12f12_OCC
 
- **********************************************************
- *                  DEC ENERGY SUMMARY                    *
- **********************************************************
  MP2 CORRECTION TO ENERGY:             -0.1475515163
  F12 CORRECTION TO MP2 ENERGY:         -0.4841292650
  MP2-F12 CORRELATION ENERGY:           -0.6316807813
@@ -2127,8 +2119,8 @@ Use F12 correction           =            TRUE
 
 
  =============================================================================
- >>>  CPU Time used in CS15_INPUT-Mole is   0.02 seconds
- >>> wall Time used in CS15_INPUT-Mole is   0.02 seconds
+ >>>  CPU Time used in CS15_INPUT-Mole is   0.01 seconds
+ >>> wall Time used in CS15_INPUT-Mole is   0.01 seconds
  >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
  >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
  >>>  CPU Time used in NucElec is   0.02 seconds
@@ -2143,13 +2135,15 @@ Use F12 correction           =            TRUE
              *                   DEC ENERGY SUMMARY                   *
              **********************************************************
 
-               E: Hartree-Fock energy :      -75.8549452267
-               E: Correlation energy  :       -0.6316807813
-               E: F12 singles         :       -0.6069017822
-               E: Total MP2-F12 energy:      -77.0935277902
-               E: Estimated DEC err 1 :        0.0000000000
-               E: Estimated DEC err 2 :        0.0008000000
-               E: Estimated DEC err 3 :        0.0000000000
+               E: Hartree-Fock energy        :      -75.8549452267
+               E: Correlation energy         :       -1.2385825636
+               E: F12 singles                :       -0.6069017823
+               E: Total MP2-F12 energy       :      -77.0935277902
+               E: DEC energy + skipped pairs :      -77.0935277902
+
+               E: Estimated DEC err 1        :        0.0000000000
+               E: Estimated DEC err 2        :        0.0008000000
+               E: Estimated DEC err 3        :        0.0000000000
 
 
  >>>  CPU Time used in DEC FINAL is   0.02 seconds
@@ -2161,20 +2155,16 @@ Use F12 correction           =            TRUE
  Memory in use for array4      :   0.000     GB
  Max memory in use for array4  :  0.3920E-04 GB
  ------------------
- Allocated memory for array3   :   0.000     GB
- Memory in use for array3      :   0.000     GB
- Max memory in use for array3  :   0.000     GB
- ------------------
 
 
 ------------------------------------------------------
-Total CPU  time used in DEC          :         41.3148     s
-Total Wall time used in DEC          :         41.3030     s
+Total CPU  time used in DEC          :         43.5334     s
+Total Wall time used in DEC          :         43.6150     s
 ------------------------------------------------------
 
 
-Hostname       : kaspers-mbp-2.st.client.au.dk                     
-Job finished   : Date: 17/08/2015   Time: 14:18:13
+Hostname       : pablo-AU                                          
+Job finished   : Date: 20/10/2015   Time: 11:14:06
 
 
 
@@ -2184,10 +2174,10 @@ Job finished   : Date: 17/08/2015   Time: 14:18:13
 
 
 
- >>>  CPU Time used in *SCF is  45.92 seconds
- >>> wall Time used in *SCF is  45.91 seconds
+ >>>  CPU Time used in *SCF is  47.46 seconds
+ >>> wall Time used in *SCF is  47.55 seconds
 
-Total no. of matmuls used:                      7486
+Total no. of matmuls used:                      7489
 Total no. of Fock/KS matrix evaluations:          11
 *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                   Memory statistics          
@@ -2243,13 +2233,13 @@ Total no. of Fock/KS matrix evaluations:          11
   Max allocated memory, complex(complexk)              0.000 Byte
   Max allocated memory, integer                       68.840 kB
   Max allocated memory, logical                        1.764 kB
-  Max allocated memory, character                      7.248 kB
+  Max allocated memory, character                     10.944 kB
   Max allocated memory, AOBATCH                       52.736 kB
   Max allocated memory, DECORBITAL                     4.608 kB
-  Max allocated memory, DECFRAG                      128.576 kB
-  Max allocated memory, BATCHTOORB                     0.168 kB
+  Max allocated memory, DECFRAG                      143.168 kB
+  Max allocated memory, BATCHTOORB                     0.336 kB
   Max allocated memory, DECAOBATCHINFO                 0.000 Byte
-  Max allocated memory, MYPOINTER                      0.288 kB
+  Max allocated memory, MYPOINTER                      0.576 kB
   Max allocated memory, fragmentAOS                    0.000 Byte
   Max allocated memory, ARRAY2                         0.000 Byte
   Max allocated memory, ARRAY4                         0.000 Byte
@@ -2258,7 +2248,7 @@ Total no. of Fock/KS matrix evaluations:          11
   Max allocated memory, MP2DENS                        0.000 Byte
   Max allocated memory, TRACEBACK                      0.000 Byte
   Max allocated memory, MP2GRAD                        0.000 Byte
-  Max allocated memory, ODBATCH                       25.432 kB
+  Max allocated memory, ODBATCH                       42.680 kB
   Max allocated memory, LSAOTENSOR                    24.320 kB
   Max allocated memory, SLSAOTENSOR                   59.616 kB
   Max allocated memory, GLOBALLSAOTENSOR               0.000 Byte
@@ -2271,7 +2261,7 @@ Total no. of Fock/KS matrix evaluations:          11
   Max allocated memory, integralitem                   4.410 MB
   Max allocated memory, IntWork                       53.136 kB
   Max allocated memory, Overlap                      387.992 kB
-  Max allocated memory, ODitem                        18.496 kB
+  Max allocated memory, ODitem                        31.040 kB
   Max allocated memory, LStensor                      61.262 kB
   Max allocated memory, FMM                            0.000 Byte
   Max allocated memory, XC                             0.000 Byte
@@ -2281,9 +2271,9 @@ Total no. of Fock/KS matrix evaluations:          11
 
   Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
   This is a non MPI calculation so naturally no memory is allocated on slaves!
- >>>  CPU Time used in LSDALTON is  46.05 seconds
- >>> wall Time used in LSDALTON is  46.04 seconds
+ >>>  CPU Time used in LSDALTON is  47.58 seconds
+ >>> wall Time used in LSDALTON is  47.67 seconds
 
 End simulation
-     Date and time (Linux)  : Mon Aug 17 14:18:13 2015
-     Host name              : kaspers-mbp-2.st.client.au.dk           
+     Date and time (Linux)  : Tue Oct 20 11:14:06 2015
+     Host name              : pablo-AU                                
