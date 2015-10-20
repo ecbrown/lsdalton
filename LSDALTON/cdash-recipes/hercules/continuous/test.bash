@@ -10,6 +10,9 @@ export DALTON_TMPDIR=$(pwd)/tmp
 wrk=$1
 lib=lsdalton_$bname
 git submodule update --init --recursive
+echo $DALTON_TMPDIR
+echo $(whoami)
+echo $(ls ~/.ssh/*)
 #
 if [ ! -d $bname ]
 then
