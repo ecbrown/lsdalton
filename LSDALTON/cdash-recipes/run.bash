@@ -26,16 +26,19 @@ then
    exit
 fi
 
+Tmpdirmade="False"
 if [[ $buil != "GitlabCI" ]]
 then
    if [[ -z $tmpd ]]
    then
-      echo "Tmdpdir not given"
+      echo "Tmpdir not given"
       exit
    fi
    if [[ ! -d $tmpd ]]
    then
-      echo "Tmpdir does not exist!!"
+      echo "Tmpdir does not exist!! Mkdir $tmpd"
+      mkdir $tmpd
+      Tmpdirmade="True"
    fi
 fi
 #
@@ -67,3 +70,9 @@ do
       rm -rf $tmpd/*"$(basename ${name/".bash"/})"*
    fi
 done
+
+if [[ $Tmpdirmade == "True" ]]
+then
+   echo "Removing Tmpdir: rm -rf $tmpd"
+   rm -rf $tmpd
+fi

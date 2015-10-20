@@ -1,2 +1,2 @@
-job1:
-   script: "bash ./LSDALTON/cdash-recipes/hercules/continuous/test.bash ~/cdash-testing/"
+dec-ci:
+   script: "bash ./LSDALTON/cdash-recipes/run.bash GitlabCI"
