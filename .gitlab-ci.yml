@@ -1,0 +1,2 @@
+job1:
+   script: "bash ./LSDALTON/cdash-recipes/hercules/continuous/MB-herc-gcc48-b32-modcc-mpich.bash ~/cdash-testing/"
