@@ -16,14 +16,16 @@ export DALTON_TMPDIR=$wrk/$lib/$bname/tmp
 if [ ! -d $wrk/$lib ]
 then
    cd $wrk
-   git clone --recursive git@gitlab.com:dalton/dalton.git $lib
+   git clone --recursive git@gitlab.com:dalton/lsdalton.git $lib
+   #
+   git checkout -b aarhus origin/aarhus
 fi
 #
 cd $wrk/$lib
 #
 if [ ! -d $wrk/$lib/$bname ]
 then
-   ./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --int64 --type=release -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DENABLE_RSP=OFF -DENABLE_XCFUN=OFF -DBUILDNAME="$bname" $bname
+   ./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --int64 --type=debug -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DENABLE_RSP=OFF -DENABLE_XCFUN=OFF -DBUILDNAME="$bname" $bname
 fi
 if [ ! -d $DALTON_TMPDIR ]
 then
@@ -32,4 +34,4 @@ fi
 #
 cd $bname
 #
-ctest -D Nightly -L linsca
+ctest -D Continuous --track aarhus -L dec

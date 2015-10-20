@@ -3249,6 +3249,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
      print*,'Memory stat before ls_getIntegrals1'
      call stats_globalmem(6)
   ENDIF
+  call ls_setDefaultFragments(setting)
   call ls_getIntegrals1(ao(1),AOempty,ao(2),ao(3),Oper,RegularSpec,ContractedInttype,0,SETTING,LUPRI,LUERR)
   IF(MemDebugPrint)THEN
      print*,'Memory stat after ls_getIntegrals1'
@@ -3406,6 +3407,9 @@ subroutine GetAOtypes(ao,nAO,intspec)
      ELSE IF (intSpec(i).EQ.'C') THEN
         !   The CABS AO-type basis
         ao(i) = AOdfCABS
+     ELSE IF (intSpec(i).EQ.'O') THEN
+        !   The CABS Only AO-type basis
+        ao(i) = AOdfCABO
      ELSE
         call lsquit('Error in specification of ao1 in GetAOtypes',-1)
      ENDIF

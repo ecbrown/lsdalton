@@ -79,7 +79,18 @@ MODULE Matrix_module
    END TYPE Matrix
 
    !> Pointer to a type(matrix). Necessary if we want arrays of derived types!
+   !> numbers of rows and columns, symmetry and the logical varaible are implemented
+   !> for the QcMatrix library
    type Matrixp
+      !> number of rows
+      integer(kind=INTK) :: nrow = -1
+      !> number of columns
+      integer(kind=INTK) :: ncol = -1
+      !> symmetry of the matrix, not used yet
+      integer(kind=INTK) :: sym_type = 0
+      !> indicates if the matrix is assembled or not
+      logical(kind=4) :: assembled = .false.
+      ! pointer to a type(matrix)
       TYPE(Matrix), pointer :: p
    end type Matrixp
 

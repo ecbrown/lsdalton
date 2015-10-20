@@ -1288,6 +1288,7 @@ ENDIF
         nAtoms(iAO) = 1
         noPart(iAO) = .TRUE.
       ELSE
+        print*,'Error in jengine_time_estimate:',iAO,AO(iAO)
         WRITE(LUPRI,'(1X,2A)') 'Error in jengine_time_estimate:',iAO,AO(iAO)
         CALL LSQUIT('Error in jengine_time_estimate',lupri)
       ENDIF

@@ -103,7 +103,3 @@ endif()
 if(ENABLE_ICHOR)
     add_definitions(-DVAR_ICHOR)
 endif()
-
-if(ENABLE_QCMATRIX)
-    add_definitions(-DENABLE_QCMATRIX)
-endif()

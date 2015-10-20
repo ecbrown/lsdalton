@@ -345,7 +345,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    natomsaux = 0
    nbasis2 = 0
 
-   IF(DECinfo%AuxAtomicExtent)THEN
+   IF(DECinfo%FullAuxAtomicExtent)THEN
       call getMolecularDimensions(MyFragment%mylsitem%INPUT%AUXMOLECULE,nAtomsAux,nBasis2,nBasisAux)
    ELSE
       call getMolecularDimensions(MyFragment%mylsitem%SETTING%MOLECULE(1)%p,nAtomsAux,nBasis2,nBasisAux)

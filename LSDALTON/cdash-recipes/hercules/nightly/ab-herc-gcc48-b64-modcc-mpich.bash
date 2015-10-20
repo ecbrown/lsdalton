@@ -14,7 +14,9 @@ export DALTON_TMPDIR=$wrk/$lib/$bname
 if [ ! -d $wrk/$lib ]
 then
    cd $wrk
-   git clone --recursive git@gitlab.com:dalton/dalton.git $lib
+   git clone --recursive git@gitlab.com:dalton/lsdalton.git $lib
+   #
+   git checkout -b aarhus origin/aarhus
 fi
 cd $wrk/$lib
 #
@@ -29,5 +31,5 @@ fi
 #
 cd $bname
 #
-ctest -D Nightly -L linsca
+ctest -D Nightly --track aarhus -L linsca
 #

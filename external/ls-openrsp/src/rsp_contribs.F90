@@ -24,6 +24,7 @@ module lsdalton_rsp_contribs
        & di_get_xc_quadrsp
   use matrix_module, only: Matrixp, matrix
   use matrix_operations, only: mat_init, mat_assign, mat_free
+  use matrixp_operations, only: Matrixp_SetMat, Matrixp_Nullify
   use integralinterfaceMod
   use II_XC_interfaceModule
    implicit none
@@ -1894,18 +1895,20 @@ contains
    !> FIXME Should support several avg / fock contractions at once
    subroutine prop_intifc_2el(mol, flds, dens, avgs, fock)
       !> structure containing the integral program settings
-      type(rsp_molcfg),     intent(in) :: mol
+      type(rsp_molcfg), intent(in) :: mol
       !> field lables, must currently be (/'GEO'/)
-      character(4),         intent(in) :: flds(:)
+      character(4),     intent(in) :: flds(:)
       !> density matrices to contract integrals with
-      type(matrix), target, intent(in) :: dens(:)
+      type(matrix),     intent(in) :: dens(:)
       !> resulting integral averages
-      real(realk),          intent(inout) :: avgs(:)
+      real(realk),      intent(inout) :: avgs(:)
       !> resulting integral matrices
-      type(matrix),      intent(inout) :: fock(:)
+      type(matrix),     intent(inout) :: fock(:)
       !--------------------------------------------
-      type(matrix), target :: densT
+      type(matrix) :: densT
       type(LSSETTING), pointer :: setting
+      type(Matrixp) :: dens_p(1)
+      type(Matrixp) :: densT_p(1)
       integer :: nb, na
       nb = mol%zeromat%nrow
       na = mol%natoms
@@ -1925,13 +1928,17 @@ contains
 
       ! KK and AJT: Send in transposed matrix due to conventions twoelectron_gradient routine.
       densT = trans(dens(size(dens)))
-      call II_get_twoElectron_gradient(avgs, na, (/Matrixp(dens(1))/), &
-                                       (/Matrixp(densT)/), 1, 1, &
+      call Matrixp_SetMat(dens_p(1), dens(1))
+      call Matrixp_SetMat(densT_p(1), densT)
+      call II_get_twoElectron_gradient(avgs, na, dens_p, &
+                                       densT_p, 1, 1, &
                                        setting, mol%lupri, mol%luerr)
       ! factor 8, it seems
       avgs = avgs * 8
 
       ! Free temporary transposed matrix
+      call Matrixp_Nullify(dens_p(1))
+      call Matrixp_Nullify(densT_p(1))
       densT=0
 
    end subroutine

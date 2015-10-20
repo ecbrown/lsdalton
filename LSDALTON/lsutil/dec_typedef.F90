@@ -387,6 +387,8 @@ module dec_typedef_module
      !> ******************
      !> Use F12 correction
      logical :: F12DEBUG
+     !> Full Cabs Atomic Extent - include ALL cabs atomic orbitals in F12
+     logical :: FullCabsAtomicExtent
    
      logical :: SOS
 
@@ -411,8 +413,8 @@ module dec_typedef_module
     
      !> RIMP2 settings
      !> ************
-     !> Auxiliary Atomic Extent - for now include ALL atomic orbitals in RI
-     logical :: AuxAtomicExtent
+     !> Full Auxiliary Atomic Extent - include ALL aux atomic orbitals in RI
+     logical :: FullAuxAtomicExtent
      !> Use Natural Auxiliary Functions (NAF)
      logical :: NAF
      !> Natural Auxiliary Functions Threshold
@@ -1759,6 +1761,7 @@ CONTAINS
     DECinfo%F12                            = .false.
     DECinfo%F12fragopt                     = .false.
     DECinfo%F12debug                       = .false.
+    DECinfo%FullCabsAtomicExtent           = .false.
     DECinfo%F12Ccoupling                   = .false.
     DECinfo%F12singles                     = .true.
     DECinfo%F12singlesMaxIter              = 200
@@ -1779,7 +1782,7 @@ CONTAINS
     DECinfo%MPMP2                    = .false.
 
     !  RIMP2 settings defauls
-    DECinfo%AuxAtomicExtent          = .false.
+    DECinfo%FullAuxAtomicExtent      = .false.
     DECinfo%NAF                      = .false.
     DECinfo%NAFthreshold             = 1e-6_realk !modified according to FOT
     DECinfo%RIMPSubGroupSize         = 0
