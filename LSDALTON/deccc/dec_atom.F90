@@ -69,8 +69,7 @@ contains
   !> are set and that fragment%pairfrag=.true. before calling this routine
   !> \author Kasper Kristensen
   subroutine atomic_fragment_init_orbital_specific(MyAtom,nvirt, nocc, virt_list, &
-       & occ_list,OccOrbitals,virtOrbitals,AOspeclists,MyMolecule,mylsitem,fragment,&
-       & DoBasis,pairfrag)
+       & occ_list,OccOrbitals,virtOrbitals,MyMolecule,mylsitem,fragment,DoBasis,pairfrag)
 
     implicit none
     !> Number of atom to build a fragment on
@@ -88,8 +87,6 @@ contains
     !> Logical vector telling which occupied AOS orbitals are included in fragment
     !> inout because we always set core orbitals to false for frozen core approx.
     logical, dimension(nocc), intent(inout) :: Occ_list
-    !> Information about AO orbitals 
-    type(AOspeclistItem), intent(in) :: AOspeclists
     !> Information about DEC occupied orbitals
     type(decorbital), dimension(nOcc), intent(in) :: OccOrbitals
     !> Information about DEC virtupied orbitals
@@ -411,7 +408,7 @@ contains
     fragment%FAset=.false.
 
     ! Set atomic fragment extent info
-    call init_atomic_fragment_extent(OccOrbitals,virtOrbitals,AOspeclists,MyMolecule,fragment)
+    call init_atomic_fragment_extent(OccOrbitals,virtOrbitals,MyMolecule,fragment)
 
     ! Only create fragment basis (the information in the "expensive box" in decfrag type definition)
     ! if DoBasis is true.
@@ -487,8 +484,8 @@ contains
   !> (wrapper for atomic_fragment_init_orbital_specific).
   !> \author Kasper Kristensen
   subroutine atomic_fragment_init_integer_list(MyAtom,nvirt, nocc, nvirtAOS,noccAOS,&
-       & virt_integer_list,occ_integer_list,OccOrbitals,virtOrbitals,AOspeclists,&
-       & MyMolecule,mylsitem,fragment,DoBasis,pairfrag)
+       & virt_integer_list,occ_integer_list,OccOrbitals,virtOrbitals,MyMolecule,mylsitem,&
+       & fragment,DoBasis,pairfrag)
 
     implicit none
     !> Number of atom to build a fragment on
@@ -511,8 +508,6 @@ contains
     type(decorbital), dimension(nOcc), intent(in) :: OccOrbitals
     !> Information about DEC virtupied orbitals
     type(decorbital), dimension(nvirt), intent(in) :: virtOrbitals
-    !> Information about AO orbitals 
-    type(AOspeclistItem), intent(in) :: AOspeclists
     !> Fragment to construct
     type(decfrag), intent(inout) :: fragment
     !> Make fragment basis (MO coeff and Fock matrix for fragment)?
@@ -3459,7 +3454,7 @@ contains
   !> and orbital info in DEC format (fragment%occAOSorb and fragment%virtAOSorb)
   !> \author Kasper Kristensen
   !> \date March 2013
-  subroutine init_atomic_fragment_extent(OccOrbitals,virtOrbitals,AOspeclists,MyMolecule,fragment)
+  subroutine init_atomic_fragment_extent(OccOrbitals,virtOrbitals,MyMolecule,fragment)
 
     implicit none
 
@@ -3471,8 +3466,6 @@ contains
     type(decorbital), dimension(MyMolecule%nvirt), intent(in) :: virtOrbitals
     !> Fragment info
     type(decfrag), intent(inout) :: fragment
-    !> Info about AO basis set
-    type(AOspeclistItem), intent(in) :: AOspeclists
     integer :: i,j,idx,cntr,MyAtom,nu,atom
     integer,pointer :: AOtoAtom(:)
     logical,pointer :: which_aos(:),which_atoms(:)
@@ -3537,16 +3530,6 @@ contains
           fragment%basis_idx(idx)=i
        endif
     enddo
-
-    IF(AOspeclists%nAux.GT.0)THEN
-       fragment%nauxbasis = AOspeclists%nAux
-       call mem_alloc(fragment%auxbasis_idx,fragment%nauxbasis)
-       do i=1,fragment%nauxbasis
-          fragment%auxbasis_idx(i)=AOspeclists%AuxbasisList(i)
-       enddo
-    ELSE
-       nullify(fragment%auxbasis_idx)
-    ENDIF
 
     ! assign atomic extent
     fragment%RmaxAE = 0.0E0_realk
