@@ -46,7 +46,7 @@
       ----------------------------------------------------------------------------
       Vebjoern Bakken,         University of Oslo,        Norway    (Geometry optimizer)
       Radovan Bast,            KTH Stockholm,             Sweden    (CMake, Testing)
-      Pablo Baudin,            Aarhus University,         Denmark   (DEC)
+      Pablo Baudin,            Aarhus University,         Denmark   (DEC,CCSD)
       Sonia Coriani,           University of Trieste,     Italy     (Response)
       Patrick Ettenhuber,      Aarhus University,         Denmark   (CCSD)
       Trygve Helgaker,         University of Oslo,        Norway    (Supervision)
@@ -88,28 +88,36 @@
      for further information.
   
   
- Who compiled             | kk
- Host                     | kaspers-mbp-2.st.client.au.dk
- System                   | Darwin-13.4.0
+ Who compiled             | pablo
+ Host                     | pablo-AU
+ System                   | Linux-3.13.0-37-generic
  CMake generator          | Unix Makefiles
- Processor                | i386
+ Processor                | x86_64
  64-bit integers          | OFF
  MPI                      | OFF
- Fortran compiler         | /usr/local/bin/gfortran-4.8
- Fortran compiler version | unknown
- C compiler               | /usr/local/bin/gcc-4.8
- C compiler version       | unknown
- C++ compiler             | /usr/local/bin/g++-4.8
- C++ compiler version     | unknown
- Explicit libs            | -framework vecLib
+ Fortran compiler         | /usr/bin/gfortran
+ Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
+ C compiler               | /usr/bin/gcc
+ C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
+ C++ compiler             | /usr/bin/g++
+ C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
+ BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                          | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
+                          | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
+                          | composer_xe_2015.2.164/mkl/lib/intel64/libmkl_core
+                          | .so;/usr/lib/x86_64-linux-gnu/libpthread.so;/usr/l
+                          | ib/x86_64-linux-gnu/libm.so
+ LAPACK                   | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                          | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
+                          | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
  Static linking           | OFF
- Last Git revision        | 8b3cfa9734943025bfe19caab3a2fec973c76e97
+ Last Git revision        | 1825669fceb58184214ab12b5f6e5d68d003c471
  Git branch               | master
- Configuration time       | 2015-08-17 14:13:52.419704
+ Configuration time       | 2015-10-20 10:53:51.533471
 
 Start simulation
-     Date and time (Linux)  : Mon Aug 17 14:14:18 2015
-     Host name              : kaspers-mbp-2.st.client.au.dk           
+     Date and time (Linux)  : Tue Oct 20 11:09:00 2015
+     Host name              : pablo-AU                                
                       
  -----------------------------------------
           PRINTING THE MOLECULE.INP FILE 
@@ -197,15 +205,15 @@ BASISSETLIBRARY
    
   CALLING BUILD BASIS WITH DEFAULT REGULAR   BASIS
    
- OPENING FILE/Users/kk/dalton3/build_debug/basis/6-31G
+ OPENING FILE/home/pablo/Work/lsdtmp/build_serial/basis/6-31G
    
   CALLING BUILD BASIS WITH DEFAULT AUXILIARY BASIS
    
- OPENING FILE/Users/kk/dalton3/build_debug/basis/cc-pVDZ
+ OPENING FILE/home/pablo/Work/lsdtmp/build_serial/basis/cc-pVDZ
    
   CALLING BUILD BASIS WITH DEFAULT CABS      BASIS
    
- OPENING FILE/Users/kk/dalton3/build_debug/basis/aug-cc-pVDZ
+ OPENING FILE/home/pablo/Work/lsdtmp/build_serial/basis/aug-cc-pVDZ
  PRINT MOLECULE AND BASIS IN FULL INPUT
                       
 THE MOLECULE
@@ -313,7 +321,7 @@ We perform the calculation in the standard input basis
 
  First density: Atoms in molecule guess
 
- The Coulomb energy contribution    55.212241003110435     
+ The Coulomb energy contribution    55.212241003110442     
  The Exchange energy contribution    9.7160687747450716     
  The Fock energy contribution   -45.496172228365367     
   Iteration 0 energy:  -75.241300214854093     
@@ -323,9 +331,9 @@ Matrix AO D  has nnz=       105 sparsity:     62.130 %
   Relative convergence threshold for solver:   1.0000000000000000E-002
   SCF Convergence criteria for gradient norm:   1.0000000000000001E-005
 ** Get Fock matrix number   1
- The Coulomb energy contribution    41.377198187657939     
- The Exchange energy contribution    8.3303115953208646     
- The Fock energy contribution   -33.046886592337074     
+ The Coulomb energy contribution    41.377198187658010     
+ The Exchange energy contribution    8.3303115953208788     
+ The Fock energy contribution   -33.046886592337131     
 **************************************************************************************###
  it        E(HF)            dE(HF)         exit      alpha RHshift    OAO gradient     ###
 ******************************************************************  ********************###
@@ -339,7 +347,7 @@ Matrix AO F  has nnz=       105 sparsity:     62.130 %
 Matrix OAO D has nnz=       105 sparsity:     62.130 %
 Matrix OAO F has nnz=       105 sparsity:     62.130 %
 ** Get new density 
- OAO gradnorm   1.1245869603586653     
+ OAO gradnorm   1.1245869603586756     
  Number of densities in queue:           0
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
 
@@ -358,12 +366,12 @@ Error went down by   93.52%
   Error of red space iteration  6:        0.0044582335 (mu =       0.00, xmax =   0.279688E+00, xnorm =   0.820102E+00, THR =   0.112459E-01)
 Newton equations converged in  6 iterations!
 No. of matmuls in get_density:    67
- >>>  CPU Time used in SCF iteration is   0.06 seconds
- >>> wall Time used in SCF iteration is   0.06 seconds
+ >>>  CPU Time used in SCF iteration is   0.05 seconds
+ >>> wall Time used in SCF iteration is   0.05 seconds
 ** Get Fock matrix number   2
  The Coulomb energy contribution    51.187725617594026     
- The Exchange energy contribution    9.4839790667164383     
- The Fock energy contribution   -41.703746550877575     
+ The Exchange energy contribution    9.4839790667164507     
+ The Fock energy contribution   -41.703746550877568     
  0.60000 (xnorm)    0.27969    0.82010   -0.00        0.2365    0.0000         0          1    %%%
  Trust radius based on max norm!
  % Reduce trust-radius, h(old), h(new):  0.59999999999999998       0.41999999999999998     
@@ -374,7 +382,7 @@ Matrix AO F  has nnz=       105 sparsity:     62.130 %
 Matrix OAO D has nnz=       105 sparsity:     62.130 %
 Matrix OAO F has nnz=       105 sparsity:     62.130 %
 ** Get new density 
- OAO gradnorm  0.87956895126692003     
+ OAO gradnorm  0.87956895126690948     
  Number of densities in queue:           1
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
 
@@ -394,11 +402,11 @@ Error went down by   83.13%
 Newton equations converged in  6 iterations!
 No. of matmuls in get_density:    87
  >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.06 seconds
+ >>> wall Time used in SCF iteration is   0.05 seconds
 ** Get Fock matrix number   3
- The Coulomb energy contribution    46.393870786752018     
- The Exchange energy contribution    8.9061887907428847     
- The Fock energy contribution   -37.487681996009137     
+ The Coulomb energy contribution    46.393870786752039     
+ The Exchange energy contribution    8.9061887907428936     
+ The Fock energy contribution   -37.487681996009144     
  0.42000 (xnorm)    0.12231    0.38032   -0.00        0.9493    0.9802         1          2    %%%
  Trust radius based on max norm!
  % Expand trust-radius by a factor   1.2000000000000000      h(old), h(new):  0.41999999999999998       0.50400000000000000     
@@ -409,7 +417,7 @@ Matrix AO F  has nnz=       105 sparsity:     62.130 %
 Matrix OAO D has nnz=       105 sparsity:     62.130 %
 Matrix OAO F has nnz=       105 sparsity:     62.130 %
 ** Get new density 
- OAO gradnorm   7.4972882234134841E-002
+ OAO gradnorm   7.4972882234133051E-002
  Number of densities in queue:           2
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
 
@@ -430,9 +438,9 @@ No. of matmuls in get_density:    74
  >>>  CPU Time used in SCF iteration is   0.05 seconds
  >>> wall Time used in SCF iteration is   0.05 seconds
 ** Get Fock matrix number   4
- The Coulomb energy contribution    46.636564558270194     
- The Exchange energy contribution    8.9388603951536876     
- The Fock energy contribution   -37.697704163116505     
+ The Coulomb energy contribution    46.636564558270166     
+ The Exchange energy contribution    8.9388603951537000     
+ The Fock energy contribution   -37.697704163116470     
  0.50400 (xnorm)    0.01442    0.05872   -0.00        1.2575    0.6609         2          3    %%%
  Trust radius based on max norm!
  Large ratio, double trust-radius
@@ -444,7 +452,7 @@ Matrix AO F  has nnz=       105 sparsity:     62.130 %
 Matrix OAO D has nnz=       105 sparsity:     62.130 %
 Matrix OAO F has nnz=       105 sparsity:     62.130 %
 ** Get new density 
- OAO gradnorm   2.1414094316982935E-002
+ OAO gradnorm   2.1414094316989304E-002
  Number of densities in queue:           3
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
 
@@ -464,11 +472,11 @@ Error went down by   73.26%
 Newton equations converged in  6 iterations!
 No. of matmuls in get_density:    83
  >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.05 seconds
+ >>> wall Time used in SCF iteration is   0.06 seconds
 ** Get Fock matrix number   5
- The Coulomb energy contribution    46.746906728495958     
- The Exchange energy contribution    8.9523612482582919     
- The Fock energy contribution   -37.794545480237673     
+ The Coulomb energy contribution    46.746906728496000     
+ The Exchange energy contribution    8.9523612482583097     
+ The Fock energy contribution   -37.794545480237694     
  0.60000 (xnorm)    0.00660    0.02424   -0.00        1.0489    0.9706         3          4    %%%
  Trust radius based on max norm!
  Large ratio, double trust-radius
@@ -480,7 +488,7 @@ Matrix AO F  has nnz=       105 sparsity:     62.130 %
 Matrix OAO D has nnz=       105 sparsity:     62.130 %
 Matrix OAO F has nnz=       105 sparsity:     62.130 %
 ** Get new density 
- OAO gradnorm   2.5622053496247451E-003
+ OAO gradnorm   2.5622053496221716E-003
  Number of densities in queue:           4
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
 
@@ -502,9 +510,9 @@ No. of matmuls in get_density:    82
  >>>  CPU Time used in SCF iteration is   0.05 seconds
  >>> wall Time used in SCF iteration is   0.05 seconds
 ** Get Fock matrix number   6
- The Coulomb energy contribution    46.750162474222968     
- The Exchange energy contribution    8.9524999780554069     
- The Fock energy contribution   -37.797662496167568     
+ The Coulomb energy contribution    46.750162474223018     
+ The Exchange energy contribution    8.9524999780554193     
+ The Fock energy contribution   -37.797662496167604     
  0.60000 (xnorm)    0.00102    0.00406   -0.00        1.0507    0.9813         4          5    %%%
  Trust radius based on max norm!
  Large ratio, double trust-radius
@@ -516,7 +524,7 @@ Matrix AO F  has nnz=       105 sparsity:     62.130 %
 Matrix OAO D has nnz=       105 sparsity:     62.130 %
 Matrix OAO F has nnz=       105 sparsity:     62.130 %
 ** Get new density 
- OAO gradnorm   4.4478400237276240E-004
+ OAO gradnorm   4.4478400237963928E-004
  Number of densities in queue:           5
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
 
@@ -536,12 +544,12 @@ Error went down by   81.50%
   Error of red space iteration  7:        0.0000003208 (mu =       0.00, xmax =   0.131448E-03, xnorm =   0.363298E-03, THR =   0.444784E-06)
 Newton equations converged in  7 iterations!
 No. of matmuls in get_density:    91
- >>>  CPU Time used in SCF iteration is   0.05 seconds
+ >>>  CPU Time used in SCF iteration is   0.06 seconds
  >>> wall Time used in SCF iteration is   0.06 seconds
 ** Get Fock matrix number   7
- The Coulomb energy contribution    46.748638813170430     
- The Exchange energy contribution    8.9523309734091274     
- The Fock energy contribution   -37.796307839761297     
+ The Coulomb energy contribution    46.748638813170459     
+ The Exchange energy contribution    8.9523309734091487     
+ The Fock energy contribution   -37.796307839761312     
  0.60000 (xnorm)    0.00013    0.00036   -0.00        1.0121    0.9423         5          6    %%%
  Trust radius based on max norm!
  Large ratio, double trust-radius
@@ -553,7 +561,7 @@ Matrix AO F  has nnz=       105 sparsity:     62.130 %
 Matrix OAO D has nnz=       105 sparsity:     62.130 %
 Matrix OAO F has nnz=       105 sparsity:     62.130 %
 ** Get new density 
- OAO gradnorm   7.0630292032846303E-005
+ OAO gradnorm   7.0630292029367573E-005
  Number of densities in queue:           6
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
 
@@ -575,20 +583,20 @@ Error went down by   90.63%
   Error of red space iteration  8:        0.0000000363 (mu =       0.00, xmax =   0.203516E-04, xnorm =   0.409813E-04, THR =   0.706303E-07)
 Newton equations converged in  8 iterations!
 No. of matmuls in get_density:   100
- >>>  CPU Time used in SCF iteration is   0.06 seconds
- >>> wall Time used in SCF iteration is   0.06 seconds
+ >>>  CPU Time used in SCF iteration is   0.05 seconds
+ >>> wall Time used in SCF iteration is   0.05 seconds
 ** Get Fock matrix number   8
- The Coulomb energy contribution    46.748952325100902     
- The Exchange energy contribution    8.9523699568839046     
- The Fock energy contribution   -37.796582368216995     
+ The Coulomb energy contribution    46.748952325100873     
+ The Exchange energy contribution    8.9523699568839081     
+ The Fock energy contribution   -37.796582368216960     
  0.60000 (xnorm)    0.00002    0.00004   -0.00        0.9961    0.9463         6          7    %%%
  Trust radius based on max norm!
  Large ratio, double trust-radius
  Absolute max step allowed is  0.59999999999999998       , resetting trust radius!
   8    -75.9839744726   -0.00000000260    0.00      0.00000   -0.00    7.38E-06  ###
 SCF converged in      8 iterations
- >>>  CPU Time used in **ITER is   0.44 seconds
- >>> wall Time used in **ITER is   0.44 seconds
+ >>>  CPU Time used in **ITER is   0.41 seconds
+ >>> wall Time used in **ITER is   0.41 seconds
 
 Total no. of matmuls in SCF optimization:        713
 
@@ -628,14 +636,14 @@ Calculation of virtual orbital energies converged in     4 iterations!
                    LINSCF ITERATIONS:
   It.nr.               Energy                 OAO Gradient norm
 ======================================================================
-    1           -75.50754166197349093181      0.112458696035867D+01
-    2           -75.70080388314151775830      0.879568951266920D+00
-    3           -75.97878846746307601734      0.749728822341348D-01
-    4           -75.98351584075656717232      0.214140943169829D-01
-    5           -75.98396476251853925987      0.256220534962475D-02
-    6           -75.98397432500782144871      0.444784002372762D-03
-    7           -75.98397447002336946298      0.706302920328463D-04
-    8           -75.98397447262313164629      0.737611148077752D-05
+    1           -75.50754166197353356438      0.112458696035868D+01
+    2           -75.70080388314161723429      0.879568951266909D+00
+    3           -75.97878846746310443905      0.749728822341331D-01
+    4           -75.98351584075663822659      0.214140943169893D-01
+    5           -75.98396476251862452500      0.256220534962217D-02
+    6           -75.98397432500789250298      0.444784002379639D-03
+    7           -75.98397447002344051725      0.706302920293676D-04
+    8           -75.98397447262317427885      0.737611147872686D-05
 
       SCF converged !!!! 
          >>> Final results from LSDALTON <<<
@@ -658,22 +666,22 @@ Calculation of virtual orbital energies converged in     4 iterations!
   %LOC%  
   %LOC% *******  LOCALIZE     4 VALENCE ORBITALS ******
   %LOC%  
-  %LOC%  1 sigma_2 =  1.68 mu =  0.0E+00 grd =  2.1E+00 it =  1 trust-region =  0.50 step = 0.00
+  %LOC%   1 sigma_2 =  1.68 mu =  0.0E+00 grd =  2.1E+00 it =  1 TR =  0.50 step = 0.00
 Linesearch  :   0 Original function value:            18.7
 Linesearch  :   1 Diff. in function value:            -0.6
 Linesearch  :   2 Diff. in function value:             3.0
 Linesearch done, we choose previous point 
-  %LOC%  2 sigma_2 =  1.68 mu =  0.0E+00 grd =  3.6E-01 it =  2 trust-region =  0.50 step = 0.67
+  %LOC%   2 sigma_2 =  1.68 mu =  0.0E+00 grd =  3.6E-01 it =  2 TR =  0.50 step = 0.67
 Linesearch  :   0 Original function value:            18.1
 Linesearch  :   1 Diff. in function value:            -0.0
 Linesearch  :   2 Diff. in function value:             0.1
 Linesearch done, we choose previous point 
-  %LOC%  3 sigma_2 =  1.68 mu =  0.0E+00 grd =  2.0E-03 it =  2 trust-region =  0.50 step = 0.10
+  %LOC%   3 sigma_2 =  1.68 mu =  0.0E+00 grd =  2.0E-03 it =  2 TR =  0.50 step = 0.10
 Linesearch  :   0 Original function value:            18.1
 Linesearch  :   1 Diff. in function value:            -0.0
 Linesearch  :   2 Diff. in function value:             0.0
 Linesearch done, we choose previous point 
-  %LOC%  4 sigma_2 =  1.68 mu =  0.0E+00 grd =  2.2E-08 it =  2 trust-region =  0.50 step = 0.00
+  %LOC%   4 sigma_2 =  1.68 mu =  0.0E+00 grd =  2.2E-08 it =  2 TR =  0.50 step = 0.00
   %LOC% 
   %LOC%  ********* Orbital localization converged ************
   %LOC%  *                                                   *
@@ -681,37 +689,38 @@ Linesearch done, we choose previous point
   %LOC%  * function is below the threshold, and we exit      *
   %LOC%  * the localization procedure.                       *
   %LOC%  *                                                   *
+  %LOC%  *  Minimal Hessiag diagonal :-45.83
   %LOC%  *****************************************************
   %LOC% 
   %LOC%  
   %LOC% *******  LOCALIZE     8 VIRTUAL ORBITALS ******
   %LOC%  
-  %LOC%  1 sigma_2 =  2.58 mu =  0.0E+00 grd =  2.7E+01 it =  1 trust-region =  0.50 step = 0.00
+  %LOC%   1 sigma_2 =  2.58 mu =  0.0E+00 grd =  2.7E+01 it =  1 TR =  0.50 step = 0.00
 Linesearch  :   0 Original function value:           182.9
 Linesearch  :   1 Diff. in function value:           -40.4
 Linesearch  :   2 Diff. in function value:            24.5
 Linesearch done, we choose previous point 
-  %LOC%  2 sigma_2 =  2.43 mu = -3.2E+02 grd =  1.4E+01 it =  6 trust-region =  0.50 step = 1.00
+  %LOC%   2 sigma_2 =  2.43 mu = -3.2E+02 grd =  1.4E+01 it =  6 TR =  0.50 step = 1.00
 Linesearch  :   0 Original function value:           142.4
 Linesearch  :   1 Diff. in function value:           -15.4
 Linesearch  :   2 Diff. in function value:            24.9
 Linesearch done, we choose previous point 
-  %LOC%  3 sigma_2 =  2.39 mu = -7.6E+01 grd =  3.6E+00 it =  6 trust-region =  0.50 step = 1.00
+  %LOC%   3 sigma_2 =  2.39 mu = -7.6E+01 grd =  3.6E+00 it =  6 TR =  0.50 step = 1.00
 Linesearch  :   0 Original function value:           127.1
 Linesearch  :   1 Diff. in function value:            -3.2
 Linesearch  :   2 Diff. in function value:            14.0
 Linesearch done, we choose previous point 
-  %LOC%  4 sigma_2 =  2.37 mu = -1.6E+01 grd =  7.3E-01 it =  6 trust-region =  0.50 step = 1.00
+  %LOC%   4 sigma_2 =  2.37 mu = -1.6E+01 grd =  7.3E-01 it =  6 TR =  0.50 step = 1.00
 Linesearch  :   0 Original function value:           123.9
 Linesearch  :   1 Diff. in function value:            -0.1
 Linesearch  :   2 Diff. in function value:             0.4
 Linesearch done, we choose previous point 
-  %LOC%  5 sigma_2 =  2.37 mu =  0.0E+00 grd =  1.5E-02 it =  7 trust-region =  0.50 step = 0.15
+  %LOC%   5 sigma_2 =  2.37 mu =  0.0E+00 grd =  1.5E-02 it =  7 TR =  0.50 step = 0.15
 Linesearch  :   0 Original function value:           123.8
 Linesearch  :   1 Diff. in function value:            -0.0
 Linesearch  :   2 Diff. in function value:             0.0
 Linesearch done, we choose previous point 
-  %LOC%  6 sigma_2 =  2.37 mu =  0.0E+00 grd =  1.8E-05 it =  7 trust-region =  0.50 step = 0.00
+  %LOC%   6 sigma_2 =  2.37 mu =  0.0E+00 grd =  1.8E-05 it =  7 TR =  0.50 step = 0.00
   %LOC% 
   %LOC%  ********* Orbital localization converged ************
   %LOC%  *                                                   *
@@ -719,6 +728,7 @@ Linesearch done, we choose previous point
   %LOC%  * function is below the threshold, and we exit      *
   %LOC%  * the localization procedure.                       *
   %LOC%  *                                                   *
+  %LOC%  *  Minimal Hessiag diagonal :-65.27
   %LOC%  *****************************************************
   %LOC% 
 
@@ -738,12 +748,12 @@ Linesearch done, we choose previous point
 
   %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
   %LOC%   Max. sigma_2 and orb.number:    2.37   13
-  %LOC%   Max. sigma_4 and orb.number:    2.73   13
+  %LOC%   Max. sigma_4 and orb.number:    2.73   11
   %LOC%   Min. sigma_2 and orb.number:    1.57   10
-  %LOC%   Min. sigma_4 and orb.number:    1.98   10
+  %LOC%   Min. sigma_4 and orb.number:    1.98   12
 
- >>>  CPU Time used in Orbital Localization is   0.79 seconds
- >>> wall Time used in Orbital Localization is   0.79 seconds
+ >>>  CPU Time used in Orbital Localization is   0.67 seconds
+ >>> wall Time used in Orbital Localization is   0.67 seconds
   %LOC%
   %LOC% Localized orbitals written to lcm_orbitals.u
   %LOC%
@@ -784,12 +794,12 @@ FULL: Distribute matrices        : F
  ###      6         0.1211897572E-03      -0.563792324957E-01
  ###      7         0.4596576187E-04      -0.563793064410E-01
  ###      8         0.1014136758E-04      -0.563793136099E-01
- ###      9         0.3112638716E-05      -0.563793143723E-01
- ###     10         0.5859059604E-06      -0.563793144100E-01
- ###     11         0.2099529370E-06      -0.563793144128E-01
- ###     12         0.1841909363E-07      -0.563793144130E-01
+ ###      9         0.3112638692E-05      -0.563793143723E-01
+ ###     10         0.5859059436E-06      -0.563793144100E-01
+ ###     11         0.2099530346E-06      -0.563793144128E-01
+ ###     12         0.1841913524E-07      -0.563793144131E-01
 F12 Singles equations solved in   12 iterations!
-F12 Singles energy correction:    -0.563793144130E-01
+F12 Singles energy correction:    -0.563793144131E-01
 
 DEC calculation is carried out...
 
@@ -812,7 +822,6 @@ Simple orbital thr.                                 =       0.500E-01
 Expansion step size                                 =               5
 Print level                                         =               0
 Fragment-adapted orbitals                           =           FALSE
-Fit Molecular Orbitals                              =            TRUE
 The Integral Screening threshold                    =             1.0000E-10
  
 DEC orbitals will be generated using  simple Lowdin charge analysis
@@ -889,9 +898,8 @@ Use F12 correction           =            TRUE
  FOP ===============================================
  FOP
  FOP Fragment includes all orbitals and fragment optimization is skipped
- CABS basis test is successful
- >>>  CPU Time used in DEC Atomic Fragment Calculation is   0.04 seconds
- >>> wall Time used in DEC Atomic Fragment Calculation is   0.04 seconds
+ >>>  CPU Time used in DEC Atomic Fragment Calculation is   0.03 seconds
+ >>> wall Time used in DEC Atomic Fragment Calculation is   0.03 seconds
  Preparing job list...
 
 
@@ -929,7 +937,6 @@ Use F12 correction           =            TRUE
 
  *** Calculating single and pair interaction energies ***
 
- CABS basis test is successful
 #SINGLEDIMS# basis,occ,virt       13       5       8
 
 
@@ -942,25 +949,25 @@ Use F12 correction           =            TRUE
  Number of atomic basis functions        =      13
  Number of occupied orbitals AOS/EOS     =       5       5
  Number of virtual  orbitals AOS/EOS     =       8       8
- Maximum alpha batch dimension           =      13
+ Maximum alpha batch dimension           =       3
  Maximum gamma batch dimension           =      13
  Maximum virtual batch dimension         =       8
  Number of OMP threads                   =       1
 
  STEP 1 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.370E-03
- Memory required for tmp array 1 (GB)    = 0.228E-03
- Memory required for tmp array 2 (GB)    = 0.541E-04
- Memory required for tmp array 3 (GB)    = 0.879E-04
+ Tot memory required for tmp arrays (GB) = 0.855E-04
+ Memory required for tmp array 1 (GB)    = 0.527E-04
+ Memory required for tmp array 2 (GB)    = 0.125E-04
+ Memory required for tmp array 3 (GB)    = 0.203E-04
 
  STEP 2 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.592E-04
+ Tot memory required for tmp arrays (GB) = 0.432E-04
  Memory required for tmp array 1 (GB)    = 0.128E-04
  Memory required for tmp array 2 (GB)    = 0.128E-04
  Memory required for tmp array 3 (GB)    = 0.128E-04
- Memory required for tmp array 4 (GB)    = 0.208E-04
+ Memory required for tmp array 4 (GB)    = 0.480E-05
 
  STEP 3 in integral loop
  -----------------------
@@ -970,119 +977,119 @@ Use F12 correction           =            TRUE
 
  Summary
  -----------------------
- Memory required                 (GB)    = 0.370E-03
- Big Array Memory required       (GB)    = 0.387E-03
+ Memory required                 (GB)    = 0.855E-04
+ Big Array Memory required       (GB)    = 0.102E-03
 
  BATCH: Number of Gamma batches   =            1
- BATCH: Number of Alpha batches   =            1
+ BATCH: Number of Alpha batches   =            5
  BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.03 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.03 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.09 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.09 seconds
  >>>  WALL Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in AO to MO transformation   0.00 seconds
  Memory statistics after allocation of Venergy:
-  Allocated memory,     TOTAL                 862.956 kB
+  Allocated memory,     TOTAL                 915.084 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EV1:
-  Allocated memory,     TOTAL                 862.956 kB
+  Allocated memory,     TOTAL                 915.084 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EV2:
-  Allocated memory,     TOTAL                 862.956 kB
+  Allocated memory,     TOTAL                 915.084 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EV3:
-  Allocated memory,     TOTAL                 862.956 kB
+  Allocated memory,     TOTAL                 915.084 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EV4:
-  Allocated memory,     TOTAL                 862.956 kB
+  Allocated memory,     TOTAL                 915.084 kB
   Max allocated memory, TOTAL                          9.517 MB
  ----------------------------------------
   E21 V term                             
  ----------------------------------------
   E21_CC_term:      0.000000000000000    
-  E21_V_term1:     -11.57080456681533    
-  E21_V_term2:      10.54666021559729    
-  E21_V_term3:     0.7513770378647752E-01
-  E21_V_term4:     0.1955281506183961    
-  E21_V_term5:     0.4641422504012121E-02
+  E21_V_term1:     -11.57080456681537    
+  E21_V_term2:      10.54666021559736    
+  E21_V_term3:     0.7513770378645174E-01
+  E21_V_term4:     0.1955281506183285    
+  E21_V_term5:     0.4641422504057510E-02
  ----------------------------------------
   E21_Vsum:     ***************
  Memory statistics after allocation of Fkj:
-  Allocated memory,     TOTAL                 863.116 kB
+  Allocated memory,     TOTAL                 915.244 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after allocation of Fmn:
-  Allocated memory,     TOTAL                 863.316 kB
+  Allocated memory,     TOTAL                 915.444 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after allocation of Fab:
-  Allocated memory,     TOTAL                 863.828 kB
+  Allocated memory,     TOTAL                 915.956 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after allocation of Xenergy:
-  Allocated memory,     TOTAL                 863.860 kB
+  Allocated memory,     TOTAL                 915.988 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EX1:
-  Allocated memory,     TOTAL                 863.860 kB
+  Allocated memory,     TOTAL                 915.988 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EX2:
-  Allocated memory,     TOTAL                 863.860 kB
+  Allocated memory,     TOTAL                 915.988 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EX3:
-  Allocated memory,     TOTAL                 863.860 kB
+  Allocated memory,     TOTAL                 915.988 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EX4:
-  Allocated memory,     TOTAL                 863.860 kB
+  Allocated memory,     TOTAL                 915.988 kB
   Max allocated memory, TOTAL                          9.517 MB
  ----------------------------------------
   E_22 X term                            
  ----------------------------------------
-  E22_X_term1:     11.00533073231530    
-  E22_X_term2:    -10.71134160511900    
-  E22_X_term3:   -0.2030704711445446E-01
-  E22_X_term4:   -0.7064789706457027E-01
+  E22_X_term1:     11.00533073231540    
+  E22_X_term2:    -10.71134160511915    
+  E22_X_term3:   -0.2030704711439396E-01
+  E22_X_term4:   -0.7064789706468470E-01
  ----------------------------------------
-  E22_Xsum:    0.2030341830172766    
+  E22_Xsum:    0.2030341830171729    
  Memory statistics after allocation of Benergy:
-  Allocated memory,     TOTAL                 863.900 kB
+  Allocated memory,     TOTAL                 916.028 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EB1:
-  Allocated memory,     TOTAL                 863.900 kB
+  Allocated memory,     TOTAL                 916.028 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EB2:
-  Allocated memory,     TOTAL                 863.900 kB
+  Allocated memory,     TOTAL                 916.028 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EB3:
-  Allocated memory,     TOTAL                 863.900 kB
+  Allocated memory,     TOTAL                 916.028 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EB4:
-  Allocated memory,     TOTAL                 863.900 kB
+  Allocated memory,     TOTAL                 916.028 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EB5:
-  Allocated memory,     TOTAL                 863.900 kB
+  Allocated memory,     TOTAL                 916.028 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EB6:
-  Allocated memory,     TOTAL                 863.900 kB
+  Allocated memory,     TOTAL                 916.028 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EB7:
-  Allocated memory,     TOTAL                 863.900 kB
+  Allocated memory,     TOTAL                 916.028 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EB8:
-  Allocated memory,     TOTAL                 863.900 kB
+  Allocated memory,     TOTAL                 916.028 kB
   Max allocated memory, TOTAL                          9.517 MB
  Memory statistics after subroutine get_EB9:
-  Allocated memory,     TOTAL                 863.900 kB
+  Allocated memory,     TOTAL                 916.028 kB
   Max allocated memory, TOTAL                          9.517 MB
  ----------------------------------------
   E_22 B term                            
  ----------------------------------------
-  E23_B_term1:    0.5983387192385766    
-  E23_B_term2:    -2.066703874692576    
-  E23_B_term3:    -5.612279188299906    
-  E23_B_term4:    -3.183117204104295    
-  E23_B_term5:     9.476454647531630    
-  E23_B_term6:    0.9283634470445591    
-  E23_B_term7:   -0.6917875476858293E-01
-  E23_B_term8:    0.1385376838673779    
-  E23_B_term9:   -0.1602887226453139E-02
+  E23_B_term1:    0.5983387192385781    
+  E23_B_term2:    -2.066703874692619    
+  E23_B_term3:    -5.612279188300125    
+  E23_B_term4:    -3.183117204106651    
+  E23_B_term5:     9.476454647524228    
+  E23_B_term6:    0.9283634470445661    
+  E23_B_term7:   -0.6917875476868000E-01
+  E23_B_term8:    0.1385376838710813    
+  E23_B_term9:   -0.1602887226485674E-02
  ----------------------------------------
-  E23_B_sum:      0.2088125885903329    
+  E23_B_sum:      0.2088125885838932    
  ----------------------------------------------------------------
                    WANGY DEC-MP2-F12 CALCULATION                 
  ----------------------------------------------------------------
@@ -1105,10 +1112,10 @@ Use F12 correction           =            TRUE
 
 
  Memstats before F12 fragment_energy calculation
-  Allocated memory,     TOTAL                 818.652 kB
+  Allocated memory,     TOTAL                 870.780 kB
   Max allocated memory, TOTAL                          9.517 MB
- >>>  CPU Time used in DEC Atomic and Pair Fragcalc is  16.41 seconds
- >>> wall Time used in DEC Atomic and Pair Fragcalc is  16.52 seconds
+ >>>  CPU Time used in DEC Atomic and Pair Fragcalc is  13.75 seconds
+ >>> wall Time used in DEC Atomic and Pair Fragcalc is  13.77 seconds
 
 
               ===============================================
@@ -1153,9 +1160,6 @@ Use F12 correction           =            TRUE
  Fragment       Energy
      1      -0.3369903027        AF_MP2f12_OCC
 
- **********************************************************
- *                  DEC ENERGY SUMMARY                    *
- **********************************************************
  MP2 CORRECTION TO ENERGY:             -0.1288509657
  F12 CORRECTION TO MP2 ENERGY:         -0.3369903027
  MP2-F12 CORRELATION ENERGY:           -0.4658412684
@@ -1171,17 +1175,19 @@ Use F12 correction           =            TRUE
              *                   DEC ENERGY SUMMARY                   *
              **********************************************************
 
-               E: Hartree-Fock energy :      -75.9839744726
-               E: Correlation energy  :       -0.4658412684
-               E: F12 singles         :       -0.0563793144
-               E: Total MP2-F12 energy:      -76.5061950554
-               E: Estimated DEC err 1 :        0.0000000000
-               E: Estimated DEC err 2 :        0.0006000000
-               E: Estimated DEC err 3 :        0.0000000000
+               E: Hartree-Fock energy        :      -75.9839744726
+               E: Correlation energy         :       -0.5222205828
+               E: F12 singles                :       -0.0563793144
+               E: Total MP2-F12 energy       :      -76.5061950554
+               E: DEC energy + skipped pairs :      -76.5061950554
+
+               E: Estimated DEC err 1        :        0.0000000000
+               E: Estimated DEC err 2        :        0.0006000000
+               E: Estimated DEC err 3        :        0.0000000000
 
 
  >>>  CPU Time used in DEC FINAL is   0.02 seconds
- >>> wall Time used in DEC FINAL is   0.02 seconds
+ >>> wall Time used in DEC FINAL is   0.01 seconds
 
  CC Memory summary
  -----------------
@@ -1189,20 +1195,16 @@ Use F12 correction           =            TRUE
  Memory in use for array4      :   0.000     GB
  Max memory in use for array4  :  0.5120E-04 GB
  ------------------
- Allocated memory for array3   :   0.000     GB
- Memory in use for array3      :   0.000     GB
- Max memory in use for array3  :   0.000     GB
- ------------------
 
 
 ------------------------------------------------------
-Total CPU  time used in DEC          :         18.2915     s
-Total Wall time used in DEC          :         18.4180     s
+Total CPU  time used in DEC          :         14.6928     s
+Total Wall time used in DEC          :         14.7130     s
 ------------------------------------------------------
 
 
-Hostname       : kaspers-mbp-2.st.client.au.dk                     
-Job finished   : Date: 17/08/2015   Time: 14:14:41
+Hostname       : pablo-AU                                          
+Job finished   : Date: 20/10/2015   Time: 11:09:19
 
 
 
@@ -1212,10 +1214,10 @@ Job finished   : Date: 17/08/2015   Time: 14:14:41
 
 
 
- >>>  CPU Time used in *SCF is  22.81 seconds
- >>> wall Time used in *SCF is  22.95 seconds
+ >>>  CPU Time used in *SCF is  18.60 seconds
+ >>> wall Time used in *SCF is  18.63 seconds
 
-Total no. of matmuls used:                      1707
+Total no. of matmuls used:                      1710
 Total no. of Fock/KS matrix evaluations:           9
 *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                   Memory statistics          
@@ -1271,13 +1273,13 @@ Total no. of Fock/KS matrix evaluations:           9
   Max allocated memory, complex(complexk)              0.000 Byte
   Max allocated memory, integer                       83.881 kB
   Max allocated memory, logical                        1.560 kB
-  Max allocated memory, character                      7.616 kB
+  Max allocated memory, character                     11.664 kB
   Max allocated memory, AOBATCH                       55.808 kB
   Max allocated memory, DECORBITAL                     1.664 kB
-  Max allocated memory, DECFRAG                       48.216 kB
-  Max allocated memory, BATCHTOORB                     0.168 kB
+  Max allocated memory, DECFRAG                       53.688 kB
+  Max allocated memory, BATCHTOORB                     0.336 kB
   Max allocated memory, DECAOBATCHINFO                 0.000 Byte
-  Max allocated memory, MYPOINTER                      0.288 kB
+  Max allocated memory, MYPOINTER                      0.576 kB
   Max allocated memory, fragmentAOS                    0.000 Byte
   Max allocated memory, ARRAY2                         0.000 Byte
   Max allocated memory, ARRAY4                         0.000 Byte
@@ -1286,7 +1288,7 @@ Total no. of Fock/KS matrix evaluations:           9
   Max allocated memory, MP2DENS                        0.000 Byte
   Max allocated memory, TRACEBACK                      0.000 Byte
   Max allocated memory, MP2GRAD                        0.000 Byte
-  Max allocated memory, ODBATCH                       29.304 kB
+  Max allocated memory, ODBATCH                       46.640 kB
   Max allocated memory, LSAOTENSOR                    13.680 kB
   Max allocated memory, SLSAOTENSOR                   33.672 kB
   Max allocated memory, GLOBALLSAOTENSOR               0.000 Byte
@@ -1299,7 +1301,7 @@ Total no. of Fock/KS matrix evaluations:           9
   Max allocated memory, integralitem                   4.410 MB
   Max allocated memory, IntWork                      122.184 kB
   Max allocated memory, Overlap                        7.554 MB
-  Max allocated memory, ODitem                        21.312 kB
+  Max allocated memory, ODitem                        33.920 kB
   Max allocated memory, LStensor                      67.633 kB
   Max allocated memory, FMM                            0.000 Byte
   Max allocated memory, XC                             0.000 Byte
@@ -1309,9 +1311,9 @@ Total no. of Fock/KS matrix evaluations:           9
 
   Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
   This is a non MPI calculation so naturally no memory is allocated on slaves!
- >>>  CPU Time used in LSDALTON is  22.96 seconds
- >>> wall Time used in LSDALTON is  23.14 seconds
+ >>>  CPU Time used in LSDALTON is  18.75 seconds
+ >>> wall Time used in LSDALTON is  18.77 seconds
 
 End simulation
-     Date and time (Linux)  : Mon Aug 17 14:14:41 2015
-     Host name              : kaspers-mbp-2.st.client.au.dk           
+     Date and time (Linux)  : Tue Oct 20 11:09:19 2015
+     Host name              : pablo-AU                                

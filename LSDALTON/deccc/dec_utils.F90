@@ -4262,12 +4262,13 @@ end function max_batch_dimension
     !> SOS cont
     logical,intent(in),optional :: doSOS
     logical :: SOS
-    real(realk) :: EF12singles
+    !> Total correlation energy including all corrections (e.g. F12)
+    real(realk) :: Ectmp
 
     if(DECinfo%F12singles) then
-       EF12singles=EF12sing
+       Ectmp = Ecorr + EF12sing
     else
-       EF12singles=0.0_realk
+       Ectmp = Ecorr 
     end if
 
     SOS = .false.
@@ -4300,10 +4301,10 @@ end function max_batch_dimension
 
     ! Print correlation energy only
     ! *****************************
-    call print_energy('Correlation energy',Ecorr,lupri)
+    call print_energy('Correlation energy',Ectmp,lupri)
 
     if(DECinfo%F12 .and. DECinfo%F12singles) then
-       call print_energy('F12 singles',EF12singles,lupri)
+       call print_energy('F12 singles',EF12sing,lupri)
     end if
 
     ! Print total energy with model label
@@ -4311,53 +4312,53 @@ end function max_batch_dimension
     select case(DECinfo%ccmodel)
     case(MODEL_MP2)
        if (DECinfo%F12) then
-          call print_energy('Total MP2-F12 energy', Ehf+Ecorr+EF12singles,lupri)
+          call print_energy('Total MP2-F12 energy', Ehf+Ectmp,lupri)
        else          
-          call print_energy('Total MP2 energy', Ehf+Ecorr,lupri)
+          call print_energy('Total MP2 energy', Ehf+Ectmp,lupri)
        endif
 
     case(MODEL_RIMP2)
        if (DECinfo%F12) then
-          call print_energy('Total RI-MP2-F12 energy', Ehf+Ecorr+EF12singles,lupri)
+          call print_energy('Total RI-MP2-F12 energy', Ehf+Ectmp,lupri)
        else          
-          call print_energy('Total RIMP2 energy', Ehf+Ecorr,lupri)
+          call print_energy('Total RIMP2 energy', Ehf+Ectmp,lupri)
        endif
 
     case(MODEL_LSTHCRIMP2)
-       call print_energy('Total LS-THC-RIMP2 energy', Ehf+Ecorr,lupri)
+       call print_energy('Total LS-THC-RIMP2 energy', Ehf+Ectmp,lupri)
 
     case(MODEL_MP3)
-       call print_energy('Total MP3 energy', Ehf+Ecorr,lupri)
+       call print_energy('Total MP3 energy', Ehf+Ectmp,lupri)
 
     case(MODEL_CC2)
-       call print_energy('Total CC2 energy', Ehf+Ecorr,lupri)
+       call print_energy('Total CC2 energy', Ehf+Ectmp,lupri)
 
     case(MODEL_CCSD)
        if (DECinfo%F12) then
-          call print_energy('Total CCSD-F12 energy', Ehf+Ecorr+EF12singles,lupri)
+          call print_energy('Total CCSD-F12 energy', Ehf+Ectmp,lupri)
        else          
-          call print_energy('Total CCSD energy', Ehf+Ecorr,lupri)
+          call print_energy('Total CCSD energy', Ehf+Ectmp,lupri)
        endif
 
     case(MODEL_CCSDpT)
-       call print_energy('Total CCSD(T) energy', Ehf+Ecorr,lupri)
+       call print_energy('Total CCSD(T) energy', Ehf+Ectmp,lupri)
 
     case(MODEL_SOSEX)
-       call print_energy('Total (HF + SOSEX) energy', Ehf+Ecorr,lupri)
+       call print_energy('Total (HF + SOSEX) energy', Ehf+Ectmp,lupri)
        if (DECinfo%DFTreference) then
-          call print_energy('Total (KS + SOSEX) energy', Edft+Ecorr,lupri)
+          call print_energy('Total (KS + SOSEX) energy', Edft+Ectmp,lupri)
        endif
 
     case(MODEL_RPA)
        if(.not. SOS) then
-          call print_energy('Total (HF + dRPA) energy', Ehf+Ecorr,lupri)
+          call print_energy('Total (HF + dRPA) energy', Ehf+Ectmp,lupri)
           if (DECinfo%DFTreference) then
-             call print_energy('Total (KS + dRPA) energy', Edft+Ecorr,lupri)
+             call print_energy('Total (KS + dRPA) energy', Edft+Ectmp,lupri)
           endif
        else
-          call print_energy('Total (HF + SOSEX) energy', Ehf+Ecorr,lupri)
+          call print_energy('Total (HF + SOSEX) energy', Ehf+Ectmp,lupri)
           if (DECinfo%DFTreference) then
-             call print_energy('Total (KS + SOSEX) energy', Edft+Ecorr,lupri)
+             call print_energy('Total (KS + SOSEX) energy', Edft+Ectmp,lupri)
           endif
        endif
     case default
@@ -4367,7 +4368,7 @@ end function max_batch_dimension
 
     ! skip error print for full calculation (0 by definition)
     if(.not.DECinfo%full_molecular_cc)then  
-       call print_energy("DEC energy + skipped pairs",Ehf+Ecorr+Eskip_est,lupri)
+       call print_energy("DEC energy + skipped pairs",Ehf+Ectmp+Eskip_est,lupri)
        write(lupri,*)
        if(.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart))then
           call print_energy('Estimated DEC err 1',dE_est1,lupri)
@@ -4381,6 +4382,7 @@ end function max_batch_dimension
 
 
   end subroutine print_total_energy_summary_lupri
+
 
   subroutine print_energy(text,energy,lupri)
      implicit none

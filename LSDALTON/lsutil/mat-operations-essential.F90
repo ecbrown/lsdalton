@@ -38,7 +38,7 @@ MODULE matrix_operations
         & mtype_scalapack, mtype_pdmm, matrix_type, &
         & SET_MATRIX_DEFAULT, mat_select_type, mat_finalize, mat_pass_info,&
         & mat_timings, mat_no_of_matmuls, mat_select_tmp_type, &
-        & mat_init, mat_free, allocated_memory,&
+        & mat_init, mat_free, mat_get_nrow, mat_get_ncol, allocated_memory,&
         & stat_deallocated_memory,mat_set_from_full,mat_to_full,mat_print,&
         & mat_trans,mat_chol,mat_dpotrf,mat_dpotrs,mat_dpotri,mat_inv,&
         & mat_clone,mat_assign,mat_mpicopy,mat_copy,mat_mul,mat_add,mat_daxpy,&
@@ -599,6 +599,29 @@ MODULE matrix_operations
       if (info_memory) write(mat_lu,*) 'After mat_free: mem_allocated_global =', mem_allocated_global
 
       END SUBROUTINE mat_free
+
+!> \brief gets the number of rows of a matrix
+!> \author Bin Gao
+!> \date 2015-03-28
+!> \param a type(matrix)
+!> \param nrow number of rows of the matrix
+      SUBROUTINE mat_get_nrow(a,nrow)
+         implicit none
+         TYPE(Matrix), intent(in) :: a
+         integer(kind=INTK), intent(out) :: nrow
+         nrow = a%nrow
+      END SUBROUTINE mat_get_nrow
+
+!> \brief gets the number of columns of a matrix
+!> \author Bin Gao
+!> \date 2015-03-28
+!> \param a type(matrix)
+!> \param ncol number of columns of the matrix
+      SUBROUTINE mat_get_ncol(a,ncol)
+         TYPE(Matrix), intent(in) :: a
+         integer(kind=INTK), intent(out) :: ncol
+         ncol = a%ncol
+      END SUBROUTINE mat_get_ncol
 
 !> \brief Count allocated memory for type(matrix)
 !> \author L. Thogersen

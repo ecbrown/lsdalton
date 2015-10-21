@@ -845,6 +845,10 @@ module dec_typedef_module
      !> Which atoms are phantom atoms (only basis functions)
      Logical, pointer :: PhantomAtom(:) => null()
 
+     !> CABS MO coefficients
+     real(realk),pointer :: CMO_cabs(:,:) => null()
+     !> CABS-RI MO coefficients
+     real(realk),pointer :: CMO_RI(:,:) => null()
 
      !> Occ-Occ Fock matrix in MO basis (change)
      real(realk), pointer :: Fij(:,:) => null()
