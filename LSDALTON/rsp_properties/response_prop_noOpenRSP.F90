@@ -115,15 +115,19 @@ subroutine local_excitation(ls,config,F,D,S,C)
 
    ! Local variables
    type(Matrix)         :: Bgrad(3),DIPLEN(3),GDB(1),Diplen_mo(3)
-   type(Matrix),pointer :: xsol(:)
-   type(Matrix)         :: tempm1
+   type(Matrix),pointer :: xsol(:), trans(:)
+   type(Matrix)         :: tempm1, tempm2
    logical              :: lineq_x
    real(realk),pointer  :: eival(:),ExciMoments(:,:)
-   integer              :: i,j,ifreq,nfreq,ndim,lupri,luerr,nexci,lueigvec
+   integer              :: i,j,k,n,ifreq,nfreq,ndim,lupri,luerr,nexci,lueigvec
    integer              :: ntrial,nrhs,nsol,nomega,nstart
 
-   integer :: p,q,norb,nocc
+   integer :: p,q,norb,nocc,nvir
+
    real(realk) :: thres
+   type(Matrix) :: U, V
+   real(realk), pointer :: optwrk(:), sv(:)
+   integer :: INFO, lwork
 
    if(config%response%RSPSOLVERinput%rsp_mo_precond) then
       call util_save_MOinfo(F,S,config%decomp%nocc) 
@@ -147,6 +151,7 @@ subroutine local_excitation(ls,config,F,D,S,C)
 
    ndim = S%nrow
    nocc =config%decomp%nocc
+   nvir = ndim - nocc
    lineq_x = .FALSE.
 
    call mem_alloc(xsol,nexci)
@@ -183,7 +188,8 @@ subroutine local_excitation(ls,config,F,D,S,C)
       ! X_mo = C^T S X_ao S C
       ! --------------------- 
       call mat_init(tempm1,ndim,ndim)
-      call util_ao_to_mo(S,xsol(i),tempm1,.false.)
+      !call util_ao_to_mo(S,xsol(i),tempm1,.false.)
+      call util_ao_to_mo_pab(S,C,xsol(i),tempm1,.false.)
       call mat_trans(tempm1,xsol(i))
       call mat_free(tempm1)
 
@@ -210,11 +216,19 @@ subroutine local_excitation(ls,config,F,D,S,C)
    call mat_init(DIPLEN(3),ndim,ndim)
    call II_get_integral(LUPRI,LUERR,molcfg%SETTING,DIPLEN,3,'DIPLEN ')
 
+   ! get DIPLEN in MO: Diplen_mo = C^T [D,DIPLEN]_S C
+   call mat_init(tempm1,ndim,ndim)
+   call mat_mul(D,S,'n','n',1.0E0_realk,0.0E0_realk,tempm1)
    DO I = 1,3
-      call mat_init(Diplen_mo(I),ndim,ndim)
-      call util_ao_to_mo(S,DIPLEN(I),Diplen_mo(I),.true.)
+      call mat_init(tempm2,ndim,ndim)
+      call mat_mul(DIPLEN(I),tempm1,'N','N',1.0E0_realk,0.0E0_realk,tempm2)
+      call mat_mul(tempm1,DIPLEN(I),'T','N',-1.0E0_realk,1.0E0_realk,tempm2)
       call mat_free(DIPLEN(I))
+      call mat_init(Diplen_mo(I),ndim,ndim)
+      call util_ao_to_mo_pab(S,C,tempm2,Diplen_mo(I),.true.)
+      call mat_free(tempm2)
    ENDDO
+   call mat_free(tempm1)
 
    call mem_alloc(ExciMoments,nexci,3)
    DO J = 1,3        
@@ -223,14 +237,59 @@ subroutine local_excitation(ls,config,F,D,S,C)
       enddo
       call mat_free(Diplen_mo(J))
    ENDDO
-   do i = 1,nexci
-      call mat_free(xsol(i))
-   enddo
-   call mem_dealloc(xsol)
 
    call print_excit(ExciMoments,eival,config%response%alphainput,nexci,lupri)
    call mem_dealloc(eival)
    call mem_dealloc(ExciMoments)
+
+
+   call mem_alloc(trans,nexci)
+   call mem_alloc(sv,nocc)
+   lwork = 10*(nvir+nocc) ! quite random
+   call mem_alloc(optwrk,lwork)
+   call mat_init(U,nvir,nvir)
+   call mat_init(V,nocc,nocc)
+   do n=1,nexci
+
+      ! Get transition density matrix
+      ! *****************************
+      call mat_init(trans(n),nvir,nocc)
+      do i=1,nocc
+         j = 1 + nocc + (i-1)*ndim
+         k = 1 + (i-1)*nvir
+         trans(n)%elms(k:k+nvir-1) = 2.0E0_realk*xsol(n)%elms(j:j+nvir-1)
+      end do
+      call mat_free(xsol(n))
+      call mat_print(trans(n),1,nvir,1,nocc,lupri)
+
+
+      ! Get TNO by SVD of trans
+      ! ***********************
+      call dgesvd('A','A',nvir,nocc,trans(n)%elms,nvir, &
+         & SV,U%elms,nvir,V%elms,nocc,optwrk,lwork,INFO)
+      if (INFO<0) then
+         print *, "SVD Illlegal value for argument ",-i," for excitation",n
+         call lsquit("ERROR(Local excitation): SVD Illlegal value")
+      else if (INFO>0) then
+         print *, "SVD did not converge for excitation",n
+         call lsquit("ERROR(Local excitation): SVD did not converge")
+      end if
+      print *, "Singular values"
+      do i=1,nocc
+         print *, sv(i)
+      end do
+
+   end do
+   call mem_dealloc(trans)
+   call mem_dealloc(sv)
+   call mem_dealloc(optwrk)
+   call mat_free(U)
+   call mat_free(V)
+   call mem_dealloc(xsol)
+
+
+
+
    call util_free_MOstuff()
 
 end subroutine local_excitation
