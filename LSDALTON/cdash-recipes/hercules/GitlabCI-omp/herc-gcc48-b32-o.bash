@@ -1,5 +1,5 @@
 bname=$(basename "$0")
-bname=${bname/.bash/}
+bname=${bname/.bash/}"_$(branch | grep "*" | cut -d " " -f2)"
 ##########
 export OMP_NUM_THREADS=6
 export CTEST_PROJECT_NAME=LSDALTON
@@ -21,3 +21,4 @@ fi
 cd $bname
 #
 ctest -D Nightly --track GitlabCI -L dec
+exit $?
