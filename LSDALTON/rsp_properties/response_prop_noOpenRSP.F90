@@ -125,9 +125,10 @@ subroutine local_excitation(ls,config,F,D,S,C)
    integer :: p,q,norb,nocc,nvir
 
    real(realk) :: thres, norm
-   type(Matrix) :: U, V
+   type(Matrix) :: Uvir, Vocc, NTO
    real(realk), pointer :: optwrk(:), sv(:)
-   integer :: INFO, lwork
+   integer :: INFO, lwork, lun
+   character(len=30) :: filename
 
    if(config%response%RSPSOLVERinput%rsp_mo_precond) then
       call util_save_MOinfo(F,S,config%decomp%nocc) 
@@ -247,8 +248,9 @@ subroutine local_excitation(ls,config,F,D,S,C)
    call mem_alloc(sv,nocc)
    lwork = 10*(nvir+nocc) ! quite random
    call mem_alloc(optwrk,lwork)
-   call mat_init(U,nvir,nvir)
-   call mat_init(V,nocc,nocc)
+   call mat_init(Uvir,nvir,nvir)
+   call mat_init(Vocc,nocc,nocc)
+   call mat_init(NTO,ndim,ndim)
    do n=1,nexci
 
       ! Get transition density matrix
@@ -271,16 +273,19 @@ subroutine local_excitation(ls,config,F,D,S,C)
       end do
       norm = sqrt(norm)
       trans(n)%elms(:) = trans(n)%elms(:)/norm
-      write(lupri,*)
-      write(lupri,'(x,a,i5)') "Transition density matrix for state no.",n
-      call mat_print(trans(n),1,nvir,1,nocc,lupri)
-      write(lupri,*)
+      !write(lupri,*)
+      !write(lupri,'(x,a,i5)') "Transition density matrix for state no.",n
+      !call mat_print(trans(n),1,nvir,1,nocc,lupri)
+      !write(lupri,*)
+      !print*,'mat_sqnorm(TRANS) =',mat_sqnorm2(trans(n))
 
 
       ! Get NTOs by SVD of trans
       ! ************************
       call dgesvd('A','A',nvir,nocc,trans(n)%elms,nvir, &
-         & SV,U%elms,nvir,V%elms,nocc,optwrk,lwork,INFO)
+         & SV,Uvir%elms,nvir,Vocc%elms,nocc,optwrk,lwork,INFO)
+      !print*,'mat_sqnorm(Uvir) =',mat_sqnorm2(Uvir)
+      !print*,'mat_sqnorm(Vocc) =',mat_sqnorm2(Vocc)
 
       if (INFO<0) then
          print *, "SVD Illlegal value for argument ",-i," for excitation",n
@@ -290,6 +295,13 @@ subroutine local_excitation(ls,config,F,D,S,C)
          call lsquit("ERROR(Local excitation): SVD did not converge")
       end if
 
+      i = 1 + nocc*ndim
+      j = ndim*ndim
+      call dgemm('n','t',ndim,nocc,nocc,1.0E0_realk,C%elms,ndim, &
+         & Vocc%elms,nocc,0.0E0_realk,NTO%elms,ndim)
+      call dgemm('n','n',ndim,nvir,nvir,1.0E0_realk,C%elms(i:j),ndim, &
+         & Uvir%elms,nvir,0.0E0_realk,NTO%elms(i:j),ndim)
+
       write(lupri,'(x,a,i5)') "Singular values for state no.",n
       do i=1,nocc
          if (sv(i) > thres) then
@@ -298,12 +310,32 @@ subroutine local_excitation(ls,config,F,D,S,C)
       end do
       write(lupri,*)
 
+      ! Check orthonormality:
+      !call mat_init(tempm1,ndim,ndim)
+      !call mat_init(tempm2,ndim,ndim)
+      !call mat_mul(NTO,S,'t','n',1E0_realk,0E0_realk,tempm1)
+      !call mat_mul(tempm1,NTO,'n','n',1E0_realk,0E0_realk,tempm2)
+      !!S should now be the identity
+      !call mat_identity(tempm1)
+      !call mat_add(1E0_realk,tempm2,-1E0_realk,tempm1,tempm2)
+      !print*,'mat_sqnorm(NTO^T*S*NTO - I) =',mat_sqnorm2(tempm2)/tempm2%nrow
+      !call mat_free(tempm1)
+      !call mat_free(tempm2)
+
+
+      ! write NTOs to disk
+      lun = -1
+      write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
+      call lsopen(lun,filename,'unknown','unformatted')
+      call mat_write_to_disk(lun,NTO)
+      call lsclose(lun,'KEEP')
+
    end do
    call mem_dealloc(trans)
    call mem_dealloc(sv)
    call mem_dealloc(optwrk)
-   call mat_free(U)
-   call mat_free(V)
+   call mat_free(Uvir)
+   call mat_free(Vocc)
    call mem_dealloc(xsol)
    call util_free_MOstuff()
 
