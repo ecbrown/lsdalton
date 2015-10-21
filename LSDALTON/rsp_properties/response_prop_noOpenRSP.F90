@@ -124,7 +124,7 @@ subroutine local_excitation(ls,config,F,D,S,C)
 
    integer :: p,q,norb,nocc,nvir
 
-   real(realk) :: thres
+   real(realk) :: thres, norm
    type(Matrix) :: U, V
    real(realk), pointer :: optwrk(:), sv(:)
    integer :: INFO, lwork
@@ -260,13 +260,28 @@ subroutine local_excitation(ls,config,F,D,S,C)
          trans(n)%elms(k:k+nvir-1) = 2.0E0_realk*xsol(n)%elms(j:j+nvir-1)
       end do
       call mat_free(xsol(n))
+
+      ! Normalize matrix:
+      ! *****************
+      norm = 0.0E0_realk
+      do i=1,nocc
+         do j=1,nvir
+            norm = norm + trans(n)%elms(j + (i-1)*nvir)*trans(n)%elms(j + (i-1)*nvir)
+         end do
+      end do
+      norm = sqrt(norm)
+      trans(n)%elms(:) = trans(n)%elms(:)/norm
+      write(lupri,*)
+      write(lupri,'(x,a,i5)') "Transition density matrix for state no.",n
       call mat_print(trans(n),1,nvir,1,nocc,lupri)
+      write(lupri,*)
 
 
-      ! Get TNO by SVD of trans
-      ! ***********************
+      ! Get NTOs by SVD of trans
+      ! ************************
       call dgesvd('A','A',nvir,nocc,trans(n)%elms,nvir, &
          & SV,U%elms,nvir,V%elms,nocc,optwrk,lwork,INFO)
+
       if (INFO<0) then
          print *, "SVD Illlegal value for argument ",-i," for excitation",n
          call lsquit("ERROR(Local excitation): SVD Illlegal value")
@@ -274,10 +289,14 @@ subroutine local_excitation(ls,config,F,D,S,C)
          print *, "SVD did not converge for excitation",n
          call lsquit("ERROR(Local excitation): SVD did not converge")
       end if
-      print *, "Singular values"
+
+      write(lupri,'(x,a,i5)') "Singular values for state no.",n
       do i=1,nocc
-         print *, sv(i)
+         if (sv(i) > thres) then
+            write(lupri,'(x,E14.6)') sv(i)
+         end if
       end do
+      write(lupri,*)
 
    end do
    call mem_dealloc(trans)
@@ -286,10 +305,6 @@ subroutine local_excitation(ls,config,F,D,S,C)
    call mat_free(U)
    call mat_free(V)
    call mem_dealloc(xsol)
-
-
-
-
    call util_free_MOstuff()
 
 end subroutine local_excitation
