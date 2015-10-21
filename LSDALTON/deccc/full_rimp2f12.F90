@@ -127,7 +127,6 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    logical :: master,wakeslaves,ABdecompCreateR,ABdecompCreateG,ABdecompCreateF,ABdecompCreateC,ABdecompCreateTvirt
    logical :: FORCEPRINT,use_bg_buf,ABdecompCreateX
    character :: intspec(5)
-   type(matrix) :: CMO_CABS,CMO_RI
    !========================================================
    ! Additional variables
    !========================================================
@@ -141,9 +140,8 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    real(realk),pointer :: Co(:,:)
    real(realk),pointer :: Cv(:,:)
    integer,parameter :: nTerms = 20  
-   logical :: ComputeTerm(nTerms),FullMoleculeCalc
+   logical :: ComputeTerm(nTerms)
    real(realk) :: RestartBuffer(nTerms)
-   type(matrix) :: CMO_std
 #ifdef VAR_MPI
    real(realk) :: lsmpibufferRIMP2(nTerms)
    lsmpibufferRIMP2=0.0E0_realk
@@ -151,7 +149,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    if(MyMolecule%mem_distributed)then
       call lsquit("ERROR(full_canonical_rimp2_f12): does not work with PDM type fullmolecule",-1)
    endif
-   FullMoleculeCalc = .TRUE.
+
    E_21C = 0.0E0_realk
    MP2_energy = mp2f12_energy
    mp2f12_energy = 0.0E0_realk
@@ -206,16 +204,9 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    !           Not frozen core: 0
    offset = noccfull - nocc   
    nocv = nvirt + noccfull
+   ncabsMO = MyMolecule%ncabsMO
+   ncabsAO = MyMolecule%ncabsAO
 
-   IF(master)THEN
-      call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMoleculeCalc)
-      call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,MyMolecule%Co%elm2,&
-           & MyMolecule%Cv%elm2,CMO_std)
-      call build_CABS_MO(ncabsAO,lupri,mylsitem,CMO_std,CMO_cabs,FullMoleculeCalc)
-      call build_RI_MO(ncabsAO,lupri,mylsitem,CMO_std,CMO_RI,FullMoleculeCalc)
-      call mat_free(CMO_std)
-      ncabsMO = CMO_CABS%ncol
-   ENDIF
 
    ! ***********************************************************
    !   Setting up InputSubroutineIntegers 
@@ -279,7 +270,6 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    ! ***********************************************************
    if(DECinfo%F12debug) then
       IF(master)THEN
-         !ncabsAO, ncabsMO not set on slave
          print *, "-------------------------------------------------"
          print *, "     full_rimp2f12.F90                           "
          print *, "-------------------------------------------------"
@@ -340,12 +330,6 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    call lsmpi_matrix_bufcopy(Fcp,master)
    call lsmpi_matrix_bufcopy(Fic,master)
    call lsmpi_matrix_bufcopy(Fcd,master)
-   call lsmpi_matrix_bufcopy(CMO_CABS,master)
-   IF(.NOT.Master)THEN
-      nCabsAO = CMO_CABS%nrow
-      nCabsMO = CMO_CABS%ncol
-   ENDIF
-   call lsmpi_matrix_bufcopy(CMO_RI,master)
    call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 #endif
 
@@ -723,7 +707,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
       intspec(5) = '2' !The f12 Operator
       !Unique: CalphaXcabsAO(NBA,nocc,ncabsAO) 
       call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
-           & FORCEPRINT,wakeslaves,Co,nocc,CMO_RI%elms,ncabsAO,&
+           & FORCEPRINT,wakeslaves,Co,nocc,mymolecule%CMO_RI,ncabsAO,&
            & mynum,numnodesstd,CalphaXcabsAO,NBA,ABdecompX,ABdecompCreateX,intspec,use_bg_buf)
       call ContractOne4CenterF12IntegralsRI_B2B3(nBA,nocc,ncabsAO,CalphaXcabsAO,CalphaX,&
            & hJir%elms,1.0E0_realk,EB2,EB3)
@@ -929,7 +913,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
       intspec(5) = 'G' !The Gaussian geminal operator g
       !Unique: CalphaGcabsMO(NBA,nocc,ncabsMO)
       call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
-           & FORCEPRINT,wakeslaves,Co,nocc,CMO_CABS%elms,ncabsMO,& !Changed to Cfull due to CCSD
+           & FORCEPRINT,wakeslaves,Co,nocc,MyMolecule%CMO_CABS,ncabsMO,& !Changed to Cfull due to CCSD
            & mynum,numnodesstd,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
    ENDIF
 
@@ -1040,7 +1024,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
       intspec(5) = 'C' !The Coulomb Operator
       !Unique: CalphaRcabsMO(NBA,nocc,ncabsMO)
       call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
-           & FORCEPRINT,wakeslaves,Cfull,nocv,CMO_CABS%elms,ncabsMO,& !Changed to Cfull due to CCSDF12 !!!
+           & FORCEPRINT,wakeslaves,Cfull,nocv,MyMolecule%CMO_CABS,ncabsMO,& !Changed to Cfull due to CCSDF12 !!!
            & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
 
       call LSTIMER('START FULLRIMP2 F12:EV3V4',TS2,TE2,DECinfo%output,ForcePrint)
@@ -1349,7 +1333,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
       intspec(5) = 'G' !The f12 Operator   
       !Unique CalphaGcabsAO(NBA,nocc,ncabsAO) 
       call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
-           & FORCEPRINT,wakeslaves,Co,nocc,CMO_RI%elms,ncabsAO,&
+           & FORCEPRINT,wakeslaves,Co,nocc,mymolecule%CMO_RI,ncabsAO,&
            & mynum,numnodesstd,CalphaGcabsAO,NBA,ABdecompG,&
            & ABdecompCreateG,intspec,use_bg_buf)
       ENDIF
@@ -1605,8 +1589,6 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    call mem_dealloc(Fkj)
    
    call mem_dealloc(Cfull)
-   call mat_free(CMO_CABS)
-   call mat_free(CMO_RI)
    call free_F12_mixed_MO_Matrices(HJir,Krr,Frr,Fac,Fpp,Fii,Fmm,Frm,Fcp,Fic,Fcd)
    call LSTIMER('FULLRIMP2 F12:Step3',TS2,TE2,DECinfo%output,ForcePrint)
 
@@ -2088,7 +2070,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
           call mat_init(Fcc,nbasis,nbasis)
           call get_AO_Fock(nbasis,nbasis,Fcc,Dmat,MyLsitem,'RRRRC')
           call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-               & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ii',Fcc,Fii)
+               & MyMolecule,'ii',Fcc,Fii)
           call mat_free(Fcc)
           call mat_init(Ftmp(1),nbasis,nbasis)
           call BuildFtmpRIMP2F12(MyMolecule%Co%elm2,Dmat%ncol,noccfull,&

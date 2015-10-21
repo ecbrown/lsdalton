@@ -178,10 +178,8 @@ contains
     call getPhantomAtoms(mylsitem,molecule%PhantomAtom,molecule%nAtoms)
 
     if(DECinfo%F12) then ! overwrite local orbitals and use CABS orbitals
-       IF( (.not. DECinfo%full_molecular_cc) .or. DECinfo%snoop)THEN
-          !> F12 Fock matrices in MO basis
-          call molecule_mo_f12(molecule,mylsitem,D)
-       ENDIF
+       !> F12 Fock matrices in MO basis
+       call molecule_mo_f12(molecule,mylsitem,D)
     end if
 
     ! Do not store AO Fock matrix if requested
