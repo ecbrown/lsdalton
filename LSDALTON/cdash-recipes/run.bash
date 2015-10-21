@@ -7,28 +7,43 @@
 #
 #
 #INPUT
-#host name first
-host=$1
 #this has to be nightly or continuous, maybe an experimental can be added
-buil=$2
+buil=$1
 #full path to the dir where the repos shall be stored
-tmpd=$3
+if [[ $# > 1 ]]
+then
+   tmpd=$2
+else
+   tmpd=""
+fi
 ##################################
+#host name first
+host=$(hostname)
 
-if [[ $buil != "continuous" && $buil != "nightly" ]]
+if [[ $buil != "continuous" && $buil != "nightly" && $buil != "GitlabCI" ]]
 then
    echo "Only continuous and nightly are supported"
    exit
 fi
 
-if [[ -z $tmpd ]]
+Tmpdirmade="False"
+if [[ $buil != "GitlabCI" ]]
 then
-   echo "Tmdpdir not given"
-   exit
-fi
-if [[ ! -d $tmpd ]]
-then
-   echo "Tmpdir does not exist!!"
+   if [[ -z $tmpd ]]
+   then
+      echo "Tmpdir not given"
+      exit
+   fi
+   if [[ ! -d $tmpd ]]
+   then
+      echo "Tmpdir does not exist!! Mkdir $tmpd"
+      mkdir $tmpd
+      Tmpdirmade="True"
+   fi
+   testext=""
+else
+   testext="-$tmpd"
+   tmpd=::
 fi
 #
 sname=$(basename "$0")
@@ -37,25 +52,30 @@ aname=$(pwd)
 #
 if [[ -z ${pname/"$sname"/} ]]
 then
-   p="$aname"/$host/$buil
+   p="$aname"/$host/$buil$testext
 else
-   p=${pname/"$sname"/}$host/$buil
+   p=${pname/"$sname"/}$host/$buil$testext
 fi
 #check if info for host exists
 if [[ ! -d $p ]]
 then
    echo "Information for host \"$host\" and build \"$buil\" not found"
-   exit
+else
+   for name in $p/*bash
+   do
+      echo $name $tmpd
+      bash $name $tmpd
+      #if nighly remove the repo from the tmp dir  
+      if [[ "$buil" == "nightly" ]]
+      then
+         echo "rm -rf $tmpd/*"$(basename ${name/".bash"/})"*"
+         rm -rf $tmpd/*"$(basename ${name/".bash"/})"*
+      fi
+   done
 fi
-#
-for name in $p/*bash
-do
-   echo $name $tmpd
-   bash $name $tmpd
-   #if nighly remove the repo from the tmp dir  
-   if [[ "$buil" == "nightly" ]]
-   then
-      echo "rm -rf $tmpd/*"$(basename ${name/".bash"/})"*"
-      rm -rf $tmpd/*"$(basename ${name/".bash"/})"*
-   fi
-done
+
+if [[ $Tmpdirmade == "True" ]]
+then
+   echo "Removing Tmpdir: rm -rf $tmpd"
+   rm -rf $tmpd
+fi

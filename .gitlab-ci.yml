@@ -1,0 +1,4 @@
+dec-ci-mpi:
+   script: "bash ./LSDALTON/cdash-recipes/run.bash GitlabCI mpi"
+dec-ci-omp:
+   script: "bash ./LSDALTON/cdash-recipes/run.bash GitlabCI omp"

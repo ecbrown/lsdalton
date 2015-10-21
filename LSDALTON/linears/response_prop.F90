@@ -44,7 +44,7 @@ Contains
 
 
   !> \brief Calculate dipole moment.
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-08
   subroutine Get_dipole_moment(molcfg,F,D,S,doPrint,DipoleMoment)
     implicit none
@@ -100,7 +100,7 @@ Contains
     do i=1,3
        normDipole = normDipole + DipoleMoment(i)**2
     end do
-    normDipole = sqrt(normDipole)         
+    normDipole = sqrt(normDipole)
     au_to_debye=2.54175
     au_to_SI=8.47835
     write(lupri,*)
@@ -121,7 +121,7 @@ Contains
          & au_to_debye*DipoleMoment(2), au_to_SI*DipoleMoment(2)
     write(lupri,'(1X,A,3X,3g18.6)') 'z', DipoleMoment(3), &
          & au_to_debye*DipoleMoment(3), au_to_SI*DipoleMoment(3)
-    
+
     write(lupri,*)
     write(lupri,*)
     write(lupri,*)
@@ -129,7 +129,7 @@ Contains
 
   !> \brief Driver for calculating polarizabilites for frequencies defined in input.
   !> If no frequencies are specified the frequency is set to zero.
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-08
   subroutine ALPHAresponse_driver(molcfg,F,D,S,alphainput)
     implicit none
@@ -145,7 +145,7 @@ Contains
     type(ALPHAinputItem),intent(inout)       :: ALPHAinput
     !> Dimension of response vector
     integer :: response_size
-    !> Vector for collecting response results          
+    !> Vector for collecting response results
     complex(realk), allocatable :: rsp_results_vec(:,:)
     type(RspFunc), allocatable :: MyRspFunc(:)
     complex(realk), allocatable :: alpha(:,:,:), isotropic(:)
@@ -263,16 +263,16 @@ Contains
     ! 4. Print alpha tensor results
     ! '''''''''''''''''''''''''''''
 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
     write(lupri,'(1X,A)') '*************************************************************'
     write(lupri,'(1X,A)') '*          POLARIZABILITY TENSOR RESULTS (in a.u.)          *'
     write(lupri,'(1X,A)') '*************************************************************'
-    write(lupri,*) 
     write(lupri,*)
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
     PrintFrequencyLoop: do i=1,nfreq
 
        if(alphainput%imag_frequencies_in_input) then ! print complex frequency
@@ -285,9 +285,9 @@ Contains
           write(lupri,*) '=================='
        end if
 
-       write(lupri,*) 
+       write(lupri,*)
        if(alphainput%imag_frequencies_in_input) then ! complex frequencies
-          write(lupri,*) 
+          write(lupri,*)
           write(lupri,*) 'Real part of polarizability tensor'
           write(lupri,*) "''''''''''''''''''''''''''''''''''"
        end if
@@ -296,7 +296,7 @@ Contains
        write(lupri,'(1X,A, 3g18.8)') "Ex    ", real(alpha(i,1,:))
        write(lupri,'(1X,A, 3g18.8)') "Ey    ", real(alpha(i,2,:))
        write(lupri,'(1X,A, 3g18.8)') "Ez    ", real(alpha(i,3,:))
-       write(lupri,*) 
+       write(lupri,*)
        if(alphainput%imag_frequencies_in_input) then ! complex frequencies
           write(lupri,'(1X,A,g18.8)') 'Isotropic real polarizability = ', real(isotropic(i))
        else
@@ -305,23 +305,23 @@ Contains
 
 
        if(alphainput%imag_frequencies_in_input) then ! complex frequencies
-          write(lupri,*) 
-          write(lupri,*) 
+          write(lupri,*)
+          write(lupri,*)
           write(lupri,*) 'Imaginary part of polarizability tensor'
           write(lupri,*) "'''''''''''''''''''''''''''''''''''''''"
           write(lupri,*) "                Ex               Ey               Ez"
           write(lupri,'(1X,A, 3g18.8)') "Ex    ", imag(alpha(i,1,:))
           write(lupri,'(1X,A, 3g18.8)') "Ey    ", imag(alpha(i,2,:))
           write(lupri,'(1X,A, 3g18.8)') "Ez    ", imag(alpha(i,3,:))
-          write(lupri,*) 
+          write(lupri,*)
           write(lupri,'(1X,A,g18.8)') 'Isotropic imaginary polarizability = ', imag(isotropic(i))
        end if
 
-       write(lupri,*) 
-       write(lupri,*) 
-       write(lupri,*) 
-       write(lupri,*) 
-       write(lupri,*) 
+       write(lupri,*)
+       write(lupri,*)
+       write(lupri,*)
+       write(lupri,*)
+       write(lupri,*)
 
     end do PrintFrequencyLoop
 
@@ -346,7 +346,7 @@ Contains
 
   !> \brief Driver for calculating 1st hyperpolarizabilites for frequencies defined in input.
   !>  If a given frequency is not specified in the input, it is set to zero.
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-08
   subroutine BETAresponse_driver(molcfg,F,D,S,betainput,DipoleMoment)
     implicit none
@@ -364,7 +364,7 @@ Contains
     real(realk) :: DipoleMoment(3)
     !> Dimension of response vector
     integer :: response_size
-    !> Vector for collecting response results          
+    !> Vector for collecting response results
     complex(realk), allocatable :: rsp_results_vec(:,:)
     type(RspFunc), allocatable :: MyRspFunc(:)
     complex(realk), allocatable :: beta(:,:,:,:)
@@ -431,7 +431,7 @@ Contains
        call initialize_RspFunc(MyRspFunc(i))
     end do
 
-    ! If no frequencies have been defined, only calculate static polarizability 
+    ! If no frequencies have been defined, only calculate static polarizability
     ! (omegaA = omegaB = omegaC = 0).
     SetFrequencies: do i=1,nfreq
 
@@ -461,7 +461,7 @@ Contains
        end if
 
        ! omegaA = -omegaB-omegaC
-       MyRspFunc(i)%freq(1) = - MyRspFunc(i)%freq(2) - MyRspFunc(i)%freq(3) 
+       MyRspFunc(i)%freq(1) = - MyRspFunc(i)%freq(2) - MyRspFunc(i)%freq(3)
 
     end do SetFrequencies
 
@@ -470,7 +470,7 @@ Contains
     if(betainput%imag_bfrequencies_in_input .or. betainput%imag_cfrequencies_in_input) then
        ImagFreq=.true.
     else
-       ImagFreq=.false. 
+       ImagFreq=.false.
     end if
 
 
@@ -580,35 +580,35 @@ Contains
     comp(2) = 'Y'
     comp(3) = 'Z'
 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
     write(lupri,'(1X,A)') '********************************************************************'
     write(lupri,'(1X,A)') '*        FIRST HYPERPOLARIZABILITY TENSOR RESULTS (in a.u.)        *'
     write(lupri,'(1X,A)') '********************************************************************'
-    write(lupri,*) 
+    write(lupri,*)
     write(lupri,*)
 
     ! Only print isotropically averaged betas if dipole is nonzero
     if(.not. DipoleIsZero) then
        write(lupri,*) "The isotropically averaged parallel and perpendicular beta values"
        write(lupri,*)  "are calculated in the following way:"
-       write(lupri,*) 
+       write(lupri,*)
        write(lupri,*) "BetaParallel      = 1/5 * SUM_{i,j} &
             &( beta_{jii} + beta_{iji} + beta_{iij} ) * DipoleUnit(j)"
        write(lupri,*) "BetaPerpendicular = 1/5 * SUM_{i,j} &
             &( 2beta_{jii} - 3beta_{iji} + 2beta_{iij} ) * DipoleUnit(j)"
-       write(lupri,*) 
+       write(lupri,*)
        write(lupri,*) "where DipoleUnit is a unit vector in the direction of the permanent dipole moment,"
        write(lupri,*) "and the i and j summations run independently over x,y,z."
-       write(lupri,*) 
-       write(lupri,*) 
+       write(lupri,*)
+       write(lupri,*)
     end if
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
     PrintFrequencyLoop: do i=1,nfreq
 
-       if(ImagFreq) then  
+       if(ImagFreq) then
           write(lupri,'(1X,A,g12.5,A,g12.5,A)')  'Frequency B = ', &
                & real(MyRspFunc(i)%freq(2)), " + ", imag(MyRspFunc(i)%freq(2)), "i"
           write(lupri,'(1X,A,g12.5,A,g12.5,A)')  'Frequency C = ', &
@@ -642,14 +642,14 @@ Contains
 
        ! Only print isotropically averaged betas if dipole is nonzero
        if(.not. DipoleIsZero) then
-          write(lupri,*) 
+          write(lupri,*)
           write(lupri,'(a,g18.8)') 'BetaParallel      =', real(BetaPara(i))
           write(lupri,'(a,g18.8)') 'BetaPerpendicular =', real(BetaPerp(i))
        end if
 
        if(ImagFreq) then
-          write(lupri,*) 
-          write(lupri,*) 
+          write(lupri,*)
+          write(lupri,*)
           write(lupri,*) 'Components         Imag part'
           write(lupri,*) "'''''''''''''''''''''''''''''"
 
@@ -663,7 +663,7 @@ Contains
 
           ! Only print isotropically averaged betas if dipole is nonzero
           if(.not. DipoleIsZero) then
-             write(lupri,*) 
+             write(lupri,*)
              write(lupri,'(a,g18.8)') 'BetaParallel      =', imag(BetaPara(i))
              write(lupri,'(a,g18.8)') 'BetaPerpendicular =', imag(BetaPerp(i))
           end if
@@ -671,11 +671,11 @@ Contains
 
 
 
-       write(lupri,*) 
-       write(lupri,*) 
-       write(lupri,*) 
-       write(lupri,*) 
-       write(lupri,*) 
+       write(lupri,*)
+       write(lupri,*)
+       write(lupri,*)
+       write(lupri,*)
+       write(lupri,*)
 
     end do PrintFrequencyLoop
 
@@ -697,7 +697,7 @@ Contains
 
   !> \brief Get parallel and perpendicular averaged 1st hyperpolarizabilities.
   !> (See definition on http://folk.uio.no/michalj/node21.html or inside code).
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-08
   subroutine Get_averaged_betas(BetaPara,BetaPerp,beta,DipoleUnit)
     implicit none
@@ -748,7 +748,7 @@ Contains
 
   !> \brief Driver for calculating 2nd hyperpolarizabilites for frequencies defined in input.
   !>  If a given frequency is not specified in the input, it is set to zero.
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-08
   subroutine GAMMAresponse_driver(molcfg,F,D,S,gammainput)
     implicit none
@@ -764,7 +764,7 @@ Contains
     type(GAMMAinputItem),intent(inout)   :: GAMMAinput
     !> Dimension of response vector
     integer :: response_size
-    !> Vector for collecting response results          
+    !> Vector for collecting response results
     complex(realk), allocatable :: rsp_results_vec(:,:)
     type(RspFunc), allocatable :: MyRspFunc(:)
     complex(realk), allocatable :: gamma(:,:,:,:,:)
@@ -855,7 +855,7 @@ Contains
        call initialize_RspFunc(MyRspFunc(i))
     end do
 
-    ! If no frequencies have been defined, only calculate static polarizability 
+    ! If no frequencies have been defined, only calculate static polarizability
     ! (omegaA = omegaB = omegaC = omegaD = 0).
     SetFrequencies: do i=1,nfreq
 
@@ -899,7 +899,7 @@ Contains
 
        ! omegaA = -omegaB -omegaC -omegaD
        MyRspFunc(i)%freq(1) = - MyRspFunc(i)%freq(2) &
-            & - MyRspFunc(i)%freq(3) - MyRspFunc(i)%freq(4) 
+            & - MyRspFunc(i)%freq(3) - MyRspFunc(i)%freq(4)
 
     end do SetFrequencies
 
@@ -910,7 +910,7 @@ Contains
          &  gammainput%imag_dfrequencies_in_input) then
        ImagFreq=.true.
     else
-       ImagFreq=.false. 
+       ImagFreq=.false.
     end if
 
 
@@ -962,14 +962,14 @@ Contains
 
        ! Gamma equals MINUS the cubic response function, and the cubic response
        ! function results are arranged in the vector rsp_results_vec as follows:
-       !> (1,1,1,1) (1,1,1,2) (1,1,1,3) (1,1,2,1) (1,1,2,2) (1,1,2,3) (1,1,3,1) (1,1,3,2) (1,1,3,3)    
-       !> (1,2,1,1) (1,2,1,2) (1,2,1,3) (1,2,2,1) (1,2,2,2) (1,2,2,3) (1,2,3,1) (1,2,3,2) (1,2,3,3)    
-       !> (1,3,1,1) (1,3,1,2) (1,3,1,3) (1,3,2,1) (1,3,2,2) (1,3,2,3) (1,3,3,1) (1,3,3,2) (1,3,3,3)    
-       !> (2,1,1,1) (2,1,1,2) (2,1,1,3) (2,1,2,1) (2,1,2,2) (2,1,2,3) (2,1,3,1) (2,1,3,2) (2,1,3,3)    
-       !> (2,2,1,1) (2,2,1,2) (2,2,1,3) (2,2,2,1) (2,2,2,2) (2,2,2,3) (2,2,3,1) (2,2,3,2) (2,2,3,3)    
-       !> (2,3,1,1) (2,3,1,2) (2,3,1,3) (2,3,2,1) (2,3,2,2) (2,3,2,3) (2,3,3,1) (2,3,3,2) (2,3,3,3)    
-       !> (3,1,1,1) (3,1,1,2) (3,1,1,3) (3,1,2,1) (3,1,2,2) (3,1,2,3) (3,1,3,1) (3,1,3,2) (3,1,3,3)    
-       !> (3,2,1,1) (3,2,1,2) (3,2,1,3) (3,2,2,1) (3,2,2,2) (3,2,2,3) (3,2,3,1) (3,2,3,2) (3,2,3,3)    
+       !> (1,1,1,1) (1,1,1,2) (1,1,1,3) (1,1,2,1) (1,1,2,2) (1,1,2,3) (1,1,3,1) (1,1,3,2) (1,1,3,3)
+       !> (1,2,1,1) (1,2,1,2) (1,2,1,3) (1,2,2,1) (1,2,2,2) (1,2,2,3) (1,2,3,1) (1,2,3,2) (1,2,3,3)
+       !> (1,3,1,1) (1,3,1,2) (1,3,1,3) (1,3,2,1) (1,3,2,2) (1,3,2,3) (1,3,3,1) (1,3,3,2) (1,3,3,3)
+       !> (2,1,1,1) (2,1,1,2) (2,1,1,3) (2,1,2,1) (2,1,2,2) (2,1,2,3) (2,1,3,1) (2,1,3,2) (2,1,3,3)
+       !> (2,2,1,1) (2,2,1,2) (2,2,1,3) (2,2,2,1) (2,2,2,2) (2,2,2,3) (2,2,3,1) (2,2,3,2) (2,2,3,3)
+       !> (2,3,1,1) (2,3,1,2) (2,3,1,3) (2,3,2,1) (2,3,2,2) (2,3,2,3) (2,3,3,1) (2,3,3,2) (2,3,3,3)
+       !> (3,1,1,1) (3,1,1,2) (3,1,1,3) (3,1,2,1) (3,1,2,2) (3,1,2,3) (3,1,3,1) (3,1,3,2) (3,1,3,3)
+       !> (3,2,1,1) (3,2,1,2) (3,2,1,3) (3,2,2,1) (3,2,2,2) (3,2,2,3) (3,2,3,1) (3,2,3,2) (3,2,3,3)
        !> (3,3,1,1) (3,3,1,2) (3,3,1,3) (3,3,2,1) (3,3,2,2) (3,3,2,3) (3,3,3,1) (3,3,3,2) (3,3,3,3)
 
        ! Thus, for each frequency (i) gamma may be calculated in the following way:
@@ -1008,27 +1008,27 @@ Contains
     comp(3) = 'Z'
 
 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
     write(lupri,'(1X,A)') '*********************************************************************'
     write(lupri,'(1X,A)') '*        SECOND HYPERPOLARIZABILITY TENSOR RESULTS (in a.u.)        *'
     write(lupri,'(1X,A)') '*********************************************************************'
-    write(lupri,*) 
+    write(lupri,*)
     write(lupri,*)
     write(lupri,*) "The isotropically averaged parallel and perpendicular gamma values"
     write(lupri,*)  "are calculated in the following way:"
-    write(lupri,*) 
+    write(lupri,*)
     write(lupri,*) "GammaParallel      = 1/15 * SUM_{i,j} &
          &( gamma_{jiij} + gamma_{jiji} + gamma_{jjii} )"
     write(lupri,*) "GammaPerpendicular = 1/15 * SUM_{i,j} &
          &( 2*gamma_{jiij} - gamma_{jjii} )"
-    write(lupri,*) 
+    write(lupri,*)
     write(lupri,*) "where the i and j summations run independently over x,y,z."
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
     PrintFrequencyLoop: do i=1,nfreq
 
        if(ImagFreq) then
@@ -1050,7 +1050,7 @@ Contains
        end if
 
 
-       write(lupri,*) 
+       write(lupri,*)
        if(ImagFreq) then
           write(lupri,*) "Components         Real part"
           write(lupri,*) "''''''''''''''''''''''''''''"
@@ -1070,13 +1070,13 @@ Contains
           end do k_loopREAL
        end do j_loopREAL
 
-       write(lupri,*) 
+       write(lupri,*)
        write(lupri,'(a,g18.8)') 'GammaParallel      =', real(GammaPara(i))
        write(lupri,'(a,g18.8)') 'GammaPerpendicular =', real(GammaPerp(i))
 
        if(ImagFreq) then
-          write(lupri,*) 
-          write(lupri,*) 
+          write(lupri,*)
+          write(lupri,*)
           write(lupri,*) 'Components         Imag part'
           write(lupri,*) "'''''''''''''''''''''''''''"
 
@@ -1091,17 +1091,17 @@ Contains
              end do k_loopIMAG
           end do j_loopIMAG
 
-          write(lupri,*) 
+          write(lupri,*)
           write(lupri,'(a,g18.8)') 'GammaParallel      =', imag(GammaPara(i))
           write(lupri,'(a,g18.8)') 'GammaPerpendicular =', imag(GammaPerp(i))
 
        end if
 
-       write(lupri,*) 
-       write(lupri,*) 
-       write(lupri,*) 
-       write(lupri,*) 
-       write(lupri,*) 
+       write(lupri,*)
+       write(lupri,*)
+       write(lupri,*)
+       write(lupri,*)
+       write(lupri,*)
 
     end do PrintFrequencyLoop
 
@@ -1126,7 +1126,7 @@ Contains
 
   !> \brief Get parallel and perpendicular averaged 2nd hyperpolarizabilities.
   !> (See definition on http://folk.uio.no/michalj/node21.html or inside code).
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-08
   subroutine Get_averaged_gammas(GammaPara,GammaPerp,gamma)
     implicit none
@@ -1155,7 +1155,7 @@ Contains
 
 
     ! Gamma perpendicular:
-    ! GammaPerp = 1/15 * SUM_{i,j} ( 2*gamma_{jiij} - gamma_{jjii}) 
+    ! GammaPerp = 1/15 * SUM_{i,j} ( 2*gamma_{jiij} - gamma_{jjii})
     ! where the i and j summations run independently over x,y,z components.
     GammaPerp=(0E0_realk,0E0_realk)
     do i=1,3
@@ -1175,7 +1175,7 @@ Contains
   !> \brief Driver for calculating transition density matrices and storing them
   !> in rsp_eq_sol(i)%D in rsp_equations.f90 for the number of excited states
   !> defined by cfg_rsp_nexcit in decomp.
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-08
   subroutine calculate_and_store_transition_density_matrices(molcfg,F,D,S)
     implicit none
@@ -1203,7 +1203,7 @@ Contains
     !
     ! Dx(i) = D*S*X(i) - X(i)*S*D
     !
-    ! for (i=1,nexci), where X(i) is a solution to eigenvalue problem                              
+    ! for (i=1,nexci), where X(i) is a solution to eigenvalue problem
     !
     ! E2*X(i) = ExEnergy(i)*S2*X(i)
     !
@@ -1213,7 +1213,7 @@ Contains
     ! stored in rsp_eq_sol(i)%fld(1)%freq as complex frequencies
     ! where the imaginary component is zero
     ! When this has been done the subroutines in response_driver.f90 automatically
-    ! reads the transition density matrices from rsp_eq_sol(i)%D when needed. 
+    ! reads the transition density matrices from rsp_eq_sol(i)%D when needed.
     ! (See subroutine transition_moment_density_matrix in response_driver.f90 for more details)
     call transition_moment_density_matrix(molcfg,F,D,S,nexci)
 
@@ -1261,7 +1261,7 @@ Contains
   end subroutine Get_excitation_energies
 
   !> \brief Driver for calculating one-photon absorption transition momemnts.
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-08
   subroutine OPAresponse_driver(molcfg,F,D,S)
     implicit none
@@ -1274,10 +1274,10 @@ Contains
     !> Unperturbed overlap matrix
     type(matrix), intent(in)          :: S
     integer :: nexci
-    !> Vector for collecting response results          
+    !> Vector for collecting response results
     complex(realk), allocatable :: rsp_results_vec(:,:)
     real(realk), allocatable :: OscillatorStrength(:), ExEnergies(:), trans_moments(:,:)
-    type(RspFunc), allocatable :: MyRspFunc(:) 
+    type(RspFunc), allocatable :: MyRspFunc(:)
     integer :: i,j, nELcomponents
     integer, pointer :: lupri
 
@@ -1345,7 +1345,7 @@ Contains
        ! Note: The excitation energy is the frequency for the SECOND operator (EXCI)
        MyRspFunc(i)%freq(2) = rsp_eq_sol(i)%fld(1)%freq
        ! Frequncy 1 = -Frequency 2
-       MyRspFunc(i)%freq(1) = - MyRspFunc(i)%freq(2) 
+       MyRspFunc(i)%freq(1) = - MyRspFunc(i)%freq(2)
        ! For later convience we also have a vector of REAL excitation energies
        ExEnergies(i) = real(MyRspFunc(i)%freq(2))
 
@@ -1404,7 +1404,7 @@ Contains
 
 
   !> \brief Routine for printing one-photon absorption results.
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-08
   subroutine print_OPA_results(lupri,nexci,ExEnergies, trans_moments, OscillatorStrength)
     implicit none
@@ -1420,10 +1420,10 @@ Contains
     real(realk), intent(in) :: Oscillatorstrength(nexci)
     integer :: i
 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
     write(lupri,'(2X,A)') '********************************************************&
          &**********************'
     write(lupri,'(2X,A)') '*                   ONE-PHOTON ABSORPTION RESULTS (in a.u.)&
@@ -1431,8 +1431,8 @@ Contains
     write(lupri,'(2X,A)') '********************************************************&
          &**********************'
     write(lupri,*)
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
     write(lupri,*) '     Excitation              Transition Dipole Moments      &
          &         Oscillator'
     write(lupri,*) '      Energies            x               y               z  &
@@ -1446,10 +1446,11 @@ Contains
 
     end do PrintExcitationLoop
 
-    write(lupri,*) 
     write(lupri,*)
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,'(1X,A)') ' End of excitation energy calculation'
 
 
   end subroutine print_OPA_results
@@ -1461,7 +1462,7 @@ Contains
   !> \brief Driver for calculating two-photon absorption transition moments.
   !> TPA is determined from a residue of the quadratic response function.
   !> See e.g. JCP 82, 3235 (1985), Eqs. (3.18-3.20).
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-08
   subroutine TPAresponse_driver(molcfg,F,D,S,TPAinput)
     implicit none
@@ -1478,11 +1479,11 @@ Contains
     integer :: nexci, state, size_rsp
     logical :: AllStates
     logical, allocatable :: doState(:)
-    !> Vector for collecting response results          
+    !> Vector for collecting response results
     complex(realk), allocatable :: rsp_results_vec(:,:)
     real(realk), allocatable :: ExEnergies(:), TPA_trans_moments(:,:,:), &
          & tpa_lin(:), tpa_circ(:)
-    type(RspFunc), allocatable :: MyRspFunc(:) 
+    type(RspFunc), allocatable :: MyRspFunc(:)
     integer :: i,j,k,l, counter, nELcomponents
     character(len=1) :: comp(3)
     integer, pointer :: lupri
@@ -1501,7 +1502,7 @@ Contains
     nexci = molcfg%decomp%cfg_rsp_nexcit
     if(TPAinput%specific_states_in_input) then
        AllStates = .false.  ! only calculate TPA for specific states
-    else 
+    else
        AllStates = .true.   ! calculate TPA for ALL excited states from 1 to nexci
     end if
 
@@ -1676,10 +1677,10 @@ Contains
     ! 5. Print TPA transition moments and excitation energies
     ! '''''''''''''''''''''''''''''''''''''''''''''''''''''''
 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
     write(lupri,'(2X,A)') '*************************************************************&
          &**********************'
     write(lupri,'(2X,A)') '*                     TWO-PHOTON ABSORPTION RESULTS (in a.u.)&
@@ -1687,23 +1688,23 @@ Contains
     write(lupri,'(2X,A)') '*************************************************************&
          &**********************'
     write(lupri,*)
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
 
     write(lupri,*) 'Isotropically averaged TPA'
     write(lupri,*) '**************************'
-    write(lupri,*) 
+    write(lupri,*)
     write(lupri,*) 'tpa_averaged =  1/30 [ F*tpaF + G*tpaG + H*tpaH ]'
     write(lupri,*) "tpaF = sum_{j,k=x,y,z} S(j,j)*S(k,k)"
     write(lupri,*) "tpaG = sum_{j,k=x,y,z} S(j,k)*S(j,k)"
     write(lupri,*) "tpaH = sum_{j,k=x,y,z} S(j,k)*S(k,j)"
 
-    write(lupri,*) 
+    write(lupri,*)
     write(lupri,*) "Linearly polarized light  :  F=G=H=2"
     write(lupri,*) "Circularly polarized light:  F=-2; G=H=3"
 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
     write(lupri,*) ' State No.   Exc. Energy        Linear pol.       Circ. pol. '
     write(lupri,*) '============================================================='
 
@@ -1723,10 +1724,10 @@ Contains
 
     end do PrintAveragedTPA
 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
 
 
 
@@ -1743,10 +1744,10 @@ Contains
           write(lupri,'(1X,A, 3g18.8)') "Ex    ", TPA_trans_moments(j,1,1:3)
           write(lupri,'(1X,A, 3g18.8)') "Ey    ", TPA_trans_moments(j,2,1:3)
           write(lupri,'(1X,A, 3g18.8)') "Ez    ", TPA_trans_moments(j,3,1:3)
-          write(lupri,*) 
-          write(lupri,*) 
-          write(lupri,*) 
-          write(lupri,*) 
+          write(lupri,*)
+          write(lupri,*)
+          write(lupri,*)
+          write(lupri,*)
 
        end if StateWasCalculated2
 
@@ -1769,12 +1770,12 @@ Contains
 
 
 
-  !> \brief Driver for calculating isotropically averaged 
+  !> \brief Driver for calculating isotropically averaged
   !> two-photon absorption cross sections for linearly
   !> and circularly polarized laser light from
   !> TPA transition moment components,
   !> see e.g. Journal of Chemical Physics, 53, 29 (1970).
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-08
   subroutine Get_averaged_tpa(tpa,tpa_lin,tpa_circ)
     implicit none
@@ -1796,10 +1797,10 @@ Contains
     ! tpaG = sum_{j,k} tpa(j,k)*tpa(j,k)
     ! tpaH = sum_{j,k} tpa(j,k)*tpa(k,j)
     !
-    ! where j and k runs independently over the X,Y,Z components, 
+    ! where j and k runs independently over the X,Y,Z components,
     ! and where F and G are numbers which depend on the polarization of the photons,
     ! see Journal of Chemical Physics, 53, 29 (1970).
-    ! 
+    !
     tpa_lin=0E0_realk
     tpa_circ=0E0_realk
 
@@ -1856,7 +1857,7 @@ Contains
   !> Therefore we do not use the general response driver, but instead calls the solver
   !> explicitly inside the DTPAresponse_driver.
   !> More details are given inside the subroutine and in JCP, 214104 (2011).
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-09
   subroutine DTPAresponse_driver(molcfg,F,D,S,dtpainput)
     ! The damped TPA function for the (a,b,c,d)th
@@ -1918,9 +1919,9 @@ Contains
     lupri => molcfg%lupri
     decomp => molcfg%decomp
 
-    write(lupri,*) 
+    write(lupri,*)
     write(lupri,*) 'Starting damped TPA calculation...'
-    write(lupri,*) 
+    write(lupri,*)
 
     ! Sanity check: Meaningful number of frequencies
     if(dtpainput%nfreq < 1) then
@@ -1969,7 +1970,7 @@ Contains
     ! Initializing complex solver
     if (molcfg%solver%rsp_cmplxnew .or. molcfg%solver%rsp_cpp) then
        call rsp_sym_complex_init(1, 1, 1, 1, 1)
-    else 
+    else
        call rsp_complex_init(1, 1, 1, 1, 1)
     endif
     ! Initialize solution matrices
@@ -1988,8 +1989,8 @@ Contains
 
     ! Also note: The indices of tpa are as follows:
     ! First index: Frequency index
-    ! Second index: Index for the first two TPA components according to (*) 
-    ! Third index: Index for the last two TPA components according to (*) 
+    ! Second index: Index for the first two TPA components according to (*)
+    ! Third index: Index for the last two TPA components according to (*)
     tpa(:,:,:) = 0E0_realk
 
 
@@ -2021,7 +2022,7 @@ Contains
        ! XXXX,  YYYY,  ZZZZ,  XXYY,  YYXX,  XXZZ,  ZZXX,  YYZZ,  ZZYY,  XYXY,  XZXZ,  YZYZ
        ! (1 1)  (2 2)  (3 3)  (1 2)  (2 1)  (1 3)  (3 1)  (2 3)  (3 2)  (4 4)  (5 5)  (6 6)
        !
-       ! where the corresponding indices according to (*) are given below. 
+       ! where the corresponding indices according to (*) are given below.
        ! The remaining components, e.g. XXYZ (1 6), are not calculated.
        ! Note the symmetry of the tpa tensor for the following permuations:
        ! tpa(J,K,L,M) = tpa(K,J,M,L)
@@ -2138,9 +2139,9 @@ Contains
 
 
 
-  !> \brief Build 6 (XX,XY,XZ,YY,YZ,ZZ) complex second order RHS matrices required for damped TPA calculation. 
+  !> \brief Build 6 (XX,XY,XZ,YY,YZ,ZZ) complex second order RHS matrices required for damped TPA calculation.
   !> More details are given inside the subroutine build_2nd_order_RHS_for_DTPA.
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-09
   subroutine build_2nd_order_RHS_for_DTPA(molcfg,F,D,S,RHS,D1,freq,lupri)
 
@@ -2191,10 +2192,10 @@ Contains
     complex(realk)                         :: freq_complex
 
 
-    ! Real part of complex frequency is input frequency 
+    ! Real part of complex frequency is input frequency
     ! Note: Here the frequency has only a real part.
     ! Inside the solver i*gamma is added to the frequency to make it real
-    freq_complex = freq*(1E0_realk,0E0_realk) 
+    freq_complex = freq*(1E0_realk,0E0_realk)
 
     ! Calculate perturbed first order density matrix D1 and Fock matrix F1.
     call pert_dens(molcfg, S, (/'EL'/), (/3/), (/D/), (/F/), D1, F1, &
@@ -2205,11 +2206,11 @@ Contains
     SD = S*D
 
     do comp=1,6
-       ! Get first-order indices (J,K) corresponding to 
+       ! Get first-order indices (J,K) corresponding to
        ! second order index "comp" according to the ordering:
-       ! 1: XX,   2: YY,   3: ZZ,   4: XY,   5: XZ,   6: YZ   
+       ! 1: XX,   2: YY,   3: ZZ,   4: XY,   5: XZ,   6: YZ
        ! E.g. for comp=5 we get J=1 and K=3
-       call determine_J_and_K(J,K,comp,lupri) 
+       call determine_J_and_K(J,K,comp,lupri)
        call calculate_component_of_RHS_for_DTPA(molcfg, D1(J), D1(K), F1(J), F1(K), &
             & J, K, RHS(comp),D, S, DS, SD)
     enddo
@@ -2220,7 +2221,7 @@ Contains
        F1(J)=0
     enddo
 
-    DS=0  
+    DS=0
     SD=0
 
   end subroutine build_2nd_order_RHS_for_DTPA
@@ -2229,10 +2230,10 @@ Contains
 
   !> \brief Get first-order indices (J,K) corresponding to second order index "comp" according to the ordering:
   !> <br>
-  !> 1: XX,   2: YY,   3: ZZ,   4: XY,   5: XZ,   6: YZ   
+  !> 1: XX,   2: YY,   3: ZZ,   4: XY,   5: XZ,   6: YZ
   !> <br>
   !> E.g. for comp=5 we get J=1 and K=3
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-09
   subroutine determine_J_and_K(J,K,comp,lupri)
 
@@ -2268,10 +2269,10 @@ Contains
 
 
 
-  !> \brief Calculates a particular component of the second order RHS matrix 
+  !> \brief Calculates a particular component of the second order RHS matrix
   !> required for damped TPA as described
   !> in subroutine build_2nd_order_RHS_for_DTPA.
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-09
   subroutine calculate_component_of_RHS_for_DTPA(molcfg, Dj, Dk, Fj, Fk, J, K, &
        & RHS,D,S,DS,SD)
@@ -2305,11 +2306,11 @@ Contains
     type(matrix)                  :: FPcd(1,1), DPcd
 
 
-    ! Calculate the second order "particular" density matrix, 
+    ! Calculate the second order "particular" density matrix,
     ! where the second order response parameters are omitted.
     ! It corresponds to a projected form of the differentiated idempotency relation,
     ! see "Journal of Chemical Physics, 129, 214108 (2008)".
-    if (J == K) then 
+    if (J == K) then
        DPcd = -2E0_realk*Dj*S*Dj
     else
        DPcd = -Dj*S*Dk - Dk*S*Dj
@@ -2343,9 +2344,9 @@ Contains
   !> \brief Calculate one-photon absorption with perturbed density matrix as input.
   !> Only used in damped TPA routine to supplement the damped TPA spectrum
   !> by a damped one-photon absorption spectrum at "no" extra cost.
-  !> (We need to have special treatment instead of just calling the linear response driver 
+  !> (We need to have special treatment instead of just calling the linear response driver
   !> to avoid calculating the first-order density matrices twice.)
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-09
   subroutine calculate_one_photon_absorption(molcfg,D,D1,one_photon)
 
@@ -2361,7 +2362,7 @@ Contains
     complex(realk)             :: linear_response_func(1)
     integer                    :: J
 
-    ! One-photon absorption = - Im<< mu_a ; mu_b >> 
+    ! One-photon absorption = - Im<< mu_a ; mu_b >>
     ! (See "Journal of Chemical Physics, 131, 044112 (2009)")
 
     one_photon(:) = 0E0_realk
@@ -2379,11 +2380,11 @@ Contains
 
   !> \brief Print two-photon absorption spectra AND one-photon absorption spectra.
   !> The isotropical averaging of TPA and OPA components is also carried out here.
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-09
   subroutine print_dtpa(lupri,nfreq,freqs,tpa,one_photon)
-    ! 
-    ! If the isotropically averaged spectra are requested the individual components are also printed. 
+    !
+    ! If the isotropically averaged spectra are requested the individual components are also printed.
     implicit none
     !> File unit for LSDALTON.OUT
     integer, intent(in)        :: lupri
@@ -2392,7 +2393,7 @@ Contains
     !> One-photon frequencies
     real(realk), intent(in)    :: freqs(nfreq)
     !> Damped TPA strength components using labelling described inside subroutine
-    real(realk),intent(in)     :: tpa(nfreq,6,6) 
+    real(realk),intent(in)     :: tpa(nfreq,6,6)
     !> Damped OPA strength components
     real(realk),intent(in)     :: one_photon(nfreq,3)
     integer                    :: J,K
@@ -2402,7 +2403,7 @@ Contains
 
 
     ! Labels according to the ordering:
-    ! 1: XX,   2: YY,   3: ZZ,   4: XY=YX,   5: XZ=ZX,   6: YZ=ZY   
+    ! 1: XX,   2: YY,   3: ZZ,   4: XY=YX,   5: XZ=ZX,   6: YZ=ZY
     labels(1) = 'XX'; labels(2) = 'YY'; labels(3) = 'ZZ'
     labels(4) = 'XY'; labels(5) = 'XZ'; labels(6) = 'YZ'
 
@@ -2416,10 +2417,10 @@ Contains
     call get_averaged_opa(nfreq,one_photon, op_av)
 
 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
     write(lupri,'(2X,A)') '*************************************************************&
          &**********************'
     write(lupri,'(2X,A)') '*                DAMPED TWO-PHOTON ABSORPTION RESULTS (in a.u.)&
@@ -2427,57 +2428,57 @@ Contains
     write(lupri,'(2X,A)') '*************************************************************&
          &**********************'
     write(lupri,*)
-    write(lupri,*) 
+    write(lupri,*)
     write(lupri,*) '*** See Kristensen et al., J. Chem. Phys. 134, 214104 (2011) ***'
     write(lupri,*) 'In particular, the damped TPA components given below correspond to Eq. (108).'
     write(lupri,*) 'See also Eq. (48) for the corresponding expression in exact theory along with'
     write(lupri,*) 'a physical interpretation of damped TPA spectra.'
     write(lupri,*)
-    write(lupri,*) 
+    write(lupri,*)
 
 
     write(lupri,*) 'Isotropically averaged TPA'
     write(lupri,*) '**************************'
-    write(lupri,*) 
+    write(lupri,*)
     write(lupri,*) 'tpa_averaged =  1/30 [ F*tpaF + G*tpaG + H*tpaH ]'
     write(lupri,*) "tpaF = sum_{j,k=x,y,z} S(j,j)*S(k,k)"
     write(lupri,*) "tpaG = sum_{j,k=x,y,z} S(j,k)*S(j,k)"
     write(lupri,*) "tpaH = sum_{j,k=x,y,z} S(j,k)*S(k,j)"
 
-    write(lupri,*) 
+    write(lupri,*)
     write(lupri,*) "Linearly polarized light  :  F=G=H=2"
     write(lupri,*) "Circularly polarized light:  F=-2; G=H=3"
 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
     write(lupri,*) '  Frequency            Linear pol.       Circ. pol.'
     write(lupri,*) '==================================================='
     call print_freq_vs_2strengths(lupri,nfreq,freqs,tpa_lin,tpa_circ)
 
-    write(lupri,*) 
+    write(lupri,*)
     write(lupri,*) 'Individual TPA components'
     write(lupri,*) "========================="
-    write(lupri,*) 
+    write(lupri,*)
 
     ! XXXX, XXYY, XXZZ, YYXX, YYYY, YYZZ, ZZXX, ZZYY, ZZZZ components
     do J=1,3
        do K=1,3
-          write(lupri,*) '  Frequency      TPA component: ', labels(J), labels(K) 
+          write(lupri,*) '  Frequency      TPA component: ', labels(J), labels(K)
           call print_freq_vs_strength(lupri,nfreq,freqs,tpa(:,J,K))
        enddo
     enddo
 
     ! XYXY, XZXZ, YZYZ components
     do J=4,6
-       write(lupri,*) '  Frequency      TPA component: ', labels(J), labels(J) 
+       write(lupri,*) '  Frequency      TPA component: ', labels(J), labels(J)
        call print_freq_vs_strength(lupri,nfreq,freqs,tpa(:,J,J))
     enddo
 
     ! One-photon spectrum
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
     write(lupri,'(2X,A)') '*************************************************************&
          &**********************'
     write(lupri,'(2X,A)') '*                DAMPED ONE-PHOTON ABSORPTION RESULTS (in a.u.)&
@@ -2485,19 +2486,19 @@ Contains
     write(lupri,'(2X,A)') '*************************************************************&
          &**********************'
     write(lupri,*)
-    write(lupri,*) 
+    write(lupri,*)
 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
     write(lupri,*) 'ISOTROPICALLY AVERAGED ONE-PHOTON ABSORPTION'
     write(lupri,*) "********************************************"
     write(lupri,*) '  Frequency       One-photon absorption'
     call print_freq_vs_strength(lupri,nfreq,freqs,op_av)
 
-    write(lupri,*) 
+    write(lupri,*)
     write(lupri,*) 'Individual OPA components'
     write(lupri,*) "========================="
-    write(lupri,*) 
+    write(lupri,*)
 
     do J = 1,3
        write(lupri,*) '  Frequency      OPA component: ', one_photon_label(J)
@@ -2516,7 +2517,7 @@ Contains
   !>  from the averaging of standard TPA spectra although the underlying
   !>  averaging equations are of course the same.)
   !> More details inside subroutine.
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-09
   subroutine get_averaged_dtpa(nfreq,tpa,tpa_av,poltype)
 
@@ -2540,11 +2541,11 @@ Contains
     ! tpaF = sum_{J,K} tpa(J,J,K,K)
     ! tpaF = sum_{J,K} tpa(J,K,J,K)
     !
-    ! where J and K runs independently over the X,Y,Z components, 
+    ! where J and K runs independently over the X,Y,Z components,
     ! and where F and GH are numbers which depend on the polarization of the photons,
     ! see "Journal of Chemical Physics, 53, 29 (1970)".
     ! In fact, our 'F' corresponds to F in this article and 'GH' corresponds to G+H.
-    ! 
+    !
     ! Two different polarization types are implemented:
     !
     ! poltype = "linear": Two linearly polarized photons with parallel propagation.
@@ -2600,7 +2601,7 @@ Contains
 
 
   !> \brief Carry out isotropical averaging of one-photon absorption spectra
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-09
   subroutine get_averaged_opa(nfreq,one_photon, op_av)
 
@@ -2633,7 +2634,7 @@ Contains
 
 
   !> \brief Prints a list of numbers: (frequency, absorption strength)
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-09
   subroutine print_freq_vs_strength(lupri,nfreq,freqs,abs_strength)
     implicit none
@@ -2652,14 +2653,14 @@ Contains
        Write(LUPRI,'(g16.7, "   ", g16.7)') freqs(I), abs_strength(I)
     enddo
 
-    write(lupri,*) 
+    write(lupri,*)
 
   end subroutine print_freq_vs_strength
 
 
   !> \brief Prints a list of numbers: (frequency, absorption strength 1, absorption strength 2)
   !> Abs. strength 1 and 2 may e.g. refer to linearly and circularly polarized light.
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-09
   subroutine print_freq_vs_2strengths(lupri,nfreq,freqs,abs_strength1,abs_strength2)
     implicit none
@@ -2680,7 +2681,7 @@ Contains
        Write(LUPRI,'(g16.7, "   ", g16.7, "   ", g16.7)') freqs(I), abs_strength1(I), abs_strength2(I)
     enddo
 
-    write(lupri,*) 
+    write(lupri,*)
 
   end subroutine print_freq_vs_2strengths
 
@@ -2692,7 +2693,7 @@ Contains
   !> ESG is determined by subtracting a part of the double residue of the quadratic response function
   !> from the ground state gradient.
   !> See e.g. JCP 82, 3235 (1985), Eq. (3.21) with mu_a --> dH/dR and m=q.
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-08
   subroutine ESGresponse_driver(molcfg,F,D,S,ESGinput,ESGgrad)
     implicit none
@@ -2714,7 +2715,7 @@ Contains
     logical, pointer :: doState(:)
     complex(realk), allocatable :: rsp_results_vec(:,:), GSG(:)
     real(realk), pointer :: ExEnergies(:), ESG(:,:,:)
-    type(RspFunc), allocatable :: MyRspFunc(:) 
+    type(RspFunc), allocatable :: MyRspFunc(:)
     integer :: i,j,k,l, counter, totdim
 
 
@@ -2732,7 +2733,7 @@ Contains
     nexci = molcfg%decomp%cfg_rsp_nexcit
     if(ESGinput%specific_states_in_input) then
        AllStates = .false.  ! only calculate ESG for specific states
-    else 
+    else
        AllStates = .true.   ! calculate ESG for ALL excited states from 1 to nexci
     end if
 
@@ -2783,27 +2784,27 @@ Contains
 
 
     ! The ESG may be formulated in terms of a double residue
-    ! of a quadratic response function, 
+    ! of a quadratic response function,
     ! see e.g. JCP 82, 3235 (1985), Eq. (3.21) with mu_a --> dH/dR, mu_b=mu_c=B, and m=q:
     !
     ! Double residue = - |<0|B|m>|^2 * { <m| dH/dR |m> - <0| dH/dR |0> }
     !
     ! Thus the excited state gradient <m| dH/dR |m> becomes:
-    ! 
-    ! <m| dH/dR |m> = <0| dH/dR |0> - { Double residue / |<0|B|m>|^2 } 
+    !
+    ! <m| dH/dR |m> = <0| dH/dR |0> - { Double residue / |<0|B|m>|^2 }
     !
     ! We do not care about the B operator since in a practical calculation
     ! we factorize the double residue of <<A;B,C>> as:
-    ! 
+    !
     ! Double residue = <<A; EXCI,EXCI>> * <<B;EXCI>> * <<C;EXCI>>
-    ! 
+    !
     ! where <<B; EXCI>> = <0|B|m>
-    ! 
+    !
     ! Thus, we may calculate the excited state gradient as:
     !
     ! <m| dH/dR |m> = <0| dH/dR |0> - <<dH/dR;EXCI,EXCI>>   (*)
     !
-    ! (Recall that perturbation-dependent basis sets are built into the 
+    ! (Recall that perturbation-dependent basis sets are built into the
     !  theory - and into the code - when we call the response routines
     !  in response_driver. Therefore we do not need to worry about this
     !  and we can use the exact theory response expression directly.)
@@ -2850,7 +2851,7 @@ Contains
           ! excited state number j, whereas if specific excited states
           ! have been defined in the input, then MyRspFunc(j) refers to the
           ! excited state number stored in ESGinput%ExStates(j).
-          ! Both excited states in the double residue are the same 
+          ! Both excited states in the double residue are the same
           ! since q=m in JCP 82, 3235 (1985), Eq. (3.21): ExNumber1=ExNumber2
           if(AllStates) then
              MyRspFunc(j)%ExNumber1 = j
@@ -2940,10 +2941,10 @@ Contains
     ! 5. Print ESG and excitation energies
     ! ''''''''''''''''''''''''''''''''''''
 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
     write(lupri,'(2X,A)') '*************************************************************&
          &**********************'
     write(lupri,'(2X,A)') '*                     EXCITED STATE GRADIENT RESULTS (in a.u.)&
@@ -2951,8 +2952,8 @@ Contains
     write(lupri,'(2X,A)') '*************************************************************&
          &**********************'
     write(lupri,*)
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
 
 
     j=0
@@ -2974,20 +2975,20 @@ Contains
                   &ESG(j,k,1:3)
           end do
 
-          write(lupri,*) 
-          write(lupri,*) 
-          write(lupri,*) 
-          write(lupri,*) 
+          write(lupri,*)
+          write(lupri,*)
+          write(lupri,*)
+          write(lupri,*)
 
 
        end if StateWasCalculated
 
     end do PrintESG
 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
 
 
     call mem_dealloc(doState)
@@ -3008,7 +3009,7 @@ Contains
   !> ESD is determined by subtracting a part of the double residue of the quadratic response function
   !> from the ground state dipole moment.
   !> See e.g. JCP 82, 3235 (1985), Eq. (3.21) with m=q.
-  !> \author Kasper Kristensen                                                                
+  !> \author Kasper Kristensen
   !> \date 2010-08
   subroutine ESDresponse_driver(molcfg,F,D,S,ESDinput,DipoleMoment)
     implicit none
@@ -3030,7 +3031,7 @@ Contains
     logical, allocatable :: doState(:)
     complex(realk), allocatable :: rsp_results_vec(:,:)
     real(realk), allocatable :: ExEnergies(:), ESD(:,:)
-    type(RspFunc), allocatable :: MyRspFunc(:) 
+    type(RspFunc), allocatable :: MyRspFunc(:)
     integer :: i,j,k
 
 
@@ -3047,7 +3048,7 @@ Contains
     nexci = molcfg%decomp%cfg_rsp_nexcit
     if(ESDinput%specific_states_in_input) then
        AllStates = .false.  ! only calculate ESD for specific states
-    else 
+    else
        AllStates = .true.   ! calculate ESD for ALL excited states from 1 to nexci
     end if
 
@@ -3095,25 +3096,25 @@ Contains
 
 
     ! The ESD may be formulated in terms of a double residue
-    ! of a quadratic response function, 
+    ! of a quadratic response function,
     ! see e.g. JCP 82, 3235 (1985), Eq. (3.21) with mu_b=mu_c=B and m=q:
     !
     ! Double residue = - |<0|B|m>|^2 * { <m| mu_a |m> - <0| mu_a |0> }
     !
     ! Thus the excited state expectation value <m| mu_a |m> becomes:
-    ! 
-    ! <m| mu_a |m> = <0| mu_a |0> - { Double residue / |<0|B|m>|^2 } 
+    !
+    ! <m| mu_a |m> = <0| mu_a |0> - { Double residue / |<0|B|m>|^2 }
     !
     ! We do not care about the B operator since in a practical calculation
     ! we factorize the double residue of <<A;B,C>> as:
-    ! 
+    !
     ! Double residue = <<A; EXCI,EXCI>> * <<B;EXCI>> * <<C;EXCI>>
-    ! 
+    !
     ! where <<B; EXCI>> = <<C; EXCI>> = <0|B|m>
-    ! 
+    !
     ! Thus, we may calculate the expectation value for the mu_a operator in state |m> as:
     !
-    ! <m| mu_a |m> = <0| mu_a |0> - <<mu_a;EXCI,EXCI>>  
+    ! <m| mu_a |m> = <0| mu_a |0> - <<mu_a;EXCI,EXCI>>
     !
     ! Now the tricky sign conventions. Our formalism is based on energy derivatives.
     ! The dipole is by definition MINUS the energy derivative with respect to an electric field.
@@ -3127,9 +3128,9 @@ Contains
     !
     ! <m| mu |m> = <0| mu |0> + <<EL;EXCI,EXCI>>  (*)
     !
-    ! where <<EL;EXCI,EXCI>> is the generalized quadratic response function that 
+    ! where <<EL;EXCI,EXCI>> is the generalized quadratic response function that
     ! we get by calling the general quadratic response routine with operators (EL,EXCI,EXCI),
-    ! and <0| mu_a |0> is the dipole moment for the ground state which is input to 
+    ! and <0| mu_a |0> is the dipole moment for the ground state which is input to
     ! the ESD subroutine.
     ! (Note that when the ground state dipole moment was calculated in
     !  subroutine Get_dipole_moment the sign was also changed after calling the
@@ -3177,7 +3178,7 @@ Contains
           ! excited state number j, whereas if specific excited states
           ! have been defined in the input, then MyRspFunc(j) refers to the
           ! excited state number stored in ESDinput%ExStates(j).
-          ! Both excited states in the double residue are the same 
+          ! Both excited states in the double residue are the same
           ! since q=m in JCP 82, 3235 (1985), Eq. (3.21): ExNumber1=ExNumber2
           if(AllStates) then
              MyRspFunc(j)%ExNumber1 = j
@@ -3249,10 +3250,10 @@ Contains
     ! 5. Print ESD and excitation energies
     ! ''''''''''''''''''''''''''''''''''''
 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
     write(lupri,'(2X,A)') '*************************************************************&
          &**********************'
     write(lupri,'(2X,A)') '*                      EXCITED STATE DIPOLE RESULTS (in a.u.)&
@@ -3260,8 +3261,8 @@ Contains
     write(lupri,'(2X,A)') '*************************************************************&
          &**********************'
     write(lupri,*)
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
 
     write(lupri,'(1X,A,12X,A,17X,A,17X,A)') ' State No.   Exc. Energy', 'x','y','z'
     write(lupri,*) ' ========================================================&
@@ -3282,10 +3283,10 @@ Contains
 
     end do PrintESD
 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
-    write(lupri,*) 
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
+    write(lupri,*)
 
 
     deallocate(doState)
@@ -3301,7 +3302,7 @@ Contains
    implicit none
    !> response function structure to be built
    type(RspFunc) :: MyRspFunc
-   !> exited state 
+   !> exited state
    integer,intent(in) :: i
    !> magnetic component
    integer,intent(in) :: mC
@@ -3313,17 +3314,17 @@ Contains
    character(len=4),intent(in) :: MAGNETIC
 
    call initialize_RspFunc(MyRspFunc)
-   MyRspFunc%order = 3     
+   MyRspFunc%order = 3
    MyRspFunc%code(1) = MAGNETIC
    MyRspFunc%code(2) = 'EL  '
-   MyRspFunc%code(3) = 'EXCI'     
+   MyRspFunc%code(3) = 'EXCI'
    MyRspFunc%first_comp(1) = mC
-   MyRspFunc%first_comp(2) = eC  
-   MyRspFunc%dims(1) =  1    
-   MyRspFunc%dims(2) =  1    
-   MyRspFunc%freq(1) =  0E0_realk    
-   MyRspFunc%freq(2) = -freq  
-   MyRspFunc%freq(3) =  freq        
+   MyRspFunc%first_comp(2) = eC
+   MyRspFunc%dims(1) =  1
+   MyRspFunc%dims(2) =  1
+   MyRspFunc%freq(1) =  0E0_realk
+   MyRspFunc%freq(2) = -freq
+   MyRspFunc%freq(3) =  freq
    MyRspFunc%trans_moment = .TRUE. !single residue
    MyRspFunc%trans_moment_order = 1
    MyRspFunc%ExNumber1 = i
@@ -3333,16 +3334,16 @@ Contains
    implicit none
    !> response function structure to be built
    type(RspFunc) :: MyRspFunc
-   !> exited state 
+   !> exited state
    integer,intent(in) :: i1,i2
    !> dipole allowed or not
-   logical,intent(in) :: allowed(:,:)    
+   logical,intent(in) :: allowed(:,:)
    !> the excitation freq
    complex(realk),intent(in) :: freq
    !> string of MAG or MAGO
    character(len=4),intent(in) :: MAGNETIC
    !> local parameters
-   logical :: MAG_ALLOWED(3),allow,yforbidden               
+   logical :: MAG_ALLOWED(3),allow,yforbidden
    integer :: dim,j,start
 
    call initialize_RspFunc(MyRspFunc)
@@ -3353,27 +3354,27 @@ Contains
         MAG_allowed(2) = .TRUE.
    IF((allowed(2,i1).AND.allowed(3,i2)).OR.(allowed(2,i2).AND.allowed(3,i1)))&
         MAG_allowed(1) = .TRUE.
-   MyRspFunc%order = 3     
+   MyRspFunc%order = 3
    MyRspFunc%code(1) = MAGNETIC
-   MyRspFunc%code(2) = 'EXCI'     
-   MyRspFunc%code(3) = 'EXCI'     
+   MyRspFunc%code(2) = 'EXCI'
+   MyRspFunc%code(3) = 'EXCI'
    dim=0
    yforbidden=.false.
    do j=3,1,-1
       if(MAG_allowed(j))then
-         start = j 
+         start = j
          dim = dim+1
          if((j.eq. 1).and.yforbidden)dim = dim+1 !x and z allowed but y forbidden, we need to include y
       endif
       if((j.eq. 2).and.(dim.eq. 1))yforbidden=.true. !z allowed but y forbidden
    enddo
-   MyRspFunc%first_comp(1) = start    
-   MyRspFunc%dims(1) = dim    
-   MyRspFunc%freq(1) = 0E0_realk    
+   MyRspFunc%first_comp(1) = start
+   MyRspFunc%dims(1) = dim
+   MyRspFunc%freq(1) = 0E0_realk
    MyRspFunc%freq(2) = -freq
-   MyRspFunc%freq(3) = freq   
+   MyRspFunc%freq(3) = freq
    MyRspFunc%trans_moment = .TRUE. !double residue
-   MyRspFunc%trans_moment_order = 2 
+   MyRspFunc%trans_moment_order = 2
    MyRspFunc%ExNumber1 = i1
    MyRspFunc%ExNumber2 = i2
  end Subroutine set_Aterm_RspFunc
@@ -3392,21 +3393,21 @@ Contains
    character(len=4),intent(in) :: MAGNETIC
 
    call initialize_RspFunc(MyRspFunc)
-   MyRspFunc%order = 3     
+   MyRspFunc%order = 3
    MyRspFunc%code(1) = MAGNETIC
    MyRspFunc%code(2) = 'EL  '
-   MyRspFunc%code(3) = 'EL  '     
+   MyRspFunc%code(3) = 'EL  '
    MyRspFunc%first_comp(1) = mC
-   MyRspFunc%first_comp(2) = eC1  
-   MyRspFunc%first_comp(3) = eC2  
-   MyRspFunc%dims(1) =  1    
-   MyRspFunc%dims(2) =  1    
-   MyRspFunc%dims(3) =  1    
-   MyRspFunc%freq(1) =  0E0_realk    
-!   cfg_rsp_gamma = gamma           
-   MyRspFunc%freq(2) = -freq*(1E0_realk,0E0_realk)-gamma*(0E0_realk,1E0_realk)  
-   MyRspFunc%freq(3) =  freq*(1E0_realk,0E0_realk)+gamma*(0E0_realk,1E0_realk)  
-   MyRspFunc%trans_moment = .FALSE. 
+   MyRspFunc%first_comp(2) = eC1
+   MyRspFunc%first_comp(3) = eC2
+   MyRspFunc%dims(1) =  1
+   MyRspFunc%dims(2) =  1
+   MyRspFunc%dims(3) =  1
+   MyRspFunc%freq(1) =  0E0_realk
+!   cfg_rsp_gamma = gamma
+   MyRspFunc%freq(2) = -freq*(1E0_realk,0E0_realk)-gamma*(0E0_realk,1E0_realk)
+   MyRspFunc%freq(3) =  freq*(1E0_realk,0E0_realk)+gamma*(0E0_realk,1E0_realk)
+   MyRspFunc%trans_moment = .FALSE.
    MyRspFunc%trans_moment_order = 1
  end subroutine set_verdet_RspFunc
 
@@ -3426,22 +3427,22 @@ Contains
    complex(realk),intent(in) :: freqJ
    !> operator string like ( MAG or MAGO or EL )
    character(len=4),intent(in) :: OPERATORSTRING
-!   !> logical which determine if the double residue should be app. 
+!   !> logical which determine if the double residue should be app.
 !   logical,intent(in) :: TrueDoubleResidue
    call initialize_RspFunc(MyRspFunc)
-   MyRspFunc%order = 3     
+   MyRspFunc%order = 3
    MyRspFunc%code(1) = OPERATORSTRING
    MyRspFunc%code(2) = 'EXCI'
    MyRspFunc%code(3) = 'EXCI'
    MyRspFunc%first_comp(1) = eC
-   MyRspFunc%first_comp(2) = 1  
-   MyRspFunc%first_comp(3) = 1  
+   MyRspFunc%first_comp(2) = 1
+   MyRspFunc%first_comp(3) = 1
    MyRspFunc%dims(1) =  1
-   MyRspFunc%dims(2) =  1    
-   MyRspFunc%dims(3) =  1    
-   MyRspFunc%freq(1) =  0E0_realk    
-   MyRspFunc%freq(2) = -freqI  
-   MyRspFunc%freq(3) =  freqJ       
+   MyRspFunc%dims(2) =  1
+   MyRspFunc%dims(3) =  1
+   MyRspFunc%freq(1) =  0E0_realk
+   MyRspFunc%freq(2) = -freqI
+   MyRspFunc%freq(3) =  freqJ
    MyRspFunc%trans_moment = .TRUE.   !double residue
    MyRspFunc%trans_moment_order = 2  !double residue
    MyRspFunc%ExNumber1 = i
@@ -3453,19 +3454,19 @@ Contains
  !> \author Thomas Kjaergaard
  !> \date 2010-03
  !>
- !> Main MCD A and B terms driver. Sets up response input, prints input, 
+ !> Main MCD A and B terms driver. Sets up response input, prints input,
  !> calculates response function,
  !> and prints out the response results.
  !> Calculates A and B terms of Magnetic Circular Dichroisme (MCD)
  !> based on J. Chem. Theory Comput. 2009, 5, 1997-2020  but reformulated using JCP, 129, 214108 (2008).
  !> <br><br>
- !> It should work for any number of excitations requested but at the moments it calculates 
- !> all up to the excitation specified in input 
+ !> It should work for any number of excitations requested but at the moments it calculates
+ !> all up to the excitation specified in input
  !> perturbation dependent basis sets (e.g. London orbitals) as well as nonlondon basis sets are default
  !> but purely london or purely non london calculations can be performed with the correct input
  !> can be done and they can be combined.
  !> <br><br>
- !> A damped MCD spectrum can also be obtained and as default 
+ !> A damped MCD spectrum can also be obtained and as default
  !> 1. the standard A and B terms are constructed
  !> 2. A simulated spectrum is created from the calculated A and B terms
  !> 3. A damped spectrum is calculated using points a round the peaks determined in 1.
@@ -3474,7 +3475,7 @@ Contains
  !> <br><br>
  !> **RESPONS
  !> <br>
- !> *QUASIMCD    
+ !> *QUASIMCD
  !> <br>
  !> .MCDEXCIT
  !> <br>
@@ -3523,7 +3524,7 @@ Contains
  !> Questions regarding this driver, the input structure etc. may be addressed to tkjaergaard@chem.au.dk.
  subroutine MCDresponse_driver(lupri,setting,decomp,solver,F,D,S,MCDinput)
   implicit none
-  !> logical unit number of output 
+  !> logical unit number of output
   integer,intent(in)                :: lupri
   !> Info on molecule needed by solver and integral programs
   type(LSSETTING),intent(in),target :: setting
@@ -3558,7 +3559,7 @@ Contains
   integer,pointer :: MCDexci1(:),MCDexci2(:)
   complex(realk),pointer :: MCDfreq(:)
   logical :: allow
-  logical,pointer :: allowed(:,:)    
+  logical,pointer :: allowed(:,:)
   Real(realk),parameter :: PI=3.14159265358979323846E0_realk
   !the Bterm is in standard units given in D**2*muB/(cm^-1) (au : e**3*a0**4/hbar)
   ! D is the unit debye        :   1 D = 0.393430307 (au.) (au : e*a0)
@@ -3572,7 +3573,7 @@ Contains
   ! so to convert from au to standard we inverse this to obtain
   Real(realk),parameter :: AtermConstant=12.920947806163007
   Real(realk),parameter :: VerdetConstant=5.88764*1E-05_realk*33.53!0.152123007*1.0E-7_realk
-  !hc = 1239.8419300923944 eV*nm  
+  !hc = 1239.8419300923944 eV*nm
   !so  lambda (in nm) = hc/E (E in eV)
   !and E (in eV) = hc/lambda (lambda in nm)
   Real(realk),parameter :: hcConstant_eVnm=1239.8419300923944
@@ -3590,7 +3591,7 @@ Contains
   real(realk) :: gamma,DTHR
   real(realk),allocatable :: PUREB(:),PUREBL(:),PUREA(:),PUREAL(:)
   real(realk),allocatable :: Xcoor(:),COMBINED(:),COMBINEDL(:),Deltavec(:),Xcoor2(:),Xcoor3(:)
-  complex(realk),allocatable :: verdet(:),verdetL(:) 
+  complex(realk),allocatable :: verdet(:),verdetL(:)
   character(len=30)  :: INPUTFILENAME,OUTPUTFILENAME
   character(len=7)   :: TYPE
   logical            :: input_exists,LORENTZ,unique,degenerateStates
@@ -3598,13 +3599,13 @@ Contains
   real(realk),parameter :: TWOPIM1 = 0.15915494309189535E0_realk
   real(realk),parameter :: hartree=27.21138386E0_realk
   Real(realk), parameter ::eVTOcm= 8065.54E0_realk !eV to cm^-1
-  real(realk), parameter :: autocm=hartree*eVTOcm 
+  real(realk), parameter :: autocm=hartree*eVTOcm
   write(lupri,*)'******************************************************'
-  write(lupri,*)'**                                                  **'  
+  write(lupri,*)'**                                                  **'
   write(lupri,*)'**  MCD Calculation                                 **'
-  write(lupri,*)'**                                                  **'  
+  write(lupri,*)'**                                                  **'
   write(lupri,*)'******************************************************'
-  
+
   nexci_max = MCDinput%nexci
   degenerateStates = MCDinput%degenerateStates !same as solver%degenerateState
   DTHR = solver%degenerateTHR
@@ -3631,7 +3632,7 @@ Contains
 
    write(lupri,*)'MCD: done transition_moment_density_matrix'
    maxdim = 3
-   n_rspfunc = nexci_max 
+   n_rspfunc = nexci_max
    allocate(rsp_results(maxdim,n_rspfunc))
    rsp_results(:,:) = (0.0E0_realk, 0.0E0_realk)
    allocate(allowed(3,nexci_max ))
@@ -3642,17 +3643,17 @@ Contains
    !calc transition moments to determine dipole allowed transitions
    do i = 1,nexci_max
       call initialize_RspFunc(tmpRspFunc)
-      tmpRspFunc%order = 2     
+      tmpRspFunc%order = 2
       tmpRspFunc%code(1) = 'EL  '
-      tmpRspFunc%code(2) = 'EXCI'     
-      tmpRspFunc%first_comp(1) = 1    
-      tmpRspFunc%dims(1) = 3    
+      tmpRspFunc%code(2) = 'EXCI'
+      tmpRspFunc%first_comp(1) = 1
+      tmpRspFunc%dims(1) = 3
       tmpRspFunc%freq(2) = -rsp_eq_sol(i)%fld(1)%freq
       tmpRspFunc%freq(3) =  rsp_eq_sol(i)%fld(1)%freq
       tmpRspFunc%trans_moment = .TRUE. !single residue
-      tmpRspFunc%trans_moment_order = 1 
+      tmpRspFunc%trans_moment_order = 1
       tmpRspFunc%ExNumber1 = i
-      !calc transition moments 
+      !calc transition moments
       call linear_response(molcfg,F,D,S,tmpRspFunc, &
            &rsp_results(1:maxdim,i), maxdim)
       do j=1,3 !electricfield components
@@ -3662,10 +3663,10 @@ Contains
             allowed(j,i) = .FALSE.
          ENDIF
       enddo
-      STRING4 = ' NO ' 
+      STRING4 = ' NO '
       IF(ABS(rsp_results(1,i)*rsp_results(1,i)+rsp_results(2,i)*rsp_results(2,i)+&
            &rsp_results(3,i)*rsp_results(3,i)) .GT. 1.0E-5_realk)THEN
-         STRING4 = ' YES' 
+         STRING4 = ' YES'
       ENDIF
       WRITE(lupri,'(I5,2X,F10.6,2X,F10.6,2X,F10.7,2X,F10.7,2X,F10.7,6X,A4)') &
            &i,REAL(rsp_eq_sol(i)%fld(1)%freq),REAL(rsp_eq_sol(i)%fld(1)%freq*hartree),&
@@ -3683,7 +3684,7 @@ Contains
    dipoleloop: do i = 1,nexci_max
       freq=rsp_eq_sol(i)%fld(1)%freq
       allow = .FALSE.
-      do j=1,3 
+      do j=1,3
          if(allowed(j,i))allow=.TRUE.
       enddo
       if(allow)then
@@ -3740,19 +3741,19 @@ Contains
   endif
 
    IF(MCDnexci .GT. 0)THEN
-      n_rspfunc = 9*nexci_max 
+      n_rspfunc = 9*nexci_max
       allocate(BtermRspFuncLondon(n_rspfunc))
       allocate(AtermRspFuncLondon(n_rspfunc))
       allocate(BtermRspFunc(n_rspfunc))
       allocate(AtermRspFunc(n_rspfunc))
       if(MCDinput%london.AND.MCDinput%nolondon)n_rspfunc=n_rspfunc*2
       allocate(RspFunc_stack(n_rspfunc))
-      BtermRspFuncLondon = 0 
+      BtermRspFuncLondon = 0
       AtermRspFuncLondon = 0
-      BtermRspFunc = 0 
+      BtermRspFunc = 0
       AtermRspFunc = 0
       !****************************************************************************
-      !* Set up Aterm response input to prepare double resdiue <i|m|j> 
+      !* Set up Aterm response input to prepare double resdiue <i|m|j>
       !* where i,j are dipole allowed degenerate states
       !****************************************************************************
       k=0
@@ -3763,7 +3764,7 @@ Contains
          do i = 1,MCDnexci
             if(MCDexci2(i).ne. 0)then !degenerate
                nAterms = nAterms+1
-               freqA(nAterms) = MCDfreq(i)   
+               freqA(nAterms) = MCDfreq(i)
                if(MCDinput%london)then
                   k=k+1
                   call set_Aterm_RspFunc(RspFunc_stack(k),MCDexci1(i),MCDexci2(i),allowed,MCDfreq(i),'MAG ')
@@ -3791,12 +3792,12 @@ Contains
       !****************************************************************************
       IF(MCDinput%doBterms)THEN
          allocate(Bmoment(MCDnexci,3)) !transitionmoments saved for Bterm eval
-         allocate(freqB(MCDnexci)) 
+         allocate(freqB(MCDnexci))
          do i = 1,MCDnexci
             do j=1,3
                Bmoment(i,j) = REAL(rsp_results(j,MCDexci1(i)))
             enddo
-            freqB(i) = MCDfreq(i)   
+            freqB(i) = MCDfreq(i)
             if(MCDinput%london)then
                if(allowed(1,MCDexci1(i)))then   !X dipole allowed - yz and zy two photon transition moment
                   k = k+1 ; BtermRspFuncLondon(k) = i
@@ -3840,7 +3841,7 @@ Contains
          enddo
       ENDIF
       IF(MCDinput%doBterms.OR.MCDinput%doAterms.AND.degenerateStates)THEN
-         n_RspFunc = k 
+         n_RspFunc = k
          !    Print input for response calculation, this print should ease identification of input errors.
          call print_response_func(RspFunc_stack, n_RspFunc, .false.,lupri)
 
@@ -3849,7 +3850,7 @@ Contains
          !********************************************************************************
          IF(n_RspFunc .GT. 0)THEN
             call rspfunc_or_transmoment(molcfg,F,D,S,RspFunc_stack,n_rspfunc)
-            call print_response_func(RspFunc_stack, n_RspFunc, .true.,lupri) 
+            call print_response_func(RspFunc_stack, n_RspFunc, .true.,lupri)
          ENDIF
          !********************************************************************************
          !*              Print Results
@@ -3887,10 +3888,10 @@ Contains
                endif
             enddo
          ENDIF
-         
+
          allocate(MCDBterm(MCDnexci))
          allocate(MCDBtermL(MCDnexci))
-         do i=1,MCDnexci    
+         do i=1,MCDnexci
             write(lupri,'(A)')' '
             write(lupri,'(A,F12.8)')'Excitation Energy (a.u.)         :', freqB(i)
             write(lupri,'(A,F12.8)')'Excitation Energy (eV)           :', freqB(i)*hartree
@@ -3912,7 +3913,7 @@ Contains
             MCDBtermL(i)=-Bmoment(i,1)*twophotonL(i,2,3)+Bmoment(i,1)*twophotonL(i,3,2)&
                  &-Bmoment(i,2)*twophotonL(i,3,1)+Bmoment(i,2)*twophotonL(i,1,3)&
                  &-Bmoment(i,3)*twophotonL(i,1,2)+Bmoment(i,3)*twophotonL(i,2,1)
-            
+
             write(lupri,'(A,F16.8)')'LAO    BTERM-result  (a.u.)      :', MCDBtermL(i)
             write(lupri,'(A,F16.8)')'LAO    BTERM-result  (std units) :', BtermConstant*MCDBtermL(i)
             !   IF(MCDexci2(i).NE. 0)then
@@ -3946,7 +3947,7 @@ Contains
             !      write(lupri,'(A,F16.8)')'NONLAO BTERM-result  (std units) :', BtermConstant*MCDBterm(i)
             !   endif
          enddo
-         
+
          allocate(MCDAterm(nAterms))
          allocate(MCDAtermL(nAterms))
          do i=1,nAterms
@@ -3956,8 +3957,8 @@ Contains
             write(lupri,'(A,F16.8)')'London <i|mx|j>',AtermmomentL(i,1)
             write(lupri,'(A,F16.8)')'London <i|my|j>',AtermmomentL(i,2)
             write(lupri,'(A,F16.8)')'London <i|mz|j>',AtermmomentL(i,3)
-            MCDAtermL(i) = 0E0_realk  
-            MCDAterm(i) = 0E0_realk  
+            MCDAtermL(i) = 0E0_realk
+            MCDAterm(i) = 0E0_realk
             do j=1,3
                SIGNL =  1E0_realk
                IF(AtermmomentL(i,j).LT. 0E0_realk) SIGNL = -1E0_realk
@@ -3972,9 +3973,9 @@ Contains
                else !j=1
                   k=2;l=3
                endif
-               X1=Amoment(i,1,k); Y1=Amoment(i,1,l); X2=Amoment(i,2,k); Y2=Amoment(i,2,l)          
+               X1=Amoment(i,1,k); Y1=Amoment(i,1,l); X2=Amoment(i,2,k); Y2=Amoment(i,2,l)
                !there is 2 contribution of same magnitude so i need a factor 2
-               !but I also need to divide with the degeneracy so it fits already. 
+               !but I also need to divide with the degeneracy so it fits already.
                write(lupri,'(a26,F16.8)')'eigenvalue(j)',eigenvalue(j)
                write(lupri,'(a26,F16.8)')'eigenvalueL(j)',eigenvalueL(j)
                write(lupri,'(a26,F16.8)')'transitionmomen',(X1*Y2+X2*Y1)
@@ -4000,10 +4001,10 @@ Contains
 
          deallocate(RspFunc_stack)
          call rsp_eq_sol_empty()
-         nBterms = MCDnexci    
+         nBterms = MCDnexci
       endif
       !#################################################################
-      !#   SIMULATED MCD SPECTRA BASED ON CALCULATED A AND B TERMS   
+      !#   SIMULATED MCD SPECTRA BASED ON CALCULATED A AND B TERMS
       !#################################################################
       IF(MCDinput%simulate)THEN
          call mem_alloc(GAMMAATERM,nAterms)
@@ -4023,17 +4024,17 @@ Contains
    endif
    if(MCDinput%dampedMCD)then
       !#################################################################
-      !#    DO THE DAMPED MCD atomic unit SPECTRA CALCULATION   
+      !#    DO THE DAMPED MCD atomic unit SPECTRA CALCULATION
       !#################################################################
       IF(MCDinput%nXcoor.EQ. 0)THEN
-         !BUILD XCOOR BASED ON Standard MCD calculation: 
-         !we determine points around the MCD peaks for which to calculate the 
+         !BUILD XCOOR BASED ON Standard MCD calculation:
+         !we determine points around the MCD peaks for which to calculate the
          !damped MCD spectra
          allocate(Deltavec(MCDinput%nVecForPeak))
          do i=1,MCDinput%nVecForPeak-1
-            Deltavec(i) = i*(1E0_realk/MCDinput%nVecForPeak)  
+            Deltavec(i) = i*(1E0_realk/MCDinput%nVecForPeak)
          enddo
-         Deltavec(MCDinput%nVecForPeak) = 0.998E0_realk 
+         Deltavec(MCDinput%nVecForPeak) = 0.998E0_realk
          allocate(Xcoor2(2*MCDinput%nVecForPeak*MCDnexci))
          Xcoor2 = 0E0_realk
          nXcoor2 = 0
@@ -4060,9 +4061,9 @@ Contains
                enddo
             enddo
          endif
-         
+
          allocate(Xcoor3(nXcoor2))
-         nXcoor3 = 0 
+         nXcoor3 = 0
          do i=1,nXcoor2
             unique=.TRUE.
             do j=1,nXcoor3
@@ -4090,7 +4091,7 @@ Contains
          k=1
          !gamma = 0E0_realk
          do i=1,nXcoor3
-            !as both 2 and 3 is EL there is a symmetry connection 
+            !as both 2 and 3 is EL there is a symmetry connection
             !<<mag,el,el>>(-omega,omega)
             !<< X, Y, Z>>(-omega,omega) = -<< X, Z, Y>>(-omega,omega)   ??????
             call set_verdet_RspFunc(RspFunc_stack2(k),1,2,3,Xcoor3(i),gamma,'MAG ')
@@ -4128,7 +4129,7 @@ Contains
             k=k+3
          enddo
          !#################################################################
-         !#    PRINT THE Atomic unit damped MCD SPECTRA   
+         !#    PRINT THE Atomic unit damped MCD SPECTRA
          !#################################################################
          LUMCD3=-1
          CALL LSOPEN(LUMCD3,'dampedMCDspectraRAU.dat','REPLACE','FORMATTED')
@@ -4140,7 +4141,7 @@ Contains
          ENDDO
          CALL LSCLOSE(LUMCD3,'KEEP')
 
-         
+
          LUMCD4=-1
          CALL LSOPEN(LUMCD4,'gnuplot_dampedMCDAU.gnu','REPLACE','FORMATTED')
          WRITE(LUMCD4,'(A)')'reset'
@@ -4148,7 +4149,7 @@ Contains
          WRITE(LUMCD4,'(A)')'set terminal postscript eps enhanced color'
          WRITE(LUMCD4,'(A)')'set output ''dampedMCDspectraAU.ps'' '
          WRITE(LUMCD4,'(A)')'set style data linespoints'
-         WRITE(LUMCD4,'(A)')'#set linestyle  3' 
+         WRITE(LUMCD4,'(A)')'#set linestyle  3'
          WRITE(LUMCD4,'(A)')'#set linestyle  4'
          WRITE(LUMCD4,'(A)')'#set linestyle  7'
          WRITE(LUMCD4,'(A)')'set size 2.0,1.0'
@@ -4167,9 +4168,9 @@ Contains
          WRITE(LUMCD4,'(A)')'set terminal postscript eps enhanced color'
          WRITE(LUMCD4,'(A)')'set output ''comparedMCDspectraAU.ps'' '
          WRITE(LUMCD4,'(A)')'set style data linespoints'
-         WRITE(LUMCD4,'(A)')'#set linestyle  1' 
+         WRITE(LUMCD4,'(A)')'#set linestyle  1'
          WRITE(LUMCD4,'(A)')'#set linestyle  2'
-         WRITE(LUMCD4,'(A)')'#set linestyle  3' 
+         WRITE(LUMCD4,'(A)')'#set linestyle  3'
          WRITE(LUMCD4,'(A)')'#set linestyle  4'
          WRITE(LUMCD4,'(A)')'#set linestyle  7'
          WRITE(LUMCD4,'(A)')'set size 2.0,1.0'
@@ -4183,7 +4184,7 @@ Contains
          WRITE(LUMCD4,'(TL11,A)')'     P(x) w l ls 7'
          CALL LSCLOSE(LUMCD4,'KEEP')
          !#################################################################
-         !#    PRINT THE Standard unit damped MCD SPECTRA   
+         !#    PRINT THE Standard unit damped MCD SPECTRA
          !#################################################################
          LUMCD3=-1
          CALL LSOPEN(LUMCD3,'dampedMCDspectraR.dat','REPLACE','FORMATTED')
@@ -4202,7 +4203,7 @@ Contains
          WRITE(LUMCD4,'(A)')'set terminal postscript eps enhanced color'
          WRITE(LUMCD4,'(A)')'set output ''dampedMCDspectra.ps'' '
          WRITE(LUMCD4,'(A)')'set style data linespoints'
-         WRITE(LUMCD4,'(A)')'#set linestyle  3' 
+         WRITE(LUMCD4,'(A)')'#set linestyle  3'
          WRITE(LUMCD4,'(A)')'#set linestyle  4'
          WRITE(LUMCD4,'(A)')'#set linestyle  7'
          WRITE(LUMCD4,'(A)')'set size 2.0,1.0'
@@ -4221,9 +4222,9 @@ Contains
          WRITE(LUMCD4,'(A)')'set terminal postscript eps enhanced color'
          WRITE(LUMCD4,'(A)')'set output ''comparedMCDspectra.ps'' '
          WRITE(LUMCD4,'(A)')'set style data linespoints'
-         WRITE(LUMCD4,'(A)')'#set linestyle  1' 
+         WRITE(LUMCD4,'(A)')'#set linestyle  1'
          WRITE(LUMCD4,'(A)')'#set linestyle  2'
-         WRITE(LUMCD4,'(A)')'#set linestyle  3' 
+         WRITE(LUMCD4,'(A)')'#set linestyle  3'
          WRITE(LUMCD4,'(A)')'#set linestyle  4'
          WRITE(LUMCD4,'(A)')'#set linestyle  7'
          WRITE(LUMCD4,'(A)')'set size 2.0,1.0'
@@ -4245,7 +4246,7 @@ Contains
    endif
    IF(MCDnexci.GT. 0)then
       write(lupri,'(A)')'The B terms of Magnetic Circular Dicroism'
-      do i=1,MCDnexci    
+      do i=1,MCDnexci
          write(lupri,'(A)')' '
          write(lupri,'(A,F12.8)')'Excitation Energy (a.u.)         :', freqB(i)
          write(lupri,'(A,F12.8)')'Excitation Energy (eV)           :', freqB(i)*hartree
@@ -4258,7 +4259,7 @@ Contains
          write(lupri,'(A,F16.8)')'NONLAO BTERM-result  (a.u.)      :', MCDBterm(i)
          write(lupri,'(A,F16.8)')'NONLAO BTERM-result  (std units) :', BtermConstant*MCDBterm(i)
       enddo
-      
+
       IF(nAterms.GT.0)write(lupri,'(A)')'The A terms of Magnetic Circular Dicroism'
       do i=1,nAterms
          write(lupri,'(A,F12.8)')'Excitation Energy (a.u.)         :', freqA(i)
@@ -4328,10 +4329,10 @@ WRITE(LUPRI,*) '=========================================================='
 
 call pert_dens(molcfg,S,(/'MAG '/),(/3/),(/D/),(/F/),Dx,Fx,freq=(/(0d0,0d0)/))
 Fx=0
-Factor=53.25135351884770E0_realk!53.2513539566280 !1e6*alpha^2 
+Factor=53.25135351884770E0_realk!53.2513539566280 !1e6*alpha^2
 allocate(NMST(3*natoms,3))
 do icoor=1,3
-   do jcoor=1,3*natoms  
+   do jcoor=1,3*natoms
       NMST(jcoor,icoor) = 0.0E0_realk
    enddo
 enddo
@@ -4339,18 +4340,18 @@ call rsp_oneave(molcfg, S,(/'NUCM'/),(/Dx/),(/3*natoms,3/), NMST)
 call rsp_oneave(molcfg, S,(/'NUCM','MAG '/),(/D/),(/3*natoms,3/), NMST)
 Dx=0
 do icoor=1,3
-   do jcoor=1,3*natoms  
+   do jcoor=1,3*natoms
       NMST(jcoor,icoor) = factor*NMST(jcoor,icoor)
    enddo
 enddo
 
 WRITE(LUPRI,*) " Total shielding tensor"
 allocate(atomname(natoms))
-do jcoor=1,natoms  
+do jcoor=1,natoms
    atomname(jcoor)=molcfg%setting%molecule(1)%p%ATOM(jcoor)%Name
 enddo
 
-do jcoor=1,natoms  
+do jcoor=1,natoms
    WRITE (LUPRI,'(20X,3(A,13X),/)') 'Bx', 'By', 'Bz'
    WRITE (LUPRI,'(2X,A8,3F15.8)')  atomname(jcoor)//CHRXYZ(1),&
    & (REAL(NMST(3*jCOOR-2,K)),K=1,3)
@@ -4362,7 +4363,7 @@ enddo
 WRITE(LUPRI,*) "      Absolute chemical shift"
 WRITE(LUPRI,*) "number of atoms"
 WRITE(LUPRI,*) natoms, "                          "
-do jcoor=1,natoms  
+do jcoor=1,natoms
    WRITE (LUPRI,'(2X,A8,f15.8)')  atomname(jcoor), 1.d0/3.d0*&
    &(REAL(NMST(3*jCOOR-2,1))+REAL(NMST(3*jCOOR-1,2))+REAL(NMST(3*jCOOR,3)))
 enddo
@@ -4375,8 +4376,8 @@ end subroutine NMRshieldresponse_driver
 
 subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
      &MCDAtermL,freqA,freqB,LORENTZ,Nsteps,GAMMAATERM,GAMMABTERM)
-  implicit none           
-  !> logical unit number of output 
+  implicit none
+  !> logical unit number of output
   integer,intent(in)     :: lupri
   integer,intent(in)     :: Nsteps,nAterms,nBterms
   !> MCD B terms in atomic units
@@ -4393,7 +4394,7 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
   real(realk),allocatable  :: Y(:),YL(:)
   real(realk),allocatable :: PUREB(:,:),PUREBL(:,:),PUREA(:,:),PUREAL(:,:)
   real(realk),allocatable :: Xcoor(:),COMBINED(:),COMBINEDL(:),Deltavec(:),Xcoor2(:),Xcoor3(:)
-  complex(realk),allocatable :: verdet(:),verdetL(:) 
+  complex(realk),allocatable :: verdet(:),verdetL(:)
   real(realk) :: Range,step,Estart,Eend,FUN,INT,x,DISPLACEMENT,FA
   character(len=16) :: filenameMCD
 !
@@ -4410,14 +4411,14 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
   !so to convert from au to standard we inverse this to obtain
   Real(realk),parameter :: AtermConstant=12.920947806163007
   Real(realk),parameter :: VerdetConstant=5.88764*1E-05_realk*33.53!0.152123007*1.0E-7_realk
-  !hc = 1239.8419300923944 eV*nm  
+  !hc = 1239.8419300923944 eV*nm
   !so  lambda (in nm) = hc/E (E in eV)
   !and E (in eV) = hc/lambda (lambda in nm)
   Real(realk),parameter :: hcConstant_eVnm=1239.8419300923944
   real(realk),parameter :: TWOPIM1 = 0.15915494309189535E0_realk
   real(realk),parameter :: hartree=27.21138386E0_realk
   Real(realk), parameter ::eVTOcm= 8065.54E0_realk !eV to cm^-1
-  real(realk), parameter :: autocm=hartree*eVTOcm 
+  real(realk), parameter :: autocm=hartree*eVTOcm
 
   print*,'freqA',freqA
   print*,'freqB',freqB
@@ -4486,24 +4487,24 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
      Allocate(COMBINEDL(lengthX))
      COMBINED = 0E0_realk
      COMBINEDL = 0E0_realk
-     DISPLACEMENT = 0E0_realk          
+     DISPLACEMENT = 0E0_realk
      !#################################################################
-     !#    THE Atomic unit B TERMS   
+     !#    THE Atomic unit B TERMS
      !#################################################################
      IF(nBterms .NE. 0)THEN
         Allocate(Y(nBterms))
         Allocate(YL(nBterms))
         IF(LORENTZ)THEN
-           !DETERMINE THE SCALING FACTORS FOR THE BTERMS 
+           !DETERMINE THE SCALING FACTORS FOR THE BTERMS
            DO i=1,nBterms
-              x=Estart   
+              x=Estart
               INT=0
               DO WHILE(x<Eend)
                  x=x+step
                  FUN=GAMMABTERM(i)/((x-freqB(i))**2+GAMMABTERM(i)**2)
                  INT=INT+(FUN/x)*step
               ENDDO
-              Y(i)=-MCDBterm(i)/INT 
+              Y(i)=-MCDBterm(i)/INT
               YL(i)=-MCDBtermL(i)/INT
            ENDDO
            !DO THE LINE SHAPE
@@ -4513,25 +4514,25 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
               DO WHILE(x<Eend)
                  x=x+step
                  lengthX=lengthX+1
-                 PUREB(lengthX,i)=Y(i)*GAMMABTERM(i)/((x-freqB(i))**2+GAMMABTERM(i)**2) 
-                 PUREBL(lengthX,i)=YL(i)*GAMMABTERM(i)/((x-freqB(i))**2+GAMMABTERM(i)**2) 
-                 COMBINED(lengthX) = COMBINED(lengthX) + PUREB(lengthX,i)  
-                 COMBINEDL(lengthX) = COMBINEDL(lengthX) + PUREBL(lengthX,i)  
+                 PUREB(lengthX,i)=Y(i)*GAMMABTERM(i)/((x-freqB(i))**2+GAMMABTERM(i)**2)
+                 PUREBL(lengthX,i)=YL(i)*GAMMABTERM(i)/((x-freqB(i))**2+GAMMABTERM(i)**2)
+                 COMBINED(lengthX) = COMBINED(lengthX) + PUREB(lengthX,i)
+                 COMBINEDL(lengthX) = COMBINEDL(lengthX) + PUREBL(lengthX,i)
               ENDDO
            ENDDO
         ELSE !GAUSSIAN
-           !DETERMINE THE SCALING FACTORS FOR THE BTERMS 
+           !DETERMINE THE SCALING FACTORS FOR THE BTERMS
            DO i=1,nBterms
-              x=Estart   
+              x=Estart
               INT=0
               DO WHILE(x<Eend)
                  x=x+step
-                 FUN=1/(gammaBTERM(i)*sqrt(2*PI))*EXP(-((x-freqB(i))**2)/(2*gammaBTERM(i)*gammaBTERM(i))) 
+                 FUN=1/(gammaBTERM(i)*sqrt(2*PI))*EXP(-((x-freqB(i))**2)/(2*gammaBTERM(i)*gammaBTERM(i)))
                  INT=INT+(FUN/x)*step
               ENDDO
               !PLOT IN ATOMIC UNIT THEN ELSE
-              Y(i)=-MCDBterm(i)/INT 
-              YL(i)=-MCDBtermL(i)/INT 
+              Y(i)=-MCDBterm(i)/INT
+              YL(i)=-MCDBtermL(i)/INT
            ENDDO
            !DO THE LINE SHAPE
            DO i=1,nBterms
@@ -4541,11 +4542,11 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
                  x=x+step
                  lengthX=lengthX+1
                  PUREB(lengthX,i)=Y(i)/(gammaBTERM(i)*sqrt(2*PI))*&
-                      & EXP(-((x-freqB(i))**2)/(2*gammaBTERM(i)*gammaBTERM(i))) 
+                      & EXP(-((x-freqB(i))**2)/(2*gammaBTERM(i)*gammaBTERM(i)))
                  PUREBL(lengthX,i)=YL(i)/(gammaBTERM(i)*sqrt(2*PI))*&
-                      & EXP(-((x-freqB(i))**2)/(2*gammaBTERM(i)*gammaBTERM(i))) 
-                 COMBINED(lengthX) = COMBINED(lengthX) + PUREB(lengthX,i)  
-                 COMBINEDL(lengthX) = COMBINEDL(lengthX) + PUREBL(lengthX,i)  
+                      & EXP(-((x-freqB(i))**2)/(2*gammaBTERM(i)*gammaBTERM(i)))
+                 COMBINED(lengthX) = COMBINED(lengthX) + PUREB(lengthX,i)
+                 COMBINEDL(lengthX) = COMBINEDL(lengthX) + PUREBL(lengthX,i)
               ENDDO
            ENDDO
         ENDIF
@@ -4553,23 +4554,23 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
         DeAllocate(YL)
      ENDIF
      !#################################################################
-     !#    THE Atomic unit A TERMS   
+     !#    THE Atomic unit A TERMS
      !#################################################################
      IF(nAterms .NE. 0)THEN
         Allocate(Y(nAterms))
         Allocate(YL(nAterms))
         IF(LORENTZ)THEN
-           !DETERMINE THE SCALING FACTORS FOR THE ATERMS 
+           !DETERMINE THE SCALING FACTORS FOR THE ATERMS
            DO i=1,nAterms
-              x=Estart   
+              x=Estart
               INT=0
               DO WHILE(x<Eend)
                  x=x+step
                  FUN=(2E0_realk*GAMMAATERM(i)*(x-freqA(i)))/((x-freqA(i))**2+GAMMAATERM(i)**2)**2
                  INT=INT+(x-freqA(i))*(FUN/x)*step
               ENDDO
-              Y(i)=MCDAterm(i)/INT 
-              YL(i)=MCDAtermL(i)/INT 
+              Y(i)=MCDAterm(i)/INT
+              YL(i)=MCDAtermL(i)/INT
            ENDDO
            !DO THE LINE SHAPE
            DO i=1,nAterms
@@ -4580,19 +4581,19 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
                  lengthX=lengthX+1
                  PUREA(lengthX,i)  =Y(i)*(2E0_realk*GAMMAATERM(i)*(x-freqA(i)))/((x-freqA(i))**2+GAMMAATERM(i)**2)**2
                  PUREAL(lengthX,i)=YL(i)*(2E0_realk*GAMMAATERM(i)*(x-freqA(i)))/((x-freqA(i))**2+GAMMAATERM(i)**2)**2
-                 COMBINED(lengthX) = COMBINED(lengthX) + PUREA(lengthX,i)  
-                 COMBINEDL(lengthX)= COMBINEDL(lengthX) + PUREAL(lengthX,i)  
+                 COMBINED(lengthX) = COMBINED(lengthX) + PUREA(lengthX,i)
+                 COMBINEDL(lengthX)= COMBINEDL(lengthX) + PUREAL(lengthX,i)
               ENDDO
            ENDDO
         ELSE !GAUSSIAN
-           !DETERMINE THE SCALING FACTORS FOR THE ATERMS 
+           !DETERMINE THE SCALING FACTORS FOR THE ATERMS
            DO i=1,nAterms
-              x=Estart   
+              x=Estart
               INT=0
               DO WHILE(x<Eend)
                  x=x+step
                  FUN=((x-freqA(i))/(gammaATERM(i)*gammaATERM(i)))/(gammaATERM(i)*sqrt(2*PI))*&
-                      &EXP(-((x-freqA(i))**2)/(2*gammaATERM(i)*gammaATERM(i))) 
+                      &EXP(-((x-freqA(i))**2)/(2*gammaATERM(i)*gammaATERM(i)))
                  INT=INT+(x-freqA(i))*(FUN/x)*step
               ENDDO
               Y(i)=MCDAterm(i)/INT
@@ -4606,11 +4607,11 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
                  x=x+step
                  lengthX=lengthX+1
                  PUREA(lengthX,i)=Y(i)*((x-freqA(i))/(gammaATERM(i)*gammaATERM(i)))/(gammaATERM(i)*sqrt(2*PI))*&
-                      &EXP(-((x-freqA(i))**2)/(2*gammaATERM(i)*gammaATERM(i))) 
+                      &EXP(-((x-freqA(i))**2)/(2*gammaATERM(i)*gammaATERM(i)))
                  PUREAL(lengthX,i)=YL(i)*((x-freqA(i))/(gammaATERM(i)*gammaATERM(i)))/(gammaATERM(i)*sqrt(2*PI))*&
-                      &EXP(-((x-freqA(i))**2)/(2*gammaATERM(i)*gammaATERM(i))) 
-                 COMBINED(lengthX) = COMBINED(lengthX) + PUREA(lengthX,i)  
-                 COMBINEDL(lengthX)= COMBINEDL(lengthX)+ PUREAL(lengthX,i)  
+                      &EXP(-((x-freqA(i))**2)/(2*gammaATERM(i)*gammaATERM(i)))
+                 COMBINED(lengthX) = COMBINED(lengthX) + PUREA(lengthX,i)
+                 COMBINEDL(lengthX)= COMBINEDL(lengthX)+ PUREAL(lengthX,i)
               ENDDO
            ENDDO
         ENDIF
@@ -4618,7 +4619,7 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
         DeAllocate(YL)
      ENDIF
      !#################################################################
-     !#    PRINT THE Atomic unit MCD SPECTRA   
+     !#    PRINT THE Atomic unit MCD SPECTRA
      !#################################################################
      LUMCD=-1
      CALL LSOPEN(LUMCD,'MCDspectraAU.dat','REPLACE','FORMATTED')
@@ -4656,7 +4657,7 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
      WRITE(LUMCD2,'(A)')'set terminal postscript eps enhanced color'
      WRITE(LUMCD2,'(A)')'set output ''simulatedMCDspectraAU.ps'' '
      WRITE(LUMCD2,'(A)')'set style data linespoints'
-     WRITE(LUMCD2,'(A)')'#set linestyle  1' 
+     WRITE(LUMCD2,'(A)')'#set linestyle  1'
      WRITE(LUMCD2,'(A)')'#set linestyle  2'
      WRITE(LUMCD2,'(A)')'#set linestyle  7'
      WRITE(LUMCD2,'(A)')'set size 2.0,1.0'
@@ -4679,7 +4680,7 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
   endif
 
   !#################################################################
-  !#   Standard UNITS which means CM^-1 for the freq and 
+  !#   Standard UNITS which means CM^-1 for the freq and
   !#   molar ellipticity for the ellipticity
   !#################################################################
   IF(nAterms.NE. 0 .AND. nBterms.NE. 0)then
@@ -4738,22 +4739,22 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
      COMBINEDL = 0E0_realk
      DISPLACEMENT = 0E0_realk
      !#################################################################
-     !#    THE B TERMS   
+     !#    THE B TERMS
      !#################################################################
      IF(nBterms .NE. 0)THEN
         Allocate(Y(nBterms))
         Allocate(YL(nBterms))
         IF(LORENTZ)THEN
-           !DETERMINE THE SCALING FACTORS FOR THE BTERMS 
+           !DETERMINE THE SCALING FACTORS FOR THE BTERMS
            DO i=1,nBterms
-              x=Estart   
+              x=Estart
               INT=0
               DO WHILE(x<Eend)
                  x=x+step
                  FUN=GAMMABTERM(i)*auTOcm/((x-freqB(i)*auTOcm)**2+(GAMMABTERM(i)*auTOcm)**2)
                  INT=INT+(FUN/x)*step
               ENDDO
-              Y(i)=-BtermConstant*MCDBterm(i)*33.53/INT 
+              Y(i)=-BtermConstant*MCDBterm(i)*33.53/INT
               YL(i)=-BtermConstant*MCDBtermL(i)*33.53/INT
            ENDDO
            !DO THE LINE SHAPE
@@ -4763,26 +4764,26 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
               DO WHILE(x<Eend)
                  x=x+step
                  lengthX=lengthX+1
-                 PUREB(lengthX,i)=Y(i)*GAMMABTERM(i)*auTOcm/((x-freqB(i)*auTOcm)**2+(GAMMABTERM(i)*auTOcm)**2) 
-                 PUREBL(lengthX,i)=YL(i)*GAMMABTERM(i)*auTOcm/((x-freqB(i)*auTOcm)**2+(GAMMABTERM(i)*auTOcm)**2) 
-                 COMBINED(lengthX) = COMBINED(lengthX) + PUREB(lengthX,i)  
-                 COMBINEDL(lengthX) = COMBINEDL(lengthX) + PUREBL(lengthX,i)  
+                 PUREB(lengthX,i)=Y(i)*GAMMABTERM(i)*auTOcm/((x-freqB(i)*auTOcm)**2+(GAMMABTERM(i)*auTOcm)**2)
+                 PUREBL(lengthX,i)=YL(i)*GAMMABTERM(i)*auTOcm/((x-freqB(i)*auTOcm)**2+(GAMMABTERM(i)*auTOcm)**2)
+                 COMBINED(lengthX) = COMBINED(lengthX) + PUREB(lengthX,i)
+                 COMBINEDL(lengthX) = COMBINEDL(lengthX) + PUREBL(lengthX,i)
               ENDDO
            ENDDO
         ELSE !gaussian
-           !DETERMINE THE SCALING FACTORS FOR THE BTERMS 
+           !DETERMINE THE SCALING FACTORS FOR THE BTERMS
            DO i=1,nBterms
-              x=Estart   
+              x=Estart
               INT=0
               DO WHILE(x<Eend)
                  x=x+step
                  FUN=1/(gammaBTERM(i)*auTOcm*sqrt(2*PI))*&
-                      & EXP(-((x-freqB(i)*auTOcm)**2)/(2*(gammaBTERM(i)*gammaBTERM(i)*auTOcm*auTOcm))) 
+                      & EXP(-((x-freqB(i)*auTOcm)**2)/(2*(gammaBTERM(i)*gammaBTERM(i)*auTOcm*auTOcm)))
                  INT=INT+(FUN/x)*step
               ENDDO
               !PLOT IN ATOMIC UNIT THEN ELSE
-              Y(i)=-BtermConstant*MCDBterm(i)*33.53/INT 
-              YL(i)=-BtermConstant*MCDBtermL(i)*33.53/INT 
+              Y(i)=-BtermConstant*MCDBterm(i)*33.53/INT
+              YL(i)=-BtermConstant*MCDBtermL(i)*33.53/INT
            ENDDO
            !DO THE LINE SHAPE
            DO i=1,nBterms
@@ -4792,11 +4793,11 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
                  x=x+step
                  lengthX=lengthX+1
                  PUREB(lengthX,i)=Y(i)/(gammaBTERM(i)*auTOcm*sqrt(2*PI))*&
-                      & EXP(-((x-freqB(i)*auTOcm)**2)/(2*gammaBTERM(i)*auTOcm*gammaBTERM(i)*auTOcm)) 
+                      & EXP(-((x-freqB(i)*auTOcm)**2)/(2*gammaBTERM(i)*auTOcm*gammaBTERM(i)*auTOcm))
                  PUREBL(lengthX,i)=YL(i)/(gammaBTERM(i)*auTOcm*sqrt(2*PI))*&
-                      & EXP(-((x-freqB(i)*auTOcm)**2)/(2*gammaBTERM(i)*auTOcm*gammaBTERM(i)*auTOcm)) 
-                 COMBINED(lengthX) = COMBINED(lengthX) + PUREB(lengthX,i)  
-                 COMBINEDL(lengthX) = COMBINEDL(lengthX) + PUREBL(lengthX,i)  
+                      & EXP(-((x-freqB(i)*auTOcm)**2)/(2*gammaBTERM(i)*auTOcm*gammaBTERM(i)*auTOcm))
+                 COMBINED(lengthX) = COMBINED(lengthX) + PUREB(lengthX,i)
+                 COMBINEDL(lengthX) = COMBINEDL(lengthX) + PUREBL(lengthX,i)
               ENDDO
            ENDDO
         ENDIF
@@ -4804,23 +4805,23 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
         DeAllocate(YL)
      ENDIF
      !#################################################################
-     !#    THE A TERMS   
+     !#    THE A TERMS
      !#################################################################
      IF(nAterms .NE. 0)THEN
         Allocate(Y(nAterms))
         Allocate(YL(nAterms))
         IF(LORENTZ)THEN
-           !DETERMINE THE SCALING FACTORS FOR THE ATERMS 
+           !DETERMINE THE SCALING FACTORS FOR THE ATERMS
            DO i=1,nAterms
-              x=Estart   
+              x=Estart
               INT=0
               DO WHILE(x<Eend)
                  x=x+step
                  FUN=(2E0_realk*GAMMAATERM(i)*auTOcm*(x-freqA(i)*auTOcm))/((x-freqA(i)*auTOcm)**2+(GAMMAATERM(i)*auTOcm)**2)**2
                  INT=INT+(x-freqA(i)*auTOcm)*(FUN/x)*step
               ENDDO
-              Y(i)=AtermConstant*MCDAterm(i)*33.53/INT 
-              YL(i)=AtermConstant*MCDAtermL(i)*33.53/INT 
+              Y(i)=AtermConstant*MCDAterm(i)*33.53/INT
+              YL(i)=AtermConstant*MCDAtermL(i)*33.53/INT
            ENDDO
            !DO THE LINE SHAPE
            DO i=1,nAterms
@@ -4833,19 +4834,19 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
 		 &((x-freqA(i)*auTOcm)**2+(GAMMAATERM(i)*auTOcm)**2)**2
                  PUREAL(lengthX,i) =YL(i)*(2E0_realk*GAMMAATERM(i)*auTOcm*(x-freqA(i)*auTOcm))/&
 		 &((x-freqA(i)*auTOcm)**2+(GAMMAATERM(i)*auTOcm)**2)**2
-                 COMBINED(lengthX) = COMBINED(lengthX) + PUREA(lengthX,i)  
-                 COMBINEDL(lengthX)= COMBINEDL(lengthX) + PUREAL(lengthX,i)  
+                 COMBINED(lengthX) = COMBINED(lengthX) + PUREA(lengthX,i)
+                 COMBINEDL(lengthX)= COMBINEDL(lengthX) + PUREAL(lengthX,i)
               ENDDO
            ENDDO
         ELSE !GAUSSIAN
-           !DETERMINE THE SCALING FACTORS FOR THE ATERMS 
+           !DETERMINE THE SCALING FACTORS FOR THE ATERMS
            DO i=1,nAterms
-              x=Estart   
+              x=Estart
               INT=0
               DO WHILE(x<Eend)
                  x=x+step
                  FUN=((x-freqA(i)*auTOcm)/(gammaATERM(i)*auTOcm*gammaATERM(i)*auTOcm))/(gammaATERM(i)*auTOcm*sqrt(2*PI))*&
-                      &EXP(-((x-freqA(i)*auTOcm)**2)/(2*gammaATERM(i)*auTOcm*gammaATERM(i)*auTOcm)) 
+                      &EXP(-((x-freqA(i)*auTOcm)**2)/(2*gammaATERM(i)*auTOcm*gammaATERM(i)*auTOcm))
                  INT=INT+(x-freqA(i)*auTOcm)*(FUN/x)*step
               ENDDO
               Y(i)=AtermConstant*MCDAterm(i)*33.53/INT
@@ -4860,12 +4861,12 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
                  lengthX=lengthX+1
                  PUREA(lengthX,i) = Y(i)*((x-freqA(i)*auTOcm)/(gammaATERM(i)*auTOcm*gammaATERM(i)*auTOcm))/&
 		 &(gammaATERM(i)*auTOcm*sqrt(2*PI))*&
-                      &EXP(-((x-freqA(i)*auTOcm)**2)/(2*gammaATERM(i)*auTOcm*gammaATERM(i)*auTOcm)) 
+                      &EXP(-((x-freqA(i)*auTOcm)**2)/(2*gammaATERM(i)*auTOcm*gammaATERM(i)*auTOcm))
                  PUREAL(lengthX,i)=YL(i)*((x-freqA(i)*auTOcm)/(gammaATERM(i)*auTOcm*gammaATERM(i)*auTOcm))/&
 		 &(gammaATERM(i)*auTOcm*sqrt(2*PI))*&
-                      &EXP(-((x-freqA(i)*auTOcm)**2)/(2*gammaATERM(i)*auTOcm*gammaATERM(i)*auTOcm)) 
-                 COMBINED(lengthX) = COMBINED(lengthX) + PUREA(lengthX,i)  
-                 COMBINEDL(lengthX)= COMBINEDL(lengthX)+ PUREAL(lengthX,i)  
+                      &EXP(-((x-freqA(i)*auTOcm)**2)/(2*gammaATERM(i)*auTOcm*gammaATERM(i)*auTOcm))
+                 COMBINED(lengthX) = COMBINED(lengthX) + PUREA(lengthX,i)
+                 COMBINEDL(lengthX)= COMBINEDL(lengthX)+ PUREAL(lengthX,i)
               ENDDO
            ENDDO
         ENDIF
@@ -4873,7 +4874,7 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
         DeAllocate(YL)
      ENDIF
      !#################################################################
-     !#    PRINT THE MCD SPECTRA   
+     !#    PRINT THE MCD SPECTRA
      !#################################################################
      LUMCD=-1
      CALL LSOPEN(LUMCD,'MCDspectra.dat','REPLACE','FORMATTED')
@@ -4884,7 +4885,7 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
      ENDDO
      CALL LSCLOSE(LUMCD,'KEEP')
 
-     DO J=1,nBterms     
+     DO J=1,nBterms
         LUMCD=-1
         call generateMCDFilename(filenameMCD,'Bterm',J)
         CALL LSOPEN(LUMCD,TRIM(filenameMCD),'REPLACE','FORMATTED')
@@ -4893,7 +4894,7 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
         ENDDO
         CALL LSCLOSE(LUMCD,'KEEP')
      ENDDO
-     DO J=1,nAterms     
+     DO J=1,nAterms
         LUMCD=-1
         call generateMCDFilename(filenameMCD,'Aterm',J)
         CALL LSOPEN(LUMCD,TRIM(filenameMCD),'REPLACE','FORMATTED')
@@ -4910,7 +4911,7 @@ subroutine simulateSpectra(lupri,nBterms,nAterms,MCDBterm,MCDBtermL,MCDAterm,&
      WRITE(LUMCD2,'(A)')'set terminal postscript eps enhanced color'
      WRITE(LUMCD2,'(A)')'set output ''simulatedMCDspectra.ps'' '
      WRITE(LUMCD2,'(A)')'set style data linespoints'
-     WRITE(LUMCD2,'(A)')'#set linestyle  1' 
+     WRITE(LUMCD2,'(A)')'#set linestyle  1'
      WRITE(LUMCD2,'(A)')'#set linestyle  2'
      WRITE(LUMCD2,'(A)')'#set linestyle  7'
      WRITE(LUMCD2,'(A)')'set size 2.0,1.0'
@@ -4956,8 +4957,8 @@ subroutine write_transition_density_matrix(nexci_max,lupri)
   integer, intent(in)            :: nexci_max,lupri
   !
   integer :: j,luExciTransDensMat
-  real(realk) :: ExEnergies(nexci_max) 
-  character(len=19) :: Filename 
+  real(realk) :: ExEnergies(nexci_max)
+  character(len=19) :: Filename
   logical :: OnMaster
   OnMaster=.TRUE.
   Do j=1,nexci_max
@@ -4965,10 +4966,10 @@ subroutine write_transition_density_matrix(nexci_max,lupri)
      WRITE(lupri,'(A,F16.8)')&
       & 'Writing transition density matrix to the state with excitation energy',ExEnergies(j)
      Filename = 'ExciTransDensMat'//Char(j/100+48)//Char(mod(j,100)/10+48)//Char(mod(mod(j,100),10)+48)
-     WRITE(lupri,'(A,A)')'To Disk with Filename',Filename    
+     WRITE(lupri,'(A,A)')'To Disk with Filename',Filename
      luExciTransDensMat = -1
      CALL LSOPEN(luExciTransDensMat,Filename,'unknown','UNFORMATTED')
-     rewind(luExciTransDensMat)    
+     rewind(luExciTransDensMat)
      call mat_write_to_disk(luExciTransDensMat,rsp_eq_sol(j)%D,OnMaster)
      CALL LSCLOSE(luExciTransDensMat,'KEEP')
   enddo
@@ -4978,9 +4979,9 @@ end subroutine write_transition_density_matrix
  !> \author Thomas Kjaergaard
  !> \date 2010-03
  !>
- !> Main driver to determine the full dipole moment matrix $\mu_{xy}$ where $\mu_{00}$ is the 
- !> dipole moment of the ground state while $\mu_{11}$ are the state dipole moments of the first 
- !> excited state, and $\mu_{ij}$ it the transition dipole moment between state i and j. 
+ !> Main driver to determine the full dipole moment matrix $\mu_{xy}$ where $\mu_{00}$ is the
+ !> dipole moment of the ground state while $\mu_{11}$ are the state dipole moments of the first
+ !> excited state, and $\mu_{ij}$ it the transition dipole moment between state i and j.
  !> <br><br>
  !> The input structure for response functions is as follows:
  !> <br><br>
@@ -4988,11 +4989,11 @@ end subroutine write_transition_density_matrix
  !> <br>
  !> *DIPOLEMOMENTMATRIX
  !> <br> <br>
- !> Questions regarding this driver, the input structure etc. 
+ !> Questions regarding this driver, the input structure etc.
  !> may be addressed to tkjaergaard@chem.au.dk.
  subroutine DipoleMomentMatrix_driver(lupri,setting,decomp,solver,F,D,S)
   implicit none
-  !> logical unit number of output 
+  !> logical unit number of output
   integer,intent(in)                :: lupri
   !> Info on molecule needed by solver and integral programs
   type(LSSETTING),intent(in),target :: setting
@@ -5028,11 +5029,11 @@ end subroutine write_transition_density_matrix
   Dir(2) = 'Y coordinate'
   Dir(3) = 'Z coordinate'
   write(lupri,*)'******************************************************'
-  write(lupri,*)'**                                                  **'  
+  write(lupri,*)'**                                                  **'
   write(lupri,*)'**  DipoleMomentMatrix Calculation                  **'
-  write(lupri,*)'**                                                  **'  
+  write(lupri,*)'**                                                  **'
   write(lupri,*)'******************************************************'
-  
+
   !create config struct to be passed to rsp_contribs / rsp_equations
 !/*point to natoms within structure*/
   molcfg = rsp_molcfg(S,setting%MOLECULE(1)%p%Natoms, &
@@ -5049,14 +5050,14 @@ end subroutine write_transition_density_matrix
   enddo
 
   ! Step 2: Transition moments between the groundstate and the excited states
-  
+
   !calc excitation energies and transition densities
   call transition_moment_density_matrix(molcfg,F,D,S,nexci_max)
   call write_transition_density_matrix(nexci_max,decomp%lupri)
 
 !  write(lupri,*)'DipoleMomentMatrix: done transition_moment_density_matrix'
   maxdim = 3
-  n_rspfunc = nexci_max 
+  n_rspfunc = nexci_max
   allocate(rsp_results(maxdim,n_rspfunc))
   rsp_results(:,:) = (0.0E0_realk, 0.0E0_realk)
 !  WRITE(lupri,'(A)')'DipoleMomentMatrix: Transition moments between the groundstate and the excited states'
@@ -5067,17 +5068,17 @@ end subroutine write_transition_density_matrix
   do i = 1,nexci_max
      excitationFreq(i) = REAL(rsp_eq_sol(i)%fld(1)%freq)
      call initialize_RspFunc(tmpRspFunc)
-     tmpRspFunc%order = 2     
+     tmpRspFunc%order = 2
      tmpRspFunc%code(1) = 'EL  '
-     tmpRspFunc%code(2) = 'EXCI'     
-     tmpRspFunc%first_comp(1) = 1    
-     tmpRspFunc%dims(1) = 3    
+     tmpRspFunc%code(2) = 'EXCI'
+     tmpRspFunc%first_comp(1) = 1
+     tmpRspFunc%dims(1) = 3
      tmpRspFunc%freq(2) = -rsp_eq_sol(i)%fld(1)%freq
      tmpRspFunc%freq(3) =  rsp_eq_sol(i)%fld(1)%freq
      tmpRspFunc%trans_moment = .TRUE. !single residue
-     tmpRspFunc%trans_moment_order = 1 
+     tmpRspFunc%trans_moment_order = 1
      tmpRspFunc%ExNumber1 = i
-     !calc transition moments 
+     !calc transition moments
      call linear_response(molcfg,F,D,S,tmpRspFunc, &
           &rsp_results(1:maxdim,i), maxdim)
 !     WRITE(lupri,'(I5,2X,F10.6,2X,F10.6,2X,F10.7,2X,F10.7,2X,F10.7,6X,A4)') &

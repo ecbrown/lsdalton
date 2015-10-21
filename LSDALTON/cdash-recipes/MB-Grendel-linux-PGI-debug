@@ -3,7 +3,7 @@ TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/DaltonPGIDebug
 SCRATCH_DIR=/tmp/tkjaer/DaltonPGIDebug
 rm -rf $TMP_DIR 
 rm -rf $SCRATCH_DIR
-git clone --recursive git@gitlab.com:dalton/dalton.git $TMP_DIR
+git clone --recursive git@gitlab.com:dalton/lsdalton.git $TMP_DIR
 cd $TMP_DIR
 #git checkout linsca-develop
 #git checkout Dalton2013_release
@@ -19,7 +19,7 @@ export CTEST_PROJECT_NAME=LSDALTON
 export PATH=/usr/local/torque/bin:/com/pgi/linux86-64/2015/bin:/com/bin:/usr/local/bin:/bin:/usr/bin:$PATH
 export LD_LIBRARY_PATH=/com/pgi/linux86-64/2015/bin:$LD_LIBRARY_PATH
 #./setup --fc=pgf90 --cc=pgcc --blas=builtin --lapack=builtin -DENABLE_DEC=ON -DENABLE_TENSORS=ON -D BUILDNAME="RB-Grendel-linux-PGI-debug" --type=debug --check
-./setup --fc=pgf90 --cc=pgcc --cxx=pgc++ -DENABLE_DEC=ON -DENABLE_TENSORS=ON -D BUILDNAME="MB-Grendel-linux-PGI-debug" --type=debug --check -D ENABLE_EFS=OFF -D ENABLE_GEN1INT=OFF -D ENABLE_PELIB=OFF -DENABLE_RSP=OFF
+./setup --fc=pgf90 --cc=pgcc --cxx=pgc++ -DENABLE_DEC=ON -DENABLE_TENSORS=ON -D ENABLE_GEN1INT=OFF -D ENABLE_PELIB=OFF -D ENABLE_PCMSOLVER=OFF -D ENABLE_VPOTDAMP=OFF -D ENABLE_OPENRSP=OFF -D ENABLE_XCFUN=OFF -DENABLE_-D BUILDNAME="MB-Grendel-linux-PGI-debug" --type=debug --check -D ENABLE_EFS=OFF -D ENABLE_GEN1INT=OFF -D ENABLE_PELIB=OFF -DENABLE_RSP=OFF
 ##########################################################################################################################################################################################################
 
 cd $TMP_DIR/build

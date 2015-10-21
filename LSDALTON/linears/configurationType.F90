@@ -25,9 +25,15 @@ use lattice_type, only: lvec_list_t
 use davidson_settings, only: RedSpaceItem
 use arhDensity, only: solveritem
 #ifdef HAS_PCMSOLVER
-use ls_pcm_config, only: pcmtype
+use pcm_config, only: pcmtype
 #endif
 use precision
+#if defined(ENABLE_LS_QCMATRIX)
+use ls_qcmatrix_wrapper, only: qcmat_cfg_t
+#endif
+#if defined(ENABLE_LS_OPENRSP)
+use ls_openrsp_wrapper, only: openrsp_cfg_t
+#endif
 
 private
 public :: responseitem,ConfigItem,LowAccuracyStartType,&
@@ -135,6 +141,14 @@ type ConfigItem
    logical              :: doF12
    !> Should we do an RIMP2 calc which requires a AUX basis
    logical              :: doRIMP2
+#if defined(ENABLE_LS_QCMATRIX)
+   logical :: do_qcmatrix = .false.
+   type(qcmat_cfg_t) ls_qcmat_cfg
+#endif
+#if defined(ENABLE_LS_OPENRSP)
+   logical :: do_openrsp = .false.
+   type(openrsp_cfg_t) ls_openrsp_cfg
+#endif
    !> do MPI testing of mpicopy_setting and mpicopy_screen
    logical              :: doTestMPIcopy
    !> do testing of the high-order derivative integrals (HODI)

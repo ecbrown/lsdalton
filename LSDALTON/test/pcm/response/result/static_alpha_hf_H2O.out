@@ -1,0 +1,2116 @@
+ THIS IS A DEBUG BUILD
+  
+     ******************************************************************    
+     **********  LSDALTON - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+      This is output from LSDALTON 2015.alpha
+  
+  
+      IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+      THE FOLLOWING PAPER SHOULD BE CITED:
+      
+      K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+      L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+      P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+      J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+      L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+      A. Halkier, C. Haettig, H. Heiberg,
+      T. Helgaker, A. C. Hennum, H. Hettema,
+      E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+      M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+      D. Jonsson, P. Joergensen, J. Kauczor,
+      S. Kirpekar, T. Kjaergaard, W. Klopper,
+      S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+      A. Krapp, K. Kristensen, A. Ligabue,
+      O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+      C. Neiss, C. B. Nielsen, P. Norman,
+      J. Olsen, J. M. H. Olsen, A. Osted,
+      M. J. Packer, F. Pawlowski, T. B. Pedersen,
+      P. F. Provasi, S. Reine, Z. Rinkevicius,
+      T. A. Ruden, K. Ruud, V. Rybkin,
+      P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+      T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+      K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+      P. R. Taylor, A. M. Teale, E. I. Tellgren,
+      D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+      O. Vahtras, M. A. Watson, D. J. D. Wilson,
+      M. Ziolkowski, and H. AAgren,
+      "The Dalton quantum chemistry program system",
+      WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                                
+      LSDALTON authors in alphabetical order (main contribution(s) in parenthesis)
+      ----------------------------------------------------------------------------
+      Vebjoern Bakken,         University of Oslo,        Norway    (geometry optimizer)
+      Radovan Bast,            KTH Stockholm,             Sweden    (CMake, Testing)
+      Sonia Coriani,           University of Trieste,     Italy     (response)
+      Patrick Ettenhuber,      Aarhus University,         Denmark   (CCSD)
+      Trygve Helgaker,         University of Oslo,        Norway    (supervision)
+      Stinne Hoest,            Aarhus University,         Denmark   (SCF optimization)
+      Ida-Marie Hoeyvik,       Aarhus University,         Denmark   (orbital localization, SCF optimization)
+      Robert Izsak,            University of Oslo,        Norway    (ADMM)
+      Branislav Jansik,        Aarhus University,         Denmark   (trilevel, orbital localization)
+      Poul Joergensen,         Aarhus University,         Denmark   (supervision)
+      Joanna Kauczor,          Aarhus University,         Denmark   (response solver)
+      Thomas Kjaergaard,       Aarhus University,         Denmark   (response, integrals)
+      Andreas Krapp,           University of Oslo,        Norway    (FMM, dispersion-corrected DFT)
+      Kasper Kristensen,       Aarhus University,         Denmark   (response, DEC)
+      Patrick Merlot,          University of Oslo,        Norway    (ADMM)
+      Cecilie Nygaard,         Aarhus University,         Denmark   (SOEO)
+      Jeppe Olsen,             Aarhus University,         Denmark   (supervision)
+      Simen Reine,             University of Oslo,        Norway    (integrals, geometry optimizer)
+      Vladimir Rybkin,         University of Oslo,        Norway    (geometry optimizer, dynamics)
+      Pawel Salek,             KTH Stockholm,             Sweden    (FMM, DFT functionals)
+      Andrew M. Teale,         University of Nottingham   England   (E-coefficients)
+      Erik Tellgren,           University of Oslo,        Norway    (density fitting, E-coefficients)
+      Andreas J. Thorvaldsen,  University of Tromsoe,     Norway    (response)
+      Lea Thoegersen,          Aarhus University,         Denmark   (SCF optimization)
+      Mark Watson,             University of Oslo,        Norway    (FMM)
+      Marcin Ziolkowski,       Aarhus University,         Denmark   (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+ Who compiled             | roberto
+ Host                     | spongebob
+ System                   | Linux-3.13.0-44-generic
+ CMake generator          | Unix Makefiles
+ Processor                | x86_64
+ 64-bit integers          | OFF
+ MPI                      | OFF
+ Fortran compiler         | /usr/bin/gfortran
+ Fortran compiler version | GNU Fortran (Ubuntu 4.8.2-19ubuntu1) 4.8.2
+ C compiler               | /usr/bin/gcc
+ C compiler version       | gcc (Ubuntu 4.8.2-19ubuntu1) 4.8.2
+ C++ compiler             | /usr/bin/g++
+ C++ compiler version     | g++ (Ubuntu 4.8.2-19ubuntu1) 4.8.2
+ BLAS                     | /usr/lib/atlas-base/libf77blas.so;/usr/lib/atlas-b
+                          | ase/libcblas.so;/usr/lib/atlas-base/libatlas.so
+ LAPACK                   | /usr/lib/atlas-base/libatlas.so;/usr/lib/atlas-bas
+                          | e/atlas/liblapack.so
+ Static linking           | OFF
+ Last Git revision        | 91950bbc8f899ac9718d516f6730b0c9f6a4b4d1
+ Git branch               | pcm
+ Configuration time       | 2015-01-25 15:48:16.331766
+
+
+       Input processing for the Polarizable Continuum Model module
+       -----------------------------------------------------------
+
+  ===== Polarizable Continuum Model calculation set-up =====
+ * Polarizable Continuum Model using PCMSolver external module:
+   1: Converged potentials and charges at tesserae representative points written on file.
+   2: Use total potentials and apparent charges.
+   3: Print potentials and charges at tesserae representative points.
+
+
+ * PCMSolver, an API for the Polarizable Continuum Model electrostatic problem. Version 1.0.1
+   Main authors: R. Di Remigio, L. Frediani, K. Mozgawa
+    With contributions from:
+     R. Bast            (CMake framework)
+     S. Corni           (Metal sphere Green's function)
+     U. Ekstroem        (automatic differentiation library)
+     H. Harbrecht       (wavelet cavity and solvers libraries)
+     J. Juselius        (input parsing library and CMake framework)
+     C. S. Pomelli      (TsLess cavity library)
+     M. Randrianarivony (wavelet cavity library)
+     V. Weijo           (wavelet libraries and cavity visualization scripts)
+   Theory: - J. Tomasi, B. Mennucci and R. Cammi:
+            "Quantum Mechanical Continuum Solvation Models", Chem. Rev., 105 (2005) 2999
+   PCMSolver is distributed under the terms of the GNU Lesser General Public License.
+
+
+Start simulation
+     Date and time (Linux)  : Sun Jan 25 15:50:50 2015
+     Host name              : spongebob                               
+                      
+ -----------------------------------------
+          PRINTING THE MOLECULE.INP FILE 
+ -----------------------------------------
+                      
+  BASIS                                   
+  3-21G                                   
+  Water R(OH) = 0.95Aa , <HOH = 109 deg.  
+  Distance in Aangstroms                  
+  Atomtypes=2 NoSymmetry                                      
+  Charge=8.0 Atoms=1                                          
+  O      0.00000   0.00000   0.00000                          
+  Charge=1.0 Atoms=2                                          
+  H1     0.55168   0.77340   0.00000                          
+  H2     0.55168  -0.77340   0.00000                          
+                      
+ -----------------------------------------
+          PRINTING THE LSDALTON.INP FILE 
+ -----------------------------------------
+                      
+  **GENERAL                                                                                           
+  **WAVE FUNCTIONS                                                                                    
+  .HF                                                                                                 
+  *DENSOPT                                                                                            
+  .RH                                                                                                 
+  .DIIS                                                                                               
+  **PCM                                                                                               
+  .PRINT                                                                                              
+  11                                                                                                  
+  **RESPONS                                                                                           
+  *SOLVER                                                                                             
+  .CONVDYN                                                                                            
+  TIGHT                                                                                               
+  *ALPHA                                                                                              
+  *END OF INPUT                                                                                       
+  
+  MOLPRINT IS SET TO       0
+
+
+                    Cartesian Coordinates Linsca (au)
+                    ---------------------------------
+
+   Total number of coordinates:  9
+   Written in atomic units    
+ 
+   1   O        x      0.0000000000
+   2            y      0.0000000000
+   3            z      0.0000000000
+ 
+   4   H1       x      0.5516800000
+   5            y      0.7734000000
+   6            z      0.0000000000
+ 
+   7   H2       x      0.5516800000
+   8            y     -0.7734000000
+   9            z      0.0000000000
+ 
+
+WARNING: Number of short HX and YX bond lengths:    2    0
+WARNING: If not intentional, maybe your coordinates were in Angstrom,
+WARNING: but "Angstrom" was not specified in .mol file
+ 
+ BASISSETLIBRARY  : REGULAR  
+   
+BASISSETLIBRARY
+ Number of Basisset           1
+ BASISSET:  3-21G                                             
+  CHARGES:    8.0000    1.0000
+                      
+   
+  CALLING BUILD BASIS WITH DEFAULT REGULAR   BASIS
+   
+ OPENING FILE/home/roberto/Workspace/dalton/build/basis/3-21G
+ PRINT MOLECULE AND BASIS IN FULL INPUT
+                      
+THE MOLECULE
+ --------------------------------------------------------------------
+ Molecular Charge                    :    0.0000
+    Regular basisfunctions             :       13
+    Valence basisfunctions             :        0
+    Primitive Regular basisfunctions   :       21
+    Primitive Valence basisfunctions   :        0
+ --------------------------------------------------------------------
+                      
+                      
+ --------------------------------------------------------------------
+  atom  charge  Atomicbasis    Phantom   nPrimREG  nContREG
+ --------------------------------------------------------------------
+     1   8.000  3-21G           F             15           9
+     2   1.000  3-21G           F              3           2
+     3   1.000  3-21G           F              3           2
+                      
+ The cartesian centers in Atomic units. 
+  ATOM  NAME  ISOTOPE            X                 Y                 Z     
+     1  O           1        0.00000000        0.00000000        0.00000000
+     2  H1          1        0.55168000        0.77340000        0.00000000
+     3  H2          1        0.55168000       -0.77340000        0.00000000
+                      
+                      
+Atoms and basis sets
+  Total number of atoms        :      3
+  THE  REGULAR   is on R =   1
+---------------------------------------------------------------------
+  atom label  charge basisset                prim     cont   basis
+---------------------------------------------------------------------
+      1 O      8.000 3-21G                     15        9 [6s3p|3s2p]                                  
+      2 H1     1.000 3-21G                      3        2 [3s|2s]                                      
+      3 H2     1.000 3-21G                      3        2 [3s|2s]                                      
+---------------------------------------------------------------------
+total         10                               21       13
+---------------------------------------------------------------------
+                      
+ Configuration:
+ ==============
+    This is a Single core calculation. (no OpenMP)
+    This is a serial calculation (no MPI)
+
+Density subspace min. method    : DIIS                    
+Density optimization : Diagonalization                    
+
+ Maximum size of Fock/density queue in averaging:          10
+
+Convergence threshold for gradient:   0.10E-03
+ 
+We perform the calculation in the Grand Canonical basis
+(see PCCP 2009, 11, 5805-5813)
+To use the standard input basis use .NOGCBASIS
+ 
+Since the input basis set is a segmented contracted basis we
+perform the integral evaluation in the more efficient
+standard input basis and then transform to the Grand 
+Canonical basis, which is general contracted.
+You can force the integral evaluation in Grand 
+Canonical basis by using the keyword
+.NOGCINTEGRALTRANSFORM
+ 
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
+ The SCF Convergence Criteria is applied to the gradnorm in AO basis
+
+ End of configuration!
+
+ 
+Matrix type: mtype_dense
+ 
+ A set of atomic calculations are performed in order to construct
+ the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+ as well as JCTC 5, 1027 (2009)
+ This is done in order to use the TRILEVEL starting guess and 
+ perform orbital localization
+ This is Level 1 of the TRILEVEL starting guess and is performed per default.
+ The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+ under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+ or orbital localization.
+ 
+
+ Level 1 atomic calculation on 3-21G Charge   8
+ ================================================
+ The Coulomb energy contribution    49.780354345454583     
+ The Exchange energy contribution    9.3568792711789346     
+ The Fock energy contribution   -40.423475074275643     
+*******************************************************************************************###
+ it        E(HF)            dE(HF)         exit      alpha RHshift   RHinfo  AO gradient     ###
+*******************************************************************************************###
+  1    -69.1958692875    0.00000000000    0.00      0.00000    0.00    0.0000000    7.66E+00  ###
+ The Coulomb energy contribution    32.320027116875615     
+ The Exchange energy contribution    7.1772188730139570     
+ The Fock energy contribution   -25.142808243861662     
+  2    -73.3827432449   -4.18687395742    0.00      0.00000    0.00    0.0000000    3.24E+00  ###
+ The Coulomb energy contribution    36.017794210783109     
+ The Exchange energy contribution    7.5835668471848887     
+ The Fock energy contribution   -28.434227363598222     
+  3    -73.8637832343   -0.48103998935   -1.00      0.00000    0.00    0.0000000    1.91E-01  ###
+ The Coulomb energy contribution    36.230350095032342     
+ The Exchange energy contribution    7.6051146456242229     
+ The Fock energy contribution   -28.625235449408134     
+  4    -73.8653859895   -0.00160275526   -1.00      0.00000    0.00    0.0000000    3.25E-02  ###
+ The Coulomb energy contribution    36.192099198931473     
+ The Exchange energy contribution    7.6003698319325936     
+ The Fock energy contribution   -28.591729366998862     
+  5    -73.8654283554   -0.00004236591   -1.00      0.00000    0.00    0.0000000    7.33E-04  ###
+
+ Level 1 atomic calculation on 3-21G Charge   1
+ ================================================
+ The Coulomb energy contribution   0.31999099679088405     
+ The Exchange energy contribution   0.15999549839544203     
+ The Fock energy contribution  -0.15999549839544200     
+*******************************************************************************************###
+ it        E(HF)            dE(HF)         exit      alpha RHshift   RHinfo  AO gradient     ###
+*******************************************************************************************###
+  1     -0.3362031110    0.00000000000    0.00      0.00000    0.00    0.0000000    1.99E-01  ###
+ The Coulomb energy contribution   0.29618368113306048     
+ The Exchange energy contribution   0.14809184056653021     
+ The Fock energy contribution  -0.14809184056653024     
+  2     -0.3429646205   -0.00676150947    0.00      0.00000    0.00    0.0000000    1.32E-02  ###
+ The Coulomb energy contribution   0.29461453254689773     
+ The Exchange energy contribution   0.14730726627344887     
+ The Fock energy contribution  -0.14730726627344887     
+  3     -0.3429945468   -0.00002992637   -1.00      0.00000    0.00    0.0000000    3.65E-05  ###
+ 
+Matrix type: mtype_dense
+
+
+~~~~~~~~~~ PCMSolver ~~~~~~~~~~
+Using CODATA 2010 set of constants.
+Input parsing done API-side
+========== Cavity 
+Cavity type: GePol
+Average area = 1.07132 AU^2
+Probe radius = 2.61727 AU
+Number of spheres = 3 [initial = 3; added = 0]
+Number of finite elements = 164
+========== Solver 
+Solver Type: IEFPCM, isotropic
+PCM matrix hermitivitized
+============ Medium 
+Medium initialized from solvent built-in data.
+Solvent name:          Water
+Static  permittivity = 78.39
+Optical permittivity = 1.776
+Solvent radius =       1.385
+.... Inside 
+Green's function type: vacuum
+.... Outside 
+Green's function type: uniform dielectric
+Permittivity = 78.39
+
+
+ PCMSolver interface correctly initialized
+
+ First density: Atoms in molecule guess
+
+ The Coulomb energy contribution    47.209551966252910     
+ The Exchange energy contribution   -9.4608968716029089     
+ The Fock energy contribution   -37.748655094649990     
+                    MEP and ASC at iteration           1
+Finite element #          Total MEP                          Total ASC
+     1                     0.004712217891                    -0.000056268813
+     2                     0.003964842482                    -0.000246221518
+     3                     0.004536734180                    -0.000313931879
+     4                     0.001910386651                     0.000056454136
+     5                     0.004539671065                    -0.000077838171
+     6                     0.003681975728                    -0.000055625127
+     7                     0.002034045982                     0.000100342054
+     8                     0.001074981340                     0.000069887827
+     9                     0.004608081310                    -0.000047553241
+    10                     0.005226665276                    -0.000016872319
+    11                     0.003429992124                    -0.000202966697
+    12                     0.004889312537                    -0.000274724708
+    13                     0.003247847892                    -0.000051749778
+    14                     0.001503189106                     0.000090962334
+    15                     0.004712217891                    -0.000056268813
+    16                     0.003964842482                    -0.000246221518
+    17                     0.004536734180                    -0.000313931879
+    18                     0.001910386651                     0.000056454136
+    19                     0.004539671065                    -0.000077838171
+    20                     0.003681975728                    -0.000055625127
+    21                     0.002034045982                     0.000100342054
+    22                     0.001074981340                     0.000069887827
+    23                     0.004608081310                    -0.000047553241
+    24                     0.005226665276                    -0.000016872319
+    25                     0.003429992124                    -0.000202966697
+    26                     0.004889312537                    -0.000274724708
+    27                     0.003247847892                    -0.000051749778
+    28                     0.001503189106                     0.000090962334
+    29                     0.003671740764                    -0.000145904705
+    30                     0.001392513928                     0.000055680376
+    31                     0.002533648721                    -0.000056056719
+    32                     0.000427154767                     0.000086432567
+    33                     0.000710085690                     0.000133967879
+    34                     0.001199059306                     0.000090391208
+    35                     0.000251759097                     0.000039935309
+    36                     0.000294405864                     0.000082120191
+    37                     0.000452071004                     0.000102113938
+    38                     0.000762103267                     0.000065344463
+    39                     0.002563938240                    -0.000052272087
+    40                     0.000737403647                     0.000110469039
+    41                     0.001337074974                     0.000087905621
+    42                     0.000287915746                     0.000069538252
+    43                     0.000408592529                     0.000115852758
+    44                     0.000699957903                     0.000099604343
+    45                     0.003671740764                    -0.000145904705
+    46                     0.001392513928                     0.000055680376
+    47                     0.002533648721                    -0.000056056719
+    48                     0.000427154767                     0.000086432567
+    49                     0.000710085690                     0.000133967879
+    50                     0.001199059306                     0.000090391208
+    51                     0.000251759097                     0.000039935309
+    52                     0.000294405864                     0.000082120191
+    53                     0.000452071004                     0.000102113938
+    54                     0.000762103267                     0.000065344463
+    55                     0.002563938240                    -0.000052272087
+    56                     0.000737403647                     0.000110469039
+    57                     0.001337074974                     0.000087905621
+    58                     0.000287915746                     0.000069538252
+    59                     0.000408592529                     0.000115852758
+    60                     0.000699957903                     0.000099604343
+    61                     0.004712217891                    -0.000056268813
+    62                     0.003964842482                    -0.000246221518
+    63                     0.004536734180                    -0.000313931879
+    64                     0.001910386651                     0.000056454136
+    65                     0.004539671065                    -0.000077838171
+    66                     0.003681975728                    -0.000055625127
+    67                     0.002034045982                     0.000100342054
+    68                     0.001074981340                     0.000069887827
+    69                     0.004608081310                    -0.000047553241
+    70                     0.005226665276                    -0.000016872319
+    71                     0.003429992124                    -0.000202966697
+    72                     0.004889312537                    -0.000274724708
+    73                     0.003247847892                    -0.000051749778
+    74                     0.001503189106                     0.000090962334
+    75                     0.004712217891                    -0.000056268813
+    76                     0.003964842482                    -0.000246221518
+    77                     0.004536734180                    -0.000313931879
+    78                     0.001910386651                     0.000056454136
+    79                     0.004539671065                    -0.000077838171
+    80                     0.003681975728                    -0.000055625127
+    81                     0.002034045982                     0.000100342054
+    82                     0.001074981340                     0.000069887827
+    83                     0.004608081310                    -0.000047553241
+    84                     0.005226665276                    -0.000016872319
+    85                     0.003429992124                    -0.000202966697
+    86                     0.004889312537                    -0.000274724708
+    87                     0.003247847892                    -0.000051749778
+    88                     0.001503189106                     0.000090962334
+    89                     0.003671740764                    -0.000145904705
+    90                     0.001392513928                     0.000055680376
+    91                     0.002533648721                    -0.000056056719
+    92                     0.000427154767                     0.000086432567
+    93                     0.000710085690                     0.000133967879
+    94                     0.001199059306                     0.000090391208
+    95                     0.000251759097                     0.000039935309
+    96                     0.000294405864                     0.000082120191
+    97                     0.000452071004                     0.000102113938
+    98                     0.000762103267                     0.000065344463
+    99                     0.002563938240                    -0.000052272087
+   100                     0.000737403647                     0.000110469039
+   101                     0.001337074974                     0.000087905621
+   102                     0.000287915746                     0.000069538252
+   103                     0.000408592529                     0.000115852758
+   104                     0.000699957903                     0.000099604343
+   105                     0.003671740764                    -0.000145904705
+   106                     0.001392513928                     0.000055680376
+   107                     0.002533648721                    -0.000056056719
+   108                     0.000427154767                     0.000086432567
+   109                     0.000710085690                     0.000133967879
+   110                     0.001199059306                     0.000090391208
+   111                     0.000251759097                     0.000039935309
+   112                     0.000294405864                     0.000082120191
+   113                     0.000452071004                     0.000102113938
+   114                     0.000762103267                     0.000065344463
+   115                     0.002563938240                    -0.000052272087
+   116                     0.000737403647                     0.000110469039
+   117                     0.001337074974                     0.000087905621
+   118                     0.000287915746                     0.000069538252
+   119                     0.000408592529                     0.000115852758
+   120                     0.000699957903                     0.000099604343
+   121                     0.004717391449                    -0.000205283990
+   122                     0.004779406388                    -0.000271952143
+   123                     0.004795423648                    -0.000275995369
+   124                     0.005262644900                    -0.000144831346
+   125                     0.005016571029                    -0.000104072312
+   126                     0.004736918718                    -0.000307782085
+   127                     0.005005343735                    -0.000324112337
+   128                     0.004916678922                    -0.000068021546
+   129                     0.004747155585                    -0.000184795375
+   130                     0.004780187591                    -0.000028326212
+   131                     0.004773038174                    -0.000033887792
+   132                     0.004717391449                    -0.000205283990
+   133                     0.004779406388                    -0.000271952143
+   134                     0.004795423648                    -0.000275995369
+   135                     0.005262644900                    -0.000144831346
+   136                     0.005016571029                    -0.000104072312
+   137                     0.004736918718                    -0.000307782085
+   138                     0.005005343735                    -0.000324112337
+   139                     0.004916678922                    -0.000068021546
+   140                     0.004747155585                    -0.000184795375
+   141                     0.004780187591                    -0.000028326212
+   142                     0.004773038174                    -0.000033887792
+   143                     0.004717391449                    -0.000205283990
+   144                     0.004779406388                    -0.000271952143
+   145                     0.004795423648                    -0.000275995369
+   146                     0.005262644900                    -0.000144831346
+   147                     0.005016571029                    -0.000104072312
+   148                     0.004736918718                    -0.000307782085
+   149                     0.005005343735                    -0.000324112337
+   150                     0.004916678922                    -0.000068021546
+   151                     0.004747155585                    -0.000184795375
+   152                     0.004780187591                    -0.000028326212
+   153                     0.004773038174                    -0.000033887792
+   154                     0.004717391449                    -0.000205283990
+   155                     0.004779406388                    -0.000271952143
+   156                     0.004795423648                    -0.000275995369
+   157                     0.005262644900                    -0.000144831346
+   158                     0.005016571029                    -0.000104072312
+   159                     0.004736918718                    -0.000307782085
+   160                     0.005005343735                    -0.000324112337
+   161                     0.004916678922                    -0.000068021546
+   162                     0.004747155585                    -0.000184795375
+   163                     0.004780187591                    -0.000028326212
+   164                     0.004773038174                    -0.000033887792
+  Iteration 0 energy:  -75.107204279568805     
+
+Max no. of matrices allocated in Level 2 / get_initial_dens:         21
+ Preparing to do S^1/2 decomposition...
+Matrix S     has nnz=        77 sparsity:     45.562 %
+Matrix AO D  has nnz=       105 sparsity:     62.130 %
+  Relative convergence threshold for solver:   1.0000000000000000E-002
+  SCF Convergence criteria for gradient norm:   9.9999997473787516E-005
+** Get Fock matrix number   1
+ The Coulomb energy contribution    54.815038356896835     
+ The Exchange energy contribution   -9.9578272082968304     
+ The Fock energy contribution   -44.857211148599944     
+                    MEP and ASC at iteration           2
+Finite element #          Total MEP                          Total ASC
+     1                     0.017773637356                    -0.000185843185
+     2                     0.015817685851                    -0.001398262214
+     3                     0.041137183672                    -0.002904662430
+     4                     0.001985011726                     0.000274682369
+     5                     0.067874471476                    -0.003004537500
+     6                     0.054627009468                    -0.004241602294
+     7                     0.022475116442                    -0.001137878131
+     8                    -0.007926162724                     0.000827204815
+     9                     0.018258108873                    -0.000226107149
+    10                     0.056998644063                    -0.000146121938
+    11                     0.019233136765                    -0.001891204109
+    12                     0.064786831174                    -0.004595953222
+    13                     0.040308223718                    -0.003593464838
+    14                     0.003631144595                     0.000302961973
+    15                     0.017773637356                    -0.000185843185
+    16                     0.015817685851                    -0.001398262214
+    17                     0.041137183672                    -0.002904662430
+    18                     0.001985011726                     0.000274682369
+    19                     0.067874471476                    -0.003004537500
+    20                     0.054627009468                    -0.004241602294
+    21                     0.022475116442                    -0.001137878131
+    22                    -0.007926162724                     0.000827204815
+    23                     0.018258108873                    -0.000226107149
+    24                     0.056998644063                    -0.000146121938
+    25                     0.019233136765                    -0.001891204109
+    26                     0.064786831174                    -0.004595953222
+    27                     0.040308223718                    -0.003593464838
+    28                     0.003631144595                     0.000302961973
+    29                     0.007655474456                    -0.000856549814
+    30                    -0.024355221454                     0.001424730732
+    31                    -0.002537462800                    -0.000189564415
+    32                    -0.056038394279                     0.004442931175
+    33                    -0.040474055801                     0.004755630217
+    34                    -0.017852009347                     0.001893389430
+    35                    -0.068651081226                     0.003007089791
+    36                    -0.062884155272                     0.005331115361
+    37                    -0.045933187650                     0.004295385454
+    38                    -0.023444135881                     0.001433039670
+    39                    -0.004661456345                    -0.000172658958
+    40                    -0.041697799330                     0.003896171755
+    41                    -0.020665834052                     0.002096850072
+    42                    -0.065144292925                     0.004651053077
+    43                    -0.052865053087                     0.005772497009
+    44                    -0.030350322567                     0.002775617849
+    45                     0.007655474456                    -0.000856549814
+    46                    -0.024355221454                     0.001424730732
+    47                    -0.002537462800                    -0.000189564415
+    48                    -0.056038394279                     0.004442931175
+    49                    -0.040474055801                     0.004755630217
+    50                    -0.017852009347                     0.001893389430
+    51                    -0.068651081226                     0.003007089791
+    52                    -0.062884155272                     0.005331115361
+    53                    -0.045933187650                     0.004295385454
+    54                    -0.023444135881                     0.001433039670
+    55                    -0.004661456345                    -0.000172658958
+    56                    -0.041697799330                     0.003896171755
+    57                    -0.020665834052                     0.002096850072
+    58                    -0.065144292925                     0.004651053077
+    59                    -0.052865053087                     0.005772497009
+    60                    -0.030350322567                     0.002775617849
+    61                     0.017773637356                    -0.000185843185
+    62                     0.015817685851                    -0.001398262214
+    63                     0.041137183672                    -0.002904662430
+    64                     0.001985011726                     0.000274682369
+    65                     0.067874471476                    -0.003004537500
+    66                     0.054627009468                    -0.004241602294
+    67                     0.022475116442                    -0.001137878131
+    68                    -0.007926162724                     0.000827204815
+    69                     0.018258108873                    -0.000226107149
+    70                     0.056998644063                    -0.000146121938
+    71                     0.019233136765                    -0.001891204109
+    72                     0.064786831174                    -0.004595953222
+    73                     0.040308223718                    -0.003593464838
+    74                     0.003631144595                     0.000302961973
+    75                     0.017773637356                    -0.000185843185
+    76                     0.015817685851                    -0.001398262214
+    77                     0.041137183672                    -0.002904662430
+    78                     0.001985011726                     0.000274682369
+    79                     0.067874471476                    -0.003004537500
+    80                     0.054627009468                    -0.004241602294
+    81                     0.022475116442                    -0.001137878131
+    82                    -0.007926162724                     0.000827204815
+    83                     0.018258108873                    -0.000226107149
+    84                     0.056998644063                    -0.000146121938
+    85                     0.019233136765                    -0.001891204109
+    86                     0.064786831174                    -0.004595953222
+    87                     0.040308223718                    -0.003593464838
+    88                     0.003631144595                     0.000302961973
+    89                     0.007655474456                    -0.000856549814
+    90                    -0.024355221454                     0.001424730732
+    91                    -0.002537462800                    -0.000189564415
+    92                    -0.056038394279                     0.004442931175
+    93                    -0.040474055801                     0.004755630217
+    94                    -0.017852009347                     0.001893389430
+    95                    -0.068651081226                     0.003007089791
+    96                    -0.062884155272                     0.005331115361
+    97                    -0.045933187650                     0.004295385454
+    98                    -0.023444135881                     0.001433039670
+    99                    -0.004661456345                    -0.000172658958
+   100                    -0.041697799330                     0.003896171755
+   101                    -0.020665834052                     0.002096850072
+   102                    -0.065144292925                     0.004651053077
+   103                    -0.052865053087                     0.005772497009
+   104                    -0.030350322567                     0.002775617849
+   105                     0.007655474456                    -0.000856549814
+   106                    -0.024355221454                     0.001424730732
+   107                    -0.002537462800                    -0.000189564415
+   108                    -0.056038394279                     0.004442931175
+   109                    -0.040474055801                     0.004755630217
+   110                    -0.017852009347                     0.001893389430
+   111                    -0.068651081226                     0.003007089791
+   112                    -0.062884155272                     0.005331115361
+   113                    -0.045933187650                     0.004295385454
+   114                    -0.023444135881                     0.001433039670
+   115                    -0.004661456345                    -0.000172658958
+   116                    -0.041697799330                     0.003896171755
+   117                    -0.020665834052                     0.002096850072
+   118                    -0.065144292925                     0.004651053077
+   119                    -0.052865053087                     0.005772497009
+   120                    -0.030350322567                     0.002775617849
+   121                     0.032578133451                    -0.002240491231
+   122                     0.050696138655                    -0.004875091952
+   123                     0.032798405823                    -0.001955586444
+   124                     0.064228328976                    -0.002009282954
+   125                     0.048937414674                    -0.000978018833
+   126                     0.038901767755                    -0.003955941144
+   127                     0.056991111756                    -0.004752373237
+   128                     0.041348526461                    -0.000524946468
+   129                     0.022323841221                    -0.001172296221
+   130                     0.022191123877                    -0.000136990603
+   131                     0.020998869659                    -0.000166681943
+   132                     0.032578133451                    -0.002240491231
+   133                     0.050696138655                    -0.004875091952
+   134                     0.032798405823                    -0.001955586444
+   135                     0.064228328976                    -0.002009282954
+   136                     0.048937414674                    -0.000978018833
+   137                     0.038901767755                    -0.003955941144
+   138                     0.056991111756                    -0.004752373237
+   139                     0.041348526461                    -0.000524946468
+   140                     0.022323841221                    -0.001172296221
+   141                     0.022191123877                    -0.000136990603
+   142                     0.020998869659                    -0.000166681943
+   143                     0.032578133451                    -0.002240491231
+   144                     0.050696138655                    -0.004875091952
+   145                     0.032798405823                    -0.001955586444
+   146                     0.064228328976                    -0.002009282954
+   147                     0.048937414674                    -0.000978018833
+   148                     0.038901767755                    -0.003955941144
+   149                     0.056991111756                    -0.004752373237
+   150                     0.041348526461                    -0.000524946468
+   151                     0.022323841221                    -0.001172296221
+   152                     0.022191123877                    -0.000136990603
+   153                     0.020998869659                    -0.000166681943
+   154                     0.032578133451                    -0.002240491231
+   155                     0.050696138655                    -0.004875091952
+   156                     0.032798405823                    -0.001955586444
+   157                     0.064228328976                    -0.002009282954
+   158                     0.048937414674                    -0.000978018833
+   159                     0.038901767755                    -0.003955941144
+   160                     0.056991111756                    -0.004752373237
+   161                     0.041348526461                    -0.000524946468
+   162                     0.022323841221                    -0.001172296221
+   163                     0.022191123877                    -0.000136990603
+   164                     0.020998869659                    -0.000166681943
+*******************************************************************************************###
+ it        E(HF)            dE(HF)         exit      alpha RHshift   RHinfo  AO gradient     ###
+*******************************************************************************************###
+  1    -73.9688662522    0.00000000000    0.00      0.00000    0.00    0.0000000    2.56E+00  ###
+** Make average of the last F and D matrices
+** Get new density 
+No. of matmuls in get_density:     1
+ >>>  CPU Time used in SCF iteration is   0.03 seconds
+ >>> wall Time used in SCF iteration is   0.03 seconds
+** Get Fock matrix number   2
+ The Coulomb energy contribution    51.904379148779761     
+ The Exchange energy contribution   -9.6110726730265927     
+ The Fock energy contribution   -42.293306475753262     
+                    MEP and ASC at iteration           3
+Finite element #          Total MEP                          Total ASC
+     1                     0.018050871764                    -0.000192947422
+     2                     0.015807335550                    -0.001394657904
+     3                     0.040501091510                    -0.002832418220
+     4                     0.002002144204                     0.000262723818
+     5                     0.068525442884                    -0.003116244599
+     6                     0.055220919415                    -0.004415783331
+     7                     0.022783672112                    -0.001220888598
+     8                    -0.008103186079                     0.000850494344
+     9                     0.018344286297                    -0.000227336392
+    10                     0.056507095110                    -0.000145524695
+    11                     0.018935912540                    -0.001853382771
+    12                     0.064971727233                    -0.004677273541
+    13                     0.040517630704                    -0.003696405816
+    14                     0.003629498771                     0.000299556223
+    15                     0.018050871764                    -0.000192947422
+    16                     0.015807335550                    -0.001394657904
+    17                     0.040501091510                    -0.002832418220
+    18                     0.002002144204                     0.000262723818
+    19                     0.068525442884                    -0.003116244599
+    20                     0.055220919415                    -0.004415783331
+    21                     0.022783672112                    -0.001220888598
+    22                    -0.008103186079                     0.000850494344
+    23                     0.018344286297                    -0.000227336392
+    24                     0.056507095110                    -0.000145524695
+    25                     0.018935912540                    -0.001853382771
+    26                     0.064971727233                    -0.004677273541
+    27                     0.040517630704                    -0.003696405816
+    28                     0.003629498771                     0.000299556223
+    29                     0.008770548953                    -0.000947399788
+    30                    -0.022090369003                     0.001071815151
+    31                    -0.001503879798                    -0.000362105053
+    32                    -0.054984200349                     0.004343339194
+    33                    -0.039550963099                     0.004606716592
+    34                    -0.017682489019                     0.001889170765
+    35                    -0.068664702494                     0.003056098613
+    36                    -0.063087880565                     0.005444282725
+    37                    -0.046437303517                     0.004440089723
+    38                    -0.023853975603                     0.001488290798
+    39                    -0.002974676376                    -0.000416289315
+    40                    -0.040023412649                     0.003611895078
+    41                    -0.019790763736                     0.001938053471
+    42                    -0.064972060001                     0.004696369658
+    43                    -0.052953966165                     0.005878714305
+    44                    -0.030690261075                     0.002857996958
+    45                     0.008770548953                    -0.000947399788
+    46                    -0.022090369003                     0.001071815151
+    47                    -0.001503879798                    -0.000362105053
+    48                    -0.054984200349                     0.004343339194
+    49                    -0.039550963099                     0.004606716592
+    50                    -0.017682489019                     0.001889170765
+    51                    -0.068664702494                     0.003056098613
+    52                    -0.063087880565                     0.005444282725
+    53                    -0.046437303517                     0.004440089723
+    54                    -0.023853975603                     0.001488290798
+    55                    -0.002974676376                    -0.000416289315
+    56                    -0.040023412649                     0.003611895078
+    57                    -0.019790763736                     0.001938053471
+    58                    -0.064972060001                     0.004696369658
+    59                    -0.052953966165                     0.005878714305
+    60                    -0.030690261075                     0.002857996958
+    61                     0.018050871764                    -0.000192947422
+    62                     0.015807335550                    -0.001394657904
+    63                     0.040501091510                    -0.002832418220
+    64                     0.002002144204                     0.000262723818
+    65                     0.068525442884                    -0.003116244599
+    66                     0.055220919415                    -0.004415783331
+    67                     0.022783672112                    -0.001220888598
+    68                    -0.008103186079                     0.000850494344
+    69                     0.018344286297                    -0.000227336392
+    70                     0.056507095110                    -0.000145524695
+    71                     0.018935912540                    -0.001853382771
+    72                     0.064971727233                    -0.004677273541
+    73                     0.040517630704                    -0.003696405816
+    74                     0.003629498771                     0.000299556223
+    75                     0.018050871764                    -0.000192947422
+    76                     0.015807335550                    -0.001394657904
+    77                     0.040501091510                    -0.002832418220
+    78                     0.002002144204                     0.000262723818
+    79                     0.068525442884                    -0.003116244599
+    80                     0.055220919415                    -0.004415783331
+    81                     0.022783672112                    -0.001220888598
+    82                    -0.008103186079                     0.000850494344
+    83                     0.018344286297                    -0.000227336392
+    84                     0.056507095110                    -0.000145524695
+    85                     0.018935912540                    -0.001853382771
+    86                     0.064971727233                    -0.004677273541
+    87                     0.040517630704                    -0.003696405816
+    88                     0.003629498771                     0.000299556223
+    89                     0.008770548953                    -0.000947399788
+    90                    -0.022090369003                     0.001071815151
+    91                    -0.001503879798                    -0.000362105053
+    92                    -0.054984200349                     0.004343339194
+    93                    -0.039550963099                     0.004606716592
+    94                    -0.017682489019                     0.001889170765
+    95                    -0.068664702494                     0.003056098613
+    96                    -0.063087880565                     0.005444282725
+    97                    -0.046437303517                     0.004440089723
+    98                    -0.023853975603                     0.001488290798
+    99                    -0.002974676376                    -0.000416289315
+   100                    -0.040023412649                     0.003611895078
+   101                    -0.019790763736                     0.001938053471
+   102                    -0.064972060001                     0.004696369658
+   103                    -0.052953966165                     0.005878714305
+   104                    -0.030690261075                     0.002857996958
+   105                     0.008770548953                    -0.000947399788
+   106                    -0.022090369003                     0.001071815151
+   107                    -0.001503879798                    -0.000362105053
+   108                    -0.054984200349                     0.004343339194
+   109                    -0.039550963099                     0.004606716592
+   110                    -0.017682489019                     0.001889170765
+   111                    -0.068664702494                     0.003056098613
+   112                    -0.063087880565                     0.005444282725
+   113                    -0.046437303517                     0.004440089723
+   114                    -0.023853975603                     0.001488290798
+   115                    -0.002974676376                    -0.000416289315
+   116                    -0.040023412649                     0.003611895078
+   117                    -0.019790763736                     0.001938053471
+   118                    -0.064972060001                     0.004696369658
+   119                    -0.052953966165                     0.005878714305
+   120                    -0.030690261075                     0.002857996958
+   121                     0.031309554337                    -0.002072322272
+   122                     0.048732290064                    -0.004479420027
+   123                     0.031709530009                    -0.001842216883
+   124                     0.063561697219                    -0.001971866046
+   125                     0.047998060473                    -0.000941728576
+   126                     0.037241813476                    -0.003623821370
+   127                     0.055843892729                    -0.004574347104
+   128                     0.040303160137                    -0.000492347168
+   129                     0.022113177880                    -0.001141403160
+   130                     0.021863580744                    -0.000132800598
+   131                     0.020825621616                    -0.000163118579
+   132                     0.031309554337                    -0.002072322272
+   133                     0.048732290064                    -0.004479420027
+   134                     0.031709530009                    -0.001842216883
+   135                     0.063561697219                    -0.001971866046
+   136                     0.047998060473                    -0.000941728576
+   137                     0.037241813476                    -0.003623821370
+   138                     0.055843892729                    -0.004574347104
+   139                     0.040303160137                    -0.000492347168
+   140                     0.022113177880                    -0.001141403160
+   141                     0.021863580744                    -0.000132800598
+   142                     0.020825621616                    -0.000163118579
+   143                     0.031309554337                    -0.002072322272
+   144                     0.048732290064                    -0.004479420027
+   145                     0.031709530009                    -0.001842216883
+   146                     0.063561697219                    -0.001971866046
+   147                     0.047998060473                    -0.000941728576
+   148                     0.037241813476                    -0.003623821370
+   149                     0.055843892729                    -0.004574347104
+   150                     0.040303160137                    -0.000492347168
+   151                     0.022113177880                    -0.001141403160
+   152                     0.021863580744                    -0.000132800598
+   153                     0.020825621616                    -0.000163118579
+   154                     0.031309554337                    -0.002072322272
+   155                     0.048732290064                    -0.004479420027
+   156                     0.031709530009                    -0.001842216883
+   157                     0.063561697219                    -0.001971866046
+   158                     0.047998060473                    -0.000941728576
+   159                     0.037241813476                    -0.003623821370
+   160                     0.055843892729                    -0.004574347104
+   161                     0.040303160137                    -0.000492347168
+   162                     0.022113177880                    -0.001141403160
+   163                     0.021863580744                    -0.000132800598
+   164                     0.020825621616                    -0.000163118579
+  2    -74.0576123249   -0.08874607272    0.00      0.00000    0.00    0.0000000    1.11E+00  ###
+** Make average of the last F and D matrices
+** Get new density 
+No. of matmuls in get_density:     1
+ >>>  CPU Time used in SCF iteration is   0.03 seconds
+ >>> wall Time used in SCF iteration is   0.03 seconds
+** Get Fock matrix number   3
+ The Coulomb energy contribution    52.686021222331419     
+ The Exchange energy contribution   -9.7096093956924658     
+ The Fock energy contribution   -42.976411826638937     
+                    MEP and ASC at iteration           4
+Finite element #          Total MEP                          Total ASC
+     1                     0.018339725256                    -0.000195240695
+     2                     0.016059782006                    -0.001420136911
+     3                     0.041115110827                    -0.002880768619
+     4                     0.001941871625                     0.000277101454
+     5                     0.069254255301                    -0.003134217839
+     6                     0.055765514255                    -0.004434913111
+     7                     0.022905233836                    -0.001207910661
+     8                    -0.008327070011                     0.000867201900
+     9                     0.018654448965                    -0.000231392014
+    10                     0.057302848144                    -0.000147410029
+    11                     0.019215689304                    -0.001884345614
+    12                     0.065744692778                    -0.004720183939
+    13                     0.040931035681                    -0.003716225703
+    14                     0.003546596220                     0.000317286869
+    15                     0.018339725256                    -0.000195240695
+    16                     0.016059782006                    -0.001420136911
+    17                     0.041115110827                    -0.002880768619
+    18                     0.001941871625                     0.000277101454
+    19                     0.069254255301                    -0.003134217839
+    20                     0.055765514255                    -0.004434913111
+    21                     0.022905233836                    -0.001207910661
+    22                    -0.008327070011                     0.000867201900
+    23                     0.018654448965                    -0.000231392014
+    24                     0.057302848144                    -0.000147410029
+    25                     0.019215689304                    -0.001884345614
+    26                     0.065744692778                    -0.004720183939
+    27                     0.040931035681                    -0.003716225703
+    28                     0.003546596220                     0.000317286869
+    29                     0.008781441829                    -0.000951697607
+    30                    -0.022737907772                     0.001141727852
+    31                    -0.001675405681                    -0.000342591828
+    32                    -0.055880350307                     0.004414495676
+    33                    -0.040262014200                     0.004696865704
+    34                    -0.018030485287                     0.001924303972
+    35                    -0.069551066967                     0.003084814683
+    36                    -0.063905610742                     0.005496077165
+    37                    -0.047059926475                     0.004484151797
+    38                    -0.024239374962                     0.001507373468
+    39                    -0.003246077676                    -0.000387552499
+    40                    -0.040833642023                     0.003706232995
+    41                    -0.020236526396                     0.001994784677
+    42                    -0.065851032751                     0.004747016342
+    43                    -0.053690717574                     0.005943788797
+    44                    -0.031157366978                     0.002893579247
+    45                     0.008781441829                    -0.000951697607
+    46                    -0.022737907772                     0.001141727852
+    47                    -0.001675405681                    -0.000342591828
+    48                    -0.055880350307                     0.004414495676
+    49                    -0.040262014200                     0.004696865704
+    50                    -0.018030485287                     0.001924303972
+    51                    -0.069551066967                     0.003084814683
+    52                    -0.063905610742                     0.005496077165
+    53                    -0.047059926475                     0.004484151797
+    54                    -0.024239374962                     0.001507373468
+    55                    -0.003246077676                    -0.000387552499
+    56                    -0.040833642023                     0.003706232995
+    57                    -0.020236526396                     0.001994784677
+    58                    -0.065851032751                     0.004747016342
+    59                    -0.053690717574                     0.005943788797
+    60                    -0.031157366978                     0.002893579247
+    61                     0.018339725256                    -0.000195240695
+    62                     0.016059782006                    -0.001420136911
+    63                     0.041115110827                    -0.002880768619
+    64                     0.001941871625                     0.000277101454
+    65                     0.069254255301                    -0.003134217839
+    66                     0.055765514255                    -0.004434913111
+    67                     0.022905233836                    -0.001207910661
+    68                    -0.008327070011                     0.000867201900
+    69                     0.018654448965                    -0.000231392014
+    70                     0.057302848144                    -0.000147410029
+    71                     0.019215689304                    -0.001884345614
+    72                     0.065744692778                    -0.004720183939
+    73                     0.040931035681                    -0.003716225703
+    74                     0.003546596220                     0.000317286869
+    75                     0.018339725256                    -0.000195240695
+    76                     0.016059782006                    -0.001420136911
+    77                     0.041115110827                    -0.002880768619
+    78                     0.001941871625                     0.000277101454
+    79                     0.069254255301                    -0.003134217839
+    80                     0.055765514255                    -0.004434913111
+    81                     0.022905233836                    -0.001207910661
+    82                    -0.008327070011                     0.000867201900
+    83                     0.018654448965                    -0.000231392014
+    84                     0.057302848144                    -0.000147410029
+    85                     0.019215689304                    -0.001884345614
+    86                     0.065744692778                    -0.004720183939
+    87                     0.040931035681                    -0.003716225703
+    88                     0.003546596220                     0.000317286869
+    89                     0.008781441829                    -0.000951697607
+    90                    -0.022737907772                     0.001141727852
+    91                    -0.001675405681                    -0.000342591828
+    92                    -0.055880350307                     0.004414495676
+    93                    -0.040262014200                     0.004696865704
+    94                    -0.018030485287                     0.001924303972
+    95                    -0.069551066967                     0.003084814683
+    96                    -0.063905610742                     0.005496077165
+    97                    -0.047059926475                     0.004484151797
+    98                    -0.024239374962                     0.001507373468
+    99                    -0.003246077676                    -0.000387552499
+   100                    -0.040833642023                     0.003706232995
+   101                    -0.020236526396                     0.001994784677
+   102                    -0.065851032751                     0.004747016342
+   103                    -0.053690717574                     0.005943788797
+   104                    -0.031157366978                     0.002893579247
+   105                     0.008781441829                    -0.000951697607
+   106                    -0.022737907772                     0.001141727852
+   107                    -0.001675405681                    -0.000342591828
+   108                    -0.055880350307                     0.004414495676
+   109                    -0.040262014200                     0.004696865704
+   110                    -0.018030485287                     0.001924303972
+   111                    -0.069551066967                     0.003084814683
+   112                    -0.063905610742                     0.005496077165
+   113                    -0.047059926475                     0.004484151797
+   114                    -0.024239374962                     0.001507373468
+   115                    -0.003246077676                    -0.000387552499
+   116                    -0.040833642023                     0.003706232995
+   117                    -0.020236526396                     0.001994784677
+   118                    -0.065851032751                     0.004747016342
+   119                    -0.053690717574                     0.005943788797
+   120                    -0.031157366978                     0.002893579247
+   121                     0.032052382057                    -0.002141350357
+   122                     0.049776987507                    -0.004621718275
+   123                     0.032364193413                    -0.001891959747
+   124                     0.064499150871                    -0.002004652560
+   125                     0.048782948261                    -0.000961030941
+   126                     0.038105036839                    -0.003746330917
+   127                     0.056784119172                    -0.004669437349
+   128                     0.041018627304                    -0.000505460375
+   129                     0.022545676351                    -0.001168893725
+   130                     0.022281734466                    -0.000135918419
+   131                     0.021213078807                    -0.000166733148
+   132                     0.032052382057                    -0.002141350357
+   133                     0.049776987507                    -0.004621718275
+   134                     0.032364193413                    -0.001891959747
+   135                     0.064499150871                    -0.002004652560
+   136                     0.048782948261                    -0.000961030941
+   137                     0.038105036839                    -0.003746330917
+   138                     0.056784119172                    -0.004669437349
+   139                     0.041018627304                    -0.000505460375
+   140                     0.022545676351                    -0.001168893725
+   141                     0.022281734466                    -0.000135918419
+   142                     0.021213078807                    -0.000166733148
+   143                     0.032052382057                    -0.002141350357
+   144                     0.049776987507                    -0.004621718275
+   145                     0.032364193413                    -0.001891959747
+   146                     0.064499150871                    -0.002004652560
+   147                     0.048782948261                    -0.000961030941
+   148                     0.038105036839                    -0.003746330917
+   149                     0.056784119172                    -0.004669437349
+   150                     0.041018627304                    -0.000505460375
+   151                     0.022545676351                    -0.001168893725
+   152                     0.022281734466                    -0.000135918419
+   153                     0.021213078807                    -0.000166733148
+   154                     0.032052382057                    -0.002141350357
+   155                     0.049776987507                    -0.004621718275
+   156                     0.032364193413                    -0.001891959747
+   157                     0.064499150871                    -0.002004652560
+   158                     0.048782948261                    -0.000961030941
+   159                     0.038105036839                    -0.003746330917
+   160                     0.056784119172                    -0.004669437349
+   161                     0.041018627304                    -0.000505460375
+   162                     0.022545676351                    -0.001168893725
+   163                     0.022281734466                    -0.000135918419
+   164                     0.021213078807                    -0.000166733148
+  3    -74.0690267248   -0.01141439993   -1.00      0.00000    0.00    0.0000000    1.18E-01  ###
+** Make average of the last F and D matrices
+** Get new density 
+No. of matmuls in get_density:     1
+ >>>  CPU Time used in SCF iteration is   0.02 seconds
+ >>> wall Time used in SCF iteration is   0.02 seconds
+** Get Fock matrix number   4
+ The Coulomb energy contribution    52.707017100907287     
+ The Exchange energy contribution   -9.7137335728851824     
+ The Fock energy contribution   -42.993283528022104     
+                    MEP and ASC at iteration           5
+Finite element #          Total MEP                          Total ASC
+     1                     0.018525955300                    -0.000197187006
+     2                     0.016198293503                    -0.001432879458
+     3                     0.041463172322                    -0.002905234351
+     4                     0.001894368318                     0.000287713974
+     5                     0.069885500782                    -0.003163872931
+     6                     0.056246578143                    -0.004473549188
+     7                     0.023035575944                    -0.001209421454
+     8                    -0.008496439488                     0.000881598450
+     9                     0.018835757427                    -0.000233706930
+    10                     0.057816082604                    -0.000148759954
+    11                     0.019354189379                    -0.001897200602
+    12                     0.066341606192                    -0.004764611994
+    13                     0.041256941075                    -0.003744213604
+    14                     0.003491517590                     0.000329706988
+    15                     0.018525955300                    -0.000197187006
+    16                     0.016198293503                    -0.001432879458
+    17                     0.041463172322                    -0.002905234351
+    18                     0.001894368318                     0.000287713974
+    19                     0.069885500782                    -0.003163872931
+    20                     0.056246578143                    -0.004473549188
+    21                     0.023035575944                    -0.001209421454
+    22                    -0.008496439488                     0.000881598450
+    23                     0.018835757427                    -0.000233706930
+    24                     0.057816082604                    -0.000148759954
+    25                     0.019354189379                    -0.001897200602
+    26                     0.066341606192                    -0.004764611994
+    27                     0.041256941075                    -0.003744213604
+    28                     0.003491517590                     0.000329706988
+    29                     0.008880594931                    -0.000961787376
+    30                    -0.022915702325                     0.001149713973
+    31                    -0.001696519995                    -0.000344867374
+    32                    -0.056314759412                     0.004445965174
+    33                    -0.040615649085                     0.004738545844
+    34                    -0.018249300594                     0.001949149568
+    35                    -0.070080199393                     0.003105797276
+    36                    -0.064424863798                     0.005538243093
+    37                    -0.047512911227                     0.004528584665
+    38                    -0.024541065837                     0.001526862375
+    39                    -0.003260674684                    -0.000392257837
+    40                    -0.041163338920                     0.003734675727
+    41                    -0.020441782897                     0.002017184095
+    42                    -0.066360808225                     0.004780592713
+    43                    -0.054161053414                     0.005995521835
+    44                    -0.031503011667                     0.002927087364
+    45                     0.008880594931                    -0.000961787376
+    46                    -0.022915702325                     0.001149713973
+    47                    -0.001696519995                    -0.000344867374
+    48                    -0.056314759412                     0.004445965174
+    49                    -0.040615649085                     0.004738545844
+    50                    -0.018249300594                     0.001949149568
+    51                    -0.070080199393                     0.003105797276
+    52                    -0.064424863798                     0.005538243093
+    53                    -0.047512911227                     0.004528584665
+    54                    -0.024541065837                     0.001526862375
+    55                    -0.003260674684                    -0.000392257837
+    56                    -0.041163338920                     0.003734675727
+    57                    -0.020441782897                     0.002017184095
+    58                    -0.066360808225                     0.004780592713
+    59                    -0.054161053414                     0.005995521835
+    60                    -0.031503011667                     0.002927087364
+    61                     0.018525955300                    -0.000197187006
+    62                     0.016198293503                    -0.001432879458
+    63                     0.041463172322                    -0.002905234351
+    64                     0.001894368318                     0.000287713974
+    65                     0.069885500782                    -0.003163872931
+    66                     0.056246578143                    -0.004473549188
+    67                     0.023035575944                    -0.001209421454
+    68                    -0.008496439488                     0.000881598450
+    69                     0.018835757427                    -0.000233706930
+    70                     0.057816082604                    -0.000148759954
+    71                     0.019354189379                    -0.001897200602
+    72                     0.066341606192                    -0.004764611994
+    73                     0.041256941075                    -0.003744213604
+    74                     0.003491517590                     0.000329706988
+    75                     0.018525955300                    -0.000197187006
+    76                     0.016198293503                    -0.001432879458
+    77                     0.041463172322                    -0.002905234351
+    78                     0.001894368318                     0.000287713974
+    79                     0.069885500782                    -0.003163872931
+    80                     0.056246578143                    -0.004473549188
+    81                     0.023035575944                    -0.001209421454
+    82                    -0.008496439488                     0.000881598450
+    83                     0.018835757427                    -0.000233706930
+    84                     0.057816082604                    -0.000148759954
+    85                     0.019354189379                    -0.001897200602
+    86                     0.066341606192                    -0.004764611994
+    87                     0.041256941075                    -0.003744213604
+    88                     0.003491517590                     0.000329706988
+    89                     0.008880594931                    -0.000961787376
+    90                    -0.022915702325                     0.001149713973
+    91                    -0.001696519995                    -0.000344867374
+    92                    -0.056314759412                     0.004445965174
+    93                    -0.040615649085                     0.004738545844
+    94                    -0.018249300594                     0.001949149568
+    95                    -0.070080199393                     0.003105797276
+    96                    -0.064424863798                     0.005538243093
+    97                    -0.047512911227                     0.004528584665
+    98                    -0.024541065837                     0.001526862375
+    99                    -0.003260674684                    -0.000392257837
+   100                    -0.041163338920                     0.003734675727
+   101                    -0.020441782897                     0.002017184095
+   102                    -0.066360808225                     0.004780592713
+   103                    -0.054161053414                     0.005995521835
+   104                    -0.031503011667                     0.002927087364
+   105                     0.008880594931                    -0.000961787376
+   106                    -0.022915702325                     0.001149713973
+   107                    -0.001696519995                    -0.000344867374
+   108                    -0.056314759412                     0.004445965174
+   109                    -0.040615649085                     0.004738545844
+   110                    -0.018249300594                     0.001949149568
+   111                    -0.070080199393                     0.003105797276
+   112                    -0.064424863798                     0.005538243093
+   113                    -0.047512911227                     0.004528584665
+   114                    -0.024541065837                     0.001526862375
+   115                    -0.003260674684                    -0.000392257837
+   116                    -0.041163338920                     0.003734675727
+   117                    -0.020441782897                     0.002017184095
+   118                    -0.066360808225                     0.004780592713
+   119                    -0.054161053414                     0.005995521835
+   120                    -0.031503011667                     0.002927087364
+   121                     0.032368734590                    -0.002164282813
+   122                     0.050250924494                    -0.004669880356
+   123                     0.032657152096                    -0.001910121696
+   124                     0.065096616735                    -0.002024332929
+   125                     0.049216966086                    -0.000970194379
+   126                     0.038469566531                    -0.003785561230
+   127                     0.057308457049                    -0.004715276414
+   128                     0.041378784378                    -0.000510302785
+   129                     0.022771599359                    -0.001181098994
+   130                     0.022490814780                    -0.000137273287
+   131                     0.021417015655                    -0.000168404161
+   132                     0.032368734590                    -0.002164282813
+   133                     0.050250924494                    -0.004669880356
+   134                     0.032657152096                    -0.001910121696
+   135                     0.065096616735                    -0.002024332929
+   136                     0.049216966086                    -0.000970194379
+   137                     0.038469566531                    -0.003785561230
+   138                     0.057308457049                    -0.004715276414
+   139                     0.041378784378                    -0.000510302785
+   140                     0.022771599359                    -0.001181098994
+   141                     0.022490814780                    -0.000137273287
+   142                     0.021417015655                    -0.000168404161
+   143                     0.032368734590                    -0.002164282813
+   144                     0.050250924494                    -0.004669880356
+   145                     0.032657152096                    -0.001910121696
+   146                     0.065096616735                    -0.002024332929
+   147                     0.049216966086                    -0.000970194379
+   148                     0.038469566531                    -0.003785561230
+   149                     0.057308457049                    -0.004715276414
+   150                     0.041378784378                    -0.000510302785
+   151                     0.022771599359                    -0.001181098994
+   152                     0.022490814780                    -0.000137273287
+   153                     0.021417015655                    -0.000168404161
+   154                     0.032368734590                    -0.002164282813
+   155                     0.050250924494                    -0.004669880356
+   156                     0.032657152096                    -0.001910121696
+   157                     0.065096616735                    -0.002024332929
+   158                     0.049216966086                    -0.000970194379
+   159                     0.038469566531                    -0.003785561230
+   160                     0.057308457049                    -0.004715276414
+   161                     0.041378784378                    -0.000510302785
+   162                     0.022771599359                    -0.001181098994
+   163                     0.022490814780                    -0.000137273287
+   164                     0.021417015655                    -0.000168404161
+  4    -74.0692048241   -0.00017809925   -1.00      0.00000    0.00    0.0000000    9.14E-03  ###
+** Make average of the last F and D matrices
+** Get new density 
+No. of matmuls in get_density:     1
+ >>>  CPU Time used in SCF iteration is   0.03 seconds
+ >>> wall Time used in SCF iteration is   0.03 seconds
+** Get Fock matrix number   5
+ The Coulomb energy contribution    52.708527467974605     
+ The Exchange energy contribution   -9.7138792592199508     
+ The Fock energy contribution   -42.994648208754604     
+                    MEP and ASC at iteration           6
+Finite element #          Total MEP                          Total ASC
+     1                     0.018553212735                    -0.000197436989
+     2                     0.016220273081                    -0.001434730756
+     3                     0.041540907784                    -0.002910828299
+     4                     0.001883048187                     0.000290269188
+     5                     0.070024437418                    -0.003170187310
+     6                     0.056351487404                    -0.004481585885
+     7                     0.023064024637                    -0.001209532812
+     8                    -0.008529270099                     0.000884405503
+     9                     0.018864019773                    -0.000234053797
+    10                     0.057931894258                    -0.000149069009
+    11                     0.019381723006                    -0.001899494117
+    12                     0.066474427637                    -0.004774433901
+    13                     0.041328130479                    -0.003750034429
+    14                     0.003481148743                     0.000332283196
+    15                     0.018553212735                    -0.000197436989
+    16                     0.016220273081                    -0.001434730756
+    17                     0.041540907784                    -0.002910828299
+    18                     0.001883048187                     0.000290269188
+    19                     0.070024437418                    -0.003170187310
+    20                     0.056351487404                    -0.004481585885
+    21                     0.023064024637                    -0.001209532812
+    22                    -0.008529270099                     0.000884405503
+    23                     0.018864019773                    -0.000234053797
+    24                     0.057931894258                    -0.000149069009
+    25                     0.019381723006                    -0.001899494117
+    26                     0.066474427637                    -0.004774433901
+    27                     0.041328130479                    -0.003750034429
+    28                     0.003481148743                     0.000332283196
+    29                     0.008884979553                    -0.000962583022
+    30                    -0.022970277238                     0.001154099449
+    31                    -0.001713614868                    -0.000343339784
+    32                    -0.056406423653                     0.004452491980
+    33                    -0.040693583292                     0.004747953842
+    34                    -0.018296783724                     0.001954537686
+    35                    -0.070181168124                     0.003109281593
+    36                    -0.064524293552                     0.005545434210
+    37                    -0.047600269053                     0.004536507092
+    38                    -0.024599733910                     0.001530507248
+    39                    -0.003281563030                    -0.000390801162
+    40                    -0.041241139406                     0.003742217133
+    41                    -0.020492274042                     0.002023314217
+    42                    -0.066459964104                     0.004786472305
+    43                    -0.054253567292                     0.006004910787
+    44                    -0.031571209963                     0.002933420254
+    45                     0.008884979553                    -0.000962583022
+    46                    -0.022970277238                     0.001154099449
+    47                    -0.001713614868                    -0.000343339784
+    48                    -0.056406423653                     0.004452491980
+    49                    -0.040693583292                     0.004747953842
+    50                    -0.018296783724                     0.001954537686
+    51                    -0.070181168124                     0.003109281593
+    52                    -0.064524293552                     0.005545434210
+    53                    -0.047600269053                     0.004536507092
+    54                    -0.024599733910                     0.001530507248
+    55                    -0.003281563030                    -0.000390801162
+    56                    -0.041241139406                     0.003742217133
+    57                    -0.020492274042                     0.002023314217
+    58                    -0.066459964104                     0.004786472305
+    59                    -0.054253567292                     0.006004910787
+    60                    -0.031571209963                     0.002933420254
+    61                     0.018553212735                    -0.000197436989
+    62                     0.016220273081                    -0.001434730756
+    63                     0.041540907784                    -0.002910828299
+    64                     0.001883048187                     0.000290269188
+    65                     0.070024437418                    -0.003170187310
+    66                     0.056351487404                    -0.004481585885
+    67                     0.023064024637                    -0.001209532812
+    68                    -0.008529270099                     0.000884405503
+    69                     0.018864019773                    -0.000234053797
+    70                     0.057931894258                    -0.000149069009
+    71                     0.019381723006                    -0.001899494117
+    72                     0.066474427637                    -0.004774433901
+    73                     0.041328130479                    -0.003750034429
+    74                     0.003481148743                     0.000332283196
+    75                     0.018553212735                    -0.000197436989
+    76                     0.016220273081                    -0.001434730756
+    77                     0.041540907784                    -0.002910828299
+    78                     0.001883048187                     0.000290269188
+    79                     0.070024437418                    -0.003170187310
+    80                     0.056351487404                    -0.004481585885
+    81                     0.023064024637                    -0.001209532812
+    82                    -0.008529270099                     0.000884405503
+    83                     0.018864019773                    -0.000234053797
+    84                     0.057931894258                    -0.000149069009
+    85                     0.019381723006                    -0.001899494117
+    86                     0.066474427637                    -0.004774433901
+    87                     0.041328130479                    -0.003750034429
+    88                     0.003481148743                     0.000332283196
+    89                     0.008884979553                    -0.000962583022
+    90                    -0.022970277238                     0.001154099449
+    91                    -0.001713614868                    -0.000343339784
+    92                    -0.056406423653                     0.004452491980
+    93                    -0.040693583292                     0.004747953842
+    94                    -0.018296783724                     0.001954537686
+    95                    -0.070181168124                     0.003109281593
+    96                    -0.064524293552                     0.005545434210
+    97                    -0.047600269053                     0.004536507092
+    98                    -0.024599733910                     0.001530507248
+    99                    -0.003281563030                    -0.000390801162
+   100                    -0.041241139406                     0.003742217133
+   101                    -0.020492274042                     0.002023314217
+   102                    -0.066459964104                     0.004786472305
+   103                    -0.054253567292                     0.006004910787
+   104                    -0.031571209963                     0.002933420254
+   105                     0.008884979553                    -0.000962583022
+   106                    -0.022970277238                     0.001154099449
+   107                    -0.001713614868                    -0.000343339784
+   108                    -0.056406423653                     0.004452491980
+   109                    -0.040693583292                     0.004747953842
+   110                    -0.018296783724                     0.001954537686
+   111                    -0.070181168124                     0.003109281593
+   112                    -0.064524293552                     0.005545434210
+   113                    -0.047600269053                     0.004536507092
+   114                    -0.024599733910                     0.001530507248
+   115                    -0.003281563030                    -0.000390801162
+   116                    -0.041241139406                     0.003742217133
+   117                    -0.020492274042                     0.002023314217
+   118                    -0.066459964104                     0.004786472305
+   119                    -0.054253567292                     0.006004910787
+   120                    -0.031571209963                     0.002933420254
+   121                     0.032434431657                    -0.002169324020
+   122                     0.050361122482                    -0.004682109073
+   123                     0.032720046650                    -0.001914153337
+   124                     0.065232666055                    -0.002029001694
+   125                     0.049315446664                    -0.000972384439
+   126                     0.038550535344                    -0.003794930489
+   127                     0.057428863992                    -0.004726378588
+   128                     0.041459723918                    -0.000511467044
+   129                     0.022810385618                    -0.001183246316
+   130                     0.022528303403                    -0.000137521842
+   131                     0.021451846531                    -0.000168694583
+   132                     0.032434431657                    -0.002169324020
+   133                     0.050361122482                    -0.004682109073
+   134                     0.032720046650                    -0.001914153337
+   135                     0.065232666055                    -0.002029001694
+   136                     0.049315446664                    -0.000972384439
+   137                     0.038550535344                    -0.003794930489
+   138                     0.057428863992                    -0.004726378588
+   139                     0.041459723918                    -0.000511467044
+   140                     0.022810385618                    -0.001183246316
+   141                     0.022528303403                    -0.000137521842
+   142                     0.021451846531                    -0.000168694583
+   143                     0.032434431657                    -0.002169324020
+   144                     0.050361122482                    -0.004682109073
+   145                     0.032720046650                    -0.001914153337
+   146                     0.065232666055                    -0.002029001694
+   147                     0.049315446664                    -0.000972384439
+   148                     0.038550535344                    -0.003794930489
+   149                     0.057428863992                    -0.004726378588
+   150                     0.041459723918                    -0.000511467044
+   151                     0.022810385618                    -0.001183246316
+   152                     0.022528303403                    -0.000137521842
+   153                     0.021451846531                    -0.000168694583
+   154                     0.032434431657                    -0.002169324020
+   155                     0.050361122482                    -0.004682109073
+   156                     0.032720046650                    -0.001914153337
+   157                     0.065232666055                    -0.002029001694
+   158                     0.049315446664                    -0.000972384439
+   159                     0.038550535344                    -0.003794930489
+   160                     0.057428863992                    -0.004726378588
+   161                     0.041459723918                    -0.000511467044
+   162                     0.022810385618                    -0.001183246316
+   163                     0.022528303403                    -0.000137521842
+   164                     0.021451846531                    -0.000168694583
+  5    -74.0692076119   -0.00000278777   -1.00      0.00000    0.00    0.0000000    1.33E-03  ###
+** Make average of the last F and D matrices
+** Get new density 
+No. of matmuls in get_density:     1
+ >>>  CPU Time used in SCF iteration is   0.03 seconds
+ >>> wall Time used in SCF iteration is   0.03 seconds
+** Get Fock matrix number   6
+ The Coulomb energy contribution    52.708226747788380     
+ The Exchange energy contribution   -9.7138297658548840     
+ The Fock energy contribution   -42.994396981933434     
+                    MEP and ASC at iteration           7
+Finite element #          Total MEP                          Total ASC
+     1                     0.018555069886                    -0.000197449447
+     2                     0.016222087325                    -0.001434843281
+     3                     0.041552580411                    -0.002911661473
+     4                     0.001881412803                     0.000290646182
+     5                     0.070047070501                    -0.003171283154
+     6                     0.056368689220                    -0.004483007945
+     7                     0.023069242113                    -0.001209675971
+     8                    -0.008533434885                     0.000884777198
+     9                     0.018866229423                    -0.000234077866
+    10                     0.057949934275                    -0.000149118579
+    11                     0.019385258976                    -0.001899739639
+    12                     0.066495748491                    -0.004776081251
+    13                     0.041339718903                    -0.003751064266
+    14                     0.003480243348                     0.000332600696
+    15                     0.018555069886                    -0.000197449447
+    16                     0.016222087325                    -0.001434843281
+    17                     0.041552580411                    -0.002911661473
+    18                     0.001881412803                     0.000290646182
+    19                     0.070047070501                    -0.003171283154
+    20                     0.056368689220                    -0.004483007945
+    21                     0.023069242113                    -0.001209675971
+    22                    -0.008533434885                     0.000884777198
+    23                     0.018866229423                    -0.000234077866
+    24                     0.057949934275                    -0.000149118579
+    25                     0.019385258976                    -0.001899739639
+    26                     0.066495748491                    -0.004776081251
+    27                     0.041339718903                    -0.003751064266
+    28                     0.003480243348                     0.000332600696
+    29                     0.008883645438                    -0.000962553118
+    30                    -0.022979150220                     0.001154847060
+    31                    -0.001717354299                    -0.000342954022
+    32                    -0.056419340938                     0.004453374072
+    33                    -0.040704930527                     0.004749310257
+    34                    -0.018303736237                     0.001955328677
+    35                    -0.070194878408                     0.003109717894
+    36                    -0.064537930602                     0.005546368084
+    37                    -0.047612416198                     0.004537586769
+    38                    -0.024607761551                     0.001531005922
+    39                    -0.003286163460                    -0.000390417005
+    40                    -0.041252623711                     0.003743323587
+    41                    -0.020500101075                     0.002024279525
+    42                    -0.066473548497                     0.004787227888
+    43                    -0.054266471474                     0.006006178743
+    44                    -0.031580736909                     0.002934299698
+    45                     0.008883645438                    -0.000962553118
+    46                    -0.022979150220                     0.001154847060
+    47                    -0.001717354299                    -0.000342954022
+    48                    -0.056419340938                     0.004453374072
+    49                    -0.040704930527                     0.004749310257
+    50                    -0.018303736237                     0.001955328677
+    51                    -0.070194878408                     0.003109717894
+    52                    -0.064537930602                     0.005546368084
+    53                    -0.047612416198                     0.004537586769
+    54                    -0.024607761551                     0.001531005922
+    55                    -0.003286163460                    -0.000390417005
+    56                    -0.041252623711                     0.003743323587
+    57                    -0.020500101075                     0.002024279525
+    58                    -0.066473548497                     0.004787227888
+    59                    -0.054266471474                     0.006006178743
+    60                    -0.031580736909                     0.002934299698
+    61                     0.018555069886                    -0.000197449447
+    62                     0.016222087325                    -0.001434843281
+    63                     0.041552580411                    -0.002911661473
+    64                     0.001881412803                     0.000290646182
+    65                     0.070047070501                    -0.003171283154
+    66                     0.056368689220                    -0.004483007945
+    67                     0.023069242113                    -0.001209675971
+    68                    -0.008533434885                     0.000884777198
+    69                     0.018866229423                    -0.000234077866
+    70                     0.057949934275                    -0.000149118579
+    71                     0.019385258976                    -0.001899739639
+    72                     0.066495748491                    -0.004776081251
+    73                     0.041339718903                    -0.003751064266
+    74                     0.003480243348                     0.000332600696
+    75                     0.018555069886                    -0.000197449447
+    76                     0.016222087325                    -0.001434843281
+    77                     0.041552580411                    -0.002911661473
+    78                     0.001881412803                     0.000290646182
+    79                     0.070047070501                    -0.003171283154
+    80                     0.056368689220                    -0.004483007945
+    81                     0.023069242113                    -0.001209675971
+    82                    -0.008533434885                     0.000884777198
+    83                     0.018866229423                    -0.000234077866
+    84                     0.057949934275                    -0.000149118579
+    85                     0.019385258976                    -0.001899739639
+    86                     0.066495748491                    -0.004776081251
+    87                     0.041339718903                    -0.003751064266
+    88                     0.003480243348                     0.000332600696
+    89                     0.008883645438                    -0.000962553118
+    90                    -0.022979150220                     0.001154847060
+    91                    -0.001717354299                    -0.000342954022
+    92                    -0.056419340938                     0.004453374072
+    93                    -0.040704930527                     0.004749310257
+    94                    -0.018303736237                     0.001955328677
+    95                    -0.070194878408                     0.003109717894
+    96                    -0.064537930602                     0.005546368084
+    97                    -0.047612416198                     0.004537586769
+    98                    -0.024607761551                     0.001531005922
+    99                    -0.003286163460                    -0.000390417005
+   100                    -0.041252623711                     0.003743323587
+   101                    -0.020500101075                     0.002024279525
+   102                    -0.066473548497                     0.004787227888
+   103                    -0.054266471474                     0.006006178743
+   104                    -0.031580736909                     0.002934299698
+   105                     0.008883645438                    -0.000962553118
+   106                    -0.022979150220                     0.001154847060
+   107                    -0.001717354299                    -0.000342954022
+   108                    -0.056419340938                     0.004453374072
+   109                    -0.040704930527                     0.004749310257
+   110                    -0.018303736237                     0.001955328677
+   111                    -0.070194878408                     0.003109717894
+   112                    -0.064537930602                     0.005546368084
+   113                    -0.047612416198                     0.004537586769
+   114                    -0.024607761551                     0.001531005922
+   115                    -0.003286163460                    -0.000390417005
+   116                    -0.041252623711                     0.003743323587
+   117                    -0.020500101075                     0.002024279525
+   118                    -0.066473548497                     0.004787227888
+   119                    -0.054266471474                     0.006006178743
+   120                    -0.031580736909                     0.002934299698
+   121                     0.032442160451                    -0.002169880591
+   122                     0.050376757063                    -0.004683776112
+   123                     0.032728147986                    -0.001914640130
+   124                     0.065253857938                    -0.002029736581
+   125                     0.049330215141                    -0.000972709215
+   126                     0.038561058977                    -0.003796081119
+   127                     0.057447079357                    -0.004728053224
+   128                     0.041471381847                    -0.000511623579
+   129                     0.022813954427                    -0.001183435059
+   130                     0.022532041624                    -0.000137545133
+   131                     0.021455053670                    -0.000168719892
+   132                     0.032442160451                    -0.002169880591
+   133                     0.050376757063                    -0.004683776112
+   134                     0.032728147986                    -0.001914640130
+   135                     0.065253857938                    -0.002029736581
+   136                     0.049330215141                    -0.000972709215
+   137                     0.038561058977                    -0.003796081119
+   138                     0.057447079357                    -0.004728053224
+   139                     0.041471381847                    -0.000511623579
+   140                     0.022813954427                    -0.001183435059
+   141                     0.022532041624                    -0.000137545133
+   142                     0.021455053670                    -0.000168719892
+   143                     0.032442160451                    -0.002169880591
+   144                     0.050376757063                    -0.004683776112
+   145                     0.032728147986                    -0.001914640130
+   146                     0.065253857938                    -0.002029736581
+   147                     0.049330215141                    -0.000972709215
+   148                     0.038561058977                    -0.003796081119
+   149                     0.057447079357                    -0.004728053224
+   150                     0.041471381847                    -0.000511623579
+   151                     0.022813954427                    -0.001183435059
+   152                     0.022532041624                    -0.000137545133
+   153                     0.021455053670                    -0.000168719892
+   154                     0.032442160451                    -0.002169880591
+   155                     0.050376757063                    -0.004683776112
+   156                     0.032728147986                    -0.001914640130
+   157                     0.065253857938                    -0.002029736581
+   158                     0.049330215141                    -0.000972709215
+   159                     0.038561058977                    -0.003796081119
+   160                     0.057447079357                    -0.004728053224
+   161                     0.041471381847                    -0.000511623579
+   162                     0.022813954427                    -0.001183435059
+   163                     0.022532041624                    -0.000137545133
+   164                     0.021455053670                    -0.000168719892
+  6    -74.0692076860   -0.00000007413   -1.00      0.00000    0.00    0.0000000    1.63E-04  ###
+** Make average of the last F and D matrices
+** Get new density 
+No. of matmuls in get_density:     1
+ >>>  CPU Time used in SCF iteration is   0.03 seconds
+ >>> wall Time used in SCF iteration is   0.02 seconds
+** Get Fock matrix number   7
+ The Coulomb energy contribution    52.708203377522828     
+ The Exchange energy contribution   -9.7138258607574457     
+ The Fock energy contribution   -42.994377516765439     
+                    MEP and ASC at iteration           8
+Finite element #          Total MEP                          Total ASC
+     1                     0.018554517894                    -0.000197442915
+     2                     0.016221763115                    -0.001434803139
+     3                     0.041553179057                    -0.002911703040
+     4                     0.001881394960                     0.000290656701
+     5                     0.070048658988                    -0.003171375704
+     6                     0.056369955308                    -0.004483138902
+     7                     0.023069828952                    -0.001209727617
+     8                    -0.008533357208                     0.000884776313
+     9                     0.018865757868                    -0.000234071141
+    10                     0.057951005558                    -0.000149121872
+    11                     0.019385294032                    -0.001899728490
+    12                     0.066497169275                    -0.004776207369
+    13                     0.041340579194                    -0.003751164498
+    14                     0.003480448360                     0.000332588650
+    15                     0.018554517894                    -0.000197442915
+    16                     0.016221763115                    -0.001434803139
+    17                     0.041553179057                    -0.002911703040
+    18                     0.001881394960                     0.000290656701
+    19                     0.070048658988                    -0.003171375704
+    20                     0.056369955308                    -0.004483138902
+    21                     0.023069828952                    -0.001209727617
+    22                    -0.008533357208                     0.000884776313
+    23                     0.018865757868                    -0.000234071141
+    24                     0.057951005558                    -0.000149121872
+    25                     0.019385294032                    -0.001899728490
+    26                     0.066497169275                    -0.004776207369
+    27                     0.041340579194                    -0.003751164498
+    28                     0.003480448360                     0.000332588650
+    29                     0.008882994104                    -0.000962508401
+    30                    -0.022979832646                     0.001154915557
+    31                    -0.001717881056                    -0.000342889685
+    32                    -0.056419803237                     0.004453396502
+    33                    -0.040705423043                     0.004749366377
+    34                    -0.018304003317                     0.001955358789
+    35                    -0.070195205110                     0.003109717465
+    36                    -0.064538281034                     0.005546376413
+    37                    -0.047612735924                     0.004537607199
+    38                    -0.024607885701                     0.001531012729
+    39                    -0.003286834981                    -0.000390348166
+    40                    -0.041253191359                     0.003743379082
+    41                    -0.020500563456                     0.002024340573
+    42                    -0.066473908240                     0.004787233625
+    43                    -0.054266853682                     0.006006203519
+    44                    -0.031580972804                     0.002934318743
+    45                     0.008882994104                    -0.000962508401
+    46                    -0.022979832646                     0.001154915557
+    47                    -0.001717881056                    -0.000342889685
+    48                    -0.056419803237                     0.004453396502
+    49                    -0.040705423043                     0.004749366377
+    50                    -0.018304003317                     0.001955358789
+    51                    -0.070195205110                     0.003109717465
+    52                    -0.064538281034                     0.005546376413
+    53                    -0.047612735924                     0.004537607199
+    54                    -0.024607885701                     0.001531012729
+    55                    -0.003286834981                    -0.000390348166
+    56                    -0.041253191359                     0.003743379082
+    57                    -0.020500563456                     0.002024340573
+    58                    -0.066473908240                     0.004787233625
+    59                    -0.054266853682                     0.006006203519
+    60                    -0.031580972804                     0.002934318743
+    61                     0.018554517894                    -0.000197442915
+    62                     0.016221763115                    -0.001434803139
+    63                     0.041553179057                    -0.002911703040
+    64                     0.001881394960                     0.000290656701
+    65                     0.070048658988                    -0.003171375704
+    66                     0.056369955308                    -0.004483138902
+    67                     0.023069828952                    -0.001209727617
+    68                    -0.008533357208                     0.000884776313
+    69                     0.018865757868                    -0.000234071141
+    70                     0.057951005558                    -0.000149121872
+    71                     0.019385294032                    -0.001899728490
+    72                     0.066497169275                    -0.004776207369
+    73                     0.041340579194                    -0.003751164498
+    74                     0.003480448360                     0.000332588650
+    75                     0.018554517894                    -0.000197442915
+    76                     0.016221763115                    -0.001434803139
+    77                     0.041553179057                    -0.002911703040
+    78                     0.001881394960                     0.000290656701
+    79                     0.070048658988                    -0.003171375704
+    80                     0.056369955308                    -0.004483138902
+    81                     0.023069828952                    -0.001209727617
+    82                    -0.008533357208                     0.000884776313
+    83                     0.018865757868                    -0.000234071141
+    84                     0.057951005558                    -0.000149121872
+    85                     0.019385294032                    -0.001899728490
+    86                     0.066497169275                    -0.004776207369
+    87                     0.041340579194                    -0.003751164498
+    88                     0.003480448360                     0.000332588650
+    89                     0.008882994104                    -0.000962508401
+    90                    -0.022979832646                     0.001154915557
+    91                    -0.001717881056                    -0.000342889685
+    92                    -0.056419803237                     0.004453396502
+    93                    -0.040705423043                     0.004749366377
+    94                    -0.018304003317                     0.001955358789
+    95                    -0.070195205110                     0.003109717465
+    96                    -0.064538281034                     0.005546376413
+    97                    -0.047612735924                     0.004537607199
+    98                    -0.024607885701                     0.001531012729
+    99                    -0.003286834981                    -0.000390348166
+   100                    -0.041253191359                     0.003743379082
+   101                    -0.020500563456                     0.002024340573
+   102                    -0.066473908240                     0.004787233625
+   103                    -0.054266853682                     0.006006203519
+   104                    -0.031580972804                     0.002934318743
+   105                     0.008882994104                    -0.000962508401
+   106                    -0.022979832646                     0.001154915557
+   107                    -0.001717881056                    -0.000342889685
+   108                    -0.056419803237                     0.004453396502
+   109                    -0.040705423043                     0.004749366377
+   110                    -0.018304003317                     0.001955358789
+   111                    -0.070195205110                     0.003109717465
+   112                    -0.064538281034                     0.005546376413
+   113                    -0.047612735924                     0.004537607199
+   114                    -0.024607885701                     0.001531012729
+   115                    -0.003286834981                    -0.000390348166
+   116                    -0.041253191359                     0.003743379082
+   117                    -0.020500563456                     0.002024340573
+   118                    -0.066473908240                     0.004787233625
+   119                    -0.054266853682                     0.006006203519
+   120                    -0.031580972804                     0.002934318743
+   121                     0.032441935901                    -0.002169851687
+   122                     0.050377261403                    -0.004683807986
+   123                     0.032728179809                    -0.001914631606
+   124                     0.065255094567                    -0.002029780365
+   125                     0.049330946543                    -0.000972723878
+   126                     0.038561117517                    -0.003796065496
+   127                     0.057448005046                    -0.004728134923
+   128                     0.041471832724                    -0.000511626244
+   129                     0.022813485848                    -0.001183406774
+   130                     0.022531693110                    -0.000137542357
+   131                     0.021454637592                    -0.000168716006
+   132                     0.032441935901                    -0.002169851687
+   133                     0.050377261403                    -0.004683807986
+   134                     0.032728179809                    -0.001914631606
+   135                     0.065255094567                    -0.002029780365
+   136                     0.049330946543                    -0.000972723878
+   137                     0.038561117517                    -0.003796065496
+   138                     0.057448005046                    -0.004728134923
+   139                     0.041471832724                    -0.000511626244
+   140                     0.022813485848                    -0.001183406774
+   141                     0.022531693110                    -0.000137542357
+   142                     0.021454637592                    -0.000168716006
+   143                     0.032441935901                    -0.002169851687
+   144                     0.050377261403                    -0.004683807986
+   145                     0.032728179809                    -0.001914631606
+   146                     0.065255094567                    -0.002029780365
+   147                     0.049330946543                    -0.000972723878
+   148                     0.038561117517                    -0.003796065496
+   149                     0.057448005046                    -0.004728134923
+   150                     0.041471832724                    -0.000511626244
+   151                     0.022813485848                    -0.001183406774
+   152                     0.022531693110                    -0.000137542357
+   153                     0.021454637592                    -0.000168716006
+   154                     0.032441935901                    -0.002169851687
+   155                     0.050377261403                    -0.004683807986
+   156                     0.032728179809                    -0.001914631606
+   157                     0.065255094567                    -0.002029780365
+   158                     0.049330946543                    -0.000972723878
+   159                     0.038561117517                    -0.003796065496
+   160                     0.057448005046                    -0.004728134923
+   161                     0.041471832724                    -0.000511626244
+   162                     0.022813485848                    -0.001183406774
+   163                     0.022531693110                    -0.000137542357
+   164                     0.021454637592                    -0.000168716006
+  7    -74.0692076869   -0.00000000089   -1.00      0.00000    0.00    0.0000000    2.37E-05  ###
+SCF converged in      7 iterations
+ >>>  CPU Time used in **ITER is   0.18 seconds
+ >>> wall Time used in **ITER is   0.18 seconds
+
+Total no. of matmuls in SCF optimization:        126
+
+ Number of occupied orbitals:           5
+ Number of virtual orbitals:           8
+
+ Number of occupied orbital energies to be found:           1
+ Number of virtual orbital energies to be found:           1
+
+
+Calculation of HOMO-LUMO gap
+============================
+
+Calculation of occupied orbital energies converged in     3 iterations!
+
+Calculation of virtual orbital energies converged in     4 iterations!
+
+    E(LUMO):                         0.367416 au
+   -E(HOMO):                        -0.611772 au
+   ------------------------------
+    HOMO-LUMO Gap (iteratively):     0.979189 au
+
+
+********************************************************
+ it       dE(HF)          exit   RHshift    RHinfo 
+********************************************************
+  1    0.00000000000    0.0000    0.0000    0.0000000
+  2   -0.08874607272    0.0000    0.0000    0.0000000
+  3   -0.01141439993   -1.0000    0.0000    0.0000000
+  4   -0.00017809925   -1.0000    0.0000    0.0000000
+  5   -0.00000278777   -1.0000    0.0000    0.0000000
+  6   -0.00000007413   -1.0000    0.0000    0.0000000
+  7   -0.00000000089   -1.0000    0.0000    0.0000000
+
+======================================================================
+                   LINSCF ITERATIONS:
+  It.nr.               Energy                 AO Gradient norm
+======================================================================
+    1           -73.96886625219124766772      0.255515835044847D+01
+    2           -74.05761232491502710218      0.111019061762830D+01
+    3           -74.06902672484676486420      0.117641210147896D+00
+    4           -74.06920482409955752701      0.914035955842462D-02
+    5           -74.06920761187383561719      0.133401723404150D-02
+    6           -74.06920768600460291964      0.163190604283825D-03
+    7           -74.06920768689082024139      0.237252326621788D-04
+
+      SCF converged !!!! 
+         >>> Final results from LSDALTON <<<
+
+
+      Final HF energy:                       -74.069207686891
+      PCM polarization energy:                -0.008955635699
+      Nuclear repulsion:                      17.488616348415
+      Electronic energy:                     -91.548868399607
+
+ Starting linear response function calculation for: << EL  ; EL  >>
+
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ The Coulomb energy contribution    1.3784571596546882E-002
+ The Exchange energy contribution  -0.17287682790604142     
+ The Fock energy contribution   0.15909225630949453     
+ omega in build_reduc..    0.0000000000000000     
+ Dynamic response convergence threshold set to   9.9047738626753526E-005
+Residual norm for vector   1 is:   0.990477E-01    and frequency =     0.000000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ The Coulomb energy contribution    1.9952115524037150E-002
+ The Exchange energy contribution  -0.19293296159745910     
+ The Fock energy contribution   0.17298084607342187     
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.330807E-01    and frequency =     0.000000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ The Coulomb energy contribution   0.92630095644774735     
+ The Exchange energy contribution  -0.86394092418384560     
+ The Fock energy contribution   -6.2360032263901549E-002
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.554074E-02    and frequency =     0.000000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ The Coulomb energy contribution   0.21085000640970852     
+ The Exchange energy contribution  -0.55115013944701896     
+ The Fock energy contribution   0.34030013303731022     
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.947284E-03    and frequency =     0.000000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ The Coulomb energy contribution   0.14864047964432134     
+ The Exchange energy contribution  -0.84342189413201130     
+ The Fock energy contribution   0.69478141448769049     
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.106109E-03    and frequency =     0.000000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ The Coulomb energy contribution    6.7196350540398742E-002
+ The Exchange energy contribution  -0.70889611223995108     
+ The Fock energy contribution   0.64169976169955301     
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.311499E-05    and frequency =     0.000000   It =   6 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ The Coulomb energy contribution    1.5481433550866671E-002
+ The Exchange energy contribution  -0.10040931883498329     
+ The Fock energy contribution    8.4927885284116655E-002
+ omega in build_reduc..    0.0000000000000000     
+ Dynamic response convergence threshold set to   1.8432444148750365E-004
+Residual norm for vector   1 is:   0.184324E+00    and frequency =     0.000000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ The Coulomb energy contribution    6.1652630898450377E-002
+ The Exchange energy contribution  -0.36416628821584979     
+ The Fock energy contribution   0.30251365731739960     
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.159080E-01    and frequency =     0.000000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ The Coulomb energy contribution    4.7074360336446561E-002
+ The Exchange energy contribution  -0.22530804123507747     
+ The Fock energy contribution   0.17823368089863104     
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.221488E-02    and frequency =     0.000000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ The Coulomb energy contribution    3.2130797498736131E-002
+ The Exchange energy contribution  -0.45283550904416847     
+ The Fock energy contribution   0.42070471154543249     
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.292786E-03    and frequency =     0.000000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ The Coulomb energy contribution   0.11632418386592369     
+ The Exchange energy contribution  -0.58097335661831018     
+ The Fock energy contribution   0.46464917275238654     
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.134225E-04    and frequency =     0.000000   It =   5 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ The Coulomb energy contribution    5.2748981988549395E-002
+ The Exchange energy contribution  -0.35189502590902039     
+ The Fock energy contribution   0.29914604392047112     
+ omega in build_reduc..    0.0000000000000000     
+ Dynamic response convergence threshold set to   7.8595192295685264E-005
+Residual norm for vector   1 is:   0.785952E-01    and frequency =     0.000000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ The Coulomb energy contribution    2.2249770745875534E-002
+ The Exchange energy contribution  -0.53153212198033228     
+ The Fock energy contribution   0.50928235123445653     
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.208338E-01    and frequency =     0.000000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ The Coulomb energy contribution   0.13768829117129033     
+ The Exchange energy contribution  -0.77819126576466691     
+ The Fock energy contribution   0.64050297459337635     
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.355232E-02    and frequency =     0.000000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ The Coulomb energy contribution   0.21761951034230614     
+ The Exchange energy contribution   -1.0596245000007600     
+ The Fock energy contribution   0.84200498965845405     
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.315174E-03    and frequency =     0.000000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ The Coulomb energy contribution    7.3947281983964497E-002
+ The Exchange energy contribution   -1.0414207834898119     
+ The Fock energy contribution   0.96747350150584699     
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.488162E-05    and frequency =     0.000000   It =   5 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+
+
+
+ *************************************************************
+ *          POLARIZABILITY TENSOR RESULTS (in a.u.)          *
+ *************************************************************
+
+
+
+
+ Frequency =   0.0000    
+ ==================
+
+                 Ex               Ey               Ez
+ Ex        0.99108595       -0.13669621E-13   -0.45966098E-15
+ Ey       -0.15737411E-13     1.4563089       -0.10039107E-14
+ Ez       -0.17942065E-15   -0.61346419E-15     1.4456338    
+
+ Isotropic polarizability =      1.2976762    
+
+
+
+
+
+  End of polarizability calculation
+ >>>  CPU Time used in LSDALTON RSP is   0.62 seconds
+ >>> wall Time used in LSDALTON RSP is   0.62 seconds
+ *****************************************************
+ **     CPU-TIME USED IN LSDALTON RESPONSE:   0.62390400000000001         **
+ *****************************************************
+ >>>  CPU Time used in *SCF is   1.19 seconds
+ >>> wall Time used in *SCF is   1.19 seconds
+
+Total no. of matmuls used:                       840
+Total no. of Fock/KS matrix evaluations:           8
+Max no. of matrices allocated in Level 3:         38
+ PCMSolver interface correctly finalized
+*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                  Memory statistics          
+*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+  Allocated memory (TOTAL):                     0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (type(matrix)):              0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (real):                      0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (MPI):                       0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (complex):                   0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (integer):                   0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (logical):                   0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (character):                 0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (AOBATCH):                   0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (ODBATCH):                   0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (LSAOTENSOR):                0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (SLSAOTENSOR):               0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (GLOBALLSAOTENSOR):          0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (ATOMTYPEITEM):              0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (ATOMITEM):                  0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (LSMATRIX):                  0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (DECORBITAL):                0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (DECFRAG):                   0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (overlapType):               0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (BATCHTOORB):                0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (DECAOBATCHINFO):            0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (MYPOINTER):                 0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (fragmentAOS):               0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (ARRAY2):                    0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (ARRAY4):                    0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (ARRAY):                     0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (PNOSpaceInfo):              0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (MP2DENS):                   0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (TRACEBACK):                 0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (MP2GRAD):                   0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (type(lvec_data)):           0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (type(lattice_cell)):        0 byte  - Should be zero - otherwise a leakage is present
+*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                  Additional Memory information          
+*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+  Allocated memory (linkshell):               0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (integrand):               0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (integralitem):            0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (intwork):                 0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (overlap):                 0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (ODitem):                  0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (lstensor):                0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (FMM   ):                  0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (XC    ):                  0 byte  - Should be zero - otherwise a leakage is present
+  Max allocated memory, TOTAL                         67.569 MB
+  Max allocated memory, type(matrix)                  54.704 kB
+  Max allocated memory, real(realk)                  698.672 kB
+  Max allocated memory, MPI                            0.000 Byte
+  Max allocated memory, complex(complexk)              0.000 Byte
+  Max allocated memory, integer                       40.098 kB
+  Max allocated memory, logical                      201.092 kB
+  Max allocated memory, character                      4.224 kB
+  Max allocated memory, AOBATCH                       95.760 kB
+  Max allocated memory, DECORBITAL                     0.000 Byte
+  Max allocated memory, DECFRAG                        0.000 Byte
+  Max allocated memory, BATCHTOORB                     0.000 Byte
+  Max allocated memory, DECAOBATCHINFO                 0.000 Byte
+  Max allocated memory, MYPOINTER                      0.000 Byte
+  Max allocated memory, fragmentAOS                    0.000 Byte
+  Max allocated memory, ARRAY2                         0.000 Byte
+  Max allocated memory, ARRAY4                         0.000 Byte
+  Max allocated memory, ARRAY                         66.400 MB
+  Max allocated memory, PNOSpaceInfo                   0.000 Byte
+  Max allocated memory, MP2DENS                        0.000 Byte
+  Max allocated memory, TRACEBACK                      0.000 Byte
+  Max allocated memory, MP2GRAD                        0.000 Byte
+  Max allocated memory, ODBATCH                       18.744 kB
+  Max allocated memory, LSAOTENSOR                    52.592 kB
+  Max allocated memory, SLSAOTENSOR                   94.392 kB
+  Max allocated memory, GLOBALLSAOTENSOR               0.000 Byte
+  Max allocated memory, ATOMTYPEITEM                 153.056 kB
+  Max allocated memory, ATOMITEM                      43.520 kB
+  Max allocated memory, LSMATRIX                       5.880 kB
+  Max allocated memory, OverlapT                     372.608 kB
+  Max allocated memory, linkshell                      1.260 kB
+  Max allocated memory, integrand                     64.512 kB
+  Max allocated memory, integralitem                 204.800 kB
+  Max allocated memory, IntWork                       17.480 kB
+  Max allocated memory, Overlap                      388.436 kB
+  Max allocated memory, ODitem                        13.632 kB
+  Max allocated memory, LStensor                      19.683 kB
+  Max allocated memory, FMM                            0.000 Byte
+  Max allocated memory, XC                             0.000 Byte
+  Max allocated memory, Lvec_data                      0.000 Byte
+  Max allocated memory, Lattice_cell                   0.000 Byte
+*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+
+  Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+  This is a non MPI calculation so naturally no memory is allocated on slaves!
+ >>>  CPU Time used in LSDALTON is   1.80 seconds
+ >>> wall Time used in LSDALTON is   1.80 seconds
+
+End simulation
+     Date and time (Linux)  : Sun Jan 25 15:50:51 2015
+     Host name              : spongebob                               

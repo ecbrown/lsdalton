@@ -50,7 +50,7 @@ option(ENABLE_RELEASE        "Test release mode which undefines MOD_UNRELEASED" 
 option(ENABLE_STATIC_LINKING "Enable static libraries linking"                  OFF)
 option(ENABLE_GEN1INT        "Enable Gen1Int library"                           ON)
 option(ENABLE_PELIB          "Enable Polarizable Embedding (PE) library"        ON)
-option(ENABLE_PCMSOLVER      "Enable PCMSolver library"                         OFF)
+option(ENABLE_PCMSOLVER      "Enable PCMSolver library"                         ON)
 option(ALWAYS_RESET_EXTERNAL "Always remove builds stamps of external projects" ON)
 option(ENABLE_CSR            "Enable MKL compressed sparse row"                 OFF)
 option(ENABLE_SCALAPACK      "Enable SCALAPACK"                                 OFF)
@@ -65,7 +65,7 @@ option(ENABLE_RSP            "Enable Response code in LSDALTON"                 
 option(ENABLE_QMMM_CUDA      "Enable QMMM CUDA library"                         OFF) # radovan: untested
 option(ENABLE_CHEMSHELL      "Compile for ChemShell"                            OFF)
 option(ENABLE_QCMATRIX       "Enable QcMatrix library"                          OFF)
-option(ENABLE_TDRSP          "Enable TDRSP library (need QcMatrix library)"     OFF)
+option(ENABLE_OPENRSP        "Enable OpenRSP library (need QcMatrix library)"   OFF)
 option(ENABLE_BUILTIN_BLAS   "Enable builtin BLAS implementation (slow)"        OFF)
 option(ENABLE_AUTO_BLAS      "Enable CMake to autodetect BLAS"                  ON)
 option(ENABLE_BUILTIN_LAPACK "Enable builtin LAPACK implementation (slow)"      OFF)
@@ -73,6 +73,11 @@ option(ENABLE_AUTO_LAPACK    "Enable CMake to autodetect LAPACK"                
 option(ENABLE_DEC            "Enable Divide-Expand-Consolidate module"          OFF)
 option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             OFF)
 option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
+
+# Gen1Int interface, OpenRSP needs QcMatrix library
+if(ENABLE_GEN1INT OR ENABLE_OPENRSP)
+    set(ENABLE_QCMATRIX ON)
+endif()
 
 set(EXTERNAL_LIBS)
 
@@ -119,31 +124,6 @@ if(ENABLE_GPU)
     endif()
 endif()
 
-
-if(ENABLE_PCMSOLVER)
-    find_package(ZLIB)
-    if(NOT ZLIB_FOUND)                              
-        set(ENABLE_PCMSOLVER OFF)
-        message(STATUS "Polarizable Continuum Model via PCMSolver DISABLED")
-        message(STATUS " PCMSolver dependencies NOT satisfied:")
-        if(NOT ZLIB_FOUND)
-            message(STATUS "  - install Zlib development libraries")
-        endif()
-    else()
-        add_definitions(-DHAS_PCMSOLVER)                                                  
-        message(STATUS "Polarizable Continuum Model via PCMSolver ENABLED")
-	
-	add_PCMSOLVER()
-        
-	set(PCMSOLVER_LIBS
-            stdc++
-            pcm
-            getkw
-            ${ZLIB_LIBRARIES}
-            ${EXTERNAL_LIBS})
-    endif()
-endif()
-
 include_directories(
     ${CMAKE_SOURCE_DIR}/LSDALTON/dft
     ${CMAKE_SOURCE_DIR}/LSDALTON/geomopt
@@ -157,6 +137,8 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY
 
 # set definitions
 include(Definitions)
+# PCMSolver configuration
+include(pcmsolver)
 
 # forward CPP directly to the code
 set(CPP)
