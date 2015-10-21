@@ -61,6 +61,11 @@ CALL LS_GETTIM(t1,t2)
     IF (AO3.EQ.AONuclear) nAtomsC_full = setting%molecule(3)%p%nAtoms
     IF (AO4.EQ.AONuclear) nAtomsD_full = setting%molecule(4)%p%nAtoms
 
+    IF (AO1.EQ.AONuclearSpec) nAtomsA_full = setting%molecule(1)%p%nAtoms
+    IF (AO2.EQ.AONuclearSpec) nAtomsB_full = setting%molecule(2)%p%nAtoms
+    IF (AO3.EQ.AONuclearSpec) nAtomsC_full = setting%molecule(3)%p%nAtoms
+    IF (AO4.EQ.AONuclearSpec) nAtomsD_full = setting%molecule(4)%p%nAtoms
+
     IF (AO1.EQ.AOPcharge) nAtomsA_full = setting%molecule(1)%p%nAtoms
     IF (AO2.EQ.AOPcharge) nAtomsB_full = setting%molecule(2)%p%nAtoms
     IF (AO3.EQ.AOPcharge) nAtomsC_full = setting%molecule(3)%p%nAtoms
@@ -1287,6 +1292,9 @@ ENDIF
       ELSE IF (AO(iAO).EQ.AONuclear) THEN
         nAtoms(iAO) = 1
         noPart(iAO) = .TRUE.
+      ELSE IF (AO(iAO).EQ.AONuclearSpec) THEN
+        nAtoms(iAO) = 1
+        noPart(iAO) = .TRUE.
       ELSE
         print*,'Error in jengine_time_estimate:',iAO,AO(iAO)
         WRITE(LUPRI,'(1X,2A)') 'Error in jengine_time_estimate:',iAO,AO(iAO)
@@ -1740,6 +1748,9 @@ DO iAO=1,4
   ELSE IF (AO(iAO).EQ.AONuclear) THEN
     nAtoms(iAO) = 1
     noPart(iAO) = .TRUE.
+  ELSE IF (AO(iAO).EQ.AONuclearSpec) THEN
+    nAtoms(iAO) = 1
+    noPart(iAO) = .TRUE.
   ELSE
     WRITE(LUPRI,'(1X,2A)') 'Error in jengine_time_estimate:',iAO,AO(iAO)
     CALL LSQUIT('Error in jengine_time_estimate',lupri)
@@ -2129,7 +2140,7 @@ Case Default
   CALL LSQUIT('Error in getTaskDimension. Inncorrect Side',lupri)
 End select
 
-IF ((AOA.EQ.AOEmpty).OR.(AOA.EQ.AONuclear)) THEN
+IF (((AOA.EQ.AOEmpty).OR.(AOA.EQ.AONuclear)).OR.(AOA.EQ.AONuclearSpec)) THEN
   nbastA = 1
 ELSE
   IF (Spec.EQ.GradientSpec) THEN
@@ -2164,7 +2175,7 @@ ELSE
   ENDIF
 ENDIF
 
-IF ((AOB.EQ.AOEmpty).OR.(AOB.EQ.AONuclear)) THEN
+IF (((AOB.EQ.AOEmpty).OR.(AOB.EQ.AONuclear)).OR.(AOB.EQ.AONuclearSpec)) THEN
   nBastB = 1
 ELSE
   IF (Spec.EQ.GradientSpec) THEN
