@@ -416,7 +416,9 @@ endif(ENABLE_ICHOR)
 
 if(ENABLE_PCMSOLVER)
     add_lsdalton_runtest(pcm/energy "linsca;runtest;pcm")
-    add_lsdalton_runtest(pcm/response "linsca;runtest;pcm;lsresponse")
+    if(ENABLE_RSP)
+      add_lsdalton_runtest(pcm/response "linsca;runtest;pcm;lsresponse")
+    endif()
 endif()
 
 if(ENABLE_OPENRSP)
