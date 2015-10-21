@@ -550,7 +550,7 @@ module f12_routines_module
     real(realk),dimension(nbasis,nocc),intent(in) :: Cocc
     !> Virtual MO coefficients
     real(realk),dimension(nbasis,nvirt),intent(in) :: Cvirt
-    type(matrix) :: CMO_cabs,CMO_ri,tmp
+    type(matrix) :: tmp
     character(len=1) :: inputstring
     logical :: doCABS,doRI
     integer :: i,lupri

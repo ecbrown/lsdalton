@@ -12,15 +12,15 @@ MODULE CABS_operations
 private
 public :: determine_CABS_nbast, build_CABS_MO, build_RI_MO
 CONTAINS
-  subroutine determine_CABS_nbast(nbast_cabs,mylsitem,lupri,FullMolecule)
+  subroutine determine_CABS_nbast(nbast_cabs,mylsitem,lupri,Fullmoleculecalc)
     implicit none
     integer,intent(inout) :: nbast_cabs
     integer,intent(in) :: lupri
     type(lsitem), intent(inout) :: mylsitem
-    logical,intent(in) :: FullMolecule
+    logical,intent(in) :: Fullmoleculecalc
     !
     integer :: ncabsO,nAO
-    IF(FullMolecule.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
+    IF(Fullmoleculecalc.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
        nbast_cabs = getNbasis(AOdfCABS,ContractedintType,&
             & mylsitem%SETTING%MOLECULE(1)%p,LUPRI)       
     ELSE
@@ -32,7 +32,7 @@ CONTAINS
     ENDIF
   end subroutine determine_CABS_nbast
 
-  subroutine build_CABS_MO(nbast_cabs,lupri,mylsitem,CMO_std,CMO_cabs,FullMolecule)
+  subroutine build_CABS_MO(nbast_cabs,lupri,mylsitem,CMO_std,CMO_cabs,Fullmoleculecalc)
     implicit none
     !> Number of CABS AOs (CABS+)
     integer,intent(in) :: nbast_cabs
@@ -44,7 +44,7 @@ CONTAINS
     type(matrix),intent(in) :: CMO_std
     !> CABS MOs - will be initialized inside subroutine!
     TYPE(MATRIX),intent(inout)    :: CMO_cabs
-    logical,intent(in) :: FullMolecule
+    logical,intent(in) :: Fullmoleculecalc
     !
     real(realk)     :: TIMSTR,TIMEND
     type(matrix) :: SAOCABS,S_cabs,tmp,S_minus_sqrt_cabs
@@ -76,7 +76,7 @@ CONTAINS
     MYLSITEM%SETTING%SCHEME%doMPI = .FALSE.
     ! CABSAO,CABSAO overlap matrix
 
-    IF(FullMolecule.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
+    IF(Fullmoleculecalc.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
        call II_get_mixed_overlap(LUPRI,LUERR,MYLSITEM%SETTING,S_cabs,AOdfCABS,AOdfCABS,.FALSE.,.FALSE.)
     ELSE
        !Have to build Overlap special: 
@@ -171,7 +171,7 @@ CONTAINS
     CALL mat_init(SAOCABS,nAO,nbast_cabs)
 
     ! AO,CABSAO overlap matrix
-    IF(FullMolecule.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
+    IF(Fullmoleculecalc.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
        call II_get_mixed_overlap(LUPRI,LUERR,mylsitem%setting,SAOCABS,AORegular,AOdfCABS,.FALSE.,.FALSE.)
     ELSE
        call mem_alloc(Smixfull,nAO,nbast_cabs)
@@ -322,7 +322,7 @@ CONTAINS
     ENDDO VerifyCabsJloop3
   end subroutine verifyCABS3
 
-  subroutine build_RI_MO(nbast_cabs,lupri,mylsitem,CMO_std,CMO_ri,FullMolecule)
+  subroutine build_RI_MO(nbast_cabs,lupri,mylsitem,CMO_std,CMO_ri,Fullmoleculecalc)
     implicit none
     !> Number of CABS AOs (CABS+)
     integer,intent(in) :: nbast_cabs
@@ -334,7 +334,7 @@ CONTAINS
     type(matrix),intent(in) :: CMO_std
     !> CABS MOs - will be initialized inside subroutine!
     TYPE(MATRIX),intent(inout)    :: CMO_ri
-    logical,intent(in) :: FullMolecule
+    logical,intent(in) :: Fullmoleculecalc
     !
     real(realk)     :: TIMSTR,TIMEND
     type(matrix) :: SAOCABS,S_cabs,tmp,S_minus_sqrt_cabs
@@ -362,7 +362,7 @@ CONTAINS
     MYLSITEM%SETTING%SCHEME%doMPI = .FALSE.
     ! CABSAO,CABSAO overlap matrix
 
-    IF(FullMolecule.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
+    IF(Fullmoleculecalc.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
        call II_get_mixed_overlap(LUPRI,LUERR,MYLSITEM%SETTING,S_cabs,AOdfCABS,AOdfCABS,.FALSE.,.FALSE.)
     ELSE
        !Have to build Overlap special: 
@@ -407,7 +407,7 @@ CONTAINS
     CALL mat_init(SAOCABS,nAO,nbast_cabs)
 
     ! AO,CABSAO overlap matrix
-    IF(FullMolecule.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
+    IF(Fullmoleculecalc.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
        call II_get_mixed_overlap(LUPRI,LUERR,mylsitem%setting,SAOCABS,AORegular,AOdfCABS,.FALSE.,.FALSE.)
     ELSE
        call mem_alloc(Smixfull,nAO,nbast_cabs)
@@ -478,13 +478,13 @@ CONTAINS
 
   end subroutine build_RI_MO
 
-!!$  subroutine build_RI_MO(CMO_RI,nbast_cabs,MYLSITEM,lupri,FullMolecule)
+!!$  subroutine build_RI_MO(CMO_RI,nbast_cabs,MYLSITEM,lupri,Fullmoleculecalc)
 !!$    implicit none
 !!$    integer :: lupri,nbast_cabs
 !!$    type(lsitem), intent(inout) :: mylsitem
 !!$    !> RI MOs, matrix is initialized here
 !!$    TYPE(MATRIX),intent(inout)    :: CMO_RI
-!!$    logical,intent(in) :: FullMolecule
+!!$    logical,intent(in) :: Fullmoleculecalc
 !!$    !
 !!$    real(realk)     :: TIMSTR,TIMEND
 !!$    type(matrix) :: S,Smix,S_cabs,tmp,S_minus_sqrt,S_minus_sqrt_cabs
@@ -500,7 +500,7 @@ CONTAINS
 !!$    call mat_init(tmp_cabs,nbast_cabs,nbast_cabs)
 !!$    doMPI=MYLSITEM%SETTING%SCHEME%doMPI
 !!$    MYLSITEM%SETTING%SCHEME%doMPI=.FALSE.
-!!$    IF(FullMolecule.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
+!!$    IF(Fullmoleculecalc.OR..NOT.DECinfo%FullCabsAtomicExtent)THEN
 !!$       call II_get_mixed_overlap(LUPRI,LUERR,MYLSITEM%SETTING,S_cabs,AOdfCABS,AOdfCABS,.FALSE.,.FALSE.)
 !!$    ELSE
 !!$       !Have to build Overlap special: 

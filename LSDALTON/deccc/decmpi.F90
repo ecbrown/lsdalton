@@ -813,6 +813,8 @@ contains
                 nullify(MyMolecule%hJccAO)
                 nullify(MyMolecule%KccAO)
              ENDIF
+             call mem_alloc(MyMolecule%CMO_cabs,MyMolecule%ncabsAO,MyMolecule%ncabsMO)
+             call mem_alloc(MyMolecule%CMO_ri,MyMolecule%ncabsAO,MyMolecule%ncabsAO)
              call mem_alloc(MyMolecule%Fij,MyMolecule%nocc,MyMolecule%nocc)
              call mem_alloc(MyMolecule%hJir,MyMolecule%nocc,MyMolecule%nCabsAO)
              call mem_alloc(MyMolecule%Krs,MyMolecule%nCabsAO,MyMolecule%nCabsAO)
@@ -904,6 +906,10 @@ contains
              call ls_mpibcast(MyMolecule%hJccAO,MyMolecule%nCabsAO,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
              call ls_mpibcast(MyMolecule%KccAO,MyMolecule%nCabsAO,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
           ENDIF
+          call ls_mpibcast(MyMolecule%CMO_cabs,MyMolecule%ncabsAO,MyMolecule%ncabsMO,&
+               & master,MPI_COMM_LSDALTON)
+          call ls_mpibcast(MyMolecule%CMO_ri,MyMolecule%ncabsAO,MyMolecule%ncabsAO,&
+               & master,MPI_COMM_LSDALTON)
           call ls_mpibcast(MyMolecule%Fij,MyMolecule%nocc,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
           call ls_mpibcast(MyMolecule%hJir,MyMolecule%nocc,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
           call ls_mpibcast(MyMolecule%Krs,MyMolecule%nCabsAO,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
