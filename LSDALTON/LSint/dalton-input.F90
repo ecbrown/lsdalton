@@ -768,39 +768,39 @@ DO I=1,nBASINFOARRAY
    call freeBrakebasinfo(BASINFOARRAY(I))
 ENDDO
 
-iB=AuxBasParam
-IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-   CopyBasis(iB)=.FALSE.
-   WhichAuxAos = .FALSE.
-   DO I=1,fragment%NAuxBASIS
-      WhichAuxAos(Fragment%AuxBASIS_IDX(I)) = .TRUE.
-   ENDDO
-   call mem_alloc(newTypeAUX,fragment%natoms)
-   call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,fragment%NATOMS,newtypeAUX,&
-     & NATOMSFULL,LUPRI,IPRINT,WhichAtoms,BASINFOARRAY,nBASINFOARRAY,WhichAuxAos,NAUXBASISFULL,iB)
-   Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
-        & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
-   DO I=1,nBASINFOARRAY
-      call freeBrakebasinfo(BASINFOARRAY(I))
-   ENDDO
-ENDIF
-
-iB=CABBasParam
-IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-   CopyBasis(iB)=.FALSE.
-   WhichCabsAos = .FALSE.
-   DO I=1,size(Fragment%CabsBASIS_IDX)
-      WhichCabsAos(Fragment%CabsBASIS_IDX(I)) = .TRUE.
-   ENDDO
-   call mem_alloc(newTypeCABS,fragment%natoms)
-   call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,fragment%NATOMS,newtypeCABS,&
-        & NATOMSFULL,LUPRI,IPRINT,WhichAtoms,BASINFOARRAY,nBASINFOARRAY,WhichCabsAos,NCABSAOFULL,iB)
-   Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
-        & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
-   DO I=1,nBASINFOARRAY
-      call freeBrakebasinfo(BASINFOARRAY(I))
-   ENDDO
-ENDIF
+!!$iB=AuxBasParam
+!!$IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+!!$   CopyBasis(iB)=.FALSE.
+!!$   WhichAuxAos = .FALSE.
+!!$   DO I=1,fragment%NAuxBASIS
+!!$      WhichAuxAos(Fragment%AuxBASIS_IDX(I)) = .TRUE.
+!!$   ENDDO
+!!$   call mem_alloc(newTypeAUX,fragment%natoms)
+!!$   call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,fragment%NATOMS,newtypeAUX,&
+!!$     & NATOMSFULL,LUPRI,IPRINT,WhichAtoms,BASINFOARRAY,nBASINFOARRAY,WhichAuxAos,NAUXBASISFULL,iB)
+!!$   Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
+!!$        & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
+!!$   DO I=1,nBASINFOARRAY
+!!$      call freeBrakebasinfo(BASINFOARRAY(I))
+!!$   ENDDO
+!!$ENDIF
+!!$
+!!$iB=CABBasParam
+!!$IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+!!$   CopyBasis(iB)=.FALSE.
+!!$   WhichCabsAos = .FALSE.
+!!$   DO I=1,size(Fragment%CabsBASIS_IDX)
+!!$      WhichCabsAos(Fragment%CabsBASIS_IDX(I)) = .TRUE.
+!!$   ENDDO
+!!$   call mem_alloc(newTypeCABS,fragment%natoms)
+!!$   call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,fragment%NATOMS,newtypeCABS,&
+!!$        & NATOMSFULL,LUPRI,IPRINT,WhichAtoms,BASINFOARRAY,nBASINFOARRAY,WhichCabsAos,NCABSAOFULL,iB)
+!!$   Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
+!!$        & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
+!!$   DO I=1,nBASINFOARRAY
+!!$      call freeBrakebasinfo(BASINFOARRAY(I))
+!!$   ENDDO
+!!$ENDIF
 
 !copy the rest 
 do iB=1,nBasisBasParam
@@ -831,21 +831,21 @@ DO i=1,fragment%natoms
 ENDDO
 call mem_dealloc(newTypeAO)
 
-iB=AuxBasParam
-IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-   DO i=1,fragment%natoms
-      fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeAUX(i)
-   ENDDO
-   call mem_dealloc(newTypeAUX)
-ENDIF
-
-iB=CABBasParam
-IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-   DO i=1,fragment%natoms
-      fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeCABS(i)
-   ENDDO
-   call mem_dealloc(newTypeCABS)
-ENDIF
+!!$iB=AuxBasParam
+!!$IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+!!$   DO i=1,fragment%natoms
+!!$      fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeAUX(i)
+!!$   ENDDO
+!!$   call mem_dealloc(newTypeAUX)
+!!$ENDIF
+!!$
+!!$iB=CABBasParam
+!!$IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+!!$   DO i=1,fragment%natoms
+!!$      fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeCABS(i)
+!!$   ENDDO
+!!$   call mem_dealloc(newTypeCABS)
+!!$ENDIF
 
 call DETERMINE_FRAGMENTNBAST(lsfull%input%MOLECULE,FRAGMENTLSITEM%input%AUXMOLECULE,&
      & lsfull%input%BASIS,LUPRI)
