@@ -786,6 +786,13 @@ contains
        call mem_alloc(MyMolecule%atom_end,MyMolecule%natoms)
        call mem_alloc(MyMolecule%bas_start,MyMolecule%nbasis)
        call mem_alloc(MyMolecule%bas_end,MyMolecule%nbasis)
+       IF(MyMolecule%nauxbasis.GT.0)THEN
+          call mem_alloc(MyMolecule%atom_auxsize,MyMolecule%natoms)
+          call mem_alloc(MyMolecule%atom_auxstart,MyMolecule%natoms)
+       ELSE
+          nullify(MyMolecule%atom_auxsize)
+          nullify(MyMolecule%atom_auxstart)
+       ENDIF
        IF(DECINFO%F12)THEN
           call mem_alloc(MyMolecule%atom_cabssize,MyMolecule%natoms)
           call mem_alloc(MyMolecule%atom_cabsstart,MyMolecule%natoms)
@@ -842,6 +849,10 @@ contains
     call ls_mpibcast(MyMolecule%atom_end,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%bas_start,MyMolecule%nbasis,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%bas_end,MyMolecule%nbasis,master,MPI_COMM_LSDALTON)
+    IF(MyMolecule%nauxbasis.GT.0)THEN
+       call ls_mpibcast(MyMolecule%atom_auxsize,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
+       call ls_mpibcast(MyMolecule%atom_auxstart,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
+    ENDIF
     IF(DECINFO%F12)THEN
        call ls_mpibcast(MyMolecule%atom_cabssize,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
        call ls_mpibcast(MyMolecule%atom_cabsstart,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
@@ -973,6 +984,7 @@ contains
     CALL ls_mpi_buffer(MyFragment%nvirtFA,master)
     CALL ls_mpi_buffer(MyFragment%natoms,master)
     CALL ls_mpi_buffer(MyFragment%nbasis,master)
+    CALL ls_mpi_buffer(MyFragment%nauxbasis,master)
     CALL ls_mpi_buffer(MyFragment%nCabsAO,master)
     CALL ls_mpi_buffer(MyFragment%nCabsAOOnly,master)
     CALL ls_mpi_buffer(MyFragment%nCabsMO,master)
@@ -1052,6 +1064,10 @@ contains
        call mem_alloc(MyFragment%atoms_idx,MyFragment%natoms)
        nullify(MyFragment%basis_idx)
        call mem_alloc(MyFragment%basis_idx,MyFragment%nbasis)
+       nullify(MyFragment%auxbasis_idx)
+       IF(MyFragment%nauxbasis.GT.0)THEN
+          call mem_alloc(MyFragment%auxbasis_idx,MyFragment%nauxbasis)
+       ENDIF
        nullify(MyFragment%cabsbasis_idx)
        IF(decinfo%F12)THEN
           call mem_alloc(MyFragment%cabsbasis_idx,MyFragment%nCabsAOOnly)
@@ -1072,6 +1088,9 @@ contains
     call ls_mpi_buffer(MyFragment%EOSatoms,MyFragment%nEOSatoms,master)
     call ls_mpi_buffer(MyFragment%atoms_idx,MyFragment%natoms,master)
     call ls_mpi_buffer(MyFragment%basis_idx,MyFragment%nbasis,master)
+    IF(MyFragment%nauxbasis.GT.0)THEN
+       call ls_mpi_buffer(MyFragment%auxbasis_idx,MyFragment%nauxbasis,master)
+    ENDIF   
     IF(decinfo%F12)THEN
        call ls_mpi_buffer(MyFragment%cabsbasis_idx,MyFragment%nCabsAOOnly,master)
     ENDIF
@@ -2605,6 +2624,7 @@ contains
     call ls_mpi_buffer(DECitem%F12,Master)
     call ls_mpi_buffer(DECitem%F12fragopt,Master)
     call ls_mpi_buffer(DECitem%F12DEBUG,Master)
+    call ls_mpi_buffer(DECitem%FullcabsAtomicExtent,Master)
     call ls_mpi_buffer(DECitem%F12Ccoupling,Master)
     call ls_mpi_buffer(DECitem%F12singles,Master)
     call ls_mpi_buffer(DECitem%F12singlesMaxIter,Master)
@@ -2621,7 +2641,7 @@ contains
     call ls_mpi_buffer(DECitem%AtomicExtent,Master)
     call ls_mpi_buffer(DECitem%MPMP2,Master)
     !RIMP2 settings
-    call ls_mpi_buffer(DECitem%AuxAtomicExtent,Master)
+    call ls_mpi_buffer(DECitem%FullAuxAtomicExtent,Master)
     call ls_mpi_buffer(DECitem%NAF,Master)
     call ls_mpi_buffer(DECitem%NAFthreshold,Master)
     call ls_mpi_buffer(DECitem%RIMPSubGroupSize,Master)

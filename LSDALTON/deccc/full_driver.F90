@@ -396,14 +396,14 @@ contains
     real(realk)  :: E21, E21_C, E21_debug, E22, E22_debug, E23_debug, Gtmp
     type(tensor) :: tensor_Taibj,tensor_gmo
     integer :: vs, os,offset
-    logical :: local
+    logical :: local,FullMolecule
 
     !> Additional
     real(realk) :: EK
     real(realk) :: EJ
     EK = 0E0_realk
     EJ = 0E0_realk
-
+    FullMolecule=.TRUE.
     local = .true.
 
 #ifdef VAR_MPI
@@ -420,7 +420,7 @@ contains
     ! **********
     nbasis = MyMolecule%nbasis
     nvirt  = MyMolecule%nvirt
-    call determine_CABS_nbast(ncabsAO,mylsitem%setting,DECinfo%output)
+    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMolecule)
 
     ! Set number of occupied orbitals
     if(DECinfo%frozencore) then
@@ -1386,12 +1386,13 @@ contains
     real(realk),pointer :: Vijja_term3(:,:,:)
     real(realk),pointer :: Vijja_term4(:,:,:)
     real(realk),pointer :: Vijja_full(:,:,:)
-
+    logical :: FullMolecule
     !    logical :: fulldriver 
     !    fulldriver = .TRUE.
 
     real(realk) :: tmp
     real(realk) :: E21_Viajb, E21_Viija, E21_Viajj 
+    FullMolecule = .TRUE.
 
     if(MyMolecule%mem_distributed)then
        call lsquit("ERROR(full_get_ccsd_f12_energy): does not work with PDM fullmolecule",-1)
@@ -1401,7 +1402,7 @@ contains
     nvirt = MyMolecule%nvirt
     nbasis = MyMolecule%nbasis
     noccfull = nocc
-    call determine_CABS_nbast(ncabsAO,mylsitem%setting,DECinfo%output)
+    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMolecule)
     ! Get full CCSD singles (Tai) and doubles (Taibj) amplitudes
     call full_get_ccsd_singles_and_doubles(MyMolecule,MyLsitem,Tai,Taibj)
 

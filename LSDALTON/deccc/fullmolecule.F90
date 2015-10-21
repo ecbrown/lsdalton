@@ -872,6 +872,14 @@ contains
        call mem_dealloc(molecule%bas_end)
     end if
 
+    if(associated(molecule%atom_auxsize)) then
+       call mem_dealloc(molecule%atom_auxsize)
+    end if
+
+    if(associated(molecule%atom_auxstart)) then
+       call mem_dealloc(molecule%atom_auxstart)
+    end if
+
     if(associated(molecule%atom_cabssize)) then
        call mem_dealloc(molecule%atom_cabssize)
     end if
@@ -1022,6 +1030,36 @@ contains
        enddo
     enddo
 
+    !Aux Basis 
+    IF(mylsitem%input%BASIS%WBASIS(AuxBasParam))THEN
+       call mem_alloc(molecule%atom_auxsize,natoms)
+       molecule%atom_auxsize=0
+
+       r = mylsitem%input%basis%binfo(AuxBasParam)%labelindex
+       
+       ! loop over atoms
+       do i=1,natoms
+          if(r == 0) then
+             icharge = int(mylsitem%input%molecule%atom(i)%charge)
+             itype = mylsitem%input%basis%binfo(AuxBasParam)%chargeindex(icharge)
+          else
+             itype = mylsitem%input%molecule%atom(i)%idtype(r)
+          end if
+          molecule%atom_auxsize(i) = &
+               & mylsitem%input%basis%binfo(AuxBasParam)%atomtype(itype)%TotNOrb
+       end do
+       
+       ! get first and last index of an atom in ao matrix
+       call mem_alloc(molecule%atom_auxstart,natoms)
+       molecule%atom_auxstart = 0
+       molecule%atom_auxstart(1) = 1
+       basis=1
+       do i=1,natoms-1
+          basis = basis + molecule%atom_auxsize(i)
+          molecule%atom_auxstart(i+1) = basis
+       end do
+    ENDIF
+    
     IF(decinfo%F12)THEN
      call mem_alloc(molecule%atom_cabssize,natoms)
      molecule%atom_cabssize=0
@@ -1154,6 +1192,7 @@ contains
      type(matrix), intent(in) :: D
      type(matrix) :: CMO_cabs, CMO_std
      integer :: nbasis,nocc,nvirt,noccfull,ncabsAO,nocvfull
+     logical :: FullMoleculeCalc
 
      nbasis   = MyMolecule%nbasis
      nocc     = MyMolecule%nocc
@@ -1167,8 +1206,8 @@ contains
      !     so Fock(nCabsMO,nbasis) will actually be 
      !     Fock(nCabsAO,nbasis) and be a 
      !     half transfomed matrix
-
-     call determine_CABS_nbast(ncabsAO,MyLsitem%setting,DECinfo%output)
+     FullMoleculeCalc = .TRUE.
+     call determine_CABS_nbast(ncabsAO,MyLsitem,DECinfo%output,FullMoleculeCalc)
 
      nocvfull = nocc + nvirt
 
@@ -1201,7 +1240,7 @@ contains
      ! KK - quick and ugly fix to get number of CABS MOs for full molecule
      call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,MyMolecule%Co%elm2,&
           & MyMolecule%Cv%elm2,CMO_std)
-     call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem%setting,CMO_std,CMO_cabs)
+     call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_cabs,FullMoleculeCalc)
      call mat_free(CMO_std)
      MyMolecule%nCabsMO = CMO_cabs%ncol
      call mat_free(CMO_cabs)

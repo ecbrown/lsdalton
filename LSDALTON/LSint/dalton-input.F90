@@ -10,6 +10,7 @@ use typedeftype, only: LSITEM, integralconfig, DALTONINPUT,&
 use typedef, only: typedef_init_setting, getNbasis, PRINT_MOLECULEINFO,&
      & PRINT_MOLECULE_AND_BASIS, typedef_set_default_setting, &
      & typedef_free_setting, print_basissetlibrary
+use dec_typedef_module
 use lattice_type, only: lvec_list_t
 use lattice_vectors, only: pbc_setup_default
 use basis_type, only: copy_basissetinfo, free_basissetinfo,&
@@ -18,7 +19,7 @@ use basis_type, only: copy_basissetinfo, free_basissetinfo,&
      & print_brakebas, add_basissetinfo
 use basis_typetype,only: nullifyBasisset,nullifyMainBasis,&
      & BasParamLABEL,nBasisBasParam,GCTBasParam,BRAKEBASINFO,&
-     & RegBasParam,CABBasParam
+     & RegBasParam,CABBasParam,AuxBasParam
 use io, only: io_init, io_free
 use molecule_type, only: free_moleculeinfo
 use READMOLEFILE, only: read_molfile_and_build_molecule,Geometry_analysis  
@@ -610,7 +611,8 @@ END SUBROUTINE build_AtomSpecfragmentlsitem
 !> \brief build a lsitem as a fragment of a full lsitem, used in DEC
 !> \author T. Kjaergaard
 !> \date 2010
-SUBROUTINE build_ccfragmentlsitem(LSFULL,FRAGMENT,ATOMS,NATOMS,BASIS,NBASIS,NBASISFULL,LUPRI,IPRINT)
+SUBROUTINE build_ccfragmentlsitem(LSFULL,FRAGMENTLSITEM,fragment,&
+     & NBASISFULL,NAUXBASISFULL,NCABSAOFULL,LUPRI,IPRINT)
 #ifdef VAR_MPI
 use infpar_module
 #endif
@@ -618,256 +620,368 @@ implicit none
 !> full lsitem structure 
 TYPE(LSITEM)       :: LSFULL
 !> fragment lsitem structure to be build 
-TYPE(LSITEM)       :: FRAGMENT
-!> number of atoms in the fragment
-integer            :: NATOMS
-!> list of atoms in the fragment
-integer            :: ATOMS(NATOMS)
-!> number of aos (basis functions) in the fragment
-integer            :: NBASIS
+TYPE(LSITEM)       :: FRAGMENTLSITEM
+!> DEC fragment structure 
+type(decfrag)      :: fragment
+!> number of atoms in the fragmentlsitem
+!integer            :: NATOMS
+!> list of atoms in the fragmentlsitem
+!integer            :: ATOMS(NATOMS)
+!> number of aos (basis functions) in the fragmentlsitem
+!integer            :: NBASIS
 !> number of aos (basis functions) in the molecule
 integer            :: NBASISFULL
-!> list of basis functions  in the fragment
-integer            :: BASIS(NBASIS)
+!> number of aux (aux basis functions) in the molecule
+integer            :: NAUXBASISFULL
+!> number of cabs AO (cabs AO basis functions) in the molecule
+integer            :: NCABSAOFULL
+!> list of basis functions  in the fragmentlsitem
+!integer            :: BASIS(NBASIS)
 !> the logical unit number for the output file
 integer            :: LUPRI
 !> the printlevel integer, determining how much output should be generated
 integer            :: IPRINT
 !
-integer            :: IAO,I,NATOMSFULL
+integer            :: IAO,I,NATOMSFULL,NAUXBASISFULL2,NCABSAOFULL2
 CHARACTER(len=9)   :: BASISLABEL
 logical            :: WhichAos(NBASISFULL)
 
 NATOMSFULL = lsfull%input%MOLECULE%nAtoms
-FRAGMENT%lupri = lsfull%lupri
-FRAGMENT%luerr = lsfull%luerr
-FRAGMENT%optlevel = lsfull%optlevel
-FRAGMENT%fopen = lsfull%fopen
+FRAGMENTLSITEM%lupri = lsfull%lupri
+FRAGMENTLSITEM%luerr = lsfull%luerr
+FRAGMENTLSITEM%optlevel = lsfull%optlevel
+FRAGMENTLSITEM%fopen = lsfull%fopen
 
-CALL io_init(FRAGMENT%INPUT%IO)
+CALL io_init(FRAGMENTLSITEM%INPUT%IO)
 !no pointers so a simple copy is fine
-FRAGMENT%INPUT%DALTON = lsfull%INPUT%DALTON
-FRAGMENT%INPUT%DALTON%DFT = lsfull%INPUT%DALTON%DFT
+FRAGMENTLSITEM%INPUT%DALTON = lsfull%INPUT%DALTON
+FRAGMENTLSITEM%INPUT%DALTON%DFT = lsfull%INPUT%DALTON%DFT
 
-NULLIFY(FRAGMENT%INPUT%BASIS)
-ALLOCATE(FRAGMENT%INPUT%BASIS)
-call nullifyMainBasis(FRAGMENT%INPUT%BASIS)
-FRAGMENT%INPUT%BASIS%WBASIS = lsfull%INPUT%BASIS%WBASIS
-Call BuildNewBasInfoStructure(LSFULL,FRAGMENT,ATOMS,NATOMS,NATOMSFULL,BASIS,NBASIS,NBASISFULL,LUPRI,IPRINT)
+NULLIFY(FRAGMENTLSITEM%INPUT%BASIS)
+ALLOCATE(FRAGMENTLSITEM%INPUT%BASIS)
+call nullifyMainBasis(FRAGMENTLSITEM%INPUT%BASIS)
+FRAGMENTLSITEM%INPUT%BASIS%WBASIS = lsfull%INPUT%BASIS%WBASIS
+
+NAUXBASISFULL2=NAUXBASISFULL
+IF(.NOT.lsfull%INPUT%BASIS%WBASIS(AuxBasParam))NAUXBASISFULL2=1
+NCABSAOFULL2=NCABSAOFULL
+IF(.NOT.lsfull%INPUT%BASIS%WBASIS(CABBasParam))NCABSAOFULL2=1
+Call BuildNewBasInfoStructure(LSFULL,FRAGMENTLSITEM,fragment,&
+     & NBASISFULL,NAUXBASISFULL2,NCABSAOFULL2,NATOMSFULL,LUPRI,IPRINT)
 
 IF(.NOT.lsfull%input%DALTON%NOGCINTEGRALTRANSFORM)THEN
    CALL LSQUIT('NOGCINTEGRALTRANSFORM false in build_ccfragmentlsitem',-1)
 ENDIF
 
 !The values of daltonitem which are set in readmolfile
-FRAGMENT%input%dalton%DoSpherical  = lsfull%input%DALTON%DoSpherical 
-FRAGMENT%input%numFragments  = lsfull%input%numFragments 
+FRAGMENTLSITEM%input%dalton%DoSpherical  = lsfull%input%DALTON%DoSpherical 
+FRAGMENTLSITEM%input%numFragments  = lsfull%input%numFragments 
 
 IF(IPRINT .GT. 0)THEN
-   WRITE(lupri,*)'FRAGMENT%input%BASIS%BINFO(1)'
-   call print_basissetinfo(LUPRI,FRAGMENT%input%BASIS%BINFO(1))
+   WRITE(lupri,*)'FRAGMENTLSITEM%input%BASIS%BINFO(1)'
+   call print_basissetinfo(LUPRI,FRAGMENTLSITEM%input%BASIS%BINFO(1))
    WRITE(lupri,*)'PRINT MOLECULE AND BASIS IN CCFRAGMENT'
-   CALL PRINT_MOLECULEINFO(LUPRI,FRAGMENT%input%MOLECULE,FRAGMENT%input%BASIS,IPRINT)
+   CALL PRINT_MOLECULEINFO(LUPRI,FRAGMENTLSITEM%input%MOLECULE,FRAGMENTLSITEM%input%BASIS,IPRINT)
    do i=1,nBasisBasParam
     IF(lsfull%input%BASIS%WBASIS(I))THEN
-     CALL PRINT_MOLECULE_AND_BASIS(LUPRI,FRAGMENT%input%MOLECULE,FRAGMENT%input%BASIS%BINFO(I))
+     CALL PRINT_MOLECULE_AND_BASIS(LUPRI,FRAGMENTLSITEM%input%MOLECULE,FRAGMENTLSITEM%input%BASIS%BINFO(I))
     ENDIF
    enddo
 ENDIF
 
-CALL typedef_init_setting(FRAGMENT%setting)
-CALL typedef_set_default_setting(FRAGMENT%SETTING,FRAGMENT%INPUT)
-IF(FRAGMENT%SETTING%IntegralTransformGC)THEN
+CALL typedef_init_setting(FRAGMENTLSITEM%setting)
+CALL typedef_set_default_setting(FRAGMENTLSITEM%SETTING,FRAGMENTLSITEM%INPUT)
+IF(FRAGMENTLSITEM%SETTING%IntegralTransformGC)THEN
    CALL LSQUIT('IntegralTransformGC true in build_ccfragmentlsitem',-1)
 ENDIF
-FRAGMENT%SETTING%IntegralTransformGC =.FALSE.
+FRAGMENTLSITEM%SETTING%IntegralTransformGC =.FALSE.
 
 ! Set setting communicator to be local group communicator
 #ifdef VAR_MPI
-fragment%setting%comm = infpar%lg_comm
-fragment%setting%node = infpar%lg_mynum
-fragment%setting%numnodes = infpar%lg_nodtot
+fragmentlsitem%setting%comm = infpar%lg_comm
+fragmentlsitem%setting%node = infpar%lg_mynum
+fragmentlsitem%setting%numnodes = infpar%lg_nodtot
 #else
-fragment%setting%comm = 0
-fragment%setting%node = 0
-fragment%setting%numnodes = 1
+fragmentlsitem%setting%comm = 0
+fragmentlsitem%setting%node = 0
+fragmentlsitem%setting%numnodes = 1
 #endif
 
 END SUBROUTINE build_ccfragmentlsitem
 
-SUBROUTINE BuildNewBasInfoStructure(LSFULL,FRAGMENT,ATOMS,NATOMS,NATOMSFULL,BASIS,NBASIS,NBASISFULL,LUPRI,IPRINT)
+SUBROUTINE BuildNewBasInfoStructure(LSFULL,FRAGMENTLSITEM,fragment,&
+     & NBASISFULL,NAUXBASISFULL,NCABSAOFULL,NATOMSFULL,LUPRI,IPRINT)
+#ifdef VAR_MPI
+use infpar_module
+#endif
 implicit none
 !> full lsitem structure 
 TYPE(LSITEM)       :: LSFULL
 !> fragment lsitem structure to be build 
-TYPE(LSITEM)       :: FRAGMENT
-!> number of atoms in the fragment
-integer            :: NATOMS
-!> list of atoms in the fragment
-integer            :: ATOMS(NATOMS)
-!> number of atoms in the full
-integer            :: NATOMSFULL
-!> number of aos (basis functions) in the fragment
-integer            :: NBASIS
-!> list of basis functions  in the fragment
-integer            :: BASIS(NBASIS)
-!> number of aos (basis functions) in the full molecule
+TYPE(LSITEM)       :: FRAGMENTLSITEM
+!> DEC fragment structure 
+type(decfrag)      :: fragment
+!> number of aos (basis functions) in the molecule
 integer            :: NBASISFULL
+!> number of aux (aux basis functions) in the molecule
+integer            :: NAUXBASISFULL
+!> number of cabs AO (cabs AO basis functions) in the molecule
+integer            :: NCABSAOFULL
+!> number of atoms in the full molecule
+integer            :: NATOMSFULL
 !> the logical unit number for the output file
 integer            :: LUPRI
 !> the printlevel integer, determining how much output should be generated
 integer            :: IPRINT
 !
 TYPE(BRAKEBASINFO) :: BASINFO
-TYPE(BRAKEBASINFO) :: BASINFOARRAY(NATOMS)
-logical :: WhichAos(NBASISFULL),ContainOrb,WhichAtoms(nAtomsFull)
+TYPE(BRAKEBASINFO) :: BASINFOARRAY(fragment%NATOMS)
+logical :: WhichAos(NBASISFULL),WhichAuxAos(NAUXBASISFULL),WhichCABSAos(NCABSAOFULL)
+logical :: ContainOrb,WhichAtoms(nAtomsFull)
 integer :: iB,r,iOrbitalIndex,i,icharge,itype,MaxnOrb,nangmom,kmult,iAngNew,ang
 integer :: nOrb,iOrbNew,nBASINFOARRAY,itypeOld,iOrb,iK,unique,iAtom,ik1,ik2
 integer :: iOrbitalIndexSS
-integer,pointer :: newType(:),FullAtomList(:)
-call mem_alloc(newType,natoms)
-WhichAos = .FALSE.
-DO I=1,NBASIS
-   WhichAos(BASIS(I)) = .TRUE.
-ENDDO
+integer,pointer :: newTypeAO(:),newTypeAUX(:),newTypeCABS(:),FullAtomList(:)
+logical :: CopyBasis(nBasisBasParam)
+
+CopyBasis = .TRUE.
+
 WhichAtoms = .FALSE.
-DO I=1,NATOMS
-   WhichAtoms(ATOMS(I)) = .TRUE.
+DO I=1,fragment%NATOMS
+   WhichAtoms(Fragment%ATOMS_IDX(I)) = .TRUE.
 ENDDO
 
-nBASINFOARRAY = 0
+WhichAos = .FALSE.
+DO I=1,fragment%NBASIS
+   WhichAos(Fragment%BASIS_IDX(I)) = .TRUE.
+ENDDO
+
 iB=RegBasParam
-r = lsfull%input%basis%binfo(IB)%labelindex
-iOrbitalIndex = 0
-itypeOld = -24
-iAtom = 0 
-DO i=1,natomsfull
- if(r == 0) then            
-    icharge = int(lsfull%input%molecule%atom(i)%charge)
-    itype = lsfull%input%basis%binfo(iB)%chargeindex(icharge)
- else
-    itype = lsfull%input%molecule%atom(i)%idtype(r)
- end if
-
- IF(WhichAtoms(i))THEN
-   iAtom = iAtom + 1 
-   nangmom = lsfull%input%basis%binfo(iB)%ATOMTYPE(itype)%nAngmom
-   MaxnOrb = 0 
-   do ang = 1,nAngmom
-      MaxnOrb = MAX(MaxnOrb,lsfull%input%basis%binfo(iB)%ATOMTYPE(itype)%SHELL(ang)%norb)
-   enddo
-!   IF(itype.NE.itypeOld)THEN
-      IF(itypeOld.NE.-24)call freeBrakebasinfo(BASINFO)
-      call initBrakebasinfo(BASINFO,itype,nangmom,MaxnOrb)
-      itypeOld = itype
-!   ENDIF
-   kmult = 1
-   iAngNew = 1
-   do ang = 0,nAngmom-1
-      nOrb = lsfull%input%basis%binfo(iB)%ATOMTYPE(itype)%SHELL(ang+1)%norb
-      BASINFO%OriginalnOrb(ang+1) = nOrb      
-      iOrbNew = 1 
-      do iOrb = 1,nOrb
-         ContainOrb = .TRUE.
-         iOrbitalIndexSS = iOrbitalIndex
-         do iK = 1,kmult
-            iOrbitalIndex = iOrbitalIndex + 1
-            IF(.NOT.WhichAos(iOrbitalIndex))THEN !at least one orb comp is false
-               !ensure WhichAos are false for all Orbital components
-               do iK1 = 1,kmult
-                  IF(WhichAos(iOrbitalIndexSS+iK1))THEN !At least one orb comp is true                      
-                     CALL LSQUIT('Only part of Orbital componets include ',-1)
-                  ENDIF
-               enddo
-               ContainOrb = .FALSE.
-            ENDIF
-         enddo
-         IF(ContainOrb)THEN
-            BASINFO%Orb(iOrbNew,iAngNew) = iOrb
-            iOrbNew = iOrbNew +  1
-         ENDIF
-      enddo
-      BASINFO%nOrb(iAngNew) = iOrbNew-1
-      IF(BASINFO%nOrb(iAngNew).NE.0)THEN
-         BASINFO%angmom(iAngNew) = ang 
-         iAngNew = iAngNew + 1 
-      ENDIF
-      kmult = kmult + 2
-   enddo
-   BASINFO%nangmom = iAngNew-1 
-   IF(iAngNew.EQ.1)THEN
-      !atom not included 
-      call lsquit('atom not included in BASIS list, but included in ATOMS list',-1)
-   ELSE
-      !Determine if unique BASINFO structure
-      call DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique)
-      IF(unique.EQ.0)THEN
-!         call print_Brakebas(BASINFO,6)
-         call copyBrakebasinfo(BASINFO,BASINFOARRAY(nBASINFOARRAY+1))
-         nBASINFOARRAY = nBASINFOARRAY + 1 
-         newType(iAtom) = nBASINFOARRAY
-      ELSE
-         newType(iAtom) = unique
-      ENDIF         
-   ENDIF
- ELSE
-    iOrbitalIndex = iOrbitalIndex + lsfull%input%basis%binfo(iB)%ATOMTYPE(itype)%TotnOrb
- ENDIF
-ENDDO
-IF(itypeOld.NE.-24)call freeBrakebasinfo(BASINFO)
-
-Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,NATOMS,nBASINFOARRAY,&
-     & lsfull%INPUT%BASIS%BINFO(iB),fragment%INPUT%BASIS%BINFO(IB),RegBasParam)
-
+CopyBasis(iB)=.FALSE.
+call mem_alloc(newTypeAO,fragment%natoms)
+call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,&
+     & fragment%NATOMS,newtypeAO,&
+     & NATOMSFULL,LUPRI,IPRINT,WhichAtoms,BASINFOARRAY,nBASINFOARRAY,WhichAos,NBASISFULL,iB)
+Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
+     & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
 DO I=1,nBASINFOARRAY
    call freeBrakebasinfo(BASINFOARRAY(I))
 ENDDO
 
-!copy the rest (for now the full Aux/CABS AO set is used for each atom)
-do iB=2,nBasisBasParam
-   IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-      CALL Copy_basissetinfo(lsfull%INPUT%BASIS%BINFO(iB),fragment%INPUT%BASIS%BINFO(IB))
+iB=AuxBasParam
+IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+   CopyBasis(iB)=.FALSE.
+   WhichAuxAos = .FALSE.
+   DO I=1,fragment%NAuxBASIS
+      WhichAuxAos(Fragment%AuxBASIS_IDX(I)) = .TRUE.
+   ENDDO
+   call mem_alloc(newTypeAUX,fragment%natoms)
+   call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,fragment%NATOMS,newtypeAUX,&
+     & NATOMSFULL,LUPRI,IPRINT,WhichAtoms,BASINFOARRAY,nBASINFOARRAY,WhichAuxAos,NAUXBASISFULL,iB)
+   Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
+        & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
+   DO I=1,nBASINFOARRAY
+      call freeBrakebasinfo(BASINFOARRAY(I))
+   ENDDO
+ENDIF
+
+iB=CABBasParam
+IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+   CopyBasis(iB)=.FALSE.
+   WhichCabsAos = .FALSE.
+   DO I=1,size(Fragment%CabsBASIS_IDX)
+      WhichCabsAos(Fragment%CabsBASIS_IDX(I)) = .TRUE.
+   ENDDO
+   call mem_alloc(newTypeCABS,fragment%natoms)
+   call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,fragment%NATOMS,newtypeCABS,&
+        & NATOMSFULL,LUPRI,IPRINT,WhichAtoms,BASINFOARRAY,nBASINFOARRAY,WhichCabsAos,NCABSAOFULL,iB)
+   Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
+        & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
+   DO I=1,nBASINFOARRAY
+      call freeBrakebasinfo(BASINFOARRAY(I))
+   ENDDO
+ENDIF
+
+!copy the rest 
+do iB=1,nBasisBasParam
+   IF(CopyBasis(iB))THEN
+      IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+         CALL Copy_basissetinfo(lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB))
+      ENDIF
    ENDIF
 enddo
-NULLIFY(FRAGMENT%INPUT%MOLECULE)
-ALLOCATE(FRAGMENT%INPUT%MOLECULE)
-CALL BUILD_FRAGMENT2(lsfull%input%MOLECULE,FRAGMENT%input%MOLECULE,&
-     & fragment%input%BASIS,ATOMS,nATOMS,LUPRI)
+NULLIFY(FRAGMENTLSITEM%INPUT%MOLECULE)
+ALLOCATE(FRAGMENTLSITEM%INPUT%MOLECULE)
+CALL BUILD_FRAGMENT2(lsfull%input%MOLECULE,FRAGMENTLSITEM%input%MOLECULE,&
+     & fragmentlsitem%input%BASIS,fragment%ATOMS_IDX,fragment%nATOMS,LUPRI)
 
 call mem_alloc(FullAtomList,natomsfull)
 do I=1,natomsfull
    FullAtomList(I) = I
 enddo
-NULLIFY(FRAGMENT%INPUT%AUXMOLECULE)
-ALLOCATE(FRAGMENT%INPUT%AUXMOLECULE)
-CALL BUILD_FRAGMENT2(lsfull%input%MOLECULE,FRAGMENT%input%AUXMOLECULE,&
+NULLIFY(FRAGMENTLSITEM%INPUT%AUXMOLECULE)
+ALLOCATE(FRAGMENTLSITEM%INPUT%AUXMOLECULE)
+CALL BUILD_FRAGMENT2(lsfull%input%MOLECULE,FRAGMENTLSITEM%input%AUXMOLECULE,&
      & lsfull%input%BASIS,FullAtomList,natomsfull,LUPRI)
 call mem_dealloc(FullAtomList)
 
-DO i=1,natoms
-   fragment%input%molecule%atom(i)%idtype(RegBasParam) = newType(i)
+iB=RegBasParam
+DO i=1,fragment%natoms
+   fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeAO(i)
 ENDDO
-call mem_dealloc(newType)
+call mem_dealloc(newTypeAO)
 
-call DETERMINE_FRAGMENTNBAST(lsfull%input%MOLECULE,FRAGMENT%input%AUXMOLECULE,&
+iB=AuxBasParam
+IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+   DO i=1,fragment%natoms
+      fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeAUX(i)
+   ENDDO
+   call mem_dealloc(newTypeAUX)
+ENDIF
+
+iB=CABBasParam
+IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+   DO i=1,fragment%natoms
+      fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeCABS(i)
+   ENDDO
+   call mem_dealloc(newTypeCABS)
+ENDIF
+
+call DETERMINE_FRAGMENTNBAST(lsfull%input%MOLECULE,FRAGMENTLSITEM%input%AUXMOLECULE,&
      & lsfull%input%BASIS,LUPRI)
-call DETERMINE_FRAGMENTNBAST(lsfull%input%MOLECULE,FRAGMENT%input%MOLECULE,&
-     & fragment%input%BASIS,LUPRI)
+call DETERMINE_FRAGMENTNBAST(lsfull%input%MOLECULE,FRAGMENTLSITEM%input%MOLECULE,&
+     & fragmentlsitem%input%BASIS,LUPRI)
 
 do iB=nBasisBasParam,1,-1
    IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-      CALL DETERMINE_NBAST(FRAGMENT%INPUT%AUXMOLECULE,lsfull%INPUT%BASIS%BINFO(iB),&
-           & FRAGMENT%input%dalton%DoSpherical,.FALSE.)
+      CALL DETERMINE_NBAST(FRAGMENTLSITEM%INPUT%AUXMOLECULE,lsfull%INPUT%BASIS%BINFO(iB),&
+           & FRAGMENTLSITEM%input%dalton%DoSpherical,.FALSE.)
    ENDIF
 enddo
 do iB=nBasisBasParam,1,-1
    IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-      CALL DETERMINE_NBAST(FRAGMENT%INPUT%MOLECULE,FRAGMENT%INPUT%BASIS%BINFO(iB),&
-           & FRAGMENT%input%dalton%DoSpherical,.FALSE.)
+      CALL DETERMINE_NBAST(FRAGMENTLSITEM%INPUT%MOLECULE,FRAGMENTLSITEM%INPUT%BASIS%BINFO(iB),&
+           & FRAGMENTLSITEM%input%dalton%DoSpherical,.FALSE.)
    ENDIF
 enddo
 
 end SUBROUTINE BuildNewBasInfoStructure
+
+subroutine BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,ATOMS,NATOMS,&
+     & newtype,NATOMSFULL,LUPRI,IPRINT,&
+     & WhichAtoms,BASINFOARRAY,nBASINFOARRAY,WhichAos,NBASISFULL,iB)
+implicit none
+!> full lsitem structure 
+TYPE(LSITEM)       :: LSFULL
+!> fragment lsitem structure to be build 
+TYPE(LSITEM)       :: FRAGMENTLSITEM
+!> number of Atoms
+integer            :: NATOMS,NATOMSFULL
+!> Atoms
+integer            :: ATOMS(NATOMS)
+!> number of aos (basis functions) in the molecule
+integer            :: NBASISFULL
+!> number of aux (aux basis functions) in the molecule
+integer            :: NAUXBASISFULL
+!> number of cabs AO (cabs AO basis functions) in the molecule
+integer            :: NCABSAOFULL
+!> the logical unit number for the output file
+integer            :: LUPRI
+!> the printlevel integer, determining how much output should be generated
+integer            :: IPRINT
+logical :: WhichAos(NBASISFULL)
+!> Bas param
+integer            :: iB
+integer            :: nBASINFOARRAY
+TYPE(BRAKEBASINFO) :: BASINFOARRAY(NATOMS)
+integer :: newType(natoms)
+!
+TYPE(BRAKEBASINFO) :: BASINFO
+logical :: ContainOrb,WhichAtoms(nAtomsFull)
+integer :: r,iOrbitalIndex,i,icharge,itype,MaxnOrb,nangmom,kmult,iAngNew,ang
+integer :: nOrb,iOrbNew,itypeOld,iOrb,iK,unique,iAtom,ik1,ik2
+integer :: iOrbitalIndexSS
+
+nBASINFOARRAY = 0
+r = lsfull%input%basis%binfo(IB)%labelindex
+iOrbitalIndex = 0
+itypeOld = -24
+iAtom = 0 
+DO i=1,natomsfull
+   if(r == 0) then            
+      icharge = int(lsfull%input%molecule%atom(i)%charge)
+      itype = lsfull%input%basis%binfo(iB)%chargeindex(icharge)
+   else
+      itype = lsfull%input%molecule%atom(i)%idtype(r)
+   end if
+   
+   IF(WhichAtoms(i))THEN
+      iAtom = iAtom + 1 
+      nangmom = lsfull%input%basis%binfo(iB)%ATOMTYPE(itype)%nAngmom
+      MaxnOrb = 0 
+      do ang = 1,nAngmom
+         MaxnOrb = MAX(MaxnOrb,lsfull%input%basis%binfo(iB)%ATOMTYPE(itype)%SHELL(ang)%norb)
+      enddo
+      !   IF(itype.NE.itypeOld)THEN
+      IF(itypeOld.NE.-24)call freeBrakebasinfo(BASINFO)
+      call initBrakebasinfo(BASINFO,itype,nangmom,MaxnOrb)
+      itypeOld = itype
+      !   ENDIF
+      kmult = 1
+      iAngNew = 1
+      do ang = 0,nAngmom-1
+         nOrb = lsfull%input%basis%binfo(iB)%ATOMTYPE(itype)%SHELL(ang+1)%norb
+         BASINFO%OriginalnOrb(ang+1) = nOrb      
+         iOrbNew = 1 
+         do iOrb = 1,nOrb
+            ContainOrb = .TRUE.
+            iOrbitalIndexSS = iOrbitalIndex
+            do iK = 1,kmult
+               iOrbitalIndex = iOrbitalIndex + 1
+               IF(.NOT.WhichAos(iOrbitalIndex))THEN !at least one orb comp is false
+                  !ensure WhichAos are false for all Orbital components
+                  do iK1 = 1,kmult
+                     IF(WhichAos(iOrbitalIndexSS+iK1))THEN !At least one orb comp is true                      
+                        CALL LSQUIT('Only part of Orbital componets include ',-1)
+                     ENDIF
+                  enddo
+                  ContainOrb = .FALSE.
+               ENDIF
+            enddo
+            IF(ContainOrb)THEN
+               BASINFO%Orb(iOrbNew,iAngNew) = iOrb
+               iOrbNew = iOrbNew +  1
+            ENDIF
+         enddo
+         BASINFO%nOrb(iAngNew) = iOrbNew-1
+         IF(BASINFO%nOrb(iAngNew).NE.0)THEN
+            BASINFO%angmom(iAngNew) = ang 
+            iAngNew = iAngNew + 1 
+         ENDIF
+         kmult = kmult + 2
+      enddo
+      BASINFO%nangmom = iAngNew-1 
+      IF(iAngNew.EQ.1)THEN
+         !atom not included 
+         call lsquit('atom not included in BASIS list, but included in ATOMS list',-1)
+      ELSE
+         !Determine if unique BASINFO structure
+         call DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique)
+         IF(unique.EQ.0)THEN
+            !         call print_Brakebas(BASINFO,6)
+            call copyBrakebasinfo(BASINFO,BASINFOARRAY(nBASINFOARRAY+1))
+            nBASINFOARRAY = nBASINFOARRAY + 1 
+            newType(iAtom) = nBASINFOARRAY
+         ELSE
+            newType(iAtom) = unique
+         ENDIF
+      ENDIF
+   ELSE
+      iOrbitalIndex = iOrbitalIndex + lsfull%input%basis%binfo(iB)%ATOMTYPE(itype)%TotnOrb
+   ENDIF
+ENDDO
+IF(itypeOld.NE.-24)call freeBrakebasinfo(BASINFO)
+end subroutine BuildNewBasInfoStructure1
 
 subroutine DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique)
 implicit none

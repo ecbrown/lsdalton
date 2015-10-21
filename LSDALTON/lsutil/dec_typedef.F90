@@ -387,6 +387,8 @@ module dec_typedef_module
      !> ******************
      !> Use F12 correction
      logical :: F12DEBUG
+     !> Full Cabs Atomic Extent - include ALL cabs atomic orbitals in F12
+     logical :: FullCabsAtomicExtent
    
      logical :: SOS
 
@@ -411,8 +413,8 @@ module dec_typedef_module
     
      !> RIMP2 settings
      !> ************
-     !> Auxiliary Atomic Extent - for now include ALL atomic orbitals in RI
-     logical :: AuxAtomicExtent
+     !> Full Auxiliary Atomic Extent - include ALL aux atomic orbitals in RI
+     logical :: FullAuxAtomicExtent
      !> Use Natural Auxiliary Functions (NAF)
      logical :: NAF
      !> Natural Auxiliary Functions Threshold
@@ -801,6 +803,10 @@ module dec_typedef_module
      integer, pointer :: bas_start(:) => null()
      !> Index of the last basis function for the angmom
      integer, pointer :: bas_end(:) => null()
+     !> Number of AUX basis functions on atoms
+     integer, pointer :: atom_auxsize(:) => null()
+     !> Index of the first AUX basis function for an atom
+     integer, pointer :: atom_auxstart(:) => null()
      !> Number of CABS basis functions on atoms
      integer, pointer :: atom_cabssize(:) => null()
      !> Index of the first CABS basis function for an atom
@@ -978,6 +984,8 @@ module dec_typedef_module
      integer :: natoms=0
      !> Number of basis functions
      integer :: nbasis=0
+     !> Number of aux basis functions
+     integer :: nauxbasis=0
      !> Number of CABS basis functions AO (Regular+Cabs only)
      integer :: ncabsAO=0
      !> Number of CABS only basis functions AO
@@ -988,6 +996,8 @@ module dec_typedef_module
      integer, pointer :: atoms_idx(:) => null()
      !> Corresponding basis function indices
      integer,pointer :: basis_idx(:) => null()
+     !> Corresponding auxbasis function indices
+     integer,pointer :: auxbasis_idx(:) => null()
      !> Corresponding CABS basis function indices
      integer,pointer :: cabsbasis_idx(:) => null()
 
@@ -1514,6 +1524,19 @@ module dec_typedef_module
      real(realk) :: FOT
   end type fragmentAOS
 
+  type AOspeclistItem
+     !> Number of auxiliary AO orbitals 
+     integer :: nAux
+     !> Identity of auxiliary AO orbitals (size nAux)
+     integer,pointer :: AuxbasisList(:)
+!     !> Number of CABS only AO orbitals 
+!     integer :: nCABSAOonly
+!     !> Number of CABS only AO orbitals 
+!     integer :: nCABSAO
+!     !> Identity of CABS only AO orbitals (size ??)
+!     integer,pointer :: CabsbasisList(:)
+  end type AOspeclistItem
+
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&
      & MODEL_SOSEX,MODEL_LSTHCRIMP2,MODEL_MP3,&
@@ -1759,6 +1782,7 @@ CONTAINS
     DECinfo%F12                            = .false.
     DECinfo%F12fragopt                     = .false.
     DECinfo%F12debug                       = .false.
+    DECinfo%FullCabsAtomicExtent           = .false.
     DECinfo%F12Ccoupling                   = .false.
     DECinfo%F12singles                     = .true.
     DECinfo%F12singlesMaxIter              = 200
@@ -1779,7 +1803,7 @@ CONTAINS
     DECinfo%MPMP2                    = .false.
 
     !  RIMP2 settings defauls
-    DECinfo%AuxAtomicExtent          = .false.
+    DECinfo%FullAuxAtomicExtent      = .false.
     DECinfo%NAF                      = .false.
     DECinfo%NAFthreshold             = 1e-6_realk !modified according to FOT
     DECinfo%RIMPSubGroupSize         = 0

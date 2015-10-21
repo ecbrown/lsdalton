@@ -1900,6 +1900,10 @@ end function max_batch_dimension
        call mem_dealloc(fragment%basis_idx)
     end if
 
+    if(associated(fragment%auxbasis_idx)) then
+       call mem_dealloc(fragment%auxbasis_idx)
+    end if
+
     if(associated(fragment%cabsbasis_idx)) then
        call mem_dealloc(fragment%cabsbasis_idx)
     end if

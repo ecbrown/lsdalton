@@ -69,7 +69,8 @@ contains
   !> are set and that fragment%pairfrag=.true. before calling this routine
   !> \author Kasper Kristensen
   subroutine atomic_fragment_init_orbital_specific(MyAtom,nvirt, nocc, virt_list, &
-       & occ_list,OccOrbitals,virtOrbitals,MyMolecule,mylsitem,fragment,DoBasis,pairfrag)
+       & occ_list,OccOrbitals,virtOrbitals,AOspeclists,MyMolecule,mylsitem,fragment,&
+       & DoBasis,pairfrag)
 
     implicit none
     !> Number of atom to build a fragment on
@@ -87,6 +88,8 @@ contains
     !> Logical vector telling which occupied AOS orbitals are included in fragment
     !> inout because we always set core orbitals to false for frozen core approx.
     logical, dimension(nocc), intent(inout) :: Occ_list
+    !> Information about AO orbitals 
+    type(AOspeclistItem), intent(in) :: AOspeclists
     !> Information about DEC occupied orbitals
     type(decorbital), dimension(nOcc), intent(in) :: OccOrbitals
     !> Information about DEC virtupied orbitals
@@ -408,7 +411,7 @@ contains
     fragment%FAset=.false.
 
     ! Set atomic fragment extent info
-    call init_atomic_fragment_extent(OccOrbitals,virtOrbitals,MyMolecule,fragment)
+    call init_atomic_fragment_extent(OccOrbitals,virtOrbitals,AOspeclists,MyMolecule,fragment)
 
     ! Only create fragment basis (the information in the "expensive box" in decfrag type definition)
     ! if DoBasis is true.
@@ -484,8 +487,8 @@ contains
   !> (wrapper for atomic_fragment_init_orbital_specific).
   !> \author Kasper Kristensen
   subroutine atomic_fragment_init_integer_list(MyAtom,nvirt, nocc, nvirtAOS,noccAOS,&
-       & virt_integer_list,occ_integer_list,OccOrbitals,virtOrbitals,MyMolecule,mylsitem,&
-       & fragment,DoBasis,pairfrag)
+       & virt_integer_list,occ_integer_list,OccOrbitals,virtOrbitals,AOspeclists,&
+       & MyMolecule,mylsitem,fragment,DoBasis,pairfrag)
 
     implicit none
     !> Number of atom to build a fragment on
@@ -508,6 +511,8 @@ contains
     type(decorbital), dimension(nOcc), intent(in) :: OccOrbitals
     !> Information about DEC virtupied orbitals
     type(decorbital), dimension(nvirt), intent(in) :: virtOrbitals
+    !> Information about AO orbitals 
+    type(AOspeclistItem), intent(in) :: AOspeclists
     !> Fragment to construct
     type(decfrag), intent(inout) :: fragment
     !> Make fragment basis (MO coeff and Fock matrix for fragment)?
@@ -2345,9 +2350,9 @@ contains
           call build_AtomSpecfragmentlsitem(mylsitem,fragment%mylsitem,&
                & fragment%atoms_idx,fragment%natoms,DECinfo%output,DECinfo%output)
        ELSE
-          call build_ccfragmentlsitem(mylsitem,fragment%mylsitem,&
-               & fragment%atoms_idx,fragment%natoms,fragment%basis_idx,&
-               & fragment%nbasis,MyMolecule%nbasis,DECinfo%output,0)
+          call build_ccfragmentlsitem(mylsitem,fragment%mylsitem,fragment,&
+               & MyMolecule%nbasis,MyMolecule%nauxbasis,MyMolecule%nCabsAO,&
+               & DECinfo%output,0)
        ENDIF
     endif
 #else
@@ -2355,9 +2360,9 @@ contains
        call build_AtomSpecfragmentlsitem(mylsitem,fragment%mylsitem,&
             & fragment%atoms_idx,fragment%natoms,DECinfo%output,DECinfo%output)
     ELSE
-       call build_ccfragmentlsitem(mylsitem,fragment%mylsitem,&
-            & fragment%atoms_idx,fragment%natoms,fragment%basis_idx,&
-            & fragment%nbasis,MyMolecule%nbasis,DECinfo%output,0)
+       call build_ccfragmentlsitem(mylsitem,fragment%mylsitem,fragment,&
+            & MyMolecule%nbasis,MyMolecule%nauxbasis,MyMolecule%nCabsAO,&
+            & DECinfo%output,0)
     ENDIF
 #endif
 
@@ -2410,8 +2415,10 @@ contains
     type(matrix) :: CMO_cabs, CMO_std
     integer :: ncabsAO,i,offset
     real(realk),pointer :: Cocctot(:,:)
+    logical :: FullMolecule
+    FullMolecule=.FALSE.
 
-    call determine_CABS_nbast(ncabsAO,mylsitem%setting,DECinfo%output)
+    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMolecule)
 
     ! Construct matrix with ALL MO coefficients (core+valence)
     ! --------------------------------------------------------
@@ -2435,7 +2442,7 @@ contains
     call collect_MO_coeff_in_one_matrix_from_real(fragment%nbasis,fragment%nocctot, &
          & fragment%nvirtAOS,Cocctot, fragment%Cv,CMO_std)
     call mem_dealloc(Cocctot)
-    call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem%setting,CMO_std,CMO_cabs)
+    call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_cabs,FullMolecule)
     call mat_free(CMO_std)
 
     call mem_alloc(fragment%Ccabs,CMO_cabs%nrow,CMO_cabs%ncol)
@@ -2452,12 +2459,40 @@ contains
     !> LS item info
     type(lsitem), intent(inout) :: mylsitem
 
-    type(matrix) :: CMO_RI
-    integer :: ncabsAO
+    type(matrix) :: CMO_RI, CMO_std
+    integer :: ncabsAO,i,offset
+    real(realk),pointer :: Cocctot(:,:)
+    logical :: FullMolecule
+    FullMolecule=.FALSE.
 
-    call determine_CABS_nbast(ncabsAO,mylsitem%setting,DECinfo%output)
-    call build_RI_MO(CMO_RI,ncabsAO,mylsitem%SETTING,DECinfo%output)
-    call mem_alloc(fragment%Cri,ncabsAO,ncabsAO) 
+    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMolecule)
+
+    ! Construct matrix with ALL MO coefficients (core+valence)
+    ! --------------------------------------------------------
+    ! Frozen core: Copy core MOs (fragment%coreMO), then valence MOs (fragment%Co)
+    ! Not frozen core: Simply copy MOs stored in fragment%Co
+    call mem_alloc(Cocctot,fragment%nbasis,fragment%nocctot)
+    if(DECinfo%frozencore) then
+       offset = fragment%ncore
+       do i=1,offset
+          Cocctot(:,i) = fragment%coreMO(:,i)
+       end do
+    else
+       offset=0
+    end if
+
+    do i=offset+1,fragment%nocctot
+       Cocctot(:,i) = fragment%Co(:,i-offset)
+    end do
+
+    ! Get CABS MOs
+    call collect_MO_coeff_in_one_matrix_from_real(fragment%nbasis,fragment%nocctot, &
+         & fragment%nvirtAOS,Cocctot, fragment%Cv,CMO_std)
+    call mem_dealloc(Cocctot)
+    call build_RI_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_RI,FullMolecule)
+    call mat_free(CMO_std)
+
+    call mem_alloc(fragment%Cri,CMO_RI%nrow,CMO_RI%ncol)
     call mat_to_full(CMO_RI,1.0E0_realk,fragment%Cri)
     call mat_free(CMO_RI)
 
@@ -3424,7 +3459,7 @@ contains
   !> and orbital info in DEC format (fragment%occAOSorb and fragment%virtAOSorb)
   !> \author Kasper Kristensen
   !> \date March 2013
-  subroutine init_atomic_fragment_extent(OccOrbitals,virtOrbitals,MyMolecule,fragment)
+  subroutine init_atomic_fragment_extent(OccOrbitals,virtOrbitals,AOspeclists,MyMolecule,fragment)
 
     implicit none
 
@@ -3436,6 +3471,8 @@ contains
     type(decorbital), dimension(MyMolecule%nvirt), intent(in) :: virtOrbitals
     !> Fragment info
     type(decfrag), intent(inout) :: fragment
+    !> Info about AO basis set
+    type(AOspeclistItem), intent(in) :: AOspeclists
     integer :: i,j,idx,cntr,MyAtom,nu,atom
     integer,pointer :: AOtoAtom(:)
     logical,pointer :: which_aos(:),which_atoms(:)
@@ -3501,6 +3538,16 @@ contains
        endif
     enddo
 
+    IF(AOspeclists%nAux.GT.0)THEN
+       fragment%nauxbasis = AOspeclists%nAux
+       call mem_alloc(fragment%auxbasis_idx,fragment%nauxbasis)
+       do i=1,fragment%nauxbasis
+          fragment%auxbasis_idx(i)=AOspeclists%AuxbasisList(i)
+       enddo
+    ELSE
+       nullify(fragment%auxbasis_idx)
+    ENDIF
+
     ! assign atomic extent
     fragment%RmaxAE = 0.0E0_realk
     fragment%RaveAE = 0.0E0_realk
@@ -3555,22 +3602,51 @@ contains
     call mem_dealloc(which_aos)
 
     IF(decinfo%F12)THEN
-       ! count number of basis functions on selected atoms
-       fragment%nCabsAO = 0
-       do i=1,fragment%natoms
-          fragment%nCabsAO = fragment%nCabsAO &
-               & + MyMolecule%atom_cabssize(fragment%atoms_idx(i))
-       end do
-       ! Set basis function indices
-       call mem_alloc(fragment%cabsbasis_idx,fragment%nCabsAO)
-       idx=0
-       do i=1,fragment%natoms
-          do j=1,MyMolecule%atom_cabssize(fragment%atoms_idx(i))
-             idx=idx+1
-             ! Basis function index
-             fragment%cabsbasis_idx(idx) = MyMolecule%atom_cabsstart(fragment%atoms_idx(i)) + j-1
+       IF(DECinfo%FULLCABSATOMICEXTENT)THEN
+          fragment%nCabsAO = MyMolecule%nCabsAO
+          !fragment%nCabsAO-MyMolecule%nbasis
+          call mem_alloc(fragment%cabsbasis_idx,fragment%nCabsAO-MyMolecule%nbasis)
+          fragment%cabsbasis_idx = 0 
+          idx=0
+          call mem_alloc(which_atoms,MyMolecule%natoms)
+          which_atoms = .TRUE. 
+          do i=1,fragment%natoms
+             which_atoms(fragment%atoms_idx(i)) = .FALSE.
+             do j=1,MyMolecule%atom_cabssize(fragment%atoms_idx(i))
+                idx=idx+1
+                ! Basis function index
+                fragment%cabsbasis_idx(idx) = MyMolecule%atom_cabsstart(fragment%atoms_idx(i)) + j-1
+             end do
           end do
-       end do
+          !The Rest
+          do i=1,MyMolecule%natoms
+             IF(which_atoms(i))THEN
+                do j=1,MyMolecule%atom_cabssize(i)
+                   idx=idx+1
+                   ! Basis function index
+                   fragment%cabsbasis_idx(idx) = MyMolecule%atom_cabsstart(i) + j-1
+                end do
+             ENDIF
+          end do
+          call mem_dealloc(which_atoms)
+       ELSE
+          ! count number of basis functions on selected atoms
+          fragment%nCabsAO = 0
+          do i=1,fragment%natoms
+             fragment%nCabsAO = fragment%nCabsAO &
+                  & + MyMolecule%atom_cabssize(fragment%atoms_idx(i))
+          end do
+          ! Set basis function indices
+          call mem_alloc(fragment%cabsbasis_idx,fragment%nCabsAO)
+          idx=0
+          do i=1,fragment%natoms
+             do j=1,MyMolecule%atom_cabssize(fragment%atoms_idx(i))
+                idx=idx+1
+                ! Basis function index
+                fragment%cabsbasis_idx(idx) = MyMolecule%atom_cabsstart(fragment%atoms_idx(i)) + j-1
+             end do
+          end do
+       ENDIF
     ENDIF
 
   end subroutine init_atomic_fragment_extent
