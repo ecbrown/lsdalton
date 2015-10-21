@@ -619,7 +619,7 @@ module matrix_operations_scalapack
 !> \brief See mat_set_from_full in mat-operations.f90
    subroutine mat_scalapack_set_from_full(afull,alpha,a)
      implicit none
-     real(realk), INTENT(IN)    :: afull(*)
+     real(realk), INTENT(IN)    :: afull(a%nrow,a%ncol)
      real(realk), intent(in) :: alpha
      TYPE(Matrix)               :: a 
      INTEGER      :: DESC_AF(9), DESC_A(9), I,nsize,n1,n2,shift
@@ -716,9 +716,7 @@ module matrix_operations_scalapack
                           I=I+1
                           IF(I.GT.A%nrow)EXIT iloop2               
                           localnrow(Iproc) = localnrow(Iproc)+1 
-                          localA(Iproc)%p(localnrow(Iproc),localncol(Iproc)) = AFULL(I+(J-1)*A%nrow) 
-                          !                      write(6,'(A,I2,A,I2,A,I2,A,I2,A,I2,A,F16.8)')'Ap(',localnrow(Iproc),',',localncol(Iproc),',',iproc,') = AFULL(',&
-                          !                           & I,',',J,')=',AFULL(I+(J-1)*A%nrow) 
+                          localA(Iproc)%p(localnrow(Iproc),localncol(Iproc)) = AFULL(I,J) 
                        enddo
                        Iproc=Iproc+shift
                     enddo
@@ -751,7 +749,7 @@ module matrix_operations_scalapack
      implicit none
     TYPE(Matrix),intent(in) :: a 
     real(realk), intent(in) :: alpha
-    real(realk)  :: afull(*)
+    real(realk)  :: afull(a%nrow,a%ncol)
     INTEGER      :: DESC_AF(9), DESC_A(9), I,nsize,n1,n2,shift
     INTEGER :: J,IP,IQ,P,Q,ip2,iq2,NBJ,NBI,iproc,preproc,nprow,npcol
 #ifdef VAR_SCALAPACK
@@ -853,9 +851,7 @@ module matrix_operations_scalapack
                          I=I+1
                          IF(I.GT.A%nrow)EXIT iloop2               
                          localnrow(Iproc) = localnrow(Iproc)+1 
-                         AFULL(I+(J-1)*A%nrow) = localA(Iproc)%p(localnrow(Iproc),localncol(Iproc))
-!                         write(6,'(A,I2,A,I2,A,I2,A,I2,A,I2,A,F16.8)')'Ap(',localnrow(Iproc),',',localncol(Iproc),',',iproc,') = AFULL(',&
-!                              & I,',',J,')=',AFULL(I+(J-1)*A%nrow) 
+                         AFULL(I,J) = localA(Iproc)%p(localnrow(Iproc),localncol(Iproc))
                       enddo
                       Iproc=Iproc+shift
                    enddo
