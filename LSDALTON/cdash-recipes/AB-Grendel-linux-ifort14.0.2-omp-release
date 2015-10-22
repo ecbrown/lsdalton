@@ -1,0 +1,25 @@
+#!/bin/bash
+TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/ABDaltonIfortRelease
+SCRATCH_DIR=/tmp/tkjaer/ABDaltonIfortRelease
+rm -rf $TMP_DIR 
+rm -rf $SCRATCH_DIR
+export PATH=/usr/local/torque/bin:/com/bin:/usr/local/bin:/bin:/usr/bin
+git clone --recursive git@gitlab.com:dalton/lsdalton.git $TMP_DIR
+cd $TMP_DIR
+git checkout -b aarhus origin/aarhus
+git submodule update
+#git log --pretty=format:"%an" --since=1.day > /home/tkjaer/NightlyTestingCdash/SINNERS
+export OMP_NUM_THREADS=3
+#source /com/intel/Compiler/11.1/064/bin/intel64/ifortvars_intel64.sh
+source /com/intel/composer_xe_2013_sp1.2.144/bin/compilervars.sh intel64
+source /com/intel/composer_xe_2013_sp1.2.144/mkl/bin/mklvars.sh intel64
+cd $TMP_DIR
+export DALTON_TMPDIR=$SCRATCH_DIR
+export DALTON_NUM_MPI_PROCS=1
+export CTEST_PROJECT_NAME=LSDALTON
+./setup --fc=ifort --cc=icc --cxx=icpc --timings --blas=none --lapack=none --explicit-libs="-Llib -L/com/intel/composer_xe_2013_sp1.2.144/mkl/lib/intel64 -lmkl_intel_lp64 -lmkl_core -lmkl_intel_thread -lguide -lpthread -lm" --omp -D BUILDNAME="AB-Grendel-linux-ifort14.0.2-omp-release-noDEC"
+cd $TMP_DIR/build
+ctest -D Nightly --track AarhusBranch 
+
+exit 0
+
