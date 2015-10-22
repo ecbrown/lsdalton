@@ -122,12 +122,13 @@ subroutine local_excitation(ls,config,F,D,S,C)
    integer              :: i,j,k,n,ifreq,nfreq,ndim,lupri,luerr,nexci,lueigvec
    integer              :: ntrial,nrhs,nsol,nomega,nstart
 
-   integer :: p,q,norb,nocc,nvir
+   integer :: p,q,norb,nocc,nvir,a
 
-   real(realk) :: thres, norm
+   real(realk) :: thres, norm, xvec, yvec
    type(Matrix) :: Uvir, Vocc, NTO
    real(realk), pointer :: optwrk(:), sv(:)
    integer :: INFO, lwork, lun
+   integer, pointer :: iwork(:)
    character(len=30) :: filename
 
    if(config%response%RSPSOLVERinput%rsp_mo_precond) then
@@ -246,8 +247,7 @@ subroutine local_excitation(ls,config,F,D,S,C)
 
    call mem_alloc(trans,nexci)
    call mem_alloc(sv,nocc)
-   lwork = 10*(nvir+nocc) ! quite random
-   call mem_alloc(optwrk,lwork)
+   call mem_alloc(iwork,8*nvir)
    call mat_init(Uvir,nvir,nvir)
    call mat_init(Vocc,nocc,nocc)
    call mat_init(NTO,ndim,ndim)
@@ -256,43 +256,40 @@ subroutine local_excitation(ls,config,F,D,S,C)
       ! Get transition density matrix
       ! *****************************
       call mat_init(trans(n),nvir,nocc)
-      do i=1,nocc
-         j = 1 + nocc + (i-1)*ndim
-         k = 1 + (i-1)*nvir
-         trans(n)%elms(k:k+nvir-1) = 2.0E0_realk*xsol(n)%elms(j:j+nvir-1)
-      end do
-      call mat_free(xsol(n))
-
-      ! Normalize matrix:
-      ! *****************
-      norm = 0.0E0_realk
-      do i=1,nocc
-         do j=1,nvir
-            norm = norm + trans(n)%elms(j + (i-1)*nvir)*trans(n)%elms(j + (i-1)*nvir)
+      do a=1,nvir
+         do i=1,nocc
+            p = i
+            q = a + nocc
+            xvec = xsol(n)%elms(q + (p-1)*ndim)
+            yvec = xsol(n)%elms(p + (q-1)*ndim)
+            norm = (xvec + yvec)/dabs(xvec + yvec)
+            trans(n)%elms(a + (i-1)*nvir) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
          end do
       end do
-      norm = sqrt(norm)
-      trans(n)%elms(:) = trans(n)%elms(:)/norm
-      !write(lupri,*)
-      !write(lupri,'(x,a,i5)') "Transition density matrix for state no.",n
       !call mat_print(trans(n),1,nvir,1,nocc,lupri)
-      !write(lupri,*)
-      !print*,'mat_sqnorm(TRANS) =',mat_sqnorm2(trans(n))
+      call mat_free(xsol(n))
 
 
       ! Get NTOs by SVD of trans
       ! ************************
-      call dgesvd('A','A',nvir,nocc,trans(n)%elms,nvir, &
-         & SV,Uvir%elms,nvir,Vocc%elms,nocc,optwrk,lwork,INFO)
+      call mem_alloc(optwrk,1)
+      call dgesdd('A',nvir,nocc,trans(n)%elms,nvir, &
+         & SV,Uvir%elms,nvir,Vocc%elms,nocc,optwrk,-1,iwork,INFO)
+      lwork = optwrk(1)
+      call mem_dealloc(optwrk)
+      call mem_alloc(optwrk,lwork)
+      call dgesdd('A',nvir,nocc,trans(n)%elms,nvir, &
+         & SV,Uvir%elms,nvir,Vocc%elms,nocc,optwrk,lwork,iwork,INFO)
+      call mem_dealloc(optwrk)
       !print*,'mat_sqnorm(Uvir) =',mat_sqnorm2(Uvir)
       !print*,'mat_sqnorm(Vocc) =',mat_sqnorm2(Vocc)
 
       if (INFO<0) then
          print *, "SVD Illlegal value for argument ",-i," for excitation",n
-         call lsquit("ERROR(Local excitation): SVD Illlegal value")
+         call lsquit("ERROR(Local excitation): SVD Illlegal value",-1)
       else if (INFO>0) then
          print *, "SVD did not converge for excitation",n
-         call lsquit("ERROR(Local excitation): SVD did not converge")
+         call lsquit("ERROR(Local excitation): SVD did not converge",-1)
       end if
 
       i = 1 + nocc*ndim
@@ -333,11 +330,11 @@ subroutine local_excitation(ls,config,F,D,S,C)
    end do
    call mem_dealloc(trans)
    call mem_dealloc(sv)
-   call mem_dealloc(optwrk)
    call mat_free(Uvir)
    call mat_free(Vocc)
    call mem_dealloc(xsol)
    call util_free_MOstuff()
+   call mem_dealloc(iwork)
 
 end subroutine local_excitation
 
