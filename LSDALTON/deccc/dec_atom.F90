@@ -619,7 +619,7 @@ contains
        enddo
     enddo
     do j=1, nCabsAOOnly
-       iy = fragment%nbasis+fragment%cabsbasis_idx(j)       
+       iy = mymolecule%nbasis+fragment%cabsbasis_idx(j)       
        do i=1, fragment%noccEOS
           ix = fragment%occEOSidx(i)
           fragment%hJir(i,fragment%nbasis+j) = MyMolecule%hJir(ix,iy)          
@@ -654,7 +654,7 @@ contains
           fragment%Frm(i,j) = MyMolecule%Frm(ix,iy)
        enddo
        do i=1,nCabsAOOnly
-          ix = fragment%nbasis+fragment%cabsbasis_idx(i)
+          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
           fragment%Frm(fragment%nbasis+i,j) = MyMolecule%Frm(ix,iy)
        enddo
     enddo
@@ -667,7 +667,7 @@ contains
           fragment%Frm(i,j+offset) = MyMolecule%Frm(ix,iy)
        enddo
        do i=1,nCabsAOOnly
-          ix = fragment%nbasis+fragment%cabsbasis_idx(i)
+          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
           ! Add offset to valence orbital index for frozen fore
           fragment%Frm(fragment%nbasis+i,j+offset) = MyMolecule%Frm(ix,iy)
        enddo
@@ -685,7 +685,7 @@ contains
           Fcp(i,j) = MyMolecule%Fcp(ix,iy)
        enddo
        do i=1, nCabsAOOnly
-          ix = fragment%nbasis+fragment%cabsbasis_idx(i)
+          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
           Fcp(fragment%nbasis+i,j) = MyMolecule%Fcp(ix,iy)
        enddo
     enddo
@@ -696,7 +696,7 @@ contains
           Fcp(i,j+offset) = MyMolecule%Fcp(ix,iy)
        enddo
        do i=1, nCabsAOOnly
-          ix = fragment%nbasis+fragment%cabsbasis_idx(i)
+          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
           Fcp(fragment%nbasis+i,j+offset) = MyMolecule%Fcp(ix,iy)
        enddo
     enddo
@@ -707,7 +707,7 @@ contains
           Fcp(i,j+noccAOStot) = MyMolecule%Fcp(ix,iy+MyMolecule%nocc)
        enddo
        do i=1, nCabsAOOnly
-          ix = fragment%nbasis+fragment%cabsbasis_idx(i)                
+          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)                
           Fcp(fragment%nbasis+i,j+noccAOStot) = MyMolecule%Fcp(ix,iy+MyMolecule%nocc)
        enddo
     enddo 
@@ -733,18 +733,18 @@ contains
           Krs(i,j) = MKrs(ix,iy)
        enddo
        do i=1, fragment%ncabsAOOnly
-          ix = fragment%nbasis+fragment%cabsbasis_idx(i)
+          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
           Krs(fragment%nbasis+i,j) = MKrs(ix,iy)
        enddo
     enddo   
     do j=1, fragment%ncabsAOOnly
-       iy = fragment%nbasis+fragment%cabsbasis_idx(j)
+       iy = mymolecule%nbasis+fragment%cabsbasis_idx(j)
        do i=1, fragment%nbasis
           ix = fragment%basis_idx(i)
           Krs(i,fragment%nbasis+j) = MKrs(ix,iy)
        enddo
        do i=1, fragment%ncabsAOOnly
-          ix = fragment%nbasis+fragment%cabsbasis_idx(i)
+          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
           Krs(fragment%nbasis+i,fragment%nbasis+j) = MKrs(ix,iy)
        enddo
     enddo   
