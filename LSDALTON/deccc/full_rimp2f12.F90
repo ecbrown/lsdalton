@@ -140,7 +140,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    real(realk),pointer :: Co(:,:)
    real(realk),pointer :: Cv(:,:)
    integer,parameter :: nTerms = 20  
-   logical :: ComputeTerm(nTerms),FullMolecule
+   logical :: ComputeTerm(nTerms)
    real(realk) :: RestartBuffer(nTerms)
 #ifdef VAR_MPI
    real(realk) :: lsmpibufferRIMP2(nTerms)
@@ -149,7 +149,6 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    if(MyMolecule%mem_distributed)then
       call lsquit("ERROR(full_canonical_rimp2_f12): does not work with PDM type fullmolecule",-1)
    endif
-   FullMolecule = .TRUE.
    E_21C = 0.0E0_realk
    MP2_energy = mp2f12_energy
    mp2f12_energy = 0.0E0_realk

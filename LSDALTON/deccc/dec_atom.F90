@@ -2410,10 +2410,10 @@ contains
     type(matrix) :: CMO_cabs, CMO_std
     integer :: ncabsAO,i,offset
     real(realk),pointer :: Cocctot(:,:)
-    logical :: FullMolecule
-    FullMolecule=.FALSE.
+    logical :: FullMoleculeCalc
+    FullMoleculeCalc=.FALSE.
 
-    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMolecule)
+    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMoleculeCalc)
 
     ! Construct matrix with ALL MO coefficients (core+valence)
     ! --------------------------------------------------------
@@ -2437,7 +2437,7 @@ contains
     call collect_MO_coeff_in_one_matrix_from_real(fragment%nbasis,fragment%nocctot, &
          & fragment%nvirtAOS,Cocctot, fragment%Cv,CMO_std)
     call mem_dealloc(Cocctot)
-    call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_cabs,FullMolecule)
+    call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_cabs,FullMoleculeCalc)
     call mat_free(CMO_std)
 
     call mem_alloc(fragment%Ccabs,CMO_cabs%nrow,CMO_cabs%ncol)
