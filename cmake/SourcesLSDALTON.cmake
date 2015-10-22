@@ -249,6 +249,7 @@ set(DEC_SOURCES
     LSDALTON/deccc/mp2_gradient.F90
     LSDALTON/deccc/rimp2_gradient.F90
     LSDALTON/deccc/ccsd_gradient.F90
+    LSDALTON/deccc/ccsd_left_trans.F90
     LSDALTON/deccc/fragment_energy.F90
     LSDALTON/deccc/full_driver.F90
     LSDALTON/deccc/full_rimp2.F90
