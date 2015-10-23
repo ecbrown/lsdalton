@@ -103,6 +103,7 @@ set(LSUTIL_MATRIXU_SOURCES
     LSDALTON/lsutil/matrix_utilities.F90
     )
 set(LSUTIL_TYPEOP_SOURCES
+    LSDALTON/lsutil/matp-operations-essential.F90
     LSDALTON/lsutil/SphCartMatrices.F90
     LSDALTON/lsutil/MemoryLeakTool.F90
     LSDALTON/lsutil/gridgeneration_memory.F90
@@ -673,7 +674,6 @@ if(ENABLE_QCMATRIX)
     set(LSUTIL_MATRIXU_SOURCES
         ${LSUTIL_MATRIXU_SOURCES}
         LSDALTON/qcmatrix/qcmatrix_backend.F90
-        LSDALTON/lsutil/matp-operations-essential.F90
         )
 endif()
 # collect all free fortran sources
