@@ -619,9 +619,9 @@ module matrix_operations_scalapack
 !> \brief See mat_set_from_full in mat-operations.f90
    subroutine mat_scalapack_set_from_full(afull,alpha,a)
      implicit none
+     TYPE(Matrix)               :: a
      real(realk), INTENT(IN)    :: afull(a%nrow,a%ncol)
      real(realk), intent(in) :: alpha
-     TYPE(Matrix)               :: a 
      INTEGER      :: DESC_AF(9), DESC_A(9), I,nsize,n1,n2,shift
      INTEGER :: J,IP,IQ,P,Q,ip2,iq2,NBJ,NBI,iproc,preproc,nprow,npcol
 #ifdef VAR_SCALAPACK        

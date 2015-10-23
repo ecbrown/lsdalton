@@ -75,9 +75,9 @@ option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             
 option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
 
 # Gen1Int interface, OpenRSP needs QcMatrix library
-if(ENABLE_GEN1INT OR ENABLE_OPENRSP)
-    set(ENABLE_QCMATRIX ON)
-endif()
+#if(ENABLE_GEN1INT OR ENABLE_OPENRSP)
+#    set(ENABLE_QCMATRIX ON)
+#endif()
 
 set(EXTERNAL_LIBS)
 
