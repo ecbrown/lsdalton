@@ -840,15 +840,15 @@ module pno_ccsd_module
      ofmindim   = 0
      ofmaxdim   = 0
      call mem_TurnONThread_Memory()
-     !OMP PARALLEL DEFAULT(NONE) &
-     !OMP REDUCTION(+:allremoved,ofmindim,ofmaxdim,allocpcount)&
-     !OMP SHARED(pno_cv,pno_S,n,no,nv,with_svd,thr,mem_overlap_spaces,FracOfMem,just_check)&
-     !OMP PRIVATE(ns1,ns2,i,j,c,s1,s2,norm,sv,U,VT,work,remove,&
-     !OMP lwork,info,diag,kerdim,red1,red2,maxdim,mindim,dg,&
-     !OMP keep_pair)
+     !$OMP PARALLEL DEFAULT(NONE) &
+     !$OMP REDUCTION(+:allremoved,ofmindim,ofmaxdim,allocpcount)&
+     !$OMP SHARED(pno_cv,pno_S,n,no,nv,with_svd,thr,mem_overlap_spaces,FracOfMem,just_check)&
+     !$OMP PRIVATE(ns1,ns2,i,j,c,s1,s2,norm,sv,U,VT,work,remove,&
+     !$OMP lwork,info,diag,kerdim,red1,red2,maxdim,mindim,dg,&
+     !$OMP keep_pair)
      call init_threadmemvar()
 
-     !OMP DO COLLAPSE(2) SCHEDULE(DYNAMIC)
+     !$OMP DO COLLAPSE(2) SCHEDULE(DYNAMIC)
      do i=1,n
         do j=1,n
 
@@ -878,9 +878,9 @@ module pno_ccsd_module
            endif
         enddo
      enddo
-     !OMP END DO NOWAIT
+     !$OMP END DO NOWAIT
      call collect_thread_memory()
-     !OMP END PARALLEL
+     !$OMP END PARALLEL
      call mem_TurnOffThread_Memory()
 
      if(DECinfo%PL>2)then
