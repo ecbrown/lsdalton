@@ -56,6 +56,14 @@ private
 
 
 contains
+!
+!        TODO:  
+!
+! -Exploit the GPU - this should be simple assuming the Calphas fit on the device
+! -Special screening thing for the special integrals (TK special)
+! -See if it is possible to improve memory managemet
+! -Use BackGround_buffer 
+! -Improve performance - Benchmark/Profile 
 
 !> \brief Calculate canonical MP2 energy for full molecular system
 !> keeping full AO integrals in memory. Only for testing.

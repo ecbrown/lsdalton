@@ -468,7 +468,9 @@ contains
        write(DECinfo%output,'(a,i6)')   ' FRAGINIT: Occ AOS     : ',Fragment%noccAOS
        write(DECinfo%output,'(a,i6)')   ' FRAGINIT: virt AOS   : ',Fragment%nvirtAOS
        write(DECinfo%output,'(a,i6)')   ' FRAGINIT: Basis       : ',Fragment%nbasis
-
+       IF(Fragment%nauxbasis.GT.0)THEN
+          write(DECinfo%output,'(a,i6)')   ' FRAGINIT: Aux Basis   : ',Fragment%nauxbasis
+       ENDIF
        write(DECinfo%output,'(a,2f10.3)')   ' FRAGINIT: Dist AOS/AE : ',&
        &Fragment%DmaxAOS*bohr_to_angstrom,Fragment%DmaxAE*bohr_to_angstrom
        write(DECinfo%output,*)
@@ -2872,6 +2874,9 @@ contains
        write(DECinfo%output,'(1X,a,i4)')    'PCS: Number of orbitals in virt total :', PairFragment%nvirtAOS
        write(DECinfo%output,'(1X,a,i4)')    'PCS: Number of orbitals in occ total  :', PairFragment%noccAOS
        write(DECinfo%output,'(1X,a,i4)')    'PCS: Number of basis functions        :', PairFragment%nbasis
+       IF(PairFragment%nauxbasis.GT.0)THEN
+          write(DECinfo%output,'(1X,a,i4)') 'PCS: Number of aux basis functions    :', PairFragment%nauxbasis
+       ENDIF
        write(DECinfo%output,'(1X,a,F12.3)') 'PCS: Pair distance (Angstrom)         :', PairDist*bohr_to_angstrom
        write(DECinfo%output,*)
     end if
@@ -3471,7 +3476,6 @@ contains
     logical,pointer :: which_aos(:),which_atoms(:)
 
     if(.not.fragment%pairfrag) MyAtom = fragment%EOSatoms(1)
-
     ! -- Copy occupied orbitals for total occ space
     call mem_alloc(fragment%occAOSorb,Fragment%noccAOS)
     do j=1,Fragment%noccAOS
@@ -3583,6 +3587,25 @@ contains
     endif
     call mem_dealloc(which_atoms)
     call mem_dealloc(which_aos)
+
+    IF(MyMolecule%nauxbasis.GT.0)THEN
+       ! count number of basis functions on selected atoms
+       fragment%nAuxbasis = 0
+       do i=1,fragment%natoms
+          fragment%nAuxBasis = fragment%nAuxBasis &
+               & + MyMolecule%atom_auxsize(fragment%atoms_idx(i))
+       end do
+       ! Set basis function indices
+       call mem_alloc(fragment%auxbasis_idx,fragment%nauxbasis)
+       idx=0
+       do i=1,fragment%natoms
+          do j=1,MyMolecule%atom_auxsize(fragment%atoms_idx(i))
+             idx=idx+1
+             ! Basis function index
+             fragment%auxbasis_idx(idx) = MyMolecule%atom_auxstart(fragment%atoms_idx(i)) + j-1
+          end do
+       end do
+    ENDIF
 
     IF(decinfo%F12)THEN
        IF(DECinfo%FULLCABSATOMICEXTENT)THEN
@@ -4581,6 +4604,10 @@ contains
             & MyFragment%nvirtAOS
        write(DECinfo%output,'(1X,a,i9)') 'ME: Number of atomic orbitals     = ', &
             & MyFragment%nbasis
+       IF(MyFragment%nauxbasis.GT.0)THEN
+          write(DECinfo%output,'(1X,a,i9)') 'ME: Number of auxiliary orbitals  = ', &
+               & MyFragment%nauxbasis
+       ENDIF
        write(DECinfo%output,'(1X,a,i9)') 'ME: Maximum number of batches     = ', Bint
        write(DECinfo%output,'(1X,a,g16.6)') 'ME: Offset memory  (GB)           = ', offset_memory
        write(DECinfo%output,'(1X,a,g16.6)') 'ME: Memory in use, fragment  (GB) = ', fragmem
@@ -5502,46 +5529,55 @@ contains
     type(joblist),intent(inout) :: jobs
     integer :: maxocc,maxvirt,occdim,virtdim,basisdim,nfrags, minocc,minvirt,minbasis
     integer:: maxbasis, nbasis,atom,idx,i,j,myatom,nsingle,npair,njobs,nred,m,k
-    real(realk) :: avocc,avvirt,tcpu,twall,avbasis
+    integer :: minauxbasis,auxbasisdim,maxauxbasis,nauxbasis,nauxAlloc
+    real(realk) :: avocc,avvirt,tcpu,twall,avbasis,avauxbasis
     real(realk) :: avRmaxAOS, avRmaxAE, maxRmaxAOS, maxRmaxAE, minRmaxAOS, minRmaxAE
     real(realk) :: avDmaxAOS, avDmaxAE, maxDmaxAOS, maxDmaxAE, minDmaxAOS, minDmaxAE
-    logical,pointer :: occAOS(:,:),virtAOS(:,:),fragbasis(:,:)
+    logical,pointer :: occAOS(:,:),virtAOS(:,:),fragbasis(:,:),fragauxbasis(:,:)
     logical,pointer :: occAOSred(:,:,:),virtAOSred(:,:,:),fragbasisred(:,:,:)
     logical :: no_pairs
     integer,pointer :: fragsize(:),fragtrack(:),occsize(:),virtsize(:),basissize(:)
-
+    integer,pointer :: auxbasissize(:)
     call LSTIMER('START',tcpu,twall,DECinfo%output)
 
     write(DECinfo%output,*) 'Preparing job list...'
     write(DECinfo%output,*)
     nbasis = MyMolecule%nbasis
+    nauxbasis = MyMolecule%nauxbasis
+    nauxAlloc = nauxbasis
+    IF(nauxbasis.EQ.0) nauxAlloc = 1
     nred = DECinfo%nfragsred
 
 
     ! Fragment dimension statistics
     ! *****************************
-    nsingle    = count(which_fragments)
-    maxocc     = 0
-    maxvirt   = 0
-    maxbasis   = 0
-    avocc      = 0.0_realk
-    avvirt    = 0.0_realk
-    avbasis    = 0.0_realk
-    minocc     = huge(minocc)
-    minvirt   = huge(minvirt)
-    minbasis   = huge(minbasis)
-    maxRmaxAOS = 0.0E0_realk
-    maxRmaxAE  = 0.0E0_realk
-    avRmaxAOS  = 0.0E0_realk
-    avRmaxAE   = 0.0E0_realk
-    minRmaxAOS = huge(minRmaxAOS)
-    minRmaxAE  = huge(minRmaxAE)
-    maxDmaxAOS = 0.0E0_realk
-    maxDmaxAE  = 0.0E0_realk
-    avDmaxAOS  = 0.0E0_realk
-    avDmaxAE   = 0.0E0_realk
-    minDmaxAOS = huge(minDmaxAOS)
-    minDmaxAE  = huge(minDmaxAE)
+    nsingle     = count(which_fragments)
+    maxocc      = 0
+    maxvirt     = 0
+    maxbasis    = 0
+    avocc       = 0.0_realk
+    avvirt      = 0.0_realk
+    avbasis     = 0.0_realk
+    minocc      = huge(minocc)
+    minvirt     = huge(minvirt)
+    minbasis    = huge(minbasis)
+    maxRmaxAOS  = 0.0E0_realk
+    maxRmaxAE   = 0.0E0_realk
+    avRmaxAOS   = 0.0E0_realk
+    avRmaxAE    = 0.0E0_realk
+    minRmaxAOS  = huge(minRmaxAOS)
+    minRmaxAE   = huge(minRmaxAE)
+    maxDmaxAOS  = 0.0E0_realk
+    maxDmaxAE   = 0.0E0_realk
+    avDmaxAOS   = 0.0E0_realk
+    avDmaxAE    = 0.0E0_realk
+    minDmaxAOS  = huge(minDmaxAOS)
+    minDmaxAE   = huge(minDmaxAE)
+
+    maxauxbasis = 0
+    avauxbasis  = 0.0_realk
+    minauxbasis = huge(minauxbasis)
+    IF(nauxbasis.EQ.0) minauxbasis = 0
 
     ! Do pair calculations?
     no_pairs = .false.
@@ -5552,17 +5588,21 @@ contains
     call mem_alloc(occAOS,nocc,natoms)
     call mem_alloc(virtAOS,nvirt,natoms)
     call mem_alloc(Fragbasis,nbasis,natoms)
+    call mem_alloc(FragAuxbasis,nauxalloc,natoms)
     call mem_alloc(fragsize,natoms)
     call mem_alloc(occsize,natoms)
     call mem_alloc(virtsize,natoms)
     call mem_alloc(basissize,natoms)
+    call mem_alloc(auxbasissize,natoms)
     occAOS    = .false.
     virtAOS  = .false.
     fragbasis = .false.
+    fragauxbasis = .false.
     fragsize  = 0
     occsize   = 0
     virtsize = 0
     basissize = 0
+    auxbasissize = 0
     if(nred>0) then
        call mem_alloc(occAOSred,nocc,natoms,nred)
        call mem_alloc(virtAOSred,nvirt,natoms,nred)
@@ -5614,6 +5654,15 @@ contains
           idx=AtomicFragments(atom)%basis_idx(j)  ! index for AO basis function
           fragbasis(idx,atom) = .true.  ! idx is included in "atom" fragment
        end do
+
+       ! Set AO basis logical vector
+       ! ===========================
+       IF(nauxbasis.GT.0)THEN
+          do j=1,AtomicFragments(atom)%nauxbasis
+             idx=AtomicFragments(atom)%auxbasis_idx(j)  ! index for Aux AO basis function
+             fragauxbasis(idx,atom) = .true.               ! idx is included in "atom" fragment
+          end do
+       ENDIF
        ! Reduced spaces
        ! --------------
        ! Atomic orbitals coming from occ orbitals
@@ -5660,6 +5709,13 @@ contains
        minocc   = min(minocc,occdim)
        minvirt = min(minvirt,virtdim)
        minbasis = min(minbasis,basisdim)
+       auxbasisdim = 0
+       IF(nauxbasis.GT.0)THEN
+          auxbasisdim = AtomicFragments(atom)%nauxbasis
+          maxauxbasis = max(maxauxbasis,auxbasisdim)
+          avauxbasis  = avauxbasis + real(auxbasisdim)
+          minauxbasis = min(minauxbasis,auxbasisdim)
+       ENDIF
        !Get Radii and diameters in Fragment
        maxRmaxAE     = max(maxRmaxAE,AtomicFragments(atom)%RmaxAE)
        maxRmaxAOS    = max(maxRmaxAOS,AtomicFragments(atom)%RmaxAOS)
@@ -5678,6 +5734,7 @@ contains
        occsize(atom)   = occdim
        virtsize(atom) = virtdim
        basissize(atom) = basisdim
+       auxbasissize(atom) = auxbasisdim
 
        ! Fragment size measure: occ*virt*basis
        fragsize(atom) = occdim*virtdim*basisdim
@@ -5690,6 +5747,7 @@ contains
     avOCC     = avOCC     / real(nsingle)
     avvirt   = avvirt   / real(nsingle)
     avbasis   = avbasis   / real(nsingle)
+    avauxbasis  = avauxbasis   / real(nsingle)
     avRmaxAOS = avRmaxAOS / real(nsingle)
     avRmaxAE  = avRmaxAE  / real(nsingle)
     avDmaxAOS = avDmaxAOS / real(nsingle)
@@ -5725,13 +5783,24 @@ contains
 
           if(DECinfo%PL>1)then
              write(DECinfo%output,*)
-             write(DECinfo%output,*) '   Index  #Occ  #Virt   #Bas  Rmax(AOS/AE)      Dmax(AOS/AE)      '
+!             write(DECinfo%output,*) '   Index  #Occ  #Virt   #Bas  Rmax(AOS/AE)      Dmax(AOS/AE)      '
+             write(DECinfo%output,*) '   Index  #Occ  #Virt   #Bas  #Aux  Rmax(AOS/AE)      Dmax(AOS/AE)      '
           endif
-          write(DECinfo%output,'(1X,i6,1X,i6,1X,i6,1X,i6,3X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3,10X,"FRAG_SIZE")') &
+!          write(DECinfo%output,'(1X,i6,1X,i6,1X,i6,1X,i6,3X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3,10X,"FRAG_SIZE")') &
+!               & myatom, &
+!               & occsize(myatom), &
+!               & virtsize(myatom), &
+!               & basissize(myatom), &
+!               & AtomicFragments(myatom)%RmaxAOS*bohr_to_angstrom, &
+!               & AtomicFragments(myatom)%RmaxAE*bohr_to_angstrom, &
+!               & AtomicFragments(myatom)%DmaxAOS*bohr_to_angstrom, &
+!               & AtomicFragments(myatom)%DmaxAE*bohr_to_angstrom
+          write(DECinfo%output,'(1X,i6,1X,i6,1X,i6,1X,i6,1X,i6,3X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3,10X,"FRAG_SIZE")') &
                & myatom, &
                & occsize(myatom), &
                & virtsize(myatom), &
                & basissize(myatom), &
+               & auxbasissize(myatom), &
                & AtomicFragments(myatom)%RmaxAOS*bohr_to_angstrom, &
                & AtomicFragments(myatom)%RmaxAE*bohr_to_angstrom, &
                & AtomicFragments(myatom)%DmaxAOS*bohr_to_angstrom, &
@@ -5763,6 +5832,8 @@ contains
          &'FRAGANALYSIS: Max/Ave/Min virt        : ', maxvirt,avvirt,minvirt
     write(DECinfo%output,'(1X,a,i8,7X,"/",g15.5,"/",i8)')&
          &'FRAGANALYSIS: Max/Ave/Min basis       : ', maxbasis,avbasis,minbasis
+    write(DECinfo%output,'(1X,a,i8,7X,"/",g15.5,"/",i8)')&
+         &'FRAGANALYSIS: Max/Ave/Min aux basis   : ', maxauxbasis,avauxbasis,minauxbasis
     write(DECinfo%output,'(1X,a,g15.5,"/",g15.5,"/",g15.5)')&
          &'FRAGANALYSIS: Max/Ave/Min Radius AOS  : ',&
          &maxRmaxAOS*bohr_to_angstrom,avRmaxAOS*bohr_to_angstrom,minRmaxAOS*bohr_to_angstrom
@@ -5809,13 +5880,13 @@ contains
     if (jobs%njobs>0) then
        if(nred>0) then  
           ! use reduced orbital spaces for some of the pair fragments
-          call set_dec_joblist(MyMolecule,calcAF,natoms,nocc,nvirt,nbasis,occAOS,virtAOS,&
-               & FragBasis,which_fragments, mymolecule%DistanceTable, esti,jobs,nred, &
+          call set_dec_joblist(MyMolecule,calcAF,natoms,nocc,nvirt,nbasis,nauxbasis,nauxAlloc,occAOS,virtAOS,&
+               & FragBasis,FragAuxBasis,which_fragments, mymolecule%DistanceTable, esti,jobs,nred, &
                & occAOSred=occAOSred,virtAOSred=virtAOSred,Fragbasisred=Fragbasisred)
        else
           ! No reduced pair fragments
-          call set_dec_joblist(MyMolecule,calcAF,natoms,nocc,nvirt,nbasis,occAOS,virtAOS,&
-               & FragBasis,which_fragments, mymolecule%DistanceTable, esti,jobs,nred)
+          call set_dec_joblist(MyMolecule,calcAF,natoms,nocc,nvirt,nbasis,nauxbasis,nauxalloc,occAOS,virtAOS,&
+               & FragBasis,FragAuxBasis,which_fragments, mymolecule%DistanceTable, esti,jobs,nred)
        end if
         
        write(DECinfo%output,*)
@@ -5830,19 +5901,19 @@ contains
        write(DECinfo%output,*) 'Number of jobs = ', njobs
        write(DECinfo%output,*)
        if(DECinfo%DECCO) then
-          write(DECinfo%output,*) 'JobIndex            Jobsize         Occ EOS orbitals    #occ   #virt  #basis'
+          write(DECinfo%output,*) 'JobIndex         Jobsize         Occ EOS orbitals    #occ   #virt  #basis  #auxbasis'
        else
-          write(DECinfo%output,*) 'JobIndex            Jobsize         Atom(s) involved    #occ   #virt  #basis'
+          write(DECinfo%output,*) 'JobIndex         Jobsize         Atom(s) involved    #occ   #virt  #basis  #auxbasis'
        end if
         
         
        do i=1,njobs
           if(jobs%atom1(i)==jobs%atom2(i)) then ! single
-             write(DECinfo%output,'(1X,i8,4X,i15,7X,i8,11X,i6,3X,i6,3X,i6)') &
-                  &i,jobs%jobsize(i),jobs%atom1(i),jobs%nocc(i),jobs%nvirt(i),jobs%nbasis(i)
+             write(DECinfo%output,'(1X,i8,1X,i15,7X,i8,11X,i6,3X,i6,3X,i6,3X,i6)') &
+                  &i,jobs%jobsize(i),jobs%atom1(i),jobs%nocc(i),jobs%nvirt(i),jobs%nbasis(i),jobs%nauxbasis(i)
           else ! pair
-             write(DECinfo%output,'(1X,i8,4X,i15,7X,2i8,3X,i6,3X,i6,3X,i6)') &
-                  &i,jobs%jobsize(i),jobs%atom1(i),jobs%atom2(i),jobs%nocc(i),jobs%nvirt(i),jobs%nbasis(i)
+             write(DECinfo%output,'(1X,i8,1X,i15,7X,2i8,3X,i6,3X,i6,3X,i6,3X,i6)') &
+                  &i,jobs%jobsize(i),jobs%atom1(i),jobs%atom2(i),jobs%nocc(i),jobs%nvirt(i),jobs%nbasis(i),jobs%nauxbasis(i)
           end if
        end do
        write(DECinfo%output,*)
@@ -5859,11 +5930,13 @@ contains
     call mem_dealloc( occAOS    )
     call mem_dealloc( virtAOS  )
     call mem_dealloc( Fragbasis )
+    call mem_dealloc( Fragauxbasis )
     call mem_dealloc( fragsize  )
     call mem_dealloc( fragtrack )
     call mem_dealloc( occsize   )
     call mem_dealloc( virtsize )
     call mem_dealloc( basissize )
+    call mem_dealloc( auxbasissize )
 
     if(nred>0) then
        call mem_dealloc(occAOSred)
@@ -5907,6 +5980,7 @@ contains
     joblist12%nocc(1:joblist1%njobs) = joblist1%nocc
     joblist12%nvirt(1:joblist1%njobs) = joblist1%nvirt
     joblist12%nbasis(1:joblist1%njobs) = joblist1%nbasis
+    joblist12%nauxbasis(1:joblist1%njobs) = joblist1%nauxbasis
     joblist12%ntasks(1:joblist1%njobs) = joblist1%ntasks
     joblist12%flops(1:joblist1%njobs) = joblist1%flops
     joblist12%gpu_flops(1:joblist1%njobs) = joblist1%gpu_flops
@@ -5927,6 +6001,7 @@ contains
     joblist12%nocc(startidx:njobs) = joblist2%nocc
     joblist12%nvirt(startidx:njobs) = joblist2%nvirt
     joblist12%nbasis(startidx:njobs) = joblist2%nbasis
+    joblist12%nauxbasis(startidx:njobs) = joblist2%nauxbasis
     joblist12%ntasks(startidx:njobs) = joblist2%ntasks
     joblist12%flops(startidx:njobs) = joblist2%flops
     joblist12%gpu_flops(startidx:njobs) = joblist2%gpu_flops
@@ -6006,8 +6081,9 @@ contains
   !>       Also, the dofragopt component of jobs is set to false.
   !> \author Kasper Kristensen
   !> \date April 2013
-  subroutine set_dec_joblist(MyMolecule,calcAF,natoms,nocc,nvirt,nbasis,occAOS,virtAOS,&
-       & FragBasis,which_fragments, DistanceTable, esti,jobs,nred,occAOSred,virtAOSred,Fragbasisred)
+  subroutine set_dec_joblist(MyMolecule,calcAF,natoms,nocc,nvirt,nbasis,nauxbasis,nauxAlloc,occAOS,virtAOS,&
+       & FragBasis,FragAuxBasis,which_fragments, DistanceTable, esti,jobs,nred,occAOSred,&
+       & virtAOSred,Fragbasisred)
 
     implicit none
     !> Full molecule info
@@ -6022,12 +6098,16 @@ contains
     integer,intent(in) :: nvirt
     !> Number of basis functions in full molecule
     integer,intent(in) :: nbasis
+    !> Number of aux basis functions in full molecule
+    integer,intent(in) :: nauxbasis,nauxAlloc
     !> Logical vector describing occupied AOS (see create_dec_joblist_driver)
     logical,dimension(nocc,natoms),intent(in) :: occAOS
     !> Logical vector describing virtupied AOS (see create_dec_joblist_driver)
     logical,dimension(nvirt,natoms),intent(in) :: virtAOS
     !> Logical vector describing which atomic basis functions to include for each fragment
     logical,dimension(nbasis,natoms),intent(in) :: FragBasis
+    !> Logical vector describing which atomic aux basis functions to include for each fragment
+    logical,dimension(nauxAlloc,natoms),intent(in) :: FragAuxBasis
     !> Logical vector describing which atoms have orbitals assigned
     logical,dimension(natoms),intent(in) :: which_fragments
     !> Distance table with interatomic distances
@@ -6045,12 +6125,13 @@ contains
     logical,dimension(nvirt,natoms,nred),intent(in),optional :: virtAOSred
     !> Logical vector describing reduced atomic fragment extent
     logical,dimension(nbasis,natoms,nred),intent(in),optional :: FragBasisred
-    logical,pointer :: occpairAOS(:), virtpairAOS(:),basispair(:)
+    logical,pointer :: occpairAOS(:), virtpairAOS(:),basispair(:),auxbasispair(:)
     integer :: i,j,k,njobs,nsingle,fotlevel
     real(realk) :: dist
     integer,pointer :: atom1(:),atom2(:),order(:),tmpnocc(:),tmpnvirt(:),tmpnbasis(:)
-    logical,pointer :: MyOccAOS1(:), MyvirtAOS1(:), MyFragBasis1(:)
-    logical,pointer :: MyOccAOS2(:), MyvirtAOS2(:), MyFragBasis2(:)
+    integer,pointer :: tmpnauxbasis(:)
+    logical,pointer :: MyOccAOS1(:), MyvirtAOS1(:), MyFragBasis1(:), MyFragAuxBasis1(:)
+    logical,pointer :: MyOccAOS2(:), MyvirtAOS2(:), MyFragBasis2(:), MyFragAuxBasis2(:)
     logical :: no_pairs
 
     ! Sanity check for reduced fragments
@@ -6083,21 +6164,26 @@ contains
     call mem_alloc(tmpnocc,njobs)
     call mem_alloc(tmpnvirt,njobs)
     call mem_alloc(tmpnbasis,njobs)
+    IF(nauxbasis.GT.0)call mem_alloc(tmpnauxbasis,njobs)
     atom1=0
     atom2=0
     tmpnocc=0
     tmpnvirt=0
     tmpnbasis=0
+    IF(nauxbasis.GT.0)tmpnauxbasis=0
     nsingle=count(which_fragments)
     call mem_alloc(occpairAOS,nocc)
     call mem_alloc(virtpairAOS,nvirt)
     call mem_alloc(basispair,nbasis)
+    call mem_alloc(auxbasispair,nauxbasis)
     call mem_alloc(MyOccAOS1,nocc)
     call mem_alloc(MyvirtAOS1,nvirt)
     call mem_alloc(MyFragBasis1,nbasis)
+    IF(nauxbasis.GT.0)call mem_alloc(MyFragAuxBasis1,nauxbasis)
     call mem_alloc(MyOccAOS2,nocc)
     call mem_alloc(MyvirtAOS2,nvirt)
     call mem_alloc(MyFragBasis2,nbasis)
+    IF(nauxbasis.GT.0)call mem_alloc(MyFragAuxBasis2,nauxbasis)
 
 
     ! **************************
@@ -6112,6 +6198,7 @@ contains
        MyOccAOS1 = occAOS(1:nocc,i)
        MyvirtAOS1 = virtAOS(1:nvirt,i)
        MyFragBasis1 = fragbasis(1:nbasis,i)
+       IF(nauxbasis.GT.0) MyFragAuxBasis1 = fragauxbasis(1:nauxbasis,i)
 
        ! Repeat atomic fragments if requested
        if(calcAF) then
@@ -6127,6 +6214,7 @@ contains
           tmpnocc(k)    = count(MyOccAOS1)
           tmpnvirt(k)  = count(MyvirtAOS1)
           tmpnbasis(k)  = count(MyFragBasis1)
+          IF(nauxbasis.GT.0) tmpnauxbasis(k)  = count(MyFragAuxBasis1)
 
        end if
 
@@ -6153,6 +6241,7 @@ contains
                 MyOccAOS2 = occAOS(1:nocc,j)
                 MyvirtAOS2 = virtAOS(1:nvirt,j)
                 MyFragBasis2 = fragbasis(1:nbasis,j)
+                IF(nauxbasis.GT.0)MyFragAuxBasis2 = fragauxbasis(1:nauxbasis,j)
 
              else
 
@@ -6164,11 +6253,13 @@ contains
                 MyOccAOS1 = occAOSred(1:nocc,i,fotlevel)
                 MyvirtAOS1 = virtAOSred(1:nvirt,i,fotlevel)
                 MyFragBasis1 = FragBasisred(1:nbasis,i,fotlevel)
+!                MyFragAuxBasis1 = FragAuxBasisred(1:nauxbasis,i,fotlevel)
 
                 ! Fragment 2 orbital spaces for fotlevel
                 MyOccAOS2 = occAOSred(1:nocc,j,fotlevel)
                 MyvirtAOS2 = virtAOSred(1:nvirt,j,fotlevel)
                 MyFragBasis2 = FragBasisred(1:nbasis,j,fotlevel)
+!                MyFragAuxBasis2 = FragAuxBasisred(1:nauxbasis,j,fotlevel)
 
              end if
 
@@ -6181,7 +6272,10 @@ contains
              ! Logical vector for basis functions
              call get_logical_pair_vector(nbasis,MyFragBasis1,MyFragBasis2,&
                   & basispair)
-
+             IF(nauxbasis.GT.0)THEN
+                call get_logical_pair_vector(nauxbasis,MyFragAuxBasis1,MyFragAuxBasis2,&
+                     & auxbasispair)
+             ENDIF
              ! Atomic indices and jobsize for pair
              atom1(k) = i
              atom2(k) = j
@@ -6191,6 +6285,7 @@ contains
              tmpnocc(k)    = count(occpairAOS)
              tmpnvirt(k)  = count(virtpairAOS)
              tmpnbasis(k)  = count(basispair)
+             IF(nauxbasis.GT.0)tmpnauxbasis(k)  = count(auxbasispair)
 
              if(jobs%jobsize(k)<1) then
                 print *, 'dist', dist
@@ -6218,14 +6313,24 @@ contains
 
     ! Arrange job info in correct order and put into job structure
     ! (Jobs%jobsize has already been reordered)
-    do i=1,njobs
-       jobs%atom1(i) = atom1(order(i))
-       jobs%atom2(i) = atom2(order(i))
-       jobs%nocc(i) = tmpnocc(order(i))
-       jobs%nvirt(i) = tmpnvirt(order(i))
-       jobs%nbasis(i) = tmpnbasis(order(i))
-    end do
-
+    IF(nauxbasis.GT.0)THEN
+       do i=1,njobs
+          jobs%atom1(i) = atom1(order(i))
+          jobs%atom2(i) = atom2(order(i))
+          jobs%nocc(i) = tmpnocc(order(i))
+          jobs%nvirt(i) = tmpnvirt(order(i))
+          jobs%nbasis(i) = tmpnbasis(order(i))
+          jobs%nauxbasis(i) = tmpnauxbasis(order(i))
+       end do
+    ELSE
+       do i=1,njobs
+          jobs%atom1(i) = atom1(order(i))
+          jobs%atom2(i) = atom2(order(i))
+          jobs%nocc(i) = tmpnocc(order(i))
+          jobs%nvirt(i) = tmpnvirt(order(i))
+          jobs%nbasis(i) = tmpnbasis(order(i))
+       end do
+    ENDIF
     ! No jobs have been done
     jobs%jobsdone=.false.
 
@@ -6241,16 +6346,20 @@ contains
     call mem_dealloc(tmpnocc)
     call mem_dealloc(tmpnvirt)
     call mem_dealloc(tmpnbasis)
+    IF(nauxbasis.GT.0)call mem_dealloc(tmpnauxbasis)
     call mem_dealloc(order)
     call mem_dealloc(occpairAOS)
     call mem_dealloc(virtpairAOS)
     call mem_dealloc(basispair)
+    IF(nauxbasis.GT.0)call mem_dealloc(auxbasispair)
     call mem_dealloc(MyOccAOS1)
     call mem_dealloc(MyvirtAOS1)
     call mem_dealloc(MyFragBasis1)
+    IF(nauxbasis.GT.0)call mem_dealloc(MyFragAuxBasis1)
     call mem_dealloc(MyOccAOS2)
     call mem_dealloc(MyvirtAOS2)
     call mem_dealloc(MyFragBasis2)
+    IF(nauxbasis.GT.0)call mem_dealloc(MyFragAuxBasis2)
 
 
   end subroutine set_dec_joblist
