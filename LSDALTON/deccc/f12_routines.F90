@@ -231,7 +231,7 @@ module f12_routines_module
     call mat_init(Frr,nbasis,nbasis)
     call get_AO_Fock(nbasis,ncabsAO,Frr,Dmat,MyLsitem,'RRRRC')
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ii',Frr,Fii)
+         & MyMolecule,'ii',Frr,Fii)
     call mat_free(Frr)
     call mat_to_full(Fii,1.0E0_realk,Fii_real)
     call mat_free(Fii)
@@ -308,21 +308,21 @@ module f12_routines_module
     !combination in AO basis
     !hJir
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ir',HJrcAO,HJir)    
+         & MyMolecule,'ir',HJrcAO,HJir)    
     call mat_free(HJrcAO)
 
     !Krr(ncabsAO,ncabsAO) Mixed CABS/CABS exchange matrix
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'rr',KccAO,Krr)
+         & MyMolecule,'rr',KccAO,Krr)
     call mat_free(KccAO)
 
     !Frr(ncabsAO,ncabsAO) Mixed CABS/CABS Fock matrix
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'rr',FccAO,Frr)
+         & MyMolecule,'rr',FccAO,Frr)
 
     !Fcd(ncabs,ncabs)
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'cc',FccAO,Fcd)
+         & MyMolecule,'cc',FccAO,Fcd)
 
     !Build subblock FrcAO(nbasis,ncabsAO) = FccAO(1:nbasis,1:ncabsAO)
     call mem_alloc(FrcAOfull,nbasis,ncabsAO)
@@ -334,11 +334,11 @@ module f12_routines_module
 
     !Fac(nbasis,ncabsAO) Mixed AO/CABS Fock matrix
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ac',FrcAO,Fac)
+         & MyMolecule,'ac',FrcAO,Fac)
 
     !Fic
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ic',FrcAO,Fic)    
+         & MyMolecule,'ic',FrcAO,Fic)    
 
     !Build subblock FrrAO(nbasis,nbasis) = FrcAO(1:nbasis,1:nbasis)
     call mem_alloc(FrrAOfull,nbasis,ncabsAO)
@@ -349,15 +349,15 @@ module f12_routines_module
 
     !Fpp
     nov = noccfull + nvirt
-    call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'pp',FrrAO,Fpp)
+    Call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
+         & MyMolecule,'pp',FrrAO,Fpp)
 
     !Fii
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ii',FrrAO,Fii)
+         & MyMolecule,'ii',FrrAO,Fii)
     !Fmm
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'mm',FrrAO,Fmm)
+         & MyMolecule,'mm',FrrAO,Fmm)
     call mat_free(FrrAO)
 
     ! Mixed CABS/AO MO Fock matrix
@@ -367,10 +367,10 @@ module f12_routines_module
 
     !Frm
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'rm',FcrAO,Frm)
+         & MyMolecule,'rm',FcrAO,Frm)
     !Fcc
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'cp',FcrAO,Fcp)
+         & MyMolecule,'cp',FcrAO,Fcp)
     call mat_free(FcrAO)
     
   end subroutine get_F12_mixed_MO_Matrices
@@ -430,7 +430,7 @@ module f12_routines_module
 
   !> Need documentation...
   subroutine MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-       & Cocc,Cvirt,inputstring,matAO,matMO)
+       & mymolecule,inputstring,matAO,matMO)
     implicit none
     !> Lsitem structure
     integer :: nocc,noccfull,nvirt,nCabsAO,nCabs,nbasis
@@ -439,48 +439,23 @@ module f12_routines_module
     type(matrix) :: matAO
     !> Transformed matrix, initialized here!
     type(matrix),intent(inout) :: matMO
-    real(realk),pointer :: elms(:)
+    type(fullmolecule), intent(in) :: MyMolecule
     type(matrix) :: CMO(2)
-    real(realk),dimension(nbasis,noccfull),intent(in) :: Cocc
-    !> Virtual MO coefficients
-    real(realk),dimension(nbasis,nvirt),intent(in) :: Cvirt
-    type(matrix) :: CMO_cabs,CMO_ri,tmp, CMO_std
+    type(matrix) :: tmp
     character(len=2) :: inputstring
-    logical :: doCABS,doRI,FullMoleculeCalc
     integer :: i,lupri,offset
     character :: string(2)
-    FullMoleculeCalc = .TRUE. !called using full molecule lsitem
     ! Offset:   Frozen core    : ncore
     !           Not frozen core: 0
     offset = noccfull - nocc
 
+    ncabs = MyMolecule%ncabsMO
+    ncabsAO = MyMolecule%ncabsAO
+
     string(1)=inputstring(1:1) 
     string(2)=inputstring(2:2) 
     lupri=6
-    doCABS = .FALSE.
-    do i=1,2
-       if(string(i).EQ.'c')then !cabs
-          doCABS = .TRUE.
-       endif
-    enddo
-    doRI = .FALSE.
-    do i=1,2
-       if(string(i).EQ.'r')then !RI
-          doRI = .TRUE.
-       endif
-    enddo
-    call determine_CABS_nbast(nCabsAO,mylsitem,lupri,FullMoleculeCalc)
-    IF(doCABS)THEN
-       call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,Cocc,Cvirt,CMO_std)
-       call build_CABS_MO(ncabsAO,lupri,mylsitem,CMO_std,CMO_cabs,FullMoleculeCalc)
-       call mat_free(CMO_std)
-       ncabs = CMO_cabs%ncol
-    ENDIF
-    IF(doRI)THEN
-       call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,Cocc,Cvirt,CMO_std)
-       call build_RI_MO(ncabsAO,lupri,mylsitem,CMO_std,CMO_RI,FullMoleculeCalc)
-       call mat_free(CMO_std)
-    ENDIF
+
     do i=1,2
        if(string(i).EQ.'i')then !occupied active
           ndim1(i) = nbasis
@@ -503,26 +478,22 @@ module f12_routines_module
        endif
        call mat_init(CMO(i),ndim1(i),ndim2(i))
        if(string(i).EQ.'i')then !occupied active
-          call dcopy(ndim2(i)*ndim1(i),Cocc(1:nbasis,offset+1:noccfull),1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),MyMolecule%Co%elm2(1:nbasis,offset+1:noccfull),1,CMO(i)%elms,1)
        elseif(string(i).EQ.'m')then !all occupied
-          call dcopy(ndim2(i)*ndim1(i),Cocc,1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),MyMolecule%Co%elm2,1,CMO(i)%elms,1)
        elseif(string(i).EQ.'p')then !all occupied + virtual
-          call dcopy(noccfull*nbasis,Cocc,1,CMO(i)%elms,1)
-          call dcopy(nvirt*nbasis,Cvirt,1,CMO(i)%elms(noccfull*ndim1(i)+1:ndim1(i)*ndim2(i)),1)
+          call dcopy(noccfull*nbasis,MyMolecule%Co%elm2,1,CMO(i)%elms,1)
+          call dcopy(nvirt*nbasis,MyMolecule%Cv%elm2,1,&
+               & CMO(i)%elms(noccfull*ndim1(i)+1:ndim1(i)*ndim2(i)),1)
        elseif(string(i).EQ.'a')then !virtual
-          call dcopy(ndim2(i)*ndim1(i),Cvirt,1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),MyMolecule%Cv%elm2,1,CMO(i)%elms,1)
        elseif(string(i).EQ.'c')then !cabs
-          call dcopy(ndim2(i)*ndim1(i),CMO_cabs%elms,1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),MyMolecule%CMO_cabs,1,CMO(i)%elms,1)
        elseif(string(i).EQ.'r')then !ri - MOs
-          call dcopy(ndim2(i)*ndim1(i),CMO_RI%elms,1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),MyMolecule%CMO_RI,1,CMO(i)%elms,1)
        endif
     enddo
-    IF(doCABS)THEN
-       call mat_free(CMO_cabs)
-    ENDIF
-    IF(doRI)THEN
-       call mat_free(CMO_ri)
-    ENDIF
+
     call mat_init(tmp,CMO(1)%ncol,matAO%ncol)
     call mat_mul(CMO(1),matAO,'t','n',1E0_realk,0E0_realk,tmp)
     call mat_init(matMO,tmp%nrow,CMO(2)%ncol)
@@ -550,7 +521,7 @@ module f12_routines_module
     real(realk),dimension(nbasis,nocc),intent(in) :: Cocc
     !> Virtual MO coefficients
     real(realk),dimension(nbasis,nvirt),intent(in) :: Cvirt
-    type(matrix) :: CMO_cabs,CMO_ri,tmp
+    type(matrix) :: tmp
     character(len=1) :: inputstring
     logical :: doCABS,doRI
     integer :: i,lupri
@@ -1803,39 +1774,39 @@ module f12_routines_module
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRRC')
 
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &                          MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ipip',gAO,Ripjq)
+         &                          MyMolecule,'ipip',gAO,Ripjq)
 
     !Calculate the various Gaussian geminal integrals with four regular AO indeces
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRRG')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &                          MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ipip',gAO,Gipjq)
+         &                          MyMolecule,'ipip',gAO,Gipjq)
 
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRRF')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &                          MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'iiii',gAO,Fijkl)
+         &                          MyMolecule,'iiii',gAO,Fijkl)
 
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRRD')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &                        MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'iiii',gAO,Dijkl)
+         &                        MyMolecule,'iiii',gAO,Dijkl)
 
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRR2')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &                          MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'iiii',gAO,Tijkl)
+         &                          MyMolecule,'iiii',gAO,Tijkl)
 
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRRG')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &  MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ipia',gAO,Gipja)
+         &  MyMolecule,'ipia',gAO,Gipja)
 
 
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRRG')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &  MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'piai',gAO,Gpiaj)
+         &  MyMolecule,'piai',gAO,Gpiaj)
 
 
     call mem_dealloc(gao)
@@ -1846,19 +1817,19 @@ module f12_routines_module
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRC2')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &                          MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'iiir',gAO,Tijkr)
+         &                          MyMolecule,'iiir',gAO,Tijkr)
 
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRCC')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &                          MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'imic',gAO,Rimjc)
+         &                          MyMolecule,'imic',gAO,Rimjc)
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRCG')
 
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &                          MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'imic',gAO,Gimjc)
+         &                          MyMolecule,'imic',gAO,Gimjc)
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &                          MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'iaic',gAO,Giajc)
+         &                          MyMolecule,'iaic',gAO,Giajc)
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRC2')
 
@@ -1868,17 +1839,17 @@ module f12_routines_module
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RCRR2')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &                          MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'irii',gAO,Tirjk)
+         &                          MyMolecule,'irii',gAO,Tirjk)
 
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RCRRG')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &  MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'irim',gAO,Girjm)
+         &  MyMolecule,'irim',gAO,Girjm)
 
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RCRRG')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &  MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'icim',gAO,Gicjm)
+         &  MyMolecule,'icim',gAO,Gicjm)
 
     call mem_dealloc(gao)
     !Calculate the various Gaussian geminal integrals with RCRC
@@ -1888,7 +1859,7 @@ module f12_routines_module
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RCRCG')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &                          MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'irir',gAO,Girjs)
+         &                          MyMolecule,'irir',gAO,Girjs)
 
     call mem_dealloc(gao)
     !Calculate the various Gaussian geminal integrals with CRRR
@@ -1897,17 +1868,17 @@ module f12_routines_module
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'CRRRG')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &  MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'rimi',gAO,Grimj)
+         &  MyMolecule,'rimi',gAO,Grimj)
 
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'CRRRG')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &  MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'cimi',gAO,Gcimj)
+         &  MyMolecule,'cimi',gAO,Gcimj)
 
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'CRRRG')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &  MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ciai',gAO,Gciaj)
+         &  MyMolecule,'ciai',gAO,Gciaj)
 
     call mem_dealloc(gao)
     !Calculate the various Gaussian geminal integrals with CRCR
@@ -1915,7 +1886,7 @@ module f12_routines_module
     gao = 0.0E0_realk
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'CRCRG')
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         &  MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ciri',gAO,Gcirj)
+         &  MyMolecule,'ciri',gAO,Gcirj)
     call mem_dealloc(gao)
 
   end subroutine get_4Center_F12_integrals
@@ -1965,7 +1936,7 @@ module f12_routines_module
   end subroutine free_4Center_F12_integrals
 
   subroutine get_4Center_MO_integrals(mylsitem,lupri,nbasis,nocc,noccfull,nvirt,&
-       & Cocc,Cvirt,inputstring,gAO,gMO)
+       & MyMolecule,inputstring,gAO,gMO)
     implicit none
     integer :: nocc,noccfull,nvirt,nCabsAO,nCabs,nbasis
     !> Lsitem structure
@@ -1973,50 +1944,24 @@ module f12_routines_module
     character(len=4) :: inputstring
     integer :: ndim2(4),ndim1(4)
     real(realk),pointer :: gAO(:,:,:,:)
-    real(realk),pointer :: gMO(:,:,:,:) ,elms(:)
+    real(realk),pointer :: gMO(:,:,:,:)
+    type(fullmolecule), intent(in) :: MyMolecule
     type(matrix) :: CMO(4)
-    real(realk),dimension(nbasis,noccfull),intent(in) :: Cocc
-    !> Virtual MO coefficients
-    real(realk),dimension(nbasis,nvirt),intent(in) :: Cvirt
-    type(matrix) :: CMO_cabs,CMO_ri, CMO_std
     real(realk),pointer :: tmp(:,:,:,:)
     real(realk),pointer :: tmp2(:,:,:,:)
     character :: string(4)
-    logical :: doCABS,doRI,FullMoleculeCalc
     integer :: i,lupri,offset
-    FullMoleculeCalc = .TRUE.
     ! Offset:   Frozen core    : ncore
     !           Not frozen core: 0
     offset = noccfull - nocc
+    ncabs = MyMolecule%ncabsMO
+    ncabsAO = MyMolecule%ncabsAO
 
     string(1) = inputstring(1:1)
     string(2) = inputstring(2:2)
     string(3) = inputstring(3:3)
     string(4) = inputstring(4:4)
-    doCABS = .FALSE.
-    do i=1,4
-       if(string(i).EQ.'c')then !occupied active
-          doCABS = .TRUE.
-       endif
-    enddo
-    doRI = .FALSE.
-    do i=1,4
-       if(string(i).EQ.'r')then !occupied active
-          doRI = .TRUE.
-       endif
-    enddo
-    call determine_CABS_nbast(nCabsAO,mylsitem,lupri,FullMoleculeCalc)
-    IF(doCABS)THEN
-       call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,Cocc,Cvirt,CMO_std)
-       call build_CABS_MO(ncabsAO,lupri,mylsitem,CMO_std,CMO_cabs,FullMoleculeCalc)
-       call mat_free(CMO_std)
-       ncabs = CMO_cabs%ncol
-    ENDIF
-    IF(doRI)THEN
-       call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,Cocc,Cvirt,CMO_std)
-       call build_RI_MO(ncabsAO,lupri,mylsitem,CMO_std,CMO_RI,FullMoleculeCalc)
-       call mat_free(CMO_std)
-    ENDIF
+
     do i=1,4
        if(string(i).EQ.'i')then !occupied active
           ndim1(i) = nbasis
@@ -2039,26 +1984,21 @@ module f12_routines_module
        endif
        call mat_init(CMO(i),ndim1(i),ndim2(i))
        if(string(i).EQ.'i')then !occupied active
-          call dcopy(ndim2(i)*ndim1(i),Cocc(1:nbasis,offset+1:noccfull),1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),MyMolecule%Co%elm2(1:nbasis,offset+1:noccfull),1,CMO(i)%elms,1)
        elseif(string(i).EQ.'m')then !all occupied
-          call dcopy(ndim2(i)*ndim1(i),Cocc,1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),MyMolecule%Co%elm2,1,CMO(i)%elms,1)
        elseif(string(i).EQ.'p')then !all occupied + virtual
-          call dcopy(noccfull*nbasis,Cocc,1,CMO(i)%elms,1)
-          call dcopy(nvirt*nbasis,Cvirt,1,CMO(i)%elms(noccfull*nbasis+1),1)
+          call dcopy(noccfull*nbasis,MyMolecule%Co%elm2,1,CMO(i)%elms,1)
+          call dcopy(nvirt*nbasis,MyMolecule%Cv%elm2,1,CMO(i)%elms(noccfull*nbasis+1),1)
        elseif(string(i).EQ.'a')then !virtual
-          call dcopy(ndim2(i)*ndim1(i),Cvirt,1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),MyMolecule%Cv%elm2,1,CMO(i)%elms,1)
        elseif(string(i).EQ.'c')then !cabs
-          call dcopy(ndim2(i)*ndim1(i),CMO_cabs%elms,1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),MyMolecule%CMO_cabs,1,CMO(i)%elms,1)
        elseif(string(i).EQ.'r')then !ri - MOs
-          call dcopy(ndim2(i)*ndim1(i),CMO_RI%elms,1,CMO(i)%elms,1)          
+          call dcopy(ndim2(i)*ndim1(i),MyMolecule%CMO_RI,1,CMO(i)%elms,1)          
        endif
     enddo
-    IF(doCABS)THEN
-       call mat_free(CMO_cabs)
-    ENDIF
-    IF(doRI)THEN
-       call mat_free(CMO_ri)
-    ENDIF
+
     call mem_alloc(tmp,ndim2(1),ndim1(2),ndim1(3),ndim1(4))
     call ls_dzero(tmp,ndim2(1)*ndim1(2)*ndim1(3)*ndim1(4)) !replace with a dgemm !!
     call sub1(gao,tmp,CMO(1)%elms,ndim2,ndim1)             !replace with a dgemm !!
@@ -2376,7 +2316,7 @@ module f12_routines_module
 
     !Fcd
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'cc',Fcc,Fcd)
+         & MyMolecule,'cc',Fcc,Fcd)
     ncabs = Fcd%nrow
 
     !Fic
@@ -2387,10 +2327,10 @@ module f12_routines_module
     call mat_set_from_full(Frcfull,1.0E0_realk,Frc)
     call mem_dealloc(Frcfull)
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ic',Frc,Fic)
+         & MyMolecule,'ic',Frc,Fic)
     ! Fac
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ac',Frc,Fac)
+         & MyMolecule,'ac',Frc,Fac)
     call mat_free(Frc)
 
     ! Fij and Fab

@@ -803,6 +803,10 @@ module dec_typedef_module
      integer, pointer :: bas_start(:) => null()
      !> Index of the last basis function for the angmom
      integer, pointer :: bas_end(:) => null()
+     !> Number of AUX basis functions on atoms
+     integer, pointer :: atom_auxsize(:) => null()
+     !> Index of the first AUX basis function for an atom
+     integer, pointer :: atom_auxstart(:) => null()
      !> Number of CABS basis functions on atoms
      integer, pointer :: atom_cabssize(:) => null()
      !> Index of the first CABS basis function for an atom
@@ -841,6 +845,10 @@ module dec_typedef_module
      !> Which atoms are phantom atoms (only basis functions)
      Logical, pointer :: PhantomAtom(:) => null()
 
+     !> CABS MO coefficients
+     real(realk),pointer :: CMO_cabs(:,:) => null()
+     !> CABS-RI MO coefficients
+     real(realk),pointer :: CMO_RI(:,:) => null()
 
      !> Occ-Occ Fock matrix in MO basis (change)
      real(realk), pointer :: Fij(:,:) => null()
@@ -980,6 +988,8 @@ module dec_typedef_module
      integer :: natoms=0
      !> Number of basis functions
      integer :: nbasis=0
+     !> Number of aux basis functions
+     integer :: nauxbasis=0
      !> Number of CABS basis functions AO (Regular+Cabs only)
      integer :: ncabsAO=0
      !> Number of CABS only basis functions AO
@@ -990,6 +1000,8 @@ module dec_typedef_module
      integer, pointer :: atoms_idx(:) => null()
      !> Corresponding basis function indices
      integer,pointer :: basis_idx(:) => null()
+     !> Corresponding auxbasis function indices
+     integer,pointer :: auxbasis_idx(:) => null()
      !> Corresponding CABS basis function indices
      integer,pointer :: cabsbasis_idx(:) => null()
 
@@ -1515,6 +1527,19 @@ module dec_typedef_module
      !> FOT corresponding to orbital spaces
      real(realk) :: FOT
   end type fragmentAOS
+
+  type AOspeclistItem
+     !> Number of auxiliary AO orbitals 
+     integer :: nAux
+     !> Identity of auxiliary AO orbitals (size nAux)
+     integer,pointer :: AuxbasisList(:)
+!     !> Number of CABS only AO orbitals 
+!     integer :: nCABSAOonly
+!     !> Number of CABS only AO orbitals 
+!     integer :: nCABSAO
+!     !> Identity of CABS only AO orbitals (size ??)
+!     integer,pointer :: CabsbasisList(:)
+  end type AOspeclistItem
 
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&

@@ -1,5 +1,5 @@
 bname=$(basename "$0")
-bname=${bname/.bash/}
+bname=${bname/.bash/}"_$(branch | grep "*" | cut -d " " -f2)"
 ##########
 source /opt/mpich-3.1.4-gnu-4.8/source.bash
 export DALTON_NUM_MPI_PROCS=3
@@ -23,3 +23,4 @@ fi
 cd $bname
 #
 ctest -D Nightly --track GitlabCI -L dec
+exit $?

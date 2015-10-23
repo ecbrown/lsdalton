@@ -450,7 +450,7 @@ contains
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRRC')
     ! Transform AO integrals to MO integrals (A I | B J)
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'aiai',gAO,gMO)
+         & MyMolecule,'aiai',gAO,gMO)
     call mem_dealloc(gao)
 
     call get_4Center_F12_integrals(mylsitem,MyMolecule,nbasis,nocc,noccfull,nvirt,ncabsAO,&
@@ -1418,7 +1418,7 @@ contains
 
     ! Transform AO integrals to MO integrals (A I | B J)
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'aiai',gAO,AIBJ)
+         & MyMolecule,'aiai',gAO,AIBJ)
     call mem_dealloc(gao)
 
     call get_4Center_F12_integrals(mylsitem,MyMolecule,nbasis,nocc,noccfull,nvirt,ncabsAO,&
@@ -1431,10 +1431,10 @@ contains
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRRC')
     !   Rapbq
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'apap',gAO,Rapbq)
+         & MyMolecule,'apap',gAO,Rapbq)
     !   Ripaq
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ipap',gAO,Ripaq)
+         & MyMolecule,'ipap',gAO,Ripaq)
     call mem_dealloc(gao)
 
     !   Rrrrc
@@ -1443,13 +1443,13 @@ contains
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRCC')
     !   Rambc
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'amac',gAO,Rambc)
+         & MyMolecule,'amac',gAO,Rambc)
     !   Rimac
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'imac',gAO,Rimac)
+         & MyMolecule,'imac',gAO,Rimac)
     !   Ramic
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'amic',gAO,Ramic)
+         & MyMolecule,'amic',gAO,Ramic)
     call mem_dealloc(gao)
 
     !   Rrrrc
@@ -1458,10 +1458,10 @@ contains
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRRF')
     !   Fiajb
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'iaia',gAO,Fiajb)
+         & MyMolecule,'iaia',gAO,Fiajb)
     !   Fijka
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'iiia',gAO,Fijka)
+         & MyMolecule,'iiia',gAO,Fijka)
     call mem_dealloc(gao)
 
     ! Calculate standard CCSD energy (brainless summation in this test code)

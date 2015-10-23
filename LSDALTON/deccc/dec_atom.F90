@@ -619,7 +619,7 @@ contains
        enddo
     enddo
     do j=1, nCabsAOOnly
-       iy = fragment%nbasis+fragment%cabsbasis_idx(j)       
+       iy = mymolecule%nbasis+fragment%cabsbasis_idx(j)       
        do i=1, fragment%noccEOS
           ix = fragment%occEOSidx(i)
           fragment%hJir(i,fragment%nbasis+j) = MyMolecule%hJir(ix,iy)          
@@ -654,7 +654,7 @@ contains
           fragment%Frm(i,j) = MyMolecule%Frm(ix,iy)
        enddo
        do i=1,nCabsAOOnly
-          ix = fragment%nbasis+fragment%cabsbasis_idx(i)
+          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
           fragment%Frm(fragment%nbasis+i,j) = MyMolecule%Frm(ix,iy)
        enddo
     enddo
@@ -667,7 +667,7 @@ contains
           fragment%Frm(i,j+offset) = MyMolecule%Frm(ix,iy)
        enddo
        do i=1,nCabsAOOnly
-          ix = fragment%nbasis+fragment%cabsbasis_idx(i)
+          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
           ! Add offset to valence orbital index for frozen fore
           fragment%Frm(fragment%nbasis+i,j+offset) = MyMolecule%Frm(ix,iy)
        enddo
@@ -685,7 +685,7 @@ contains
           Fcp(i,j) = MyMolecule%Fcp(ix,iy)
        enddo
        do i=1, nCabsAOOnly
-          ix = fragment%nbasis+fragment%cabsbasis_idx(i)
+          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
           Fcp(fragment%nbasis+i,j) = MyMolecule%Fcp(ix,iy)
        enddo
     enddo
@@ -696,7 +696,7 @@ contains
           Fcp(i,j+offset) = MyMolecule%Fcp(ix,iy)
        enddo
        do i=1, nCabsAOOnly
-          ix = fragment%nbasis+fragment%cabsbasis_idx(i)
+          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
           Fcp(fragment%nbasis+i,j+offset) = MyMolecule%Fcp(ix,iy)
        enddo
     enddo
@@ -707,7 +707,7 @@ contains
           Fcp(i,j+noccAOStot) = MyMolecule%Fcp(ix,iy+MyMolecule%nocc)
        enddo
        do i=1, nCabsAOOnly
-          ix = fragment%nbasis+fragment%cabsbasis_idx(i)                
+          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)                
           Fcp(fragment%nbasis+i,j+noccAOStot) = MyMolecule%Fcp(ix,iy+MyMolecule%nocc)
        enddo
     enddo 
@@ -733,18 +733,18 @@ contains
           Krs(i,j) = MKrs(ix,iy)
        enddo
        do i=1, fragment%ncabsAOOnly
-          ix = fragment%nbasis+fragment%cabsbasis_idx(i)
+          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
           Krs(fragment%nbasis+i,j) = MKrs(ix,iy)
        enddo
     enddo   
     do j=1, fragment%ncabsAOOnly
-       iy = fragment%nbasis+fragment%cabsbasis_idx(j)
+       iy = mymolecule%nbasis+fragment%cabsbasis_idx(j)
        do i=1, fragment%nbasis
           ix = fragment%basis_idx(i)
           Krs(i,fragment%nbasis+j) = MKrs(ix,iy)
        enddo
        do i=1, fragment%ncabsAOOnly
-          ix = fragment%nbasis+fragment%cabsbasis_idx(i)
+          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
           Krs(fragment%nbasis+i,fragment%nbasis+j) = MKrs(ix,iy)
        enddo
     enddo   
@@ -2345,9 +2345,9 @@ contains
           call build_AtomSpecfragmentlsitem(mylsitem,fragment%mylsitem,&
                & fragment%atoms_idx,fragment%natoms,DECinfo%output,DECinfo%output)
        ELSE
-          call build_ccfragmentlsitem(mylsitem,fragment%mylsitem,&
-               & fragment%atoms_idx,fragment%natoms,fragment%basis_idx,&
-               & fragment%nbasis,MyMolecule%nbasis,DECinfo%output,0)
+          call build_ccfragmentlsitem(mylsitem,fragment%mylsitem,fragment,&
+               & MyMolecule%nbasis,MyMolecule%nauxbasis,MyMolecule%nCabsAO,&
+               & DECinfo%output,0)
        ENDIF
     endif
 #else
@@ -2355,9 +2355,9 @@ contains
        call build_AtomSpecfragmentlsitem(mylsitem,fragment%mylsitem,&
             & fragment%atoms_idx,fragment%natoms,DECinfo%output,DECinfo%output)
     ELSE
-       call build_ccfragmentlsitem(mylsitem,fragment%mylsitem,&
-            & fragment%atoms_idx,fragment%natoms,fragment%basis_idx,&
-            & fragment%nbasis,MyMolecule%nbasis,DECinfo%output,0)
+       call build_ccfragmentlsitem(mylsitem,fragment%mylsitem,fragment,&
+            & MyMolecule%nbasis,MyMolecule%nauxbasis,MyMolecule%nCabsAO,&
+            & DECinfo%output,0)
     ENDIF
 #endif
 
@@ -2410,10 +2410,10 @@ contains
     type(matrix) :: CMO_cabs, CMO_std
     integer :: ncabsAO,i,offset
     real(realk),pointer :: Cocctot(:,:)
-    logical :: FullMolecule
-    FullMolecule=.FALSE.
+    logical :: FullMoleculeCalc
+    FullMoleculeCalc=.FALSE.
 
-    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMolecule)
+    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMoleculeCalc)
 
     ! Construct matrix with ALL MO coefficients (core+valence)
     ! --------------------------------------------------------
@@ -2437,7 +2437,7 @@ contains
     call collect_MO_coeff_in_one_matrix_from_real(fragment%nbasis,fragment%nocctot, &
          & fragment%nvirtAOS,Cocctot, fragment%Cv,CMO_std)
     call mem_dealloc(Cocctot)
-    call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_cabs,FullMolecule)
+    call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_cabs,FullMoleculeCalc)
     call mat_free(CMO_std)
 
     call mem_alloc(fragment%Ccabs,CMO_cabs%nrow,CMO_cabs%ncol)
