@@ -448,7 +448,7 @@ contains
     real(realk),intent(inout) :: EJK
     !local variables
     real(realk)               :: ED, EJ, EK
-    integer :: q,a,i,j,alpha
+    integer :: q,a,i,j,alpha, beta
     real(realk) :: tmpR,tmpRJ1,tmpRJ2
     real(realk) :: tmpG,tmpGJ1,tmpGJ2
     ED = 0.0E0_realk
@@ -470,15 +470,17 @@ contains
              ED = ED + tmpR*tmpG !We have a factor 2 which is integrated
              !Non Diagonal
              DO i=j+1,n1
-                tmpRJ1 = 0.0E0_realk 
                 tmpGJ1 = 0.0E0_realk 
-                tmpRJ2 = 0.0E0_realk                                    
                 tmpGJ2 = 0.0E0_realk                                    
                 DO alpha = 1, nBA   
                    tmpGJ1 = tmpGJ1 + CalphaG(alpha,q,i)*CalphaG(alpha,a,j)
                    tmpGJ2 = tmpGJ2 + CalphaG(alpha,q,j)*CalphaG(alpha,a,i)
-                   tmpRJ1 = tmpRJ1 + CalphaD(alpha,q,i)*CalphaG(alpha,a,j)
-                   tmpRJ2 = tmpRJ2 + CalphaD(alpha,q,j)*CalphaG(alpha,a,i)
+                ENDDO
+                tmpRJ1 = 0.0E0_realk 
+                tmpRJ2 = 0.0E0_realk
+                DO beta = 1, nBA
+                   tmpRJ1 = tmpRJ1 + CalphaD(beta,q,i)*CalphaG(beta,a,j)
+                   tmpRJ2 = tmpRJ2 + CalphaD(beta,q,j)*CalphaG(beta,a,i)
                 ENDDO
                 EJ = EJ + (tmpRJ1*tmpGJ1 + tmpRJ2*tmpGJ2)                   
                 EK = EK + (tmpRJ2*tmpGJ1 + tmpRJ1*tmpGJ2)                   
@@ -1089,9 +1091,9 @@ contains
   end subroutine DECF12RIB4MPI
 
   !(CalphaG(alpha,q,i)*CalphaG(alpha,a,j)) *(CalphaD(alpha,i,q)*CalphaG(alpha,a,j))
-  subroutine DECF12RIB6(nBA,CalphaG,n3,n1,CalphaD,nD1,nD2,EJK,noccAOS,Kval,noccpair)
+  subroutine DECF12RIB6(nBA,CalphaG,n3,n1,CalphaD,nD1,nD2,EJK,noccAOStot,Kval,noccpair)
     implicit none
-    integer,intent(in)        :: nBA,n1,n3,noccAOS,nD1,nD2
+    integer,intent(in)        :: nBA,n1,n3,noccAOStot,nD1,nD2
     integer,intent(in)        :: noccpair
     integer,intent(in)        :: KVAL(3,noccpair)
     real(realk),intent(in)    :: CalphaG(nBA,n3,n1)
@@ -1099,7 +1101,7 @@ contains
     real(realk),intent(inout) :: EJK
     !local variables
     real(realk)               :: EJ, EK
-    integer :: q,a,i,j,alpha,k
+    integer :: q,a,i,j,alpha,k,beta
     real(realk) :: tmpRJ1,tmpRJ2
     real(realk) :: tmpGJ1,tmpGJ2
     EK = 0.0E0_realk
@@ -1108,19 +1110,21 @@ contains
     !$OMP tmpRJ1,tmpRJ2,tmpGJ1,tmpGJ2) SHARED(nBA,n1,n3,&
     !$OMP noccAOS,CalphaG,CalphaD,KVAL,noccpair) REDUCTION(+:EJ,EK)
     DO q=1,n3 !nocv 
-       DO a=noccAOS+1,n3 !nvirt
+       DO a=noccAOStot+1,n3 !nvirt noccfull,nvirt
           DO k=1,noccpair
              I=KVAL(1,K)
              J=KVAL(2,K)
-             tmpRJ1 = 0.0E0_realk 
              tmpGJ1 = 0.0E0_realk 
-             tmpRJ2 = 0.0E0_realk                                    
              tmpGJ2 = 0.0E0_realk                                    
              DO alpha = 1, nBA   
                 tmpGJ1 = tmpGJ1 + CalphaG(alpha,q,i)*CalphaG(alpha,a,j)
                 tmpGJ2 = tmpGJ2 + CalphaG(alpha,q,j)*CalphaG(alpha,a,i)
-                tmpRJ1 = tmpRJ1 + CalphaD(alpha,i,q)*CalphaG(alpha,a,j)
-                tmpRJ2 = tmpRJ2 + CalphaD(alpha,j,q)*CalphaG(alpha,a,i)
+             ENDDO
+             tmpRJ1 = 0.0E0_realk 
+             tmpRJ2 = 0.0E0_realk                                    
+             DO beta = 1, nBA   
+                tmpRJ1 = tmpRJ1 + CalphaD(beta,i,q)*CalphaG(beta,a,j)
+                tmpRJ2 = tmpRJ2 + CalphaD(beta,j,q)*CalphaG(beta,a,i)
              ENDDO
              EJ = EJ + KVAL(3,K)*(tmpRJ1*tmpGJ1 + tmpRJ2*tmpGJ2)                   
              EK = EK + KVAL(3,K)*(tmpRJ2*tmpGJ1 + tmpRJ1*tmpGJ2)                                
@@ -1379,7 +1383,7 @@ contains
     real(realk),intent(inout) :: EJK
     !local variables
     real(realk)               :: EJ, EK
-    integer :: c,n,i,j,alpha,k
+    integer :: c,n,i,j,alpha,beta,k
     real(realk) :: tmpRJ1,tmpRJ2
     real(realk) :: tmpGJ1,tmpGJ2
     EK = 0.0E0_realk
@@ -1394,13 +1398,15 @@ contains
              J=KVAL(2,K)
              tmpRJ1 = 0.0E0_realk
              tmpRJ2 = 0.0E0_realk
-             tmpGJ1 = 0.0E0_realk
-             tmpGJ2 = 0.0E0_realk
              DO alpha = 1, nBA
                 tmpRJ1 = tmpRJ1 + CalphaR(alpha,i,c)*CalphaD(alpha,j,n) 
                 tmpRJ2 = tmpRJ2 + CalphaR(alpha,j,c)*CalphaD(alpha,i,n)
-                tmpGJ1 = tmpGJ1 + CalphaR(alpha,i,c)*CalphaG(alpha,j,n)
-                tmpGJ2 = tmpGJ2 + CalphaR(alpha,j,c)*CalphaG(alpha,i,n)
+             ENDDO
+             tmpGJ1 = 0.0E0_realk
+             tmpGJ2 = 0.0E0_realk
+             DO beta = 1, nBA
+                tmpGJ1 = tmpGJ1 + CalphaR(beta,i,c)*CalphaG(beta,j,n)
+                tmpGJ2 = tmpGJ2 + CalphaR(beta,j,c)*CalphaG(beta,i,n)
              ENDDO
              EJ = EJ + KVAL(3,K)*(tmpRJ1*tmpGJ1 + tmpRJ2*tmpGJ2)
              EK = EK + KVAL(3,K)*(tmpRJ2*tmpGJ1 + tmpRJ1*tmpGJ2)                          
