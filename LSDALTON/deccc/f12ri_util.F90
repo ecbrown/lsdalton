@@ -1108,7 +1108,7 @@ contains
     EJ = 0.0E0_realk
     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(q,a,k,i,j,alpha,&
     !$OMP tmpRJ1,tmpRJ2,tmpGJ1,tmpGJ2) SHARED(nBA,n1,n3,&
-    !$OMP noccAOS,CalphaG,CalphaD,KVAL,noccpair) REDUCTION(+:EJ,EK)
+    !$OMP noccAOStot,CalphaG,CalphaD,KVAL,noccpair) REDUCTION(+:EJ,EK)
     DO q=1,n3 !nocv 
        DO a=noccAOStot+1,n3 !nvirt noccfull,nvirt
           DO k=1,noccpair
