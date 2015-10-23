@@ -98,12 +98,12 @@ set(LSUTIL_MATRIXO_C_SOURCES
     LSDALTON/lsutil/myPAPI_set_inherit.c
     )
 set(LSUTIL_MATRIXU_SOURCES
-    LSDALTON/lsutil/matp-operations-essential.F90
     LSDALTON/lsutil/mat-operations-aux.F90
     LSDALTON/lsutil/mat-operations-essential.F90
     LSDALTON/lsutil/matrix_utilities.F90
     )
 set(LSUTIL_TYPEOP_SOURCES
+    LSDALTON/lsutil/matp-operations-essential.F90
     LSDALTON/lsutil/SphCartMatrices.F90
     LSDALTON/lsutil/MemoryLeakTool.F90
     LSDALTON/lsutil/gridgeneration_memory.F90
