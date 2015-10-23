@@ -40,6 +40,8 @@ module matrixp_operations
     integer(kind=INTK), parameter, private :: BINARY_VIEW = 0
     integer(kind=INTK), parameter, private :: ASCII_VIEW = 1
 
+    private
+
     public :: Matrixp_Create
     public :: Matrixp_Associate
     public :: Matrixp_SetMat

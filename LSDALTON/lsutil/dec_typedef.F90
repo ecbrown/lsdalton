@@ -1370,6 +1370,7 @@ module dec_typedef_module
   !> Job list of fragment calculations, both single and pair
   !> Ideally they are listed in order of size with the largest jobs first.
   !> Also includes MPI performance statistics for each job.
+  !> Remeber to change mpicopy_fragment_joblist when changing this derived type
   type joblist
      ! Number of fragment jobs
      integer :: njobs
@@ -1395,6 +1396,8 @@ module dec_typedef_module
      integer,pointer :: nvirt(:)
      !> Number of basis functions for given fragment
      integer,pointer :: nbasis(:)
+     !> Number of auxiliary basis functions for given fragment
+     integer,pointer :: nauxbasis(:)
 
      ! MPI statistics
 

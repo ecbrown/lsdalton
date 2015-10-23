@@ -1934,6 +1934,7 @@ contains
        call mem_alloc(jobs%nocc,jobs%njobs)
        call mem_alloc(jobs%nvirt,jobs%njobs)
        call mem_alloc(jobs%nbasis,jobs%njobs)
+       call mem_alloc(jobs%nauxbasis,jobs%njobs)
        call mem_alloc(jobs%ntasks,jobs%njobs)
        call mem_alloc(jobs%flops,jobs%njobs)
        call mem_alloc(jobs%gpu_flops,jobs%njobs)
@@ -1955,6 +1956,7 @@ contains
     call ls_mpi_buffer(jobs%nocc,jobs%njobs,master)
     call ls_mpi_buffer(jobs%nvirt,jobs%njobs,master)
     call ls_mpi_buffer(jobs%nbasis,jobs%njobs,master)
+    call ls_mpi_buffer(jobs%nauxbasis,jobs%njobs,master)
     call ls_mpi_buffer(jobs%ntasks,jobs%njobs,master)
     call ls_mpi_buffer(jobs%flops,jobs%njobs,master)
     call ls_mpi_buffer(jobs%gpu_flops,jobs%njobs,master)
@@ -2199,6 +2201,7 @@ contains
     write(DECinfo%output,*) '#occ   : Number of occupied AOS orbitals in fragment'
     write(DECinfo%output,*) '#vir   : Number of virtual AOS orbitals in fragment'
     write(DECinfo%output,*) '#bas   : Number of basis functions in fragment'
+    write(DECinfo%output,*) '#aux   : Number of aux basis functions in fragment'
     write(DECinfo%output,*) 'GrpSiz : Number of slaves used for fragment incl. local master (Groupe Size)'
     write(DECinfo%output,*) '#tasks : Number of integral tasks for fragment (nalpha*ngamma)'
     write(DECinfo%output,*) 'GFLOPS : Accumulated GFLOPS for fragment (local master AND local slaves)'
@@ -2216,8 +2219,8 @@ contains
     write(DECinfo%output,*) '      Similarly, GFLOPS is set to -1 if you have not linked to the PAPI library'
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,'(4X,a,X,a,X,a,X,a,X,a,X,a,3X,a,4X,a,4X,a,6X,a,4X,a,2X,a)') 'Job', '#occ', &
-         & '#vir', '#bas', 'GrpSiz', '#tasks', 'GFLOPS', 'GGFLOPS', 'Time(s)', 'CommT', 'Load1', 'Load2'
+    write(DECinfo%output,'(4X,a,X,a,X,a,X,a,X,a,X,a,X,a,3X,a,4X,a,4X,a,6X,a,4X,a,2X,a)') 'Job', '#occ', &
+         & '#vir', '#bas', '#aux', 'GrpSiz', '#tasks', 'GFLOPS', 'GGFLOPS', 'Time(s)', 'CommT', 'Load1', 'Load2'
 
     avflop         = 0.0E0_realk
     totflops       = 0.0E0_realk
@@ -2258,8 +2261,8 @@ contains
            Fragoptjobs = .false.
        endif
 
-          write(DECinfo%output,'(i7,3i5,2i7,4g11.3,2F7.3,2X,a)')  & 
-               &i, jobs%nocc(i), jobs%nvirt(i), jobs%nbasis(i),&
+          write(DECinfo%output,'(i7,4i5,2i7,4g11.3,2F7.3,2X,a)')  & 
+               &i, jobs%nocc(i), jobs%nvirt(i), jobs%nbasis(i),jobs%nauxbasis(i),&
                & jobs%nslaves(i), jobs%ntasks(i), Gflops, gpuGflops, jobs%LMtime(i), &
                & jobs%comm_gl_master_time(i), &
                &(jobs%workt(i)+jobs%commt(i))/(jobs%LMtime(i)*jobs%nslaves(i)), &

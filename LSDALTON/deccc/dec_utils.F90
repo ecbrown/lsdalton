@@ -1626,6 +1626,9 @@ end function max_batch_dimension
     write(DECinfo%output,'(1X,a,i8)') 'Red Frag: Size virt AOS =', MyFragment%nvirtAOS
     write(DECinfo%output,'(1X,a,i8)') 'Atoms in atomic extent =', MyFragment%natoms
     write(DECinfo%output,'(1X,a,i8)') 'Number of basis functions =', MyFragment%nbasis
+    IF(MyFragment%nauxbasis.GT.0)THEN
+       write(DECinfo%output,'(1X,a,i8)') 'Number of axu basis functions =', MyFragment%nauxbasis
+    ENDIF
     do i=1,ndecenergies
        write(DECinfo%output,'(1X,a,i5,f16.10)') 'Idx, Fragenergy ', i,MyFragment%energies(i)
     end do
@@ -3451,6 +3454,7 @@ end function max_batch_dimension
     write(funit) jobs%idlet
     write(funit) jobs%comm_gl_master_time
     write(funit) jobs%gpu_flops
+    write(funit) int(jobs%nauxbasis,kind=8)
 
   end subroutine write_fragment_joblist_to_file
 
@@ -3500,6 +3504,8 @@ end function max_batch_dimension
     read(funit) jobs%comm_gl_master_time
     read(funit) jobs%gpu_flops
 
+    call read_64bit_to_int(funit,njobs,jobs%nauxbasis)
+
     write(DECinfo%output,*)
     write(DECinfo%output,*) 'JOB LIST RESTART'
     write(DECinfo%output,'(1X,a,i10)') '-- total number of jobs : ', jobs%njobs
@@ -3545,6 +3551,7 @@ end function max_batch_dimension
        call mem_alloc(jobs%nocc,njobs)
        call mem_alloc(jobs%nvirt,njobs)
        call mem_alloc(jobs%nbasis,njobs)
+       call mem_alloc(jobs%nauxbasis,njobs)
        call mem_alloc(jobs%ntasks,njobs)
        call mem_alloc(jobs%flops,njobs)
        call mem_alloc(jobs%LMtime,njobs)
@@ -3553,11 +3560,12 @@ end function max_batch_dimension
        call mem_alloc(jobs%idlet,njobs)
        call mem_alloc(jobs%gpu_flops,njobs)
        call mem_alloc(jobs%comm_gl_master_time,njobs)
-       jobs%nslaves = 0
-       jobs%nocc    = 0
-       jobs%nvirt   = 0
-       jobs%nbasis  = 0
-       jobs%ntasks  = 0
+       jobs%nslaves   = 0
+       jobs%nocc      = 0
+       jobs%nvirt     = 0
+       jobs%nbasis    = 0
+       jobs%nauxbasis = 0
+       jobs%ntasks    = 0
        jobs%flops     = 0.0E0_realk
        jobs%LMtime    = 0.0E0_realk
        jobs%commt     = 0.0E0_realk
@@ -3629,6 +3637,11 @@ end function max_batch_dimension
     if(associated(jobs%nbasis)) then
        call mem_dealloc(jobs%nbasis)
        nullify(jobs%nbasis)
+    end if
+
+    if(associated(jobs%nauxbasis)) then
+       call mem_dealloc(jobs%nauxbasis)
+       nullify(jobs%nauxbasis)
     end if
 
     if(associated(jobs%ntasks)) then
@@ -3709,6 +3722,7 @@ end function max_batch_dimension
     jobs%nocc(position)      = singlejob%nocc(1)
     jobs%nvirt(position)     = singlejob%nvirt(1)
     jobs%nbasis(position)    = singlejob%nbasis(1)
+    jobs%nauxbasis(position) = singlejob%nauxbasis(1)
     jobs%ntasks(position)    = singlejob%ntasks(1)
     jobs%flops(position)     = singlejob%flops(1)
     jobs%LMtime(position)    = singlejob%LMtime(1)
