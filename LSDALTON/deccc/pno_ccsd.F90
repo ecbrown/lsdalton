@@ -2471,15 +2471,15 @@ module pno_ccsd_module
 
            call time_start_phase(PHASE_WORK, twall = times(1), at = times(4) )
 
-           !@OMP PARALLEL  DEFAULT(NONE) IF(this_is_not_query)&
-           !$OMP SHARED(nspaces,nthreads_level1_int_dir,&
-           !$OMP pno_cv,pno_t2,pno_o2,offset_for_omp,no,nv,nb,xo,xv,yo,yv,&
-           !$OMP fa,la,fg,lg,w1,w2,w3,w4,w5,query,this_is_query,this_is_not_query,&
-           !$OMP sio4,info_omp1,xv_pair,xo_pair,yv_pair,yo_pair) &
-           !$OMP PRIVATE(a,d,t,idx,pnv,pno,rpd,PS,o,ns,i,&
-           !$OMP pno_comb,beg1,beg2,goffs,aoffs,nor,nvr,tlen,tred,my_w1,my_w2,my_w3,&
-           !$OMP my_w4,my_w5,tid,EOS,edit) REDUCTION(+:times,times_in_loops)&
-           !$OMP NUM_THREADS(nthreads_level1_int_dir(first_loop))
+           !OMP PARALLEL  DEFAULT(NONE) IF(this_is_not_query)&
+           !OMP SHARED(nspaces,nthreads_level1_int_dir,&
+           !OMP pno_cv,pno_t2,pno_o2,offset_for_omp,no,nv,nb,xo,xv,yo,yv,&
+           !OMP fa,la,fg,lg,w1,w2,w3,w4,w5,query,this_is_query,this_is_not_query,&
+           !OMP sio4,info_omp1,xv_pair,xo_pair,yv_pair,yo_pair) &
+           !OMP PRIVATE(a,d,t,idx,pnv,pno,rpd,PS,o,ns,i,&
+           !OMP pno_comb,beg1,beg2,goffs,aoffs,nor,nvr,tlen,tred,my_w1,my_w2,my_w3,&
+           !OMP my_w4,my_w5,tid,EOS,edit) REDUCTION(+:times,times_in_loops)&
+           !OMP NUM_THREADS(nthreads_level1_int_dir(first_loop))
 
            tid = 0
 #ifdef VAR_OMP
@@ -2585,8 +2585,8 @@ module pno_ccsd_module
               endif
 
            enddo
-           !$OMP END DO NOWAIT
-           !$OMP END PARALLEL
+           !OMP END DO NOWAIT
+           !OMP END PARALLEL
 
 
            call time_start_phase(PHASE_WORK, ttot = times(1))
@@ -2628,7 +2628,7 @@ module pno_ccsd_module
 
               my_w3 => null()
            endif
-           !OMP DO SCHEDULE(DYNAMIC)
+           !$OMP DO SCHEDULE(DYNAMIC)
            do ns = 1, nspaces
 
               if(.not.pno_cv(ns)%allocd)then
@@ -2834,7 +2834,7 @@ module pno_ccsd_module
               call time_start_phase(PHASE_WORK, at = times(8), twall = times(1) )
 
               !OMP PARALLEL  DEFAULT(NONE) IF(this_is_not_query)&
-              !OMP SHARED(nspaces,paircontrib,xa,xg,Gai,goffs,aoffs,tlen,tred,&
+              !OMP SHARED(nspaces,dummy,paircontrib,xa,xg,Gai,goffs,aoffs,tlen,tred,&
               !OMP pno_cv,pno_t2,pno_o2,offset_for_omp,no,nv,nb,xo,xv,yo,yv,tmi,tpl,&
               !OMP fa,la,fg,lg,w1,w2,w3,w4,w5,query,this_is_query,this_is_not_query,&
               !OMP sio4,info_omp1,xv_pair,xo_pair,yv_pair,yo_pair,nthreads_level1_int_dir) &
@@ -2864,7 +2864,7 @@ module pno_ccsd_module
 
               endif
 
-              !OMP DO SCHEDULE(DYNAMIC)
+              !$OMP DO SCHEDULE(DYNAMIC)
               do ns = 1, nspaces
 
                  if(.not.pno_cv(ns)%allocd)then
