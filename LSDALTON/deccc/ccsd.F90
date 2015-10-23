@@ -805,7 +805,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #endif
 #endif
 !`DIL: temporary:
-#undef DIL_ACTIVE
+!#undef DIL_ACTIVE
 
      !> CC model
      integer,intent(in) :: ccmodel
@@ -1093,10 +1093,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef DIL_DEBUG_ON
      if(DIL_DEBUG) then !`DIL
         call dil_debug_to_file_start()
-        write(DECinfo%output,'("#DEBUG(DIL): Process ",i6,"[",i6,"] is in CCSD with free RAM = ",F15.4,1x,i13,1x,i13)')&
-         &infpar%lg_mynum,infpar%mynum,MemFree,mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
-        write(DECinfo%output,'("#DEBUG(DIL): Process ",i6,"[",i6,"] segments:",6(1x,i9))')&
-         &infpar%lg_mynum,infpar%mynum,no,nv,os,vs,nors,nvrs
+!        write(DECinfo%output,'("#DEBUG(DIL): Process ",i6,"[",i6,"] is in CCSD with free RAM = ",F15.4,1x,i13,1x,i13)')&
+!         &infpar%lg_mynum,infpar%mynum,MemFree,mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
+!        write(DECinfo%output,'("#DEBUG(DIL): Process ",i6,"[",i6,"] segments:",6(1x,i9))')&
+!         &infpar%lg_mynum,infpar%mynum,no,nv,os,vs,nors,nvrs
         write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] is in CCSD with free RAM = ",F15.4,1x,i13,1x,i13)')&
          &infpar%lg_mynum,infpar%mynum,MemFree,mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
         write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] segments:",6(1x,i9))')&
@@ -1454,11 +1454,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         &w0size,w1size,w2size,w3size,MaxActualDimAlpha,MaxActualDimGamma
      endif
 #endif
-#else
-#ifdef VAR_MPI
-     write(*,'("#DEBUG(DIL): Process ",i6,"[",i6,"]: W_sizes:",4(1x,i11),6(1x,i6))') infpar%lg_mynum,infpar%mynum,&
-      &w0size,w1size,w2size,w3size,MaxActualDimAlpha,MaxActualDimGamma,os,vs,nors,nvrs !`DIL: remove
-#endif
+!#else
+!     write(*,'("#DEBUG(DIL): Process ",i6,"[",i6,"]: W_sizes:",4(1x,i11),6(1x,i6))') infpar%lg_mynum,infpar%mynum,&
+!      &w0size,w1size,w2size,w3size,MaxActualDimAlpha,MaxActualDimGamma,os,vs,nors,nvrs !`DIL: remove
 #endif
 
      !If the buffer needs to be changed, it is here, since there is not pointer
@@ -1499,7 +1497,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef DIL_ACTIVE
      scheme=1 !`DIL: remove
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 0: BG stat: ',infpar%lg_mynum,&
+     write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 0: BG stat: ',infpar%lg_mynum,&
       &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
@@ -1525,8 +1523,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      endif
 #ifdef DIL_ACTIVE
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 1: BG stat: ',infpar%lg_mynum,&
+     write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 1: BG stat: ',infpar%lg_mynum,&
       &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
+#endif
 #endif
      if(scheme==1) then
         if(use_bg_buf) then
@@ -1535,9 +1534,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call mem_alloc(dil_buffer,dil_buf_size) !`DIL: the buffer size needs to be calculated
         endif
      endif
+#ifdef DIL_ACTIVE
      scheme=2 !`DIL: remove
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 2: BG stat: ',infpar%lg_mynum,&
+     write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 2: BG stat: ',infpar%lg_mynum,&
       &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
@@ -1564,18 +1564,18 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call tensor_zero(gvoova)
 #ifdef DIL_ACTIVE
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 3: BG stat: ',infpar%lg_mynum,&
-      &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
+        write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 3: BG stat: ',infpar%lg_mynum,&
+         &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
         if(scheme==1)then !`DIL: segment the last dimension of o2ilej as well
-           call tensor_ainit(o2ilej, [nv,nv,nor], 3, local=local, atype='TDAR', tdims=[vs,vs,nor], bg=use_bg_buf)
+           call tensor_ainit(o2ilej, [nv,nv,nor], 3, local=local, atype='TDAR', tdims=[vs,vs,nors], bg=use_bg_buf)
            call tensor_zero(o2ilej)
         endif
 #ifdef DIL_ACTIVE
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 4: BG stat: ',infpar%lg_mynum,&
-      &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
+        write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 4: BG stat: ',infpar%lg_mynum,&
+         &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
         select case (scheme)
@@ -1592,7 +1592,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         case(1)
            sio4_mode = 3
            sio4_dims(1:sio4_mode) = [no,no,nor]
-           sio4_tdim(1:sio4_mode) = [os,os,nor]
+           sio4_tdim(1:sio4_mode) = [os,os,nors]
            write(def_atype,'(A4)')'TDAR'
         end select
 
@@ -1626,7 +1626,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef DIL_ACTIVE
      scheme=1 !`DIL: remove
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 5: BG stat: ',infpar%lg_mynum,&
+     write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 5: BG stat: ',infpar%lg_mynum,&
       &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
@@ -1639,7 +1639,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call tensor_ainit(tmi,[nor,nvr],2,local=local,tdims=[nors,nvrs],atype=def_atype, bg=use_bg_buf )
 #ifdef DIL_ACTIVE
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 6: BG stat: ',infpar%lg_mynum,&
+     write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 6: BG stat: ',infpar%lg_mynum,&
       &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
@@ -1674,7 +1674,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef DIL_ACTIVE
      scheme=2 !`DIL: remove
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 7: BG stat: ',infpar%lg_mynum,&
+     write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 7: BG stat: ',infpar%lg_mynum,&
       &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
@@ -1709,7 +1709,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      endif
 #ifdef DIL_ACTIVE
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 8: BG stat: ',infpar%lg_mynum,&
+     write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 8: BG stat: ',infpar%lg_mynum,&
       &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
@@ -3015,6 +3015,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
 #ifdef DIL_ACTIVE
         scheme=1 !`DIL: remove
+#endif
         if(scheme == 1) then
            if(use_bg_buf)then
               call mem_pseudo_dealloc(dil_buffer)
@@ -3022,6 +3023,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               call mem_dealloc(dil_buffer)
            endif
         endif
+#ifdef DIL_ACTIVE
         scheme=2 !`DIL: remove
 #endif
 
@@ -3247,17 +3249,15 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #endif
      if(use_bg_buf)then
         call mem_pseudo_dealloc(w1)
-#ifdef DIL_ACTIVE
+        call mem_dealloc(Gbi)
+        call mem_dealloc(Had)
         if(scheme==1) call mem_pseudo_dealloc(dil_buffer)
-#endif
      else
         call mem_dealloc(w1)
-#ifdef DIL_ACTIVE
+        call mem_dealloc(Gbi)
+        call mem_dealloc(Had)
         if(scheme==1) call mem_dealloc(dil_buffer)
-#endif
      endif
-     call mem_dealloc(Gbi)
-     call mem_dealloc(Had)
      call tensor_free(u2)
 #ifdef DIL_ACTIVE
      scheme=2 !`DIL: remove
@@ -5889,9 +5889,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            locally_stored_v2o2  = 0
         case(1)
            locally_stored_tiles = locally_stored_tiles * 3
-#ifdef DIL_ACTIVE
            locally_stored_v2o2  = dil_buf_size !`DIL: This is not O2V2 (just a const size buffer)
-#endif
         case(0)
            print *,"WARNING(ccsd_residual_integral_driven): this is a hack to use scheme 0"
            locally_stored_tiles = locally_stored_tiles * 3
@@ -6348,9 +6346,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            ! uigcj 
            memin = memin + 1.0E0_realk*(i8*no*no)*nv*nbg
            ! dil_buffer
-#ifdef DIL_ACTIVE
            memin = memin + 1.0E0_realk*real(dil_buf_size,8) !`DIL: include my tensor contraction buffer in the BG
-#endif
         endif
 
 
@@ -8867,7 +8863,7 @@ subroutine calculate_E2_and_permute_slave()
 
   o2v2 = int((i8*no)*no*nv*nv,kind=8)
   if(mem_is_background_buf_init())then
-     call mem_pseudo_alloc(w1,o2v2)
+     if(s.ne.2.and.s.ne.1) call mem_pseudo_alloc(w1,o2v2)
      call mem_pseudo_alloc(ppf,i8*no*no)
      call mem_pseudo_alloc(qqf,i8*nv*nv)
   else
@@ -8890,7 +8886,7 @@ subroutine calculate_E2_and_permute_slave()
   if(mem_is_background_buf_init())then
      call mem_pseudo_dealloc(qqf)
      call mem_pseudo_dealloc(ppf)
-     call mem_pseudo_dealloc(w1)
+     if(s.ne.2.and.s.ne.1) call mem_pseudo_dealloc(w1)
      call mem_pseudo_dealloc(Had)
      call mem_pseudo_dealloc(Gbi)
      call mem_pseudo_dealloc(yv)
