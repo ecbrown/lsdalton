@@ -2786,6 +2786,27 @@ end subroutine set_lowertriangular_zero
 
     end subroutine mat_extract_diagonal
 
+!> \brief add 1D array to diagonal of A
+!> \author Thomas Kjaergaard
+!> \date 2015
+!> \param A The type(matrix) input
+!> \param diag vector to hold the diagonal
+    subroutine mat_add_to_diagonal (diag,A)
+      implicit none
+      type(Matrix), intent(inout) :: A
+      real(realk), intent(in) :: diag(A%nrow)
+
+      select case(matrix_type)
+      case(mtype_dense)
+           call mat_dense_add_to_diagonal(diag,A)
+      case(mtype_scalapack)
+           call mat_scalapack_add_to_diagonal(diag,A)
+      case default
+            call lsquit("mat_extract_diagonal not implemented for this type of matrix",-1)
+      end select
+
+    end subroutine mat_add_to_diagonal
+
 END MODULE Matrix_Operations
 
 #ifdef VAR_MPI

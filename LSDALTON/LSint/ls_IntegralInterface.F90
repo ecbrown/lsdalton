@@ -369,6 +369,7 @@ LSTYPE = 'FULLINT'
 IF(Spec.EQ.GeoDerivCoulombSpec)THEN
    LSTYPE = 'AB_TYPE'
 ENDIF
+!TK: In case of MEMDIST do not actually allocate lstensor
 CALL ls_create_lstensor_full(setting,LSTYPE,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
      & result_tensor_full,dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created,&
      & gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created,&
@@ -415,6 +416,8 @@ part(1) = 0E0_realk
 part(2) = 0E0_realk
 !write(6,*) 'timer for ',setting%node
 !CALL LSTIMER('mpitask',TS,TE,6)
+
+!TK: Make a dryrun loop to calc the memory and allocate the lstensor structure
 
 DO itask=1,task_list%numMPItasks
   I=task_list%taskPair(1,itask)
@@ -472,6 +475,7 @@ DO itask=1,task_list%numMPItasks
   ! ***************************************************************************
   ! *                                MPI Specific                             *
   ! ***************************************************************************
+
   call ls_extract_and_annihilate_lstensor_task(setting,result_tensor,LSTYPE,dmat_lhs,dmat_rhs,result_tensor_full,&
        & dmat_lhs_full,dmat_rhs_full,nbast1,nbast2,nbast3,nbast4,lhs_created,&
        & rhs_created,gabCS_rhs,gabCS_lhs,rhsCS_created,&
@@ -1015,6 +1019,10 @@ ENDIF
 #endif
 CALL ls_setDefaultFragments(setting)
 UseMPI = .FALSE. !this is done inside ThermiteDriver for Link!
+
+!TK: For MEMDIST Change Link to calc all basis functions - but have a small Dmat and small Kmat  
+!TK: For MEMDIST only allocate the lstensor part needed by Dmat (the part already on the node)
+!TK: For MEMDIST Calculate using the Kzw = Gab*Gcd*Dxy which part of Kmat should be allocated.  
 CALL ls_create_lstensor_full(setting,'AC_TYPE',AO1,AO3,AO2,AO4,Oper,Spec,&
      & intType,Kmat_full,dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created,&
      & gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created,&
@@ -1050,6 +1058,8 @@ CALL ls_free_gab_from_setting(setting,lupri)
 ! *******************************************************************************
 ! *  MPI Specific: Reduction off the Exchange Matrix                            *
 ! *******************************************************************************
+!TK: For MEMDIST Add your block to distributed matrix
+
 IF (setting%node.EQ.infpar%master) THEN
    IF(natoms.GT.1.AND.setting%scheme%LINK)then
       !only do reduction if the master woke up the slaves

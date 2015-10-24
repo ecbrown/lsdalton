@@ -1239,17 +1239,9 @@ integer :: itype, ang, i, nbast, kmult,R
     enddo
  enddo
 
- call mem_alloc(tmp,nbast,nbast)
- tmp = 0E0_realk;
-
- do i=1,nbast
-  tmp(i,i) = occ(i)
- enddo
-
- call mat_set_from_full(tmp,1E0_realk,D,unres3=.true.)
-
+ call mat_zero(D)
+ call mat_plugin_diagonal(occ,D)
  call mem_dealloc(occ)
- call mem_dealloc(tmp)
 end subroutine trilevel_ATOMS_density
 
 !> \brief convert the Density matrix from the valence basis to full basis

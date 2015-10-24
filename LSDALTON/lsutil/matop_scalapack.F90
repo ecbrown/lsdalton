@@ -89,6 +89,7 @@ module matrix_operations_scalapack
   integer,parameter  :: Job_min = 50
   integer,parameter  :: Job_scal_dia_vec = 51
   integer,parameter  :: Job_to_full3D = 52
+  integer,parameter  :: Job_add_to_diag = 53
   Type(Grid) SLGrid
   
   Type(Matrix) :: darray(500)
@@ -336,6 +337,16 @@ module matrix_operations_scalapack
      INTEGER  :: DESCA(DLEN_), LL
      REAL(REALK)  :: A(*), FDATA
      A(LL) = A(LL) + FDATA
+     END SUBROUTINE
+
+    SUBROUTINE PLUGIN_ADD2(DESCA,A,LL,FDATA)
+     IMPLICIT NONE
+     INTEGER  :: DESCA(DLEN_), LL
+     REAL(REALK)  :: A(*), FDATA(DESCA(M_))
+     INTEGER  :: ID, INDXL2G, ICEIL
+     ID=INDXL2G(ICEIL(LL,DESCA(LLD_)),DESCA( NB_ ),&
+          &        SLGrid%mycol,DESCA(RSRC_),SLGrid%npcol)
+     A(LL) = A(LL) + FDATA(ID)
      END SUBROUTINE
 
      SUBROUTINE PLUGIN_SCAL(DESCA,A,LL,FDATA)
@@ -886,8 +897,10 @@ module matrix_operations_scalapack
     TYPE(Matrix),intent(in) :: a 
     real(realk), intent(in) :: alpha
     real(realk)  :: afull(n1,n2,n3)
+    !
     INTEGER      :: DESC_AF(9), DESC_A(9), I,nsize
     INTEGER      :: J,n,m,mp1,OFFSET
+    real(realk)  :: beta
     real(realk),pointer :: Afulltmp(:)
 #ifdef VAR_SCALAPACK
     nsize = a%nrow*a%ncol
@@ -900,9 +913,13 @@ module matrix_operations_scalapack
     CALL PDM_DSCINIT(DESC_A, A)
     ! Master Part: Collects full matrix AFull (on master) from SCALAPACK distributed matrix A
     call mem_alloc(Afulltmp,n1*n2)
+    
     CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
          &AFulltmp,1,1,DESC_AF,SLGrid%ictxt)    
-
+!    call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
+!    beta = 0.0E0_realk
+!    Call PDGEADD('N',A%nrow,A%ncol,alpha,A%p,1,1,&
+!         & DESC_A,beta,AFulltmp,1,1,DESC_AF)
     N = a%nrow    !change diff
     M = MOD(N,7)  !change diff
     IF (M.NE.0) THEN
@@ -2438,7 +2455,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
 
      CALL PDM_SYNC(Job_max,A)
 
-     val=-huge(0.0_realk)
+     val=-huge(0.0)
 
      !max localy
      DO j=1,A%localncol
@@ -2462,7 +2479,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
      call MPI_GATHER(pos_mpi,two,MPI_INTEGER,poss,two,MPI_INTEGER,zero,SLGrid%comm,ierr)
 
      !find max element
-     val=-huge(0.0_realk)
+     val=-huge(0.0)
      do i=1,SLGrid%nprocs
        if (vals(i) > val) then
           val = vals(i)
@@ -2495,12 +2512,12 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
 
      CALL PDM_SYNC(Job_min,A)
 
-     val=huge(0.0_realk)
+     val=huge(0.0)
 
      !max localy
      DO j=1,A%localncol
         DO i=1,A%localnrow
-           if (A%p(i,j) < val) then
+           if (A%p(i,j) .LT. val) then
               val = A%p(i,j)
               pos_mpi(1)=i; pos_mpi(2)=j
            endif
@@ -2518,7 +2535,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
      call MPI_GATHER(val,one,MPI_DOUBLE_PRECISION,vals,one,MPI_DOUBLE_PRECISION,zero,SLGrid%comm,ierr)
      call MPI_GATHER(pos_mpi,two,MPI_INTEGER,poss,two,MPI_INTEGER,zero,SLGrid%comm,ierr)
      !find max element
-     val=huge(0.0_realk)
+     val=huge(0.0)
      do i=1,SLGrid%nprocs
        if (vals(i) < val) then
           val = vals(i)
@@ -2571,6 +2588,22 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
      CALL DGSUM2D(SLGrid%ictxt, 'A', 'I', A%nrow, 1, diag_a, A%nrow, 0,0)
 #endif
    end subroutine mat_scalapack_extract_diagonal
+
+  !> \brief See mat_add_to_diagonal in mat-operations.f90
+  subroutine mat_scalapack_add_to_diagonal(diag_a,A)
+     implicit none
+     type(Matrix), intent(inout)   :: A
+     real(realk), intent(in) :: diag_a(A%nrow)
+     INTEGER :: DESC_A(9)
+     !
+#ifdef VAR_SCALAPACK
+     CALL PDM_SYNC(Job_add_to_diag,A)
+     CALL PDM_DSCINIT(DESC_A, A)
+     call ls_mpibcast(diag_a,A%nrow,infpar%master,scalapack_comm)
+     CALL PDLADIAG(A%nrow,A%p,1,1,DESC_A, PLUGIN_ADD2, diag_a)
+#endif
+   end subroutine mat_scalapack_add_to_diagonal
+
 
   !> \brief See mat_add_identity in mat-operations.f90
   !> A = alpha*I + beta*B
@@ -3405,6 +3438,10 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       ! SCALAPACK distributed matrix A
       CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
            &AF,1,1,DESC_AF,SLGrid%ictxt)
+!      call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
+!      beta = 0.0E0_realk
+!      Call PDGEADD('N',A%nrow,A%ncol,alpha,A%p,1,1,&
+!           & DESC_A,beta,AF,1,1,DESC_AF)
    CASE(Job_to_full)
       CALL PDM_DSCINIT(DESC_AF,A,A%nrow,A%ncol)
       CALL PDM_DSCINIT(DESC_A,A)
@@ -3554,7 +3591,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
    CASE(Job_max)
    ! using AF for val and tmp(1:2) for pos to reuse variables
    ! tmp(3) for comm and tmp(4) for ierr 
-     AF=-huge(0.0_realk)
+     AF=-huge(0.0)
 
      !max localy
      DO j=1,A%localncol
@@ -3577,7 +3614,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
    CASE(Job_min)
    ! using AF for val and tmp(1:2) for pos to reuse variables
    ! tmp(3) for comm and tmp(4) for ierr 
-     AF=huge(0.0_realk)
+     AF=huge(0.0)
 
      !min localy
      DO j=1,A%localncol
@@ -3622,6 +3659,12 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       diag = 0.0E0_realk
       CALL PDLADIAG(A%nrow,A%p,1,1,DESC_A,PLUGIN_EXTRACT,diag)
       CALL DGSUM2D( SLGrid%ictxt,'A','I',A%nrow,1,diag,A%ncol,0,0)
+      DEALLOCATE(diag)
+   CASE(Job_add_to_diag)
+      CALL PDM_DSCINIT(DESC_A, A)
+      ALLOCATE(diag(A%nrow))
+      call ls_mpibcast(diag,A%nrow,infpar%master,scalapack_comm)
+      CALL PDLADIAG(A%nrow,A%p,1,1,DESC_A, PLUGIN_ADD2, diag)
       DEALLOCATE(diag)
    CASE(Job_add_identity)
       CALL PDM_DSCINIT(DESC_A,A)

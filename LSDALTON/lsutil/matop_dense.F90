@@ -29,6 +29,7 @@ public :: mat_dense_TrAB
 public :: mat_dense_mul
 public :: mat_dense_dmul
 public :: mat_dense_extract_diagonal
+public :: mat_dense_add_to_diagonal
 public :: mat_dense_add
 public :: mat_dense_daxpy
 public :: mat_dense_dotproduct
@@ -410,6 +411,19 @@ private
       call dcopy(n,A%elms,n+1,diag,1)
 
   end subroutine mat_dense_extract_diagonal
+
+!> \brief Extract diagonal
+  subroutine mat_dense_add_to_diagonal(diag,A)
+    implicit none
+    real(realk), intent(in) :: diag(:)
+    type(Matrix), intent(inout) :: A
+    !
+    integer :: i,n
+    n = a%nrow
+    do i = 1,n
+       a%elms(i+(i-1)*n) = a%elms(i+(i-1)*n) + diag(i)
+    enddo
+  end subroutine mat_dense_add_to_diagonal
 
 !> \brief See mat_add in mat-operations.f90
   subroutine mat_dense_add(alpha,a,beta,b,c)

@@ -44,7 +44,8 @@ MODULE matrix_operations_aux
         & mat_write_to_disk2, mat_read_from_disk2, mat_VEC_TO_MAT,&
         & MAT_TO_VEC, mat_report_sparsity, mat_inquire_cutoff, mat_dmul,&
         & mat_hmul, mat_hdiv, mat_dger, mat_dhmul, mat_zero_cutoff,&
-        & mat_dE_dmu, mat_column_norm, mat_sum, mat_Condition_Number
+        & mat_dE_dmu, mat_column_norm, mat_sum, mat_Condition_Number,&
+        & mat_plugin_diagonal
    contains
 
 SUBROUTINE Mat_Condition_Number(A,ConditionNumber)
@@ -269,6 +270,46 @@ SUBROUTINE mat_to_full2(a, alpha, afull)
      call lsquit("mat_to_full2 not implemented for this type of matrix",-1)
   end select
 END SUBROUTINE mat_to_full2
+
+!> \brief add 1D array to diagonal of A
+!> \author Thomas Kjaergaard
+!> \date 2015
+!> \param A The type(matrix) input
+!> \param diag vector to hold the diagonal
+subroutine mat_plugin_diagonal(diag,A)
+  implicit none
+  type(Matrix), intent(inout) :: A
+  real(realk), intent(in) :: diag(A%nrow)
+  
+  select case(matrix_type)
+  case(mtype_dense)
+     call mat_dense_zero(A)
+     call mat_dense_add_to_diagonal(diag,A)
+  case(mtype_scalapack)
+     call mat_scalapack_zero(A)
+     call mat_scalapack_add_to_diagonal(diag,A)
+  case default
+     call mat_plugin_diagonal_fallback(diag,A)
+  end select
+  
+contains 
+  subroutine mat_plugin_diagonal_fallback(diag,A)
+    implicit none
+    type(Matrix), intent(inout) :: A
+    real(realk), intent(in) :: diag(A%nrow)
+    integer :: n,I
+    real(realk),pointer :: Afull(:,:)
+    n=A%nrow
+    call mem_alloc(Afull,n,n)
+    Afull = 0.0E0_realk
+    do I=1,n
+       Afull(I,I) = diag(I)
+    enddo
+    call mat_set_from_full(Afull,1.0E0_realk,A,unres3=.true.)
+    call mem_dealloc(Afull)
+  end subroutine mat_plugin_diagonal_fallback
+end subroutine mat_plugin_diagonal
+
    
 !> \brief Traces of alpha- and beta-part of matrix-product AB
 !> \author C. Nygaard
