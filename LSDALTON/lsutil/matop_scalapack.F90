@@ -625,19 +625,23 @@ module matrix_operations_scalapack
      INTEGER      :: DESC_AF(9), DESC_A(9), I,nsize,n1,n2,shift
      INTEGER :: J,IP,IQ,P,Q,ip2,iq2,NBJ,NBI,iproc,preproc,nprow,npcol
 #ifdef VAR_SCALAPACK        
-     integer :: localnrow(0:infpar%nodtot-1)
+     integer :: localnrow(0:infpar%nodtot-1),BS
      integer :: localncol(0:infpar%nodtot-1)
      TYPE(matrix),pointer :: localA(:)
+     real(realk) :: beta
 
      CALL PDM_SYNC(Job_from_full,A)
      ! Set up descriptors                                                      
      CALL PDM_DSCINIT(DESC_AF,A,A%nrow,A%ncol)
      CALL PDM_DSCINIT(DESC_A,A)
      !    DESC_AF(CTXT_) = SLGrid%Masterictxt
-     ! Master Part: Distributes a full matrix AFull (on master) to SCALAPACK distributed matrix A
+     ! Master Part: Distributes a full matrix AFull (on master) to 
+     ! SCALAPACK distributed matrix A
      IF(.NOT.infpar%ScalapackWorkAround)THEN
-        CALL PDGEMR2D(A%nrow,A%ncol,AFull,1,1,DESC_AF,&
-             & A%p,1,1,DESC_A,SLGrid%ictxt)
+        call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
+        beta = 0.0E0_realk
+        BS = BLOCK_SIZE
+        Call PDGEADD('N',A%nrow,A%ncol,alpha,AFull,1,1,DESC_AF,beta,A%p,1,1,DESC_A)
      ELSE
         shift=scalapack_nodtot/SLGrid%nprow
         J=0
@@ -739,8 +743,8 @@ module matrix_operations_scalapack
         do I=0,scalapack_nodtot-1
            deallocate(localA(I)%p)
         enddo
+        if (ALPHA.ne. 1.0E0_realk)call mat_scalapack_scal(alpha,a)
      ENDIF
-     if (ALPHA.ne. 1.0E0_realk)call mat_scalapack_scal(alpha,a)
 #endif
    end subroutine mat_scalapack_set_from_full
 
@@ -753,6 +757,7 @@ module matrix_operations_scalapack
     INTEGER      :: DESC_AF(9), DESC_A(9), I,nsize,n1,n2,shift
     INTEGER :: J,IP,IQ,P,Q,ip2,iq2,NBJ,NBI,iproc,preproc,nprow,npcol
 #ifdef VAR_SCALAPACK
+    real(realk) :: beta
     integer :: localnrow(0:infpar%nodtot-1)
     integer :: localncol(0:infpar%nodtot-1)
     TYPE(matrix),pointer :: localA(:)
@@ -760,9 +765,12 @@ module matrix_operations_scalapack
     CALL PDM_DSCINIT(DESC_AF,A,A%nrow,A%ncol)
     CALL PDM_DSCINIT(DESC_A, A)
     IF(.NOT.infpar%ScalapackWorkAround)THEN
-       ! Master Part: Collects full matrix AFull (on master) from SCALAPACK distributed matrix A
-       CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
-            &AFull,1,1,DESC_AF,SLGrid%ictxt)
+       ! Master Part: Collects full matrix AFull (on master) from 
+       ! SCALAPACK distributed matrix A
+       call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
+       beta = 0.0E0_realk
+       Call PDGEADD('N',A%nrow,A%ncol,alpha,A%p,1,1,&
+            & DESC_A,beta,AFull,1,1,DESC_AF)
     ELSE
        shift=scalapack_nodtot/SLGrid%nprow
        J=0
@@ -3332,13 +3340,13 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
    integer :: fullrow,fullcol,insertrow,insertcol,nsize,fulldim1,fulldim2,ieig
    logical :: Communicationnodes(0:infpar%nodtot-1),debug
    real(realk),pointer :: Afullblock(:,:)   
-   real(realk) :: eival
+   real(realk) :: eival,beta,alpha
    type(lsmatrix) :: Abuffer(0:0)
    integer,pointer :: address_on_grid(:,:)
    integer :: m,n,k
    integer(kind=long) :: nsize1,nsize2
    integer(kind=ls_mpik) :: tmpi(4),ierr,one=1,two=2,zero=0
-   INTEGER :: LLD, INFO
+   INTEGER :: LLD, INFO, BS
    integer, external :: numroc
    EXTERNAL PDLATRA, DDOT
 
@@ -3377,31 +3385,39 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
 !      DESC_AF(1:9)=0
 !      DESC_AF(2)=-1
       CALL PDM_DSCINIT(DESC_A,A)
-      ! Slave Part: Distributes a full matrix AFull (on master) to SCALAPACK distributed matrix A
+      ! Slave Part: Distributes a full matrix AFull (on master) 
+      ! to SCALAPACK distributed matrix A
       IF(.NOT.infpar%ScalapackWorkAround)THEN
-         CALL PDGEMR2D(A%nrow,A%ncol,AF,1,1,DESC_AF,&
-              &A%p,1,1,DESC_A,SLGrid%ictxt)
+         call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
+         beta = 0.0E0_realk
+         BS = BLOCK_SIZE
+         Call PDGEADD('N',A%nrow,A%ncol,alpha,AF,1,1,DESC_AF,beta,A%p,1,1,DESC_A)
       ELSE
          IF(A%localnrow*A%localncol.GT. 0)THEN
-            call ls_mpisendrecv(A%p,A%localnrow,A%localncol,scalapack_comm,infpar%master,scalapack_mynum)
+            call ls_mpisendrecv(A%p,A%localnrow,A%localncol,scalapack_comm,&
+                 & infpar%master,scalapack_mynum)
          ENDIF
       ENDIF
    CASE(Job_to_full3D)
       CALL PDM_DSCINIT(DESC_AF,A,A%nrow,A%ncol)
       CALL PDM_DSCINIT(DESC_A,A)
-      ! Slave Part: Collects full matrix AFull (on master) from SCALAPACK distributed matrix A
+      ! Slave Part: Collects full matrix AFull (on master) from 
+      ! SCALAPACK distributed matrix A
       CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
            &AF,1,1,DESC_AF,SLGrid%ictxt)
    CASE(Job_to_full)
       CALL PDM_DSCINIT(DESC_AF,A,A%nrow,A%ncol)
       CALL PDM_DSCINIT(DESC_A,A)
-      ! Slave Part: Collects full matrix AFull (on master) from SCALAPACK distributed matrix A
+      ! Slave Part: Collects full matrix AFull (on master) from 
+      ! SCALAPACK distributed matrix A
       IF(.NOT.infpar%ScalapackWorkAround)THEN
-         CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
-              &AF,1,1,DESC_AF,SLGrid%ictxt)
+         beta = 0.0E0_realk
+         call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
+         Call PDGEADD('N',A%nrow,A%ncol,alpha,A%p,1,1,DESC_A,beta,AF,1,1,DESC_AF)
       ELSE
          IF(A%localnrow*A%localncol.GT. 0)THEN
-            call ls_mpisendrecv(A%p,A%localnrow,A%localncol,scalapack_comm,scalapack_mynum,infpar%master)
+            call ls_mpisendrecv(A%p,A%localnrow,A%localncol,scalapack_comm,&
+                 & scalapack_mynum,infpar%master)
          ENDIF
       ENDIF
    CASE(Job_scal)
