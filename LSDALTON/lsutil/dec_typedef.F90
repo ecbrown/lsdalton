@@ -86,6 +86,7 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_OCCLSTHCRIMP2  = 25 ! LS-THC-RI-MP2 occupied partitioning scheme
   integer,parameter :: FRAGMODEL_VIRTLSTHCRIMP2 = 26 ! LS-THC-RI-MP2 virtual partitioning scheme
   integer,parameter :: FRAGMODEL_RIMP2f12 = 27  ! RI-MP2F12 energy correction
+  integer,parameter :: FRAGMODEL_RICCSDF12 = 28 ! RI-CCSD(2)F12 energy correction
 
   !> \author Kasper Kristensen
   !> \date June 2010
@@ -347,7 +348,7 @@ module dec_typedef_module
      !> number of mpi buffers in ccsdpt abc loop to prefetch tiles
      integer :: abc_nbuffs
      !> do we want to do gpu computations synchronous?
-     logical :: acc_sync
+     logical :: acc_async
      !> do (T) in single precision
      logical :: pt_single_prec
      !> (T) hack variable - used for omitting CCSD
@@ -371,6 +372,8 @@ module dec_typedef_module
      real(realk) :: F12singlesThr
      !> Maximum subspace dimension in F12 singles solver
      integer :: F12singlesMaxDIIS
+     !> CCSDF12
+     logical :: F12CCSD
      !> Do Natural linear scaling terms seperate from DEC
      logical :: NaturalLinearScalingF12Terms
      !> Do Natural linear scaling term V1 seperate from DEC
@@ -384,6 +387,8 @@ module dec_typedef_module
      !> ******************
      !> Use F12 correction
      logical :: F12DEBUG
+     !> Full Cabs Atomic Extent - include ALL cabs atomic orbitals in F12
+     logical :: FullCabsAtomicExtent
    
      logical :: SOS
 
@@ -408,8 +413,8 @@ module dec_typedef_module
     
      !> RIMP2 settings
      !> ************
-     !> Auxiliary Atomic Extent - for now include ALL atomic orbitals in RI
-     logical :: AuxAtomicExtent
+     !> Full Auxiliary Atomic Extent - include ALL aux atomic orbitals in RI
+     logical :: FullAuxAtomicExtent
      !> Use Natural Auxiliary Functions (NAF)
      logical :: NAF
      !> Natural Auxiliary Functions Threshold
@@ -798,6 +803,10 @@ module dec_typedef_module
      integer, pointer :: bas_start(:) => null()
      !> Index of the last basis function for the angmom
      integer, pointer :: bas_end(:) => null()
+     !> Number of AUX basis functions on atoms
+     integer, pointer :: atom_auxsize(:) => null()
+     !> Index of the first AUX basis function for an atom
+     integer, pointer :: atom_auxstart(:) => null()
      !> Number of CABS basis functions on atoms
      integer, pointer :: atom_cabssize(:) => null()
      !> Index of the first CABS basis function for an atom
@@ -836,6 +845,10 @@ module dec_typedef_module
      !> Which atoms are phantom atoms (only basis functions)
      Logical, pointer :: PhantomAtom(:) => null()
 
+     !> CABS MO coefficients
+     real(realk),pointer :: CMO_cabs(:,:) => null()
+     !> CABS-RI MO coefficients
+     real(realk),pointer :: CMO_RI(:,:) => null()
 
      !> Occ-Occ Fock matrix in MO basis (change)
      real(realk), pointer :: Fij(:,:) => null()
@@ -975,6 +988,8 @@ module dec_typedef_module
      integer :: natoms=0
      !> Number of basis functions
      integer :: nbasis=0
+     !> Number of aux basis functions
+     integer :: nauxbasis=0
      !> Number of CABS basis functions AO (Regular+Cabs only)
      integer :: ncabsAO=0
      !> Number of CABS only basis functions AO
@@ -985,6 +1000,8 @@ module dec_typedef_module
      integer, pointer :: atoms_idx(:) => null()
      !> Corresponding basis function indices
      integer,pointer :: basis_idx(:) => null()
+     !> Corresponding auxbasis function indices
+     integer,pointer :: auxbasis_idx(:) => null()
      !> Corresponding CABS basis function indices
      integer,pointer :: cabsbasis_idx(:) => null()
 
@@ -1353,6 +1370,7 @@ module dec_typedef_module
   !> Job list of fragment calculations, both single and pair
   !> Ideally they are listed in order of size with the largest jobs first.
   !> Also includes MPI performance statistics for each job.
+  !> Remeber to change mpicopy_fragment_joblist when changing this derived type
   type joblist
      ! Number of fragment jobs
      integer :: njobs
@@ -1378,6 +1396,8 @@ module dec_typedef_module
      integer,pointer :: nvirt(:)
      !> Number of basis functions for given fragment
      integer,pointer :: nbasis(:)
+     !> Number of auxiliary basis functions for given fragment
+     integer,pointer :: nauxbasis(:)
 
      ! MPI statistics
 
@@ -1511,6 +1531,19 @@ module dec_typedef_module
      real(realk) :: FOT
   end type fragmentAOS
 
+  type AOspeclistItem
+     !> Number of auxiliary AO orbitals 
+     integer :: nAux
+     !> Identity of auxiliary AO orbitals (size nAux)
+     integer,pointer :: AuxbasisList(:)
+!     !> Number of CABS only AO orbitals 
+!     integer :: nCABSAOonly
+!     !> Number of CABS only AO orbitals 
+!     integer :: nCABSAO
+!     !> Identity of CABS only AO orbitals (size ??)
+!     integer,pointer :: CabsbasisList(:)
+  end type AOspeclistItem
+
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&
      & MODEL_SOSEX,MODEL_LSTHCRIMP2,MODEL_MP3,&
@@ -1524,6 +1557,7 @@ public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & FRAGMODEL_OCCRIMP2,FRAGMODEL_VIRTRIMP2,FRAGMODEL_OCCSOS,&
      & FRAGMODEL_VIRTSOS,FRAGMODEL_LAGLSTHCRIMP2,FRAGMODEL_OCCLSTHCRIMP2,&
      & FRAGMODEL_VIRTLSTHCRIMP2,FRAGMODEL_RIMP2f12,&
+     & FRAGMODEL_RICCSDf12,&
      & DECsettings,array2,array3,array4,decorbital,&
      & ri,fullmolecule,decfrag,FullMP2grad,mp2dens,mp2grad,&
      & mp2_batch_construction,mypointer,&
@@ -1755,17 +1789,20 @@ CONTAINS
     DECinfo%F12                            = .false.
     DECinfo%F12fragopt                     = .false.
     DECinfo%F12debug                       = .false.
+    DECinfo%FullCabsAtomicExtent           = .false.
     DECinfo%F12Ccoupling                   = .false.
     DECinfo%F12singles                     = .true.
     DECinfo%F12singlesMaxIter              = 200
     DECinfo%F12singlesThr                  = 1.0e-7
     DECinfo%F12singlesMaxDIIS              = 3
+    DECinfo%F12CCSD                        =.false.
+
     DECinfo%NaturalLinearScalingF12Terms   = .false.
     DECinfo%NaturalLinearScalingF12TermsV1 = .false.
     DECinfo%NaturalLinearScalingF12TermsB1 = .false.
     DECinfo%NaturalLinearScalingF12TermsX1 = .false.
 
-
+   
     DECinfo%SOS                      = .false.
     DECinfo%PureHydrogenDebug        = .false.
     DECinfo%StressTest               = .false.
@@ -1773,7 +1810,7 @@ CONTAINS
     DECinfo%MPMP2                    = .false.
 
     !  RIMP2 settings defauls
-    DECinfo%AuxAtomicExtent          = .false.
+    DECinfo%FullAuxAtomicExtent      = .false.
     DECinfo%NAF                      = .false.
     DECinfo%NAFthreshold             = 1e-6_realk !modified according to FOT
     DECinfo%RIMPSubGroupSize         = 0
@@ -1802,7 +1839,7 @@ CONTAINS
     DECinfo%abc_tile_size     = 1000000
     DECinfo%ijk_nbuffs        = 1000000
     DECinfo%abc_nbuffs        = 1000000
-    DECinfo%acc_sync          = .false.
+    DECinfo%acc_async          = .false.
     DECinfo%pt_single_prec    = .false.
     DECinfo%pt_hack           = .false.
     DECinfo%pt_hack2          = .false.

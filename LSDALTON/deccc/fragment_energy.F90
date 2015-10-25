@@ -287,7 +287,7 @@ contains
           call RIMP2_integrals_and_amplitudes(MyFragment,VOVOocc,t2occ,VOVOvirt,t2virt)
        endif
 
-       ! MP2-F12 Code
+       ! RIMP2-F12 Code
        RIMP2F12: if(DECinfo%F12) then
           if(pair) then
              IF(DECinfo%F12Ccoupling.AND.(MyFragment%isopt.or.DECinfo%F12fragopt))THEN
@@ -3324,6 +3324,11 @@ end subroutine AddF12CcouplingCorrection
            & AtomicFragment%noccAOS
         write(DECinfo%output,'(1X,a,i4)')     'FOP Done: Number of basis functions        :', &
            & AtomicFragment%nbasis
+        IF(AtomicFragment%nauxbasis.GT.0)THEN
+           write(DECinfo%output,'(1X,a,i4)')     'FOP Done: Number of aux basis functions    :', &
+                & AtomicFragment%nauxbasis
+        ENDIF
+
         if(.not. DECinfo%onlyvirtpart) then
            write(DECinfo%output,'(1X,a,f16.10)') 'FOP Done: Occupied Fragment energy         :',&
               & get_occ_energy_fragopt(AtomicFragment%energies,AtomicFragment%ccmodel)
@@ -3848,6 +3853,11 @@ end subroutine AddF12CcouplingCorrection
           & Frag%noccAOS
        write(DECinfo%output,'(1X,a,i4)')    'FOP Loop: Number of basis functions        :', &
           & Frag%nbasis
+       IF(Frag%nauxbasis.GT.0)THEN
+          write(DECinfo%output,'(1X,a,i4)')    'FOP Loop: Number of aux basis functions    :', &
+               & Frag%nauxbasis
+       ENDIF
+
        if(.not. DECinfo%OnlyVirtPart) then
           write(DECinfo%output,'(1X,a,f16.10)') 'FOP Loop: Occupied Fragment energy         :',&
              & get_occ_energy_fragopt(frag%energies,ccmodel)
@@ -3901,7 +3911,11 @@ end subroutine AddF12CcouplingCorrection
     select case(ccmodel)
     case(MODEL_MP2)
        ! MP2
-       Eocc = energies(FRAGMODEL_OCCMP2)
+       if(DECinfo%F12) then
+          Eocc = energies(FRAGMODEL_OCCMP2) + energies(FRAGMODEL_MP2f12) 
+       else
+          Eocc = energies(FRAGMODEL_OCCMP2)
+       endif
     case(MODEL_CC2)
        ! CC2
        Eocc = energies(FRAGMODEL_OCCCC2)
@@ -3919,7 +3933,11 @@ end subroutine AddF12CcouplingCorrection
        Eocc = energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_OCCpT)
     case(MODEL_RIMP2)
        ! RI-MP2
-       Eocc = energies(FRAGMODEL_OCCRIMP2)
+       if(DECinfo%F12) then
+          Eocc = energies(FRAGMODEL_OCCRIMP2) + energies(FRAGMODEL_RIMP2f12) 
+       else
+          Eocc = energies(FRAGMODEL_OCCRIMP2)
+       endif
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
        Eocc = energies(FRAGMODEL_OCCLSTHCRIMP2)

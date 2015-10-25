@@ -81,7 +81,8 @@ END INTERFACE
         & di_GET_GAOL_lsdalton, &
         & di_SCF_EnergyCont, &
         & di_get_dipole, &
-        & fockenergy_F
+        & fockenergy_F,&
+        & di_GET_xc_quadrsp
    
    PRIVATE
 
@@ -2413,6 +2414,8 @@ CONTAINS
                       & setting,nbast,Bmat_AO(ibmat),Dmat_AO,Gx3(ibmat),1) 
                 call mat_daxpy(1E0_realk,Gx3(ibmat),K(ibmat))
                                 
+                setting%scheme%dft%testNelectrons = testNelectrons
+
                 IF (setting%do_dft) &
       &           call II_DFTsetFunc(setting%scheme%dft%DFTfuncObject(dftfunc_Default),hfweight,lupri)
             ENDDO
@@ -2451,16 +2454,201 @@ CONTAINS
           END SUBROUTINE di_GET_GbDsArray_ADMM_setting
             
       END SUBROUTINE di_GET_GbDsArray_ADMM
+
+    !*********************************************************
+    ! Determine the T matrix for the 2-e contribution to sigma
+    ! vector in RSP using the ADMM exchange approximation
+    ! T(B,C) = w Tx(B,C) - w Tx(b,c) + Txc(B,C)
+    ! Where Tx is the admm exchange functional quad rsp matrix
+    ! Thomas Kjaergaard and Simen Reine, October 2015
+    !*********************************************************
+    SUBROUTINE di_GET_xc_quadrsp(lupri,luerr,setting,nbast,Bmat,Cmat,Dmat,T)
+      IMPLICIT NONE
+      !> the logical unit number for the output file
+      INTEGER                   :: LUPRI
+      !> the logical unit number for the error file
+      INTEGER                   :: LUERR
+      !> info about molecule,basis and dft parameters
+      TYPE(LSSETTING)       :: SETTING
+      !> number of basisfunctions
+      INTEGER               :: nbast
+      !> The b matrix T(b,c)
+      TYPE(MATRIX)          :: Bmat
+      !> The b matrix T(b,c)
+      TYPE(MATRIX)          :: Cmat
+      !> The density matrix
+      TYPE(MATRIX)          :: Dmat
+      !> The xc cont to the quadratic response
+      TYPE(MATRIX)          :: T
+      !
+      type(Matrix)           :: Cmat_AO,Bmat_AO, Dmat_AO
+      type(Matrix)           :: B2_AO,C2_AO !level 2 matrix
+      type(Matrix)           :: D2_AO, TMPT3,Tx2
+      character(len=80)      :: WORD
+      character(21)          :: L2file,L3file
+      real(realk)            :: hfweight,constrain_factor,fac
+      integer                :: i,iBmat,nbast2,AO3
+      integer                :: AORold
+      logical                :: inc_scheme, do_inc
+      logical                :: Dsym, copy_IntegralTransformGC
+      logical                :: GC3,testNelectrons,grid_done
+
+      IF(.NOT.setting%scheme%ADMM_EXCHANGE)THEN
+         call II_get_xc_quadrsp(lupri,luerr,setting,nbast,Bmat,Cmat,Dmat,T)
+      ELSE
+         !Consistency checking
+         IF(matrix_type .EQ. mtype_unres_dense) THEN
+            call lsquit('di_GET_xc_quadrsp ADMM does not support &
+                 & unrestricted matrices',lupri)
+         ENDIF
+         call get_incremental_settings(inc_scheme,do_inc)
+         IF(inc_scheme .OR. do_inc)THEN
+            call lsquit('II_get_Fock_mat incremental scheme not &
+                 & allowed in di_GET_quadrsp_ADMM',lupri)
+         ENDIF
+         ! Get rid of Grand canonical
+         copy_IntegralTransformGC = setting%IntegralTransformGC
+         call mat_init(Dmat_AO,nbast,nbast)
+         call mat_init(Bmat_AO,nbast,nbast)
+         call mat_init(Cmat_AO,nbast,nbast)
+         IF(copy_IntegralTransformGC) THEN
+            setting%IntegralTransformGC = .FALSE.
+            ! we do this manually in order to get incremental correct
+            ! change D to AO basis (currently in GCAO basis)
+            call GCAO2AO_transform_matrixD2(Bmat,Bmat_AO,setting,lupri)
+            call GCAO2AO_transform_matrixD2(Cmat,Cmat_AO,setting,lupri)
+            call GCAO2AO_transform_matrixD2(Dmat,Dmat_AO,setting,lupri)
+         ELSE ! no GC transformation
+            call mat_assign(Bmat_AO,Bmat)
+            call mat_assign(Cmat_AO,Cmat)
+            call mat_assign(Dmat_AO,Dmat)
+         ENDIF
+            
+         ! ADMM approx.
+         ! ---------------------------------------------------------------           
+         ! Number of basis functions in the auxiliary ADMM basis set
+         nbast2=getNbasis(AOadmm,Contractedinttype,setting%MOLECULE(1)%p,6)
+
+         !ADMM/Level 2 basis is GC basis 
+         GC3 = setting%IntegralTransformGC
+         setting%IntegralTransformGC = .FALSE.
+            
+         !Store original AO-index
+         AORold  = AORdefault
+            
+         !!****Calculation of Level 2  T(b,c) 
+         !!     level 2 Density matrix starts here
+         !ADMM (level 2) AO settings 
+
+         constrain_factor = setting%scheme%ADMM_CONSTRAIN_FACTOR
+         AO3 = AORdefault ! assuming optlevel.EQ.3
+
+         !We transform the full Density to a level 2 density D2
+         call mat_init(D2_AO,nbast2,nbast2)
+         call transform_D3_to_D2(Dmat_AO,D2_AO,&
+              & setting,lupri,luerr,nbast2,nbast,&
+              & AOadmm,AO3,setting%scheme%ADMM1,.FALSE.,GC3,constrain_factor)
+         call mat_init(B2_AO,nbast2,nbast2)
+         call transform_D3_to_D2(Bmat_AO,B2_AO,setting,lupri,luerr,nbast2,nbast,&
+              & AOadmm,AO3,setting%scheme%ADMM1,.FALSE.,GC3,constrain_factor)
+         call mat_init(C2_AO,nbast2,nbast2)
+         call transform_D3_to_D2(Cmat_AO,C2_AO,setting,lupri,luerr,nbast2,nbast,&
+              & AOadmm,AO3,setting%scheme%ADMM1,.FALSE.,GC3,constrain_factor)
+            
+         IF (setting%scheme%ADMMP) THEN
+            fac = constrain_factor**(4E0_realk)
+         ELSE
+            fac = 1E0_realk
+         ENDIF
+
+         ! T(B,C)
+         call mat_zero(T)
+
+         ! X3(B,C)- X2(b,C): XC-correction
+         !****Calculation of Level 2 XC 
+         !     from level 2 Density matrix starts here         
+         call II_DFTsetFunc(setting%scheme%dft%DFTfuncObject(dftfunc_ADMML2),hfweight,lupri)
+         !choose the ADMM Level 2 grid
+         setting%scheme%dft%igrid = Grid_ADMML2
+         call set_default_AOs(AOadmm,AODFdefault)
+            
+         !!Only test electrons if the D2 density
+         ! matrix is McWeeny purified
+         testNelectrons = setting%scheme%dft%testNelectrons
+         !setting%scheme%dft%testNelectrons = setting%scheme%ADMM1
+         setting%scheme%dft%testNelectrons = .FALSE. 
+            
+         !Level 2 XC matrix
+         call mat_init(Tx2,nbast2,nbast2)
+         call mat_zero(Tx2)         
+         call II_get_xc_quadrsp(lupri,luerr,setting,nbast2,B2_AO,C2_AO,D2_AO,Tx2) 
+         !Transform level 2 XC matrix to level 3
+         call mat_init(TMPT3,nbast,nbast)
+         call transformed_F2_to_F3(TMPT3,Tx2,setting,lupri,luerr,&
+              & nbast2,nbast,AOadmm,AO3,.FALSE.,GC3,constrain_factor)
+         call mat_free(Tx2)
+         IF (setting%scheme%ADMMP) THEN
+            fac = constrain_factor**(4E0_realk)
+         ELSEIF (setting%scheme%ADMMS) THEN
+            fac = constrain_factor**(2E0_realk/3E0_realk)
+         ELSE
+            fac = 1E0_realk
+         ENDIF         
+         call mat_daxpy(-fac,TMPT3,T)
+         setting%scheme%dft%testNelectrons = testNelectrons
+            
+         !Re-set to level 3 grid
+         setting%scheme%dft%igrid = Grid_Default
+            
+         !!Only test electrons if the D2 density
+         ! matrix is McWeeny purified
+         testNelectrons = setting%scheme%dft%testNelectrons
+         !setting%scheme%dft%testNelectrons = setting%scheme%ADMM1
+         setting%scheme%dft%testNelectrons = .FALSE. 
+            
+         !Level 3 XC matrix using the ADMM functional 
+         call mat_zero(TMPT3)
+         call set_default_AOs(AO3,AODFdefault)         
+         call II_get_xc_quadrsp(lupri,luerr,setting,nbast,Bmat_AO,Cmat_AO,Dmat_AO,TMPT3) 
+         call mat_daxpy(1E0_realk,TMPT3,T)
+
+         setting%scheme%dft%testNelectrons = testNelectrons
+            
+         IF (setting%do_dft)THEN
+            !Level 3 XC matrix using the XC functional 
+            call mat_zero(TMPT3)
+            print*,'II_get_xc_quadrsp T3 using:',setting%scheme%dft%DFTfuncObject(dftfunc_Default)
+            call II_DFTsetFunc(setting%scheme%dft%DFTfuncObject(dftfunc_Default),hfweight,lupri)
+            call II_get_xc_quadrsp(lupri,luerr,setting,nbast,Bmat_AO,Cmat_AO,Dmat_AO,TMPT3)
+            call mat_daxpy(1E0_realk,TMPT3,T)
+         ENDIF
+
+         ! Transform back to GCAO basis 
+         IF(copy_IntegralTransformGC) THEN
+            ! Reset to the original value of IntegralTransformGC
+            setting%IntegralTransformGC = copy_IntegralTransformGC 
+            call AO2GCAO_transform_matrixF(T,setting,lupri)
+         ENDIF
+            
+         ! FREE MEMORY
+         call mat_free(Bmat_AO)
+         call mat_free(B2_AO)
+         call mat_free(Cmat_AO)
+         call mat_free(C2_AO)
+         call mat_free(TMPT3)
+         call mat_free(Dmat_AO)
+         call mat_free(D2_AO)
+      ENDIF
+    END SUBROUTINE di_GET_xc_quadrsp
           
-          
-      subroutine di_lowdin(S,S_sqrt,S_minus_sqrt,n,lupri)
-        implicit none
-        real(realk), target :: S(n*n), S_sqrt(n*n), S_minus_sqrt(n*n)
-        type(Matrix)        :: tS, tS_sqrt, tS_minus_sqrt
-        integer             :: n, lupri
-        
-        call lowdin_diag(n,S,S_sqrt, S_minus_sqrt, lupri)
-      end subroutine di_lowdin
+    subroutine di_lowdin(S,S_sqrt,S_minus_sqrt,n,lupri)
+      implicit none
+      real(realk), target :: S(n*n), S_sqrt(n*n), S_minus_sqrt(n*n)
+      type(Matrix)        :: tS, tS_sqrt, tS_minus_sqrt
+      integer             :: n, lupri
+      
+      call lowdin_diag(n,S,S_sqrt, S_minus_sqrt, lupri)
+    end subroutine di_lowdin
 
 !> \brief Get the three matrices of dipole integrals
 !> \author C. Nygaard

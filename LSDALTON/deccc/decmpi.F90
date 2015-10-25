@@ -786,6 +786,13 @@ contains
        call mem_alloc(MyMolecule%atom_end,MyMolecule%natoms)
        call mem_alloc(MyMolecule%bas_start,MyMolecule%nbasis)
        call mem_alloc(MyMolecule%bas_end,MyMolecule%nbasis)
+       IF(MyMolecule%nauxbasis.GT.0)THEN
+          call mem_alloc(MyMolecule%atom_auxsize,MyMolecule%natoms)
+          call mem_alloc(MyMolecule%atom_auxstart,MyMolecule%natoms)
+       ELSE
+          nullify(MyMolecule%atom_auxsize)
+          nullify(MyMolecule%atom_auxstart)
+       ENDIF
        IF(DECINFO%F12)THEN
           call mem_alloc(MyMolecule%atom_cabssize,MyMolecule%natoms)
           call mem_alloc(MyMolecule%atom_cabsstart,MyMolecule%natoms)
@@ -805,7 +812,6 @@ contains
        call mem_alloc(MyMolecule%AtomCenters,3,MyMolecule%natoms)
        call mem_alloc(MyMolecule%PhantomAtom,MyMolecule%natoms)
        IF(DECinfo%F12)THEN          
-          IF(.NOT.DECinfo%full_molecular_cc)THEN
              IF(assohjccAO)THEN
                 call mem_alloc(MyMolecule%hJccAO,MyMolecule%nCabsAO,MyMolecule%nCabsAO)
                 call mem_alloc(MyMolecule%KccAO,MyMolecule%nCabsAO,MyMolecule%nCabsAO)
@@ -813,6 +819,8 @@ contains
                 nullify(MyMolecule%hJccAO)
                 nullify(MyMolecule%KccAO)
              ENDIF
+             call mem_alloc(MyMolecule%CMO_cabs,MyMolecule%ncabsAO,MyMolecule%ncabsMO)
+             call mem_alloc(MyMolecule%CMO_ri,MyMolecule%ncabsAO,MyMolecule%ncabsAO)
              call mem_alloc(MyMolecule%Fij,MyMolecule%nocc,MyMolecule%nocc)
              call mem_alloc(MyMolecule%hJir,MyMolecule%nocc,MyMolecule%nCabsAO)
              call mem_alloc(MyMolecule%Krs,MyMolecule%nCabsAO,MyMolecule%nCabsAO)
@@ -823,7 +831,6 @@ contains
              call mem_alloc(MyMolecule%Frm,MyMolecule%nCabsAO,MyMolecule%nocc)
              !HACK NOT MyMolecule%nCabsMO,MyMolecule%nbasis
              call mem_alloc(MyMolecule%Fcp,MyMolecule%nCabsAO,MyMolecule%nbasis)
-          ENDIF
        ENDIF
        call mem_alloc(MyMolecule%SubSystemIndex,MyMolecule%nAtoms)
        call mem_alloc(MyMolecule%DistanceTable,MyMolecule%nfrags,MyMolecule%nfrags)
@@ -842,6 +849,10 @@ contains
     call ls_mpibcast(MyMolecule%atom_end,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%bas_start,MyMolecule%nbasis,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%bas_end,MyMolecule%nbasis,master,MPI_COMM_LSDALTON)
+    IF(MyMolecule%nauxbasis.GT.0)THEN
+       call ls_mpibcast(MyMolecule%atom_auxsize,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
+       call ls_mpibcast(MyMolecule%atom_auxstart,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
+    ENDIF
     IF(DECINFO%F12)THEN
        call ls_mpibcast(MyMolecule%atom_cabssize,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
        call ls_mpibcast(MyMolecule%atom_cabsstart,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
@@ -899,11 +910,14 @@ contains
     call ls_mpibcast(MyMolecule%AtomCenters,3,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%PhantomAtom,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
     IF(DECinfo%F12)THEN
-       IF(.NOT.DECinfo%full_molecular_cc)THEN
           IF(assohjccAO)THEN
              call ls_mpibcast(MyMolecule%hJccAO,MyMolecule%nCabsAO,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
              call ls_mpibcast(MyMolecule%KccAO,MyMolecule%nCabsAO,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
           ENDIF
+          call ls_mpibcast(MyMolecule%CMO_cabs,MyMolecule%ncabsAO,MyMolecule%ncabsMO,&
+               & master,MPI_COMM_LSDALTON)
+          call ls_mpibcast(MyMolecule%CMO_ri,MyMolecule%ncabsAO,MyMolecule%ncabsAO,&
+               & master,MPI_COMM_LSDALTON)
           call ls_mpibcast(MyMolecule%Fij,MyMolecule%nocc,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
           call ls_mpibcast(MyMolecule%hJir,MyMolecule%nocc,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
           call ls_mpibcast(MyMolecule%Krs,MyMolecule%nCabsAO,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
@@ -914,7 +928,6 @@ contains
           call ls_mpibcast(MyMolecule%Frm,MyMolecule%nCabsAO,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
           !HACK NOT MyMolecule%nCabsMO,MyMolecule%nbasis
           call ls_mpibcast(MyMolecule%Fcp,MyMolecule%nCabsAO,MyMolecule%nbasis,master,MPI_COMM_LSDALTON)
-       ENDIF
     ENDIF
     call ls_mpibcast(MyMolecule%SubSystemIndex,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%DistanceTable,MyMolecule%nfrags,MyMolecule%nfrags,master,MPI_COMM_LSDALTON)
@@ -973,6 +986,7 @@ contains
     CALL ls_mpi_buffer(MyFragment%nvirtFA,master)
     CALL ls_mpi_buffer(MyFragment%natoms,master)
     CALL ls_mpi_buffer(MyFragment%nbasis,master)
+    CALL ls_mpi_buffer(MyFragment%nauxbasis,master)
     CALL ls_mpi_buffer(MyFragment%nCabsAO,master)
     CALL ls_mpi_buffer(MyFragment%nCabsAOOnly,master)
     CALL ls_mpi_buffer(MyFragment%nCabsMO,master)
@@ -1052,6 +1066,10 @@ contains
        call mem_alloc(MyFragment%atoms_idx,MyFragment%natoms)
        nullify(MyFragment%basis_idx)
        call mem_alloc(MyFragment%basis_idx,MyFragment%nbasis)
+       nullify(MyFragment%auxbasis_idx)
+       IF(MyFragment%nauxbasis.GT.0)THEN
+          call mem_alloc(MyFragment%auxbasis_idx,MyFragment%nauxbasis)
+       ENDIF
        nullify(MyFragment%cabsbasis_idx)
        IF(decinfo%F12)THEN
           call mem_alloc(MyFragment%cabsbasis_idx,MyFragment%nCabsAOOnly)
@@ -1072,6 +1090,9 @@ contains
     call ls_mpi_buffer(MyFragment%EOSatoms,MyFragment%nEOSatoms,master)
     call ls_mpi_buffer(MyFragment%atoms_idx,MyFragment%natoms,master)
     call ls_mpi_buffer(MyFragment%basis_idx,MyFragment%nbasis,master)
+    IF(MyFragment%nauxbasis.GT.0)THEN
+       call ls_mpi_buffer(MyFragment%auxbasis_idx,MyFragment%nauxbasis,master)
+    ENDIF   
     IF(decinfo%F12)THEN
        call ls_mpi_buffer(MyFragment%cabsbasis_idx,MyFragment%nCabsAOOnly,master)
     ENDIF
@@ -1913,6 +1934,7 @@ contains
        call mem_alloc(jobs%nocc,jobs%njobs)
        call mem_alloc(jobs%nvirt,jobs%njobs)
        call mem_alloc(jobs%nbasis,jobs%njobs)
+       call mem_alloc(jobs%nauxbasis,jobs%njobs)
        call mem_alloc(jobs%ntasks,jobs%njobs)
        call mem_alloc(jobs%flops,jobs%njobs)
        call mem_alloc(jobs%gpu_flops,jobs%njobs)
@@ -1934,6 +1956,7 @@ contains
     call ls_mpi_buffer(jobs%nocc,jobs%njobs,master)
     call ls_mpi_buffer(jobs%nvirt,jobs%njobs,master)
     call ls_mpi_buffer(jobs%nbasis,jobs%njobs,master)
+    call ls_mpi_buffer(jobs%nauxbasis,jobs%njobs,master)
     call ls_mpi_buffer(jobs%ntasks,jobs%njobs,master)
     call ls_mpi_buffer(jobs%flops,jobs%njobs,master)
     call ls_mpi_buffer(jobs%gpu_flops,jobs%njobs,master)
@@ -2178,6 +2201,7 @@ contains
     write(DECinfo%output,*) '#occ   : Number of occupied AOS orbitals in fragment'
     write(DECinfo%output,*) '#vir   : Number of virtual AOS orbitals in fragment'
     write(DECinfo%output,*) '#bas   : Number of basis functions in fragment'
+    write(DECinfo%output,*) '#aux   : Number of aux basis functions in fragment'
     write(DECinfo%output,*) 'GrpSiz : Number of slaves used for fragment incl. local master (Groupe Size)'
     write(DECinfo%output,*) '#tasks : Number of integral tasks for fragment (nalpha*ngamma)'
     write(DECinfo%output,*) 'GFLOPS : Accumulated GFLOPS for fragment (local master AND local slaves)'
@@ -2195,8 +2219,8 @@ contains
     write(DECinfo%output,*) '      Similarly, GFLOPS is set to -1 if you have not linked to the PAPI library'
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,'(4X,a,X,a,X,a,X,a,X,a,X,a,3X,a,4X,a,4X,a,6X,a,4X,a,2X,a)') 'Job', '#occ', &
-         & '#vir', '#bas', 'GrpSiz', '#tasks', 'GFLOPS', 'GGFLOPS', 'Time(s)', 'CommT', 'Load1', 'Load2'
+    write(DECinfo%output,'(4X,a,X,a,X,a,X,a,X,a,X,a,X,a,3X,a,4X,a,4X,a,6X,a,4X,a,2X,a)') 'Job', '#occ', &
+         & '#vir', '#bas', '#aux', 'GrpSiz', '#tasks', 'GFLOPS', 'GGFLOPS', 'Time(s)', 'CommT', 'Load1', 'Load2'
 
     avflop         = 0.0E0_realk
     totflops       = 0.0E0_realk
@@ -2237,8 +2261,8 @@ contains
            Fragoptjobs = .false.
        endif
 
-          write(DECinfo%output,'(i7,3i5,2i7,4g11.3,2F7.3,2X,a)')  & 
-               &i, jobs%nocc(i), jobs%nvirt(i), jobs%nbasis(i),&
+          write(DECinfo%output,'(i7,4i5,2i7,4g11.3,2F7.3,2X,a)')  & 
+               &i, jobs%nocc(i), jobs%nvirt(i), jobs%nbasis(i),jobs%nauxbasis(i),&
                & jobs%nslaves(i), jobs%ntasks(i), Gflops, gpuGflops, jobs%LMtime(i), &
                & jobs%comm_gl_master_time(i), &
                &(jobs%workt(i)+jobs%commt(i))/(jobs%LMtime(i)*jobs%nslaves(i)), &
@@ -2561,7 +2585,7 @@ contains
     call ls_mpi_buffer(DECitem%abc_tile_size,Master)
     call ls_mpi_buffer(DECitem%ijk_nbuffs,Master)
     call ls_mpi_buffer(DECitem%abc_nbuffs,Master)
-    call ls_mpi_buffer(DECitem%acc_sync,Master)
+    call ls_mpi_buffer(DECitem%acc_async,Master)
     call ls_mpi_buffer(DECitem%pt_single_prec,Master)
     call ls_mpi_buffer(DECitem%pt_hack,Master)
     call ls_mpi_buffer(DECitem%pt_hack2,Master)
@@ -2605,6 +2629,7 @@ contains
     call ls_mpi_buffer(DECitem%F12,Master)
     call ls_mpi_buffer(DECitem%F12fragopt,Master)
     call ls_mpi_buffer(DECitem%F12DEBUG,Master)
+    call ls_mpi_buffer(DECitem%FullcabsAtomicExtent,Master)
     call ls_mpi_buffer(DECitem%F12Ccoupling,Master)
     call ls_mpi_buffer(DECitem%F12singles,Master)
     call ls_mpi_buffer(DECitem%F12singlesMaxIter,Master)
@@ -2614,13 +2639,14 @@ contains
     call ls_mpi_buffer(DECitem%NaturalLinearScalingF12TermsB1,Master)
     call ls_mpi_buffer(DECitem%NaturalLinearScalingF12TermsV1,Master)
     call ls_mpi_buffer(DECitem%NaturalLinearScalingF12TermsX1,Master)
+    call ls_mpi_buffer(DECitem%F12CCSD,Master)
 
     call ls_mpi_buffer(DECitem%PureHydrogenDebug,Master)
     call ls_mpi_buffer(DECitem%StressTest,Master)
     call ls_mpi_buffer(DECitem%AtomicExtent,Master)
     call ls_mpi_buffer(DECitem%MPMP2,Master)
     !RIMP2 settings
-    call ls_mpi_buffer(DECitem%AuxAtomicExtent,Master)
+    call ls_mpi_buffer(DECitem%FullAuxAtomicExtent,Master)
     call ls_mpi_buffer(DECitem%NAF,Master)
     call ls_mpi_buffer(DECitem%NAFthreshold,Master)
     call ls_mpi_buffer(DECitem%RIMPSubGroupSize,Master)
