@@ -643,14 +643,14 @@ module cc_tools_module
 
       call time_start_phase(PHASE_WORK)
 
-      if (DECinfo%acc_sync) then
-         acc_h  = lsacc_sync
-         transp = lsacc_sync
-      else
+      if (DECinfo%acc_async) then
          do curr_id = 1,nids
             acc_h(curr_id) = int(curr_id-1,kind=lsacc_handlek)
          enddo
          transp = nids
+      else
+         acc_h  = lsacc_sync
+         transp = lsacc_sync
       endif
 
 #ifdef VAR_CUBLAS

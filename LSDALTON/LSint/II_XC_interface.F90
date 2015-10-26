@@ -1157,11 +1157,9 @@ real(realk) :: Factor
 
 IF(matrix_type .EQ. mtype_unres_dense)THEN
    UNRES=.TRUE.
-   print*,'ndmat2',ndmat2
    IF(ndmat2.NE.4)call lsquit('Error II_XC_TransformDmatToAOFull_bc unres',-1)
 ELSE
    UNRES=.FALSE.
-   print*,'ndmat2',ndmat2
    IF(ndmat2.NE.2)call lsquit('Error II_XC_TransformDmatToAOFull_bc',-1)
 ENDIF
 

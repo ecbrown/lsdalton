@@ -237,22 +237,22 @@ contains
 
 #ifdef VAR_OPENACC
 
-    if (DECinfo%acc_sync) then
-       async_id = acc_async_sync
-    else
+    if (DECinfo%acc_async) then
        do m = 1,num_ids
           async_id(m) = int(m,kind=acc_handle_kind)
        enddo
+    else
+       async_id = acc_async_sync
     endif
 
 #else
 
-    if (DECinfo%acc_sync) then
-       async_id = 0
-    else
+    if (DECinfo%acc_async) then
        do m = 1,num_ids
           async_id(m) = -m
        enddo
+    else
+       async_id = 0
     endif
 
 #endif
@@ -1180,22 +1180,22 @@ contains
 
 #ifdef VAR_OPENACC
 
-    if (DECinfo%acc_sync) then
-       async_id = acc_async_sync
-    else
+    if (DECinfo%acc_async) then
        do m = 1,num_ids
           async_id(m) = int(m,kind=acc_handle_kind)
        enddo
+    else
+       async_id = acc_async_sync
     endif
 
 #else
 
-    if (DECinfo%acc_sync) then
-       async_id = 0
-    else
+    if (DECinfo%acc_async) then
        do m = 1,num_ids
           async_id(m) = -m
        enddo
+    else
+       async_id = 0
     endif
 
 #endif
@@ -1713,22 +1713,22 @@ contains
 
 #ifdef VAR_OPENACC
 
-    if (DECinfo%acc_sync) then
-       async_id = acc_async_sync
-    else
+    if (DECinfo%acc_async) then
        do m = 1,num_ids
           async_id(m) = int(m,kind=acc_handle_kind)
        enddo
+    else
+       async_id = acc_async_sync
     endif
 
 #else
 
-    if (DECinfo%acc_sync) then
-       async_id = 0
-    else
+    if (DECinfo%acc_async) then
        do m = 1,num_ids
           async_id(m) = -m
        enddo
+    else
+       async_id = 0
     endif
 
 #endif
@@ -2617,22 +2617,22 @@ contains
 
 #ifdef VAR_OPENACC
 
-    if (DECinfo%acc_sync) then
-       async_id = acc_async_sync
-    else
+    if (DECinfo%acc_async) then
        do m = 1,num_ids
           async_id(m) = int(m,kind=acc_handle_kind)
        enddo
+    else
+       async_id = acc_async_sync
     endif
 
 #else
 
-    if (DECinfo%acc_sync) then
-       async_id = 0
-    else
+    if (DECinfo%acc_async) then
        do m = 1,num_ids
           async_id(m) = -m
        enddo
+    else
+       async_id = 0
     endif
 
 #endif

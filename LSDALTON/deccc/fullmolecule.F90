@@ -178,10 +178,8 @@ contains
     call getPhantomAtoms(mylsitem,molecule%PhantomAtom,molecule%nAtoms)
 
     if(DECinfo%F12) then ! overwrite local orbitals and use CABS orbitals
-       IF( (.not. DECinfo%full_molecular_cc) .or. DECinfo%snoop)THEN
-          !> F12 Fock matrices in MO basis
-          call molecule_mo_f12(molecule,mylsitem,D)
-       ENDIF
+       !> F12 Fock matrices in MO basis
+       call molecule_mo_f12(molecule,mylsitem,D)
     end if
 
     ! Do not store AO Fock matrix if requested
@@ -801,15 +799,15 @@ contains
        call tensor_free(molecule%vvfock)
     end if
 
-    !Deallocate CABS MO!
-!    if(associated(molecule%Ccabs)) then
-!       call mem_dealloc(molecule%Ccabs)
-!    end if
+    !Deallocate CABS MO
+    if(associated(molecule%CMO_cabs)) then
+       call mem_dealloc(molecule%CMO_cabs)
+    end if
 
-    !Deallocate CABS RI MO!
-!    if(associated(molecule%Cri)) then
-!       call mem_dealloc(molecule%Cri)
-!    end if
+    !Deallocate CABS RI MO
+    if(associated(molecule%CMO_ri)) then
+       call mem_dealloc(molecule%CMO_ri)
+    end if
 
     ! Delete F12-Fock and K and hJir info
     if(associated(molecule%hJccAO)) then
@@ -870,6 +868,14 @@ contains
 
     if(associated(molecule%bas_end)) then
        call mem_dealloc(molecule%bas_end)
+    end if
+
+    if(associated(molecule%atom_auxsize)) then
+       call mem_dealloc(molecule%atom_auxsize)
+    end if
+
+    if(associated(molecule%atom_auxstart)) then
+       call mem_dealloc(molecule%atom_auxstart)
     end if
 
     if(associated(molecule%atom_cabssize)) then
@@ -1022,6 +1028,36 @@ contains
        enddo
     enddo
 
+    !Aux Basis 
+    IF(mylsitem%input%BASIS%WBASIS(AuxBasParam))THEN
+       call mem_alloc(molecule%atom_auxsize,natoms)
+       molecule%atom_auxsize=0
+
+       r = mylsitem%input%basis%binfo(AuxBasParam)%labelindex
+       
+       ! loop over atoms
+       do i=1,natoms
+          if(r == 0) then
+             icharge = int(mylsitem%input%molecule%atom(i)%charge)
+             itype = mylsitem%input%basis%binfo(AuxBasParam)%chargeindex(icharge)
+          else
+             itype = mylsitem%input%molecule%atom(i)%idtype(r)
+          end if
+          molecule%atom_auxsize(i) = &
+               & mylsitem%input%basis%binfo(AuxBasParam)%atomtype(itype)%TotNOrb
+       end do
+       
+       ! get first and last index of an atom in ao matrix
+       call mem_alloc(molecule%atom_auxstart,natoms)
+       molecule%atom_auxstart = 0
+       molecule%atom_auxstart(1) = 1
+       basis=1
+       do i=1,natoms-1
+          basis = basis + molecule%atom_auxsize(i)
+          molecule%atom_auxstart(i+1) = basis
+       end do
+    ENDIF
+    
     IF(decinfo%F12)THEN
      call mem_alloc(molecule%atom_cabssize,natoms)
      molecule%atom_cabssize=0
@@ -1152,8 +1188,9 @@ contains
      type(fullmolecule), intent(inout) :: MyMolecule
      type(lsitem), intent(inout) :: MyLsitem
      type(matrix), intent(in) :: D
-     type(matrix) :: CMO_cabs, CMO_std
+     type(matrix) :: CMO_cabs, CMO_std, CMO_ri
      integer :: nbasis,nocc,nvirt,noccfull,ncabsAO,nocvfull
+     logical :: FullMoleculeCalc
 
      nbasis   = MyMolecule%nbasis
      nocc     = MyMolecule%nocc
@@ -1167,8 +1204,8 @@ contains
      !     so Fock(nCabsMO,nbasis) will actually be 
      !     Fock(nCabsAO,nbasis) and be a 
      !     half transfomed matrix
-
-     call determine_CABS_nbast(ncabsAO,MyLsitem%setting,DECinfo%output)
+     FullMoleculeCalc = .TRUE.
+     call determine_CABS_nbast(ncabsAO,MyLsitem,DECinfo%output,FullMoleculeCalc)
 
      nocvfull = nocc + nvirt
 
@@ -1201,10 +1238,16 @@ contains
      ! KK - quick and ugly fix to get number of CABS MOs for full molecule
      call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,MyMolecule%Co%elm2,&
           & MyMolecule%Cv%elm2,CMO_std)
-     call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem%setting,CMO_std,CMO_cabs)
-     call mat_free(CMO_std)
+     call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_cabs,FullMoleculeCalc)
      MyMolecule%nCabsMO = CMO_cabs%ncol
+     call mem_alloc(MyMolecule%CMO_cabs,CMO_cabs%nrow,CMO_cabs%ncol)
+     call mat_to_full(CMO_cabs,1.0E0_realk,MyMolecule%CMO_cabs)
      call mat_free(CMO_cabs)
+     call build_RI_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_ri,Fullmoleculecalc)
+     call mat_free(CMO_std)
+     call mem_alloc(MyMolecule%CMO_ri,CMO_ri%nrow,CMO_ri%ncol)
+     call mat_to_full(CMO_ri,1.0E0_realk,MyMolecule%CMO_ri)
+     call mat_free(CMO_ri)
 
      ! Constructing the F12 MO matrices from F12_routines.F90
      call get_F12_mixed_MO_Matrices_real(MyLsitem,MyMolecule,D,nbasis,ncabsAO,&

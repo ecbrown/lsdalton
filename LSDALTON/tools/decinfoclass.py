@@ -312,7 +312,7 @@ class decinfo_class:
 
         # Get job size (stored in dist, I know its ugly):
         if("DEC FRAGMENT JOB LIST" in filelines[i]):
-           o = 5 # offset
+           o = 6 # offset
            eljobsize = 1
            eljobid1  = 2
            eljobid2  = 3

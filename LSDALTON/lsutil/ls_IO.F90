@@ -435,6 +435,9 @@ DO IAO=1,4
   ELSEIF (AOstring(IAO).EQ.AOdfCABS) THEN
     Filename(iFilename:iFilename) = 'c'
     iFilename = iFilename + 1
+  ELSEIF (AOstring(IAO).EQ.AOdfCABO) THEN
+    Filename(iFilename:iFilename) = 'o'
+    iFilename = iFilename + 1
   ELSEIF (AOstring(IAO).EQ.AOdfJK) THEN
     Filename(iFilename:iFilename+1) = 'jk'
     iFilename = iFilename + 2
