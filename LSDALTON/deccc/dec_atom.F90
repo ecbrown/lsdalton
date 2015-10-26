@@ -3934,7 +3934,7 @@ contains
     if(fragment%ncore>0) then
        call mem_alloc(fragment%ccfock,fragment%ncore,fragment%ncore)
        call adjust_square_matrix2(oofock,fragment%ccfock,fragment%coreidx,&
-            & MyMolecule%ncore,fragment%ncore)
+            & MyMolecule%nocc,fragment%ncore)
     end if
 
     if( MyMolecule%mem_distributed )then
