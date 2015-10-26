@@ -25,6 +25,7 @@ use lsmpi_op
 use tensor_interface_module
 use tensor_basic_module
 use background_buffer_module
+use ccsd_left_trans
 
 ! DEC DEPENDENCIES (within deccc directory)   
 ! *****************************************
@@ -3476,8 +3477,11 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,&
          call tensor_cp_data(m4,ml4)
 
          if(DECinfo%simple_multipler_residual)then
-            call get_ccsd_multipliers_simple(omega1(use_i)%elm2,o2%elm4,m2%elm2&
-               &,ml4%elm4,t1(use_i)%elm2,tl2%elm4,t1fock%elm2,xo%elm2,yo%elm2,xv%elm2,yv%elm2&
+            !call get_ccsd_multipliers_simple(omega1(use_i)%elm2,o2%elm4,m2%elm2&
+            !   &,ml4%elm4,t1(use_i)%elm2,tl2%elm4,t1fock%elm2,xo%elm2,yo%elm2,xv%elm2,yv%elm2&
+            !   &,no,nv,nb,MyLsItem)
+            call get_ccsd_multipliers_parallel(omega1(use_i),o2,m2&
+               &,ml4,t1(use_i),tl2,t1fock,xo,yo,xv,yv&
                &,no,nv,nb,MyLsItem)
          else
             print *,"The multipliers integral direct scheme is not implemented yet! Quitting..."
