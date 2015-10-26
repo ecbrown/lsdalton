@@ -187,6 +187,13 @@ subroutine local_excitation(ls,config,F,D,S,C)
    do i=1,nexci
       call util_scriptPx('N',D,S,xsol(i))
 
+      write(lupri,*) 
+      write(lupri,'(a,i5)') "Print Transition Density Matrix state no.",i
+      write(lupri,'(a)')    "***********************************************"
+      write(lupri,*) 
+      call mat_print(xsol(i),1,ndim,1,ndim,lupri)
+      write(lupri,*)        
+
       ! X_mo = C^T S X_ao S C
       ! --------------------- 
       call mat_init(tempm1,ndim,ndim)
@@ -256,17 +263,20 @@ subroutine local_excitation(ls,config,F,D,S,C)
       ! Get transition density matrix
       ! *****************************
       call mat_init(trans(n),nvir,nocc)
-      do a=1,nvir
-         do i=1,nocc
+      write(filename,'(a,i3.3)') 'T',n
+      open(15,file=filename,form='formatted')
+      do i=1,nocc
+         do a=1,nvir
             p = i
             q = a + nocc
             xvec = xsol(n)%elms(q + (p-1)*ndim)
             yvec = xsol(n)%elms(p + (q-1)*ndim)
             norm = (xvec + yvec)/dabs(xvec + yvec)
             trans(n)%elms(a + (i-1)*nvir) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
+            write(15,'(2I5,F10.5)') p,q,trans(n)%elms(a + (i-1)*nvir)
          end do
       end do
-      !call mat_print(trans(n),1,nvir,1,nocc,lupri)
+      close(15)
       call mat_free(xsol(n))
 
 
