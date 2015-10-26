@@ -5901,9 +5901,9 @@ contains
        write(DECinfo%output,*) 'Number of jobs = ', njobs
        write(DECinfo%output,*)
        if(DECinfo%DECCO) then
-          write(DECinfo%output,*) 'JobIndex         Jobsize         Occ EOS orbitals    #occ   #virt  #basis  #auxbasis'
+          write(DECinfo%output,'(x,a)') 'JobIndex         Jobsize         Occ EOS orbitals    #occ    #virt   #basis  #auxbasis'
        else
-          write(DECinfo%output,*) 'JobIndex         Jobsize         Atom(s) involved    #occ   #virt  #basis  #auxbasis'
+          write(DECinfo%output,'(x,a)') 'JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis'
        end if
         
         
