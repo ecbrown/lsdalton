@@ -125,7 +125,7 @@ subroutine local_excitation(ls,config,F,D,S,C)
    integer :: p,q,norb,nocc,nvir,a
 
    real(realk) :: thres, norm, xvec, yvec
-   type(Matrix) :: Uvir, Vocc, NTO
+   type(Matrix) :: Uocc, Vvir, NTO
    real(realk), pointer :: optwrk(:), sv(:)
    integer :: INFO, lwork, lun
    integer, pointer :: iwork(:)
@@ -255,14 +255,14 @@ subroutine local_excitation(ls,config,F,D,S,C)
    call mem_alloc(trans,nexci)
    call mem_alloc(sv,nocc)
    call mem_alloc(iwork,8*nvir)
-   call mat_init(Uvir,nvir,nvir)
-   call mat_init(Vocc,nocc,nocc)
+   call mat_init(Vvir,nvir,nvir)
+   call mat_init(Uocc,nocc,nocc)
    call mat_init(NTO,ndim,ndim)
    do n=1,nexci
 
       ! Get transition density matrix
       ! *****************************
-      call mat_init(trans(n),nvir,nocc)
+      call mat_init(trans(n),nocc,nvir)
       write(filename,'(a,i3.3)') 'T',n
       open(15,file=filename,form='formatted')
       do i=1,nocc
@@ -272,8 +272,8 @@ subroutine local_excitation(ls,config,F,D,S,C)
             xvec = xsol(n)%elms(q + (p-1)*ndim)
             yvec = xsol(n)%elms(p + (q-1)*ndim)
             norm = (xvec + yvec)/dabs(xvec + yvec)
-            trans(n)%elms(a + (i-1)*nvir) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
-            write(15,'(2I5,F10.5)') p,q,trans(n)%elms(a + (i-1)*nvir)
+            trans(n)%elms(i + (a-1)*nocc) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
+            write(15,'(2I5,F10.5)') p,q,trans(n)%elms(i + (a-1)*nocc)
          end do
       end do
       close(15)
@@ -283,13 +283,13 @@ subroutine local_excitation(ls,config,F,D,S,C)
       ! Get NTOs by SVD of trans
       ! ************************
       call mem_alloc(optwrk,1)
-      call dgesdd('A',nvir,nocc,trans(n)%elms,nvir, &
-         & SV,Uvir%elms,nvir,Vocc%elms,nocc,optwrk,-1,iwork,INFO)
+      call dgesdd('A',nocc,nvir,trans(n)%elms,nocc, &
+         & SV,Uocc%elms,nocc,Vvir%elms,nvir,optwrk,-1,iwork,INFO)
       lwork = optwrk(1)
       call mem_dealloc(optwrk)
       call mem_alloc(optwrk,lwork)
-      call dgesdd('A',nvir,nocc,trans(n)%elms,nvir, &
-         & SV,Uvir%elms,nvir,Vocc%elms,nocc,optwrk,lwork,iwork,INFO)
+      call dgesdd('A',nocc,nvir,trans(n)%elms,nocc, &
+         & SV,Uocc%elms,nocc,Vvir%elms,nvir,optwrk,lwork,iwork,INFO)
       call mem_dealloc(optwrk)
       !print*,'mat_sqnorm(Uvir) =',mat_sqnorm2(Uvir)
       !print*,'mat_sqnorm(Vocc) =',mat_sqnorm2(Vocc)
@@ -305,17 +305,26 @@ subroutine local_excitation(ls,config,F,D,S,C)
       i = 1 + nocc*ndim
       j = ndim*ndim
       call dgemm('n','t',ndim,nocc,nocc,1.0E0_realk,C%elms,ndim, &
-         & Vocc%elms,nocc,0.0E0_realk,NTO%elms,ndim)
-      call dgemm('n','n',ndim,nvir,nvir,1.0E0_realk,C%elms(i:j),ndim, &
-         & Uvir%elms,nvir,0.0E0_realk,NTO%elms(i:j),ndim)
+         & Uocc%elms,nocc,0.0E0_realk,NTO%elms,ndim)
+         call dgemm('n','n',ndim,nvir,nvir,1.0E0_realk,C%elms(i:j),ndim, &
+         & Vvir%elms,nvir,0.0E0_realk,NTO%elms(i:j),ndim)
 
-      write(lupri,'(x,a,i5)') "Singular values for state no.",n
-      do i=1,nocc
-         if (sv(i) > thres) then
-            write(lupri,'(x,E14.6)') sv(i)
-         end if
-      end do
+      write(lupri,*) 
+      write(lupri,'(a44,a16)') 'Principal squared singular values with their relative weight'
+      write(lupri,'(a80)') '(when the latter is > 1%)'
       write(lupri,*)
+      norm = 0.0e0_realk
+      do i=1,nocc
+         norm = norm + (sv(i))**2
+      end do
+      do i = 1, nocc
+         sv(i) = sv(i)
+         if (100*((sv(i))**2)/norm > 1.0e0_realk) then
+            write(lupri,'(i5,f14.5,f14.5,a2)') i, (sv(i))**2, 100*((sv(i))**2)/norm,' %'
+         else
+            exit
+         endif
+      enddo
 
       ! Check orthonormality:
       !call mat_init(tempm1,ndim,ndim)
@@ -340,8 +349,8 @@ subroutine local_excitation(ls,config,F,D,S,C)
    end do
    call mem_dealloc(trans)
    call mem_dealloc(sv)
-   call mat_free(Uvir)
-   call mat_free(Vocc)
+   call mat_free(Vvir)
+   call mat_free(Uocc)
    call mem_dealloc(xsol)
    call util_free_MOstuff()
    call mem_dealloc(iwork)
