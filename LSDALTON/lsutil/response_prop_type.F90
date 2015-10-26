@@ -239,6 +239,7 @@ module response_wrapper_type_module
      !> Do a SVD decomposition of the Residual to improve convergence
      !> by generating several excitation vectors.
      logical :: DoSVD
+
   end type RSPSOLVERinputitem
 
 end module response_wrapper_type_module

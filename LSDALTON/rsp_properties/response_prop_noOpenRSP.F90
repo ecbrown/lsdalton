@@ -47,7 +47,7 @@ module response_noOpenRSP_module
   ! and Stinne Hoest 
   !***********************************************************************
 
-  public lsdalton_response_noOpenRSP, local_excitation
+  public lsdalton_response_noOpenRSP
 
   private
 
@@ -90,7 +90,7 @@ subroutine lsdalton_response_noOpenRSP(ls,config,F,D,S)
      endif
      if(config%response%tasks%doOPA)then
         !one-photon absorption driver (OPA)
-        call excitation_energy_driver(molcfg,F,D,S,config%response%alphainput)
+        call excitation_energy_driver(molcfg,F,D,S,config)
      endif
      if(config%response%RSPSOLVERinput%rsp_mo_precond)then
         call util_free_MOstuff()
@@ -103,407 +103,6 @@ subroutine lsdalton_response_noOpenRSP(ls,config,F,D,S)
   WRITE(config%lupri,*) "*****************************************************"
 
 end subroutine lsdalton_response_noOpenRSP
-
-!> author: Pablo Baudin
-subroutine local_excitation(ls,config,F,D,S,C)
-   implicit none
-   TYPE(lsitem),target     :: ls
-   type(configItem),target :: config
-   !> Unperturbed Fock, Density Overlap an MO Coefficient matrices
-   TYPE(Matrix)            :: F,D,S,C
-   type(rsp_molcfg)        :: molcfg
-
-   ! Local variables
-   type(Matrix)         :: Bgrad(3),DIPLEN(3),GDB(1),Diplen_mo(3)
-   type(Matrix),pointer :: xsol(:), trans(:)
-   type(Matrix)         :: tempm1, tempm2
-   logical              :: lineq_x
-   real(realk),pointer  :: eival(:),ExciMoments(:,:)
-   integer              :: i,j,k,n,ifreq,nfreq,ndim,lupri,luerr,nexci,lueigvec
-   integer              :: ntrial,nrhs,nsol,nomega,nstart
-
-   integer :: p,q,norb,nocc,nvir,a
-
-   real(realk) :: thres, norm, xvec, yvec
-   type(Matrix) :: Uocc, Vvir, NTO
-   real(realk), pointer :: optwrk(:), sv(:)
-   integer :: INFO, lwork, lun
-   integer, pointer :: iwork(:)
-   character(len=30) :: filename
-
-   if(config%response%RSPSOLVERinput%rsp_mo_precond) then
-      call util_save_MOinfo(F,S,config%decomp%nocc) 
-   endif
-     
-   call init_rsp_molcfg(molcfg,S,ls%setting%MOLECULE(1)%p%Natoms, &
-      & config%decomp%lupri,config%decomp%luerr, &
-      & ls%setting,config%decomp,config%response%rspsolverinput)     
-
-   ! 1. Set number of excitation energies
-   ! ''''''''''''''''''''''''''''''''''''
-   ! (Defined by .NEXCIT in input)
-   lupri = molcfg%lupri
-   luerr = molcfg%luerr
-   write(lupri,*) "LOC-EXC ENTER LOCAL EXCITATION"
-   write(lupri,*) "=============================="
-   print *, "LOC-EXC ENTER LOCAL EXCITATION"
-   print *, "=============================="
-
-   nexci = molcfg%decomp%cfg_rsp_nexcit
-
-   ndim = S%nrow
-   nocc =config%decomp%nocc
-   nvir = ndim - nocc
-   lineq_x = .FALSE.
-
-   call mem_alloc(xsol,nexci)
-   do i = 1,nexci
-      call mat_init(xsol(i),ndim,ndim)
-   enddo
-   call mem_alloc(eival,nexci)
-
-   ntrial = 1     !# of trial vectors in a given iteration (number of RHS)
-   nrhs = 1       !# of RHS only relevant for linear equations (lineq_x = TRUE)
-   nsol = nexci   !# of solution (output) vectors
-   nomega = nexci !If lineq_x, number of laser freqs (input)
-   !Otherwise number of excitation energies (output) 
-   nstart = nexci !Number of start vectors. Only relevant for eigenvalue problem
-
-   !ntrial and nstart seem to be obsolete 
-   call rsp_init(ntrial,nrhs,nsol,nomega,nstart)
-   call rsp_solver(molcfg,D,S,F,lineq_x,nexci,GDB,eival,xsol)
-
-   write(lupri,*) "DBG excitation energy = ",eival
-   print *, "DBG excitation energy = ",eival
-
-   ! Transform eigvec (xsol) to local basis:
-   norb=C%ncol
-   print *, norb, ndim
-   thres=1.0E-2_realk
-
-
-   ! Get Excitation vector in MO basis:
-   ! ----------------------------------
-   do i=1,nexci
-      call util_scriptPx('N',D,S,xsol(i))
-
-      write(lupri,*) 
-      write(lupri,'(a,i5)') "Print Transition Density Matrix state no.",i
-      write(lupri,'(a)')    "***********************************************"
-      write(lupri,*) 
-      call mat_print(xsol(i),1,ndim,1,ndim,lupri)
-      write(lupri,*)        
-
-      ! X_mo = C^T S X_ao S C
-      ! --------------------- 
-      call mat_init(tempm1,ndim,ndim)
-      !call util_ao_to_mo(S,xsol(i),tempm1,.false.)
-      call util_ao_to_mo_pab(S,C,xsol(i),tempm1,.false.)
-      call mat_trans(tempm1,xsol(i))
-      call mat_free(tempm1)
-
-      write(lupri,*)
-      write(lupri,'(a,i4)') "Excitation vector (in MO basis) num:",i
-      write(lupri,'(a,E10.2)') "Only elements higher than ",thres
-      write(lupri,*)
-      
-      do p=1,nocc
-         do q=1+nocc,norb
-            if (abs(xsol(i)%elms(p + (q-1)*norb)) > thres) then
-               write(lupri,'(2x,2I5,2F10.6)') p, q, abs(xsol(i)%elms(p + (q-1)*norb)), abs(xsol(i)%elms(q + (p-1)*norb))
-            end if
-         end do
-      end do
-
-   end do
-
-
-   ! Transition moments:
-   ! *******************
-   call mat_init(DIPLEN(1),ndim,ndim)
-   call mat_init(DIPLEN(2),ndim,ndim)
-   call mat_init(DIPLEN(3),ndim,ndim)
-   call II_get_integral(LUPRI,LUERR,molcfg%SETTING,DIPLEN,3,'DIPLEN ')
-
-   ! get DIPLEN in MO: Diplen_mo = C^T [D,DIPLEN]_S C
-   call mat_init(tempm1,ndim,ndim)
-   call mat_mul(D,S,'n','n',1.0E0_realk,0.0E0_realk,tempm1)
-   DO I = 1,3
-      call mat_init(tempm2,ndim,ndim)
-      call mat_mul(DIPLEN(I),tempm1,'N','N',1.0E0_realk,0.0E0_realk,tempm2)
-      call mat_mul(tempm1,DIPLEN(I),'T','N',-1.0E0_realk,1.0E0_realk,tempm2)
-      call mat_free(DIPLEN(I))
-      call mat_init(Diplen_mo(I),ndim,ndim)
-      call util_ao_to_mo_pab(S,C,tempm2,Diplen_mo(I),.true.)
-      call mat_free(tempm2)
-   ENDDO
-   call mat_free(tempm1)
-
-   call mem_alloc(ExciMoments,nexci,3)
-   DO J = 1,3        
-      do I = 1, nexci     
-         ExciMoments(I,J) = -2.0E0_realk*mat_dotproduct(Diplen_mo(J),xsol(I))
-      enddo
-      call mat_free(Diplen_mo(J))
-   ENDDO
-
-   call print_excit(ExciMoments,eival,config%response%alphainput,nexci,lupri)
-   call mem_dealloc(eival)
-   call mem_dealloc(ExciMoments)
-
-
-   call mem_alloc(trans,nexci)
-   call mem_alloc(sv,nocc)
-   call mem_alloc(iwork,8*nvir)
-   call mat_init(Vvir,nvir,nvir)
-   call mat_init(Uocc,nocc,nocc)
-   call mat_init(NTO,ndim,ndim)
-   do n=1,nexci
-
-      ! Get transition density matrix
-      ! *****************************
-      call mat_init(trans(n),nocc,nvir)
-      write(filename,'(a,i3.3)') 'T',n
-      open(15,file=filename,form='formatted')
-      do i=1,nocc
-         do a=1,nvir
-            p = i
-            q = a + nocc
-            xvec = xsol(n)%elms(q + (p-1)*ndim)
-            yvec = xsol(n)%elms(p + (q-1)*ndim)
-            norm = (xvec + yvec)/dabs(xvec + yvec)
-            trans(n)%elms(i + (a-1)*nocc) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
-            write(15,'(2I5,F10.5)') p,q,trans(n)%elms(i + (a-1)*nocc)
-         end do
-      end do
-      close(15)
-      call mat_free(xsol(n))
-
-
-      ! Get NTOs by SVD of trans
-      ! ************************
-      call mem_alloc(optwrk,1)
-      call dgesdd('A',nocc,nvir,trans(n)%elms,nocc, &
-         & SV,Uocc%elms,nocc,Vvir%elms,nvir,optwrk,-1,iwork,INFO)
-      lwork = optwrk(1)
-      call mem_dealloc(optwrk)
-      call mem_alloc(optwrk,lwork)
-      call dgesdd('A',nocc,nvir,trans(n)%elms,nocc, &
-         & SV,Uocc%elms,nocc,Vvir%elms,nvir,optwrk,lwork,iwork,INFO)
-      call mem_dealloc(optwrk)
-      !print*,'mat_sqnorm(Uvir) =',mat_sqnorm2(Uvir)
-      !print*,'mat_sqnorm(Vocc) =',mat_sqnorm2(Vocc)
-
-      if (INFO<0) then
-         print *, "SVD Illlegal value for argument ",-i," for excitation",n
-         call lsquit("ERROR(Local excitation): SVD Illlegal value",-1)
-      else if (INFO>0) then
-         print *, "SVD did not converge for excitation",n
-         call lsquit("ERROR(Local excitation): SVD did not converge",-1)
-      end if
-
-      i = 1 + nocc*ndim
-      j = ndim*ndim
-      call dgemm('n','t',ndim,nocc,nocc,1.0E0_realk,C%elms,ndim, &
-         & Uocc%elms,nocc,0.0E0_realk,NTO%elms,ndim)
-         call dgemm('n','n',ndim,nvir,nvir,1.0E0_realk,C%elms(i:j),ndim, &
-         & Vvir%elms,nvir,0.0E0_realk,NTO%elms(i:j),ndim)
-
-      write(lupri,*) 
-      write(lupri,'(a44,a16)') 'Principal squared singular values with their relative weight'
-      write(lupri,'(a80)') '(when the latter is > 1%)'
-      write(lupri,*)
-      norm = 0.0e0_realk
-      do i=1,nocc
-         norm = norm + (sv(i))**2
-      end do
-      do i = 1, nocc
-         sv(i) = sv(i)
-         if (100*((sv(i))**2)/norm > 1.0e0_realk) then
-            write(lupri,'(i5,f14.5,f14.5,a2)') i, (sv(i))**2, 100*((sv(i))**2)/norm,' %'
-         else
-            exit
-         endif
-      enddo
-
-      ! Check orthonormality:
-      !call mat_init(tempm1,ndim,ndim)
-      !call mat_init(tempm2,ndim,ndim)
-      !call mat_mul(NTO,S,'t','n',1E0_realk,0E0_realk,tempm1)
-      !call mat_mul(tempm1,NTO,'n','n',1E0_realk,0E0_realk,tempm2)
-      !!S should now be the identity
-      !call mat_identity(tempm1)
-      !call mat_add(1E0_realk,tempm2,-1E0_realk,tempm1,tempm2)
-      !print*,'mat_sqnorm(NTO^T*S*NTO - I) =',mat_sqnorm2(tempm2)/tempm2%nrow
-      !call mat_free(tempm1)
-      !call mat_free(tempm2)
-
-
-      ! write NTOs to disk
-      lun = -1
-      write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
-      call lsopen(lun,filename,'unknown','unformatted')
-      call mat_write_to_disk(lun,NTO)
-      call lsclose(lun,'KEEP')
-
-   end do
-   call mem_dealloc(trans)
-   call mem_dealloc(sv)
-   call mat_free(Vvir)
-   call mat_free(Uocc)
-   call mem_dealloc(xsol)
-   call util_free_MOstuff()
-   call mem_dealloc(iwork)
-
-end subroutine local_excitation
-
-
-!> author: Pablo Baudin
-subroutine from_dalton(ls,config,F,D,S,C,nexci,molcfg,eival)
-   implicit none
-   TYPE(lsitem),target     :: ls
-   type(configItem),target :: config
-   !> Unperturbed Fock, Density Overlap an MO Coefficient matrices
-   TYPE(Matrix)            :: F,D,S,C
-   type(rsp_molcfg)        :: molcfg
-   integer, intent(in)     :: nexci
-   real(realk), intent(in) :: eival(nexci)
-
-   ! Local variables
-   type(Matrix)         :: Bgrad(3),DIPLEN(3),GDB(1),Diplen_mo(3)
-   type(Matrix),pointer :: xsol(:), x_mo(:)
-   type(Matrix)         :: tempm1,tempm2,D_mo
-   logical              :: lineq_x
-   real(realk),pointer  :: ExciMoments(:,:)
-   integer              :: i,j,ifreq,nfreq,ndim,lupri,luerr,lueigvec
-   integer              :: ntrial,nrhs,nsol,nomega,nstart
-
-   integer :: p,q,norb,nocc
-   real(realk) :: thres, wop1, wop2
-   integer :: k,l,nelms, num
-   character*100 :: dummy
-
-   lupri = molcfg%lupri
-   luerr = molcfg%luerr
-   write(lupri,*) "LOC-EXC FROM DALTON EXCITATION"
-   write(lupri,*) "=============================="
-   print *, "LOC-EXC FRON DALTON EXCITATION"
-   print *, "=============================="
-
-
-   ! Transform eigvec (xsol) to local basis:
-   nocc =config%decomp%nocc
-   norb=C%ncol
-   ndim = S%nrow
-   ! Read MO coefficients
-   call mat_zero(C)
-   num = 4 ! number of numbers per line
-   open(unit=98, file='DALTON.MOPUN',status="unknown", FORM="formatted",position='rewind')
-   read(98,'(100a)') dummy
-   print *, dummy
-   do i=1,ndim
-      do j=1,int(ndim/num)
-         read(98,'(4F18.14)') (C%elms( i + (k + (j-1)*num - 1)*ndim ), k=1,4 )
-      end do
-      do j=1,mod(ndim,num)
-         l = i + (j + int(ndim/num)*num - 1)*ndim
-         read(98,'(F18.14)') C%elms(l)
-      end do
-   end do
-   close(unit=98)
-   call mat_print(C,1,ndim,1,ndim,lupri)
-
-
-   ! Read excitation vector from dalton:
-   open(unit=99, file='xvector.dal',status="unknown", FORM="unformatted")
-
-   call mem_alloc(x_mo,nexci)
-   do i=1,nexci
-      call mat_init(x_mo(i),ndim,ndim)
-      call mat_zero(x_mo(i))
-      read(99) nelms
-      do j=1,nelms
-         read(99) k,l,wop1,wop2
-         x_mo(i)%elms(k+(l-1)*ndim) = wop1
-         x_mo(i)%elms(l+(k-1)*ndim) = wop2
-      end do
-
-
-      write(lupri,*)
-      write(lupri,'(a,i4)') "Excitation vector (in MO basis) num:",i
-      write(lupri,'(a,E10.2)') "Only elements higher than ",thres
-      write(lupri,*)
-
-      do p=1,nocc
-         do q=1+nocc,norb
-            write(lupri,'(2x,2I5,2F10.6)') p, q, x_mo(i)%elms(p + (q-1)*norb), x_mo(i)%elms(q + (p-1)*norb)
-         end do
-      end do
-
-   end do
-   close(unit=99)
-
-
-   ! Transition moments:
-   ! *******************
-   call mat_init(DIPLEN(1),ndim,ndim)
-   call mat_init(DIPLEN(2),ndim,ndim)
-   call mat_init(DIPLEN(3),ndim,ndim)
-   call II_get_integral(LUPRI,LUERR,molcfg%SETTING,DIPLEN,3,'DIPLEN ')
-   !----------------------------------------------------------
-   ! MO WAY:
-   DO I = 1,3
-      call mat_print(DIPLEN(I),1,ndim,1,ndim,lupri)
-      call mat_init(Diplen_mo(I),ndim,ndim)
-      !call util_scriptPx('T',D,S,DIPLEN(I))
-      call util_ao_to_mo_pab(S,C,DIPLEN(I),Diplen_mo(I),.true.)
-      call mat_free(DIPLEN(I))
-   ENDDO
-   !!----------------------------------------------------------
-   !! AO WAY
-   !call mat_init(tempm1,ndim,ndim)
-   !call mat_mul(D,S,'n','n',1.0E0_realk,0.0E0_realk,tempm1)
-   !DO I = 1,3
-   !   call mat_print(DIPLEN(I),1,ndim,1,ndim,lupri)
-   !   call mat_init(Bgrad(I),ndim,ndim)
-   !   call mat_mul(DIPLEN(I),tempm1,'N','N',1.0E0_realk,0.0E0_realk,Bgrad(I))
-   !   call mat_mul(tempm1,DIPLEN(I),'T','N',-1.0E0_realk,1.0E0_realk,Bgrad(I))
-   !   call mat_free(DIPLEN(I))
-   !   call util_scriptPx('T',D,S,Bgrad(I))
-     
-   !   ! transform to MO
-   !   call mat_init(Diplen_mo(I),ndim,ndim)
-   !   call util_ao_to_mo_pab(S,C,Bgrad(I),Diplen_mo(I),.false.)
-   !ENDDO
-   !call mat_free(tempm1)
-   !!---------------------------------------------------------
-
-
-   call mem_alloc(ExciMoments,nexci,3)
-   DO J = 1,3        
-      do I = 1, nexci     
-         !call mat_init(tempm1,ndim,ndim)
-         !call mat_trans(x_mo(I),tempm1)
-
-         ! MO WAY
-         ExciMoments(I,J) = mat_dotproduct(Diplen_mo(J),X_mo(I))
-
-         ! AO WAY
-         !ExciMoments(I,J) = -2.E0_realk*mat_dotproduct(Diplen_mo(J),x_mo(I))
-
-         !call mat_free(tempm1)
-      enddo
-      call mat_free(Diplen_mo(J))
-   ENDDO
-   do i = 1,nexci
-      call mat_free(x_mo(i))
-   enddo
-   call mem_dealloc(x_mo)
-   call print_excit(ExciMoments,eival,config%response%alphainput,nexci,lupri)
-   call mem_dealloc(ExciMoments)
-
-end subroutine from_dalton
-
 
 
 !> \brief Driver for calculating polarizabilites for frequencies defined in input.
@@ -597,14 +196,13 @@ end subroutine alpha_driver
 !> \brief Driver routine for excitation energy & trans. moments 
 !> \author Thomas Kjaergaard
 !> \date 2014
-subroutine excitation_energy_driver(molcfg,F,D,S,alphainput)
+subroutine excitation_energy_driver(molcfg,F,D,S,config)
   implicit none
   !> Info on molecule needed by solver and integral programs
   type(rsp_molcfg),intent(inout) :: molcfg
   !> Unperturbed Fock, Density and Overlap matrix
   type(Matrix),intent(in)        :: F(1),D(1),S
-  !> Contains alpha input
-  type(ALPHAinputItem),intent(inout) :: ALPHAinput
+  type(configItem),target :: config
   !Local variables
   type(Matrix)         :: Bgrad(3),DIPLEN(3),GDB(1)
   type(Matrix),pointer :: XSOL(:)
@@ -670,15 +268,192 @@ subroutine excitation_energy_driver(molcfg,F,D,S,alphainput)
      enddo
      call mat_free(Bgrad(J))
   ENDDO
+
+  ! Get Natural Transition orbitals
+  if (config%response%tasks%getNTOs) then
+     call get_natural_transition_orbitals(nexci,D(1),S,xsol,molcfg,config)
+  end if
+
   do i = 1,nexci
      call mat_free(xsol(i))
   enddo
   call mem_dealloc(xsol)
-  call print_excit(ExciMoments,eival,AlphaInput,nexci,lupri)
+  call print_excit(ExciMoments,eival,config%response%alphainput,nexci,lupri)
   call mem_dealloc(eival)
   call mem_dealloc(ExciMoments)
   
 end subroutine excitation_energy_driver
+
+
+!> Purpose: Get natural transition orbitals from SVD of the 
+!           TD-SCF transition density matrix.
+!           J. Chem. Phys. 118, 4775 (2003)
+!           J. Chem. Phys. 142, 244103 (2015)
+!
+!> Author:  Pablo Baudin
+!> Date:    Oct. 2015
+subroutine get_natural_transition_orbitals(nexci,D,S,xsol,molcfg,config)
+
+   implicit none
+
+   integer, intent(in) :: nexci
+   type(Matrix), intent(in) :: D, S
+   type(Matrix), intent(inout) :: xsol(nexci)
+   type(rsp_molcfg), intent(in) :: molcfg
+   type(configItem), intent(in) :: config
+
+   ! Local variables
+   type(Matrix),pointer :: trans(:)
+   type(Matrix) :: Uocc, Vvir, NTO, C
+   type(Matrix) :: tempm1, tempm2
+
+   real(realk) :: norm, xvec, yvec
+   real(realk), pointer :: optwrk(:), sv(:)
+
+   integer :: p,q,a,i,n
+   integer :: nocc,nvir,ndim,lupri,luerr,lun
+   integer :: INFO, lwork, PL
+   integer, pointer :: iwork(:)
+
+   character(len=30) :: filename
+
+   lupri = molcfg%lupri
+   luerr = molcfg%luerr
+   PL   = config%response%PL ! print level
+   ndim = S%nrow
+   nocc = config%decomp%nocc
+   nvir = ndim - nocc
+     
+   ! sanity check:
+   if (nexci /= molcfg%decomp%cfg_rsp_nexcit) then
+      call lsquit("get_natural_transition_orbitals: input inconsistency",lupri)
+   end if
+     
+   call mat_init(C,ndim,ndim)
+   call util_get_cmo(C)
+   call mem_alloc(trans,nexci)
+   call mem_alloc(sv,nocc)
+   call mem_alloc(iwork,8*nvir)
+   call mat_init(Vvir,nvir,nvir)
+   call mat_init(Uocc,nocc,nocc)
+   call mat_init(NTO,ndim,ndim)
+
+   if (PL>1) then
+      write(lupri,'(//,5x,a)') "GENERATION OF NATURAL TRANSITION ORBITALS"
+      write(lupri,'(5x,a)') "========================================="
+   end if
+
+   do n=1,nexci
+      ! Get Excitation vector in MO basis:
+      ! **********************************
+      call util_scriptPx('N',D,S,xsol(n))
+
+      if (PL>6) then 
+         write(lupri,'(/,x,a,i5)') "Transition Density Matrix state no.",n
+         write(lupri,'(x,a,/)')    "*****************************************"
+         call mat_print(xsol(n),1,ndim,1,ndim,lupri)
+      end if
+
+      ! X_mo = C^T S X_ao S C
+      ! ********************* 
+      call mat_init(tempm1,ndim,ndim)
+      call util_ao_to_mo(S,xsol(n),tempm1,.false.)
+      call mat_trans(tempm1,xsol(n))
+      call mat_free(tempm1)
+
+
+      ! Get transition density matrix
+      ! *****************************
+      call mat_init(trans(n),nocc,nvir)
+      do i=1,nocc
+         do a=1,nvir
+            p = i
+            q = a + nocc
+            xvec = xsol(n)%elms(q + (p-1)*ndim)
+            yvec = xsol(n)%elms(p + (q-1)*ndim)
+            norm = (xvec + yvec)/dabs(xvec + yvec)
+            trans(n)%elms(i + (a-1)*nocc) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
+         end do
+      end do
+
+
+      ! Get NTOs by SVD of trans
+      ! ************************
+      call mem_alloc(optwrk,1)
+      call dgesdd('A',nocc,nvir,trans(n)%elms,nocc, &
+         & SV,Uocc%elms,nocc,Vvir%elms,nvir,optwrk,-1,iwork,INFO)
+      lwork = optwrk(1)
+      call mem_dealloc(optwrk)
+      call mem_alloc(optwrk,lwork)
+      call dgesdd('A',nocc,nvir,trans(n)%elms,nocc, &
+         & SV,Uocc%elms,nocc,Vvir%elms,nvir,optwrk,lwork,iwork,INFO)
+      call mem_dealloc(optwrk)
+      !print*,'mat_sqnorm(Uvir) =',mat_sqnorm2(Uvir)
+      !print*,'mat_sqnorm(Vocc) =',mat_sqnorm2(Vocc)
+
+      if (INFO<0) then
+         print *, "SVD Illlegal value for argument ",-i," for excitation",n
+         call lsquit("ERROR(get_natural_transition_orbitals): SVD Illlegal value",-1)
+      else if (INFO>0) then
+         print *, "SVD did not converge for excitation",n
+         call lsquit("ERROR(get_natural_transition_orbitals): SVD did not converge",-1)
+      end if
+
+      i = 1 + nocc*ndim
+      a = ndim*ndim
+      call dgemm('n','t',ndim,nocc,nocc,1.0E0_realk,C%elms,ndim, &
+         & Uocc%elms,nocc,0.0E0_realk,NTO%elms,ndim)
+      call dgemm('n','n',ndim,nvir,nvir,1.0E0_realk,C%elms(i:a),ndim, &
+         & Vvir%elms,nvir,0.0E0_realk,NTO%elms(i:a),ndim)
+
+      if (PL>1) then
+         write(lupri,'(/,x,a,i5)') 'Squared singular values of NTOs of excited state no.',n
+         write(lupri,'(x,a,/)') '(Only values greater than 1% are printed)'
+         norm = 0.0e0_realk
+         do i=1,nocc
+            norm = norm + (sv(i))**2
+         end do
+         do i = 1, nocc
+            sv(i) = sv(i)
+            if (100*((sv(i))**2)/norm > 1.0e0_realk) then
+               write(lupri,'(i5,f14.5,f14.5,a2)') i, (sv(i))**2, 100*((sv(i))**2)/norm,' %'
+            else
+               exit
+            endif
+         enddo
+      end if
+
+      ! Check orthonormality:
+      !call mat_init(tempm1,ndim,ndim)
+      !call mat_init(tempm2,ndim,ndim)
+      !call mat_mul(NTO,S,'t','n',1E0_realk,0E0_realk,tempm1)
+      !call mat_mul(tempm1,NTO,'n','n',1E0_realk,0E0_realk,tempm2)
+      !!S should now be the identity
+      !call mat_identity(tempm1)
+      !call mat_add(1E0_realk,tempm2,-1E0_realk,tempm1,tempm2)
+      !print*,'mat_sqnorm(NTO^T*S*NTO - I) =',mat_sqnorm2(tempm2)/tempm2%nrow
+      !call mat_free(tempm1)
+      !call mat_free(tempm2)
+
+
+      ! write NTOs to disk
+      lun = -1
+      write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
+      call lsopen(lun,filename,'unknown','unformatted')
+      call mat_write_to_disk(lun,NTO)
+      call lsclose(lun,'KEEP')
+      if (PL>1) write(lupri,'(/,x,a,i5,2a,/)') 'NTOs of state ',n,' writen to disk: ',filename
+
+   end do
+   call mem_dealloc(trans)
+   call mem_dealloc(sv)
+   call mat_free(Vvir)
+   call mat_free(Uocc)
+   call mat_free(C)
+   call mem_dealloc(iwork)
+
+end subroutine get_natural_transition_orbitals
+
 
 subroutine print_excit(ExciMoments,e_excit,AlphaInput,nexci,lupri)
   implicit none

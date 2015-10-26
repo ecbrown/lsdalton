@@ -71,7 +71,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 #ifdef VAR_RSP
   use lsdalton_rsp_mod, only: lsdalton_response, get_excitation_energy
 #endif
-  use response_noOpenRSP_module, only: lsdalton_response_noOpenRSP, local_excitation
+  use response_noOpenRSP_module, only: lsdalton_response_noOpenRSP
   ! DYNAMICS
   use dynamics_driver, only: LS_dyn_run
   ! SOEO
@@ -528,8 +528,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
         ! Vladimir Rybkin: We free CMO unless we do a dec geometry optimization
         ! or run dynamics
-        If (.not. (config%optinfo%optimize .OR. config%dynamics%do_dynamics .or. &
-           & config%response%tasks%local_exci)) then
+        If (.not. (config%optinfo%optimize .OR. config%dynamics%do_dynamics)) then
            ! Single point DEC calculation using current HF files
            DECcalculation: IF(DECinfo%doDEC) then
 #ifdef VAR_DEC
@@ -613,19 +612,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            IF(config%response%noOpenRSP)THEN
               !A pure LSDALTON
               call lsdalton_response_noOpenRSP(ls,config,F,D,S)
-           else if (config%response%tasks%local_exci) then
-              if (config%decomp%cfg_mlo) then
-                 print *, "LOC-EXC: Using localized orbitals"
-              else
-                 print *, "LOC-EXC: Using canonical orbitals"
-                 ! get orbitals
-                 call mat_init(Cmo,nbast,nbast)
-                 allocate(eival(nbast))
-                 call mat_diag_f(F(1),S,eival,Cmo)
-                 deallocate(eival)
-              end if
-              call local_excitation(ls,config,F(1),D(1),S,cmo)
-              call mat_free(Cmo)
            ELSE
 #ifdef VAR_RSP
               call lsdalton_response(ls,config,F(1),D(1),S)

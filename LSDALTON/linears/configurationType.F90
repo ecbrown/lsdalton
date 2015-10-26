@@ -64,6 +64,8 @@ type responseitem
    type(NMRinputitem)  :: NMRinput
    type(rsp_tasksitem) :: tasks
    logical :: noOpenRSP
+   !> Print level in response
+   integer :: PL
 end type responseitem
 
 !> \brief Contains info, settings and data for entire calculation (defaults or read from input file).

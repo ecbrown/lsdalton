@@ -136,6 +136,7 @@ implicit none
   ! RSP solver
   call RSPSOLVERiputitem_set_default_config(config%response%RSPSOLVERinput)
   call rsp_tasks_set_default_config(config%response%tasks)
+  config%response%PL = 0 ! Default print level set to 0 in response part
 #ifdef VAR_RSP
   config%response%noOpenRSP = .FALSE. !Use OpenRSP module - Default
 #else
@@ -2374,6 +2375,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                CASE('.DTHR')
                   !threshold for when excited states is considered degenerate
                   READ(LUCMD,*) config%response%rspsolverinput%degenerateTHR
+
                CASE DEFAULT
                   WRITE (config%LUPRI,'(/,3A,/)') ' Keyword "',WORD,&
                        & '" not recognized in RESPONSE *SOLVER input.'
@@ -2616,8 +2618,13 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
           ! excitation energies by default when .NEXCIT is specified.
           config%response%tasks%doOPA=.true.
           config%response%tasks%doResponse=.true.
-       CASE('.LOCAL_EXCI')
-          config%response%tasks%local_exci=.true.
+       CASE('.NTO')
+          ! Calculate natural transition orbitals
+          config%response%tasks%getNTOs = .TRUE.
+       CASE('.PRINT')
+          ! Set print level for response part of the calculation.
+          READ(LUCMD,*) config%response%PL
+
 
        CASE('.FREQ')
                        !ALLOCATE(cfg_rsp_freq(10))
@@ -2851,6 +2858,20 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
        END SELECT
      endif
   ENDDO RSPLOOP
+
+  ! check consistency of input for natural transition orbitals:
+  if (config%response%tasks%getNTOs) then
+     if (config%decomp%cfg_rsp_nexcit < 1) then
+        write (config%lupri,'(/,x,a)') "ERROR: Natural transition orbitals require the calculation of"
+        write (config%lupri,'(x,a,/)') "       excitation energies: specify under .NEXCIT or remove .NTO"
+        call lsquit("Inconsistent input in **RESPONSE section",config%lupri)
+     end if
+     if (.not.config%response%noOpenRSP) then
+        write (config%lupri,'(/,x,a)') "WARNING: In order to generate natural transition orbitals"
+        write (config%lupri,'(x,a,/)') "         we deactivate the openRSP module"
+        config%response%noOpenRSP = .true.
+     end if
+  end if
 
   if (config%decomp%cfg_rsp_nexcit > 0) then !Stinne
       !cfg_rsp_maxred = config%decomp%cfg_rsp_nexcit*cfg_rsp_maxred
