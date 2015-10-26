@@ -900,7 +900,7 @@ module matrix_operations_scalapack
     !
     INTEGER      :: DESC_AF(9), DESC_A(9), I,nsize
     INTEGER      :: J,n,m,mp1,OFFSET
-    real(realk)  :: beta
+    real(realk)  :: beta,alpha2
     real(realk),pointer :: Afulltmp(:)
 #ifdef VAR_SCALAPACK
     nsize = a%nrow*a%ncol
@@ -914,12 +914,12 @@ module matrix_operations_scalapack
     ! Master Part: Collects full matrix AFull (on master) from SCALAPACK distributed matrix A
     call mem_alloc(Afulltmp,n1*n2)
     
-    CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
-         &AFulltmp,1,1,DESC_AF,SLGrid%ictxt)    
-!    call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
-!    beta = 0.0E0_realk
-!    Call PDGEADD('N',A%nrow,A%ncol,alpha,A%p,1,1,&
-!         & DESC_A,beta,AFulltmp,1,1,DESC_AF)
+!    CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
+!         &AFulltmp,1,1,DESC_AF,SLGrid%ictxt)    
+    alpha2 = 1.0E0_realk
+    beta = 0.0E0_realk
+    Call PDGEADD('N',A%nrow,A%ncol,alpha2,A%p,1,1,&
+         & DESC_A,beta,AFulltmp,1,1,DESC_AF)
     N = a%nrow    !change diff
     M = MOD(N,7)  !change diff
     IF (M.NE.0) THEN
@@ -1026,6 +1026,7 @@ module matrix_operations_scalapack
     deallocate(gridinfo_myblocks)
   end subroutine GRIDINFO_FREE
 
+  !Add block to matrix 
   subroutine mat_scalapack_add_block(A,Afullblock,fullrow,fullcol,insertrow,insertcol)
     implicit none
     integer, intent(in) :: fullrow,fullcol,insertrow,insertcol
@@ -1079,8 +1080,11 @@ module matrix_operations_scalapack
        LLD =  MAX(1,NUMROC(fullrow, fullrow, SLGrid%myrow,0,SLGrid%nprow))
        CALL DESCINIT(DESC_AF,fullrow,fullcol,fullrow,fullcol,0,0,SLGrid%ictxt,LLD,INFO)
        
-       CALL PDGEMR2D(fullrow,fullcol,A%p,insertrow,insertcol,DESC_A, &
-            &Afullblock,1,1,DESC_AF,SLGrid%ictxt)
+!       CALL PDGEMR2D(fullrow,fullcol,A%p,insertrow,insertcol,DESC_A, &
+!            &Afullblock,1,1,DESC_AF,SLGrid%ictxt)
+
+       CALL PDGEADD('N',fullrow,fullcol,1.0_realk,A%p,insertrow,insertcol,DESC_A, &
+            & 1.0_realk,Afullblock,1,1,DESC_AF)
     ELSE
        !Work around for PDGEMR2D issue 
        call mem_alloc(ABigfull,A%nrow,A%ncol)
@@ -1123,8 +1127,11 @@ module matrix_operations_scalapack
        LLD =  MAX(1,NUMROC(fullrow, fullrow, SLGrid%myrow,0,SLGrid%nprow))
        CALL DESCINIT(DESC_AF,fullrow,fullcol,fullrow,fullcol,0,0,SLGrid%ictxt,LLD,INFO)
        
-       CALL PDGEMR2D(fullrow,fullcol,Afull,1,1,DESC_AF, &
-                 &A%p,insertrow,insertcol,DESC_A,SLGrid%ictxt)
+!       CALL PDGEMR2D(fullrow,fullcol,Afull,1,1,DESC_AF, &
+!                 &A%p,insertrow,insertcol,DESC_A,SLGrid%ictxt)
+
+       CALL PDGEADD('N',fullrow,fullcol,1.0_realk,Afull,1,1,DESC_AF, &
+            & 0.0_realk,A%p,insertrow,insertcol,DESC_A)
     ELSE
        !Work around for PDGEMR2D issue 
        call mem_alloc(ABigfull,A%nrow,A%ncol)
@@ -3436,12 +3443,12 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       CALL PDM_DSCINIT(DESC_A,A)
       ! Slave Part: Collects full matrix AFull (on master) from 
       ! SCALAPACK distributed matrix A
-      CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
-           &AF,1,1,DESC_AF,SLGrid%ictxt)
-!      call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
-!      beta = 0.0E0_realk
-!      Call PDGEADD('N',A%nrow,A%ncol,alpha,A%p,1,1,&
-!           & DESC_A,beta,AF,1,1,DESC_AF)
+!      CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
+!           &AF,1,1,DESC_AF,SLGrid%ictxt)
+      alpha = 1.0E0_realk
+      beta = 0.0E0_realk
+      Call PDGEADD('N',A%nrow,A%ncol,alpha,A%p,1,1,&
+           & DESC_A,beta,AF,1,1,DESC_AF)
    CASE(Job_to_full)
       CALL PDM_DSCINIT(DESC_AF,A,A%nrow,A%ncol)
       CALL PDM_DSCINIT(DESC_A,A)
@@ -3732,8 +3739,10 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       LLD =  MAX(1,NUMROC(fullrow, fullrow, SLGrid%myrow,0,SLGrid%nprow))
       CALL DESCINIT(DESC_AF,fullrow,fullcol,fullrow,fullcol,0,0,SLGrid%ictxt,LLD,INFO)
 
-      CALL PDGEMR2D(fullrow,fullcol,A%p,insertrow,insertcol,DESC_A, &
-                   &AF,1,1,DESC_AF,SLGrid%ictxt)
+!      CALL PDGEMR2D(fullrow,fullcol,A%p,insertrow,insertcol,DESC_A, &
+!                   &AF,1,1,DESC_AF,SLGrid%ictxt)
+      CALL PDGEADD('N',fullrow,fullcol,1.0_realk,A%p,insertrow,insertcol,DESC_A, &
+           & 0.0_realk,AF,1,1,DESC_AF)
 
    CASE(Job_create_block)
       CALL PDM_DSCINIT(DESC_A,A)
@@ -3746,8 +3755,11 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       LLD =  MAX(1,NUMROC(fullrow, fullrow, SLGrid%myrow,0,SLGrid%nprow))
       CALL DESCINIT(DESC_AF,fullrow,fullcol,fullrow,fullcol,0,0,SLGrid%ictxt,LLD,INFO)
 
-      CALL PDGEMR2D(fullrow,fullcol,AF,1,1,DESC_AF, &
-                   &A%p,insertrow,insertcol,DESC_A,SLGrid%ictxt)
+!      CALL PDGEMR2D(fullrow,fullcol,AF,1,1,DESC_AF, &
+!                   &A%p,insertrow,insertcol,DESC_A,SLGrid%ictxt)
+
+       CALL PDGEADD('N',fullrow,fullcol,1.0_realk,AF,1,1,DESC_AF, &
+            & 0.0_realk,A%p,insertrow,insertcol,DESC_A)
 
    CASE(Job_print_global)
       call sleep(scalapack_mynum*5) !so first slave wait 5 sec, second slave wait for 10 sec
