@@ -22,6 +22,7 @@ module response_noOpenRSP_module
   use response_wrapper_type_module, only: ALPHAinputItem,NMRinputItem
   use ls_Integral_Interface
   use nuclei_selected_shielding_mod  
+  use optimlocMOD, only: optimloc
   !***********************************************************************
   ! Driver routine for linear response (polarizability), NMR shielding and 
   ! excitation energies (quadratic response and hessian in the future)
@@ -91,6 +92,11 @@ subroutine lsdalton_response_noOpenRSP(ls,config,F,D,S)
      if(config%response%tasks%doOPA)then
         !one-photon absorption driver (OPA)
         call excitation_energy_driver(molcfg,F,D,S,config)
+
+        ! Calculate excitation energies using local approximations:
+        if (config%response%tasks%doLCCX) then
+           call local_cc_excitation_energy_driver(D(1),S,ls,molcfg,config)
+        end if
      endif
      if(config%response%RSPSOLVERinput%rsp_mo_precond)then
         call util_free_MOstuff()
@@ -271,7 +277,7 @@ subroutine excitation_energy_driver(molcfg,F,D,S,config)
 
   ! Get Natural Transition orbitals
   if (config%response%tasks%getNTOs) then
-     call get_natural_transition_orbitals(nexci,D(1),S,xsol,molcfg,config)
+     call get_natural_transition_orbitals(D(1),S,xsol,molcfg,config)
   end if
 
   do i = 1,nexci
@@ -292,13 +298,12 @@ end subroutine excitation_energy_driver
 !
 !> Author:  Pablo Baudin
 !> Date:    Oct. 2015
-subroutine get_natural_transition_orbitals(nexci,D,S,xsol,molcfg,config)
+subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
 
    implicit none
 
-   integer, intent(in) :: nexci
    type(Matrix), intent(in) :: D, S
-   type(Matrix), intent(inout) :: xsol(nexci)
+   type(Matrix), intent(inout) :: xsol(:)
    type(rsp_molcfg), intent(in) :: molcfg
    type(configItem), intent(in) :: config
 
@@ -310,24 +315,21 @@ subroutine get_natural_transition_orbitals(nexci,D,S,xsol,molcfg,config)
    real(realk) :: norm, xvec, yvec
    real(realk), pointer :: optwrk(:), sv(:)
 
+   integer :: nexci,nocc,nvir,ndim,lupri,luerr,lun
    integer :: p,q,a,i,n
-   integer :: nocc,nvir,ndim,lupri,luerr,lun
    integer :: INFO, lwork, PL
    integer, pointer :: iwork(:)
 
    character(len=30) :: filename
 
+   PL = config%response%PL ! print level
    lupri = molcfg%lupri
    luerr = molcfg%luerr
-   PL   = config%response%PL ! print level
+
    ndim = S%nrow
    nocc = config%decomp%nocc
    nvir = ndim - nocc
-     
-   ! sanity check:
-   if (nexci /= molcfg%decomp%cfg_rsp_nexcit) then
-      call lsquit("get_natural_transition_orbitals: input inconsistency",lupri)
-   end if
+   nexci = molcfg%decomp%cfg_rsp_nexcit
      
    call mat_init(C,ndim,ndim)
    call util_get_cmo(C)
@@ -411,12 +413,11 @@ subroutine get_natural_transition_orbitals(nexci,D,S,xsol,molcfg,config)
          write(lupri,'(x,a,/)') '(Only values greater than 1% are printed)'
          norm = 0.0e0_realk
          do i=1,nocc
-            norm = norm + (sv(i))**2
+            norm = norm + sv(i)*sv(i)
          end do
-         do i = 1, nocc
-            sv(i) = sv(i)
-            if (100*((sv(i))**2)/norm > 1.0e0_realk) then
-               write(lupri,'(i5,f14.5,f14.5,a2)') i, (sv(i))**2, 100*((sv(i))**2)/norm,' %'
+         do i=1,nocc
+            if (100*(sv(i)*sv(i))/norm > 1.0e0_realk) then
+               write(lupri,'(i5,f14.5,f14.5,a2)') i, sv(i)*sv(i), 100*sv(i)*sv(i)/norm,' %'
             else
                exit
             endif
@@ -436,10 +437,12 @@ subroutine get_natural_transition_orbitals(nexci,D,S,xsol,molcfg,config)
       !call mat_free(tempm2)
 
 
-      ! write NTOs to disk
+      ! write NTOs and singulra values to disk 
+      ! **************************************
       lun = -1
       write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
       call lsopen(lun,filename,'unknown','unformatted')
+      write(lun) sv
       call mat_write_to_disk(lun,NTO)
       call lsclose(lun,'KEEP')
       if (PL>1) write(lupri,'(/,x,a,i5,2a,/)') 'NTOs of state ',n,' writen to disk: ',filename
@@ -454,6 +457,108 @@ subroutine get_natural_transition_orbitals(nexci,D,S,xsol,molcfg,config)
 
 end subroutine get_natural_transition_orbitals
 
+
+!> Purpose: Driver for the calculation of coupled cluster
+!           excitation energies using local approximation.
+!           Requires CIS or TD-HF excitation energies and 
+!           corresponding NTOs written to disk.
+!
+!> Author:  Pablo Baudin
+!> Date:    Oct. 2015
+subroutine local_cc_excitation_energy_driver(D,S,ls,molcfg,config)
+
+   implicit none
+
+   type(Matrix), intent(in) :: D, S
+   type(lsitem), intent(inout) :: ls
+   type(rsp_molcfg), intent(in) :: molcfg
+   type(configItem), intent(in) :: config
+
+   ! Local variables
+   type(Matrix),pointer :: trans(:)
+   type(Matrix) :: Uocc, Vvir, NTO, C
+   type(Matrix) :: tempm1, tempm2
+
+   real(realk) :: norm, xvec, yvec
+   real(realk), pointer :: optwrk(:), sv(:)
+
+   integer :: p,q,a,i,n
+   integer :: nexci,nocc,nvir,ndim,nolmo, nvlmo
+   integer :: lupri,luerr,lun
+   integer :: INFO, lwork, PL
+   integer, pointer :: iwork(:)
+
+   character(len=30) :: filename
+
+   PL = config%response%PL ! print level
+   lupri = molcfg%lupri
+   luerr = molcfg%luerr
+
+   ndim = S%nrow
+   nocc = config%decomp%nocc
+   nvir = ndim - nocc
+   nexci = molcfg%decomp%cfg_rsp_nexcit
+
+   ! Loop over required excitation energies
+   ! **************************************
+   exci: do n=1,nexci
+
+
+      ! Read natural transition orbitals (NTO) from disk.
+      ! *************************************************
+      lun = -1
+      write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
+      call mat_init(NTO,ndim,ndim)
+      call mem_alloc(sv,nocc)
+      call lsopen(lun,filename,'unknown','unformatted')
+      read (lun) sv
+      call mat_read_from_disk(lun,NTO)
+      call lsclose(lun,'KEEP')
+
+
+      ! Get list of important NTOs (if the relative squared singular 
+      ! value is greater than 1% it is considered important).
+      ! ************************************************************
+      norm = 0.0e0_realk
+      do i=1,nocc
+         norm = norm + sv(i)*sv(i)
+      end do
+      do i=1,nocc
+         if (100*sv(i)*sv(i)/norm < 1.0e0_realk) then
+            exit
+         endif
+      enddo
+      i = i -1
+      if (i<1) then
+         call lsquit("ERROR: NTOs singular values do not make sence in LCCX",lupri)
+      else
+         write(lupri,'(/,x,a,i5,a)') "The first ",i," NTO are frozen, the rest are localized"
+         write(lupri,'(x,a,F8.3,/)') "smallest frozen NTO's relative sv^2",100*sv(i)*sv(i)/norm,"%"
+      end if
+
+
+      ! Localize all but most important NTOs.
+      ! *************************************
+      nolmo = nocc - i
+      nvlmo = nvir - i 
+      call mat_init(tempm1,ndim,nolmo+nvlmo)
+      tempm1%elms(1:ndim*nolmo) = NTO%elms(1+i*ndim:nocc*ndim)
+      tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo)) = NTO%elms(1+i*ndim+nocc*ndim:ndim*ndim)
+      call optimloc(tempm1,nolmo,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
+      NTO%elms(1+i*ndim:nocc*ndim) = tempm1%elms(1:ndim*nolmo)
+      NTO%elms(1+i*ndim+nocc*ndim:ndim*ndim) = tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo))
+      call mat_free(tempm1)
+
+      ! Solve CCSD amplitude equations.
+      ! *******************************
+
+      ! Get CCSD excitation energies.
+      ! *****************************
+
+      call mat_free(NTO)
+   end do exci
+
+end subroutine local_cc_excitation_energy_driver
 
 subroutine print_excit(ExciMoments,e_excit,AlphaInput,nexci,lupri)
   implicit none

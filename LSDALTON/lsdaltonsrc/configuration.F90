@@ -1966,6 +1966,27 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
        SELECT CASE(WORD)
        CASE('*NoOpenRSP')
           config%response%noOpenRSP = .TRUE. !Use LSDALTON own Response module
+       CASE('*LCCX')
+          ! Calculate excitation energies using local coupled cluster approx
+          config%response%tasks%doLCCX = .TRUE.
+          config%response%tasks%getNTOs = .TRUE.
+          config%response%noOpenRSP = .TRUE. !Use LSDALTON own Response module
+          config%response%tasks%doResponse=.true.
+          ! Sanity check. We only run LCCX calculations if .NEXCIT have been specified!
+          LCCXSanityCheck: if(config%decomp%cfg_rsp_nexcit == 0) then
+             write(config%lupri,*) 'Error in LCCX input: To run a LCCX calculation you must&
+                  & define the maximum number of excited states using the .NEXCIT&
+                  & keyword under **RESPONSE before specifying *LCCX!'
+             write(config%lupri,*) 'Example of LCCX input for the first five excited states:'
+             write(config%lupri,*) '**RESPONSE'
+             write(config%lupri,*) '.NEXCIT'
+             write(config%lupri,*) '5'
+             write(config%lupri,*) '*LCCX'
+                 call lsQUIT('Error in LCCX input: To run a LCCX calculation you must&
+                & define the required number of excitation energies using the .NEXCIT&
+                & keyword under **RESPONSE before specifying *LCCX!&
+                & See end of output file for input example!', config%lupri)
+          end if LCCXSanityCheck
        CASE('*DIPOLE')
           config%response%tasks%doDipole=.true.
        CASE('*DIPOLEMOMENTMATRIX')
@@ -2621,6 +2642,9 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
        CASE('.NTO')
           ! Calculate natural transition orbitals
           config%response%tasks%getNTOs = .TRUE.
+          config%response%tasks%doOPA=.true.
+          config%response%tasks%doResponse=.true.
+          config%response%noOpenRSP = .TRUE. !Use LSDALTON own Response module
        CASE('.PRINT')
           ! Set print level for response part of the calculation.
           READ(LUCMD,*) config%response%PL
@@ -2861,15 +2885,10 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
 
   ! check consistency of input for natural transition orbitals:
   if (config%response%tasks%getNTOs) then
-     if (config%decomp%cfg_rsp_nexcit < 1) then
+     if (config%decomp%cfg_rsp_nexcit == 0) then
         write (config%lupri,'(/,x,a)') "ERROR: Natural transition orbitals require the calculation of"
         write (config%lupri,'(x,a,/)') "       excitation energies: specify under .NEXCIT or remove .NTO"
         call lsquit("Inconsistent input in **RESPONSE section",config%lupri)
-     end if
-     if (.not.config%response%noOpenRSP) then
-        write (config%lupri,'(/,x,a)') "WARNING: In order to generate natural transition orbitals"
-        write (config%lupri,'(x,a,/)') "         we deactivate the openRSP module"
-        config%response%noOpenRSP = .true.
      end if
   end if
 
