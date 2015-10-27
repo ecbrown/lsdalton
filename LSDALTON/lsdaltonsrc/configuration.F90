@@ -3389,6 +3389,12 @@ WRITE(lupri,'(4X,A,I3,A)')'This is an MPI calculation using ',infpar%nodtot,' pr
 WRITE(lupri,'(4X,A)')'This is a serial calculation (no MPI)'
 #endif
 
+! OpenACC sanity check.
+! for the time being, OpenACC can only be used if .DEVELOPER is set in **GENERAL readin.
+#ifdef VAR_OPENACC
+if (.not. developer) call lsquit("INPUT ERROR: OpenACC parallelization is currently not supported.",lupri)
+#endif
+
 config%av%diis_history_size = config%av%cfg_settings(config%av%CFG_SET_type)%max_history_size
 config%av%ediis_history_size = config%av%diis_history_size
 !Printing the configuration for the calculation:

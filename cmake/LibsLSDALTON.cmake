@@ -308,6 +308,7 @@ set(LSDALTON_EXTERNAL_LIBS
 add_dependencies(ls-openrsp ls-matrix-defop)
 add_dependencies(ls-openrsp solverutillib)
 add_dependencies(ls-openrsp rspsolverlib)
+add_dependencies(ls-openrsp lsutiltypelib_common)
 endif()
 
 add_library(

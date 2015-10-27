@@ -63,6 +63,8 @@ contains
     !> Correlation Energy 
     real(realk),intent(inout) :: Ecorr
     !local variables
+    type(tensor) :: Tai
+    type(tensor) :: Taibj
     real(realk) :: Eerr,Edft
     real(realk) :: Ecorr_rimp2, Ecorr_rimp2f12
     logical :: Success
@@ -90,28 +92,56 @@ contains
           if(DECinfo%ccModel==MODEL_MP2) then
              !This is not a production code - it is too slow.
              call full_canonical_mp2_f12(MyMolecule,MyLsitem,D,Ecorr)
-          elseif(DECinfo%ccModel==MODEL_RIMP2) then
-             call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)       
-             Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_rimp2_f12 the MP2 energy
-             call full_canonical_rimp2_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12)
-             Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
-             write(DECinfo%output,'(/,a)') ' ================================================ '
-             write(DECinfo%output,'(a)')   '                 Energy Summary                   '
-             write(DECinfo%output,'(a,/)') ' ================================================ '
-             write(*,'(/,a)') ' ================================================ '
-             write(*,'(a)')   '                 Energy Summary                   '
-             write(*,'(a,/)') ' ================================================ '
-             write(*,'(1X,a,f20.10)')               'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
-             write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
-             write(*,'(1X,a,f20.10)')               'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
-             write(DECinfo%output,'(1X,a,f20.10)')  'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
-             write(*,'(1X,a,f20.10)')               'RIMP2-F12 CORRECTION TO ENERGY =  ', Ecorr_rimp2+Ecorr_rimp2f12
-             write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
-          
+             elseif(DECinfo%ccModel==MODEL_RIMP2) then
+             if(DECinfo%F12CCSD) then
+                print *,"F12CCSD"
+                call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)
+                call full_get_ccsd_singles_and_doubles(MyMolecule,MyLsitem,Tai,Taibj)
+                Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_rimp2_f12 the MP2 energy
+                call full_canonical_rimp2_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12,Taibj%elm4,Tai%elm2)
+                Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
+                write(DECinfo%output,'(/,a)') ' ================================================ '
+                write(DECinfo%output,'(a)')   '                 Energy Summary                   '
+                write(DECinfo%output,'(a,/)') ' ================================================ '
+                write(*,'(/,a)') ' ================================================ '
+                write(*,'(a)')   '                 Energy Summary                   '
+                write(*,'(a,/)') ' ================================================ '
+                write(*,'(1X,a,f20.10)')               'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
+                write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
+                write(*,'(1X,a,f20.10)')               'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
+                write(DECinfo%output,'(1X,a,f20.10)')  'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
+                write(*,'(1X,a,f20.10)')               'RIMP2-F12 CORRECTION TO ENERGY =  ', Ecorr_rimp2+Ecorr_rimp2f12
+                write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
+                print *,"END of RIMP2F12"
+
+                call tensor_free(Taibj)
+                call tensor_free(Tai)
+
+             else
+
+                call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)       
+                Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_rimp2_f12 the MP2 energy
+                call full_canonical_rimp2_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12)
+                Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
+                write(DECinfo%output,'(/,a)') ' ================================================ '
+                write(DECinfo%output,'(a)')   '                 Energy Summary                   '
+                write(DECinfo%output,'(a,/)') ' ================================================ '
+                write(*,'(/,a)') ' ================================================ '
+                write(*,'(a)')   '                 Energy Summary                   '
+                write(*,'(a,/)') ' ================================================ '
+                write(*,'(1X,a,f20.10)')               'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
+                write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
+                write(*,'(1X,a,f20.10)')               'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
+                write(DECinfo%output,'(1X,a,f20.10)')  'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
+                write(*,'(1X,a,f20.10)')               'RIMP2-F12 CORRECTION TO ENERGY =  ', Ecorr_rimp2+Ecorr_rimp2f12
+                write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
+                print *,"END of RIMP2F12"
+             endif
 
           else
              call full_get_ccsd_f12_energy(MyMolecule,MyLsitem,D,Ecorr)
           end if
+
        elseif(DECinfo%ccModel==MODEL_RIMP2)then
           !       call lsquit('RIMP2 currently not implemented for **CC ',-1)
           call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr)       
@@ -155,6 +185,7 @@ contains
             & 0.0E0_realk,0.0E0_realk,0.0E0_realk,0.0E0_realk)
 
     end if DoCorrelatedCalculation
+
 
   end subroutine full_driver
 
@@ -365,14 +396,14 @@ contains
     real(realk)  :: E21, E21_C, E21_debug, E22, E22_debug, E23_debug, Gtmp
     type(tensor) :: tensor_Taibj,tensor_gmo
     integer :: vs, os,offset
-    logical :: local
+    logical :: local,FullMoleculeCalc
 
     !> Additional
     real(realk) :: EK
     real(realk) :: EJ
     EK = 0E0_realk
     EJ = 0E0_realk
-
+    FullMoleculeCalc =.TRUE.
     local = .true.
 
 #ifdef VAR_MPI
@@ -389,7 +420,7 @@ contains
     ! **********
     nbasis = MyMolecule%nbasis
     nvirt  = MyMolecule%nvirt
-    call determine_CABS_nbast(ncabsAO,mylsitem%setting,DECinfo%output)
+    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMoleculeCalc)
 
     ! Set number of occupied orbitals
     if(DECinfo%frozencore) then
@@ -419,7 +450,7 @@ contains
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRRC')
     ! Transform AO integrals to MO integrals (A I | B J)
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'aiai',gAO,gMO)
+         & MyMolecule,'aiai',gAO,gMO)
     call mem_dealloc(gao)
 
     call get_4Center_F12_integrals(mylsitem,MyMolecule,nbasis,nocc,noccfull,nvirt,ncabsAO,&
@@ -1355,12 +1386,13 @@ contains
     real(realk),pointer :: Vijja_term3(:,:,:)
     real(realk),pointer :: Vijja_term4(:,:,:)
     real(realk),pointer :: Vijja_full(:,:,:)
-
+    logical :: FullMoleculeCalc
     !    logical :: fulldriver 
     !    fulldriver = .TRUE.
 
     real(realk) :: tmp
     real(realk) :: E21_Viajb, E21_Viija, E21_Viajj 
+    FullMoleculeCalc = .TRUE.
 
     if(MyMolecule%mem_distributed)then
        call lsquit("ERROR(full_get_ccsd_f12_energy): does not work with PDM fullmolecule",-1)
@@ -1370,7 +1402,7 @@ contains
     nvirt = MyMolecule%nvirt
     nbasis = MyMolecule%nbasis
     noccfull = nocc
-    call determine_CABS_nbast(ncabsAO,mylsitem%setting,DECinfo%output)
+    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMoleculeCalc)
     ! Get full CCSD singles (Tai) and doubles (Taibj) amplitudes
     call full_get_ccsd_singles_and_doubles(MyMolecule,MyLsitem,Tai,Taibj)
 
@@ -1386,7 +1418,7 @@ contains
 
     ! Transform AO integrals to MO integrals (A I | B J)
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'aiai',gAO,AIBJ)
+         & MyMolecule,'aiai',gAO,AIBJ)
     call mem_dealloc(gao)
 
     call get_4Center_F12_integrals(mylsitem,MyMolecule,nbasis,nocc,noccfull,nvirt,ncabsAO,&
@@ -1399,10 +1431,10 @@ contains
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRRC')
     !   Rapbq
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'apap',gAO,Rapbq)
+         & MyMolecule,'apap',gAO,Rapbq)
     !   Ripaq
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'ipap',gAO,Ripaq)
+         & MyMolecule,'ipap',gAO,Ripaq)
     call mem_dealloc(gao)
 
     !   Rrrrc
@@ -1411,13 +1443,13 @@ contains
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRCC')
     !   Rambc
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'amac',gAO,Rambc)
+         & MyMolecule,'amac',gAO,Rambc)
     !   Rimac
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'imac',gAO,Rimac)
+         & MyMolecule,'imac',gAO,Rimac)
     !   Ramic
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'amic',gAO,Ramic)
+         & MyMolecule,'amic',gAO,Ramic)
     call mem_dealloc(gao)
 
     !   Rrrrc
@@ -1426,10 +1458,10 @@ contains
     call get_full_AO_integrals(nbasis,ncabsAO,gao,MyLsitem,'RRRRF')
     !   Fiajb
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'iaia',gAO,Fiajb)
+         & MyMolecule,'iaia',gAO,Fiajb)
     !   Fijka
     call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'iiia',gAO,Fijka)
+         & MyMolecule,'iiia',gAO,Fijka)
     call mem_dealloc(gao)
 
     ! Calculate standard CCSD energy (brainless summation in this test code)
@@ -1966,7 +1998,7 @@ contains
     print_level = 0 ! this is not used
     solver_ccmodel = DECinfo%ccmodel
     if(DECinfo%ccmodel == MODEL_CCSDpT) solver_ccmodel = MODEL_CCSD
-
+    if(DECinfo%ccmodel == MODEL_RIMP2)  solver_ccmodel = MODEL_CCSD
 
     if(DECinfo%frozencore) then
        ! Pass only valence orbitals

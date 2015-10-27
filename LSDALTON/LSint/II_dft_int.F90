@@ -406,7 +406,7 @@ REAL(REALK) :: GAOMAX
 REAL(REALK),pointer :: COOR_pt(:,:),WORK(:)
 integer :: XX,NSHELLBLOCKS,NLEN,IPT,NCURLEN,I,IDMAT,WORKLENGTH,WORKLENGTH2
 integer :: W1,W2,W3,W4,W5,W6,W7,W8,nthreads,tid,lugrid,idmat1,idmat2
-integer :: myBoxMemRequirement
+integer :: myBoxMemRequirement,nworktmp,maxKCKTA
 integer,pointer :: INXACT(:)
 TYPE(DFTDATATYPE) :: myDFTDATA
 character(len=22) :: filename
@@ -466,6 +466,10 @@ IF(DOGGA) THEN
 ELSE
    WORKLENGTH2 = maxNactBAST*maxNactBAST+maxNactBAST+2*MIN(myBoxMemRequirement,MXBLLEN*maxNactBAST)
 ENDIF
+IF (NDER.GT. 0) THEN !Used in BLGETGA1
+   maxKCKTA = maxangmom*(maxangmom+1)/2
+   WORKLENGTH2 = MAX(WORKLENGTH2,(9+4*maxKCKTA)*MXBLLEN+maxNactBAST)
+ENDIF
 IF(WORKLENGTH.EQ.0)THEN
    WORKLENGTH = WORKLENGTH2 
 ELSE
@@ -507,6 +511,7 @@ DO XX=1+tid,IT,nthreads
    CALL BUILD_INXACT(NactBAS,NSHELLBLOCKS,BLOCKS,INXACT(1:NactBas),MAXNSHELL) !OUTPUT: INXACT
    CALL CONSTRUCT_ACTIVE_DMAT(NSHELLBLOCKS,MAXNSHELL,BLOCKS,DMAT,NBAST,ACTIVE_DMAT,NactBAS,NDMAT,INXACT(1:NactBas))
    CALL SHELL_TO_ACTORB(NSHELLBLOCKS,BLOCKS,MAXNSHELL) !CHANGE ORBBLOCKS
+   nworktmp = WORKLENGTH-NactBAS
    DO IPT = 1, NLEN, MXBLLEN
       NCURLEN=MIN(MXBLLEN,NLEN-IPT+1)
       COOR_pt => COOR(:,IPT:(IPT+NCURLEN-1))
@@ -514,7 +519,8 @@ DO XX=1+tid,IT,nthreads
       &                NSHELLBLOCKS,SHELLBLOCKS,NactBAS,DOLND,DOGGA,DFTHRI,0,&
       &                NTYPSO,NSOB,MMM,MAXANGMOM,spSIZE,SPHMAT,SPINDEX,MAXNSHELL,NSTART,SHELLANGMOM&
       &                ,CENT,PRIEXPSTART,CC,ushells,CCSTART,CCINDEX,MXPRIM,&
-      &                PRIEXP,NDER,LVALUE,MVALUE,NVALUE,WORK(1:NactBAS),Spherical)
+      &                PRIEXP,NDER,LVALUE,MVALUE,NVALUE,WORK(1:NactBAS),Spherical,&
+      &                WORK(NactBAS+1:WORKLENGTH),nworktmp)
       ! RETURNS: GAO: evaluated orbitals for a batch of grid points.
       !     GAO(:,:,1) contains orbital values.
       !     GAO(:,:,2:4) contains first geom. derivatives. - if requested.
@@ -730,13 +736,13 @@ SUBROUTINE II_BLGETSOS(LUPRI,NVCLEN,GAO,COOR,NBLCNT,IBLCKS,&
      &        NactBAS,DOLND,DOGGA,DFTHRI,IPRINT,NTYPSO,NSOB,MMM,MAXANGMOM,SIZE,&
      &        SPHMAT,SPINDEX,MAXNSHELL,NSTART,SHELLANGMOM,CENT,&
      &        PRIEXPSTART,CC,ushells,CCSTART,CCINDEX,MXPRIM,PRIEXP,NDER,&
-     &        LVALUE,MVALUE,NVALUE,GAOMAX,Spherical)
+     &        LVALUE,MVALUE,NVALUE,GAOMAX,Spherical,WORK,nwork)
 IMPLICIT NONE
 INTEGER,intent(in) :: LUPRI,NVCLEN,NBLCNT,NactBAS,IPRINT,NTYPSO,NSOB,SIZE,MAXANGMOM,MAXNSHELL
 INTEGER,intent(in) :: IBLCKS(2,MAXNSHELL),SPINDEX(MAXANGMOM),NSTART(MAXNSHELL),SHELLANGMOM(MAXNSHELL),ushells
 INTEGER,intent(in) :: PRIEXPSTART(MAXNSHELL),MXPRIM,NDER,CCSTART(ushells),MMM
 integer,intent(in) :: LVALUE(MMM,MAXANGMOM),MVALUE(MMM,MAXANGMOM)
-integer,intent(in) :: NVALUE(MMM,MAXANGMOM)
+integer,intent(in) :: NVALUE(MMM,MAXANGMOM),nwork
 INTEGER,intent(in)     :: CCINDEX(MAXNSHELL)
 REAL(REALK),intent(in) :: PRIEXP(MXPRIM)
 LOGICAL,intent(in)     :: DOLND, DOGGA,Spherical
@@ -746,10 +752,14 @@ REAL(REALK),intent(inout) :: GAOMAX(NactBAS)
 REAL(REALK),intent(in) :: SPHMAT(SIZE)
 REAL(REALK),PARAMETER :: D0 = 0.0E0_realk, DTHRS = 20.0E0_realk
 TYPE(LSMATRIX),intent(in) :: CC(ushells)
+REAL(REALK),intent(inout) :: WORK(nwork)
 !
 REAL(REALK),pointer :: PA(:,:), PA2(:)
 REAL(REALK) :: DFTHRI,CENX,CENY,CENZ
 INTEGER     :: I,IADR,JSTA,ISHELA,KHKTA,KCKTA,SHELLANGMOMA,IBL,J,oooo,IJ,SPVAL,K,IBL2
+INTEGER :: W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18
+INTEGER :: W19,W20,W21,W22,W23,W24,W25,W26
+
 call mem_dft_alloc(PA,3,NVCLEN)
 call mem_dft_alloc(PA2,NVCLEN)
 SPVAL=1
@@ -813,11 +823,41 @@ DO IBL = 1, NBLCNT
               & CCSTART(CCINDEX(ISHELA)),PRIEXP,LVALUE(1:SPVAL,SHELLANGMOMA),&
               & MVALUE(1:SPVAL,SHELLANGMOMA),NVALUE(1:SPVAL,SHELLANGMOMA),SPVAL,Spherical)
       ELSE IF (NDER.GT. 0) THEN
+         W1 = 1
+         W2 = NVCLEN               !GA(NVCLEN)
+         W3 = NVCLEN+1
+         W4 = 2*NVCLEN             !GU(NVCLEN)
+         W5 = 2*NVCLEN+1 
+         W6 = (2+KCKTA)*NVCLEN     !GAO(NVCLEN,KCKTA)
+         W7 = (2+KCKTA)*NVCLEN+1  
+         W8 = (2+2*KCKTA)*NVCLEN   !GAOX(NVCLEN,KCKTA) 
+         W9 = (2+2*KCKTA)*NVCLEN+1
+         W10= (2+3*KCKTA)*NVCLEN   !GAOY(NVCLEN,KCKTA) 
+         W11= (2+3*KCKTA)*NVCLEN+1
+         W12= (2+4*KCKTA)*NVCLEN   !GAOZ(NVCLEN,KCKTA) 
+         W13= (2+4*KCKTA)*NVCLEN+1
+         W14= (3+4*KCKTA)*NVCLEN   !GAX(NVCLEN)
+         W15= (3+4*KCKTA)*NVCLEN+1
+         W16= (4+4*KCKTA)*NVCLEN   !GAY(NVCLEN)
+         W17= (4+4*KCKTA)*NVCLEN+1 
+         W18= (5+4*KCKTA)*NVCLEN   !GAZ(NVCLEN)
+         W19= (5+4*KCKTA)*NVCLEN+1
+         W20= (6+4*KCKTA)*NVCLEN   !P0(NVCLEN)
+         W21= (6+4*KCKTA)*NVCLEN+1
+         W22= (7+4*KCKTA)*NVCLEN   !FX(NVCLEN)
+         W23= (7+4*KCKTA)*NVCLEN+1
+         W24= (8+4*KCKTA)*NVCLEN   !FY(NVCLEN)
+         W25= (8+4*KCKTA)*NVCLEN+1
+         W26= (9+4*KCKTA)*NVCLEN   !FZ(NVCLEN)
+         IF(W26.GT.nwork)call lsquit('programming error in dft int BLGETGA1 WORK not big enough',-1)
          CALL II_BLGETGA1(LUPRI,NVCLEN,NactBAS,NTYPSO,SHELLANGMOMA,KHKTA,KCKTA,MXPRIM,JSTA,&
               & SPHMAT(SPINDEX(SHELLANGMOMA):SPINDEX(SHELLANGMOMA)+KHKTA*KCKTA-1),&
               & GAO,IADR,PA,PA2,DFTHRI,CC(CCINDEX(ISHELA)),&
               & CCSTART(CCINDEX(ISHELA)),PRIEXP,LVALUE(1:SPVAL,SHELLANGMOMA),&
-              & MVALUE(1:SPVAL,SHELLANGMOMA),NVALUE(1:SPVAL,SHELLANGMOMA),SPVAL,Spherical)
+              & MVALUE(1:SPVAL,SHELLANGMOMA),NVALUE(1:SPVAL,SHELLANGMOMA),SPVAL,Spherical,&
+              & WORK(W1:W2),WORK(W3:W4),WORK(W5:W6),WORK(W7:W8),WORK(W9:W10),WORK(W11:W12),&
+              & WORK(W13:W14),WORK(W15:W16),WORK(W17:W18),WORK(W19:W20),WORK(W21:W22),&
+              & WORK(W23:W24),WORK(W25:W26))
          IF (NDER.GT. 1) THEN
             CALL II_BLGETGA2(LUPRI,NVCLEN,NactBAS,SHELLANGMOMA,KHKTA,KCKTA,MXPRIM,JSTA,&
               & SPHMAT(SPINDEX(SHELLANGMOMA):SPINDEX(SHELLANGMOMA)+KHKTA*KCKTA-1),&
@@ -1600,7 +1640,8 @@ END SUBROUTINE II_BLGETGAO
 !> \date 2010
 SUBROUTINE II_BLGETGA1(LUPRI,NVCLEN,NactBAS,NTYPSO,SHELLANGMOMA,KHKTA,KCKTA,MXPRIM,JSTA,&
                      & CSP,GAO,IADR,PA,PA2,DFTHRI,CC,CCSTART,PRIEXP,LVALUE,MVALUE,&
-                     & NVALUE,SPVAL,Spherical)
+                     & NVALUE,SPVAL,Spherical,GA,GU,CAO,CAOX,CAOY,CAOZ,GAX,GAY,GAZ,&
+                     & P0,FX,FY,FZ)
  
 IMPLICIT NONE
 INTEGER,intent(in)        :: NVCLEN,NactBAS,MXPRIM,KHKTA,JSTA,KCKTA,LUPRI,SHELLANGMOMA
@@ -1611,6 +1652,10 @@ REAL(REALK),intent(in)    :: PA(3,NVCLEN),PA2(NVCLEN),DFTHRI
 REAL(REALK),intent(in)    :: CSP(KHKTA,KCKTA),PRIEXP(MXPRIM)
 LOGICAL,intent(in)        :: Spherical
 TYPE(LSMATRIX),intent(in) :: CC
+REAL(REALK),intent(inout) :: GA(NVCLEN),GU(NVCLEN),CAO(NVCLEN,KCKTA)
+REAL(REALK),intent(inout) :: CAOX(NVCLEN,KCKTA),CAOY(NVCLEN,KCKTA),CAOZ(NVCLEN,KCKTA)
+REAL(REALK),intent(inout) :: GAX(NVCLEN),GAY(NVCLEN),GAZ(NVCLEN)
+REAL(REALK),intent(inout) :: P0(NVCLEN),FX(NVCLEN),FY(NVCLEN),FZ(NVCLEN)
 !
 INTEGER                   :: I,J,K
 INTEGER,PARAMETER         :: I0=1, IX=2, IY=3, IZ=4
@@ -1618,11 +1663,6 @@ REAL(REALK)  :: SPHFAC,FAC,TGX,TGY,TGZ
 REAL(REALK)  :: PRICCFVAL,PRIEXPVAL,GMAX,PA_1,PA_2,PA_3,GAVAL,DL,DN,DM
 INTEGER      :: ICOMPA,L,M,N,CCSTART,TEMPI,ISTART
 INTEGER      :: ISTART1,ISTART2,ISTART3,ISTART4,ISTART5
-REAL(REALK), pointer :: CAO(:,:), CAOX(:,:),CAOY(:,:),CAOZ(:,:)
-REAL(REALK),pointer  :: GA(:),GU(:),GAX(:),GAY(:),GAZ(:), P0(:)
-REAL(REALK),pointer  :: FX(:), FY(:), FZ(:),SPH0(:), SPHX(:),SPHY(:), SPHZ(:)
-call mem_dft_alloc(GA,NVCLEN)
-call mem_dft_alloc(GU,NVCLEN)
 !     loop over primitives
 ISTART=IADR
 ISTART1=ISTART+1
@@ -1720,19 +1760,6 @@ ELSE IF (SHELLANGMOMA .EQ. 2) THEN
 ! d and higher orbitals
 ELSE
    IF (GMAX.GT.DFTHRI) THEN
-      IF (Spherical) THEN
-         call mem_dft_alloc(CAO,NVCLEN,KCKTA)
-         call mem_dft_alloc(CAOX,NVCLEN,KCKTA)
-         call mem_dft_alloc(CAOY,NVCLEN,KCKTA)
-         call mem_dft_alloc(CAOZ,NVCLEN,KCKTA)
-      END IF
-      call mem_dft_alloc(GAX,NVCLEN)
-      call mem_dft_alloc(GAY,NVCLEN)
-      call mem_dft_alloc(GAZ,NVCLEN)
-      call mem_dft_alloc(P0,NVCLEN)
-      call mem_dft_alloc(FX,NVCLEN)
-      call mem_dft_alloc(FY,NVCLEN)
-      call mem_dft_alloc(FZ,NVCLEN)
       DO K = 1, NVCLEN
          FX(K) = PA(1,K)*GU(K)
          FY(K) = PA(2,K)*GU(K)
@@ -1789,9 +1816,6 @@ ELSE
             END DO
          END IF
       END DO
-      call mem_dft_dealloc(GAX)
-      call mem_dft_dealloc(GAY)
-      call mem_dft_dealloc(GAZ)
       IF(Spherical) THEN
          IF (SHELLANGMOMA.EQ. 3) THEN !d orbitals
             DO K = 1, NVCLEN
@@ -1849,16 +1873,6 @@ ELSE
             END DO
          END IF
       END IF
-      call mem_dft_dealloc(P0)
-      call mem_dft_dealloc(FX)
-      call mem_dft_dealloc(FY)
-      call mem_dft_dealloc(FZ)
-      IF (Spherical) THEN
-         call mem_dft_dealloc(CAO)
-         call mem_dft_dealloc(CAOX)
-         call mem_dft_dealloc(CAOY)
-         call mem_dft_dealloc(CAOZ)
-      END IF
    ELSE
       IF (.NOT.Spherical) THEN
          DO I = 1, KCKTA
@@ -1902,9 +1916,6 @@ ELSE
       END IF
    END IF
 END IF
-
-call mem_dft_dealloc(GA)
-call mem_dft_dealloc(GU)
 
 END SUBROUTINE II_BLGETGA1
 

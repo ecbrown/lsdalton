@@ -167,6 +167,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    !       & 7.810243, 16.172017, 35.929402 /)
    real(realk),pointer :: LaplaceW(:)   
    ! cublas stuff
+   type(c_ptr), target :: handle_cptr
    type(c_ptr) :: cublas_handle
    integer*4 :: stat
    !> async handle
@@ -217,8 +218,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    ! initialize the CUBLAS context
    stat = cublasCreate_v2(cublas_handle)
    print*,'cublasCreate_v2 gives stat=',stat
-   stat = cudaSetDevice(int(0,kind=4))
-   print*,'cudaSetDevice(0) gives stat=',stat
+!  For some reason this breaks the code - I do not know why.
+!   stat = cudaSetDevice(int(0,kind=4))
+!   print*,'cudaSetDevice(0) gives stat=',stat
    !print*,'known results are:'
    !print*,'cudaSuccess',cudaSuccess
    !print*,'cudaErrorInvalidDevice',cudaErrorInvalidDevice
@@ -227,6 +229,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    ! set the cublas handle to match the synchronous openacc handle 
    !This Breaks the code - I do not know why
    !  stat = acc_set_cuda_stream(acc_async_sync,cublas_handle)
+   handle_cptr = acc_get_cuda_stream(acc_async_sync)
+   stat = cublasSetStream_v2 ( cublas_handle, handle_cptr )
+
 
 #endif
 
@@ -340,7 +345,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    natomsaux = 0
    nbasis2 = 0
 
-   IF(DECinfo%AuxAtomicExtent)THEN
+   IF(DECinfo%FullAuxAtomicExtent)THEN
       call getMolecularDimensions(MyFragment%mylsitem%INPUT%AUXMOLECULE,nAtomsAux,nBasis2,nBasisAux)
    ELSE
       call getMolecularDimensions(MyFragment%mylsitem%SETTING%MOLECULE(1)%p,nAtomsAux,nBasis2,nBasisAux)
@@ -1375,7 +1380,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                   IF(DECinfo%MemDebugPrint)print*,'STD: alloc tvirt2TMP(',nsize3,')'
                   call mem_alloc(tvirt2TMP,nsize3,'RIMP2:tocc2TMP')
                ENDIF
-               !$acc enter data create(tvirt,tvirt2,tvirt2TMP) copyin(Calpha) 
+               !$acc enter data create(tvirt,tvirt2,tvirt2TMP)
                DO I=1,nTiles
                   offsetO = (I-1)*MaxOccSize
                   !Build tvirt(nocc,MaxOccSize,nvirtOut,nvirt)
@@ -3745,7 +3750,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
 #ifdef VAR_CUBLAS
 
    ! Destroy the CUBLAS context
-   !  stat = cublasDestroy_v2(cublas_handle)
+   ! stat = cublasDestroy_v2(cublas_handle)
 
 #endif
 

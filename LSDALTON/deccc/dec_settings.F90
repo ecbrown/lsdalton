@@ -278,7 +278,7 @@ contains
        case('.ABC_TILE'); read(input,*) DECinfo%abc_tile_size
        case('.NBUFFS_IJK'); read(input,*) DECinfo%ijk_nbuffs
        case('.NBUFFS_ABC'); read(input,*) DECinfo%abc_nbuffs
-       case('.ACC_SYNC'); DECinfo%acc_sync = .true.
+       case('.ACC_ASYNC'); DECinfo%acc_async = .true.
        case('.PT_SINGLE_PREC'); DECinfo%pt_single_prec = .true.
        case('.PT_HACK'); DECinfo%pt_hack = .true.
        case('.PT_HACK2'); DECinfo%pt_hack2 = .true.
@@ -519,10 +519,9 @@ contains
 
        !KEYWORDS FOR RIMP2 (.RIMP2) 
        !**************************
-       case('.AUXATOMICEXTENT')
-          !Include all atomic orbitals on all atoms in the molecule (not just fragment) 
-          !maybe need to have a procedure to optimize this set of atoms
-          DECinfo%AuxAtomicExtent  = .true.
+       case('.INCLUDEFULLAUX')
+          !Include all atomic orbitals on all atoms in the molecule 
+          DECinfo%FullAuxAtomicExtent  = .true.
        case('.NAF')
           DECinfo%NAF                      = .true.
        case('.NAFTHRESHOLD')
@@ -632,6 +631,9 @@ contains
           DECinfo%F12=.true.
           DECinfo%F12fragopt=.true.
           doF12 = .TRUE.
+       case('.INCLUDEFULLCABS')
+          !Include all cabsatomic orbitals on all atoms in the molecule 
+          DECinfo%FullCabsAtomicExtent  = .true.
        case('.F12DEBUG')     
           DECinfo%F12=.true.
           DECinfo%F12DEBUG=.true.
@@ -662,6 +664,9 @@ contains
        case('.F12LSV1')     
           DECinfo%NaturalLinearScalingF12Terms   = .true.
           DECinfo%NaturalLinearScalingF12TermsV1 = .true.
+       case('.F12CCSD')
+          DECinfo%F12CCSD=.true.
+          
 
        ! KEYWORDS RELATED TO PAIR FRAGMENTS AND JOB LIST
        ! ***********************************************
@@ -1370,6 +1375,7 @@ contains
     write(lupri,*) 'F12singles ', DECinfo%F12singles
     write(lupri,*) 'F12fragopt ', DECitem%F12fragopt
     write(lupri,*) 'F12CCOUPLING',DECinfo%F12Ccoupling
+    write(lupri,*) 'F12CCSD',DECinfo%F12CCSD
     write(lupri,*) 'mpisplit ', DECitem%mpisplit
     write(lupri,*) 'rimpisplit ', DECitem%rimpisplit
     write(lupri,*) 'MPIgroupsize ', DECitem%MPIgroupsize

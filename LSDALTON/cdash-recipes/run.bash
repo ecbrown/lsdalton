@@ -23,7 +23,7 @@ host=$(hostname)
 if [[ $buil != "continuous" && $buil != "nightly" && $buil != "GitlabCI" ]]
 then
    echo "Only continuous and nightly are supported"
-   exit
+   exit 1
 fi
 
 Tmpdirmade="False"
@@ -32,7 +32,7 @@ then
    if [[ -z $tmpd ]]
    then
       echo "Tmpdir not given"
-      exit
+      exit 2 
    fi
    if [[ ! -d $tmpd ]]
    then
@@ -57,6 +57,7 @@ else
    p=${pname/"$sname"/}$host/$buil$testext
 fi
 #check if info for host exists
+ret=0
 if [[ ! -d $p ]]
 then
    echo "Information for host \"$host\" and build \"$buil\" not found"
@@ -65,6 +66,11 @@ else
    do
       echo $name $tmpd
       bash $name $tmpd
+      if [[ $? != 0 ]]
+      then
+         ret=$?
+      fi
+
       #if nighly remove the repo from the tmp dir  
       if [[ "$buil" == "nightly" ]]
       then
@@ -79,3 +85,4 @@ then
    echo "Removing Tmpdir: rm -rf $tmpd"
    rm -rf $tmpd
 fi
+exit $ret

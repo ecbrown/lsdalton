@@ -741,7 +741,7 @@ subroutine print_dec_info()
              & DECinfo%estimateINITradius*bohr_to_angstrom
         end if
         ! Pair estimates
-        write(LU,'(a,a)')     'Pair estimate model                                 =     ', &
+        write(LU,'(a,a)')     'Pair estimate model                                 =           ', &
              & DECinfo%cc_models(DECinfo%PairEstimateModel)
    endif
 
@@ -752,8 +752,11 @@ subroutine print_dec_info()
    write(LU,'(a,i5)')    'Print level                                         =           ',DECinfo%PL
    write(LU,'(a,A5)')    'Fragment-adapted orbitals                           =           ',&
         & LogicString(Log2It(DECinfo%FragAdapt))
-   write(LU,'(a,ES12.4)')'The Integral Screening threshold                    =           ',&
+   write(LU,'(a,g15.3)') 'The Integral Screening threshold                    = ',&
         & DECinfo%IntegralThreshold
+   write(LU,'(a,A5)')    'Memory Distribute Full info                         =           ',&
+        & LogicString(Log2It(DECinfo%distribute_fullmolecule))
+
 
    !Oribtal Assignment 
    write(LU,'(A)') ' '
@@ -765,26 +768,36 @@ subroutine print_dec_info()
    endif
 
    !Fragment Optimization 
-   IF(DECinfo%ccModel.NE.MODEL_MP2)THEN
-      write(LU,'(A)') ' '
-      ! for CC models beyond MP2 (e.g. CCSD), option to use MP2 optimized fragments
-      write(LU,'(A,A)')'The wave function Model used for Atomic Fragment expansion scheme = ',&
-           & DECinfo%cc_models(DECinfo%fragopt_exp_model)
-      IF(DECinfo%fragopt_exp_model.NE.DECinfo%ccModel)THEN
-         write(LU,'(A)')'This wave function model can be changed using the .FRAGEXPMODEL keyword'
-         write(LU,'(A)')'.FRAGEXPMODEL'
-         write(LU,'(A1,A)')'.',DECinfo%cc_models(DECinfo%ccModel)
-      ENDIF
-      write(LU,'(A,A)')'Wave function Model used for Atomic Fragment reduction scheme = ',&
-           & DECinfo%cc_models(DECinfo%fragopt_red_model)
-      IF(DECinfo%fragopt_red_model.NE.DECinfo%ccModel)THEN
-         write(LU,'(A)')'This wave function model can be changed using the .FRAGREDMODEL keyword'
-         write(LU,'(A)')'.FRAGREDMODEL'
-         write(LU,'(A1,A)')'.',DECinfo%cc_models(DECinfo%ccModel)
-      ENDIF
+   write(LU,'(A)') ' '
+   ! for CC models beyond MP2 (e.g. CCSD), option to use MP2 optimized fragments
+   write(LU,'(A,A)')'The wave function Model used for Atomic Fragment expansion scheme = ',&
+        & DECinfo%cc_models(DECinfo%fragopt_exp_model)
+   IF(DECinfo%fragopt_exp_model.NE.DECinfo%ccModel)THEN
+      write(LU,'(A)')'This wave function model can be changed using the .FRAGEXPMODEL keyword'
+      write(LU,'(A)')'.FRAGEXPMODEL'
+      write(LU,'(A1,A)')'.',DECinfo%cc_models(DECinfo%ccModel)
+   ENDIF
+   write(LU,'(A,A)')'Wave function Model used for Atomic Fragment reduction scheme = ',&
+        & DECinfo%cc_models(DECinfo%fragopt_red_model)
+   IF(DECinfo%fragopt_red_model.NE.DECinfo%ccModel)THEN
+      write(LU,'(A)')'This wave function model can be changed using the .FRAGREDMODEL keyword'
+      write(LU,'(A)')'.FRAGREDMODEL'
+      write(LU,'(A1,A)')'.',DECinfo%cc_models(DECinfo%ccModel)
    ENDIF
   ENDIF
   write(LU,*)
+
+  IF(DECinfo%ccModel.EQ.MODEL_RIMP2)THEN
+     write(LU,'(/,a)') '--------------------------'
+     write(LU,'(a)')   '  RI-MP2 input            '
+     write(LU,'(a,/)') '--------------------------'
+     write(LU,'(a,A5)') 'Full Molecular Auxiliary Atomic Extent              =           ',&
+          & LogicString(Log2It(DECinfo%FullAuxAtomicExtent))
+     write(LU,'(a,A5)') 'Use Natural Auxiliary Functions (NAF)               =           ',&
+          & LogicString(Log2It(DECinfo%NAF))
+     write(LU,'(a,A5)') 'Use Laplace Transform                               =           ',&
+          & LogicString(Log2It(DECinfo%RIMP2_Laplace))
+  ENDIF
 
   ! print cc parameters
   write(LU,'(/,a)') '--------------------------'

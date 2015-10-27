@@ -7,6 +7,7 @@ use matrix_module
 use matrix_operations
 use matrix_operations_aux
 use memory_handling
+use matrixp_operations, only: matrixp_nullify
 !use lstiming!, only: lstimer
 contains
 
@@ -18,6 +19,8 @@ contains
      real (realk)                 :: tstart, tend, dummy
      integer                      :: iter, lupri
      logical                      :: converged = .false., diverging = .false.
+     type(matrixp) :: dummym
+     call matrixp_nullify(dummym)
 #define MAX_ITER 50
 
    ! temporary arrays

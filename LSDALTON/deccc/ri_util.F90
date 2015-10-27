@@ -122,13 +122,13 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   ENDIF
   call GetOperatorFromCharacter(MetricOper,intspec(5),mylsitem%Setting)
 
-  IF(DECinfo%AuxAtomicExtent)THEN
+  IF(DECinfo%FullAuxAtomicExtent)THEN
      molecule1 => mylsitem%SETTING%MOLECULE(1)%p
      mylsitem%SETTING%MOLECULE(1)%p => mylsitem%INPUT%AUXMOLECULE
   ENDIF
   call determine_maxBatchOrbitalsize(DECinfo%output,&
        & Mylsitem%setting,MinAuxBatch,intspec(1))
-  IF(DECinfo%AuxAtomicExtent)THEN
+  IF(DECinfo%FullAuxAtomicExtent)THEN
      mylsitem%SETTING%MOLECULE(1)%p => molecule1
   ENDIF
 
@@ -223,7 +223,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
               call mem_alloc(AlphaBeta,nbasisAux,nbasisAux,'RIUTIL:AlphaBeta')
            ENDIF
         ENDIF
-        IF(DECinfo%AuxAtomicExtent)THEN
+        IF(DECinfo%FullAuxAtomicExtent)THEN
            molecule1 => mylsitem%SETTING%MOLECULE(1)%p
            molecule2 => mylsitem%SETTING%MOLECULE(2)%p
            molecule3 => mylsitem%SETTING%MOLECULE(3)%p
@@ -242,7 +242,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
                 & AlphaBetaDecomp,mylsitem%setting,nbasisAux,MetricOper)
         ENDIF
 !        CALL LSTIMER('DF_Calpha:AlphaBeta',TS4,TE4,LUPRI,ForcePrint)
-        IF(DECinfo%AuxAtomicExtent)THEN
+        IF(DECinfo%FullAuxAtomicExtent)THEN
            mylsitem%SETTING%MOLECULE(1)%p => molecule1
            mylsitem%SETTING%MOLECULE(2)%p => molecule2
            mylsitem%SETTING%MOLECULE(3)%p => molecule3
@@ -290,14 +290,14 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   dim1 = nBasisAux
   noOMP = .FALSE.
   !Output the Aux dimensions for each node nAuxMPI of the Integral
-  IF(DECinfo%AuxAtomicExtent)THEN
+  IF(DECinfo%FullAuxAtomicExtent)THEN
      molecule1 => mylsitem%SETTING%MOLECULE(1)%p
      mylsitem%SETTING%MOLECULE(1)%p => mylsitem%INPUT%AUXMOLECULE
   ENDIF
   call II_get_RI_AlphaCD_3CenterIntFullOnAllNNdim(mylsitem%setting,&
        & nAuxMPI,IndexToGlobal,numnodes,MaxnAuxMPI,intspec(1),&
        & GindexToLocal,nbasisAux)
-  IF(DECinfo%AuxAtomicExtent)THEN
+  IF(DECinfo%FullAuxAtomicExtent)THEN
      mylsitem%SETTING%MOLECULE(1)%p => molecule1
   ENDIF
 
@@ -376,7 +376,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   ! Obtain 3 center RI integrals (alpha,a,i) 
   !=====================================================================================
   
-  IF(DECinfo%AuxAtomicExtent)THEN
+  IF(DECinfo%FullAuxAtomicExtent)THEN
      molecule1 => mylsitem%SETTING%MOLECULE(1)%p
      molecule2 => mylsitem%SETTING%MOLECULE(2)%p
      mylsitem%SETTING%MOLECULE(1)%p => mylsitem%INPUT%AUXMOLECULE
@@ -468,6 +468,11 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
        & AlphaCD3,mylsitem%setting,nbasisAux,nbasis1,nbasis2,intspec(1:4),MaxNaux,&
        & nvirt,nocc,.TRUE.,Cvirt,Cocc,nthreads,dim1,GindexToLocal,DECinfo%PL,&
        & DECinfo%MemDebugPrint,use_bg_buf)
+
+  IF(DECinfo%FullAuxAtomicExtent)THEN
+     mylsitem%SETTING%MOLECULE(1)%p => molecule1
+     mylsitem%SETTING%MOLECULE(2)%p => molecule2
+  ENDIF
   
   IF(DECinfo%MemDebugPrint)THEN
      !-2 to avoid round off isssues. 
@@ -507,11 +512,6 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
 !  call sleep(mynum*10)
 !  print*,'XXX AlphaCD3 dim1=',dim1,'mynum',mynum
 !  call ls_output(AlphaCD3,1,dim1,1,4,dim1,nvirt*nocc,1,6)
-  
-  IF(DECinfo%AuxAtomicExtent)THEN
-     mylsitem%SETTING%MOLECULE(1)%p => molecule1
-     mylsitem%SETTING%MOLECULE(2)%p => molecule2
-  ENDIF
   
 #ifdef VAR_MPI
   IF(PerformReduction.NE.0)THEN
@@ -1169,7 +1169,7 @@ subroutine Build_RobustERImatU(myLSitem,master,nbasisAux,&
   ! Master Obtains (alpha|beta) ERI in Auxiliary Basis 
   !=====================================================================================
   IF(master)THEN
-     IF(DECinfo%AuxAtomicExtent)THEN
+     IF(DECinfo%FullAuxAtomicExtent)THEN
         molecule1 => mylsitem%SETTING%MOLECULE(1)%p
         molecule2 => mylsitem%SETTING%MOLECULE(2)%p
         molecule3 => mylsitem%SETTING%MOLECULE(3)%p
@@ -1183,7 +1183,7 @@ subroutine Build_RobustERImatU(myLSitem,master,nbasisAux,&
      call II_get_RI_AlphaBeta_2centerInt(DECinfo%output,DECinfo%output,&
           & Umat,mylsitem%setting,nbasisAux,MetricOper)
 !     CALL LSTIMER('DF_Calpha:AlphaBeta',TS4,TE4,LUPRI,ForcePrint)
-     IF(DECinfo%AuxAtomicExtent)THEN
+     IF(DECinfo%FullAuxAtomicExtent)THEN
         mylsitem%SETTING%MOLECULE(1)%p => molecule1
         mylsitem%SETTING%MOLECULE(2)%p => molecule2
         mylsitem%SETTING%MOLECULE(3)%p => molecule3
@@ -1786,7 +1786,7 @@ subroutine Build_CalphaMO(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
      call mem_alloc(startAuxMPI,nAtomsAux,numnodes,'RIUTIL1:startAuxMPI')  !startindex in full (nbasisAux)
      call mem_alloc(AtomsMPI,nAtomsAux,numnodes,'RIUTIL1:AtomsMPI')!identity of atoms in full molecule
      call mem_alloc(nAuxMPI,nAtomsAux,numnodes,'RIUTIL1:nAuxMPI')  !nauxBasis functions for each of the nAtomsMPI
-     IF(DECinfo%AuxAtomicExtent)THEN   
+     IF(DECinfo%FullAuxAtomicExtent)THEN   
         call getRIbasisMPI(mylsitem%INPUT%AUXMOLECULE,nAtomsAux,numnodes,&
              & nbasisAuxMPI,startAuxMPI,AtomsMPI,nAtomsMPI,nAuxMPI)
      ELSE
@@ -1818,7 +1818,7 @@ subroutine Build_CalphaMO(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
            call mem_alloc(AlphaBeta,nbasisAux,nbasisAux,'RIUTIL1:AlphaBeta')
         ENDIF
 !        CALL LSTIMER('START ',TS3,TE3,LUPRI,FORCEPRINT)
-        IF(DECinfo%AuxAtomicExtent)THEN
+        IF(DECinfo%FullAuxAtomicExtent)THEN
            molecule1 => mylsitem%SETTING%MOLECULE(1)%p
            molecule2 => mylsitem%SETTING%MOLECULE(2)%p
            molecule3 => mylsitem%SETTING%MOLECULE(3)%p
@@ -1835,7 +1835,7 @@ subroutine Build_CalphaMO(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
            call II_get_RI_AlphaBeta_2centerInt(DECinfo%output,DECinfo%output,&
                 & AlphaBeta,mylsitem%setting,nbasisAux)
         ENDIF
-        IF(DECinfo%AuxAtomicExtent)THEN
+        IF(DECinfo%FullAuxAtomicExtent)THEN
            mylsitem%SETTING%MOLECULE(1)%p => molecule1
            mylsitem%SETTING%MOLECULE(2)%p => molecule2
            mylsitem%SETTING%MOLECULE(3)%p => molecule3
@@ -1915,7 +1915,7 @@ subroutine Build_CalphaMO(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
      !will have the dimensions (MynbasisAuxMPI,nvirt,nocc) 
      !nbasisAuxMPI is nbasisAux divided out on the nodes so roughly 
      !nbasisAuxMPI = nbasisAux/numnodes
-     IF(DECinfo%AuxAtomicExtent)THEN
+     IF(DECinfo%FullAuxAtomicExtent)THEN
         molecule1 => mylsitem%SETTING%MOLECULE(1)%p
         molecule2 => mylsitem%SETTING%MOLECULE(2)%p
         mylsitem%SETTING%MOLECULE(1)%p => mylsitem%INPUT%AUXMOLECULE
@@ -1930,7 +1930,7 @@ subroutine Build_CalphaMO(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
              & AlphaCD3,mylsitem%setting,nbasisAux,nbasis,&
              & nvirt,nocc,Cvirt,Cocc,maxsize,mynum,numnodes,use_bg_buf)
      ENDIF
-     IF(DECinfo%AuxAtomicExtent)THEN
+     IF(DECinfo%FullAuxAtomicExtent)THEN
         mylsitem%SETTING%MOLECULE(1)%p => molecule1
         mylsitem%SETTING%MOLECULE(2)%p => molecule2
      ENDIF
@@ -2160,7 +2160,7 @@ subroutine Build_RIMP2grad(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
      call mem_alloc(startAuxMPI,nAtomsAux,numnodes,'RIGRAD:startAuxMPI')  !startindex in full (nbasisAux)
      call mem_alloc(AtomsMPI,nAtomsAux,numnodes,'RIGRAD:AtomsMPI') !identity of atoms in full molecule
      call mem_alloc(nAuxMPI,nAtomsAux,numnodes,'RIGRAD:nAuxMPI')   !nauxBasis functions for each of the nAtomsMPI
-     IF(DECinfo%AuxAtomicExtent)THEN   
+     IF(DECinfo%FullAuxAtomicExtent)THEN   
         call getRIbasisMPI(mylsitem%INPUT%AUXMOLECULE,nAtomsAux,numnodes,&
              & nbasisAuxMPI,startAuxMPI,AtomsMPI,nAtomsMPI,nAuxMPI)
      ELSE
