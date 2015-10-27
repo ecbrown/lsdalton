@@ -24,9 +24,10 @@ module response_noOpenRSP_module
   use nuclei_selected_shielding_mod  
   ! For LCCX:
   use optimlocMOD, only: optimloc
-  use DEC_typedef_module, only: DECinfo
+  use DEC_typedef_module, only: DECinfo!, dec_set_default_config
 #ifdef VAR_DEC
-  use dec_main_mod!, only: dec_main_prog
+  use dec_main_mod, only: dec_main_prog_input
+  !use DEC_settings_mod, only: find_model_number_from_input, check_dec_input
 #endif
   !***********************************************************************
   ! Driver routine for linear response (polarizability), NMR shielding and 
@@ -494,6 +495,7 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
    integer, pointer :: iwork(:)
 
    character(len=30) :: filename
+   character(len=80) :: word
 
    PL = config%response%PL ! print level
    lupri = molcfg%lupri
@@ -558,6 +560,24 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
       ! Get excitation energy:
       ! **********************
 #ifdef VAR_DEC
+
+      ! Set DECinfo in accordance with response calc:
+      !call dec_set_default_config(lupri)
+      !DECinfo%CCexci = .true.
+      DECinfo%JacobianNumEival = n
+      !DECinfo%use_system_memory_info = .true.
+      !DECinfo%CCthrSpecified=.true.
+      !DECinfo%JacobianThr = config%response%RSPSOLVERinput%rsp_thresh
+      !DECinfo%ccConvergenceThreshold = 1.0E1_realk*DECinfo%JacobianThr
+      !print *, "DBG thres",DECinfo%JacobianThr,DECinfo%ccConvergenceThreshold
+      !DECinfo%full_molecular_cc = .true.
+      !DECinfo%doDEC = .true.
+      !DECinfo%output = lupri
+        
+      !word = '.CCSD'
+      !call find_model_number_from_input(word, DECinfo%ccModel)
+      !call check_dec_input()
+
       call dec_main_prog_input(ls,config,F,D,NTO,ener)
 #else
       call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)

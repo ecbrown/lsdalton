@@ -40,7 +40,7 @@ contains
     LOGICAL,intent(inout)                :: READWORD
     !> Logical unit number for LSDALTON.INP
     integer,intent(in) :: input
-    !> Logical unit number for DALTON.OUT
+    !> Logical unit number for LSDALTON.OUT
     integer,intent(in) :: output
     !> Word read from input
     character(len=80),intent(inout) :: word
