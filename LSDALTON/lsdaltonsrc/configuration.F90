@@ -1096,7 +1096,7 @@ subroutine DEC_meaningful_input(config)
         CALL lsquit('MP2 RI input inconsitensy: add fitting basis set',config%lupri)
      endif
      ! DEC and response do not go together right now...
-     if(config%response%tasks%doResponse) then
+     if(config%response%tasks%doResponse .and. (.not. config%response%tasks%doLCCX)) then
         call lsquit('Error in input: **DEC or **CC cannot be used together with **RESPONS!',-1)
      end if
 

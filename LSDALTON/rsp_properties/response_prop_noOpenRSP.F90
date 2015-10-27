@@ -22,7 +22,12 @@ module response_noOpenRSP_module
   use response_wrapper_type_module, only: ALPHAinputItem,NMRinputItem
   use ls_Integral_Interface
   use nuclei_selected_shielding_mod  
+  ! For LCCX:
   use optimlocMOD, only: optimloc
+  use DEC_typedef_module, only: DECinfo
+#ifdef VAR_DEC
+  use dec_main_mod!, only: dec_main_prog
+#endif
   !***********************************************************************
   ! Driver routine for linear response (polarizability), NMR shielding and 
   ! excitation energies (quadratic response and hessian in the future)
@@ -95,7 +100,7 @@ subroutine lsdalton_response_noOpenRSP(ls,config,F,D,S)
 
         ! Calculate excitation energies using local approximations:
         if (config%response%tasks%doLCCX) then
-           call local_cc_excitation_energy_driver(D(1),S,ls,molcfg,config)
+           call local_cc_excitation_energy_driver(F(1),D(1),S,ls,molcfg,config)
         end if
      endif
      if(config%response%RSPSOLVERinput%rsp_mo_precond)then
@@ -465,11 +470,11 @@ end subroutine get_natural_transition_orbitals
 !
 !> Author:  Pablo Baudin
 !> Date:    Oct. 2015
-subroutine local_cc_excitation_energy_driver(D,S,ls,molcfg,config)
+subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
 
    implicit none
 
-   type(Matrix), intent(in) :: D, S
+   type(Matrix), intent(inout) :: F, D, S
    type(lsitem), intent(inout) :: ls
    type(rsp_molcfg), intent(in) :: molcfg
    type(configItem), intent(in) :: config
@@ -479,7 +484,7 @@ subroutine local_cc_excitation_energy_driver(D,S,ls,molcfg,config)
    type(Matrix) :: Uocc, Vvir, NTO, C
    type(Matrix) :: tempm1, tempm2
 
-   real(realk) :: norm, xvec, yvec
+   real(realk) :: norm, xvec, yvec, ener
    real(realk), pointer :: optwrk(:), sv(:)
 
    integer :: p,q,a,i,n
@@ -549,11 +554,14 @@ subroutine local_cc_excitation_energy_driver(D,S,ls,molcfg,config)
       NTO%elms(1+i*ndim+nocc*ndim:ndim*ndim) = tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo))
       call mat_free(tempm1)
 
-      ! Solve CCSD amplitude equations.
-      ! *******************************
 
-      ! Get CCSD excitation energies.
-      ! *****************************
+      ! Get excitation energy:
+      ! **********************
+#ifdef VAR_DEC
+      call dec_main_prog_input(ls,config,F,D,NTO,ener)
+#else
+      call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
+#endif
 
       call mat_free(NTO)
    end do exci
