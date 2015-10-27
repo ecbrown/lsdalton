@@ -512,7 +512,9 @@ DO
             CASE('.SKIPSCFLOOP');    
                config%diag%CFG_restart =  .TRUE.
                config%skipscfloop =  .TRUE.
-            CASE('.RESTART');    config%diag%CFG_restart =  .TRUE.
+            CASE('.RESTART');    
+               config%diag%CFG_restart =  .TRUE.
+               config%opt%add_atoms_start=.FALSE.
             CASE('.CRASHCALC');    config%opt%crashcalc =  .TRUE.
             CASE('.TESTABSVAL');    config%decomp%debugAbsOverlap=.true.
             CASE('.PURIFYRESTARTDENSITY'); config%diag%CFG_purifyrestart =  .TRUE.
