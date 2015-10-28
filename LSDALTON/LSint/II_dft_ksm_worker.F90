@@ -4611,16 +4611,17 @@ IF (NRED.GT. 0) THEN
             &     TMP(:,:,ALPHA),NBLEN,0.0E0_realk,EXCRED(:,:,ALPHA),NRED)
     ENDIF
  ENDDO
+!$OMP CRITICAL
  DO ALPHA=1,3
   DO JRED=1,NRED    !Jred is reduced index
    J = INXRED(JRED) !J is orbital index
    DO IRED=1,NRED   !Ired is reduced index
     I = INXRED(IRED)!I is orbital index 
-!$OMP ATOMIC
     EXCMAT(I,J,ALPHA) = EXCMAT(I,J,ALPHA) + EXCRED(IRED,JRED,ALPHA)
    ENDDO
   ENDDO
  ENDDO
+!$OMP END CRITICAL
  call mem_dft_dealloc(EXCRED)
 ENDIF
 call mem_dft_dealloc(GAORED)
@@ -4762,16 +4763,16 @@ IF (NRED.GT. 0) THEN
        ENDIF
     ENDDO
  ENDDO
+!$OMP CRITICAL
  DO ALPHA=1,3
   DO JRED=1,NRED     !Jred is reduced index
    J = INXRED(JRED)  !J is orbital index
    DO IRED=1,NRED    !Ired is reduced index
-    I = INXRED(IRED) !I is orbital index
-!$OMP ATOMIC
-    EXCMAT(I,J,ALPHA) = EXCMAT(I,J,ALPHA) + EXCRED(IRED,JRED,ALPHA)
+    EXCMAT(INXRED(IRED),J,ALPHA) = EXCMAT(INXRED(IRED),J,ALPHA) + EXCRED(IRED,JRED,ALPHA)
    ENDDO
   ENDDO
  ENDDO
+!$OMP END CRITICAL
  call mem_dft_dealloc(EXCRED)
 ENDIF
 
