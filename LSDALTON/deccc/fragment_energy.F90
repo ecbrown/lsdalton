@@ -2408,7 +2408,7 @@ end subroutine AddF12CcouplingCorrection
 
      !> number of occ/vir orbitals in each atom:
      integer, dimension(natoms) :: nocc_per_atom, nvir_per_atom
-     !> Logical vector telling which orbital is include in the fragment
+     !> Logical vector telling which orbital is included in the fragment
      logical, pointer :: Occ_AOS(:), Vir_AOS(:)
      !> Expansion priority lists:
      integer, pointer :: exp_list_occ(:), exp_list_vir(:), exp_comb_list(:)

@@ -102,14 +102,23 @@ contains
 
 
 
-    ! *************************************************
-    ! Optimize all atomic fragments and calculate pairs
-    ! *************************************************
-    call mem_alloc(FragEnergiesOcc,MyMolecule%nfrags,MyMolecule%nfrags)
-    call mem_alloc(AtomicFragments,MyMolecule%nfrags)
-    call main_fragment_driver(MyMolecule,mylsitem,D,&
-         &OccOrbitals,virtOrbitals,natoms,nocc,nvirt,EHF,Ecorr,molgrad,&
-         & Eerr,FragEnergiesOcc,AtomicFragments,.false.)
+    if (DECinfo%lccx) then
+       ! *************************************************
+       ! Build molecular fragment and solve amplitude
+       ! and eigenvalue equations
+       ! *************************************************
+       call local_cc_excitation_energy_driver(mymolecule,mylsitem, &
+          & OccOrbitals,virtOrbitals)
+    else
+       ! *************************************************
+       ! Optimize all atomic fragments and calculate pairs
+       ! *************************************************
+       call mem_alloc(FragEnergiesOcc,MyMolecule%nfrags,MyMolecule%nfrags)
+       call mem_alloc(AtomicFragments,MyMolecule%nfrags)
+       call main_fragment_driver(MyMolecule,mylsitem,D,&
+          &OccOrbitals,virtOrbitals,natoms,nocc,nvirt,EHF,Ecorr,molgrad,&
+          & Eerr,FragEnergiesOcc,AtomicFragments,.false.)
+    end if
 
 
     ! Delete orbitals
@@ -615,6 +624,124 @@ contains
     call LSTIMER('DEC FINAL',tcpu,twall,DECinfo%output,ForcePrintTime)
 
   end subroutine main_fragment_driver
+
+  !> \brief driver for local coupled cluster excitation energies
+  !> \author Pablo Baudin
+  !> \date Oct. 2013
+  subroutine local_cc_excitation_energy_driver(mymolecule,mylsitem, &
+        & OccOrbitals,virOrbitals)
+
+     implicit none
+
+     !> Full molecule info
+     type(fullmolecule), intent(inout) :: MyMolecule
+     !> Integral info
+     type(lsitem), intent(inout) :: mylsitem
+     !> Occupied orbitals in DEC format
+     type(decorbital), intent(inout) :: OccOrbitals(:)
+     !> virtual orbitals in DEC format
+     type(decorbital), intent(inout) :: VirOrbitals(:)
+
+     !> local variables
+     integer :: nocc, nvir, norb, nnto, central_atom
+     !> Logical vectors telling which orbitals to include in the fragment
+     logical, pointer :: Occ_AOS(:), Vir_AOS(:)
+     !> CC amplitudes and integrals
+     type(tensor) :: t1, t2, vovo
+     !> Main LCCX fragment
+     type(decfrag) :: fragment
+
+
+     ! Initialization
+     ! **************
+     nocc = mymolecule%nocc
+     nvir = mymolecule%nvirt
+     norb = mymolecule%nMO
+     nnto = DECinfo%nNTO_pairs
+
+     call mem_alloc(occ_list,nocc,'local_cc_excitation_energy_driver: occ_list')
+     call mem_alloc(vir_list,nvir,'local_cc_excitation_energy_driver: vir_list')
+     occ_list(:) = .false.
+     vir_list(:) = .false.
+
+     call mem_alloc(dist_nto_orb,2*nnto,norb,'local_cc_excitation_energy_driver: dist_nto_orb')
+     call mem_alloc(ntos_priotity_list,norb,'local_cc_excitation_energy_driver: ntos_priotity_list')
+     call mem_alloc(track_ntos,norb,'local_cc_excitation_energy_driver: track_ntos')
+
+     ! Build list of orbitals to include in fragment
+     ! *********************************************
+
+     ! Sanity check, we need at least one pair of NTOs (occ and vir)
+     if (nnto < 1) call lsquit("ERROR(local_cc_excitation_energy_driver):&
+        & Number of NTO pairs lower than 1",DECinfo%output)
+
+     ! Set atomic site to be the one where the first occupied NTO is assigned.
+     central_atom = OccOrbitals(1)%centralatom
+
+     ! get distance table between NTOs and all orbitals
+     call general_distance_table(nnto,nocc,MyMolecule%carmomocc(:,1:nnto), &
+        & MyMolecule%carmomocc,dist_nto_orb(1:nnto,1:nocc))
+     call general_distance_table(nnto,nvir,MyMolecule%carmomocc(:,1:nnto), &
+        & MyMolecule%carmomvirt,dist_nto_orb(1:nnto,1+nocc:norb))
+     call general_distance_table(nnto,nocc,MyMolecule%carmomvirt(:,1:nnto), &
+        & MyMolecule%carmomocc,dist_nto_orb(1+nnto:2*nnto,1:nocc))
+     call general_distance_table(nnto,nvir,MyMolecule%carmomvirt(:,1:nnto), &
+        & MyMolecule%carmomvirt,dist_nto_orb(1+nnto:2*nnto,1+nocc:norb))
+
+     ! Loop over NTOs
+     do i=1,2*nnto
+
+        ! Treat occupied NTO
+        call GetSortedList(ntos_priotity_list,track_ntos,dist_nto_orb,2*nnto,norb,i)
+
+        ! include closest orbitals to current NTO.
+        nincl = 0
+        do j=1,norb
+           k = track_ntos(j)
+           if (k <= nocc) then
+              occ_list(k) = .true.
+              nincl = nincl + 1
+           else
+              vir_list(k) = .true.
+              nincl = nincl + 1
+           end if
+           if (nincl >= norb_to_incl) exit
+        end do
+     end do
+
+     ! Sanity check: All NTOs need to be included.
+     do i=1.nnto
+        if (.not.(occ_list(i) .and. vir_list(i))) then
+           call lsquit("ERROR(local_cc_excitation_energy_driver): one or several&
+              & NTOs are not included in fragment",DECinfo%output)
+        end if
+     end do
+
+
+     ! Build fragment
+     ! **************
+     call atomic_fragment_init_orbital_specific(central_atom,nvir,nocc,vir_list, &
+        & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.false.,.false.)
+
+
+     ! Solve amplitudes and eigenvalue equation for fragment
+     ! *****************************************************
+     call fragment_ccsolver(fragment,t1,t2,VOVO)
+
+
+     ! Free stuff
+     ! **********
+     call tensor_free(t1)
+     call tensor_free(t2)
+     call tensor_free(VOVO)
+     call mem_dealloc(occ_list,nocc)
+     call mem_dealloc(vir_list,nvir)
+     call mem_dealloc(dist_nto_orb)
+     call mem_dealloc(ntos_priotity_list)
+     call mem_dealloc(track_ntos)
+
+  end subroutine local_cc_excitation_energy_driver
+
 
   subroutine ObtainModelEnergyFromEnergies(ccmodel,energies,Ecorr,doSOS)
     implicit none
