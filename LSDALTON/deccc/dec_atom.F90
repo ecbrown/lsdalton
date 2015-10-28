@@ -812,7 +812,9 @@ contains
           call mem_alloc(esti_list_vir,nvirt)
           call mem_alloc(Occ_AOS,nocc)
           call mem_alloc(Vir_AOS,nvirt)
-        
+          call mem_alloc(D0,nocc+nvirt)
+          D0=0
+ 
           ! Get orbital priority list and number of orbital for esti frags
           call define_frag_expansion(nocc,nvirt,nfrags,MyAtom,MyMolecule, &
                & AtomicFragments(MyAtom),esti_list_occ,esti_list_vir,D0,D1,D2,D3,D4)
@@ -821,6 +823,7 @@ contains
           call expand_fragment(nocc,nvirt,esti_list_occ,esti_list_vir,D0,nesti_occ, &
                & nesti_vir,MyAtom,MyMolecule,OccOrbitals,virtOrbitals,Occ_AOS,Vir_AOS, &
                & full_mol,.true.)
+          call mem_dealloc(D0)
           ! Initialize fragment base on orbital lists Occ_AOS/Vir_AOS:
         
           call atomic_fragment_init_orbital_specific(MyAtom,nvirt,nocc,Vir_AOS, &
