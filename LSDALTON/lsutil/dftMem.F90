@@ -185,9 +185,11 @@ implicit none
 integer,intent(in)  :: n
 REAL(REALK),pointer :: A(:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 call mem_alloc(A,n)
 nsize = size(A)*mem_realsize
 call mem_allocated_mem_dft(nsize)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE real_dft_allocate_1dim
 
 SUBROUTINE real_dft_allocate_2dim(A,n1,n2)
@@ -195,9 +197,11 @@ implicit none
 integer,intent(in)  :: n1, n2
 REAL(REALK),pointer :: A(:,:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 call mem_alloc(A,n1,n2)
 nsize = size(A)*mem_realsize
 call mem_allocated_mem_dft(nsize)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE real_dft_allocate_2dim
 
 SUBROUTINE real_dft_allocate_3dim(A,n1,n2,n3)
@@ -205,9 +209,11 @@ implicit none
 integer,intent(in)  :: n1, n2, n3
 REAL(REALK),pointer :: A(:,:,:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 call mem_alloc(A,n1,n2,n3)
 nsize = size(A)*mem_realsize
 call mem_allocated_mem_dft(nsize)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE real_dft_allocate_3dim
 
 SUBROUTINE real_dft_allocate_4dim(A,n1,n2,n3,n4)
@@ -215,9 +221,11 @@ implicit none
 integer,intent(in)  :: n1,n2,n3,n4
 REAL(REALK),pointer :: A(:,:,:,:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 call mem_alloc(A,n1,n2,n3,n4)
 nsize = size(A)*mem_realsize
 call mem_allocated_mem_dft(nsize)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE real_dft_allocate_4dim
 
 !----- DEALLOCATE REAL POINTERS -----!
@@ -226,36 +234,44 @@ SUBROUTINE real_dft_deallocate_1dim(A)
 implicit none
 REAL(REALK),pointer :: A(:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 nsize = size(A)*mem_realsize
 call mem_deallocated_mem_dft(nsize)
 call mem_dealloc(A)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE real_dft_deallocate_1dim
 
 SUBROUTINE real_dft_deallocate_2dim(A)
 implicit none
 REAL(REALK),pointer :: A(:,:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 nsize = size(A)*mem_realsize
 call mem_deallocated_mem_dft(nsize)
 call mem_dealloc(A)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE real_dft_deallocate_2dim
 
 SUBROUTINE real_dft_deallocate_3dim(A)
 implicit none
 REAL(REALK),pointer :: A(:,:,:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 nsize = size(A)*mem_realsize
 call mem_deallocated_mem_dft(nsize)
 call mem_dealloc(A)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE real_dft_deallocate_3dim
 
 SUBROUTINE real_dft_deallocate_4dim(A)
 implicit none
 REAL(REALK),pointer :: A(:,:,:,:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 nsize = size(A)*mem_realsize
 call mem_deallocated_mem_dft(nsize)
 call mem_dealloc(A)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE real_dft_deallocate_4dim
 
 !----- ALLOCATE INTEGER POINTERS -----!
@@ -265,9 +281,11 @@ implicit none
 integer,intent(in)  :: n
 INTEGER,pointer     :: I(:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 call mem_alloc(I,n)
 nsize = size(I)*mem_intsize
 call mem_allocated_mem_dft(nsize)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE int_dft_allocate_1dim
 
 #ifndef VAR_INT64
@@ -276,9 +294,11 @@ implicit none
 integer,intent(in)  :: n
 INTEGER(kind=long),pointer     :: I(:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 call mem_alloc(I,n)
 nsize = size(I)*mem_intsize*2
 call mem_allocated_mem_dft(nsize)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE intlong_dft_allocate_1dim
 #endif
 
@@ -287,9 +307,11 @@ implicit none
 integer,intent(in) :: n1,n2
 INTEGER,pointer    :: I(:,:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 call mem_alloc(I,n1,n2)
 nsize = size(I)*mem_intsize
 call mem_allocated_mem_dft(nsize)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE int_dft_allocate_2dim
 
 SUBROUTINE int_dft_allocate_3dim(I,n1,n2,n3)
@@ -297,9 +319,11 @@ implicit none
 integer,intent(in) :: n1,n2,n3
 INTEGER,pointer    :: I(:,:,:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 call mem_alloc(I,n1,n2,n3)
 nsize = size(I)*mem_intsize
 call mem_allocated_mem_dft(nsize)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE int_dft_allocate_3dim
 
 !----- DEALLOCATE INTEGER POINTERS -----!
@@ -308,9 +332,11 @@ SUBROUTINE int_dft_deallocate_1dim(I)
 implicit none
 INTEGER,pointer :: I(:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 nsize = size(I)*mem_intsize
 call mem_deallocated_mem_dft(nsize)
 call mem_dealloc(I)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE int_dft_deallocate_1dim
 
 #ifndef VAR_INT64
@@ -318,9 +344,11 @@ SUBROUTINE intlong_dft_deallocate_1dim(I)
 implicit none
 INTEGER(kind=long),pointer :: I(:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 nsize = size(I)*mem_intsize*2
 call mem_deallocated_mem_dft(nsize)
 call mem_dealloc(I)
+!$OMP END CRITICAL (DFTMEMALLOC)
  END SUBROUTINE intlong_dft_deallocate_1dim
 #endif
 
@@ -328,18 +356,22 @@ SUBROUTINE int_dft_deallocate_2dim(I)
 implicit none
 INTEGER,pointer :: I(:,:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 nsize = size(I)*mem_intsize
 call mem_deallocated_mem_dft(nsize)
 call mem_dealloc(I)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE int_dft_deallocate_2dim
 
 SUBROUTINE int_dft_deallocate_3dim(I)
 implicit none
 INTEGER,pointer :: I(:,:,:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 nsize = size(I)*mem_intsize
 call mem_deallocated_mem_dft(nsize)
 call mem_dealloc(I)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE int_dft_deallocate_3dim
 
 !----- ALLOCATE LOGICAL POINTERS -----!
@@ -349,9 +381,11 @@ implicit none
 integer,intent(in) :: n
 LOGICAL,pointer    :: L(:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 call mem_alloc(L,n)
 nsize = size(L)*mem_logicalsize 
 call mem_allocated_mem_dft(nsize)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE logic_dft_allocate_1dim
 
 SUBROUTINE logic_dft_allocate_2dim(L,n1,n2)
@@ -359,9 +393,11 @@ implicit none
 integer,intent(in) :: n1,n2
 LOGICAL,pointer    :: L(:,:)
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 call mem_alloc(L,n1,n2)
 nsize = size(L)*mem_logicalsize 
 call mem_allocated_mem_dft(nsize)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE logic_dft_allocate_2dim
 
 !----- DEALLOCATE LOGICAL POINTERS -----!
@@ -371,9 +407,11 @@ implicit none
 LOGICAL,pointer :: L(:)
 integer :: IERR
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 nsize = size(L)*mem_logicalsize
 call mem_deallocated_mem_dft(nsize)
 call mem_dealloc(L)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE logic_dft_deallocate_1dim
 
 SUBROUTINE logic_dft_deallocate_2dim(L)
@@ -381,9 +419,11 @@ implicit none
 LOGICAL,pointer :: L(:,:)
 integer :: IERR
 integer (kind=long) :: nsize
+!$OMP CRITICAL (DFTMEMALLOC)
 nsize = size(L)*mem_logicalsize
 call mem_deallocated_mem_dft(nsize)
 call mem_dealloc(L)
+!$OMP END CRITICAL (DFTMEMALLOC)
 END SUBROUTINE logic_dft_deallocate_2dim
 
 !----- MEMORY HANDLING -----!
