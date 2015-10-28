@@ -21,8 +21,6 @@ fi
 #
 cd $wrk/$lib
 #
-git checkout -b aarhus origin/aarhus
-#
 if [ ! -d $wrk/$lib/$bname ]
 then
    ./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --int64 --type=release -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DENABLE_RSP=OFF -DENABLE_XCFUN=OFF -DENABLE_GEN1INT=OFF -DBUILDNAME="$bname" $bname
@@ -34,4 +32,4 @@ fi
 #
 cd $bname
 #
-ctest -D Nightly --track aarhus -L linsca
+ctest -D Nightly -L linsca

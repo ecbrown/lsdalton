@@ -29,4 +29,4 @@ fi
 #
 cd $bname
 #
-ctest -D Continuous --track aarhus -L dec
+ctest -D Continuous -L dec
