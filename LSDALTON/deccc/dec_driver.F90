@@ -36,6 +36,11 @@ module dec_driver_module
 !       & write_gradient_and_energies_for_restart,read_gradient_and_energies_for_restart
   use fragment_energy_module
   use ccsd_gradient_module
+  !*****************************************
+  ! LCCX stuff
+  use ccdriver, only: fragment_ccsolver
+  use dec_tools_module, only: GetSortedList
+  !*****************************************
 
 #ifdef VAR_MPI
   use decmpi_module
@@ -644,13 +649,20 @@ contains
 
      !> local variables
      integer :: nocc, nvir, norb, nnto, central_atom
+     integer :: i, j, k, nincl
+     !> Orbital lists
+     real(realk), pointer :: dist_nto_orb(:,:), ntos_priority_list(:)
+     integer, pointer :: track_ntos(:)
      !> Logical vectors telling which orbitals to include in the fragment
-     logical, pointer :: Occ_AOS(:), Vir_AOS(:)
+     logical, pointer :: occ_list(:), vir_list(:)
      !> CC amplitudes and integrals
      type(tensor) :: t1, t2, vovo
      !> Main LCCX fragment
      type(decfrag) :: fragment
 
+
+     print *, "DBG: enter local_cc_excitation_energy_driver"
+     write(DECinfo%output,*) "DBG: enter local_cc_excitation_energy_driver"
 
      ! Initialization
      ! **************
@@ -665,7 +677,7 @@ contains
      vir_list(:) = .false.
 
      call mem_alloc(dist_nto_orb,2*nnto,norb,'local_cc_excitation_energy_driver: dist_nto_orb')
-     call mem_alloc(ntos_priotity_list,norb,'local_cc_excitation_energy_driver: ntos_priotity_list')
+     call mem_alloc(ntos_priority_list,norb,'local_cc_excitation_energy_driver: ntos_priotity_list')
      call mem_alloc(track_ntos,norb,'local_cc_excitation_energy_driver: track_ntos')
 
      ! Build list of orbitals to include in fragment
@@ -692,7 +704,7 @@ contains
      do i=1,2*nnto
 
         ! Treat occupied NTO
-        call GetSortedList(ntos_priotity_list,track_ntos,dist_nto_orb,2*nnto,norb,i)
+        call GetSortedList(ntos_priority_list,track_ntos,dist_nto_orb,2*nnto,norb,i)
 
         ! include closest orbitals to current NTO.
         nincl = 0
@@ -705,12 +717,12 @@ contains
               vir_list(k) = .true.
               nincl = nincl + 1
            end if
-           if (nincl >= norb_to_incl) exit
+           if (nincl >= DECinfo%LCCX_norb) exit
         end do
      end do
 
      ! Sanity check: All NTOs need to be included.
-     do i=1.nnto
+     do i=1,nnto
         if (.not.(occ_list(i) .and. vir_list(i))) then
            call lsquit("ERROR(local_cc_excitation_energy_driver): one or several&
               & NTOs are not included in fragment",DECinfo%output)
@@ -734,11 +746,14 @@ contains
      call tensor_free(t1)
      call tensor_free(t2)
      call tensor_free(VOVO)
-     call mem_dealloc(occ_list,nocc)
-     call mem_dealloc(vir_list,nvir)
+     call mem_dealloc(occ_list)
+     call mem_dealloc(vir_list)
      call mem_dealloc(dist_nto_orb)
-     call mem_dealloc(ntos_priotity_list)
+     call mem_dealloc(ntos_priority_list)
      call mem_dealloc(track_ntos)
+
+     print *, "DBG: exit local_cc_excitation_energy_driver"
+     write(DECinfo%output,*) "DBG: exit local_cc_excitation_energy_driver"
 
   end subroutine local_cc_excitation_energy_driver
 

@@ -565,6 +565,9 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
       !call dec_set_default_config(lupri)
       !DECinfo%CCexci = .true.
       DECinfo%JacobianNumEival = n
+      DECinfo%LCCX=.true.
+      DECinfo%nNTO_pairs=i
+      DECinfo%LCCX_norb=ndim
       !DECinfo%use_system_memory_info = .true.
       !DECinfo%CCthrSpecified=.true.
       !DECinfo%JacobianThr = config%response%RSPSOLVERinput%rsp_thresh

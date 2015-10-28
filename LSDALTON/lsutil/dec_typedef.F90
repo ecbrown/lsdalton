@@ -164,6 +164,10 @@ module dec_typedef_module
      logical :: P_EOM_MBPT2
      !> Do local coupled cluster excitation energy calculation
      logical :: LCCX
+     !> Number of natural transition orbitals (Only used with LCCX)
+     integer :: nNTO_pairs
+     !> Number of orbital to include in fragment for LCCX
+     integer :: LCCX_norb
 
 
      !> MAIN SETTINGS DEFINING DEC CALCULATION
@@ -793,8 +797,6 @@ module dec_typedef_module
      integer :: nCabsMO
      !> Number of possible fragments
      integer :: nfrags
-     !> Number of natural transition orbitals (Only used with LCCX)
-     integer :: nNTO_pairs
 
 
      !> Number of basis functions on atoms
@@ -1623,6 +1625,7 @@ CONTAINS
     ! local CC response
     DECinfo%LCCX = .false.
     DECinfo%nNTO_pairs = 0
+    DECinfo%LCCX_norb = 0
 
 
     DECinfo%doDEC                  = .false.
