@@ -685,12 +685,32 @@ contains
      ! Build list of orbitals to include in fragment
      ! *********************************************
 
-     ! Sanity check, we need at least one pair of NTOs (occ and vir)
-     if (nnto < 1) call lsquit("ERROR(lccx_fragment_driver):&
-        & Number of NTO pairs lower than 1",DECinfo%output)
+     ! Sanity check: we need at least one pair of NTOs (occ and vir)
+     !               and the number of NTOs needs to be lower min(nocc,nvir)
+     if ((nnto < 1) .or. (nnto > min(nocc,nvir))) then
+        write(DECinfo%output,*) "ERROR(lccx_fragment_driver): wrong number of NTOs" 
+        write(DECinfo%output,*) " # NTOs = ",nnto 
+        write(DECinfo%output,*) " # Occ = ",nocc 
+        write(DECinfo%output,*) " # Virt = ",nvir
+        call lsquit("ERROR(lccx_fragment_driver): wrong number of NTOs",DECinfo%output)
+     end if
 
      ! Set atomic site to be the one where the first occupied NTO is assigned.
      central_atom = OccOrbitals(1)%centralatom
+
+     ! By definition we include the EOS orbitals (except core)
+     ! 1) For Occupied orbitals:
+     do i=1,nocc
+        if ((OccOrbitals(i)%centralatom == central_atom)) then      
+           occ_list(i) = .true.
+        end if
+     end do
+     ! 2) For Virtual orbitals:
+     do i=1,nvir
+        if (VirOrbitals(i)%centralatom == central_atom) then      
+           vir_list(i) = .true.
+        end if
+     end do
 
      ! get distance table between NTOs and all orbitals
      call general_distance_table(nocc,nnto,MyMolecule%carmomocc, &
@@ -707,8 +727,6 @@ contains
 
         ! Treat occupied NTO
         call GetSortedList(ntos_priority_list,track_ntos,dist_orb_nto,norb,2*nnto,i)
-
-        print *, "LCCX list for NTO", i
 
         ! include closest orbitals to current NTO.
         nincl = 0
@@ -734,18 +752,14 @@ contains
         end if
      end do
 
+     print *, "LCCX: fragment include ", 100*count(occ_list)/nocc," % of occupied space"
+     print *, "LCCX: fragment include ", 100*count(vir_list)/nvir," % of virtual space"
 
      ! Build fragment
      ! **************
      call atomic_fragment_init_orbital_specific(central_atom,nvir,nocc,vir_list, &
         & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
 
-      write(DECinfo%output,*)
-      write(DECinfo%output,*) "CO MATRIX LCCX"
-      CALL LS_OUTPUT(fragment%Co, 1, norb, 1, nocc, norb, nocc,1, DECinfo%output)
-      write(DECinfo%output,*)
-      write(DECinfo%output,*) "CV MATRIX LCCX"
-      CALL LS_OUTPUT(fragment%Cv, 1, norb, 1, nvir, norb, nvir,1, DECinfo%output)
 
      ! Solve amplitudes and eigenvalue equation for fragment
      ! *****************************************************

@@ -321,7 +321,7 @@ subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
    real(realk), pointer :: optwrk(:), sv(:)
 
    integer :: nexci,nocc,nvir,ndim,lupri,luerr,lun
-   integer :: p,q,a,i,n
+   integer :: p,q,a,i,n,nsv
    integer :: INFO, lwork, PL
    integer, pointer :: iwork(:)
 
@@ -334,11 +334,12 @@ subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
    ndim = S%nrow
    nocc = config%decomp%nocc
    nvir = ndim - nocc
+   nsv = min(nocc,nvir)
    nexci = molcfg%decomp%cfg_rsp_nexcit
      
    call mat_init(C,ndim,ndim)
    call util_get_cmo(C)
-   call mem_alloc(sv,nocc)
+   call mem_alloc(sv,nsv)
    call mem_alloc(iwork,8*nvir)
    call mat_init(Vvir,nvir,nvir)
    call mat_init(Uocc,nocc,nocc)
@@ -417,10 +418,10 @@ subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
          write(lupri,'(/,x,a,i5)') 'Squared singular values of NTOs of excited state no.',n
          write(lupri,'(x,a,/)') '(Only values greater than 1% are printed)'
          norm = 0.0e0_realk
-         do i=1,nocc
+         do i=1,nsv
             norm = norm + sv(i)*sv(i)
          end do
-         do i=1,nocc
+         do i=1,nsv
             if (100*(sv(i)*sv(i))/norm > 1.0e0_realk) then
                write(lupri,'(i5,f14.5,f14.5,a2)') i, sv(i)*sv(i), 100*sv(i)*sv(i)/norm,' %'
             else
@@ -488,7 +489,7 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
    real(realk) :: norm, xvec, yvec, ener
    real(realk), pointer :: optwrk(:), sv(:)
 
-   integer :: p,q,a,i,n
+   integer :: p,q,a,i,n,nsv
    integer :: nexci,nocc,nvir,ndim,nolmo, nvlmo
    integer :: lupri,luerr,lun
    integer :: INFO, lwork, PL
@@ -504,9 +505,10 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
    ndim = S%nrow
    nocc = config%decomp%nocc
    nvir = ndim - nocc
+   nsv = min(nocc,nvir)
    nexci = molcfg%decomp%cfg_rsp_nexcit
 
-   call mem_alloc(sv,nocc)
+   call mem_alloc(sv,nsv)
    call mat_init(NTO,ndim,ndim)
 
    ! Loop over required excitation energies
@@ -528,10 +530,10 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
       ! value is greater than 1% it is considered important).
       ! ************************************************************
       norm = 0.0e0_realk
-      do i=1,nocc
+      do i=1,nsv
          norm = norm + sv(i)*sv(i)
       end do
-      do i=1,nocc
+      do i=1,nsv
          if (100*sv(i)*sv(i)/norm < 1.0e0_realk) then
             exit
          endif
@@ -562,13 +564,14 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
       ! **********************
 #ifdef VAR_DEC
 
+      do p=(ndim/4),ndim,5
       ! Set DECinfo in accordance with response calc:
       !call dec_set_default_config(lupri)
       !DECinfo%CCexci = .true.
       DECinfo%JacobianNumEival = n
       DECinfo%LCCX=.true.
       DECinfo%nNTO_pairs=i
-      DECinfo%LCCX_norb=ndim
+      DECinfo%LCCX_norb=p
       !DECinfo%use_system_memory_info = .true.
       !DECinfo%CCthrSpecified=.true.
       !DECinfo%JacobianThr = config%response%RSPSOLVERinput%rsp_thresh
@@ -583,9 +586,11 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
       !call check_dec_input()
 
       call dec_main_prog_input(ls,config,F,D,NTO,ener)
+
 #else
       call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif
+      end do
 
    end do exci
 

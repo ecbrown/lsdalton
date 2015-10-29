@@ -211,9 +211,10 @@ contains
           end if
        end do
     end do OccEOSSize
+    print *, "LCCX: occ EOS",fragment%noccEOS
 
-    ! Size of virtupied EOS
-    ! **********************
+    ! Size of virtual EOS
+    ! *******************
     
     ! Logical vector keeping track of EOS orbitals
     call mem_alloc(virtEOS,nvirt)
@@ -234,6 +235,7 @@ contains
 
 
     end do virtEOSLoop
+    print *, "LCCX: virt EOS",fragment%nvirtEOS
 
 
     ! Size of occupied AOS - number of "true" elements in logical occupied vector
