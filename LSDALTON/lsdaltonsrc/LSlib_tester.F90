@@ -9,7 +9,11 @@ lupri          = 0
 ! setup the calculation 
 call lslib_init(OnMaster,lupri,luerr)
 
-IF(OnMaster) call LSlib_test_driver(OnMaster,lupri,luerr,meminfo_slaves)
+if (OnMaster) then
+  call LSlib_test_driver(OnMaster,lupri,luerr,meminfo_slaves)
+else
+  call LSDALTON_DRIVER_SLAVE()
+endif
 
 ! free everything take time and close the files
 call lslib_free(OnMaster,lupri,luerr,meminfo_slaves)

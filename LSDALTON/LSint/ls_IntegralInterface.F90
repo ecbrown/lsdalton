@@ -316,7 +316,7 @@ Real(realk)          :: ts,te
 integer              :: ndim2(5),natoms1,natoms2,natoms3,natoms4,geoOrder
 type(lstensor), pointer :: resultTensor
 Logical                 :: rhsCS_created,lhsCS_created
-Logical                 :: lhs_created,rhs_created,PermuteResultTensor,doscreen
+Logical                 :: lhs_created,rhs_created,PermuteResultTensor,doscreen,dohodi
 
 !
 type(lstensor),pointer  :: dmat_lhs,dmat_rhs,result_tensor
@@ -375,7 +375,11 @@ CALL ls_create_lstensor_full(setting,LSTYPE,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
      & PermuteResultTensor,doscreen,lupri,luerr,.FALSE.,.TRUE.)
 
 geoOrder = 0
-IF(present(geoDerivOrder)) geoOrder = geoDerivOrder
+dohodi   = .false.
+IF(present(geoDerivOrder)) THEN
+   geoOrder = geoDerivOrder
+   dohodi   = geoOrder.GE.1
+ENDIF
 
 #ifdef VAR_MPI
 
@@ -408,7 +412,7 @@ t(8) = t(8) + t4 - t2 !Node wall time += task wall time
 CALL LS_GETTIM(t1,t2)
 !CALL LSTIMER('START',TS,TE,6)
 BOTHpartioning = .FALSE.
-CALL lsmpi_set_task_manager(tasks,'JENGINE',AO1,AO2,AO3,AO4,Spec,intType,setting,BOTHpartioning,lupri,luerr)
+CALL lsmpi_set_task_manager(tasks,'JENGINE',AO1,AO2,AO3,AO4,Spec,intType,setting,BOTHpartioning,lupri,luerr,dohodi)
 CALL lsmpi_set_MPI_task_list(task_list,tasks,setting,lupri,luerr)
 
 part(1) = 0E0_realk
