@@ -528,9 +528,9 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
         ! Vladimir Rybkin: We free CMO unless we do a dec geometry optimization
         ! or run dynamics
-        If (.not. (config%optinfo%optimize .or. config%dynamics%do_dynamics .or. config%response%tasks%dolccx)) then
+        If (.not. (config%optinfo%optimize .or. config%dynamics%do_dynamics)) then
            ! Single point DEC calculation using current HF files
-           DECcalculation: IF(DECinfo%doDEC) then
+           DECcalculation: IF(DECinfo%doDEC .and. (.not. config%response%tasks%dolccx)) then
 #ifdef VAR_DEC
               call dec_main_prog_input(ls,config,F(1),D(1),CMO,E(1))
 #else

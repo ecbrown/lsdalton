@@ -951,10 +951,10 @@ contains
        !   call lsquit('CC response is not implemented for DEC! Use **CC instead of **DEC.',-1)
        !end IF
        ! For now we enforce canonical orbitals for CC response
-       if(.not. DECinfo%use_canonical) then
-          write(DECinfo%output,*) 'WARNING! We enforce canonical orbitals for CC response!'
-          DECinfo%use_canonical = .true.
-       end if
+       !if(.not. DECinfo%use_canonical) then
+       !   write(DECinfo%output,*) 'WARNING! We enforce canonical orbitals for CC response!'
+       !   DECinfo%use_canonical = .true.
+       !end if
        ! P_EOM_MBPT2 only for right transformation
        if(DECinfo%P_EOM_MBPT2 .and. DECinfo%JacobianLHTR) then
           call lsquit('P_EOM_MBPT2 only for Jacobian right transformation!',-1)

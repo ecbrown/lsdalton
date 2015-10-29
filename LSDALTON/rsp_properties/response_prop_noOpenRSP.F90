@@ -314,7 +314,6 @@ subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
    type(configItem), intent(in) :: config
 
    ! Local variables
-   type(Matrix),pointer :: trans(:)
    type(Matrix) :: Uocc, Vvir, NTO, C
    type(Matrix) :: tempm1, tempm2
 
@@ -339,7 +338,6 @@ subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
      
    call mat_init(C,ndim,ndim)
    call util_get_cmo(C)
-   call mem_alloc(trans,nexci)
    call mem_alloc(sv,nocc)
    call mem_alloc(iwork,8*nvir)
    call mat_init(Vvir,nvir,nvir)
@@ -372,7 +370,7 @@ subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
 
       ! Get transition density matrix
       ! *****************************
-      call mat_init(trans(n),nocc,nvir)
+      call mat_init(tempm2,nocc,nvir)
       do i=1,nocc
          do a=1,nvir
             p = i
@@ -380,22 +378,23 @@ subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
             xvec = xsol(n)%elms(q + (p-1)*ndim)
             yvec = xsol(n)%elms(p + (q-1)*ndim)
             norm = (xvec + yvec)/dabs(xvec + yvec)
-            trans(n)%elms(i + (a-1)*nocc) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
+            tempm2%elms(i + (a-1)*nocc) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
          end do
       end do
 
 
-      ! Get NTOs by SVD of trans
-      ! ************************
+      ! Get NTOs by SVD of transition density matrix
+      ! ********************************************
       call mem_alloc(optwrk,1)
-      call dgesdd('A',nocc,nvir,trans(n)%elms,nocc, &
+      call dgesdd('A',nocc,nvir,tempm2%elms,nocc, &
          & SV,Uocc%elms,nocc,Vvir%elms,nvir,optwrk,-1,iwork,INFO)
       lwork = optwrk(1)
       call mem_dealloc(optwrk)
       call mem_alloc(optwrk,lwork)
-      call dgesdd('A',nocc,nvir,trans(n)%elms,nocc, &
+      call dgesdd('A',nocc,nvir,tempm2%elms,nocc, &
          & SV,Uocc%elms,nocc,Vvir%elms,nvir,optwrk,lwork,iwork,INFO)
       call mem_dealloc(optwrk)
+      call mat_free(tempm2)
       !print*,'mat_sqnorm(Uvir) =',mat_sqnorm2(Uvir)
       !print*,'mat_sqnorm(Vocc) =',mat_sqnorm2(Vocc)
 
@@ -454,12 +453,13 @@ subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
       if (PL>1) write(lupri,'(/,x,a,i5,2a,/)') 'NTOs of state ',n,' writen to disk: ',filename
 
    end do
-   call mem_dealloc(trans)
+
    call mem_dealloc(sv)
    call mat_free(Vvir)
    call mat_free(Uocc)
    call mat_free(C)
    call mem_dealloc(iwork)
+   call mat_free(NTO)
 
 end subroutine get_natural_transition_orbitals
 
@@ -506,6 +506,9 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
    nvir = ndim - nocc
    nexci = molcfg%decomp%cfg_rsp_nexcit
 
+   call mem_alloc(sv,nocc)
+   call mat_init(NTO,ndim,ndim)
+
    ! Loop over required excitation energies
    ! **************************************
    exci: do n=1,nexci
@@ -515,8 +518,6 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
       ! *************************************************
       lun = -1
       write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
-      call mat_init(NTO,ndim,ndim)
-      call mem_alloc(sv,nocc)
       call lsopen(lun,filename,'unknown','unformatted')
       read (lun) sv
       call mat_read_from_disk(lun,NTO)
@@ -546,15 +547,15 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
 
       ! Localize all but most important NTOs.
       ! *************************************
-      nolmo = nocc - i
-      nvlmo = nvir - i 
-      call mat_init(tempm1,ndim,nolmo+nvlmo)
-      tempm1%elms(1:ndim*nolmo) = NTO%elms(1+i*ndim:nocc*ndim)
-      tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo)) = NTO%elms(1+i*ndim+nocc*ndim:ndim*ndim)
-      call optimloc(tempm1,nolmo,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
-      NTO%elms(1+i*ndim:nocc*ndim) = tempm1%elms(1:ndim*nolmo)
-      NTO%elms(1+i*ndim+nocc*ndim:ndim*ndim) = tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo))
-      call mat_free(tempm1)
+      !nolmo = nocc - i
+      !nvlmo = nvir - i 
+      !call mat_init(tempm1,ndim,nolmo+nvlmo)
+      !tempm1%elms(1:ndim*nolmo) = NTO%elms(1+i*ndim:nocc*ndim)
+      !tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo)) = NTO%elms(1+i*ndim+nocc*ndim:ndim*ndim)
+      !call optimloc(tempm1,nolmo,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
+      !NTO%elms(1+i*ndim:nocc*ndim) = tempm1%elms(1:ndim*nolmo)
+      !NTO%elms(1+i*ndim+nocc*ndim:ndim*ndim) = tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo))
+      !call mat_free(tempm1)
 
 
       ! Get excitation energy:
@@ -586,8 +587,10 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
       call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif
 
-      call mat_free(NTO)
    end do exci
+
+   call mem_dealloc(sv)
+   call mat_free(NTO)
 
 end subroutine local_cc_excitation_energy_driver
 

@@ -112,7 +112,7 @@ contains
        ! Build molecular fragment and solve amplitude
        ! and eigenvalue equations
        ! *************************************************
-       call local_cc_excitation_energy_driver(mymolecule,mylsitem, &
+       call lccx_fragment_driver(mymolecule,mylsitem, &
           & OccOrbitals,virtOrbitals)
     else
        ! *************************************************
@@ -138,13 +138,15 @@ contains
 
     call mem_dealloc(OccOrbitals)
     call mem_dealloc(virtOrbitals)
-    call mem_dealloc(FragEnergiesOcc)
+    if (.not. DECinfo%lccx) then
+       call mem_dealloc(FragEnergiesOcc)
 
-    do i=1,MyMolecule%nfrags
-       if(.not. associated(AtomicFragments(i)%EOSatoms)) cycle
-       call atomic_fragment_free_simple(AtomicFragments(i))
-    end do
-    call mem_dealloc(AtomicFragments)
+       do i=1,MyMolecule%nfrags
+          if(.not. associated(AtomicFragments(i)%EOSatoms)) cycle
+          call atomic_fragment_free_simple(AtomicFragments(i))
+       end do
+       call mem_dealloc(AtomicFragments)
+    end if
 
     ! Check that file handling went OK
     if(files_opened /= 0) then
@@ -633,7 +635,7 @@ contains
   !> \brief driver for local coupled cluster excitation energies
   !> \author Pablo Baudin
   !> \date Oct. 2013
-  subroutine local_cc_excitation_energy_driver(mymolecule,mylsitem, &
+  subroutine lccx_fragment_driver(mymolecule,mylsitem, &
         & OccOrbitals,virOrbitals)
 
      implicit none
@@ -651,7 +653,7 @@ contains
      integer :: nocc, nvir, norb, nnto, central_atom
      integer :: i, j, k, nincl
      !> Orbital lists
-     real(realk), pointer :: dist_nto_orb(:,:), ntos_priority_list(:)
+     real(realk), pointer :: dist_orb_nto(:,:), ntos_priority_list(:)
      integer, pointer :: track_ntos(:)
      !> Logical vectors telling which orbitals to include in the fragment
      logical, pointer :: occ_list(:), vir_list(:)
@@ -661,8 +663,8 @@ contains
      type(decfrag) :: fragment
 
 
-     print *, "DBG: enter local_cc_excitation_energy_driver"
-     write(DECinfo%output,*) "DBG: enter local_cc_excitation_energy_driver"
+     print *, "DBG: enter lccx_fragment_driver"
+     write(DECinfo%output,*) "DBG: enter lccx_fragment_driver"
 
      ! Initialization
      ! **************
@@ -671,50 +673,53 @@ contains
      norb = mymolecule%nMO
      nnto = DECinfo%nNTO_pairs
 
-     call mem_alloc(occ_list,nocc,'local_cc_excitation_energy_driver: occ_list')
-     call mem_alloc(vir_list,nvir,'local_cc_excitation_energy_driver: vir_list')
+     call mem_alloc(occ_list,nocc,'lccx_fragment_driver: occ_list')
+     call mem_alloc(vir_list,nvir,'lccx_fragment_driver: vir_list')
      occ_list(:) = .false.
      vir_list(:) = .false.
 
-     call mem_alloc(dist_nto_orb,2*nnto,norb,'local_cc_excitation_energy_driver: dist_nto_orb')
-     call mem_alloc(ntos_priority_list,norb,'local_cc_excitation_energy_driver: ntos_priotity_list')
-     call mem_alloc(track_ntos,norb,'local_cc_excitation_energy_driver: track_ntos')
+     call mem_alloc(dist_orb_nto,norb,2*nnto,'lccx_fragment_driver: dist_orb_nto')
+     call mem_alloc(ntos_priority_list,norb,'lccx_fragment_driver: ntos_priotity_list')
+     call mem_alloc(track_ntos,norb,'lccx_fragment_driver: track_ntos')
 
      ! Build list of orbitals to include in fragment
      ! *********************************************
 
      ! Sanity check, we need at least one pair of NTOs (occ and vir)
-     if (nnto < 1) call lsquit("ERROR(local_cc_excitation_energy_driver):&
+     if (nnto < 1) call lsquit("ERROR(lccx_fragment_driver):&
         & Number of NTO pairs lower than 1",DECinfo%output)
 
      ! Set atomic site to be the one where the first occupied NTO is assigned.
      central_atom = OccOrbitals(1)%centralatom
 
      ! get distance table between NTOs and all orbitals
-     call general_distance_table(nnto,nocc,MyMolecule%carmomocc(:,1:nnto), &
-        & MyMolecule%carmomocc,dist_nto_orb(1:nnto,1:nocc))
-     call general_distance_table(nnto,nvir,MyMolecule%carmomocc(:,1:nnto), &
-        & MyMolecule%carmomvirt,dist_nto_orb(1:nnto,1+nocc:norb))
-     call general_distance_table(nnto,nocc,MyMolecule%carmomvirt(:,1:nnto), &
-        & MyMolecule%carmomocc,dist_nto_orb(1+nnto:2*nnto,1:nocc))
-     call general_distance_table(nnto,nvir,MyMolecule%carmomvirt(:,1:nnto), &
-        & MyMolecule%carmomvirt,dist_nto_orb(1+nnto:2*nnto,1+nocc:norb))
+     call general_distance_table(nocc,nnto,MyMolecule%carmomocc, &
+        & MyMolecule%carmomocc(:,1:nnto),dist_orb_nto(1:nocc,1:nnto))
+     call general_distance_table(nvir,nnto,MyMolecule%carmomvirt, &
+        & MyMolecule%carmomocc(:,1:nnto),dist_orb_nto(1+nocc:norb,1:nnto))
+     call general_distance_table(nocc,nnto,MyMolecule%carmomocc, &
+        & MyMolecule%carmomvirt(:,1:nnto),dist_orb_nto(1:nocc,1+nnto:2*nnto))
+     call general_distance_table(nvir,nnto,MyMolecule%carmomvirt, &
+        & MyMolecule%carmomvirt(:,1:nnto),dist_orb_nto(1+nocc:norb,1+nnto:2*nnto))
 
      ! Loop over NTOs
      do i=1,2*nnto
 
         ! Treat occupied NTO
-        call GetSortedList(ntos_priority_list,track_ntos,dist_nto_orb,2*nnto,norb,i)
+        call GetSortedList(ntos_priority_list,track_ntos,dist_orb_nto,norb,2*nnto,i)
+
+        print *, "LCCX list for NTO", i
 
         ! include closest orbitals to current NTO.
         nincl = 0
         do j=1,norb
            k = track_ntos(j)
+           print *, j,k
            if (k <= nocc) then
               occ_list(k) = .true.
               nincl = nincl + 1
            else
-              vir_list(k) = .true.
+              vir_list(k-nocc) = .true.
               nincl = nincl + 1
            end if
            if (nincl >= DECinfo%LCCX_norb) exit
@@ -724,7 +729,7 @@ contains
      ! Sanity check: All NTOs need to be included.
      do i=1,nnto
         if (.not.(occ_list(i) .and. vir_list(i))) then
-           call lsquit("ERROR(local_cc_excitation_energy_driver): one or several&
+           call lsquit("ERROR(lccx_fragment_driver): one or several&
               & NTOs are not included in fragment",DECinfo%output)
         end if
      end do
@@ -733,8 +738,14 @@ contains
      ! Build fragment
      ! **************
      call atomic_fragment_init_orbital_specific(central_atom,nvir,nocc,vir_list, &
-        & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.false.,.false.)
+        & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
 
+      write(DECinfo%output,*)
+      write(DECinfo%output,*) "CO MATRIX LCCX"
+      CALL LS_OUTPUT(fragment%Co, 1, norb, 1, nocc, norb, nocc,1, DECinfo%output)
+      write(DECinfo%output,*)
+      write(DECinfo%output,*) "CV MATRIX LCCX"
+      CALL LS_OUTPUT(fragment%Cv, 1, norb, 1, nvir, norb, nvir,1, DECinfo%output)
 
      ! Solve amplitudes and eigenvalue equation for fragment
      ! *****************************************************
@@ -748,14 +759,15 @@ contains
      call tensor_free(VOVO)
      call mem_dealloc(occ_list)
      call mem_dealloc(vir_list)
-     call mem_dealloc(dist_nto_orb)
+     call mem_dealloc(dist_orb_nto)
      call mem_dealloc(ntos_priority_list)
      call mem_dealloc(track_ntos)
+     call atomic_fragment_free(fragment)
 
-     print *, "DBG: exit local_cc_excitation_energy_driver"
-     write(DECinfo%output,*) "DBG: exit local_cc_excitation_energy_driver"
+     print *, "DBG: exit lccx_fragment_driver"
+     write(DECinfo%output,*) "DBG: exit lccx_fragment_driver"
 
-  end subroutine local_cc_excitation_energy_driver
+  end subroutine lccx_fragment_driver
 
 
   subroutine ObtainModelEnergyFromEnergies(ccmodel,energies,Ecorr,doSOS)
