@@ -31,7 +31,7 @@ module dec_typedef_module
   ! Overall CC model: MODIFY FOR NEW MODEL!
   ! ---------------------------------------
   !> how many real models in total are there, disregard MODEL_NONE
-  integer,parameter :: ndecmodels   = 9
+  integer,parameter :: ndecmodels   = 10
   !> Number of different fragment energies
   integer,parameter :: MODEL_NONE       = 0
   integer,parameter :: MODEL_MP2        = 1
@@ -43,6 +43,7 @@ module dec_typedef_module
   integer,parameter :: MODEL_SOSEX      = 7
   integer,parameter :: MODEL_LSTHCRIMP2 = 8
   integer,parameter :: MODEL_MP3        = 9   
+  integer,parameter :: MODEL_LAOMP2     = 10
 
   ! Number of possible FOTs to consider in geometry optimization
   integer,parameter :: nFOTs=8
@@ -1546,7 +1547,7 @@ module dec_typedef_module
 
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&
-     & MODEL_SOSEX,MODEL_LSTHCRIMP2,MODEL_MP3,&
+     & MODEL_SOSEX,MODEL_LSTHCRIMP2,MODEL_MP3,MODEL_LAOMP2,&
      & nFOTs,MAX_ORB_MOCCSD,ndecenergies,FRAGMODEL_LAGMP2,&
      & FRAGMODEL_OCCMP2,FRAGMODEL_VIRTMP2,FRAGMODEL_LAGRPA,&
      & FRAGMODEL_OCCRPA,FRAGMODEL_VIRTRPA,FRAGMODEL_OCCCC2,&
@@ -1899,6 +1900,7 @@ CONTAINS
     DECitem%cc_models(MODEL_RIMP2) ='RIMP2   '
     DECitem%cc_models(MODEL_LSTHCRIMP2) ='THCRIMP2'
     DECitem%cc_models(MODEL_MP3)   ='MP3'
+    DECitem%cc_models(MODEL_LAOMP2)='LAOMP2  '
   end subroutine dec_set_model_names
 
 end module dec_typedef_module
