@@ -1,6 +1,5 @@
-!> @file
-!> Full calculation
-!> This file is mainly a playground for new developments, not intended to be included in a release.
+!> @file Full RI-MP2 code for full molecular (standard calculation)
+!> 
 
 module fullrimp2
 use files
