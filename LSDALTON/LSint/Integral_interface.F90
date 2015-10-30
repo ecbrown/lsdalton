@@ -6015,8 +6015,10 @@ ELSE
 ENDIF
 IF (default) THEN
    call II_get_coulomb_mat_full(LUPRI,LUERR,SETTING,nbast,DAO,F)
-   WRITE(lupri,*)'The Coulomb energy contribution ',&
-        & fac*0.5E0_realk*ddot(nbast*nbast,DAO,1,F,1)
+   if (setting%scheme%intprint>1) then
+      WRITE(lupri,*)'The Coulomb energy contribution ',&
+         & fac*0.5E0_realk*ddot(nbast*nbast,DAO,1,F,1)
+   end if
 
    call mem_alloc(KAO,nbast,nbast,1)
    call ls_dzero(KAO,nbast*nbast)
@@ -6025,8 +6027,10 @@ IF (default) THEN
    ENDIF
    call II_get_exchange_mat_full(LUPRI,LUERR,SETTING,nbast,DAO,Dsym,KAO)
 
-   WRITE(lupri,*)'The Exchange energy contribution ',&
-        &-ddot(nbast*nbast,DAO,1,KAO,1)
+   if (setting%scheme%intprint>1) then
+      WRITE(lupri,*)'The Exchange energy contribution ',&
+         &-ddot(nbast*nbast,DAO,1,KAO,1)
+   end if
    call daxpy(nbast*nbast,1E0_realk,KAO,1,F,1)
 
    call mem_dealloc(KAO)
@@ -6039,7 +6043,9 @@ IF(IntegralTransformGC)THEN
    CALL mem_dealloc(DAO)
    setting%IntegralTransformGC = .TRUE. !back to original value
 ENDIF
-WRITE(lupri,*)'The Fock energy contribution ',-ddot(nbast*nbast,D,1,F,1)
+if (setting%scheme%intprint>1) then
+   WRITE(lupri,*)'The Fock energy contribution ',-ddot(nbast*nbast,D,1,F,1)
+end if
 END SUBROUTINE II_get_Fock_mat_full
 
 SUBROUTINE II_get_coulomb_mat_full(LUPRI,LUERR,SETTING,nbast,D,F)

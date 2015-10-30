@@ -318,6 +318,10 @@ contains
 
        call lsquit('LSTHCRIMP2_integrals_and_amplitudes not implemented',-1)
 
+    case(MODEL_LAOMP2)
+       print*,'Laplace Transformed AO MP2 only implemented for *CC '
+       call lsquit('Laplace Transformed AO MP2 only implemented for *CC ',-1)
+
     case(MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_SOSEX) ! higher order CC (-like)
 
        call dec_fragment_time_init(times_ccsd)
@@ -3941,6 +3945,9 @@ end subroutine AddF12CcouplingCorrection
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
        Eocc = energies(FRAGMODEL_OCCLSTHCRIMP2)
+    case(MODEL_LAOMP2)
+       print*,'Laplace Transformed AO MP2 only implemented for *CC '
+       call lsquit('Laplace Transformed AO MP2 only implemented for *CC ',-1)
     case default
        write(DECinfo%output,*) 'WARNING: get_occ_energy_fragopt needs implementation &
             & for model:', ccmodel
@@ -3988,6 +3995,9 @@ end subroutine AddF12CcouplingCorrection
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
        Evirt = energies(FRAGMODEL_VIRTLSTHCRIMP2)
+    case(MODEL_LAOMP2)
+       print*,'Laplace Transformed AO MP2 only implemented for *CC '
+       call lsquit('Laplace Transformed AO MP2 only implemented for *CC ',-1)
     case default
        write(DECinfo%output,*) 'WARNING: get_virt_energy_fragopt needs implementation &
             & for model:', ccmodel
@@ -4035,6 +4045,9 @@ end subroutine AddF12CcouplingCorrection
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
        Elag = energies(FRAGMODEL_OCCLSTHCRIMP2)
+    case(MODEL_LAOMP2)
+       print*,'Laplace Transformed AO MP2 only implemented for *CC '
+       call lsquit('Laplace Transformed AO MP2 only implemented for *CC ',-1)
     case default
        write(DECinfo%output,*) 'WARNING: get_lag_energy_fragopt needs implementation &
             & for model:', ccmodel
@@ -4156,6 +4169,9 @@ end subroutine AddF12CcouplingCorrection
        ! LS-THC-RI-MP2
        energies(FRAGMODEL_OCCLSTHCRIMP2) = Eocc     ! occupied
        energies(FRAGMODEL_VIRTLSTHCRIMP2) = Evirt   ! virtual
+    case(MODEL_LAOMP2)
+       print*,'Laplace Transformed AO MP2 only implemented for *CC '
+       call lsquit('Laplace Transformed AO MP2 only implemented for *CC ',-1)
     case default
        call lsquit('case unknown in put_fragment_energy_contribs',-1)
     end select

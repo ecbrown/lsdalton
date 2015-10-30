@@ -812,7 +812,9 @@ contains
           call mem_alloc(esti_list_vir,nvirt)
           call mem_alloc(Occ_AOS,nocc)
           call mem_alloc(Vir_AOS,nvirt)
-        
+          call mem_alloc(D0,nocc+nvirt)
+          D0=0
+ 
           ! Get orbital priority list and number of orbital for esti frags
           call define_frag_expansion(nocc,nvirt,nfrags,MyAtom,MyMolecule, &
                & AtomicFragments(MyAtom),esti_list_occ,esti_list_vir,D0,D1,D2,D3,D4)
@@ -821,6 +823,7 @@ contains
           call expand_fragment(nocc,nvirt,esti_list_occ,esti_list_vir,D0,nesti_occ, &
                & nesti_vir,MyAtom,MyMolecule,OccOrbitals,virtOrbitals,Occ_AOS,Vir_AOS, &
                & full_mol,.true.)
+          call mem_dealloc(D0)
           ! Initialize fragment base on orbital lists Occ_AOS/Vir_AOS:
         
           call atomic_fragment_init_orbital_specific(MyAtom,nvirt,nocc,Vir_AOS, &
@@ -3934,7 +3937,7 @@ contains
     if(fragment%ncore>0) then
        call mem_alloc(fragment%ccfock,fragment%ncore,fragment%ncore)
        call adjust_square_matrix2(oofock,fragment%ccfock,fragment%coreidx,&
-            & MyMolecule%ncore,fragment%ncore)
+            & MyMolecule%nocc,fragment%ncore)
     end if
 
     if( MyMolecule%mem_distributed )then
@@ -5901,9 +5904,9 @@ contains
        write(DECinfo%output,*) 'Number of jobs = ', njobs
        write(DECinfo%output,*)
        if(DECinfo%DECCO) then
-          write(DECinfo%output,*) 'JobIndex         Jobsize         Occ EOS orbitals    #occ   #virt  #basis  #auxbasis'
+          write(DECinfo%output,'(x,a)') 'JobIndex         Jobsize         Occ EOS orbitals    #occ    #virt   #basis  #auxbasis'
        else
-          write(DECinfo%output,*) 'JobIndex         Jobsize         Atom(s) involved    #occ   #virt  #basis  #auxbasis'
+          write(DECinfo%output,'(x,a)') 'JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis'
        end if
         
         

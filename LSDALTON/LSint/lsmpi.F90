@@ -11,7 +11,7 @@ module lsmpi_mod
   use infpar_module
 #endif
 contains
-    SUBROUTINE lsmpi_set_task_manager(tasks,Routine,AO1,AO2,AO3,AO4,Spec,intType,setting,BothPartitioning,lupri,luerr)
+    SUBROUTINE lsmpi_set_task_manager(tasks,Routine,AO1,AO2,AO3,AO4,Spec,intType,setting,BothPartitioning,lupri,luerr,dohodi)
     implicit none
     Integer               :: LUPRI,LUERR
     Type(LSSETTING)       :: SETTING
@@ -19,6 +19,7 @@ contains
     Character*(*)         :: Routine
     type(ls_task_manager) :: tasks
     logical               :: BothPartitioning
+    logical,optional      :: dohodi
 !
     logical             :: noA,noB,noC,noD
     integer             :: nAtomsA,nAtomsB,nAtomsC,nAtomsD
@@ -26,7 +27,7 @@ contains
     integer             :: iAO,natomsLHS,natomsRHS
     real(realk),pointer :: timeMatrixLHS(:,:)
     real(realk),pointer :: timeMatrixRHS(:,:)
-    logical             :: emptyMol(4),no(4)
+    logical             :: emptyMol(4),no(4),masterOnly
     integer             :: target_ntasks
     integer             :: nAtoms(4),nAtoms_full(4)
 
@@ -46,6 +47,7 @@ CALL LS_GETTIM(t1,t2)
        ! Set up the information about the orbitals
        call setMolecularOrbitalInfo(setting%molecule(iAO)%p,tasks%orbInfo(iAO))
     ENDDO
+    masterOnly = present(dohodi)
 
     nAtomsA_full = setting%molecule(1)%p%nAtomsNPC
     nAtomsB_full = setting%molecule(2)%p%nAtomsNPC
@@ -92,7 +94,7 @@ CALL LS_GETTIM(t1,t2)
     natomsRHS = getNAtomsSide(AO3,AO4,tasks%sameAOsRHS,setting%molecule(3)%p,setting%molecule(4)%p)
 
     target_ntasks = setting%numnodes
-    IF (setting%numnodes.EQ.1) target_ntasks = 1
+    IF ((setting%numnodes.EQ.1).OR.masterOnly) target_ntasks = 1
 
     IF(BothPartitioning)THEN
        IF ((AO3.EQ.AORdefault).AND.(AO4.EQ.AORdefault)) THEN

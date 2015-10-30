@@ -79,6 +79,8 @@ subroutine dec_lsmpi_slave(comm)
          call full_canonical_rimp2f12_slave
       case(LSTHCRIMP2FULL);
          call lsquit('No full_canonical_ls_thc_rimp2_slave',-1)
+      case(LAOMP2FULL);
+         call full_canonical_laomp2_slave
       case(DECRIMP2GRAD);
          call RIMP2_gradient_slave
       case(CANONMP2FULL);
