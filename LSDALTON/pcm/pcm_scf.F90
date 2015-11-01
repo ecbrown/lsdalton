@@ -132,9 +132,9 @@ subroutine compute_mep_asc(density_matrix)
    ! The totally symmetric irrep
    irrep = 0
 
+   potName = 'TotMEP'//char(0)
+   chgName = 'TotASC'//char(0)
    SeparateMEPandASC: if (.not.(pcm_cfg%separate)) then
-      potName = 'TotMEP'//char(0)
-      chgName = 'TotASC'//char(0)
       write(pcm_global%global_print_unit, *) ' * Start calculation of MEP'
       call lstimer('START ', ts_meptot, te_meptot, pcm_global%global_print_unit)
       ! Calculate the (total) Molecular Electrostatic Potential
@@ -224,18 +224,16 @@ subroutine compute_mep_asc(density_matrix)
             tot_ele_chg = tot_ele_chg + ele_pol_chg(i)
            write(pcm_global%global_print_unit, '(I6, 4(20X, F20.12))') i, nuc_pot(i), nuc_pol_chg(i), ele_pot(i), ele_pol_chg(i)
          end do
+         write(pcm_global%global_print_unit, '(A, F20.12)') 'Sum of nuclear apparent charges ', tot_nuc_chg
+         write(pcm_global%global_print_unit, '(A, F20.12)') 'Sum of electronic apparent charges ', tot_ele_chg
+         write(pcm_global%global_print_unit, '(A, F20.12)') 'Sum of apparent surface charges ', tot_nuc_chg + tot_ele_chg
       end if PrintoutSeparate
-      write(pcm_global%global_print_unit, '(A, F20.12)') 'Sum of nuclear apparent charges ', tot_nuc_chg
-      write(pcm_global%global_print_unit, '(A, F20.12)') 'Sum of electronic apparent charges ', tot_ele_chg
-      write(pcm_global%global_print_unit, '(A, F20.12)') 'Sum of apparent surface charges ', tot_nuc_chg + tot_ele_chg
 
       ! Obtain vector of total MEP
-      potName  = 'TotMEP'//char(0)
       mep(:) = nuc_pot(:) + ele_pot(:)
       call pcmsolver_set_surface_function(context_, pcm_global%nr_points, mep, potName)
 
       ! Obtain vector of total polarization charges
-      chgName  = 'TotASC'//char(0)
       asc(:) = nuc_pol_chg(:) + ele_pol_chg(:)
       call pcmsolver_set_surface_function(context_, pcm_global%nr_points, asc, chgName)
 
