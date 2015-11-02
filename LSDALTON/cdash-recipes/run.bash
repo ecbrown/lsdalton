@@ -62,6 +62,16 @@ if [[ ! -d $p ]]
 then
    echo "Information for host \"$host\" and build \"$buil\" not found"
 else
+
+   #i [[ "$buil" == "GitlabCI"  ]]
+   #then
+   #   if [[ "$CI_BUILD_REF_NAME" != "master" || $string != *"HOTFIX"* ]]
+   #   then
+   #      echo "Skip CI testing if not on master or HOTFIX branch"
+   #      exit 0
+   #   fi
+   #fi
+
    for name in $p/*bash
    do
       echo $name $tmpd
