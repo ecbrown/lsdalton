@@ -1,9 +1,10 @@
 bname=$(basename "$0")
-bname=${bname/.bash/}"_$(branch | grep "*" | cut -d " " -f2)"
+bname=${bname/.bash/}"_$CI_BUILD_REF_NAME"
 ##########
 export OMP_NUM_THREADS=6
 export CTEST_PROJECT_NAME=LSDALTON
 export DALTON_TMPDIR=$(pwd)/tmp
+export LSDALTON_DEVELOPER=1
 #
 wrk=$1
 lib=lsdalton_$bname
@@ -20,5 +21,5 @@ fi
 #
 cd $bname
 #
-ctest -D Nightly --track GitlabCI -L dec
+ctest -D Nightly --track GitLabCI -L ContinuousIntegration
 exit $?
