@@ -53,12 +53,6 @@ subroutine lsmpi_init(OnMaster)
       & DIFFERENT KIND, YOUR JOB IS LIKELY TO FAIL",huge(ierr),huge(MPI_COMM_WORLD)
    endif
 
-   !asynchronous progress is off per default, might be switched on with an
-   !environment variable, or by spawning communication processes
-   LSMPIASYNCP             = .false.
-   call ls_getenv(varname="LSMPI_ASYNC_PROGRESS",leng=20,output_bool=LSMPIASYNCP)
-
-
    call get_rank_for_comm( MPI_COMM_LSDALTON, infpar%mynum  )
    call get_size_for_comm( MPI_COMM_LSDALTON, infpar%nodtot )
    !default number of nodes to be used with scalapack - can be changed
@@ -76,7 +70,7 @@ subroutine lsmpi_init(OnMaster)
 
    !CHECK IF WE ARE ON THE MAIN MAIN MAIN MASTER PROCESS (NOT IN LOCAL GROUP,
    !NOT A SPAWNED PROCESS)
-   OnMaster = infpar%mynum==infpar%master 
+   OnMaster = (infpar%mynum==infpar%master)
 
    ! Set rank, sizes and communcators for local groups
    ! to be identical to those for world group by default.

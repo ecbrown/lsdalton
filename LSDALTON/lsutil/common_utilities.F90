@@ -1459,11 +1459,13 @@ use precision
   module ls_env
     use precision
 
+    private
+    public ls_getenv
+
     contains
-    subroutine ls_getenv(varname,leng,output_string,output_int,output_real,output_bool)
+    subroutine ls_getenv(varname,output_string,output_int,output_real,output_bool)
       implicit none
-      integer, intent(in) :: leng
-      character(leng),intent(in) :: varname
+      character*(*),intent(in) :: varname
       character(*),intent(inout), optional :: output_string
       integer,intent(inout), optional      :: output_int
       real(realk),intent(inout),optional   :: output_real
