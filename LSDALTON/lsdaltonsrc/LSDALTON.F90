@@ -867,9 +867,11 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
   integer, intent(inout)     :: lupri, luerr
   real(realk), intent(inout) :: t1,t2
   integer :: signal
-
   !INITIALIZING TIMERS SHOULD ALWAYS BE THE FIRST CALL
   call init_timers
+  
+  !Get environment Variables and set Global Behaviour
+  call get_environment()
 
   ! Init PAPI FLOP counting event using global parameter "eventset" stored in papi_module
 #ifdef VAR_PAPI
@@ -900,6 +902,26 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
 
   call time_start_phase(PHASE_WORK)
 END SUBROUTINE lsinit_all
+
+subroutine get_environment()
+   use ls_env
+   use lsparameters, only: developer
+#ifdef VAR_MPI
+   use lsmpi_param,  only: LSMPIASYNCP
+#endif
+   implicit none
+   ! By default, set developer logical in lsparameters to false
+   developer = .false.
+   call ls_getenv(varname="LSDALTON_DEVELOPER",output_bool=developer)
+
+#ifdef VAR_MPI
+   !asynchronous progress is off per default, might be switched on with an
+   !environment variable, or by spawning communication processes
+   LSMPIASYNCP = .false.
+   call ls_getenv(varname="LSDALTON_ASYNC_PROGRESS",output_bool=LSMPIASYNCP)
+#endif
+
+end subroutine get_environment
 
 SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
   use precision
