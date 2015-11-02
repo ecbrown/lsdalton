@@ -61,8 +61,8 @@ if(ENABLE_MPI)
    endif()
 endif()
 
-if(ENABLE_OPENRSP)
-  add_lsdalton_test(LSint/LSDALTON_gen1int                  "linsca")
+if(ENABLE_GEN1INT)
+    add_lsdalton_test(LSint/LSDALTON_gen1int "linsca;gen1int")
 endif()
 
 if(ENABLE_CSR)

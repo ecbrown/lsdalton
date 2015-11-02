@@ -104,10 +104,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use dec_main_mod!, only: dec_main_prog
 #endif
   use optimlocMOD, only: optimloc
-#if defined(ENABLE_LS_QCMATRIX)
-  use ls_qcmatrix_wrapper, only: ls_qcmatrix_test, &
-                                 ls_qcmatrix_finalize
-#endif
 #if defined(ENABLE_LS_OPENRSP)
   use ls_openrsp_wrapper, only: ls_openrsp_run, &
                                 ls_openrsp_finalize
@@ -641,15 +637,16 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         !write(lupri,*) 'mem_allocated_integer, max_mem_used_integer', mem_allocated_integer, max_mem_used_integer
 
 #if defined(ENABLE_LS_QCMATRIX)
-        if (config%do_qcmatrix) then
-            !FIXME: more to a test subroutine of LSDALTON
-            ! performs the Fortran test of the QcMatrix library
-            call ls_qcmatrix_test(lupri, config%ls_qcmat_cfg)
-            !- performs Delta-SCF using the QcMatrix library (NB! this is not linear-scaling)
-            !-call ls_qcmatrix_scf()
-            ! finalizes the QcMatrix interface
-            call ls_qcmatrix_finalize(config%ls_qcmat_cfg)
-            config%do_qcmatrix = .false.
+        if (config%test_qcmatrix) then
+            write(lupri,"(A)") ""
+            write(lupri,"(A)") "Fortran test of the QcMatrix library"
+            write(lupri,"(A)") "===================================="
+            write(lupri,"(A)") ""
+            call test_f_QcMatrix(lupri)
+            write(lupri,"(A)") ""
+            write(lupri,"(A)") "End of the test of the QcMatrix library"
+            write(lupri,"(A)") "======================================="
+            write(lupri,"(A)") ""
         end if
 #endif
 
