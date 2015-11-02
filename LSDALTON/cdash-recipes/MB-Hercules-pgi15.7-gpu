@@ -2,7 +2,6 @@ TMP_DIR=/home/thomas/NightlyTesting/tmp/DaltonPGIgpu
 SCRATCH_DIR=/tmp/thomas/DaltonPGIgpu
 rm -rf $TMP_DIR
 rm -rf $SCRATCH_DIR
-
 git clone --recursive git@gitlab.com:dalton/lsdalton.git $TMP_DIR
 cd $TMP_DIR
 export OMP_NUM_THREADS=6
@@ -14,6 +13,7 @@ export CUDA_HOME=/usr/local/cuda-7.0
 export LD_LIBRARY_PATH=${CUDA_HOME}/lib64
 export PATH=${CUDA_HOME}/bin:${PATH}
 
+export LSDALTON_DEVELOPER=1
 export DALTON_TMPDIR=$SCRATCH_DIR
 export DALTON_NUM_MPI_PROCS=1
 export CTEST_PROJECT_NAME=LSDALTON
