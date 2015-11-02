@@ -10,6 +10,7 @@ export CUDA_HOME=/usr/local/cuda-7.5
 export LD_LIBRARY_PATH=${CUDA_HOME}/lib64
 export PATH=${CUDA_HOME}/bin:${PATH}
 export DALTON_NUM_MPI_PROCS=1
+export LSDALTON_DEVELOPER=1
 #
 wrk=$1
 lib=lsdalton_$bname
