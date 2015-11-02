@@ -393,7 +393,7 @@ target_link_libraries(geooptlib lsintlib)
 
 # QcMatrix
 if(ENABLE_QCMATRIX)
-    add_subdirectory(LSDALTON/qcmatrix ${CMAKE_BINARY_DIR}/ls_qcmatrix)
+    add_subdirectory(LSDALTON/qcmatrix ${CMAKE_BINARY_DIR}/qcmatrix)
     add_definitions(-DENABLE_LS_QCMATRIX)
     add_dependencies(linearslib ls_qcmatrix_wrapper)
     set(LSDALTON_EXTERNAL_LIBS
@@ -403,12 +403,14 @@ endif()
 
 # OpenRSP
 if(ENABLE_OPENRSP)
-    add_subdirectory(LSDALTON/openrsp ${CMAKE_BINARY_DIR}/ls_openrsp)
+    add_subdirectory(LSDALTON/openrsp ${CMAKE_BINARY_DIR}/openrsp)
     add_definitions(-DENABLE_LS_OPENRSP)
     add_dependencies(linearslib ls_openrsp_wrapper)
     set(LSDALTON_EXTERNAL_LIBS
-        ${LS_OPENRSP_LIBS}
+        ${OPENRSP_LIBS}
         ${LSDALTON_EXTERNAL_LIBS})
+    include_directories(${OPENRSP_HEADER_DIR})
+    link_directories(${OPENRSP_LIB_DIR})
 endif()
 
 add_library(
@@ -434,7 +436,7 @@ endif()
 if(ENABLE_OPENRSP)
     target_link_libraries(lsdaltonmain
                           ls_openrsp_wrapper
-                          ${LS_OPENRSP_LIBS})
+                          ${OPENRSP_LIBS})
 endif()
 
 if(ENABLE_PCMSOLVER)

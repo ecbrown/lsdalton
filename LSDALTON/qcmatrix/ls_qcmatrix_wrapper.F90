@@ -8,29 +8,12 @@ module ls_qcmatrix_wrapper
 
     implicit none
 
-    ! type of information of QcMatrix library wrappers
-    type, public :: qcmat_cfg_t
-        private
-        logical(kind=4) :: do_test = .false.
-        logical(kind=4) :: do_scf = .false.
-        integer(kind=4) :: num_alpha_occ = 0
-        integer(kind=4), pointer :: alpha_occ_num(:,:)
-        integer(kind=4) :: num_beta_occ = 0
-        integer(kind=4), pointer :: beta_occ_num(:,:)
-    end type qcmat_cfg_t
-
     ! IO unit of standard output
     integer(kind=4), parameter, private :: STDOUT = 6
     ! one component
     integer(kind=INTK), parameter, private :: NUM_COMPONENTS = 1_INTK
     integer(kind=INTK), parameter, private :: IDX_BLOCKS(2) = (/ &
         1_INTK,1_INTK/)
-
-    public :: ls_qcmatrix_init
-    public :: ls_qcmatrix_input
-    public :: ls_qcmatrix_test
-    !public :: ls_qcmatrix_scf
-    public :: ls_qcmatrix_finalize
 
     public :: ls_qcmatrix_zero_mat
     public :: ls_qcmatrix_get_host_mat
@@ -41,143 +24,6 @@ module ls_qcmatrix_wrapper
     end interface ls_qcmatrix_get_host_mat
 
     contains
-
-    !> \brief initializes the QcMatrix library wrappers
-    !> \author Bin Gao
-    !> \date 2014-06-15
-    subroutine ls_qcmatrix_init(ls_qcmat_cfg)
-        type(qcmat_cfg_t), intent(inout) :: ls_qcmat_cfg
-        ls_qcmat_cfg%do_test = .false.
-        ls_qcmat_cfg%do_scf = .false.
-        ls_qcmat_cfg%num_alpha_occ = 0
-        nullify(ls_qcmat_cfg%alpha_occ_num)
-        ls_qcmat_cfg%num_beta_occ = 0
-        nullify(ls_qcmat_cfg%beta_occ_num)
-        return
-    end subroutine ls_qcmatrix_init
-
-    !> \brief processes input
-    !> \author Bin Gao
-    !> \date 2014-06-15
-    subroutine ls_qcmatrix_input(ls_qcmat_cfg, lucmd, lupri, readword, word)
-        type(qcmat_cfg_t), intent(inout) :: ls_qcmat_cfg
-!FIXME: uses (kind=4) for integers and logicals
-        integer, intent(in) :: lucmd
-        integer, intent(in) :: lupri
-        logical, intent(inout) :: readword
-        character(80), intent(inout) :: word
-        character(2) prompt
-        do while (readword)
-            read(lucmd,100,err=200,end=200) word
-            if (word=='*END OF INPUT') then
-                readword = .false.
-                exit
-            end if
-            prompt = word(1:2)
-            ! end of **QCMATRIX
-            if (prompt=='**') then
-                readword = .false.
-                exit
-            ! comments
-            else if ((prompt(1:1)=='!') .or. (prompt(1:1)=='#')) then
-                cycle
-            else if (prompt(1:1)=='*') then
-                select case (trim(word))
-                case ('*SCF')
-                    ls_qcmat_cfg%do_scf = .true.
-                    do
-                        read(lucmd,100,err=200,end=200) word
-                        if (word(1:2)=='**' .or. word=='*END OF INPUT') then
-                            readword = .false.
-                            exit
-                        else if (word(1:1)=='!' .or. word(1:1)=='#') then
-                            cycle
-                        else
-                            select case (trim(word))
-                            case ('.ALPHA')
-                                read(lucmd,*) ls_qcmat_cfg%num_alpha_occ
-                                if (ls_qcmat_cfg%num_alpha_occ>0) then
-                                    allocate(ls_qcmat_cfg%alpha_occ_num(2,ls_qcmat_cfg%num_alpha_occ))
-                                    read(lucmd,*) ls_qcmat_cfg%alpha_occ_num
-                                end if
-                            case ('.BETA')
-                                read(lucmd,*) ls_qcmat_cfg%num_beta_occ
-                                if (ls_qcmat_cfg%num_beta_occ>0) then
-                                    allocate(ls_qcmat_cfg%beta_occ_num(2,ls_qcmat_cfg%num_beta_occ))
-                                    read(lucmd,*) ls_qcmat_cfg%beta_occ_num
-                                end if
-                            case default
-                                write(lupri,100) ' Keyword "'//trim(word)// &
-                                                 '" not recognized in **QCMATRIX.'
-                                call lsquit('ls_qcmatrix_input>> illegal keyword in *SCF.', &
-                                            lupri)
-                            end select
-                        end if
-                    end do
-                case default
-                    write(lupri,100) ' Keyword "'//trim(word)// &
-                                     '" not recognized in **QCMATRIX.'
-                    call lsquit('ls_qcmatrix_input>> illegal keyword in **QCMATRIX.', &
-                                lupri)
-                end select
-            else if (prompt(1:1)=='.') then
-                select case (trim(word))
-                case ('.TEST')
-                    ls_qcmat_cfg%do_test = .true.
-                case default
-                    write(lupri,100) ' Keyword "'//trim(word)// &
-                                     '" not recognized in **QCMATRIX.'
-                    call lsquit('ls_qcmatrix_input>> illegal keyword in **QCMATRIX.', &
-                                lupri)
-                end select
-            end if
-        end do
-        return
-200     readword = .false.
-        return
-100     format(A)
-    end subroutine ls_qcmatrix_input
-
-    !> \brief performs the Fortran test of the QcMatrix library
-    !> \author Bin Gao
-    !> \date 2014-06-15
-    subroutine ls_qcmatrix_test(lupri, ls_qcmat_cfg)
-        integer, intent(in) :: lupri
-        type(qcmat_cfg_t), intent(inout) :: ls_qcmat_cfg
-        if (ls_qcmat_cfg%do_test) then
-            write(lupri,100) ""
-            write(lupri,100) "Fortran test of the QcMatrix library"
-            write(lupri,100) "===================================="
-            write(lupri,100) ""
-            call test_f_QcMatrix(lupri)
-            write(lupri,100) ""
-            write(lupri,100) "End of the test of the QcMatrix library"
-            write(lupri,100) "======================================="
-            write(lupri,100) ""
-        end if
-        return
-100     format(A)
-    end subroutine ls_qcmatrix_test
-
-    !> \brief finalizes the QcMatrix library wrappers
-    !> \author Bin Gao
-    !> \date 2014-06-15
-    subroutine ls_qcmatrix_finalize(ls_qcmat_cfg)
-        type(qcmat_cfg_t), intent(inout) :: ls_qcmat_cfg
-        ls_qcmat_cfg%do_test = .false.
-        ls_qcmat_cfg%do_scf = .false.
-        ls_qcmat_cfg%num_alpha_occ = 0
-        if (associated(ls_qcmat_cfg%alpha_occ_num)) then
-            deallocate(ls_qcmat_cfg%alpha_occ_num)
-            nullify(ls_qcmat_cfg%alpha_occ_num)
-        end if
-        ls_qcmat_cfg%num_beta_occ = 0
-        if (associated(ls_qcmat_cfg%beta_occ_num)) then
-            deallocate(ls_qcmat_cfg%beta_occ_num)
-            nullify(ls_qcmat_cfg%beta_occ_num)
-        end if
-        return
-    end subroutine ls_qcmatrix_finalize
 
     !> \brief returns zero matrices
     !> \author Bin Gao

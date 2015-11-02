@@ -21,7 +21,7 @@ set(ExternalProjectCMakeArgs
     -DQCMATRIX_AUTO_ERROR_EXIT=ON
     -DQCMATRIX_TEST_EXECUTABLE=OFF
     -DQCMATRIX_TEST_3M_METHOD=OFF
-    -DLIB_QCMATRIX_NAME=ls_qcmatrix
+    -DLIB_QCMATRIX_NAME=qcmatrix
     -DQCMATRIX_BUILD_ADAPTER=ON
     -DEXTERNAL_BLOCK_MATRIX=OFF
     -DEXTERNAL_COMPLEX_MATRIX=OFF
@@ -40,7 +40,7 @@ add_external(qcmatrix)
 # LSDALTON/qcmatrix/qcmatrix_backend.F90 needs the header files of the QcMatrix library
 include_directories(${PROJECT_SOURCE_DIR}/external/qcmatrix/include)
 
-# Since QcMatrix will use the matrix module of LSDALTON, we can not put it after
+# Because QcMatrix will use the matrix module of LSDALTON, we can not put it after
 # matrixulib as in the external libraries. Instead, we put QcMatrix library into
 # LS_QCMATRIX_LIBS, which will be used for linking together with Gen1Int, OpenRSP
 # and TDRSP libraries
@@ -48,7 +48,7 @@ include_directories(${PROJECT_SOURCE_DIR}/external/qcmatrix/include)
 # Adds libmatrixulib.a to external QcMatrix library due to dependency
 # problem (QcMatrix depends on libmatrixulib.a)
 set(LS_QCMATRIX_LIBS
-    ${PROJECT_BINARY_DIR}/external/lib/libls_qcmatrix.a
+    ${PROJECT_BINARY_DIR}/external/lib/libqcmatrix.a
     ${PROJECT_BINARY_DIR}/lib/libmatrixulib.a)
 set(LS_QCMATRIX_LIBS
     ${LS_QCMATRIX_LIBS}
