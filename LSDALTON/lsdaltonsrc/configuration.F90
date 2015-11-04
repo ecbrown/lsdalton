@@ -1099,6 +1099,10 @@ subroutine DEC_meaningful_input(config)
      if(config%response%tasks%doResponse .and. (.not. config%response%tasks%doLCCX)) then
         call lsquit('Error in input: **DEC or **CC cannot be used together with **RESPONS!',-1)
      end if
+     ! For local cc excitation energies, we turn on the DEC-like solver here,
+     if (config%response%tasks%doLCCX) then
+        DECinfo%lccx = .true.
+     end if
 
      if(config%opt%calctype == config%opt%dftcalc) then
         DECinfo%DFTreference = .TRUE.
@@ -4287,6 +4291,20 @@ endif
       call check_cc_input(ls,nocc,nvirt,nbast)
 #endif
    endif
+
+   ! Check local cc excitation energy input
+   if (config%response%tasks%doLCCX) then
+      if (.not. config%doDEC) then
+         call lsquit('LCCX in **RESPONSE requires **DEC',config%lupri)
+      end if
+      if (.not. DECinfo%CCexci) then
+         call lsquit('LCCX in **RESPONSE requires .EXCITATIONENERGIES under **DEC',config%lupri)
+      end if
+      if (DECinfo%full_molecular_cc) then
+         call lsquit('LCCX in **RESPONSE requires **DEC, not **CC',config%lupri)
+      end if
+   end if
+
    write(config%lupri,*)
    write(config%lupri,*) 'End of configuration!'
    write(config%lupri,*)

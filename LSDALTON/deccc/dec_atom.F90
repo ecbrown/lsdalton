@@ -211,7 +211,6 @@ contains
           end if
        end do
     end do OccEOSSize
-    print *, "LCCX: occ EOS",fragment%noccEOS
 
     ! Size of virtual EOS
     ! *******************
@@ -235,7 +234,6 @@ contains
 
 
     end do virtEOSLoop
-    print *, "LCCX: virt EOS",fragment%nvirtEOS
 
 
     ! Size of occupied AOS - number of "true" elements in logical occupied vector

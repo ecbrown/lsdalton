@@ -22,12 +22,13 @@ module response_noOpenRSP_module
   use response_wrapper_type_module, only: ALPHAinputItem,NMRinputItem
   use ls_Integral_Interface
   use nuclei_selected_shielding_mod  
+  !***********************************************************************
   ! For LCCX:
+  use TYPEDEF
   use optimlocMOD, only: optimloc
   use DEC_typedef_module, only: DECinfo!, dec_set_default_config
 #ifdef VAR_DEC
   use dec_main_mod, only: dec_main_prog_input
-  !use DEC_settings_mod, only: find_model_number_from_input, check_dec_input
 #endif
   !***********************************************************************
   ! Driver routine for linear response (polarizability), NMR shielding and 
@@ -97,7 +98,7 @@ subroutine lsdalton_response_noOpenRSP(ls,config,F,D,S)
      endif
      if(config%response%tasks%doOPA)then
         !one-photon absorption driver (OPA)
-        call excitation_energy_driver(molcfg,F,D,S,config)
+        call excitation_energy_driver(molcfg,F,D,S,ls,config)
 
         ! Calculate excitation energies using local approximations:
         if (config%response%tasks%doLCCX) then
@@ -208,12 +209,13 @@ end subroutine alpha_driver
 !> \brief Driver routine for excitation energy & trans. moments 
 !> \author Thomas Kjaergaard
 !> \date 2014
-subroutine excitation_energy_driver(molcfg,F,D,S,config)
+subroutine excitation_energy_driver(molcfg,F,D,S,ls,config)
   implicit none
   !> Info on molecule needed by solver and integral programs
   type(rsp_molcfg),intent(inout) :: molcfg
   !> Unperturbed Fock, Density and Overlap matrix
   type(Matrix),intent(in)        :: F(1),D(1),S
+  type(lsitem), intent(inout) :: ls
   type(configItem),target :: config
   !Local variables
   type(Matrix)         :: Bgrad(3),DIPLEN(3),GDB(1)
@@ -283,7 +285,7 @@ subroutine excitation_energy_driver(molcfg,F,D,S,config)
 
   ! Get Natural Transition orbitals
   if (config%response%tasks%getNTOs) then
-     call get_natural_transition_orbitals(D(1),S,xsol,molcfg,config)
+     call get_natural_transition_orbitals(D(1),S,xsol,ls,molcfg,config)
   end if
 
   do i = 1,nexci
@@ -299,17 +301,19 @@ end subroutine excitation_energy_driver
 
 !> Purpose: Get natural transition orbitals from SVD of the 
 !           TD-SCF transition density matrix.
+!           The core orbital are kept frozen.
 !           J. Chem. Phys. 118, 4775 (2003)
 !           J. Chem. Phys. 142, 244103 (2015)
 !
 !> Author:  Pablo Baudin
 !> Date:    Oct. 2015
-subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
+subroutine get_natural_transition_orbitals(D,S,xsol,ls,molcfg,config)
 
    implicit none
 
    type(Matrix), intent(in) :: D, S
    type(Matrix), intent(inout) :: xsol(:)
+   type(lsitem), intent(inout) :: ls
    type(rsp_molcfg), intent(in) :: molcfg
    type(configItem), intent(in) :: config
 
@@ -320,8 +324,9 @@ subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
    real(realk) :: norm, xvec, yvec
    real(realk), pointer :: optwrk(:), sv(:)
 
-   integer :: nexci,nocc,nvir,ndim,lupri,luerr,lun
-   integer :: p,q,a,i,n,nsv
+   integer :: nexci,nocc,nvir,ndim,ncor,nval,nsv
+   integer :: lupri,luerr,lun
+   integer :: p,q,a,i,n
    integer :: INFO, lwork, PL
    integer, pointer :: iwork(:)
 
@@ -332,9 +337,11 @@ subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
    luerr = molcfg%luerr
 
    ndim = S%nrow
+   ncor = count_ncore(ls)
    nocc = config%decomp%nocc
+   nval = nocc - ncor
    nvir = ndim - nocc
-   nsv = min(nocc,nvir)
+   nsv = min(nval,nvir)
    nexci = molcfg%decomp%cfg_rsp_nexcit
      
    call mat_init(C,ndim,ndim)
@@ -342,7 +349,7 @@ subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
    call mem_alloc(sv,nsv)
    call mem_alloc(iwork,8*nvir)
    call mat_init(Vvir,nvir,nvir)
-   call mat_init(Uocc,nocc,nocc)
+   call mat_init(Uocc,nval,nval)
    call mat_init(NTO,ndim,ndim)
 
    if (PL>1) then
@@ -371,29 +378,30 @@ subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
 
       ! Get transition density matrix
       ! *****************************
-      call mat_init(tempm2,nocc,nvir)
-      do i=1,nocc
+      call mat_init(tempm2,nval,nvir)
+      do i=1,nval
          do a=1,nvir
-            p = i
+            p = ncor + i
             q = a + nocc
             xvec = xsol(n)%elms(q + (p-1)*ndim)
             yvec = xsol(n)%elms(p + (q-1)*ndim)
             norm = (xvec + yvec)/dabs(xvec + yvec)
-            tempm2%elms(i + (a-1)*nocc) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
+            tempm2%elms(i + (a-1)*nval) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
          end do
       end do
 
 
       ! Get NTOs by SVD of transition density matrix
+      ! (Core orbitals are kept frozen)
       ! ********************************************
       call mem_alloc(optwrk,1)
-      call dgesdd('A',nocc,nvir,tempm2%elms,nocc, &
-         & SV,Uocc%elms,nocc,Vvir%elms,nvir,optwrk,-1,iwork,INFO)
+      call dgesdd('A',nval,nvir,tempm2%elms,nval, &
+         & SV,Uocc%elms,nval,Vvir%elms,nvir,optwrk,-1,iwork,INFO)
       lwork = optwrk(1)
       call mem_dealloc(optwrk)
       call mem_alloc(optwrk,lwork)
-      call dgesdd('A',nocc,nvir,tempm2%elms,nocc, &
-         & SV,Uocc%elms,nocc,Vvir%elms,nvir,optwrk,lwork,iwork,INFO)
+      call dgesdd('A',nval,nvir,tempm2%elms,nval, &
+         & SV,Uocc%elms,nval,Vvir%elms,nvir,optwrk,lwork,iwork,INFO)
       call mem_dealloc(optwrk)
       call mat_free(tempm2)
       !print*,'mat_sqnorm(Uvir) =',mat_sqnorm2(Uvir)
@@ -407,11 +415,22 @@ subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
          call lsquit("ERROR(get_natural_transition_orbitals): SVD did not converge",-1)
       end if
 
+      ! Get transformation matrices from basis to NTOs
+      ! **********************************************
+
+      ! The core part is canonical
+      NTO%elms(1:ncor*ndim) = C%elms(1:ncor*ndim)
+
+      ! The valence part: sum_i C_[alpha,i] U_[j,i]
+      i = 1 + ncor*ndim
+      a = ndim*nocc
+      call dgemm('n','n',ndim,nval,nval,1.0E0_realk,C%elms(i:a),ndim, &
+         & Uocc%elms,nval,0.0E0_realk,NTO%elms(i:a),ndim)
+
+      ! The virtual part: sum_a C_[alpha,a] V_[a,b]
       i = 1 + nocc*ndim
       a = ndim*ndim
-      call dgemm('n','t',ndim,nocc,nocc,1.0E0_realk,C%elms,ndim, &
-         & Uocc%elms,nocc,0.0E0_realk,NTO%elms,ndim)
-      call dgemm('n','n',ndim,nvir,nvir,1.0E0_realk,C%elms(i:a),ndim, &
+      call dgemm('n','t',ndim,nvir,nvir,1.0E0_realk,C%elms(i:a),ndim, &
          & Vvir%elms,nvir,0.0E0_realk,NTO%elms(i:a),ndim)
 
       if (PL>1) then
@@ -453,6 +472,11 @@ subroutine get_natural_transition_orbitals(D,S,xsol,molcfg,config)
       call lsclose(lun,'KEEP')
       if (PL>1) write(lupri,'(/,x,a,i5,2a,/)') 'NTOs of state ',n,' writen to disk: ',filename
 
+      !write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.toplt'
+      !call lsopen(lun,filename,'unknown','unformatted')
+      !call mat_write_to_disk(lun,NTO)
+      !call lsclose(lun,'KEEP')
+
    end do
 
    call mem_dealloc(sv)
@@ -489,7 +513,7 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
    real(realk) :: norm, xvec, yvec, ener
    real(realk), pointer :: optwrk(:), sv(:)
 
-   integer :: p,q,a,i,n,nsv
+   integer :: p,q,a,i,n,nsv,ncor,nval
    integer :: nexci,nocc,nvir,ndim,nolmo, nvlmo
    integer :: lupri,luerr,lun
    integer :: INFO, lwork, PL
@@ -503,9 +527,11 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
    luerr = molcfg%luerr
 
    ndim = S%nrow
+   ncor = count_ncore(ls)
    nocc = config%decomp%nocc
+   nval = nocc - ncor
    nvir = ndim - nocc
-   nsv = min(nocc,nvir)
+   nsv = min(nval,nvir)
    nexci = molcfg%decomp%cfg_rsp_nexcit
 
    call mem_alloc(sv,nsv)
@@ -549,48 +575,35 @@ subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
 
       ! Localize all but most important NTOs.
       ! *************************************
-      !nolmo = nocc - i
-      !nvlmo = nvir - i 
-      !call mat_init(tempm1,ndim,nolmo+nvlmo)
-      !tempm1%elms(1:ndim*nolmo) = NTO%elms(1+i*ndim:nocc*ndim)
-      !tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo)) = NTO%elms(1+i*ndim+nocc*ndim:ndim*ndim)
-      !call optimloc(tempm1,nolmo,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
-      !NTO%elms(1+i*ndim:nocc*ndim) = tempm1%elms(1:ndim*nolmo)
-      !NTO%elms(1+i*ndim+nocc*ndim:ndim*ndim) = tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo))
-      !call mat_free(tempm1)
+      nolmo = nocc - i
+      nvlmo = nvir - i 
+      call mat_init(tempm1,ndim,nolmo+nvlmo)
+      ! copy frozen core orbital (nothing to do with frozen core approx)
+      tempm1%elms(1:ndim*ncor) = NTO%elms(1:ndim*ncor)
+      ! copy valence orbitals minus occupied NTOs
+      tempm1%elms(1+ndim*ncor:ndim*nolmo) = NTO%elms(1+ndim*(ncor+i):nocc*ndim)
+      ! copy virtual orbitals minus virtual NTOs
+      tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo)) = NTO%elms(1+ndim*(nocc+i):ndim*ndim)
+
+      call optimloc(tempm1,nolmo,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
+
+      ! copy back localized part to NTO matrix which now is a mixed NTO/localized space
+      NTO%elms(1:ndim*ncor) = tempm1%elms(1:ndim*ncor)
+      NTO%elms(1+ndim*(ncor+i):nocc*ndim) = tempm1%elms(1+ndim*ncor:ndim*nolmo)
+      NTO%elms(1+ndim*(nocc+i):ndim*ndim) = tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo))
+      call mat_free(tempm1)
 
 
       ! Get excitation energy:
       ! **********************
 #ifdef VAR_DEC
-
-      do p=(ndim/4),ndim,5
-      ! Set DECinfo in accordance with response calc:
-      !call dec_set_default_config(lupri)
-      !DECinfo%CCexci = .true.
       DECinfo%JacobianNumEival = n
-      DECinfo%LCCX=.true.
       DECinfo%nNTO_pairs=i
-      DECinfo%LCCX_norb=p
-      !DECinfo%use_system_memory_info = .true.
-      !DECinfo%CCthrSpecified=.true.
-      !DECinfo%JacobianThr = config%response%RSPSOLVERinput%rsp_thresh
-      !DECinfo%ccConvergenceThreshold = 1.0E1_realk*DECinfo%JacobianThr
-      !print *, "DBG thres",DECinfo%JacobianThr,DECinfo%ccConvergenceThreshold
-      !DECinfo%full_molecular_cc = .true.
-      !DECinfo%doDEC = .true.
-      !DECinfo%output = lupri
-        
-      !word = '.CCSD'
-      !call find_model_number_from_input(word, DECinfo%ccModel)
-      !call check_dec_input()
-
+      DECinfo%LCCX_norb=ndim
       call dec_main_prog_input(ls,config,F,D,NTO,ener)
-
 #else
       call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif
-      end do
 
    end do exci
 
