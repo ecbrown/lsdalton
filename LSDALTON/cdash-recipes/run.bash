@@ -81,7 +81,7 @@ else
    for name in $p/*bash
    do
       echo $name $tmpd
-      #bash $name $tmpd
+      bash $name $tmpd
       if [[ $? != 0 ]]
       then
          ret=$?
