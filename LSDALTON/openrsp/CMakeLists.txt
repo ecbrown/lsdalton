@@ -35,6 +35,8 @@ set(ExternalProjectCMakeArgs
    )
 add_external(openrsp)
 
+unset(ExternalProjectCMakeArgs)
+
 set(OPENRSP_HEADER_DIR
     ${PROJECT_BINARY_DIR}/external/openrsp/include)
 # Because we use the same name (libopenrsp.a) as that of ls-openrsp submodule,
