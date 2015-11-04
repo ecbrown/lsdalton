@@ -263,7 +263,7 @@ FSYM(wclose)(const INTEGER *unit, INTEGER *ierr, INTEGER *keep_or_delete)
   if (first_call)
     FirstCall();
 
-  if (*ierr = isUnitValidAndOpen(*unit))
+  if ((*ierr = isUnitValidAndOpen(*unit)))
     return;
 
   file = file_array + *unit;
@@ -328,19 +328,19 @@ FSYM(getwa)(const INTEGER *unit, double *result, const INTEGER64 *addr,
 {
   size_t nbytes, con2;
   off64_t where, con1;
-  double start, end;
+  double start=0.0, end=0.0;
   struct w_file *file;
 
   if (first_call)
     FirstCall();
 
-  if (*ierr = isUnitValidAndOpen(*unit))
+  if ((*ierr = isUnitValidAndOpen(*unit)))
     return;
 
-  if (*ierr = isAddressValid(*addr))
+  if ((*ierr = isAddressValid(*addr)))
     return;
 
-  if (*ierr = isCountValid(*count))
+  if ((*ierr = isCountValid(*count)))
     return;
 
   file = file_array + *unit;
@@ -398,19 +398,19 @@ FSYM(putwa)(const INTEGER *unit, const double *source, const INTEGER64 *addr,
 {
   size_t nbytes,con2;
   off64_t where, con1;
-  double start, end;
+  double start=0.0, end=0.0;
   struct w_file *file;
 
   if (first_call)
     FirstCall();
 
-  if ( *ierr = isUnitValidAndOpen(*unit))
+  if (( *ierr = isUnitValidAndOpen(*unit)))
     return;
 
-  if (*ierr = isAddressValid(*addr))
+  if ((*ierr = isAddressValid(*addr)))
     return;
 
-  if (*ierr = isCountValid(*count))
+  if ((*ierr = isCountValid(*count)))
     return;
 
   file = file_array + *unit;
