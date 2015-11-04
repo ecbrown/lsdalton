@@ -1671,7 +1671,7 @@ end subroutine AddF12CcouplingCorrection
      real(realk) :: tcpu,twall,tcpu1,tcpu2,twall1,twall2
      real(realk) :: pairdist,tmp,multaibj,prefac_coul,prefac_k
      real(realk) :: Eocc,lag_occ,Evirt,lag_virt
-     real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:)
+     real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:),Amat(:,:)
      logical,pointer :: dopair_occ(:,:), dopair_virt(:,:)
      logical :: something_wrong, do_non_pdm,SOS,PerformLag
      integer :: noccEOS,nvirtEOS,noccAOS,nvirtAOS
@@ -1800,50 +1800,73 @@ end subroutine AddF12CcouplingCorrection
            f => PairFragment%qqfock
 
            call mem_TurnONThread_Memory()
-           !$OMP PARALLEL DEFAULT(none) PRIVATE(multaibj,tmp,j,b,i,a,c) &
+           !$OMP PARALLEL DEFAULT(none) PRIVATE(multaibj,tmp,j,b,i,a,c,Amat) &
            !$OMP SHARED(t,g,f,nvirtAOS,noccEOS,prefac_coul,prefac_k,pairfragment, &
            !$OMP PerformLag,dopair_occ) REDUCTION(+:Eocc,lag_occ)
            call init_threadmemvar()
+           call mem_alloc(Amat,nvirtAOS,nvirtAOS,'GPFE:Amat')
 
-           !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(3)
-           do j=1,noccEOS
-              do b=1,nvirtAOS
+           if(PerformLag) then
+              !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(2)
+              do j=1,noccEOS
                  do i=1,noccEOS
-
                     ! Only update for "interaction orbital pairs" - see which_pairs_occ
                     if( dopair_occ(i,j) ) then  !DoPair1and2
-
-                       do a=1,nvirtAOS
-
-                          ! Update pair interaction energy contribution 1
-                          Eocc = Eocc + t(a,i,b,j)*(prefac_coul*g(a,i,b,j) -prefac_k*g(b,i,a,j))
-
-
-                          ! Skip contribution 2 for anything but MP2 and RIMP2
-                          if(PerformLag) then
-
-                             ! Multiplier (multiplied by one half)
-                             multaibj = prefac_coul*t(a,i,b,j) - prefac_k*t(b,i,a,j)
-
+                       do b=1,nvirtAOS
+                          do a=1,nvirtAOS
+                             Amat(a,b) = g(a,i,b,j)
+                          end do
+                       end do
+                       ! Update pair interaction energy contribution 1
+                       do b=1,nvirtAOS
+                          do a=1,nvirtAOS
+                             Eocc = Eocc + t(a,i,b,j)*(prefac_coul*Amat(a,b)-prefac_k*Amat(b,a))
+                          enddo
+                       enddo
+                       ! Multiplier (multiplied by one half)
+                       do b=1,nvirtAOS
+                          do a=1,nvirtAOS
+                             Amat(a,b) = t(a,i,b,j)
+                          end do
+                       end do
+                       do b=1,nvirtAOS
+                          do a=1,nvirtAOS
+                             multaibj = prefac_coul*Amat(a,b) - prefac_k*Amat(b,a)
                              tmp = 0E0_realk
                              do c=1,nvirtAOS
-                                tmp = tmp + t(c,i,b,j)*f(c,a) + t(a,i,c,j)*f(c,b)
+                                tmp = tmp + Amat(c,b)*f(c,a) + Amat(a,c)*f(c,b)
                              end do
-
                              ! Update pair interaction energy contribution 2
                              lag_occ = lag_occ + multaibj*tmp
-
-                          end if
-
-
+                          end do
                        end do
-
                     end if
-
                  end do
               end do
-           end do
-           !$OMP END DO NOWAIT
+              !$OMP END DO NOWAIT
+           else
+              !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(2)
+              do j=1,noccEOS
+                 do i=1,noccEOS
+                    ! Only update for "interaction orbital pairs" - see which_pairs_occ
+                    if( dopair_occ(i,j) ) then  !DoPair1and2
+                       do b=1,nvirtAOS
+                          do a=1,nvirtAOS
+                             Amat(a,b) = g(a,i,b,j)
+                          end do
+                       end do
+                       ! Update pair interaction energy contribution 1
+                       do b=1,nvirtAOS
+                          do a=1,nvirtAOS
+                             Eocc = Eocc + t(a,i,b,j)*(prefac_coul*Amat(a,b)-prefac_k*Amat(b,a))
+                          enddo
+                       enddo
+                    end if
+                 end do
+              end do
+              !$OMP END DO NOWAIT
+           endif
+           call mem_dealloc(Amat)
            call collect_thread_memory()
            !$OMP END PARALLEL
            call mem_TurnOffThread_Memory()
@@ -1862,51 +1885,58 @@ end subroutine AddF12CcouplingCorrection
            g => gvirt%elm4
            f => PairFragment%ppfock
 
-           call mem_TurnONThread_Memory()
            !$OMP PARALLEL DEFAULT(none) PRIVATE(multaibj,tmp,j,b,i,a,k) &
            !$OMP SHARED(t,g,f,noccAOS,nvirtEOS,prefac_coul,prefac_k,pairfragment, &
            !$OMP Performlag,dopair_virt) REDUCTION(+:Evirt,lag_virt)
-           call init_threadmemvar()
-
-           !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(3)
-           do j=1,noccAOS
-              do b=1,nvirtEOS
-                 do i=1,noccAOS
-                    do a=1,nvirtEOS
-
-                       ! Only update for "interaction orbital pairs" - see which_pairs_virt
+           ! Skip contribution 4 for anything but MP2 and RIMP2
+           if(PerformLag) then
+              !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(2)
+              do j=1,noccAOS
+                 do b=1,nvirtEOS
+                    do a=1,nvirtEOS        
+                    ! Only update for "interaction orbital pairs" - see which_pairs_virt
                        if( dopair_virt(a,b) ) then !Dopair3and4
-
-                          ! Multiplier (multiplied by one half)
-                          multaibj = prefac_coul*t(a,i,b,j) - prefac_k*t(b,i,a,j)
-
-                          ! Update total atomic fragment energy contribution 3
-                          Evirt = Evirt + multaibj*g(a,i,b,j)
-
-
-                          ! Skip contribution 4 for anything but MP2 and RIMP2
-                          if(PerformLag) then
-
+                          do i=1,noccAOS
+                             ! Multiplier (multiplied by one half)
+                             multaibj = prefac_coul*t(a,i,b,j) - prefac_k*t(b,i,a,j)
+                             
+                             ! Update total atomic fragment energy contribution 3
+                             Evirt = Evirt + multaibj*g(a,i,b,j)
+                             
                              tmp=0E0_realk
                              do k=1,noccAOS
                                 tmp = tmp + t(a,k,b,j)*f(k,i) + t(a,i,b,k)*f(k,j)
                              end do
-
+                             
                              ! Update pair interaction energy contribution 4
-                             lag_virt = lag_virt - multaibj*tmp
-
-                          end if
-
+                             lag_virt = lag_virt - multaibj*tmp                                
+                          end do
                        end if
-
                     end do
                  end do
               end do
-           end do
-           !$OMP END DO NOWAIT
-           call collect_thread_memory()
+              !$OMP END DO NOWAIT
+           ELSE
+              !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(3)
+              do j=1,noccAOS
+                 do b=1,nvirtEOS
+                    do a=1,nvirtEOS                          
+                       ! Only update for "interaction orbital pairs" - see which_pairs_virt
+                       if( dopair_virt(a,b) ) then !Dopair3and4
+                          do i=1,noccAOS        
+                             ! Multiplier (multiplied by one half)
+                             multaibj = prefac_coul*t(a,i,b,j) - prefac_k*t(b,i,a,j)
+                             
+                             ! Update total atomic fragment energy contribution 3
+                             Evirt = Evirt + multaibj*g(a,i,b,j)
+                          end do
+                       end if
+                    end do
+                 end do
+              end do
+              !$OMP END DO NOWAIT
+           ENDIF
            !$OMP END PARALLEL
-           call mem_TurnOffThread_Memory()
         ELSE
            Evirt    = 0.0E0_realk
            lag_virt = 0.0E0_realk      
@@ -1927,7 +1957,6 @@ end subroutine AddF12CcouplingCorrection
 
      ! Put occupied (Eocc) and virtual (Evirt) scheme energies into fragment energies array
      call put_fragment_energy_contribs_wrapper(Eocc,Evirt,PairFragment,SOS)
-
      call mem_dealloc(dopair_occ)
      call mem_dealloc(dopair_virt)
 
