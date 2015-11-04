@@ -79,6 +79,11 @@ if(ENABLE_OPENRSP)
     set(ENABLE_QCMATRIX ON)
 endif()
 
+# Disable PCMSolver library for PGI
+if(CMAKE_CXX_COMPILER_ID MATCHES PGI)
+    set(ENABLE_PCMSOLVER OFF)
+endif()
+
 set(EXTERNAL_LIBS)
 
 include(ConfigVersion)
