@@ -328,7 +328,7 @@ FSYM(getwa)(const INTEGER *unit, double *result, const INTEGER64 *addr,
 {
   size_t nbytes, con2;
   off64_t where, con1;
-  double start, end;
+  double start=0.0, end=0.0;
   struct w_file *file;
 
   if (first_call)
@@ -398,7 +398,7 @@ FSYM(putwa)(const INTEGER *unit, const double *source, const INTEGER64 *addr,
 {
   size_t nbytes,con2;
   off64_t where, con1;
-  double start, end;
+  double start=0.0, end=0.0;
   struct w_file *file;
 
   if (first_call)
