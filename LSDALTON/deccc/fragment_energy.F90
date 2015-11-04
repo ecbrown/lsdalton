@@ -1957,7 +1957,6 @@ end subroutine AddF12CcouplingCorrection
 
      ! Put occupied (Eocc) and virtual (Evirt) scheme energies into fragment energies array
      call put_fragment_energy_contribs_wrapper(Eocc,Evirt,PairFragment,SOS)
-     print*,'Eocc,Evirt',Eocc,Evirt
      call mem_dealloc(dopair_occ)
      call mem_dealloc(dopair_virt)
 
