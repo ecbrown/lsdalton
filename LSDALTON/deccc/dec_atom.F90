@@ -382,8 +382,6 @@ contains
     endif
     call mem_dealloc( all_atoms )
 
-    ! Set core orbital info (redundant if we do not use frozen core approx, but do it anyway)
-    call set_Core_orbitals_for_fragment(MyMolecule,nocc,OccOrbitals,Fragment)
 
     ! Set EOS indices in the total list of fragment indices (idxo and idxu)
     call target_indices(fragment)
@@ -409,6 +407,9 @@ contains
 
     ! Set atomic fragment extent info
     call init_atomic_fragment_extent(OccOrbitals,virtOrbitals,MyMolecule,fragment)
+
+    ! Set core orbital info (redundant if we do not use frozen core approx, but do it anyway)
+    call set_Core_orbitals_for_fragment(MyMolecule,nocc,nvirt,OccOrbitals,VirtOrbitals,Fragment)
 
     ! Only create fragment basis (the information in the "expensive box" in decfrag type definition)
     ! if DoBasis is true.
@@ -5291,14 +5292,14 @@ contains
   !> \brief Set core orbital info in fragment structure.
   !> \author Kasper Kristensen
   !> \date November 2012
-  subroutine set_Core_orbitals_for_fragment(MyMolecule,nocc,OccOrbitals,MyFragment)
+  subroutine set_Core_orbitals_for_fragment(MyMolecule,nocc,nvirt,OccOrbitals,VirtOrbitals,MyFragment)
     implicit none
     !> Information about the full molecule
     type(fullmolecule),intent(in) :: MyMolecule
-    !> Number of occupied orbitals for full molecule
-    integer,intent(in) :: nocc
-    !> Occupied orbitals
-    type(decorbital), intent(in) :: OccOrbitals(nocc)
+    !> Number of occupied/virtual orbitals for full molecule
+    integer,intent(in) :: nocc,nvirt
+    !> Occupied/virtual orbitals
+    type(decorbital), intent(in) :: OccOrbitals(nocc),VirtOrbitals(nvirt)
     !> Fragment where core information is to be set
     type(decfrag),intent(inout) :: MyFragment
     integer :: i,idx,atom
@@ -5312,9 +5313,12 @@ contains
     end if
 
 
-    ! Find list of atoms where one or more occupied AOS orbitals are assigned
+    ! Find list of atoms where one or more occupied/virtual AOS orbitals are assigned
+    ! *******************************************************************************
     call mem_alloc(which_atoms,MyMolecule%nfrags)
     which_atoms=.false.
+
+    ! Occupied
     do i=1,MyFragment%noccAOS
        idx = MyFragment%occAOSidx(i)  ! orbital index in full list
        ! central atom for orbital "i" in AOS list (which is orbital "idx" in full list)
@@ -5322,8 +5326,23 @@ contains
        which_atoms(atom)=.true.
     end do
 
-    ! Include core orbitals for atoms which already contribute with one or more valence orbitals
-    ! ******************************************************************************************
+    ! Virtual
+    do i=1,MyFragment%nvirtAOS
+       idx = MyFragment%virtAOSidx(i)  ! orbital index in full list
+       ! central atom for orbital "i" in AOS list (which is orbital "idx" in full list)
+       atom = VirtOrbitals(idx)%centralatom
+       which_atoms(atom)=.true.
+    end do
+
+    ! Also include any atoms included in the atomic fragment extent
+    do i=1,MyFragment%natoms
+       atom = MyFragment%atoms_idx(i)
+       which_atoms(atom) = .true.
+    end do
+
+
+    ! Include core orbitals for atoms in fragment
+    ! *******************************************
     call mem_alloc(which_core_orbitals,MyMolecule%ncore)
     which_core_orbitals=.false.
     do i=1,MyMolecule%ncore   ! loop over core orbitals

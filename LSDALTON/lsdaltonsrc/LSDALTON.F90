@@ -104,10 +104,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use dec_main_mod!, only: dec_main_prog
 #endif
   use optimlocMOD, only: optimloc
-#if defined(ENABLE_LS_QCMATRIX)
-  use ls_qcmatrix_wrapper, only: ls_qcmatrix_test, &
-                                 ls_qcmatrix_finalize
-#endif
 #if defined(ENABLE_LS_OPENRSP)
   use ls_openrsp_wrapper, only: ls_openrsp_run, &
                                 ls_openrsp_finalize
@@ -641,15 +637,16 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         !write(lupri,*) 'mem_allocated_integer, max_mem_used_integer', mem_allocated_integer, max_mem_used_integer
 
 #if defined(ENABLE_LS_QCMATRIX)
-        if (config%do_qcmatrix) then
-            !FIXME: more to a test subroutine of LSDALTON
-            ! performs the Fortran test of the QcMatrix library
-            call ls_qcmatrix_test(lupri, config%ls_qcmat_cfg)
-            !- performs Delta-SCF using the QcMatrix library (NB! this is not linear-scaling)
-            !-call ls_qcmatrix_scf()
-            ! finalizes the QcMatrix interface
-            call ls_qcmatrix_finalize(config%ls_qcmat_cfg)
-            config%do_qcmatrix = .false.
+        if (config%test_qcmatrix) then
+            write(lupri,"(A)") ""
+            write(lupri,"(A)") "Fortran test of the QcMatrix library"
+            write(lupri,"(A)") "===================================="
+            write(lupri,"(A)") ""
+            call test_f_QcMatrix(lupri)
+            write(lupri,"(A)") ""
+            write(lupri,"(A)") "End of the test of the QcMatrix library"
+            write(lupri,"(A)") "======================================="
+            write(lupri,"(A)") ""
         end if
 #endif
 
@@ -867,9 +864,11 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
   integer, intent(inout)     :: lupri, luerr
   real(realk), intent(inout) :: t1,t2
   integer :: signal
-
   !INITIALIZING TIMERS SHOULD ALWAYS BE THE FIRST CALL
   call init_timers
+  
+  !Get environment Variables and set Global Behaviour
+  call get_environment()
 
   ! Init PAPI FLOP counting event using global parameter "eventset" stored in papi_module
 #ifdef VAR_PAPI
@@ -900,6 +899,26 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
 
   call time_start_phase(PHASE_WORK)
 END SUBROUTINE lsinit_all
+
+subroutine get_environment()
+   use ls_env
+   use lsparameters, only: developer
+#ifdef VAR_MPI
+   use lsmpi_param,  only: LSMPIASYNCP
+#endif
+   implicit none
+   ! By default, set developer logical in lsparameters to false
+   developer = .false.
+   call ls_getenv(varname="LSDALTON_DEVELOPER",output_bool=developer)
+
+#ifdef VAR_MPI
+   !asynchronous progress is off per default, might be switched on with an
+   !environment variable, or by spawning communication processes
+   LSMPIASYNCP = .false.
+   call ls_getenv(varname="LSDALTON_ASYNC_PROGRESS",output_bool=LSMPIASYNCP)
+#endif
+
+end subroutine get_environment
 
 SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
   use precision

@@ -12,17 +12,7 @@ module ls_openrsp_wrapper
                           QcMatBlockCreate_f,     &
                           QcMatSetExternalMat_f,  &
                           QcMatDestroy_f
-    use openrsp_f
-    use ls_openrsp_callback, only: openrsp_solver_cfg_t,         &
-                                   openrsp_integral_cfg_t,       &
-                                   ls_openrsp_init_cfg,          &
-                                   ls_openrsp_linear_rsp_solver, &
-                                   ls_openrsp_overlap_mat,       &
-                                   ls_openrsp_overlap_exp,       &
-                                   ls_openrsp_one_oper_mat,      &
-                                   ls_openrsp_one_oper_exp,      &
-                                   ls_openrsp_two_oper_mat,      &
-                                   ls_openrsp_two_oper_exp
+    use OpenRSP_f
     use ls_openrsp_perturbations
 
     implicit none
@@ -174,9 +164,7 @@ module ls_openrsp_wrapper
                               D,              &
                               S)
         use molecule_typetype, only: MOLECULEINFO
-        use molecule_type, only: molecule_get_num_atoms,  &
-                                 molecule_get_atom_coord, &
-                                 molecule_get_atom_charge
+        use molecule_type, only: molecule_get_num_atoms
         use TYPEDEFTYPE, only: LSSETTING
         use decompMod, only: DecompItem
         use response_wrapper_type_module, only: RSPSOLVERinputitem
@@ -187,6 +175,29 @@ module ls_openrsp_wrapper
                                       Matrixp_Duplicate, &
                                       Matrixp_Scale,     &
                                       Matrixp_Destroy
+        use ls_openrsp_callback, only: openrsp_solver_cfg_t,         &
+                                       openrsp_integral_cfg_t,       &
+                                       ls_openrsp_init_cfg,          &
+                                       OPENRSP_NUCHAM_NUM_PERT,      &
+                                       OPENRSP_NUCHAM_PERT_LABELS,   &
+                                       OPENRSP_NUCHAM_PERT_ORDERS,   &
+                                       ls_openrsp_get_nuc_contrib,   &
+                                       OPENRSP_OVERLAP_NUM_PERT,     &
+                                       OPENRSP_OVERLAP_PERT_LABELS,  &
+                                       OPENRSP_OVERLAP_PERT_ORDERS,  &
+                                       ls_openrsp_overlap_mat,       &
+                                       ls_openrsp_overlap_exp,       &
+                                       OPENRSP_ONEOPER_NUM_PERT,     &
+                                       OPENRSP_ONEOPER_PERT_LABELS,  &
+                                       OPENRSP_ONEOPER_PERT_ORDERS,  &
+                                       ls_openrsp_one_oper_mat,      &
+                                       ls_openrsp_one_oper_exp,      &
+                                       OPENRSP_TWOOPER_NUM_PERT,     &
+                                       OPENRSP_TWOOPER_PERT_LABELS,  &
+                                       OPENRSP_TWOOPER_PERT_ORDERS,  &
+                                       ls_openrsp_two_oper_mat,      &
+                                       ls_openrsp_two_oper_exp,      &
+                                       ls_openrsp_linear_rsp_solver
         integer, intent(in) :: nbast
         integer, intent(in) :: lupri
         integer, intent(in) :: luerr
@@ -211,36 +222,6 @@ module ls_openrsp_wrapper
         character(len=1), allocatable :: user_ctx(:)
         ! context of response theory calculations
         type(OpenRSP) open_rsp
-        ! coordinates of atoms
-        real(realk), allocatable :: coord_atoms(:,:)
-        ! charges of atoms
-        real(realk), allocatable :: charge_atoms(:)
-!FIXME: leave perturbations and their orders of different integrals here
-!FIXME: or put them into another (module) file, like ls_openrsp_perturbations.F90?
-        ! perturbations that overlap integrals depend on
-        integer(kind=INTK), parameter :: overlap_num_pert = 2_INTK
-        integer(kind=INTK), parameter :: overlap_pert_labels(2) = (/OPENRSP_GEO_PERT, &
-                                                                    OPENRSP_MAG_PERT/)
-        integer(kind=INTK), parameter :: overlap_pert_orders(2) = (/99_INTK, &  !large number for infinite
-                                                                    99_INTK/)
-        ! perturbations that one-electron integrals depend on
-        integer(kind=INTK), parameter :: one_int_num_pert = 5_INTK
-        integer(kind=INTK), parameter :: one_int_pert_labels(5) = (/OPENRSP_GEO_PERT,  &
-                                                                    OPENRSP_EL_PERT,   &
-                                                                    OPENRSP_ELGR_PERT, &
-                                                                    OPENRSP_MAG0_PERT, &
-                                                                    OPENRSP_MAG_PERT/)
-        integer(kind=INTK), parameter :: one_int_pert_orders(5) = (/99_INTK, &  !large number for infinite
-                                                                    1_INTK,  &
-                                                                    1_INTK,  &
-                                                                    2_INTK,  &  !FIXME: to check
-                                                                    99_INTK/)
-        ! perturbations that two-electron integrals depend on
-        integer(kind=INTK), parameter :: two_int_num_pert = 2_INTK
-        integer(kind=INTK), parameter :: two_int_pert_labels(2) = (/OPENRSP_GEO_PERT, &
-                                                                    OPENRSP_MAG_PERT/)
-        integer(kind=INTK), parameter :: two_int_pert_orders(2) = (/99_INTK, &  !large number for infinite
-                                                                    99_INTK/)
         ! pointers to the unperturbed matrices
         type(Matrixp), pointer :: F_ptr
         type(Matrixp), pointer :: D_ptr
@@ -290,48 +271,88 @@ module ls_openrsp_wrapper
             call lsquit('ls_openrsp_run>> call OpenRSPCreate_f()', &
                         lupri)
         end if
-        ! gets the coordinates and charges of atoms
-        allocate(coord_atoms(3,num_atoms), stat=ierr)
-        if (ierr/=0) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> memory for coordinates of atoms', &
-                        lupri)
-        end if
-        call molecule_get_atom_coord(mol_info, num_atoms, coord_atoms, lupri)
-        allocate(charge_atoms(num_atoms), stat=ierr)
-        if (ierr/=0) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> memory for charges of atoms', &
-                        lupri)
-        end if
-        call molecule_get_atom_charge(mol_info, num_atoms, charge_atoms, lupri)
-        ! sets the information of molecule
-        ierr = OpenRSPSetNucGeoPerturbations_f(open_rsp,    &
-                                               num_atoms,   &
-                                               coord_atoms, &
-                                               charge_atoms)
+        ! sets the information of perturbations
+        ierr = OpenRSPSetPerturbations_f(open_rsp,                                &
+                                         OPENRSP_NUM_PERT,                        &
+                                         OPENRSP_PERT_LABELS,                     &
+                                         OPENRSP_PERT_MAX_ORDERS,                 &
+!FIXME: construct the number of components in other module files
+                                         (/3_INTK*num_atoms,                      &
+                                           9_INTK*num_atoms*num_atoms,            &
+                                           27_INTK*num_atoms*num_atoms*num_atoms, &
+                                           3_INTK,                                &
+                                           6_INTK,                                &
+                                           3_INTK, 6_INTK,                        &
+                                           3_INTK, 6_INTK/),                      &
+                                         (/'F','I','X','M','E'/),                 &
+                                         ls_openrsp_get_pert_concatenation)
         if (ierr/=QSUCCESS) then
             write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPSetNucGeoPerturbations_f()', &
+            call lsquit('ls_openrsp_run>> call OpenRSPSetPerturbations_f()', &
                         lupri)
         end if
-        deallocate(coord_atoms)
-        deallocate(charge_atoms)
-!FIXME: to implement
-        !! sets the dipole origin
-        !ierr = OpenRSPSetNucScalarPotential_f(open_rsp, DIPOLE_ORIGIN)
-        !if (ierr/=QSUCCESS) then
-        !    write(lupri,100) ierr
-        !    call lsquit('ls_openrsp_run>> call OpenRSPSetNucScalarPotential_f()', &
-        !                lupri)
-        !end if
-        !! sets the gauge origin
-        !ierr = OpenRSPSetNucVectorPotential_f(open_rsp, GAUGE_ORIGIN)
-        !if (ierr/=QSUCCESS) then
-        !    write(lupri,100) ierr
-        !    call lsquit('ls_openrsp_run>> call OpenRSPSetNucVectorPotential_f()', &
-        !                lupri)
-        !end if
+        ! encodes the configuration of integral calculations
+        len_user_ctx = size(transfer(ls_integral_cfg, user_ctx))
+        allocate(user_ctx(len_user_ctx), stat=ierr)
+        if (ierr/=0) then
+            write(lupri,100) ierr
+            call lsquit('ls_openrsp_run>> memory for the configuration of integral calculations', &
+                        lupri)
+        end if
+        user_ctx = transfer(ls_integral_cfg, user_ctx)
+        ! sets the nuclear Hamiltonian
+        ierr = OpenRSPSetNucHamilton_f(open_rsp,                   &
+                                       OPENRSP_NUCHAM_NUM_PERT,    &
+                                       OPENRSP_NUCHAM_PERT_LABELS, &
+                                       OPENRSP_NUCHAM_PERT_ORDERS, &
+                                       user_ctx,                   &
+                                       ls_openrsp_get_nuc_contrib, &
+                                       num_atoms)
+        if (ierr/=QSUCCESS) then
+            write(lupri,100) ierr
+            call lsquit('ls_openrsp_run>> call OpenRSPSetNucHamilton_f()', &
+                        lupri)
+        end if
+        ! sets the context of overlap operator
+        ierr = OpenRSPSetOverlap_f(open_rsp,                    &
+                                   OPENRSP_OVERLAP_NUM_PERT,    &
+                                   OPENRSP_OVERLAP_PERT_LABELS, &
+                                   OPENRSP_OVERLAP_PERT_ORDERS, &
+                                   user_ctx,                    &
+                                   ls_openrsp_overlap_mat,      &
+                                   ls_openrsp_overlap_exp)
+        if (ierr/=QSUCCESS) then
+            write(lupri,100) ierr
+            call lsquit('ls_openrsp_run>> call OpenRSPSetOverlap_f()', &
+                        lupri)
+        end if
+        ! adds one-electron integrals
+        ierr = OpenRSPAddOneOper_f(open_rsp,                    &
+                                   OPENRSP_ONEOPER_NUM_PERT,    &
+                                   OPENRSP_ONEOPER_PERT_LABELS, &
+                                   OPENRSP_ONEOPER_PERT_ORDERS, &
+                                   user_ctx,                    &
+                                   ls_openrsp_one_oper_mat,     &
+                                   ls_openrsp_one_oper_exp)
+        if (ierr/=QSUCCESS) then
+            write(lupri,100) ierr
+            call lsquit('ls_openrsp_run>> call OpenRSPAddOneOper_f()', &
+                        lupri)
+        end if
+        ! adds two-electron integrals
+        ierr = OpenRSPAddTwoOper_f(open_rsp,                    &
+                                   OPENRSP_TWOOPER_NUM_PERT,    &
+                                   OPENRSP_TWOOPER_PERT_LABELS, &
+                                   OPENRSP_TWOOPER_PERT_ORDERS, &
+                                   user_ctx,                    &
+                                   ls_openrsp_two_oper_mat,     &
+                                   ls_openrsp_two_oper_exp)
+        if (ierr/=QSUCCESS) then
+            write(lupri,100) ierr
+            call lsquit('ls_openrsp_run>> call OpenRSPAddTwoOper_f()', &
+                        lupri)
+        end if
+        deallocate(user_ctx)
         ! encodes the configuration of linear response equation solver
         len_user_ctx = size(transfer(ls_rsp_solver_cfg, user_ctx))
         allocate(user_ctx(len_user_ctx), stat=ierr)
@@ -348,55 +369,6 @@ module ls_openrsp_wrapper
         if (ierr/=QSUCCESS) then
             write(lupri,100) ierr
             call lsquit('ls_openrsp_run>> call OpenRSPSetLinearRSPSolver_f()', &
-                        lupri)
-        end if
-        deallocate(user_ctx)
-        ! encodes the configuration of integral calculations
-        len_user_ctx = size(transfer(ls_integral_cfg, user_ctx))
-        allocate(user_ctx(len_user_ctx), stat=ierr)
-        if (ierr/=0) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> memory for the configuration of integral calculations', &
-                        lupri)
-        end if
-        user_ctx = transfer(ls_integral_cfg, user_ctx)
-        ! sets the context of perturbation dependent basis sets
-        ierr = OpenRSPSetPDBS_f(open_rsp,               &
-                                overlap_num_pert,       &
-                                overlap_pert_labels,    &
-                                overlap_pert_orders,    &
-                                user_ctx,               &
-                                ls_openrsp_overlap_mat, &
-                                ls_openrsp_overlap_exp)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPSetPDBS_f()', &
-                        lupri)
-        end if
-        ! adds one-electron integrals
-        ierr = OpenRSPAddOneOper_f(open_rsp,                &
-                                   one_int_num_pert,        &
-                                   one_int_pert_labels,     &
-                                   one_int_pert_orders,     &
-                                   user_ctx,                &
-                                   ls_openrsp_one_oper_mat, &
-                                   ls_openrsp_one_oper_exp)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPAddOneOper_f()', &
-                        lupri)
-        end if
-        ! adds two-electron integrals
-        ierr = OpenRSPAddTwoOper_f(open_rsp,                &
-                                   two_int_num_pert,        &
-                                   two_int_pert_labels,     &
-                                   two_int_pert_orders,     &
-                                   user_ctx,                &
-                                   ls_openrsp_two_oper_mat, &
-                                   ls_openrsp_two_oper_exp)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPAddTwoOper_f()', &
                         lupri)
         end if
         deallocate(user_ctx)
@@ -477,29 +449,23 @@ module ls_openrsp_wrapper
         end if
         ! gets the size of response tensors
         size_rsp_funs = 1_INTK
-       
-       acc_pert = 0
-        
-       size_rsp_funs = 3**(count(ls_openrsp_cfg%pert_labels == OPENRSP_EL_PERT))
-       acc_pert = acc_pert + count(ls_openrsp_cfg%pert_labels == OPENRSP_EL_PERT)
-       
-       
-       do ipert = 1, count(ls_openrsp_cfg%pert_labels == OPENRSP_GEO_PERT)
-       
-          size_rsp_funs = size_rsp_funs * (3 * num_atoms + ipert -1)/ipert
-             
-       end do
-             
-       acc_pert = acc_pert + count(ls_openrsp_cfg%pert_labels == OPENRSP_GEO_PERT)
-       
-       if (.not.(acc_pert) == ls_openrsp_cfg%num_pert) then
-       
-          call lsquit('ls_openrsp_run>> perturbation tuple contained unsupported perturbations', &
-                            lupri)
-       
-       end if
-        
-        
+
+        acc_pert = 0
+
+        size_rsp_funs = 3**(count(ls_openrsp_cfg%pert_labels == OPENRSP_EL_PERT))
+        acc_pert = acc_pert + count(ls_openrsp_cfg%pert_labels == OPENRSP_EL_PERT)
+
+        do ipert = 1, count(ls_openrsp_cfg%pert_labels == OPENRSP_GEO_PERT)
+            size_rsp_funs = size_rsp_funs * (3 * num_atoms + ipert -1)/ipert
+        end do
+
+        acc_pert = acc_pert + count(ls_openrsp_cfg%pert_labels == OPENRSP_GEO_PERT)
+
+        if (.not.(acc_pert) == ls_openrsp_cfg%num_pert) then
+           call lsquit('ls_openrsp_run>> perturbation tuple contained unsupported perturbations', &
+                        lupri)
+        end if
+
         allocate(rsp_funs(2*size_rsp_funs))
         ! run the calculations using OpenRSP library
         ierr = OpenRSPGetRSPFun_f(open_rsp,                     &

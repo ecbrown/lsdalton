@@ -28,9 +28,6 @@ use arhDensity, only: solveritem
 use pcm_config, only: pcmtype
 #endif
 use precision
-#if defined(ENABLE_LS_QCMATRIX)
-use ls_qcmatrix_wrapper, only: qcmat_cfg_t
-#endif
 #if defined(ENABLE_LS_OPENRSP)
 use ls_openrsp_wrapper, only: openrsp_cfg_t
 #endif
@@ -144,8 +141,7 @@ type ConfigItem
    !> Should we do an RIMP2 calc which requires a AUX basis
    logical              :: doRIMP2
 #if defined(ENABLE_LS_QCMATRIX)
-   logical :: do_qcmatrix = .false.
-   type(qcmat_cfg_t) ls_qcmat_cfg
+   logical :: test_qcmatrix = .false.
 #endif
 #if defined(ENABLE_LS_OPENRSP)
    logical :: do_openrsp = .false.

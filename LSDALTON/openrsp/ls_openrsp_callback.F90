@@ -60,6 +60,53 @@ module ls_openrsp_callback
         type(LSSETTING), pointer :: ls_setting
     end type openrsp_integral_cfg_t
 
+!FIXME: leave perturbations and their orders of different integrals here
+!FIXME: or put them into ls_openrsp_perturbations.F90?
+    ! perturbations that nuclear Hamiltonian depend on
+    integer(kind=INTK), parameter, public :: OPENRSP_NUCHAM_NUM_PERT = 5_INTK
+    integer(kind=INTK), parameter, public ::                                       &
+        OPENRSP_NUCHAM_PERT_LABELS(OPENRSP_NUCHAM_NUM_PERT) = (/OPENRSP_GEO_PERT,  &
+                                                                OPENRSP_EL_PERT,   &
+                                                                OPENRSP_ELGR_PERT, &
+                                                                OPENRSP_MAG0_PERT, &
+                                                                OPENRSP_MAG_PERT/)
+    integer(kind=INTK), parameter, public ::                            &
+        OPENRSP_NUCHAM_PERT_ORDERS(OPENRSP_NUCHAM_NUM_PERT) = (/3_INTK, &
+                                                                1_INTK, &
+                                                                1_INTK, &
+                                                                2_INTK, &  !FIXME: to check
+                                                                2_INTK/)
+    ! perturbations that overlap integrals depend on
+    integer(kind=INTK), parameter, public :: OPENRSP_OVERLAP_NUM_PERT = 2_INTK
+    integer(kind=INTK), parameter, public ::                                        &
+        OPENRSP_OVERLAP_PERT_LABELS(OPENRSP_OVERLAP_NUM_PERT) = (/OPENRSP_GEO_PERT, &
+                                                                  OPENRSP_MAG_PERT/)
+    integer(kind=INTK), parameter, public ::                              &
+        OPENRSP_OVERLAP_PERT_ORDERS(OPENRSP_OVERLAP_NUM_PERT) = (/3_INTK, &
+                                                                  2_INTK/)
+    ! perturbations that one-electron operators depend on
+    integer(kind=INTK), parameter, public :: OPENRSP_ONEOPER_NUM_PERT = 5_INTK
+    integer(kind=INTK), parameter, public ::                                         &
+        OPENRSP_ONEOPER_PERT_LABELS(OPENRSP_ONEOPER_NUM_PERT) = (/OPENRSP_GEO_PERT,  &
+                                                                  OPENRSP_EL_PERT,   &
+                                                                  OPENRSP_ELGR_PERT, &
+                                                                  OPENRSP_MAG0_PERT, &
+                                                                  OPENRSP_MAG_PERT/)
+    integer(kind=INTK), parameter, public ::                              &
+        OPENRSP_ONEOPER_PERT_ORDERS(OPENRSP_ONEOPER_NUM_PERT) = (/3_INTK, &
+                                                                  1_INTK, &
+                                                                  1_INTK, &
+                                                                  2_INTK, &  !FIXME: to check
+                                                                  2_INTK/)
+    ! perturbations that two-electron operators depend on
+    integer(kind=INTK), parameter, public :: OPENRSP_TWOOPER_NUM_PERT = 2_INTK
+    integer(kind=INTK), parameter, public ::                                        &
+        OPENRSP_TWOOPER_PERT_LABELS(OPENRSP_TWOOPER_NUM_PERT) = (/OPENRSP_GEO_PERT, &
+                                                                 OPENRSP_MAG_PERT/)
+    integer(kind=INTK), parameter, public :: &
+        OPENRSP_TWOOPER_PERT_ORDERS(OPENRSP_TWOOPER_NUM_PERT) = (/3_INTK, &
+                                                                2_INTK/)
+
     ! one component
 !FIXME: moves to another module file (see also LSDALTON/qcmatrix/ls_qcmatrix.F90)?
     integer(kind=INTK), parameter, private :: NUM_COMPONENTS = 1_INTK
@@ -68,6 +115,7 @@ module ls_openrsp_callback
 
     public :: ls_openrsp_init_cfg
     public :: ls_openrsp_linear_rsp_solver
+    public :: ls_openrsp_get_nuc_contrib
     public :: ls_openrsp_overlap_mat
     public :: ls_openrsp_overlap_exp
     public :: ls_openrsp_one_oper_mat
@@ -260,26 +308,152 @@ module ls_openrsp_callback
 100     format("ls_openrsp_linear_rsp_solver>> ",3I8)
     end subroutine ls_openrsp_linear_rsp_solver
 
-    ! callback subroutine of (derivatives of) overlap integrals
-    subroutine ls_openrsp_overlap_mat(bra_num_pert,    &
-                                      bra_pert_labels, &
-                                      bra_pert_orders, &
-                                      ket_num_pert,    &
-                                      ket_pert_labels, &
-                                      ket_pert_orders, &
-                                      num_pert,        &
-                                      pert_labels,     &
-                                      pert_orders,     &
-                                      len_ctx,         &
-                                      user_ctx,        &
-                                      num_int,         &
+    ! callback subroutine of (derivatives of) nuclear Hamiltonian
+    subroutine ls_openrsp_get_nuc_contrib(nuc_num_pert,    &
+                                          nuc_pert_labels, &
+                                          nuc_pert_orders, &
+                                          len_ctx,         &
+                                          user_ctx,        &
+                                          size_pert,       &
+                                          val_nuc)
+        use IntegralInterfaceMOD, only: II_get_nucpot,      &
+                                        II_get_nn_gradient, &
+                                        II_get_nuc_Quad,    &
+                                        II_get_nucdip
+        integer(kind=INTK), intent(in) :: nuc_num_pert
+        integer(kind=INTK), intent(in) :: nuc_pert_labels(nuc_num_pert)
+        integer(kind=INTK), intent(in) :: nuc_pert_orders(nuc_num_pert)
+        integer(kind=INTK), intent(in) :: len_ctx
+        character(len=1), intent(in) :: user_ctx(len_ctx)
+        integer(kind=INTK), intent(in) :: size_pert
+        real(kind=realk), intent(inout) :: val_nuc(2*size_pert)
+        ! configuration of integrals
+        type(openrsp_integral_cfg_t) :: ls_integral_cfg
+        ! order of geometric derivatives
+        integer(kind=INTK) nuc_order_geo
+        ! order of electric dipole perturbations
+        integer(kind=INTK) nuc_order_el
+        ! order of electric dipole gradient perturbations
+        integer(kind=INTK) nuc_order_elgr
+        ! order of magnetic derivatives without LAOs
+        integer(kind=INTK) nuc_order_mag0
+        ! order of magnetic derivatives with LAOs
+        integer(kind=INTK) nuc_order_mag
+        ! temporary results from LSDALTON
+        real(kind=realk), allocatable :: tmp_val(:)
+        integer(kind=INTK) ival
+        integer(kind=4) ierr
+        ! gets configuration of integrals
+        ls_integral_cfg = transfer(user_ctx, ls_integral_cfg)
+        select case (nuc_num_pert)
+        ! calculates the nuclear repulsion energy contribution
+        case (0)
+            allocate(tmp_val(size_pert), stat=ierr)
+            if (ierr/=0) then
+                call lsquit('ls_openrsp_get_nuc_contrib>> allocate memory for tmp_val', &
+                            ls_integral_cfg%lupri)
+            end if
+            call II_get_nucpot(ls_integral_cfg%lupri,      &
+                               ls_integral_cfg%luerr,      &
+                               ls_integral_cfg%ls_setting, &
+                               tmp_val(1))
+            do ival = 1, size_pert
+                val_nuc(2*ival-1) = val_nuc(2*ival-1)+tmp_val(ival)
+            end do
+            deallocate(tmp_val)
+        case default
+            ! gets the orders of geometric derivatives, electric dipole perturbations
+            ! electric dipole gradient perturbations, magnetic derivatives without LAOs
+            ! and magnetic derivatives with LAOs
+            call ls_openrsp_get_pert_orders(nuc_num_pert,    &
+                                            nuc_pert_labels, &
+                                            nuc_pert_orders, &
+                                            nuc_order_geo,   &
+                                            nuc_order_el,    &
+                                            nuc_order_elgr,  &
+                                            nuc_order_mag0,  &
+                                            nuc_order_mag,   &
+                                            ls_integral_cfg%lupri)
+            if (nuc_order_mag0/=0 .or. &
+                nuc_order_mag/=0) then
+                call lsquit('ls_openrsp_get_nuc_contrib>> perturbations not implemented', &
+                            ls_integral_cfg%lupri)
+            ! calculates the dipole moment contribution from the nuclei
+            else if (nuc_order_geo==0 .and. nuc_order_el==1 .and. nuc_order_elgr==0) then
+                allocate(tmp_val(size_pert), stat=ierr)
+                if (ierr/=0) then
+                    call lsquit('ls_openrsp_get_nuc_contrib>> allocate memory for tmp_val', &
+                                ls_integral_cfg%lupri)
+                end if
+                call II_get_nucdip(ls_integral_cfg%ls_setting, &
+                                   tmp_val)
+                do ival = 1, size_pert
+                    val_nuc(2*ival-1) = val_nuc(2*ival-1)+tmp_val(ival)
+                end do
+                deallocate(tmp_val)
+            ! calculates the nuclear contribution to the quadrupole moment
+            else if (nuc_order_geo==0 .and. nuc_order_el==0 .and. nuc_order_elgr==1) then
+!FIXME
+                call lsquit('ls_openrsp_get_nuc_contrib>> redundant -> non-redundant', &
+                            ls_integral_cfg%lupri)
+                allocate(tmp_val(size_pert), stat=ierr)
+                if (ierr/=0) then
+                    call lsquit('ls_openrsp_get_nuc_contrib>> allocate memory for tmp_val', &
+                                ls_integral_cfg%lupri)
+                end if
+                call II_get_nuc_Quad(tmp_val,                    &
+                                     ls_integral_cfg%ls_setting, &
+                                     ls_integral_cfg%lupri,      &
+                                     ls_integral_cfg%luerr)
+                do ival = 1, size_pert
+                    val_nuc(2*ival-1) = val_nuc(2*ival-1)+tmp_val(ival)
+                end do
+                deallocate(tmp_val)
+            ! calculates the nuclear-nuclear contribution to the molecular gradient
+            else if (nuc_order_geo/=0 .and. nuc_order_el==0 .and. nuc_order_elgr==0) then
+                allocate(tmp_val(size_pert), stat=ierr)
+                if (ierr/=0) then
+                    call lsquit('ls_openrsp_get_nuc_contrib>> allocate memory for tmp_val', &
+                                ls_integral_cfg%lupri)
+                end if
+                call II_get_nn_gradient(tmp_val,                    &
+                                        ls_integral_cfg%ls_setting, &
+                                        ls_integral_cfg%lupri,      &
+                                        ls_integral_cfg%luerr)
+                do ival = 1, size_pert
+                    val_nuc(2*ival-1) = val_nuc(2*ival-1)+tmp_val(ival)
+                end do
+                deallocate(tmp_val)
+            else if (nuc_order_geo/=0 .and. nuc_order_el==1 .and. nuc_order_elgr==0) then
+                call lsquit('ls_openrsp_get_nuc_contrib>> geo. dipople not implemented', &
+                            ls_integral_cfg%lupri)
+            else if (nuc_order_geo/=0 .and. nuc_order_el==0 .and. nuc_order_elgr==1) then
+                call lsquit('ls_openrsp_get_nuc_contrib>> geo. quadrupole not implemented', &
+                            ls_integral_cfg%lupri)
+            end if
+        end select
+        return
+    end subroutine ls_openrsp_get_nuc_contrib
+
+    ! callback subroutine of integral matrices of (derivatives of) overlap operator
+    subroutine ls_openrsp_overlap_mat(bra_num_pert,     &
+                                      bra_pert_labels,  &
+                                      bra_pert_orders,  &
+                                      ket_num_pert,     &
+                                      ket_pert_labels,  &
+                                      ket_pert_orders,  &
+                                      oper_num_pert,    &
+                                      oper_pert_labels, &
+                                      oper_pert_orders, &
+                                      len_ctx,          &
+                                      user_ctx,         &
+                                      num_int,          &
                                       val_int)
         use memory_handling, only: mem_alloc, &
                                    mem_dealloc
         use matrix_operations, only: mat_init,   &
-                                     mat_assign, &
                                      mat_daxpy,  &
-                                     mat_free                                      
+                                     mat_free
         use IntegralInterfaceMOD, only: II_get_overlap
         integer(kind=INTK), intent(in) :: bra_num_pert
         integer(kind=INTK), intent(in) :: bra_pert_labels(bra_num_pert)
@@ -287,22 +461,25 @@ module ls_openrsp_callback
         integer(kind=INTK), intent(in) :: ket_num_pert
         integer(kind=INTK), intent(in) :: ket_pert_labels(ket_num_pert)
         integer(kind=INTK), intent(in) :: ket_pert_orders(ket_num_pert)
-        integer(kind=INTK), intent(in) :: num_pert
-        integer(kind=INTK), intent(in) :: pert_labels(num_pert)
-        integer(kind=INTK), intent(in) :: pert_orders(num_pert)
+        integer(kind=INTK), intent(in) :: oper_num_pert
+        integer(kind=INTK), intent(in) :: oper_pert_labels(oper_num_pert)
+        integer(kind=INTK), intent(in) :: oper_pert_orders(oper_num_pert)
         integer(kind=INTK), intent(in) :: len_ctx
         character(len=1), intent(in) :: user_ctx(len_ctx)
         integer(kind=INTK), intent(in) :: num_int
         type(QcMat), intent(inout) :: val_int(num_int)
         ! configuration of integrals
         type(openrsp_integral_cfg_t) :: ls_integral_cfg
-        ! checks if the matrix is assembled or not
-        logical(kind=4) assembled
         ! orders of geometric derivatives
-        integer(kind=INTK) bra_order_geo, ket_order_geo, order_geo
+        integer(kind=INTK) bra_order_geo, ket_order_geo, oper_order_geo
         ! orders of magnetic derivatives
-        integer(kind=INTK) bra_order_mag, ket_order_mag, order_mag
-        integer order_el, order_elgr, order_mag0
+        integer(kind=INTK) bra_order_mag, ket_order_mag, oper_order_mag
+        ! order of electric dipole perturbations
+        integer(kind=INTK) oper_order_el
+        ! order of electric dipole gradient perturbations
+        integer(kind=INTK) oper_order_elgr
+        ! order of magnetic derivatives without LAOs
+        integer(kind=INTK) oper_order_mag0
         ! matrix pointer to the integral matrices
         type(Matrix), pointer :: ptr_val_int, tmp_val_int(:)
         ! incremental recorder
@@ -315,243 +492,158 @@ module ls_openrsp_callback
         case (0)
             select case (ket_num_pert)
             case (0)
-                select case (num_pert)
+                select case (oper_num_pert)
                 ! overlap integrals
                 case (0)
-                    ! checks if the matrix is assembled or not
-                    ierr = QcMatIsAssembled_f(A=val_int(1), assembled=assembled)
-                    if (ierr/=QSUCCESS) then
-                        call lsquit('ls_openrsp_overlap_mat>> call QcMatIsAssembled_f()', &
-                                    ls_integral_cfg%lupri)
-                    end if
-                    if (.not.assembled) then
-                        ierr = QcMatBlockCreate_f(A=val_int(1), &
-                                                  dim_block=NUM_COMPONENTS)
-                        if (ierr/=QSUCCESS) then
-                            call lsquit('ls_openrsp_overlap_mat>> call QcMatBlockCreate_f()', &
-                                        ls_integral_cfg%lupri)
-                        end if
-                        ierr = QcMatSetSymType_f(A=val_int(1), sym_type=QSYMMAT)
-                        if (ierr/=QSUCCESS) then
-                            call lsquit('ls_openrsp_overlap_mat>> call QcMatSetSymType_f()', &
-                                        ls_integral_cfg%lupri)
-                        end if
-                        ierr = QcMatSetDataType_f(A=val_int(1),                  &
-                                                  num_blocks=NUM_COMPONENTS,     &
-                                                  idx_block_row=IDX_BLOCKS(1:1), &
-                                                  idx_block_col=IDX_BLOCKS(2:2), &
-                                                  data_type=(/QREALMAT/))
-                        if (ierr/=QSUCCESS) then
-                            call lsquit('ls_openrsp_overlap_mat>> call QcMatSetDataType_f()', &
-                                        ls_integral_cfg%lupri)
-                        end if
-                        ierr = QcMatSetDimMat_f(A=val_int(1),                  &
-                                                num_row=ls_integral_cfg%nbast, &
-                                                num_col=ls_integral_cfg%nbast)
-                        if (ierr/=QSUCCESS) then
-                            call lsquit('ls_openrsp_overlap_mat>> call QcMatSetDimMat_f()', &
-                                        ls_integral_cfg%lupri)
-                        end if
-                        ierr = QcMatAssemble_f(A=val_int(1))
-                        if (ierr/=QSUCCESS) then
-                            call lsquit('ls_openrsp_overlap_mat>> call QcMatAssemble_f()', &
-                                        ls_integral_cfg%lupri)
-                        end if
-                    end if
-                    ! converts QcMat to LSDALTON Matrix type
-                    call ls_qcmatrix_get_host_mat(val_int(1), QREALMAT, ptr_val_int)
-!FIXME: to discuss, adding values or assigning new values?
+                    ! calculates overlap integrals
+                    call mem_alloc(tmp_val_int, 1)
+                    call mat_init(tmp_val_int(1),        &
+                                  ls_integral_cfg%nbast, &
+                                  ls_integral_cfg%nbast)
                     call II_get_overlap(ls_integral_cfg%lupri,      &
                                         ls_integral_cfg%luerr,      &
                                         ls_integral_cfg%ls_setting, &
-                                        ptr_val_int)
+                                        tmp_val_int(1))
+                    ! converts QcMat to LSDALTON Matrix type
+                    call ls_qcmatrix_get_host_mat(val_int(1), QREALMAT, ptr_val_int)
+                    ! adds the overlap integrals
+                    call mat_daxpy(1.0_realk, tmp_val_int(1), ptr_val_int)
+                    ! cleans up
+                    call mat_free(tmp_val_int(1))
+                    call mem_dealloc(tmp_val_int)
                 case default
-                
-                 ! gets the orders of geometric derivatives, electric dipole perturbations
-            ! electric dipole gradient perturbations, magnetic derivatives without LAOs
-            ! and magnetic derivatives with LAOs
-            order_geo = 0
-            order_el = 0
-            order_elgr = 0
-            order_mag0 = 0
-            order_mag = 0
-            do imat = 1, num_pert
-                select case (pert_labels(imat))
-                case (OPENRSP_GEO_PERT)
-                    order_geo = order_geo+pert_orders(imat)
-                case (OPENRSP_EL_PERT)
-                    order_el = order_el+pert_orders(imat)
-                case (OPENRSP_ELGR_PERT)
-                    order_elgr = order_elgr+pert_orders(imat)
-                case (OPENRSP_MAG0_PERT)
-                    order_mag0 = order_mag0+pert_orders(imat)
-                case (OPENRSP_MAG_PERT)
-                    order_mag = order_mag+pert_orders(imat)
-                case default
-                    write(ls_integral_cfg%lupri,100) imat, pert_labels(imat)
-                    call lsquit('ls_openrsp_overlap_mat>> unknown perturbations', &
-                                ls_integral_cfg%lupri)
-                end select
-            end do
-                    ! zero integrals
-                    if (any(pert_labels==OPENRSP_EL_PERT) .or.   &
-                        any(pert_labels==OPENRSP_ELGR_PERT) .or. &
-                        any(pert_labels==OPENRSP_MAG0_PERT)) then
-!FIXME: to discuss, adding values or assigning new values?
-                        call ls_qcmatrix_zero_mat(val_int,               &
-                                                  ls_integral_cfg%nbast, &
-                                                  ls_integral_cfg%nbast)
-                    else
-                    
-                    ! MaR: Begin new geo. deriv. handling
-               if (any(pert_labels==OPENRSP_GEO_PERT) .and. .not.(any(pert_labels==OPENRSP_EL_PERT))) then
-               
-              
-               
-                 
-                  call mem_alloc(tmp_val_int, num_int)
-                  do imat = 1, num_int
-                     call mat_init(tmp_val_int(imat),     &
-                                   ls_integral_cfg%nbast, &
-                                   ls_integral_cfg%nbast)
-                  end do
-       
-          call II_get_hodi_1el_mat(ls_integral_cfg%lupri, ls_integral_cfg%luerr, &
-               ls_integral_cfg%ls_setting, tmp_val_int, 'overlap', ls_integral_cfg%nbast, &
-               ls_integral_cfg%nbast, num_int, order_geo)
-              
-
-                jmat = 0
-                do imat = 1, num_int
-                        ! converts QcMat to LSDALTON Matrix type
-                        call ls_qcmatrix_get_host_mat(val_int(imat), QREALMAT, ptr_val_int)
-                        jmat = jmat+1
-                        call mat_daxpy(1.0_realk, tmp_val_int(jmat), ptr_val_int)
-                end do
-
-           ! cleans up
-            do imat = 1, num_int
-                call mat_free(tmp_val_int(imat))
-            end do
-            call mem_dealloc(tmp_val_int)
-                  
-                     
-                     ! MaR: End new geo. deriv. handling
-                    
-                 else   
-                    
-                        call lsquit('ls_openrsp_overlap_mat>> derivatives of overlap integrals not implemented', &
-                                    ls_integral_cfg%lupri)
-                        ! gets the orders of geometric and magnetic derivatives
-                        order_geo = 0
-                        order_mag = 0
-                        do imat = 1, num_pert
-                            select case (pert_labels(imat))
-                            case (OPENRSP_GEO_PERT)
-                                order_geo = order_geo+pert_orders(imat)
-                            case (OPENRSP_MAG_PERT)
-                                order_mag = order_mag+pert_orders(imat)
-                            case default
-                                write(ls_integral_cfg%lupri,100) imat, pert_labels(imat)
-                                call lsquit('ls_openrsp_overlap_mat>> unknown perturbations', &
-                                            ls_integral_cfg%lupri)
-                            end select
-                        end do
+                    ! gets the orders of geometric derivatives, electric dipole perturbations
+                    ! electric dipole gradient perturbations, magnetic derivatives without LAOs
+                    ! and magnetic derivatives with LAOs
+                    call ls_openrsp_get_pert_orders(oper_num_pert,    &
+                                                    oper_pert_labels, &
+                                                    oper_pert_orders, &
+                                                    oper_order_geo,   &
+                                                    oper_order_el,    &
+                                                    oper_order_elgr,  &
+                                                    oper_order_mag0,  &
+                                                    oper_order_mag,   &
+                                                    ls_integral_cfg%lupri) 
+                    if (oper_order_el==0 .and.   &
+                        oper_order_elgr==0 .and. &
+                        oper_order_mag0==0) then
+                        ! MaR: Begin new geo. deriv. handling
+                        if (oper_order_geo/=0 .and. oper_order_mag==0) then
+                            call mem_alloc(tmp_val_int, num_int)
+                            do imat = 1, num_int
+                                call mat_init(tmp_val_int(imat),     &
+                                              ls_integral_cfg%nbast, &
+                                              ls_integral_cfg%nbast)
+                            end do
+                            call II_get_hodi_1el_mat(ls_integral_cfg%lupri,      &
+                                                     ls_integral_cfg%luerr,      &
+                                                     ls_integral_cfg%ls_setting, &
+                                                     tmp_val_int,                &
+                                                     'overlap',                  &
+                                                     ls_integral_cfg%nbast,      &
+                                                     ls_integral_cfg%nbast,      &
+                                                     num_int,                    &
+                                                     oper_order_geo)
+                            jmat = 0
+                            do imat = 1, num_int
+                                ! converts QcMat to LSDALTON Matrix type
+                                call ls_qcmatrix_get_host_mat(val_int(imat), &
+                                                              QREALMAT,      &
+                                                              ptr_val_int)
+                                jmat = jmat+1
+                                call mat_daxpy(1.0_realk,         &
+                                               tmp_val_int(jmat), &
+                                               ptr_val_int)
+                            end do
+                            ! cleans up
+                            do imat = 1, num_int
+                                call mat_free(tmp_val_int(imat))
+                            end do
+                            call mem_dealloc(tmp_val_int)
+                            ! MaR: End new geo. deriv. handling
+                        else   
+                            call lsquit('ls_openrsp_overlap_mat>> derivatives of overlap integrals not implemented', &
+                                        ls_integral_cfg%lupri)
+                        end if
                     end if
-                    
-              end if
                 end select
             ! perturbations on ket center
             case default
-                ! zero integrals
-                if (.not.(any(bra_pert_labels==OPENRSP_MAG_PERT))) then
-!FIXME: to discuss, adding values or assigning new values?
-                    call ls_qcmatrix_zero_mat(val_int,               &
-                                              ls_integral_cfg%nbast, & 
-                                              ls_integral_cfg%nbast)
-                else
+                ! gets the orders of geometric derivatives, electric dipole perturbations
+                ! electric dipole gradient perturbations, magnetic derivatives without LAOs
+                ! and magnetic derivatives with LAOs
+                call ls_openrsp_get_pert_orders(ket_num_pert,    &
+                                                ket_pert_labels, &
+                                                ket_pert_orders, &
+                                                ket_order_geo,   &
+                                                oper_order_el,   &
+                                                oper_order_elgr, &
+                                                oper_order_mag0, &
+                                                ket_order_mag,   &
+                                                ls_integral_cfg%lupri)
+                if (oper_order_el==0 .and.   &
+                    oper_order_elgr==0 .and. &
+                    oper_order_mag0==0) then
                     call lsquit('ls_openrsp_overlap_mat>> derivatives of overlap integrals (ket) not implemented', &
                                 ls_integral_cfg%lupri)
-                    ! gets the orders of geometric and magnetic derivatives on ket center
-                    ket_order_geo = 0
-                    ket_order_mag = 0
-                    do imat = 1, ket_num_pert
-                        select case (ket_pert_labels(imat))
-                        case (OPENRSP_GEO_PERT)
-                            ket_order_geo = ket_order_geo+ket_pert_orders(imat)
-                        case (OPENRSP_MAG_PERT)
-                            ket_order_mag = ket_order_mag+ket_pert_orders(imat)
-                        case default
-                            write(ls_integral_cfg%lupri,100) imat, ket_pert_labels(imat)
-                            call lsquit('ls_openrsp_overlap_mat>> unknown perturbations (ket)', &
-                                        ls_integral_cfg%lupri)
-                        end select
-                    end do
                 end if
             end select
         ! perturbations on bra center
         case default
-            ! zero integrals
-            if (.not.(any(bra_pert_labels==OPENRSP_MAG_PERT))) then
-!FIXME: to discuss, adding values or assigning new values?
-                call ls_qcmatrix_zero_mat(val_int,               &
-                                          ls_integral_cfg%nbast, & 
-                                          ls_integral_cfg%nbast)
-            else
+            ! gets the orders of geometric derivatives, electric dipole perturbations
+            ! electric dipole gradient perturbations, magnetic derivatives without LAOs
+            ! and magnetic derivatives with LAOs
+            call ls_openrsp_get_pert_orders(bra_num_pert,    &
+                                            bra_pert_labels, &
+                                            bra_pert_orders, &
+                                            bra_order_geo,   &
+                                            oper_order_el,   &
+                                            oper_order_elgr, &
+                                            oper_order_mag0, &
+                                            bra_order_mag,   &
+                                            ls_integral_cfg%lupri)
+            if (oper_order_el==0 .and.   &
+                oper_order_elgr==0 .and. &
+                oper_order_mag0==0) then
                 call lsquit('ls_openrsp_overlap_mat>> derivatives of overlap integrals (bra) not implemented', &
                             ls_integral_cfg%lupri)
-                ! gets the orders of geometric and magnetic derivatives on bra center
-                bra_order_geo = 0
-                bra_order_mag = 0
-                do imat = 1, bra_num_pert
-                    select case (bra_pert_labels(imat))
-                    case (OPENRSP_GEO_PERT)
-                        bra_order_geo = bra_order_geo+bra_pert_orders(imat)
-                    case (OPENRSP_MAG_PERT)
-                        bra_order_mag = bra_order_mag+bra_pert_orders(imat)
-                    case default
-                        write(ls_integral_cfg%lupri,100) imat, bra_pert_labels(imat)
-                        call lsquit('ls_openrsp_overlap_mat>> unknown perturbations (bra)', &
-                                    ls_integral_cfg%lupri)
-                    end select
-                end do
             end if
         end select
         return
 100     format("ls_openrsp_overlap_mat>> ",8I8)
     end subroutine ls_openrsp_overlap_mat
 
-    ! callback subroutine of expectation values of (derivatives of) overlap integrals
-    subroutine ls_openrsp_overlap_exp(bra_num_pert,    &
-                                      bra_pert_labels, &
-                                      bra_pert_orders, &
-                                      ket_num_pert,    &
-                                      ket_pert_labels, &
-                                      ket_pert_orders, &
-                                      num_pert,        &
-                                      pert_labels,     &
-                                      pert_orders,     &
-                                      num_dens,        &
-                                      ao_dens,         &
-                                      len_ctx,         &
-                                      user_ctx,        &
-                                      num_exp,         &
+    ! callback subroutine of expectation values of (derivatives of) overlap operator
+    subroutine ls_openrsp_overlap_exp(bra_num_pert,     &
+                                      bra_pert_labels,  &
+                                      bra_pert_orders,  &
+                                      ket_num_pert,     &
+                                      ket_pert_labels,  &
+                                      ket_pert_orders,  &
+                                      oper_num_pert,    &
+                                      oper_pert_labels, &
+                                      oper_pert_orders, &
+                                      num_dens,         &
+                                      ao_dens,          &
+                                      len_ctx,          &
+                                      user_ctx,         &
+                                      num_exp,          &
                                       val_exp)
         use memory_handling, only: mem_alloc, &
                                    mem_dealloc
         use matrix_operations, only: mat_init,   &
                                      mat_assign, &
                                      mat_daxpy,  &
-                                     mat_free                                      
+                                     mat_free
         integer(kind=INTK), intent(in) :: bra_num_pert
         integer(kind=INTK), intent(in) :: bra_pert_labels(bra_num_pert)
         integer(kind=INTK), intent(in) :: bra_pert_orders(bra_num_pert)
         integer(kind=INTK), intent(in) :: ket_num_pert
         integer(kind=INTK), intent(in) :: ket_pert_labels(ket_num_pert)
         integer(kind=INTK), intent(in) :: ket_pert_orders(ket_num_pert)
-        integer(kind=INTK), intent(in) :: num_pert
-        integer(kind=INTK), intent(in) :: pert_labels(num_pert)
-        integer(kind=INTK), intent(in) :: pert_orders(num_pert)
+        integer(kind=INTK), intent(in) :: oper_num_pert
+        integer(kind=INTK), intent(in) :: oper_pert_labels(oper_num_pert)
+        integer(kind=INTK), intent(in) :: oper_pert_orders(oper_num_pert)
         integer(kind=INTK), intent(in) :: num_dens
         type(QcMat), intent(in) :: ao_dens(num_dens)
         integer(kind=INTK), intent(in) :: len_ctx
@@ -563,10 +655,15 @@ module ls_openrsp_callback
         ! configuration of integrals
         type(openrsp_integral_cfg_t) :: ls_integral_cfg
         ! orders of geometric derivatives
-        integer(kind=INTK) bra_order_geo, ket_order_geo, order_geo
+        integer(kind=INTK) bra_order_geo, ket_order_geo, oper_order_geo
         ! orders of magnetic derivatives
-        integer(kind=INTK) bra_order_mag, ket_order_mag, order_mag
-        integer order_el, order_elgr, order_mag0
+        integer(kind=INTK) bra_order_mag, ket_order_mag, oper_order_mag
+        ! order of electric dipole perturbations
+        integer(kind=INTK) oper_order_el
+        ! order of electric dipole gradient perturbations
+        integer(kind=INTK) oper_order_elgr
+        ! order of magnetic derivatives without LAOs
+        integer(kind=INTK) oper_order_mag0
         ! temporary matrix
         type(QcMat) val_int(1)
         ! incremental recorder
@@ -579,16 +676,13 @@ module ls_openrsp_callback
         type(Matrix), pointer :: ptr_dens
         type(Matrix), pointer :: tmp_dens(:)
 
-!FIXME: will be initialized by OpenRSP library        
-        val_exp = 0.0
-
         ! gets configuration of integrals
         ls_integral_cfg = transfer(user_ctx, ls_integral_cfg)
         select case (bra_num_pert)
         case (0)
             select case (ket_num_pert)
             case (0)
-                select case (num_pert)
+                select case (oper_num_pert)
                 ! overlap integrals
                 case (0)
                     ierr = QcMatCreate_f(A=val_int(1))
@@ -596,18 +690,22 @@ module ls_openrsp_callback
                         call lsquit('ls_openrsp_overlap_exp>> call QcMatCreate_f()', &
                                     ls_integral_cfg%lupri)
                     end if
-                    call ls_openrsp_overlap_mat(bra_num_pert,    &
-                                                bra_pert_labels, &
-                                                bra_pert_orders, &
-                                                ket_num_pert,    &
-                                                ket_pert_labels, &
-                                                ket_pert_orders, &
-                                                num_pert,        &
-                                                pert_labels,     &
-                                                pert_orders,     &
-                                                len_ctx,         &
-                                                user_ctx,        &
-                                                1_INTK,          &
+!FIXME: call LSDALTON routine to calculate expectation values
+                    call ls_qcmatrix_zero_mat(val_int,               &       
+                                              ls_integral_cfg%nbast, &
+                                              ls_integral_cfg%nbast)
+                    call ls_openrsp_overlap_mat(bra_num_pert,     &
+                                                bra_pert_labels,  &
+                                                bra_pert_orders,  &
+                                                ket_num_pert,     &
+                                                ket_pert_labels,  &
+                                                ket_pert_orders,  &
+                                                oper_num_pert,    &
+                                                oper_pert_labels, &
+                                                oper_pert_orders, &
+                                                len_ctx,          &
+                                                user_ctx,         &
+                                                1_INTK,           &
                                                 val_int)
                     allocate(tmp_exp(2))
                     do imat = 1, num_dens
@@ -630,220 +728,141 @@ module ls_openrsp_callback
                                     ls_integral_cfg%lupri)
                     end if
                     deallocate(tmp_exp)
-               case default
-               
-                ! gets the orders of geometric derivatives, electric dipole perturbations
-            ! electric dipole gradient perturbations, magnetic derivatives without LAOs
-            ! and magnetic derivatives with LAOs
-            order_geo = 0
-            order_el = 0
-            order_elgr = 0
-            order_mag0 = 0
-            order_mag = 0
-            do imat = 1, num_pert
-                select case (pert_labels(imat))
-                case (OPENRSP_GEO_PERT)
-                    order_geo = order_geo+pert_orders(imat)
-                case (OPENRSP_EL_PERT)
-                    order_el = order_el+pert_orders(imat)
-                case (OPENRSP_ELGR_PERT)
-                    order_elgr = order_elgr+pert_orders(imat)
-                case (OPENRSP_MAG0_PERT)
-                    order_mag0 = order_mag0+pert_orders(imat)
-                case (OPENRSP_MAG_PERT)
-                    order_mag = order_mag+pert_orders(imat)
                 case default
-                    write(ls_integral_cfg%lupri,100) imat, pert_labels(imat)
-                    call lsquit('ls_openrsp_overlap_exp>> unknown perturbations', &
-                                ls_integral_cfg%lupri)
-                end select
-            end do
-               
-                    ! zero integrals
-                    if (any(pert_labels==OPENRSP_EL_PERT) .or.   &
-                        any(pert_labels==OPENRSP_ELGR_PERT) .or. &
-                        any(pert_labels==OPENRSP_MAG0_PERT)) then
-!FIXME: return zero or do nothing?
-                        !val_exp = 0
-                    else
-                    
-               ! MaR: Begin new geo. deriv. handling
-               if (any(pert_labels==OPENRSP_GEO_PERT) .and. .not.(any(pert_labels==OPENRSP_EL_PERT))) then
-               
-               
-               ! Set up the call
-               
-               call mem_alloc(tmp_dens, num_dens)
-             do imat = 1, num_dens
-                call mat_init(tmp_dens(imat),    &
-                              ls_integral_cfg%nbast, &
-                              ls_integral_cfg%nbast)
-             end do
-             
-             
-             ! MaR: Using only num_var dens
-             
-                     do imat = 1, num_dens
-                           call ls_qcmatrix_get_host_mat(ao_dens(imat), &
-                                                         QREALMAT,          &
-                                                         ptr_dens)
-                           call mat_assign(tmp_dens(imat), ptr_dens)
-
-                     end do                    
-                                          
-           
-              ! Make the call
-              
-              if (order_geo == 2) then
-                    
-                    allocate(tmp_exp(num_exp * 2))
-                    num_exp_call = num_exp * 2
-                            
-              else
-              
-                  allocate(tmp_exp(num_exp))
-                  num_exp_call = num_exp
-                  
-              end if
-              
-    
-               tmp_exp = 0.0_realk
-               call II_get_hodi_1el_contract(ls_integral_cfg%lupri, ls_integral_cfg%luerr, &
-                ls_integral_cfg%ls_setting, tmp_exp, tmp_dens, num_dens, 'overlap', &
-               ls_integral_cfg%nbast, ls_integral_cfg%nbast, num_exp_call, &
-               order_geo, .false.)
-               
-               n  =  int (-0.5 + sqrt(0.25  + 4.0 * 0.5 * float(num_exp)) + 0.0000001)
-              
-              if (order_geo == 2) then
-                    
-                    
-                  k = 1
-                  
-                  do i = 1, n
-                  
-                     do j = i, n
-               
-                        val_exp(2 * (k)  - 1) = val_exp(2 * (k)  - 1) &
-                                              + tmp_exp((n) * (i - 1) + j )
-                  
-                        k = k + 1
-                  
-                     end do
-                                    
-                  end do
-                            
-              else
-              
-                  do k = 1, num_exp
-                  
-                     val_exp(2 * (k)  - 1) = val_exp(2 * (k)  - 1) &
-                                           + tmp_exp(k) 
-                     
-                  end do
-                 
-              end if
-               
-               
-
-                         ! cleans up
-            do imat = 1, num_dens
-                call mat_free(tmp_dens(imat))
-            end do
-            call mem_dealloc(tmp_dens)
-            deallocate(tmp_exp)
-  
- ! MaR: End new geo. deriv. handling   
-                    
-              else      
-                    
-                    
-                        call lsquit('ls_openrsp_overlap_exp>> derivatives of overlap integrals not implemented', &
-                                    ls_integral_cfg%lupri)
-                        ! gets the orders of geometric and magnetic derivatives
-                        order_geo = 0
-                        order_mag = 0
-                        do imat = 1, num_pert
-                            select case (pert_labels(imat))
-                            case (OPENRSP_GEO_PERT)
-                                order_geo = order_geo+pert_orders(imat)
-                            case (OPENRSP_MAG_PERT)
-                                order_mag = order_mag+pert_orders(imat)
-                            case default
-                                write(ls_integral_cfg%lupri,100) imat, pert_labels(imat)
-                                call lsquit('ls_openrsp_overlap_exp>> unknown perturbations', &
-                                            ls_integral_cfg%lupri)
-                            end select
-                        end do
+                    ! gets the orders of geometric derivatives, electric dipole perturbations
+                    ! electric dipole gradient perturbations, magnetic derivatives without LAOs
+                    ! and magnetic derivatives with LAOs
+                    call ls_openrsp_get_pert_orders(oper_num_pert,    &
+                                                    oper_pert_labels, &
+                                                    oper_pert_orders, &
+                                                    oper_order_geo,   &
+                                                    oper_order_el,    &
+                                                    oper_order_elgr,  &
+                                                    oper_order_mag0,  &
+                                                    oper_order_mag,   &
+                                                    ls_integral_cfg%lupri)
+                    if (oper_order_el==0 .and.   &
+                        oper_order_elgr==0 .and. &
+                        oper_order_mag0==0) then
+                        ! MaR: Begin new geo. deriv. handling
+                        if (oper_order_geo/=0 .and. oper_order_mag==0) then
+                            ! Set up the call
+                            call mem_alloc(tmp_dens, num_dens)
+                            do imat = 1, num_dens
+                                call mat_init(tmp_dens(imat),        &
+                                              ls_integral_cfg%nbast, &
+                                              ls_integral_cfg%nbast)
+                            end do
+                            ! MaR: Using only num_var dens
+                            do imat = 1, num_dens
+                                call ls_qcmatrix_get_host_mat(ao_dens(imat), &
+                                                              QREALMAT,      &
+                                                              ptr_dens)
+                                call mat_assign(tmp_dens(imat), ptr_dens)
+                            end do                    
+                            ! Make the call
+                            if (oper_order_geo == 2) then
+                                allocate(tmp_exp(num_exp*2))
+                                num_exp_call = num_exp*2
+                            else
+                                allocate(tmp_exp(num_exp))
+                                num_exp_call = num_exp
+                            end if
+                            tmp_exp = 0.0_realk
+                            call II_get_hodi_1el_contract(ls_integral_cfg%lupri,      &
+                                                          ls_integral_cfg%luerr,      &
+                                                          ls_integral_cfg%ls_setting, &
+                                                          tmp_exp,                    &
+                                                          tmp_dens,                   &
+                                                          num_dens,                   &
+                                                          'overlap',                  &
+                                                          ls_integral_cfg%nbast,      &
+                                                          ls_integral_cfg%nbast,      &
+                                                          num_exp_call,               &
+                                                          oper_order_geo,             &
+                                                          .false.)
+                            n = int(-0.5+sqrt(0.25+2.0*float(num_exp))+0.0000001)
+                            if (oper_order_geo==2) then
+                                k = 1
+                                do i = 1, n
+                                    do j = i, n
+                                        val_exp(2*k-1) = val_exp(2*k-1) &
+                                                       + tmp_exp(n*(i-1)+j)
+                                        k = k+1
+                                    end do
+                                end do
+                            else
+                                do k = 1, num_exp
+                                    val_exp(2*k-1) = val_exp(2*k-1) &
+                                                   + tmp_exp(k) 
+                                end do
+                            end if
+                            ! cleans up
+                            do imat = 1, num_dens
+                                call mat_free(tmp_dens(imat))
+                            end do
+                            call mem_dealloc(tmp_dens)
+                            deallocate(tmp_exp)
+                            ! MaR: End new geo. deriv. handling   
+                        else
+                            call lsquit('ls_openrsp_overlap_exp>> derivatives of overlap integrals not implemented', &
+                                         ls_integral_cfg%lupri)
+                        end if
                     end if
-                    
-                    
-                    
-             end if
                 end select
             ! perturbations on ket center
             case default
-                ! zero integrals
-                if (.not.(any(bra_pert_labels==OPENRSP_MAG_PERT))) then
-!FIXME: return zero or do nothing?
-                    !val_exp = 0
-                else
+                ! gets the orders of geometric derivatives, electric dipole perturbations
+                ! electric dipole gradient perturbations, magnetic derivatives without LAOs
+                ! and magnetic derivatives with LAOs
+                call ls_openrsp_get_pert_orders(ket_num_pert,    &
+                                                ket_pert_labels, &
+                                                ket_pert_orders, &
+                                                ket_order_geo,   &
+                                                oper_order_el,   &
+                                                oper_order_elgr, &
+                                                oper_order_mag0, &
+                                                ket_order_mag,   &
+                                                ls_integral_cfg%lupri)
+                if (oper_order_el==0 .and.   &
+                    oper_order_elgr==0 .and. &
+                    oper_order_mag0==0) then
                     call lsquit('ls_openrsp_overlap_exp>> derivatives of overlap integrals (ket) not implemented', &
                                 ls_integral_cfg%lupri)
-                    ! gets the orders of geometric and magnetic derivatives on ket center
-                    ket_order_geo = 0
-                    ket_order_mag = 0
-                    do imat = 1, ket_num_pert
-                        select case (ket_pert_labels(imat))
-                        case (OPENRSP_GEO_PERT)
-                            ket_order_geo = ket_order_geo+ket_pert_orders(imat)
-                        case (OPENRSP_MAG_PERT)
-                            ket_order_mag = ket_order_mag+ket_pert_orders(imat)
-                        case default
-                            write(ls_integral_cfg%lupri,100) imat, ket_pert_labels(imat)
-                            call lsquit('ls_openrsp_overlap_exp>> unknown perturbations (ket)', &
-                                        ls_integral_cfg%lupri)
-                        end select
-                    end do
                 end if
             end select
        ! perturbations on bra center
         case default
-            ! zero integrals
-            if (.not.(any(bra_pert_labels==OPENRSP_MAG_PERT))) then
-!FIXME: return zero or do nothing?
-                !val_exp = 0
-            else
+            ! gets the orders of geometric derivatives, electric dipole perturbations
+            ! electric dipole gradient perturbations, magnetic derivatives without LAOs
+            ! and magnetic derivatives with LAOs
+            call ls_openrsp_get_pert_orders(bra_num_pert,    &
+                                            bra_pert_labels, &
+                                            bra_pert_orders, &
+                                            bra_order_geo,   &
+                                            oper_order_el,   &
+                                            oper_order_elgr, &
+                                            oper_order_mag0, &
+                                            bra_order_mag,   &
+                                            ls_integral_cfg%lupri)
+            if (oper_order_el==0 .and.   &
+                oper_order_elgr==0 .and. &
+                oper_order_mag0==0) then
                 call lsquit('ls_openrsp_overlap_exp>> derivatives of overlap integrals (bra) not implemented', &
                             ls_integral_cfg%lupri)
-                ! gets the orders of geometric and magnetic derivatives on bra center
-                bra_order_geo = 0
-                bra_order_mag = 0
-                do imat = 1, bra_num_pert
-                    select case (bra_pert_labels(imat))
-                    case (OPENRSP_GEO_PERT)
-                        bra_order_geo = bra_order_geo+bra_pert_orders(imat)
-                    case (OPENRSP_MAG_PERT)
-                        bra_order_mag = bra_order_mag+bra_pert_orders(imat)
-                    case default
-                        write(ls_integral_cfg%lupri,100) imat, bra_pert_labels(imat)
-                        call lsquit('ls_openrsp_overlap_exp>> unknown perturbations (bra)', &
-                                    ls_integral_cfg%lupri)
-                    end select
-                end do
             end if
         end select
         return
 100     format("ls_openrsp_overlap_exp>> ",8I8)
     end subroutine ls_openrsp_overlap_exp
 
-    ! callback subroutine of (derivatives of) different one-electron integrals
-    subroutine ls_openrsp_one_oper_mat(num_pert,    &
-                                       pert_labels, &
-                                       pert_orders, &
-                                       len_ctx,     &
-                                       user_ctx,    &
-                                       num_int,     &
+    ! callback subroutine of integral matrices of (derivatives of) one-electron operators
+    subroutine ls_openrsp_one_oper_mat(oper_num_pert,    &
+                                       oper_pert_labels, &
+                                       oper_pert_orders, &
+                                       len_ctx,          &
+                                       user_ctx,         &
+                                       num_int,          &
                                        val_int)
         use lsparameters, only: AORdefault,     &
                                 AOempty,        &
@@ -854,33 +873,29 @@ module ls_openrsp_callback
         use ls_Integral_Interface, only: ls_getIntegrals
         use memory_handling, only: mem_alloc, &
                                    mem_dealloc
-        use matrix_operations, only: mat_init,   &
-                                     mat_daxpy,  &
-                                     mat_assign, &
-                                     mat_free,   &
-                                     mat_scal
+        use matrix_operations, only: mat_init,  &
+                                     mat_daxpy, &
+                                     mat_free
         use TYPEDEF, only: retrieve_output
-        integer(kind=INTK), intent(in) :: num_pert
-        integer(kind=INTK), intent(in) :: pert_labels(num_pert)
-        integer(kind=INTK), intent(in) :: pert_orders(num_pert)
+        integer(kind=INTK), intent(in) :: oper_num_pert
+        integer(kind=INTK), intent(in) :: oper_pert_labels(oper_num_pert)
+        integer(kind=INTK), intent(in) :: oper_pert_orders(oper_num_pert)
         integer(kind=INTK), intent(in) :: len_ctx
         character(len=1), intent(in) :: user_ctx(len_ctx)
         integer(kind=INTK), intent(in) :: num_int
         type(QcMat), intent(inout) :: val_int(num_int)
         ! configuration of integrals
         type(openrsp_integral_cfg_t) :: ls_integral_cfg
-        ! checks if the matrix is assembled or not
-        logical(kind=4) assembled
         ! order of geometric derivatives
-        integer(kind=INTK) order_geo
+        integer(kind=INTK) oper_order_geo
         ! order of electric dipole perturbations
-        integer(kind=INTK) order_el
+        integer(kind=INTK) oper_order_el
         ! order of electric dipole gradient perturbations
-        integer(kind=INTK) order_elgr
+        integer(kind=INTK) oper_order_elgr
         ! order of magnetic derivatives without LAOs
-        integer(kind=INTK) order_mag0
+        integer(kind=INTK) oper_order_mag0
         ! order of magnetic derivatives with LAOs
-        integer(kind=INTK) order_mag
+        integer(kind=INTK) oper_order_mag
         ! temporary matrices
         type(Matrix), pointer :: tmp_int(:), tmp_val_int(:)
         ! matrix pointer to the integrals
@@ -891,7 +906,7 @@ module ls_openrsp_callback
         integer(kind=4) ierr
         ! gets configuration of integrals
         ls_integral_cfg = transfer(user_ctx, ls_integral_cfg)
-        select case (num_pert)
+        select case (oper_num_pert)
         ! one-electron Hamiltonian
         case (0)
             call lsquit('ls_openrsp_one_oper_mat>> one-electron Hamiltonian not implemented', &
@@ -900,133 +915,69 @@ module ls_openrsp_callback
             ! gets the orders of geometric derivatives, electric dipole perturbations
             ! electric dipole gradient perturbations, magnetic derivatives without LAOs
             ! and magnetic derivatives with LAOs
-            order_geo = 0
-            order_el = 0
-            order_elgr = 0
-            order_mag0 = 0
-            order_mag = 0
-            do imat = 1, num_pert
-                select case (pert_labels(imat))
-                case (OPENRSP_GEO_PERT)
-                    order_geo = order_geo+pert_orders(imat)
-                case (OPENRSP_EL_PERT)
-                    order_el = order_el+pert_orders(imat)
-                case (OPENRSP_ELGR_PERT)
-                    order_elgr = order_elgr+pert_orders(imat)
-                case (OPENRSP_MAG0_PERT)
-                    order_mag0 = order_mag0+pert_orders(imat)
-                case (OPENRSP_MAG_PERT)
-                    order_mag = order_mag+pert_orders(imat)
-                case default
-                    write(ls_integral_cfg%lupri,100) imat, pert_labels(imat)
-                    call lsquit('ls_openrsp_one_oper_mat>> unknown perturbations', &
-                                ls_integral_cfg%lupri)
-                end select
-            end do
-            if (order_elgr/=0 .or. &
-                order_mag0/=0 .or. &
-                order_mag/=0) then
+            call ls_openrsp_get_pert_orders(oper_num_pert,    &
+                                            oper_pert_labels, &
+                                            oper_pert_orders, &
+                                            oper_order_geo,   &
+                                            oper_order_el,    &
+                                            oper_order_elgr,  &
+                                            oper_order_mag0,  &
+                                            oper_order_mag,   &
+                                            ls_integral_cfg%lupri)
+            if (oper_order_elgr/=0 .or. &
+                oper_order_mag0/=0 .or. &
+                oper_order_mag/=0) then
                 call lsquit('ls_openrsp_one_oper_mat>> perturbations not implemented', &
                             ls_integral_cfg%lupri)
             else
-            
-                  ! MaR: Begin new geo. deriv. handling
-               if (any(pert_labels==OPENRSP_GEO_PERT) .and. .not.(any(pert_labels==OPENRSP_EL_PERT))) then
-               
-              
-               
-                 
-                  call mem_alloc(tmp_val_int, num_int)
-                  do imat = 1, num_int
-                     call mat_init(tmp_val_int(imat),     &
-                                   ls_integral_cfg%nbast, &
-                                   ls_integral_cfg%nbast)
-                  end do
-
-!FIXME (MaR): Make tmp val exp and add together                  
-                     
-          call II_get_hodi_1el_mat(ls_integral_cfg%lupri, ls_integral_cfg%luerr, &
-                ls_integral_cfg%ls_setting, tmp_val_int, 'kinetic', ls_integral_cfg%nbast, &
-               ls_integral_cfg%nbast, num_int, order_geo)
-
-          call II_get_hodi_1el_mat(ls_integral_cfg%lupri, ls_integral_cfg%luerr, &
-                ls_integral_cfg%ls_setting, tmp_val_int, 'nucel', ls_integral_cfg%nbast, &
-               ls_integral_cfg%nbast, num_int, order_geo)
-
-               
-                jmat = 0
-                do imat = 1, num_int
-                                         ! converts QcMat to LSDALTON Matrix type
-                        call ls_qcmatrix_get_host_mat(val_int(imat), QREALMAT, ptr_val_int)
-                        jmat = jmat+1
-                        call mat_daxpy(1.0_realk, tmp_val_int(jmat), ptr_val_int)
-                end do
-
-           ! cleans up
-            do imat = 1, num_int
-                call mat_free(tmp_val_int(imat))
-            end do
-            call mem_dealloc(tmp_val_int)
-                  
-               write(*,*) 'we do not want to go here in mat'                     
-                     ! MaR: End new geo. deriv. handling
-            
-            
+                ! MaR: Begin new geo. deriv. handling
+                if (oper_order_geo/=0) then
+                    if (oper_order_el==0) then
+                        call mem_alloc(tmp_val_int, num_int)
+                        do imat = 1, num_int
+                           call mat_init(tmp_val_int(imat),     &
+                                         ls_integral_cfg%nbast, &
+                                         ls_integral_cfg%nbast)
+                        end do
+                        call II_get_hodi_1el_mat(ls_integral_cfg%lupri,      &
+                                                 ls_integral_cfg%luerr,      &
+                                                 ls_integral_cfg%ls_setting, &
+                                                 tmp_val_int,                &
+                                                 'kinetic',                  &
+                                                 ls_integral_cfg%nbast,      &
+                                                 ls_integral_cfg%nbast,      &
+                                                 num_int,                    &
+                                                 oper_order_geo)
+                        call II_get_hodi_1el_mat(ls_integral_cfg%lupri,      &
+                                                 ls_integral_cfg%luerr,      &
+                                                 ls_integral_cfg%ls_setting, &
+                                                 tmp_val_int,                &
+                                                 'nucel',                    &
+                                                 ls_integral_cfg%nbast,      &
+                                                 ls_integral_cfg%nbast,      &
+                                                 num_int,                    &
+                                                 oper_order_geo)
+                        jmat = 0
+                        do imat = 1, num_int
+                            ! converts QcMat to LSDALTON Matrix type
+                            call ls_qcmatrix_get_host_mat(val_int(imat), &
+                                                          QREALMAT,      &
+                                                          ptr_val_int)
+                            jmat = jmat+1
+                            call mat_daxpy(1.0_realk, tmp_val_int(jmat), ptr_val_int)
+                        end do
+                        ! cleans up
+                        do imat = 1, num_int
+                            call mat_free(tmp_val_int(imat))
+                        end do
+                        call mem_dealloc(tmp_val_int)
+                        ! MaR: End new geo. deriv. handling
+                    else
+                        call lsquit('ls_openrsp_one_oper_mat>> geo. deriv. of diplen', &
+                                    ls_integral_cfg%lupri)
+                    end if
                 ! dipole length integrals
-               else if (order_el==1) then
-               
-               
-               write(*,*) 'we want to go here in mat'
-                    ! checks if matrices are assembled
-                    do imat = 1, 3
-                        ierr = QcMatIsAssembled_f(A=val_int(imat), &
-                                                  assembled=assembled)
-                        if (ierr/=QSUCCESS) then
-                            write(ls_integral_cfg%lupri,100) imat, 3
-                            call lsquit('ls_openrsp_one_oper_mat>> call QcMatIsAssembled_f()', &
-                                        ls_integral_cfg%lupri)
-                        end if
-                        if (.not.assembled) then
-                            ierr = QcMatBlockCreate_f(A=val_int(imat), &
-                                                      dim_block=NUM_COMPONENTS)
-                            if (ierr/=QSUCCESS) then
-                                write(ls_integral_cfg%lupri,100) imat, 3
-                                call lsquit('ls_openrsp_one_oper_mat>> call QcMatBlockCreate_f()', &
-                                            ls_integral_cfg%lupri)
-                            end if
-                            ierr = QcMatSetSymType_f(A=val_int(imat), &
-                                                     sym_type=QSYMMAT)
-                            if (ierr/=QSUCCESS) then
-                                write(ls_integral_cfg%lupri,100) imat, 3
-                                call lsquit('ls_openrsp_one_oper_mat>> call QcMatSetSymType_f()', &
-                                            ls_integral_cfg%lupri)
-                            end if
-                            ierr = QcMatSetDataType_f(A=val_int(imat),               &
-                                                      num_blocks=NUM_COMPONENTS,     &
-                                                      idx_block_row=IDX_BLOCKS(1:1), &
-                                                      idx_block_col=IDX_BLOCKS(2:2), &
-                                                      data_type=(/QREALMAT/))
-                            if (ierr/=QSUCCESS) then
-                                write(ls_integral_cfg%lupri,100) imat, 3
-                                call lsquit('ls_openrsp_one_oper_mat>> call QcMatSetDataType_f()', &
-                                            ls_integral_cfg%lupri)
-                            end if
-                            ierr = QcMatSetDimMat_f(A=val_int(imat),               &
-                                                    num_row=ls_integral_cfg%nbast, &
-                                                    num_col=ls_integral_cfg%nbast)
-                            if (ierr/=QSUCCESS) then
-                                write(ls_integral_cfg%lupri,100) imat, 3
-                                call lsquit('ls_openrsp_one_oper_mat>> call QcMatSetDimMat_f()', &
-                                            ls_integral_cfg%lupri)
-                            end if
-                            ierr = QcMatAssemble_f(A=val_int(imat))
-                            if (ierr/=QSUCCESS) then
-                                write(ls_integral_cfg%lupri,100) imat, 3
-                                call lsquit('ls_openrsp_one_oper_mat>> call QcMatAssemble_f()', &
-                                            ls_integral_cfg%lupri)
-                            end if
-                        end if
-                    end do
+                else if (oper_order_el==1) then
                     ! modified from the subroutine II_get_integral() in LSint/Integral_interface.F90
                     !
                     ! set threshold
@@ -1065,20 +1016,12 @@ module ls_openrsp_callback
                     do imat = 1, 3
                         ! converts QcMat to LSDALTON Matrix type
                         call ls_qcmatrix_get_host_mat(val_int(imat), QREALMAT, ptr_val_int)
-!FIXME: add dipole length integrals or assign integrals?
-                        !call mat_daxpy(1.0_realk, tmp_int(imat+1), ptr_val_int)
-                        call mat_assign(ptr_val_int, tmp_int(imat+1))
+                        call mat_daxpy(1.0_realk, tmp_int(imat+1), ptr_val_int)
                     end do
                     do imat = 1, 4
                         call mat_free(tmp_int(imat))
                     end do
                     call mem_dealloc(tmp_int)
-                ! zero integrals
-                else
-!FIXME: return zero matrices or do nothing?
-                    call ls_qcmatrix_zero_mat(val_int,               &
-                                              ls_integral_cfg%nbast, & 
-                                              ls_integral_cfg%nbast)
                 end if
             end if
         end select
@@ -1086,15 +1029,15 @@ module ls_openrsp_callback
 100     format("ls_openrsp_one_oper_mat>> ",8I8)
     end subroutine ls_openrsp_one_oper_mat
 
-    ! callback subroutine of expectation values of (derivatives of) different one-electron integrals
-    subroutine ls_openrsp_one_oper_exp(num_pert,    &
-                                       pert_labels, &
-                                       pert_orders, &
-                                       num_dens,    &
-                                       ao_dens,     &
-                                       len_ctx,     &
-                                       user_ctx,    &
-                                       num_exp,     &
+    ! callback subroutine of expectation values of (derivatives of) one-electron operators
+    subroutine ls_openrsp_one_oper_exp(oper_num_pert,    &
+                                       oper_pert_labels, &
+                                       oper_pert_orders, &
+                                       num_dens,         &
+                                       ao_dens,          &
+                                       len_ctx,          &
+                                       user_ctx,         &
+                                       num_exp,          &
                                        val_exp)
         use memory_handling, only: mem_alloc, &
                                    mem_dealloc
@@ -1102,9 +1045,9 @@ module ls_openrsp_callback
                                      mat_assign, &
                                      mat_daxpy,  &
                                      mat_free
-        integer(kind=INTK), intent(in) :: num_pert
-        integer(kind=INTK), intent(in) :: pert_labels(num_pert)
-        integer(kind=INTK), intent(in) :: pert_orders(num_pert)
+        integer(kind=INTK), intent(in) :: oper_num_pert
+        integer(kind=INTK), intent(in) :: oper_pert_labels(oper_num_pert)
+        integer(kind=INTK), intent(in) :: oper_pert_orders(oper_num_pert)
         integer(kind=INTK), intent(in) :: num_dens
         type(QcMat), intent(in) :: ao_dens(num_dens)
         integer(kind=INTK), intent(in) :: len_ctx
@@ -1116,15 +1059,15 @@ module ls_openrsp_callback
         ! configuration of integrals
         type(openrsp_integral_cfg_t) :: ls_integral_cfg
         ! order of geometric derivatives
-        integer(kind=INTK) order_geo
+        integer(kind=INTK) oper_order_geo
         ! order of electric dipole perturbations
-        integer(kind=INTK) order_el
+        integer(kind=INTK) oper_order_el
         ! order of electric dipole gradient perturbations
-        integer(kind=INTK) order_elgr
+        integer(kind=INTK) oper_order_elgr
         ! order of magnetic derivatives without LAOs
-        integer(kind=INTK) order_mag0
+        integer(kind=INTK) oper_order_mag0
         ! order of magnetic derivatives with LAOs
-        integer(kind=INTK) order_mag
+        integer(kind=INTK) oper_order_mag
         ! temporary matrices
         type(QcMat), pointer :: val_int(:)
         ! offset of expectation values
@@ -1139,12 +1082,9 @@ module ls_openrsp_callback
         type(Matrix), pointer :: ptr_dens
         type(Matrix), pointer :: tmp_dens(:)
 
-!FIXME: this should be taken care by OpenRSP library
-        val_exp = 0.0
-
         ! gets configuration of integrals
         ls_integral_cfg = transfer(user_ctx, ls_integral_cfg)
-        select case (num_pert)
+        select case (oper_num_pert)
         ! one-electron Hamiltonian
         case (0)
             call lsquit('ls_openrsp_one_oper_exp>> one-electron Hamiltonian not implemented', &
@@ -1153,169 +1093,116 @@ module ls_openrsp_callback
             ! gets the orders of geometric derivatives, electric dipole perturbations
             ! electric dipole gradient perturbations, magnetic derivatives without LAOs
             ! and magnetic derivatives with LAOs
-            order_geo = 0
-            order_el = 0
-            order_elgr = 0
-            order_mag0 = 0
-            order_mag = 0
-            do imat = 1, num_pert
-                select case (pert_labels(imat))
-                case (OPENRSP_GEO_PERT)
-                    order_geo = order_geo+pert_orders(imat)
-                case (OPENRSP_EL_PERT)
-                    order_el = order_el+pert_orders(imat)
-                case (OPENRSP_ELGR_PERT)
-                    order_elgr = order_elgr+pert_orders(imat)
-                case (OPENRSP_MAG0_PERT)
-                    order_mag0 = order_mag0+pert_orders(imat)
-                case (OPENRSP_MAG_PERT)
-                    order_mag = order_mag+pert_orders(imat)
-                case default
-                    write(ls_integral_cfg%lupri,100) imat, pert_labels(imat)
-                    call lsquit('ls_openrsp_one_oper_exp>> unknown perturbations', &
-                                ls_integral_cfg%lupri)
-                end select
-            end do
-            if (order_elgr/=0 .or. &
-                order_mag0/=0 .or. &
-                order_mag/=0) then
+            call ls_openrsp_get_pert_orders(oper_num_pert,    &
+                                            oper_pert_labels, &
+                                            oper_pert_orders, &
+                                            oper_order_geo,   &
+                                            oper_order_el,    &
+                                            oper_order_elgr,  &
+                                            oper_order_mag0,  &
+                                            oper_order_mag,   &
+                                            ls_integral_cfg%lupri)
+            if (oper_order_elgr/=0 .or. &
+                oper_order_mag0/=0 .or. &
+                oper_order_mag/=0) then
                 call lsquit('ls_openrsp_one_oper_exp>> perturbations not implemented', &
                             ls_integral_cfg%lupri)
             else
-            
-            ! MaR: Begin new geo. deriv. handling
-               if (any(pert_labels==OPENRSP_GEO_PERT) .and. .not.(any(pert_labels==OPENRSP_EL_PERT))) then
-               
-               
-                         
-               ! Set up the call
-               
-               call mem_alloc(tmp_dens, num_dens)
-             do imat = 1, num_dens
-                call mat_init(tmp_dens(imat),    &
-                              ls_integral_cfg%nbast, &
-                              ls_integral_cfg%nbast)
-             end do
-             
-             
-             ! MaR: Using only num_var dens
-             
-                     do imat = 1, num_dens
-                           call ls_qcmatrix_get_host_mat(ao_dens(imat), &
-                                                         QREALMAT,          &
-                                                         ptr_dens)
-                           call mat_assign(tmp_dens(imat), ptr_dens)
-
-                     end do                    
-                
-                
-                
-                
-                write(*,*) 'Detected a GEO call of order', order_geo
-write(*,*) 'This was from a pert labels array', pert_labels
-
-              if (order_geo == 2) then
-                    
-                    allocate(tmp_exp(num_exp * 2))
-                    num_exp_call = num_exp * 2
-                            
-              else
-              
-                  allocate(tmp_exp(num_exp))
-                  num_exp_call = num_exp
-                  
-              end if
-                         
-                 tmp_exp = 0.0        
-                         
-              ! Make the call
-               call II_get_hodi_1el_contract(ls_integral_cfg%lupri, ls_integral_cfg%luerr, &
-                ls_integral_cfg%ls_setting, tmp_exp, tmp_dens, num_dens, 'nucel', &
-               ls_integral_cfg%nbast, ls_integral_cfg%nbast, num_exp_call, &
-               order_geo, .false.)
-               
-               
-               
-               n  =  int (-0.5 + sqrt(0.25  + 4.0 * 0.5 * float(num_exp)) + 0.0000001)
-!                  write(*,*) 'Detected n= ', n, float(num_exp), sqrt(0.25  + 4.0 * 0.5 * float(num_exp))
-
-               
-              if (order_geo == 2) then
-                    
-                    
-                  k = 1
-                  
-                  do i = 1, n
-                  
-                     do j = i, n
-                        val_exp(2 * (k)  - 1) = val_exp(2 * (k)  - 1) &
-                                              + tmp_exp((n) * (i - 1) + j )
-                  
-                        k = k + 1
-                  
-                     end do
-                                    
-                  end do
-                            
-              else
-              
-                  do k = 1, num_exp
-                     val_exp(2 * (k)  - 1) = val_exp(2 * (k)  - 1) &
-                                           + tmp_exp(k)
-                     
-                  end do
-                 
-              end if
-              
-               
-                 tmp_exp = 0.0
-               
-               call II_get_hodi_1el_contract(ls_integral_cfg%lupri, ls_integral_cfg%luerr, &
-                ls_integral_cfg%ls_setting, tmp_exp, tmp_dens, num_dens, 'kinetic', &
-               ls_integral_cfg%nbast, ls_integral_cfg%nbast, num_exp_call, &
-               order_geo, .false.)
-               
-               if (order_geo == 2) then
-                    
-                    
-                  k = 1
-                  
-                  do i = 1, n
-                  
-                     do j = i, n
-                        val_exp(2 * (k)  - 1) = val_exp(2 * (k)  - 1) &
-                                              + tmp_exp((n) * (i - 1) + j )
-                        k = k + 1
-                  
-                     end do
-                                    
-                  end do
-                            
-              else
-              
-                  do k = 1, num_exp
-                     val_exp(2 * (k)  - 1) = val_exp(2 * (k)  - 1) &
-                                           + tmp_exp(k) 
-                  end do
-                 
-              end if
-               
-                         ! cleans up
-            do imat = 1, num_dens
-                call mat_free(tmp_dens(imat))
-            end do
-            call mem_dealloc(tmp_dens)
-            deallocate(tmp_exp)
-          
-                  
-               write(*,*) 'we do not want to go here'
- ! MaR: End new geo. deriv. handling            
-               
-            
+                ! MaR: Begin new geo. deriv. handling
+                if (oper_order_geo/=0) then
+                    if (oper_order_el==0) then
+                        ! Set up the call
+                        call mem_alloc(tmp_dens, num_dens)
+                        do imat = 1, num_dens
+                            call mat_init(tmp_dens(imat),        &
+                                          ls_integral_cfg%nbast, &
+                                          ls_integral_cfg%nbast)
+                        end do
+                        ! MaR: Using only num_var dens
+                        do imat = 1, num_dens
+                            call ls_qcmatrix_get_host_mat(ao_dens(imat), &
+                                                          QREALMAT,      &
+                                                          ptr_dens)
+                            call mat_assign(tmp_dens(imat), ptr_dens)
+                        end do                    
+                        if (oper_order_geo==2) then
+                            allocate(tmp_exp(num_exp*2))
+                            num_exp_call = num_exp*2
+                        else
+                            allocate(tmp_exp(num_exp))
+                            num_exp_call = num_exp
+                        end if
+                        tmp_exp = 0.0        
+                        ! Make the call
+                        call II_get_hodi_1el_contract(ls_integral_cfg%lupri,      &
+                                                      ls_integral_cfg%luerr,      &
+                                                      ls_integral_cfg%ls_setting, &
+                                                      tmp_exp,                    &
+                                                      tmp_dens,                   &
+                                                      num_dens,                   &
+                                                      'nucel',                    &
+                                                      ls_integral_cfg%nbast,      &
+                                                      ls_integral_cfg%nbast,      &
+                                                      num_exp_call,               &
+                                                      oper_order_geo,             &
+                                                      .false.)
+                        n = int(-0.5+sqrt(0.25+2.0*float(num_exp))+0.0000001)
+                        if (oper_order_geo==2) then
+                            k = 1
+                            do i = 1, n
+                                do j = i, n
+                                    val_exp(2*k-1) = val_exp(2*k-1) &
+                                                   + tmp_exp(n*(i-1)+j)
+                                    k = k+1
+                                end do
+                            end do
+                        else
+                            do k = 1, num_exp
+                                val_exp(2*k-1) = val_exp(2*k-1) &
+                                               + tmp_exp(k)
+                            end do
+                        end if
+                        tmp_exp = 0.0
+                        call II_get_hodi_1el_contract(ls_integral_cfg%lupri,      &
+                                                      ls_integral_cfg%luerr,      &
+                                                      ls_integral_cfg%ls_setting, &
+                                                      tmp_exp,                    &
+                                                      tmp_dens,                   &
+                                                      num_dens,                   &
+                                                      'kinetic',                  &
+                                                      ls_integral_cfg%nbast,      &
+                                                      ls_integral_cfg%nbast,      &
+                                                      num_exp_call,               &
+                                                      oper_order_geo,             &
+                                                      .false.)
+                        if (oper_order_geo==2) then
+                            k = 1
+                            do i = 1, n
+                                do j = i, n
+                                    val_exp(2*k-1) = val_exp(2*k-1) &
+                                                   + tmp_exp(n*(i-1)+j)
+                                    k = k+1
+                                end do
+                            end do
+                        else
+                            do k = 1, num_exp
+                                val_exp(2*k-1) = val_exp(2*k-1) &
+                                               + tmp_exp(k) 
+                            end do
+                        end if
+                        ! cleans up
+                        do imat = 1, num_dens
+                            call mat_free(tmp_dens(imat))
+                        end do
+                        call mem_dealloc(tmp_dens)
+                        deallocate(tmp_exp)
+                        ! MaR: End new geo. deriv. handling            
+                    else
+                        call lsquit('ls_openrsp_one_oper_exp>> geo. deriv. of diplen', &
+                                    ls_integral_cfg%lupri)
+                    end if
                 ! dipole length integrals
-               else if (order_el==1) then
-               
-               write(*,*) 'we want to go here'
+                else if (oper_order_el==1) then
                     allocate(val_int(3))
                     do imat = 1, 3
                         ierr = QcMatCreate_f(A=val_int(imat))
@@ -1325,26 +1212,28 @@ write(*,*) 'This was from a pert labels array', pert_labels
                                         ls_integral_cfg%lupri)
                         end if
                     end do
-                    call ls_openrsp_one_oper_mat(num_pert,    &
-                                                 pert_labels, &
-                                                 pert_orders, &
-                                                 len_ctx,     &
-                                                 user_ctx,    &
-                                                 3_INTK,      &
+!FIXME: call LSDALTON routine to calculate expectation values
+                    call ls_qcmatrix_zero_mat(val_int,               &
+                                              ls_integral_cfg%nbast, &
+                                              ls_integral_cfg%nbast)
+                    call ls_openrsp_one_oper_mat(oper_num_pert,    &
+                                                 oper_pert_labels, &
+                                                 oper_pert_orders, &
+                                                 len_ctx,          &
+                                                 user_ctx,         &
+                                                 3_INTK,           &
                                                  val_int)
                     allocate(tmp_exp(2))
                     offset_exp = 0
                     do imat = 1, 3
                         do idens = 1, num_dens
-!FIXME: add values or assign new values
                             ierr = QcMatGetMatProdTrace_f(A=val_int(imat),           &
                                                           B=ao_dens(idens),          &
                                                           op_B=MAT_NO_OPERATION,     &
                                                           num_blocks=NUM_COMPONENTS, &
                                                           trace=tmp_exp)
                             val_exp(offset_exp+2*idens-1:offset_exp+2*idens) = &
-                            val_exp(offset_exp+2*idens-1:offset_exp+2*idens) + &
-                            tmp_exp
+                                val_exp(offset_exp+2*idens-1:offset_exp+2*idens)+tmp_exp
                             if (ierr/=QSUCCESS) then
                                 write(ls_integral_cfg%lupri,100) idens, num_dens, imat
                                 call lsquit('ls_openrsp_one_oper_exp>> call QcMatGetMatProdTrace_f()', &
@@ -1360,11 +1249,6 @@ write(*,*) 'This was from a pert labels array', pert_labels
                         offset_exp = offset_exp+2*num_dens
                     end do
                     deallocate(tmp_exp)
-
-                ! zero integrals
-                else
-!FIXME: return zero or do nothing?
-                    !val_exp = 0
                 end if
             end if
         end select
@@ -1372,15 +1256,15 @@ write(*,*) 'This was from a pert labels array', pert_labels
 100     format("ls_openrsp_one_oper_exp>> ",8I8)
     end subroutine ls_openrsp_one_oper_exp
 
-    ! callback subroutine of (derivatives of) two-electron integrals
-    subroutine ls_openrsp_two_oper_mat(num_pert,     &
-                                       pert_labels,  &
-                                       pert_orders,  &
-                                       num_var_dens, &
-                                       var_ao_dens,  &
-                                       len_ctx,      &
-                                       user_ctx,     &
-                                       num_int,      &
+    ! callback subroutine of integral matrices of (derivatives of) two-electron operators
+    subroutine ls_openrsp_two_oper_mat(oper_num_pert,    &
+                                       oper_pert_labels, &
+                                       oper_pert_orders, &
+                                       num_dmat,         &
+                                       dens_mat,         &
+                                       len_ctx,          &
+                                       user_ctx,         &
+                                       num_int,          &
                                        val_int)
         use memory_handling, only: mem_alloc, &
                                    mem_dealloc
@@ -1389,11 +1273,11 @@ write(*,*) 'This was from a pert labels array', pert_labels
                                      mat_daxpy,  &
                                      mat_free
         use IntegralInterfaceMOD, only: II_get_Fock_mat
-        integer(kind=INTK), intent(in) :: num_pert
-        integer(kind=INTK), intent(in) :: pert_labels(num_pert)
-        integer(kind=INTK), intent(in) :: pert_orders(num_pert)
-        integer(kind=INTK), intent(in) :: num_var_dens
-        type(QcMat), intent(in) :: var_ao_dens(num_var_dens)
+        integer(kind=INTK), intent(in) :: oper_num_pert
+        integer(kind=INTK), intent(in) :: oper_pert_labels(oper_num_pert)
+        integer(kind=INTK), intent(in) :: oper_pert_orders(oper_num_pert)
+        integer(kind=INTK), intent(in) :: num_dmat
+        type(QcMat), intent(in) :: dens_mat(num_dmat)
         integer(kind=INTK), intent(in) :: len_ctx
         character(len=1), intent(in) :: user_ctx(len_ctx)
         integer(kind=INTK), intent(in) :: num_int
@@ -1406,50 +1290,48 @@ write(*,*) 'This was from a pert labels array', pert_labels
         ! numbers of real and imaginary AO density matrices
         integer(kind=INTK) num_real_dens, num_imag_dens
         ! matrix pointer to the AO density matrices
-        type(Matrix), pointer :: ptr_var_dens
+        type(Matrix), pointer :: ptr_dens
         ! matrix pointer to the integrals
         type(Matrix), pointer :: ptr_val_int
         ! number of allocated temporary matrices
         integer(kind=INTK) num_alloc_dens
         ! temporary matrices for the AO density matrices
-        type(Matrix), pointer :: tmp_var_dens(:)
+        type(Matrix), pointer :: tmp_dens(:)
         ! temporary matrices for the integrals
         type(Matrix), pointer :: tmp_val_int(:)
         ! order of geometric derivatives
-        integer(kind=INTK) order_geo
+        integer(kind=INTK) oper_order_geo
         ! order of magnetic derivatives with LAOs
-        integer(kind=INTK) order_mag
+        integer(kind=INTK) oper_order_mag
         ! incremental recorders
         integer(kind=INTK) imat, jmat, kmat
         ! error information
         integer(kind=4) ierr
-        integer order_el, order_elgr, order_mag0
-        
-        
-        
+        integer(kind=INTK) oper_order_el, oper_order_elgr, oper_order_mag0
+
         ! gets configuration of integrals
         ls_integral_cfg = transfer(user_ctx, ls_integral_cfg)
-        select case (num_pert)
+        select case (oper_num_pert)
         ! unperturbed two-electron integrals
         case (0)
-            ! we should have \var{num_var_dens}==\var{num_int}
-            if (num_var_dens/=num_int) then
-                write(ls_integral_cfg%lupri,100) num_var_dens, num_int
+            ! we should have \var{num_dmat}==\var{num_int}
+            if (num_dmat/=num_int) then
+                write(ls_integral_cfg%lupri,100) num_dmat, num_int
                 call lsquit('ls_openrsp_two_oper_mat>> incorrect number of integral matrices', &
                             ls_integral_cfg%lupri)
             end if
             ! finds the number of real and imaginary density matrices
             num_real_dens = 0
             num_imag_dens = 0
-            allocate(data_type(num_var_dens))
-            do imat = 1, num_var_dens
-                ierr = QcMatGetDataType_f(A=var_ao_dens(imat),           &
+            allocate(data_type(num_dmat))
+            do imat = 1, num_dmat
+                ierr = QcMatGetDataType_f(A=dens_mat(imat),              &
                                           num_blocks=NUM_COMPONENTS,     &
                                           idx_block_row=IDX_BLOCKS(1:1), &
                                           idx_block_col=IDX_BLOCKS(2:2), &
                                           data_type=data_type(imat:imat))
                 if (ierr/=QSUCCESS) then
-                    write(ls_integral_cfg%lupri,100) imat, num_var_dens
+                    write(ls_integral_cfg%lupri,100) imat, num_dmat
                     call lsquit('ls_openrsp_two_oper_mat>> call QcMatGetDataType_f()', &
                                 ls_integral_cfg%lupri)
                 end if
@@ -1462,26 +1344,26 @@ write(*,*) 'This was from a pert labels array', pert_labels
                     num_real_dens = num_real_dens+1
                     num_imag_dens = num_imag_dens+1
                 case default
-                    write(ls_integral_cfg%lupri,100) data_type(1), imat, num_var_dens
+                    write(ls_integral_cfg%lupri,100) data_type(1), imat, num_dmat
                     call lsquit('ls_openrsp_two_oper_mat>> unsupported data type', &
                                 ls_integral_cfg%lupri)
                 end select
 !FIXME: check the data type of two-electron integrals
-                !ierr = QcMatDuplicate_f(A=var_ao_dens(imat),                &
+                !ierr = QcMatDuplicate_f(A=dens_mat(imat),                   &
                 !                        duplicate_option=COPY_PATTERN_ONLY, &
                 !                        B=val_int(imat))
                 !if (ierr/=QSUCCESS) then
-                !    write(ls_integral_cfg%lupri,100) imat, num_var_dens
+                !    write(ls_integral_cfg%lupri,100) imat, num_dmat
                 !    call lsquit('ls_openrsp_two_oper_mat>> call QcMatDuplicate_f()', &
                 !                ls_integral_cfg%lupri)
                 !end if
             end do
             ! allocates memory for temporary matrices
             num_alloc_dens = max(num_real_dens, num_imag_dens)
-            call mem_alloc(tmp_var_dens, num_alloc_dens)
+            call mem_alloc(tmp_dens, num_alloc_dens)
             call mem_alloc(tmp_val_int, num_alloc_dens)
             do imat = 1, num_alloc_dens
-                call mat_init(tmp_var_dens(imat),    &
+                call mat_init(tmp_dens(imat),        &
                               ls_integral_cfg%nbast, &
                               ls_integral_cfg%nbast)
                 call mat_init(tmp_val_int(imat),     &
@@ -1491,33 +1373,35 @@ write(*,*) 'This was from a pert labels array', pert_labels
             if (num_real_dens>0) then
                 ! copies the real part of AO density matrices
                 jmat = 0
-                do imat = 1, num_var_dens
+                do imat = 1, num_dmat
                     if (data_type(imat)==QREALMAT .or. data_type(imat)==QCMPLXMAT) then
                         ! converts QcMat to LSDALTON Matrix type
-                        call ls_qcmatrix_get_host_mat(var_ao_dens(imat), &
-                                                      QREALMAT,          &
-                                                      ptr_var_dens)
+                        call ls_qcmatrix_get_host_mat(dens_mat(imat), &
+                                                      QREALMAT,       &
+                                                      ptr_dens)
                         jmat = jmat+1
-                        call mat_assign(tmp_var_dens(jmat), ptr_var_dens)
+                        call mat_assign(tmp_dens(jmat), ptr_dens)
                     end if
                 end do
                 ! gets the real part of two-electron integrals
 !FIXME: if II_get_Fock_mat() accepts type(Matrixp), we can avoid the use of
-!FIXME: tmp_var_dens and probably tmp_val_int
+!FIXME: tmp_LHS_dens and probably tmp_val_int
                 call II_get_Fock_mat(ls_integral_cfg%lupri,      &
                                      ls_integral_cfg%luerr,      &
                                      ls_integral_cfg%ls_setting, &
-                                     tmp_var_dens,               &
+                                     tmp_dens,                   &
                                      .false.,                    &
                                      tmp_val_int,                &
                                      num_real_dens,              &
                                      .false.)
                 ! adds the real part of two-electron integrals
                 jmat = 0
-                do imat = 1, num_var_dens
+                do imat = 1, num_dmat
                     if (data_type(imat)==QREALMAT .or. data_type(imat)==QCMPLXMAT) then
                         ! converts QcMat to LSDALTON Matrix type
-                        call ls_qcmatrix_get_host_mat(val_int(imat), QREALMAT, ptr_val_int)
+                        call ls_qcmatrix_get_host_mat(val_int(imat), &
+                                                      QREALMAT,      &
+                                                      ptr_val_int)
                         jmat = jmat+1
                         call mat_daxpy(1.0_realk, tmp_val_int(jmat), ptr_val_int)
                     end if
@@ -1526,31 +1410,33 @@ write(*,*) 'This was from a pert labels array', pert_labels
             if (num_imag_dens>0) then
                 ! copies the imaginary part of AO density matrices
                 jmat = 0
-                do imat = 1, num_var_dens
+                do imat = 1, num_dmat
                     if (data_type(imat)==QIMAGMAT .or. data_type(imat)==QCMPLXMAT) then
                         ! converts QcMat to LSDALTON Matrix type
-                        call ls_qcmatrix_get_host_mat(var_ao_dens(imat), &
-                                                    QIMAGMAT,          &
-                                                    ptr_var_dens)
+                        call ls_qcmatrix_get_host_mat(dens_mat(imat), &
+                                                      QIMAGMAT,       &
+                                                      ptr_dens)
                         jmat = jmat+1
-                        call mat_assign(tmp_var_dens(jmat), ptr_var_dens)
+                        call mat_assign(tmp_dens(jmat), ptr_dens)
                     end if
                 end do
                 ! gets the imaginary part of two-electron integrals
                 call II_get_Fock_mat(ls_integral_cfg%lupri,      &
                                      ls_integral_cfg%luerr,      &
                                      ls_integral_cfg%ls_setting, &
-                                     tmp_var_dens,               &
+                                     tmp_dens,                   &
                                      .false.,                    &
                                      tmp_val_int,                &
                                      num_imag_dens,              &
                                      .false.)
                 ! adds the imaginary part of two-electron integrals
                 jmat = 0
-                do imat = 1, num_var_dens
+                do imat = 1, num_dmat
                     if (data_type(imat)==QIMAGMAT .or. data_type(imat)==QCMPLXMAT) then
                         ! converts QcMat to LSDALTON Matrix type
-                        call ls_qcmatrix_get_host_mat(val_int(imat), QIMAGMAT, ptr_val_int)
+                        call ls_qcmatrix_get_host_mat(val_int(imat), &
+                                                      QIMAGMAT,      &
+                                                      ptr_val_int)
                         jmat = jmat+1
                         call mat_daxpy(1.0_realk, tmp_val_int(jmat), ptr_val_int)
                     end if
@@ -1558,286 +1444,288 @@ write(*,*) 'This was from a pert labels array', pert_labels
             end if
             ! cleans up
             do imat = 1, num_alloc_dens
-                call mat_free(tmp_var_dens(imat))
+                call mat_free(tmp_dens(imat))
                 call mat_free(tmp_val_int(imat))
             end do
-            call mem_dealloc(tmp_var_dens)
+            call mem_dealloc(tmp_dens)
             call mem_dealloc(tmp_val_int)
             deallocate(data_type)
             nullify(data_type)
         case default
-        
-         ! gets the orders of geometric derivatives, electric dipole perturbations
+            ! gets the orders of geometric derivatives, electric dipole perturbations
             ! electric dipole gradient perturbations, magnetic derivatives without LAOs
             ! and magnetic derivatives with LAOs
-            order_geo = 0
-            order_el = 0
-            order_elgr = 0
-            order_mag0 = 0
-            order_mag = 0
-            do imat = 1, num_pert
-                select case (pert_labels(imat))
-                case (OPENRSP_GEO_PERT)
-                    order_geo = order_geo+pert_orders(imat)
-                case (OPENRSP_EL_PERT)
-                    order_el = order_el+pert_orders(imat)
-                case (OPENRSP_ELGR_PERT)
-                    order_elgr = order_elgr+pert_orders(imat)
-                case (OPENRSP_MAG0_PERT)
-                    order_mag0 = order_mag0+pert_orders(imat)
-                case (OPENRSP_MAG_PERT)
-                    order_mag = order_mag+pert_orders(imat)
-                case default
-                    write(ls_integral_cfg%lupri,100) imat, pert_labels(imat)
-                    call lsquit('ls_openrsp_two_oper_mat>> unknown perturbations', &
-                                ls_integral_cfg%lupri)
-                end select
-            end do
-        
-            ! zero integrals
-            if (any(pert_labels==OPENRSP_EL_PERT) .or.   &
-                any(pert_labels==OPENRSP_ELGR_PERT) .or. &
-                any(pert_labels==OPENRSP_MAG0_PERT)) then
-!FIXME: return zero matrices or do nothing?
-                !call ls_qcmatrix_zero_mat(val_int,               &
-                !                          ls_integral_cfg%nbast, & 
-                !                          ls_integral_cfg%nbast)
-            else
-               ! MaR: Begin new geo. deriv. handling
-               if (any(pert_labels==OPENRSP_GEO_PERT)) then
-               
-              
-               
-                  ! MaR: Copied from "zero perturbations" case above
-                  ! Much of these preliminaries should probably be put in a separate routine
-                  
-                  ! we should have \var{num_var_dens}==\var{num_int}
-                  ! MaR: I don't think that holds if more than zero perturbations, so commented out
-!                   if (num_var_dens/=num_int) then
-!                      write(ls_integral_cfg%lupri,100) num_var_dens, num_int
-!                      call lsquit('ls_openrsp_two_oper_mat>> incorrect number of integral matrices', &
-!                                  ls_integral_cfg%lupri)
-!                   end if
-                  ! finds the number of real and imaginary density matrices
-                  num_real_dens = 0
-                  num_imag_dens = 0
-                  allocate(data_type(num_var_dens))
-                  do imat = 1, num_var_dens
-                      ierr = QcMatGetDataType_f(A=var_ao_dens(imat),           &
-                                                num_blocks=NUM_COMPONENTS,     &
-                                                idx_block_row=IDX_BLOCKS(1:1), &
-                                                idx_block_col=IDX_BLOCKS(2:2), &
-                                                data_type=data_type(imat:imat))
-                      if (ierr/=QSUCCESS) then
-                          write(ls_integral_cfg%lupri,100) imat, num_var_dens
-                          call lsquit('ls_openrsp_two_oper_mat>> call QcMatGetDataType_f()', &
-                                      ls_integral_cfg%lupri)
-                      end if
-                      select case (data_type(imat))
-                      case (QREALMAT)
-                          num_real_dens = num_real_dens+1
-                      case (QIMAGMAT)
-                          num_imag_dens = num_imag_dens+1
-                      case (QCMPLXMAT)
-                          num_real_dens = num_real_dens+1
-                          num_imag_dens = num_imag_dens+1
-                      case default
-                          write(ls_integral_cfg%lupri,100) data_type(1), imat, num_var_dens
-                          call lsquit('ls_openrsp_two_oper_mat>> unsupported data type', &
-                                      ls_integral_cfg%lupri)
-                      end select
-                     
-                  end do
-                  ! allocates memory for temporary matrices
-                  num_alloc_dens = max(num_real_dens, num_imag_dens)
-                  call mem_alloc(tmp_var_dens, num_alloc_dens)
-                  call mem_alloc(tmp_val_int, num_int)
-                  do imat = 1, num_alloc_dens
-                     call mat_init(tmp_var_dens(imat),    &
-                                   ls_integral_cfg%nbast, &
-                                   ls_integral_cfg%nbast)
-                  end do
-                  do imat = 1, num_int
-                     call mat_init(tmp_val_int(imat),     &
-                                   ls_integral_cfg%nbast, &
-                                   ls_integral_cfg%nbast)
-                  end do
-               if (num_real_dens>0) then
-                     ! copies the real part of AO density matrices
-                     jmat = 0
-                     do imat = 1, num_var_dens
-                        if (data_type(imat)==QREALMAT .or. data_type(imat)==QCMPLXMAT) then
-                           ! converts QcMat to LSDALTON Matrix type
-                           call ls_qcmatrix_get_host_mat(var_ao_dens(imat), &
-                                                         QREALMAT,          &
-                                                         ptr_var_dens)
-                           jmat = jmat+1
-                           call mat_assign(tmp_var_dens(jmat), ptr_var_dens)
+            call ls_openrsp_get_pert_orders(oper_num_pert,    &
+                                            oper_pert_labels, &
+                                            oper_pert_orders, &
+                                            oper_order_geo,   &
+                                            oper_order_el,    &
+                                            oper_order_elgr,  &
+                                            oper_order_mag0,  &
+                                            oper_order_mag,   &
+                                            ls_integral_cfg%lupri)
+            if (oper_order_el==0 .and. oper_order_elgr==0 .and. oper_order_mag0==0) then
+                ! MaR: Begin new geo. deriv. handling
+                if (oper_order_geo/=0 .and. oper_order_mag==0) then
+                    ! MaR: Copied from "zero perturbations" case above
+                    ! Much of these preliminaries should probably be put in a separate routine
+                    !
+                    ! we should have \var{num_dmat}==\var{num_int}
+                    ! MaR: I don't think that holds if more than zero perturbations, so commented out
+!                     if (num_dmat/=num_int) then
+!                        write(ls_integral_cfg%lupri,100) num_dmat, num_int
+!                        call lsquit('ls_openrsp_two_oper_mat>> incorrect number of integral matrices', &
+!                                    ls_integral_cfg%lupri)
+!                     end if
+                    ! finds the number of real and imaginary density matrices
+                    num_real_dens = 0
+                    num_imag_dens = 0
+                    allocate(data_type(num_dmat))
+                    do imat = 1, num_dmat
+                        ierr = QcMatGetDataType_f(A=dens_mat(imat),              &
+                                                  num_blocks=NUM_COMPONENTS,     &
+                                                  idx_block_row=IDX_BLOCKS(1:1), &
+                                                  idx_block_col=IDX_BLOCKS(2:2), &
+                                                  data_type=data_type(imat:imat))
+                        if (ierr/=QSUCCESS) then
+                            write(ls_integral_cfg%lupri,100) imat, num_dmat
+                            call lsquit('ls_openrsp_two_oper_mat>> call QcMatGetDataType_f()', &
+                                        ls_integral_cfg%lupri)
                         end if
-                     end do                    
-                     
-                     ! gets the real part of two-electron integrals
+                        select case (data_type(imat))
+                        case (QREALMAT)
+                            num_real_dens = num_real_dens+1
+                        case (QIMAGMAT)
+                            num_imag_dens = num_imag_dens+1
+                        case (QCMPLXMAT)
+                            num_real_dens = num_real_dens+1
+                            num_imag_dens = num_imag_dens+1
+                        case default
+                            write(ls_integral_cfg%lupri,100) data_type(1), imat, num_dmat
+                            call lsquit('ls_openrsp_two_oper_mat>> unsupported data type', &
+                                        ls_integral_cfg%lupri)
+                        end select
+                    end do
+                    ! allocates memory for temporary matrices
+                    num_alloc_dens = max(num_real_dens, num_imag_dens)
+                    call mem_alloc(tmp_dens, num_alloc_dens)
+                    call mem_alloc(tmp_val_int, num_int)
+                    do imat = 1, num_alloc_dens
+                        call mat_init(tmp_dens(imat),        &
+                                      ls_integral_cfg%nbast, &
+                                      ls_integral_cfg%nbast)
+                    end do
+                    do imat = 1, num_int
+                        call mat_init(tmp_val_int(imat),     &
+                                      ls_integral_cfg%nbast, &
+                                      ls_integral_cfg%nbast)
+                    end do
+                    if (num_real_dens>0) then
+                        ! copies the real part of AO density matrices
+                        jmat = 0
+                        do imat = 1, num_dmat
+                            if (data_type(imat)==QREALMAT .or. &
+                                data_type(imat)==QCMPLXMAT) then
+                               ! converts QcMat to LSDALTON Matrix type
+                               call ls_qcmatrix_get_host_mat(dens_mat(imat), &
+                                                             QREALMAT,       &
+                                                             ptr_dens)
+                               jmat = jmat+1
+                               call mat_assign(tmp_dens(jmat), ptr_dens)
+                            end if
+                        end do                    
+                        ! gets the real part of two-electron integrals
 !FIXME: if II_get_Fock_mat() accepts type(Matrixp), we can avoid the use of
-!FIXME: tmp_var_dens and probably tmp_val_int''
-
+!FIXME: tmp_dens and probably tmp_val_int''
 !FIXME (MaR): Add contributions together instead of overwriting
-
-write(*,*) 'about to call hodi, order geo is', order_geo
-                call II_get_hodi_eri_contract1(ls_integral_cfg%lupri, ls_integral_cfg%luerr, &
-                ls_integral_cfg%ls_setting, tmp_val_int, tmp_var_dens, &
-                num_real_dens, 3, 4, ls_integral_cfg%nbast, ls_integral_cfg%nbast, ls_integral_cfg%nbast, &
-                ls_integral_cfg%nbast, num_int, order_geo, .false.)
-
-                write(*,*) 'returned from hodi'
-                
-                ! adds the real part of two-electron integrals
-                jmat = 0
-                do imat = 1, num_int
-                    if (data_type(imat)==QREALMAT .or. data_type(imat)==QCMPLXMAT) then
-                        ! converts QcMat to LSDALTON Matrix type
-                        call ls_qcmatrix_get_host_mat(val_int(imat), QREALMAT, ptr_val_int)
-                        jmat = jmat+1
-                        call mat_daxpy(1.0_realk, tmp_val_int(jmat), ptr_val_int)
+                        call II_get_hodi_eri_contract1(ls_integral_cfg%lupri,      &
+                                                       ls_integral_cfg%luerr,      &
+                                                       ls_integral_cfg%ls_setting, &
+                                                       tmp_val_int,                &
+                                                       tmp_dens,                   &
+                                                       num_real_dens,              &
+                                                       3,                          &
+                                                       4,                          &
+                                                       ls_integral_cfg%nbast,      &
+                                                       ls_integral_cfg%nbast,      &
+                                                       ls_integral_cfg%nbast,      &
+                                                       ls_integral_cfg%nbast,      &
+                                                       num_int,                    &
+                                                       oper_order_geo,             &
+                                                       .false.)
+                        ! adds the real part of two-electron integrals
+                        jmat = 0
+                        do imat = 1, num_int
+                            if (data_type(imat)==QREALMAT .or. &
+                                data_type(imat)==QCMPLXMAT) then
+                                ! converts QcMat to LSDALTON Matrix type
+                                call ls_qcmatrix_get_host_mat(val_int(imat), &
+                                                              QREALMAT,      &
+                                                              ptr_val_int)
+                                jmat = jmat+1
+                                call mat_daxpy(1.0_realk,         &
+                                               tmp_val_int(jmat), &
+                                               ptr_val_int)
+                            end if
+                        end do
+                        call II_get_hodi_eri_contract1(ls_integral_cfg%lupri,      &
+                                                       ls_integral_cfg%luerr,      &
+                                                       ls_integral_cfg%ls_setting, &
+                                                       tmp_val_int,                &
+                                                       tmp_dens,                   &
+                                                       num_real_dens,              &
+                                                       2,                          &
+                                                       4,                          &
+                                                       ls_integral_cfg%nbast,      &
+                                                       ls_integral_cfg%nbast,      &
+                                                       ls_integral_cfg%nbast,      &
+                                                       ls_integral_cfg%nbast,      &
+                                                       num_int,                    &
+                                                       oper_order_geo,             &
+                                                       .false.)
+                        ! adds the real part of two-electron integrals
+                        jmat = 0
+                        do imat = 1, num_int
+                            if (data_type(imat)==QREALMAT .or. &
+                                data_type(imat)==QCMPLXMAT) then
+                                ! converts QcMat to LSDALTON Matrix type
+                                call ls_qcmatrix_get_host_mat(val_int(imat), &
+                                                              QREALMAT,      &
+                                                              ptr_val_int)
+                                jmat = jmat+1
+                                ! II_get_hodi_eri_contract1() returns exchange integrals with opposite sign
+                                call mat_daxpy(-0.5_realk,        &
+                                               tmp_val_int(jmat), &
+                                               ptr_val_int)
+                            end if
+                        end do
                     end if
-                end do
-                
-                call II_get_hodi_eri_contract1(ls_integral_cfg%lupri, ls_integral_cfg%luerr, &
-                ls_integral_cfg%ls_setting, tmp_val_int, tmp_var_dens, &
-                num_real_dens, 2, 4, ls_integral_cfg%nbast, ls_integral_cfg%nbast, ls_integral_cfg%nbast, &
-                ls_integral_cfg%nbast, num_int, order_geo, .false.)
-                
-                                
-                ! adds the real part of two-electron integrals
-                jmat = 0
-                do imat = 1, num_int
-                    if (data_type(imat)==QREALMAT .or. data_type(imat)==QCMPLXMAT) then
-                        ! converts QcMat to LSDALTON Matrix type
-                        call ls_qcmatrix_get_host_mat(val_int(imat), QREALMAT, ptr_val_int)
-                        jmat = jmat+1
-                        ! II_get_hodi_eri_contract1() returns exchange integrals with opposite sign
-                        call mat_daxpy(-0.5_realk, tmp_val_int(jmat), ptr_val_int)
+                    if (num_imag_dens>0) then
+                        ! copies the imaginary part of AO density matrices
+                        jmat = 0
+                        do imat = 1, num_dmat
+                            if (data_type(imat)==QIMAGMAT .or. &
+                                data_type(imat)==QCMPLXMAT) then
+                                ! converts QcMat to LSDALTON Matrix type
+                                call ls_qcmatrix_get_host_mat(dens_mat(imat), &
+                                                              QIMAGMAT,       &
+                                                              ptr_dens)
+                                jmat = jmat+1
+                                call mat_assign(tmp_dens(jmat), ptr_dens)
+                            end if
+                        end do
+                        ! gets the imaginary part of two-electron integrals
+                        !FIXME (MaR): Add contributions together instead of overwriting
+                        call II_get_hodi_eri_contract1(ls_integral_cfg%lupri,      &
+                                                       ls_integral_cfg%luerr,      &
+                                                       ls_integral_cfg%ls_setting, &
+                                                       tmp_val_int,                &
+                                                       tmp_dens,                   &
+                                                       num_imag_dens,              &
+                                                       3,                          &
+                                                       4,                          &
+                                                       ls_integral_cfg%nbast,      &
+                                                       ls_integral_cfg%nbast,      &
+                                                       ls_integral_cfg%nbast,      &
+                                                       ls_integral_cfg%nbast,      &
+                                                       num_int,                    &
+                                                       oper_order_geo,             &
+                                                       .false.)
+                        ! adds the imaginary part of two-electron integrals
+                        jmat = 0
+                        do imat = 1, num_int
+                            if (data_type(imat)==QIMAGMAT .or. &
+                                data_type(imat)==QCMPLXMAT) then
+                                ! converts QcMat to LSDALTON Matrix type
+                                call ls_qcmatrix_get_host_mat(val_int(imat), &
+                                                              QIMAGMAT,      &
+                                                              ptr_val_int)
+                                jmat = jmat+1
+                                call mat_daxpy(1.0_realk,         &
+                                               tmp_val_int(jmat), &
+                                               ptr_val_int)
+                            end if
+                        end do
+                        call II_get_hodi_eri_contract1(ls_integral_cfg%lupri,      &
+                                                       ls_integral_cfg%luerr,      &
+                                                       ls_integral_cfg%ls_setting, &
+                                                       tmp_val_int,                &
+                                                       tmp_dens,                   &
+                                                       num_imag_dens,              &
+                                                       2,                          &
+                                                       4,                          &
+                                                       ls_integral_cfg%nbast,      &
+                                                       ls_integral_cfg%nbast,      &
+                                                       ls_integral_cfg%nbast,      &
+                                                       ls_integral_cfg%nbast,      &
+                                                       num_int,                    &
+                                                       oper_order_geo,             &
+                                                       .false.)
+                        ! adds the imaginary part of two-electron integrals
+                        jmat = 0
+                        do imat = 1, num_int
+                            if (data_type(imat)==QIMAGMAT .or. &
+                                data_type(imat)==QCMPLXMAT) then
+                                ! converts QcMat to LSDALTON Matrix type
+                                call ls_qcmatrix_get_host_mat(val_int(imat), &
+                                                              QIMAGMAT,      &
+                                                              ptr_val_int)
+                                jmat = jmat+1
+                                ! II_get_hodi_eri_contract1() returns exchange integrals with opposite sign
+                                call mat_daxpy(-0.5_realk,        &
+                                               tmp_val_int(jmat), &
+                                               ptr_val_int)
+                            end if
+                        end do
                     end if
-                end do
-            end if
-            if (num_imag_dens>0) then
-                ! copies the imaginary part of AO density matrices
-                jmat = 0
-                do imat = 1, num_var_dens
-                    if (data_type(imat)==QIMAGMAT .or. data_type(imat)==QCMPLXMAT) then
-                        ! converts QcMat to LSDALTON Matrix type
-                        call ls_qcmatrix_get_host_mat(var_ao_dens(imat), &
-                                                    QIMAGMAT,          &
-                                                    ptr_var_dens)
-                        jmat = jmat+1
-                        call mat_assign(tmp_var_dens(jmat), ptr_var_dens)
-                    end if
-                end do
-                ! gets the imaginary part of two-electron integrals
-
-                !FIXME (MaR): Add contributions together instead of overwriting
-                
-                call II_get_hodi_eri_contract1(ls_integral_cfg%lupri, ls_integral_cfg%luerr, &
-                ls_integral_cfg%ls_setting, tmp_val_int, tmp_var_dens, &
-                num_imag_dens, 3, 4, ls_integral_cfg%nbast, ls_integral_cfg%nbast, ls_integral_cfg%nbast, &
-                ls_integral_cfg%nbast, num_int, order_geo, .false.)
-
-                 ! adds the imaginary part of two-electron integrals
-                jmat = 0
-                do imat = 1, num_int
-                    if (data_type(imat)==QIMAGMAT .or. data_type(imat)==QCMPLXMAT) then
-                        ! converts QcMat to LSDALTON Matrix type
-                        call ls_qcmatrix_get_host_mat(val_int(imat), QIMAGMAT, ptr_val_int)
-                        jmat = jmat+1
-                        call mat_daxpy(1.0_realk, tmp_val_int(jmat), ptr_val_int)
-                    end if
-                end do
-                
-                
-                call II_get_hodi_eri_contract1(ls_integral_cfg%lupri, ls_integral_cfg%luerr, &
-                ls_integral_cfg%ls_setting, tmp_val_int, tmp_var_dens, &
-                num_imag_dens, 2, 4, ls_integral_cfg%nbast, ls_integral_cfg%nbast, ls_integral_cfg%nbast, &
-                ls_integral_cfg%nbast, num_int, order_geo, .false.)
-                
-                ! adds the imaginary part of two-electron integrals
-                jmat = 0
-                do imat = 1, num_int
-                    if (data_type(imat)==QIMAGMAT .or. data_type(imat)==QCMPLXMAT) then
-                        ! converts QcMat to LSDALTON Matrix type
-                        call ls_qcmatrix_get_host_mat(val_int(imat), QIMAGMAT, ptr_val_int)
-                        jmat = jmat+1
-                        ! II_get_hodi_eri_contract1() returns exchange integrals with opposite sign
-                        call mat_daxpy(-0.5_realk, tmp_val_int(jmat), ptr_val_int)
-                    end if
-                end do
-            end if
-            ! cleans up
-            do imat = 1, num_alloc_dens
-                call mat_free(tmp_var_dens(imat))
-            end do
-            do imat = 1, num_int
-                call mat_free(tmp_val_int(imat))
-            end do
-            call mem_dealloc(tmp_var_dens)
-            call mem_dealloc(tmp_val_int)
-            deallocate(data_type)
-            nullify(data_type)
-                     
-                     
-                     ! MaR: End new geo. deriv. handling            
-               else
-                  
-                  call lsquit('ls_openrsp_two_oper_mat>> perturbations not implemented', &
-                              ls_integral_cfg%lupri)
-                  ! gets the orders of geometric and magnetic derivatives
-                  order_geo = 0
-                  order_mag = 0
-                  do imat = 1, num_pert
-                     select case (pert_labels(imat))
-                     case (OPENRSP_GEO_PERT)
-                         order_geo = order_geo+pert_orders(imat)
-                     case (OPENRSP_MAG_PERT)
-                         order_mag = order_mag+pert_orders(imat)
-                     case default
-                         write(ls_integral_cfg%lupri,100) imat, pert_labels(imat)
-                         call lsquit('ls_openrsp_two_oper_mat>> unknown perturbations', &
-                                    ls_integral_cfg%lupri)
-                     end select
-                  end do
-               end if
+                    ! cleans up
+                    do imat = 1, num_alloc_dens
+                        call mat_free(tmp_dens(imat))
+                    end do
+                    do imat = 1, num_int
+                        call mat_free(tmp_val_int(imat))
+                    end do
+                    call mem_dealloc(tmp_dens)
+                    call mem_dealloc(tmp_val_int)
+                    deallocate(data_type)
+                    nullify(data_type)
+                    ! MaR: End new geo. deriv. handling            
+                else
+                    call lsquit('ls_openrsp_two_oper_mat>> perturbations not implemented', &
+                                ls_integral_cfg%lupri)
+                end if
             end if
         end select
         return
 100     format("ls_openrsp_two_oper_mat>> ",8I8)
-
     end subroutine ls_openrsp_two_oper_mat
 
-    ! callback subroutine of expectation values of (derivatives of) two-electron integrals
-    ! FIXME: MaR: Shouldn't there be only one of num_var_dens and num_contr_dens (it's number
-    ! of tuples of two density matrices to contract with, right?)
-    subroutine ls_openrsp_two_oper_exp(num_pert,       &
-                                       pert_labels,    &
-                                       pert_orders,    &
-                                       num_var_dens,   &
-                                       var_ao_dens,    &
-                                       num_contr_dens, &
-                                       contr_ao_dens,  &
-                                       len_ctx,        &
-                                       user_ctx,       &
-                                       num_exp,        &
+    ! callback subroutine of expectation values of (derivatives of) two-electron operators
+    subroutine ls_openrsp_two_oper_exp(oper_num_pert,    &
+                                       oper_pert_labels, &
+                                       oper_pert_orders, &
+                                       dmat_len_tuple,   &
+                                       num_LHS_dmat,     &
+                                       LHS_dens_mat,     &
+                                       num_RHS_dmat,     &
+                                       RHS_dens_mat,     &
+                                       len_ctx,          &
+                                       user_ctx,         &
+                                       num_exp,          &
                                        val_exp)
         use memory_handling, only: mem_alloc, &
                                    mem_dealloc
         use matrix_operations, only: mat_init,   &
                                      mat_assign, &
                                      mat_free
-                                     
-        integer(kind=INTK), intent(in) :: num_pert
-        integer(kind=INTK), intent(in) :: pert_labels(num_pert)
-        integer(kind=INTK), intent(in) :: pert_orders(num_pert)
-        integer(kind=INTK), intent(in) :: num_var_dens
-        type(QcMat), intent(in) :: var_ao_dens(num_var_dens)
-        integer(kind=INTK), intent(in) :: num_contr_dens
-        type(QcMat), intent(in) :: contr_ao_dens(num_contr_dens)
+        integer(kind=INTK), intent(in) :: oper_num_pert
+        integer(kind=INTK), intent(in) :: oper_pert_labels(oper_num_pert)
+        integer(kind=INTK), intent(in) :: oper_pert_orders(oper_num_pert)
+        integer(kind=INTK), intent(in) :: dmat_len_tuple
+        integer(kind=INTK), intent(in) :: num_LHS_dmat(dmat_len_tuple)
+        type(QcMat), intent(in) :: LHS_dens_mat(sum(num_LHS_dmat))
+        integer(kind=INTK), intent(in) :: num_RHS_dmat(dmat_len_tuple)
+        type(QcMat), intent(in) :: RHS_dens_mat(sum(num_RHS_dmat))
         integer(kind=INTK), intent(in) :: len_ctx
         character(len=1), intent(in) :: user_ctx(len_ctx)
         integer(kind=INTK), intent(in) :: num_exp
@@ -1849,295 +1737,225 @@ write(*,*) 'about to call hodi, order geo is', order_geo
         ! temporary matrices
         type(QcMat), pointer :: val_int(:)
         ! order of geometric derivatives
-        integer(kind=INTK) order_geo
+        integer(kind=INTK) oper_order_geo
         ! order of magnetic derivatives with LAOs
-        integer(kind=INTK) order_mag
+        integer(kind=INTK) oper_order_mag
         ! offset of expectation values
         integer(kind=INTK) offset_exp
         ! incremental recorders
         integer(kind=INTK) imat, idens
         ! error information
         integer(kind=4) ierr
-        integer i, order_el, order_elgr, order_mag0, j, k, n, num_exp_call
+        integer(kind=INTK) i, oper_order_el, oper_order_elgr, oper_order_mag0, j, k, n, num_exp_call
         ! gets configuration of integrals
         
         ! matrix pointer to the AO density matrices
-        type(Matrix), pointer :: ptr_var_dens, ptr_contr_dens
+        type(Matrix), pointer :: ptr_LHS_dens, ptr_RHS_dens
         ! temporary matrices for the AO density matrices
-        type(Matrix), pointer :: tmp_var_dens(:), tmp_contr_dens(:)
-        
-!FIXME: this will be taken care by OpenRSP library
-        val_exp = 0.0
+        type(Matrix), pointer :: tmp_LHS_dens(:), tmp_RHS_dens(:)
         
         ls_integral_cfg = transfer(user_ctx, ls_integral_cfg)
-        select case (num_pert)
+        select case (oper_num_pert)
         ! unperturbed two-electron integrals
         case (0)
-            allocate(val_int(num_var_dens))
-            do imat = 1, num_var_dens
+            allocate(val_int(sum(num_LHS_dmat)))
+            do imat = 1, sum(num_LHS_dmat)
                 ierr = QcMatCreate_f(A=val_int(imat))
                 if (ierr/=QSUCCESS) then
-                    write(ls_integral_cfg%lupri,100) imat, num_var_dens
+                    write(ls_integral_cfg%lupri,100) imat, sum(num_LHS_dmat)
                     call lsquit('ls_openrsp_two_oper_exp>> call QcMatCreate_f()', &
                                 ls_integral_cfg%lupri)
                 end if
             end do
-            call ls_openrsp_two_oper_mat(num_pert,     &
-                                         pert_labels,  &
-                                         pert_orders,  &
-                                         num_var_dens, &
-                                         var_ao_dens,  &
-                                         len_ctx,      &
-                                         user_ctx,     &
-                                         num_var_dens, &
+!FIXME: call LSDALTON routine to calculate expectation values
+            call ls_qcmatrix_zero_mat(val_int,               &
+                                      ls_integral_cfg%nbast, &
+                                      ls_integral_cfg%nbast)
+            call ls_openrsp_two_oper_mat(oper_num_pert,     &
+                                         oper_pert_labels,  &
+                                         oper_pert_orders,  &
+                                         sum(num_LHS_dmat), &
+                                         LHS_dens_mat,      &
+                                         len_ctx,           &
+                                         user_ctx,          &
+                                         sum(num_LHS_dmat), &
                                          val_int)
             allocate(tmp_exp(2))
             offset_exp = 0
-            do imat = 1, num_var_dens
-                do idens = 1, num_contr_dens
-!FIXME: add values or assign new values?
+            do imat = 1, sum(num_LHS_dmat)
+                do idens = 1, sum(num_RHS_dmat)
                     ierr = QcMatGetMatProdTrace_f(A=val_int(imat),           &
-                                                  B=contr_ao_dens(idens),    &
+                                                  B=RHS_dens_mat(idens),     &
                                                   op_B=MAT_NO_OPERATION,     &
                                                   num_blocks=NUM_COMPONENTS, &
                                                   trace=tmp_exp)
                     val_exp(offset_exp+2*idens-1:offset_exp+2*idens) = &
-                    val_exp(offset_exp+2*idens-1:offset_exp+2*idens) + &
-                    tmp_exp
+                        val_exp(offset_exp+2*idens-1:offset_exp+2*idens)+tmp_exp
                     if (ierr/=QSUCCESS) then
-                        write(ls_integral_cfg%lupri,100) idens,          &
-                                                         num_contr_dens, &
-                                                         imat,           &
-                                                         num_var_dens
+                        write(ls_integral_cfg%lupri,100) idens,             &
+                                                         sum(num_RHS_dmat), &
+                                                         imat,              &
+                                                         sum(num_LHS_dmat)
                         call lsquit('ls_openrsp_two_oper_exp>> call QcMatGetMatProdTrace_f()', &
                                     ls_integral_cfg%lupri)
                     end if
                 end do
                 ierr = QcMatDestroy_f(A=val_int(imat))
                 if (ierr/=QSUCCESS) then
-                    write(ls_integral_cfg%lupri,100) imat, num_var_dens
+                    write(ls_integral_cfg%lupri,100) imat, sum(num_LHS_dmat)
                     call lsquit('ls_openrsp_two_oper_exp>> call QcMatDestroy_f()', &
                                 ls_integral_cfg%lupri)
                 end if
-                offset_exp = offset_exp+2*num_contr_dens
+                offset_exp = offset_exp+2*sum(num_RHS_dmat)
             end do
             deallocate(tmp_exp)
         case default
-        
-         ! gets the orders of geometric derivatives, electric dipole perturbations
+            ! gets the orders of geometric derivatives, electric dipole perturbations
             ! electric dipole gradient perturbations, magnetic derivatives without LAOs
             ! and magnetic derivatives with LAOs
-            order_geo = 0
-            order_el = 0
-            order_elgr = 0
-            order_mag0 = 0
-            order_mag = 0
-            do imat = 1, num_pert
-                select case (pert_labels(imat))
-                case (OPENRSP_GEO_PERT)
-                    order_geo = order_geo+pert_orders(imat)
-                case (OPENRSP_EL_PERT)
-                    order_el = order_el+pert_orders(imat)
-                case (OPENRSP_ELGR_PERT)
-                    order_elgr = order_elgr+pert_orders(imat)
-                case (OPENRSP_MAG0_PERT)
-                    order_mag0 = order_mag0+pert_orders(imat)
-                case (OPENRSP_MAG_PERT)
-                    order_mag = order_mag+pert_orders(imat)
-                case default
-                    write(ls_integral_cfg%lupri,100) imat, pert_labels(imat)
-                    call lsquit('ls_openrsp_two_oper_exp>> unknown perturbations', &
-                                ls_integral_cfg%lupri)
-                end select
-            end do
-        
-            ! zero integrals
-            if (any(pert_labels==OPENRSP_EL_PERT) .or.   &
-                any(pert_labels==OPENRSP_ELGR_PERT) .or. &
-                any(pert_labels==OPENRSP_MAG0_PERT)) then
-!FIXME: return zero values or do nothing?
-                !val_exp = 0.0
-            else
-! MaR: Begin new geo. deriv. handling
-               if (any(pert_labels==OPENRSP_GEO_PERT)) then
-               
-               
-               ! Set up the call
-               
-   
-            
-
-                         call mem_alloc(tmp_var_dens, num_var_dens)
-            call mem_alloc(tmp_contr_dens, num_var_dens)
-            do imat = 1, num_var_dens
-                call mat_init(tmp_var_dens(imat),    &
-                              ls_integral_cfg%nbast, &
-                              ls_integral_cfg%nbast)
-                call mat_init(tmp_contr_dens(imat),     &
-                              ls_integral_cfg%nbast, &
-                              ls_integral_cfg%nbast)
-            end do
-             
-             
-             ! MaR: See fixme at start of routine concerning num_var_dens and num_contr_dens: Using only num_var dens
-             
-                     do imat = 1, num_var_dens
-                           call ls_qcmatrix_get_host_mat(var_ao_dens(imat), &
-                                                         QREALMAT,          &
-                                                         ptr_var_dens)
-                           call mat_assign(tmp_var_dens(imat), ptr_var_dens)
-
-                     end do                    
-                                          
-                     do imat = 1, num_var_dens
-                           call ls_qcmatrix_get_host_mat(contr_ao_dens(imat), &
-                                                         QREALMAT,          &
-                                                         ptr_contr_dens)
-                           call mat_assign(tmp_contr_dens(imat), ptr_contr_dens)
-
-                     end do                    
-                     
-
+            call ls_openrsp_get_pert_orders(oper_num_pert,    &
+                                            oper_pert_labels, &
+                                            oper_pert_orders, &
+                                            oper_order_geo,   &
+                                            oper_order_el,    &
+                                            oper_order_elgr,  &
+                                            oper_order_mag0,  &
+                                            oper_order_mag,   &
+                                            ls_integral_cfg%lupri)
+            if (oper_order_el==0 .and. oper_order_elgr==0 .and. oper_order_mag0==0) then
+                ! MaR: Begin new geo. deriv. handling
+                if (oper_order_geo/=0 .and. oper_order_mag==0) then
+                    ! Set up the call
+                    call mem_alloc(tmp_LHS_dens, sum(num_LHS_dmat))
+                    call mem_alloc(tmp_RHS_dens, sum(num_RHS_dmat))
+                    do imat = 1, sum(num_LHS_dmat)
+                        call mat_init(tmp_LHS_dens(imat),    &
+                                      ls_integral_cfg%nbast, &
+                                      ls_integral_cfg%nbast)
+                    end do
+                    do imat = 1, sum(num_RHS_dmat)
+                        call mat_init(tmp_RHS_dens(imat),    &
+                                      ls_integral_cfg%nbast, &
+                                      ls_integral_cfg%nbast)
+                    end do
+                    ! MaR: See fixme at start of routine concerning num_LHS_dmat and num_RHS_dmat: Using only num_var dens
+                    do imat = 1, sum(num_LHS_dmat)
+                          call ls_qcmatrix_get_host_mat(LHS_dens_mat(imat), &
+                                                        QREALMAT,           &
+                                                        ptr_LHS_dens)
+                          call mat_assign(tmp_LHS_dens(imat), ptr_LHS_dens)
+                    end do                    
+                    do imat = 1, sum(num_RHS_dmat)
+                          call ls_qcmatrix_get_host_mat(RHS_dens_mat(imat), &
+                                                        QREALMAT,           &
+                                                        ptr_RHS_dens)
+                          call mat_assign(tmp_RHS_dens(imat), ptr_RHS_dens)
+                    end do                    
 !FIXME: if II_get_Fock_mat() accepts type(Matrixp), we can avoid the use of
-!FIXME: tmp_var_dens and tmp_contr_dens''
-
-
-write(*,*) 'Detected a GEO call of order', order_geo
-write(*,*) 'This was from a pert labels array', pert_labels
-
-if (order_geo == 2) then
-                    
-                    allocate(tmp_exp(num_exp * 2))
-                    num_exp_call = num_exp * 2
-                            
-              else
-              
-                  allocate(tmp_exp(num_exp))
-                  num_exp_call = num_exp
-                  
-              end if
-                         
-                 tmp_exp = 0.0_realk
-
-
-!                write(*,*) 'Initial val_exp', val_exp
-! 
-!                write(*,*) 'Before Coulomb call', tmp_exp
-           
-               ! Make the call
-               call II_get_hodi_eri_contract2(ls_integral_cfg%lupri, ls_integral_cfg%luerr, &
-                ls_integral_cfg%ls_setting, tmp_exp, tmp_var_dens, tmp_contr_dens, num_var_dens, &
-               1, 2, 3, 4 , ls_integral_cfg%nbast,ls_integral_cfg%nbast, ls_integral_cfg%nbast, &
-               ls_integral_cfg%nbast, num_exp_call, order_geo, .false.)
-
-!                               write(*,*) 'After Coulomb call', tmp_exp
-               
-              n  =  int (-0.5 + sqrt(0.25  + 4.0 * 0.5 * float(num_exp)) + 0.0000001)
-               
-              if (order_geo == 2) then
-                    
-                    
-                  k = 1
-                  
-                  do i = 1, n
-                  
-                     do j = i, n
-                        val_exp(2 * (k)  - 1) = val_exp(2 * (k)  - 1) &
-                                              + tmp_exp((n) * (i - 1) + j )
-                  
-                        k = k + 1
-                  
-                     end do
-                                    
-                  end do
-                            
-              else
-              
-                  do k = 1, num_exp
-                     val_exp(2 * (k)  - 1) = val_exp(2 * (k)  - 1) &
-                                           + tmp_exp(k) 
-                     
-                  end do
-                 
-              end if
-               
-                         
-               tmp_exp = 0.0_realk
-               call II_get_hodi_eri_contract2(ls_integral_cfg%lupri, ls_integral_cfg%luerr, &
-                ls_integral_cfg%ls_setting, tmp_exp, tmp_var_dens, tmp_contr_dens, num_var_dens, &
-               1, 3, 2, 4, ls_integral_cfg%nbast, ls_integral_cfg%nbast, ls_integral_cfg%nbast, &
-               ls_integral_cfg%nbast, num_exp_call, order_geo, .false.)
-             
-!                             write(*,*) 'After exchange call', tmp_exp
-!              
-             
-               
-              if (order_geo == 2) then
-                    
-                    
-                  k = 1
-                  
-                  do i = 1, n
-                  
-                     do j = i, n
-                        ! II_get_hodi_eri_contract1() returns exchange integrals with opposite sign
-                        val_exp(2 * (k)  - 1) = val_exp(2 * (k)  - 1) &
-                                              - 0.5_realk*tmp_exp((n) * (i - 1) + j )
-                  
-                        k = k + 1
-                  
-                     end do
-                                    
-                  end do
-                            
-              else
-              
-                  do k = 1, num_exp
-                     ! II_get_hodi_eri_contract1() returns exchange integrals with opposite sign
-                     val_exp(2 * (k)  - 1) = val_exp(2 * (k)  - 1) &
-                                           - 0.5_realk*tmp_exp(k) 
-                     
-                  end do
-                 
-              end if
-!                               write(*,*) 'Final val_exp', val_exp
-            
-                         ! cleans up
-            do imat = 1, num_var_dens
-                call mat_free(tmp_var_dens(imat))
-                call mat_free(tmp_contr_dens(imat))
-            end do
-            call mem_dealloc(tmp_var_dens)
-            call mem_dealloc(tmp_contr_dens)
-            deallocate(tmp_exp)
-             
-                  
- ! MaR: End new geo. deriv. handling            
-               else
- 
-                  call lsquit('ls_openrsp_two_oper_exp>> perturbations not implemented', &
-                              ls_integral_cfg%lupri)
-                  ! gets the orders of geometric and magnetic derivatives
-                  order_geo = 0
-                  order_mag = 0
-                  do imat = 1, num_pert
-                     select case (pert_labels(imat))
-                     case (OPENRSP_GEO_PERT)
-                        order_geo = order_geo+pert_orders(imat)
-                     case (OPENRSP_MAG_PERT)
-                        order_mag = order_mag+pert_orders(imat)
-                     case default
-                        write(ls_integral_cfg%lupri,100) imat, pert_labels(imat)
-                        call lsquit('ls_openrsp_two_oper_exp>> unknown perturbations', &
+!FIXME: tmp_LHS_dens and tmp_RHS_dens''
+                    if (oper_order_geo == 2) then
+                        allocate(tmp_exp(num_exp*2))
+                        num_exp_call = num_exp*2
+                    else
+                        allocate(tmp_exp(num_exp))
+                        num_exp_call = num_exp
+                    end if
+                    tmp_exp = 0.0_realk
+                    ! Make the call
+                    if (sum(num_LHS_dmat)/=sum(num_RHS_dmat)) then
+                        call lsquit('ls_openrsp_two_oper_exp>> diff. LHS and RHS dens.', &
                                     ls_integral_cfg%lupri)
-                     end select
-                  end do
-               end if
+                    end if
+                    call II_get_hodi_eri_contract2(ls_integral_cfg%lupri,      &
+                                                   ls_integral_cfg%luerr,      &
+                                                   ls_integral_cfg%ls_setting, &
+                                                   tmp_exp,                    &
+                                                   tmp_LHS_dens,               &
+                                                   tmp_RHS_dens,               &
+!FIXME: density matrix with different size!
+                                                   sum(num_LHS_dmat),          &
+                                                   1,                          &
+                                                   2,                          &
+                                                   3,                          &
+                                                   4 ,                         &
+                                                   ls_integral_cfg%nbast,      &
+                                                   ls_integral_cfg%nbast,      &
+                                                   ls_integral_cfg%nbast,      &
+                                                   ls_integral_cfg%nbast,      &
+                                                   num_exp_call,               &
+                                                   oper_order_geo,             &
+                                                   .false.)
+                    n = int(-0.5+sqrt(0.25+2.0*float(num_exp))+0.0000001)
+                    if (oper_order_geo==2) then
+                        k = 1
+                        do i = 1, n
+                            do j = i, n
+                                val_exp(2*k-1) = val_exp(2*k-1) &
+                                               + tmp_exp(n*(i-1)+j)
+                                k = k+1
+                            end do
+                        end do
+                    else
+                        do k = 1, num_exp
+                            val_exp(2*k-1) = val_exp(2*k-1) &
+                                           + tmp_exp(k) 
+                        end do
+                    end if
+                    tmp_exp = 0.0_realk
+                    call II_get_hodi_eri_contract2(ls_integral_cfg%lupri,      &
+                                                   ls_integral_cfg%luerr,      &
+                                                   ls_integral_cfg%ls_setting, &
+                                                   tmp_exp,                    &
+                                                   tmp_LHS_dens,               &
+                                                   tmp_RHS_dens,               &
+                                                   sum(num_LHS_dmat),          &
+                                                   1,                          &
+                                                   3,                          &
+                                                   2,                          &
+                                                   4,                          &
+                                                   ls_integral_cfg%nbast,      &
+                                                   ls_integral_cfg%nbast,      &
+                                                   ls_integral_cfg%nbast,      &
+                                                   ls_integral_cfg%nbast,      &
+                                                   num_exp_call,               &
+                                                   oper_order_geo,             &
+                                                   .false.)
+                    if (oper_order_geo==2) then
+                        k = 1
+                        do i = 1, n
+                            do j = i, n
+                                ! II_get_hodi_eri_contract1() returns exchange integrals with opposite sign
+                                val_exp(2*k-1) = val_exp(2*k-1) &
+                                               - 0.5_realk*tmp_exp(n*(i-1)+j)
+                                k = k+1
+                            end do
+                        end do
+                    else
+                        do k = 1, num_exp
+                            ! II_get_hodi_eri_contract1() returns exchange integrals with opposite sign
+                            val_exp(2*k-1) = val_exp(2*k-1) &
+                                           - 0.5_realk*tmp_exp(k) 
+                        end do
+                    end if
+                    ! cleans up
+                    do imat = 1, sum(num_LHS_dmat)
+                        call mat_free(tmp_LHS_dens(imat))
+                    end do
+                    do imat = 1, sum(num_RHS_dmat)
+                        call mat_free(tmp_RHS_dens(imat))
+                    end do
+                    call mem_dealloc(tmp_LHS_dens)
+                    call mem_dealloc(tmp_RHS_dens)
+                    deallocate(tmp_exp)
+ ! MaR: End new geo. deriv. handling
+                else
+                    call lsquit('ls_openrsp_two_oper_exp>> perturbations not implemented', &
+                                ls_integral_cfg%lupri)
+                end if
             end if
         end select
         return
 100     format("ls_openrsp_two_oper_exp>> ",8I8)
-
     end subroutine ls_openrsp_two_oper_exp
 
 end module ls_openrsp_callback

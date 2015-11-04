@@ -88,8 +88,6 @@ subroutine config_set_default_config(config)
 implicit none
    !> Contains info, settings and data for entire calculation
    type(ConfigItem), intent(inout) :: config
-   ! By default, set developer logical in lsparameters to false
-   developer = .false.
 
   nullify(config%solver)
   allocate(config%solver)
@@ -247,10 +245,6 @@ end subroutine config_free
 !> \date March 2010
 SUBROUTINE read_dalton_input(LUPRI,config)
 ! READ THE INPUT FOR THE INTEGRAL 
-#if defined(ENABLE_LS_QCMATRIX)
-use ls_qcmatrix_wrapper, only: ls_qcmatrix_init, &
-                               ls_qcmatrix_input
-#endif
 #if defined(ENABLE_LS_OPENRSP)
 use ls_openrsp_wrapper, only: ls_openrsp_init, &
                               ls_openrsp_input
@@ -835,18 +829,6 @@ DO
 
    ENDIF
 
-#if defined(ENABLE_LS_QCMATRIX)
-   ! QcMatrix library
-   if (WORD=='**QCMATRIX') then
-       config%do_qcmatrix = .true.
-       ! initializes the QcMatrix interface
-       call ls_qcmatrix_init(config%ls_qcmat_cfg)
-       ! processes input
-       READWORD = .true.
-       call ls_qcmatrix_input(config%ls_qcmat_cfg, LUCMD, LUPRI, READWORD, WORD)
-   end if
-#endif
-
 #if defined(ENABLE_LS_OPENRSP)
    ! OpenRSP library
    if (WORD=='**OPENRSP') then
@@ -1372,6 +1354,11 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
            READ(LUCMD,*) MAX_SIZE_ONE_SIDED
            call ls_mpibcast(SET_MAX_SIZE_ONE_SIDED,infpar%master,MPI_COMM_LSDALTON)
            call ls_mpibcast(MAX_SIZE_ONE_SIDED,infpar%master,MPI_COMM_LSDALTON)
+#endif
+#if defined(ENABLE_LS_QCMATRIX)
+        ! tests the QcMatrix library
+        CASE('.TESTQCMATRIX')
+           config%test_qcmatrix = .true.
 #endif
         CASE('.DEVELOPER')
            developer = .true.

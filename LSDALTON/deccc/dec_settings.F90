@@ -217,7 +217,12 @@ contains
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
           DECinfo%NO_MO_CCSD  = .true.
-          doRIMP2 = .TRUE.
+          doRIMP2 = .TRUE. !we need an Aux basis 
+!       case('.LAOMP2') 
+          !Keyword to calculate the Laplace Transfomed AO based MP2 energy
+!          call find_model_number_from_input(word, DECinfo%ccModel)
+!          DECinfo%use_singles = .false.  
+!          DECinfo%NO_MO_CCSD  = .true.
        case('.LSTHCRIMP2') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
@@ -1033,6 +1038,10 @@ contains
           Decinfo%distribute_fullmolecule = .false.
        endif
 
+    ENDIF
+
+    IF(.NOT.DECinfo%full_molecular_cc.AND.DECinfo%ccModel .EQ. MODEL_LAOMP2)THEN
+       call lsquit('The Laplace transform AO based MP2 method is only implemented for **CC', DECinfo%output)
     ENDIF
 
     FirstOrderModel: if(DECinfo%ccModel /= MODEL_MP2.and.DECinfo%ccModel /= MODEL_CCSD.and.DECinfo%ccModel /= MODEL_RIMP2) then

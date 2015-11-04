@@ -40,6 +40,7 @@ module full
   use fullmp2 
   use full_mp3_module
   use full_f12contractions
+  use fulllaomp2, only: full_canonical_laomp2
 
   public  :: full_driver,full_cc_dispatch,full_canonical_mp2_f12,&
        & full_get_ccsd_f12_energy,full_get_ccsd_singles_and_doubles
@@ -92,7 +93,7 @@ contains
           if(DECinfo%ccModel==MODEL_MP2) then
              !This is not a production code - it is too slow.
              call full_canonical_mp2_f12(MyMolecule,MyLsitem,D,Ecorr)
-             elseif(DECinfo%ccModel==MODEL_RIMP2) then
+          elseif(DECinfo%ccModel==MODEL_RIMP2) then
              if(DECinfo%F12CCSD) then
                 print *,"F12CCSD"
                 call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)
@@ -116,7 +117,7 @@ contains
 
                 call tensor_free(Taibj)
                 call tensor_free(Tai)
-
+                
              else
 
                 call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)       
@@ -145,6 +146,8 @@ contains
        elseif(DECinfo%ccModel==MODEL_RIMP2)then
           !       call lsquit('RIMP2 currently not implemented for **CC ',-1)
           call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr)       
+       elseif(DECinfo%ccModel==MODEL_LAOMP2)then
+          call full_canonical_laomp2(MyMolecule,MyLsitem,Ecorr)       
        elseif(DECinfo%ccModel==MODEL_LSTHCRIMP2)then
           call lsquit('full_canonical_ls_thc_rimp2 not implemented',-1)
        elseif(DECinfo%ccmodel==MODEL_MP3) then

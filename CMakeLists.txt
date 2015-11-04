@@ -48,7 +48,7 @@ option(ENABLE_MPI            "Enable MPI parallelization"                       
 option(ENABLE_OMP            "Enable OpenMP parallelization"                    OFF)
 option(ENABLE_RELEASE        "Test release mode which undefines MOD_UNRELEASED" OFF)
 option(ENABLE_STATIC_LINKING "Enable static libraries linking"                  OFF)
-option(ENABLE_GEN1INT        "Enable Gen1Int library"                           ON)
+option(ENABLE_GEN1INT        "Enable Gen1Int library"                           OFF)
 option(ENABLE_PELIB          "Enable Polarizable Embedding (PE) library"        ON)
 option(ENABLE_PCMSOLVER      "Enable PCMSolver library"                         ON)
 option(ALWAYS_RESET_EXTERNAL "Always remove builds stamps of external projects" ON)
@@ -75,9 +75,14 @@ option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             
 option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
 
 # Gen1Int interface, OpenRSP needs QcMatrix library
-#if(ENABLE_GEN1INT OR ENABLE_OPENRSP)
-#    set(ENABLE_QCMATRIX ON)
-#endif()
+if(ENABLE_OPENRSP)
+    set(ENABLE_QCMATRIX ON)
+endif()
+
+# Disable PCMSolver library for PGI
+if(CMAKE_CXX_COMPILER_ID MATCHES PGI)
+    set(ENABLE_PCMSOLVER OFF)
+endif()
 
 set(EXTERNAL_LIBS)
 

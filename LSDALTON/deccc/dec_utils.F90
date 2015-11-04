@@ -4288,8 +4288,6 @@ end function max_batch_dimension
     SOS = .false.
     if(present(doSOS)) SOS = doSOS
 
-    ! MODIFY FOR NEW MODEL
-
     ! Print summary
     write(lupri,*)
     write(lupri,*)
@@ -4321,6 +4319,8 @@ end function max_batch_dimension
        call print_energy('F12 singles',EF12sing,lupri)
     end if
 
+    ! MODIFY FOR NEW MODEL
+
     ! Print total energy with model label
     ! ***********************************
     select case(DECinfo%ccmodel)
@@ -4340,6 +4340,9 @@ end function max_batch_dimension
 
     case(MODEL_LSTHCRIMP2)
        call print_energy('Total LS-THC-RIMP2 energy', Ehf+Ectmp,lupri)
+
+    case(MODEL_LAOMP2)
+       call print_energy('Total LAOMP2 energy', Ehf+Ectmp,lupri)
 
     case(MODEL_MP3)
        call print_energy('Total MP3 energy', Ehf+Ectmp,lupri)
@@ -4869,6 +4872,9 @@ end function max_batch_dimension
                &'LS-THC-RI-MP2 Lagrangian ',CorrEnergyString(1:iCorrLen),' : ', energies(FRAGMODEL_LAGLSTHCRIMP2)
        end if
        write(DECinfo%output,*)
+    case(MODEL_LAOMP2)
+       print*,'Laplace Transformed AO MP2 only implemented for *CC '
+       call lsquit('Laplace Transformed AO MP2 only implemented for *CC ',-1)
     case default
        ! MODIFY FOR NEW MODEL
        ! If you implement new model, please print the fragment energies here,
@@ -5500,7 +5506,9 @@ end function max_batch_dimension
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_OCCRIMP2)
     case(MODEL_LSTHCRIMP2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_OCCLSTHCRIMP2)
-
+    case(MODEL_LAOMP2)
+       print*,'Laplace Transformed AO MP2 only implemented for *CC '
+       call lsquit('Laplace Transformed AO MP2 only implemented for *CC ',-1)
     case default
        print *, 'Model is: ', ccmodel
        call lsquit('get_occfragenergies: Model needs implementation!',-1)
@@ -5553,6 +5561,9 @@ end function max_batch_dimension
     case(MODEL_LSTHCRIMP2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_VIRTLSTHCRIMP2)
 
+    case(MODEL_LAOMP2)
+       print*,'Laplace Transformed AO MP2 only implemented for *CC '
+       call lsquit('Laplace Transformed AO MP2 only implemented for *CC ',-1)
     case default
        print *, 'Model is: ', ccmodel
        call lsquit('get_virtfragenergies: Model needs implementation!',-1)
@@ -5618,6 +5629,10 @@ end function max_batch_dimension
        ! Energy error = difference between occ and virt energies
        dE_est1 = max(energies(FRAGMODEL_LAGLSTHCRIMP2),energies(FRAGMODEL_OCCLSTHCRIMP2),energies(FRAGMODEL_VIRTLSTHCRIMP2)) &
             & - min(energies(FRAGMODEL_LAGLSTHCRIMP2),energies(FRAGMODEL_OCCLSTHCRIMP2),energies(FRAGMODEL_VIRTLSTHCRIMP2))
+
+    case(MODEL_LAOMP2)
+       print*,'Laplace Transformed AO MP2 only implemented for *CC '
+       call lsquit('Laplace Transformed AO MP2 only implemented for *CC ',-1)
 
     case default
        print *, 'Model is: ', DECinfo%ccmodel

@@ -43,7 +43,7 @@ then
    testext=""
 else
    testext="-$tmpd"
-   tmpd=::
+   tmpd=""
 fi
 #
 sname=$(basename "$0")
@@ -52,16 +52,32 @@ aname=$(pwd)
 #
 if [[ -z ${pname/"$sname"/} ]]
 then
-   p="$aname"/$host/$buil$testext
+   cdashdir="$aname"
 else
-   p=${pname/"$sname"/}$host/$buil$testext
+   cdashdir=${pname/\/"$sname"/}
 fi
+p=$cdashdir/$host/$buil$testext
 #check if info for host exists
 ret=0
 if [[ ! -d $p ]]
 then
    echo "Information for host \"$host\" and build \"$buil\" not found"
 else
+
+   #IF GitlabCI build, check if the current branch is blacklisted and skip if that is the case
+   if [[ "$buil" == "GitlabCI"  ]]
+   then
+      source $cdashdir/branch_blacklist.bash
+      for branch in $blacklist
+      do
+         if [[ $CI_BUILD_REF_NAME == *"$branch"* ]]
+         then
+            echo "Skip CI testing on blacklisted branch(es) *$branch*"
+            exit 0
+         fi
+      done
+   fi
+
    for name in $p/*bash
    do
       echo $name $tmpd
