@@ -488,7 +488,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         endif
 
         !localize orbitals
-        if (config%decomp%cfg_mlo .and. (.not.config%response%tasks%dolccx)) then
+        if (config%decomp%cfg_mlo .and. (.not.DECinfo%lccx)) then
            CALL Print_Memory_info(lupri,'before ORBITAL LOCALIZATION')
            write(ls%lupri,'(a)')'  %LOC%   '
            write(ls%lupri,'(a)')'  %LOC%   ********************************************'
@@ -502,7 +502,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            CALL Print_Memory_info(lupri,'after ORBITAL LOCALIZATION')
         endif
 
-        if ((config%decomp%cfg_lcm .or. config%decomp%cfg_mlo) .and. (.not.config%response%tasks%dolccx)) then
+        if ((config%decomp%cfg_lcm .or. config%decomp%cfg_mlo) .and. (.not.DECinfo%lccx)) then
            !write lcm to file
            lun = -1
            CALL LSOPEN(lun,'lcm_orbitals.u','unknown','UNFORMATTED')
@@ -526,7 +526,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         ! or run dynamics
         If (.not. (config%optinfo%optimize .or. config%dynamics%do_dynamics)) then
            ! Single point DEC calculation using current HF files
-           DECcalculation: IF(DECinfo%doDEC .and. (.not. config%response%tasks%dolccx)) then
+           DECcalculation: IF(DECinfo%doDEC .and. (.not. DECinfo%lccx)) then
 #ifdef VAR_DEC
               call dec_main_prog_input(ls,config,F(1),D(1),CMO,E(1))
 #else

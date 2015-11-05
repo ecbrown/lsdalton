@@ -42,8 +42,6 @@ module lsdalton_response_type_mod
      logical :: doESD
      !> Get Natural Transition Orbitals
      logical :: getNTOs
-     !> Excitation energies using local CC
-     logical :: doLCCX
   end type rsp_tasksitem
 
 contains
@@ -73,7 +71,6 @@ contains
     tasksitem%doESG = .false.
     tasksitem%doESD = .false.
     tasksitem%getNTOs = .false.
-    tasksitem%doLCCX = .false.
 
   end subroutine rsp_tasks_set_default_config
 

@@ -1078,12 +1078,20 @@ subroutine DEC_meaningful_input(config)
         CALL lsquit('MP2 RI input inconsitensy: add fitting basis set',config%lupri)
      endif
      ! DEC and response do not go together right now...
-     if(config%response%tasks%doResponse .and. (.not. config%response%tasks%doLCCX)) then
+     ! Except with LCCX which requires NTOs from **RESPONS
+     if(config%response%tasks%doResponse .and. (.not. DECinfo%lccx)) then
         call lsquit('Error in input: **DEC or **CC cannot be used together with **RESPONS!',-1)
      end if
-     ! For local cc excitation energies, we turn on the DEC-like solver here,
-     if (config%response%tasks%doLCCX) then
-        DECinfo%lccx = .true.
+
+     ! Check local cc excitation energy input
+     if (DECinfo%LCCX) then
+        if (.not. config%response%tasks%getNTOs) then
+           call lsquit("LCCX requires .NTO under **RESPONSE",config%lupri)
+        end if
+        if (config%decomp%cfg_rsp_nexcit /= DECinfo%JacobianNumEival) then
+           call lsquit("LCCX requires .NEXCIT and .EXCITATIONENERGIES to be the same",&
+              & config%lupri)
+        end if
      end if
 
      if(config%opt%calctype == config%opt%dftcalc) then
@@ -1959,27 +1967,6 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
        SELECT CASE(WORD)
        CASE('*NoOpenRSP')
           config%response%noOpenRSP = .TRUE. !Use LSDALTON own Response module
-       CASE('*LCCX')
-          ! Calculate excitation energies using local coupled cluster approx
-          config%response%tasks%doLCCX = .TRUE.
-          config%response%tasks%getNTOs = .TRUE.
-          config%response%noOpenRSP = .TRUE. !Use LSDALTON own Response module
-          config%response%tasks%doResponse=.true.
-          ! Sanity check. We only run LCCX calculations if .NEXCIT have been specified!
-          LCCXSanityCheck: if(config%decomp%cfg_rsp_nexcit == 0) then
-             write(config%lupri,*) 'Error in LCCX input: To run a LCCX calculation you must&
-                  & define the maximum number of excited states using the .NEXCIT&
-                  & keyword under **RESPONSE before specifying *LCCX!'
-             write(config%lupri,*) 'Example of LCCX input for the first five excited states:'
-             write(config%lupri,*) '**RESPONSE'
-             write(config%lupri,*) '.NEXCIT'
-             write(config%lupri,*) '5'
-             write(config%lupri,*) '*LCCX'
-                 call lsQUIT('Error in LCCX input: To run a LCCX calculation you must&
-                & define the required number of excitation energies using the .NEXCIT&
-                & keyword under **RESPONSE before specifying *LCCX!&
-                & See end of output file for input example!', config%lupri)
-          end if LCCXSanityCheck
        CASE('*DIPOLE')
           config%response%tasks%doDipole=.true.
        CASE('*DIPOLEMOMENTMATRIX')
@@ -4278,19 +4265,6 @@ endif
       call check_cc_input(ls,nocc,nvirt,nbast)
 #endif
    endif
-
-   ! Check local cc excitation energy input
-   if (config%response%tasks%doLCCX) then
-      if (.not. config%doDEC) then
-         call lsquit('LCCX in **RESPONSE requires **DEC',config%lupri)
-      end if
-      if (.not. DECinfo%CCexci) then
-         call lsquit('LCCX in **RESPONSE requires .EXCITATIONENERGIES under **DEC',config%lupri)
-      end if
-      if (DECinfo%full_molecular_cc) then
-         call lsquit('LCCX in **RESPONSE requires **DEC, not **CC',config%lupri)
-      end if
-   end if
 
    write(config%lupri,*)
    write(config%lupri,*) 'End of configuration!'
