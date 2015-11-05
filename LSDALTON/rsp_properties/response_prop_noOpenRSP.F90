@@ -6,6 +6,7 @@ module response_noOpenRSP_module
   use precision
   use configurationType, only: configitem
   use TYPEDEFTYPE,   only: LSSETTING,lsitem
+  use TYPEDEF, only: count_ncore
   use memory_handling, only: mem_alloc, mem_dealloc
   use files, only: lsopen, lsclose
   use lstiming
@@ -22,14 +23,6 @@ module response_noOpenRSP_module
   use response_wrapper_type_module, only: ALPHAinputItem,NMRinputItem
   use ls_Integral_Interface
   use nuclei_selected_shielding_mod  
-  !***********************************************************************
-  ! For LCCX:
-  use TYPEDEF
-  use optimlocMOD, only: optimloc
-  use DEC_typedef_module, only: DECinfo!, dec_set_default_config
-#ifdef VAR_DEC
-  use dec_main_mod, only: dec_main_prog_input
-#endif
   !***********************************************************************
   ! Driver routine for linear response (polarizability), NMR shielding and 
   ! excitation energies (quadratic response and hessian in the future)
@@ -99,11 +92,6 @@ subroutine lsdalton_response_noOpenRSP(ls,config,F,D,S)
      if(config%response%tasks%doOPA)then
         !one-photon absorption driver (OPA)
         call excitation_energy_driver(molcfg,F,D,S,ls,config)
-
-        ! Calculate excitation energies using local approximations:
-        if (config%response%tasks%doLCCX) then
-           call local_cc_excitation_energy_driver(F(1),D(1),S,ls,molcfg,config)
-        end if
      endif
      if(config%response%RSPSOLVERinput%rsp_mo_precond)then
         call util_free_MOstuff()
@@ -299,22 +287,26 @@ subroutine excitation_energy_driver(molcfg,F,D,S,ls,config)
 end subroutine excitation_energy_driver
 
 
-!> Purpose: Get natural transition orbitals from SVD of the 
-!           TD-SCF transition density matrix.
-!           The core orbital are kept frozen.
-!           J. Chem. Phys. 118, 4775 (2003)
-!           J. Chem. Phys. 142, 244103 (2015)
+!> \brief Get natural transition orbitals
+!> \author Pablo Baudin
+!> \date Oct. 2015
 !
-!> Author:  Pablo Baudin
-!> Date:    Oct. 2015
+! NTOs are obtain as SVD of the TD-SCF transition density matrix as described in:
+!    J. Chem. Phys. 118, 4775 (2003)
+!    J. Chem. Phys. 142, 244103 (2015)
 subroutine get_natural_transition_orbitals(D,S,xsol,ls,molcfg,config)
 
    implicit none
 
+   !> AO Density and overlapp matrices
    type(Matrix), intent(in) :: D, S
+   !> Excitation energy vector from TD-SCF
    type(Matrix), intent(inout) :: xsol(:)
+   !> Integral settings
    type(lsitem), intent(inout) :: ls
+   !> Resonse settings
    type(rsp_molcfg), intent(in) :: molcfg
+   !> General settings
    type(configItem), intent(in) :: config
 
    ! Local variables
@@ -488,129 +480,6 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,molcfg,config)
 
 end subroutine get_natural_transition_orbitals
 
-
-!> Purpose: Driver for the calculation of coupled cluster
-!           excitation energies using local approximation.
-!           Requires CIS or TD-HF excitation energies and 
-!           corresponding NTOs written to disk.
-!
-!> Author:  Pablo Baudin
-!> Date:    Oct. 2015
-subroutine local_cc_excitation_energy_driver(F,D,S,ls,molcfg,config)
-
-   implicit none
-
-   type(Matrix), intent(inout) :: F, D, S
-   type(lsitem), intent(inout) :: ls
-   type(rsp_molcfg), intent(in) :: molcfg
-   type(configItem), intent(in) :: config
-
-   ! Local variables
-   type(Matrix),pointer :: trans(:)
-   type(Matrix) :: Uocc, Vvir, NTO, C
-   type(Matrix) :: tempm1, tempm2
-
-   real(realk) :: norm, xvec, yvec, ener
-   real(realk), pointer :: optwrk(:), sv(:)
-
-   integer :: p,q,a,i,n,nsv,ncor,nval
-   integer :: nexci,nocc,nvir,ndim,nolmo, nvlmo
-   integer :: lupri,luerr,lun
-   integer :: INFO, lwork, PL
-   integer, pointer :: iwork(:)
-
-   character(len=30) :: filename
-   character(len=80) :: word
-
-   PL = config%response%PL ! print level
-   lupri = molcfg%lupri
-   luerr = molcfg%luerr
-
-   ndim = S%nrow
-   ncor = count_ncore(ls)
-   nocc = config%decomp%nocc
-   nval = nocc - ncor
-   nvir = ndim - nocc
-   nsv = min(nval,nvir)
-   nexci = molcfg%decomp%cfg_rsp_nexcit
-
-   call mem_alloc(sv,nsv)
-   call mat_init(NTO,ndim,ndim)
-
-   ! Loop over required excitation energies
-   ! **************************************
-   exci: do n=1,nexci
-
-
-      ! Read natural transition orbitals (NTO) from disk.
-      ! *************************************************
-      lun = -1
-      write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
-      call lsopen(lun,filename,'unknown','unformatted')
-      read (lun) sv
-      call mat_read_from_disk(lun,NTO)
-      call lsclose(lun,'KEEP')
-
-
-      ! Get list of important NTOs (if the relative squared singular 
-      ! value is greater than 1% it is considered important).
-      ! ************************************************************
-      norm = 0.0e0_realk
-      do i=1,nsv
-         norm = norm + sv(i)*sv(i)
-      end do
-      do i=1,nsv
-         if (100*sv(i)*sv(i)/norm < 1.0e0_realk) then
-            exit
-         endif
-      enddo
-      i = i -1
-      if (i<1) then
-         call lsquit("ERROR: NTOs singular values do not make sence in LCCX",lupri)
-      else
-         write(lupri,'(/,x,a,i5,a)') "The first ",i," NTO are frozen, the rest are localized"
-         write(lupri,'(x,a,F8.3,/)') "smallest frozen NTO's relative sv^2",100*sv(i)*sv(i)/norm,"%"
-      end if
-
-
-      ! Localize all but most important NTOs.
-      ! *************************************
-      nolmo = nocc - i
-      nvlmo = nvir - i 
-      call mat_init(tempm1,ndim,nolmo+nvlmo)
-      ! copy frozen core orbital (nothing to do with frozen core approx)
-      tempm1%elms(1:ndim*ncor) = NTO%elms(1:ndim*ncor)
-      ! copy valence orbitals minus occupied NTOs
-      tempm1%elms(1+ndim*ncor:ndim*nolmo) = NTO%elms(1+ndim*(ncor+i):nocc*ndim)
-      ! copy virtual orbitals minus virtual NTOs
-      tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo)) = NTO%elms(1+ndim*(nocc+i):ndim*ndim)
-
-      call optimloc(tempm1,nolmo,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
-
-      ! copy back localized part to NTO matrix which now is a mixed NTO/localized space
-      NTO%elms(1:ndim*ncor) = tempm1%elms(1:ndim*ncor)
-      NTO%elms(1+ndim*(ncor+i):nocc*ndim) = tempm1%elms(1+ndim*ncor:ndim*nolmo)
-      NTO%elms(1+ndim*(nocc+i):ndim*ndim) = tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo))
-      call mat_free(tempm1)
-
-
-      ! Get excitation energy:
-      ! **********************
-#ifdef VAR_DEC
-      DECinfo%JacobianNumEival = n
-      DECinfo%nNTO_pairs=i
-      DECinfo%LCCX_norb=ndim
-      call dec_main_prog_input(ls,config,F,D,NTO,ener)
-#else
-      call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
-#endif
-
-   end do exci
-
-   call mem_dealloc(sv)
-   call mat_free(NTO)
-
-end subroutine local_cc_excitation_energy_driver
 
 subroutine print_excit(ExciMoments,e_excit,AlphaInput,nexci,lupri)
   implicit none

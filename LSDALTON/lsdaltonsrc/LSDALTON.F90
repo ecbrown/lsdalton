@@ -615,6 +615,11 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               call lsquit('lsdalton_response requires VAR_RSP defined',-1)
 #endif
            ENDIF
+
+           ! Calculate excitation energies using local approximations:
+           if (DECinfo%lccx) then
+              call local_cc_excitation_energy_driver(F(1),D(1),S,ls,config)
+           end if
            CALL Print_Memory_info(lupri,'after lsdalton_response')
         ENDIF
 
