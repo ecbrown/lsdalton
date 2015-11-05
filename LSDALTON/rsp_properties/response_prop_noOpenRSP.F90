@@ -5,7 +5,7 @@
 module response_noOpenRSP_module
   use precision
   use configurationType, only: configitem
-  use TYPEDEFTYPE,   only: LSSETTING,lsitem
+  use TYPEDEFTYPE,   only: LSSETTING,lsitem,pltinfo
   use TYPEDEF, only: count_ncore
   use memory_handling, only: mem_alloc, mem_dealloc
   use files, only: lsopen, lsclose
@@ -23,6 +23,7 @@ module response_noOpenRSP_module
   use response_wrapper_type_module, only: ALPHAinputItem,NMRinputItem
   use ls_Integral_Interface
   use nuclei_selected_shielding_mod  
+  use plt_driver_module, only: construct_plt_file_driver
   !***********************************************************************
   ! Driver routine for linear response (polarizability), NMR shielding and 
   ! excitation energies (quadratic response and hessian in the future)
@@ -203,8 +204,11 @@ subroutine excitation_energy_driver(molcfg,F,D,S,ls,config)
   type(rsp_molcfg),intent(inout) :: molcfg
   !> Unperturbed Fock, Density and Overlap matrix
   type(Matrix),intent(in)        :: F(1),D(1),S
+  !> Integral settings
   type(lsitem), intent(inout) :: ls
+  !> General settings
   type(configItem),target :: config
+
   !Local variables
   type(Matrix)         :: Bgrad(3),DIPLEN(3),GDB(1)
   type(Matrix),pointer :: XSOL(:)
@@ -273,7 +277,7 @@ subroutine excitation_energy_driver(molcfg,F,D,S,ls,config)
 
   ! Get Natural Transition orbitals
   if (config%response%tasks%getNTOs) then
-     call get_natural_transition_orbitals(D(1),S,xsol,ls,molcfg,config)
+     call get_natural_transition_orbitals(D(1),S,xsol,ls,config)
   end if
 
   do i = 1,nexci
@@ -294,7 +298,7 @@ end subroutine excitation_energy_driver
 ! NTOs are obtain as SVD of the TD-SCF transition density matrix as described in:
 !    J. Chem. Phys. 118, 4775 (2003)
 !    J. Chem. Phys. 142, 244103 (2015)
-subroutine get_natural_transition_orbitals(D,S,xsol,ls,molcfg,config)
+subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
 
    implicit none
 
@@ -304,8 +308,6 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,molcfg,config)
    type(Matrix), intent(inout) :: xsol(:)
    !> Integral settings
    type(lsitem), intent(inout) :: ls
-   !> Resonse settings
-   type(rsp_molcfg), intent(in) :: molcfg
    !> General settings
    type(configItem), intent(in) :: config
 
@@ -313,20 +315,26 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,molcfg,config)
    type(Matrix) :: Uocc, Vvir, NTO, C
    type(Matrix) :: tempm1, tempm2
 
-   real(realk) :: norm, xvec, yvec
+   type(pltinfo) :: myplt
+
+   real(realk) :: norm, xvec, yvec, thres
    real(realk), pointer :: optwrk(:), sv(:)
 
    integer :: nexci,nocc,nvir,ndim,ncor,nval,nsv
    integer :: lupri,luerr,lun
-   integer :: p,q,a,i,n
-   integer :: INFO, lwork, PL
+   integer :: p,q,a,i,n,PL,nplt
+   integer :: INFO, lwork
    integer, pointer :: iwork(:)
 
+   logical :: save_to_disk, plot
    character(len=30) :: filename
 
-   PL = config%response%PL ! print level
-   lupri = molcfg%lupri
-   luerr = molcfg%luerr
+   lupri = config%lupri
+   luerr = config%luerr
+   save_to_disk = (.not. config%response%NTOinput%nosave)
+   thres = 100*config%response%NTOinput%thres
+   plot = config%response%NTOinput%plt
+   PL = config%response%NTOinput%PL
 
    ndim = S%nrow
    ncor = count_ncore(ls)
@@ -334,7 +342,7 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,molcfg,config)
    nval = nocc - ncor
    nvir = ndim - nocc
    nsv = min(nval,nvir)
-   nexci = molcfg%decomp%cfg_rsp_nexcit
+   nexci = config%decomp%cfg_rsp_nexcit
      
    call mat_init(C,ndim,ndim)
    call util_get_cmo(C)
@@ -344,7 +352,7 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,molcfg,config)
    call mat_init(Uocc,nval,nval)
    call mat_init(NTO,ndim,ndim)
 
-   if (PL>1) then
+   if (PL>=1) then
       write(lupri,'(//,5x,a)') "GENERATION OF NATURAL TRANSITION ORBITALS"
       write(lupri,'(5x,a)') "========================================="
    end if
@@ -353,12 +361,6 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,molcfg,config)
       ! Get Excitation vector in MO basis:
       ! **********************************
       call util_scriptPx('N',D,S,xsol(n))
-
-      if (PL>6) then 
-         write(lupri,'(/,x,a,i5)') "Transition Density Matrix state no.",n
-         write(lupri,'(x,a,/)')    "*****************************************"
-         call mat_print(xsol(n),1,ndim,1,ndim,lupri)
-      end if
 
       ! X_mo = C^T S X_ao S C
       ! ********************* 
@@ -425,16 +427,19 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,molcfg,config)
       call dgemm('n','t',ndim,nvir,nvir,1.0E0_realk,C%elms(i:a),ndim, &
          & Vvir%elms,nvir,0.0E0_realk,NTO%elms(i:a),ndim)
 
-      if (PL>1) then
-         write(lupri,'(/,x,a,i5)') 'Squared singular values of NTOs of excited state no.',n
-         write(lupri,'(x,a,/)') '(Only values greater than 1% are printed)'
+      if (PL>=1) then
+         write(lupri,'(/,x,a,i5)') 'NTO: Squared singular values of NTOs of excited state no.',n
+         write(lupri,'(x,a,f6.2,/)') 'NTO: (Only values greater than',thres,'% are printed)'
          norm = 0.0e0_realk
+         nplt = 0
          do i=1,nsv
             norm = norm + sv(i)*sv(i)
          end do
          do i=1,nsv
-            if (100*(sv(i)*sv(i))/norm > 1.0e0_realk) then
+            if (100*(sv(i)*sv(i))/norm > thres) then
                write(lupri,'(i5,f14.5,f14.5,a2)') i, sv(i)*sv(i), 100*sv(i)*sv(i)/norm,' %'
+               ! number of NTO pairs to eventually plot
+               nplt = nplt +1
             else
                exit
             endif
@@ -456,18 +461,39 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,molcfg,config)
 
       ! write NTOs and singulra values to disk 
       ! **************************************
-      lun = -1
-      write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
-      call lsopen(lun,filename,'unknown','unformatted')
-      write(lun) sv
-      call mat_write_to_disk(lun,NTO)
-      call lsclose(lun,'KEEP')
-      if (PL>1) write(lupri,'(/,x,a,i5,2a,/)') 'NTOs of state ',n,' writen to disk: ',filename
+      if (save_to_disk) then
+         lun = -1
+         write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
+         call lsopen(lun,filename,'unknown','unformatted')
+         write(lun) sv
+         call mat_write_to_disk(lun,NTO)
+         call lsclose(lun,'KEEP')
+         if (PL>=1) write(lupri,'(/,x,a,i5,2a,/)') 'NTO: NTOs of state ',n,' writen to disk: ',filename
+      end if
 
-      !write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.toplt'
-      !call lsopen(lun,filename,'unknown','unformatted')
-      !call mat_write_to_disk(lun,NTO)
-      !call lsclose(lun,'KEEP')
+
+      ! Write plt files to disk for most important orbitals
+      ! ***************************************************
+      if (plot) then
+         ! Plt settings
+         myplt%frmt = 'ORB'
+
+         ! create occupied NTO files
+         do i=1,nplt
+            p = ncor + i
+            write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_occ',p,'_exc',n,'.plt'
+            myplt%iorb = p
+            call construct_plt_file_driver(MyPlt,NTO,ls)
+         end do
+
+         ! create virtual NTO files
+         do i=1,nplt
+            p = nocc + i
+            write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_vir',p,'_exc',n,'.plt'
+            myplt%iorb = p
+            call construct_plt_file_driver(MyPlt,NTO,ls)
+         end do
+      end if
 
    end do
 

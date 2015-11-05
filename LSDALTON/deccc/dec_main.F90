@@ -511,13 +511,12 @@ contains
      integer :: p,q,a,i,n,nsv,ncor,nval
      integer :: nexci,nocc,nvir,ndim,nolmo, nvlmo
      integer :: lupri,luerr,lun
-     integer :: INFO, lwork, PL
+     integer :: INFO, lwork
      integer, pointer :: iwork(:)
 
      character(len=30) :: filename
      character(len=80) :: word
 
-     PL = config%response%PL ! print level
      lupri = config%lupri
      luerr = config%luerr
 
