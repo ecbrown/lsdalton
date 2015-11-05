@@ -60,6 +60,7 @@ if(ENABLE_PCMSOLVER)
             else()
                 add_external(pcmsolver)
             endif()
+            unset(ExternalProjectCMakeArgs)
 
             link_directories(${PROJECT_BINARY_DIR}/external/lib)
             set(EXTERNAL_LIBS

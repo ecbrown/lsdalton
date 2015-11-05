@@ -37,6 +37,8 @@ set(ExternalProjectCMakeArgs
    )
 add_external(qcmatrix)
 
+unset(ExternalProjectCMakeArgs)
+
 # LSDALTON/qcmatrix/qcmatrix_backend.F90 needs the header files of the QcMatrix library
 include_directories(${PROJECT_SOURCE_DIR}/external/qcmatrix/include)
 

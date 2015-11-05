@@ -18,5 +18,6 @@ set(ExternalProjectCMakeArgs
 
 add_external(gen1int)
 
-#add_dependencies(gen1int_interface matrix-defop)
+unset(ExternalProjectCMakeArgs)
+
 add_dependencies(gen1int_interface gen1int)
