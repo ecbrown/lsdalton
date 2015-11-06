@@ -335,7 +335,7 @@ add_lsdalton_runtest(ddynam/ddyn_rapid                           "linsca;ddynam;
 
 
 if(ENABLE_DEC)
-  add_lsdalton_runtest(dectests/decmp2_energy                    "linsca;dec")
+  add_lsdalton_runtest(dectests/decmp2_energy                    "linsca;dec;ContinuousIntegration")
   add_lsdalton_runtest(dectests/decmp2_density                   "linsca;dec")
   add_lsdalton_runtest(dectests/decmp2_gradient                  "linsca;dec")
   add_lsdalton_runtest(dectests/decmp2_geoopt                    "linsca;dec")
