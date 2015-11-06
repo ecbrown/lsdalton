@@ -160,7 +160,7 @@ configure_script(
     ${CMAKE_BINARY_DIR}/lsdalton
     )
 configure_script(
-    ${CMAKE_SOURCE_DIR}/DALTON/dalton_config.in
+    ${CMAKE_SOURCE_DIR}/dalton_config.in
     ${CMAKE_BINARY_DIR}/dalton_config.h
     )
 
