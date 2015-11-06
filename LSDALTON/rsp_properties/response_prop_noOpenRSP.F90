@@ -446,20 +446,8 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
          enddo
       end if
 
-      ! Check orthonormality:
-      !call mat_init(tempm1,ndim,ndim)
-      !call mat_init(tempm2,ndim,ndim)
-      !call mat_mul(NTO,S,'t','n',1E0_realk,0E0_realk,tempm1)
-      !call mat_mul(tempm1,NTO,'n','n',1E0_realk,0E0_realk,tempm2)
-      !!S should now be the identity
-      !call mat_identity(tempm1)
-      !call mat_add(1E0_realk,tempm2,-1E0_realk,tempm1,tempm2)
-      !print*,'mat_sqnorm(NTO^T*S*NTO - I) =',mat_sqnorm2(tempm2)/tempm2%nrow
-      !call mat_free(tempm1)
-      !call mat_free(tempm2)
 
-
-      ! write NTOs and singulra values to disk 
+      ! write NTOs and singular values to disk 
       ! **************************************
       if (save_to_disk) then
          lun = -1
