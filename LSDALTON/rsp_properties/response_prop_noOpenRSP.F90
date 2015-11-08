@@ -429,7 +429,7 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
 
       if (PL>=1) then
          write(lupri,'(/,x,a,i5)') 'NTO: Squared singular values of NTOs of excited state no.',n
-         write(lupri,'(x,a,f6.2,/)') 'NTO: (Only values greater than',thres,'% are printed)'
+         write(lupri,'(x,a,f6.2,a,/)') 'NTO: (Only values greater than',thres,'% are printed)'
          norm = 0.0e0_realk
          nplt = 0
          do i=1,nsv
@@ -437,7 +437,7 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
          end do
          do i=1,nsv
             if (100*(sv(i)*sv(i))/norm > thres) then
-               write(lupri,'(i5,f14.5,f14.5,a2)') i, sv(i)*sv(i), 100*sv(i)*sv(i)/norm,' %'
+               write(lupri,'(i5,2f14.5,a)') i, sv(i)*sv(i), 100*sv(i)*sv(i)/norm,' %'
                ! number of NTO pairs to eventually plot
                nplt = nplt +1
             else
@@ -477,6 +477,7 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
       if (plot) then
          ! Plt settings
          myplt%frmt = 'ORB'
+         myplt%manual_gridbox = .false.
 
          ! create occupied NTO files
          do i=1,nplt
