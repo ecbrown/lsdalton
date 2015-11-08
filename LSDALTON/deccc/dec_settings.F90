@@ -34,7 +34,7 @@ contains
   !> configuration structure accordingly.
   !> \author Kasper Kristensen
   !> \date September 2010
-  SUBROUTINE config_dec_input(input,output,readword,word,fullcalc,doF12,doRIMP2)
+  SUBROUTINE config_dec_input(input,output,readword,word,fullcalc,doF12,doRI)
     implicit none
     !> Logical for keeping track of when to read
     LOGICAL,intent(inout)                :: READWORD
@@ -50,8 +50,8 @@ contains
     logical,intent(in) :: fullcalc
     !> do we do F12 calc (is a CABS basis required?)
     logical,intent(inout) :: doF12
-    !> do we do RIMP2 calc (is a AUX basis required?)
-    logical,intent(inout) :: doRIMP2
+    !> is a AUX basis required?
+    logical,intent(inout) :: doRI
     logical,save :: already_called = .false.
     integer :: nworkers
 
@@ -217,7 +217,7 @@ contains
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
           DECinfo%NO_MO_CCSD  = .true.
-          doRIMP2 = .TRUE. !we need an Aux basis 
+          doRI = .TRUE. !we need an Aux basis 
 !       case('.LAOMP2') 
           !Keyword to calculate the Laplace Transfomed AO based MP2 energy
 !          call find_model_number_from_input(word, DECinfo%ccModel)
@@ -227,10 +227,14 @@ contains
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
           DECinfo%NO_MO_CCSD  = .true.
-          doRIMP2 = .TRUE. !we need an Aux basis 
+          doRI = .TRUE. !we need an Aux basis 
        case('.CC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
+       case('.RICC2')
+          call find_model_number_from_input(word, DECinfo%ccModel)
+          DECinfo%use_singles=.true. 
+          doRI = .TRUE. !we need an Aux basis 
        case('.CCD') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%CCDhack=.true.
@@ -840,6 +844,8 @@ contains
        ! MODIFY FOR NEW MODEL
        ! Some models are not compatible with DECNP
        select case(DECinfo%ccmodel) 
+       case (MODEL_RICC2)
+          call lsquit("RICC2 model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_RPA)
           call lsquit("RPA model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_SOSEX)
@@ -1247,6 +1253,19 @@ contains
        end if
     end if
 
+    ! RICC2 
+    if (DECinfo%ccmodel==MODEL_RICC2) then
+       if(.not.DECinfo%full_molecular_cc) then
+          call lsquit('RICC2 only implemented for full molecular CC!',-1)
+       end if
+       if(DECinfo%first_order) then
+          call lsquit('No first-order properties for RICC2!',-1)
+       end if
+       if(.not. DECinfo%use_canonical) then
+          call lsquit('RICC2 only implemented for canonical orbitals, insert .CANONICAL!',-1)
+       end if
+    end if
+
   end subroutine check_dec_input
 
   !> \brief Check that CC input is consistent with calc requirements
@@ -1487,6 +1506,7 @@ contains
 
     case('.MP2');     modelnumber = MODEL_MP2
     case('.CC2');     modelnumber = MODEL_CC2
+    case('.RICC2');   modelnumber = MODEL_RICC2
     case('.CCSD');    modelnumber = MODEL_CCSD
     case('.CCD');     modelnumber = MODEL_CCSD  ! effectively use CCSD where singles amplitudes are zeroed
     case('.CCSD(T)'); modelnumber = MODEL_CCSDpT
@@ -1501,6 +1521,7 @@ contains
        write(DECinfo%output,*)'Models supported are:'
        write(DECinfo%output,*)'.MP2'
        write(DECinfo%output,*)'.CC2'
+       write(DECinfo%output,*)'.RICC2'
        write(DECinfo%output,*)'.CCSD'
        write(DECinfo%output,*)'.CCD'
        write(DECinfo%output,*)'.CCSD(T)'

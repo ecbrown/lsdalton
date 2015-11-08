@@ -261,6 +261,7 @@ set(DEC_SOURCES
     LSDALTON/deccc/snoop_tools.F90
     LSDALTON/deccc/decmpi.F90
     LSDALTON/deccc/decmpiSlave.F90
+    LSDALTON/deccc/ricc2.F90
     )
 set(GEOOPT_SOURCES
     LSDALTON/geomopt/LSopt-input.F90

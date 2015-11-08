@@ -31,7 +31,7 @@ module dec_typedef_module
   ! Overall CC model: MODIFY FOR NEW MODEL!
   ! ---------------------------------------
   !> how many real models in total are there, disregard MODEL_NONE
-  integer,parameter :: ndecmodels   = 10
+  integer,parameter :: ndecmodels   = 11
   !> Number of different fragment energies
   integer,parameter :: MODEL_NONE       = 0
   integer,parameter :: MODEL_MP2        = 1
@@ -44,6 +44,7 @@ module dec_typedef_module
   integer,parameter :: MODEL_LSTHCRIMP2 = 8
   integer,parameter :: MODEL_MP3        = 9   
   integer,parameter :: MODEL_LAOMP2     = 10
+  integer,parameter :: MODEL_RICC2      = 11
 
   ! Number of possible FOTs to consider in geometry optimization
   integer,parameter :: nFOTs=8
@@ -58,7 +59,7 @@ module dec_typedef_module
   ! Parameters defining the fragment energies are given here.
 
   !> Number of different fragment energies
-  integer, parameter :: ndecenergies = 27
+  integer, parameter :: ndecenergies = 29
   !> Numbers for storing of fragment energies in the decfrag%energies array
   integer,parameter :: FRAGMODEL_LAGMP2   = 1   ! MP2 Lagrangian partitioning scheme
   integer,parameter :: FRAGMODEL_OCCMP2   = 2   ! MP2 occupied partitioning scheme
@@ -86,8 +87,9 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_LAGLSTHCRIMP2  = 24 ! LS-THC-RI-MP2 Lagrangian partitioning scheme
   integer,parameter :: FRAGMODEL_OCCLSTHCRIMP2  = 25 ! LS-THC-RI-MP2 occupied partitioning scheme
   integer,parameter :: FRAGMODEL_VIRTLSTHCRIMP2 = 26 ! LS-THC-RI-MP2 virtual partitioning scheme
-  integer,parameter :: FRAGMODEL_RIMP2f12 = 27  ! RI-MP2F12 energy correction
+  integer,parameter :: FRAGMODEL_RIMP2f12  = 27 ! RI-MP2F12 energy correction
   integer,parameter :: FRAGMODEL_RICCSDF12 = 28 ! RI-CCSD(2)F12 energy correction
+  integer,parameter :: FRAGMODEL_OCCRICC2  = 29 ! RI-CC2 occupied partitioning scheme
 
   !> \author Kasper Kristensen
   !> \date June 2010
@@ -185,7 +187,7 @@ module dec_typedef_module
      !> Includes the whole molecule in all fragments (debug)
      logical :: InclFullMolecule
      !> Label to print CC models
-     character(len=8), dimension(10) :: cc_models
+     character(len=8), dimension(ndecmodels) :: cc_models
      !> Requested CC model
      integer :: ccModel ! 1 - MP2, 2 - CC2, 3 - CCSD, 4 - CCSD(T), 5 - RPA
      !> Use singles
@@ -1548,6 +1550,7 @@ module dec_typedef_module
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&
      & MODEL_SOSEX,MODEL_LSTHCRIMP2,MODEL_MP3,MODEL_LAOMP2,&
+     & MODEL_RICC2,FRAGMODEL_OCCRICC2,&
      & nFOTs,MAX_ORB_MOCCSD,ndecenergies,FRAGMODEL_LAGMP2,&
      & FRAGMODEL_OCCMP2,FRAGMODEL_VIRTMP2,FRAGMODEL_LAGRPA,&
      & FRAGMODEL_OCCRPA,FRAGMODEL_VIRTRPA,FRAGMODEL_OCCCC2,&
@@ -1891,16 +1894,17 @@ CONTAINS
     !> The DEC item
     type(decsettings),intent(inout) :: DECitem
     ! MODIFY FOR NEW MODEL
-    DECitem%cc_models(MODEL_MP2)   ='MP2     '
-    DECitem%cc_models(MODEL_CC2)   ='CC2     '
-    DECitem%cc_models(MODEL_CCSD)  ='CCSD    '
-    DECitem%cc_models(MODEL_CCSDpT)='CCSD(T) '
-    DECitem%cc_models(MODEL_RPA)   ='RPA     '
-    DECitem%cc_models(MODEL_SOSEX) ='SOSEX   '
-    DECitem%cc_models(MODEL_RIMP2) ='RIMP2   '
-    DECitem%cc_models(MODEL_LSTHCRIMP2) ='THCRIMP2'
-    DECitem%cc_models(MODEL_MP3)   ='MP3'
-    DECitem%cc_models(MODEL_LAOMP2)='LAOMP2  '
+    DECitem%cc_models(MODEL_MP2)        = 'MP2     '
+    DECitem%cc_models(MODEL_CC2)        = 'CC2     '
+    DECitem%cc_models(MODEL_RICC2)      = 'RICC2   '
+    DECitem%cc_models(MODEL_CCSD)       = 'CCSD    '
+    DECitem%cc_models(MODEL_CCSDpT)     = 'CCSD(T) '
+    DECitem%cc_models(MODEL_RPA)        = 'RPA     '
+    DECitem%cc_models(MODEL_SOSEX)      = 'SOSEX   '
+    DECitem%cc_models(MODEL_RIMP2)      = 'RIMP2   '
+    DECitem%cc_models(MODEL_LSTHCRIMP2) = 'THCRIMP2'
+    DECitem%cc_models(MODEL_MP3)        = 'MP3'
+    DECitem%cc_models(MODEL_LAOMP2)     = 'LAOMP2  '
   end subroutine dec_set_model_names
 
 end module dec_typedef_module

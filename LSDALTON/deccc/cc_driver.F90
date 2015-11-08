@@ -47,6 +47,7 @@ use ccsdpt_module
 use orbital_operations
 use rpa_module
 use cc_tools_module
+use ricc2_module
 
 
 
@@ -1038,6 +1039,9 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
       else if(ccmodel == MODEL_CC2)then
          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'CC2 ', &
             & CorrEnergyString(1:iCorrLen),' : ', ccenergies(cc_sol_o)
+      else if(ccmodel == MODEL_RICC2)then
+         write(DECinfo%output,'(1X,a,a,a,g20.10)') 'RICC2 ', &
+            & CorrEnergyString(1:iCorrLen),' : ', ccenergies(cc_sol_o)
       else if(ccmodel == MODEL_CCSD)then
          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'CCSD ', &
             & CorrEnergyString(1:iCorrLen),' : ', ccenergies(cc_sol_o)
@@ -1068,6 +1072,8 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
       write(DECinfo%output,'(1X,a)') '*                      Full CCSD calculation is done !                      *'
    else if (ccmodel == MODEL_CC2 ) then
       write(DECinfo%output,'(1X,a)') '*                      Full CC2 calculation is done !                       *'
+   else if (ccmodel == MODEL_RICC2 ) then
+      write(DECinfo%output,'(1X,a)') '*                      Full RI-CC2 calculation is done !                    *'
    else if (ccmodel == MODEL_MP2 ) then
       write(DECinfo%output,'(1X,a)') '*                      Full MP2 calculation is done !                       *'
    else if (ccmodel == MODEL_RIMP2) then
@@ -1077,9 +1083,9 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
    else if (ccmodel == MODEL_LSTHCRIMP2) then
       write(DECinfo%output,'(1X,a)') '*                      Full LS-THC-RI-MP2 calculation is done !             *'
    else if (ccmodel == MODEL_RPA ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full dRPA calculation is done !                       *'
+      write(DECinfo%output,'(1X,a)') '*                      Full dRPA calculation is done !                      *'
    else if (ccmodel == MODEL_SOSEX ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full SOSEX calculation is done !                       *'
+      write(DECinfo%output,'(1X,a)') '*                      Full SOSEX calculation is done !                     *'
    else
       call lsquit("ERROR(ccsolver_justenergy)model not recognized",-1)
    endif
@@ -2204,7 +2210,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       use_singles = .false.
       atype = 'REAR'
 
-   case( MODEL_CC2, MODEL_CCSD )
+   case( MODEL_RICC2, MODEL_CC2, MODEL_CCSD )
 
       if(.not.present(p2))then
          call lsquit("ERROR(ccsolver_par): singles parameters need to be present in p2",-1)
@@ -2791,7 +2797,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
                ccenergy = get_mp2_energy(t2(iter_idx),iajb,no,nv)
 
-            case( MODEL_CC2, MODEL_CCSD )
+            case( MODEL_RICC2, MODEL_CC2, MODEL_CCSD )
 
                ! CC2, CCSD, or CCSD(T) (for (T) calculate CCSD contribution here)
                ccenergy = get_cc_energy(t1(iter_idx),t2(iter_idx),iajb,no,nv)
@@ -3495,6 +3501,12 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,&
          call lsquit("ERROR(ccsolver_get_residual): job not implemented for CC2, CCSD or CCSD(T)",-1)
       end select
 
+   case( MODEL_RICC2 )
+
+      call get_ricc2_residual(ccmodel,nb,no,nv,omega2(use_i),t2(use_i),ppfock%elm1,qqfock%elm1, &
+         & pqfock%elm1,qpfock%elm1,fock%elm1,t1fock%elm1,omega1(use_i)%elm1, &
+         & xo%elm1,xv%elm1,yo%elm1,yv%elm1,MyLsItem,iter,iajb,local)
+
    case( MODEL_RPA,MODEL_SOSEX )
 
       call RPA_residual_par(omega2(use_i),t2(use_i),iajb,ppfock_prec,qqfock_prec,no,nv,local)
@@ -3544,7 +3556,7 @@ subroutine ccsolver_calculate_crop_matrix(B,nSS,omega2,omega1,ppfock_prec,qqfock
       end do
    case( MODEL_RIMP2,MODEL_LSTHCRIMP2,MODEL_LAOMP2 ) 
       call lsquit('RIMP2 not implemented in ccsolver_calculate_crop_matrix',-1)
-   case( MODEL_CC2, MODEL_CCSD ) 
+   case( MODEL_RICC2, MODEL_CC2, MODEL_CCSD ) 
 
       do i=1,nSS
          do j=1,i
@@ -3796,6 +3808,8 @@ subroutine get_guess_vectors(ccmodel,JOB,prec,restart,iter_start,nb,norm,energy,
       use_singles = .false.
    case(MODEL_CC2)
       use_singles = .true.
+   case(MODEL_RICC2)
+      use_singles = .true.
    case(MODEL_CCSD)
       use_singles = .true.
    case(MODEL_RPA)
@@ -3996,7 +4010,7 @@ subroutine get_guess_vectors(ccmodel,JOB,prec,restart,iter_start,nb,norm,energy,
             end select
          else
             select case(ccmodel)
-            case(MODEL_CC2,MODEL_CCSD)
+            case(MODEL_RICC2,MODEL_CC2,MODEL_CCSD)
                call tensor_cp_data(vof,t1)
             case default
                call tensor_zero(t1)
