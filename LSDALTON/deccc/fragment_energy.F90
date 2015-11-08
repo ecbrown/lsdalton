@@ -4275,8 +4275,6 @@ end subroutine AddF12CcouplingCorrection
 
      ! Set atomic site to be the one where the first occupied NTO is assigned.
      central_atom = OccOrbitals(ncor+1)%centralatom
-     !print *, "central atom occ",central_atom
-     !print *, "central atom vir",VirOrbitals(nocc+1)%centralatom
 
      ! By definition we include the EOS orbitals (except core)
      ! 1) For Occupied orbitals:
@@ -4309,7 +4307,8 @@ end subroutine AddF12CcouplingCorrection
         call GetSortedList(ntos_priority_list,track_ntos,dist_orb_nto,norb,2*nnto,i)
 
         ! include closest orbitals to current NTO.
-        nincl = 0
+        !nincl = 0
+        nincl = count(vir_list) + count(occ_list)
         do j=1,norb
            k = track_ntos(j)
            if (k <= nocc) then
@@ -4327,6 +4326,8 @@ end subroutine AddF12CcouplingCorrection
 
      ! Sanity check: All NTOs need to be included.
      do i=1,nnto
+        write(DECinfo%output,'(x,a,2i4)') "LCCX: occ NTO and central atom",i+ncor,OccOrbitals(ncor+i)%centralatom
+        write(DECinfo%output,'(x,a,2i4)') "LCCX: vir NTO and central atom",i+nocc,VirOrbitals(nocc+i)%centralatom
         if (.not.(occ_list(i) .and. vir_list(i))) then
            call lsquit("ERROR(lccx_fragment_driver): one or several&
               & NTOs are not included in fragment",DECinfo%output)

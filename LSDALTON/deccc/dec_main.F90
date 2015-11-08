@@ -509,7 +509,7 @@ contains
      real(realk), pointer :: optwrk(:), sv(:)
 
      integer :: p,q,a,i,n,nsv,ncor,nval
-     integer :: nexci,nocc,nvir,ndim,nolmo, nvlmo
+     integer :: nexci,nocc,nvir,ndim,nolmo, nvlmo, nato
      integer :: lupri,luerr,lun
      integer :: INFO, lwork
      integer, pointer :: iwork(:)
@@ -522,6 +522,7 @@ contains
 
      ndim = S%nrow
      ncor = count_ncore(ls)
+     nato = get_num_atoms(ls)
      nocc = config%decomp%nocc
      nval = nocc - ncor
      nvir = ndim - nocc
@@ -562,8 +563,8 @@ contains
         if (i<1) then
            call lsquit("ERROR: NTOs singular values do not make sence in LCCX",lupri)
         else
-           write(lupri,'(/,x,a,i5,a)') "The first ",i," NTO are frozen, the rest are localized"
-           write(lupri,'(x,a,F8.3,/)') "smallest frozen NTO's relative sv^2",100*sv(i)*sv(i)/norm,"%"
+           write(lupri,'(/,x,a,i5,a)') "LCCX: The first ",i," NTO are frozen, the rest are localized"
+           write(lupri,'(x,a,F8.3,/)') "LCCX: smallest frozen NTO's relative sv^2",100*sv(i)*sv(i)/norm,"%"
         end if
 
 
@@ -593,7 +594,20 @@ contains
 #ifdef VAR_DEC
         DECinfo%JacobianNumEival = n
         DECinfo%nNTO_pairs=i
+
+        ! Include Only EOS around main NTO
+        DECinfo%LCCX_norb=0
+        write(DECinfo%output,'(/,x,a,i4)') "LCCX: ite 1 # orbs around each NTO",DECinfo%LCCX_norb
+        call dec_main_prog_input(ls,config,F,D,NTO,ener)
+
+        ! Include 5 average atom around each NTO
+        DECinfo%LCCX_norb=ceiling(5.0E0_realk*ndim/nato)
+        write(DECinfo%output,'(x,a,i4)') "LCCX: ite 2 # orbs around each NTO",DECinfo%LCCX_norb
+        call dec_main_prog_input(ls,config,F,D,NTO,ener)
+
+        ! Include all orbitals
         DECinfo%LCCX_norb=ndim
+        write(DECinfo%output,'(x,a,i4)') "LCCX: ite 3 # orbs around each NTO",DECinfo%LCCX_norb
         call dec_main_prog_input(ls,config,F,D,NTO,ener)
 #else
         call lsquit('DEC with LCCX requires -DVAR_DEC (-DENABLE_DEC=ON) ',lupri)
