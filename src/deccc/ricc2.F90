@@ -19,6 +19,8 @@ module ricc2_module
    ! routines
    use ri_util_module
    use memory_handling
+   use tensor_interface_module
+   use reorder_frontend_module
 
    private
 
@@ -26,7 +28,7 @@ module ricc2_module
 
 contains
 
-subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2,ppfock,qqfock,pqfock,qpfock, &
+subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2in, &
       & fock,t1fock,omega1,xo,xv,yo,yv,MyLsItem,iter,govov,local)
 
    implicit none
@@ -43,19 +45,14 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2,ppfock,qqfock,pqfock,qp
    !> full doubles residual
    type(tensor),intent(inout) :: omega2
    !> the current guess doubles amplitudes
-   type(tensor),intent(inout) :: t2
-   !> on output this contains the occupied-occupied block of the t1-fock matrix
-   real(realk),intent(inout) :: ppfock(no*no)
-   !> on output this contains the virtual-virtual block of the t1-fock matrix
-   real(realk),intent(inout) :: qqfock(nv*nv)
-   !> on output this contains the occupied-virtual block of the t1-fock matrix
-   real(realk),intent(inout) :: pqfock(no*nv)
-   !> on output this contains the virtual-occupied block of the t1-fock matrix
-   real(realk),intent(inout) :: qpfock(nv*no)
+   type(tensor),intent(inout) :: t2in
    !> the ao-fock-matrix
    real(realk),intent(inout) :: fock(nb*nb),t1fock(nb*nb)
    !> the singles residual
    real(realk),intent(inout) :: omega1(no*nv)
+   !> the singles amplitudes ordered as [no,nv]
+   !real(realk),intent(inout) :: t1(no*nv)
+   type(tensor) :: t1
    !> transformation matrices for t1-transformed integrals
    real(realk) :: xo(:),xv(:),yo(:),yv(:)
 
@@ -78,7 +75,8 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2,ppfock,qqfock,pqfock,qp
    !  ---------------
 
    !> Integral stuff
-   real(realk), pointer :: VPQ(:,:), Bint_oo(:), Bint_vo(:)
+   type(tensor) :: VPQ
+   real(realk), pointer :: Bint_oo(:), Bint_vo(:), Bint_ov(:)
    integer :: nbatchx, nx
    character :: intspec(5)
    logical :: create_VPQ
@@ -87,7 +85,20 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2,ppfock,qqfock,pqfock,qp
    logical :: master
    integer(kind=ls_mpik) :: myrank, nnodes
 
-   print *, "RICC2 DBG: jusqu'ici tout va bien 1"
+   ! T1-Fock matrices
+   real(realk), pointer :: foo(:,:)
+   real(realk), pointer :: fvv(:,:)
+   real(realk), pointer :: fov(:,:)
+   real(realk), pointer :: fvo(:,:)
+
+   ! Other stuff
+   type(tensor) :: Yinter
+   real(realk), pointer :: interQ(:), w1(:), w2(:)
+   integer :: w1size, w2size
+   integer :: i,j,a,b,ii,jj
+   real(realk) :: div
+
+   print *, "RICC2 DBG: Enter routine"
 
    ! Set MPI related info
    ! --------------------
@@ -109,32 +120,133 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2,ppfock,qqfock,pqfock,qp
    intspec(5) = 'C' !Coulomb Operator
    nx = mylsitem%input%molecule%nbastAUX
 
+   ! Allocation
+   ! ----------
+   call tensor_init(VPQ,[nx,nx],2)
+   call tensor_zero(VPQ)
+   call tensor_init(t1,[nv,no],2)
+   call tensor_zero(t1)
+   call tensor_init(Yinter,[nv,no,nx],3)
+   call tensor_zero(Yinter)
+   call mem_alloc(fov,no,nv,'RI-CC2: fov')
+   call mem_alloc(fvo,nv,no,'RI-CC2: fvo')
+   call mem_alloc(foo,no,no,'RI-CC2: foo')
+   call mem_alloc(fvv,nv,nv,'RI-CC2: fvv')
+   call mem_alloc(interQ,nx,'RI-CC2: interQ')
+   w1size = max(nx*no*no, no*nv*no*nv, nv*no*nx)
+   call mem_alloc(w1,w1size,'RI-CC2: work array 1')
+   w2size = max(no*no*nx, nv*nv, no*no, nv*no*nv*no)
+   call mem_alloc(w2,w2size,'RI-CC2: work array 2')
+   interQ = 0.0e0_realk
+   w1 = 0.0e0_realk
+   w2 = 0.0e0_realk
+   fov = 0.0e0_realk
+   fvo = 0.0e0_realk
+   foo = 0.0e0_realk
+   fvv = 0.0e0_realk
+
+
+
+
+
    ! 1) Get t1-transformed transformation matrices
    ! ---------------------------------------------
 
+
+   print *, "RICC2 DBG: Get three center integrals"
    ! 2) Get three center integrals in MO B^Q_pi 
    ! ------------------------------------------
    create_VPQ = .true.
-   call mem_alloc(VPQ,nx,nx,'RI-CC2:VPQ')
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.true., &
-     & .false.,xo,no,yo,no,myrank,nnodes,Bint_oo,nbatchx,VPQ, &
+     & .false.,xo,no,yo,no,myrank,nnodes,Bint_oo,nbatchx,VPQ%elm1, &
      & create_VPQ,intspec,.false.)
-   print *, "RICC2 DBG: jusqu'ici tout va bien 2"
 
    create_VPQ = .false.
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.true., &
-     & .false.,xv,nv,yo,no,myrank,nnodes,Bint_vo,nbatchx,VPQ, &
+     & .false.,xv,nv,yo,no,myrank,nnodes,Bint_vo,nbatchx,VPQ%elm1, &
+     & create_VPQ,intspec,.false.)
+
+   call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.true., &
+     & .false.,xo,no,yv,nv,myrank,nnodes,Bint_ov,nbatchx,VPQ%elm1, &
      & create_VPQ,intspec,.false.)
 
 
+
+
+   print *, "RICC2 DBG: Get interQ"
    ! 3.1) Get intermediate inter^Q = sum_kc B^Q_kc t_kc
    ! --------------------------------------------------
+   ! interQ[Q] <= B[Q,k,c] t[k,c]
+   call dgemv('n',nx,no*nv,1.0E0_realk,Bint_ov,nx,t1%elm1,1,0.0E0_realk,interQ,1)
 
+
+   print *, "RICC2 DBG: Get fov"
    ! 3.2) Get t1-transformed MO fock matrix F_ia
    ! -------------------------------------------
+   ! F_ia = 2 sum_Q inter^Q B^Q_ia - sum_{Q,jb} B^Q_ja B^Q_ib t_jb
+   !
+   ! w1[Q,i;j] <=  B[Q,i;b] t[j;b]^T
+   call dgemm('n','t',nx*no,no,nv,1.0e0_realk,Bint_ov,nx*no,t1%elm1,no,0.0e0_realk,w1,nx*no)
+   !
+   ! w2[i,Q,j] <= w1[Q,i,j] (reordering)
+   call array_reorder_3d(1.0e0_realk,w1,nx,no,no,[2,1,3],0.0e0_realk,w2)
+   !
+   ! fov[i,a] <= w2[i;Q,j] B[Q,j;a]
+   call dgemm('n','n',no,nv,nx*no,1.0e0_realk,w2,no,Bint_ov,nx*no,0.0e0_realk,fov,no)
+   !
+   ! fov[i,a] <= 2 interQ[Q] B[Q;i,a] - fov[i,a]
+   call dgemv('t',nx,no*nv,2.0E0_realk,Bint_ov,nx,interQ,1,-1.0E0_realk,fov,1)
+
+
+
+
+
+   print *, "RICC2 DBG: Get t2 amplitudes"
+   ! Get T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
+   !
+   ! w1[a,i;b,j] <= B[Q;a,i]^T B[Q;b,j]
+   call dgemm('t','n',nv*no,nv*no,nx,1.0e0_realk,Bint_vo,nx,Bint_vo,nx,0.0e0_realk,w1,nv*no)
+   !
+   ! foo[i;j] <= xo[alpha;i]^T fock[alpha; beta] yo[beta;j]
+   call dgemm('t','n',no,nb,nb,1.0E0_realk,xo,nb,fock,nb,0.0E0_realk,w2,no)
+   call dgemm('n','n',no,no,nb,1.0E0_realk,w2,no,yo,nb,0.0E0_realk,Foo,no)
+   !
+   ! fvv[a;b] <= xv[alpha;a]^T fock[alpha; beta] yv[beta;b]
+   call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv,nb,fock,nb,0.0E0_realk,w2,nv)
+   call dgemm('n','n',nv,nv,nb,1.0E0_realk,w2,nv,yv,nb,0.0E0_realk,Fvv,nv)
+   !
+   ! w2 contains symmetrized doubles amplitudes:
+   ! w2[a,i,b,j] <= (2 w1[a,i,b,j] - w1[a,j,b,i])/(foo[i,i] - fvv[a,a] + foo[j,j] - fvv[b,b])
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+               ii = a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv
+               jj = a + (j-1)*nv + (b-1)*nv*no + (i-1)*nv*no*nv
+               div = foo(i,i) - fvv(a,a) + foo(j,j) - fvv(b,b)
+               w2(ii) = (2.0E0_realk*w1(ii) - w1(jj))/div
+            end do
+         end do
+      end do
+   end do
+   call print_norm(w2,i8*nv*no*nv*no,"RI-CC2 DBG: norm t2",.true.)
 
    ! 4) Y-intermediates and I contribution to residual
    ! -------------------------------------------------
+   !
+   ! w1[b,j,P] <= B[P,b,j] (reordering)
+   call array_reorder_3d(1.0e0_realk,Bint_ov,nx,no,nv,[2,3,1],0.0e0_realk,w1)
+   !
+   ! Yinter[a,i;P] <= w2[a,i;b,j] w1[b,j;P]
+   call dgemm('n','n',nv*no,nx,nv*no,1.0E0_realk,w2,nv*no,w1,nv*no,0.0E0_realk,Yinter%elm1,nv*no)
+
+   print *, "RICC2 DBG: Get I part of residual"
+
+
+
+
+
+
 
    ! 5) Get Lambda intermediates and J and G contribution to residual
    ! ----------------------------------------------------------------
@@ -142,7 +254,16 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2,ppfock,qqfock,pqfock,qp
    ! 6) Get full residual
    ! --------------------
 
-   call mem_dealloc(VPQ)
+   call tensor_free(VPQ)
+   call tensor_free(t1)
+   call tensor_free(Yinter)
+   call mem_dealloc(interQ)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(fov)
+   call mem_dealloc(fvo)
+   call mem_dealloc(foo)
+   call mem_dealloc(fvv)
    call lsquit('RI-CC2 residual not completely in yet',DECinfo%output)
 
 
