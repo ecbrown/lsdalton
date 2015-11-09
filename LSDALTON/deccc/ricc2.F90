@@ -4,10 +4,21 @@
 
 module ricc2_module
 
+   ! Types
    use precision
-   use dec_typedef_module
    use typedeftype
+   use dec_typedef_module
    use tensor_type_def_module
+
+#ifdef VAR_MPI
+   use infpar_module
+   use lsmpi_type
+   use lsmpi_module
+#endif
+
+   ! routines
+   use ri_util_module
+   use memory_handling
 
    private
 
@@ -45,8 +56,8 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2,ppfock,qqfock,pqfock,qp
    real(realk),intent(inout) :: fock(nb*nb),t1fock(nb*nb)
    !> the singles residual
    real(realk),intent(inout) :: omega1(no*nv)
-   !> contains the transformation matrices for t1-transformed integrals
-   real(realk),pointer :: xo(:),xv(:),yo(:),yv(:)
+   !> transformation matrices for t1-transformed integrals
+   real(realk) :: xo(:),xv(:),yo(:),yv(:)
 
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: MyLsItem
@@ -63,7 +74,77 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2,ppfock,qqfock,pqfock,qp
    !> Are large tensor kept locally or distributed?
    logical, intent(in) :: local
 
-   call lsquit('RI-CC2 residual not implemented yet',DECinfo%output)
+   !> Local variables
+   !  ---------------
+
+   !> Integral stuff
+   real(realk), pointer :: VPQ(:,:), Bint_oo(:), Bint_vo(:)
+   integer :: nbatchx, nx
+   character :: intspec(5)
+   logical :: create_VPQ
+
+   ! MPI stuff
+   logical :: master
+   integer(kind=ls_mpik) :: myrank, nnodes
+
+   print *, "RICC2 DBG: jusqu'ici tout va bien 1"
+
+   ! Set MPI related info
+   ! --------------------
+   myrank        = int(0,kind=ls_mpik)
+   nnodes        = 1
+   master        = .true.
+#ifdef VAR_MPI
+   myrank        = infpar%lg_mynum
+   nnodes        = infpar%lg_nodtot
+   master        = (mynum == infpar%master)
+#endif
+
+   ! Set 3-center integrals specifications
+   ! -------------------------------------
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(4) = 'C' !Coulomb Operator
+   intspec(5) = 'C' !Coulomb Operator
+   nx = mylsitem%input%molecule%nbastAUX
+
+   ! 1) Get t1-transformed transformation matrices
+   ! ---------------------------------------------
+
+   ! 2) Get three center integrals in MO B^Q_pi 
+   ! ------------------------------------------
+   create_VPQ = .true.
+   call mem_alloc(VPQ,nx,nx,'RI-CC2:VPQ')
+   call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.true., &
+     & .false.,xo,no,yo,no,myrank,nnodes,Bint_oo,nbatchx,VPQ, &
+     & create_VPQ,intspec,.false.)
+   print *, "RICC2 DBG: jusqu'ici tout va bien 2"
+
+   create_VPQ = .false.
+   call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.true., &
+     & .false.,xv,nv,yo,no,myrank,nnodes,Bint_vo,nbatchx,VPQ, &
+     & create_VPQ,intspec,.false.)
+
+
+   ! 3.1) Get intermediate inter^Q = sum_kc B^Q_kc t_kc
+   ! --------------------------------------------------
+
+   ! 3.2) Get t1-transformed MO fock matrix F_ia
+   ! -------------------------------------------
+
+   ! 4) Y-intermediates and I contribution to residual
+   ! -------------------------------------------------
+
+   ! 5) Get Lambda intermediates and J and G contribution to residual
+   ! ----------------------------------------------------------------
+
+   ! 6) Get full residual
+   ! --------------------
+
+   call mem_dealloc(VPQ)
+   call lsquit('RI-CC2 residual not completely in yet',DECinfo%output)
+
 
 end subroutine
 
