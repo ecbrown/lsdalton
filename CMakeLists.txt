@@ -130,8 +130,8 @@ if(ENABLE_GPU)
 endif()
 
 include_directories(
-    ${CMAKE_SOURCE_DIR}/LSDALTON/dft
-    ${CMAKE_SOURCE_DIR}/LSDALTON/geomopt
+    ${CMAKE_SOURCE_DIR}/src/dft
+    ${CMAKE_SOURCE_DIR}/src/geomopt
     ${CMAKE_Fortran_MODULE_DIRECTORY}
     ${PROJECT_BINARY_DIR}
     )
