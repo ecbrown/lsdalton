@@ -1,6 +1,6 @@
 ci-mpi:
-   script: "bash ./LSDALTON/cdash-recipes/run.bash GitlabCI mpi"
+   script: "bash ./maintenance/cdash/run.bash GitlabCI mpi"
 ci-omp:
-   script: "bash ./LSDALTON/cdash-recipes/run.bash GitlabCI omp"
+   script: "bash ./maintenance/cdash/run.bash GitlabCI omp"
 ci-gpu:
-   script: "bash ./LSDALTON/cdash-recipes/run.bash GitlabCI gpu"
+   script: "bash ./maintenance/cdash/run.bash GitlabCI gpu"

@@ -3,17 +3,17 @@ set(LSDALTON_EXTERNAL_LIBS)
 if(ENABLE_SCALASCA)
     set(SCALASCA_INSTRUMENT ${CMAKE_Fortran_COMPILER})
     configure_script(
-        ${CMAKE_SOURCE_DIR}/LSDALTON/scalasca.in
+        ${CMAKE_SOURCE_DIR}/src/scalasca.in
         ${PROJECT_BINARY_DIR}/scalascaf90.sh
         )
     set(SCALASCA_INSTRUMENT ${CMAKE_C_COMPILER})
     configure_script(
-        ${CMAKE_SOURCE_DIR}/LSDALTON/scalasca.in
+        ${CMAKE_SOURCE_DIR}/src/scalasca.in
         ${PROJECT_BINARY_DIR}/scalascaCC.sh
         )
     set(SCALASCA_INSTRUMENT ${CMAKE_CXX_COMPILER})
     configure_script(
-        ${CMAKE_SOURCE_DIR}/LSDALTON/scalasca.in
+        ${CMAKE_SOURCE_DIR}/src/scalasca.in
         ${PROJECT_BINARY_DIR}/scalascaCXX.sh
         )
     unset(SCALASCA_INSTRUMENT)
@@ -24,17 +24,17 @@ endif()
 if(ENABLE_VAMPIRTRACE)
 #    set(VAMPIRTRACE_INSTRUMENT ${CMAKE_Fortran_COMPILER})
 #    configure_script(
-#        ${CMAKE_SOURCE_DIR}/LSDALTON/vampirtrace.in
+#        ${CMAKE_SOURCE_DIR}/src/vampirtrace.in
 #        ${PROJECT_BINARY_DIR}/vampirtracef90.sh
 #        )
 #    set(VAMPIRTRACE_INSTRUMENT ${CMAKE_C_COMPILER})
 #    configure_script(
-#        ${CMAKE_SOURCE_DIR}/LSDALTON/vampirtrace.in
+#        ${CMAKE_SOURCE_DIR}/src/vampirtrace.in
 #        ${PROJECT_BINARY_DIR}/vampirtraceCC.sh
 #        )
 #    set(VAMPIRTRACE_INSTRUMENT ${CMAKE_CXX_COMPILER})
 #    configure_script(
-#        ${CMAKE_SOURCE_DIR}/LSDALTON/vampirtrace.in
+#        ${CMAKE_SOURCE_DIR}/src/vampirtrace.in
 #        ${PROJECT_BINARY_DIR}/vampirtraceCXX.sh
 #        )
 #    unset(VAMPIRTRACE_INSTRUMENT)
@@ -142,24 +142,25 @@ if(ENABLE_PCMSOLVER)
         ${LSDALTON_PCM_SOURCES})
 endif()
 
-set(ExternalProjectCMakeArgs
-    -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
-    -DCMAKE_INSTALL_PREFIX=${PROJECT_BINARY_DIR}/external
-    -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
-    -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
-    -DPARENT_MODULE_DIR=${PROJECT_BINARY_DIR}/modules
-    )
 if(ENABLE_RSP)
-add_external(ls-matrix-defop)
-set(LSDALTON_EXTERNAL_LIBS
-    ${PROJECT_BINARY_DIR}/external/lib/libmatrix-defop.a
-    ${PROJECT_BINARY_DIR}/lib/libmatrixulib.a
-    ${LSDALTON_EXTERNAL_LIBS}
-    )
+    set(ExternalProjectCMakeArgs
+        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+        -DCMAKE_INSTALL_PREFIX=${PROJECT_BINARY_DIR}/external
+        -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
+        -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
+        -DPARENT_MODULE_DIR=${PROJECT_BINARY_DIR}/modules
+        )
+    add_external(ls-matrix-defop)
+    unset(ExternalProjectCMakeArgs)
+    set(LSDALTON_EXTERNAL_LIBS
+        ${PROJECT_BINARY_DIR}/external/lib/libmatrix-defop.a
+        ${PROJECT_BINARY_DIR}/lib/libmatrixulib.a
+        ${LSDALTON_EXTERNAL_LIBS}
+        )
 
-add_dependencies(ls-matrix-defop matrixmlib)
-add_dependencies(ls-matrix-defop matrixolib)
-add_dependencies(ls-matrix-defop matrixulib)
+    add_dependencies(ls-matrix-defop matrixmlib)
+    add_dependencies(ls-matrix-defop matrixolib)
+    add_dependencies(ls-matrix-defop matrixulib)
 endif()
 
 add_library(
@@ -191,7 +192,7 @@ target_link_libraries(lsutillib lsutiltypelib_common)
 
 add_library(
     xcfun_interface
-    LSDALTON/xcfun_host/xcfun_host.F90
+    src/xcfun_host/xcfun_host.F90
     )
 
 add_dependencies(xcfun_interface lsutillib_precision)
@@ -209,6 +210,7 @@ if(ENABLE_XCFUN)
         -DPARENT_DEFINITIONS="-DVAR_LSDALTON"
         )
     add_external(xcfun)
+    unset(ExternalProjectCMakeArgs)
     include_directories(${PROJECT_BINARY_DIR}/external/xcfun-build)
     add_dependencies(xcfun_interface xcfun)
     add_definitions(-DVAR_XCFUN)
@@ -291,24 +293,25 @@ add_library(
 
 target_link_libraries(rspsolverlib solverutillib)
 
-set(ExternalProjectCMakeArgs
-    -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
-    -DCMAKE_INSTALL_PREFIX=${PROJECT_BINARY_DIR}/external
-    -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
-    -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
-    -DPARENT_MODULE_DIR=${PROJECT_BINARY_DIR}/modules
-    )
 if(ENABLE_RSP)
-add_external(ls-openrsp)
-set(LSDALTON_EXTERNAL_LIBS
-    ${PROJECT_BINARY_DIR}/external/lib/libopenrsp.a
-    ${LSDALTON_EXTERNAL_LIBS}
-    )
+    set(ExternalProjectCMakeArgs
+        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+        -DCMAKE_INSTALL_PREFIX=${PROJECT_BINARY_DIR}/external
+        -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
+        -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
+        -DPARENT_MODULE_DIR=${PROJECT_BINARY_DIR}/modules
+        )
+    add_external(ls-openrsp)
+    unset(ExternalProjectCMakeArgs)
+    set(LSDALTON_EXTERNAL_LIBS
+        ${PROJECT_BINARY_DIR}/external/lib/libopenrsp.a
+        ${LSDALTON_EXTERNAL_LIBS}
+        )
 
-add_dependencies(ls-openrsp ls-matrix-defop)
-add_dependencies(ls-openrsp solverutillib)
-add_dependencies(ls-openrsp rspsolverlib)
-add_dependencies(ls-openrsp lsutiltypelib_common)
+    add_dependencies(ls-openrsp ls-matrix-defop)
+    add_dependencies(ls-openrsp solverutillib)
+    add_dependencies(ls-openrsp rspsolverlib)
+    add_dependencies(ls-openrsp lsutiltypelib_common)
 endif()
 
 add_library(
@@ -324,27 +327,27 @@ endif()
 
 if(ENABLE_REAL_SP)
    set(CCSDPT_SINGLE_PREC_SOURCE
-       ${CMAKE_SOURCE_DIR}/LSDALTON/deccc/ccsdpt_kernels_sp.F90
-       ${CMAKE_SOURCE_DIR}/LSDALTON/deccc/ccsdpt_full_sp.F90
-       ${CMAKE_SOURCE_DIR}/LSDALTON/deccc/ccsdpt_dec_sp.F90
+       ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_kernels_sp.F90
+       ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_full_sp.F90
+       ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_dec_sp.F90
        )
 endif()
 
 if(ENABLE_REAL_SP)
    get_directory_property(LIST_OF_DEFINITIONS DIRECTORY ${CMAKE_SOURCE_DIR} COMPILE_DEFINITIONS)
-   if(${CMAKE_SOURCE_DIR}/LSDALTON/deccc/ccsdpt_kernels.F90 IS_NEWER_THAN ${CMAKE_SOURCE_DIR}/LSDALTON/deccc/ccsdpt_kernels_sp.F90 OR
-     ${CMAKE_SOURCE_DIR}/LSDALTON/deccc/ccsdpt_full.F90 IS_NEWER_THAN ${CMAKE_SOURCE_DIR}/LSDALTON/deccc/ccsdpt_full_sp.F90 OR
-     ${CMAKE_SOURCE_DIR}/LSDALTON/deccc/ccsdpt_dec.F90 IS_NEWER_THAN ${CMAKE_SOURCE_DIR}/LSDALTON/deccc/ccsdpt_dec_sp.F90)
+   if(${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_kernels.F90 IS_NEWER_THAN ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_kernels_sp.F90 OR
+     ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_full.F90 IS_NEWER_THAN ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_full_sp.F90 OR
+     ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_dec.F90 IS_NEWER_THAN ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_dec_sp.F90)
      add_custom_command(
      OUTPUT
      ${CCSDPT_SINGLE_PREC_SOURCE}
      COMMAND
-     bash ${CMAKE_SOURCE_DIR}/LSDALTON/deccc/ccsdpt_sp.sh CMAKE_BUILD=${CMAKE_SOURCE_DIR}/LSDALTON/deccc ${LIST_OF_DEFINITIONS}
+     bash ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_sp.sh CMAKE_BUILD=${CMAKE_SOURCE_DIR}/src/deccc ${LIST_OF_DEFINITIONS}
      DEPENDS
-     ${CMAKE_SOURCE_DIR}/LSDALTON/deccc/ccsdpt_kernels.F90
-     ${CMAKE_SOURCE_DIR}/LSDALTON/deccc/ccsdpt_full.F90
-     ${CMAKE_SOURCE_DIR}/LSDALTON/deccc/ccsdpt_dec.F90
-     ${CMAKE_SOURCE_DIR}/LSDALTON/deccc/ccsdpt_sp.sh
+     ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_kernels.F90
+     ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_full.F90
+     ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_dec.F90
+     ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_sp.sh
      )
    endif()
    unset(LIST_OF_DEFINITIONS)
@@ -393,7 +396,7 @@ target_link_libraries(geooptlib lsintlib)
 
 # QcMatrix
 if(ENABLE_QCMATRIX)
-    add_subdirectory(LSDALTON/qcmatrix ${CMAKE_BINARY_DIR}/qcmatrix)
+    add_subdirectory(src/qcmatrix ${CMAKE_BINARY_DIR}/qcmatrix)
     add_definitions(-DENABLE_LS_QCMATRIX)
     add_dependencies(linearslib ls_qcmatrix_wrapper)
     set(LSDALTON_EXTERNAL_LIBS
@@ -403,7 +406,7 @@ endif()
 
 # OpenRSP
 if(ENABLE_OPENRSP)
-    add_subdirectory(LSDALTON/openrsp ${CMAKE_BINARY_DIR}/openrsp)
+    add_subdirectory(src/openrsp ${CMAKE_BINARY_DIR}/openrsp)
     add_definitions(-DENABLE_LS_OPENRSP)
     add_dependencies(linearslib ls_openrsp_wrapper)
     set(LSDALTON_EXTERNAL_LIBS
@@ -461,7 +464,7 @@ if(CUDA_FOUND)
         -DCMAKE_CXX_COMPILER=g++
         )
     ExternalProject_Add(cuda_interface
-        SOURCE_DIR  ${PROJECT_SOURCE_DIR}/LSDALTON/cuda
+        SOURCE_DIR  ${PROJECT_SOURCE_DIR}/src/cuda
         BINARY_DIR  ${PROJECT_BINARY_DIR}/cuda/build
         STAMP_DIR   ${PROJECT_BINARY_DIR}/cuda/stamp
         TMP_DIR     ${PROJECT_BINARY_DIR}/cuda/tmp
@@ -480,7 +483,7 @@ endif()
 if(NOT ENABLE_CHEMSHELL)
     add_executable(
         lsdalton.x
-        ${CMAKE_SOURCE_DIR}/LSDALTON/lsdaltonsrc/lsdalton_wrapper.f90
+        ${CMAKE_SOURCE_DIR}/src/lsdaltonsrc/lsdalton_wrapper.f90
         ${LINK_FLAGS}
         )
 

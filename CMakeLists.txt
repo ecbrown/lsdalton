@@ -80,7 +80,7 @@ if(ENABLE_OPENRSP)
 endif()
 
 # Disable PCMSolver library for PGI
-if(CMAKE_CXX_COMPILER_ID MATCHES PGI)
+if((CMAKE_CXX_COMPILER_ID MATCHES PGI) OR (CMAKE_CXX_COMPILER_ID MATCHES Cray))
     set(ENABLE_PCMSOLVER OFF)
 endif()
 
@@ -130,8 +130,8 @@ if(ENABLE_GPU)
 endif()
 
 include_directories(
-    ${CMAKE_SOURCE_DIR}/LSDALTON/dft
-    ${CMAKE_SOURCE_DIR}/LSDALTON/geomopt
+    ${CMAKE_SOURCE_DIR}/src/dft
+    ${CMAKE_SOURCE_DIR}/src/geomopt
     ${CMAKE_Fortran_MODULE_DIRECTORY}
     ${PROJECT_BINARY_DIR}
     )
@@ -160,7 +160,7 @@ configure_script(
     ${CMAKE_BINARY_DIR}/lsdalton
     )
 configure_script(
-    ${CMAKE_SOURCE_DIR}/DALTON/dalton_config.in
+    ${CMAKE_SOURCE_DIR}/dalton_config.in
     ${CMAKE_BINARY_DIR}/dalton_config.h
     )
 
@@ -189,8 +189,8 @@ execute_process(COMMAND cp -r ${CMAKE_SOURCE_DIR}/basis ${CMAKE_BINARY_DIR})
 # copy test scripts to build/test
 # FIXME this will not work on windows
 execute_process(COMMAND mkdir -p ${CMAKE_BINARY_DIR}/test)
-execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/LSDALTON/test/runtest.py ${CMAKE_BINARY_DIR}/test)
-execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/LSDALTON/test/runtest_lsdalton.py ${CMAKE_BINARY_DIR}/test)
+execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/test/runtest.py ${CMAKE_BINARY_DIR}/test)
+execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/test/runtest_lsdalton.py ${CMAKE_BINARY_DIR}/test)
 
 # this controlls "make install" target
 include(ConfigMakeInstall)
