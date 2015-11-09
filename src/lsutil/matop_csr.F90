@@ -51,6 +51,9 @@ module matrix_operations_csr
   public :: mat_csr_inquire_cutoff
   public :: mat_csr_zero_cutoff
 
+  interface mat_csr_allocate
+     module procedure mat_csr_allocate_i4, mat_csr_allocate_i8
+  end interface mat_csr_allocate
   
 contains
   !> \brief See mat_init in mat-operations.f90
@@ -79,10 +82,21 @@ contains
 #endif
   end subroutine mat_csr_init
 
-  subroutine mat_csr_allocate(a,nnz)
+  subroutine mat_csr_allocate_i4(a,nnz)
     implicit none
     TYPE(Matrix) :: a 
-    integer, intent(in) :: nnz
+    integer(kind=4), intent(in) :: nnz
+#ifdef VAR_CSR
+    integer(kind=long) :: nnz_long
+    nnz_long = nnz
+    call mat_csr_allocate_i8(a,nnz_long)
+#endif
+  end subroutine mat_csr_allocate_i4
+
+  subroutine mat_csr_allocate_i8(a,nnz)
+    implicit none
+    TYPE(Matrix) :: a 
+    integer(kind=long), intent(in) :: nnz
 #ifdef VAR_CSR
     integer(kind=long) :: nsize
 
@@ -109,7 +123,7 @@ contains
 
     a%nnz = nnz 
 #endif
-  end subroutine mat_csr_allocate
+  end subroutine mat_csr_allocate_i8
 
   subroutine mat_csr_copy(alpha,a,b)
      implicit none
