@@ -80,7 +80,7 @@ if(ENABLE_OPENRSP)
 endif()
 
 # Disable PCMSolver library for PGI
-if(CMAKE_CXX_COMPILER_ID MATCHES PGI)
+if((CMAKE_CXX_COMPILER_ID MATCHES PGI) OR (CMAKE_CXX_COMPILER_ID MATCHES Cray))
     set(ENABLE_PCMSOLVER OFF)
 endif()
 
@@ -130,8 +130,8 @@ if(ENABLE_GPU)
 endif()
 
 include_directories(
-    ${CMAKE_SOURCE_DIR}/LSDALTON/dft
-    ${CMAKE_SOURCE_DIR}/LSDALTON/geomopt
+    ${CMAKE_SOURCE_DIR}/src/dft
+    ${CMAKE_SOURCE_DIR}/src/geomopt
     ${CMAKE_Fortran_MODULE_DIRECTORY}
     ${PROJECT_BINARY_DIR}
     )
