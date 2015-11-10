@@ -8,34 +8,34 @@ def main():
 
    all_good = True
    good     = True
-   good = compare_struct_and_its_bcast("../lsutil/dec_typedef.F90","decsettings","../deccc/decmpi.F90","mpicopy_dec_settings",exceptions=["cc_models"])
+   good = compare_struct_and_its_bcast("../src/lsutil/dec_typedef.F90","decsettings","../src/deccc/decmpi.F90","mpicopy_dec_settings",exceptions=["cc_models"])
    all_good = all_good and good
 
-   good = compare_struct_and_its_bcast("../lsutil/TYPE-DEF.F90","LSSETTING","../lsutil/lsmpi-operations.F90","mpicopy_setting",exceptions=["comm","molbuild","basbuild","fragbuild","numnodes","node","lstensor_attached","lhsdmatalloc","rhsdmatalloc","lhsdalloc","rhsdalloc","lhssameasrhsdmat"])
+   good = compare_struct_and_its_bcast("../src/lsutil/TYPE-DEF.F90","LSSETTING","../src/lsutil/lsmpi-operations.F90","mpicopy_setting",exceptions=["comm","molbuild","basbuild","fragbuild","numnodes","node","lstensor_attached","lhsdmatalloc","rhsdmatalloc","lhsdalloc","rhsdalloc","lhssameasrhsdmat"])
    all_good = all_good and good
 
-   good = compare_struct_and_its_bcast("../lsutil/TYPE-DEF.F90","integralconfig","../lsutil/lsmpi-operations.F90","mpicopy_integralconfig")
+   good = compare_struct_and_its_bcast("../src/lsutil/TYPE-DEF.F90","integralconfig","../src/lsutil/lsmpi-operations.F90","mpicopy_integralconfig")
    all_good = all_good and good
 
-   good = compare_struct_and_its_bcast("../lsutil/TYPE-DEF.F90","lsintscheme","../lsutil/lsmpi-operations.F90","mpicopy_scheme")
+   good = compare_struct_and_its_bcast("../src/lsutil/TYPE-DEF.F90","lsintscheme","../src/lsutil/lsmpi-operations.F90","mpicopy_scheme")
    all_good = all_good and good
 
-   good = compare_struct_and_its_bcast("../lsutil/TYPE-DEF.F90","DALTONINPUT","../lsutil/lsmpi-operations.F90","mpicopy_daltoninput",exceptions=["numnodes","node"])
+   good = compare_struct_and_its_bcast("../src/lsutil/TYPE-DEF.F90","DALTONINPUT","../src/lsutil/lsmpi-operations.F90","mpicopy_daltoninput",exceptions=["numnodes","node"])
    all_good = all_good and good
 
-   good = compare_struct_and_its_bcast("../lsutil/dftType.F90","DFTparam","../lsutil/dft_operations.F90","mpicopy_DFTparam",exceptions=["dftfuncObject"])
+   good = compare_struct_and_its_bcast("../src/lsutil/dftType.F90","DFTparam","../src/lsutil/dft_operations.F90","mpicopy_DFTparam",exceptions=["dftfuncObject"])
    all_good = all_good and good
 
-   good = compare_struct_and_its_bcast("../lsutil/f12.F90","GaussianGeminal","../lsutil/lsmpi-operations.F90","mpicopy_GaussianGeminal")
+   good = compare_struct_and_its_bcast("../src/lsutil/f12.F90","GaussianGeminal","../src/lsutil/lsmpi-operations.F90","mpicopy_GaussianGeminal")
    all_good = all_good and good
 
-   good = compare_struct_and_its_bcast("../lsutil/BasisinfoType.F90","basissetinfo","../lsutil/lsmpi-operations.F90","mpicopy_basissetinfo",exceptions=["Chargeindex"])
+   good = compare_struct_and_its_bcast("../src/lsutil/BasisinfoType.F90","basissetinfo","../src/lsutil/lsmpi-operations.F90","mpicopy_basissetinfo",exceptions=["Chargeindex"])
    all_good = all_good and good
 
-   good = compare_struct_and_its_bcast("../lsutil/BasisinfoType.F90","basissetinfo","../lsutil/lsmpi-operations.F90","mpicopy_basissetinfo",exceptions=["Chargeindex"])
+   good = compare_struct_and_its_bcast("../src/lsutil/BasisinfoType.F90","basissetinfo","../src/lsutil/lsmpi-operations.F90","mpicopy_basissetinfo",exceptions=["Chargeindex"])
    all_good = all_good and good
 
-   good = compare_struct_and_its_bcast("../lsutil/MoleculeType.F90","moleculeinfo","../lsutil/lsmpi-operations.F90","mpicopy_molecule",exceptions=["nbastreg","nbastaux","nbastcabs","nbastjk","nbastadmm","nbastval","nprimbastreg","nprimbastaux","nprimbastcabs","nprimbastjk","nprimbastadmm","nprimbastval","subsystemlabel"])
+   good = compare_struct_and_its_bcast("../src/lsutil/MoleculeType.F90","moleculeinfo","../src/lsutil/lsmpi-operations.F90","mpicopy_molecule",exceptions=["nbastreg","nbastaux","nbastcabs","nbastjk","nbastadmm","nbastval","nprimbastreg","nprimbastaux","nprimbastcabs","nprimbastjk","nprimbastadmm","nprimbastval","subsystemlabel"])
 
    all_good = all_good and good
 
