@@ -22,37 +22,39 @@ module ricc2_module
    use tensor_interface_module
    use reorder_frontend_module
 
+   ! temporary modules
+   use matrix_module, only: matrix
+   use matrix_operations
+   !use lsdalton_matrix_backend
+
    private
 
    public :: get_ricc2_residual
 
 contains
 
-subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2in, &
-      & fock,t1fock,omega1,xo,xv,yo,yv,MyLsItem,iter,govov,local)
+subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,t1fock,omega1,t1,t2, &
+      & xo,xv,yo,yv,MyLsItem,iter,govov,local)
 
    implicit none
 
    !> CC model
-   integer,intent(in) :: ccmodel
+   integer, intent(in) :: ccmodel
    !> Number of basis functions
-   integer,intent(in) :: nb
+   integer, intent(in) :: nb
    !> Number of occupied orbitals
-   integer,intent(in) :: no
+   integer, intent(in) :: no
    !> Number of virtual orbitals
-   integer,intent(in) :: nv
+   integer, intent(in) :: nv
 
-   !> full doubles residual
-   type(tensor),intent(inout) :: omega2
-   !> the current guess doubles amplitudes
-   type(tensor),intent(inout) :: t2in
    !> the ao-fock-matrix
-   real(realk),intent(inout) :: fock(nb*nb),t1fock(nb*nb)
+   real(realk), intent(inout) :: fock(nb*nb),t1fock(nb*nb)
    !> the singles residual
-   real(realk),intent(inout) :: omega1(no*nv)
-   !> the singles amplitudes ordered as [no,nv]
-   !real(realk),intent(inout) :: t1(no*nv)
-   type(tensor) :: t1
+   type(tensor), intent(inout) :: omega1
+   !> the doubles amplitudes (for the energy only)
+   type(tensor), intent(inout) :: t2
+   !> the singles amplitudes
+   type(tensor), intent(inout) :: t1
    !> transformation matrices for t1-transformed integrals
    real(realk) :: xo(:),xv(:),yo(:),yv(:)
 
@@ -76,7 +78,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2in, &
 
    !> Integral stuff
    type(tensor) :: VPQ
-   real(realk), pointer :: Bint_oo(:), Bint_vo(:), Bint_ov(:)
+   real(realk), pointer :: Bint_oo(:), Bint_vo(:), Bint_ov(:), t1tmp(:,:)
    integer :: nbatchx, nx
    character :: intspec(5)
    logical :: create_VPQ
@@ -92,8 +94,9 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2in, &
    real(realk), pointer :: fvo(:,:)
 
    ! Other stuff
+   type(matrix) :: identity
    type(tensor) :: Yinter
-   real(realk), pointer :: interQ(:), w1(:), w2(:)
+   real(realk), pointer :: interQ(:), GammaQ(:), w1(:), w2(:)
    integer :: w1size, w2size
    integer :: i,j,a,b,ii,jj
    real(realk) :: div
@@ -124,20 +127,21 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2in, &
    ! ----------
    call tensor_init(VPQ,[nx,nx],2)
    call tensor_zero(VPQ)
-   call tensor_init(t1,[nv,no],2)
-   call tensor_zero(t1)
    call tensor_init(Yinter,[nv,no,nx],3)
    call tensor_zero(Yinter)
+   call mem_alloc(t1tmp,no,nv,'RI-CC2: t1tmp')
    call mem_alloc(fov,no,nv,'RI-CC2: fov')
    call mem_alloc(fvo,nv,no,'RI-CC2: fvo')
    call mem_alloc(foo,no,no,'RI-CC2: foo')
    call mem_alloc(fvv,nv,nv,'RI-CC2: fvv')
    call mem_alloc(interQ,nx,'RI-CC2: interQ')
+   call mem_alloc(GammaQ,nx*no*nb,'RI-CC2: GammaQ')
    w1size = max(nx*no*no, no*nv*no*nv, nv*no*nx)
    call mem_alloc(w1,w1size,'RI-CC2: work array 1')
-   w2size = max(no*no*nx, nv*nv, no*no, nv*no*nv*no)
+   w2size = max(no*no*nx, nv*nv, no*no, nv*no*nv*no, nx*no*nb, nb*no)
    call mem_alloc(w2,w2size,'RI-CC2: work array 2')
    interQ = 0.0e0_realk
+   GammaQ = 0.0e0_realk
    w1 = 0.0e0_realk
    w2 = 0.0e0_realk
    fov = 0.0e0_realk
@@ -145,6 +149,8 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2in, &
    foo = 0.0e0_realk
    fvv = 0.0e0_realk
 
+   ! t1tmp[i,a] <= t1[a,i] (reordering)
+   call array_reorder_2d(1.0e0_realk,t1%elm1,no,nv,[2,1],0.0e0_realk,t1tmp)
 
 
 
@@ -156,6 +162,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2in, &
    print *, "RICC2 DBG: Get three center integrals"
    ! 2) Get three center integrals in MO B^Q_pi 
    ! ------------------------------------------
+   ! FIXME: the B^Q_{alpha, beta} should be calculated only once
    create_VPQ = .true.
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.true., &
      & .false.,xo,no,yo,no,myrank,nnodes,Bint_oo,nbatchx,VPQ%elm1, &
@@ -169,7 +176,6 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2in, &
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.true., &
      & .false.,xo,no,yv,nv,myrank,nnodes,Bint_ov,nbatchx,VPQ%elm1, &
      & create_VPQ,intspec,.false.)
-
 
 
 
@@ -215,7 +221,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2in, &
    call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv,nb,fock,nb,0.0E0_realk,w2,nv)
    call dgemm('n','n',nv,nv,nb,1.0E0_realk,w2,nv,yv,nb,0.0E0_realk,Fvv,nv)
    !
-   ! w2 contains symmetrized doubles amplitudes:
+   ! t2 contains symmetrized doubles amplitudes:
    ! w2[a,i,b,j] <= (2 w1[a,i,b,j] - w1[a,j,b,i])/(foo[i,i] - fvv[a,a] + foo[j,j] - fvv[b,b])
    do j=1,no
       do b=1,nv
@@ -225,11 +231,13 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2in, &
                jj = a + (j-1)*nv + (b-1)*nv*no + (i-1)*nv*no*nv
                div = foo(i,i) - fvv(a,a) + foo(j,j) - fvv(b,b)
                w2(ii) = (2.0E0_realk*w1(ii) - w1(jj))/div
+               t2%elm4(a,b,i,j) = w1(ii)/div
             end do
          end do
       end do
    end do
-   call print_norm(w2,i8*nv*no*nv*no,"RI-CC2 DBG: norm t2",.true.)
+   ! copy amplitudes to get energy
+   call print_norm(t2%elm1,i8*nv*no*nv*no,"RI-CC2 DBG: norm t2",.true.)
 
    ! 4) Y-intermediates and I contribution to residual
    ! -------------------------------------------------
@@ -241,30 +249,96 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,omega2,t2in, &
    call dgemm('n','n',nv*no,nx,nv*no,1.0E0_realk,w2,nv*no,w1,nv*no,0.0E0_realk,Yinter%elm1,nv*no)
 
    print *, "RICC2 DBG: Get I part of residual"
+   !
+   ! w1[b,j] <= fov[j,b] (reordering)
+   call array_reorder_2d(1.0e0_realk,fov,no,nv,[2,1],0.0e0_realk,w1)
+   !
+   ! Omega1[a,i] = w2[a,i;b,j] w1[b,j]
+   call dgemv('t',nv*no,nv*no,1.0E0_realk,w2,nv*no,w1,1,0.0E0_realk,omega1%elm1,1)
 
 
 
 
 
-
-
-   ! 5) Get Lambda intermediates and J and G contribution to residual
+   print *, "RICC2 DBG: Get J-G part of residual"
+   ! 5) Get Gamma intermediates and J and G contribution to residual
    ! ----------------------------------------------------------------
+   !
+   ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
+   call array_reorder_3d(1.0e0_realk,Yinter%elm1,nx,nv,no,[1,3,2],0.0e0_realk,w1)
+   !
+   ! GammaQ[Q,i;beta] <= w1[Q,i;a] yv[beta;a]^T
+   call dgemm('n','t',nx*no,nb,nv,1.0E0_realk,w1,nx*no,yv,nb,0.0E0_realk,GammaQ,nx*no)
+   !
+   ! w2[i,beta] <= yo[beta,i] (reordering)
+   call array_reorder_2d(1.0e0_realk,yo,nb,no,[2,1],0.0e0_realk,w2)
+   !
+   ! (Maybe DGER routine is better for next op)
+   ! GammaQ[Q;i,beta] <= GammaQ[Q,i,beta] + 2 interQ[Q;1] w2[1;i,beta]
+   call dgemm('n','n',nx,no*nb,1,2.0E0_realk,interQ,nx,w2,1,1.0E0_realk,GammaQ,nx)
+   !
+   ! w1[Q,i;c] <= B[Q,i;k] t1[k;c]
+   call dgemm('n','n',nx*no,nv,no,1.0E0_realk,Bint_oo,nx*no,t1%elm1,no,0.0E0_realk,w1,nx*no)
+   !
+   ! GammaQ[Q,i;beta] <= GammaQ[Q,i;beta] - w1[Q,i;c] yv[beta;c]^T 
+   call dgemm('n','t',nx*no,nb,nv,-1.0E0_realk,w1,nx*no,yv,nb,1.0E0_realk,GammaQ,nx*no)
+   !
+   !
+   ! FIXME: (This call should be replaced with a proper routine by TK)
+   ! Get w1[Q,a,beta] <= B[Q,a,beta]
+   call mat_init(identity,nb,nb)
+   call mat_identity(identity)
+   call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.true., &
+     & .false.,identity%elms,nb,xv,nv,myrank,nnodes,w1,nbatchx,VPQ%elm1, &
+     & create_VPQ,intspec,.false.)
+   call mat_free(identity)
+   !
+   ! w2[Q,beta,i] <= GammaQ[Q,i,beta] (reordering)
+   call array_reorder_3d(1.0e0_realk,GammaQ,nx,no,nb,[1,3,2],0.0e0_realk,w2)
+   !
+   ! Omega1[a;i] <= Omega1[a;i] + w1[Q,beta;a]^T w2[Q,beta;i]
+   call dgemm('t','n',nv,no,nx*nb,1.0E0_realk,w1,nx*nb,w2,nx*nb,1.0E0_realk,Omega1%elm1,nv)
 
-   ! 6) Get full residual
-   ! --------------------
+
+
+   ! 6) Get full residual (H contribution)
+   ! -------------------------------------
+   !
+   ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
+   call array_reorder_3d(1.0e0_realk,Yinter%elm1,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+
+   ! Omega1[a;i] <= Omega1[a;i] - w1[a;Q,k] B[Q,k;i]
+   call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,Bint_oo,nx*no,1.0E0_realk,Omega1%elm1,nv)
+
+
+   do a=1,nv
+      do i=1,no
+         omega1%elm2(a,i) = omega1%elm2(a,i) + (fvv(a,a) - foo(i,i))*t1%elm2(a,i)
+      end do
+   end do
+
+   if (iter >= 25) call lsquit('RI-CC2 residual not completely in yet',DECinfo%output)
+
+
+   ! print norm of integrals :
+   call print_norm(govov%elm1,i8*nv*no*nv*no,"RI-CC2 DBG: govov from solver",.true.)
+   !
+   ! w1[i,a,j,b] = B[Q;i,a] * B [Q;j,b]
+   call dgemm('t','n',no*nv,no*nv,nx,1.0E0_realk,Bint_ov,nx,Bint_ov,nx,0.0E0_realk,w1,no*nv)
+   call print_norm(w1,i8*nv*no*nv*no,"RI-CC2 DBG: govov from RI",.true.)
+
 
    call tensor_free(VPQ)
-   call tensor_free(t1)
    call tensor_free(Yinter)
+   call mem_dealloc(GammaQ)
    call mem_dealloc(interQ)
+   call mem_dealloc(t1tmp)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
    call mem_dealloc(fov)
    call mem_dealloc(fvo)
    call mem_dealloc(foo)
    call mem_dealloc(fvv)
-   call lsquit('RI-CC2 residual not completely in yet',DECinfo%output)
 
 
 end subroutine
