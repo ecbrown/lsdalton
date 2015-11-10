@@ -58,7 +58,7 @@ module dec_typedef_module
   ! Parameters defining the fragment energies are given here.
 
   !> Number of different fragment energies
-  integer, parameter :: ndecenergies = 27
+  integer, parameter :: ndecenergies = 28
   !> Numbers for storing of fragment energies in the decfrag%energies array
   integer,parameter :: FRAGMODEL_LAGMP2   = 1   ! MP2 Lagrangian partitioning scheme
   integer,parameter :: FRAGMODEL_OCCMP2   = 2   ! MP2 occupied partitioning scheme
@@ -185,7 +185,7 @@ module dec_typedef_module
      !> Includes the whole molecule in all fragments (debug)
      logical :: InclFullMolecule
      !> Label to print CC models
-     character(len=8), dimension(10) :: cc_models
+     character(len=8), dimension(ndecmodels) :: cc_models
      !> Requested CC model
      integer :: ccModel ! 1 - MP2, 2 - CC2, 3 - CCSD, 4 - CCSD(T), 5 - RPA
      !> Use singles
