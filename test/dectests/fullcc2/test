@@ -11,7 +11,7 @@ import os
 import sys
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..'))
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..','tools'))
+sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', '..','tools'))
 
 from runtest_lsdalton import Filter, TestRun
 from output_parser import *
