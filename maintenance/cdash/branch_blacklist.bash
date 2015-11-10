@@ -1,4 +1,8 @@
 blacklist=(
       'Yang/riccsdf12'
-      'ThomasK'
+      'ThomasK/IntrinsicBondOrbitals'
+      'ThomasK/Laplace'
+      'ThomasK/RobustMcWeeny'
+      'ThomasK/ScalapackBranch'
+      'ThomasK/THC'
       )
