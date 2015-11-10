@@ -37,27 +37,60 @@ module ri_util_module
   ! DEC DEPENDENCIES (within deccc directory)
   ! *****************************************
   use dec_fragment_utils
+  
+  real(realk),parameter :: MemProcentBG=0.90E0_realk
+  real(realk),parameter :: MemProcentSTD=0.75E0_realk
+  real(realk),parameter :: MemProcentSTD2=0.60E0_realk
+
   private
   public :: Build_CalphaMO2,BuildnAuxMPIUsedRI,BuildnAuxMPIUsedRIinfo,&
        & Build_RobustERImatU, Build_RIMP2grad, BuilDUmatTmpRIF12
 
 contains
-!This should be call my master and slaves
+!This should be called by master and slaves, and be aware Calpha is allocated inside and shared among nodes! 
 subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCEPRINT,&
      & CollaborateWithSlaves,Cvirt,nvirt,Cocc,nocc,mynum,numnodes,Calpha,&
      & NBA,AlphaBetaDecomp,AlphaBetaDecompCreate,intspec,use_bg_bufInput)
   implicit none
+!> The LSitem that contains info about Basis, Molecule, etc. 
   type(lsitem), intent(inout) :: mylsitem
+!> The 1. dim of the array Calpha(NBA,nvirt,nocc) (intent OUT) roughly NBA=nbasisAux/numnodes
   integer,intent(inout) :: NBA
-  integer,intent(in) :: nocc,nvirt
-  integer,intent(in) :: nbasisAux,LUPRI,nbasis1,nbasis2,mynum,numnodes
-  logical,intent(in) :: master,FORCEPRINT,CollaborateWithSlaves,AlphaBetaDecompCreate
+!> The 2. dimensions of the transformation matrices Cvirt(nbasis1,nvirt)
+  integer,intent(in) :: nvirt
+!> The 2. dimensions of the transformation matrices Cocc(nbasis2,nocc)
+  integer,intent(in) :: nocc
+!> The dimensions of the transformation matrices Cvirt(nbasis,1nvirt), ..
+  integer,intent(in) :: nbasisAux
+!> The logical unit number for printing 
+  integer,intent(in) :: LUPRI
+!> The 1. dimension of the transformation matrices Cvirt(nbasis1,nvirt)
+  integer,intent(in) :: nbasis1
+!> The 1. dimension of the transformation matrices Cocc(nbasis2,nocc)
+  integer,intent(in) :: nbasis2
+!> The rank of the process (Master and Slaves all call this subroutine)
+  integer,intent(in) :: mynum
+!> The number of nodes in the communicator 
+  integer,intent(in) :: numnodes
+!> is this the master rank?
+  logical,intent(in) :: master
+!> Should the timings be printed ? 
+  logical,intent(in) :: FORCEPRINT
+!> are the local slaves ? 
+  logical,intent(in) :: CollaborateWithSlaves
+!> Should the decompositon matrix be computed (or is it provided as input)
+  logical,intent(in) :: AlphaBetaDecompCreate
+!> The decompositon matrix (P|Q)^(-1/2)
   real(realk),intent(inout) :: AlphaBetaDecomp(nbasisAux,nbasisAux)
+!> The transformation matrices
   real(realk),intent(in) :: Cvirt(nbasis1,nvirt),Cocc(nbasis2,nocc)
+!> The output matrix Calpha(NBA,nvirt,nocc) WARNING this will allocated in this routine
   real(realk),pointer :: Calpha(:)
+!> AO int spec usually ('D','R','R','C','C') = (Aux,nbasis,nbasis) using Coulomb operator for Decomp and Int
   character,intent(in) :: intspec(5) 
+!> Use background buffer ? 
   logical,optional :: use_bg_bufInput
-  !
+  ! local variables
   integer,pointer :: IndexToGlobal(:,:)
   real(realk),pointer :: AlphaBeta(:,:)
   real(realk),pointer :: TMPAlphaBetaDecomp(:,:),AlphaCD3(:),NBAR(:,:)
@@ -112,14 +145,34 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   NBA = 0
   MynbasisAuxMPI2 = 0 
   IF(use_bg_buf)THEN
-     maxsize = mem_get_bg_buf_free()*8.0E-9_realk*0.90E0_realk
+     maxsize = mem_get_bg_buf_free()*8.0E-9_realk*MemProcentBG
      IF(DECinfo%MemDebugPrint)THEN
         call printBGinfo()
      ENDIF     
   ELSE
      call get_currently_available_memory(MemInGBCollected)
-     maxsize = MemInGBCollected*0.75E0_realk
+     maxsize = MemInGBCollected*MemProcentSTD
+     maxsize = maxsize 
   ENDIF
+
+  !Test to see if there is enough memory 
+  !It is assumed that you can have 3*(nbasisAux/numnodes,nvirt,nocc) + nbasisAux*nbasisAux  in memory 
+  IF(CollaborateWithSlaves)then 
+     !Calpha, AlphaCD3 and AlphaCD5
+     MemoryEstimateGB = (3*nbasisAux/numnodes*nvirt*nocc + nbasisAux*nbasisAux)*8.0E-9_realk  
+  ELSE
+     !Calpha, AlphaCD3
+     MemoryEstimateGB = (2*nbasisAux/numnodes*nvirt*nocc + nbasisAux*nbasisAux)*8.0E-9_realk  
+  ENDIF
+  IF(MemoryEstimateGB.GT.maxsize)THEN
+     WRITE(DECinfo%output,*)'RIUTIL: Memory Error: Not enough memory to hold (alpha|CD), 2*(alpha|beta) and Calpha in PDM'
+     print*,'RIUTIL: Memory Error: Not enough memory to hold (alpha|CD), (alpha|beta) and Calpha in PDM'
+     print*,'RIUTIL: Memory Error: Required Memory :',MemoryEstimateGB,' GB'
+     print*,'RIUTIL: Memory Error: Available Memory:',maxsize,' GB'
+     print*,'RIUTIL: Add more nodes or increase memory '
+     call lsquit('Memory Error: not enough memory to hold (alpha|CD), (alpha|beta) and Calpha in PDM',-1)
+  ENDIF
+
   call GetOperatorFromCharacter(MetricOper,intspec(5),mylsitem%Setting)
 
   IF(DECinfo%FullAuxAtomicExtent)THEN
@@ -426,7 +479,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
         WRITE(DECinfo%output,*)'RIUTILinfo: external AotoMO MemoryEstimateGB=',MemoryEstimateGB
         IF(use_bg_buf)THEN
            WRITE(DECinfo%output,*)'RIUTILinfo: buffer size                      ',mem_get_bg_buf_n()*8.0E-9_realk
-!           WRITE(DECinfo%output,*)'RIUTILinfo: memory available                 ',mem_get_bg_buf_free()*8.0E-9_realk*0.90E0_realk
+!           WRITE(DECinfo%output,*)'RIUTILinfo: memory available                 ',mem_get_bg_buf_free()*8.0E-9_realk*MemProcentBG
         ELSE
            WRITE(DECinfo%output,*)'RIUTILinfo: memory available                 ',maxsize
         ENDIF
@@ -483,15 +536,15 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
         MaxMemoryUsageGB = (max_mem_used_global-2)*1.0E-9_realk
         max_mem_used_global = MAX(max_mem_used_global,SaveMaxMemoryUsage)
      ENDIF
-     WRITE(DECinfo%output,*)'RIUTILinfo: MaxMemoryUsage=',MaxMemoryUsageGB
+     WRITE(DECinfo%output,*)'RIUTILinfo: MaxMemoryUsage  =',MaxMemoryUsageGB
      WRITE(DECinfo%output,*)'RIUTILinfo: MemoryEstimateGB=',MemoryEstimateGB
-
+     WRITE(DECinfo%output,*)'RIUTILinfo: MaxMem usage    =',MemInGBCollected
      IF(use_bg_buf)THEN
         IF(MaxMemoryUsageGB.GT.MemoryEstimateGB)THEN
            print*,'RIUTILinfo: Error MaxMemoryUsage.GT.MemoryEstimateGB'
            print*,'RIUTILinfo: MaxMemoryUsage=',MaxMemoryUsageGB
            print*,'RIUTILinfo: MemoryEstimateGB=',MemoryEstimateGB
-           call lsquit('RIUTILinfo: MaxMemoryUsage.GT.MemoryEstimateGB',-1)
+           call lsquit('RIUTILinfo: Error1: MaxMemoryUsage.GT.MemoryEstimateGB',-1)
         ENDIF
      ELSE
         !MemoryEstimateGB + 25% of available memory should be less that use memory        
@@ -499,7 +552,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
            print*,'RIUTILinfo: MaxMemoryUsage=',MaxMemoryUsageGB
            print*,'RIUTILinfo: MemoryEstimateGB=',MemoryEstimateGB
            print*,'RIUTILinfo: MemInGBCollected=',MemInGBCollected
-           call lsquit('RIUTILinfo: MaxMemoryUsage.GT.MemoryEstimateGB',-1)
+           call lsquit('RIUTILinfo: Error2: MaxMemoryUsage.GT.MemoryEstimateGB',-1)
         ENDIF
      ENDIF
   ENDIF
@@ -527,6 +580,9 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
 #endif
   IF(PerformReduction.NE.0)THEN
      IF(DECinfo%NAF)THEN
+        
+        ! Natural Auxiliary Functions 
+
         IF(CollaborateWithSlaves)then 
            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc TMPAlphaBetaDecomp(',size(TMPAlphaBetaDecomp),')'
@@ -641,6 +697,9 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
         call mem_dealloc(W)
         NBA = NREDLOC
      ELSE
+        ! NOT Natural Auxiliary Functions 
+
+        ! Default: PerformReduction.NE.0 alphaCD3 have been reduced to all nodes
         IF(CollaborateWithSlaves)then 
            nsize = NBA*nvirt*(nocc*i8)
            IF(.NOT.use_bg_buf)THEN 
@@ -684,6 +743,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
      !=====================================================================================
      ! MPI scheme:  Bcast Routine
      !=====================================================================================
+
 !     print*,'NBA',NBA     
      IF(.NOT.use_bg_buf)THEN
         nsize = NBA*nvirt*(nocc*i8)
@@ -978,7 +1038,7 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
   real(realk) :: maxsize,MemInGBCollected,ExternalAOtoMO,InternalAOtoMO 
   !Determine memory available 
   IF(use_bg_buf)THEN
-     maxsize = mem_get_bg_buf_free()*8.0E-9_realk*0.90E0_realk
+     maxsize = mem_get_bg_buf_free()*8.0E-9_realk*MemProcentBG
      IF(DECinfo%MemDebugPrint)THEN
         print*,'DetermineMaxNauxRI: mem_get_bg_buf_free=',mem_get_bg_buf_free()
         print*,'DetermineMaxNauxRI: maxsize',maxsize,' GB'
@@ -986,10 +1046,9 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
      ENDIF
   ELSE
      call get_currently_available_memory(MemInGBCollected)
-     maxsize = MemInGBCollected*0.75E0_realk
+     maxsize = MemInGBCollected*MemProcentSTD
      IF(DECinfo%MemDebugPrint)print*,'BCAST Scheme: maxsize',maxsize,' GB'
   ENDIF
-
   !Memory estimate for the external AO to MO transformation
   IF(use_bg_buf)THEN
      !FullAlphaCD(dim1*nbasis1*nbasis2) + TmpAlphaCD(dim1*nbasis1*nocc) - No AlphaCD(dim1*nvirt*nocc) 
@@ -1006,7 +1065,7 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
         WRITE(DECinfo%output,*)'RIUTILinfo: external AotoMO MemoryEstimateGB=',&
              & (buf_realk%offset+ExternalAOtoMO/8.0E-9_realk)*8.0E-9_realk,' GB'
         WRITE(DECinfo%output,*)'RIUTILinfo: buffer size                      ',mem_get_bg_buf_n()*8.0E-9_realk
-        WRITE(DECinfo%output,*)'RIUTILinfo: 90% buffer size                  ',mem_get_bg_buf_n()*8.0E-9_realk*0.9E0_realk
+        WRITE(DECinfo%output,*)'RIUTILinfo: 90% buffer size                  ',mem_get_bg_buf_n()*8.0E-9_realk*MemProcentBG
      ENDIF
      WRITE(DECinfo%output,*)'RIUTILinfo: maxsize                   ',maxsize,' GB' 
   ENDIF
@@ -1037,7 +1096,7 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
         IF(use_bg_buf)THEN
            print*,'A Resulting in Memory Estimate of  ',&
                 & (buf_realk%offset+InternalAOtoMO/8.0E-9_realk)*8.0E-9_realk,' GB'           
-           print*,'90% buffer size of                 ',buf_realk%nmax*8.0E-9_realk*0.9E0_realk,' GB'
+           print*,'90% buffer size of                 ',buf_realk%nmax*8.0E-9_realk*MemProcentBG,' GB'
         ENDIF
         print*,'maxsize                 ',maxsize
      ENDIF
@@ -1062,7 +1121,7 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
         IF(use_bg_buf)THEN
            print*,'B Resulting in Memory Estimate of  ',&
                 & (buf_realk%offset+InternalAOtoMO/8.0E-9_realk)*8.0E-9_realk,' GB'           
-           print*,'90% buffer size of                 ',buf_realk%nmax*8.0E-9_realk*0.9E0_realk,' GB'
+           print*,'90% buffer size of                 ',buf_realk%nmax*8.0E-9_realk*MemProcentBG,' GB'
         ENDIF
         print*,'maxsize                 ',maxsize
         IF(InternalAOtoMO.GT.maxsize)THEN
@@ -1081,7 +1140,7 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
                  print*,'InternalAOtoMO',InternalAOtoMO
                  print*,'C Resulting in Memory Estimate of  ',&
                       & (buf_realk%offset+InternalAOtoMO/8.0E-9_realk)*8.0E-9_realk,' GB'           
-                 print*,'90% buffer size of                 ',buf_realk%nmax*8.0E-9_realk*0.9E0_realk,' GB'
+                 print*,'90% buffer size of                 ',buf_realk%nmax*8.0E-9_realk*MemProcentBG,' GB'
                  print*,'maxsize                 ',maxsize
               ENDIF
            ELSE
@@ -1090,7 +1149,7 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
               IF(MaxNaux.GT.dim1)MaxNaux = dim1 
               IF(MaxNaux.LT.1)call lsquit('Weird error should never happen',-1)
               InternalAOtoMO = (dim1*nocc*nvirt+MaxNaux*nbasis1*nbasis2*nthreads+MaxNaux*nbasis1*nocc &
-                   & +nbasis1*nvirt+nbasis2*nocc)*8.0E-9_realk               
+                   & +nbasis1*nvirt+nbasis2*nocc)*8.0E-9_realk
               IF(DECinfo%PL.GT.0.OR.DECinfo%MemDebugPrint)THEN
                  print*,'InternalAOtoMO',InternalAOtoMO,' GB'
                  print*,'maxsize       ',maxsize,' GB'
@@ -1120,7 +1179,7 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
               print*,'DetermineMaxNauxRI(elements)C:',MaxNaux*nbasis1*nocc              
               print*,'D Resulting in Memory Estimate of  ',&
                    & (buf_realk%offset+InternalAOtoMO/8.0E-9_realk)*8.0E-9_realk,' GB'           
-              print*,'90% buffer size of                 ',buf_realk%nmax*8.0E-9_realk*0.9E0_realk,' GB'
+              print*,'90% buffer size of                 ',buf_realk%nmax*8.0E-9_realk*MemProcentBG,' GB'
               print*,'maxsize                 ',maxsize,' GB'
            ENDIF
         ELSE
@@ -1715,10 +1774,10 @@ subroutine Build_CalphaMO(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
   NBA = 0 
   IF(use_bg_buf)THEN
      MemInGBCollected = mem_get_bg_buf_free()*8.0E-9_realk
-     maxsize = MemInGBCollected*0.90E0_realk
+     maxsize = MemInGBCollected*MemProcentBG
   ELSE
      call get_currently_available_memory(MemInGBCollected)
-     maxsize = MemInGBCollected*0.75E0_realk
+     maxsize = MemInGBCollected*MemProcentSTD2
   ENDIF
   
   !===========================================================
@@ -1735,7 +1794,7 @@ subroutine Build_CalphaMO(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
      ELSE
         !maxsize = max number of floating point elements (Calpha,alphaCD3,alphaCDfull)
         SizeCalpha = (nbasisAux+2*(nbasisAux/numnodes+1))*nocc*nvirt*8E-9_realk
-        IF(SizeCalpha.LT.MemInGBCollected*0.75E0_realk.OR.numnodes.EQ.1)THEN
+        IF(SizeCalpha.LT.MemInGBCollected*MemProcentSTD2.OR.numnodes.EQ.1)THEN
            !Calpha can fit on all nodes Which means we can do a reduction.
            PerformReduction = .TRUE.
            WRITE(DECinfo%output,'(A,F8.1,A)')'RIUTIL: Full (alpha|cd) integral requires ',SizeCalpha,' GB'
@@ -1764,7 +1823,7 @@ subroutine Build_CalphaMO(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
      IF(PerformReduction)THEN
         !the master have enough space 
         SizeCalpha = nbasisAux*nocc*nvirt*8E-9_realk !mem needed in GB
-        IF(SizeCalpha.GT.MemInGBCollected*0.6E0_realk)THEN
+        IF(SizeCalpha.GT.MemInGBCollected*MemProcentSTD2)THEN
            print*,'WARNING: Master have space for (alpha|cd) but slave do not'
            print*,'WARNING: Full (alpha|cd) integral requires ',SizeCalpha,' GB'
            print*,'WARNING: Memory available                  ',MemInGBCollected,' GB'
@@ -1903,7 +1962,7 @@ subroutine Build_CalphaMO(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
      ELSE
         call get_currently_available_memory(MemInGBCollected)
      ENDIF     
-     maxsize = 0.60E0_realk*NINT(MemInGBCollected*0.125E9_realk)
+     maxsize = MemProcentSTD2*NINT(MemInGBCollected*0.125E9_realk)
      !maxsize = max number of floating point elements
      !allow to building of 3 center integral to use 60 procent of 
      !currently available memory
