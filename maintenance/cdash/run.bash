@@ -1,4 +1,4 @@
-#Author:  Patrick Ettenhuber, pettenhuber@gmai.com, 2015
+#Author:  Patrick Ettenhuber, pettenhuber@gmail.com, 2015
 #Purpose: Run a set of build instrcutctions stored in bash scripts in the folder hierarchy
 # ./machinename/<nightly|continuous>/*bash
 # which take as input the temporary folder <tmpd> where the script is executed. This script assumes
@@ -62,6 +62,7 @@ ret=0
 if [[ ! -d $p ]]
 then
    echo "Information for host \"$host\" and build \"$buil\" not found"
+   ret=2
 else
 
    #IF GitlabCI build, check if the current branch is blacklisted and skip if that is the case
@@ -82,9 +83,10 @@ else
    do
       echo $name $tmpd
       bash $name $tmpd
-      if [[ $? != 0 ]]
+      result=$?
+      if [[ $result != 0 ]]
       then
-         ret=$?
+         ret=$result
       fi
 
       #if nighly remove the repo from the tmp dir  

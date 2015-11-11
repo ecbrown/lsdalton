@@ -1,5 +1,5 @@
 execute_process(
-   COMMAND python ${CMAKE_SOURCE_DIR}/src/tools/check_decbcast.py
+   COMMAND python ${CMAKE_SOURCE_DIR}/tools/check_decbcast.py
    OUTPUT_VARIABLE _output
    OUTPUT_STRIP_TRAILING_WHITESPACE
    )
