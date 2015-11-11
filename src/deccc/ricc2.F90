@@ -150,7 +150,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,t1fock,omega1,t1,t2, &
    fvv = 0.0e0_realk
 
    ! t1tmp[i,a] <= t1[a,i] (reordering)
-   call array_reorder_2d(1.0e0_realk,t1%elm1,no,nv,[2,1],0.0e0_realk,t1tmp)
+   call array_reorder_2d(1.0e0_realk,t1%elm1,nv,no,[2,1],0.0e0_realk,t1tmp)
 
 
 
@@ -183,7 +183,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,t1fock,omega1,t1,t2, &
    ! 3.1) Get intermediate inter^Q = sum_kc B^Q_kc t_kc
    ! --------------------------------------------------
    ! interQ[Q] <= B[Q,k,c] t[k,c]
-   call dgemv('n',nx,no*nv,1.0E0_realk,Bint_ov,nx,t1%elm1,1,0.0E0_realk,interQ,1)
+   call dgemv('n',nx,no*nv,1.0E0_realk,Bint_ov,nx,t1tmp,1,0.0E0_realk,interQ,1)
 
 
    print *, "RICC2 DBG: Get fov"
@@ -192,7 +192,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,t1fock,omega1,t1,t2, &
    ! F_ia = 2 sum_Q inter^Q B^Q_ia - sum_{Q,jb} B^Q_ja B^Q_ib t_jb
    !
    ! w1[Q,i;j] <=  B[Q,i;b] t[j;b]^T
-   call dgemm('n','t',nx*no,no,nv,1.0e0_realk,Bint_ov,nx*no,t1%elm1,no,0.0e0_realk,w1,nx*no)
+   call dgemm('n','t',nx*no,no,nv,1.0e0_realk,Bint_ov,nx*no,t1tmp,no,0.0e0_realk,w1,nx*no)
    !
    ! w2[i,Q,j] <= w1[Q,i,j] (reordering)
    call array_reorder_3d(1.0e0_realk,w1,nx,no,no,[2,1,3],0.0e0_realk,w2)
@@ -200,8 +200,9 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,t1fock,omega1,t1,t2, &
    ! fov[i,a] <= w2[i;Q,j] B[Q,j;a]
    call dgemm('n','n',no,nv,nx*no,1.0e0_realk,w2,no,Bint_ov,nx*no,0.0e0_realk,fov,no)
    !
-   ! fov[i,a] <= 2 interQ[Q] B[Q;i,a] - fov[i,a]
+   ! fov[i,a] <= 2 B[Q;i,a]^T interQ[Q] - fov[i,a]
    call dgemv('t',nx,no*nv,2.0E0_realk,Bint_ov,nx,interQ,1,-1.0E0_realk,fov,1)
+   call print_norm(fov,i8*no*nv,"RI-CC2 DBG: norm fov",.true.)
 
 
 
@@ -242,11 +243,11 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,t1fock,omega1,t1,t2, &
    ! 4) Y-intermediates and I contribution to residual
    ! -------------------------------------------------
    !
-   ! w1[b,j,P] <= B[P,b,j] (reordering)
-   call array_reorder_3d(1.0e0_realk,Bint_ov,nx,no,nv,[2,3,1],0.0e0_realk,w1)
+   ! w1[b,j,P] <= B[P,j,b] (reordering)
+   call array_reorder_3d(1.0e0_realk,Bint_ov,nx,no,nv,[3,2,1],0.0e0_realk,w1)
    !
-   ! Yinter[a,i;P] <= w2[a,i;b,j] w1[b,j;P]
-   call dgemm('n','n',nv*no,nx,nv*no,1.0E0_realk,w2,nv*no,w1,nv*no,0.0E0_realk,Yinter%elm1,nv*no)
+   ! Yinter[P;a,i] <= w1[b,j;P]^T w2[a,i;b,j]^T
+   call dgemm('t','t',nx,nv*no,nv*no,1.0E0_realk,w1,nv*no,w2,nv*no,0.0E0_realk,Yinter%elm1,nx)
 
    print *, "RICC2 DBG: Get I part of residual"
    !
@@ -254,7 +255,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,t1fock,omega1,t1,t2, &
    call array_reorder_2d(1.0e0_realk,fov,no,nv,[2,1],0.0e0_realk,w1)
    !
    ! Omega1[a,i] = w2[a,i;b,j] w1[b,j]
-   call dgemv('t',nv*no,nv*no,1.0E0_realk,w2,nv*no,w1,1,0.0E0_realk,omega1%elm1,1)
+   call dgemv('n',nv*no,nv*no,1.0E0_realk,w2,nv*no,w1,1,0.0E0_realk,omega1%elm1,1)
 
 
 
@@ -278,14 +279,14 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,t1fock,omega1,t1,t2, &
    call dgemm('n','n',nx,no*nb,1,2.0E0_realk,interQ,nx,w2,1,1.0E0_realk,GammaQ,nx)
    !
    ! w1[Q,i;c] <= B[Q,i;k] t1[k;c]
-   call dgemm('n','n',nx*no,nv,no,1.0E0_realk,Bint_oo,nx*no,t1%elm1,no,0.0E0_realk,w1,nx*no)
+   call dgemm('n','n',nx*no,nv,no,1.0E0_realk,Bint_oo,nx*no,t1tmp,no,0.0E0_realk,w1,nx*no)
    !
    ! GammaQ[Q,i;beta] <= GammaQ[Q,i;beta] - w1[Q,i;c] yv[beta;c]^T 
    call dgemm('n','t',nx*no,nb,nv,-1.0E0_realk,w1,nx*no,yv,nb,1.0E0_realk,GammaQ,nx*no)
    !
    !
    ! FIXME: (This call should be replaced with a proper routine by TK)
-   ! Get w1[Q,a,beta] <= B[Q,a,beta]
+   ! Get w1[Q,beta,a] <= B[Q,a,beta]
    call mat_init(identity,nb,nb)
    call mat_identity(identity)
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.true., &

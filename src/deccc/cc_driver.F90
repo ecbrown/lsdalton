@@ -3503,9 +3503,11 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,&
 
    case( MODEL_RICC2 )
 
-      call get_ricc2_residual(ccmodel,nb,no,nv,omega2(use_i),t2(use_i),fock%elm1, &
-         & t1fock%elm1,omega1(use_i)%elm1,xo%elm1,xv%elm1,yo%elm1,yv%elm1,MyLsItem, &
-         & iter,iajb,local)
+      ! FIXME: omega2 and t2 are not needed here don't use them
+      call tensor_zero(omega2(use_i))
+      call tensor_zero(t2(use_i))
+      call get_ricc2_residual(ccmodel,nb,no,nv,fock%elm1,t1fock%elm1,omega1(use_i),&
+         & t1(use_i),t2(use_i),xo%elm1,xv%elm1,yo%elm1,yv%elm1,MyLsItem,iter,iajb,local)
 
    case( MODEL_RPA,MODEL_SOSEX )
 
@@ -3556,7 +3558,7 @@ subroutine ccsolver_calculate_crop_matrix(B,nSS,omega2,omega1,ppfock_prec,qqfock
       end do
    case( MODEL_RIMP2,MODEL_LSTHCRIMP2,MODEL_LAOMP2 ) 
       call lsquit('RIMP2 not implemented in ccsolver_calculate_crop_matrix',-1)
-   case( MODEL_RICC2, MODEL_CC2, MODEL_CCSD ) 
+   case( MODEL_CC2, MODEL_CCSD ) 
 
       do i=1,nSS
          do j=1,i
@@ -3571,6 +3573,21 @@ subroutine ccsolver_calculate_crop_matrix(B,nSS,omega2,omega1,ppfock_prec,qqfock
             else
                B(i,j) =          tensor_ddot( omega1(i), omega1(j) ) 
                B(i,j) = B(i,j) + tensor_ddot( omega2(i), omega2(j) )
+            end if
+            B(j,i) = B(i,j)
+         end do
+      end do
+
+   case( MODEL_RICC2 ) 
+
+      do i=1,nSS
+         do j=1,i
+            if( prec ) then
+               omega1_prec = precondition_singles( omega1(j), ppfock_prec, qqfock_prec )
+               B(i,j) = tensor_ddot( omega1(i), omega1_prec ) 
+               call tensor_free( omega1_prec )
+            else
+               B(i,j) = tensor_ddot( omega1(i), omega1(j) ) 
             end if
             B(j,i) = B(i,j)
          end do
