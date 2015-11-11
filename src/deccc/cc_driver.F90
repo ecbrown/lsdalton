@@ -1113,7 +1113,7 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
       call tensor_free(t1_final)
    endif
    if (.not. DECinfo%pt_hack) then
-      call tensor_free(t2_final)
+      if (ccmodel /= MODEL_RICC2) call tensor_free(t2_final)
       call tensor_free(VOVO)
    endif
 
@@ -2092,7 +2092,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    real(realk) :: time_start_guess,time_copy_opt,time_crop_mat,time_energy,time_iter 
    real(realk) :: time_main,time_mixing,time_mo_ints,time_new_guess,time_norm,time_residual
    real(realk) :: time_solve_crop,time_t1_trafo,time_write,time_finalize
-   real(realk) :: t2fnorm2, t1fnorm2
+   real(realk) :: t2fnorm2, t1fnorm2,ecorr_d
    !SOME DUMMIES FOR TESTING
    type(array4) :: iajb_a4
    type(tensor)            :: tmp1,tmp2,tmp3
@@ -2706,8 +2706,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
          !Get the residual r = Ax - b for any of the implemented models
          !-------------------------------------------------------------
-         call ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,oofock_prec,vvfock_prec,xo,xv,yo,yv,nb,MyLsItem,&
-            &omega1,t1,pgmo_diag,pgmo_up,MOinfo,mo_ccsd,pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,frag=frag,m2=m2,m4=m4)
+         call ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv, &
+            & oofock_prec,vvfock_prec,xo,xv,yo,yv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up,MOinfo,mo_ccsd, &
+            & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,frag=frag,m2=m2,m4=m4,ed=ecorr_d)
 
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_residual, &
@@ -2828,8 +2829,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
             case( MODEL_RICC2 )
 
-               !TODO: RI-CC2 add doubles contribution directly from residual routine
-               ccenergy = get_cc_energy(t1(iter_idx),t2(iter_idx),iajb,no,nv)
+               ccenergy = get_cc_energy(t1(iter_idx),ecorr_d,iajb,no,nv)
 
             case( MODEL_CC2, MODEL_CCSD )
 
@@ -3456,7 +3456,7 @@ end function get_iter_idx
 subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,&
       & fock,t1fock,iajb,no,nv,ppfock_prec,qqfock_prec,xo,xv,yo,yv,nb,&
       & MyLsItem,omega1,t1,pgmo_diag,pgmo_up,MOinfo,mo_ccsd,&
-      & pno_cv,pno_s,nspaces, iter,local,use_pnos,restart,frag,m1,m2,m3,m4)
+      & pno_cv,pno_s,nspaces, iter,local,use_pnos,restart,frag,m1,m2,m3,m4,ed)
    implicit none
    integer,intent(in) :: ccmodel, JOB, nb,no,nv, nspaces, iter
    type(lsitem),intent(inout) :: MyLsItem
@@ -3468,6 +3468,9 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,&
    logical, intent(inout) :: restart
    type(PNOSpaceInfo), intent(in), pointer :: pno_cv(:), pno_S(:)
    type(decfrag), intent(inout), optional    :: frag
+   !> doubles contribution to correlation energy
+   real(realk), intent(out), optional :: ed
+
    integer :: use_i
    !FIXME: remove these by implementing a massively parallel version of the
    !multipliers residual
@@ -3544,11 +3547,8 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,&
 
    case( MODEL_RICC2 )
 
-      ! FIXME: omega2 and t2 are not needed here don't use them
-      call tensor_zero(omega2(use_i))
-      call tensor_zero(t2(use_i))
-      call get_ricc2_residual(ccmodel,nb,no,nv,fock%elm1,t1fock%elm1,omega1(use_i),&
-         & t1(use_i),t2(use_i),xo%elm1,xv%elm1,yo%elm1,yv%elm1,MyLsItem,iter,iajb,local)
+      call get_ricc2_residual(ccmodel,nb,no,nv,fock%elm1,omega1(use_i),&
+         & t1(use_i),xo%elm1,xv%elm1,yo%elm1,yv%elm1,MyLsItem,iajb,ed)
 
    case( MODEL_RPA,MODEL_SOSEX )
 
