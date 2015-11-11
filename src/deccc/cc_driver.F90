@@ -2245,6 +2245,11 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    end select ModelSpecificSettings
 
+   ! Sanity check 3: use doubles and/or singles
+   if ((.not.use_singles) .and. (.not.use_doubles)) then
+      call lsquit("ccsolver: need to use singles and/or doubles",DECinfo%output)
+   end if
+
    call ccdriver_set_tensor_segments_and_alloc_workspace(MyLsitem,nb,no,nv,os,vs,local,saferun,use_singles,JOB,ccmodel,bg_was_init)
    bg = mem_is_background_buf_init()
 
@@ -2649,10 +2654,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
                call tensor_minit(omega1(i), ampl2_dims, 2 , local=local, atype='LDAR',bg=bg )
             enddo
          endif
-         do i=1,DECinfo%ccMaxDIIS
-            call tensor_minit(omega2(i), ampl4_dims, 4, local=local,&
-               & atype='TDAR', tdims=[vs,vs,os,os], bg=bg )
-         enddo
+         if(use_doubles)then
+            do i=1,DECinfo%ccMaxDIIS
+               call tensor_minit(omega2(i), ampl4_dims, 4, local=local,&
+                  & atype='TDAR', tdims=[vs,vs,os,os], bg=bg )
+            enddo
+         endif
       endif
 
       ! Iterate the equations
@@ -2673,11 +2680,13 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
             endif
             call tensor_zero(omega1(iter_idx))
          endif
-         if(iter <= DECinfo%ccMaxDIIS .and. .not. bg)then
-            call tensor_minit(omega2(iter_idx), ampl4_dims, 4, local=local,&
-               & atype='TDAR', tdims=[vs,vs,os,os] )
-         endif
-         call tensor_zero(omega2(iter_idx))
+         if(use_doubles)then
+            if(iter <= DECinfo%ccMaxDIIS .and. .not. bg)then
+               call tensor_minit(omega2(iter_idx), ampl4_dims, 4, local=local,&
+                  & atype='TDAR', tdims=[vs,vs,os,os] )
+            endif
+            call tensor_zero(omega2(iter_idx))
+         end if
 
          if(DECinfo%PL>1)call time_start_phase( PHASE_work, at = time_work, twall = time_t1_trafo ) 
 
@@ -2728,11 +2737,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
             call tensor_zero(t1_opt    )
          end if
 
-         call tensor_minit(omega2_opt, ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os], bg=bg )
-         call tensor_minit(t2_opt    , ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os], bg=bg )
-
-         call tensor_zero( omega2_opt )
-         call tensor_zero( t2_opt     )
+         if(use_doubles)then
+            call tensor_minit(omega2_opt, ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os], bg=bg )
+            call tensor_minit(t2_opt    , ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os], bg=bg )
+            call tensor_zero( omega2_opt )
+            call tensor_zero( t2_opt     )
+         end if
 
          do i=1,nSS
 
@@ -2743,8 +2753,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
             end if
 
             ! mix doubles
-            call tensor_add( omega2_opt, c(i), omega2(i) )
-            call tensor_add( t2_opt,     c(i), t2(i)     )
+            if(use_doubles)then
+               call tensor_add( omega2_opt, c(i), omega2(i) )
+               call tensor_add( t2_opt,     c(i), t2(i)     )
+            end if
 
          end do
 
@@ -2756,7 +2768,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          one_norm1 = 0.0E0_realk
          one_norm2 = 0.0E0_realk
          if(use_singles)call print_norm(omega1(iter_idx),one_norm1,.true.)
-         call print_norm(omega2(iter_idx),one_norm2,.true.)
+         if(use_doubles)call print_norm(omega2(iter_idx),one_norm2,.true.)
          one_norm_total = one_norm1 + one_norm2
          two_norm_total = sqrt(one_norm_total)
          test_norm      = two_norm_total
@@ -2814,7 +2826,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
                ccenergy = get_mp2_energy(t2(iter_idx),iajb,no,nv)
 
-            case( MODEL_RICC2, MODEL_CC2, MODEL_CCSD )
+            case( MODEL_RICC2 )
+
+               !TODO: RI-CC2 add doubles contribution directly from residual routine
+               ccenergy = get_cc_energy(t1(iter_idx),t2(iter_idx),iajb,no,nv)
+
+            case( MODEL_CC2, MODEL_CCSD )
 
                ! CC2, CCSD, or CCSD(T) (for (T) calculate CCSD contribution here)
                ccenergy = get_cc_energy(t1(iter_idx),t2(iter_idx),iajb,no,nv)
@@ -2854,8 +2871,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
                call tensor_cp_data( omega1_opt, omega1(iter_idx) )
                call tensor_cp_data( t1_opt,     t1(iter_idx)     )
             end if
-            call tensor_cp_data( omega2_opt, omega2(iter_idx) )
-            call tensor_cp_data( t2_opt,     t2(iter_idx)     )
+            if(use_doubles) then
+               call tensor_cp_data( omega2_opt, omega2(iter_idx) )
+               call tensor_cp_data( t2_opt,     t2(iter_idx)     )
+            end if
          end if
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_copy_opt, &
@@ -2875,14 +2894,15 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
                   call tensor_add(t1(next),1.0E0_realk,omega1_prec)
                   call tensor_free(omega1_prec)
                end if
-               omega2_prec = precondition_doubles(omega2_opt,oofock_prec,vvfock_prec,local)
-
-               if(iter+1<=DECinfo%ccMaxDIIS.and..not.bg)then
-                  call tensor_minit(t2(next), ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os] )
-               endif
-               call tensor_cp_data(t2_opt,t2(next))
-               call tensor_add(t2(next),1.0E0_realk,omega2_prec)
-               call tensor_free(omega2_prec)
+               if(use_doubles) then
+                  omega2_prec = precondition_doubles(omega2_opt,oofock_prec,vvfock_prec,local)
+                  if(iter+1<=DECinfo%ccMaxDIIS.and..not.bg)then
+                     call tensor_minit(t2(next), ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os] )
+                  endif
+                  call tensor_cp_data(t2_opt,t2(next))
+                  call tensor_add(t2(next),1.0E0_realk,omega2_prec)
+                  call tensor_free(omega2_prec)
+               end if
 
             else
                if(use_singles)then
@@ -2892,11 +2912,13 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
                   call tensor_cp_data(t1_opt,t1(next))
                   call tensor_add(t1(next),1.0E0_realk,omega1_opt)
                endif
-               if(iter+1<=DECinfo%ccMaxDIIS.and..not.bg)then
-                  call tensor_minit(t2(next), ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os] )
-               endif
-               call tensor_cp_data(t2_opt,t2(next))
-               call tensor_add(t2(next),1.0E0_realk,omega2_opt)
+               if(use_doubles) then
+                  if(iter+1<=DECinfo%ccMaxDIIS.and..not.bg)then
+                     call tensor_minit(t2(next), ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os] )
+                  endif
+                  call tensor_cp_data(t2_opt,t2(next))
+                  call tensor_add(t2(next),1.0E0_realk,omega2_opt)
+               end if
             end if
          end if
 
@@ -2907,8 +2929,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
          ! delete optimals
          ! ---------------
-         call tensor_free(t2_opt)
-         call tensor_free(omega2_opt)
+         if(use_doubles) then
+            call tensor_free(t2_opt)
+            call tensor_free(omega2_opt)
+         end if
          if(use_singles) then
             call tensor_free(t1_opt)
             call tensor_free(omega1_opt)
@@ -2922,11 +2946,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
             if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, twall = time_write ) 
 
             if(use_singles)then
-               call save_current_guess(local,iter+old_iter,nb,two_norm_total,ccenergy,Uo%elm2,Uv%elm2,t2(next),safefilet21,&
-                  &safefilet22,t1(next),safefilet11,safefilet12)                  
-            else                                                                     
-               call save_current_guess(local,iter+old_iter,nb,two_norm_total,ccenergy,Uo%elm2,Uv%elm2,t2(next),safefilet21,&
-                  &safefilet22)
+               call save_current_guess_singles(iter+old_iter,nb,two_norm_total, &
+                  & ccenergy,Uo%elm2,Uv%elm2,t1(next),safefilet11,safefilet12)                  
+            endif
+            if(use_doubles) then
+               call save_current_guess_doubles(local,iter+old_iter,nb,two_norm_total, &
+                  & ccenergy,Uo%elm2,Uv%elm2,t2(next),safefilet21,safefilet22)
             endif
 
             if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_write, &
@@ -2953,10 +2978,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          ib = last_iter
          ie = max(last_iter-DECinfo%ccMaxDIIS+1,1)
       endif
-      do i=ib,ie,-1
-         iter_idx = get_iter_idx(i)
-         call tensor_free(omega2(iter_idx))
-      end do
+      if(use_doubles) then
+         do i=ib,ie,-1
+            iter_idx = get_iter_idx(i)
+            call tensor_free(omega2(iter_idx))
+         end do
+      end if
       if(use_singles) then
          do i=ib,ie,-1
             iter_idx = get_iter_idx(i)
@@ -3005,9 +3032,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    iter_idx = get_iter_idx(last_iter)
 
    ! Save final double amplitudes (to file if saferun)
-   call tensor_minit( tmp1, [nv,no,nv,no], 4 , local=local, tdims = [vs,os,vs,os], atype = "TDAR" )
-   call tensor_cp_data(t2(iter_idx), tmp1, order = [1,3,2,4] )
-
+   if (use_doubles) then
+      call tensor_minit( tmp1, [nv,no,nv,no], 4 , local=local, tdims = [vs,os,vs,os], atype = "TDAR" )
+      call tensor_cp_data(t2(iter_idx), tmp1, order = [1,3,2,4] )
+   end if
    if(use_singles) then
       call tensor_minit(tmp3,[nv,no],2)
       call tensor_cp_data(t1(iter_idx), tmp3 )
@@ -3016,11 +3044,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    !SAFE THE FINAL AMPLITUDES, NOT YET REORDERED
    if(saferun.and..not.restart_from_converged.and..not.DECinfo%CRASHCALC)then
       if(use_singles)then
-         call save_current_guess(local,last_iter+old_iter,nb,two_norm_total,ccenergy,Uo%elm2,Uv%elm2,&
-            &t2(iter_idx),safefilet2f,safefilet2f,t1(iter_idx),safefilet1f,safefilet1f)
-      else
-         call save_current_guess(local,last_iter+old_iter,nb,two_norm_total,ccenergy,Uo%elm2,Uv%elm2,&
-            &t2(iter_idx),safefilet2f,safefilet2f)
+         call save_current_guess_singles(last_iter+old_iter,nb,two_norm_total, &
+            & ccenergy,Uo%elm2,Uv%elm2,t1(iter_idx),safefilet1f,safefilet1f)                  
+      end if
+      if (use_doubles) then
+         call save_current_guess_doubles(local,last_iter+old_iter,nb,two_norm_total, &
+            & ccenergy,Uo%elm2,Uv%elm2,t2(iter_idx),safefilet2f,safefilet2f)                  
       endif
    endif
 
@@ -3033,46 +3062,38 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       ie = max(last_iter-DECinfo%ccMaxDIIS+1,1)
    endif
    ! Free doubles amplitudes
-   do i=ib,ie,-1
-      iter_idx = get_iter_idx(i)
-      call tensor_free(t2(iter_idx))
-   end do
+   if(use_doubles) then
+      do i=ib,ie,-1
+         iter_idx = get_iter_idx(i)
+         call tensor_free(t2(iter_idx))
+      end do
+      call mem_dealloc(t2)
+      call mem_dealloc(omega2)
+   end if
    ! Free singles amplitudes and residuals
    if(use_singles) then
       do i=ib,ie,-1
          iter_idx = get_iter_idx(i)
          call tensor_free( t1(iter_idx) )
       end do
-   end if
-
-   if(use_singles) then
       call mem_dealloc(t1)
       call mem_dealloc(omega1)
-   end if
-   call mem_dealloc(t2)
-   call mem_dealloc(omega2)
-
-   call mem_dealloc(B)
-   call mem_dealloc(c)
-
-
-   if(use_singles) then
-      !call array2_free(h1)
       call tensor_free(yv)
       call tensor_free(xv)
       call tensor_free(yo)
       call tensor_free(xo)
    end if
 
+   call mem_dealloc(B)
+   call mem_dealloc(c)
+
    call time_start_phase(PHASE_WORK,at = time_work, twall = ttotend_wall, tcpu = ttotend_cpu )
 
-   call print_norm(tmp1,t2fnorm2,.true.)
-   if(use_singles)then
-      call print_norm(tmp3,t1fnorm2,.true.)
-   endif
+   if (use_doubles) call print_norm(tmp1,t2fnorm2,.true.)
+   if (use_singles) call print_norm(tmp3,t1fnorm2,.true.)
 
    call print_ccjob_summary(break_iterations,(JOB==SOLVE_MULTIPLIERS),fragment_job,&
-      &last_iter+old_iter,use_singles,ccenergy,ttotend_wall,&
+      &last_iter+old_iter,use_singles,use_doubles,ccenergy,ttotend_wall,&
       &ttotstart_wall,ttotend_cpu,ttotstart_cpu,t1fnorm2,t2fnorm2,nm1=t1fnorm2,nm2=t2fnorm2)
    
    call ccdriver_dealloc_workspace(saferun,local,bg_was_init)
@@ -3086,10 +3107,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call tensor_free(tmp2)
    endif
 
-   call tensor_minit( p4, [nv,no,nv,no], 4 , local=local, tdims = [vs,os,vs,os], &
-      &atype = "TDAR", fo=int(tmp1%offset,kind=tensor_int), bg=bg_was_init)
-   call tensor_cp_data( tmp1, p4 )
-   call tensor_free(tmp1)
+   if(use_doubles) then
+      call tensor_minit( p4, [nv,no,nv,no], 4 , local=local, tdims = [vs,os,vs,os], &
+         &atype = "TDAR", fo=int(tmp1%offset,kind=tensor_int), bg=bg_was_init)
+      call tensor_cp_data( tmp1, p4 )
+      call tensor_free(tmp1)
+   end if
 
    if(use_singles) then
       if(.not.longrange_singles) then 
@@ -3103,8 +3126,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    !transform back to original basis!
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-   call tensor_transform_basis( [Uo,Uv], 2, [p4,VOVO], [[2,1,2,1],[2,1,2,1]], [[2,2,2,2],[2,2,2,2]], 4, 2,bg=bg_was_init)
-
+   if(use_doubles) then
+      call tensor_transform_basis( [Uo,Uv], 2, [p4,VOVO], [[2,1,2,1],[2,1,2,1]], [[2,2,2,2],[2,2,2,2]], 4, 2,bg=bg_was_init)
+   end if
    if(use_singles)then
       !FIXME: all can local trans and local can trans should be replaced by
       !tensor_transform_basis
@@ -4158,12 +4182,112 @@ subroutine get_guess_vectors_doubles(nb,ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,i
 
 end subroutine get_guess_vectors_doubles
 
+
 !> \brief Subroutine to save the current guess amplitudes for the next
-!iteration
+! iteration
+!
+! (Nov. 2015: divided into singles and doubles routines by Pablo Baudin)
 !> \author Patrick Ettenhuber
-!> \date Dezember 2012
-subroutine save_current_guess(local,iter,nb,res_norm,energy,Uo,Uv,t2,safefilet21,safefilet22,&
-      &t1,safefilet11,safefilet12)
+!> \date December 2012
+subroutine save_current_guess_singles(iter,nb,res_norm,energy,Uo,Uv,t1,safefilet11,safefilet12)
+
+   implicit none
+   !> iteration number
+   integer,intent(in) :: iter,nb
+   !> write the corresponding residual norm into the file
+   real(realk), intent(in)    :: res_norm,energy,Uo(:,:),Uv(:,:)
+   !> singles guess amplitudes for the next iteration
+   type(tensor), intent(inout) :: t1
+   !> alternating filenames for the singles amplitudes
+   character(3),intent(in), optional :: safefilet11,safefilet12
+
+   !> local variables
+   integer :: fu_t11,fu_t12
+   integer :: no, nv
+   logical(8) :: file_status11,file_status12
+   character(tensor_MSG_LEN) :: msg
+#ifdef SYS_AIX
+   character(12) :: fullname11,  fullname12
+   character(12) :: fullname11D, fullname12D
+#else
+   character(11) :: fullname11, fullname12
+   character(11) :: fullname11D, fullname12D
+#endif
+
+   nv = t1%dims(1) 
+   no = t1%dims(2) 
+
+   fu_t11=111
+   fu_t12=112
+
+   call can_local_trans(no,nv,nb,Uo,Uv,vo=t1%elm1)
+
+#ifdef SYS_AIX
+   fullname11=safefilet11//'.writing\0'
+   fullname12=safefilet12//'.writing\0'
+#else
+   fullname11=safefilet11//'.writing'
+   fullname12=safefilet12//'.writing'
+#endif
+
+   if(mod(iter,2)==1)then
+      file_status11=.false. 
+      OPEN(fu_t11,FILE=fullname11,STATUS='REPLACE',FORM='UNFORMATTED')
+      WRITE(fu_t11)int(iter,kind=8)
+      WRITE(fu_t11)int(t1%nelms,kind=8)
+      WRITE(fu_t11)t1%elm1
+      WRITE(fu_t11)res_norm
+      WRITE(fu_t11)energy
+      file_status11=.true.
+      WRITE(fu_t11)file_status11
+      ENDFILE(fu_t11)
+      CLOSE(fu_t11)
+#ifdef SYS_AIX
+      fullname11D=safefilet11//'.restart\0'
+      fullname11=safefilet11//'\0'
+#else
+      fullname11D=safefilet11//'.restart'
+#endif
+      if(file_status11)call rename(fullname11,fullname11D)
+
+   else if(mod(iter,2)==0)then
+      file_status12=.false. 
+      OPEN(fu_t12,FILE=fullname12,STATUS='REPLACE',FORM='UNFORMATTED')
+      WRITE(fu_t12)int(iter,kind=8)
+      WRITE(fu_t12)int(t1%nelms,kind=8)
+      WRITE(fu_t12)t1%elm1
+      WRITE(fu_t12)res_norm
+      WRITE(fu_t12)energy
+      file_status12=.true.
+      WRITE(fu_t12)file_status12
+      ENDFILE(fu_t12)
+      CLOSE(fu_t12)
+#ifdef SYS_AIX
+      fullname12D=safefilet12//'.restart\0'
+      fullname12=safefilet12//'\0'
+#else
+      fullname12D=safefilet12//'.restart'
+#endif
+      if(file_status12)call rename(fullname12,fullname12D)
+
+   else
+      call lsquit("ERROR(ccdriver_par):impossible iteration&
+         &number)",DECinfo%output)
+   endif
+
+   call local_can_trans(no,nv,nb,Uo,Uv,vo=t1%elm1)
+
+end subroutine save_current_guess_singles
+
+
+!> \brief Subroutine to save the current guess amplitudes for the next
+! iteration
+!
+! (Nov. 2015: divided into singles and doubles routines by Pablo Baudin)
+!> \author Patrick Ettenhuber
+!> \date December 2012
+subroutine save_current_guess_doubles(local,iter,nb,res_norm,energy,Uo,Uv,t2,safefilet21,safefilet22)
+
    implicit none
    logical, intent(in) :: local
    !> iteration number
@@ -4174,22 +4298,18 @@ subroutine save_current_guess(local,iter,nb,res_norm,energy,Uo,Uv,t2,safefilet21
    type(tensor), intent(inout) :: t2
    !> alternating filenames for the doubles amplitudes
    character(3),intent(in)    :: safefilet21,safefilet22
-   !> singles guess amplitudes for the next iteration
-   type(tensor), intent(inout), optional :: t1
-   !> alternating filenames for the singles amplitudes
-   character(3),intent(in), optional :: safefilet11,safefilet12
+
+   !> local variables
    integer :: fu_t21,fu_t22
-   integer :: fu_t11,fu_t12
    integer :: no, nv
-   logical(8) :: file_status11,file_status12,file_status21,file_status22
-   logical :: all_singles
+   logical(8) :: file_status21,file_status22
    character(tensor_MSG_LEN) :: msg
 #ifdef SYS_AIX
-   character(12) :: fullname11,  fullname12,  fullname21,  fullname22
-   character(12) :: fullname11D, fullname12D, fullname21D, fullname22D
+   character(12) :: fullname21,  fullname22
+   character(12) :: fullname21D, fullname22D
 #else
-   character(11) :: fullname11, fullname12, fullname21, fullname22
-   character(11) :: fullname11D, fullname12D, fullname21D, fullname22D
+   character(11) :: fullname21, fullname22
+   character(11) :: fullname21D, fullname22D
 #endif
 
    nv = t2%dims(1) 
@@ -4200,72 +4320,8 @@ subroutine save_current_guess(local,iter,nb,res_norm,energy,Uo,Uv,t2,safefilet21
 
    call can_local_trans(no,nv,nb,Uo,Uv,vvoo=t2%elm1)
 
-   all_singles=present(t1).and.present(safefilet11).and.present(safefilet12)
-   fu_t11=111
-   fu_t12=112
    fu_t21=121
    fu_t22=122
-
-   if(DECinfo%use_singles.and.all_singles)then
-
-      call can_local_trans(no,nv,nb,Uo,Uv,vo=t1%elm1)
-
-#ifdef SYS_AIX
-      fullname11=safefilet11//'.writing\0'
-      fullname12=safefilet12//'.writing\0'
-#else
-      fullname11=safefilet11//'.writing'
-      fullname12=safefilet12//'.writing'
-#endif
-
-      if(mod(iter,2)==1)then
-         file_status11=.false. 
-         OPEN(fu_t11,FILE=fullname11,STATUS='REPLACE',FORM='UNFORMATTED')
-         WRITE(fu_t11)int(iter,kind=8)
-         WRITE(fu_t11)int(t1%nelms,kind=8)
-         WRITE(fu_t11)t1%elm1
-         WRITE(fu_t11)res_norm
-         WRITE(fu_t11)energy
-         file_status11=.true.
-         WRITE(fu_t11)file_status11
-         ENDFILE(fu_t11)
-         CLOSE(fu_t11)
-#ifdef SYS_AIX
-         fullname11D=safefilet11//'.restart\0'
-         fullname11=safefilet11//'\0'
-#else
-         fullname11D=safefilet11//'.restart'
-#endif
-         if(file_status11)call rename(fullname11,fullname11D)
-
-      else if(mod(iter,2)==0)then
-         file_status12=.false. 
-         OPEN(fu_t12,FILE=fullname12,STATUS='REPLACE',FORM='UNFORMATTED')
-         WRITE(fu_t12)int(iter,kind=8)
-         WRITE(fu_t12)int(t1%nelms,kind=8)
-         WRITE(fu_t12)t1%elm1
-         WRITE(fu_t12)res_norm
-         WRITE(fu_t12)energy
-         file_status12=.true.
-         WRITE(fu_t12)file_status12
-         ENDFILE(fu_t12)
-         CLOSE(fu_t12)
-#ifdef SYS_AIX
-         fullname12D=safefilet12//'.restart\0'
-         fullname12=safefilet12//'\0'
-#else
-         fullname12D=safefilet12//'.restart'
-#endif
-         if(file_status12)call rename(fullname12,fullname12D)
-
-      else
-         call lsquit("ERROR(ccdriver_par):impossible iteration&
-            &number)",DECinfo%output)
-      endif
-
-      call local_can_trans(no,nv,nb,Uo,Uv,vo=t1%elm1)
-
-   endif
 
    fullname21=safefilet21//'.writing'
    fullname22=safefilet22//'.writing'
@@ -4317,7 +4373,8 @@ subroutine save_current_guess(local,iter,nb,res_norm,energy,Uo,Uv,t2,safefilet21
 
    ! deallocate dense part of doubles:
    if (.not.local) call memory_deallocate_tensor_dense(t2)
-end subroutine save_current_guess
+
+end subroutine save_current_guess_doubles
 
 
 end module ccdriver

@@ -234,6 +234,7 @@ contains
        case('.RICC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
+          DECinfo%NO_MO_CCSD  = .true.
           doRI = .TRUE. !we need an Aux basis 
        case('.CCD') 
           call find_model_number_from_input(word, DECinfo%ccModel)
