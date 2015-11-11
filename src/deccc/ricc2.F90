@@ -32,6 +32,9 @@ module ricc2_module
 
 contains
 
+!> \brief Get RI-CC2 residual based on J. Chem. Phys., 113, 5154, (2000)
+!> \author Pablo Baudin
+!> \date Nov. 2015
 subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsItem,iajb,ecorr_d)
 
    implicit none
@@ -90,7 +93,6 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    integer :: i,j,a,b,ii,jj
    real(realk) :: div
 
-   print *, "RICC2 DBG: Enter routine"
 
    ! Set MPI related info
    ! --------------------
@@ -144,27 +146,32 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
 
 
 
-   ! 1) Get t1-transformed transformation matrices
-   ! ---------------------------------------------
-
-
    print *, "RICC2 DBG: Get three center integrals"
    ! 2) Get three center integrals in MO B^Q_pi 
    ! ------------------------------------------
    ! FIXME: the B^Q_{alpha, beta} should be calculated only once
    create_VPQ = .true.
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
-     & .false.,xo,no,yo,no,myrank,nnodes,Bint_oo,nbatchx,VPQ%elm1, &
-     & create_VPQ,intspec,.false.)
-     
+      & .false.,xo,no,yo,no,myrank,nnodes,Bint_oo,nbatchx,VPQ%elm1, &
+      & create_VPQ,intspec,.false.)
+
    create_VPQ = .false.
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
-     & .false.,xv,nv,yo,no,myrank,nnodes,Bint_vo,nbatchx,VPQ%elm1, &
-     & create_VPQ,intspec,.false.)
-     
+      & .false.,xv,nv,yo,no,myrank,nnodes,Bint_vo,nbatchx,VPQ%elm1, &
+      & create_VPQ,intspec,.false.)
+
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
-     & .false.,xo,no,yv,nv,myrank,nnodes,Bint_ov,nbatchx,VPQ%elm1, &
-     & create_VPQ,intspec,.false.)
+      & .false.,xo,no,yv,nv,myrank,nnodes,Bint_ov,nbatchx,VPQ%elm1, &
+      & create_VPQ,intspec,.false.)
+   !
+   ! FIXME: (This call should be replaced with a proper routine by TK)
+   ! Get w1[Q,beta,a] <= B[Q,a,beta]
+   call mat_init(identity,nb,nb)
+   call mat_identity(identity)
+   call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
+      & .false.,identity%elms,nb,xv,nv,myrank,nnodes,Bint_ba,nbatchx,VPQ%elm1, &
+      & create_VPQ,intspec,.false.)
+   call mat_free(identity)
 
 
 
@@ -191,7 +198,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    !
    ! fov[i,a] <= 2 B[Q;i,a]^T interQ[Q] - fov[i,a]
    call dgemv('t',nx,no*nv,2.0E0_realk,Bint_ov,nx,interQ,1,-1.0E0_realk,fov,1)
-   call print_norm(fov,i8*no*nv,"RI-CC2 DBG: norm fov",.true.)
+   !call print_norm(fov,i8*no*nv,"RICC2 DBG: norm fov",.true.)
 
 
 
@@ -274,22 +281,11 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    ! GammaQ[Q,i;beta] <= GammaQ[Q,i;beta] - w1[Q,i;c] yv[beta;c]^T 
    call dgemm('n','t',nx*no,nb,nv,-1.0E0_realk,w1,nx*no,yv,nb,1.0E0_realk,GammaQ,nx*no)
    !
-   !
-   ! FIXME: (This call should be replaced with a proper routine by TK)
-   ! Get w1[Q,beta,a] <= B[Q,a,beta]
-   call mat_init(identity,nb,nb)
-   call mat_identity(identity)
-   call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
-     & .false.,identity%elms,nb,xv,nv,myrank,nnodes,Bint_ba,nbatchx,VPQ%elm1, &
-     & create_VPQ,intspec,.false.)
-   call mat_free(identity)
-   !
    ! w2[Q,beta,i] <= GammaQ[Q,i,beta] (reordering)
    call array_reorder_3d(1.0e0_realk,GammaQ,nx,no,nb,[1,3,2],0.0e0_realk,w2)
    !
    ! Omega1[a;i] <= Omega1[a;i] + Bint_ba[Q,beta;a]^T w2[Q,beta;i]
    call dgemm('t','n',nv,no,nx*nb,1.0E0_realk,Bint_ba,nx*nb,w2,nx*nb,1.0E0_realk,Omega1%elm1,nv)
-   call mem_dealloc(Bint_ba)
 
 
 
@@ -302,20 +298,12 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    ! Omega1[a;i] <= Omega1[a;i] - w1[a;Q,k] B[Q,k;i]
    call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,Bint_oo,nx*no,1.0E0_realk,Omega1%elm1,nv)
 
-
    do a=1,nv
       do i=1,no
          omega1%elm2(a,i) = omega1%elm2(a,i) + (fvv(a,a) - foo(i,i))*t1%elm2(a,i)
       end do
    end do
 
-
-   ! print norm of integrals :
-   !call print_norm(govov%elm1,i8*nv*no*nv*no,"RI-CC2 DBG: govov from solver",.true.)
-   !
-   ! w1[i,a,j,b] = B[Q;i,a] * B [Q;j,b]
-   !call dgemm('t','n',no*nv,no*nv,nx,1.0E0_realk,Bint_ov,nx,Bint_ov,nx,0.0E0_realk,w1,no*nv)
-   !call print_norm(w1,i8*nv*no*nv*no,"RI-CC2 DBG: govov from RI",.true.)
 
 
    ! Finalization
@@ -336,6 +324,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    call mem_dealloc(Bint_ov)
    call mem_dealloc(Bint_oo)
    call mem_dealloc(Bint_vo)
+   call mem_dealloc(Bint_ba)
 
 end subroutine
 
