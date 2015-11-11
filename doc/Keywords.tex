@@ -1723,6 +1723,11 @@ Note that the keyword {\bf .DTHR} under {\bf *SOLVER} (see section \ref{subsec:r
 Nuclear magnetic shielding tensors and chemical shift can be calculated with this keyword
 {\bf Test case}: LSresponse/LSresponse\_NMR\_SHIELD
 
+\subsection{*INASHIELD}\label{inanmrshield}
+Individual atom nuclear magnetic shielding tensors and chemical shifts. 
+NB: Requires the use of SubSystem labels in the MOLECULE.INP file see testcase
+{\bf Test case}: LSresponse/LSresponse\_NMR\_IANS\_SHIELD\_NoOpenRSP
+
 \subsection*{ESDIPOLE}\label{subsec:esd}
 Permanent dipole moment for excited states. 
 {\bf Always requires specification of .NEXCIT!}\newline
@@ -1845,24 +1850,31 @@ Input is identical to .EXSTATES under *ESDIPOLE.
 Correlated coupled-cluster (CC) calculations using the Divide-Expand-Consolidate (DEC) scheme~\cite{dec1,dec2,dec3,dec4,dec5,dec6}, where
 local orbitals are used to carry out the correlated calculation on a large molecular system in terms of many small local calculations.
 Formally, the computational time for the DEC scheme scales linearly with system size.
-Currently only second-order M{\o}ller-Plesset (MP2) calculations (energy, density, and geometry optimization) are available using the DEC scheme. 
+%Currently only second-order M{\o}ller-Plesset (MP2) calculations (energy, density, and geometry optimization) are available using the DEC scheme. 
 DEC calculations are invoked using the **DEC keyword.
 
-Furthermore, conventional coupled-cluster energies for the MP2, CC2, and CCSD models are available using the **CC keyword. The computational time for these implementations scale with the system size to the fifth, fifth, and sixth power for MP2, CC2, and CCSD, respectively.
+Furthermore, conventional coupled-cluster energies for the RI-MP2, MP2, CC2, and CCSD models are available using the **CC keyword. The computational time for these implementations scale with the system size to the fifth, fifth, fifth, and sixth power for RI-MP2, MP2, CC2, and CCSD, respectively.
 
-The **DEC and **CC implementations employ massive parallelism and will be highly effective only if many computing nodes are available.
+The **DEC and **CC implementations uses no I/O and employ massive parallelism and will therefore only be effective if many computing nodes are available.
 
 \textbf{Special note}: It is mandatory that the memory available for the calculation is specified in the input, see \Key{MEMORY} keyword below.
 
 The **DEC and **CC sections use local orbitals by default, although the orbitals are converted to the (semi-)canonical basis when the MP2
-and CC equations are solved.
-Below keywords for the **DEC section and **CC section and relevant test cases are given. 
+and CC equations are solved. It is encouraged to use the keyword \Key{.CANONICAL} when using **CC.
+
+Below are keywords for the **DEC section and **CC section and relevant test cases are given. 
 
 \vspace{1 cm}
 \noindent
-\textbf{**DEC input keywords} (only MP2 model):
+\textbf{**DEC input keywords} :
 
 \begin{description}
+\item[\Key{MP2}]\verb| | \newline
+DEC-MP2 model requested
+
+\item[\Key{RIMP2}]\verb| | \newline
+DEC-RI-MP2 model requested
+
 \item[\Key{FOT}]\verb| | \newline
 \verb|<FOT level>|\newline
 Level for fragment optimization threshold (FOT). The FOT defines the precision of a DEC calculation compared
@@ -1886,24 +1898,8 @@ Pair distance threshold (in a.u.) beyond which pair fragments are omitted from t
 \verb|<Pair distance threshold (in Angstrom)>|\newline
 Pair distance threshold (in {\AA}) beyond which pair fragments are omitted from the calculation. By default this value is adapted to the FOT.
 
-
-\item[\Key{RESTART}] \verb| | \newline
-Restart unfinished DEC calculation. Requires that HF files \emph{dens.restart}, \emph{fock.restart}, \emph{lcm\_orbitals.u}, and \emph{overlapmatrix} are present in the folder where the calculation is restarted. Additionally, if .info files are present it means that some of the fragment calculations have been
-carried out and the .RESTART keyword will read information about the finished fragment calculations from file and calculate the missing fragments.
-Specifically, if the files atomicfragments.info and atomicfragmentsdone.info are present, it means that some (or all) of the atomic fragment calculations are finished. If, in addition, the file fragenergies.info (energy calculation) \emph{or} mp2grad.info (MP2 density or gradient calculation) is also present,
-it means that some (or all) of the pair fragments are also done.
-
-\textbf{Note 1: This keyword should NOT be combined with .RESTART in the *DENSOPT section.}
-
-\textbf{Note 2: This keyword cannot be used for a DEC-MP2 geometry optimization. The only way to "restart" a DEC-MP2 geometry optimization is use the current geometry in a new DEC-MP2 geometry optimization -- i.e., copy the most recently generated MOLECULE.xxx file to MOLECULE.INP and run the calculation again using the same LSDALTON.INP.}
-
-
 \item[\Key{NOTABSORBH}] \verb| | \newline
 By default orbitals originally assigned to hydrogen atoms are reassigned to the nearest heavy atom. This reassigning can be turned off by invoking this keyword.
-
-\item[\Key{FROZENCORE}]  \verb| | \newline
-Use the frozen core approximation (can also be used in **CC section).
-
 
 \item[\Key{DENSITY}] \verb| | \newline
 Calculate DEC-MP2 density matrix~\cite{dec5} (stored in MP2.dens). The MP2 electric dipole moment is also calculated if this keyword is invoked.
@@ -1915,9 +1911,6 @@ Calculate MP2 molecular gradient~\cite{dec5} at input geometry (for geometry opt
 \verb|<THR>|\newline
 Threshold for $\bar{kappa}$ multiplier equations solved when DEC-MP2 molecular gradient is calculation. Default value is 10$^{-4}$.
 
-
-\item[\Key{CANONICAL}] \verb| | \newline
-Use canonical orbitals. This is only recommended for advanced users for testing purposes. In general, the DEC scheme is only meaningful for local orbitals.
 
 \item[\Key{MPIGROUPSIZE}] \verb| | \newline
 \verb|<Size>|\newline
@@ -1952,33 +1945,20 @@ These test cases illustrate the main features of the DEC scheme. The test cases 
 \item[\Key{MP2}]\verb| | \newline
 Use MP2 model. This gives the canonical MP2 energy and is not optimized for parallel performance. It is only intended to be used for benchmarking DEC-MP2 calculations on relatively small molecular systems.
 
+\item[\Key{RIMP2}]\verb| | \newline
+Use RI-MP2 model. This gives the canonical RI-MP2 energy and is optimized for parallel performance. It is encourage to use with the \Key{CANONICAL} keyword
+
 \item[\Key{CC2}]\verb| | \newline
 Use CC2 model which is not an optimized code, but rather uses the CCSD optimized code with some contributions removed. See CCSD documentation for details.
 
 \item[\Key{CCSD}]\verb| | \newline
 Use CCSD model. The code employed is a massively parallel version and flexible with respect to memory. Due to the use of one-sided communication in these models it is recommended to run CCSD with an asynchronous progress engine switched on (how to do that can be found in the documentation of the respective MPI library you are using). When running a CCSD calculation make sure that at least one quantity of size $V^2O^2$ ($O$ = number of occupied orbitals, $V$ = number of virtual orbitals) fits into memory in double precision floating point numbers (with some additional space of course). Using this keyword automatically triggers checkpointing after each iteration. The calculation can be restarted with the usual \Key{.RESTART} keyword.
 
-\item[\Key{FROZENCORE}]  \verb| | \newline
-Use the frozen core approximation (can also be used in **DEC section).
-
 \item[\Key{MEMORY}] \verb| | \newline
 \verb|<Memory in gigabytes>| \newline
 It is mandatory to specify the memory (in gigabytes) available for the calculation using this keyword! For an MPI run this is the memory available for each MPI process.
 If this keyword is not set, the program will stop with a quit statement informing about an error in the LSDALTON.INP file.
 (This keyword must also be used in **DEC section).
-
-\item[\Key{CCMAXITER}]  \verb| | \newline
-Maximum number of iterations in CC solver.
-
-\item[\Key{CCTHR}]  \verb| | \newline
-Convergence threshold for residual norm in CC solver.
-
-
-\item[\Key{SUBSIZE}]  \verb| | \newline
-Number of previous vectors to store in CROP scheme~\cite{crop} for CC solver.
-
-\item[\Key{CCSDNOSAFE}]  \verb| | \newline
-Prevent saving of CCSD amplitudes as checkpoint files. 
 
 \item[\Key{SNOOP}] \verb| | \newline
 Calculate intermolecular interaction energies using the Same Number Of Optimized Parameters (SNOOP) scheme~\cite{kristensen2015snoop}. This can be done for the RIMP2, MP2, CCSD, and CCSD(T) models.
@@ -1994,10 +1974,8 @@ Maximum number of iterations in SNOOP monomer Hartree--Fock calculations.
 \item[\Key{SNOOPMAXDIIS}] \verb| | \newline
 Maximum number of DIIS vectors to store in SNOOP HF calculations (RH/DIIS scheme). If the SNOOP monomer Hartree--Fock calculations do not converge, it might be advantageous to increase this value (default value is 5).
 
-
 \item[\Key{SNOOPRESTART}] \verb| | \newline
 Restart SNOOP calculation. It requires SNOOP restart files (SNOOP*****.restart).
-
 
 \end{description}
 
@@ -2015,6 +1993,52 @@ The test cases are located in LSDALTON/test/dectests.
 \end{itemize}
 
 
+\vspace{1 cm}
+\noindent
+\textbf{Common **DEC and **CC input keywords}:
+
+\begin{description}
+
+\item[\Key{HFRESTART}] \verb| | \newline
+Start DEC/CC calculation from HF restart files \emph{dens.restart}, \emph{fock.restart}, \emph{lcm\_orbitals.u}, and \emph{overlapmatrix}
+
+\item[\Key{RESTART}] \verb| | \newline
+Restart unfinished DEC/CC calculation. Requires that HF files \emph{dens.restart}, \emph{fock.restart}, \emph{lcm\_orbitals.u}, and \emph{overlapmatrix} are present in the folder where the calculation is restarted. Additionally, if .info files are present it means that some of the fragment calculations have been
+carried out and the .RESTART keyword will read information about the finished fragment calculations from file and calculate the missing fragments.
+Specifically, if the files atomicfragments.info and atomicfragmentsdone.info are present, it means that some (or all) of the atomic fragment calculations are finished. If, in addition, the file fragenergies.info (energy calculation) \emph{or} mp2grad.info (MP2 density or gradient calculation) is also present,
+it means that some (or all) of the pair fragments are also done.
+
+\textbf{Note 1: This keyword should NOT be combined with .RESTART in the *DENSOPT section.}
+
+\textbf{Note 2: This keyword cannot be used for a DEC-MP2 geometry optimization. The only way to "restart" a DEC-MP2 geometry optimization is use the current geometry in a new DEC-MP2 geometry optimization -- i.e., copy the most recently generated MOLECULE.xxx file to MOLECULE.INP and run the calculation again using the same LSDALTON.INP.}
+
+
+\item[\Key{FROZENCORE}]  \verb| | \newline
+Use the frozen core approximation (can also be used in **CC section).
+
+
+\item[\Key{CANONICAL}] \verb| | \newline
+Use canonical orbitals. This is recommended in combination with **CC while it is only recommended for advanced users for testing purposes in connection with the **DEC keyword. In general, the DEC scheme is only meaningful for local orbitals.
+
+\item[\Key{CCMAXITER}]  \verb| | \newline
+Maximum number of iterations in CC solver.
+
+\item[\Key{CCTHR}]  \verb| | \newline
+Convergence threshold for residual norm in CC solver.
+
+\item[\Key{FROZENCORE}]  \verb| | \newline
+Use the frozen core approximation (can also be used in **DEC section).
+
+\item[\Key{SUBSIZE}]  \verb| | \newline
+Number of previous vectors to store in CROP scheme~\cite{crop} for CC solver.
+
+\item[\Key{CCSDNOSAFE}]  \verb| | \newline
+Prevent saving of CCSD amplitudes as checkpoint files. 
+
+\item[\Key{INTEGRALTHRESHOLD}] \verb| | \newline
+Integral screening threshold in the correlation treatment.
+
+\end{description}
 
 
 
