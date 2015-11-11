@@ -1929,7 +1929,7 @@ Size of local MPI groups (integer) in massively parallel DEC scheme~\cite{dec6}.
 \vspace{1 cm}
 \noindent
 \textbf{Example test cases for **DEC calculations}: \newline
-These test cases illustrate the main features of the DEC scheme. The test cases are located in LSDALTON/test/dectests.
+These test cases illustrate the main features of the DEC scheme. The test cases are located in the test/dectests directory.
 
 \begin{itemize}
 \item
@@ -1979,6 +1979,24 @@ Number of previous vectors to store in CROP scheme~\cite{crop} for CC solver.
 
 \item[\Key{CCSDNOSAFE}]  \verb| | \newline
 Prevent saving of CCSD amplitudes as checkpoint files. 
+
+\item[\Key{SNOOP}] \verb| | \newline
+Calculate intermolecular interaction energies using the Same Number Of Optimized Parameters (SNOOP) scheme~\cite{kristensen2015snoop}. This can be done for the RIMP2, MP2, CCSD, and CCSD(T) models.
+It is important to specify the subsystems in the molecule input file. Example inputs are given in the "snoop" test cases in the test/dectests directory.
+
+\item[\Key{SNOOPTHR}] \verb| | \newline
+The threshold for the Hartree--Fock optimization of SNOOP monomers. Default value is very tight ($10^{-7}$), and 
+it is recommended to keep it tight due to a simplistic implementation of SCF loop.
+
+\item[\Key{SNOOPMAXITER}] \verb| | \newline
+Maximum number of iterations in SNOOP monomer Hartree--Fock calculations.
+
+\item[\Key{SNOOPMAXDIIS}] \verb| | \newline
+Maximum number of DIIS vectors to store in SNOOP HF calculations (RH/DIIS scheme). If the SNOOP monomer Hartree--Fock calculations do not converge, it might be advantageous to increase this value (default value is 5).
+
+
+\item[\Key{SNOOPRESTART}] \verb| | \newline
+Restart SNOOP calculation. It requires SNOOP restart files (SNOOP*****.restart).
 
 
 \end{description}
