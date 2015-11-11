@@ -78,7 +78,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,t1fock,omega1,t1,t2, &
 
    !> Integral stuff
    type(tensor) :: VPQ
-   real(realk), pointer :: Bint_oo(:), Bint_vo(:), Bint_ov(:), t1tmp(:,:)
+   real(realk), pointer :: Bint_ba(:), Bint_oo(:), Bint_vo(:), Bint_ov(:), t1tmp(:,:)
    integer :: nbatchx, nx
    character :: intspec(5)
    logical :: create_VPQ
@@ -167,12 +167,12 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,t1fock,omega1,t1,t2, &
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.true., &
      & .false.,xo,no,yo,no,myrank,nnodes,Bint_oo,nbatchx,VPQ%elm1, &
      & create_VPQ,intspec,.false.)
-
+     
    create_VPQ = .false.
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.true., &
      & .false.,xv,nv,yo,no,myrank,nnodes,Bint_vo,nbatchx,VPQ%elm1, &
      & create_VPQ,intspec,.false.)
-
+     
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.true., &
      & .false.,xo,no,yv,nv,myrank,nnodes,Bint_ov,nbatchx,VPQ%elm1, &
      & create_VPQ,intspec,.false.)
@@ -290,15 +290,16 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,t1fock,omega1,t1,t2, &
    call mat_init(identity,nb,nb)
    call mat_identity(identity)
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.true., &
-     & .false.,identity%elms,nb,xv,nv,myrank,nnodes,w1,nbatchx,VPQ%elm1, &
+     & .false.,identity%elms,nb,xv,nv,myrank,nnodes,Bint_ba,nbatchx,VPQ%elm1, &
      & create_VPQ,intspec,.false.)
    call mat_free(identity)
    !
    ! w2[Q,beta,i] <= GammaQ[Q,i,beta] (reordering)
    call array_reorder_3d(1.0e0_realk,GammaQ,nx,no,nb,[1,3,2],0.0e0_realk,w2)
    !
-   ! Omega1[a;i] <= Omega1[a;i] + w1[Q,beta;a]^T w2[Q,beta;i]
-   call dgemm('t','n',nv,no,nx*nb,1.0E0_realk,w1,nx*nb,w2,nx*nb,1.0E0_realk,Omega1%elm1,nv)
+   ! Omega1[a;i] <= Omega1[a;i] + Bint_ba[Q,beta;a]^T w2[Q,beta;i]
+   call dgemm('t','n',nv,no,nx*nb,1.0E0_realk,Bint_ba,nx*nb,w2,nx*nb,1.0E0_realk,Omega1%elm1,nv)
+   call mem_dealloc(Bint_ba)
 
 
 
@@ -329,6 +330,8 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,t1fock,omega1,t1,t2, &
    call print_norm(w1,i8*nv*no*nv*no,"RI-CC2 DBG: govov from RI",.true.)
 
 
+   ! Finalization
+   ! ------------
    call tensor_free(VPQ)
    call tensor_free(Yinter)
    call mem_dealloc(GammaQ)
@@ -341,6 +344,10 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,t1fock,omega1,t1,t2, &
    call mem_dealloc(foo)
    call mem_dealloc(fvv)
 
+   ! integral stuff
+   call mem_dealloc(Bint_ov)
+   call mem_dealloc(Bint_oo)
+   call mem_dealloc(Bint_vo)
 
 end subroutine
 
