@@ -102,7 +102,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
 #ifdef VAR_MPI
    myrank        = infpar%lg_mynum
    nnodes        = infpar%lg_nodtot
-   master        = (mynum == infpar%master)
+   master        = (myrank == infpar%master)
 #endif
 
    ! Set 3-center integrals specifications
