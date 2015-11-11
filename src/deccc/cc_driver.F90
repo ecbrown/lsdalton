@@ -2100,8 +2100,8 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    integer(kind=8)        :: o2v2
    real(realk)            :: mem_o2v2, MemFree
    integer                :: ii, jj, aa, bb, cc, old_iter, nspaces, os, vs, counter
-   logical                :: restart, restart_from_converged,collective,use_singles,vovo_avail
-   logical                :: trafo_vovo, trafo_m4, trafo_m2,bg_was_init, bg
+   logical                :: restart, restart_from_converged,collective,use_singles,use_doubles
+   logical                :: vovo_avail, trafo_vovo, trafo_m4, trafo_m2,bg_was_init, bg
    logical                :: diag_oo_block, diag_vv_block, prec, prec_not1, prec_in_b
    character(4)           :: atype
    character              :: intspec(5)
@@ -2200,6 +2200,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    ModelSpecificSettings: select case(ccmodel)
    case( MODEL_MP2 )
 
+      use_doubles = .true.
       use_singles = .false.
       atype = 'REAR'
 
@@ -2207,24 +2208,34 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
       call lsquit("ERROR(ccsolver_par): RI-MP2 is not implemented iteratively",-1)
 
+      use_doubles = .true.
       use_singles = .false.
       atype = 'REAR'
 
-   case( MODEL_RICC2, MODEL_CC2, MODEL_CCSD )
+   case( MODEL_CC2, MODEL_CCSD )
 
       if(.not.present(p2))then
          call lsquit("ERROR(ccsolver_par): singles parameters need to be present in p2",-1)
       endif
+      use_doubles = .true.
       use_singles = .true.
+      atype = 'LDAR'
+
+   case( MODEL_RICC2 )
+
+      use_singles = .true.
+      use_doubles = .false.
       atype = 'LDAR'
 
    case(MODEL_RPA)
 
+      use_doubles = .true.
       use_singles = .false.
       atype = 'LDAR'
 
    case(MODEL_SOSEX)
 
+      use_doubles = .true.
       use_singles = .false.
       atype = 'LDAR'
 
@@ -2267,16 +2278,18 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       endif
    end if
 
-   call mem_alloc( t2,     DECinfo%ccMaxDIIS )
-   call mem_alloc( omega2, DECinfo%ccMaxDIIS )
+   if (use_doubles) then
+      call mem_alloc( t2,     DECinfo%ccMaxDIIS )
+      call mem_alloc( omega2, DECinfo%ccMaxDIIS )
 
-   if( bg )then
-      do i=1,DECinfo%ccMaxDIIS
-         call tensor_minit(t2(i), ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os], bg=bg )
-      enddo
-   else
-      call tensor_minit(t2(1), ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os] )
-   endif
+      if( bg )then
+         do i=1,DECinfo%ccMaxDIIS
+            call tensor_minit(t2(i), ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os], bg=bg )
+         enddo
+      else
+         call tensor_minit(t2(1), ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os] )
+      endif
+   end if
 
    ! Fock matices and density corresponding to input MOs
    call tensor_minit( fock, ao2_dims, 2, local=local, atype=atype, bg=bg )
@@ -2588,16 +2601,20 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    two_norm_total = DECinfo%ccConvergenceThreshold + 1.0E0_realk
    if(use_singles)then
 
-      call get_guess_vectors(ccmodel,JOB,prec,restart,old_iter,nb,two_norm_total,ccenergy,t2(1),iajb,Co,Cv,Uo%elm2,Uv%elm2,&
-         & oofock_prec,vvfock_prec,vofock_prec, ovfock_prec, mylsitem, local, safefilet21,safefilet22, safefilet2f, &
-         & t1(1),safefilet11,safefilet12, safefilet1f  )
+      call get_guess_vectors_singles(nb,ccmodel,JOB,prec,Uo%elm2,Uv%elm2,oofock_prec,vvfock_prec, &
+         & vofock_prec,ovfock_prec,t1(1),two_norm_total,ccenergy,restart,old_iter,mylsitem, &
+         & safefilet11,safefilet12,safefilet1f)
+      print *, "norm read from singles",two_norm_total
 
-   else
+   end if
+   if (use_doubles) then
 
-      call get_guess_vectors(ccmodel,JOB,prec,restart,old_iter,nb,two_norm_total,ccenergy,t2(1),iajb,Co,Cv,Uo%elm2,Uv%elm2,&
-         & oofock_prec,vvfock_prec,vofock_prec,ovfock_prec,mylsitem,local,safefilet21,safefilet22, safefilet2f )
+      call get_guess_vectors_doubles(nb,ccmodel,JOB,prec,Uo%elm2,Uv%elm2,oofock_prec,vvfock_prec, &
+         & vofock_prec,ovfock_prec,iajb,t2(1),two_norm_total,ccenergy,restart,old_iter,local, &
+         & mylsitem,safefilet21,safefilet22,safefilet2f)
+      print *, "norm read from doubles",two_norm_total
 
-   endif
+   end if
    restart_from_converged = (two_norm_total < DECinfo%ccConvergenceThreshold)
 
    call tensor_free(vofock_prec)
@@ -3772,92 +3789,75 @@ subroutine ccsolver_free_special(pgmo_up,pgmo_diag,MOinfo,restart,mo_ccsd,pno_cv
 end subroutine ccsolver_free_special
 
 !> \brief should be a general subroutine to get the guess amplitudes when
-!starting up a CCSD or CC2 calculation and checks for files which contain
-!amplitudes of a previous calculation. If none are found the usual zero guess
-!is returned
-!> \author Patrick Ettenhuber
+! starting up a CCSD or CC2 calculation and checks for files which contain
+! amplitudes of a previous calculation.
+!
+! (Nov. 2015: divided into singles and doubles routines by Pablo Baudin)
+!> \author Patrick Ettenhuber 
 !> \date December 2012
-subroutine get_guess_vectors(ccmodel,JOB,prec,restart,iter_start,nb,norm,energy,t2,iajb,Co,Cv,Uo,Uv,oof,vvf,vof,ovf,mylsitem,local,&
-   & safefilet21,safefilet22,safefilet2f, t1,safefilet11,safefilet12,safefilet1f)
+subroutine get_guess_vectors_singles(nb,ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,t1, &
+      & norm,energy,restart,iter_start,mylsitem,safefilet11,safefilet12,safefilet1f)
+
    implicit none
-   integer, intent(in) :: nb,ccmodel,JOB
+   !> number of basis function
+   integer, intent(in) :: nb
+   !> coupled cluster model
+   integer, intent(in) :: ccmodel
+   !> JOB done by the solver
+   integer, intent(in) :: JOB
+   !>  Use preconditioner
+   logical, intent(in) :: prec
+   !> unitary transformation matrices - indices: (local,pseudo-canonical)
+   real(realk), intent(inout) :: Uo(:,:),Uv(:,:)
+   !> MO fock matrix
+   type(tensor), intent(inout) :: oof,vvf,vof,ovf
+   !> Guess doubles amplitudes on output
+   type(tensor), intent(inout) :: t1
+   !> norm of read amplitudes
+   real(realk), intent(inout) :: norm
+   !> energy corresponding to read amplitudes
+   real(realk), intent(inout) :: energy
+   !> restart from amplitudes
    logical,intent(out) :: restart
-   real(realk), intent(inout) :: norm,energy,Uo(:,:),Uv(:,:)
-   !> contains the guess doubles amplitudes on output
-   type(tensor), intent(inout) :: t2,iajb,Co,Cv,oof,vvf,vof,ovf
-   logical, intent(in) :: local,prec
+   !> index of restart iteration
+   integer, intent(out) :: iter_start
    !> integral info
    type(lsitem), intent(inout) :: mylsitem
    !> the filenames to check for valid doubles amplitudes
-   character(3),intent(in) :: safefilet21,safefilet22,safefilet2f
-   !> contains the singles amplitudes on output
-   type(tensor),intent(inout),optional :: t1
-   !> the filenames to check for valid singles amplitudes
-   character(3),intent(in), optional :: safefilet11,safefilet12,safefilet1f
-   integer, intent(out) :: iter_start
-   integer :: no,nv
-   integer(8) :: fu_t11,fu_t12,fu_t21,fu_t22,fu_t1,fu_t2,fu_t2f,fu_t1f
-   logical :: file_exists11,file_exists12,file_exists1f,file_exists21,file_exists22,file_exists2f
-   logical(8) :: file_status11,file_status12,file_status1f,file_status21,file_status22,file_status2f
-   logical(8) :: readfile1, readfile2
-   integer(8) :: saved_iter11,saved_iter12,saved_iter1f,saved_iter21,saved_iter22,saved_iter2f
-   integer :: saved_nel11,saved_nel12,saved_nel21,saved_nel22,saved_nel1f,saved_nel2f
-   logical :: all_singles, fin1_exists, fin2_exists
-   character(11) :: fullname11, fullname12, fin1, fullname21, fullname22,fin2
+   character(3),intent(in),optional :: safefilet11,safefilet12,safefilet1f
+
+   !> local variables
+   integer :: no,nv,i,a
+   integer :: saved_nel11,saved_nel12,saved_nel1f
+   logical(8) :: file_status11,file_status12,file_status1f
+   integer(8) :: fu_t11,fu_t12,fu_t1,fu_t1f
+   integer(8) :: saved_iter11,saved_iter12,saved_iter1f
+   logical :: file_exists11,file_exists12,file_exists1f,readfile1
+   logical :: all_singles, fin1_exists, get_multipliers, use_bg
+   character(11) :: fullname11, fullname12, fin1
    character(tensor_MSG_LEN) :: msg
-   integer :: a,i
-   logical :: use_singles, get_multipliers, use_bg
 
-   all_singles=present(t1).and.present(safefilet11).and.present(safefilet12).and.present(safefilet1f)
+   all_singles=present(safefilet11).and.present(safefilet12).and.present(safefilet1f)
    get_multipliers = (JOB == SOLVE_MULTIPLIERS)
-   use_bg = (mem_is_background_buf_init()) .and. (mem_get_bg_buf_free() > t2%nelms)
+   use_bg = (mem_is_background_buf_init())
 
-   !MODIFY FOR NEW MODEL THAT IS USING THE CC DRIVER
-   ! set model specifics here
-   select case(ccmodel)
-   case(MODEL_MP2)
-      use_singles = .false.
-   case(MODEL_RIMP2)
-      use_singles = .false.
-   case(MODEL_LSTHCRIMP2)
-      use_singles = .false.
-   case(MODEL_LAOMP2)
-      use_singles = .false.
-   case(MODEL_CC2)
-      use_singles = .true.
-   case(MODEL_RICC2)
-      use_singles = .true.
-   case(MODEL_CCSD)
-      use_singles = .true.
-   case(MODEL_RPA)
-      use_singles = .false.
-   case(MODEL_SOSEX)
-      use_singles = .false.
-   case default
-      call lsquit("ERROR(get_guess_vectors) unknown model",-1)
-   end select
-
-   !print *,"CHECK INPUT",safefilet11,safefilet12,all_singles,DECinfo%use_singles
+   !print *,"CHECK INPUT",safefilet11,safefilet12,all_singles
    fu_t11=111
    fu_t12=112
    fu_t1f=113
-   fu_t21=121
-   fu_t22=122
-   fu_t2f=123
-   nv=t2%dims(1)
-   no=t2%dims(3)
+   nv=t1%dims(1)
+   no=t1%dims(2)
 
 
    iter_start=0
    !check for safe files of the amplitudes in the current directory and read
    !them if they exist and ok
    readfile1 = .false.
-   readfile2 = .false.
 
-   if(DECinfo%DECrestart)then
+   DECrestart: if(DECinfo%DECrestart)then
 
       !CHECK IF THERE ARE CONVERGED AMPLITUDES AVAILABLE
-      if(use_singles.and.all_singles)then
+      if(all_singles)then
          fin1=safefilet1f//'.restart'
          INQUIRE(FILE=fin1,EXIST=file_exists1f)
          if(file_exists1f)then
@@ -3872,28 +3872,12 @@ subroutine get_guess_vectors(ccmodel,JOB,prec,restart,iter_start,nb,norm,energy,
                fu_t1     = fu_t1f
                readfile1 = .true.
             endif
+            iter_start = int(saved_iter1f)
          endif
-      endif
-
-      fin2=safefilet2f//'.restart'
-      INQUIRE(FILE=fin2,EXIST=file_exists2f)
-      if(file_exists2f)then
-         file_status2f=.true.
-         OPEN(fu_t2f,FILE=fin2,STATUS='OLD',FORM='UNFORMATTED')
-         READ(fu_t2f)saved_iter2f
-         READ(fu_t2f)saved_nel2f
-         if(saved_nel2f/=no**2*nv**2)then
-            print *,"WARNING(ccsolver_par):wrong dimensions in final doubles amplitudes file,&
-               & checking previous iterations"
-         else
-            fu_t2=fu_t2f
-            readfile2=.true.
-         endif
-         iter_start = int(saved_iter2f)
       endif
 
       !THEN CHECK IF THERE ARE AMPLITUDES FROM OTHER ITERATIONS AVAILALBE
-      if(use_singles.and.all_singles.and..not.readfile1)then
+      if(all_singles.and..not.readfile1)then
          fullname11=safefilet11//'.restart'
          fullname12=safefilet12//'.restart'
 
@@ -3943,7 +3927,144 @@ subroutine get_guess_vectors(ccmodel,JOB,prec,restart,iter_start,nb,norm,energy,
          endif  
       endif
 
-      if(.not.readfile2)then
+   endif DECrestart
+
+
+   if(readfile1)then
+      READ(fu_t1) t1%elm1
+      READ(fu_t1) norm
+      READ(fu_t1) energy
+      CLOSE(fu_t1)
+      restart = .true.
+      call local_can_trans(no,nv,nb,Uo,Uv,vo=t1%elm1)
+   else
+      !This was an attempt to start with something else than 0 for CCSD, but
+      !it does not seem worth it, even if the start is the amplitudes of the
+      !second iteration
+      if(get_multipliers)then
+         select case(ccmodel)
+         case(MODEL_CCSD)
+            call array_reorder_2d(-2.0E0_realk,ovf%elm2,no,nv,[2,1],0.0E0_realk,t1%elm2)
+         case default
+            call tensor_zero(t1)
+         end select
+      else
+         select case(ccmodel)
+         case(MODEL_RICC2,MODEL_CC2,MODEL_CCSD)
+            call tensor_cp_data(vof,t1)
+         case default
+            call tensor_zero(t1)
+         end select
+
+         if(prec)then
+            do a=1,nv
+               do i=1,no
+
+                  t1%elm2(a,i) = t1%elm2(a,i)/( oof%elm2(i,i) - vvf%elm2(a,a) ) 
+
+               end do
+            end do
+         endif
+
+      endif
+   endif
+
+end subroutine get_guess_vectors_singles
+
+
+!> \brief should be a general subroutine to get the guess amplitudes when
+! starting up a CCSD or CC2 calculation and checks for files which contain
+! amplitudes of a previous calculation.
+!
+! (Nov. 2015: divided into singles and doubles routines by Pablo Baudin)
+!> \author Patrick Ettenhuber 
+!> \date December 2012
+subroutine get_guess_vectors_doubles(nb,ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,iajb,t2, &
+      & norm,energy,restart,iter_start,local,mylsitem,safefilet21,safefilet22,safefilet2f)
+
+   implicit none
+   !> number of basis function
+   integer, intent(in) :: nb
+   !> coupled cluster model
+   integer, intent(in) :: ccmodel
+   !> JOB done by the solver
+   integer, intent(in) :: JOB
+   !>  Use preconditioner
+   logical, intent(in) :: prec
+   !> unitary transformation matrices - indices: (local,pseudo-canonical)
+   real(realk), intent(inout) :: Uo(:,:),Uv(:,:)
+   !> MO fock matrix
+   type(tensor), intent(inout) :: oof,vvf,vof,ovf
+   !> two electron integrals
+   type(tensor), intent(inout) :: iajb
+   !> Guess doubles amplitudes on output
+   type(tensor), intent(inout) :: t2
+   !> norm of read amplitudes
+   real(realk), intent(inout) :: norm
+   !> energy corresponding to read amplitudes
+   real(realk), intent(inout) :: energy
+   !> restart from amplitudes
+   logical,intent(out) :: restart
+   !> index of restart iteration
+   integer, intent(out) :: iter_start
+   !> keep large quantities locally
+   logical, intent(in) :: local
+   !> integral info
+   type(lsitem), intent(inout) :: mylsitem
+   !> the filenames to check for valid doubles amplitudes
+   character(3),intent(in),optional :: safefilet21,safefilet22,safefilet2f
+
+   !> local variables
+   integer :: no,nv,saved_nel21,saved_nel22,saved_nel2f
+   integer(8) :: fu_t21,fu_t22,fu_t2,fu_t2f
+   logical(8) :: file_status21,file_status22,file_status2f
+   integer(8) :: saved_iter21,saved_iter22,saved_iter2f
+   logical :: file_exists21,file_exists22,file_exists2f,readfile2
+   logical :: all_doubles, fin2_exists, get_multipliers, use_bg
+   character(11) :: fullname21, fullname22, fin2
+   character(tensor_MSG_LEN) :: msg
+
+   all_doubles=present(safefilet21).and.present(safefilet22).and.present(safefilet2f)
+   get_multipliers = (JOB == SOLVE_MULTIPLIERS)
+   use_bg = (mem_is_background_buf_init()) .and. (mem_get_bg_buf_free() > t2%nelms)
+
+   !print *,"CHECK INPUT",safefilet11,safefilet12,all_singles
+   fu_t21=121
+   fu_t22=122
+   fu_t2f=123
+   nv=t2%dims(1)
+   no=t2%dims(3)
+
+
+   iter_start=0
+   !check for safe files of the amplitudes in the current directory and read
+   !them if they exist and ok
+   readfile2 = .false.
+
+   if(DECinfo%DECrestart)then
+
+      !CHECK IF THERE ARE CONVERGED AMPLITUDES AVAILABLE
+      if (all_doubles) then
+         fin2=safefilet2f//'.restart'
+         INQUIRE(FILE=fin2,EXIST=file_exists2f)
+         if(file_exists2f)then
+            file_status2f=.true.
+            OPEN(fu_t2f,FILE=fin2,STATUS='OLD',FORM='UNFORMATTED')
+            READ(fu_t2f)saved_iter2f
+            READ(fu_t2f)saved_nel2f
+            if(saved_nel2f/=no**2*nv**2)then
+               print *,"WARNING(ccsolver_par):wrong dimensions in final doubles amplitudes file,&
+                  & checking previous iterations"
+            else
+               fu_t2=fu_t2f
+               readfile2=.true.
+            endif
+            iter_start = int(saved_iter2f)
+         endif
+      end if
+
+      !THEN CHECK IF THERE ARE AMPLITUDES FROM OTHER ITERATIONS AVAILALBE
+      if(all_doubles.and..not.readfile2)then
 
          fullname21=safefilet21//'.restart'
          fullname22=safefilet22//'.restart'
@@ -4006,47 +4127,6 @@ subroutine get_guess_vectors(ccmodel,JOB,prec,restart,iter_start,nb,norm,energy,
    endif
 
 
-   if(use_singles)then
-      if(readfile1)then
-         READ(fu_t1) t1%elm1
-         READ(fu_t1) norm
-         READ(fu_t1) energy
-         CLOSE(fu_t1)
-         restart = .true.
-         call local_can_trans(no,nv,nb,Uo,Uv,vo=t1%elm1)
-      else
-         !This was an attempt to start with something else than 0 for CCSD, but
-         !it does not seem worth it, even if the start is the amplitudes of the
-         !second iteration
-         if(get_multipliers)then
-            select case(ccmodel)
-            case(MODEL_CCSD)
-               call array_reorder_2d(-2.0E0_realk,ovf%elm2,no,nv,[2,1],0.0E0_realk,t1%elm2)
-            case default
-               call tensor_zero(t1)
-            end select
-         else
-            select case(ccmodel)
-            case(MODEL_RICC2,MODEL_CC2,MODEL_CCSD)
-               call tensor_cp_data(vof,t1)
-            case default
-               call tensor_zero(t1)
-            end select
-
-            if(prec)then
-               do a=1,nv
-                  do i=1,no
-
-                     t1%elm2(a,i) = t1%elm2(a,i)/( oof%elm2(i,i) - vvf%elm2(a,a) ) 
-
-                  end do
-               end do
-            endif
-
-         endif
-      endif
-   endif
-
    if(readfile2)then
       ! allocate dense part of t2 array:
       if (.not.local) call tensor_allocate_dense(t2,bg=use_bg)
@@ -4075,7 +4155,8 @@ subroutine get_guess_vectors(ccmodel,JOB,prec,restart,iter_start,nb,norm,energy,
          end select
       endif
    endif
-end subroutine get_guess_vectors
+
+end subroutine get_guess_vectors_doubles
 
 !> \brief Subroutine to save the current guess amplitudes for the next
 !iteration
