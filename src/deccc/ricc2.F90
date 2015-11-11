@@ -21,6 +21,7 @@ module ricc2_module
    use memory_handling
    use tensor_interface_module
    use reorder_frontend_module
+   use lstiming
 
    ! temporary modules
    use matrix_module, only: matrix
@@ -55,7 +56,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    !> the singles amplitudes
    type(tensor), intent(inout) :: t1
    !> transformation matrices for t1-transformed integrals
-   real(realk) :: xo(:),xv(:),yo(:),yv(:)
+   real(realk) :: xo(:,:),xv(:,:),yo(:,:),yv(:,:)
 
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: MyLsItem
@@ -71,7 +72,8 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    !> Integral stuff
    type(tensor) :: VPQ
    real(realk), pointer :: Bba(:), Boo(:), Bvo(:), Bov(:), t1tmp(:,:)
-   integer :: nbatchx, nx
+   real(realk), pointer :: xp(:,:), Bpo(:)
+   integer :: nbatchx, nx, nm
    character :: intspec(5)
    logical :: create_VPQ
 
@@ -91,7 +93,14 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    real(realk), pointer :: interQ(:), GammaQ(:), w1(:), w2(:)
    integer :: w1size, w2size
    integer :: i,j,a,b,ii,jj
-   real(realk) :: div
+   real(realk) :: div, mem
+
+   ! Timings
+   real(realk) :: dtw, ttot
+   character(80) :: tlabel
+
+
+   call time_start_phase(PHASE_INIT,twall=ttot)
 
 
    ! Set MPI related info
@@ -113,6 +122,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    intspec(4) = 'C' !Coulomb Operator
    intspec(5) = 'C' !Coulomb Operator
    nx = mylsitem%input%molecule%nbastAUX
+   nm = no + nv
 
    ! Memory allocation
    ! -----------------
@@ -132,24 +142,33 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    call tensor_zero(VPQ)
    call tensor_init(Yinter,[nv,no,nx],3)
    call tensor_zero(Yinter)
+
+   call mem_alloc(GammaQ,nx*no*nb,'RI-CC2: GammaQ')
    call mem_alloc(t1tmp,no,nv,'RI-CC2: t1tmp')
+   call mem_alloc(interQ,nx,'RI-CC2: interQ')
    call mem_alloc(fov,no,nv,'RI-CC2: fov')
    call mem_alloc(fvo,nv,no,'RI-CC2: fvo')
    call mem_alloc(foo,no,no,'RI-CC2: foo')
    call mem_alloc(fvv,nv,nv,'RI-CC2: fvv')
-   call mem_alloc(interQ,nx,'RI-CC2: interQ')
-   call mem_alloc(GammaQ,nx*no*nb,'RI-CC2: GammaQ')
    call mem_alloc(w1,w1size,'RI-CC2: work array 1')
    call mem_alloc(w2,w2size,'RI-CC2: work array 2')
+   call mem_alloc(xp,nm,nb,'RI-CC2: xp')
+
    interQ = 0.0e0_realk
+   t1tmp  = 0.0e0_realk
    GammaQ = 0.0e0_realk
-   w1 = 0.0e0_realk
-   w2 = 0.0e0_realk
    fov = 0.0e0_realk
    fvo = 0.0e0_realk
    foo = 0.0e0_realk
    fvv = 0.0e0_realk
+   w1 = 0.0e0_realk
+   w2 = 0.0e0_realk
 
+   xp(:,1:no) = xo
+   xp(:,1+no:nm) = xv
+
+   write(tlabel,'(x,a)') "RI-CC2: Initialization"
+   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
 
 
 
@@ -159,20 +178,28 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
 
 
 
-   print *, "RICC2 DBG: Get three center integrals"
    ! 2) Get three center integrals in MO B^Q_pi 
    ! ------------------------------------------
    ! FIXME: the B^Q_{alpha, beta} should be calculated only once
    create_VPQ = .true.
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
-      & .false.,xo,no,yo,no,myrank,nnodes,Boo,nbatchx,VPQ%elm1, &
+      & .false.,xp,nm,yo,no,myrank,nnodes,Bpo,nbatchx,VPQ%elm1, &
       & create_VPQ,intspec,.false.)
+   call mem_dealloc(xp)
+   call mem_alloc(Boo,nx*no*no,'RI-CC2: Boo')
+   call mem_alloc(Bvo,nx*nv*no,'RI-CC2: Bvo')
+   do i=1,no
+      ii = (i-1)*nx*no
+      jj = (i-1)*nx*nm
+      Boo(1+ii : ii+nx*no) = Bpo(1+jj : jj+nx*no)
+
+      ii = (i-1)*nx*nv
+      jj = nx*no + (i-1)*nx*nm
+      Bvo(1+ii : ii+nx*nv) = Bpo(1+jj : jj+nx*nv)
+   end do
+   call mem_dealloc(Bpo)
 
    create_VPQ = .false.
-   call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
-      & .false.,xv,nv,yo,no,myrank,nnodes,Bvo,nbatchx,VPQ%elm1, &
-      & create_VPQ,intspec,.false.)
-
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
       & .false.,xo,no,yv,nv,myrank,nnodes,Bov,nbatchx,VPQ%elm1, &
       & create_VPQ,intspec,.false.)
@@ -186,16 +213,17 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
       & create_VPQ,intspec,.false.)
    call mat_free(identity)
 
+   write(tlabel,'(x,a)') "RI-CC2: Get 3-center intergrals"
+   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
 
 
-   print *, "RICC2 DBG: Get interQ"
+
    ! 3.1) Get intermediate inter^Q = sum_kc B^Q_kc t_kc
    ! --------------------------------------------------
    ! interQ[Q] <= Bov[Q,k,c] t[k,c]
    call dgemv('n',nx,no*nv,1.0E0_realk,Bov,nx,t1tmp,1,0.0E0_realk,interQ,1)
 
 
-   print *, "RICC2 DBG: Get fov"
    ! 3.2) Get t1-transformed MO fock matrix F_ia
    ! -------------------------------------------
    ! F_ia = 2 sum_Q inter^Q B^Q_ia - sum_{Q,jb} B^Q_ja B^Q_ib t_jb
@@ -213,11 +241,13 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    call dgemv('t',nx,no*nv,2.0E0_realk,Bov,nx,interQ,1,-1.0E0_realk,fov,1)
    !call print_norm(fov,i8*no*nv,"RICC2 DBG: norm fov",.true.)
 
+   write(tlabel,'(x,a)') "RI-CC2: MO Fock matrix F_ia"
+   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
 
 
 
 
-   print *, "RICC2 DBG: Get t2 amplitudes"
+
    ! Get T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
    !
    ! w1[a,i;b,j] <= Bvo[Q;a,i]^T Bvo[Q;b,j]
@@ -249,6 +279,9 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    end do
    ! copy amplitudes to get energy
    !call print_norm(t2%elm1,i8*nv*no*nv*no,"RI-CC2 DBG: norm t2",.true.)
+   write(tlabel,'(x,a)') "RI-CC2: T1-integrals and amplitudes"
+   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+
 
    ! 4) Y-intermediates and I contribution to residual
    ! -------------------------------------------------
@@ -258,8 +291,6 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    !
    ! Yinter[P;a,i] <= w1[b,j;P]^T w2[a,i;b,j]^T
    call dgemm('t','t',nx,nv*no,nv*no,1.0E0_realk,w1,nv*no,w2,nv*no,0.0E0_realk,Yinter%elm1,nx)
-
-   print *, "RICC2 DBG: Get I part of residual"
    !
    ! w1[b,j] <= fov[j,b] (reordering)
    call array_reorder_2d(1.0e0_realk,fov,no,nv,[2,1],0.0e0_realk,w1)
@@ -267,11 +298,13 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    ! Omega1[a,i] = w2[a,i;b,j] w1[b,j]
    call dgemv('n',nv*no,nv*no,1.0E0_realk,w2,nv*no,w1,1,0.0E0_realk,omega1%elm1,1)
 
+   write(tlabel,'(x,a)') "RI-CC2: Y-intermediates and I part"
+   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
 
 
 
 
-   print *, "RICC2 DBG: Get J-G part of residual"
+
    ! 5) Get Gamma intermediates and J and G contribution to residual
    ! ----------------------------------------------------------------
    !
@@ -300,6 +333,8 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    ! Omega1[a;i] <= Omega1[a;i] + Bba[Q,beta;a]^T w2[Q,beta;i]
    call dgemm('t','n',nv,no,nx*nb,1.0E0_realk,Bba,nx*nb,w2,nx*nb,1.0E0_realk,Omega1%elm1,nv)
 
+   write(tlabel,'(x,a)') "RI-CC2: Gamma-intermediates and JG part"
+   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
 
 
    ! 6) Get full residual (H contribution)
@@ -317,12 +352,16 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
       end do
    end do
 
+   write(tlabel,'(x,a)') "RI-CC2: H part (last one)"
+   call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
+
 
 
    ! Finalization
    ! ------------
    call tensor_free(VPQ)
    call tensor_free(Yinter)
+
    call mem_dealloc(GammaQ)
    call mem_dealloc(interQ)
    call mem_dealloc(t1tmp)
@@ -334,10 +373,13 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv,MyLsIt
    call mem_dealloc(fvv)
 
    ! integral stuff
-   call mem_dealloc(Bov)
-   call mem_dealloc(Boo)
    call mem_dealloc(Bvo)
+   call mem_dealloc(Boo)
+   call mem_dealloc(Bov)
    call mem_dealloc(Bba)
+
+   write(tlabel,'(x,a)') "RI-CC2: Total time in residual"
+   call time_start_phase(PHASE_WORK,ttot=ttot,labelttot=tlabel)
 
 end subroutine
 
