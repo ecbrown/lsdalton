@@ -2493,8 +2493,11 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    call tensor_free(vv_fock)
    call tensor_free(oo_fock)
 
-   call mem_dealloc( focc  )
-   call mem_dealloc( fvirt )
+   if (ccmodel /= MODEL_RICC2) then
+      call mem_dealloc( focc  )
+      call mem_dealloc( fvirt )
+   end if
+
    call tensor_mv_dense2tiled(Uo,.not.local,dealloc_local = .false.)
    call tensor_mv_dense2tiled(Uv,.not.local,dealloc_local = .false.)
 
@@ -2708,7 +2711,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          !-------------------------------------------------------------
          call ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv, &
             & oofock_prec,vvfock_prec,xo,xv,yo,yv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up,MOinfo,mo_ccsd, &
-            & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,frag=frag,m2=m2,m4=m4,ed=ecorr_d)
+            & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,focc,fvirt,frag=frag,m2=m2,m4=m4,ed=ecorr_d)
 
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_residual, &
@@ -3023,6 +3026,11 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    call tensor_free(Cv)
    call tensor_free(Co)
+
+   if (ccmodel == MODEL_RICC2) then
+      call mem_dealloc( focc  )
+      call mem_dealloc( fvirt )
+   end if
 
    call tensor_free(t1fock)
    call tensor_free(fock)
@@ -3453,21 +3461,57 @@ function get_iter_idx(iter) result(iter_idx)
    iter_idx = mod(iter-1, DECinfo%ccMaxDIIS)+1
 end function get_iter_idx
 
-subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,&
-      & fock,t1fock,iajb,no,nv,ppfock_prec,qqfock_prec,xo,xv,yo,yv,nb,&
-      & MyLsItem,omega1,t1,pgmo_diag,pgmo_up,MOinfo,mo_ccsd,&
-      & pno_cv,pno_s,nspaces, iter,local,use_pnos,restart,frag,m1,m2,m3,m4,ed)
+subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
+      & ppfock_prec,qqfock_prec,xo,xv,yo,yv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up, &
+      & MOinfo,mo_ccsd,pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,eocc,evir, &
+      & frag,m1,m2,m3,m4,ed)
+
    implicit none
-   integer,intent(in) :: ccmodel, JOB, nb,no,nv, nspaces, iter
+
+   !> coupled cluster model
+   integer,intent(in) :: ccmodel
+   !> Type of JOB (energy residual, multipliers...)
+   integer, intent(in) :: JOB
+   !> doubles residual and amplitudes
+   type(tensor), intent(inout) :: omega2(:),t2(:)
+   !> AO fock and T1-transformed matrices
+   type(tensor), intent(inout) :: fock,t1fock
+   !> 2-electron intgrals (no T1-trans)
+   type(tensor), intent(inout) :: iajb
+   !> MO dimensions
+   integer, intent(in) :: no, nv
+   !> fock matrix preconditioner (?)
+   type(tensor), intent(inout) :: ppfock_prec, qqfock_prec
+   !> T1- transformation matrices
+   type(tensor), intent(in) :: xo,xv,yo,yv
+   !> number of basis function
+   integer, intent(in) :: nb
+   !> Integral information
    type(lsitem),intent(inout) :: MyLsItem
-   type(tensor) :: omega2(:),t2(:),fock,t1fock,iajb,xo,xv,yo,yv
-   type(tensor) :: omega1(:),t1(:),pgmo_diag,pgmo_up,ppfock_prec,qqfock_prec
+   !> singles residual and amplitudes
+   type(tensor), intent(inout) :: omega1(:), t1(:)
+   !> MO integrals
+   type(tensor), intent(inout) :: pgmo_diag, pgmo_up
+   !> information for batching of MO integrals
    type(MObatchInfo),intent(inout) :: MOinfo
-   type(tensor), intent(inout), optional :: m1,m2,m3,m4
-   logical, intent(in) :: mo_ccsd, use_pnos, local
-   logical, intent(inout) :: restart
+   !> Use MO-based residual routine
+   logical, intent(in) :: mo_ccsd
+   !> PNO arays
    type(PNOSpaceInfo), intent(in), pointer :: pno_cv(:), pno_S(:)
+   !> iteration index, and number of PNO spaces (?)
+   integer, intent(in) :: iter, nspaces
+   !> large quantities are kept locally
+   logical, intent(in) :: local
+   !> calc uses PNOs
+   logical, intent(in) :: use_pnos
+   !> This is a restarted calculation
+   logical, intent(inout) :: restart
+   !> Orbital energies (needed for RICC2)
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   !> fragment in case of dec
    type(decfrag), intent(inout), optional    :: frag
+   !> multipliers
+   type(tensor), intent(inout), optional :: m1,m2,m3,m4
    !> doubles contribution to correlation energy
    real(realk), intent(out), optional :: ed
 
@@ -3547,8 +3591,9 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,&
 
    case( MODEL_RICC2 )
 
-      call get_ricc2_residual(ccmodel,nb,no,nv,fock%elm1,omega1(use_i),&
-         & t1(use_i),xo%elm2,xv%elm2,yo%elm2,yv%elm2,MyLsItem,(iter==1),iajb,ed)
+      call get_ricc2_residual(ccmodel,nb,no,nv,eocc,evir,omega1(use_i), &
+         & t1(use_i),xo%elm2,xv%elm2,yo%elm2,yv%elm2,MyLsItem,(iter==1), &
+         & iajb,ed)
 
    case( MODEL_RPA,MODEL_SOSEX )
 

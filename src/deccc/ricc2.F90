@@ -37,7 +37,7 @@ contains
 !> \brief Get RI-CC2 residual based on J. Chem. Phys., 113, 5154, (2000)
 !> \author Pablo Baudin
 !> \date Nov. 2015
-subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv, &
+subroutine get_ricc2_residual(ccmodel,nb,no,nv,eocc,evir,omega1,t1,xo,xv,yo,yv, &
       & MyLsItem,first,iajb,ecorr_d)
 
    implicit none
@@ -50,8 +50,8 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv, &
    integer, intent(in) :: no
    !> Number of virtual orbitals
    integer, intent(in) :: nv
-   !> the ao-fock-matrix
-   real(realk), intent(inout) :: fock(nb*nb)
+   !> Orbital energies
+   real(realk), intent(in) :: eocc(no), evir(nv)
    !> the singles residual
    type(tensor), intent(inout) :: omega1
    !> the singles amplitudes
@@ -79,15 +79,10 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv, &
    logical :: master
    integer(kind=ls_mpik) :: myrank, nnodes
 
-   ! T1-Fock matrices
-   real(realk), pointer :: foo(:,:)
-   real(realk), pointer :: fvv(:,:)
-   real(realk), pointer :: fov(:,:)
-
    ! Other stuff
    type(matrix) :: identity
    type(tensor) :: Yinter
-   real(realk), pointer :: interQ(:), GammaQ(:), w1(:), w2(:), t1tmp(:,:)
+   real(realk), pointer :: interQ(:), GammaQ(:), w1(:), w2(:), t1tmp(:,:), fov(:,:)
    integer :: w1size, w2size
    integer :: i,j,a,b,ii,jj
    real(realk) :: div, mem
@@ -119,7 +114,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv, &
    w1size = max(nx*no*no, no*nv*no*nv, nv*no*nx)
    w2size = max(no*no*nx, nv*nv, no*no, nv*no*nv*no, nx*no*nb, nb*no)
 
-   mem = nx*nx + nv*no*nx + 3*no*nv + no*no + nv*nv + nx + nx*no*nb 
+   mem = nx*no*nb + no*nv + nx + no*nv
    mem = mem + nx*(no*no + 2*nv*no + nb*nv) ! 3-center integrals
    mem = mem + w1size + w2size
 
@@ -135,8 +130,6 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv, &
    call mem_alloc(t1tmp,no,nv,'RI-CC2: t1tmp')
    call mem_alloc(interQ,nx,'RI-CC2: interQ')
    call mem_alloc(fov,no,nv,'RI-CC2: fov')
-   call mem_alloc(foo,no,no,'RI-CC2: foo')
-   call mem_alloc(fvv,nv,nv,'RI-CC2: fvv')
    call mem_alloc(w1,w1size,'RI-CC2: work array 1')
    call mem_alloc(w2,w2size,'RI-CC2: work array 2')
 
@@ -144,8 +137,6 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv, &
    t1tmp  = 0.0e0_realk
    GammaQ = 0.0e0_realk
    fov = 0.0e0_realk
-   foo = 0.0e0_realk
-   fvv = 0.0e0_realk
    w1 = 0.0e0_realk
    w2 = 0.0e0_realk
 
@@ -200,16 +191,8 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv, &
    ! w1[a,i;b,j] <= Bvo[Q;a,i]^T Bvo[Q;b,j]
    call dgemm('t','n',nv*no,nv*no,nx,1.0e0_realk,Bvo,nx,Bvo,nx,0.0e0_realk,w1,nv*no)
    !
-   ! foo[i;j] <= xo[alpha;i]^T fock[alpha; beta] yo[beta;j]
-   call dgemm('t','n',no,nb,nb,1.0E0_realk,xo,nb,fock,nb,0.0E0_realk,w2,no)
-   call dgemm('n','n',no,no,nb,1.0E0_realk,w2,no,yo,nb,0.0E0_realk,Foo,no)
-   !
-   ! fvv[a;b] <= xv[alpha;a]^T fock[alpha; beta] yv[beta;b]
-   call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv,nb,fock,nb,0.0E0_realk,w2,nv)
-   call dgemm('n','n',nv,nv,nb,1.0E0_realk,w2,nv,yv,nb,0.0E0_realk,Fvv,nv)
-   !
    ! w2 contains symmetrized doubles amplitudes:
-   ! w2[a,i,b,j] <= (2 w1[a,i,b,j] - w1[a,j,b,i])/(foo[i,i] - fvv[a,a] + foo[j,j] - fvv[b,b])
+   ! w2[a,i,b,j] <= (2 w1[a,i,b,j] - w1[a,j,b,i])/(eo[i] - ev[a] + eo[j] - ev[b])
    ecorr_d = 0.0E0_realk
    do j=1,no
       do b=1,nv
@@ -217,7 +200,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv, &
             do a=1,nv
                ii = a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv
                jj = a + (j-1)*nv + (b-1)*nv*no + (i-1)*nv*no*nv
-               div = foo(i,i) - fvv(a,a) + foo(j,j) - fvv(b,b)
+               div = eocc(i) - evir(a) + eocc(j) - evir(b)
                w2(ii) = (2.0E0_realk*w1(ii) - w1(jj))/div
                ecorr_d = ecorr_d + w2(ii)*iajb%elm4(i,a,j,b)
             end do
@@ -295,7 +278,7 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv, &
 
    do a=1,nv
       do i=1,no
-         omega1%elm2(a,i) = omega1%elm2(a,i) + (fvv(a,a) - foo(i,i))*t1%elm2(a,i)
+         omega1%elm2(a,i) = omega1%elm2(a,i) + (evir(a) - eocc(i))*t1%elm2(a,i)
       end do
    end do
 
@@ -314,8 +297,6 @@ subroutine get_ricc2_residual(ccmodel,nb,no,nv,fock,omega1,t1,xo,xv,yo,yv, &
    call mem_dealloc(w1)
    call mem_dealloc(w2)
    call mem_dealloc(fov)
-   call mem_dealloc(foo)
-   call mem_dealloc(fvv)
 
    ! integral stuff
    call mem_dealloc(Bvo)
