@@ -1847,20 +1847,20 @@ Input is identical to .EXSTATES under *ESDIPOLE.
 
 
 \section{**DEC and **CC}\label{sec:dec}
-Correlated coupled-cluster (CC) calculations using the Divide-Expand-Consolidate (DEC) scheme~\cite{dec1,dec2,dec3,dec4,dec5,dec6}, where
+Correlated coupled-cluster (CC) calculations using the Divide-Expand-Consolidate (DEC) scheme~\cite{dec1,dec2,dec3,dec4,dec5,dec6,dec_pt}, where
 local orbitals are used to carry out the correlated calculation on a large molecular system in terms of many small local calculations.
 Formally, the computational time for the DEC scheme scales linearly with system size.
 %Currently only second-order M{\o}ller-Plesset (MP2) calculations (energy, density, and geometry optimization) are available using the DEC scheme. 
 DEC calculations are invoked using the **DEC keyword.
 
-Furthermore, conventional coupled-cluster energies for the RI-MP2, MP2, CC2, and CCSD models are available using the **CC keyword. The computational time for these implementations scale with the system size to the fifth, fifth, fifth, and sixth power for RI-MP2, MP2, CC2, and CCSD, respectively.
+Furthermore, conventional coupled-cluster energies for the RI-MP2, MP2, CC2, CCSD, and CCSD(T) models are available using the **CC keyword. The computational time for these implementations scale with the system size to the fifth, fifth, fifth, sixth, and seventh power for RI-MP2, MP2, CC2, CCSD, and CCSD(T), respectively.
 
 The **DEC and **CC implementations uses no I/O and employ massive parallelism and will therefore only be effective if many computing nodes are available.
 
 \textbf{Special note}: It is mandatory that the memory available for the calculation is specified in the input, see \Key{MEMORY} keyword below.
 
 The **DEC and **CC sections use local orbitals by default, although the orbitals are converted to the (semi-)canonical basis when the MP2
-and CC equations are solved. It is encouraged to use the keyword \Key{.CANONICAL} when using **CC.
+and CC equations are solved (as well as for CCSD(T)). It is encouraged to use the keyword \Key{CANONICAL} when using **CC.
 
 Below are keywords for the **DEC section and **CC section and relevant test cases are given. 
 
@@ -1874,6 +1874,9 @@ DEC-MP2 model requested
 
 \item[\Key{RIMP2}]\verb| | \newline
 DEC-RI-MP2 model requested
+
+\item[\Key{CCSD(T)}]\verb| | \newline
+DEC-CCSD(T) model requested
 
 \item[\Key{FOT}]\verb| | \newline
 \verb|<FOT level>|\newline
@@ -1954,6 +1957,9 @@ Use CC2 model which is not an optimized code, but rather uses the CCSD optimized
 \item[\Key{CCSD}]\verb| | \newline
 Use CCSD model. The code employed is a massively parallel version and flexible with respect to memory. Due to the use of one-sided communication in these models it is recommended to run CCSD with an asynchronous progress engine switched on (how to do that can be found in the documentation of the respective MPI library you are using). When running a CCSD calculation make sure that at least one quantity of size $V^2O^2$ ($O$ = number of occupied orbitals, $V$ = number of virtual orbitals) fits into memory in double precision floating point numbers (with some additional space of course). Using this keyword automatically triggers checkpointing after each iteration. The calculation can be restarted with the usual \Key{.RESTART} keyword.
 
+\item[\Key{CCSD(T)}]\verb| | \newline
+Use the CCSD(T) model. This gives the canonical CCSD(T) energy and is optimized for parallel performance. The \Key{CANONICAL} keyword must be used for CCSD(T).
+
 \item[\Key{MEMORY}] \verb| | \newline
 \verb|<Memory in gigabytes>| \newline
 It is mandatory to specify the memory (in gigabytes) available for the calculation using this keyword! For an MPI run this is the memory available for each MPI process.
@@ -2014,7 +2020,7 @@ it means that some (or all) of the pair fragments are also done.
 
 
 \item[\Key{FROZENCORE}]  \verb| | \newline
-Use the frozen core approximation (can also be used in **CC section).
+Use the frozen core approximation.
 
 
 \item[\Key{CANONICAL}] \verb| | \newline
@@ -2025,9 +2031,6 @@ Maximum number of iterations in CC solver.
 
 \item[\Key{CCTHR}]  \verb| | \newline
 Convergence threshold for residual norm in CC solver.
-
-\item[\Key{FROZENCORE}]  \verb| | \newline
-Use the frozen core approximation (can also be used in **DEC section).
 
 \item[\Key{SUBSIZE}]  \verb| | \newline
 Number of previous vectors to store in CROP scheme~\cite{crop} for CC solver.
