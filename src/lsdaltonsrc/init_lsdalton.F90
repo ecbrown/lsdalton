@@ -269,6 +269,7 @@ SUBROUTINE print_intro(lupri)
        &  ' Pablo Baudin,            Aarhus University,         Denmark   (DEC,CCSD)',&
        &  ' Sonia Coriani,           University of Trieste,     Italy     (Response)',&
        &  ' Patrick Ettenhuber,      Aarhus University,         Denmark   (CCSD)',&
+       &  ' Janus Juul Eriksen,      Aarhus University,         Denmark   (CCSD(T), DEC)',&
        &  ' Trygve Helgaker,         University of Oslo,        Norway    (Supervision)',&
        &  ' Stinne Hoest,            Aarhus University,         Denmark   (SCF optimization)',&
        &  ' Ida-Marie Hoeyvik,       Aarhus University,         Denmark   (Orbital localization, SCF optimization)',&
