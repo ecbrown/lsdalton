@@ -71,7 +71,6 @@ if(ENABLE_PCMSOLVER)
                 ${ZLIB_LIBRARIES}
                 ${EXTERNAL_LIBS})
             set(PCMSOLVER_PARSE_DIR ${PROJECT_BINARY_DIR}/external/bin)
-            include_directories(${PROJECT_BINARY_DIR}/external/pcmsolver-build/modules)
     endif()
 else()
     message(STATUS "Polarizable Continuum Model via PCMSolver DISABLED")
