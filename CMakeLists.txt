@@ -70,7 +70,7 @@ option(ENABLE_BUILTIN_BLAS   "Enable builtin BLAS implementation (slow)"        
 option(ENABLE_AUTO_BLAS      "Enable CMake to autodetect BLAS"                  ON)
 option(ENABLE_BUILTIN_LAPACK "Enable builtin LAPACK implementation (slow)"      OFF)
 option(ENABLE_AUTO_LAPACK    "Enable CMake to autodetect LAPACK"                ON)
-option(ENABLE_DEC            "Enable Divide-Expand-Consolidate module"          OFF)
+option(ENABLE_DEC            "Enable Divide-Expand-Consolidate module"          ON)
 option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             OFF)
 option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
 
@@ -102,6 +102,21 @@ include(ConfigMath)
 
 include(ConfigExplicitLibs)
 include(ConfigMPI)
+
+#at this point we can check whether to actvate DEC or not
+if( ENABLE_DEC )
+   if( NOT ENABLE_MPI3_FEATURES )
+      set(ENABLE_DEC OFF)
+   endif()
+   if( NOT PTR_RESHAPE_WORKS )
+      set(ENABLE_DEC OFF)
+   endif()
+endif()
+if( ENABLE_DEC )
+   message(STATUS "DEC Enabled - setting tensors enabled")
+   set(ENABLE_TENSORS ON)
+endif()
+
 include(ConfigSafeGuards)
 include(GenericMacros)
 include(BinaryInfo)
