@@ -3591,9 +3591,8 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
 
    case( MODEL_RICC2 )
 
-      call get_ricc2_residual(ccmodel,nb,no,nv,eocc,evir,omega1(use_i), &
-         & t1(use_i),xo%elm2,xv%elm2,yo%elm2,yv%elm2,MyLsItem,(iter==1), &
-         & iajb,ed)
+      call get_ricc2_residual(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),xo%elm2,yv%elm2, &
+         & xv%elm2,yo%elm2,MyLsItem,(iter==1),iajb,ed)
 
    case( MODEL_RPA,MODEL_SOSEX )
 
