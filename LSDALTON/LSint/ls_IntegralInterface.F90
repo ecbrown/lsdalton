@@ -537,9 +537,9 @@ ELSE
       !TK: In case of MEMDISTmatrix distribute the blocks to scalapack format. 
       setting%output%resultTensor => result_tensor_full
       IF(setting%node.EQ.infpar%master)THEN
-         call lsutil_scalapack_init_master(setting%output%MemdistInt(1),setting%output%MemdistInt(2))
+         call lsutil_scalapack_init_master(setting%output%MemdistInt(1),setting%output%MemdistInt(2),ndim2(5))
       ELSE
-         call lsutil_scalapack_init_slave()
+         call lsutil_scalapack_init_slave(ndim2(5))
       ENDIF
       call lsutil_lstensor_to_scalapack(result_tensor_full,setting%node,setting%comm,&
            & setting%output%MemdistInt(3),setting%output%MemdistInt(4))
