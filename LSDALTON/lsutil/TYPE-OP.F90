@@ -27,6 +27,7 @@ MODULE TYPEDEF
 #ifdef VAR_MPI
  use infpar_module
  use lsmpi_param
+ use lsutil_ScalapackMod
 #endif
 INTERFACE retrieve_output
    MODULE PROCEDURE retrieve_output_mat_single, &
@@ -1710,13 +1711,20 @@ logical,intent(in) :: IntegralTransformGC
 !
 TYPE(MATRIX)    :: TMP
 !
-IF(setting%Output%memdistResultTensor)then
-   call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
-        & setting%comm,setting%node,setting%numnodes,singleMAT)
+IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
+   call lsutil_scalapack_retrieve(singleMAT)
+   setting%output%MemDistMatrix = .FALSE.
 ELSE
-   call Build_mat_from_lst(lupri,setting%Output%resultTensor,singleMAT)
+   IF(setting%Output%memdistResultTensor)then
+      call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
+           & setting%comm,setting%node,setting%numnodes,singleMAT)
+   ELSE
+      call Build_mat_from_lst(lupri,setting%Output%resultTensor,singleMAT)
+   ENDIF
 ENDIF
+
 call retrieve_postprocess(setting%Output%postprocess(1),singleMAT,lupri)
+
 call lstensor_free(setting%Output%resultTensor)
 deallocate(setting%Output%resultTensor)
 nullify(setting%Output%resultTensor)
@@ -1855,7 +1863,12 @@ IF(setting%Output%memdistResultTensor)then
    call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
         & setting%comm,setting%node,setting%numnodes,arrayMAT(1))
 ELSE
-   call Build_mat_from_lst(lupri,setting%Output%resultTensor,arrayMAT)
+   IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
+      call lsquit('MemDistMatrix AND retrieve_output_mat_array',-1)
+      setting%output%MemDistMatrix = .FALSE.
+   ELSE
+      call Build_mat_from_lst(lupri,setting%Output%resultTensor,arrayMAT)
+   ENDIF
 ENDIF
 do I=1,size(arrayMAT)
    call retrieve_postprocess(setting%Output%postprocess(I),arrayMAT(I),lupri)

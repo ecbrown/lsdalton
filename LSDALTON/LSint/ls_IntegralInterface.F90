@@ -11,7 +11,8 @@ MODULE ls_Integral_Interface
        & mtype_scalapack, mat_to_full, mat_free, mat_retrieve_block,&
        & mat_init, mat_trans, mat_daxpy, mat_scal_dia, &
        & mat_setlowertriangular_zero, mat_assign, mat_print,&
-       & mat_write_to_disk, mtype_pdmm, mat_add_to_fullunres
+       & mat_write_to_disk, mtype_pdmm, mat_add_to_fullunres,&
+       & mat_is_scalapack_type
   use matrix_operations_scalapack, only: PDM_MATRIXSYNC,&
        & free_in_darray
   use matrix_util, only : matfull_get_isym,mat_get_isym,mat_same
@@ -36,7 +37,8 @@ MODULE ls_Integral_Interface
        & lstensor_force_symmat_to_triangularmat, lstensor_local_free,&
        & memdist_lstensor_buildfromscalapack, &
        & Build_lst_from_matarray, build_empty_sublstensor,&
-       & alloc_build_empty_sublstensor
+       & alloc_build_empty_sublstensor, lstensor_alloc_memdist,&
+       & lstensor_collect_allocinfo,lstensor_print
   use integraloutput_type, only: initintegraloutputdims1,nullifyintegraloutput
   use TYPEDEF, only: getNbasis, set_sameallfrag, LS_FREEMMBUF, ls_emptyibuf,&
        & ls_emptyrbuf, ls_emptynucbuf, ls_fillnucbuf, ls_initmmbuf,&
@@ -72,6 +74,7 @@ MODULE ls_Integral_Interface
        & lsmpi_free_MPI_task_list, lsmpi_time_harvest,&
        & set_reduced_screen_info, ls_print_tasks
   use infpar_module
+  use lsutil_ScalapackMod
 #endif
 
   INTERFACE ls_attachDmatToSetting
@@ -369,7 +372,7 @@ LSTYPE = 'FULLINT'
 IF(Spec.EQ.GeoDerivCoulombSpec)THEN
    LSTYPE = 'AB_TYPE'
 ENDIF
-!TK: In case of MEMDIST do not actually allocate lstensor
+!TK: In case of output%MEMDISTmatrix do not actually allocate the full lstensor setting%scheme%memdist
 CALL ls_create_lstensor_full(setting,LSTYPE,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
      & result_tensor_full,dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created,&
      & gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created,&
@@ -417,7 +420,29 @@ part(2) = 0E0_realk
 !write(6,*) 'timer for ',setting%node
 !CALL LSTIMER('mpitask',TS,TE,6)
 
-!TK: Make a dryrun loop to calc the memory and allocate the lstensor structure
+IF(.NOT.(setting%scheme%CS_int.OR.setting%scheme%PS_int))THEN
+   IF(setting%output%MemDistMatrix)THEN
+      !TK: In case of MEMDIST Make a dryrun loop to calc the memory needed
+      DO itask=1,task_list%numMPItasks
+         I=task_list%taskPair(1,itask)
+         J=task_list%taskPair(2,itask)
+         lhs_current => task_list%LHS(I)%p
+         rhs_current => task_list%RHS(J)%p
+         CALL SetTaskFragments(SETTING,lhs_current,'LHS',tasks%lhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
+         CALL SetTaskFragments(SETTING,rhs_current,'RHS',tasks%rhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
+         CALL getTaskDimension(tasks%orbInfo,lhs_current,AO1,AO2,'LHS',Spec,nbast1,nbast2,lupri)
+         CALL getTaskDimension(tasks%orbInfo,rhs_current,AO3,AO4,'RHS',Spec,nbast3,nbast4,lupri)
+         call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
+         call ls_collect_allocinfo_lstensor_full(lstype,result_tensor_full,&
+              & nbast1,nbast2,nbast3,nbast4,lhs_current,rhs_current,sameAllFrag)
+      ENDDO
+      Call freeDaltonFragments(SETTING)
+      CALL ls_setDefaultFragments(setting)
+      !Do the actual allocation of the part of the lstensor that will be used
+      call ls_memdist_alloc_lstensor(setting,LSTYPE,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
+           & result_tensor_full,lupri,luerr)
+   ENDIF
+ENDIF
 
 DO itask=1,task_list%numMPItasks
   I=task_list%taskPair(1,itask)
@@ -507,9 +532,22 @@ IF(Setting%scheme%cs_int.or.Setting%scheme%ps_int)THEN
    setting%output%screenTensor => result_tensor_full
    CALL lsmpi_lstensor_reduction(setting%output%screenTensor,infpar%master,setting%node,setting%comm)
 ELSE
-   setting%output%resultTensor => result_tensor_full
-   !CALL LSTIMER('START',TS,TE,6)
-   CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,setting%node,setting%comm)
+   IF(setting%output%memdistMatrix)THEN
+      call lsmpi_barrier(setting%comm)
+      !TK: In case of MEMDISTmatrix distribute the blocks to scalapack format. 
+      setting%output%resultTensor => result_tensor_full
+      IF(setting%node.EQ.infpar%master)THEN
+         call lsutil_scalapack_init_master(setting%output%MemdistInt(1),setting%output%MemdistInt(2))
+      ELSE
+         call lsutil_scalapack_init_slave()
+      ENDIF
+      call lsutil_lstensor_to_scalapack(result_tensor_full,setting%node,setting%comm,&
+           & setting%output%MemdistInt(3),setting%output%MemdistInt(4))
+   ELSE
+      setting%output%resultTensor => result_tensor_full
+      CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,&
+           & setting%node,setting%comm)
+   ENDIF
 ENDIF
 
 !write(6,*) 'debug-timing:timer results for ',setting%node
@@ -544,7 +582,13 @@ ELSE
 !Permutational Symmetry
 !In order to exploit permutational symmetry we set the lower triangular Dmatrix to zero and multiply the upper by 2. We set the lower triangular screening matrices to zero and we now copy the transpose of the upper triangular part to the lower triangular part. 
 IF(PermuteResultTensor)THEN
-   call lstensor_full_symMat_from_triangularMat(setting%output%resultTensor)
+   IF(setting%output%memdistmatrix)THEN
+      !Permutational Symmetry is done using matrix operations in retrieve_output
+      setting%output%resultTensor%PermuteResultTensor=.TRUE.
+      setting%output%postprocess = SymFromTriangularPostprocess
+   ELSE
+      call lstensor_full_symMat_from_triangularMat(setting%output%resultTensor)
+   ENDIF
 ENDIF
 
 Call freeDaltonFragments(SETTING)
@@ -581,6 +625,7 @@ ENDIF
 
 ENDIF
 #endif
+
 END SUBROUTINE ls_getIntegrals
 
 #ifdef VAR_MPI
@@ -1683,7 +1728,7 @@ TYPE(INTEGRALINPUT)  :: INT_INPUT
 !TYPE(INTEGRALOUTPUT) :: INT_OUTPUT
 TYPE(AOITEM),target  :: AObuild(4)
 Integer              :: nAObuilds
-Logical             :: FRAGMENT_SAVE,dograd,ODscreen
+Logical             :: FRAGMENT_SAVE,dograd,ODscreen,MEMDISTMATRIX
 integer :: ndim2(5)
 
 CALL ls_setDefaultFragments(setting)
@@ -1717,9 +1762,10 @@ allocate(setting%output%resultTensor)
 IF(Spec.EQ.EcontribSpec.OR.Spec.EQ.magderivEcontribSpec)THEN
    call init_lstensor_1dim(setting%output%resultTensor,ndim2(5),lupri)
 ELSE
+   MEMDISTMATRIX = .FALSE.
    call init_lstensor_5dim(setting%output%resultTensor,Int_Input%AO(1)%p,Int_Input%AO(2)%p,&
         & Int_Input%AO(3)%p,Int_Input%AO(4)%p,ndim2(1),ndim2(2),ndim2(3),ndim2(4),ndim2(5),&
-     & .TRUE.,.TRUE.,.FALSE.,.FALSE.,Int_input%OD_SCREEN,.FALSE.,lupri)
+     & .TRUE.,.TRUE.,.FALSE.,.FALSE.,Int_input%OD_SCREEN,.FALSE.,lupri,MEMDISTMATRIX)
 ENDIF
 ODscreen=.TRUE.
 CALL ls_setintegralinputdensities(INT_INPUT,SETTING,lupri,.TRUE.,.TRUE.,.FALSE.,ODscreen)
@@ -1757,7 +1803,7 @@ TYPE(INTEGRALINPUT)  :: INT_INPUT
 !TYPE(INTEGRALOUTPUT) :: INT_OUTPUT
 TYPE(AOITEM),target  :: AObuild(4)
 Integer              :: ndmat,nAObuilds,I
-Logical             :: FRAGMENT_SAVE,ODscreen
+Logical             :: FRAGMENT_SAVE,ODscreen,MEMDISTMATRIX
 integer :: ndim2(5)
 
 CALL ls_setDefaultFragments(setting)
@@ -1786,9 +1832,10 @@ nullify(setting%output%resultTensor)
 allocate(setting%output%resultTensor)
 ! OD_SCREENING FALSE BECAUSE K(b,d) = (ab|cd)*D(ac) it would test an ODscreen between b and d which is not in same OD
 ODscreen = .FALSE.
+MEMDISTMATRIX = .FALSE.
 call init_lstensor_5dim(setting%output%resultTensor,Int_Input%AO(1)%p,Int_Input%AO(2)%p,&
      & Int_Input%AO(3)%p,Int_Input%AO(4)%p,ndim2(1),ndim2(2),ndim2(3),ndim2(4),ndim2(5),&
-     & .TRUE.,.TRUE.,.FALSE.,.FALSE.,ODscreen,ODscreen,lupri)
+     & .TRUE.,.TRUE.,.FALSE.,.FALSE.,ODscreen,ODscreen,lupri,MEMDISTMATRIX)
 CALL ls_setintegralinputdensities(INT_INPUT,SETTING,lupri,.TRUE.,.TRUE.,.FALSE.,ODscreen)
 INT_INPUT%exchangeFactor = -0.5E0_realk*SETTING%SCHEME%exchangeFactor
 call MAIN_INTEGRAL_DRIVER(LUPRI,SETTING%SCHEME%INTPRINT,INT_INPUT,setting%OUTPUT)
@@ -1877,7 +1924,7 @@ ENDIF
 #endif
 !type(matrix)               :: tmp
 !CALL LSTIMER('START',TS,TE,6)
-IF(setting%scheme%memdist.AND.matrix_type.EQ.mtype_scalapack)THEN
+IF(setting%scheme%memdist.AND.mat_is_scalapack_type())THEN
    !Tempory fix for gradients and stuff 
    CALL ls_jengine_memdist(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
 ELSE
@@ -3406,7 +3453,7 @@ Real(realk)          :: tstart,tend
 Integer              :: iAtom,iFragment,iAO,iprint
 integer :: ndim2(5)
 integer(kind=short) :: CS_THRLOG
-logical :: MBIE_INT
+logical :: MBIE_INT,MEMDISTMATRIX
 ndim2 = setting%output%ndim 
 !CALL ls_setDefaultFragments(setting)
 CALL init_integral_input(INT_INPUT,SETTING)
@@ -3435,9 +3482,10 @@ ELSE
        Int_Input%PS_int = .FALSE.
        nullify(setting%output%resultTensor)
        allocate(setting%output%resultTensor)
+       MEMDISTMATRIX = .FALSE.
        call init_lstensor_5dim(setting%output%resultTensor,Int_Input%AO(1)%p,Int_Input%AO(2)%p,&
             & Int_Input%AO(3)%p,Int_Input%AO(4)%p,INT_INPUT%AOdim(1),INT_INPUT%AOdim(2),1,&
-            & 1,1,.TRUE.,.TRUE.,.FALSE.,.FALSE.,.FALSE.,.FALSE.,lupri)
+            & 1,1,.TRUE.,.TRUE.,.FALSE.,.FALSE.,.FALSE.,.FALSE.,lupri,MEMDISTMATRIX)
 !       call init_cs_lstensor(setting%output%ScreenTensor,Int_Input%AO(1)%p,&
 !           &Int_Input%AO(2)%p,INT_INPUT%AOdim(1),INT_INPUT%AOdim(2),INT_INPUT%OD_SCREEN,lupri)
       call MAIN_INTEGRAL_DRIVER(LUPRI,IPRINT,INT_INPUT,setting%OUTPUT)
@@ -3617,7 +3665,7 @@ END SUBROUTINE ls_getNucScreenIntegrals
 SUBROUTINE SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,LHSGAB)
 implicit none
 integer              :: AO1,AO2,AO3,AO4,intType
-Type(LSSETTING)      :: SETTING
+Type(LSSETTING),intent(in) :: SETTING
 TYPE(INTEGRALINPUT)  :: INT_INPUT
 Integer              :: LUPRI,LUERR,nAObuilds
 TYPE(AOITEM),target  :: AObuild(4)
@@ -5402,7 +5450,7 @@ TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
 Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
 integer              :: ndim2(5),nmat
 Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
-Logical              :: MBIE_SCREENINT,LHSGAB,LinK
+Logical              :: MBIE_SCREENINT,LHSGAB,LinK,MEMDISTMATRIX
 type(matrix)         :: tmp
 integer              :: AO_order(4)
 
@@ -5695,9 +5743,11 @@ IF (setting%scheme%cs_int.OR.setting%scheme%ps_int)THEN
         & SETTING,LUPRI,LUERR,.TRUE.)
 ELSE
    IF (fiveDim) THEN
+      MEMDISTMATRIX = setting%output%memdistMatrix
+      !IF memdist no actual memory allocation       
       call init_lstensor_5dim(result_tensor,Int_Input%AO(AO_order(1))%p,Int_Input%AO(AO_order(2))%p,&
            & Int_Input%AO(AO_order(3))%p,Int_Input%AO(AO_order(4))%p,ndim2(1),ndim2(2),ndim2(3),&
-           & ndim2(4),ndim2(5),useAO(1),useAO(2),useAO(3),useAO(4),ODscreen,ODscreen13,lupri)
+           & ndim2(4),ndim2(5),useAO(1),useAO(2),useAO(3),useAO(4),ODscreen,ODscreen13,lupri,MEMDISTMATRIX)
       IF(useAO(1))THEN
          IF(Int_Input%AO(AO_order(1))%p%nbast.NE.ndim2(1))call lsquit('dim mismatch lstensor',-1)
       ENDIF
@@ -5758,7 +5808,7 @@ type(matrix)         :: tmp
 integer              :: AO_order(4)
 INTEGER :: LHS1,LHS2,RHS1,RHS2,nbastLHS1,nbastLHS2,nbastRHS1,nbastRHS2
 INTEGER :: nDmatLHS,nDmatRHS,idmat
-LOGICAL :: useAO1,useAO2,LinK
+LOGICAL :: useAO1,useAO2,LinK,MEMDISTMATRIX
 ODscreen13 = .FALSE.
 LinK = lstype.EQ.'AC_TYPE'
 
@@ -6062,9 +6112,10 @@ IF (fiveDim) THEN
               & ndim2(1),ndim2(2),ndim2(5),useAO(1),useAO(2),ODscreen,lupri)
       ENDIF
    ELSE
+      MEMDISTMATRIX = .FALSE.
       call init_lstensor_5dim(result_tensor,Int_Input%AO(AO_order(1))%p,Int_Input%AO(AO_order(2))%p,&
            & Int_Input%AO(AO_order(3))%p,Int_Input%AO(AO_order(4))%p,ndim2(1),ndim2(2),ndim2(3),&
-           & ndim2(4),ndim2(5),useAO(1),useAO(2),useAO(3),useAO(4),ODscreen,ODscreen13,lupri)
+           & ndim2(4),ndim2(5),useAO(1),useAO(2),useAO(3),useAO(4),ODscreen,ODscreen13,lupri,MEMDISTMATRIX)
    ENDIF
 ENDIF
 CALL set_reduced_screen_info(setting%redCS,INT_INPUT%AO,dmat_lhs,dmat_rhs,&
@@ -6672,7 +6723,6 @@ integer,target :: Dummyatomlist1(1),Dummyatomlist2(1)
 integer,pointer :: atoms1(:),atoms2(:),atoms3(:),atoms4(:)
 integer :: natom1,natom2,natom3,natom4,i
 logical :: full,grad
-
 IF(lhs%full_mol_row)THEN
    call mem_alloc(atoms1,lhs%nrow)
    DO I=1,lhs%nrow
@@ -6748,6 +6798,116 @@ ENDIF
 nAtom1=lhs%nrow
 nAtom2=lhs%ncol
 end subroutine set_single_atomspointers
+
+SUBROUTINE ls_collect_allocinfo_lstensor_full(lstype,result_tensor_full,&
+     & nbast1,nbast2,nbast3,nbast4,lhs,rhs,sameAllFrag)
+implicit none
+integer,intent(in)      :: nbast1,nbast2,nbast3,nbast4
+character(len=7)        :: lstype
+TYPE(LSTENSOR),pointer  :: result_tensor_full
+TYPE(LSTASK),intent(IN) :: lhs,rhs
+Logical,intent(IN)      :: sameAllFrag
+IF (lstype.EQ.'AB_TYPE') THEN
+   call ls_collect_allocinfo_lstensor_full_ab(result_tensor_full,&
+        & lhs,rhs,nbast1,nbast2,sameAllFrag)
+ELSE IF (lstype.EQ.'AC_TYPE') THEN
+   call ls_collect_allocinfo_lstensor_full_ab(result_tensor_full,&
+        & lhs,rhs,nbast1,nbast3,sameAllFrag)
+ELSE
+   IF(nbast3.EQ.1.AND.nbast4.EQ.1)THEN
+      call ls_collect_allocinfo_lstensor_full_ab(result_tensor_full,&
+           & lhs,rhs,nbast1,nbast2,sameAllFrag)
+   ELSEIF(nbast2.EQ.1.AND.nbast4.EQ.1)THEN
+      call ls_collect_allocinfo_lstensor_full_ab(result_tensor_full,&
+           & lhs,rhs,nbast1,nbast3,sameAllFrag)
+   ELSE
+      print*,'lstype=',lstype
+      call lsquit('Unknown option in ls_collect_allocinfo_lstensor_full',-1)
+   ENDIF
+ENDIF
+END SUBROUTINE ls_collect_allocinfo_lstensor_full
+
+SUBROUTINE ls_collect_allocinfo_lstensor_full_ab(jmat_full,lhs,rhs,nbast1,nbast2,sameAllFrag)
+implicit none
+integer,intent(in)      :: nbast1,nbast2
+TYPE(LSTENSOR),pointer  :: jmat_full
+TYPE(LSTASK),intent(IN) :: lhs,rhs
+logical :: sameAllFrag
+!local variables
+integer,target :: Dummyatomlist1(1),Dummyatomlist2(1)
+integer,pointer :: atoms1(:),atoms2(:),atoms3(:),atoms4(:)
+integer :: natom1,natom2,natom3,natom4 ,i
+nullify(atoms1)
+nullify(atoms2)
+nullify(atoms3)
+nullify(atoms4)
+call set_atomspointers(lhs,rhs,natom1,natom2,natom3,natom4,atoms1,atoms2,atoms3,atoms4,&
+     &                 Dummyatomlist1,Dummyatomlist2,.TRUE.,jmat_full%gradienttensor)
+call lstensor_collect_allocinfo(jmat_full,nAtom1,nAtom2,nAtom3,nAtom4,&
+     & atoms1,atoms2,atoms3,atoms4,nbast1,nbast2,1,1,sameAllFrag)
+IF(lhs%full_mol_row)call mem_dealloc(atoms1)
+IF(lhs%full_mol_col)call mem_dealloc(atoms2)
+IF(rhs%full_mol_row)call mem_dealloc(atoms3)
+IF(rhs%full_mol_col)call mem_dealloc(atoms4)
+END SUBROUTINE ls_collect_allocinfo_lstensor_full_ab
+
+SUBROUTINE ls_memdist_alloc_lstensor(setting,lstype,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
+     &                             result_tensor,lupri,luerr)
+implicit none
+Type(LSSETTING),intent(inout) :: SETTING
+Character*(*)                 :: lstype
+integer                       :: AO1,AO2,AO3,AO4,Oper,intType,Spec
+TYPE(LSTENSOR),pointer        :: result_tensor
+INTEGER,intent(IN)            :: lupri,luerr
+!
+TYPE(INTEGRALINPUT)  :: INT_INPUT
+TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
+Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
+integer              :: ndim2(5),nmat
+Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
+Logical              :: MBIE_SCREENINT,LHSGAB,LinK
+type(matrix)         :: tmp
+ndim2 = setting%output%ndim
+nmat = setting%output%ndim(5)
+CALL init_integral_input(INT_INPUT,SETTING)
+INT_INPUT%operator = Oper
+! Set up AOs for the full system
+CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,.TRUE.)
+IF (lstype.EQ.'AB_TYPE') THEN
+  useAO(1) = .TRUE.
+  useAO(2) = .TRUE.
+  useAO(3) = .FALSE.
+  useAO(4) = .FALSE.
+ELSE IF (lstype.EQ.'AC_TYPE') THEN
+  useAO(1) = .TRUE.
+  useAO(2) = .FALSE.
+  useAO(3) = .TRUE.
+  useAO(4) = .FALSE.
+ELSE IF (lstype.EQ.'FULLINT') THEN
+  useAO(1) = .TRUE.
+  useAO(2) = .TRUE.
+  useAO(3) = .TRUE.
+  useAO(4) = .TRUE.
+ELSE
+   CALL LSQUIT('Unkown error in ls_memdist_alloc_lstensor',-1)
+ENDIF
+IF(useAO(1))THEN
+   IF(Int_Input%AO(1)%p%nbast.NE.ndim2(1))call lsquit('dim mismatch lstensor',-1)
+ENDIF
+IF(useAO(2))THEN
+   IF(Int_Input%AO(2)%p%nbast.NE.ndim2(2))call lsquit('dim mismatch lstensor',-1)
+ENDIF
+IF(useAO(3))THEN
+   IF(Int_Input%AO(3)%p%nbast.NE.ndim2(3))call lsquit('dim mismatch lstensor',-1)
+ENDIF
+IF(useAO(4))THEN
+   IF(Int_Input%AO(4)%p%nbast.NE.ndim2(4))call lsquit('dim mismatch lstensor',-1)
+ENDIF
+call lstensor_alloc_memdist(result_tensor,Int_Input%AO(1)%p,Int_Input%AO(2)%p,Int_Input%AO(3)%p,&
+     & Int_Input%AO(4)%p,useAO(1),useAO(2),useAO(3),useAO(4))
+! Do not free the input densities, this should be done in ls_free_lstensor_full
+CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
+END SUBROUTINE ls_memdist_alloc_lstensor
 #endif
 
 !> \brief set the densities in the integralinput structure correctly

@@ -1222,6 +1222,10 @@ ELSE
    IF(SLAVE)NULLIFY(output%postprocess)
 ENDIF
 
+call LS_MPI_BUFFER(output%memdistResultTensor,Master)
+call LS_MPI_BUFFER(output%MemDistMatrix,Master)
+call LS_MPI_BUFFER(output%MemDistInt,4,Master)
+
 END SUBROUTINE mpicopy_output
 
 #ifdef VAR_MPI

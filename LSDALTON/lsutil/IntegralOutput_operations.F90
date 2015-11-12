@@ -33,6 +33,11 @@ IntOut%ndim3D(3) = 0
 IntOut%memdistResultTensor = .FALSE.
 IntOut%doGRAD = .FALSE.
 IntOut%RealGabMatrix = .FALSE.
+IntOut%MemDistMatrix = .FALSE.
+IntOut%MemdistInt(1)=0
+IntOut%MemdistInt(2)=0
+IntOut%MemdistInt(3)=0
+IntOut%MemdistInt(4)=0
 END SUBROUTINE nullifyIntegralOutput
 
 !> \brief set the dimensions of the integral output structure
@@ -58,8 +63,22 @@ call mem_alloc(IntOut%postprocess,dim5)
 IntOut%postprocess = 0
 call initIntegralOutputDims1(IntOut,dim1,dim2,dim3,dim4,dim5)
 IntOut%RealGabMatrix = .FALSE.
-
+IntOut%MemDistMatrix = .FALSE.
 END SUBROUTINE initIntegralOutputDims
+
+SUBROUTINE initIntegralOutputPDM(memdist,IntOut,dim1,dim2,i,j)
+implicit none
+TYPE(INTEGRALOUTPUT),intent(inout) :: IntOut
+INTEGER,intent(in)   :: dim1,dim2,i,j
+LOGICAL,intent(in)   :: memdist
+IF(memdist)THEN
+   IntOut%MemDistMatrix = .TRUE.
+   IntOut%MemdistInt(1)=dim1
+   IntOut%MemdistInt(2)=dim2
+   IntOut%MemdistInt(3)=i
+   IntOut%MemdistInt(4)=j
+ENDIF
+END SUBROUTINE initIntegralOutputPDM
 
 !> \brief set the dimensions of the integral output structure
 !> \author T. Kjaergaard

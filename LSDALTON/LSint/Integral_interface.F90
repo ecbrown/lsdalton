@@ -145,6 +145,7 @@ SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
 nbast = S%nrow
 IF(SETTING%SCHEME%DEBUGOVERLAP)THEN
   call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,1)
+  IF(mat_is_scalapack_type()) call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,nbast,nbast,1,2)
   CALL ls_getIntegrals(AORdefault,AORdefault,AOempty,AOempty,&
        &OverlapOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
   IF(ASSOCIATED(setting%molecule(1)%p,setting%molecule(2)%p))THEN
@@ -154,6 +155,7 @@ IF(SETTING%SCHEME%DEBUGOVERLAP)THEN
   ENDIF
 ELSE
    call initIntegralOutputDims(setting%Output,nbast,1,nbast,1,1)
+   IF(mat_is_scalapack_type()) call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,nbast,nbast,1,3)
    CALL ls_getIntegrals(AORdefault,AOempty,AORdefault,AOempty,&
         &OverlapOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
   IF(ASSOCIATED(setting%molecule(1)%p,setting%molecule(3)%p))THEN
@@ -200,6 +202,7 @@ call Test_if_64bit_integer_required(nbast1,nbast2)
 IF(nBast1.NE.S%nrow)CALL LSQUIT('dim1 mismatch in II_get_mixed_overlap',-1)
 IF(nBast2.NE.S%ncol)CALL LSQUIT('dim2 mismatch in II_get_mixed_overlap',-1)
 call initIntegralOutputDims(setting%output,nbast1,nbast2,1,1,1)
+IF(mat_is_scalapack_type()) call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,nbast1,nbast2,1,2)
 sameMolSave = Setting%sameMol
 Setting%sameMol = .FALSE.
 CALL ls_getIntegrals(AO1,AO2,AOempty,AOempty,&
@@ -365,6 +368,7 @@ CALL mat_zero(T)
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
 nbast = T%nrow
 call initIntegralOutputDims(setting%output,nbast,1,nbast,1,1)
+IF(mat_is_scalapack_type()) call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,nbast,nbast,1,3)
 CALL ls_getIntegrals(AORdefault,AOempty,AORdefault,AOempty,&
      &KineticOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
 CALL retrieve_Output(lupri,setting,T,setting%IntegralTransformGC)
@@ -404,6 +408,7 @@ IF(nBast3.NE.T%ncol)CALL LSQUIT('dim3 mismatch in II_get_kinetic_mixed',-1)
 
 IF (setting%IntegralTransformGC) call lsquit('Error in II_get_kinetic_mixed. GC transform not implemented',-1)
 call initIntegralOutputDims(setting%output,nbast1,1,nbast3,1,1)
+IF(mat_is_scalapack_type()) call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,nbast1,nbast3,1,3)
 CALL ls_getIntegrals(AO1,AOempty,AO3,AOempty,&
      &KineticOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
 CALL retrieve_Output(lupri,setting,T,setting%IntegralTransformGC)
@@ -476,6 +481,7 @@ IF(SETTING%SCHEME%FMM) THEN
   call mat_free(temp)
 ENDIF 
 call initIntegralOutputDims(setting%output,nbast,nbast,1,1,1)
+IF(mat_is_scalapack_type()) call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,nbast,nbast,1,2)
 CALL ls_getIntegrals(AORdefault,AORdefault,AONuclear,AOempty,&
      &NucpotOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
 CALL retrieve_Output(lupri,setting,h,setting%IntegralTransformGC)
@@ -577,6 +583,8 @@ IF(SETTING%SCHEME%FMM) THEN
 ! call mat_free(temp)
 ENDIF 
 call initIntegralOutputDims(setting%output,nbast1,nbast2,1,1,1)
+IF(mat_is_scalapack_type())call initIntegralOutputPDM(setting%scheme%memdist,&
+     & setting%Output,nbast1,nbast2,1,2)
 CALL ls_getIntegrals(AO1,AO2,AONuclear,AOempty,&
      &NucpotOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
 CALL retrieve_Output(lupri,setting,h,setting%IntegralTransformGC)

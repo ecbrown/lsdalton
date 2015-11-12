@@ -51,7 +51,8 @@ MODULE matrix_operations
         & mat_read_info_from_disk,mat_extract_diagonal,&
         & no_of_matmuls, mat_tr, mat_trab, mat_dotproduct, mat_sqnorm2, &
         & mat_outdia_sqnorm2, info_memory, max_no_of_matrices, no_of_matrices,&
-        & mat_to_full3D, string11_mtype,mat_add_to_fullunres
+        & mat_to_full3D, string11_mtype,mat_add_to_fullunres,&
+        & mat_is_scalapack_type,mat_set_magic_tag
 
 !> Matrices are symmetric and dense (not implemented)
    integer, parameter :: mtype_symm_dense  = 1
@@ -352,6 +353,10 @@ MODULE matrix_operations
        endif
      END SUBROUTINE mat_select_type
 
+     logical function mat_is_scalapack_type()
+       implicit none
+       mat_is_scalapack_type = matrix_type.EQ.mtype_scalapack  
+     end function mat_is_scalapack_type
 
 !> \brief Sets the global variable matrix_type that determines the matrix type
 !> It does not init SCALAPACK or PDMM module
@@ -475,6 +480,14 @@ MODULE matrix_operations
          INTEGER, INTENT(out) :: n
          n = no_of_matmuls
       END SUBROUTINE mat_no_of_matmuls
+
+
+      SUBROUTINE mat_set_magic_tag(a)
+         implicit none
+         TYPE(Matrix),target:: a 
+         a%init_magic_tag = mat_init_magic_value
+         a%init_self_ptr => a
+      END SUBROUTINE mat_set_magic_tag
 !> \brief Initialize a type(matrix)
 !> \author L. Thogersen
 !> \date 2003

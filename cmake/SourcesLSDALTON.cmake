@@ -132,6 +132,7 @@ set(LSUTIL_TYPEOP_SOURCES
     LSDALTON/lsutil/Build_AOBATCH.F90
     )
 set(LSUTILLIB_SOURCES
+    LSDALTON/lsutil/lsutil_scalapack.F90
     LSDALTON/lsutil/lowdin.F90
     LSDALTON/lsutil/AtomicSparse.F90
     LSDALTON/lsutil/ks-settings.F90
