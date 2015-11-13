@@ -82,7 +82,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! Other stuff
    type(matrix) :: identity
    type(tensor) :: Yinter
-   real(realk), pointer :: interQ(:), GammaQ(:), w1(:), w2(:), t1tmp(:,:), fov(:,:)
+   real(realk), pointer :: interQ(:), w1(:), w2(:), t1tmp(:,:), fov(:,:)
    integer :: w1size, w2size
    integer :: i,j,a,b,ii,jj
    real(realk) :: div, mem
@@ -111,7 +111,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! -----------------
    nx = mylsitem%input%molecule%nbastAUX
    nm = no + nv
-   w1size = max(nx*no*no, no*nv*no*nv, nv*no*nx)
+   w1size = max(nx*no*no, no*nv*no*nv, nv*no*nx, nx*no*nb)
    w2size = max(no*no*nx, nv*nv, no*no, nv*no*nv*no, nx*no*nb, nb*no)
 
    mem = nx*no*nb + no*nv + nx + no*nv
@@ -126,7 +126,6 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    call tensor_init(Yinter,[nv,no,nx],3)
    call tensor_zero(Yinter)
 
-   call mem_alloc(GammaQ,nx*no*nb,'RI-CC2: GammaQ')
    call mem_alloc(t1tmp,no,nv,'RI-CC2: t1tmp')
    call mem_alloc(interQ,nx,'RI-CC2: interQ')
    call mem_alloc(fov,no,nv,'RI-CC2: fov')
@@ -135,7 +134,6 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
    interQ = 0.0e0_realk
    t1tmp  = 0.0e0_realk
-   GammaQ = 0.0e0_realk
    fov = 0.0e0_realk
    w1 = 0.0e0_realk
    w2 = 0.0e0_realk
@@ -178,36 +176,13 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
 
 
-   ! Get Gamma intermediates and J and G contribution to residual
-   ! -------------------------------------------------------------
-   !
-   ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter%elm1,nx,nv,no,[1,3,2],0.0e0_realk,w1)
-   !
-   ! GammaQ[Q,i;beta] <= w1[Q,i;a] Cv[beta;a]^T
-   call dgemm('n','t',nx*no,nb,nv,1.0E0_realk,w1,nx*no,Cv,nb,0.0E0_realk,GammaQ,nx*no)
-   !
-   ! w2[i,beta] <= yo[beta,i] (reordering)
-   call array_reorder_2d(1.0e0_realk,yo,nb,no,[2,1],0.0e0_realk,w2)
-   !
-   ! (Maybe DGER routine is better for next op)
-   ! GammaQ[Q;i,beta] <= GammaQ[Q,i,beta] + 2 interQ[Q;1] w2[1;i,beta]
-   call dgemm('n','n',nx,no*nb,1,2.0E0_realk,interQ,nx,w2,1,1.0E0_realk,GammaQ,nx)
-   !
-   ! w1[Q,i;c] <= Boo[Q,i;k] t1[k;c]
-   call dgemm('n','n',nx*no,nv,no,1.0E0_realk,Boo,nx*no,t1tmp,no,0.0E0_realk,w1,nx*no)
-   !
-   ! GammaQ[Q,i;beta] <= GammaQ[Q,i;beta] - w1[Q,i;c] Cv[beta;c]^T 
-   call dgemm('n','t',nx*no,nb,nv,-1.0E0_realk,w1,nx*no,Cv,nb,1.0E0_realk,GammaQ,nx*no)
-   !
-   ! w2[Q,beta,i] <= GammaQ[Q,i,beta] (reordering)
-   call array_reorder_3d(1.0e0_realk,GammaQ,nx,no,nb,[1,3,2],0.0e0_realk,w2)
-   !
-   ! Omega1[a;i] <= Omega1[a;i] + Bba[Q,beta;a]^T w2[Q,beta;i]
-   call dgemm('t','n',nv,no,nx*nb,1.0E0_realk,Bba,nx*nb,w2,nx*nb,1.0E0_realk,Omega1%elm1,nv)
+   ! Get J and G contribution to residual
+   ! ------------------------------------
+   call get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,Boo,Bba,interQ,Yinter,omega1,t1tmp,w1,w2)
 
    write(tlabel,'(a)') "RI-CC2: Gamma-intermediates and JG part"
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+
 
 
    ! Get full residual (H contribution)
@@ -234,7 +209,6 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! ------------
    call tensor_free(Yinter)
 
-   call mem_dealloc(GammaQ)
    call mem_dealloc(interQ)
    call mem_dealloc(t1tmp)
    call mem_dealloc(w1)
@@ -305,7 +279,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    ! Other stuff
    type(matrix) :: identity
    type(tensor) :: Yinter
-   real(realk), pointer :: interQ(:), GammaQ(:), w1(:), w2(:)
+   real(realk), pointer :: interQ(:), w1(:), w2(:)
    !> T1 and B1 transformed MO fock matrix
    real(realk), pointer :: tfov(:,:), bfov(:,:)
    real(realk), pointer :: t1tmp(:,:), b1tmp(:,:)
@@ -356,7 +330,6 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    call tensor_init(Yinter,[nv,no,nx],3)
    call tensor_zero(Yinter)
 
-   call mem_alloc(GammaQ,nx*no*nb,'RI-CC2-LX: GammaQ')
    call mem_alloc(t1tmp,no,nv,'RI-CC2-LX: t1tmp')
    call mem_alloc(b1tmp,no,nv,'RI-CC2-LX: t1tmp')
    call mem_alloc(interQ,nx,'RI-CC2-LX interQ')
@@ -372,7 +345,6 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    interQ = 0.0e0_realk
    t1tmp  = 0.0e0_realk
    b1tmp  = 0.0e0_realk
-   GammaQ = 0.0e0_realk
    tfov = 0.0e0_realk
    bfov = 0.0e0_realk
    Eab = 0.0e0_realk
@@ -449,33 +421,9 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
 
 
-   ! Get Gamma intermediates and J and G contribution to residual
-   ! ------------------------------------------------------------
-   !
-   ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter%elm1,nx,nv,no,[1,3,2],0.0e0_realk,w1)
-   !
-   ! GammaQ[Q,i;beta] <= w1[Q,i;a] Cv[beta;a]^T
-   call dgemm('n','t',nx*no,nb,nv,1.0E0_realk,w1,nx*no,Cv,nb,0.0E0_realk,GammaQ,nx*no)
-   !
-   ! w2[i,beta] <= yo[beta,i] (reordering)
-   call array_reorder_2d(1.0e0_realk,yo,nb,no,[2,1],0.0e0_realk,w2)
-   !
-   ! (Maybe DGER routine is better for next op)
-   ! GammaQ[Q;i,beta] <= GammaQ[Q,i,beta] + 2 interQ[Q;1] w2[1;i,beta]
-   call dgemm('n','n',nx,no*nb,1,2.0E0_realk,interQ,nx,w2,1,1.0E0_realk,GammaQ,nx)
-   !
-   ! w1[Q,i;c] <= Boo[Q,i;k] t1[k;c]
-   call dgemm('n','n',nx*no,nv,no,1.0E0_realk,Boo,nx*no,t1tmp,no,0.0E0_realk,w1,nx*no)
-   !
-   ! GammaQ[Q,i;beta] <= GammaQ[Q,i;beta] - w1[Q,i;c] Cv[beta;c]^T 
-   call dgemm('n','t',nx*no,nb,nv,-1.0E0_realk,w1,nx*no,Cv,nb,1.0E0_realk,GammaQ,nx*no)
-   !
-   ! w2[Q,beta,i] <= GammaQ[Q,i,beta] (reordering)
-   call array_reorder_3d(1.0e0_realk,GammaQ,nx,no,nb,[1,3,2],0.0e0_realk,w2)
-   !
-   ! sigma1[a;i] <= sigma1[a;i] + Bba[Q,beta;a]^T w2[Q,beta;i]
-   call dgemm('t','n',nv,no,nx*nb,1.0E0_realk,Bba,nx*nb,w2,nx*nb,1.0E0_realk,sigma1%elm1,nv)
+   ! sigma J and G contribution
+   ! --------------------------
+   call get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,Boo,Bba,interQ,Yinter,sigma1,b1tmp,w1,w2)
 
    write(tlabel,'(a)') "RI-CC2-LX: Gamma-intermediates and JG part"
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
@@ -505,7 +453,6 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    ! ------------
    call tensor_free(Yinter)
 
-   call mem_dealloc(GammaQ)
    call mem_dealloc(interQ)
    call mem_dealloc(t1tmp)
    call mem_dealloc(b1tmp)
@@ -1053,5 +1000,59 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
 
 
 end subroutine get_Yinter_and_I_contribution
+
+
+!> \brief  Calculate J and G contributions to RI-CC2 residual/linear trans. vector
+!> \author Pablo Baudin
+!> \date   Nov. 2015
+subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,Boo,Bba,interQ,Yinter,vector,x1,w1,w2)
+
+   implicit none
+
+   !> orbital dimentions
+   integer, intent(in) :: nx, nb, no, nv 
+   !> transformation matrices
+   real(realk), intent(in) :: yo(nb,no), Cv(nb,nv)
+   !> 3-center MO integrals
+   real(realk), intent(in) :: Boo(nx*no*no), Bba(nx*nb*nv)
+   !> I intermediates (B*x)
+   real(realk), intent(in) :: interQ(nx)
+   !> Y intermediates
+   type(tensor), intent(inout) :: Yinter
+   !> residual or linear transformed vector depending on job
+   type(tensor), intent(inout) :: vector
+   !> Singles amplitudes or trial vector
+   real(realk), intent(in) :: x1(no,nv)
+   !> working arrays
+   real(realk), intent(inout) :: w1(:), w2(:)
+
+
+   ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
+   call array_reorder_3d(1.0e0_realk,Yinter%elm1,nx,nv,no,[1,3,2],0.0e0_realk,w1)
+   !
+   ! w2[Q,i;beta] <= w1[Q,i;a] Cv[beta;a]^T
+   call dgemm('n','t',nx*no,nb,nv,1.0E0_realk,w1,nx*no,Cv,nb,0.0E0_realk,w2,nx*no)
+   !
+   ! w1[i,beta] <= yo[beta,i] (reordering)
+   call array_reorder_2d(1.0e0_realk,yo,nb,no,[2,1],0.0e0_realk,w1)
+   !
+   ! (Maybe DGER routine is better for next op)
+   ! w2[Q;i,beta] <= w2[Q,i,beta] + 2 interQ[Q;1] w1[1;i,beta]
+   call dgemm('n','n',nx,no*nb,1,2.0E0_realk,interQ,nx,w1,1,1.0E0_realk,w2,nx)
+   !
+   ! w1[Q,i;c] <= Boo[Q,i;k] t1[k;c]
+   call dgemm('n','n',nx*no,nv,no,1.0E0_realk,Boo,nx*no,x1,no,0.0E0_realk,w1,nx*no)
+   !
+   ! w2[Q,i;beta] <= w2[Q,i;beta] - w1[Q,i;c] Cv[beta;c]^T 
+   call dgemm('n','t',nx*no,nb,nv,-1.0E0_realk,w1,nx*no,Cv,nb,1.0E0_realk,w2,nx*no)
+   !
+   ! w1[Q,beta,i] <= w2[Q,i,beta] (reordering)
+   call array_reorder_3d(1.0e0_realk,w2,nx,no,nb,[1,3,2],0.0e0_realk,w1)
+   !
+   ! vector[a;i] <= vector[a;i] + Bba[Q,beta;a]^T w1[Q,beta;i]
+   call dgemm('t','n',nv,no,nx*nb,1.0E0_realk,Bba,nx*nb,w1,nx*nb,1.0E0_realk,vector%elm1,nv)
+
+
+end subroutine get_J_and_G_contributions
 
 end module ricc2_module
