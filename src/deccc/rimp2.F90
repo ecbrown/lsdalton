@@ -2533,11 +2533,11 @@ subroutine RIMP2_calc_toccB2(nvirt,noccEOS,tocc,UvirtT,toccEOS)
    integer :: BLOC,JLOC,ILOC,ALOC,ADIAG
    real(realk) :: TMP,gpuflops
 #ifdef VAR_OPENACC
-   !$ACC PARALLEL LOOP COLLAPSE(4) &
-   !$ACC PRIVATE(BLOC,JLOC,ILOC,ALOC,ADIAG,TMP) &
-   !$acc firstprivate(nvirt,noccEOS) &
-   !$acc present(tocc,UvirtT,toccEOS)
-   !dir$ noblocking
+!   !$ACC PARALLEL LOOP COLLAPSE(4) &
+!   !$ACC PRIVATE(BLOC,JLOC,ILOC,ALOC,ADIAG,TMP) &
+!   !$acc firstprivate(nvirt,noccEOS) &
+!   !$acc present(tocc,UvirtT,toccEOS)
+!   !dir$ noblocking
 #else
    !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) &
    !$OMP PRIVATE(BLOC,JLOC,ILOC,ALOC,ADIAG,TMP) &
@@ -2547,12 +2547,12 @@ subroutine RIMP2_calc_toccB2(nvirt,noccEOS,tocc,UvirtT,toccEOS)
       do jLOC=1,noccEOS
          do aLOC=1,nvirt
 #ifdef VAR_OPENACC
-            !dir$ noblocking
+!            !dir$ noblocking
 #endif
             do iLOC=1,noccEOS
                TMP = 0.0E0_realk
 #ifdef VAR_OPENACC
-               !$ACC loop seq
+!               !$ACC loop seq
 #endif 
                do ADIAG=1,nvirt
                   TMP = TMP + tocc(ILOC,JLOC,ADIAG,BLOC)*UvirtT(ADIAG,aLOC)
@@ -2563,9 +2563,9 @@ subroutine RIMP2_calc_toccB2(nvirt,noccEOS,tocc,UvirtT,toccEOS)
       enddo
    enddo
 #ifdef VAR_OPENACC
-   !$ACC END PARALLEL LOOP
-   !  gpuflops = noccEOS*noccEOS*nvirt*nvirt*nvirt
-   !  call AddFLOP_FLOPonGPUaccouting(gpuflops)
+!   !$ACC END PARALLEL LOOP
+!   !  gpuflops = noccEOS*noccEOS*nvirt*nvirt*nvirt
+!   !  call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
