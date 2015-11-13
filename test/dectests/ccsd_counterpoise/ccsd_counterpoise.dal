@@ -10,6 +10,7 @@
 .START
 TRILEVEL
 **CC
+.CANONICAL
 .CCSD
 .ccThr
 1.D-7
