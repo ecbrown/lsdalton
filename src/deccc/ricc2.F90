@@ -34,9 +34,9 @@ module ricc2_module
 
 contains
 
-!> \brief Get RI-CC2 residual based on J. Chem. Phys., 113, 5154, (2000)
+!> \brief  Get RI-CC2 residual based on J. Chem. Phys., 113, 5154, (2000)
 !> \author Pablo Baudin
-!> \date Nov. 2015
+!> \date   Nov. 2015
 subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
       & MyLsItem,first,iajb,ecorr_d)
 
@@ -148,8 +148,8 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
 
 
-   ! 2) Get three center integrals in MO B^Q_pi 
-   ! ------------------------------------------
+   ! Get three center integrals in MO B^Q_pi 
+   ! ---------------------------------------
    call get_ricc2_integrals(nx,nb,nm,no,nv,Boo,Bvo,Bov,Bba,Co,Cv,xv,yo,first,mylsitem)
 
    write(tlabel,'(a)') "RI-CC2: Get 3-center intergrals"
@@ -157,28 +157,9 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
 
 
-   ! 3.1) Get intermediate inter^Q = sum_kc B^Q_kc t_kc
-   ! --------------------------------------------------
-   ! interQ[Q] <= Bov[Q,k,c] t[k,c]
-   call dgemv('n',nx,no*nv,1.0E0_realk,Bov,nx,t1tmp,1,0.0E0_realk,interQ,1)
-
-
-   ! 3.2) Get t1-transformed MO fock matrix F_ia
-   ! -------------------------------------------
-   ! F_ia = 2 sum_Q inter^Q B^Q_ia - sum_{Q,jb} B^Q_ja B^Q_ib t_jb
-   !
-   ! w1[Q,i;j] <=  Bov[Q,i;b] t[j;b]^T
-   call dgemm('n','t',nx*no,no,nv,1.0e0_realk,Bov,nx*no,t1tmp,no,0.0e0_realk,w1,nx*no)
-   !
-   ! w2[i,Q,j] <= w1[Q,i,j] (reordering)
-   call array_reorder_3d(1.0e0_realk,w1,nx,no,no,[2,1,3],0.0e0_realk,w2)
-   !
-   ! fov[i,a] <= w2[i;Q,j] Bov[Q,j;a]
-   call dgemm('n','n',no,nv,nx*no,1.0e0_realk,w2,no,Bov,nx*no,0.0e0_realk,fov,no)
-   !
-   ! fov[i,a] <= 2 Bov[Q;i,a]^T interQ[Q] - fov[i,a]
-   call dgemv('t',nx,no*nv,2.0E0_realk,Bov,nx,interQ,1,-1.0E0_realk,fov,1)
-   !call print_norm(fov,i8*no*nv,"RICC2 DBG: norm fov",.true.)
+   ! Get t1-transformed MO fock matrix F_ia
+   ! --------------------------------------
+   call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,fov,w1,w2)
 
    write(tlabel,'(a)') "RI-CC2: MO Fock matrix F_ia"
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
@@ -213,8 +194,8 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
 
 
-   ! 4) Y-intermediates and I contribution to residual
-   ! -------------------------------------------------
+   ! Y-intermediates and I contribution to residual
+   ! ----------------------------------------------
    !
    ! w1[b,j,P] <= Bov[P,j,b] (reordering)
    call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[3,2,1],0.0e0_realk,w1)
@@ -235,8 +216,8 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
 
 
-   ! 5) Get Gamma intermediates and J and G contribution to residual
-   ! ----------------------------------------------------------------
+   ! Get Gamma intermediates and J and G contribution to residual
+   ! -------------------------------------------------------------
    !
    ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
    call array_reorder_3d(1.0e0_realk,Yinter%elm1,nx,nv,no,[1,3,2],0.0e0_realk,w1)
@@ -267,8 +248,8 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
 
 
-   ! 6) Get full residual (H contribution)
-   ! -------------------------------------
+   ! Get full residual (H contribution)
+   ! ----------------------------------
    !
    ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
    call array_reorder_3d(1.0e0_realk,Yinter%elm1,nx,nv,no,[2,1,3],0.0e0_realk,w1)
@@ -310,9 +291,9 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 end subroutine get_ricc2_residual
 
 
-!> \brief Get RI-CC2 left hand linear transformed vector 
+!> \brief  Get RI-CC2 left hand linear transformed vector.
 !> \author Pablo Baudin
-!> \date Nov. 2015
+!> \date   Nov. 2015
 !
 ! Similar to get_ricc2_residual
 ! Based on J. Chem. Phys., 113, 5154, (2000)
@@ -360,7 +341,9 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    ! Other stuff
    type(matrix) :: identity
    type(tensor) :: Yinter
-   real(realk), pointer :: interQ(:), GammaQ(:), w1(:), w2(:), fov(:,:)
+   real(realk), pointer :: interQ(:), GammaQ(:), w1(:), w2(:)
+   !> T1 and B1 transformed MO fock matrix
+   real(realk), pointer :: tfov(:,:), bfov(:,:)
    real(realk), pointer :: t1tmp(:,:), b1tmp(:,:)
    !> b1 transformation matrices
    real(realk), pointer :: xbv(:,:), ybo(:,:)
@@ -415,7 +398,8 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    call mem_alloc(interQ,nx,'RI-CC2-LX interQ')
    call mem_alloc(xbv,nb,nv,'RI-CC2-LX xbv')
    call mem_alloc(ybo,nb,no,'RI-CC2-LX ybo')
-   call mem_alloc(fov,no,nv,'RI-CC2-LX fov')
+   call mem_alloc(tfov,no,nv,'RI-CC2-LX tfov')
+   call mem_alloc(bfov,no,nv,'RI-CC2-LX bfov')
    call mem_alloc(Eab,nv,nv,'RI-CC2-LX Eab')
    call mem_alloc(Eij,no,no,'RI-CC2-LX Eij')
    call mem_alloc(w1,w1size,'RI-CC2-LX work array 1')
@@ -425,7 +409,8 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    t1tmp  = 0.0e0_realk
    b1tmp  = 0.0e0_realk
    GammaQ = 0.0e0_realk
-   fov = 0.0e0_realk
+   tfov = 0.0e0_realk
+   bfov = 0.0e0_realk
    Eab = 0.0e0_realk
    Eij = 0.0e0_realk
    w1 = 0.0e0_realk
@@ -463,10 +448,13 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    ! sigma1[a;i] <= - b[a;j] Eji[j;i] + sigma1[a;i]
    call dgemm('n','n',nv,no,no,-1.0E0_realk,Eij,no,b1%elm1,nv,1.0E0_realk,sigma1%elm1,nv)
 
+   write(tlabel,'(a)') "RI-CC2-LX: Sigma 0 contribution"
+   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
 
 
-   ! 2) Get three center integrals in MO B^Q_pi 
-   ! ------------------------------------------
+
+   ! Get three center integrals in MO B^Q_pi 
+   ! ---------------------------------------
    call get_ricc2_integrals(nx,nb,nm,no,nv,Boo,Bvo,Bov,Bba,Co,xv,yo,Cv,first,mylsitem)
 
    write(tlabel,'(a)') "RI-CC2-LX: Get 3-center intergrals"
@@ -474,32 +462,13 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
 
 
 
-   ! 3.1) Get intermediate inter^Q = sum_kc B^Q_kc t_kc
-   ! --------------------------------------------------
-   ! interQ[Q] <= Bov[Q,k,c] t[k,c]
-   call dgemv('n',nx,no*nv,1.0E0_realk,Bov,nx,t1tmp,1,0.0E0_realk,interQ,1)
+   ! Get (t1 and b1)-transformed MO fock matrix F_ia
+   ! -----------------------------------------------
+   call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov,w1,w2)
+   call get_x1trans_mo_fock(nx,nb,no,nv,b1tmp,interQ,Bov,bfov,w1,w2)
 
-
-   ! 3.2) Get t1-transformed MO fock matrix F_ia
-   ! -------------------------------------------
-   ! F_ia = 2 sum_Q inter^Q B^Q_ia - sum_{Q,jb} B^Q_ja B^Q_ib t_jb
-   !
-   ! w1[Q,i;j] <=  Bov[Q,i;b] t[j;b]^T
-   call dgemm('n','t',nx*no,no,nv,1.0e0_realk,Bov,nx*no,t1tmp,no,0.0e0_realk,w1,nx*no)
-   !
-   ! w2[i,Q,j] <= w1[Q,i,j] (reordering)
-   call array_reorder_3d(1.0e0_realk,w1,nx,no,no,[2,1,3],0.0e0_realk,w2)
-   !
-   ! fov[i,a] <= w2[i;Q,j] Bov[Q,j;a]
-   call dgemm('n','n',no,nv,nx*no,1.0e0_realk,w2,no,Bov,nx*no,0.0e0_realk,fov,no)
-   !
-   ! fov[i,a] <= 2 Bov[Q;i,a]^T interQ[Q] - fov[i,a]
-   call dgemv('t',nx,no*nv,2.0E0_realk,Bov,nx,interQ,1,-1.0E0_realk,fov,1)
-   !call print_norm(fov,i8*no*nv,"RICC2 DBG: norm fov",.true.)
-
-   write(tlabel,'(a)') "RI-CC2-LX: MO Fock matrix F_ia"
+   write(tlabel,'(a)') "RI-CC2-LX: (T1 and B1)-MO Fock matrix F_ia"
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-
 
 
 
@@ -528,8 +497,8 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
 
 
-   ! 4) Y-intermediates and I contribution to residual
-   ! -------------------------------------------------
+   ! Y-intermediates and I contribution to residual
+   ! ----------------------------------------------
    !
    ! w1[b,j,P] <= Bov[P,j,b] (reordering)
    call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[3,2,1],0.0e0_realk,w1)
@@ -537,8 +506,8 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    ! Yinter[P;a,i] <= w1[b,j;P]^T w2[a,i;b,j]^T
    call dgemm('t','t',nx,nv*no,nv*no,1.0E0_realk,w1,nv*no,w2,nv*no,0.0E0_realk,Yinter%elm1,nx)
    !
-   ! w1[b,j] <= fov[j,b] (reordering)
-   call array_reorder_2d(1.0e0_realk,fov,no,nv,[2,1],0.0e0_realk,w1)
+   ! w1[b,j] <= tfov[j,b] (reordering)
+   call array_reorder_2d(1.0e0_realk,tfov,no,nv,[2,1],0.0e0_realk,w1)
    !
    ! sigma1[a,i] = w2[a,i;b,j] w1[b,j]
    call dgemv('n',nv*no,nv*no,1.0E0_realk,w2,nv*no,w1,1,0.0E0_realk,sigma1%elm1,1)
@@ -550,8 +519,8 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
 
 
 
-   ! 5) Get Gamma intermediates and J and G contribution to residual
-   ! ----------------------------------------------------------------
+   ! Get Gamma intermediates and J and G contribution to residual
+   ! ------------------------------------------------------------
    !
    ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
    call array_reorder_3d(1.0e0_realk,Yinter%elm1,nx,nv,no,[1,3,2],0.0e0_realk,w1)
@@ -582,8 +551,8 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
 
 
-   ! 6) Get full residual (H contribution)
-   ! -------------------------------------
+   ! Get full residual (H contribution)
+   ! ----------------------------------
    !
    ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
    call array_reorder_3d(1.0e0_realk,Yinter%elm1,nx,nv,no,[2,1,3],0.0e0_realk,w1)
@@ -612,7 +581,8 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    call mem_dealloc(b1tmp)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
-   call mem_dealloc(fov)
+   call mem_dealloc(tfov)
+   call mem_dealloc(bfov)
    call mem_dealloc(xbv)
    call mem_dealloc(ybo)
    call mem_dealloc(Eab)
@@ -949,5 +919,56 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij)
    call mem_dealloc(B)
 
 end subroutine get_E_intermediates
+
+
+!> \brief  Calculate t1 or b1 transformed MO fock matrix
+!> \author Pablo Baudin
+!> \date   Nov. 2015
+!
+! F_ia = 2 sum_Q interQ[Q] Bov[Q;i,a] - sum_{Q,j,b} Bov[Q,j;a] Bov[Q;i;b] x1[j;b]
+!
+! interQ[Q] = sum_{j,b} Bov[Q;j,b] x1[j,b]
+subroutine get_x1trans_mo_fock(nx,nb,no,nv,x1,interQ,Bov,fov,w1,w2)
+
+   implicit none
+
+   !> orbital dimentions
+   integer, intent(in) :: nx, nb, no, nv 
+   !> Singles amplitudes or trial vector
+   real(realk), intent(in) :: x1(no,nv)
+   !> intermediates
+   real(realk), intent(inout) :: interQ(nx)
+   !> 3-center MO integral (occupied, virtual)
+   real(realk), intent(in) :: Bov(nx*no*nv)
+   !> T1/B1 transformed fock matrix
+   real(realk), intent(inout) :: fov(no,nv)
+   !> working arrays
+   real(realk), intent(inout) :: w1(:), w2(:)
+
+
+   ! Get intermediate inter^Q = sum_kc B^Q_kc t_kc
+   ! ---------------------------------------------
+   !
+   ! interQ[Q] <= Bov[Q,k,c] t[k,c]
+   call dgemv('n',nx,no*nv,1.0E0_realk,Bov,nx,x1,1,0.0E0_realk,interQ,1)
+
+
+   ! Get x1-transformed MO fock matrix F_ia
+   ! --------------------------------------
+   !
+   ! w1[Q,i;j] <=  Bov[Q,i;b] x1[j;b]^T
+   call dgemm('n','t',nx*no,no,nv,1.0e0_realk,Bov,nx*no,x1,no,0.0e0_realk,w1,nx*no)
+   !
+   ! w2[i,Q,j] <= w1[Q,i,j] (reordering)
+   call array_reorder_3d(1.0e0_realk,w1,nx,no,no,[2,1,3],0.0e0_realk,w2)
+   !
+   ! fov[i,a] <= w2[i;Q,j] Bov[Q,j;a]
+   call dgemm('n','n',no,nv,nx*no,1.0e0_realk,w2,no,Bov,nx*no,0.0e0_realk,fov,no)
+   !
+   ! fov[i,a] <= 2 Bov[Q;i,a]^T interQ[Q] - fov[i,a]
+   call dgemv('t',nx,no*nv,2.0E0_realk,Bov,nx,interQ,1,-1.0E0_realk,fov,1)
+
+
+end subroutine get_x1trans_mo_fock
 
 end module ricc2_module
