@@ -34,11 +34,11 @@ if(ENABLE_PCMSOLVER)
             -DCMAKE_BUILD_TYPE=${PCM_BUILD_TYPE}
             -DCMAKE_INSTALL_PREFIX=${PROJECT_BINARY_DIR}/external
             -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
-            -DEXTRA_Fortran_FLAGS=${PCM_EXTRA_Fortran_FLAGS}
+            -DEXTRA_FCFLAGS=${PCM_EXTRA_Fortran_FLAGS}
             -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
-            -DEXTRA_C_FLAGS=${PCM_EXTRA_C_FLAGS}
+            -DEXTRA_CFLAGS=${PCM_EXTRA_C_FLAGS}
             -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
-            -DEXTRA_CXX_FLAGS=${PCM_EXTRA_CXX_FLAGS}
+            -DEXTRA_CXXFLAGS=${PCM_EXTRA_CXX_FLAGS}
             -DENABLE_EIGEN_MKL=${ENABLE_EIGEN_MKL}
             -DBOOST_INCLUDEDIR=${BOOST_INCLUDEDIR}
             -DBOOST_LIBRARYDIR=${BOOST_LIBRARYDIR}
@@ -71,7 +71,6 @@ if(ENABLE_PCMSOLVER)
                 ${ZLIB_LIBRARIES}
                 ${EXTERNAL_LIBS})
             set(PCMSOLVER_PARSE_DIR ${PROJECT_BINARY_DIR}/external/bin)
-            include_directories(${PROJECT_BINARY_DIR}/external/pcmsolver-build/modules)
     endif()
 else()
     message(STATUS "Polarizable Continuum Model via PCMSolver DISABLED")
