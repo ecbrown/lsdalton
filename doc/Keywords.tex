@@ -1855,11 +1855,11 @@ DEC calculations are invoked using the **DEC keyword.
 
 Furthermore, conventional coupled-cluster energies for the RI-MP2, MP2, CC2, CCSD, and CCSD(T) models are available using the **CC keyword. The computational time for these implementations scale with the system size to the fifth, fifth, fifth, sixth, and seventh power for RI-MP2, MP2, CC2, CCSD, and CCSD(T), respectively.
 
-The **DEC and **CC implementations uses no I/O and employ massive parallelism and will therefore only be effective if many computing nodes are available.
+The **DEC and **CC implementations uses minimal I/O and employ massive parallelism and will therefore only be effective if many computing nodes are available.
 
 \textbf{Special note}: It is mandatory that the memory available for the calculation is specified in the input, see \Key{MEMORY} keyword below.
 
-The **DEC and **CC sections use local orbitals by default, although the orbitals are converted to the (semi-)canonical basis when the MP2
+The **DEC and **CC sections use local orbitals by default, although the orbitals are converted to the (pseudo-)canonical basis when the MP2
 and CC equations are solved (as well as for CCSD(T)). It is encouraged to use the keyword \Key{CANONICAL} when using **CC.
 
 Below are keywords for the **DEC section and **CC section and relevant test cases are given. 
@@ -1875,31 +1875,31 @@ DEC-MP2 model requested
 \item[\Key{RIMP2}]\verb| | \newline
 DEC-RI-MP2 model requested
 
+\item[\Key{CC2}]\verb| | \newline
+DEC-CC2 model requested
+
+\item[\Key{CCSD}]\verb| | \newline
+DEC-CCSD model requested
+
 \item[\Key{CCSD(T)}]\verb| | \newline
 DEC-CCSD(T) model requested
 
 \item[\Key{FOT}]\verb| | \newline
-\verb|<FOT level>|\newline
-Level for fragment optimization threshold (FOT). The FOT defines the precision of a DEC calculation compared
-to a conventional calculation~\cite{dec1,dec2,dec3,dec4,dec5,dec6}.
-The input is an integer which defines the negative power of the FOT; e.g. if FOT level=5, then the FOT=$10^{-5}$ a.u.
-Thus, the higher the FOT, the smaller is the error of the DEC calculation compared to a conventional calculation (and of course, the more expensive is the calculation). Possible values: 1,2,3,4,5,6,7,8. Default value: 4.
+\verb|<Threshold>|\newline
+Fragment optimization threshold (FOT), it defines the precision of a DEC calculation compared
+to a conventional calculation~\cite{dec1,dec2,dec3,dec4,dec5,dec6}. Default value is $10^{-4}$.a.u.
+The error in the total correlation energy is propotional to the FOT and the size of the system.
 
+\item[\Key{DECPRINT}]\verb| | \newline
+\verb|<Print level>|\newline
+Level of information printed to LSDALTON.OUT.
+The input is a integer and the default value is 0.
 
 \item[\Key{MEMORY}] \verb| | \newline
 \verb|<Memory in gigabytes>| \newline
 It is mandatory to specify the memory (in gigabytes) available for the calculation using this keyword! For an MPI run this is the memory available for each MPI process.
 If this keyword is not set, the program will stop with a quit statement informing about an error in the LSDALTON.INP file.
 (This keyword must also be used in **CC section).
-
-
-\item[\Key{PAIRTHR}] \verb| | \newline
-\verb|<Pair distance threshold (in a.u.)>|\newline
-Pair distance threshold (in a.u.) beyond which pair fragments are omitted from the calculation. By default this value is adapted to the FOT.
-
-\item[\Key{PAIRTHRANGSTROM}]  \verb| | \newline
-\verb|<Pair distance threshold (in Angstrom)>|\newline
-Pair distance threshold (in {\AA}) beyond which pair fragments are omitted from the calculation. By default this value is adapted to the FOT.
 
 \item[\Key{NOTABSORBH}] \verb| | \newline
 By default orbitals originally assigned to hydrogen atoms are reassigned to the nearest heavy atom. This reassigning can be turned off by invoking this keyword.
