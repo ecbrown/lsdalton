@@ -5,3 +5,4 @@ Compilers that is known to fail:
 Using -DENABLE_DEC=ON -DENABLE_TENSORS=ON 
 This compiler fails when compiled with OpenMP (and using OMP_NUM_THREADS.GT.1) and COLLAPSE(3) is utilized. 
 
+2. Compiling with -DENABLE_DEC=ON and using OpenMPI requires to deactivate MPI3 features using -DFORCE_DISABLE_MPI3=ON
