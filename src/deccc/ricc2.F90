@@ -55,9 +55,9 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    !> the singles amplitudes
    type(tensor), intent(inout) :: t1
    !> canonical MO coefficients
-   real(realk) :: Co(nb,no), Cv(nb,no)
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,no)
    !> transformation matrices for t1-transformed integrals
-   real(realk) :: xv(nb,nv),yo(nb,no)
+   real(realk), intent(in) :: xv(nb,nv),yo(nb,no)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: MyLsItem
    !> First iteration
@@ -166,53 +166,15 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
 
 
+   ! Get Yinter and omega I contribution
+   ! -----------------------------------
+   !
+   ! TODO: call with job=1 if the energy is not required
+   call get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,omega1,w1,w2,job=2, &
+      & iajb=iajb,ecorr_d=ecorr_d,Bov=Bov,Yinter=Yinter)
 
-   ! Get T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
-   !
-   ! w1[a,i;b,j] <= Bvo[Q;a,i]^T Bvo[Q;b,j]
-   call dgemm('t','n',nv*no,nv*no,nx,1.0e0_realk,Bvo,nx,Bvo,nx,0.0e0_realk,w1,nv*no)
-   !
-   ! w2 contains symmetrized doubles amplitudes:
-   ! w2[a,i,b,j] <= (2 w1[a,i,b,j] - w1[a,j,b,i])/(eo[i] - ev[a] + eo[j] - ev[b])
-   ecorr_d = 0.0E0_realk
-   do j=1,no
-      do b=1,nv
-         do i=1,no
-            do a=1,nv
-               ii = a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv
-               jj = a + (j-1)*nv + (b-1)*nv*no + (i-1)*nv*no*nv
-               div = eocc(i) - evir(a) + eocc(j) - evir(b)
-               w2(ii) = (2.0E0_realk*w1(ii) - w1(jj))/div
-               ecorr_d = ecorr_d + w2(ii)*iajb%elm4(i,a,j,b)
-            end do
-         end do
-      end do
-   end do
-   ! copy amplitudes to get energy
-   !call print_norm(t2%elm1,i8*nv*no*nv*no,"RI-CC2 DBG: norm t2",.true.)
-   write(tlabel,'(a)') "RI-CC2: T1-integrals and amplitudes"
+   write(tlabel,'(a)') "RI-CC2: get_Yinter_and_I_contribution"
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-
-
-   ! Y-intermediates and I contribution to residual
-   ! ----------------------------------------------
-   !
-   ! w1[b,j,P] <= Bov[P,j,b] (reordering)
-   call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[3,2,1],0.0e0_realk,w1)
-   !
-   ! Yinter[P;a,i] <= w1[b,j;P]^T w2[a,i;b,j]^T
-   call dgemm('t','t',nx,nv*no,nv*no,1.0E0_realk,w1,nv*no,w2,nv*no,0.0E0_realk,Yinter%elm1,nx)
-   !
-   ! w1[b,j] <= fov[j,b] (reordering)
-   call array_reorder_2d(1.0e0_realk,fov,no,nv,[2,1],0.0e0_realk,w1)
-   !
-   ! Omega1[a,i] = w2[a,i;b,j] w1[b,j]
-   call dgemv('n',nv*no,nv*no,1.0E0_realk,w2,nv*no,w1,1,0.0E0_realk,omega1%elm1,1)
-
-   write(tlabel,'(a)') "RI-CC2: Y-intermediates and I part"
-   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-
-
 
 
 
@@ -298,7 +260,7 @@ end subroutine get_ricc2_residual
 ! Similar to get_ricc2_residual
 ! Based on J. Chem. Phys., 113, 5154, (2000)
 subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
-      & MyLsItem,first,t1fock)
+      & excit,MyLsItem,first,t1fock)
 
    implicit none
 
@@ -317,9 +279,11 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    !> the singles trial excitation vector
    type(tensor), intent(inout) :: b1
    !> canonical MO coefficients
-   real(realk) :: Co(nb,no), Cv(nb,no)
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,no)
    !> transformation matrices for t1-transformed integrals
-   real(realk) :: xv(nb,nv), yo(nb,no)
+   real(realk), intent(in) :: xv(nb,nv), yo(nb,no)
+   !> trial excitation energy
+   real(realk), intent(in) :: excit
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: MyLsItem
    !> First iteration
@@ -472,51 +436,17 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
 
 
 
-   ! Get T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
-   !
-   ! w1[a,i;b,j] <= Bvo[Q;a,i]^T Bvo[Q;b,j]
-   call dgemm('t','n',nv*no,nv*no,nx,1.0e0_realk,Bvo,nx,Bvo,nx,0.0e0_realk,w1,nv*no)
-   !
-   ! w2 contains symmetrized doubles amplitudes:
-   ! w2[a,i,b,j] <= (2 w1[a,i,b,j] - w1[a,j,b,i])/(eo[i] - ev[a] + eo[j] - ev[b])
-   do j=1,no
-      do b=1,nv
-         do i=1,no
-            do a=1,nv
-               ii = a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv
-               jj = a + (j-1)*nv + (b-1)*nv*no + (i-1)*nv*no*nv
-               div = eocc(i) - evir(a) + eocc(j) - evir(b)
-               w2(ii) = (2.0E0_realk*w1(ii) - w1(jj))/div
-            end do
-         end do
-      end do
-   end do
-   ! copy amplitudes to get energy
-   !call print_norm(t2%elm1,i8*nv*no*nv*no,"RI-CC2-LX DBG: norm t2",.true.)
-   write(tlabel,'(a)') "RI-CC2-LX: T1-integrals and amplitudes"
+   ! Get sigma I.1 contribution
+   ! --------------------------
+   call get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,bfov,eocc,evir,sigma1,w1,w2,job=3)
+
+   ! Get Yinter and sigma I.2 contribution
+   ! -------------------------------------
+   call get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,tfov,eocc,evir,sigma1, &
+      & w1,w2,job=4,Bov=Bov,Yinter=Yinter,excit=excit)
+
+   write(tlabel,'(a)') "RI-CC2-LX: get_Yinter_and_I_contribution"
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-
-
-   ! Y-intermediates and I contribution to residual
-   ! ----------------------------------------------
-   !
-   ! w1[b,j,P] <= Bov[P,j,b] (reordering)
-   call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[3,2,1],0.0e0_realk,w1)
-   !
-   ! Yinter[P;a,i] <= w1[b,j;P]^T w2[a,i;b,j]^T
-   call dgemm('t','t',nx,nv*no,nv*no,1.0E0_realk,w1,nv*no,w2,nv*no,0.0E0_realk,Yinter%elm1,nx)
-   !
-   ! w1[b,j] <= tfov[j,b] (reordering)
-   call array_reorder_2d(1.0e0_realk,tfov,no,nv,[2,1],0.0e0_realk,w1)
-   !
-   ! sigma1[a,i] = w2[a,i;b,j] w1[b,j]
-   call dgemv('n',nv*no,nv*no,1.0E0_realk,w2,nv*no,w1,1,0.0E0_realk,sigma1%elm1,1)
-
-   write(tlabel,'(a)') "RI-CC2-LX: Y-intermediates and I part"
-   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-
-
-
 
 
    ! Get Gamma intermediates and J and G contribution to residual
@@ -970,5 +900,158 @@ subroutine get_x1trans_mo_fock(nx,nb,no,nv,x1,interQ,Bov,fov,w1,w2)
 
 
 end subroutine get_x1trans_mo_fock
+
+
+!> \brief  Calculate RI-CC2 Y intermediates and I contribution to the residual/vector
+!> \author Pablo Baudin
+!> \date   Nov. 2015
+!
+! This is a general routine for the calculation of Y intermediates
+! in RI-CC2 it is valid for both residual calculation and left linear
+! transformed vector (linear response).
+! The I contribution to the residual or the linear transformed vector
+! is also calculated if required.
+!
+! 4 possibilities:
+! ----------------
+!   job=1: called from residual to get Yintermediates I part 
+!   job=2: like job=1 and doubles contribution to correlation energy
+!   job=3: called from linear response to get I.1 part (from t2)
+!   job=4: called from linear response to get I.2 part (from b2) and Yinter
+!
+! TODO: make the routine less memory intensive by batching 1 index
+!       save Y intermediates to disk
+subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
+      & w1,w2,job,iajb,ecorr_d,Bov,Yinter,excit)
+
+   implicit none
+
+   !> orbital dimentions
+   integer, intent(in) :: nx, nb, no, nv 
+   !> 3-center MO integral (virtual, occupied)
+   real(realk), intent(in) :: Bvo(nx*nv*no)
+   !> T1/B1 transformed fock matrix
+   real(realk), intent(in) :: fov(no,nv)
+   !> orbital energies
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   !> residual or linear transformed vector depending on job
+   type(tensor), intent(inout) :: vector
+   !> working arrays
+   real(realk), intent(inout) :: w1(:), w2(:)
+   !> what kind of job is it (see above):
+   integer, intent(in) :: job
+
+   !> iajb integral
+   type(tensor), intent(in), optional :: iajb
+   !> doubles contribution to correlation energy
+   real(realk), intent(out), optional :: ecorr_d
+   !> 3-center MO integral (virtual, occupied)
+   real(realk), intent(in), optional :: Bov(nx*no*nv)
+   !> Y intermediates (outputs)
+   type(tensor), intent(inout), optional :: Yinter
+   !> guess excitation energy
+   real(realk), intent(in), optional :: excit
+
+   !> local variables
+   !  ---------------
+   real(realk) :: exc, ed, div
+   integer :: i,j,a,b,ii,jj
+
+
+   exc = 0.0E0_realk
+   if (present(excit)) exc = excit
+
+
+   ! Sanity checks
+   ! -------------
+   if (job==2) then
+      if (.not.present(ecorr_d)) then ! variable for energy contribution must be present
+         call lsquit("RICC2 get_Yinter_and_I_contribution: inconsistent input 1",DECinfo%output)
+      end if
+      if (.not.present(iajb)) then ! iajb integral must be present
+         call lsquit("RICC2 get_Yinter_and_I_contribution: inconsistent input 2",DECinfo%output)
+      end if
+   end if
+
+   if (job==4) then ! the trial excitation energy must be present
+      call lsquit("RICC2 get_Yinter_and_I_contribution: inconsistent input 3",DECinfo%output)
+   end if
+
+   if ((job/=3)) then
+      if (.not.present(Yinter)) then ! the Yintermediates array must be present
+         call lsquit("RICC2 get_Yinter_and_I_contribution: inconsistent input 4",DECinfo%output)
+      end if
+      if (.not.present(Bov)) then ! the Bov array must be present
+         call lsquit("RICC2 get_Yinter_and_I_contribution: inconsistent input 5",DECinfo%output)
+      end if
+   end if
+
+
+   ! Calculate relevant integrals depending on job
+   ! ---------------------------------------------
+   if (job==4) then
+      ! Calculate B1-transformed integrals for B2 vector
+   else
+      ! Get T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
+      !
+      ! w1[a,i;b,j] <= Bvo[Q;a,i]^T Bvo[Q;b,j]
+      call dgemm('t','n',nv*no,nv*no,nx,1.0e0_realk,Bvo,nx,Bvo,nx,0.0e0_realk,w1,nv*no)
+   end if
+
+
+   ! Get doubles amplitudes or excitation vector (in w2)
+   ! ---------------------------------------------------
+   !
+   ! w2[a,i,b,j] <= (2 w1[a,i,b,j] - w1[a,j,b,i])/(eo[i] - ev[a] + eo[j] - ev[b] + (exc))
+   ed = 0.0E0_realk
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+               ii = a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv
+               jj = a + (j-1)*nv + (b-1)*nv*no + (i-1)*nv*no*nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b) + exc
+               w2(ii) = (2.0E0_realk*w1(ii) - w1(jj))/div
+
+               if (job==2) then
+                  ! get doubles contribution to correlation energy
+                  ed = ed + w2(ii)*iajb%elm4(i,a,j,b)
+               end if
+
+            end do
+         end do
+      end do
+   end do
+
+
+   ! Calculate Y-intermediates
+   ! -------------------------
+   if (job/=3) then
+      ! w1[b,j,P] <= Bov[P,j,b] (reordering)
+      call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[3,2,1],0.0e0_realk,w1)
+      !
+      ! Yinter[P;a,i] <= w1[b,j;P]^T w2[b,j;a,i]
+      call dgemm('t','n',nx,nv*no,nv*no,1.0E0_realk,w1,nv*no,w2,nv*no,0.0E0_realk,Yinter%elm1,nx)
+   end if
+
+
+   ! Calculate I contribution
+   ! ------------------------
+   !
+   ! w1[b,j] <= fov[j,b] (reordering)
+   call array_reorder_2d(1.0e0_realk,fov,no,nv,[2,1],0.0e0_realk,w1)
+
+   if (job==4) then
+      ! vector[a,i] <= vector[a,i] + w2[a,i;b,j] w1[b,j]
+      call dgemv('n',nv*no,nv*no,1.0E0_realk,w2,nv*no,w1,1,1.0E0_realk,vector%elm1,1)
+   else
+      ! vector[a,i] <= w2[a,i;b,j] w1[b,j]
+      call dgemv('n',nv*no,nv*no,1.0E0_realk,w2,nv*no,w1,1,0.0E0_realk,vector%elm1,1)
+   end if
+
+   if (job==2) ecorr_d = ed
+
+
+end subroutine get_Yinter_and_I_contribution
 
 end module ricc2_module
