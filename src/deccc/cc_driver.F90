@@ -3594,6 +3594,11 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
       call get_ricc2_residual(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),xo%elm2,yv%elm2, &
          & xv%elm2,yo%elm2,MyLsItem,(iter==1),iajb,ed)
 
+      !call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),t1(use_i), &
+      !   & xo%elm2,yv%elm2,xv%elm2,yo%elm2,0.0E0_realk,MyLsItem,(iter==1),t1fock)
+
+      !omega1(use_i)%elm1 = 0.0E0_realk
+
    case( MODEL_RPA,MODEL_SOSEX )
 
       call RPA_residual_par(omega2(use_i),t2(use_i),iajb,ppfock_prec,qqfock_prec,no,nv,local)

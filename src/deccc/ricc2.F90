@@ -34,6 +34,7 @@ module ricc2_module
 
 contains
 
+
 !> \brief  Get RI-CC2 residual based on J. Chem. Phys., 113, 5154, (2000)
 !> \author Pablo Baudin
 !> \date   Nov. 2015
@@ -270,6 +271,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    !
    !> 3-center integral array
    real(realk), pointer :: Bba(:), Boo(:), Bvo(:), Bov(:)
+   real(realk), pointer :: Bv_obar(:), Bvbar_o(:)
    integer :: nx, nm
 
    ! MPI stuff
@@ -299,6 +301,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    call time_start_phase(PHASE_INIT,twall=ttot)
 
 
+
    ! Set MPI related info
    ! --------------------
    myrank        = int(0,kind=ls_mpik)
@@ -311,11 +314,12 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
 #endif
 
 
+
    ! Memory allocation
    ! -----------------
    nx = mylsitem%input%molecule%nbastAUX
    nm = no + nv
-   w1size = max(nx*no*no, no*nv*no*nv, nv*no*nx)
+   w1size = max(nx*no*no, no*nv*no*nv, nv*no*nx, nx*no*nb)
    w2size = max(no*no*nx, nv*nv, no*no, nv*no*nv*no, nx*no*nb, nb*no)
 
    mem = nx*no*nb + no*nv + nx + no*nv
@@ -359,12 +363,14 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    call array_reorder_2d(1.0e0_realk,b1%elm1,nv,no,[2,1],0.0e0_realk,b1tmp)
    
 
+
    ! Get b1 transformation matrices
    ! ------------------------------
    call get_b1_transformation_matrices(nb,no,nv,b1,Co,Cv,xbv,ybo)
 
    write(tlabel,'(a)') "RI-CC2-LX: Initialization"
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+
 
 
    ! Get E-intermediates
@@ -382,16 +388,18 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    call dgemm('n','n',nv,no,nv,1.0E0_realk,Eab,nv,b1%elm1,nv,0.0E0_realk,sigma1%elm1,nv)
    !
    ! sigma1[a;i] <= - b[a;j] Eji[j;i] + sigma1[a;i]
-   call dgemm('n','n',nv,no,no,-1.0E0_realk,Eij,no,b1%elm1,nv,1.0E0_realk,sigma1%elm1,nv)
+   call dgemm('n','n',nv,no,no,-1.0E0_realk,b1%elm1,nv,Eij,no,1.0E0_realk,sigma1%elm1,nv)
 
    write(tlabel,'(a)') "RI-CC2-LX: Sigma 0 contribution"
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
 
 
 
-   ! Get three center integrals in MO B^Q_pi 
-   ! ---------------------------------------
+   ! Get three center integrals in MO basis 
+   ! --------------------------------------
    call get_ricc2_integrals(nx,nb,nm,no,nv,Boo,Bvo,Bov,Bba,Co,xv,yo,Cv,first,mylsitem)
+
+   call get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,mylsitem)
 
    write(tlabel,'(a)') "RI-CC2-LX: Get 3-center intergrals"
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
@@ -415,10 +423,11 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    ! Get Yinter and sigma I.2 contribution
    ! -------------------------------------
    call get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,tfov,eocc,evir,sigma1, &
-      & w1,w2,job=4,Bov=Bov,Yinter=Yinter,excit=excit)
+      & w1,w2,job=4,Bov=Bov,Bv_obar=Bv_obar,Bvbar_o=Bvbar_o,Yinter=Yinter,excit=excit)
 
    write(tlabel,'(a)') "RI-CC2-LX: get_Yinter_and_I_contribution"
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+
 
 
    ! sigma J and G contribution
@@ -427,6 +436,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
 
    write(tlabel,'(a)') "RI-CC2-LX: Gamma-intermediates and JG part"
    call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+
 
 
    ! Get full residual (H contribution)
@@ -438,11 +448,11 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    ! sigma1[a;i] <= sigma1[a;i] - w1[a;Q,k] Boo[Q,k;i]
    call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,Boo,nx*no,1.0E0_realk,sigma1%elm1,nv)
 
-   !do a=1,nv
-   !   do i=1,no
-   !      sigma1%elm2(a,i) = sigma1%elm2(a,i) + (evir(a) - eocc(i))*t1%elm2(a,i)
-   !   end do
-   !end do
+   do a=1,nv
+      do i=1,no
+         sigma1%elm2(a,i) = sigma1%elm2(a,i) + (evir(a) - eocc(i))*b1%elm2(a,i)
+      end do
+   end do
 
    write(tlabel,'(a)') "RI-CC2-LX: H part (last one)"
    call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
@@ -470,6 +480,8 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    call mem_dealloc(Boo)
    call mem_dealloc(Bov)
    call mem_dealloc(Bba)
+   call mem_dealloc(Bv_obar)
+   call mem_dealloc(Bvbar_o)
 
    write(tlabel,'(a)') "RI-CC2-LX: Total time in residual"
    call time_start_phase(PHASE_WORK,ttot=ttot,labelttot=tlabel)
@@ -481,7 +493,7 @@ end subroutine get_ricc2_left_transfo
 !> \author Pablo Baudin
 !> \date   Nov. 2015
 !
-! Get Bpq quantities by transformation of C^P_alpha,beta = VPQ^{-1} (Q|alpha,beta)
+! Get Bpq quantities by transformation of C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
 ! All Bpq quantities are allocated during this routine and needs to be deallocated
 ! outside.
 !
@@ -512,23 +524,17 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,Boo,Bvo,Bov,Bba,Co,Cv,xv,yo,first,
    type(lsitem), intent(inout) :: MyLsItem
 
    !> Local variables
-   !
    real(realk), pointer :: xp(:,:), Bpo(:), VPQ(:)
-   integer :: nbatchx
-   character :: intspec(5)
-   logical :: create_VPQ
-
-   ! MPI stuff
-   logical :: master
-   integer(kind=ls_mpik) :: myrank, nnodes
-
-   ! Other stuff
    type(matrix) :: identity
+   integer(kind=ls_mpik) :: myrank, nnodes
+   integer :: nbatchx
    integer :: i,ii,jj
-
-   ! Files
    integer :: funit
+   logical :: file_exists
+   logical :: create_VPQ
+   logical :: master
    character(25) :: filename
+   character :: intspec(5)
 
 
    ! Set MPI related info
@@ -601,15 +607,24 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,Boo,Bvo,Bov,Bba,Co,Cv,xv,yo,first,
    funit = -1
    filename = "ricc2_Bint.restart"
    if (first) then 
-      ! calculate and save to disk Bov
+
+      ! calculate integral
       call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
          & .false.,Co,no,Cv,nv,myrank,nnodes,Bov,nbatchx,VPQ, &
          & create_VPQ,intspec,.false.)
 
+      ! store on disk
       call lsopen(funit,filename,'unknown','unformatted')
       write(funit) Bov
       call lsclose(funit,'KEEP')
    else
+
+      ! sanity check
+      inquire(file=filename,exist=file_exists)
+      if (.not.file_exists) then
+         call lsquit("get_ricc2_integrals: file ricc2_Bint.restart missing",DECinfo%output)
+      end if
+
       ! read integral from disk
       call mem_alloc(Bov,nx*no*nv,'RI-CC2: Bov')
       call lsopen(funit,filename,'unknown','unformatted')
@@ -620,6 +635,87 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,Boo,Bvo,Bov,Bba,Co,Cv,xv,yo,first,
    call mem_dealloc(VPQ)
 
 end subroutine get_ricc2_integrals
+
+
+!> \brief  Get 3-center integrals with b1 transformation
+!> \author Pablo Baudin
+!> \date   Nov. 2015
+!
+! Bv_obar[P;a,i] = xv[alpha,a]^T C^P_alpha,beta ybo[beta,i]
+! Bvbar_o[P;a,i] = xbv[alpha,a]^T C^P_alpha,beta yo[beta,i]
+! C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
+!
+! All integrals are allocated during this routine and needs to be deallocated
+! outside.
+subroutine get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,mylsitem)
+
+   implicit none
+
+   !> Number of auxiliary basis functions
+   integer, intent(in) :: nx
+   !> Number of basis functions
+   integer, intent(in) :: nb
+   !> Number of molecular orbitals
+   integer, intent(in) :: nm
+   !> Number of occupied orbitals
+   integer, intent(in) :: no
+   !> Number of virtual orbitals
+   integer, intent(in) :: nv
+   !> three center integrals (allocated inside the routine)
+   real(realk), pointer, intent(inout) :: Bv_obar(:), Bvbar_o(:)
+   !> transformation matrices for t1-transformed integrals
+   real(realk), intent(in) :: xv(nb,nv), yo(nb,no)
+   !> transformation matrices for b1-transformed integrals
+   real(realk), intent(in) :: xbv(nb,nv), ybo(nb,no)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: MyLsItem
+
+   !> Local variables
+   real(realk), pointer :: VPQ(:)
+   integer(kind=ls_mpik) :: myrank, nnodes
+   integer :: nbatchx
+   integer :: i,ii,jj
+   logical :: create_VPQ
+   logical :: master
+   character :: intspec(5)
+
+
+   ! Set MPI related info
+   ! --------------------
+   myrank = int(0,kind=ls_mpik)
+   nnodes = 1
+   master = .true.
+#ifdef VAR_MPI
+   myrank = infpar%lg_mynum
+   nnodes = infpar%lg_nodtot
+   master = (myrank == infpar%master)
+#endif
+
+
+   ! Set 3-center integrals specifications
+   ! -------------------------------------
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(4) = 'C' !Coulomb Operator
+   intspec(5) = 'C' !Coulomb Operator
+
+
+   create_VPQ = .true.  ! on first call we calculate VPQ and get it back
+   call mem_alloc(VPQ,nx*nx)
+
+   call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
+      & .false.,xv,nv,ybo,no,myrank,nnodes,Bv_obar,nbatchx,VPQ, &
+      & create_VPQ,intspec,.false.)
+
+   create_VPQ = .false.
+   call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
+      & .false.,xbv,nv,yo,no,myrank,nnodes,Bvbar_o,nbatchx,VPQ, &
+      & create_VPQ,intspec,.false.)
+
+   call mem_dealloc(VPQ)
+
+end subroutine get_b1_ricc2_integrals
 
 
 !> \brief  Calculate b1 transformation matrices
@@ -730,13 +826,22 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij)
    real(realk), pointer :: B(:), Y(:)
    integer :: funit
    character(25) :: filen
+   logical :: file_exists
 
 
    ! Read B (3-center integrals)
    ! ---------------------------
+   filen = "ricc2_Bint.restart"
+
+   ! Sanity check
+   inquire(file=filen,exist=file_exists)
+   if (.not. file_exists) then
+      call lsquit("RI-CC2-LX(get_E_intermediates):&
+         & file missing, ricc2_Bint.restart",DECinfo%output)
+   end if
+
    call mem_alloc(B,nx*no*nv,"RI-CC2-LX: read Bint")
    funit = -1
-   filen = "ricc2_Bint.restart"
    call lsopen(funit,filen,'unknown','unformatted')
    read(funit) B
    call lsclose(funit,'KEEP')
@@ -744,9 +849,17 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij)
 
    ! Read Y-intermediates
    ! --------------------
+   filen = "ricc2_Yint.restart"
+
+   ! Sanity check
+   inquire(file=filen,exist=file_exists)
+   if (.not. file_exists) then
+      call lsquit("RI-CC2-LX(get_E_intermediates):&
+         & file missing, ricc2_Yint.restart",DECinfo%output)
+   end if
+
    call mem_alloc(Y,nx*nv*no,"RI-CC2-LX: read Yint")
    funit = -1
-   filen = "ricc2_Yint.restart"
    call lsopen(funit,filen,'unknown','unformatted')
    read(funit) Y
    call lsclose(funit,'KEEP')
@@ -869,7 +982,7 @@ end subroutine get_x1trans_mo_fock
 ! TODO: make the routine less memory intensive by batching 1 index
 !       save Y intermediates to disk
 subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
-      & w1,w2,job,iajb,ecorr_d,Bov,Yinter,excit)
+      & w1,w2,job,iajb,ecorr_d,Bov,Bv_obar,Bvbar_o,Yinter,excit)
 
    implicit none
 
@@ -894,6 +1007,8 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
    real(realk), intent(out), optional :: ecorr_d
    !> 3-center MO integral (virtual, occupied)
    real(realk), intent(in), optional :: Bov(nx*no*nv)
+   real(realk), intent(in), optional :: Bv_obar(nx*nv*no)
+   real(realk), intent(in), optional :: Bvbar_o(nx*nv*no)
    !> Y intermediates (outputs)
    type(tensor), intent(inout), optional :: Yinter
    !> guess excitation energy
@@ -903,6 +1018,8 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
    !  ---------------
    real(realk) :: exc, ed, div
    integer :: i,j,a,b,ii,jj
+   integer :: funit
+   character(25) :: filen
 
 
    exc = 0.0E0_realk
@@ -920,11 +1037,11 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
       end if
    end if
 
-   if (job==4) then ! the trial excitation energy must be present
+   if ((job==4) .and. (.not.present(excit))) then ! the trial excitation energy must be present
       call lsquit("RICC2 get_Yinter_and_I_contribution: inconsistent input 3",DECinfo%output)
    end if
 
-   if ((job/=3)) then
+   if (job/=3) then
       if (.not.present(Yinter)) then ! the Yintermediates array must be present
          call lsquit("RICC2 get_Yinter_and_I_contribution: inconsistent input 4",DECinfo%output)
       end if
@@ -938,6 +1055,10 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
    ! ---------------------------------------------
    if (job==4) then
       ! Calculate B1-transformed integrals for B2 vector
+      call dgemm('t','n',nv*no,nv*no,nx,1.0e0_realk,Bvbar_o,nx,Bvo,nx,0.0e0_realk,w1,nv*no)
+      call dgemm('t','n',nv*no,nv*no,nx,1.0e0_realk,Bv_obar,nx,Bvo,nx,1.0e0_realk,w1,nv*no)
+      call dgemm('t','n',nv*no,nv*no,nx,1.0e0_realk,Bvo,nx,Bvbar_o,nx,1.0e0_realk,w1,nv*no)
+      call dgemm('t','n',nv*no,nv*no,nx,1.0e0_realk,Bvo,nx,Bv_obar,nx,1.0e0_realk,w1,nv*no)
    else
       ! Get T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
       !
@@ -971,14 +1092,21 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
    end do
 
 
-   ! Calculate Y-intermediates
-   ! -------------------------
+   ! Calculate Y-intermediates and store on disk
+   ! -------------------------------------------
    if (job/=3) then
       ! w1[b,j,P] <= Bov[P,j,b] (reordering)
       call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[3,2,1],0.0e0_realk,w1)
       !
       ! Yinter[P;a,i] <= w1[b,j;P]^T w2[b,j;a,i]
       call dgemm('t','n',nx,nv*no,nv*no,1.0E0_realk,w1,nv*no,w2,nv*no,0.0E0_realk,Yinter%elm1,nx)
+      !
+      ! Store on disk
+      funit = -1
+      filen = "ricc2_Yint.restart"
+      call lsopen(funit,filen,'unknown','unformatted')
+      write(funit) Yinter%elm1
+      call lsclose(funit,'KEEP')
    end if
 
 
@@ -1036,7 +1164,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,Boo,Bba,interQ,Yinter,vec
    ! w1[i,beta] <= yo[beta,i] (reordering)
    call array_reorder_2d(1.0e0_realk,yo,nb,no,[2,1],0.0e0_realk,w1)
    !
-   ! (Maybe DGER routine is better for next op)
+   ! TODO: Maybe DGER should replace DGEMM in next call 
    ! w2[Q;i,beta] <= w2[Q,i,beta] + 2 interQ[Q;1] w1[1;i,beta]
    call dgemm('n','n',nx,no*nb,1,2.0E0_realk,interQ,nx,w1,1,1.0E0_realk,w2,nx)
    !
