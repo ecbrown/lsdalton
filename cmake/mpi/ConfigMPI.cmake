@@ -94,6 +94,7 @@ if(MPI_FOUND)
    # test current setup and check mpi 3 features
    if(FORCE_DISABLE_MPI3)
       message("-- Disabled MPI3 features")
+      set(ENABLE_MPI3_FEATURES FALSE)
    else()
       file(READ "${CMAKE_SOURCE_DIR}/cmake/mpi/test-MPI-3-features-simple.F90" _source)
       check_fortran_source_compiles( ${_source} ENABLE_MPI3_FEATURES)
