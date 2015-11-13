@@ -384,8 +384,6 @@ module matrix_operations_scalapack
          do i=0,SLGrid%nprow-1
             do j=0,SLGrid%npcol-1
                TMP(3) = A%addr_on_grid(i,j)
-               TMP(6) = 0 
-               TMP(9) = 0 
                IF (PRESENT(B)) TMP(6) = B%addr_on_grid(i,j)
                IF (PRESENT(C)) TMP(9) = C%addr_on_grid(i,j)
                if (.not.((i.eq. 0).and.(j.eq. 0))) then
@@ -397,20 +395,20 @@ module matrix_operations_scalapack
          !recieves TMP array
          CALL IGERV2D(SLGrid%ictxt,10,1,TMP,10,0,0)
          JOB = TMP(10) !slaves needs to know what to do
-         A%nrow = TMP(1)
-         A%ncol = TMP(2)
          IF (TMP(3).gt. 0) THEN 
             A = darray(TMP(3))
+         ELSE
+            A%nrow = TMP(1); A%ncol = TMP(2)
          ENDIF
          IF (TMP(6).gt. 0) THEN !B Present
             B = darray(TMP(6))
-            B%nrow = TMP(4)
-            B%ncol = TMP(5)
+         ELSE
+            B%nrow = TMP(4); B%ncol = TMP(5)
          ENDIF
          IF (TMP(9).gt. 0) THEN !C Present
             C = darray(TMP(9))
-            C%nrow = TMP(7)
-            C%ncol = TMP(8)
+         ELSE
+            C%nrow = TMP(7); C%ncol = TMP(8)
          ENDIF
       endif
 #endif
@@ -3215,6 +3213,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
    ! MPI_COMM_WORLD and SL_INIT should not be called directly
    SLGrid%ictxt = scalapack_comm
    ! Set up the process grid - sets ictxt to a BLACS handle
+
    CALL BLACS_GRIDINIT(SLGrid%ictxt, 'R', TMP(1), TMP(2))
    ! Again, do not call blacs_get. The BLACS system context
    ! and corresponding communicator are simply MPI communicators.
@@ -3320,17 +3319,10 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       CALL PDM_DSCINIT(DESC_A,A)
       ! Slave Part: Distributes a full matrix AFull (on master) 
       ! to SCALAPACK distributed matrix A
-      IF(.NOT.infpar%ScalapackWorkAround)THEN
-         call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
-         beta = 0.0E0_realk
-         BS = BLOCK_SIZE
-         Call PDGEADD('N',A%nrow,A%ncol,alpha,AF,1,1,DESC_AF,beta,A%p,1,1,DESC_A)
-      ELSE
-         IF(A%localnrow*A%localncol.GT. 0)THEN
-            call ls_mpisendrecv(A%p,A%localnrow,A%localncol,scalapack_comm,&
-                 & infpar%master,scalapack_mynum)
-         ENDIF
-      ENDIF
+      call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
+      beta = 0.0E0_realk
+      BS = BLOCK_SIZE
+      Call PDGEADD('N',A%nrow,A%ncol,alpha,AF,1,1,DESC_AF,beta,A%p,1,1,DESC_A)
    CASE(Job_to_full3D)
       CALL PDM_DSCINIT(DESC_AF,A,A%nrow,A%ncol)
       CALL PDM_DSCINIT(DESC_A,A)
@@ -3347,16 +3339,9 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       CALL PDM_DSCINIT(DESC_A,A)
       ! Slave Part: Collects full matrix AFull (on master) from 
       ! SCALAPACK distributed matrix A
-      IF(.NOT.infpar%ScalapackWorkAround)THEN
-         beta = 0.0E0_realk
-         call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
-         Call PDGEADD('N',A%nrow,A%ncol,alpha,A%p,1,1,DESC_A,beta,AF,1,1,DESC_AF)
-      ELSE
-         IF(A%localnrow*A%localncol.GT. 0)THEN
-            call ls_mpisendrecv(A%p,A%localnrow,A%localncol,scalapack_comm,&
-                 & scalapack_mynum,infpar%master)
-         ENDIF
-      ENDIF
+      beta = 0.0E0_realk
+      call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
+      Call PDGEADD('N',A%nrow,A%ncol,alpha,A%p,1,1,DESC_A,beta,AF,1,1,DESC_AF)
    CASE(Job_scal)
       CALL DGEBR2D(SLGrid%ictxt,'A','I',1,1,AF,1,&
            &SLGrid%myrow,SLGrid%mycol)

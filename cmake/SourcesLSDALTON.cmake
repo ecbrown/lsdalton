@@ -127,12 +127,12 @@ set(LSUTIL_TYPEOP_SOURCES
     LSDALTON/lsutil/dftMem.F90
     LSDALTON/lsutil/Basisinfo_operations.F90
     LSDALTON/lsutil/IntegralOutput_operations.F90
+    LSDALTON/lsutil/lsutil_scalapack.F90
     LSDALTON/lsutil/TYPE-OP.F90
     LSDALTON/lsutil/GCtrans.F90
     LSDALTON/lsutil/Build_AOBATCH.F90
     )
 set(LSUTILLIB_SOURCES
-    LSDALTON/lsutil/lsutil_scalapack.F90
     LSDALTON/lsutil/lowdin.F90
     LSDALTON/lsutil/AtomicSparse.F90
     LSDALTON/lsutil/ks-settings.F90

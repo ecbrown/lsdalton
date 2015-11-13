@@ -486,7 +486,7 @@ contains
        WRITE(*,*) 'WARNING'
        WRITE(*,*) 'Taylor expansion matrix exponential not converged using 30 terms!'
        WRITE(*,*) 'Last term norm in expansion:', term_norm
-       stop
+       call lsquit('Taylor expansion matrix exponential not converged using 30 terms!',-1)
     end if
   enddo
 
@@ -571,7 +571,7 @@ contains
 
       if (i == 100) then
          WRITE(*,*) 'Density matrix not purified in 100 iterations (oao_purify)'
-                stop ' Density matrix not purified (oao_purify)'
+         call lsquit(' Density matrix not purified (oao_purify)',-1)
       end if
    enddo
    call mat_free(DD)
@@ -650,7 +650,7 @@ contains
          WRITE(*,*) 'exponential expansion of density matrix not' &
          &       //' converged using 30 terms'
          WRITE(*,*) 'Last term norm in expansion:', term_norm
-         stop
+         call lsquit('exponential expansion of density matrix not conv',-1)
       end if
     enddo
     !if (info_dens) then
@@ -818,7 +818,7 @@ contains
 
       if (A%nrow /= A%ncol) then
         !WRITE(LUPRI,*) 'Trying to symmetrice matrix where nrow /= ncol'
-        STOP 'Trying to symmetrice matrix where nrow /= ncol'
+         call lsquit('Trying to symmetrice matrix where nrow /= ncol',-1)
       endif
       call mat_init(Ax,A%nrow,A%ncol)
       call mat_init(AT,A%nrow,A%ncol)
@@ -840,7 +840,7 @@ contains
        
        if (A%nrow /= A%ncol) then
           !WRITE(LUPRI,*) 'Trying to antisymmetrize matrix where nrow /= ncol'
-          STOP 'Trying to antisymmetrize matrix where nrow /= ncol'
+          call lsquit('Trying to antisymmetrize matrix where nrow /= ncol',-1)
        endif
        call mat_init(AT,A%nrow,A%ncol)
        call mat_trans(A,AT)
@@ -1065,7 +1065,7 @@ contains
      &  0.0E0_realk, neig, eigenval, eigenvec, ndim, temp, Ltemp, Itemp, &
      &  IFAIL, INFO )
 
-   if (info /= 0) STOP 'Problem in DSYEVX (subroutine util_diag)'
+   if (info /= 0) call lsquit('Problem in DSYEVX (subroutine util_diag)',-1)
 
    write(lupri,*) "Dim of A and eigenvalues of A, # found:", ndim, neig
    write(lupri,*) "Eigenvalues are scaled by", scale_eig, "before printing!"
