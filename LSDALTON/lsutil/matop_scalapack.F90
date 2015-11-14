@@ -402,13 +402,9 @@ module matrix_operations_scalapack
          ENDIF
          IF (TMP(6).gt. 0) THEN !B Present
             B = darray(TMP(6))
-         ELSE
-            B%nrow = TMP(4); B%ncol = TMP(5)
          ENDIF
          IF (TMP(9).gt. 0) THEN !C Present
             C = darray(TMP(9))
-         ELSE
-            C%nrow = TMP(7); C%ncol = TMP(8)
          ENDIF
       endif
 #endif
@@ -493,6 +489,7 @@ module matrix_operations_scalapack
       CALL DESCINIT(DESC,A%nrow,A%ncol,bnrow,bncol,0,0,SLGrid%ictxt,LLD,INFO)
       IF(INFO.NE. 0)THEN
          print*,'ERROR IN DESCINIT   INFO = ',INFO
+         call lsquit('ERROR IN DESCINIT',-1)
       ENDIF
 #endif
     END SUBROUTINE PDM_DSCINIT
@@ -851,6 +848,10 @@ module matrix_operations_scalapack
 
     LLD =  MAX(1,NUMROC(A%nrow,A%nrow,SLGrid%myrow,0,SLGrid%nprow))
     CALL DESCINIT(DESC_AF,A%nrow,A%ncol,A%nrow,A%ncol,0,0,SLGrid%ictxt,LLD,INFO)
+    IF(INFO.NE. 0)THEN
+       print*,'ERROR IN DESCINIT   INFO = ',INFO
+       call lsquit('ERROR IN DESCINIT',-1)
+    ENDIF
 
     IF(LLD.LT.fullrow)call lsquit('Error in mat_scalapack_add_block',-1)
     call mem_alloc(Atmp,LLD,fullcol)
@@ -907,6 +908,10 @@ module matrix_operations_scalapack
     LLD =  MAX(1,NUMROC(nbast,nbast,SLGrid%myrow,SLGrid%myrow,SLGrid%nprow))
     CALL DESCINIT(DESC_AF,nbast,nbast,nbast,nbast,&
          & SLGrid%myrow,SLGrid%mycol,SLGrid%ictxt,LLD,INFO)
+    IF(INFO.NE. 0)THEN
+       print*,'ERROR IN DESCINIT   INFO = ',INFO
+       call lsquit('ERROR IN DESCINIT',-1)
+    ENDIF
 
     IF(LLD.LT.fullrow)call lsquit('Error in mat_scalapack_add_block_owner',-1)
     call mem_alloc(Atmp,LLD,fullcol)
@@ -975,7 +980,12 @@ module matrix_operations_scalapack
     LLD =  MAX(1,NUMROC(nbast,nbast,SLGrid%myrow,rowID,SLGrid%nprow))
     CALL DESCINIT(DESC_AF,nbast,nbast,nbast,nbast,&
          & rowID,colID,SLGrid%ictxt,LLD,INFO)
-    IF(LLD.GT.1)call lsquit('Error in mat_scalapack_add_block_notowner',-1)
+    IF(INFO.NE. 0)THEN
+       print*,'ERROR IN DESCINIT   INFO = ',INFO
+       call lsquit('ERROR IN DESCINIT',-1)
+    ENDIF
+
+!    IF(LLD.GT.1)call lsquit('Error in mat_scalapack_add_block_notowner',-1)
     IF(infpar%mynum.EQ.infpar%master)THEN
        CALL PDGEADD('N',fullrow,fullcol,1.0_realk,AF,1,1,DESC_AF, &
             & 1.0_realk,A%p,insertrow,insertcol,DESC_A)
@@ -1011,16 +1021,23 @@ module matrix_operations_scalapack
 
     LLD =  MAX(1,NUMROC(fullrow, fullrow, SLGrid%myrow,0,SLGrid%nprow))
     CALL DESCINIT(DESC_AF,fullrow,fullcol,fullrow,fullcol,0,0,SLGrid%ictxt,LLD,INFO)
+    IF(INFO.NE. 0)THEN
+       print*,'ERROR IN DESCINIT   INFO = ',INFO
+       call lsquit('ERROR IN DESCINIT',-1)
+    ENDIF
 
     IF(LLD.LT.fullrow)call lsquit('Error in mat_scalapack_add_block',-1)
     call mem_alloc(Atmp,LLD,fullcol)
+!    Atmp = 0.0E0_realk
     CALL PDGEADD('N',fullrow,fullcol,1.0_realk,A%p,insertrow,insertcol,DESC_A, &
-               & 1.0_realk,Atmp,1,1,DESC_AF)
+               & 0.0_realk,Atmp,1,1,DESC_AF)
+
     DO J=1,fullcol
        DO I=1,fullrow
           Afullblock(I,J) = Atmp(I,J)
        ENDDO
     ENDDO
+
     call mem_dealloc(Atmp)
 #endif
   end subroutine mat_scalapack_retrieve_block
@@ -2079,19 +2096,26 @@ module matrix_operations_scalapack
      REAL(REALK)  :: AB(2)
      EXTERNAL NUMROC
 #ifdef VAR_SCALAPACK
-call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
-!     CALL PDM_SYNC(Job_dger,A) 
-!     AB(1)=alpha
-!     AB(2)=0.0E0_realk
-!     call PDM_DSCINIT(DESC_A,A)
-!     CALL DGEBS2D(SLGrid%ictxt,'A','I',2,1,AB,2)
-!     LLD=MAX(1,NUMROC(A%nrow,A%nrow,0,0,1))
-!     CALL DESCINIT(DESC_X,A%nrow,1,A%nrow,1,0,0,SLGrid%ictxt,LLD,ierr)
-!     LLD=MAX(1,NUMROC(A%ncol,A%ncol,0,0,1))
-!     CALL DESCINIT(DESC_Y,A%ncol,1,A%ncol,1,0,0,SLGrid%ictxt,LLD,ierr)
-!     CALL IGEBS2D(SLGrid%ictxt,'A','I',9,1,DESC_X,9)
-!     CALL IGEBS2D(SLGrid%ictxt,'A','I',9,1,DESC_Y,9)
-!     call pdger(A%nrow,A%ncol,AB(1),x,1,1,DESC_X,1,y,1,1,DESC_Y,1,A%p,1,1,DESC_A,ierr)
+     CALL PDM_SYNC(Job_dger,A) 
+     AB(1)=alpha
+     AB(2)=0.0E0_realk
+     call PDM_DSCINIT(DESC_A,A)
+     CALL DGEBS2D(SLGrid%ictxt,'A','I',2,1,AB,2)
+     LLD=MAX(1,NUMROC(A%nrow,A%nrow,0,0,1))
+     CALL DESCINIT(DESC_X,A%nrow,1,A%nrow,1,0,0,SLGrid%ictxt,LLD,ierr)
+     IF(IERR.NE. 0)THEN
+        print*,'ERROR IN DESCINIT   INFO = ',IERR
+        call lsquit('ERROR IN DESCINIT',-1)
+     ENDIF    
+     LLD=MAX(1,NUMROC(A%ncol,A%ncol,0,0,1))
+     CALL DESCINIT(DESC_Y,A%ncol,1,A%ncol,1,0,0,SLGrid%ictxt,LLD,ierr)
+     IF(IERR.NE. 0)THEN
+        print*,'ERROR IN DESCINIT   INFO = ',IERR
+        call lsquit('ERROR IN DESCINIT',-1)
+     ENDIF
+     CALL IGEBS2D(SLGrid%ictxt,'A','I',9,1,DESC_X,9)
+     CALL IGEBS2D(SLGrid%ictxt,'A','I',9,1,DESC_Y,9)
+     call pdger(A%nrow,A%ncol,AB(1),x,1,1,DESC_X,1,y,1,1,DESC_Y,1,A%p,1,1,DESC_A,ierr)
 #endif     
    end subroutine mat_scalapack_dger
    
@@ -2180,7 +2204,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
      CALL SGEBS2D(SLGrid%ictxt,'A','I',2,1,T,2)
      !CALL DGEBS2D(SLGrid%ictxt,'A','I',B%nrow,1,a,B%nrow)
      call ls_mpibcast(a,B%nrow,infpar%master,SLGrid%comm)    
- 
+     
      !scale c if needed
      if ((C%localnrow*C%localncol.NE. 0) .and. (AB(2)/= 1.0E0_realk))THEN
        CALL DSCAL(C%localnrow*C%localncol,AB(2),C%p,1)
@@ -2413,7 +2437,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
      CALL PDM_SYNC(Job_min,A)
 
      val=huge(0.0)
-
+     pos_mpi = 0
      !max localy
      DO j=1,A%localncol
         DO i=1,A%localnrow
@@ -2423,17 +2447,19 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
            endif
         ENDDO
      ENDDO
-
      !convert local positions into global positions
      pos_mpi(1) = indxl2g(pos_mpi(1),BLOCK_SIZE,SLGrid%myrow,zero,SLGrid%nprow)
      pos_mpi(2) = indxl2g(pos_mpi(2),BLOCK_SIZE,SLGrid%mycol,zero,SLGrid%npcol)
 
      !allocate space
      allocate(vals(SLGrid%nprocs),poss(2*SLGrid%nprocs))
- 
+     vals = huge(0.0)
+     poss = 0
+
      !gather local max values and ther position
      call MPI_GATHER(val,one,MPI_DOUBLE_PRECISION,vals,one,MPI_DOUBLE_PRECISION,zero,SLGrid%comm,ierr)
      call MPI_GATHER(pos_mpi,two,MPI_INTEGER,poss,two,MPI_INTEGER,zero,SLGrid%comm,ierr)
+
      !find max element
      val=huge(0.0)
      do i=1,SLGrid%nprocs
@@ -3398,20 +3424,19 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       CALL PDGEMM(T(1),T(2),m,n,k,AB(1),A%p,1,1,DESC_A,&
            &B%p,1,1,DESC_B,AB(2),C%p,1,1,DESC_C)
    CASE(Job_dger)
-call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
-! This is wrong diag is not allocated!!!!!
-!      call PDM_DSCINIT(DESC_A,A)
-!      CALL DGEBR2D(SLGrid%ictxt,'A','I',2,1,AB,2,&
-!           &SLGrid%myrow,SLGrid%mycol)
-!      CALL IGEBR2D(SLGrid%ictxt,'A','I',9,1,DESC_B,9,&
-!           &SLGrid%myrow,SLGrid%mycol)
-!      CALL IGEBR2D(SLGrid%ictxt,'A','I',9,1,DESC_C,9,&
-!           &SLGrid%myrow,SLGrid%mycol)
-!      !allocate(diag(A%nrow))
-!      !allocate(diag2(A%ncol))
-!      call pdger(A%nrow,A%ncol,AB(1),diag,1,1,DESC_B&
-!            ,1,diag2,1,1,DESC_C,1,A%p,1,1,DESC_A,ierr)
-!      !deallocate(diag,diag2)
+      call PDM_DSCINIT(DESC_A,A)
+      !Recieve AB
+      CALL DGEBR2D(SLGrid%ictxt,'A','I',2,1,AB,2,&
+           &SLGrid%myrow,SLGrid%mycol)
+      CALL IGEBR2D(SLGrid%ictxt,'A','I',9,1,DESC_B,9,&
+           &SLGrid%myrow,SLGrid%mycol)
+      CALL IGEBR2D(SLGrid%ictxt,'A','I',9,1,DESC_C,9,&
+           &SLGrid%myrow,SLGrid%mycol)
+      allocate(diag(A%nrow))
+      allocate(diag2(A%ncol))
+      call pdger(A%nrow,A%ncol,AB(1),diag,1,1,DESC_B&
+            ,1,diag2,1,1,DESC_C,1,A%p,1,1,DESC_A,ierr)
+      deallocate(diag,diag2)
    CASE(Job_hmul)
       CALL DGEBR2D(SLGrid%ictxt,'A','I',2,1,AB,2,&
            &SLGrid%myrow,SLGrid%mycol)
@@ -3427,7 +3452,6 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
        if (AB(2).ne.0.0_realk) A%p(i,j) = A%p(i,j)/AB(2)
        enddo
       enddo
-
 
    CASE(Job_dmul)
       CALL DGEBR2D(SLGrid%ictxt,'A','I',2,1,AB,2,&
@@ -3448,6 +3472,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
             & 0.0E0_realk,C%p,1,1,DESC_C)
       endif
       l=0
+
       do i=1,B%localnrow,BLOCK_SIZE
         if(i*BLOCK_SIZE > B%localnrow)then
           max_block_idx = mod(B%localnrow,BLOCK_SIZE)
@@ -3458,9 +3483,14 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
           glb=(l*SLGrid%nprow+SLGrid%myrow)*BLOCK_SIZE+j
           loc=l*BLOCK_SIZE + j
           if((T(1)=='n') .or. (T(1)=='N'))then
-            CALL daxpy(B%localncol,diag(glb)*AB(1),A%p(loc,1),A%localnrow,B%p(loc,1),B%localnrow)
+             IF(B%localncol.GT.1)THEN
+                CALL daxpy(B%localncol,diag(glb)*AB(1),A%p(loc,1),&
+                     & A%localnrow,B%p(loc,1),B%localnrow)
+             ENDIF
           else if((T(1)=='t').or.(T(1)=='T')) then
-            CALL daxpy(B%localncol,diag(glb)*AB(1),C%p(loc,1),C%localnrow,B%p(loc,1),B%localnrow)
+             IF(B%localncol.GT.1)THEN
+                CALL daxpy(B%localncol,diag(glb)*AB(1),C%p(loc,1),C%localnrow,B%p(loc,1),B%localnrow)
+             ENDIF
           endif
         enddo
         l=l+1
@@ -3510,7 +3540,6 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
            endif
         ENDDO
      ENDDO
-
      !convert local positions into global positions
      tmp(1) = indxl2g(tmp(1),BLOCK_SIZE,SLGrid%myrow,0,SLGrid%nprow)
      tmp(2) = indxl2g(tmp(2),BLOCK_SIZE,SLGrid%mycol,0,SLGrid%npcol)
@@ -3601,6 +3630,10 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       insertcol = TMP(4)
       LLD =  MAX(1,NUMROC(A%nrow,A%nrow,SLGrid%myrow,0,SLGrid%nprow))
       CALL DESCINIT(DESC_AF,A%nrow,A%ncol,A%nrow,A%ncol,0,0,SLGrid%ictxt,LLD,INFO)
+      IF(INFO.NE. 0)THEN
+         print*,'ERROR IN DESCINIT   INFO = ',INFO
+         call lsquit('ERROR IN DESCINIT',-1)
+      ENDIF     
       CALL PDGEADD('N',fullrow,fullcol,1.0E0_realk,AF,1,1,DESC_AF, &
            & 1.0E0_realk,A%p,insertrow,insertcol,DESC_A)
    CASE(Job_create_block)
@@ -3612,6 +3645,10 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       insertcol = TMP(4)
       LLD =  MAX(1,NUMROC(A%nrow,A%nrow,SLGrid%myrow,0,SLGrid%nprow))
       CALL DESCINIT(DESC_AF,A%nrow,A%ncol,A%nrow,A%ncol,0,0,SLGrid%ictxt,LLD,INFO)
+      IF(INFO.NE. 0)THEN
+         print*,'ERROR IN DESCINIT   INFO = ',INFO
+         call lsquit('ERROR IN DESCINIT',-1)
+      ENDIF     
       CALL PDGEADD('N',fullrow,fullcol,1.0E0_realk,AF,1,1,DESC_AF, &
            & 0.0E0_realk,A%p,insertrow,insertcol,DESC_A)
    CASE(Job_retrieve_block)
@@ -3621,8 +3658,12 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       fullcol = TMP(2)
       insertrow = TMP(3)
       insertcol = TMP(4)
-      LLD =  MAX(1,NUMROC(A%nrow, A%nrow, SLGrid%myrow,0,SLGrid%nprow))
-      CALL DESCINIT(DESC_AF,A%nrow,A%nrow,A%nrow,A%nrow,0,0,SLGrid%ictxt,LLD,INFO)
+      LLD =  MAX(1,NUMROC(fullrow, A%nrow, SLGrid%myrow,0,SLGrid%nprow))
+      CALL DESCINIT(DESC_AF,fullrow,fullcol,fullrow,fullcol,0,0,SLGrid%ictxt,LLD,INFO)
+      IF(INFO.NE. 0)THEN
+         print*,'ERROR IN DESCINIT   INFO = ',INFO
+         call lsquit('ERROR IN DESCINIT',-1)
+      ENDIF     
       CALL PDGEADD('N',fullrow,fullcol,1.0_realk,A%p,insertrow,insertcol,DESC_A, &
            & 0.0_realk,AF,1,1,DESC_AF)
    CASE(Job_print_global)
