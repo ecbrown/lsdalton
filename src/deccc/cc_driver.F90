@@ -3518,7 +3518,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
    integer :: use_i
    !FIXME: remove these by implementing a massively parallel version of the
    !multipliers residual
-   type(tensor) :: o2,tl2,ml4, ppfock, qqfock,pqfock,qpfock
+   type(tensor) :: o2,tl2,ml4, ppfock, qqfock,pqfock,qpfock,b1
    ! readme : get residuals, so far this solver supports only singles and doubles
    !          amplitudes (extension to higher iterative model is trivial); differences
    !          are mainly based on the set of residual vectors to be evaluated
@@ -3594,10 +3594,15 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
       call get_ricc2_residual(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),xo%elm2,yv%elm2, &
          & xv%elm2,yo%elm2,MyLsItem,(iter==1),iajb,ed)
 
-      !call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),t1(use_i), &
-      !   & xo%elm2,yv%elm2,xv%elm2,yo%elm2,0.0E0_realk,MyLsItem,(iter==1),t1fock)
+      if (DECinfo%HACK) then
+         call tensor_init(b1,[nv,no],2)
+         call tensor_zero(b1)
+         call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),b1, &
+            & xo%elm2,yv%elm2,xv%elm2,yo%elm2,0.0E0_realk,MyLsItem,(iter==1),t1fock)
+         call tensor_free(b1)
 
-      !omega1(use_i)%elm1 = 0.0E0_realk
+         omega1(use_i)%elm1 = 0.0E0_realk
+      end if
 
    case( MODEL_RPA,MODEL_SOSEX )
 
