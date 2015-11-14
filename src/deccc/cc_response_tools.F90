@@ -23,9 +23,9 @@ module cc_response_tools_module
   use ccintegrals
   use dec_fragment_utils
   use dec_tools_module
+  use ricc2_module
 
-  public get_ccsd_multipliers_simple,cc_jacobian_rhtr,& 
-       & ccsd_eigenvalue_solver
+  public get_ccsd_multipliers_simple, ccsd_eigenvalue_solver
   private
 
 contains
@@ -1669,6 +1669,71 @@ contains
 
 
 
+    !> \brief  Wrapper to get righ linear transformed vector (depending on ccmodel)
+    !> \author Pablo Baudin
+    !> \date   Nov. 2015
+    subroutine wrapper_cc_jacobian_rhtr(nb,no,nv,foo,fvv,ccmodel,mylsitem,xo,xv,yo, &
+          & yv,t1,t2,R1,R2,rho1,rho2,eigval,iter,t1fock)
+
+       implicit none
+
+       !> orbital dimensions
+       integer, intent(in) :: nb,no,nv
+       !> MO fock matrices
+       real(realk), intent(in) :: foo(no,no), fvv(nv,nv) 
+       !> coupled cluster model
+       integer, intent(in) :: ccmodel
+       !> LS item structure
+       type(lsitem), intent(inout) :: MyLsItem      
+       !> Particle (x) and hole (y) transformation matrices for occ (dimension nbasis,nocc)
+       !> and virt (dimension nbasis,nvirt) transformations
+       type(tensor),intent(in) :: xo,xv,yo,yv
+       !> Singles and doubles amplitudes
+       type(tensor),intent(in) :: t1,t2 
+       !> Singles (R1) and doubles (R2) components of trial vector
+       type(tensor),intent(in) :: R1,R2
+       !> Singles (rho1) and doubles (rho2) components of Jacobian transformation on trial vector.
+       type(tensor),intent(inout) :: rho1,rho2
+       !> trial excitation energy
+       real(realk) :: eigval
+       !> iteration index
+       integer, intent(in), optional :: iter
+       !> AO t1-transformed fock matrix
+       type(tensor), intent(in), optional :: t1fock
+
+       real(realk), pointer :: eocc(:), evir(:) 
+       integer :: i
+
+       select case (ccmodel)
+       case(MODEL_CCSD)
+
+          call cc_jacobian_rhtr(mylsitem,xo,xv,yo,yv,t1,t2,R1,R2,rho1,rho2)
+
+       case(MODEL_RICC2)
+
+          call mem_alloc(eocc,no)
+          call mem_alloc(evir,nv)
+          do i=1,no
+             eocc(i) = foo(i,i)
+          end do
+          do i=1,nv
+             evir(i) = fvv(i,i)
+          end do
+          call get_ricc2_left_transfo(nb,no,nv,eocc,evir,rho1,t1,R1,xo%elm2,yv%elm2, &
+             & xv%elm2,yo%elm2,eigval,mylsitem,(iter==0),t1fock)
+          call mem_dealloc(eocc)
+          call mem_dealloc(evir)
+          call tensor_zero(rho2)
+
+       case default
+
+          call lsquit("CC model unknown in wrapper_cc_jacobian_rhtr",DECinfo%output)
+
+       end select
+
+    end subroutine wrapper_cc_jacobian_rhtr
+
+
     !> \brief Calculate CCSD Jacobian right-hand transformation.
     !> \author Kasper Kristensen
     !> \date June 2015
@@ -2622,17 +2687,19 @@ contains
     !> for Jacobian right-hand side eigenvalue problem to get CCSD excitation energies.
     !> \author Kasper Kristensen
     !> \date June 2015
-    subroutine ccsd_eigenvalue_solver(nbasis,nocc,nvirt,fAO,Co,Cv,mylsitem,t1,t2)
+    subroutine ccsd_eigenvalue_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem,t1,t2)
       implicit none
+      !> coupled cluster model
+      integer, intent(in) :: ccmodel
       !> Number of atomic/occupied/virtual orbitals
-      integer,intent(in) :: nbasis,nocc,nvirt
+      integer,intent(in) :: nb,no,nv
       !> Fock matrix in AO basis
-      real(realk),intent(in) :: fAO(nbasis,nbasis)
+      real(realk),intent(in) :: fAO(nb,nb)
       !> LS item structure
       type(lsitem), intent(inout) :: MyLsItem
       !> Occupied and virtual MO coefficients
       !> (in practice these are intent(in))
-      real(realk),intent(inout) :: Co(nbasis,nocc),Cv(nbasis,nvirt)
+      real(realk),intent(inout) :: Co(nb,no),Cv(nb,nv)
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
       type(tensor),intent(inout) :: t1,t2
@@ -2679,8 +2746,8 @@ contains
 
       ! Sanity check: Requested number of initial eigenvalues/start vectors is not
       ! larger than the maximum possible number of singles+doubles excitations.
-      O = int(nocc,kind=8)
-      V = int(nvirt,kind=8)
+      O = int(no,kind=8)
+      V = int(nv,kind=8)
       ! Different unique exciations (i/=j and a/=b):
       ! Singles: t_i^a  --> O*V
       ! Doubles: t_ii^aa --> O*V
@@ -2705,37 +2772,37 @@ contains
       ! ********************************************************************************
 
       ! Occ-occ and virt-virt Fock matrix blocks
-      call mem_alloc(foo,nocc,nocc)
-      call mem_alloc(fvv,nvirt,nvirt)
-      call dec_simple_basis_transform1(nbasis,nocc,Co,fAO,foo)
-      call dec_simple_basis_transform1(nbasis,nvirt,Cv,fAO,fvv)
+      call mem_alloc(foo,no,no)
+      call mem_alloc(fvv,nv,nv)
+      call dec_simple_basis_transform1(nb,no,Co,fAO,foo)
+      call dec_simple_basis_transform1(nb,nv,Cv,fAO,fvv)
 
       ! Quick workaround. If the model does not use singles, we simply initialize the singles
       ! are and set the singles to zero
       if(.not. DECinfo%use_singles) then
-         call tensor_minit(t1,[nvirt,nocc],2)
+         call tensor_minit(t1,[nv,no],2)
          call tensor_zero(t1)
       end if
 
       ! T1 transformed quantities
-      call get_T1_transformed_for_eigenvalue_solver(nbasis,nocc,nvirt,mylsitem,Co,Cv,fAO,t1,&
+      call get_T1_transformed_for_eigenvalue_solver(nb,no,nv,mylsitem,Co,Cv,fAO,t1,&
            & xo,xv,yo,yv,t1fock)
 
       ! It's a mess but we need MO coefficients also in tensor format
-      call tensor_minit(Co_tensor,[nbasis,nocc],2)
-      call tensor_minit(Cv_tensor,[nbasis,nvirt],2)
+      call tensor_minit(Co_tensor,[nb,no],2)
+      call tensor_minit(Cv_tensor,[nb,nv],2)
       call tensor_convert(Co,Co_tensor)
       call tensor_convert(Cv,Cv_tensor)
 
 
       ! Allocate space for residual-related stuff
       ! -----------------------------------------
-      call tensor_minit(q1,[nvirt,nocc],2)
-      call tensor_minit(zeta1,[nvirt,nocc],2)
-      call tensor_minit(q2,[nvirt,nocc,nvirt,nocc],4)
-      call tensor_minit(zeta2,[nvirt,nocc,nvirt,nocc],4)
-      call tensor_minit(bopt1,[nvirt,nocc],2)
-      call tensor_minit(bopt2,[nvirt,nocc,nvirt,nocc],4)
+      call tensor_minit(q1,[nv,no],2)
+      call tensor_minit(zeta1,[nv,no],2)
+      call tensor_minit(q2,[nv,no,nv,no],4)
+      call tensor_minit(zeta2,[nv,no,nv,no],4)
+      call tensor_minit(bopt1,[nv,no],2)
+      call tensor_minit(bopt2,[nv,no,nv,no],4)
       call mem_alloc(res,k)
       call mem_alloc(conv,k)
       call mem_alloc(singleex,M)
@@ -2752,14 +2819,14 @@ contains
       call mem_alloc(Ab1,DECinfo%JacobianMaxSubspace)
       call mem_alloc(Ab2,DECinfo%JacobianMaxSubspace)
       do i=1,M
-         call tensor_minit(b1(i),[nvirt,nocc],2)
-         call tensor_minit(b2(i),[nvirt,nocc,nvirt,nocc],4)
-         call tensor_minit(Ab1(i),[nvirt,nocc],2)
-         call tensor_minit(Ab2(i),[nvirt,nocc,nvirt,nocc],4)
+         call tensor_minit(b1(i),[nv,no],2)
+         call tensor_minit(b2(i),[nv,no,nv,no],4)
+         call tensor_minit(Ab1(i),[nv,no],2)
+         call tensor_minit(Ab2(i),[nv,no,nv,no],4)
       end do
       call mem_alloc(lambdaREAL,M)
-      call ccsd_eigenvalue_solver_startguess(nbasis,mylsitem,xo,xv,&
-           & yo,yv,M,nocc,nvirt,foo,fvv,b1(1:M),b2(1:M),lambdaREAL,singleex)
+      call ccsd_eigenvalue_solver_startguess(nb,mylsitem,xo,xv,&
+           & yo,yv,M,no,nv,foo,fvv,b1(1:M),b2(1:M),lambdaREAL,singleex)
       eival(1:k) = lambdaREAL(1:k)
 
 
@@ -2770,7 +2837,8 @@ contains
             call cc_jacobian_lhtr(mylsitem,Co_tensor,Cv_tensor,xo,xv,yo,yv,t1fock,&
                  & t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
          else
-            call cc_jacobian_rhtr(mylsitem,xo,xv,yo,yv,t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
+            call wrapper_cc_jacobian_rhtr(nb,no,nv,foo,fvv,ccmodel,mylsitem, &
+               & xo,xv,yo,yv,t1,t2,b1(i),b2(i),Ab1(i),Ab2(i),lambdaREAL(i),iter=0,t1fock=t1fock)
          end if
       end do
 
@@ -2961,7 +3029,7 @@ contains
 
             ! Preconditioning
             if(DECinfo%JacobianPrecond) then
-               call precondition_jacobian_residual(nocc,nvirt,foo,fvv,lambdaREAL(p),q1,q2,zeta1,zeta2)
+               call precondition_jacobian_residual(no,nv,foo,fvv,lambdaREAL(p),q1,q2,zeta1,zeta2)
             else
                ! Simply copy elements
                zeta1%elm2 = q1%elm2
@@ -2972,8 +3040,8 @@ contains
             !
             ! b(M) = [ 1 - sum_{i=1}^{M-1} b(i) b(i)^T ] zeta
             !
-            call tensor_minit(b1(M),[nvirt,nocc],2)
-            call tensor_minit(b2(M),[nvirt,nocc,nvirt,nocc],4)
+            call tensor_minit(b1(M),[nv,no],2)
+            call tensor_minit(b2(M),[nv,no,nv,no],4)
             call tensor_zero(b1(M))
             call tensor_zero(b2(M))
             ! b(M) = zeta
@@ -3010,14 +3078,14 @@ contains
             call tensor_scale(b2(M),sc)
 
             ! Form Ab(M)
-            call tensor_minit(Ab1(M),[nvirt,nocc],2)
-            call tensor_minit(Ab2(M),[nvirt,nocc,nvirt,nocc],4)
+            call tensor_minit(Ab1(M),[nv,no],2)
+            call tensor_minit(Ab2(M),[nv,no,nv,no],4)
             if(DECinfo%JacobianLhtr) then
                call cc_jacobian_lhtr(mylsitem,Co_tensor,Cv_tensor,xo,xv,yo,yv,t1fock,&
                     & t1,t2,b1(M),b2(M),Ab1(M),Ab2(M))
             else
-               call cc_jacobian_rhtr(mylsitem,xo,xv,yo,&
-                    & yv,t1,t2,b1(M),b2(M),Ab1(M),Ab2(M))
+               call wrapper_cc_jacobian_rhtr(nb,no,nv,foo,fvv,ccmodel,mylsitem, &
+                  & xo,xv,yo,yv,t1,t2,b1(i),b2(i),Ab1(i),Ab2(i),lambdaREAL(p),iter=iter)
             end if
 
          end do ExcitationEnergyLoop

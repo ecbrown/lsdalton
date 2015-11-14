@@ -241,8 +241,8 @@ end subroutine get_ricc2_residual
 !
 ! Similar to get_ricc2_residual
 ! Based on J. Chem. Phys., 113, 5154, (2000)
-subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
-      & excit,MyLsItem,first,t1fock)
+subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
+      & excit,mylsitem,first,t1fock)
 
    implicit none
 
@@ -257,9 +257,9 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
    !> the linear transformed vector
    type(tensor), intent(inout) :: sigma1
    !> the singles amplitudes
-   type(tensor), intent(inout) :: t1
+   type(tensor), intent(in) :: t1
    !> the singles trial excitation vector
-   type(tensor), intent(inout) :: b1
+   type(tensor), intent(in) :: b1
    !> canonical MO coefficients
    real(realk), intent(in) :: Co(nb,no), Cv(nb,no)
    !> transformation matrices for t1-transformed integrals
@@ -310,8 +310,6 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,Co,Cv,xv,yo, &
 
    ! DBG 
    dbg = .false.
-   b1%elm1 = 0.0E0_realk
-   b1%elm1(1+(no-1)*nv) = 1.0E0_realk
 
 
 

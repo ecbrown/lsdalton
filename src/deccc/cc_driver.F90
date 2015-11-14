@@ -318,7 +318,7 @@ contains
 
       ! Calculate CCSD eigenvalues if requested
       if(DECinfo%CCexci) then
-         call ccsd_eigenvalue_solver(nb,no,nv,fock,Co,Cv,myls,t1f,t2f)
+         call ccsd_eigenvalue_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f)
       end if
 
    end subroutine ccsolver_job
@@ -3593,16 +3593,6 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
 
       call get_ricc2_residual(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),xo%elm2,yv%elm2, &
          & xv%elm2,yo%elm2,MyLsItem,(iter==1),iajb,ed)
-
-      if (DECinfo%HACK) then
-         call tensor_init(b1,[nv,no],2)
-         call tensor_zero(b1)
-         call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),b1, &
-            & xo%elm2,yv%elm2,xv%elm2,yo%elm2,0.0E0_realk,MyLsItem,(iter==1),t1fock)
-         call tensor_free(b1)
-
-         omega1(use_i)%elm1 = 0.0E0_realk
-      end if
 
    case( MODEL_RPA,MODEL_SOSEX )
 
