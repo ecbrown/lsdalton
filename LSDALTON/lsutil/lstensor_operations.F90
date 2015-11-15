@@ -1313,8 +1313,6 @@ SUBROUTINE lstensor_alloc_memdist(TENSOR,AO1,AO2,AO3,AO4,useAO1,useAO2,useAO3,us
         AllocRealk = AllocRealk + DIM
      ENDIF
   ENDDO
-!  print*,'ALLOC : ',AllocInt,AllocRealk,AllocInts,' mynum',infpar%mynum
-!  print*,'natom',natom
   IF(AllocInt.NE.0)THEN
      call init_lstensorMem(AllocInt,AllocRealk,AllocInts,lstmem_index)
      call zero_lstensorMem
@@ -1392,6 +1390,14 @@ SUBROUTINE lstensor_alloc_memdist(TENSOR,AO1,AO2,AO3,AO4,useAO1,useAO2,useAO3,us
       AOTbatch(4) = AOTbatch(4) + nbat(4)
      ENDDO
      call FREE_EMPTY_AO(AOTE)
+  ELSE
+     !Dummy allocation
+     AllocInt = 1
+     AllocIntS = 1
+     AllocRealk = 1
+     call init_lstensorMem(AllocInt,AllocRealk,AllocInts,lstmem_index)
+     call zero_lstensorMem
+     TENSOR%lstmem_index = lstmem_index
   ENDIF
 END SUBROUTINE LSTENSOR_ALLOC_MEMDIST
    
