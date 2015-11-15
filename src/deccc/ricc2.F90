@@ -518,9 +518,6 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    write(tlabel,'(a)') "RI-CC2-LX: H part (last one)"
    call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
 
-   write(DECinfo%output,'(//,a,/)') "linear transformed vector final"
-   call ls_output(sigma1%elm1, 1, nv, 1, no,nv,no,1, DECinfo%output)
-
 
    ! Finalization
    ! ------------

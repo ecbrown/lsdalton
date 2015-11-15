@@ -1668,72 +1668,6 @@ contains
     end subroutine cc_jacobian_lhtr
 
 
-
-    !> \brief  Wrapper to get righ linear transformed vector (depending on ccmodel)
-    !> \author Pablo Baudin
-    !> \date   Nov. 2015
-    subroutine wrapper_cc_jacobian_rhtr(nb,no,nv,foo,fvv,ccmodel,mylsitem,xo,xv,yo, &
-          & yv,t1,t2,R1,R2,rho1,rho2,eigval,iter,t1fock)
-
-       implicit none
-
-       !> orbital dimensions
-       integer, intent(in) :: nb,no,nv
-       !> MO fock matrices
-       real(realk), intent(in) :: foo(no,no), fvv(nv,nv) 
-       !> coupled cluster model
-       integer, intent(in) :: ccmodel
-       !> LS item structure
-       type(lsitem), intent(inout) :: MyLsItem      
-       !> Particle (x) and hole (y) transformation matrices for occ (dimension nbasis,nocc)
-       !> and virt (dimension nbasis,nvirt) transformations
-       type(tensor),intent(in) :: xo,xv,yo,yv
-       !> Singles and doubles amplitudes
-       type(tensor),intent(in) :: t1,t2 
-       !> Singles (R1) and doubles (R2) components of trial vector
-       type(tensor),intent(in) :: R1,R2
-       !> Singles (rho1) and doubles (rho2) components of Jacobian transformation on trial vector.
-       type(tensor),intent(inout) :: rho1,rho2
-       !> trial excitation energy
-       real(realk) :: eigval
-       !> iteration index
-       integer, intent(in), optional :: iter
-       !> AO t1-transformed fock matrix
-       type(tensor), intent(in), optional :: t1fock
-
-       real(realk), pointer :: eocc(:), evir(:) 
-       integer :: i
-
-       select case (ccmodel)
-       case(MODEL_CCSD)
-
-          call cc_jacobian_rhtr(mylsitem,xo,xv,yo,yv,t1,t2,R1,R2,rho1,rho2)
-
-       case(MODEL_RICC2)
-
-          call mem_alloc(eocc,no)
-          call mem_alloc(evir,nv)
-          do i=1,no
-             eocc(i) = foo(i,i)
-          end do
-          do i=1,nv
-             evir(i) = fvv(i,i)
-          end do
-          call get_ricc2_left_transfo(nb,no,nv,eocc,evir,rho1,t1,R1,xo%elm2,yv%elm2, &
-             & xv%elm2,yo%elm2,eigval,mylsitem,(iter==0),t1fock)
-          call mem_dealloc(eocc)
-          call mem_dealloc(evir)
-          call tensor_zero(rho2)
-
-       case default
-
-          call lsquit("CC model unknown in wrapper_cc_jacobian_rhtr",DECinfo%output)
-
-       end select
-
-    end subroutine wrapper_cc_jacobian_rhtr
-
-
     !> \brief Calculate CCSD Jacobian right-hand transformation.
     !> \author Kasper Kristensen
     !> \date June 2015
@@ -2710,9 +2644,10 @@ contains
       type(tensor) :: q1,zeta1,q2,zeta2,bopt1,bopt2
       type(tensor) :: xo,xv,yo,yv,t1fock,Co_tensor,Cv_tensor
       real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc
-      real(realk),pointer :: res(:),lambdaIMAG(:),eival(:),singlescomp(:),foo(:,:),fvv(:,:)
+      real(realk),pointer :: res(:),lambdaIMAG(:),eival(:),singlescomp(:)
+      real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:)
       logical,pointer :: conv(:),singleex(:)
-      logical :: allconv
+      logical :: allconv, use_singles, use_doubles
       
       ! Sanity check
       if(DECinfo%SinglesEW1 .and. DECinfo%JacobianLhtr) then
@@ -2724,8 +2659,19 @@ contains
       ! except that we may solve for more than one eigenvalue at the same time.
       ! Also the convergence check is different and simply based on the residual.
 
-      ! How many eigenvalues k?
-      k=DECinfo%JacobianNumEival
+
+      select case (ccmodel)
+      case(MODEL_RICC2)
+         use_doubles = .false.
+         ! Only one eigenvalue at a time
+         k=1
+      case default
+         use_doubles = .true.
+         ! How many eigenvalues k?
+         k=DECinfo%JacobianNumEival
+      end select
+      use_singles = DECinfo%use_singles
+      print *, "use_singles, use_doubles",use_singles, use_doubles
 
       ! Size of zero-order orthonormal subspace M (M must be equal to or larger than k)
       M = DECinfo%JacobianInitialSubspace
@@ -2748,16 +2694,22 @@ contains
       ! larger than the maximum possible number of singles+doubles excitations.
       O = int(no,kind=8)
       V = int(nv,kind=8)
-      ! Different unique exciations (i/=j and a/=b):
-      ! Singles: t_i^a  --> O*V
-      ! Doubles: t_ii^aa --> O*V
-      !          t_ij^aa --> O*(O-1)*V / 2
-      !          t_ii^ab --> O*V*(V-1) / 2
-      !          t_ij^ab --> O*(O-1)*V*(V-1) / 2
-      !          
-      ! Division by 2 is due to symmetry: t_ij^ab = t_ji^ba
-      ! 
-      maxnumeival = O*V + O*V + O*(O-1)*V/2 + O*V*(V-1)/2 + O*(O-1)*V*(V-1)/2
+      if (use_doubles) then
+         ! Different unique exciations (i/=j and a/=b):
+         ! Singles: t_i^a  --> O*V
+         ! Doubles: t_ii^aa --> O*V
+         !          t_ij^aa --> O*(O-1)*V / 2
+         !          t_ii^ab --> O*V*(V-1) / 2
+         !          t_ij^ab --> O*(O-1)*V*(V-1) / 2
+         !          
+         ! Division by 2 is due to symmetry: t_ij^ab = t_ji^ba
+         ! 
+         maxnumeival = O*V + O*V + O*(O-1)*V/2 + O*V*(V-1)/2 + O*(O-1)*V*(V-1)/2
+      else
+         ! Different unique exciations (i/=j and a/=b):
+         ! Singles: t_i^a  --> O*V
+         maxnumeival = O*V
+      end if
 
       if( int(M,kind=8) > maxnumeival) then
          print *, 'Number of startvectors ', M
@@ -2776,17 +2728,29 @@ contains
       call mem_alloc(fvv,nv,nv)
       call dec_simple_basis_transform1(nb,no,Co,fAO,foo)
       call dec_simple_basis_transform1(nb,nv,Cv,fAO,fvv)
+      call mem_alloc(eocc,no)
+      call mem_alloc(evir,nv)
+      do i=1,no
+         eocc(i) = foo(i,i)
+      end do
+      do i=1,nv
+         evir(i) = fvv(i,i)
+      end do
+      call mem_dealloc(foo)
+      call mem_dealloc(fvv)
+
+
 
       ! Quick workaround. If the model does not use singles, we simply initialize the singles
       ! are and set the singles to zero
-      if(.not. DECinfo%use_singles) then
+      if(.not. use_singles) then
          call tensor_minit(t1,[nv,no],2)
          call tensor_zero(t1)
       end if
 
       ! T1 transformed quantities
       call get_T1_transformed_for_eigenvalue_solver(nb,no,nv,mylsitem,Co,Cv,fAO,t1,&
-           & xo,xv,yo,yv,t1fock)
+         & xo,xv,yo,yv,t1fock)
 
       ! It's a mess but we need MO coefficients also in tensor format
       call tensor_minit(Co_tensor,[nb,no],2)
@@ -2799,10 +2763,12 @@ contains
       ! -----------------------------------------
       call tensor_minit(q1,[nv,no],2)
       call tensor_minit(zeta1,[nv,no],2)
-      call tensor_minit(q2,[nv,no,nv,no],4)
-      call tensor_minit(zeta2,[nv,no,nv,no],4)
       call tensor_minit(bopt1,[nv,no],2)
-      call tensor_minit(bopt2,[nv,no,nv,no],4)
+      if (use_doubles) then
+         call tensor_minit(q2,[nv,no,nv,no],4)
+         call tensor_minit(zeta2,[nv,no,nv,no],4)
+         call tensor_minit(bopt2,[nv,no,nv,no],4)
+      end if
       call mem_alloc(res,k)
       call mem_alloc(conv,k)
       call mem_alloc(singleex,M)
@@ -2815,18 +2781,31 @@ contains
       ! Get start vectors and associated eigenvalues
       ! --------------------------------------------
       call mem_alloc(b1,DECinfo%JacobianMaxSubspace)
-      call mem_alloc(b2,DECinfo%JacobianMaxSubspace)
       call mem_alloc(Ab1,DECinfo%JacobianMaxSubspace)
-      call mem_alloc(Ab2,DECinfo%JacobianMaxSubspace)
+      if (use_doubles) then
+         call mem_alloc(b2,DECinfo%JacobianMaxSubspace)
+         call mem_alloc(Ab2,DECinfo%JacobianMaxSubspace)
+      end if
       do i=1,M
          call tensor_minit(b1(i),[nv,no],2)
-         call tensor_minit(b2(i),[nv,no,nv,no],4)
          call tensor_minit(Ab1(i),[nv,no],2)
-         call tensor_minit(Ab2(i),[nv,no,nv,no],4)
+         if (use_doubles) then
+            call tensor_minit(b2(i),[nv,no,nv,no],4)
+            call tensor_minit(Ab2(i),[nv,no,nv,no],4)
+            call tensor_zero(b2(i))
+            call tensor_zero(Ab2(i))
+         end if
       end do
       call mem_alloc(lambdaREAL,M)
-      call ccsd_eigenvalue_solver_startguess(nb,mylsitem,xo,xv,&
-           & yo,yv,M,no,nv,foo,fvv,b1(1:M),b2(1:M),lambdaREAL,singleex)
+
+
+      if (use_doubles) then
+         call ccsd_eigenvalue_solver_startguess(nb,mylsitem,xo,xv,yo,yv,M,no,nv,eocc,evir, &
+            & b1(1:M),b2(1:M),lambdaREAL,singleex,use_doubles)
+      else
+         singleex = .true.
+         call eigenvalue_startguess_singles(nb,mylsitem,M,no,nv,eocc,evir,b1(1:M),lambdaREAL)
+      end if
       eival(1:k) = lambdaREAL(1:k)
 
 
@@ -2834,11 +2813,25 @@ contains
       ! -------------------------------------------------------------------------
       do i=1,M
          if(DECinfo%JacobianLhtr) then
-            call cc_jacobian_lhtr(mylsitem,Co_tensor,Cv_tensor,xo,xv,yo,yv,t1fock,&
-                 & t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
+            select case (ccmodel)
+            case (MODEL_CCSD)
+               call cc_jacobian_lhtr(mylsitem,Co_tensor,Cv_tensor,xo,xv,yo,yv,t1fock,&
+                  & t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
+            case default
+               call lsquit("eigenvalue solver: right hand transformation not&
+                  & implemented for input cc model",DECinfo%output)
+            end select
          else
-            call wrapper_cc_jacobian_rhtr(nb,no,nv,foo,fvv,ccmodel,mylsitem, &
-               & xo,xv,yo,yv,t1,t2,b1(i),b2(i),Ab1(i),Ab2(i),lambdaREAL(i),iter=0,t1fock=t1fock)
+            select case (ccmodel)
+            case (MODEL_CCSD)
+               call cc_jacobian_rhtr(mylsitem,xo,xv,yo,yv,t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
+            case (MODEL_RICC2)
+               call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),xo%elm2,yv%elm2, &
+                  & xv%elm2,yo%elm2,eival(k),mylsitem,first=.true.,t1fock=t1fock)
+            case default
+               call lsquit("eigenvalue solver: right hand transformation not&
+                  & implemented for input cc model",DECinfo%output)
+            end select
          end if
       end do
 
@@ -2863,9 +2856,11 @@ contains
                ! get entry (j,i) of the reduced Jacobian when we calculate b(i) "dot" Ab(j) which is
                ! really equal to {b^T A}(j) b(i).
                ! (***)
-               Arbig(j,i) = tensor_ddot(b1(i),Ab1(j)) + tensor_ddot(b2(i),Ab2(j))
+               Arbig(j,i) = tensor_ddot(b1(i),Ab1(j))
+               if (use_doubles) Arbig(j,i) = Arbig(j,i) + tensor_ddot(b2(i),Ab2(j))
             else
-               Arbig(i,j) = tensor_ddot(b1(i),Ab1(j)) + tensor_ddot(b2(i),Ab2(j))
+               Arbig(i,j) = tensor_ddot(b1(i),Ab1(j))
+               if (use_doubles) Arbig(i,j) = Arbig(i,j) + tensor_ddot(b2(i),Ab2(j))
             end if
          end do
       end do
@@ -2980,34 +2975,44 @@ contains
             ! Residual contains two components: singles (q1) and doubles (q2)
             ! 
             call tensor_zero(q1)
-            call tensor_zero(q2)
             call tensor_zero(bopt1)
-            call tensor_zero(bopt2)
+            if (use_doubles) then
+               call tensor_zero(q2)
+               call tensor_zero(bopt2)
+            end if
 
             do i=1,Mold
                ! Update A bopt part
                call tensor_add(q1,alpha(i,p),Ab1(i))
-               call tensor_add(q2,alpha(i,p),Ab2(i))
+               if (use_doubles) call tensor_add(q2,alpha(i,p),Ab2(i))
 
                ! Calculate bopt
                call tensor_add(bopt1,alpha(i,p),b1(i))
-               call tensor_add(bopt2,alpha(i,p),b2(i))
+               if (use_doubles) call tensor_add(bopt2,alpha(i,p),b2(i))
             end do
 
 
             ! Residual: A bopt - eival bopt  
             fac = - lambdaREAL(p)
             call tensor_add(q1,fac,bopt1)
-            call tensor_add(q2,fac,bopt2)
+            if (use_doubles) then
+               call tensor_add(q2,fac,bopt2)
 
-            ! Singles component of optimal vector: |bopt1| / |bopt|
-            call print_norm(bopt1,nrm=tmp1,returnsquared=.true.)
-            tmp2 = SD_dotproduct(bopt1,bopt2)
-            singlescomp(p) = (sqrt(tmp1) / sqrt(tmp2) )*100.0_realk
+               ! Singles component of optimal vector: |bopt1| / |bopt|
+               call print_norm(bopt1,nrm=tmp1,returnsquared=.true.)
+               tmp2 = SD_dotproduct(bopt1,bopt2)
+               singlescomp(p) = (sqrt(tmp1) / sqrt(tmp2) )*100.0_realk
+            else
+               singlescomp(p) = 0.0E0_realk
+            end if
 
             ! Residual norm
-            res(p) = SD_dotproduct(q1,q2)
-            res(p) = sqrt(res(p))
+            if (use_doubles) then
+               res(p) = SD_dotproduct(q1,q2)
+               res(p) = sqrt(res(p))
+            else
+               call print_norm(q1,nrm=res(p),returnsquared=.false.)
+            end if
 
             ! Check for convergence
             conv(p) = (res(p)<DECinfo%JacobianThr) 
@@ -3029,11 +3034,12 @@ contains
 
             ! Preconditioning
             if(DECinfo%JacobianPrecond) then
-               call precondition_jacobian_residual(no,nv,foo,fvv,lambdaREAL(p),q1,q2,zeta1,zeta2)
+               call precondition_jacobian_residual(no,nv,eocc,evir,lambdaREAL(p), &
+                  & q1,q2,zeta1,zeta2,use_doubles)
             else
                ! Simply copy elements
                zeta1%elm2 = q1%elm2
-               zeta2%elm4 = q2%elm4
+               if (use_doubles) zeta2%elm4 = q2%elm4
             end if
 
             ! Component of precondioned residual orthogonal to current trial vectors:
@@ -3041,24 +3047,32 @@ contains
             ! b(M) = [ 1 - sum_{i=1}^{M-1} b(i) b(i)^T ] zeta
             !
             call tensor_minit(b1(M),[nv,no],2)
-            call tensor_minit(b2(M),[nv,no,nv,no],4)
             call tensor_zero(b1(M))
-            call tensor_zero(b2(M))
             ! b(M) = zeta
             call tensor_add(b1(M),1.0_realk,zeta1)
-            call tensor_add(b2(M),1.0_realk,zeta2)
+            if (use_doubles) then
+               call tensor_minit(b2(M),[nv,no,nv,no],4)
+               call tensor_zero(b2(M))
+               ! b(M) = zeta
+               call tensor_add(b2(M),1.0_realk,zeta2)
+            end if
 
             do i=1,M-1
                ! b(i)^T zeta  (just a number when b(i) and zeta are considered as vectors)
-               bTzeta = - ( tensor_ddot(b1(i),zeta1) + tensor_ddot(b2(i),zeta2) )
+               bTzeta = -tensor_ddot(b1(i),zeta1)
+               if (use_doubles) bTzeta = bTzeta - tensor_ddot(b2(i),zeta2)
                ! b(M) += - b(i) { b(i)^T zeta }
                call tensor_add(b1(M),bTzeta,b1(i))
-               call tensor_add(b2(M),bTzeta,b2(i))
+               if (use_doubles) call tensor_add(b2(M),bTzeta,b2(i))
             end do
 
             ! Normalize b(M)
-            bnorm = SD_dotproduct(b1(M),b2(M))
-            bnorm = sqrt(bnorm)
+            if (use_doubles) then
+               bnorm = SD_dotproduct(b1(M),b2(M))
+               bnorm = sqrt(bnorm)
+            else
+               call print_norm(b1(M),nrm=bnorm,returnsquared=.false.)
+            end if
             if(bnorm < 0.1_realk*DECinfo%JacobianThr) then
                ! Retreat! The norm of the new b vector is an order of magnitude smaller
                ! than the desired convergence threshold, and we choose not to include the new b vector.
@@ -3075,17 +3089,32 @@ contains
 
             sc = 1.0_realk/bnorm
             call tensor_scale(b1(M),sc)
-            call tensor_scale(b2(M),sc)
+            if (use_doubles) call tensor_scale(b2(M),sc)
 
             ! Form Ab(M)
             call tensor_minit(Ab1(M),[nv,no],2)
-            call tensor_minit(Ab2(M),[nv,no,nv,no],4)
+            if (use_doubles) call tensor_minit(Ab2(M),[nv,no,nv,no],4)
+
             if(DECinfo%JacobianLhtr) then
-               call cc_jacobian_lhtr(mylsitem,Co_tensor,Cv_tensor,xo,xv,yo,yv,t1fock,&
-                    & t1,t2,b1(M),b2(M),Ab1(M),Ab2(M))
+               select case (ccmodel)
+               case (MODEL_CCSD)
+                  call cc_jacobian_lhtr(mylsitem,Co_tensor,Cv_tensor,xo,xv,yo,yv,t1fock,&
+                     & t1,t2,b1(M),b2(M),Ab1(M),Ab2(M))
+               case default
+                  call lsquit("eigenvalue solver: right hand transformation not&
+                     & implemented for input cc model",DECinfo%output)
+               end select
             else
-               call wrapper_cc_jacobian_rhtr(nb,no,nv,foo,fvv,ccmodel,mylsitem, &
-                  & xo,xv,yo,yv,t1,t2,b1(i),b2(i),Ab1(i),Ab2(i),lambdaREAL(p),iter=iter)
+               select case (ccmodel)
+               case (MODEL_CCSD)
+                  call cc_jacobian_rhtr(mylsitem,xo,xv,yo,yv,t1,t2,b1(M),b2(M),Ab1(M),Ab2(M))
+               case (MODEL_RICC2)
+                  call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(M),t1,b1(M),xo%elm2,yv%elm2,&
+                     & xv%elm2,yo%elm2,eival(p),mylsitem,first=.false.)
+               case default
+                  call lsquit("eigenvalue solver: right hand transformation not&
+                     & implemented for input cc model",DECinfo%output)
+               end select
             end if
 
          end do ExcitationEnergyLoop
@@ -3113,11 +3142,19 @@ contains
          do i=1,M
             do j=Mold+1,M
                if(DECinfo%JacobianLhtr) then
-                  Arbig(j,i) = tensor_ddot(b1(i),Ab1(j)) + tensor_ddot(b2(i),Ab2(j))
-                  if(i/=j) Arbig(i,j) = tensor_ddot(b1(j),Ab1(i)) + tensor_ddot(b2(j),Ab2(i))
+                  Arbig(j,i) = tensor_ddot(b1(i),Ab1(j))
+                  if (use_doubles) Arbig(j,i) = Arbig(j,i) + tensor_ddot(b2(i),Ab2(j))
+                  if(i/=j) then
+                     Arbig(i,j) = tensor_ddot(b1(j),Ab1(i))
+                     if (use_doubles) Arbig(i,j) = Arbig(i,j) + tensor_ddot(b2(j),Ab2(i))
+                  end if
                else
-                  Arbig(i,j) = tensor_ddot(b1(i),Ab1(j)) + tensor_ddot(b2(i),Ab2(j))
-                  if(i/=j) Arbig(j,i) = tensor_ddot(b1(j),Ab1(i)) + tensor_ddot(b2(j),Ab2(i))
+                  Arbig(i,j) = tensor_ddot(b1(i),Ab1(j)) 
+                  if (use_doubles) Arbig(i,j) = Arbig(i,j) + tensor_ddot(b2(i),Ab2(j))
+                  if(i/=j) then
+                     Arbig(j,i) = tensor_ddot(b1(j),Ab1(i))
+                     if (use_doubles) Arbig(j,i) = Arbig(j,i) + tensor_ddot(b2(j),Ab2(i))
+                  end if
                end if
             end do
          end do
@@ -3150,17 +3187,17 @@ contains
 
       do i=1,M
          call tensor_free(b1(i))
-         call tensor_free(b2(i))
          call tensor_free(Ab1(i))
-         call tensor_free(Ab2(i))
+         if (use_doubles) then
+            call tensor_free(b2(i))
+            call tensor_free(Ab2(i))
+         end if
       end do
       call mem_dealloc(b1)
-      call mem_dealloc(b2)
       call mem_dealloc(Ab1)
-      call mem_dealloc(Ab2)
 
-      call mem_dealloc(foo)
-      call mem_dealloc(fvv)
+      call mem_dealloc(eocc)
+      call mem_dealloc(evir)
       call mem_dealloc(eival)
       call mem_dealloc(singlescomp)
       call mem_dealloc(singleex)
@@ -3168,11 +3205,8 @@ contains
       call mem_dealloc(conv)
       call mem_dealloc(Arbig)
       call tensor_free(zeta1)
-      call tensor_free(zeta2)
       call tensor_free(q1)
-      call tensor_free(q2)
       call tensor_free(bopt1)
-      call tensor_free(bopt2)
       call tensor_free(xo)
       call tensor_free(xv)
       call tensor_free(yo)
@@ -3183,6 +3217,13 @@ contains
       if(.not. DECinfo%use_singles) then
          call tensor_free(t1)
       end if
+      if (use_doubles) then
+         call mem_dealloc(b2)
+         call mem_dealloc(Ab2)
+         call tensor_free(zeta2)
+         call tensor_free(q2)
+         call tensor_free(bopt2)
+      end if
 
     end subroutine ccsd_eigenvalue_solver
 
@@ -3191,25 +3232,28 @@ contains
     !> Precondition singles and doubles block for Jacobian trial vectors.
     !> This corresponds to step D of J. Comp. Phys. 17, 87 (1975) where we simply use
     !> Fock matrix differences to represent Jacobian diagonal.
-    subroutine precondition_jacobian_residual(nocc,nvirt,foo,fvv,lambda,q1,q2,zeta1,zeta2)
+    subroutine precondition_jacobian_residual(nocc,nvirt,eocc,evir,lambda,q1,q2, &
+          & zeta1,zeta2,use_doubles)
       implicit none
       !> Number of occupied/virtual orbitals in molecule
       integer,intent(in) :: nocc,nvirt
       !> Occ-occ and virt-virt Fock matrix blocks in MO basis
-      real(realk),intent(in) ::  foo(nocc,nocc),fvv(nvirt,nvirt)
+      real(realk),intent(in) ::  eocc(nocc),evir(nvirt)
       !> Eigenvalue lambda
       real(realk),intent(in) :: lambda
       !> Residual before preconditioning (singles "1" and doubles "2" components)
       type(tensor),intent(in) :: q1,q2
       !> Preconditioned residual (singles "1" and doubles "2" components)
       type(tensor),intent(inout) :: zeta1,zeta2
+      !> ccmodel use doubles
+      logical, intent(in) :: use_doubles
       integer :: i,j,a,b
       real(realk) :: Aelm
 
       ! Singles preconditioning
       do i=1,nocc
          do a=1,nvirt
-            Aelm = fvv(a,a) - foo(i,i)
+            Aelm = evir(a) - eocc(i)
             if(abs(Aelm-lambda)<1.0e-10) then  
                print *, 'a,i,A,lambda',a,i,Aelm,lambda
                call lsquit('singles: unstable Jacobian residual',-1) 
@@ -3218,70 +3262,54 @@ contains
          end do
       end do
 
-      ! Doubles preconditioning
-      do j=1,nocc
-         do b=1,nvirt
-            do i=1,nocc
-               do a=1,nvirt
-                  Aelm = fvv(a,a) + fvv(b,b) - foo(i,i) - foo(j,j)
-                  if(abs(Aelm-lambda)<1.0e-10) then 
-                     print *, 'a,i,b,j,A,lambda',a,i,b,j,Aelm,lambda
-                     call lsquit('doubles: unstable Jacobian residual',-1) 
-                  end if
-                  zeta2%elm4(a,i,b,j) = ( 1.0_realk/(lambda-Aelm) ) * q2%elm4(a,i,b,j)
+      if (use_doubles) then
+         ! Doubles preconditioning
+         do j=1,nocc
+            do b=1,nvirt
+               do i=1,nocc
+                  do a=1,nvirt
+                     Aelm = evir(a) + evir(b) - eocc(i) - eocc(j)
+                     if(abs(Aelm-lambda)<1.0e-10) then 
+                        print *, 'a,i,b,j,A,lambda',a,i,b,j,Aelm,lambda
+                        call lsquit('doubles: unstable Jacobian residual',-1) 
+                     end if
+                     zeta2%elm4(a,i,b,j) = ( 1.0_realk/(lambda-Aelm) ) * q2%elm4(a,i,b,j)
+                  end do
                end do
             end do
          end do
-      end do
+      end if
 
     end subroutine precondition_jacobian_residual
 
 
-    !> \brief Calculate start vector and associated eigenvalues for CCSD eigenvalue solver.
-    !> We simply take the lowest M orbital energies differences in singles and doubles spaces. Correction - also add dominating two-electron integrals.
-    !> \author Kasper Kristensen
-    !> \date June 2015
-    subroutine ccsd_eigenvalue_solver_startguess(nbasis,mylsitem,xo_tensor,xv_tensor,yo_tensor,yv_tensor,&
-         & M,nocc,nvirt,foo,fvv,b1,b2,eival,singleex)
+    !> \brief Calculate start vector and associated eigenvalues for davidson solver.
+    !> \author Pablo Baudin (From KK routine for singles and doubles)
+    !> \date   Nov. 2015
+    !
+    !> We simply take the lowest M orbital energies differences in singles space. 
+    subroutine eigenvalue_startguess_singles(nb,mylsitem,M,no,nv,eocc,evir,b1,eival)
+
       implicit none
-      integer,intent(in) :: nbasis
+
+      integer,intent(in) :: nb
       type(lsitem) :: mylsitem
-      type(tensor) :: xo_tensor,xv_tensor,yo_tensor,yv_tensor
       !> Number of start vectors requested
       integer,intent(in) :: M
       !> Number of occupied/virtual orbitals in molecule
-      integer,intent(in) :: nocc,nvirt
+      integer,intent(in) :: no,nv
       !> Occ-occ and virt-virt Fock matrix blocks in MO basis
-      real(realk),intent(in) ::  foo(nocc,nocc),fvv(nvirt,nvirt)
-      !> Singles and Doubles components of start vectors
-      type(tensor),intent(inout) :: b1(M), b2(M)
+      real(realk),intent(in) ::  eocc(no),evir(nv)
+      !> Singles components of start vectors
+      type(tensor),intent(inout) :: b1(M)
       !> Eigenvalues (orbital energy differences) for start vectors
       real(realk),intent(inout) :: eival(M)
-      !> Is the initial eigenvalue a single excitation (true) or double excitation (false)
-      logical,intent(inout) :: singleex(M)
-      integer :: i,j,a,b,maxidx(1),MS,MD,idxS,idxD
-      real(realk) :: ex,maxeival,eivalS(M),eivalD(M),mineivalD,mineivalS
-      integer,dimension(M) :: s1,s2,d1,d2,d3,d4,sd
-      logical,dimension(M) :: inclS, inclD
-      type(array4) :: gao,gvoov,gvvoo
-      type(array2) :: xo,xv,yo,yv
 
-      singleex=.true.
-
-      xo = array2_init([nbasis,nocc],xo_tensor%elm2)
-      xv = array2_init([nbasis,nvirt],xv_tensor%elm2)
-      yo = array2_init([nbasis,nocc],yo_tensor%elm2)
-      yv = array2_init([nbasis,nvirt],yv_tensor%elm2)
-
-
-
-      ! Calculate full AO integrals
-      call get_full_eri(mylsitem,nbasis,gao)
-      gvoov = get_gmo_simple(gao,xv,yo,xo,yv)
-      gvvoo = get_gmo_simple(gao,xv,yv,xo,yo)
-      call array4_free(gao)
-
-
+      !> local variables
+      integer :: i,j,a,b,maxidx(1),MS,idxS
+      real(realk) :: ex,maxeival,eivalS(M),mineivalS
+      integer,dimension(M) :: s1,s2
+      logical,dimension(M) :: inclS
 
       ! M lowest singles excitation energies
       ! ************************************
@@ -3289,11 +3317,11 @@ contains
       maxeival = huge(1.0)
       maxidx=1
       s1=0; s2=0
-      do i=1,nocc
-         do a=1,nvirt
+      do i=1,no
+         do a=1,nv
 
             ! Zero-order excitation energy (orbital difference)
-            ex = fvv(a,a) - foo(i,i) ! + 2.0_realk*gvoov%val(a,i,i,a) - gvvoo%val(a,a,i,i)
+            ex = evir(a) - eocc(i) ! + 2.0_realk*gvoov%val(a,i,i,a) - gvvoo%val(a,a,i,i)
 
             ! Is excitation energy lower than current maximum eigenvalue?
             if(ex < maxeival) then
@@ -3311,52 +3339,14 @@ contains
          end do
       end do
 
-      ! M lowest doubles excitation energies: Same strategy as for singles
-      ! ******************************************************************
-      eivalD = huge(1.0)
-      maxeival = huge(1.0)
-      maxidx=1
-      d1=0; d2=0; d3=0; d4=0
-      iloop: do i=1,nocc
-         jloop: do j=1,nocc
-            aloop: do a=1,nvirt
-               bloop: do b=a,nvirt
-
-                  ! avoid taking (a,i,a,j) combination twice
-                  if(a==b .and. i>j) cycle bloop  
-
-
-                  ex = fvv(a,a) + fvv(b,b) - foo(i,i) - foo(j,j) ! &
-                      ! & + 2.0_realk*gvoov%val(a,i,i,a) - gvvoo%val(a,a,i,i) &
-                      ! & + 2.0_realk*gvoov%val(b,j,j,a) - gvvoo%val(b,b,j,j) 
-
-                  if(ex < maxeival) then
-                     eivalD( maxidx(1) ) = ex
-                     d1( maxidx(1) ) = a
-                     d2( maxidx(1) ) = i
-                     d3( maxidx(1) ) = b
-                     d4( maxidx(1) ) = j
-
-                     maxeival = maxval(eivalD)
-                     maxidx = maxloc(eivalD)
-                  end if
-
-               end do bloop
-            end do aloop
-         end do jloop
-      end do iloop
-
 
       ! M lowest excitation energies - singles OR doubles
       ! *************************************************
       inclS = .false.
-      inclD = .false.
 
       do i=1,M  
          ! Find i'th lowest eigenvalue, regardless of whether it's singles or doubles
          mineivalS = huge(1.0)
-         mineivalD = huge(1.0)
-
 
          do j=1,M
 
@@ -3368,64 +3358,219 @@ contains
                end if
             end if
 
-            ! Find minimum doubles eigenvalue and corresponding index not already included
-            if(.not. inclD(j)) then
-               if(eivalD(j) < mineivalD) then
-                  idxD = j
-                  mineivalD = eivalD(j)
-               end if
-            end if
-
          end do
 
          ! Initialize singles and doubles start vectors
          call tensor_zero(b1(i))
-         call tensor_zero(b2(i))
 
          ! Set i'th eigenvalue
          ! -------------------
-         if(mineivalS < mineivalD) then ! the singles eigenvalue is the lowest
+         ! this eigenvalue is now included and cannot be considered again
+         inclS(idxS) = .true.  
+         eival(i) = mineivalS
 
-            ! this eigenvalue is now included and cannot be considered again
-            inclS(idxS) = .true.  
-            eival(i) = mineivalS
-            singleex(i) = .true.
-
-            ! Singles vector - 1 in position of eigenvalue, zero elsewhere
-            ! Doubles vector - zero 
-            b1(i)%elm2(s1(idxS),s2(idxS)) = 1.0_realk
-
-         else ! the doubles eigenvalue is the lowest
-
-            ! this eigenvalue is now included and cannot be considered again
-            inclD(idxD) = .true.
-            eival(i) = mineivalD
-            singleex(i) = .false.
-
-            ! Singles vector - zero
-            ! Doubles vector - 1 in position of eigenvalue, zero elsewhere
-            ! However, since doubles vector must have symmetry:
-            ! X_bjai = X_aibj
-            ! we need to set X_bjai = X_aibj = 1/sqrt(2)
-            ! unless a=b and i=j
-            if(d1(idxD)==d3(idxD) .and. d2(idxD)==d4(idxD)) then
-               b2(i)%elm4(d1(idxD),d2(idxD),d3(idxD),d4(idxD)) = 1.0_realk
-            else
-               b2(i)%elm4(d1(idxD),d2(idxD),d3(idxD),d4(idxD)) = 1.0_realk/sqrt(2.0_realk)
-               b2(i)%elm4(d3(idxD),d4(idxD),d1(idxD),d2(idxD)) = 1.0_realk/sqrt(2.0_realk)
-            end if
-
-         end if
-         
+         ! Singles vector - 1 in position of eigenvalue, zero elsewhere
+         ! Doubles vector - zero 
+         b1(i)%elm2(s1(idxS),s2(idxS)) = 1.0_realk
 
       end do
+
+    end subroutine eigenvalue_startguess_singles
+
+
+    !> \brief Calculate start vector and associated eigenvalues for CCSD eigenvalue solver.
+    !> We simply take the lowest M orbital energies differences in singles and doubles spaces. Correction - also add dominating two-electron integrals.
+    !> \author Kasper Kristensen
+    !> \date June 2015
+    subroutine ccsd_eigenvalue_solver_startguess(nb,mylsitem,xo_tensor,xv_tensor, &
+          & yo_tensor,yv_tensor,M,no,nv,eocc,evir,b1,b2,eival,singleex,use_doubles)
+      implicit none
+      integer,intent(in) :: nb
+      type(lsitem) :: mylsitem
+      type(tensor) :: xo_tensor,xv_tensor,yo_tensor,yv_tensor
+      !> Number of start vectors requested
+      integer,intent(in) :: M
+      !> Number of occupied/virtual orbitals in molecule
+      integer,intent(in) :: no,nv
+      !> Occ-occ and virt-virt Fock matrix blocks in MO basis
+      real(realk),intent(in) ::  eocc(no),evir(nv)
+      !> Singles and Doubles components of start vectors
+      type(tensor),intent(inout) :: b1(M), b2(M)
+      !> Eigenvalues (orbital energy differences) for start vectors
+      real(realk),intent(inout) :: eival(M)
+      !> Is the initial eigenvalue a single excitation (true) or double excitation (false)
+      logical,intent(inout) :: singleex(M)
+      !> CC model use doubles
+      logical, intent(in) :: use_doubles
+      integer :: i,j,a,b,maxidx(1),MS,MD,idxS,idxD
+      real(realk) :: ex,maxeival,eivalS(M),eivalD(M),mineivalD,mineivalS
+      integer,dimension(M) :: s1,s2,d1,d2,d3,d4,sd
+      logical,dimension(M) :: inclS, inclD
+      type(array4) :: gao,gvoov,gvvoo
+      type(array2) :: xo,xv,yo,yv
+
+      singleex=.true.
+
+      xo = array2_init([nb,no],xo_tensor%elm2)
+      xv = array2_init([nb,nv],xv_tensor%elm2)
+      yo = array2_init([nb,no],yo_tensor%elm2)
+      yv = array2_init([nb,nv],yv_tensor%elm2)
+
+
+
+      ! Calculate full AO integrals
+      !call get_full_eri(mylsitem,nb,gao)
+      !gvoov = get_gmo_simple(gao,xv,yo,xo,yv)
+      !gvvoo = get_gmo_simple(gao,xv,yv,xo,yo)
+      !call array4_free(gao)
+
+
+
+      ! M lowest singles excitation energies
+      ! ************************************
+      eivalS = huge(1.0)
+      maxeival = huge(1.0)
+      maxidx=1
+      s1=0; s2=0
+      do i=1,no
+         do a=1,nv
+
+            ! Zero-order excitation energy (orbital difference)
+            ex = evir(a) - eocc(i) ! + 2.0_realk*gvoov%val(a,i,i,a) - gvvoo%val(a,a,i,i)
+
+            ! Is excitation energy lower than current maximum eigenvalue?
+            if(ex < maxeival) then
+               ! Replace largest excitation energy by excitation energy under consideration
+               ! and also save indices
+               eivalS( maxidx(1) ) = ex  
+               s1( maxidx(1) ) = a
+               s2( maxidx(1) ) = i
+
+               ! New maximum eigenvalue and position of it
+               maxeival = maxval(eivalS)
+               maxidx = maxloc(eivalS)
+            end if
+
+         end do
+      end do
+
+      doubles: if (use_doubles) then
+         ! M lowest doubles excitation energies: Same strategy as for singles
+         ! ******************************************************************
+         eivalD = huge(1.0)
+         maxeival = huge(1.0)
+         maxidx=1
+         d1=0; d2=0; d3=0; d4=0
+         iloop: do i=1,no
+            jloop: do j=1,no
+               aloop: do a=1,nv
+                  bloop: do b=a,nv
+
+                     ! avoid taking (a,i,a,j) combination twice
+                     if(a==b .and. i>j) cycle bloop  
+
+
+                     ex = evir(a) + evir(b) - eocc(i) - eocc(j) ! &
+                     ! & + 2.0_realk*gvoov%val(a,i,i,a) - gvvoo%val(a,a,i,i) &
+                     ! & + 2.0_realk*gvoov%val(b,j,j,a) - gvvoo%val(b,b,j,j) 
+
+                     if(ex < maxeival) then
+                        eivalD( maxidx(1) ) = ex
+                        d1( maxidx(1) ) = a
+                        d2( maxidx(1) ) = i
+                        d3( maxidx(1) ) = b
+                        d4( maxidx(1) ) = j
+
+                        maxeival = maxval(eivalD)
+                        maxidx = maxloc(eivalD)
+                     end if
+
+                  end do bloop
+               end do aloop
+            end do jloop
+         end do iloop
+
+
+         ! M lowest excitation energies - singles OR doubles
+         ! *************************************************
+         inclS = .false.
+         inclD = .false.
+
+         do i=1,M  
+            ! Find i'th lowest eigenvalue, regardless of whether it's singles or doubles
+            mineivalS = huge(1.0)
+            mineivalD = huge(1.0)
+
+
+            do j=1,M
+
+               ! Find minimum singles eigenvalue and corresponding index not already included
+               if(.not. inclS(j)) then
+                  if(eivalS(j) < mineivalS) then
+                     idxS = j   
+                     mineivalS = eivalS(j)
+                  end if
+               end if
+
+               ! Find minimum doubles eigenvalue and corresponding index not already included
+               if(.not. inclD(j)) then
+                  if(eivalD(j) < mineivalD) then
+                     idxD = j
+                     mineivalD = eivalD(j)
+                  end if
+               end if
+
+            end do
+
+            ! Initialize singles and doubles start vectors
+            call tensor_zero(b1(i))
+            call tensor_zero(b2(i))
+
+            ! Set i'th eigenvalue
+            ! -------------------
+            if(mineivalS < mineivalD) then ! the singles eigenvalue is the lowest
+
+               ! this eigenvalue is now included and cannot be considered again
+               inclS(idxS) = .true.  
+               eival(i) = mineivalS
+               singleex(i) = .true.
+
+               ! Singles vector - 1 in position of eigenvalue, zero elsewhere
+               ! Doubles vector - zero 
+               b1(i)%elm2(s1(idxS),s2(idxS)) = 1.0_realk
+
+            else ! the doubles eigenvalue is the lowest
+
+               ! this eigenvalue is now included and cannot be considered again
+               inclD(idxD) = .true.
+               eival(i) = mineivalD
+               singleex(i) = .false.
+
+               ! Singles vector - zero
+               ! Doubles vector - 1 in position of eigenvalue, zero elsewhere
+               ! However, since doubles vector must have symmetry:
+               ! X_bjai = X_aibj
+               ! we need to set X_bjai = X_aibj = 1/sqrt(2)
+               ! unless a=b and i=j
+               if(d1(idxD)==d3(idxD) .and. d2(idxD)==d4(idxD)) then
+                  b2(i)%elm4(d1(idxD),d2(idxD),d3(idxD),d4(idxD)) = 1.0_realk
+               else
+                  b2(i)%elm4(d1(idxD),d2(idxD),d3(idxD),d4(idxD)) = 1.0_realk/sqrt(2.0_realk)
+                  b2(i)%elm4(d3(idxD),d4(idxD),d1(idxD),d2(idxD)) = 1.0_realk/sqrt(2.0_realk)
+               end if
+
+            end if
+
+
+         end do
+      end if doubles
 
       call array2_free(xo)
       call array2_free(xv)
       call array2_free(yo)
       call array2_free(yv)
-      call array4_free(gvoov)
-      call array4_free(gvvoo)
+      !call array4_free(gvoov)
+      !call array4_free(gvvoo)
 
     end subroutine ccsd_eigenvalue_solver_startguess
 
