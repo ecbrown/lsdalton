@@ -1363,6 +1363,8 @@ SUBROUTINE lstensor_alloc_memdist(TENSOR,AO1,AO2,AO3,AO4,useAO1,useAO2,useAO3,us
            DO Ibat = 1,nbat(iAO)
             batAOTG = batAOTG+1
             nAngG = AOT(iAO)%p%BATCH(batAOTG)%nAngmom 
+            offset = (IAO-1)*maxBat
+            lsao%nAngmom(Ibat+offset) = AOT(iAO)%p%BATCH(batAOTG)%nAngmom
             offset = (Ibat-1)*maxAng+(IAO-1)*maxAng*maxBat
             DO Iangmom = 1,nAngG
              lsao%nOrb(Iangmom+offset)=&

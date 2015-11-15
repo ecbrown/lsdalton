@@ -542,7 +542,7 @@ ELSE
          call lsutil_scalapack_init_slave(ndim2(5))
       ENDIF
       call lsutil_lstensor_to_scalapack(result_tensor_full,setting%node,setting%comm,&
-           & setting%output%MemdistInt(3),setting%output%MemdistInt(4))
+           & setting%output%MemdistInt(3),setting%output%MemdistInt(4),PermuteResultTensor)
    ELSE
       setting%output%resultTensor => result_tensor_full
       CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,&

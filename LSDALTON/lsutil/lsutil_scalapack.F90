@@ -125,16 +125,21 @@ call lsquit('LSUTIL_SCALAPACK_RETRIEVE2 require ScaLapack',-1)
 #endif
 end subroutine LSUTIL_SCALAPACK_RETRIEVE2
 
-subroutine lsutil_lstensor_to_scalapack(tensor,mynum,comm,II,JJ)
+subroutine lsutil_lstensor_to_scalapack(tensor,mynum,comm,II,JJ,PermuteResultTensor)
 implicit none
 type(lstensor) :: tensor
 INTEGER(kind=ls_mpik),intent(in)   :: comm,mynum
 integer :: II,JJ
+logical :: PermuteResultTensor
 !
 integer :: TMP(tensor%nLSAO),I,n1,n2,maxBat,maxAng,s1,s2,mynum2,job,S1A,S2A,J
 TYPE(LSAOTENSOR),pointer    :: lsao
 REAL(REALK),pointer     :: elms(:)
+REAL(REALK),pointer     :: elms2(:,:,:)
 integer :: DIM,nelms,IATOM1,IATOM2
+integer :: nbat1,nbat2,Jbat,Ibat,offset2,offset1,JORB
+integer :: Iangmom,Jangmom,nOrbA,nOrbB,sA,sB,IMAT,IELM,IORB
+integer :: II2,JJ2
 #ifdef VAR_MPI
 #ifdef VAR_SCALAPACK  
 call lsmpi_barrier(scalapack_comm)
@@ -168,83 +173,121 @@ DO I=1,tensor%nLSAO
    IF(TMP(I).EQ.infpar%mynum)THEN
 !      print*,'XXX I mynum=',mynum,' OWNER'
 
-      n1 = tensor%LSAO(I)%nLocal(II)
-      n2 = tensor%LSAO(I)%nLocal(JJ)
       maxBat = tensor%LSAO(I)%maxBat
       maxAng = tensor%LSAO(I)%maxAng 
-      s1A = tensor%LSAO(I)%startLocalOrb(1+(II-1)*maxAng*maxBat)
-      s2A = tensor%LSAO(I)%startLocalOrb(1+(JJ-1)*maxAng*maxBat)
       s1 = tensor%LSAO(I)%startGlobalOrb(1+(II-1)*maxAng*maxBat)
       s2 = tensor%LSAO(I)%startGlobalOrb(1+(JJ-1)*maxAng*maxBat)
-      IATOM1 = tensor%LSAO(I)%ATOM(II)
-      IATOM2 = tensor%LSAO(I)%ATOM(JJ)
+      IF(PermuteResultTensor)THEN
+         IF(s1.GT.s2)THEN !Lower triangular part 
+            !We switch 
+            II2 = JJ
+            JJ2 = II
+            s1 = tensor%LSAO(I)%startGlobalOrb(1+(II2-1)*maxAng*maxBat)
+            s2 = tensor%LSAO(I)%startGlobalOrb(1+(JJ2-1)*maxAng*maxBat)
+         ELSE !upper triangular part
+            II2 = II
+            JJ2 = JJ
+         ENDIF
+      ELSE !upper triangular part
+         II2 = II
+         JJ2 = JJ
+      ENDIF
+      n1 = tensor%LSAO(I)%nLocal(II2)
+      n2 = tensor%LSAO(I)%nLocal(JJ2)
+
+
+      IATOM1 = tensor%LSAO(I)%ATOM(II2)
+      IATOM2 = tensor%LSAO(I)%ATOM(JJ2)
 !      print*,'XXX II,JJ',II,JJ,'IATOM1,IATOM2',IATOM1,IATOM2
-
 !      print*,'XXX n1,n2,s1,s2',n1,n2,s1,s2
-
       !This is my block
 !      print*,'XXX GLOBAL DIMS:',size(tensor%LSAO(I)%elms),tensor%LSAO(I)%nelms
 !      print*,'XXX GLOBAL s1,s2',s1,s2
 !      print*,'XXX OWNER',TMP(I),'   ',n1,n2
 !      call ls_output(tensor%LSAO(I)%elms,1,n1,1,n2,n1,n2,1,6)
 !      print*,'XXX OWNER  elms:',tensor%LSAO(I)%elms
-
 !      Then Loop over collums 
       lsao => TENSOR%LSAO(I) 
       elms => lsao%elms
       DIM = size(lsao%elms)
       nelms = lsao%nelms
 !      print*,'XXX nelms',nelms,'DIM',DIM
-      IF(maxAng.EQ.1)THEN 
-         IF(infpar%mynum.EQ.infpar%master)THEN
-            IF(nTmpScalapackMat.GT.1)THEN
-               DO J=1,nTmpScalapackMat
-                  call mat_scalapack_add_block_owner(TmpScalapackMat(J),&
-                       & tensor%LSAO(I)%elms(1+(J-1)*nelms:J*nelms),n1,n2,s1,s2)
-               ENDDO
-            ELSE
-               call mat_scalapack_add_block_owner(TmpScalapackMat(1),tensor%LSAO(I)%elms,&
-                    & n1,n2,s1,s2)
-            ENDIF
-         ELSE
-            IF(nTmpScalapackMat.GT.1)THEN
-               DO J=1,nTmpScalapackMat
-                  call mat_scalapack_add_block_owner(TmpScalapackMatDummy,&
-                       & tensor%LSAO(I)%elms(1+(J-1)*nelms:J*nelms),n1,n2,s1,s2)
-               ENDDO
-            ELSE
-               call mat_scalapack_add_block_owner(TmpScalapackMatDummy,tensor%LSAO(I)%elms,&
-                    & n1,n2,s1,s2)
+      IF(maxAng.NE.1)THEN
+         !In the case of family type basis set we need to reorder the TENSOR%LSAO(I)%elms 
+         !to correspond to the family basisset orientation. 
+         call mem_alloc(elms2,n1,n2,nTmpScalapackMat)
+         IF(PermuteResultTensor)THEN
+            IF(s1.EQ.s2)THEN 
+               !the Matrix have had its lower tridiagonal part set to zero
+               !when we reorder this could/will affect in a Matrix which nolonger have that 
+               !property. This is only a problem on the diagonal so in this case we set
+               !the lower diagnal part to the upper diagonal part and 
+               !after the reordering we could set it to zero again but no need. 
+               call FULL_SYMelms_FROM_TRIANGULARelms3(elms,n1,n2,nTmpScalapackMat)
             ENDIF
          ENDIF
+         nbat1 = TENSOR%nAOBATCH(IATOM1,II2)
+         nbat2 = TENSOR%nAOBATCH(IATOM2,JJ2)
+         IELM = 0
+         DO IMAT = 1,nTmpScalapackMat
+          DO Jbat = 1,nbat2
+           offset2 = (Jbat-1)*maxAng+(JJ2-1)*maxBat*maxAng
+           DO Jangmom = 1,lsao%nAngmom(Jbat+(JJ2-1)*maxBat)
+            nOrbB = lsao%nOrb(Jangmom+offset2)
+            sB = lsao%startGlobalOrb(Jangmom+offset2)&
+                 & - lsao%startGlobalOrb(1+(JJ2-1)*maxBat*maxAng)
+
+            DO JORB = 1,nOrbB
+             DO Ibat = 1,nbat1
+              offset1 = (Ibat-1)*maxAng+(II2-1)*maxBat*maxAng
+              DO Iangmom = 1,lsao%nAngmom(Ibat+(II2-1)*maxBat)
+               nOrbA = lsao%nOrb(Iangmom+offset1)
+               sA = lsao%startGlobalOrb(Iangmom+offset1)&
+                    & - lsao%startGlobalOrb(1+(II2-1)*maxBat*maxAng)
+               DO IORB = 1,nOrbA
+                  IELM = IELM+1
+                  elms2(sA+IORB,sB+JORB,IMAT) = elms(IELM)
+ 
+               ENDDO
+              ENDDO
+             ENDDO
+            ENDDO
+           ENDDO
+          ENDDO
+         ENDDO
+         IELM = 0
+         DO IMAT = 1,nTmpScalapackMat
+            DO JORB = 1,n2
+               DO IORB = 1,n1
+                  IELM = IELM + 1
+                  elms(IELM) = elms2(IORB,JORB,IMAT)
+               ENDDO
+            ENDDO
+         ENDDO
+         call mem_dealloc(elms2)
+      ENDIF
+      IF(infpar%mynum.EQ.infpar%master)THEN
+         IF(nTmpScalapackMat.GT.1)THEN
+            DO J=1,nTmpScalapackMat
+               call mat_scalapack_add_block_owner(TmpScalapackMat(J),&
+                    & tensor%LSAO(I)%elms(1+(J-1)*nelms:J*nelms),n1,n2,s1,s2)
+            ENDDO
+         ELSE
+            call mat_scalapack_add_block_owner(TmpScalapackMat(1),tensor%LSAO(I)%elms,&
+                 & n1,n2,s1,s2)
+         ENDIF
       ELSE
-         !May need to reorder block 
-!         nbat1 = TENSOR%nAOBATCH(IATOM,1)
-!         nbat2 = TENSOR%nAOBATCH(JATOM,2)
-!         DO IMAT = 1,nmat
-!          DO Jbat = 1,nbat2
-!           offset2 = (Jbat-1)*maxAng+maxBat*maxAng
-!           DO Jangmom = 1,lsao%nAngmom(Jbat+maxBat)
-!            nOrbB = lsao%nOrb(Jangmom+offset2)
-!            sB = lsao%startGlobalOrb(Jangmom+offset2)
-!            DO JORB = 0,nOrbB-1
-!             MATINDEX(2)=sB+JORB
-!             DO Ibat = 1,nbat1
-!              offset1 = (Ibat-1)*maxAng
-!              DO Iangmom = 1,lsao%nAngmom(Ibat)
-!               nOrbA = lsao%nOrb(Iangmom+offset1)
-!               sA = lsao%startGlobalOrb(Iangmom+offset1)
-!               call mat_scalapack_add_block_owner(TmpScalapackMat,tensor%LSAO(I)%elms,&
-!                    & n1,n2,s1,s2)!
-!
-!                    call FuncLstSub(nOrbA,sA,sB+JORB,IMAT,IELM,elms,dim,&
-!                         & DIMI,DIMJ,nROW,MATINDEX,nelms,LSTAUX)
-         call lsquit('family ',-1)
+         IF(nTmpScalapackMat.GT.1)THEN
+            DO J=1,nTmpScalapackMat
+               call mat_scalapack_add_block_owner(TmpScalapackMatDummy,&
+                    & tensor%LSAO(I)%elms(1+(J-1)*nelms:J*nelms),n1,n2,s1,s2)
+            ENDDO
+         ELSE
+            call mat_scalapack_add_block_owner(TmpScalapackMatDummy,tensor%LSAO(I)%elms,&
+                 & n1,n2,s1,s2)
+         ENDIF
       ENDIF
    ELSE
-!      print*,'XXX I mynum=',mynum,'NOT OWNER'
-
-      !      print*,'XXX mat_scalapack_add_block_notowner   OWNER',TMP(I)
       IF(infpar%mynum.EQ.infpar%master)THEN
          IF(nTmpScalapackMat.GT.1)THEN
             DO J=1,nTmpScalapackMat
@@ -263,8 +306,6 @@ DO I=1,tensor%nLSAO
          ENDIF
       ENDIF
    ENDIF
-!   call lsmpi_barrier(scalapack_comm)
-!   print*,'XXX I=',I,' og nLSAO',tensor%nLSAO
 ENDDO
 #else
 call lsquit('lsutil_lstensor_to_scalapack require ScaLapack',-1)
@@ -276,6 +317,21 @@ call lsquit('lsutil_lstensor_to_scalapack require ScaLapack',-1)
 !call lsquit('lsutil_lstensor_to_scalapack TEST DONE',-1)
 
 end subroutine lsutil_lstensor_to_scalapack
+
+subroutine FULL_SYMelms_FROM_TRIANGULARelms3(elms,dimenA,dimenB,nmat)
+  implicit none
+  integer :: dimenA,dimenB,nmat
+  real(realk),intent(inout) :: elms(dimenA,dimenB,nmat)
+  !
+  integer :: A,B,IMAT
+  Do IMAT = 1,NMAT
+     DO B=1,dimenB
+        DO A=1,B-1
+           elms(B,A,IMAT) = elms(A,B,IMAT)
+        ENDDO
+     ENDDO
+  ENDDO
+END subroutine FULL_SYMELMS_FROM_TRIANGULARELMS3
 
 subroutine lsutil_scalapack_print_master()
 implicit none
