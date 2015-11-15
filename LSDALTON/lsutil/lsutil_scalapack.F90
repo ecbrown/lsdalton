@@ -93,6 +93,7 @@ IF(TmpScalapackMatAllocated)THEN
    ENDIF
    call mat_assign(A,TmpScalapackMat(1))
    call mat_free(TmpScalapackMat(1))
+   call mem_dealloc(TmpScalapackMat)
    TmpScalapackMatAllocated = .FALSE.
 ELSE
    call lsquit('LSUTIL_SCALAPACK_RETRIEVE1 error ',-1)
@@ -115,6 +116,7 @@ IF(TmpScalapackMatAllocated)THEN
       call mat_assign(A(I),TmpScalapackMat(I))
       call mat_free(TmpScalapackMat(I))
    ENDDO
+   call mem_dealloc(TmpScalapackMat)
    TmpScalapackMatAllocated = .FALSE.
 ELSE
    call lsquit('LSUTIL_SCALAPACK_RETRIEVE2 error ',-1)
