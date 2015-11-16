@@ -15,6 +15,7 @@ MODULE lsutil_ScalapackMod
       & lsutil_Scalapack_init_slave,&
       & lsutil_scalapack_retrieve,&
       & lsutil_lstensor_to_scalapack,&
+      & lsutil_lstensor_to_scalapackACC,&
       & lsutil_Scalapack_print_master,&
       & lsutil_Scalapack_print_slave,&
       & lsutil_symMat_from_triangularMat
@@ -319,6 +320,117 @@ call lsquit('lsutil_lstensor_to_scalapack require ScaLapack',-1)
 !call lsquit('lsutil_lstensor_to_scalapack TEST DONE',-1)
 
 end subroutine lsutil_lstensor_to_scalapack
+
+!All nodes may have contribution to the same block Therefore this version
+!builds a block containing several atoms (ndimA,ndimB < BLOCK_SIZE**2)
+!Performs a reduction on the block followed by a add_block
+subroutine lsutil_lstensor_to_scalapackACC(tensor,mynum,comm,II,JJ,PermuteResultTensor)
+implicit none
+type(lstensor) :: tensor
+INTEGER(kind=ls_mpik),intent(in)   :: comm,mynum
+integer :: II,JJ
+logical :: PermuteResultTensor
+!
+integer :: TMP(tensor%nLSAO),I,n1,n2,maxBat,maxAng,s1,s2,mynum2,job,S1A,S2A,J
+TYPE(LSAOTENSOR),pointer    :: lsao
+REAL(REALK),pointer     :: elms(:)
+REAL(REALK),pointer     :: elms2(:,:,:),TmpBlock(:,:,:)
+integer :: DIM,nelms,IATOM1,IATOM2
+integer :: nbat1,nbat2,Jbat,Ibat,offset2,offset1,JORB
+integer :: Iangmom,Jangmom,nOrbA,nOrbB,sA,sB,IMAT,IELM,IORB
+integer :: II2,JJ2,IIn(4),nbastII,JATOM,ndimJ,IATOM
+#ifdef VAR_MPI
+#ifdef VAR_SCALAPACK  
+call lsmpi_barrier(scalapack_comm)
+
+IIn(1)=1
+IIn(2)=1
+IIn(3)=1
+IIn(4)=1
+
+nbastII = TENSOR%nBast(II) 
+DO JATOM = 1,TENSOR%nAtom(JJ)
+   IIn(JJ)=JATOM
+   ndimJ = 0
+   FindndimJLoop: DO IATOM=1,TENSOR%nAtom(II) 
+      IIn(II)=IATOM
+      I = TENSOR%INDEX(IIn(1),IIn(2),IIn(3),IIn(4))
+      IF(I.NE.0)THEN
+         ndimJ = TENSOR%LSAO(I)%nLocal(JJ)
+         maxBat = tensor%LSAO(I)%maxBat
+         maxAng = tensor%LSAO(I)%maxAng 
+         s2 = tensor%LSAO(I)%startGlobalOrb(1+(JJ-1)*maxAng*maxBat)
+         EXIT FindndimJLoop
+      ENDIF
+   ENDDO FindndimJLoop
+   IF(ndimJ.EQ.0)THEN
+      call lsquit('ndimJ =0 in lsutil_lstensor_to_scalapackACC',-1)
+   ENDIF
+   !Build Block(nbastII,ndimJ)
+   call mem_alloc(TmpBlock,nbastII,ndimJ,nTmpScalapackMat)
+   DO IMAT = 1,nTmpScalapackMat
+      DO JORB = 1,ndimJ
+         DO IORB = 1,nbastII
+            TmpBlock(IORB,JORB,IMAT) = 0.0E0_realk
+         ENDDO
+      ENDDO
+   ENDDO
+   DO IATOM = 1,TENSOR%nAtom(II) 
+      IIn(II)=IATOM
+      I = TENSOR%INDEX(IIn(1),IIn(2),IIn(3),IIn(4))
+      IF(I.NE.0)THEN
+         lsao => TENSOR%LSAO(I) 
+         elms => lsao%elms
+         maxBat = tensor%LSAO(I)%maxBat
+         maxAng = tensor%LSAO(I)%maxAng 
+         s1 = tensor%LSAO(I)%startGlobalOrb(1+(II-1)*maxAng*maxBat)
+         n1 = tensor%LSAO(I)%nLocal(II)
+         IELM=0
+         DO IMAT = 1,nTmpScalapackMat
+            DO JORB = 1,ndimJ
+               DO IORB = 0,n1-1
+                  IELM = IELM + 1
+                  TmpBlock(s1+IORB,JORB,IMAT) = elms(IELM)
+               ENDDO
+            ENDDO
+         ENDDO
+      ENDIF
+   ENDDO
+   !Reduction
+   !WARNING WILL NOT WORK WITH AUTO
+   call lsmpi_reduction(TmpBlock,nbastII,ndimJ,nTmpScalapackMat,&
+        & infpar%master,scalapack_comm)
+
+   IF(infpar%mynum.EQ.infpar%master)THEN
+      s1 = 1
+      IF(nTmpScalapackMat.GT.1)THEN
+         DO J=1,nTmpScalapackMat
+            call mat_scalapack_add_block_owner(TmpScalapackMat(J),TmpBlock,nbastII,ndimJ,s1,s2)
+         ENDDO
+      ELSE
+         call mat_scalapack_add_block_owner(TmpScalapackMat(1),TmpBlock,nbastII,ndimJ,s1,s2)
+      ENDIF
+   ELSE
+      IF(nTmpScalapackMat.GT.1)THEN
+         DO J=1,nTmpScalapackMat
+            call mat_scalapack_add_block_notowner(TmpScalapackMatDummy,infpar%master)
+         ENDDO
+      ELSE
+         call mat_scalapack_add_block_notowner(TmpScalapackMatDummy,infpar%master)
+      ENDIF
+   ENDIF
+   call mem_dealloc(TmpBlock)
+ENDDO
+#else
+call lsquit('lsutil_lstensor_to_scalapack require ScaLapack',-1)
+#endif
+#endif
+
+!call lsmpi_barrier(scalapack_comm)
+!print*,'FINISHED INSIDE lsutil_lstensor_to_scalapack  MYNUM',mynum
+!call lsquit('lsutil_lstensor_to_scalapack TEST DONE',-1)
+
+end subroutine lsutil_lstensor_to_scalapackACC
 
 subroutine FULL_SYMelms_FROM_TRIANGULARelms3(elms,dimenA,dimenB,nmat)
   implicit none

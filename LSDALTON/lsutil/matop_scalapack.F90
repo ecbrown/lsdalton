@@ -3667,7 +3667,7 @@ module matrix_operations_scalapack
       CALL PDGEADD('N',fullrow,fullcol,1.0_realk,A%p,insertrow,insertcol,DESC_A, &
            & 0.0_realk,AF,1,1,DESC_AF)
    CASE(Job_print_global)
-      call sleep(scalapack_mynum*5) !so first slave wait 5 sec, second slave wait for 10 sec
+      call sleep(scalapack_mynum) !so first slave wait 1 sec, second slave wait for 2 sec
                                   !hopefully the matrix is then printet one block at a time
       call mat_scaLapack_print_local(A)
       call lsmpi_barrier(scalapack_comm)

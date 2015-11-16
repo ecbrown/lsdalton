@@ -29,6 +29,7 @@ MODULE ls_Integral_Interface
        & init_ps_lstensor, set_lst_maxprimgab, init_mbie_lstensor_5dim,&
        & init_lstensor_5dim, build_lstensor_from_full_3dim,&
        & build_nuclearlstensor, lstensor_buildatomicgab,&
+       & lstensor_buildatomicmat, lstensor_alloc_kac_memdist,&
        & set_lst_maxgabelms, set_lst_maxprimgabelms,&
        & LSTENSOR_FULL_SYMMAT_FROM_TRIANGULARMAT,&
        & add_lstensor_to_lstensor, add_sublstensor_to_full_lstensor,&
@@ -1038,12 +1039,13 @@ type(lstensor),pointer :: dmat_lhs,dmat_rhs,Kmat
 type(lstensor),pointer :: dmat_lhs_full,dmat_rhs_full,Kmat_full
 type(lstensor),pointer :: gabCS_rhs,gabCS_lhs
 type(lstensor),pointer :: gabCS_rhs_full,gabCS_lhs_full
-integer :: iAO,natoms,numnodes
+integer :: iAO,natoms,numnodes,ndim2(5)
 logical :: rhsCS_created,doscreen,UseMPI
 logical :: lhs_created,rhs_created,lhsCS_created,PermuteResultTensor
 #ifdef VAR_MPI
 Logical                    :: SMasterWakeSlaves
 integer(kind=ls_mpik)      :: Snode,SNumnodes,SComm
+ndim2 = setting%output%ndim
 IF(.NOT.setting%scheme%doMPI)THEN
  call deactivateIntegralMPI(Setting,Snode,SNumnodes,SComm,SMasterWakeSlaves)
 ENDIF
@@ -1065,13 +1067,21 @@ ENDIF
 CALL ls_setDefaultFragments(setting)
 UseMPI = .FALSE. !this is done inside ThermiteDriver for Link!
 
-!TK: For MEMDIST Change Link to calc all basis functions - but have a small Dmat and small Kmat  
-!TK: For MEMDIST only allocate the lstensor part needed by Dmat (the part already on the node)
-!TK: For MEMDIST Calculate using the Kzw = Gab*Gcd*Dxy which part of Kmat should be allocated.  
+!TK: For MEMDIST the Kmat_full is not actually allocated 
 CALL ls_create_lstensor_full(setting,'AC_TYPE',AO1,AO3,AO2,AO4,Oper,Spec,&
      & intType,Kmat_full,dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created,&
      & gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created,&
      & PermuteResultTensor,doscreen,lupri,luerr,.TRUE.,useMPI)
+
+!Calculate using the Kzw = Gab*Gcd*Dxy which part of Kmat should be allocated.  
+IF(setting%output%memdistMatrix)THEN
+   IF(rhsCS_created.AND.lhsCS_created)THEN
+      call ls_memdist_alloc_kac_lstensor(setting,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
+           & Kmat_full,gabCS_lhs_full,gabCS_rhs_full,dmat_rhs_full,lupri,luerr)
+   ELSE
+      call lsquit('ls_memdist_alloc_kac_lstensor require Gab,Gcd',-1)
+   ENDIF
+ENDIF
 #ifdef VAR_MPI
 ! *******************************************************************************
 ! *  MPI Specific: Wake slaves and call this subroutine                         *
@@ -1103,22 +1113,39 @@ CALL ls_free_gab_from_setting(setting,lupri)
 ! *******************************************************************************
 ! *  MPI Specific: Reduction off the Exchange Matrix                            *
 ! *******************************************************************************
-!TK: For MEMDIST Add your block to distributed matrix
-
-IF (setting%node.EQ.infpar%master) THEN
-   IF(natoms.GT.1.AND.setting%scheme%LINK)then
-      !only do reduction if the master woke up the slaves
+IF(setting%output%memdistMatrix)THEN
+   call lsmpi_barrier(setting%comm)
+   !In case of MEMDISTmatrix distribute the blocks to scalapack format. 
+   setting%output%resultTensor => kmat_full
+   !Init scalapack tmp matrices
+   IF(setting%node.EQ.infpar%master)THEN
+      call lsutil_scalapack_init_master(setting%output%MemdistInt(1),&
+           & setting%output%MemdistInt(2),ndim2(5))
+   ELSE
+      call lsutil_scalapack_init_slave(ndim2(5))
+   ENDIF
+   !transform into the scalapakc format
+   call lsutil_lstensor_to_scalapackACC(kmat_full,setting%node,&
+        & setting%comm,setting%output%MemdistInt(3),&
+        & setting%output%MemdistInt(4),PermuteResultTensor)
+ELSE
+   IF (setting%node.EQ.infpar%master) THEN
+      IF(natoms.GT.1.AND.setting%scheme%LINK)then
+         !only do reduction if the master woke up the slaves
+         call lsmpi_barrier(setting%comm)
+         setting%output%resultTensor => kmat_full
+         CALL lsmpi_lstensor_reduction(setting%output%resultTensor,&
+              & infpar%master,setting%node,setting%comm)
+      ELSE
+         setting%numnodes = numnodes
+      ENDIF
+   ELSE
+      !the slaves always does reduction
       call lsmpi_barrier(setting%comm)
       setting%output%resultTensor => kmat_full
-      CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,setting%node,setting%comm)
-   ELSE
-      setting%numnodes = numnodes
+      CALL lsmpi_lstensor_reduction(setting%output%resultTensor,&
+           & infpar%master,setting%node,setting%comm)
    ENDIF
-ELSE
-   !the slaves always does reduction
-   call lsmpi_barrier(setting%comm)
-   setting%output%resultTensor => kmat_full
-   CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,setting%node,setting%comm)
 ENDIF
 #endif
 
@@ -6908,6 +6935,116 @@ call lstensor_alloc_memdist(result_tensor,Int_Input%AO(1)%p,Int_Input%AO(2)%p,In
 ! Do not free the input densities, this should be done in ls_free_lstensor_full
 CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
 END SUBROUTINE ls_memdist_alloc_lstensor
+
+SUBROUTINE ls_memdist_alloc_kac_lstensor(setting,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
+     &                             result_tensor,GAB,GCD,LST_DRHS,lupri,luerr)
+implicit none
+Type(LSSETTING),intent(inout) :: SETTING
+integer                       :: AO1,AO2,AO3,AO4,Oper,intType,Spec
+TYPE(LSTENSOR),pointer        :: result_tensor
+INTEGER,intent(IN)            :: lupri,luerr
+TYPE(LSTENSOR)                :: GAB,GCD,LST_DRHS
+!
+TYPE(INTEGRALINPUT)  :: INT_INPUT
+TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
+Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
+integer              :: ndim2(5),nmat
+Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
+Logical              :: MBIE_SCREENINT,LHSGAB,LinK
+type(matrix)         :: tmp
+integer(kind=short),pointer  :: AtomGab(:,:),AtomGcd(:,:),AtomDbd(:,:)
+integer(kind=short),pointer  :: AtomKac(:,:),AtomTMP(:,:)
+ndim2 = setting%output%ndim
+nmat = setting%output%ndim(5)
+CALL init_integral_input(INT_INPUT,SETTING)
+INT_INPUT%operator = Oper
+! Set up AOs for the full system
+CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,.TRUE.)
+!lstype.EQ.'AC_TYPE'
+IF(Int_Input%AO(1)%p%nbast.NE.ndim2(1))call lsquit('dim mismatch lstensor',-1)
+IF(Int_Input%AO(3)%p%nbast.NE.ndim2(2))call lsquit('dim mismatch lstensor',-1)
+nAtoms1 = Int_Input%AO(1)%p%natoms
+nAtoms2 = Int_Input%AO(2)%p%natoms
+nAtoms3 = Int_Input%AO(3)%p%natoms
+nAtoms4 = Int_Input%AO(4)%p%natoms
+call mem_alloc(AtomDbd,nAtoms2,nAtoms4)
+call lstensor_BuildAtomicMat(AtomDbd,nAtoms2,nAtoms4,LST_DRHS,Int_Input%AO(2)%p,Int_Input%AO(4)%p,lupri)
+!print*,'AtomDbd'
+!call shortint_output(AtomDbd,nAtoms2,nAtoms4,6)
+call mem_alloc(AtomGcd,nAtoms3,nAtoms4)
+call lstensor_BuildAtomicGab(AtomGcd,nAtoms3,nAtoms4,GCD,Int_Input%AO(3)%p,Int_Input%AO(4)%p,lupri)
+!print*,'AtomGcd'
+!call shortint_output(AtomGcd,nAtoms3,nAtoms4,6)
+call mem_alloc(AtomTMP,nAtoms2,nAtoms3)
+!AtomTMP(Iatom2,Iatom3) = AtomDbd(Iatom2,Iatom4)*AtomGcd(Iatom3,Iatom4)
+call shortIntGemmNT(AtomDbd,nAtoms2,nAtoms4,AtomGcd,nAtoms3,AtomTMP)
+!print*,'AtomTMP'
+!call shortint_output(AtomTMP,nAtoms2,nAtoms3,6)
+call mem_dealloc(AtomGcd)
+call mem_dealloc(AtomDbd)
+call mem_alloc(AtomGab,nAtoms1,nAtoms2)
+call lstensor_BuildAtomicGab(AtomGab,nAtoms1,nAtoms2,GAB,Int_Input%AO(1)%p,Int_Input%AO(2)%p,lupri)
+!print*,'AtomGab'
+!call shortint_output(AtomGab,nAtoms1,nAtoms2,6)
+call mem_alloc(AtomKac,nAtoms1,nAtoms3)
+!AtomKac(Iatom1,Iatom3) = AtomGab(Iatom1,Iatom2)*AtomTMP(Iatom2,Iatom3)
+call shortIntGemmNN(AtomGab,nAtoms1,nAtoms2,AtomTMP,nAtoms3,AtomKac)
+!print*,'AtomKac'
+!call shortint_output(AtomKac,nAtoms1,nAtoms3,6)
+call mem_dealloc(AtomGab)
+call mem_dealloc(AtomTMP)
+call lstensor_alloc_kac_memdist(result_tensor,Int_Input%AO(1)%p,Int_Input%AO(3)%p,&
+     & nAtoms1,nAtoms3,AtomKac,Int_Input%CS_Thrlog)
+call mem_dealloc(AtomKac)
+! Do not free the input densities, this should be done in ls_free_lstensor_full
+CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
+
+CONTAINS
+  subroutine shortIntGemmNT(AtomDbd,nAtoms2,nAtoms4,AtomGcd,nAtoms3,AtomTMP)
+    implicit none
+    integer,intent(in) :: nAtoms2,nAtoms4,nAtoms3
+    integer(kind=short),intent(in) :: AtomGcd(nAtoms3,nAtoms4)
+    integer(kind=short),intent(in) :: AtomDbd(nAtoms2,nAtoms4)
+    integer(kind=short),intent(inout) :: AtomTMP(nAtoms2,nAtoms3)
+    !local variablea
+    integer :: I,J,K
+    integer(kind=short) :: TMPshort
+    DO K=1,nAtoms3
+       DO J=1,nAtoms2
+          AtomTMP(J,K) = shortzero
+       ENDDO
+    ENDDO
+    DO I=1,nAtoms4
+       DO K=1,nAtoms3
+          TMPshort = AtomGcd(K,I)
+          DO J=1,nAtoms2
+             AtomTMP(J,K) = MAX(AtomTMP(J,K),AtomDbd(J,I)+TMPshort)
+          ENDDO
+       ENDDO
+    ENDDO
+  end subroutine shortIntGemmNT
+
+  subroutine shortIntGemmNN(AtomGab,nAtoms1,nAtoms2,AtomTMP,nAtoms3,AtomKac)
+    implicit none
+    integer,intent(in) :: nAtoms1,nAtoms2,nAtoms3
+    integer(kind=short),intent(in) :: AtomGab(nAtoms1,nAtoms2)
+    integer(kind=short),intent(in) :: AtomTmp(nAtoms2,nAtoms3)
+    integer(kind=short),intent(inout) :: AtomKac(nAtoms1,nAtoms3)
+    !local variablea
+    integer :: I,J,K
+    integer(kind=short) :: TMPshort
+    DO K=1,nAtoms3
+       DO I=1,nAtoms1
+          Tmpshort = shortzero
+          DO J=1,nAtoms2
+             Tmpshort = MAX(Tmpshort,AtomGab(I,J)+AtomTMP(J,K))
+          ENDDO
+          AtomKac(I,K) = Tmpshort
+       ENDDO
+    ENDDO
+  end subroutine shortIntGemmNN
+
+END SUBROUTINE ls_memdist_alloc_kac_lstensor
 #endif
 
 !> \brief set the densities in the integralinput structure correctly

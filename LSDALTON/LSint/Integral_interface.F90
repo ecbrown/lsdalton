@@ -7608,6 +7608,9 @@ ELSE
 ENDIF
 !Calculates the HF-exchange contribution
 call initIntegralOutputDims(setting%Output,F(1)%nrow,F(1)%ncol,1,1,ndmats)
+IF(mat_is_scalapack_type())THEN
+   call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,F(1)%nrow,F(1)%ncol,1,2)
+ENDIF
 call ls_get_exchange_mat(AO1,AO3,AO2,AO4,Oper,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
 !IF (setting%scheme%daLinK)call mem_dealloc(DfullLHS)
 !call mem_dealloc(DfullRHS)
@@ -7618,6 +7621,10 @@ ENDDO
 CALL retrieve_Output(lupri,setting,K,setting%IntegralTransformGC)
 
 DO idmat=1,ndmat
+!   IF(mat_is_scalapack_type())THEN
+!      write(lupri,*)'The Exchange matrix idmat=',idmat
+!      call mat_print(K(idmat),1,K(idmat)%nrow,1,K(idmat)%ncol,lupri)
+!   ENDIF
   call mat_daxpy(-1E0_realk,K(idmat),F(idmat))
   call mat_free(K(idmat))
 ENDDO

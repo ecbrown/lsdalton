@@ -1269,8 +1269,6 @@ SUBROUTINE lstensor_collect_allocinfo(TENSOR1,&
                  Iatom1 = atoms1(Iatom2)
                  I1 = TENSOR1%INDEX(IATOM1,JATOM1,KATOM1,LATOM1)
                  IF(I1.NE.0)THEN
-!                    print*,'I am Number',infpar%mynum,' I do I1=',I1,':',&
-!                         & IATOM1,JATOM1,KATOM1,LATOM1,'infpar%mynum+1',infpar%mynum+1
                     TENSOR1%LSAO(I1)%GLSAOindex = infpar%mynum+1
                  ENDIF
                  Ibatch = Ibatch + TENSOR1%nAObatch(Iatom1,1)             
@@ -1333,7 +1331,7 @@ SUBROUTINE lstensor_alloc_memdist(TENSOR,AO1,AO2,AO3,AO4,useAO1,useAO2,useAO3,us
      natom(4) = AOT(4)%p%natoms
 !     print*,'natom',natom
 !     print*
-     I = 0
+!     I = 0
      AOTbatch(4)=0
      DO Latom = 1,natom(4)
       nbat(4) = AOT(4)%p%ATOMICnBatch(LATOM)
@@ -1346,42 +1344,45 @@ SUBROUTINE lstensor_alloc_memdist(TENSOR,AO1,AO2,AO3,AO4,useAO1,useAO2,useAO3,us
         AOTbatch(1)=0
         DO Iatom = 1,natom(1)
          nbat(1) = AOT(1)%p%ATOMICnBatch(IATOM)
-         I=I+1
+         I = TENSOR%INDEX(Iatom,Jatom,Katom,Latom)
+!         I=I+1
 !         print*,'alloc_memdist I=',I
-         IF(TENSOR%LSAO(I)%GLSAOindex.NE.0)THEN
-          lsao => TENSOR%LSAO(I)
-          maxbat = lsao%maxBat
-          maxAng = lsao%maxAng
-          call mem_LSTpointer_alloc(lsao%nAngmom,maxBat*4)
-          call mem_LSTpointer_alloc(lsao%nOrb,maxAng*maxBat*4)
-          call mem_LSTpointer_alloc(lsao%startLocalOrb,maxAng*maxBat*4)
-          call mem_LSTpointer_alloc(lsao%startGlobalOrb,maxAng*maxBat*4)
-          do IAO=1,4
-           nLocal(iAO) = 0
-           batAOTG = AOTbatch(IAO)
-           startLocalOrb = 1
-           DO Ibat = 1,nbat(iAO)
-            batAOTG = batAOTG+1
-            nAngG = AOT(iAO)%p%BATCH(batAOTG)%nAngmom 
-            offset = (IAO-1)*maxBat
-            lsao%nAngmom(Ibat+offset) = AOT(iAO)%p%BATCH(batAOTG)%nAngmom
-            offset = (Ibat-1)*maxAng+(IAO-1)*maxAng*maxBat
-            DO Iangmom = 1,nAngG
-             lsao%nOrb(Iangmom+offset)=&
-                  & AOT(iAO)%p%BATCH(batAOTG)%nContracted(Iangmom)*&
-                  & AOT(iAO)%p%BATCH(batAOTG)%nOrbComp(Iangmom)
-             nLocal(iAO) = nLocal(iAO) + lsao%nOrb(Iangmom+offset)
-             lsao%startGlobalOrb(Iangmom+offset)=&
-                  & AOT(iAO)%p%BATCH(batAOTG)%startOrbital(Iangmom)
-             lsao%startLocalOrb(Iangmom+offset)=startLocalOrb
-             startLocalOrb = startLocalOrb + lsao%nOrb(Iangmom+offset)
+         IF(I.NE.0)THEN
+          IF(TENSOR%LSAO(I)%GLSAOindex.NE.0)THEN
+           lsao => TENSOR%LSAO(I)
+           maxbat = lsao%maxBat
+           maxAng = lsao%maxAng
+           call mem_LSTpointer_alloc(lsao%nAngmom,maxBat*4)
+           call mem_LSTpointer_alloc(lsao%nOrb,maxAng*maxBat*4)
+           call mem_LSTpointer_alloc(lsao%startLocalOrb,maxAng*maxBat*4)
+           call mem_LSTpointer_alloc(lsao%startGlobalOrb,maxAng*maxBat*4)
+           do IAO=1,4
+            nLocal(iAO) = 0
+            batAOTG = AOTbatch(IAO)
+            startLocalOrb = 1
+            DO Ibat = 1,nbat(iAO)
+             batAOTG = batAOTG+1
+             nAngG = AOT(iAO)%p%BATCH(batAOTG)%nAngmom 
+             offset = (IAO-1)*maxBat
+             lsao%nAngmom(Ibat+offset) = AOT(iAO)%p%BATCH(batAOTG)%nAngmom
+             offset = (Ibat-1)*maxAng+(IAO-1)*maxAng*maxBat
+             DO Iangmom = 1,nAngG
+              lsao%nOrb(Iangmom+offset)=&
+                   & AOT(iAO)%p%BATCH(batAOTG)%nContracted(Iangmom)*&
+                   & AOT(iAO)%p%BATCH(batAOTG)%nOrbComp(Iangmom)
+              nLocal(iAO) = nLocal(iAO) + lsao%nOrb(Iangmom+offset)
+              lsao%startGlobalOrb(Iangmom+offset)=&
+                   & AOT(iAO)%p%BATCH(batAOTG)%startOrbital(Iangmom)
+              lsao%startLocalOrb(Iangmom+offset)=startLocalOrb
+              startLocalOrb = startLocalOrb + lsao%nOrb(Iangmom+offset)
+             ENDDO
             ENDDO
+            IF(nLocal(iAO).EQ.0)nLocal(iAO)=1
+            lsao%nLocal(iAO) = nLocal(iAO)
            ENDDO
-           IF(nLocal(iAO).EQ.0)nLocal(iAO)=1
-           lsao%nLocal(iAO) = nLocal(iAO)
-          ENDDO
-          DIM = lsao%nelms*ndim5
-          call mem_LSTpointer_alloc(lsao%elms,DIM)
+           DIM = lsao%nelms*ndim5
+           call mem_LSTpointer_alloc(lsao%elms,DIM)
+          ENDIF
          ENDIF
          AOTbatch(1) = AOTbatch(1) + nbat(1)
         ENDDO
@@ -1402,6 +1403,122 @@ SUBROUTINE lstensor_alloc_memdist(TENSOR,AO1,AO2,AO3,AO4,useAO1,useAO2,useAO3,us
      TENSOR%lstmem_index = lstmem_index
   ENDIF
 END SUBROUTINE LSTENSOR_ALLOC_MEMDIST
+
+SUBROUTINE lstensor_alloc_Kac_memdist(TENSOR,AO1,AO3,nAtoms1,nAtoms3,AtomKac,CS_THRLOG)
+  implicit none
+  TYPE(LSTENSOR)     :: TENSOR
+  TYPE(AOITEM),target  :: AO1,AO3
+  integer,intent(in) :: nAtoms1,nAtoms3
+  integer(kind=short),intent(in) :: AtomKac(nAtoms1,nAtoms3)
+  integer(kind=short) :: CS_THRLOG
+  !
+  TYPE(AOITEMPOINTER) :: AOT(4)
+  TYPE(AOITEM),target :: AOTE
+  integer :: nLSAO,I,maxbat,maxAng,DIM,nLocal(4),ndim5,lstmem_index
+  INTEGER :: natom(4),nbat(4),AOTbatch(4),batAOT(4),nAng(4)
+  integer(kind=long) :: nmemsize,AllocInt,AllocIntS,AllocRealk,nsize
+  integer :: Latom,Katom,Jatom,Iatom,IAO,nAngG,offset,batAOTG
+  integer :: Iangmom,startLocalOrb,Ibat
+  TYPE(LSAOTENSOR),pointer    :: lsao
+
+  AOT(1)%p => AO1
+  AOT(2)%p => AO3
+  AOT(3)%p => AO3
+  AOT(4)%p => AO3
+  ndim5 = TENSOR%ndim5
+  nLSAO = TENSOR%nLSAO
+  DO IATOM = 1,nAtoms1
+     DO JATOM = 1,nAtoms3
+        IF(AtomKac(IATOM,JATOM).GE.CS_THRLOG)THEN
+           I=TENSOR%INDEX(IATOM,JATOM,1,1)
+           IF(I.NE.0)THEN              
+              TENSOR%LSAO(I)%GLSAOindex = infpar%mynum+1
+           ELSE
+              TENSOR%LSAO(I)%GLSAOindex = 0
+           ENDIF
+        ELSE
+           TENSOR%INDEX(IATOM,JATOM,1,1) = 0
+        ENDIF
+     ENDDO
+  ENDDO
+
+  ndim5 = TENSOR%ndim5
+  nLSAO = TENSOR%nLSAO
+
+  AllocInt = 0
+  AllocIntS = 0
+  AllocRealk = 0
+  DO I=1,nLSAO
+     IF(TENSOR%LSAO(I)%GLSAOindex.NE.0)THEN
+        maxbat = TENSOR%LSAO(I)%maxBat
+        maxAng = TENSOR%LSAO(I)%maxAng
+        DIM = TENSOR%LSAO(I)%nelms*ndim5
+        AllocInt = AllocInt + 4*maxbat + 12*maxBat*maxAng
+        AllocRealk = AllocRealk + DIM
+     ENDIF
+  ENDDO
+  IF(AllocInt.NE.0)THEN
+     call init_lstensorMem(AllocInt,AllocRealk,AllocInts,lstmem_index)
+     call zero_lstensorMem
+     TENSOR%lstmem_index = lstmem_index
+     AOTbatch(2)=0
+     DO Katom = 1,natoms3
+        nbat(2) = AO3%ATOMICnBatch(KATOM)
+        AOTbatch(1)=0
+        DO Iatom = 1,natoms1
+           nbat(1) = AO1%ATOMICnBatch(IATOM)
+           I = TENSOR%INDEX(Iatom,Katom,1,1)
+           IF(I.NE.0)THEN
+            IF(TENSOR%LSAO(I)%GLSAOindex.NE.0)THEN
+              lsao => TENSOR%LSAO(I)
+              maxbat = lsao%maxBat
+              maxAng = lsao%maxAng
+              call mem_LSTpointer_alloc(lsao%nAngmom,maxBat*4)
+              call mem_LSTpointer_alloc(lsao%nOrb,maxAng*maxBat*4)
+              call mem_LSTpointer_alloc(lsao%startLocalOrb,maxAng*maxBat*4)
+              call mem_LSTpointer_alloc(lsao%startGlobalOrb,maxAng*maxBat*4)
+              do IAO = 1,2
+                 nLocal(iAO) = 0
+                 batAOTG = AOTbatch(IAO)
+                 startLocalOrb = 1
+                 DO Ibat = 1,nbat(iAO)
+                    batAOTG = batAOTG+1
+                    nAngG = AOT(iAO)%p%BATCH(batAOTG)%nAngmom 
+                    offset = (IAO-1)*maxBat
+                    lsao%nAngmom(Ibat+offset) = AOT(iAO)%p%BATCH(batAOTG)%nAngmom
+                    offset = (Ibat-1)*maxAng+(IAO-1)*maxAng*maxBat
+                    DO Iangmom = 1,nAngG
+                       lsao%nOrb(Iangmom+offset)=&
+                            & AOT(iAO)%p%BATCH(batAOTG)%nContracted(Iangmom)*&
+                            & AOT(iAO)%p%BATCH(batAOTG)%nOrbComp(Iangmom)
+                       nLocal(iAO) = nLocal(iAO) + lsao%nOrb(Iangmom+offset)                       
+                       lsao%startGlobalOrb(Iangmom+offset)=&
+                            & AOT(iAO)%p%BATCH(batAOTG)%startOrbital(Iangmom)
+                       lsao%startLocalOrb(Iangmom+offset)=startLocalOrb
+                       startLocalOrb = startLocalOrb + lsao%nOrb(Iangmom+offset)
+                    ENDDO
+                 ENDDO
+                 IF(nLocal(iAO).EQ.0)nLocal(iAO)=1
+                 lsao%nLocal(iAO) = nLocal(iAO)
+              enddo
+              DIM = lsao%nelms*ndim5
+              call mem_LSTpointer_alloc(lsao%elms,DIM)
+            ENDIF
+           ENDIF
+           AOTbatch(1) = AOTbatch(1) + nbat(1)
+        ENDDO
+        AOTbatch(2) = AOTbatch(2) + nbat(2)
+     ENDDO
+  ELSE
+     !Dummy allocation
+     AllocInt = 1
+     AllocIntS = 1
+     AllocRealk = 1
+     call init_lstensorMem(AllocInt,AllocRealk,AllocInts,lstmem_index)
+     call zero_lstensorMem
+     TENSOR%lstmem_index = lstmem_index
+  ENDIF
+END SUBROUTINE LSTENSOR_ALLOC_KAC_MEMDIST
    
   SUBROUTINE Init_lstensor_1dim(TENSOR,ndim,lupri)
     implicit none
@@ -4077,6 +4194,61 @@ end subroutine elmsFrom5dim_FuncLstSub
   !> \param MAT134 the 2 dimensional array
   !> \param dim1 the size of the 1. dimension
   !> \param dim2 the size of the 2. dimension
+  SUBROUTINE lstensor_BuildAtomicMat(AtomMat,nAtom1,nAtom2,TENSOR,AO1,AO2,lupri)
+    implicit none
+    integer              :: nAtom1,nAtom2,lupri
+    TYPE(LSTENSOR)       :: TENSOR
+    integer(kind=short)  :: AtomMat(nAtom1,nAtom2)
+    TYPE(AOITEM)         :: AO1,AO2
+    !
+    INTEGER    :: I,J,nbatches1,nbatches2,ndim5,jbatch,ibatch,nbatI,nbatJ
+    INTEGER    :: ibat,jbat,s1,s2,n1,n2,nA,nB,nAngB,nAngA,iAng1,iAng2
+    INTEGER    :: IATOM,JATOM,nbat1,nbat2,offset1,offset2,maxBat,maxAng
+    LOGICAL    :: ERROR
+    type(lsaotensor),pointer :: lsao
+    integer(kind=short) :: maxgab,maxgab2
+
+    ERROR=.FALSE.
+    IF(nAtom1.NE.TENSOR%nAtom(1))ERROR=.TRUE.
+    IF(nAtom2.NE.TENSOR%nAtom(2))ERROR=.TRUE.
+    IF(ERROR)THEN
+       print*,'ASSOCIATED(TENSOR%maxgab)',ASSOCIATED(TENSOR%maxgab)
+       print*,'LSTENSOR%nAtom1',TENSOR%nAtom(1),'nAtom1',nAtom1
+       print*,'LSTENSOR%nAtom2',TENSOR%nAtom(2),'nAtom2',nAtom2
+       CALL lsQUIT('ERR: lstensor_BuildAtomicGab dim mismatch',-1)
+    ENDIF
+    IF(TENSOR%ScreenTensor)THEN
+       call lsquit('call lstensor_BuildAtomicGab instead',-1)
+    ENDIF
+    ndim5 = TENSOR%ndim5
+    DO Jatom = 1,TENSOR%natom(2)
+       nBatJ = TENSOR%nAOBATCH(JATOM,2)
+       DO Iatom = 1,TENSOR%natom(1)       
+          I = TENSOR%INDEX(IATOM,JATOM,1,1)
+          IF(I.GT.0)THEN
+             lsao => TENSOR%LSAO(I)
+             Ibatch = lsao%AOBATCH(1)
+             Jbatch = lsao%AOBATCH(2)
+             maxBat = lsao%maxBat
+             maxAng = lsao%maxAng
+             nBatI = TENSOR%nAOBATCH(IATOM,1)
+
+             n1=TENSOR%LSAO(I)%nLocal(1)
+             n2=TENSOR%LSAO(I)%nLocal(2)
+             
+             call determine_maxabsval2(maxgab,lsao%elms,n1,n2,ndim5)
+             AtomMat(IAtom,JAtom) = maxgab
+          ELSE
+             AtomMat(IAtom,JAtom) = shortzero
+          ENDIF
+       ENDDO
+    ENDDO
+ 
+  END SUBROUTINE Lstensor_BuildAtomicMat
+  
+  !> \brief build Atomic Gab matrix
+  !> \author T. Kjaergaard
+  !> \date 2010
   SUBROUTINE lstensor_BuildAtomicGab(AtomGab,nAtom1,nAtom2,TENSOR,AO1,AO2,lupri)
     implicit none
     integer              :: nAtom1,nAtom2,lupri
@@ -4147,6 +4319,32 @@ end subroutine elmsFrom5dim_FuncLstSub
        maxgab = shortzero
     ENDIF
   end subroutine determine_maxabsval
+
+  subroutine determine_maxabsval2(maxgab,elms,n1,n2,ndim5)
+    implicit none
+    integer(kind=short) :: maxgab
+    integer     :: n1,n2,ndim5
+    real(realk) :: elms(n1,n2,ndim5)
+    !
+    real(realk) :: maxElm
+    integer :: IB,IA,iDmat
+    maxElm = 0E0_realk
+    DO IDMAT = 1,ndim5
+       DO IB=1,n2
+          DO IA=1,n1
+             maxElm = MAX(maxElm,ABS(elms(iA,iB,IDMAT)))
+          ENDDO
+       ENDDO
+    ENDDO
+    !Beware when converting from double precision to short integer 
+    !If double precision is less than 10^-33 then you can run into
+    !problems with short integer overflow
+    IF(maxElm.GT.shortintCRIT)THEN
+       maxgab = CEILING(LOG10(maxElm))
+    ELSE
+       maxgab = shortzero
+    ENDIF
+  end subroutine determine_maxabsval2
 
   !> \brief initiate the primitive screening lstensor structure
   !> \author T. Kjaergaard

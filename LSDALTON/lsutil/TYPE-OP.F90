@@ -1864,7 +1864,7 @@ IF(setting%Output%memdistResultTensor)then
         & setting%comm,setting%node,setting%numnodes,arrayMAT(1))
 ELSE
    IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
-      call lsquit('MemDistMatrix AND retrieve_output_mat_array',-1)
+      call lsutil_scalapack_retrieve(arrayMAT)
       setting%output%MemDistMatrix = .FALSE.
    ELSE
       call Build_mat_from_lst(lupri,setting%Output%resultTensor,arrayMAT)
