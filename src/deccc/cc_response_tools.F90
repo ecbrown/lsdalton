@@ -2807,6 +2807,12 @@ contains
          call eigenvalue_startguess_singles(nb,mylsitem,M,no,nv,eocc,evir,b1(1:M),lambdaREAL)
       end if
       eival(1:k) = lambdaREAL(1:k)
+      ! HACK H20 STO-3G
+      eival(1) = 0.4741574
+      ! HACK H20 3-21G
+      eival(1) = 0.3236781
+      ! HACK H20 cc-pVDZ
+      eival(1) = 0.2981319
 
 
       ! Form Jacobian right-hand transformations A b on initial M trial vectors b
@@ -2835,6 +2841,7 @@ contains
          end if
       end do
 
+      !call lsquit("Good enough",DECinfo%output)
 
       ! Form Jacobian in reduced space
       ! -------------------------------

@@ -299,7 +299,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    integer :: w1size, w2size
    integer :: i,j,a,b,ii,jj
    real(realk) :: div, mem
-   logical :: dbg
+   logical :: dbg, dbg2
 
    ! Timings
    real(realk) :: dtw, ttot
@@ -309,7 +309,8 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    call time_start_phase(PHASE_INIT,twall=ttot)
 
    ! DBG 
-   dbg = .false.
+   dbg = .true.
+   dbg2 = .false.
 
 
 
@@ -389,36 +390,8 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
       call ls_output(xbv, 1, nb, 1, nv,nb,nv,1, DECinfo%output)
       write(DECinfo%output,'(//,a,/)') "trans bar hole occ"
       call ls_output(ybo, 1, nb, 1, no,nb,no,1, DECinfo%output)
-      call tensor_zero(sigma1)
+      if (dbg2) call tensor_zero(sigma1)
    end if
-
-
-   ! Get E-intermediates
-   ! -------------------
-   ! TODO: This assumes Yintermediates from disk (not the case yet)
-   !       Also, Bov are read in this routine, maybe they should come back with it
-   call wrapper_get_E_intermediates(nx,nb,no,nv,t1fock,Co,Cv,xv,yo,first,w1,Eab,Eij)
-
-
-
-   ! Get 0 contribution to linear transformed vector
-   ! -----------------------------------------------
-   !
-   ! sigma1[a;i] <= Eab[a;b] b[b;i]
-   call dgemm('n','n',nv,no,nv,1.0E0_realk,Eab,nv,b1%elm1,nv,0.0E0_realk,sigma1%elm1,nv)
-   !
-   ! sigma1[a;i] <= - b[a;j] Eji[j;i] + sigma1[a;i]
-   call dgemm('n','n',nv,no,no,-1.0E0_realk,b1%elm1,nv,Eij,no,1.0E0_realk,sigma1%elm1,nv)
-
-   write(tlabel,'(a)') "RI-CC2-LX: Sigma 0 contribution"
-   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-
-   if (dbg) then
-      !call print_norm(sigma1%elm1,int(nv*no,kind=8),"sigma1 norm after 0:")
-      write(DECinfo%output,'(//,a,/)') "sigma1 0 part"
-      call ls_output(sigma1%elm1, 1, nv, 1, no,nv,no,1, DECinfo%output)
-   end if
-
 
 
    ! Get three center integrals in MO basis 
@@ -455,15 +428,50 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
 
    ! Get sigma I.1 contribution
    ! --------------------------
-   if (dbg) call tensor_zero(sigma1)
-   call get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,bfov,eocc,evir,sigma1,w1,w2,job=3)
+   call tensor_zero(sigma1)
+   if (first) then
+      call get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,bfov,eocc,evir,sigma1,w1,w2,job=1, &
+         & Bov=Bov,Yinter=Yinter)
+   else
+      call get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,bfov,eocc,evir,sigma1,w1,w2,job=3)
+   end if
 
    if (dbg) then
       !call print_norm(sigma1%elm1,int(nv*no,kind=8),"sigma1 norm after I.1 part:")
       write(DECinfo%output,'(//,a,/)') "linear transformed vector I.1"
       call ls_output(sigma1%elm1, 1, nv, 1, no,nv,no,1, DECinfo%output)
-      call tensor_zero(sigma1)
+      if (dbg2) call tensor_zero(sigma1)
    end if
+
+
+   ! Get E-intermediates
+   ! -------------------
+   ! TODO: This assumes Yintermediates from disk (not the case yet)
+   !       Also, Bov are read in this routine, maybe they should come back with it
+   call wrapper_get_E_intermediates(nx,nb,no,nv,t1fock,Co,Cv,xv,yo,first,w1,Eab,Eij, &
+      & Yinter,Bov)
+
+
+
+   ! Get 0 contribution to linear transformed vector
+   ! -----------------------------------------------
+   !
+   ! sigma1[a;i] <= Eab[a;b] b[b;i]
+   call dgemm('n','n',nv,no,nv,1.0E0_realk,Eab,nv,b1%elm1,nv,1.0E0_realk,sigma1%elm1,nv)
+   !
+   ! sigma1[a;i] <= - b[a;j] Eij[j;i] + sigma1[a;i]
+   call dgemm('n','n',nv,no,no,-1.0E0_realk,b1%elm1,nv,Eij,no,1.0E0_realk,sigma1%elm1,nv)
+
+   write(tlabel,'(a)') "RI-CC2-LX: Sigma 0 contribution"
+   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+
+   if (dbg) then
+      !call print_norm(sigma1%elm1,int(nv*no,kind=8),"sigma1 norm after 0:")
+      write(DECinfo%output,'(//,a,/)') "sigma1 0 part"
+      call ls_output(sigma1%elm1, 1, nv, 1, no,nv,no,1, DECinfo%output)
+   end if
+
+
 
 
    ! Get Yinter and sigma I.2 contribution
@@ -475,7 +483,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
       !call print_norm(sigma1%elm1,int(nv*no,kind=8),"sigma1 norm after I.2 part:")
       write(DECinfo%output,'(//,a,/)') "linear transformed vector I.2"
       call ls_output(sigma1%elm1, 1, nv, 1, no,nv,no,1, DECinfo%output)
-      call tensor_zero(sigma1)
+      if (dbg2) call tensor_zero(sigma1)
    end if
 
    write(tlabel,'(a)') "RI-CC2-LX: get_Yinter_and_I_contribution"
@@ -491,7 +499,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
       write(DECinfo%output,'(//,a,/)') "linear transformed vector JG"
       call ls_output(sigma1%elm1, 1, nv, 1, no,nv,no,1, DECinfo%output)
       !call print_norm(sigma1%elm1,int(nv*no,kind=8),"sigma1 norm after JG:")
-      call tensor_zero(sigma1)
+      if (dbg2) call tensor_zero(sigma1)
    end if
 
    write(tlabel,'(a)') "RI-CC2-LX: Gamma-intermediates and JG part"
@@ -512,7 +520,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
       write(DECinfo%output,'(//,a,/)') "linear transformed vector H"
       call ls_output(sigma1%elm1, 1, nv, 1, no,nv,no,1, DECinfo%output)
       !call print_norm(sigma1%elm1,int(nv*no,kind=8),"sigma1 norm after H:")
-      call tensor_zero(sigma1)
+      if (dbg2) call tensor_zero(sigma1)
    end if
 
    write(tlabel,'(a)') "RI-CC2-LX: H part (last one)"
@@ -812,7 +820,8 @@ end subroutine get_b1_transformation_matrices
 !
 ! If first iteration then the intermediates are calculated.
 ! Else the intermediates are read from disk.
-subroutine wrapper_get_E_intermediates(nx,nb,no,nv,t1fock,Co,Cv,xv,yo,first,w1,Eab,Eij)
+subroutine wrapper_get_E_intermediates(nx,nb,no,nv,t1fock,Co,Cv,xv,yo,first,w1,Eab,Eij, &
+      & Yinter,Bov)
 
    implicit none
 
@@ -829,7 +838,11 @@ subroutine wrapper_get_E_intermediates(nx,nb,no,nv,t1fock,Co,Cv,xv,yo,first,w1,E
    !> working array
    real(realk), intent(inout) :: w1(:)
    !> E intermediates
-   real(realk), intent(out) :: Eab(nv,nv), Eij(no,no)
+   real(realk), intent(inout) :: Eab(nv,nv), Eij(no,no)
+   !> Y intermediates from t2
+   type(tensor), intent(in) :: Yinter
+   !> Bov 3 center integral
+   real(realk), intent(in) :: Bov(nx*no*nv)
 
    !> local variables
    integer :: funit
@@ -841,7 +854,7 @@ subroutine wrapper_get_E_intermediates(nx,nb,no,nv,t1fock,Co,Cv,xv,yo,first,w1,E
    if (first) then
       ! Calculate E-int and save to disk
       ! --------------------------------
-      call get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij)
+      call get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij,Yinter,Bov)
       
       call lsopen(funit,filen,'unknown','unformatted')
       write(funit) Eab
@@ -867,7 +880,7 @@ end subroutine wrapper_get_E_intermediates
 ! E_ij = ~F_ij - sum_{Q,a} B[Q,i,a] Y[Q,a,j]
 !
 ! Where the Y and B intermediates are expected to be on disk.
-subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij)
+subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij,Yinter,Bov)
 
    implicit none
 
@@ -882,10 +895,13 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij)
    !> working array
    real(realk), intent(inout) :: w1(:)
    !> E intermediates
-   real(realk), intent(out) :: Eab(nv,nv), Eij(no,no)
+   real(realk), intent(inout) :: Eab(nv,nv), Eij(no,no)
+   !> Y intermediates from t2
+   type(tensor), intent(in) :: Yinter
+   !> Bov 3 center integral
+   real(realk), intent(in) :: Bov(nx*no*nv)
 
    !> local variables
-   real(realk), pointer :: B(:), Y(:)
    integer :: funit
    character(25) :: filen
    logical :: file_exists
@@ -893,38 +909,38 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij)
 
    ! Read B (3-center integrals)
    ! ---------------------------
-   filen = "ricc2_Bint.restart"
+   !ilen = "ricc2_Bint.restart"
 
    ! Sanity check
-   inquire(file=filen,exist=file_exists)
-   if (.not. file_exists) then
-      call lsquit("RI-CC2-LX(get_E_intermediates):&
-         & file missing, ricc2_Bint.restart",DECinfo%output)
-   end if
+   !nquire(file=filen,exist=file_exists)
+   !f (.not. file_exists) then
+   !  call lsquit("RI-CC2-LX(get_E_intermediates):&
+   !     & file missing, ricc2_Bint.restart",DECinfo%output)
+   !nd if
 
-   call mem_alloc(B,nx*no*nv,"RI-CC2-LX: read Bint")
-   funit = -1
-   call lsopen(funit,filen,'unknown','unformatted')
-   read(funit) B
-   call lsclose(funit,'KEEP')
+   !all mem_alloc(B,nx*no*nv,"RI-CC2-LX: read Bint")
+   !unit = -1
+   !all lsopen(funit,filen,'unknown','unformatted')
+   !ead(funit) B
+   !all lsclose(funit,'KEEP')
 
 
    ! Read Y-intermediates
    ! --------------------
-   filen = "ricc2_Yint.restart"
+   !ilen = "ricc2_Yint.restart"
 
    ! Sanity check
-   inquire(file=filen,exist=file_exists)
-   if (.not. file_exists) then
-      call lsquit("RI-CC2-LX(get_E_intermediates):&
-         & file missing, ricc2_Yint.restart",DECinfo%output)
-   end if
+   !nquire(file=filen,exist=file_exists)
+   !f (.not. file_exists) then
+   !  call lsquit("RI-CC2-LX(get_E_intermediates):&
+   !     & file missing, ricc2_Yint.restart",DECinfo%output)
+   !nd if
 
-   call mem_alloc(Y,nx*nv*no,"RI-CC2-LX: read Yint")
-   funit = -1
-   call lsopen(funit,filen,'unknown','unformatted')
-   read(funit) Y
-   call lsclose(funit,'KEEP')
+   !all mem_alloc(Y,nx*nv*no,"RI-CC2-LX: read Yint")
+   !unit = -1
+   !all lsopen(funit,filen,'unknown','unformatted')
+   !ead(funit) Y
+   !all lsclose(funit,'KEEP')
 
 
    ! Get T1-transformed fock matrix ~F_ab
@@ -941,11 +957,13 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij)
    ! -----------------------------
    !
    ! w1[a,Q,k] <= Y[Q,a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Y,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0e0_realk,Yinter%elm1,nx,nv,no,[2,1,3],0.0e0_realk,w1)
    !
-   ! Eab[a;b] <= w1[a;Q,k] B[Q,k;b]
-   call dgemm('n','n',nv,nv,nx*no,-1.0E0_realk,w1,nv,B,nx*no,1.0E0_realk,Eab,nv)
+   ! Eab[a;b] <= Eab[a;b] - w1[a;Q,k] B[Q,k;b]
+   call dgemm('n','n',nv,nv,nx*no,-1.0E0_realk,w1,nv,Bov,nx*no,1.0E0_realk,Eab,nv)
 
+   write(DECinfo%output,'(/,a)') "Eab matrix"
+   call ls_output(Eab, 1, nv, 1, nv, nv, nv, 1, DECinfo%output)
 
    ! Get T1-transformed fock matrix ~F_ij
    ! ------------------------------------
@@ -954,21 +972,21 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij)
    call dgemm('n','n',nb,no,nb,1.0E0_realk,t1fock%elm1,nb,yo,nb,0.0E0_realk,w1,nb)
    !
    ! Eij[i;j] <= Co[alpha;i]^T w1[alpha;j]
-   call dgemm('t','n',no,no,nb,1.0E0_realk,yo,nb,w1,nb,0.0E0_realk,Eij,no)
+   call dgemm('t','n',no,no,nb,1.0E0_realk,Co,nb,w1,nb,0.0E0_realk,Eij,no)
 
 
    ! Get rest of Eij contributions
    ! -----------------------------
    !
-   ! w1[i,Q,a] <= B[Q,i,a] (reordering)
-   call array_reorder_3d(1.0e0_realk,B,nx,no,nv,[2,1,3],0.0e0_realk,w1)
+   ! w1[j,Q,c] <= B[Q,j,c] (reordering)
+   call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[2,1,3],0.0e0_realk,w1)
    !
-   ! Eij[i;j] <= w1[i;Q,a] Y[Q,a;j]
-   call dgemm('n','n',no,no,nx*nv,1.0E0_realk,w1,no,Y,nx*nv,1.0E0_realk,Eij,no)
+   ! Eij[i;j] <= Y[Q,c;i]^T w1[j;Q,c]^T
+   call dgemm('t','t',no,no,nx*nv,1.0E0_realk,Yinter%elm1,nx*nv,w1,no,1.0E0_realk,Eij,no)
 
 
-   call mem_dealloc(Y)
-   call mem_dealloc(B)
+   !call mem_dealloc(Y)
+   !call mem_dealloc(B)
 
 end subroutine get_E_intermediates
 
