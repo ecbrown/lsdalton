@@ -22,3 +22,6 @@
 [submodule "external/qcmatrix"]
 	path = external/qcmatrix
 	url = https://gitlab.com/bingao/qcmatrix.git
+[submodule "ScaTeLib"]
+	path = external/ScaTeLib
+	url = git@gitlab.com:pett/ScaTeLib.git
