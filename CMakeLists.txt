@@ -105,8 +105,10 @@ include(ConfigMPI)
 
 #at this point we can check whether to actvate DEC or not
 if( ENABLE_DEC )
-   if( NOT ENABLE_MPI3_FEATURES )
-      set(ENABLE_DEC OFF)
+   if(ENABLE_MPI)
+      if( NOT ENABLE_MPI3_FEATURES )
+         set(ENABLE_DEC OFF)
+      endif()
    endif()
    if( NOT PTR_RESHAPE_WORKS )
       set(ENABLE_DEC OFF)
