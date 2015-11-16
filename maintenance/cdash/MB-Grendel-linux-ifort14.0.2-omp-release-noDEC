@@ -14,7 +14,6 @@ source /com/intel/composer_xe_2013_sp1.2.144/mkl/bin/mklvars.sh intel64
 cd $TMP_DIR
 export DALTON_TMPDIR=$SCRATCH_DIR
 export DALTON_NUM_MPI_PROCS=1
-export CTEST_PROJECT_NAME=LSDALTON
 ./setup --fc=ifort --cc=icc --cxx=icpc --timings --blas=none --lapack=none --explicit-libs="-Llib -L/com/intel/composer_xe_2013_sp1.2.144/mkl/lib/intel64 -lmkl_intel_lp64 -lmkl_core -lmkl_intel_thread -openmp -lpthread -lm" --omp -D BUILDNAME="MB-Grendel-linux-ifort14.0.2-omp-release-noDEC"
 cd $TMP_DIR/build
 ctest -D Nightly -L linsca
