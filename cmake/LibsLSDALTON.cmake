@@ -135,13 +135,6 @@ add_library(
 
 target_link_libraries(matrixulib matrixolib)
 
-if(ENABLE_PCMSOLVER)
-    set(EXTERNAL_LIBS ${PCMSOLVER_LIBS} ${EXTERNAL_LIBS})
-    add_library(
-        lspcm
-        ${LSDALTON_PCM_SOURCES})
-endif()
-
 if(ENABLE_RSP)
     set(ExternalProjectCMakeArgs
         -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
@@ -549,7 +542,7 @@ set(LIBS_TO_MERGE ${LIBS_TO_MERGE}
     )
 if(ENABLE_PCMSOLVER)
 	set(LIBS_TO_MERGE ${LIBS_TO_MERGE} lspcm)
-endif()	
+endif()
 if(ENABLE_QCMATRIX)
     set(LIBS_TO_MERGE ${LIBS_TO_MERGE} ls_qcmatrix_wrapper)
 endif()
@@ -586,13 +579,13 @@ if(NOT ENABLE_CHEMSHELL)
     target_link_libraries(
         lsdalton.x
         lsdalton
-	${PCMSOLVER_LIBS}
+        ${PCMSOLVER_LIBS}
         )
 
     target_link_libraries(
         lslib_tester.x
         lsdalton
-	${PCMSOLVER_LIBS}
+        ${PCMSOLVER_LIBS}
         )
 endif()
 
