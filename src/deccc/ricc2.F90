@@ -309,7 +309,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    call time_start_phase(PHASE_INIT,twall=ttot)
 
    ! DBG 
-   dbg = .true.
+   dbg = .false.
    dbg2 = .false.
 
 
@@ -961,9 +961,6 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij,Yinter,
    !
    ! Eab[a;b] <= Eab[a;b] - w1[a;Q,k] B[Q,k;b]
    call dgemm('n','n',nv,nv,nx*no,-1.0E0_realk,w1,nv,Bov,nx*no,1.0E0_realk,Eab,nv)
-
-   write(DECinfo%output,'(/,a)') "Eab matrix"
-   call ls_output(Eab, 1, nv, 1, nv, nv, nv, 1, DECinfo%output)
 
    ! Get T1-transformed fock matrix ~F_ij
    ! ------------------------------------

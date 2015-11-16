@@ -276,10 +276,11 @@ contains
       type(tensor), intent(inout), optional :: m1f,m2f
       type(decfrag), intent(inout), optional :: frag
       logical :: fj
-      integer :: os,vs, solver_job, solver_ccmodel,nnod
+      integer :: os,vs, solver_job, solver_ccmodel,nnod,nexc
       type(tensor) :: mp2_amp
       type(array4) :: t2a4,VOVOa4, m2a4, mp2a4
       type(array2) :: t1a2, m1a2
+      real(realk), pointer :: eival(:)
       nnod = 1
 #ifdef VAR_MPI
       nnod = infpar%lg_nodtot
@@ -318,7 +319,17 @@ contains
 
       ! Calculate CCSD eigenvalues if requested
       if(DECinfo%CCexci) then
-         call ccsd_eigenvalue_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f)
+         nexc = DECinfo%JacobianNumEival
+         call mem_alloc(eival,nexc)
+         select case (ccmodel)
+         case(MODEL_RICC2)
+            call non_linear_davisdon_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,&
+               & t1f,t2f,nexc,eival)
+         case default
+            call ccsd_eigenvalue_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,&
+               & nexc,eival)
+         end select
+         call mem_dealloc(eival)
       end if
 
    end subroutine ccsolver_job

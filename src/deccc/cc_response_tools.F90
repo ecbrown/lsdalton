@@ -25,7 +25,8 @@ module cc_response_tools_module
   use dec_tools_module
   use ricc2_module
 
-  public get_ccsd_multipliers_simple, ccsd_eigenvalue_solver
+  public get_ccsd_multipliers_simple, ccsd_eigenvalue_solver, &
+     & non_linear_davisdon_solver
   private
 
 contains
@@ -2616,12 +2617,106 @@ contains
 
     end subroutine one_electron_trial_T1_integrals
 
+   
+    subroutine non_linear_davisdon_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem, &
+          & t1,t2,nexc,eival)
+
+      implicit none
+
+      !> coupled cluster model
+      integer, intent(in) :: ccmodel
+      !> Number of atomic/occupied/virtual orbitals
+      integer,intent(in) :: nb,no,nv
+      !> Fock matrix in AO basis
+      real(realk),intent(in) :: fAO(nb,nb)
+      !> LS item structure
+      type(lsitem), intent(inout) :: MyLsItem
+      !> Occupied and virtual MO coefficients
+      !> (in practice these are intent(in))
+      real(realk),intent(inout) :: Co(nb,no),Cv(nb,nv)
+      !> Singles and doubles amplitudes
+      !> (effectively intent(in) but need to be intent(inout) for practical purposes)
+      type(tensor),intent(inout) :: t1,t2
+      !> nexcitation energies
+      integer, intent(in) :: nexc
+      !> excitation energies
+      real(realk), intent(inout) :: eival(nexc)
+
+      integer :: i, macroiter
+      real(realk) :: freqold, freqnew,dif, thres
+      logical :: converged
+
+      ! sanity check
+      ! ------------
+      if (nexc > 1) then
+         call lsquit("non_linear_davidson_solver: not implemented for more &
+            & than one eigenvalue yet",DECinfo%output)
+      end if
+
+      ! starting guess eigenvalue is set to zero
+      ! ----------------------------------------
+      do i=1,nexc
+         eival(i) = 0.0E0_realk
+      end do
+      converged = .false.
+      thres = 1.0E-4_realk
+
+      ! Macroiteration loops until self-consistency
+      ! -------------------------------------------
+      do macroiter=1,DECinfo%maxiter
+
+         freqold = eival(1)
+
+         ! Solve eigenvalue problem for given freq
+         ! ---------------------------------------
+         call ccsd_eigenvalue_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem,t1,t2,nexc,eival)
+
+         ! check convergence
+         ! -----------------
+         dif = abs(freqold-eival(1))
+         if (dif < thres) then
+            converged = .true.
+            write(DECinfo%output,'(/,x,a)')     "MACROITERATION CONVERGED!!!"
+            write(DECinfo%output,'(x,a,E10.4)') "    FREQUENCY  = ",eival(1)
+            write(DECinfo%output,'(x,a,I4)')    "    #ITERATION = ",macroiter
+            exit
+         else
+            write(DECinfo%output,'(/,x,a)')     "MACROITERATION NOT CONVERGED:"
+            write(DECinfo%output,'(x,a,E10.4)') "    DIFFERENCE = ",dif
+            write(DECinfo%output,'(x,a,E10.4)') "    THRESHOLD  = ",thres
+            write(DECinfo%output,'(x,a,I4)')    "    #ITERATION = ",macroiter
+         end if
+
+      end do
+
+      if (converged) then
+         write(DECinfo%output,'(x,a)') 'JAC '
+         write(DECinfo%output,'(x,a)') 'JAC '
+         write(DECinfo%output,'(x,a)') 'JAC '
+         write(DECinfo%output,'(x,a)') 'JAC **********************************************************'
+         write(DECinfo%output,'(x,a)') 'JAC CC excitation energies'
+         write(DECinfo%output,'(x,a)') 'JAC **********************************************************'
+         write(DECinfo%output,'(x,a)') 'JAC '
+         write(DECinfo%output,'(x,a)') 'JAC      Exci.    Hartree           eV            cm-1       '
+         write(DECinfo%output,'(x,a,i7,4X,3g15.7)') 'JAC ',1,eival(1),eival(1)*hartree_to_eV,eival(1)*hartree_to_cm1
+         write(DECinfo%output,'(x,a)') 'JAC '
+         write(DECinfo%output,'(x,a)') 'JAC **********************************************************'
+         write(DECinfo%output,'(x,a)') 'JAC '
+         write(DECinfo%output,'(x,a)') 'JAC '
+         write(DECinfo%output,'(x,a)') 'JAC '
+      else
+         call lsquit("non_linear_davidson_solver did not converged!!",DECinfo%output)
+      end if
+
+
+    end subroutine non_linear_davisdon_solver
+
 
     !> \brief Noddy code implementation of Davidson eigenvalue solver (J. Comp. Phys. 17, 87 (1975))
     !> for Jacobian right-hand side eigenvalue problem to get CCSD excitation energies.
     !> \author Kasper Kristensen
     !> \date June 2015
-    subroutine ccsd_eigenvalue_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem,t1,t2)
+    subroutine ccsd_eigenvalue_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem,t1,t2,k,eival)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -2637,14 +2732,19 @@ contains
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
       type(tensor),intent(inout) :: t1,t2
+      !> nexcitation energies
+      integer, intent(in) :: k
+      !> excitation energies
+      real(realk), intent(inout) :: eival(k)
+
       real(realk),pointer :: lambdaREAL(:),Arbig(:,:),alphaR(:,:),alphaL(:,:),Ar(:,:),alpha(:,:)
-      integer :: Mold,k,M,p,i,j,iter
+      integer :: Mold,M,p,i,j,iter
       integer(kind=long) :: maxnumeival,O,V
       type(tensor),pointer :: b1(:), b2(:),Ab1(:),Ab2(:)
       type(tensor) :: q1,zeta1,q2,zeta2,bopt1,bopt2
       type(tensor) :: xo,xv,yo,yv,t1fock,Co_tensor,Cv_tensor
       real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc
-      real(realk),pointer :: res(:),lambdaIMAG(:),eival(:),singlescomp(:)
+      real(realk),pointer :: res(:),lambdaIMAG(:),singlescomp(:)
       real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:)
       logical,pointer :: conv(:),singleex(:)
       logical :: allconv, use_singles, use_doubles
@@ -2663,13 +2763,10 @@ contains
       select case (ccmodel)
       case(MODEL_RICC2)
          use_doubles = .false.
-         ! Only one eigenvalue at a time
-         k=1
       case default
          use_doubles = .true.
-         ! How many eigenvalues k?
-         k=DECinfo%JacobianNumEival
       end select
+
       use_singles = DECinfo%use_singles
       print *, "use_singles, use_doubles",use_singles, use_doubles
 
@@ -2772,7 +2869,6 @@ contains
       call mem_alloc(res,k)
       call mem_alloc(conv,k)
       call mem_alloc(singleex,M)
-      call mem_alloc(eival,k)
       call mem_alloc(singlescomp,k)
       conv=.false.
       allconv=.false.
@@ -2806,13 +2902,12 @@ contains
          singleex = .true.
          call eigenvalue_startguess_singles(nb,mylsitem,M,no,nv,eocc,evir,b1(1:M),lambdaREAL)
       end if
-      eival(1:k) = lambdaREAL(1:k)
-      ! HACK H20 STO-3G
-      eival(1) = 0.4741574
-      ! HACK H20 3-21G
-      eival(1) = 0.3236781
-      ! HACK H20 cc-pVDZ
-      eival(1) = 0.2981319
+      select case(ccmodel)
+      case(MODEL_RICC2)
+         lambdaREAL(1:k) = eival(1:k) ! from input
+      case default
+         eival(1:k) = lambdaREAL(1:k)
+      end select
 
 
       ! Form Jacobian right-hand transformations A b on initial M trial vectors b
@@ -3205,7 +3300,6 @@ contains
 
       call mem_dealloc(eocc)
       call mem_dealloc(evir)
-      call mem_dealloc(eival)
       call mem_dealloc(singlescomp)
       call mem_dealloc(singleex)
       call mem_dealloc(res)
