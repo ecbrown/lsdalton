@@ -7621,10 +7621,6 @@ ENDDO
 CALL retrieve_Output(lupri,setting,K,setting%IntegralTransformGC)
 
 DO idmat=1,ndmat
-!   IF(mat_is_scalapack_type())THEN
-!      write(lupri,*)'The Exchange matrix idmat=',idmat
-!      call mat_print(K(idmat),1,K(idmat)%nrow,1,K(idmat)%ncol,lupri)
-!   ENDIF
   call mat_daxpy(-1E0_realk,K(idmat),F(idmat))
   call mat_free(K(idmat))
 ENDDO

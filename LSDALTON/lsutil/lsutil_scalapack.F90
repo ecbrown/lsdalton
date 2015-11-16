@@ -335,10 +335,10 @@ integer :: TMP(tensor%nLSAO),I,n1,n2,maxBat,maxAng,s1,s2,mynum2,job,S1A,S2A,J
 TYPE(LSAOTENSOR),pointer    :: lsao
 REAL(REALK),pointer     :: elms(:)
 REAL(REALK),pointer     :: elms2(:,:,:),TmpBlock(:,:,:)
-integer :: DIM,nelms,IATOM1,IATOM2
+integer :: DIM,nelms
 integer :: nbat1,nbat2,Jbat,Ibat,offset2,offset1,JORB
 integer :: Iangmom,Jangmom,nOrbA,nOrbB,sA,sB,IMAT,IELM,IORB
-integer :: II2,JJ2,IIn(4),nbastII,JATOM,ndimJ,IATOM
+integer :: IIn(4),nbastII,JATOM,ndimJ,IATOM
 #ifdef VAR_MPI
 #ifdef VAR_SCALAPACK  
 call lsmpi_barrier(scalapack_comm)
@@ -385,15 +385,51 @@ DO JATOM = 1,TENSOR%nAtom(JJ)
          maxAng = tensor%LSAO(I)%maxAng 
          s1 = tensor%LSAO(I)%startGlobalOrb(1+(II-1)*maxAng*maxBat)
          n1 = tensor%LSAO(I)%nLocal(II)
-         IELM=0
-         DO IMAT = 1,nTmpScalapackMat
-            DO JORB = 1,ndimJ
-               DO IORB = 0,n1-1
-                  IELM = IELM + 1
-                  TmpBlock(s1+IORB,JORB,IMAT) = elms(IELM)
+
+         DIM = size(lsao%elms)
+         nelms = lsao%nelms
+         IF(maxAng.NE.1)THEN
+            !In the case of family type basis set we need to reorder the TENSOR%LSAO(I)%elms 
+            !to correspond to the family basisset ordering
+            nbat1 = TENSOR%nAOBATCH(IATOM,II)
+            nbat2 = TENSOR%nAOBATCH(JATOM,JJ)
+            
+            IELM = 0
+            DO IMAT = 1,nTmpScalapackMat
+             DO Jbat = 1,nbat2
+              offset2 = (Jbat-1)*maxAng+(JJ-1)*maxBat*maxAng
+              DO Jangmom = 1,lsao%nAngmom(Jbat+(JJ-1)*maxBat)
+               nOrbB = lsao%nOrb(Jangmom+offset2)
+               sB = lsao%startGlobalOrb(Jangmom+offset2)&
+                    & - lsao%startGlobalOrb(1+(JJ-1)*maxBat*maxAng)
+               DO JORB = 1,nOrbB
+                DO Ibat = 1,nbat1
+                 offset1 = (Ibat-1)*maxAng+(II-1)*maxBat*maxAng
+                 DO Iangmom = 1,lsao%nAngmom(Ibat+(II-1)*maxBat)
+                  nOrbA = lsao%nOrb(Iangmom+offset1)
+                  sA = lsao%startGlobalOrb(Iangmom+offset1)&
+                       & - lsao%startGlobalOrb(1+(II-1)*maxBat*maxAng)
+                  DO IORB = 1,nOrbA
+                   IELM = IELM+1
+                   TmpBlock(s1-1+(sA+IORB),sB+JORB,IMAT) = elms(IELM)
+                  ENDDO
+                 ENDDO
+                ENDDO
                ENDDO
+              ENDDO
+             ENDDO
             ENDDO
-         ENDDO
+         ELSE
+            IELM=0
+            DO IMAT = 1,nTmpScalapackMat
+             DO JORB = 1,ndimJ
+              DO IORB = 0,n1-1
+                 IELM = IELM + 1
+                 TmpBlock(s1+IORB,JORB,IMAT) = elms(IELM)
+              ENDDO
+             ENDDO
+            ENDDO
+         ENDIF
       ENDIF
    ENDDO
    !Reduction
