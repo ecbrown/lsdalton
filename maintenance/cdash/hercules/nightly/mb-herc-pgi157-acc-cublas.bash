@@ -5,7 +5,6 @@ export LM_LICENSE_FILE=/opt/pgi/license.dat
 source /opt/pgi/linux86-64/15.7/pgi.sh
 export LD_LIBRARY_PATH=/opt/pgi/15.7/share_objects/lib64:$LD_LIBRARY_PATH
 export OMP_NUM_THREADS=6
-export CTEST_PROJECT_NAME=LSDALTON
 export CUDA_HOME=/usr/local/cuda-7.5
 export LD_LIBRARY_PATH=${CUDA_HOME}/lib64
 export PATH=${CUDA_HOME}/bin:${PATH}
