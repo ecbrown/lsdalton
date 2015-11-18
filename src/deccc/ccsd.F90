@@ -804,8 +804,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #endif
 #endif
 #endif
-!`DIL: temporary:
-!#undef DIL_ACTIVE
 
      !> CC model
      integer,intent(in) :: ccmodel
@@ -5024,7 +5022,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      integer(kind=8),intent(in)::o2v2
      real(realk),intent(inout)::ppf(:)
      real(realk),intent(inout)::qqf(:)
-     real(realk), pointer :: w1(:) !``DIL: Used to be o2v2, but it is not used in Schemes 2 and 1
+     real(realk), pointer :: w1(:) !`DIL: Used to be o2v2, but it is not used in Schemes 2 and 1
      type(tensor),intent(inout) :: t2
      real(realk),pointer:: xo(:)
      real(realk),pointer:: yv(:)
@@ -5889,7 +5887,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            locally_stored_v2o2  = 0
         case(1)
            locally_stored_tiles = locally_stored_tiles * 3
-           locally_stored_v2o2  = dil_buf_size !`DIL: This is not O2V2 (just a const size buffer)
+           locally_stored_v2o2  = dil_buf_size !`DIL: This is not O2V2 (just a const size buffer for tensor algebra)
         case(0)
            print *,"WARNING(ccsd_residual_integral_driven): this is a hack to use scheme 0"
            locally_stored_tiles = locally_stored_tiles * 3
