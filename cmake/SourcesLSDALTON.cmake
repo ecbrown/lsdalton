@@ -270,15 +270,6 @@ set(GEOOPT_SOURCES
     src/geomopt/q_to_x.F90
     src/geomopt/dqdx.cpp
     )
-set(LSDALTON_PCM_SOURCES
-    src/pcm/pcm_config.F90
-    src/pcm/pcm_utils.F90
-    src/pcm/pcm_write.F90
-    src/pcm/pcm_integrals.F90
-    src/pcm/pcm_scf.F90
-    src/pcm/pcm_linrsp.F90
-    src/pcm/pcm_precision.F90
-    )
 set(LINEARS_SOURCES
     src/linears/configurationType.F90
     src/linears/LocTypes.F90
@@ -712,8 +703,3 @@ set(LSDALTON_FREE_FORTRAN_SOURCES
     ${ICHORLIB_SOURCES}
     ${LS_QCMATRIX_SOURCES}
  )
-if(ENABLE_PCMSOLVER)
-    set(LSDALTON_FREE_FORTRAN_SOURCES
-        ${LSDALTON_FREE_FORTRAN_SOURCES}
-        ${LSDALTON_PCM_SOURCES})
-endif()

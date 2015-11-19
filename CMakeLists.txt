@@ -70,18 +70,14 @@ option(ENABLE_BUILTIN_BLAS   "Enable builtin BLAS implementation (slow)"        
 option(ENABLE_AUTO_BLAS      "Enable CMake to autodetect BLAS"                  ON)
 option(ENABLE_BUILTIN_LAPACK "Enable builtin LAPACK implementation (slow)"      OFF)
 option(ENABLE_AUTO_LAPACK    "Enable CMake to autodetect LAPACK"                ON)
-option(ENABLE_DEC            "Enable Divide-Expand-Consolidate module"          OFF)
+option(ENABLE_DEC            "Enable Divide-Expand-Consolidate module"          ON)
+option(FORCE_DEC             "Force Enable Divide-Expand-Consolidate module"    OFF)
 option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             OFF)
 option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
 
 # Gen1Int interface, OpenRSP needs QcMatrix library
 if(ENABLE_OPENRSP)
     set(ENABLE_QCMATRIX ON)
-endif()
-
-# Disable PCMSolver library for PGI
-if((CMAKE_CXX_COMPILER_ID MATCHES PGI) OR (CMAKE_CXX_COMPILER_ID MATCHES Cray))
-    set(ENABLE_PCMSOLVER OFF)
 endif()
 
 set(EXTERNAL_LIBS)
@@ -102,6 +98,32 @@ include(ConfigMath)
 
 include(ConfigExplicitLibs)
 include(ConfigMPI)
+
+# Patrick Ettenhuber:
+# at this point we can check whether to actvate DEC or not. This should be done with 
+# cmake_dependent_option(ENABLE_DEC "Enable the Divide-Expand-Consolidate CC" ON "ENABLE_MPI3_FEATURES;PTR_RESHAPE_WORKS" OFF)
+# but the keyword is not known (on my computer) even though it is documented here: https://cmake.org/cmake/help/v3.0/module/CMakeDependentOption.html
+if( ENABLE_DEC )
+   if(ENABLE_MPI)
+      if( NOT ENABLE_MPI3_FEATURES )
+         set(ENABLE_DEC OFF)
+      endif()
+   endif()
+   if( NOT PTR_RESHAPE_WORKS )
+      set(ENABLE_DEC OFF)
+   endif()
+endif()
+if( FORCE_DEC )
+   set(ENABLE_DEC ON)
+endif()
+
+# Patrick Ettenhuber:
+# set tensors on if dec is enabled. Again, This should be done with 
+# cmake_dependent_option(ENABLE_TENSORS "Use ScaTeLib" ON "ENABLE_DEC" OFF)
+if( ENABLE_DEC )
+   set(ENABLE_TENSORS ON)
+endif()
+
 include(ConfigSafeGuards)
 include(GenericMacros)
 include(BinaryInfo)

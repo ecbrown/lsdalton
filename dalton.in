@@ -480,6 +480,7 @@ fi
 if [ "x$pcmfil" != "x" ]; then 
   if [ -s $WRKDIR/$pcmfil.$PCMEXT -a -r $WRKDIR/$pcmfil.$PCMEXT ]; then
      cp $WRKDIR/$pcmfil.$PCMEXT pcmsolver.inp
+     python @PCMSOLVER_PARSE_DIR@/pcmsolver.py pcmsolver.inp
   else
      echo "$WRKDIR/$pcmfil.$PCMEXT for PCM does not exist or is not readable"
      dalton_exitcode=1

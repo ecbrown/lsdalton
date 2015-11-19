@@ -145,8 +145,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    real(realk) :: tcpu_start,twall_start, tcpu_end,twall_end,MemEstimate
    real(realk) :: MemStep1,MemStep2,MemStep3,TS4,TE4,MaxMemoryUsageGB
    integer ::CurrentWait(2),nAwaitDealloc,iAwaitDealloc,oldAORegular,oldAOdfAux
-   integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch
-   integer :: noccOut,nvirtOut,MaxOccSize,offsetO
+   integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch,nsize4,incremChaIn
+   integer :: noccOut,nvirtOut,MaxOccSize,offsetO,incremLogIn,incremDPIn,incremIntegerIn
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
    logical :: use_bg_buf
    integer(kind=ls_mpik)  :: request5,request6
@@ -559,27 +559,124 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
    CALL LSTIMER('DECRIMP2: INIT ',TS2,TE2,LUPRI,FORCEPRINT)
 
-   ! *************************************
-   ! Get arrays for transforming integrals: Cocc,Cvirt,UoccEOST,UvirtT,UvirtEOST,UoccT
-   ! *************************************
-   ! CDIAGocc, CDIAGvirt:  MO coefficients for basis where Fock matrix is diagonal
-   ! Uocc, Uvirt: Transform from diagonal basis to local basis (and vice versa)
-   ! Note: Uocc and Uvirt have indices (local,diagonal)
 
-   if(fc) then
-      ! Special routine for MP2 density/gradient using frozen core approx.
-      ! Note: The occupied coefficient matrices CDIAGocc and Uocc and the eigenvalues EVocc
-      !       refer only to the valence space, while
-      !       LoccTALL, CDIAGoccTALL, and UoccALL refer to both core+valence!
-      ! Special note: CDIAGoccTALL have valence orbitals BEFORE core orbitals, see
-      !               get_MP2_integral_transformation_matrices_fc!
-      call get_MP2_integral_transformation_matrices_fc(MyFragment,CDIAGocc, CDIAGvirt, Uocc, Uvirt, &
-         & LoccTALL, CDIAGoccTALL, UoccALL, EVocc, EVvirt)
-      call array2_free(LoccTALL)
-   else  ! not frozen core or simple energy calculation
-      call get_MP2_integral_transformation_matrices(MyFragment,CDIAGocc, CDIAGvirt, Uocc, Uvirt, &
-         & EVocc, EVvirt)
+   if(master) then
+      ! *************************************
+      ! Get arrays for transforming integrals: Cocc,Cvirt,UoccEOST,UvirtT,UvirtEOST,UoccT
+      ! *************************************
+      ! CDIAGocc, CDIAGvirt:  MO coefficients for basis where Fock matrix is diagonal
+      ! Uocc, Uvirt: Transform from diagonal basis to local basis (and vice versa)
+      ! Note: Uocc and Uvirt have indices (local,diagonal)
+      
+      if(fc) then
+         ! Special routine for MP2 density/gradient using frozen core approx.
+         ! Note: The occupied coefficient matrices CDIAGocc and Uocc and the eigenvalues EVocc
+         !       refer only to the valence space, while
+         !       LoccTALL, CDIAGoccTALL, and UoccALL refer to both core+valence!
+         ! Special note: CDIAGoccTALL have valence orbitals BEFORE core orbitals, see
+         !               get_MP2_integral_transformation_matrices_fc!
+         call get_MP2_integral_transformation_matrices_fc(MyFragment,CDIAGocc, CDIAGvirt, Uocc, Uvirt, &
+              & LoccTALL, CDIAGoccTALL, UoccALL, EVocc, EVvirt)
+         call array2_free(LoccTALL)
+      else  ! not frozen core or simple energy calculation
+         call get_MP2_integral_transformation_matrices(MyFragment,CDIAGocc, CDIAGvirt, Uocc, Uvirt, &
+              & EVocc, EVvirt)
+      end if
+   else
+      !allocate space
+      CDIAGocc = array2_init([nbasis,nocc])
+      CDIAGvirt = array2_init([nbasis,nvirt])
+      Uocc = array2_init([nocc,nocc])
+      Uvirt = array2_init([nvirt,nvirt])
+      if(fc) then
+         CDIAGoccTALL = array2_init([nocctot,nbasis])
+         UoccALL = array2_init([nocctot,nocctot])
+      endif
+   endif
+   ! *************************************************************
+   ! *                    Start up MPI slaves                    *
+   ! *************************************************************
+
+#ifdef VAR_MPI
+
+   ! Only use slave helper if there is at least one local slave available.
+   if(infpar%lg_nodtot.GT.1) then
+      wakeslave=.true.
+      CollaborateWithSlaves=.true.
+   else
+      wakeslave=.false.
+      CollaborateWithSlaves=.false.
    end if
+
+   ! Master starts up slave
+   StartUpSlaves: if(wakeslave .and. master) then
+
+      bat%MaxAllowedDimAlpha = 0
+      bat%MaxAllowedDimGamma = 0
+      bat%virtbatch = 0
+      bat%size1=0
+      bat%size2=0
+      bat%size3=0
+
+      ! Sanity check
+      if(.not. MyFragment%BasisInfoIsSet) then
+         call lsquit('MP2_RI_EnergyContributions: &
+            & Basis info for master is not set!',-1)
+      end if
+
+      call time_start_phase( PHASE_COMM )
+      ! Wake up slaves to do the job: slaves awoken up with (RIMP2INAMP)
+      ! and call MP2_RI_EnergyContribution_slave which calls
+      ! mpi_communicate_mp2_int_and_amp and then MP2_RI_EnergyContribution.
+      call ls_mpibcast(RIMP2INAMP,infpar%master,infpar%lg_comm)
+      ! Communicate fragment information to slaves
+      call mpi_communicate_mp2_int_and_amp(MyFragment,bat,first_order,.true.)
+
+      nsize4 = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt+10
+      if(fc) nsize4 = nsize4 + nocctot*nbasis + nocctot*nocctot
+      call LSMPI_BUFFER_GET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
+      call LSMPI_BUFFER_SET_INCREM(10,nsize4,10,10)
+
+      call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+      call ls_mpi_buffer(CDIAGocc%val,nbasis,nocc,infpar%master)  
+      call ls_mpi_buffer(CDIAGvirt%val,nbasis,nvirt,infpar%master) 
+      call ls_mpi_buffer(Uocc%val,nocc,nocc,infpar%master) 
+      call ls_mpi_buffer(Uvirt%val,nvirt,nvirt,infpar%master) 
+      call ls_mpi_buffer(EVocc,nocc,infpar%master) 
+      call ls_mpi_buffer(EVvirt,nvirt,infpar%master) 
+      if(fc) then
+         call ls_mpi_buffer(CDIAGoccTALL%val,nocctot,nbasis,infpar%master) 
+         call ls_mpi_buffer(UoccALL%val,nocctot,nocctot,infpar%master) 
+      end if
+      call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+      call LSMPI_BUFFER_SET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
+
+      call time_start_phase( PHASE_WORK )
+   elseif(wakeslave)then
+      call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+      call ls_mpi_buffer(CDIAGocc%val,nbasis,nocc,infpar%master)  
+      call ls_mpi_buffer(CDIAGvirt%val,nbasis,nvirt,infpar%master) 
+      call ls_mpi_buffer(Uocc%val,nocc,nocc,infpar%master) 
+      call ls_mpi_buffer(Uvirt%val,nvirt,nvirt,infpar%master) 
+      call ls_mpi_buffer(EVocc,nocc,infpar%master) 
+      call ls_mpi_buffer(EVvirt,nvirt,infpar%master) 
+      if(fc) then
+         call ls_mpi_buffer(CDIAGoccTALL%val,nocctot,nbasis,infpar%master) 
+         call ls_mpi_buffer(UoccALL%val,nocctot,nocctot,infpar%master) 
+      end if
+      call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+   endif StartUpSlaves
+   CALL LSTIMER('DECRIMP2: WakeSlaves ',TS2,TE2,LUPRI,FORCEPRINT)
+   mynum = infpar%lg_mynum
+   numnodes = infpar%lg_nodtot
+   HSTATUS = 80
+   CALL MPI_GET_PROCESSOR_NAME(HNAME,HSTATUS,IERR)
+#else
+   mynum = 0
+   numnodes = 1
+   wakeslave = .false.
+   CollaborateWithSlaves = .false.
+#endif
 
    IF(DECinfo%RIMP2_Laplace)THEN
       !  tau(a,l) = exp(epsilon_A*amp_l)   !l is the laplace points
@@ -679,58 +776,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    !$acc enter data copyin(EVocc,EVvirt,UoccEOST,UvirtEOST,UoccT,UvirtT) if(.not. fc)
    !$acc enter data copyin(EVocc,EVvirt,UoccEOST,UvirtEOST,UoccT,UvirtT,UoccallT) if(fc)
    !$acc enter data copyin(TauOcc,TauVirt,LaplaceW) if(DECinfo%RIMP2_Laplace)
-
-   ! *************************************************************
-   ! *                    Start up MPI slaves                    *
-   ! *************************************************************
-
-#ifdef VAR_MPI
-
-   ! Only use slave helper if there is at least one local slave available.
-   if(infpar%lg_nodtot.GT.1) then
-      wakeslave=.true.
-      CollaborateWithSlaves=.true.
-   else
-      wakeslave=.false.
-      CollaborateWithSlaves=.false.
-   end if
-
-   ! Master starts up slave
-   StartUpSlaves: if(wakeslave .and. master) then
-
-      bat%MaxAllowedDimAlpha = 0
-      bat%MaxAllowedDimGamma = 0
-      bat%virtbatch = 0
-      bat%size1=0
-      bat%size2=0
-      bat%size3=0
-
-      ! Sanity check
-      if(.not. MyFragment%BasisInfoIsSet) then
-         call lsquit('MP2_RI_EnergyContributions: &
-            & Basis info for master is not set!',-1)
-      end if
-
-      call time_start_phase( PHASE_COMM )
-      ! Wake up slaves to do the job: slaves awoken up with (RIMP2INAMP)
-      ! and call MP2_RI_EnergyContribution_slave which calls
-      ! mpi_communicate_mp2_int_and_amp and then MP2_RI_EnergyContribution.
-      call ls_mpibcast(RIMP2INAMP,infpar%master,infpar%lg_comm)
-      ! Communicate fragment information to slaves
-      call mpi_communicate_mp2_int_and_amp(MyFragment,bat,first_order,.true.)
-      call time_start_phase( PHASE_WORK )
-   endif StartUpSlaves
-   CALL LSTIMER('DECRIMP2: WakeSlaves ',TS2,TE2,LUPRI,FORCEPRINT)
-   mynum = infpar%lg_mynum
-   numnodes = infpar%lg_nodtot
-   HSTATUS = 80
-   CALL MPI_GET_PROCESSOR_NAME(HNAME,HSTATUS,IERR)
-#else
-   mynum = 0
-   numnodes = 1
-   wakeslave = .false.
-   CollaborateWithSlaves = .false.
-#endif
 
    ABdecompCreate = .TRUE.
    IF(fc)THEN
@@ -2533,11 +2578,11 @@ subroutine RIMP2_calc_toccB2(nvirt,noccEOS,tocc,UvirtT,toccEOS)
    integer :: BLOC,JLOC,ILOC,ALOC,ADIAG
    real(realk) :: TMP,gpuflops
 #ifdef VAR_OPENACC
-   !$ACC PARALLEL LOOP COLLAPSE(4) &
-   !$ACC PRIVATE(BLOC,JLOC,ILOC,ALOC,ADIAG,TMP) &
-   !$acc firstprivate(nvirt,noccEOS) &
-   !$acc present(tocc,UvirtT,toccEOS)
-   !dir$ noblocking
+!   !$ACC PARALLEL LOOP COLLAPSE(4) &
+!   !$ACC PRIVATE(BLOC,JLOC,ILOC,ALOC,ADIAG,TMP) &
+!   !$acc firstprivate(nvirt,noccEOS) &
+!   !$acc present(tocc,UvirtT,toccEOS)
+!   !dir$ noblocking
 #else
    !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) &
    !$OMP PRIVATE(BLOC,JLOC,ILOC,ALOC,ADIAG,TMP) &
@@ -2547,12 +2592,12 @@ subroutine RIMP2_calc_toccB2(nvirt,noccEOS,tocc,UvirtT,toccEOS)
       do jLOC=1,noccEOS
          do aLOC=1,nvirt
 #ifdef VAR_OPENACC
-            !dir$ noblocking
+!            !dir$ noblocking
 #endif
             do iLOC=1,noccEOS
                TMP = 0.0E0_realk
 #ifdef VAR_OPENACC
-               !$ACC loop seq
+!               !$ACC loop seq
 #endif 
                do ADIAG=1,nvirt
                   TMP = TMP + tocc(ILOC,JLOC,ADIAG,BLOC)*UvirtT(ADIAG,aLOC)
@@ -2563,9 +2608,9 @@ subroutine RIMP2_calc_toccB2(nvirt,noccEOS,tocc,UvirtT,toccEOS)
       enddo
    enddo
 #ifdef VAR_OPENACC
-   !$ACC END PARALLEL LOOP
-   !  gpuflops = noccEOS*noccEOS*nvirt*nvirt*nvirt
-   !  call AddFLOP_FLOPonGPUaccouting(gpuflops)
+!   !$ACC END PARALLEL LOOP
+!   !  gpuflops = noccEOS*noccEOS*nvirt*nvirt*nvirt
+!   !  call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -3142,7 +3187,8 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    real(realk) :: MemStep1,MemStep2,MemStep3,TS4,TE4
    integer ::CurrentWait(2),nAwaitDealloc,iAwaitDealloc,oldAORegular,oldAOdfAux
    integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch
-   integer :: ncabsAO,ncabsMO,ncabs(2)
+   integer :: ncabsAO,ncabsMO,ncabs(2),nsize4,incremChaIn
+   integer :: incremLogIn,incremDPIn,incremIntegerIn
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
    logical :: use_bg_buf
    integer(kind=ls_mpik)  :: request5,request6
@@ -3343,7 +3389,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    ENDIF
    if(DECinfo%PL>0)THEN
       if(master) then
-         WRITE(*,'(A,2I3,4I6,1I5)')'RIMP2F12: DIM(nocc,noccEOS,nvirt,nvirtEOS,nbasis,nBasisAux,natoms)=',&
+         WRITE(*,'(A,2I3,4I6,1I5)')'RIMP2CCF12: DIM(nocc,noccEOS,nvirt,nvirtEOS,nbasis,nBasisAux,natoms)=',&
             & nocc,noccEOS,nvirt,nvirtEOS,nbasis,nBasisAux,natoms
       endif
    endif
@@ -3374,16 +3420,22 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       call mem_alloc(ABdecomp,nbasisAux,nbasisAux,'RIMP2Cc:ABdecomp')
    ENDIF
 
-   CALL LSTIMER('DECRIMP2: INIT ',TS2,TE2,LUPRI,FORCEPRINT)
+   CALL LSTIMER('DECRIMP2F12Ccoup: INIT ',TS2,TE2,LUPRI,FORCEPRINT)
 
-   ! ************************************************************************************
-   !  Get arrays for transforming integrals: Cocc,Cvirt,UoccEOST,UvirtT,UvirtEOST,UoccT *
-   ! ************************************************************************************
-   ! CDIAGocc, CDIAGvirt:  MO coefficients for basis where Fock matrix is diagonal
-   ! Uocc, Uvirt: Transform from diagonal basis to local basis (and vice versa)
-   ! Note: Uocc and Uvirt have indices (local,diagonal)
-
-   call get_MP2_integral_transformation_matrices(MyFragment,CDIAGocc,CDIAGvirt,Uocc,Uvirt,EVocc,EVvirt)
+   if(master) then
+      ! ************************************************************************************
+      !  Get arrays for transforming integrals: Cocc,Cvirt,UoccEOST,UvirtT,UvirtEOST,UoccT *
+      ! ************************************************************************************
+      ! CDIAGocc, CDIAGvirt:  MO coefficients for basis where Fock matrix is diagonal
+      ! Uocc, Uvirt: Transform from diagonal basis to local basis (and vice versa)
+      ! Note: Uocc and Uvirt have indices (local,diagonal)
+      call get_MP2_integral_transformation_matrices(MyFragment,CDIAGocc,CDIAGvirt,Uocc,Uvirt,EVocc,EVvirt)
+   else
+      CDIAGocc = array2_init([nbasis,nocc])
+      CDIAGvirt = array2_init([nbasis,nvirt])
+      Uocc = array2_init([nocc,nocc])
+      Uvirt = array2_init([nvirt,nvirt])
+   endif
 
    !CDiagoccALL
 
@@ -3448,9 +3500,31 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       call ls_mpibcast(ncabs,2,infpar%master,infpar%lg_comm)
       call ls_mpibcast(MyFragment%Ccabs,ncabsAO,ncabsMO,infpar%master,infpar%lg_comm)  
       call ls_mpibcast(dopair,infpar%master,infpar%lg_comm)
+      nsize4 = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt+10
+      call LSMPI_BUFFER_GET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
+      call LSMPI_BUFFER_SET_INCREM(10,nsize4,10,10)
+      call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+      call ls_mpi_buffer(CDIAGocc%val,nbasis,nocc,infpar%master)  
+      call ls_mpi_buffer(CDIAGvirt%val,nbasis,nvirt,infpar%master) 
+      call ls_mpi_buffer(Uocc%val,nocc,nocc,infpar%master) 
+      call ls_mpi_buffer(Uvirt%val,nvirt,nvirt,infpar%master) 
+      call ls_mpi_buffer(EVocc,nocc,infpar%master) 
+      call ls_mpi_buffer(EVvirt,nvirt,infpar%master) 
+      call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+      call LSMPI_BUFFER_SET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
+
       call time_start_phase( PHASE_WORK )
+   elseif(wakeslave)then
+      call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+      call ls_mpi_buffer(CDIAGocc%val,nbasis,nocc,infpar%master)  
+      call ls_mpi_buffer(CDIAGvirt%val,nbasis,nvirt,infpar%master) 
+      call ls_mpi_buffer(Uocc%val,nocc,nocc,infpar%master) 
+      call ls_mpi_buffer(Uvirt%val,nvirt,nvirt,infpar%master) 
+      call ls_mpi_buffer(EVocc,nocc,infpar%master) 
+      call ls_mpi_buffer(EVvirt,nvirt,infpar%master) 
+      call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
    endif StartUpSlaves
-   CALL LSTIMER('DECRIMP2: WakeSlaves ',TS2,TE2,LUPRI,FORCEPRINT)
+   CALL LSTIMER('DECRIMP2F12Ccoup: WakeSlaves ',TS2,TE2,LUPRI,FORCEPRINT)
    mynum = infpar%lg_mynum
    numnodes = infpar%lg_nodtot
    HSTATUS = 80
@@ -3461,7 +3535,6 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    wakeslave = .false.
    CollaborateWithSlaves = .false.
 #endif
-
    IF(master)THEN
       Fca_local(:,1:nvirt) = Myfragment%Fcp(:,offset+nocc+1:(nocc+offset+nvirt))
    ENDIF
@@ -3546,7 +3619,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
 
    call array2_free(Uocc)
    call array2_free(Uvirt)
-   CALL LSTIMER('DECRIMP2: TransMats ',TS2,TE2,LUPRI,FORCEPRINT)
+   CALL LSTIMER('DECRIMP2F12Ccoup: TransMats ',TS2,TE2,LUPRI,FORCEPRINT)
 
    !!$acc enter data copyin(EVocc,EVvirt,UoccEOST,UvirtEOST,UoccT,UvirtT)
    !!$acc enter data copyin(TauOcc,TauVirt,LaplaceW) if(DECinfo%RIMP2_Laplace)

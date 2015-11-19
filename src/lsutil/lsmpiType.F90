@@ -225,6 +225,7 @@ module lsmpi_type
   real(realk)                 :: time_lsmpi_wait       = 0.0E0_realk
   real(realk)                 :: time_lsmpi_win_flush  = 0.0E0_realk
 
+  integer,save :: incremLogSave,incremDPSave,incremIntegerSave,incremChaSave
 
 !$OMP THREADPRIVATE(AddToBuffer,iLog,iDP,iInt4,iInt8,iCha,iSho,&
 !$OMP nLog,nDP,nInteger4,nInteger8,nCha,lsmpibufferDP,lsmpibufferInt4,&
@@ -249,7 +250,8 @@ public :: NullifyMPIbuffers,PrintMPIbuffersizes,GET_MPI_COMM_SELF,&
      & lsmpi_win_lock_all, nCha,nDP,nInteger4,nInteger8,nLog,lsmpi_wait,&
      & lsmpi_win_unlock_all,lsmpi_win_free,lsmpi_reduce_realk_min,&
      & lsmpi_iprobe,lsmpi_probe,lsmpi_reduce_realk_max,lsmpi_poke,&
-     & lsmpi_max_realk_reduction,lsmpi_win_lock,lsmpi_win_unlock
+     & lsmpi_max_realk_reduction,lsmpi_win_lock,lsmpi_win_unlock,&
+     & lsmpi_buffer_set_increm,lsmpi_buffer_get_increm
 
 private
 
@@ -271,7 +273,33 @@ contains
     iInt4=0
     iInt8=0
     iCha=0
+    incremLogSave=incremLog
+    incremDPSave=incremDP
+    incremIntegerSave=incremInteger
   END SUBROUTINE NULLIFYMPIBUFFERS
+
+  SUBROUTINE LSMPI_BUFFER_SET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
+    implicit none
+    integer,intent(in) :: incremLogIn,incremDPIn,incremIntegerIn,incremChaIN
+
+    incremLogSave=incremLogIn
+    incremDPSave=incremDPIn
+    incremIntegerSave=incremIntegerIn
+    incremChaSave = incremChaIn
+
+  END SUBROUTINE LSMPI_BUFFER_SET_INCREM
+
+  SUBROUTINE LSMPI_BUFFER_GET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
+    implicit none
+    integer,intent(inout) :: incremLogIn,incremDPIn,incremIntegerIn,incremChaIn
+
+    incremLogIn = incremLogSave
+    incremDPIn = incremDPSave
+    incremIntegerIn = incremIntegerSave
+    incremChaIn = incremChaSave
+
+  END SUBROUTINE LSMPI_BUFFER_GET_INCREM
+
 
   SUBROUTINE PrintMPIbuffersizes()
     implicit none
@@ -2669,12 +2697,12 @@ contains
          ! If receiver: Receive stuff from buffer
 
          if(addtobuffer) then  ! put stuff info buffer
-            nLog = incremLog
-            nDP = incremDP
-            nShort = incremInteger
-            nInteger4 = incremInteger
-            nInteger8 = incremInteger
-            nCha = incremCha
+            nLog = incremLogSave
+            nDP = incremDPSave
+            nShort = incremIntegerSave
+            nInteger4 = incremIntegerSave
+            nInteger8 = incremIntegerSave
+            nCha = incremChaSave
             IF(MemModParamPrintMemory)THEN
                print*,'MemModParamPrintMemory   mynum',mynum
                CALL Print_Memory_info(MemModParamPrintMemorylupri,&
@@ -2795,12 +2823,12 @@ contains
             iCha = 0
          ENDIF
       else if(Job.EQ.LSMPIREDUCTION)THEN
-         nLog = incremLog+1
-         nDP = incremDP+1
-         nInteger4 = incremInteger+1
-         nInteger8 = incremInteger+1
-         nShort = incremInteger+1
-         nCha = incremCha+1
+         nLog = incremLogSave+1
+         nDP = incremDPSave+1
+         nInteger4 = incremIntegerSave+1
+         nInteger8 = incremIntegerSave+1
+         nShort = incremIntegerSave+1
+         nCha = incremChaSave+1
          IF(MemModParamPrintMemory)THEN
             print*,'MemModParamPrintMemory   mynum',mynum
             CALL Print_Memory_info(MemModParamPrintMemorylupri,'InitBuffer: Before allocation in LSMPIREDUCTION')
