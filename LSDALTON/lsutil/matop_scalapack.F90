@@ -1060,6 +1060,93 @@ module matrix_operations_scalapack
 #endif
   end subroutine mat_scalapack_create_block
 
+  subroutine scalapack_nLocal_blocks(nLocalBlocks,nMaxRow,nMaxCol,&
+       & nbastRHS1,nbastRHS2)
+    implicit none
+    integer,intent(inout) :: nLocalBlocks,nMaxRow,nMaxCol
+    integer,intent(in)    :: nbastRHS1,nbastRHS2
+    !local variables
+    integer :: RowSize,ColSize,imyblock,iBlock
+    integer :: iglobalstartrow,iglobalstartcol
+    nLocalBlocks = gridinfo_mynblocks
+    nMaxRow=0
+    nMaxCol=0
+    do imyblock=1,gridinfo_mynblocks
+       iBlock = gridinfo_myblocks(imyblock)
+       iglobalstartrow = gridinfo_blocks(1,iBlock)
+       iglobalstartcol = gridinfo_blocks(2,iBlock)
+       RowSize = MIN(BLOCK_SIZE,(nbastRHS1-(iglobalstartrow-1)))
+       ColSize = MIN(BLOCK_SIZE,(nbastRHS2-(iglobalstartcol-1)))
+       nMaxRow = MAX(nMaxRow,RowSize)
+       nMaxCol = MAX(nMaxCol,ColSize)
+    enddo
+  end subroutine scalapack_nLocal_blocks
+
+  subroutine scalapack_Local_blocks(nLocalBlocks,nMaxRow,nMaxCol,&
+       & nbastRHS1,nbastRHS2,ATMP,Rowindex,Colindex,nRow,nCol,A)
+    implicit none
+    integer,intent(in) :: nLocalBlocks,nMaxRow,nMaxCol
+    integer,intent(in) :: nbastRHS1,nbastRHS2
+    real(realk),intent(inout) :: ATMP(nMaxRow,nMaxCol,nLocalBlocks)
+    integer,intent(inout) :: Rowindex(nLocalBlocks)
+    integer,intent(inout) :: Colindex(nLocalBlocks)
+    integer,intent(inout) :: nRow(nLocalBlocks)
+    integer,intent(inout) :: nCol(nLocalBlocks)
+    type(matrix),optional :: A
+    !local variables
+    integer :: RowSize,ColSize,imyblock,iBlock,djob
+    integer :: iglobalstartrow,iglobalstartcol,API,APJ,i,j,APJ2,GI,GJ
+    type(matrix) :: Aslave
+
+    IF(infpar%mynum.EQ.infpar%master)THEN
+       CALL PDM_SYNC(Job_add_block,A)
+    ELSE
+       !recieve the dummy PDMSLAVE integer 
+       call ls_mpibcast(djob,infpar%master,MPI_COMM_LSDALTON)
+       IF(PDMSLAVE.NE.djob)THEN
+          call lsquit('MPI sync error in mat_scalapack_add_block_owner',-1)
+       ENDIF
+       IF(scalapack_member)THEN   
+          CALL PDM_SYNC(DJOB,Aslave)
+       ELSE
+          RETURN
+       ENDIF
+    ENDIF
+
+    do imyblock=1,gridinfo_mynblocks
+       iBlock = gridinfo_myblocks(imyblock)
+       iglobalstartrow = gridinfo_blocks(1,iBlock)
+       iglobalstartcol = gridinfo_blocks(2,iBlock)
+       API = INDXG2L(iglobalstartrow,BLOCK_SIZE,0,0,slgrid%nprow)  !local index 
+       APJ = INDXG2L(iglobalstartcol,BLOCK_SIZE,0,0,slgrid%npcol)  !local index 
+       RowSize = MIN(BLOCK_SIZE,(nbastRHS1-(iglobalstartrow-1)))
+       ColSize = MIN(BLOCK_SIZE,(nbastRHS2-(iglobalstartcol-1)))
+       IF(infpar%mynum.EQ.infpar%master)THEN
+          DO J=0,ColSize-1
+             APJ2 = APJ+J
+             GJ = INDXL2G(APJ2,BLOCK_SIZE,SLgrid%mycol,0,SLgrid%npcol)
+             DO I=0,RowSize-1
+                GI = INDXL2G(API+I,BLOCK_SIZE,SLgrid%myrow,0,SLgrid%nprow)
+                ATMP(I+1,J+1,imyblock) = A%p(API+I,APJ2) 
+             ENDDO
+          ENDDO
+       ELSE
+          DO J=0,ColSize-1
+             APJ2 = APJ+J
+             GJ = INDXL2G(APJ2,BLOCK_SIZE,SLgrid%mycol,0,SLgrid%npcol)
+             DO I=0,RowSize-1
+                GI = INDXL2G(API+I,BLOCK_SIZE,SLgrid%myrow,0,SLgrid%nprow)
+                ATMP(I+1,J+1,imyblock) = Aslave%p(API+I,APJ2) 
+             ENDDO
+          ENDDO
+       ENDIF
+       Rowindex(imyblock) = iglobalstartrow
+       Colindex(imyblock) = iglobalstartcol
+       nRow(imyblock) = RowSize
+       nCol(imyblock) = ColSize
+    enddo
+  end subroutine scalapack_Local_blocks
+
   subroutine scalapack_transform_aux(A,Afullblock,fulldim1,fulldim2,fullrow,fullcol,insertrow,insertcol,&
        & CommunicationNodes,localnrow2,localncol,Abuffer,nbuffer,bufferoffset,debug,bufferproc,nodes,funccall)
     implicit none
@@ -1320,7 +1407,6 @@ module matrix_operations_scalapack
                 localncol(iproc) = localncol(iproc) + ColSize
                 AddBlock(iProc)=.FALSE.
              ENDIF
-
              VI=VI+Rowsize
              Global_I = Global_I + Rowsize
              IF(nBlocksRow.GT.1)THEN

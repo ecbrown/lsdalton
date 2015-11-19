@@ -39,7 +39,8 @@ MODULE ls_Integral_Interface
        & memdist_lstensor_buildfromscalapack, &
        & Build_lst_from_matarray, build_empty_sublstensor,&
        & alloc_build_empty_sublstensor, lstensor_alloc_memdist,&
-       & lstensor_collect_allocinfo,lstensor_print
+       & lstensor_collect_allocinfo,lstensor_print,&
+       & build_full_2dim_from_lstensor
   use integraloutput_type, only: initintegraloutputdims1,nullifyintegraloutput
   use TYPEDEF, only: getNbasis, set_sameallfrag, LS_FREEMMBUF, ls_emptyibuf,&
        & ls_emptyrbuf, ls_emptynucbuf, ls_fillnucbuf, ls_initmmbuf,&
@@ -1057,31 +1058,18 @@ IF(matrix_type.EQ.mtype_pdmm)THEN
 ENDIF
 #endif
 #ifdef VAR_SCALAPACK
-IF(matrix_type.EQ.mtype_scalapack)THEN
-   IF (setting%node.EQ.infpar%master) THEN
-      !change into full format on master so that it can be bcast
-      call SetScalapackDmatToFull(setting,.TRUE.,.TRUE.)
+IF(.NOT.setting%output%memdistMatrix)THEN
+   IF(matrix_type.EQ.mtype_scalapack)THEN
+      IF (setting%node.EQ.infpar%master) THEN
+         !change into full format on master so that it can be bcast
+         call SetScalapackDmatToFull(setting,.TRUE.,.TRUE.)
+      ENDIF
    ENDIF
 ENDIF
 #endif
 CALL ls_setDefaultFragments(setting)
 UseMPI = .FALSE. !this is done inside ThermiteDriver for Link!
 
-!TK: For MEMDIST the Kmat_full is not actually allocated 
-CALL ls_create_lstensor_full(setting,'AC_TYPE',AO1,AO3,AO2,AO4,Oper,Spec,&
-     & intType,Kmat_full,dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created,&
-     & gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created,&
-     & PermuteResultTensor,doscreen,lupri,luerr,.TRUE.,useMPI)
-
-!Calculate using the Kzw = Gab*Gcd*Dxy which part of Kmat should be allocated.  
-IF(setting%output%memdistMatrix)THEN
-   IF(rhsCS_created.AND.lhsCS_created)THEN
-      call ls_memdist_alloc_kac_lstensor(setting,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
-           & Kmat_full,gabCS_lhs_full,gabCS_rhs_full,dmat_rhs_full,lupri,luerr)
-   ELSE
-      call lsquit('ls_memdist_alloc_kac_lstensor require Gab,Gcd',-1)
-   ENDIF
-ENDIF
 #ifdef VAR_MPI
 ! *******************************************************************************
 ! *  MPI Specific: Wake slaves and call this subroutine                         *
@@ -1099,6 +1087,22 @@ IF (setting%node.EQ.infpar%master) THEN
    ENDIF
 ENDIF
 #endif
+
+!TK: For MEMDIST the Kmat_full is not actually allocated 
+CALL ls_create_lstensor_full(setting,'AC_TYPE',AO1,AO3,AO2,AO4,Oper,Spec,&
+     & intType,Kmat_full,dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created,&
+     & gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created,&
+     & PermuteResultTensor,doscreen,lupri,luerr,.TRUE.,useMPI)
+
+!Calculate using the Kzw = Gab*Gcd*Dxy which part of Kmat should be allocated.  
+IF(setting%output%memdistMatrix)THEN
+   IF(rhsCS_created.AND.lhsCS_created)THEN
+      call ls_memdist_alloc_kac_lstensor(setting,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
+           & Kmat_full,gabCS_lhs_full,gabCS_rhs_full,dmat_rhs_full,lupri,luerr)
+   ELSE
+      call lsquit('ls_memdist_alloc_kac_lstensor require Gab,Gcd',-1)
+   ENDIF
+ENDIF
 dmat_lhs => dmat_lhs_full
 dmat_rhs => dmat_rhs_full
 Kmat => Kmat_full
@@ -1485,6 +1489,11 @@ IF(INT_INPUT%DO_LINK)THEN
    ENDIF
    IF(Spec.EQ.magderivEcontribSpec)THEN
       setting%output%postprocess = 0
+   ENDIF
+   IF(setting%output%memdistMatrix)THEN
+      INT_INPUT%DRHS_SYM=.FALSE.
+      !the Density matrix is split up on the 
+      !nodes in a non symmetric fashion.
    ENDIF
 ENDIF
 Int_input%OD_SCREEN = SETTING%SCHEME%OD_SCREEN
@@ -5267,11 +5276,17 @@ IF(RHS)THEN
          IF((matrix_type .NE. mtype_unres_dense).AND.&
               & (nbastRHS1.EQ.setting%DmatRHS(1)%p%nrow.AND.nbastRHS2.EQ.setting%DmatRHS(1)%p%ncol))THEN
             !coulomb then screen AO
-            !FIXME the force triangluar sym matrix thing expects a full non OD screened lstensor
-            ODscreen = .FALSE.
-            !(ODscreenInput.AND.INTINPUT%sameRHSaos).AND.(((RHS1.EQ.3).AND.(RHS2.EQ.4)).AND.(useAO1.AND.useAO2))
-            call Build_lst_from_matarray(INTINPUT%lst_DRHS,setting%DmatRHS,INTINPUT%AO(RHS1)%p,&
-                 & INTINPUT%AO(RHS2)%p,nbastRHS1,nbastRHS2,nDmatRHS,useAO1,useAO2,ODscreen,lupri)
+            IF(setting%output%memdistMatrix)THEN
+               call lsutil_scalapack_build_lst_from_matarray(INTINPUT%lst_DRHS,setting%DmatRHS,&
+                    & INTINPUT%AO(RHS1)%p,&
+                    & INTINPUT%AO(RHS2)%p,nbastRHS1,nbastRHS2,nDmatRHS,useAO1,useAO2,ODscreen,lupri)
+            ELSE
+               !FIXME the force triangluar sym matrix thing expects a full non OD screened lstensor
+               ODscreen = .FALSE.
+               !(ODscreenInput.AND.INTINPUT%sameRHSaos).AND.(((RHS1.EQ.3).AND.(RHS2.EQ.4)).AND.(useAO1.AND.useAO2))
+               call Build_lst_from_matarray(INTINPUT%lst_DRHS,setting%DmatRHS,INTINPUT%AO(RHS1)%p,&
+                    & INTINPUT%AO(RHS2)%p,nbastRHS1,nbastRHS2,nDmatRHS,useAO1,useAO2,ODscreen,lupri)
+            ENDIF
          ELSE
             call mem_alloc(DmatTMP,nbastRHS1,nbastRHS2,ndmatRHS)
             Tmpalloc = .TRUE.
@@ -5507,6 +5522,7 @@ CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPR
 ! Set up the input densities (if any)
 ODscreen = .FALSE.
 IF (lstype.EQ.'AB_TYPE')ODscreen = .TRUE.
+
 CALL ls_setIntegralInputDensities(INT_INPUT,setting,lupri,.TRUE.,.TRUE.,LinK,ODscreen)
 
 lhs_created = INT_INPUT%uselst_DLHS
@@ -6948,7 +6964,7 @@ TYPE(LSTENSOR)                :: GAB,GCD,LST_DRHS
 TYPE(INTEGRALINPUT)  :: INT_INPUT
 TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
 Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
-integer              :: ndim2(5),nmat
+integer              :: ndim2(5),nmat,dim1,dim2,dim3,dim4
 Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
 Logical              :: MBIE_SCREENINT,LHSGAB,LinK
 type(matrix)         :: tmp
@@ -6969,6 +6985,14 @@ nAtoms3 = Int_Input%AO(3)%p%natoms
 nAtoms4 = Int_Input%AO(4)%p%natoms
 call mem_alloc(AtomDbd,nAtoms2,nAtoms4)
 call lstensor_BuildAtomicMat(AtomDbd,nAtoms2,nAtoms4,LST_DRHS,Int_Input%AO(2)%p,Int_Input%AO(4)%p,lupri)
+dim2 = Int_Input%AO(2)%p%nbast
+dim4 = Int_Input%AO(4)%p%nbast
+!call mem_alloc(Dfull,dim2,dim4)
+!call Build_full_2dim_from_lstensor(LST_DRHS,Dfull,dim2,dim4)
+!print*,'Dfull    MYNUM',infpar%mynum
+!call ls_output(Dfull,1,dim2,1,dim4,dim2,dim4,1,6)!
+!call mem_dealloc(Dfull)
+
 !print*,'AtomDbd'
 !call shortint_output(AtomDbd,nAtoms2,nAtoms4,6)
 call mem_alloc(AtomGcd,nAtoms3,nAtoms4)
@@ -6989,12 +7013,14 @@ call lstensor_BuildAtomicGab(AtomGab,nAtoms1,nAtoms2,GAB,Int_Input%AO(1)%p,Int_I
 call mem_alloc(AtomKac,nAtoms1,nAtoms3)
 !AtomKac(Iatom1,Iatom3) = AtomGab(Iatom1,Iatom2)*AtomTMP(Iatom2,Iatom3)
 call shortIntGemmNN(AtomGab,nAtoms1,nAtoms2,AtomTMP,nAtoms3,AtomKac)
-!print*,'AtomKac'
+
+!print*,'AtomKac  Int_Input%CS_Thrlog',Int_Input%CS_Thrlog-2
 !call shortint_output(AtomKac,nAtoms1,nAtoms3,6)
+
 call mem_dealloc(AtomGab)
 call mem_dealloc(AtomTMP)
 call lstensor_alloc_kac_memdist(result_tensor,Int_Input%AO(1)%p,Int_Input%AO(3)%p,&
-     & nAtoms1,nAtoms3,AtomKac,Int_Input%CS_Thrlog)
+     & nAtoms1,nAtoms3,AtomKac,Int_Input%CS_Thrlog-2_short)
 call mem_dealloc(AtomKac)
 ! Do not free the input densities, this should be done in ls_free_lstensor_full
 CALL FreeInputAO(AObuild,nAObuilds,LUPRI)

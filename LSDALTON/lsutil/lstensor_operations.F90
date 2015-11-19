@@ -1477,6 +1477,8 @@ SUBROUTINE lstensor_alloc_Kac_memdist(TENSOR,AO1,AO3,nAtoms1,nAtoms3,AtomKac,CS_
               call mem_LSTpointer_alloc(lsao%nOrb,maxAng*maxBat*4)
               call mem_LSTpointer_alloc(lsao%startLocalOrb,maxAng*maxBat*4)
               call mem_LSTpointer_alloc(lsao%startGlobalOrb,maxAng*maxBat*4)
+              lsao%nAngmom = 1
+              lsao%nOrb = 1
               do IAO = 1,2
                  nLocal(iAO) = 0
                  batAOTG = AOTbatch(IAO)

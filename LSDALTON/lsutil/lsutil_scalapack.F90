@@ -18,7 +18,8 @@ MODULE lsutil_ScalapackMod
       & lsutil_lstensor_to_scalapackACC,&
       & lsutil_Scalapack_print_master,&
       & lsutil_Scalapack_print_slave,&
-      & lsutil_symMat_from_triangularMat
+      & lsutil_symMat_from_triangularMat,&
+      & lsutil_scalapack_build_lst_from_matarray
 
  INTERFACE lsutil_scalapack_retrieve
     MODULE PROCEDURE lsutil_scalapack_retrieve1,&
@@ -276,8 +277,8 @@ DO I=1,tensor%nLSAO
                     & tensor%LSAO(I)%elms(1+(J-1)*nelms:J*nelms),n1,n2,s1,s2)
             ENDDO
          ELSE
-            call mat_scalapack_add_block_owner(TmpScalapackMat(1),tensor%LSAO(I)%elms,&
-                 & n1,n2,s1,s2)
+            call mat_scalapack_add_block_owner(TmpScalapackMat(1),&
+                 & tensor%LSAO(I)%elms,n1,n2,s1,s2)
          ENDIF
       ELSE
          IF(nTmpScalapackMat.GT.1)THEN
@@ -341,7 +342,7 @@ integer :: Iangmom,Jangmom,nOrbA,nOrbB,sA,sB,IMAT,IELM,IORB
 integer :: IIn(4),nbastII,JATOM,ndimJ,IATOM
 #ifdef VAR_MPI
 #ifdef VAR_SCALAPACK  
-call lsmpi_barrier(scalapack_comm)
+!call lsmpi_barrier(scalapack_comm)
 
 IIn(1)=1
 IIn(2)=1
@@ -433,7 +434,14 @@ DO JATOM = 1,TENSOR%nAtom(JJ)
       ENDIF
    ENDDO
    !Reduction
-   !WARNING WILL NOT WORK WITH AUTO
+   !FIXME WARNING WILL NOT WORK WITH AUTO
+
+   !=====================================================================
+!   call sleep(5*infpar%mynum)
+!   print*,'LOCAL TmpBLOCK(',nbastII,',',ndimJ,',JATOM=',JATOM,')   MYNUM',infpar%mynum
+!   call ls_output(TmpBlock,1,nbastII,1,ndimJ,nbastII,ndimJ,1,6)
+   !=====================================================================
+
    call lsmpi_reduction(TmpBlock,nbastII,ndimJ,nTmpScalapackMat,&
         & infpar%master,scalapack_comm)
 
@@ -514,6 +522,359 @@ call lsquit('lsutil_scalapack_print_slave require ScaLapack',-1)
 #endif
 #endif
 end subroutine lsutil_scalapack_print_slave
+
+subroutine lsutil_scalapack_build_lst_from_matarray(lst_DRHS,DmatRHS,&
+     & AO1,AO2,nbastRHS1,nbastRHS2,nDmatRHS,useAO1,useAO2,ODscreen,lupri)
+implicit none
+TYPE(LSTENSOR)     :: LST_DRHS
+TYPE(MATRIXP)      :: DmatRHS(:) !slave do not actually have this one
+TYPE(AOITEM),target :: AO1,AO2
+INTEGER            :: nbastRHS1,nbastRHS2,nDmatRHS,lupri
+logical   :: useAO1,useAO2,ODscreen
+!local variables
+integer(kind=short) :: Thrlog
+integer :: nAtoms1,nAtoms2,numnodes,nLocalBlocks,I,J,imyblock,II,JJ
+integer :: nMaxRow,nMaxCol,iBlocks,nAtomsArray1,nAtomsArray2,nn2
+Integer :: iLSAO,n1,n2,iglobalstartrow,iglobalstartcol,sA,sB,nn1
+Integer :: RowSize,ColSize,IATOM,JATOM,IDMAT,sc,sr,maxAng,maxBat
+integer(kind=short),pointer  :: AtomDrhs(:,:)
+logical :: MEMDISTMATRIX,DSYM,AddSymBlock
+real(realk) :: factor
+real(realk),pointer :: ATMP(:,:,:)
+integer,pointer :: Rowindex(:),nRow(:),AtomsArray1(:)
+integer,pointer :: Colindex(:),nCol(:),AtomsArray2(:)
+integer :: DistRowLST(nbastRHS1),nDistRow
+integer :: DistRowATMP(nbastRHS1),nDistCol
+integer :: DistColLST(nbastRHS2)
+integer :: DistColATMP(nbastRHS2)
+
+
+!print*,'Before mat_scalapack_print_global',scalapack_comm
+!print*,'MPI_COMM_LSDALTON',MPI_COMM_LSDALTON
+!call lsmpi_barrier(scalapack_comm)
+numnodes = infpar%nodtot
+DSYM = .TRUE.
+!print*,'DmatRHS(1)%localnrow',DmatRHS(1)%p%localnrow
+!print*,'DmatRHS(1)%localncol',DmatRHS(1)%p%localncol
+!print*,'BLOCK_SIZE          ',BLOCK_SIZE
+call scalapack_nLocal_blocks(nLocalBlocks,nMaxRow,nMaxCol,nbastRHS1,nbastRHS2)
+!print*,'nLocalBlocks',nLocalBlocks
+call mem_alloc(ATMP,nMaxRow,nMaxCol,nLocalBlocks)
+call mem_alloc(Rowindex,nLocalBlocks)
+call mem_alloc(Colindex,nLocalBlocks)
+call mem_alloc(nRow,nLocalBlocks)
+call mem_alloc(nCol,nLocalBlocks)
+
+!Get the blocks on this node
+IF(infpar%mynum.EQ.infpar%master)THEN
+   call scalapack_Local_blocks(nLocalBlocks,nMaxRow,nMaxCol,&
+        & nbastRHS1,nbastRHS2,ATMP,Rowindex,Colindex,nRow,nCol,DmatRHS(1)%p)
+ELSE
+   call scalapack_Local_blocks(nLocalBlocks,nMaxRow,nMaxCol,&
+        & nbastRHS1,nbastRHS2,ATMP,Rowindex,Colindex,nRow,nCol)
+ENDIF
+!call lsmpi_barrier(scalapack_comm)
+!call sleep(5*infpar%mynum)
+!print*,'START   ',infpar%mynum
+!Build Dbd Screening matrix. 
+nAtoms1 = AO1%natoms
+nAtoms2 = AO2%natoms
+call mem_alloc(AtomDrhs,nAtoms1,nAtoms2)
+do J=1,nAtoms2
+   do I=1,nAtoms1
+      AtomDrhs(I,J) = shortzero
+   enddo
+enddo
+call mem_alloc(AtomsArray1,nAtoms1)
+call mem_alloc(AtomsArray2,nAtoms2)
+DO imyblock=1,nLocalBlocks
+   iglobalstartrow = Rowindex(imyblock)
+   iglobalstartcol = Colindex(imyblock)
+   RowSize = nRow(imyblock)
+   ColSize = nCol(imyblock)
+
+   call determineAtomsArray(RowSize,iglobalstartrow,&
+        & AtomsArray1,nAtoms1,nAtomsArray1,AO1)
+
+   call determineAtomsArray(ColSize,iglobalstartcol,&
+        & AtomsArray2,nAtoms2,nAtomsArray2,AO2)
+
+!   print*,'AtomsArray1:',AtomsArray1(1:nAtomsArray1),'   nAtomsArray1',nAtomsArray1
+!   print*,'AtomsArray2:',AtomsArray2(1:nAtomsArray2),'   nAtomsArray2',nAtomsArray2
+   !FIXME Remember DSYM ???  
+   DO J=1,nAtomsArray2
+      JATOM = AtomsArray2(J)
+      DO I=1,nAtomsArray1
+         IATOM = AtomsArray1(I)
+         AtomDrhs(IATOM,JATOM) = 3 
+         IF(DSYM)AtomDrhs(JATOM,IATOM) = 3 
+         AtomDrhs(IATOM,IATOM) = 3 
+         AtomDrhs(JATOM,JATOM) = 3 
+      ENDDO
+   ENDDO
+ENDDO
+
+Thrlog = -20  !screen away Dmat elements smaller than 10^-20 
+
+!MEMDISTMATRIX = .TRUE.
+call init_lstensor_5dim(lst_DRHS,AO1,AO2,AO1,AO2,nbastRHS1,nbastRHS2,1,1,nDmatRHS,&
+     & .TRUE.,.TRUE.,.FALSE.,.FALSE.,ODscreen,.FALSE.,lupri,MEMDISTMATRIX)
+
+!print*,'AtomDrhs Thrlog',Thrlog,' MYNUM',infpar%mynum
+!call shortint_output(AtomDrhs,nAtoms1,nAtoms2,6)
+!
+!call lsmpi_barrier(scalapack_comm)
+!call sleep(5*infpar%mynum)
+
+!2. Init LSTENSOR Using Dbd Screening matrix (like kac !) 
+call lstensor_alloc_kac_memdist(lst_DRHS,AO1,AO2,nAtoms1,nAtoms2,AtomDrhs,Thrlog)
+call mem_dealloc(AtomDrhs)
+
+DO IDMAT=1,nDmatRHS
+ IF(IDMAT.GT.2)THEN
+    IF(infpar%mynum.EQ.infpar%master)THEN
+       call scalapack_Local_blocks(nLocalBlocks,nMaxRow,nMaxCol,&
+            & nbastRHS1,nbastRHS2,ATMP,Rowindex,Colindex,nRow,nCol,DmatRHS(IDMAT)%p)
+    ELSE
+       call scalapack_Local_blocks(nLocalBlocks,nMaxRow,nMaxCol,&
+            & nbastRHS1,nbastRHS2,ATMP,Rowindex,Colindex,nRow,nCol)
+    ENDIF
+ ENDIF
+ 
+ !3. Loop over Blocks and add atomic blocks to LST  
+ DO imyblock=1,nLocalBlocks
+      
+  iglobalstartrow = Rowindex(imyblock)
+  iglobalstartcol = Colindex(imyblock)
+  RowSize = nRow(imyblock)
+  ColSize = nCol(imyblock)
+ ! AddSymBlock = Dsym
+ ! IF((iglobalstartrow.EQ.iglobalstartcol).AND.&
+ !      (RowSize.EQ.ColSize))AddSymBlock = .FALSE.
+  
+!  print*,'ADD BLOCK   imyblock=',imyblock,'MYNUM',infpar%mynum
+!  print*,'RowSize',RowSize,'ColSize',ColSize
+!  print*,'iglobalstartrow',iglobalstartrow
+!  print*,'iglobalstartcol',iglobalstartcol
+!  call ls_output(ATMP(:,:,imyblock),1,RowSize,1,ColSize,nMaxRow,nMaxCol,1,6)
+  
+  call determineAtomsArray(RowSize,iglobalstartrow,&
+       & AtomsArray1,nAtoms1,nAtomsArray1,AO1)
+  
+  call determineAtomsArray(ColSize,iglobalstartcol,&
+       & AtomsArray2,nAtoms2,nAtomsArray2,AO2)
+
+!  print*,'AtomsArray1(1:nAtomsArray1)',AtomsArray1(1:nAtomsArray1)
+!  print*,'AtomsArray2(1:nAtomsArray2)',AtomsArray2(1:nAtomsArray2)
+
+  sc = 0
+!  print*,'sc=',sc
+  DO J=1,nAtomsArray2
+   JATOM = AtomsArray2(J)
+   n2 = AO2%ATOMICnORB(JATOM) 
+   sr = 0
+!   print*,'sr=',sr
+   DO I=1,nAtomsArray1
+    IATOM = AtomsArray1(I)
+    n1 = AO1%ATOMICnORB(IATOM) 
+            
+!    print*,'IATOM,JATOM = ',IATOM,JATOM,'n1,n2',n1,n2
+    iLSAO = lst_DRHS%INDEX(IATOM,JATOM,1,1)
+
+    !            print*,'ADD TO ATOM BLOCK ',IATOM,JATOM
+    !            print*,'SIZE = ',n1,n2
+    
+    !FIXME FAMILY
+    IF(iLSAO.EQ.0)THEN
+       call lsquit('Error lsutil_scalapack_build_lst_from_matarray',-1)
+    ENDIF
+    !            n1 = lst_DRHS%LSAO(iLSAO)%nLocal(1)
+    !            n2 = lst_DRHS%LSAO(iLSAO)%nLocal(2) !Comment
+    maxBat = lst_DRHS%LSAO(iLSAO)%maxBat
+    maxAng = lst_DRHS%LSAO(iLSAO)%maxAng 
+    sA = lst_DRHS%LSAO(iLSAO)%startGlobalOrb(1)
+    sB = lst_DRHS%LSAO(iLSAO)%startGlobalOrb(1+maxAng*maxBat)
+!    print*,'sA',sA,'sB',sB,'iglobalstartrow,iglobalstartcol',&
+!         & iglobalstartrow,iglobalstartcol
+    factor = 1.0E0_realk
+!    IF(AddSymBlock.AND.(IATOM.NE.JATOM))factor = 0.5E0_realk
+    
+    call determinenDistRow(nDistRow,sA,iglobalstartrow,n1,RowSize,DistRowLST,DistRowATMP,nbastRHS1)
+    call determinenDistRow(nDistCol,sB,iglobalstartcol,n2,ColSize,DistColLST,DistColATMP,nbastRHS2)
+
+!    print*,'Distribute BLOCK ',nDistRow,nDistCol
+!    print*,'DistRowATMP(1:nDistRow):',DistRowATMP(1:nDistRow)
+!    print*,'DistRowLST(1:nDistRow) :',DistRowLST(1:nDistRow)
+!    print*,'DistColATMP(1:nDistCol):',DistColATMP(1:nDistCol)
+!    print*,'DistColLST(1:nDistCol) :',DistColLST(1:nDistCol)
+
+    call AddLstBlock(lst_DRHS%LSAO(iLSAO)%elms,lst_DRHS%LSAO(iLSAO)%nelms,&
+         & n1,n2,nDmatRHS,ATMP,nMaxRow,&
+         & nMaxCol,imyblock,nLocalBlocks,nDistRow,nDistCol,DistRowLST,DistRowATMP,&
+         & DistColLST,DistColATMP,sA,sB,sr,sc,IDMAT,factor,nbastRHS1,nbastRHS2)
+    
+!    print*,'lst_DRHS%LSAO(',iLSAO,')%ELMS MYNUM=',infpar%mynum
+!    call ls_output(lst_DRHS%LSAO(iLSAO)%elms,1,n1,1,n2,n1,n2,1,6)
+    
+!    IF(AddSymBlock.AND.(IATOM.NE.JATOM))THEN
+!       
+!       iLSAO = lst_DRHS%INDEX(JATOM,IATOM,1,1)
+!       
+!       !FIXME FAMILY
+!       IF(iLSAO.EQ.0)THEN
+!          call lsquit('Error lsutil_scalapack_build_lst_from_matarray',-1)
+!       ENDIF
+!       
+!       call AddLstBlock2(lst_DRHS%LSAO(iLSAO)%elms,lst_DRHS%LSAO(iLSAO)%nelms,&
+!            & n1,n2,nDmatRHS,ATMP,nMaxRow,&
+!            & nMaxCol,imyblock,nLocalBlocks,nDistRow,nDistCol,DistRowLST,DistRowATMP,&
+!            & DistColLST,DistColATMP,sA,sB,sr,sc,IDMAT,factor,nbastRHS1,nbastRHS2)
+!       
+!       print*,'ANTI lst_DRHS%LSAO(',iLSAO,')%ELMS MYNUM=',infpar%mynum
+!       call ls_output(lst_DRHS%LSAO(iLSAO)%elms,1,n2,1,n1,n2,n1,1,6)
+!    ENDIF
+    
+    sr = sr + nDistRow
+   ENDDO
+   sc = sc + nDistCol
+  ENDDO
+ ENDDO
+ENDDO
+!call lsmpi_barrier(scalapack_comm)
+!call sleep(3*infpar%mynum)
+! 
+!print*,'LST_DRHS    MYNUM=',infpar%mynum
+!call lstensor_print(lst_DRHS,6)
+!
+!call lsmpi_barrier(scalapack_comm)
+
+!call lsquit('TEST DONE',-1)
+call mem_dealloc(AtomsArray1)
+call mem_dealloc(AtomsArray2)
+call mem_dealloc(ATMP)
+call mem_dealloc(Rowindex)
+call mem_dealloc(Colindex)
+call mem_dealloc(nRow)
+call mem_dealloc(nCol)
+
+end subroutine lsutil_scalapack_build_lst_from_matarray
+
+subroutine determinenDistRow(nDistRow,sA,iglobalstartrow,n1,RowSize,DistRowLST,&
+     & DistRowATMP,nbast)
+  implicit none
+  integer,intent(in) :: sA,iglobalstartrow,n1,RowSize,nbast
+  integer,intent(inout) :: nDistRow,DistRowLST(nbast),DistRowATMP(nbast)
+  !
+  integer :: II
+!  print*,'D: sA=',sA,'.GE.',iglobalstartrow,'=',sA.GE.iglobalstartrow
+!  print*,'D: sA+n1-1=',sA,'.LE.',iglobalstartrow+RowSize-1,'=',sA+n1-1.LE.iglobalstartrow+RowSize-1
+  IF(sA.GE.iglobalstartrow.AND.sA+n1-1.LE.iglobalstartrow+RowSize-1)THEN
+     nDistRow = n1
+!     print*,'D: nDistRow = n1 = ',nDistRow 
+     DO II=1,n1
+        DistRowLST(II) = II
+        DistRowATMP(II) = II
+     ENDDO
+  ELSE
+     nDistRow = 0
+     DO II=1,n1
+        IF(sA+II-1.GE.iglobalstartrow.AND.sA+II-1.LE.iglobalstartrow+RowSize-1)THEN
+           nDistRow = nDistRow + 1
+           DistRowATMP(nDistRow) = nDistRow
+           DistRowLST(nDistRow) = II
+!           print*,'D: nDistRow =+ ',nDistRow
+        ENDIF
+     ENDDO
+  ENDIF
+end subroutine determinenDistRow
+
+subroutine AddLstBlock(elms,nelms,n1,n2,nDmatRHS,ATMP,nMaxRow,&
+     & nMaxCol,iBlocks,nLocalBlocks,nDistRow,nDistCol,DistRowLST,DistRowATMP,&
+     & DistColLST,DistColATMP,sA,sB,sr,sc,IDMAT,factor,nbast1,nbast2)
+implicit none
+integer,intent(in) :: nelms,nDmatRHS,nMaxRow,nMaxCol,nbast1,nbast2
+integer,intent(in) :: iBlocks,nLocalBlocks,n1,n2,IDMAT,nDistCol
+integer,intent(in) :: sA,sB,nDistRow,DistRowLST(nbast1),DistRowATMP(nbast1)
+integer,intent(in) :: DistColLST(nbast2),DistColATMP(nbast2)
+real(realk),intent(in) :: ATMP(nMaxRow,nMaxCol,nLocalBlocks),factor
+real(realk),intent(inout) :: elms(n1,n2,nDmatRHS)
+integer,intent(in) :: sr,sc
+!
+integer :: I,J
+DO J=1,nDistCol
+   DO I=1,nDistRow
+!      WRITE(6,'(A,I3,A,I3,A,I3,A,I3,A,I3,A)')'A2elms(',sA+DistRowLST(I)-1,',',sB+DistColLST(J)-1&
+!           & ,') = ATMP(',sr+DistRowATMP(I),',',sc+DistColATMP(J),',',iBlocks,')'
+      elms(DistRowLST(I),DistColLST(J),IDMAT) = elms(DistRowLST(I),DistColLST(J),IDMAT) + &
+           & factor*ATMP(sr+DistRowATMP(I),sc+DistColATMP(J),iBlocks)
+   ENDDO
+ENDDO
+end subroutine AddLstBlock
+
+subroutine AddLstBlock2(elms,nelms,n1,n2,nDmatRHS,ATMP,nMaxRow,&
+     & nMaxCol,iBlocks,nLocalBlocks,nDistRow,nDistCol,DistRowLST,DistRowATMP,&
+     & DistColLST,DistColATMP,sA,sB,sr,sc,IDMAT,factor,nbast1,nbast2)
+implicit none
+integer,intent(in) :: nelms,nDmatRHS,nMaxRow,nMaxCol,nbast1,nbast2
+integer,intent(in) :: iBlocks,nLocalBlocks,n1,n2,IDMAT,nDistCol
+integer,intent(in) :: sA,sB,nDistRow,DistRowLST(nbast1),DistRowATMP(nbast1)
+integer,intent(in) :: DistColLST(nbast2),DistColATMP(nbast2)
+real(realk),intent(in) :: ATMP(nMaxRow,nMaxCol,nLocalBlocks),factor
+real(realk),intent(inout) :: elms(n2,n1,nDmatRHS)
+integer,intent(in) :: sr,sc
+!
+integer :: I,J
+DO J=1,nDistCol
+   DO I=1,nDistRow
+!      WRITE(6,'(A,I3,A,I3,A,I3,A,I3,A,I3,A)')'B2elms(',sB+DistColLST(J)-1,',',sA+DistRowLST(I)-1&
+!           & ,') = ATMP(',sr+DistRowATMP(I),',',sc+DistColATMP(J),',',iBlocks,')'
+      elms(DistColLST(J),DistRowLST(I),IDMAT) = elms(DistColLST(J),DistRowLST(I),IDMAT) + &
+           & factor*ATMP(sr+DistRowATMP(I),sc+DistColATMP(J),iBlocks)
+   ENDDO
+ENDDO
+end subroutine AddLstBlock2
+
+subroutine determineAtomsArray(RowSize,iglobalstartrow,&
+     & AtomsArray1,nAtoms1,nAtomsArray1,AO1)
+implicit none
+integer,intent(in) :: nAtoms1,RowSize,iglobalstartrow
+integer,intent(inout) :: AtomsArray1(nAtoms1)
+integer,intent(inout) :: nAtomsArray1
+TYPE(AOITEM),intent(in) :: AO1
+
+!local variables
+integer :: iOrb,IATOM,nOrb 
+logical :: OutsideBLOCK
+OutsideBLOCK = .TRUE.
+nAtomsArray1 = 0 
+iOrb = 0
+rowAtomLoop1: DO IATOM = 1,nAtoms1
+   nOrb = AO1%ATOMICnORB(IATOM) 
+!   print*,'OutsideBLOCK',OutsideBLOCK
+   IF(OutsideBLOCK)THEN
+!      print*,'iOrb + nOrb=',iOrb + nOrb,'.GE.',iglobalstartrow,'=',iOrb + nOrb.GE.iglobalstartrow
+      IF(iOrb + nOrb.GE.iglobalstartrow)THEN
+!         print*,'INCLUDE ATOM=',IATOM,' ORB:',iOrb + 1,':',iOrb + nOrb
+         OutsideBLOCK=.FALSE.
+         nAtomsArray1 = nAtomsArray1 + 1
+         AtomsArray1(nAtomsArray1) = IATOM
+      ELSE
+         !still outside
+      ENDIF
+   ELSE
+      !inside block
+      nAtomsArray1 = nAtomsArray1 + 1
+      AtomsArray1(nAtomsArray1) = IATOM
+!      print*,'INCLUDE ATOM=',IATOM,' ORB:',iOrb + 1,':',iOrb + nOrb
+   ENDIF
+!   print*,'EXIT? iOrb + nOrb=',iOrb + nOrb,'.GT.',iglobalstartrow+RowSize-1,'=',iOrb + nOrb.GT.iglobalstartrow+RowSize-1
+   IF(iOrb + nOrb.GT.iglobalstartrow+RowSize-1)THEN
+      !Outside Block
+      EXIT rowAtomLoop1
+   ENDIF
+   iOrb = iOrb + nOrb
+ENDDO rowAtomLoop1
+end subroutine determineAtomsArray
 
 END MODULE Lsutil_ScalapackMod
 
