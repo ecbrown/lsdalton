@@ -12,17 +12,12 @@ f = Filter()
 f.add(string = 'Final HF energy',
       rel_tolerance = 1.0e-8)
 
-# Not printed in Output file in case of MPI
-#f.add(string = 'WANGY TOYCODE',
-#      rel_tolerance = 1.0e-4)
+f.add(from_string = 'Hartree-Fock energy',
+      to_string   = 'DEC energy',
+      rel_tolerance = 1.0e-5)
 
-f.add(string = 'AF_MP2_OCC',rel_tolerance = 1.0e-4)
-f.add(string = 'AF_MP2_VIR',rel_tolerance = 1.0e-4)
-f.add(string = 'AF_MP2_LAG',rel_tolerance = 1.0e-4)
-f.add(string = 'AF_MP2f12_OCC',rel_tolerance = 1.0e-4)
-
-f.add(string = 'E: Correlation energy',rel_tolerance = 1.0e-4)
-f.add(string = 'E: Total MP2-F12 energy',rel_tolerance = 1.0e-4)
+f.add(string = 'MP2 CORRECTION TO ENERGY',rel_tolerance = 1.0e-5)
+f.add(string = 'F12 CORRECTION TO MP2 ENERGY',rel_tolerance = 1.0e-5)
 
 f.add(string = 'Allocated memory (TOTAL)')
 
