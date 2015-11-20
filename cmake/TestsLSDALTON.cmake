@@ -320,6 +320,7 @@ add_lsdalton_runtest(LSresponse/LSresponse_NMR_DF_SHIELD_NoOpenRSP "linsca;lsres
 add_lsdalton_runtest(LSresponse/LSresponse_NMR_IANS_SHIELD_NoOpenRSP  "linsca;lsresponse")
 add_lsdalton_runtest(LSresponse/LSresponse_DFT_alpha_NoOpenRSP   "linsca;lsresponse")
 add_lsdalton_runtest(LSresponse/LSresponse_DFT_excit_NoOpenRSP   "linsca;lsresponse")
+add_lsdalton_runtest(LSresponse/LSresponse_DFT_NTO               "linsca;lsresponse")
 add_lsdalton_test(geomopt/geoopt_constrain                       "linsca")
 add_lsdalton_test(geomopt/cartes_bfgs_min                        "linsca")
 add_lsdalton_test(geomopt/redint_bfgs                            "linsca")

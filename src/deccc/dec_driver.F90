@@ -102,14 +102,23 @@ contains
 
 
 
-    ! *************************************************
-    ! Optimize all atomic fragments and calculate pairs
-    ! *************************************************
-    call mem_alloc(FragEnergiesOcc,MyMolecule%nfrags,MyMolecule%nfrags)
-    call mem_alloc(AtomicFragments,MyMolecule%nfrags)
-    call main_fragment_driver(MyMolecule,mylsitem,D,&
-         &OccOrbitals,virtOrbitals,natoms,nocc,nvirt,EHF,Ecorr,molgrad,&
-         & Eerr,FragEnergiesOcc,AtomicFragments,.false.)
+    if (DECinfo%lccx) then
+       ! *************************************************
+       ! Build molecular fragment and solve amplitude
+       ! and eigenvalue equations
+       ! *************************************************
+       call lccx_fragment_driver(mymolecule,mylsitem, &
+          & OccOrbitals,virtOrbitals)
+    else
+       ! *************************************************
+       ! Optimize all atomic fragments and calculate pairs
+       ! *************************************************
+       call mem_alloc(FragEnergiesOcc,MyMolecule%nfrags,MyMolecule%nfrags)
+       call mem_alloc(AtomicFragments,MyMolecule%nfrags)
+       call main_fragment_driver(MyMolecule,mylsitem,D,&
+          &OccOrbitals,virtOrbitals,natoms,nocc,nvirt,EHF,Ecorr,molgrad,&
+          & Eerr,FragEnergiesOcc,AtomicFragments,.false.)
+    end if
 
 
     ! Delete orbitals
@@ -124,13 +133,15 @@ contains
 
     call mem_dealloc(OccOrbitals)
     call mem_dealloc(virtOrbitals)
-    call mem_dealloc(FragEnergiesOcc)
+    if (.not. DECinfo%lccx) then
+       call mem_dealloc(FragEnergiesOcc)
 
-    do i=1,MyMolecule%nfrags
-       if(.not. associated(AtomicFragments(i)%EOSatoms)) cycle
-       call atomic_fragment_free_simple(AtomicFragments(i))
-    end do
-    call mem_dealloc(AtomicFragments)
+       do i=1,MyMolecule%nfrags
+          if(.not. associated(AtomicFragments(i)%EOSatoms)) cycle
+          call atomic_fragment_free_simple(AtomicFragments(i))
+       end do
+       call mem_dealloc(AtomicFragments)
+    end if
 
     ! Check that file handling went OK
     if(files_opened /= 0) then
