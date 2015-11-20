@@ -2618,6 +2618,9 @@ contains
     end subroutine one_electron_trial_T1_integrals
 
    
+    !> \brief  Wrapper to Davidson solver for non linear eigenvalue problems
+    !> \author Pablo Baudin
+    !> \date   Nov. 2015
     subroutine non_linear_davisdon_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem, &
           & t1,t2,nexc,eival)
 
@@ -2642,20 +2645,13 @@ contains
       !> excitation energies
       real(realk), intent(inout) :: eival(nexc)
 
-      integer :: i, macroiter
+      integer :: i, iexc, macroiter
       real(realk) :: freqold, freqnew,dif, thres
       logical :: converged
 
 
-      ! sanity check
-      ! ------------
-      if (nexc > 1) then
-         call lsquit("non_linear_davidson_solver: not implemented for more &
-            & than one eigenvalue yet",DECinfo%output)
-      end if
 
-
-      ! starting guess eigenvalue is set to zero
+      ! Starting guess eigenvalue is set to zero
       ! ----------------------------------------
       do i=1,nexc
          eival(i) = 0.0E0_realk
@@ -2673,30 +2669,42 @@ contains
       write(DECinfo%output,'(x,a,f11.8)')   'Trial frequency (a.u.)     = ',eival(1)
       write(DECinfo%output,'(/,x,a)') '### Starting Davidson Macro-iterations'
       write(DECinfo%output,'(x,a)')   '### ----------------------------------'
-      write(DECinfo%output,'(x,a)')   '###  Macro-iteration    delta(freq.)     freq. (a.u.)'
+      write(DECinfo%output,'(x,a)')   '###'
+      write(DECinfo%output,'(x,a)')   '### State no.   Macro-iteration    delta(freq.)     freq. (a.u.)'
 
 
-      ! Macroiteration loops until self-consistency
-      ! -------------------------------------------
-      do macroiter=1,DECinfo%maxiter
+      ! Loop over excitation energies
+      ! -----------------------------
+      do iexc=1,nexc
 
-         freqold = eival(1)
+         write(DECinfo%output,'(x,a)') '### ------------------------------------------------------------'
 
-         ! Solve eigenvalue problem for given freq
-         ! ---------------------------------------
-         call ccsd_eigenvalue_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem,t1,t2,nexc,eival)
+         ! Macroiteration loops until self-consistency
+         ! -------------------------------------------
+         do macroiter=1,DECinfo%maxiter
 
-         ! check convergence
-         ! -----------------
-         dif = abs(freqold-eival(1))
-         if (dif < thres) then
-            converged = .true.
-            write(DECinfo%output,'(x,a,7x,i3,10x,e13.6,5x,f11.8)')   '###', macroiter,dif,eival(1)
-            exit
-         else
-            write(DECinfo%output,'(x,a,7x,i3,10x,e13.6,5x,f11.8)')   '###', macroiter,dif,eival(1)
-         end if
+            freqold = eival(iexc)
 
+
+            ! Solve eigenvalue problem for given freq
+            ! ---------------------------------------
+            call ccsd_eigenvalue_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem,t1,t2,iexc,eival)
+
+
+            ! check convergence
+            ! -----------------
+            dif = abs(freqold-eival(iexc))
+            if (dif < thres) then
+               converged = .true.
+               write(DECinfo%output,'(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)') &
+                  & '###',iexc,macroiter,dif,eival(iexc)
+               exit
+            else
+               write(DECinfo%output,'(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)') &
+                  & '###',iexc,macroiter,dif,eival(iexc)
+            end if
+
+         end do
       end do
 
       if (.not. converged) then
