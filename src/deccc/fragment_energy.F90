@@ -4327,24 +4327,24 @@ end subroutine AddF12CcouplingCorrection
      ! Sanity check: All NTOs need to be included.
      do i=1,nnto
         write(DECinfo%output,'(x,a,2i4)') "LCCX: occ NTO and central atom",i+ncor,OccOrbitals(ncor+i)%centralatom
-        write(DECinfo%output,'(x,a,2i4)') "LCCX: vir NTO and central atom",i+nocc,VirOrbitals(nocc+i)%centralatom
+        write(DECinfo%output,'(x,a,2i4)') "LCCX: vir NTO and central atom",i+nocc,VirOrbitals(i)%centralatom
         if (.not.(occ_list(i) .and. vir_list(i))) then
            call lsquit("ERROR(lccx_fragment_driver): one or several&
               & NTOs are not included in fragment",DECinfo%output)
         end if
      end do
 
-     !if (DECinfo%HACK) then
-     !   ! remove least important orbitals
-     !   do j=norb,(norb-9),-1
-     !      k = track_ntos(j)
-     !      if (k <= nocc) then
-     !         occ_list(k) = .false.
-     !      else
-     !         vir_list(k-nocc) = .false.
-     !      end if
-     !   end do
-     !end if
+     if (DECinfo%HACK) then
+        ! remove least important orbitals
+        do j=norb,(norb-1),-1
+           k = track_ntos(j)
+           if (k <= nocc) then
+              occ_list(k) = .false.
+           else
+              vir_list(k-nocc) = .false.
+           end if
+        end do
+     end if
 
      write(DECinfo%output,'(/,x,a,F7.2,a)') "LCCX: fragment include ", 1.0E2_realk*count(occ_list)/nocc," % of occupied space"
      write(DECinfo%output,'(x,a,F7.2,a,/)') "LCCX: fragment include ", 1.0E2_realk*count(vir_list)/nvir," % of virtual space"
@@ -4363,7 +4363,9 @@ end subroutine AddF12CcouplingCorrection
      ! Free stuff
      ! **********
      call tensor_free(t1)
-     call tensor_free(t2)
+     if (DECinfo%ccmodel/=MODEL_RICC2) then
+        call tensor_free(t2)
+     end if
      call tensor_free(VOVO)
      call mem_dealloc(occ_list)
      call mem_dealloc(vir_list)

@@ -1270,14 +1270,8 @@ contains
 
     ! RICC2 
     if (DECinfo%ccmodel==MODEL_RICC2) then
-       if(.not.DECinfo%full_molecular_cc) then
-          call lsquit('RICC2 only implemented for full molecular CC!',-1)
-       end if
-       if(DECinfo%first_order) then
-          call lsquit('No first-order properties for RICC2!',-1)
-       end if
-       if(.not. DECinfo%use_canonical) then
-          call lsquit('RICC2 only implemented for canonical orbitals, insert .CANONICAL!',-1)
+       if(.not.DECinfo%full_molecular_cc .and. .not. DECinfo%lccx) then
+          call lsquit('RICC2 doesnot work with DEC (yet)!',-1)
        end if
     end if
 
