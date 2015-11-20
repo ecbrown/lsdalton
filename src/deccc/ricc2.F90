@@ -94,9 +94,12 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! Timings
    real(realk) :: dtw, ttot
    character(80) :: tlabel
+
+   integer :: pl
    logical :: dbg
 
    dbg =.false.
+   pl = DECinfo%PL
 
 
    call time_start_phase(PHASE_INIT,twall=ttot)
@@ -125,10 +128,12 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    mem = mem + nx*(no*no + 2*nv*no + nb*nv) ! 3-center integrals
    mem = mem + w1size + w2size
 
-   write(DECinfo%output,'(x,a,f12.6,a)') "RICC2 DBG: Min. memory required = ", &
-      & mem*8*1.0E-9_realk," GB"
-   write(DECinfo%output,'(x,a,f12.6,a)') "RICC2 DBG: Working array memory = ", &
-      & (w1size+w2size)*8*1.0E-9_realk," GB"
+   if (pl>0) then
+      write(DECinfo%output,'(x,a,f12.6,a)') "RICC2 DBG: Min. memory required = ", &
+         & mem*8*1.0E-9_realk," GB"
+      write(DECinfo%output,'(x,a,f12.6,a)') "RICC2 DBG: Working array memory = ", &
+         & (w1size+w2size)*8*1.0E-9_realk," GB"
+   end if
 
    call tensor_init(Yinter,[nv,no,nx],3)
    call tensor_zero(Yinter)
@@ -148,8 +153,10 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! t1tmp[i,a] <= t1[a,i] (reordering)
    call array_reorder_2d(1.0e0_realk,t1%elm1,nv,no,[2,1],0.0e0_realk,t1tmp)
 
-   write(tlabel,'(a)') "RI-CC2: Initialization"
-   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   if (pl>1) then
+      write(tlabel,'(a)') "RI-CC2: Initialization"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
 
 
@@ -158,8 +165,10 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    call get_ricc2_integrals(nx,nb,nm,no,nv,Boo,Bvo,Bov,Bba,Co,Cv,xv,yo,first,mylsitem)
    if (dbg) call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Bba,Co,xv,yo,Cv,mylsitem)
 
-   write(tlabel,'(a)') "RI-CC2: Get 3-center intergrals"
-   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   if (pl>0) then
+      write(tlabel,'(a)') "RI-CC2: Get 3-center intergrals"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
 
 
@@ -167,8 +176,10 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! --------------------------------------
    call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,fov,w1,w2)
 
-   write(tlabel,'(a)') "RI-CC2: MO Fock matrix F_ia"
-   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   if (pl>1) then
+      write(tlabel,'(a)') "RI-CC2: MO Fock matrix F_ia"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
 
 
@@ -179,8 +190,10 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    call get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,omega1,w1,w2,job=2, &
       & iajb=iajb,ecorr_d=ecorr_d,Bov=Bov,Yinter=Yinter)
 
-   write(tlabel,'(a)') "RI-CC2: get_Yinter_and_I_contribution"
-   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   if (pl>0) then
+      write(tlabel,'(a)') "RI-CC2: get_Yinter_and_I_contribution"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
 
 
@@ -188,8 +201,10 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! ------------------------------------
    call get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,Boo,Bba,interQ,Yinter,omega1,t1tmp,w1,w2)
 
-   write(tlabel,'(a)') "RI-CC2: Gamma-intermediates and JG part"
-   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   if (pl>0) then
+      write(tlabel,'(a)') "RI-CC2: Gamma-intermediates and JG part"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
 
 
@@ -208,8 +223,10 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
       end do
    end do
 
-   write(tlabel,'(a)') "RI-CC2: H part (last one)"
-   call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
+   if (pl>1) then
+      write(tlabel,'(a)') "RI-CC2: H part (last one)"
+      call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
+   end if
 
 
 
@@ -229,8 +246,10 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    call mem_dealloc(Bov)
    call mem_dealloc(Bba)
 
-   write(tlabel,'(a)') "RI-CC2: Total time in residual"
-   call time_start_phase(PHASE_WORK,ttot=ttot,labelttot=tlabel)
+   if (pl>0) then
+      write(tlabel,'(a)') "RI-CC2: Total time in residual"
+      call time_start_phase(PHASE_WORK,ttot=ttot,labelttot=tlabel)
+   end if
 
 end subroutine get_ricc2_residual
 
@@ -299,6 +318,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    integer :: w1size, w2size
    integer :: i,j,a,b,ii,jj
    real(realk) :: div, mem
+   integer :: pl
    logical :: dbg, dbg2
 
    ! Timings
@@ -311,6 +331,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    ! DBG 
    dbg = .false.
    dbg2 = .false.
+   pl = DECinfo%PL
 
 
 
@@ -338,10 +359,12 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    mem = mem + nx*(no*no + 2*nv*no + nb*nv) ! 3-center integrals
    mem = mem + w1size + w2size
 
-   write(DECinfo%output,'(x,a,f12.6,a)') "RI-CC2-LX DBG: Min. memory required = ", &
-      & mem*8*1.0E-9_realk," GB"
-   write(DECinfo%output,'(x,a,f12.6,a)') "RI-CC2-LX DBG: Working array memory = ", &
-      & (w1size+w2size)*8*1.0E-9_realk," GB"
+   if (pl>0) then
+      write(DECinfo%output,'(x,a,f12.6,a)') "RI-CC2-LX: Min. memory required = ", &
+         & mem*8*1.0E-9_realk," GB"
+      write(DECinfo%output,'(x,a,f12.6,a)') "RI-CC2-LX: Working array memory = ", &
+         & (w1size+w2size)*8*1.0E-9_realk," GB"
+   end if
 
    call tensor_init(Yinter,[nv,no,nx],3)
    call tensor_zero(Yinter)
@@ -380,8 +403,10 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    ! ------------------------------
    call get_b1_transformation_matrices(nb,no,nv,b1,Co,Cv,xbv,ybo)
 
-   write(tlabel,'(a)') "RI-CC2-LX: Initialization"
-   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   if (pl>1) then
+      write(tlabel,'(a)') "RI-CC2-LX: Initialization"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
    if (dbg) then
       write(DECinfo%output,'(//,a,f12.5,/)') "Trial vector with frequency",excit
@@ -401,9 +426,10 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
 
    call get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,mylsitem)
 
-   write(tlabel,'(a)') "RI-CC2-LX: Get 3-center intergrals"
-   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-
+   if (pl>0) then
+      write(tlabel,'(a)') "RI-CC2-LX: Get 3-center intergrals"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
 
    ! Get (t1 and b1)-transformed MO fock matrix F_ia
@@ -412,8 +438,10 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
 
    call get_x1trans_mo_fock(nx,nb,no,nv,b1tmp,interQ,Bov,bfov,w1,w2)
 
-   write(tlabel,'(a)') "RI-CC2-LX: (T1 and B1)-MO Fock matrix F_ia"
-   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   if (pl>1) then
+      write(tlabel,'(a)') "RI-CC2-LX: (T1 and B1)-MO Fock matrix F_ia"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
    if (dbg) then
       write(DECinfo%output,'(//,a,/)') "t1-fock matrix"
@@ -446,8 +474,6 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
 
    ! Get E-intermediates
    ! -------------------
-   ! TODO: This assumes Yintermediates from disk (not the case yet)
-   !       Also, Bov are read in this routine, maybe they should come back with it
    call wrapper_get_E_intermediates(nx,nb,no,nv,t1fock,Co,Cv,xv,yo,first,w1,Eab,Eij, &
       & Yinter,Bov)
 
@@ -462,15 +488,16 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    ! sigma1[a;i] <= - b[a;j] Eij[j;i] + sigma1[a;i]
    call dgemm('n','n',nv,no,no,-1.0E0_realk,b1%elm1,nv,Eij,no,1.0E0_realk,sigma1%elm1,nv)
 
-   write(tlabel,'(a)') "RI-CC2-LX: Sigma 0 contribution"
-   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   if (pl>1) then
+      write(tlabel,'(a)') "RI-CC2-LX: Sigma 0 contribution"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
    if (dbg) then
       !call print_norm(sigma1%elm1,int(nv*no,kind=8),"sigma1 norm after 0:")
       write(DECinfo%output,'(//,a,/)') "sigma1 0 part"
       call ls_output(sigma1%elm1, 1, nv, 1, no,nv,no,1, DECinfo%output)
    end if
-
 
 
 
@@ -486,8 +513,10 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
       if (dbg2) call tensor_zero(sigma1)
    end if
 
-   write(tlabel,'(a)') "RI-CC2-LX: get_Yinter_and_I_contribution"
-   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   if (pl>0) then
+      write(tlabel,'(a)') "RI-CC2-LX: get_Yinter_and_I_contribution"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
 
 
@@ -502,8 +531,10 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
       if (dbg2) call tensor_zero(sigma1)
    end if
 
-   write(tlabel,'(a)') "RI-CC2-LX: Gamma-intermediates and JG part"
-   call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   if (pl>0) then
+      write(tlabel,'(a)') "RI-CC2-LX: Gamma-intermediates and JG part"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
 
 
@@ -523,8 +554,10 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
       if (dbg2) call tensor_zero(sigma1)
    end if
 
-   write(tlabel,'(a)') "RI-CC2-LX: H part (last one)"
-   call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
+   if (pl>1) then
+      write(tlabel,'(a)') "RI-CC2-LX: H part (last one)"
+      call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
+   end if
 
 
    ! Finalization
@@ -551,8 +584,10 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    call mem_dealloc(Bv_obar)
    call mem_dealloc(Bvbar_o)
 
-   write(tlabel,'(a)') "RI-CC2-LX: Total time in residual"
-   call time_start_phase(PHASE_WORK,ttot=ttot,labelttot=tlabel)
+   if (pl>0) then
+      write(tlabel,'(a)') "RI-CC2-LX: Total time in residual"
+      call time_start_phase(PHASE_WORK,ttot=ttot,labelttot=tlabel)
+   end if
 
 end subroutine get_ricc2_left_transfo
 

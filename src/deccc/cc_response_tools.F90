@@ -26,7 +26,7 @@ module cc_response_tools_module
   use ricc2_module
 
   public get_ccsd_multipliers_simple, ccsd_eigenvalue_solver, &
-     & non_linear_davisdon_solver
+     & non_linear_davisdon_solver, print_cc_excit
   private
 
 contains
@@ -2646,12 +2646,14 @@ contains
       real(realk) :: freqold, freqnew,dif, thres
       logical :: converged
 
+
       ! sanity check
       ! ------------
       if (nexc > 1) then
          call lsquit("non_linear_davidson_solver: not implemented for more &
             & than one eigenvalue yet",DECinfo%output)
       end if
+
 
       ! starting guess eigenvalue is set to zero
       ! ----------------------------------------
@@ -2660,6 +2662,19 @@ contains
       end do
       converged = .false.
       thres = 1.0E-4_realk
+
+
+      ! Print header
+      ! ------------
+      write(DECinfo%output,'(//,x,a)') '----------------------------'
+      write(DECinfo%output,'(x,a)')   '  Coupled-cluster Jacobian  '
+      write(DECinfo%output,'(x,a)')   '----------------------------'
+      write(DECinfo%output,'(/,x,a,e10.3)') 'Self-consistency threshold = ',thres
+      write(DECinfo%output,'(x,a,f11.8)')   'Trial frequency (a.u.)     = ',eival(1)
+      write(DECinfo%output,'(/,x,a)') '### Starting Davidson Macro-iterations'
+      write(DECinfo%output,'(x,a)')   '### ----------------------------------'
+      write(DECinfo%output,'(x,a)')   '###  Macro-iteration    delta(freq.)     freq. (a.u.)'
+
 
       ! Macroiteration loops until self-consistency
       ! -------------------------------------------
@@ -2676,35 +2691,15 @@ contains
          dif = abs(freqold-eival(1))
          if (dif < thres) then
             converged = .true.
-            write(DECinfo%output,'(/,x,a)')     "MACROITERATION CONVERGED!!!"
-            write(DECinfo%output,'(x,a,E10.4)') "    FREQUENCY  = ",eival(1)
-            write(DECinfo%output,'(x,a,I4)')    "    #ITERATION = ",macroiter
+            write(DECinfo%output,'(x,a,7x,i3,10x,e13.6,5x,f11.8)')   '###', macroiter,dif,eival(1)
             exit
          else
-            write(DECinfo%output,'(/,x,a)')     "MACROITERATION NOT CONVERGED:"
-            write(DECinfo%output,'(x,a,E10.4)') "    DIFFERENCE = ",dif
-            write(DECinfo%output,'(x,a,E10.4)') "    THRESHOLD  = ",thres
-            write(DECinfo%output,'(x,a,I4)')    "    #ITERATION = ",macroiter
+            write(DECinfo%output,'(x,a,7x,i3,10x,e13.6,5x,f11.8)')   '###', macroiter,dif,eival(1)
          end if
 
       end do
 
-      if (converged) then
-         write(DECinfo%output,'(x,a)') 'JAC '
-         write(DECinfo%output,'(x,a)') 'JAC '
-         write(DECinfo%output,'(x,a)') 'JAC '
-         write(DECinfo%output,'(x,a)') 'JAC **********************************************************'
-         write(DECinfo%output,'(x,a)') 'JAC CC excitation energies'
-         write(DECinfo%output,'(x,a)') 'JAC **********************************************************'
-         write(DECinfo%output,'(x,a)') 'JAC '
-         write(DECinfo%output,'(x,a)') 'JAC      Exci.    Hartree           eV            cm-1       '
-         write(DECinfo%output,'(x,a,i7,4X,3g15.7)') 'JAC ',1,eival(1),eival(1)*hartree_to_eV,eival(1)*hartree_to_cm1
-         write(DECinfo%output,'(x,a)') 'JAC '
-         write(DECinfo%output,'(x,a)') 'JAC **********************************************************'
-         write(DECinfo%output,'(x,a)') 'JAC '
-         write(DECinfo%output,'(x,a)') 'JAC '
-         write(DECinfo%output,'(x,a)') 'JAC '
-      else
+      if (.not. converged) then
          call lsquit("non_linear_davidson_solver did not converged!!",DECinfo%output)
       end if
 
@@ -2716,7 +2711,7 @@ contains
     !> for Jacobian right-hand side eigenvalue problem to get CCSD excitation energies.
     !> \author Kasper Kristensen
     !> \date June 2015
-    subroutine ccsd_eigenvalue_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem,t1,t2,k,eival)
+    subroutine ccsd_eigenvalue_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem,t1,t2,k,eival,singlescomp)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -2736,15 +2731,17 @@ contains
       integer, intent(in) :: k
       !> excitation energies
       real(realk), intent(inout) :: eival(k)
+      !> part of singles in excitation vector
+      real(realk), intent(inout), optional :: singlescomp(k)
 
       real(realk),pointer :: lambdaREAL(:),Arbig(:,:),alphaR(:,:),alphaL(:,:),Ar(:,:),alpha(:,:)
-      integer :: Mold,M,p,i,j,iter
+      integer :: Mold,M,p,i,j,iter,pl
       integer(kind=long) :: maxnumeival,O,V
       type(tensor),pointer :: b1(:), b2(:),Ab1(:),Ab2(:)
       type(tensor) :: q1,zeta1,q2,zeta2,bopt1,bopt2
       type(tensor) :: xo,xv,yo,yv,t1fock,Co_tensor,Cv_tensor
       real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc
-      real(realk),pointer :: res(:),lambdaIMAG(:),singlescomp(:)
+      real(realk),pointer :: res(:),lambdaIMAG(:)
       real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:)
       logical,pointer :: conv(:),singleex(:)
       logical :: allconv, use_singles, use_doubles
@@ -2760,15 +2757,18 @@ contains
       ! Also the convergence check is different and simply based on the residual.
 
 
+      ! print level
+      pl = DECinfo%PL
+
       select case (ccmodel)
       case(MODEL_RICC2)
          use_doubles = .false.
       case default
          use_doubles = .true.
+         pl = pl + 1
       end select
 
       use_singles = DECinfo%use_singles
-      print *, "use_singles, use_doubles",use_singles, use_doubles
 
       ! Size of zero-order orthonormal subspace M (M must be equal to or larger than k)
       M = DECinfo%JacobianInitialSubspace
@@ -2778,8 +2778,7 @@ contains
       else
          ! M set by input, only modify it if it is too small
          if(M < k) then
-            write(DECinfo%output,*) 'WARNING! Initial Jacobian subspace set to', &
-                 & M
+            write(DECinfo%output,*) 'WARNING! Initial Jacobian subspace set to', M
             write(DECinfo%output,*) 'WARNING! This is smaller than the number of excitation energies',k
             write(DECinfo%output,*) 'WARNING! I overrule input and set initial Jacobian subspace to',k
             M=k
@@ -2869,7 +2868,6 @@ contains
       call mem_alloc(res,k)
       call mem_alloc(conv,k)
       call mem_alloc(singleex,M)
-      call mem_alloc(singlescomp,k)
       conv=.false.
       allconv=.false.
 
@@ -2936,8 +2934,6 @@ contains
          end if
       end do
 
-      !call lsquit("Good enough",DECinfo%output)
-
       ! Form Jacobian in reduced space
       ! -------------------------------
       ! Note: Arbig always contains the components of the Jacobian constructed at the given time,
@@ -2973,34 +2969,35 @@ contains
       ! *                                MAIN SOLVER ITERATIONS                               *
       ! ***************************************************************************************
 
-      write(DECinfo%output,'(1X,a)') 'JAC ********************************************************'
-      write(DECinfo%output,'(1X,a)') 'JAC        Information for Jacobian eigenvalue solver       '
-      write(DECinfo%output,'(1X,a)') 'JAC        ------------------------------------------       '
-      write(DECinfo%output,'(1X,a)') 'JAC '
-      write(DECinfo%output,*) 'JAC Number of eigenvalues      ',k
-      write(DECinfo%output,*) 'JAC Initial subspace dimension ',M
-      write(DECinfo%output,*) 'JAC Maximum subspace dimension ',maxnumeival
-      write(DECinfo%output,'(1X,a)') 'JAC '
-      write(DECinfo%output,'(1X,a)') 'JAC Start guess for eigenvalues'
-      write(DECinfo%output,'(1X,a)') 'JAC ---------------------------'
-      do i=1,k
-         if(singleex(i)) then
-            write(DECinfo%output,'(1X,a,i7,g20.10,1X,a)') 'JAC ',i,lambdaREAL(i), '  (singles ex.)'
-            singlescomp(i) = 100.0_realk
-         else
-            write(DECinfo%output,'(1X,a,i7,g20.10,1X,a)') 'JAC ',i,lambdaREAL(i), '  (doubles ex.)'
-            singlescomp(i) = 0.0_realk
-         end if
-      end do
-      write(DECinfo%output,'(1X,a)') 'JAC '
-      write(DECinfo%output,'(1X,a)') 'JAC ********************************************************'
+      if (pl>0) then
+         write(DECinfo%output,'(//,X,a)') 'JAC ********************************************************'
+         write(DECinfo%output,'(1X,a)') 'JAC        Information for Jacobian eigenvalue solver       '
+         write(DECinfo%output,'(1X,a)') 'JAC        ------------------------------------------       '
+         write(DECinfo%output,'(1X,a)') 'JAC '
+         write(DECinfo%output,*) 'JAC Number of eigenvalues      ',k
+         write(DECinfo%output,*) 'JAC Initial subspace dimension ',M
+         write(DECinfo%output,*) 'JAC Maximum subspace dimension ',maxnumeival
+         write(DECinfo%output,'(1X,a)') 'JAC '
+         write(DECinfo%output,'(1X,a)') 'JAC Start guess for eigenvalues'
+         write(DECinfo%output,'(1X,a)') 'JAC ---------------------------'
+         do i=1,k
+            if(singleex(i)) then
+               write(DECinfo%output,'(1X,a,i7,g20.10,1X,a)') 'JAC ',i,lambdaREAL(i), '  (singles ex.)'
+            else
+               write(DECinfo%output,'(1X,a,i7,g20.10,1X,a)') 'JAC ',i,lambdaREAL(i), '  (doubles ex.)'
+            end if
+         end do
+         write(DECinfo%output,'(1X,a)') 'JAC '
+         write(DECinfo%output,'(1X,a)') 'JAC ********************************************************'
 
+
+         write(DECinfo%output,'(1X,a)') 'JAC'
+         write(DECinfo%output,'(1X,a)') 'JAC Jacobian eigenvalue solver'
+         write(DECinfo%output,'(1X,a)') 'JAC'
+         write(DECinfo%output,'(1X,a)') 'JAC Which   Subspace     Eigenvalue           Residual       Conv?  '
+      end if
+      if (use_doubles) singlescomp = 0.0_realk
       call mem_dealloc(lambdaREAL)
-
-      write(DECinfo%output,'(1X,a)') 'JAC'
-      write(DECinfo%output,'(1X,a)') 'JAC Jacobian eigenvalue solver'
-      write(DECinfo%output,'(1X,a)') 'JAC'
-      write(DECinfo%output,'(1X,a)') 'JAC Which   Subspace     Eigenvalue           Residual       Conv?  '
 
       SolverLoop: do iter=1,DECinfo%JacobianMaxIter
 
@@ -3104,8 +3101,6 @@ contains
                call print_norm(bopt1,nrm=tmp1,returnsquared=.true.)
                tmp2 = SD_dotproduct(bopt1,bopt2)
                singlescomp(p) = (sqrt(tmp1) / sqrt(tmp2) )*100.0_realk
-            else
-               singlescomp(p) = 0.0E0_realk
             end if
 
             ! Residual norm
@@ -3118,8 +3113,10 @@ contains
 
             ! Check for convergence
             conv(p) = (res(p)<DECinfo%JacobianThr) 
-            write(DECinfo%output,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
-                 & 'JAC',p,M,lambdaREAL(p),res(p),conv(p)
+            if (pl>0) then
+               write(DECinfo%output,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
+                  & 'JAC',p,M,lambdaREAL(p),res(p),conv(p)
+            end if
 
             if(conv(p)) then
                ! Do not include new vectors for eigenvalue p if it is already converged
@@ -3184,9 +3181,11 @@ contains
                call tensor_free(b1(M))
                call tensor_free(b2(M))
                M = M-1
-               write(DECinfo%output,'(1X,a,2i7)') &
-                    & 'WARNING: Zero norm after projection for exci/iter', p,iter
-               cycle ExcitationEnergyLoop
+               if (pl>0) then
+                  write(DECinfo%output,'(1X,a,2i7)') &
+                     & 'WARNING: Zero norm after projection for exci/iter', p,iter
+                  cycle ExcitationEnergyLoop
+               end if
             end if
 
             sc = 1.0_realk/bnorm
@@ -3268,25 +3267,6 @@ contains
       end if
 
 
-      write(DECinfo%output,'(1X,a)') 'JAC '
-      write(DECinfo%output,'(1X,a)') 'JAC '
-      write(DECinfo%output,'(1X,a)') 'JAC '
-      write(DECinfo%output,'(1X,a)') 'JAC ******************************************************************************'
-      write(DECinfo%output,'(1X,a)') 'JAC CC excitation energies'
-      write(DECinfo%output,'(1X,a)') 'JAC ******************************************************************************'
-      write(DECinfo%output,'(1X,a)') 'JAC '
-      write(DECinfo%output,'(1X,a)') 'JAC      Exci.    Hartree           eV            cm-1           ||T1|| (%)'
-      do p=1,k
-         write(DECinfo%output,'(1X,a,i7,4X,3g15.7,F10.2)') 'JAC ',p,eival(p),eival(p)*hartree_to_eV,&
-              & eival(p)*hartree_to_cm1, singlescomp(p)
-      end do
-      write(DECinfo%output,'(1X,a)') 'JAC '
-      write(DECinfo%output,'(1X,a)') 'JAC ******************************************************************************'
-      write(DECinfo%output,'(1X,a)') 'JAC '
-      write(DECinfo%output,'(1X,a)') 'JAC '
-      write(DECinfo%output,'(1X,a)') 'JAC '
-
-
       do i=1,M
          call tensor_free(b1(i))
          call tensor_free(Ab1(i))
@@ -3300,7 +3280,6 @@ contains
 
       call mem_dealloc(eocc)
       call mem_dealloc(evir)
-      call mem_dealloc(singlescomp)
       call mem_dealloc(singleex)
       call mem_dealloc(res)
       call mem_dealloc(conv)
@@ -3329,6 +3308,36 @@ contains
     end subroutine ccsd_eigenvalue_solver
 
 
+    subroutine print_cc_excit(ccmodel,nexc,eival,singlescomp)
+
+       implicit none
+       integer, intent(in) :: nexc, ccmodel
+       real(realk), intent(in) :: eival(nexc)
+       real(realk), intent(in), optional :: singlescomp(nexc)
+
+       integer :: p
+
+       if (present(singlescomp)) then
+          write(DECinfo%output,'(//,x,a)')   '******************************************************************************'
+          write(DECinfo%output,'(x,a,24x,2a,24x,a)')   '*',DECinfo%cc_models(ccmodel),' excitation energies','*'
+          write(DECinfo%output,'(x,a)')   '******************************************************************************'
+          write(DECinfo%output,'(/,x,a)') '      Exci.    Hartree           eV            cm-1           ||T1|| (%)'
+          do p=1,nexc
+             write(DECinfo%output,'(2x,i7,4X,3g15.7,F10.2)') p,eival(p),eival(p)*hartree_to_eV,&
+                & eival(p)*hartree_to_cm1, singlescomp(p)
+          end do
+       else
+          write(DECinfo%output,'(//6x,a)')   '************************************************************'
+          write(DECinfo%output,'(6x,a,15x,2a,15x,a)') '*',DECinfo%cc_models(ccmodel),' excitation energies','*'
+          write(DECinfo%output,'(6x,a)')   '************************************************************'
+          write(DECinfo%output,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1         '
+          do p=1,nexc
+             write(DECinfo%output,'(8x,i7,4X,3g15.7)') p,eival(p),eival(p)*hartree_to_eV,&
+                & eival(p)*hartree_to_cm1
+          end do
+       end if
+
+    end subroutine print_cc_excit
 
     !> Precondition singles and doubles block for Jacobian trial vectors.
     !> This corresponds to step D of J. Comp. Phys. 17, 87 (1975) where we simply use

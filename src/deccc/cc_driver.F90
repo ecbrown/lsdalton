@@ -280,7 +280,7 @@ contains
       type(tensor) :: mp2_amp
       type(array4) :: t2a4,VOVOa4, m2a4, mp2a4
       type(array2) :: t1a2, m1a2
-      real(realk), pointer :: eival(:)
+      real(realk), pointer :: eival(:), singlescomp(:)
       nnod = 1
 #ifdef VAR_MPI
       nnod = infpar%lg_nodtot
@@ -325,9 +325,13 @@ contains
          case(MODEL_RICC2)
             call non_linear_davisdon_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,&
                & t1f,t2f,nexc,eival)
+            call print_cc_excit(solver_ccmodel,nexc,eival)
          case default
+            call mem_alloc(singlescomp,nexc)
             call ccsd_eigenvalue_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,&
-               & nexc,eival)
+               & nexc,eival,singlescomp)
+            call print_cc_excit(solver_ccmodel,nexc,eival,singlescomp)
+            call mem_dealloc(singlescomp)
          end select
          call mem_dealloc(eival)
       end if
