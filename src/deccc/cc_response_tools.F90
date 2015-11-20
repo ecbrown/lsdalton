@@ -2671,6 +2671,10 @@ contains
       write(DECinfo%output,'(x,a)')   '### ----------------------------------'
       write(DECinfo%output,'(x,a)')   '###'
       write(DECinfo%output,'(x,a)')   '### State no.   Macro-iteration    delta(freq.)     freq. (a.u.)'
+      print '(/,x,a)', '### Starting Davidson Macro-iterations'
+      print '(x,a)',   '### ----------------------------------'
+      print '(x,a)',   '###'
+      print '(x,a)',   '### State no.   Macro-iteration    delta(freq.)     freq. (a.u.)'
 
 
       ! Loop over excitation energies
@@ -2678,6 +2682,7 @@ contains
       do iexc=1,nexc
 
          write(DECinfo%output,'(x,a)') '### ------------------------------------------------------------'
+         print '(x,a)', '### ------------------------------------------------------------'
 
          ! Macroiteration loops until self-consistency
          ! -------------------------------------------
@@ -2698,9 +2703,13 @@ contains
                converged = .true.
                write(DECinfo%output,'(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)') &
                   & '###',iexc,macroiter,dif,eival(iexc)
+               print '(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)', &
+                  & '###',iexc,macroiter,dif,eival(iexc)
                exit
             else
                write(DECinfo%output,'(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)') &
+                  & '###',iexc,macroiter,dif,eival(iexc)
+               print '(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)', &
                   & '###',iexc,macroiter,dif,eival(iexc)
             end if
 
