@@ -21,6 +21,8 @@ module dec_main_mod
   !use tensor_tester_module
   use Matrix_util!, only: get_AO_gradient
   use configurationType
+  use optimlocMOD, only: optimloc
+  use TYPEDEF, only: count_ncore
 
   !> F12routines
   !use f12_routines_module
@@ -39,7 +41,8 @@ module dec_main_mod
   use full,only: full_driver
   use fullrimp2f12,only: NaturalLinearScalingF12Terms
   public :: dec_main_prog_input, dec_main_prog_file, &
-       & get_mp2gradient_and_energy_from_inputs, get_total_CCenergy_from_inputs
+       & get_mp2gradient_and_energy_from_inputs, get_total_CCenergy_from_inputs, &
+       & local_cc_excitation_energy_driver
 private
 
 contains
@@ -476,5 +479,146 @@ contains
     end if
 
   end subroutine print_calculation_bookkeeping
+
+
+  !> \brief Driver for the calculation of local cc excitation energies
+  !> \author Pablo Baudin
+  !> \date Oct. 2015
+  !
+  ! The driver use NTOs from CIS or TD-HF to define minimal orbital
+  ! spaces required to describe a given excitation energy.
+  ! We then solve the amplitude and eigenvalue problem in the minimal
+  ! space and repeat with increased orbital spaces until convergence.
+  subroutine local_cc_excitation_energy_driver(F,D,S,ls,config)
+
+     implicit none
+
+     !> AO Fock, density and overlap matrices
+     type(Matrix), intent(inout) :: F, D, S
+     !> Integral settings
+     type(lsitem), intent(inout) :: ls
+     !> General configuration settings
+     type(configItem), intent(in) :: config
+
+     ! Local variables
+     type(Matrix),pointer :: trans(:)
+     type(Matrix) :: Uocc, Vvir, NTO, C
+     type(Matrix) :: tempm1, tempm2
+
+     real(realk) :: norm, xvec, yvec, ener
+     real(realk), pointer :: optwrk(:), sv(:)
+
+     integer :: p,q,a,i,n,nsv,ncor,nval
+     integer :: nexci,nocc,nvir,ndim,nolmo, nvlmo, nato
+     integer :: lupri,luerr,lun
+     integer :: INFO, lwork
+     integer, pointer :: iwork(:)
+
+     character(len=30) :: filename
+     character(len=80) :: word
+
+     lupri = config%lupri
+     luerr = config%luerr
+
+     ndim = S%nrow
+     ncor = count_ncore(ls)
+     nato = get_num_atoms(ls)
+     nocc = config%decomp%nocc
+     nval = nocc - ncor
+     nvir = ndim - nocc
+     nsv = min(nval,nvir)
+     nexci = config%decomp%cfg_rsp_nexcit
+
+     call mem_alloc(sv,nsv)
+     call mat_init(NTO,ndim,ndim)
+
+     ! Loop over required excitation energies
+     ! **************************************
+     exci: do n=1,nexci
+
+
+        ! Read natural transition orbitals (NTO) from disk.
+        ! *************************************************
+        lun = -1
+        write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
+        call lsopen(lun,filename,'unknown','unformatted')
+        read (lun) sv
+        call mat_read_from_disk(lun,NTO)
+        call lsclose(lun,'KEEP')
+
+
+        ! Get list of important NTOs (if the relative squared singular 
+        ! value is greater than 1% it is considered important).
+        ! ************************************************************
+        norm = 0.0e0_realk
+        do i=1,nsv
+           norm = norm + sv(i)*sv(i)
+        end do
+        do i=1,nsv
+           if (100*sv(i)*sv(i)/norm < 1.0e0_realk) then
+              exit
+           endif
+        enddo
+        i = i -1
+        if (i<1) then
+           call lsquit("ERROR: NTOs singular values do not make sence in LCCX",lupri)
+        else
+           write(lupri,'(/,x,a,i5,a)') "LCCX: The first ",i," NTO are frozen, the rest are localized"
+           write(lupri,'(x,a,F8.3,/)') "LCCX: smallest frozen NTO's relative sv^2",100*sv(i)*sv(i)/norm,"%"
+        end if
+
+
+        ! Localize all but most important NTOs.
+        ! *************************************
+        nolmo = nocc - i
+        nvlmo = nvir - i 
+        call mat_init(tempm1,ndim,nolmo+nvlmo)
+        ! copy frozen core orbital (nothing to do with frozen core approx)
+        tempm1%elms(1:ndim*ncor) = NTO%elms(1:ndim*ncor)
+        ! copy valence orbitals minus occupied NTOs
+        tempm1%elms(1+ndim*ncor:ndim*nolmo) = NTO%elms(1+ndim*(ncor+i):nocc*ndim)
+        ! copy virtual orbitals minus virtual NTOs
+        tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo)) = NTO%elms(1+ndim*(nocc+i):ndim*ndim)
+
+        call optimloc(tempm1,nolmo,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
+
+        ! copy back localized part to NTO matrix which now is a mixed NTO/localized space
+        NTO%elms(1:ndim*ncor) = tempm1%elms(1:ndim*ncor)
+        NTO%elms(1+ndim*(ncor+i):nocc*ndim) = tempm1%elms(1+ndim*ncor:ndim*nolmo)
+        NTO%elms(1+ndim*(nocc+i):ndim*ndim) = tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo))
+        call mat_free(tempm1)
+
+
+        ! Get excitation energy:
+        ! **********************
+#ifdef VAR_DEC
+        DECinfo%JacobianNumEival = n
+        DECinfo%nNTO_pairs=i
+
+        ! Include Only EOS around main NTO
+        DECinfo%LCCX_norb=0
+        write(DECinfo%output,'(/,x,a,i4)') "LCCX: ite 1 # orbs around each NTO",DECinfo%LCCX_norb
+        call dec_main_prog_input(ls,config,F,D,NTO,ener)
+
+        ! Include 5 average atom around each NTO
+        DECinfo%LCCX_norb=ceiling(5.0E0_realk*ndim/nato)
+        write(DECinfo%output,'(x,a,i4)') "LCCX: ite 2 # orbs around each NTO",DECinfo%LCCX_norb
+        call dec_main_prog_input(ls,config,F,D,NTO,ener)
+
+        ! Include all orbitals
+        DECinfo%LCCX_norb=ndim
+        write(DECinfo%output,'(x,a,i4)') "LCCX: ite 3 # orbs around each NTO",DECinfo%LCCX_norb
+        call dec_main_prog_input(ls,config,F,D,NTO,ener)
+#else
+        call lsquit('DEC with LCCX requires -DVAR_DEC (-DENABLE_DEC=ON) ',lupri)
+#endif
+
+     end do exci
+
+     call mem_dealloc(sv)
+     call mat_free(NTO)
+
+  end subroutine local_cc_excitation_energy_driver
+
 
 end module dec_main_mod

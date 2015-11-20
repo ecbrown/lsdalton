@@ -2745,7 +2745,18 @@ contains
       real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:)
       logical,pointer :: conv(:),singleex(:)
       logical :: allconv, use_singles, use_doubles
+
+      ! For timings
+      real(realk) :: dtw, ttot
+      character(80) :: tlabel
+      integer :: mem
       
+      ! Start clock for initialization
+      call time_start_phase(PHASE_INIT,twall=ttot)
+
+      ! keep track of alloc mem
+      mem = 0
+
       ! Sanity check
       if(DECinfo%SinglesEW1 .and. DECinfo%JacobianLhtr) then
          call lsquit('Second-order singles approximation not implemented for &
@@ -2778,7 +2789,7 @@ contains
       else
          ! M set by input, only modify it if it is too small
          if(M < k) then
-            write(DECinfo%output,*) 'WARNING! Initial Jacobian subspace set to', M
+            write(DECinfo%output,*) 'WARNING! Initial Jacobian subspace set to',M
             write(DECinfo%output,*) 'WARNING! This is smaller than the number of excitation energies',k
             write(DECinfo%output,*) 'WARNING! I overrule input and set initial Jacobian subspace to',k
             M=k
@@ -2834,8 +2845,7 @@ contains
       end do
       call mem_dealloc(foo)
       call mem_dealloc(fvv)
-
-
+      mem = mem + O + V
 
       ! Quick workaround. If the model does not use singles, we simply initialize the singles
       ! are and set the singles to zero
@@ -2843,6 +2853,7 @@ contains
          call tensor_minit(t1,[nv,no],2)
          call tensor_zero(t1)
       end if
+      mem = mem + V*O
 
       ! T1 transformed quantities
       call get_T1_transformed_for_eigenvalue_solver(nb,no,nv,mylsitem,Co,Cv,fAO,t1,&
@@ -2853,6 +2864,7 @@ contains
       call tensor_minit(Cv_tensor,[nb,nv],2)
       call tensor_convert(Co,Co_tensor)
       call tensor_convert(Cv,Cv_tensor)
+      mem = mem + nb*(O+V)
 
 
       ! Allocate space for residual-related stuff
@@ -2868,9 +2880,15 @@ contains
       call mem_alloc(res,k)
       call mem_alloc(conv,k)
       call mem_alloc(singleex,M)
+      mem = mem + 3*V*O + 3*V*V*O*O + 2*k + M
       conv=.false.
       allconv=.false.
 
+
+      if (pl>1) then
+         tlabel = "JAC-TIME: Init + T1-transformation"
+         call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
+      end if
 
       ! Get start vectors and associated eigenvalues
       ! --------------------------------------------
@@ -2894,9 +2912,11 @@ contains
 
 
       if (use_doubles) then
+         mem = mem + DECinfo%JacobianMaxSubspace*(2*V*O + 2*V*V*O*O) + M
          call ccsd_eigenvalue_solver_startguess(nb,mylsitem,xo,xv,yo,yv,M,no,nv,eocc,evir, &
             & b1(1:M),b2(1:M),lambdaREAL,singleex,use_doubles)
       else
+         mem = mem + DECinfo%JacobianMaxSubspace*2*V*O + M
          singleex = .true.
          call eigenvalue_startguess_singles(nb,mylsitem,M,no,nv,eocc,evir,b1(1:M),lambdaREAL)
       end if
@@ -2907,6 +2927,10 @@ contains
          eival(1:k) = lambdaREAL(1:k)
       end select
 
+      if (pl>1) then
+         tlabel = "JAC-TIME: Get starting guess"
+         call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+      end if
 
       ! Form Jacobian right-hand transformations A b on initial M trial vectors b
       ! -------------------------------------------------------------------------
@@ -2934,6 +2958,11 @@ contains
          end if
       end do
 
+      if (pl>1) then
+         tlabel = "JAC-TIME: Get first linear-transformation"
+         call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+      end if
+
       ! Form Jacobian in reduced space
       ! -------------------------------
       ! Note: Arbig always contains the components of the Jacobian constructed at the given time,
@@ -2941,6 +2970,7 @@ contains
       !       Ar below will contain the same elements but with the current dimensions.
 
       call mem_alloc(Arbig,DECinfo%JacobianMaxSubspace,DECinfo%JacobianMaxSubspace)
+      mem = mem + DECinfo%JacobianMaxSubspace*DECinfo%JacobianMaxSubspace
       Arbig=0.0_realk
       do j=1,M
          do i=1,M
@@ -2989,15 +3019,20 @@ contains
          end do
          write(DECinfo%output,'(1X,a)') 'JAC '
          write(DECinfo%output,'(1X,a)') 'JAC ********************************************************'
-
-
          write(DECinfo%output,'(1X,a)') 'JAC'
          write(DECinfo%output,'(1X,a)') 'JAC Jacobian eigenvalue solver'
          write(DECinfo%output,'(1X,a)') 'JAC'
          write(DECinfo%output,'(1X,a)') 'JAC Which   Subspace     Eigenvalue           Residual       Conv?  '
+
       end if
       if (use_doubles) singlescomp = 0.0_realk
       call mem_dealloc(lambdaREAL)
+
+      if (pl>1) then
+         tlabel = "JAC-TIME: Get first Jacobian matrix"
+         call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+      end if
+
 
       SolverLoop: do iter=1,DECinfo%JacobianMaxIter
 
@@ -3056,6 +3091,11 @@ contains
          ! Save current subspace dimension
          Mold = M
 
+         if (pl>1) then
+            write(tlabel,'(a,i3)') "JAC-TIME: Solve reduce eigenvalue problem | it:",iter
+            call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+         end if
+
          ! Residual, preconditioning and new trial vectors
          ! -----------------------------------------------
          ! Note. Here we check for k residuals (p=1,k), while in J. Comp. Phys. 17, 87 (1975)
@@ -3080,6 +3120,7 @@ contains
                call tensor_zero(bopt2)
             end if
 
+            ! TODO: call dgemms instead
             do i=1,Mold
                ! Update A bopt part
                call tensor_add(q1,alpha(i,p),Ab1(i))
@@ -3092,6 +3133,7 @@ contains
 
 
             ! Residual: A bopt - eival bopt  
+            ! q = q + fac * bopt
             fac = - lambdaREAL(p)
             call tensor_add(q1,fac,bopt1)
             if (use_doubles) then
@@ -3192,6 +3234,11 @@ contains
             call tensor_scale(b1(M),sc)
             if (use_doubles) call tensor_scale(b2(M),sc)
 
+            if (pl>1) then
+               write(tlabel,'(a,i3,a,i3)') "JAC-TIME: residual part | it:",iter," | exc:",p
+               call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+            end if
+
             ! Form Ab(M)
             call tensor_minit(Ab1(M),[nv,no],2)
             if (use_doubles) call tensor_minit(Ab2(M),[nv,no,nv,no],4)
@@ -3216,6 +3263,11 @@ contains
                   call lsquit("eigenvalue solver: right hand transformation not&
                      & implemented for input cc model",DECinfo%output)
                end select
+            end if
+
+            if (pl>1) then
+               write(tlabel,'(a,i3,a,i3)') "JAC-TIME: linear-trans. | it:",iter," | exc:",p
+               call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
             end if
 
          end do ExcitationEnergyLoop
@@ -3260,6 +3312,11 @@ contains
             end do
          end do
 
+         if (pl>1) then
+            write(tlabel,'(a,i3)') "JAC-TIME: get update Jacobian | it:",iter
+            call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+         end if
+
       end do SolverLoop
 
       if(.not. allconv) then
@@ -3303,6 +3360,15 @@ contains
          call tensor_free(zeta2)
          call tensor_free(q2)
          call tensor_free(bopt2)
+      end if
+
+      if (pl>1) then
+         tlabel = "JAC-TIME: Finalization"
+         call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
+
+         ! get final total time for eigenvalue solver
+         tlabel = "JAC-TIME: Total time spend in solver"
+         call time_start_phase(PHASE_INIT,ttot=ttot,labelttot=tlabel)
       end if
 
     end subroutine ccsd_eigenvalue_solver

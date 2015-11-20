@@ -15,7 +15,7 @@ use molecule_typetype, only: moleculeinfo
 use opttype, only: OptItem
 use response_wrapper_type_module, only: MCDinputitem, ALPHAinputitem, BETAinputitem, &
      & GAMMAinputitem, TPAinputitem, DTPAinputitem, ESGinputitem, ESDinputitem, &
-     & RSPSOLVERinputitem,NMRinputitem
+     & RSPSOLVERinputitem,NMRinputitem,NTOinputitem
 use lsdalton_response_type_mod, only: rsp_tasksitem
 use optimization_type, only: opt_setting
 use ls_dynamicsType, only: dyntype
@@ -59,6 +59,8 @@ type responseitem
    type(RSPSOLVERinputitem) :: RSPSOLVERinput
    !> Used to store info about NMR 
    type(NMRinputitem)  :: NMRinput
+   !> Used to store info about NTO
+   type(NTOinputitem)  :: NTOinput
    type(rsp_tasksitem) :: tasks
    logical :: noOpenRSP
 end type responseitem

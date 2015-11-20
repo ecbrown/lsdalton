@@ -135,13 +135,6 @@ add_library(
 
 target_link_libraries(matrixulib matrixolib)
 
-if(ENABLE_PCMSOLVER)
-    set(EXTERNAL_LIBS ${PCMSOLVER_LIBS} ${EXTERNAL_LIBS})
-    add_library(
-        lspcm
-        ${LSDALTON_PCM_SOURCES})
-endif()
-
 if(ENABLE_RSP)
     set(ExternalProjectCMakeArgs
         -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
@@ -204,10 +197,7 @@ if(ENABLE_XCFUN)
         -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
         -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
         -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
-        -DPARENT_INCLUDE_DIR=${PROJECT_SOURCE_DIR}/include
-        -DPARENT_MODULE_DIR=${PROJECT_BINARY_DIR}/modules
         -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
-        -DPARENT_DEFINITIONS="-DVAR_LSDALTON"
         )
     add_external(xcfun)
     unset(ExternalProjectCMakeArgs)
@@ -552,7 +542,7 @@ set(LIBS_TO_MERGE ${LIBS_TO_MERGE}
     )
 if(ENABLE_PCMSOLVER)
 	set(LIBS_TO_MERGE ${LIBS_TO_MERGE} lspcm)
-endif()	
+endif()
 if(ENABLE_QCMATRIX)
     set(LIBS_TO_MERGE ${LIBS_TO_MERGE} ls_qcmatrix_wrapper)
 endif()
@@ -589,13 +579,13 @@ if(NOT ENABLE_CHEMSHELL)
     target_link_libraries(
         lsdalton.x
         lsdalton
-	${PCMSOLVER_LIBS}
+        ${PCMSOLVER_LIBS}
         )
 
     target_link_libraries(
         lslib_tester.x
         lsdalton
-	${PCMSOLVER_LIBS}
+        ${PCMSOLVER_LIBS}
         )
 endif()
 

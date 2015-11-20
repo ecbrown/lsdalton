@@ -82,7 +82,7 @@ contains
     integer, intent(in) :: nocc
     !> Number of virtupied orbitals in full molecule
     integer, intent(in) :: nvirt
-    !> Logical vector telling which virtupied AOS orbitals are included in fragment
+    !> Logical vector telling which virtual AOS orbitals are included in fragment
     logical, dimension(nvirt), intent(in) :: virt_list
     !> Logical vector telling which occupied AOS orbitals are included in fragment
     !> inout because we always set core orbitals to false for frozen core approx.
@@ -212,8 +212,8 @@ contains
        end do
     end do OccEOSSize
 
-    ! Size of virtupied EOS
-    ! **********************
+    ! Size of virtual EOS
+    ! *******************
     
     ! Logical vector keeping track of EOS orbitals
     call mem_alloc(virtEOS,nvirt)

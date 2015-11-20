@@ -40,7 +40,7 @@ contains
     LOGICAL,intent(inout)                :: READWORD
     !> Logical unit number for LSDALTON.INP
     integer,intent(in) :: input
-    !> Logical unit number for DALTON.OUT
+    !> Logical unit number for LSDALTON.OUT
     integer,intent(in) :: output
     !> Word read from input
     character(len=80),intent(inout) :: word
@@ -166,6 +166,9 @@ contains
 
           ! CC RESPONSE
           ! ===========
+       case('.LCCX')
+          DECinfo%lccx = .true.
+
        case('.EXCITATIONENERGIES')
           DECinfo%CCexci = .true.
           read(input,*) DECinfo%JacobianNumEival
@@ -957,12 +960,12 @@ contains
     end if
 
 
-    ! CC response - currently not implemented for DEC
-    CCresponse: if(DECinfo%CCexci) then
+    ! Check consistency of CCresponse input when used without lccx
+    CCresponse: if (DECinfo%CCexci .and. .not. (DECinfo%lccx)) then
        IF(.not. DECinfo%full_molecular_cc) then
           call lsquit('CC response is not implemented for DEC! Use **CC instead of **DEC.',-1)
        end IF
-       ! For now we enforce canonical orbitals for CC response
+       !For now we enforce canonical orbitals for CC response
        if(.not. DECinfo%use_canonical) then
           write(DECinfo%output,*) 'WARNING! We enforce canonical orbitals for CC response!'
           DECinfo%use_canonical = .true.
@@ -972,6 +975,17 @@ contains
           call lsquit('P_EOM_MBPT2 only for Jacobian right transformation!',-1)
        end if
     end if CCresponse
+
+
+    ! Check consistency of lccx input
+    LCCX: if (DECinfo%lccx) then
+      if (DECinfo%full_molecular_cc) then
+         call lsquit('.LCCX requires **DEC, not **CC',DECinfo%output)
+      end if
+      if (.not. DECinfo%CCexci) then
+         call lsquit('.LCCX requires .EXCITATIONENERGIES under **DEC',DECinfo%output)
+      end if
+    end if LCCX
 
 
     ! DEC orbital-based - currently limited to occupied partitioning scheme
