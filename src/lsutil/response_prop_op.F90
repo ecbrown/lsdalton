@@ -11,7 +11,7 @@ module response_wrapper_op_module
   use response_wrapper_type_module, only: ALPHAinputitem, &
        & BETAinputitem, GAMMAinputitem, TPAinputitem, DTPAinputitem, &
        & ESGinputitem, ESDinputitem, RSPSOLVERinputitem, NMRinputitem,&
-       & mcdinputitem
+       & mcdinputitem, NTOinputitem
 
   public :: mcdinputitem_set_default_config, &
        & free_MCDinputitem, & 
@@ -22,7 +22,7 @@ module response_wrapper_op_module
        & DTPAinputitem, DTPAinputitem_set_default_config, &
        & ESGinputitem, ESGinputitem_set_default_config, &
        & ESDinputitem_set_default_config, &
-       & NMRinputitem_set_default_config,&
+       & NMRinputitem_set_default_config, NTOinputitem_set_default_config, &
        & RSPSOLVERinputitem, RSPSOLVERiputitem_set_default_config
   private
 
@@ -83,6 +83,19 @@ Contains
     NMRinput%CalcDFJcont = .TRUE.
     NMRinput%PrintAll = .FALSE.
   end subroutine NMRinputitem_set_default_config
+
+  !> \brief Sets default parameters for NTO calculation.
+  !> \author Pablo Baudin
+  !> \date Nov. 2015
+  !> \param NTOinput the NTOinputItem structure to be set 
+  subroutine NTOinputitem_set_default_config(NTOinput)
+    implicit none
+    type(NTOinputItem),intent(inout) :: NTOinput
+    NTOinput%nosave = .false.
+    NTOinput%plt = .false.
+    NTOinput%PL = 1
+    NTOinput%thres = 0.01_realk
+  end subroutine NTOinputitem_set_default_config
 
   !> \brief Sets default parameters for polarizability calculation.
   !> \author K. Kristensen

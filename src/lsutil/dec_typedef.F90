@@ -163,6 +163,12 @@ module dec_typedef_module
      logical :: LW1
      !> Use P-EOM-MBPT2 model for excitation energies (Chem Phys Lett 248, 189 (1996))
      logical :: P_EOM_MBPT2
+     !> Do local coupled cluster excitation energy calculation
+     logical :: LCCX
+     !> Number of natural transition orbitals (Only used with LCCX)
+     integer :: nNTO_pairs
+     !> Number of orbital to include in fragment for LCCX
+     integer :: LCCX_norb
 
 
      !> MAIN SETTINGS DEFINING DEC CALCULATION
@@ -1616,6 +1622,11 @@ CONTAINS
     DECinfo%SinglesEW1 = .false.
     DECinfo%LW1 = .false.
     DECinfo%P_EOM_MBPT2 = .false.
+
+    ! local CC response
+    DECinfo%LCCX = .false.
+    DECinfo%nNTO_pairs = 0
+    DECinfo%LCCX_norb = 0
 
 
     DECinfo%doDEC                  = .false.

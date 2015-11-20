@@ -8,7 +8,7 @@
 module response_wrapper_type_module
   use precision
 
-  public :: ALPHAinputitem, &
+  public :: ALPHAinputitem, NTOinputitem,  &
        & BETAinputitem, GAMMAinputitem, TPAinputitem, DTPAinputitem, &
        & ESGinputitem, ESDinputitem, RSPSOLVERinputitem, NMRinputitem,&
        & mcdinputitem
@@ -19,6 +19,17 @@ module response_wrapper_type_module
      logical :: CalcDFJcont
      logical :: PrintAll
   end type NMRinputitem
+
+  type NTOinputitem
+     !> do not save NTO coefficient matrix
+     logical :: nosave
+     !> generate plot file for most important NTOs based on thres
+     logical :: plt
+     !> Print level in NTO generation default is one
+     integer :: PL
+     !> Relative threshold to consider important NTOs
+     real(realk) :: thres
+  end type NTOinputitem
 
   type mcdinputitem
      !> Number of excited states for MCD calculation.
@@ -239,6 +250,7 @@ module response_wrapper_type_module
      !> Do a SVD decomposition of the Residual to improve convergence
      !> by generating several excitation vectors.
      logical :: DoSVD
+
   end type RSPSOLVERinputitem
 
 end module response_wrapper_type_module

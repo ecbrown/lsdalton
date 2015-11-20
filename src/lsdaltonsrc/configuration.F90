@@ -23,7 +23,7 @@ use response_wrapper_op_module, only: free_mcdinputitem, &
      & dtpainputitem_set_default_config, esginputitem_set_default_config, &
      & esdinputitem_set_default_config, mcdinputitem_set_default_config, &
      & rspsolveriputitem_set_default_config,&
-     & NMRinputitem_set_default_config
+     & NMRinputitem_set_default_config, NTOinputitem_set_default_config
 use lsdalton_response_type_mod, only: rsp_tasks_set_default_config
 use soeo_typedef,only: soeoinp_set_default_config
 !use matrix_module!, only: matrix
@@ -131,6 +131,8 @@ implicit none
   call MCDinputitem_set_default_config(config%response%MCDinput)
   ! NMR
   call NMRinputitem_set_default_config(config%response%NMRinput)
+  ! NTO
+  call NTOinputitem_set_default_config(config%response%NTOinput)
   ! RSP solver
   call RSPSOLVERiputitem_set_default_config(config%response%RSPSOLVERinput)
   call rsp_tasks_set_default_config(config%response%tasks)
@@ -1077,8 +1079,20 @@ subroutine DEC_meaningful_input(config)
         CALL lsquit('MP2 RI input inconsitensy: add fitting basis set',config%lupri)
      endif
      ! DEC and response do not go together right now...
-     if(config%response%tasks%doResponse) then
+     ! Except with LCCX which requires NTOs from **RESPONS
+     if(config%response%tasks%doResponse .and. (.not. DECinfo%lccx)) then
         call lsquit('Error in input: **DEC or **CC cannot be used together with **RESPONS!',-1)
+     end if
+
+     ! Check local cc excitation energy input
+     if (DECinfo%LCCX) then
+        if (.not. config%response%tasks%getNTOs) then
+           call lsquit("LCCX requires .NTO under **RESPONSE",config%lupri)
+        end if
+        if (config%decomp%cfg_rsp_nexcit /= DECinfo%JacobianNumEival) then
+           call lsquit("LCCX requires .NEXCIT and .EXCITATIONENERGIES to be the same",&
+              & config%lupri)
+        end if
      end if
 
      if(config%opt%calctype == config%opt%dftcalc) then
@@ -2222,6 +2236,49 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                  CALL lsQUIT('Illegal keyword in config_rsp_input.',config%lupri)
               END SELECT
            enddo
+
+       ! Pablo Baudin
+       CASE('*NTO')
+          ! Calculate natural transition orbitals
+          config%response%tasks%getNTOs = .TRUE.
+          config%response%noOpenRSP = .TRUE. !Use LSDALTON own Response module
+          NTOSanityCheck1: if(config%decomp%cfg_rsp_nexcit == 0) then
+             write(config%lupri,*) 'Error in natural transition orbital input: &
+                & To get NTOs you must define the number of excitation energies using the .NEXCIT&
+                & keyword under **RESPONSE before specifying *NTO!'
+             write(config%lupri,*) 'Example of NTO input for the first five excitation energies:'
+             write(config%lupri,*) '**RESPONSE'
+             write(config%lupri,*) '.NEXCIT'
+             write(config%lupri,*) '5'
+             write(config%lupri,*) '*NTO'
+             call lsQUIT('Error in natural transition orbital input: To get NTOs you must&
+                & define the number of excitation energies using the .NEXCIT&
+                & keyword under **RESPONSE before specifying *NTO!&
+                & See end of output file for input example!', config%lupri)
+          end if NTOSanityCheck1
+          do
+             READ(LUCMD,'(A40)') word
+             if(word(1:1) == '!' .or. word(1:1) == '#') cycle
+             if(word(1:1) == '*') then ! New property or *END OF INPUT
+                backspace(LUCMD)
+                exit
+             end if
+             select case(word)
+             case('.NOSAVE')
+                config%response%NTOinput%nosave = .true.
+             case('.PRINT')
+                read(LUCMD,*) config%response%NTOinput%PL
+             case('.PLT')
+                config%response%NTOinput%plt = .true.
+             case('.THRES')
+                read(LUCMD,*) config%response%NTOinput%thres
+             case default
+                write (config%lupri,'(/,3a,/)') ' Keyword "',word,&
+                   & '" not recognized in RESPONSE *NTO input.'
+                call lsquit('Illegal keyword in config_rsp_input.',config%lupri)
+             end select
+          end do
+
        ! Kasper K
        CASE('*ESGRAD')
            config%response%tasks%doESG=.true.
@@ -2363,6 +2420,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                CASE('.DTHR')
                   !threshold for when excited states is considered degenerate
                   READ(LUCMD,*) config%response%rspsolverinput%degenerateTHR
+
                CASE DEFAULT
                   WRITE (config%LUPRI,'(/,3A,/)') ' Keyword "',WORD,&
                        & '" not recognized in RESPONSE *SOLVER input.'
@@ -2599,12 +2657,14 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
 
      else ! keywords not starting with *
        SELECT CASE(WORD)
+
        CASE('.NEXCIT') 
-                       READ (LUCMD,*) config%decomp%cfg_rsp_nexcit
-! KK, calculate one-photon absorption strengths for all
-! excitation energies by default when .NEXCIT is specified.
-                       config%response%tasks%doOPA=.true.
-                       config%response%tasks%doResponse=.true.
+          READ (LUCMD,*) config%decomp%cfg_rsp_nexcit
+          ! KK, calculate one-photon absorption strengths for all
+          ! excitation energies by default when .NEXCIT is specified.
+          config%response%tasks%doOPA=.true.
+          config%response%tasks%doResponse=.true.
+
        CASE('.FREQ')
                        !ALLOCATE(cfg_rsp_freq(10))
                        !READ(LUCMD,*) cfg_rsp_nfreq,(cfg_rsp_freq(i),i=1,cfg_rsp_nfreq)
@@ -2837,6 +2897,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
        END SELECT
      endif
   ENDDO RSPLOOP
+
 
   if (config%decomp%cfg_rsp_nexcit > 0) then !Stinne
       !cfg_rsp_maxred = config%decomp%cfg_rsp_nexcit*cfg_rsp_maxred
@@ -4231,6 +4292,7 @@ endif
       call check_cc_input(ls,nocc,nvirt,nbast)
 #endif
    endif
+
    write(config%lupri,*)
    write(config%lupri,*) 'End of configuration!'
    write(config%lupri,*)
