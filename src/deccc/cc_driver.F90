@@ -2627,7 +2627,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call get_guess_vectors_singles(nb,ccmodel,JOB,prec,Uo%elm2,Uv%elm2,oofock_prec,vvfock_prec, &
          & vofock_prec,ovfock_prec,t1(1),two_norm_total,ccenergy,restart,old_iter,mylsitem, &
          & safefilet11,safefilet12,safefilet1f)
-      print *, "norm read from singles",two_norm_total
 
    end if
    if (use_doubles) then
@@ -2635,7 +2634,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call get_guess_vectors_doubles(nb,ccmodel,JOB,prec,Uo%elm2,Uv%elm2,oofock_prec,vvfock_prec, &
          & vofock_prec,ovfock_prec,iajb,t2(1),two_norm_total,ccenergy,restart,old_iter,local, &
          & mylsitem,safefilet21,safefilet22,safefilet2f)
-      print *, "norm read from doubles",two_norm_total
 
    end if
    restart_from_converged = (two_norm_total < DECinfo%ccConvergenceThreshold)
