@@ -31,9 +31,6 @@ f.add(string = 'RIMP2-F12 CORRECTION TO ENERGY',
 
 f.add(string = 'Allocated memory (TOTAL)')
 
-f.add(string = 'Memory in use for array4',
-      rel_tolerance = 1.0e-9)
-
 test.run(['fullrimp2f12_fc.dal'], ['H2O.mol'], {'out': f})
 
 sys.exit(test.return_code)
