@@ -101,7 +101,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use integralinterfaceIchorMod, only: II_Unittest_Ichor,II_Ichor_link_test,&
        & ii_unittest_ichor2center
 #ifdef VAR_DEC
-  use dec_main_mod!, only: dec_main_prog
+  use dec_main_mod
 #endif
   use optimlocMOD, only: optimloc
 #if defined(ENABLE_LS_OPENRSP)
@@ -618,7 +618,11 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
            ! Calculate excitation energies using local approximations:
            if (DECinfo%lccx) then
+#ifdef VAR_DEC
               call local_cc_excitation_energy_driver(F(1),D(1),S,ls,config)
+#else
+              call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
+#endif
            end if
            CALL Print_Memory_info(lupri,'after lsdalton_response')
         ENDIF
