@@ -2622,7 +2622,7 @@ contains
     !> \author Pablo Baudin
     !> \date   Nov. 2015
     subroutine non_linear_davisdon_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem, &
-          & t1,t2,nexc,eival)
+          & t1,t2,nexc,final_eival)
 
       implicit none
 
@@ -2643,16 +2643,18 @@ contains
       !> nexcitation energies
       integer, intent(in) :: nexc
       !> excitation energies
-      real(realk), intent(inout) :: eival(nexc)
+      real(realk), intent(inout) :: final_eival(nexc)
 
-      integer :: i, iexc, macroiter
+      real(realk), pointer :: eival(:)
       real(realk) :: freqold, freqnew,dif, thres
+      integer :: i, iexc, macroiter
       logical :: converged
 
 
 
       ! Starting guess eigenvalue is set to zero
-      ! ----------------------------------------
+      ! -----------------------------------------
+      call mem_alloc(eival,nexc)
       do i=1,nexc
          eival(i) = 0.0E0_realk
       end do
@@ -2714,11 +2716,17 @@ contains
             end if
 
          end do
+
+         ! Check convergence
+         ! -----------------
+         if (.not. converged) then
+            call lsquit("non_linear_davidson_solver did not converged!",DECinfo%output)
+         end if
+
+         final_eival(iexc) = eival(iexc)
       end do
 
-      if (.not. converged) then
-         call lsquit("non_linear_davidson_solver did not converged!!",DECinfo%output)
-      end if
+      call mem_dealloc(eival)
 
 
     end subroutine non_linear_davisdon_solver
