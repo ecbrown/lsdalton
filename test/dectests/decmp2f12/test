@@ -12,13 +12,12 @@ f = Filter()
 f.add(string = 'Final HF energy',
       rel_tolerance = 1.0e-8)
 
+f.add(from_string = 'Hartree-Fock energy',
+      to_string   = 'DEC energy',
+      rel_tolerance = 1.0e-5)
 
-f.add(from_string = 'Print single and pair fragment energies',
-      to_string   = 'MP2-F12 CORRELATION ENERGY:',
-      abs_tolerance = 1.0e-6)
-
-f.add(string = 'E: Correlation energy',rel_tolerance = 1.0e-4)
-f.add(string = 'E: Total MP2-F12 energy',rel_tolerance = 1.0e-4)
+f.add(string = 'MP2 CORRECTION TO ENERGY',rel_tolerance = 1.0e-5)
+f.add(string = 'F12 CORRECTION TO MP2 ENERGY',rel_tolerance = 1.0e-5)
 
 f.add(string = 'Allocated memory (TOTAL)')
 

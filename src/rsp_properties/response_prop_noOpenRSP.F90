@@ -347,7 +347,6 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
    call mat_init(C,ndim,ndim)
    call util_get_cmo(C)
    call mem_alloc(sv,nsv)
-   call mem_alloc(iwork,8*nvir)
    call mat_init(Vvir,nvir,nvir)
    call mat_init(Uocc,nval,nval)
    call mat_init(NTO,ndim,ndim)
@@ -389,13 +388,13 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
       ! (Core orbitals are kept frozen)
       ! ********************************************
       call mem_alloc(optwrk,1)
-      call dgesdd('A',nval,nvir,tempm2%elms,nval, &
-         & SV,Uocc%elms,nval,Vvir%elms,nvir,optwrk,-1,iwork,INFO)
+      call dgesvd('A','A',nval,nvir,tempm2%elms,nval, &
+         & SV,Uocc%elms,nval,Vvir%elms,nvir,optwrk,-1,INFO)
       lwork = optwrk(1)
       call mem_dealloc(optwrk)
       call mem_alloc(optwrk,lwork)
-      call dgesdd('A',nval,nvir,tempm2%elms,nval, &
-         & SV,Uocc%elms,nval,Vvir%elms,nvir,optwrk,lwork,iwork,INFO)
+      call dgesvd('A','A',nval,nvir,tempm2%elms,nval, &
+         & SV,Uocc%elms,nval,Vvir%elms,nvir,optwrk,lwork,INFO)
       call mem_dealloc(optwrk)
       call mat_free(tempm2)
       !print*,'mat_sqnorm(Uvir) =',mat_sqnorm2(Uvir)
@@ -490,7 +489,6 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
    call mat_free(Vvir)
    call mat_free(Uocc)
    call mat_free(C)
-   call mem_dealloc(iwork)
    call mat_free(NTO)
 
 end subroutine get_natural_transition_orbitals

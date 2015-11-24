@@ -20,7 +20,8 @@ f.add(from_string = 'NTO: (Only values greater than',
 
 f.add(from_string = 'Transition Dipole Moments',
       num_lines = 5,
-      abs_tolerance = 1.0e-7)
+      abs_tolerance = 1.0e-7,
+      ignore_sign = True)
 
 
 test.run(['LSresponse_DFT_NTO.dal'], ['H2O2.mol'], {'out': f})
