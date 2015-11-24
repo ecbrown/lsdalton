@@ -550,11 +550,7 @@ if(ENABLE_OPENRSP)
     set(LIBS_TO_MERGE ${LIBS_TO_MERGE} ls_openrsp_wrapper)
 endif()
 
-MERGE_STATIC_LIBS(
-    rsp_prop
-    rsp_propertieslib
-    )
-set(LIBS_TO_MERGE ${LIBS_TO_MERGE} rsp_prop)
+set(LIBS_TO_MERGE ${LIBS_TO_MERGE} rsp_propertieslib)
 
 MERGE_STATIC_LIBS(
     lsdalton
