@@ -3627,8 +3627,8 @@ SUBROUTINE II_get_RI_AlphaBeta_geoderiv2CenterInt(LUPRI,LUERR,AlphaBetaDeriv,&
   
   call LSTIMER('START ',TSTART,TEND,LUPRI)
   call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms2,nBast,nBastAux)
-  call mem_alloc(BACKUPmolindex1,nAtoms2)
-  call mem_alloc(BACKUPmolindex3,nAtoms2)
+  call mem_alloc(BACKUPmolindex1,nAtoms2,'IIDFG2:molindex1')
+  call mem_alloc(BACKUPmolindex3,nAtoms2,'IIDFG2:molindex3')
   !The molecule contains molecule%p%ATOM(i)%molecularIndex pointing to the
   !correct atom in full molecule but in order to only allocate (nbastAux,nbastAux,3*natoms_frag)
   !instead of (nbastAux,nbastAux,3*natoms) we modify the molecularindex
@@ -3666,7 +3666,7 @@ SUBROUTINE II_get_RI_AlphaBeta_geoderiv2CenterInt(LUPRI,LUERR,AlphaBetaDeriv,&
   call initIntegralOutputDims(setting%output,nbastaux,1,nbastaux,1,3*natoms)
   call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,&
        & CoulombOperator,GeoDerivRHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-  call mem_alloc(AlphaBetaDeriv2,nbasisAux,nbasisAux,3*natoms,'IIDF3G:AlphaBetaDeriv2')
+  call mem_alloc(AlphaBetaDeriv2,nbasisAux,nbasisAux,3*natoms,'IIDFG2:AlphaBetaDeriv2')
   call retrieve_Output(lupri,setting,AlphaBetaDeriv2,.FALSE.)
   call dcopy(nbastaux*nbastaux*3*natoms,AlphaBetaDeriv2,1,AlphaBetaDeriv,1)
   call mem_dealloc(AlphaBetaDeriv2)
@@ -3710,6 +3710,7 @@ SUBROUTINE II_get_RIMP2_grad(LUPRI,LUERR,Gradient,SETTING,nbasisAux,&
   integer,optional              :: InOper 
   !
   integer(kind=long)         :: nsize
+  integer :: nBastLocA,startRegA,endRegA,nauxA,startAuxA,endAuxA
   Integer                    :: nAtomsAux,nBastAux,nBast,N,K,M,ialpha,v,a,natoms2
   Integer                    :: BDIAG,IDIAG,ILOC,JLOC,ALPHAAUX,GAMMA,DELTA
   Integer                    :: ALPHA,BETA,I,Oper 
@@ -3717,16 +3718,17 @@ SUBROUTINE II_get_RIMP2_grad(LUPRI,LUERR,Gradient,SETTING,nbasisAux,&
   real(realk),pointer :: AlphaCD(:,:,:,:,:),AlphaCDmo1(:,:,:,:)
   real(realk),pointer :: AlphaCDmo(:,:,:,:)
   TYPE(MoleculeInfo),pointer      :: molecule1,molecule2,molecule3,molecule4
-  TYPE(MoleculeInfo),pointer      :: ATOMS(:)
+  TYPE(MoleculeInfo),pointer      :: ATOMS(:),ATOMS3(:)
   TYPE(MOLECULARORBITALINFO) :: orbitalInfo
-  Integer :: iAtomA,nAuxA,B,offsetLoc,offsetFull
+  Integer :: iAtomA,B,offsetLoc,offsetFull
   integer :: J,mynum2,startF,iatomampi,MynbasisAuxMPI,nBastAuxT
   logical :: doMPI,MasterWakeSlaves
   integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
   !
   real(realk) :: maxsize
-  integer :: iShell, nAuxShellA,nbatches,X
+  integer :: iShell, nAuxShellA,nbatches,X,nauxAD,startAuxAD,endAuxAD,iAtomB
   integer, pointer :: batchdim(:),BACKUPmolindex(:)
+  logical :: sameMolsave(4,4)
 !  REAL(REALK)     :: GradientA(3,natoms)
 !  REAL(REALK)     :: GradientB(3,natoms)
 !  GradientA = 0.0E0_realk
@@ -3746,13 +3748,13 @@ SUBROUTINE II_get_RIMP2_grad(LUPRI,LUERR,Gradient,SETTING,nbasisAux,&
   nsize = (nbasis*nbasis*nbasisAux+nocc*nbasis*nbasisAux)*mem_realsize
   !in case of setting%molBuild = .TRUE. then the setting%molecule(1)%p can 
   !not be used as pointers
-
   molecule1 => SETTING%MOLECULE(1)%p
   molecule2 => SETTING%MOLECULE(2)%p
   molecule3 => SETTING%MOLECULE(3)%p
   molecule4 => SETTING%MOLECULE(4)%p
-  call mem_alloc(BACKUPmolindex,size(molecule3%ATOM))
+  call mem_alloc(BACKUPmolindex,size(molecule3%ATOM),'IIDFGG:BACKUPmol')
   call LSTIMER('START ',TSTART,TEND,LUPRI)
+  CALL setMolecularOrbitalInfo(SETTING%MOLECULE(3)%p,orbitalInfo)
 
   !need to deactivate MPI inside ls_getIntegrals. 
   !both master and slaves call this routine 
@@ -3767,6 +3769,8 @@ SUBROUTINE II_get_RIMP2_grad(LUPRI,LUERR,Gradient,SETTING,nbasisAux,&
   IF(nAtomsAux.NE.nAtoms)call lsquit('natoms mismatch in II_get_RIMP2_grad',-1)
   allocate(ATOMS(nAtomsAux))
   CALL pari_set_atomic_fragments(molecule1,ATOMS,nAtomsAux,lupri)
+  allocate(ATOMS3(nAtomsAux))
+  CALL pari_set_atomic_fragments(molecule3,ATOMS3,nAtoms2,lupri)
   
   ! Split only on of the atomic loops over nodes
   call mem_alloc(nbasisAuxMPI,numnodes,'IIDFGG:AlphaBetaDeriv2')
@@ -3802,67 +3806,79 @@ SUBROUTINE II_get_RIMP2_grad(LUPRI,LUERR,Gradient,SETTING,nbasisAux,&
       enddo
       call typedef_setMolecules(setting,molecule3,3,4,ATOMS(iAtomA),1)             
          
-      IF(setting%scheme%ForceRIMP2memReduced.OR.nAuxA*nbast*nbast*3*natoms.GT.maxsize)THEN
-         !Memory reduced version:   We split up the atom into batches
-         nullify(batchdim)
-         call build_minimalbatchesOfAOs2(lupri,setting,batchdim,nbatches,'D')
-         offsetLoc = 0
-         BatchD: do iShell = 1,nbatches
-            nAuxShellA = batchdim(iShell)
-            !================================================================
-            !A.    grad(x) = (P^x|bj)*CalphaTheta(P,b,j)
-            !================================================================
-            call initIntegralOutputDims(setting%Output,nAuxShellA,1,nbast,nbast,3)
-            setting%batchindex(1)=iShell
-            setting%batchdim(1)=nAuxShellA
-            !Calculat (P^x|beta nu)
-            call ls_getIntegrals(AODFdefault,AOEmpty,AORdefault,AORdefault,Oper,&
-                 & GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-            setting%batchindex(1)=0
-            setting%batchdim(1)=nAuxShellA
-            IF(use_bg_buf)THEN
-               call mem_pseudo_alloc(alphaCDmo1,nAuxShellA*i8,nbast*i8,nocc*i8,3*i8)
-               call mem_pseudo_alloc(alphaCD,nAuxShellA*i8,i8,nbast*i8,nbast*i8,3*i8)
-               alphaCD = 0.0E0_realk !obsolete?
-               CALL retrieve_Output(lupri,setting,alphaCD,.FALSE.)
-               !AO to MO (P^x|beta nu) -> (P^x|beta j)  
-               call AOtoMO_Pgrad4cent(alphaCD,alphaCDmo1,nAuxShellA,nbast,Cocc,nocc,3)
-               !AO to MO (P^x|beta j) -> (P^x|b j)  
-               call mem_pseudo_dealloc(AlphaCD)
-               call mem_pseudo_alloc(alphaCDmo,nAuxShellA*i8,nvirt*i8,nocc*i8,3*i8)
-               call AOtoMO_Pgrad3cent(alphaCDmo1,alphaCDmo,nAuxShellA,nbast,nocc,Cvirt,nvirt,3)
-               startF = offsetFull+offsetLoc
-               !Contract grad(x) = (P^x|bj)*CalphaTheta(P,j,b)
-               call RIMP2_Grad_ContractA(nvirt,nocc,nAuxShellA,nAuxLoc,&
-                    & CfitLHS,alphaCDmo,Gradient,startF,iAtomA,natoms)            
-               call mem_pseudo_dealloc(AlphaCDmo)
-               call mem_pseudo_dealloc(AlphaCDmo1)
-            ELSE
-               call mem_alloc(alphaCD,nAuxShellA,1,nbast,nbast,3,'IIDFGG:alphaCD')
-               alphaCD = 0.0E0_realk !obsolete?
-               CALL retrieve_Output(lupri,setting,alphaCD,.FALSE.)
-               call mem_alloc(alphaCDmo1,nAuxShellA,nbast,nocc,3,'IIDFGG:alphaCDmo1')
-               !AO to MO (P^x|beta nu) -> (P^x|beta j)  
-               call AOtoMO_Pgrad4cent(alphaCD,alphaCDmo1,nAuxShellA,nbast,Cocc,nocc,3)
-               call mem_dealloc(AlphaCD)
-               call mem_alloc(alphaCDmo,nAuxShellA,nvirt,nocc,3,'IIDFGG:alphaCDmo')
-               !AO to MO (P^x|beta j) -> (P^x|b j)  
-               call AOtoMO_Pgrad3cent(alphaCDmo1,alphaCDmo,nAuxShellA,nbast,nocc,Cvirt,nvirt,3)
-               call mem_dealloc(AlphaCDmo1)
-               startF = offsetFull+offsetLoc
-               !Contract grad(x) = (P^x|bj)*CalphaTheta(P,j,b)
-               call RIMP2_Grad_ContractA(nvirt,nocc,nAuxShellA,nAuxLoc,&
-                    & CfitLHS,alphaCDmo,Gradient,startF,iAtomA,natoms)
-               call mem_dealloc(AlphaCDmo)
-            ENDIF
-            !================================================================
-            !B.    grad(x) = (P|(bj)^x)*CalphaTheta(P,b,j)
-            !================================================================
-            !Calculate (P^x|bj)
-            !WARNING: May require Batching over one of the AOs! Or Atomic Batching
-            !         Due to the 3*natoms geoderiv components.
-            !require nAuxShellA*nbast*noccEOS*3*natoms
-            call initIntegralOutputDims(setting%Output,nAuxShellA,1,nbast,nbast,3*natoms)
+      !Memory reduced version:   We split up the atom into batches
+      nullify(batchdim)
+      call build_minimalbatchesOfAOs2(lupri,setting,batchdim,nbatches,'D')
+      offsetLoc = 0
+      BatchD: do iShell = 1,nbatches
+         nAuxShellA = batchdim(iShell)
+         !================================================================
+         !A.    grad(x) = (P^x|bj)*CalphaTheta(P,b,j)
+         !================================================================
+         call initIntegralOutputDims(setting%Output,nAuxShellA,1,nbast,nbast,3)
+         setting%batchindex(1)=iShell
+         setting%batchdim(1)=nAuxShellA
+         !Calculat (P^x|beta nu)
+         call ls_getIntegrals(AODFdefault,AOEmpty,AORdefault,AORdefault,Oper,&
+              & GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+         setting%batchindex(1)=0
+         setting%batchdim(1)=nAuxShellA
+         IF(use_bg_buf)THEN
+            call mem_pseudo_alloc(alphaCDmo1,nAuxShellA*i8,nbast*i8,nocc*i8,3*i8)
+            call mem_pseudo_alloc(alphaCD,nAuxShellA*i8,i8,nbast*i8,nbast*i8,3*i8)
+            alphaCD = 0.0E0_realk !obsolete?
+            CALL retrieve_Output(lupri,setting,alphaCD,.FALSE.)
+            !AO to MO (P^x|beta nu) -> (P^x|beta j)  
+            call AOtoMO_Pgrad4cent(alphaCD,alphaCDmo1,nAuxShellA,nbast,nbast,Cocc,nocc,3)
+            !AO to MO (P^x|beta j) -> (P^x|b j)  
+            call mem_pseudo_dealloc(AlphaCD)
+            call mem_pseudo_alloc(alphaCDmo,nAuxShellA*i8,nvirt*i8,nocc*i8,3*i8)
+            call AOtoMO_Pgrad3cent(alphaCDmo1,alphaCDmo,nAuxShellA,nbast,nocc,Cvirt,nvirt,3)
+            startF = offsetFull+offsetLoc
+            !Contract grad(x) = (P^x|bj)*CalphaTheta(P,j,b)
+            call RIMP2_Grad_ContractA(nvirt,nocc,nAuxShellA,nAuxLoc,&
+                 & CfitLHS,alphaCDmo,Gradient,startF,iAtomA,natoms)            
+            call mem_pseudo_dealloc(AlphaCDmo)
+            call mem_pseudo_dealloc(AlphaCDmo1)
+         ELSE
+            call mem_alloc(alphaCD,nAuxShellA,1,nbast,nbast,3,'IIDFGG:alphaCD')
+            alphaCD = 0.0E0_realk !obsolete?
+            CALL retrieve_Output(lupri,setting,alphaCD,.FALSE.)
+            call mem_alloc(alphaCDmo1,nAuxShellA,nbast,nocc,3,'IIDFGG:alphaCDmo1')
+            !AO to MO (P^x|beta nu) -> (P^x|beta j)  
+            call AOtoMO_Pgrad4cent(alphaCD,alphaCDmo1,nAuxShellA,nbast,nbast,Cocc,nocc,3)
+            call mem_dealloc(AlphaCD)
+            call mem_alloc(alphaCDmo,nAuxShellA,nvirt,nocc,3,'IIDFGG:alphaCDmo')
+            !AO to MO (P^x|beta j) -> (P^x|b j)  
+            call AOtoMO_Pgrad3cent(alphaCDmo1,alphaCDmo,nAuxShellA,nbast,nocc,Cvirt,nvirt,3)
+            call mem_dealloc(AlphaCDmo1)
+            startF = offsetFull+offsetLoc
+            !Contract grad(x) = (P^x|bj)*CalphaTheta(P,j,b)
+            call RIMP2_Grad_ContractA(nvirt,nocc,nAuxShellA,nAuxLoc,&
+                 & CfitLHS,alphaCDmo,Gradient,startF,iAtomA,natoms)
+            call mem_dealloc(AlphaCDmo)
+         ENDIF
+         !================================================================
+         !B.    grad(x) = (P|(bj)^x)*CalphaTheta(P,b,j)
+         !================================================================
+         !Calculate (P^x|bj)
+         !Assume (nAuxShellA,nvirt,nocc,3*natoms) can fit in mem
+         IF(use_bg_buf)THEN
+            call mem_pseudo_alloc(alphaCDmo,nAuxShellA*i8,nvirt*i8,nocc*i8,3*natoms*i8)
+         ELSE
+            call mem_alloc(alphaCDmo,nAuxShellA,nvirt,nocc,3*natoms,'IIDFGG:alphaCDmob')
+         ENDIF
+         alphaCDmo = 0.0E0_realk
+         sameMolsave = Setting%sameMol
+         DO iAtomB=1,nAtoms !Batching over one of the AOs!
+            ATOMS3(iAtomB)%ATOM(1)%molecularIndex=iAtomB
+            call getAtomicOrbitalInfo(orbitalInfo,iAtomB,nBastLocA,&
+                 & startRegA,endRegA,nauxAD,startAuxAD,endAuxAD)
+            startRegA = startRegA - 1 !so that it starts from 0 
+            setting%molecule(3)%p => ATOMS3(iAtomB)
+            setting%sameMol = .false.
+
+            call initIntegralOutputDims(setting%Output,nAuxShellA,1,nbastLocA,nbast,3*natoms)
             setting%batchindex(1)=iShell
             setting%batchdim(1)=nAuxShellA
             !Calculat (P|(beta nu)^x)
@@ -3871,139 +3887,51 @@ SUBROUTINE II_get_RIMP2_grad(LUPRI,LUERR,Gradient,SETTING,nbasisAux,&
             setting%batchindex(1)=0
             setting%batchdim(1)=nAuxShellA
             IF(use_bg_buf)THEN
-               call mem_pseudo_alloc(alphaCDmo1,nAuxShellA*i8,nbast*i8,nocc*i8,3*natoms*i8)
-               call mem_pseudo_alloc(alphaCD,nAuxShellA*i8,i8,nbast*i8,nbast*i8,3*natoms*i8)
-               
+               call mem_pseudo_alloc(alphaCDmo1,nAuxShellA*i8,nbastLocA*i8,nocc*i8,3*natoms*i8)
+               call mem_pseudo_alloc(alphaCD,nAuxShellA*i8,i8,nbastLocA*i8,nbast*i8,3*natoms*i8)
                alphaCD = 0.0E0_realk !obsolete?
                CALL retrieve_Output(lupri,setting,alphaCD,.FALSE.)            
                !AO to MO (P|(beta nu)^x) -> (P^x|(beta j)^x)  
-               call AOtoMO_Pgrad4cent(alphaCD,alphaCDmo1,nAuxShellA,nbast,Cocc,nocc,3*natoms)
+               call AOtoMO_Pgrad4cent(alphaCD,alphaCDmo1,nAuxShellA,nbastLocA,nbast,Cocc,nocc,3*natoms)
                call mem_pseudo_dealloc(AlphaCD)
-               call mem_pseudo_alloc(alphaCDmo,nAuxShellA*i8,nvirt*i8,nocc*i8,3*natoms*i8)
+               
                !AO to MO (P|(beta j)^x) -> (P|(b j)^x)  
-               call AOtoMO_Pgrad3cent(alphaCDmo1,alphaCDmo,nAuxShellA,nbast,nocc,Cvirt,nvirt,3*natoms)
-               !Contract grad(x) = (P|(bj)^x)*CalphaTheta(P,j,b)
-               call RIMP2_Grad_ContractB(nvirt,nocc,nAuxShellA,nAuxLoc,&
-                    & CfitLHS,alphaCDmo,Gradient,startF,natoms)
-               call mem_pseudo_dealloc(AlphaCDmo)
+               call AOtoMO_Pgrad3cent2(alphaCDmo1,alphaCDmo,nAuxShellA,nbast,&
+                    & nbastLocA,nocc,Cvirt,nvirt,3*natoms,startRegA)
                call mem_pseudo_dealloc(AlphaCDmo1)
             ELSE
-               call mem_alloc(alphaCD,nAuxShellA,1,nbast,nbast,3*natoms,'IIDFGG:alphaCDb')
+               call mem_alloc(alphaCD,nAuxShellA,1,nbastLocA,nbast,3*natoms,'IIDFGG:alphaCDb')
                alphaCD = 0.0E0_realk !obsolete?
-               CALL retrieve_Output(lupri,setting,alphaCD,.FALSE.)
-               
-               call mem_alloc(alphaCDmo1,nAuxShellA,nbast,nocc,3*natoms,'IIDFGG:alphaCDmo1b')
+               CALL retrieve_Output(lupri,setting,alphaCD,.FALSE.)               
+               call mem_alloc(alphaCDmo1,nAuxShellA,nbastLocA,nocc,3*natoms,'IIDFGG:alphaCDmo1b')
                !AO to MO (P|(beta nu)^x) -> (P^x|(beta j)^x)  
-               call AOtoMO_Pgrad4cent(alphaCD,alphaCDmo1,nAuxShellA,nbast,Cocc,nocc,3*natoms)
+               call AOtoMO_Pgrad4cent(alphaCD,alphaCDmo1,nAuxShellA,nbastLocA,nbast,Cocc,nocc,3*natoms)
                call mem_dealloc(AlphaCD)
-               call mem_alloc(alphaCDmo,nAuxShellA,nvirt,nocc,3*natoms,'IIDFGG:alphaCDmob')
                !AO to MO (P|(beta j)^x) -> (P|(b j)^x)  
-               call AOtoMO_Pgrad3cent(alphaCDmo1,alphaCDmo,nAuxShellA,nbast,nocc,Cvirt,nvirt,3*natoms)
+               call AOtoMO_Pgrad3cent2(alphaCDmo1,alphaCDmo,nAuxShellA,nbast,&
+                    & nbastLocA,nocc,Cvirt,nvirt,3*natoms,startRegA)
                call mem_dealloc(AlphaCDmo1)
-               !Contract grad(x) = (P|(bj)^x)*CalphaTheta(P,j,b)
-               call RIMP2_Grad_ContractB(nvirt,nocc,nAuxShellA,nAuxLoc,&
-                    & CfitLHS,alphaCDmo,Gradient,startF,natoms)
-               !         call RIMP2_Grad_ContractB(nvirt,nocc,nAuxShellA,nBasisAux,&
-               !              & CfitLHS,alphaCDmo,GradientB,startF,natoms)
-               call mem_dealloc(AlphaCDmo)
             ENDIF
-            offsetLoc = offsetLoc + nAuxShellA !offset in Local Aux
-         ENDDO BatchD
-         call mem_dealloc(batchdim)
-      ELSE
-         !================================================================
-         !A.    grad(x) = (P^x|bj)*CalphaTheta(P,b,j)
-         !================================================================
-         call initIntegralOutputDims(setting%Output,nAuxA,1,nbast,nbast,3)
-         !Calculat (P^x|beta nu)
-         call ls_getIntegrals(AODFdefault,AOEmpty,AORdefault,AORdefault,Oper,&
-              & GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+         ENDDO
+         Setting%sameMol = sameMolsave
+         SETTING%MOLECULE(3)%p => molecule3
+         !Contract grad(x) = (P|(bj)^x)*CalphaTheta(P,j,b)
+         call RIMP2_Grad_ContractB(nvirt,nocc,nAuxShellA,nAuxLoc,&
+              & CfitLHS,alphaCDmo,Gradient,startF,natoms)
          IF(use_bg_buf)THEN
-            call mem_pseudo_alloc(alphaCDmo1,nAuxA*i8,nbast*i8,nocc*i8,3*i8)
-            call mem_pseudo_alloc(alphaCD,nAuxA*i8,i8,nbast*i8,nbast*i8,3*i8)
-            alphaCD = 0.0E0_realk !obsolete?
-            CALL retrieve_Output(lupri,setting,alphaCD,.FALSE.)
-            !AO to MO (P^x|beta nu) -> (P^x|beta j)  
-            call AOtoMO_Pgrad4cent(alphaCD,alphaCDmo1,nAuxA,nbast,Cocc,nocc,3)
-            !AO to MO (P^x|beta j) -> (P^x|b j)  
-            call mem_pseudo_dealloc(AlphaCD)
-            call mem_pseudo_alloc(alphaCDmo,nAuxA*i8,nvirt*i8,nocc*i8,3*i8)
-            call AOtoMO_Pgrad3cent(alphaCDmo1,alphaCDmo,nAuxA,nbast,nocc,Cvirt,nvirt,3)
-            startF = offsetFull
-            !Contract grad(x) = (P^x|bj)*CalphaTheta(P,j,b)
-            call RIMP2_Grad_ContractA(nvirt,nocc,nAuxA,nAuxLoc,&
-                 & CfitLHS,alphaCDmo,Gradient,startF,iAtomA,natoms)            
             call mem_pseudo_dealloc(AlphaCDmo)
-            call mem_pseudo_dealloc(AlphaCDmo1)
          ELSE
-            call mem_alloc(alphaCD,nAuxA,1,nbast,nbast,3,'IIDFGG:alphaCD')
-            alphaCD = 0.0E0_realk !obsolete?
-            CALL retrieve_Output(lupri,setting,alphaCD,.FALSE.)
-            call mem_alloc(alphaCDmo1,nAuxA,nbast,nocc,3,'IIDFGG:alphaCDmo1c')
-            !AO to MO (P^x|beta nu) -> (P^x|beta j)  
-            call AOtoMO_Pgrad4cent(alphaCD,alphaCDmo1,nAuxA,nbast,Cocc,nocc,3)
-            call mem_dealloc(AlphaCD)
-            call mem_alloc(alphaCDmo,nAuxA,nvirt,nocc,3,'IIDFGG:alphaCDmoc')
-            !AO to MO (P^x|beta j) -> (P^x|b j)  
-            call AOtoMO_Pgrad3cent(alphaCDmo1,alphaCDmo,nAuxA,nbast,nocc,Cvirt,nvirt,3)
-            call mem_dealloc(AlphaCDmo1)
-            startF = offsetFull
-            !Contract grad(x) = (P^x|bj)*CalphaTheta(P,j,b)
-            call RIMP2_Grad_ContractA(nvirt,nocc,nAuxA,nAuxLoc,&
-                 & CfitLHS,alphaCDmo,Gradient,startF,iAtomA,natoms)
             call mem_dealloc(AlphaCDmo)
          ENDIF
-         !================================================================
-         !B.    grad(x) = (P|(bj)^x)*CalphaTheta(P,b,j)
-         !================================================================
-         !Calculate (P^x|bj)
-         !WARNING: May require Batching over one of the AOs! Or Atomic Batching
-         !         Due to the 3*natoms geoderiv components.
-         !require nAuxA*nbast*noccEOS*3*natoms
-         call initIntegralOutputDims(setting%Output,nAuxA,1,nbast,nbast,3*natoms)
-         !Calculat (P|(beta nu)^x)
-         call ls_getIntegrals(AODFdefault,AOEmpty,AORdefault,AORdefault,Oper,&
-              & GeoDerivRHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-         IF(use_bg_buf)THEN
-            call mem_pseudo_alloc(alphaCDmo1,nAuxA*i8,nbast*i8,nocc*i8,3*natoms*i8)
-            call mem_pseudo_alloc(alphaCD,nAuxA*i8,i8,nbast*i8,nbast*i8,3*natoms*i8)               
-            alphaCD = 0.0E0_realk !obsolete?
-            CALL retrieve_Output(lupri,setting,alphaCD,.FALSE.)            
-            !AO to MO (P|(beta nu)^x) -> (P^x|(beta j)^x)  
-            call AOtoMO_Pgrad4cent(alphaCD,alphaCDmo1,nAuxA,nbast,Cocc,nocc,3*natoms)
-            call mem_pseudo_dealloc(AlphaCD)
-            call mem_pseudo_alloc(alphaCDmo,nAuxA*i8,nvirt*i8,nocc*i8,3*natoms*i8)
-            !AO to MO (P|(beta j)^x) -> (P|(b j)^x)  
-            call AOtoMO_Pgrad3cent(alphaCDmo1,alphaCDmo,nAuxA,nbast,nocc,Cvirt,nvirt,3*natoms)
-            !Contract grad(x) = (P|(bj)^x)*CalphaTheta(P,j,b)
-            call RIMP2_Grad_ContractB(nvirt,nocc,nAuxA,nAuxLoc,&
-                 & CfitLHS,alphaCDmo,Gradient,startF,natoms)
-            call mem_pseudo_dealloc(AlphaCDmo)
-            call mem_pseudo_dealloc(AlphaCDmo1)
-         ELSE
-            call mem_alloc(alphaCD,nAuxA,1,nbast,nbast,3*natoms,'IIDFGG:alphaCDe')
-            alphaCD = 0.0E0_realk !obsolete?
-            CALL retrieve_Output(lupri,setting,alphaCD,.FALSE.)               
-            call mem_alloc(alphaCDmo1,nAuxA,nbast,nocc,3*natoms,'IIDFGG:alphaCDmo1e')
-            !AO to MO (P|(beta nu)^x) -> (P^x|(beta j)^x)  
-            call AOtoMO_Pgrad4cent(alphaCD,alphaCDmo1,nAuxA,nbast,Cocc,nocc,3*natoms)
-            call mem_dealloc(AlphaCD)
-            call mem_alloc(alphaCDmo,nAuxA,nvirt,nocc,3*natoms,'IIDFGG:alphaCDmoe')
-            !AO to MO (P|(beta j)^x) -> (P|(b j)^x)  
-            call AOtoMO_Pgrad3cent(alphaCDmo1,alphaCDmo,nAuxA,nbast,nocc,Cvirt,nvirt,3*natoms)
-            call mem_dealloc(AlphaCDmo1)
-            !Contract grad(x) = (P|(bj)^x)*CalphaTheta(P,j,b)
-            call RIMP2_Grad_ContractB(nvirt,nocc,nAuxA,nAuxLoc,&
-                 & CfitLHS,alphaCDmo,Gradient,startF,natoms)
-            call mem_dealloc(AlphaCDmo)
-         ENDIF
-      ENDIF
-!      print*,'PARTIAL A'
-!      call ls_output(GradientA,1,3,1,natoms,3,natoms,1,6)      
-!      print*,'PARTIAL B'
-!      call ls_output(GradientB,1,3,1,natoms,3,natoms,1,6)      
-!      print*,'PARTIAL A+B'
-!      call ls_output(Gradient,1,3,1,natoms,3,natoms,1,6)
+         offsetLoc = offsetLoc + nAuxShellA !offset in Local Aux
+      ENDDO BatchD
+      call mem_dealloc(batchdim)
+      !      print*,'PARTIAL A'
+      !      call ls_output(GradientA,1,3,1,natoms,3,natoms,1,6)      
+      !      print*,'PARTIAL B'
+      !      call ls_output(GradientB,1,3,1,natoms,3,natoms,1,6)      
+      !      print*,'PARTIAL A+B'
+      !      call ls_output(Gradient,1,3,1,natoms,3,natoms,1,6)
       do iShell = 1,size(molecule3%ATOM)
          molecule3%ATOM(iShell)%molecularIndex = BACKUPmolindex(iShell) 
       enddo
@@ -4013,9 +3941,12 @@ SUBROUTINE II_get_RIMP2_grad(LUPRI,LUERR,Gradient,SETTING,nbasisAux,&
    call typedef_setMolecules(setting,molecule1,1,molecule2,2,&
         & molecule3,3,molecule4,4)
    call pari_free_atomic_fragments(ATOMS,nAtomsAux)        
+   call pari_free_atomic_fragments(ATOMS3,nAtoms2)
   ENDIF
+  CALL freeMolecularOrbitalInfo(orbitalInfo)
   call mem_dealloc(BACKUPmolindex)
   deallocate(ATOMS)
+  deallocate(ATOMS3)
   call mem_dealloc(AtomsMPI)
   call mem_dealloc(nAtomsMPI)
   call mem_dealloc(nAuxMPI)
@@ -4034,27 +3965,27 @@ SUBROUTINE II_get_RIMP2_grad(LUPRI,LUERR,Gradient,SETTING,nbasisAux,&
   SETTING%scheme%OE_SCREEN = .TRUE.
 END SUBROUTINE II_get_RIMP2_grad
 
-subroutine AOtoMO_Pgrad4cent(alphaCD,alphaCDmo,nAuxShellA,nbast,Cocc,nocc,ngradcomp)
+subroutine AOtoMO_Pgrad4cent(alphaCD,alphaCDmo,nAuxShellA,nbast1,nbast2,Cocc,nocc,ngradcomp)
   implicit none
-integer,intent(in)        :: nAuxShellA,nbast,nocc,ngradcomp
-real(realk),intent(in)    :: AlphaCD(nAuxShellA*nbast,nbast,ngradcomp)
-real(realk),intent(in)    :: Cocc(nbast,nocc)
-real(realk),intent(inout) :: alphaCDmo(nAuxShellA*nbast,nocc,ngradcomp)
+integer,intent(in)        :: nAuxShellA,nbast1,nbast2,nocc,ngradcomp
+real(realk),intent(in)    :: AlphaCD(nAuxShellA*nbast1,nbast2,ngradcomp)
+real(realk),intent(in)    :: Cocc(nbast2,nocc)
+real(realk),intent(inout) :: alphaCDmo(nAuxShellA*nbast1,nocc,ngradcomp)
 !
 integer :: I,PBETA,NU,X
 real(realk) :: TMP
 !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) &
 !$OMP PRIVATE(I,PBETA,NU,X,TMP) &
-!$OMP SHARED(nocc,nbast,nAuxShellA,Cocc,AlphaCD,AlphaCDmo,ngradcomp) 
+!$OMP SHARED(nocc,nbast1,nbast2,nAuxShellA,Cocc,AlphaCD,AlphaCDmo,ngradcomp) 
 DO X=1,ngradcomp
    DO I=1,nocc
       TMP = Cocc(1,I)
-      DO PBETA=1,nAuxShellA*nbast
+      DO PBETA=1,nAuxShellA*nbast1
          alphaCDmo(PBETA,I,X) = AlphaCD(PBETA,1,X)*TMP
       ENDDO
-      DO NU=2,nbast
+      DO NU=2,nbast2
          TMP = Cocc(NU,I)
-         DO PBETA=1,nAuxShellA*nbast
+         DO PBETA=1,nAuxShellA*nbast1
             alphaCDmo(PBETA,I,X) = alphaCDmo(PBETA,I,X) + AlphaCD(PBETA,NU,X)*TMP
          ENDDO
       ENDDO
@@ -4091,6 +4022,33 @@ DO X=1,ngradcomp*nocc
 ENDDO
 !$OMP END PARALLEL DO
 end subroutine AOtoMO_Pgrad3cent
+
+subroutine AOtoMO_Pgrad3cent2(alphaCD,alphaCDmo,nAuxShellA,nbast,nbastLocA,nocc,&
+     & Cvirt,nvirt,ngradcomp,StartRegA)
+  implicit none
+integer,intent(in)        :: nAuxShellA,nbastLocA,nvirt,nocc,ngradcomp,startRegA,nbast
+real(realk),intent(in)    :: AlphaCD(nAuxShellA,nbastLocA,nocc*ngradcomp)
+real(realk),intent(in)    :: Cvirt(nbast,nvirt)
+real(realk),intent(inout) :: alphaCDmo(nAuxShellA,nvirt,nocc*ngradcomp)
+!
+integer :: B,P,BETA,X
+real(realk) :: TMP
+!$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) &
+!$OMP PRIVATE(B,P,BETA,X,TMP) &
+!$OMP SHARED(nvirt,nocc,nbastLocA,nAuxShellA,Cvirt,AlphaCD,&
+!$OMP AlphaCDmo,ngradcomp,startRegA) 
+DO X=1,ngradcomp*nocc
+   DO B=1,nvirt
+      DO BETA=1,nbastLocA
+         TMP = Cvirt(startRegA+BETA,B)
+         DO P=1,nAuxShellA
+            alphaCDmo(P,B,X) = alphaCDmo(P,B,X) + AlphaCD(P,BETA,X)*TMP
+         ENDDO
+      ENDDO
+   ENDDO
+ENDDO
+!$OMP END PARALLEL DO
+end subroutine AOtoMO_Pgrad3cent2
 
 
 !grad(1:3,iAtomAux) =+ CfitLHS(nAux,a,i)*alphaCDmo(nAuxShellA,a,i,3)

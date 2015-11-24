@@ -382,9 +382,9 @@ ENDIF
 chainitm%lstmem_INTWORKLENGTH = maxInt2
 chainitm%lstmem_INTSWORKLENGTH = maxIntS2
 chainitm%lstmem_REALKWORKLENGTH = maxRealk2
-call mem_alloc(chainitm%LSTMEM_INTWORK,maxInt2)
-call mem_alloc(chainitm%LSTMEM_INTSWORK,maxIntS2)
-call mem_alloc(chainitm%LSTMEM_REALKWORK,maxRealk2)
+call mem_alloc(chainitm%LSTMEM_INTWORK,maxInt2,'LSTINTWORK')
+call mem_alloc(chainitm%LSTMEM_INTSWORK,maxIntS2,'LSTINTSWORK')
+call mem_alloc(chainitm%LSTMEM_REALKWORK,maxRealk2,'LSTREALWORK')
 nsize=maxInt2*mem_intsize+maxIntS2*mem_shortintsize+maxRealk2*mem_realsize
 call mem_allocated_mem_lstensor(nsize)
 
