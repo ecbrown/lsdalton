@@ -1712,7 +1712,9 @@ logical,intent(in) :: IntegralTransformGC
 TYPE(MATRIX)    :: TMP
 !
 IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
+#ifdef VAR_MPI
    call lsutil_scalapack_retrieve(singleMAT)
+#endif
    setting%output%MemDistMatrix = .FALSE.
 ELSE
    IF(setting%Output%memdistResultTensor)then
@@ -1864,7 +1866,9 @@ IF(setting%Output%memdistResultTensor)then
         & setting%comm,setting%node,setting%numnodes,arrayMAT(1))
 ELSE
    IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
+#ifdef VAR_MPI
       call lsutil_scalapack_retrieve(arrayMAT)
+#endif
       setting%output%MemDistMatrix = .FALSE.
    ELSE
       call Build_mat_from_lst(lupri,setting%Output%resultTensor,arrayMAT)

@@ -9,7 +9,7 @@ MODULE IntegralInterfaceMOD
        & free_moleculeinfo,build_atomicmolecule
   use integral_type, only: INTEGRALINPUT
   use integraloutput_typetype, only: INTEGRALOUTPUT
-  use integraloutput_type, only: initintegraloutputdims
+  use integraloutput_type!, only: initintegraloutputdims,initintegraloutputpdm
   use lstensor_operationsmod, only: lstensor, lstensor_nullify
   use ao_typetype, only: aoitem, BATCHORBITALINFO
   use ao_type, only: free_aoitem, freebatchorbitalinfo, initbatchorbitalinfo, &
@@ -34,7 +34,8 @@ MODULE IntegralInterfaceMOD
   use matrix_operations, only: mat_dotproduct, matrix_type, mtype_unres_dense,&
        & mat_daxpy, mat_init, mat_free, mat_write_to_disk, mat_print, mat_zero,&
        & mat_scal, mat_mul, mat_assign, mat_trans, mat_copy, mat_add, mat_trAB,&
-       & mat_sqnorm2,mat_tr,mat_max_elm, mat_to_full, mat_set_from_full,mat_inv
+       & mat_sqnorm2,mat_tr,mat_max_elm, mat_to_full, mat_set_from_full,mat_inv,&
+       & mat_is_scalapack_type
   use matrix_util, only: mat_get_isym, util_get_symm_part,util_get_antisymm_part, matfull_get_isym, mcweeney_purify, &
                          util_get_symm_and_antisymm_part_full
   use memory_handling, only: mem_alloc, mem_dealloc

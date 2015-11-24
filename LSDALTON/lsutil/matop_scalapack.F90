@@ -1065,6 +1065,7 @@ module matrix_operations_scalapack
     implicit none
     integer,intent(inout) :: nLocalBlocks,nMaxRow,nMaxCol
     integer,intent(in)    :: nbastRHS1,nbastRHS2
+#ifdef VAR_SCALAPACK
     !local variables
     integer :: RowSize,ColSize,imyblock,iBlock
     integer :: iglobalstartrow,iglobalstartcol
@@ -1080,6 +1081,7 @@ module matrix_operations_scalapack
        nMaxRow = MAX(nMaxRow,RowSize)
        nMaxCol = MAX(nMaxCol,ColSize)
     enddo
+#endif
   end subroutine scalapack_nLocal_blocks
 
   subroutine scalapack_Local_blocks(nLocalBlocks,nMaxRow,nMaxCol,&
@@ -1097,7 +1099,7 @@ module matrix_operations_scalapack
     integer :: RowSize,ColSize,imyblock,iBlock,djob
     integer :: iglobalstartrow,iglobalstartcol,API,APJ,i,j,APJ2,GI,GJ
     type(matrix) :: Aslave
-
+#ifdef VAR_SCALAPACK
     IF(infpar%mynum.EQ.infpar%master)THEN
        CALL PDM_SYNC(Job_add_block,A)
     ELSE
@@ -1145,6 +1147,7 @@ module matrix_operations_scalapack
        nRow(imyblock) = RowSize
        nCol(imyblock) = ColSize
     enddo
+#endif
   end subroutine scalapack_Local_blocks
 
   subroutine scalapack_transform_aux(A,Afullblock,fulldim1,fulldim2,fullrow,fullcol,insertrow,insertcol,&

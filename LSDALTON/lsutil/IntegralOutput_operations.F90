@@ -5,6 +5,10 @@ MODULE integraloutput_type
   use precision
   use lstensor_typetype
   use memory_handling
+
+  private
+  public :: nullifyIntegralOutput,initIntegralOutputDims,&
+       & initIntegralOutputPDM,initIntegralOutputDims1
 CONTAINS
 SUBROUTINE nullifyIntegralOutput(IntOut)
 implicit none
@@ -71,6 +75,7 @@ implicit none
 TYPE(INTEGRALOUTPUT),intent(inout) :: IntOut
 INTEGER,intent(in)   :: dim1,dim2,i,j
 LOGICAL,intent(in)   :: memdist
+#ifdef VAR_SCALAPACK
 IF(memdist)THEN
    IntOut%MemDistMatrix = .TRUE.
    IntOut%MemdistInt(1)=dim1
@@ -78,6 +83,7 @@ IF(memdist)THEN
    IntOut%MemdistInt(3)=i
    IntOut%MemdistInt(4)=j
 ENDIF
+#endif
 END SUBROUTINE initIntegralOutputPDM
 
 !> \brief set the dimensions of the integral output structure

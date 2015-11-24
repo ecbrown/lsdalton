@@ -535,6 +535,7 @@ IF(Setting%scheme%cs_int.or.Setting%scheme%ps_int)THEN
    CALL lsmpi_lstensor_reduction(setting%output%screenTensor,infpar%master,setting%node,setting%comm)
 ELSE
    IF(setting%output%memdistMatrix)THEN
+#ifdef VAR_SCALAPACK
       call lsmpi_barrier(setting%comm)
       !TK: In case of MEMDISTmatrix distribute the blocks to scalapack format. 
       setting%output%resultTensor => result_tensor_full
@@ -550,6 +551,7 @@ ELSE
       CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,&
            & setting%node,setting%comm)
    ENDIF
+#endif
 ENDIF
 
 !write(6,*) 'debug-timing:timer results for ',setting%node
@@ -1096,12 +1098,14 @@ CALL ls_create_lstensor_full(setting,'AC_TYPE',AO1,AO3,AO2,AO4,Oper,Spec,&
 
 !Calculate using the Kzw = Gab*Gcd*Dxy which part of Kmat should be allocated.  
 IF(setting%output%memdistMatrix)THEN
+#ifdef VAR_SCALAPACK
    IF(rhsCS_created.AND.lhsCS_created)THEN
       call ls_memdist_alloc_kac_lstensor(setting,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
            & Kmat_full,gabCS_lhs_full,gabCS_rhs_full,dmat_rhs_full,lupri,luerr)
    ELSE
       call lsquit('ls_memdist_alloc_kac_lstensor require Gab,Gcd',-1)
    ENDIF
+#endif
 ENDIF
 dmat_lhs => dmat_lhs_full
 dmat_rhs => dmat_rhs_full
@@ -1118,6 +1122,7 @@ CALL ls_free_gab_from_setting(setting,lupri)
 ! *  MPI Specific: Reduction off the Exchange Matrix                            *
 ! *******************************************************************************
 IF(setting%output%memdistMatrix)THEN
+#ifdef VAR_SCALAPACK
    call lsmpi_barrier(setting%comm)
    !In case of MEMDISTmatrix distribute the blocks to scalapack format. 
    setting%output%resultTensor => kmat_full
@@ -1132,6 +1137,7 @@ IF(setting%output%memdistMatrix)THEN
    call lsutil_lstensor_to_scalapackACC(kmat_full,setting%node,&
         & setting%comm,setting%output%MemdistInt(3),&
         & setting%output%MemdistInt(4),PermuteResultTensor)
+#endif
 ELSE
    IF (setting%node.EQ.infpar%master) THEN
       IF(natoms.GT.1.AND.setting%scheme%LINK)then
@@ -1180,167 +1186,6 @@ IF(.NOT.setting%scheme%doMPI)THEN
 ENDIF
 #endif
 END SUBROUTINE ls_get_exchange_mat
-
-!!$!> \brief Calculate the exchange matrix
-!!$!> \author T. Kjaergaard
-!!$!> \date 2010
-!!$!> \param AO1 the type of the basis ('Regular','DF-Aux',AOEmpty) on center 1
-!!$!> \param AO2 the type of the basis ('Regular','DF-Aux',AOEmpty) on center 2
-!!$!> \param AO3 the type of the basis ('Regular','DF-Aux',AOEmpty) on center 3
-!!$!> \param AO4 the type of the basis ('Regular','DF-Aux',AOEmpty) on center 4
-!!$!> \param Oper the label for the operator like ('Coulomb','Overlap','Kinetic')
-!!$!> \param Spec the label for the type of calc 'Regular' or 'Gradient'
-!!$!> \param intType the label for primitive or contracted calc
-!!$!> \param SETTING Integral evalualtion settings
-!!$!> \param LUPRI logical unit number of the Default output file
-!!$!> \param LUERR logical unit number of the Default error file
-!!$SUBROUTINE ls_get_exchange_mat(AO1,AO3,AO2,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
-!!$implicit none
-!!$integer              :: AO1,AO2,AO3,AO4,Oper,intType,Spec
-!!$Type(LSSETTING)      :: SETTING
-!!$Integer              :: LUPRI,LUERR
-!!$!
-!!$#ifdef VAR_MPI
-!!$integer                    :: ndim_full(5),itask,jtask,I,J
-!!$integer                    :: nbast1,nbast2,nbast3,nbast4
-!!$logical                    :: CS_SCREEN,PS_SCREEN,BOTHpartioning,SameAllFrag
-!!$type(ls_task_manager)      :: tasks
-!!$type(lsmpi_task_list)      :: task_list
-!!$type(lstask),pointer       :: lhs_current,rhs_current
-!!$#endif
-!!$type(lstensor),pointer :: dmat_lhs,dmat_rhs,Kmat
-!!$type(lstensor),pointer :: dmat_lhs_full,dmat_rhs_full,Kmat_full
-!!$type(lstensor),pointer :: gabCS_rhs,gabCS_lhs
-!!$type(lstensor),pointer :: gabCS_rhs_full,gabCS_lhs_full
-!!$integer :: iAO
-!!$logical :: rhsCS_created,doscreen
-!!$logical :: lhs_created,rhs_created,lhsCS_created,PermuteResultTensor
-!!$logical :: sameMolSave(4,4)
-!!$
-!!$#ifdef VAR_MPI
-!!$!HACK Turn off permutational symmetries in case of MPI
-!!$!ToDo Make MPI work with permutational symmetries
-!!$sameMolSave = setting%sameMol
-!!$setting%sameMol = .FALSE.
-!!$DO iAO=1,4
-!!$  setting%sameMol(iAO,iAO) = .TRUE.
-!!$ENDDO
-!!$#endif
-!!$
-!!$#ifdef VAR_SCALAPACK
-!!$   IF(matrix_type.EQ.mtype_scalapack.or.matrix_type.EQ.mtype_pdmm)THEN
-!!$      IF (setting%node.EQ.infpar%master) THEN
-!!$         !change into full format on master 
-!!$         call SetScalapackDmatToFull(setting,.TRUE.,.TRUE.)
-!!$      ENDIF
-!!$   ENDIF
-!!$#endif
-!!$
-!!$CALL ls_setDefaultFragments(setting)
-!!$CALL ls_create_lstensor_full(setting,'AC_TYPE',AO1,AO3,AO2,AO4,Oper,Spec,&
-!!$     & intType,Kmat_full,dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created,&
-!!$     & gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created,&
-!!$     & PermuteResultTensor,doscreen,lupri,luerr,.TRUE.)
-!!$
-!!$#ifdef VAR_MPI
-!!$ndim_full = setting%output%ndim
-!!$CS_screen = setting%scheme%CS_SCREEN
-!!$PS_screen = setting%scheme%PS_SCREEN
-!!$! ***************************************************************************
-!!$! *                                MPI Specific                             *
-!!$! ***************************************************************************
-!!$IF (setting%node.EQ.infpar%master) THEN
-!!$   call ls_mpibcast(LSLINK,infpar%master,setting%comm)
-!!$   call lsmpi_link_masterToSlave(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
-!!$ENDIF
-!!$
-!!$!!!!!Symmetry for MPI is handled by the CS-screening matrices
-!!$!!!!sameMolSave = Setting%sameMol
-!!$!!!!Setting%sameMol = .FALSE.
-!!$!!!!Setting%sameFrag = .FALSE.
-!!$
-!!$BOTHpartioning=.FALSE.
-!!$CALL lsmpi_set_task_manager(tasks,'LinK',AO1,AO2,AO3,AO4,Spec,intType,setting,BOTHpartioning,lupri,luerr)
-!!$CALL lsmpi_set_MPI_task_list(task_list,tasks,setting,lupri,luerr)
-!!$
-!!$DO itask=1,task_list%numMPItasks
-!!$  I=task_list%taskPair(1,itask)
-!!$  J=task_list%taskPair(2,itask)
-!!$  lhs_current => task_list%LHS(I)%p
-!!$  rhs_current => task_list%RHS(J)%p
-!!$  CALL SetTaskFragments(SETTING,lhs_current,'LHS',tasks%lhs_aux,.FALSE.,.FALSE.,.TRUE.,lupri)
-!!$  CALL SetTaskFragments(SETTING,rhs_current,'RHS',tasks%rhs_aux,.FALSE.,.FALSE.,.TRUE.,lupri)
-!!$  CALL getTaskDimension(tasks%orbInfo,lhs_current,AO1,AO3,'LHS',Spec,nbast1,nbast3,lupri)
-!!$  CALL getTaskDimension(tasks%orbInfo,rhs_current,AO2,AO4,'RHS',Spec,nbast2,nbast4,lupri)
-!!$  call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
-!!$  CALL ls_create_lstensor_task(setting,kmat,'AC_TYPE',dmat_lhs,dmat_rhs,&
-!!$       & kmat_full,dmat_lhs_full,dmat_rhs_full,&
-!!$       & gabCS_rhs_full,gabCS_lhs_full,gabCS_rhs,gabCS_lhs,&
-!!$       & rhsCS_created,lhsCS_created,&
-!!$       & nbast1,nbast2,nbast3,nbast4,lhs_created,rhs_created,lhs_current,rhs_current,&
-!!$       & tasks%sameAOsLHS,tasks%sameAOsRHS,tasks%sameODs,sameAllFrag,CS_screen,PS_SCREEN,doscreen)
-!!$#else
-!!$  ! ***************************************************************************
-!!$  ! *                                  Serial                                 *
-!!$  ! ***************************************************************************
-!!$  dmat_lhs => dmat_lhs_full
-!!$  dmat_rhs => dmat_rhs_full
-!!$  Kmat => Kmat_full
-!!$  gabCS_rhs => gabCS_rhs_full
-!!$  gabCS_lhs => gabCS_lhs_full
-!!$#endif
-!!$  ! ***************************************************************************
-!!$  ! *      Both for  Serial and MPI                                           *
-!!$  ! ***************************************************************************
-!!$  CALL ls_attach_lstensors_to_setting(setting,Kmat,dmat_lhs,dmat_rhs,lhs_created,rhs_created)
-!!$  CALL ls_attach_gab_to_setting(setting,gabCS_lhs,gabCS_rhs)   
-!!$  Call ls_get_exchange_mat1(AO1,AO3,AO2,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
-!!$  call ls_free_lstensors_from_setting(setting,lupri)
-!!$  CALL ls_free_gab_from_setting(setting,lupri)
-!!$#ifdef VAR_MPI
-!!$  call ls_extract_and_annihilate_lstensor_task(setting,kmat,'AC_TYPE',dmat_lhs,dmat_rhs,kmat_full,&
-!!$         & dmat_lhs_full,dmat_rhs_full,nbast1,nbast2,nbast3,nbast4,lhs_created,&
-!!$         & rhs_created,gabCS_rhs,gabCS_lhs,rhsCS_created,&
-!!$         & lhsCS_created,lhs_current,rhs_current,&
-!!$         & tasks%sameAOsLHS,tasks%sameAOsRHS,tasks%sameODs,SameAllFrag,CS_screen,PS_SCREEN,doscreen)
-!!$ENDDO !task
-!!$CALL lsmpi_free_MPI_task_list(task_list)
-!!$call ls_free_tasks(tasks%lhs,lupri)
-!!$call ls_free_tasks(tasks%rhs,lupri)
-!!$DO iAO=1,4
-!!$  call freeMolecularOrbitalInfo(tasks%orbInfo(iAO))
-!!$ENDDO
-!!$setting%sameMol = sameMolSave !Restores permutational symmetries
-!!$call lsmpi_barrier(setting%comm)
-!!$setting%output%resultTensor => kmat_full
-!!$CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,setting%node,setting%comm)
-!!$
-!!$IF (setting%node.NE.infpar%master) THEN
-!!$   !put slave to sleep
-!!$   call ls_free_lstensors(dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created)
-!!$   if (doscreen) Call ls_free_screeninglstensors(gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created)
-!!$   call lstensor_free(setting%output%resultTensor)
-!!$   deallocate(setting%output%resultTensor)
-!!$   nullify(setting%output%resultTensor)
-!!$   IF(associated(setting%output%postprocess))THEN
-!!$      call mem_dealloc(setting%output%postprocess)
-!!$   ENDIF
-!!$   call typedef_free_setting(SETTING)
-!!$   RETURN
-!!$ENDIF
-!!$
-!!$IF(PermuteResultTensor)THEN
-!!$   call lstensor_full_symMat_from_triangularMat(setting%output%resultTensor)
-!!$ENDIF
-!!$
-!!$Call freeDaltonFragments(SETTING)
-!!$setting%output%ndim = ndim_full
-!!$#endif
-!!$
-!!$CALL ls_free_lstensors(dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created)
-!!$if (doscreen) Call ls_free_screeninglstensors(gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created)
-!!$
-!!$END SUBROUTINE ls_get_exchange_mat
 
 !debug version DO NOT USE 
 subroutine ls_get_exchange_mat_serial(AO1,AO3,AO2,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
@@ -4656,6 +4501,8 @@ TYPE(LSSETTING),intent(INOUT)   :: setting
 character*(*)                   :: side
 !
 integer                :: idmat
+real(realk),parameter  :: matsymthreshIn = 1.0E-8_realk
+
 SELECT CASE(side)
 CASE('LHS')
   IF (setting%LHSdmat) CALL LSQUIT('Error in ls_attachDmatToSetting. LHS',lupri)
@@ -4668,7 +4515,7 @@ CASE('LHS')
   enddo
   call mem_alloc(setting%DsymLHS,ndmat)
   DO idmat = 1,ndmat
-    setting%DsymLHS(idmat) = mat_get_isym(Dmat(idmat)%p)
+    setting%DsymLHS(idmat) = mat_get_isym(Dmat(idmat)%p,matsymthreshIn)
   ENDDO
   setting%LHSdmatAOindex1 = AOindex1
   setting%LHSdmatAOindex2 = AOindex2
@@ -4683,7 +4530,7 @@ CASE('RHS')
   enddo
   call mem_alloc(setting%DsymRHS,ndmat)
   DO idmat = 1,ndmat
-    setting%DsymRHS(idmat) = mat_get_isym(Dmat(idmat)%p)
+    setting%DsymRHS(idmat) = mat_get_isym(Dmat(idmat)%p,matsymthreshIn)
   ENDDO
   setting%RHSdmatAOindex1 = AOindex1
   setting%RHSdmatAOindex2 = AOindex2
@@ -4711,6 +4558,7 @@ TYPE(LSSETTING),intent(INOUT)   :: setting
 character*(*)                   :: side
 !
 integer                :: idmat
+real(realk),parameter  :: matsymthreshIn = 1.0E-8_realk
 
 SELECT CASE(side)
 CASE('LHS')
@@ -4736,7 +4584,7 @@ CASE('LHS')
   setting%LHSdmatAOindex2 = AOindex2
   call mem_alloc(setting%DsymLHS,ndmat)
   DO idmat = 1,ndmat
-    setting%DsymLHS(idmat) = matfull_get_isym(Dmat(:,:,idmat),dim1,dim2)
+    setting%DsymLHS(idmat) = matfull_get_isym(Dmat(:,:,idmat),dim1,dim2,matsymthreshIn)
   ENDDO
 CASE('RHS')
   IF (setting%RHSdfull) CALL LSQUIT('Error in ls_attachDmatToSetting. RHS',lupri)
@@ -4761,7 +4609,7 @@ CASE('RHS')
   setting%RHSdmatAOindex2 = AOindex2
   call mem_alloc(setting%DsymRHS,ndmat)
   DO idmat = 1,ndmat
-    setting%DsymRHS(idmat) = matfull_get_isym(Dmat(:,:,idmat),dim1,dim2)
+    setting%DsymRHS(idmat) = matfull_get_isym(Dmat(:,:,idmat),dim1,dim2,matsymthreshIn)
   ENDDO
 CASE DEFAULT
   WRITE(LUPRI,'(1X,2A)') 'Error in ls_attachDmatToSetting. Side =',side
@@ -5277,13 +5125,16 @@ IF(RHS)THEN
               & (nbastRHS1.EQ.setting%DmatRHS(1)%p%nrow.AND.nbastRHS2.EQ.setting%DmatRHS(1)%p%ncol))THEN
             !coulomb then screen AO
             IF(setting%output%memdistMatrix)THEN
+#ifdef VAR_SCALAPACK
                call lsutil_scalapack_build_lst_from_matarray(INTINPUT%lst_DRHS,setting%DmatRHS,&
                     & INTINPUT%AO(RHS1)%p,&
                     & INTINPUT%AO(RHS2)%p,nbastRHS1,nbastRHS2,nDmatRHS,useAO1,useAO2,ODscreen,lupri)
+#endif
             ELSE
                !FIXME the force triangluar sym matrix thing expects a full non OD screened lstensor
                ODscreen = .FALSE.
                !(ODscreenInput.AND.INTINPUT%sameRHSaos).AND.(((RHS1.EQ.3).AND.(RHS2.EQ.4)).AND.(useAO1.AND.useAO2))
+
                call Build_lst_from_matarray(INTINPUT%lst_DRHS,setting%DmatRHS,INTINPUT%AO(RHS1)%p,&
                     & INTINPUT%AO(RHS2)%p,nbastRHS1,nbastRHS2,nDmatRHS,useAO1,useAO2,ODscreen,lupri)
             ENDIF

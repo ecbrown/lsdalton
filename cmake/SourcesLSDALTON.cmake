@@ -26,6 +26,7 @@ set(LSUTIL_PRECISION_SOURCES
     )
 set(LSUTIL_MATRIXM_SOURCES
     LSDALTON/lsutil/matrix_module.F90
+    LSDALTON/lsutil/LSmatrixType.F90
     )
 #These files are only allowed to use precision or Matrix_module
 #Usually these only contain type definitians
@@ -36,9 +37,8 @@ set(LSUTIL_COMMON_C_SOURCES
 set(LSUTIL_TYPE_SOURCES
     LSDALTON/lsutil/file-operations.F90
     LSDALTON/lsutil/ls_parameters.F90
-    LSDALTON/lsutil/LSmatrixType.F90
+    LSDALTON/lsutil/AOType.F90
     LSDALTON/lsutil/fundamental.F90
-    LSDALTON/lsutil/lstensorType.F90
     LSDALTON/lsutil/dftType.F90
     LSDALTON/lsutil/gpu_devices.F90
     LSDALTON/lsutil/rsp-typedef.F90
@@ -52,7 +52,7 @@ set(LSUTIL_TYPE_SOURCES
 #These are allowed to depend on the above files
 set(LSUTIL_COMMON_SOURCES2
     LSDALTON/lsutil/IntegralOutputType.F90
-    LSDALTON/lsutil/AOType.F90
+    LSDALTON/lsutil/lstensorType.F90
     )
 
 set(LSUTIL_COMMON_SOURCES3
