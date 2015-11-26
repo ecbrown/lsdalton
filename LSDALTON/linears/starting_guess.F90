@@ -51,6 +51,7 @@ subroutine get_initial_dens(H1,S,D,ls,config)
    logical :: restart_from_dens, restart_from_cmo, purify_failed, gcbasis,dens_exsist,cmo_exsist, start_from_guess, restart_l2
    logical lcv_exsist,lcv_on_file,OnMaster 
    real(realk),parameter :: THRNEL = 1E-3_realk
+   character(len=30) :: filename
    data lcv_on_file /.false./
    config%decomp%S => S !For ATOMS to work
    restart_from_dens = .false.
@@ -61,7 +62,6 @@ subroutine get_initial_dens(H1,S,D,ls,config)
   !IF (cfg_start_guess(1:5).eq.'FILE') THEN
    INQUIRE(file='dens.restart',EXIST=dens_exsist) 
    INQUIRE(file='cmo.restart',EXIST=cmo_exsist)
-
    restart_from_dens = dens_exsist.AND.config%diag%cfg_restart
    restart_from_cmo  = cmo_exsist.AND.config%diag%cfg_restart
    restart_l2        = config%diag%cfg_redo_l2.and.restart_from_dens    
@@ -96,20 +96,27 @@ subroutine get_initial_dens(H1,S,D,ls,config)
    !if(cfg_rsp_run_grad) & 
    !           & restart_from_dens = cfg_rsp_grad_drestart.and.restart_from_dens
    if (restart_from_dens) then
-     restart_lun = -1  !initialization
-     call lsopen(restart_lun,'dens.restart','OLD','UNFORMATTED')
-     rewind restart_lun
-     call mat_read_from_disk(restart_lun,D(1),OnMaster)
-     call mat_read_info_from_disk(restart_lun,gcbasis)
-     call lsclose(restart_lun,'KEEP')
-     IF (.NOT.(config%optinfo%optimize.AND.(config%optinfo%ItrNmr.GT. 0))) THEN
+      IF(mat_is_scalapack_type())THEN
+         filename = ' '
+         filename = 'dens.restart'
+         GcBasis = .TRUE. !Tell sub to read gcbasis from file
+         call mat_scalapack_read_single_mat_from_disk(D(1),filename,gcbasis)
+      ELSE
+         restart_lun = -1  !initialization
+         call lsopen(restart_lun,'dens.restart','OLD','UNFORMATTED')
+         rewind restart_lun
+         call mat_read_from_disk(restart_lun,D(1),OnMaster)
+         call mat_read_info_from_disk(restart_lun,gcbasis)
+         call lsclose(restart_lun,'KEEP')
+      ENDIF
+      IF (.NOT.(config%optinfo%optimize.AND.(config%optinfo%ItrNmr.GT. 0))) THEN
        WRITE(config%lupri,*)
        WRITE(config%lupri,*) '*** RESTART FROM DENSITY ON DISK - READ FROM dens.restart  ***'
        WRITE(config%lupri,*)
        WRITE(*,*)
        WRITE(*,*) '*** RESTART FROM DENSITY ON DISK - READ FROM dens.restart  ***'
        WRITE(*,*)
-     ENDIF
+      ENDIF
 
      if (lcv_exsist) then
         ! Print header

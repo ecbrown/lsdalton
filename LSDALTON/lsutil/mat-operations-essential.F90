@@ -229,6 +229,14 @@ MODULE matrix_operations
                    print*,'infpar%inputblocksize',infpar%inputblocksize
                    nproc = infpar%ScalapackGroupSize
                 ENDIF
+!FIXME - do not have time to test it out but this could be replaced by 
+! May as well get the process grid from MPI_Dims_create
+!      integer :: pdims(2)                
+!      pdims = 0
+!      call MPI_Dims_create(nproc, 2, pdims, ierr)
+!      nrow = pdims(1)
+!      ncol = pdims(2)
+
                 nrow = nproc
                 ncol = 1
                 K=1
@@ -250,8 +258,8 @@ MODULE matrix_operations
                 print*,'call PDM_GRIDINIT(',nrow,',',ncol,')'                
                 !make possible subset 
                 print*,'call ls_mpibcast with infpar%ScalapackGroupSize',infpar%ScalapackGroupSize
-                call ls_mpibcast(infpar%ScalapackGroupSize,infpar%master,MPI_COMM_LSDALTON)                
-                call ls_mpibcast(infpar%ScalapackWorkaround,infpar%master,MPI_COMM_LSDALTON)                
+                call ls_mpibcast(infpar%ScalapackGroupSize,infpar%master,MPI_COMM_LSDALTON)
+                call ls_mpibcast(infpar%ScalapackFORCEMEMDIST,infpar%master,MPI_COMM_LSDALTON)
                 print*,'master done bcast'
                 IF(infpar%ScalapackGroupSize.NE.infpar%nodtot)THEN
                    IF(scalapack_mpi_set)THEN
@@ -307,7 +315,7 @@ MODULE matrix_operations
              if(matrix_type.EQ.mtype_scalapack)then
                 call ls_mpibcast(infpar%ScalapackGroupSize,infpar%master,&
                      & MPI_COMM_LSDALTON)
-                call ls_mpibcast(infpar%ScalapackWorkaround,infpar%master,&
+                call ls_mpibcast(infpar%ScalapackFORCEMEMDIST,infpar%master,&
                      & MPI_COMM_LSDALTON)
                 infpar%inputblocksize = infpar%ScalapackGroupSize
                 IF(infpar%ScalapackGroupSize.NE.infpar%nodtot)THEN
@@ -2650,6 +2658,7 @@ end subroutine set_lowertriangular_zero
          case(mtype_csr)
             call mat_csr_write_to_disk(iunit,A)
          case(mtype_scalapack)
+            print *, "FALLBACK: mat_write_to_disk"
             !The master collects the info and write to disk
             allocate(afull(a%nrow, a%ncol))
             call mat_to_full(a,1E0_realk,afull)
@@ -2658,6 +2667,11 @@ end subroutine set_lowertriangular_zero
             write(iunit) Nrow, Ncol
             write(iunit) afull
             deallocate(afull)
+            ! There is a subroutine 
+            ! mat_scalapack_write_single_mat_to_disk
+            ! Which can wite the matrix fully mem distributed 
+            ! using MPI-IO but due to different behavior you 
+            ! must call this special. TK
          case(mtype_unres_dense)
             call mat_unres_dense_write_to_disk(iunit,A)
          case default
@@ -2698,10 +2712,14 @@ end subroutine set_lowertriangular_zero
          implicit none
          integer, intent(in) :: iunit
          logical, intent(in) :: info
-         logical(kind=8) :: info8
-         !always read (and write) using 64 bit logicals to ensure uniform
-         !read and write format independent of compilation
-         info8 = info
+         integer(kind=8) :: info8
+         !always read (and write) using 64 bit integers to ensure uniform
+         !read and write format independent of compilation (and MPI-IO)
+         IF(info)THEN
+            info8 = 1
+         ELSE
+            info8 = 0
+         ENDIF
          write(iunit) info8
       end subroutine mat_write_info_to_disk
 
@@ -2736,6 +2754,11 @@ end subroutine set_lowertriangular_zero
             read(iunit) afull
             call mat_set_from_full(afull,1E0_realk,a)
             deallocate(afull)
+            ! There is a subroutine 
+            ! mat_scalapack_read_single_mat_from_disk
+            ! Which can wite the matrix fully mem distributed 
+            ! using MPI-IO but due to different behavior you 
+            ! must call this special. TK
          case(mtype_unres_dense)
             call mat_unres_dense_read_from_disk(iunit,A)
          case default
@@ -2767,11 +2790,11 @@ end subroutine set_lowertriangular_zero
         implicit none
         integer, intent(in)  :: iunit
         logical, intent(out) :: info
-        logical(kind=8) :: info8
+        integer(kind=8) :: info8
         !always read (and write) using 64 bit logicals to ensure uniform
-        !read and write format independent of compilation
-        read(iunit) info8
-        info = info8
+        !read and write format independent of compilation and MPI-IO
+        read(iunit) info8       
+        info = info8.NE.0
       end subroutine mat_read_info_from_disk
 
 !> \brief Extract diagonal of A, store in dense vector vec.

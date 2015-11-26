@@ -47,7 +47,7 @@ MODULE ls_Integral_Interface
        & retrieve_screen_output, typedef_free_setting,&
        & print_reduced_screening_info, retrieve_output_slave
   use memory_handling, only: mem_alloc, mem_dealloc, &
-       & mem_deallocated_mem_type_matrix
+       & mem_deallocated_mem_type_matrix, mem_realsize
   use Integralinfo, only: init_integral_input
   use integraldriver, only: main_integral_driver, jmatclassical, gradclassical,&
        & jmatclassicalmat, gradclassicalgrad, electronnuclearclassic
@@ -1036,7 +1036,7 @@ Integer              :: LUPRI,LUERR
 #ifdef VAR_MPI
 integer                    :: ndim_full(5),itask,jtask,I,J
 integer                    :: nbast1,nbast2,nbast3,nbast4
-logical                    :: CS_SCREEN,PS_SCREEN,BOTHpartioning
+logical                    :: CS_SCREEN,PS_SCREEN
 #endif
 type(lstensor),pointer :: dmat_lhs,dmat_rhs,Kmat
 type(lstensor),pointer :: dmat_lhs_full,dmat_rhs_full,Kmat_full
@@ -2083,14 +2083,14 @@ t = 0E0_realk
 !FOR NOW WE FOLLOW the lsmpi.f90 file
 BOTHpartioning = .FALSE.
 IF((AO3.EQ.AORdefault).AND.(AO4.EQ.AORdefault))THEN
-!   IF((AO1.EQ.AORdefault).AND.(AO2.EQ.AORdefault))THEN
-!      LHSpartioning = .TRUE.
-!      RHSpartioning = .TRUE.
-!      BOTHpartioning = .TRUE.
-!   ELSE
+   IF((AO1.EQ.AORdefault).AND.(AO2.EQ.AORdefault))THEN
+      LHSpartioning = .TRUE.
+      RHSpartioning = .TRUE.
+      BOTHpartioning = .TRUE.
+   ELSE
       LHSpartioning = .FALSE.
       RHSpartioning = .TRUE.
-!   ENDIF
+   ENDIF
 ELSEIF((AO1.EQ.AORdefault).AND.(AO2.EQ.AORdefault))THEN
    LHSpartioning = .TRUE.
    RHSpartioning = .FALSE.
@@ -2495,12 +2495,22 @@ IF (setting%node.NE.infpar%master) THEN
          !Directly scalapack code because the slave is alive 
          !and normal mat_free wakes it up.      
          call PDM_MATRIXSYNC(DmatrixRHS)
+#ifdef VAR_SCALAPACK
+         nsizeFULL = DmatrixRHS%nrow*DmatrixRHS%ncol*mem_realsize
+         nsizeLOCAL= DmatrixRHS%localnrow*DmatrixRHS%localncol*mem_realsize
+#endif
+         call mem_deallocated_mem_type_matrix(nsizeLOCAL,nsizeFULL)
          CALL FREE_IN_DARRAY(DmatrixRHS)
       ENDIF
       IF(lhs_created)THEN
          !Directly scalapack code because the slave is alive 
          !and normal mat_free wakes it up.          
          call PDM_MATRIXSYNC(DmatrixLHS)
+#ifdef VAR_SCALAPACK
+         nsizeFULL = DmatrixLHS%nrow*DmatrixLHS%ncol*mem_realsize
+         nsizeLOCAL= DmatrixLHS%localnrow*DmatrixLHS%localncol*mem_realsize
+#endif
+         call mem_deallocated_mem_type_matrix(nsizeLOCAL,nsizeFULL)
          CALL FREE_IN_DARRAY(DmatrixLHS)
       ENDIF
       IF(PermuteResultTensor)THEN
@@ -2527,8 +2537,8 @@ ELSE
          !Directly scalapack code because the slave is alive 
          !and normal mat_free wakes it up.          
 #ifdef VAR_SCALAPACK
-         nsizeFULL = DmatrixRHS%nrow*DmatrixRHS%ncol
-         nsizeLOCAL= DmatrixRHS%localnrow*DmatrixRHS%localncol
+         nsizeFULL = DmatrixRHS%nrow*DmatrixRHS%ncol*mem_realsize
+         nsizeLOCAL= DmatrixRHS%localnrow*DmatrixRHS%localncol*mem_realsize
 #endif
          call mem_deallocated_mem_type_matrix(nsizeLOCAL,nsizeFULL)
          CALL FREE_IN_DARRAY(DmatrixRHS)
@@ -2541,8 +2551,8 @@ ELSE
       !and normal mat_free wakes it up.          
       call PDM_MATRIXSYNC(DmatrixLHS)
 #ifdef VAR_SCALAPACK
-      nsizeFULL = DmatrixLHS%nrow*DmatrixLHS%ncol
-      nsizeLOCAL= DmatrixLHS%localnrow*DmatrixLHS%localncol
+      nsizeFULL = DmatrixLHS%nrow*DmatrixLHS%ncol*mem_realsize
+      nsizeLOCAL= DmatrixLHS%localnrow*DmatrixLHS%localncol*mem_realsize
 #endif
       call mem_deallocated_mem_type_matrix(nsizeLOCAL,nsizeFULL)
       CALL FREE_IN_DARRAY(DmatrixLHS)

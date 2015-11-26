@@ -14,6 +14,7 @@ module matrix_util
 use precision
 use matrix_module
 use matrix_operations
+use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk
 use matrix_operations_aux, only: mat_to_full2, mat_set_from_full2,mat_density_from_orbs
 use files
 use memory_handling
@@ -1573,7 +1574,7 @@ contains
     type(matrix) :: F
     logical :: file_exist,OnMaster
     integer :: funit
-
+    character(len=30) :: filename
     funit=-1
 
     ! Delete existing file if it exists
@@ -1584,12 +1585,17 @@ contains
        call lsclose(funit,'DELETE')
     end if
 
-    ! Write Fock matrix elements to file 'fock.restart'.
-    call lsopen(funit,'fock.restart','NEW','UNFORMATTED')
-    OnMaster=.TRUE.
-    call mat_write_to_disk(funit,F,OnMaster)
-    call lsclose(funit,'KEEP')
-
+    IF(mat_is_scalapack_type())THEN
+       filename = ' '
+       filename = 'fock.restart'
+       call mat_scalapack_write_single_mat_to_disk(F,filename)
+    ELSE
+       ! Write Fock matrix elements to file 'fock.restart'.
+       call lsopen(funit,'fock.restart','NEW','UNFORMATTED')
+       OnMaster=.TRUE.
+       call mat_write_to_disk(funit,F,OnMaster)
+       call lsclose(funit,'KEEP')
+    ENDIF
   end subroutine save_fock_matrix_to_file
 
 
@@ -1629,23 +1635,29 @@ contains
     type(matrix) :: S
     logical :: file_exist,OnMaster
     integer :: funit
+    character(len=30) :: filename
 
     funit=-1
 
     ! Delete existing file if it exists
-    inquire(file="overlapmatrix",exist=file_exist)
+    inquire(file="overlap.restart",exist=file_exist)
     funit=-1
     if(file_exist) then 
-       call lsopen(funit,'overlapmatrix','OLD','UNFORMATTED')
+       call lsopen(funit,'overlap.restart','OLD','UNFORMATTED')
        call lsclose(funit,'DELETE')
     end if
 
-    ! Write overlap matrix elements to file 'overlapmatrix'.
-    call lsopen(funit,'overlapmatrix','NEW','UNFORMATTED')
-    OnMaster=.TRUE.
-    call mat_write_to_disk(funit,S,OnMaster)
-    call lsclose(funit,'KEEP')
-
+    IF(mat_is_scalapack_type())THEN
+       filename = ' '
+       filename = 'overlap.restart'
+       call mat_scalapack_write_single_mat_to_disk(S,filename)
+    ELSE
+       ! Write overlap matrix elements to file 'overlapmatrix'.
+       call lsopen(funit,'overlap.restart','NEW','UNFORMATTED')
+       OnMaster=.TRUE.
+       call mat_write_to_disk(funit,S,OnMaster)
+       call lsclose(funit,'KEEP')
+    ENDIF
   end subroutine save_overlap_matrix_to_file
 
 

@@ -11,6 +11,7 @@ module matrix_operations_scalapack
   use LSmatrix_type
   use precision
   use lsparameters
+  use files
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_type
@@ -90,6 +91,8 @@ module matrix_operations_scalapack
   integer,parameter  :: Job_scal_dia_vec = 51
   integer,parameter  :: Job_to_full3D = 52
   integer,parameter  :: Job_add_to_diag = 53
+  integer,parameter  :: Job_read_from_disk = 54
+  integer,parameter  :: Job_write_to_disk = 55
   Type(Grid) SLGrid
   
   Type(Matrix) :: darray(500)
@@ -636,7 +639,10 @@ module matrix_operations_scalapack
      integer :: localncol(0:infpar%nodtot-1)
      TYPE(matrix),pointer :: localA(:)
      real(realk) :: beta
-
+     IF(infpar%ScalapackForceMemDist)THEN
+        call LsTraceBack('mat_scalapack_set_from_full called with infpar%ScalapackForceMemDist')
+        call lsquit('mat_scalapack_set_from_full called with infpar%ScalapackForceMemDist',-1)
+     ENDIF
      CALL PDM_SYNC(Job_from_full,A)
      ! Set up descriptors                                                      
      CALL PDM_DSCINIT(DESC_AF,A,A%nrow,A%ncol)
@@ -664,6 +670,10 @@ module matrix_operations_scalapack
     integer :: localnrow(0:infpar%nodtot-1)
     integer :: localncol(0:infpar%nodtot-1)
     TYPE(matrix),pointer :: localA(:)
+    IF(infpar%ScalapackForceMemDist)THEN
+       call LsTraceBack('mat_scalapack_to_full called with infpar%ScalapackForceMemDist')
+       call lsquit('mat_scalapack_to_full called with infpar%ScalapackForceMemDist',-1)
+    ENDIF
     CALL PDM_SYNC(Job_to_full,A)
     CALL PDM_DSCINIT(DESC_AF,A,A%nrow,A%ncol)
     CALL PDM_DSCINIT(DESC_A, A)
@@ -689,6 +699,10 @@ module matrix_operations_scalapack
     real(realk)  :: beta,alpha2
     real(realk),pointer :: Afulltmp(:)
 #ifdef VAR_SCALAPACK
+    IF(infpar%ScalapackForceMemDist)THEN
+       call LsTraceBack('mat_scalapack_to_full3D called with infpar%ScalapackForceMemDist')
+       call lsquit('mat_scalapack_to_full3D called with infpar%ScalapackForceMemDist',-1)
+    ENDIF
     nsize = a%nrow*a%ncol
     IF(n1*n2.NE.nsize)call lsquit('dim mismatch mat_scalapack_to_full3D',-1)
 !    integer :: localnrow(0:infpar%nodtot-1)
@@ -1097,7 +1111,7 @@ module matrix_operations_scalapack
     type(matrix),optional :: A
     !local variables
     integer :: RowSize,ColSize,imyblock,iBlock,djob
-    integer :: iglobalstartrow,iglobalstartcol,API,APJ,i,j,APJ2,GI,GJ
+    integer :: iglobalstartrow,iglobalstartcol,API,APJ,i,j,APJ2
     type(matrix) :: Aslave
 #ifdef VAR_SCALAPACK
     IF(infpar%mynum.EQ.infpar%master)THEN
@@ -1126,18 +1140,14 @@ module matrix_operations_scalapack
        IF(infpar%mynum.EQ.infpar%master)THEN
           DO J=0,ColSize-1
              APJ2 = APJ+J
-             GJ = INDXL2G(APJ2,BLOCK_SIZE,SLgrid%mycol,0,SLgrid%npcol)
              DO I=0,RowSize-1
-                GI = INDXL2G(API+I,BLOCK_SIZE,SLgrid%myrow,0,SLgrid%nprow)
                 ATMP(I+1,J+1,imyblock) = A%p(API+I,APJ2) 
              ENDDO
           ENDDO
        ELSE
           DO J=0,ColSize-1
              APJ2 = APJ+J
-             GJ = INDXL2G(APJ2,BLOCK_SIZE,SLgrid%mycol,0,SLgrid%npcol)
              DO I=0,RowSize-1
-                GI = INDXL2G(API+I,BLOCK_SIZE,SLgrid%myrow,0,SLgrid%nprow)
                 ATMP(I+1,J+1,imyblock) = Aslave%p(API+I,APJ2) 
              ENDDO
           ENDDO
@@ -3124,6 +3134,197 @@ module matrix_operations_scalapack
 #endif
   END SUBROUTINE mat_scalapack_ao_precond_aux
 
+  subroutine mat_scalapack_read_single_mat_from_disk(A,filename,gcbasis)
+    implicit none
+    type(Matrix), intent(inout) :: A
+    character(len=30) :: filename 
+    logical,intent(inout) :: gcbasis  
+    !gcbasis on input : should last logical be read?
+    !gcbasis on output: Value of last logical read from disk
+    !
+#ifdef VAR_SCALAPACK
+    CALL PDM_SYNC(Job_read_from_disk,A)
+    call ls_mpibcast(filename,30,infpar%master,scalapack_comm)
+    call ls_mpibcast(gcbasis,infpar%master,scalapack_comm)
+    CALL mat_scalapack_read_single_mat_from_disk_aux(A,filename,gcbasis)
+#endif
+  end subroutine mat_scalapack_read_single_mat_from_disk
+
+  subroutine mat_scalapack_read_single_mat_from_disk_aux(A,filename,gcbasis)
+    implicit none
+    type(Matrix),intent(inout) :: A
+    character(len=30),intent(in) :: filename 
+    logical,intent(inout) :: gcbasis
+    !
+    integer(kind=ls_mpik) :: ierr,infile,pdims(2),nelements,dimsMPI(2)
+    integer(kind=ls_mpik) :: distribs(2),dargs(2),locsize,darray2
+    integer, dimension(MPI_STATUS_SIZE) :: mpistatus
+    integer(kind=MPI_ADDRESS_KIND) :: lb, locextent
+    integer(kind=MPI_OFFSET_KIND) :: disp
+    !integer(kind=MPI_File) :: infile
+    integer(kind=long) :: dims(2)
+    integer(kind=long) :: gcbasis8
+    integer(kind=ls_mpik) :: datatype
+    integer(kind=MPI_ADDRESS_KIND) :: mpi_logical_extent
+
+    !Step 1 read the 2 dimensions
+
+    !open in read only mode
+    call MPI_File_open(scalapack_comm,trim(filename),MPI_MODE_RDONLY,&
+         & MPI_INFO_NULL,infile,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err1',-1)
+    disp=0
+    call MPI_File_set_view(infile, disp, MPI_INTEGER,MPI_INTEGER8,&
+         & "native", MPI_INFO_NULL,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err2',-1)
+    call MPI_File_read_all(infile,dims,2,MPI_INTEGER8,MPI_STATUS_IGNORE,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err3',-1)
+    call MPI_File_close(infile,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err4',-1)
+
+    IF(dims(1).NE.A%nrow .AND. dims(2).NE.A%ncol)THEN
+       print*,'Dimensions read from disk=',dims
+       print*,'Dimensions expected=      ',A%nrow,A%ncol
+       call lsquit('dim mismatch in mat_scalapack_read_single_mat_from_disk_aux',-1)
+    ENDIF
+
+    !Step 2 create the darray that will read in the data
+
+    pdims(1) = SLGrid%nprow
+    pdims(2) = SLGrid%npcol
+    dimsMPI = [A%nrow,A%ncol]
+    distribs = [MPI_DISTRIBUTE_CYCLIC, MPI_DISTRIBUTE_CYCLIC]
+    dargs = [BLOCK_SIZE,BLOCK_SIZE]
+    call MPI_Type_create_darray(scalapack_nodtot,scalapack_mynum,2,dimsMPI,&
+         & distribs,dargs,pdims, MPI_ORDER_FORTRAN, MPI_DOUBLE_PRECISION, &
+         & darray2, ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err5',-1)
+    call MPI_Type_commit(darray2,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err6',-1)
+    call MPI_Type_size(darray2, locsize, ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err7',-1)
+    nelements = locsize/8
+    call MPI_Type_get_extent(darray2, lb, locextent, ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err8',-1)
+
+    !Step 3 readin the data (READONLY MODE) 
+   call MPI_File_open(scalapack_comm,trim(filename),MPI_MODE_RDONLY,&
+        & MPI_INFO_NULL, infile, ierr)
+   IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err9',-1)
+   disp = 16
+   call MPI_File_set_view(infile,disp,MPI_DOUBLE_PRECISION,darray2,"native",&
+        & MPI_INFO_NULL,ierr)
+   IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err10',-1)
+   A%p = 0.0E0_realk
+   call MPI_File_read_all(infile, A%p,nelements,MPI_DOUBLE_PRECISION,&
+        & MPI_STATUS_IGNORE,ierr)
+   IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err11',-1)
+   call MPI_File_close(infile,ierr)
+   IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err12',-1)
+
+   IF(Gcbasis)THEN
+      !open in read only mode
+      call MPI_File_open(scalapack_comm,trim(filename),MPI_MODE_RDONLY,&
+           & MPI_INFO_NULL,infile,ierr)
+      IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err1',-1)
+      disp=16+A%nrow*A%ncol*8 !2 8 byte integers and A%nrow*A%ncol 8 byte real(realk)
+      call MPI_File_set_view(infile, disp, MPI_INTEGER,MPI_INTEGER8,&
+           & "native", MPI_INFO_NULL,ierr)
+      IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err2',-1)
+      call MPI_File_read_all(infile,gcbasis8,1,MPI_INTEGER8,MPI_STATUS_IGNORE,ierr)
+      IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err3',-1)
+      call MPI_File_close(infile,ierr)
+      IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err4',-1)
+      Gcbasis = gcbasis8.NE.0
+   ENDIF
+
+ end subroutine mat_scalapack_read_single_mat_from_disk_aux
+
+  subroutine mat_scalapack_write_single_mat_to_disk(A,filename)
+    implicit none
+    type(Matrix), intent(inout) :: A
+    character(len=30) :: filename 
+    integer(kind=long) :: n8,m8
+    !    
+#ifdef VAR_SCALAPACK
+    integer :: funit
+    logical :: file_exist
+
+    funit=-1
+    ! Delete existing file if it exists
+    inquire(file=trim(filename),exist=file_exist)
+    funit=-1
+    if(file_exist) then        
+       call lsopen(funit,trim(filename),'OLD','UNFORMATTED')
+       call lsclose(funit,'DELETE')
+    end if
+
+    !Step 1 write the 2 dimensions
+    funit=-1
+    call lsopen(funit,trim(filename),'NEW','UNFORMATTED')
+    m8 = A%nrow
+    n8 = A%ncol
+    write(funit) m8,n8
+    call lsclose(funit,'KEEP')
+
+    CALL PDM_SYNC(Job_write_to_disk,A)
+    call ls_mpibcast(filename,30,infpar%master,scalapack_comm)
+    CALL mat_scalapack_write_single_mat_to_disk_aux(A,filename)
+#endif
+  end subroutine mat_scalapack_write_single_mat_to_disk
+
+  subroutine mat_scalapack_write_single_mat_to_disk_aux(A,filename)
+    implicit none
+    type(Matrix), intent(inout) :: A
+    character(len=30) :: filename 
+#ifdef VAR_SCALAPACK
+    !local variables
+    integer(kind=ls_mpik) :: ierr,infile,pdims(2),nelements,dimsMPI(2)
+    integer(kind=ls_mpik) :: distribs(2),dargs(2),locsize,darray2
+    integer, dimension(MPI_STATUS_SIZE) :: mpistatus
+    integer(kind=MPI_ADDRESS_KIND) :: lb, locextent
+    integer(kind=MPI_OFFSET_KIND) :: disp
+    !integer(kind=MPI_File) :: infile
+    integer(kind=long) :: dims(2)
+
+    !Step 2 create the darray that will read in the data
+
+    pdims(1) = SLGrid%nprow
+    pdims(2) = SLGrid%npcol
+    dimsMPI(1) = A%nrow 
+    dimsMPI(2) = A%ncol
+    distribs = [MPI_DISTRIBUTE_CYCLIC, MPI_DISTRIBUTE_CYCLIC]
+    dargs = [BLOCK_SIZE,BLOCK_SIZE]
+    call MPI_Type_create_darray(scalapack_nodtot,scalapack_mynum,2,dimsMPI,&
+         & distribs,dargs,pdims, MPI_ORDER_FORTRAN, MPI_DOUBLE_PRECISION, &
+         & darray2, ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err1',-1)
+    call MPI_Type_commit(darray2,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err2',-1)
+    call MPI_Type_size(darray2, locsize, ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err3',-1)
+    nelements = locsize/8
+    call MPI_Type_get_extent(darray2, lb, locextent, ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err4',-1)
+    
+    !Step 3 write the data
+    
+    call MPI_File_open(scalapack_comm,trim(filename),MPI_MODE_WRONLY,&
+         & MPI_INFO_NULL, infile, ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err5',-1)
+    disp = 16 !write after the 2 long integers 
+    call MPI_File_set_view(infile,disp,MPI_DOUBLE_PRECISION,darray2,"native",&
+         & MPI_INFO_NULL,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err6',-1)
+    call MPI_File_write_all(infile, A%p,nelements,MPI_DOUBLE_PRECISION,&
+         & MPI_STATUS_IGNORE,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err7',-1)
+    call MPI_File_close(infile,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err8',-1)
+
+#endif
+ end subroutine mat_scalapack_write_single_mat_to_disk_aux
+
 #ifdef VAR_SCALAPACK  
       INTEGER FUNCTION INDXL2G( INDXLOC, NB, IPROC, ISRCPROC, NPROCS )
 !
@@ -3373,6 +3574,7 @@ module matrix_operations_scalapack
    IMPLICIT NONE
    TYPE(Matrix) :: A, B, C, AUX
    CHARACTER :: T(2)
+   CHARACTER(len=30) :: filename
    INTEGER JOB, i, J
    INTEGER DESC_A(DLEN_), DESC_B(DLEN_), DESC_C(DLEN_), DESC_AF(DLEN_)
    real(REALK) :: AF, AB(2)
@@ -3387,7 +3589,7 @@ module matrix_operations_scalapack
    integer :: localncol(0:infpar%nodtot-1)
    integer :: bufferOffset(0:infpar%nodtot-1)
    integer :: fullrow,fullcol,insertrow,insertcol,nsize,fulldim1,fulldim2,ieig
-   logical :: Communicationnodes(0:infpar%nodtot-1),debug
+   logical :: Communicationnodes(0:infpar%nodtot-1),debug,gcbasis
    real(realk),pointer :: Afullblock(:,:)   
    real(realk) :: eival,beta,alpha
    type(lsmatrix) :: Abuffer(0:0)
@@ -3778,7 +3980,15 @@ module matrix_operations_scalapack
       nsize1=A%localnrow*A%localncol*mem_realsize
       nsize2=A%nrow*A%ncol*mem_realsize
       call mem_deallocated_mem_type_matrix(nsize1,nsize2)
+   CASE(Job_read_from_disk)
+      call ls_mpibcast(filename,30,infpar%master,scalapack_comm)
+      call ls_mpibcast(gcbasis,infpar%master,scalapack_comm) 
+      CALL mat_scalapack_read_single_mat_from_disk_aux(A,filename,gcbasis)
+   CASE(Job_write_to_disk)
+      call ls_mpibcast(filename,30,infpar%master,scalapack_comm)
+      CALL mat_scalapack_write_single_mat_to_disk_aux(A,filename)
    CASE DEFAULT
+      print *,'PDM_SLAVE Job unknown: ',job
    END SELECT
    
 #endif

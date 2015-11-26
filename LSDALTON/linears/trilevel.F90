@@ -1378,13 +1378,22 @@ subroutine trilevel_readdens(D,lupri)
 implicit none
 Type(Matrix) :: D
 integer      :: lu, lupri, IDUM,LDUM
-logical      :: OnMaster
+logical      :: OnMaster,gcbasis
+character(len=30) :: filename
 data lu /-1/
 OnMaster = .TRUE.
-call lsopen(lu,'vdens.restart','OLD','UNFORMATTED')
-rewind lu
-call mat_read_from_disk(lu,D,OnMaster)
-call lsclose(lu,'KEEP')
+!WARNING the vdens.restart should also be tested for GCBASIS 
+IF(mat_is_scalapack_type())THEN
+   filename = ' '
+   filename = 'vdens.restart'
+   GcBasis = .FALSE. !Tell sub not to read gcbasis from file
+   call mat_scalapack_read_single_mat_from_disk(D,filename,gcbasis)
+ELSE
+   call lsopen(lu,'vdens.restart','OLD','UNFORMATTED')
+   rewind lu
+   call mat_read_from_disk(lu,D,OnMaster)
+   call lsclose(lu,'KEEP')
+ENDIF
 
 WRITE(LUPRI,*)
 WRITE(LUPRI,*) '*** RESTART FROM DENSITY ON DISK - READ FROM vdens.restart  ***'

@@ -48,6 +48,7 @@ CONTAINS
    real(realk) :: orbE,gradnorm
    type(Matrix) :: grad
    logical :: OnMaster
+   character(len=30) :: filename
    OnMaster=.TRUE.
 !
 !** Initializations
@@ -135,16 +136,37 @@ CONTAINS
 !** Write density to disk for possible restart
 !      
       IF(config%decomp%cfg_DumpDensRestart)THEN
-         dens_lun = -1
-         IF(config%opt%optlevel.EQ.2)THEN
-            call lsopen(dens_lun,'vdens.restart','UNKNOWN','UNFORMATTED')
+         IF(mat_is_scalapack_type())THEN
+            filename = ' '
+            IF(config%opt%optlevel.EQ.2)THEN
+               filename = 'vdens.restart'
+            ELSE
+               filename = 'dens.restart'
+            ENDIF
+            call mat_scalapack_write_single_mat_to_disk(D,filename)
+            dens_lun = -1
+            IF(config%opt%optlevel.EQ.2)THEN
+               call lsopen(dens_lun,'vdens.restart','UNKNOWN','UNFORMATTED','APPEND')
+            ELSE
+               call lsopen(dens_lun,'dens.restart','UNKNOWN','UNFORMATTED','APPEND')
+            ENDIF
+!            rewind(dens_lun)
+!            READ(dens_lun) !Read the dimensions
+!            READ(dens_lun) !Read the Matrix
+            call mat_write_info_to_disk(dens_lun,config%decomp%cfg_gcbasis)
+            call lsclose(dens_lun,'KEEP')            
          ELSE
-            call lsopen(dens_lun,'dens.restart','UNKNOWN','UNFORMATTED')
+            dens_lun = -1
+            IF(config%opt%optlevel.EQ.2)THEN
+               call lsopen(dens_lun,'vdens.restart','UNKNOWN','UNFORMATTED')
+            ELSE
+               call lsopen(dens_lun,'dens.restart','UNKNOWN','UNFORMATTED')
+            ENDIF
+            rewind dens_lun
+            call mat_write_to_disk(dens_lun,D,OnMaster)
+            call mat_write_info_to_disk(dens_lun,config%decomp%cfg_gcbasis)
+            call lsclose(dens_lun,'KEEP')
          ENDIF
-         rewind dens_lun
-         call mat_write_to_disk(dens_lun,D,OnMaster)
-         call mat_write_info_to_disk(dens_lun,config%decomp%cfg_gcbasis)
-         call lsclose(dens_lun,'KEEP')
       ENDIF
 !
 !** Finalize      

@@ -807,6 +807,7 @@ CONTAINS
           ELSE
              call FREE_AOITEM(6,LSTENSORitem%AO(I)%p)
           ENDIF
+          deallocate(LSTENSORitem%AO(I)%p)
        ENDIF
     ENDDO
     call LSTENSOR_local_free(LSTENSORitem)
