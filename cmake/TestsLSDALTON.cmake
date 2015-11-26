@@ -376,6 +376,7 @@ if(ENABLE_DEC)
   if(ENABLE_MPI)
     add_lsdalton_runtest(dectests/fullccsd_3                     "linsca;dec;fulldec")
     add_lsdalton_test(dectests/fullccsd_2                        "linsca;dec;fulldec")
+    add_lsdalton_runtest(dectests/fullccsd_1                     "linsca;dec;fulldec")
   endif(ENABLE_MPI)
 
   if(ENABLE_LARGE_TEST)
