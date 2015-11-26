@@ -5067,6 +5067,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      !Build C intermediate
      ord = [2,3,1,4]
+     ord = [3,1,2,4]
      call tensor_add(Coovv,1.0E0_realk,gvvoo, a = 0.0E0_realk, order = ord)
      ord = [3,2,1,4]
      call tensor_contract(-0.5E0_realk,t2,govov,[2,3],[2,3],2,1.0E0_realk,Coovv,ord,force_sync=.true.)
@@ -5109,7 +5110,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call tensor_lock_local_wins(Lovov,'e',mode)
 
      !careful gvvoo is ordered as (aijb) and gvoov is ordered as (ajbi) 
-     ord = [1,4,2,3]
+     !ord = [1,4,2,3]
+     ord = [1,3,4,2]
      call tensor_add(Dvoov, 2.0E0_realk,gvoov, a = 0.0E0_realk, order = ord)
      ord = [1,3,2,4]
      call tensor_add(Dvoov,-1.0E0_realk,gvvoo, order = ord)
