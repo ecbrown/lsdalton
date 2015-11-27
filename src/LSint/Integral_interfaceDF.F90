@@ -3683,11 +3683,23 @@ SUBROUTINE II_get_RI_AlphaBeta_geoderiv2CenterInt(LUPRI,LUERR,AlphaBetaDeriv,&
   call LSTIMER('AlphaBetaDeriv',TSTART,TEND,LUPRI)
 END SUBROUTINE II_get_RI_AlphaBeta_geoderiv2CenterInt
 
+!> \brief Calculates the geometric derivative of the 2 center 2 electron repulsion integral for a specific atom
+!> \author Thomas Kjaergaard
+!> \date 2015
 SUBROUTINE II_get_RI_AlphaBeta_geoderiv2CenterIntIatom(LUPRI,LUERR,AlphaBetaDeriv,&
      & SETTING,nbasisAux,natoms,Iatom)
   IMPLICIT NONE
-  Integer,intent(in)                :: LUPRI,LUERR,nbasisAux,natoms,Iatom
+  !> The logical unit numbers of Output file and error file
+  Integer,intent(in)                :: LUPRI,LUERR
+  !> The number of Aux basis functions
+  Integer,intent(in)                :: nbasisAux
+  !> The number of atoms
+  Integer,intent(in)                :: natoms
+  !> The identity of the atom
+  Integer,intent(in)                :: Iatom
+  !> The result of the subroutine 
   REAL(REALK)                       :: AlphaBetaDeriv(nbasisAux,nbasisAux,3)
+  !> The structure containing all integral info 
   TYPE(LSSETTING),intent(inout)     :: SETTING
   !
   Integer     :: nBastAux,nBast,natoms2,I,iAux,nAuxAtom,jatom,k,j

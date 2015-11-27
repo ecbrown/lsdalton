@@ -2624,15 +2624,27 @@ ENDDO
 
 end subroutine get_PQ_RIMP2_gradMPI
 
+!> \brief Calculates the gradient contribution from Cpq*(P|Q)^x for a specific atom MPI spec
+!> \author Thomas Kjaergaard
+!> \date 2015
 subroutine get_PQ_RIMP2_gradMPIiatom(Cpq,AlphaBetaDeriv,nbasisAux,MynbasisAuxMPI,RIMP2grad,&
      & nAtoms,numnodes,nAtomsMPI,startAuxMPI,nAuxMPI,mynum,iatom)
 implicit none
+!> dimensions of aux basis, atoms, number of nodes, MPI rank, atom identification
 integer :: nbasisAux,nAtoms,numnodes,mynum,iatom
-integer,intent(in) :: nAtomsMPI(numnodes),MynbasisAuxMPI
+!> number of atoms for the different MPI processors
+integer,intent(in) :: nAtomsMPI(numnodes)
+!> Aux dimensions belonging to this MPI rank
+integer,intent(in) :: MynbasisAuxMPI
+!> Aux starting index for givin atom and nodes
 integer,intent(in) :: startAuxMPI(nAtoms,numnodes)
+!> dimension of Aux starting index for given atom and nodes
 integer,intent(in) :: nAuxMPI(nAtoms,numnodes)
+!> The Cpq matrix 
 real(realk),intent(in) :: Cpq(nbasisAux,MynbasisAuxMPI)
+!> The geometrical derivative 2 center ERI integral for atom iatom
 real(realk),intent(in) :: AlphaBetaDeriv(nbasisAux,nbasisAux,3)
+!> The gradient (output)
 real(realk),intent(inout) :: RIMP2grad(3,natoms)
 !
 integer :: P,Q,X,startQ2,startQ,iAtomQ,nQ
@@ -2696,10 +2708,18 @@ ENDDO
 
 end subroutine get_PQ_RIMP2_grad
 
+!> \brief Calculates the gradient contribution from Cpq*(P|Q)^x for a specific atom 
+!> \author Thomas Kjaergaard
+!> \date 2015
 subroutine get_PQ_RIMP2_gradIatom(Cpq,AlphaBetaDeriv,nbasisAux,natoms,RIMP2grad,iatom)
 implicit none
+!> dimensions of aux basis, atoms, atom identification
 integer :: nbasisAux,natoms,iatom
-real(realk),intent(in) :: Cpq(nbasisAux*nbasisAux),AlphaBetaDeriv(nbasisAux*nbasisAux,3)
+!> The Cpq matrix 
+real(realk),intent(in) :: Cpq(nbasisAux*nbasisAux)
+!> The geometrical derivative 2 center ERI integral for atom iatom
+real(realk),intent(in) :: AlphaBetaDeriv(nbasisAux*nbasisAux,3)
+!> The gradient (output)
 real(realk),intent(inout) :: RIMP2grad(3,natoms)
 !
 integer :: P,X
