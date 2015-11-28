@@ -595,20 +595,26 @@ contains
         DECinfo%JacobianNumEival = n
         DECinfo%nNTO_pairs=i
 
-        ! Include Only EOS around main NTO
-        DECinfo%LCCX_norb=ndim
-        write(DECinfo%output,'(/,x,a,i4)') "LCCX: ite 1 # orbs around each NTO",DECinfo%LCCX_norb
-        call dec_main_prog_input(ls,config,F,D,NTO,ener)
+        ! Include all orbitals
+        !DECinfo%LCCX_norb=ndim
+        !write(DECinfo%output,'(/,x,a,i4)') "LCCX: ite 1 # orbs around each NTO",DECinfo%LCCX_norb
+        !call dec_main_prog_input(ls,config,F,D,NTO,ener)
          
-        ! Include 5 average atom around each NTO
-        DECinfo%LCCX_norb=ceiling(5.0E0_realk*ndim/nato)
+
+        ! Include all -4 orbitals
+        DECinfo%LCCX_norb=-4
         write(DECinfo%output,'(x,a,i4)') "LCCX: ite 2 # orbs around each NTO",DECinfo%LCCX_norb
         call dec_main_prog_input(ls,config,F,D,NTO,ener)
 
-        ! Include all orbitals
-        DECinfo%LCCX_norb=ndim
-        write(DECinfo%output,'(x,a,i4)') "LCCX: ite 3 # orbs around each NTO",DECinfo%LCCX_norb
+        ! Include all -19 orbitals (on HF)
+        DECinfo%LCCX_norb=-19
+        write(DECinfo%output,'(x,a,i4)') "LCCX: ite 2 # orbs around each NTO",DECinfo%LCCX_norb
         call dec_main_prog_input(ls,config,F,D,NTO,ener)
+
+        ! Include 6 average atom around each NTO
+        !DECinfo%LCCX_norb=ceiling(6.0E0_realk*ndim/nato)
+        !write(DECinfo%output,'(x,a,i4)') "LCCX: ite 3 # orbs around each NTO",DECinfo%LCCX_norb
+        !call dec_main_prog_input(ls,config,F,D,NTO,ener)
 #else
         call lsquit('DEC with LCCX requires -DVAR_DEC (-DENABLE_DEC=ON) ',lupri)
 #endif
