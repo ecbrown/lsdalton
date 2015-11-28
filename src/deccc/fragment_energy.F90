@@ -4320,7 +4320,11 @@ end subroutine AddF12CcouplingCorrection
               nincl = nincl + 1
               !print *, "Vir orb ",k-nocc,"assigned to atom",VirOrbitals(k-nocc)%centralatom
            end if
-           if (nincl >= DECinfo%LCCX_norb) exit
+           if (DECinfo%LCCX_norb >= 0) then
+              if (nincl >= DECinfo%LCCX_norb) exit
+           else
+              if (nincl >= norb) exit
+           end if
         end do
      end do
 
@@ -4334,9 +4338,9 @@ end subroutine AddF12CcouplingCorrection
         end if
      end do
 
-     if (DECinfo%HACK) then
+     if (DECinfo%LCCX_norb < 0) then
         ! remove least important orbitals
-        do j=norb,(norb-1),-1
+        do j=norb,(norb + DECinfo%LCCX_norb),-1
            k = track_ntos(j)
            if (k <= nocc) then
               occ_list(k) = .false.

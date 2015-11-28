@@ -2736,7 +2736,7 @@ contains
     !> for Jacobian right-hand side eigenvalue problem to get CCSD excitation energies.
     !> \author Kasper Kristensen
     !> \date June 2015
-    subroutine ccsd_eigenvalue_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem,t1,t2,k,eival,singlescomp)
+    subroutine ccsd_eigenvalue_solver(ccmodel,nb,no,nv,fAO,Co_l,Cv_l,mylsitem,t1,t2,k,eival,singlescomp)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -2748,7 +2748,7 @@ contains
       type(lsitem), intent(inout) :: MyLsItem
       !> Occupied and virtual MO coefficients
       !> (in practice these are intent(in))
-      real(realk),intent(inout) :: Co(nb,no),Cv(nb,nv)
+      real(realk),intent(inout) :: Co_l(nb,no),Cv_l(nb,nv)
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
       type(tensor),intent(inout) :: t1,t2
@@ -2764,10 +2764,10 @@ contains
       integer(kind=long) :: maxnumeival,O,V
       type(tensor),pointer :: b1(:), b2(:),Ab1(:),Ab2(:)
       type(tensor) :: q1,zeta1,q2,zeta2,bopt1,bopt2
-      type(tensor) :: xo,xv,yo,yv,t1fock,Co_tensor,Cv_tensor
+      type(tensor) :: xo,xv,yo,yv,t1fock,Co,Cv
       real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc
       real(realk),pointer :: res(:),lambdaIMAG(:)
-      real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:)
+      real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:), Uo(:,:), Uv(:,:)
       logical,pointer :: conv(:),singleex(:)
       logical :: allconv, use_singles, use_doubles
 
@@ -2858,16 +2858,17 @@ contains
       ! Occ-occ and virt-virt Fock matrix blocks
       call mem_alloc(foo,no,no)
       call mem_alloc(fvv,nv,nv)
-      call dec_simple_basis_transform1(nb,no,Co,fAO,foo)
-      call dec_simple_basis_transform1(nb,nv,Cv,fAO,fvv)
+      call dec_simple_basis_transform1(nb,no,Co_l,fAO,foo)
+      call dec_simple_basis_transform1(nb,nv,Cv_l,fAO,fvv)
+      call mem_alloc(Uo,no,no)
+      call mem_alloc(Uv,nv,nv)
       call mem_alloc(eocc,no)
       call mem_alloc(evir,nv)
-      do i=1,no
-         eocc(i) = foo(i,i)
-      end do
-      do i=1,nv
-         evir(i) = fvv(i,i)
-      end do
+      call tensor_minit(Co,[nb,no],2)
+      call tensor_minit(Cv,[nb,nv],2)
+      call get_canonical_integral_transformation_matrices(no,nv,nb,foo,fvv,Co_l,Cv_l,Co%elm2,Cv%elm2,Uo,Uv,eocc,evir)
+      call mem_dealloc(Uo)
+      call mem_dealloc(Uv)
       call mem_dealloc(foo)
       call mem_dealloc(fvv)
       mem = mem + O + V
@@ -2881,15 +2882,8 @@ contains
       mem = mem + V*O
 
       ! T1 transformed quantities
-      call get_T1_transformed_for_eigenvalue_solver(nb,no,nv,mylsitem,Co,Cv,fAO,t1,&
+      call get_T1_transformed_for_eigenvalue_solver(nb,no,nv,mylsitem,Co%elm2,Cv%elm2,fAO,t1,&
          & xo,xv,yo,yv,t1fock)
-
-      ! It's a mess but we need MO coefficients also in tensor format
-      call tensor_minit(Co_tensor,[nb,no],2)
-      call tensor_minit(Cv_tensor,[nb,nv],2)
-      call tensor_convert(Co,Co_tensor)
-      call tensor_convert(Cv,Cv_tensor)
-      mem = mem + nb*(O+V)
 
 
       ! Allocate space for residual-related stuff
@@ -2963,7 +2957,7 @@ contains
          if(DECinfo%JacobianLhtr) then
             select case (ccmodel)
             case (MODEL_CCSD)
-               call cc_jacobian_lhtr(mylsitem,Co_tensor,Cv_tensor,xo,xv,yo,yv,t1fock,&
+               call cc_jacobian_lhtr(mylsitem,Co,Cv,xo,xv,yo,yv,t1fock,&
                   & t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
             case default
                call lsquit("eigenvalue solver: right hand transformation not&
@@ -3271,7 +3265,7 @@ contains
             if(DECinfo%JacobianLhtr) then
                select case (ccmodel)
                case (MODEL_CCSD)
-                  call cc_jacobian_lhtr(mylsitem,Co_tensor,Cv_tensor,xo,xv,yo,yv,t1fock,&
+                  call cc_jacobian_lhtr(mylsitem,Co,Cv,xo,xv,yo,yv,t1fock,&
                      & t1,t2,b1(M),b2(M),Ab1(M),Ab2(M))
                case default
                   call lsquit("eigenvalue solver: right hand transformation not&
@@ -3374,8 +3368,8 @@ contains
       call tensor_free(yo)
       call tensor_free(yv)
       call tensor_free(t1fock)
-      call tensor_free(Co_tensor)
-      call tensor_free(Cv_tensor)
+      call tensor_free(Co)
+      call tensor_free(Cv)
       if(.not. DECinfo%use_singles) then
          call tensor_free(t1)
       end if
@@ -3807,12 +3801,12 @@ contains
       ! Eigenvalues also present in subspace but which are not a target of calculation
       do i=k+1,M
          if( abs(lambdaIMAG(i))>eivalthr) then
-            write(DECinfo%output,*) 'WARNING! Eigenvalue in subspace contains imaginary component!'
-            write(DECinfo%output,*) 'WARNING! However, this is not a target eigenvalue'
-            write(DECinfo%output,*) 'WARNING! so it is probably not a problem...'
-            write(DECinfo%output,'(1X,a,i7)') 'Eigenvalue number:     ',i
-            write(DECinfo%output,'(1X,a,2g20.10)') 'Real/imag components:  ',&
-                 & lambdaREAL(i),lambdaIMAG(i)
+            !write(DECinfo%output,*) 'WARNING! Eigenvalue in subspace contains imaginary component!'
+            !write(DECinfo%output,*) 'WARNING! However, this is not a target eigenvalue'
+            !write(DECinfo%output,*) 'WARNING! so it is probably not a problem...'
+            !write(DECinfo%output,'(1X,a,i7)') 'Eigenvalue number:     ',i
+            !write(DECinfo%output,'(1X,a,2g20.10)') 'Real/imag components:  ',&
+            !     & lambdaREAL(i),lambdaIMAG(i)
          end if
       end do
 
