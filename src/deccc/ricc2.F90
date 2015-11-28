@@ -654,7 +654,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,Boo,Bvo,Bov,Bba,Co,Cv,xv,yo,first,
 
    ! Get combined t1-transformation matrices
    ! ---------------------------------------
-   call mem_alloc(xp,nm,nb,'RI-CC2: xp')
+   call mem_alloc(xp,nb,nm,'RI-CC2: xp')
    xp(:,1:no) = Co
    xp(:,1+no:nm) = xv
 
