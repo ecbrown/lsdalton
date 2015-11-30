@@ -1,0 +1,14 @@
+BASIS
+STO-2G
+2 HCN molecules placed 20 atomic units apart
+STRUCTURE IS NOT OPTIMIZED. STO-2G basis 
+Atomtypes=3 Nosymmetry
+Charge=1. Atoms=2
+H   0.0   0.0    -1.0 
+H   0.0  20.0    -1.0 
+Charge=7. Atoms=2
+N   0.0   0.0     1.5
+N   0.0  20.0     1.5
+Charge=6. Atoms=2
+C   0.0   0.0     0.0
+C   0.0  20.0     0.0

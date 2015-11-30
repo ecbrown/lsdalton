@@ -48,7 +48,7 @@ option(ENABLE_MPI            "Enable MPI parallelization"                       
 option(ENABLE_OMP            "Enable OpenMP parallelization"                    OFF)
 option(ENABLE_RELEASE        "Test release mode which undefines MOD_UNRELEASED" OFF)
 option(ENABLE_STATIC_LINKING "Enable static libraries linking"                  OFF)
-option(ENABLE_GEN1INT        "Enable Gen1Int library"                           ON)
+option(ENABLE_GEN1INT        "Enable Gen1Int library"                           OFF)
 option(ENABLE_PELIB          "Enable Polarizable Embedding (PE) library"        ON)
 option(ENABLE_PCMSOLVER      "Enable PCMSolver library"                         ON)
 option(ALWAYS_RESET_EXTERNAL "Always remove builds stamps of external projects" ON)
@@ -70,14 +70,15 @@ option(ENABLE_BUILTIN_BLAS   "Enable builtin BLAS implementation (slow)"        
 option(ENABLE_AUTO_BLAS      "Enable CMake to autodetect BLAS"                  ON)
 option(ENABLE_BUILTIN_LAPACK "Enable builtin LAPACK implementation (slow)"      OFF)
 option(ENABLE_AUTO_LAPACK    "Enable CMake to autodetect LAPACK"                ON)
-option(ENABLE_DEC            "Enable Divide-Expand-Consolidate module"          OFF)
+option(ENABLE_DEC            "Enable Divide-Expand-Consolidate module"          ON)
+option(FORCE_DEC             "Force Enable Divide-Expand-Consolidate module"    OFF)
 option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             OFF)
 option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
 
 # Gen1Int interface, OpenRSP needs QcMatrix library
-#if(ENABLE_GEN1INT OR ENABLE_OPENRSP)
-#    set(ENABLE_QCMATRIX ON)
-#endif()
+if(ENABLE_OPENRSP)
+    set(ENABLE_QCMATRIX ON)
+endif()
 
 set(EXTERNAL_LIBS)
 
@@ -97,6 +98,32 @@ include(ConfigMath)
 
 include(ConfigExplicitLibs)
 include(ConfigMPI)
+
+# Patrick Ettenhuber:
+# at this point we can check whether to actvate DEC or not. This should be done with 
+# cmake_dependent_option(ENABLE_DEC "Enable the Divide-Expand-Consolidate CC" ON "ENABLE_MPI3_FEATURES;PTR_RESHAPE_WORKS" OFF)
+# but the keyword is not known (on my computer) even though it is documented here: https://cmake.org/cmake/help/v3.0/module/CMakeDependentOption.html
+if( ENABLE_DEC )
+   if(ENABLE_MPI)
+      if( NOT ENABLE_MPI3_FEATURES )
+         set(ENABLE_DEC OFF)
+      endif()
+   endif()
+   if( NOT PTR_RESHAPE_WORKS )
+      set(ENABLE_DEC OFF)
+   endif()
+endif()
+if( FORCE_DEC )
+   set(ENABLE_DEC ON)
+endif()
+
+# Patrick Ettenhuber:
+# set tensors on if dec is enabled. Again, This should be done with 
+# cmake_dependent_option(ENABLE_TENSORS "Use ScaTeLib" ON "ENABLE_DEC" OFF)
+if( ENABLE_DEC )
+   set(ENABLE_TENSORS ON)
+endif()
+
 include(ConfigSafeGuards)
 include(GenericMacros)
 include(BinaryInfo)
@@ -125,8 +152,8 @@ if(ENABLE_GPU)
 endif()
 
 include_directories(
-    ${CMAKE_SOURCE_DIR}/LSDALTON/dft
-    ${CMAKE_SOURCE_DIR}/LSDALTON/geomopt
+    ${CMAKE_SOURCE_DIR}/src/dft
+    ${CMAKE_SOURCE_DIR}/src/geomopt
     ${CMAKE_Fortran_MODULE_DIRECTORY}
     ${PROJECT_BINARY_DIR}
     )
@@ -155,7 +182,7 @@ configure_script(
     ${CMAKE_BINARY_DIR}/lsdalton
     )
 configure_script(
-    ${CMAKE_SOURCE_DIR}/DALTON/dalton_config.in
+    ${CMAKE_SOURCE_DIR}/dalton_config.in
     ${CMAKE_BINARY_DIR}/dalton_config.h
     )
 
@@ -184,8 +211,8 @@ execute_process(COMMAND cp -r ${CMAKE_SOURCE_DIR}/basis ${CMAKE_BINARY_DIR})
 # copy test scripts to build/test
 # FIXME this will not work on windows
 execute_process(COMMAND mkdir -p ${CMAKE_BINARY_DIR}/test)
-execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/LSDALTON/test/runtest.py ${CMAKE_BINARY_DIR}/test)
-execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/LSDALTON/test/runtest_lsdalton.py ${CMAKE_BINARY_DIR}/test)
+execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/test/runtest.py ${CMAKE_BINARY_DIR}/test)
+execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/test/runtest_lsdalton.py ${CMAKE_BINARY_DIR}/test)
 
 # this controlls "make install" target
 include(ConfigMakeInstall)

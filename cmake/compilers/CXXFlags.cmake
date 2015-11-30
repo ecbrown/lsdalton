@@ -63,7 +63,7 @@ if (CMAKE_CXX_COMPILER_ID MATCHES Intel)
 endif ()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES PGI)
-    set(CMAKE_CXX_FLAGS         "-Mpreprocess")
+    set(CMAKE_CXX_FLAGS         "-Mpreprocess --diag_suppress 236")
     set(CMAKE_CXX_FLAGS_DEBUG   "-g -O0 -c9x")
     set(CMAKE_CXX_FLAGS_RELEASE "-O3 -fast -Munroll -Mvect=idiom -c9x -DRESTRICT=restrict")
     set(CMAKE_CXX_FLAGS_PROFILE "${CMAKE_CXX_FLAGS_RELEASE} -g -pg")
