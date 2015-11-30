@@ -3481,8 +3481,8 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,&
             !   &,ml4%elm4,t1(use_i)%elm2,tl2%elm4,t1fock%elm2,xo%elm2,yo%elm2,xv%elm2,yv%elm2&
             !   &,no,nv,nb,MyLsItem)
             call get_ccsd_multipliers_parallel(omega1(use_i),o2,m2&
-               &,ml4,t1(use_i),tl2,t1fock,xo,yo,xv,yv&
-               &,no,nv,nb,MyLsItem)
+                &,ml4,t1(use_i),tl2,t1fock,xo,yo,xv,yv&
+                &,no,nv,nb,MyLsItem)
          else
             print *,"The multipliers integral direct scheme is not implemented yet! Quitting..."
             stop 0

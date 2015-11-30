@@ -54,10 +54,6 @@ module ccsd_left_trans
                                       & no,nv,nb,&     !number of occ, virt, basis
                                       & MyLsItem)
 
-            !call get_ccsd_multipliers_simple(omega1(use_i)%elm2,o2%elm4,m2%elm2&
-            !   &,ml4%elm4,t1(use_i)%elm2,tl2%elm4,t1fock%elm2,xo%elm2,yo%elm2,xv%elm2,yv%elm2&
-            !   &,no,nv,nb,MyLsItem)
-  
     implicit none
  
     !INPUT declarations
@@ -110,6 +106,12 @@ module ccsd_left_trans
     integer                      :: MaxAllowedDimAlpha,MaxActualDimAlpha,nbatchesAlpha
     integer                      :: MaxAllowedDimGamma,MaxActualDimGamma,nbatchesGamma
  
+    !DEBUG DEBUG DEBUG
+    if(master.and.DECinfo%print_small_calc)then
+    write(DECinfo%output,*) 'Safely arrived at get_ccsd_multipliers_parallel'
+    endif
+    !DEBUG DEBUG DEBUG
+
     ! Set integral info
     ! *****************
     INTSPEC(1)  = 'R' !R = Regular Basis set on the 1th center
@@ -164,7 +166,7 @@ module ccsd_left_trans
        !call get_optimal_batch_sizes(MyFragment,first_order_integrals,bat,.true.,.true.,MemoryNeeded)
  
        !SO FAR HARD CODED:
-       !bat%MaxAllowedDimGamma = 5
+       bat%MaxAllowedDimGamma = 1
     end if
  
     ! ************************************************
