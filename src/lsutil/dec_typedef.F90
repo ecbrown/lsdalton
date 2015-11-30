@@ -171,6 +171,8 @@ module dec_typedef_module
      integer :: nNTO_pairs
      !> Number of orbital to include in fragment for LCCX
      integer :: LCCX_norb
+     !> Main excitation energy
+     real(realk) :: LCCX_exci
 
 
      !> MAIN SETTINGS DEFINING DEC CALCULATION
@@ -1630,6 +1632,7 @@ CONTAINS
     DECinfo%LCCX = .false.
     DECinfo%nNTO_pairs = 0
     DECinfo%LCCX_norb = 0
+    DECinfo%LCCX_exci = 0.0E0_realk
 
 
     DECinfo%doDEC                  = .false.

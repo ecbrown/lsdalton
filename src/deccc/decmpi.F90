@@ -2546,6 +2546,7 @@ contains
     call ls_mpi_buffer(DECitem%LCCX,Master)
     call ls_mpi_buffer(DECitem%nNTO_pairs,Master)
     call ls_mpi_buffer(DECitem%LCCX_norb,Master)
+    call ls_mpi_buffer(DECitem%LCCX_exci,Master)
     call ls_mpi_buffer(DECitem%doDEC,Master)
     call ls_mpi_buffer(DECitem%DECCO,Master)
     call ls_mpi_buffer(DECitem%DECNP,Master)

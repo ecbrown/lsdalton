@@ -333,6 +333,9 @@ contains
             call print_cc_excit(solver_ccmodel,nexc,eival,singlescomp)
             call mem_dealloc(singlescomp)
          end select
+         if (DECinfo%LCCX) then
+            DECinfo%LCCX_exci = eival(1)
+         end if
          call mem_dealloc(eival)
       end if
 

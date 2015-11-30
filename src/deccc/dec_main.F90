@@ -505,10 +505,10 @@ contains
      type(Matrix) :: Uocc, Vvir, NTO, C
      type(Matrix) :: tempm1, tempm2
 
-     real(realk) :: norm, xvec, yvec, ener
+     real(realk) :: norm, xvec, yvec, ener, oldx
      real(realk), pointer :: optwrk(:), sv(:)
 
-     integer :: p,q,a,i,n,nsv,ncor,nval
+     integer :: p,q,a,i,n,nsv,ncor,nval,iter
      integer :: nexci,nocc,nvir,ndim,nolmo, nvlmo, nato
      integer :: lupri,luerr,lun
      integer :: INFO, lwork
@@ -591,33 +591,39 @@ contains
 
         ! Get excitation energy:
         ! **********************
-#ifdef VAR_DEC
         DECinfo%JacobianNumEival = n
         DECinfo%nNTO_pairs=i
-
-        ! Include all orbitals
-        !DECinfo%LCCX_norb=ndim
-        !write(DECinfo%output,'(/,x,a,i4)') "LCCX: ite 1 # orbs around each NTO",DECinfo%LCCX_norb
-        !call dec_main_prog_input(ls,config,F,D,NTO,ener)
-         
-
-        ! Include all -4 orbitals
-        DECinfo%LCCX_norb=-4
-        write(DECinfo%output,'(x,a,i4)') "LCCX: ite 2 # orbs around each NTO",DECinfo%LCCX_norb
+        iter=1
+        DECinfo%LCCX_norb=iter*ceiling(ndim*3.0E0_realk/nato)
+        write(DECinfo%output,'(x,a,i4,a,i4)') "LCCX: ite",iter, &
+           & " # orbs around each NTO",DECinfo%LCCX_norb
         call dec_main_prog_input(ls,config,F,D,NTO,ener)
+        oldx = DECinfo%LCCX_exci
 
-        ! Include all -19 orbitals (on HF)
-        DECinfo%LCCX_norb=-19
-        write(DECinfo%output,'(x,a,i4)') "LCCX: ite 2 # orbs around each NTO",DECinfo%LCCX_norb
-        call dec_main_prog_input(ls,config,F,D,NTO,ener)
+        ! Loop until convergence:
+        ! ***********************
+        do iter=2,5
+           DECinfo%LCCX_norb=iter*ceiling(ndim*3.0E0_realk/nato)
+           write(DECinfo%output,'(x,a,i4,a,i4)') "LCCX: ite",iter, &
+              & " # orbs around each NTO",DECinfo%LCCX_norb
+           call dec_main_prog_input(ls,config,F,D,NTO,ener)
 
-        ! Include 6 average atom around each NTO
-        !DECinfo%LCCX_norb=ceiling(6.0E0_realk*ndim/nato)
-        !write(DECinfo%output,'(x,a,i4)') "LCCX: ite 3 # orbs around each NTO",DECinfo%LCCX_norb
-        !call dec_main_prog_input(ls,config,F,D,NTO,ener)
-#else
-        call lsquit('DEC with LCCX requires -DVAR_DEC (-DENABLE_DEC=ON) ',lupri)
-#endif
+           ! check convergence
+           ! -----------------
+           if (abs(oldx-DECinfo%LCCX_exci)< 1.0E-3) then
+              write(DECinfo%output,'(x,a,i4)') "LCCX: excitation energy converged in iter:",iter
+              write(DECinfo%output,'(x,a,F10.5)') "LCCX: excitation energy =",DECinfo%LCCX_exci
+              exit
+           else
+              write(DECinfo%output,'(x,a,i4)') "LCCX: excitation energy NOT converged yet:",iter
+              write(DECinfo%output,'(x,a,F10.5)') "LCCX: excitation energy =",DECinfo%LCCX_exci
+              oldx = DECinfo%LCCX_exci
+           end if
+
+           ! quick if the full molecule is included
+           ! --------------------------------------
+           if (DECinfo%LCCX_norb>=ndim) exit
+        end do
 
      end do exci
 
