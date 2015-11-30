@@ -3289,8 +3289,8 @@ end subroutine memdist_lstensor_SetupFullinfo
           DO Iatom2 = 1,natoms1
              Iatom1 = atoms1(Iatom2)
              I1 = TENSOR%G_INDEX(IATOM1,JATOM1)             
+             nbat(1) = AOT(1)%p%ATOMICnBatch(IATOM2)
              IF(I1.NE.0)THEN
-                nbat(1) = AOT(1)%p%ATOMICnBatch(IATOM2)
                 I2=I2+1
                 dim = TENSOR%G_LSAO(I1)%G_nLocal(1)*TENSOR%G_LSAO(I1)%G_nLocal(2)*ndim5
                 AllocRealk = AllocRealk + DIM
@@ -3327,8 +3327,8 @@ end subroutine memdist_lstensor_SetupFullinfo
           DO Iatom2 = 1,natoms1
              Iatom1 = atoms1(Iatom2)
              I1 = TENSOR%G_INDEX(IATOM1,JATOM1)             
+             nbat(1) = AOT(1)%p%ATOMICnBatch(IATOM2)
              IF(I1.NE.0)THEN
-                nbat(1) = AOT(1)%p%ATOMICnBatch(IATOM2)
                 I2=I2+1
                 TENSOR%INDEX(IATOM2,JATOM2,1,1) = I2
                 lsao => TENSOR%LSAO(I2)
