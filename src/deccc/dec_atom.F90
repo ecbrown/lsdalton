@@ -3761,8 +3761,10 @@ contains
           call mem_alloc( Co, nbasis, nocc  )
           call mem_alloc( Cv, nbasis, nvirt )
        end if
+#ifdef VAR_MPI
        call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,Co,i8*nbasis*nocc)
        call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cv,i8*nbasis*nvirt)
+#endif
     else
        Co => MyMolecule%Co%elm2
        Cv => MyMolecule%Cv%elm2
@@ -3873,7 +3875,9 @@ contains
           call mem_alloc( fock, nbasis, nbasis )
        end if
 
+#ifdef VAR_MPI
        call tensor_gather(1.0E0_realk,MyMolecule%fock,0.0E0_realk,fock,i8*nbasis*nbasis)
+#endif
     else
 
        if (use_bg_buf) then
@@ -3909,8 +3913,10 @@ contains
           call mem_alloc(vvfock,nvirt,nvirt)
        end if
 
+#ifdef VAR_MPI
        call tensor_gather(1.0E0_realk,MyMolecule%oofock,0.0E0_realk,oofock,i8*nocc*nocc   )
        call tensor_gather(1.0E0_realk,MyMolecule%vvfock,0.0E0_realk,vvfock,i8*nvirt*nvirt )
+#endif
 
     else
        fock => null()

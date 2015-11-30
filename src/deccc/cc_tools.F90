@@ -612,11 +612,13 @@ module cc_tools_module
 !{`DIL:
      integer:: nors,nvrs
      character(256):: tcs
+#ifdef VAR_MPI
      type(dil_tens_contr_t):: tch
      integer(INTL):: dil_mem,l0
      integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
      integer(INTD):: ddims(MAX_TENSOR_RANK),ldims(MAX_TENSOR_RANK),rdims(MAX_TENSOR_RANK)
      integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
+#endif
      real(realk):: r0
 !}
 #ifdef VAR_OPENACC
@@ -870,6 +872,7 @@ module cc_tools_module
 #endif
 #endif
 
+#ifdef VAR_MPI
       case(2)
 
          if( s0 - tred*nvr > s2 - nor*nvr)then
@@ -999,6 +1002,7 @@ module cc_tools_module
          if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC7: TC: ',infpar%lg_mynum,errc
          if(errc.ne.0) call lsquit('ERROR(get_a22_and_prepb22_terms_exd): TC7: Tens contr failed!',-1)
 
+#endif
       case default
          call lsquit("ERROR(get_a22_and_prepb22_terms_ex): wrong scheme on input",-1)
       end select
@@ -1060,11 +1064,13 @@ module cc_tools_module
 !{`DIL:
      integer:: nors,nvrs
      character(256):: tcs
+#ifdef VAR_MPI
      type(dil_tens_contr_t):: tch
      integer(INTL):: dil_mem,l0
      integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
      integer(INTD):: ddims(MAX_TENSOR_RANK),ldims(MAX_TENSOR_RANK),rdims(MAX_TENSOR_RANK)
      integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
+#endif
      real(realk):: r0
 !}
 
@@ -1119,6 +1125,7 @@ module cc_tools_module
       endif
 
       select case(s)
+#ifdef VAR_MPI
       case(1) !`DIL: Scheme 1 only
          !!SYMMETRIC COMBINATION:
          ! (w2): I[beta delta alpha gamma] <= (w1): I[alpha beta gamma delta]
@@ -1205,6 +1212,7 @@ module cc_tools_module
          call dil_tensor_contract(tch,DIL_TC_EACH,dil_mem,errc,locked=dil_lock_out)
          if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC7: TC: ',infpar%lg_mynum,errc
          if(errc.ne.0) call lsquit('ERROR(get_a22_and_prepb22_terms_exd): TC7: Tens contr failed!',-1)
+#endif
       case default
          call lsquit("ERROR(get_a22_and_prepb22_terms_exd): wrong scheme on input",-1)
       end select
@@ -1294,11 +1302,13 @@ module cc_tools_module
       !$ integer, external  :: omp_get_thread_num,omp_get_num_threads,omp_get_max_threads
 !{`DIL:
      character(256):: tcs
+#ifdef VAR_MPI
      type(dil_tens_contr_t):: tch0
      integer(INTL):: dil_mem,l0
      integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
      integer(INTD):: ddims(MAX_TENSOR_RANK),ldims(MAX_TENSOR_RANK),rdims(MAX_TENSOR_RANK)
      integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
+#endif
      real(realk):: r0
 !}
 
@@ -1610,6 +1620,7 @@ module cc_tools_module
          call dgemm('t','n',nv,nor*full1,full2,1.0E0_realk,xvirt(fg+goffs),nb,w2,full2,0.0E0_realk,w3,nv)
          !transform alpha -> a , order is now sigma [ a b i j]
          if(s == 1) then !`DIL: Tensor contraction 8
+#ifdef VAR_MPI
           if(DIL_DEBUG) then
            write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 8:")')&
             &infpar%lg_mynum,infpar%mynum
@@ -1641,6 +1652,7 @@ module cc_tools_module
           call dil_tensor_contract(tch0,DIL_TC_EACH,dil_mem,errc,locked=lock_outside)
           if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC8: TC: ',infpar%lg_mynum,errc
           if(errc.ne.0) call lsquit('ERROR(combine_and_transform_sigma): TC8: Tens contr failed!',-1)
+#endif
          else
             call dgemm('t','t',nv,nv*nor,full1,1.0E0_realk,xvirt(fa),nb,w3,nor*nv,0.0E0_realk,w2,nv)
 
@@ -1713,6 +1725,7 @@ module cc_tools_module
             call dgemm('t','n',nv,nor*full1T,full2T,1.0E0_realk,xvirt(l1),nb,w2,full2T,0.0E0_realk,w3,nv)
             !transform alpha -> , order is now sigma[b a i j]
             if(s == 1)then !`DIL: Tensor contraction 9
+#ifdef VAR_MPI
              if(DIL_DEBUG) then
               write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 9:")')&
                &infpar%lg_mynum,infpar%mynum
@@ -1744,6 +1757,7 @@ module cc_tools_module
              call dil_tensor_contract(tch0,DIL_TC_EACH,dil_mem,errc,locked=lock_outside)
              if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC9: TC: ',infpar%lg_mynum,errc
              if(errc.ne.0) call lsquit('ERROR(combine_and_transform_sigma): TC9: Tens contr failed!',-1)
+#endif
             else
                call dgemm('t','t',nv,nv*nor,full1T,1.0E0_realk,xvirt(l2),nb,w3,nor*nv,0.0E0_realk,w2,nv)
 
@@ -1811,6 +1825,7 @@ module cc_tools_module
             call dgemm('t','t',no2,no2*nor,full1,1.0E0_realk,xocc(fa),nb,w3,nor*no2,1.0E0_realk,sio4%elm1,no2)
          else
             select case(s)
+#ifdef VAR_MPI
             case(1)
              if(DIL_DEBUG) then !`DIL: Tensor contraction 10
               write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 10:")')&
@@ -1847,7 +1862,6 @@ module cc_tools_module
                call dgemm('t','t',no2,no2*nor,full1,1.0E0_realk,xocc(fa),nb,w3,nor*no2,0.0E0_realk,w2,no2)
 
                call squareup_block_triangular_squarematrix(w2,no,no,do_block_transpose = .true.)
-#ifdef VAR_MPI
                if( lock_outside .and..not. alloc_in_dummy )call tensor_lock_wins(sio4,'s',mode)
                call time_start_phase(PHASE_COMM, at=twork)
                call tensor_add(sio4,1.0E0_realk,w2,wrk=w3,iwrk=s3)
@@ -1905,6 +1919,7 @@ module cc_tools_module
                call dgemm('t','t',no2,no2*nor,full1T,1.0E0_realk,xocc(l2),nb,w3,nor*no2,1.0E0_realk,sio4%elm1,no2)
             else
                select case(s)
+#ifdef VAR_MPI
                case(1)
                 if(DIL_DEBUG) then !`DIL: Tensor contraction 11
                  write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 11:")')&
@@ -1940,7 +1955,6 @@ module cc_tools_module
                case(2)
                   call dgemm('t','t',no2,no2*nor,full1T,1.0E0_realk,xocc(l2),nb,w3,nor*no2,0.0E0_realk,w2,no2)
                   call squareup_block_triangular_squarematrix(w2,no,no,do_block_transpose = .true.)
-#ifdef VAR_MPI
                   call time_start_phase(PHASE_COMM, at=twork)
                   if( lock_outside .and..not. alloc_in_dummy )call tensor_lock_wins(sio4,'s',mode)
                   call tensor_add(sio4,1.0E0_realk,w2,wrk=w3,iwrk=s3)
@@ -2298,11 +2312,13 @@ module cc_tools_module
       integer :: o(4)
 !{`DIL:
      character(256):: tcs
+#ifdef VAR_MPI
      type(dil_tens_contr_t):: tch
      integer(INTL):: dil_mem,l0
      integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
      integer(INTD):: ddims(MAX_TENSOR_RANK),ldims(MAX_TENSOR_RANK),rdims(MAX_TENSOR_RANK)
      integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
+#endif
      real(realk):: r0
 !}
 
@@ -2363,12 +2379,11 @@ module cc_tools_module
          endif
 
 
+#ifdef VAR_MPI
       else if(s==2.and.traf)then
 
-#ifdef VAR_MPI
          o = [1,2,3,4]
          call tensor_contract(0.5E0_realk,t2,sio4,[3,4],[1,2],2,1.0E0_realk,om2,o,force_sync=.true.)
-#endif
 
       else if(s==1)then
 
@@ -2402,6 +2417,7 @@ module cc_tools_module
          call dil_update_abij_with_abc(om2,tmp_tens,errc,locked=.false.) !omega2 is locked, tmp_tens not
          if(errc.ne.0) call lsquit('ERROR(get_B22_contrib_mo): TC12: Sym update failed!',-1)
          call lsmpi_barrier(infpar%lg_comm)
+#endif
 
       else
          call lsquit('ERROR(get_B22_contrib_mo): Unknown IF-THEN branch!',-1)
@@ -3830,8 +3846,10 @@ module cc_tools_module
      no=t1%dims(2)
      nb=Co%dims(1)
 
+#ifdef VAR_MPI
      ! synchronize singles data on slaves
      if(sync)call tensor_sync_replicated(t1)
+#endif
 
      ! get the T1 transformation matrices
      call tensor_cp_data(Cv,yv)
