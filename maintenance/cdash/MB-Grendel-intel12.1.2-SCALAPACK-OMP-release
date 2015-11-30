@@ -7,6 +7,7 @@ mv $TMP_DIR /home/tkjaer/NightlyTestingCdash/tmp/tmp3
 rm -rf /home/tkjaer/NightlyTestingCdash/tmp/tmp3
 #due to launch with crontab PATH is empty. We need PATH to git and cmake etc.
 export PATH=/usr/local/torque/bin:/com/bin:/usr/local/bin:/bin:/usr/bin
+export LSDALTON_DEVELOPER=1
 
 git clone --recursive git@gitlab.com:dalton/lsdalton.git $TMP_DIR
 cd $TMP_DIR
