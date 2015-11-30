@@ -3,7 +3,7 @@
 	url = https://gitlab.com/bingao/gen1int.git
 [submodule "external/xcfun"]
 	path = external/xcfun
-	url = git://repo.ctcc.no/xcfun.git
+	url = https://github.com/dftlibs/xcfun.git
 [submodule "external/pelib"]
 	path = external/pelib
 	url = https://gitlab.com/pe-software/pelib-public.git
@@ -16,9 +16,9 @@
 [submodule "external/IchorIntegralLibrary"]
 	path = external/IchorIntegralLibrary
 	url = git@gitlab.com:dalton/IchorIntegralLibrary.git
-[submodule "external/tensor_lib"]
-	path = external/tensor_lib
-	url = https://gitlab.com/pett/tensor_lib.git
+[submodule "external/ScaTeLib"]
+	path = external/ScaTeLib
+	url = https://gitlab.com/pett/ScaTeLib.git
 [submodule "external/qcmatrix"]
 	path = external/qcmatrix
 	url = https://gitlab.com/bingao/qcmatrix.git

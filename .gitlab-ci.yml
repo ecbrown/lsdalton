@@ -1,4 +1,6 @@
-dec-ci-mpi:
-   script: "bash ./LSDALTON/cdash-recipes/run.bash GitlabCI mpi"
-dec-ci-omp:
-   script: "bash ./LSDALTON/cdash-recipes/run.bash GitlabCI omp"
+ci-mpi:
+   script: "bash ./maintenance/cdash/run.bash GitlabCI mpi"
+ci-omp:
+   script: "bash ./maintenance/cdash/run.bash GitlabCI omp"
+#ci-gpu:
+#   script: "bash ./maintenance/cdash/run.bash GitlabCI gpu"
