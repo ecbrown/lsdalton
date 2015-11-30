@@ -5148,6 +5148,7 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
 
    !ADD INTEGRAL CONTRIB
    ord = [2,4,1,3]
+   ord = [3,1,4,2]
    call tensor_add(omega2,1.0E0_realk,iajb, order = ord )
 
 #ifdef VAR_MPI

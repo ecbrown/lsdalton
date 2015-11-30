@@ -1218,8 +1218,10 @@ contains
        call mem_alloc(Co,nb,MyMolecule%nocc)
        call mem_alloc(Cv,nb,MyMolecule%nvirt)
 
+#ifdef VAR_MPI
        call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,Co,i8*nb*no)
        call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cv,i8*nb*nv)
+#endif
     else
        Co => MyMolecule%Co%elm2
        Cv => MyMolecule%Cv%elm2
@@ -1294,8 +1296,10 @@ contains
     if( MyMolecule%mem_distributed )then
        print *,"WARNING(GetMullikenVector): getting matrix in full, this should&
        & be replaced by a PDM operation, plus this is not tested at all"
+#ifdef VAR_MPI
        call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,C(1:nbasis,1:nocc) ,i8*nbasis*nocc)
        call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,C(1:nbasis,nocc+1:nbasis),i8*nbasis*nvirt)
+#endif
     else
        C(1:nbasis,1:nocc) = MyMolecule%Co%elm2(1:nbasis,1:nocc)
        C(1:nbasis,nocc+1:nbasis) = MyMolecule%Cv%elm2(1:nbasis,1:nvirt)
@@ -1658,8 +1662,10 @@ contains
     call mat_init(Cvirt_lcm,nb,nv)
     if( MyMolecule%mem_distributed )then
        if(matrix_type == mtype_dense) then
+#ifdef VAR_MPI
           call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,Cocc_lcm%elms ,i8*nb*no)
           call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cvirt_lcm%elms,i8*nb*nv)
+#endif
        else
           call lsquit("ERROR(check_lcm_against_canonical)this does not work with the selected matrix type (yet)",-1)
        endif

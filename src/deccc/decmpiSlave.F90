@@ -116,6 +116,8 @@ subroutine dec_lsmpi_slave(comm)
          call lsmpi_default_mpi_group
       case(PDMA4SLV);
          call pdm_tensor_slave
+      case(PDMA4SLV_void);
+         call pdm_tensor_slave_tens_void
       case(INITSLAVETIME);
          call init_slave_timers_slave(comm)
       case(GETSLAVETIME);
