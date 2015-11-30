@@ -18,7 +18,6 @@ export MATH_ROOT=$MKLROOT
 export OMP_NUM_THREADS=4
 export DALTON_NUM_MPI_PROCS=4
 export DALTON_TMPDIR=$SCRATCH_DIR
-export CTEST_PROJECT_NAME=LSDALTON
 
 ./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --omp --mpi --type=debug --check -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DFORCE_DISABLE_MPI3=ON -D BUILDNAME="MB-Grendel-linux-ifort-mpi-omp-debug"
 

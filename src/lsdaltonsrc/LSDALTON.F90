@@ -469,13 +469,13 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 !              WRITE(lupri,*)'absolute Overlap in MO basis'
 !              call mat_print(tempm2,1,nbast,1,nbast,lupri)
               WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap:',mat_tr(tempm2)
-              WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap with CMO:',mat_trAB(CMO,tempm2)
+              WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap with D:',mat_trAB(D(1),tempm2)
               WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap with S:',mat_trAB(S,tempm2)
               call II_get_AbsoluteValue_overlap(LUPRI,LUERR,ls%SETTING,nbast,nbast,nbast,CMO%elms,CMO%elms,tempm2%elms)
 !              WRITE(lupri,*)'absolute Overlap in MO basis(test2)  '
 !              call mat_print(tempm2,1,nbast,1,nbast,lupri)
               WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap(test2):',mat_tr(tempm2)
-              WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap(test2) with CMO:',mat_trAB(CMO,tempm2)
+              WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap(test2) with D:',mat_trAB(D(1),tempm2)
               WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap(test2) with S:',mat_trAB(S,tempm2)
               call mat_free(tempm2)
            ENDIF

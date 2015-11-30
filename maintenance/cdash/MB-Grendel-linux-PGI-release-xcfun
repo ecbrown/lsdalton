@@ -19,7 +19,6 @@ export DALTON_TMPDIR=$SCRATCH_DIR
 #copy this block
 export OMP_NUM_THREADS=3
 export DALTON_NUM_MPI_PROCS=1
-export CTEST_PROJECT_NAME=LSDALTON
 export PATH=/usr/local/torque/bin:/com/pgi/linux86-64/2015/bin:/com/bin:/usr/local/bin:/bin:/usr/bin:$PATH
 export LD_LIBRARY_PATH=/com/pgi/linux86-64/2015/bin:$LD_LIBRARY_PATH
 ./setup --fc=pgf90 --cc=pgcc --cxx=pgc++ --omp -DENABLE_DEC=ON -DENABLE_TENSORS=ON -D ENABLE_GEN1INT=OFF -D ENABLE_PELIB=OFF -D ENABLE_PCMSOLVER=OFF -D ENABLE_VPOTDAMP=OFF -D ENABLE_OPENRSP=OFF -D ENABLE_RSP=OFF -D BUILDNAME="MB-Grendel-linux-PGI-release-xcfun" 

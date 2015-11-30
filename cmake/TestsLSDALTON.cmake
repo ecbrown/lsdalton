@@ -28,6 +28,10 @@ macro(add_lsdalton_runtest _name _labels)
     endif()
 endmacro()
 
+#Use the LSDALTON_DEVELOPER FLAG TO SET SOME SPECIFIC TESTCASES
+set(LSDALTON_DEV $ENV{LSDALTON_DEVELOPER})
+
+
 # ALL tests here should contain the label "linsca"
 # (label "lsdalton" will be matched by "ctest -L dalton" and should
 #  therefore not be used.)
@@ -484,7 +488,9 @@ if(DEVELOPMENT_CODE AND NOT ENABLE_RELEASE)
          add_lsdalton_runtest(dectests/decccsdpt_fragopt     "linsca;dec")
          add_lsdalton_runtest(dectests/decccsdpt_virt        "linsca;dec")
          add_lsdalton_runtest(dectests/decccsdpt_abc_occ     "linsca;dec")
-         add_lsdalton_runtest(dectests/decccsdpt_simfull     "linsca;dec")
+         if(LSDALTON_DEV)
+            add_lsdalton_runtest(dectests/decccsdpt_simfull     "linsca;dec")
+         endif()
          add_lsdalton_runtest(dectests/fullccsdpt_print      "linsca;dec;fulldec")
          add_lsdalton_runtest(dectests/fullccsdpt_abc_print  "linsca;dec;fulldec")
       endif(ENABLE_REAL_SP)

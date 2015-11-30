@@ -44,29 +44,31 @@
                                                 
       LSDALTON authors in alphabetical order (main contribution(s) in parenthesis)
       ----------------------------------------------------------------------------
-      Vebjoern Bakken,         University of Oslo,        Norway    (geometry optimizer)
+      Vebjoern Bakken,         University of Oslo,        Norway    (Geometry optimizer)
       Radovan Bast,            KTH Stockholm,             Sweden    (CMake, Testing)
-      Sonia Coriani,           University of Trieste,     Italy     (response)
+      Pablo Baudin,            Aarhus University,         Denmark   (DEC,CCSD)
+      Sonia Coriani,           University of Trieste,     Italy     (Response)
       Patrick Ettenhuber,      Aarhus University,         Denmark   (CCSD)
-      Trygve Helgaker,         University of Oslo,        Norway    (supervision)
+      Janus Juul Eriksen,      Aarhus University,         Denmark   (CCSD(T), DEC)
+      Trygve Helgaker,         University of Oslo,        Norway    (Supervision)
       Stinne Hoest,            Aarhus University,         Denmark   (SCF optimization)
-      Ida-Marie Hoeyvik,       Aarhus University,         Denmark   (orbital localization, SCF optimization)
+      Ida-Marie Hoeyvik,       Aarhus University,         Denmark   (Orbital localization, SCF optimization)
       Robert Izsak,            University of Oslo,        Norway    (ADMM)
-      Branislav Jansik,        Aarhus University,         Denmark   (trilevel, orbital localization)
-      Poul Joergensen,         Aarhus University,         Denmark   (supervision)
-      Joanna Kauczor,          Aarhus University,         Denmark   (response solver)
-      Thomas Kjaergaard,       Aarhus University,         Denmark   (response, integrals)
+      Branislav Jansik,        Aarhus University,         Denmark   (Trilevel, orbital localization)
+      Poul Joergensen,         Aarhus University,         Denmark   (Supervision)
+      Joanna Kauczor,          Aarhus University,         Denmark   (Response solver)
+      Thomas Kjaergaard,       Aarhus University,         Denmark   (Response, Integrals, DEC, SCF, Readin, MPI, Scalapack)
       Andreas Krapp,           University of Oslo,        Norway    (FMM, dispersion-corrected DFT)
-      Kasper Kristensen,       Aarhus University,         Denmark   (response, DEC)
+      Kasper Kristensen,       Aarhus University,         Denmark   (Response, DEC)
       Patrick Merlot,          University of Oslo,        Norway    (ADMM)
       Cecilie Nygaard,         Aarhus University,         Denmark   (SOEO)
-      Jeppe Olsen,             Aarhus University,         Denmark   (supervision)
-      Simen Reine,             University of Oslo,        Norway    (integrals, geometry optimizer)
-      Vladimir Rybkin,         University of Oslo,        Norway    (geometry optimizer, dynamics)
+      Jeppe Olsen,             Aarhus University,         Denmark   (Supervision)
+      Simen Reine,             University of Oslo,        Norway    (Integrals, geometry optimizer)
+      Vladimir Rybkin,         University of Oslo,        Norway    (Geometry optimizer, dynamics)
       Pawel Salek,             KTH Stockholm,             Sweden    (FMM, DFT functionals)
       Andrew M. Teale,         University of Nottingham   England   (E-coefficients)
-      Erik Tellgren,           University of Oslo,        Norway    (density fitting, E-coefficients)
-      Andreas J. Thorvaldsen,  University of Tromsoe,     Norway    (response)
+      Erik Tellgren,           University of Oslo,        Norway    (Density fitting, E-coefficients)
+      Andreas J. Thorvaldsen,  University of Tromsoe,     Norway    (Response)
       Lea Thoegersen,          Aarhus University,         Denmark   (SCF optimization)
       Mark Watson,             University of Oslo,        Norway    (FMM)
       Marcin Ziolkowski,       Aarhus University,         Denmark   (DEC)
@@ -114,12 +116,12 @@
                           | 2013_sp1.3.174/mkl/lib/intel64/libmkl_intel_lp64.s
                           | o
  Static linking           | OFF
- Last Git revision        | 254532f4527c079ddb86bc0b920ed54f5a309c39
- Git branch               | master
- Configuration time       | 2015-03-28 16:44:40.809712
+ Last Git revision        | 9a087b824d921dadd67fdb9abdbab74e6feffff2
+ Git branch               | ThomasK/HotFixPipekMezeyLowdinTestCaseRelease2
+ Configuration time       | 2015-11-30 14:02:49.412734
 
 Start simulation
-     Date and time (Linux)  : Sat Mar 28 16:50:56 2015
+     Date and time (Linux)  : Mon Nov 30 14:07:39 2015
      Host name              : localhost.localdomain                   
                       
  -----------------------------------------
@@ -223,7 +225,8 @@ BASISSETLIBRARY
   CALLING BUILD BASIS WITH DEFAULT REGULAR   BASIS
    
  OPENING FILE
- /home/tkjaer/DaltonDevelopment2015/DebugMasterBranch/build-debug/basis/STO-3G
+ /home/tkjaer/DaltonDevelopment2016/HotFixPipekMezeyLowdinTestCaseRelease2/build
+ -debug/basis/STO-3G
  PRINT MOLECULE AND BASIS IN FULL INPUT
                       
 THE MOLECULE
@@ -408,7 +411,7 @@ Matrix AO D  has nnz=       890 sparsity:     98.889 %
 ** Get Fock matrix number   1
  The Coulomb energy contribution    115.244771043620     
  The Exchange energy contribution    21.7113679681440     
- The Fock energy contribution   -93.5334030754755     
+ The Fock energy contribution   -93.5334030754756     
 **************************************************************************************###
  it        E(HF)            dE(HF)         exit      alpha RHshift    OAO gradient     ###
 ******************************************************************  ********************###
@@ -422,7 +425,7 @@ Matrix AO F  has nnz=       890 sparsity:     98.889 %
 Matrix OAO D has nnz=       890 sparsity:     98.889 %
 Matrix OAO F has nnz=       890 sparsity:     98.889 %
 ** Get new density 
- OAO gradnorm  0.143536586013489     
+ OAO gradnorm  0.143536586013492     
  Number of densities in queue:           0
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
  
@@ -437,11 +440,11 @@ CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
   Error of red space iteration  3:        0.0011613306 (mu =       0.00, xmax =   0.240800E-01, xnorm =   0.124398E+00, THR =   0.143537E-02)
 Newton equations converged in  3 iterations!
 No. of matmuls in get_density:    43
- >>>  CPU Time used in SCF iteration is   1.75 seconds
- >>> wall Time used in SCF iteration is   1.75 seconds
+ >>>  CPU Time used in SCF iteration is   1.81 seconds
+ >>> wall Time used in SCF iteration is   1.82 seconds
 ** Get Fock matrix number   2
  The Coulomb energy contribution    115.362263974871     
- The Exchange energy contribution    21.7275040164157     
+ The Exchange energy contribution    21.7275040164158     
  The Fock energy contribution   -93.6347599584552     
  0.60000 (xnorm)    0.02408    0.12440    0.00        1.2178    0.0000         0          1    %%%
  Trust radius based on max norm!
@@ -454,7 +457,7 @@ Matrix AO F  has nnz=       890 sparsity:     98.889 %
 Matrix OAO D has nnz=       890 sparsity:     98.889 %
 Matrix OAO F has nnz=       890 sparsity:     98.889 %
 ** Get new density 
- OAO gradnorm  3.309417185813226E-002
+ OAO gradnorm  3.309417185812782E-002
  Number of densities in queue:           1
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
  
@@ -470,8 +473,8 @@ CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
   Error of red space iteration  4:        0.0000485999 (mu =       0.00, xmax =   0.746895E-02, xnorm =   0.411653E-01, THR =   0.330942E-03)
 Newton equations converged in  4 iterations!
 No. of matmuls in get_density:    63
- >>>  CPU Time used in SCF iteration is   1.75 seconds
- >>> wall Time used in SCF iteration is   1.75 seconds
+ >>>  CPU Time used in SCF iteration is   1.81 seconds
+ >>> wall Time used in SCF iteration is   1.81 seconds
 ** Get Fock matrix number   3
  The Coulomb energy contribution    115.379278039461     
  The Exchange energy contribution    21.7351836926453     
@@ -487,7 +490,7 @@ Matrix AO F  has nnz=       890 sparsity:     98.889 %
 Matrix OAO D has nnz=       890 sparsity:     98.889 %
 Matrix OAO F has nnz=       890 sparsity:     98.889 %
 ** Get new density 
- OAO gradnorm  2.898550397247675E-003
+ OAO gradnorm  2.898550397248385E-003
  Number of densities in queue:           2
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
  
@@ -503,8 +506,8 @@ CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
   Error of red space iteration  4:        0.0000204016 (mu =       0.00, xmax =   0.158590E-02, xnorm =   0.636140E-02, THR =   0.289855E-04)
 Newton equations converged in  4 iterations!
 No. of matmuls in get_density:    62
- >>>  CPU Time used in SCF iteration is   1.74 seconds
- >>> wall Time used in SCF iteration is   1.74 seconds
+ >>>  CPU Time used in SCF iteration is   1.77 seconds
+ >>> wall Time used in SCF iteration is   1.78 seconds
 ** Get Fock matrix number   4
  The Coulomb energy contribution    115.377888493036     
  The Exchange energy contribution    21.7361345368781     
@@ -520,7 +523,7 @@ Matrix AO F  has nnz=       890 sparsity:     98.889 %
 Matrix OAO D has nnz=       890 sparsity:     98.889 %
 Matrix OAO F has nnz=       890 sparsity:     98.889 %
 ** Get new density 
- OAO gradnorm  1.118815480831477E-003
+ OAO gradnorm  1.118815480832245E-003
  Number of densities in queue:           3
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
  
@@ -538,8 +541,8 @@ Error went down by   95.88%
   Error of red space iteration  5:        0.0000042777 (mu =       0.00, xmax =   0.160054E-02, xnorm =   0.484607E-02, THR =   0.111882E-04)
 Newton equations converged in  5 iterations!
 No. of matmuls in get_density:    72
- >>>  CPU Time used in SCF iteration is   1.74 seconds
- >>> wall Time used in SCF iteration is   1.75 seconds
+ >>>  CPU Time used in SCF iteration is   1.79 seconds
+ >>> wall Time used in SCF iteration is   1.80 seconds
 ** Get Fock matrix number   5
  The Coulomb energy contribution    115.379540004387     
  The Exchange energy contribution    21.7360688416433     
@@ -550,8 +553,8 @@ No. of matmuls in get_density:    72
  Absolute max step allowed is  0.600000000000000       , resetting trust radius!
   5   -123.5994571983   -0.00000559242    0.00      0.00000    0.00    2.78E-04  ###
 SCF converged in      5 iterations
- >>>  CPU Time used in **ITER is   8.85 seconds
- >>> wall Time used in **ITER is   8.88 seconds
+ >>>  CPU Time used in **ITER is   8.99 seconds
+ >>> wall Time used in **ITER is   9.03 seconds
  
 Total no. of matmuls in SCF optimization:        333
  
@@ -588,11 +591,11 @@ Calculation of virtual orbital energies converged in    10 iterations!
                    LINSCF ITERATIONS:
   It.nr.               Energy                 OAO Gradient norm
 ======================================================================
-    1          -123.57765478791085911325      0.143536586013489D+00
-    2          -123.59813088157946481260      0.330941718581323D-01
-    3          -123.59943110174285152425      0.289855039724767D-02
-    4          -123.59945160585132839515      0.111881548083148D-02
-    5          -123.59945719827004495528      0.278157611803458D-03
+    1          -123.57765478791080226983      0.143536586013492D+00
+    2          -123.59813088157943639089      0.330941718581278D-01
+    3          -123.59943110174282310254      0.289855039724839D-02
+    4          -123.59945160585135681686      0.111881548083224D-02
+    5          -123.59945719826998811186      0.278157611802907D-03
  
       SCF converged !!!! 
          >>> Final results from LSDALTON <<<
@@ -613,12 +616,10 @@ Calculation of virtual orbital energies converged in    10 iterations!
  Number of virt. orb. in molecule =           15
  
  
- OCCUPIED: (Orbital index, MOS) =           13   1.98765236813655     
- VIRTUAL : (Orbital index, MOS) =           21   1.87766317543981     
+ OCCUPIED: (Orbital index, MOS) =           13   1.98765236813659     
+ VIRTUAL : (Orbital index, MOS) =           21   1.87766317543984     
  
  
- 
-Max no. of matrices allocated in Level 2 / get_initial_dens:         38
  Preparing to do S^1/2 decomposition...
 Matrix S     has nnz=       388 sparsity:     43.111 %
 Matrix AO D  has nnz=       890 sparsity:     98.889 %
@@ -656,7 +657,7 @@ Matrix AO D  has nnz=       890 sparsity:     98.889 %
 Matrix AO F  has nnz=       890 sparsity:     98.889 %
 Matrix OAO D has nnz=       538 sparsity:     59.778 %
 Matrix OAO F has nnz=       392 sparsity:     43.556 %
- OAO gradnorm  2.781537067526399E-004
+ OAO gradnorm  2.781537067534854E-004
  Number of densities in queue:           1
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
  
@@ -675,9 +676,9 @@ Error went down by   92.91%
 Newton equations converged in  5 iterations!
 No. of matmuls in get_density:    71
 ** Get Fock matrix number   2
- The Coulomb energy contribution    115.379567103765     
+ The Coulomb energy contribution    115.379567103766     
  The Exchange energy contribution   -21.7360605521817     
- The Fock energy contribution   -93.6435065515838     
+ The Fock energy contribution   -93.6435065515839     
  0.60000 (xnorm)    0.00011    0.00039    0.00        1.4326    0.1726         1          1    %%%
  Trust radius based on max norm!
  Large ratio, double trust-radius
@@ -689,7 +690,7 @@ Matrix AO F  has nnz=       890 sparsity:     98.889 %
 Matrix OAO D has nnz=       351 sparsity:     39.000 %
 Matrix OAO F has nnz=       808 sparsity:     89.778 %
 ** Get new density 
- OAO gradnorm  1.170353977911872E-004
+ OAO gradnorm  1.170353977891286E-004
  Number of densities in queue:           2
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
  
@@ -707,20 +708,20 @@ Error went down by   97.85%
   Error of red space iteration  5:        0.0000000504 (mu =       0.00, xmax =   0.135553E-03, xnorm =   0.393839E-03, THR =   0.117035E-06)
 Newton equations converged in  5 iterations!
 No. of matmuls in get_density:    71
- >>>  CPU Time used in SCF iteration is   0.79 seconds
- >>> wall Time used in SCF iteration is   0.79 seconds
+ >>>  CPU Time used in SCF iteration is   0.87 seconds
+ >>> wall Time used in SCF iteration is   0.88 seconds
 ** Get Fock matrix number   3
- The Coulomb energy contribution    115.379618968951     
+ The Coulomb energy contribution    115.379618968952     
  The Exchange energy contribution   -21.7360491338147     
- The Fock energy contribution   -93.6435698351368     
+ The Fock energy contribution   -93.6435698351369     
  0.60000 (xnorm)    0.00014    0.00039    0.00        1.2192    0.9306         2          2    %%%
  Trust radius based on max norm!
  Large ratio, double trust-radius
  Absolute max step allowed is  0.600000000000000       , resetting trust radius!
   3   -123.5994573937   -0.00000005393    0.00      0.00000    0.00    4.36E-05  ###
 SCF converged in      3 iterations
- >>>  CPU Time used in **ITER is   2.85 seconds
- >>> wall Time used in **ITER is   2.86 seconds
+ >>>  CPU Time used in **ITER is   3.12 seconds
+ >>> wall Time used in **ITER is   3.14 seconds
  
 Total no. of matmuls in SCF optimization:        598
  
@@ -756,15 +757,15 @@ Calculation of virtual orbital energies converged in    11 iterations!
   It.nr.               Energy                 OAO Gradient norm
 ======================================================================
   Atoms        -123.57765479059460744793      0.143536576691277D+00
-    1          -123.59945719845103440093      0.278153706752640D-03
-    2          -123.59945733976027781864      0.117035397791187D-03
-    3          -123.59945739369342732061      0.435704259771976D-04
+    1          -123.59945719845103440093      0.278153706753485D-03
+    2          -123.59945733976044834890      0.117035397789129D-03
+    3          -123.59945739369362627258      0.435704259774529D-04
  
       SCF converged !!!! 
          >>> Final results from LSDALTON <<<
  
  
-      Final HF energy:                      -123.599457393693
+      Final HF energy:                      -123.599457393694
       Nuclear repulsion:                      52.634539783204
       Electronic energy:                    -176.233997176897
  
@@ -774,11 +775,11 @@ Total Number of grid points:      242650
  
   Max allocated memory, XC                    147.208 kB
 Trace of Absolute nummerical overlap:     29.99999908
-Trace of Absolute nummerical overlap with CMO:      1.87517064
+Trace of Absolute nummerical overlap with D:     13.75432078
 Trace of Absolute nummerical overlap with S:     26.80702639
   Max allocated memory, XC                    160.648 kB
 Trace of Absolute nummerical overlap(test2):     29.99999908
-Trace of Absolute nummerical overlap(test2) with CMO:      1.87517064
+Trace of Absolute nummerical overlap(test2) with D:     13.75432078
 Trace of Absolute nummerical overlap(test2) with S:     26.80702639
  inside leastchange_lcm
   %LOC%   
@@ -796,45 +797,60 @@ Trace of Absolute nummerical overlap(test2) with S:     26.80702639
   %LOC% *******  LOCALIZE    10 VALENCE ORBITALS ******
   %LOC%  
   %LOC%   1 max_loc = -6.2E-01 mu =  0.0E+00 grd =  1.2E-01 it =  0 trust-region = 0.50 step = 0.50
-  %LOC%   2 max_loc = -7.5E-01 mu = -4.2E+00 grd =  3.2E-02 it =  7 trust-region = 0.50 step = 1.75
+  %LOC%   2 max_loc = -7.5E-01 mu = -4.2E+00 grd =  3.2E-02 it =  3 trust-region = 0.50 step = 1.75
   %LOC% Step not accepted. Go back
-  %LOC%   3 max_loc = -7.5E-01 mu =  0.0E+00 grd =  3.2E-02 it =  4 trust-region = 0.25 step = 0.36
+  %LOC%   3 max_loc = -7.5E-01 mu =  0.0E+00 grd =  3.2E-02 it =  3 trust-region = 0.25 step = 0.36
   %LOC% Step not accepted. Go back
   %LOC%   4 max_loc = -7.5E-01 mu =  0.0E+00 grd =  3.2E-02 it =  5 trust-region = 0.12 step = 0.36
   %LOC% Step not accepted. Go back
-  %LOC%   5 max_loc = -7.5E-01 mu = -3.3E-01 grd =  3.2E-02 it =  5 trust-region = 0.06 step = 0.31
-  %LOC%   6 max_loc = -7.5E-01 mu = -2.9E+00 grd =  3.7E-03 it =  3 trust-region = 0.16 step = 0.16
+  %LOC%   5 max_loc = -7.5E-01 mu = -3.2E-01 grd =  3.2E-02 it =  5 trust-region = 0.06 step = 0.31
+  %LOC%   6 max_loc = -7.5E-01 mu = -2.9E+00 grd =  3.8E-03 it =  3 trust-region = 0.16 step = 0.16
   %LOC% Step not accepted. Go back
-  %LOC%   7 max_loc = -7.5E-01 mu =  0.0E+00 grd =  3.7E-03 it =  4 trust-region = 0.08 step = 0.04
+  %LOC%   7 max_loc = -7.5E-01 mu =  0.0E+00 grd =  3.8E-03 it =  4 trust-region = 0.08 step = 0.04
   %LOC% Step not accepted. Go back
-  %LOC%   8 max_loc = -7.5E-01 mu =  0.0E+00 grd =  3.7E-03 it =  4 trust-region = 0.04 step = 0.04
+  %LOC%   8 max_loc = -7.5E-01 mu =  0.0E+00 grd =  3.8E-03 it =  4 trust-region = 0.04 step = 0.04
   %LOC% Step not accepted. Go back
-  %LOC%   9 max_loc = -7.5E-01 mu =  0.0E+00 grd =  3.7E-03 it =  4 trust-region = 0.02 step = 0.04
+  %LOC%   9 max_loc = -7.5E-01 mu =  0.0E+00 grd =  3.8E-03 it =  4 trust-region = 0.02 step = 0.04
   %LOC% Step not accepted. Go back
-  %LOC%  10 max_loc = -7.5E-01 mu =  0.0E+00 grd =  3.7E-03 it =  4 trust-region = 0.01 step = 0.04
-  %LOC%  11 max_loc = -7.5E-01 mu = -1.2E+00 grd =  2.8E-03 it =  4 trust-region = 0.02 step = 0.02
+  %LOC%  10 max_loc = -7.5E-01 mu =  0.0E+00 grd =  3.8E-03 it =  4 trust-region = 0.01 step = 0.04
+  %LOC%  11 max_loc = -7.5E-01 mu = -1.3E+00 grd =  2.6E-03 it =  4 trust-region = 0.02 step = 0.02
   %LOC% Step not accepted. Go back
-  %LOC%  12 max_loc = -7.5E-01 mu =  0.0E+00 grd =  2.8E-03 it =  4 trust-region = 0.01 step = 0.02
+  %LOC%  12 max_loc = -7.5E-01 mu =  0.0E+00 grd =  2.6E-03 it =  4 trust-region = 0.01 step = 0.02
   %LOC% Step not accepted. Go back
-  %LOC%  13 max_loc = -7.5E-01 mu =  0.0E+00 grd =  2.8E-03 it =  4 trust-region = 0.01 step = 0.02
-  %LOC%  14 max_loc = -7.5E-01 mu = -1.6E+00 grd =  2.1E-03 it =  4 trust-region = 0.02 step = 0.02
+  %LOC%  13 max_loc = -7.5E-01 mu =  0.0E+00 grd =  2.6E-03 it =  4 trust-region = 0.01 step = 0.02
+  %LOC%  14 max_loc = -7.5E-01 mu = -1.3E+00 grd =  2.1E-03 it =  4 trust-region = 0.02 step = 0.02
   %LOC% Step not accepted. Go back
-  %LOC%  15 max_loc = -7.5E-01 mu =  0.0E+00 grd =  2.1E-03 it =  4 trust-region = 0.01 step = 0.01
+  %LOC%  15 max_loc = -7.5E-01 mu =  0.0E+00 grd =  2.1E-03 it =  4 trust-region = 0.01 step = 0.02
   %LOC% Step not accepted. Go back
-  %LOC%  16 max_loc = -7.5E-01 mu =  0.0E+00 grd =  2.1E-03 it =  4 trust-region = 0.00 step = 0.01
-  %LOC%  17 max_loc = -7.5E-01 mu = -1.3E+00 grd =  2.0E-03 it =  4 trust-region = 0.01 step = 0.01
+  %LOC%  16 max_loc = -7.5E-01 mu =  0.0E+00 grd =  2.1E-03 it =  4 trust-region = 0.00 step = 0.02
+  %LOC%  17 max_loc = -7.5E-01 mu = -1.8E+00 grd =  1.6E-03 it =  4 trust-region = 0.01 step = 0.01
   %LOC% Step not accepted. Go back
-  %LOC%  18 max_loc = -7.5E-01 mu =  0.0E+00 grd =  2.0E-03 it =  4 trust-region = 0.00 step = 0.01
+  %LOC%  18 max_loc = -7.5E-01 mu =  0.0E+00 grd =  1.6E-03 it =  4 trust-region = 0.00 step = 0.01
   %LOC% Step not accepted. Go back
-  %LOC%  19 max_loc = -7.5E-01 mu =  0.0E+00 grd =  2.0E-03 it =  4 trust-region = 0.00 step = 0.01
-  %LOC%  20 max_loc = -7.5E-01 mu = -3.5E+00 grd =  1.1E-03 it =  4 trust-region = 0.01 step = 0.01
+  %LOC%  19 max_loc = -7.5E-01 mu =  0.0E+00 grd =  1.6E-03 it =  4 trust-region = 0.00 step = 0.01
+  %LOC%  20 max_loc = -7.5E-01 mu = -1.7E+00 grd =  1.5E-03 it =  4 trust-region = 0.01 step = 0.01
   %LOC% Step not accepted. Go back
-  %LOC%  21 max_loc = -7.5E-01 mu =  0.0E+00 grd =  1.1E-03 it =  3 trust-region = 0.00 step = 0.00
+  %LOC%  21 max_loc = -7.5E-01 mu =  0.0E+00 grd =  1.5E-03 it =  4 trust-region = 0.00 step = 0.01
   %LOC% Step not accepted. Go back
-  %LOC%  22 max_loc = -7.5E-01 mu =  0.0E+00 grd =  1.1E-03 it =  4 trust-region = 0.00 step = 0.00
+  %LOC%  22 max_loc = -7.5E-01 mu =  0.0E+00 grd =  1.5E-03 it =  4 trust-region = 0.00 step = 0.01
+  %LOC%  23 max_loc = -7.5E-01 mu = -4.0E+00 grd =  7.4E-04 it =  4 trust-region = 0.00 step = 0.00
   %LOC% Step not accepted. Go back
-  %LOC%  23 max_loc = -7.5E-01 mu = -1.3E+00 grd =  1.1E-03 it =  3 trust-region = 0.00 step = 0.00
-  %LOC%  24 max_loc = -7.5E-01 mu = -8.3E+00 grd =  9.2E-05 it =  3 trust-region = 0.00 step = 0.00
+  %LOC%  24 max_loc = -7.5E-01 mu =  0.0E+00 grd =  7.4E-04 it =  4 trust-region = 0.00 step = 0.00
+  %LOC% Step not accepted. Go back
+  %LOC%  25 max_loc = -7.5E-01 mu =  0.0E+00 grd =  7.4E-04 it =  4 trust-region = 0.00 step = 0.00
+  %LOC%  26 max_loc = -7.5E-01 mu = -2.1E+00 grd =  6.3E-04 it =  4 trust-region = 0.00 step = 0.00
+  %LOC% Step not accepted. Go back
+  %LOC%  27 max_loc = -7.5E-01 mu =  0.0E+00 grd =  6.3E-04 it =  3 trust-region = 0.00 step = 0.00
+  %LOC% Step not accepted. Go back
+  %LOC%  28 max_loc = -7.5E-01 mu =  0.0E+00 grd =  6.3E-04 it =  4 trust-region = 0.00 step = 0.00
+  %LOC%  29 max_loc = -7.5E-01 mu = -6.2E+00 grd =  1.4E-04 it =  3 trust-region = 0.00 step = 0.00
+  %LOC% Step not accepted. Go back
+  %LOC%  30 max_loc = -7.5E-01 mu =  0.0E+00 grd =  1.4E-04 it =  3 trust-region = 0.00 step = 0.00
+  %LOC% Step not accepted. Go back
+  %LOC%  31 max_loc = -7.5E-01 mu =  0.0E+00 grd =  1.4E-04 it =  4 trust-region = 0.00 step = 0.00
+  %LOC% Step not accepted. Go back
+  %LOC%  32 max_loc = -7.5E-01 mu =  0.0E+00 grd =  1.4E-04 it =  4 trust-region = 0.00 step = 0.00
+  %LOC%  33 max_loc = -7.5E-01 mu = -5.4E+00 grd =  4.5E-05 it =  3 trust-region = 0.00 step = 0.00
   %LOC%  
   %LOC% *******  LOCALIZE    15 VIRTUAL ORBITALS ******
   %LOC%  
@@ -851,71 +867,70 @@ Trace of Absolute nummerical overlap(test2) with S:     26.80702639
   %LOC%   6 max_loc = -8.3E-01 mu = -1.0E+00 grd =  1.4E-02 it =  5 trust-region = 0.02 step = 0.08
   %LOC%   7 max_loc = -8.3E-01 mu = -7.9E+00 grd =  1.2E-03 it =  3 trust-region = 0.04 step = 0.04
   %LOC% Step not accepted. Go back
-  %LOC%   8 max_loc = -8.3E-01 mu = -1.4E-04 grd =  1.2E-03 it =  7 trust-region = 0.02 step = 0.10
+  %LOC%   8 max_loc = -8.3E-01 mu = -1.4E-04 grd =  1.2E-03 it =  6 trust-region = 0.02 step = 0.10
   %LOC% Step not accepted. Go back
   %LOC%   9 max_loc = -8.3E-01 mu = -3.1E-04 grd =  1.2E-03 it =  7 trust-region = 0.01 step = 0.05
   %LOC% Step not accepted. Go back
-  %LOC%  10 max_loc = -8.3E-01 mu = -7.6E-04 grd =  1.2E-03 it =  7 trust-region = 0.00 step = 0.02
+  %LOC%  10 max_loc = -8.3E-01 mu = -7.6E-04 grd =  1.2E-03 it =  6 trust-region = 0.00 step = 0.02
   %LOC% Step not accepted. Go back
   %LOC%  11 max_loc = -8.3E-01 mu = -2.4E-03 grd =  1.2E-03 it =  6 trust-region = 0.00 step = 0.01
-  %LOC%  12 max_loc = -8.3E-01 mu = -1.8E+00 grd =  1.0E-03 it =  5 trust-region = 0.01 step = 0.01
+  %LOC%  12 max_loc = -8.3E-01 mu = -1.8E+00 grd =  1.0E-03 it =  4 trust-region = 0.01 step = 0.01
   %LOC% Step not accepted. Go back
   %LOC%  13 max_loc = -8.3E-01 mu = -1.3E-03 grd =  1.0E-03 it =  6 trust-region = 0.00 step = 0.02
   %LOC% Step not accepted. Go back
   %LOC%  14 max_loc = -8.3E-01 mu = -5.2E-03 grd =  1.0E-03 it =  7 trust-region = 0.00 step = 0.01
-  %LOC%  15 max_loc = -8.3E-01 mu = -4.2E+00 grd =  4.9E-04 it =  5 trust-region = 0.00 step = 0.00
+  %LOC%  15 max_loc = -8.3E-01 mu = -4.2E+00 grd =  4.9E-04 it =  4 trust-region = 0.00 step = 0.00
   %LOC% Step not accepted. Go back
   %LOC%  16 max_loc = -8.3E-01 mu = -2.1E-03 grd =  4.9E-04 it =  6 trust-region = 0.00 step = 0.01
   %LOC% Step not accepted. Go back
   %LOC%  17 max_loc = -8.3E-01 mu = -5.5E-03 grd =  4.9E-04 it =  7 trust-region = 0.00 step = 0.00
-  %LOC%  18 max_loc = -8.3E-01 mu = -2.1E+00 grd =  4.2E-04 it =  5 trust-region = 0.00 step = 0.00
+  %LOC%  18 max_loc = -8.3E-01 mu = -2.1E+00 grd =  4.2E-04 it =  4 trust-region = 0.00 step = 0.00
   %LOC% Step not accepted. Go back
-  %LOC%  19 max_loc = -8.3E-01 mu = -3.4E-03 grd =  4.2E-04 it =  6 trust-region = 0.00 step = 0.01
+  %LOC%  19 max_loc = -8.3E-01 mu =  0.0E+00 grd =  4.2E-04 it =  3 trust-region = 0.00 step = 0.00
   %LOC% Step not accepted. Go back
   %LOC%  20 max_loc = -8.3E-01 mu = -2.1E-02 grd =  4.2E-04 it =  6 trust-region = 0.00 step = 0.00
-  %LOC%  21 max_loc = -8.3E-01 mu = -3.8E+00 grd =  2.2E-04 it =  5 trust-region = 0.00 step = 0.00
+  %LOC%  21 max_loc = -8.3E-01 mu = -3.8E+00 grd =  2.2E-04 it =  3 trust-region = 0.00 step = 0.00
   %LOC% Step not accepted. Go back
-  %LOC%  22 max_loc = -8.3E-01 mu = -5.8E-03 grd =  2.2E-04 it =  6 trust-region = 0.00 step = 0.00
+  %LOC%  22 max_loc = -8.3E-01 mu =  0.0E+00 grd =  2.2E-04 it =  3 trust-region = 0.00 step = 0.00
   %LOC% Step not accepted. Go back
-  %LOC%  23 max_loc = -8.3E-01 mu = -1.3E-02 grd =  2.2E-04 it =  6 trust-region = 0.00 step = 0.00
-  %LOC%  24 max_loc = -8.3E-01 mu = -2.5E+00 grd =  1.7E-04 it =  5 trust-region = 0.00 step = 0.00
+  %LOC%  23 max_loc = -8.3E-01 mu =  0.0E+00 grd =  2.2E-04 it =  3 trust-region = 0.00 step = 0.00
+  %LOC%  24 max_loc = -8.3E-01 mu = -2.5E+00 grd =  1.7E-04 it =  3 trust-region = 0.00 step = 0.00
   %LOC% Step not accepted. Go back
-  %LOC%  25 max_loc = -8.3E-01 mu = -1.0E-02 grd =  1.7E-04 it =  6 trust-region = 0.00 step = 0.00
+  %LOC%  25 max_loc = -8.3E-01 mu =  0.0E+00 grd =  1.7E-04 it =  3 trust-region = 0.00 step = 0.00
   %LOC% Step not accepted. Go back
-  %LOC%  26 max_loc = -8.3E-01 mu = -3.2E-01 grd =  1.7E-04 it =  5 trust-region = 0.00 step = 0.00
-  %LOC%  27 max_loc = -8.3E-01 mu = -1.2E+01 grd =  2.4E-05 it =  5 trust-region = 0.00 step = 0.00
+  %LOC%  26 max_loc = -8.3E-01 mu =  0.0E+00 grd =  1.7E-04 it =  3 trust-region = 0.00 step = 0.00
+  %LOC%  27 max_loc = -8.3E-01 mu = -1.2E+01 grd =  2.4E-05 it =  3 trust-region = 0.00 step = 0.00
  
   %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%
-  %LOC%   Max. sigma_2 and orb.number:    0.38    4
+  %LOC%   Max. sigma_2 and orb.number:    0.38    5
   %LOC%   Max. sigma_4 and orb.number:    0.51    3
-  %LOC%   Min. sigma_2 and orb.number:    0.38    2
+  %LOC%   Min. sigma_2 and orb.number:    0.38    1
   %LOC%   Min. sigma_4 and orb.number:    0.51    1
  
  
   %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
   %LOC%   Max. sigma_2 and orb.number:    1.72   10
   %LOC%   Max. sigma_4 and orb.number:    2.25   10
-  %LOC%   Min. sigma_2 and orb.number:    1.52   12
+  %LOC%   Min. sigma_2 and orb.number:    1.52   11
   %LOC%   Min. sigma_4 and orb.number:    1.88   11
  
  
   %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
   %LOC%   Max. sigma_2 and orb.number:    1.88   21
-  %LOC%   Max. sigma_4 and orb.number:    2.37   21
+  %LOC%   Max. sigma_4 and orb.number:    2.37   18
   %LOC%   Min. sigma_2 and orb.number:    1.75   26
   %LOC%   Min. sigma_4 and orb.number:    2.11   26
  
- >>>  CPU Time used in Orbital Localization is   2.95 seconds
- >>> wall Time used in Orbital Localization is   2.96 seconds
+ >>>  CPU Time used in Orbital Localization is   8.78 seconds
+ >>> wall Time used in Orbital Localization is   8.85 seconds
   %LOC%
   %LOC% Localized orbitals written to lcm_orbitals.u
   %LOC%
- >>>  CPU Time used in *SCF is   9.70 seconds
- >>> wall Time used in *SCF is   9.73 seconds
+ >>>  CPU Time used in *SCF is  16.17 seconds
+ >>> wall Time used in *SCF is  16.28 seconds
  
-Total no. of matmuls used:                     15368
+Total no. of matmuls used:                     16079
 Total no. of Fock/KS matrix evaluations:          10
-Max no. of matrices allocated in Level 3:         74
 *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                   Memory statistics          
 *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
@@ -954,24 +969,24 @@ Max no. of matrices allocated in Level 3:         74
 *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                   Additional Memory information          
 *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-  Allocated memory (linkshell):               0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (integrand):               0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (integralitem):            0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (intwork):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (overlap):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ODitem):                  0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (lstensor):                0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (FMM   ):                  0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (XC    ):                  0 byte  - Should be zero - otherwise a leakage is present
-  Max allocated memory, TOTAL                         11.434 MB
-  Max allocated memory, type(matrix)                 352.800 kB
+  Allocated memory (linkshell):                 0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (integrand):                 0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (integralitem):              0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (intwork):                   0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (overlap):                   0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (ODitem):                    0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (lstensor):                  0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (FMM   ):                    0 byte  - Should be zero - otherwise a leakage is present
+  Allocated memory (XC    ):                    0 byte  - Should be zero - otherwise a leakage is present
+  Max allocated memory, TOTAL                         10.650 MB
+  Max allocated memory, type(matrix)                 273.600 kB
   Max allocated memory, real(realk)                    8.095 MB
   Max allocated memory, MPI                            0.000 Byte
   Max allocated memory, complex(complexk)              0.000 Byte
   Max allocated memory, integer                        1.775 MB
-  Max allocated memory, logical                      973.240 kB
+  Max allocated memory, logical                      971.240 kB
   Max allocated memory, character                      3.376 kB
-  Max allocated memory, AOBATCH                       21.168 kB
+  Max allocated memory, AOBATCH                       21.504 kB
   Max allocated memory, DECORBITAL                     0.000 Byte
   Max allocated memory, DECFRAG                        0.000 Byte
   Max allocated memory, BATCHTOORB                     0.000 Byte
@@ -980,7 +995,7 @@ Max no. of matrices allocated in Level 3:         74
   Max allocated memory, fragmentAOS                    0.000 Byte
   Max allocated memory, ARRAY2                         0.000 Byte
   Max allocated memory, ARRAY4                         0.000 Byte
-  Max allocated memory, ARRAY                        844.000 kB
+  Max allocated memory, ARRAY                          0.000 Byte
   Max allocated memory, PNOSpaceInfo                   0.000 Byte
   Max allocated memory, MP2DENS                        0.000 Byte
   Max allocated memory, TRACEBACK                      0.000 Byte
@@ -990,7 +1005,7 @@ Max no. of matrices allocated in Level 3:         74
   Max allocated memory, SLSAOTENSOR                   73.216 kB
   Max allocated memory, GLOBALLSAOTENSOR               0.000 Byte
   Max allocated memory, ATOMTYPEITEM                 337.584 kB
-  Max allocated memory, ATOMITEM                       5.984 kB
+  Max allocated memory, ATOMITEM                       5.632 kB
   Max allocated memory, LSMATRIX                       1.600 kB
   Max allocated memory, OverlapT                     363.776 kB
   Max allocated memory, linkshell                      4.716 kB
@@ -1016,21 +1031,21 @@ Max no. of matrices allocated in Level 3:         74
    L1 mat_trans                6            0.0000            0.0000
    L1 mat_assign               2            0.0000            0.0000
    L1 mat_mul                  6            0.0000            0.0000
-   L1 mat_add                  8            0.0000            0.0000
+   L1 mat_add                  8            0.0000            0.0010
    L1 mat_daxpy                8            0.0000            0.0000
    L1 mat_dotproduct          10            0.0000            0.0000
    L1 mat_sqnorm2             10            0.0000            0.0000
    L1 mat_zero                 8            0.0000            0.0000
       ==============================================================
-   L1 TOTAL MAT                             0.0000            0.0000
+   L1 TOTAL MAT                             0.0000            0.0010
       ==============================================================
-   L1     II_get_overlap       2            0.0010            0.0010
-   L1     II_get_kinetic       2            0.0000            0.0010
+   L1     II_get_overlap       2            0.0030            0.0040
+   L1     II_get_kinetic       2            0.0010            0.0020
    L1   II_get_nucel_mat       2            0.0040            0.0040
    L1 II_GET_EXCHANGE_MA       2            0.0070            0.0070
-   L1 II_get_coulomb_mat       2            0.0040            0.0040
+   L1 II_get_coulomb_mat       2            0.0050            0.0040
       ==============================================================
-   L1 TOTAL INTEGRAL                        0.0160            0.0170
+   L1 TOTAL INTEGRAL                        0.0200            0.0210
       ==============================================================
       ===============================================================
       Overall Timings for the Matrix Operations and Integral routines
@@ -1039,84 +1054,84 @@ Max no. of matrices allocated in Level 3:         74
       ===============================================================
    L2 mat_set_from_full        2            0.0000            0.0000
    L2 mat_to_full              7            0.0000            0.0000
-   L2 mat_trans              136            0.0050            0.0060
-   L2 mat_assign             193            0.0010            0.0000
-   L2 mat_mul                330            0.0010            0.0050
-   L2 mat_add                327            0.0000            0.0010
-   L2 mat_daxpy              339            0.0010            0.0000
-   L2 mat_dotproduct         275            0.0000            0.0010
+   L2 mat_trans              136            0.0040            0.0020
+   L2 mat_assign             193            0.0000            0.0000
+   L2 mat_mul                330            0.0000            0.0010
+   L2 mat_add                327            0.0010            0.0010
+   L2 mat_daxpy              339            0.0000            0.0000
+   L2 mat_dotproduct         275            0.0010            0.0000
    L2 mat_sqnorm2            115            0.0000            0.0000
-   L2 mat_diag_f               2            0.0010            0.0020
+   L2 mat_diag_f               2            0.0020            0.0010
    L2 mat_scal               138            0.0000            0.0000
-   L2 mat_zero                33            0.0000            0.0000
+   L2 mat_zero                33            0.0000            0.0010
    L2 mat_density_from_o       1            0.0000            0.0000
    L2 mat_scal_dia_vec         2            0.0000            0.0000
    L2 mat_dsyev                1            0.0000            0.0000
-   L2 mat_dsyevx               8            0.0030            0.0010
+   L2 mat_dsyevx               8            0.0000            0.0010
    L2 mat_identity             6            0.0000            0.0000
-   L2 mat_write_to_disk        4            0.0000            0.0000
+   L2 mat_write_to_disk        4            0.0020            0.0010
       ==============================================================
-   L2 TOTAL MAT                             0.0090            0.0150
+   L2 TOTAL MAT                             0.0100            0.0070
       ==============================================================
    L2     II_get_overlap       1            0.0050            0.0050
-   L2     II_get_kinetic       1            0.0060            0.0060
-   L2   II_get_nucel_mat       1            0.0390            0.0390
-   L2 II_precalc_ScreenM       1            0.2000            0.2010
-   L2 II_GET_EXCHANGE_MA       6            5.3400            5.3600
-   L2 II_get_coulomb_mat       6            3.9680            3.9780
-   L2           homolumo       1            0.7360            0.7380
+   L2     II_get_kinetic       1            0.0070            0.0070
+   L2   II_get_nucel_mat       1            0.0410            0.0410
+   L2 II_precalc_ScreenM       1            0.2050            0.2060
+   L2 II_GET_EXCHANGE_MA       6            5.3730            5.3990
+   L2 II_get_coulomb_mat       6            4.0860            4.1050
+   L2           homolumo       1            0.6900            0.6930
       ==============================================================
-   L2 TOTAL INTEGRAL                       10.2970           10.3280
+   L2 TOTAL INTEGRAL                       10.4070           10.4570
       ==============================================================
       ===============================================================
       Overall Timings for the Matrix Operations and Integral routines
                in Level 3 The Full molecular Calculation             
       Matrix Operation   # calls          CPU Time         Wall Time
       ===============================================================
-   L3 mat_set_from_full    10990            0.0130            0.0180
+   L3 mat_set_from_full    11544            0.0150            0.0180
    L3 mat_to_full             14            0.0000            0.0000
-   L3 mat_trans              511            0.0070            0.0090
-   L3 mat_assign            1142            0.0000            0.0030
-   L3 mat_copy               279            0.0000            0.0000
+   L3 mat_trans              537            0.0060            0.0060
+   L3 mat_assign            1219            0.0000            0.0010
+   L3 mat_copy               330            0.0000            0.0000
    L3 mat_tr                   2            0.0000            0.0000
    L3 mat_trAB                 4            0.0000            0.0000
-   L3 mat_mul              15030            0.0310            0.0280
-   L3 mat_add                195            0.0020            0.0000
-   L3 mat_daxpy            10367            0.0150            0.0110
-   L3 mat_dotproduct        2534            0.0020            0.0030
-   L3 mat_sqnorm2           2754            0.0010            0.0030
-   L3 mat_diag_f               2            0.0000            0.0010
-   L3 mat_create_block        57            0.0000            0.0000
-   L3 mat_retrieve_block   15576            0.0250            0.0380
-   L3 mat_scal              1103            0.0020            0.0020
-   L3 mat_zero              2611            0.0110            0.0060
+   L3 mat_mul              15741            0.0440            0.0510
+   L3 mat_add                195            0.0000            0.0000
+   L3 mat_daxpy             9404            0.0130            0.0150
+   L3 mat_dotproduct        2206            0.0010            0.0070
+   L3 mat_sqnorm2           2840            0.0010            0.0050
+   L3 mat_diag_f               2            0.0010            0.0010
+   L3 mat_create_block         3            0.0000            0.0000
+   L3 mat_retrieve_block   16436            0.0310            0.0270
+   L3 mat_scal              1093            0.0040            0.0000
+   L3 mat_zero              2637            0.0050            0.0080
    L3 mat_density_from_o       1            0.0000            0.0000
    L3 mat_scal_dia_vec         2            0.0000            0.0000
-   L3 mat_scal_dia            53            0.0000            0.0010
-   L3 mat_dmul             10390            0.0240            0.0280
-   L3 mat_hmul               530            0.0070            0.0020
-   L3 mat_dger              1060            0.0030            0.0020
+   L3 mat_scal_dia            62            0.0010            0.0000
+   L3 mat_dmul             10810            0.0320            0.0290
+   L3 mat_hmul               620            0.0020            0.0040
+   L3 mat_dger              1240            0.0000            0.0020
    L3 mat_dsyev                1            0.0000            0.0000
-   L3 mat_dsyevx               4            0.0000            0.0000
-   L3 mat_identity           135            0.0010            0.0010
+   L3 mat_dsyevx               4            0.0000            0.0010
+   L3 mat_identity           159            0.0000            0.0000
    L3 mat_write_to_disk        7            0.0000            0.0000
       ==============================================================
-   L3 TOTAL MAT                             0.1090            0.1220
+   L3 TOTAL MAT                             0.1210            0.1390
       ==============================================================
-   L3     II_get_overlap       3            0.0150            0.0140
+   L3     II_get_overlap       3            0.0160            0.0200
    L3     II_get_kinetic       1            0.0060            0.0060
-   L3   II_get_nucel_mat       1            0.0360            0.0360
-   L3 II_precalc_ScreenM       2            0.4260            0.4270
+   L3   II_get_nucel_mat       1            0.0390            0.0400
+   L3 II_precalc_ScreenM       2            0.4560            0.4590
    L3      II_get_nucpot       1            0.0000            0.0000
-   L3 II_GET_EXCHANGE_MA       4            1.7680            1.7740
-   L3 II_get_coulomb_mat       4            1.0670            1.0720
-   L3           homolumo       1            0.6410            0.6420
+   L3 II_GET_EXCHANGE_MA       4            1.9450            1.9570
+   L3 II_get_coulomb_mat       4            1.1590            1.1670
+   L3           homolumo       1            0.7270            0.7300
       ==============================================================
-   L3 TOTAL INTEGRAL                        3.9950            4.0050
+   L3 TOTAL INTEGRAL                        4.3840            4.4170
       ==============================================================
- >>>  CPU Time used in LSDALTON is  20.54 seconds
- >>> wall Time used in LSDALTON is  20.61 seconds
+ >>>  CPU Time used in LSDALTON is  27.17 seconds
+ >>> wall Time used in LSDALTON is  27.37 seconds
 
 End simulation
-     Date and time (Linux)  : Sat Mar 28 16:51:17 2015
+     Date and time (Linux)  : Mon Nov 30 14:08:06 2015
      Host name              : localhost.localdomain                   
