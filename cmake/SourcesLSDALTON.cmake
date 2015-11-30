@@ -127,6 +127,7 @@ set(LSUTIL_TYPEOP_SOURCES
     src/lsutil/dftMem.F90
     src/lsutil/Basisinfo_operations.F90
     src/lsutil/IntegralOutput_operations.F90
+    src/lsutil/lsutil_scalapack.F90
     src/lsutil/TYPE-OP.F90
     src/lsutil/GCtrans.F90
     src/lsutil/Build_AOBATCH.F90

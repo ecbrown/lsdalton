@@ -550,12 +550,12 @@ ELSE
       ENDIF
       call lsutil_lstensor_to_scalapack(result_tensor_full,setting%node,setting%comm,&
            & setting%output%MemdistInt(3),setting%output%MemdistInt(4),PermuteResultTensor)
+#endif
    ELSE
       setting%output%resultTensor => result_tensor_full
       CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,&
            & setting%node,setting%comm)
    ENDIF
-#endif
 ENDIF
 
 !write(6,*) 'debug-timing:timer results for ',setting%node

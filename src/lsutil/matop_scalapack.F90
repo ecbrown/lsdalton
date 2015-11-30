@@ -3156,6 +3156,7 @@ module matrix_operations_scalapack
     character(len=30),intent(in) :: filename 
     logical,intent(inout) :: gcbasis
     !
+#ifdef VAR_SCALAPACK
     integer(kind=ls_mpik) :: ierr,infile,pdims(2),nelements,dimsMPI(2)
     integer(kind=ls_mpik) :: distribs(2),dargs(2),locsize,darray2
     integer, dimension(MPI_STATUS_SIZE) :: mpistatus
@@ -3238,6 +3239,7 @@ module matrix_operations_scalapack
       Gcbasis = gcbasis8.NE.0
    ENDIF
 
+#endif
  end subroutine mat_scalapack_read_single_mat_from_disk_aux
 
   subroutine mat_scalapack_write_single_mat_to_disk(A,filename)
