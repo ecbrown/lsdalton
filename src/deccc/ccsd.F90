@@ -5944,11 +5944,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      tdim=[vs,vs,os,os]
      d1  =[nv,nv,no,no]
      if( vs>0 .and. os>0.and.nnod>0)then
-        call tensor_get_ntpm(d1(1:2),tdim(1:2),2,ntpm(1:2),ntiles)
+        ntpm(1:2) = get_ntpm(d1(1:2),tdim(1:2),2)
+        ntiles = ntpm(1) * ntpm(2)
         nloctilesvv=ceiling(float(ntiles)/float(nnod))
-        call tensor_get_ntpm(d1(3:4),tdim(3:4),2,ntpm(3:4),ntiles)
+        ntpm(3:4) = get_ntpm(d1(3:4),tdim(3:4),2)
+        ntiles = ntpm(3) * ntpm(4)
         nloctilesoo=ceiling(float(ntiles)/float(nnod))
-        call tensor_get_ntpm(d1,tdim,mode,ntpm,ntiles)
+        ntpm = get_ntpm(d1,tdim,mode)
+        ntiles = product(ntpm)
         nloctiles=ceiling(float(ntiles)/float(nnod))
         tszeoo = 1
         tszevv = 1
@@ -5962,11 +5965,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         nors = get_split_scheme_0(nor)
         nvrs = get_split_scheme_0(nvr)
-        call tensor_get_ntpm([nvr,nor],[nvrs,nors],2,dtpm,ntiles)
+        dtpm = get_ntpm([nvr,nor],[nvrs,nors],2)
+        ntiles = product(dtpm)
         nloctilestpm=ceiling(float(ntiles)/float(nnod))
         tszetpm = nvrs*nors
 
-        call tensor_get_ntpm([no,no,nor],[os,os,nors],3,dsio4,ntiles)
+        dsio4 = get_ntpm([no,no,nor],[os,os,nors],3)
+        ntiles = product(dsio4)
         nloctilessio4=ceiling(float(ntiles)/float(nnod))
         tszesio4 = nvrs*nors
 
