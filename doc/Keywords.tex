@@ -51,6 +51,19 @@ Integral evaluation.
 detects the use of a Dunning basis set like (cc-pVXZ) but the calculation will force the use of the Grand Canonical basis using this keyword.
 
 \end{description}
+\subsection{*TENSOR}\label{sec:tensor}
+
+This input submodule of **GENERAL contains settings specific for setting the behaviour of the underlying tensor library ScaTeLib.
+
+\begin{description}
+
+\item[\Key{DEBUG}] Set debugging information and safe execution variables. \newline
+\item[\Key{SEGMENT\_LENGTH}] 
+\verb| | \newline
+\verb|<SegmentLength>|\newline
+  Set the max segment length for tiled distributed tensors in each of the tensor dimensions. \newline
+
+\end{description}
 \section{**INTEGRAL basic keywords}\label{sec:integral}
 
 This input module defines the way the integrals should be calculated.

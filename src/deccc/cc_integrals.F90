@@ -3,6 +3,7 @@
 !> \author Marcin Ziolkowski, (Pablo Baudin: added subroutines to get 
 !          (non-T1-transformed MO int. used for MO-based CCSD)
 module ccintegrals
+  use iso_c_binding,only:c_ptr
 
   use memory_handling
   use precision
@@ -26,14 +27,12 @@ module ccintegrals
   use buildaobatch
   use memory_handling
   use daltoninfo
-  use tensor_parameters_module
 #ifdef VAR_MPI
   use lsmpi_param
   use lsmpi_type
   use lsmpi_module
   use infpar_module
 #endif
-  use iso_c_binding,only:c_ptr
   ! DEC DEPENDENCIES (within deccc directory)  
   ! *****************************************
   use array2_simple_operations
@@ -2175,7 +2174,9 @@ contains
        ! accumulate tile
        if (nnod>1.and.pack_gmo%itype==TT_TILED_DIST) then
           call time_start_phase(PHASE_COMM)
-          call tensor_acc_tile(pack_gmo,tile,w1(1:ncopy),ncopy,lock_set=.true.)
+#ifdef VAR_MPI
+          call tensor_acc_tile(pack_gmo,tile,w1(1:ncopy),ncopy)
+#endif
           call time_start_phase(PHASE_WORK)
        else if (nnod>1.and.pack_gmo%itype==TT_TILED_REPL) then
           call daxpy(ncopy,1.0E0_realk,w1,1,pack_gmo%ti(tile)%t(:),1)
@@ -2204,7 +2205,9 @@ contains
        ! accumulate tile
        if (nnod>1.and.pack_gmo%itype==TT_TILED_DIST) then
           call time_start_phase(PHASE_COMM)
-          call tensor_acc_tile(pack_gmo,tile,w1(1:ncopy),ncopy,lock_set=.true.)
+#ifdef VAR_MPI
+          call tensor_acc_tile(pack_gmo,tile,w1(1:ncopy),ncopy)
+#endif
           call time_start_phase(PHASE_WORK)
        else if (nnod>1.and.pack_gmo%itype==TT_TILED_REPL) then
           call daxpy(ncopy,1.0E0_realk,w1,1,pack_gmo%ti(tile)%t(:),1)
@@ -2256,7 +2259,9 @@ contains
 
        if (nnod>1.and.pack_gmo%itype==TT_TILED_DIST) then
           call time_start_phase(PHASE_COMM)
+#ifdef VAR_MPI
           call tensor_get_tile(pack_gmo,int(tile,kind=4),tmp,ncopy)
+#endif
           call time_start_phase(PHASE_WORK)
        else if (nnod>1.and.pack_gmo%itype==TT_TILED_REPL) then
           call dcopy(ncopy,pack_gmo%ti(tile)%t,1,tmp,1)
@@ -2294,7 +2299,9 @@ contains
 
        if (nnod>1.and.pack_gmo%itype==TT_TILED_DIST) then
           call time_start_phase(PHASE_COMM)
+#ifdef VAR_MPI
           call tensor_get_tile(pack_gmo,int(tile,kind=4),tmp,ncopy)
+#endif
           call time_start_phase(PHASE_WORK)
        else if (nnod>1.and.pack_gmo%itype==TT_TILED_REPL) then
           call dcopy(ncopy,pack_gmo%ti(tile)%t,1,tmp,1)
@@ -3071,12 +3078,14 @@ contains
 
                          call dgemm('t','n',m,n,k,1.0E0_realk,thr,k,trafo4%elm2(fg,startD),nb,0.0E0_realk,work(bpos),m)
                          !accumulate TODO, meeds to be optimized
+#ifdef VAR_MPI
 #ifdef VAR_HAVE_MPI3
                          call tensor_acc_tile(integral,[t1,t2,t3,t4],work(bpos:bpos+m*n-1),m*n,&
-                            &lock_set=.true.,req=req(bidx))
+                            &req=req(bidx))
 #else
                          call tensor_acc_tile(integral,tilenr,work(bpos:bpos+m*n-1),m*n,&
-                            &lock_set=.false.)
+                            &)
+#endif
 #endif
                          buf_sent = buf_sent + 1
                       enddo
