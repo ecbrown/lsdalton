@@ -1047,11 +1047,11 @@ module ccsd_left_trans
                          !call dgemm('t','n',m,n,k,1.0E0_realk,thr,k,trafo4%elm2(fg,startD),nb,0.0E0_realk,work(bpos),m)
                          !accumulate TODO, meeds to be optimized
 #ifdef VAR_HAVE_MPI3
-                         call tensor_acc_tile(integral,[t1,t2,t3,t4],work(bpos:bpos+m*n-1),m*n,&
-                            &lock_set=.true.,req=req(bidx))
+!                         call tensor_acc_tile(integral,[t1,t2,t3,t4],work(bpos:bpos+m*n-1),m*n,&
+!                            &lock_set=.true.,req=req(bidx))
 #else
-                         call tensor_acc_tile(integral,tilenr,work(bpos:bpos+m*n-1),m*n,&
-                            &lock_set=.false.)
+!                         call tensor_acc_tile(integral,tilenr,work(bpos:bpos+m*n-1),m*n,&
+!                            &lock_set=.false.)
 #endif
                          buf_sent = buf_sent + 1
                       enddo

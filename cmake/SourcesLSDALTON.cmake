@@ -250,6 +250,7 @@ set(DEC_SOURCES
     src/deccc/mp2_gradient.F90
     src/deccc/rimp2_gradient.F90
     src/deccc/ccsd_gradient.F90
+    src/deccc/ccsd_left_trans.F90
     src/deccc/fragment_energy.F90
     src/deccc/full_driver.F90
     src/deccc/full_rimp2.F90
