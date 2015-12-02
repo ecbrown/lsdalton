@@ -9,7 +9,6 @@ module rimp2_gradient_module
 
 !  use fundamental
   use precision
-  use tensor_type_def_module
   use dec_typedef_module
   use lsparameters
   use background_buffer_module
@@ -96,7 +95,6 @@ end module rimp2_gradient_module
 #ifdef VAR_MPI
 subroutine RIMP2_gradient_slave()
   use precision
-  use tensor_type_def_module
   use dec_typedef_module
   use lsparameters
   use lsmpi_type
