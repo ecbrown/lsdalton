@@ -1195,7 +1195,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
 
                if (job==2) then
                   ! get doubles contribution to correlation energy
-                  !ed = ed + w2(ii)*iajb%elm4(i,a,j,b)
+                  ed = ed + w2(ii)*iajb%elm4(i,a,j,b)
                end if
 
             end do
