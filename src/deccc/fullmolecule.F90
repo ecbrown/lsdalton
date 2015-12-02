@@ -88,7 +88,9 @@ contains
     if(DECinfo%use_canonical) then ! overwrite local orbitals and use canonical orbitals
        call dec_get_canonical_orbitals(molecule,mylsitem)
     end if
+#ifdef VAR_MPI
     if (molecule%mem_distributed) call tensor_barrier(call_slaves=.true.)
+#endif
 
     call molecule_get_carmom(molecule,mylsitem)
 
@@ -160,7 +162,9 @@ contains
 
     ! Fock matrix in MO basis
     call molecule_mo_fock(molecule)
+#ifdef VAR_MPI
     if (molecule%mem_distributed) call tensor_barrier(call_slaves=.true.)
+#endif
 
  
     if(DECinfo%use_canonical) then
@@ -376,29 +380,35 @@ contains
 
 
     call mem_alloc(tmp,nbasis,nbasis)
+#ifdef VAR_MPI
     if( Molecule%mem_distributed )then
        call tensor_deallocate_dense(Molecule%fock)
        call tensor_cp_tiled2dense(Molecule%Co,.false.)
     endif
+#endif
 
     ! Put occ orbitals into tmp
     do i=1,Molecule%nocc
        tmp(1:nbasis,i) = Molecule%Co%elm2(1:nbasis,i)
     end do
 
+#ifdef VAR_MPI
     if( Molecule%mem_distributed )then
        call tensor_deallocate_dense(Molecule%Co)
        call tensor_cp_tiled2dense(Molecule%Cv,.false.)
     endif
+#endif
 
     ! Put virt orbitals into tmp
     do i=1,Molecule%nvirt
        tmp(1:nbasis,i+Molecule%nocc) = Molecule%Cv%elm2(1:nbasis,i)
     end do
 
+#ifdef VAR_MPI
     if( Molecule%mem_distributed )then
        call tensor_deallocate_dense(Molecule%Cv)
     endif
+#endif
     
     ! All orbitals into C
     call mat_set_from_full(tmp,1.0_realk,C)
@@ -725,10 +735,12 @@ contains
        call mat_set_from_full(Molecule%Co%elm2(1:nbasis,1:nocc), 1E0_realk,Cocc)
        call mat_set_from_full(Molecule%Cv%elm2(1:nbasis,1:nvirt), 1E0_realk,Cvirt)
 
+#ifdef VAR_MPI
        if( Molecule%mem_distributed )then
           call tensor_deallocate_dense(Molecule%Co)
           call tensor_deallocate_dense(Molecule%Cv)
        endif
+#endif
 
        call mem_alloc(molecule%carmomocc,3,nocc)
        call mem_alloc(molecule%carmomvirt,3,nvirt)

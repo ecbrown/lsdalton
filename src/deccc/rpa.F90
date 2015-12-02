@@ -988,7 +988,8 @@ contains
    call tensor_free(Pijab_om2)
 
    !ADD INTEGRAL iajb 
-   ord = [2,4,1,3]
+   !ord = [2,4,1,3]
+   ord = [3,1,4,2]
    call tensor_add(omega2,2.0E0_realk,iajb, order = ord )
 !  write(msg,*) 'Norm of gmo'
 !   call print_norm(iajb,msg)
@@ -1013,7 +1014,8 @@ contains
 #endif
 
    !add contraction t2*g_iajb to residual
-   ord = [1,4,2,3]
+   !ord = [1,4,2,3]
+   ord = [1,3,4,2]
    call tensor_add(omega2,1.0E0_realk,tg, order = ord )
 
    !ADD 2t*iajb*t

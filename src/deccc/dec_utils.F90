@@ -2756,8 +2756,10 @@ end function max_batch_dimension
     else
 
        if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
           call mem_alloc(fock,MyMolecule%nbasis,MyMolecule%nbasis)
           call tensor_gather(1.0E0_realk,MyMolecule%fock,0.0E0_realk,fock,MyMolecule%nbasis**2*i8)
+#endif
        else
           fock => MyMolecule%fock%elm2
        endif

@@ -286,7 +286,9 @@ module crop_tools_module
       else if(t2%itype==TT_TILED_DIST.and.gmo%itype==TT_TILED_DIST)then
 
          t1%itype = TT_REPLICATED
+#ifdef VAR_MPI
          call tensor_sync_replicated(t1)
+#endif
          ecorr    = get_cc_energy_parallel(t2,gmo,t1)
          t1%itype = TT_DENSE
 

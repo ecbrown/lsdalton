@@ -2,5 +2,5 @@ ci-mpi:
    script: "bash ./maintenance/cdash/run.bash GitlabCI mpi"
 ci-omp:
    script: "bash ./maintenance/cdash/run.bash GitlabCI omp"
-#ci-gpu:
-#   script: "bash ./maintenance/cdash/run.bash GitlabCI gpu"
+ci-int64:
+   script: "bash ./maintenance/cdash/run.bash GitlabCI i64"

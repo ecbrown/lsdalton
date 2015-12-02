@@ -30,7 +30,8 @@ MODULE IntegralInterfaceModuleDF
        & II_get_RI_alphaCD_3CenterInt2,getRIbasisMPI,getMaxAtomicnAux,&
        & II_get_RI_AlphaCD_3CenterIntFullOnAllNN, GetOperatorFromCharacter,&
        & II_get_RI_AlphaCD_3CenterIntFullOnAllNNdim,II_get_RIMP2_grad,&
-       & II_get_RI_AlphaBeta_geoderiv2CenterInt,II_get_df_magderivJ
+       & II_get_RI_AlphaBeta_geoderiv2CenterInt,II_get_df_magderivJ,&
+       & II_get_RI_alphabeta_geoderiv2centerintiatom
   private
 
   SAVE
@@ -3681,6 +3682,127 @@ SUBROUTINE II_get_RI_AlphaBeta_geoderiv2CenterInt(LUPRI,LUERR,AlphaBetaDeriv,&
 
   call LSTIMER('AlphaBetaDeriv',TSTART,TEND,LUPRI)
 END SUBROUTINE II_get_RI_AlphaBeta_geoderiv2CenterInt
+
+!> \brief Calculates the geometric derivative of the 2 center 2 electron repulsion integral for a specific atom
+!> \author Thomas Kjaergaard
+!> \date 2015
+SUBROUTINE II_get_RI_AlphaBeta_geoderiv2CenterIntIatom(LUPRI,LUERR,AlphaBetaDeriv,&
+     & SETTING,nbasisAux,natoms,Iatom)
+  IMPLICIT NONE
+  !> The logical unit numbers of Output file and error file
+  Integer,intent(in)                :: LUPRI,LUERR
+  !> The number of Aux basis functions
+  Integer,intent(in)                :: nbasisAux
+  !> The number of atoms
+  Integer,intent(in)                :: natoms
+  !> The identity of the atom
+  Integer,intent(in)                :: Iatom
+  !> The result of the subroutine 
+  REAL(REALK)                       :: AlphaBetaDeriv(nbasisAux,nbasisAux,3)
+  !> The structure containing all integral info 
+  TYPE(LSSETTING),intent(inout)     :: SETTING
+  !
+  Integer     :: nBastAux,nBast,natoms2,I,iAux,nAuxAtom,jatom,k,j
+  Real(realk) :: TSTART,TEND,tmp
+  logical :: MasterWakeSlaves,doMPI
+  REAL(REALK),pointer :: AlphaBetaDeriv2(:,:,:)
+  TYPE(MoleculeInfo),target :: ATOMMOL
+  Character(len=22)         :: FRAGMENTNAME
+  TYPE(MoleculeInfo),pointer :: molecule1,molecule3
+  logical :: sameMolsave(4,4)
+  molecule1 => SETTING%MOLECULE(1)%p
+  molecule3 => SETTING%MOLECULE(3)%p
+  sameMolsave = Setting%sameMol
+  Setting%sameMol = .FALSE.
+
+  call LSTIMER('START ',TSTART,TEND,LUPRI)
+  call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms2,nBast,nBastAux)
+  IF(nbasisAux.NE.nBastAux)THEN
+     print*,'nbasisAux',nbasisAux
+     print*,'nbastAux',nbastAux
+     Call lsquit('dim mismatch in II_get_RI_AlphaBeta_geoderiv2CenterInt',-1)
+  ENDIF
+  IF(natoms.NE.natoms2)Call lsquit('atoms mismatch in II_get_RI_AlphaBeta_geoderiv2CenterInt',-1)
+
+  DO K=1,3
+     DO J=1,nBastAux
+        DO I=1,nBastAux
+           AlphaBetaDeriv(I,J,K) = 0.0E0_realk
+        ENDDO
+     ENDDO
+  ENDDO
+
+  !The molecule contains molecule%p%ATOM(i)%molecularIndex pointing to the
+  !correct atom in full molecule but in order to only allocate (nbastAux,nbastAux,3)
+  !instead of (nbastAux,nbastAux,3*natomsFullmolecule) we modify the molecularindex
+
+  write(FRAGMENTNAME,'(A4,I18)') 'Atom',iAtom
+  call init_MoleculeInfo(ATOMMOL,1,FRAGMENTNAME)
+  call copy_atom(SETTING%MOLECULE(1)%p, iAtom, ATOMMOL,1,LUPRI)
+  ATOMMOL%ATOM(1)%molecularIndex = 1
+  nAuxAtom = SETTING%MOLECULE(1)%p%ATOM(IATOM)%nContOrbAUX
+  iAux = 0
+  DO jAtom=1,nAtoms2
+     IF(jAtom.EQ.iAtom)EXIT
+     iAux = iAux + SETTING%MOLECULE(1)%p%ATOM(jAtom)%nContOrbAUX
+  ENDDO
+
+  !set threshold 
+  SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%K_THR
+  !MPI is used inside this routine 
+  !but since this is called by both master and slaves
+  !the master should not wake up the slaves
+  doMPI = SETTING%SCHEME%doMPI
+  SETTING%SCHEME%doMPI = .FALSE.
+  MasterWakeSlaves = SETTING%SCHEME%MasterWakeSlaves
+  SETTING%SCHEME%MasterWakeSlaves = .FALSE.
+
+  !(P^x|Q)
+  SETTING%MOLECULE(1)%p => ATOMMOL 
+  call initIntegralOutputDims(setting%output,nAuxAtom,1,nbastaux,1,3)
+  call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,&
+       & CoulombOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+  call mem_alloc(AlphaBetaDeriv2,nAuxAtom,nbasisAux,3,'IIDFG3:AlphaBetaDeriv2')
+  call retrieve_Output(lupri,setting,AlphaBetaDeriv2,.FALSE.)
+
+  !Add (nAuxAtom,nBasisAux,3) to (nBasisAux,nBasisAux,3)
+  DO K=1,3
+     DO J=1,nBastAux
+        DO I=1,nAuxAtom
+           AlphaBetaDeriv(iAux+I,J,K) =  0.5E0_realk*AlphaBetaDeriv2(I,J,K)
+        ENDDO
+     ENDDO
+  ENDDO
+  call mem_dealloc(AlphaBetaDeriv2)
+
+  !(P|Q^x)
+  SETTING%MOLECULE(1)%p => molecule1
+  SETTING%MOLECULE(3)%p => ATOMMOL 
+  call initIntegralOutputDims(setting%output,nbastaux,1,nAuxAtom,1,3)
+  call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,&
+       & CoulombOperator,GeoDerivRHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+  call mem_alloc(AlphaBetaDeriv2,nbasisAux,nAuxAtom,3,'IIDFG2:AlphaBetaDeriv2')
+  call retrieve_Output(lupri,setting,AlphaBetaDeriv2,.FALSE.)
+
+  !Add (nBasisAux,nAuxAtom,3) to (nBasisAux,nBasisAux,3)
+  DO K=1,3
+     DO I=1,nAuxAtom
+        DO J=1,nBastAux
+           AlphaBetaDeriv(J,iAux+I,K) =  AlphaBetaDeriv(J,iAux+I,K) &
+                & + 0.5E0_realk*AlphaBetaDeriv2(J,I,K)
+        ENDDO
+     ENDDO
+  ENDDO
+  call mem_dealloc(AlphaBetaDeriv2)
+
+  SETTING%SCHEME%doMPI = doMPI
+  SETTING%SCHEME%MasterWakeSlaves = MasterWakeSlaves
+  SETTING%MOLECULE(3)%p =>  molecule3
+  Setting%sameMol = sameMolsave
+  call free_MoleculeInfo(ATOMMOL)
+
+  call LSTIMER('AlphaBetaDeriv',TSTART,TEND,LUPRI)
+END SUBROUTINE II_get_RI_AlphaBeta_geoderiv2CenterIntIatom
 
 !3. Calculate 2 of 3 RIMP2 gradient contributions: 
 ! A. (P^x|bj)*CalphaTheta(P,b,j)

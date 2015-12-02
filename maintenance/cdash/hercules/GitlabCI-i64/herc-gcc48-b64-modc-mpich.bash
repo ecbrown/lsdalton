@@ -4,7 +4,6 @@ bname=${bname/.bash/}"_$CI_BUILD_REF_NAME"
 source /opt/mpich-3.1.4-gnu-4.8/source.bash
 export DALTON_NUM_MPI_PROCS=3
 export OMP_NUM_THREADS=2
-export CTEST_PROJECT_NAME=LSDALTON
 export DALTON_TMPDIR=$(pwd)/tmp
 export LSDALTON_DEVELOPER=1
 #
@@ -14,7 +13,7 @@ git submodule update --init --recursive
 #
 if [ ! -d $bname ]
 then
-   ./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --type=debug --check -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DENABLE_RSP=OFF -DENABLE_XCFUN=OFF -DBUILDNAME="$bname" $bname
+   ./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --int64 --type=debug --check -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DENABLE_RSP=OFF -DENABLE_XCFUN=OFF -DBUILDNAME="$bname" $bname
 fi
 if [ ! -d $DALTON_TMPDIR ]
 then

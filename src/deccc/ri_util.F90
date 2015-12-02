@@ -2194,7 +2194,7 @@ subroutine Build_RIMP2grad(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
   integer(kind=8) :: nsize,natoms8,nbasisAux8
   integer :: MynbasisAuxMPI,MYNATOMSMPI,I,Oper,M,N,K,NBA
   integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
-  integer :: inode,myOriginalRank,MynbasisAuxMPI2,nbasisAuxMPI2(numnodes)
+  integer :: inode,myOriginalRank,MynbasisAuxMPI2,nbasisAuxMPI2(numnodes),iatom
   integer(kind=ls_mpik) :: node 
 
   nullify(Cpq)
@@ -2298,19 +2298,37 @@ subroutine Build_RIMP2grad(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
         call mem_dealloc(CalphaTheta)
         call mem_dealloc(Calpha)
      ENDIF
-
      !4. Calculate the remianing gradient contribution: CalphaTheta(P,b,j)*(P|Q)^x*Calpha(Q,b,j)
      ! Calculate (P|Q)^x Full Aux
      IF(use_bg_buf)THEN
-        !FIXME: test memory if not enough memory have to make special fullcontraction routine. 
-        call mem_pseudo_alloc(AlphaBetaDeriv,nbasisAux*i8,nbasisAux*i8,3*natoms*i8)
+        maxsize = mem_get_bg_buf_free()*8.0E-9_realk !mem available in GB
      ELSE
-        call mem_alloc(AlphaBetaDeriv,nbasisAux,nbasisAux,3*natoms,'RIGRAD:AlphaBetaDeriv')
+        call get_currently_available_memory(maxsize) !mem available in GB
      ENDIF
-     call II_get_RI_AlphaBeta_geoderiv2CenterInt(DECinfo%output,DECinfo%output,&
-          & AlphaBetaDeriv,mylsitem%setting,nbasisAux,natoms)
-     ! Contract grad(x) = grad(x) - (P|Q)^x*Cpq(P,Q) using MPI on outer loop , OpenMP inner loop
-     call get_PQ_RIMP2_grad(Cpq,AlphaBetaDeriv,nbasisAux,3*natoms,RIMP2grad)
+     IF(maxsize.LT.3*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+        !Memory reduced version
+        IF(use_bg_buf)THEN
+           call mem_pseudo_alloc(AlphaBetaDeriv,nbasisAux*i8,nbasisAux*i8,3*i8)
+        ELSE
+           call mem_alloc(AlphaBetaDeriv,nbasisAux,nbasisAux,3,'RIGRAD:AlphaBetaDerivM2')
+        ENDIF
+        DO IATOM=1,natoms
+           call II_get_RI_AlphaBeta_geoderiv2CenterIntIatom(DECinfo%output,DECinfo%output,&
+                & AlphaBetaDeriv,mylsitem%setting,nbasisAux,natoms,Iatom)
+           ! Contract grad(x) = grad(x) - (P|Q)^x*Cpq(P,Q) using MPI on outer loop , OpenMP inner loop
+           call get_PQ_RIMP2_gradIatom(Cpq,AlphaBetaDeriv,nbasisAux,natoms,RIMP2grad,iatom)
+        ENDDO
+     ELSE
+        IF(use_bg_buf)THEN
+           call mem_pseudo_alloc(AlphaBetaDeriv,nbasisAux*i8,nbasisAux*i8,3*natoms*i8)
+        ELSE
+           call mem_alloc(AlphaBetaDeriv,nbasisAux,nbasisAux,3*natoms,'RIGRAD:AlphaBetaDerivA')
+        ENDIF
+        call II_get_RI_AlphaBeta_geoderiv2CenterInt(DECinfo%output,DECinfo%output,&
+             & AlphaBetaDeriv,mylsitem%setting,nbasisAux,natoms)
+        ! Contract grad(x) = grad(x) - (P|Q)^x*Cpq(P,Q) using MPI on outer loop , OpenMP inner loop
+        call get_PQ_RIMP2_grad(Cpq,AlphaBetaDeriv,nbasisAux,3*natoms,RIMP2grad)
+     ENDIF
      IF(use_bg_buf)THEN
         call mem_pseudo_dealloc(AlphaBetaDeriv)
         call mem_pseudo_dealloc(Cpq)
@@ -2382,18 +2400,39 @@ subroutine Build_RIMP2grad(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
      !4. Calculate the remianing gradient contribution: CalphaTheta(P,b,j)*(P|Q)^x*Calpha(Q,b,j)
      ! Calculate (P|Q)^x Full Aux
      IF(use_bg_buf)THEN
-        !FIXME: test memory if not enough memory have to make special fullcontraction routine. 
-        call mem_pseudo_alloc(AlphaBetaDeriv,nbasisAux*i8,nbasisAux*i8,3*natoms*i8)
+        maxsize = mem_get_bg_buf_free()*8.0E-9_realk !mem available in GB
      ELSE
-        call mem_alloc(AlphaBetaDeriv,nbasisAux,nbasisAux,3*natoms,'RIGRAD:AlphaBetaDeriv')
+        call get_currently_available_memory(maxsize) !mem available in GB
      ENDIF
-     call II_get_RI_AlphaBeta_geoderiv2CenterInt(DECinfo%output,DECinfo%output,&
-          & AlphaBetaDeriv,mylsitem%setting,nbasisAux,natoms)
-
-     IF(MynbasisAuxMPI.GT.0)THEN   
-        ! Contract grad(x) = grad(x) - (P|Q)^x*Cpq(P,Q) using MPI on outer loop , OpenMP inner loop
-        call get_PQ_RIMP2_gradMPI(Cpq,AlphaBetaDeriv,nbasisAux,MynbasisAuxMPI,3*natoms,RIMP2grad,&
-             & nAtoms,numnodes,nAtomsMPI,startAuxMPI,nAuxMPI,mynum)
+     IF(maxsize.LT.3*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+        !Memory reduced version
+        IF(use_bg_buf)THEN
+           call mem_pseudo_alloc(AlphaBetaDeriv,nbasisAux*i8,nbasisAux*i8,3*i8)
+        ELSE
+           call mem_alloc(AlphaBetaDeriv,nbasisAux,nbasisAux,3,'RIGRAD:AlphaBetaDerivM')
+        ENDIF
+        DO IATOM=1,natoms
+           call II_get_RI_AlphaBeta_geoderiv2CenterIntIatom(DECinfo%output,DECinfo%output,&
+                & AlphaBetaDeriv,mylsitem%setting,nbasisAux,natoms,Iatom)
+           IF(MynbasisAuxMPI.GT.0)THEN   
+              ! Contract grad(x) = grad(x) - (P|Q)^x*Cpq(P,Q) using MPI on outer loop , OpenMP inner loop
+              call get_PQ_RIMP2_gradMPIiatom(Cpq,AlphaBetaDeriv,nbasisAux,MynbasisAuxMPI,RIMP2grad,&
+                   & nAtoms,numnodes,nAtomsMPI,startAuxMPI,nAuxMPI,mynum,iatom)
+           ENDIF
+        ENDDO
+     ELSE
+        IF(use_bg_buf)THEN
+           call mem_pseudo_alloc(AlphaBetaDeriv,nbasisAux*i8,nbasisAux*i8,3*natoms*i8)
+        ELSE
+           call mem_alloc(AlphaBetaDeriv,nbasisAux,nbasisAux,3*natoms,'RIGRAD:AlphaBetaDerivB')
+        ENDIF
+        call II_get_RI_AlphaBeta_geoderiv2CenterInt(DECinfo%output,DECinfo%output,&
+             & AlphaBetaDeriv,mylsitem%setting,nbasisAux,natoms)
+        IF(MynbasisAuxMPI.GT.0)THEN   
+           ! Contract grad(x) = grad(x) - (P|Q)^x*Cpq(P,Q) using MPI on outer loop , OpenMP inner loop
+           call get_PQ_RIMP2_gradMPI(Cpq,AlphaBetaDeriv,nbasisAux,MynbasisAuxMPI,3*natoms,RIMP2grad,&
+                & nAtoms,numnodes,nAtomsMPI,startAuxMPI,nAuxMPI,mynum)
+        ENDIF
      ENDIF
      IF(use_bg_buf)THEN
         call mem_pseudo_dealloc(AlphaBetaDeriv)
@@ -2585,6 +2624,61 @@ ENDDO
 
 end subroutine get_PQ_RIMP2_gradMPI
 
+!> \brief Calculates the gradient contribution from Cpq*(P|Q)^x for a specific atom MPI spec
+!> \author Thomas Kjaergaard
+!> \date 2015
+subroutine get_PQ_RIMP2_gradMPIiatom(Cpq,AlphaBetaDeriv,nbasisAux,MynbasisAuxMPI,RIMP2grad,&
+     & nAtoms,numnodes,nAtomsMPI,startAuxMPI,nAuxMPI,mynum,iatom)
+implicit none
+!> dimensions of aux basis, atoms, number of nodes, MPI rank, atom identification
+integer :: nbasisAux,nAtoms,numnodes,mynum,iatom
+!> number of atoms for the different MPI processors
+integer,intent(in) :: nAtomsMPI(numnodes)
+!> Aux dimensions belonging to this MPI rank
+integer,intent(in) :: MynbasisAuxMPI
+!> Aux starting index for givin atom and nodes
+integer,intent(in) :: startAuxMPI(nAtoms,numnodes)
+!> dimension of Aux starting index for given atom and nodes
+integer,intent(in) :: nAuxMPI(nAtoms,numnodes)
+!> The Cpq matrix 
+real(realk),intent(in) :: Cpq(nbasisAux,MynbasisAuxMPI)
+!> The geometrical derivative 2 center ERI integral for atom iatom
+real(realk),intent(in) :: AlphaBetaDeriv(nbasisAux,nbasisAux,3)
+!> The gradient (output)
+real(realk),intent(inout) :: RIMP2grad(3,natoms)
+!
+integer :: P,Q,X,startQ2,startQ,iAtomQ,nQ
+real(realk) TMP
+
+!$OMP PARALLEL DEFAULT(none) PRIVATE(P,Q,X,startQ2,startQ,iAtomQ,&
+!$OMP nQ) SHARED(Cpq,AlphaBetaDeriv,nbasisAux,MynbasisAuxMPI,iatom,&
+!$OMP RIMP2grad,nAtoms,numnodes,nAtomsMPI,startAuxMPI,nAuxMPI,mynum,TMP)
+DO X=1,3
+   !$OMP MASTER
+   TMP = 0.0E0_realk
+   !$OMP END MASTER
+   !$OMP BARRIER 
+   startQ2 = 0
+   DO iAtomQ=1,nAtomsMPI(mynum+1)
+      StartQ = startAuxMPI(iAtomQ,mynum+1) !global startindex
+      nQ = nAuxMPI(iAtomQ,mynum+1)
+      !$OMP DO COLLAPSE(2) REDUCTION(+:TMP)
+      DO Q=1,nQ
+         DO P = 1,nbasisAux
+            TMP = TMP + Cpq(P,startQ2+Q)*AlphaBetaDeriv(P,startQ+Q,X)   
+         ENDDO
+      ENDDO
+      !$OMP END DO
+      startQ2 = startQ2 + nQ   
+   ENDDO
+   !$OMP MASTER
+   RIMP2grad(X,iatom) = RIMP2grad(X,iatom) - TMP
+   !$OMP END MASTER
+ENDDO
+!$OMP END PARALLEL
+
+end subroutine get_PQ_RIMP2_gradMPIiatom
+
 subroutine get_PQ_RIMP2_grad(Cpq,AlphaBetaDeriv,nbasisAux,ngeoComp,RIMP2grad)
 implicit none
 integer :: nbasisAux,ngeoComp
@@ -2613,6 +2707,43 @@ ENDDO
 !$OMP END PARALLEL
 
 end subroutine get_PQ_RIMP2_grad
+
+!> \brief Calculates the gradient contribution from Cpq*(P|Q)^x for a specific atom 
+!> \author Thomas Kjaergaard
+!> \date 2015
+subroutine get_PQ_RIMP2_gradIatom(Cpq,AlphaBetaDeriv,nbasisAux,natoms,RIMP2grad,iatom)
+implicit none
+!> dimensions of aux basis, atoms, atom identification
+integer :: nbasisAux,natoms,iatom
+!> The Cpq matrix 
+real(realk),intent(in) :: Cpq(nbasisAux*nbasisAux)
+!> The geometrical derivative 2 center ERI integral for atom iatom
+real(realk),intent(in) :: AlphaBetaDeriv(nbasisAux*nbasisAux,3)
+!> The gradient (output)
+real(realk),intent(inout) :: RIMP2grad(3,natoms)
+!
+integer :: P,X
+real(realk) TMP
+
+!$OMP PARALLEL DEFAULT(none) PRIVATE(P,X) SHARED(nbasisAux,iatom,&
+!$OMP Cpq,AlphaBetaDeriv,RIMP2grad,TMP)
+DO X=1,3
+!$OMP MASTER
+   TMP = 0.0E0_realk
+!$OMP END MASTER
+!$OMP BARRIER 
+!$OMP DO REDUCTION(+:TMP)
+   DO P=1,nbasisAux*nbasisAux
+      TMP = TMP + Cpq(P)*AlphaBetaDeriv(P,X)   
+   ENDDO
+!$OMP END DO
+!$OMP MASTER
+   RIMP2grad(X,iatom) = RIMP2grad(X,iatom) - TMP
+!$OMP END MASTER
+ENDDO
+!$OMP END PARALLEL
+
+end subroutine get_PQ_RIMP2_gradIatom
 
 subroutine BuilDUmatTmpRIF12(Umat,nAux,UmatTmp,NBA,NBA2,AuxMPIstartMy,iAuxMPIextraMy,&
      & AuxMPIstartMPI,iAuxMPIextraMPI)
