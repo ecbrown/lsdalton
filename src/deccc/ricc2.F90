@@ -775,7 +775,7 @@ subroutine get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,m
 
    !> Local variables
    real(realk), pointer :: VPQ(:)
-   integer(kind=ls_mpik) :: myrank, nnodes
+   integer :: myrank, nnodes
    integer :: nbatchx
    integer :: i,ii,jj
    logical :: create_VPQ
