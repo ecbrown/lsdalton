@@ -4080,7 +4080,7 @@ subroutine RIMP2_integrals_and_amplitudes_slave()
    use lsmpi_type, only: ls_mpibcast
    use decmpi_module, only: mpi_communicate_mp2_int_and_amp
    use rimp2_module,only: RIMP2_integrals_and_amplitudes
-   use tensor_type_def_module, only: tensor
+   use tensor_interface_module, only: tensor
    implicit none
    !> Fragment information
    type(decfrag) :: MyFragment
