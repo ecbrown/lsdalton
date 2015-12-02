@@ -5,11 +5,15 @@ use typedef
 use SphCart_matrices
 !use ODbatches
 use OD_type
+use OD_typetype
+use AO_typetype
 use ls_util
 use precision
 use LSparameters
 use ThermiteMem_module
 use OverlapType
+use integral_type
+use lstensor_typetype
 TYPE Allocitem
 Integer        :: maxPrimAngmomLHS(20)    !used for Rtuv-tensor
 Integer        :: maxPrimAngmomRHS(20)    !used for Rtuv-tensor

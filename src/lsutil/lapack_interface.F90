@@ -24,6 +24,10 @@
 module lapackMod
   use precision
 
+  private 
+
+  public :: LSDPOTRF,LSDPOTRI
+
   contains
 
    !  DPOTRF computes the Cholesky factorization of a real symmetric

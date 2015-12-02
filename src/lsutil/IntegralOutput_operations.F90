@@ -5,6 +5,12 @@ MODULE integraloutput_type
   use precision
   use lstensor_typetype
   use memory_handling
+
+  private
+
+  public :: nullifyIntegralOutput,initIntegralOutputDims,&
+       & initIntegralOutputDims1
+
 CONTAINS
 SUBROUTINE nullifyIntegralOutput(IntOut)
 implicit none

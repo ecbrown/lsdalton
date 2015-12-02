@@ -6,6 +6,7 @@ SUBROUTINE II_test_uncontAObatch(LUPRI,LUERR,SETTING)
   use Matrix_Operations, only: mat_init,mat_add,mat_free,mat_trab
   use ls_Integral_Interface
   use LSparameters
+  use integraloutput_type
 IMPLICIT NONE
 TYPE(LSSETTING)       :: SETTING
 INTEGER               :: LUPRI,LUERR

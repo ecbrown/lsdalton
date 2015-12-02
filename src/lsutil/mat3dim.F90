@@ -5,6 +5,11 @@ real(realk), pointer :: elements(:,:,:)
 INTEGER              :: dim1,dim2,dim3
 END TYPE MAT3D
 
+private
+
+public :: MAT3D,write_mat3d_to_disk,read_mat3d_from_disk,init_MAT3D,&
+     & free_MAT3D
+
 CONTAINS
 !> \brief Writes a mat3d-item to file
 !> \author S. Reine
@@ -89,6 +94,9 @@ real(realk), pointer :: elements(:,:)
 INTEGER              :: dim1,dim2
 END TYPE MAT2D
 
+private
+
+public :: MAT2D,init_MAT2D,free_MAT2D 
 contains
 subroutine init_mat2d(mat,m,n)
   use memory_handling
@@ -99,7 +107,7 @@ subroutine init_mat2d(mat,m,n)
   mat%dim2=n
   call mem_alloc(mat%elements,m,n)
   mat%elements=0E0_realk
-end subroutine
+end subroutine init_mat2d
 
 subroutine free_mat2d(mat)
   use memory_handling

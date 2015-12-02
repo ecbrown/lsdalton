@@ -10,11 +10,13 @@ module kurtosis
 use precision
 use matrix_module
 use typedef
+use typedeftype
 use matrix_util
 use matrix_operations
 use matrix_operations_aux
 use IntegralInterfaceMOD
-
+use lsparameters
+use memory_handling
 TYPE PFMitem 
 
 ! General settings

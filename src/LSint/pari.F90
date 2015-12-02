@@ -14,6 +14,10 @@ MODULE pari_mod
   use molecule_module
   use memory_handling
   use lstiming
+  use lstensor_typetype
+  use io
+  use lstensor_operationsmod
+  use integraloutput_type
 CONTAINS
 
   !> \brief Calculates the PARI (pair-atomic resolution-of-the-identity) fitting coefficients 

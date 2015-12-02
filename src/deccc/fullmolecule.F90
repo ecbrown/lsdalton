@@ -23,7 +23,8 @@ module full_molecule
   use dec_typedef_module
   use IntegralInterfaceMod
   use II_XC_interfaceModule
-
+  use lsparameters
+  use basis_typetype
   ! CABS
   use CABS_operations
   ! F12 MO-matrices
@@ -33,6 +34,10 @@ module full_molecule
   use dec_fragment_utils
   use dec_tools_module
   use array2_simple_operations
+#ifdef VAR_MPI
+  use infpar_module 
+#endif
+
 
   integer, save :: mol_block_size = -14938343
 

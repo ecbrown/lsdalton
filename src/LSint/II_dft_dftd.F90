@@ -8,6 +8,7 @@
       !module.
       use precision
       use TYPEDEF
+      use TYPEDEFTYPE
       use dft_type
       use dft_typetype
       use IIDFTKSMWORK

@@ -3,6 +3,7 @@ MODULE IIDFTKSMWORK
 use precision
 !use TYPEDEF
 use dft_type
+use dft_typetype
 use LS_UTIL,only: DGEMM_TS
 use dft_memory_handling
 !WARNING you must not add memory_handling, all memory goes through 

@@ -10,6 +10,7 @@ use files
   use WRITEMOLEFILE!, only: write_molecule_output
   use Energy_and_deriv
   use dec_typedef_module,only: DECinfo
+  use matrix_operations
 !===========================================================!
 !    The main driver for geometry optimization in LSDALTON  !
 !===========================================================!

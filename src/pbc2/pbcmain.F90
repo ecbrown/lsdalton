@@ -5,6 +5,7 @@ use files
   USE precision
   USE fundamental
   USE TYPEDEF
+  USE TYPEDEFTYPE
   USE matrix_module
   USE lattice_vectors
   USE lattice_type
@@ -16,6 +17,7 @@ use files
   USE pbc_scfdiis
   USE pbc_interactions
   USE pbc_ff_contrib
+  use basis_typetype
   private
   public :: set_pbc_molecules
 contains

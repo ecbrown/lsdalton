@@ -2,13 +2,14 @@ MODULE CABS_operations
   use memory_handling!,only: mem_alloc, mem_dealloc
   use lsparameters
   use TYPEDEF
+  use TYPEDEFTYPE
   use Matrix_module
   use lowdin_module
   use matrix_operations
   use integralinterfaceMod
   use lstiming
   use dec_typedef_module
-
+  use molecule_typetype
 private
 public :: determine_CABS_nbast, build_CABS_MO, build_RI_MO
 CONTAINS

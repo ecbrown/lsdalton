@@ -17,7 +17,7 @@ use openacc, only: acc_get_device_type,ACC_DEVICE_NONE,&
 use iso_c_binding, only: C_int
 private
 
-public Init_GPU_devices, Shutdown_GPU_devices,Set_GPU_devices
+public :: Init_GPU_devices, Shutdown_GPU_devices,Set_GPU_devices
 
 #ifdef VAR_OPENACC
 integer(kind=acc_device_kind),save :: lsdalton_acc_device_type

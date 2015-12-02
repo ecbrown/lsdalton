@@ -16,6 +16,7 @@ MODULE thermite_distributeGen
   use thermite_OD
   use LSTENSOR_OPERATIONSMOD
   use OverlapType
+  use integraloutput_typetype
 
 TYPE derivativeInfo
 Integer :: Atom(4)

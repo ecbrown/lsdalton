@@ -8,6 +8,7 @@ use typedef
 use thermite_OD
 use LSparameters
 use OverlapType
+use f12_module
 !****** INTEGRAND
 TYPE Integrand
 TYPE(OverlapPointer) :: P,Q

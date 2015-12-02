@@ -3,7 +3,13 @@
 MODULE Integralinfo
 use precision
 use integral_type
-use typedef
+!use typedef
+use typedeftype
+
+private
+
+public :: init_integral_INPUT
+
 CONTAINS
 !> \brief initiate the INTEGRALINPUT structure 
 !> \author T. Kjaergaard and S. Reine

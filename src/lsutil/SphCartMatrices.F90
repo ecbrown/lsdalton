@@ -14,6 +14,12 @@ use precision
 use math_fun
 use OverlapType
 use memory_handling
+
+private
+public :: setPrecalculatedSphmat,freePrecalculatedSphmat,&
+     &  Sph_to_Cart_matrix,SPHERICAL_TRANSFORMATION,&
+     & SPHERICAL_TRANSFORMATION3,BUILD_CART_TO_SPH_MAT
+
 CONTAINS
 !> \brief calculate spherical transformation matrix
 !> \author T. Kjaergaard

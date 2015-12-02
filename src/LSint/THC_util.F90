@@ -9,8 +9,11 @@ use LSparameters
 use memory_handling
 use precision
 use TYPEDEF
+use TYPEDEFTYPE
 use pseudoinverseMod
 use BUILDAOBATCH
+use basis_typetype
+use LSmatrix_type
 private
 public :: Get_THC_AO_grid_ngrid, Get_THC_AO_grid_X, get_thc_grid_overlap, &
      & get_thc_grid_overlap_inv, get_thc_grid_overlap2

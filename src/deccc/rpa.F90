@@ -1714,6 +1714,7 @@ end module rpa_module
 !end subroutine rpa_res_slave
 
 subroutine rpa_fock_slave()
+  use precision
   use dec_typedef_module
   use typedeftype,only:lsitem
   use tensor_interface_module

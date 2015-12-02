@@ -7,6 +7,13 @@ use precision
 use dft_memory_handling, only: mem_dft_alloc, mem_dft_dealloc
 use lsmpi_type, only: LS_MPI_BUFFER
 use infpar_module
+
+private
+
+public :: DFT_set_default_config,dft_setIntegralSchemeFromInput,&
+     & WRITE_FORMATTET_DFT_PARAM,free_DFTdata,mpicopy_DFTparam,&
+     & initDFTdatatype,copyDFTdata,DFTdataReduction,mpicopy_DFTdata
+
 CONTAINS
 subroutine DFT_set_default_config(DFT)
 implicit none
