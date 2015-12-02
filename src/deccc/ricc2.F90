@@ -81,7 +81,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
    ! MPI stuff
    logical :: master
-   integer(kind=ls_mpik) :: myrank, nnodes
+   integer :: myrank, nnodes
 
    ! Other stuff
    type(matrix) :: identity
@@ -107,7 +107,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
    ! Set MPI related info
    ! --------------------
-   myrank        = int(0,kind=ls_mpik)
+   myrank        = 0
    nnodes        = 1
    master        = .true.
 #ifdef VAR_MPI
@@ -302,7 +302,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
 
    ! MPI stuff
    logical :: master
-   integer(kind=ls_mpik) :: myrank, nnodes
+   integer :: myrank, nnodes
 
    ! Other stuff
    type(matrix) :: identity
@@ -337,7 +337,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
 
    ! Set MPI related info
    ! --------------------
-   myrank        = int(0,kind=ls_mpik)
+   myrank        = 0
    nnodes        = 1
    master        = .true.
 #ifdef VAR_MPI
@@ -629,7 +629,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,Boo,Bvo,Bov,Bba,Co,Cv,xv,yo,first,
    !> Local variables
    real(realk), pointer :: xp(:,:), Bpo(:), VPQ(:)
    type(matrix) :: identity
-   integer(kind=ls_mpik) :: myrank, nnodes
+   integer :: myrank, nnodes
    integer :: nbatchx
    integer :: i,ii,jj
    integer :: funit
@@ -642,7 +642,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,Boo,Bvo,Bov,Bba,Co,Cv,xv,yo,first,
 
    ! Set MPI related info
    ! --------------------
-   myrank = int(0,kind=ls_mpik)
+   myrank = 0
    nnodes = 1
    master = .true.
 #ifdef VAR_MPI
@@ -785,7 +785,7 @@ subroutine get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,m
 
    ! Set MPI related info
    ! --------------------
-   myrank = int(0,kind=ls_mpik)
+   myrank = 0
    nnodes = 1
    master = .true.
 #ifdef VAR_MPI
