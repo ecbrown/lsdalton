@@ -23,6 +23,7 @@ module cc_response_tools_module
   use ccintegrals
   use dec_fragment_utils
   use dec_tools_module
+  use crop_tools_module
   use ricc2_module
 
   public get_ccsd_multipliers_simple, ccsd_eigenvalue_solver, &
@@ -2764,10 +2765,10 @@ contains
       integer(kind=long) :: maxnumeival,O,V
       type(tensor),pointer :: b1(:), b2(:),Ab1(:),Ab2(:)
       type(tensor) :: q1,zeta1,q2,zeta2,bopt1,bopt2
-      type(tensor) :: xo,xv,yo,yv,t1fock,Co,Cv
+      type(tensor) :: xo,xv,yo,yv,t1fock,Co,Cv,Uo,Uv
       real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc
       real(realk),pointer :: res(:),lambdaIMAG(:)
-      real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:), Uo(:,:), Uv(:,:)
+      real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:)
       logical,pointer :: conv(:),singleex(:)
       logical :: allconv, use_singles, use_doubles
 
@@ -2860,15 +2861,29 @@ contains
       call mem_alloc(fvv,nv,nv)
       call dec_simple_basis_transform1(nb,no,Co_l,fAO,foo)
       call dec_simple_basis_transform1(nb,nv,Cv_l,fAO,fvv)
-      call mem_alloc(Uo,no,no)
-      call mem_alloc(Uv,nv,nv)
       call mem_alloc(eocc,no)
       call mem_alloc(evir,nv)
       call tensor_minit(Co,[nb,no],2)
       call tensor_minit(Cv,[nb,nv],2)
-      call get_canonical_integral_transformation_matrices(no,nv,nb,foo,fvv,Co_l,Cv_l,Co%elm2,Cv%elm2,Uo,Uv,eocc,evir)
-      call mem_dealloc(Uo)
-      call mem_dealloc(Uv)
+      if (.not.DECinfo%use_canonical) then
+         call tensor_minit(Uo,[no,no],2)
+         call tensor_minit(Uv,[nv,nv],2)
+         call get_canonical_integral_transformation_matrices(no,nv,nb,foo,fvv,Co_l,Cv_l, &
+            & Co%elm2,Cv%elm2,Uo%elm2,Uv%elm2,eocc,evir)
+
+         ! Transform amplitudes to canonical basis
+         call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=t1%elm1)
+         if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]], [[1,1,1,1]], 4, 1)
+      else
+         call tensor_convert( Co_l, Co )
+         call tensor_convert( Cv_l, Cv )
+         do i=1,no
+            eocc(i) = foo(i,i)
+         end do
+         do i=1,nv
+            evir(i) = fvv(i,i)
+         end do
+      end if
       call mem_dealloc(foo)
       call mem_dealloc(fvv)
       mem = mem + O + V
@@ -3240,7 +3255,7 @@ contains
                ! probably included by the b vector of one of the other excitation energies.
                ! Reset M and deallocate b1 and b2 again.
                call tensor_free(b1(M))
-               call tensor_free(b2(M))
+               if (use_doubles) call tensor_free(b2(M))
                M = M-1
                if (pl>0) then
                   write(DECinfo%output,'(1X,a,2i7)') &
@@ -3340,6 +3355,16 @@ contains
 
       if(.not. allconv) then
          call lsquit('Jacobian eigenvalue solver did not converge!',-1)
+      end if
+
+
+      ! Transform amplitudes back to local basis
+      ! ----------------------------------------
+      if (.not.DECinfo%use_canonical) then
+         call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=t1%elm1)
+         if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]], [[2,2,2,2]], 4, 1)
+         call tensor_free(Uo)
+         call tensor_free(Uv)
       end if
 
 
