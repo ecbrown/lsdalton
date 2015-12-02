@@ -12,6 +12,7 @@ use memory_handling
 use molecule_type
 use molecule_typetype
 use LSparameters
+use basis_typetype
 CONTAINS
 
 

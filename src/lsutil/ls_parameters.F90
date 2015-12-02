@@ -144,12 +144,14 @@ MODULE lsparameters
   integer,parameter :: SymmetricPostprocess=2
   integer,parameter :: AntiSymmetricPostprocess=3
 
-
   real(realk) :: GPUMAXMEM
-save
-INTEGER :: AORdefault
-INTEGER :: AODFdefault
-logical :: developer=.false.
+  
+  INTEGER :: AORdefault
+  INTEGER :: AODFdefault
+  logical :: developer=.false.
+
+  public 
+
 CONTAINS
 SUBROUTINE init_AO_parameters()
   implicit none

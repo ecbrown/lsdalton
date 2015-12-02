@@ -13,9 +13,13 @@ use LSparameters
 !grid_memory_handling  module so as to determine the memory used in this module.
 use precision
 use TYPEDEF
+use TYPEDEFTYPE
 use dft_type
 use dft_typetype
 use IIDFTKSMWORK
+use basis_typetype
+use LSmatrix_type
+use lsmatrix_operations_dense
 use LS_UTIL,only: DGEMM_TS
 private
 public :: II_DFTINT, TEST_NELECTRONS, II_DFTsetFunc, II_DFTaddFunc

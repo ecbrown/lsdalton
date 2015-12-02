@@ -13,7 +13,7 @@ MODULE MBIEintegraldriver
   use lstiming
   use thermite_OD
   use Thermite_integrals
-  SAVE
+  use integraloutput_typetype
 CONTAINS
 !> \brief Main driver for the calculation of absolute spherical multipoles used in MBIE
 !> \author T. Kjaergaard

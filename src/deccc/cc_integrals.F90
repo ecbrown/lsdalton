@@ -3451,10 +3451,10 @@ contains
        call lsmpi_local_reduction( time_cont4_tot, infpar%master )
 
        call lsmpi_local_reduction(phase_cntrs,nphases,infpar%master)
-#endif
        unlock_time   = time_lsmpi_win_unlock - unlock_time
        waiting_time  = time_lsmpi_wait       - waiting_time
        flushing_time = time_lsmpi_win_flush  - flushing_time
+#endif
 
        unlock_time_min    = unlock_time
        waiting_time_min   = waiting_time      

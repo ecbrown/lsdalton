@@ -87,6 +87,11 @@ MODULE LSTENSOR_TYPETYPE
     TYPE(LSTENSOR),pointer :: p
   END TYPE LSTENSORP
 
+  private
+
+  public :: SLSAOTENSOR,LSAOTENSOR,GLOBALLSAOTENSOR,LSTENSOR,LSTENSORP,&
+       & nullifyTENSORLSAO
+
 contains
 
 !!Added to avoid "has no symbols" linking warning

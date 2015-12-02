@@ -15,7 +15,10 @@ module pno_ccsd_module
   use lstiming
   use BUILDAOBATCH
   use reorder_frontend_module
-
+  use memory_handling
+#ifdef VAR_MPI
+  use infpar_module
+#endif
   use dec_tools_module
   use cc_tools_module
   use dec_fragment_utils

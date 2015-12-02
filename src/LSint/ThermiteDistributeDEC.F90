@@ -17,6 +17,7 @@ MODULE thermite_distributeDEC
   use LSTENSOR_OPERATIONSMOD
   use OverlapType
   use ThermiteIntTransform_module
+  use integraloutput_typetype
   CONTAINS
 !DEC wants the integrals in (nbast,nbast,dim3,dim4) but it is faster 
 !to calculate them as (dim3,dim4,nbast,nbast) 

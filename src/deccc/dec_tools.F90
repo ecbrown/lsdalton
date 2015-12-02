@@ -2,11 +2,15 @@
 !conains higher routines
 module dec_tools_module
   use precision
+  use typedeftype
   use dec_typedef_module
   use fundamental
   use memory_handling
   use files
   use BUILDAOBATCH  
+#ifdef VAR_MPI
+  use infpar_module
+#endif
 
   private
   

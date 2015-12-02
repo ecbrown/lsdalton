@@ -156,6 +156,13 @@ REAL(REALK)         :: CS00ZND2   !Zhan-Nichols-Dixon shift parameter
 REAL(REALK)         :: HFexchangeFac
 END TYPE DFTDATATYPE
 
+private
+
+public :: MXBLLEN,BoxMemRequirement,Grid_Default,Grid_ADMML2,Grid_ABSVAL,&
+     & dft_GRIDITERATIONS,dft_maxNactBAST,dftfunc_Default,&
+     & dftfunc_ADMML2,maxTSfunc,GridItem,OrbitalFree,DFTparam,DFTDATATYPE,&
+     & init_gridObject,init_dftfunc
+
 CONTAINS
 subroutine init_gridObject(dft,gridObject)
 TYPE(GridItem) :: gridObject(:)
@@ -184,7 +191,6 @@ do iGrid=1,size(gridObject)
 enddo
 end subroutine init_gridObject
 
-
 subroutine init_dftfunc(dft)
 !TYPE(integralconfig) :: integral
 TYPE(DFTparam) :: dft
@@ -192,47 +198,10 @@ TYPE(DFTparam) :: dft
 integer :: iDFT,ialpha
 character(80)         :: word
 
-
 do iDFT=1,size(DFT%dftfuncObject)
    DFT%DFTfuncObject(iDFT) = DFT%dftfunc
 enddo
 
 end subroutine init_dftfunc
-
-!!$subroutine set_admmfun(dft,func)
-!!$TYPE(dftparam) :: dft
-!!$character(80)  :: func
-!!$
-!!$DFT%DFTfuncObject(dftfunc_ADMML2) = func
-!!$
-!!$end subroutine set_admmfun
-
-
-!!$SUBROUTINE store_dft_grid(grid,filename,dft)
-!!$TYPE(dft_grid) :: grid
-!!$TYPE(dftparam) :: dft
-!!$character(21)  :: filename
-!!$grid%filename       = filename
-!!$grid%GRIDITERATIONS = GRIDITERATIONS
-!!$grid%dftfunc        = dft%dftfunc
-!!$grid%nbuflen        = dft%nbuflen
-!!$grid%maxNactBAST    = dft%maxNactBAST
-!!$END SUBROUTINE store_dft_grid
-!!$
-!!$SUBROUTINE get_dft_grid(grid,filename,dft)
-!!$TYPE(dft_grid) :: grid
-!!$TYPE(dftparam) :: dft
-!!$character(21)  :: filename
-!!$
-!!$IF (filename.EQ.grid%filename) THEN
-!!$  GRIDITERATIONS  = grid%GRIDITERATIONS
-!!$  dft%dftfunc     = grid%dftfunc       
-!!$  dft%nbuflen     = grid%nbuflen       
-!!$  dft%maxNactBAST = grid%maxNactBAST   
-!!$ELSE
-!!$  call lsquit('Filename error in get_dft_grid',-1)
-!!$ENDIF
-!!$END SUBROUTINE get_dft_grid
-
 
 END MODULE dft_typetype

@@ -13,8 +13,9 @@ MODULE IntegralInterfaceIchorMod
   use molecule_type, only: build_pointmolecule, DETERMINE_MAXCOOR, &
        & free_moleculeinfo, build_atomicmolecule, print_mol
   use integral_type, only: INTEGRALINPUT
-  use TYPEDEF, only: getNbasis, retrieve_output, gcao2ao_transform_matrixd2, &
-       & retrieve_screen_output, ao2gcao_transform_matrixf, &
+  use TYPEDEF, only: getNbasis, retrieve_output, &
+       & retrieve_screen_output
+  use GCtransMod, only: gcao2ao_transform_matrixd2, ao2gcao_transform_matrixf, &
        & gcao2ao_transform_fulld, ao2gcao_transform_fullf, &
        & ao2gcao_half_transform_matrix
   use molecule_module, only: DETERMINE_NBAST2

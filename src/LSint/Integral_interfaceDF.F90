@@ -21,6 +21,8 @@ MODULE IntegralInterfaceModuleDF
   use screen_mod
   use BUILDAOBATCH
   use iso_c_binding
+  use f12_module
+  use integraloutput_type
 !  use,intrinsic :: iso_c_binding,only:c_f_pointer, c_loc,C_PTR
   use ThermiteIntTransform_module
   public :: II_get_df_coulomb_mat,II_get_df_J_gradient, &

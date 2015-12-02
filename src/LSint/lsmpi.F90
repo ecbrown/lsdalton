@@ -7,6 +7,8 @@ module lsmpi_mod
   use typedefType
   use typedef
   use molecule_module
+  use AO_typetype
+  use lstensor_OPERATIONSMOD
 #ifdef VAR_MPI
   use infpar_module
 #endif

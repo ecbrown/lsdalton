@@ -38,6 +38,13 @@ INTERFACE mem_LeakTool_dealloc
      & logic_deallocate_1dim, logic_deallocate_2dim
 END INTERFACE
 !
+private
+
+public :: nAllocTags,LT_RIMP2_AlphaBeta_inv,LT_RIMP2_TMPAlphaBeta_inv,LT_TMP,&
+     & LT_Calpha,LT_AlphaCD5,LT_AlphaCD6,LT_Eps,LT_AlphaCD2,LT_Calpha2,&
+     & LT_AlphaCD,mem_LeakTool_alloc,mem_LeakTool_dealloc,set_LeakTool_memvar,&
+     & retrieve_LeakTool_memvar,LeakTools_stat_mem
+
 CONTAINS
 subroutine set_LeakTool_memvar(MaxMemAllocated,MemAllocated,MaxMem)
 implicit none

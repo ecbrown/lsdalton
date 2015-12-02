@@ -24,6 +24,7 @@ use memory_handling!, only: mem_alloc,mem_dealloc
 use integralinterfaceMod
 use II_XC_interfaceModule
 use files
+use io
 use diagonalization
 type trilevel_atominfo
      integer :: LUPRI
@@ -1648,6 +1649,8 @@ use IntegralInterfaceMOD
 use diagonalization
 use scfloop_module
 use molecule_module
+use io
+use basis_type
 use optimlocMOD, only: optimloc
 implicit none
 TYPE(lsitem),target :: ls

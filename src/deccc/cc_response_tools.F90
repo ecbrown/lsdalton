@@ -14,6 +14,12 @@ module cc_response_tools_module
   use reorder_frontend_module
   use iso_c_binding,only: c_ptr
   use LSTIMING
+  use matrix_module
+  use lsparameters
+  use memory_handling
+#ifdef VAR_MPI
+  use lsmpi_type
+#endif
 
   ! DEC DEPENDENCIES (within deccc directory)   
   ! *****************************************
@@ -1483,7 +1489,9 @@ contains
                      & batchsizeAlpha(alphaB),batchsizeGamma(gammaB),dimAlpha,nb,dimGamma,nb,&
                      & INTSPEC,fullRHS,DECinfo%IntegralThreshold)
              ENDIF
+#ifdef VAR_MPI
              call lsmpi_poke()
+#endif
 
 
              if( Ccmodel > MODEL_CC2 )then

@@ -36,6 +36,9 @@ end type infpar_struct
 type(infpar_struct) :: infpar
 !> specifies if mpi_init should be called in lsmpi_init
 logical, save :: call_mpi_init = .true.
+private
+public :: call_mpi_init,infpar,infpar_struct
+
 #endif
 contains
 

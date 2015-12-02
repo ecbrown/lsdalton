@@ -9,8 +9,10 @@ module ccsdpt_module
   use infpar_module
   use lsmpi_type
   use lsmpi_module
+  use lsmpi_param
 #endif
   use precision
+  use lsparameters
   use dec_typedef_module
   use memory_handling
   use lstiming!, only: lstimer

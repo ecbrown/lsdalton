@@ -7,6 +7,10 @@ MODULE ODbatches
  use memory_handling
  use ls_util
  use OD_type
+ use OD_TypeType
+ use AO_TypeType
+ use integral_type
+ use lstensor_typetype
  !> An OD-batch is a set of:
  !>  i)   product overlaps between two batches of basis-functions -
  !>       where each AO-batch belong to a given center, and

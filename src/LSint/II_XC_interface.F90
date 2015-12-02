@@ -1,7 +1,7 @@
 module II_XC_interfaceModule
   use precision
   use TYPEDEFTYPE, only: lssetting
-  use TYPEDEF, only: GCAO2AO_transform_fullD,AO2GCAO_transform_matrixF
+  use TYPEDEF
   use Matrix_module, only: matrix
   use Matrix_Operations, only: mat_to_full, mat_init, mat_daxpy, &
        & mat_set_from_full, mat_assign, &
