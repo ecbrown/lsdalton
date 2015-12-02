@@ -602,7 +602,8 @@ contains
 
         ! Loop until convergence:
         ! ***********************
-        do iter=2,5
+        ! FIXME: Introduce proper maxiter and threshold
+        do iter=2,DECinfo%ccmaxiter
            DECinfo%LCCX_norb=iter*ceiling(ndim*3.0E0_realk/nato)
            write(DECinfo%output,'(x,a,i4,a,i4)') "LCCX: ite",iter, &
               & " # orbs around each NTO",DECinfo%LCCX_norb
@@ -610,7 +611,7 @@ contains
 
            ! check convergence
            ! -----------------
-           if (abs(oldx-DECinfo%LCCX_exci)< 1.0E-3) then
+           if (abs(oldx-DECinfo%LCCX_exci)< DECinfo%FOT) then
               write(DECinfo%output,'(x,a,i4)') "LCCX: excitation energy converged in iter:",iter
               write(DECinfo%output,'(x,a,F10.5)') "LCCX: excitation energy =",DECinfo%LCCX_exci
               exit
