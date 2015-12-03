@@ -3203,7 +3203,7 @@ contains
 
           call time_start_phase(PHASE_WORK, twall = time_int1 )
           call tensor_ainit(Cint, [nb,nb,la,lg], 4, local=local, atype="TDAR", tdims=[bs,bs,as,gs])
-          do i = 1, Cint%nlti
+          do i = 1, Cint%get_nlti()
 
              call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%get_mode())
 

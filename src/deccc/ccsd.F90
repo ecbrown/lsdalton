@@ -3888,7 +3888,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            time_cont1_tot = time_cont1_tot + time_cont1
 
            call time_start_phase(PHASE_WORK, twall = time_int1 )
-           do i = 1, Cint%nlti
+           do i = 1, Cint%get_nlti()
 
               call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%get_mode())
 
@@ -4061,7 +4061,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call tensor_free( int1 )
 
            call time_start_phase(PHASE_WORK, twall = time_int2 )
-           do i = 1, Cint%nlti
+           do i = 1, Cint%get_nlti()
 
               call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%get_mode())
 

@@ -178,7 +178,7 @@ module cc_tools_module
       call mem_alloc(buf1,t2%tsize)
       call mem_alloc(buf2,t2%tsize)
 
-      do lt = 1, tpl%nlti
+      do lt = 1, tpl%get_nlti()
 
          gtnr = tpl%ti(lt)%gt
 
@@ -347,7 +347,7 @@ module cc_tools_module
 
 
 
-      do lt = 1, tmi%nlti
+      do lt = 1, tmi%get_nlti()
 
          gtnr = tmi%ti(lt)%gt
 

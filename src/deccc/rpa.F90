@@ -1545,7 +1545,7 @@ contains
 !
 !    E2=0.0E0_realk
 !    Ec=0.0E0_realk
-!    do lt=1,t2%nlti
+!    do lt=1,t2%get_nlti()
 !      call ass_D1to4(t2%ti(lt)%t,t,t2%ti(lt)%d)
 !      !get offset for global indices
 !      call get_midx(t2%ti(lt)%gt,o,t2%ntpm,t2%get_mode())
@@ -1605,7 +1605,7 @@ contains
 !
 !    E2=0.0E0_realk
 !    Ec=0.0E0_realk
-!    do lt=1,t2%nlti
+!    do lt=1,t2%get_nlti()
 !      call ass_D1to4(t2%ti(lt)%t,t,t2%ti(lt)%d)
 !      !get offset for global indices
 !      call get_midx(t2%ti(lt)%gt,o,t2%ntpm,t2%get_mode())
