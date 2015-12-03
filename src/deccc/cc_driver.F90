@@ -2391,7 +2391,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          & supplied, but vovo is not initialized",-1)
       endif
 
-      if(VOVO%itype == TT_TILED_DIST .and.(VOVO%tdim(1)/=vs .or.  VOVO%tdim(2)/=os))then
+      if(VOVO%itype == TT_TILED_DIST .and.(VOVO%get_tdim_idx(1)/=vs .or.  VOVO%get_tdim_idx(2)/=os))then
          call lsquit("ERROR(ccsolver_par): distribution of VOVO not fit for solver",-1)
       endif
 
