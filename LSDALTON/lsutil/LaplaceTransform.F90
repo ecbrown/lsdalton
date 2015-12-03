@@ -1,4 +1,4 @@
-!> @file 
+!> @file
 !> contains the main routines to calculate laplace quadrature point
 !> \author Jon Austad
 !> \date 2015
@@ -7,51 +7,35 @@ MODULE LaplaceTransformMOD
   public :: get_laplace_quadrature_points
 
   private
-  
-  contains
+
+contains
   !> \brief main routine to calculate laplace quadrature point
   !> \author Jon Austad
   !> \date 2015-10-06
   !> \param eps The list of orbital energies
   !> \param nlines number of orbital energies
   !> \param omega The desired number of laplace quadrature point
-  !> \param nel number of electrons 
-  !> \param t The laplace quadrature point exponents 
+  !> \param nel number of electrons
+  !> \param t The laplace quadrature point exponents
   !> \param w The laplace quadrature weights
-  subroutine get_laplace_quadrature_points(eps, nlines, omega,nocc,nvirt,w,t)
+  subroutine get_laplace_quadrature_points(eps, nlines, omega, nocc, nvirt, w_out, t_out)
     implicit none
     integer, intent(in) :: nlines
     integer, intent(in) :: omega
+    ! integer, parameter :: omega = omega_in !Hack, remove!
     integer, intent(in) :: nocc
     integer, intent(in) :: nvirt
     real(realk), intent(in) :: eps(nlines)
-    real(realk), intent(inout) :: t(omega), w(omega)
-    !local variables 
-    integer :: ix, N_tot, N_virt, N_occ, j, iterations
-    real(realk) :: xmin, xmax, lsq_q1, lsq_q2, prev_err, tolerance
-    real(realk) :: t_new(omega), t_try(omega), w_new(omega)
-    logical :: converged_p, old_p, new_p, thomas_p, erik_p, converge_p
-    real(realk) :: thomas_w(10)
-    real(realk) :: thomas_t(10)
+    real(realk), intent(inout) :: t_out(omega), w_out(omega)
 
-    tolerance = 1.0e-008
+    !local variables
+    integer :: ix, jx, ax, bx, s, N_tot, N_virt, N_occ, alpha, iterations
+    integer :: xsize
+    real(realk) :: x(nocc**2*nvirt**2)
+    real(realk) :: xmin, xmax, lsq_q1, lsq_q2, eps_aij
+    real(realk) :: t(omega), w(omega)
 
-    do j=1,omega
-       t(j) = 0.0E0_realk
-       w(j) = 0.0E0_realk
-       w_new(j) = 0.0E0_realk
-       t_new(j) = 0.0E0_realk
-       t_try(j) = 0.0E0_realk
-    enddo
-
-    thomas_w = (/0.009348E0_realk, 0.035196E0_realk, 0.107559E0_realk, &
-         & 0.293035E0_realk, 0.729094E0_realk, 1.690608E0_realk, &
-         & 3.709278E0_realk, 7.810243E0_realk, 16.172017E0_realk, &
-         & 35.929402E0_realk/)
-    thomas_t = (/-0.003431E0_realk, -0.023534E0_realk, -0.088984E0_realk, &
-         & -0.275603E0_realk, -0.757121E0_realk, -1.906218E0_realk, &
-         & -4.485611E0_realk, -10.008000E0_realk, -21.491075E0_realk, &
-         & -45.877205E0_realk/)
+    xsize = nocc**2*nvirt**2
 
     N_tot = nlines
     N_occ = nocc
@@ -60,49 +44,35 @@ MODULE LaplaceTransformMOD
     xmin = 2*(eps(N_occ+1) - eps(N_occ))
     xmax = 2*(eps(N_tot) - eps(1))
 
-    thomas_p = .false.
-    if (thomas_p) then
-       thomas_t(:) = -thomas_t
-       call q_error(lsq_q1, lsq_q2, thomas_w, thomas_t, omega, eps, N_tot, N_occ, N_virt)
-       ! write (*,*) 'thomas'
-       ! write (*,*) 'w', thomas_w
-       ! write (*,*) 't', thomas_t
-       ! write (*,*) 'lsq_err', lsq_q1, lsq_q2
-       ! write (*,*) ''
-    end if
 
-    old_p = .true.
-    if (old_p) then
-       call exponents(t, omega, xmin, xmax)
-       call weigths(w, t, omega, eps, N_tot, N_occ, N_virt)
-       call q_error(lsq_q1, lsq_q2, w, t, omega, eps, N_tot, N_occ, N_virt)
-       ! write (*,*) 'original'
-       ! write (*,*) 'w', w
-       ! write (*,*) 't', t
-       ! write (*,*) 'lsq_err', lsq_q1, lsq_q2
-       ! write (*,*) ''
-    end if
-    
-    erik_p = .false.
-    if (erik_p) then
-       call erik(w_new, t_new, omega, xmin, xmax, eps, N_tot, N_occ, N_virt)
-       call q_error(lsq_q1, lsq_q2, w_new, t_new, omega, eps, N_tot, N_occ, N_virt)
-       ! write (*,*) 'erik'
-       ! write (*,*) 'w', w_new
-       ! write (*,*) 't', t_new
-       ! write (*,*) 'lsq_err', lsq_q1, lsq_q2
-    end if
-    converge_p = .false.
-    if (converge_p) then
-       call iterate_wt(w_new, w, t_new, t, omega, xmin, xmax, eps, N_tot, N_occ, N_virt, iterations)
-       ! write (*,*) 'iterated results, converged in', iterations, 'iterations'
-       ! write (*,*) 'w', w
-       ! write (*,*) 't', t
-       ! write (*,*) 'lsq_err', lsq_q1, lsq_q2
-    end if
+    s = 1
+    do ix = 1, N_occ
+       do ax = N_occ + 1, N_tot
+          do jx = 1, N_occ
+             eps_aij = (eps(ax) - eps(ix) - eps(jx))
+             do bx = N_occ + 1, N_tot
+                x(s) = eps_aij + eps(bx)
+                s = s+1
+             end do
+          end do
+       end do
+    end do
 
-    ! Flip sign due to Thomas' convention
-    t(:) = -t(:)
+    ! write (*,*) ''
+    ! write (*,*) '=================================================='
+    ! write (*,*) 'debug: LaplaceTransform.F90'
+    ! write (*,*) 'xmin/xmax', xmin, xmax
+    ! write (*,*) 'omega', omega
+    ! write (*,*) 'N', N_tot, N_virt, N_occ, nlines, nocc, nvirt, xsize
+    call alternate_wt(w, t, omega, eps, N_tot, N_occ, N_virt, iterations, x, xsize)
+    call q_error(lsq_q1, lsq_q2, w, t, omega, x, xsize)
+    w_out(:) = w(:)
+    t_out(:) = -t(:)              ! Flip sign due to Thomas' convention
+    ! write (*,*) 'q_final', lsq_q1, lsq_q2
+    ! write (*,*) 'w_final', w
+    ! write (*,*) 't_final', t
+    ! write (*,*) '=================================================='
+    ! write (*,*) ''
 
   end subroutine get_laplace_quadrature_points
 
@@ -131,205 +101,58 @@ MODULE LaplaceTransformMOD
     lt0 = -log(xmin)
     ltn = -log(xmax)
     ltincr = (lt0 - ltn)/(omega - 1.0E0_realk - (omega/3))
-    t = exp(ltn + (step(1:omega))*ltincr)
-
+    t = exp(ltn + (step(:))*ltincr)
   end subroutine exponents
-
-
-  ! ============================================================================ !
-  ! weigths
-  ! ============================================================================ !
-  subroutine weigths(w, t, omega, eps, N_tot, N_occ, N_virt)
-    implicit none
-
-    integer, intent(in) :: omega
-    integer, intent(in) :: N_tot
-    integer, intent(in) :: N_occ
-    integer, intent(in) :: N_virt
-    real(realk), intent(in) :: t(omega)
-    real(realk), intent(in) :: eps(N_tot)
-    real(realk), intent(inout) :: w(omega)
-
-    integer :: alpha, beta, ix, jx, ax, bx,j,k
-    real(realk) :: x0, x1, eps_aibj, eps_aij
-    real(realk) :: work(5*omega)
-    real(realk) :: C(omega), eigvals(omega), tmp(omega)
-    real(realk) :: A(omega, omega), U(omega, omega)
-    real(realk), parameter :: epsilon = 1.0e-12_realk
-    integer :: info0, info1, lda, n
-    character :: lpck0, lpck1
-
-    do j=1,omega
-       w(j) = 0.0E0_realk
-       c(j) = 0.0E0_realk
-       eigvals(j) = 0.0E0_realk
-    enddo
-    do j=1,omega
-       do k=1,omega
-          A(k,j) = 0.0E0_realk
-          U(k,j) = 0.0E0_realk
-       enddo
-    enddo
-    ! 1) Get A and C
-    do alpha = 1, omega
-       do beta = 1, omega
-          x0 = 0.0E0_realk
-          x1 = 0.0E0_realk
-          do ix = 1, N_occ
-             do ax = N_occ+1, N_tot
-                do jx = 1, N_occ
-                   eps_aij = (eps(ax) - eps(ix) - eps(jx))
-                   do bx = N_occ + 1, N_tot
-                      eps_aibj = eps_aij + eps(bx)
-                      x0 = x0 + exp(-eps_aibj*(t(alpha) + t(beta)))
-                      x1 = x1 + exp(-eps_aibj*(t(beta)))/eps_aibj
-                   end do
-                end do
-             end do
-          end do
-          A(alpha, beta) = x0
-          if (alpha == 1) then
-             C(beta) = x1
-          end if
-       end do
-    end do
-
-    ! 2) Find eigenvalues of A
-    ! A = U eigvals U^+
-    ! W = (U eigvals^-1 U^+) C
-    ! U^+C = UC --> w = U alpha^-1 U C
-    lpck0 = 'v'                   ! dsyev; jobz = v: compute eigvals and -vecs
-    lpck1 = 'u'                   ! dsyev; uplo = u: store upper triangle of A
-    n = omega                     ! dim(A) = (lda, n)
-    lda = omega
-    info0 = 0
-    info1 = 5*n
-    do j=1,omega
-       do k=1,omega
-          U(k,j) = A(k,j)
-       enddo
-    enddo
-    call dsyev(lpck0, lpck1, n, U, lda, eigvals, work, info1, info0)
-
-    ! 3) U*C
-    tmp = matmul(C, U)
-
-    ! 4) eigvals^-1 * tmp
-    do alpha = 1, omega
-       x0 = eigvals(alpha)
-       ! Filter to reduce numerical instability
-       if (abs(x0) > epsilon) then
-          x0 = 1.0E0_realk/x0
-       else
-          x0 = 0.0E0_realk
-       end if
-       tmp(alpha) = tmp(alpha)*x0
-    end do
-
-    ! 5) w = U*tmp
-    w = matmul(U, tmp)
-  end subroutine weigths
-
 
   ! ========================================================================== !
   ! Get w for a given set of t
   ! ========================================================================== !
-  subroutine get_w_given_t(w_new, w, t, omega, eps, N_tot, N_occ, N_virt)
+  subroutine get_w_given_t(w, t, omega, eps, N_tot, N_occ, N_virt, x, xsize)
     implicit none
 
     integer, intent(in) :: omega
     integer, intent(in) :: N_tot
     integer, intent(in) :: N_occ
     integer, intent(in) :: N_virt
+    integer, intent(in) :: xsize
     real(realk), intent(in) :: t(omega)
-    real(realk), intent(in) :: w(omega)
     real(realk), intent(in) :: eps(N_tot)
-    real(realk), intent(inout) :: w_new(omega)
+    real(realk), intent(in) :: x(xsize)
+    real(realk), intent(inout) :: w(omega)
 
-    integer :: ix, jx, ax, bx, k, l, m, n, alpha, info, info0, info1,j
-    real(realk) :: g_l, h_lm, eps_aij, eps_aibj, eps_aibj_inv, g, x0
+    integer :: l, m, info0, info1, s
+    real(realk) :: g, x0, gl
     real(realk) :: work(5*omega)
-    real(realk) :: gradient_array(omega), eigvals(omega), tmp(omega)
-    real(realk) :: hessian_matrix(omega, omega), b(1, omega), U(omega, omega)
+    real(realk) :: gradient(omega), eigvals(omega), tmp(omega)
+    real(realk) :: hessian(omega, omega), U(omega, omega)
     real(realk), parameter :: epsilon = 1.0e-12_realk
 
-    do j=1,omega
-       gradient_array(j) = 0
-       eigvals(j) = 0
-       tmp(j) = 0
-    enddo
-    do j=1,omega
-       do k=1,omega
-          hessian_matrix(k,j) = 0
-          U(k,j) = 0
-       enddo
-    enddo
-
-    ! gradient
+    gl = 0.0E0_realk
     do l = 1, omega
-       g_l = 0.0E0_realk
-       do ix = 1, N_occ
-          do ax = N_occ + 1, N_tot
-             do jx = 1, N_occ
-                eps_aij = (eps(ax) - eps(ix) - eps(jx))
-                do bx = N_occ + 1, N_tot
-                   eps_aibj = eps_aij + eps(bx)
-                   g = 1.0
-                   ! Add some filtering of -t(:)*eps_aibj
-                   ! g_l = g_l + g*exp(-t(l)*eps_aibj)*(sum(w(:)*exp(-t(:)*eps_aibj)) - 1/eps_aibj)
-                   g_l = g_l - g*exp(-t(l)*eps_aibj)/eps_aibj
-                end do
-             end do
-          end do
-       end do
-       gradient_array(l) = 2.0E0_realk*g_l
-    end do
-
-    ! Hessian
-    do l = 1, omega
+       gradient(l) = 2.0E0_realk*sum(exp(-t(l)*x)/x)
+       eigvals(l) = 0
        do m = l, omega
-          h_lm = 0.0E0_realk
-          do ix = 1, N_occ
-             do ax = N_occ + 1, N_tot
-                do jx = 1, N_occ
-                   eps_aij = (eps(ax) - eps(ix) - eps(jx))
-                   do bx = N_occ + 1, N_tot
-                      eps_aibj = eps_aij + eps(bx)
-                      g = 1.0E0_realk
-                      h_lm = h_lm + exp(-eps_aibj*(t(l) + t(m)))
-                   end do
-                end do
-             end do
-          end do
-          hessian_matrix(l, m) = 2.0E0_realk*h_lm
-          hessian_matrix(m, l) = 2.0E0_realk*h_lm
+          hessian(l, m) = 2.0E0_realk*sum(exp(-x*(t(l) + t(m))))
+          hessian(m, l) = hessian(l, m)
        end do
     end do
-
-    ! Hw + g = 0
-    ! H = U eigvals U^+
-    ! w = -Hg
-    ! U^+C = UC --> w = -U alpha^-1 U g
     info0 = 0
     info1 = 5*omega
-    do j=1,omega
-       do k=1,omega
-          U(k,j) = Hessian_matrix(k,j)
-       enddo
-    enddo
+    U(:, :) = Hessian(:, :)
 
     call dsyev('v', 'u', omega, U, omega, eigvals, work, info1, info0)
-    tmp = matmul(-gradient_array, U)
-    do alpha = 1, omega
-       x0 = eigvals(alpha)
+    tmp = matmul(-gradient, U)
+    do l = 1, omega
+       x0 = eigvals(l)
        if (abs(x0) > epsilon) then
-          x0 = 1.0E0_realk/x0
+          x0 = 1./x0
        else
-          x0 = 0.0E0_realk
+          x0 = 0
        end if
-       tmp(alpha) = tmp(alpha)*x0
+       tmp(l) = tmp(l)*x0
     end do
-    w_new = matmul(U, tmp)
+
+    w = -matmul(U, tmp)
 
   end subroutine get_w_given_t
 
@@ -337,7 +160,7 @@ MODULE LaplaceTransformMOD
   ! ========================================================================== !
   ! Get t for a given set of w
   ! ========================================================================== !
-  subroutine get_t_given_w(t_new, t, w, omega, eps, N_tot, N_occ, N_virt)
+  subroutine get_t_given_w(w, t_out, t_in, omega, eps, N_tot, N_occ, N_virt, x)
     implicit none
 
     integer, intent(in) :: omega
@@ -345,317 +168,171 @@ MODULE LaplaceTransformMOD
     integer, intent(in) :: N_occ
     integer, intent(in) :: N_virt
     real(realk), intent(in) :: w(omega)
-    real(realk), intent(in) :: t(omega)
+    real(realk), intent(in) :: t_in(omega)
     real(realk), intent(in) :: eps(N_tot)
-    real(realk), intent(inout) :: t_new(omega)
+    real(realk), intent(in) :: x(N_occ**2*N_virt**2)
+    real(realk), intent(inout) :: t_out(omega)
 
-    integer :: ix, jx, ax, bx, k, l, m, n, alpha, info, info0, info1,j
-    real(realk) :: g_l, h_lm, eps_aij, eps_aibj, eps_aibj_inv, g, x0, fudge_factor
+    integer :: k, l, m, info0, info1, itr
+    real(realk) :: h_lm, x0
     real(realk) :: work(5*omega)
-    real(realk) :: gradient_array(omega), eigvals(omega),tmp(omega), gamma(omega)
-    real(realk) :: hessian_matrix(omega, omega), U(omega, omega)
-    real(realk), parameter :: epsilon = 1.0e-12_realk
+    real(realk) :: diff_y_fx(N_occ**2*N_virt**2)
+    real(realk) :: gradient(omega), eigvals(omega), k1(omega), k2(omega)
+    real(realk) :: t(omega), t_old(omega), delta(omega)
+    real(realk) :: hessian(omega, omega), U(omega, omega), eig_inv(omega, omega)
+    real(realk), parameter :: tolerance = 1.0e-6_realk
+    integer, parameter :: maxitr = 128
+    logical :: converged_p
 
-    do j=1,omega
-       gradient_array(j) = 0.0E0_realk
-       eigvals(j) = 0.0E0_realk
-       tmp(j) = 0.0E0_realk
-       gamma(j) = 0.0E0_realk
-    enddo
-    do j=1,omega
-       do k=1,omega
-          hessian_matrix(k,j) = 0.0E0_realk
-          U(k,j) = 0.0E0_realk
-       enddo
-    enddo
-
-    ! gradient
-    do l = 1, omega
-       g_l = 0.0E0_realk
-       do ix = 1, N_occ
-          do ax = N_occ + 1, N_tot
-             do jx = 1, N_occ
-                eps_aij = (eps(ax) - eps(ix) - eps(jx))
-                do bx = N_occ + 1, N_tot
-                   eps_aibj = eps_aij + eps(bx)
-                   g = 1.0E0_realk
-                   tmp = exp(-t*eps_aibj)
-                   g_l = g_l + g*eps_aibj*w(l)*tmp(l)*(sum(tmp) - 1/eps_aibj)
-                end do
-             end do
+    t_old(:) = t_in(:)
+    t(:) = t_in(:)
+    converged_p = .false.
+    itr = 0
+    do while ((.not. converged_p) .and. (itr <= maxitr))
+       diff_y_fx(:) = 1./x
+       do k = 1, omega
+          diff_y_fx(:) = diff_y_fx(:) - w(k)*exp(-t_old(k)*x)
+       end do
+       do l = 1, omega
+          gradient(l) = -2.0E0_realk*sum((x*w(l)*exp(-t_old(l)*x))*diff_y_fx)
+          do m = l, omega
+             if (l == m) then
+                h_lm = 2.0E0_realk*sum(x**2*(w(l)**2*exp(-2*(t(l))*x) + w(l)*exp(-t(l)*x)*diff_y_fx))
+             else
+                h_lm = 2.0E0_realk*sum(x**2*(w(l)*w(m)*exp(-(t(l) + t(m))*x)))
+             end if
+             hessian(l, m) = h_lm
+             hessian(m, l) = h_lm
           end do
        end do
-       gradient_array(l) = 2.0E0_realk*g_l
-    end do
-    
-    ! Hessian
-    do l = 1, omega
-       do m = l, omega
-          h_lm = 0.0E0_realk
-          do ix = 1, N_occ
-             do ax = N_occ + 1, N_tot
-                do jx = 1, N_occ
-                   eps_aij = (eps(ax) - eps(ix) - eps(jx))
-                   do bx = N_occ + 1, N_tot
-                      eps_aibj = eps_aij + eps(bx)
-                      g = 1.0E0_realk
-                      tmp = exp(-t*eps_aibj)
-                      x0 = g*(eps_aibj**2)*w(l)*w(m)
-                      h_lm = h_lm + x0*tmp(l)*tmp(m)
-                      if (l == m) then
-                         h_lm = h_lm + x0*(sum(tmp) - 1/eps_aibj)
-                      end if
-                   end do
-                end do
-             end do
-          end do
-          hessian_matrix(l, m) = 2.0E0_realk*h_lm
-          hessian_matrix(m, l) = 2.0E0_realk*h_lm
-       end do
-    end do
-    info0 = 0
-    info1 = 5*omega
-    do j=1,omega
-       do k=1,omega
-          U(k,j) = Hessian_matrix(k,j)
-       enddo
-    enddo
+       info0 = 0
+       info1 = 5*omega
+       U(:, :) = Hessian(:, :)
 
-    call dsyev('v', 'u', omega, U, omega, eigvals, work, info1, info0)
-    tmp = matmul(-gradient_array, U)
-    do alpha = 1, omega
-       x0 = eigvals(alpha)
-       if (abs(x0) > epsilon) then
-          x0 = 1.0E0_realk/x0
-       else
-          x0 = 0.0E0_realk
+       call dsyev('v', 'u', omega, U, omega, eigvals, work, info1, info0)
+       k1 = matmul(gradient, U)
+       eig_inv(:, :) = 0.
+       do k = 1, omega
+          x0 = eigvals(k)
+          if (abs(x0) > tolerance) then
+             x0 = 1/x0
+          else
+             x0 = 0
+          end if
+          eig_inv(k, k) = x0
+       end do
+       k2(:) = 0.
+       k2 = matmul(k1, eig_inv)
+       delta(:) = 0.
+       delta = matmul(U, k2)
+       t(:) = t_old(:) + delta(:)
+       if (sum(delta(:)**2) < tolerance) then
+          converged_p = .true.
        end if
-       tmp(alpha) = tmp(alpha)*x0
+       t_old(:) = t(:)
+       itr = itr +1
     end do
-    gamma = matmul(U, tmp)
-
-    fudge_factor = 0.05E0_realk*minval(abs(t))
-    do j=1,omega
-       t_new(j) = t(j) + fudge_factor*gamma(j)
-    enddo
+    t_out(:) = t_old(:)
 
   end subroutine get_t_given_w
-
-  ! ========================================================================== !
-  ! Eriks algorithm
-  ! ========================================================================== !
-  subroutine erik(w, t, omega, xmin, xmax, eps, N_tot, N_occ, N_virt)
-    integer, intent(in) :: omega
-    integer, intent(in) :: N_tot
-    integer, intent(in) :: N_occ
-    integer, intent(in) :: N_virt
-    real(realk), intent(in) :: xmin, xmax
-    real(realk), intent(in) :: eps(N_tot)
-    real(realk), intent(inout) :: w(omega), t(omega)
-
-    integer :: ix, jx,i,j
-    real(realk) :: tmin, tmax, step
-    real(realk) :: beta(omega), y(omega), x(omega), sigma(omega), sigma_d(omega)
-    real(realk) :: f(omega,omega), f_d(omega,omega)
-
-    tmin = 1./xmax
-    tmax = 1./xmin
-    step = (tmin - tmax)/(omega - 1)
-
-    do j=1,omega
-       do i=1,omega
-          f(i,j) = 0.0E0_realk
-          f_d(i,j) = 0.0E0_realk
-       enddo
-    enddo
-
-    do ix = 1, omega
-       y(ix) = tmin - step*(ix-1)
-    end do
-    do i=1,omega
-       x(i) = 1.0E0_realk/y(i)
-    enddo
-    do i=1,omega
-       beta(i) = 0.0E0_realk
-    enddo
-    beta(1) = y(1)**3
-    do i=1,omega
-       w(i) = 0.0E0_realk
-    enddo
-    w(1) = y(1)*exp(-(y(1))**2)
-    do ix = 1, omega
-       do i=1,omega
-          sigma(i) = 0
-          sigma_d(i) = 0
-       enddo
-       do jx = 1, ix-1
-          do i=1,omega
-             sigma(i) = sigma(i) + w(jx)*exp(-beta(jx)*x(i))
-             sigma_d(i) = sigma(i) + beta(jx)*w(jx)*exp(-beta(jx)*x(i))
-          enddo
-       end do
-       do i=1,omega
-          f(ix, i) = y(i) - sigma(i)
-       enddo
-       do i=1,omega
-          f_d(ix, i) = sigma_d(i) - y(i)**2
-       enddo
-       beta(ix) = -f_d(ix, ix)/f(ix, ix)
-       w(ix) = exp(beta(ix)*x(ix))*(y(ix) - sigma(ix))
-    end do
-    do i=1,omega
-       t(i) = beta(i)
-    enddo
-  end subroutine erik
-
-  ! ========================================================================== !
-  ! convergence_test
-  ! ========================================================================== !
-  subroutine convergence_test(converged_p, w_new, w, t_new, t, omega, tolerance)
-    implicit none
-
-    integer, intent(in) :: omega
-    real(realk), intent(in) :: tolerance
-    real(realk), intent(in) :: w(omega)
-    real(realk), intent(in) :: t(omega)
-    real(realk), intent(in) :: w_new(omega)
-    real(realk), intent(in) :: t_new(omega)
-    logical, intent(inout) :: converged_p
-
-    real(realk) :: w_d(omega), t_d(omega)
-    real(realk) :: w_s, t_s
-
-    w_d = (w_new - w)**2
-    t_d = (t_new - t)**2
-    w_s = sum(w_d)
-    t_s = sum(t_d)
-
-    if ((w_s + t_s) < tolerance) then
-       converged_p = .true.
-    else
-       converged_p = .false.
-    end if
-  end subroutine convergence_test
 
 
   ! ========================================================================== !
   ! Iterative optimization of w and t
   ! ========================================================================== !
-  subroutine iterate_wt(w_out, w_in, t_out, t_in, omega, xmin, xmax, eps, N_tot, N_occ, N_virt, iterations)
+  subroutine alternate_wt(w_out, t_out, omega, eps, N_tot, N_occ, N_virt, iterations, x, xsize)
     implicit none
 
     integer, intent(in) :: omega
     integer, intent(in) :: N_tot
     integer, intent(in) :: N_occ
     integer, intent(in) :: N_virt
+    integer, intent(in) :: xsize
     integer, intent(inout) :: iterations
-    real(realk), intent(in) :: xmin, xmax
-    real(realk), intent(in) :: w_in(omega)
-    real(realk), intent(in) :: t_in(omega)
     real(realk), intent(in) :: eps(N_tot)
+    real(realk), intent(in) :: x(xsize)
     real(realk), intent(inout) :: w_out(omega)
     real(realk), intent(inout) :: t_out(omega)
 
-    real(realk) :: w_new(omega), t_new(omega), w_prev(omega), t_prev(omega)
-    real(realk), parameter :: tolerance = 1.0e-008
-    real(realk) :: lsq_q1, lsq_q2
+    integer :: itr, s, ix, jx, ax, bx
+    integer, parameter :: maxitr = 16
+    real(realk) :: w_err, t_err, xmin, xmax, q1_old, q2_old, q1, q2
+    real(realk), parameter :: tolerance = 1.0e-005
+    real(realk), parameter :: hard_tolerance = 1.0e-010
+    real(realk) :: w_new(omega), t_new(omega), w_old(omega), t_old(omega)
     logical :: converged_p
-    integer :: ix,i
-    integer, parameter :: maxitr = 128
 
-    do i = 1,omega
-       w_new(i) = 0.0E0_realk
-       t_new(i) = 0.0E0_realk
-       w_prev(i) = w_in(i)
-       t_prev(i) = t_in(i)
-    enddo
-
-    ix = 1
     converged_p = .false.
-    do while ((.not. converged_p) .and. (ix < maxitr))
-       call get_w_given_t(w_new, w_prev, t_prev, omega, eps, N_tot, N_occ, N_virt)
-       call get_t_given_w(t_new, t_prev, w_prev, omega, eps, N_tot, N_occ, N_virt)
-       call q_error(lsq_q1, lsq_q2, w_new, t_new, omega, eps, N_tot, N_occ, N_virt)
-       call convergence_test(converged_p, w_new, w_prev, t_new, t_prev, omega, tolerance)
-       do i = 1,omega
-          t_prev(i) = t_new(i)
-          W_prev(i) = w_new(i)
-       enddo
-       ix = ix + 1
+    xmin = 2.0E0_realk*(eps(N_occ+1) - eps(N_occ))
+    xmax = 2.0E0_realk*(eps(N_tot) - eps(1))
+
+    call exponents(t_old, omega, xmin, xmax)
+    ! write (*,*) 'alternate_wt t(0)', t_old
+    call get_w_given_t(w_old, t_old, omega, eps, N_tot, N_occ, N_virt, x, xsize)
+    ! write (*,*) 'alternate_wt w(0)', w_old
+    call q_error(q1_old, q2_old, w_old, t_old, omega, x, xsize)
+    ! write (*,*) 'q1, q2', q1_old, q2_old
+    w_out(:) = w_old(:)
+    t_out(:) = t_old(:)
+    if ((q1_old > hard_tolerance) .and.(q2_old > hard_tolerance)) then
+       itr = 1
+       do while ((itr < maxitr) .and. (.not. converged_p))
+          call get_t_given_w(w_old, t_new, t_old, omega, eps, N_tot, N_occ, N_virt, x)
+          call get_w_given_t(w_new, t_new, omega, eps, N_tot, N_occ, N_virt, x, xsize)
+          call q_error(q1, q2, w_new, t_new, omega, x, xsize)
+          ! write (*,*) 'alternate_wt itr', itr
+          ! write (*,*) 'alternate_wt w(i)', t_new
+          ! write (*,*) 'alternate_wt t(i)', w_new
+          ! write (*,*) 'q1, q2', q1, q2
+          w_err = sum((w_old(:) - w_new(:))**2)
+          t_err = sum((t_old(:) - t_new(:))**2)
+          if ((w_err < tolerance) .or. (t_err < tolerance)) then
+             converged_p = .true.
+             ! write (*,*) 'converged!', itr
+             ! write (*,*) 'alternate_wt w(n)', t_new
+             ! write (*,*) 'alternate_wt t(n)', w_new
+             ! write (*,*) 'q1, q2', q1, q2
+             iterations = itr
+          end if
+          w_old(:) = w_new(:)
+          t_old(:) = t_new(:)
+          itr = itr + 1
+       end do
+       iterations = itr
+       if ((q1 < q1_old) .or. (q2 < q2_old)) then
+          w_out(:) = w_old(:)
+          t_out(:) = t_old(:)
+       end if
+    end if
+
+  end subroutine alternate_wt
+
+
+  ! ============================================================================ !
+  ! q_error
+  ! ============================================================================ !
+  subroutine q_error(lsq_q1, lsq_q2, w, t, omega, x, xsize)
+    implicit none
+
+    real(realk), intent(inout) :: lsq_q1, lsq_q2
+    integer, intent(in) :: omega
+    integer, intent(in) :: xsize
+    real(realk), intent(in) :: t(omega)
+    real(realk), intent(in) :: w(omega)
+    real(realk), intent(in) :: x(xsize)
+    real(realk) :: q
+    integer :: s
+
+    lsq_q1 = 0.0E0_realk
+    lsq_q2 = 0.0E0_realk
+    do s = 1, xsize
+       q = (sum(w(:)*exp(-t(:)*x(s))) - 1./x(s))**2
+       lsq_q1 = lsq_q1 + q
+       lsq_q2 = lsq_q2 + q*x(s)**2
     end do
-    iterations = ix
-    do i = 1,omega
-       w_out(i) = w_new(i)
-       t_out(i) = t_new(i)
-    enddo
-  end subroutine iterate_wt
+    lsq_q1 = sqrt(lsq_q1/xsize)
+    lsq_q2 = sqrt(lsq_q2/xsize)
 
-
-! ============================================================================ !
-! Deciding on step for iterative t
-! ============================================================================ !
-subroutine step_decider(t_out, gamma, t_in, w_in, omega)
-  implicit none
-
-  integer, intent(in) :: omega
-  real(realk), intent(in) :: t_in(omega)
-  real(realk), intent(in) :: w_in(omega)
-  real(realk), intent(in) :: gamma(omega)
-  real(realk), intent(inout) :: t_out(omega)
-
-  integer :: ix, maxitr,i
-  real(realk) :: step
-  real(realk) :: t(omega)
-
-  maxitr = 128
-  do i=1,omega
-     t(i) = 0.0
-  enddo
-  step = 1.0
-  do ix = 1, maxitr
-     do i=1,omega
-        t(i) = t_in(i) + step*gamma(i)
-     enddo
-     ! error(t)
-     ! refine step, try again
-  end do
-
-end subroutine step_decider
-
-! ============================================================================ !
-! q_error
-! ============================================================================ !
-subroutine q_error(q1, q2, w, t, omega, eps, N_tot, N_occ, N_virt)
-  implicit none
-
-  real(realk), intent(inout) :: q1, q2
-  integer, intent(in) :: omega
-  integer, intent(in) :: N_tot
-  integer, intent(in) :: N_occ
-  integer, intent(in) :: N_virt
-  real(realk), intent(in) :: t(omega)
-  real(realk), intent(in) :: eps(N_tot)
-  real(realk), intent(in) :: w(omega)
-
-  integer :: k, ix, jx, ax, bx,i
-  real(realk) :: tmp, eps_aij, eps_aibj, eps_aibj_inv
-
-  q1 = 0.0E0_realk
-  q2 = 0.0E0_realk
-  do ix = 1, N_occ
-     do ax = N_occ + 1, N_tot
-        do jx = 1, N_occ
-           eps_aij = (eps(ax) - eps(ix) - eps(jx))
-           do bx = N_occ + 1, N_tot
-              eps_aibj = eps_aij + eps(bx)
-              eps_aibj_inv = 1.0E0_realk/eps_aibj
-              tmp = (sum(w(:)*exp(-t(:)*eps_aibj)) - eps_aibj_inv)**2.0E0_realk
-              q1 = q1 + tmp*eps_aibj**2.0E0_realk
-              q2 = q2 + tmp
-           end do
-        end do
-     end do
-  end do
-end subroutine q_error
+  end subroutine q_error
 
 end MODULE LAPLACETRANSFORMMOD
