@@ -2453,7 +2453,7 @@ contains
     !If the dim in the trafo matrix corresponds to the trafo dim then the
     !segmets are set to the same lengths. Same dimensions are required to
     !have the same segmenting, therefore it may be overwritten several times
-    do i = 1, integral%mode
+    do i = 1, integral%get_mode()
        if(integral%dims(i) == n1) n1s = integral%tdim(i)
        if(integral%dims(i) == n2) n2s = integral%tdim(i)
        if(integral%dims(i) == n3) n3s = integral%tdim(i)
@@ -3064,7 +3064,7 @@ contains
                          k = lg
 
 
-                         tilenr=get_cidx([t1,t2,t3,t4],integral%ntpm,integral%mode)
+                         tilenr=get_cidx([t1,t2,t3,t4],integral%ntpm,integral%get_mode())
 
                          bidx = mod(buf_sent,nbuffs)+1
 
@@ -3205,7 +3205,7 @@ contains
           call tensor_ainit(Cint, [nb,nb,la,lg], 4, local=local, atype="TDAR", tdims=[bs,bs,as,gs])
           do i = 1, Cint%nlti
 
-             call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%mode)
+             call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%get_mode())
 
              ndimA  = Cint%ti(i)%d(1)
              ndimB  = Cint%ti(i)%d(2)

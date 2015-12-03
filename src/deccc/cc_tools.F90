@@ -158,7 +158,7 @@ module cc_tools_module
       integer :: nelms,nvrs,nors
       integer :: gc,gd,gi,gj
       integer :: mingilej,maxgilej,mingcged,maxgcged
-      integer :: check, nfound, founds(t2%ntiles), mtile(t2%mode), ctile
+      integer :: check, nfound, founds(t2%ntiles), mtile(t2%get_mode()), ctile
       logical :: Already_in,contributed
 
 #ifdef VAR_MPI
@@ -182,7 +182,7 @@ module cc_tools_module
 
          gtnr = tpl%ti(lt)%gt
 
-         call get_midx(gtnr,otpl,tpl%ntpm,tpl%mode)
+         call get_midx(gtnr,otpl,tpl%ntpm,tpl%get_mode())
 
          !Facilitate access
 !        call c_f_pointer(c_loc(tpl%ti(lt)%t),tpm,shape=tpl%ti(lt)%d(1:2)) !`DIL
@@ -196,7 +196,7 @@ module cc_tools_module
 
          !build list of tiles to get for the current tpl tile
          !get offset for tile counting
-         do j=1,tpl%mode
+         do j=1,tpl%get_mode()
             otpl(j)=(otpl(j)-1)*tpl%tdim(j)
          enddo
 
@@ -218,7 +218,7 @@ module cc_tools_module
 
                mtile = [ (c-1)/t2%tdim(1)+1 , (d-1)/t2%tdim(2)+1, (j-1)/t2%tdim(3)+1, (i-1)/t2%tdim(4)+1 ]
 
-               ctile = get_cidx(mtile,t2%ntpm,t2%mode)
+               ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
 
                Already_in = .false.
 
@@ -246,12 +246,12 @@ module cc_tools_module
 
             ctile = founds(check)
 
-            call get_midx(ctile,mtile,t2%ntpm,t2%mode)
+            call get_midx(ctile,mtile,t2%ntpm,t2%get_mode())
 
             call get_tile_dim(tdim,t2,mtile)
 
             nelms = 1
-            do i=1,t2%mode
+            do i=1,t2%get_mode()
                nelms = nelms * tdim(i)
             enddo
 
@@ -351,7 +351,7 @@ module cc_tools_module
 
          gtnr = tmi%ti(lt)%gt
 
-         call get_midx(gtnr,otmi,tmi%ntpm,tmi%mode)
+         call get_midx(gtnr,otmi,tmi%ntpm,tmi%get_mode())
 
          !Facilitate access
 !        call c_f_pointer(c_loc(tmi%ti(lt)%t),tpm,shape=tmi%ti(lt)%d(1:2)) !`DIL
@@ -365,7 +365,7 @@ module cc_tools_module
 
          !build list of tiles to get for the current tmi tile
          !get offset for tile counting
-         do j=1,tmi%mode
+         do j=1,tmi%get_mode()
             otmi(j)=(otmi(j)-1)*tmi%tdim(j)
          enddo
 
@@ -387,7 +387,7 @@ module cc_tools_module
 
                mtile = [ (c-1)/t2%tdim(1)+1 , (d-1)/t2%tdim(2)+1, (j-1)/t2%tdim(3)+1, (i-1)/t2%tdim(4)+1 ]
 
-               ctile = get_cidx(mtile,t2%ntpm,t2%mode)
+               ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
 
                Already_in = .false.
 
@@ -415,12 +415,12 @@ module cc_tools_module
 
             ctile = founds(check)
 
-            call get_midx(ctile,mtile,t2%ntpm,t2%mode)
+            call get_midx(ctile,mtile,t2%ntpm,t2%get_mode())
 
             call get_tile_dim(tdim,t2,mtile)
 
             nelms = 1
-            do i=1,t2%mode
+            do i=1,t2%get_mode()
                nelms = nelms * tdim(i)
             enddo
 

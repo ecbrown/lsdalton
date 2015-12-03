@@ -1533,7 +1533,7 @@ contains
 !    !> on return Ec contains the correlation energy
 !    real(realk) :: E1,E2,Ec
 !    real(realk),pointer :: t(:,:,:,:)
-!    integer :: lt,i,j,a,b,o(t2%mode),da,db,di,dj
+!    integer :: lt,i,j,a,b,o(t2%get_mode()),da,db,di,dj
 !
 !#ifdef VAR_MPI
 !    !Get the slaves to this routine
@@ -1548,8 +1548,8 @@ contains
 !    do lt=1,t2%nlti
 !      call ass_D1to4(t2%ti(lt)%t,t,t2%ti(lt)%d)
 !      !get offset for global indices
-!      call get_midx(t2%ti(lt)%gt,o,t2%ntpm,t2%mode)
-!      do j=1,t2%mode
+!      call get_midx(t2%ti(lt)%gt,o,t2%ntpm,t2%get_mode())
+!      do j=1,t2%get_mode()
 !        o(j)=(o(j)-1)*t2%tdim(j)
 !      enddo
 !
@@ -1593,7 +1593,7 @@ contains
 !    !> on return Ec contains the correlation energy
 !    real(realk) :: E2,Ec
 !    real(realk),pointer :: t(:,:,:,:)
-!    integer :: lt,i,j,a,b,o(t2%mode),da,db,di,dj
+!    integer :: lt,i,j,a,b,o(t2%get_mode()),da,db,di,dj
 !
 !#ifdef VAR_MPI
 !    !Get the slaves to this routine
@@ -1608,8 +1608,8 @@ contains
 !    do lt=1,t2%nlti
 !      call ass_D1to4(t2%ti(lt)%t,t,t2%ti(lt)%d)
 !      !get offset for global indices
-!      call get_midx(t2%ti(lt)%gt,o,t2%ntpm,t2%mode)
-!      do j=1,t2%mode
+!      call get_midx(t2%ti(lt)%gt,o,t2%ntpm,t2%get_mode())
+!      do j=1,t2%get_mode()
 !        o(j)=(o(j)-1)*t2%tdim(j)
 !      enddo
 !

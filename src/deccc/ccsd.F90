@@ -109,7 +109,7 @@ function precondition_doubles_newarr(omega2,ppfock,qqfock,loc,bg) result(prec)
 
    call time_start_phase(PHASE_WORK, twall = time_prec)
 
-   if(omega2%mode/=4.or.ppfock%mode/=2.or.qqfock%mode/=2)then
+   if(omega2%get_mode()/=4.or.ppfock%get_mode()/=2.or.qqfock%get_mode()/=2)then
       call lsquit("ERROR(precondition_doubles_newarr):wrong number of modes&
          & for this operation",DECinfo%output)
    endif
@@ -3890,7 +3890,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, twall = time_int1 )
            do i = 1, Cint%nlti
 
-              call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%mode)
+              call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%get_mode())
 
               ndimA  = Cint%ti(i)%d(1)
               ndimB  = Cint%ti(i)%d(2)
@@ -4063,7 +4063,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, twall = time_int2 )
            do i = 1, Cint%nlti
 
-              call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%mode)
+              call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%get_mode())
 
               ndimA  = Cint%ti(i)%d(1)
               ndimB  = Cint%ti(i)%d(2)
@@ -6401,7 +6401,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      type(tensor) :: prec
      integer, dimension(2) :: dims
      integer :: a,i
-     if(omega1%mode/=2.or.ppfock%mode/=2.or.qqfock%mode/=2)then
+     if(omega1%get_mode()/=2.or.ppfock%get_mode()/=2.or.qqfock%get_mode()/=2)then
         call lsquit("ERROR(precondition_singles_newarr):wrong number of modes&
            & for this operation",DECinfo%output)
      endif
