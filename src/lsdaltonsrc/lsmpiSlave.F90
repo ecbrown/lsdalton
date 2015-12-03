@@ -4,7 +4,7 @@ subroutine lsmpi_init(OnMaster)
 #endif
    use memory_handling, only: mem_allocated_global
    use background_buffer_module, only: max_n_pointers, buf_realk
-
+   use lsparameters
 #ifdef VAR_MPI
    use precision
    use lstiming

@@ -8,12 +8,14 @@ use files
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_type
+  use lsmpi_module
   use lsmpi_param
   use decmpi_module, only: mpi_bcast_fullmolecule
   use lsmpi_op
 #endif
   use fundamental
   use precision
+  use lsparameters
   use typedeftype!,only:lsitem
   use typedef
   use dec_typedef_module

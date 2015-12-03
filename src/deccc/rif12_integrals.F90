@@ -29,6 +29,7 @@ module rif12_integrals_module
   use screen_mod!,only: free_decscreen, DECSCREENITEM
   use lsparameters
   use molecule_module
+  use molecule_typetype
   use IntegralInterfaceMod!, only: II_getBatchOrbitalInfo
   use IntegralInterfaceDEC!, only: II_precalc_DECScreenMat,&
 
