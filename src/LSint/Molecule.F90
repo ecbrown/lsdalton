@@ -13,6 +13,14 @@ use molecule_type
 use molecule_typetype
 use LSparameters
 use basis_typetype
+
+private
+
+public :: getMolecularDimensions,setMolecularOrbitalInfo,getAtomicOrbitalInfo,&
+     & initMolecularOrbitalInfo,freeMolecularOrbitalInfo,DETERMINE_NELECTRONS,&
+     & BUILD_FRAGMENT,DETERMINE_FRAGMENTNBAST,BUILD_FRAGMENT2,FreeDaltonFragments,&
+     & freeFragments,DETERMINE_NBAST,DETERMINE_NBAST2,GET_GEOMETRY,PRINT_GEOMETRY
+
 CONTAINS
 
 

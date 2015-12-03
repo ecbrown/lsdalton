@@ -7,10 +7,14 @@ module lsmpi_mod
   use typedefType
   use typedef
   use molecule_module
+  use molecule_type
   use AO_typetype
   use lstensor_OPERATIONSMOD
+  use molecule_typetype
+  use lstensor_typetype
 #ifdef VAR_MPI
   use infpar_module
+  use lsmpi_param
 #endif
 contains
     SUBROUTINE lsmpi_set_task_manager(tasks,Routine,AO1,AO2,AO3,AO4,Spec,intType,setting,BothPartitioning,lupri,luerr,dohodi)

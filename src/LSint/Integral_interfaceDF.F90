@@ -1,7 +1,7 @@
 MODULE IntegralInterfaceModuleDF
   use precision
-  use TYPEDEFTYPE,only : LSSETTING
   use Typedef  
+  use TypedefTYPE  
   use Matrix_module
   use Matrix_Operations
   use LSparameters
@@ -9,6 +9,8 @@ MODULE IntegralInterfaceModuleDF
   use ls_Integral_Interface
   use IO
   use molecule_module
+  use molecule_typetype
+  use molecule_type
   use pari_mod
   use mat3d_mod
   use lstensor_operationsmod
@@ -23,6 +25,8 @@ MODULE IntegralInterfaceModuleDF
   use iso_c_binding
   use f12_module
   use integraloutput_type
+  use mat3d_mod
+  use mat2d_mod
 !  use,intrinsic :: iso_c_binding,only:c_f_pointer, c_loc,C_PTR
   use ThermiteIntTransform_module
   public :: II_get_df_coulomb_mat,II_get_df_J_gradient, &

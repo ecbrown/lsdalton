@@ -3,6 +3,7 @@
 use ls_util 
 use optimization_input
 use files
+use molecule_typetype
 use molecule_type
 use molecule_module
 use precision
@@ -112,6 +113,7 @@ use precision
 use optimization_input
 use files
 use Molecule_type
+use molecule_typetype
 use molecule_module
 
 !     Prints important information at the end of an optimization.
@@ -171,6 +173,7 @@ use precision
 use optimization_input
 use files
 use Molecule_type
+use molecule_typetype
 use molecule_module
 Implicit none
 Integer :: lupri,i,IterMax
@@ -199,6 +202,7 @@ use ls_util
 use optimization_input
 use files
 use precision
+use molecule_typetype
 use molecule_type
 !
 !     Initializes Hessian
@@ -434,6 +438,7 @@ use ls_util
 use precision
 use optimization_input
 use files
+use molecule_typetype
 use molecule_type
 !
 !     Controls Hessian updates
@@ -1980,6 +1985,7 @@ use ls_util
 use precision
 use optimization_input
 use files
+use molecule_typetype
 use Molecule_type
 Implicit Real(realk) (A-H,O-Z)
       Integer :: lupri
@@ -2073,6 +2079,7 @@ use ls_util
 use precision
 use optimization_input
 use files
+use molecule_typetype
 use molecule_type
 Implicit Real(realk) (A-H,O-Z)
       Integer :: lupri
@@ -2143,6 +2150,7 @@ use ls_util
 use precision
 use optimization_input
 use files
+use molecule_typetype
 use molecule_type
 Implicit Real(realk) (A-H,O-Z)
       Integer :: lupri
@@ -4170,6 +4178,7 @@ End Subroutine LS_copyGH
 use precision
 use optimization_input
 use fundamental
+use molecule_typetype
 use molecule_type
 Implicit Real(realk) (A-H,O-Z)
       Integer :: lupri,NAtoms,i

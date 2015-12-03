@@ -18,6 +18,10 @@ use dft_type
 use dft_typetype
 use LSmatrix_type
 use basis_typetype
+use lstiming
+#ifdef VAR_MPI
+use infpar_module
+#endif
 ! Notes 
 ! OLD NOTATION !   NEW NOTATION
 !==========================================================

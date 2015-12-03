@@ -8,6 +8,7 @@ use files
 	use lattice_type
 	use lattice_vectors
 	use pbc_matrix_operations
+        use memory_handling
 	IMPLICIT NONE
 
 	type latticegeom

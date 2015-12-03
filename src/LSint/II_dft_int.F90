@@ -21,6 +21,11 @@ use basis_typetype
 use LSmatrix_type
 use lsmatrix_operations_dense
 use LS_UTIL,only: DGEMM_TS
+use xcfun_host
+use lstiming
+#ifdef VAR_MPI
+use infpar_module
+#endif
 private
 public :: II_DFTINT, TEST_NELECTRONS, II_DFTsetFunc, II_DFTaddFunc
 ! Notes 

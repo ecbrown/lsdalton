@@ -54,6 +54,11 @@ real(realk),parameter :: bragg_radii(0:103)=(/ 0.75E0_realk, 0.35E0_realk, 0.35E
      & 1.90E0_realk,  1.50E0_realk,  1.50E0_realk,  2.15E0_realk,  2.15E0_realk,  1.95E0_realk,  1.80E0_realk,  1.80E0_realk, &
      & 1.37E0_realk,  1.75E0_realk,  1.75E0_realk,  1.75E0_realk,  1.75E0_realk,  1.75E0_realk,  1.75E0_realk,  1.75E0_realk, &
      & 1.75E0_realk,  1.75E0_realk,  1.75E0_realk,  1.75E0_realk /)
+
+private
+
+public :: GenerateGrid, READ_GRIDPOINTS,compress_thr, NRADPT, get_quadfilename
+
 CONTAINS
 !> \brief wrapper exchange-correlation integral routine that build basinf.
 !> \author T. Kjaergaard

@@ -3,6 +3,9 @@ MODULE ls_util
   use molecule_type
   use precision  
 Integer,save :: LSIUNIT = 6
+private
+public :: LSIUNIT, LSHEADER,LS_PRINT_GRADIENT,rms_Diff,DGEMM_TS,&
+     & capitalize_string
 
 CONTAINS
 SUBROUTINE LSHEADER(LUPRI,HEAD)

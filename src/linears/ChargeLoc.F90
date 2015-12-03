@@ -20,9 +20,11 @@ module Pipek
 use matrix_module
 use typedef
 use matrix_util
+use matrix_operations
 use matrix_operations_aux, only: mat_dmul
 use lowdin_module
 use loc_types
+use memory_handling
 CONTAINS
 
 

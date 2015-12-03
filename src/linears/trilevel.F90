@@ -8,11 +8,13 @@ use precision
 use typedeftype
 use typedef
 use molecule_type!, only: moleculeinfo, build_atomicmolecule, free_moleculeinfo
+use molecule_module
 use basis_type!, only: basisinfo, basissetinfo, free_basissetinfo
 use matrix_module
 use Matrix_Operations
 use Matrix_Operations_aux!, only: mat_density_from_orbs
 use matrix_util
+use molecule_typetype
 use scfloop_module!, only : scfloop
 use lsdalton_fock_module
 use BUILDAOBATCH
@@ -26,6 +28,8 @@ use II_XC_interfaceModule
 use files
 use io
 use diagonalization
+use basis_typetype
+use ls_util
 type trilevel_atominfo
      integer :: LUPRI
      integer :: ND,NA ! number of disticnt atoms, number of atoms
@@ -1651,6 +1655,7 @@ use scfloop_module
 use molecule_module
 use io
 use basis_type
+use basis_typetype
 use optimlocMOD, only: optimloc
 implicit none
 TYPE(lsitem),target :: ls

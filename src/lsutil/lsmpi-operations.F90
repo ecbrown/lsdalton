@@ -112,6 +112,24 @@ module lsmpi_op
   type(lstask),pointer :: rhs_current
   TYPE(molecularOrbitalInfo) :: orbInfo(4)
   END TYPE LS_TASK_MANAGER
+
+  private
+
+  public :: LS_TASK_MANAGER, LSMPI_TASK_LIST, LS_TASKS, LSTASK,LSTASK_p,&
+       & LSMPI_ALLOC_DALTONINPUT, mpicopy_lsitem, mpicopy_daltoninput, &
+       & mpicopy_setting, TestMPIcopySetting, mpicopy_screen, &
+       & mpicopy_screenchain, TestMPIcopyScreen, lsmpi_isend_lstmemrealkbuf, &
+       & lsmpi_probe_and_irecv_add_lstmemrealkbuf, &
+       & lsmpi_blocking_recv_add_lstmemrealkbuf, mpicopy_lstensor, &
+       & mpicopy_slsaotensor, mpicopy_lsaotensor, mpicopy_output, &
+       & MPICOPY_INTEGRALCONFIG, mpicopy_scheme, lsmpi_lstensor_reduction, &
+       & lstensor_buffer, mpicopy_molecule, mpicopy_atom, mpicopy_basissetinfo,&
+       & mpicopy_GaussianGeminal, mpicopy_reduced_screen_info, &
+       & init_slave_timers, get_slave_timers, &
+       & mem_init_background_alloc_all_nodes, &
+       & mem_free_background_alloc_all_nodes, &
+       & mem_change_background_alloc_all_nodes
+
 contains
 !> \brief mpi alloc the daltoninput structure
 !> \author S. Reine and T. Kjaergaard

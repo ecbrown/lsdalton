@@ -1439,6 +1439,7 @@ subroutine build_setting_from_scratch(input,setting,nbast,nAtoms,Coord,Charge,&
   use integral_type
   use memory_handling
   use io
+  use basis_typetype
 #ifdef VAR_MPI
   use lsmpi_type
   use lsmpi_param

@@ -18,6 +18,8 @@ use files
   USE pbc_interactions
   USE pbc_ff_contrib
   use basis_typetype
+  use molecule_typetype
+  use molecule_type
   private
   public :: set_pbc_molecules
 contains

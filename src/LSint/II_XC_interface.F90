@@ -13,6 +13,7 @@ module II_XC_interfaceModule
   use IIDFTKSM
   use IIDFTD, only: II_DFT_DISP
   use DFT_type
+  use DFT_typetype
   use GCtransMod
   private
   public :: II_get_xc_Fock_mat, II_get_xc_Fock_mat_full,&

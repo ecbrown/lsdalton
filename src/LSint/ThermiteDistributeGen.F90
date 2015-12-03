@@ -15,9 +15,13 @@ MODULE thermite_distributeGen
   use thermite_integrals
   use thermite_OD
   use LSTENSOR_OPERATIONSMOD
+  use LSTENSOR_typetype
   use OverlapType
   use integraloutput_typetype
-
+  use integral_type
+  use memory_handling
+  use ThermiteMem_module
+  use ls_util
 TYPE derivativeInfo
 Integer :: Atom(4)
 !For each ngeoDerivcompP this returns the directional component (grad x,y,z=1,2,3, hessian xx,xy,xz,yy,yz,zz=1,2,3,4,5,6, etc.)
@@ -34,6 +38,13 @@ Integer, pointer :: pack3(:,:,:)     !triangular packing index for third derivat
 Integer, pointer :: pack4(:,:,:,:)   !triangular packing index for fourth derivatives
 !Integer, pointer :: pack5(:,:,:,:,:) !triangular packing index for fifth derivatives
 END TYPE derivativeInfo
+
+private
+
+public :: derivativeInfo,initDerivativeOverlapInfo,printDerivativeOverlapInfo,&
+     & freeDerivativeOverlapInfo, GeneraldistributePQ, distributePQgrad,&
+     & printMMtoFile,printMMtoFile1,printMMtoFile2,distributeJcont,&
+     & getInputDerivativeInfo, transposeQPorder
 
 CONTAINS
 !> \brief Initialize the derivative info
