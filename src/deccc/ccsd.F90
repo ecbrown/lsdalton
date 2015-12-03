@@ -113,7 +113,7 @@ function precondition_doubles_newarr(omega2,ppfock,qqfock,loc,bg) result(prec)
       call lsquit("ERROR(precondition_doubles_newarr):wrong number of modes&
          & for this operation",DECinfo%output)
    endif
-   dims = omega2%dims
+   dims = omega2%get_dims()
 
    !make sure all data is local
    if(loc)then
@@ -671,15 +671,15 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
        !TODO: remove these sortings
        call tensor_init( tloc, [nv,no,nv,no], 4 )
        call tensor_cp_data( t2,   tloc, order = [1,3,2,4] )
-       tdi = t2%dims
-       if(.not.local)ttd = t2%tdim
+       tdi = t2%get_dims()
+       if(.not.local)ttd = t2%get_tdim()
        ats = t2%atype
        call tensor_free( t2 )
 
        call tensor_init( oloc, [nv,no,nv,no], 4 )
        call tensor_zero( oloc )
-       odi = omega2%dims
-       if(.not.local)otd = omega2%tdim
+       odi = omega2%get_dims()
+       if(.not.local)otd = omega2%get_tdim()
        aos = omega2%atype
        call tensor_free( omega2 )
 
@@ -2278,7 +2278,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
                call dil_tens_pack_sym2(w0%d,4_INTD,ldims,1_INTD,4_INTD,2_INTD,w3%d,tens_rank,ddims,errc)
                if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Symmetric packing failed!',-1)
                comp_range=ddims(2) !range of the composite index [i<=j]
-               if(comp_range/=sio4%dims(3))&
+               if(comp_range/=sio4%get_dims_idx(3))&
                 &call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Composite range mismatch!',-1)
                ! (w2):I[ l i<=j alpha] <- (w3):Lambda^p [gamma l ]^T I[gamma i<=j alpha]
                call dgemm('t','n',no,comp_range*la,lg,1.0E0_realk,xo(fg),nb,w3%d,lg,0.0E0_realk,w2%d,no)
@@ -4894,7 +4894,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      order4 = [1,2,3,4]
      call tensor_contract(-1.0E0_realk,t2,int2,[4],[1],1,1.0E0_realk,omega2,order4,force_sync=.true.)
 
-     call tensor_minit(int3,omega2%dims,4,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR",local=local)
+     call tensor_minit(int3,omega2%get_dims(),4,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR",local=local)
 
      call tensor_free(int1)
      call tensor_free(int2)
@@ -5063,7 +5063,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         ord = [1,2,3,4]
         call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord, force_sync=.true.)
 
-        call tensor_ainit(Pijab_om2,omega2%dims,4,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR")
+        call tensor_ainit(Pijab_om2,omega2%get_dims(),4,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR")
 
         call tensor_lock_local_wins(Pijab_om2,'e',mode)
         call tensor_unlock_local_wins(omega2)
@@ -5190,8 +5190,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !Calculate intermediates needed in D2 term
      fdim1  = [nv,no,no,nv]
      sdim1  = [vs,os,os,vs]
-     fdim2  = govov%dims
-     sdim2  = govov%tdim
+     fdim2  = govov%get_dims()
+     sdim2  = govov%get_tdim()
      call tensor_ainit(Dvoov,fdim1,4,tdims=sdim1,atype=atype,local=local,bg=bg)
      call tensor_ainit(Lovov,fdim2,4,tdims=sdim2,atype=atype,local=local,bg=bg)
      call tensor_lock_local_wins(Dvoov,'e',mode)
@@ -6406,7 +6406,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            & for this operation",DECinfo%output)
      endif
 
-     dims = omega1%dims
+     dims = omega1%get_dims()
      call tensor_init(prec, dims,2)
 
      do a=1,dims(1)
@@ -6771,11 +6771,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     type(array2) :: Cv_a2
     type(array2) :: t1_a2
 
-    fockt1_a2%dims = fockt1%dims
-    Co_a2%dims     = Co%dims
-    Co2_a2%dims    = Co2%dims
-    Cv_a2%dims     = Cv%dims
-    t1_a2%dims     = t1%dims
+    fockt1_a2%dims = fockt1%get_dims()
+    Co_a2%dims     = Co%get_dims()
+    Co2_a2%dims    = Co2%get_dims()
+    Cv_a2%dims     = Cv%get_dims()
+    t1_a2%dims     = t1%get_dims()
 
     fockt1_a2%val => fockt1%elm2
     Co_a2%val     => Co%elm2

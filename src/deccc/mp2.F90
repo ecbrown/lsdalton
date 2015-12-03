@@ -5107,15 +5107,15 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
    if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
 #endif
 
-   vs = t2%tdim(1)
-   os = t2%tdim(3)
-   no = iajb%dims(1)
-   nv = iajb%dims(2)
+   vs = t2%get_tdim_idx(1)
+   os = t2%get_tdim_idx(3)
+   no = iajb%get_dims_idx(1)
+   nv = iajb%get_dims_idx(2)
 
    call tensor_contract(omega2,'Omega(abij)=t2(acij)F(cb)',       t2,vvf,                   force_sync=.true.)
    call tensor_contract(omega2,'Omega(abij)+=alpha*t2(abik)F(kj)',t2,oof,alpha=-1.0E0_realk,force_sync=.true.)
 
-   call tensor_ainit(Pijab_om2,omega2%dims,4,local=local,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR",&
+   call tensor_ainit(Pijab_om2,omega2%get_dims(),4,local=local,tdims=omega2%get_tdim(),atype="TDAR",&
       &fo=int(omega2%offset,kind=tensor_int),bg=bg)
 
 #ifdef VAR_MPI

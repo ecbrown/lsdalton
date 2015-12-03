@@ -825,31 +825,31 @@ end subroutine AddF12CcouplingCorrection
     ! Sanity checks
     ! *************
     something_wrong=.false.
-    if(t2occ%dims(1) /= nvirtAOS) something_wrong=.true.
-    if(t2occ%dims(2) /= noccEOS) something_wrong=.true.
-    if(t2occ%dims(3) /= nvirtAOS) something_wrong=.true.
-    if(t2occ%dims(4) /= noccEOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(4) /= noccEOS) something_wrong=.true.
     
-    if(gocc%dims(1) /= nvirtAOS) something_wrong=.true.
-    if(gocc%dims(2) /= noccEOS) something_wrong=.true.
-    if(gocc%dims(3) /= nvirtAOS) something_wrong=.true.
-    if(gocc%dims(4) /= noccEOS) something_wrong=.true.
+    if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+    if(gocc%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+    if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+    if(gocc%get_dims_idx(4) /= noccEOS) something_wrong=.true.
 
-    if(t2virt%dims(1) /= nvirtEOS) something_wrong=.true.
-    if(t2virt%dims(2) /= noccAOS) something_wrong=.true.
-    if(t2virt%dims(3) /= nvirtEOS) something_wrong=.true.
-    if(t2virt%dims(4) /= noccAOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
     
-    if(gvirt%dims(1) /= nvirtEOS) something_wrong=.true.
-    if(gvirt%dims(2) /= noccAOS) something_wrong=.true.
-    if(gvirt%dims(3) /= nvirtEOS) something_wrong=.true.
-    if(gvirt%dims(4) /= noccAOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
 
     if(something_wrong) then
-       print *, 't2occ%dims =', t2occ%dims
-       print *, 'gocc%dims  =', gocc%dims
-       print *, 't2virt%dims=', t2virt%dims
-       print *, 'gvirt%dims =', gvirt%dims
+       print *, 't2occ%get_dims() =', t2occ%get_dims()
+       print *, 'gocc%get_dims()  =', gocc%get_dims()
+       print *, 't2virt%get_dims()=', t2virt%get_dims()
+       print *, 'gvirt%get_dims() =', gvirt%get_dims()
        print *, 'noccEOS  = ', noccEOS
        print *, 'noccAOS  = ', noccAOS
        print *, 'nvirtEOS = ', nvirtEOS
@@ -1129,31 +1129,31 @@ end subroutine AddF12CcouplingCorrection
     ! Sanity checks
     ! *************
     something_wrong=.false.
-    if(t2occ%dims(1) /= nvirtAOS) something_wrong=.true.
-    if(t2occ%dims(2) /= noccEOS) something_wrong=.true.
-    if(t2occ%dims(3) /= nvirtAOS) something_wrong=.true.
-    if(t2occ%dims(4) /= noccEOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(4) /= noccEOS) something_wrong=.true.
     
-    if(gocc%dims(1) /= nvirtAOS) something_wrong=.true.
-    if(gocc%dims(2) /= noccEOS) something_wrong=.true.
-    if(gocc%dims(3) /= nvirtAOS) something_wrong=.true.
-    if(gocc%dims(4) /= noccEOS) something_wrong=.true.
+    if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+    if(gocc%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+    if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+    if(gocc%get_dims_idx(4) /= noccEOS) something_wrong=.true.
 
-    if(t2virt%dims(1) /= nvirtEOS) something_wrong=.true.
-    if(t2virt%dims(2) /= noccAOS) something_wrong=.true.
-    if(t2virt%dims(3) /= nvirtEOS) something_wrong=.true.
-    if(t2virt%dims(4) /= noccAOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
     
-    if(gvirt%dims(1) /= nvirtEOS) something_wrong=.true.
-    if(gvirt%dims(2) /= noccAOS) something_wrong=.true.
-    if(gvirt%dims(3) /= nvirtEOS) something_wrong=.true.
-    if(gvirt%dims(4) /= noccAOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
 
     if(something_wrong) then
-       print *, 't2occ%dims =', t2occ%dims
-       print *, 'gocc%dims  =', gocc%dims
-       print *, 't2virt%dims=', t2virt%dims
-       print *, 'gvirt%dims =', gvirt%dims
+       print *, 't2occ%get_dims() =', t2occ%get_dims()
+       print *, 'gocc%get_dims()  =', gocc%get_dims()
+       print *, 't2virt%get_dims()=', t2virt%get_dims()
+       print *, 'gvirt%get_dims() =', gvirt%get_dims()
        print *, 'noccEOS  = ', noccEOS
        print *, 'noccAOS  = ', noccAOS
        print *, 'nvirtEOS = ', nvirtEOS
@@ -1365,31 +1365,31 @@ end subroutine AddF12CcouplingCorrection
      ! Sanity checks
      ! *************
      something_wrong=.false.
-     if(t2occ%dims(1) /= nvirtAOS) something_wrong=.true.
-     if(t2occ%dims(2) /= noccEOS) something_wrong=.true.
-     if(t2occ%dims(3) /= nvirtAOS) something_wrong=.true.
-     if(t2occ%dims(4) /= noccAOS) something_wrong=.true.
+     if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+     if(t2occ%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+     if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+     if(t2occ%get_dims_idx(4) /= noccAOS) something_wrong=.true.
      
-     if(gocc%dims(1) /= nvirtAOS) something_wrong=.true.
-     if(gocc%dims(2) /= noccEOS) something_wrong=.true.
-     if(gocc%dims(3) /= nvirtAOS) something_wrong=.true.
-     if(gocc%dims(4) /= noccAOS) something_wrong=.true.
+     if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+     if(gocc%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+     if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+     if(gocc%get_dims_idx(4) /= noccAOS) something_wrong=.true.
       
-     if(t2virt%dims(1) /= nvirtEOS) something_wrong=.true.
-     if(t2virt%dims(2) /= noccAOS) something_wrong=.true.
-     if(t2virt%dims(3) /= nvirtAOS) something_wrong=.true.
-     if(t2virt%dims(4) /= noccAOS) something_wrong=.true.
+     if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+     if(t2virt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+     if(t2virt%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+     if(t2virt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
      
-     if(gvirt%dims(1) /= nvirtEOS) something_wrong=.true.
-     if(gvirt%dims(2) /= noccAOS) something_wrong=.true.
-     if(gvirt%dims(3) /= nvirtAOS) something_wrong=.true.
-     if(gvirt%dims(4) /= noccAOS) something_wrong=.true.
+     if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+     if(gvirt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+     if(gvirt%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+     if(gvirt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
       
      if(something_wrong) then
-        print *, 't2occ%dims =', t2occ%dims
-        print *, 'gocc%dims  =', gocc%dims
-        print *, 't2virt%dims=', t2virt%dims
-        print *, 'gvirt%dims =', gvirt%dims
+        print *, 't2occ%get_dims() =', t2occ%get_dims()
+        print *, 'gocc%get_dims()  =', gocc%get_dims()
+        print *, 't2virt%get_dims()=', t2virt%get_dims()
+        print *, 'gvirt%get_dims() =', gvirt%get_dims()
         print *, 'noccEOS  = ', noccEOS
         print *, 'noccAOS  = ', noccAOS
         print *, 'nvirtEOS = ', nvirtEOS
@@ -1746,33 +1746,33 @@ end subroutine AddF12CcouplingCorrection
      ! *************
      something_wrong=.false.
      IF(.NOT.DECinfo%OnlyVirtPart)THEN
-        if(t2occ%dims(1) /= nvirtAOS) something_wrong = .true.
-        if(t2occ%dims(2) /= noccEOS)  something_wrong = .true.
-        if(t2occ%dims(3) /= nvirtAOS) something_wrong = .true.
-        if(t2occ%dims(4) /= noccEOS)  something_wrong = .true.
+        if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
+        if(t2occ%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
+        if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
+        if(t2occ%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
 
-        if(gocc%dims(1) /= nvirtAOS) something_wrong = .true.
-        if(gocc%dims(2) /= noccEOS)  something_wrong = .true.
-        if(gocc%dims(3) /= nvirtAOS) something_wrong = .true.
-        if(gocc%dims(4) /= noccEOS)  something_wrong = .true.
+        if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
+        if(gocc%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
+        if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
+        if(gocc%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
      ENDIF
 
      IF(.NOT.DECinfo%OnlyOccPart)THEN
-        if(t2virt%dims(1) /= nvirtEOS) something_wrong = .true.
-        if(t2virt%dims(2) /= noccAOS)  something_wrong = .true.
-        if(t2virt%dims(3) /= nvirtEOS) something_wrong = .true.
-        if(t2virt%dims(4) /= noccAOS)  something_wrong = .true.
+        if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
+        if(t2virt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
+        if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
+        if(t2virt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
 
-        if(gvirt%dims(1) /= nvirtEOS) something_wrong = .true.
-        if(gvirt%dims(2) /= noccAOS)  something_wrong = .true.
-        if(gvirt%dims(3) /= nvirtEOS) something_wrong = .true.
-        if(gvirt%dims(4) /= noccAOS)  something_wrong = .true.
+        if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
+        if(gvirt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
+        if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
+        if(gvirt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
      ENDIF
      if(something_wrong) then
-        print *, 't2occ%dims =', t2occ%dims
-        print *, 'gocc%dims  =', gocc%dims
-        print *, 't2virt%dims=', t2virt%dims
-        print *, 'gvirt%dims =', gvirt%dims
+        print *, 't2occ%get_dims() =', t2occ%get_dims()
+        print *, 'gocc%get_dims()  =', gocc%get_dims()
+        print *, 't2virt%get_dims()=', t2virt%get_dims()
+        print *, 'gvirt%get_dims() =', gvirt%get_dims()
         print *, 'noccEOS  = ', noccEOS
         print *, 'noccAOS  = ', noccAOS
         print *, 'nvirtEOS = ', nvirtEOS
@@ -2043,33 +2043,33 @@ end subroutine AddF12CcouplingCorrection
      ! *************
      something_wrong=.false.
      IF(.NOT.DECinfo%OnlyVirtPart)THEN
-        if(t2occ%dims(1) /= nvirtAOS) something_wrong = .true.
-        if(t2occ%dims(2) /= noccEOS)  something_wrong = .true.
-        if(t2occ%dims(3) /= nvirtAOS) something_wrong = .true.
-        if(t2occ%dims(4) /= noccEOS)  something_wrong = .true.
+        if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
+        if(t2occ%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
+        if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
+        if(t2occ%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
 
-        if(gocc%dims(1) /= nvirtAOS) something_wrong = .true.
-        if(gocc%dims(2) /= noccEOS)  something_wrong = .true.
-        if(gocc%dims(3) /= nvirtAOS) something_wrong = .true.
-        if(gocc%dims(4) /= noccEOS)  something_wrong = .true.
+        if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
+        if(gocc%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
+        if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
+        if(gocc%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
      ENDIF
 
      IF(.NOT.DECinfo%OnlyOccPart)THEN
-        if(t2virt%dims(1) /= nvirtEOS) something_wrong = .true.
-        if(t2virt%dims(2) /= noccAOS)  something_wrong = .true.
-        if(t2virt%dims(3) /= nvirtEOS) something_wrong = .true.
-        if(t2virt%dims(4) /= noccAOS)  something_wrong = .true.
+        if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
+        if(t2virt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
+        if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
+        if(t2virt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
 
-        if(gvirt%dims(1) /= nvirtEOS) something_wrong = .true.
-        if(gvirt%dims(2) /= noccAOS)  something_wrong = .true.
-        if(gvirt%dims(3) /= nvirtEOS) something_wrong = .true.
-        if(gvirt%dims(4) /= noccAOS)  something_wrong = .true.
+        if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
+        if(gvirt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
+        if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
+        if(gvirt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
      ENDIF
      if(something_wrong) then
-        print *, 't2occ%dims =', t2occ%dims
-        print *, 'gocc%dims  =', gocc%dims
-        print *, 't2virt%dims=', t2virt%dims
-        print *, 'gvirt%dims =', gvirt%dims
+        print *, 't2occ%get_dims() =', t2occ%get_dims()
+        print *, 'gocc%get_dims()  =', gocc%get_dims()
+        print *, 't2virt%get_dims()=', t2virt%get_dims()
+        print *, 'gvirt%get_dims() =', gvirt%get_dims()
         print *, 'noccEOS  = ', noccEOS
         print *, 'noccAOS  = ', noccAOS
         print *, 'nvirtEOS = ', nvirtEOS
@@ -3467,7 +3467,7 @@ end subroutine AddF12CcouplingCorrection
        if(ov==1 .and. DECinfo%onlyoccpart) then
 
           !FIXME: dirty hack
-          t2 = array4_init(t2tens%dims)
+          t2 = array4_init(t2tens%get_dims())
           call tensor_convert(t2tens, t2%val)
           stens_atype = t2tens%atype
           call tensor_free(t2tens)

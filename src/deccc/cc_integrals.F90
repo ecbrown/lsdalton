@@ -2439,11 +2439,11 @@ contains
     time_cont4_tot = 0.0E0_realk
 
 
-    nb = trafo1%dims(1)
-    n1 = trafo1%dims(2)
-    n2 = trafo2%dims(2)
-    n3 = trafo3%dims(2)
-    n4 = trafo4%dims(2)
+    nb = trafo1%get_dims_idx(1)
+    n1 = trafo1%get_dims_idx(2)
+    n2 = trafo2%get_dims_idx(2)
+    n3 = trafo3%get_dims_idx(2)
+    n4 = trafo4%get_dims_idx(2)
     !Get default splits, they should never be the ones used later
     n1s = get_split_scheme_0(n1)
     n2s = get_split_scheme_0(n2)
@@ -2454,14 +2454,14 @@ contains
     !segmets are set to the same lengths. Same dimensions are required to
     !have the same segmenting, therefore it may be overwritten several times
     do i = 1, integral%get_mode()
-       if(integral%dims(i) == n1) n1s = integral%tdim(i)
-       if(integral%dims(i) == n2) n2s = integral%tdim(i)
-       if(integral%dims(i) == n3) n3s = integral%tdim(i)
-       if(integral%dims(i) == n4) n4s = integral%tdim(i)
+       if(integral%get_dims_idx(i) == n1) n1s = integral%tdim(i)
+       if(integral%get_dims_idx(i) == n2) n2s = integral%tdim(i)
+       if(integral%get_dims_idx(i) == n3) n3s = integral%tdim(i)
+       if(integral%get_dims_idx(i) == n4) n4s = integral%tdim(i)
     enddo
 
-    if( integral%dims(1) /= n1 .or. integral%dims(2) /= n2 .or. &
-         & integral%dims(3) /= n3 .or. integral%dims(4) /= n4)then
+    if( integral%get_dims_idx(1) /= n1 .or. integral%get_dims_idx(2) /= n2 .or. &
+         & integral%get_dims_idx(3) /= n3 .or. integral%get_dims_idx(4) /= n4)then
        call lsquit("ERROR(get_mo_integral_par)wrong dimensions of the integrals&
             & or the transformation matrices",-1)
     endif

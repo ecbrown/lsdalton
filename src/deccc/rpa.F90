@@ -499,8 +499,8 @@ contains
 
    vs = t2%tdim(1)
    os = t2%tdim(3)
-   no = iajb%dims(1)
-   nv = iajb%dims(2)
+   no = iajb%get_dims_idx(1)
+   nv = iajb%get_dims_idx(2)
 
    call tensor_ainit(E1,[nv,nv],2,tdims = [vs,vs],local=local, atype="TDAR")
    call tensor_ainit(E2,[no,no],2,tdims = [os,os],local=local, atype="TDAR")
@@ -517,7 +517,7 @@ contains
    call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord,force_sync=.true.)
 
 
-   call tensor_ainit(Pijab_om2,omega2%dims,4,local=local,tdims=int(omega2%tdim,kind=tensor_int),&
+   call tensor_ainit(Pijab_om2,omega2%get_dims(),4,local=local,tdims=int(omega2%tdim,kind=tensor_int),&
       &atype="TDAR",fo=int(omega2%offset,kind=tensor_int))
 
    call tensor_free(E1)
@@ -939,8 +939,8 @@ contains
 
    vs = t2%tdim(1)
    os = t2%tdim(3)
-   no = iajb%dims(1)
-   nv = iajb%dims(2)
+   no = iajb%get_dims_idx(1)
+   nv = iajb%get_dims_idx(2)
 
    call tensor_ainit(E1,[nv,nv],2,tdims = [vs,vs],local=local, atype="TDAR")
    call tensor_ainit(E2,[no,no],2,tdims = [os,os],local=local, atype="TDAR")
@@ -962,7 +962,7 @@ contains
    call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord,force_sync=.true.)
 
 
-   call tensor_ainit(Pijab_om2,omega2%dims,4,local=local,tdims=int(omega2%tdim,kind=tensor_int),&
+   call tensor_ainit(Pijab_om2,omega2%get_dims(),4,local=local,tdims=int(omega2%tdim,kind=tensor_int),&
       &atype="TDAR",fo=int(omega2%offset,kind=tensor_int))
 
    call tensor_free(E1)

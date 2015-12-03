@@ -324,24 +324,24 @@ contains
 
     !use the trick for arrays to just associate them
     t2occ_arr4%val          => t2occ%elm4
-    t2occ_arr4%dims         =  t2occ%dims
-    t2occ_arr4%nelements    =  t2occ%nelms
+    t2occ_arr4%dims         =  t2occ%get_dims()
+    t2occ_arr4%nelements    =  t2occ%get_nelms()
     t2virt_arr4%val         => t2virt%elm4
-    t2virt_arr4%dims        =  t2virt%dims
-    t2virt_arr4%nelements   =  t2virt%nelms
+    t2virt_arr4%dims        =  t2virt%get_dims()
+    t2virt_arr4%nelements   =  t2virt%get_nelms()
     VOVOocc_arr4%val        => VOVOocc%elm4
-    VOVOocc_arr4%dims       =  VOVOocc%dims
-    VOVOocc_arr4%nelements  =  VOVOocc%nelms
+    VOVOocc_arr4%dims       =  VOVOocc%get_dims()
+    VOVOocc_arr4%nelements  =  VOVOocc%get_nelms()
     VOVOvirt_arr4%val       => VOVOvirt%elm4
-    VOVOvirt_arr4%dims      =  VOVOvirt%dims
-    VOVOvirt_arr4%nelements =  VOVOvirt%nelms
+    VOVOvirt_arr4%dims      =  VOVOvirt%get_dims()
+    VOVOvirt_arr4%nelements =  VOVOvirt%get_nelms()
     if(.not. DECinfo%unrelaxed) then
        VOOO_arr4%val           => VOOO%elm4
-       VOOO_arr4%dims          =  VOOO%dims
-       VOOO_arr4%nelements     =  VOOO%nelms
+       VOOO_arr4%dims          =  VOOO%get_dims()
+       VOOO_arr4%nelements     =  VOOO%get_nelms()
        VOVV_arr4%val           => VOVV%elm4
-       VOVV_arr4%dims          =  VOVV%dims
-       VOVV_arr4%nelements     =  VOVV%nelms
+       VOVV_arr4%dims          =  VOVV%get_dims()
+       VOVV_arr4%nelements     =  VOVV%get_nelms()
     end if
 
     ! Get Theta arrays for occ and virt EOS
@@ -355,10 +355,10 @@ contains
     call array4_reorder(ThetaOCC,[1,2,4,3])
     ! t2(C,I,D,J) --> t2(C,I,J,D)
     call tensor_reorder(t2occ,[1,2,4,3])
-    t2occ_arr4%dims = t2occ%dims
+    t2occ_arr4%dims = t2occ%get_dims()
     ! VOVOocc(C,I,D,J) --> VOVOocc(C,I,J,D)
     call tensor_reorder(VOVOocc,[1,2,4,3])
-    VOVOocc_arr4%dims =  VOVOocc%dims
+    VOVOocc_arr4%dims =  VOVOocc%get_dims()
 
     ! Calculate MP2 density contributions to gradient
     ! ***********************************************
@@ -733,24 +733,24 @@ contains
 
     !use the trick for arrays to just associate them
     t2occ_arr4%val          => t2occ%elm4
-    t2occ_arr4%dims         =  t2occ%dims
-    t2occ_arr4%nelements    =  t2occ%nelms
+    t2occ_arr4%dims         =  t2occ%get_dims()
+    t2occ_arr4%nelements    =  t2occ%get_nelms()
     t2virt_arr4%val         => t2virt%elm4
-    t2virt_arr4%dims        =  t2virt%dims
-    t2virt_arr4%nelements   =  t2virt%nelms
+    t2virt_arr4%dims        =  t2virt%get_dims()
+    t2virt_arr4%nelements   =  t2virt%get_nelms()
     VOVOocc_arr4%val        => VOVOocc%elm4
-    VOVOocc_arr4%dims       =  VOVOocc%dims
+    VOVOocc_arr4%dims       =  VOVOocc%get_dims()
     VOVOocc_arr4%nelements  =  VOVOocc%nelms
     VOVOvirt_arr4%val       => VOVOvirt%elm4
-    VOVOvirt_arr4%dims      =  VOVOvirt%dims
-    VOVOvirt_arr4%nelements =  VOVOvirt%nelms
+    VOVOvirt_arr4%dims      =  VOVOvirt%get_dims()
+    VOVOvirt_arr4%nelements =  VOVOvirt%get_nelms()
     if(.not. DECinfo%unrelaxed) then
        VOOO_arr4%val           => VOOO%elm4
-       VOOO_arr4%dims          =  VOOO%dims
-       VOOO_arr4%nelements     =  VOOO%nelms
+       VOOO_arr4%dims          =  VOOO%get_dims()
+       VOOO_arr4%nelements     =  VOOO%get_nelms()
        VOVV_arr4%val           => VOVV%elm4
-       VOVV_arr4%dims          =  VOVV%dims
-       VOVV_arr4%nelements     =  VOVV%nelms
+       VOVV_arr4%dims          =  VOVV%get_dims()
+       VOVV_arr4%nelements     =  VOVV%get_nelms()
     end if
 
     ! Get Theta arrays for occ and virt EOS
