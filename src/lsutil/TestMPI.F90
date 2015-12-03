@@ -7,6 +7,8 @@ module lsmpi_test
   use infpar_module
 #endif
 
+private
+public :: test_mpi
 CONTAINS
   SUBROUTINE test_mpi(comm)
     implicit none

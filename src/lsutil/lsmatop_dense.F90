@@ -6,6 +6,11 @@ module lsmatrix_operations_dense
   use precision
   use LSmatrix_type
 
+private
+
+public :: lsmat_dense_init,lsmat_dense_free, &
+     & lsmat_dense_print,lsmat_dense_zero
+
 CONTAINS
 !> \brief Initialize a type(lsmatrix)
 !> \author T. Kjaergaard

@@ -13,8 +13,11 @@ use LSparameters
 !grid_memory_handling  module so as to determine the memory used in this module.
 use precision
 use TYPEDEF
+use TYPEDEFTYPE
 use dft_type
 use dft_typetype
+use LSmatrix_type
+use basis_typetype
 ! Notes 
 ! OLD NOTATION !   NEW NOTATION
 !==========================================================

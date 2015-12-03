@@ -5,6 +5,7 @@ use TYPEDEFTYPE, only: LSSETTING
 use IIDFTINT, only: II_DFTINT, TEST_NELECTRONS
 use IIDFTD, only: II_DFT_DISP
 use dft_type
+use dft_typetype
 use dft_memory_handling
 use IIDFTKSMWORK
 use IIABSVALINT
@@ -1036,6 +1037,9 @@ SUBROUTINE lsmpi_bufferDFTessentials1(LUPRI,IPRINT,NBAST,NDMAT,UNRES,comm)
 use lsmpi_mod
 use infpar_module
 use typedef
+use typedeftype
+use dft_type
+use dft_typetype
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1055,6 +1059,9 @@ SUBROUTINE lsmpi_bufferDFTessentials2(SETTING,LUPRI,IPRINT,NBAST,NDMAT,DMAT,DFTd
 use lsmpi_mod
 use infpar_module
 use typedef
+use typedeftype
+use dft_type
+use dft_typetype
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1079,6 +1086,9 @@ subroutine lsmpi_XCgeneric_masterToSlave(SETTING,LUPRI,&
 use lsmpi_mod
 use infpar_module
 use typedef
+use typedeftype
+use dft_type
+use dft_typetype
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1095,6 +1105,7 @@ subroutine lsmpi_ABSVAL_masterToSlave(SETTING,LUPRI,IPRINT,nbast,nMO1,nMO2,&
 use lsmpi_mod
 use infpar_module
 use typedef
+use typedeftype
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,nMO1,nMO2
 integer(kind=ls_mpik) :: comm
@@ -1127,7 +1138,9 @@ subroutine lsmpi_II_DFT_KSM_Slave(comm)
 use lsmpi_mod
 use infpar_module
 use typedef
+use typedeftype
 use IIDFTKSM
+use dft_typetype
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1155,6 +1168,7 @@ subroutine lsmpi_II_DFT_ABSVALOVERLAP_Slave(comm)
   use lsmpi_mod
   use infpar_module
   use typedef
+  use typedeftype
   use IIDFTKSM
   implicit none
   INTEGER :: LUPRI,IPRINT,Nbast,NDMAT,NMO1,NMO2
@@ -1199,6 +1213,8 @@ use lsmpi_mod
 use infpar_module
 use typedef
 use IIDFTKSM
+use typedeftype
+use dft_typetype
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1226,6 +1242,8 @@ end subroutine lsmpi_II_DFT_KSME_Slave
 subroutine lsmpi_geoderiv_molgrad_Slave(comm)
 use typedef
 use IIDFTKSM
+use typedeftype
+use dft_typetype
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1249,6 +1267,8 @@ end subroutine lsmpi_geoderiv_molgrad_Slave
 subroutine lsmpi_linrsp_Slave(comm)
 use typedef
 use IIDFTKSM
+use typedeftype
+use dft_typetype
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1272,6 +1292,8 @@ end subroutine lsmpi_linrsp_Slave
 subroutine lsmpi_quadrsp_Slave(comm)
 use typedef
 use IIDFTKSM
+use typedeftype
+use dft_typetype
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1295,6 +1317,8 @@ end subroutine lsmpi_quadrsp_Slave
 subroutine lsmpi_magderiv_Slave(comm)
 use typedef
 use IIDFTKSM
+use typedeftype
+use dft_typetype
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1318,6 +1342,8 @@ end subroutine lsmpi_magderiv_Slave
 subroutine lsmpi_magderiv_linrsp_Slave(comm)
 use typedef
 use IIDFTKSM
+use typedeftype
+use dft_typetype
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1341,6 +1367,8 @@ end subroutine lsmpi_magderiv_linrsp_Slave
 subroutine lsmpi_geoderiv_F_Slave(comm)
 use typedef
 use IIDFTKSM
+use typedeftype
+use dft_typetype
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1363,6 +1391,8 @@ end subroutine lsmpi_geoderiv_F_Slave
 !==========================================================
 subroutine lsmpi_geoderiv_G_Slave(comm)
 use typedef
+use typedeftype
+use dft_typetype
 use IIDFTKSM
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT

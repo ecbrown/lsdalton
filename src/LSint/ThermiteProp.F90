@@ -7,6 +7,7 @@ use thermite_integrals
 use OD_type
 use ls_util
 use OverlapType
+use integraloutput_typetype
 CONTAINS
 SUBROUTINE OVERLAPINTgen(INTEGRAL,ODC,nPrimP,JMAXA,JMAXB,JMAXT,JMAXD,JMAXM,SHGTF,&
      & AngmomA,AngmomB,ijkP,lupri)

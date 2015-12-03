@@ -1441,6 +1441,7 @@ subroutine build_setting_from_scratch(input,setting,nbast,nAtoms,Coord,Charge,&
   use io
 #ifdef VAR_MPI
   use lsmpi_type
+  use lsmpi_param
 #endif
   implicit none
   TYPE(DALTONINPUT)    :: input

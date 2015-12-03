@@ -11,14 +11,16 @@ module lsmpi_op
        & nullifyBasisset
   use basis_type, only: lsmpi_alloc_basissetinfo
   use memory_handling, only: mem_alloc,mem_dealloc, mem_shortintsize,&
-       & mem_realsize, mem_intsize, mem_allocated_mem_lstensor
+       & mem_realsize, mem_intsize, mem_allocated_mem_lstensor,&
+       & mem_change_background_alloc, mem_free_background_alloc,&
+       & mem_init_background_alloc
   use LSparameters
   use Matrix_Operations, only: mat_mpicopy, mtype_scalapack, matrix_type
   use matrix_operations_scalapack, only: pdm_matrixsync
   use molecule_typetype, only: MOLECULEINFO
-  use LSTENSOR_OPERATIONSMOD, only: lstensor_NULLIFY, lstensor,&
-       & slsaotensor_nullify,lsaotensor_nullify,&
-       & lsaotensor,slsaotensor
+  use LSTENSOR_TYPETYPE, only: lstensor,lsaotensor,slsaotensor
+  use LSTENSOR_OPERATIONSMOD, only: lstensor_NULLIFY, &
+       & slsaotensor_nullify,lsaotensor_nullify
   use LSTENSORmem, only: mem_LSTpointer_alloc, init_lstensorMem, &
        & retrieve_lstMemVal, free_lstensorMem, set_lstmemrealkbufferpointer
   use f12_module, only: GaussianGeminal

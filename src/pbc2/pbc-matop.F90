@@ -5,6 +5,8 @@ MODULE pbc_matrix_operations
 	USE lattice_vectors
 	USE files
 	USE fundamental
+        USE matrix_module
+        use matrix_operations
 
 CONTAINS
 

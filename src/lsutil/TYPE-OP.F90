@@ -16,12 +16,14 @@ MODULE TYPEDEF
  use ao_type
  use lsmatrix_type
  use matrix_module
+ use matrix_operations
  use matrix_util
  use integralOutput_type
  use integralOutput_typetype
  use LSTENSOR_OPERATIONSMOD
  use LSTENSOR_typetype
  use LSparameters
+ use memory_handling
  use GCtransMod
  use f12_module
 #ifdef VAR_MPI
@@ -46,6 +48,35 @@ INTERFACE typedef_setMolecules
   MODULE PROCEDURE typedef_setMolecules_1_1_1
   MODULE PROCEDURE typedef_setMolecules_1_1_1_1
 END INTERFACE !typedef_setMolecules
+
+private
+
+public :: set_integral_comm, integral_set_default_config, PRINT_LSITEM, &
+     & PRINT_DALTONINPUT, PRINT_LSSETTING, PRINT_MOLECULEINFO, &
+     & PRINT_BASISSETLIBRARY, PRINT_DALTONITEM, PRINT_IOITEM, &
+     & PRINT_MOLECULE_AND_BASIS, ATOM_FOR_EACH_BASISFUNC, PRINT_LEVEL2BASIS, &
+     & BASTYP, BASTYP2, PrintFragmentInfoAndBlocks, print_fragmentitem, &
+     & PRINT_FRAGMENTINFO, PRINT_BLOCKINFO, LS_FILLBUFFER, LS_EMPTYIBUF, &
+     & LS_EMPTYRBUF, LS_FILLNUCBUF, LS_EMPTYNUCBUF, LS_INITMMBUF, LS_FREEMMBUF,&
+     & INITBUFMEM, retrieve_output_slave, retrieve_output_mat_single, &
+     & retrieve_postprocess, retrieve_output_lstensor, &
+     & retrieve_output_maxGabelm, retrieve_screen_output, &
+     & retrieve_output_mat_array, retrieve_output_5dim, retrieve_output_4dim, &
+     & retrieve_postprocess_full, retrieve_output_3dim, retrieve_output_2dim, &
+     & retrieve_output_1dim, copy_setting, SET_SAMEALLFRAG, &
+     & typedef_setMolecules_2_1, typedef_setMolecules_2, &
+     & typedef_setMolecules_1, typedef_setMolecules_1_1, &
+     & typedef_setMolecules_1_1_1, typedef_setMolecules_1_1_1_1, &
+     & typedef_setMolecules_4, typedef_set_default_setting, &
+     & typedef_init_setting, typedef_free_setting, &
+     & typedef_setIntegralSchemeFromInput, typedef_printScheme, alloc_sync_ls, &
+     & ALLOC_SYNC_DALTONINPUT, ALLOC_SYNC_BASISSETINFO, &
+     & print_reduced_screening_info, print_aoAtomInfo, print_aoBatchInfo, &
+     & copy_reduced_screening_info, init_reduced_screen_info, &
+     & init_aoAtomInfo, free_reduced_screen_info, free_aoAtomInfo, &
+     & free_aobatchinfo, typedef_setlist_valence2full, getAtomicCenters,&
+     & getNbasis,count_ncore,retrieve_output,typedef_setMolecules
+
 
 Contains
 subroutine set_integral_comm(setting,comm)

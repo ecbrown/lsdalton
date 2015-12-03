@@ -47,6 +47,7 @@ use dec_typedef_module,only: dec_set_default_config, DECinfo,MODEL_MP2,&
 use optimization_input, only: optimization_set_default_config, ls_optimization_input
 use ls_dynamics, only: ls_dynamics_init, ls_dynamics_input
 use lattice_vectors, only: pbc_setup_default
+use files,only: access_stream
 use localization_input
 use davidson_settings, only: davidson_default_SCF, davidson_default
 use molecule_type, only: free_moleculeinfo
@@ -75,7 +76,7 @@ use pcm_config, only: pcmtype, pcm_configure, pcm_input
 #endif
 use LSparameters
 use iidftksmwork, only: dft_dogga_dometa
-
+use basis_typetype
 private
 public :: config_set_default_config, config_read_input, config_shutdown,&
      & config_free, set_final_config_and_print

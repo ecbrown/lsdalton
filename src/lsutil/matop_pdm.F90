@@ -55,13 +55,31 @@ module matrix_operations_pdmm
   integer(kind=ls_mpik) :: pdmm_comm
   integer(kind=ls_mpik) :: pdmm_collector
   logical :: pdmm_member
-  save
   Type(MatrixPDMp) :: pdmm_Marray(500)
   integer :: pdmm_MaxAllocatedMat
   integer :: BLOCK_SIZE_PDM
 !  integer(kind=8) :: iwrkTensor
 !  real(realk),pointer :: wrkTensor(:)
   logical :: pdmm_mpi_set
+
+  private
+
+  public :: pdmm_mpi_set,BLOCK_SIZE_PDM,pdmm_MaxAllocatedMat,&
+       & pdmm_member,pdmm_collector,pdmm_comm,pdmm_mynum,&
+       & pdmm_nodtot,pdmm_master,MatrixPDMp,&
+       & InitMatrixModulePDM, FreeMatrixModulePDM, MARRAY_NULLIFY, &
+       & mat_pdmm_init, mat_pdmm_free, mat_pdmm_set_from_full, &
+       & mat_pdmm_to_full, mat_pdmm_print, mat_pdmm_trans, mat_pdmm_dpotrf, &
+       & mat_pdmm_dpotrs, mat_pdmm_dpotri, mat_pdmm_inv, mat_pdmm_assign, &
+       & mat_pdmm_copy, mat_pdmm_mul, mat_pdmm_max_elm, mat_pdmm_min_elm, &
+       & mat_pdmm_dmul, mat_pdmm_hmul, mat_pdmm_add, mat_pdmm_add_identity, &
+       & mat_pdmm_identity, mat_pdmm_daxpy, mat_pdmm_diag_f, mat_pdmm_dsyev, &
+       & mat_pdmm_dsyevx, mat_pdmm_scal, mat_pdmm_zero, mat_pdmm_dposv, &
+       & mat_pdmm_chol, mat_pdmm_retrieve_block, mat_pdmm_extract_diagonal, &
+       & mat_pdmm_dger, mat_pdmm_create_block, dummy_no_use, &
+       & mat_pdmm_tr,mat_pdmm_trAB,mat_pdmm_dotproduct,&
+       & mat_pdmm_sqnorm2,mat_pdmm_outdia_sqnorm2
+
 contains
   subroutine InitMatrixModulePDM()
     implicit none
@@ -892,11 +910,14 @@ end module matrix_operations_pdmm
 
 #ifdef VAR_ENABLE_TENSORS
 SUBROUTINE PDMM_GRIDINIT(NBAST)
+  use precision
+  use lsparameters
   use matrix_operations_pdmm
   use matrix_module
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_type
+  use lsmpi_param
 #endif
   IMPLICIT NONE
   INTEGER(KIND=LS_MPIK) :: PR, PC, TMP(2), IERR, I, NBAST,nSlaves
@@ -918,17 +939,19 @@ SUBROUTINE PDMM_GRIDINIT(NBAST)
 END SUBROUTINE PDMM_GRIDINIT
 
 SUBROUTINE PDMM_GRIDEXIT()
-   use matrix_operations_pdmm
+  use lsparameters
+  use matrix_operations_pdmm
 #ifdef VAR_MPI
-   use infpar_module
-   use lsmpi_type
+  use infpar_module
+  use lsmpi_type
+  use lsmpi_param
 #endif
-   IMPLICIT NONE
+  IMPLICIT NONE
 #ifdef VAR_MPI
-   call ls_mpibcast(PDMMGRIDEXIT,infpar%master,MPI_COMM_LSDALTON)
+  call ls_mpibcast(PDMMGRIDEXIT,infpar%master,MPI_COMM_LSDALTON)
 #endif
-   ENTRY PDMM_GRIDEXIT_SLAVE
-   call FreeMatrixModulePDM
- END SUBROUTINE PDMM_GRIDEXIT
+  ENTRY PDMM_GRIDEXIT_SLAVE
+  call FreeMatrixModulePDM
+END SUBROUTINE PDMM_GRIDEXIT
 #endif
 

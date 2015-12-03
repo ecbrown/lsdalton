@@ -100,7 +100,6 @@ end type PDBSvec
 
 ! the type PDBSvec keeps track on which vectors has been written on disk 
 ! such that no vectors are calculated twice 
-
 contains
 
 !Added to avoid "has no symbols" linking warning

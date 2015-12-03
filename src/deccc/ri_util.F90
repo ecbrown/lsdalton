@@ -28,6 +28,7 @@ module ri_util_module
   use IchorErimoduleHost
   use iso_c_binding
   use background_buffer_module
+  use molecule_typetype
 #ifdef VAR_OPENACC
   use openacc
 #endif

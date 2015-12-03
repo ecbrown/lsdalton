@@ -24,6 +24,7 @@ MODULE initial_guess
   use dal_interface
   use memory_handling
   use precision
+  use GCtransMod
   implicit none
   private
   public :: starting_guess_entry, get_initial_dens!, asymmetrize_starting_guess

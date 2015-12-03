@@ -31,6 +31,11 @@ MODULE integraldriver
   use thermite_distributeK
   use thermite_distributeK2
   use math_fun
+  use matrix_operations
+#ifdef VAR_MPI
+  use infpar_module
+#endif
+
 SAVE
 TYPE LINKshell
 integer,pointer :: Belms(:)

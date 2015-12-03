@@ -6,6 +6,8 @@ USE precision
 USE lattice_type
 USE lattice_vectors
 USE pbc_msc
+use matrix_module
+use matrix_operations
 
 CONTAINS
 

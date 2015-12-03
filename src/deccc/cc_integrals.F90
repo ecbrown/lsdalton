@@ -3451,10 +3451,10 @@ contains
        call lsmpi_local_reduction( time_cont4_tot, infpar%master )
 
        call lsmpi_local_reduction(phase_cntrs,nphases,infpar%master)
-#endif
        unlock_time   = time_lsmpi_win_unlock - unlock_time
        waiting_time  = time_lsmpi_wait       - waiting_time
        flushing_time = time_lsmpi_win_flush  - flushing_time
+#endif
 
        unlock_time_min    = unlock_time
        waiting_time_min   = waiting_time      
@@ -3852,8 +3852,7 @@ end subroutine cc_gmo_data_slave
 subroutine get_mo_integral_par_slave()
   use dec_typedef_module
   use daltoninfo
-!  use tensor_interface_module
-  use tensor_type_def_module
+  use tensor_interface_module
   use typedeftype, only: lsitem
   use decmpi_module, only: wake_slaves_for_simple_mo
   use ccintegrals, only : get_mo_integral_par

@@ -11,7 +11,7 @@ use typedeftype, only: lsitem
 use molecule_typetype, only: moleculeinfo
 use molecule_type, only: free_moleculeinfo
 use memory_handling, only: mem_alloc, mem_dealloc
-use typedef, only: copy_molecule
+use molecule_type, only: copy_molecule
 use matrix_operations, only :mat_init,mat_free
 use energy_and_deriv, only: get_energy, get_gradient
 use ls_util, only: ls_print_gradient

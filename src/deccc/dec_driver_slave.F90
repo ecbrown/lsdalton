@@ -17,7 +17,9 @@ module dec_driver_slave_module
   use DALTONINFO, only: ls_free
   use BUILDAOBATCH
   use background_buffer_module
-
+  use lsmpi_param
+  use lsparameters
+  use memory_handling
 
 
   ! DEC DEPENDENCIES (within deccc directory) 

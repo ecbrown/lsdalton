@@ -6,10 +6,13 @@ MODULE BUILDBASISSET
   use LSMatrix_Operations_dense
   use lstiming
   use memory_handling
-  use AO_TypeType, only: ExpThr
+  use AO_TypeType, only: ExpThr, maxAOangmom
   use molecule_type
   use files
+  use LSmatrix_type
   use molecule_module
+  use basis_typetype
+  use basis_type
   TYPE CAR200
     CHARACTER(len=200) :: p
   END TYPE CAR200

@@ -19,6 +19,8 @@ module plt_driver_module
   use davidson_settings
   use IntegralInterfaceMOD!,only:II_Get_overlap
   use files
+  use GCtransMod
+  use basis_type
   private
   public :: plt_wrapper, pltinfo_set_default_config, config_plt_input, &
        & config_pltgrid_input, construct_plt_file_driver, &

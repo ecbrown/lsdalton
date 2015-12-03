@@ -2704,7 +2704,8 @@ module cc_tools_module
             dims = [nb,nb,la,lg]
             tdim = [bs,bs,as,gs]
 
-            call tensor_get_ntpm(dims,tdim,4,ntpm,ntiles = ntiles)
+            ntpm = get_ntpm(dims,tdim,4)
+            ntiles = product(ntpm)
 
             do i = 1, ntiles
 

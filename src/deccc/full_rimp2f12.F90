@@ -11,6 +11,11 @@ use matrix_module
 use matrix_operations
 use memory_handling
 use LSTIMING
+use lsparameters
+#ifdef VAR_MPI
+use infpar_module
+use lsmpi_type
+#endif
 !use dec_fragment_utils
 use CABS_operations
 use ccintegrals,only:get_ao_fock
