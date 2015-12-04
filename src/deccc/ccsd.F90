@@ -3890,7 +3890,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, twall = time_int1 )
            do i = 1, Cint%get_nlti()
 
-              call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%get_mode())
+              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
 
               ndimA  = Cint%ti(i)%d(1)
               ndimB  = Cint%ti(i)%d(2)
@@ -4063,7 +4063,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, twall = time_int2 )
            do i = 1, Cint%get_nlti()
 
-              call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%get_mode())
+              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
 
               ndimA  = Cint%ti(i)%d(1)
               ndimB  = Cint%ti(i)%d(2)
