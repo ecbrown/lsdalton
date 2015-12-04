@@ -74,6 +74,8 @@ option(ENABLE_DEC            "Enable Divide-Expand-Consolidate module"          
 option(FORCE_DEC             "Force Enable Divide-Expand-Consolidate module"    OFF)
 option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             OFF)
 option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
+#external dependent option
+option(ENABLE_TENSORS "Enable parallel distributed tensors" OFF)
 
 # Gen1Int interface, OpenRSP needs QcMatrix library
 if(ENABLE_OPENRSP)
@@ -122,6 +124,15 @@ endif()
 # cmake_dependent_option(ENABLE_TENSORS "Use ScaTeLib" ON "ENABLE_DEC" OFF)
 if( ENABLE_DEC )
    set(ENABLE_TENSORS ON)
+else()
+   if(ENABLE_MPI)
+      if( NOT ENABLE_MPI3_FEATURES )
+         set(ENABLE_TENSORS OFF)
+      endif()
+   endif()
+   if( NOT PTR_RESHAPE_WORKS )
+      set(ENABLE_TENSORS OFF)
+   endif()
 endif()
 
 include(ConfigSafeGuards)

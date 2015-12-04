@@ -172,8 +172,8 @@ module cc_tools_module
       nvr = nv * (nv + 1) / 2
       nor = no * (no + 1) / 2
 
-      nvrs = tpl%tdim(2)
-      nors = tpl%tdim(1)
+      nvrs = tpl%get_tdim_idx(2)
+      nors = tpl%get_tdim_idx(1)
 
       call mem_alloc(buf1,t2%tsize)
       call mem_alloc(buf2,t2%tsize)
@@ -197,7 +197,7 @@ module cc_tools_module
          !build list of tiles to get for the current tpl tile
          !get offset for tile counting
          do j=1,tpl%get_mode()
-            otpl(j)=(otpl(j)-1)*tpl%tdim(j)
+            otpl(j)=(otpl(j)-1)*tpl%get_tdim_idx(j)
          enddo
 
          dcged = tpl%ti(lt)%d(2)
@@ -216,7 +216,8 @@ module cc_tools_module
 
                call calc_i_geq_j(gcged,nv,c,d)
 
-               mtile = [ (c-1)/t2%tdim(1)+1 , (d-1)/t2%tdim(2)+1, (j-1)/t2%tdim(3)+1, (i-1)/t2%tdim(4)+1 ]
+               mtile = [ (c-1)/t2%get_tdim_idx(1)+1 , (d-1)/t2%get_tdim_idx(2)+1,&
+                       & (j-1)/t2%get_tdim_idx(3)+1,  (i-1)/t2%get_tdim_idx(4)+1 ]
 
                ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
 
@@ -281,10 +282,10 @@ module cc_tools_module
 #endif
 
             !get offset for tile counting
-            ot2(1)=(mtile(1)-1)*t2%tdim(1)
-            ot2(2)=(mtile(2)-1)*t2%tdim(2)
-            ot2(3)=(mtile(3)-1)*t2%tdim(3)
-            ot2(4)=(mtile(4)-1)*t2%tdim(4)
+            ot2(1)=(mtile(1)-1)*t2%get_tdim_idx(1)
+            ot2(2)=(mtile(2)-1)*t2%get_tdim_idx(2)
+            ot2(3)=(mtile(3)-1)*t2%get_tdim_idx(3)
+            ot2(4)=(mtile(4)-1)*t2%get_tdim_idx(4)
 
             da = tdim(1)
             db = tdim(2)
@@ -366,7 +367,7 @@ module cc_tools_module
          !build list of tiles to get for the current tmi tile
          !get offset for tile counting
          do j=1,tmi%get_mode()
-            otmi(j)=(otmi(j)-1)*tmi%tdim(j)
+            otmi(j)=(otmi(j)-1)*tmi%get_tdim_idx(j)
          enddo
 
          dcged = tmi%ti(lt)%d(2)
@@ -385,7 +386,8 @@ module cc_tools_module
 
                call calc_i_geq_j(gcged,nv,c,d)
 
-               mtile = [ (c-1)/t2%tdim(1)+1 , (d-1)/t2%tdim(2)+1, (j-1)/t2%tdim(3)+1, (i-1)/t2%tdim(4)+1 ]
+               mtile = [ (c-1)/t2%get_tdim_idx(1)+1 , (d-1)/t2%get_tdim_idx(2)+1, &
+                        &(j-1)/t2%get_tdim_idx(3)+1,  (i-1)/t2%get_tdim_idx(4)+1 ]
 
                ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
 
@@ -450,10 +452,10 @@ module cc_tools_module
 #endif
 
             !get offset for tile counting
-            ot2(1)=(mtile(1)-1)*t2%tdim(1)
-            ot2(2)=(mtile(2)-1)*t2%tdim(2)
-            ot2(3)=(mtile(3)-1)*t2%tdim(3)
-            ot2(4)=(mtile(4)-1)*t2%tdim(4)
+            ot2(1)=(mtile(1)-1)*t2%get_tdim_idx(1)
+            ot2(2)=(mtile(2)-1)*t2%get_tdim_idx(2)
+            ot2(3)=(mtile(3)-1)*t2%get_tdim_idx(3)
+            ot2(4)=(mtile(4)-1)*t2%get_tdim_idx(4)
 
             da = tdim(1)
             db = tdim(2)

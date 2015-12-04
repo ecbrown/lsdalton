@@ -143,7 +143,7 @@ function precondition_doubles_newarr(omega2,ppfock,qqfock,loc,bg) result(prec)
       !make sure all data is in the correct for this routine, that is omega2 is
       !TT_TILED_DIST and ppfock%addr_p_arr and qqfock%addr_p_arr are associated
 
-      call tensor_minit(prec,dims,4,atype="TDAR",tdims=int(omega2%tdim,kind=tensor_int)&
+      call tensor_minit(prec,dims,4,atype="TDAR",tdims=int(omega2%get_tdim(),kind=tensor_int)&
          &,fo=int(omega2%offset,kind=tensor_int),bg=bg)
       call tensor_change_atype_to_rep(ppfock,loc)
       call tensor_change_atype_to_rep(qqfock,loc)
@@ -1023,8 +1023,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      o2v2                     = int((i8*nv2)*no2,kind=long)
      nor                      = no*(no+1)/2
      nvr                      = nv*(nv+1)/2
-     vs                       = t2%tdim(1)
-     os                       = t2%tdim(3)
+     vs                       = t2%get_tdim_idx(1)
+     os                       = t2%get_tdim_idx(3)
      residual_nr              = RN_RESIDUAL_INT_DRIVEN
      nors                     = get_split_scheme_0(nor)
      nvrs                     = get_split_scheme_0(nvr)
@@ -3543,8 +3543,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      o2v2                     = int((i8*nv2)*no2,kind=long)
      nor                      = no*(no+1)/2
      nvr                      = nv*(nv+1)/2
-     vs                       = t2%tdim(1)
-     os                       = t2%tdim(3)
+     vs                       = t2%get_tdim_idx(1)
+     os                       = t2%get_tdim_idx(3)
      residual_nr              = RN_YET_ANOTHER_RES
      bs                       = vs
      nors                     = get_split_scheme_0(nor)
@@ -3890,17 +3890,17 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, twall = time_int1 )
            do i = 1, Cint%get_nlti()
 
-              call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%get_mode())
+              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
 
               ndimA  = Cint%ti(i)%d(1)
               ndimB  = Cint%ti(i)%d(2)
               ndimC  = Cint%ti(i)%d(3)
               ndimD  = Cint%ti(i)%d(4)
 
-              startA = 1  + (starts(1)-1)*Cint%tdim(1)
-              startB = 1  + (starts(2)-1)*Cint%tdim(2)
-              startC = fa + (starts(3)-1)*Cint%tdim(3)
-              startD = fg + (starts(4)-1)*Cint%tdim(4)
+              startA = 1  + (starts(1)-1)*Cint%get_tdim_idx(1)
+              startB = 1  + (starts(2)-1)*Cint%get_tdim_idx(2)
+              startC = fa + (starts(3)-1)*Cint%get_tdim_idx(3)
+              startD = fg + (starts(4)-1)*Cint%get_tdim_idx(4)
 
               call II_GET_ERI_INTEGRALBLOCK_INQUIRE(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                  & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
@@ -4063,17 +4063,17 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, twall = time_int2 )
            do i = 1, Cint%get_nlti()
 
-              call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%get_mode())
+              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
 
               ndimA  = Cint%ti(i)%d(1)
               ndimB  = Cint%ti(i)%d(2)
               ndimC  = Cint%ti(i)%d(3)
               ndimD  = Cint%ti(i)%d(4)
 
-              startA = fa + (starts(1)-1)*Cint%tdim(1)
-              startB = 1  + (starts(2)-1)*Cint%tdim(2)
-              startC = fg + (starts(3)-1)*Cint%tdim(3)
-              startD = 1  + (starts(4)-1)*Cint%tdim(4)
+              startA = fa + (starts(1)-1)*Cint%get_tdim_idx(1)
+              startB = 1  + (starts(2)-1)*Cint%get_tdim_idx(2)
+              startC = fg + (starts(3)-1)*Cint%get_tdim_idx(3)
+              startD = 1  + (starts(4)-1)*Cint%get_tdim_idx(4)
 
               call II_GET_ERI_INTEGRALBLOCK_INQUIRE(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                  & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
@@ -4894,7 +4894,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      order4 = [1,2,3,4]
      call tensor_contract(-1.0E0_realk,t2,int2,[4],[1],1,1.0E0_realk,omega2,order4,force_sync=.true.)
 
-     call tensor_minit(int3,omega2%get_dims(),4,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR",local=local)
+     call tensor_minit(int3,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),atype="TDAR",local=local)
 
      call tensor_free(int1)
      call tensor_free(int2)
@@ -5034,8 +5034,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         nnod             = infpar%lg_nodtot
         me               = infpar%lg_mynum
         mode             = int(MPI_MODE_NOCHECK,kind=ls_mpik)
-        vs               = t2%tdim(1)
-        os               = t2%tdim(3)
+        vs               = t2%get_tdim_idx(1)
+        os               = t2%get_tdim_idx(3)
 
         call tensor_lock_local_wins(omega2,'e',mode)
 
@@ -5063,7 +5063,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         ord = [1,2,3,4]
         call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord, force_sync=.true.)
 
-        call tensor_ainit(Pijab_om2,omega2%get_dims(),4,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR")
+        call tensor_ainit(Pijab_om2,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),atype="TDAR")
 
         call tensor_lock_local_wins(Pijab_om2,'e',mode)
         call tensor_unlock_local_wins(omega2)
@@ -5140,8 +5140,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      mode   = MPI_MODE_NOCHECK
      o2v2   = int((i8*no)*no*nv*nv,kind=8)
      master = ( me == 0_ls_mpik )
-     os     = govov%tdim(1)
-     vs     = govov%tdim(2)
+     os     = govov%get_tdim_idx(1)
+     vs     = govov%get_tdim_idx(2)
      atype  = "TDAR"
 
      if(.not.alloc_in_dummy)call tensor_unlock_wins(omega2,.true.)

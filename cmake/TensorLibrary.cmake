@@ -1,4 +1,3 @@
-option(ENABLE_TENSORS "Enable parallel distributed tensors" OFF)
 
 if(ENABLE_TENSORS)
     add_definitions(-DVAR_ENABLE_TENSORS)

@@ -2454,10 +2454,10 @@ contains
     !segmets are set to the same lengths. Same dimensions are required to
     !have the same segmenting, therefore it may be overwritten several times
     do i = 1, integral%get_mode()
-       if(integral%get_dims_idx(i) == n1) n1s = integral%tdim(i)
-       if(integral%get_dims_idx(i) == n2) n2s = integral%tdim(i)
-       if(integral%get_dims_idx(i) == n3) n3s = integral%tdim(i)
-       if(integral%get_dims_idx(i) == n4) n4s = integral%tdim(i)
+       if(integral%get_dims_idx(i) == n1) n1s = integral%get_tdim_idx(i)
+       if(integral%get_dims_idx(i) == n2) n2s = integral%get_tdim_idx(i)
+       if(integral%get_dims_idx(i) == n3) n3s = integral%get_tdim_idx(i)
+       if(integral%get_dims_idx(i) == n4) n4s = integral%get_tdim_idx(i)
     enddo
 
     if( integral%get_dims_idx(1) /= n1 .or. integral%get_dims_idx(2) /= n2 .or. &
@@ -3001,7 +3001,7 @@ contains
              !TODO: introduce OMP in order to speed up the routine
              do t1 = 1, integral%ntpm(1)
 
-                startA = 1 + (t1-1)*integral%tdim(1)
+                startA = 1 + (t1-1)*integral%get_tdim_idx(1)
                 if(((n1-(t1-1)*n1s)/n1s)>=1)then
                    ndimA=n1s
                 else
@@ -3018,7 +3018,7 @@ contains
 
                 do t2 = 1, integral%ntpm(2)
 
-                   startB = 1 + (t2-1)*integral%tdim(2)
+                   startB = 1 + (t2-1)*integral%get_tdim_idx(2)
                    if(((n2-(t2-1)*n2s)/n2s)>=1)then
                       ndimB=n2s
                    else
@@ -3035,7 +3035,7 @@ contains
 
                    do t3 = 1, integral%ntpm(3)
 
-                      startC = 1 + (t3-1)*integral%tdim(3)
+                      startC = 1 + (t3-1)*integral%get_tdim_idx(3)
                       if(((n3-(t3-1)*n3s)/n3s)>=1)then
                          ndimC=n3s
                       else
@@ -3052,7 +3052,7 @@ contains
 
                       do t4 = 1, integral%ntpm(4)
 
-                         startD = 1 + (t4-1)*integral%tdim(4)
+                         startD = 1 + (t4-1)*integral%get_tdim_idx(4)
                          if(((n4-(t4-1)*n4s)/n4s)>=1)then
                             ndimD=n4s
                          else
@@ -3205,17 +3205,17 @@ contains
           call tensor_ainit(Cint, [nb,nb,la,lg], 4, local=local, atype="TDAR", tdims=[bs,bs,as,gs])
           do i = 1, Cint%get_nlti()
 
-             call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%get_mode())
+             call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
 
              ndimA  = Cint%ti(i)%d(1)
              ndimB  = Cint%ti(i)%d(2)
              ndimC  = Cint%ti(i)%d(3)
              ndimD  = Cint%ti(i)%d(4)
 
-             startA = 1  + (starts(1)-1)*Cint%tdim(1)
-             startB = 1  + (starts(2)-1)*Cint%tdim(2)
-             startC = fa + (starts(3)-1)*Cint%tdim(3)
-             startD = fg + (starts(4)-1)*Cint%tdim(4)
+             startA = 1  + (starts(1)-1)*Cint%get_tdim_idx(1)
+             startB = 1  + (starts(2)-1)*Cint%get_tdim_idx(2)
+             startC = fa + (starts(3)-1)*Cint%get_tdim_idx(3)
+             startD = fg + (starts(4)-1)*Cint%get_tdim_idx(4)
 
              call II_GET_ERI_INTEGRALBLOCK_INQUIRE(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                 & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&

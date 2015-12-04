@@ -1042,8 +1042,8 @@ contains
        o2v2                     = int((i8*nv2)*no2,kind=long)
        nor                      = no*(no+1)/2
        nvr                      = nv*(nv+1)/2
-       vs                       = t2%tdim(1)
-       os                       = t2%tdim(3)
+       vs                       = t2%get_tdim_idx(1)
+       os                       = t2%get_tdim_idx(3)
        
        ! Memory info
        ! ***********
