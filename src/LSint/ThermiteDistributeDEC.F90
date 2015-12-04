@@ -9,6 +9,7 @@ MODULE thermite_distributeDEC
   use BuildBasisSet
 !  use ODbatches
   use OD_type
+  use OD_typetype
   use sphcart_matrices
   use precision
   use lstiming
@@ -18,6 +19,13 @@ MODULE thermite_distributeDEC
   use OverlapType
   use ThermiteIntTransform_module
   use integraloutput_typetype
+  use integral_type
+
+  private
+
+  public :: Explicit4CenterDEC,EXPLICIT4CENTERDECK,wrapInitThermiteIntThreadID,&
+       & BuildMyjobsList,AOtoMO3CenterDEC,EXPLICIT3CENTERDEC,EXPLICIT4CENTERDEC2
+
   CONTAINS
 !DEC wants the integrals in (nbast,nbast,dim3,dim4) but it is faster 
 !to calculate them as (dim3,dim4,nbast,nbast) 

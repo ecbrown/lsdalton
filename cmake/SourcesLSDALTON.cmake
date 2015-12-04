@@ -131,7 +131,6 @@ set(LSUTIL_TYPEOP_SOURCES
     src/lsutil/GCtrans.F90
     src/lsutil/Build_AOBATCH.F90
     )
-#The Files above this line have been made private. TK
 set(LSUTILLIB_SOURCES
     src/lsutil/lowdin.F90
     src/lsutil/AtomicSparse.F90

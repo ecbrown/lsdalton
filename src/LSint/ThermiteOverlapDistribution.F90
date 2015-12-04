@@ -98,6 +98,28 @@ LOGICAL                :: Jengine
 TYPE(TUVitem),pointer  :: TUV
 END TYPE Integralitem
 
+private 
+
+public :: Integralitem, Allocitem, SET_OVERLAP, MEM_OVERLAP, &
+     & MEM_SINGLE_OVERLAP, MEM_ORBITAL, MEM_OVERLAP1, getDerivComp, &
+     & INIT_OVERLAP, MEM_INIT_OVERLAP, ALLOC_OVERLAP, ALLOC_ORBITAL, &
+     & SetPassOrbitals, FinalizePass, FREE_OVERLAP, SET_FTUV, SETUPFTUVS1, &
+     & ftuvbasiscontraction, ftuvbasiscontraction_ca, GET_NPRIMITIVES, &
+     & SET_ORBITAL, PRINT_OVERLAP, PRINT_ORBITAL, BuildEcoeffTensor, &
+     & BuildEcoeffTensor_PA, DERLONDON_ETIJ, BuildEcoeffTensor_PA_old, &
+     & PrintContractEcoeff, SphericalTransformation, &
+     & SphericalTransformation_PA, SphericalTransformation1, &
+     & SphericalTransformation2, Buildsphericaltransformation, &
+     & PrintSphericalTransformation, ConstructContraction_PA, &
+     & PrintOverlapContraction, GET_ECOEFF, CART_ECOEFFS, ECOEF_ICASES, &
+     & ECOEF_IJCASES, PRN_ECOEFFS, PRN_ECINFO, HERM_ECOEFFS, &
+     & ECOEF_ICASES_HERM, ECOEF_IJCASES_HERM, SET_FTUVbatches, AddODtoFTUV, &
+     & InitFTUVbatches, MemFTUVbatches, SelectODTypesFromODbatch, &
+     & GET_NPRIM_FROM_ODBATCH, INIT_PASS, PrintTensor, GET_IJK, &
+     & SelectODPassTypes2, Allocitem_free, Allocitem_alloc, &
+     & ALLOCITEM_COLLECT, Allocitem_init, Allocitem_zero, Allocitem_print, &
+     & SET_ALLOC, INIT_PASS_FROM_OVERLAP, MEM_PASS_FROM_OVERLAP, &
+     & getTotalGeoComp, getODgeoComp
 CONTAINS
 !> \brief One of two routines to set up the overlap (and the two corresponding orbitals) from the OD-batch
 !> \author S. Reine and T. Kjaergaard

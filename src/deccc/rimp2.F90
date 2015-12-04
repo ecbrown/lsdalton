@@ -18,6 +18,7 @@ use typedeftype
 use BUILDAOBATCH
 use typedef
 use molecule_module
+use molecule_typetype
 use memory_handling
 use screen_mod
 use lsparameters

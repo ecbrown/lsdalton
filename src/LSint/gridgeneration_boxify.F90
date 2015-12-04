@@ -34,6 +34,13 @@ integer,pointer :: atom_idx(:)
 integer,pointer :: points(:)
 INTEGER         :: npoints
 END TYPE bunchpoints
+
+private
+
+public :: BuildBoxes,build_keypointer,add_keypointer,determine_nboxes,&
+     & free_box,print_box2,print_box,BOX_NACTORBGETBLOCKS,split_box,&
+     & AddAtomicidxToBox,bunchpoints,gridboxtype
+
 CONTAINS
 Subroutine BuildBoxes(gridBox,COOR2,GlobalmaxGridpoints,totalpoints,RSHEL,&
      & MAXNSHELL,SHELL2ATOM,NBAST,NATOMS,atomcenterX,atomcenterY,atomcenterZ,&

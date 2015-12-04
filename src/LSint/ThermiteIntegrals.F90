@@ -9,6 +9,11 @@ use thermite_OD
 use LSparameters
 use OverlapType
 use f12_module
+use OD_typetype
+use integral_type
+use memory_handling
+use ls_util
+use SphCart_Matrices
 !****** INTEGRAND
 TYPE Integrand
 TYPE(OverlapPointer) :: P,Q
@@ -37,6 +42,16 @@ LOGICAL              :: kinetic
 LOGICAL              :: reverseOrder
 INTEGER              :: Operator
 END TYPE Integrand
+
+private 
+
+public :: Integrand, wtuvRecurrence, buildSJ000, buildSJ000_OP, buildGJ000, &
+     & buildGJ000Grad, buildGJ000Coulomb, buildRJ000, buildNuclearRJ000, &
+     & buildRJ000_OP_LA, buildRJ000_OP_HA, gammaTabulation, initTUVitem, &
+     & buildPrecalculatedSphmat, integralTUVindex, INTEGRALTUVSYMINDEX, &
+     & freeTUVitem, getMomtuv, multipoleRecurrence, StandardLoopX, &
+     & order_eq_one_loop, buildErfRJ000, buildErf2RJ000, distributeHermiteQ1,&
+     & printHermitePQ, addToTUVQ_PA, addToTUVQ1_PA, PrintTuvQ_old
 
 CONTAINS
 !> \brief wrapper to recurrence relation for hermite integrals Eq. (9.9.18-9.9.20) in the book \f[  R^{n}_{t+1,u,v}(p,\textbf{R}_{PC}) = t R^{n+1}_{t-1,u,v}(p,\textbf{R}_{PC}) + X_{pC} R^{n+1}_{t,u,v}(p,\textbf{R}_{PC})  \f]

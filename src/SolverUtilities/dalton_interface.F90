@@ -41,7 +41,7 @@ MODULE dal_interface
    use ls_util, only: ls_print_gradient
    use GCtransMod, only: GCAO2AO_transform_matrixD2,&
         & ao2gcao_transform_matrixf
-
+   use dft_typetype
 #ifdef BUILD_GEN1INT_LSDALTON
    ! debug GEN1INT
    use gen1int_host

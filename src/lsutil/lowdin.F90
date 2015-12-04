@@ -8,6 +8,12 @@ use matrix_operations
 use matrix_operations_aux
 use memory_handling
 use matrixp_operations, only: matrixp_nullify
+
+private
+
+public :: lowdin_schulz, lowdin_diag, lowdin_diag_S_minus1, &
+     & lowdin_diag_S_minus_sqrt
+
 !use lstiming!, only: lstimer
 contains
 

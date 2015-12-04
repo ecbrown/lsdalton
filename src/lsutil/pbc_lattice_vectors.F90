@@ -12,8 +12,13 @@ use lattice_type
 use memory_handling
 use fundamental
 
+private
+public :: pbc_setup_default,READ_LATT_VECTORS,translate_atom,&
+     & set_lattice_cells,newpbc_get_molecules,set_refcell,build_lvec_list,&
+     & build_nflvec_list,reset_lvec_list, free_lvec_list, free_lvec_data, &
+     & latt_2_std_coord, find_latt_vectors, pbcstruct_get_active_dims, &
+     & find_latt_index, reset_integral_computed, ifpbc_active
 CONTAINS
-
 
 SUBROUTINE pbc_setup_default(latt_config)
 IMPLICIT NONE

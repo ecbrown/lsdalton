@@ -13,6 +13,7 @@ MODULE integraldriver
   use BuildBasisSet
   use ODbatches
   use OD_type
+  use OD_typetype
   use sphcart_matrices
   use precision
   use lstiming
@@ -32,6 +33,9 @@ MODULE integraldriver
   use thermite_distributeK2
   use math_fun
   use matrix_operations
+  use matrix_module
+  use integral_type
+  use integraloutput_typetype
 #ifdef VAR_MPI
   use infpar_module
 #endif

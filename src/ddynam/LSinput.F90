@@ -11,6 +11,7 @@ Use ls_util
 Use dynamics_param
 Use matrix_module
 Use matrix_operations
+use molecule_typetype
 !
 !=======================================!
 ! Contains information for integration  !

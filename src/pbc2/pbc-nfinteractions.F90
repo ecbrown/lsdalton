@@ -2,6 +2,7 @@ MODULE pbc_interactions
   USE PRECISION
   USE fundamental
   USE TYPEDEF
+  USE TYPEDEFTYPE
   USE memory_handling
   USE integralinterfaceMOD
   USE matrix_module
@@ -11,6 +12,7 @@ MODULE pbc_interactions
   USE lattice_type
   USE lattice_vectors
   USE lstiming
+  use molecule_typetype
   CONTAINS
 
 !> \author Johannes Rekkedal
