@@ -180,7 +180,8 @@ contains
     real(realk) :: gradient(omega), eigvals(omega), k1(omega), k2(omega)
     real(realk) :: t(omega), t_old(omega), delta(omega)
     real(realk) :: hessian(omega, omega), U(omega, omega), eig_inv(omega, omega)
-    real(realk), parameter :: tolerance = 1.0e-6_realk
+    real(realk), parameter :: tolerance = 1.0e-006_realk
+    real(realk), parameter :: tolerance2 = 1.0e-002_realk
     integer, parameter :: maxitr = 128
     logical :: converged_p
 
@@ -189,17 +190,18 @@ contains
     converged_p = .false.
     itr = 0
     do while ((.not. converged_p) .and. (itr <= maxitr))
+       ! write (*,*) '********************************************************************************'
        diff_y_fx(:) = 1./x
        do k = 1, omega
-          diff_y_fx(:) = diff_y_fx(:) - w(k)*exp(-t_old(k)*x)
+          diff_y_fx(:) = diff_y_fx(:) - w(k)*exp(-t_old(k)*x(:)) !THIS IS THE PROBLEM!
        end do
        do l = 1, omega
           gradient(l) = -2.0E0_realk*sum((x*w(l)*exp(-t_old(l)*x))*diff_y_fx)
           do m = l, omega
              if (l == m) then
-                h_lm = 2.0E0_realk*sum(x**2*(w(l)**2*exp(-2*(t(l))*x) + w(l)*exp(-t(l)*x)*diff_y_fx))
+                h_lm = 2.0E0_realk*sum(x(:)**2*(w(l)**2*exp(-2*(t(l))*x(:)) + w(l)*exp(-t(l)*x(:))*diff_y_fx(:)))
              else
-                h_lm = 2.0E0_realk*sum(x**2*(w(l)*w(m)*exp(-(t(l) + t(m))*x)))
+                h_lm = 2.0E0_realk*sum(x(:)**2*(w(l)*w(m)*exp(-(t(l) + t(m))*x(:))))
              end if
              hessian(l, m) = h_lm
              hessian(m, l) = h_lm
@@ -210,7 +212,10 @@ contains
        U(:, :) = Hessian(:, :)
 
        call dsyev('v', 'u', omega, U, omega, eigvals, work, info1, info0)
+       ! write (*,*) 'gradient', gradient
+       ! write (*,*) 'hessian', hessian
        k1 = matmul(gradient, U)
+       ! write (*,*) 'k1', k1
        eig_inv(:, :) = 0.
        do k = 1, omega
           x0 = eigvals(k)
@@ -221,16 +226,26 @@ contains
           end if
           eig_inv(k, k) = x0
        end do
+       ! write (*,*) 'eig_inv', eig_inv
        k2(:) = 0.
        k2 = matmul(k1, eig_inv)
+       ! write (*,*) 'k2', k2
        delta(:) = 0.
        delta = matmul(U, k2)
+       ! write (*,*) 'delta', delta
        t(:) = t_old(:) + delta(:)
-       if (sum(delta(:)**2) < tolerance) then
+       ! write (*,*) 't', t
+       if (sum(delta(:)**2) < tolerance2) then
           converged_p = .true.
        end if
-       t_old(:) = t(:)
-       itr = itr +1
+       do k = 1, omega
+          if (t(k) < 0.0E0_realk) then
+             converged_p = .true.
+          else
+             t_old(:) = t(:)
+             itr = itr +1
+          end if
+       end do
     end do
     t_out(:) = t_old(:)
 
@@ -255,10 +270,10 @@ contains
     real(realk), intent(inout) :: t_out(omega)
 
     integer :: itr, s, ix, jx, ax, bx
-    integer, parameter :: maxitr = 16
+    integer, parameter :: maxitr = 512
     real(realk) :: w_err, t_err, xmin, xmax, q1_old, q2_old, q1, q2
-    real(realk), parameter :: tolerance = 1.0e-005
-    real(realk), parameter :: hard_tolerance = 1.0e-010
+    real(realk), parameter :: tolerance = 1.0e-006
+    real(realk), parameter :: hard_tolerance = 1.0e-005
     real(realk) :: w_new(omega), t_new(omega), w_old(omega), t_old(omega)
     logical :: converged_p
 
@@ -274,7 +289,7 @@ contains
     ! write (*,*) 'q1, q2', q1_old, q2_old
     w_out(:) = w_old(:)
     t_out(:) = t_old(:)
-    if ((q1_old > hard_tolerance) .and.(q2_old > hard_tolerance)) then
+    if ((q1_old > hard_tolerance) .or.(q2_old > hard_tolerance)) then
        itr = 1
        do while ((itr < maxitr) .and. (.not. converged_p))
           call get_t_given_w(w_old, t_new, t_old, omega, eps, N_tot, N_occ, N_virt, x)

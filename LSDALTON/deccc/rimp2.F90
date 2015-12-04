@@ -160,7 +160,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    !Laplace values
    real(realk),pointer :: epsLaplace(:)
    integer :: nepsLaplace
-   integer,parameter :: nLaplace=10
+   integer,parameter :: nLaplace=2
 ! Old Static values
 !   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ -0.003431, &
 !      & -0.023534, -0.088984, -0.275603, -0.757121, -1.906218, -4.485611, &
