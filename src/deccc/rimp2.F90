@@ -896,6 +896,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                   &MaxSize,' GB > memory available = ',MemInGBCollected,' GB'
             endif
             IF(MemInGBCollected.LT.(2*noccOut*noccOut*nvirt*nvirt)*8.0E-9_realk)THEN
+               print*,'noccOut',noccOut
+               print*,'nvirt',nvirt
+               print*,'MemInGBCollected',MemInGBCollected
+               print*,'(2*noccOut*noccOut*nvirt*nvirt)*8.0E-9_realk',(2*noccOut*noccOut*nvirt*nvirt)*8.0E-9_realk
                call lsquit('RIMP2: Not enough memory for Virtual tiling in rimp2 A',-1)
             ENDIF
             !When Performing Virtual tiling we need 3 intermediates of
@@ -1303,6 +1307,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                      &MaxSize,' GB > memory available = ',MemInGBCollected,' GB'
                endif
                IF(MemInGBCollected.LT.(2*nocc*nocc*nvirtOut*nvirtOut)*8.0E-9_realk)THEN
+                  print*,'nocc',nocc
+                  print*,'nvirtOut',nvirtOut
+                  print*,'MemInGBCollected',MemInGBCollected
+                  print*,'(2*nocc*nocc*nvirtOut*nvirtOut)*8.0E-9_realk',(2*nocc*nocc*nvirtOut*nvirtOut)*8.0E-9_realk
                   call lsquit('RIMP2: Not enough memory for Occupied tiling in rimp2 A',-1)
                ENDIF
                !When Performing Occupied tiling we need 3 intermediates of

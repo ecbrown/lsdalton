@@ -565,15 +565,18 @@ module f12_routines_module
     call mat_free(CMO(1))
   end subroutine MO_halftransform_AOMatrix
 
-  subroutine F12_RI_transform_realMat(Mat,ndim1,ndim2,Cri,nCabsAO)
+  subroutine F12_RI_transform_realMat(Mat,ndim1,ndim2,Cri,nCabsAO,LHS,RHS)
     implicit none
-    integer,intent(in) :: ndim1,ndim2,nCabsAO
+    logical,intent(in) :: LHS,RHS
+    integer,intent(in) :: ndim1,ndim2,nCabsAO    
     real(realk),intent(inout) :: Mat(ndim1,ndim2)
     real(realk),intent(in) :: Cri(nCabsAO,nCabsAO)
     !local variables
     real(realk),pointer :: tmp(:,:)
     call mem_alloc(tmp,ndim1,ndim2)
-    IF((ndim1.EQ.nCabsAO).AND.(ndim2.EQ.nCabsAO))THEN
+    IF(LHS.AND.RHS)THEN
+       IF(ndim1.NE.nCabsAO)call lsquit('Error in F12_RI_transform_realMat',-1)
+       IF(ndim2.NE.nCabsAO)call lsquit('Error in F12_RI_transform_realMat',-1)
        !       call DGEMM('t','n',Cri%ncol,Mat%ncol,Cri%nrow,1E0_realk,&
        !            &Cri,Cri%nrow,Mat,Mat%nrow,0E0_realk,tmp,tmp%nrow)
        !       call DGEMM('n','n',Tmp%nrow,Cri%ncol,Tmp%ncol,1E0_realk,&
@@ -582,11 +585,13 @@ module f12_routines_module
             &Cri,nCabsAO,Mat,ndim1,0E0_realk,tmp,ndim1)
        call DGEMM('n','n',ndim1,nCabsAO,ndim2,1E0_realk,&
             &Tmp,ndim1,Cri,nCabsAO,0E0_realk,Mat,ndim1)
-    ELSEIF(ndim1.EQ.nCabsAO)THEN
+    ELSEIF(LHS)THEN
+       IF(ndim1.NE.nCabsAO)call lsquit('Error in F12_RI_transform_realMat',-1)
        call DGEMM('t','n',nCabsAO,ndim2,nCabsAO,1E0_realk,&
             &Cri,nCabsAO,Mat,ndim1,0E0_realk,tmp,ndim1)
        call DCOPY(ndim1*ndim2,Tmp,1,Mat,1)
-    ELSEIF(ndim2.EQ.nCabsAO)THEN
+    ELSEIF(RHS)THEN
+       IF(ndim2.NE.nCabsAO)call lsquit('Error in F12_RI_transform_realMat',-1)
        call DGEMM('n','n',ndim1,nCabsAO,ndim2,1E0_realk,&
             &Mat,ndim1,Cri,nCabsAO,0E0_realk,Tmp,ndim1)
        call DCOPY(ndim1*ndim2,Tmp,1,Mat,1)
@@ -610,7 +615,7 @@ module f12_routines_module
        call DGEMM('t','n',nCabsMO,ndim2,nCabsAO,1E0_realk,&
             &Ccabs,nCabsAO,AOMat,ndim1,0E0_realk,MOMat,nCabsMO)
     ELSE
-       call lsquit('unknown option in F12_RI_transform_realMat',-1)
+       call lsquit('unknown option in F12_CABS_transform_realMat',-1)
     ENDIF
 
   end subroutine F12_CABS_transform_realMat
