@@ -2766,7 +2766,7 @@ contains
          &, PairDist*bohr_to_angstrom
 
 
-
+    pairfragment%pairesti = estimated_frags !Is the Fragment a pair estimate ? 
 
     ! Find EOS atoms for pair: Union of EOS atoms for fragment1 and fragment2
     ! ***********************************************************************

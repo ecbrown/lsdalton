@@ -1006,6 +1006,7 @@ contains
     CALL ls_mpi_buffer(MyFragment%fragmentadapted,master)
     CALL ls_mpi_buffer(MyFragment%pairfrag,master)
     CALL ls_mpi_buffer(MyFragment%isopt,master)
+    CALL ls_mpi_buffer(MyFragment%pairesti,master)
 
     ! Reals that are not pointers
     ! ---------------------------
