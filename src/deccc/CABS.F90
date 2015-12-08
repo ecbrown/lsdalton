@@ -394,75 +394,81 @@ CONTAINS
 
     call lowdin_diag(nbast_cabs, S_cabs%elms,tmp_cabs%elms, S_minus_sqrt_cabs%elms, lupri)
 
-    call mat_free(tmp_cabs)
     CALL mat_free(S_cabs)
-    CALL mat_init(SAOCABS,nAOfull,nbast_cabs)
-
-    ! AO,CABSAO overlap matrix
-    IF(Fullmoleculecalc)THEN
-       !donothing
-    ELSE
-       !revert the first center
-       IF(DECinfo%FullCabsAtomicExtent)THEN
-          mylsitem%SETTING%MOLECULE(1)%p => molecule(1)%p
-       ENDIF
-    ENDIF
-    ! AO,CABSAO overlap matrix
-    call II_get_mixed_overlap(LUPRI,LUERR,mylsitem%setting,SAOCABS,AORegular,AOdfCABS,.FALSE.,.FALSE.)
-
-    MYLSITEM%SETTING%SCHEME%doMPI=doMPI
-
-    ! Calculate (MO, ortogonalized CABSAO) overlap: C^T S(AO,CABS) SCABS^(-1/2)
-    call mat_init(tmp,nov,nbast_cabs)
-    call mat_mul(CMO_std,SAOCABS,'T','N',1.0E0_realk,0.0E0_realk,tmp)
-    call mat_init(SMOCABS,nov,nbast_cabs)
-    call mat_mul(tmp,S_minus_sqrt_cabs,'N','N',1.0E0_realk,0.0E0_realk,SMOCABS)
-    call mat_free(tmp)
-    call mat_free(SAOCABS)
-
-    call mat_init(tmp,SMOCABS%nrow,SMOCABS%nrow)
-    call mat_init(tmp_cabs,SMOCABS%ncol,SMOCABS%ncol)
-    call mat_zero(tmp)
-    call mat_zero(tmp_cabs)
-
-    call mem_alloc(SV,MIN(SMOCABS%nrow,SMOCABS%ncol))
-    SV=0.0E0_realk
-    call mem_alloc(optwrk,5) 
-    call dgesvd('A','A',SMOCABS%nrow,SMOCABS%ncol,SMOCABS%elms,SMOCABS%nrow, &
-         & SV,tmp%elms,tmp%nrow,tmp_cabs%elms,tmp_cabs%nrow,optwrk,-1,INFO)
-    lwork = INT(optwrk(1))
-    call mem_dealloc(optwrk) 
-    call mem_alloc(optwrk,lwork) 
-    call dgesvd('A','A',SMOCABS%nrow,SMOCABS%ncol,SMOCABS%elms,SMOCABS%nrow, &
-         & SV,tmp%elms,tmp%nrow,tmp_cabs%elms,tmp_cabs%nrow,optwrk,lwork,INFO)
-    IF( INFO.GT.0 ) THEN
-       WRITE(*,*)'The algorithm computing SVD failed to converge.'
-       call lsquit('The algorithm computing SVD failed to converge.',-1)
-    ENDIF
-    call mem_dealloc(optwrk) 
-    nnull = nbast_cabs
-    DO I=1,SIZE(SV)
-       IF(ABS(SV(I)).GT.1.0E-12_realk)THEN
-          nnull=nnull-1
-       ENDIF
-    ENDDO
-
-    IF(nnull.NE.nbast_cabs-MIN(SMOCABS%nrow,SMOCABS%ncol))THEN       
-       print*,'nnull',nnull
-       print*,'nbast_cabs-MIN(SMOCABS%nrow,SMOCABS%ncol)',nbast_cabs-MIN(SMOCABS%nrow,SMOCABS%ncol)
-       print*,'nbast_cabs,MIN(SMOCABS%nrow,SMOCABS%ncol)',nbast_cabs,MIN(SMOCABS%nrow,SMOCABS%ncol)
-       CALL LSQUIT('error in build_CABS_MO',-1)
-    ENDIF
-    call mem_dealloc(SV)
-    call mat_free(tmp)
-    call mat_free(SMOCABS)
-
-    call mat_init(CMO_RI,nbast_cabs,nbast_cabs)
-    call mat_mul(S_minus_sqrt_cabs,tmp_cabs,'N','T',1.0E0_realk,0.0E0_realk,CMO_RI)
-
     call mat_free(tmp_cabs)
-    call mat_free(S_minus_sqrt_cabs)
 
+!    IF(.TRUE.)THEN
+!       call mat_init(CMO_RI,nbast_cabs,nbast_cabs)
+!       call mat_assign(CMO_RI,S_minus_sqrt_cabs)       
+!    ELSE
+       !ensure that CMO_RI = (CMO_CABS,extra) could be usefull  
+       CALL mat_init(SAOCABS,nAOfull,nbast_cabs)
+       
+       ! AO,CABSAO overlap matrix
+       IF(Fullmoleculecalc)THEN
+          !donothing
+       ELSE
+          !revert the first center
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             mylsitem%SETTING%MOLECULE(1)%p => molecule(1)%p
+          ENDIF
+       ENDIF
+       ! AO,CABSAO overlap matrix
+       call II_get_mixed_overlap(LUPRI,LUERR,mylsitem%setting,SAOCABS,AORegular,AOdfCABS,.FALSE.,.FALSE.)
+       
+       MYLSITEM%SETTING%SCHEME%doMPI=doMPI
+       
+       ! Calculate (MO, ortogonalized CABSAO) overlap: C^T S(AO,CABS) SCABS^(-1/2)
+       call mat_init(tmp,nov,nbast_cabs)
+       call mat_mul(CMO_std,SAOCABS,'T','N',1.0E0_realk,0.0E0_realk,tmp)
+       call mat_init(SMOCABS,nov,nbast_cabs)
+       call mat_mul(tmp,S_minus_sqrt_cabs,'N','N',1.0E0_realk,0.0E0_realk,SMOCABS)
+       call mat_free(tmp)
+       call mat_free(SAOCABS)
+       
+       call mat_init(tmp,SMOCABS%nrow,SMOCABS%nrow)
+       call mat_init(tmp_cabs,SMOCABS%ncol,SMOCABS%ncol)
+       call mat_zero(tmp)
+       call mat_zero(tmp_cabs)
+       
+       call mem_alloc(SV,MIN(SMOCABS%nrow,SMOCABS%ncol))
+       SV=0.0E0_realk
+       call mem_alloc(optwrk,5) 
+       call dgesvd('A','A',SMOCABS%nrow,SMOCABS%ncol,SMOCABS%elms,SMOCABS%nrow, &
+            & SV,tmp%elms,tmp%nrow,tmp_cabs%elms,tmp_cabs%nrow,optwrk,-1,INFO)
+       lwork = INT(optwrk(1))
+       call mem_dealloc(optwrk) 
+       call mem_alloc(optwrk,lwork) 
+       call dgesvd('A','A',SMOCABS%nrow,SMOCABS%ncol,SMOCABS%elms,SMOCABS%nrow, &
+            & SV,tmp%elms,tmp%nrow,tmp_cabs%elms,tmp_cabs%nrow,optwrk,lwork,INFO)
+       IF( INFO.GT.0 ) THEN
+          WRITE(*,*)'The algorithm computing SVD failed to converge.'
+          call lsquit('The algorithm computing SVD failed to converge.',-1)
+       ENDIF
+       call mem_dealloc(optwrk) 
+       nnull = nbast_cabs
+       DO I=1,SIZE(SV)
+          IF(ABS(SV(I)).GT.1.0E-12_realk)THEN
+             nnull=nnull-1
+          ENDIF
+       ENDDO
+       
+       IF(nnull.NE.nbast_cabs-MIN(SMOCABS%nrow,SMOCABS%ncol))THEN       
+          print*,'nnull',nnull
+          print*,'nbast_cabs-MIN(SMOCABS%nrow,SMOCABS%ncol)',nbast_cabs-MIN(SMOCABS%nrow,SMOCABS%ncol)
+          print*,'nbast_cabs,MIN(SMOCABS%nrow,SMOCABS%ncol)',nbast_cabs,MIN(SMOCABS%nrow,SMOCABS%ncol)
+          CALL LSQUIT('error in build_CABS_MO',-1)
+       ENDIF
+       call mem_dealloc(SV)
+       call mat_free(tmp)
+       call mat_free(SMOCABS)
+       
+       call mat_init(CMO_RI,nbast_cabs,nbast_cabs)
+       call mat_mul(S_minus_sqrt_cabs,tmp_cabs,'N','T',1.0E0_realk,0.0E0_realk,CMO_RI)
+       
+       call mat_free(tmp_cabs)
+!    ENDIF
+    call mat_free(S_minus_sqrt_cabs)
     CALL LSTIMER('build_CABS_RI',TIMSTR,TIMEND,lupri)       
     MYLSITEM%SETTING%SCHEME%OD_SCREEN = ODSCREEN
 

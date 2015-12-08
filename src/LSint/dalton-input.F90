@@ -956,11 +956,17 @@ DO Itype = 1,lsfull%input%basis%binfo(iB)%natomtypes
       call lsquit('atom not included in BASIS list, but included in ATOMS list',-1)
    ELSE
       !Determine if unique BASINFO structure
-      call DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique)
+      call DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique,natomtypesFull)
       IF(unique.EQ.0)THEN
 !         print*,'OLD BASIS TYPE  UNIQUE I=',itype
 !         print*,'Brakebas:'
 !         call print_Brakebas(BASINFO,6)
+         IF(nBASINFOARRAY+1.GT.NATOMS+natomtypesFull)THEN
+            print*,'Error in BuildNewBasInfoStructure1 nBASINFOARRAY=',nBASINFOARRAY
+            print*,'NATOMS',NATOMS
+            print*,'natomtypesFull',natomtypesFull
+            call lsquit('Error in BuildNewBasInfoStructure1 nBASINFOARRAY',-1)
+         ENDIF
          call copyBrakebasinfo(BASINFO,BASINFOARRAY(nBASINFOARRAY+1))
          nBASINFOARRAY = nBASINFOARRAY + 1 
       ELSE
@@ -1032,9 +1038,15 @@ DO i=1,natomsfull
          call lsquit('atom not included in BASIS list, but included in ATOMS list',-1)
       ELSE
          !Determine if unique BASINFO structure
-         call DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique)
+         call DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique,natomtypesFull)
          IF(unique.EQ.0)THEN
             !         call print_Brakebas(BASINFO,6)
+            IF(nBASINFOARRAY+1.GT.NATOMS+natomtypesFull)THEN
+               print*,'Error in BuildNewBasInfoStructure1B nBASINFOARRAY=',nBASINFOARRAY
+               print*,'NATOMS',NATOMS
+               print*,'natomtypesFull',natomtypesFull
+               call lsquit('Error in BuildNewBasInfoStructure1B nBASINFOARRAY',-1)
+            ENDIF
             call copyBrakebasinfo(BASINFO,BASINFOARRAY(nBASINFOARRAY+1))
             nBASINFOARRAY = nBASINFOARRAY + 1 
             newType(iAtom) = nBASINFOARRAY
@@ -1049,12 +1061,12 @@ ENDDO
 IF(itypeOld.NE.-24)call freeBrakebasinfo(BASINFO)
 end subroutine BuildNewBasInfoStructure1
 
-subroutine DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique)
+subroutine DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique,natomtypesFull)
 implicit none
-integer,intent(inout) :: unique
+integer,intent(inout) :: unique,natomtypesFull
 integer,intent(in) :: NATOMS,nBASINFOARRAY
 TYPE(BRAKEBASINFO),intent(in) :: BASINFO
-TYPE(BRAKEBASINFO) :: BASINFOARRAY(NATOMS)
+TYPE(BRAKEBASINFO) :: BASINFOARRAY(NATOMS+natomtypesFull)
 !
 integer :: i
 !logical,external :: IdenticalBrakebasinfo
