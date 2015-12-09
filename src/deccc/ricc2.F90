@@ -324,6 +324,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    ! Timings
    real(realk) :: dtw, ttot
    character(80) :: tlabel
+   integer :: funit
 
 
    call time_start_phase(PHASE_INIT,twall=ttot)
@@ -454,14 +455,28 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
 
 
 
-   ! Get sigma I.1 contribution
-   ! --------------------------
+   ! Get sigma I.1 contribution and E-intermediates
+   ! ----------------------------------------------
    call tensor_zero(sigma1)
    if (first) then
+
+      ! Only time in this routine where Yinter is used to store t[ai;bj] B[Q;jb]
       call get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,bfov,eocc,evir,sigma1,w1,w2,job=1, &
          & Bov=Bov,Yinter=Yinter)
+
+      call get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij,Yinter,Bov)
    else
+
+      ! We just get sigma I.1 contribution.
       call get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,bfov,eocc,evir,sigma1,w1,w2,job=3)
+
+      ! Read E-int from disk
+      ! --------------------
+      funit = -1
+      call lsopen(funit,"ricc2_Eint.restart",'unknown','unformatted')
+      read(funit) Eab
+      read(funit) Eij
+      call lsclose(funit,'KEEP')
    end if
 
    if (dbg) then
@@ -472,10 +487,6 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    end if
 
 
-   ! Get E-intermediates
-   ! -------------------
-   call wrapper_get_E_intermediates(nx,nb,no,nv,t1fock,Co,Cv,xv,yo,first,w1,Eab,Eij, &
-      & Yinter,Bov)
 
 
 
@@ -849,63 +860,6 @@ subroutine get_b1_transformation_matrices(nb,no,nv,b1,Co,Cv,xbv,ybo)
 end subroutine get_b1_transformation_matrices
 
 
-!> \brief  Wrapper to get E-intermediates for left vectors in RICC2 linear response.
-!> \author Pablo Baudin
-!> \date   Nov. 2015
-!
-! If first iteration then the intermediates are calculated.
-! Else the intermediates are read from disk.
-subroutine wrapper_get_E_intermediates(nx,nb,no,nv,t1fock,Co,Cv,xv,yo,first,w1,Eab,Eij, &
-      & Yinter,Bov)
-
-   implicit none
-
-   !> orbital dimentions
-   integer, intent(in) :: nx, nb, no, nv 
-   !> t1-transformed fock matrix
-   type(tensor), intent(in) :: t1fock
-   !> canonical MO coefficients
-   real(realk), intent(in) :: Co(nb,no), Cv(nb,no)
-   !> t1-transformed matrices
-   real(realk), intent(in) :: xv(nb,nv), yo(nb,no)
-   !> first iteration
-   logical, intent(in) :: first
-   !> working array
-   real(realk), intent(inout) :: w1(:)
-   !> E intermediates
-   real(realk), intent(inout) :: Eab(nv,nv), Eij(no,no)
-   !> Y intermediates from t2
-   type(tensor), intent(in) :: Yinter
-   !> Bov 3 center integral
-   real(realk), intent(in) :: Bov(nx*no*nv)
-
-   !> local variables
-   integer :: funit
-   character(25) :: filen
-
-   funit = -1
-   filen = "ricc2_Eint.restart"
-
-   if (first) then
-      ! Calculate E-int and save to disk
-      ! --------------------------------
-      call get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij,Yinter,Bov)
-      
-      call lsopen(funit,filen,'unknown','unformatted')
-      write(funit) Eab
-      write(funit) Eij
-      call lsclose(funit,'KEEP')
-   else
-      ! Read E-int from disk
-      ! --------------------
-      call lsopen(funit,filen,'unknown','unformatted')
-      read(funit) Eab
-      read(funit) Eij
-      call lsclose(funit,'KEEP')
-   end if
-
-end subroutine wrapper_get_E_intermediates
-
 
 !> \brief  Calculate E-intermediate for left vectors in RICC2 linear response.
 !> \author Pablo Baudin
@@ -939,43 +893,9 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij,Yinter,
    !> local variables
    integer :: funit
    character(25) :: filen
-   logical :: file_exists
 
-
-   ! Read B (3-center integrals)
-   ! ---------------------------
-   !ilen = "ricc2_Bint.restart"
-
-   ! Sanity check
-   !nquire(file=filen,exist=file_exists)
-   !f (.not. file_exists) then
-   !  call lsquit("RI-CC2-LX(get_E_intermediates):&
-   !     & file missing, ricc2_Bint.restart",DECinfo%output)
-   !nd if
-
-   !all mem_alloc(B,nx*no*nv,"RI-CC2-LX: read Bint")
-   !unit = -1
-   !all lsopen(funit,filen,'unknown','unformatted')
-   !ead(funit) B
-   !all lsclose(funit,'KEEP')
-
-
-   ! Read Y-intermediates
-   ! --------------------
-   !ilen = "ricc2_Yint.restart"
-
-   ! Sanity check
-   !nquire(file=filen,exist=file_exists)
-   !f (.not. file_exists) then
-   !  call lsquit("RI-CC2-LX(get_E_intermediates):&
-   !     & file missing, ricc2_Yint.restart",DECinfo%output)
-   !nd if
-
-   !all mem_alloc(Y,nx*nv*no,"RI-CC2-LX: read Yint")
-   !unit = -1
-   !all lsopen(funit,filen,'unknown','unformatted')
-   !ead(funit) Y
-   !all lsclose(funit,'KEEP')
+   funit = -1
+   filen = "ricc2_Eint.restart"
 
 
    ! Get T1-transformed fock matrix ~F_ab
@@ -1017,8 +937,10 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij,Yinter,
    call dgemm('t','t',no,no,nx*nv,1.0E0_realk,Yinter%elm1,nx*nv,w1,no,1.0E0_realk,Eij,no)
 
 
-   !call mem_dealloc(Y)
-   !call mem_dealloc(B)
+   call lsopen(funit,filen,'unknown','unformatted')
+   write(funit) Eab
+   write(funit) Eij
+   call lsclose(funit,'KEEP')
 
 end subroutine get_E_intermediates
 
@@ -1214,11 +1136,15 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
       call dgemm('t','n',nx,nv*no,nv*no,1.0E0_realk,w1,nv*no,w2,nv*no,0.0E0_realk,Yinter%elm1,nx)
       !
       ! Store on disk
-      funit = -1
-      filen = "ricc2_Yint.restart"
-      call lsopen(funit,filen,'unknown','unformatted')
-      write(funit) Yinter%elm1
-      call lsclose(funit,'KEEP')
+      !funit = -1
+      !if (job=4) then 
+      !   filen = "ricc2_YBint.restart"
+      !else
+      !   filen = "ricc2_YTint.restart"
+      !end if
+      !call lsopen(funit,filen,'unknown','unformatted')
+      !write(funit) Yinter%elm1
+      !call lsclose(funit,'KEEP')
    end if
 
 

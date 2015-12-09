@@ -2766,7 +2766,7 @@ contains
       type(tensor),pointer :: b1(:), b2(:),Ab1(:),Ab2(:)
       type(tensor) :: q1,zeta1,q2,zeta2,bopt1,bopt2
       type(tensor) :: xo,xv,yo,yv,t1fock,Co,Cv,Uo,Uv
-      real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc
+      real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc,refX
       real(realk),pointer :: res(:),lambdaIMAG(:)
       real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:)
       logical,pointer :: conv(:),singleex(:)
@@ -2800,9 +2800,11 @@ contains
       select case (ccmodel)
       case(MODEL_RICC2)
          use_doubles = .false.
+         refX = eival(k)
       case default
          use_doubles = .true.
          pl = pl + 1
+         refX = 0.0e0_realk
       end select
 
       use_singles = DECinfo%use_singles
@@ -2984,7 +2986,7 @@ contains
                call cc_jacobian_rhtr(mylsitem,xo,xv,yo,yv,t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
             case (MODEL_RICC2)
                call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),xo%elm2,yv%elm2, &
-                  & xv%elm2,yo%elm2,eival(k),mylsitem,first=.true.,t1fock=t1fock)
+                  & xv%elm2,yo%elm2,refX,mylsitem,first=.true.,t1fock=t1fock)
             case default
                call lsquit("eigenvalue solver: right hand transformation not&
                   & implemented for input cc model",DECinfo%output)
@@ -3292,7 +3294,7 @@ contains
                   call cc_jacobian_rhtr(mylsitem,xo,xv,yo,yv,t1,t2,b1(M),b2(M),Ab1(M),Ab2(M))
                case (MODEL_RICC2)
                   call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(M),t1,b1(M),xo%elm2,yv%elm2,&
-                     & xv%elm2,yo%elm2,eival(p),mylsitem,first=.false.)
+                     & xv%elm2,yo%elm2,refX,mylsitem,first=.false.)
                case default
                   call lsquit("eigenvalue solver: right hand transformation not&
                      & implemented for input cc model",DECinfo%output)
