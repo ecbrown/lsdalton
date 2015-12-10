@@ -930,6 +930,8 @@ module dec_typedef_module
 
      !> Pair fragment?
      logical :: pairfrag
+     !> Pair estimate?
+     logical :: pairesti
 
      !> CC model to use for fragment (see MODEL_* in this file)
      integer :: ccmodel

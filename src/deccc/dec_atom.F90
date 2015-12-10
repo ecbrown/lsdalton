@@ -8,6 +8,7 @@ module atomic_fragment_operations
   use precision
   use lstiming!, only: lstimer
   use typedeftype!, only: lsitem
+!  use typedef
   use DALTONINFO!, only: build_ccfragmentlsitem
   use files!,only:lsopen,lsclose
   use matrix_module!, only:matrix
@@ -563,6 +564,7 @@ contains
     integer :: noccAOS,noccAOStot
     integer :: ix, iy,offset
     real(realk),pointer :: Fcp(:,:) 
+    logical :: transLHS,transRHS
 
     ! ============================================================
     !                        F12-Specific                        !
@@ -590,6 +592,12 @@ contains
     ncabsAO   = fragment%ncabsAO !size(fragment%Ccabs,1)
     nCabsAOOnly = fragment%nCabsAOOnly
     ncabsMO   = size(fragment%Ccabs,2)
+    IF(DECinfo%FullCabsAtomicExtent)THEN
+       nbasis2 = MyMolecule%nbasis
+    ELSE
+       nbasis2 = fragment%nbasis
+    ENDIF
+
     if(DECinfo%F12debug) then
        print *, "---------------------------------------"
        print *, " atomic_fragment_init_f12 dec_atom.F90 "
@@ -604,6 +612,7 @@ contains
        print *, "ncabsAO", ncabsAO
        print *, "ncabsAOOnly", ncabsAOOnly
        print *, "ncabsMO", ncabsMO
+       print *, "nbasis2", nbasis2
        print *, "---------------------------------------"
     end if 
 
@@ -613,9 +622,13 @@ contains
 
     ! hJir
     call mem_alloc(fragment%hJir, noccEOS, ncabsAO)
-    do j=1, fragment%nbasis
+    do j=1, nbasis2
        do i=1, fragment%noccEOS
-          iy = fragment%basis_idx(j)
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             iy = j
+          ELSE
+             iy = fragment%basis_idx(j)
+          ENDIF
           ix = fragment%occEOSidx(i)
           fragment%hJir(i,j) = MyMolecule%hJir(ix,iy)
        enddo
@@ -624,25 +637,31 @@ contains
        iy = mymolecule%nbasis+fragment%cabsbasis_idx(j)       
        do i=1, fragment%noccEOS
           ix = fragment%occEOSidx(i)
-          fragment%hJir(i,fragment%nbasis+j) = MyMolecule%hJir(ix,iy)          
+          fragment%hJir(i,nbasis2+j) = MyMolecule%hJir(ix,iy)          
        enddo
     enddo
 
-    call F12_RI_transform_realMat(fragment%hJir,noccEOS,ncabsAO,fragment%Cri,ncabsAO)
+    transLHS = .FALSE. !Transform LHS of matrix
+    transRHS = .TRUE.  !Transform RHS of matrix
+    call F12_RI_transform_realMat(fragment%hJir,noccEOS,ncabsAO,fragment%Cri,ncabsAO,transLHS,transRHS)
     
     ! Krs
     call mem_alloc(fragment%Krs, ncabsAO, ncabsAO)
-    call BuildFragmentKrs(fragment%Krs,fragment,ncabsAO,MyMolecule,MyMolecule%Krs,MyMolecule%nCabsAO)
-
+    call BuildFragmentKrs(fragment%Krs,fragment,ncabsAO,MyMolecule,MyMolecule%Krs,MyMolecule%nCabsAO,nbasis2)
+    
     !call dcopy(ncabsAO*ncabsAO, MyMolecule%Krs, 1, fragment%Krs, 1)
-    call F12_RI_transform_realMat(fragment%Krs,ncabsAO, ncabsAO,fragment%Cri,ncabsAO)
+    transLHS = .TRUE.  !Transform LHS of matrix
+    transRHS = .TRUE.  !Transform RHS of matrix
+    call F12_RI_transform_realMat(fragment%Krs,ncabsAO, ncabsAO,fragment%Cri,ncabsAO,transLHS,transRHS)
 
     ! Frs
     call mem_alloc(fragment%Frs, ncabsAO, ncabsAO)
-    call BuildFragmentKrs(fragment%Frs,fragment,ncabsAO,MyMolecule,MyMolecule%Frs,MyMolecule%nCabsAO)
+    call BuildFragmentKrs(fragment%Frs,fragment,ncabsAO,MyMolecule,MyMolecule%Frs,MyMolecule%nCabsAO,nbasis2)
 
     !call dcopy(ncabsAO*ncabsAO, MyMolecule%Frs, 1, fragment%Frs, 1)
-    call F12_RI_transform_realMat(fragment%Frs,ncabsAO,ncabsAO,fragment%Cri,ncabsAO)
+    transLHS = .TRUE.  !Transform LHS of matrix
+    transRHS = .TRUE.  !Transform RHS of matrix
+    call F12_RI_transform_realMat(fragment%Frs,ncabsAO,ncabsAO,fragment%Cri,ncabsAO,transLHS,transRHS)
 
     ! Frm
     call mem_alloc(fragment%Frm, ncabsAO, noccAOStot)
@@ -651,30 +670,40 @@ contains
     ! (not necessary without frozen core)
     do j=1,offset
        iy = fragment%coreidx(j)
-       do i=1, fragment%nbasis
-          ix = fragment%basis_idx(i)
+       do i=1, nbasis2
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             ix = i
+          ELSE
+             ix = fragment%basis_idx(i)
+          ENDIF
           fragment%Frm(i,j) = MyMolecule%Frm(ix,iy)
        enddo
        do i=1,nCabsAOOnly
-          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
-          fragment%Frm(fragment%nbasis+i,j) = MyMolecule%Frm(ix,iy)
+          ix = Mymolecule%nbasis+fragment%cabsbasis_idx(i)
+          fragment%Frm(nbasis2+i,j) = MyMolecule%Frm(ix,iy)
        enddo
     enddo
 
     do j=1,noccAOS
        iy = fragment%occAOSidx(j)
-       do i=1, fragment%nbasis
-          ix = fragment%basis_idx(i)
+       do i=1, nbasis2
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             ix = i
+          ELSE
+             ix = fragment%basis_idx(i)
+          ENDIF
           ! Add offset to valence orbital index for frozen fore
           fragment%Frm(i,j+offset) = MyMolecule%Frm(ix,iy)
        enddo
        do i=1,nCabsAOOnly
           ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
           ! Add offset to valence orbital index for frozen fore
-          fragment%Frm(fragment%nbasis+i,j+offset) = MyMolecule%Frm(ix,iy)
+          fragment%Frm(nbasis2+i,j+offset) = MyMolecule%Frm(ix,iy)
        enddo
     enddo
-    call F12_RI_transform_realMat(fragment%Frm,ncabsAO,noccAOStot,fragment%Cri,ncabsAO)
+    transLHS = .TRUE.  !Transform LHS of matrix
+    transRHS = .FALSE.  !Transform RHS of matrix
+    call F12_RI_transform_realMat(fragment%Frm,ncabsAO,noccAOStot,fragment%Cri,ncabsAO,transLHS,transRHS)
     
     ! Fcp in the order of the index (occ to virt)
     call mem_alloc(Fcp, ncabsAO, nocvAOStot)
@@ -682,35 +711,47 @@ contains
     ! Copy core orbitals explicitly for frozen core (as above)
     do j=1,offset
        iy = fragment%coreidx(j)
-       do i=1, fragment%nbasis
-          ix = fragment%basis_idx(i)
+       do i=1, nbasis2
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             ix = i
+          ELSE
+             ix = fragment%basis_idx(i)
+          ENDIF
           Fcp(i,j) = MyMolecule%Fcp(ix,iy)
        enddo
        do i=1, nCabsAOOnly
-          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
-          Fcp(fragment%nbasis+i,j) = MyMolecule%Fcp(ix,iy)
+          ix = Mymolecule%nbasis+fragment%cabsbasis_idx(i)
+          Fcp(nbasis2+i,j) = MyMolecule%Fcp(ix,iy)
        enddo
     enddo
     do j=1, fragment%noccAOS
        iy = fragment%occAOSidx(j)
-       do i=1, fragment%nbasis
-          ix = fragment%basis_idx(i)
+       do i=1, nbasis2
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             ix = i
+          ELSE
+             ix = fragment%basis_idx(i)
+          ENDIF
           Fcp(i,j+offset) = MyMolecule%Fcp(ix,iy)
        enddo
        do i=1, nCabsAOOnly
           ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
-          Fcp(fragment%nbasis+i,j+offset) = MyMolecule%Fcp(ix,iy)
+          Fcp(nbasis2+i,j+offset) = MyMolecule%Fcp(ix,iy)
        enddo
     enddo
     do j=1,nvirtAOS
        iy = fragment%virtAOSidx(j)
-       do i=1, fragment%nbasis
-          ix = fragment%basis_idx(i)         
+       do i=1, nbasis2
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             ix = i
+          ELSE
+             ix = fragment%basis_idx(i)
+          ENDIF
           Fcp(i,j+noccAOStot) = MyMolecule%Fcp(ix,iy+MyMolecule%nocc)
        enddo
        do i=1, nCabsAOOnly
           ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)                
-          Fcp(fragment%nbasis+i,j+noccAOStot) = MyMolecule%Fcp(ix,iy+MyMolecule%nocc)
+          Fcp(nbasis2+i,j+noccAOStot) = MyMolecule%Fcp(ix,iy+MyMolecule%nocc)
        enddo
     enddo 
 
@@ -720,35 +761,47 @@ contains
 
   end subroutine atomic_fragment_init_f12
 
-  subroutine BuildFragmentKrs(Krs,fragment,ncabsAO,MyMolecule,MKrs,MnCABSAO)
-    integer, intent(in) :: ncabsAO,MnCABSAO
+  subroutine BuildFragmentKrs(Krs,fragment,ncabsAO,MyMolecule,MKrs,MnCABSAO,nbasis2)
+    integer, intent(in) :: ncabsAO,MnCABSAO,nbasis2
     type(decfrag), intent(inout) :: fragment
     type(fullmolecule), intent(in) :: MyMolecule
     real(realk),intent(in) :: MKrs(MnCABSAO,MnCABSAO)
     real(realk),intent(inout) :: Krs(nCABSAO,nCABSAO)
     !
     integer :: i,j,ix,iy
-    do j=1, fragment%nbasis
-       iy = fragment%basis_idx(j)
-       do i=1, fragment%nbasis
-          ix = fragment%basis_idx(i)
+    do j=1, nbasis2
+       IF(DECinfo%FullCabsAtomicExtent)THEN
+          iy = j
+       ELSE
+          iy = fragment%basis_idx(j)
+       ENDIF
+       do i=1, nbasis2
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             ix = i
+          ELSE
+             ix = fragment%basis_idx(i)
+          ENDIF
           Krs(i,j) = MKrs(ix,iy)
        enddo
        do i=1, fragment%ncabsAOOnly
           ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
-          Krs(fragment%nbasis+i,j) = MKrs(ix,iy)
+          Krs(nbasis2+i,j) = MKrs(ix,iy)
        enddo
     enddo   
     do j=1, fragment%ncabsAOOnly
        iy = mymolecule%nbasis+fragment%cabsbasis_idx(j)
-       do i=1, fragment%nbasis
-          ix = fragment%basis_idx(i)
-          Krs(i,fragment%nbasis+j) = MKrs(ix,iy)
+       do i=1, nbasis2
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             ix = i
+          ELSE
+             ix = fragment%basis_idx(i)
+          ENDIF
+          Krs(i,nbasis2+j) = MKrs(ix,iy)
        enddo
        do i=1, fragment%ncabsAOOnly
           ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
-          Krs(fragment%nbasis+i,fragment%nbasis+j) = MKrs(ix,iy)
-       enddo
+          Krs(nbasis2+i,nbasis2+j) = MKrs(ix,iy)
+        enddo
     enddo   
   end subroutine BuildFragmentKrs
   !> \brief Initialize atomic fragments by simply including neighbouring atoms within
@@ -2388,7 +2441,8 @@ contains
   subroutine create_f12_cabs_and_ri_fragment_info(fragment)
     implicit none 
     type(decfrag), intent(inout) :: fragment
-
+    !
+    logical :: FullMoleculeCalc
     ! ============================================================
     !                F12-Specific for Cabs and Cri               !
     ! ============================================================    
@@ -2397,8 +2451,15 @@ contains
        call dec_get_RI_orbitals_fragment(fragment, fragment%mylsitem)
 
        Fragment%ncabsAO = size(Fragment%Ccabs,1)
-       Fragment%ncabsAOOnly = Fragment%ncabsAO-Fragment%nbasis
        Fragment%ncabsMO = size(Fragment%Ccabs,2)
+
+       IF(DECinfo%FullCabsAtomicExtent)THEN       
+          FullMoleculeCalc=.FALSE.
+          call determine_CABSonly_nbast(Fragment%ncabsAOOnly,fragment%mylsitem,&
+               & DECinfo%output,Fullmoleculecalc)
+       ELSE
+          Fragment%ncabsAOOnly = Fragment%ncabsAO-Fragment%nbasis
+       ENDIF
     endif
 
   end subroutine create_f12_cabs_and_ri_fragment_info
@@ -2766,7 +2827,7 @@ contains
          &, PairDist*bohr_to_angstrom
 
 
-
+    pairfragment%pairesti = estimated_frags !Is the Fragment a pair estimate ? 
 
     ! Find EOS atoms for pair: Union of EOS atoms for fragment1 and fragment2
     ! ***********************************************************************
