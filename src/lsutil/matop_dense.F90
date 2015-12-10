@@ -11,7 +11,7 @@ module matrix_operations_dense
   use memory_handling
   use matrix_module
 #ifdef VAR_ENABLE_TENSORS
-  use reorder_frontend_module
+  use reorder_frontend_module, only: array_reorder
 #endif
   use precision
 public :: mat_dense_init
@@ -216,7 +216,8 @@ private
 !!#else
 !     call ls_transpose(A%elms,B%elms,A%nrow)
 #ifdef VAR_ENABLE_TENSORS
-     call mat_transpose(a%nrow,a%ncol,1.0E0_realk,a%elms,0.0E0_realk,b%elms)
+     !call mat_transpose(a%nrow,a%ncol,1.0E0_realk,a%elms,0.0E0_realk,b%elms)
+     call array_reorder(1.0E0_realk,a%elms,[a%nrow,a%ncol],[2,1],0.0E0_realk,b%elms)
 #else
      do j = 1,a%ncol
        do i = 1,a%nrow

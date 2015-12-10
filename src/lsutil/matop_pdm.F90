@@ -42,7 +42,9 @@ module matrix_operations_pdmm
   use lsmpi_type
   use lsmpi_param
 #endif
-  use tensor_interface_module
+  use tensor_interface_module,only:tensor,tensor_minit, tensor_free,&
+     &tensor_convert,tensor_cp_data,tensor_contract,tensor_hmul,tensor_add,&
+     &tensor_ddot,tensor_scale,tensor_zero
 
   !> Pointer to a type(tensor). Necessary if we want arrays of derived types!
   type MatrixPDMp
