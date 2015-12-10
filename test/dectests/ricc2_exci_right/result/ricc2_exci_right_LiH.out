@@ -1,4 +1,3 @@
- THIS IS A DEBUG BUILD
   
      ******************************************************************    
      **********  LSDALTON - An electronic structure program  **********    
@@ -102,22 +101,24 @@
  C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
  C++ compiler             | /usr/bin/g++
  C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
- BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
-                          | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
-                          | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
-                          | composer_xe_2015.2.164/mkl/lib/intel64/libmkl_core
-                          | .so;/usr/lib/x86_64-linux-gnu/libpthread.so;/usr/l
-                          | ib/x86_64-linux-gnu/libm.so
- LAPACK                   | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
-                          | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
-                          | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
+ BLAS                     | -Wl,--start-group;/opt/intel/composer_xe_2015.2.16
+                          | 4/mkl/lib/intel64/libmkl_gf_lp64.so;/opt/intel/com
+                          | poser_xe_2015.2.164/mkl/lib/intel64/libmkl_gnu_thr
+                          | ead.so;/opt/intel/composer_xe_2015.2.164/mkl/lib/i
+                          | ntel64/libmkl_core.so;/usr/lib/x86_64-linux-gnu/li
+                          | bpthread.so;/usr/lib/x86_64-linux-gnu/libm.so;-fop
+                          | enmp;-Wl,--end-group
+ LAPACK                   | -Wl,--start-group;/opt/intel/composer_xe_2015.2.16
+                          | 4/mkl/lib/intel64/libmkl_lapack95_lp64.a;/opt/inte
+                          | l/composer_xe_2015.2.164/mkl/lib/intel64/libmkl_gf
+                          | _lp64.so;-fopenmp;-Wl,--end-group
  Static linking           | OFF
- Last Git revision        | e1e53847b5b3e27372cadf0d182d7fa6876e1689
- Git branch               | (detached from e1e5384)
- Configuration time       | 2015-12-02 17:44:58.858659
+ Last Git revision        | cc9c31b89d0685187f8415646986f5a2bfe12790
+ Git branch               | pablo/ricc2
+ Configuration time       | 2015-12-09 18:05:47.073833
 
 Start simulation
-     Date and time (Linux)  : Wed Dec  2 18:02:00 2015
+     Date and time (Linux)  : Thu Dec 10 13:57:24 2015
      Host name              : pablo-AU                                
                       
  -----------------------------------------
@@ -198,11 +199,11 @@ BASISSETLIBRARY
    
   CALLING BUILD BASIS WITH DEFAULT REGULAR   BASIS
    
- OPENING FILE/home/pablo/Work/lsdalton_ricc2/build_new/basis/3-21G
+ OPENING FILE/home/pablo/Work/lsdalton_ricc2/build_release/basis/3-21G
    
   CALLING BUILD BASIS WITH DEFAULT AUXILIARY BASIS
    
- OPENING FILE/home/pablo/Work/lsdalton_ricc2/build_new/basis/cc-pVDZ-RI
+ OPENING FILE/home/pablo/Work/lsdalton_ricc2/build_release/basis/cc-pVDZ-RI
  WARNING This basis format violate the old dalton basis format
  Which consist of 1 Exponent F16.9 and up to 6 contraction
  coefficients on the first line followed by a up to 7 contraction coefficients
@@ -334,31 +335,31 @@ Matrix type: mtype_dense
 
  Level 1 atomic calculation on 3-21G Charge   3
  ================================================
- The Coulomb energy contribution    4.3470487621222293     
- The Exchange energy contribution    1.7727645855537346     
- The Fock energy contribution   -2.5742841765684945     
+ The Coulomb energy contribution    4.3470487621222320     
+ The Exchange energy contribution    1.7727645855537357     
+ The Fock energy contribution   -2.5742841765684972     
 *******************************************************************************************###
  it        E(HF)            dE(HF)         exit      alpha RHshift   RHinfo  AO gradient     ###
 *******************************************************************************************###
   1     -7.2442996115    0.00000000000    0.00      0.00000    0.00    0.0000000    3.59E-01  ###
- The Coulomb energy contribution    4.0558775470925541     
- The Exchange energy contribution    1.7222014302093236     
- The Fock energy contribution   -2.3336761168832307     
+ The Coulomb energy contribution    4.0558775470925585     
+ The Exchange energy contribution    1.7222014302093254     
+ The Fock energy contribution   -2.3336761168832343     
   2     -7.3244913082   -0.08019169671    0.00      0.00000    0.00    0.0000000    4.47E-02  ###
- The Coulomb energy contribution    3.9946694046435716     
- The Exchange energy contribution    1.7134385926427318     
- The Fock energy contribution   -2.2812308120008398     
+ The Coulomb energy contribution    3.9946694046435671     
+ The Exchange energy contribution    1.7134385926427300     
+ The Fock energy contribution   -2.2812308120008371     
   3     -7.3268139108   -0.00232260254   -1.00      0.00000    0.00    0.0000000    4.31E-03  ###
- The Coulomb energy contribution    3.9887630671263223     
- The Exchange energy contribution    1.7128136656550281     
- The Fock energy contribution   -2.2759494014712947     
+ The Coulomb energy contribution    3.9887630671263237     
+ The Exchange energy contribution    1.7128136656550288     
+ The Fock energy contribution   -2.2759494014712955     
   4     -7.3268361221   -0.00002221135   -1.00      0.00000    0.00    0.0000000    9.14E-05  ###
 
  Level 1 atomic calculation on 3-21G Charge   1
  ================================================
- The Coulomb energy contribution   0.31999099679088405     
- The Exchange energy contribution   0.15999549839544200     
- The Fock energy contribution  -0.15999549839544203     
+ The Coulomb energy contribution   0.31999099679088394     
+ The Exchange energy contribution   0.15999549839544203     
+ The Fock energy contribution  -0.15999549839544200     
 *******************************************************************************************###
  it        E(HF)            dE(HF)         exit      alpha RHshift   RHinfo  AO gradient     ###
 *******************************************************************************************###
@@ -367,27 +368,27 @@ Matrix type: mtype_dense
  The Exchange energy contribution   0.14809184056653019     
  The Fock energy contribution  -0.14809184056653019     
   2     -0.3429646205   -0.00676150947    0.00      0.00000    0.00    0.0000000    1.32E-02  ###
- The Coulomb energy contribution   0.29461453254689762     
- The Exchange energy contribution   0.14730726627344881     
- The Fock energy contribution  -0.14730726627344884     
+ The Coulomb energy contribution   0.29461453254689773     
+ The Exchange energy contribution   0.14730726627344887     
+ The Fock energy contribution  -0.14730726627344887     
   3     -0.3429945468   -0.00002992637   -1.00      0.00000    0.00    0.0000000    3.65E-05  ###
  
 Matrix type: mtype_dense
 
  First density: Atoms in molecule guess
 
- The Coulomb energy contribution    5.5991568572500441     
- The Exchange energy contribution    2.0045773113786249     
- The Fock energy contribution   -3.5945795458714187     
-  Iteration 0 energy:  -7.7895207101907840     
+ The Coulomb energy contribution    5.5991568572500476     
+ The Exchange energy contribution    2.0045773113786276     
+ The Fock energy contribution   -3.5945795458714205     
+  Iteration 0 energy:  -7.7895207101907928     
  Preparing to do S^1/2 decomposition...
 Matrix S     has nnz=        30 sparsity:     25.620 %
-Matrix AO D  has nnz=        48 sparsity:     40.496 %
+Matrix AO D  has nnz=        49 sparsity:     40.496 %
   Relative convergence threshold for solver:   1.0000000000000000E-002
   SCF Convergence criteria for gradient norm:   1.0000000000000000E-010
 ** Get Fock matrix number   1
- The Coulomb energy contribution    6.3220002229484304     
- The Exchange energy contribution    2.2450831885098816     
+ The Coulomb energy contribution    6.3220002229484340     
+ The Exchange energy contribution    2.2450831885098830     
  The Fock energy contribution   -4.0769170344385497     
 *******************************************************************************************###
  it        E(HF)            dE(HF)         exit      alpha RHshift   RHinfo  AO gradient     ###
@@ -397,105 +398,105 @@ Matrix AO D  has nnz=        48 sparsity:     40.496 %
 ** Get new density 
 No. of matmuls in get_density:     1
  >>>  CPU Time used in SCF iteration is   0.01 seconds
- >>> wall Time used in SCF iteration is   0.01 seconds
+ >>> wall Time used in SCF iteration is   0.00 seconds
 ** Get Fock matrix number   2
- The Coulomb energy contribution    6.2365606873962074     
- The Exchange energy contribution    2.2180555406912248     
- The Fock energy contribution   -4.0185051467049817     
+ The Coulomb energy contribution    6.2365606873962056     
+ The Exchange energy contribution    2.2180555406912252     
+ The Fock energy contribution   -4.0185051467049790     
   2     -7.7443819794   -0.00556172108    0.00      0.00000    0.00    0.0000000    5.95E-02  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.01 seconds
- >>> wall Time used in SCF iteration is   0.01 seconds
+ >>>  CPU Time used in SCF iteration is   0.00 seconds
+ >>> wall Time used in SCF iteration is   0.00 seconds
 ** Get Fock matrix number   3
- The Coulomb energy contribution    6.2338461009992461     
- The Exchange energy contribution    2.2173531198048155     
- The Fock energy contribution   -4.0164929811944292     
+ The Coulomb energy contribution    6.2338461009992647     
+ The Exchange energy contribution    2.2173531198048222     
+ The Fock energy contribution   -4.0164929811944416     
   3     -7.7449836873   -0.00060170792   -1.00      0.00000    0.00    0.0000000    3.17E-02  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.01 seconds
- >>> wall Time used in SCF iteration is   0.01 seconds
+ >>>  CPU Time used in SCF iteration is   0.00 seconds
+ >>> wall Time used in SCF iteration is   0.00 seconds
 ** Get Fock matrix number   4
- The Coulomb energy contribution    6.2366115603707790     
- The Exchange energy contribution    2.2183491297691629     
- The Fock energy contribution   -4.0182624306016166     
+ The Coulomb energy contribution    6.2366115603707639     
+ The Exchange energy contribution    2.2183491297691589     
+ The Fock energy contribution   -4.0182624306016050     
   4     -7.7452032410   -0.00021955367   -1.00      0.00000    0.00    0.0000000    2.54E-03  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.01 seconds
- >>> wall Time used in SCF iteration is   0.01 seconds
+ >>>  CPU Time used in SCF iteration is   0.00 seconds
+ >>> wall Time used in SCF iteration is   0.00 seconds
 ** Get Fock matrix number   5
- The Coulomb energy contribution    6.2374824925482182     
- The Exchange energy contribution    2.2186590667111852     
- The Fock energy contribution   -4.0188234258370326     
+ The Coulomb energy contribution    6.2374824925482377     
+ The Exchange energy contribution    2.2186590667111936     
+ The Fock energy contribution   -4.0188234258370450     
   5     -7.7452048089   -0.00000156790   -1.00      0.00000    0.00    0.0000000    4.00E-04  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.01 seconds
- >>> wall Time used in SCF iteration is   0.01 seconds
+ >>>  CPU Time used in SCF iteration is   0.00 seconds
+ >>> wall Time used in SCF iteration is   0.00 seconds
 ** Get Fock matrix number   6
- The Coulomb energy contribution    6.2373008006050581     
- The Exchange energy contribution    2.2186051403002542     
- The Fock energy contribution   -4.0186956603048047     
+ The Coulomb energy contribution    6.2373008006050483     
+ The Exchange energy contribution    2.2186051403002525     
+ The Fock energy contribution   -4.0186956603047967     
   6     -7.7452048223   -0.00000001338   -1.00      0.00000    0.00    0.0000000    6.80E-05  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.01 seconds
- >>> wall Time used in SCF iteration is   0.01 seconds
+ >>>  CPU Time used in SCF iteration is   0.00 seconds
+ >>> wall Time used in SCF iteration is   0.00 seconds
 ** Get Fock matrix number   7
- The Coulomb energy contribution    6.2372878673246213     
- The Exchange energy contribution    2.2186017981529251     
- The Fock energy contribution   -4.0186860691716957     
+ The Coulomb energy contribution    6.2372878673246159     
+ The Exchange energy contribution    2.2186017981529247     
+ The Fock energy contribution   -4.0186860691716904     
   7     -7.7452048226   -0.00000000029   -1.00      0.00000    0.00    0.0000000    4.01E-06  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.01 seconds
- >>> wall Time used in SCF iteration is   0.01 seconds
+ >>>  CPU Time used in SCF iteration is   0.00 seconds
+ >>> wall Time used in SCF iteration is   0.00 seconds
 ** Get Fock matrix number   8
- The Coulomb energy contribution    6.2372869168761236     
- The Exchange energy contribution    2.2186015246068971     
- The Fock energy contribution   -4.0186853922692256     
+ The Coulomb energy contribution    6.2372869168761396     
+ The Exchange energy contribution    2.2186015246069037     
+ The Fock energy contribution   -4.0186853922692354     
   8     -7.7452048226   -0.00000000000   -1.00      0.00000    0.00    0.0000000    3.42E-07  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.01 seconds
- >>> wall Time used in SCF iteration is   0.01 seconds
+ >>>  CPU Time used in SCF iteration is   0.00 seconds
+ >>> wall Time used in SCF iteration is   0.00 seconds
 ** Get Fock matrix number   9
- The Coulomb energy contribution    6.2372868567210258     
- The Exchange energy contribution    2.2186015076737848     
- The Fock energy contribution   -4.0186853490472405     
+ The Coulomb energy contribution    6.2372868567210329     
+ The Exchange energy contribution    2.2186015076737888     
+ The Fock energy contribution   -4.0186853490472441     
   9     -7.7452048226   -0.00000000000   -1.00      0.00000    0.00    0.0000000    3.94E-08  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.01 seconds
- >>> wall Time used in SCF iteration is   0.01 seconds
+ >>>  CPU Time used in SCF iteration is   0.00 seconds
+ >>> wall Time used in SCF iteration is   0.00 seconds
 ** Get Fock matrix number  10
- The Coulomb energy contribution    6.2372868473846879     
- The Exchange energy contribution    2.2186015053974177     
- The Fock energy contribution   -4.0186853419872701     
+ The Coulomb energy contribution    6.2372868473846967     
+ The Exchange energy contribution    2.2186015053974222     
+ The Fock energy contribution   -4.0186853419872755     
  10     -7.7452048226   -0.00000000000   -1.00      0.00000    0.00    0.0000000    4.86E-09  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.01 seconds
- >>> wall Time used in SCF iteration is   0.01 seconds
+ >>>  CPU Time used in SCF iteration is   0.00 seconds
+ >>> wall Time used in SCF iteration is   0.00 seconds
 ** Get Fock matrix number  11
- The Coulomb energy contribution    6.2372868481191821     
+ The Coulomb energy contribution    6.2372868481191786     
  The Exchange energy contribution    2.2186015056972797     
- The Fock energy contribution   -4.0186853424219020     
+ The Fock energy contribution   -4.0186853424218985     
  11     -7.7452048226    0.00000000000   -1.00      0.00000    0.00    0.0000000    8.96E-11  ###
 SCF converged in     11 iterations
- >>>  CPU Time used in **ITER is   0.12 seconds
- >>> wall Time used in **ITER is   0.12 seconds
+ >>>  CPU Time used in **ITER is   0.04 seconds
+ >>> wall Time used in **ITER is   0.04 seconds
 
 Total no. of matmuls in SCF optimization:         69
 
@@ -538,17 +539,17 @@ Calculation of virtual orbital energies converged in     5 iterations!
                    LINSCF ITERATIONS:
   It.nr.               Energy                 AO Gradient norm
 ======================================================================
-    1            -7.73882025832408970700      0.320063865555185D+00
-    2            -7.74438197940122030616      0.595084625167566D-01
-    3            -7.74498368731978281687      0.317084283853193D-01
-    4            -7.74520324098665291501      0.253944598362114D-02
-    5            -7.74520480888771345462      0.400453123558987D-03
-    6            -7.74520482226910722545      0.680378799869322D-04
-    7            -7.74520482256311204594      0.401061097100785D-05
-    8            -7.74520482256416720190      0.342270107909300D-06
-    9            -7.74520482256418141276      0.394089898362500D-07
-   10            -7.74520482256418318912      0.486399395427295D-08
-   11            -7.74520482256418318912      0.895759405629918D-10
+    1            -7.73882025832409325972      0.320063865555189D+00
+    2            -7.74438197940122741159      0.595084625167559D-01
+    3            -7.74498368731979347501      0.317084283853180D-01
+    4            -7.74520324098666357315      0.253944598362991D-02
+    5            -7.74520480888771878369      0.400453123566407D-03
+    6            -7.74520482226911077817      0.680378799947592D-04
+    7            -7.74520482256311559865      0.401061096955361D-05
+    8            -7.74520482256417430733      0.342270112515917D-06
+    9            -7.74520482256418674183      0.394089876423070D-07
+   10            -7.74520482256419384726      0.486399610373868D-08
+   11            -7.74520482256418851819      0.895778665965749D-10
 
       SCF converged !!!! 
          >>> Final results from LSDALTON <<<
@@ -598,90 +599,56 @@ Linesearch  :   2 Diff. in function value:           500.9
 Linesearch done, we choose previous point 
   %LOC%   5 sigma_2 =  5.67 mu = -9.6E+02 grd =  3.9E+01 it =  8 TR =  0.50 step = 1.00
 Linesearch  :   0 Original function value:          5914.5
-Linesearch  :   1 Diff. in function value:          -249.6
-Linesearch  :   2 Diff. in function value:          -342.3
-Linesearch  :   3 Diff. in function value:           553.5
+Linesearch  :   1 Diff. in function value:          -233.7
+Linesearch  :   2 Diff. in function value:             6.7
 Linesearch done, we choose previous point 
-  %LOC%   6 sigma_2 =  5.30 mu = -4.6E+03 grd =  2.2E+02 it = 21 TR =  0.50 step = 1.50
-Linesearch  :   0 Original function value:          5322.6
-Linesearch  :   1 Diff. in function value:          -310.5
-Linesearch  :   2 Diff. in function value:           382.3
+  %LOC%   6 sigma_2 =  5.65 mu = -4.6E+03 grd =  1.7E+02 it = 20 TR =  0.50 step = 1.00
+Linesearch  :   0 Original function value:          5680.8
+Linesearch  :   1 Diff. in function value:          -382.3
+Linesearch  :   2 Diff. in function value:            71.6
 Linesearch done, we choose previous point 
-  %LOC%   7 sigma_2 =  5.07 mu = -2.8E+03 grd =  9.4E+01 it = 11 TR =  0.50 step = 1.00
-Linesearch  :   0 Original function value:          5012.1
-Linesearch  :   1 Diff. in function value:          -169.5
-Linesearch  :   2 Diff. in function value:           143.9
+  %LOC%   7 sigma_2 =  5.48 mu = -4.9E+03 grd =  1.6E+02 it =  9 TR =  0.50 step = 1.00
+Linesearch  :   0 Original function value:          5298.5
+Linesearch  :   1 Diff. in function value:          -264.5
+Linesearch  :   2 Diff. in function value:           374.3
 Linesearch done, we choose previous point 
-  %LOC%   8 sigma_2 =  5.07 mu = -1.8E+03 grd =  5.9E+01 it =  8 TR =  0.50 step = 1.00
-Linesearch  :   0 Original function value:          4842.6
-Linesearch  :   1 Diff. in function value:           -78.9
-Linesearch  :   2 Diff. in function value:           323.3
+  %LOC%   8 sigma_2 =  5.16 mu = -3.2E+03 grd =  1.0E+02 it = 10 TR =  0.50 step = 1.00
+Linesearch  :   0 Original function value:          5034.0
+Linesearch  :   1 Diff. in function value:          -175.5
+Linesearch  :   2 Diff. in function value:            95.6
 Linesearch done, we choose previous point 
-  %LOC%   9 sigma_2 =  4.99 mu = -5.5E+02 grd =  2.3E+01 it = 10 TR =  0.50 step = 1.00
-Linesearch  :   0 Original function value:          4763.7
-Linesearch  :   1 Diff. in function value:            -7.5
-Linesearch  :   2 Diff. in function value:            39.0
+  %LOC%   9 sigma_2 =  5.09 mu = -1.7E+03 grd =  6.3E+01 it = 10 TR =  0.50 step = 1.00
+Linesearch  :   0 Original function value:          4858.5
+Linesearch  :   1 Diff. in function value:           -90.2
+Linesearch  :   2 Diff. in function value:           301.6
 Linesearch done, we choose previous point 
-  %LOC%  10 sigma_2 =  4.96 mu =  0.0E+00 grd =  5.6E+00 it = 13 TR =  0.50 step = 0.42
-   72.874324968802043     
-Linesearch  :   0 Original function value:          4756.2
-Linesearch  :   1 Diff. in function value:            -0.3
-Linesearch  :   2 Diff. in function value:             1.0
+  %LOC%  10 sigma_2 =  5.01 mu = -7.9E+02 grd =  2.4E+01 it = 10 TR =  0.50 step = 1.00
+   16.823144034056977     
+Linesearch  :   0 Original function value:          4768.3
+Linesearch  :   1 Diff. in function value:           -11.6
+Linesearch  :   2 Diff. in function value:           105.2
 Linesearch done, we choose previous point 
-  %LOC%  11 sigma_2 =  4.96 mu =  0.0E+00 grd =  2.8E-01 it = 13 TR =  0.50 step = 0.12
-
- WARNING!  Did not converge micro iterations. Residual norm reduction is   0.96848811803023349     
-
-Linesearch  :   0 Original function value:          4755.9
-Linesearch  :   1 Diff. in function value:            -0.0
-Linesearch  :   2 Diff. in function value:            -0.1
-Linesearch  :   3 Diff. in function value:             0.5
+  %LOC%  11 sigma_2 =  5.00 mu = -1.6E+01 grd =  1.1E+01 it = 22 TR =  0.50 step = 1.00
+Linesearch  :   0 Original function value:          4756.7
+Linesearch  :   1 Diff. in function value:            -1.4
+Linesearch  :   2 Diff. in function value:            10.5
 Linesearch done, we choose previous point 
-  %LOC%  12 sigma_2 =  4.98 mu = -5.5E+00 grd =  4.2E+00 it = 24 TR =  0.19 step = 0.38
-Linesearch  :   0 Original function value:          4755.8
-Linesearch  :   1 Diff. in function value:            -0.1
-Linesearch  :   2 Diff. in function value:             0.2
+  %LOC%  12 sigma_2 =  4.98 mu = -3.7E+00 grd =  4.9E+00 it = 23 TR =  0.50 step = 1.00
+Linesearch  :   0 Original function value:          4755.3
+Linesearch  :   1 Diff. in function value:            -0.2
+Linesearch  :   2 Diff. in function value:             1.1
 Linesearch done, we choose previous point 
-  %LOC%  13 sigma_2 =  4.98 mu = -4.2E+01 grd =  2.7E-01 it = 24 TR =  0.07 step = 0.09
-Linesearch  :   0 Original function value:          4755.7
-Linesearch  :   1 Diff. in function value:            -0.1
-Linesearch  :   2 Diff. in function value:            -0.1
-Linesearch  :   3 Diff. in function value:            -0.1
-Linesearch  :   4 Diff. in function value:             0.7
-Linesearch done, we choose previous point 
-  %LOC%  14 sigma_2 =  4.99 mu = -3.1E+01 grd =  5.2E+00 it = 23 TR =  0.11 step = 0.28
-Linesearch  :   0 Original function value:          4755.4
-Linesearch  :   1 Diff. in function value:            -0.1
-Linesearch  :   2 Diff. in function value:             0.4
-Linesearch done, we choose previous point 
-  %LOC%  15 sigma_2 =  4.99 mu = -7.5E+01 grd =  2.1E-01 it = 20 TR =  0.04 step = 0.05
-Linesearch  :   0 Original function value:          4755.2
-Linesearch  :   1 Diff. in function value:            -0.0
-Linesearch  :   2 Diff. in function value:            -0.0
-Linesearch  :   3 Diff. in function value:             0.0
-Linesearch done, we choose previous point 
-  %LOC%  16 sigma_2 =  4.99 mu = -3.0E+01 grd =  2.2E-01 it = 21 TR =  0.06 step = 0.12
+  %LOC%  13 sigma_2 =  4.99 mu =  0.0E+00 grd =  6.3E-01 it = 23 TR =  0.50 step = 0.20
 Linesearch  :   0 Original function value:          4755.2
 Linesearch  :   1 Diff. in function value:            -0.0
 Linesearch  :   2 Diff. in function value:             0.0
 Linesearch done, we choose previous point 
-  %LOC%  17 sigma_2 =  4.99 mu = -4.1E+01 grd =  6.8E-02 it = 24 TR =  0.02 step = 0.03
-Linesearch  :   0 Original function value:          4755.2
-Linesearch  :   1 Diff. in function value:            -0.0
-Linesearch  :   2 Diff. in function value:            -0.0
-Linesearch  :   3 Diff. in function value:             0.0
-Linesearch done, we choose previous point 
-  %LOC%  18 sigma_2 =  4.99 mu = -1.6E+01 grd =  9.2E-02 it = 23 TR =  0.03 step = 0.07
+  %LOC%  14 sigma_2 =  4.99 mu =  0.0E+00 grd =  8.3E-03 it = 23 TR =  0.50 step = 0.02
 Linesearch  :   0 Original function value:          4755.2
 Linesearch  :   1 Diff. in function value:            -0.0
 Linesearch  :   2 Diff. in function value:             0.0
 Linesearch done, we choose previous point 
-  %LOC%  19 sigma_2 =  4.99 mu =  0.0E+00 grd =  1.2E-03 it = 22 TR =  0.05 step = 0.01
-Linesearch  :   0 Original function value:          4755.2
-Linesearch  :   1 Diff. in function value:            -0.0
-Linesearch  :   2 Diff. in function value:             0.0
-Linesearch done, we choose previous point 
-  %LOC%  20 sigma_2 =  4.99 mu =  0.0E+00 grd =  3.4E-06 it = 22 TR =  0.08 step = 0.00
+  %LOC%  15 sigma_2 =  4.99 mu =  0.0E+00 grd =  1.1E-05 it = 22 TR =  0.50 step = 0.00
   %LOC% 
   %LOC%  ********* Orbital localization converged ************
   %LOC%  *                                                   *
@@ -713,8 +680,8 @@ Linesearch done, we choose previous point
   %LOC%   Min. sigma_2 and orb.number:    4.64   11
   %LOC%   Min. sigma_4 and orb.number:    5.71    4
 
- >>>  CPU Time used in Orbital Localization is   0.77 seconds
- >>> wall Time used in Orbital Localization is   0.77 seconds
+ >>>  CPU Time used in Orbital Localization is   0.22 seconds
+ >>> wall Time used in Orbital Localization is   0.22 seconds
   %LOC%
   %LOC% Localized orbitals written to lcm_orbitals.u
   %LOC%
@@ -737,8 +704,8 @@ FULL: Distribute matrices        : F
 
  Calculating carmom matrix for DEC calculation...
  get_available_memory: System identified to be LINUX!
- Available Memory (GB) =       10.134    
- Memory found by system call to be:    10.13     GB
+ Available Memory (GB) =       12.381    
+ Memory found by system call to be:    12.38     GB
 
 Full molecular calculation is carried out...
 
@@ -776,12 +743,12 @@ Singles          =    T
  ###      5         0.109863090E-04       -0.149990675E-01
  ###      6         0.980879033E-06       -0.149990966E-01
  ###      7         0.119214668E-06       -0.149990952E-01
- ###      8         0.236173516E-07       -0.149990947E-01
- ###      9         0.870010917E-08       -0.149990945E-01
- ###     10         0.127640831E-08       -0.149990942E-01
- ###     11         0.174808558E-09       -0.149990942E-01
- ###     12         0.336203308E-10       -0.149990942E-01
- CCSOL: MAIN LOOP      :  1.43    s
+ ###      8         0.236173514E-07       -0.149990947E-01
+ ###      9         0.870010927E-08       -0.149990945E-01
+ ###     10         0.127640852E-08       -0.149990942E-01
+ ###     11         0.174808635E-09       -0.149990942E-01
+ ###     12         0.336204057E-10       -0.149990942E-01
+ CCSOL: MAIN LOOP      : 0.484    s
 
 
 -------------------------------
@@ -789,8 +756,8 @@ Singles          =    T
 -------------------------------
 
 Hooray! CC equation is solved!
-CCSOL: Total cpu time    =  0.407     s
-CCSOL: Total wall time   =  0.408     s
+CCSOL: Total cpu time    =  0.148     s
+CCSOL: Total wall time   =  0.148     s
 Singles amplitudes norm  =  0.2246812E-01
 Total amplitudes norm    =  0.2246812E-01
 Corr. energy             =     -0.0149990942
@@ -809,20 +776,20 @@ Number of CC iterations  =   12
  ###
  ### State no.   Macro-iteration    delta(freq.)     freq. (a.u.)
  ### ------------------------------------------------------------
- ###     1              1           0.136425E+00      0.13642511
- ###     1              2           0.387347E-02      0.13255164
- ###     1              3           0.131300E-03      0.13268294
- ###     1              4           0.442594E-05      0.13267852
+ ###     1              1           0.136640E+00      0.13664025
+ ###     1              2           0.407725E-02      0.13256300
+ ###     1              3           0.144595E-03      0.13270760
+ ###     1              4           0.509867E-05      0.13270250
  ### ------------------------------------------------------------
- ###     2              1           0.183166E+00      0.18316616
- ###     2              2           0.546190E-02      0.17770426
- ###     2              3           0.203967E-03      0.17790822
- ###     2              4           0.755884E-05      0.17790066
+ ###     2              1           0.183475E+00      0.18347506
+ ###     2              2           0.577173E-02      0.17770333
+ ###     2              3           0.225715E-03      0.17792904
+ ###     2              4           0.875850E-05      0.17792028
  ### ------------------------------------------------------------
- ###     3              1           0.183166E+00      0.18316616
- ###     3              2           0.546190E-02      0.17770426
- ###     3              3           0.203967E-03      0.17790822
- ###     3              4           0.755884E-05      0.17790066
+ ###     3              1           0.183475E+00      0.18347506
+ ###     3              2           0.577173E-02      0.17770333
+ ###     3              3           0.225715E-03      0.17792904
+ ###     3              4           0.875850E-05      0.17792028
 
 
       ************************************************************
@@ -830,9 +797,9 @@ Number of CC iterations  =   12
       ************************************************************
 
             Exci.    Hartree           eV            cm-1         
-              1      0.1326785       3.610368       29119.57    
-              2      0.1779007       4.840926       39044.68    
-              3      0.1779007       4.840926       39044.68    
+              1      0.1327025       3.611021       29124.83    
+              2      0.1779203       4.841460       39048.99    
+              3      0.1779203       4.841460       39048.99    
 
 
 
@@ -867,13 +834,13 @@ Number of CC iterations  =   12
 
 
 ------------------------------------------------------
-Total CPU  time used in CC           :         7.85574     s
-Total Wall time used in CC           :         7.86800     s
+Total CPU  time used in CC           :         3.52996     s
+Total Wall time used in CC           :         3.53700     s
 ------------------------------------------------------
 
 
 Hostname       : pablo-AU                                          
-Job finished   : Date: 02/12/2015   Time: 18:02:09
+Job finished   : Date: 10/12/2015   Time: 13:57:28
 
 
 
@@ -883,10 +850,10 @@ Job finished   : Date: 02/12/2015   Time: 18:02:09
 
 
 
- >>>  CPU Time used in *SCF is   8.81 seconds
- >>> wall Time used in *SCF is   8.82 seconds
+ >>>  CPU Time used in *SCF is   3.83 seconds
+ >>> wall Time used in *SCF is   3.84 seconds
 
-Total no. of matmuls used:                      5088
+Total no. of matmuls used:                      2549
 Total no. of Fock/KS matrix evaluations:          12
 *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                   Memory statistics          
@@ -936,7 +903,7 @@ Total no. of Fock/KS matrix evaluations:          12
   Allocated memory (FMM   ):                    0 byte  - Should be zero - otherwise a leakage is present
   Allocated memory (XC    ):                    0 byte  - Should be zero - otherwise a leakage is present
   Max allocated memory, TOTAL                        827.664 MB
-  Max allocated memory, type(matrix)                  74.104 kB
+  Max allocated memory, type(matrix)                  71.512 kB
   Max allocated memory, real(realk)                  800.358 MB
   Max allocated memory, MPI                            0.000 Byte
   Max allocated memory, complex(complexk)              0.000 Byte
@@ -980,9 +947,9 @@ Total no. of Fock/KS matrix evaluations:          12
 
   Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
   This is a non MPI calculation so naturally no memory is allocated on slaves!
- >>>  CPU Time used in LSDALTON is   8.87 seconds
- >>> wall Time used in LSDALTON is   8.89 seconds
+ >>>  CPU Time used in LSDALTON is   3.87 seconds
+ >>> wall Time used in LSDALTON is   3.87 seconds
 
 End simulation
-     Date and time (Linux)  : Wed Dec  2 18:02:09 2015
+     Date and time (Linux)  : Thu Dec 10 13:57:28 2015
      Host name              : pablo-AU                                
