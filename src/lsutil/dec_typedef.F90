@@ -4,9 +4,11 @@
 
 !> The module contains structures used in DEC (and printing routines)
 module dec_typedef_module
-  use lsmpi_param
-  use precision
   use,intrinsic :: iso_c_binding, only:c_ptr
+#ifdef VAR_MPI
+  use lsmpi_param, only: LSMPIASYNCP
+#endif
+  use precision
   use TYPEDEFTYPE, only: lsitem
   use Matrix_module, only: matrix
 #ifdef VAR_ENABLE_TENSORS

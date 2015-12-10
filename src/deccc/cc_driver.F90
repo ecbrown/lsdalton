@@ -22,8 +22,8 @@ use lsparameters
 use infpar_module
 use lsmpi_op
 #endif
+use reorder_frontend_module
 use tensor_interface_module
-use tensor_basic_module
 use background_buffer_module
 
 ! DEC DEPENDENCIES (within deccc directory)   
