@@ -44,7 +44,7 @@ module matrix_operations_pdmm
 #endif
   use tensor_interface_module,only:tensor,tensor_minit, tensor_free,&
      &tensor_convert,tensor_cp_data,tensor_contract,tensor_hmul,tensor_add,&
-     &tensor_ddot,tensor_scale,tensor_zero
+     &tensor_ddot,tensor_scale,tensor_zero, print_norm
 
   !> Pointer to a type(tensor). Necessary if we want arrays of derived types!
   type MatrixPDMp

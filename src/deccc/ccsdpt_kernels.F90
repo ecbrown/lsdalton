@@ -16,8 +16,8 @@ module ccsdpt_kernels_module
   use memory_handling
   use lstiming!, only: lstimer
   use Fundamental, only: bohr_to_angstrom
-  use tensor_interface_module
   use reorder_frontend_module
+  use tensor_interface_module
   use background_buffer_module
 #ifdef VAR_OPENACC
   use openacc
