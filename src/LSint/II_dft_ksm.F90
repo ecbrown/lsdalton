@@ -14,6 +14,9 @@ use dft_memory_handling
 #ifdef VAR_MPI
   use lsmpi_type
   use infpar_module
+  use lsmpi_ReductionMod
+  use lsmpi_Bcast
+  use lsmpi_typeParam
   use lsmpi_mod
   use LSparameters,only: LSMPI_IIDFTKSM,IIDFTGEO,IIDFTLIN,IIDFTQRS,&
        & IIDFTMAG,IIDFTMAL,IIDFTGKS,IIDFTGLR,LSMPI_IIDFTKSME
@@ -1045,6 +1048,8 @@ END MODULE IIDFTKSM
 SUBROUTINE lsmpi_bufferDFTessentials1(LUPRI,IPRINT,NBAST,NDMAT,UNRES,comm)
 use precision
 use lsmpi_mod
+use lsmpi_buffer
+use lsmpi_typeParam
 use infpar_module
 use typedef
 use typedeftype
@@ -1069,6 +1074,8 @@ END SUBROUTINE LSMPI_BUFFERDFTESSENTIALS1
 SUBROUTINE lsmpi_bufferDFTessentials2(SETTING,LUPRI,IPRINT,NBAST,NDMAT,DMAT,DFTdata,comm)
 use precision
 use lsmpi_mod
+use lsmpi_buffer
+use lsmpi_typeParam
 use infpar_module
 use typedef
 use typedeftype
@@ -1119,6 +1126,8 @@ subroutine lsmpi_ABSVAL_masterToSlave(SETTING,LUPRI,IPRINT,nbast,nMO1,nMO2,&
         & CMAT1,CMAT2,ABSVALOVERLAP,SameCmat,comm)
 use precision
 use lsmpi_mod
+use lsmpi_buffer
+use lsmpi_typeParam
 use infpar_module
 use typedef
 use typedeftype
@@ -1187,6 +1196,8 @@ end subroutine lsmpi_II_DFT_KSM_Slave
 subroutine lsmpi_II_DFT_ABSVALOVERLAP_Slave(comm)
   use precision
   use lsmpi_mod
+  use lsmpi_buffer
+  use lsmpi_typeParam
   use infpar_module
   use typedef
   use typedeftype

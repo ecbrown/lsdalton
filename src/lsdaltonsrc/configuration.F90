@@ -61,6 +61,7 @@ use plt_driver_module
 #ifdef VAR_MPI
 use infpar_module
 use lsmpi_mod
+use lsmpi_bcast
 use lsmpi_type
 use lsmpi_param, only: SPLIT_MPI_MSG,MAX_SIZE_ONE_SIDED
 #endif
@@ -4357,6 +4358,7 @@ subroutine lsmpi_setmasterToSlaveFunc(WORD,hfweight)
 use infpar_module
 use xcfun_host,only: USEXCFUN
 use lsmpi_mod
+use lsmpi_bcast
   implicit none
   character(len=1024)  :: WORD
   real(realk) :: hfweight
@@ -4368,6 +4370,7 @@ end subroutine lsmpi_setmasterToSlaveFunc
 subroutine lsmpi_setSlaveFunc()
 use infpar_module
 use lsmpi_mod
+use lsmpi_bcast
 use xcfun_host,only: xcfun_host_init, USEXCFUN
 use IIDFTINT, only: II_DFTsetFunc
 use typedef
@@ -4384,6 +4387,7 @@ end subroutine lsmpi_setSlaveFunc
 subroutine lsmpi_addSlaveFunc()
 use infpar_module
 use lsmpi_mod
+use lsmpi_bcast
 use xcfun_host,only: USEXCFUN
 use IIDFTINT, only: II_DFTaddFunc
 use typedef

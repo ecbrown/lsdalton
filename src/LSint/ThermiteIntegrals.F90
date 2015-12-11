@@ -14,6 +14,8 @@ use integral_type
 use memory_handling
 use ls_util
 use SphCart_Matrices
+use memory_handling
+
 !****** INTEGRAND
 TYPE Integrand
 TYPE(OverlapPointer) :: P,Q
@@ -69,7 +71,6 @@ CONTAINS
 !> \param IPRINT integer containing printlevel
 SUBROUTINE wtuvRecurrence(WTUV,WJ000,sharedTUV,Rpq,jmin,jmax,&
      &                    nPrim,ntuv,lupri,iprint)
-  use memory_handling
   implicit none
   Integer,intent(in)           :: jmin,jmax,nPrim,ntuv,lupri,iprint
   TYPE(TUVitem),intent(in)     :: SharedTUV
@@ -381,7 +382,6 @@ SUBROUTINE wtuvRecurrenceJMIN0JMAX3(WTUV,WJ000,Rpq,nPrim)
 END SUBROUTINE WTUVRECURRENCEJMIN0JMAX3
 
 SUBROUTINE wtuvRecurrenceJMIN0JMAX4(WTUV,WJ000,Rpq,nPrim)
-  use memory_handling
   implicit none
   Integer,intent(in)           :: nPrim
   Real(realk),intent(in)       :: WJ000(0:4,nPrim),Rpq(nPrim,3)
@@ -466,7 +466,6 @@ SUBROUTINE wtuvRecurrenceJMIN0JMAX4(WTUV,WJ000,Rpq,nPrim)
 END SUBROUTINE wtuvRecurrenceJMIN0JMAX4
 
 SUBROUTINE wtuvRecurrenceJMIN0JMAX5(WTUV,WJ000,Rpq,nPrim)
-  use memory_handling
   implicit none
   Integer,intent(in)           :: nPrim
   Real(realk),intent(in)       :: WJ000(0:5,nPrim),Rpq(nPrim,3)
@@ -585,7 +584,6 @@ SUBROUTINE wtuvRecurrenceJMIN0JMAX5(WTUV,WJ000,Rpq,nPrim)
 END SUBROUTINE wtuvRecurrenceJMIN0JMAX5
 
 SUBROUTINE wtuvRecurrenceJMIN0JMAX6(WTUV,WJ000,Rpq,nPrim)
-  use memory_handling
   implicit none
   Integer,intent(in)           :: nPrim
   Real(realk),intent(in)       :: WJ000(0:6,nPrim),Rpq(nPrim,3)
@@ -759,7 +757,6 @@ SUBROUTINE wtuvRecurrenceJMIN0JMAX6(WTUV,WJ000,Rpq,nPrim)
 END SUBROUTINE wtuvRecurrenceJMIN0JMAX6
 
 SUBROUTINE wtuvRecurrenceJMIN0JMAX7(WTUV,WJ000,Rpq,nPrim)
-  use memory_handling
   implicit none
   Integer,intent(in)           :: nPrim
   Real(realk),intent(in)       :: WJ000(0:7,nPrim),Rpq(nPrim,3)
@@ -1000,7 +997,6 @@ SUBROUTINE wtuvRecurrenceJMIN0JMAX7(WTUV,WJ000,Rpq,nPrim)
 END SUBROUTINE wtuvRecurrenceJMIN0JMAX7
 
 SUBROUTINE wtuvRecurrenceJMIN0JMAX8(WTUV,WJ000,Rpq,nPrim)
-  use memory_handling
   implicit none
   Integer,intent(in)           :: nPrim
   Real(realk),intent(in)       :: WJ000(0:8,nPrim),Rpq(nPrim,3)
@@ -1366,7 +1362,6 @@ END SUBROUTINE buildSJ000
 !> \param LUPRI logical unit number for output printing
 !> \param IPRINT integer containing printlevel
 SUBROUTINE buildSJ000_OP(SJ000,nPrim,Jmax,Alpha,P,R2)
-use memory_handling
  IMPLICIT NONE
  INTEGER,intent(in)        :: nPrim,Jmax
  real(realk),intent(inout) :: SJ000(0:Jmax,nPrim)
@@ -1406,7 +1401,6 @@ END SUBROUTINE buildSJ000_OP
 !> \param GGemexponent Gaussian geminal exponents
 !> \param n Number of Gaussian geminals in expansion of Slater Geminal
 SUBROUTINE buildGJ000(GJ000,nPrim,Jmax,Prefactor,Alpha,R2,Coeff,GGemexponent,n)
-use memory_handling
  IMPLICIT NONE
  INTEGER,intent(in)        :: nPrim,Jmax,n
  real(realk),intent(inout) :: GJ000(0:Jmax,nPrim)
@@ -1484,7 +1478,6 @@ END SUBROUTINE buildGJ000
 !> \param GGemexpoproduct product of two Gaussian geminal exponents
 !> \param n Number of Gaussian geminals in expansion of Slater Geminal
 SUBROUTINE buildGJ000Grad(GJ000,nPrim,Jmax,Prefactor,Alpha,R2,Coeff,GGemexponent,GGemexpoproduct,n)
-use memory_handling
  IMPLICIT NONE
  INTEGER,intent(in)        :: nPrim,Jmax,n
  real(realk),intent(inout) :: GJ000(0:Jmax,nPrim)
@@ -1572,7 +1565,6 @@ END SUBROUTINE buildGJ000Grad
 !> \param integral containing tabulated boys function \f$ F_{n} \f$ 
 !> \param HIGH logical to switch between high accuracy and low accuracy versions
 SUBROUTINE buildGJ000Coulomb(GJ000,nPrim,Jmax,Prefactor,Alpha,R2,Coeff,GGemexponent,n,integral,HIGH,LUPRI,IPRINT)
-use memory_handling
  IMPLICIT NONE
  INTEGER,intent(in)        :: nPrim,Jmax,n,LUPRI,IPRINT
  real(realk),intent(inout) :: GJ000(0:Jmax,nPrim)
@@ -1966,7 +1958,6 @@ END SUBROUTINE buildRJ000_OP_HA
 !>   using downward recursion in J.
 !>
 SUBROUTINE gammaTabulation(LUPRI,JMX,sharedTUV)
- use TYPEDEF
  IMPLICIT NONE
  TYPE(TUVitem),intent(inout) :: sharedTUV
  INTEGER,intent(in)       :: JMX,LUPRI

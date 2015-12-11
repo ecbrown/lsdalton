@@ -157,7 +157,6 @@ END SUBROUTINE setMolecularOrbitalInfo
 !> \param startAux The starting auxiliary orbital index of given atom
 !> \param endAux The last auxiliary orbital index of given atom
 SUBROUTINE getAtomicOrbitalInfo(orbitalInfo,iAtom,nReg,startReg,endReg,nAux,startAux,endAux)
-use typedef
 implicit none
 TYPE(MOLECULARORBITALINFO),intent(IN) :: orbitalInfo
 Integer,intent(IN)  :: iAtom

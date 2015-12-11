@@ -2,6 +2,9 @@ MODULE mm_T_pair_tests
 
    USE mm_global_paras_mod
    USE mm_stats_mod
+   USE mm_T_buffers, ONLY: mm_add_to_T_buffer
+   USE mm_box_procs, ONLY: mm_parent_box, mm_parent_bra
+
 
    IMPLICIT NONE
    PRIVATE
@@ -102,8 +105,6 @@ CONTAINS
 
    SUBROUTINE mm_single_T_pair_test(LHS,RHS,id,weight)
 
-      USE mm_T_buffers, ONLY: mm_add_to_T_buffer
-
       TYPE(gen_mm_paras), INTENT(IN) :: LHS, RHS
       TYPE(LHS_RHS_type), INTENT(IN) :: id
       INTEGER,      INTENT(IN) :: weight
@@ -128,8 +129,6 @@ CONTAINS
 ! therefore the "outer" box test is currently only "NN_boxes".
 
    SUBROUTINE mm_multiple_T_pair_test(LHS,RHS,box_id,weight)
-
-      USE mm_T_buffers, ONLY: mm_add_to_T_buffer
 
       TYPE(gen_mm_paras), INTENT(IN) :: LHS, RHS
       TYPE(LHS_RHS_type), INTENT(IN) :: box_id
@@ -433,8 +432,6 @@ CONTAINS
 
    SUBROUTINE mm_def_WS_RFF(LHS_in,RHS_in,id,WS_para)
 
-      USE mm_box_procs, ONLY: mm_parent_bra
-
       IMPLICIT NONE
       TYPE(gen_mm_paras), INTENT(IN)  :: LHS_in, RHS_in
       TYPE(LHS_RHS_type), INTENT(IN)  :: id
@@ -503,8 +500,6 @@ CONTAINS
 
    FUNCTION RFF_boxes(LHS,RHS)
 
-      USE mm_box_procs, ONLY: mm_parent_box, mm_parent_bra
-
       IMPLICIT NONE
       TYPE(box_mm_paras), INTENT(IN) :: LHS, RHS
       LOGICAL :: RFF_boxes
@@ -552,8 +547,6 @@ CONTAINS
 ! grid until the levels match.
 
    SUBROUTINE translate_to_common_grid(LHS,RHS)
-
-      USE mm_box_procs, ONLY: mm_parent_box, mm_parent_bra
 
       IMPLICIT NONE
       TYPE(box_mm_paras), INTENT(INOUT) :: LHS, RHS

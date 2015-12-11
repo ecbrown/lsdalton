@@ -6,9 +6,10 @@
 
 module matrix_operations_scalapack
 
-  use memory_handling
-  use matrix_module
-  use LSmatrix_type
+  use memory_handling,only: mem_alloc,mem_dealloc,&
+       & mem_allocated_mem_type_matrix, mem_realsize
+  use matrix_module,only: matrix
+  use LSmatrix_type,only: lsmatrix
   use precision
   use lsparameters
 #ifdef VAR_MPI

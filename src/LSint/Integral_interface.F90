@@ -38,8 +38,11 @@ MODULE IntegralInterfaceMOD
   use memory_handling, only: mem_alloc, mem_dealloc
 #ifdef VAR_MPI
   use lsmpi_op, only: mpicopy_screen
-  use lsmpi_type!, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, &
-!       & LSMPIBROADCAST,  ls_mpibcast, get_rank_for_comm
+  use lsmpi_Bcast
+  use lsmpi_Buffer!, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer
+  use lsmpi_Param!, only: LSMPIBROADCAST
+  use lsmpi_TypeParam!, only: get_rank_for_comm
+  use lsmpi_Type!, only: ls_mpibcast
   use infpar_module
 #endif
   use IIDFTINT
@@ -8026,7 +8029,6 @@ END SUBROUTINE get_small_lambda
 
 SUBROUTINE get_T23(setting,lupri,luerr,T23,n2,n3,&
                   & AO2,AO3,GCAO2,GCAO3,constrain_factor)
-use io
 implicit none
 TYPE(lssetting),intent(inout) :: setting
 TYPE(MATRIX),intent(inout)    :: T23

@@ -11,6 +11,7 @@
 !> Direct density: P. Salek, S. Host, L. Thogersen et al. JCP 126, 114110 (2007)
 !>
 MODULE ARHmodule
+   use precision
    use direct_dens_util
    use files
    use queue_ops
@@ -21,6 +22,9 @@ MODULE ARHmodule
    use davidson_solv_mod
    use II_XC_interfaceModule
    use IntegralInterfaceMOD
+   use matrix_util
+   use levelshift_mod
+
 contains
 
    !> \brief This routine calls the appropriate ARH solver 
@@ -34,8 +38,6 @@ contains
    !> more than one Newton iteration). Could be merged with driver.
    !>
    subroutine arh_get_density(arh,decomp,F,fifoqueue,Dnew,SCF_iteration,davidCFG,H1,ls)
-   use matrix_util
-   use precision
     implicit none
     type(lsitem) ::ls
     !> Contains solver info (ARH/TrFD)
@@ -856,8 +858,6 @@ end subroutine linesearch_thresholds
 !>
 !FIXME: Make it an option whether vectors should be kept on disk or in memory.
    subroutine arh_crop_solver(decomp, arh, debug, Grad, symm, x, fifoqueue)
-   use direct_dens_util
-   use levelshift_mod
       implicit none
       !> Contains decomposed overlap matrix (Löwdin, Cholesky or other)
       type(decompItem),intent(in)    :: decomp
@@ -1161,7 +1161,6 @@ end subroutine linesearch_thresholds
 !> \author S. Host
 !> \date March 2010
    subroutine set_levelshift_config(arh,lshift)
-   use levelshift_mod
    implicit none
       !> Contains solver info (ARH/TrFD)
       type(solverItem),intent(in) :: arh
@@ -1189,7 +1188,6 @@ end subroutine linesearch_thresholds
 !> \author S. Host
 !> \date 2007
    subroutine arh_debug_print(arh)
-   use arhDensity
    implicit none
         !> Contains solver info (ARH/TrFD)
         type(solverItem),intent(in) :: arh

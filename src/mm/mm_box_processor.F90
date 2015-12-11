@@ -155,6 +155,8 @@ END MODULE mm_box_procs
 MODULE mm_box_packer
 
    USE mm_global_paras_mod
+   USE mm_memory_manager_mod, ONLY: mm_allocate, mm_deallocate
+   USE mm_box_procs, ONLY: mm_box_centre, mm_parent_box, mm_grain,mm_parent_bra
    use mm_mem
    IMPLICIT NONE
    PRIVATE
@@ -167,9 +169,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE mm_init_pkd_paras(deepest_level,scheme,raw_paras,pkd_paras)
-
-      USE mm_memory_manager_mod, ONLY: mm_allocate, mm_deallocate
-      USE mm_box_procs,      ONLY: mm_box_centre, mm_parent_box, mm_grain
 
       IMPLICIT NONE
       INTEGER,      INTENT(IN)    :: deepest_level
@@ -223,11 +222,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE mm_shift_and_pack_paras(level,scheme,paras_in,paras_out)
-
-      USE mm_memory_manager_mod, ONLY: mm_allocate
-      USE mm_box_procs,      ONLY: mm_box_centre, mm_grain,                &
-                                   mm_parent_box, mm_parent_bra
-
       IMPLICIT NONE
       INTEGER,      INTENT(IN)    :: level
       TYPE(scheme_paras), INTENT(IN)    :: scheme

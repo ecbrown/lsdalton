@@ -202,6 +202,7 @@ END MODULE mm_T_pair_mould
 MODULE mm_FQ_T_loops
 
    USE mm_global_paras_mod
+   use mm_T_buffers 
    IMPLICIT NONE
    PRIVATE
    ! Public procedures
@@ -272,7 +273,6 @@ CONTAINS
    CONTAINS
 
       SUBROUTINE square_loop(scheme,phase)
-      use mm_T_buffers 
       IMPLICIT NONE
       INTEGER,      INTENT(IN) :: phase
       TYPE(scheme_paras), INTENT(IN) :: scheme
@@ -314,6 +314,17 @@ END MODULE mm_FQ_T_loops
 MODULE mm_T_pair_builder
 
    USE mm_global_paras_mod
+   USE mm_T_pair_mould,  ONLY: mm_init_T_pair_mould,mm_close_T_pair_mould
+   USE mm_T_pair_tests,  ONLY: mm_init_T_pair_tests,mm_close_T_pair_tests
+   USE mm_T_buffers,     ONLY: mm_open_T_buffer,mm_close_T_buffer
+   USE mm_box_to_raw_map_builder, ONLY: mm_get_box_compression_map,  &
+        mm_free_box_compression_map
+   USE mm_FQ_T_loops,             ONLY: mm_exe_FQ_loops,  &
+        mm_init_FQ_loops
+   USE mm_overlap_tree_generator, ONLY: mm_exe_overlap_tree,   &
+        mm_init_overlap_tree
+   USE mm_grid_searcher_mod,          ONLY: mm_exe_grid_search
+
    IMPLICIT NONE
    PRIVATE
    ! Public procedures
@@ -326,11 +337,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE mm_init_T_pair_builder(scheme,phase,pair_type)
-
-      USE mm_T_pair_mould,  ONLY: mm_init_T_pair_mould
-      USE mm_T_pair_tests,  ONLY: mm_init_T_pair_tests
-      USE mm_T_buffers,     ONLY: mm_open_T_buffer
-
       IMPLICIT NONE
       TYPE(scheme_paras), INTENT(IN) :: scheme
       ! note we pass "phase" in addition to scheme%algorthm because
@@ -347,11 +353,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE mm_close_T_pair_builder(scheme,phase)
-
-      USE mm_T_pair_mould,  ONLY: mm_close_T_pair_mould
-      USE mm_T_pair_tests,  ONLY: mm_close_T_pair_tests
-      USE mm_T_buffers,     ONLY: mm_close_T_buffer
-
       IMPLICIT NONE
       TYPE(scheme_paras), INTENT(IN) :: scheme
       INTEGER,      INTENT(IN) :: phase
@@ -367,14 +368,7 @@ CONTAINS
 
    SUBROUTINE mm_gen_T_pairs(LHS,RHS,scheme,T_searcher,pair_type,phase,box_pretest_in)
 
-      USE mm_box_to_raw_map_builder, ONLY: mm_get_box_compression_map,  &
-                                           mm_free_box_compression_map
-      USE mm_FQ_T_loops,             ONLY: mm_exe_FQ_loops,  &
-                                           mm_init_FQ_loops
-      USE mm_overlap_tree_generator, ONLY: mm_exe_overlap_tree,   &
-                                           mm_init_overlap_tree
-      USE mm_grid_searcher_mod,          ONLY: mm_exe_grid_search
- 
+
       IMPLICIT NONE
       TYPE(gen_mm_paras),    INTENT(INOUT) :: LHS, RHS
       TYPE(T_searcher_type), INTENT(IN)    :: T_searcher
