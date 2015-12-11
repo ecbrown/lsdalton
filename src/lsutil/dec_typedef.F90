@@ -551,6 +551,8 @@ module dec_typedef_module
      integer :: fragopt_exp_model
      !> Model to use for fragment reduction
      integer :: fragopt_red_model
+     !> Atomic Fragment Optimization Correction 
+     logical :: AFOC
      !> Only consider occupied partitioning
      logical :: OnlyOccPart
      !> Only consider virtual partitioning
@@ -966,6 +968,8 @@ module dec_typedef_module
      real(realk) :: Eocc_err
      real(realk) :: Evir_err
      real(realk) :: Elag_err
+     !> Atomic Fragment Optimization Correction 
+     real(realk) :: E_AFOC
 
      !> Contributions to the fragment Lagrangian energy from each individual
      !  occupied or virtual orbital.
@@ -1760,6 +1764,8 @@ CONTAINS
     ! for CC models beyond MP2 (e.g. CCSD), option to use MP2 optimized fragments
     DECinfo%fragopt_exp_model      = MODEL_MP2  ! Use MP2 fragments for expansion procedure by default
     DECinfo%fragopt_red_model      = MODEL_MP2  ! Use MP2 fragments for reduction procedure by default
+    !Atomic Fragment Optimization Correction 
+    DECinfo%AFOC                   = .FALSE.
     DECinfo%OnlyOccPart            = .false.
     DECinfo%OnlyVirtPart           = .false.
     ! Repeat atomic fragment calcs after fragment optimization

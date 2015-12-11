@@ -4230,7 +4230,7 @@ end function max_batch_dimension
 
   !> \brief Print energy summary for CC calculation to both standard output and LSDALTON.OUT.
   subroutine print_total_energy_summary(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,dE_est3, &
-        & Eskip_est,doSOS)
+        & Eskip_est,E_AFOC,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4242,16 +4242,18 @@ end function max_batch_dimension
     real(realk),intent(in) :: dE_est1,dE_est2,dE_est3
     !> Estimated energy contribution from skipped pairs
     real(realk),intent(in) :: Eskip_est
+    !> Atomic Fragment Optimization Correction
+    real(realk),intent(in) :: E_AFOC
     logical,intent(in),optional :: doSOS
     integer :: lupri
 
     lupri=6
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & dE_est3,Eskip_est,lupri,doSOS=doSOS)
+         & dE_est3,Eskip_est,E_AFOC,lupri,doSOS=doSOS)
 
     lupri=DECinfo%output
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & dE_est3,Eskip_est,lupri,doSOS=doSOS)
+         & dE_est3,Eskip_est,E_AFOC,lupri,doSOS=doSOS)
 
 
   end subroutine print_total_energy_summary
@@ -4261,7 +4263,7 @@ end function max_batch_dimension
   !> \author Kasper Kristensen
   !> \date April 2013
   subroutine print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,&
-       & dE_est1,dE_est2,dE_est3,Eskip_est,lupri,doSOS)
+       & dE_est1,dE_est2,dE_est3,Eskip_est,E_AFOC,lupri,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4273,6 +4275,8 @@ end function max_batch_dimension
     real(realk),intent(in) :: dE_est1,dE_est2,dE_est3
     !> Estimated energy contribution from skipped pairs
     real(realk),intent(in) :: Eskip_est
+    !> Atomic Fragment Optimization Correction
+    real(realk),intent(in) :: E_AFOC
     !> Logical unit number to print to
     integer,intent(in) :: lupri
     !> SOS cont
@@ -4388,6 +4392,9 @@ end function max_batch_dimension
     ! skip error print for full calculation (0 by definition)
     if(.not.DECinfo%full_molecular_cc)then  
        call print_energy("DEC energy + skipped pairs",Ehf+Ectmp+Eskip_est,lupri)
+       IF(DECinfo%AFOC)THEN
+          call print_energy("DEC energy incl. AFOC",Ehf+Ectmp+Eskip_est+E_AFOC,lupri)
+       ENDIF
        write(lupri,*)
        if(.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart))then
           call print_energy('Estimated DEC err 1',dE_est1,lupri)

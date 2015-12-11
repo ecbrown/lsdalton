@@ -16,6 +16,9 @@ f.add(string = 'Final HF energy',
 f.add(string = 'Correlation energy',
       rel_tolerance = 1.2e-3)
 
+f.add(string = ' AFOC',
+      rel_tolerance = 1.2e-3)
+
 #Mostly determined by the HF energy
 f.add(string = 'Total MP2 energy',
       rel_tolerance = 1.0e-5)
