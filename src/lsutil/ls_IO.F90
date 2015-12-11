@@ -8,11 +8,10 @@ use LSparameters
 use matrix_module
 use matrix_operations
 use memory_handling
-use mat3d_mod, only: read_mat3d_from_disk, mat3d
-use molecule_type
+use mat3d_mod, only: read_mat3d_from_disk, mat3d, write_mat3d_to_disk, init_mat3d
+!use molecule_type
 use molecule_typetype
 use LSTENSOR_TYPETYPE, only: LSTENSOR
-use mat3d_mod, only: write_mat3d_to_disk, mat3d, init_mat3d
 public :: io_init
 public :: io_free,io_file_exist,io_iunit
 public :: copy_ioitem

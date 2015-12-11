@@ -62,8 +62,9 @@ MODULE ls_Integral_Interface
   use SphCart_Matrices, only: spherical_transformation
   use Thermite_OD, only: getTotalGeoComp
 #if VAR_MPI
-  use lsmpi_type, only: ls_mpibcast, lsmpi_barrier, &
-       & lsmpi_reduction, get_MPI_COMM_SELF
+  use lsmpi_Bcast, only: ls_mpibcast
+  use lsmpi_reductionMod, only:  lsmpi_reduction
+  use lsmpi_typeParam, only: get_MPI_COMM_SELF,lsmpi_barrier
   use lsmpi_op, only: LSTASK, LS_TASK_MANAGER, LSMPI_TASK_LIST,&
   & lsmpi_lstensor_reduction, lsmpi_probe_and_irecv_add_lstmemrealkbuf,&
   & lsmpi_isend_lstmemrealkbuf, lsmpi_blocking_recv_add_lstmemrealkbuf
@@ -7040,8 +7041,8 @@ END MODULE ls_Integral_Interface
 SUBROUTINE lsmpi_getIntegrals_masterToSlave(AO1,AO2,AO3,AO4,Oper,Spec,intType,geoOrder,SETTING,LUPRI,LUERR)
 use lsmpi_op, only: mpicopy_setting
 use lsparameters
-use lsmpi_type, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer, &
-     & LSMPIBROADCAST
+use lsmpi_Buffer, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer
+use lsmpi_param,only:LSMPIBROADCAST
 use infpar_module
 use typedeftype, only: lssetting
 implicit none
@@ -7070,8 +7071,8 @@ END SUBROUTINE lsmpi_getIntegrals_masterToSlave
 
 SUBROUTINE lsmpi_getIntegrals_Slave(comm)
 use lsmpi_op, only: mpicopy_setting
-use lsmpi_type, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer, &
-     & LSMPIBROADCAST
+use lsmpi_Buffer, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer
+use lsmpi_Param,only: LSMPIBROADCAST
 use lsparameters
 use infpar_module
 use typedeftype, only: lssetting
@@ -7106,8 +7107,8 @@ END SUBROUTINE lsmpi_getIntegrals_Slave
 SUBROUTINE lsmpi_jengine_masterToSlave(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
 use precision
 use lsmpi_op, only: mpicopy_setting
-use lsmpi_type, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer, &
-     & LSMPIBROADCAST
+use lsmpi_Buffer, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer
+use lsmpi_Param,only: LSMPIBROADCAST
 use lsparameters
 use infpar_module
 use typedeftype, only: lssetting
@@ -7141,8 +7142,8 @@ END SUBROUTINE lsmpi_jengine_masterToSlave
 
 SUBROUTINE lsmpi_jengine_Slave(comm)
 use lsmpi_op, only: mpicopy_setting
-use lsmpi_type, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer, &
-     & LSMPIBROADCAST
+use lsmpi_Buffer, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer
+use lsmpi_Param,only: LSMPIBROADCAST
 use lsparameters
 use infpar_module
 use typedeftype, only: lssetting
@@ -7170,8 +7171,8 @@ END SUBROUTINE lsmpi_jengine_Slave
 
 SUBROUTINE lsmpi_LinK_masterToSlave(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
 use lsmpi_op, only: mpicopy_setting
-use lsmpi_type, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer, &
-     & LSMPIBROADCAST
+use lsmpi_Buffer, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer
+use lsmpi_Param,only: LSMPIBROADCAST
 use lsparameters
 use infpar_module
 use typedeftype, only: lssetting
@@ -7201,8 +7202,8 @@ END SUBROUTINE lsmpi_LinK_masterToSlave
 
 SUBROUTINE lsmpi_LinK_Slave(comm)
 use lsmpi_op, only: mpicopy_setting
-use lsmpi_type, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer, &
-     & LSMPIBROADCAST
+use lsmpi_Buffer, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer
+use lsmpi_Param,only: LSMPIBROADCAST
 use infpar_module
 use lsparameters
 use typedeftype, only: lssetting

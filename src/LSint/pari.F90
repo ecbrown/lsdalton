@@ -2348,8 +2348,8 @@ END SUBROUTINE check_min_max_Array_elem
 END MODULE pari_mod
 
 SUBROUTINE sub_DGEMM(TRANSA, TRANSB, M, N, K, ALPHA, A, LDA, B, LDB, BETA, C, LDC)
-use memory_handling
 use precision
+use memory_handling
 implicit none
 CHARACTER * 1  :: TRANSA, TRANSB
 INTEGER        :: M, N, K, LDA, LDB, LDC

@@ -8,7 +8,9 @@ MODULE LSTENSOR_OPERATIONSMOD
   use matrix_operations_csr, only: zeroCSR,mat_csr_allocate
   use matrix_operations_scalapack
   use matrix_operations
-  use memory_handling
+  use memory_handling, only: mem_allocated_mem_lstensor, &
+       & mem_deallocated_mem_lstensor, mem_alloc, mem_dealloc,&
+       & mem_intsize, mem_shortintsize, mem_realsize
   use OD_Type
   use AO_Type
   use OD_TypeType
@@ -4813,7 +4815,6 @@ END subroutine Build_single_csr_mat_from_lst
 !> \param TENSOR the lstensor
 !> \param MAT the array of type matrix
 subroutine Build_array_csr_mat_from_lst(TENSOR,MAT)
-use matrix_operations_csr
 !include 'mkl_spblas.fi'
 implicit none
 TYPE(LSTENSOR)     :: TENSOR

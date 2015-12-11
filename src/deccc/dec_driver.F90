@@ -41,6 +41,8 @@ module dec_driver_module
   use decmpi_module
   use infpar_module
   use dec_driver_slave_module
+  use lsmpi_Bcast
+  use lsmpi_SendRecv
   use lsmpi_module
   use lsmpi_param
   use lsmpi_type

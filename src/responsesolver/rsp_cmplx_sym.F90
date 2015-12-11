@@ -132,7 +132,6 @@ endif
       ! Joanna, May 2010
       !=========================================================================
       !
-      use RSPSYMSOLVER
       implicit none
       type(rsp_molcfg), intent(inout)     :: molcfg
       type(Matrix),intent(in)             :: F,D,S
@@ -1300,7 +1299,6 @@ subroutine solve_complex(molcfg,ndim,ndim_red,nm_red,ni_red,nmi_red,ngd,freq,red
   
   subroutine get_complex_res(molcfg,F,D,S,itmic,ndim_red,nm_red,ni_red,nmi_red,nt_red,nti_red,ngd,gd,red_Xp_glob,&
              &red_Xpi_glob,red_Xm_glob, red_Xmi_glob,eival,xp,xm,xpi,xmi,nx_new,conv,res_norm_tot,gd_complex,gdi)
-  use RSPSYMSOLVER
     implicit none
 !******************************************************************
 ! Purpose: 

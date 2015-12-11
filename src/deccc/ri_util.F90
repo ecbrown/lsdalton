@@ -6,7 +6,10 @@ module ri_util_module
 
 #ifdef VAR_MPI
   use infpar_module
+  use lsmpi_typeParam
   use lsmpi_type
+  use lsmpi_Bcast
+  use lsmpi_ReductionMod
 #endif
   use precision
   use lstiming!, only: lstimer

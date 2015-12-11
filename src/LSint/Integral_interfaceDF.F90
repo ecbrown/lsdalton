@@ -1910,7 +1910,6 @@ end subroutine symmetrizeKfull_3cContrib
 !> \param D the density matrix
 !> \param F the coulomb matrix
 SUBROUTINE II_get_regular_df_coulomb_mat(LUPRI,LUERR,SETTING,D,F,ndmat)
-!use linsolvdf
 IMPLICIT NONE
 TYPE(MATRIX),target   :: D(ndmat),F(ndmat)
 TYPE(LSSETTING)       :: SETTING

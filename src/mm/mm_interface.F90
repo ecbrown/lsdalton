@@ -7,6 +7,9 @@ MODULE mm_interface_mod
    USE mm_global_paras_mod
    USE mm_stats_mod
    use mm_mem
+   USE density_fitting
+   USE mm_memory_manager_mod, ONLY: mm_allocate, mm_deallocate
+
    IMPLICIT NONE
    PRIVATE
    ! Public procedures
@@ -91,7 +94,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE mm_get_n_mms_from_file(LMAX_in)
-     USE density_fitting
       IMPLICIT NONE
       INTEGER, INTENT(IN) :: LMAX_in
       INTEGER :: LMAX, NBAST, ID, LUINTM,NAUXMOM
@@ -158,8 +160,6 @@ CONTAINS
 
    SUBROUTINE mm_allocate_mms_arrays(LMAX,WORK,maxmom,nucder)
 
-      USE mm_memory_manager_mod, ONLY: mm_allocate, mm_deallocate
-
       IMPLICIT NONE
       INTEGER, INTENT(IN) :: LMAX, maxmom, nucder
       REAL(REALK),   TARGET     :: WORK((LMAX+1)**2,maxmom,nucder+1)
@@ -206,8 +206,6 @@ CONTAINS
 !------------------------------------------------------------------------------
 
    SUBROUTINE mm_free_moments
-     USE mm_stats_mod
-     USE mm_memory_manager_mod, ONLY: mm_deallocate
       IMPLICIT NONE
 
       IF (.NOT.ASSOCIATED(dens))      STOP "dens should be allocated!"
@@ -256,10 +254,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE mm_get_raw_data(scheme,LHS_mms,RHS_mms)
-     USE mm_global_paras_mod
-     USE mm_stats_mod
-     USE density_fitting
-
       IMPLICIT NONE
       TYPE(scheme_paras), INTENT(IN)  :: scheme
       TYPE(raw_mm_data),  INTENT(OUT) :: LHS_mms, RHS_mms
@@ -390,9 +384,6 @@ CONTAINS
 !   (0),(-1,0,1),(-2,-1,0,1,2)...
 
    SUBROUTINE mm_read_in_raw_data(do_grad)
-
-     use mm_mem, only: mem_alloc_fmm,mem_dealloc_fmm
-     USE density_fitting
 
       IMPLICIT NONE
 
@@ -924,6 +915,8 @@ MODULE mm_qlm_processor
    USE mm_global_paras_mod
    USE mm_stats_mod
    use mm_mem
+   USE mm_memory_manager_mod, ONLY: mm_allocate, mm_deallocate
+
    IMPLICIT NONE
    PRIVATE
    ! Public procedures
@@ -1167,8 +1160,6 @@ CONTAINS
 
    SUBROUTINE mm_pack_raw_moments(raw_mms,dens,dens_thr,pkd_paras,pkd_qlm,ndim)
 
-      USE mm_memory_manager_mod, ONLY: mm_allocate, mm_deallocate
-
       IMPLICIT NONE
       TYPE(raw_mm_data),  INTENT(IN)  :: raw_mms
       LOGICAL,            INTENT(IN)  :: dens
@@ -1216,8 +1207,6 @@ CONTAINS
 ! original raw paras.  This map can be used for later "unpacking".
 
    SUBROUTINE mm_pack_raw_parameters(raw_paras,pkd_paras,batch_map)
-
-      USE mm_memory_manager_mod, ONLY: mm_allocate, mm_deallocate
 
       IMPLICIT NONE
       TYPE(raw_mm_paras), INTENT(IN) :: raw_paras(:) 
@@ -1327,6 +1316,13 @@ MODULE mm_aux_qlm_builder
 
    USE mm_global_paras_mod
    use mm_mem
+   USE mm_memory_manager_mod, ONLY: mm_allocate, mm_deallocate
+   USE mm_stats_mod
+   USE density_fitting
+   USE mm_qlm_processor, ONLY: mm_renormalise_qlm,mm_factor_in_dens,&
+        mm_pack_raw_parameters, mm_factor_in_dens_der,mm_get_T_sym_qlm,&
+        mm_pack_raw_moments,mm_analyse_qlm_paras
+
    IMPLICIT NONE
    PRIVATE
    ! Public procedures
@@ -1357,7 +1353,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE mm_free_qlm_builder
-     USE mm_memory_manager_mod, ONLY: mm_deallocate
 
       IMPLICIT NONE
       INTEGER :: i
@@ -1404,7 +1399,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE mm_get_aux_qlm(scheme,LHS_mms,RHS_mms)
-      USE mm_stats_mod
 
       IMPLICIT NONE
       TYPE(scheme_paras), INTENT(IN)    :: scheme
@@ -1436,9 +1430,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE get_normalised_qlm(scheme,LHS_qlm,RHS_qlm)
-      USE density_fitting
-      USE mm_qlm_processor, ONLY: mm_renormalise_qlm
-
       IMPLICIT NONE
       TYPE(scheme_paras), INTENT(IN)    :: scheme
       REAL(REALK),        INTENT(INOUT) :: LHS_qlm(:,:), RHS_qlm(:,:)
@@ -1470,10 +1461,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE get_normalised_qlm_der(scheme,LHS_qlm,RHS_qlm,LHS_qlm_der,RHS_qlm_der)
-      USE density_fitting
-      USE mm_stats_mod
-      USE mm_qlm_processor, ONLY: mm_renormalise_qlm
-
       IMPLICIT NONE
       TYPE(scheme_paras), INTENT(IN)    :: scheme
       REAL(REALK), INTENT(INOUT) :: LHS_qlm_der(:,:,:), RHS_qlm_der(:,:,:)
@@ -1513,15 +1500,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE get_LHS_data(scheme,LHS_mms)
-
-      USE mm_memory_manager_mod, ONLY: mm_allocate, mm_deallocate
-      USE mm_qlm_processor,  ONLY: mm_factor_in_dens,       &
-                                   mm_pack_raw_parameters,  & 
-                                   mm_factor_in_dens_der
-      USE density_fitting
-!ANDREAS
-      USE mm_stats_mod
-!
 
       IMPLICIT NONE
       TYPE(scheme_paras), INTENT(IN)    :: scheme
@@ -1580,14 +1558,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE get_RHS_data(scheme,RHS_mms)
-
-      USE mm_memory_manager_mod, ONLY: mm_allocate, mm_deallocate
-      USE mm_qlm_processor,  ONLY: mm_get_T_sym_qlm,     &
-                                   mm_pack_raw_moments,  &
-                                   mm_factor_in_dens,    &
-                                   mm_analyse_qlm_paras
-      USE density_fitting
-
       IMPLICIT NONE
       TYPE(scheme_paras), INTENT(IN)    :: scheme
       TYPE(raw_mm_data),  INTENT(INOUT) :: RHS_mms

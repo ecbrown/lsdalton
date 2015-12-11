@@ -243,38 +243,6 @@ private
 
   end subroutine mat_dense_assign
 
-
-#ifndef UNITTEST
-!> \brief See mat_mpicopy in mat-operations.f90
-  subroutine mat_dense_mpicopy(a,slave,master)
-#ifdef VAR_MPI
-    use lsmpi_type
-#endif
-     implicit none
-     TYPE(Matrix), TARGET, INTENT(INOUT) :: a
-     logical,intent(in)               :: slave
-     integer(kind=ls_mpik),intent(in) :: master
-     integer                          :: i
-#ifdef VAR_MPI
-     call LS_MPI_BUFFER(a%nrow,Master)
-     call LS_MPI_BUFFER(a%ncol,Master)
-     call LS_MPI_BUFFER(a%complex,Master)
-     IF(SLAVE)THEN
-        NULLIFY(a%iaux, a%raux)
-        nullify(A%elms)
-        nullify(A%elmsb)                
-        call mat_dense_init(a,a%nrow,a%ncol)
-        a%init_self_ptr => a
-        a%init_magic_tag = mat_init_magic_value
-     ENDIF
-     i = size(a%elms) !a%nrow*a%ncol
-     call LS_MPI_BUFFER(a%elms,i,Master)
-#else
-     call lsquit('call mat_dense_mpicopy, without LSMPI',-1)
-#endif
-   end subroutine mat_dense_mpicopy
-#endif
-
 !> \brief See mat_copy in mat-operations.f90
   subroutine mat_dense_copy(alpha,a,b)
      implicit none

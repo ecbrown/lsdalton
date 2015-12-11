@@ -14,11 +14,13 @@ use LSparameters
 use precision
 use TYPEDEF
 use TYPEDEFTYPE
+use BUILDAOBATCH
 use dft_type
 use dft_typetype
 use LSmatrix_type
 use basis_typetype
 use lstiming
+use math_fun
 #ifdef VAR_MPI
 use infpar_module
 #endif
@@ -41,7 +43,6 @@ CONTAINS
 !> \date 2010
 SUBROUTINE II_ABSVALINT(LUPRI,IPRINT,SETTING,CMAT1,CMAT2,NBAST,NMO1,NMO2,&
      & ABSVALOVERLAP,USE_MPI,DFTHRI,SameCmat)
-use BUILDAOBATCH
 IMPLICIT NONE
 INTEGER,intent(in)     :: LUPRI,IPRINT,NBAST,NMO1,nMO2
 REAL(REALK),intent(in) :: CMAT1(NBAST,NMO1)
@@ -898,7 +899,6 @@ END SUBROUTINE SHELL_TO_ABSVAL_ACTORB
 !> \author T. Kjaergaard
 !> \date 2010
 SUBROUTINE Build_PRECALCULATED_SPHMAT_ABSVAL(LUPRI,MAXANGMOM,SIZE,SPHMAT,SPINDEX) 
-use math_fun
 IMPLICIT NONE
 INTEGER,intent(in)        :: MAXANGMOM,SIZE,LUPRI
 INTEGER,intent(inout)     :: SPINDEX(MAXANGMOM+1)

@@ -16,6 +16,7 @@ module rimp2_gradient_module
   use memory_handling
 #ifdef VAR_MPI
   use lsmpi_type
+  use lsmpi_Bcast
   use infpar_module
 #endif
   ! DEC DEPENDENCIES (within deccc directory)   
@@ -98,6 +99,7 @@ subroutine RIMP2_gradient_slave()
   use dec_typedef_module
   use lsparameters
   use lsmpi_type
+  use lsmpi_Bcast
   use infpar_module
   use background_buffer_module
   use memory_handling

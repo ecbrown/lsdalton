@@ -2,10 +2,10 @@
 MODULE IIDFTKSMWORK
 use precision
 !use TYPEDEF
-use dft_type
+!use dft_type
 use dft_typetype
 use LS_UTIL,only: DGEMM_TS
-use dft_memory_handling
+use dft_memory_handling,only: mem_dft_alloc,mem_dft_dealloc
 !WARNING you must not add memory_handling, all memory goes through 
 !grid_memory_handling  module so as to determine the memory used in this module.
 #ifdef VAR_XCFUN
