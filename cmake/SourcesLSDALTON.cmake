@@ -83,6 +83,7 @@ set(LSUTIL_COMMON_SOURCES7
     )
 
 set(LSUTIL_COMMON_SOURCES8
+    src/lsutil/lsmpiOneSided.F90
     src/lsutil/lsmpiType.F90
     src/lsutil/common_utilities.F90
     )

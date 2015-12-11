@@ -7,6 +7,7 @@ module mp2_module
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_type
+  use lsmpi_OneSided
   use lsmpi_module
 #endif
   use precision

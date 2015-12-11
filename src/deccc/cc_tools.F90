@@ -4,6 +4,7 @@ module cc_tools_module
    use precision
    use memory_handling
 #ifdef VAR_MPI
+   use lsmpi_OneSided
    use lsmpi_type
    use lsmpi_module
    use infpar_module

@@ -8,6 +8,7 @@ use files
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_type
+  use lsmpi_OneSided
   use lsmpi_module
   use lsmpi_param
   use decmpi_module, only: mpi_bcast_fullmolecule
