@@ -15,6 +15,8 @@ module II_XC_interfaceModule
   use DFT_type
   use DFT_typetype
   use GCtransMod
+  use LSparameters
+
   private
   public :: II_get_xc_Fock_mat, II_get_xc_Fock_mat_full,&
        & II_get_AbsoluteValue_overlap, II_get_AbsoluteValue_overlapSame,&
@@ -442,7 +444,6 @@ END SUBROUTINE II_get_xc_energy
 !> \author T. Kjaergaard
 !> \date 2008
 SUBROUTINE II_get_xc_geoderiv_molgrad(LUPRI,LUERR,SETTING,nbast,D,grad,natoms)
-use LSparameters
 IMPLICIT NONE
 !> the logical unit number for the output file
 INTEGER                   :: LUPRI

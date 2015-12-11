@@ -6,7 +6,12 @@ module rimp2_module
 
 #ifdef VAR_MPI
 use infpar_module
+use lsmpi_Bcast
+use lsmpi_Buffer
 use lsmpi_type
+use lsmpi_typeParam
+use lsmpi_Param
+use lsmpi_ReductionMod
 use lsmpi_module
 #endif
 use precision
@@ -146,8 +151,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    real(realk) :: tcpu_start,twall_start, tcpu_end,twall_end,MemEstimate
    real(realk) :: MemStep1,MemStep2,MemStep3,TS4,TE4,MaxMemoryUsageGB
    integer ::CurrentWait(2),nAwaitDealloc,iAwaitDealloc,oldAORegular,oldAOdfAux
-   integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch,nsize4,incremChaIn
-   integer :: noccOut,nvirtOut,MaxOccSize,offsetO,incremLogIn,incremDPIn,incremIntegerIn
+   integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch,nsize4
+   integer(kind=long) :: incremChaIn,incremLogIn,incremDPIn,incremIntegerIn
+   integer :: noccOut,nvirtOut,MaxOccSize,offsetO
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
    logical :: use_bg_buf,PerformLaplace
    integer(kind=ls_mpik)  :: request5,request6
@@ -651,10 +657,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ! Communicate fragment information to slaves
       call mpi_communicate_mp2_int_and_amp(MyFragment,bat,first_order,.true.)
 
-      nsize4 = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt+10
-      if(fc) nsize4 = nsize4 + nocctot*nbasis + nocctot*nocctot
+      nsize = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt+10
+      if(fc) nsize = nsize + nocctot*nbasis + nocctot*nocctot
       call LSMPI_BUFFER_GET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
-      call LSMPI_BUFFER_SET_INCREM(10,nsize4,10,10)
+      call LSMPI_BUFFER_SET_INCREM(10_long,nsize,10_long,10_long)
 
       call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
       call ls_mpi_buffer(CDIAGocc%val,nbasis,nocc,infpar%master)  
@@ -3214,8 +3220,8 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    real(realk) :: MemStep1,MemStep2,MemStep3,TS4,TE4
    integer ::CurrentWait(2),nAwaitDealloc,iAwaitDealloc,oldAORegular,oldAOdfAux
    integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch
-   integer :: ncabsAO,ncabsMO,ncabs(2),nsize4,incremChaIn
-   integer :: incremLogIn,incremDPIn,incremIntegerIn
+   integer :: ncabsAO,ncabsMO,ncabs(2),nsize4
+   integer(kind=long) :: incremLogIn,incremDPIn,incremIntegerIn,incremChaIn
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
    logical :: use_bg_buf,PerformLaplace
    integer(kind=ls_mpik)  :: request5,request6
@@ -3527,9 +3533,9 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       call ls_mpibcast(ncabs,2,infpar%master,infpar%lg_comm)
       call ls_mpibcast(MyFragment%Ccabs,ncabsAO,ncabsMO,infpar%master,infpar%lg_comm)  
       call ls_mpibcast(dopair,infpar%master,infpar%lg_comm)
-      nsize4 = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt+10
+      nsize = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt+10
       call LSMPI_BUFFER_GET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
-      call LSMPI_BUFFER_SET_INCREM(10,nsize4,10,10)
+      call LSMPI_BUFFER_SET_INCREM(10_long,nsize,10_long,10_long)
       call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
       call ls_mpi_buffer(CDIAGocc%val,nbasis,nocc,infpar%master)  
       call ls_mpi_buffer(CDIAGvirt%val,nbasis,nvirt,infpar%master) 
@@ -4104,7 +4110,7 @@ subroutine RIMP2_integrals_and_amplitudes_slave()
    use lstiming
    ! DEC DEPENDENCIES (within deccc directory)  
    ! *****************************************
-   use lsmpi_type, only: ls_mpibcast
+   use lsmpi_bcast, only: ls_mpibcast
    use decmpi_module, only: mpi_communicate_mp2_int_and_amp
    use rimp2_module,only: RIMP2_integrals_and_amplitudes
    use tensor_interface_module, only: tensor
@@ -4156,6 +4162,7 @@ subroutine RIMP2F12_Ccoupling_energy_slave()
    use decmpi_module, only: mpi_communicate_mp2_int_and_amp
    use rimp2_module,only: RIMP2F12_Ccoupling_energy
    use lsmpi_type
+   use lsmpi_bcast, only: ls_mpibcast
    use memory_handling
    implicit none
    !> Atomic fragment (or pair fragment)

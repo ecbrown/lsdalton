@@ -12,6 +12,12 @@ module decmpi_module
   use lsmpi_param
   use lsparameters
   use lsmpi_type
+  use lsmpi_OneSided
+  use lsmpi_Bcast
+  use lsmpi_ReductionMod
+  use lsmpi_SendRecv
+  use lsmpi_Buffer
+  use lsmpi_typeParam!,only: AddToBuffer
   use lsmpi_op,only: mpicopy_lsitem
   use io!, only: io_init
   use Matrix_module!,only: matrix
@@ -3179,6 +3185,7 @@ subroutine set_dec_settings_on_slaves()
    use infpar_module
    use lsmpi_type
    use lsmpi_param
+   use lsmpi_Bcast
    use lsparameters
    use dec_typedef_module
    use decmpi_module, only:mpibcast_dec_settings

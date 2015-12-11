@@ -2172,7 +2172,6 @@ END SUBROUTINE distributePQgrad
 !> \param IPRINT integer containing printlevel
 !> Modified according to new structure - S. Reine 2011-03-17
 SUBROUTINE printMMtoFile(PQ,ABmom,nA,nB,nCartMom,nSpherMom,ngeoderivcomp,nPass,INPUT,OUTPUT2,LUPRI,IPRINT)
-use memory_handling
 implicit none
 Type(integrand),intent(in)         :: PQ
 Type(IntegralInput),intent(inout)  :: Input

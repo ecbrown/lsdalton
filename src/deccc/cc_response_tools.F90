@@ -19,6 +19,7 @@ module cc_response_tools_module
   use memory_handling
 #ifdef VAR_MPI
   use lsmpi_type
+  use lsmpi_OneSided
 #endif
 
   ! DEC DEPENDENCIES (within deccc directory)   

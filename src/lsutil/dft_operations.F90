@@ -5,7 +5,7 @@ MODULE dft_type
 use dft_typetype
 use precision
 use dft_memory_handling, only: mem_dft_alloc, mem_dft_dealloc
-use lsmpi_type, only: LS_MPI_BUFFER
+use lsmpi_Buffer, only: LS_MPI_BUFFER
 use infpar_module
 
 private
