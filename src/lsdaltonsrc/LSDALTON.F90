@@ -867,7 +867,7 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
 #ifdef VAR_ICHOR
   use IchorSaveGabMod
 #endif
-  use lsmpi_type,only: NullifyMPIbuffers
+  use lsmpi_typeParam,only: NullifyMPIbuffers
   implicit none
   logical, intent(inout)     :: OnMaster
   integer, intent(inout)     :: lupri, luerr

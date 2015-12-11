@@ -34,13 +34,13 @@ module matrix_operations_pdmm
 #ifdef VAR_ENABLE_TENSORS
   use lsparameters
   use memory_handling
-  use matrix_module
-  use LSmatrix_type
+  use matrix_module,only: matrix
+!  use LSmatrix_type
   use precision
 #ifdef VAR_MPI
   use infpar_module
-  use lsmpi_type
-  use lsmpi_param
+!  use lsmpi_type NOT USED (used by the subroutines outside module)
+!  use lsmpi_param NOT USED (used by the subroutines outside module)
 #endif
   use tensor_interface_module,only:tensor,tensor_minit, tensor_free,&
      &tensor_convert,tensor_cp_data,tensor_contract,tensor_hmul,tensor_add,&

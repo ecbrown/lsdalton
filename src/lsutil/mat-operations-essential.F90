@@ -27,9 +27,11 @@ MODULE matrix_operations
   use matrix_op_unres_dense
   use matrix_operations_csr
 #ifdef VAR_MPI
+  use infpar_module
   use lsmpi_type
   use lsmpi_param
 #endif
+
 !> Matrices are symmetric and dense (not implemented)
    integer, parameter :: mtype_symm_dense  = 1
 !> Matrices are dense (default) 
@@ -140,10 +142,6 @@ MODULE matrix_operations
 !> \date 2003
 !> \param a Indicates the matrix type (see module documentation) 
      SUBROUTINE mat_select_type(a,lupri,nbast)
-#ifdef VAR_MPI
-       use infpar_module
-       use lsmpi_type
-#endif
        implicit none
        INTEGER, INTENT(IN) :: a,lupri
        INTEGER, OPTIONAL :: nbast
@@ -358,10 +356,6 @@ MODULE matrix_operations
 !> \date 2015
 !> \param a Indicates the matrix type (see module documentation) 
      SUBROUTINE mat_select_tmp_type(a,lupri,nbast)
-#ifdef VAR_MPI
-       use infpar_module
-       use lsmpi_type
-#endif
        implicit none
        INTEGER, INTENT(IN) :: a,lupri
        INTEGER, OPTIONAL :: nbast
@@ -425,10 +419,6 @@ MODULE matrix_operations
      end subroutine DetermineBlockSize
 
      SUBROUTINE mat_finalize()
-#ifdef VAR_MPI
-       use infpar_module
-       use lsmpi_type
-#endif
        implicit none
 #ifdef VAR_MPI
        if(matrix_type.EQ.mtype_scalapack)then
@@ -439,7 +429,6 @@ MODULE matrix_operations
           CALL PDMM_GRIDEXIT
        endif
 #endif
-
 #endif
      END SUBROUTINE mat_finalize
 
@@ -1315,7 +1304,6 @@ MODULE matrix_operations
          end select
        contains
          subroutine mat_mpicopy_fallback(A,slave,master)
-           use lsmpi_type
           implicit none
           type(Matrix), intent(inout) :: A
           logical                     :: slave
@@ -1324,6 +1312,7 @@ MODULE matrix_operations
           real(realk), allocatable :: Afull(:,:)
           integer                  :: i, j
           
+#ifdef VAR_MPI
           CALL LS_MPI_BUFFER(A%nrow,Master)
           CALL LS_MPI_BUFFER(A%ncol,Master)
           allocate(Afull(A%nrow,A%ncol))
@@ -1335,8 +1324,65 @@ MODULE matrix_operations
              call mat_set_from_full(Afull,1.0E0_realk,A) 
           ENDIF
           deallocate(Afull)
-          
+#else
+          call lsquit('call mat_mpicopy_fallback, without MPI',-1)
+#endif          
         end subroutine mat_mpicopy_fallback
+
+        !> \brief See mat_mpicopy in mat-operations.f90
+        subroutine mat_dense_mpicopy(a,slave,master)
+          implicit none
+          TYPE(Matrix), TARGET, INTENT(INOUT) :: a
+          logical,intent(in)               :: slave
+          integer(kind=ls_mpik),intent(in) :: master
+          integer                          :: i
+#ifdef VAR_MPI
+          call LS_MPI_BUFFER(a%nrow,Master)
+          call LS_MPI_BUFFER(a%ncol,Master)
+          call LS_MPI_BUFFER(a%complex,Master)
+          IF(SLAVE)THEN
+             NULLIFY(a%iaux, a%raux)
+             nullify(A%elms)
+             nullify(A%elmsb)                
+             call mat_dense_init(a,a%nrow,a%ncol)
+             a%init_self_ptr => a
+             a%init_magic_tag = mat_init_magic_value
+          ENDIF
+          i = size(a%elms) !a%nrow*a%ncol
+          call LS_MPI_BUFFER(a%elms,i,Master)
+#else
+          call lsquit('call mat_dense_mpicopy, without MPI',-1)
+#endif
+        end subroutine mat_dense_mpicopy
+
+        !> \brief See mat_mpicopy in mat-operations.f90
+        subroutine mat_unres_dense_mpicopy(a,slave,master)
+          implicit none
+          TYPE(Matrix), TARGET, INTENT(INOUT) :: a
+          logical                     :: slave
+          integer(kind=ls_mpik)       :: master
+          integer                     :: i
+          
+#ifdef VAR_MPI
+          call LS_MPI_BUFFER(a%nrow,Master)
+          call LS_MPI_BUFFER(a%ncol,Master)
+          IF(Slave)THEN
+             NULLIFY(a%iaux, a%raux)
+             nullify(A%elms)
+             nullify(A%elmsb)
+             call mat_unres_dense_init(a,a%nrow,a%ncol)
+             a%init_self_ptr => a
+             a%init_magic_tag = mat_init_magic_value
+          ENDIF
+          i = size(a%elms)!a%nrow*a%ncol
+          call LS_MPI_BUFFER(a%elms,i,Master)
+          i = size(a%elmsb)!a%nrow*a%ncol
+          call LS_MPI_BUFFER(a%elmsb,i,Master)          
+#else
+          call lsquit('call mat_unres_dense_mpicopy, without MPI',-1)
+#endif
+        end subroutine mat_unres_dense_mpicopy
+        
        END SUBROUTINE mat_mpicopy
 #endif
 

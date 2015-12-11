@@ -22,11 +22,12 @@
 set(LSUTIL_PRECISION_SOURCES
     src/lsutil/ls_precision.F90
     src/lsutil/lsmpi_mod.F90
-    src/lsutil/lsmpiParam.F90
     )
 set(LSUTIL_MATRIXM_SOURCES
+    src/lsutil/lsmpiParam.F90
     src/lsutil/matrix_module.F90
     src/lsutil/LSmatrixType.F90
+    src/lsutil/lsmpiTypeParam.F90
     )
 #These files are only allowed to use precision or Matrix_module
 #Usually these only contain type definitians

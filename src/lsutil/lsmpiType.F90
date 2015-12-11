@@ -1,6 +1,7 @@
 module lsmpi_type
   use lsmpi_param
   use precision
+  use lsmpi_typeParam
   use,intrinsic :: iso_c_binding,only:c_ptr,c_f_pointer,c_associated,&
        & c_null_ptr,c_loc
   use LSparameters
@@ -197,42 +198,7 @@ module lsmpi_type
   end interface lsmpi_get_acc
   !save
 
-!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!integer conversion factor!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  integer,parameter :: MaxIncreaseSize = 50000000 !0.4 GB
-
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!Checking and measuring variables!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  logical                     :: AddToBuffer
-  integer(kind=long)          :: iLog,iDP,iInt4,iInt8,iCha,iSho
-  integer(kind=long)          :: nLog,nDP,nInteger4,nInteger8,nCha,nShort
-  real(realk),pointer         :: lsmpibufferDP(:)
-  integer(kind=4),pointer     :: lsmpibufferInt4(:)
-  integer(kind=8),pointer     :: lsmpibufferInt8(:)
-  !note lsmpibufferSho is needed because the reduction is different for short integer
-  !then for integer. lsmpi_int_reduction is used for lsmpibufferInt4 which uses MPI_SUM
-  !lsmpi_sho_reduction is used for lsmpibufferSho which uses MPI_MAX
-  integer(kind=short),pointer :: lsmpibufferSho(:) 
-  logical,pointer             :: lsmpibufferLog(:)
-  character,pointer           :: lsmpibufferCha(:)
-  integer,parameter           :: incremLog=169,incremDP=100,incremInteger=626
-  integer,parameter           :: incremCha             = 1510
-  real(realk)                 :: poketime              = 0.0E0_realk
-  integer(kind=long)          :: poketimes             = 0
-  real(realk)                 :: time_lsmpi_win_unlock = 0.0E0_realk
-  real(realk)                 :: time_lsmpi_wait       = 0.0E0_realk
-  real(realk)                 :: time_lsmpi_win_flush  = 0.0E0_realk
-
-  integer,save :: incremLogSave,incremDPSave,incremIntegerSave,incremChaSave
-
-!$OMP THREADPRIVATE(AddToBuffer,iLog,iDP,iInt4,iInt8,iCha,iSho,&
-!$OMP nLog,nDP,nInteger4,nInteger8,nCha,lsmpibufferDP,lsmpibufferInt4,&
-!$OMP lsmpibufferInt8,lsmpibufferLog,lsmpibufferCha,nShort,lsmpibufferSho)
-
-public :: NullifyMPIbuffers,PrintMPIbuffersizes,GET_MPI_COMM_SELF,&
-     & ls_mpibcast_chunks,lsmpi_send,lsmpi_recv,lsmpi_isend,ls_mpibcast,&
+public :: ls_mpibcast_chunks,lsmpi_send,lsmpi_recv,lsmpi_isend,ls_mpibcast,&
      & lsmpi_reduction,ls_mpisendrecv,ls_mpi_buffer,lsmpi_int_reduction,&
      & lsmpi_sho_reduction,lsmpi_local_reduction,lsmpi_allreduce,&
      & lsmpi_reduce_min,lsmpi_reduce_max,lsmpi_local_allgatherv,&
@@ -250,73 +216,14 @@ public :: NullifyMPIbuffers,PrintMPIbuffersizes,GET_MPI_COMM_SELF,&
      & lsmpi_win_lock_all, nCha,nDP,nInteger4,nInteger8,nLog,lsmpi_wait,&
      & lsmpi_win_unlock_all,lsmpi_win_free,lsmpi_reduce_realk_min,&
      & lsmpi_iprobe,lsmpi_probe,lsmpi_reduce_realk_max,lsmpi_poke,&
-     & lsmpi_max_realk_reduction,lsmpi_win_lock,lsmpi_win_unlock,&
-     & lsmpi_buffer_set_increm,lsmpi_buffer_get_increm
+     & lsmpi_max_realk_reduction,lsmpi_win_lock,lsmpi_win_unlock
 
 private
 
 contains
-  SUBROUTINE NullifyMPIbuffers()
-    implicit none
-    nullify(lsmpibufferDP)
-    nullify(lsmpibufferInt4)
-    nullify(lsmpibufferInt8)
-    nullify(lsmpibufferLog)
-    nullify(lsmpibufferCha)
-    nLog=0
-    nDP=0
-    nInteger4=0
-    nInteger8=0
-    nCha=0
-    iLog=0
-    iDP=0
-    iInt4=0
-    iInt8=0
-    iCha=0
-    incremLogSave=incremLog
-    incremDPSave=incremDP
-    incremIntegerSave=incremInteger
-  END SUBROUTINE NULLIFYMPIBUFFERS
-
-  SUBROUTINE LSMPI_BUFFER_SET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
-    implicit none
-    integer,intent(in) :: incremLogIn,incremDPIn,incremIntegerIn,incremChaIN
-
-    incremLogSave=incremLogIn
-    incremDPSave=incremDPIn
-    incremIntegerSave=incremIntegerIn
-    incremChaSave = incremChaIn
-
-  END SUBROUTINE LSMPI_BUFFER_SET_INCREM
-
-  SUBROUTINE LSMPI_BUFFER_GET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
-    implicit none
-    integer,intent(inout) :: incremLogIn,incremDPIn,incremIntegerIn,incremChaIn
-
-    incremLogIn = incremLogSave
-    incremDPIn = incremDPSave
-    incremIntegerIn = incremIntegerSave
-    incremChaIn = incremChaSave
-
-  END SUBROUTINE LSMPI_BUFFER_GET_INCREM
-
-
-  SUBROUTINE PrintMPIbuffersizes()
-    implicit none
-    print*,'# DoublePrecison elements',nDP
-    print*,'# Integer 4 elements     ',nInteger4
-    print*,'# Integer 8 elements     ',nInteger8
-    print*,'# Logical elements       ',nLog
-    print*,'# Character elements     ',nCha
-  END SUBROUTINE PRINTMPIBUFFERSIZES
-
-#ifdef VAR_MPI
-    SUBROUTINE GET_MPI_COMM_SELF(outputcomm)
-      implicit none
-      integer(kind=ls_mpik),intent(inout) :: OutputComm   
-      OutputComm = MPI_COMM_SELF !Predefined Communicator - the local processor
-    END SUBROUTINE GET_MPI_COMM_SELF
-#endif
+! ########################################################################
+!                          MPI BCAST
+! ########################################################################
     subroutine ls_mpibcast_integer(buffer,master,comm)
       implicit none
       integer(kind=4) :: buffer
@@ -2657,6 +2564,7 @@ contains
       integer(kind=ls_mpik),intent(in),optional :: receiver
       integer(kind=8) :: ndim(6)
       integer(kind=ls_mpik) :: mynum  ! Number of node WITHIN group specified by communicator
+      integer(kind=long) :: nIntegerIn
 
       ! Get rank within specific communicator
       call get_rank_for_comm(comm,mynum)
@@ -2697,12 +2605,13 @@ contains
          ! If receiver: Receive stuff from buffer
 
          if(addtobuffer) then  ! put stuff info buffer
-            nLog = incremLogSave
-            nDP = incremDPSave
-            nShort = incremIntegerSave
-            nInteger4 = incremIntegerSave
-            nInteger8 = incremIntegerSave
-            nCha = incremChaSave
+            call LSMPI_BUFFER_GET_INCREM(nLog,nDP,nIntegerIn,nCha)
+!            nLog = incremLogSave
+!            nDP = incremDPSave
+!            nShort = incremIntegerSave
+            nInteger4 = nIntegerIn
+            nInteger8 = nIntegerIn
+!            nCha = incremChaSave
             IF(MemModParamPrintMemory)THEN
                print*,'MemModParamPrintMemory   mynum',mynum
                CALL Print_Memory_info(MemModParamPrintMemorylupri,&
@@ -2823,12 +2732,14 @@ contains
             iCha = 0
          ENDIF
       else if(Job.EQ.LSMPIREDUCTION)THEN
-         nLog = incremLogSave+1
-         nDP = incremDPSave+1
-         nInteger4 = incremIntegerSave+1
-         nInteger8 = incremIntegerSave+1
-         nShort = incremIntegerSave+1
-         nCha = incremChaSave+1
+         call LSMPI_BUFFER_GET_INCREM(nLog,nDP,nIntegerIn,nCha)
+         nLog = nLog + 1            !nLog = incremLogSave+1
+         nDP = nDP +1               !nDP = incremDPSave+1
+         nShort = nShort + 1        !nInteger4 = incremIntegerSave+1
+         nInteger4 = nIntegerIn+1   !nInteger8 = incremIntegerSave+1
+         nInteger8 = nIntegerIn+1   !nShort = incremIntegerSave+1
+         nCha = nCha +1             !nCha = incremChaSave+1
+
          IF(MemModParamPrintMemory)THEN
             print*,'MemModParamPrintMemory   mynum',mynum
             CALL Print_Memory_info(MemModParamPrintMemorylupri,'InitBuffer: Before allocation in LSMPIREDUCTION')
