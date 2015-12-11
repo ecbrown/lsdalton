@@ -23,8 +23,13 @@ use lsmatrix_operations_dense
 use LS_UTIL,only: DGEMM_TS
 use xcfun_host
 use lstiming
+use BUILDAOBATCH
+use math_fun
 #ifdef VAR_MPI
 use infpar_module
+use lsmpi_mod
+use lsmpi_Bcast
+use lsmpi_type
 #endif
 private
 public :: II_DFTINT, TEST_NELECTRONS, II_DFTsetFunc, II_DFTaddFunc
@@ -44,7 +49,6 @@ CONTAINS
 !> \date 2010
 SUBROUTINE II_DFTINT(LUPRI,IPRINT,SETTING,DMAT,NBAST,NDMAT,NGEODRV,DOLND,&
      & CB, DFTDATA,UNRES,ELECTRONS,USE_MPI)
-use BUILDAOBATCH
 IMPLICIT NONE
 INTEGER,intent(in)     :: LUPRI,IPRINT,NBAST,NDMAT,NGEODRV
 REAL(REALK),intent(in) :: DMAT(NBAST,NBAST,NDMAT)
@@ -333,7 +337,6 @@ SUBROUTINE II_XC_GRID_LOOP(NDMAT,NBUFLEN,IT,nbast,maxNactbast,maxnshell,&
      & mxprim,nder,shellangmom,MMM,maxangmom,nsob,nstart,priexp,rhothr,spsize,&
      &sphmat,spsize2,spindex,LVALUE,MVALUE,NVALUE,noOMP,CB,unres,node,&
      &GridId,Spherical)
-use IIDFTKSMWORK
 implicit none
 integer,intent(in) :: NDMAT,LUPRI,MAXNSHELL,nbast,NBUFLEN,gridid
 integer :: IT
@@ -2161,7 +2164,6 @@ END SUBROUTINE SHELL_TO_ACTORB
 !> \author T. Kjaergaard
 !> \date 2010
 SUBROUTINE Build_PRECALCULATED_SPHMAT(LUPRI,MAXANGMOM,SIZE,SPHMAT,SPINDEX) 
-use math_fun
 IMPLICIT NONE
 INTEGER,intent(in)        :: MAXANGMOM,SIZE,LUPRI
 INTEGER,intent(inout)     :: SPINDEX(MAXANGMOM+1)
@@ -2242,13 +2244,6 @@ ENDDO
 END SUBROUTINE BUILD_PRECALCULATED_SPHMAT
 
 SUBROUTINE II_DFTsetFunc(Func,hfweight,lupri)
-use xcfun_host,only: USEXCFUN
-#ifdef VAR_MPI
-use infpar_module
-use lsmpi_mod
-use lsmpi_Bcast
-use lsmpi_type
-#endif
 implicit none
 Character(*),intent(IN)      :: Func
 Real(realk),intent(INOUT)    :: hfweight
@@ -2285,13 +2280,6 @@ ENDIF
 END SUBROUTINE II_DFTsetFunc
 
 SUBROUTINE II_DFTaddFunc(Func,GGAfactor,lupri)
-use xcfun_host,only: USEXCFUN
-#ifdef VAR_MPI
-use infpar_module
-use lsmpi_mod
-use lsmpi_Bcast
-use lsmpi_type
-#endif
 implicit none
 Character(*),intent(IN) :: Func
 Real(realk),intent(IN)  :: GGAfactor

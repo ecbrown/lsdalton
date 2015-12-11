@@ -30,6 +30,10 @@ MODULE mm_overlap_tree_generator
 
    USE mm_global_paras_mod
    use mm_mem
+   USE mm_T_pair_tests, ONLY: mm_def_WS_NN, mm_def_WS_RFF,FF_overs, NN_overs, cls_overs, ncl_overs
+   USE mm_box_procs, ONLY: mm_parent_box
+
+
    IMPLICIT NONE
    PRIVATE
    ! Public procedures
@@ -85,9 +89,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE mm_init_overlap_tree(phase)
-
-      USE mm_T_pair_tests, ONLY: mm_def_WS_NN, mm_def_WS_RFF
-
       IMPLICIT NONE
       INTEGER, INTENT(IN) :: phase
       EXTERNAL mm_store_ws_para
@@ -110,8 +111,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 ! 
    SUBROUTINE mm_exe_overlap_tree(LHS,RHS,shape)
-
-      USE mm_T_pair_tests, ONLY: FF_overs, NN_overs, cls_overs, ncl_overs
 
       IMPLICIT NONE
       TYPE(gen_mm_paras), INTENT(IN) :: LHS, RHS 
@@ -243,8 +242,6 @@ CONTAINS
 ! so that separations can be expressed in terms of a common grid
 
    FUNCTION translated_box(box_paras,common_level)
-
-      USE mm_box_procs, ONLY: mm_parent_box
 
       IMPLICIT NONE
       TYPE(box_mm_paras), INTENT(IN) :: box_paras

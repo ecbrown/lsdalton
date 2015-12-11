@@ -4,7 +4,7 @@
 MODULE AO_Type
 use precision
 use AO_typeType,only: aoitem, aobatch, BATCHORBITALINFO, maxAOangmom
-use lsmatrix_operations_dense,only: LSMAT_DENSE_FREE,LSMAT_DENSE_INIT,LSMAT_DENSE_PRINT
+use lsmatrix_operations_dense
 use memory_handling,only: mem_alloc,mem_dealloc
 
 private 
@@ -361,7 +361,6 @@ END SUBROUTINE FREE_AOITEM
 !> \param BO The batchorbitalinfo
 !> \param nbast The number of orbitals/basis functions
 SUBROUTINE initBatchOrbitalInfo(BO,nBast)
-use memory_handling
 implicit none
 TYPE(BATCHORBITALINFO),intent(INOUT) :: BO
 !this is really intent out but this will diassociate the pointer
@@ -412,7 +411,6 @@ END SUBROUTINE setBatchOrbitalInfo
 !> \date 18-03-2010
 !> \param BO The batchorbitalinfo
 SUBROUTINE freeBatchOrbitalInfo(BO)
-use memory_handling
 implicit none
 TYPE(BATCHORBITALINFO),intent(INOUT) :: BO
 

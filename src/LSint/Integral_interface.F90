@@ -8029,7 +8029,6 @@ END SUBROUTINE get_small_lambda
 
 SUBROUTINE get_T23(setting,lupri,luerr,T23,n2,n3,&
                   & AO2,AO3,GCAO2,GCAO3,constrain_factor)
-use io
 implicit none
 TYPE(lssetting),intent(inout) :: setting
 TYPE(MATRIX),intent(inout)    :: T23

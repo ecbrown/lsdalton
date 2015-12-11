@@ -5,6 +5,8 @@
 module lsmatrix_operations_dense
   use precision
   use LSmatrix_type
+  use memory_handling,only: mem_realsize,mem_allocated_mem_type_matrix,&
+       & mem_deallocated_mem_type_matrix
 
 private
 
@@ -19,7 +21,6 @@ CONTAINS
 !> \param nrow Number of rows for a
 !> \param ncol Number of columns for a
   subroutine lsmat_dense_init(A,nrow,ncol)
-    use memory_handling
     implicit none
     TYPE(Lsmatrix) :: A
     integer, intent(in) :: nrow, ncol
@@ -38,7 +39,6 @@ CONTAINS
 !> \date 2010
 !> \param a type(lsmatrix) that should be freed
   subroutine lsmat_dense_free(a)
-    use memory_handling
     implicit none
     TYPE(Lsmatrix) :: a
     integer(kind=long) :: nsize

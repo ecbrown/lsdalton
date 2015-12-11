@@ -1671,7 +1671,6 @@ END SUBROUTINE jengine_time_estimate
 
 SUBROUTINE LinK_time_estimate(tmLHS,tmRHS,nA,nB,nC,nD,sameOD,noA,noB,noC,noD,&
  &                            AO1,AO2,AO3,AO4,Spec,setting,lupri)
-use typedef
 implicit none
 Real(realk),pointer           :: tmLHS(:,:)
 Real(realk),pointer           :: tmRHS(:,:)

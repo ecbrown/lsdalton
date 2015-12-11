@@ -12,13 +12,6 @@ use matrix_operations
 use memory_handling
 use LSTIMING
 use lsparameters
-#ifdef VAR_MPI
-use infpar_module
-use lsmpi_type
-use lsmpi_Buffer
-use lsmpi_Param
-use lsmpi_Reductionmod
-#endif
 !use dec_fragment_utils
 use CABS_operations
 use ccintegrals,only:get_ao_fock
@@ -50,11 +43,14 @@ use IntegralInterfaceMOD
 use ri_util_module
 use dec_fragment_utils
 #ifdef VAR_MPI
+use infpar_module
+use lsmpi_type
+use lsmpi_Buffer
+use lsmpi_Bcast,only:ls_mpibcast
+use lsmpi_Param
+use lsmpi_Reductionmod
 use lsmpi_op,only: mpicopy_lsitem
 use decmpi_module,only: mpi_bcast_fullmolecule
-use lsmpi_Buffer,only:ls_mpiInitBuffer,ls_mpiFinalizeBuffer
-use lsmpi_Bcast,only:ls_mpibcast
-use lsmpi_param,only: LSMPIBROADCAST,MPI_COMM_LSDALTON
 #endif
 
 public :: full_canonical_rimp2_f12, lsmpi_matrix_bufcopy,&
