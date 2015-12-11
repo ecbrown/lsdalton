@@ -28,8 +28,10 @@ MODULE matrix_operations
   use matrix_operations_csr
 #ifdef VAR_MPI
   use infpar_module
-  use lsmpi_type
   use lsmpi_param
+  use lsmpi_Bcast
+  use lsmpi_Buffer
+  use lsmpi_type
 #endif
 
 !> Matrices are symmetric and dense (not implemented)
@@ -2812,7 +2814,7 @@ END MODULE Matrix_Operations
 !> \param a the matrix type
 subroutine lsmpi_set_matrix_type_master(a)
   use infpar_module
-  use lsmpi_type
+  use lsmpi_Bcast
   use lsmpi_param
   implicit none
   integer,intent(in) :: a
@@ -2826,7 +2828,7 @@ end subroutine lsmpi_set_matrix_type_master
 subroutine lsmpi_set_matrix_type_slave()
   use matrix_operations !mat_select_type
   use infpar_module !infpar%master
-  use lsmpi_type !ls_mpibcast
+  use lsmpi_Bcast !ls_mpibcast
   use lsmpi_param !MPI_COMM_LSDALTON
   implicit none
   integer :: a
@@ -2843,7 +2845,7 @@ end subroutine lsmpi_set_matrix_type_slave
 subroutine lsmpi_set_matrix_tmp_type_slave()
   use matrix_operations
   use infpar_module
-  use lsmpi_type
+  use lsmpi_Bcast
   use lsmpi_param
   implicit none
   integer :: a

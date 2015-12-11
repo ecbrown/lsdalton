@@ -1358,11 +1358,6 @@ contains
 #endif
   end subroutine lsmpi_racc_realkV8
   
-  
-
-
-
-
   subroutine lsmpi_localallgatherv_realk8(sendbuf,recbuf,reccnts,disps)
     implicit none
     real(realk), intent(in) :: sendbuf(:)

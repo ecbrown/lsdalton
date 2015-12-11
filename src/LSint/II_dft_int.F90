@@ -2246,6 +2246,7 @@ use xcfun_host,only: USEXCFUN
 #ifdef VAR_MPI
 use infpar_module
 use lsmpi_mod
+use lsmpi_Bcast
 use lsmpi_type
 #endif
 implicit none
@@ -2288,6 +2289,7 @@ use xcfun_host,only: USEXCFUN
 #ifdef VAR_MPI
 use infpar_module
 use lsmpi_mod
+use lsmpi_Bcast
 use lsmpi_type
 #endif
 implicit none

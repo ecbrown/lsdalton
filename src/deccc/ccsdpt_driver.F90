@@ -9,8 +9,12 @@ module ccsdpt_module
   use infpar_module
   use lsmpi_type
   use lsmpi_OneSided
+  use lsmpi_Bcast
+  use lsmpi_Buffer
+  use lsmpi_ReductionMod
   use lsmpi_module
   use lsmpi_param
+  use lsmpi_typeparam
 #endif
   use precision
   use lsparameters
@@ -3842,6 +3846,7 @@ end module ccsdpt_module
 
   use infpar_module
   use lsmpi_type
+  use lsmpi_Bcast
   use decmpi_module
 
   use precision

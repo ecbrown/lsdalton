@@ -6,6 +6,7 @@ module cc_tools_module
 #ifdef VAR_MPI
    use lsmpi_OneSided
    use lsmpi_type
+   use lsmpi_typeParam
    use lsmpi_module
    use infpar_module
 #endif

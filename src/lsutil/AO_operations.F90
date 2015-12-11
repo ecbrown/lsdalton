@@ -2,16 +2,18 @@
 !> Contains the Atomic Orbital batch structure and associated subroutines
 
 MODULE AO_Type
-use AO_typeType
 use precision
-use LSmatrix_type
-use lsmatrix_operations_dense
-use memory_handling
+use AO_typeType,only: aoitem, aobatch, BATCHORBITALINFO, maxAOangmom
+use lsmatrix_operations_dense,only: LSMAT_DENSE_FREE,LSMAT_DENSE_INIT,LSMAT_DENSE_PRINT
+use memory_handling,only: mem_alloc,mem_dealloc
+
 private 
+
 public :: SET_EMPTY_AO, FREE_EMPTY_AO, copy_aobatch, copy_aobatch2,&
      & PRINT_AO, PRINT_AOBATCH, FREE_AOITEM, initBatchOrbitalInfo,&
      & setBatchOrbitalInfo, freeBatchOrbitalInfo, SET_MAXJ, &
      & nullifyAOBATCH, nullifyAOITEM, COPY_AOITEM
+
 Contains
 
 subroutine nullifyAOITEM(AO)

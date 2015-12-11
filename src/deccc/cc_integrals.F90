@@ -31,6 +31,9 @@ module ccintegrals
   use lsmpi_param
   use lsmpi_OneSided
   use lsmpi_typeParam
+  use lsmpi_buffer
+  use lsmpi_Bcast
+  use lsmpi_reductionMod
   use lsmpi_type
   use lsmpi_module
   use infpar_module

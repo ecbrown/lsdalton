@@ -15,6 +15,9 @@ use lsparameters
 #ifdef VAR_MPI
 use infpar_module
 use lsmpi_type
+use lsmpi_Buffer
+use lsmpi_Param
+use lsmpi_Reductionmod
 #endif
 !use dec_fragment_utils
 use CABS_operations
@@ -49,8 +52,8 @@ use dec_fragment_utils
 #ifdef VAR_MPI
 use lsmpi_op,only: mpicopy_lsitem
 use decmpi_module,only: mpi_bcast_fullmolecule
-use lsmpi_type,only:ls_mpiInitBuffer,ls_mpiFinalizeBuffer,&
-     & ls_mpibcast
+use lsmpi_Buffer,only:ls_mpiInitBuffer,ls_mpiFinalizeBuffer
+use lsmpi_Bcast,only:ls_mpibcast
 use lsmpi_param,only: LSMPIBROADCAST,MPI_COMM_LSDALTON
 #endif
 
@@ -2157,7 +2160,7 @@ end module fullrimp2f12
   subroutine full_canonical_rimp2f12_slave
     use fullrimp2f12,only: full_canonical_rimp2_f12, lsmpi_matrix_bufcopy
     use infpar_module !infpar
-    use lsmpi_type,only:ls_mpiInitBuffer,ls_mpiFinalizeBuffer
+    use lsmpi_Buffer,only:ls_mpiInitBuffer,ls_mpiFinalizeBuffer
     use lsmpi_param,only:LSMPIBROADCAST,MPI_COMM_LSDALTON 
     use lsmpi_op,only: mpicopy_lsitem
     use precision

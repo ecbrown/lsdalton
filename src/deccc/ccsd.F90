@@ -27,10 +27,14 @@ module ccsd_module
   use IchorErimoduleHost
 #ifdef VAR_MPI
   use infpar_module
-  use lsmpi_typeParam
+  use lsmpi_Param !LSMPIBROADCAST
+  use lsmpi_typeParam 
   use lsmpi_OneSided
+  use lsmpi_Buffer
+  use lsmpi_Bcast
   use lsmpi_type
   use lsmpi_module
+  use lsmpi_reductionMod
 #endif
 
   use lsparameters!, only: AORdefault
@@ -8589,8 +8593,9 @@ subroutine ccsd_data_preparation()
   use dec_typedef_module
   use typedeftype,only:lsitem
   use infpar_module
-  use lsmpi_type, only:ls_mpibcast,ls_mpibcast,LSMPIBROADCAST,&
-  &ls_mpiInitBuffer,ls_mpi_buffer,ls_mpiFinalizeBuffer
+  use lsmpi_Param !LSMPIBROADCAST
+  use lsmpi_Bcast, only:ls_mpibcast
+  use lsmpi_Buffer, only: ls_mpiInitBuffer,ls_mpi_buffer,ls_mpiFinalizeBuffer
   use lsmpi_op, only:mpicopy_lsitem
   use daltoninfo, only:ls_free
   use background_buffer_module, only: mem_is_background_buf_init
@@ -8766,7 +8771,7 @@ subroutine calculate_E2_and_permute_slave()
   use dec_typedef_module
   use tensor_interface_module
   use infpar_module
-  use lsmpi_type, only:ls_mpibcast
+  use lsmpi_Bcast, only:ls_mpibcast
   use daltoninfo, only:ls_free
   use background_buffer_module, only: mem_is_background_buf_init
   use memory_handling, only: mem_alloc, mem_dealloc,mem_pseudo_alloc,mem_pseudo_dealloc
@@ -8849,6 +8854,7 @@ subroutine moccsd_data_slave()
   use ccsd_module
   use infpar_module
   use lsmpi_type
+  use lsmpi_Bcast
   use tensor_interface_module
   use typedeftype, only: lsitem
   use decmpi_module, only: mpi_communicate_moccsd_data

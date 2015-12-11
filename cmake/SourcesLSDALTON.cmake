@@ -80,9 +80,13 @@ set(LSUTIL_COMMON_SOURCES6
 set(LSUTIL_COMMON_SOURCES7
     src/lsutil/crayio_util.F90
     src/lsutil/memory.F90
+    src/lsutil/lsmpiBcast.F90
+    src/lsutil/lsmpiSendRecv.F90
+    src/lsutil/lsmpiReduction.F90
     )
 
 set(LSUTIL_COMMON_SOURCES8
+    src/lsutil/lsmpiBuffer.F90
     src/lsutil/lsmpiOneSided.F90
     src/lsutil/lsmpiType.F90
     src/lsutil/common_utilities.F90
@@ -104,6 +108,7 @@ set(LSUTIL_MATRIXU_SOURCES
     src/lsutil/mat-operations-aux.F90
     src/lsutil/matrix_utilities.F90
     src/lsutil/matp-operations-essential.F90
+    src/lsutil/lsmatop_dense.F90
     )
 set(LSUTIL_TYPEOP_SOURCES
     src/lsutil/SphCartMatrices.F90
@@ -111,7 +116,6 @@ set(LSUTIL_TYPEOP_SOURCES
     src/lsutil/gridgeneration_memory.F90
     src/lsutil/lapack_interface.F90
     src/lsutil/TestMPI.F90
-    src/lsutil/lsmatop_dense.F90
     src/lsutil/grid_utilities.F90
     src/lsutil/mat3dim.F90
     src/lsutil/papi.F90

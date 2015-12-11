@@ -42,11 +42,113 @@ public :: NullifyMPIbuffers,lsmpi_buffer_set_increm,lsmpi_buffer_get_increm,&
      & nLog,nDP,nInteger4,nInteger8,nCha,lsmpibufferDP,lsmpibufferInt4,&
      & lsmpibufferInt8,lsmpibufferLog,lsmpibufferCha,nShort,lsmpibufferSho,&
      & time_lsmpi_win_flush,time_lsmpi_wait,time_lsmpi_win_unlock,poketimes,&
-     & poketime,incremCha,incremLog,incremDP,incremInteger,MaxIncreaseSize
+     & poketime,incremCha,incremLog,incremDP,incremInteger,MaxIncreaseSize,&
+     & get_rank_for_comm,LSMPI_MYFAIL, lsmpi_comm_free, lsmpi_barrier
 
 private
 
 contains
+    !> Get rank number within a specific communicator
+  !> \author Kasper Kristensen
+  !> \date March 2011
+  subroutine get_rank_for_comm(comm,rank)
+    implicit none
+    !> Communicator 
+    integer(kind=ls_mpik),intent(in) :: comm
+    !> Rank number in communicator group
+    integer(kind=ls_mpik),intent(inout) :: rank
+    integer(kind=ls_mpik) :: ierr
+    ierr=0
+#ifdef VAR_MPI
+    call MPI_COMM_RANK(comm,rank,ierr)
+#else
+    rank = 0
+#endif
+    if(ierr/=0) then
+       call lsquit('get_rank_for_comm: Something wrong!',-1)
+    end if
+  end subroutine get_rank_for_comm
+
+  subroutine LSMPI_MYFAIL(IERR)
+    implicit none
+    integer(kind=ls_mpik) :: IERR
+#ifdef VAR_MPI
+    integer(kind=ls_mpik) :: IERR2,IERRCL
+    CHARACTER(len=40) :: ERRBUF
+    CALL MPI_ERROR_CLASS(IERR,IERRCL,IERR2)
+    IF (IERRCL.EQ.MPI_SUCCESS) THEN
+       ERRBUF = 'No error'
+    ELSE IF (IERRCL.EQ.MPI_ERR_BUFFER) THEN
+       ERRBUF = 'Invalid buffer pointer'
+    ELSE IF (IERRCL.EQ.MPI_ERR_COUNT) THEN
+       ERRBUF = 'Invalid cnt argument'
+    ELSE IF (IERRCL.EQ.MPI_ERR_TYPE) THEN
+       ERRBUF = 'Invalid datatype argument'
+    ELSE IF (IERRCL.EQ.MPI_ERR_TAG) THEN
+       ERRBUF = 'Invalid tag argument'
+    ELSE IF (IERRCL.EQ.MPI_ERR_COMM) THEN
+       ERRBUF = 'Invalid communicator'
+    ELSE IF (IERRCL.EQ.MPI_ERR_RANK) THEN
+       ERRBUF = 'Invalid rank'
+    ELSE IF (IERRCL.EQ.MPI_ERR_REQUEST) THEN
+       ERRBUF = 'Invalid request (handle)'
+    ELSE IF (IERRCL.EQ.MPI_ERR_ROOT) THEN
+       ERRBUF = 'Invalid root'
+    ELSE IF (IERRCL.EQ.MPI_ERR_GROUP) THEN
+       ERRBUF = 'Invalid group'
+    ELSE IF (IERRCL.EQ.MPI_ERR_OP) THEN
+       ERRBUF = 'Invalid operation'
+    ELSE IF (IERRCL.EQ.MPI_ERR_TOPOLOGY) THEN
+       ERRBUF = 'Invalid topology'
+    ELSE IF (IERRCL.EQ.MPI_ERR_DIMS) THEN
+       ERRBUF = 'Invalid dimension argument'
+    ELSE IF (IERRCL.EQ.MPI_ERR_ARG) THEN
+       ERRBUF = 'Invalid argument of some other kind'
+    ELSE IF (IERRCL.EQ.MPI_ERR_UNKNOWN) THEN
+       ERRBUF = 'Unknown error'
+    ELSE IF (IERRCL.EQ.MPI_ERR_TRUNCATE) THEN
+       ERRBUF = 'Message truncated on receive'
+    ELSE IF (IERRCL.EQ.MPI_ERR_OTHER) THEN
+       ERRBUF = 'Known error not in this list'
+    ELSE IF (IERRCL.EQ.MPI_ERR_INTERN) THEN
+       ERRBUF = 'Internal MPI (implementation) error'
+    ELSE IF (IERRCL.EQ.MPI_ERR_IN_STATUS) THEN
+       ERRBUF = 'Error code is in lsmpi_status'
+    ELSE IF (IERRCL.EQ.MPI_ERR_PENDING) THEN
+       ERRBUF = 'Pending request'
+    ELSE IF (IERRCL.EQ.MPI_ERR_LASTCODE) THEN
+       ERRBUF = 'Last error code'
+    ELSE
+       !        something we didn't know ...
+       WRITE(6,'(A,I4)') 'MPI error class',IERRCL
+    END IF
+    !
+    WRITE(6,'(/A)') ' ERROR in MPI : '//ERRBUF
+    !
+    CALL LSQUIT('Error detected in MPI. Please consult dalton output!',-1)
+    !
+#endif
+  end subroutine LSMPI_MYFAIL
+
+    subroutine lsmpi_barrier(comm)
+#ifdef VAR_MPI
+    implicit none
+    integer(kind=ls_mpik) :: ierr,comm
+    IERR=0
+    call MPI_BARRIER(comm,ierr)
+#endif 
+  end subroutine lsmpi_barrier
+
+    subroutine lsmpi_comm_free(comm)
+#ifdef VAR_MPI
+    implicit none
+    integer(kind=ls_mpik) :: comm
+    integer(kind=ls_mpik) :: ierr
+    IERR=0
+    call MPI_COMM_FREE(comm, IERR)
+#endif 
+  end subroutine lsmpi_comm_free
+
   SUBROUTINE NullifyMPIbuffers()
     implicit none
     nullify(lsmpibufferDP)

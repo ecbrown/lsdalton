@@ -27,16 +27,21 @@ module lsmpi_op
   use integraloutput_typetype, only: INTEGRALOUTPUT
   use dft_type,only: mpicopy_DFTparam
 #ifdef VAR_MPI
-  use lsmpi_type, only: ls_mpibcast, lsmpi_reduction, ls_mpisendrecv, &
-       & ls_mpi_buffer, lsmpi_local_reduction, get_rank_for_comm, &
-       & get_size_for_comm, ls_mpiInitBuffer, ls_MpiFinalizeBuffer, &
-       & lsmpi_print, lsmpi_default_mpi_group, lsmpi_finalize, lsmpi_barrier,&
-       & ls_mpiinitbufferaddtobuffer,ls_mpiModbuffersizes
+  use lsmpi_typeParam, only: get_rank_for_comm, lsmpi_barrier
+  use lsmpi_Bcast,only: ls_mpibcast 
+  use lsmpi_SendRecv,only: ls_mpisendrecv
+  use lsmpi_ReductionMod, only: lsmpi_reduction,lsmpi_local_reduction
+  use lsmpi_type, only: get_size_for_comm, &
+       & lsmpi_print, lsmpi_default_mpi_group, lsmpi_finalize
+  use lsmpi_Buffer, only: ls_mpi_buffer,ls_mpiInitBuffer,ls_MpiFinalizeBuffer,&
+  & ls_mpiinitbufferaddtobuffer,ls_mpiModbuffersizes
   use infpar_module
   use lsmpi_module
   use lsmpi_param
 #else
-  use lsmpi_type, only: ls_mpi_buffer, get_rank_for_comm, get_size_for_comm, &
+  use lsmpi_typeParam, only: get_rank_for_comm
+  use lsmpi_type, only: get_size_for_comm
+  use lsmpi_Buffer, only: ls_mpi_buffer, &
        & ls_mpiInitBuffer, ls_MpiFinalizeBuffer,&
        & ls_mpiinitbufferaddtobuffer,ls_mpiModbuffersizes
   use lsmpi_param, only: LSMPIBROADCAST

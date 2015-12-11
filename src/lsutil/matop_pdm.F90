@@ -918,7 +918,7 @@ SUBROUTINE PDMM_GRIDINIT(NBAST)
   use matrix_module
 #ifdef VAR_MPI
   use infpar_module
-  use lsmpi_type,only: ls_mpibcast
+  use lsmpi_Bcast,only: ls_mpibcast
   use lsmpi_param
 #endif
   IMPLICIT NONE
@@ -945,7 +945,7 @@ SUBROUTINE PDMM_GRIDEXIT()
   use matrix_operations_pdmm
 #ifdef VAR_MPI
   use infpar_module
-  use lsmpi_type,only: ls_mpibcast
+  use lsmpi_Bcast,only: ls_mpibcast
   use lsmpi_param
 #endif
   IMPLICIT NONE

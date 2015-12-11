@@ -6,8 +6,12 @@ module rimp2_module
 
 #ifdef VAR_MPI
 use infpar_module
+use lsmpi_Bcast
+use lsmpi_Buffer
 use lsmpi_type
 use lsmpi_typeParam
+use lsmpi_Param
+use lsmpi_ReductionMod
 use lsmpi_module
 #endif
 use precision
@@ -4106,7 +4110,7 @@ subroutine RIMP2_integrals_and_amplitudes_slave()
    use lstiming
    ! DEC DEPENDENCIES (within deccc directory)  
    ! *****************************************
-   use lsmpi_type, only: ls_mpibcast
+   use lsmpi_bcast, only: ls_mpibcast
    use decmpi_module, only: mpi_communicate_mp2_int_and_amp
    use rimp2_module,only: RIMP2_integrals_and_amplitudes
    use tensor_interface_module, only: tensor
@@ -4158,6 +4162,7 @@ subroutine RIMP2F12_Ccoupling_energy_slave()
    use decmpi_module, only: mpi_communicate_mp2_int_and_amp
    use rimp2_module,only: RIMP2F12_Ccoupling_energy
    use lsmpi_type
+   use lsmpi_bcast, only: ls_mpibcast
    use memory_handling
    implicit none
    !> Atomic fragment (or pair fragment)
