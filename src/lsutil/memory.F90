@@ -1,5 +1,5 @@
 MODULE memory_handling
-use,intrinsic :: iso_c_binding,only:c_ptr,c_f_pointer,c_associated,c_null_ptr,c_loc
+use,intrinsic :: iso_c_binding,only:c_ptr,c_f_pointer,c_associated,c_null_ptr,c_loc,C_INTPTR_T
 use infpar_module
 use background_buffer_module
 use TYPEDEFTYPE, only : mpi_realk
@@ -19,6 +19,9 @@ use tensor_interface_module, only: tensor,tensor_initialize_bg_buf_from_lsdalton
 use lattice_type
 #ifdef VAR_MPI
 use lsmpi_module
+#endif
+#ifdef VAR_FUJI
+use mpi_workarounds_module
 #endif
 private
 public DetectHeapMemoryInit,DetectHeapMemory
@@ -2518,13 +2521,7 @@ subroutine mem_pseudo_alloc_mpirealk(A,n,comm,local,simple)
    logical,intent(in),optional         :: local,simple
    type(mpi_realk)                     :: A
    integer(kind=ls_mpik),optional,intent(in)    ::comm
-   integer (kind=ls_mpik)              :: IERR,info
-   integer (kind=long)                 :: nsize
-   character(120)                      :: errmsg
-   logical                             :: loc,simp
-#ifdef VAR_MPI
-   integer(kind=MPI_ADDRESS_KIND) :: lsmpi_len_realk,lb,bytes
-#endif
+   logical                             :: simp
 
    simp = .false.
    if(present(simple))simp = simple
@@ -2561,12 +2558,6 @@ end subroutine mem_pseudo_alloc_mpirealk
 subroutine mem_pseudo_dealloc_mpirealk(A)
    implicit none
    type(mpi_realk)                     :: A
-   integer(kind=ls_mpik)               :: IERR,info
-   integer (kind=long) :: nsize
-   character(120) :: errmsg
-#ifdef VAR_MPI
-   integer(kind=MPI_ADDRESS_KIND) :: lsmpi_len_realk,lb,bytes
-#endif
    !check the allocation type. If 0 a normal allocation was used, normal
    !deallocation will be used, if 1 MPI_ALLOC_MEM was used and it will be deallocd 
    !accordingly,               if 2 MPI_ALLOC_WIN was used and freeing the window
@@ -2644,7 +2635,9 @@ SUBROUTINE real_allocate_1dim_int64(A,n,StringID)
    integer :: IERR
    integer (kind=long) :: nsize
    real(realk) :: MemAvail
+#ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
    logical :: memfound
+#endif
 
    nullify(A)
    ALLOCATE(A(n),STAT = IERR)
@@ -3186,6 +3179,10 @@ SUBROUTINE lsmpi_allocate_dV8(A,cip,n)
    integer (kind=long) :: nsize
    character(120) :: errmsg
 #ifdef VAR_MPI
+#ifdef VAR_FUJI
+   integer(kind=MPI_ADDRESS_KIND) :: cip_mpiint
+   integer(kind=C_INTPTR_T)       :: cip_int
+#endif
    integer(kind=MPI_ADDRESS_KIND) :: lsmpi_len_realk,lb,bytes
    nullify(A)
    info = MPI_INFO_NULL
@@ -3205,7 +3202,14 @@ SUBROUTINE lsmpi_allocate_dV8(A,cip,n)
       print *,"calling MPI_ALLOC_MEM with",bytes,n,lsmpi_len_realk
       call lsquit('ERROR(mpi_allocate_dV8):something wrong in the subroutine, bytes<0',-1)
    endif
+
+#ifdef VAR_FUJI
+   call MPI_ALLOC_MEM(bytes,info,cip_mpiint,IERR)
+   cip_int = cip_mpiint
+   call int_to_c_ptr(cip_int, cip)
+#else
    call MPI_ALLOC_MEM(bytes,info,cip,IERR)
+#endif
 
    IF (IERR.NE. 0) THEN
       write (errmsg,'("ERROR(mpi_allocate_dV8):error in alloc",I5)') IERR
@@ -3231,6 +3235,10 @@ SUBROUTINE lsmpi_allocate_dV4(A,cip,n)
    integer (kind=long) :: nsize
    character(120) :: errmsg
 #ifdef VAR_MPI
+#ifdef VAR_FUJI
+   integer(kind=MPI_ADDRESS_KIND) :: cip_mpiint
+   integer(kind=C_INTPTR_T)       :: cip_int
+#endif
    integer(kind=MPI_ADDRESS_KIND) :: lsmpi_len_realk,lb,bytes
    nullify(A)
    info = MPI_INFO_NULL
@@ -3252,7 +3260,13 @@ SUBROUTINE lsmpi_allocate_dV4(A,cip,n)
       call lsquit('ERROR(mpi_allocate_dV4):something wrong in the subroutine, bytes<0',-1)
    endif
 
+#ifdef VAR_FUJI
+   call MPI_ALLOC_MEM(bytes,info,cip_mpiint,IERR)
+   cip_int = cip_mpiint
+   call int_to_c_ptr(cip_int, cip)
+#else
    call MPI_ALLOC_MEM(bytes,info,cip,IERR)
+#endif
 
    IF (IERR.NE. 0) THEN
       write (errmsg,'("ERROR(mpi_allocate_dV4):error in alloc",I5)') IERR
@@ -3593,6 +3607,10 @@ SUBROUTINE lsmpi_allocate_i8V(A,cip,n)  ! single precision
    integer (kind=long) :: nsize
    character(120) :: errmsg
 #ifdef VAR_MPI
+#ifdef VAR_FUJI
+   integer(kind=MPI_ADDRESS_KIND) :: cip_mpiint
+   integer(kind=C_INTPTR_T)       :: cip_int
+#endif
    integer(kind=MPI_ADDRESS_KIND) :: lsmpi_intlen,lb,bytes
    nullify(A)
 
@@ -3613,7 +3631,13 @@ SUBROUTINE lsmpi_allocate_i8V(A,cip,n)  ! single precision
       call lsquit('ERROR(mpi_allocate_i8V):something wrong in the subroutine, bytes<0',-1)
    endif
 
+#ifdef VAR_FUJI
+   call MPI_ALLOC_MEM(bytes,info,cip_mpiint,IERR)
+   cip_int = cip_mpiint
+   call int_to_c_ptr(cip_int, cip)
+#else
    call MPI_ALLOC_MEM(bytes,info,cip,IERR)
+#endif
 
    IF (IERR.NE. 0) THEN
       write (errmsg,'("ERROR(mpi_allocate_i8V):error in alloc",I5)') IERR
@@ -3643,6 +3667,10 @@ SUBROUTINE lsmpi_allocate_i4V(A,cip,n)  ! single precision
    integer (kind=long) :: nsize
    character(120) :: errmsg
 #ifdef VAR_MPI
+#ifdef VAR_FUJI
+   integer(kind=MPI_ADDRESS_KIND) :: cip_mpiint
+   integer(kind=C_INTPTR_T)       :: cip_int
+#endif
    integer(kind=MPI_ADDRESS_KIND) :: lsmpi_intlen,lb,bytes
    nullify(A)
 
@@ -3663,7 +3691,13 @@ SUBROUTINE lsmpi_allocate_i4V(A,cip,n)  ! single precision
       call lsquit('ERROR(mpi_allocate_i4V):something wrong in the subroutine, bytes<0',-1)
    endif
 
+#ifdef VAR_FUJI
+   call MPI_ALLOC_MEM(bytes,info,cip_mpiint,IERR)
+   cip_int = cip_mpiint
+   call int_to_c_ptr(cip_int, cip)
+#else
    call MPI_ALLOC_MEM(bytes,info,cip,IERR)
+#endif
 
    IF (IERR.NE. 0) THEN
       write (errmsg,'("ERROR(mpi_allocate_i4V):error in alloc",I5)') IERR

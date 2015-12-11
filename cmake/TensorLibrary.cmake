@@ -5,8 +5,11 @@ if(ENABLE_TENSORS)
     include(ExternalProject)
     set(_ScaTeLib_args
         -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
+        -DCMAKE_Fortran_COMPILER_ID=${CMAKE_Fortran_COMPILER_ID}
         -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+        -DCMAKE_C_COMPILER_ID=${CMAKE_C_COMPILER_ID}
         -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+        -DCMAKE_CXX_COMPILER_ID=${CMAKE_CXX_COMPILER_ID}
         -DCMAKE_Fortran_FLAGS=${CMAKE_Fortran_FLAGS}
         -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
         -DCMAKE_INSTALL_PREFIX=${PROJECT_BINARY_DIR}/external
@@ -29,9 +32,14 @@ if(ENABLE_TENSORS)
         CMAKE_ARGS ${_ScaTeLib_args}
         )
 
-    unset(_ScaTeLib_args)
+    
+    if(CMAKE_Fortran_COMPILER_ID MATCHES Fujitsu) 
+       include_directories(${PROJECT_BINARY_DIR}/external/ScaTeLib-build/src)
+    else()
+       include_directories(${PROJECT_BINARY_DIR}/external/ScaTeLib-build/modules)
+    endif()
 
-    include_directories(${PROJECT_BINARY_DIR}/external/ScaTeLib-build/modules)
+    unset(_ScaTeLib_args)
 
     set(LSDALTON_EXTERNAL_LIBS
        ${PROJECT_BINARY_DIR}/external/lib/libScaTeLib.a
