@@ -2714,6 +2714,14 @@ end subroutine AddF12CcouplingCorrection
      ! Fragment has been optimized
      AtomicFragment%isopt = .true.
 
+     IF(DECinfo%AFOC)THEN
+        AtomicFragment%E_AFOC = get_occ_energy_fragopt(Eexp,DECinfo%ccmodel) &
+             & - get_occ_energy_fragopt(AtomicFragment%energies,DECinfo%ccmodel)
+     ELSE
+        AtomicFragment%E_AFOC = 0.0E0_realk
+     ENDIF
+
+
      ! Final print:
      write(DECinfo%output,'(/A,I4,A,I4,A,I4,A/)') ' FOP SUMMARY: Fragment,',MyAtom, &
         & '  converged after ',expit,' expansion and ',redit,' reduction steps'
