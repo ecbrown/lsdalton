@@ -265,7 +265,7 @@ SUBROUTINE print_intro(lupri)
        &  ' LSDALTON authors in alphabetical order (main contribution(s) in parenthesis)',&
        &  ' ----------------------------------------------------------------------------',&
        &  ' Vebjoern Bakken,         University of Oslo,        Norway    (Geometry optimizer)',&
-       &  ' Radovan Bast,            KTH Stockholm,             Sweden    (CMake, Testing)',&
+       &  ' Radovan Bast,            UiT The Arctic University of Norway  (CMake, Testing)',&
        &  ' Pablo Baudin,            Aarhus University,         Denmark   (DEC,CCSD)',&
        &  ' Sonia Coriani,           University of Trieste,     Italy     (Response)',&
        &  ' Patrick Ettenhuber,      Aarhus University,         Denmark   (CCSD)',&
