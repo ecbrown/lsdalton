@@ -319,7 +319,7 @@ contains
 
       ! Calculate CCSD eigenvalues if requested
       if(DECinfo%CCexci) then
-         nexc = DECinfo%JacobianNumEival
+         nexc = DECinfo%ccresp%nexcit
          call mem_alloc(eival,nexc)
          select case (ccmodel)
          case(MODEL_RICC2)
@@ -334,7 +334,7 @@ contains
             call mem_dealloc(singlescomp)
          end select
          if (DECinfo%LCCX) then
-            DECinfo%LCCX_exci = eival(1)
+            DECinfo%ccresp%LCCX_exci = eival(1)
          end if
          call mem_dealloc(eival)
       end if

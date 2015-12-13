@@ -103,7 +103,6 @@ contains
        END IF
 
 
-
        ! DEC INPUT INFO
        ! **************
 
@@ -163,43 +162,6 @@ contains
 
        case('.SNOOPDECFRAG')
           DECinfo%SNOOPdecfrag=.true.
-
-          ! CC RESPONSE
-          ! ===========
-       case('.LCCX')
-          DECinfo%lccx = .true.
-          DECinfo%use_abs_overlap = .true.
-
-       case('.EXCITATIONENERGIES')
-          DECinfo%CCexci = .true.
-          read(input,*) DECinfo%JacobianNumEival
-
-       case('.JACOBIANLEFT')
-          DECinfo%JacobianLHTR = .true.
-
-       case('.JACOBIANTHR')
-          read(input,*) DECinfo%JacobianThr 
-
-       case('.JACOBIANMAXSUBSPACE')
-          read(input,*) DECinfo%JacobianMaxSubspace
-
-       case('.JACOBIANINITSUBSPACE')
-          read(input,*) DECinfo%JacobianInitialSubspace
-
-       case('.JACOBIANMAXITER')
-          read(input,*) DECinfo%JacobianMaxIter
-
-       case('.JACOBIANNOTPRECOND')
-          DECinfo%JacobianPrecond = .false.
-
-       case('.SINGLESEW1')
-          DECinfo%SinglesEW1 = .true.
-
-       case('.LW1')
-          DECinfo%LW1 = .true.
-
-       case('.P_EOM_MBPT2')
-          DECinfo%P_EOM_MBPT2 = .true.
 
 
        ! GENERAL INFO
@@ -368,6 +330,12 @@ contains
        case('.ONLYVIRTPART')
           ! Use only virtual partitioning scheme
           DECinfo%OnlyVirtPart=.true.
+
+
+       ! Read CC response keywords
+       ! -------------------------
+       case('*CCRESPONSE')
+          call read_cc_response_input(word,input,readword)
 
 
 
@@ -825,6 +793,95 @@ contains
   END SUBROUTINE config_dec_input
 
 
+  subroutine read_cc_response_input(word,input,readword)
+
+     implicit none
+     !> Word read from input
+     character(len=80),intent(inout) :: word
+     !> Logical unit number for LSDALTON.INP
+     integer, intent(in) :: input
+     !> Logical for keeping track of when to read
+     logical, intent(inout) :: readword
+
+     do ! loop over input keywords
+
+        if(readword) then
+           read(input, '(a80)') word
+           call capitalize_string(word)
+           readword=.true.
+        endif
+
+        if ((word(1:1) .eq. '!') .or. (word(1:1) .eq. '#')) cycle
+
+        if(word(1:2) .eq. '**') then
+           readword=.false.
+           exit
+        endif
+
+        if(word(1:13) == '*END OF INPUT') then
+           backspace(input)
+           exit
+        end if
+
+        select case(word)
+        case('.NEXCIT')
+           DECinfo%CCexci = .true.
+           read(input,*) DECinfo%ccresp%nexcit
+
+        case('.USE_LEFT_TRANSFO')
+           DECinfo%ccresp%LHTR = .true.
+
+        case('.THRES')
+           read(input,*) DECinfo%ccresp%thres 
+
+        case('.MAXSUBSPACE')
+           read(input,*) DECinfo%ccresp%MaxSubspace
+
+        case('.INITSUBSPACE')
+           read(input,*) DECinfo%ccresp%InitialSubspace
+
+        case('.MAXITER')
+           read(input,*) DECinfo%ccresp%MaxIter
+
+        case('.NOT_PRECOND')
+           DECinfo%ccresp%Precond = .false.
+
+        case('.SINGLESEW1')
+           DECinfo%ccresp%SinglesEW1 = .true.
+
+        case('.LW1')
+           DECinfo%ccresp%LW1 = .true.
+
+        case('.P_EOM_MBPT2')
+           DECinfo%ccresp%P_EOM_MBPT2 = .true.
+
+        case('.MACRO_THR')
+           read(input,*) DECinfo%ccresp%macroThr
+
+        case('.MACRO_MAXIT')
+           read(input,*) DECinfo%ccresp%macro_maxit
+
+        case('.LCCX')
+           DECinfo%lccx = .true.
+           DECinfo%use_abs_overlap = .true.
+           DECinfo%decco = .true.
+        case('.LCCX_THR')
+           read(input,*) DECinfo%ccresp%lccx_thr
+        case('.LCCX_MAXIT')
+           read(input,*) DECinfo%ccresp%lccx_maxit
+        case('.LCCX_NAVAT')
+           read(input,*) DECinfo%ccresp%lccx_navat
+
+        case default
+           write(DECinfo%output,*) "Undefined keyword in **CCRESPONSE input: ",word
+           call lsquit("Undefined keyword in **CCRESPONSE input",DECinfo%output)
+        end select
+
+     end do
+
+  end subroutine read_cc_response_input
+
+
   !> \brief Check that DEC input is consistent with what is currently implemented
   !> \author Kasper Kristensen
   !> \date October 2010
@@ -967,7 +1024,7 @@ contains
           call lsquit('CC response is not implemented for DEC! Use **CC instead of **DEC.',-1)
        end IF
        ! P_EOM_MBPT2 only for right transformation
-       if(DECinfo%P_EOM_MBPT2 .and. DECinfo%JacobianLHTR) then
+       if(DECinfo%ccresp%P_EOM_MBPT2 .and. DECinfo%ccresp%LHTR) then
           call lsquit('P_EOM_MBPT2 only for Jacobian right transformation!',-1)
        end if
     end if CCresponse
@@ -979,7 +1036,7 @@ contains
          call lsquit('.LCCX requires **DEC, not **CC',DECinfo%output)
       end if
       if (.not. DECinfo%CCexci) then
-         call lsquit('.LCCX requires .EXCITATIONENERGIES under **DEC',DECinfo%output)
+         call lsquit('.LCCX requires .NEXCIT under *CCRESPONSE',DECinfo%output)
       end if
     end if LCCX
 
@@ -1344,17 +1401,29 @@ contains
     write(lupri,*) 'SNOOPrestart ', DECinfo%SNOOPrestart
     write(lupri,*) 'SNOOPonesub ', DECinfo%SNOOPonesub
     write(lupri,*) 'SNOOPdecfrag ', DECinfo%SNOOPdecfrag
+
     write(lupri,*) 'CCexci ', DECinfo%CCexci
-    write(lupri,*) 'JacobianNumEival ', DECinfo%JacobianNumEival
-    write(lupri,*) 'JacobianLHTR ', DECinfo%JacobianLHTR
-    write(lupri,*) 'JacobianThr ', DECinfo%JacobianThr
-    write(lupri,*) 'JacobianMaxSubspace ', DECinfo%JacobianMaxSubspace
-    write(lupri,*) 'JacobianInitialSubspace ', DECinfo%JacobianInitialSubspace
-    write(lupri,*) 'JacobianMaxIter ', DECinfo%JacobianMaxIter
-    write(lupri,*) 'JacobianPrecond ', DECinfo%JacobianPrecond
-    write(lupri,*) 'SinglesEW1 ', DECinfo%SinglesEW1
-    write(lupri,*) 'LW1 ', DECinfo%LW1
-    write(lupri,*) 'P_EOM_MBPT2 ', DECinfo%P_EOM_MBPT2
+    write(lupri,*) 'CCrespNexcit ',           DECinfo%ccresp%nexcit
+    write(lupri,*) 'CCrespLHTR ',             DECinfo%ccresp%LHTR
+    write(lupri,*) 'CCrespThres ',            DECinfo%ccresp%Thres
+    write(lupri,*) 'CCrespMaxSubspace ',      DECinfo%ccresp%MaxSubspace
+    write(lupri,*) 'CCrespInitialSubspace ',  DECinfo%ccresp%InitialSubspace
+    write(lupri,*) 'CCrespMaxIter ',          DECinfo%ccresp%MaxIter
+    write(lupri,*) 'CCrespPrecond ',          DECinfo%ccresp%Precond
+    write(lupri,*) 'CCRespSinglesEW1 ',       DECinfo%ccresp%SinglesEW1
+    write(lupri,*) 'CCRespLW1 ',              DECinfo%ccresp%LW1
+    write(lupri,*) 'CCRespP_EOM_MBPT2 ',      DECinfo%ccresp%P_EOM_MBPT2
+    write(lupri,*) 'CCrespMacroThr ',         DECinfo%ccresp%MacroThr
+    write(lupri,*) 'CCrespMacro_maxit ',      DECinfo%ccresp%Macro_maxit
+    write(lupri,*) 'LCCX ',      DECinfo%LCCX 
+    write(lupri,*) 'nNTO_pairs', DECinfo%ccresp%nNTO_pairs
+    write(lupri,*) 'LCCX_nocc',  DECinfo%ccresp%LCCX_nocc
+    write(lupri,*) 'LCCX_nvir',  DECinfo%ccresp%LCCX_nvir
+    write(lupri,*) 'LCCX_exci',  DECinfo%ccresp%LCCX_exci
+    write(lupri,*) 'LCCX_thr',   DECinfo%ccresp%LCCX_thr
+    write(lupri,*) 'LCCX_maxit', DECinfo%ccresp%LCCX_maxit
+    write(lupri,*) 'LCCX_navat', DECinfo%ccresp%LCCX_navat
+
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO
     write(lupri,*) 'DECNP ', DECitem%DECNP

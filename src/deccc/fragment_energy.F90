@@ -4258,7 +4258,7 @@ end subroutine AddF12CcouplingCorrection
      nval = mymolecule%nval
      nvir = mymolecule%nvirt
      norb = mymolecule%nMO
-     nnto = DECinfo%nNTO_pairs
+     nnto = DECinfo%ccresp%nNTO_pairs
      ncor = mymolecule%ncore
      nocc = ncor + nval
      nfco = 0
@@ -4329,7 +4329,7 @@ end subroutine AddF12CcouplingCorrection
            if (k <= nfco) cycle
            occ_list(k) = .true.
            nincl = nincl + 1
-           if (nincl >= DECinfo%LCCX_nocc) exit
+           if (nincl >= DECinfo%ccresp%LCCX_nocc) exit
         end do
 
         nincl = 0
@@ -4337,7 +4337,7 @@ end subroutine AddF12CcouplingCorrection
            k=track_vir_nto(j)
            vir_list(k) = .true.
            nincl = nincl + 1
-           if (nincl >= DECinfo%LCCX_nvir) exit
+           if (nincl >= DECinfo%ccresp%LCCX_nvir) exit
         end do
      end do
 

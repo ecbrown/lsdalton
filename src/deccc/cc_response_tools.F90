@@ -1662,7 +1662,7 @@ contains
            & nocc,nvirt,nbasis,MyLsItem,JacobianLT=.true.)
 
       ! Add contribution to get LW1 model
-      if(DECinfo%ccModel==MODEL_MP2 .and. DECinfo%LW1) then
+      if(DECinfo%ccModel==MODEL_MP2 .and. DECinfo%ccresp%LW1) then
          call add_lw1_contribution(nbasis,mylsitem,xo,&
               & yv,t2,L1,L2,rho1,rho2,.false.)
       end if
@@ -1909,7 +1909,7 @@ contains
 
       ! For whattodo=1 combined with second-order singles approximation,
       ! the remaining terms are skipped
-      CalculateTerms: if( whattodo/=1 .or. (.not. DECinfo%SinglesEW1) ) then
+      CalculateTerms: if( whattodo/=1 .or. (.not. DECinfo%ccresp%SinglesEW1) ) then
 
          ! For P_EOM_MBPT2 and doubles-doubles block (whattodo=2),
          ! only include orbital energy contribution
@@ -1918,8 +1918,8 @@ contains
          ! and only include bare two-electron integral for singles-doubles block (whattodo=1).
          ! This is controlled by includeterm keyword.
          includeterm=.true.
-         if(DECinfo%P_EOM_MBPT2 .and. whattodo==2) includeterm=.false.
-         if(DECinfo%SinglesEw1) includeterm=.false.
+         if(DECinfo%ccresp%P_EOM_MBPT2 .and. whattodo==2) includeterm=.false.
+         if(DECinfo%ccresp%SinglesEw1) includeterm=.false.
 
          ! Only orbital energy contribution for doubles-doubles block of Jacobian
          ! is included for P_EOM_MBPT2 model and for second-order singles approx.
@@ -2280,7 +2280,7 @@ contains
 
 
       ! Add contribution to get LW1 model
-      if(DECinfo%ccModel==MODEL_MP2 .and. whattodo==1 .and. DECinfo%LW1) then
+      if(DECinfo%ccModel==MODEL_MP2 .and. whattodo==1 .and. DECinfo%ccresp%LW1) then
          call add_lw1_contribution(nbasis,mylsitem,xo,&
               & yv,t2,R1,R2,rho1,rho2,.true.)
       end if
@@ -2647,7 +2647,7 @@ contains
       real(realk), intent(inout) :: final_eival(nexc)
 
       real(realk), pointer :: eival(:)
-      real(realk) :: freqold, freqnew,dif, thres
+      real(realk) :: freqold, freqnew,dif
       integer :: i, iexc, macroiter
       logical :: converged
 
@@ -2660,7 +2660,6 @@ contains
          eival(i) = 0.0E0_realk
       end do
       converged = .false.
-      thres = 1.0E-4_realk
 
 
       ! Print header
@@ -2668,7 +2667,7 @@ contains
       write(DECinfo%output,'(//,x,a)') '----------------------------'
       write(DECinfo%output,'(x,a)')   '  Coupled-cluster Jacobian  '
       write(DECinfo%output,'(x,a)')   '----------------------------'
-      write(DECinfo%output,'(/,x,a,e10.3)') 'Self-consistency threshold = ',thres
+      write(DECinfo%output,'(/,x,a,e10.3)') 'Self-consistency threshold = ',DECinfo%ccresp%macroThr
       write(DECinfo%output,'(x,a,f11.8)')   'Trial frequency (a.u.)     = ',eival(1)
       write(DECinfo%output,'(/,x,a)') '### Starting Davidson Macro-iterations'
       write(DECinfo%output,'(x,a)')   '### ----------------------------------'
@@ -2689,7 +2688,7 @@ contains
 
          ! Macroiteration loops until self-consistency
          ! -------------------------------------------
-         do macroiter=1,DECinfo%maxiter
+         do macroiter=1,DECinfo%ccresp%macro_maxit
 
             freqold = eival(iexc)
 
@@ -2702,7 +2701,7 @@ contains
             ! check convergence
             ! -----------------
             dif = abs(freqold-eival(iexc))
-            if (dif < thres) then
+            if (dif < DECinfo%ccresp%macrothr) then
                converged = .true.
                write(DECinfo%output,'(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)') &
                   & '###',iexc,macroiter,dif,eival(iexc)
@@ -2784,7 +2783,7 @@ contains
       mem = 0
 
       ! Sanity check
-      if(DECinfo%SinglesEW1 .and. DECinfo%JacobianLhtr) then
+      if(DECinfo%ccresp%SinglesEW1 .and. DECinfo%ccresp%Lhtr) then
          call lsquit('Second-order singles approximation not implemented for &
               & Jacobian left-hand transformation!',-1)
       end if
@@ -2810,7 +2809,7 @@ contains
       use_singles = DECinfo%use_singles
 
       ! Size of zero-order orthonormal subspace M (M must be equal to or larger than k)
-      M = DECinfo%JacobianInitialSubspace
+      M = DECinfo%ccresp%InitialSubspace
       if(M==0) then
          ! M was not set by input, set it equal to the number of requested excitation energies
          M=k
@@ -2928,11 +2927,11 @@ contains
 
       ! Get start vectors and associated eigenvalues
       ! --------------------------------------------
-      call mem_alloc(b1,DECinfo%JacobianMaxSubspace)
-      call mem_alloc(Ab1,DECinfo%JacobianMaxSubspace)
+      call mem_alloc(b1,DECinfo%ccresp%MaxSubspace)
+      call mem_alloc(Ab1,DECinfo%ccresp%MaxSubspace)
       if (use_doubles) then
-         call mem_alloc(b2,DECinfo%JacobianMaxSubspace)
-         call mem_alloc(Ab2,DECinfo%JacobianMaxSubspace)
+         call mem_alloc(b2,DECinfo%ccresp%MaxSubspace)
+         call mem_alloc(Ab2,DECinfo%ccresp%MaxSubspace)
       end if
       do i=1,M
          call tensor_minit(b1(i),[nv,no],2)
@@ -2948,11 +2947,11 @@ contains
 
 
       if (use_doubles) then
-         mem = mem + DECinfo%JacobianMaxSubspace*(2*V*O + 2*V*V*O*O) + M
+         mem = mem + DECinfo%ccresp%MaxSubspace*(2*V*O + 2*V*V*O*O) + M
          call ccsd_eigenvalue_solver_startguess(nb,mylsitem,xo,xv,yo,yv,M,no,nv,eocc,evir, &
             & b1(1:M),b2(1:M),lambdaREAL,singleex,use_doubles)
       else
-         mem = mem + DECinfo%JacobianMaxSubspace*2*V*O + M
+         mem = mem + DECinfo%ccresp%MaxSubspace*2*V*O + M
          singleex = .true.
          call eigenvalue_startguess_singles(nb,mylsitem,M,no,nv,eocc,evir,b1(1:M),lambdaREAL)
       end if
@@ -2971,7 +2970,7 @@ contains
       ! Form Jacobian right-hand transformations A b on initial M trial vectors b
       ! -------------------------------------------------------------------------
       do i=1,M
-         if(DECinfo%JacobianLhtr) then
+         if(DECinfo%ccresp%Lhtr) then
             select case (ccmodel)
             case (MODEL_CCSD)
                call cc_jacobian_lhtr(mylsitem,Co,Cv,xo,xv,yo,yv,t1fock,&
@@ -3005,8 +3004,8 @@ contains
       !       and it is allocated such that there is room for more elements.
       !       Ar below will contain the same elements but with the current dimensions.
 
-      call mem_alloc(Arbig,DECinfo%JacobianMaxSubspace,DECinfo%JacobianMaxSubspace)
-      mem = mem + DECinfo%JacobianMaxSubspace*DECinfo%JacobianMaxSubspace
+      call mem_alloc(Arbig,DECinfo%ccresp%MaxSubspace,DECinfo%ccresp%MaxSubspace)
+      mem = mem + DECinfo%ccresp%MaxSubspace*DECinfo%ccresp%MaxSubspace
       Arbig=0.0_realk
       do j=1,M
          do i=1,M
@@ -3014,7 +3013,7 @@ contains
             ! The reduced matrix is the dotproduct <b(i),Ab(j)>,
             ! and it therefore becomes a sum of dot products of the singles
             ! and doubles components
-            if(DECinfo%JacobianLhtr) then
+            if(DECinfo%ccresp%Lhtr) then
                ! For left-hand transformation, Ab is really b^T A where
                ! b^T is a row vector and A is a matrix. We therefore effectively
                ! get entry (j,i) of the reduced Jacobian when we calculate b(i) "dot" Ab(j) which is
@@ -3070,7 +3069,7 @@ contains
       end if
 
 
-      SolverLoop: do iter=1,DECinfo%JacobianMaxIter
+      SolverLoop: do iter=1,DECinfo%ccresp%MaxIter
 
          ! Copy elements of reduced Jacobian into array having the proper dimensions
          ! -------------------------------------------------------------------------
@@ -3113,7 +3112,7 @@ contains
          call mem_alloc(alpha,M,M)
          do j=1,M
             do i=1,M
-               if(DECinfo%JacobianLhtr) then
+               if(DECinfo%ccresp%Lhtr) then
                   alpha(i,j) = alphaL(i,j)
                else
                   alpha(i,j) = alphaR(i,j)
@@ -3190,7 +3189,7 @@ contains
             end if
 
             ! Check for convergence
-            conv(p) = (res(p)<DECinfo%JacobianThr) 
+            conv(p) = (res(p)<DECinfo%ccresp%Thres) 
             if (pl>0) then
                write(DECinfo%output,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
                   & 'JAC',p,M,lambdaREAL(p),res(p),conv(p)
@@ -3205,12 +3204,12 @@ contains
             end if
 
             ! Sanity check for dimensions
-            if(M > DECinfo%JacobianMaxSubspace) then
+            if(M > DECinfo%ccresp%MaxSubspace) then
                call lsquit('ccsd_eigenvalue_solver: M is too large! Not possible to extend subspace!',-1)
             end if
 
             ! Preconditioning
-            if(DECinfo%JacobianPrecond) then
+            if(DECinfo%ccresp%Precond) then
                call precondition_jacobian_residual(no,nv,eocc,evir,lambdaREAL(p), &
                   & q1,q2,zeta1,zeta2,use_doubles)
             else
@@ -3250,7 +3249,7 @@ contains
             else
                call print_norm(b1(M),nrm=bnorm,returnsquared=.false.)
             end if
-            if(bnorm < 0.1_realk*DECinfo%JacobianThr) then
+            if(bnorm < 0.1_realk*DECinfo%ccresp%Thres) then
                ! Retreat! The norm of the new b vector is an order of magnitude smaller
                ! than the desired convergence threshold, and we choose not to include the new b vector.
                ! The components spanned by the new b vector were 
@@ -3279,7 +3278,7 @@ contains
             call tensor_minit(Ab1(M),[nv,no],2)
             if (use_doubles) call tensor_minit(Ab2(M),[nv,no,nv,no],4)
 
-            if(DECinfo%JacobianLhtr) then
+            if(DECinfo%ccresp%Lhtr) then
                select case (ccmodel)
                case (MODEL_CCSD)
                   call cc_jacobian_lhtr(mylsitem,Co,Cv,xo,xv,yo,yv,t1fock,&
@@ -3330,7 +3329,7 @@ contains
          ! Difference between right- and left transformations, see comment (***) above!
          do i=1,M
             do j=Mold+1,M
-               if(DECinfo%JacobianLhtr) then
+               if(DECinfo%ccresp%Lhtr) then
                   Arbig(j,i) = tensor_ddot(b1(i),Ab1(j))
                   if (use_doubles) Arbig(j,i) = Arbig(j,i) + tensor_ddot(b2(i),Ab2(j))
                   if(i/=j) then
@@ -3935,7 +3934,7 @@ contains
       type(array2) :: Co,Cv
 
       ! Never do this for second-order singles approximation
-      if(DECinfo%SinglesEW1) return
+      if(DECinfo%ccresp%SinglesEW1) return
 
       ! Sanity check - LW1 only meaningful for MP2 model
       if(DECinfo%ccModel/=MODEL_MP2) then

@@ -91,6 +91,55 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_RICCSDF12 = 28 ! RI-CCSD(2)F12 energy correction
   integer,parameter :: FRAGMODEL_OCCRICC2  = 29 ! RI-CC2 occupied partitioning scheme
 
+  type ccresponse
+
+     !> Number of Jacobian eigenvalues to determine
+     integer :: nexcit
+     !> Use Jacobian left-transformations when determining CC eigenvalues 
+     !> (false by default such that we use right-transformations)
+     logical :: LHTR
+     !> Convergence threshold when solving CC eigenvalue equation
+     real(realk) :: thres
+     !> Maximum dimension of subspace when solving Jacobian eigenvalue equation
+     integer :: MaxSubspace
+     !> Size of initial subspace when solving Jacobian eigenvalue equation
+     integer :: InitialSubspace
+     !> Maximum number of iterations when solving Jacobian eigenvalue equation
+     integer :: MaxIter
+     !> Frequency threshold in self-consistent Macro-iterations (e.g. in RI-CC2)
+     real(realk) :: MacroThr
+     !> Maximum number of iteration in self-consistent Macro-iterations
+     integer :: macro_maxit
+     !> Use preconditioning for Jacobian eigenvalue problem
+     logical :: Precond
+     !> For MP2 model (or, more correctly EW1 model), invoke approximation
+     !> where we only keep enough terms to ensure that singles dominated 
+     !> excitations are correct to second order.
+     !> (See JCP 115, 671 (2001))
+     logical :: SinglesEW1
+     !> Apply first-order linear wave function approximation (not size-extensive)
+     !> when calculation Jacobian eigenvalues. (Only meaningful in
+     !> combination with MP2 wave function model).
+     logical :: LW1
+     !> Use P-EOM-MBPT2 model for excitation energies (Chem Phys Lett 248, 189 (1996))
+     logical :: P_EOM_MBPT2
+     !> Main excitation energy
+     real(realk) :: LCCX_exci
+     !> self-consistent frequency threshold in LCCX
+     real(realk) :: LCCX_thr
+     !> Maximum number of iteration in fragment optimization in LCCX
+     integer :: LCCX_maxit
+     !> Number of natural transition orbitals (Only used with LCCX)
+     integer :: nNTO_pairs
+     !> only for developpers, The number of orbitals added in each step
+     ! of the fragment optimization in LCCX correpond to the number of 
+     ! orbital in LCCX_navat average atoms
+     integer :: LCCX_navat
+     !> Number of orbital to add in fragment for LCCX
+     integer :: LCCX_nocc
+     integer :: LCCX_nvir
+  end type ccresponse
+
   !> \author Kasper Kristensen
   !> \date June 2010
   !> \brief Contains settings for DEC calculation, see default settings in dec_set_default_config.
@@ -135,45 +184,12 @@ module dec_typedef_module
      logical :: SNOOPdecfrag
 
 
-     ! CC response (no DEC so far)
-     ! ===========================
+     !> CC response (no DEC so far)
+     type(ccresponse) :: ccresp
      !> Calculate CC Jacobian eigenvalues
      logical :: CCexci
-     !> Number of Jacobian eigenvalues to determine
-     integer :: JacobianNumEival
-     !> Use Jacobian left-transformations when determining CC eigenvalues 
-     !> (false by default such that we use right-transformations)
-     logical :: JacobianLHTR
-     !> Convergence threshold when solving CC eigenvalue equation
-     real(realk) :: JacobianThr
-     !> Maximum dimension of subspace when solving Jacobian eigenvalue equation
-     integer :: JacobianMaxSubspace
-     !> Size of initial subspace when solving Jacobian eigenvalue equation
-     integer :: JacobianInitialSubspace
-     !> Maximum number of iterations when solving Jacobian eigenvalue equation
-     integer :: JacobianMaxIter
-     !> Use preconditioning for Jacobian eigenvalue problem
-     logical :: JacobianPrecond
-     !> For MP2 model (or, more correctly EW1 model), invoke approximation
-     !> where we only keep enough terms to ensure that singles dominated 
-     !> excitations are correct to second order.
-     !> (See JCP 115, 671 (2001))
-     logical :: SinglesEW1
-     !> Apply first-order linear wave function approximation (not size-extensive)
-     !> when calculation Jacobian eigenvalues. (Only meaningful in
-     !> combination with MP2 wave function model).
-     logical :: LW1
-     !> Use P-EOM-MBPT2 model for excitation energies (Chem Phys Lett 248, 189 (1996))
-     logical :: P_EOM_MBPT2
      !> Do local coupled cluster excitation energy calculation
      logical :: LCCX
-     !> Number of natural transition orbitals (Only used with LCCX)
-     integer :: nNTO_pairs
-     !> Number of orbital to add in fragment for LCCX
-     integer :: LCCX_nocc
-     integer :: LCCX_nvir
-     !> Main excitation energy
-     real(realk) :: LCCX_exci
 
 
      !> MAIN SETTINGS DEFINING DEC CALCULATION
@@ -1556,6 +1572,7 @@ module dec_typedef_module
 !     integer,pointer :: CabsbasisList(:)
   end type AOspeclistItem
 
+
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&
      & MODEL_SOSEX,MODEL_LSTHCRIMP2,MODEL_MP3,MODEL_LAOMP2,&
@@ -1618,23 +1635,28 @@ CONTAINS
 
     ! CC response
     DECinfo%CCexci = .false.
-    DECinfo%JacobianNumEival = 1
-    DECinfo%JacobianLHTR = .false.
-    DECinfo%JacobianThr = 1.0e-5
-    DECinfo%JacobianMaxSubspace = 10000
-    DECinfo%JacobianMaxIter = 200
-    DECinfo%JacobianInitialSubspace = 0
-    DECinfo%JacobianPrecond = .true.
-    DECinfo%SinglesEW1 = .false.
-    DECinfo%LW1 = .false.
-    DECinfo%P_EOM_MBPT2 = .false.
+    DECinfo%ccresp%nexcit = 1
+    DECinfo%ccresp%LHTR = .false.
+    DECinfo%ccresp%Thres = 1.0e-5
+    DECinfo%ccresp%MaxSubspace = 10000
+    DECinfo%ccresp%MaxIter = 200
+    DECinfo%ccresp%macroThr = 1.0e-4
+    DECinfo%ccresp%macro_maxit = 15
+    DECinfo%ccresp%InitialSubspace = 0
+    DECinfo%ccresp%Precond = .true.
+    DECinfo%ccresp%SinglesEW1 = .false.
+    DECinfo%ccresp%LW1 = .false.
+    DECinfo%ccresp%P_EOM_MBPT2 = .false.
 
     ! local CC response
     DECinfo%LCCX = .false.
-    DECinfo%nNTO_pairs = 0
-    DECinfo%LCCX_nocc = 0
-    DECinfo%LCCX_nvir = 0
-    DECinfo%LCCX_exci = 0.0E0_realk
+    DECinfo%ccresp%nNTO_pairs = 0
+    DECinfo%ccresp%LCCX_nocc = 0
+    DECinfo%ccresp%LCCX_nvir = 0
+    DECinfo%ccresp%LCCX_exci = 0.0E0_realk
+    DECinfo%ccresp%LCCX_thr = 1.0E-4_realk
+    DECinfo%ccresp%LCCX_maxit = 15
+    DECinfo%ccresp%LCCX_navat = 4
 
 
     DECinfo%doDEC                  = .false.

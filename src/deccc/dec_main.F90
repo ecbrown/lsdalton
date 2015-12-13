@@ -529,7 +529,7 @@ contains
      nfco = 0
      if (DECinfo%frozencore) nfco = ncor
      nsv = min(nval,nvir)
-     nexci = config%decomp%cfg_rsp_nexcit
+     nexci = DECinfo%ccresp%nexcit
 
      call mem_alloc(sv,nsv)
      call mat_init(NTO,ndim,ndim)
@@ -593,37 +593,35 @@ contains
 
         ! Get excitation energy:
         ! **********************
-        DECinfo%JacobianNumEival = n
-        DECinfo%nNTO_pairs=i
+        DECinfo%ccresp%nexcit = n
+        DECinfo%ccresp%nNTO_pairs=i
         iter=1
-        DECinfo%LCCX_nocc=iter*ceiling((nocc-nfco)*4.0E0_realk/nato)
-        DECinfo%LCCX_nvir=iter*ceiling(nvir*4.0E0_realk/nato)
+        call setup_lccx(nocc-nfco,nvir,nato,iter)
         call dec_main_prog_input(ls,config,F,D,NTO,ener)
-        oldx = DECinfo%LCCX_exci
+        oldx = DECinfo%ccresp%LCCX_exci
 
         ! Loop until convergence:
         ! ***********************
         ! FIXME: Introduce proper maxiter and threshold
-        do iter=2,DECinfo%ccmaxiter
-           DECinfo%LCCX_nocc=iter*ceiling((nocc-nfco)*4.0E0_realk/nato)
-           DECinfo%LCCX_nvir=iter*ceiling(nvir*4.0E0_realk/nato)
+        do iter=2,DECinfo%ccresp%lccx_maxit
+           call setup_lccx(nocc-nfco,nvir,nato,iter)
            call dec_main_prog_input(ls,config,F,D,NTO,ener)
 
            ! check convergence
            ! -----------------
-           if (abs(oldx-DECinfo%LCCX_exci)< DECinfo%FOT) then
+           if (abs(oldx-DECinfo%ccresp%LCCX_exci)< DECinfo%ccresp%lccx_thr) then
               write(DECinfo%output,'(x,a,i4)') "LCCX: excitation energy converged in iter:",iter
-              write(DECinfo%output,'(x,a,F10.5)') "LCCX: excitation energy =",DECinfo%LCCX_exci
+              write(DECinfo%output,'(x,a,F10.5)') "LCCX: excitation energy =",DECinfo%ccresp%LCCX_exci
               exit
            else
               write(DECinfo%output,'(x,a,i4)') "LCCX: excitation energy NOT converged yet:",iter
-              write(DECinfo%output,'(x,a,F10.5)') "LCCX: excitation energy =",DECinfo%LCCX_exci
-              oldx = DECinfo%LCCX_exci
+              write(DECinfo%output,'(x,a,F10.5)') "LCCX: excitation energy =",DECinfo%ccresp%LCCX_exci
+              oldx = DECinfo%ccresp%LCCX_exci
            end if
 
            ! quick if the full molecule is included
            ! --------------------------------------
-           if ((DECinfo%LCCX_nocc + DECinfo%LCCX_nvir) >= ndim) then
+           if ((DECinfo%ccresp%LCCX_nocc + DECinfo%ccresp%LCCX_nvir) >= ndim) then
               write(DECinfo%output,'(x,a,i4)') "LCCX: full orbital space has been included (quiting)"
               exit
            end if
@@ -636,5 +634,15 @@ contains
 
   end subroutine local_cc_excitation_energy_driver
 
+  ! setup number of occupied and virtual orbitals to be included in 
+  ! orbital space based on iteration idex and number of average atoms
+  subroutine setup_lccx(no,nv,na,it)
+     implicit none
+     integer, intent(in) :: no,nv,na,it
+
+     DECinfo%ccresp%LCCX_nocc = it*ceiling(real(no*DECinfo%ccresp%lccx_navat)/na)
+     DECinfo%ccresp%LCCX_nvir = it*ceiling(real(nv*DECinfo%ccresp%lccx_navat)/na)
+
+  end subroutine setup_lccx
 
 end module dec_main_mod
