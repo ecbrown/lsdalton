@@ -168,6 +168,7 @@ contains
           ! ===========
        case('.LCCX')
           DECinfo%lccx = .true.
+          DECinfo%use_abs_overlap = .true.
 
        case('.EXCITATIONENERGIES')
           DECinfo%CCexci = .true.

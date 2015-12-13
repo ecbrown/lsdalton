@@ -508,7 +508,7 @@ contains
      real(realk) :: norm, xvec, yvec, ener, oldx
      real(realk), pointer :: optwrk(:), sv(:)
 
-     integer :: p,q,a,i,n,nsv,ncor,nval,iter
+     integer :: p,q,a,i,n,nsv,ncor,nval,iter,nfco
      integer :: nexci,nocc,nvir,ndim,nolmo, nvlmo, nato
      integer :: lupri,luerr,lun
      integer :: INFO, lwork
@@ -526,6 +526,8 @@ contains
      nocc = config%decomp%nocc
      nval = nocc - ncor
      nvir = ndim - nocc
+     nfco = 0
+     if (DECinfo%frozencore) nfco = ncor
      nsv = min(nval,nvir)
      nexci = config%decomp%cfg_rsp_nexcit
 
@@ -594,9 +596,8 @@ contains
         DECinfo%JacobianNumEival = n
         DECinfo%nNTO_pairs=i
         iter=1
-        DECinfo%LCCX_norb=iter*ceiling(ndim*3.0E0_realk/nato)
-        write(DECinfo%output,'(x,a,i4,a,i4)') "LCCX: ite",iter, &
-           & " # orbs around each NTO",DECinfo%LCCX_norb
+        DECinfo%LCCX_nocc=iter*ceiling((nocc-nfco)*4.0E0_realk/nato)
+        DECinfo%LCCX_nvir=iter*ceiling(nvir*4.0E0_realk/nato)
         call dec_main_prog_input(ls,config,F,D,NTO,ener)
         oldx = DECinfo%LCCX_exci
 
@@ -604,9 +605,8 @@ contains
         ! ***********************
         ! FIXME: Introduce proper maxiter and threshold
         do iter=2,DECinfo%ccmaxiter
-           DECinfo%LCCX_norb=iter*ceiling(ndim*3.0E0_realk/nato)
-           write(DECinfo%output,'(x,a,i4,a,i4)') "LCCX: ite",iter, &
-              & " # orbs around each NTO",DECinfo%LCCX_norb
+           DECinfo%LCCX_nocc=iter*ceiling((nocc-nfco)*4.0E0_realk/nato)
+           DECinfo%LCCX_nvir=iter*ceiling(nvir*4.0E0_realk/nato)
            call dec_main_prog_input(ls,config,F,D,NTO,ener)
 
            ! check convergence
@@ -623,7 +623,10 @@ contains
 
            ! quick if the full molecule is included
            ! --------------------------------------
-           if (DECinfo%LCCX_norb>=ndim) exit
+           if ((DECinfo%LCCX_nocc + DECinfo%LCCX_nvir) >= ndim) then
+              write(DECinfo%output,'(x,a,i4)') "LCCX: full orbital space has been included (quiting)"
+              exit
+           end if
         end do
 
      end do exci

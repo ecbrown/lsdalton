@@ -169,8 +169,9 @@ module dec_typedef_module
      logical :: LCCX
      !> Number of natural transition orbitals (Only used with LCCX)
      integer :: nNTO_pairs
-     !> Number of orbital to include in fragment for LCCX
-     integer :: LCCX_norb
+     !> Number of orbital to add in fragment for LCCX
+     integer :: LCCX_nocc
+     integer :: LCCX_nvir
      !> Main excitation energy
      real(realk) :: LCCX_exci
 
@@ -1631,7 +1632,8 @@ CONTAINS
     ! local CC response
     DECinfo%LCCX = .false.
     DECinfo%nNTO_pairs = 0
-    DECinfo%LCCX_norb = 0
+    DECinfo%LCCX_nocc = 0
+    DECinfo%LCCX_nvir = 0
     DECinfo%LCCX_exci = 0.0E0_realk
 
 

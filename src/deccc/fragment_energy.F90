@@ -4228,11 +4228,11 @@ end subroutine AddF12CcouplingCorrection
      type(decorbital), intent(inout) :: VirOrbitals(:)
 
      !> local variables
-     integer :: ncor, nval, nocc, nvir, norb, nnto, central_atom
-     integer :: i, j, k, nincl
+     integer :: ncor, nfco, nval, nocc, nvir, norb, nnto, central_site
+     integer :: i, j, k, nincl, nto_oidx, nto_vidx
      !> Orbital lists
      real(realk), pointer :: dist_orb_nto(:,:), ntos_priority_list(:)
-     integer, pointer :: track_ntos(:)
+     integer, pointer :: track_ntos(:), track_occ_nto(:), track_vir_nto(:)
      !> Logical vectors telling which orbitals to include in the fragment
      logical, pointer :: occ_list(:), vir_list(:)
      !> CC amplitudes and integrals
@@ -4240,6 +4240,18 @@ end subroutine AddF12CcouplingCorrection
      !> Main LCCX fragment
      type(decfrag) :: fragment
 
+     !========================
+     ! ORBITAL STRUCTURE:
+     !
+     ! Local core orbitals
+     ! :
+     ! Occupied NTOs
+     ! Local valence orbitals
+     ! :
+     ! Virtual NTOs
+     ! Local virtual orbtials
+     ! :
+     !========================
 
      ! Initialization
      ! **************
@@ -4249,7 +4261,8 @@ end subroutine AddF12CcouplingCorrection
      nnto = DECinfo%nNTO_pairs
      ncor = mymolecule%ncore
      nocc = ncor + nval
-     if (DECinfo%frozencore) nocc = nval
+     nfco = 0
+     if (DECinfo%frozencore) nfco = ncor
 
      call mem_alloc(occ_list,nocc,'lccx_fragment_driver: occ_list')
      call mem_alloc(vir_list,nvir,'lccx_fragment_driver: vir_list')
@@ -4273,89 +4286,82 @@ end subroutine AddF12CcouplingCorrection
         call lsquit("ERROR(lccx_fragment_driver): wrong number of NTOs",DECinfo%output)
      end if
 
-     ! Set atomic site to be the one where the first occupied NTO is assigned.
-     central_atom = OccOrbitals(ncor+1)%centralatom
+     ! Set central site to be the one where the first occupied NTO is assigned.
+     central_site = OccOrbitals(ncor+1)%centralatom
 
-     ! By definition we include the EOS orbitals (except core)
+     ! By definition we include the EOS orbitals (except frozen core)
      ! 1) For Occupied orbitals:
      do i=1,nocc
-        if ((OccOrbitals(i)%centralatom == central_atom)) then      
+        if ((OccOrbitals(i)%centralatom == central_site) .and. &
+           & (i > nfco)) then      
            occ_list(i) = .true.
         end if
      end do
      ! 2) For Virtual orbitals:
      do i=1,nvir
-        if (VirOrbitals(i)%centralatom == central_atom) then      
+        if (VirOrbitals(i)%centralatom == central_site) then      
            vir_list(i) = .true.
         end if
      end do
 
-     ! get distance table between NTOs and all orbitals
-     call general_distance_table(nocc,nnto,MyMolecule%carmomocc, &
-        & MyMolecule%carmomocc(:,1:nnto),dist_orb_nto(1:nocc,1:nnto))
-     call general_distance_table(nvir,nnto,MyMolecule%carmomvirt, &
-        & MyMolecule%carmomocc(:,1:nnto),dist_orb_nto(1+nocc:norb,1:nnto))
-     call general_distance_table(nocc,nnto,MyMolecule%carmomocc, &
-        & MyMolecule%carmomvirt(:,1:nnto),dist_orb_nto(1:nocc,1+nnto:2*nnto))
-     call general_distance_table(nvir,nnto,MyMolecule%carmomvirt, &
-        & MyMolecule%carmomvirt(:,1:nnto),dist_orb_nto(1+nocc:norb,1+nnto:2*nnto))
+     ! All NTOs also need to be included
+     do i=1,nnto
+        occ_list(ncor+i) = .true.
+        vir_list(i) = .true.
+     end do
 
-     ! Loop over NTOs
-     do i=1,2*nnto
 
-        ! Treat occupied NTO
-        call GetSortedList(ntos_priority_list,track_ntos,dist_orb_nto,norb,2*nnto,i)
+     call mem_alloc(track_occ_nto,nocc)
+     call mem_alloc(track_vir_nto,nvir)
+     ! Loop over NTO pairs
+     do i=1,nnto
 
-        ! include closest orbitals to current NTO.
-        !nincl = 0
-        nincl = count(vir_list) + count(occ_list)
-        do j=1,norb
-           k = track_ntos(j)
-           if (k <= nocc) then
-              occ_list(k) = .true.
-              nincl = nincl + 1
-              !print *, "Occ orb ",k,"assigned to atom",OccOrbitals(k)%centralatom
-           else
-              vir_list(k-nocc) = .true.
-              nincl = nincl + 1
-              !print *, "Vir orb ",k-nocc,"assigned to atom",VirOrbitals(k-nocc)%centralatom
-           end if
-           if (DECinfo%LCCX_norb >= 0) then
-              if (nincl >= DECinfo%LCCX_norb) exit
-           else
-              if (nincl >= norb) exit
-           end if
+        ! get list of orbital ordered based on absolute overlap
+        nto_oidx = ncor + i
+        nto_vidx = nocc + i
+        call get_abs_overlap_pair_list(MyMolecule,nto_oidx,nto_vidx,&
+           &track_occ_nto,track_vir_nto)
+
+        ! include most relevant orbitals.
+        nincl = 0
+        do j=1,nocc
+           k=track_occ_nto(j)
+           if (k <= nfco) cycle
+           occ_list(k) = .true.
+           nincl = nincl + 1
+           if (nincl >= DECinfo%LCCX_nocc) exit
+        end do
+
+        nincl = 0
+        do j=1,nvir
+           k=track_vir_nto(j)
+           vir_list(k) = .true.
+           nincl = nincl + 1
+           if (nincl >= DECinfo%LCCX_nvir) exit
         end do
      end do
 
      ! Sanity check: All NTOs need to be included.
      do i=1,nnto
-        write(DECinfo%output,'(x,a,2i4)') "LCCX: occ NTO and central atom",i+ncor,OccOrbitals(ncor+i)%centralatom
-        write(DECinfo%output,'(x,a,2i4)') "LCCX: vir NTO and central atom",i+nocc,VirOrbitals(i)%centralatom
-        if (.not.(occ_list(i) .and. vir_list(i))) then
+        write(DECinfo%output,'(x,a,2i4)') "LCCX: occ NTO and central atom", &
+           & i+ncor,OccOrbitals(ncor+i)%centralatom
+        write(DECinfo%output,'(x,a,2i4)') "LCCX: vir NTO and central atom", &
+           & i+nocc,VirOrbitals(i)%centralatom
+        if (.not.(occ_list(ncor+i) .and. vir_list(i))) then
            call lsquit("ERROR(lccx_fragment_driver): one or several&
               & NTOs are not included in fragment",DECinfo%output)
         end if
      end do
 
-     if (DECinfo%LCCX_norb < 0) then
-        ! remove least important orbitals
-        do j=norb,(norb + DECinfo%LCCX_norb),-1
-           k = track_ntos(j)
-           if (k <= nocc) then
-              occ_list(k) = .false.
-           else
-              vir_list(k-nocc) = .false.
-           end if
-        end do
-     end if
 
-     write(DECinfo%output,'(/,x,a,F7.2,a)') "LCCX: fragment include ", 1.0E2_realk*count(occ_list)/nocc," % of occupied space"
-     write(DECinfo%output,'(x,a,F7.2,a,/)') "LCCX: fragment include ", 1.0E2_realk*count(vir_list)/nvir," % of virtual space"
+     write(DECinfo%output,'(/,x,a,F7.2,a)') "LCCX: fragment include ", &
+        & 1.0E2_realk*count(occ_list)/(nocc-nfco)," % of occupied space"
+     write(DECinfo%output,'(x,a,F7.2,a,/)') "LCCX: fragment include ", &
+        & 1.0E2_realk*count(vir_list)/nvir," % of virtual space"
 
      ! Build fragment
      ! **************
-     call atomic_fragment_init_orbital_specific(central_atom,nvir,nocc,vir_list, &
+     call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
         & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
 
 
@@ -4366,6 +4372,9 @@ end subroutine AddF12CcouplingCorrection
 
      ! Free stuff
      ! **********
+     call mem_dealloc(track_occ_nto)
+     call mem_dealloc(track_vir_nto)
+
      call tensor_free(t1)
      if (DECinfo%ccmodel/=MODEL_RICC2) then
         call tensor_free(t2)
