@@ -46,7 +46,6 @@ option(ENABLE_BOUNDS_CHECK   "Enable bounds check"                              
 option(ENABLE_CODE_COVERAGE  "Enable code coverage"                             OFF)
 option(ENABLE_MPI            "Enable MPI parallelization"                       OFF)
 option(ENABLE_OMP            "Enable OpenMP parallelization"                    OFF)
-option(ENABLE_RELEASE        "Test release mode which undefines MOD_UNRELEASED" OFF)
 option(ENABLE_STATIC_LINKING "Enable static libraries linking"                  OFF)
 option(ENABLE_GEN1INT        "Enable Gen1Int library"                           OFF)
 option(ENABLE_PELIB          "Enable Polarizable Embedding (PE) library"        ON)

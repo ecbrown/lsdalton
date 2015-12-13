@@ -430,7 +430,6 @@ if(ENABLE_OPENRSP)
     add_lsdalton_runtest(openrsp "linsca;openrsp")
 endif()
 
-if(DEVELOPMENT_CODE AND NOT ENABLE_RELEASE)
    add_lsdalton_test(LSint/LSDALTON_uncontAObatch            "linsca")
    add_lsdalton_runtest(geomopt/redint_numgrad               "linsca")
 
@@ -502,4 +501,3 @@ if(DEVELOPMENT_CODE AND NOT ENABLE_RELEASE)
    add_lsdalton_runtest(pbc2/pbc2_h2SCF_iter1                "linsca;pbc")
    add_lsdalton_runtest(pbc2/pbc2_h2STO6G                    "linsca;pbc")
    add_lsdalton_runtest(pbc2/pbc2_h2mol                      "linsca;pbc")
-endif(DEVELOPMENT_CODE AND NOT ENABLE_RELEASE)
