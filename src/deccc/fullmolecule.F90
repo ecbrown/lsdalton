@@ -47,7 +47,7 @@ module full_molecule
        & molecule_mo_f12,calculate_fullmolecule_memory,&
        & dec_get_density_matrix_from_file, get_num_electrons,&
        & get_num_atoms,get_num_basis_functions,&
-       & get_num_aux_basis_functions
+       & get_num_aux_basis_functions,lccx_init_molecule
 
   private 
 
@@ -1417,7 +1417,7 @@ contains
     call mem_dealloc(Dfull)
 
   end subroutine dec_get_density_matrix_from_file
-  
+
 
   ! THIS ROUTINE SHOULD BE RECONSIDERED IF WE FIND A GOOD ORBITAL INTERACTION MATRIX TO USE
   ! FOR FRAGMENT EXPANSION:   
@@ -1475,5 +1475,54 @@ contains
 !!$
 !!$  end subroutine molecule_get_interaction_matrices
 
+  subroutine lccx_init_molecule(molecule,ls,restart,D,F)
+     
+     implicit none
+     
+     type(fullmolecule) :: molecule
+     !> Integral settings
+     type(lsitem), intent(inout) :: ls
+     !> Restarting from HF and response 
+     logical, intent(in) :: restart
+     !> density and AO-fock matrices
+     type(Matrix), intent(inout) :: D, F
+
+     logical :: loc
+     integer :: tdim(2)
+
+     ! Init basic info (molecular dimensions etc.)
+     call molecule_init_basics(molecule,ls)       
+
+     if (restart) then
+        ! Get density matrix
+        call dec_get_density_matrix_from_file(Molecule%nbasis,D)
+
+        ! Get Fock matrix
+        call molecule_get_fock(molecule,ls)
+     else
+        ! Copy Fock matrix to molecule structure
+        loc = .not.molecule%mem_distributed
+        tdim = [mol_block_size,mol_block_size]
+
+        !FIXME: Avoid the mat_to_full and distribute it directly as tensor
+        call tensor_minit(molecule%fock,[F%nrow,F%ncol],2, local=loc, atype="TDPD",tdims=tdim)
+        call mat_to_full(F, 1.0_realk, molecule%fock%elm2)
+        if(.not.loc)then
+           call tensor_mv_dense2tiled(molecule%fock,.true.,dealloc_local=.true.)
+        endif
+        call mat_free(F)
+     end if
+     
+     call mem_alloc(molecule%PhantomAtom,molecule%nAtoms)
+     call getPhantomAtoms(ls,molecule%PhantomAtom,molecule%nAtoms)
+
+     ! Do not store AO Fock matrix if requested
+     if(DECinfo%noaofock) then
+        write(DECinfo%output,*) 'Warning: Not storing AO Fock matrix to minimize&
+           & memory usage - use at own risk!'
+        call tensor_free(molecule%fock)
+     end if
+
+  end subroutine lccx_init_molecule
 
 end module full_molecule
