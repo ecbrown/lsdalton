@@ -7,7 +7,8 @@
 module matrix_operations_scalapack
 
   use memory_handling,only: mem_alloc,mem_dealloc,&
-       & mem_allocated_mem_type_matrix, mem_realsize
+       & mem_allocated_mem_type_matrix, mem_realsize,&
+       & mem_deallocated_mem_type_matrix
   use matrix_module,only: matrix
   use LSmatrix_type,only: lsmatrix
   use precision
@@ -15,6 +16,10 @@ module matrix_operations_scalapack
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_type
+  use lsmpi_typeParam
+  use lsmpi_SendRecv
+  use lsmpi_Bcast
+  use lsmpi_ReductionMod
   use lsmpi_param,only: MPI_COMM_LSDALTON
   use lsmpi_module
 #endif
@@ -3286,6 +3291,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
 #ifdef VAR_MPI
    use infpar_module
    use lsmpi_type
+   use lsmpi_Bcast
    use lsmpi_param
 #endif
    IMPLICIT NONE
@@ -3355,6 +3361,10 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
 #ifdef VAR_MPI
    use infpar_module
    use lsmpi_type
+   use lsmpi_typeParam
+   use lsmpi_SendRecv
+   use lsmpi_Bcast
+   use lsmpi_ReductionMod
    use lsmpi_param
    use lsmpi_module
 #endif
@@ -3772,6 +3782,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
 #ifdef VAR_MPI
    use infpar_module
    use lsmpi_type
+   use lsmpi_Bcast
    use lsmpi_param
 #endif
    IMPLICIT NONE

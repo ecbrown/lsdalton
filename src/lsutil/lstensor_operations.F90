@@ -19,6 +19,8 @@ MODULE LSTENSOR_OPERATIONSMOD
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_type
+  use lsmpi_SendRecv
+  use lsmpi_typeParam
 #endif
   use LSTENSORmem
   INTERFACE Build_mat_from_lst
