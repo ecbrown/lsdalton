@@ -18,7 +18,9 @@ module dec_fragment_utils
   !       & stats_mem, get_avaiLable_memory
   use matrix_module!, only:matrix
   use matrix_operations
+#ifdef VAR_ENABLE_TENSORS
   use tensor_interface_module
+#endif
   use array4_simple_operations
   use IntegralInterfaceMOD!, only: ii_get_h1, ii_get_nucpot
   use BUILDAOBATCH

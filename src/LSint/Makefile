@@ -61,7 +61,7 @@ clean :
 
 
 Makefile.depend depend: $(F_OBJS:.o=.F) $(F90_OBJS:.o=.F90)
-	../tools/f90dep.pl $(CPPFLAGS) $(INCLUDES) -M../lsutil -M../xcfun_host -M../dft -M../IchorIntegrals -- $(F_OBJS:.o=.F) $(F90_OBJS:.o=.F90) > Makefile.depend
+	../../tools/f90dep.pl $(CPPFLAGS) $(INCLUDES) -M../lsutil -M../xcfun_host -M../dft -M../IchorIntegrals -- $(F_OBJS:.o=.F) $(F90_OBJS:.o=.F90) > Makefile.depend
 
 include Makefile.depend
 ######################################################################

@@ -12,12 +12,10 @@ F90_OBJS = dec_settings.o \
 	CABS.o \
 	crop_tools.o \
         array4_memory.o \
-        array3_memory.o \
 	dec_utils.o \
 	dec_tools.o \
 	ccarray2_simple.o \
 	ccarray4_simple.o \
-	ccarray3_simple.o \
 	fullmolecule.o \
 	mp2.o \
 	rimp2.o \
@@ -35,8 +33,7 @@ F90_OBJS = dec_settings.o \
 	f12_integrals.o \
 	f12_routines.o \
 	rif12_integrals.o \
-	dec_f12routines.o
-	ls_thc_rimp2.o\
+	dec_f12routines.o\
 	wangy_playground.o \
 	cc_driver.o \
 	dec_atom.o \
@@ -51,7 +48,6 @@ F90_OBJS = dec_settings.o \
 	full_rimp2.o \
 	full_rimp2f12.o \
 	full_driver_f12contractions.o\
-	full_ls_thc_rimp2.o\
 	snoop_main.o\
 	snoop_tools.o\
 	dec_main.o
@@ -68,7 +64,7 @@ clean :
 
 
 Makefile.depend depend: $(F90_OBJS:.o=.F90) $(C_OBJS:.o=.c) 
-	../tools/f90dep.pl $(CPPFLAGS) $(INCLUDES) -M../LSint -M../lsutil -M../cuda -- $(F90_OBJS:.o=.F90) > Makefile.depend
+	../../tools/f90dep.pl $(CPPFLAGS) $(INCLUDES) -M../LSint -M../lsutil -M../cuda -- $(F90_OBJS:.o=.F90) > Makefile.depend
 
 include Makefile.depend
 ######################################################################
