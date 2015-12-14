@@ -871,6 +871,18 @@ contains
 
     end if
 
+    if ((.not.DECinfo%full_molecular_cc) .and. DECinfo%ccmodel==MODEL_RIMP2) then
+       write(DECinfo%output,*) ''
+       write(DECinfo%output,*) 'WARNING: User chose RI-MP2 as the final model,'
+       write(DECinfo%output,*) '         we therefore enforce RI-MP2 to be used'
+       write(DECinfo%output,*) '         also in the Fragment optimization and'
+       write(DECinfo%output,*) '         Pair estimates calculations.'
+       write(DECinfo%output,*) ''
+       DECinfo%PairEstimateModel = MODEL_RIMP2
+       DECinfo%fragopt_exp_model = MODEL_RIMP2
+       DECinfo%fragopt_red_model = MODEL_RIMP2
+    end if
+
     ! Repeat atomic fragment calcs after fragment optimization if:
     ! ------------------------------------------------------------
     ! - First order properties are requested
@@ -891,6 +903,15 @@ contains
        DECinfo%RepeatAF=.false.
     end if
 
+    IF(DECinfo%fragopt_exp_model.EQ.DECinfo%ccmodel)THEN       
+       IF(.NOT.DECinfo%RepeatAF)THEN
+          DECinfo%AFOC = .TRUE.
+       endif
+       IF(DECinfo%AFOC)THEN
+          write(DECinfo%output,*) &
+               & 'We activate the Atomic Fragment Optimization Correction (AFOC)'
+       ENDIF
+    ENDIF
     
     ! Local masters print less information if we use more than 100 nodes
     if( nodtot > 100 .and. DECinfo%PL<=1)then
@@ -1244,19 +1265,6 @@ contains
        end select
     end if
 
-    if ((.not.DECinfo%full_molecular_cc) .and. DECinfo%ccmodel==MODEL_RIMP2) then
-       write(DECinfo%output,*) ''
-       write(DECinfo%output,*) 'WARNING: User chose RI-MP2 as the final model,'
-       write(DECinfo%output,*) '         we therefore enforce RI-MP2 to be used'
-       write(DECinfo%output,*) '         also in the Fragment optimization and'
-       write(DECinfo%output,*) '         Pair estimates calculations.'
-       write(DECinfo%output,*) ''
-       DECinfo%PairEstimateModel = MODEL_RIMP2
-       DECinfo%fragopt_exp_model = MODEL_RIMP2
-       DECinfo%fragopt_red_model = MODEL_RIMP2
-    end if
-
-    
     ! MP3 testing
     if(DECinfo%ccmodel==MODEL_MP3) then
        if(.not.DECinfo%full_molecular_cc) then

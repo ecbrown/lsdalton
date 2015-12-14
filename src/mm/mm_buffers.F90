@@ -366,6 +366,15 @@ MODULE mm_T_buffers
    USE mm_stats_mod
    use mm_mem
    use mm_memory_manager_mod
+
+   USE mm_T_contractors,  ONLY: mm_lock_T_con
+   USE mm_tree_T_buffer_mod,  ONLY: mm_tree_T_buffer_init,      &
+        mm_tree_T_buffer_add, mm_tree_T_buffer_finish
+   USE mm_multi_T_buffer, ONLY: mm_init_multi_T_buffer,     &
+        mm_multi_T_buffer_add, mm_free_multi_T_buffer
+   USE mm_scale_T_buffer, ONLY: mm_init_scale_T_buffer,     &
+        mm_scale_T_buffer_add, mm_free_scale_T_buffer
+   
    IMPLICIT NONE
    PRIVATE
    ! public procedures
@@ -397,14 +406,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE mm_open_T_buffer(scheme,phase) 
-
-      USE mm_T_contractors,  ONLY: mm_lock_T_con
-      USE mm_tree_T_buffer_mod,  ONLY: mm_tree_T_buffer_init,      &
-                                   mm_tree_T_buffer_add
-      USE mm_multi_T_buffer, ONLY: mm_init_multi_T_buffer,     &
-                                   mm_multi_T_buffer_add
-      USE mm_scale_T_buffer, ONLY: mm_init_scale_T_buffer,     &
-                                   mm_scale_T_buffer_add
 
       IMPLICIT NONE
       TYPE(scheme_paras), INTENT(IN) :: scheme
@@ -455,11 +456,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE mm_close_T_buffer(scheme,phase) 
-
-      USE mm_T_contractors,  ONLY: mm_lock_T_con
-      USE mm_tree_T_buffer_mod,  ONLY: mm_tree_T_buffer_finish
-      USE mm_multi_T_buffer, ONLY: mm_free_multi_T_buffer
-      USE mm_scale_T_buffer, ONLY: mm_free_scale_T_buffer
 
       IMPLICIT NONE
       TYPE(scheme_paras), INTENT(IN) :: scheme

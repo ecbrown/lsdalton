@@ -41,6 +41,8 @@ module dec_driver_module
   use decmpi_module
   use infpar_module
   use dec_driver_slave_module
+  use lsmpi_Bcast
+  use lsmpi_SendRecv
   use lsmpi_module
   use lsmpi_param
   use lsmpi_type
@@ -203,7 +205,7 @@ contains
     !> Note: If AFset=true then atomic fragment energies will always be calculated here!
     logical,intent(in) :: AFset
     integer :: i,j,k,dims(2),nbasis,counter
-    real(realk) :: Esos,Eerrs
+    real(realk) :: Esos,Eerrs,E_AFOC
     !real(realk) :: energies(ndecenergies)
     real(realk),pointer :: energies(:)!(ndecenergies)
     logical :: dens_save ! Internal control of MP2 density keyword
@@ -366,6 +368,16 @@ contains
           end if
        end do
     end if IsAfSet
+
+    !Atomic Fragment Optimization Correction (AFOC) 
+    IF(DECinfo%AFOC)THEN
+       E_AFOC = 0.0E0_realk
+       do i=1,nfrags
+          if( dofrag(i) ) then
+             E_AFOC = E_AFOC + AtomicFragments(i)%E_AFOC
+          endif
+       end do
+    ENDIF
 
     ! Now all atomic fragment energies have been calculated and the
     ! fragment information has been stored in AtomicFragments.
@@ -618,10 +630,10 @@ contains
 
     ! Print short summary
     call print_total_energy_summary(EHF,Edft,Ecorr,MyMolecule%EF12singles,&
-         & dE_est1,dE_est2,dE_est3,Eskip_est)
+         & dE_est1,dE_est2,dE_est3,Eskip_est,E_AFOC)
     if(DECinfo%ccmodel==MODEL_RPA)then
        call print_total_energy_summary(EHF,Edft,Esos,MyMolecule%EF12singles,&
-            &  Eerrs,dE_est2,dE_est3,Eskip_est,doSOS=.true.)
+            &  Eerrs,dE_est2,dE_est3,Eskip_est,E_AFOC,doSOS=.true.)
     endif
     call LSTIMER('DEC FINAL',tcpu,twall,DECinfo%output,ForcePrintTime)
 

@@ -7,7 +7,7 @@ module f12ri_util_module
   use dec_typedef_module
 #ifdef VAR_MPI
   use infpar_module
-  use lsmpi_type,only: ls_mpibcast
+  use lsmpi_bcast,only: ls_mpibcast
 #endif
   !  use lstiming
 

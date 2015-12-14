@@ -16,6 +16,7 @@ use precision
 use matrix_module
 use matrix_operations
 use matrix_operations_aux
+use rspPrecond
 
 !> \brief Contains stuff concerning HOMO-LUMO gap and Hessian eigenvalues
 !> \author S. Host
@@ -288,7 +289,6 @@ contains
 !> ====================================================================================
 !>
    subroutine DD_homolumo_and_heseigen(DD,decomp,debug,do_rsp_iniguess,howmany,rsp_iniguess,fifoqueue)
-   use rspPrecond
    implicit none
           !> Contains settings for HOMO-LUMO gap and Hessian eigenvalues
           type(DDitem),intent(inout)  :: DD

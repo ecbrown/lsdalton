@@ -29,6 +29,11 @@ module ccintegrals
   use daltoninfo
 #ifdef VAR_MPI
   use lsmpi_param
+  use lsmpi_OneSided
+  use lsmpi_typeParam
+  use lsmpi_buffer
+  use lsmpi_Bcast
+  use lsmpi_reductionMod
   use lsmpi_type
   use lsmpi_module
   use infpar_module
@@ -2178,7 +2183,7 @@ contains
           call tensor_acc_tile(pack_gmo,tile,w1(1:ncopy),ncopy)
 #endif
           call time_start_phase(PHASE_WORK)
-       else if (nnod>1.and.pack_gmo%itype==TT_TILED_REPL) then
+       else if (nnod>1.and.pack_gmo%is_TiledReplicated()) then
           call daxpy(ncopy,1.0E0_realk,w1,1,pack_gmo%ti(tile)%t(:),1)
        else
           call daxpy(ncopy,1.0E0_realk,w1,1,pack_gmo%elm2(:,tile),1)
@@ -2203,13 +2208,13 @@ contains
 
        ncopy = (ntot*(ntot-1)/2 + ntot)*dimP*dimQ
        ! accumulate tile
-       if (nnod>1.and.pack_gmo%itype==TT_TILED_DIST) then
+       if (nnod>1.and.pack_gmo%is_TiledDistributed()) then
           call time_start_phase(PHASE_COMM)
 #ifdef VAR_MPI
           call tensor_acc_tile(pack_gmo,tile,w1(1:ncopy),ncopy)
 #endif
           call time_start_phase(PHASE_WORK)
-       else if (nnod>1.and.pack_gmo%itype==TT_TILED_REPL) then
+       else if (nnod>1.and.pack_gmo%is_TiledReplicated()) then
           call daxpy(ncopy,1.0E0_realk,w1,1,pack_gmo%ti(tile)%t(:),1)
        else
           call daxpy(ncopy,1.0E0_realk,w1,1,pack_gmo%elm2(:,tile),1)
@@ -2257,13 +2262,13 @@ contains
        ! get batch from pdm:
        ncopy = ntot*(ntot+1)*dimP*(dimP+1)/4
 
-       if (nnod>1.and.pack_gmo%itype==TT_TILED_DIST) then
+       if (nnod>1.and.pack_gmo%is_TiledDistributed()) then
           call time_start_phase(PHASE_COMM)
 #ifdef VAR_MPI
           call tensor_get_tile(pack_gmo,int(tile,kind=4),tmp,ncopy)
 #endif
           call time_start_phase(PHASE_WORK)
-       else if (nnod>1.and.pack_gmo%itype==TT_TILED_REPL) then
+       else if (nnod>1.and.pack_gmo%is_TiledReplicated()) then
           call dcopy(ncopy,pack_gmo%ti(tile)%t,1,tmp,1)
        else
           call dcopy(ncopy,pack_gmo%elm2(1,tile),1,tmp,1)
@@ -2297,13 +2302,13 @@ contains
        ! get batch from pdm:
        ncopy = dimP*dimQ*ntot*(ntot+1)/2
 
-       if (nnod>1.and.pack_gmo%itype==TT_TILED_DIST) then
+       if (nnod>1.and.pack_gmo%is_TiledDistributed()) then
           call time_start_phase(PHASE_COMM)
 #ifdef VAR_MPI
           call tensor_get_tile(pack_gmo,int(tile,kind=4),tmp,ncopy)
 #endif
           call time_start_phase(PHASE_WORK)
-       else if (nnod>1.and.pack_gmo%itype==TT_TILED_REPL) then
+       else if (nnod>1.and.pack_gmo%is_TiledReplicated()) then
           call dcopy(ncopy,pack_gmo%ti(tile)%t,1,tmp,1)
        else
           call dcopy(ncopy,pack_gmo%elm2(1,tile),1,tmp,1)

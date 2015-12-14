@@ -6,6 +6,7 @@ subroutine dec_lsmpi_slave(comm)
    use infpar_module
    use lsparameters
    use lsmpi_param
+   use lsmpi_Bcast
    use lsmpi_type
    use integralinterfaceMod!, only: II_screeninit, &
    !           & II_bcast_screen, II_screenfree

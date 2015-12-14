@@ -244,7 +244,6 @@ END SUBROUTINE Sph_to_Cart_matrix
 !> \param IPRINT the printlevel, determining how much output should be generated
 !> \param LUPRI the logical unit number for the output file
 SUBROUTINE SPHERICAL_TRANSFORMATION(TEMP,SPHINT,ndim1,ndim2,nMAT,nSPHMAT,nANGMOM,iprint,lupri)
-use precision
 IMPLICIT NONE
 INTEGER     :: ANGMOM,nANGMOM,nLM,nXYZ,lupri,ELM,nMAT,nSPHMAT,iprint,ndim1,ndim2
 REAL(REALK) :: TEMP(ndim1,ndim2,1,1,nMAT),SPHINT(ndim1,ndim2,1,1,nSPHMAT),COEF
@@ -295,7 +294,6 @@ END SUBROUTINE SPHERICAL_TRANSFORMATION
 !!$!> \param IPRINT the printlevel, determining how much output should be generated
 !!$!> \param LUPRI the logical unit number for the output file
 !!$SUBROUTINE SPHERICAL_TRANSFORMATION2(TEMP,SPHINT,ELM,nMAT,nSPHMAT,nANGMOM,iprint,lupri)
-!!$  use precision
 !!$IMPLICIT NONE
 !!$INTEGER     :: ANGMOM,nANGMOM,nLM,nXYZ,lupri,ELM,nMAT,nSPHMAT,iprint,TSIZE
 !!$REAL(REALK) :: TEMP(ELM,nMAT),SPHINT(ELM,nSPHMAT),COEF
@@ -341,7 +339,6 @@ END SUBROUTINE SPHERICAL_TRANSFORMATION
 !> \param IPRINT the printlevel, determining how much output should be generated
 !> \param LUPRI the logical unit number for the output file
 SUBROUTINE SPHERICAL_TRANSFORMATION3(TEMP,SPHINT,ELM,nMAT,nSPHMAT,nANGMOM,iprint,lupri)
-  use precision
 IMPLICIT NONE
 INTEGER     :: ANGMOM,nANGMOM,nLM,nXYZ,lupri,ELM,nMAT,nSPHMAT,iprint,TSIZE
 REAL(REALK) :: TEMP(nMAT,ELM),SPHINT(nSPHMAT,ELM),COEF
@@ -386,8 +383,6 @@ END SUBROUTINE SPHERICAL_TRANSFORMATION3
 !> \param LUPRI the logical unit number for the output file
 !> \param IPRINT the printlevel, determining how much output should be generated
 SUBROUTINE BUILD_CART_TO_SPH_MAT(ANGMOM,TRAMAT,TSIZE,nLM,nXYZ,lupri,iprint)
-use precision
-use math_fun
 IMPLICIT NONE
 INTEGER               :: LVAL1,ANGMOM,nLM,nXYZ,IPRINT,lupri,TSIZE
 REAL(REALK),PARAMETER :: D0 = 0E0_realk, D1 = 1E0_realk, D2 = 2E0_realk, D3 = 3.0E0_realk

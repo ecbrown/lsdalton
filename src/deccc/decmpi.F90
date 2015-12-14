@@ -12,6 +12,12 @@ module decmpi_module
   use lsmpi_param
   use lsparameters
   use lsmpi_type
+  use lsmpi_OneSided
+  use lsmpi_Bcast
+  use lsmpi_ReductionMod
+  use lsmpi_SendRecv
+  use lsmpi_Buffer
+  use lsmpi_typeParam!,only: AddToBuffer
   use lsmpi_op,only: mpicopy_lsitem
   use io!, only: io_init
   use Matrix_module!,only: matrix
@@ -1006,6 +1012,7 @@ contains
     CALL ls_mpi_buffer(MyFragment%fragmentadapted,master)
     CALL ls_mpi_buffer(MyFragment%pairfrag,master)
     CALL ls_mpi_buffer(MyFragment%isopt,master)
+    CALL ls_mpi_buffer(MyFragment%pairesti,master)
 
     ! Reals that are not pointers
     ! ---------------------------
@@ -1015,6 +1022,7 @@ contains
     call ls_mpi_buffer(MyFragment%Eocc_err,master)
     call ls_mpi_buffer(MyFragment%Evir_err,master)
     call ls_mpi_buffer(MyFragment%Elag_err,master)
+    call ls_mpi_buffer(MyFragment%E_AFOC,master)
     CALL ls_mpi_buffer(MyFragment%flops_slaves,master)
     CALL ls_mpi_buffer(MyFragment%gpu_flops_slaves,master)
     call ls_mpi_buffer(MyFragment%slavetime_work,ndecmodels,master)
@@ -2709,6 +2717,7 @@ contains
     call ls_mpi_buffer(DECitem%Frag_red_virt,Master)
     call ls_mpi_buffer(DECitem%fragopt_exp_model,Master)
     call ls_mpi_buffer(DECitem%fragopt_red_model,Master)
+    call ls_mpi_buffer(DECitem%AFOC,Master)
     call ls_mpi_buffer(DECitem%OnlyOccPart,Master)
     call ls_mpi_buffer(DECitem%OnlyVirtPart,Master)
     call ls_mpi_buffer(DECitem%all_init_radius,Master)
@@ -3180,6 +3189,7 @@ subroutine set_dec_settings_on_slaves()
    use infpar_module
    use lsmpi_type
    use lsmpi_param
+   use lsmpi_Bcast
    use lsparameters
    use dec_typedef_module
    use decmpi_module, only:mpibcast_dec_settings

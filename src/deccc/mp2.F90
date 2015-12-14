@@ -7,7 +7,11 @@ module mp2_module
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_type
+  use lsmpi_typeParam
+  use lsmpi_OneSided
   use lsmpi_module
+  use lsmpi_ReductionMod
+  use lsmpi_Bcast
 #endif
   use precision
   use lstiming!, only: lstimer
@@ -5202,6 +5206,7 @@ subroutine MP2_integrals_and_amplitudes_workhorse_slave()
        & gvirtEOS, tvirtEOS, djik,blad,bat,first_order_integrals)
 
 end subroutine MP2_integrals_and_amplitudes_workhorse_slave
+
 subroutine get_simple_parallel_mp2_residual_slave()
    use tensor_interface_module
    use mp2_module, only: get_simple_parallel_mp2_residual

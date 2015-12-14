@@ -4230,7 +4230,7 @@ end function max_batch_dimension
 
   !> \brief Print energy summary for CC calculation to both standard output and LSDALTON.OUT.
   subroutine print_total_energy_summary(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,dE_est3, &
-        & Eskip_est,doSOS)
+        & Eskip_est,E_AFOC,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4242,16 +4242,18 @@ end function max_batch_dimension
     real(realk),intent(in) :: dE_est1,dE_est2,dE_est3
     !> Estimated energy contribution from skipped pairs
     real(realk),intent(in) :: Eskip_est
+    !> Atomic Fragment Optimization Correction
+    real(realk),intent(in) :: E_AFOC
     logical,intent(in),optional :: doSOS
     integer :: lupri
 
     lupri=6
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & dE_est3,Eskip_est,lupri,doSOS=doSOS)
+         & dE_est3,Eskip_est,E_AFOC,lupri,doSOS=doSOS)
 
     lupri=DECinfo%output
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & dE_est3,Eskip_est,lupri,doSOS=doSOS)
+         & dE_est3,Eskip_est,E_AFOC,lupri,doSOS=doSOS)
 
 
   end subroutine print_total_energy_summary
@@ -4261,7 +4263,7 @@ end function max_batch_dimension
   !> \author Kasper Kristensen
   !> \date April 2013
   subroutine print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,&
-       & dE_est1,dE_est2,dE_est3,Eskip_est,lupri,doSOS)
+       & dE_est1,dE_est2,dE_est3,Eskip_est,E_AFOC,lupri,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4273,6 +4275,8 @@ end function max_batch_dimension
     real(realk),intent(in) :: dE_est1,dE_est2,dE_est3
     !> Estimated energy contribution from skipped pairs
     real(realk),intent(in) :: Eskip_est
+    !> Atomic Fragment Optimization Correction
+    real(realk),intent(in) :: E_AFOC
     !> Logical unit number to print to
     integer,intent(in) :: lupri
     !> SOS cont
@@ -4280,7 +4284,7 @@ end function max_batch_dimension
     logical :: SOS
     !> Total correlation energy including all corrections (e.g. F12)
     real(realk) :: Ectmp
-
+    
     if(DECinfo%F12singles) then
        Ectmp = Ecorr + EF12sing
     else
@@ -4295,13 +4299,13 @@ end function max_batch_dimension
     write(lupri,*)
     write(lupri,*)
     write(lupri,*)
-    write(lupri,'(13X,a)') '**********************************************************'
+    write(lupri,'(3X,a)') '******************************************************************************'
     if(DECinfo%full_molecular_cc) then
-       write(lupri,'(13X,a,19X,a,20X,a)') '*', 'CC ENERGY SUMMARY', '*'
+       write(lupri,'(3X,a,29X,a,30X,a)') '*', 'CC ENERGY SUMMARY', '*'
     else
-       write(lupri,'(13X,a,19X,a,19X,a)') '*', 'DEC ENERGY SUMMARY', '*'
+       write(lupri,'(3X,a,29X,a,29X,a)') '*', 'DEC ENERGY SUMMARY', '*'
     end if
-    write(lupri,'(13X,a)') '**********************************************************'
+    write(lupri,'(3X,a)') '******************************************************************************'
     write(lupri,*)
 
     ! Print reference/uncorrelated energy (HF or DFT)
@@ -4387,6 +4391,12 @@ end function max_batch_dimension
 
     ! skip error print for full calculation (0 by definition)
     if(.not.DECinfo%full_molecular_cc)then  
+       IF(DECinfo%AFOC)THEN
+          call print_energy("Atomic Fragment Optimization Correction (AFOC)",E_AFOC,lupri)
+          Ectmp = Ectmp+E_AFOC
+          call print_energy("DEC energy including AFOC",Ehf+Ectmp,lupri)
+       ENDIF
+       call print_energy("Estimated energy from skipped pairs",Eskip_est,lupri)
        call print_energy("DEC energy + skipped pairs",Ehf+Ectmp+Eskip_est,lupri)
        write(lupri,*)
        if(.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart))then
@@ -4410,7 +4420,7 @@ end function max_batch_dimension
      character*(*), intent(in) :: text
      real(realk), intent(in) :: energy
 
-     character(len=28) :: printtext
+     character(len=48) :: printtext
      integer :: length,maxlength,totlength,i
 
      length = len(text)
@@ -4421,7 +4431,7 @@ end function max_batch_dimension
      if (length .gt. maxlength) then
         print*,'length=',len(text),'text:',text
         call lsquit('textlength provided to print_energy &
-           &is limited to 27 character',DECinfo%output)
+           &is limited to 47 character',DECinfo%output)
      end if
 
      ! copy text
@@ -4433,9 +4443,9 @@ end function max_batch_dimension
 
      ! print energy
      if (DECinfo%first_order) then
-        write(lupri,'(15X,2a,f20.10)') 'G: ',printtext,energy
+        write(lupri,'(5X,2a,f20.10)') 'G: ',printtext,energy
      else
-        write(lupri,'(15X,2a,f20.10)') 'E: ',printtext,energy
+        write(lupri,'(5X,2a,f20.10)') 'E: ',printtext,energy
      end if
 
   end subroutine print_energy

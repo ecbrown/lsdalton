@@ -2,16 +2,18 @@
 !> Contains the Atomic Orbital batch structure and associated subroutines
 
 MODULE AO_Type
-use AO_typeType
 use precision
-use LSmatrix_type
+use AO_typeType,only: aoitem, aobatch, BATCHORBITALINFO, maxAOangmom
 use lsmatrix_operations_dense
-use memory_handling
+use memory_handling,only: mem_alloc,mem_dealloc
+
 private 
+
 public :: SET_EMPTY_AO, FREE_EMPTY_AO, copy_aobatch, copy_aobatch2,&
      & PRINT_AO, PRINT_AOBATCH, FREE_AOITEM, initBatchOrbitalInfo,&
      & setBatchOrbitalInfo, freeBatchOrbitalInfo, SET_MAXJ, &
      & nullifyAOBATCH, nullifyAOITEM, COPY_AOITEM
+
 Contains
 
 subroutine nullifyAOITEM(AO)
@@ -359,7 +361,6 @@ END SUBROUTINE FREE_AOITEM
 !> \param BO The batchorbitalinfo
 !> \param nbast The number of orbitals/basis functions
 SUBROUTINE initBatchOrbitalInfo(BO,nBast)
-use memory_handling
 implicit none
 TYPE(BATCHORBITALINFO),intent(INOUT) :: BO
 !this is really intent out but this will diassociate the pointer
@@ -410,7 +411,6 @@ END SUBROUTINE setBatchOrbitalInfo
 !> \date 18-03-2010
 !> \param BO The batchorbitalinfo
 SUBROUTINE freeBatchOrbitalInfo(BO)
-use memory_handling
 implicit none
 TYPE(BATCHORBITALINFO),intent(INOUT) :: BO
 

@@ -28,9 +28,14 @@ use lstiming, only: lstimer
 use molecule_module, only: build_fragment,build_fragment2,&
      & DETERMINE_FRAGMENTNBAST,determine_nbast
 use screen_mod, only: screen_init, screen_free
+#ifdef VAR_MPI
+use infpar_module
+#endif
+
 private
 public ::  ls_init, ls_free, build_ccfragmentlsitem, dalton_finalize,&
      & build_atomspecfragmentlsitem
+
 CONTAINS 
 !> \brief initiate the lsitem structure which contain all info about integralevaluation schemes, molecule and basisset.
 !> \author T. Kjaergaard
@@ -126,9 +131,6 @@ END SUBROUTINE ls_free
 !> ls%setting is the current info about molecule,basis, etc.
 !>
 SUBROUTINE dalton_init(intinp,LUPRI,LUERR,nbast,integral,dodft,doDEC,doprint)
-#ifdef VAR_MPI
-use infpar_module
-#endif
 implicit none
 !> contains info about input from LSDALTON.INP(only integral info) and MOLECULE.INP
 TYPE(DALTONINPUT)    :: intinp
@@ -517,9 +519,6 @@ END SUBROUTINE PRINT_MOL_FILE
 !> \author T. Kjaergaard
 !> \date 2010
 SUBROUTINE build_AtomSpecfragmentlsitem(LSFULL,FRAGMENT,ATOMS,NATOMS,LUPRI,IPRINT)
-#ifdef VAR_MPI
-use infpar_module
-#endif
 implicit none
 !> full lsitem structure 
 TYPE(LSITEM)       :: LSFULL
@@ -614,9 +613,6 @@ END SUBROUTINE build_AtomSpecfragmentlsitem
 !> \date 2010
 SUBROUTINE build_ccfragmentlsitem(LSFULL,FRAGMENTLSITEM,fragment,&
      & NBASISFULL,NAUXBASISFULL,NCABSAOFULL,LUPRI,IPRINT)
-#ifdef VAR_MPI
-use infpar_module
-#endif
 implicit none
 !> full lsitem structure 
 TYPE(LSITEM)       :: LSFULL
@@ -727,9 +723,6 @@ END SUBROUTINE build_ccfragmentlsitem
 SUBROUTINE BuildNewBasInfoStructure(LSFULL,FRAGMENTLSITEM,fragment,&
      & NBASISFULL,NAUXBASISFULL,NCABSAOFULL,NATOMSFULL,LUPRI,IPRINT,&
      & natomtypesfull)
-#ifdef VAR_MPI
-use infpar_module
-#endif
 implicit none
 !> full lsitem structure 
 TYPE(LSITEM)       :: LSFULL

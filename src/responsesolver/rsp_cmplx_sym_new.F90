@@ -41,7 +41,6 @@ contains
       ! Joanna, October 2013
       !=========================================================================
       !
-      use RSPSYMSOLVER
       implicit none
       type(rsp_molcfg), intent(inout)    :: molcfg
       type(Matrix),intent(in)             :: F,D,S
@@ -607,7 +606,6 @@ type(rsp_molcfg), intent(inout)    :: molcfg
   
   subroutine get_complex_res2(molcfg,F,D,S,itmic,ns_red,na_red,nfreq,ngd,gd,red_Xp_glob,&
              &red_Xpi_glob,red_Xm_glob, red_Xmi_glob,eival,xp,xm,xpi,xmi,nx_new,conv_root,conv,xsol,xsolimg,gd_complex,gdi)
-  use RSPSYMSOLVER
     implicit none
 !******************************************************************
 ! Purpose: 

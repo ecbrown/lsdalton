@@ -34,7 +34,7 @@ subroutine full_canonical_laomp2_slave
   use fulllaomp2,only: full_canonical_laomp2
   use infpar_module !infpar
   use lsmpi_param,only:LSMPIBROADCAST,MPI_COMM_LSDALTON 
-  use lsmpi_type,only:ls_mpiInitBuffer,ls_mpiFinalizeBuffer
+  use lsmpi_Buffer,only:ls_mpiInitBuffer,ls_mpiFinalizeBuffer
   use lsmpi_op,only: mpicopy_lsitem
   use precision
   use typedeftype,only:lsitem
