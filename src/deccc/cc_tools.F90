@@ -1292,7 +1292,7 @@ module cc_tools_module
       integer ::occ,gamm,alpha,case_sel,full1,full2,offset1,offset2
       integer :: l1,l2,lsa,lsg,gamm_i_b,a,b,full1T,full2T,jump,ft1,ft2
       logical               :: second_trafo_step
-      real(realk),pointer   :: dumm(:)
+      real(realk),pointer   :: om_ptr(:)
       integer               :: mv((nv*nv)/2),st,dims(2),no2
       real(realk),pointer   :: source(:,:),drain(:,:)
       integer(kind=ls_mpik) :: mode
@@ -1672,17 +1672,14 @@ module cc_tools_module
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
                      call assign_in_subblocks(omega%elm1,'+',w2,o2v2,scal2=scaleitby)
 #else
-                     !$OMP WORKSHARE
-                     omega%elm1(1_long:o2v2) = omega%elm1(1_long:o2v2) + scaleitby * w2(1_long:o2v2)
-                     !$OMP END WORKSHARE
+                     om_ptr => omega%elm1
+                     call daxpy(o2v2,scaleitby,w2,1,om_ptr,1)
 #endif
                   endif
                else if(s==2)then
 #ifdef VAR_MPI
                   if( .not.alloc_in_dummy.and.lock_outside )call tensor_lock_wins(omega,'s',mode)
-                  !$OMP WORKSHARE
-                  w2(1_long:o2v2) = scaleitby*w2(1_long:o2v2)
-                  !$OMP END WORKSHARE
+                  call dscal(o2v2,scaleitby,w2,1)
                   call time_start_phase(PHASE_COMM, at=twork)
                   call tensor_add(omega,1.0E0_realk,w2,wrk=w3,iwrk=s3)
                   call time_start_phase(PHASE_WORK, at=tcomm)
@@ -1774,18 +1771,15 @@ module cc_tools_module
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
                         call assign_in_subblocks(omega%elm1,'+',w2,o2v2,scal2=scaleitby)
 #else
-                        !$OMP WORKSHARE
-                        omega%elm1(1_long:o2v2) = omega%elm1(1_long:o2v2) + scaleitby * w2(1_long:o2v2)
-                        !$OMP END WORKSHARE
+                        om_ptr => omega%elm1
+                        call daxpy(o2v2,scaleitby,w2,1,om_ptr,1)
 #endif
                      endif
                   else if(s==2)then
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
                      call assign_in_subblocks(w2,'=',w2,o2v2,scal2=scaleitby)
 #else
-                     !$OMP WORKSHARE
-                     w2(1_long:o2v2) = scaleitby*w2(1_long:o2v2)
-                     !$OMP END WORKSHARE
+                     call dscal(o2v2,scaleitby,w2,1)
 #endif
                      call time_start_phase(PHASE_COMM, at=twork)
                      call tensor_add(omega,1.0E0_realk,w2,wrk=w3,iwrk=s3)
@@ -2314,6 +2308,7 @@ module cc_tools_module
       integer(kind=8) :: o2v2,pos1,pos2,i,j,pos
       logical :: traf,np
       integer :: o(4)
+      real(realk), pointer :: om_ptr(:)
 !{`DIL:
      character(256):: tcs
 #ifdef VAR_MPI
@@ -2376,9 +2371,8 @@ module cc_tools_module
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
             call assign_in_subblocks(om2%elm1,'+',w1,o2v2)
 #else
-            !$OMP WORKSHARE
-            om2%elm1(1:o2v2) = om2%elm1(1:o2v2) + w1(1:o2v2)
-            !$OMP END WORKSHARE
+            om_ptr => om2%elm1
+            call daxpy(o2v2,1.0E0_realk,w1,1,om_ptr,1)
 #endif
          endif
 
