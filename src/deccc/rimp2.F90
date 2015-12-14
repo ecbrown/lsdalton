@@ -154,7 +154,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    real(realk) :: tcpu_start,twall_start, tcpu_end,twall_end,MemEstimate
    real(realk) :: MemStep1,MemStep2,MemStep3,TS4,TE4,MaxMemoryUsageGB
    integer ::CurrentWait(2),nAwaitDealloc,iAwaitDealloc,oldAORegular,oldAOdfAux
-   integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch,nsize4
+   integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch
    integer(kind=long) :: incremChaIn,incremLogIn,incremDPIn,incremIntegerIn
    integer :: noccOut,nvirtOut,MaxOccSize,offsetO
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
@@ -3400,7 +3400,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    real(realk) :: MemStep1,MemStep2,MemStep3,TS4,TE4
    integer ::CurrentWait(2),nAwaitDealloc,iAwaitDealloc,oldAORegular,oldAOdfAux
    integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch
-   integer :: ncabsAO,ncabsMO,ncabs(2),nsize4
+   integer :: ncabsAO,ncabsMO,ncabs(2)
    integer(kind=long) :: incremLogIn,incremDPIn,incremIntegerIn,incremChaIn
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
    logical :: use_bg_buf,PerformLaplace
@@ -4319,8 +4319,9 @@ subroutine PerformAuxReduction(MyFragment)
    real(realk) :: tcpu_start,twall_start, tcpu_end,twall_end,MemEstimate
    real(realk) :: MemStep1,MemStep2,MemStep3,TS4,TE4,MaxMemoryUsageGB
    integer ::CurrentWait(2),nAwaitDealloc,iAwaitDealloc,oldAORegular,oldAOdfAux
-   integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch,nsize4,incremChaIn
-   integer :: noccOut,nvirtOut,MaxOccSize,offsetO,incremLogIn,incremDPIn,incremIntegerIn
+   integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch
+   integer :: noccOut,nvirtOut,MaxOccSize,offsetO
+   integer(kind=long) :: incremChaIn,incremLogIn,incremDPIn,incremIntegerIn,nsize8
    logical :: useAlphaCD5,useAlphaCD6,first_order
    logical :: use_bg_buf,useGPU
    logical,pointer :: WhichAux(:)
@@ -4491,9 +4492,9 @@ subroutine PerformAuxReduction(MyFragment)
       ! Communicate fragment information to slaves
       call mpi_communicate_MyFragment(MyFragment)
 
-      nsize4 = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt+10
+      nsize8 = nbasis*(nocc*i8+nvirt*i8)+nocc*nocc*i8+nvirt*nvirt*i8+nocc+nvirt+10_long
       call LSMPI_BUFFER_GET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
-      call LSMPI_BUFFER_SET_INCREM(10,nsize4,10,10)
+      call LSMPI_BUFFER_SET_INCREM(10_long,nsize8,10_long,10_long)
       call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
       call ls_mpi_buffer(CDIAGocc%val,nbasis,nocc,infpar%master)  
       call ls_mpi_buffer(CDIAGvirt%val,nbasis,nvirt,infpar%master) 
