@@ -3074,7 +3074,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         endif
      endif
 
-
      !CCD can be achieved by not using singles residual updates here
      if(.not.DECinfo%CCDhack)then
 
@@ -3163,11 +3162,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      endif
 
+     print *,"THIIS ISS GOOD 3"
 
      !GET DOUBLES E2 TERM - AND INTRODUCE PERMUTATIONAL SYMMMETRY
      !***********************************************************
      call calculate_E2_and_permute(ccmodel,ppfock,qqfock,w1%d,t2,xo,yv,Gbi,Had,no,nv,nb,&
         &omega2,o2v2,scheme,print_debug,lock_outside,time_Esing_work,time_Esing_comm)
+     print *,"THIIS ISS GOOD 4"
 
 !    scheme=1 !`DIL: remove
      if(use_bg_buf)then
@@ -5024,9 +5025,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
         call assign_in_subblocks(w1,'=',omega2%elm1,o2v2)
 #else
-        !$OMP WORKSHARE
-        w1(1_long:o2v2) = omega2%elm1(1_long:o2v2)
-        !$OMP END WORKSHARE
+        call dcopy(o2v2,omega2%elm1,1,w1,1)
 #endif
 
         call array_reorder_4d(1.0E0_realk,w1,nv,nv,no,no,[2,1,4,3],1.0E0_realk,omega2%elm1)
