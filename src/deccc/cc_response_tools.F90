@@ -2985,17 +2985,21 @@ contains
                call cc_jacobian_lhtr(mylsitem,Co,Cv,xo,xv,yo,yv,t1fock,&
                   & t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
             case default
-               call lsquit("eigenvalue solver: right hand transformation not&
+               print *, "ERROR(eigenvalue solver): Left hand transformation not&
+                  & implemented for input cc model",DECinfo%cc_models(ccmodel)
+               call lsquit("eigenvalue solver: Left hand transformation not&
                   & implemented for input cc model",DECinfo%output)
             end select
          else
             select case (ccmodel)
-            case (MODEL_CCSD)
+            case (MODEL_CCSD,MODEL_MP2)
                call cc_jacobian_rhtr(mylsitem,xo,xv,yo,yv,t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
             case (MODEL_RICC2)
-               call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),xo%elm2,yv%elm2, &
+               call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),xo%elm2,yv%elm2, &
                   & xv%elm2,yo%elm2,refX,mylsitem,first=.true.,t1fock=t1fock)
             case default
+               print *, "ERROR(eigenvalue solver): right hand transformation not&
+                  & implemented for input cc model",DECinfo%cc_models(ccmodel)
                call lsquit("eigenvalue solver: right hand transformation not&
                   & implemented for input cc model",DECinfo%output)
             end select
@@ -3293,17 +3297,21 @@ contains
                   call cc_jacobian_lhtr(mylsitem,Co,Cv,xo,xv,yo,yv,t1fock,&
                      & t1,t2,b1(M),b2(M),Ab1(M),Ab2(M))
                case default
-                  call lsquit("eigenvalue solver: right hand transformation not&
+                  print *, "ERROR(eigenvalue solver): Left hand transformation not&
+                     & implemented for input cc model",DECinfo%cc_models(ccmodel)
+                  call lsquit("eigenvalue solver: Left hand transformation not&
                      & implemented for input cc model",DECinfo%output)
                end select
             else
                select case (ccmodel)
-               case (MODEL_CCSD)
+               case (MODEL_CCSD,MODEL_MP2)
                   call cc_jacobian_rhtr(mylsitem,xo,xv,yo,yv,t1,t2,b1(M),b2(M),Ab1(M),Ab2(M))
                case (MODEL_RICC2)
-                  call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(M),t1,b1(M),xo%elm2,yv%elm2,&
-                     & xv%elm2,yo%elm2,refX,mylsitem,first=.false.)
+                  call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(M),t1,b1(M), &
+                     & xo%elm2,yv%elm2,xv%elm2,yo%elm2,refX,mylsitem,first=.false.)
                case default
+                  print *, "ERROR(eigenvalue solver): right hand transformation not&
+                     & implemented for input cc model",DECinfo%cc_models(ccmodel)
                   call lsquit("eigenvalue solver: right hand transformation not&
                      & implemented for input cc model",DECinfo%output)
                end select
