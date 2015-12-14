@@ -4813,9 +4813,10 @@ subroutine ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut
   real(realk),intent(inout) :: Walphabeta(nbasisAux*nbasisAux*nLaplace)
   !local variables
   integer :: nAuxMPI(numnodes),AuxMPIstartMy,iAuxMPIextraMy
-  integer :: AuxMPIstartMPI,iAuxMPIextraMPI,inode,node,nbuf1
+  integer :: AuxMPIstartMPI,iAuxMPIextraMPI,inode,nbuf1
   integer(kind=long) :: nsizeW,nsize
   real(realk),pointer :: Cmpi(:),Wtmp(:)
+  integer(kind=ls_mpik) :: node  
   
   IF(CollaborateWithSlaves)THEN
      call BuildnAuxMPIUsedRI(nbasisAux,numnodes,nAuxMPI)
