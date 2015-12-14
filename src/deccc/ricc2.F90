@@ -42,7 +42,7 @@ contains
 !> \author Pablo Baudin
 !> \date   Nov. 2015
 subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
-      & MyLsItem,first,iajb,ecorr_d)
+      & MyLsItem,first,ecorr)
 
    implicit none
 
@@ -67,10 +67,8 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    !> First iteration
    logical, intent(in) :: first
 
-   !> integral needed in case of energy required
-   type(tensor), intent(in), optional :: iajb
    !> doubles contribution to correlation energy
-   real(realk), intent(out), optional :: ecorr_d
+   real(realk), intent(out), optional :: ecorr
 
    !> Local variables
    !  ---------------
@@ -188,7 +186,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    !
    ! TODO: call with job=1 if the energy is not required
    call get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,omega1,w1,w2,job=2, &
-      & iajb=iajb,ecorr_d=ecorr_d,Bov=Bov,Yinter=Yinter)
+      & ecorr=ecorr,Bov=Bov,Yinter=Yinter)
 
    if (pl>0) then
       write(tlabel,'(a)') "RI-CC2: get_Yinter_and_I_contribution"
@@ -1016,7 +1014,7 @@ end subroutine get_x1trans_mo_fock
 ! TODO: make the routine less memory intensive by batching 1 index
 !       save Y intermediates to disk
 subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
-      & w1,w2,job,iajb,ecorr_d,Bov,Bv_obar,Bvbar_o,Yinter,excit)
+      & w1,w2,job,ecorr,Bov,Bv_obar,Bvbar_o,Yinter,excit)
 
    implicit none
 
@@ -1035,10 +1033,8 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
    !> what kind of job is it (see above):
    integer, intent(in) :: job
 
-   !> iajb integral
-   type(tensor), intent(in), optional :: iajb
    !> doubles contribution to correlation energy
-   real(realk), intent(out), optional :: ecorr_d
+   real(realk), intent(out), optional :: ecorr
    !> 3-center MO integral (virtual, occupied)
    real(realk), intent(in), optional :: Bov(nx*no*nv)
    real(realk), intent(in), optional :: Bv_obar(nx*nv*no)
@@ -1050,7 +1046,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
 
    !> local variables
    !  ---------------
-   real(realk) :: exc, ed, div
+   real(realk) :: exc, ec, div
    integer :: i,j,a,b,ii,jj
    integer :: funit
    character(25) :: filen
@@ -1063,11 +1059,8 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
    ! Sanity checks
    ! -------------
    if (job==2) then
-      if (.not.present(ecorr_d)) then ! variable for energy contribution must be present
+      if (.not.present(ecorr)) then ! variable for energy contribution must be present
          call lsquit("RICC2 get_Yinter_and_I_contribution: inconsistent input 1",DECinfo%output)
-      end if
-      if (.not.present(iajb)) then ! iajb integral must be present
-         call lsquit("RICC2 get_Yinter_and_I_contribution: inconsistent input 2",DECinfo%output)
       end if
    end if
 
@@ -1105,7 +1098,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
    ! ---------------------------------------------------
    !
    ! w2[a,i,b,j] <= (2 w1[a,i,b,j] - w1[a,j,b,i])/(eo[i] - ev[a] + eo[j] - ev[b] + (exc))
-   ed = 0.0E0_realk
+   ec = 0.0E0_realk
    do j=1,no
       do b=1,nv
          do i=1,no
@@ -1117,7 +1110,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
 
                if (job==2) then
                   ! get doubles contribution to correlation energy
-                  ed = ed + w2(ii)*iajb%elm4(i,a,j,b)
+                  !ec = ec + w2(ii)*iajb%elm4(i,a,j,b)
                end if
 
             end do
@@ -1162,7 +1155,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
       call dgemv('n',nv*no,nv*no,1.0E0_realk,w2,nv*no,w1,1,0.0E0_realk,vector%elm1,1)
    end if
 
-   if (job==2) ecorr_d = ed
+   if (job==2) ecorr = ec
 
 
 end subroutine get_Yinter_and_I_contribution

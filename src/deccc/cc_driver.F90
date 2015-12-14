@@ -1130,8 +1130,8 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
       ! free amplitude arrays
       call tensor_free(t1_final)
    endif
-   if (.not. DECinfo%pt_hack) then
-      if (ccmodel /= MODEL_RICC2) call tensor_free(t2_final)
+   if ((.not. DECinfo%pt_hack) .and. (ccmodel /= MODEL_RICC2)) then
+      call tensor_free(t2_final)
       call tensor_free(VOVO)
    endif
 
@@ -2607,15 +2607,17 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    !Get OVOV integrals from non-T1 transformed VOVO integrals or generate
    !----------------------------------------------------------------------
-   call tensor_minit(iajb, [no,nv,no,nv], 4, local=local, atype='TDAR', tdims=[os,vs,os,vs], bg=bg )
+   if (use_doubles) then
+      call tensor_minit(iajb, [no,nv,no,nv], 4, local=local, atype='TDAR', tdims=[os,vs,os,vs], bg=bg )
 
-   if(.not.vovo_avail)then
-      call tensor_zero(iajb)
-      call get_mo_integral_par( iajb, Co, Cv, Co, Cv, mylsitem, intspec, local, collective )
-   else
-      call tensor_cp_data(VOVO, iajb, order = [2,1,4,3])
-      !call tensor_free(VOVO)
-   endif
+      if(.not.vovo_avail)then
+         call tensor_zero(iajb)
+         call get_mo_integral_par( iajb, Co, Cv, Co, Cv, mylsitem, intspec, local, collective )
+      else
+         call tensor_cp_data(VOVO, iajb, order = [2,1,4,3])
+         !call tensor_free(VOVO)
+      endif
+   end if
 
    call mem_alloc( B, DECinfo%ccMaxDIIS, DECinfo%ccMaxDIIS )
    call mem_alloc( c, DECinfo%ccMaxDIIS                    )
@@ -2727,7 +2729,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          !-------------------------------------------------------------
          call ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv, &
             & oofock_prec,vvfock_prec,xo,xv,yo,yv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up,MOinfo,mo_ccsd, &
-            & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,focc,fvirt,frag=frag,m2=m2,m4=m4,ed=ecorr_d)
+            & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,focc,fvirt,frag=frag,m2=m2,m4=m4,ed=ccenergy)
 
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_residual, &
@@ -2848,7 +2850,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
             case( MODEL_RICC2 )
 
-               ccenergy = get_cc_energy(t1(iter_idx),ecorr_d,iajb,no,nv)
+               !ccenergy = get_cc_energy(t1(iter_idx),ecorr_d,iajb,no,nv)
 
             case( MODEL_CC2, MODEL_CCSD )
 
@@ -3030,11 +3032,13 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       &mo_ccsd,pno_cv,pno_S,nspaces,use_pnos,frag)
 
    ! Save two-electron integrals in the order (virt,occ,virt,occ), save the used RHS or restore the old rhs
-   if(.not.vovo_avail)then
-      call tensor_minit( tmp2, [nv,no,nv,no], 4, local=local, tdims=[vs,os,vs,os],atype = "TDAR" )
-      call tensor_cp_data(iajb, tmp2, order = [2,1,4,3] )
-   endif
-   call tensor_free(iajb)
+   if (use_doubles) then
+      if(.not.vovo_avail)then
+         call tensor_minit( tmp2, [nv,no,nv,no], 4, local=local, tdims=[vs,os,vs,os],atype = "TDAR" )
+         call tensor_cp_data(iajb, tmp2, order = [2,1,4,3] )
+      endif
+      call tensor_free(iajb)
+   end if
 
    ! remove preconditioning matrices
    call tensor_free(oofock_prec)
@@ -3124,7 +3128,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
 
    !initialize and copy data to output arrays
-   if(.not.vovo_avail)then
+   if(.not.vovo_avail.and.use_doubles)then
       call tensor_minit( VOVO, [nv,no,nv,no], 4, local=local, tdims=[vs,os,vs,os],&
          &atype = "TDAR", fo=int(tmp2%offset,kind=tensor_int), bg=bg_was_init )
       call tensor_cp_data(tmp2, VOVO )
@@ -3608,7 +3612,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
    case( MODEL_RICC2 )
 
       call get_ricc2_residual(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),xo%elm2,yv%elm2, &
-         & xv%elm2,yo%elm2,MyLsItem,(iter==1),iajb,ed)
+         & xv%elm2,yo%elm2,MyLsItem,(iter==1),ed)
 
    case( MODEL_RPA,MODEL_SOSEX )
 
