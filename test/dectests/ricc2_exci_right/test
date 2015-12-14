@@ -12,8 +12,8 @@ f = Filter()
 f.add(string = 'Hartree-Fock energy',
       rel_tolerance = 1.0e-8)
 
-f.add(string = 'Correlation energy',
-      rel_tolerance = 1.0e-5)
+#f.add(string = 'Correlation energy',
+#      rel_tolerance = 1.0e-5)
 
 f.add(from_string = 'RICC2    excitation energies',
       num_lines   = 7,

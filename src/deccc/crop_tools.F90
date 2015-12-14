@@ -22,7 +22,6 @@ module crop_tools_module
    interface get_cc_energy
       module procedure get_cc_energy_arrold
       module procedure get_cc_energy_arrnew
-      module procedure get_cc_energy_singles_only
    end interface
    ! Interface for MP2 and CCD energies
    interface get_mp2_energy
@@ -334,53 +333,6 @@ module crop_tools_module
 
 
    end function get_mp2_energy_arrnew
-
-   function get_cc_energy_singles_only(t1,ecorr_d,gmo,nocc,nvirt) result(ecorr)
-
-      implicit none
-      type(tensor), intent(inout) :: t1
-      real(realk), intent(in) :: ecorr_d
-      type(tensor), intent(inout) :: gmo
-      integer, intent(in) :: nocc,nvirt
-      real(realk) :: ecorr,ecorr_s
-      integer :: a,i,b,j
-
-      ecorr = 0.0E0_realk
-      ecorr_s = 0.0E0_realk
-
-      if(gmo%itype==TT_DENSE.and.(t1%itype==TT_DENSE.or.t1%itype==TT_REPLICATED))then
-
-         do j=1,nocc
-            do b=1,nvirt
-               do i=1,nocc
-                  do a=1,nvirt
-                     ecorr_s = ecorr_s + ( t1%elm2(a,i)*t1%elm2(b,j) ) * &
-                        (2.0E0_realk*gmo%elm4(i,a,j,b)-gmo%elm4(i,b,j,a))
-                  end do
-               end do
-            end do
-         end do
-
-         if(DECinfo%cc_driver_debug) then
-            print *,' Singles energy : ',ecorr_s
-            print *,' Doubles energy : ',ecorr_d
-         end if
-
-         ecorr = ecorr_s + ecorr_d
-
-      else if(gmo%itype==TT_TILED_DIST)then
-
-         call lsquit("get_cc_energy_singles_only: not implemented for distributed array",DECinfo%output)
-         !t1%itype = TT_REPLICATED
-         !call tensor_sync_replicated(t1)
-         !ecorr    = get_cc_energy_parallel(t2,gmo,t1)
-         !t1%itype = TT_DENSE
-
-      endif
-
-
-   end function get_cc_energy_singles_only
-
 
    
    !> \brief Get antisymmetrized double amplitudes

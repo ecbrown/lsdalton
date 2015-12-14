@@ -2110,7 +2110,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    real(realk) :: time_start_guess,time_copy_opt,time_crop_mat,time_energy,time_iter 
    real(realk) :: time_main,time_mixing,time_mo_ints,time_new_guess,time_norm,time_residual
    real(realk) :: time_solve_crop,time_t1_trafo,time_write,time_finalize
-   real(realk) :: t2fnorm2, t1fnorm2,ecorr_d
+   real(realk) :: t2fnorm2, t1fnorm2
    !SOME DUMMIES FOR TESTING
    type(array4) :: iajb_a4
    type(tensor)            :: tmp1,tmp2,tmp3
@@ -2850,7 +2850,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
             case( MODEL_RICC2 )
 
-               !ccenergy = get_cc_energy(t1(iter_idx),ecorr_d,iajb,no,nv)
+               ! Do nothing, the energy is calculated in the residual routine
 
             case( MODEL_CC2, MODEL_CCSD )
 
@@ -3532,13 +3532,13 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
    type(decfrag), intent(inout), optional    :: frag
    !> multipliers
    type(tensor), intent(inout), optional :: m1,m2,m3,m4
-   !> doubles contribution to correlation energy
-   real(realk), intent(out), optional :: ed
+   !> correlation energy (from RI-CC2 residual routine)
+   real(realk), intent(out), optional :: ec
 
    integer :: use_i
    !FIXME: remove these by implementing a massively parallel version of the
    !multipliers residual
-   type(tensor) :: o2,tl2,ml4, ppfock, qqfock,pqfock,qpfock,b1
+   type(tensor) :: o2,tl2,ml4, ppfock, qqfock,pqfock,qpfock
    ! readme : get residuals, so far this solver supports only singles and doubles
    !          amplitudes (extension to higher iterative model is trivial); differences
    !          are mainly based on the set of residual vectors to be evaluated
@@ -3612,7 +3612,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
    case( MODEL_RICC2 )
 
       call get_ricc2_residual(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),xo%elm2,yv%elm2, &
-         & xv%elm2,yo%elm2,MyLsItem,(iter==1),ed)
+         & xv%elm2,yo%elm2,MyLsItem,(iter==1),ec)
 
    case( MODEL_RPA,MODEL_SOSEX )
 
