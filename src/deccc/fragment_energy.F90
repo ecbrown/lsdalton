@@ -875,7 +875,7 @@ end subroutine AddF12CcouplingCorrection
 
     ! Contributions from each individual virtual orbital
     call mem_alloc(virt_tmp,nvirtAOS,'AFE:virt_tmp')
-    virt_tmp = 0.0E0_realk       
+    virt_tmp = 0.0E0_realk
 
     !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(3)
     do j=1,noccEOS
@@ -889,7 +889,6 @@ end subroutine AddF12CcouplingCorrection
 
                 ! Energy contribution for orbitals (j,b,i,a)
                 tmp = t(a,i,b,j)*(prefac_coul*g(a,i,b,j) -prefac_k*g(b,i,a,j))
-
                 ! Update total atomic fragment energy contribution 1
                 Eocc = Eocc + tmp
 
@@ -2463,7 +2462,7 @@ end subroutine AddF12CcouplingCorrection
      real(realk), pointer :: times_fragopt(:)  
      !> number of core orbitals
      integer :: nc
-     integer :: idx,i,a,expit,redit
+     integer :: idx,i,a,expit,redit,nInitAuxbasis
      real(realk), dimension(ndecenergies) :: Eexp
      logical :: add_MP2_opt, comb_list
 
@@ -2664,7 +2663,6 @@ end subroutine AddF12CcouplingCorrection
 
      !Store the energies of the expanded fragment
      Eexp = AtomicFragment%energies
-
      ! Get information on how the reduction should be performed:
      call define_frag_reduction(no,nv,natoms,MyAtom,MyMolecule,AtomicFragment, &
         & red_list_occ,red_list_vir,red_comb_list,nred_occ,nred_vir)
@@ -2683,6 +2681,15 @@ end subroutine AddF12CcouplingCorrection
               & red_list_vir,red_comb_list,Occ_AOS,Vir_AOS,MyAtom,MyMolecule,OccOrbitals, &
               & VirOrbitals,mylsitem,nred_occ,nred_vir,DECinfo%FOT,redit,add_MP2_opt)
      end if
+
+     if(DECinfo%AuxReduction)then
+        nInitAuxbasis = AtomicFragment%nauxbasis
+        call PerformAuxReduction(AtomicFragment)
+        write(DECinfo%output,'(1X,a,i6,a,i6,a,f5.2,a)')  'AuxRed Done: Auxiliary reduction removed ', &
+           & nInitAuxbasis-AtomicFragment%nauxbasis, ' of ',nInitAuxbasis, ' orbitals ( ', &
+           & (nInitAuxbasis-AtomicFragment%nauxbasis)*100.0_realk/nInitAuxbasis, ' %)'
+
+     endif
 
      !==================================================================================!
      !                              Finalize subroutine                                 !

@@ -28,7 +28,8 @@ MODULE basis_type
       & print_basissetinfo, &
       & freeBrakebasinfo,initBrakebasinfo,&
       & copybrakebasinfo,buildbasisfrombrakebasinf,&
-      & print_brakebas, add_basissetinfo
+      & print_brakebas, add_basissetinfo,&
+      & buildEmptyBRAKEBASINFO
 
 CONTAINS
 !#################################################################
@@ -704,6 +705,17 @@ call mem_dealloc(BASINFO%Orb)
 call mem_dealloc(BASINFO%angmom)
 end subroutine freeBrakebasinfo
 
+subroutine buildEmptyBRAKEBASINFO(BASINFO)
+implicit none
+type(BRAKEBASINFO) :: BASINFO
+BASINFO%OriginalType = -10
+BASINFO%OriginalnAngmom = 0
+BASINFO%OriginalnOrb = 0
+BASINFO%nOrb = 0
+BASINFO%Orb = 0
+BASINFO%Angmom = 0
+end subroutine buildEmptyBRAKEBASINFO
+
 subroutine initBrakebasinfo(BASINFO,itype,nangmom,MaxnOrb)
 implicit none
 type(BRAKEBASINFO) :: BASINFO
@@ -763,27 +775,38 @@ subroutine buildbasisfrombrakebasinf(BB,NATOMS,nBB,oldBAS,newBAS,labelindex)
      CALL MEM_ALLOC(NEWBAS%ATOMTYPE,NEWBAS%natomtypes)
      DO I = 1,NEWBAS%natomtypes
         OrigI = BB(I)%OriginalType
-        JJ = 1
-        DO J=1,BB(I)%nAngmom
-           JJ = MAX(JJ,BB(I)%Angmom(J)+1)
-        ENDDO
-        NEWBAS%ATOMTYPE(I)%nAngmom = JJ
-        NEWBAS%ATOMTYPE(I)%family = OLDBAS%ATOMTYPE(OrigI)%family 
-        NEWBAS%ATOMTYPE(I)%Charge = OLDBAS%ATOMTYPE(OrigI)%Charge
-!WRONG CHANGE AT SOME POINT
-        NEWBAS%ATOMTYPE(I)%NAME  = OLDBAS%ATOMTYPE(OrigI)%NAME 
-
-        IF(BB(I)%nAngmom.NE.OLDBAS%ATOMTYPE(OrigI)%nAngmom)THEN
-           NEWBAS%ATOMTYPE(I)%NAME  = TRIM(OLDBAS%ATOMTYPE(OrigI)%NAME)//'Reduced'
-        ENDIF
-        DO J=1,NEWBAS%ATOMTYPE(I)%nAngmom !the number in the the Original Basis, and new
-         FoundAngmom = -1
-         DO JJ=1,BB(I)%nAngmom
-          IF(BB(I)%Angmom(JJ)+1.EQ.J)THEN
-             FoundAngmom = JJ !the number in BB
-          ENDIF
+        IF(OrigI.EQ.-10)THEN
+           !Empty 
+           NEWBAS%ATOMTYPE(I)%nAngmom = 1
+           NEWBAS%ATOMTYPE(I)%ToTnorb = 0
+           NEWBAS%ATOMTYPE(I)%ToTnprim = 0
+           NEWBAS%ATOMTYPE(I)%Charge = 0
+           NEWBAS%ATOMTYPE(I)%SHELL(1)%nprim = 0
+           NEWBAS%ATOMTYPE(I)%SHELL(1)%norb = 0
+           NEWBAS%ATOMTYPE(I)%SHELL(1)%nsegments = 0
+           NEWBAS%ATOMTYPE(I)%NAME = 'Empty'
+        ELSE
+         JJ = 1
+         DO J=1,BB(I)%nAngmom
+            JJ = MAX(JJ,BB(I)%Angmom(J)+1)
          ENDDO
-         IF(FoundAngmom.NE.-1)THEN
+         NEWBAS%ATOMTYPE(I)%nAngmom = JJ
+         NEWBAS%ATOMTYPE(I)%family = OLDBAS%ATOMTYPE(OrigI)%family 
+         NEWBAS%ATOMTYPE(I)%Charge = OLDBAS%ATOMTYPE(OrigI)%Charge
+         !WRONG CHANGE AT SOME POINT
+         NEWBAS%ATOMTYPE(I)%NAME  = OLDBAS%ATOMTYPE(OrigI)%NAME 
+         
+         IF(BB(I)%nAngmom.NE.OLDBAS%ATOMTYPE(OrigI)%nAngmom)THEN
+            NEWBAS%ATOMTYPE(I)%NAME  = TRIM(OLDBAS%ATOMTYPE(OrigI)%NAME)//'Reduced'
+         ENDIF
+         DO J=1,NEWBAS%ATOMTYPE(I)%nAngmom !the number in the the Original Basis, and new
+          FoundAngmom = -1
+          DO JJ=1,BB(I)%nAngmom
+           IF(BB(I)%Angmom(JJ)+1.EQ.J)THEN
+              FoundAngmom = JJ !the number in BB
+           ENDIF
+          ENDDO
+          IF(FoundAngmom.NE.-1)THEN
            JJ = FoundAngmom !the number in BB
            OrigJ = J!BB(I)%Angmom(J)+1
            IF(BB(I)%nOrb(JJ).EQ.OLDBAS%ATOMTYPE(OrigI)%SHELL(OrigJ)%nOrb)THEN
@@ -874,14 +897,14 @@ subroutine buildbasisfrombrakebasinf(BB,NATOMS,nBB,oldBAS,newBAS,labelindex)
               NEWBAS%ATOMTYPE(I)%SHELL(J)%nprim  = nprim
               NEWBAS%ATOMTYPE(I)%SHELL(J)%nsegments = newK 
            ENDIF
-         ELSE
+          ELSE
             !angmom not included 
             NEWBAS%ATOMTYPE(I)%SHELL(J)%nprim  = 0
             NEWBAS%ATOMTYPE(I)%SHELL(J)%norb  = 0
             NEWBAS%ATOMTYPE(I)%SHELL(J)%nsegments = 0             
-         ENDIF
-        ENDDO
-        DO J=NEWBAS%ATOMTYPE(I)%nAngmom+1,maxAOangmom
+          ENDIF
+         ENDDO
+         DO J=NEWBAS%ATOMTYPE(I)%nAngmom+1,maxAOangmom
            NEWBAS%ATOMTYPE(I)%SHELL(J)%nprim = -1
            NEWBAS%ATOMTYPE(I)%SHELL(J)%norb  = -1
            NEWBAS%ATOMTYPE(I)%SHELL(J)%nsegments  = -1
@@ -892,20 +915,21 @@ subroutine buildbasisfrombrakebasinf(BB,NATOMS,nBB,oldBAS,newBAS,labelindex)
               NULLIFY(NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%UCCelms)
               NULLIFY(NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%Exponents)
            ENDDO
-        ENDDO
-        ToTnorb = 0
-        ToTnprim = 0 
-        DO J=1,NEWBAS%ATOMTYPE(I)%nAngmom
-           IF(NEWBAS%Spherical)THEN
-              nOrbComp = 2*J-1
-           ELSE
-              nOrbComp = J*(J+1)/2
-           ENDIF
-           ToTnprim = ToTnprim + NEWBAS%ATOMTYPE(I)%SHELL(J)%nprim*nOrbComp
-           ToTnorb = ToTnorb + NEWBAS%ATOMTYPE(I)%SHELL(J)%norb*nOrbComp
-        ENDDO
-        NEWBAS%ATOMTYPE(I)%ToTnorb = ToTnorb
-        NEWBAS%ATOMTYPE(I)%ToTnprim = ToTnprim
+         ENDDO
+         ToTnorb = 0
+         ToTnprim = 0 
+         DO J=1,NEWBAS%ATOMTYPE(I)%nAngmom
+            IF(NEWBAS%Spherical)THEN
+               nOrbComp = 2*J-1
+            ELSE
+               nOrbComp = J*(J+1)/2
+            ENDIF
+            ToTnprim = ToTnprim + NEWBAS%ATOMTYPE(I)%SHELL(J)%nprim*nOrbComp
+            ToTnorb = ToTnorb + NEWBAS%ATOMTYPE(I)%SHELL(J)%norb*nOrbComp
+         ENDDO
+         NEWBAS%ATOMTYPE(I)%ToTnorb = ToTnorb
+         NEWBAS%ATOMTYPE(I)%ToTnprim = ToTnprim
+        ENDIF
      ENDDO
   ENDIF
   IF(NEWBAS%nChargeindex .NE. 0)THEN

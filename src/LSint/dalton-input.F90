@@ -16,7 +16,7 @@ use lattice_vectors, only: pbc_setup_default
 use basis_type, only: copy_basissetinfo, free_basissetinfo,&
      & freeBrakebasinfo,initBrakebasinfo,&
      & copybrakebasinfo,buildbasisfrombrakebasinf,print_basissetinfo,&
-     & print_brakebas, add_basissetinfo
+     & print_brakebas, add_basissetinfo, buildEmptyBRAKEBASINFO
 use basis_typetype,only: nullifyBasisset,nullifyMainBasis,&
      & BasParamLABEL,nBasisBasParam,GCTBasParam,BRAKEBASINFO,&
      & RegBasParam,CABBasParam,AuxBasParam
@@ -691,6 +691,10 @@ FRAGMENTLSITEM%input%numFragments  = lsfull%input%numFragments
 IF(IPRINT .GT. 0)THEN
    WRITE(lupri,*)'FRAGMENTLSITEM%input%BASIS%BINFO(1)'
    call print_basissetinfo(LUPRI,FRAGMENTLSITEM%input%BASIS%BINFO(1))
+   IF(lsfull%input%BASIS%WBASIS(2))THEN
+      WRITE(lupri,*)'FRAGMENTLSITEM%input%BASIS%BINFO(2)'
+      call print_basissetinfo(LUPRI,FRAGMENTLSITEM%input%BASIS%BINFO(2))
+   ENDIF
    WRITE(lupri,*)'PRINT MOLECULE AND BASIS IN CCFRAGMENT'
    CALL PRINT_MOLECULEINFO(LUPRI,FRAGMENTLSITEM%input%MOLECULE,FRAGMENTLSITEM%input%BASIS,IPRINT)
    do i=1,nBasisBasParam
@@ -782,39 +786,41 @@ DO I=1,nBASINFOARRAY
    call freeBrakebasinfo(BASINFOARRAY(I))
 ENDDO
 
-!!$iB=AuxBasParam
-!!$IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-!!$   CopyBasis(iB)=.FALSE.
-!!$   WhichAuxAos = .FALSE.
-!!$   DO I=1,fragment%NAuxBASIS
-!!$      WhichAuxAos(Fragment%AuxBASIS_IDX(I)) = .TRUE.
-!!$   ENDDO
-!!$   call mem_alloc(newTypeAUX,fragment%natoms)
-!!$   call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,fragment%NATOMS,newtypeAUX,&
-!!$     & NATOMSFULL,LUPRI,IPRINT,WhichAtoms,BASINFOARRAY,nBASINFOARRAY,WhichAuxAos,NAUXBASISFULL,iB)
-!!$   Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
-!!$        & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
-!!$   DO I=1,nBASINFOARRAY
-!!$      call freeBrakebasinfo(BASINFOARRAY(I))
-!!$   ENDDO
-!!$ENDIF
-!!$
-!!$iB=CABBasParam
-!!$IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-!!$   CopyBasis(iB)=.FALSE.
-!!$   WhichCabsAos = .FALSE.
-!!$   DO I=1,size(Fragment%CabsBASIS_IDX)
-!!$      WhichCabsAos(Fragment%CabsBASIS_IDX(I)) = .TRUE.
-!!$   ENDDO
-!!$   call mem_alloc(newTypeCABS,fragment%natoms)
-!!$   call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,fragment%NATOMS,newtypeCABS,&
-!!$        & NATOMSFULL,LUPRI,IPRINT,WhichAtoms,BASINFOARRAY,nBASINFOARRAY,WhichCabsAos,NCABSAOFULL,iB)
-!!$   Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
-!!$        & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
-!!$   DO I=1,nBASINFOARRAY
-!!$      call freeBrakebasinfo(BASINFOARRAY(I))
-!!$   ENDDO
-!!$ENDIF
+iB=AuxBasParam
+IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+   CopyBasis(iB)=.FALSE.
+   WhichAuxAos = .FALSE.
+   DO I=1,fragment%NAuxBASIS
+      WhichAuxAos(Fragment%AuxBASIS_IDX(I)) = .TRUE.
+   ENDDO
+   call mem_alloc(newTypeAUX,fragment%natoms)
+   call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,&
+        & fragment%NATOMS,newtypeAUX,NATOMSFULL,LUPRI,IPRINT,WhichAtoms,&
+        & BASINFOARRAY,nBASINFOARRAY,WhichAuxAos,NAUXBASISFULL,iB,natomtypesFull)
+   Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
+        & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
+   DO I=1,nBASINFOARRAY
+      call freeBrakebasinfo(BASINFOARRAY(I))
+   ENDDO
+ENDIF
+
+iB=CABBasParam
+IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+   CopyBasis(iB)=.FALSE.
+   WhichCabsAos = .FALSE.
+   DO I=1,size(Fragment%CabsBASIS_IDX)
+      WhichCabsAos(Fragment%CabsBASIS_IDX(I)) = .TRUE.
+   ENDDO
+   call mem_alloc(newTypeCABS,fragment%natoms)
+   call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,&
+        & fragment%NATOMS,newtypeCABS,NATOMSFULL,LUPRI,IPRINT,WhichAtoms,&
+        & BASINFOARRAY,nBASINFOARRAY,WhichCabsAos,NCABSAOFULL,iB,natomtypesFull)
+   Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
+        & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
+   DO I=1,nBASINFOARRAY
+      call freeBrakebasinfo(BASINFOARRAY(I))
+   ENDDO
+ENDIF
 
 !copy the rest 
 do iB=1,nBasisBasParam
@@ -846,21 +852,25 @@ DO i=1,fragment%natoms
 ENDDO
 call mem_dealloc(newTypeAO)
 
-!!$iB=AuxBasParam
-!!$IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-!!$   DO i=1,fragment%natoms
-!!$      fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeAUX(i)
-!!$   ENDDO
-!!$   call mem_dealloc(newTypeAUX)
-!!$ENDIF
-!!$
-!!$iB=CABBasParam
-!!$IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-!!$   DO i=1,fragment%natoms
-!!$      fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeCABS(i)
-!!$   ENDDO
-!!$   call mem_dealloc(newTypeCABS)
-!!$ENDIF
+iB=AuxBasParam
+IF(.NOT.CopyBasis(iB))THEN
+   IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+      DO i=1,fragment%natoms
+         fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeAUX(i)
+      ENDDO
+      call mem_dealloc(newTypeAUX)
+   ENDIF
+ENDIF
+
+iB=CABBasParam
+IF(.NOT.CopyBasis(iB))THEN
+   IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+      DO i=1,fragment%natoms
+         fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeCABS(i)
+      ENDDO
+      call mem_dealloc(newTypeCABS)
+   ENDIF
+ENDIF
 
 call DETERMINE_FRAGMENTNBAST(lsfull%input%MOLECULE,FRAGMENTLSITEM%input%AUXMOLECULE,&
      & lsfull%input%BASIS,LUPRI)
@@ -937,13 +947,13 @@ DO Itype = 1,lsfull%input%basis%binfo(iB)%natomtypes
    iAngNew = 1
    do ang = 0,nAngmom-1
       nOrb = lsfull%input%basis%binfo(iB)%ATOMTYPE(itype)%SHELL(ang+1)%norb
-     BASINFO%OriginalnOrb(ang+1) = nOrb
+      BASINFO%OriginalnOrb(ang+1) = nOrb
       iOrbNew = 1 
       do iOrb = 1,nOrb
          BASINFO%Orb(iOrbNew,iAngNew) = iOrb
          iOrbNew = iOrbNew +  1
       enddo
-     BASINFO%nOrb(iAngNew) = iOrbNew-1
+      BASINFO%nOrb(iAngNew) = iOrbNew-1
       IF(BASINFO%nOrb(iAngNew).NE.0)THEN
          BASINFO%angmom(iAngNew) = ang 
          iAngNew = iAngNew + 1 
@@ -953,12 +963,11 @@ DO Itype = 1,lsfull%input%basis%binfo(iB)%natomtypes
    BASINFO%nangmom = iAngNew-1 
    IF(iAngNew.EQ.1)THEN
       !atom not included 
-      call lsquit('atom not included in BASIS list, but included in ATOMS list',-1)
    ELSE
       !Determine if unique BASINFO structure
       call DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique,natomtypesFull)
       IF(unique.EQ.0)THEN
-!         print*,'OLD BASIS TYPE  UNIQUE I=',itype
+!         print*,'OLD BASIS TYPE  UNIQUE=',nBASINFOARRAY + 1 ,' Itype=',itype
 !         print*,'Brakebas:'
 !         call print_Brakebas(BASINFO,6)
          IF(nBASINFOARRAY+1.GT.NATOMS+natomtypesFull)THEN
@@ -970,7 +979,7 @@ DO Itype = 1,lsfull%input%basis%binfo(iB)%natomtypes
          call copyBrakebasinfo(BASINFO,BASINFOARRAY(nBASINFOARRAY+1))
          nBASINFOARRAY = nBASINFOARRAY + 1 
       ELSE
-!         print*,'OLD BASIS TYPE NOT UNIQUE I=',Itype
+!         print*,'OLD BASIS TYPE NOT UNIQUE=',unique,' Itype=',Itype
 !         print*,'Brakebas:'
 !         call print_Brakebas(BASINFO,6)
       ENDIF         
@@ -1035,25 +1044,32 @@ DO i=1,natomsfull
       BASINFO%nangmom = iAngNew-1 
       IF(iAngNew.EQ.1)THEN
          !atom not included 
-         call lsquit('atom not included in BASIS list, but included in ATOMS list',-1)
-      ELSE
-         !Determine if unique BASINFO structure
-         call DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique,natomtypesFull)
-         IF(unique.EQ.0)THEN
-            !         call print_Brakebas(BASINFO,6)
-            IF(nBASINFOARRAY+1.GT.NATOMS+natomtypesFull)THEN
-               print*,'Error in BuildNewBasInfoStructure1B nBASINFOARRAY=',nBASINFOARRAY
-               print*,'NATOMS',NATOMS
-               print*,'natomtypesFull',natomtypesFull
-               call lsquit('Error in BuildNewBasInfoStructure1B nBASINFOARRAY',-1)
-            ENDIF
-            call copyBrakebasinfo(BASINFO,BASINFOARRAY(nBASINFOARRAY+1))
-            nBASINFOARRAY = nBASINFOARRAY + 1 
-            newType(iAtom) = nBASINFOARRAY
-         ELSE
-            newType(iAtom) = unique
-         ENDIF
+!         call lsquit('atom not included in BASIS list, but included in ATOMS list',-1)
+         call buildEmptyBRAKEBASINFO(BASINFO)
+!         print*,'EMPTY BRAKEBASINFO'
       ENDIF
+      !Determine if unique BASINFO structure
+      call DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique,natomtypesFull)      
+      IF(unique.EQ.0)THEN
+!         print*,'OLD BASIS TYPE  UNIQUE=',nBASINFOARRAY + 1 ,' Itype=',itype
+!         print*,'Brakebas:'
+!         call print_Brakebas(BASINFO,6)
+         IF(nBASINFOARRAY+1.GT.NATOMS+natomtypesFull)THEN
+            print*,'Error in BuildNewBasInfoStructure1B nBASINFOARRAY=',nBASINFOARRAY
+            print*,'NATOMS',NATOMS
+            print*,'natomtypesFull',natomtypesFull
+            call lsquit('Error in BuildNewBasInfoStructure1B nBASINFOARRAY',-1)
+         ENDIF
+         call copyBrakebasinfo(BASINFO,BASINFOARRAY(nBASINFOARRAY+1))
+         nBASINFOARRAY = nBASINFOARRAY + 1 
+         newType(iAtom) = nBASINFOARRAY
+      ELSE
+!         print*,'OLD BASIS TYPE NOT UNIQUE=',unique,' Itype=',Itype
+!         print*,'Brakebas:'
+!         call print_Brakebas(BASINFO,6)
+         
+         newType(iAtom) = unique
+      ENDIF      
    ELSE
       iOrbitalIndex = iOrbitalIndex + lsfull%input%basis%binfo(iB)%ATOMTYPE(itype)%TotnOrb
    ENDIF

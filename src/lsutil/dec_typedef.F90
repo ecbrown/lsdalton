@@ -415,6 +415,11 @@ module dec_typedef_module
      !> Atomic Extent - include all atomic orbitals of atoms included
      logical :: AtomicExtent
 
+     ! Reduce the auxiliary orbital space during fragment reduction procedure
+     logical :: AuxReduction
+     ! The threshold (compared to FOT) used in the Reduction of auxiliary orbitals
+     real(realk) :: AuxReductionThresh
+
      !> Massively parallel MP2 (Full Molecular canonical MP2)
      logical :: MPMP2
     
@@ -1008,7 +1013,7 @@ module dec_typedef_module
      !> Corresponding basis function indices
      integer,pointer :: basis_idx(:) => null()
      !> Corresponding auxbasis function indices
-     integer,pointer :: auxbasis_idx(:) => null()
+     integer,pointer :: auxbasis_idx(:) => null()     
      !> Corresponding CABS basis function indices
      integer,pointer :: cabsbasis_idx(:) => null()
 
@@ -1820,6 +1825,9 @@ CONTAINS
     DECinfo%StressTest               = .false.
     DECinfo%AtomicExtent             = .false.
     DECinfo%MPMP2                    = .false.
+
+    DECinfo%AuxReduction             = .false.
+    DECinfo%AuxReductionThresh       = 1.0E-2_realk 
 
     !  RIMP2 settings defauls
     DECinfo%FullAuxAtomicExtent      = .false.
