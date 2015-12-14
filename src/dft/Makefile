@@ -60,8 +60,8 @@ clean :
 	$(RM) -f *.o *~ *.lst *.i *.L i.*.f v.i.*.f *.a
 
 Makefile.depend depend:  $(F90FILES) $(CFILES)
-	../tools/check_depend $(INCLUDES) > Makefile.depend
-	../tools/f90dep.pl $(CPPFLAGS) $(INCLUDES) -M../LSint -M../linears -M../lsutil -- $(F90FILES) >> Makefile.depend
+	../../tools/check_depend $(INCLUDES) > Makefile.depend
+	../../tools/f90dep.pl $(CPPFLAGS) $(INCLUDES) -M../LSint -M../linears -M../lsutil -- $(F90FILES) >> Makefile.depend
 
 libdft.a: $(OBJS) Makefile
 	-rm $@
