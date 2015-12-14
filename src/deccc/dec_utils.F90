@@ -4284,7 +4284,7 @@ end function max_batch_dimension
     logical :: SOS
     !> Total correlation energy including all corrections (e.g. F12)
     real(realk) :: Ectmp
-
+    
     if(DECinfo%F12singles) then
        Ectmp = Ecorr + EF12sing
     else
@@ -4299,13 +4299,13 @@ end function max_batch_dimension
     write(lupri,*)
     write(lupri,*)
     write(lupri,*)
-    write(lupri,'(13X,a)') '**********************************************************'
+    write(lupri,'(3X,a)') '******************************************************************************'
     if(DECinfo%full_molecular_cc) then
-       write(lupri,'(13X,a,19X,a,20X,a)') '*', 'CC ENERGY SUMMARY', '*'
+       write(lupri,'(3X,a,29X,a,30X,a)') '*', 'CC ENERGY SUMMARY', '*'
     else
-       write(lupri,'(13X,a,19X,a,19X,a)') '*', 'DEC ENERGY SUMMARY', '*'
+       write(lupri,'(3X,a,29X,a,29X,a)') '*', 'DEC ENERGY SUMMARY', '*'
     end if
-    write(lupri,'(13X,a)') '**********************************************************'
+    write(lupri,'(3X,a)') '******************************************************************************'
     write(lupri,*)
 
     ! Print reference/uncorrelated energy (HF or DFT)
@@ -4391,10 +4391,13 @@ end function max_batch_dimension
 
     ! skip error print for full calculation (0 by definition)
     if(.not.DECinfo%full_molecular_cc)then  
-       call print_energy("DEC energy + skipped pairs",Ehf+Ectmp+Eskip_est,lupri)
        IF(DECinfo%AFOC)THEN
-          call print_energy("DEC energy incl. AFOC",Ehf+Ectmp+Eskip_est+E_AFOC,lupri)
+          call print_energy("Atomic Fragment Optimization Correction (AFOC)",E_AFOC,lupri)
+          Ectmp = Ectmp+E_AFOC
+          call print_energy("DEC energy including AFOC",Ehf+Ectmp,lupri)
        ENDIF
+       call print_energy("Estimated energy from skipped pairs",Eskip_est,lupri)
+       call print_energy("DEC energy + skipped pairs",Ehf+Ectmp+Eskip_est,lupri)
        write(lupri,*)
        if(.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart))then
           call print_energy('Estimated DEC err 1',dE_est1,lupri)
@@ -4417,7 +4420,7 @@ end function max_batch_dimension
      character*(*), intent(in) :: text
      real(realk), intent(in) :: energy
 
-     character(len=28) :: printtext
+     character(len=48) :: printtext
      integer :: length,maxlength,totlength,i
 
      length = len(text)
@@ -4428,7 +4431,7 @@ end function max_batch_dimension
      if (length .gt. maxlength) then
         print*,'length=',len(text),'text:',text
         call lsquit('textlength provided to print_energy &
-           &is limited to 27 character',DECinfo%output)
+           &is limited to 47 character',DECinfo%output)
      end if
 
      ! copy text
@@ -4440,9 +4443,9 @@ end function max_batch_dimension
 
      ! print energy
      if (DECinfo%first_order) then
-        write(lupri,'(15X,2a,f20.10)') 'G: ',printtext,energy
+        write(lupri,'(5X,2a,f20.10)') 'G: ',printtext,energy
      else
-        write(lupri,'(15X,2a,f20.10)') 'E: ',printtext,energy
+        write(lupri,'(5X,2a,f20.10)') 'E: ',printtext,energy
      end if
 
   end subroutine print_energy
