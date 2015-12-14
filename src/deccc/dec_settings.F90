@@ -1059,6 +1059,18 @@ contains
       if (.not. DECinfo%CCexci) then
          call lsquit('.LCCX requires .NEXCIT under *CCRESPONSE',DECinfo%output)
       end if
+      if (DECinfo%F12) then
+         call lsquit('.LCCX and F12 are not compatible ',DECinfo%output)
+      end if
+      if (DECinfo%use_canonical) then
+         call lsquit('.LCCX requires local orbitals (remove .CANONICAL) ',DECinfo%output)
+      end if
+
+      ! Avoid distribution of full molecule quantities
+      print *, "WARNING: Deactivate explicitly distribution of full matrices with LCCX"
+      DECinfo%force_distribution      = .true.
+      DECinfo%distribute_fullmolecule = .false.
+
     end if LCCX
 
 
@@ -1332,7 +1344,7 @@ contains
     ! RICC2 
     if (DECinfo%ccmodel==MODEL_RICC2) then
        if(.not.DECinfo%full_molecular_cc .and. .not. DECinfo%lccx) then
-          call lsquit('RICC2 doesnot work with DEC (yet)!',-1)
+          call lsquit('RICC2 doesnot work with DEC (unless you use .LCCX)!',-1)
        end if
     end if
 
