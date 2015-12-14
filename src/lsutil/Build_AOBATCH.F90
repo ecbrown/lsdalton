@@ -4,14 +4,16 @@
 !> \date 2008
 MODULE BUILDAOBATCH
   use precision
+  use lsparameters
   use TYPEDEF
   use TYPEDEFTYPE
   use lsmatrix_operations_dense
   use memory_handling
   use molecule_type
+  use molecule_typetype
   use AO_type
   use AO_typetype
-
+  use basis_typetype
 TYPE ORGANIZE
    INTEGER                    :: type,Segment(maxAOangmom),atom
    INTEGER                    :: exponentindex,angmoms,ANGMOM(maxAOangmom)
@@ -22,6 +24,19 @@ TYPE AOorganizer
    INTEGER                    :: nbatches
    TYPE(ORGANIZE),pointer     :: ORG(:)
 END TYPE AOORGANIZER
+
+private
+
+public :: AOORGANIZER,ORGANIZE, BUILD_AO, init_AOmodel, set_redtype, BUILD_EMPTY_AO, &
+     & BUILD_EMPTY_NUCLEAR_AO, BUILD_EMPTY_SINGLE_NUCLEAR_AO, BUILD_EMPTY_ELFIELD_AO, &
+     & BUILD_EMPTY_PCHARGE_AO, determinenAObatches, BUILD_SHELLBATCH_AO, &
+     & build_batchesOfAOs, build_batchesOfAOs1, determine_ActualDim, &
+     & DetermineBatchIndexAndSize, build_minimalbatchesOfAOs, build_minimalbatchesOfAOs2, &
+     & MPIdistributeAOs, determine_MaxOrbitals, determine_maxBatchOrbitalsize, &
+     & SET_AO_EXTENT, SHARES_EXPONENTS, ADD_BATCH, ADD_SEGMENT_AND_CC, &
+     & ADD_SINGLESEGMENT_AND_CC, DIRECT_POINTERS, DETERMINE_nbathces, EXPAND_BATCH, ADD_CC, &
+     & DIRECT_CC_POINTERS, COPY_FROM_MODEL_AO, BUILD_BASINF, FREE_BASINF, ADD_TO_CC, &
+     & SHELL_NUMBER, ORBITAL_DEGENERACY, ATOMIC_ORBITALS, getAObatchExtent, getExtent
 
 CONTAINS
 !> \brief builds the AOitem

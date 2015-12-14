@@ -1,4 +1,11 @@
 module dft_ld_module
+  
+  private
+
+  public :: gen_oh,LD0006,LD0008,LD0012, LD0014, LD0038, LD0050, LD0086, &
+       & LD0110, LD0146, LD0170, LD0194, LD0230, LD0266, LD0302, LD0350, &
+       & LD0434, LD0590, LD0770, LD0974, LD1202, LD1454
+
   contains
   subroutine gen_oh(code, num, x, y, z, w, a, b, v)
     implicit logical(a-z)

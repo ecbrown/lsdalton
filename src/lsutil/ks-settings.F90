@@ -11,6 +11,13 @@ SAVE
   LOGICAL :: do_increment
   LOGICAL :: SaveF0andD0
   TYPE(Matrix) :: incrD0(1), incrF0(1), incrDdiff(1)
+
+  private
+
+  public :: incremental_scheme,do_increment,SaveF0andD0,incrD0,incrF0,&
+       & incrDdiff,ks_free_incremental_fock,ks_init_incremental_fock,&
+       & ks_init_linesearch_fock,ks_free_linesearch_fock,activate_incremental,&
+       & II_dftdispcheck
 CONTAINS
 
 subroutine ks_free_incremental_fock

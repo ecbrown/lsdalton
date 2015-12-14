@@ -871,7 +871,7 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
 #ifdef VAR_ICHOR
   use IchorSaveGabMod
 #endif
-  use lsmpi_type,only: NullifyMPIbuffers
+  use lsmpi_typeParam,only: NullifyMPIbuffers
   implicit none
   logical, intent(inout)     :: OnMaster
   integer, intent(inout)     :: lupri, luerr
@@ -951,6 +951,7 @@ SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_type
+  use lsmpi_Bcast
   use lsmpi_param
 #endif
   use gpu_device_handling, only: shutdown_GPU_devices

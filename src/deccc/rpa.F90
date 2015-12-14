@@ -497,10 +497,10 @@ contains
     write(*,*) 'Total nodes in fock_para',nnod,'from',me
 #endif
 
-   vs = t2%tdim(1)
-   os = t2%tdim(3)
-   no = iajb%dims(1)
-   nv = iajb%dims(2)
+   vs = t2%get_tdim_idx(1)
+   os = t2%get_tdim_idx(3)
+   no = iajb%get_dims_idx(1)
+   nv = iajb%get_dims_idx(2)
 
    call tensor_ainit(E1,[nv,nv],2,tdims = [vs,vs],local=local, atype="TDAR")
    call tensor_ainit(E2,[no,no],2,tdims = [os,os],local=local, atype="TDAR")
@@ -517,7 +517,7 @@ contains
    call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord,force_sync=.true.)
 
 
-   call tensor_ainit(Pijab_om2,omega2%dims,4,local=local,tdims=int(omega2%tdim,kind=tensor_int),&
+   call tensor_ainit(Pijab_om2,omega2%get_dims(),4,local=local,tdims=int(omega2%get_tdim(),kind=tensor_int),&
       &atype="TDAR",fo=int(omega2%offset,kind=tensor_int))
 
    call tensor_free(E1)
@@ -931,16 +931,16 @@ contains
    vvf%access_type    = AT_ALL_ACCESS
    if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
     !write(*,*) 'Total nodes in fock_para',nnod,'from',me
-   os     = iajb%tdim(1)
-   vs     = iajb%tdim(2)
+   os     = iajb%get_tdim_idx(1)
+   vs     = iajb%get_tdim_idx(2)
    sdim1 = [vs,os,os,vs]
    sdim2 = [vs,os,vs,os]
 #endif
 
-   vs = t2%tdim(1)
-   os = t2%tdim(3)
-   no = iajb%dims(1)
-   nv = iajb%dims(2)
+   vs = t2%get_tdim_idx(1)
+   os = t2%get_tdim_idx(3)
+   no = iajb%get_dims_idx(1)
+   nv = iajb%get_dims_idx(2)
 
    call tensor_ainit(E1,[nv,nv],2,tdims = [vs,vs],local=local, atype="TDAR")
    call tensor_ainit(E2,[no,no],2,tdims = [os,os],local=local, atype="TDAR")
@@ -962,7 +962,7 @@ contains
    call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord,force_sync=.true.)
 
 
-   call tensor_ainit(Pijab_om2,omega2%dims,4,local=local,tdims=int(omega2%tdim,kind=tensor_int),&
+   call tensor_ainit(Pijab_om2,omega2%get_dims(),4,local=local,tdims=int(omega2%get_tdim(),kind=tensor_int),&
       &atype="TDAR",fo=int(omega2%offset,kind=tensor_int))
 
    call tensor_free(E1)
@@ -1182,8 +1182,8 @@ contains
 !   iajb%access_type   = AT_ALL_ACCESS
 !   t2%access_type     = AT_ALL_ACCESS
 !   if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
-!   os     = iajb%tdim(1)
-!   vs     = iajb%tdim(2)
+!   os     = iajb%get_tdim_idx(1)
+!   vs     = iajb%get_tdim_idx(2)
 !   sdim1 = [vs,os,os,vs]
 !   sdim2 = [vs,os,vs,os]
 !    write(*,*) 'Total nodes in rest of rpa residual',nnod,'from',me
@@ -1284,7 +1284,7 @@ contains
 !   
 !
 !    omegaw1 = tensor_ainit([nvirt,nvirt,nocc,nocc],4,atype='TDAR',local=.false.)
-!    !write(*,*) 'omegaw1 tdim=',omegaw1%tdim
+!    !write(*,*) 'omegaw1 tdim=',omegaw1%get_tdim()
 !    !write(*,*) 'omegaw1 dims=',omegaw1%dims
 !    !write(*,*) 'omegaw1 tile=',omegaw1%ntiles
 !
@@ -1293,7 +1293,7 @@ contains
 !!      call array4_reorder(omega2,[1,3,2,4])
 !!      call tensor_convert(omega2%val,omegaw1)
 !!      !write(msg,*) 'Norm of omegaw1',infpar%lg_mynum
-!!      write(*,*) 'omegaw1 tdim=',omegaw1%tdim
+!!      write(*,*) 'omegaw1 tdim=',omegaw1%get_tdim()
 !!      !call print_norm(omegaw1,msg)
 !!    endif
 !!#else
@@ -1533,7 +1533,7 @@ contains
 !    !> on return Ec contains the correlation energy
 !    real(realk) :: E1,E2,Ec
 !    real(realk),pointer :: t(:,:,:,:)
-!    integer :: lt,i,j,a,b,o(t2%mode),da,db,di,dj
+!    integer :: lt,i,j,a,b,o(t2%get_mode()),da,db,di,dj
 !
 !#ifdef VAR_MPI
 !    !Get the slaves to this routine
@@ -1545,12 +1545,12 @@ contains
 !
 !    E2=0.0E0_realk
 !    Ec=0.0E0_realk
-!    do lt=1,t2%nlti
+!    do lt=1,t2%get_nlti()
 !      call ass_D1to4(t2%ti(lt)%t,t,t2%ti(lt)%d)
 !      !get offset for global indices
-!      call get_midx(t2%ti(lt)%gt,o,t2%ntpm,t2%mode)
-!      do j=1,t2%mode
-!        o(j)=(o(j)-1)*t2%tdim(j)
+!      call get_midx(t2%ti(lt)%gt,o,t2%ntpm,t2%get_mode())
+!      do j=1,t2%get_mode()
+!        o(j)=(o(j)-1)*t2%get_tdim_idx(j)
 !      enddo
 !
 !      da = t2%ti(lt)%d(1)
@@ -1593,7 +1593,7 @@ contains
 !    !> on return Ec contains the correlation energy
 !    real(realk) :: E2,Ec
 !    real(realk),pointer :: t(:,:,:,:)
-!    integer :: lt,i,j,a,b,o(t2%mode),da,db,di,dj
+!    integer :: lt,i,j,a,b,o(t2%get_mode()),da,db,di,dj
 !
 !#ifdef VAR_MPI
 !    !Get the slaves to this routine
@@ -1605,12 +1605,12 @@ contains
 !
 !    E2=0.0E0_realk
 !    Ec=0.0E0_realk
-!    do lt=1,t2%nlti
+!    do lt=1,t2%get_nlti()
 !      call ass_D1to4(t2%ti(lt)%t,t,t2%ti(lt)%d)
 !      !get offset for global indices
-!      call get_midx(t2%ti(lt)%gt,o,t2%ntpm,t2%mode)
-!      do j=1,t2%mode
-!        o(j)=(o(j)-1)*t2%tdim(j)
+!      call get_midx(t2%ti(lt)%gt,o,t2%ntpm,t2%get_mode())
+!      do j=1,t2%get_mode()
+!        o(j)=(o(j)-1)*t2%get_tdim_idx(j)
 !      enddo
 !
 !      da = t2%ti(lt)%d(1)
@@ -1714,6 +1714,7 @@ end module rpa_module
 !end subroutine rpa_res_slave
 
 subroutine rpa_fock_slave()
+  use precision
   use dec_typedef_module
   use typedeftype,only:lsitem
   use tensor_interface_module

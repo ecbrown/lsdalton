@@ -17,16 +17,18 @@ MODULE IchorErimoduleHost
        & mem_allocated_global
   use basis_typetype,only: RegBasParam,CABBasParam
   use dec_typedef_module, only: DecAObatchinfo
-public:: MAIN_ICHORERI_DRIVER, SCREEN_ICHORERI_DRIVER, &
-     & determine_MinimumAllowedAObatchSize, &
-     & determine_Ichor_nbatchesofAOS, determine_Ichor_batchesofAOS,&
-     & determine_Ichor_nAObatches, FREE_SCREEN_ICHORERI,&
-     & screen_ichoreri_retrieve_gabdim,screen_ichoreri_retrieve_gab,&
-     & MAIN_LINK_ICHORERI_DRIVER, MAIN_ICHORERI_MOTRANS_DRIVER, &
-     & write_ichoreri_info, main_ichoreri_readdriver,&
-     & determine_Ichor_ActualDim,write_ichor2centereri_info,&
-     & MAIN_ICHOR2CenterERI_DRIVER
-private
+
+  public:: MAIN_ICHORERI_DRIVER, SCREEN_ICHORERI_DRIVER, &
+       & determine_MinimumAllowedAObatchSize, &
+       & determine_Ichor_nbatchesofAOS, determine_Ichor_batchesofAOS,&
+       & determine_Ichor_nAObatches, FREE_SCREEN_ICHORERI,&
+       & screen_ichoreri_retrieve_gabdim,screen_ichoreri_retrieve_gab,&
+       & MAIN_LINK_ICHORERI_DRIVER, MAIN_ICHORERI_MOTRANS_DRIVER, &
+       & write_ichoreri_info, main_ichoreri_readdriver,&
+       & determine_Ichor_ActualDim,write_ichor2centereri_info,&
+       & MAIN_ICHOR2CenterERI_DRIVER
+  private
+
 CONTAINS
 SUBROUTINE determine_MinimumAllowedAObatchSize(setting,iAO,AOSPEC,MinimumAllowedAObatchSize)
 implicit none

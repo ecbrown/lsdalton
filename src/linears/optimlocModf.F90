@@ -21,6 +21,8 @@ module optimlocMOD
   use orbspread_hess_prec_mod
   use decompMod
   use integralinterfaceMod
+  use ARHmodule
+
 private
 public :: optimloc
 CONTAINS
@@ -203,7 +205,6 @@ CONTAINS
 !> passed shold be set to .true. otherwise orbspread_hesslin()
 !> must be considered broken.
 subroutine orbspread_hesslin_unitest(passed)
-  use orbspread_module
   implicit none
   logical, intent(out)   :: passed
   integer,parameter      :: m=3,norb=4
@@ -316,7 +317,6 @@ end subroutine orbspread_hesslin_unitest
 !> passed shold be set to .true. otherwise orbspread_gradx()
 !> must be considered broken.
 subroutine orbspread_gradx_unitest(passed)
-  use orbspread_module
   implicit none
   logical, intent(out)   :: passed
   integer,parameter      :: m=3,norb=4
@@ -396,7 +396,6 @@ subroutine orbspread_gradx_unitest(passed)
 end subroutine orbspread_gradx_unitest
 
 subroutine orbspread_precond_unitest(passed)
-  use orbspread_module
   implicit none
   logical, intent(out)   :: passed
   integer,parameter      :: m=3,norb=4
@@ -475,7 +474,6 @@ end subroutine orbspread_precond_unitest
 
 
 subroutine exp_unitest(passed)
-  use matrix_util
   implicit none
   logical, intent(out)   :: passed
   integer, parameter     :: norb=4
@@ -520,10 +518,6 @@ subroutine exp_unitest(passed)
 end subroutine exp_unitest
 
 subroutine orbspread_solver_unitest(passed)
-  use orbspread_module
-  !use decompMod
-  use ARHmodule
-
   implicit none
   logical, intent(out)   :: passed
   integer,parameter      :: m=3,norb=4
@@ -632,10 +626,6 @@ subroutine orbspread_solver_unitest(passed)
 end subroutine orbspread_solver_unitest
 
 subroutine orbspread_solver_unitest2(passed)
-  use orbspread_module
-  !use decompMod
-  use ARHmodule
-
   implicit none
   logical, intent(out)   :: passed
   integer,parameter      :: m=3,norb=4
@@ -749,10 +739,6 @@ end subroutine orbspread_solver_unitest2
 
 
 subroutine orbspread_precond_unitest2(passed)
-  use orbspread_module
-  !use decompMod
-  use ARHmodule
-
   implicit none
   logical, intent(out)   :: passed
   integer,parameter      :: m=3,norb=4

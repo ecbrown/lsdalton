@@ -6,9 +6,10 @@
 
 module matrix_operations_scalapack
 
-  use memory_handling
-  use matrix_module
-  use LSmatrix_type
+  use memory_handling,only: mem_alloc,mem_dealloc,&
+       & mem_allocated_mem_type_matrix, mem_realsize
+  use matrix_module,only: matrix
+  use LSmatrix_type,only: lsmatrix
   use precision
   use lsparameters
 #ifdef VAR_MPI
@@ -36,7 +37,6 @@ module matrix_operations_scalapack
      integer(kind=ls_mpik) :: mynum  !rank or process ID
      integer(kind=ls_mpik) :: comm  !grid MPI communicator
   end type Grid
-  save
   integer,parameter  :: Job_gridinit = 1
   integer,parameter  :: Job_init = 2
   integer,parameter  :: Job_free = 3
@@ -89,7 +89,7 @@ module matrix_operations_scalapack
   integer,parameter  :: Job_min = 50
   integer,parameter  :: Job_scal_dia_vec = 51
   integer,parameter  :: Job_to_full3D = 52
-  Type(Grid) SLGrid
+  Type(Grid) :: SLGrid
   
   Type(Matrix) :: darray(500)
   integer  :: BLOCK_SIZE
@@ -102,6 +102,41 @@ module matrix_operations_scalapack
   integer :: gridinfo_mynblocks
   integer,pointer :: gridinfo_myblocks(:) 
 
+  private
+
+  public :: DARRAY_NULLIFY,DARRAY_FREEALL,FREE_IN_DARRAY,PDM_SYNC,PDM_MATRIXSYNC,&
+       & mat_scalapack_init,mat_scalapack_random,mat_scalapack_free,&
+       & mat_scalapack_set_from_full,mat_scalapack_to_full,mat_scalapack_to_full3D,&
+       & mat_scalapack_add_block,mat_scalapack_retrieve_block,scalapack_transform_aux,&
+       & mat_scalapack_setlowertriangular_zero,&
+       & scalapack_setlowertriangular_zero_aux,mat_scalapack_scal_dia,mat_scalapack_scal_dia_vec,&
+       & mat_scalapack_scal,mat_scalapack_copy,mat_scalapack_assign,mat_scalapack_trans,&
+       & mat_scalapack_daxpy, mat_scalapack_print_local,mat_scalapack_print_global,&
+       & mat_scalapack_add,mat_scalapack_mul,mat_scalapack_dger,mat_scalapack_hmul,&
+       & mat_scalapack_hdiv,mat_scalapack_dmul,mat_scalapack_density_from_orbs,&
+       & mat_scalapack_abs_max_elm,mat_scalapack_max_elm,mat_scalapack_min_elm,&
+       & mat_scalapack_max_diag_elm,mat_scalapack_extract_diagonal,mat_scalapack_add_identity,&
+       & mat_scalapack_zero,mat_scalapack_diag_f,mat_scalapack_diag_f_aux,mat_scalapack_dsyev,&
+       & mat_scalapack_dsyev_aux,mat_scalapack_dsyevx,mat_scalapack_dpotrf,mat_scalapack_dpotrs,&
+       & mat_scalapack_ao_precond,&
+       & mat_scalapack_tr,mat_scalapack_trAB,mat_scalapack_dotproduct,mat_scalapack_sqnorm2, &
+       & mat_scalapack_outdia_sqnorm2,SLGrid,scalapack_nodtot,scalapack_mynum,scalapack_comm,&
+       & scalapack_mpi_set,scalapack_member,Grid,Job_gridinit, Job_init, Job_free, Job_from_full, &
+       & Job_to_full, Job_assign, Job_trans, Job_trace, Job_set, Job_dotproduct, Job_scal, &
+       & Job_daxpy, Job_mul, Job_max, Job_maxdiag, Job_outdia_sqnrm2, Job_extract_diag, &
+       & Job_ao_precond, Job_add_identity, Job_scal_diag, Job_zerohalf, Job_get_column, &
+       & Job_set_column, Job_write_unit, Job_read_unit, Job_gpopen, Job_gpclose, Job_gprewind, &
+       & Job_eig, Job_gridexit, Job_absmax, Job_diag_f, Job_rand, Job_retrieve_block, &
+       & Job_density_from_orbs, Job_dsyev, Job_dpotrf, Job_dpotrs, Job_test_to_full, &
+       & Job_add_block, Job_print_global, Job_dsyevx, Job_setlowertriangular_zero, Job_scal_dia, &
+       & Job_dmul, Job_hmul, Job_dger, Job_create_block, Job_hdiv, Job_min, Job_scal_dia_vec, &
+       & Job_to_full3D,BLOCK_SIZE, ALLOC_IN_DARRAY,indxl2g, PLUGIN_MAX,PLUGIN_SQ2,PLUGIN_EXTRACT,&
+       & PLUGIN_ADD,DLEN_, mat_scalapack_create_block, GRIDINFO_FREE, GRIDINFO_SETUP,&
+       & fillVisual,STA_null,STA_BuildAlocalFromBuffer,STA_BuildAllBufferFromFull, &
+       & STA_BuildFullFromAllBuffer,STA_BuildBufferFromAlocal,STA_BuildBufferFromFull,&
+       & PDM_DSCINIT, pdladiag, mat_scalapack_dsyevx_aux, mat_scalapack_dpotrf_aux,&
+       & mat_scalapack_dpotrs_aux, mat_scalapack_ao_precond_aux, scalapack_scal_dia_aux,&
+       & scalapack_scal_dia_vec_aux
   contains
     SUBROUTINE DARRAY_NULLIFY
       IMPLICIT NONE
@@ -1140,7 +1175,8 @@ module matrix_operations_scalapack
     INTEGER :: J,IP,IQ,P,Q,ip2,iq2,NBJ,NBI,iproc,preproc,nprow,npcol
     integer :: ndim1,ndim2,TMP(4),RowSize,ColSize
     integer :: nRowBlocks,nColBlocks,iBlock,local_i,local_j,RowSource,ColSource
-    integer :: pcolcoord,prowcoord,mynum,target_ndim,startblock,nBlocksRow,nBlocksCol,jBlock,nblocks,II,tmpI,nunique,srow2,srow1,scol2,scol1
+    integer :: pcolcoord,prowcoord,mynum,target_ndim,startblock,nBlocksRow,nBlocksCol
+    integer :: jBlock,nblocks,II,tmpI,nunique,srow2,srow1,scol2,scol1
     integer,pointer :: blocks(:),blocks2(:),blocks3(:)
     TYPE(matrix),pointer :: localA(:)
     real(realk),pointer :: Bfull(:,:)
@@ -3246,6 +3282,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
    use matrix_operations_scalapack
    use memory_handling
    use matrix_module
+   use lsparameters
 #ifdef VAR_MPI
    use infpar_module
    use lsmpi_type
@@ -3309,13 +3346,17 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
  END SUBROUTINE PDM_GRIDINIT
 
  SUBROUTINE PDM_SLAVE
+   use precision
    use matrix_operations_scalapack
    use memory_handling
    use matrix_module
+   use lsparameters
+   use LSmatrix_type
 #ifdef VAR_MPI
    use infpar_module
    use lsmpi_type
    use lsmpi_param
+   use lsmpi_module
 #endif
    IMPLICIT NONE
    TYPE(Matrix) :: A, B, C, AUX
@@ -3727,9 +3768,11 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
    use matrix_operations_scalapack
    use memory_handling
    use matrix_module
+   use lsparameters
 #ifdef VAR_MPI
    use infpar_module
    use lsmpi_type
+   use lsmpi_param
 #endif
    IMPLICIT NONE
    INTEGER :: IERR   

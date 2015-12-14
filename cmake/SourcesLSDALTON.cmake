@@ -22,10 +22,12 @@
 set(LSUTIL_PRECISION_SOURCES
     src/lsutil/ls_precision.F90
     src/lsutil/lsmpi_mod.F90
-    src/lsutil/lsmpiParam.F90
     )
 set(LSUTIL_MATRIXM_SOURCES
+    src/lsutil/lsmpiParam.F90
     src/lsutil/matrix_module.F90
+    src/lsutil/LSmatrixType.F90
+    src/lsutil/lsmpiTypeParam.F90
     )
 #These files are only allowed to use precision or Matrix_module
 #Usually these only contain type definitians
@@ -36,7 +38,6 @@ set(LSUTIL_COMMON_C_SOURCES
 set(LSUTIL_TYPE_SOURCES
     src/lsutil/file-operations.F90
     src/lsutil/ls_parameters.F90
-    src/lsutil/LSmatrixType.F90
     src/lsutil/fundamental.F90
     src/lsutil/lstensorType.F90
     src/lsutil/dftType.F90
@@ -79,9 +80,14 @@ set(LSUTIL_COMMON_SOURCES6
 set(LSUTIL_COMMON_SOURCES7
     src/lsutil/crayio_util.F90
     src/lsutil/memory.F90
+    src/lsutil/lsmpiBcast.F90
+    src/lsutil/lsmpiSendRecv.F90
+    src/lsutil/lsmpiReduction.F90
     )
 
 set(LSUTIL_COMMON_SOURCES8
+    src/lsutil/lsmpiBuffer.F90
+    src/lsutil/lsmpiOneSided.F90
     src/lsutil/lsmpiType.F90
     src/lsutil/common_utilities.F90
     )
@@ -98,10 +104,11 @@ set(LSUTIL_MATRIXO_C_SOURCES
     src/lsutil/myPAPI_set_inherit.c
     )
 set(LSUTIL_MATRIXU_SOURCES
-    src/lsutil/mat-operations-aux.F90
     src/lsutil/mat-operations-essential.F90
+    src/lsutil/mat-operations-aux.F90
     src/lsutil/matrix_utilities.F90
     src/lsutil/matp-operations-essential.F90
+    src/lsutil/lsmatop_dense.F90
     )
 set(LSUTIL_TYPEOP_SOURCES
     src/lsutil/SphCartMatrices.F90
@@ -109,7 +116,6 @@ set(LSUTIL_TYPEOP_SOURCES
     src/lsutil/gridgeneration_memory.F90
     src/lsutil/lapack_interface.F90
     src/lsutil/TestMPI.F90
-    src/lsutil/lsmatop_dense.F90
     src/lsutil/grid_utilities.F90
     src/lsutil/mat3dim.F90
     src/lsutil/papi.F90
@@ -387,213 +393,6 @@ set(FMM_SOURCES
     src/mm/mm_tree_T_buffer.F90
     src/mm/cbifmm.F90
     )
-#    src/IchorIntegrals/AGC_CPU_BuildRJ000Gen.SP.F90
-#    src/IchorIntegrals/AGC_CPU_BuildRJ000Seg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPAGen.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPBGen.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPCGen.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPDGen.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPASegQ.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPBSegQ.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPCSegQ.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPDSegQ.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPASegP.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPBSegP.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPCSegP.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPDSegP.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPASeg.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPBSeg.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPCSeg.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPDSeg.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPASeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPBSeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPCSeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_CPU_VerticalRecurrenceQPDSeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_GPU_BuildRJ000Gen.SP.F90
-#    src/IchorIntegrals/AGC_GPU_BuildRJ000Seg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPAGen.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPBGen.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPCGen.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPDGen.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPASegQ.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPBSegQ.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPCSegQ.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPDSegQ.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPASegP.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPBSegP.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPCSegP.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPDSegP.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPASeg.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPBSeg.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPCSeg.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPDSeg.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPASeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPBSeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPCSeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_GPU_VerticalRecurrenceQPDSeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoCGen1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoCGen2.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoDGen1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoDGen2.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceDtoAGen.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceCtoAGen.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceBtoCGen1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceBtoDGen1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceDtoBGen.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceCtoBGen.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoCSegQ1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoCSegQ2.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoCSegQ3.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoDSegQ1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoDSegQ2.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceDtoASegQ.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceCtoASegQ.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceBtoCSegQ1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceBtoDSegQ1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceDtoBSegQ.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceCtoBSegQ.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoCSegP1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoCSegP2.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoCSegP3.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoDSegP1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoDSegP2.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceDtoASegP.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceCtoASegP.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceBtoCSegP1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceBtoDSegP1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceDtoBSegP.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceCtoBSegP.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoCSeg1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoCSeg2.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoCSeg3.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoDSeg1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoDSeg2.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceDtoASeg.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceCtoASeg.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceBtoCSeg1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceBtoDSeg1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceDtoBSeg.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceCtoBSeg.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoCSeg1Prim1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoCSeg1Prim2.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoDSeg1Prim1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceAtoDSeg1Prim2.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceDtoASeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceCtoASeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceBtoCSeg1Prim1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceBtoDSeg1Prim1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceDtoBSeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_CPU_TransferRecurrenceCtoBSeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoCGen1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoCGen2.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoDGen1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoDGen2.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceDtoAGen.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceCtoAGen.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceBtoCGen1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceBtoDGen1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceDtoBGen.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceCtoBGen.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoCSegQ1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoCSegQ2.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoCSegQ3.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoDSegQ1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoDSegQ2.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceDtoASegQ.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceCtoASegQ.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceBtoCSegQ1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceBtoDSegQ1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceDtoBSegQ.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceCtoBSegQ.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoCSegP1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoCSegP2.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoCSegP3.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoDSegP1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoDSegP2.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceDtoASegP.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceCtoASegP.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceBtoCSegP1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceBtoDSegP1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceDtoBSegP.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceCtoBSegP.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoCSeg1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoCSeg2.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoCSeg3.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoDSeg1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoDSeg2.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceDtoASeg.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceCtoASeg.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceBtoCSeg1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceBtoDSeg1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceDtoBSeg.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceCtoBSeg.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoCSeg1Prim1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoCSeg1Prim2.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoDSeg1Prim1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceAtoDSeg1Prim2.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceDtoASeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceCtoASeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceBtoCSeg1Prim1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceBtoDSeg1Prim1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceDtoBSeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_GPU_TransferRecurrenceCtoBSeg1Prim.SP.F90
-#    src/IchorIntegrals/AGC_CPU_HorizontalRecurrencePAtoB.SP.F90
-#    src/IchorIntegrals/AGC_CPU_HorizontalRecurrencePBtoA.SP.F90
-#    src/IchorIntegrals/AGC_GPU_HorizontalRecurrencePAtoB.SP.F90
-#    src/IchorIntegrals/AGC_GPU_HorizontalRecurrencePBtoA.SP.F90
-#    src/IchorIntegrals/AGC_CPU_HorizontalRecurrenceQCtoD.SP.F90
-#    src/IchorIntegrals/AGC_CPU_HorizontalRecurrenceQDtoC.SP.F90
-#    src/IchorIntegrals/AGC_GPU_HorizontalRecurrenceQCtoD.SP.F90
-#    src/IchorIntegrals/AGC_GPU_HorizontalRecurrenceQDtoC.SP.F90
-#    src/IchorIntegrals/AGC_CPU_SphContractOBS1.SP.F90
-#    src/IchorIntegrals/AGC_CPU_SphContractOBS2.SP.F90
-#    src/IchorIntegrals/AGC_GPU_SphContractOBS1.SP.F90
-#    src/IchorIntegrals/AGC_GPU_SphContractOBS2.SP.F90
-#    src/IchorIntegrals/AGC_GPU_PrimContractSegQ.SP.F90
-#    src/IchorIntegrals/AGC_GPU_PrimContractSegP.SP.F90
-#    src/IchorIntegrals/AGC_GPU_PrimContractGen.SP.F90
-#    src/IchorIntegrals/AGC_CPU_PrimContractSegQ.SP.F90
-#    src/IchorIntegrals/AGC_CPU_PrimContractSegP.SP.F90
-#    src/IchorIntegrals/AGC_CPU_PrimContractGen.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_McM_general.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_McM_Ecoeff_general.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_McM_Ecoeff_specR.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_McM_Ecoeff_specL.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_McM_Ecoeff_specL2.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_McM_WTUV_general.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_Gen.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_SegQ.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_SegP.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_Seg.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_Seg1Prim.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_Gen.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_SegQ.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_SegP.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_Seg.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_Seg1Prim.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_Gen2.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_SegQ2.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_SegP2.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_Seg2.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_Seg1Prim2.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_Gen2.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_SegQ2.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_SegP2.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_Seg2.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_Seg1Prim2.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_GenSize.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_SegQSize.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_SegPSize.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_SegSize.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_CPU_OBS_Seg1PrimSize.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_GenSize.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_SegQSize.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_SegPSize.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_SegSize.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_GPU_OBS_Seg1PrimSize.SP.F90
-#    src/IchorIntegrals/IchorEri_GabIntegral_OBS_Gen.SP.F90
-#    src/IchorIntegrals/IchorEri_GabIntegral_OBS_Seg.SP.F90
-#    src/IchorIntegrals/IchorEri_CoulombIntegral_McM_SSSS.F90
 set(LSINT_SOURCES
     src/LSint/IchorInterface.F90
     src/LSint/dft_gridLL.F90

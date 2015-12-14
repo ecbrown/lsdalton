@@ -18,6 +18,9 @@ module crayio_tools_module
   !> Keeping control of which file units are available
   logical,save :: available_file_units(max_number_files)=.true.
 
+  private
+  public :: available_file_units,files_opened,max_number_files,openfile,&
+       & closefile,copyfile,get_available_file_unit,readvector,writevector
 
   contains
 

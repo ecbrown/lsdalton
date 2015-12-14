@@ -8,13 +8,17 @@ MODULE LSTENSOR_OPERATIONSMOD
   use matrix_operations_csr, only: zeroCSR,mat_csr_allocate
   use matrix_operations_scalapack
   use matrix_operations
-  use memory_handling
+  use memory_handling, only: mem_allocated_mem_lstensor, &
+       & mem_deallocated_mem_lstensor, mem_alloc, mem_dealloc,&
+       & mem_intsize, mem_shortintsize, mem_realsize
   use OD_Type
   use AO_Type
   use OD_TypeType
   use AO_TypeType
+  use LSmatrix_type
 #ifdef VAR_MPI
   use infpar_module
+  use lsmpi_type
 #endif
   use LSTENSORmem
   INTERFACE Build_mat_from_lst
@@ -38,6 +42,48 @@ MODULE LSTENSOR_OPERATIONSMOD
      REAL(REALK),pointer :: MAT4dim(:,:,:,:)
      REAL(REALK),pointer :: MAT5dim(:,:,:,:,:)
   END TYPE LSTAUXITEM
+
+  private
+
+  public :: SLSAOTENSOR_nullify,SLSAOTENSOR_copy, SLSAOTENSOR_p_copy, &
+       & LSAOTENSOR_print, LSAOTENSOR_nullify, LSAOTENSOR_copy, &
+       & LSAOTENSOR_p_copy, LSTENSOR_print, LSTENSOR_nullify, LSTENSOR_copy, &
+       & LSTENSOR_free, LSTENSOR_local_free, LSTENSOR_ZERO, INIT_LSTENSOR_5DIM, &
+       & Init_lstensor_1dim, copy_lstensor_to_lstensor, &
+       & build_sublstensor_from_full_lstensor, memdist_lstensor_BuildFromScalapack, &
+       & memdist_lstensor_BuildToScalapack, memdist_lstensor_zero_lowerTriangularMat, &
+       & memdist_lstensor_SetupFullinfo, memdist_lstensor_SetupLocalinfo, &
+       & build_empty_sublstensor, alloc_build_empty_sublstensor, &
+       & BUILD_FULL_5DIM_FROM_LSTENSOR, Build_full_4dim_from_lstensor, &
+       & Build_full_3dim_from_lstensor, Build_full_2dim_from_lstensor, &
+       & BuildFromlstensor_aux, nullify_LSTAUXITEM, FiveDim_FuncLstSub, &
+       & FourDim_FuncLstSub, ThreeDim12_FuncLstSub, ThreeDim13_FuncLstSub, &
+       & ThreeDim_FuncLstSub, twoDim12_FuncLstSub, twoDim13_FuncLstSub, &
+       & twoDim_FuncLstSub, SMat_FuncLstSub, aMat_FuncLstSub, FromaMat_FuncLstSub, &
+       & nnz1_FuncLstSub, CSR1_FuncLstSub, nnz2_FuncLstSub, CSR2_FuncLstSub, &
+       & opt1UnresMatS_FuncLstSub, opt2UnresMatS_FuncLstSub, opt1UnresMatA_FuncLstSub, &
+       & opt2UnresMatA_FuncLstSub, add2dim_FuncLstSub, elmsFrom5dim_FuncLstSub, &
+       & Build_full_shortint2dim_from_lstensor, Lstensor_BuildAtomicGab, &
+       & determine_maxabsval, INIT_SCREENING_LSTENSOR, INIT_PS_LSTENSOR, &
+       & INIT_CS_LSTENSOR, Set_lst_maxgabelms, Set_lst_maxprimgabelms, &
+       & Set_lst_maxprimgab, determine_maxprimgab, build_Nuclearlstensor, &
+       & BUILD_SINGLEMAT_FROM_LST, Build_single_dense_mat_from_lst, &
+       & Build_single_csr_mat_from_lst, Build_array_csr_mat_from_lst, Qsort_csr, &
+       & INSERTION_csr, Partition_csr, Build_single_unres_mat_from_lst, &
+       & BUILD_MATARRAY_FROM_LST, Build_dense_matarray_from_lst, &
+       & Build_unres_matarray_from_lst, BUILD_LST_FROM_MATARRAY_FALLBACK, &
+       & BUILD_LST_FROM_MATARRAY, BUILD_LST_FROM_DENSE_MATARRAY, &
+       & LSTENSOR_FORCE_SYMMAT_TO_TRIANGULARMAT, force_symElms_to_triangularElms2, &
+       & force_symElms_to_triangularElms, set_lowerelms_triangular_zero, &
+       & LSTENSOR_FULL_SYMMAT_FROM_TRIANGULARMAT, FULL_SYMELMS_FROM_TRIANGULARELMS, &
+       & FULL_SYMELMS_FROM_TRIANGULARELMS2, LSTENSOR_ZERO_LOWERTRIANGULAR, &
+       & ADD_SUBLSTENSOR_TO_FULL_LSTENSOR, ADD_LSTENSOR_TO_LSTENSOR, &
+       & init_MBIE_lstensor_5dim, init_gradientlstensor, init_pcharge_lstensor, &
+       & build_grad_from_gradlstensor, build_gradlstensor_from_grad, &
+       & Build_lstensor_from_full_5dim, Build_lstensor_from_full_3dim, &
+       & Build_lstensor_from_full_2dim, ADD_FULL_2DIM_TO_LSTENSOR, &
+       & determineODscreening, build_BatchGab, build_BatchGabK, &
+       & copy_batch_selms, BUILD_ATOMICODSCREEN,LSTAUXITEM,Build_mat_from_lst
 
 CONTAINS
   !PRIMITIVE SUBROUTINES
@@ -4769,7 +4815,6 @@ END subroutine Build_single_csr_mat_from_lst
 !> \param TENSOR the lstensor
 !> \param MAT the array of type matrix
 subroutine Build_array_csr_mat_from_lst(TENSOR,MAT)
-use matrix_operations_csr
 !include 'mkl_spblas.fi'
 implicit none
 TYPE(LSTENSOR)     :: TENSOR

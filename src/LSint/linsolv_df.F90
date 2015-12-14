@@ -3,12 +3,21 @@
 MODULE linsolvdf
 use precision
 use TYPEDEF  
+use TYPEDEFTYPE
 use matrix_operations
+use matrix_module
 use ls_Integral_Interface
 use LSparameters
 use lstiming
 use io
 use io_type
+use memory_handling
+use integraloutput_type
+
+private
+
+public :: linsolv_df
+
 CONTAINS
 
 !> \brief  Driver for the density-fitting linear-equation solver, A c = b. Includes the calculation

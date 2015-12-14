@@ -60,7 +60,6 @@ contains
  !
  ! Joanna, January 2009
  !=========================================================================
-    use RSPsolver
     implicit none
 !    type(decompItem),intent(inout) :: decomp
     type(rsp_molcfg), intent(inout) :: molcfg

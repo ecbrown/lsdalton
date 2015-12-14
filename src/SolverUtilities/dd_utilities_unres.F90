@@ -9,6 +9,11 @@ use matrix_op_unres_dense
 use queue_module
 use rspPrecond
 !use queue_ops
+
+private
+
+public :: DD_homolumo_and_heseigen_unres, DD_Fock_eigenvalue_unres 
+
 contains
 
 
@@ -31,7 +36,6 @@ contains
 !> ====================================================================================
 !>
    subroutine DD_homolumo_and_heseigen_unres(DD,decomp,debug,do_rsp_iniguess,howmany,rsp_iniguess)
-   use rspPrecond
    implicit none
           !> Contains settings for HOMO-LUMO gap and Hessian eigenvalues
           type(DDitem),intent(inout)  :: DD

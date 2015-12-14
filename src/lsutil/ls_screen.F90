@@ -3,11 +3,14 @@
 MODULE screen_mod
 use precision
 use LSTENSOR_OPERATIONSMOD
+use LSTENSOR_TYPETYPE
 use io
 use io_type
 use lsmpi_type
 #ifdef VAR_MPI
 use lsmpi_param
+use lsmpi_bcast
+use infpar_module
 #endif
 use lsparameters
 
@@ -31,6 +34,21 @@ TYPE(LSTENSORp),pointer :: batchGabKRHS(:)
 END TYPE DECSCREENITEM
 
 TYPE(SCREENITEM),save :: screenFromlsScreen
+
+private
+
+public :: screen_init, nullify_decscreen, &
+     & null_decscreen_and_associate_MasterGab_LHS,&
+     & null_decscreen_and_associate_MasterGab_RHS,&
+     & init_decscreen_batch, free_decscreen, &
+     & DECSCREEN_ASSOCIATEMASTER_RHS, &
+     & DECSCREEN_ASSOCIATEMASTER_LHS, &
+     & screen_add_associate_item, SCREENCHAINITEM, &
+     & DETERMINE_LST_IN_SCREENLIST, FindFilename, &
+     & SCREEN_ASSOCIATE, AssociateGAB, screen_free, &
+     & screenchain_free, PRINT_SCREENITEM, PRINT_SCREENCHAINITEM,&
+     & DECSCREENITEM,SCREENITEM,screenFromlsScreen
+
 CONTAINS
 !> \brief initialise the SCREENitem
 !> \author S. Reine and T. Kjaergaard

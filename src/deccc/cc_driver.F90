@@ -22,8 +22,8 @@ use lsparameters
 use infpar_module
 use lsmpi_op
 #endif
+use reorder_frontend_module
 use tensor_interface_module
-use tensor_basic_module
 use background_buffer_module
 
 ! DEC DEPENDENCIES (within deccc directory)   
@@ -222,10 +222,10 @@ contains
       tbar = array4_init([nv,no,nv,no])
  
       !Construct the tbar intermediate
-      do j=1,t2f%dims(4)
-        do b=1,t2f%dims(3)
-           do i=1,t2f%dims(2)
-              do a=1,t2f%dims(1)
+      do j=1,t2f%get_dims_idx(4)
+        do b=1,t2f%get_dims_idx(3)
+           do i=1,t2f%get_dims_idx(2)
+              do a=1,t2f%get_dims_idx(1)
                  tbar%val(a,i,b,j) = tbar%val(a,i,b,j) + 2.0*t2f%elm4(a,i,b,j)&
                                       & - t2f%elm4(b,i,a,j)
               end do
@@ -532,8 +532,8 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
       !FIXME: all the following should be implemented in PDM
       !THIS IS JUST A WORKAROUND, ccsolver_par gives PDM tensors if more than
       !one node is used
-      call tensor_init(VOVO_local, VOVO%dims,     4, bg=bg)
-      call tensor_init(t2f_local,  t2_final%dims, 4, bg=bg)
+      call tensor_init(VOVO_local, VOVO%get_dims(),     4, bg=bg)
+      call tensor_init(t2f_local,  t2_final%get_dims(), 4, bg=bg)
       call tensor_cp_data( VOVO,     VOVO_local  )
       call tensor_cp_data( t2_final, t2f_local   )
       call tensor_reorder(t2f_local,[1,3,2,4]) ! t2 in the order (a,b,i,j)
@@ -2433,7 +2433,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          & supplied, but vovo is not initialized",-1)
       endif
 
-      if(VOVO%itype == TT_TILED_DIST .and.(VOVO%tdim(1)/=vs .or.  VOVO%tdim(2)/=os))then
+      if(VOVO%itype == TT_TILED_DIST .and.(VOVO%get_tdim_idx(1)/=vs .or.  VOVO%get_tdim_idx(2)/=os))then
          call lsquit("ERROR(ccsolver_par): distribution of VOVO not fit for solver",-1)
       endif
 
@@ -3817,7 +3817,7 @@ subroutine ccsolver_free_special(pgmo_up,pgmo_diag,MOinfo,restart,mo_ccsd,pno_cv
    ! free memory from MO-based CCSD
    if(.not. restart)then
       if (mo_ccsd) then
-         if (pgmo_diag%dims(2)>1) call tensor_free(pgmo_up)
+         if (pgmo_diag%get_dims_idx(2)>1) call tensor_free(pgmo_up)
          call tensor_free(pgmo_diag)
          call mem_dealloc(MOinfo%dimInd1)
          call mem_dealloc(MOinfo%dimInd2)

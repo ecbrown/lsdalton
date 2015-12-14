@@ -609,10 +609,6 @@ end subroutine ls_dcopy
   !> \date 1984
   subroutine lsquit(text,lupri)
   use precision
-#ifdef VAR_MPI
-  use infpar_module
-  use lsmpi_type
-#endif
 #ifdef VAR_IFORT
 #ifndef VAR_INT64
   use IFCORE

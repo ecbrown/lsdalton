@@ -17,6 +17,12 @@ MODULE thermite_distribute2
   use thermite_OD
   use LSTENSOR_OPERATIONSMOD
   use OverlapType
+  use integral_type
+  use integraloutput_typetype
+  use LSTENSOR_typetype
+private
+
+public :: distributeJengine, distributeCS, distributePS
 
 CONTAINS
 !> \brief new distributePQ to lstensor

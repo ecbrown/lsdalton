@@ -1,12 +1,29 @@
 !> @file
 !> Contains the orbital and overlap types, and subroutines to set these up
 MODULE Thermite_prop
+use precision
 use typedef
 use thermite_OD
 use thermite_integrals
 use OD_type
 use ls_util
 use OverlapType
+use integraloutput_typetype
+use integral_type
+use lstensor_typetype
+use memory_handling
+
+private
+
+public :: OVERLAPINTGEN, OVERLAPINTSEG, DIPLENINTGEN, DIPLENINTSEG, &
+     & DIPVELINTGEN, DIPVELINTSEG, THETAINTGEN, THETAINTSEG, ROTSTRINTGEN, &
+     & ROTSTRINTSEG, ANGMOMINTGEN, ANGMOMINTSEG, LONMOM1INTGEN, LONMOM1INTSEG, &
+     & LONMOM2INTGEN, LONMOM2INTSEG, POTINTGEN, POTINTseg, PSOINTGEN, &
+     & PSOINTseg, NSTLONINTgen, NSTLONINTseg, NSTNOLINTgen, NSTNOLINTseg, &
+     & DCM1INTGEN, DCM1INTSEG, DCM2INTGEN, DCM2INTSEG, buildpropEcoeff, &
+     & ONEODC, COPYODC1, WRITE_ODC, DODCA, DODCB, COPYODC2, MODCA, MODCB, &
+     & COPYODC3, DistributePropIntegrals, DistributePropExpVal
+
 CONTAINS
 SUBROUTINE OVERLAPINTgen(INTEGRAL,ODC,nPrimP,JMAXA,JMAXB,JMAXT,JMAXD,JMAXM,SHGTF,&
      & AngmomA,AngmomB,ijkP,lupri)

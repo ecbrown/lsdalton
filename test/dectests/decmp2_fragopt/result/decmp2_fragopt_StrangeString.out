@@ -46,9 +46,10 @@
       ----------------------------------------------------------------------------
       Vebjoern Bakken,         University of Oslo,        Norway    (Geometry optimizer)
       Radovan Bast,            KTH Stockholm,             Sweden    (CMake, Testing)
-      Pablo Baudin,            Aarhus University,         Denmark   (DEC)
+      Pablo Baudin,            Aarhus University,         Denmark   (DEC,CCSD)
       Sonia Coriani,           University of Trieste,     Italy     (Response)
       Patrick Ettenhuber,      Aarhus University,         Denmark   (CCSD)
+      Janus Juul Eriksen,      Aarhus University,         Denmark   (CCSD(T), DEC)
       Trygve Helgaker,         University of Oslo,        Norway    (Supervision)
       Stinne Hoest,            Aarhus University,         Denmark   (SCF optimization)
       Ida-Marie Hoeyvik,       Aarhus University,         Denmark   (Orbital localization, SCF optimization)
@@ -88,27 +89,36 @@
      for further information.
   
   
- Who compiled             | pablo
- Host                     | pablo-AU
- System                   | Linux-3.13.0-37-generic
+ Who compiled             | tkjaer
+ Host                     | localhost.localdomain
+ System                   | Linux-3.16.6-200.fc20.x86_64
  CMake generator          | Unix Makefiles
  Processor                | x86_64
  64-bit integers          | OFF
  MPI                      | OFF
  Fortran compiler         | /usr/bin/gfortran
- Fortran compiler version | GNU Fortran (Ubuntu 4.8.2-19ubuntu1) 4.8.2
+ Fortran compiler version | GNU Fortran (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
  C compiler               | /usr/bin/gcc
- C compiler version       | gcc (Ubuntu 4.8.2-19ubuntu1) 4.8.2
+ C compiler version       | gcc (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
  C++ compiler             | /usr/bin/g++
- C++ compiler version     | g++ (Ubuntu 4.8.2-19ubuntu1) 4.8.2
+ C++ compiler version     | g++ (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
+ BLAS                     | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
+                          | l64/libmkl_gf_lp64.so;/opt/intel/composer_xe_2013_
+                          | sp1.3.174/mkl/lib/intel64/libmkl_sequential.so;/op
+                          | t/intel/composer_xe_2013_sp1.3.174/mkl/lib/intel64
+                          | /libmkl_core.so;/usr/lib64/libpthread.so;/usr/lib6
+                          | 4/libm.so
+ LAPACK                   | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
+                          | l64/libmkl_lapack95_lp64.a;/opt/intel/composer_xe_
+                          | 2013_sp1.3.174/mkl/lib/intel64/libmkl_gf_lp64.so
  Static linking           | OFF
- Last Git revision        | ca7377199bc4b98ce8643dc4f0030c9dc3b4f58b
- Git branch               | master
- Configuration time       | 2015-09-09 09:41:27.808667
+ Last Git revision        | c5c83c21519b227cdccf8fa98780e3d884692e6f
+ Git branch               | ThomasK/AtomicFragmentOptCorr
+ Configuration time       | 2015-12-12 00:16:34.895493
 
 Start simulation
-     Date and time (Linux)  : Wed Sep  9 09:54:38 2015
-     Host name              : pablo-AU                                
+     Date and time (Linux)  : Sat Dec 12 00:16:48 2015
+     Host name              : localhost.localdomain                   
                       
  -----------------------------------------
           PRINTING THE MOLECULE.INP FILE 
@@ -231,9 +241,9 @@ BASISSETLIBRARY
    
   CALLING BUILD BASIS WITH DEFAULT REGULAR   BASIS
    
- OPENING FILE/home/pablo/Work/dalton/build_serial/basis/3-21G
- OPENING FILE/home/pablo/Work/dalton/build_serial/basis/STO-3G
- OPENING FILE/home/pablo/Work/dalton/build_serial/basis/6-31G**
+ OPENING FILE/home/tkjaer/DaltonDevelopment2016/UseExpandedFragmentEnergy/build-gfortran-debug/basis/3-21G
+ OPENING FILE/home/tkjaer/DaltonDevelopment2016/UseExpandedFragmentEnergy/build-gfortran-debug/basis/STO-3G
+ OPENING FILE/home/tkjaer/DaltonDevelopment2016/UseExpandedFragmentEnergy/build-gfortran-debug/basis/6-31G**
  PRINT MOLECULE AND BASIS IN FULL INPUT
                       
 THE MOLECULE
@@ -408,7 +418,7 @@ Matrix type: mtype_dense
  The Coulomb energy contribution    4.2938701987929200     
  >>>  CPU Time used in st-Kbuild is   0.00 seconds
  >>> wall Time used in st-Kbuild is   0.00 seconds
- The Exchange energy contribution    1.7776785793060783     
+ The Exchange energy contribution    1.7776785793060785     
  The Fock energy contribution   -2.5161916194868410     
 **************************************************************************************###
  it        E(HF)            dE(HF)         exit      alpha RHshift    AO gradient     ###
@@ -422,8 +432,8 @@ Matrix type: mtype_dense
  The Coulomb energy contribution    4.2639658761264378     
  >>>  CPU Time used in st-Kbuild is   0.00 seconds
  >>> wall Time used in st-Kbuild is   0.00 seconds
- The Exchange energy contribution    1.7627264179728390     
- The Fock energy contribution   -2.5012394581535990     
+ The Exchange energy contribution    1.7627264179728392     
+ The Fock energy contribution   -2.5012394581535995     
   2     -7.2449023172   -0.00621673460    0.00      0.00000    0.00    2.20E-02  ###
  >>>  CPU Time used in reg-Jengine is   0.00 seconds
  >>> wall Time used in reg-Jengine is   0.00 seconds
@@ -487,7 +497,7 @@ Matrix type: mtype_dense
  >>>  CPU Time used in st-Kbuild is   0.00 seconds
  >>> wall Time used in st-Kbuild is   0.00 seconds
  The Exchange energy contribution    1.2453287480865385     
- The Fock energy contribution   -1.2453287480865385     
+ The Fock energy contribution   -1.2453287480865383     
 **************************************************************************************###
  it        E(HF)            dE(HF)         exit      alpha RHshift    AO gradient     ###
 ******************************************************************  ********************###
@@ -497,7 +507,7 @@ Matrix type: mtype_dense
 ***********************************************************************************************%%%
  >>>  CPU Time used in reg-Jengine is   0.00 seconds
  >>> wall Time used in reg-Jengine is   0.00 seconds
- The Coulomb energy contribution    2.0875205561203232     
+ The Coulomb energy contribution    2.0875205561203236     
  >>>  CPU Time used in st-Kbuild is   0.00 seconds
  >>> wall Time used in st-Kbuild is   0.00 seconds
  The Exchange energy contribution    1.0437602780601614     
@@ -505,7 +515,7 @@ Matrix type: mtype_dense
   2     -2.8544117280   -0.11250492449    0.00      0.00000    0.00    1.24E-01  ###
  >>>  CPU Time used in reg-Jengine is   0.00 seconds
  >>> wall Time used in reg-Jengine is   0.00 seconds
- The Coulomb energy contribution    2.0535984458077250     
+ The Coulomb energy contribution    2.0535984458077245     
  >>>  CPU Time used in st-Kbuild is   0.00 seconds
  >>> wall Time used in st-Kbuild is   0.00 seconds
  The Exchange energy contribution    1.0267992229038625     
@@ -532,7 +542,7 @@ Matrix type: mtype_dense
  >>>  CPU Time used in *S is   0.00 seconds
  >>> wall Time used in *S is   0.00 seconds
  >>>  CPU Time used in NucElec is   0.01 seconds
- >>> wall Time used in NucElec is   0.00 seconds
+ >>> wall Time used in NucElec is   0.01 seconds
  >>>  CPU Time used in Kinetic is   0.00 seconds
  >>> wall Time used in Kinetic is   0.00 seconds
  >>>  CPU Time used in *H1 is   0.01 seconds
@@ -540,13 +550,13 @@ Matrix type: mtype_dense
 
  First density: Atoms in molecule guess
 
- >>>  CPU Time used in reg-Jengine is   0.01 seconds
+ >>>  CPU Time used in reg-Jengine is   0.02 seconds
  >>> wall Time used in reg-Jengine is   0.01 seconds
- The Coulomb energy contribution    59.072234381217889     
+ The Coulomb energy contribution    59.072234381217882     
  >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
- >>> wall Time used in LINK-Kbuild is   0.02 seconds
- The Exchange energy contribution    11.648216100119964     
- The Fock energy contribution   -47.424018281097922     
+ >>> wall Time used in LINK-Kbuild is   0.03 seconds
+ The Exchange energy contribution    11.648216100119965     
+ The Fock energy contribution   -47.424018281097915     
   Iteration 0 energy:  -32.136602259836124     
  >>>  CPU Time used in *START is   0.04 seconds
  >>> wall Time used in *START is   0.04 seconds
@@ -560,15 +570,15 @@ Matrix AO D  has nnz=       676 sparsity:    100.000 %
  >>>  CPU Time used in INIT SCF is   0.00 seconds
  >>> wall Time used in INIT SCF is   0.00 seconds
 ** Get Fock matrix number   1
- >>>  CPU Time used in reg-Jengine is   0.06 seconds
- >>> wall Time used in reg-Jengine is   0.06 seconds
- The Coulomb energy contribution    60.039878622402604     
- >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
- >>> wall Time used in LINK-Kbuild is   0.09 seconds
- The Exchange energy contribution    11.055265773500224     
- The Fock energy contribution   -48.984612848902380     
- >>>  CPU Time used in FCK_FO is   0.15 seconds
- >>> wall Time used in FCK_FO is   0.15 seconds
+ >>>  CPU Time used in reg-Jengine is   0.11 seconds
+ >>> wall Time used in reg-Jengine is   0.11 seconds
+ The Coulomb energy contribution    60.039878622402640     
+ >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
+ >>> wall Time used in LINK-Kbuild is   0.11 seconds
+ The Exchange energy contribution    11.055265773500244     
+ The Fock energy contribution   -48.984612848902422     
+ >>>  CPU Time used in FCK_FO is   0.22 seconds
+ >>> wall Time used in FCK_FO is   0.22 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
 **************************************************************************************###
@@ -586,7 +596,7 @@ Matrix OAO F has nnz=       676 sparsity:    100.000 %
  >>>  CPU Time used in AVERAG is   0.00 seconds
  >>> wall Time used in AVERAG is   0.00 seconds
 ** Get new density 
- OAO gradnorm  0.11667369886616333     
+ OAO gradnorm  0.11667369886615722     
  Number of densities in queue:           0
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
 
@@ -605,29 +615,29 @@ CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
 Error went down by   78.36%
   Error of red space iteration  5:        0.0006120370 (mu =       0.00, xmax =   0.304759E-01, xnorm =   0.950513E-01, THR =   0.116674E-02)
 Newton equations converged in  5 iterations!
- >>>  CPU Time used in CROP solver is   0.01 seconds
- >>> wall Time used in CROP solver is   0.01 seconds
+ >>>  CPU Time used in CROP solver is   0.00 seconds
+ >>> wall Time used in CROP solver is   0.00 seconds
  >>>  CPU Time used in NEW D is   0.00 seconds
  >>> wall Time used in NEW D is   0.00 seconds
 No. of matmuls in get_density:    57
- >>>  CPU Time used in G_DENS is   0.01 seconds
- >>> wall Time used in G_DENS is   0.01 seconds
- >>>  CPU Time used in SCF iteration is   0.17 seconds
- >>> wall Time used in SCF iteration is   0.17 seconds
+ >>>  CPU Time used in G_DENS is   0.00 seconds
+ >>> wall Time used in G_DENS is   0.00 seconds
+ >>>  CPU Time used in SCF iteration is   0.23 seconds
+ >>> wall Time used in SCF iteration is   0.23 seconds
 ** Get Fock matrix number   2
- >>>  CPU Time used in reg-Jengine is   0.06 seconds
- >>> wall Time used in reg-Jengine is   0.06 seconds
- The Coulomb energy contribution    60.108034972010813     
- >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
- >>> wall Time used in LINK-Kbuild is   0.09 seconds
- The Exchange energy contribution    11.100363057105312     
- The Fock energy contribution   -49.007671914905487     
+ >>>  CPU Time used in reg-Jengine is   0.07 seconds
+ >>> wall Time used in reg-Jengine is   0.07 seconds
+ The Coulomb energy contribution    60.108034972010692     
+ >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
+ >>> wall Time used in LINK-Kbuild is   0.11 seconds
+ The Exchange energy contribution    11.100363057105296     
+ The Fock energy contribution   -49.007671914905394     
  0.60000 (xnorm)    0.03048    0.09505   -0.00        1.1248    0.0000         0          1    %%%
  Trust radius based on max norm!
  Large ratio, double trust-radius
  Absolute max step allowed is  0.59999999999999998       , resetting trust radius!
- >>>  CPU Time used in FCK_FO is   0.15 seconds
- >>> wall Time used in FCK_FO is   0.15 seconds
+ >>>  CPU Time used in FCK_FO is   0.18 seconds
+ >>> wall Time used in FCK_FO is   0.18 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
   2    -29.1384795880   -0.01001415873    0.00      0.00000   -0.00    1.53E-02  ###
@@ -639,7 +649,7 @@ Matrix OAO F has nnz=       676 sparsity:    100.000 %
  >>>  CPU Time used in AVERAG is   0.00 seconds
  >>> wall Time used in AVERAG is   0.00 seconds
 ** Get new density 
- OAO gradnorm   1.5289665662930231E-002
+ OAO gradnorm   1.5289665662926831E-002
  Number of densities in queue:           1
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
 
@@ -658,29 +668,29 @@ CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
 Error went down by   78.27%
   Error of red space iteration  5:        0.0001520654 (mu =       0.00, xmax =   0.869066E-02, xnorm =   0.246709E-01, THR =   0.152897E-03)
 Newton equations converged in  5 iterations!
- >>>  CPU Time used in CROP solver is   0.01 seconds
- >>> wall Time used in CROP solver is   0.01 seconds
+ >>>  CPU Time used in CROP solver is   0.00 seconds
+ >>> wall Time used in CROP solver is   0.00 seconds
  >>>  CPU Time used in NEW D is   0.00 seconds
  >>> wall Time used in NEW D is   0.00 seconds
 No. of matmuls in get_density:    73
- >>>  CPU Time used in G_DENS is   0.02 seconds
- >>> wall Time used in G_DENS is   0.02 seconds
- >>>  CPU Time used in SCF iteration is   0.17 seconds
- >>> wall Time used in SCF iteration is   0.17 seconds
+ >>>  CPU Time used in G_DENS is   0.00 seconds
+ >>> wall Time used in G_DENS is   0.00 seconds
+ >>>  CPU Time used in SCF iteration is   0.18 seconds
+ >>> wall Time used in SCF iteration is   0.18 seconds
 ** Get Fock matrix number   3
- >>>  CPU Time used in reg-Jengine is   0.06 seconds
- >>> wall Time used in reg-Jengine is   0.06 seconds
- The Coulomb energy contribution    60.119078292710093     
- >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
- >>> wall Time used in LINK-Kbuild is   0.09 seconds
- The Exchange energy contribution    11.105830291742087     
- The Fock energy contribution   -49.013248000967984     
+ >>>  CPU Time used in reg-Jengine is   0.07 seconds
+ >>> wall Time used in reg-Jengine is   0.07 seconds
+ The Coulomb energy contribution    60.119078292710007     
+ >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+ >>> wall Time used in LINK-Kbuild is   0.10 seconds
+ The Exchange energy contribution    11.105830291742080     
+ The Fock energy contribution   -49.013248000967920     
  0.60000 (xnorm)    0.00869    0.02467   -0.00        1.1897    0.7433         1          2    %%%
  Trust radius based on max norm!
  Large ratio, double trust-radius
  Absolute max step allowed is  0.59999999999999998       , resetting trust radius!
- >>>  CPU Time used in FCK_FO is   0.16 seconds
- >>> wall Time used in FCK_FO is   0.16 seconds
+ >>>  CPU Time used in FCK_FO is   0.17 seconds
+ >>> wall Time used in FCK_FO is   0.17 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
   3    -29.1388644770   -0.00038488901    0.00      0.00000   -0.00    2.90E-03  ###
@@ -692,7 +702,7 @@ Matrix OAO F has nnz=       676 sparsity:    100.000 %
  >>>  CPU Time used in AVERAG is   0.00 seconds
  >>> wall Time used in AVERAG is   0.00 seconds
 ** Get new density 
- OAO gradnorm   2.8967598927778027E-003
+ OAO gradnorm   2.8967598927841227E-003
  Number of densities in queue:           2
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
 
@@ -712,29 +722,29 @@ Error went down by   80.56%
   Error of red space iteration  5:        0.0000693829 (mu =       0.00, xmax =   0.306889E-02, xnorm =   0.987827E-02, THR =   0.289676E-04)
   Error of red space iteration  6:        0.0000222339 (mu =       0.00, xmax =   0.307399E-02, xnorm =   0.992756E-02, THR =   0.289676E-04)
 Newton equations converged in  6 iterations!
- >>>  CPU Time used in CROP solver is   0.02 seconds
- >>> wall Time used in CROP solver is   0.02 seconds
+ >>>  CPU Time used in CROP solver is   0.00 seconds
+ >>> wall Time used in CROP solver is   0.00 seconds
  >>>  CPU Time used in NEW D is   0.00 seconds
  >>> wall Time used in NEW D is   0.00 seconds
 No. of matmuls in get_density:    82
- >>>  CPU Time used in G_DENS is   0.02 seconds
- >>> wall Time used in G_DENS is   0.02 seconds
- >>>  CPU Time used in SCF iteration is   0.18 seconds
+ >>>  CPU Time used in G_DENS is   0.00 seconds
+ >>> wall Time used in G_DENS is   0.00 seconds
+ >>>  CPU Time used in SCF iteration is   0.17 seconds
  >>> wall Time used in SCF iteration is   0.18 seconds
 ** Get Fock matrix number   4
- >>>  CPU Time used in reg-Jengine is   0.06 seconds
- >>> wall Time used in reg-Jengine is   0.06 seconds
- The Coulomb energy contribution    60.123020122501636     
- >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
- >>> wall Time used in LINK-Kbuild is   0.09 seconds
- The Exchange energy contribution    11.106603741389740     
- The Fock energy contribution   -49.016416381111931     
+ >>>  CPU Time used in reg-Jengine is   0.07 seconds
+ >>> wall Time used in reg-Jengine is   0.07 seconds
+ The Coulomb energy contribution    60.123020122501543     
+ >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+ >>> wall Time used in LINK-Kbuild is   0.10 seconds
+ The Exchange energy contribution    11.106603741389721     
+ The Fock energy contribution   -49.016416381111839     
  0.60000 (xnorm)    0.00307    0.00993   -0.00        1.0846    0.9511         2          3    %%%
  Trust radius based on max norm!
  Large ratio, double trust-radius
  Absolute max step allowed is  0.59999999999999998       , resetting trust radius!
- >>>  CPU Time used in FCK_FO is   0.16 seconds
- >>> wall Time used in FCK_FO is   0.16 seconds
+ >>>  CPU Time used in FCK_FO is   0.17 seconds
+ >>> wall Time used in FCK_FO is   0.17 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
   4    -29.1388937971   -0.00002932004    0.00      0.00000   -0.00    7.21E-04  ###
@@ -746,7 +756,7 @@ Matrix OAO F has nnz=       676 sparsity:    100.000 %
  >>>  CPU Time used in AVERAG is   0.00 seconds
  >>> wall Time used in AVERAG is   0.00 seconds
 ** Get new density 
- OAO gradnorm   7.2126227908819154E-004
+ OAO gradnorm   7.2126227908800224E-004
  Number of densities in queue:           3
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
 
@@ -770,35 +780,35 @@ Error went down by   77.19%
   Error of red space iteration  8:        0.0000008785 (mu =       0.00, xmax =   0.561888E-03, xnorm =   0.198454E-02, THR =   0.721262E-06)
   Error of red space iteration  9:        0.0000003156 (mu =       0.00, xmax =   0.562022E-03, xnorm =   0.198490E-02, THR =   0.721262E-06)
 Newton equations converged in  9 iterations!
- >>>  CPU Time used in CROP solver is   0.02 seconds
- >>> wall Time used in CROP solver is   0.02 seconds
+ >>>  CPU Time used in CROP solver is   0.00 seconds
+ >>> wall Time used in CROP solver is   0.00 seconds
  >>>  CPU Time used in NEW D is   0.00 seconds
  >>> wall Time used in NEW D is   0.00 seconds
 No. of matmuls in get_density:   111
- >>>  CPU Time used in G_DENS is   0.03 seconds
- >>> wall Time used in G_DENS is   0.03 seconds
+ >>>  CPU Time used in G_DENS is   0.00 seconds
+ >>> wall Time used in G_DENS is   0.00 seconds
  >>>  CPU Time used in SCF iteration is   0.18 seconds
- >>> wall Time used in SCF iteration is   0.19 seconds
+ >>> wall Time used in SCF iteration is   0.18 seconds
 ** Get Fock matrix number   5
  >>>  CPU Time used in reg-Jengine is   0.06 seconds
- >>> wall Time used in reg-Jengine is   0.06 seconds
- The Coulomb energy contribution    60.123750901091455     
- >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
- >>> wall Time used in LINK-Kbuild is   0.09 seconds
- The Exchange energy contribution    11.106651072185032     
- The Fock energy contribution   -49.017099828906382     
+ >>> wall Time used in reg-Jengine is   0.07 seconds
+ The Coulomb energy contribution    60.123750901091213     
+ >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+ >>> wall Time used in LINK-Kbuild is   0.10 seconds
+ The Exchange energy contribution    11.106651072184999     
+ The Fock energy contribution   -49.017099828906240     
  0.60000 (xnorm)    0.00056    0.00198   -0.00        1.0304    0.9737         3          4    %%%
  Trust radius based on max norm!
  Large ratio, double trust-radius
  Absolute max step allowed is  0.59999999999999998       , resetting trust radius!
- >>>  CPU Time used in FCK_FO is   0.15 seconds
- >>> wall Time used in FCK_FO is   0.15 seconds
+ >>>  CPU Time used in FCK_FO is   0.17 seconds
+ >>> wall Time used in FCK_FO is   0.17 seconds
  >>>  CPU Time used in G_GRAD is   0.00 seconds
  >>> wall Time used in G_GRAD is   0.00 seconds
   5    -29.1388949243   -0.00000112727    0.00      0.00000   -0.00    9.82E-05  ###
 SCF converged in      5 iterations
- >>>  CPU Time used in **ITER is   0.86 seconds
- >>> wall Time used in **ITER is   0.86 seconds
+ >>>  CPU Time used in **ITER is   0.92 seconds
+ >>> wall Time used in **ITER is   0.93 seconds
 
 Total no. of matmuls in SCF optimization:        443
 
@@ -822,11 +832,11 @@ Total no. of matmuls in SCF optimization:        443
                    LINSCF ITERATIONS:
   It.nr.               Energy                 OAO Gradient norm
 ======================================================================
-    1           -29.12846542930186899412      0.116673698866163D+00
-    2           -29.13847958803371795966      0.152896656629302D-01
-    3           -29.13886447704125259861      0.289675989277780D-02
-    4           -29.13889379708017202120      0.721262279088192D-03
-    5           -29.13889492434778105689      0.981647171755615D-04
+    1           -29.12846542930186899412      0.116673698866157D+00
+    2           -29.13847958803371795966      0.152896656629268D-01
+    3           -29.13886447704115312263      0.289675989278412D-02
+    4           -29.13889379708011517778      0.721262279088002D-03
+    5           -29.13889492434790895459      0.981647171676616D-04
 
       SCF converged !!!! 
          >>> Final results from LSDALTON <<<
@@ -860,7 +870,7 @@ Total no. of matmuls in SCF optimization:        443
   %LOC% Step not accepted. Go back
   %LOC%   7 max_loc = -8.4E-01 mu =  0.0E+00 grd =  1.0E-01 it =  5 trust-region = 0.12 step = 0.34
   %LOC% Step not accepted. Go back
-  %LOC%   8 max_loc = -8.4E-01 mu = -6.5E-01 grd =  1.0E-01 it =  5 trust-region = 0.06 step = 0.31
+  %LOC%   8 max_loc = -8.4E-01 mu = -6.7E-01 grd =  1.0E-01 it =  5 trust-region = 0.06 step = 0.31
   %LOC%   9 max_loc = -8.5E-01 mu = -7.9E+00 grd =  2.1E-02 it =  3 trust-region = 0.16 step = 0.16
   %LOC% Step not accepted. Go back
   %LOC%  10 max_loc = -8.5E-01 mu =  0.0E+00 grd =  2.1E-02 it =  3 trust-region = 0.08 step = 0.06
@@ -892,48 +902,48 @@ Total no. of matmuls in SCF optimization:        443
   %LOC% *******  LOCALIZE    16 VIRTUAL ORBITALS ******
   %LOC%  
   %LOC%   1 max_loc = -8.0E-01 mu =  0.0E+00 grd =  3.1E-01 it =  0 trust-region = 0.50 step = 0.50
-  %LOC%   2 max_loc = -9.1E-01 mu = -9.5E+00 grd =  7.2E-02 it =  7 trust-region = 0.50 step = 1.25
+  %LOC%   2 max_loc = -9.1E-01 mu = -9.5E+00 grd =  7.2E-02 it =  6 trust-region = 0.50 step = 1.25
   %LOC% Step not accepted. Go back
-  %LOC%   3 max_loc = -9.1E-01 mu = -2.6E-01 grd =  7.2E-02 it =  8 trust-region = 0.25 step = 1.25
-  %LOC%   4 max_loc = -9.1E-01 mu = -1.8E+00 grd =  6.3E-02 it =  7 trust-region = 0.50 step = 0.62
+  %LOC%   3 max_loc = -9.1E-01 mu = -2.6E-01 grd =  7.2E-02 it =  7 trust-region = 0.25 step = 1.25
+  %LOC%   4 max_loc = -9.1E-01 mu = -1.8E+00 grd =  6.3E-02 it =  6 trust-region = 0.50 step = 0.62
   %LOC% Step not accepted. Go back
-  %LOC%   5 max_loc = -9.1E-01 mu = -1.3E-01 grd =  6.3E-02 it =  8 trust-region = 0.25 step = 1.25
+  %LOC%   5 max_loc = -9.1E-01 mu = -1.3E-01 grd =  6.3E-02 it =  7 trust-region = 0.25 step = 1.25
   %LOC% Step not accepted. Go back
-  %LOC%   6 max_loc = -9.1E-01 mu = -3.5E-01 grd =  6.3E-02 it =  8 trust-region = 0.12 step = 0.62
-  %LOC%   7 max_loc = -9.1E-01 mu = -2.5E+00 grd =  5.6E-02 it =  6 trust-region = 0.31 step = 0.31
+  %LOC%   6 max_loc = -9.1E-01 mu = -3.5E-01 grd =  6.3E-02 it =  7 trust-region = 0.12 step = 0.62
+  %LOC%   7 max_loc = -9.1E-01 mu = -2.5E+00 grd =  5.6E-02 it =  5 trust-region = 0.31 step = 0.31
   %LOC% Step not accepted. Go back
-  %LOC%   8 max_loc = -9.1E-01 mu = -1.6E-01 grd =  5.6E-02 it =  7 trust-region = 0.16 step = 0.78
+  %LOC%   8 max_loc = -9.1E-01 mu = -1.6E-01 grd =  5.6E-02 it =  8 trust-region = 0.16 step = 0.78
   %LOC% Step not accepted. Go back
   %LOC%   9 max_loc = -9.1E-01 mu = -5.0E-01 grd =  5.6E-02 it =  7 trust-region = 0.08 step = 0.39
-  %LOC%  10 max_loc = -9.1E-01 mu = -4.3E+00 grd =  3.4E-02 it =  6 trust-region = 0.20 step = 0.20
+  %LOC%  10 max_loc = -9.1E-01 mu = -4.3E+00 grd =  3.4E-02 it =  5 trust-region = 0.20 step = 0.20
   %LOC% Step not accepted. Go back
   %LOC%  11 max_loc = -9.1E-01 mu = -2.5E-01 grd =  3.4E-02 it =  7 trust-region = 0.10 step = 0.49
   %LOC% Step not accepted. Go back
   %LOC%  12 max_loc = -9.1E-01 mu = -6.9E-01 grd =  3.4E-02 it =  6 trust-region = 0.05 step = 0.24
-  %LOC%  13 max_loc = -9.1E-01 mu = -4.0E+00 grd =  2.2E-02 it =  6 trust-region = 0.12 step = 0.12
-  %LOC%  14 max_loc = -9.1E-01 mu = -3.9E-01 grd =  3.1E-02 it =  6 trust-region = 0.31 step = 0.31
+  %LOC%  13 max_loc = -9.1E-01 mu = -4.0E+00 grd =  2.2E-02 it =  5 trust-region = 0.12 step = 0.12
+  %LOC%  14 max_loc = -9.1E-01 mu = -3.9E-01 grd =  3.1E-02 it =  5 trust-region = 0.31 step = 0.31
   %LOC% Step not accepted. Go back
-  %LOC%  15 max_loc = -9.1E-01 mu = -4.8E-02 grd =  3.1E-02 it =  7 trust-region = 0.15 step = 0.76
+  %LOC%  15 max_loc = -9.1E-01 mu = -4.8E-02 grd =  3.1E-02 it =  8 trust-region = 0.15 step = 0.76
   %LOC% Step not accepted. Go back
   %LOC%  16 max_loc = -9.1E-01 mu = -1.0E-01 grd =  3.1E-02 it =  7 trust-region = 0.08 step = 0.38
   %LOC% Step not accepted. Go back
   %LOC%  17 max_loc = -9.1E-01 mu = -4.1E-01 grd =  3.1E-02 it =  7 trust-region = 0.04 step = 0.19
-  %LOC%  18 max_loc = -9.1E-01 mu = -5.3E+00 grd =  1.5E-02 it =  6 trust-region = 0.10 step = 0.10
+  %LOC%  18 max_loc = -9.1E-01 mu = -5.3E+00 grd =  1.5E-02 it =  5 trust-region = 0.10 step = 0.10
   %LOC% Step not accepted. Go back
   %LOC%  19 max_loc = -9.1E-01 mu = -1.6E-01 grd =  1.5E-02 it =  7 trust-region = 0.05 step = 0.24
   %LOC% Step not accepted. Go back
   %LOC%  20 max_loc = -9.1E-01 mu = -4.8E-01 grd =  1.5E-02 it =  6 trust-region = 0.02 step = 0.12
-  %LOC%  21 max_loc = -9.1E-01 mu = -2.8E+00 grd =  1.3E-02 it =  6 trust-region = 0.06 step = 0.06
+  %LOC%  21 max_loc = -9.1E-01 mu = -2.8E+00 grd =  1.3E-02 it =  5 trust-region = 0.06 step = 0.06
   %LOC% Step not accepted. Go back
-  %LOC%  22 max_loc = -9.1E-01 mu = -2.8E-01 grd =  1.3E-02 it =  6 trust-region = 0.03 step = 0.15
+  %LOC%  22 max_loc = -9.1E-01 mu = -2.8E-01 grd =  1.3E-02 it =  7 trust-region = 0.03 step = 0.15
   %LOC% Step not accepted. Go back
-  %LOC%  23 max_loc = -9.1E-01 mu = -9.5E-01 grd =  1.3E-02 it =  6 trust-region = 0.01 step = 0.07
-  %LOC%  24 max_loc = -9.1E-01 mu = -6.1E+00 grd =  5.1E-03 it =  6 trust-region = 0.04 step = 0.04
-  %LOC%  25 max_loc = -9.1E-01 mu = -4.4E-01 grd =  6.8E-03 it =  6 trust-region = 0.09 step = 0.09
-  %LOC%  26 max_loc = -9.1E-01 mu = -1.2E-01 grd =  9.9E-03 it =  6 trust-region = 0.23 step = 0.23
-  %LOC%  27 max_loc = -9.1E-01 mu = -5.0E-02 grd =  1.5E-02 it =  6 trust-region = 0.50 step = 0.58
+  %LOC%  23 max_loc = -9.1E-01 mu = -9.5E-01 grd =  1.3E-02 it =  5 trust-region = 0.01 step = 0.07
+  %LOC%  24 max_loc = -9.1E-01 mu = -6.1E+00 grd =  5.1E-03 it =  5 trust-region = 0.04 step = 0.04
+  %LOC%  25 max_loc = -9.1E-01 mu = -4.4E-01 grd =  6.8E-03 it =  5 trust-region = 0.09 step = 0.09
+  %LOC%  26 max_loc = -9.1E-01 mu = -1.2E-01 grd =  9.9E-03 it =  8 trust-region = 0.23 step = 0.23
+  %LOC%  27 max_loc = -9.1E-01 mu = -5.0E-02 grd =  1.5E-02 it =  7 trust-region = 0.50 step = 0.58
   %LOC% Step not accepted. Go back
-  %LOC%  28 max_loc = -9.1E-01 mu = -5.6E-04 grd =  1.5E-02 it = 10 trust-region = 0.25 step = 1.29
+  %LOC%  28 max_loc = -9.1E-01 mu = -5.6E-04 grd =  1.5E-02 it = 10 trust-region = 0.25 step = 1.28
   %LOC% Step not accepted. Go back
   %LOC%  29 max_loc = -9.1E-01 mu = -5.6E-04 grd =  1.5E-02 it = 11 trust-region = 0.12 step = 0.65
   %LOC% Step not accepted. Go back
@@ -973,24 +983,24 @@ Total no. of matmuls in SCF optimization:        443
   %LOC%  50 max_loc = -9.1E-01 mu = -8.1E-03 grd =  1.6E-03 it =  7 trust-region = 0.00 step = 0.02
   %LOC% Step not accepted. Go back
   %LOC%  51 max_loc = -9.1E-01 mu = -2.4E-02 grd =  1.6E-03 it =  7 trust-region = 0.00 step = 0.01
-  %LOC%  52 max_loc = -9.1E-01 mu = -2.6E+00 grd =  1.4E-03 it =  5 trust-region = 0.01 step = 0.01
+  %LOC%  52 max_loc = -9.1E-01 mu = -2.6E+00 grd =  1.4E-03 it =  3 trust-region = 0.01 step = 0.01
   %LOC% Step not accepted. Go back
-  %LOC%  53 max_loc = -9.1E-01 mu = -1.5E-02 grd =  1.4E-03 it =  7 trust-region = 0.00 step = 0.01
+  %LOC%  53 max_loc = -9.1E-01 mu =  0.0E+00 grd =  1.4E-03 it =  3 trust-region = 0.00 step = 0.01
   %LOC% Step not accepted. Go back
   %LOC%  54 max_loc = -9.1E-01 mu = -1.1E-01 grd =  1.4E-03 it =  7 trust-region = 0.00 step = 0.01
-  %LOC%  55 max_loc = -9.1E-01 mu = -7.4E+00 grd =  3.8E-04 it =  5 trust-region = 0.00 step = 0.00
+  %LOC%  55 max_loc = -9.1E-01 mu = -7.4E+00 grd =  3.8E-04 it =  3 trust-region = 0.00 step = 0.00
   %LOC% Step not accepted. Go back
   %LOC%  56 max_loc = -9.1E-01 mu = -2.3E-02 grd =  3.8E-04 it =  7 trust-region = 0.00 step = 0.01
   %LOC% Step not accepted. Go back
   %LOC%  57 max_loc = -9.1E-01 mu = -5.5E-02 grd =  3.8E-04 it =  7 trust-region = 0.00 step = 0.00
   %LOC% Step not accepted. Go back
   %LOC%  58 max_loc = -9.1E-01 mu = -3.6E-01 grd =  3.8E-04 it =  7 trust-region = 0.00 step = 0.00
-  %LOC%  59 max_loc = -9.1E-01 mu = -5.5E+00 grd =  1.8E-04 it =  5 trust-region = 0.00 step = 0.00
+  %LOC%  59 max_loc = -9.1E-01 mu = -5.5E+00 grd =  1.8E-04 it =  4 trust-region = 0.00 step = 0.00
   %LOC% Step not accepted. Go back
   %LOC%  60 max_loc = -9.1E-01 mu = -9.1E-02 grd =  1.8E-04 it =  7 trust-region = 0.00 step = 0.00
   %LOC% Step not accepted. Go back
   %LOC%  61 max_loc = -9.1E-01 mu = -3.3E-01 grd =  1.8E-04 it =  7 trust-region = 0.00 step = 0.00
-  %LOC%  62 max_loc = -9.1E-01 mu = -5.0E+00 grd =  9.4E-05 it =  5 trust-region = 0.00 step = 0.00
+  %LOC%  62 max_loc = -9.1E-01 mu = -5.0E+00 grd =  9.4E-05 it =  4 trust-region = 0.00 step = 0.00
 
   %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%
   %LOC%   Max. sigma_2 and orb.number:    0.72    1
@@ -1014,8 +1024,8 @@ Total no. of matmuls in SCF optimization:        443
 
  >>>  CPU Time used in OVERLAP is   0.00 seconds
  >>> wall Time used in OVERLAP is   0.00 seconds
- >>>  CPU Time used in Orbital Localization is   1.85 seconds
- >>> wall Time used in Orbital Localization is   1.85 seconds
+ >>>  CPU Time used in Orbital Localization is   1.83 seconds
+ >>> wall Time used in Orbital Localization is   1.83 seconds
   %LOC%
   %LOC% Localized orbitals written to lcm_orbitals.u
   %LOC%
@@ -1063,16 +1073,19 @@ FOT (Fragment Optimization Threshold)               =        0.10E-03
 Use Pair Estimates to screen pairs                  =            TRUE
 Pair distance cutoff threshold (Angstrom)           =       0.100E+04
 Use Pair Estimate initialisation radius (Angstrom)  =       0.200E+01
-Pair estimate model                                 =     MP2     
+Pair estimate model                                 =           MP2     
 Simple orbital thr.                                 =       0.500E-01
 Expansion step size                                 =               2
 Print level                                         =               0
 Fragment-adapted orbitals                           =           FALSE
-Fit Molecular Orbitals                              =            TRUE
-The Integral Screening threshold                    =             1.0000E-10
+The Integral Screening threshold                    =       0.100E-09
+Memory Distribute Full info                         =           FALSE
  
 DEC orbitals will be generated using  simple Lowdin charge analysis
 Assignment of Molecular Orbitals to Atoms will be based on Lowdin charge analysis
+ 
+The wave function Model used for Atomic Fragment expansion scheme = MP2     
+Wave function Model used for Atomic Fragment reduction scheme = MP2     
 
 
 --------------------------
@@ -1191,12 +1204,13 @@ Use F12 correction           =           FALSE
               Atomic fragments listed according to total size
  *******************************************************************************
     Index  #Occ  #Virt   #Bas  Rmax(AOS/AE)      Dmax(AOS/AE)      
-      4      3      6      9     1.83    /  1.83       1.83    /  1.83              FRAG_SIZE
-      2      2      6      9    0.959    /  1.04      0.959    /  1.97              FRAG_SIZE
+      4      3      6      9      0     1.83    /  1.83       1.83    /  1.83              FRAG_SIZE
+      2      2      6      9      0    0.959    /  1.04      0.959    /  1.97              FRAG_SIZE
 
  FRAGANALYSIS: Max/Ave/Min occ         :        3       /     2.5000    /       2
  FRAGANALYSIS: Max/Ave/Min virt        :        6       /     6.0000    /       6
  FRAGANALYSIS: Max/Ave/Min basis       :        9       /     9.0000    /       9
+ FRAGANALYSIS: Max/Ave/Min aux basis   :        0       /     0.0000    /       0
  FRAGANALYSIS: Max/Ave/Min Radius AOS  :      1.8325    /     1.3960    /    0.95943    
  FRAGANALYSIS: Max/Ave/Min Radius AE   :      1.8325    /     1.4370    /     1.0416    
  FRAGANALYSIS: Max/Ave/Min Diameter AOS:      1.8325    /     1.3960    /    0.95943    
@@ -1209,8 +1223,8 @@ Use F12 correction           =           FALSE
  *****************************************************
  Number of jobs =            1
 
- JobIndex            Jobsize         Atom(s) involved    #occ   #virt  #basis
-        1               1080              2       4        5       12       18
+ JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis
+        1            1080              2       4        5       12       18        0
 
 
  DEC JOB SUMMARY: Number of single jobs =          2
@@ -1283,8 +1297,8 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
- >>>  CPU Time used in MP2workhorse Screening: is   0.02 seconds
- >>> wall Time used in MP2workhorse Screening: is   0.02 seconds
+ >>>  CPU Time used in MP2workhorse Screening: is   0.03 seconds
+ >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
@@ -1293,10 +1307,10 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
  >>> wall Time used in INIT MP2-INT is   0.03 seconds
- >>>  CPU Time used in MP2workhorse GammaLoop: is   0.17 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.17 seconds
- >>>  CPU Time used in MP2-INT LOOP is   0.17 seconds
- >>> wall Time used in MP2-INT LOOP is   0.17 seconds
+ >>>  CPU Time used in MP2workhorse GammaLoop: is   0.16 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.16 seconds
+ >>>  CPU Time used in MP2-INT LOOP is   0.16 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.16 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -1315,14 +1329,16 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2-INT TOTAL is   0.19 seconds
  >>>  WALL Time used in MP2 Integral Calculation   0.15 seconds
  >>>  CPU Time used in MP2 Integral Calculation   0.15 seconds
- >>>  WALL Time used in AO to MO transformation   0.01 seconds
- >>>  CPU Time used in AO to MO transformation   0.01 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
  >>>  CPU Time used in SINGLE L.ENERGY is   0.19 seconds
  >>> wall Time used in SINGLE L.ENERGY is   0.19 seconds
+ >>>  CPU Time used in Fragment Energy is   0.19 seconds
+ >>> wall Time used in Fragment Energy is   0.19 seconds
  FOP
  FOP
  FOP=========================================================
@@ -1332,13 +1348,13 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :  12
  FOP Loop: Number of orbitals in occ total  :   5
  FOP Loop: Number of basis functions        :  18
- FOP Loop: Occupied Fragment energy         :   -0.0136949063
- FOP Loop: Virtual Fragment energy          :   -0.0142252134
- FOP Loop: Lagrangian Fragment energy       :   -0.0136949063
+ FOP Loop: Occupied Fragment energy         :   -0.0136949064
+ FOP Loop: Virtual Fragment energy          :   -0.0142252133
+ FOP Loop: Lagrangian Fragment energy       :   -0.0136949064
  FOP=========================================================
  FOP
- >>>  CPU Time used in FRAGMENT INIT is   0.01 seconds
- >>> wall Time used in FRAGMENT INIT is   0.01 seconds
+ >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+ >>> wall Time used in FRAGMENT INIT is   0.00 seconds
 #SINGLEDIMS# basis,occ,virt       26       7      16
  >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
  >>> wall Time used in MP2workhorse Init: is   0.00 seconds
@@ -1407,10 +1423,10 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>>  CPU Time used in INIT MP2-INT is   0.04 seconds
  >>> wall Time used in INIT MP2-INT is   0.04 seconds
- >>>  CPU Time used in MP2workhorse GammaLoop: is   0.44 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.44 seconds
- >>>  CPU Time used in MP2-INT LOOP is   0.44 seconds
- >>> wall Time used in MP2-INT LOOP is   0.44 seconds
+ >>>  CPU Time used in MP2workhorse GammaLoop: is   0.40 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.40 seconds
+ >>>  CPU Time used in MP2-INT LOOP is   0.40 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.40 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -1425,18 +1441,20 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
  >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
- >>>  CPU Time used in MP2-INT TOTAL is   0.48 seconds
- >>> wall Time used in MP2-INT TOTAL is   0.48 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.35 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.35 seconds
- >>>  WALL Time used in AO to MO transformation   0.07 seconds
- >>>  CPU Time used in AO to MO transformation   0.07 seconds
+ >>>  CPU Time used in MP2-INT TOTAL is   0.43 seconds
+ >>> wall Time used in MP2-INT TOTAL is   0.44 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.37 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.37 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
- >>>  CPU Time used in SINGLE L.ENERGY is   0.48 seconds
- >>> wall Time used in SINGLE L.ENERGY is   0.48 seconds
+ >>>  CPU Time used in SINGLE L.ENERGY is   0.44 seconds
+ >>> wall Time used in SINGLE L.ENERGY is   0.44 seconds
+ >>>  CPU Time used in Fragment Energy is   0.44 seconds
+ >>> wall Time used in Fragment Energy is   0.44 seconds
  FOP
  FOP
  FOP=========================================================
@@ -1450,7 +1468,7 @@ Use F12 correction           =           FALSE
  FOP Loop: Virtual Fragment energy          :   -0.0142283621
  FOP Loop: Lagrangian Fragment energy       :   -0.0136947811
  FOP Loop: Occupied energy diff             :    0.0000001252
- FOP Loop: Virtual energy diff              :    0.0000031488
+ FOP Loop: Virtual energy diff              :    0.0000031487
  FOP Loop: Lagrangian energy diff           :    0.0000001252
  FOP=========================================================
  FOP
@@ -1523,20 +1541,20 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
- >>>  CPU Time used in MP2workhorse Screening: is   0.03 seconds
- >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
+ >>>  CPU Time used in MP2workhorse Screening: is   0.02 seconds
+ >>> wall Time used in MP2workhorse Screening: is   0.02 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
  >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
- >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
+ >>>  CPU Time used in INIT MP2-INT is   0.02 seconds
  >>> wall Time used in INIT MP2-INT is   0.03 seconds
  >>>  CPU Time used in MP2workhorse GammaLoop: is   0.11 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.12 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.11 seconds
  >>>  CPU Time used in MP2-INT LOOP is   0.11 seconds
- >>> wall Time used in MP2-INT LOOP is   0.12 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.11 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -1555,14 +1573,16 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2-INT TOTAL is   0.14 seconds
  >>>  WALL Time used in MP2 Integral Calculation   0.11 seconds
  >>>  CPU Time used in MP2 Integral Calculation   0.11 seconds
- >>>  WALL Time used in AO to MO transformation   0.01 seconds
- >>>  CPU Time used in AO to MO transformation   0.01 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
  >>>  CPU Time used in SINGLE L.ENERGY is   0.14 seconds
  >>> wall Time used in SINGLE L.ENERGY is   0.14 seconds
+ >>>  CPU Time used in Fragment Energy is   0.14 seconds
+ >>> wall Time used in Fragment Energy is   0.14 seconds
  FOP
  FOP
  FOP=========================================================
@@ -1572,17 +1592,17 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :  10
  FOP Loop: Number of orbitals in occ total  :   4
  FOP Loop: Number of basis functions        :  16
- FOP Loop: Occupied Fragment energy         :   -0.0136904539
- FOP Loop: Virtual Fragment energy          :   -0.0142134762
- FOP Loop: Lagrangian Fragment energy       :   -0.0136904539
- FOP Loop: Occupied energy diff             :    0.0000043272
- FOP Loop: Virtual energy diff              :    0.0000148859
- FOP Loop: Lagrangian energy diff           :    0.0000043272
+ FOP Loop: Occupied Fragment energy         :   -0.0136904455
+ FOP Loop: Virtual Fragment energy          :   -0.0142134705
+ FOP Loop: Lagrangian Fragment energy       :   -0.0136904455
+ FOP Loop: Occupied energy diff             :    0.0000043357
+ FOP Loop: Virtual energy diff              :    0.0000148916
+ FOP Loop: Lagrangian energy diff           :    0.0000043357
  FOP=========================================================
  FOP
- FOP: Lagrangian energy converged, energydiff =   0.000004327
- FOP: Occupied energy converged, energydiff   =   0.000004327
- FOP: Virtual energy converged, energydiff    =   0.000014886
+ FOP: Lagrangian energy converged, energydiff =   0.000004336
+ FOP: Occupied energy converged, energydiff   =   0.000004336
+ FOP: Virtual energy converged, energydiff    =   0.000014892
  >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
  >>> wall Time used in FRAGMENT INIT is   0.00 seconds
 #SINGLEDIMS# basis,occ,virt       14       2       7
@@ -1683,6 +1703,8 @@ Use F12 correction           =           FALSE
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
  >>>  CPU Time used in SINGLE L.ENERGY is   0.10 seconds
  >>> wall Time used in SINGLE L.ENERGY is   0.10 seconds
+ >>>  CPU Time used in Fragment Energy is   0.10 seconds
+ >>> wall Time used in Fragment Energy is   0.10 seconds
  FOP
  FOP
  FOP=========================================================
@@ -1692,12 +1714,12 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :   7
  FOP Loop: Number of orbitals in occ total  :   2
  FOP Loop: Number of basis functions        :  14
- FOP Loop: Occupied Fragment energy         :   -0.0134611183
- FOP Loop: Virtual Fragment energy          :   -0.0137467039
- FOP Loop: Lagrangian Fragment energy       :   -0.0134611183
- FOP Loop: Occupied energy diff             :    0.0002336628
- FOP Loop: Virtual energy diff              :    0.0004816582
- FOP Loop: Lagrangian energy diff           :    0.0002336628
+ FOP Loop: Occupied Fragment energy         :   -0.0134611085
+ FOP Loop: Virtual Fragment energy          :   -0.0137466978
+ FOP Loop: Lagrangian Fragment energy       :   -0.0134611085
+ FOP Loop: Occupied energy diff             :    0.0002336726
+ FOP Loop: Virtual energy diff              :    0.0004816643
+ FOP Loop: Lagrangian energy diff           :    0.0002336726
  FOP=========================================================
  FOP
  FOP: Lagrangian energy NOT converged
@@ -1764,7 +1786,7 @@ Use F12 correction           =           FALSE
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse Screening: is   0.02 seconds
- >>> wall Time used in MP2workhorse Screening: is   0.02 seconds
+ >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
@@ -1772,10 +1794,10 @@ Use F12 correction           =           FALSE
  >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
- >>> wall Time used in INIT MP2-INT is   0.02 seconds
- >>>  CPU Time used in MP2workhorse GammaLoop: is   0.10 seconds
+ >>> wall Time used in INIT MP2-INT is   0.03 seconds
+ >>>  CPU Time used in MP2workhorse GammaLoop: is   0.11 seconds
  >>> wall Time used in MP2workhorse GammaLoop: is   0.11 seconds
- >>>  CPU Time used in MP2-INT LOOP is   0.10 seconds
+ >>>  CPU Time used in MP2-INT LOOP is   0.11 seconds
  >>> wall Time used in MP2-INT LOOP is   0.11 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
@@ -1791,18 +1813,20 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
  >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
- >>>  CPU Time used in MP2-INT TOTAL is   0.13 seconds
- >>> wall Time used in MP2-INT TOTAL is   0.13 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.10 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.10 seconds
+ >>>  CPU Time used in MP2-INT TOTAL is   0.14 seconds
+ >>> wall Time used in MP2-INT TOTAL is   0.14 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.11 seconds
  >>>  WALL Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
- >>>  CPU Time used in SINGLE L.ENERGY is   0.13 seconds
- >>> wall Time used in SINGLE L.ENERGY is   0.13 seconds
+ >>>  CPU Time used in SINGLE L.ENERGY is   0.14 seconds
+ >>> wall Time used in SINGLE L.ENERGY is   0.14 seconds
+ >>>  CPU Time used in Fragment Energy is   0.14 seconds
+ >>> wall Time used in Fragment Energy is   0.14 seconds
  FOP
  FOP
  FOP=========================================================
@@ -1812,17 +1836,17 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :   8
  FOP Loop: Number of orbitals in occ total  :   3
  FOP Loop: Number of basis functions        :  16
- FOP Loop: Occupied Fragment energy         :   -0.0136714443
- FOP Loop: Virtual Fragment energy          :   -0.0141828387
- FOP Loop: Lagrangian Fragment energy       :   -0.0136714443
- FOP Loop: Occupied energy diff             :    0.0000233368
- FOP Loop: Virtual energy diff              :    0.0000455235
- FOP Loop: Lagrangian energy diff           :    0.0000233368
+ FOP Loop: Occupied Fragment energy         :   -0.0136714364
+ FOP Loop: Virtual Fragment energy          :   -0.0141828323
+ FOP Loop: Lagrangian Fragment energy       :   -0.0136714364
+ FOP Loop: Occupied energy diff             :    0.0000233447
+ FOP Loop: Virtual energy diff              :    0.0000455298
+ FOP Loop: Lagrangian energy diff           :    0.0000233447
  FOP=========================================================
  FOP
- FOP: Lagrangian energy converged, energydiff =   0.000023337
- FOP: Occupied energy converged, energydiff   =   0.000023337
- FOP: Virtual energy converged, energydiff    =   0.000045523
+ FOP: Lagrangian energy converged, energydiff =   0.000023345
+ FOP: Occupied energy converged, energydiff   =   0.000023345
+ FOP: Virtual energy converged, energydiff    =   0.000045530
  FOP: OCCUPIED REDUCTION CONVERGED           1
  FOP: VIRTUAL REDUCTION CONVERGED           1
  FOP
@@ -1834,9 +1858,9 @@ Use F12 correction           =           FALSE
  FOP Done: Number of orbitals in virt total :   8
  FOP Done: Number of orbitals in occ total  :   3
  FOP Done: Number of basis functions        :  16
- FOP Done: Occupied Fragment energy         :   -0.0136714443
- FOP Done: Virtual Fragment energy          :   -0.0141828387
- FOP Done: Lagrangian Fragment energy       :   -0.0136714443
+ FOP Done: Occupied Fragment energy         :   -0.0136714364
+ FOP Done: Virtual Fragment energy          :   -0.0141828323
+ FOP Done: Lagrangian Fragment energy       :   -0.0136714364
  FOP Done: Occupied reduction removed      4 of      7 orbitals ( 57.14 %)
  FOP Done: Virtual  reduction removed      8 of     16 orbitals ( 50.00 %)
  FOP=========================================================
@@ -1911,20 +1935,20 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
- >>>  CPU Time used in MP2workhorse Screening: is   0.02 seconds
- >>> wall Time used in MP2workhorse Screening: is   0.02 seconds
+ >>>  CPU Time used in MP2workhorse Screening: is   0.03 seconds
+ >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
  >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
- >>>  CPU Time used in INIT MP2-INT is   0.02 seconds
- >>> wall Time used in INIT MP2-INT is   0.02 seconds
+ >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
+ >>> wall Time used in INIT MP2-INT is   0.03 seconds
  >>>  CPU Time used in MP2workhorse GammaLoop: is   0.16 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.15 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.16 seconds
  >>>  CPU Time used in MP2-INT LOOP is   0.16 seconds
- >>> wall Time used in MP2-INT LOOP is   0.15 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.16 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -1939,18 +1963,20 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
  >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
- >>>  CPU Time used in MP2-INT TOTAL is   0.18 seconds
- >>> wall Time used in MP2-INT TOTAL is   0.18 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.14 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.14 seconds
- >>>  WALL Time used in AO to MO transformation   0.01 seconds
- >>>  CPU Time used in AO to MO transformation   0.01 seconds
+ >>>  CPU Time used in MP2-INT TOTAL is   0.19 seconds
+ >>> wall Time used in MP2-INT TOTAL is   0.19 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.15 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.15 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
- >>>  CPU Time used in SINGLE L.ENERGY is   0.18 seconds
- >>> wall Time used in SINGLE L.ENERGY is   0.18 seconds
+ >>>  CPU Time used in SINGLE L.ENERGY is   0.19 seconds
+ >>> wall Time used in SINGLE L.ENERGY is   0.19 seconds
+ >>>  CPU Time used in Fragment Energy is   0.19 seconds
+ >>> wall Time used in Fragment Energy is   0.19 seconds
  FOP
  FOP
  FOP=========================================================
@@ -1960,9 +1986,9 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :  11
  FOP Loop: Number of orbitals in occ total  :   5
  FOP Loop: Number of basis functions        :  18
- FOP Loop: Occupied Fragment energy         :   -0.0247199326
- FOP Loop: Virtual Fragment energy          :   -0.0261618848
- FOP Loop: Lagrangian Fragment energy       :   -0.0247199326
+ FOP Loop: Occupied Fragment energy         :   -0.0247199325
+ FOP Loop: Virtual Fragment energy          :   -0.0261618847
+ FOP Loop: Lagrangian Fragment energy       :   -0.0247199325
  FOP=========================================================
  FOP
  >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
@@ -2025,7 +2051,7 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
- >>>  CPU Time used in MP2workhorse Screening: is   0.03 seconds
+ >>>  CPU Time used in MP2workhorse Screening: is   0.04 seconds
  >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
@@ -2033,12 +2059,12 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
- >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
- >>> wall Time used in INIT MP2-INT is   0.03 seconds
- >>>  CPU Time used in MP2workhorse GammaLoop: is   0.37 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.37 seconds
- >>>  CPU Time used in MP2-INT LOOP is   0.37 seconds
- >>> wall Time used in MP2-INT LOOP is   0.37 seconds
+ >>>  CPU Time used in INIT MP2-INT is   0.04 seconds
+ >>> wall Time used in INIT MP2-INT is   0.04 seconds
+ >>>  CPU Time used in MP2workhorse GammaLoop: is   0.34 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.34 seconds
+ >>>  CPU Time used in MP2-INT LOOP is   0.34 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.34 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -2053,18 +2079,20 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
  >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
- >>>  CPU Time used in MP2-INT TOTAL is   0.40 seconds
- >>> wall Time used in MP2-INT TOTAL is   0.40 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.30 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.30 seconds
- >>>  WALL Time used in AO to MO transformation   0.05 seconds
- >>>  CPU Time used in AO to MO transformation   0.05 seconds
+ >>>  CPU Time used in MP2-INT TOTAL is   0.37 seconds
+ >>> wall Time used in MP2-INT TOTAL is   0.38 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.32 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.32 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
- >>>  CPU Time used in SINGLE L.ENERGY is   0.40 seconds
- >>> wall Time used in SINGLE L.ENERGY is   0.40 seconds
+ >>>  CPU Time used in SINGLE L.ENERGY is   0.37 seconds
+ >>> wall Time used in SINGLE L.ENERGY is   0.38 seconds
+ >>>  CPU Time used in Fragment Energy is   0.37 seconds
+ >>> wall Time used in Fragment Energy is   0.38 seconds
  FOP
  FOP
  FOP=========================================================
@@ -2077,9 +2105,9 @@ Use F12 correction           =           FALSE
  FOP Loop: Occupied Fragment energy         :   -0.0248668803
  FOP Loop: Virtual Fragment energy          :   -0.0262149089
  FOP Loop: Lagrangian Fragment energy       :   -0.0248668803
- FOP Loop: Occupied energy diff             :    0.0001469478
+ FOP Loop: Occupied energy diff             :    0.0001469479
  FOP Loop: Virtual energy diff              :    0.0000530242
- FOP Loop: Lagrangian energy diff           :    0.0001469478
+ FOP Loop: Lagrangian energy diff           :    0.0001469479
  FOP=========================================================
  FOP
  FOP: Lagrangian energy NOT converged
@@ -2145,8 +2173,8 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
- >>>  CPU Time used in MP2workhorse Screening: is   0.03 seconds
- >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
+ >>>  CPU Time used in MP2workhorse Screening: is   0.04 seconds
+ >>> wall Time used in MP2workhorse Screening: is   0.04 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
@@ -2155,10 +2183,10 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>>  CPU Time used in INIT MP2-INT is   0.04 seconds
  >>> wall Time used in INIT MP2-INT is   0.04 seconds
- >>>  CPU Time used in MP2workhorse GammaLoop: is   0.45 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.45 seconds
- >>>  CPU Time used in MP2-INT LOOP is   0.45 seconds
- >>> wall Time used in MP2-INT LOOP is   0.45 seconds
+ >>>  CPU Time used in MP2workhorse GammaLoop: is   0.41 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.41 seconds
+ >>>  CPU Time used in MP2-INT LOOP is   0.41 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.41 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -2173,18 +2201,20 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
  >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
- >>>  CPU Time used in MP2-INT TOTAL is   0.49 seconds
- >>> wall Time used in MP2-INT TOTAL is   0.49 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.34 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.34 seconds
- >>>  WALL Time used in AO to MO transformation   0.09 seconds
- >>>  CPU Time used in AO to MO transformation   0.09 seconds
+ >>>  CPU Time used in MP2-INT TOTAL is   0.45 seconds
+ >>> wall Time used in MP2-INT TOTAL is   0.45 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.37 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.37 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
- >>>  CPU Time used in SINGLE L.ENERGY is   0.49 seconds
- >>> wall Time used in SINGLE L.ENERGY is   0.49 seconds
+ >>>  CPU Time used in SINGLE L.ENERGY is   0.45 seconds
+ >>> wall Time used in SINGLE L.ENERGY is   0.45 seconds
+ >>>  CPU Time used in Fragment Energy is   0.45 seconds
+ >>> wall Time used in Fragment Energy is   0.45 seconds
  FOP Expansion Include Full Molecule !!!
  FOP
  FOP
@@ -2282,10 +2312,10 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
  >>> wall Time used in INIT MP2-INT is   0.03 seconds
- >>>  CPU Time used in MP2workhorse GammaLoop: is   0.20 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.20 seconds
- >>>  CPU Time used in MP2-INT LOOP is   0.20 seconds
- >>> wall Time used in MP2-INT LOOP is   0.20 seconds
+ >>>  CPU Time used in MP2workhorse GammaLoop: is   0.21 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.21 seconds
+ >>>  CPU Time used in MP2-INT LOOP is   0.21 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.21 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -2300,18 +2330,20 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
  >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
- >>>  CPU Time used in MP2-INT TOTAL is   0.23 seconds
- >>> wall Time used in MP2-INT TOTAL is   0.23 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.18 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.18 seconds
- >>>  WALL Time used in AO to MO transformation   0.02 seconds
- >>>  CPU Time used in AO to MO transformation   0.02 seconds
+ >>>  CPU Time used in MP2-INT TOTAL is   0.24 seconds
+ >>> wall Time used in MP2-INT TOTAL is   0.24 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.20 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.20 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
- >>>  CPU Time used in SINGLE L.ENERGY is   0.23 seconds
- >>> wall Time used in SINGLE L.ENERGY is   0.23 seconds
+ >>>  CPU Time used in SINGLE L.ENERGY is   0.24 seconds
+ >>> wall Time used in SINGLE L.ENERGY is   0.24 seconds
+ >>>  CPU Time used in Fragment Energy is   0.24 seconds
+ >>> wall Time used in Fragment Energy is   0.24 seconds
  FOP
  FOP
  FOP=========================================================
@@ -2321,16 +2353,16 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :  10
  FOP Loop: Number of orbitals in occ total  :   5
  FOP Loop: Number of basis functions        :  20
- FOP Loop: Occupied Fragment energy         :   -0.0248531705
- FOP Loop: Virtual Fragment energy          :   -0.0262141233
- FOP Loop: Lagrangian Fragment energy       :   -0.0248531705
- FOP Loop: Occupied energy diff             :    0.0000138646
+ FOP Loop: Occupied Fragment energy         :   -0.0248531706
+ FOP Loop: Virtual Fragment energy          :   -0.0262141232
+ FOP Loop: Lagrangian Fragment energy       :   -0.0248531706
+ FOP Loop: Occupied energy diff             :    0.0000138645
  FOP Loop: Virtual energy diff              :    0.0000007738
- FOP Loop: Lagrangian energy diff           :    0.0000138646
+ FOP Loop: Lagrangian energy diff           :    0.0000138645
  FOP=========================================================
  FOP
- FOP: Lagrangian energy converged, energydiff =   0.000013865
- FOP: Occupied energy converged, energydiff   =   0.000013865
+ FOP: Lagrangian energy converged, energydiff =   0.000013864
+ FOP: Occupied energy converged, energydiff   =   0.000013864
  FOP: Virtual energy converged, energydiff    =   0.000000774
  >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
  >>> wall Time used in FRAGMENT INIT is   0.00 seconds
@@ -2393,19 +2425,19 @@ Use F12 correction           =           FALSE
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse Screening: is   0.02 seconds
- >>> wall Time used in MP2workhorse Screening: is   0.02 seconds
+ >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
  >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
- >>>  CPU Time used in INIT MP2-INT is   0.02 seconds
- >>> wall Time used in INIT MP2-INT is   0.02 seconds
+ >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
+ >>> wall Time used in INIT MP2-INT is   0.03 seconds
  >>>  CPU Time used in MP2workhorse GammaLoop: is   0.11 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.10 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.11 seconds
  >>>  CPU Time used in MP2-INT LOOP is   0.11 seconds
- >>> wall Time used in MP2-INT LOOP is   0.10 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.11 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -2422,16 +2454,18 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
  >>>  CPU Time used in MP2-INT TOTAL is   0.13 seconds
  >>> wall Time used in MP2-INT TOTAL is   0.13 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.10 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.10 seconds
- >>>  WALL Time used in AO to MO transformation   0.01 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
- >>>  CPU Time used in SINGLE L.ENERGY is   0.13 seconds
+ >>>  CPU Time used in SINGLE L.ENERGY is   0.14 seconds
  >>> wall Time used in SINGLE L.ENERGY is   0.13 seconds
+ >>>  CPU Time used in Fragment Energy is   0.14 seconds
+ >>> wall Time used in Fragment Energy is   0.13 seconds
  FOP
  FOP
  FOP=========================================================
@@ -2445,7 +2479,7 @@ Use F12 correction           =           FALSE
  FOP Loop: Virtual Fragment energy          :   -0.0260383694
  FOP Loop: Lagrangian Fragment energy       :   -0.0246150004
  FOP Loop: Occupied energy diff             :    0.0002520346
- FOP Loop: Virtual energy diff              :    0.0001765276
+ FOP Loop: Virtual energy diff              :    0.0001765277
  FOP Loop: Lagrangian energy diff           :    0.0002520346
  FOP=========================================================
  FOP
@@ -2512,7 +2546,7 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
- >>>  CPU Time used in MP2workhorse Screening: is   0.02 seconds
+ >>>  CPU Time used in MP2workhorse Screening: is   0.03 seconds
  >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
@@ -2523,9 +2557,9 @@ Use F12 correction           =           FALSE
  >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
  >>> wall Time used in INIT MP2-INT is   0.03 seconds
  >>>  CPU Time used in MP2workhorse GammaLoop: is   0.15 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.15 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.16 seconds
  >>>  CPU Time used in MP2-INT LOOP is   0.15 seconds
- >>> wall Time used in MP2-INT LOOP is   0.15 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.16 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -2542,16 +2576,18 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
  >>>  CPU Time used in MP2-INT TOTAL is   0.18 seconds
  >>> wall Time used in MP2-INT TOTAL is   0.18 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.14 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.14 seconds
- >>>  WALL Time used in AO to MO transformation   0.01 seconds
- >>>  CPU Time used in AO to MO transformation   0.01 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.15 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.15 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
  >>>  CPU Time used in SINGLE L.ENERGY is   0.18 seconds
  >>> wall Time used in SINGLE L.ENERGY is   0.18 seconds
+ >>>  CPU Time used in Fragment Energy is   0.18 seconds
+ >>> wall Time used in Fragment Energy is   0.18 seconds
  FOP
  FOP
  FOP=========================================================
@@ -2561,11 +2597,11 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :   8
  FOP Loop: Number of orbitals in occ total  :   4
  FOP Loop: Number of basis functions        :  18
- FOP Loop: Occupied Fragment energy         :   -0.0247957640
+ FOP Loop: Occupied Fragment energy         :   -0.0247957639
  FOP Loop: Virtual Fragment energy          :   -0.0262024278
- FOP Loop: Lagrangian Fragment energy       :   -0.0247957640
+ FOP Loop: Lagrangian Fragment energy       :   -0.0247957639
  FOP Loop: Occupied energy diff             :    0.0000712711
- FOP Loop: Virtual energy diff              :    0.0000124693
+ FOP Loop: Virtual energy diff              :    0.0000124692
  FOP Loop: Lagrangian energy diff           :    0.0000712711
  FOP=========================================================
  FOP
@@ -2583,9 +2619,9 @@ Use F12 correction           =           FALSE
  FOP Done: Number of orbitals in virt total :   8
  FOP Done: Number of orbitals in occ total  :   4
  FOP Done: Number of basis functions        :  18
- FOP Done: Occupied Fragment energy         :   -0.0247957640
+ FOP Done: Occupied Fragment energy         :   -0.0247957639
  FOP Done: Virtual Fragment energy          :   -0.0262024278
- FOP Done: Lagrangian Fragment energy       :   -0.0247957640
+ FOP Done: Lagrangian Fragment energy       :   -0.0247957639
  FOP Done: Occupied reduction removed      5 of      9 orbitals ( 55.56 %)
  FOP Done: Virtual  reduction removed      8 of     16 orbitals ( 50.00 %)
  FOP=========================================================
@@ -2665,10 +2701,10 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
  >>> wall Time used in INIT MP2-INT is   0.03 seconds
- >>>  CPU Time used in MP2workhorse GammaLoop: is   0.16 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.16 seconds
- >>>  CPU Time used in MP2-INT LOOP is   0.16 seconds
- >>> wall Time used in MP2-INT LOOP is   0.16 seconds
+ >>>  CPU Time used in MP2workhorse GammaLoop: is   0.17 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.17 seconds
+ >>>  CPU Time used in MP2-INT LOOP is   0.17 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.17 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -2685,10 +2721,10 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
  >>>  CPU Time used in MP2-INT TOTAL is   0.19 seconds
  >>> wall Time used in MP2-INT TOTAL is   0.19 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.14 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.14 seconds
- >>>  WALL Time used in AO to MO transformation   0.01 seconds
- >>>  CPU Time used in AO to MO transformation   0.01 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.15 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.15 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
 
@@ -2696,16 +2732,18 @@ Use F12 correction           =           FALSE
  *****************************************************************************
  Energy summary for pair fragment:       2      4
  *****************************************************************************
- Distance(Ang), pair occ energy  =       2.5793       -0.9602612745E-03
- Distance(Ang), pair virt energy =       2.5793       -0.8755403236E-03
- Distance(Ang), pair lagr. occ term  =       2.5793        0.7243672429E-03
- Distance(Ang), pair lagr. virt term =       2.5793        0.3068452237E-03
+ Distance(Ang), pair occ energy  =       2.5793       -0.9602612742E-03
+ Distance(Ang), pair virt energy =       2.5793       -0.8755404236E-03
+ Distance(Ang), pair lagr. occ term  =       2.5793        0.7243672430E-03
+ Distance(Ang), pair lagr. virt term =       2.5793        0.3068452456E-03
 
 
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
  >>>  CPU Time used in SINGLE L.ENERGY is   0.19 seconds
  >>> wall Time used in SINGLE L.ENERGY is   0.19 seconds
+ >>>  CPU Time used in Fragment Energy is   0.19 seconds
+ >>> wall Time used in Fragment Energy is   0.19 seconds
 
 
  ******************************************************************
@@ -2714,7 +2752,7 @@ Use F12 correction           =           FALSE
 
  Total number of fragments:                                              10
 
- Estimated contribution beyond the fragment energy contribution:     0.9460786880E-04
+ Estimated contribution beyond the fragment energy contribution:     0.9461587054E-04
 
 
 
@@ -2728,7 +2766,7 @@ Use F12 correction           =           FALSE
 
  Pairs to be treated using input FOT            1
 
- Estimated pair correlation energy:            -0.9602612745E-03
+ Estimated pair correlation energy:            -0.9602612742E-03
  Estimated contribution from skipped pairs:      0.000000000    
 
 
@@ -2738,11 +2776,11 @@ Use F12 correction           =           FALSE
  =================================================================
 
   Frag1  Frag2     Dist(Ang)        Energy
-     2       4      2.5793         -0.9602612745E-03    PF_ESTIMATE
+     2       4      2.5793         -0.9602612742E-03    PF_ESTIMATE
 
 
- >>>  CPU Time used in DEC Atomic Frags and Estimates is   2.89 seconds
- >>> wall Time used in DEC Atomic Frags and Estimates is   2.89 seconds
+ >>>  CPU Time used in DEC Atomic Frags and Estimates is   2.79 seconds
+ >>> wall Time used in DEC Atomic Frags and Estimates is   2.80 seconds
  Preparing job list...
 
 
@@ -2751,12 +2789,13 @@ Use F12 correction           =           FALSE
               Atomic fragments listed according to total size
  *******************************************************************************
     Index  #Occ  #Virt   #Bas  Rmax(AOS/AE)      Dmax(AOS/AE)      
-      4      4      8     18     2.58    /  3.52       4.40    /  5.33              FRAG_SIZE
-      2      3      8     16     3.48    /  3.48       4.40    /  4.40              FRAG_SIZE
+      4      4      8     18      0     2.58    /  3.52       4.40    /  5.33              FRAG_SIZE
+      2      3      8     16      0     3.48    /  3.48       4.40    /  4.40              FRAG_SIZE
 
  FRAGANALYSIS: Max/Ave/Min occ         :        4       /     3.5000    /       3
  FRAGANALYSIS: Max/Ave/Min virt        :        8       /     8.0000    /       8
  FRAGANALYSIS: Max/Ave/Min basis       :       18       /     17.000    /      16
+ FRAGANALYSIS: Max/Ave/Min aux basis   :        0       /     0.0000    /       0
  FRAGANALYSIS: Max/Ave/Min Radius AOS  :      3.4839    /     3.0316    /     2.5793    
  FRAGANALYSIS: Max/Ave/Min Radius AE   :      3.5224    /     3.5031    /     3.4839    
  FRAGANALYSIS: Max/Ave/Min Diameter AOS:      4.4000    /     4.4000    /     4.4000    
@@ -2769,10 +2808,10 @@ Use F12 correction           =           FALSE
  *****************************************************
  Number of jobs =            3
 
- JobIndex            Jobsize         Atom(s) involved    #occ   #virt  #basis
-        1                990              2       4        5       11       18
-        2                576              4                4        8       18
-        3                384              2                3        8       16
+ JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis
+        1             990              2       4        5       11       18        0
+        2             576              4                4        8       18        0
+        3             384              2                3        8       16        0
 
 
  DEC JOB SUMMARY: Number of single jobs =          2
@@ -2845,7 +2884,7 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
- >>>  CPU Time used in MP2workhorse Screening: is   0.02 seconds
+ >>>  CPU Time used in MP2workhorse Screening: is   0.03 seconds
  >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
@@ -2873,12 +2912,12 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
  >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
- >>>  CPU Time used in MP2-INT TOTAL is   0.20 seconds
- >>> wall Time used in MP2-INT TOTAL is   0.20 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.14 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.14 seconds
- >>>  WALL Time used in AO to MO transformation   0.01 seconds
- >>>  CPU Time used in AO to MO transformation   0.01 seconds
+ >>>  CPU Time used in MP2-INT TOTAL is   0.19 seconds
+ >>> wall Time used in MP2-INT TOTAL is   0.19 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.15 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.16 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
 
@@ -2886,16 +2925,16 @@ Use F12 correction           =           FALSE
  *****************************************************************************
  Energy summary for pair fragment:       2      4
  *****************************************************************************
- Distance(Ang), pair occ energy  =       2.5793       -0.9597131532E-03
- Distance(Ang), pair virt energy =       2.5793       -0.8750964747E-03
- Distance(Ang), pair lagr. occ term  =       2.5793        0.7240866162E-03
- Distance(Ang), pair lagr. virt term =       2.5793        0.3065202536E-03
+ Distance(Ang), pair occ energy  =       2.5793       -0.9597131518E-03
+ Distance(Ang), pair virt energy =       2.5793       -0.8750965741E-03
+ Distance(Ang), pair lagr. occ term  =       2.5793        0.7240866156E-03
+ Distance(Ang), pair lagr. virt term =       2.5793        0.3065202759E-03
 
 
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
- >>>  CPU Time used in SINGLE L.ENERGY is   0.20 seconds
- >>> wall Time used in SINGLE L.ENERGY is   0.20 seconds
+ >>>  CPU Time used in SINGLE L.ENERGY is   0.19 seconds
+ >>> wall Time used in SINGLE L.ENERGY is   0.19 seconds
  Calculating MP2 gradient for pair fragment           2           4
  Initiating MP2 gradient structure for pair fragment            2           4
  Initiating MP2 density matrix...
@@ -2917,12 +2956,14 @@ Use F12 correction           =           FALSE
  >>> wall Time used in PHIOO MATRIX is   0.00 seconds
  >>>  CPU Time used in CS08_FRAG     6 is   0.01 seconds
  >>> wall Time used in CS08_FRAG     6 is   0.01 seconds
- >>>  CPU Time used in LTHETA K GRAD is   0.25 seconds
- >>> wall Time used in LTHETA K GRAD is   0.25 seconds
- >>>  CPU Time used in LTHETA TOTAL is   0.25 seconds
- >>> wall Time used in LTHETA TOTAL is   0.25 seconds
- >>>  CPU Time used in PAIR MP2DENS is   0.25 seconds
- >>> wall Time used in PAIR MP2DENS is   0.25 seconds
+ >>>  CPU Time used in LTHETA K GRAD is   0.28 seconds
+ >>> wall Time used in LTHETA K GRAD is   0.28 seconds
+ >>>  CPU Time used in LTHETA TOTAL is   0.28 seconds
+ >>> wall Time used in LTHETA TOTAL is   0.28 seconds
+ >>>  CPU Time used in PAIR MP2DENS is   0.28 seconds
+ >>> wall Time used in PAIR MP2DENS is   0.28 seconds
+ >>>  CPU Time used in Fragment Energy is   0.48 seconds
+ >>> wall Time used in Fragment Energy is   0.48 seconds
 #SINGLEDIMS# basis,occ,virt       18       4       8
  >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
  >>> wall Time used in MP2workhorse Init: is   0.00 seconds
@@ -2981,8 +3022,8 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
- >>>  CPU Time used in MP2workhorse Screening: is   0.02 seconds
- >>> wall Time used in MP2workhorse Screening: is   0.02 seconds
+ >>>  CPU Time used in MP2workhorse Screening: is   0.03 seconds
+ >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
@@ -2991,10 +3032,10 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
  >>> wall Time used in INIT MP2-INT is   0.03 seconds
- >>>  CPU Time used in MP2workhorse GammaLoop: is   0.15 seconds
- >>> wall Time used in MP2workhorse GammaLoop: is   0.15 seconds
- >>>  CPU Time used in MP2-INT LOOP is   0.15 seconds
- >>> wall Time used in MP2-INT LOOP is   0.15 seconds
+ >>>  CPU Time used in MP2workhorse GammaLoop: is   0.16 seconds
+ >>> wall Time used in MP2workhorse GammaLoop: is   0.16 seconds
+ >>>  CPU Time used in MP2-INT LOOP is   0.16 seconds
+ >>> wall Time used in MP2-INT LOOP is   0.16 seconds
  >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
@@ -3009,12 +3050,12 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
  >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
- >>>  CPU Time used in MP2-INT TOTAL is   0.17 seconds
- >>> wall Time used in MP2-INT TOTAL is   0.17 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.14 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.14 seconds
- >>>  WALL Time used in AO to MO transformation   0.01 seconds
- >>>  CPU Time used in AO to MO transformation   0.01 seconds
+ >>>  CPU Time used in MP2-INT TOTAL is   0.18 seconds
+ >>> wall Time used in MP2-INT TOTAL is   0.18 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.15 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.15 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
 
@@ -3022,16 +3063,16 @@ Use F12 correction           =           FALSE
  **********************************************************************
  Energy summary for fragment:       4
  **********************************************************************
- Single occupied energy =    -0.2479576397E-01
- Single virtual  energy =    -0.2620242781E-01
- Single Lagrangian occ term  =     0.1759683290E-01
- Single Lagrangian virt term =     0.7391028048E-02
+ Single occupied energy =    -0.2479576392E-01
+ Single virtual  energy =    -0.2620242782E-01
+ Single Lagrangian occ term  =     0.1759683288E-01
+ Single Lagrangian virt term =     0.7391028042E-02
 
 
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
- >>>  CPU Time used in SINGLE L.ENERGY is   0.17 seconds
- >>> wall Time used in SINGLE L.ENERGY is   0.17 seconds
+ >>>  CPU Time used in SINGLE L.ENERGY is   0.18 seconds
+ >>> wall Time used in SINGLE L.ENERGY is   0.18 seconds
  Calculating MP2 gradient for fragment           4
  Initiating MP2 gradient structure for single fragment            4
  Initiating MP2 density matrix...
@@ -3053,12 +3094,14 @@ Use F12 correction           =           FALSE
  >>> wall Time used in PHIOO MATRIX is   0.00 seconds
  >>>  CPU Time used in CS08_FRAG     6 is   0.01 seconds
  >>> wall Time used in CS08_FRAG     6 is   0.01 seconds
- >>>  CPU Time used in LTHETA K GRAD is   0.25 seconds
- >>> wall Time used in LTHETA K GRAD is   0.25 seconds
- >>>  CPU Time used in LTHETA TOTAL is   0.25 seconds
- >>> wall Time used in LTHETA TOTAL is   0.25 seconds
- >>>  CPU Time used in SINGLE MP2DENS is   0.25 seconds
- >>> wall Time used in SINGLE MP2DENS is   0.25 seconds
+ >>>  CPU Time used in LTHETA K GRAD is   0.27 seconds
+ >>> wall Time used in LTHETA K GRAD is   0.27 seconds
+ >>>  CPU Time used in LTHETA TOTAL is   0.27 seconds
+ >>> wall Time used in LTHETA TOTAL is   0.27 seconds
+ >>>  CPU Time used in SINGLE MP2DENS is   0.27 seconds
+ >>> wall Time used in SINGLE MP2DENS is   0.27 seconds
+ >>>  CPU Time used in Fragment Energy is   0.46 seconds
+ >>> wall Time used in Fragment Energy is   0.46 seconds
 #SINGLEDIMS# basis,occ,virt       16       3       8
  >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
  >>> wall Time used in MP2workhorse Init: is   0.00 seconds
@@ -3117,16 +3160,16 @@ Use F12 correction           =           FALSE
  >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
  >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
- >>>  CPU Time used in MP2workhorse Screening: is   0.02 seconds
- >>> wall Time used in MP2workhorse Screening: is   0.02 seconds
+ >>>  CPU Time used in MP2workhorse Screening: is   0.03 seconds
+ >>> wall Time used in MP2workhorse Screening: is   0.03 seconds
  >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
  >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
  >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
  >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
- >>>  CPU Time used in INIT MP2-INT is   0.02 seconds
- >>> wall Time used in INIT MP2-INT is   0.02 seconds
+ >>>  CPU Time used in INIT MP2-INT is   0.03 seconds
+ >>> wall Time used in INIT MP2-INT is   0.03 seconds
  >>>  CPU Time used in MP2workhorse GammaLoop: is   0.11 seconds
  >>> wall Time used in MP2workhorse GammaLoop: is   0.11 seconds
  >>>  CPU Time used in MP2-INT LOOP is   0.11 seconds
@@ -3146,10 +3189,10 @@ Use F12 correction           =           FALSE
  >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
  >>> wall Time used in MP2-INT FIN is   0.00 seconds
  >>>  CPU Time used in MP2-INT TOTAL is   0.13 seconds
- >>> wall Time used in MP2-INT TOTAL is   0.13 seconds
- >>>  WALL Time used in MP2 Integral Calculation   0.10 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.10 seconds
- >>>  WALL Time used in AO to MO transformation   0.01 seconds
+ >>> wall Time used in MP2-INT TOTAL is   0.14 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
  >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
@@ -3158,16 +3201,16 @@ Use F12 correction           =           FALSE
  **********************************************************************
  Energy summary for fragment:       2
  **********************************************************************
- Single occupied energy =    -0.1367144433E-01
- Single virtual  energy =    -0.1418283869E-01
- Single Lagrangian occ term  =     0.8276719404E-02
- Single Lagrangian virt term =     0.5759136421E-02
+ Single occupied energy =    -0.1367143638E-01
+ Single virtual  energy =    -0.1418283232E-01
+ Single Lagrangian occ term  =     0.8276721047E-02
+ Single Lagrangian virt term =     0.5759128036E-02
 
 
  >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
  >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
- >>>  CPU Time used in SINGLE L.ENERGY is   0.13 seconds
- >>> wall Time used in SINGLE L.ENERGY is   0.13 seconds
+ >>>  CPU Time used in SINGLE L.ENERGY is   0.14 seconds
+ >>> wall Time used in SINGLE L.ENERGY is   0.14 seconds
  Calculating MP2 gradient for fragment           2
  Initiating MP2 gradient structure for single fragment            2
  Initiating MP2 density matrix...
@@ -3195,8 +3238,10 @@ Use F12 correction           =           FALSE
  >>> wall Time used in LTHETA TOTAL is   0.20 seconds
  >>>  CPU Time used in SINGLE MP2DENS is   0.20 seconds
  >>> wall Time used in SINGLE MP2DENS is   0.20 seconds
- >>>  CPU Time used in DEC Atomic and Pair Fragcalc is   1.21 seconds
- >>> wall Time used in DEC Atomic and Pair Fragcalc is   1.21 seconds
+ >>>  CPU Time used in Fragment Energy is   0.34 seconds
+ >>> wall Time used in Fragment Energy is   0.34 seconds
+ >>>  CPU Time used in DEC Atomic and Pair Fragcalc is   1.28 seconds
+ >>> wall Time used in DEC Atomic and Pair Fragcalc is   1.28 seconds
 
 
               ===============================================
@@ -3210,8 +3255,8 @@ Use F12 correction           =           FALSE
  =================================================================
 
  Fragment       Energy
-     2      -0.1367144433E-01    AF_MP2_OCC
-     4      -0.2479576397E-01    AF_MP2_OCC
+     2      -0.1367143638E-01    AF_MP2_OCC
+     4      -0.2479576392E-01    AF_MP2_OCC
 
 
  =================================================================
@@ -3219,8 +3264,8 @@ Use F12 correction           =           FALSE
  =================================================================
 
  Fragment       Energy
-     2      -0.1418283869E-01    AF_MP2_VIR
-     4      -0.2620242781E-01    AF_MP2_VIR
+     2      -0.1418283232E-01    AF_MP2_VIR
+     4      -0.2620242782E-01    AF_MP2_VIR
 
 
  =================================================================
@@ -3228,8 +3273,8 @@ Use F12 correction           =           FALSE
  =================================================================
 
  Fragment       Energy
-     2      -0.1381842720E-01    AF_MP2_LAG
-     4      -0.2601033083E-01    AF_MP2_LAG
+     2      -0.1381841962E-01    AF_MP2_LAG
+     4      -0.2601033082E-01    AF_MP2_LAG
 
 
  =================================================================
@@ -3237,7 +3282,7 @@ Use F12 correction           =           FALSE
  =================================================================
 
   Frag1  Frag2     Dist(Ang)        Energy
-     2       4      2.5793         -0.9597131532E-03    PF_MP2_OCC
+     2       4      2.5793         -0.9597131518E-03    PF_MP2_OCC
 
 
  =================================================================
@@ -3245,7 +3290,7 @@ Use F12 correction           =           FALSE
  =================================================================
 
   Frag1  Frag2     Dist(Ang)        Energy
-     2       4      2.5793         -0.8750964747E-03    PF_MP2_VIR
+     2       4      2.5793         -0.8750965741E-03    PF_MP2_VIR
 
 
  =================================================================
@@ -3253,11 +3298,11 @@ Use F12 correction           =           FALSE
  =================================================================
 
   Frag1  Frag2     Dist(Ang)        Energy
-     2       4      2.5793         -0.8042027581E-03    PF_MP2_LAG
+     2       4      2.5793         -0.8042028345E-03    PF_MP2_LAG
 
- MP2 occupied   correlation energy :    -0.3942692145E-01
- MP2 virtual    correlation energy :    -0.4126036298E-01
- MP2 Lagrangian correlation energy :    -0.4063296078E-01
+ MP2 occupied   correlation energy :    -0.3942691345E-01
+ MP2 virtual    correlation energy :    -0.4126035672E-01
+ MP2 Lagrangian correlation energy :    -0.4063295327E-01
 
 
 
@@ -3266,7 +3311,7 @@ Use F12 correction           =           FALSE
  >>> wall Time used in CS15_INPUT-Mole is   0.02 seconds
  >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
  >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
- >>>  CPU Time used in NucElec is   0.02 seconds
+ >>>  CPU Time used in NucElec is   0.03 seconds
  >>> wall Time used in NucElec is   0.03 seconds
  >>>  CPU Time used in Kinetic is   0.00 seconds
  >>> wall Time used in Kinetic is   0.00 seconds
@@ -3278,22 +3323,22 @@ Frozen core kappabar multiplier equation: Conv. thr. set to    0.100000E-03
  Starting kappabar iterations
  -------------------------
  ***  Iteration     Residual norm
- ***      1         0.68147247E-02
- ***      2         0.36243567E-03
- ***      3         0.50548149E-04
+ ***      1         0.68147252E-02
+ ***      2         0.36243572E-03
+ ***      3         0.50548178E-04
 Zeroth order kappabar multiplier equation solved     3 iterations!
- Residual norm:   5.0548149490562010E-005
+ Residual norm:   5.0548177647224457E-005
  >>>  CPU Time used in FC KAPPA EQ. is   0.00 seconds
  >>> wall Time used in FC KAPPA EQ. is   0.00 seconds
  >>>  CPU Time used in reg-Jengine is   0.06 seconds
  >>> wall Time used in reg-Jengine is   0.06 seconds
- The Coulomb energy contribution    1.8631578496316881E-004
- >>>  CPU Time used in LINK-Kbuild is   0.08 seconds
- >>> wall Time used in LINK-Kbuild is   0.08 seconds
- The Exchange energy contribution    1.1403896599672617E-003
- The Fock energy contribution    9.5407387500409083E-004
- >>>  CPU Time used in KAPPABAR RHS is   0.14 seconds
- >>> wall Time used in KAPPABAR RHS is   0.14 seconds
+ The Coulomb energy contribution    1.8631535685402807E-004
+ >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
+ >>> wall Time used in LINK-Kbuild is   0.09 seconds
+ The Exchange energy contribution    1.1403876986765538E-003
+ The Fock energy contribution    9.5407234182252572E-004
+ >>>  CPU Time used in KAPPABAR RHS is   0.15 seconds
+ >>> wall Time used in KAPPABAR RHS is   0.15 seconds
 
  Starting kappabar multiplier solver for zeroth order equation...
 
@@ -3302,15 +3347,15 @@ Virt-occ kappabar multiplier equation: Conv. thr. set to    0.100000E-03
  Starting kappabar iterations
  -------------------------
  ***  Iteration     Residual norm
- ***      1         0.42166450E-01
- ***      2         0.12963153E-01
- ***      3         0.40512305E-02
- ***      4         0.12199563E-02
- ***      5         0.44691977E-03
- ***      6         0.16979838E-03
- ***      7         0.51169006E-04
+ ***      1         0.42166470E-01
+ ***      2         0.12963061E-01
+ ***      3         0.40511861E-02
+ ***      4         0.12199450E-02
+ ***      5         0.44691601E-03
+ ***      6         0.16979606E-03
+ ***      7         0.51168371E-04
 Zeroth order kappabar multiplier equation solved     7 iterations!
- Residual norm:   5.1169005727489600E-005
+ Residual norm:   5.1168371333838612E-005
  >>>  CPU Time used in RED. KAPPA EQ. is   0.00 seconds
  >>> wall Time used in RED. KAPPA EQ. is   0.00 seconds
 
@@ -3321,66 +3366,66 @@ Virt-occ kappabar multiplier equation: Conv. thr. set to    0.100000E-03
  Starting kappabar iterations
  -------------------------
  ***  Iteration     Residual norm
- >>>  CPU Time used in reg-Jengine is   0.06 seconds
+ >>>  CPU Time used in reg-Jengine is   0.07 seconds
  >>> wall Time used in reg-Jengine is   0.06 seconds
- The Coulomb energy contribution    1.0839979329782484E-004
- >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
- >>> wall Time used in LINK-Kbuild is   0.09 seconds
- The Exchange energy contribution    3.3917910649805858E-004
- The Fock energy contribution    2.3077931320023327E-004
- ***      1         0.11011701E-01
- >>>  CPU Time used in reg-Jengine is   0.06 seconds
- >>> wall Time used in reg-Jengine is   0.06 seconds
- The Coulomb energy contribution    2.2882869453290375E-004
+ The Coulomb energy contribution    1.0839927276485475E-004
  >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
  >>> wall Time used in LINK-Kbuild is   0.10 seconds
- The Exchange energy contribution    8.0936238440081499E-004
- The Fock energy contribution    5.8053368986791100E-004
- ***      2         0.59385633E-02
- >>>  CPU Time used in reg-Jengine is   0.07 seconds
+ The Exchange energy contribution    3.3917783014898462E-004
+ The Fock energy contribution    2.3077855738413012E-004
+ ***      1         0.11011683E-01
+ >>>  CPU Time used in reg-Jengine is   0.06 seconds
  >>> wall Time used in reg-Jengine is   0.07 seconds
- The Coulomb energy contribution    2.1804683415810623E-004
- >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
- >>> wall Time used in LINK-Kbuild is   0.11 seconds
- The Exchange energy contribution    7.0966163879286452E-004
- The Fock energy contribution    4.9161480463475805E-004
- ***      3         0.22218041E-02
- >>>  CPU Time used in reg-Jengine is   0.07 seconds
- >>> wall Time used in reg-Jengine is   0.07 seconds
- The Coulomb energy contribution    2.3806141668943054E-004
- >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
- >>> wall Time used in LINK-Kbuild is   0.11 seconds
- The Exchange energy contribution    7.7066871806473285E-004
- The Fock energy contribution    5.3260730137530377E-004
- ***      4         0.77276092E-03
- >>>  CPU Time used in reg-Jengine is   0.08 seconds
- >>> wall Time used in reg-Jengine is   0.08 seconds
- The Coulomb energy contribution    2.3847560890650959E-004
- >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
- >>> wall Time used in LINK-Kbuild is   0.11 seconds
- The Exchange energy contribution    7.8225938239856734E-004
- The Fock energy contribution    5.4378377349205756E-004
- ***      5         0.35498520E-03
- >>>  CPU Time used in reg-Jengine is   0.08 seconds
- >>> wall Time used in reg-Jengine is   0.08 seconds
- The Coulomb energy contribution    2.3988184233851654E-004
+ The Coulomb energy contribution    2.2882778189506283E-004
  >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
  >>> wall Time used in LINK-Kbuild is   0.10 seconds
- The Exchange energy contribution    7.8612246711089997E-004
- The Fock energy contribution    5.4624062477238479E-004
- ***      6         0.13606505E-03
+ The Exchange energy contribution    8.0935958233458740E-004
+ The Fock energy contribution    5.8053180043952468E-004
+ ***      2         0.59385622E-02
+ >>>  CPU Time used in reg-Jengine is   0.06 seconds
+ >>> wall Time used in reg-Jengine is   0.06 seconds
+ The Coulomb energy contribution    2.1804569348045708E-004
+ >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+ >>> wall Time used in LINK-Kbuild is   0.10 seconds
+ The Exchange energy contribution    7.0965875541880612E-004
+ The Fock energy contribution    4.9161306193834932E-004
+ ***      3         0.22217752E-02
+ >>>  CPU Time used in reg-Jengine is   0.06 seconds
+ >>> wall Time used in reg-Jengine is   0.06 seconds
+ The Coulomb energy contribution    2.3806027655603600E-004
+ >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+ >>> wall Time used in LINK-Kbuild is   0.10 seconds
+ The Exchange energy contribution    7.7066608338530304E-004
+ The Fock energy contribution    5.3260580682926704E-004
+ ***      4         0.77275893E-03
  >>>  CPU Time used in reg-Jengine is   0.07 seconds
  >>> wall Time used in reg-Jengine is   0.07 seconds
- The Coulomb energy contribution    2.4066248316918727E-004
- >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
- >>> wall Time used in LINK-Kbuild is   0.11 seconds
- The Exchange energy contribution    7.8774525568176381E-004
- The Fock energy contribution    5.4708277251257491E-004
- ***      7         0.50731608E-04
+ The Coulomb energy contribution    2.3847448829186530E-004
+ >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+ >>> wall Time used in LINK-Kbuild is   0.10 seconds
+ The Exchange energy contribution    7.8225646440086320E-004
+ The Fock energy contribution    5.4378197610899768E-004
+ ***      5         0.35498406E-03
+ >>>  CPU Time used in reg-Jengine is   0.06 seconds
+ >>> wall Time used in reg-Jengine is   0.07 seconds
+ The Coulomb energy contribution    2.3988066913762493E-004
+ >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+ >>> wall Time used in LINK-Kbuild is   0.10 seconds
+ The Exchange energy contribution    7.8611950454631917E-004
+ The Fock energy contribution    5.4623883540869426E-004
+ ***      6         0.13606496E-03
+ >>>  CPU Time used in reg-Jengine is   0.06 seconds
+ >>> wall Time used in reg-Jengine is   0.06 seconds
+ The Coulomb energy contribution    2.4066130223573644E-004
+ >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+ >>> wall Time used in LINK-Kbuild is   0.10 seconds
+ The Exchange energy contribution    7.8774227402280273E-004
+ The Fock energy contribution    5.4708097178706621E-004
+ ***      7         0.50731272E-04
 Full kappabar multiplier equation solved     7 iterations!
- Residual norm:   5.0731607980414683E-005
- >>>  CPU Time used in FULL KAPPA EQ. is   1.23 seconds
- >>> wall Time used in FULL KAPPA EQ. is   1.23 seconds
+ Residual norm:   5.0731272490142307E-005
+ >>>  CPU Time used in FULL KAPPA EQ. is   1.15 seconds
+ >>> wall Time used in FULL KAPPA EQ. is   1.15 seconds
  >>>  CPU Time used in RHO MATRIX is   0.00 seconds
  >>> wall Time used in RHO MATRIX is   0.00 seconds
  >>>  CPU Time used in OVERLAP is   0.00 seconds
@@ -3427,27 +3472,27 @@ Full kappabar multiplier equation solved     7 iterations!
                        -----------------------------
                au              Debye           10**-30 C m
  x         -1.44223          -3.66580          -12.2278    
- y        -0.207263         -0.526811          -1.75725    
+ y        -0.207263         -0.526812          -1.75725    
  z        -0.165849         -0.421547          -1.40613    
 
 
 
  Writing full molecular MP2 density to file....
- >>>  CPU Time used in FULL MP2DENS is   1.37 seconds
- >>> wall Time used in FULL MP2DENS is   1.37 seconds
+ >>>  CPU Time used in FULL MP2DENS is   1.30 seconds
+ >>> wall Time used in FULL MP2DENS is   1.30 seconds
  >>>  CPU Time used in reg-Jengine is   0.07 seconds
  >>> wall Time used in reg-Jengine is   0.07 seconds
- The Coulomb energy contribution    4.7564061109078880E-004
- >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
- >>> wall Time used in LINK-Kbuild is   0.11 seconds
- The Exchange energy contribution    1.2798177880145177E-003
- The Fock energy contribution    8.0417717692373141E-004
- >>>  CPU Time used in W MATRIX is   0.19 seconds
- >>> wall Time used in W MATRIX is   0.19 seconds
+ The Coulomb energy contribution    4.7563868145266531E-004
+ >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+ >>> wall Time used in LINK-Kbuild is   0.10 seconds
+ The Exchange energy contribution    1.2798139056172865E-003
+ The Fock energy contribution    8.0417522416462075E-004
+ >>>  CPU Time used in W MATRIX is   0.17 seconds
+ >>> wall Time used in W MATRIX is   0.16 seconds
  >>>  CPU Time used in GRAD: NUC. is   0.00 seconds
  >>> wall Time used in GRAD: NUC. is   0.00 seconds
- >>>  CPU Time used in GRAD: REORT. is   0.01 seconds
- >>> wall Time used in GRAD: REORT. is   0.00 seconds
+ >>>  CPU Time used in GRAD: REORT. is   0.00 seconds
+ >>> wall Time used in GRAD: REORT. is   0.01 seconds
  >>>  CPU Time used in GRAD: ONE-EL is   0.03 seconds
  >>> wall Time used in GRAD: ONE-EL is   0.03 seconds
 
@@ -3455,33 +3500,33 @@ Full kappabar multiplier equation solved     7 iterations!
                      Coulomb contribution to gradient
                      --------------------------------
 
-   He       0.2678316536            0.0170426572            0.0125426426
-   Li       0.7461720171           -0.0424614256           -0.0638213695
-   H       -0.3542863842            0.0478688665            0.0972921766
-   He      -1.9055751795           -0.6044016579           -1.2584977575
-   He      -1.2360968901            1.3373287521            2.2487251367
-   He      -1.2992010062           -0.6584499230            0.0084071221
-   He       2.8740664730           -0.5233610309           -1.9922367039
-   He      -0.4245521234            0.8285507700            1.5196256604
-   He      -1.2022147832           -0.6500002627           -0.6930823711
-   He       2.5338562228            0.2478832542            0.1210454637
+   He       0.2678316379            0.0170426516            0.0125426373
+   Li       0.7461721013           -0.0424614233           -0.0638213938
+   H       -0.3542864510            0.0478688996            0.0972922150
+   He      -1.9055752010           -0.6044016988           -1.2584977868
+   He      -1.2360968746            1.3373287670            2.2487251630
+   He      -1.2992010043           -0.6584499271            0.0084071173
+   He       2.8740664755           -0.5233610308           -1.9922367052
+   He      -0.4245521235            0.8285507703            1.5196256609
+   He      -1.2022147835           -0.6500002627           -0.6930823712
+   He       2.5338562231            0.2478832543            0.1210454637
 
 
                     exchange contribution to gradient
                     ---------------------------------
 
-   He       0.1996375794           -0.0325889472           -0.0447432261
-   Li      -0.1554436059            0.0378537044            0.0487445931
-   H        0.0341460547           -0.0098578659           -0.0144358639
-   He       0.3964192072            0.1055984031            0.2263856555
-   He       0.2211969292           -0.2289582343           -0.3906134054
-   He       0.1929635194            0.1112941177            0.0008871725
-   He      -0.4509497178            0.0982480377            0.3539482149
+   He       0.1996375806           -0.0325889466           -0.0447432260
+   Li      -0.1554436001            0.0378537106            0.0487445949
+   H        0.0341460463           -0.0098578771           -0.0144358661
+   He       0.3964192129            0.1055984092            0.2263856586
+   He       0.2211969259           -0.2289582364           -0.3906134088
+   He       0.1929635187            0.1112941181            0.0008871730
+   He      -0.4509497181            0.0982480377            0.3539482150
    He       0.0436067714           -0.1593642351           -0.2878720576
    He       0.1698698450            0.1275176991            0.1283901316
    He      -0.6514465825           -0.0497426795           -0.0206912148
- >>>  CPU Time used in GRAD: COU+EXC is   0.83 seconds
- >>> wall Time used in GRAD: COU+EXC is   0.83 seconds
+ >>>  CPU Time used in GRAD: COU+EXC is   0.75 seconds
+ >>> wall Time used in GRAD: COU+EXC is   0.75 seconds
      ********************************************************************************
      *                 MP2 MOLECULAR GRADIENT FROM DEC CALCULATION                  *
      ********************************************************************************
@@ -3493,14 +3538,14 @@ Full kappabar multiplier equation solved     7 iterations!
                          TOTAL MP2 MOLECULAR GRADIENT
                          ****************************
 
-    He          0.4184586009       -0.0700291696       -0.0957315918
-    Li         -0.1826097510        0.0866343414        0.1027427242
-    H          -0.1828870057       -0.0202976996       -0.0152471603
-    He          0.2887930266        0.0790318283        0.1680896214
-    He          0.1255285397       -0.1661407617       -0.2830230828
-    He          0.1484078850        0.0793633821       -0.0017169080
-    He         -0.3391613957        0.0676005330        0.2495843478
-    He          0.0362758560       -0.1109038418       -0.2014093510
+    He          0.4184586010       -0.0700291705       -0.0957315925
+    Li         -0.1826097545        0.0866343466        0.1027427266
+    H          -0.1828869820       -0.0202977017       -0.0152471662
+    He          0.2887930044        0.0790318253        0.1680896260
+    He          0.1255285416       -0.1661407617       -0.2830230837
+    He          0.1484078854        0.0793633828       -0.0017169075
+    He         -0.3391613959        0.0676005331        0.2495843480
+    He          0.0362758560       -0.1109038419       -0.2014093511
     He          0.1576778093        0.0921528548        0.0934287614
     He         -0.4704835652       -0.0374114669       -0.0167173610
 
@@ -3531,32 +3576,32 @@ Full kappabar multiplier equation solved     7 iterations!
                         One-electron integral gradient
                         ------------------------------
 
-    He         -2.1078793656        0.2255578323        0.3303833512
-    Li         -0.5767739521       -0.2337041470       -0.2610300865
-    H           0.6632711836       -0.0022087235       -0.0728620850
-    He          0.7552766099        0.3775853387        0.7280366507
-    He          0.7656852345       -0.8909607172       -1.4446530509
-    He          1.0453087419        0.4592444856       -0.0265407425
-    He         -2.1222516077        0.3031342791        1.2870991407
-    He          0.6969195826       -0.4888058208       -0.9147364000
-    He          1.5396819833        0.4179424782        0.4833958403
-    He         -0.6592384103       -0.1677850052       -0.1090926179
+    He         -2.1078793502        0.2255578374        0.3303833558
+    Li         -0.5767740299       -0.2337041494       -0.2610300641
+    H           0.6632712383       -0.0022087559       -0.0728621198
+    He          0.7552766258        0.3775853753        0.7280366739
+    He          0.7656852246       -0.8909607269       -1.4446530707
+    He          1.0453087425        0.4592444888       -0.0265407385
+    He         -2.1222516078        0.3031342788        1.2870991409
+    He          0.6969195831       -0.4888058209       -0.9147364000
+    He          1.5396819838        0.4179424781        0.4833958404
+    He         -0.6592384101       -0.1677850053       -0.1090926179
 
 
 
                         Reorthonormalization gradient
                         -----------------------------
 
-    He         -0.1118543714        0.0160353136        0.0225833296
-    Li          0.1490473055       -0.0132522570       -0.0213630256
-    H          -0.0559154722       -0.0019263618        0.0007962789
-    He         -0.0913832714       -0.0204627944       -0.0450606586
-    He         -0.0428832209        0.0430034986        0.0753212302
-    He         -0.0241042660       -0.0197037487       -0.0007325731
-    He          0.0573340888       -0.0234517390       -0.0745168131
-    He         -0.0250689030        0.0410121828        0.0721699152
-    He         -0.0420377671       -0.0345630575       -0.0341059548
-    He          0.1868658776        0.0133089634        0.0049082713
+    He         -0.1118543724        0.0160353122        0.0225833291
+    Li          0.1490473102       -0.0132522560       -0.0213630267
+    H          -0.0559154741       -0.0019263673        0.0007962800
+    He         -0.0913832689       -0.0204627861       -0.0450606555
+    He         -0.0428832201        0.0430034950        0.0753212262
+    He         -0.0241042675       -0.0197037476       -0.0007325723
+    He          0.0573340862       -0.0234517388       -0.0745168120
+    He         -0.0250689033        0.0410121825        0.0721699146
+    He         -0.0420377672       -0.0345630573       -0.0341059547
+    He          0.1868658771        0.0133089633        0.0049082712
 
 
 
@@ -3564,16 +3609,16 @@ Full kappabar multiplier equation solved     7 iterations!
                     (Fock matrix derivative contribution)
                     -------------------------------------
 
-    He          0.4674692330       -0.0155462900       -0.0322005835
-    Li          0.5907284112       -0.0046077211       -0.0150767764
-    H          -0.3201403295        0.0380110006        0.0828563127
-    He         -1.5091559723       -0.4988032547       -1.0321121020
-    He         -1.0148999609        1.1083705178        1.8581117313
-    He         -1.1062374868       -0.5471558054        0.0092942946
-    He          2.4231167551       -0.4251129932       -1.6382884890
-    He         -0.3809453520        0.6691865349        1.2317536028
-    He         -1.0323449382       -0.5224825636       -0.5646922394
-    He          1.8824096403        0.1981405747        0.1003542489
+    He          0.4674692185       -0.0155462950       -0.0322005887
+    Li          0.5907285012       -0.0046077126       -0.0150767989
+    H          -0.3201404047        0.0380110225        0.0828563489
+    He         -1.5091559880       -0.4988032897       -1.0321121281
+    He         -1.0148999488        1.1083705306        1.8581117542
+    He         -1.1062374855       -0.5471558091        0.0092942903
+    He          2.4231167574       -0.4251129931       -1.6382884902
+    He         -0.3809453521        0.6691865352        1.2317536033
+    He         -1.0323449386       -0.5224825636       -0.5646922396
+    He          1.8824096405        0.1981405748        0.1003542489
 
 
 
@@ -3581,12 +3626,12 @@ Full kappabar multiplier equation solved     7 iterations!
                              (Ltheta contribution)
                        --------------------------------
 
-    He          0.0000900164        0.0001172073        0.0001258097
-    Li          0.0060776885        0.0002046540       -0.0001635008
-    H          -0.0059591698       -0.0003433662       -0.0000219284
-    He          0.0001421034        0.0001253151        0.0002789546
-    He         -0.0003757137       -0.0001094044       -0.0002313172
-    He          0.0000250753        0.0000055942        0.0000119822
+    He          0.0000900166        0.0001172077        0.0001258100
+    Li          0.0060776681        0.0002046522       -0.0001634973
+    H          -0.0059591237       -0.0003433523       -0.0000219367
+    He          0.0001420785        0.0001253021        0.0002789590
+    He         -0.0003757149       -0.0001094039       -0.0002313171
+    He          0.0000250754        0.0000055942        0.0000119822
     He          0.0000000000        0.0000000000        0.0000000000
     He          0.0000000000        0.0000000000        0.0000000000
     He          0.0000000000        0.0000000000        0.0000000000
@@ -3594,10 +3639,10 @@ Full kappabar multiplier equation solved     7 iterations!
 
 
 
- >>>  CPU Time used in GRAD: ALL CONT is   0.87 seconds
- >>> wall Time used in GRAD: ALL CONT is   0.87 seconds
- >>>  CPU Time used in GET MP2GRAD is   2.43 seconds
- >>> wall Time used in GET MP2GRAD is   2.43 seconds
+ >>>  CPU Time used in GRAD: ALL CONT is   0.78 seconds
+ >>> wall Time used in GRAD: ALL CONT is   0.79 seconds
+ >>>  CPU Time used in GET MP2GRAD is   2.25 seconds
+ >>> wall Time used in GET MP2GRAD is   2.26 seconds
 
 
 
@@ -3606,16 +3651,18 @@ Full kappabar multiplier equation solved     7 iterations!
              *                   DEC ENERGY SUMMARY                   *
              **********************************************************
 
-               G: Hartree-Fock energy      :      -29.1388949243
-               G: Correlation energy       :       -0.0394269214
-               G: Total MP2 energy         :      -29.1783218458
-               G: Estimated DEC err 1 :        0.0018334415
-               G: Estimated DEC err 2 :        0.0020000000
-               G: Estimated DEC err 3 :        0.0000946079
+               G: Hartree-Fock energy        :      -29.1388949243
+               G: Correlation energy         :       -0.0394269134
+               G: Total MP2 energy           :      -29.1783218378
+               G: DEC energy + skipped pairs :      -29.1783218378
+
+               G: Estimated DEC err 1        :        0.0018334433
+               G: Estimated DEC err 2        :        0.0020000000
+               G: Estimated DEC err 3        :        0.0000946159
 
 
- >>>  CPU Time used in DEC FINAL is   2.46 seconds
- >>> wall Time used in DEC FINAL is   2.46 seconds
+ >>>  CPU Time used in DEC FINAL is   2.28 seconds
+ >>> wall Time used in DEC FINAL is   2.29 seconds
 
  DEC CALCULATION BOOK KEEPING
  ============================
@@ -3629,20 +3676,16 @@ Full kappabar multiplier equation solved     7 iterations!
  Memory in use for array4      :   0.000     GB
  Max memory in use for array4  :  0.8114E-04 GB
  ------------------
- Allocated memory for array3   :   0.000     GB
- Memory in use for array3      :   0.000     GB
- Max memory in use for array3  :   0.000     GB
- ------------------
 
 
 ------------------------------------------------------
-Total CPU  time used in DEC          :         6.56646     s
-Total Wall time used in DEC          :         6.56400     s
+Total CPU  time used in DEC          :         6.35300     s
+Total Wall time used in DEC          :         6.37100     s
 ------------------------------------------------------
 
 
-Hostname       : pablo-AU                                          
-Job finished   : Date: 09/09/2015   Time: 09:54:48
+Hostname       : localhost.localdomain                             
+Job finished   : Date: 12/12/2015   Time: 00:16:57
 
 
 
@@ -3652,10 +3695,10 @@ Job finished   : Date: 09/09/2015   Time: 09:54:48
 
 
 
- >>>  CPU Time used in *SCF is   9.29 seconds
- >>> wall Time used in *SCF is   9.29 seconds
+ >>>  CPU Time used in *SCF is   9.11 seconds
+ >>> wall Time used in *SCF is   9.14 seconds
 
-Total no. of matmuls used:                     28010
+Total no. of matmuls used:                     26452
 Total no. of Fock/KS matrix evaluations:           6
 *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                   Memory statistics          
@@ -3709,12 +3752,12 @@ Total no. of Fock/KS matrix evaluations:           6
   Max allocated memory, real(realk)                    5.983 MB
   Max allocated memory, MPI                            0.000 Byte
   Max allocated memory, complex(complexk)              0.000 Byte
-  Max allocated memory, integer                       60.197 kB
-  Max allocated memory, logical                        3.420 kB
-  Max allocated memory, character                      4.416 kB
+  Max allocated memory, integer                       60.209 kB
+  Max allocated memory, logical                        3.460 kB
+  Max allocated memory, character                      5.440 kB
   Max allocated memory, AOBATCH                       40.960 kB
   Max allocated memory, DECORBITAL                     5.312 kB
-  Max allocated memory, DECFRAG                      358.240 kB
+  Max allocated memory, DECFRAG                      359.680 kB
   Max allocated memory, BATCHTOORB                     0.392 kB
   Max allocated memory, DECAOBATCHINFO                 0.000 Byte
   Max allocated memory, MYPOINTER                      0.648 kB
@@ -3749,9 +3792,86 @@ Total no. of Fock/KS matrix evaluations:           6
 
   Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
   This is a non MPI calculation so naturally no memory is allocated on slaves!
- >>>  CPU Time used in LSDALTON is   9.39 seconds
- >>> wall Time used in LSDALTON is   9.39 seconds
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 1 The Atomic Calculation                     
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L1 mat_trans               30            0.0000            0.0000
+   L1 mat_assign              39            0.0000            0.0000
+   L1 mat_copy                10            0.0000            0.0000
+   L1 mat_mul                 39            0.0000            0.0000
+   L1 mat_add                 43            0.0000            0.0000
+   L1 mat_daxpy               55            0.0000            0.0000
+   L1 mat_dotproduct          71            0.0000            0.0000
+   L1 mat_sqnorm2             74            0.0000            0.0000
+   L1 mat_zero                34            0.0000            0.0010
+      ==============================================================
+   L1 TOTAL MAT                             0.0000            0.0010
+      ==============================================================
+   L1     II_get_overlap       4            0.0000            0.0010
+   L1     II_get_kinetic       4            0.0000            0.0010
+   L1   II_get_nucel_mat       4            0.0040            0.0030
+   L1 II_GET_EXCHANGE_MA      13            0.0150            0.0180
+   L1 II_get_coulomb_mat      13            0.0210            0.0160
+      ==============================================================
+   L1 TOTAL INTEGRAL                        0.0400            0.0390
+      ==============================================================
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 3 The Full molecular Calculation             
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L3 mat_set_from_full    19205            0.0130            0.0130
+   L3 mat_to_full              8            0.0000            0.0000
+   L3 mat_trans              972            0.0050            0.0030
+   L3 mat_assign            2373            0.0020            0.0000
+   L3 mat_copy               485            0.0010            0.0010
+   L3 mat_mul              26412            0.0280            0.0360
+   L3 mat_add                567            0.0000            0.0020
+   L3 mat_daxpy            24142            0.0190            0.0130
+   L3 mat_dotproduct        5307            0.0050            0.0020
+   L3 mat_sqnorm2           6216            0.0060            0.0050
+   L3 mat_diag_f               2            0.0000            0.0010
+   L3 mat_create_block         2            0.0000            0.0000
+   L3 mat_retrieve_block   27258            0.0380            0.0320
+   L3 mat_scal              2038            0.0000            0.0030
+   L3 mat_zero              5896            0.0150            0.0090
+   L3 mat_density_from_o       1            0.0010            0.0000
+   L3 mat_scal_dia_vec         2            0.0000            0.0000
+   L3 mat_scal_dia            86            0.0000            0.0000
+   L3 mat_dmul             18310            0.0160            0.0170
+   L3 mat_hmul               860            0.0040            0.0050
+   L3 mat_hdiv                92            0.0000            0.0000
+   L3 mat_dger              1720            0.0010            0.0020
+   L3 mat_dsyev                1            0.0000            0.0000
+   L3 mat_dsyevx               8            0.0000            0.0010
+   L3 mat_identity           239            0.0010            0.0000
+   L3 mat_write_to_disk       10            0.0000            0.0010
+      ==============================================================
+   L3 TOTAL MAT                             0.1320            0.1210
+      ==============================================================
+   L3     II_get_overlap       4            0.0070            0.0040
+   L3     II_get_kinetic       2            0.0030            0.0030
+   L3   II_get_nucel_mat       2            0.0310            0.0320
+   L3 II_GET_NN_GRADIENT       1            0.0000            0.0000
+   L3 II_precalc_ScreenM       1            0.0200            0.0200
+   L3 II_get_ne_gradient       1            0.0220            0.0210
+   L3 II_GET_KINETIC_GRA       1            0.0040            0.0040
+   L3 II_GET_REORTHONORM       1            0.0050            0.0060
+   L3  II_get_J_gradient       1            0.1370            0.1380
+   L3  II_get_K_gradient       4            1.3670            1.3710
+   L3  II_GET_K_GRADIENT       4            1.3670            1.3710
+   L3      II_get_nucpot       2            0.0000            0.0000
+   L3 II_GET_EXCHANGE_MA      15            1.4350            1.4400
+   L3 II_get_coulomb_mat      15            0.9740            0.9780
+   L3 II_GET_DECPACKED4C      77            2.6930            2.6960
+      ==============================================================
+   L3 TOTAL INTEGRAL                       13.3280           13.3650
+      ==============================================================
+ >>>  CPU Time used in LSDALTON is   9.22 seconds
+ >>> wall Time used in LSDALTON is   9.25 seconds
 
 End simulation
-     Date and time (Linux)  : Wed Sep  9 09:54:48 2015
-     Host name              : pablo-AU                                
+     Date and time (Linux)  : Sat Dec 12 00:16:57 2015
+     Host name              : localhost.localdomain                   

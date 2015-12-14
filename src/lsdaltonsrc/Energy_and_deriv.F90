@@ -8,7 +8,7 @@ use matrix_module, only: matrix
 use TYPEDEFTYPE, only: lsitem
 use configurationType, only: configitem
 use TYPEDEF, only: typedef_set_default_setting, typedef_init_setting, &
-     & typedef_free_setting, copy_molecule
+     & typedef_free_setting
 use memory_handling, only: mem_alloc,mem_dealloc
 use scfloop_module, only: scfloop
 use matrix_operations, only: mat_init, mat_free, mat_diag_f, mat_assign
@@ -30,6 +30,7 @@ use dec_main_mod
 #endif
 use ls_util, only: ls_print_gradient
 use molecule_typetype, only: moleculeinfo
+use molecule_type, only: copy_molecule
 use optimlocMOD, only: optimloc
 use screen_mod, only: screen_free, screen_init
 private

@@ -9,7 +9,6 @@ module rimp2_gradient_module
 
 !  use fundamental
   use precision
-  use tensor_type_def_module
   use dec_typedef_module
   use lsparameters
   use background_buffer_module
@@ -17,6 +16,7 @@ module rimp2_gradient_module
   use memory_handling
 #ifdef VAR_MPI
   use lsmpi_type
+  use lsmpi_Bcast
   use infpar_module
 #endif
   ! DEC DEPENDENCIES (within deccc directory)   
@@ -96,10 +96,10 @@ end module rimp2_gradient_module
 #ifdef VAR_MPI
 subroutine RIMP2_gradient_slave()
   use precision
-  use tensor_type_def_module
   use dec_typedef_module
   use lsparameters
   use lsmpi_type
+  use lsmpi_Bcast
   use infpar_module
   use background_buffer_module
   use memory_handling

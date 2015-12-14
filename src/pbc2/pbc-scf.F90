@@ -13,7 +13,8 @@ MODULE pbc_scfdiis
   USE PBC_kspce_rspc_operations
   USE pbc_ff_contrib
   USE pbc_timings
-	
+  use molecule_type
+  use molecule_typetype
   PRIVATE  					
   PUBLIC :: pbc_startzdiis	
 

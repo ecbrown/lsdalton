@@ -30,6 +30,8 @@ TYPE(memMatP),pointer     :: current
 Logical                   :: saveInMem
 END TYPE IOITEM
 
+private
+public :: maxRecord,increment,memMat,memMatP,IOITEM
 contains
 
 !Added to avoid "has no symbols" linking warning

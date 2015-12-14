@@ -17,6 +17,7 @@
 
 
 module loc_types
+use precision
 use matrix_module
 use typedef
 use typedeftype

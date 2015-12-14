@@ -29,6 +29,11 @@ module ccintegrals
   use daltoninfo
 #ifdef VAR_MPI
   use lsmpi_param
+  use lsmpi_OneSided
+  use lsmpi_typeParam
+  use lsmpi_buffer
+  use lsmpi_Bcast
+  use lsmpi_reductionMod
   use lsmpi_type
   use lsmpi_module
   use infpar_module
@@ -2178,7 +2183,7 @@ contains
           call tensor_acc_tile(pack_gmo,tile,w1(1:ncopy),ncopy)
 #endif
           call time_start_phase(PHASE_WORK)
-       else if (nnod>1.and.pack_gmo%itype==TT_TILED_REPL) then
+       else if (nnod>1.and.pack_gmo%is_TiledReplicated()) then
           call daxpy(ncopy,1.0E0_realk,w1,1,pack_gmo%ti(tile)%t(:),1)
        else
           call daxpy(ncopy,1.0E0_realk,w1,1,pack_gmo%elm2(:,tile),1)
@@ -2203,13 +2208,13 @@ contains
 
        ncopy = (ntot*(ntot-1)/2 + ntot)*dimP*dimQ
        ! accumulate tile
-       if (nnod>1.and.pack_gmo%itype==TT_TILED_DIST) then
+       if (nnod>1.and.pack_gmo%is_TiledDistributed()) then
           call time_start_phase(PHASE_COMM)
 #ifdef VAR_MPI
           call tensor_acc_tile(pack_gmo,tile,w1(1:ncopy),ncopy)
 #endif
           call time_start_phase(PHASE_WORK)
-       else if (nnod>1.and.pack_gmo%itype==TT_TILED_REPL) then
+       else if (nnod>1.and.pack_gmo%is_TiledReplicated()) then
           call daxpy(ncopy,1.0E0_realk,w1,1,pack_gmo%ti(tile)%t(:),1)
        else
           call daxpy(ncopy,1.0E0_realk,w1,1,pack_gmo%elm2(:,tile),1)
@@ -2257,13 +2262,13 @@ contains
        ! get batch from pdm:
        ncopy = ntot*(ntot+1)*dimP*(dimP+1)/4
 
-       if (nnod>1.and.pack_gmo%itype==TT_TILED_DIST) then
+       if (nnod>1.and.pack_gmo%is_TiledDistributed()) then
           call time_start_phase(PHASE_COMM)
 #ifdef VAR_MPI
           call tensor_get_tile(pack_gmo,int(tile,kind=4),tmp,ncopy)
 #endif
           call time_start_phase(PHASE_WORK)
-       else if (nnod>1.and.pack_gmo%itype==TT_TILED_REPL) then
+       else if (nnod>1.and.pack_gmo%is_TiledReplicated()) then
           call dcopy(ncopy,pack_gmo%ti(tile)%t,1,tmp,1)
        else
           call dcopy(ncopy,pack_gmo%elm2(1,tile),1,tmp,1)
@@ -2297,13 +2302,13 @@ contains
        ! get batch from pdm:
        ncopy = dimP*dimQ*ntot*(ntot+1)/2
 
-       if (nnod>1.and.pack_gmo%itype==TT_TILED_DIST) then
+       if (nnod>1.and.pack_gmo%is_TiledDistributed()) then
           call time_start_phase(PHASE_COMM)
 #ifdef VAR_MPI
           call tensor_get_tile(pack_gmo,int(tile,kind=4),tmp,ncopy)
 #endif
           call time_start_phase(PHASE_WORK)
-       else if (nnod>1.and.pack_gmo%itype==TT_TILED_REPL) then
+       else if (nnod>1.and.pack_gmo%is_TiledReplicated()) then
           call dcopy(ncopy,pack_gmo%ti(tile)%t,1,tmp,1)
        else
           call dcopy(ncopy,pack_gmo%elm2(1,tile),1,tmp,1)
@@ -2439,11 +2444,11 @@ contains
     time_cont4_tot = 0.0E0_realk
 
 
-    nb = trafo1%dims(1)
-    n1 = trafo1%dims(2)
-    n2 = trafo2%dims(2)
-    n3 = trafo3%dims(2)
-    n4 = trafo4%dims(2)
+    nb = trafo1%get_dims_idx(1)
+    n1 = trafo1%get_dims_idx(2)
+    n2 = trafo2%get_dims_idx(2)
+    n3 = trafo3%get_dims_idx(2)
+    n4 = trafo4%get_dims_idx(2)
     !Get default splits, they should never be the ones used later
     n1s = get_split_scheme_0(n1)
     n2s = get_split_scheme_0(n2)
@@ -2453,15 +2458,15 @@ contains
     !If the dim in the trafo matrix corresponds to the trafo dim then the
     !segmets are set to the same lengths. Same dimensions are required to
     !have the same segmenting, therefore it may be overwritten several times
-    do i = 1, integral%mode
-       if(integral%dims(i) == n1) n1s = integral%tdim(i)
-       if(integral%dims(i) == n2) n2s = integral%tdim(i)
-       if(integral%dims(i) == n3) n3s = integral%tdim(i)
-       if(integral%dims(i) == n4) n4s = integral%tdim(i)
+    do i = 1, integral%get_mode()
+       if(integral%get_dims_idx(i) == n1) n1s = integral%get_tdim_idx(i)
+       if(integral%get_dims_idx(i) == n2) n2s = integral%get_tdim_idx(i)
+       if(integral%get_dims_idx(i) == n3) n3s = integral%get_tdim_idx(i)
+       if(integral%get_dims_idx(i) == n4) n4s = integral%get_tdim_idx(i)
     enddo
 
-    if( integral%dims(1) /= n1 .or. integral%dims(2) /= n2 .or. &
-         & integral%dims(3) /= n3 .or. integral%dims(4) /= n4)then
+    if( integral%get_dims_idx(1) /= n1 .or. integral%get_dims_idx(2) /= n2 .or. &
+         & integral%get_dims_idx(3) /= n3 .or. integral%get_dims_idx(4) /= n4)then
        call lsquit("ERROR(get_mo_integral_par)wrong dimensions of the integrals&
             & or the transformation matrices",-1)
     endif
@@ -3001,7 +3006,7 @@ contains
              !TODO: introduce OMP in order to speed up the routine
              do t1 = 1, integral%ntpm(1)
 
-                startA = 1 + (t1-1)*integral%tdim(1)
+                startA = 1 + (t1-1)*integral%get_tdim_idx(1)
                 if(((n1-(t1-1)*n1s)/n1s)>=1)then
                    ndimA=n1s
                 else
@@ -3018,7 +3023,7 @@ contains
 
                 do t2 = 1, integral%ntpm(2)
 
-                   startB = 1 + (t2-1)*integral%tdim(2)
+                   startB = 1 + (t2-1)*integral%get_tdim_idx(2)
                    if(((n2-(t2-1)*n2s)/n2s)>=1)then
                       ndimB=n2s
                    else
@@ -3035,7 +3040,7 @@ contains
 
                    do t3 = 1, integral%ntpm(3)
 
-                      startC = 1 + (t3-1)*integral%tdim(3)
+                      startC = 1 + (t3-1)*integral%get_tdim_idx(3)
                       if(((n3-(t3-1)*n3s)/n3s)>=1)then
                          ndimC=n3s
                       else
@@ -3052,7 +3057,7 @@ contains
 
                       do t4 = 1, integral%ntpm(4)
 
-                         startD = 1 + (t4-1)*integral%tdim(4)
+                         startD = 1 + (t4-1)*integral%get_tdim_idx(4)
                          if(((n4-(t4-1)*n4s)/n4s)>=1)then
                             ndimD=n4s
                          else
@@ -3064,7 +3069,7 @@ contains
                          k = lg
 
 
-                         tilenr=get_cidx([t1,t2,t3,t4],integral%ntpm,integral%mode)
+                         tilenr=get_cidx([t1,t2,t3,t4],integral%ntpm,integral%get_mode())
 
                          bidx = mod(buf_sent,nbuffs)+1
 
@@ -3203,19 +3208,19 @@ contains
 
           call time_start_phase(PHASE_WORK, twall = time_int1 )
           call tensor_ainit(Cint, [nb,nb,la,lg], 4, local=local, atype="TDAR", tdims=[bs,bs,as,gs])
-          do i = 1, Cint%nlti
+          do i = 1, Cint%get_nlti()
 
-             call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%mode)
+             call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
 
              ndimA  = Cint%ti(i)%d(1)
              ndimB  = Cint%ti(i)%d(2)
              ndimC  = Cint%ti(i)%d(3)
              ndimD  = Cint%ti(i)%d(4)
 
-             startA = 1  + (starts(1)-1)*Cint%tdim(1)
-             startB = 1  + (starts(2)-1)*Cint%tdim(2)
-             startC = fa + (starts(3)-1)*Cint%tdim(3)
-             startD = fg + (starts(4)-1)*Cint%tdim(4)
+             startA = 1  + (starts(1)-1)*Cint%get_tdim_idx(1)
+             startB = 1  + (starts(2)-1)*Cint%get_tdim_idx(2)
+             startC = fa + (starts(3)-1)*Cint%get_tdim_idx(3)
+             startD = fg + (starts(4)-1)*Cint%get_tdim_idx(4)
 
              call II_GET_ERI_INTEGRALBLOCK_INQUIRE(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                 & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
@@ -3451,10 +3456,10 @@ contains
        call lsmpi_local_reduction( time_cont4_tot, infpar%master )
 
        call lsmpi_local_reduction(phase_cntrs,nphases,infpar%master)
-#endif
        unlock_time   = time_lsmpi_win_unlock - unlock_time
        waiting_time  = time_lsmpi_wait       - waiting_time
        flushing_time = time_lsmpi_win_flush  - flushing_time
+#endif
 
        unlock_time_min    = unlock_time
        waiting_time_min   = waiting_time      
@@ -3852,8 +3857,7 @@ end subroutine cc_gmo_data_slave
 subroutine get_mo_integral_par_slave()
   use dec_typedef_module
   use daltoninfo
-!  use tensor_interface_module
-  use tensor_type_def_module
+  use tensor_interface_module
   use typedeftype, only: lsitem
   use decmpi_module, only: wake_slaves_for_simple_mo
   use ccintegrals, only : get_mo_integral_par

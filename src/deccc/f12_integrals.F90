@@ -15,6 +15,7 @@ module f12_integrals_module
 #ifdef VAR_MPI   
   use infpar_module
   use lsmpi_type
+  use lsmpi_bcast
 #endif
   use,intrinsic :: iso_c_binding, only: c_f_pointer, c_loc
   use precision

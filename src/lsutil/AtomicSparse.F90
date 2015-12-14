@@ -68,6 +68,12 @@ logical                    :: sameDims
 logical                    :: allocated
 END TYPE AtomSparseMat
 
+private
+
+public :: AtomSparseMat,ABlist,ABblock,init_AtomSparseMat,free_AtomSparseMat,&
+     & init_ablist,free_ablist,init_abblock,free_abblock,put_ABblock,&
+     & print_atomicSparseMat,mat_print_atomicSparseMat
+
 CONTAINS
 
 !> \brief This subroutine allocates memory of a list of atom pairs containing (alpha|beta)

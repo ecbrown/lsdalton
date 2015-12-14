@@ -2,13 +2,14 @@ MODULE IntegralInterfaceDEC
   use precision
   use TYPEDEFTYPE, only: LSSETTING, LSINTSCHEME, LSITEM, integralconfig
   use Matrix_module, only: MATRIX, MATRIXP
-  use TYPEDEF, only: getNbasis, retrieve_output, gcao2ao_transform_matrixd2, &
-       & retrieve_screen_output, ao2gcao_transform_matrixf
+  use TYPEDEF, only: getNbasis, retrieve_output, &
+       & retrieve_screen_output
   use ls_Integral_Interface, only: ls_setDefaultFragments, ls_getIntegrals1, setaobatch
   use integraloutput_typetype, only: INTEGRALOUTPUT
   use integraloutput_type, only: initintegraloutputdims
-  use lstensor_operationsmod, only: lstensor, lstensor_nullify,build_batchgab,&
+  use lstensor_operationsmod, only: lstensor_nullify,build_batchgab,&
        & build_batchgabk
+  use lstensor_typetype, only: lstensor
   use screen_mod, only: DECscreenItem, nullify_decscreen, &
        & null_decscreen_and_associate_mastergab_rhs, &
        & null_decscreen_and_associate_mastergab_lhs, &
@@ -24,6 +25,7 @@ MODULE IntegralInterfaceDEC
   use memory_handling,only: mem_alloc, mem_dealloc
   use basis_typetype, only: BASISSETINFO,RegBasParam,CABBasParam
   use IchorErimoduleHost
+  use GCtransMod, only: gcao2ao_transform_matrixd2, ao2gcao_transform_matrixf
   PUBLIC:: II_precalc_DECScreenMat,II_getBatchOrbitalScreen,&
        & II_getBatchOrbitalScreen2,II_getBatchOrbitalScreenK,&
        & II_getBatchOrbitalScreen2K,II_GET_DECPACKED4CENTER_J_ERI,&

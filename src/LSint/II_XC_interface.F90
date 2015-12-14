@@ -1,7 +1,7 @@
 module II_XC_interfaceModule
   use precision
   use TYPEDEFTYPE, only: lssetting
-  use TYPEDEF, only: GCAO2AO_transform_fullD,AO2GCAO_transform_matrixF
+  use TYPEDEF
   use Matrix_module, only: matrix
   use Matrix_Operations, only: mat_to_full, mat_init, mat_daxpy, &
        & mat_set_from_full, mat_assign, &
@@ -13,7 +13,10 @@ module II_XC_interfaceModule
   use IIDFTKSM
   use IIDFTD, only: II_DFT_DISP
   use DFT_type
+  use DFT_typetype
   use GCtransMod
+  use LSparameters
+
   private
   public :: II_get_xc_Fock_mat, II_get_xc_Fock_mat_full,&
        & II_get_AbsoluteValue_overlap, II_get_AbsoluteValue_overlapSame,&
@@ -441,7 +444,6 @@ END SUBROUTINE II_get_xc_energy
 !> \author T. Kjaergaard
 !> \date 2008
 SUBROUTINE II_get_xc_geoderiv_molgrad(LUPRI,LUERR,SETTING,nbast,D,grad,natoms)
-use LSparameters
 IMPLICIT NONE
 !> the logical unit number for the output file
 INTEGER                   :: LUPRI

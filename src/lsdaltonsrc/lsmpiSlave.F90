@@ -4,8 +4,13 @@ subroutine lsmpi_init(OnMaster)
 #endif
    use memory_handling, only: mem_allocated_global
    use background_buffer_module, only: max_n_pointers, buf_realk
-
+   use lsparameters
 #ifdef VAR_MPI
+   use precision
+   use lstiming
+   use lsmpi_Buffer
+   use lsmpi_Bcast
+   use lsmpi_typeParam
    use lsmpi_param
    use lsmpi_type
    use lsmpi_op
@@ -98,12 +103,15 @@ subroutine lsmpi_init(OnMaster)
 end subroutine lsmpi_init 
 
 subroutine lsmpi_slave(comm)
+   use precision
+   use memory_handling
 #ifdef VAR_MPI
    use lsparameters
    use lstiming
    use infpar_module
    use lsmpi_param
    use lsmpi_op
+   use lsmpi_Bcast
    use lsmpi_type
    use lsmpi_test
    use integralinterfaceMod

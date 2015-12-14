@@ -6,7 +6,12 @@ module rimp2_module
 
 #ifdef VAR_MPI
 use infpar_module
+use lsmpi_Bcast
+use lsmpi_Buffer
 use lsmpi_type
+use lsmpi_typeParam
+use lsmpi_Param
+use lsmpi_ReductionMod
 use lsmpi_module
 #endif
 use precision
@@ -18,6 +23,7 @@ use typedeftype
 use BUILDAOBATCH
 use typedef
 use molecule_module
+use molecule_typetype
 use memory_handling
 use screen_mod
 use lsparameters
@@ -145,10 +151,11 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    real(realk) :: tcpu_start,twall_start, tcpu_end,twall_end,MemEstimate
    real(realk) :: MemStep1,MemStep2,MemStep3,TS4,TE4,MaxMemoryUsageGB
    integer ::CurrentWait(2),nAwaitDealloc,iAwaitDealloc,oldAORegular,oldAOdfAux
-   integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch,nsize4,incremChaIn
-   integer :: noccOut,nvirtOut,MaxOccSize,offsetO,incremLogIn,incremDPIn,incremIntegerIn
+   integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch,nsize4
+   integer(kind=long) :: incremChaIn,incremLogIn,incremDPIn,incremIntegerIn
+   integer :: noccOut,nvirtOut,MaxOccSize,offsetO
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
-   logical :: use_bg_buf
+   logical :: use_bg_buf,PerformLaplace
    integer(kind=ls_mpik)  :: request5,request6
    real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem
    integer(kind=long) :: nSize,nsize1,nsize2,nsize3,nbasisAux8
@@ -255,12 +262,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ENDIF
    ENDIF
 
-   IF(DECinfo%RIMP2_Laplace)THEN
-      call mem_alloc(LaplaceW,nLaplace,'RIMP2:LaplaceW')
-      LaplaceW = (/ 0.009348, &
-         & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
-         & 7.810243, 16.172017, 35.929402 /)
-   ENDIF
    IF(present(djik))THEN
       IF(present(blad))THEN
          first_order=.TRUE. !first order integrals are required
@@ -313,6 +314,30 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    nvirtEOS8 = nvirtEOS
    nocctot8 = nocctot
 
+   IF(DECinfo%RIMP2_Laplace)THEN      
+      !IF(MyFragment%PairEsti)THEN
+      !   Reduce number of Laplace Points
+      !ELSE
+      !   nLaplace = DECinfo%RIMP2_nLaplace
+      !ENDIF
+      !In the case that noccEOS*noccEOS*nLaplace > nocc*nocc 
+      !the laplace is not an advantage and we deactivate Laplace
+      IF(noccEOS*noccEOS*nLaplace .GT. nocc*nocc)THEN
+         PerformLaplace = .TRUE.
+      ELSE
+         PerformLaplace = .FALSE.
+      ENDIF
+   ELSE
+      PerformLaplace = .FALSE.
+   ENDIF
+
+   IF(PerformLaplace)THEN
+      call mem_alloc(LaplaceW,nLaplace,'RIMP2:LaplaceW')
+      LaplaceW = (/ 0.009348, &
+         & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
+         & 7.810243, 16.172017, 35.929402 /)
+   ENDIF
+
    ! For frozen core energy calculation, we never need core orbitals
    ! (but we do if first order integrals are required)
    if(DECinfo%frozencore .and. (.not. first_order)) nocctot = nocc
@@ -327,14 +352,14 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       fc =.false.
    end if
    if(first_order) then
-      IF(DECinfo%RIMP2_Laplace)THEN
+      IF(PerformLaplace)THEN
          if(DECinfo%PL>0) write(DECinfo%output,*) &
             & 'Calculating Laplace RIMP2 integrals (both energy and density) and RIMP2 amplitudes...'
       ELSE
          if(DECinfo%PL>0) write(DECinfo%output,*) 'Calculating RIMP2 integrals (both energy and density) and RIMP2 amplitudes...'
       ENDIF
    else
-      IF(DECinfo%RIMP2_Laplace)THEN
+      IF(PerformLaplace)THEN
          if(DECinfo%PL>0) write(DECinfo%output,*) 'Calculating Laplace RIMP2 integrals (only energy) and RIMP2 amplitudes...'
       ELSE
          if(DECinfo%PL>0) write(DECinfo%output,*) 'Calculating RIMP2 integrals (only energy) and RIMP2 amplitudes...'
@@ -394,7 +419,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       IF(use_bg_buf)THEN
          !        IF(DECinfo%MemDebugPrint)call printBGinfo()
          !        IF(DECinfo%MemDebugPrint)print*,'BG: alloc EVocc etc. ',nsize
-         IF(DECinfo%RIMP2_Laplace)THEN
+         IF(PerformLaplace)THEN
             call mem_pseudo_alloc(TauVirt,nvirt8,nLaplace*i8)
             call mem_pseudo_alloc(TauOcc,nocc8,nLaplace*i8)
          ENDIF
@@ -418,7 +443,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ENDIF
          call mem_pseudo_alloc(ABdecomp,nbasisAux8,nbasisAux8)
       ELSE     
-         IF(DECinfo%RIMP2_Laplace)THEN
+         IF(PerformLaplace)THEN
             call mem_alloc(TauVirt,nvirt,nLaplace,'RIMP2:TauVirt')
             call mem_alloc(TauOcc,nocc,nLaplace,'RIMP2:TauOcc')
          ENDIF
@@ -503,7 +528,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       IF(use_bg_buf)THEN
          !       IF(DECinfo%MemDebugPrint)call printBGinfo()
          !       IF(DECinfo%MemDebugPrint)print*,'BG: alloc EVocc etc. ',nsize
-         IF(DECinfo%RIMP2_Laplace)THEN
+         IF(PerformLaplace)THEN
             call mem_pseudo_alloc(TauVirt,nvirt8,nLaplace*i8)
             call mem_pseudo_alloc(TauOcc,nocc8,nLaplace*i8)
          ENDIF
@@ -527,7 +552,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ENDIF
          call mem_pseudo_alloc(ABdecomp,nbasisAux8,nbasisAux8)
       ELSE     
-         IF(DECinfo%RIMP2_Laplace)THEN
+         IF(PerformLaplace)THEN
             call mem_alloc(TauVirt,nvirt,nLaplace,'RIMP2:TauVirt')
             call mem_alloc(TauOcc,nocc,nLaplace,'RIMP2:TauOcc')
          ENDIF
@@ -632,10 +657,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ! Communicate fragment information to slaves
       call mpi_communicate_mp2_int_and_amp(MyFragment,bat,first_order,.true.)
 
-      nsize4 = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt+10
-      if(fc) nsize4 = nsize4 + nocctot*nbasis + nocctot*nocctot
+      nsize = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt+10
+      if(fc) nsize = nsize + nocctot*nbasis + nocctot*nocctot
       call LSMPI_BUFFER_GET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
-      call LSMPI_BUFFER_SET_INCREM(10,nsize4,10,10)
+      call LSMPI_BUFFER_SET_INCREM(10_long,nsize,10_long,10_long)
 
       call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
       call ls_mpi_buffer(CDIAGocc%val,nbasis,nocc,infpar%master)  
@@ -678,7 +703,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    CollaborateWithSlaves = .false.
 #endif
 
-   IF(DECinfo%RIMP2_Laplace)THEN
+   IF(PerformLaplace)THEN
       !  tau(a,l) = exp(epsilon_A*amp_l)   !l is the laplace points
       call BuildTauVirt(TauVirt,nvirt,nLaplace,EVvirt,LaplaceAmp)
       !  tau(i,l) = exp(-epsilon_I*amp_l)   !l is the laplace points
@@ -775,7 +800,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
    !$acc enter data copyin(EVocc,EVvirt,UoccEOST,UvirtEOST,UoccT,UvirtT) if(.not. fc)
    !$acc enter data copyin(EVocc,EVvirt,UoccEOST,UvirtEOST,UoccT,UvirtT,UoccallT) if(fc)
-   !$acc enter data copyin(TauOcc,TauVirt,LaplaceW) if(DECinfo%RIMP2_Laplace)
+   !$acc enter data copyin(TauOcc,TauVirt,LaplaceW) if(PerformLaplace)
 
    ABdecompCreate = .TRUE.
    IF(fc)THEN
@@ -812,7 +837,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
    IF(NBA.GT.0)THEN
       !     CALL LSTIMER('START ',TS3,TE3,LUPRI,FORCEPRINT)     
-      IF(DECinfo%RIMP2_Laplace)THEN
+      IF(PerformLaplace)THEN
          !toccEOS(a,i,b,j) = sum_l w_l*TauVirt(A,l)*TauVirt(B,l)*TauOcc(I,l)*TauOcc(J,l)*C(alpha,A,I)*C(alpha,B,J)*U(A,a)*U(B,b)*U(I,i)*U(J,j)
          !toccEOS(a,i,b,j) = sum_l w_l*Ctmp2(alpha,a,i,l)*Ctmp2(alpha,b,j,l)
          !Ctmp2(alpha,a,i,l) = TauVirt(A,l)*Ctmp(alpha,A,i,l)*U(A,a)
@@ -895,6 +920,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                   &MaxSize,' GB > memory available = ',MemInGBCollected,' GB'
             endif
             IF(MemInGBCollected.LT.(2*noccOut*noccOut*nvirt*nvirt)*8.0E-9_realk)THEN
+               print*,'noccOut',noccOut
+               print*,'nvirt',nvirt
+               print*,'MemInGBCollected',MemInGBCollected
+               print*,'(2*noccOut*noccOut*nvirt*nvirt)*8.0E-9_realk',(2*noccOut*noccOut*nvirt*nvirt)*8.0E-9_realk
                call lsquit('RIMP2: Not enough memory for Virtual tiling in rimp2 A',-1)
             ENDIF
             !When Performing Virtual tiling we need 3 intermediates of
@@ -1230,7 +1259,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    not_DECNP_1: if (.not.DECinfo%DECNP) then
       IF(NBA.GT.0)THEN
          !        CALL LSTIMER('START ',TS3,TE3,LUPRI,FORCEPRINT)
-         IF(DECinfo%RIMP2_Laplace)THEN
+         IF(PerformLaplace)THEN
             !tvirtEOS(a,i,b,j) = sum_l w_l*TauVirt(A,l)*TauVirt(B,l)*TauOcc(I,l)*TauOcc(J,l)*C(alpha,A,I)*C(alpha,B,J)*U(A,a)*U(B,b)*U(I,i)*U(J,j)
             !tvirtEOS(a,i,b,j) = sum_l w_l*Ctmp2(alpha,a,i,l)*Ctmp2(alpha,b,j,l)
             !Ctmp2(alpha,a,i,l) = TauOcc(I,l)*Ctmp(alpha,a,I,l)*U(I,i)
@@ -1302,6 +1331,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                      &MaxSize,' GB > memory available = ',MemInGBCollected,' GB'
                endif
                IF(MemInGBCollected.LT.(2*nocc*nocc*nvirtOut*nvirtOut)*8.0E-9_realk)THEN
+                  print*,'nocc',nocc
+                  print*,'nvirtOut',nvirtOut
+                  print*,'MemInGBCollected',MemInGBCollected
+                  print*,'(2*nocc*nocc*nvirtOut*nvirtOut)*8.0E-9_realk',(2*nocc*nocc*nvirtOut*nvirtOut)*8.0E-9_realk
                   call lsquit('RIMP2: Not enough memory for Occupied tiling in rimp2 A',-1)
                ENDIF
                !When Performing Occupied tiling we need 3 intermediates of
@@ -2068,7 +2101,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
    !$acc exit data delete(EVocc,EVvirt,UoccEOST,UvirtEOST,UoccT,UvirtT) if(.not. fc)
    !$acc exit data delete(EVocc,EVvirt,UoccEOST,UvirtEOST,UoccT,UvirtT,UoccallT) if(fc)
-   !$acc exit data delete(TauOcc,TauVirt,LaplaceW) if(DECinfo%RIMP2_Laplace)
+   !$acc exit data delete(TauOcc,TauVirt,LaplaceW) if(PerformLaplace)
 
    IF(use_bg_buf)THEN
       IF(DECinfo%MemDebugPrint)call printBGinfo()
@@ -2095,7 +2128,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       call mem_pseudo_dealloc(UoccEOST) 
       call mem_pseudo_dealloc(EVvirt)
       call mem_pseudo_dealloc(EVocc)
-      IF(DECinfo%RIMP2_Laplace)THEN
+      IF(PerformLaplace)THEN
          call mem_pseudo_dealloc(TauOcc)
          call mem_pseudo_dealloc(TauVirt)
       ENDIF
@@ -2106,7 +2139,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       IF(DECinfo%MemDebugPrint)print*,'STD: Before dealloc EVocc etc'
       IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
       !Order is not important
-      IF(DECinfo%RIMP2_Laplace)THEN
+      IF(PerformLaplace)THEN
          call mem_dealloc(TauVirt)
          call mem_dealloc(TauOcc)
       ENDIF
@@ -2196,7 +2229,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    IF(ChangedDefault)THEN
       call set_default_AOs(oldAORegular,oldAOdfAux) !revert Changes
    ENDIF
-   IF(DECinfo%RIMP2_Laplace) call mem_dealloc(LaplaceW)
+   IF(PerformLaplace) call mem_dealloc(LaplaceW)
    IF(DECinfo%MemDebugPrint)THEN
       WRITE(DECinfo%output,*)'RIMP2meminfo: Memory After RIMP2 '
       IF(use_bg_buf)THEN
@@ -3187,10 +3220,10 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    real(realk) :: MemStep1,MemStep2,MemStep3,TS4,TE4
    integer ::CurrentWait(2),nAwaitDealloc,iAwaitDealloc,oldAORegular,oldAOdfAux
    integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch
-   integer :: ncabsAO,ncabsMO,ncabs(2),nsize4,incremChaIn
-   integer :: incremLogIn,incremDPIn,incremIntegerIn
+   integer :: ncabsAO,ncabsMO,ncabs(2),nsize4
+   integer(kind=long) :: incremLogIn,incremDPIn,incremIntegerIn,incremChaIn
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
-   logical :: use_bg_buf
+   logical :: use_bg_buf,PerformLaplace
    integer(kind=ls_mpik)  :: request5,request6
    real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem
    integer(kind=long) :: nSize,nsize1,nsize2,nsize3,nbasisAux8
@@ -3267,7 +3300,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    !  print*,'cudaSetDevice(0) gives stat=',stat
    !#endif
 
-   !  IF(DECinfo%RIMP2_Laplace)THEN
+   !  IF(PerformLaplace)THEN
    !     call mem_alloc(LaplaceW,nLaplace,'RIMP2Cc:LaplaceW')
    !     LaplaceW = (/ 0.009348, &
    !          & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
@@ -3344,7 +3377,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       offset = 0
    end if
 
-   !  IF(DECinfo%RIMP2_Laplace)THEN
+   !  IF(PerformLaplace)THEN
    !     if(DECinfo%PL>0) write(DECinfo%output,*) 'Calculating RI-MP2-F12 C coupling Energy contribution using Laplace Transform'
    !  ELSE
    if(DECinfo%PL>0) write(DECinfo%output,*) 'Calculating RI-MP2-F12 C coupling Energy contribution'
@@ -3399,7 +3432,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       nsize = nsize + nbasisAux8*nbasisAux8
    ENDIF
    IF(use_bg_buf)THEN
-      !        IF(DECinfo%RIMP2_Laplace)THEN
+      !        IF(PerformLaplace)THEN
       !           call mem_pseudo_alloc(TauVirt,nvirt8,nLaplace*i8)
       !           call mem_pseudo_alloc(TauOcc,nocc8,nLaplace*i8)
       !        ENDIF
@@ -3409,7 +3442,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       call mem_pseudo_alloc(UvirtT,nvirt8,nvirt8) 
       call mem_pseudo_alloc(ABdecomp,nbasisAux8,nbasisAux8)
    ELSE     
-      !        IF(DECinfo%RIMP2_Laplace)THEN
+      !        IF(PerformLaplace)THEN
       !           call mem_alloc(TauVirt,nvirt,nLaplace,'RIMP2Cc:TauVirt')
       !           call mem_alloc(TauOcc,nocc,nLaplace,'RIMP2Cc:TauOcc')
       !        ENDIF
@@ -3439,7 +3472,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
 
    !CDiagoccALL
 
-   !  IF(DECinfo%RIMP2_Laplace)THEN
+   !  IF(PerformLaplace)THEN
    !     !  tau(a,l) = exp(epsilon_A*amp_l)   !l is the laplace points
    !     call BuildTauVirt(TauVirt,nvirt,nLaplace,EVvirt,LaplaceAmp)
    !     !  tau(i,l) = exp(-epsilon_I*amp_l)   !l is the laplace points
@@ -3500,9 +3533,9 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       call ls_mpibcast(ncabs,2,infpar%master,infpar%lg_comm)
       call ls_mpibcast(MyFragment%Ccabs,ncabsAO,ncabsMO,infpar%master,infpar%lg_comm)  
       call ls_mpibcast(dopair,infpar%master,infpar%lg_comm)
-      nsize4 = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt+10
+      nsize = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt+10
       call LSMPI_BUFFER_GET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
-      call LSMPI_BUFFER_SET_INCREM(10,nsize4,10,10)
+      call LSMPI_BUFFER_SET_INCREM(10_long,nsize,10_long,10_long)
       call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
       call ls_mpi_buffer(CDIAGocc%val,nbasis,nocc,infpar%master)  
       call ls_mpi_buffer(CDIAGvirt%val,nbasis,nvirt,infpar%master) 
@@ -3622,7 +3655,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    CALL LSTIMER('DECRIMP2F12Ccoup: TransMats ',TS2,TE2,LUPRI,FORCEPRINT)
 
    !!$acc enter data copyin(EVocc,EVvirt,UoccEOST,UvirtEOST,UoccT,UvirtT)
-   !!$acc enter data copyin(TauOcc,TauVirt,LaplaceW) if(DECinfo%RIMP2_Laplace)
+   !!$acc enter data copyin(TauOcc,TauVirt,LaplaceW) if(PerformLaplace)
 
    !Build Galpha2(nAux,nocc,nvirt) = GalphaCabs(nAUx,nocc,ncabsMO)*Fca(ncabsMO,nvirt)
    !in the diagonal basis 
@@ -3666,7 +3699,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    !=====================================================================================
 
    IF(NBA.GT.0)THEN
-      !  IF(DECinfo%RIMP2_Laplace)THEN
+      !  IF(PerformLaplace)THEN
 
       !ELSE
       !NON LAPLACE VERSION
@@ -3802,7 +3835,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       call mem_pseudo_dealloc(UoccEOST) 
       call mem_pseudo_dealloc(EVvirt)
       call mem_pseudo_dealloc(EVocc)
-      !     IF(DECinfo%RIMP2_Laplace)THEN
+      !     IF(PerformLaplace)THEN
       !        call mem_pseudo_dealloc(TauOcc)
       !        call mem_pseudo_dealloc(TauVirt)
       !     ENDIF
@@ -3810,7 +3843,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       call mem_dealloc(CiajbEOS)
       call mem_dealloc(TCiajbEOS)
       call mem_dealloc(ABdecomp) 
-      !     IF(DECinfo%RIMP2_Laplace)THEN
+      !     IF(PerformLaplace)THEN
       !        call mem_dealloc(TauVirt)
       !        call mem_dealloc(TauOcc)
       !     ENDIF
@@ -3886,7 +3919,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    write(LUPRI,*) 'FLOPS/s for RIMP2F12Ccoup = ', papiflops/WTIME
 #endif
 #endif
-   !  IF(DECinfo%RIMP2_Laplace) call mem_dealloc(LaplaceW)
+   !  IF(PerformLaplace) call mem_dealloc(LaplaceW)
 
 end subroutine RIMP2F12_Ccoupling_energy
 
@@ -4077,10 +4110,10 @@ subroutine RIMP2_integrals_and_amplitudes_slave()
    use lstiming
    ! DEC DEPENDENCIES (within deccc directory)  
    ! *****************************************
-   use lsmpi_type, only: ls_mpibcast
+   use lsmpi_bcast, only: ls_mpibcast
    use decmpi_module, only: mpi_communicate_mp2_int_and_amp
    use rimp2_module,only: RIMP2_integrals_and_amplitudes
-   use tensor_type_def_module, only: tensor
+   use tensor_interface_module, only: tensor
    implicit none
    !> Fragment information
    type(decfrag) :: MyFragment
@@ -4129,6 +4162,7 @@ subroutine RIMP2F12_Ccoupling_energy_slave()
    use decmpi_module, only: mpi_communicate_mp2_int_and_amp
    use rimp2_module,only: RIMP2F12_Ccoupling_energy
    use lsmpi_type
+   use lsmpi_bcast, only: ls_mpibcast
    use memory_handling
    implicit none
    !> Atomic fragment (or pair fragment)

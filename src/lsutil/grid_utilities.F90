@@ -6,6 +6,11 @@ Use precision
 use TYPEDEFTYPE
 use files
 use basis_typetype
+
+private
+
+public :: DETERMINE_GRIDBOX,determine_orbitals,BUILD_SPHMAT
+
 contains 
 
 

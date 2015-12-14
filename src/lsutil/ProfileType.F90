@@ -25,6 +25,10 @@ module profile_type
      logical :: IchorProfDoIchor
      logical :: IchorProfDoLink
   end type profileinput
+
+  private
+
+  public :: profileinput, prof_set_default_config
   
 CONTAINS
   subroutine prof_set_default_config(profinput)

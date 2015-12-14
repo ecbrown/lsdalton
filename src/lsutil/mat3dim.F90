@@ -1,9 +1,15 @@
 module mat3d_mod
+use memory_handling,only: mem_alloc,mem_dealloc
 use precision
 TYPE MAT3D
 real(realk), pointer :: elements(:,:,:)
 INTEGER              :: dim1,dim2,dim3
 END TYPE MAT3D
+
+private
+
+public :: MAT3D,write_mat3d_to_disk,read_mat3d_from_disk,init_MAT3D,&
+     & free_MAT3D
 
 CONTAINS
 !> \brief Writes a mat3d-item to file
@@ -52,7 +58,6 @@ END SUBROUTINE read_mat3d_from_disk
 !> \param n second dimension of the matrix
 !> \param k third dimension of the matrix
 SUBROUTINE init_MAT3D(threeIndex,m,n,k)
-use memory_handling
   implicit none
   type(MAT3D),intent(inout)	:: threeIndex
   integer,intent(in)		:: m,n,k
@@ -71,7 +76,6 @@ END SUBROUTINE init_MAT3D
 !> \param n second dimension of the matrix
 !> \param k third dimension of the matrix
 SUBROUTINE free_MAT3D(threeIndex)
-use memory_handling
   implicit none
   type(MAT3D),intent(inout)	:: threeIndex
   threeIndex%dim1 = 0
@@ -83,15 +87,18 @@ END SUBROUTINE free_MAT3D
 end module mat3d_mod
 
 module mat2d_mod
+use memory_handling,only: mem_alloc,mem_dealloc
 use precision
 TYPE MAT2D
 real(realk), pointer :: elements(:,:)
 INTEGER              :: dim1,dim2
 END TYPE MAT2D
 
+private
+
+public :: MAT2D,init_MAT2D,free_MAT2D 
 contains
 subroutine init_mat2d(mat,m,n)
-  use memory_handling
   implicit none
   type(mat2d),intent(inout) :: mat
   integer,intent(in)        :: m,n
@@ -99,10 +106,9 @@ subroutine init_mat2d(mat,m,n)
   mat%dim2=n
   call mem_alloc(mat%elements,m,n)
   mat%elements=0E0_realk
-end subroutine
+end subroutine init_mat2d
 
 subroutine free_mat2d(mat)
-  use memory_handling
   implicit none
   type(mat2d),intent(inout) :: mat
   mat%dim1=0

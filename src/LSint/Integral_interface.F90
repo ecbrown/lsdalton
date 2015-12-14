@@ -10,16 +10,14 @@ MODULE IntegralInterfaceMOD
   use integral_type, only: INTEGRALINPUT
   use integraloutput_typetype, only: INTEGRALOUTPUT
   use integraloutput_type, only: initintegraloutputdims
-  use lstensor_operationsmod, only: lstensor, lstensor_nullify
+  use lstensor_typetype, only: lstensor
+  use lstensor_operationsmod, only: lstensor_nullify
   use ao_typetype, only: aoitem, BATCHORBITALINFO
   use ao_type, only: free_aoitem, freebatchorbitalinfo, initbatchorbitalinfo, &
        & setbatchorbitalinfo
   use basis_typetype
-  use TYPEDEF, only: getNbasis, retrieve_output, gcao2ao_transform_matrixd2, &
-       & retrieve_screen_output, ao2gcao_transform_matrixf, &
-       & gcao2ao_transform_fulld, ao2gcao_transform_fullf, &
-       & ao2gcao_half_transform_matrix,gcao2ao_half_transform_matrix,&
-       & GCAO2AO_transform_matrixD2,typedef_setMolecules
+  use TYPEDEF, only: getNbasis, retrieve_output, &
+       & retrieve_screen_output, typedef_setMolecules
   use KS_settings, only: SaveF0andD0,incrD0,incrF0,incremental_scheme,&
        & incrDdiff,do_increment,activate_incremental
   use ls_Integral_Interface, only: ls_same_mats, ls_getintegrals, &
@@ -40,8 +38,11 @@ MODULE IntegralInterfaceMOD
   use memory_handling, only: mem_alloc, mem_dealloc
 #ifdef VAR_MPI
   use lsmpi_op, only: mpicopy_screen
-  use lsmpi_type!, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, &
-!       & LSMPIBROADCAST,  ls_mpibcast, get_rank_for_comm
+  use lsmpi_Bcast
+  use lsmpi_Buffer!, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer
+  use lsmpi_Param!, only: LSMPIBROADCAST
+  use lsmpi_TypeParam!, only: get_rank_for_comm
+  use lsmpi_Type!, only: ls_mpibcast
   use infpar_module
 #endif
   use IIDFTINT
@@ -55,7 +56,10 @@ MODULE IntegralInterfaceMOD
   use SphCart_Matrices, only: BUILD_CART_TO_SPH_MAT
   use gridgenerationmodule
   use II_XC_interfaceModule
-  use GCtransMod
+  use GCtransMod, only: gcao2ao_transform_matrixd2, ao2gcao_transform_matrixf, &
+       & gcao2ao_transform_fulld, ao2gcao_transform_fullf, &
+       & ao2gcao_half_transform_matrix,gcao2ao_half_transform_matrix,&
+       & GCAO2AO_transform_matrixD2
   use dft_typetype
   use ls_util, only: ls_print_gradient
   public::  II_get_overlap, II_get_mixed_overlap,II_get_mixed_overlap_full,&
@@ -8025,7 +8029,6 @@ END SUBROUTINE get_small_lambda
 
 SUBROUTINE get_T23(setting,lupri,luerr,T23,n2,n3,&
                   & AO2,AO3,GCAO2,GCAO3,constrain_factor)
-use io
 implicit none
 TYPE(lssetting),intent(inout) :: setting
 TYPE(MATRIX),intent(inout)    :: T23

@@ -34,6 +34,13 @@ integer,pointer :: atom_idx(:)
 integer,pointer :: points(:)
 INTEGER         :: npoints
 END TYPE bunchpoints
+
+private
+
+public :: BuildBoxes,build_keypointer,add_keypointer,determine_nboxes,&
+     & free_box,print_box2,print_box,BOX_NACTORBGETBLOCKS,split_box,&
+     & AddAtomicidxToBox,bunchpoints,gridboxtype
+
 CONTAINS
 Subroutine BuildBoxes(gridBox,COOR2,GlobalmaxGridpoints,totalpoints,RSHEL,&
      & MAXNSHELL,SHELL2ATOM,NBAST,NATOMS,atomcenterX,atomcenterY,atomcenterZ,&
@@ -339,7 +346,6 @@ ENDIF
 end subroutine print_box
 
 SUBROUTINE BOX_NactOrbGETBLOCKS(RSHEL,MAXNSHELL,SHELL2ATOM,NBAST,NATOMS,X,Y,Z,NactBast,NSTART,minR,maxR,LUPRI,IBLCKS)
-use precision
 IMPLICIT NONE
 INTEGER,intent(in)    ::  NBAST,MAXNSHELL,NATOMS,LUPRI
 INTEGER,intent(in)    ::  SHELL2ATOM(MAXNSHELL),NSTART(MAXNSHELL)

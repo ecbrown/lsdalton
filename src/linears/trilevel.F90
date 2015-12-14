@@ -8,11 +8,13 @@ use precision
 use typedeftype
 use typedef
 use molecule_type!, only: moleculeinfo, build_atomicmolecule, free_moleculeinfo
+use molecule_module
 use basis_type!, only: basisinfo, basissetinfo, free_basissetinfo
 use matrix_module
 use Matrix_Operations
 use Matrix_Operations_aux!, only: mat_density_from_orbs
 use matrix_util
+use molecule_typetype
 use scfloop_module!, only : scfloop
 use lsdalton_fock_module
 use BUILDAOBATCH
@@ -24,7 +26,17 @@ use memory_handling!, only: mem_alloc,mem_dealloc
 use integralinterfaceMod
 use II_XC_interfaceModule
 use files
+use io
 use diagonalization
+use basis_typetype
+use ls_util
+use opttype
+use av_utilities
+USE scf_stats
+use linsca_diis 
+use EcData
+use daltoninfo
+
 type trilevel_atominfo
      integer :: LUPRI
      integer :: ND,NA ! number of disticnt atoms, number of atoms
@@ -143,7 +155,6 @@ end subroutine trilevel_diag_per_ang
    ! WE have to go through the interface to dalton before the fock
    ! evaluator learns how to handle arbitrary-type arrays.
    ! ===================================================================
-      use opttype
       IMPLICIT NONE
       type(optItem),intent(in)   :: opt
       TYPE(Matrix), INTENT(IN)   :: D(1) 
@@ -211,11 +222,6 @@ end subroutine trilevel_diag_per_ang
 !> \param newlupri logical unit number for output
 !> \param newluerr logical unit number for error output
 SUBROUTINE trilevel_gcscfloop(opt,D,CMO,H1,F,S,ai,setting,molecule,basis,iatom,newlupri,newluerr)
-  use av_utilities
-  use matrix_util
-  use opttype
-  USE scf_stats
-  use linsca_diis 
 
    implicit none
    type(optItem) :: opt
@@ -516,7 +522,6 @@ end subroutine trilevel_mdiag
 !> \param ang angular moment
 !> \param charge charge of the atom of interest 
 subroutine trilevel_set_occ(occ,ang,charge)
-use EcData
 implicit none
 real(realk)   :: occ(:)
 integer       :: ang, charge
@@ -919,14 +924,6 @@ end subroutine trilevel_ALLOC_SYNC_GCTRANS
 !> \param ls lsitem structure containing integral,molecule,basis info
 !> \param ai trilevel_atominfo structure containing info about the unique atoms
 SUBROUTINE trilevel_gcbasis(opt,ls,ai,LUPRI,LUERR)
-use READMOLEFILE
-use BUILDBASISSET
-use opttype
-use precision
-use memory_handling
-use typedeftype, only: lssetting, lsitem
-use molecule_typetype, only: moleculeinfo
-use basis_typetype, only: basisinfo, basissetinfo
 IMPLICIT NONE
 type(optItem)       :: opt
 INTEGER             :: I,LUPRI,LUERR,IPRINT
@@ -1065,7 +1062,6 @@ end subroutine trilevel_atominfo_init
 !> \date 2010-03-03
 !> \param ai trilevel_atominfo containing info about the unique atoms to be built
 subroutine trilevel_atominfo_free(ai)
-  use daltoninfo
 IMPLICIT NONE
 TYPE(trilevel_atominfo) :: ai !Atomic Info
 CALL MEM_DEALLOC(ai%NATOM)
@@ -1118,10 +1114,6 @@ end subroutine freeVbasis
 !> \param ls lsitem structure containing integral,molecule,basis info
 !> \param ai trilevel_atominfo structure containing info about the unique atoms
 subroutine trilevel_full2valence(ls,ai,lupri)
-use READMOLEFILE
-use BUILDBASISSET
-use BUILDAOBATCH
-use EcData
 IMPLICIT NONE
 INTEGER             :: I,LUPRI,IPRINT
 TYPE(lsitem) :: ls
@@ -1201,7 +1193,6 @@ END SUBROUTINE trilevel_full2valence
 !> \param D density matrix
 !> \param ls lsitem structure containing basis info
 subroutine trilevel_ATOMS_density(D,ls,REGBASIS)
-  use BUILDAOBATCH
 implicit none
 TYPE(lsitem) :: ls
 TYPE(basissetinfo) :: REGbasis
@@ -1648,6 +1639,9 @@ use IntegralInterfaceMOD
 use diagonalization
 use scfloop_module
 use molecule_module
+use io
+use basis_type
+use basis_typetype
 use optimlocMOD, only: optimloc
 implicit none
 TYPE(lsitem),target :: ls

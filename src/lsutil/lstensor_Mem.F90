@@ -31,6 +31,15 @@ INTERFACE mem_LSTpointer_alloc
   MODULE PROCEDURE real_setLSTpointer_alloc, int_setLSTpointer_alloc, &
        & ints_setLSTpointer_alloc
 END INTERFACE
+
+private
+
+public :: lstmemchainitem,mem_LSTpointer_alloc,lstmem_init,lstmem_free,init_lstensorMem,&
+     & zero_lstensorMem,zero_lstensorMemindex,zero_rec_lstensorMemindex,retrieve_lstMemVal,&
+     & init_lstensorMemchainitem,free_lstensorMem, set_lstmemrealkbufferpointer,&
+     & copy_lstensorMemToCurrent
+
+
 CONTAINS
 subroutine lstmem_init()
 implicit none
