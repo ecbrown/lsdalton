@@ -49,6 +49,8 @@ Integral evaluation.
 \item[\Key{NOGCBASIS}] Deactivate the use of the Grand Canonical basis \cite{trilevel1, trilevel2}
 \item[\Key{FORCEGCBASIS}] The Grand Canonical basis \cite{trilevel1, trilevel2} is deactivated when the program
 detects the use of a Dunning basis set like (cc-pVXZ) but the calculation will force the use of the Grand Canonical basis using this keyword.
+\item[\Key{PSFUN}]
+Use the older DFT functional library of Sa{\l}ek, instead of the XCFun library. See the documentation of \Key{DFT} under **WAVE FUNCTION for more information.
 
 \end{description}
 \subsection{*TENSOR}\label{sec:tensor}
@@ -733,20 +735,17 @@ combines the VWN local and P86 non-local correlation functionals.
 Linear combinations of all exchange and correlation functionals listed above
 are possible with the \verb|GGAKey| keyword.
 
-
-\subsubsection{XCFUN functionals}
-
-Recently some support have been added for using the functionals from the XCFUN lib \textbf{fixme: insert proper reference}. Full
-support is expected in the next release, but unfortunately time constraints did not allow for
-full support in this release.
-
-Currently only LDA and GGA type functionals are currently supported and only upto and including
-linear response. The XCFUN functionals are activated using the .XCFUN keyword under the **INTEGRALS section (see Section \ref{sec:integral})
-\begin{verbatim}
-**INTEGRALS
-.XCFUN
-\end{verbatim}
-Linear combinations XCFUN functionals are possible with the \verb|GGAKey| keyword.
+\subsubsection{Functional implementation details}
+Starting with \lsdalton  1.0 the functionals are evaluated using the
+XCFun library\cite{Ekstro2010} by default, unless this is disabled at build
+time. The functional library of Pawel Sa{\l}ek \emph{et al}\cite{Salek2007} is
+still available and can be activated using the \Key{PSFUN}
+keyword under **GENERAL.  For open-shell calculations the use of XCFun
+is strongly encouraged, but for closed shell calculations the .PSFUN
+option may result in faster calculations.  Because of 
+the small differences between the two different implementations it may not be possible to obtain
+exactly the same results using XCFun or \Key{PSFUN}, but the difference
+should be very small (i.e. energy differences of about $10^{-8}$).
 
 \end{description}
 
