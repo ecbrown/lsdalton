@@ -58,27 +58,10 @@ contains
        end do
     end do
 
-    ! write (*,*) ''
-    ! write (*,*) '==============================================================================='
-    ! write (*,*) '=========================    FORTRAN     ======================================'
-    ! write (*,*) '==============================================================================='
-    ! write (*,*) 'stop: print x'
-    ! write (*,*) 'xmin/xmax', xmin, xmax, eps(N_occ), eps(N_occ+1)
-    ! write (*,*) 'omega', omega
-    ! write (*,*) 'Nt, Nv, No', N_tot, N_virt, N_occ, nlines, nocc, nvirt, xsize
-    ! write (*,*) '--------------------------------------------------'
     call alternate(w, t, omega, eps, N_tot, N_occ, N_virt, iterations, x, xsize)
     call q_error(lsq_q1, lsq_q2, w, t, omega, x, xsize)
-    ! write (*,*) '--------------------------------------------------'
     w_out(:) =  w(:)
     t_out(:) = -t(:)              ! Flip sign due to Thomas' convention
-    ! write (*,*) 'q_final', lsq_q1, lsq_q2
-    ! write (*,*) 'w_final', w
-    ! write (*,*) 't_final', t
-    ! write (*,*) '==============================================================================='
-    ! write (*,*) ''
-    ! write (*,*) ''
-
 
   end subroutine get_laplace_quadrature_points
 
@@ -140,37 +123,20 @@ contains
     xmin = 2.0E0_realk*(eps(N_occ+1) - eps(N_occ))
     xmax = 2.0E0_realk*(eps(N_tot) - eps(1))
 
-    ! write (*,*) ''
-    ! write (*,*) '......................................................................'
-    ! write (*,*) '.....................      alternate     ..........................'
-    ! write (*,*) '......................................................................'
     call exponents(t_old, omega, xmin, xmax)
     call get_w0(w_old, t_old, omega, eps, N_tot, N_occ, N_virt, x, xsize)
-    call q_error(q1_old, q2_old, w_old, t_old, omega, x, xsize)
-    ! write (*,*) 'alternate q(0)', q1_old, q2_old
-    ! write (*,*) ''
     w_out(:) = w_old(:)
     t_out(:) = t_old(:)
     w_storage(:) = w_old(:)
     t_storage(:) = t_old(:)
-    ! if ((q1_old > hard_tolerance) .or.(q2_old > hard_tolerance)) then !Is improvement necessary?
     if (q1_old > hard_tolerance) then
-       ! write (*,*) 'alternate: improvement of w and t required'
        itr = 1
        converged_p = .false.
        kosher_p = .true.
        do while (itr <= maxitr .and. kosher_p .and. .not. converged_p)!((itr <= maxitr) .and. (kosher_p) .and (.not. converged_p))
           call get_t_given_w(w_old, t_new, t_old, omega, eps, N_tot, N_occ, N_virt, x, xsize)
-          ! call get_w_given_t(w_new, w_old, t_new, omega, eps, N_tot, N_occ, N_virt, x, xsize)
-          ! write (*,*) 'alternate w(i) - w/hessian ', w_new
           call get_w0(w_new, t_new, omega, eps, N_tot, N_occ, N_virt, x, xsize)
-          ! write (*,*) 'alternate w(i) - no hessian', w_new
           call q_error(q1, q2, w_new, t_new, omega, x, xsize)
-          ! write (*,*) ''
-          ! write (*,*) '......................................................................'
-          ! write (*,*) 'alternate itr', itr
-          ! write (*,*) 'alternate t(i)', t_new
-          ! write (*,*) 'alternate q(i)', q1, q2
           do alpha = 1, omega
              if (w_new(alpha) /= w_new(alpha) .or. t_new(alpha) /= t_new(alpha)) then
                 kosher_p = .false.
@@ -180,13 +146,8 @@ contains
              w_err = sum((w_old(:) - w_new(:))**2)/omega
              t_err = sum((t_old(:) - t_new(:))**2)/omega
              if (sqrt(sum(w_new(:)**2))/omega < minsum_w) then
-             ! write (*,*) 'alternate: w reduced to zero! Failed in', itr, 'iterations'
                 kosher_p = .false.
              else if ((w_err < tolerance) .or. (t_err < tolerance)) then
-             ! write (*,*) 'alternate w(n)', w_new
-             ! write (*,*) 'alternate t(n)', t_new
-             ! write (*,*) 'alternate q(n)', q1, q2
-             ! write (*,*) 'alternate converged in', itr, 'iterations!'
                 converged_p = .true.
              else
                 itr = itr + 1
@@ -197,38 +158,26 @@ contains
        end do
        iterations = itr
        if (.not. kosher_p) then
-          ! write (*,*) 'alternate (a) FAILED in', iterations, 'iterations. Returning to initial guess for w and t'
           w_out(:) = w_storage(:)
           t_out(:) = t_storage(:)
        else if (converged_p) then
           if ((q1 < q1_old) .or. (q2 < q2_old)) then
-             ! write (*,*) 'alternate (b) SUCCEEDED in ', iterations, 'iterations'
              w_out(:) = w_old(:)
              t_out(:) = t_old(:)
-             ! write (*,*) 'alternate t_store', t_storage
-             ! write (*,*) 'alternate w_store', w_storage
-             ! write (*,*) 'alternate t(n)   ', t_old
-             ! write (*,*) 'alternate w(n)   ', w_old
-             ! write (*,*) 'q', q1_old, q1, q2_old, q2
           else
-             ! write (*,*) 'alternate (c) CONVERGED, but FAILED to improve q in ', iterations, 'iterations'
              w_out(:) = w_storage(:)
              t_out(:) = t_storage(:)
           end if
        else
-          ! write (*,*) 'alternate (d) did not converge'
           if ((q1 < q1_old) .or. (q2 < q2_old)) then
-             ! write (*,*) '... (1) but IMPROVED q'
              w_out(:) = w_old(:)
              t_out(:) = t_old(:)
           else
-             ! write (*,*) '... (2) and DID NOT IMPROVE q'
              w_out(:) = w_storage(:)
              t_out(:) = t_storage(:)
           end if
        end if
     else
-       ! write (*,*) 'alternate (e) no improvement required'
        w_out(:) = w_storage(:)
        t_out(:) = t_storage(:)
        iterations = 0
@@ -269,27 +218,19 @@ contains
     do k = 1, omega
        if (t(k) /= t(k)) then
           kosher_input_p = .false.
-          ! write (*,*) 'get_w0: illegal input'
        end if
     end do
 
     if (kosher_input_p) then
        work(:) = 0.0E0_realk
        g(:) = x(:)**2
-       ! g(:) = 1.0E0_realk
 
        do l = 1, omega
-          ! gradient(l) = 2.0E0_realk*sum(exp(-t(l)*x(:))/x(:))
           gradient(l) = 2.0E0_realk*sum(g(:)*exp(-t(l)*x(:))/x(:))
           eigvals(l) = 0.0E0_realk
           do m = l, omega
              hessian(l, m) = 2.0E0_realk*sum(g(:)*exp(-x*(t(l) + t(m))))
              hessian(m, l) = hessian(l, m)
-             if (hessian(l, m) /= hessian(l, m)) then
-                ! write (*,*) 'get_w0, trouble!'
-                ! write (*,*) hessian
-                ! write (*,*) gradient
-             end if
           end do
        end do
        info0 = 0
@@ -309,25 +250,6 @@ contains
        end do
 
        w = -matmul(U, tmp)
-       ! write (*,*) '&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&'
-       ! write (*,*) '&&&&&&&&&&&&&&&&**       get_w0                 &&&&&&&&&&&&&&&&'
-       ! write (*,*) '&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&'
-       ! write (*,*) 'get w0 gradient', gradient
-       ! write (*,*) 'get_w0 hessian'
-       do l = 1, omega
-          ! write (*,*) hessian(l, :)
-       end do
-       ! write (*,*) 'U'
-       do l = 1, omega
-          ! write (*,*) '[', U(l, :), '],'
-       end do
-       ! write (*,*) 'eigvals', eigvals
-       ! write (*,*) 'tmp', tmp
-       do l = 1, omega
-          ! write (*,*) U(l, :)
-       end do
-       ! write (*,*) 'get_w0        t', t
-       ! write (*,*) 'get_w0        w', w
     end if
   end subroutine get_w0
 
@@ -362,15 +284,8 @@ contains
     do k = 1, omega
        if (t(k) /= t(k) .or. (w_in(k) /= w_in(k))) then
           kosher_input_p = .false.
-          ! write (*,*) 'get_w_given_t: illegal input'
        end if
     end do
-    ! write (*,*) ''
-    ! write (*,*) '&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&'
-    ! write (*,*) '&&&&&&&&&&&&&&&&**       get_w_given_t          &&&&&&&&&&&&&&&&'
-    ! write (*,*) '&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&'
-    ! write (*,*) 'get_w_given_t w_in', w_in
-    ! write (*,*) 'get_w_given_t t', t
 
     if (kosher_input_p) then
        diff_y_fx(:) = 1./x
@@ -378,7 +293,6 @@ contains
           diff_y_fx(:) = diff_y_fx(:) - w_in(k)*exp(-t(k)*x(:))
        end do
        g(:) = x(:)**2
-       ! g(:) = 1.0E0_realk
 
        do l = 1, omega
           gradient(l) = 2.0E0_realk*sum(g(:)*exp(-t(l)*x(:))*diff_y_fx(:))
@@ -394,7 +308,6 @@ contains
 
        call dsyev('v', 'u', omega, U, omega, eigvals, work, info1, info0)
        tmp = matmul(-gradient, U)
-       ! write (*,*) 'eiginv'
        do l = 1, omega
           x0 = eigvals(l)
           if (abs(x0) > epsilon) then
@@ -402,28 +315,11 @@ contains
           else
              x0 = 0.
           end if
-          ! write (*,*) x0
           tmp(l) = tmp(l)*x0
        end do
 
        w = matmul(U, tmp)
     end if
-    ! write (*,*) ''
-    ! write (*,*) '&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&'
-    ! write (*,*) '&&&&&&&&&&&&&&&&**       get_w_given_t          &&&&&&&&&&&&&&&&'
-    ! write (*,*) '&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&'
-    ! write (*,*) 'get_w_given_t gradient', gradient
-    ! write (*,*) 'hessian'
-    do l = 1, omega
-       ! write (*,*) hessian(l, :)
-    end do
-    ! write (*,*) 'U'
-    do l = 1, omega
-       ! write (*,*) U(l, :)
-    end do
-    ! write (*,*) 'x[:8]', x(:8)
-    ! write (*,*) 'y-fx[:8]', diff_y_fx(1:8)
-    ! write (*,*) 'get_w_given_t w', w
   end subroutine get_w_given_t
 
 
@@ -457,12 +353,6 @@ contains
     logical :: converged_p, kosher_input_p
 
     kosher_input_p = .true.
-    ! write (*,*) ''
-    ! write (*,*) '********************************************************************************'
-    ! write (*,*) '********************       get_t_given_w          ******************************'
-    ! write (*,*) '********************************************************************************'
-    ! write (*,*) 'w_in', w
-    ! write (*,*) 't_in', t_in
     t(:) = t_in(:)
     itr = 1
     converged_p = .false.
@@ -473,9 +363,6 @@ contains
        do k = 1, omega
           if (t(k) /= t(k)) then
              kosher_input_p = .false.
-             ! write (*,*) ''
-             ! write (*,*) 'get_t_given_w: illegal input, iteration', itr
-             ! write (*,*) 'get_t_given_w, offending t:', t
           end if
        end do
 
@@ -484,16 +371,19 @@ contains
           diff_y_fx(:) = diff_y_fx(:) - w(k)*exp(-t(k)*x(:))
        end do
        do l = 1, omega
-          ! g(xs) = 1
+          ! g(xs) may be: 1 or xs^2
+
+          ! if g(xs) = 1 then
           ! gradient(l) = -2.0E0_realk*sum((x(:)*w(l)*exp(-t(l)*x(:)))*diff_y_fx)
 
-          ! g(xs) = xs**2
+          ! else if g(xs) = xs**2 then
           gradient(l) = -2.0E0_realk*sum((x(:)**3*w(l)*exp(-t(l)*x(:)))*diff_y_fx)
           if (gradient(l) /= gradient(l)) then
              kosher_input_p = .false.
           end if
           do m = l, omega
              ! g(xs) = 1 or xs**2 here as well
+             ! (The latter definition is active her too)
              if (l == m) then
                 ! h_lm = 2.0E0_realk*sum(x(:)**2*(w(l)**2*exp(-2*(t(l))*x(:)) + w(l)*exp(-t(l)*x(:))*diff_y_fx(:)))
                 h_lm = 2.0E0_realk*sum(x(:)**4*(w(l)**2*exp(-2*(t(l))*x(:)) + w(l)*exp(-t(l)*x(:))*diff_y_fx(:)))
@@ -539,24 +429,15 @@ contains
           if ((q1 <= q1_prev) .and. (q2 <= q2_prev)) then
              t(:) = t(:) + delta(:)
           else
-             converged_p = .true.  !Add refinement for incremental moves?
+             converged_p = .true.
           end if
-          ! write (*,*) ''
-          ! write (*,*) 'get_t_given_w(i):', itr, q1, q2, 'delta', delta
-          ! do k = 1, omega
-          !    if (t(k) < 0.0E0_realk) then
-          !       converged_p = .true.
-          !    end if
-          ! end do
-
           itr = itr + 1
        else
           t_out(:) = t_in(:)
-          ! write (*,*) 'get_t_given_w FAILED NaN'
        end if
     end do
-    ! write (*,*) 'get_t_given_w t', t
-    ! write (*,*) ''
+
+    ! Final sanity check
     if (kosher_input_p) then
        t_out(:) = t(:)
     else
