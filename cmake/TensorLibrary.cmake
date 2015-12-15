@@ -1,11 +1,12 @@
-option(ENABLE_TENSORS "Enable parallel distributed tensors" OFF)
 
 if(ENABLE_TENSORS)
     add_definitions(-DVAR_ENABLE_TENSORS)
 
     include(ExternalProject)
-    set(_tensor_lib_args
+    set(_ScaTeLib_args
         -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
+        -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+        -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
         -DCMAKE_Fortran_FLAGS=${CMAKE_Fortran_FLAGS}
         -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
         -DCMAKE_INSTALL_PREFIX=${PROJECT_BINARY_DIR}/external
@@ -15,27 +16,27 @@ if(ENABLE_TENSORS)
         -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
         -DENABLE_REAL_SP=${ENABLE_REAL_SP}
         -DENABLE_CRAY_WRAPPERS=${ENABLE_CRAY_WRAPPERS}
-        -DFORCE_DISABLE_MPI3=${FORCE_DISABLE_MPI3}
+        -DENABLE_TENSOR_CLASS=OFF
         -DBUILT_AS_SUBMODULE=ON
         )
 
-    ExternalProject_Add(tensor_lib
-        SOURCE_DIR ${PROJECT_SOURCE_DIR}/external/tensor_lib
-        BINARY_DIR ${PROJECT_BINARY_DIR}/external/tensor_lib-build
-        STAMP_DIR ${PROJECT_BINARY_DIR}/external/tensor_lib-stamp
-        TMP_DIR ${PROJECT_BINARY_DIR}/external/tensor_lib-tmp
+     ExternalProject_Add(ScaTeLib
+        SOURCE_DIR ${PROJECT_SOURCE_DIR}/external/ScaTeLib
+        BINARY_DIR ${PROJECT_BINARY_DIR}/external/ScaTeLib-build
+        STAMP_DIR ${PROJECT_BINARY_DIR}/external/ScaTeLib-stamp
+        TMP_DIR ${PROJECT_BINARY_DIR}/external/ScaTeLib-tmp
         INSTALL_DIR ${PROJECT_BINARY_DIR}/external
-        CMAKE_ARGS ${_tensor_lib_args}
+        CMAKE_ARGS ${_ScaTeLib_args}
         )
 
-    unset(_tensor_lib_args)
+    unset(_ScaTeLib_args)
 
-    include_directories(${PROJECT_BINARY_DIR}/external/tensor_lib-build/modules)
+    include_directories(${PROJECT_BINARY_DIR}/external/ScaTeLib-build/modules)
 
     set(LSDALTON_EXTERNAL_LIBS
-        ${PROJECT_BINARY_DIR}/external/lib/libTENSOR_LIB.a
+       ${PROJECT_BINARY_DIR}/external/lib/libScaTeLib.a
         ${LSDALTON_EXTERNAL_LIBS}
         )
 
-    add_dependencies(lsutillib_common1 tensor_lib)
+    add_dependencies(lsutillib_common1 ScaTeLib)
 endif()
