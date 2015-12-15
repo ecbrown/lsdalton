@@ -1582,10 +1582,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
 
      !zero the matrix
-     !$OMP WORKSHARE
+     !OMP WORKSHARE
      Had = 0.0E0_realk
      Gbi = 0.0E0_realk
-     !$OMP END WORKSHARE
+     !OMP END WORKSHARE
 
      !get the t+ and t- for the Kobayshi-like B2 term
 #ifdef VAR_MPI
