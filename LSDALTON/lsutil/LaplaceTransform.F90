@@ -31,35 +31,57 @@ contains
     !local variables
     integer :: ix, jx, ax, bx, s, N_tot, N_virt, N_occ, alpha, iterations
     integer :: xsize
-    real(realk) :: x(nocc**2*nvirt**2)
-    real(realk) :: xmin, xmax, lsq_q1, lsq_q2, eps_aij
+    integer, parameter :: xsize_max = 262144 !Is this reasonable?
+    real(realk) :: x(nocc**2*nvirt**2)      !Fix this allocation
+    real(realk) :: x_reduced(xsize_max)     !Should this be allocated anyway or only if used?
+    real(realk) :: xmin, xmax, lsq_q1, lsq_q2, eps_aij, step
     real(realk) :: t(omega), w(omega)
-
-    xsize = nocc**2*nvirt**2
-
     N_tot = nlines
     N_occ = nocc
     N_virt = nvirt
-
-    xmin = 2*(eps(N_occ+1) - eps(N_occ))
-    xmax = 2*(eps(N_tot) - eps(1))
-
-
-    s = 1
-    do ix = 1, N_occ
-       do jx = 1, N_occ
-          do ax = N_occ + 1, N_tot
-             eps_aij = (eps(ax) - eps(ix) - eps(jx))
-             do bx = N_occ + 1, N_tot
-                x(s) = eps_aij + eps(bx)
-                s = s+1
+    xsize = nocc**2*nvirt**2
+    ! write (*,*) 'xsize', xsize
+    xmin = 2.0E0_realk*(eps(N_occ+1) - eps(N_occ))
+    xmax = 2.0E0_realk*(eps(N_tot) - eps(1))
+    ! xmin = 1.0E0_realk
+    ! xmax = 1.9E0_realk
+    ! write (*,*) 1/xmin, 1/xmax
+    if (xsize > xsize_max) then
+       ! write (*,*) 'OLD'
+       s = 1
+       do ix = 1, N_occ
+          do jx = 1, N_occ
+             do ax = N_occ + 1, N_tot
+                eps_aij = (eps(ax) - eps(ix) - eps(jx))
+                do bx = N_occ + 1, N_tot
+                   x(s) = eps_aij + eps(bx)
+                   s = s+1
+                end do
              end do
           end do
        end do
-    end do
+       ! write (*,*) 'x', x
+       ! stop
 
-    call alternate(w, t, omega, eps, N_tot, N_occ, N_virt, iterations, x, xsize)
-    call q_error(lsq_q1, lsq_q2, w, t, omega, x, xsize)
+       call alternate(w, t, omega, iterations, xmin, xmax, x, xsize)
+       call q_error(lsq_q1, lsq_q2, w, t, omega, x, xsize)
+    else
+       ! write (*,*) 'NEW'
+       ! check for fenceposts!
+       step = (xmax - xmin)/(xsize_max-1)
+       x_reduced(1) = xmin
+       x_reduced(xsize_max) = xmax
+       ! write (*,*) 1, xmin
+       do s = 1, xsize_max-2
+          x_reduced(s+1) = (xmin + s*step)
+          ! write (*,*) s+1, xmin + s*step
+       end do
+       ! write (*,*) xsize_max, xmax
+       ! write (*,*) 'x', x_reduced
+       ! stop
+       call alternate(w, t, omega, iterations, xmin, xmax, x_reduced, xsize_max)
+       call q_error(lsq_q1, lsq_q2, w, t, omega, x_reduced, xsize_max)
+    end if
     w_out(:) =  w(:)
     t_out(:) = -t(:)              ! Flip sign due to Thomas' convention
 
@@ -90,41 +112,36 @@ contains
     lt0 = -log(xmin)
     ltn = -log(xmax)
     ltincr = (lt0 - ltn)/(omega - 1.0E0_realk - (omega/3))
-    t = exp(ltn + (step(:))*ltincr)
+    t(:) = exp(ltn + (step(:))*ltincr)
   end subroutine exponents
 
 
   ! ========================================================================== !
   ! Iterative optimization of w and t
   ! ========================================================================== !
-  subroutine alternate(w_out, t_out, omega, eps, N_tot, N_occ, N_virt, iterations, x, xsize)
+  subroutine alternate(w_out, t_out, omega, iterations, xmin, xmax, x, xsize)
     implicit none
 
     integer, intent(in) :: omega
-    integer, intent(in) :: N_tot
-    integer, intent(in) :: N_occ
-    integer, intent(in) :: N_virt
     integer, intent(in) :: xsize
     integer, intent(inout) :: iterations
-    real(realk), intent(in) :: eps(N_tot)
+    real(realk), intent(in) :: xmin, xmax
     real(realk), intent(in) :: x(xsize)
     real(realk), intent(inout) :: w_out(omega)
     real(realk), intent(inout) :: t_out(omega)
 
     integer :: itr, s, ix, jx, ax, bx, alpha
     integer, parameter :: maxitr = 512
-    real(realk) :: w_err, t_err, xmin, xmax, q1_old, q2_old, q1, q2
+    real(realk) :: w_err, t_err, q1_old, q2_old, q1, q2
     real(realk), parameter :: tolerance = 1.0e-008
     real(realk), parameter :: hard_tolerance = 1.0e-004
     real(realk), parameter :: minsum_w = 1.0e-3
     real(realk) :: w_new(omega), t_new(omega), w_old(omega), t_old(omega), w_storage(omega), t_storage(omega)
     logical :: kosher_p, converged_p
 
-    xmin = 2.0E0_realk*(eps(N_occ+1) - eps(N_occ))
-    xmax = 2.0E0_realk*(eps(N_tot) - eps(1))
-
     call exponents(t_old, omega, xmin, xmax)
-    call get_w0(w_old, t_old, omega, eps, N_tot, N_occ, N_virt, x, xsize)
+    call get_w0(w_old, t_old, omega, x, xsize)
+    call q_error(q1_old, q2_old, w_new, t_new, omega, x, xsize)
     w_out(:) = w_old(:)
     t_out(:) = t_old(:)
     w_storage(:) = w_old(:)
@@ -134,8 +151,8 @@ contains
        converged_p = .false.
        kosher_p = .true.
        do while (itr <= maxitr .and. kosher_p .and. .not. converged_p)!((itr <= maxitr) .and. (kosher_p) .and (.not. converged_p))
-          call get_t_given_w(w_old, t_new, t_old, omega, eps, N_tot, N_occ, N_virt, x, xsize)
-          call get_w0(w_new, t_new, omega, eps, N_tot, N_occ, N_virt, x, xsize)
+          call get_t_given_w(w_old, t_new, t_old, omega, x, xsize)
+          call get_w0(w_new, t_new, omega, x, xsize)
           call q_error(q1, q2, w_new, t_new, omega, x, xsize)
           do alpha = 1, omega
              if (w_new(alpha) /= w_new(alpha) .or. t_new(alpha) /= t_new(alpha)) then
@@ -188,7 +205,7 @@ contains
   ! ========================================================================== !
   ! Get w0
   ! ========================================================================== !
-  subroutine get_w0(w, t, omega, eps, N_tot, N_occ, N_virt, x, xsize)
+  subroutine get_w0(w, t, omega, x, xsize)
     implicit none
 
     ! This subroutine calculates first approximations to weigths.
@@ -196,12 +213,8 @@ contains
     ! seems legit
 
     integer, intent(in) :: omega
-    integer, intent(in) :: N_tot
-    integer, intent(in) :: N_occ
-    integer, intent(in) :: N_virt
     integer, intent(in) :: xsize
     real(realk), intent(in) :: t(omega)
-    real(realk), intent(in) :: eps(N_tot)
     real(realk), intent(in) :: x(xsize)
     real(realk), intent(inout) :: w(omega)
 
@@ -255,88 +268,15 @@ contains
 
 
   ! ========================================================================== !
-  ! Get w for a given set of t
-  ! ========================================================================== !
-  subroutine get_w_given_t(w, w_in, t, omega, eps, N_tot, N_occ, N_virt, x, xsize)
-    implicit none
-
-    integer, intent(in) :: omega
-    integer, intent(in) :: N_tot
-    integer, intent(in) :: N_occ
-    integer, intent(in) :: N_virt
-    integer, intent(in) :: xsize
-    real(realk), intent(in) :: t(omega)
-    real(realk), intent(in) :: w_in(omega)
-    real(realk), intent(in) :: eps(N_tot)
-    real(realk), intent(in) :: x(xsize)
-    real(realk), intent(inout) :: w(omega)
-
-    integer :: k, l, m, info0, info1, s
-    real(realk) :: x0
-    real(realk) :: work(5*omega)
-    real(realk) :: gradient(omega), eigvals(omega), tmp(omega)
-    real(realk) :: hessian(omega, omega), U(omega, omega)
-    real(realk) :: diff_y_fx(xsize), g(xsize)
-    real(realk), parameter :: epsilon = 1.0e-006_realk
-    logical :: kosher_input_p
-    kosher_input_p = .true.
-
-    do k = 1, omega
-       if (t(k) /= t(k) .or. (w_in(k) /= w_in(k))) then
-          kosher_input_p = .false.
-       end if
-    end do
-
-    if (kosher_input_p) then
-       diff_y_fx(:) = 1./x
-       do k = 1, omega
-          diff_y_fx(:) = diff_y_fx(:) - w_in(k)*exp(-t(k)*x(:))
-       end do
-       g(:) = x(:)**2
-
-       do l = 1, omega
-          gradient(l) = 2.0E0_realk*sum(g(:)*exp(-t(l)*x(:))*diff_y_fx(:))
-          eigvals(l) = 0.0E0_realk
-          do m = l, omega
-             hessian(l, m) = 2.0E0_realk*sum(g(:)*exp(-x(:)*(t(l) + t(m))))
-             hessian(m, l) = hessian(l, m)
-          end do
-       end do
-       info0 = 0
-       info1 = 5*omega
-       U(:, :) = Hessian(:, :)
-
-       call dsyev('v', 'u', omega, U, omega, eigvals, work, info1, info0)
-       tmp = matmul(-gradient, U)
-       do l = 1, omega
-          x0 = eigvals(l)
-          if (abs(x0) > epsilon) then
-             x0 = 1./x0
-          else
-             x0 = 0.
-          end if
-          tmp(l) = tmp(l)*x0
-       end do
-
-       w = matmul(U, tmp)
-    end if
-  end subroutine get_w_given_t
-
-
-  ! ========================================================================== !
   ! Get t for a given set of w
   ! ========================================================================== !
-  subroutine get_t_given_w(w, t_out, t_in, omega, eps, N_tot, N_occ, N_virt, x, xsize)
+  subroutine get_t_given_w(w, t_out, t_in, omega, x, xsize)
     implicit none
 
     integer, intent(in) :: omega
-    integer, intent(in) :: N_tot
-    integer, intent(in) :: N_occ
-    integer, intent(in) :: N_virt
     integer, intent(in) :: xsize
     real(realk), intent(in) :: w(omega)
     real(realk), intent(in) :: t_in(omega)
-    real(realk), intent(in) :: eps(N_tot)
     real(realk), intent(in) :: x(xsize)
     real(realk), intent(inout) :: t_out(omega)
 
