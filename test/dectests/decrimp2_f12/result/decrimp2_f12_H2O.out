@@ -49,6 +49,7 @@
       Pablo Baudin,            Aarhus University,         Denmark   (DEC,CCSD)
       Sonia Coriani,           University of Trieste,     Italy     (Response)
       Patrick Ettenhuber,      Aarhus University,         Denmark   (CCSD)
+      Janus Juul Eriksen,      Aarhus University,         Denmark   (CCSD(T), DEC)
       Trygve Helgaker,         University of Oslo,        Norway    (Supervision)
       Stinne Hoest,            Aarhus University,         Denmark   (SCF optimization)
       Ida-Marie Hoeyvik,       Aarhus University,         Denmark   (Orbital localization, SCF optimization)
@@ -88,36 +89,40 @@
      for further information.
   
   
- Who compiled             | pablo
- Host                     | pablo-AU
- System                   | Linux-3.13.0-37-generic
+ Who compiled             | tkjaer
+ Host                     | localhost.localdomain
+ System                   | Linux-3.16.6-200.fc20.x86_64
  CMake generator          | Unix Makefiles
  Processor                | x86_64
  64-bit integers          | OFF
  MPI                      | OFF
- Fortran compiler         | /usr/bin/gfortran
- Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
- C compiler               | /usr/bin/gcc
- C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
- C++ compiler             | /usr/bin/g++
- C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
- BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
-                          | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
-                          | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
-                          | composer_xe_2015.2.164/mkl/lib/intel64/libmkl_core
-                          | .so;/usr/lib/x86_64-linux-gnu/libpthread.so;/usr/l
-                          | ib/x86_64-linux-gnu/libm.so
- LAPACK                   | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
-                          | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
-                          | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
+ Fortran compiler         | /opt/intel/composer_xe_2013_sp1.3.174/bin/intel64/
+                          | ifort
+ Fortran compiler version | ifort (IFORT) 14.0.3 20140422
+ C compiler               | /opt/intel/composer_xe_2013_sp1.3.174/bin/intel64/
+                          | icc
+ C compiler version       | icc (ICC) 14.0.3 20140422
+ C++ compiler             | /opt/intel/composer_xe_2013_sp1.3.174/bin/intel64/
+                          | icpc
+ C++ compiler version     | icpc (ICC) 14.0.3 20140422
+ BLAS                     | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
+                          | l64/libmkl_intel_lp64.so;/opt/intel/composer_xe_20
+                          | 13_sp1.3.174/mkl/lib/intel64/libmkl_sequential.so;
+                          | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
+                          | l64/libmkl_core.so;/usr/lib64/libpthread.so;/usr/l
+                          | ib64/libm.so
+ LAPACK                   | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
+                          | l64/libmkl_lapack95_lp64.a;/opt/intel/composer_xe_
+                          | 2013_sp1.3.174/mkl/lib/intel64/libmkl_intel_lp64.s
+                          | o
  Static linking           | OFF
- Last Git revision        | 1825669fceb58184214ab12b5f6e5d68d003c471
- Git branch               | master
- Configuration time       | 2015-10-20 10:53:51.533471
+ Last Git revision        | e9eaf18837dea26b0825afa4a4aa21106a2cd105
+ Git branch               | ThomasK/AFOCrearranged
+ Configuration time       | 2015-12-14 13:59:24.543482
 
 Start simulation
-     Date and time (Linux)  : Tue Oct 20 11:15:02 2015
-     Host name              : pablo-AU                                
+     Date and time (Linux)  : Mon Dec 14 14:04:46 2015
+     Host name              : localhost.localdomain                   
                       
  -----------------------------------------
           PRINTING THE MOLECULE.INP FILE 
@@ -150,6 +155,7 @@ Start simulation
   **GENERAL                                                                                           
   .NOGCBASIS                                                                                          
   **DEC                                                                                               
+  .ONLYOCCPART                                                                                        
   .NOTABSORBH                                                                                         
   .Includefullmolecule                                                                                
   .RIMP2                                                                                              
@@ -205,15 +211,18 @@ BASISSETLIBRARY
    
   CALLING BUILD BASIS WITH DEFAULT REGULAR   BASIS
    
- OPENING FILE/home/pablo/Work/lsdtmp/build_serial/basis/6-31G
+ OPENING FILE
+ /home/tkjaer/DaltonDevelopment2016/AFOCrearranged/build-debug/basis/6-31G
    
   CALLING BUILD BASIS WITH DEFAULT AUXILIARY BASIS
    
- OPENING FILE/home/pablo/Work/lsdtmp/build_serial/basis/cc-pV5Z-RI
+ OPENING FILE
+ /home/tkjaer/DaltonDevelopment2016/AFOCrearranged/build-debug/basis/cc-pV5Z-RI
    
   CALLING BUILD BASIS WITH DEFAULT CABS      BASIS
    
- OPENING FILE/home/pablo/Work/lsdtmp/build_serial/basis/aug-cc-pVDZ
+ OPENING FILE
+ /home/tkjaer/DaltonDevelopment2016/AFOCrearranged/build-debug/basis/aug-cc-pVDZ
  PRINT MOLECULE AND BASIS IN FULL INPUT
                       
 THE MOLECULE
@@ -289,12 +298,12 @@ total         10                               57       41
  ==============
     This is a Single core calculation. (no OpenMP)
     This is a serial calculation (no MPI)
-
+ 
 Density subspace min. method    : DIIS                    
 Density optimization : Diagonalization                    
-
+ 
  Maximum size of Fock/density queue in averaging:          10
-
+ 
 Convergence threshold for gradient:   0.10E-07
 The F12 Geminal exponent for the Regular Basis =     1.0
 We perform the calculation in the standard input basis
@@ -311,25 +320,25 @@ We perform the calculation in the standard input basis
           also in the Fragment optimization and
           Pair estimates calculations.
  
-
+ 
  End of configuration!
-
-
+ 
+ 
  First density: Atoms in molecule guess
-
- The Coulomb energy contribution    55.212241633038815     
- The Exchange energy contribution    9.7160688854742183     
- The Fock energy contribution   -45.496172747564600     
-  Iteration 0 energy:  -75.241300379484613     
+ 
+ The Coulomb energy contribution    55.2122416330388     
+ The Exchange energy contribution    9.71606888547422     
+ The Fock energy contribution   -45.4961727475646     
+  Iteration 0 energy:  -75.2413003794846     
  Preparing to do S^1/2 decomposition...
 Matrix S     has nnz=        93 sparsity:     55.030 %
 Matrix AO D  has nnz=       105 sparsity:     62.130 %
-  Relative convergence threshold for solver:   1.0000000000000000E-002
-  SCF Convergence criteria for gradient norm:   1.0000000000000000E-008
+  Relative convergence threshold for solver:  1.000000000000000E-002
+  SCF Convergence criteria for gradient norm:  1.000000000000000E-008
 ** Get Fock matrix number   1
- The Coulomb energy contribution    41.377199186554670     
- The Exchange energy contribution    8.3303117036832894     
- The Fock energy contribution   -33.046887482871384     
+ The Coulomb energy contribution    41.3771991865547     
+ The Exchange energy contribution    8.33031170368330     
+ The Fock energy contribution   -33.0468874828714     
 *******************************************************************************************###
  it        E(HF)            dE(HF)         exit      alpha RHshift   RHinfo  AO gradient     ###
 *******************************************************************************************###
@@ -337,139 +346,139 @@ Matrix AO D  has nnz=       105 sparsity:     62.130 %
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.05 seconds
+ >>>  CPU Time used in SCF iteration is   0.15 seconds
+ >>> wall Time used in SCF iteration is   0.15 seconds
 ** Get Fock matrix number   2
- The Coulomb energy contribution    50.128959265563836     
- The Exchange energy contribution    9.3554581332383595     
- The Fock energy contribution   -40.773501132325464     
+ The Coulomb energy contribution    50.1289592655638     
+ The Exchange energy contribution    9.35545813323836     
+ The Fock energy contribution   -40.7735011323255     
   2    -75.8113401573   -0.30379843151    0.00      0.00000    0.00    0.0000000    3.04E+00  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.05 seconds
+ >>>  CPU Time used in SCF iteration is   0.15 seconds
+ >>> wall Time used in SCF iteration is   0.15 seconds
 ** Get Fock matrix number   3
- The Coulomb energy contribution    46.818165348279678     
- The Exchange energy contribution    8.9596453836114982     
- The Fock energy contribution   -37.858519964668169     
+ The Coulomb energy contribution    46.8181653482797     
+ The Exchange energy contribution    8.95964538361150     
+ The Fock energy contribution   -37.8585199646682     
   3    -75.9828627904   -0.17152263307   -1.00      0.00000    0.00    0.0000000    1.58E-01  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.05 seconds
+ >>>  CPU Time used in SCF iteration is   0.15 seconds
+ >>> wall Time used in SCF iteration is   0.15 seconds
 ** Get Fock matrix number   4
- The Coulomb energy contribution    46.738301704610961     
- The Exchange energy contribution    8.9513905956042308     
- The Fock energy contribution   -37.786911109006724     
+ The Coulomb energy contribution    46.7383017046109     
+ The Exchange energy contribution    8.95139059560422     
+ The Fock energy contribution   -37.7869111090067     
   4    -75.9838968382   -0.00103404780   -1.00      0.00000    0.00    0.0000000    3.15E-02  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.05 seconds
+ >>>  CPU Time used in SCF iteration is   0.15 seconds
+ >>> wall Time used in SCF iteration is   0.15 seconds
 ** Get Fock matrix number   5
- The Coulomb energy contribution    46.748576888690913     
- The Exchange energy contribution    8.9523898827344830     
- The Fock energy contribution   -37.796187005956426     
+ The Coulomb energy contribution    46.7485768886909     
+ The Exchange energy contribution    8.95238988273448     
+ The Fock energy contribution   -37.7961870059564     
   5    -75.9839719591   -0.00007512089   -1.00      0.00000    0.00    0.0000000    6.42E-03  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.05 seconds
+ >>>  CPU Time used in SCF iteration is   0.15 seconds
+ >>> wall Time used in SCF iteration is   0.15 seconds
 ** Get Fock matrix number   6
- The Coulomb energy contribution    46.748339975495725     
- The Exchange energy contribution    8.9522970044014070     
- The Fock energy contribution   -37.796042971094323     
+ The Coulomb energy contribution    46.7483399754957     
+ The Exchange energy contribution    8.95229700440140     
+ The Fock energy contribution   -37.7960429710943     
   6    -75.9839743939   -0.00000243481   -1.00      0.00000    0.00    0.0000000    1.29E-03  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.05 seconds
+ >>>  CPU Time used in SCF iteration is   0.15 seconds
+ >>> wall Time used in SCF iteration is   0.15 seconds
 ** Get Fock matrix number   7
- The Coulomb energy contribution    46.748967608116317     
- The Exchange energy contribution    8.9523689027873221     
- The Fock energy contribution   -37.796598705328989     
+ The Coulomb energy contribution    46.7489676081163     
+ The Exchange energy contribution    8.95236890278732     
+ The Fock energy contribution   -37.7965987053290     
   7    -75.9839744728   -0.00000007885   -1.00      0.00000    0.00    0.0000000    1.36E-04  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.05 seconds
+ >>>  CPU Time used in SCF iteration is   0.15 seconds
+ >>> wall Time used in SCF iteration is   0.15 seconds
 ** Get Fock matrix number   8
- The Coulomb energy contribution    46.748933188405587     
- The Exchange energy contribution    8.9523680030529142     
- The Fock energy contribution   -37.796565185352677     
+ The Coulomb energy contribution    46.7489331884056     
+ The Exchange energy contribution    8.95236800305290     
+ The Fock energy contribution   -37.7965651853527     
   8    -75.9839744737   -0.00000000095   -1.00      0.00000    0.00    0.0000000    1.29E-05  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.05 seconds
+ >>>  CPU Time used in SCF iteration is   0.15 seconds
+ >>> wall Time used in SCF iteration is   0.15 seconds
 ** Get Fock matrix number   9
- The Coulomb energy contribution    46.748924991769016     
- The Exchange energy contribution    8.9523670995775735     
- The Fock energy contribution   -37.796557892191444     
+ The Coulomb energy contribution    46.7489249917690     
+ The Exchange energy contribution    8.95236709957758     
+ The Fock energy contribution   -37.7965578921915     
   9    -75.9839744737   -0.00000000001   -1.00      0.00000    0.00    0.0000000    8.47E-07  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.05 seconds
+ >>>  CPU Time used in SCF iteration is   0.15 seconds
+ >>> wall Time used in SCF iteration is   0.15 seconds
 ** Get Fock matrix number  10
- The Coulomb energy contribution    46.748924701338865     
- The Exchange energy contribution    8.9523670460610134     
- The Fock energy contribution   -37.796557655277844     
+ The Coulomb energy contribution    46.7489247013389     
+ The Exchange energy contribution    8.95236704606102     
+ The Fock energy contribution   -37.7965576552779     
  10    -75.9839744737   -0.00000000000   -1.00      0.00000    0.00    0.0000000    1.66E-07  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.05 seconds
+ >>>  CPU Time used in SCF iteration is   0.15 seconds
+ >>> wall Time used in SCF iteration is   0.15 seconds
 ** Get Fock matrix number  11
- The Coulomb energy contribution    46.748924836729415     
- The Exchange energy contribution    8.9523670625131437     
- The Fock energy contribution   -37.796557774216268     
+ The Coulomb energy contribution    46.7489248367294     
+ The Exchange energy contribution    8.95236706251314     
+ The Fock energy contribution   -37.7965577742162     
  11    -75.9839744737    0.00000000000   -1.00      0.00000    0.00    0.0000000    2.41E-08  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.05 seconds
- >>> wall Time used in SCF iteration is   0.05 seconds
+ >>>  CPU Time used in SCF iteration is   0.15 seconds
+ >>> wall Time used in SCF iteration is   0.15 seconds
 ** Get Fock matrix number  12
- The Coulomb energy contribution    46.748924842673560     
- The Exchange energy contribution    8.9523670629497261     
- The Fock energy contribution   -37.796557779723827     
+ The Coulomb energy contribution    46.7489248426736     
+ The Exchange energy contribution    8.95236706294973     
+ The Fock energy contribution   -37.7965577797239     
  12    -75.9839744737    0.00000000000   -1.00      0.00000    0.00    0.0000000    9.21E-10  ###
 SCF converged in     12 iterations
- >>>  CPU Time used in **ITER is   0.56 seconds
- >>> wall Time used in **ITER is   0.56 seconds
-
+ >>>  CPU Time used in **ITER is   1.78 seconds
+ >>> wall Time used in **ITER is   1.79 seconds
+ 
 Total no. of matmuls in SCF optimization:         52
-
+ 
  Number of occupied orbitals:           5
  Number of virtual orbitals:           8
-
+ 
  Number of occupied orbital energies to be found:           1
  Number of virtual orbital energies to be found:           1
-
-
+ 
+ 
 Calculation of HOMO-LUMO gap
 ============================
-
+ 
 Calculation of occupied orbital energies converged in     3 iterations!
-
+ 
 Calculation of virtual orbital energies converged in     4 iterations!
-
+ 
     E(LUMO):                         0.203641 au
    -E(HOMO):                        -0.560613 au
    ------------------------------
     HOMO-LUMO Gap (iteratively):     0.764253 au
-
-
+ 
+ 
 ********************************************************
  it       dE(HF)          exit   RHshift    RHinfo 
 ********************************************************
@@ -485,32 +494,32 @@ Calculation of virtual orbital energies converged in     4 iterations!
  10   -0.00000000000   -1.0000    0.0000    0.0000000
  11    0.00000000000   -1.0000    0.0000    0.0000000
  12    0.00000000000   -1.0000    0.0000    0.0000000
-
+ 
 ======================================================================
                    LINSCF ITERATIONS:
   It.nr.               Energy                 AO Gradient norm
 ======================================================================
-    1           -75.50754172583404510988      0.467394077781432D+01
-    2           -75.81134015734033937406      0.303954501739682D+01
-    3           -75.98286279040829072073      0.158105545278046D+00
-    4           -75.98389683820607842790      0.315128716762787D-01
-    5           -75.98397195909831225435      0.641578434363656D-02
-    6           -75.98397439390805629955      0.129162743691066D-02
-    7           -75.98397447276281013728      0.136041514499096D-03
-    8           -75.98397447371635848867      0.128635573067401D-04
-    9           -75.98397447372275337329      0.846623518428486D-06
-   10           -75.98397447372283863842      0.166127355282183D-06
-   11           -75.98397447372283863842      0.241358140856902D-07
-   12           -75.98397447372281021671      0.920724222708718D-09
-
+    1           -75.50754172583404510988      0.467394077781430D+01
+    2           -75.81134015734033937406      0.303954501739679D+01
+    3           -75.98286279040829072073      0.158105545278048D+00
+    4           -75.98389683820605000619      0.315128716762764D-01
+    5           -75.98397195909828383265      0.641578434364183D-02
+    6           -75.98397439390802787784      0.129162743690235D-02
+    7           -75.98397447276283855899      0.136041514483487D-03
+    8           -75.98397447371624480184      0.128635573086124D-04
+    9           -75.98397447372278179500      0.846623507256614D-06
+   10           -75.98397447372283863842      0.166127354697365D-06
+   11           -75.98397447372281021671      0.241358231489343D-07
+   12           -75.98397447372281021671      0.920683514155937D-09
+ 
       SCF converged !!!! 
          >>> Final results from LSDALTON <<<
-
-
+ 
+ 
       Final HF energy:                       -75.983974473723
       Nuclear repulsion:                       9.189534423283
       Electronic energy:                     -85.173508897006
-
+ 
  inside leastchange_lcm
   %LOC%   
   %LOC%   ********************************************
@@ -589,33 +598,33 @@ Linesearch done, we choose previous point
   %LOC%  *  Minimal Hessiag diagonal :-65.27
   %LOC%  *****************************************************
   %LOC% 
-
+ 
   %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%
   %LOC%   Max. sigma_2 and orb.number:    0.23    1
   %LOC%   Max. sigma_4 and orb.number:    0.30    1
   %LOC%   Min. sigma_2 and orb.number:    0.23    1
   %LOC%   Min. sigma_4 and orb.number:    0.30    1
-
-
+ 
+ 
   %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
   %LOC%   Max. sigma_2 and orb.number:    1.68    5
   %LOC%   Max. sigma_4 and orb.number:    1.97    5
   %LOC%   Min. sigma_2 and orb.number:    1.23    3
   %LOC%   Min. sigma_4 and orb.number:    1.63    3
-
-
+ 
+ 
   %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
   %LOC%   Max. sigma_2 and orb.number:    2.37   13
-  %LOC%   Max. sigma_4 and orb.number:    2.73   13
+  %LOC%   Max. sigma_4 and orb.number:    2.73   11
   %LOC%   Min. sigma_2 and orb.number:    1.57   10
-  %LOC%   Min. sigma_4 and orb.number:    1.98   10
-
- >>>  CPU Time used in Orbital Localization is   0.63 seconds
- >>> wall Time used in Orbital Localization is   0.63 seconds
+  %LOC%   Min. sigma_4 and orb.number:    1.98   12
+ 
+ >>>  CPU Time used in Orbital Localization is   2.25 seconds
+ >>> wall Time used in Orbital Localization is   2.26 seconds
   %LOC%
   %LOC% Localized orbitals written to lcm_orbitals.u
   %LOC%
-
+ 
 
 -- Full molecular info --
 
@@ -630,34 +639,35 @@ FULL: Number of valence orbitals :      4
 FULL: Number of occ. orbitals    :      5
 FULL: Number of virt. orbitals   :      8
 FULL: Local memory use type full :  0.32E-05
-FULL: Distribute matrices        : F
-
+FULL: Distribute matrices        :  F
+ 
  Calculating carmom matrix for DEC calculation...
+ CABS basis test is successful
  Memory set in input to be:    2.000     GB
-
-
+ 
+ 
 =============================================================================
              -- Divide, Expand & Consolidate Coupled-Cluster -- v: 0.02   
 =============================================================================
-
-
+ 
+ 
  Starting F12 singles correction solver
  --------------------------------------
  ###  Iteration     Residual norm         F12 Singles energy
  ###      1          1.266749334            0.00000000000    
- ###      2         0.3566827617E-01      -0.544797916302E-01
- ###      3         0.1908839973E-01      -0.560256272704E-01
- ###      4         0.1589414705E-02      -0.563698273658E-01
+ ###      2         0.3566827617E-01      -0.544797916301E-01
+ ###      3         0.1908839973E-01      -0.560256272703E-01
+ ###      4         0.1589414705E-02      -0.563698273657E-01
  ###      5         0.5715770662E-03      -0.563782774358E-01
- ###      6         0.1211880474E-03      -0.563791909325E-01
- ###      7         0.4596505360E-04      -0.563792648757E-01
- ###      8         0.1014121674E-04      -0.563792720443E-01
- ###      9         0.3112587771E-05      -0.563792728067E-01
- ###     10         0.5858951171E-06      -0.563792728444E-01
- ###     11         0.2099491195E-06      -0.563792728472E-01
- ###     12         0.1841874891E-07      -0.563792728474E-01
+ ###      6         0.1211880474E-03      -0.563791909324E-01
+ ###      7         0.4596505360E-04      -0.563792648756E-01
+ ###      8         0.1014121674E-04      -0.563792720442E-01
+ ###      9         0.3112587756E-05      -0.563792728066E-01
+ ###     10         0.5858951057E-06      -0.563792728443E-01
+ ###     11         0.2099491678E-06      -0.563792728471E-01
+ ###     12         0.1841877003E-07      -0.563792728473E-01
 F12 Singles equations solved in   12 iterations!
-F12 Singles energy correction:    -0.563792728474E-01
+F12 Singles energy correction:    -0.563792728473E-01
 
 DEC calculation is carried out...
 
@@ -675,19 +685,28 @@ FOT (Fragment Optimization Threshold)               =        0.10E-03
 Use Pair Estimates to screen pairs                  =            TRUE
 Pair distance cutoff threshold (Angstrom)           =       0.100E+04
 Use Pair Estimate initialisation radius (Angstrom)  =       0.200E+01
-Pair estimate model                                 =     RIMP2   
+Pair estimate model                                 =           RIMP2   
 Simple orbital thr.                                 =       0.500E-01
 Expansion step size                                 =               5
 Print level                                         =               0
 Fragment-adapted orbitals                           =           FALSE
-The Integral Screening threshold                    =             1.0000E-10
+The Integral Screening threshold                    =       0.100E-09
+Memory Distribute Full info                         =           FALSE
  
 DEC orbitals will be generated using  simple Lowdin charge analysis
 Assignment of Molecular Orbitals to Atoms will be based on Lowdin charge analysis
  
 The wave function Model used for Atomic Fragment expansion scheme = RIMP2   
 Wave function Model used for Atomic Fragment reduction scheme = RIMP2   
+ 
 
+--------------------------
+  RI-MP2 input            
+--------------------------
+
+Full Molecular Auxiliary Atomic Extent              =           FALSE
+Use Natural Auxiliary Functions (NAF)               =           FALSE
+Use Laplace Transform                               =           FALSE
 
 --------------------------
   Coupled-cluster input   
@@ -707,848 +726,377 @@ Backup Time Interval(s)      =          300.00
 Use F12 correction           =            TRUE
  
  Generating DEC orbitals using simple Lowdin charge analysis
-
-
+ 
+ 
  Simple Lowdin-based orbital assignment: Summary
  -----------------------------------------------
-
-
+ 
+ 
  ORBITAL DISTRIBUTION INFORMATION
  ********************************
-
-    Atom type     Occ Orbitals     Unocc Orbitals     Occ Secondary    Unocc Secondary
-     1    O            3                4                3                4
-     2    H            1                2                1                2
-     3    H            1                2                1                2
+ 
+    Atom type     Occ Orbitals     Unocc Orbitals     Occ Secondary    Unocc Sec
+ ondary
+     1    O            5                4                5                8
+     2    H            0                2                0                0
+     3    H            0                2                0                0
  Total:                5                8
-
-
-
+ 
+ 
+ 
  ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)
  **********************************************************************
-
+ 
  Maximum occ orbital extent (#AOs) =     13   -- Orbital index     2
  Maximum virt orbital extent (#AOs) =     11   -- Orbital index     1
  Average occ orbital extent (#AOs)  =      10.6000
  Average virt orbital extent (#AOs) =       9.0000
-
-
+ 
+ 
  >>>  CPU Time used in DEC INIT is   0.00 seconds
  >>> wall Time used in DEC INIT is   0.00 seconds
-
-
+ 
+ 
  ******************************************************************
         ATOMIC FRAGMENTS SORTED ACCORDING TO ESTIMATED SIZES       
  ******************************************************************
-
+ 
  JobNumber  AtomType  AtomIndex  SizeMeasure
-      1       O          1         728
-      2       H          2          39
-      3       H          3          39
-
-
-
-
+      1       O          1         936
+      2       H          2          26
+      3       H          3          26
+ 
+ 
+ 
+ 
  *** Initiating optimization of atomic fragments ***
-
-
- FOP Occ Radius for initial fragment:  3.78
- FOP Virt Radius for initial fragment:  3.78
- FOP Occ Radius for initial fragment:  3.78
- FOP Virt Radius for initial fragment:  3.78
- FOP Occ Radius for initial fragment:  3.78
- FOP Virt Radius for initial fragment:  3.78
- Preparing job list...
-
-
-
- *******************************************************************************
-              Atomic fragments listed according to total size
- *******************************************************************************
-    Index  #Occ  #Virt   #Bas  Rmax(AOS/AE)      Dmax(AOS/AE)      
-      1      5      8     13    0.958    / 0.958       1.51    /  1.51              FRAG_SIZE
-      2      5      8     13     1.51    /  1.51       1.51    /  1.51              FRAG_SIZE
-      3      5      8     13     1.51    /  1.51       1.51    /  1.51              FRAG_SIZE
-
- FRAGANALYSIS: Max/Ave/Min occ         :        5       /     5.0000    /       5
- FRAGANALYSIS: Max/Ave/Min virt        :        8       /     8.0000    /       8
- FRAGANALYSIS: Max/Ave/Min basis       :       13       /     13.000    /      13
- FRAGANALYSIS: Max/Ave/Min Radius AOS  :      1.5144    /     1.3289    /    0.95778    
- FRAGANALYSIS: Max/Ave/Min Radius AE   :      1.5144    /     1.3289    /    0.95778    
- FRAGANALYSIS: Max/Ave/Min Diameter AOS:      1.5144    /     1.5144    /     1.5144    
- FRAGANALYSIS: Max/Ave/Min Diameter AE :      1.5144    /     1.5144    /     1.5144    
-
-
-
- *****************************************************
- *      DEC ESTIMATED FRAGMENT JOB LIST              *
- *****************************************************
- Number of jobs =            3
-
- JobIndex            Jobsize         Atom(s) involved    #occ   #virt  #basis
-        1                520              1       2        5        8       13
-        2                520              1       3        5        8       13
-        3                520              2       3        5        8       13
-
-
- DEC JOB SUMMARY: Number of single jobs =          3
- DEC JOB SUMMARY: Number of pair jobs   =          3
- DEC JOB SUMMARY: Total number of jobs  =          3
-
-
+ 
+ 
  FOP
  FOP ===============================================
  FOP  Site fragment generator for fragment,   1
  FOP ===============================================
  FOP
  FOP Fragment includes all orbitals and fragment optimization is skipped
- FOP
- FOP ===============================================
- FOP  Site fragment generator for fragment,   2
- FOP ===============================================
- FOP
- FOP Fragment includes all orbitals and fragment optimization is skipped
- FOP
- FOP ===============================================
- FOP  Site fragment generator for fragment,   3
- FOP ===============================================
- FOP
- FOP Fragment includes all orbitals and fragment optimization is skipped
-
-
- *****************************************************************************
- Energy summary for pair fragment:       1      2
- *****************************************************************************
- Distance(Ang), pair occ energy  =      0.95778       -0.2800781683E-01
- Distance(Ang), pair virt energy =      0.95778       -0.1691207881E-01
- Distance(Ang), pair lagr. occ term  =      0.95778        0.1443354875E-01
- Distance(Ang), pair lagr. virt term =      0.95778        0.8053220254E-02
-
-
- Memstats before F12 fragment_energy calculation
-  Allocated memory,     TOTAL                 921.069 kB
-  Max allocated memory, TOTAL                          9.517 MB
-
-
- *****************************************************************************
- Energy summary for pair fragment:       1      3
- *****************************************************************************
- Distance(Ang), pair occ energy  =      0.95778       -0.2929352741E-01
- Distance(Ang), pair virt energy =      0.95778       -0.1691207881E-01
- Distance(Ang), pair lagr. occ term  =      0.95778        0.1886742624E-01
- Distance(Ang), pair lagr. virt term =      0.95778        0.8053220254E-02
-
-
- Memstats before F12 fragment_energy calculation
-  Allocated memory,     TOTAL                 921.069 kB
-  Max allocated memory, TOTAL                          9.517 MB
-
-
- *****************************************************************************
- Energy summary for pair fragment:       2      3
- *****************************************************************************
- Distance(Ang), pair occ energy  =       1.5144       -0.1392045346E-01
- Distance(Ang), pair virt energy =       1.5144       -0.2090159763E-02
- Distance(Ang), pair lagr. occ term  =       1.5144        0.7963331163E-02
- Distance(Ang), pair lagr. virt term =       1.5144        0.1451702313E-02
-
-
- Memstats before F12 fragment_energy calculation
-  Allocated memory,     TOTAL                 899.885 kB
-  Max allocated memory, TOTAL                          9.517 MB
-
-
- ******************************************************************
- *            SUMMARY FOR PAIR ESTIMATE ANALYSIS                  *
- ******************************************************************
-
- Total number of pairs:                         3
- Number of pairs to calculate:                  3
- Pairs to be skipped from calculation           0
-
- Pairs to be treated using input FOT            3
-
- Estimated pair correlation energy:            -0.7122179770E-01
- Estimated contribution from skipped pairs:      0.000000000    
-
-
-
- =================================================================
- Last pairs included for each atomic center
- =================================================================
-
-  Atom1  Atom2     Dist(Ang)        Energy
-     1       2     0.95778         -0.2800781683E-01    PF_LASTPAIR
-     3       2      1.5144         -0.1392045346E-01    PF_LASTPAIR
-
-
-
-
- =================================================================
- Estimated occupied pair energies
- =================================================================
-
-  Frag1  Frag2     Dist(Ang)        Energy
-     1       2     0.95778         -0.2800781683E-01    PF_ESTIMATE
-     1       3     0.95778         -0.2929352741E-01    PF_ESTIMATE
-     2       3      1.5144         -0.1392045346E-01    PF_ESTIMATE
-
-
-  ** WARNING: CALCULATING ALL PAIRS REGARDLESS OF ESTMATES ** 
- >>>  CPU Time used in DEC Atomic Frags and Estimates is   0.81 seconds
- >>> wall Time used in DEC Atomic Frags and Estimates is   0.81 seconds
+ CABS basis test is successful
+ >>>  CPU Time used in DEC Atomic Fragment Calculation is   0.18 seconds
+ >>> wall Time used in DEC Atomic Fragment Calculation is   0.18 seconds
  Preparing job list...
-
-
-
+ 
+ 
+ 
  *******************************************************************************
               Atomic fragments listed according to total size
  *******************************************************************************
     Index  #Occ  #Virt   #Bas  Rmax(AOS/AE)      Dmax(AOS/AE)      
-      1      5      8     13    0.958    / 0.958       1.51    /  1.51              FRAG_SIZE
-      2      5      8     13     1.51    /  1.51       1.51    /  1.51              FRAG_SIZE
-      3      5      8     13     1.51    /  1.51       1.51    /  1.51              FRAG_SIZE
-
+      1      5      8     13    375    0.958    / 0.958       1.51    /  1.51              FRAG_SIZE
+ 
  FRAGANALYSIS: Max/Ave/Min occ         :        5       /     5.0000    /       5
  FRAGANALYSIS: Max/Ave/Min virt        :        8       /     8.0000    /       8
  FRAGANALYSIS: Max/Ave/Min basis       :       13       /     13.000    /      13
- FRAGANALYSIS: Max/Ave/Min Radius AOS  :      1.5144    /     1.3289    /    0.95778    
- FRAGANALYSIS: Max/Ave/Min Radius AE   :      1.5144    /     1.3289    /    0.95778    
+ FRAGANALYSIS: Max/Ave/Min aux basis   :      375       /     375.00    /     375
+ FRAGANALYSIS: Max/Ave/Min Radius AOS  :     0.95778    /    0.95778    /    0.95778    
+ FRAGANALYSIS: Max/Ave/Min Radius AE   :     0.95778    /    0.95778    /    0.95778    
  FRAGANALYSIS: Max/Ave/Min Diameter AOS:      1.5144    /     1.5144    /     1.5144    
  FRAGANALYSIS: Max/Ave/Min Diameter AE :      1.5144    /     1.5144    /     1.5144    
-
-
-
+ 
+ 
+ 
  *****************************************************
  *               DEC FRAGMENT JOB LIST               *
  *****************************************************
- Number of jobs =            6
-
- JobIndex            Jobsize         Atom(s) involved    #occ   #virt  #basis
-        1                520              1                5        8       13
-        2                520              1       2        5        8       13
-        3                520              1       3        5        8       13
-        4                520              2                5        8       13
-        5                520              2       3        5        8       13
-        6                520              3                5        8       13
-
-
- DEC JOB SUMMARY: Number of single jobs =          3
- DEC JOB SUMMARY: Number of pair jobs   =          3
- DEC JOB SUMMARY: Total number of jobs  =          6
-
-
-
+ Number of jobs =            1
+ 
+ JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis
+        1             520              1                5        8       13      375
+ 
+ 
+ DEC JOB SUMMARY: Number of single jobs =          1
+ DEC JOB SUMMARY: Number of pair jobs   =          0
+ DEC JOB SUMMARY: Total number of jobs  =          1
+ 
+ 
+ 
  *** Calculating single and pair interaction energies ***
-
- DEC-RI-MP2-F12 C coupling(E21_CC):    -0.5611160025775217E-04
-     DEC RIMP2F12 Energy contribution: E(V1,RI) =     -6.8235467567389
-     DEC RIMP2F12 Energy contribution: E(X1,RI) =      8.3697939742467
-     DEC RIMP2F12 Energy contribution: E(B1,RI) =      0.3178924301241
-     DEC RIMP2F12 Energy contribution: E(B2,RI) =     -3.0585852052752
-         RIMP2F12 Energy contribution: E(B3,RI) =     -3.0585852052752
-     DEC RIMP2F12 Energy contribution: E(V2,RI) =      6.3163836138772
-     DEC RIMP2F12 Energy contribution: E(X2,RI) =     -8.1947876748493
-     DEC RIMP2F12 Energy contribution: E(V3,RI) =      0.0518578409807
-     DEC RIMP2F12 Energy contribution: E(V4,RI) =      0.0518578409807
-     DEC RIMP2F12 Energy contribution: E(V5,RI) =      0.0009442406376
-     DEC RIMP2F12 Energy contribution: E(X3,RI) =     -0.0242555903708
-     DEC RIMP2F12 Energy contribution: E(X4,RI) =     -0.0242555903708
-     DEC RIMP2F12 Energy contribution: E(B4,RI) =     -2.1918019735226
-     DEC RIMP2F12 Energy contribution: E(B5,RI) =      7.5969643193210
-     DEC RIMP2F12 Energy contribution: E(B6,RI) =      0.4559341698453
-     DEC RIMP2F12 Energy contribution: E(B7,RI) =     -0.0353027393380
-     DEC RIMP2F12 Energy contribution: E(B8,RI) =      0.0704430806133
-     DEC RIMP2F12 Energy contribution: E(B9,RI) =     -0.0003176297898
+ 
+ CABS basis test is successful
+ >>>  CPU Time used in DECRIMP2: INIT is   0.00 seconds
+ >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
+ >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
+ >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.60 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.60 seconds
+ >>>  CPU Time used in DECRIMP2: CalphaMO is   0.60 seconds
+ >>> wall Time used in DECRIMP2: CalphaMO is   0.60 seconds
+ >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.07 seconds
+ >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.07 seconds
+ >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
+ >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
+ >>>  CPU Time used in DEC-RIMP2 is   0.67 seconds
+ >>> wall Time used in DEC-RIMP2 is   0.67 seconds
+ >>>  CPU Time used in DECRIMP2F12Ccoup: INIT is   0.00 seconds
+ >>> wall Time used in DECRIMP2F12Ccoup: INIT is   0.00 seconds
+ >>>  CPU Time used in DECRIMP2F12Ccoup: TransMats is   0.00 seconds
+ >>> wall Time used in DECRIMP2F12Ccoup: TransMats is   0.00 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   1.99 seconds
+ >>> wall Time used in Build_CalphaMO2 is   2.00 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.33 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.33 seconds
+ DEC-RI-MP2-F12 C coupling(E21_CC):    -0.1583367777518110E-03
+ >>>  CPU Time used in DECRIMP2F12Ccoup: Finalize is   0.37 seconds
+ >>> wall Time used in DECRIMP2F12Ccoup: Finalize is   0.37 seconds
+ >>>  CPU Time used in DECRIMP2F12Ccoup is   2.37 seconds
+ >>> wall Time used in DECRIMP2F12Ccoup is   2.37 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.78 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.78 seconds
+ >>>  CPU Time used in DEC RIMP2F12 START:X1 is   0.78 seconds
+ >>> wall Time used in DEC RIMP2F12 START:X1 is   0.78 seconds
+     DEC RIMP2F12 Energy contribution: E(V1,RI) =    -11.5707863656040
+ >>>  CPU Time used in DEC RIMP2F12:X1 is   0.00 seconds
+ >>> wall Time used in DEC RIMP2F12:X1 is   0.00 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.68 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.69 seconds
+     DEC RIMP2F12 Energy contribution: E(X1,RI) =     11.0053367977749
+ >>>  CPU Time used in Build_CalphaMO2 is   0.70 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.70 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.25 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.25 seconds
+ >>>  CPU Time used in Build_RobustERImatU is   0.30 seconds
+ >>> wall Time used in Build_RobustERImatU is   0.30 seconds
+ >>>  CPU Time used in DEC RIMP2F12 START:B1 is   1.93 seconds
+ >>> wall Time used in DEC RIMP2F12 START:B1 is   1.94 seconds
+ >>>  CPU Time used in DEC RIMP2F12:EB1 is   0.00 seconds
+ >>> wall Time used in DEC RIMP2F12:EB1 is   0.00 seconds
+     DEC RIMP2F12 Energy contribution: E(B1,RI) =      0.5983327294699
+ >>>  CPU Time used in DEC RIMP2F12:Step1 is   0.00 seconds
+ >>> wall Time used in DEC RIMP2F12:Step1 is   0.00 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   1.79 seconds
+ >>> wall Time used in Build_CalphaMO2 is   1.79 seconds
+ >>>  CPU Time used in DEC RIMP2F12 START:B2B3 is   1.79 seconds
+ >>> wall Time used in DEC RIMP2F12 START:B2B3 is   1.79 seconds
+     DEC RIMP2F12 Energy contribution: E(B2,RI) =     -3.8394943727474
+         RIMP2F12 Energy contribution: E(B3,RI) =     -3.8394943727474
+ >>>  CPU Time used in DEC RIMP2F12:B2B3 is   0.03 seconds
+ >>> wall Time used in DEC RIMP2F12:B2B3 is   0.03 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.59 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.60 seconds
+ >>>  CPU Time used in DEC RIMP2F12 START:V2X2 is   0.59 seconds
+ >>> wall Time used in DEC RIMP2F12 START:V2X2 is   0.60 seconds
+     DEC RIMP2F12 Energy contribution: E(V2,RI) =     10.5466455349320
+     DEC RIMP2F12 Energy contribution: E(X2,RI) =    -10.7113473814455
+ >>>  CPU Time used in DEC RIMP2F12:V2X2 is   0.39 seconds
+ >>> wall Time used in DEC RIMP2F12:V2X2 is   0.39 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   1.49 seconds
+ >>> wall Time used in Build_CalphaMO2 is   1.50 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   1.43 seconds
+ >>> wall Time used in Build_CalphaMO2 is   1.44 seconds
+ >>>  CPU Time used in DEC RIMP2F12 START:V3V4 is   2.92 seconds
+ >>> wall Time used in DEC RIMP2F12 START:V3V4 is   2.93 seconds
+     DEC RIMP2F12 Energy contribution: E(V3,RI) =      0.1353428520428
+     DEC RIMP2F12 Energy contribution: E(V4,RI) =      0.1353428520428
+ >>>  CPU Time used in DEC RIMP2F12:V3V4 is   0.18 seconds
+ >>> wall Time used in DEC RIMP2F12:V3V4 is   0.18 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.28 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.28 seconds
+ >>>  CPU Time used in DEC RIMP2F12 START:EV5 is   0.28 seconds
+ >>> wall Time used in DEC RIMP2F12 START:EV5 is   0.28 seconds
+     DEC RIMP2F12 Energy contribution: E(V5,RI) =      0.0046416132297
+ >>>  CPU Time used in DEC RIMP2F12:EV5 is   0.07 seconds
+ >>> wall Time used in DEC RIMP2F12:EV5 is   0.07 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.28 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.28 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   1.83 seconds
+ >>> wall Time used in Build_CalphaMO2 is   1.84 seconds
+ >>>  CPU Time used in DEC RIMP2F12 START:X3X4 is   2.11 seconds
+ >>> wall Time used in DEC RIMP2F12 START:X3X4 is   2.12 seconds
+     DEC RIMP2F12 Energy contribution: E(X3,RI) =     -0.0454779905884
+     DEC RIMP2F12 Energy contribution: E(X4,RI) =     -0.0454779905884
+ >>>  CPU Time used in DEC RIMP2F12:X3X4 is   0.29 seconds
+ >>> wall Time used in DEC RIMP2F12:X3X4 is   0.29 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   1.44 seconds
+ >>> wall Time used in Build_CalphaMO2 is   1.45 seconds
+ >>>  CPU Time used in DEC RIMP2F12 START:EB4 is   1.44 seconds
+ >>> wall Time used in DEC RIMP2F12 START:EB4 is   1.45 seconds
+     DEC RIMP2F12 Energy contribution: E(B4,RI) =     -3.1831177185727
+ >>>  CPU Time used in DEC RIMP2F12:EB4 is   1.98 seconds
+ >>> wall Time used in DEC RIMP2F12:EB4 is   1.99 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.28 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.28 seconds
+ >>>  CPU Time used in DEC RIMP2F12 START:EB5 is   0.28 seconds
+ >>> wall Time used in DEC RIMP2F12 START:EB5 is   0.28 seconds
+     DEC RIMP2F12 Energy contribution: E(B5,RI) =      9.4764555984004
+ >>>  CPU Time used in DEC RIMP2F12:EB5 is   0.19 seconds
+ >>> wall Time used in DEC RIMP2F12:EB5 is   0.19 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.29 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.29 seconds
+ >>>  CPU Time used in DEC RIMP2F12 START:EB6 is   0.29 seconds
+ >>> wall Time used in DEC RIMP2F12 START:EB6 is   0.29 seconds
+     DEC RIMP2F12 Energy contribution: E(B6,RI) =      0.9283636948990
+ >>>  CPU Time used in DEC RIMP2F12:EB6 is   0.07 seconds
+ >>> wall Time used in DEC RIMP2F12:EB6 is   0.07 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.28 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.28 seconds
+ >>>  CPU Time used in DEC RIMP2F12 START:EB7 is   0.28 seconds
+ >>> wall Time used in DEC RIMP2F12 START:EB7 is   0.28 seconds
+     DEC RIMP2F12 Energy contribution: E(B7,RI) =     -0.0691798023046
+ >>>  CPU Time used in DEC RIMP2F12:EB7 is   0.14 seconds
+ >>> wall Time used in DEC RIMP2F12:EB7 is   0.14 seconds
+ >>>  CPU Time used in DEC RIMP2F12 START:EB8 is   0.00 seconds
+ >>> wall Time used in DEC RIMP2F12 START:EB8 is   0.00 seconds
+     DEC RIMP2F12 Energy contribution: E(B8,RI) =      0.1385399606827
+ >>>  CPU Time used in DEC RIMP2F12:EB8 is   0.14 seconds
+ >>> wall Time used in DEC RIMP2F12:EB8 is   0.14 seconds
+ >>>  CPU Time used in DEC RIMP2F12 START:EB9 is   0.00 seconds
+ >>> wall Time used in DEC RIMP2F12 START:EB9 is   0.00 seconds
+     DEC RIMP2F12 Energy contribution: E(B9,RI) =     -0.0016029817142
+ >>>  CPU Time used in DEC RIMP2F12:EB9 is   0.07 seconds
+ >>> wall Time used in DEC RIMP2F12:EB9 is   0.07 seconds
+ >>>  CPU Time used in DEC RIMP2:Step3 is   0.00 seconds
+ >>> wall Time used in DEC RIMP2:Step3 is   0.00 seconds
+ >>>  CPU Time used in DEC RIMP2F12 is  16.24 seconds
+ >>> wall Time used in DEC RIMP2F12 is  16.29 seconds
  ----------------------------------------
   E21 V term                             
  ----------------------------------------
-  E21_V_term1:     -6.823546756738863    
-  E21_V_term2:      6.316383613877231    
-  E21_V_term3:     0.5185784098065212E-01
-  E21_V_term4:     0.5185784098065212E-01
-  E21_V_term5:     0.9442406375833526E-03
+  E21_V_term1:     -11.57078636560396    
+  E21_V_term2:      10.54664553493201    
+  E21_V_term3:     0.1353428520427921    
+  E21_V_term4:     0.1353428520427921    
+  E21_V_term5:     0.4641613229714276E-02
  ----------------------------------------
-  E21_Vsum:       -0.4025032202627445    
+  E21_Vsum:       -0.7488135133566587    
  ----------------------------------------
   E_22 X term                            
  ----------------------------------------
-  E22_X_term1:     8.369793974246722    
-  E22_X_term2:    -8.194787674849268    
-  E22_X_term3:   -0.2425559037078062E-01
-  E22_X_term4:   -0.2425559037078062E-01
+  E22_X_term1:     11.00533679777488    
+  E22_X_term2:    -10.71134738144555    
+  E22_X_term3:   -0.4547799058841716E-01
+  E22_X_term4:   -0.4547799058841716E-01
  ----------------------------------------
-  E22_Xsum:    0.1264951186558929    
+  E22_Xsum:    0.2030334351524992    
  ----------------------------------------
   E_22 B term                            
  ----------------------------------------
-  E23_B_term1:    0.3178924301240536    
-  E23_B_term2:    -3.058585205275193    
-  E23_B_term3:    -3.058585205275193    
-  E23_B_term4:    -2.191801973522607    
-  E23_B_term5:     7.596964319320971    
-  E23_B_term6:    0.4559341698453135    
-  E23_B_term7:   -0.3530273933797884E-01
-  E23_B_term8:    0.7044308061327428E-01
-  E23_B_term9:   -0.3176297897681890E-03
+  E23_B_term1:    0.5983327294699174    
+  E23_B_term2:    -3.839494372747360    
+  E23_B_term3:    -3.839494372747360    
+  E23_B_term4:    -3.183117718572669    
+  E23_B_term5:     9.476455598400415    
+  E23_B_term6:    0.9283636948990303    
+  E23_B_term7:   -0.6917980230461675E-01
+  E23_B_term8:    0.1385399606827298    
+  E23_B_term9:   -0.1602981714182601E-02
  ----------------------------------------
-  E23_B_sum:      0.9664124670287345E-01
+  E23_B_sum:      0.2088027353659044    
  ----------------------------------------------------------------
                    DEC-RI-MP2-F12 CALCULATION                    
  ----------------------------------------------------------------
   RI-MP2 CORRELATION ENERGY (For DEC) =          0.0000000000
-  F12 E21 CORRECTION TO ENERGY =            -0.4025032203
-  F12 E22 CORRECTION TO ENERGY =             0.1264951187
-  F12 E23 CORRECTION TO ENERGY =             0.0966412467
-  F12 E22+E23 CORRECTION TO ENERGY =         0.2231363654
-  F12 CORRECTION TO ENERGY =                -0.1793668549
-  MP2-F12 CORRELATION ENERGY (DEC) =         -0.1793668549
-
-
+  F12 E21 CORRECTION TO ENERGY =                -0.7488135134
+  F12 E22 CORRECTION TO ENERGY =                 0.2030334352
+  F12 E23 CORRECTION TO ENERGY =                 0.2088027354
+  F12 E22+E23 CORRECTION TO ENERGY =             0.4118361705
+  F12 CORRECTION TO ENERGY =                    -0.3369773428
+  MP2-F12 CORRELATION ENERGY (DEC) =            -0.3369773428
+ 
+ 
  **********************************************************************
  Energy summary for fragment:       1
  **********************************************************************
- Single occupied energy =    -0.3761019944E-01
+ Single occupied energy =    -0.1288507991    
  Single virtual  energy =    -0.7000961534E-01
- Single Lagrangian occ term  =     0.2147352298E-01
+ Single Lagrangian occ term  =     0.7387141401E-01
  Single Lagrangian virt term =     0.2619275083E-01
-
-
+ 
+ 
  Memstats before F12 fragment_energy calculation
-  Allocated memory,     TOTAL                 867.886 kB
+  Allocated memory,     TOTAL                   1.153 MB
   Max allocated memory, TOTAL                          9.517 MB
- DEC-RI-MP2-F12 C coupling(E21_CC):    -0.2795374224462925E-04
-     DEC RIMP2F12 Energy contribution: E(V1,RI) =     -1.6940827204992
-     DEC RIMP2F12 Energy contribution: E(X1,RI) =      1.1771684677414
-     DEC RIMP2F12 Energy contribution: E(B1,RI) =      0.0959750782363
-     DEC RIMP2F12 Energy contribution: E(B2,RI) =     -0.3802959517288
-         RIMP2F12 Energy contribution: E(B3,RI) =     -0.3802959517288
-     DEC RIMP2F12 Energy contribution: E(V2,RI) =      1.5425307986814
-     DEC RIMP2F12 Energy contribution: E(X2,RI) =     -1.1325650875523
-     DEC RIMP2F12 Energy contribution: E(V3,RI) =      0.0251756181598
-     DEC RIMP2F12 Energy contribution: E(V4,RI) =      0.0251756181598
-     DEC RIMP2F12 Energy contribution: E(V5,RI) =      0.0008856406910
-     DEC RIMP2F12 Energy contribution: E(X3,RI) =     -0.0083389474728
-     DEC RIMP2F12 Energy contribution: E(X4,RI) =     -0.0083389474728
-     DEC RIMP2F12 Energy contribution: E(B4,RI) =     -0.3895616346182
-     DEC RIMP2F12 Energy contribution: E(B5,RI) =      0.8418719720800
-     DEC RIMP2F12 Energy contribution: E(B6,RI) =      0.2256421444568
-     DEC RIMP2F12 Energy contribution: E(B7,RI) =     -0.0123748616386
-     DEC RIMP2F12 Energy contribution: E(B8,RI) =      0.0249691567874
-     DEC RIMP2F12 Energy contribution: E(B9,RI) =     -0.0001403440474
- ----------------------------------------
-  E21 V term                             
- ----------------------------------------
-  E21_V_term1:     -1.694082720499160    
-  E21_V_term2:      1.542530798681446    
-  E21_V_term3:     0.2517561815980381E-01
-  E21_V_term4:     0.2517561815980381E-01
-  E21_V_term5:     0.8856406909755930E-03
- ----------------------------------------
-  E21_Vsum:       -0.1003150448071298    
- ----------------------------------------
-  E_22 X term                            
- ----------------------------------------
-  E22_X_term1:     1.177168467741359    
-  E22_X_term2:    -1.132565087552299    
-  E22_X_term3:   -0.8338947472803180E-02
-  E22_X_term4:   -0.8338947472803180E-02
- ----------------------------------------
-  E22_Xsum:    0.2792548524345360E-01
- ----------------------------------------
-  E_22 B term                            
- ----------------------------------------
-  E23_B_term1:    0.9597507823629835E-01
-  E23_B_term2:   -0.3802959517287732    
-  E23_B_term3:   -0.3802959517287732    
-  E23_B_term4:   -0.3895616346182025    
-  E23_B_term5:    0.8418719720800315    
-  E23_B_term6:    0.2256421444568242    
-  E23_B_term7:   -0.1237486163859801E-01
-  E23_B_term8:    0.2496915678738022E-01
-  E23_B_term9:   -0.1403440474174562E-03
- ----------------------------------------
-  E23_B_sum:      0.2578960779876984E-01
- ----------------------------------------------------------------
-                   DEC-RI-MP2-F12 CALCULATION                    
- ----------------------------------------------------------------
-  RI-MP2 CORRELATION ENERGY (For DEC) =          0.0000000000
-  F12 E21 CORRECTION TO ENERGY =            -0.1003150448
-  F12 E22 CORRECTION TO ENERGY =             0.0279254852
-  F12 E23 CORRECTION TO ENERGY =             0.0257896078
-  F12 E22+E23 CORRECTION TO ENERGY =         0.0537150930
-  F12 CORRECTION TO ENERGY =                -0.0465999518
-  MP2-F12 CORRELATION ENERGY (DEC) =         -0.0465999518
-
-
- *****************************************************************************
- Energy summary for pair fragment:       1      2
- *****************************************************************************
- Distance(Ang), pair occ energy  =      0.95778       -0.2800781683E-01
- Distance(Ang), pair virt energy =      0.95778       -0.1691207881E-01
- Distance(Ang), pair lagr. occ term  =      0.95778        0.1443354875E-01
- Distance(Ang), pair lagr. virt term =      0.95778        0.8053220254E-02
-
-
- Memstats before F12 fragment_energy calculation
-  Allocated memory,     TOTAL                 885.294 kB
-  Max allocated memory, TOTAL                          9.517 MB
- DEC-RI-MP2-F12 C coupling(E21_CC):    -0.3328266865968780E-04
-     DEC RIMP2F12 Energy contribution: E(V1,RI) =     -2.0555133157203
-     DEC RIMP2F12 Energy contribution: E(X1,RI) =      1.3449771557259
-     DEC RIMP2F12 Energy contribution: E(B1,RI) =      0.1159533445226
-     DEC RIMP2F12 Energy contribution: E(B2,RI) =     -0.4222926702318
-         RIMP2F12 Energy contribution: E(B3,RI) =     -0.4222926702318
-     DEC RIMP2F12 Energy contribution: E(V2,RI) =      1.8417015466311
-     DEC RIMP2F12 Energy contribution: E(X2,RI) =     -1.2857056954137
-     DEC RIMP2F12 Energy contribution: E(V3,RI) =      0.0336280569177
-     DEC RIMP2F12 Energy contribution: E(V4,RI) =      0.0336280569177
-     DEC RIMP2F12 Energy contribution: E(V5,RI) =      0.0015149935288
-     DEC RIMP2F12 Energy contribution: E(X3,RI) =     -0.0093747208974
-     DEC RIMP2F12 Energy contribution: E(X4,RI) =     -0.0093747208974
-     DEC RIMP2F12 Energy contribution: E(B4,RI) =     -0.4653204959993
-     DEC RIMP2F12 Energy contribution: E(B5,RI) =      0.9775826293317
-     DEC RIMP2F12 Energy contribution: E(B6,RI) =      0.2435695486030
-     DEC RIMP2F12 Energy contribution: E(B7,RI) =     -0.0161900668281
-     DEC RIMP2F12 Energy contribution: E(B8,RI) =      0.0322371393869
-     DEC RIMP2F12 Energy contribution: E(B9,RI) =     -0.0005967261133
- ----------------------------------------
-  E21 V term                             
- ----------------------------------------
-  E21_V_term1:     -2.055513315720331    
-  E21_V_term2:      1.841701546631140    
-  E21_V_term3:     0.3362805691773695E-01
-  E21_V_term4:     0.3362805691773695E-01
-  E21_V_term5:     0.1514993528838743E-02
- ----------------------------------------
-  E21_Vsum:       -0.1450406617248781    
- ----------------------------------------
-  E_22 X term                            
- ----------------------------------------
-  E22_X_term1:     1.344977155725913    
-  E22_X_term2:    -1.285705695413665    
-  E22_X_term3:   -0.9374720897438907E-02
-  E22_X_term4:   -0.9374720897438907E-02
- ----------------------------------------
-  E22_Xsum:    0.4052201851736970E-01
- ----------------------------------------
-  E_22 B term                            
- ----------------------------------------
-  E23_B_term1:    0.1159533445226144    
-  E23_B_term2:   -0.4222926702318249    
-  E23_B_term3:   -0.4222926702318249    
-  E23_B_term4:   -0.4653204959993050    
-  E23_B_term5:    0.9775826293316694    
-  E23_B_term6:    0.2435695486030169    
-  E23_B_term7:   -0.1619006682806422E-01
-  E23_B_term8:    0.3223713938685267E-01
-  E23_B_term9:   -0.5967261133358583E-03
- ----------------------------------------
-  E23_B_sum:      0.4265003243979849E-01
- ----------------------------------------------------------------
-                   DEC-RI-MP2-F12 CALCULATION                    
- ----------------------------------------------------------------
-  RI-MP2 CORRELATION ENERGY (For DEC) =          0.0000000000
-  F12 E21 CORRECTION TO ENERGY =            -0.1450406617
-  F12 E22 CORRECTION TO ENERGY =             0.0405220185
-  F12 E23 CORRECTION TO ENERGY =             0.0426500324
-  F12 E22+E23 CORRECTION TO ENERGY =         0.0831720510
-  F12 CORRECTION TO ENERGY =                -0.0618686108
-  MP2-F12 CORRELATION ENERGY (DEC) =         -0.0618686108
-
-
- *****************************************************************************
- Energy summary for pair fragment:       1      3
- *****************************************************************************
- Distance(Ang), pair occ energy  =      0.95778       -0.2929352741E-01
- Distance(Ang), pair virt energy =      0.95778       -0.1691207881E-01
- Distance(Ang), pair lagr. occ term  =      0.95778        0.1886742624E-01
- Distance(Ang), pair lagr. virt term =      0.95778        0.8053220254E-02
-
-
- Memstats before F12 fragment_energy calculation
-  Allocated memory,     TOTAL                 885.294 kB
-  Max allocated memory, TOTAL                          9.517 MB
- DEC-RI-MP2-F12 C coupling(E21_CC):    -0.7573646493378649E-05
-     DEC RIMP2F12 Energy contribution: E(V1,RI) =     -0.2830353217468
-     DEC RIMP2F12 Energy contribution: E(X1,RI) =      0.0488905249273
-     DEC RIMP2F12 Energy contribution: E(B1,RI) =      0.0215978359642
-     DEC RIMP2F12 Energy contribution: E(B2,RI) =     -0.0001321129247
-         RIMP2F12 Energy contribution: E(B3,RI) =     -0.0001321129247
-     DEC RIMP2F12 Energy contribution: E(V2,RI) =      0.2415724920660
-     DEC RIMP2F12 Energy contribution: E(X2,RI) =     -0.0431777848027
-     DEC RIMP2F12 Energy contribution: E(V3,RI) =      0.0069376904928
-     DEC RIMP2F12 Energy contribution: E(V4,RI) =      0.0069376904928
-     DEC RIMP2F12 Energy contribution: E(V5,RI) =      0.0001992940767
-     DEC RIMP2F12 Energy contribution: E(X3,RI) =     -0.0013173946208
-     DEC RIMP2F12 Energy contribution: E(X4,RI) =     -0.0013173946208
-     DEC RIMP2F12 Energy contribution: E(B4,RI) =     -0.0429551548009
-     DEC RIMP2F12 Energy contribution: E(B5,RI) =      0.0307021923023
-     DEC RIMP2F12 Energy contribution: E(B6,RI) =      0.0010734828255
-     DEC RIMP2F12 Energy contribution: E(B7,RI) =     -0.0012074825645
-     DEC RIMP2F12 Energy contribution: E(B8,RI) =      0.0026207764634
-     DEC RIMP2F12 Energy contribution: E(B9,RI) =     -0.0000807823638
- ----------------------------------------
-  E21 V term                             
- ----------------------------------------
-  E21_V_term1:    -0.2830353217468217    
-  E21_V_term2:     0.2415724920659565    
-  E21_V_term3:     0.6937690492797796E-02
-  E21_V_term4:     0.6937690492797796E-02
-  E21_V_term5:     0.1992940767185853E-03
- ----------------------------------------
-  E21_Vsum:       -0.2738815461855100E-01
- ----------------------------------------
-  E_22 X term                            
- ----------------------------------------
-  E22_X_term1:    0.4889052492731608E-01
-  E22_X_term2:   -0.4317778480268557E-01
-  E22_X_term3:   -0.1317394620775336E-02
-  E22_X_term4:   -0.1317394620775336E-02
- ----------------------------------------
-  E22_Xsum:    0.3077950883079829E-02
- ----------------------------------------
-  E_22 B term                            
- ----------------------------------------
-  E23_B_term1:    0.2159783596419270E-01
-  E23_B_term2:   -0.1321129246642558E-03
-  E23_B_term3:   -0.1321129246642558E-03
-  E23_B_term4:   -0.4295515480090031E-01
-  E23_B_term5:    0.3070219230229556E-01
-  E23_B_term6:    0.1073482825547951E-02
-  E23_B_term7:   -0.1207482564485148E-02
-  E23_B_term8:    0.2620776463437228E-02
-  E23_B_term9:   -0.8078236384095368E-04
- ----------------------------------------
-  E23_B_sum:      0.1148664197691851E-01
- ----------------------------------------------------------------
-                   DEC-RI-MP2-F12 CALCULATION                    
- ----------------------------------------------------------------
-  RI-MP2 CORRELATION ENERGY (For DEC) =          0.0000000000
-  F12 E21 CORRECTION TO ENERGY =            -0.0273881546
-  F12 E22 CORRECTION TO ENERGY =             0.0030779509
-  F12 E23 CORRECTION TO ENERGY =             0.0114866420
-  F12 E22+E23 CORRECTION TO ENERGY =         0.0145645929
-  F12 CORRECTION TO ENERGY =                -0.0128235618
-  MP2-F12 CORRELATION ENERGY (DEC) =         -0.0128235618
-
-
- **********************************************************************
- Energy summary for fragment:       2
- **********************************************************************
- Single occupied energy =    -0.1111016560E-01
- Single virtual  energy =    -0.1146343320E-01
- Single Lagrangian occ term  =     0.4955009252E-02
- Single Lagrangian virt term =     0.5614245734E-02
-
-
- Memstats before F12 fragment_energy calculation
-  Allocated memory,     TOTAL                 854.030 kB
-  Max allocated memory, TOTAL                          9.517 MB
- DEC-RI-MP2-F12 C coupling(E21_CC):    -0.1187269394182408E-04
-     DEC RIMP2F12 Energy contribution: E(V1,RI) =     -0.4447995549708
-     DEC RIMP2F12 Energy contribution: E(X1,RI) =      0.0444266803951
-     DEC RIMP2F12 Energy contribution: E(B1,RI) =      0.0267790520941
-     DEC RIMP2F12 Energy contribution: E(B2,RI) =      0.0088801256769
-         RIMP2F12 Energy contribution: E(B3,RI) =      0.0088801256769
-     DEC RIMP2F12 Energy contribution: E(V2,RI) =      0.3831327927857
-     DEC RIMP2F12 Energy contribution: E(X2,RI) =     -0.0381702273778
-     DEC RIMP2F12 Energy contribution: E(V3,RI) =      0.0123036760126
-     DEC RIMP2F12 Energy contribution: E(V4,RI) =      0.0123036760126
-     DEC RIMP2F12 Energy contribution: E(V5,RI) =      0.0005396275375
-     DEC RIMP2F12 Energy contribution: E(X3,RI) =     -0.0017115291910
-     DEC RIMP2F12 Energy contribution: E(X4,RI) =     -0.0017115291910
-     DEC RIMP2F12 Energy contribution: E(B4,RI) =     -0.0540857055670
-     DEC RIMP2F12 Energy contribution: E(B5,RI) =      0.0204537340182
-     DEC RIMP2F12 Energy contribution: E(B6,RI) =      0.0019455890338
-     DEC RIMP2F12 Energy contribution: E(B7,RI) =     -0.0023698745133
-     DEC RIMP2F12 Energy contribution: E(B8,RI) =      0.0048607810608
-     DEC RIMP2F12 Energy contribution: E(B9,RI) =     -0.0002124839032
- ----------------------------------------
-  E21 V term                             
- ----------------------------------------
-  E21_V_term1:    -0.4447995549708056    
-  E21_V_term2:     0.3831327927856907    
-  E21_V_term3:     0.1230367601263727E-01
-  E21_V_term4:     0.1230367601263727E-01
-  E21_V_term5:     0.5396275374644744E-03
- ----------------------------------------
-  E21_Vsum:       -0.3651978262237585E-01
- ----------------------------------------
-  E_22 X term                            
- ----------------------------------------
-  E22_X_term1:    0.4442668039511982E-01
-  E22_X_term2:   -0.3817022737781967E-01
-  E22_X_term3:   -0.1711529190964335E-02
-  E22_X_term4:   -0.1711529190964335E-02
- ----------------------------------------
-  E22_Xsum:    0.2833394635371479E-02
- ----------------------------------------
-  E_22 B term                            
- ----------------------------------------
-  E23_B_term1:    0.2677905209411562E-01
-  E23_B_term2:    0.8880125676924139E-02
-  E23_B_term3:    0.8880125676924139E-02
-  E23_B_term4:   -0.5408570556695996E-01
-  E23_B_term5:    0.2045373401822727E-01
-  E23_B_term6:    0.1945589033845203E-02
-  E23_B_term7:   -0.2369874513340104E-02
-  E23_B_term8:    0.4860781060847217E-02
-  E23_B_term9:   -0.2124839032474376E-03
- ----------------------------------------
-  E23_B_sum:      0.1513134357733608E-01
- ----------------------------------------------------------------
-                   DEC-RI-MP2-F12 CALCULATION                    
- ----------------------------------------------------------------
-  RI-MP2 CORRELATION ENERGY (For DEC) =          0.0000000000
-  F12 E21 CORRECTION TO ENERGY =            -0.0365197826
-  F12 E22 CORRECTION TO ENERGY =             0.0028333946
-  F12 E23 CORRECTION TO ENERGY =             0.0151313436
-  F12 E22+E23 CORRECTION TO ENERGY =         0.0179647382
-  F12 CORRECTION TO ENERGY =                -0.0185550444
-  MP2-F12 CORRELATION ENERGY (DEC) =         -0.0185550444
-
-
- *****************************************************************************
- Energy summary for pair fragment:       2      3
- *****************************************************************************
- Distance(Ang), pair occ energy  =       1.5144       -0.1392045346E-01
- Distance(Ang), pair virt energy =       1.5144       -0.2090159763E-02
- Distance(Ang), pair lagr. occ term  =       1.5144        0.7963331163E-02
- Distance(Ang), pair lagr. virt term =       1.5144        0.1451702313E-02
-
-
- Memstats before F12 fragment_energy calculation
-  Allocated memory,     TOTAL                 864.110 kB
-  Max allocated memory, TOTAL                          9.517 MB
- DEC-RI-MP2-F12 C coupling(E21_CC):    -0.2154242615702144E-04
-     DEC RIMP2F12 Energy contribution: E(V1,RI) =     -0.2698086959289
-     DEC RIMP2F12 Energy contribution: E(X1,RI) =      0.0200799947405
-     DEC RIMP2F12 Energy contribution: E(B1,RI) =      0.0201349885281
-     DEC RIMP2F12 Energy contribution: E(B2,RI) =      0.0129314417353
-         RIMP2F12 Energy contribution: E(B3,RI) =      0.0129314417353
-     DEC RIMP2F12 Energy contribution: E(V2,RI) =      0.2213242908844
-     DEC RIMP2F12 Energy contribution: E(X2,RI) =     -0.0169409114466
-     DEC RIMP2F12 Energy contribution: E(V3,RI) =      0.0054399694789
-     DEC RIMP2F12 Energy contribution: E(V4,RI) =      0.0054399694789
-     DEC RIMP2F12 Energy contribution: E(V5,RI) =      0.0005578167582
-     DEC RIMP2F12 Energy contribution: E(X3,RI) =     -0.0004798080356
-     DEC RIMP2F12 Energy contribution: E(X4,RI) =     -0.0004798080356
-     DEC RIMP2F12 Energy contribution: E(B4,RI) =     -0.0393927540646
-     DEC RIMP2F12 Energy contribution: E(B5,RI) =      0.0088807513468
-     DEC RIMP2F12 Energy contribution: E(B6,RI) =      0.0001987601347
-     DEC RIMP2F12 Energy contribution: E(B7,RI) =     -0.0017347774222
-     DEC RIMP2F12 Energy contribution: E(B8,RI) =      0.0034090263709
-     DEC RIMP2F12 Energy contribution: E(B9,RI) =     -0.0002550154966
- ----------------------------------------
-  E21 V term                             
- ----------------------------------------
-  E21_V_term1:    -0.2698086959288530    
-  E21_V_term2:     0.2213242908843929    
-  E21_V_term3:     0.5439969478933881E-02
-  E21_V_term4:     0.5439969478933881E-02
-  E21_V_term5:     0.5578167581945054E-03
- ----------------------------------------
-  E21_Vsum:       -0.3704664932839784E-01
- ----------------------------------------
-  E_22 X term                            
- ----------------------------------------
-  E22_X_term1:    0.2007999474051573E-01
-  E22_X_term2:   -0.1694091144662068E-01
-  E22_X_term3:   -0.4798080356276954E-03
-  E22_X_term4:   -0.4798080356276954E-03
- ----------------------------------------
-  E22_Xsum:    0.2179467222639661E-02
- ----------------------------------------
-  E_22 B term                            
- ----------------------------------------
-  E23_B_term1:    0.2013498852809131E-01
-  E23_B_term2:    0.1293144173533754E-01
-  E23_B_term3:    0.1293144173533754E-01
-  E23_B_term4:   -0.3939275406457339E-01
-  E23_B_term5:    0.8880751346784422E-02
-  E23_B_term6:    0.1987601346814858E-03
-  E23_B_term7:   -0.1734777422180960E-02
-  E23_B_term8:    0.3409026370929707E-02
-  E23_B_term9:   -0.2550154965632191E-03
- ----------------------------------------
-  E23_B_sum:      0.1710386286784442E-01
- ----------------------------------------------------------------
-                   DEC-RI-MP2-F12 CALCULATION                    
- ----------------------------------------------------------------
-  RI-MP2 CORRELATION ENERGY (For DEC) =          0.0000000000
-  F12 E21 CORRECTION TO ENERGY =            -0.0370466493
-  F12 E22 CORRECTION TO ENERGY =             0.0021794672
-  F12 E23 CORRECTION TO ENERGY =             0.0171038629
-  F12 E22+E23 CORRECTION TO ENERGY =         0.0192833301
-  F12 CORRECTION TO ENERGY =                -0.0177633192
-  MP2-F12 CORRELATION ENERGY (DEC) =         -0.0177633192
-
-
- **********************************************************************
- Energy summary for fragment:       3
- **********************************************************************
- Single occupied energy =    -0.8908636391E-02
- Single virtual  energy =    -0.1146343320E-01
- Single Lagrangian occ term  =     0.6178575622E-02
- Single Lagrangian virt term =     0.5614245734E-02
-
-
- Memstats before F12 fragment_energy calculation
-  Allocated memory,     TOTAL                 854.030 kB
-  Max allocated memory, TOTAL                          9.517 MB
- >>>  CPU Time used in DEC Atomic and Pair Fragcalc is  31.33 seconds
- >>> wall Time used in DEC Atomic and Pair Fragcalc is  31.38 seconds
-
-
+ >>>  CPU Time used in DEC Atomic and Pair Fragcalc is  19.45 seconds
+ >>> wall Time used in DEC Atomic and Pair Fragcalc is  19.52 seconds
+ 
+ 
               ===============================================
               |   Print single and pair fragment energies   |
               ===============================================
-
-
-
+ 
+ 
+ 
  =================================================================
  RI-MP2 occupied single energies
  =================================================================
-
+ 
  Fragment       Energy
-     1      -0.3761019944E-01    AF_RI_MP2_OCC
-     2      -0.1111016560E-01    AF_RI_MP2_OCC
-     3      -0.8908636391E-02    AF_RI_MP2_OCC
-
-
- =================================================================
- RI-MP2 virtual single energies
- =================================================================
-
- Fragment       Energy
-     1      -0.7000961534E-01    AF_RI_MP2_VIR
-     2      -0.1146343320E-01    AF_RI_MP2_VIR
-     3      -0.1146343320E-01    AF_RI_MP2_VIR
-
-
- =================================================================
- RI-MP2 Lagrangian single energies
- =================================================================
-
- Fragment       Energy
-     1      -0.5995354097E-01    AF_RI_MP2_LAG
-     2      -0.1200434382E-01    AF_RI_MP2_LAG
-     3      -0.8579248237E-02    AF_RI_MP2_LAG
-
-
- =================================================================
- RI-MP2 occupied pair energies
- =================================================================
-
-  Frag1  Frag2     Dist(Ang)        Energy
-     1       2     0.95778         -0.2800781683E-01    PF_RI_MP2_OCC
-     1       3     0.95778         -0.2929352741E-01    PF_RI_MP2_OCC
-     2       3      1.5144         -0.1392045346E-01    PF_RI_MP2_OCC
-
-
- =================================================================
- RI-MP2 virtual pair energies
- =================================================================
-
-  Frag1  Frag2     Dist(Ang)        Energy
-     1       2     0.95778         -0.1691207881E-01    PF_RI_MP2_VIR
-     1       3     0.95778         -0.1691207881E-01    PF_RI_MP2_VIR
-     2       3      1.5144         -0.2090159763E-02    PF_RI_MP2_VIR
-
-
- =================================================================
- RI-MP2 Lagrangian pair energies
- =================================================================
-
-  Frag1  Frag2     Dist(Ang)        Energy
-     1       2     0.95778         -0.2243312664E-01    PF_RI_MP2_LAG
-     1       3     0.95778         -0.1928495972E-01    PF_RI_MP2_LAG
-     2       3      1.5144         -0.6595579747E-02    PF_RI_MP2_LAG
-
+     1      -0.1288507991        AF_RI_MP2_OCC
+ 
  RI-MP2 occupied   correlation energy :    -0.1288507991    
- RI-MP2 virtual    correlation energy :    -0.1288507991    
- RI-MP2 Lagrangian correlation energy :    -0.1288507991    
-
-
-
+ 
+ 
+ 
  =================================================================
  RIMP2F12 occupied single energies
  =================================================================
-
+ 
  Fragment       Energy
-     1      -0.1794229665        AF_MP2f12_OCC
-     2      -0.1283113541E-01    AF_MP2f12_OCC
-     3      -0.1778486166E-01    AF_MP2f12_OCC
-
-
- =================================================================
- RIMP2f12 occupied pair energies
- =================================================================
-
-  Frag1  Frag2     Dist(Ang)        Energy
-     1       2     0.95778         -0.4662790551E-01    PF_MP2F12f12_OCC
-     1       3     0.95778         -0.6190189344E-01    PF_MP2F12f12_OCC
-     2       3      1.5144         -0.1856691710E-01    PF_MP2F12f12_OCC
-
+     1      -0.3371356796        AF_MP2f12_OCC
+ 
  RIMP2 CORRECTION TO ENERGY:           -0.1288507991
  F12 CORRECTION TO MP2 ENERGY:         -0.3371356796
- RIMP2-F12 CORRECTION ENERGY:         -0.4659864788
-
-
-
+ RIMP2-F12 CORRECTION ENERGY:         -0.4659864787
+ 
+ 
+ 
  =============================================================================
-
-
-
-
-             **********************************************************
-             *                   DEC ENERGY SUMMARY                   *
-             **********************************************************
-
-               E: Hartree-Fock energy        :      -75.9839744737
-               E: Correlation energy         :       -0.5223657516
-               E: F12 singles                :       -0.0563792728
-               E: Total RI-MP2-F12 energy    :      -76.5063402253
-               E: DEC energy + skipped pairs :      -76.5063402253
-
-               E: Estimated DEC err 1        :        0.0000000000
-               E: Estimated DEC err 2        :        0.0006000000
-               E: Estimated DEC err 3        :        0.0000000000
-
-
- >>>  CPU Time used in DEC FINAL is   0.01 seconds
- >>> wall Time used in DEC FINAL is   0.01 seconds
-
+ 
+ 
+ 
+ 
+   ******************************************************************************
+   *                             DEC ENERGY SUMMARY                             *
+   ******************************************************************************
+ 
+     E: Hartree-Fock energy                            :      -75.9839744737
+     E: Correlation energy                             :       -0.5223657516
+     E: F12 singles                                    :       -0.0563792728
+     E: Total RI-MP2-F12 energy                        :      -76.5063402253
+     E: Estimated energy from skipped pairs            :        0.0000000000
+     E: DEC energy + skipped pairs                     :      -76.5063402253
+ 
+     E: Estimated DEC err 2                            :        0.0006000000
+     E: Estimated DEC err 3                            :        0.0000000000
+ 
+ 
+ >>>  CPU Time used in DEC FINAL is   0.05 seconds
+ >>> wall Time used in DEC FINAL is   0.05 seconds
+ 
  CC Memory summary
  -----------------
  Allocated memory for array4   :   0.000     GB
  Memory in use for array4      :   0.000     GB
  Max memory in use for array4  :   0.000     GB
  ------------------
-
+ 
 
 ------------------------------------------------------
-Total CPU  time used in DEC          :         33.0328     s
-Total Wall time used in DEC          :         33.0850     s
+Total CPU  time used in DEC          :         22.4360     s
+Total Wall time used in DEC          :         22.5140     s
 ------------------------------------------------------
 
-
-Hostname       : pablo-AU                                          
-Job finished   : Date: 20/10/2015   Time: 11:15:39
-
-
+ 
+Job finished   : Date: 14/12/2015   Time: 14:05:23
+ 
+ 
 
 =============================================================================
                           -- end of DEC program --
 =============================================================================
 
-
-
- >>>  CPU Time used in *SCF is  36.93 seconds
- >>> wall Time used in *SCF is  36.99 seconds
-
-Total no. of matmuls used:                      1071
+ 
+ 
+ >>>  CPU Time used in *SCF is  36.59 seconds
+ >>> wall Time used in *SCF is  36.73 seconds
+ 
+Total no. of matmuls used:                      1041
 Total no. of Fock/KS matrix evaluations:          13
 *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                   Memory statistics          
@@ -1598,16 +1146,16 @@ Total no. of Fock/KS matrix evaluations:          13
   Allocated memory (FMM   ):                    0 byte  - Should be zero - otherwise a leakage is present
   Allocated memory (XC    ):                    0 byte  - Should be zero - otherwise a leakage is present
   Max allocated memory, TOTAL                          9.517 MB
-  Max allocated memory, type(matrix)                 354.304 kB
+  Max allocated memory, type(matrix)                 488.704 kB
   Max allocated memory, real(realk)                    9.433 MB
   Max allocated memory, MPI                            0.000 Byte
   Max allocated memory, complex(complexk)              0.000 Byte
   Max allocated memory, integer                       83.881 kB
-  Max allocated memory, logical                        1.704 kB
+  Max allocated memory, logical                       10.288 kB
   Max allocated memory, character                     11.664 kB
   Max allocated memory, AOBATCH                       99.840 kB
-  Max allocated memory, DECORBITAL                     6.656 kB
-  Max allocated memory, DECFRAG                      107.376 kB
+  Max allocated memory, DECORBITAL                     2.288 kB
+  Max allocated memory, DECFRAG                       60.432 kB
   Max allocated memory, BATCHTOORB                     0.000 Byte
   Max allocated memory, DECAOBATCHINFO                 0.000 Byte
   Max allocated memory, MYPOINTER                      0.000 Byte
@@ -1620,13 +1168,13 @@ Total no. of Fock/KS matrix evaluations:          13
   Max allocated memory, TRACEBACK                      0.000 Byte
   Max allocated memory, MP2GRAD                        0.000 Byte
   Max allocated memory, ODBATCH                       46.640 kB
-  Max allocated memory, LSAOTENSOR                    13.680 kB
-  Max allocated memory, SLSAOTENSOR                   34.224 kB
+  Max allocated memory, LSAOTENSOR                    19.080 kB
+  Max allocated memory, SLSAOTENSOR                   47.616 kB
   Max allocated memory, GLOBALLSAOTENSOR               0.000 Byte
-  Max allocated memory, ATOMTYPEITEM                 459.168 kB
+  Max allocated memory, ATOMTYPEITEM                 675.168 kB
   Max allocated memory, ATOMITEM                       3.072 kB
-  Max allocated memory, LSMATRIX                      13.664 kB
-  Max allocated memory, OverlapT                     627.072 kB
+  Max allocated memory, LSMATRIX                      19.520 kB
+  Max allocated memory, OverlapT                     865.536 kB
   Max allocated memory, linkshell                      4.068 kB
   Max allocated memory, integrand                    580.608 kB
   Max allocated memory, integralitem                   4.410 MB
@@ -1639,12 +1187,56 @@ Total no. of Fock/KS matrix evaluations:          13
   Max allocated memory, Lvec_data                      0.000 Byte
   Max allocated memory, Lattice_cell                   0.000 Byte
 *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-
+ 
   Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
   This is a non MPI calculation so naturally no memory is allocated on slaves!
- >>>  CPU Time used in LSDALTON is  37.06 seconds
- >>> wall Time used in LSDALTON is  37.12 seconds
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 3 The Full molecular Calculation             
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L3 mat_set_from_full       27            0.0000            0.0000
+   L3 mat_to_full             39            0.0010            0.0000
+   L3 mat_trans              136            0.0030            0.0010
+   L3 mat_assign             494            0.0000            0.0010
+   L3 mat_copy                33            0.0000            0.0000
+   L3 mat_mul               1029            0.0030            0.0060
+   L3 mat_add                 99            0.0000            0.0020
+   L3 mat_daxpy             1936            0.0030            0.0030
+   L3 mat_dotproduct         669            0.0000            0.0010
+   L3 mat_sqnorm2            599            0.0000            0.0010
+   L3 mat_diag_f              16            0.0020            0.0040
+   L3 mat_create_block        12            0.0000            0.0000
+   L3 mat_retrieve_block       9            0.0000            0.0000
+   L3 mat_scal                89            0.0000            0.0000
+   L3 mat_zero               622            0.0010            0.0010
+   L3 mat_density_from_o      12            0.0000            0.0000
+   L3 mat_scal_dia_vec         2            0.0000            0.0000
+   L3 mat_scal_dia            10            0.0000            0.0010
+   L3 mat_dmul              1446            0.0010            0.0030
+   L3 mat_hmul                80            0.0000            0.0000
+   L3 mat_hdiv               150            0.0020            0.0010
+   L3 mat_dger                80            0.0000            0.0000
+   L3 mat_dsyev                1            0.0000            0.0000
+   L3 mat_identity            22            0.0000            0.0000
+   L3 mat_write_to_disk       15            0.0000            0.0020
+      ==============================================================
+   L3 TOTAL MAT                             0.0130            0.0220
+      ==============================================================
+   L3     II_get_overlap       2            0.0060            0.0060
+   L3     II_get_kinetic       8            0.0740            0.0750
+   L3   II_get_nucel_mat       8            1.2720            1.2770
+   L3 II_precalc_ScreenM       1            0.3200            0.3230
+   L3      II_get_nucpot       2            0.0000            0.0000
+   L3 II_GET_EXCHANGE_MA      19           10.4670           10.5150
+   L3 II_get_coulomb_mat      19            2.1060            2.1090
+   L3           homolumo       1            0.6610            0.6620
+      ==============================================================
+   L3 TOTAL INTEGRAL                       33.2470           33.3890
+      ==============================================================
+ >>>  CPU Time used in LSDALTON is  36.99 seconds
+ >>> wall Time used in LSDALTON is  37.14 seconds
 
 End simulation
-     Date and time (Linux)  : Tue Oct 20 11:15:39 2015
-     Host name              : pablo-AU                                
+     Date and time (Linux)  : Mon Dec 14 14:05:23 2015
+     Host name              : localhost.localdomain                   

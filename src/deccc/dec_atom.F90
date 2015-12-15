@@ -59,7 +59,7 @@ public :: calculate_mp2corrdens_frag,init_estimated_atomic_fragments
 public :: calculate_corrdens_aos,restart_atomic_fragments_from_file
 public :: calculate_corrdens_aos_occocc,update_full_t1_from_pair_frag
 public :: define_pair_calculations,create_dec_joblist_fragopt
-public :: define_frag_reduction, reduce_fragment
+public :: define_frag_reduction, reduce_fragment,get_abs_overlap_pair_list
 private
 contains
 
@@ -1900,6 +1900,46 @@ contains
      !done
      call mem_dealloc(list_to_sort)
   end subroutine get_abs_overlap_priority_list
+
+  ! Get priority list of occupied and virtual orbitals based on their
+  ! absolute overlap with a specific pair of orbital.
+  subroutine get_abs_overlap_pair_list(MyMolecule,full_oidx,full_vidx,o_list,v_list)
+     implicit none
+     type(fullmolecule), intent(in) :: MyMolecule
+     !> specific orbital index in the full space
+     integer, intent(in) :: full_oidx, full_vidx
+     integer, intent(out) :: o_list(MyMolecule%nocc)
+     integer, intent(out) :: v_list(MyMolecule%nvirt)
+
+     real(realk), pointer :: list_to_sort(:)
+
+     integer :: no, nv, nb, i, a, idx
+
+     no = MyMolecule%nocc
+     nv = MyMolecule%nvirt
+
+     !alloc work space
+     call mem_alloc(list_to_sort,max(no,nv))
+
+     !Get virt list
+     list_to_sort = 0.0E0_realk
+     do a=1,nv
+        v_list(a) = a
+        list_to_sort(a) = max(list_to_sort(a), abs(MyMolecule%ov_abs_overlap(full_oidx,a)))
+     end do
+     call real_inv_sort_with_tracking(list_to_sort,v_list,nv)
+
+     !get occ list, core is excluded later
+     list_to_sort = 0.0E0_realk
+     do i=1,no
+        o_list(i) = i
+        list_to_sort(i) = max(list_to_sort(i), abs(MyMolecule%ov_abs_overlap(i,full_vidx)))
+     end do
+     call real_inv_sort_with_tracking(list_to_sort,o_list,no)
+
+     !done
+     call mem_dealloc(list_to_sort)
+  end subroutine get_abs_overlap_pair_list
 
 
   !> \brief Sanity check: The orbitals assigned to the central atom in the fragment should ALWAYS be included
