@@ -1,7 +1,3 @@
-if(DEVELOPMENT_CODE AND NOT ENABLE_RELEASE)
-    add_definitions(-DMOD_UNRELEASED)
-endif()
-
 if(ENABLE_GEN1INT)
     add_definitions(-DBUILD_GEN1INT)
 #   currently not set, don't know why
@@ -11,7 +7,6 @@ endif()
 
 if(ENABLE_DEC)
   add_definitions(-DVAR_DEC)
-  set(ENABLE_TENSORS ON)
 endif()
 
 if(ENABLE_CHEMSHELL)
@@ -102,8 +97,4 @@ endif()
 
 if(ENABLE_ICHOR)
     add_definitions(-DVAR_ICHOR)
-endif()
-
-if(ENABLE_QCMATRIX)
-    add_definitions(-DENABLE_QCMATRIX)
 endif()
