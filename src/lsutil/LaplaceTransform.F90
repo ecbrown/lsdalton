@@ -73,7 +73,7 @@ contains
        ! write (*,*) xsize_max, xmax
        ! write (*,*) 'x', x_reduced
        ! stop
-!    end if
+    end if
     call alternate(w, t, omega, iterations, xmin, xmax, x, xsize)
     call q_error(lsq_q1, lsq_q2, w, t, omega, x, xsize)
     w_out(:) =  w(:)
