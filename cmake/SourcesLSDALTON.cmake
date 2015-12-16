@@ -36,7 +36,6 @@ set(LSUTIL_COMMON_C_SOURCES
     src/lsutil/crayio.c
     )
 set(LSUTIL_TYPE_SOURCES
-    src/lsutil/LaplaceTransform.F90
     src/lsutil/file-operations.F90
     src/lsutil/ls_parameters.F90
     src/lsutil/fundamental.F90
@@ -91,6 +90,7 @@ set(LSUTIL_COMMON_SOURCES8
     src/lsutil/lsmpiOneSided.F90
     src/lsutil/lsmpiType.F90
     src/lsutil/common_utilities.F90
+    src/lsutil/LaplaceTransform.F90
     )
 
 set(LSUTIL_MATRIXO_SOURCES
