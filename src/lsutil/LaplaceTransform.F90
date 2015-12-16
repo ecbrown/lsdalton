@@ -141,7 +141,7 @@ contains
 
     call exponents(t_old, omega, xmin, xmax)
     call get_w0(w_old, t_old, omega, x, xsize)
-    call q_error(q1_old, q2_old, w_new, t_new, omega, x, xsize)
+    call q_error(q1_old, q2_old, w_old, t_old, omega, x, xsize)
     w_out(:) = w_old(:)
     t_out(:) = t_old(:)
     w_storage(:) = w_old(:)
@@ -285,7 +285,7 @@ contains
     real(realk) :: work(5*omega)
     real(realk) :: diff_y_fx(xsize), g(xsize)
     real(realk) :: gradient(omega), eigvals(omega), k1(omega), k2(omega)
-    real(realk) :: t(omega), delta(omega)
+    real(realk) :: t(omega), delta(omega), t_tmp(omega)
     real(realk) :: hessian(omega, omega), U(omega, omega), eig_inv(omega, omega)
     real(realk), parameter :: tolerance = 1.0e-008_realk
     real(realk), parameter :: tolerance2 = 1.0e-004_realk
@@ -306,7 +306,7 @@ contains
           end if
        end do
 
-       do k = 1, omega
+       do k = 1, xsize
           diff_y_fx(k) = 1.0E0_realk/x(k)
        enddo
        do k = 1, omega
@@ -366,10 +366,10 @@ contains
              converged_p = .true.
           end if
 
-
-          call q_error(q1, q2, w, t, omega, x, xsize)
+          t_tmp(:) = t(:) + delta(:)
+          call q_error(q1, q2, w, t_tmp, omega, x, xsize)
           if ((q1 <= q1_prev) .and. (q2 <= q2_prev)) then
-             t(:) = t(:) + delta(:)
+             t(:) = t_tmp(:)
           else
              converged_p = .true.
           end if
@@ -385,6 +385,7 @@ contains
     else
        t_out(:) = t_in(:)
     end if
+
   end subroutine get_t_given_w
 
 
