@@ -3224,14 +3224,15 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
           & '3 center RI: Allocating AO (alpha|CD)',dim1*n1*n2*8E-9_realk,' GB'
      w1size = dim1*n1*n2
      IF(use_bg_buf)THEN
-        IF(MemDebugPrint)print*,'w1size=',dim1,'*',n1,'*',n2,'=',dim1*n1*n2
+        IF(MemDebugPrint)print*,'w1size=',dim1,'*',n1,'*',n2,'=',w1size
         IF(MemDebugPrint)print*,'BG: Before b FullAlphaCD of size=',w1size
         IF(MemDebugPrint)call printBGinfo()
         call mem_pseudo_alloc(FullAlphaCD, w1size)
      ELSE
-        IF(MemDebugPrint)print*,'w1size=',dim1,'*',n1,'*',n2,'=',dim1*n1*n2
+        IF(MemDebugPrint)print*,'w1size=',dim1,'*',n1,'*',n2,'=',w1size
         IF(MemDebugPrint)print*,'STD: Before b FullAlphaCD of size=',w1size
-        IF(MemDebugPrint)call stats_globalmem(6)
+        IF(MemDebugPrint)call stats_globalmem(6) 
+        !wrong somehow the Max allocated memory shrinks
         call mem_alloc(FullAlphaCD,w1size,'IIDF3C:FullAlphaCD2')
      ENDIF
      call ls_dzero8(FullAlphaCD,w1size)
@@ -3303,7 +3304,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
         IF(use_bg_buf)THEN
            !do nothing
         ELSE
-           IF(MemDebugPrint)print*,'STD: Dealloc FullAlphaCD size(FullAlphaCD)=',size(FullAlphaCD)
+           IF(MemDebugPrint)print*,'STD: Dealloc FullAlphaCD size(FullAlphaCD)=',size(FullAlphaCD,kind=long)
            call mem_dealloc(FullAlphaCD)
            IF(MemDebugPrint)print*,'STD: Before FullAlphaCD w1size=',w1size
            IF(MemDebugPrint)call stats_globalmem(6)
@@ -3319,14 +3320,14 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
            !This looks weird but FullAlphaCD is currently pointing to the first 1:dim1*n1*n2 elements
            !of a "permanent" memory array. I only need the first 1:dim1*nMO1*nMO2 elements
            !so I shrink the array dimension by deassociating (NOT deallocating) and reassociate
-           IF(MemDebugPrint)print*,'BG: Before dealloc FullAlphaCD of size=',Size(FullAlphaCD)
+           IF(MemDebugPrint)print*,'BG: Before dealloc FullAlphaCD of size=',Size(FullAlphaCD,kind=long)
            IF(MemDebugPrint)call printBGinfo()
            call mem_pseudo_dealloc(FullAlphaCD)
            IF(MemDebugPrint)print*,'BG: Before alloc FullAlphaCD of size=',w1size
            IF(MemDebugPrint)call printBGinfo()
            call mem_pseudo_alloc(FullAlphaCD, w1size)
         ELSE
-           IF(MemDebugPrint)print*,'STD: Dealloc TmpAlphaCD=',size(TmpAlphaCD)
+           IF(MemDebugPrint)print*,'STD: Dealloc TmpAlphaCD=',size(TmpAlphaCD,kind=long)
            call mem_dealloc(TmpAlphaCD)
         ENDIF
      ENDIF
@@ -3336,7 +3337,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
   call FreeThermiteIntTransform(use_bg_buf)
   IF(RestricedSize)THEN
      IF(use_bg_buf)THEN
-        IF(MemDebugPrint)print*,'BG: Before dealloc w0 of size=',size(w0)
+        IF(MemDebugPrint)print*,'BG: Before dealloc w0 of size=',size(w0,kind=long)
         IF(MemDebugPrint)call printBGinfo()
         call mem_pseudo_dealloc(w0)
         nullify(setting%output%ResultMat)

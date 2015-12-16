@@ -1091,8 +1091,8 @@ subroutine DEC_meaningful_input(config)
         if (.not. config%response%tasks%getNTOs) then
            call lsquit("LCCX requires .NTO under **RESPONSE",config%lupri)
         end if
-        if (config%decomp%cfg_rsp_nexcit /= DECinfo%JacobianNumEival) then
-           call lsquit("LCCX requires .NEXCIT and .EXCITATIONENERGIES to be the same",&
+        if (config%decomp%cfg_rsp_nexcit /= DECinfo%ccresp%nexcit) then
+           call lsquit("LCCX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
               & config%lupri)
         end if
      end if

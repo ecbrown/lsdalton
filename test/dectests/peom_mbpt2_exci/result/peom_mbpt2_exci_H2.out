@@ -46,9 +46,10 @@
       ----------------------------------------------------------------------------
       Vebjoern Bakken,         University of Oslo,        Norway    (Geometry optimizer)
       Radovan Bast,            KTH Stockholm,             Sweden    (CMake, Testing)
-      Pablo Baudin,            Aarhus University,         Denmark   (DEC)
+      Pablo Baudin,            Aarhus University,         Denmark   (DEC,CCSD)
       Sonia Coriani,           University of Trieste,     Italy     (Response)
       Patrick Ettenhuber,      Aarhus University,         Denmark   (CCSD)
+      Janus Juul Eriksen,      Aarhus University,         Denmark   (CCSD(T), DEC)
       Trygve Helgaker,         University of Oslo,        Norway    (Supervision)
       Stinne Hoest,            Aarhus University,         Denmark   (SCF optimization)
       Ida-Marie Hoeyvik,       Aarhus University,         Denmark   (Orbital localization, SCF optimization)
@@ -88,28 +89,36 @@
      for further information.
   
   
- Who compiled             | kk
- Host                     | kaspers-mbp-2.st.client.au.dk
- System                   | Darwin-13.4.0
+ Who compiled             | pablo
+ Host                     | pablo-AU
+ System                   | Linux-3.13.0-37-generic
  CMake generator          | Unix Makefiles
- Processor                | i386
+ Processor                | x86_64
  64-bit integers          | OFF
  MPI                      | OFF
- Fortran compiler         | /usr/local/bin/gfortran-4.8
- Fortran compiler version | unknown
- C compiler               | /usr/local/bin/gcc-4.8
- C compiler version       | unknown
- C++ compiler             | /usr/local/bin/g++-4.8
- C++ compiler version     | unknown
- Explicit libs            | -framework vecLib
+ Fortran compiler         | /usr/bin/gfortran
+ Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
+ C compiler               | /usr/bin/gcc
+ C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
+ C++ compiler             | /usr/bin/g++
+ C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
+ BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                          | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
+                          | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
+                          | composer_xe_2015.2.164/mkl/lib/intel64/libmkl_core
+                          | .so;/usr/lib/x86_64-linux-gnu/libpthread.so;/usr/l
+                          | ib/x86_64-linux-gnu/libm.so
+ LAPACK                   | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                          | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
+                          | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
  Static linking           | OFF
- Last Git revision        | 7a5c346268ae2b6d77da4c4736698f2e7a3ec637
- Git branch               | master
- Configuration time       | 2015-08-31 11:44:15.018816
+ Last Git revision        | d3851c5f9cd79119b5c699428dccacf686835bf0
+ Git branch               | pablo/ricc2
+ Configuration time       | 2015-12-14 18:23:15.864411
 
 Start simulation
-     Date and time (Linux)  : Mon Aug 31 13:18:17 2015
-     Host name              : kaspers-mbp-2.st.client.au.dk           
+     Date and time (Linux)  : Mon Dec 14 18:23:31 2015
+     Host name              : pablo-AU                                
                       
  -----------------------------------------
           PRINTING THE MOLECULE.INP FILE 
@@ -119,10 +128,10 @@ Start simulation
   6-31G*                                  
                                           
                                           
-  Atomtypes=1 Angstrom Nosymmetry                             
+  Atomtypes=1 Angstrom                                        
   Charge=1.0 Atoms=2                                          
-  H         0.00000	0.00000		0.00000                          
-  H         0.7375	0.00000		0.00000                           
+  H         0.00000       0.00000         0.00000             
+  H         0.7375        0.00000         0.00000             
                       
  -----------------------------------------
           PRINTING THE LSDALTON.INP FILE 
@@ -143,9 +152,12 @@ Start simulation
   .CANONICAL                                                                                          
   .MEMORY                                                                                             
   2                                                                                                   
-  .EXCITATIONENERGIES                                                                                 
+  *CCRESPONSE                                                                                         
+  .NEXCIT                                                                                             
   1                                                                                                   
   .P_EOM_MBPT2                                                                                        
+  .THRES                                                                                              
+  1.0e-7                                                                                              
   *END OF INPUT                                                                                       
   
   MOLPRINT IS SET TO       0
@@ -178,7 +190,7 @@ BASISSETLIBRARY
    
   CALLING BUILD BASIS WITH DEFAULT REGULAR   BASIS
    
- OPENING FILE/Users/kk/dalton/build_debug/basis/6-31G*
+ OPENING FILE/home/pablo/Work/lsdalton_ricc2/build_dbg/basis/6-31G*
  PRINT MOLECULE AND BASIS IN FULL INPUT
                       
 THE MOLECULE
@@ -244,6 +256,7 @@ We perform the calculation in the standard input basis
     The Screening threshold used for Exchange              :  1.0000E-08
     The Screening threshold used for One-electron operators:  1.0000E-15
  The SCF Convergence Criteria is applied to the gradnorm in OAO basis
+ We activate the Atomic Fragment Optimization Correction (AFOC)
 
  End of configuration!
 
@@ -256,9 +269,9 @@ Matrix AO D  has nnz=        16 sparsity:    100.000 %
   Relative convergence threshold for solver:   1.0000000000000000E-002
   SCF Convergence criteria for gradient norm:   1.0000000000000000E-008
 ** Get Fock matrix number   1
- The Coulomb energy contribution    1.5108131303147025     
- The Exchange energy contribution   0.75540656515735138     
- The Fock energy contribution  -0.75540656515735127     
+ The Coulomb energy contribution    1.5108131303146997     
+ The Exchange energy contribution   0.75540656515734994     
+ The Fock energy contribution  -0.75540656515734983     
 **************************************************************************************###
  it        E(HF)            dE(HF)         exit      alpha RHshift    OAO gradient     ###
 ******************************************************************  ********************###
@@ -272,7 +285,7 @@ Matrix AO F  has nnz=        16 sparsity:    100.000 %
 Matrix OAO D has nnz=        16 sparsity:    100.000 %
 Matrix OAO F has nnz=        16 sparsity:    100.000 %
 ** Get new density 
- OAO gradnorm  0.24090161827297957     
+ OAO gradnorm  0.24090161827297757     
  Number of densities in queue:           0
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  5
 
@@ -289,9 +302,9 @@ No. of matmuls in get_density:    39
  >>>  CPU Time used in SCF iteration is   0.01 seconds
  >>> wall Time used in SCF iteration is   0.01 seconds
 ** Get Fock matrix number   2
- The Coulomb energy contribution    1.3302703981081856     
- The Exchange energy contribution   0.66513519905409269     
- The Fock energy contribution  -0.66513519905409291     
+ The Coulomb energy contribution    1.3302703981081807     
+ The Exchange energy contribution   0.66513519905409035     
+ The Fock energy contribution  -0.66513519905409024     
  0.60000 (xnorm)    0.06577    0.18604   -0.00        1.1560    0.0000         0          1    %%%
  Trust radius based on max norm!
  Large ratio, double trust-radius
@@ -303,7 +316,7 @@ Matrix AO F  has nnz=        16 sparsity:    100.000 %
 Matrix OAO D has nnz=        16 sparsity:    100.000 %
 Matrix OAO F has nnz=        16 sparsity:    100.000 %
 ** Get new density 
- OAO gradnorm   3.4089112487230011E-002
+ OAO gradnorm   3.4089112487228700E-002
  Number of densities in queue:           1
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  5
 
@@ -320,9 +333,9 @@ No. of matmuls in get_density:    43
  >>>  CPU Time used in SCF iteration is   0.01 seconds
  >>> wall Time used in SCF iteration is   0.01 seconds
 ** Get Fock matrix number   3
- The Coulomb energy contribution    1.3021372400485158     
- The Exchange energy contribution   0.65106862002425836     
- The Fock energy contribution  -0.65106862002425769     
+ The Coulomb energy contribution    1.3021372400485123     
+ The Exchange energy contribution   0.65106862002425625     
+ The Fock energy contribution  -0.65106862002425603     
  0.60000 (xnorm)    0.01043    0.02951   -0.00        0.9945    0.9884         1          2    %%%
  Trust radius based on max norm!
  Large ratio, double trust-radius
@@ -334,7 +347,7 @@ Matrix AO F  has nnz=        16 sparsity:    100.000 %
 Matrix OAO D has nnz=        16 sparsity:    100.000 %
 Matrix OAO F has nnz=        16 sparsity:    100.000 %
 ** Get new density 
- OAO gradnorm   2.2543908018451782E-004
+ OAO gradnorm   2.2543908018506735E-004
  Number of densities in queue:           2
 CROP scheme, truncated subspace (CORE) - max. no. of vectors is  5
 
@@ -351,17 +364,17 @@ No. of matmuls in get_density:    41
  >>>  CPU Time used in SCF iteration is   0.01 seconds
  >>> wall Time used in SCF iteration is   0.01 seconds
 ** Get Fock matrix number   4
- The Coulomb energy contribution    1.3023204579986909     
- The Exchange energy contribution   0.65116022899934545     
- The Fock energy contribution  -0.65116022899934545     
+ The Coulomb energy contribution    1.3023204579986860     
+ The Exchange energy contribution   0.65116022899934312     
+ The Fock energy contribution  -0.65116022899934300     
  0.60000 (xnorm)    0.00007    0.00019   -0.00        1.0000    1.0000         2          3    %%%
  Trust radius based on max norm!
  Large ratio, double trust-radius
  Absolute max step allowed is  0.59999999999999998       , resetting trust radius!
   4     -1.1267867121   -0.00000004357    0.00      0.00000   -0.00    3.78E-09  ###
 SCF converged in      4 iterations
- >>>  CPU Time used in **ITER is   0.03 seconds
- >>> wall Time used in **ITER is   0.03 seconds
+ >>>  CPU Time used in **ITER is   0.02 seconds
+ >>> wall Time used in **ITER is   0.02 seconds
 
 Total no. of matmuls in SCF optimization:        188
 
@@ -397,10 +410,10 @@ Calculation of virtual orbital energies converged in     3 iterations!
                    LINSCF ITERATIONS:
   It.nr.               Energy                 OAO Gradient norm
 ======================================================================
-    1            -1.07397628905342568117      0.240901618272980D+00
-    2            -1.12578635352435885153      0.340891124872300D-01
-    3            -1.12678666853814624105      0.225439080184518D-03
-    4            -1.12678671211113745620      0.377574955212527D-08
+    1            -1.07397628905342457095      0.240901618272978D+00
+    2            -1.12578635352435751926      0.340891124872287D-01
+    3            -1.12678666853814402060      0.225439080185067D-03
+    4            -1.12678671211113545780      0.377574963062968D-08
 
       SCF converged !!!! 
          >>> Final results from LSDALTON <<<
@@ -428,10 +441,10 @@ FULL: Local memory use type full :  0.31E-06
 FULL: Distribute matrices        : F
 
  Orbital energies:
-           1 -0.59657745057284461     
-           2  0.23914111383809181     
-           3  0.77351770964802613     
-           4   1.4077264605422231     
+           1 -0.59657745057284584     
+           2  0.23914111383809233     
+           3  0.77351770964802380     
+           4   1.4077264605422239     
  Calculating carmom matrix for DEC calculation...
  Memory set in input to be:    2.000     GB
  Using canonical orbitals as requested in input!
@@ -467,8 +480,8 @@ Singles          =    F
  ### Starting CC iterations
  ### ----------------------
  ###  Iteration     Residual norm          CC energy
- ###      1         0.473366352E-16       -0.173541393E-01
- CCSOL: MAIN LOOP      : 0.346    s
+ ###      1         0.239038650E-15       -0.173541393E-01
+ CCSOL: MAIN LOOP      : 0.161    s
 
 
 -------------------------------
@@ -476,15 +489,14 @@ Singles          =    F
 -------------------------------
 
 Hooray! CC equation is solved!
-CCSOL: Total cpu time    =  0.110E-01 s
-CCSOL: Total wall time   =  0.110E-01 s
+CCSOL: Total cpu time    =  0.108E-01 s
+CCSOL: Total wall time   =  0.100E-01 s
 Doubles amplitudes norm  =  0.8133479E-01
 Total amplitudes norm    =  0.8133479E-01
 Corr. energy             =     -0.0173541393
 Number of CC iterations  =    1
- The Coulomb energy contribution    0.0000000000000000     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -0.0000000000000000     
+
+
  JAC ********************************************************
  JAC        Information for Jacobian eigenvalue solver       
  JAC        ------------------------------------------       
@@ -495,7 +507,7 @@ Number of CC iterations  =    1
  JAC 
  JAC Start guess for eigenvalues
  JAC ---------------------------
- JAC       1    0.5615348896       (singles ex.)
+ JAC       1    0.8357185644       (singles ex.)
  JAC 
  JAC ********************************************************
  JAC
@@ -505,21 +517,15 @@ Number of CC iterations  =    1
  JAC     1       1        0.57888903         0.23134273        F
  JAC     1       2        0.56427001         0.11638147E-01    F
  JAC     1       3        0.56408078         0.23184420E-02    F
- JAC     1       4        0.56408192         0.16063536E-14    T
- JAC 
- JAC 
- JAC 
- JAC ******************************************************************************
- JAC CC excitation energies
- JAC ******************************************************************************
- JAC 
- JAC      Exci.    Hartree           eV            cm-1           ||T1|| (%)
- JAC       1      0.5640819       15.34946       123801.7         99.21
- JAC 
- JAC ******************************************************************************
- JAC 
- JAC 
- JAC 
+ JAC     1       4        0.56408192         0.11284465E-14    T
+
+
+ ******************************************************************************
+ *                        MP2      excitation energies                        *
+ ******************************************************************************
+
+       Exci.    Hartree           eV            cm-1           ||T1|| (%)
+        1      0.5640819       15.34946       123801.7         99.21
 
 
 
@@ -535,36 +541,32 @@ Number of CC iterations  =    1
 
 
 
-             **********************************************************
-             *                   CC ENERGY SUMMARY                    *
-             **********************************************************
+   ******************************************************************************
+   *                             CC ENERGY SUMMARY                              *
+   ******************************************************************************
 
-               E: Hartree-Fock energy :       -1.1267867121
-               E: Correlation energy  :       -0.0173541393
-               E: Total MP2 energy    :       -1.1441408514
+     E: Hartree-Fock energy                            :       -1.1267867121
+     E: Correlation energy                             :       -0.0173541393
+     E: Total MP2 energy                               :       -1.1441408514
 
 
 
  CC Memory summary
  -----------------
- Allocated memory for array4   :  0.1088E-02 GB
+ Allocated memory for array4   :  0.1072E-02 GB
  Memory in use for array4      :   0.000     GB
  Max memory in use for array4  :  0.5840E-05 GB
  ------------------
- Allocated memory for array3   :   0.000     GB
- Memory in use for array3      :   0.000     GB
- Max memory in use for array3  :   0.000     GB
- ------------------
 
 
 ------------------------------------------------------
-Total CPU  time used in CC           :        0.738619     s
-Total Wall time used in CC           :        0.740000     s
+Total CPU  time used in CC           :        0.326645     s
+Total Wall time used in CC           :        0.327000     s
 ------------------------------------------------------
 
 
-Hostname       : kaspers-mbp-2.st.client.au.dk                     
-Job finished   : Date: 31/08/2015   Time: 13:18:18
+Hostname       : pablo-AU                                          
+Job finished   : Date: 14/12/2015   Time: 18:23:31
 
 
 
@@ -574,8 +576,8 @@ Job finished   : Date: 31/08/2015   Time: 13:18:18
 
 
 
- >>>  CPU Time used in *SCF is   1.06 seconds
- >>> wall Time used in *SCF is   1.06 seconds
+ >>>  CPU Time used in *SCF is   0.47 seconds
+ >>> wall Time used in *SCF is   0.47 seconds
 
 Total no. of matmuls used:                       216
 Total no. of Fock/KS matrix evaluations:           4
@@ -633,7 +635,7 @@ Total no. of Fock/KS matrix evaluations:           4
   Max allocated memory, complex(complexk)              0.000 Byte
   Max allocated memory, integer                        9.505 kB
   Max allocated memory, logical                        0.728 kB
-  Max allocated memory, character                      1.760 kB
+  Max allocated memory, character                      1.856 kB
   Max allocated memory, AOBATCH                       10.240 kB
   Max allocated memory, DECORBITAL                     0.000 Byte
   Max allocated memory, DECFRAG                        0.000 Byte
@@ -671,9 +673,9 @@ Total no. of Fock/KS matrix evaluations:           4
 
   Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
   This is a non MPI calculation so naturally no memory is allocated on slaves!
- >>>  CPU Time used in LSDALTON is   1.07 seconds
- >>> wall Time used in LSDALTON is   1.07 seconds
+ >>>  CPU Time used in LSDALTON is   0.48 seconds
+ >>> wall Time used in LSDALTON is   0.48 seconds
 
 End simulation
-     Date and time (Linux)  : Mon Aug 31 13:18:18 2015
-     Host name              : kaspers-mbp-2.st.client.au.dk           
+     Date and time (Linux)  : Mon Dec 14 18:23:31 2015
+     Host name              : pablo-AU                                

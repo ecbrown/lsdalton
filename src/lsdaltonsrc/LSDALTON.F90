@@ -619,7 +619,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            ! Calculate excitation energies using local approximations:
            if (DECinfo%lccx) then
 #ifdef VAR_DEC
-              call local_cc_excitation_energy_driver(F(1),D(1),S,ls,config)
+              call local_cc_excitation_energy_driver(ls,config,.false.,D(1),F(1))
 #else
               call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif
@@ -774,7 +774,11 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   DECcalculationHFrestart: if ( (DECinfo%doDEC .and. DECinfo%HFrestart) ) then
      CALL Print_Memory_info(lupri,'before dec_main_prog_file')
 #ifdef VAR_DEC
-     call dec_main_prog_file(ls,config)
+     if (DECinfo%lccx) then
+        call local_cc_excitation_energy_driver(ls,config,.true.,D(1),F(1))
+     else
+        call dec_main_prog_file(ls,config)
+     end if
 #else
      call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif

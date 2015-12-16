@@ -267,6 +267,7 @@ set(DEC_SOURCES
     src/deccc/snoop_tools.F90
     src/deccc/decmpi.F90
     src/deccc/decmpiSlave.F90
+    src/deccc/ricc2.F90
     )
 set(GEOOPT_SOURCES
     src/geomopt/LSopt-input.F90

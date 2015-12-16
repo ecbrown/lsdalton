@@ -489,45 +489,52 @@ contains
   ! spaces required to describe a given excitation energy.
   ! We then solve the amplitude and eigenvalue problem in the minimal
   ! space and repeat with increased orbital spaces until convergence.
-  subroutine local_cc_excitation_energy_driver(F,D,S,ls,config)
+  subroutine local_cc_excitation_energy_driver(ls,config,restart,D,F)
 
      implicit none
 
-     !> AO Fock, density and overlap matrices
-     type(Matrix), intent(inout) :: F, D, S
      !> Integral settings
      type(lsitem), intent(inout) :: ls
      !> General configuration settings
      type(configItem), intent(in) :: config
+     !> Restarting from HF and response 
+     logical, intent(in) :: restart
+     !> density and AO-fock matrices
+     type(Matrix), intent(inout) :: D, F
 
      ! Local variables
+     type(fullmolecule) :: molecule
      type(Matrix),pointer :: trans(:)
      type(Matrix) :: Uocc, Vvir, NTO, C
      type(Matrix) :: tempm1, tempm2
 
-     real(realk) :: norm, xvec, yvec, ener
+     real(realk) :: norm, xvec, yvec, ener, oldx
      real(realk), pointer :: optwrk(:), sv(:)
 
-     integer :: p,q,a,i,n,nsv,ncor,nval
+     integer :: p,q,a,i,n,nsv,ncor,nval,iter,nfco
      integer :: nexci,nocc,nvir,ndim,nolmo, nvlmo, nato
-     integer :: lupri,luerr,lun
+     integer :: output,lun
      integer :: INFO, lwork
      integer, pointer :: iwork(:)
 
      character(len=30) :: filename
      character(len=80) :: word
 
-     lupri = config%lupri
-     luerr = config%luerr
+     ! Initialization
+     ! **************
+     output = DECinfo%output
+     call lccx_init_molecule(molecule,ls,restart,D,F)
 
-     ndim = S%nrow
-     ncor = count_ncore(ls)
-     nato = get_num_atoms(ls)
-     nocc = config%decomp%nocc
-     nval = nocc - ncor
-     nvir = ndim - nocc
+     ndim = molecule%nbasis
+     ncor = molecule%ncore
+     nato = molecule%natoms
+     nocc = molecule%nocc
+     nval = molecule%nval
+     nvir = molecule%nvirt
+     nfco = 0
+     if (DECinfo%frozencore) nfco = ncor
      nsv = min(nval,nvir)
-     nexci = config%decomp%cfg_rsp_nexcit
+     nexci = DECinfo%ccresp%nexcit
 
      call mem_alloc(sv,nsv)
      call mat_init(NTO,ndim,ndim)
@@ -561,10 +568,10 @@ contains
         enddo
         i = i -1
         if (i<1) then
-           call lsquit("ERROR: NTOs singular values do not make sence in LCCX",lupri)
+           call lsquit("ERROR: NTOs singular values do not make sence in LCCX",output)
         else
-           write(lupri,'(/,x,a,i5,a)') "LCCX: The first ",i," NTO are frozen, the rest are localized"
-           write(lupri,'(x,a,F8.3,/)') "LCCX: smallest frozen NTO's relative sv^2",100*sv(i)*sv(i)/norm,"%"
+           write(output,'(/,x,a,i5,a)') "LCCX: The first ",i," NTO are frozen, the rest are localized"
+           write(output,'(x,a,F8.3,/)') "LCCX: smallest frozen NTO's relative sv^2",100*sv(i)*sv(i)/norm,"%"
         end if
 
 
@@ -587,38 +594,88 @@ contains
         NTO%elms(1+ndim*(ncor+i):nocc*ndim) = tempm1%elms(1+ndim*ncor:ndim*nolmo)
         NTO%elms(1+ndim*(nocc+i):ndim*ndim) = tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo))
         call mat_free(tempm1)
+  
+        ! MO Fock matrix and MO coef in molecule structure
+        call molecule_generate_basis(molecule,NTO%elms)
+        call molecule_mo_fock(molecule)
+
+        ! Get absolute overlap matrix for space selection
+        call molecule_init_abs_overlap(molecule,ls)
+
+        ! Get carthesian moments
+        call molecule_get_carmom(molecule,ls)
+
+        !> Interatomic distances in atomic units
+        call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
+        call GetDistances(molecule,ls,output) 
 
 
         ! Get excitation energy:
         ! **********************
-#ifdef VAR_DEC
-        DECinfo%JacobianNumEival = n
-        DECinfo%nNTO_pairs=i
+        DECinfo%ccresp%nexcit = n
+        DECinfo%ccresp%nNTO_pairs=i
+        iter=1
+        call setup_lccx(nocc-nfco,nvir,nato,iter)
+        call dec_main_prog(ls,config,molecule,D,ener)
+        oldx = DECinfo%ccresp%LCCX_exci
 
-        ! Include Only EOS around main NTO
-        DECinfo%LCCX_norb=0
-        write(DECinfo%output,'(/,x,a,i4)') "LCCX: ite 1 # orbs around each NTO",DECinfo%LCCX_norb
-        call dec_main_prog_input(ls,config,F,D,NTO,ener)
+        ! Loop until convergence:
+        ! ***********************
+        ! FIXME: Introduce proper maxiter and threshold
+        do iter=2,DECinfo%ccresp%lccx_maxit
+           call setup_lccx(nocc-nfco,nvir,nato,iter)
+           call dec_main_prog(ls,config,molecule,D,ener)
 
-        ! Include 5 average atom around each NTO
-        DECinfo%LCCX_norb=ceiling(5.0E0_realk*ndim/nato)
-        write(DECinfo%output,'(x,a,i4)') "LCCX: ite 2 # orbs around each NTO",DECinfo%LCCX_norb
-        call dec_main_prog_input(ls,config,F,D,NTO,ener)
+           ! check convergence
+           ! -----------------
+           if (abs(oldx-DECinfo%ccresp%LCCX_exci)< DECinfo%ccresp%lccx_thr) then
+              write(output,'(x,a,i4)') "LCCX: excitation energy converged in iter:",iter
+              write(output,'(x,a,F10.5)') "LCCX: excitation energy =",DECinfo%ccresp%LCCX_exci
+              exit
+           else
+              write(output,'(x,a,i4)') "LCCX: excitation energy NOT converged yet:",iter
+              write(output,'(x,a,F10.5)') "LCCX: excitation energy =",DECinfo%ccresp%LCCX_exci
+              oldx = DECinfo%ccresp%LCCX_exci
+           end if
 
-        ! Include all orbitals
-        DECinfo%LCCX_norb=ndim
-        write(DECinfo%output,'(x,a,i4)') "LCCX: ite 3 # orbs around each NTO",DECinfo%LCCX_norb
-        call dec_main_prog_input(ls,config,F,D,NTO,ener)
-#else
-        call lsquit('DEC with LCCX requires -DVAR_DEC (-DENABLE_DEC=ON) ',lupri)
-#endif
+           ! quick if the full molecule is included
+           ! --------------------------------------
+           if ((DECinfo%ccresp%LCCX_nocc + DECinfo%ccresp%LCCX_nvir) >= ndim) then
+              write(output,'(x,a,i4)') "LCCX: full orbital space has been included (quiting)"
+              exit
+           end if
+        end do
 
      end do exci
 
+     ! Restore input matrices
+     if (.not. restart) then
+        if(DECinfo%noaofock) then
+           ! We need to read Fock file first because it 
+           ! is not stored in full molecule structure.
+           call molecule_get_fock(molecule,ls)
+        end if
+
+        call mat_init(F,ndim,ndim)
+        call mat_set_from_full(Molecule%fock%elm2,1.0_realk,F)
+     end if
+
+     ! Delete molecule structure
+     call molecule_finalize(molecule,.true.)
      call mem_dealloc(sv)
      call mat_free(NTO)
 
   end subroutine local_cc_excitation_energy_driver
 
+  ! setup number of occupied and virtual orbitals to be included in 
+  ! orbital space based on iteration idex and number of average atoms
+  subroutine setup_lccx(no,nv,na,it)
+     implicit none
+     integer, intent(in) :: no,nv,na,it
+
+     DECinfo%ccresp%LCCX_nocc = it*ceiling(real(no*DECinfo%ccresp%lccx_navat)/na)
+     DECinfo%ccresp%LCCX_nvir = it*ceiling(real(nv*DECinfo%ccresp%lccx_navat)/na)
+
+  end subroutine setup_lccx
 
 end module dec_main_mod

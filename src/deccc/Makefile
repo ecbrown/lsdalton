@@ -54,6 +54,7 @@ F90_OBJS = dec_settings.o \
 	full_ls_thc_rimp2.o\
 	snoop_main.o\
 	snoop_tools.o\
+	ricc2.o\
 	dec_main.o
 
 
