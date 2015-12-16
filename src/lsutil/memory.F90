@@ -584,10 +584,8 @@ INTERFACE mem_alloc
       !print *,sizeof(LSMATRIXitem)
       !print *,sizeof(MATRIXitem)
       !print *,sizeof(OVERLAPitem)
-      !#ifdef MOD_UNRELEASED
       !print *,sizeof(lvec_dataitem)
       !print *,sizeof(lattice_cellitem)
-      !#endif
 
 #endif
    end subroutine set_sizes_of_types

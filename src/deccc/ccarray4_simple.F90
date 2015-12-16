@@ -12,7 +12,9 @@ module array4_simple_operations
   use dec_typedef_module
   use files!,only: lsopen,lsclose
   use LSTIMING!,only:lstimer
+#ifdef VAR_ENABLE_TENSORS
   use reorder_frontend_module
+#endif
 
   ! DEC DEPENDENCIES (within deccc directory)   
   ! *****************************************
