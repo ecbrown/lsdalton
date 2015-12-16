@@ -4,6 +4,7 @@
 !> \date 2015
 MODULE LaplaceTransformMOD
   use precision
+  use memory_handling
   public :: get_laplace_quadrature_points
 
   private
@@ -31,62 +32,76 @@ contains
     !local variables
     integer :: ix, jx, ax, bx, s, N_tot, N_virt, N_occ, alpha, iterations
     integer :: xsize
-    integer, parameter :: xsize_max = 262144 !Is this reasonable?
-    real(realk) :: x(nocc**2*nvirt**2)      !Fix this allocation
-    real(realk) :: x_reduced(xsize_max)     !Should this be allocated anyway or only if used?
+    integer(kind=long) :: xsize8
+    integer, parameter :: xsize_max = 262144
+    real(realk),pointer :: x(:)    !x(nocc**2*nvirt**2)      !Fix this allocation
+!    real(realk) :: x_reduced(xsize_max)     !Should this be allocated anyway or only if used?
     real(realk) :: xmin, xmax, lsq_q1, lsq_q2, eps_aij, step
     real(realk) :: t(omega), w(omega)
     N_tot = nlines
     N_occ = nocc
     N_virt = nvirt
-    xsize = nocc**2*nvirt**2
+    xsize8 = (nocc**2)*1_long*(nvirt**2) !without a 64 bit integer this could cause an integer overflow. 
     ! write (*,*) 'xsize', xsize
     xmin = 2.0E0_realk*(eps(N_occ+1) - eps(N_occ))
     xmax = 2.0E0_realk*(eps(N_tot) - eps(1))
     ! xmin = 1.0E0_realk
     ! xmax = 1.9E0_realk
     ! write (*,*) 1/xmin, 1/xmax
-    if (xsize > xsize_max) then
-       ! write (*,*) 'OLD'
-       s = 1
-       do ix = 1, N_occ
-          do jx = 1, N_occ
-             do ax = N_occ + 1, N_tot
-                eps_aij = (eps(ax) - eps(ix) - eps(jx))
-                do bx = N_occ + 1, N_tot
-                   x(s) = eps_aij + eps(bx)
-                   s = s+1
-                end do
-             end do
-          end do
-       end do
+    if (xsize8 .LT. xsize_max) then
+       !write (*,*) 'OLD'
+       xsize = nocc**2*nvirt**2
+       call mem_alloc(x,xsize,'LT:xA')
+       call buildX(N_occ,N_virt,N_tot,eps,x)
        ! write (*,*) 'x', x
        ! stop
-
-       call alternate(w, t, omega, iterations, xmin, xmax, x, xsize)
-       call q_error(lsq_q1, lsq_q2, w, t, omega, x, xsize)
     else
+       xsize = xsize_max
+       call mem_alloc(x,xsize,'LT:xB')
        ! write (*,*) 'NEW'
        ! check for fenceposts!
        step = (xmax - xmin)/(xsize_max-1)
-       x_reduced(1) = xmin
-       x_reduced(xsize_max) = xmax
+       x(1) = xmin
+       x(xsize_max) = xmax
        ! write (*,*) 1, xmin
+       !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(s) SHARED(xmin,step,x)
        do s = 1, xsize_max-2
-          x_reduced(s+1) = (xmin + s*step)
-          ! write (*,*) s+1, xmin + s*step
+          x(s+1) = (xmin + s*step)
+!           write (*,*) s+1, xmin + s*step
        end do
+       !$OMP END PARALLEL DO
        ! write (*,*) xsize_max, xmax
        ! write (*,*) 'x', x_reduced
        ! stop
-       call alternate(w, t, omega, iterations, xmin, xmax, x_reduced, xsize_max)
-       call q_error(lsq_q1, lsq_q2, w, t, omega, x_reduced, xsize_max)
     end if
+    call alternate(w, t, omega, iterations, xmin, xmax, x, xsize)
+    call q_error(lsq_q1, lsq_q2, w, t, omega, x, xsize)
     w_out(:) =  w(:)
     t_out(:) = -t(:)              ! Flip sign due to Thomas' convention
 
   end subroutine get_laplace_quadrature_points
 
+  subroutine buildX(N_occ,N_virt,N_tot,eps,x)   
+    implicit none
+    integer,intent(in) :: N_occ,N_virt,N_tot
+    real(realk),intent(in) :: eps(N_tot)
+    real(realk),intent(inout) :: x(N_virt,N_virt,N_occ,N_occ)
+    !local variables
+    integer :: ix,jx,ax,bx
+    real(realk) :: eps_aij
+    !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) PRIVATE(ix,jx,ax,eps_aij,bx) SHARED(N_occ,N_virt,eps,x)
+    do ix = 1, N_occ
+       do jx = 1, N_occ
+          do ax = 1, N_virt
+             eps_aij = (eps(N_occ+ax) - eps(ix) - eps(jx))
+             do bx = 1, N_virt
+                x(bx,ax,jx,ix) = eps_aij + eps(N_occ+bx)
+             end do
+          end do
+       end do
+    end do
+    !$OMP END PARALLEL DO
+  end subroutine buildX
 
   ! ============================================================================ !
   ! exponents
@@ -134,7 +149,7 @@ contains
     integer, parameter :: maxitr = 512
     real(realk) :: w_err, t_err, q1_old, q2_old, q1, q2
     real(realk), parameter :: tolerance = 1.0e-008_realk
-    real(realk), parameter :: hard_tolerance = 1.0e-004
+    real(realk), parameter :: hard_tolerance = 1.0e-006_realk
     real(realk), parameter :: minsum_w = 1.0e-3_realk
     real(realk) :: w_new(omega), t_new(omega), w_old(omega), t_old(omega), w_storage(omega), t_storage(omega)
     logical :: kosher_p, converged_p
@@ -220,12 +235,13 @@ contains
 
     integer :: k, l, m, info0, info1, s
     real(realk) :: x0
+    real(realk),pointer :: g(:) !xsize
     real(realk) :: work(5*omega)
-    real(realk) :: gradient(omega), eigvals(omega), tmp(omega), g(xsize)
+    real(realk) :: gradient(omega), eigvals(omega), tmp(omega)
     real(realk) :: hessian(omega, omega), U(omega, omega)
     real(realk), parameter :: epsilon = 1.0e-006_realk
     logical :: kosher_input_p
-
+    call mem_alloc(g,xsize,'LT:g')
     kosher_input_p = .true.
 
     do k = 1, omega
@@ -257,13 +273,14 @@ contains
           if (abs(x0) > epsilon) then
              x0 = 1.0E0_realk/x0
           else
-             x0 = 0
+             x0 = 0.0E0_realk
           end if
           tmp(l) = tmp(l)*x0
        end do
 
        w = -matmul(U, tmp)
     end if
+    call mem_dealloc(g)
   end subroutine get_w0
 
 
@@ -283,7 +300,7 @@ contains
     integer :: k, l, m, info0, info1, itr
     real(realk) :: h_lm, x0, q1, q2, q1_prev, q2_prev
     real(realk) :: work(5*omega)
-    real(realk) :: diff_y_fx(xsize), g(xsize)
+    real(realk),pointer :: diff_y_fx(:), g(:)
     real(realk) :: gradient(omega), eigvals(omega), k1(omega), k2(omega)
     real(realk) :: t(omega), delta(omega), t_tmp(omega)
     real(realk) :: hessian(omega, omega), U(omega, omega), eig_inv(omega, omega)
@@ -291,11 +308,14 @@ contains
     real(realk), parameter :: tolerance2 = 1.0e-004_realk
     integer, parameter :: maxitr = 512
     logical :: converged_p, kosher_input_p
-
+    call mem_alloc(diff_y_fx,xsize,'LT:diff_y_fx')
+    call mem_alloc(g,xsize,'LT:g2')
     kosher_input_p = .true.
     t(:) = t_in(:)
     itr = 1
     converged_p = .false.
+
+!    call q_error(q1_prev, q2_prev, w, t_in, omega, x, xsize)
     q1_prev = 2.0E9_realk
     q2_prev = 2.0E9_realk
 
@@ -310,7 +330,9 @@ contains
           diff_y_fx(k) = 1.0E0_realk/x(k)
        enddo
        do k = 1, omega
-          diff_y_fx(:) = diff_y_fx(:) - w(k)*exp(-t(k)*x(:))
+          do l = 1, xsize
+             diff_y_fx(l) = diff_y_fx(l) - w(k)*exp(-t(k)*x(l))
+          enddo
        end do
        do l = 1, omega
           ! g(xs) may be: 1 or xs^2
@@ -319,7 +341,7 @@ contains
           ! gradient(l) = -2.0E0_realk*sum((x(:)*w(l)*exp(-t(l)*x(:)))*diff_y_fx)
 
           ! else if g(xs) = xs**2 then
-          gradient(l) = -2.0E0_realk*sum((x(:)**3*w(l)*exp(-t(l)*x(:)))*diff_y_fx)
+          gradient(l) = -2.0E0_realk*sum((x(:)**3*w(l)*exp(-t(l)*x(:)))*diff_y_fx(:))
           if (gradient(l) /= gradient(l)) then
              kosher_input_p = .false.
           end if
@@ -352,9 +374,9 @@ contains
           do k = 1, omega
              x0 = eigvals(k)
              if (abs(x0) > tolerance) then
-                x0 = 1/x0
+                x0 = 1.0E0_realk/x0
              else
-                x0 = 0
+                x0 = 0.0E0_realk
              end if
              eig_inv(k, k) = x0
           end do
@@ -385,6 +407,8 @@ contains
     else
        t_out(:) = t_in(:)
     end if
+    call mem_dealloc(diff_y_fx)
+    call mem_dealloc(g)
 
   end subroutine get_t_given_w
 
@@ -407,7 +431,7 @@ contains
     lsq_q1 = 0.0E0_realk
     lsq_q2 = 0.0E0_realk
     do s = 1, xsize
-       q = (sum(w(:)*exp(-t(:)*x(s))) - 1./x(s))**2
+       q = (sum(w(:)*exp(-t(:)*x(s))) - 1.0E0_realk/x(s))**2
        lsq_q1 = lsq_q1 + q
        lsq_q2 = lsq_q2 + q*x(s)**2
     end do
