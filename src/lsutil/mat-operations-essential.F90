@@ -20,20 +20,20 @@ MODULE matrix_operations
   use precision
   use lstiming
   use lsparameters
-  use memory_handling, only: mem_allocated_global
+  use memory_handling!, only: mem_allocated_global
   use matrix_module
-  use matrix_operations_dense, only: mat_dense_TrAB,mat_dense_Tr,mat_dense_sqnorm2,&
-     &mat_dense_dotproduct,mat_dense_outdia_sqnorm2,mat_dense_outdia_sqnorm2
-  use matrix_operations_scalapack, only: scalapack_mpi_set,scalapack_comm,&
-     &scalapack_mynum,scalapack_member,scalapack_nodtot,BLOCK_SIZE,mat_scalapack_dotproduct,&
-     &mat_scalapack_Tr,mat_scalapack_TrAB,mat_scalapack_outdia_sqnorm2,mat_scalapack_sqnorm2
-  use matrix_operations_pdmm, only: mat_pdmm_dotproduct,mat_pdmm_TrAB,mat_pdmm_sqnorm2,&
-     &pdmm_mpi_set,pdmm_comm,pdmm_mynum,pdmm_member,pdmm_nodtot,BLOCK_SIZE_PDM
+  use matrix_operations_dense!, only: mat_dense_TrAB,mat_dense_Tr,mat_dense_sqnorm2,&
+     !&mat_dense_dotproduct,mat_dense_outdia_sqnorm2,mat_dense_outdia_sqnorm2
+  use matrix_operations_scalapack!, only: scalapack_mpi_set,scalapack_comm,&
+     !&scalapack_mynum,scalapack_member,scalapack_nodtot,BLOCK_SIZE,mat_scalapack_dotproduct,&
+     !&mat_scalapack_Tr,mat_scalapack_TrAB,mat_scalapack_outdia_sqnorm2,mat_scalapack_sqnorm2
+  use matrix_operations_pdmm!, only : mat_pdmm_dotproduct,mat_pdmm_TrAB,mat_pdmm_sqnorm2,&
+     !&pdmm_mpi_set,pdmm_comm,pdmm_mynum,pdmm_member,pdmm_nodtot,BLOCK_SIZE_PDM
   use matrix_op_unres_dense
-  use matrix_operations_csr, only: mat_csr_dotproduct,mat_csr_TrAB,mat_csr_Tr,mat_csr_outdia_sqnorm2,mat_csr_sqnorm2
+  use matrix_operations_csr!, only: mat_csr_dotproduct,mat_csr_TrAB,mat_csr_Tr,mat_csr_outdia_sqnorm2,mat_csr_sqnorm2
 #ifdef VAR_MPI
   use infpar_module, only: infpar
-  use lsmpi_type, only: init_mpi_subgroup
+  use lsmpi_type!, only: init_mpi_subgroup
   use lsmpi_param
   use lsmpi_Bcast
   use lsmpi_Buffer
