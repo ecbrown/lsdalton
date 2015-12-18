@@ -4,5 +4,7 @@ blacklist=(
       'ThomasK/Laplace'
       'ThomasK/RobustMcWeeny'
       'ThomasK/ScalapackBranch'
+      'ThomasK/ScalapackBranch'
       'ThomasK/THC'
+      'ThomasK/NoLevel3CMODiagLCM'
       )
