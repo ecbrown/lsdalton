@@ -24,7 +24,7 @@ clean :
 
 
 Makefile.depend depend: $(F90_OBJS:.o=.F90)
-	../tools/f90dep.pl $(CPPFLAGS) $(INCLUDES) -M../lsutil -M../LSint -M../linears -M../responsesolver -M../SolverUtilities -- $(F90_OBJS:.o=.F90) > Makefile.depend
+	../../tools/f90dep.pl $(CPPFLAGS) $(INCLUDES) -M../lsutil -M../LSint -M../linears -M../responsesolver -M../SolverUtilities -- $(F90_OBJS:.o=.F90) > Makefile.depend
 
 include Makefile.depend
 ######################################################################
