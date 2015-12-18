@@ -2460,10 +2460,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    call mem_alloc( Cv_d,     nb, nv )
    call mem_alloc( oofock_d, no, no )
    call mem_alloc( vvfock_d, nv, nv )
-   call tensor_minit(Uo,   [no,no],  2, local=local, atype="TDPD", tdims = [os,os] )
-   call tensor_minit(Uv,   [nv,nv],  2, local=local, atype="TDPD", tdims = [vs,vs] )
-   !call tensor_minit(Uo,   [no,no],  2, local=local, atype="REAR", tdims = [os,os] )
-   !call tensor_minit(Uv,   [nv,nv],  2, local=local, atype="REAR", tdims = [vs,vs] )
+   !call tensor_minit(Uo,   [no,no],  2, local=local, atype="TDPD", tdims = [os,os] )
+   !call tensor_minit(Uv,   [nv,nv],  2, local=local, atype="TDPD", tdims = [vs,vs] )
+   call tensor_minit(Uo,   [no,no],  2, local=local, atype="REAR", tdims = [os,os] )
+   call tensor_minit(Uv,   [nv,nv],  2, local=local, atype="REAR", tdims = [vs,vs] )
    call tensor_minit( oo_fock, [no,no], 2, bg=bg )
    call tensor_minit( vv_fock, [nv,nv], 2, bg=bg )
 
@@ -2528,20 +2528,20 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call mem_dealloc( fvirt )
    end if
 
-   call tensor_mv_dense2tiled(Uo,.not.local,dealloc_local = .false.)
-   call tensor_mv_dense2tiled(Uv,.not.local,dealloc_local = .false.)
-   !if(.not. local)then
-   !   call tensor_sync_replicated(Uo)
-   !   call tensor_sync_replicated(Uv)
-   !endif
+   !call tensor_mv_dense2tiled(Uo,.not.local,dealloc_local = .false.)
+   !call tensor_mv_dense2tiled(Uv,.not.local,dealloc_local = .false.)
+   if(.not. local)then
+      call tensor_sync_replicated(Uo)
+      call tensor_sync_replicated(Uv)
+   endif
 
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! 
    !transform input to the diagonal basis!
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-   if(trafo_m2)   call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=m2%elm1)
-   !if(trafo_m2)   call tensor_transform_basis([Uo,Uv],2,[ m2   ], [[2,1]], [[1,1]], 2, 1)
-   if(trafo_m4)   call tensor_transform_basis([Uo,Uv],2,[ m4   ], [[2,1,2,1]], [[1,1,1,1]], 4, 1)
-   if(trafo_vovo) call tensor_transform_basis([Uo,Uv],2,[ VOVO ], [[2,1,2,1]], [[1,1,1,1]], 4, 1)
+   !if(trafo_m2)   call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=m2%elm1)
+   if(trafo_m2)   call tensor_transform_basis([Uo,Uv],2,[ m2   ], [[2,1]    ], [[1,1]    ], 2, 1,bg=bg_was_init)
+   if(trafo_m4)   call tensor_transform_basis([Uo,Uv],2,[ m4   ], [[2,1,2,1]], [[1,1,1,1]], 4, 1,bg=bg_was_init)
+   if(trafo_vovo) call tensor_transform_basis([Uo,Uv],2,[ VOVO ], [[2,1,2,1]], [[1,1,1,1]], 4, 1,bg=bg_was_init)
 
    if(fragment_job.and.use_pnos)then
       call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vv=frag%VirtMat,oo=frag%OccMat)
@@ -3173,12 +3173,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call tensor_transform_basis( [Uo,Uv], 2, [p4,VOVO], [[2,1,2,1],[2,1,2,1]], [[2,2,2,2],[2,2,2,2]], 4, 2,bg=bg_was_init)
    end if
    if(use_singles)then
-      !FIXME: all can local trans and local can trans should be replaced by
-      !tensor_transform_basis
-      call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=p2%elm1)
+      !call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=p2%elm1)
+      call tensor_transform_basis([Uo,Uv], 2, [p2], [[2,1]], [[2,2]], 2, 1,bg=bg_was_init)
    endif
 
-   if(trafo_m2) call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=m2%elm1 )
+   !if(trafo_m2) call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=m2%elm1 )
+   if(trafo_m2) call tensor_transform_basis([Uo,Uv],2,[ m2 ], [[2,1]], [[2,2]], 2, 1)
    if(trafo_m4) call tensor_transform_basis([Uo,Uv],2, [m4], [[2,1,2,1]], [[2,2,2,2]], 4, 1, bg=bg_was_init)
 
    if(fragment_job.and.use_pnos)then
