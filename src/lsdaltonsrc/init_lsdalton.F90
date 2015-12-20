@@ -44,7 +44,7 @@ SUBROUTINE init_lsdalton_and_get_lsitem(lupri,luerr,nbast,ls,config)
    TYPE(lsitem),target,intent(inout) :: ls
    !> configuration structure initialized according to information in LSDALTON.INP and MOLECULE.INP
    type(configItem),intent(inout)    :: config
-   logical             :: doDFT
+   logical             :: doDFT,doprint
    REAL(REALK) :: TIMSTR,TIMEND
    real(realk) :: DUMMY(1,1)
 
@@ -53,6 +53,7 @@ SUBROUTINE init_lsdalton_and_get_lsitem(lupri,luerr,nbast,ls,config)
    call lsmpi_print(lupri)
 #ifdef BINARY_INFO_AVAILABLE
    call print_binary_info(lupri)
+   WRITE(lupri,*)' '
 #endif
 
    ! Timing of individual steps
@@ -69,9 +70,9 @@ SUBROUTINE init_lsdalton_and_get_lsitem(lupri,luerr,nbast,ls,config)
    ls%input%dalton = config%integral
 
    doDFT = config%opt%calctype.EQ.config%opt%dftcalc
-
+   doprint = .false.
    ! Initialize lsitem structure
-   call ls_init(ls,lupri,luerr,nbast,config%integral,doDFT,config%doDEC,.true.)
+   call ls_init(ls,lupri,luerr,nbast,config%integral,doDFT,config%doDEC,doprint)
    call set_final_config_and_print(lupri,config,ls,nbast)
 
    ! eventually empirical dispersion correction in case of dft
@@ -211,20 +212,20 @@ SUBROUTINE print_intro(lupri)
 #endif
   WRITE(LUPRI,*)' '
   WRITE(LUPRI,*)'    ******************************************************************    '
-  WRITE(LUPRI,*)'    **********  LSDALTON - An electronic structure program  **********    '
+  WRITE(LUPRI,*)'    **********  LSDalton - An electronic structure program  **********    '
   WRITE(LUPRI,*)'    ******************************************************************    '
   WRITE(LUPRI,*)' '
   write(LUPRI,*)' '
 
 #ifdef BINARY_INFO_AVAILABLE
-  WRITE (LUPRI,'(5X,A)')' This is output from LSDALTON '//DALTON_VERSION
+  WRITE (LUPRI,'(4X,A)')'This is output from LSDalton '//DALTON_VERSION
 #else
-  WRITE (LUPRI,'(5X,A)')' This is output from LSDALTON '
+  WRITE (LUPRI,'(4X,A)')'This is output from LSDalton '
 #endif
   write(LUPRI,*)' '
   write(lupri,*)' '
 
-  WRITE(LUPRI,'(5X,A)')&
+  WRITE(LUPRI,'(4X,A)')&
        &' IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,',&
        &' THE FOLLOWING PAPER SHOULD BE CITED:',&
        &' ',&
@@ -260,38 +261,38 @@ SUBROUTINE print_intro(lupri)
   write(lupri,*)' '
 
 
-  WRITE(LUPRI,'(5X,A)')&
+  WRITE(LUPRI,'(4X,A)')&
   &  '                                           ',&
-       &  ' LSDALTON authors in alphabetical order (main contribution(s) in parenthesis)',&
-       &  ' ----------------------------------------------------------------------------',&
-       &  ' Vebjoern Bakken,         University of Oslo,        Norway    (Geometry optimizer)',&
-       &  ' Radovan Bast,            UiT The Arctic University of Norway  (CMake, Testing)',&
-       &  ' Pablo Baudin,            Aarhus University,         Denmark   (DEC,CCSD)',&
-       &  ' Sonia Coriani,           University of Trieste,     Italy     (Response)',&
-       &  ' Patrick Ettenhuber,      Aarhus University,         Denmark   (CCSD)',&
-       &  ' Janus Juul Eriksen,      Aarhus University,         Denmark   (CCSD(T), DEC)',&
-       &  ' Trygve Helgaker,         University of Oslo,        Norway    (Supervision)',&
-       &  ' Stinne Hoest,            Aarhus University,         Denmark   (SCF optimization)',&
-       &  ' Ida-Marie Hoeyvik,       Aarhus University,         Denmark   (Orbital localization, SCF optimization)',&
-       &  ' Robert Izsak,            University of Oslo,        Norway    (ADMM)',&
-       &  ' Branislav Jansik,        Aarhus University,         Denmark   (Trilevel, orbital localization)',&
-       &  ' Poul Joergensen,         Aarhus University,         Denmark   (Supervision)', &
-       &  ' Joanna Kauczor,          Aarhus University,         Denmark   (Response solver)',&
-       &  ' Thomas Kjaergaard,       Aarhus University,         Denmark   (Response, Integrals, DEC, SCF, Readin, MPI, Scalapack)',&
-       &  ' Andreas Krapp,           University of Oslo,        Norway    (FMM, dispersion-corrected DFT)',&
-       &  ' Kasper Kristensen,       Aarhus University,         Denmark   (Response, DEC)',&
-       &  ' Patrick Merlot,          University of Oslo,        Norway    (ADMM)',&
-       &  ' Cecilie Nygaard,         Aarhus University,         Denmark   (SOEO)',&
-       &  ' Jeppe Olsen,             Aarhus University,         Denmark   (Supervision)', &
-       &  ' Simen Reine,             University of Oslo,        Norway    (Integrals, geometry optimizer)',&
-       &  ' Vladimir Rybkin,         University of Oslo,        Norway    (Geometry optimizer, dynamics)',&
-       &  ' Pawel Salek,             KTH Stockholm,             Sweden    (FMM, DFT functionals)',&
-       &  ' Andrew M. Teale,         University of Nottingham   England   (E-coefficients)',&
-       &  ' Erik Tellgren,           University of Oslo,        Norway    (Density fitting, E-coefficients)',&
-       &  ' Andreas J. Thorvaldsen,  University of Tromsoe,     Norway    (Response)',&
-       &  ' Lea Thoegersen,          Aarhus University,         Denmark   (SCF optimization)',&
-       &  ' Mark Watson,             University of Oslo,        Norway    (FMM)',&
-       &  ' Marcin Ziolkowski,       Aarhus University,         Denmark   (DEC)'
+       &  'LSDalton authors in alphabetical order (main contribution(s) in parenthesis)',&
+       &  '----------------------------------------------------------------------------',&
+       &  'Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)',&
+       &  'Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)',&
+       &  'Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)',&
+       &  'Sonia Coriani,          University of Trieste,     Italy    (Response)',&
+       &  'Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)',&
+       &  'Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)',&
+       &  'Trygve Helgaker,        University of Oslo,        Norway   (Supervision)',&
+       &  'Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)',&
+       &  'Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)',&
+       &  'Robert Izsak,           University of Oslo,        Norway   (ADMM)',&
+       &  'Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)',&
+       &  'Poul Joergensen,        Aarhus University,         Denmark  (Supervision)', &
+       &  'Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)',&
+       &  'Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)',&
+       &  'Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)',&
+       &  'Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)',&
+       &  'Patrick Merlot,         University of Oslo,        Norway   (ADMM)',&
+       &  'Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)',&
+       &  'Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)', &
+       &  'Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)',&
+       &  'Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)',&
+       &  'Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)',&
+       &  'Andrew M. Teale,        University of Nottingham   England  (E-coefficients)',&
+       &  'Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)',&
+       &  'Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)',&
+       &  'Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)',&
+       &  'Mark Watson,            University of Oslo,        Norway   (FMM)',&
+       &  'Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)'
 
   WRITE(LUPRI,*)' '
   WRITE(LUPRI,*)' '

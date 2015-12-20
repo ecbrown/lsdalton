@@ -281,31 +281,31 @@ contains
     write(DECinfo%output,*)
     if(molecule%nMO /= molecule%nbasis) then ! subsystem
 
-       write(DECinfo%output,'(/,a)') '-- Subsystem info --'
-       write(DECinfo%output,'(/,a,i6)') 'SUB: Overall charge of molecule : ',nint(mylsitem%input%molecule%charge)
-       write(DECinfo%output,'(/,a,i6)') 'SUB: Number of electrons        : ',molecule%nelectrons
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of atoms            : ',molecule%natoms
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of basis func.      : ',molecule%nbasis
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of aux. basis func. : ',molecule%nauxbasis
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of core orbitals    : ',molecule%ncore
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of valence orbitals : ',molecule%nval
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of occ. orbitals    : ',molecule%nocc
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of virt. orbitals   : ',molecule%nvirt
+       write(DECinfo%output,'(/,4X,a)') '-- Subsystem info --'
+       write(DECinfo%output,'(/,4X,a,i6)') 'SUB: Overall charge of molecule : ',nint(mylsitem%input%molecule%charge)
+       write(DECinfo%output,'(/,4X,a,i6)') 'SUB: Number of electrons        : ',molecule%nelectrons
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of atoms            : ',molecule%natoms
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of basis func.      : ',molecule%nbasis
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of aux. basis func. : ',molecule%nauxbasis
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of core orbitals    : ',molecule%ncore
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of valence orbitals : ',molecule%nval
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of occ. orbitals    : ',molecule%nocc
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of virt. orbitals   : ',molecule%nvirt
 
     else      ! full molecule
 
-       write(DECinfo%output,'(/,a)') '-- Full molecular info --'
-       write(DECinfo%output,'(/,a,i6)') 'FULL: Overall charge of molecule : ',nint(mylsitem%input%molecule%charge)
-       write(DECinfo%output,'(/,a,i6)') 'FULL: Number of electrons        : ',molecule%nelectrons
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of atoms            : ',molecule%natoms
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of basis func.      : ',molecule%nbasis
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of aux. basis func. : ',molecule%nauxbasis
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of core orbitals    : ',molecule%ncore
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of valence orbitals : ',molecule%nval
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of occ. orbitals    : ',molecule%nocc
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of virt. orbitals   : ',molecule%nvirt
-       write(DECinfo%output,'(a,g9.2)') 'FULL: Local memory use type full : ',memory_use
-       write(DECinfo%output,'(a,L)')    'FULL: Distribute matrices        : ',molecule%mem_distributed
+       write(DECinfo%output,'(/,4X,a)') '-- Full molecular info --'
+       write(DECinfo%output,'(/,4X,a,i6)') 'FULL: Overall charge of molecule : ',nint(mylsitem%input%molecule%charge)
+       write(DECinfo%output,'(/,4X,a,i6)') 'FULL: Number of electrons        : ',molecule%nelectrons
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of atoms            : ',molecule%natoms
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of basis func.      : ',molecule%nbasis
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of aux. basis func. : ',molecule%nauxbasis
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of core orbitals    : ',molecule%ncore
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of valence orbitals : ',molecule%nval
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of occ. orbitals    : ',molecule%nocc
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of virt. orbitals   : ',molecule%nvirt
+       write(DECinfo%output,'(4X,a,g9.2)') 'FULL: Local memory use type full : ',memory_use
+       write(DECinfo%output,'(4X,a,L)')    'FULL: Distribute matrices        : ',molecule%mem_distributed
 
     end if
     write(DECinfo%output,*)
@@ -708,7 +708,7 @@ contains
 !       call dec_read_mat_tensor_from_file('carmommatrix',nbasis,nbasis,molecule%carmom,3)
 !    else
        ! Calculate carmom matrix from scratch
-       write(DECinfo%output,*) 'Calculating carmom matrix for DEC calculation...'
+       write(DECinfo%output,'(4X,A)') 'Calculating carmom matrix for DEC calculation...'
        call mat_init(XYZmat(1),nbasis,nbasis) !overlap matrix
        call mat_init(XYZmat(2),nbasis,nbasis) !X matrix
        call mat_init(XYZmat(3),nbasis,nbasis) !Y matrix

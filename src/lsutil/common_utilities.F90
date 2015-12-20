@@ -756,7 +756,7 @@ end subroutine ls_dcopy
 
       LTEXT = LEN(TEXT)
       IF (LTEXT .GT. 0) THEN
-         WRITE (LUPRIN,'(/A)') TEXT
+         WRITE (LUPRIN,'(/4X,A)') TEXT
       ELSE
          WRITE (LUPRIN,'()')
       END IF

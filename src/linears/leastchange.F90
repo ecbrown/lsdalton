@@ -581,9 +581,9 @@ integer, external        :: idamax
  maxvirt = spread(virtidx)
 
  write(lupri,*)
- write(lupri,*) 'Number of electrons  in molecule = ', nel
- write(lupri,*) 'Number of occ. orb.  in molecule = ', nocc
- write(lupri,*) 'Number of virt. orb. in molecule = ', nvirt
+ write(lupri,'(4X,a,i8)') 'Number of electrons  in molecule = ', nel
+ write(lupri,'(4X,a,i8)') 'Number of occ. orb.  in molecule = ', nocc
+ write(lupri,'(4X,a,i8)') 'Number of virt. orb. in molecule = ', nvirt
  write(lupri,*)
  write(lupri,*)
 
@@ -604,11 +604,10 @@ integer, external        :: idamax
  !write(lupri,*)
  !write(lupri,*) 'Maximum orb. spread (MOS) summary'
  !write(lupri,*) '*********************************'
-
- write(lupri,*) 'OCCUPIED: (Orbital index, MOS) = ', occidx, maxocc
- write(lupri,*) 'VIRTUAL : (Orbital index, MOS) = ', virtidx, maxvirt
- write(lupri,*)
- write(lupri,*)
+! write(lupri,'(4X,a)') 'OCCUPIED: (Orbital index, MOS) = ', occidx, maxocc
+! write(lupri,'(4X,a)') 'VIRTUAL : (Orbital index, MOS) = ', virtidx, maxvirt
+! write(lupri,*)
+! write(lupri,*)
 
  call mem_dealloc(spread)
 
@@ -703,8 +702,8 @@ type(Matrix) :: tmp
 integer :: n, nocc, ncore
 real(realk),pointer :: CMOf(:,:), Tf(:,:)
 
-  write(decomp%lupri,*)'inside leastchange_lcm'
-  print*,'inside leastchange_lcm'
+!  write(decomp%lupri,*)'inside leastchange_lcm'
+!  print*,'inside leastchange_lcm'
   !convert CMO to orthonormal basis
   n = CMO%nrow
   call mat_init(tmp,n,n)

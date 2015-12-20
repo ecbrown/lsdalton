@@ -89,16 +89,16 @@ private
       implicit none
       integer, intent(in) :: output
 
-      write(DECinfo%output,'(/,a)')    '  Array4 memory statistics    '
-      write(DECinfo%output,'(a)')      ' =================================================='
-      write(DECinfo%output,'(a,f12.2,a)') ' Allocated memory    : ',array4_alloc_memory/2**20,' MB'
-      write(DECinfo%output,'(a,f12.2,a)') ' Deallocated memory  : ',array4_dealloc_memory/2**20,' MB'
-      write(DECinfo%output,'(a,f12.2,a)') ' Alloc-dealloc mem   : ', &
+      write(DECinfo%output,'(/4X,a)')    '  Array4 memory statistics    '
+      write(DECinfo%output,'(4X,a)')      ' =================================================='
+      write(DECinfo%output,'(4X,a,f12.2,a)') ' Allocated memory    : ',array4_alloc_memory/2**20,' MB'
+      write(DECinfo%output,'(4X,a,f12.2,a)') ' Deallocated memory  : ',array4_dealloc_memory/2**20,' MB'
+      write(DECinfo%output,'(4X,a,f12.2,a)') ' Alloc-dealloc mem   : ', &
            (array4_alloc_memory-array4_dealloc_memory)/2**20,' MB'
-      write(DECinfo%output,'(a,f12.2,a)') ' Memory in use       : ',array4_memory_in_use/2**20,' MB'
-      write(DECinfo%output,'(a,f12.2,a)') ' Max memory in use   : ',array4_max_memory/2**20,' MB'
+      write(DECinfo%output,'(4X,a,f12.2,a)') ' Memory in use       : ',array4_memory_in_use/2**20,' MB'
+      write(DECinfo%output,'(4X,a,f12.2,a)') ' Max memory in use   : ',array4_max_memory/2**20,' MB'
 
-      write(DECinfo%output,'(a,/,a)') '  Time ', &
+      write(DECinfo%output,'(4X,a,/,a)') '  Time ', &
            ' ======='
 
     end subroutine print_memory_statistics4
@@ -110,11 +110,11 @@ private
 
     implicit none
     integer, intent(in) :: output
-    write(DECinfo%output,'(a,g12.4,a)') ' Allocated memory for array4   :',&
+    write(DECinfo%output,'(4X,a,g12.4,a)') ' Allocated memory for array4   :',&
          & array4_alloc_memory/(1.0E9_realk),' GB'
-    write(DECinfo%output,'(a,g12.4,a)') ' Memory in use for array4      :',&
+    write(DECinfo%output,'(4X,a,g12.4,a)') ' Memory in use for array4      :',&
          & array4_memory_in_use/(1.0E9_realk),' GB'
-    write(DECinfo%output,'(a,g12.4,a)') ' Max memory in use for array4  :',&
+    write(DECinfo%output,'(4X,a,g12.4,a)') ' Max memory in use for array4  :',&
          & array4_max_memory/(1.0E9_realk),' GB'
 
   end subroutine print_memory_currents4
