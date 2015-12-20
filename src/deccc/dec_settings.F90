@@ -897,8 +897,8 @@ contains
     ! ----------------------------------
     if (DECinfo%DECNP) then
        write(DECinfo%output,*)
-       write(DECinfo%output,*) "WARNING: DECNP calculate no pairs explicitly!"
-       write(DECinfo%output,*) "--> All pair and pair estimate related keywords &
+       write(DECinfo%output,'(4X,A)') "WARNING: DECNP calculate no pairs explicitly!"
+       write(DECinfo%output,'(4X,A)') "--> All pair and pair estimate related keywords &
          &will be ignored"
        DECinfo%PairEstimate=.false.
        DECinfo%PairEstimateIgnore = .true.
@@ -928,12 +928,12 @@ contains
     end if
 
     if ((.not.DECinfo%full_molecular_cc) .and. DECinfo%ccmodel==MODEL_RIMP2) then
-       write(DECinfo%output,*) ''
-       write(DECinfo%output,*) 'WARNING: User chose RI-MP2 as the final model,'
-       write(DECinfo%output,*) '         we therefore enforce RI-MP2 to be used'
-       write(DECinfo%output,*) '         also in the Fragment optimization and'
-       write(DECinfo%output,*) '         Pair estimates calculations.'
-       write(DECinfo%output,*) ''
+       write(DECinfo%output,'(4X,A)') ''
+       write(DECinfo%output,'(4X,A)') 'WARNING: User chose RI-MP2 as the final model,'
+       write(DECinfo%output,'(4X,A)') '         we therefore enforce RI-MP2 to be used'
+       write(DECinfo%output,'(4X,A)') '         also in the Fragment optimization and'
+       write(DECinfo%output,'(4X,A)') '         Pair estimates calculations.'
+       write(DECinfo%output,'(4X,A)') ''
        DECinfo%PairEstimateModel = MODEL_RIMP2
        DECinfo%fragopt_exp_model = MODEL_RIMP2
        DECinfo%fragopt_red_model = MODEL_RIMP2
@@ -964,7 +964,7 @@ contains
           DECinfo%AFOC = .TRUE.
        endif
        IF(DECinfo%AFOC)THEN
-          write(DECinfo%output,*) &
+          write(DECinfo%output,'(4X,A)') &
                & 'We activate the Atomic Fragment Optimization Correction (AFOC)'
        ENDIF
     ENDIF
@@ -1246,24 +1246,24 @@ contains
 
     if(DECinfo%use_bg_buffer.AND.(DECinfo%bg_memory<0.0E0_realk)) then
        DECinfo%bg_memory = 0.8_realk*DECinfo%memory
-       write(DECinfo%output,*) ''
-       write(DECinfo%output,*) 'WARNING: User did not specify the amount of memory to be used'
-       write(DECinfo%output,*) '         in connection with the background buffer.'
-       write(DECinfo%output,*) ''
-       write(DECinfo%output,*) 'By default, 80% of the total memory will be used:'
-       write(DECinfo%output,'(A,F6.3,A)') ' Total memory             = ', DECinfo%memory,   ' GB'
-       write(DECinfo%output,'(A,F6.3,A)') ' Background buffer memory = ', DECinfo%bg_memory,' GB'
-       write(DECinfo%output,*) ''
-       write(DECinfo%output,*) 'You can specify the amount of BG buffer memory yourself:'
+       write(DECinfo%output,'(4X,A)') ''
+       write(DECinfo%output,'(4X,A)') 'WARNING: User did not specify the amount of memory to be used'
+       write(DECinfo%output,'(4X,A)') '         in connection with the background buffer.'
+       write(DECinfo%output,'(4X,A)') ''
+       write(DECinfo%output,'(4X,A)') 'By default, 80% of the total memory will be used:'
+       write(DECinfo%output,'(4X,A,F6.3,A)') 'Total memory             = ', DECinfo%memory,   ' GB'
+       write(DECinfo%output,'(4X,A,F6.3,A)') 'Background buffer memory = ', DECinfo%bg_memory,' GB'
+       write(DECinfo%output,'(4X,A)') ''
+       write(DECinfo%output,'(4X,A)') 'You can specify the amount of BG buffer memory yourself:'
 #ifdef VAR_MPI
-       write(DECinfo%output,*) 'E.g. if each MPI process has 16 GB of memory available, '
-       write(DECinfo%output,*) 'and 8 GB should be used for the background buffer, then use'
+       write(DECinfo%output,'(4X,A)') 'E.g. if each MPI process has 16 GB of memory available, '
+       write(DECinfo%output,'(4X,A)') 'and 8 GB should be used for the background buffer, then use'
 #else
-       write(DECinfo%output,*) 'E.g. if there are 16 GB of memory available, '
-       write(DECinfo%output,*) 'and 8 GB should be used for the background buffer, then use'
+       write(DECinfo%output,'(4X,A)') 'E.g. if there are 16 GB of memory available, '
+       write(DECinfo%output,'(4X,A)') 'and 8 GB should be used for the background buffer, then use'
 #endif
-       write(DECinfo%output,*) '.BG_MEMORY'
-       write(DECinfo%output,*) '8.0'
+       write(DECinfo%output,'(4X,A)') '.BG_MEMORY'
+       write(DECinfo%output,'(4X,A)') '8.0'
     end if
 
     ! Check in the case of a DEC calculation that the cc-restart-files are not written
@@ -1396,11 +1396,11 @@ contains
   subroutine FullMemoryError(nsize)
     implicit none
     real(realk) :: nsize
-    WRITE(DECinfo%output,'(A)')'Error in Memory specification. '
-    WRITE(DECinfo%output,'(A)')'The memory specified using the .MEMORY keyword'
-    WRITE(DECinfo%output,'(A)')'is not big enough for the calculations requirements '
-    WRITE(DECinfo%output,'(A,F10.2,A)')'Requirements    :',nsize,' Gb'
-    WRITE(DECinfo%output,'(A,I12,A)')  'Memory specified:',DECinfo%memory,' Gb'
+    WRITE(DECinfo%output,'(4X,A)')'Error in Memory specification. '
+    WRITE(DECinfo%output,'(4X,A)')'The memory specified using the .MEMORY keyword'
+    WRITE(DECinfo%output,'(4X,A)')'is not big enough for the calculations requirements '
+    WRITE(DECinfo%output,'(4X,A,F10.2,A)')'Requirements    :',nsize,' Gb'
+    WRITE(DECinfo%output,'(4X,A,I12,A)')  'Memory specified:',DECinfo%memory,' Gb'
   end subroutine FullMemoryError
 
   subroutine DEC_settings_print(DECitem,lupri)

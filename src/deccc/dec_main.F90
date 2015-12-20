@@ -101,10 +101,10 @@ contains
   subroutine SCFgradError(gradnorm)
     implicit none
     real(realk) :: gradnorm
-    WRITE(DECinfo%output,'(A,ES16.8)')'WARNING: The SCF gradient norm = ',gradnorm
-    WRITE(DECinfo%output,'(A,ES16.8)')'WARNING: Is greater then the FOT=',DECinfo%FOT
-    WRITE(DECinfo%output,'(A,ES16.8)')'WARNING: The Error of the DEC calculation would be determined by the SCF error.'
-    WRITE(DECinfo%output,'(A,ES16.8)')'WARNING: Tighten the SCF threshold!'
+    WRITE(DECinfo%output,'(4X,A,ES16.8)')'WARNING: The SCF gradient norm = ',gradnorm
+    WRITE(DECinfo%output,'(4X,A,ES16.8)')'WARNING: Is greater then the FOT=',DECinfo%FOT
+    WRITE(DECinfo%output,'(4X,A,ES16.8)')'WARNING: The Error of the DEC calculation would be determined by the SCF error.'
+    WRITE(DECinfo%output,'(4X,A,ES16.8)')'WARNING: Tighten the SCF threshold!'
 !    call lsquit('DEC ERROR: SCF gradient too large',-1)
   end subroutine SCFgradError
 
@@ -184,17 +184,17 @@ contains
        ! =============================================================
        write(DECinfo%output,*) 
        write(DECinfo%output,*)
-       write(DECinfo%output,'(a)') '============================================================================='
-       write(DECinfo%output,'(a,a)') &
+       write(DECinfo%output,'(4X,a)') '============================================================================='
+       write(DECinfo%output,'(4X,a,a)') &
             '             -- Divide, Expand & Consolidate Coupled-Cluster -- ',program_version
-       write(DECinfo%output,'(a)') '============================================================================='
+       write(DECinfo%output,'(4X,a)') '============================================================================='
        write(DECinfo%output,*)
     end if
 
     if(DECinfo%use_canonical) then
-       write(DECinfo%output,*) 'Using canonical orbitals as requested in input!'
+       write(DECinfo%output,'(4X,A)') 'Using canonical orbitals as requested in input!'
        if(.not. DECinfo%full_molecular_cc) then
-          write(DECinfo%output,*) 'Warning: This may cause meaningless results for the DEC scheme'
+          write(DECinfo%output,'(4X,A)') 'Warning: This may cause meaningless results for the DEC scheme'
        end if
        write(DECinfo%output,*)
        write(DECinfo%output,*)
@@ -213,9 +213,9 @@ contains
     ! Perform SNOOP calculation and skip DEC calculation
     ! (at some point SNOOP and DEC might be merged)
     if(DECinfo%SNOOP) then
-       write(DECinfo%output,*) '***********************************************************'
-       write(DECinfo%output,*) '      Performing SNOOP interaction energy calculation...'
-       write(DECinfo%output,*) '***********************************************************'
+       write(DECinfo%output,'(4X,A)') '***********************************************************'
+       write(DECinfo%output,'(4X,A)') '      Performing SNOOP interaction energy calculation...'
+       write(DECinfo%output,'(4X,A)') '***********************************************************'
        call snoop_driver(mylsitem,config,Molecule,D)
        return
     end if
@@ -237,12 +237,12 @@ contains
     
     if(DECinfo%full_molecular_cc) then
        ! -- Call full molecular CC
-       write(DECinfo%output,'(/,a,/)') 'Full molecular calculation is carried out...'
+       write(DECinfo%output,'(/,4X,a,/)') 'Full molecular calculation is carried out...'
        call full_driver(molecule,mylsitem,D,EHF,Ecorr)
        ! --
     else
        ! -- Initialize DEC driver for energy calculation
-       write(DECinfo%output,'(/,a,/)') 'DEC calculation is carried out...'
+       write(DECinfo%output,'(/,4X,a,/)') 'DEC calculation is carried out...'
        call DEC_wrapper(molecule,mylsitem,D,EHF,Ecorr,molgrad,Eerr)
        ! --
     end if
@@ -256,40 +256,40 @@ contains
 
     ! Print memory summary
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'CC Memory summary'
-    write(DECinfo%output,*) '-----------------'
+    write(DECinfo%output,'(4X,A)') 'CC Memory summary'
+    write(DECinfo%output,'(4X,A)') '-----------------'
     call print_memory_currents4(DECinfo%output)
-    write(DECinfo%output,*) '------------------'
+    write(DECinfo%output,'(4X,A)') '------------------'
     write(DECinfo%output,*)
-    write(DECinfo%output,'(/,a)') '------------------------------------------------------'
+    write(DECinfo%output,'(/,4X,a)') '------------------------------------------------------'
     if(DECinfo%full_molecular_cc) then
-       write(DECinfo%output,'(a,g20.6,a)') 'Total CPU  time used in CC           :',tcpu2-tcpu1,' s'
-       write(DECinfo%output,'(a,g20.6,a)') 'Total Wall time used in CC           :',twall2-twall1,' s'
+       write(DECinfo%output,'(4X,a,g20.6,a)') 'Total CPU  time used in CC           :',tcpu2-tcpu1,' s'
+       write(DECinfo%output,'(4X,a,g20.6,a)') 'Total Wall time used in CC           :',twall2-twall1,' s'
     else
-       write(DECinfo%output,'(a,g20.6,a)') 'Total CPU  time used in DEC          :',tcpu2-tcpu1,' s'
-       write(DECinfo%output,'(a,g20.6,a)') 'Total Wall time used in DEC          :',twall2-twall1,' s'
+       write(DECinfo%output,'(4X,a,g20.6,a)') 'Total CPU  time used in DEC          :',tcpu2-tcpu1,' s'
+       write(DECinfo%output,'(4X,a,g20.6,a)') 'Total Wall time used in DEC          :',twall2-twall1,' s'
     end if
-    write(DECinfo%output,'(a,/)') '------------------------------------------------------'
+    write(DECinfo%output,'(4X,a,/)') '------------------------------------------------------'
     write(DECinfo%output,*)
 
 #ifdef __GNUC__  
     call hostnm(MyHostname)
-    write(DECinfo%output,'(a,a)')   'Hostname       : ',MyHostname
+    write(DECinfo%output,'(4X,a,a)')   'Hostname       : ',MyHostname
 #endif
     call date_and_time(VALUES=values)
-    write(DECinfo%output,'(2(a,i2.2),a,i4.4,3(a,i2.2))') &
+    write(DECinfo%output,'(4X,2(a,i2.2),a,i4.4,3(a,i2.2))') &
          'Job finished   : Date: ',values(3),'/',values(2),'/',values(1), &
          '   Time: ',values(5),':',values(6),':',values(7)
 
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,'(/,a)') '============================================================================='
+    write(DECinfo%output,'(/,4X,a)') '============================================================================='
     if(DECinfo%full_molecular_cc) then
-       write(DECinfo%output,'(a)')   '                          -- end of CC program --'
+       write(DECinfo%output,'(4X,a)')   '                          -- end of CC program --'
     else
-       write(DECinfo%output,'(a)')   '                          -- end of DEC program --'
+       write(DECinfo%output,'(4X,a)')   '                          -- end of DEC program --'
     end if
-    write(DECinfo%output,'(a,/)') '============================================================================='
+    write(DECinfo%output,'(4X,a,/)') '============================================================================='
     write(DECinfo%output,*)
     write(DECinfo%output,*)
 
@@ -325,7 +325,7 @@ contains
     real(realk) :: Ecorr,EHF
     type(fullmolecule) :: Molecule
 
-    write(DECinfo%output,*) 'Calculating DEC-MP2 gradient, FOT = ', DECinfo%FOT
+    write(DECinfo%output,'(4X,A,ES16.8)') 'Calculating DEC-MP2 gradient, FOT = ', DECinfo%FOT
 
     ! Sanity check
     ! ************
@@ -406,7 +406,7 @@ contains
     DECinfo%gradient = .false.
     DECinfo%density=.false.
     
-    write(DECinfo%output,*) 'Calculating DEC correlation energy, FOT = ', DECinfo%FOT
+    write(DECinfo%output,'(4X,A,ES16.8)') 'Calculating DEC correlation energy, FOT = ', DECinfo%FOT
 
     ! Set DEC memory
     call get_memory_for_dec_calculation()
@@ -422,12 +422,12 @@ contains
     ! -- Calculate correlation energy
     if(DECinfo%full_molecular_cc) then
        ! -- Call full molecular CC
-       write(DECinfo%output,'(/,a,/)') 'Full molecular calculation is carried out ...'
+       write(DECinfo%output,'(/,4X,a,/)') 'Full molecular calculation is carried out ...'
        call full_driver(molecule,mylsitem,D,EHF,Ecorr)
        ! --
     else
        ! -- Initialize DEC driver for energy calculation
-       write(DECinfo%output,'(/,a,/)') 'DEC calculation is carried out...'
+       write(DECinfo%output,'(/,4X,a,/)') 'DEC calculation is carried out...'
        call mem_alloc(dummy,3,Molecule%natoms)
        call DEC_wrapper(Molecule,mylsitem,D,EHF,Ecorr,dummy,Eerr)
        call mem_dealloc(dummy)
@@ -467,12 +467,12 @@ contains
     ! This only be done for geometry optimization and DEC scheme
     if( (.not. DECinfo%full_molecular_cc) .and. DECinfo%gradient) then
        write(DECinfo%output,*) 
-       write(DECinfo%output,*) 'DEC CALCULATION BOOK KEEPING'
-       write(DECinfo%output,*) '============================'
+       write(DECinfo%output,'(4X,A)') 'DEC CALCULATION BOOK KEEPING'
+       write(DECinfo%output,'(4X,A)') '============================'
        write(DECinfo%output,*) 
        do i=1,nFOTs
           if(DECinfo%ncalc(i)/=0) then
-             write(DECinfo%output,'(1X,a,i6,a,i6)') '# calculations done for FOTlevel ',i, ' is ', DECinfo%ncalc(i)
+             write(DECinfo%output,'(5X,a,i6,a,i6)') '# calculations done for FOTlevel ',i, ' is ', DECinfo%ncalc(i)
           end if
        end do
        write(DECinfo%output,*) 

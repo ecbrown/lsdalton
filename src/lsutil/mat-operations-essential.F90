@@ -160,16 +160,16 @@ MODULE matrix_operations
 #endif
             select case(matrix_type)             
             case(mtype_dense)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_dense'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_dense'
             case(mtype_unres_dense)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_unres_dense'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_unres_dense'
             case(mtype_csr)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_csr'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_csr'
             case(mtype_scalapack)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_scalapack'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_scalapack'
 #ifdef VAR_ENABLE_TENSORS
             case(mtype_pdmm)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_pdmm'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_pdmm'
 #endif
             case default
                call lsquit("Unknown type of matrix",-1)

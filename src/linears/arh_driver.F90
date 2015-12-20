@@ -128,7 +128,7 @@ contains
     arh%OAO_gradnrm = sqrt(mat_sqnorm2(wrk)) 
     arh%OAO_gradnrm_exist = .true.
     
-    write (arh%lupri,*) 'OAO gradnorm', arh%OAO_gradnrm
+!    write (arh%lupri,*) 'OAO gradnorm', arh%OAO_gradnrm
     davidCFG%arh_gradnorm=arh%OAO_gradnrm
 
     call mat_init(wrk2,ndim,ndim)
@@ -719,7 +719,7 @@ subroutine arh_davidson_solver(CFG,arh,decomp,wrk,X,SCF_iteration,H1,wrk2,ls)
   end do WHILELOOP
 
   !print info 
-  call print_info_davidson(CFG,arh%xnorm,SCF_iteration)
+!  call print_info_davidson(CFG,arh%xnorm,SCF_iteration)
   call mat_free(G)
   call mat_free(ax)
 
@@ -895,7 +895,7 @@ end subroutine linesearch_thresholds
        OnMaster=.TRUE.
    if (arh%set_arhterms) then
       ndens = fifoqueue%offset
-      write(arh%lupri,*) 'Number of densities in queue:', ndens
+!      write(arh%lupri,*) 'Number of densities in queue:', ndens
    endif
    done = .false.
    !The SCF energy from the previous iteration is found in the queue:
@@ -1036,12 +1036,13 @@ end subroutine linesearch_thresholds
                mu = -0.1E0_realk
             endif
          endif
-         write(arh%lupri,*) 'Previous step was rejected, and mu is increased to:', mu
+         IF(arh%info_lineq)write(arh%lupri,*)&
+              & 'Previous step was rejected, and mu is increased to:', mu
       endif
    else
       call main_levelshift(lshift,arh%Ared,arh%Sred,arh%Gred,maxvec,lub,1,rowdim,coldim,mu,vectorsubspace=vectorsubspace)
    endif
-   write(arh%lupri,*) 'First mu:', mu 
+   IF(arh%info_crop)write(arh%lupri,*) 'First mu:', mu 
    call mat_init(res,rowdim,coldim)
    call mat_add(-1E0_realk,Grad,-1E0_realk, scrmat, res) !res = 1st residual
    call mat_daxpy(mu,x,res)

@@ -282,7 +282,7 @@ end subroutine get_initial_dens
     write(config%lupri,*)
     if (config%opt%cfg_start_guess=='H1DIAG') then
        write(*,*) 'Optimize first density for H1 operator'
-       write(config%lupri,*) 'Optimize first density for H1 operator'
+       write(config%lupri,'(4X,A)') 'Optimize first density for H1 operator'
        write(config%lupri,*)
        call starting_guess_h1(config,H1,D(1),S)
     else if (config%opt%cfg_start_guess=='HUCKEL') then
@@ -295,22 +295,22 @@ end subroutine get_initial_dens
     !   write(lupri,*) 'Take first density from atomic densities'
     !   call starting_guess_atden(D)
     else if (config%opt%cfg_start_guess=='ATOMS') then
-       write(config%lupri,*) 'First density: Atoms in molecule guess'
+       write(config%lupri,'(4X,A)') 'First density: Atoms in molecule guess'
        write(config%lupri,*)
        ndmat = 1
        call atoms_start(config,D,H1,S,ls,ndmat)
     else if (config%opt%cfg_start_guess=='TRILEVEL') then
-       write(config%lupri,*) 'First density: Trilevel procedure '
+       write(config%lupri,'(4X,A)') 'First density: Trilevel procedure '
        write(config%lupri,*)
        call trilevel_start(D,ls,config)
     else if (config%opt%cfg_start_guess=='LINCOMB') then
-       write(config%lupri,*) 'Starting guess is linear combination of densities on disk'
+       write(config%lupri,'(4X,A)') 'Starting guess is linear combination of densities on disk'
        write(config%lupri,*)
        call lsquit('starting_guess_lincomb removed',-1)
 !       call starting_guess_lincomb(D(1),config%opt)
     else
        write(*,*) 'Optimize first density for H1 operator'
-       write(config%lupri,*) 'Optimize first density for H1 operator'
+       write(config%lupri,'(4X,A)') 'Optimize first density for H1 operator'
        write(config%lupri,*)
        call starting_guess_h1(config,H1,D(1),S)
     !ELSE

@@ -524,7 +524,7 @@ IF(PARTITIONING.EQ. 5)call mem_grid_dealloc(skip)
 
 !$OMP MASTER
 
-WRITE(Lupri,'(A,I12)')'Total Number of grid points:',totalpoints
+WRITE(Lupri,'(4X,A,I12)')'Total Number of grid points:',totalpoints
 
 !build the Keypointer and determines nkey
 call BuildBoxes(gridBox,COOR2,GlobalmaxGridpoints,totalpoints,RSHEL,&

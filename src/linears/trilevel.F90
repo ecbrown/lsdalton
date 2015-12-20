@@ -937,15 +937,15 @@ TYPE(lssetting)           :: atomicSetting
 logical :: integraltransformGC
 
 Write(ls%lupri,*)''
-Write(ls%lupri,*)'A set of atomic calculations are performed in order to construct'
-Write(ls%lupri,*)'the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))'
-Write(ls%lupri,*)'as well as JCTC 5, 1027 (2009)'
-Write(ls%lupri,*)'This is done in order to use the TRILEVEL starting guess and '
-Write(ls%lupri,*)'perform orbital localization'
-Write(ls%lupri,*)'This is Level 1 of the TRILEVEL starting guess and is performed per default.'
-Write(ls%lupri,*)'The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS'
-Write(ls%lupri,*)'under the **GENERAL section. This is NOT recommended if you do TRILEVEL '
-Write(ls%lupri,*)'or orbital localization.'
+Write(ls%lupri,'(4X,A)')'A set of atomic calculations are performed in order to construct'
+Write(ls%lupri,'(4X,A)')'the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))'
+Write(ls%lupri,'(4X,A)')'as well as JCTC 5, 1027 (2009)'
+Write(ls%lupri,'(4X,A)')'This is done in order to use the TRILEVEL starting guess and '
+Write(ls%lupri,'(4X,A)')'perform orbital localization'
+Write(ls%lupri,'(4X,A)')'This is Level 1 of the TRILEVEL starting guess and is performed per default.'
+Write(ls%lupri,'(4X,A)')'The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS'
+Write(ls%lupri,'(4X,A)')'under the **GENERAL section. This is NOT recommended if you do TRILEVEL '
+Write(ls%lupri,'(4X,A)')'or orbital localization.'
 Write(ls%lupri,*)''
 !> Contains the trilevel and atoms starting guess in addition to the construction of the GCbasis se PCCP 2009, 11, 5805-5813 
 
@@ -966,13 +966,14 @@ do i=1, ai%ND
    !print statements
    len = len_trim(ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%NAME)
    write(lupri,*)
-   write (lupri,'(1X,A,1X,A,1X,A,1X,I3)') 'Level 1 atomic calculation on', &
+   write (lupri,'(4X,A,1X,A,1X,A,1X,I3)') 'Level 1 atomic calculation on', &
   & ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%NAME(1:len), 'Charge', &
   & ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%Charge
-   write(lupri,*) '================================================'
-   write (*,'(1X,A,1X,A,1X,A,1X,I3)') 'Level 1 atomic calculation on', &
+   write(lupri,'(4X,A)') '================================================'
+   write (*,'(4X,A,1X,A,1X,A,1X,I3)') 'Level 1 atomic calculation on', &
   & ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%NAME(1:len), 'Charge', &
   & ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%Charge
+   write(lupri,*) ' '
  
    nbast = ls%input%molecule%atom(ai%NATOM(i))%nContOrbREG
    CALL mat_init(F(1),nbast,nbast)
@@ -1386,7 +1387,7 @@ call mat_read_from_disk(lu,D,OnMaster)
 call lsclose(lu,'KEEP')
 
 WRITE(LUPRI,*)
-WRITE(LUPRI,*) '*** RESTART FROM DENSITY ON DISK - READ FROM vdens.restart  ***'
+WRITE(LUPRI,'(4X,A)') '*** RESTART FROM DENSITY ON DISK - READ FROM vdens.restart  ***'
 WRITE(LUPRI,*)
 WRITE(*,*)
 WRITE(*,*) '*** RESTART FROM DENSITY ON DISK - READ FROM vdens.restart  ***'
@@ -1426,8 +1427,8 @@ logical                 :: unres_sav
 
   IF(ls%input%basis%BINFO(REGBASPARAM)%GCbasis)THEN
      !the atomic calculation
-     WRITE(ls%LUPRI,'(A)')' Skipping gcbasis calculation'
-     WRITE(ls%LUPRI,'(A)')' This have already been done and input basis transformed.'
+     WRITE(ls%LUPRI,'(4X,A)')' Skipping gcbasis calculation'
+     WRITE(ls%LUPRI,'(4X,A)')' This have already been done and input basis transformed.'
      !we have transformed the input basis to GCbasis
      ls%setting%integraltransformGC = .FALSE.              
   ELSE
@@ -1519,7 +1520,7 @@ nbast = ls%input%BASIS%BINFO(REGBASPARAM)%nbast
 McWeeny = config%opt%MWPURIFYATOMSTART  !Option 1 
 DiagFmat = .FALSE.  !Option 2 
 IF(McWeeny)THEN
-   write(config%lupri,'(A,I3)')'Perform McWeeny purification on the non idempotent Atoms Density',1
+   write(config%lupri,'(4X,A,I3)')'Perform McWeeny purification on the non idempotent Atoms Density',1
    Nelectrons = 2*config%decomp%nocc + config%decomp%nactive
    call mat_init(Dpure,D(1)%nrow,D(1)%ncol)
    call mat_assign(Dpure,D(1))
@@ -1530,13 +1531,13 @@ IF(McWeeny)THEN
       if ( abs(2.0E0_realk*trace-Nelectrons) .le. THRNEL*Nelectrons)then
          call mat_assign(D(1),Dpure)
       else
-         write(config%lupri,*)'Warning: Descrepancy between 2.0*Tr(DS) after purification and Nelectrons '
-         write(config%lupri,*)'2.0*Tr(DS) = ',2.0E0_realk*trace,' Nelectrons = ', Nelectrons
-         write(config%lupri,*)'We fall back to a diagonalization'
+         write(config%lupri,'(4X,A)')'Warning: Descrepancy between 2.0*Tr(DS) after purification and Nelectrons '
+         write(config%lupri,'(4X,A,F10.3,A,F10.3)')'2.0*Tr(DS) =',2.0E0_realk*trace,' Nelectrons =', Nelectrons
+         write(config%lupri,'(4X,A)')'We fall back to a diagonalization'
          DiagFmat = .TRUE.
       endif
    else
-      write(config%lupri,*)'McWeeny purification of atomic density failed. We fall back to a diagonalization'
+      write(config%lupri,'(4X,A)')'McWeeny purification of atomic density failed. We fall back to a diagonalization'
    endif
    call mat_free(Dpure)
 !   call mat_free(Dpure2)
@@ -1563,7 +1564,8 @@ IF(DiagFmat)THEN
    ! idempotent density matrix  
    call di_get_fock_LSDALTON(D,H1,F,ndmat,E,config%decomp%lupri,config%decomp%luerr,ls)
    write(*,*) ' Iteration 0 energy:', E(1)
-   write(config%decomp%lupri,*) ' Iteration 0 energy:', E(1)
+   write(config%decomp%lupri,'(4X,A,F22.12)') 'Iteration 0 energy:', E(1)
+   write(config%decomp%lupri,*) ''
    
    if (config%decomp%cfg_unres) then
       call mem_alloc(eival,2*nbast)
@@ -1709,15 +1711,15 @@ type(LowAccuracyStartType)  :: LAStype
   !set setting basis to the valens basis
   call set_default_AOs(AOVAL,AOdfAux)
 
-  write(config%lupri,'(1X,A)') 'Level 2 molecular calculation'
-  write(   * ,'(1X,A)') 'Level 2 molecular calculation'
-  write(config%lupri,'(A)') '============================='
+  write(config%lupri,'(4X,A)') 'Level 2 molecular calculation'
+  write(   * ,'(4X,A)') 'Level 2 molecular calculation'
+  write(config%lupri,'(4X,A)') '============================='
   Write(ls%lupri,'(A)')' '
-  Write(ls%lupri,'(1X,A)')'We now perform the 2. Level of the TRILEVEL starting guess '
-  Write(ls%lupri,'(1X,A)')'see PCCP 11, 5805-5813 (2009) as well as JCTC 5, 1027 (2009)'
-  Write(ls%lupri,'(1X,A)')'The 2. level is a full molecular calculation done in a minimal basis'
+  Write(ls%lupri,'(4X,A)')'We now perform the 2. Level of the TRILEVEL starting guess '
+  Write(ls%lupri,'(4X,A)')'see PCCP 11, 5805-5813 (2009) as well as JCTC 5, 1027 (2009)'
+  Write(ls%lupri,'(4X,A)')'The 2. level is a full molecular calculation done in a minimal basis'
   Write(ls%lupri,'(A)')' '
-  write(config%lupri,'(A)') '  The 2. Level Basis'
+  write(config%lupri,'(4X,A)') 'The 2. Level Basis'
   CALL PRINT_LEVEL2BASIS(config%lupri,&
        & ls%input%MOLECULE,ls%input%basis%BINFO(VALBASPARAM))
 !  call print_basissetinfo(config%LUPRI,ls%input%basis%VALENCE)
@@ -1729,7 +1731,7 @@ type(LowAccuracyStartType)  :: LAStype
   IF(config%opt%DENSELEVEL2)THEN
      matrix_sav  = matrix_type
      call mat_select_tmp_type(mtype_dense,config%lupri,nbast)
-     Write(ls%lupri,'(A)')'Chosing to do Level 2 in Dense matrix type'
+     Write(ls%lupri,'(4X,A)')'Chosing to do Level 2 in Dense matrix type'
   ENDIF
 
   call mat_init(Dval(1),nbast,nbast) !Level 2 Mat
@@ -1793,13 +1795,13 @@ type(LowAccuracyStartType)  :: LAStype
         if ( abs(2.0E0_realk*trace) .le. THRNEL*Nelectrons)then
            call mat_assign(Dval(1),Dpure)
         else
-           write(config%lupri,*)'Warning: Descrepancy between 2.0*Tr(DS) after purification and Nelectrons '
-           write(config%lupri,*)'2.0*Tr(DS) = ',2.0E0_realk*trace,' Nelectrons = ', Nelectrons
-           write(config%lupri,*)'We fall back to a diagonalization'
+           write(config%lupri,'(4X,A)')'Warning: Descrepancy between 2.0*Tr(DS) after purification and Nelectrons '
+           write(config%lupri,'(4X,A,F10.3,A,F10.3)')'2.0*Tr(DS) =',2.0E0_realk*trace,' Nelectrons =', Nelectrons
+           write(config%lupri,'(4X,A)')'We fall back to a diagonalization'
            DiagFmat = .TRUE.
         endif
      else
-        write(config%lupri,*)'McWeeny purification of atomic density failed. We fall back to a diagonalization'
+        write(config%lupri,'(4X,A)')'McWeeny purification of atomic density failed. We fall back to a diagonalization'
      endif
      call mat_free(Dpure)
   ELSE
@@ -1821,7 +1823,8 @@ type(LowAccuracyStartType)  :: LAStype
      if (.not.restart_from_dens) then
         call di_get_fock_LSDALTON(Dval,H1,F,ndmat,E,config%lupri,config%decomp%luerr,ls)
         write(*,*) ' Iteration 0 energy:', E(1)
-        write(config%lupri,*) ' Iteration 0 energy:', E(1)
+        write(config%lupri,'(4X,A,F22.12)') 'Iteration 0 energy:', E(1)
+        write(config%decomp%lupri,*) ''
         call mem_alloc(eival,nbast)
         call mat_diag_f(F(1),S,eival,Cmo)
         call mat_density_from_orbs(Cmo,Dval(1),config%decomp%nocc,config%decomp%nocca,config%decomp%noccb)
@@ -1892,11 +1895,11 @@ type(LowAccuracyStartType)  :: LAStype
      call revert_Low_accuracy_start_settings(config%lupri,ls,config,LAStype)
   ENDIF
   call scfloop(H1,F,Dval,S,E,ls,config)
-  write(   * ,'(1X,A)') 'Level 2 minimization done! Starting Level 3 minimization...'
-  write(config%lupri,'(1X,A)') 'Level 2 minimization done! Starting Level 3 minimization...'
-  Write(ls%lupri,'(1X,A)')'Level 3 is the final level of the TRILEVEL algorithm '
-  Write(ls%lupri,'(1X,A)')'and is the standard calculation using the TRILEVEL starting guess'
-  Write(ls%lupri,'(1X,A)')'obtained from Level 2.'
+  write(   * ,'(4X,A)') 'Level 2 minimization done! Starting Level 3 minimization...'
+  write(config%lupri,'(4X,A)') 'Level 2 minimization done! Starting Level 3 minimization...'
+  Write(ls%lupri,'(4X,A)')'Level 3 is the final level of the TRILEVEL algorithm '
+  Write(ls%lupri,'(4X,A)')'and is the standard calculation using the TRILEVEL starting guess'
+  Write(ls%lupri,'(4X,A)')'obtained from Level 2.'
 
   write(config%lupri,*)
   config%opt%optlevel = 3
@@ -1953,11 +1956,11 @@ type(LowAccuracyStartType)  :: LAStype
      ls%setting%integraltransformGC = .false.
      call leastchange_lcv(config%decomp,Cmo,nocc,ls)
      if (config%decomp%cfg_mlo .and. (.not. config%davidOrbLoc%PFM_input%TESTCASE) .and. (.not. config%davidOrbLoc%NOL2OPT)) then
-        write(ls%lupri,'(a)')'  %LOC%   '
-        write(ls%lupri,'(a)')'  %LOC%   ********************************************'
-        write(ls%lupri,'(a)')'  %LOC%   *       LEVEL 2 ORBITAL LOCALIZATION       *'
-        write(ls%lupri,'(a)')'  %LOC%   ********************************************'
-        write(ls%lupri,'(a)')'  %LOC%   '
+        write(ls%lupri,'(4X,a)')'  %LOC%   '
+        write(ls%lupri,'(4X,a)')'  %LOC%   ********************************************'
+        write(ls%lupri,'(4X,a)')'  %LOC%   *       LEVEL 2 ORBITAL LOCALIZATION       *'
+        write(ls%lupri,'(4X,a)')'  %LOC%   ********************************************'
+        write(ls%lupri,'(4X,a)')'  %LOC%   '
         call optimloc(Cmo,config%decomp%nocc,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
      endif
      ls%setting%integraltransformGC = integraltransformGC
@@ -1993,7 +1996,7 @@ type(LowAccuracyStartType)  :: LAStype
      !This restores the proper value
      call mat_select_tmp_type(matrix_sav,config%lupri,nbast)
      call string11_mtype(matrix_sav,string11)
-     Write(ls%lupri,'(A,A)')'Done Level 2 so revert to chosen matrix type=',string11
+     Write(ls%lupri,'(4X,A,A)')'Done Level 2 so revert to chosen matrix type=',string11
   ENDIF
   call set_matop_timer_optlevel(3)
 
@@ -2039,8 +2042,8 @@ type(LowAccuracyStartType)  :: LAStype
 
   IF(.NOT.config%decomp%cfg_gcbasis)then
      IF(.NOT.ls%input%basis%BINFO(REGBASPARAM)%DunningsBasis)THEN
-        WRITE(config%lupri,*)'Warning: You use trilevel without a GCbasis. This is not'
-        WRITE(config%lupri,*)'         recommended and you may be doing something wrong'
+        WRITE(config%lupri,'(4X,A)')'Warning: You use trilevel without a GCbasis. This is not'
+        WRITE(config%lupri,'(4X,A)')'         recommended and you may be doing something wrong'
         print*,'Warning: You use trilevel without a GCbasis. This is not'
         print*,'         recommended and you may be doing something wrong'
      ENDIF

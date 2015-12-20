@@ -176,7 +176,7 @@ IF(setting%node.EQ.infpar%master) THEN
    ENDIF
 #endif
    NELE = REAL(SETTING%MOLECULE(1)%p%NELECTRONS)
-   IF(IPRINT.GE. 0)THEN
+   IF(IPRINT.GE. 1)THEN
       IF(UNRES)THEN
          DO IDMAT=1,NDMAT/2
             IDMAT1 = 1 + (IDMAT-1)*2
@@ -384,7 +384,7 @@ IF(setting%node.EQ.infpar%master) THEN
         &ndmat,SETTING%SCHEME%DFT%DFTELS,UNRES,LUPRI)
 #endif
    NELE = REAL(SETTING%MOLECULE(1)%p%NELECTRONS)
-   IF(IPRINT.GE. 0)THEN
+   IF(IPRINT.GE. 1)THEN
       IF(UNRES)THEN
          DO IDMAT=1,NDMAT/2
             IDMAT1 = 1 + (IDMAT-1)*2

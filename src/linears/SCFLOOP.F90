@@ -56,7 +56,7 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
    real(realk)                     :: gradnrm, hessian_eigenval, ehomo, elumo
    integer                         :: iteration, matmul1, matmul2, matmultot
    integer                         :: number_atoms, queuesize,nnz,denslun,ndmat
-   integer                         :: istart,ndmat2
+   integer                         :: ndmat2
    REAL                            :: tstart, tend, t0, MFLOPS, norm
    logical                         :: energy_converged
    logical     :: file_exists 
@@ -92,12 +92,13 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
    !if (DEBUG_DCHANGE) call debug_dchange_init
    
    call scf_stats_init(config%opt)
-   
-   call mat_report_sparsity(S,'S    ',nnz,config%lupri)
-   call mat_report_sparsity(D(1),'AO D ',nnz,config%lupri)
+   IF(config%INFO_SPARSITY)THEN
+      call mat_report_sparsity(S,'S    ',nnz,config%lupri)
+      call mat_report_sparsity(D(1),'AO D ',nnz,config%lupri)
+   ENDIF
    !    call mat_report_sparsity(F,'AO F ',nnz,config%lupri) not build yet
-   write(config%lupri,*)' Relative convergence threshold for solver:', config%solver%cfg_micro_thresh
-   WRITE(config%lupri,*)' SCF Convergence criteria for gradient norm:',config%opt%set_convergence_threshold
+   write(config%lupri,'(4X,A,ES16.8)')'Relative convergence threshold for solver:', config%solver%cfg_micro_thresh
+   WRITE(config%lupri,'(4X,A,ES16.8)')'SCF Convergence criteria for gradient norm:',config%opt%set_convergence_threshold
    
    CALL LSTIMER('INIT SCF',TSTR,TEN,config%LUPRI)
    
@@ -118,110 +119,15 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
    config%solver%OAO_gradnrm_exist=.false. ! reset
    gradnrm = 10000.0E0_realk
       
-   istart = 1
-   if(config%opt%cfg_start_guess=='TRILEVEL') then
-      IF(ls%optlevel.EQ.3.AND.config%opt%add_atoms_start)THEN
-         CALL LSTIMER('START',TIMSTR,TIMEND,config%LUPRI)
-         dalink = ls%setting%scheme%DALINK
-         ls%setting%scheme%DALINK = .false.
-         cs00 = ls%setting%scheme%DFT%CS00
-         ls%setting%scheme%DFT%CS00 = .FALSE.
-         call mat_init(D2(1),D(1)%nrow,D(1)%ncol)
-         call mat_init(D2(2),D(1)%nrow,D(1)%ncol)
-         
-         ndmat2 = 2
-         call atoms_start(config,D2,H1,S,ls,ndmat2)
-         call mat_assign(D2(2),D(1))
-
-         call mat_init(F2(1),F(1)%nrow,F(1)%ncol)
-         call mat_init(F2(2),F(1)%nrow,F(1)%ncol)
-         iteration = 1
-         incremental = .FALSE. !config%opt%cfg_incremental .AND. iteration.NE. 1
-         call II_setIncremental(ls%setting%scheme,incremental)
-         CALL get_fock(config, fifoqueue, queue, iteration, D2, H1, F2, ndmat2,E2,ls)
-         IF(config%opt%cfg_oao_gradnrm)THEN
-            call get_oao_transformed_matrices(config%decomp,F2(1),D2(1))
-            call mat_init(grad,nbast,nbast)
-            gradalloc = .TRUE.
-            call get_OAO_gradient(config%decomp%FU, config%decomp%DU, grad) !wrk = gradient
-            call mat_scal(0.25E0_realk,grad) !To match linear transformation, also divided by 4!
-            gradnrm = sqrt(mat_sqnorm2(grad))
-
-            call get_oao_transformed_matrices(config%decomp,F2(2),D2(2))
-            call mat_init(grad2,nbast,nbast)
-            call get_OAO_gradient(config%decomp%FU, config%decomp%DU, grad2) !wrk = gradient
-            call mat_scal(0.25E0_realk,grad2) !To match linear transformation, also divided by 4!
-            gradnrm2 = sqrt(mat_sqnorm2(grad2))
-
-
-            iteration = 0
-            call scf_stats_update(iteration,gradnrm,E2(1),config%opt)
-            call scf_stats_debug_mem(config%lupri,iteration)
-            iteration = 1
-            call scf_stats_update(iteration,gradnrm2,E2(2),config%opt)
-            call scf_stats_debug_mem(config%lupri,iteration)
-            
-            !grad is now AO grad
-            CALL get_AO_gradient(F2(1), D2(1), S, grad)
-            CALL get_AO_gradient(F2(2), D2(2), S, grad2)
-
-         ELSE
-            gradalloc = .TRUE.
-            call mat_init(grad,nbast,nbast)
-            CALL get_AO_gradient(F2(1), D2(1), S, grad)
-            gradnrm = sqrt(mat_sqnorm2(grad))
-
-            call mat_init(grad2,nbast,nbast)
-            CALL get_AO_gradient(F2(2), D2(2), S, grad2)
-            gradnrm2 = sqrt(mat_sqnorm2(grad2))
-
-            iteration = 0
-            call scf_stats_update(iteration,gradnrm,E2(1),config%opt)
-            call scf_stats_debug_mem(config%lupri,iteration)
-            iteration = 1
-            call scf_stats_update(iteration,gradnrm2,E2(2),config%opt)
-            call scf_stats_debug_mem(config%lupri,iteration)
-         ENDIF
-         iteration = 0
-         config%solver%step_accepted = .TRUE.
-         CALL Density_subspace_minimization(config, fifoqueue, queue, E2(1),S,H1, grad, F2(1), D2(1),iteration)
-         call mat_free(grad)
-         iteration = 1
-         config%solver%step_accepted = .TRUE.
-         CALL Density_subspace_minimization(config, fifoqueue, queue, E2(2),S,H1, grad2, F2(2), D2(2),iteration)
-         call mat_free(grad2)
-         gradalloc = .FALSE.
-         call mat_assign(D(1),D2(2))
-         call mat_assign(F(1),F2(2))
-         gradnrm = gradnrm2
-         E(1) = E2(2)
-         istart = 2
-
-         call mat_free(D2(1))
-         call mat_free(D2(2))
-         call mat_free(F2(1))
-         call mat_free(F2(2))
-         
-         call mat_no_of_matmuls(matmul1)
-         CALL DOPT_get_density(config, fifoqueue, queue, F(1), H1, D(1), iteration,ls)
-         call mat_no_of_matmuls(matmul2)
-         WRITE(config%LUPRI,'("No. of matmuls in get_density: ",I5)') matmul2-matmul1
-         CALL LSTIMER('G_DENS',TIMSTR,TIMEND,config%LUPRI)
-         
-         ls%setting%scheme%DALINK = dalink     !Turn DaLink back on, if requested:
-         ls%setting%scheme%DFT%CS00 = CS00
-      endif
-   endif
-
 !
 ! SCF iterations
 !
-   DO iteration = istart, config%opt%cfg_max_linscf_iterations
+   DO iteration = 1, config%opt%cfg_max_linscf_iterations
       CALL LSTIMER('START ',t1,t2,config%lupri)
 !     Incremental scheme set for the density-fitting gradient contribution. /SR 2010-10-19
       incremental = config%opt%cfg_incremental .AND. iteration.NE. 1
       call II_setIncremental(ls%setting%scheme,incremental)
-      WRITE(config%LUPRI,'("** Get Fock matrix number ",i3)') iteration
+      !WRITE(config%LUPRI,'("** Get Fock matrix number ",i3)') iteration
       CALL LSTIMER('START ',TIMSTR,TIMEND,config%lupri)
       if (iteration == 1) then
          dalink = ls%setting%scheme%DALINK
@@ -232,7 +138,7 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
          ls%setting%scheme%DALINK = dalink     !Turn DaLink back on, if requested:
          ls%setting%scheme%DFT%CS00 = CS00
       else
-         if (iteration == istart+1) then
+         if (iteration == 2) then
             IF(config%opt%crashcalc)THEN
                print*,'Calculation was intentionally crashed due to keyword .CRASHCALC'
                print*,'This keyword is only used for debug and testing purposes'
@@ -346,38 +252,40 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
             call lsclose(denslun,'KEEP')
          endif
          if(.NOT.NotLastSCFLevel)THEN
-            Write(config%lupri,'(A,i6,A)')'SCF converged in ',iteration,' iterations'
+            Write(config%lupri,'(4X,A,i6,A)')'SCF converged in ',iteration,' iterations'
             EXIT
          endif
       else if ((config%opt%cfg_hesonly .or. config%opt%cfg_diaghesonly) .and. &
             & iteration == 2) then
-         write(config%lupri,*) 'You have requested only calculation of first SCF energy'
-         write(config%lupri,*) '- now moving on to calculate lowest Hessian eigenvalue for this point.'
+         write(config%lupri,'(4X,A)') 'You have requested only calculation of first SCF energy'
+         write(config%lupri,'(4X,A)') '- now moving on to calculate lowest Hessian eigenvalue for this point.'
          exit
       ENDIF
-      WRITE(config%LUPRI,'("** Make average of the last F and D matrices")')
+      !WRITE(config%LUPRI,'("** Make average of the last F and D matrices")')
       CALL Density_subspace_minimization(config, fifoqueue, queue, E(1), S, H1, grad, F(1), D(1), iteration)
       call mat_free(grad)
       gradalloc = .FALSE.
       CALL LSTIMER('AVERAG',TIMSTR,TIMEND,config%LUPRI)
 
-      WRITE(config%LUPRI,'("** Get new density ")')
+      !WRITE(config%LUPRI,'("** Get new density ")')
       call mat_no_of_matmuls(matmul1)
       CALL DOPT_get_density(config, fifoqueue, queue, F(1), H1, D(1), iteration,ls) 
       call mat_no_of_matmuls(matmul2)
-      WRITE(config%LUPRI,'("No. of matmuls in get_density: ",I5)') matmul2-matmul1
+
+!      WRITE(config%LUPRI,'("No. of matmuls in get_density: ",I5)') matmul2-matmul1
       CALL LSTIMER('G_DENS',TIMSTR,TIMEND,config%LUPRI)
 
-      CALL LSTIMER('SCF iteration',t1,t2,config%lupri,ForcePrint)
+      CALL LSTIMER('SCF iteration',t1,t2,config%lupri)
 
       IF(NotLastSCFLevel)THEN
          IF(gradnrm < config%opt%set_convergence_threshold) then 
             Write(config%lupri,'(A,i6,A)')'SCF converged in ',iteration,' iterations'
+            Write(config%lupri,*)' '
             EXIT
          ENDIF
       ENDIF
    END DO
-   CALL LSTIMER('**ITER',TSTR,TEN,config%LUPRI,ForcePrint)
+   CALL LSTIMER('SCF iterations',TSTR,TEN,config%LUPRI,ForcePrint)
    IF(gradalloc)THEN
       call mat_free(grad)
    ENDIF
@@ -389,7 +297,7 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
    config%solver%set_do_2nd_order = .false.
    call mat_no_of_matmuls(matmultot)
    write(config%lupri,*)
-   WRITE(config%LUPRI,'("Total no. of matmuls in SCF optimization: ",I10)') matmultot
+   WRITE(config%LUPRI,'(4X,A,I10)') "Total no. of matmuls in SCF optimization: ",matmultot
    call scf_afterplay(config,H1,S,D(1),E(1),F(1))
 
    if (config%solver%cfg_2nd_order_all) then

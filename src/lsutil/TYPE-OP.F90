@@ -75,7 +75,8 @@ public :: set_integral_comm, integral_set_default_config, PRINT_LSITEM, &
      & copy_reduced_screening_info, init_reduced_screen_info, &
      & init_aoAtomInfo, free_reduced_screen_info, free_aoAtomInfo, &
      & free_aobatchinfo, typedef_setlist_valence2full, getAtomicCenters,&
-     & getNbasis,count_ncore,retrieve_output,typedef_setMolecules
+     & getNbasis,count_ncore,retrieve_output,typedef_setMolecules,&
+     & print_basic_info
 
 
 Contains
@@ -664,6 +665,59 @@ END SUBROUTINE PRINT_LSSETTING
 !> \param lupri the logical unit number to write to
 !> \param molecule the molecule info structure
 !> \param basis the basis info structure
+SUBROUTINE PRINT_BASIC_INFO(LUPRI,MOLECULE,BASIS)
+implicit none
+INTEGER            :: LUPRI
+TYPE(MOLECULEINFO) :: MOLECULE
+TYPE(BASISINFO)    :: BASIS
+!
+INTEGER            :: I,J
+INTEGER            :: ICHARGE,ITYPE1,ITYPE2
+
+WRITE(LUPRI,*) '                     '
+WRITE(LUPRI,'(4X,A)') 'Basic Molecule/Basis information'
+WRITE(LUPRI,'(4X,A)') '--------------------------------------------------------------------'
+WRITE(LUPRI,'(4X,A38,2X,F8.4)')    'Molecular Charge                   :',MOLECULE%charge
+WRITE(LUPRI,'(4X,A38,2X,I7)')      'Regular basisfunctions             :',MOLECULE%nbastREG
+IF(BASIS%WBASIS(AuxBasParam)) THEN
+   WRITE(LUPRI,'(4X,A38,2X,I7)')'Auxiliary basisfunctions           :',MOLECULE%nbastAUX
+ENDIF
+IF(BASIS%WBASIS(CABBasParam)) THEN
+   WRITE(LUPRI,'(4X,A38,2X,I7)')'CABS basisfunctions                :',MOLECULE%nbastCABS
+ENDIF
+IF(BASIS%WBASIS(JKBasParam)) THEN
+   WRITE(LUPRI,'(4X,A38,2X,I7)')'JK-fit basisfunctions              :',MOLECULE%nbastJK
+ENDIF
+IF(BASIS%WBASIS(ADMBasParam)) THEN
+   WRITE(LUPRI,'(4X,A38,2X,I7)')'ADMM basisfunctions                :',MOLECULE%nbastADMM
+ENDIF
+!WRITE(LUPRI,'(4X,A38,2X,I7)')'Valence basisfunctions             :',MOLECULE%nbastVAL
+
+WRITE(LUPRI,'(4X,A38,2X,I7)')'Primitive Regular basisfunctions   :',MOLECULE%nprimbastREG
+IF(BASIS%WBASIS(AuxBasParam)) THEN
+   WRITE(LUPRI,'(4X,A38,2X,I7)')'Primitive Auxiliary basisfunctions :',MOLECULE%nprimbastAUX
+ENDIF
+IF(BASIS%WBASIS(CABBasParam)) THEN
+   WRITE(LUPRI,'(4X,A38,2X,I7)')'Primitive CABS basisfunctions      :',MOLECULE%nprimbastCABS
+ENDIF
+IF(BASIS%WBASIS(JKBasParam)) THEN
+   WRITE(LUPRI,'(4X,A38,2X,I7)')'Primitive JK-fit basisfunctions    :',MOLECULE%nprimbastJK
+ENDIF
+IF(BASIS%WBASIS(ADMBasParam)) THEN
+   WRITE(LUPRI,'(4X,A38,2X,I7)')'Primitive ADMM basisfunctions      :',MOLECULE%nprimbastADMM
+ENDIF
+!WRITE(LUPRI,'(4X,A38,2X,I7)')'Primitive Valence basisfunctions   :',MOLECULE%nprimbastVAL
+WRITE(LUPRI,'(4X,A)') '--------------------------------------------------------------------'
+WRITE(LUPRI,*) '                     '
+
+END SUBROUTINE PRINT_BASIC_INFO
+
+!> \brief print the moleculeinfo structure
+!> \author S. Reine and T. Kjaergaard
+!> \date 2010
+!> \param lupri the logical unit number to write to
+!> \param molecule the molecule info structure
+!> \param basis the basis info structure
 SUBROUTINE PRINT_MOLECULEINFO(LUPRI,MOLECULE,BASIS,IPRINT)
 implicit none
 TYPE(MOLECULEINFO) :: MOLECULE
@@ -1222,16 +1276,16 @@ INTEGER             :: I,TOTCHARGE,TOTprim,TOTcont,icharge,R,set,type
 CHARACTER(len=45)   :: CC 
 LOGICAl             :: printbas,printed_dots
 INTEGER             :: oldset,oldtype,K,J,atom_of_type,L
-WRITE (LUPRI,'(A,I7)') '  Total number of atoms        :',MOLECULE%natoms
+WRITE (LUPRI,'(4X,A,I7)') 'Total number of atoms        :',MOLECULE%natoms
 TOTCHARGE=0
 TOTprim=0
 TOTcont=0
 R=basInfo%labelindex
-WRITE (LUPRI,'(A)')'--------------------------------------------------------&
+WRITE (LUPRI,'(4X,A)')'--------------------------------------------------------&
         &-------------'
-WRITE (LUPRI,'(2X,A4,1X,A5,2X,A6,1X,A8,16X,A4,3X,A5)')'atom','label','charge'&
+WRITE (LUPRI,'(4X,A4,1X,A5,2X,A6,1X,A8,16X,A4,3X,A5)')'atom','label','charge'&
      &,'basisset','cont','basis'
-WRITE (LUPRI,'(A)')'--------------------------------------------------------&
+WRITE (LUPRI,'(4X,A)')'--------------------------------------------------------&
                                                                 &-------------'
 oldset=0
 oldtype=0
@@ -1250,7 +1304,7 @@ DO I=1,MOLECULE%nAtoms
       IF(atom_of_type.GT. 10)THEN
          PRINTBAS = .FALSE.
          IF(.NOT.printed_dots)THEN
-            WRITE (LUPRI,'(A7,1X,A4,1X,A7,1X,A20,1X,A7,3X,A25)') &
+            WRITE (LUPRI,'(4X,A7,1X,A4,1X,A7,1X,A20,1X,A7,3X,A25)') &
                  & '      :',':   ' ,'    :  ','    :               ',&
                  & '      :','      :','       :                 '
             printed_dots=.TRUE.
@@ -1279,21 +1333,21 @@ DO I=1,MOLECULE%nAtoms
    ENDIF
    IF(PRINTBAS)THEN
       IF(MOLECULE%ATOM(I)%pointcharge)THEN
-         WRITE (LUPRI,'(I7,1X,A4,1X,F7.3,1X,A20,1X,I7,3X,A45)') &
+         WRITE (LUPRI,'(4X,I7,1X,A4,1X,F7.3,1X,A20,1X,I7,3X,A45)') &
               & I,MOLECULE%ATOM(I)%NAME,&
               & MOLECULE%ATOM(I)%Charge,&
               & 'pointcharge         ',&
               & 0, CC
       ELSEIF(MOLECULE%ATOM(I)%phantom)THEN
          CALL BASTYP2(LUPRI,MOLECULE,basInfo,I,type,CC)         
-         WRITE (LUPRI,'(I7,1X,A4,1X,F7.3,1X,A20,1X,I7,3X,A45)') &
+         WRITE (LUPRI,'(4X,I7,1X,A4,1X,F7.3,1X,A20,1X,I7,3X,A45)') &
               & I,MOLECULE%ATOM(I)%NAME,&
               & 0.0E0_realk,&
               & 'GC Minimal Basis    ',&
               & basInfo%ATOMTYPE(type)%Totnorb, CC
       ELSE
          CALL BASTYP2(LUPRI,MOLECULE,basInfo,I,type,CC)         
-         WRITE (LUPRI,'(I7,1X,A4,1X,F7.3,1X,A20,1X,I7,3X,A45)') &
+         WRITE (LUPRI,'(4X,I7,1X,A4,1X,F7.3,1X,A20,1X,I7,3X,A45)') &
               & I,MOLECULE%ATOM(I)%NAME,&
               & MOLECULE%ATOM(I)%Charge,&
               & 'GC Minimal Basis    ',&
@@ -1304,10 +1358,10 @@ DO I=1,MOLECULE%nAtoms
    PRINTBAS = .TRUE.
 ENDDO
 
-WRITE (LUPRI,'(A)')'--------------------------------------------------------&
+WRITE (LUPRI,'(4X,A)')'--------------------------------------------------------&
      &-------------'
-WRITE (LUPRI,'(A9,I7,26X,I7)')'total         ',TOTCHARGE,TOTcont
-WRITE (LUPRI,'(A)')'--------------------------------------------------------&
+WRITE (LUPRI,'(4X,A9,I7,26X,I7)')'total         ',TOTCHARGE,TOTcont
+WRITE (LUPRI,'(4X,A)')'--------------------------------------------------------&
      &-------------'
 WRITE(LUPRI,*) '                     '
 END SUBROUTINE PRINT_LEVEL2BASIS
