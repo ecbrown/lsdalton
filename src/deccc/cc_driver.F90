@@ -2530,10 +2530,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    !call tensor_mv_dense2tiled(Uo,.not.local,dealloc_local = .false.)
    !call tensor_mv_dense2tiled(Uv,.not.local,dealloc_local = .false.)
+#ifdef VAR_MPI
    if(.not. local)then
       call tensor_sync_replicated(Uo)
       call tensor_sync_replicated(Uv)
    endif
+#endif
 
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! 
    !transform input to the diagonal basis!
