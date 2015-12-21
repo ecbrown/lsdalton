@@ -4,9 +4,13 @@ module pcm_linrsp
 
 use iso_c_binding
 use typedeftype, only: lssetting
-use pcm_config, only: pcmtype, PCM, pcm_global, context_
+use pcm_config, only: pcmtype, PCM, pcm_cfg, pcm_global, context_
 use pcm_precision
 use pcmsolver
+use pcm_integrals, only: get_electronic_mep
+use integralinterfacemod, only: II_get_ep_ab
+use matrix_module
+use lstiming, only: lstimer
 
 implicit none
 
@@ -34,12 +38,6 @@ contains
 !> For the explicit contribution, we might want to use
 !> a nonequilibrium formulation.
 subroutine pcm_OITasc_mep(Gpcm, Bmat)
-
-   use pcm_integrals, only: get_electronic_mep
-   use pcm_config, only: pcm_cfg
-   use integralinterfacemod, only: II_get_ep_ab
-   use matrix_module
-   use lstiming, only: lstimer
 
    type(matrix), intent(inout) :: Gpcm
    type(matrix), intent(in)    :: Bmat
