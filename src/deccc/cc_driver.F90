@@ -137,6 +137,7 @@ contains
       type(tensor), intent(inout) :: m1f,m2f
       integer a,b,i,j
       integer, dimension(2)       :: dims
+      integer, dimension(4)       :: dims4
 
       type(array4)                :: tbar, temp1, temp2, temp3
       type(array2)                :: Xij, Yba, Eai, temp
@@ -220,12 +221,16 @@ contains
  
       !intermediate container vovo shape
       tbar = array4_init([nv,no,nv,no])
- 
+#ifdef VAR_PGI
+      dims4 = t2f%dims
+#else
+      dims4 = t2f%get_dims()
+#endif
       !Construct the tbar intermediate
-      do j=1,t2f%get_dims_idx(4)
-        do b=1,t2f%get_dims_idx(3)
-           do i=1,t2f%get_dims_idx(2)
-              do a=1,t2f%get_dims_idx(1)
+      do j=1,dims4(4)
+        do b=1,dims4(3)
+           do i=1,dims4(2)
+              do a=1,dims4(1)
                  tbar%val(a,i,b,j) = tbar%val(a,i,b,j) + 2.0*t2f%elm4(a,i,b,j)&
                                       & - t2f%elm4(b,i,a,j)
               end do
@@ -532,8 +537,13 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
       !FIXME: all the following should be implemented in PDM
       !THIS IS JUST A WORKAROUND, ccsolver_par gives PDM tensors if more than
       !one node is used
+#ifdef VAR_PGI
+      call tensor_init(VOVO_local, VOVO%dims,     4, bg=bg)
+      call tensor_init(t2f_local,  t2_final%dims, 4, bg=bg)
+#else
       call tensor_init(VOVO_local, VOVO%get_dims(),     4, bg=bg)
       call tensor_init(t2f_local,  t2_final%get_dims(), 4, bg=bg)
+#endif
       call tensor_cp_data( VOVO,     VOVO_local  )
       call tensor_cp_data( t2_final, t2f_local   )
       call tensor_reorder(t2f_local,[1,3,2,4]) ! t2 in the order (a,b,i,j)
@@ -2450,8 +2460,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    call mem_alloc( Cv_d,     nb, nv )
    call mem_alloc( oofock_d, no, no )
    call mem_alloc( vvfock_d, nv, nv )
-   call tensor_minit(Uo,   [no,no],  2, local=local, atype="TDPD", tdims = [os,os] )
-   call tensor_minit(Uv,   [nv,nv],  2, local=local, atype="TDPD", tdims = [vs,vs] )
+   !call tensor_minit(Uo,   [no,no],  2, local=local, atype="TDPD", tdims = [os,os] )
+   !call tensor_minit(Uv,   [nv,nv],  2, local=local, atype="TDPD", tdims = [vs,vs] )
+   call tensor_minit(Uo,   [no,no],  2, local=local, atype="REAR", tdims = [os,os] )
+   call tensor_minit(Uv,   [nv,nv],  2, local=local, atype="REAR", tdims = [vs,vs] )
    call tensor_minit( oo_fock, [no,no], 2, bg=bg )
    call tensor_minit( vv_fock, [nv,nv], 2, bg=bg )
 
@@ -2516,15 +2528,22 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call mem_dealloc( fvirt )
    end if
 
-   call tensor_mv_dense2tiled(Uo,.not.local,dealloc_local = .false.)
-   call tensor_mv_dense2tiled(Uv,.not.local,dealloc_local = .false.)
+   !call tensor_mv_dense2tiled(Uo,.not.local,dealloc_local = .false.)
+   !call tensor_mv_dense2tiled(Uv,.not.local,dealloc_local = .false.)
+#ifdef VAR_MPI
+   if(.not. local)then
+      call tensor_sync_replicated(Uo)
+      call tensor_sync_replicated(Uv)
+   endif
+#endif
 
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! 
    !transform input to the diagonal basis!
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-   if(trafo_m2)   call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=m2%elm1)
-   if(trafo_m4)   call tensor_transform_basis([Uo,Uv],2,[ m4   ], [[2,1,2,1]], [[1,1,1,1]], 4, 1)
-   if(trafo_vovo) call tensor_transform_basis([Uo,Uv],2,[ VOVO ], [[2,1,2,1]], [[1,1,1,1]], 4, 1)
+   !if(trafo_m2)   call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=m2%elm1)
+   if(trafo_m2)   call tensor_transform_basis([Uo,Uv],2,[ m2   ], [[2,1]    ], [[1,1]    ], 2, 1,bg=bg_was_init)
+   if(trafo_m4)   call tensor_transform_basis([Uo,Uv],2,[ m4   ], [[2,1,2,1]], [[1,1,1,1]], 4, 1,bg=bg_was_init)
+   if(trafo_vovo) call tensor_transform_basis([Uo,Uv],2,[ VOVO ], [[2,1,2,1]], [[1,1,1,1]], 4, 1,bg=bg_was_init)
 
    if(fragment_job.and.use_pnos)then
       call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vv=frag%VirtMat,oo=frag%OccMat)
@@ -2730,7 +2749,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          call ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv, &
             & oofock_prec,vvfock_prec,xo,xv,yo,yv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up,MOinfo,mo_ccsd, &
             & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,focc,fvirt,frag=frag,m2=m2,m4=m4,ec=ccenergy)
-
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_residual, &
             &labelttot= 'CCIT: RESIDUAL        :', output = DECinfo%output, twall = time_crop_mat ) 
@@ -2947,7 +2965,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_new_guess, &
             &labelttot= 'CCIT: NEW GUESS VEC.  :', output = DECinfo%output ) 
 
-
          ! delete optimals
          ! ---------------
          if(use_doubles) then
@@ -3158,12 +3175,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call tensor_transform_basis( [Uo,Uv], 2, [p4,VOVO], [[2,1,2,1],[2,1,2,1]], [[2,2,2,2],[2,2,2,2]], 4, 2,bg=bg_was_init)
    end if
    if(use_singles)then
-      !FIXME: all can local trans and local can trans should be replaced by
-      !tensor_transform_basis
-      call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=p2%elm1)
+      !call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=p2%elm1)
+      call tensor_transform_basis([Uo,Uv], 2, [p2], [[2,1]], [[2,2]], 2, 1,bg=bg_was_init)
    endif
 
-   if(trafo_m2) call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=m2%elm1 )
+   !if(trafo_m2) call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=m2%elm1 )
+   if(trafo_m2) call tensor_transform_basis([Uo,Uv],2,[ m2 ], [[2,1]], [[2,2]], 2, 1)
    if(trafo_m4) call tensor_transform_basis([Uo,Uv],2, [m4], [[2,1,2,1]], [[2,2,2,2]], 4, 1, bg=bg_was_init)
 
    if(fragment_job.and.use_pnos)then
@@ -3211,7 +3228,7 @@ subroutine ccdriver_set_tensor_segments_and_alloc_workspace(MyLsitem,nb,no,nv,os
    use_bg = DECinfo%use_bg_buffer.and..not.saferun
    bg_was_init = mem_is_background_buf_init()
 
-   print *,"use_bg",DECinfo%use_bg_buffer,"safe",saferun,"was init",bg_was_init," thus use_bg",use_bg
+   !print *,"use_bg",DECinfo%use_bg_buffer,"safe",saferun,"was init",bg_was_init," thus use_bg",use_bg
    if(use_bg)then
 
       !if( .not. bg_was_init )then
@@ -3417,7 +3434,7 @@ subroutine ccdriver_set_tensor_segments_and_alloc_workspace(MyLsitem,nb,no,nv,os
 #endif
          endif
       else
-         print *,"we need to alloc it !!!!"
+         !print *,"we need to alloc it !!!!"
          if( local )then
             call mem_init_background_alloc(bytes_to_alloc)
 #ifdef VAR_MPI
@@ -3430,7 +3447,7 @@ subroutine ccdriver_set_tensor_segments_and_alloc_workspace(MyLsitem,nb,no,nv,os
 
    endif
 
-   print *,"bg is initiallized after",mem_is_background_buf_init()
+   !print *,"bg is initiallized after",mem_is_background_buf_init()
 
 end subroutine ccdriver_set_tensor_segments_and_alloc_workspace
 subroutine ccdriver_dealloc_workspace(saferun,local,bg_was_init)

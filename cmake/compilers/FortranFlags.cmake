@@ -194,6 +194,22 @@ if(CMAKE_Fortran_COMPILER_ID MATCHES Cray)
     endif()
 endif()
 
+if(CMAKE_Fortran_COMPILER_ID MATCHES Fujitsu) 
+    add_definitions(-DVAR_FUJI)
+
+    set(CMAKE_Fortran_FLAGS         "-DVAR_FUJI")
+
+    set(CMAKE_Fortran_FLAGS_DEBUG   "-O0 -g")
+    set(CMAKE_Fortran_FLAGS_RELEASE "-O0")
+    set(CMAKE_Fortran_FLAGS_PROFILE "-g")
+    if(ENABLE_64BIT_INTEGERS)
+        set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -CcdII8")
+    endif()
+    if(ENABLE_OMP) 
+      set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -K openmp")
+    endif()
+endif()
+
 if(DEFINED EXTRA_Fortran_FLAGS)
     set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} ${EXTRA_Fortran_FLAGS}")
 endif()

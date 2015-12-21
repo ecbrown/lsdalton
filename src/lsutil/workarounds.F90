@@ -125,3 +125,27 @@ module dec_workarounds_module
     implicit none
   end subroutine dec_workarounds_dummy
 end module dec_workarounds_module
+
+
+#ifdef VAR_FUJI
+module mpi_workarounds_module
+ 
+interface int_to_c_ptr
+  subroutine int_to_cptr_dummy ( in_, out_ ) bind (c, name="int_to_cptr_impl" )
+    use, intrinsic :: iso_c_binding, only: C_INTPTR_T, C_PTR
+    integer(kind=C_INTPTR_T), intent(in) :: in_
+    type(C_PTR),              intent(out) :: out_
+  end subroutine int_to_cptr_dummy
+end interface
+ 
+contains
+ 
+subroutine int_to_cptr_impl ( in_, out_ ) bind ( c, name="int_to_c_ptr_impl" )
+  use, intrinsic :: iso_c_binding, only: C_INTPTR_T
+  integer(kind=C_INTPTR_T), intent(in)  :: in_
+  integer(kind=C_INTPTR_T), intent(out) :: out_
+  out_ = in_
+end subroutine int_to_cptr_impl
+ 
+end module mpi_workarounds_module
+#endif
