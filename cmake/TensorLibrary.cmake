@@ -2,6 +2,19 @@
 option(TENSORS_ENABLE_REQUEST_MPI3      "Enable request based one-sided MPI3 routines" OFF)
 option(TENSORS_ENABLE_BRUTE_FORCE_FLUSH "Brute force flushing of MPI windows"          OFF)
 
+if(TENSORS_ENABLE_REQUEST_MPI3 AND TENSORS_ENABLE_BRUTE_FORCE_FLUSH)
+   message(FATAL_ERROR "-- Only one of the options TENSORS_ENABLE_REQUEST_MPI3, TENSORS_ENABLE_BRUTE_FORCE_FLUSH allowed ")
+endif()
+
+if(TENSORS_ENABLE_REQUEST_MPI3)
+   add_definitions(-DUSE_REQUEST_MPI3_ROUTINES)
+endif()
+
+if(TENSORS_ENABLE_BRUTE_FORCE_FLUSH)
+   add_definitions(-DVAR_BRUTE_FLUSH)
+endif()
+
+
 if(ENABLE_TENSORS)
     add_definitions(-DVAR_ENABLE_TENSORS)
 

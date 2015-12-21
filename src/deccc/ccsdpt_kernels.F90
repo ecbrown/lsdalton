@@ -405,14 +405,31 @@ contains
 
           call time_start_phase(PHASE_COMM)
    
+#ifdef USE_REQUEST_MPI3_ROUTINES
+          call lsmpi_wait(req_vvvo(i_buf_vvvo))
+          call lsmpi_wait(req_vvvo(j_buf_vvvo))
+          call lsmpi_wait(req_ccsd(i_buf_ccsd))
+          call lsmpi_wait(req_ccsd(j_buf_ccsd))
+          call lsmpi_wait(req_vvoo(ijbuf))
+          call lsmpi_wait(req_vvoo(jibuf))
+#else
           if( alloc_in_dummy )then
    
-             call lsmpi_wait(req_vvvo(i_buf_vvvo))
-             call lsmpi_wait(req_vvvo(j_buf_vvvo))
-             call lsmpi_wait(req_ccsd(i_buf_ccsd))
-             call lsmpi_wait(req_ccsd(j_buf_ccsd))
-             call lsmpi_wait(req_vvoo(ijbuf))
-             call lsmpi_wait(req_vvoo(jibuf))
+#ifdef VAR_BRUTE_FLUSH
+             call tensor_flush_win(vvvo,gtidx=i_tile)
+             call tensor_flush_win(vvvo,gtidx=j_tile)
+             call tensor_flush_win(ccsd_doubles,gtidx=i_tile)
+             call tensor_flush_win(ccsd_doubles,gtidx=j_tile)
+             call tensor_flush_win(vvoo,gtidx=ij)
+             call tensor_flush_win(vvoo,gtidx=ji)
+#else
+             call tensor_flush_win(vvvo,gtidx=i_tile,local=.true.,only_owner=.true.)
+             call tensor_flush_win(vvvo,gtidx=j_tile,local=.true.,only_owner=.true.)
+             call tensor_flush_win(ccsd_doubles,gtidx=i_tile,local=.true.,only_owner=.true.)
+             call tensor_flush_win(ccsd_doubles,gtidx=j_tile,local=.true.,only_owner=.true.)
+             call tensor_flush_win(vvoo,gtidx=ij,local=.true.,only_owner=.true.)
+             call tensor_flush_win(vvoo,gtidx=ji,local=.true.,only_owner=.true.)
+#endif
    
           else
    
@@ -424,6 +441,7 @@ contains
              if(vvoo%lock_set(ji)) call tensor_unlock_win(vvoo,ji)
    
           endif
+#endif
    
           needed_vvvo(i_buf_vvvo) = .true.; needed_vvvo(j_buf_vvvo) = .true.
           needed_ccsd(i_buf_ccsd) = .true.; needed_ccsd(j_buf_ccsd) = .true.
@@ -458,14 +476,31 @@ contains
 
              call time_start_phase(PHASE_COMM)
    
+#ifdef USE_REQUEST_MPI3_ROUTINES
+             call lsmpi_wait(req_vvvo(k_buf_vvvo))
+             call lsmpi_wait(req_ccsd(k_buf_ccsd))
+             call lsmpi_wait(req_vvoo(ikbuf))
+             call lsmpi_wait(req_vvoo(kibuf))
+             call lsmpi_wait(req_vvoo(jkbuf))
+             call lsmpi_wait(req_vvoo(kjbuf))
+#else
              if( alloc_in_dummy )then
    
-                call lsmpi_wait(req_vvvo(k_buf_vvvo))
-                call lsmpi_wait(req_ccsd(k_buf_ccsd))
-                call lsmpi_wait(req_vvoo(ikbuf))
-                call lsmpi_wait(req_vvoo(kibuf))
-                call lsmpi_wait(req_vvoo(jkbuf))
-                call lsmpi_wait(req_vvoo(kjbuf))
+#ifdef VAR_BRUTE_FLUSH
+                call tensor_flush_win(vvvo,gtidx=k_tile)
+                call tensor_flush_win(ccsd_doubles,gtidx=k_tile)   
+                call tensor_flush_win(vvoo,gtidx=ik)
+                call tensor_flush_win(vvoo,gtidx=ki)
+                call tensor_flush_win(vvoo,gtidx=jk)
+                call tensor_flush_win(vvoo,gtidx=kj)
+#else
+                call tensor_flush_win(vvvo,gtidx=k_tile,local=.true.,only_owner=.true.)
+                call tensor_flush_win(ccsd_doubles,gtidx=k_tile,local=.true.,only_owner=.true.)   
+                call tensor_flush_win(vvoo,gtidx=ik,local=.true.,only_owner=.true.)
+                call tensor_flush_win(vvoo,gtidx=ki,local=.true.,only_owner=.true.)
+                call tensor_flush_win(vvoo,gtidx=jk,local=.true.,only_owner=.true.)
+                call tensor_flush_win(vvoo,gtidx=kj,local=.true.,only_owner=.true.)
+#endif
  
              else
   
@@ -477,6 +512,7 @@ contains
                 if(vvoo%lock_set(kj)) call tensor_unlock_win(vvoo,kj)
 
              endif
+#endif
 
              needed_vvvo(k_buf_vvvo) = .true.
              needed_ccsd(k_buf_ccsd) = .true.
@@ -1828,14 +1864,31 @@ contains
    
           call time_start_phase(PHASE_COMM)
    
+#ifdef USE_REQUEST_MPI3_ROUTINES
+          call lsmpi_wait(req_vovv(a_buf_vovv))
+          call lsmpi_wait(req_vovv(b_buf_vovv))
+          call lsmpi_wait(req_ccsd(a_buf_ccsd))
+          call lsmpi_wait(req_ccsd(b_buf_ccsd))
+          call lsmpi_wait(req_oovv(abbuf))
+          call lsmpi_wait(req_oovv(babuf))
+#else
           if( alloc_in_dummy )then
    
-             call lsmpi_wait(req_vovv(a_buf_vovv))
-             call lsmpi_wait(req_vovv(b_buf_vovv))
-             call lsmpi_wait(req_ccsd(a_buf_ccsd))
-             call lsmpi_wait(req_ccsd(b_buf_ccsd))
-             call lsmpi_wait(req_oovv(abbuf))
-             call lsmpi_wait(req_oovv(babuf))
+#ifdef VAR_BRUTE_FLUSH
+             call tensor_flush_win(vovv,gtidx=a_tile)
+             call tensor_flush_win(vovv,gtidx=b_tile)
+             call tensor_flush_win(ccsd_doubles,gtidx=a_tile)
+             call tensor_flush_win(ccsd_doubles,gtidx=b_tile)
+             call tensor_flush_win(oovv,gtidx=ab)
+             call tensor_flush_win(oovv,gtidx=ba)
+#else
+             call tensor_flush_win(vovv,gtidx=a_tile,local=.true.,only_owner=.true.)
+             call tensor_flush_win(vovv,gtidx=b_tile,local=.true.,only_owner=.true.)
+             call tensor_flush_win(ccsd_doubles,gtidx=a_tile,local=.true.,only_owner=.true.)
+             call tensor_flush_win(ccsd_doubles,gtidx=b_tile,local=.true.,only_owner=.true.)
+             call tensor_flush_win(oovv,gtidx=ab,local=.true.,only_owner=.true.)
+             call tensor_flush_win(oovv,gtidx=ba,local=.true.,only_owner=.true.)
+#endif
    
           else
    
@@ -1847,6 +1900,7 @@ contains
              if(oovv%lock_set(ba)) call tensor_unlock_win(oovv,ba)
    
           endif
+#endif
    
           needed_vovv(a_buf_vovv) = .true.; needed_vovv(b_buf_vovv) = .true.
           needed_ccsd(a_buf_ccsd) = .true.; needed_ccsd(b_buf_ccsd) = .true.
@@ -1884,14 +1938,31 @@ contains
 
              call time_start_phase(PHASE_COMM)
    
+#ifdef USE_REQUEST_MPI3_ROUTINES
+             call lsmpi_wait(req_vovv(c_buf_vovv))
+             call lsmpi_wait(req_ccsd(c_buf_ccsd))
+             call lsmpi_wait(req_oovv(acbuf))
+             call lsmpi_wait(req_oovv(cabuf))
+             call lsmpi_wait(req_oovv(bcbuf))
+             call lsmpi_wait(req_oovv(cbbuf))
+#else
              if( alloc_in_dummy )then
    
-                call lsmpi_wait(req_vovv(c_buf_vovv))
-                call lsmpi_wait(req_ccsd(c_buf_ccsd))
-                call lsmpi_wait(req_oovv(acbuf))
-                call lsmpi_wait(req_oovv(cabuf))
-                call lsmpi_wait(req_oovv(bcbuf))
-                call lsmpi_wait(req_oovv(cbbuf))
+#ifdef VAR_BRUTE_FLUSH
+                call tensor_flush_win(vovv,gtidx=c_tile)
+                call tensor_flush_win(ccsd_doubles,gtidx=c_tile)   
+                call tensor_flush_win(oovv,gtidx=ac)
+                call tensor_flush_win(oovv,gtidx=ca)
+                call tensor_flush_win(oovv,gtidx=bc)
+                call tensor_flush_win(oovv,gtidx=cb)
+#else
+                call tensor_flush_win(vovv,gtidx=c_tile,local=.true.,only_owner=.true.)
+                call tensor_flush_win(ccsd_doubles,gtidx=c_tile,local=.true.,only_owner=.true.)   
+                call tensor_flush_win(oovv,gtidx=ac,local=.true.,only_owner=.true.)
+                call tensor_flush_win(oovv,gtidx=ca,local=.true.,only_owner=.true.)
+                call tensor_flush_win(oovv,gtidx=bc,local=.true.,only_owner=.true.)
+                call tensor_flush_win(oovv,gtidx=cb,local=.true.,only_owner=.true.)
+#endif
  
              else
   
@@ -1903,6 +1974,7 @@ contains
                 if(oovv%lock_set(cb)) call tensor_unlock_win(oovv,cb)
 
              endif
+#endif
 
              needed_vovv(c_buf_vovv) = .true.
              needed_ccsd(c_buf_ccsd) = .true.
