@@ -495,7 +495,7 @@ contains
           jobs%jobsdone  = .false.
           jobs%dofragopt = .false.
        endif
-
+       CALL FLUSH(DECinfo%output)
        call fragment_jobs(nocc,nvirt,nfrags,MyMolecule,mylsitem,&
             & OccOrbitals,virtOrbitals,jobs,AtomicFragments,&
             & FragEnergies,esti,fullgrad=fullgrad,t1old=t1old,t1new=t1new)
@@ -1481,7 +1481,7 @@ subroutine print_dec_info()
 
        ! Merge job list of atomic fragment optimization and estimated fragments (in this order)
        call concatenate_joblists(fragoptjobs,estijobs,jobs)
-
+       CALL FLUSH(DECinfo%output)
        call fragment_jobs(nocc,nvirt,nfrags,MyMolecule,mylsitem,OccOrbitals,&
             & virtOrbitals,jobs,AtomicFragments,FragEnergies,esti,&
             & fragoptjobs=fragoptjobs,estijobs=estijobs,EstAtomicFragments=EstAtomicFragments)
@@ -1495,6 +1495,7 @@ subroutine print_dec_info()
 
        ! Just fragment opt.
        ! ******************
+       CALL FLUSH(DECinfo%output)
        call fragment_jobs(nocc,nvirt,nfrags,MyMolecule,mylsitem,OccOrbitals,&
             & virtOrbitals,fragoptjobs,AtomicFragments,FragEnergies,esti)
 
