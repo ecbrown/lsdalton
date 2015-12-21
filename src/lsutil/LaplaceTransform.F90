@@ -47,7 +47,6 @@ contains
     xmax = 2.0E0_realk*(eps(N_tot) - eps(1))
     ! xmin = 1.0E0_realk
     ! xmax = 1.9E0_realk
-    ! write (*,*) 1/xmin, 1/xmax
     if (xsize8 .LT. xsize_max) then
        !write (*,*) 'OLD'
        xsize = nocc**2*nvirt**2
@@ -67,21 +66,29 @@ contains
        !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(s) SHARED(xmin,step,x)
        do s = 1, xsize_max-2
           x(s+1) = (xmin + s*step)
-!           write (*,*) s+1, xmin + s*step
+          ! write (*,*) s+1, xmin + s*step
        end do
        !$OMP END PARALLEL DO
        ! write (*,*) xsize_max, xmax
        ! write (*,*) 'x', x_reduced
        ! stop
     end if
+    ! write (*,*) ''
+    ! write (*,*) '===== ENOD ====='
+    ! write (*,*) 'omega = ', omega
+
     call alternate(w, t, omega, iterations, xmin, xmax, x, xsize)
     call q_error(lsq_q1, lsq_q2, w, t, omega, x, xsize)
     w_out(:) =  w(:)
     t_out(:) = -t(:)              ! Flip sign due to Thomas' convention
 
+    ! write (*,*) '===== DONE ====='
+    ! write (*,*) ''
+
+
   end subroutine get_laplace_quadrature_points
 
-  subroutine buildX(N_occ,N_virt,N_tot,eps,x)   
+  subroutine buildX(N_occ,N_virt,N_tot,eps,x)
     implicit none
     integer,intent(in) :: N_occ,N_virt,N_tot
     real(realk),intent(in) :: eps(N_tot)
@@ -149,8 +156,8 @@ contains
     integer, parameter :: maxitr = 512
     real(realk) :: w_err, t_err, q1_old, q2_old, q1, q2
     real(realk), parameter :: tolerance = 1.0e-008_realk
-    real(realk), parameter :: hard_tolerance = 1.0e-006_realk
-    real(realk), parameter :: minsum_w = 1.0e-3_realk
+    real(realk), parameter :: hard_tolerance = 1.0e-012_realk
+    real(realk), parameter :: minsum_w = 1.0e-5_realk
     real(realk) :: w_new(omega), t_new(omega), w_old(omega), t_old(omega), w_storage(omega), t_storage(omega)
     logical :: kosher_p, converged_p
 
@@ -161,14 +168,25 @@ contains
     t_out(:) = t_old(:)
     w_storage(:) = w_old(:)
     t_storage(:) = t_old(:)
+    ! write (*,*) 'w0', w_storage
+    ! write (*,*) 't0', t_storage
+    ! write (*,*) 'q0', q1_old, q2_old
     if (q1_old > hard_tolerance) then
        itr = 1
        converged_p = .false.
        kosher_p = .true.
-       do while (itr <= maxitr .and. kosher_p .and. .not. converged_p)!((itr <= maxitr) .and. (kosher_p) .and (.not. converged_p))
-          call get_t_given_w(w_old, t_new, t_old, omega, x, xsize)
-          call get_w0(w_new, t_new, omega, x, xsize)
+       do while (itr <= maxitr .and. kosher_p .and. .not. converged_p)
+          ! w_old(:) = 1.
+          ! t_old(:) = 1.
+          call lmqt(w_old, t_new, t_old, omega, x, xsize)
+          call lmqw(w_new, w_old, t_new, omega, x, xsize)
+          ! call get_w0(w_new, t_new, omega, x, xsize)
           call q_error(q1, q2, w_new, t_new, omega, x, xsize)
+          ! write (*,*) 'itr', itr
+          ! write (*,*) 'w', w_new
+          ! write (*,*) 't', t_new
+          ! write (*,*) 'q', q1, q2
+          ! stop
           do alpha = 1, omega
              if (w_new(alpha) /= w_new(alpha) .or. t_new(alpha) /= t_new(alpha)) then
                 kosher_p = .false.
@@ -179,13 +197,16 @@ contains
              t_err = sum((t_old(:) - t_new(:))**2)/omega
              if (sqrt(sum(w_new(:)**2))/omega < minsum_w) then
                 kosher_p = .false.
-             else if ((w_err < tolerance) .or. (t_err < tolerance)) then
+             else if ((w_err < tolerance) .and. (t_err < tolerance)) then
+                ! write (*,*) 'alternate converged'
                 converged_p = .true.
              else
                 itr = itr + 1
              end if
              w_old(:) = w_new(:)
              t_old(:) = t_new(:)
+          else
+             ! write (*,*) 'alternatre not kosher'
           end if
        end do
        iterations = itr
@@ -283,94 +304,71 @@ contains
     call mem_dealloc(g)
   end subroutine get_w0
 
-
   ! ========================================================================== !
-  ! Get t for a given set of w
+  ! Get w for a given set of t by means of Levenberg-Marquart
   ! ========================================================================== !
-  subroutine get_t_given_w(w, t_out, t_in, omega, x, xsize)
+  subroutine lmqw(w_out, w_in, t, omega, x, xsize)
     implicit none
 
     integer, intent(in) :: omega
     integer, intent(in) :: xsize
-    real(realk), intent(in) :: w(omega)
-    real(realk), intent(in) :: t_in(omega)
+    real(realk), intent(in) :: w_in(omega)
+    real(realk), intent(in) :: t(omega)
     real(realk), intent(in) :: x(xsize)
-    real(realk), intent(inout) :: t_out(omega)
+    real(realk), intent(inout) :: w_out(omega)
 
-    integer :: k, l, m, info0, info1, itr
-    real(realk) :: h_lm, x0, q1, q2, q1_prev, q2_prev
+    integer :: k, l, m, s, info0, info1, itr
+    real(realk) :: x0, q1m, q2m, q1p, q2p, q1_prev, q2_prev, j_ks, j_ls, lambda
     real(realk) :: work(5*omega)
-    real(realk),pointer :: diff_y_fx(:), g(:)
-    real(realk) :: gradient(omega), eigvals(omega), k1(omega), k2(omega)
-    real(realk) :: t(omega), delta(omega), t_tmp(omega)
-    real(realk) :: hessian(omega, omega), U(omega, omega), eig_inv(omega, omega)
+    real(realk) :: eigvals(omega), k1(omega), k2(omega)
+    real(realk) :: w(omega), delta(omega), w_tmp_p(omega), w_tmp_m(omega), b(omega)
+    real(realk) :: U(omega, omega), eig_inv(omega, omega)
+    real(realk) :: A(omega, omega), A_p(omega, omega)
     real(realk), parameter :: tolerance = 1.0e-008_realk
-    real(realk), parameter :: tolerance2 = 1.0e-004_realk
+    real(realk), parameter :: lambda_tolerance = 1.0e-012_realk
     integer, parameter :: maxitr = 512
     logical :: converged_p, kosher_input_p
-    call mem_alloc(diff_y_fx,xsize,'LT:diff_y_fx')
-    call mem_alloc(g,xsize,'LT:g2')
+
     kosher_input_p = .true.
-    t(:) = t_in(:)
+    w(:) = w_in(:)
     itr = 1
     converged_p = .false.
+    lambda = 1.0E0_realk/(2.0E0_realk**10)
 
-!    call q_error(q1_prev, q2_prev, w, t_in, omega, x, xsize)
-    q1_prev = 2.0E9_realk
-    q2_prev = 2.0E9_realk
-
+    b(:) = 0.0E0_realk
+    A(:, :) = 0.0E0_realk
+    call q_error(q1_prev, q2_prev, w, t, omega, x, xsize)
     do while ((.not. converged_p) .and. (itr < maxitr) .and. (kosher_input_p))
        do k = 1, omega
-          if (t(k) /= t(k)) then
+          if (w(k) /= w(k)) then
              kosher_input_p = .false.
           end if
        end do
 
-       do k = 1, xsize
-          diff_y_fx(k) = 1.0E0_realk/x(k)
-       enddo
-       do k = 1, omega
-          do l = 1, xsize
-             diff_y_fx(l) = diff_y_fx(l) - w(k)*exp(-t(k)*x(l))
-          enddo
-       end do
-       do l = 1, omega
-          ! g(xs) may be: 1 or xs^2
-
-          ! if g(xs) = 1 then
-          ! gradient(l) = -2.0E0_realk*sum((x(:)*w(l)*exp(-t(l)*x(:)))*diff_y_fx)
-
-          ! else if g(xs) = xs**2 then
-          gradient(l) = -2.0E0_realk*sum((x(:)**3*w(l)*exp(-t(l)*x(:)))*diff_y_fx(:))
-          if (gradient(l) /= gradient(l)) then
-             kosher_input_p = .false.
-          end if
-          do m = l, omega
-             ! g(xs) = 1 or xs**2 here as well
-             ! (The latter definition is active her too)
-             if (l == m) then
-                ! h_lm = 2.0E0_realk*sum(x(:)**2*(w(l)**2*exp(-2*(t(l))*x(:)) + w(l)*exp(-t(l)*x(:))*diff_y_fx(:)))
-                h_lm = 2.0E0_realk*sum(x(:)**4*(w(l)**2*exp(-2*(t(l))*x(:)) + w(l)*exp(-t(l)*x(:))*diff_y_fx(:)))
-             else
-                ! h_lm = 2.0E0_realk*sum(x(:)**2*(w(l)*w(m)*exp(-(t(l) + t(m))*x(:))))
-                h_lm = 2.0E0_realk*sum(x(:)**4*(w(l)*w(m)*exp(-(t(l) + t(m))*x(:))))
-             end if
-             if (h_lm /= h_lm) then
-                kosher_input_p = .false.
-             end if
-             hessian(l, m) = h_lm
-             hessian(m, l) = h_lm
-          end do
-       end do
        if (kosher_input_p) then
+          do s = 1, xsize
+             do k = 1, omega
+                j_ks = exp(-t(k)*x(s))
+                b(k) = b(k) + j_ks*(1.0E0_realk/x(s) - sum(w(:)*exp(-t(:)*x(s))))
+                do l = k, omega
+                   j_ls = exp(-t(l)*x(s))
+                   A(k, l) = A(k, l) + j_ks*j_ls
+                   A(l, k) = A(k, l)
+                end do
+             end do
+          end do
+          A_p(:, :) = A(:, :)
+          do k = 1, omega
+             A_p(k, k) = A_p(k, k) + lambda*A_p(k, k)
+          end do
+
           info0 = 0
           info1 = 5*omega
-          U(:, :) = Hessian(:, :)
+          U(:, :) = A_p(:, :)
 
           call dsyev('v', 'u', omega, U, omega, eigvals, work, info1, info0)
-          k1 = matmul(gradient, U)
+          k1 = matmul(b, U)
           eig_inv(:, :) = 0.0E0_realk
-
           do k = 1, omega
              x0 = eigvals(k)
              if (abs(x0) > tolerance) then
@@ -384,20 +382,254 @@ contains
           k2 = matmul(k1, eig_inv)
           delta(:) = 0.0E0_realk
           delta = matmul(U, k2)
-          if (sum(delta(:)**2) < tolerance2) then
+          ! if (sum(delta(:)**2) < tolerance) then
+          !    converged_p = .true.
+          ! end if
+
+          w_tmp_p(:) = w(:) + delta(:)
+          w_tmp_m(:) = w(:) - delta(:)
+
+          call q_error(q1m, q2m, w_tmp_m, t, omega, x, xsize)
+          call q_error(q1p, q2p, w_tmp_p, t, omega, x, xsize)
+          ! if ((q1m < q1_prev) .or. (q2m < q2_prev)) then
+          if (q1m < q1_prev) then
+             w(:) = w_tmp_m(:)
+             q1_prev = q1m
+             q2_prev = q2m
+             lambda = lambda/2
+             if (lambda < lambda_tolerance) then
+                ! write (*,*) 'lambda too small'
+                converged_p = .true.
+                ! or kosher_input_p = .false. ?
+             end if
+             ! write (*,*) '- accepted w', itr, q1_prev, q2_prev!, lambda, 'delta, t', delta, t
+          ! else if ((q1p < q1_prev) .or. (q2p < q2_prev)) then
+          else if (q1p < q1_prev) then
+             w(:) = w_tmp_p(:)
+             q1_prev = q1p
+             q2_prev = q2p
+             lambda = lambda/2
+             if (lambda < lambda_tolerance) then
+                ! write (*,*) 'lambda too small'
+                converged_p = .true.
+                ! or kosher_input_p = .false. ?
+             end if
+             ! write (*,*) '+ accepted w', itr, q1_prev, q2_prev!, lambda, 'delta, t', delta, t
+          else
+             lambda = lambda*2
+             if (lambda > 1.0E12_realk) then
+                ! write (*,*) 'lambda too large'
+                ! kosher_input_p = .false.
+                converged_p = .true.
+             end if
+             ! write (*,*) 'rejected  ', itr, q1_prev, q2_prev, lambda, 'delta, t', delta, t
+          end if
+          if ((q1_prev < tolerance) .and. (q2_prev < tolerance)) then
              converged_p = .true.
           end if
+          ! if ((q1 < q1_prev) .or. (q2 < q2_prev)) then
+          !    w(:) = w_tmp(:)
+          !    q1_prev = q1
+          !    q2_prev = q2
+          !    lambda = lambda/2
+          !    if (lambda < lambda_tolerance) then
+          !       ! write (*,*) 'lambda too small'
+          !       converged_p = .true.
+          !       ! or kosher_input_p = .false. ?
+          !    end if
+          ! else
+          !    lambda = lambda*2
+          !    if (lambda > 1.0E12_realk) then
+          !       ! write (*,*) 'lambda too large'
+          !       kosher_input_p = .false.
+          !    end if
+          ! end if
+          ! if ((q1 < tolerance) .and. (q2 < tolerance)) then
+          !    converged_p = .true.
+          ! end if
+          ! write (*,*) 'lmqw', itr, q1, q2, lambda, 'delta', delta
+          itr = itr + 1
+       end if
+    end do
 
-          t_tmp(:) = t(:) + delta(:)
-          call q_error(q1, q2, w, t_tmp, omega, x, xsize)
-          if ((q1 <= q1_prev) .and. (q2 <= q2_prev)) then
-             t(:) = t_tmp(:)
+    ! Final sanity check
+    if (kosher_input_p) then
+       w_out(:) = w(:)
+    else
+       w_out(:) = w_in(:)
+    end if
+  end subroutine lmqw
+
+
+  ! subroutine brute_force(w_out, w_in, t_out, t_in, omega, x, xsize)
+  !   implicit none
+
+  !   integer, intent(in) :: omega
+  !   integer, intent(in) :: xsize
+  !   real(realk), intent(in) :: x(xsize)
+  !   real(realk), intent(in) :: w_in(omega)
+  !   real(realk), intent(in) :: t_in(omega)
+  !   real(realk), intent(inout) :: w_out(omega)
+  !   real(realk), intent(inout) :: t_out(omega)
+
+  !   real(realk) :: t(omega), w(omega), t_store(omega), w_store(omega), t_try(omega)
+  !   integer :: n, k, l, m, a, b, c
+  !   real(realk) :: f, g, t_change, q1, q2
+
+  !   ! six digits
+  !   w_out(:) = w_in(:)
+  !   t_try(:) = t_in(:)
+  !   t(:) = t_in(:)
+  !   do n = 1, 8
+  !      do k = 1, omega
+  !         if (n == 1) then
+  !            g = 1.0E9_realk
+  !            do while (g > t(k)) then
+  !               g = g/10.
+  !            end do
+  !         else
+  !            g = f
+  !         end if
+  !         f = g/10.
+  !         t(k) = t(k) - g
+  !         do a = 1, 11
+  !            t(k) = t(k) + f
+  !            call q_error(q1_i, q2_i, w_in, t, omega, x, xsize)
+  !         end do
+  !      end do
+  !   end do
+
+  ! end subroutine brute_force
+
+  ! ========================================================================== !
+  ! Get t for a given set of w by means of Levenberg-Marquart
+  ! ========================================================================== !
+  subroutine lmqt(w, t_out, t_in, omega, x, xsize)
+    implicit none
+
+    integer, intent(in) :: omega
+    integer, intent(in) :: xsize
+    real(realk), intent(in) :: w(omega)
+    real(realk), intent(in) :: t_in(omega)
+    real(realk), intent(in) :: x(xsize)
+    real(realk), intent(inout) :: t_out(omega)
+
+    integer :: k, l, m, s, info0, info1, itr
+    real(realk) :: x0, q1, q2, q1p, q2p, q1m, q2m, q1_prev, q2_prev, j_ks, j_ls, lambda
+    real(realk) :: work(5*omega)
+    real(realk) :: eigvals(omega), k1(omega), k2(omega)
+    real(realk) :: t(omega), delta(omega), t_tmp_p(omega), t_tmp_m(omega), b(omega)
+    real(realk) :: U(omega, omega), eig_inv(omega, omega)
+    real(realk) :: A(omega, omega), A_p(omega, omega)
+    real(realk), parameter :: tolerance = 1.0e-008_realk
+    real(realk), parameter :: lambda_tolerance = 1.0e-012_realk
+    integer, parameter :: maxitr = 512
+    logical :: converged_p, kosher_input_p
+
+    kosher_input_p = .true.
+    t(:) = t_in(:)
+    ! t(:) = 1.                   !REMOVE!
+    itr = 1
+    converged_p = .false.
+    lambda = 1.0E0_realk/(2.0E0_realk**10)
+
+    b(:) = 0.0E0_realk
+    A(:, :) = 0.0E0_realk
+    call q_error(q1_prev, q2_prev, w, t, omega, x, xsize)
+    ! write (*,*) ''
+    ! write (*,*) 'w0', w
+    ! write (*,*) 't0', t
+    ! write (*,*) 'q0', q1_prev, q2_prev
+
+    do while ((.not. converged_p) .and. (itr < maxitr) .and. (kosher_input_p))
+       do k = 1, omega
+          if (t(k) /= t(k)) then
+             kosher_input_p = .false.
+          end if
+       end do
+
+       if (kosher_input_p) then
+          do s = 1, xsize
+             do k = 1, omega
+                j_ks = -x(s)*w(k)*exp(-t(k)*x(s))
+                b(k) = b(k) + j_ks*(1.0E0_realk/x(s) - sum(w(:)*exp(-t(:)*x(s))))
+                do l = k, omega
+                   j_ls = -x(s)*w(l)*exp(-t(l)*x(s))
+                   A(k, l) = A(k, l) + j_ks*j_ls
+                   A(l, k) = A(k, l)
+                end do
+             end do
+          end do
+          A_p(:, :) = A(:, :)
+          do k = 1, omega
+             A_p(k, k) = A_p(k, k) + lambda*A_p(k, k)
+          end do
+
+          info0 = 0
+          info1 = 5*omega
+          U(:, :) = A_p(:, :)
+
+          call dsyev('v', 'u', omega, U, omega, eigvals, work, info1, info0)
+          k1 = matmul(b, U)
+          eig_inv(:, :) = 0.0E0_realk
+          do k = 1, omega
+             x0 = eigvals(k)
+             if (abs(x0) > tolerance) then
+                x0 = 1.0E0_realk/x0
+             else
+                x0 = 0.0E0_realk
+             end if
+             eig_inv(k, k) = x0
+          end do
+          k2(:) = 0.0E0_realk
+          k2 = matmul(k1, eig_inv)
+          delta(:) = 0.0E0_realk
+          delta = matmul(U, k2)
+          ! if (sum(delta(:)**2) < tolerance) then
+          !    converged_p = .true.
+          ! end if
+
+          t_tmp_m(:) = t(:) - delta(:)
+          t_tmp_p(:) = t(:) + delta(:)
+          call q_error(q1m, q2m, w, t_tmp_m, omega, x, xsize)
+          call q_error(q1p, q2p, w, t_tmp_p, omega, x, xsize)
+          ! if ((q1m < q1_prev) .or. (q2m < q2_prev)) then
+          if (q1m < q1_prev) then
+             t(:) = t_tmp_m(:)
+             q1_prev = q1m
+             q2_prev = q2m
+             lambda = lambda/2
+             if (lambda < lambda_tolerance) then
+                ! write (*,*) 'lambda too small'
+                converged_p = .true.
+                ! or kosher_input_p = .false. ?
+             end if
+             ! write (*,*) '- accepted t', itr, q1_prev, q2_prev!, lambda, 'delta, t', delta, t
+          ! else if ((q1p < q1_prev) .or. (q2p < q2_prev)) then
+          else if (q1p < q1_prev) then
+             t(:) = t_tmp_p(:)
+             q1_prev = q1p
+             q2_prev = q2p
+             lambda = lambda/2
+             if (lambda < lambda_tolerance) then
+                ! write (*,*) 'lambda too small'
+                converged_p = .true.
+                ! or kosher_input_p = .false. ?
+             end if
+             ! write (*,*) '+ accepted t', itr, q1_prev, q2_prev!, lambda, 'delta, t', delta, t
           else
+             lambda = lambda*2
+             if (lambda > 1.0E12_realk) then
+                ! write (*,*) 'lambda too large'
+                ! kosher_input_p = .false.
+                converged_p = .true.
+             end if
+             ! write (*,*) 'rejected  ', itr, q1_prev, q2_prev, lambda, 'delta, t', delta, t
+          end if
+          if ((q1_prev < tolerance) .and. (q2_prev < tolerance)) then
              converged_p = .true.
           end if
           itr = itr + 1
-       else
-          t_out(:) = t_in(:)
        end if
     end do
 
@@ -407,10 +639,136 @@ contains
     else
        t_out(:) = t_in(:)
     end if
-    call mem_dealloc(diff_y_fx)
-    call mem_dealloc(g)
+  end subroutine lmqt
 
-  end subroutine get_t_given_w
+!   ! ========================================================================== !
+!   ! Get t for a given set of w
+!   ! ========================================================================== !
+!   subroutine get_t_given_w(w, t_out, t_in, omega, x, xsize)
+!     implicit none
+
+!     integer, intent(in) :: omega
+!     integer, intent(in) :: xsize
+!     real(realk), intent(in) :: w(omega)
+!     real(realk), intent(in) :: t_in(omega)
+!     real(realk), intent(in) :: x(xsize)
+!     real(realk), intent(inout) :: t_out(omega)
+
+!     integer :: k, l, m, info0, info1, itr
+!     real(realk) :: h_lm, x0, q1, q2, q1_prev, q2_prev
+!     real(realk) :: work(5*omega)
+!     real(realk),pointer :: diff_y_fx(:), g(:)
+!     real(realk) :: gradient(omega), eigvals(omega), k1(omega), k2(omega)
+!     real(realk) :: t(omega), delta(omega), t_tmp(omega)
+!     real(realk) :: hessian(omega, omega), U(omega, omega), eig_inv(omega, omega)
+!     real(realk), parameter :: tolerance = 1.0e-008_realk
+!     real(realk), parameter :: tolerance2 = 1.0e-004_realk
+!     integer, parameter :: maxitr = 512
+!     logical :: converged_p, kosher_input_p
+!     call mem_alloc(diff_y_fx,xsize,'LT:diff_y_fx')
+!     call mem_alloc(g,xsize,'LT:g2')
+!     kosher_input_p = .true.
+!     t(:) = t_in(:)
+!     itr = 1
+!     converged_p = .false.
+
+! !    call q_error(q1_prev, q2_prev, w, t_in, omega, x, xsize)
+!     q1_prev = 2.0E9_realk
+!     q2_prev = 2.0E9_realk
+
+!     do while ((.not. converged_p) .and. (itr < maxitr) .and. (kosher_input_p))
+!        do k = 1, omega
+!           if (t(k) /= t(k)) then
+!              kosher_input_p = .false.
+!           end if
+!        end do
+
+!        do k = 1, xsize
+!           diff_y_fx(k) = 1.0E0_realk/x(k)
+!        enddo
+!        do k = 1, omega
+!           do l = 1, xsize
+!              diff_y_fx(l) = diff_y_fx(l) - w(k)*exp(-t(k)*x(l))
+!           enddo
+!        end do
+!        do l = 1, omega
+!           ! g(xs) may be: 1 or xs^2
+
+!           ! if g(xs) = 1 then
+!           ! gradient(l) = -2.0E0_realk*sum((x(:)*w(l)*exp(-t(l)*x(:)))*diff_y_fx)
+
+!           ! else if g(xs) = xs**2 then
+!           gradient(l) = -2.0E0_realk*sum((x(:)**3*w(l)*exp(-t(l)*x(:)))*diff_y_fx(:))
+!           if (gradient(l) /= gradient(l)) then
+!              kosher_input_p = .false.
+!           end if
+!           do m = l, omega
+!              ! g(xs) = 1 or xs**2 here as well
+!              ! (The latter definition is active her too)
+!              if (l == m) then
+!                 ! h_lm = 2.0E0_realk*sum(x(:)**2*(w(l)**2*exp(-2*(t(l))*x(:)) + w(l)*exp(-t(l)*x(:))*diff_y_fx(:)))
+!                 h_lm = 2.0E0_realk*sum(x(:)**4*(w(l)**2*exp(-2*(t(l))*x(:)) + w(l)*exp(-t(l)*x(:))*diff_y_fx(:)))
+!              else
+!                 ! h_lm = 2.0E0_realk*sum(x(:)**2*(w(l)*w(m)*exp(-(t(l) + t(m))*x(:))))
+!                 h_lm = 2.0E0_realk*sum(x(:)**4*(w(l)*w(m)*exp(-(t(l) + t(m))*x(:))))
+!              end if
+!              if (h_lm /= h_lm) then
+!                 kosher_input_p = .false.
+!              end if
+!              hessian(l, m) = h_lm
+!              hessian(m, l) = h_lm
+!           end do
+!        end do
+!        if (kosher_input_p) then
+!           info0 = 0
+!           info1 = 5*omega
+!           U(:, :) = Hessian(:, :)
+
+!           call dsyev('v', 'u', omega, U, omega, eigvals, work, info1, info0)
+!           k1 = matmul(gradient, U)
+!           eig_inv(:, :) = 0.0E0_realk
+
+!           do k = 1, omega
+!              x0 = eigvals(k)
+!              if (abs(x0) > tolerance) then
+!                 x0 = 1.0E0_realk/x0
+!              else
+!                 x0 = 0.0E0_realk
+!              end if
+!              eig_inv(k, k) = x0
+!           end do
+!           k2(:) = 0.0E0_realk
+!           k2 = matmul(k1, eig_inv)
+!           delta(:) = 0.0E0_realk
+!           delta = matmul(U, k2)
+!           if (sum(delta(:)**2) < tolerance2) then
+!              converged_p = .true.
+!           end if
+
+!           t_tmp(:) = t(:) + delta(:)
+!           call q_error(q1, q2, w, t_tmp, omega, x, xsize)
+!           if ((q1 <= q1_prev) .and. (q2 <= q2_prev)) then
+!              t(:) = t_tmp(:)
+!           else
+!              converged_p = .true.
+!           end if
+!           itr = itr + 1
+!        else
+!           t_out(:) = t_in(:)
+!        end if
+!     end do
+
+!     ! Final sanity check
+!     if (kosher_input_p) then
+!        t_out(:) = t(:)
+!     else
+!        t_out(:) = t_in(:)
+!     end if
+!     call mem_dealloc(diff_y_fx)
+!     call mem_dealloc(g)
+
+!   end subroutine get_t_given_w
+
 
 
   ! ============================================================================ !
