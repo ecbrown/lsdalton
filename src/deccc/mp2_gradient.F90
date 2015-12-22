@@ -1176,6 +1176,7 @@ contains
     call extract_occupied_EOS_MO_indices(CoccEOS,PairFragment)
 
     IF(DECinfo%ccModel .EQ. MODEL_RIMP2)THEN
+       call LSTIMER('START',tKcpu1,tKwall1,DECinfo%output)
        call RIMP2_gradient_driver(PairFragment,ThetaOCC%val,Grad%Ltheta,natoms_frag,&
             & nbasis,PairFragment%noccEOS,nvirtAOS,CoccEOS%val,CvirtAOS%val,&
             & dopair_occ)
