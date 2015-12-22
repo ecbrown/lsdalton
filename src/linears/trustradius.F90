@@ -60,6 +60,7 @@ contains
    !write(lupri,*) '% Ratio between observed and predicted changes:', r 
 
   !if (.not. cfg_do_2nd_order) then
+   IF(arh%info_lineq)THEN
       if (arh%set_optxelm) then
       write (arh%lupri, "(F8.5, A8, F11.5, F11.5, F8.2, F14.4, F10.4, i10, i11, '    %%%')") &
            & arh%set_max_element, tr_criterion, arh%maxelm, arh%xnorm, -arh%current_mu, r, arh%D_para_D_tot, ndens, SCF_it-1
@@ -68,6 +69,7 @@ contains
            & arh%set_max_step, tr_criterion, arh%maxelm, arh%xnorm, -arh%current_mu, r, &
            & arh%D_para_D_tot, ndens, SCF_it-1
       endif
+   ENDIF
    !else
    !   if (arh%set_optxelm) then
    !   write (arh%lupri, "(F8.5, A8, F11.5, F11.5, F8.2, F10.4, F10.4, D14.4, D13.4, i5, '    %%%')") &

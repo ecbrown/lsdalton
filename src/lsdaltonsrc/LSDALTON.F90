@@ -142,7 +142,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
 #if VAR_LSDEBUG
   print *,       "THIS IS A DEBUG BUILD"
-  write (LUPRI,*)"THIS IS A DEBUG BUILD"
+  write (LUPRI,'(A)')"     THIS IS A DEBUG BUILD"
   write (LUERR,*)"THIS IS A DEBUG BUILD"
 #endif
 
@@ -490,11 +490,11 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         !localize orbitals
         if (config%decomp%cfg_mlo .and. (.not.DECinfo%lccx)) then
            CALL Print_Memory_info(lupri,'before ORBITAL LOCALIZATION')
-           write(ls%lupri,'(a)')'  %LOC%   '
-           write(ls%lupri,'(a)')'  %LOC%   ********************************************'
-           write(ls%lupri,'(a)')'  %LOC%   *       LEVEL 3 ORBITAL LOCALIZATION       *'
-           write(ls%lupri,'(a)')'  %LOC%   ********************************************'
-           write(ls%lupri,'(a)')'  %LOC%   '
+           write(ls%lupri,'(4X,a)')'  %LOC%   '
+           write(ls%lupri,'(4X,a)')'  %LOC%   ********************************************'
+           write(ls%lupri,'(4X,a)')'  %LOC%   *       LEVEL 3 ORBITAL LOCALIZATION       *'
+           write(ls%lupri,'(4X,a)')'  %LOC%   ********************************************'
+           write(ls%lupri,'(4X,a)')'  %LOC%   '
            call optimloc(Cmo,config%decomp%nocc,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
            if (config%davidOrbLoc%make_orb_plot) then
               call make_orbitalplot_file(CMO,config%davidOrbLoc,ls,config%plt)
@@ -507,9 +507,10 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            lun = -1
            CALL LSOPEN(lun,'lcm_orbitals.u','unknown','UNFORMATTED')
            call mat_write_to_disk(lun,Cmo,OnMaster)
-           write(ls%lupri,'(a)') '  %LOC%'
-           write(ls%lupri,'(a)') '  %LOC% Localized orbitals written to lcm_orbitals.u'
-           write(ls%lupri,'(a)') '  %LOC%'
+           write(ls%lupri,*) ' '
+           write(ls%lupri,'(4X,a)') '  %LOC%'
+           write(ls%lupri,'(4X,a)') '  %LOC% Localized orbitals written to lcm_orbitals.u'
+           write(ls%lupri,'(4X,a)') '  %LOC%'
            call LSclose(LUN,'KEEP')
 
            if (.not. config%decomp%cfg_mlo) then
@@ -551,11 +552,11 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 #ifdef VAR_RSP
               call get_excitation_energy(ls,config,F(1),D(1),S,ExcitE,&
             & config%decomp%cfg_rsp_nexcit)
-              Write(lupri,'(A,ES20.9)')'Ground state SCF Energy:',E(1)
-              Write(lupri,'(A,ES20.9)')'Excitation Energy      :',ExcitE
+              Write(lupri,'(4X,A,ES20.9)')'Ground state SCF Energy:',E(1)
+              Write(lupri,'(4X,A,ES20.9)')'Excitation Energy      :',ExcitE
               E(1) = E(1) + ExcitE
               Write(lupri,*)'==============================================='
-              Write(lupri,'(A,ES20.9)')'Exicted state Energy   :',E(1)
+              Write(lupri,'(4X,A,ES20.9)')'Exicted state Energy   :',E(1)
               Write(lupri,*)'==============================================='
               CALL Print_Memory_info(lupri,'after get_excitation_energy')
 #else
@@ -619,7 +620,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            ! Calculate excitation energies using local approximations:
            if (DECinfo%lccx) then
 #ifdef VAR_DEC
-              call local_cc_excitation_energy_driver(F(1),D(1),S,ls,config)
+              call local_cc_excitation_energy_driver(ls,config,.false.,D(1),F(1))
 #else
               call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif
@@ -647,15 +648,15 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
 #if defined(ENABLE_LS_QCMATRIX)
         if (config%test_qcmatrix) then
-            write(lupri,"(A)") ""
-            write(lupri,"(A)") "Fortran test of the QcMatrix library"
-            write(lupri,"(A)") "===================================="
-            write(lupri,"(A)") ""
+            write(lupri,"(4X,A)") ""
+            write(lupri,"(4X,A)") "Fortran test of the QcMatrix library"
+            write(lupri,"(4X,A)") "===================================="
+            write(lupri,"(4X,A)") ""
             call test_f_QcMatrix(lupri)
-            write(lupri,"(A)") ""
-            write(lupri,"(A)") "End of the test of the QcMatrix library"
-            write(lupri,"(A)") "======================================="
-            write(lupri,"(A)") ""
+            write(lupri,"(4X,A)") ""
+            write(lupri,"(4X,A)") "End of the test of the QcMatrix library"
+            write(lupri,"(4X,A)") "======================================="
+            write(lupri,"(4X,A)") ""
         end if
 #endif
 
@@ -714,8 +715,9 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            !call dd_shutdown(config%decomp%cfg_unres)
         endif
 
-        CALL LSTIMER('*SCF  ',TIMSTR,TIMEND,lupri,.TRUE.)
-        WRITE(lupri,*)
+        !*SCF is not a usefull label (DEC have been added since)
+!        CALL LSTIMER('*SCF  ',TIMSTR,TIMEND,lupri,.TRUE.)
+!        WRITE(lupri,*)
 
         !call mat_no_of_matmuls(matmultot)
         !WRITE(lupri,'("Total no. of matmuls in SCF optimization: ",I10)') matmultot
@@ -774,7 +776,11 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   DECcalculationHFrestart: if ( (DECinfo%doDEC .and. DECinfo%HFrestart) ) then
      CALL Print_Memory_info(lupri,'before dec_main_prog_file')
 #ifdef VAR_DEC
-     call dec_main_prog_file(ls,config)
+     if (DECinfo%lccx) then
+        call local_cc_excitation_energy_driver(ls,config,.true.,D(1),F(1))
+     else
+        call dec_main_prog_file(ls,config)
+     end if
 #else
      call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif
@@ -811,9 +817,9 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   end if
 
   call mat_no_of_matmuls(no_of_matmuls)
-  WRITE(LUPRI,'("Total no. of matmuls used:                ",I10)') no_of_matmuls
-  WRITE(LUPRI,'("Total no. of Fock/KS matrix evaluations:  ",I10)') ls%input%nfock
-  if (config%mat_mem_monitor) WRITE(LUPRI,'("Max no. of matrices allocated in Level 3: ",I10)') max_no_of_matrices
+  WRITE(LUPRI,'(4X,"Total no. of matmuls used:                ",I10)') no_of_matmuls
+  WRITE(LUPRI,'(4X,"Total no. of Fock/KS matrix evaluations:  ",I10)') ls%input%nfock
+  if (config%mat_mem_monitor) WRITE(LUPRI,'(4X,"Max no. of matrices allocated in Level 3: ",I10)') max_no_of_matrices
 
   if(.not. HFdone) then  ! ensure there's no memory leak when HF calc was skipped
      call config_shutdown(config)
@@ -824,7 +830,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   if (config%pcm%do_pcm) then
      ! Now finalize PCM
      call pcm_finalize
-     write (lupri,*) 'PCMSolver interface correctly finalized'
+     write (lupri,'(4X,A)') 'PCMSolver interface correctly finalized'
   end if
 #endif
 
@@ -857,7 +863,7 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
   use rsp_util, only: init_rsp_util
   use dft_memory_handling
   use memory_handling, only: init_globalmemvar
-  use lstiming, only: init_timers, lstimer,  print_timers,time_start_phase,PHASE_WORK
+  use lstiming, only: init_timers, lstimer,  print_timers,time_start_phase,PHASE_WORK,SET_LSTIME_PRINT
   use GCtransMod, only: init_AO2GCAO_GCAO2AO
   use IntegralInterfaceModuleDF,only:init_IIDF_matrix
 #ifdef VAR_PAPI
@@ -878,7 +884,12 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
   
   !Get environment Variables and set Global Behaviour
   call get_environment()
-
+  !Should we print timings 
+#ifdef VAR_TIME
+  call SET_LSTIME_PRINT(.TRUE.)
+#else
+  call SET_LSTIME_PRINT(.FALSE.)
+#endif
   ! Init PAPI FLOP counting event using global parameter "eventset" stored in papi_module
 #ifdef VAR_PAPI
   call mypapi_init(eventset)
@@ -1016,9 +1027,9 @@ SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
 
   call lsmpi_finalize(lupri,.false.)
 #else
-  WRITE(LUPRI,'("  Allocated MPI memory a cross all slaves:  ",i9," byte  &
+  WRITE(LUPRI,'(4X,"Allocated MPI memory a cross all slaves:  ",i9," byte  &
        &- Should be zero - otherwise a leakage is present")') 0
-  WRITE(LUPRI,'(A)')'  This is a non MPI calculation so naturally no memory is allocated on slaves!'
+  WRITE(LUPRI,'(4X,A)')'This is a non MPI calculation so naturally no memory is allocated on slaves!'
 #endif
 
   if(OnMaster)then

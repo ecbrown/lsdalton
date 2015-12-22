@@ -71,7 +71,7 @@ contains
              &OccOrbitals,UnoccOrbitals)
        else ! Generate DEC orbitals
 
-          write(DECinfo%output,*) 'Generating DEC orbitals using simple Lowdin charge analysis'
+          write(DECinfo%output,'(4X,A)') 'Generating DEC orbitals using simple Lowdin charge analysis'
           
           call GenerateOrbitals_simple(nocc,nvirt,natoms, &
                & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
@@ -94,8 +94,8 @@ contains
     ! Print orbital info
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'Simple Lowdin-based orbital assignment: Summary'
-    write(DECinfo%output,*) '-----------------------------------------------'
+    write(DECinfo%output,'(4X,A)') 'Simple Lowdin-based orbital assignment: Summary'
+    write(DECinfo%output,'(4X,A)') '-----------------------------------------------'
     call print_orbital_info(mylsitem,nocc,natoms,nvirt,OccOrbitals,UnoccOrbitals,ncore=MyMolecule%ncore)
 
 
@@ -2701,34 +2701,34 @@ contains
     ! ****************************
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'ORBITAL DISTRIBUTION INFORMATION'
-    write(DECinfo%output,*) '********************************'
+    write(DECinfo%output,'(4X,A)') 'ORBITAL DISTRIBUTION INFORMATION'
+    write(DECinfo%output,'(4X,A)') '********************************'
     write(DECinfo%output,*)
     if(DECinfo%frozencore) then
-       write(DECinfo%output,*) '--- using frozen core approximation, only valence orbitals are printed'
+       write(DECinfo%output,'(4X,A)') '--- using frozen core approximation, only valence orbitals are printed'
        write(DECinfo%output,*)
     end if
-    write(DECinfo%output,*) '   Atom type     Occ Orbitals     Unocc Orbitals     Occ Secondary    Unocc Secondary'
+    write(DECinfo%output,*) '   Atom type   Occ Orbitals   Unocc Orbitals   Occ Secondary  Unocc Secondary'
     do i=1,natoms
-       write(DECinfo%output,'(1X,I5,4X,A4,4X,I6,11X,I6,11X,I6,11X,i6)') i, MyLsitem%input%molecule%atom(i)%name,&
+       write(DECinfo%output,'(1X,I5,4X,A4,2X,I6,9X,I6,9X,I6,9X,i6)') i, MyLsitem%input%molecule%atom(i)%name,&
             & nocc_per_atom(i), nvirt_per_atom(i), SECnocc_per_atom(i), SECnvirt_per_atom(i)
     end do
-    write(DECinfo%output,'(1X,A,11X,I6,11X,I6)') 'Total:', nocc-offset, nvirt
+    write(DECinfo%output,'(4X,A,6X,I6,9X,I6)') 'Total:', nocc-offset, nvirt
     write(DECinfo%output,*)
 
     ! Print out orbital extent summary
     ! ********************************
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)'
-    write(DECinfo%output,*) '**********************************************************************'
+    write(DECinfo%output,'(4X,A)') 'ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)'
+    write(DECinfo%output,'(4X,A)') '**********************************************************************'
     write(DECinfo%output,*)
-    write(DECinfo%output,'(1X,a,i6,a,i6)') 'Maximum occ orbital extent (#AOs) = ', occ_max_orbital_extent, &
+    write(DECinfo%output,'(4X,a,i6,a,i6)') 'Maximum occ orbital extent (#AOs) = ', occ_max_orbital_extent, &
          & '   -- Orbital index', occ_idx
-    write(DECinfo%output,'(1X,a,i6,a,i6)') 'Maximum virt orbital extent (#AOs) = ', virt_max_orbital_extent, &
+    write(DECinfo%output,'(4X,a,i6,a,i6)') 'Maximum virt orbital extent (#AOs) = ', virt_max_orbital_extent, &
          & '   -- Orbital index', virt_idx
-    write(DECinfo%output,'(1X,a,f12.4)') 'Average occ orbital extent (#AOs)  = ', occ_av_orbital_extent
-    write(DECinfo%output,'(1X,a,f12.4)') 'Average virt orbital extent (#AOs) = ', virt_av_orbital_extent
+    write(DECinfo%output,'(4X,a,f12.4)') 'Average occ orbital extent (#AOs)  = ', occ_av_orbital_extent
+    write(DECinfo%output,'(4X,a,f12.4)') 'Average virt orbital extent (#AOs) = ', virt_av_orbital_extent
     write(DECinfo%output,*)
     write(DECinfo%output,*)
 

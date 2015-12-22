@@ -46,7 +46,7 @@
       ----------------------------------------------------------------------------
       Vebjoern Bakken,         University of Oslo,        Norway    (Geometry optimizer)
       Radovan Bast,            KTH Stockholm,             Sweden    (CMake, Testing)
-      Pablo Baudin,            Aarhus University,         Denmark   (DEC)
+      Pablo Baudin,            Aarhus University,         Denmark   (DEC,CCSD)
       Sonia Coriani,           University of Trieste,     Italy     (Response)
       Patrick Ettenhuber,      Aarhus University,         Denmark   (CCSD)
       Trygve Helgaker,         University of Oslo,        Norway    (Supervision)
@@ -88,28 +88,36 @@
      for further information.
   
   
- Who compiled             | kk
- Host                     | kaspers-mbp-2.st.client.au.dk
- System                   | Darwin-13.4.0
+ Who compiled             | pablo
+ Host                     | pablo-AU
+ System                   | Linux-3.13.0-37-generic
  CMake generator          | Unix Makefiles
- Processor                | i386
+ Processor                | x86_64
  64-bit integers          | OFF
  MPI                      | OFF
- Fortran compiler         | /usr/local/bin/gfortran-4.8
- Fortran compiler version | unknown
- C compiler               | /usr/local/bin/gcc-4.8
- C compiler version       | unknown
- C++ compiler             | /usr/local/bin/g++-4.8
- C++ compiler version     | unknown
- Explicit libs            | -framework vecLib
+ Fortran compiler         | /usr/bin/gfortran
+ Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
+ C compiler               | /usr/bin/gcc
+ C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
+ C++ compiler             | /usr/bin/g++
+ C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
+ BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                          | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
+                          | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
+                          | composer_xe_2015.2.164/mkl/lib/intel64/libmkl_core
+                          | .so;/usr/lib/x86_64-linux-gnu/libpthread.so;/usr/l
+                          | ib/x86_64-linux-gnu/libm.so
+ LAPACK                   | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                          | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
+                          | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
  Static linking           | OFF
- Last Git revision        | 59cc170e0f6146b18f1afb21bbf250306f702a4a
- Git branch               | master
- Configuration time       | 2015-07-02 13:19:38.482336
+ Last Git revision        | aa5738e0bc4a377b8a028a2c2befc0c897c89916
+ Git branch               | pablo/ricc2
+ Configuration time       | 2015-11-20 11:21:43.462646
 
 Start simulation
-     Date and time (Linux)  : Thu Jul  2 13:20:01 2015
-     Host name              : kaspers-mbp-2.st.client.au.dk           
+     Date and time (Linux)  : Fri Nov 20 11:27:17 2015
+     Host name              : pablo-AU                                
                       
  -----------------------------------------
           PRINTING THE MOLECULE.INP FILE 
@@ -148,6 +156,8 @@ Start simulation
   1.0e-10                                                                                             
   .EXCITATIONENERGIES                                                                                 
   4                                                                                                   
+  .JACOBIANTHR                                                                                        
+  1.0e-7                                                                                              
   *END OF INPUT                                                                                       
   
   MOLPRINT IS SET TO       0
@@ -180,7 +190,7 @@ BASISSETLIBRARY
    
   CALLING BUILD BASIS WITH DEFAULT REGULAR   BASIS
    
- OPENING FILE/Users/kk/dalton3/build_debug/basis/STO-3G
+ OPENING FILE/home/pablo/Work/lsdalton_ricc2/build_serial/basis/STO-3G
  PRINT MOLECULE AND BASIS IN FULL INPUT
                       
 THE MOLECULE
@@ -263,18 +273,18 @@ Matrix type: mtype_dense
 
  Level 1 atomic calculation on STO-3G Charge   3
  ================================================
- The Coulomb energy contribution    4.2938701987929200     
- The Exchange energy contribution    1.7776785793060783     
+ The Coulomb energy contribution    4.2938701987929191     
+ The Exchange energy contribution    1.7776785793060785     
  The Fock energy contribution   -2.5161916194868410     
 *******************************************************************************************###
  it        E(HF)            dE(HF)         exit      alpha RHshift   RHinfo  AO gradient     ###
 *******************************************************************************************###
   1     -7.2386855826    0.00000000000    0.00      0.00000    0.00    0.0000000    3.17E-01  ###
- The Coulomb energy contribution    4.2639658761264378     
- The Exchange energy contribution    1.7627264179728392     
+ The Coulomb energy contribution    4.2639658761264387     
+ The Exchange energy contribution    1.7627264179728390     
  The Fock energy contribution   -2.5012394581535995     
   2     -7.2449023172   -0.00621673460    0.00      0.00000    0.00    0.0000000    2.20E-02  ###
- The Coulomb energy contribution    4.2612274854120686     
+ The Coulomb energy contribution    4.2612274854120678     
  The Exchange energy contribution    1.7613572226156533     
  The Fock energy contribution   -2.4998702627964144     
   3     -7.2449319818   -0.00002966462   -1.00      0.00000    0.00    0.0000000    5.27E-05  ###
@@ -294,18 +304,18 @@ Matrix type: mtype_dense
  First density: Atoms in molecule guess
 
  The Coulomb energy contribution    6.1066784972986055     
- The Exchange energy contribution    2.0995231430910661     
+ The Exchange energy contribution    2.0995231430910666     
  The Fock energy contribution   -4.0071553542075389     
-  Iteration 0 energy:  -7.6716894534087192     
+  Iteration 0 energy:  -7.6716894534087245     
  Preparing to do S^1/2 decomposition...
 Matrix S     has nnz=        12 sparsity:     33.333 %
 Matrix AO D  has nnz=        16 sparsity:     44.444 %
   Relative convergence threshold for solver:   1.0000000000000000E-002
   SCF Convergence criteria for gradient norm:   1.0000000000000000E-010
 ** Get Fock matrix number   1
- The Coulomb energy contribution    6.3289847489538547     
- The Exchange energy contribution    2.2450111172589065     
- The Fock energy contribution   -4.0839736316949473     
+ The Coulomb energy contribution    6.3289847489538484     
+ The Exchange energy contribution    2.2450111172589056     
+ The Fock energy contribution   -4.0839736316949438     
 *******************************************************************************************###
  it        E(HF)            dE(HF)         exit      alpha RHshift   RHinfo  AO gradient     ###
 *******************************************************************************************###
@@ -316,9 +326,9 @@ No. of matmuls in get_density:     1
  >>>  CPU Time used in SCF iteration is   0.01 seconds
  >>> wall Time used in SCF iteration is   0.01 seconds
 ** Get Fock matrix number   2
- The Coulomb energy contribution    6.2948204318638101     
+ The Coulomb energy contribution    6.2948204318638084     
  The Exchange energy contribution    2.2361585702551605     
- The Fock energy contribution   -4.0586618616086483     
+ The Fock energy contribution   -4.0586618616086474     
   2     -7.6878646399   -0.00694858910    0.00      0.00000    0.00    0.0000000    1.04E-01  ###
 ** Make average of the last F and D matrices
 ** Get new density 
@@ -326,9 +336,9 @@ No. of matmuls in get_density:     1
  >>>  CPU Time used in SCF iteration is   0.01 seconds
  >>> wall Time used in SCF iteration is   0.01 seconds
 ** Get Fock matrix number   3
- The Coulomb energy contribution    6.2950106834933877     
- The Exchange energy contribution    2.2366552862570517     
- The Fock energy contribution   -4.0583553972363351     
+ The Coulomb energy contribution    6.2950106834933894     
+ The Exchange energy contribution    2.2366552862570526     
+ The Fock energy contribution   -4.0583553972363369     
   3     -7.6899774932   -0.00211285337   -1.00      0.00000    0.00    0.0000000    3.95E-02  ###
 ** Make average of the last F and D matrices
 ** Get new density 
@@ -336,9 +346,9 @@ No. of matmuls in get_density:     1
  >>>  CPU Time used in SCF iteration is   0.01 seconds
  >>> wall Time used in SCF iteration is   0.01 seconds
 ** Get Fock matrix number   4
- The Coulomb energy contribution    6.2997647406298247     
- The Exchange energy contribution    2.2380345116109588     
- The Fock energy contribution   -4.0617302290188668     
+ The Coulomb energy contribution    6.2997647406298158     
+ The Exchange energy contribution    2.2380345116109557     
+ The Fock energy contribution   -4.0617302290188597     
   4     -7.6903382952   -0.00036080196   -1.00      0.00000    0.00    0.0000000    1.33E-03  ###
 ** Make average of the last F and D matrices
 ** Get new density 
@@ -346,19 +356,19 @@ No. of matmuls in get_density:     1
  >>>  CPU Time used in SCF iteration is   0.01 seconds
  >>> wall Time used in SCF iteration is   0.01 seconds
 ** Get Fock matrix number   5
- The Coulomb energy contribution    6.3005638964573523     
- The Exchange energy contribution    2.2382774265884167     
- The Fock energy contribution   -4.0622864698689352     
+ The Coulomb energy contribution    6.3005638964573514     
+ The Exchange energy contribution    2.2382774265884158     
+ The Fock energy contribution   -4.0622864698689360     
   5     -7.6903386942   -0.00000039896   -1.00      0.00000    0.00    0.0000000    2.30E-04  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.02 seconds
- >>> wall Time used in SCF iteration is   0.02 seconds
+ >>>  CPU Time used in SCF iteration is   0.01 seconds
+ >>> wall Time used in SCF iteration is   0.01 seconds
 ** Get Fock matrix number   6
  The Coulomb energy contribution    6.3004734753638871     
- The Exchange energy contribution    2.2382495301360876     
- The Fock energy contribution   -4.0622239452278004     
+ The Exchange energy contribution    2.2382495301360863     
+ The Fock energy contribution   -4.0622239452277995     
   6     -7.6903387011   -0.00000000693   -1.00      0.00000    0.00    0.0000000    1.05E-05  ###
 ** Make average of the last F and D matrices
 ** Get new density 
@@ -366,9 +376,9 @@ No. of matmuls in get_density:     1
  >>>  CPU Time used in SCF iteration is   0.01 seconds
  >>> wall Time used in SCF iteration is   0.01 seconds
 ** Get Fock matrix number   7
- The Coulomb energy contribution    6.3004706885493089     
- The Exchange energy contribution    2.2382486553933769     
- The Fock energy contribution   -4.0622220331559324     
+ The Coulomb energy contribution    6.3004706885493036     
+ The Exchange energy contribution    2.2382486553933738     
+ The Fock energy contribution   -4.0622220331559289     
   7     -7.6903387011   -0.00000000002   -1.00      0.00000    0.00    0.0000000    1.75E-06  ###
 ** Make average of the last F and D matrices
 ** Get new density 
@@ -376,53 +386,53 @@ No. of matmuls in get_density:     1
  >>>  CPU Time used in SCF iteration is   0.01 seconds
  >>> wall Time used in SCF iteration is   0.01 seconds
 ** Get Fock matrix number   8
- The Coulomb energy contribution    6.3004696518515022     
- The Exchange energy contribution    2.2382483325662790     
- The Fock energy contribution   -4.0622213192852232     
+ The Coulomb energy contribution    6.3004696518532066     
+ The Exchange energy contribution    2.2382483325668083     
+ The Fock energy contribution   -4.0622213192863992     
   8     -7.6903387011   -0.00000000000   -1.00      0.00000    0.00    0.0000000    3.66E-08  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
- >>>  CPU Time used in SCF iteration is   0.02 seconds
- >>> wall Time used in SCF iteration is   0.02 seconds
+ >>>  CPU Time used in SCF iteration is   0.01 seconds
+ >>> wall Time used in SCF iteration is   0.01 seconds
 ** Get Fock matrix number   9
- The Coulomb energy contribution    6.3004695675565312     
- The Exchange energy contribution    2.2382483062656537     
- The Fock energy contribution   -4.0622212612908779     
-  9     -7.6903387011    0.00000000000   -1.00      0.00000    0.00    0.0000000    1.77E-07  ###
+ The Coulomb energy contribution    6.3004661661091639     
+ The Exchange energy contribution    2.2382472449896076     
+ The Fock energy contribution   -4.0622189211195554     
+  9     -7.6903387011    0.00000000001   -1.00      0.00000    0.00    0.0000000    5.86E-06  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
  >>>  CPU Time used in SCF iteration is   0.01 seconds
  >>> wall Time used in SCF iteration is   0.01 seconds
 ** Get Fock matrix number  10
- The Coulomb energy contribution    6.3004699114840426     
- The Exchange energy contribution    2.2382484135740590     
- The Fock energy contribution   -4.0622214979099844     
- 10     -7.6903387011    0.00000000000   -1.00      0.00000    0.00    0.0000000    3.97E-07  ###
+ The Coulomb energy contribution    6.3004696432059912     
+ The Exchange energy contribution    2.2382483298686751     
+ The Fock energy contribution   -4.0622213133373162     
+ 10     -7.6903387011   -0.00000000001   -1.00      0.00000    0.00    0.0000000    5.10E-08  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
  >>>  CPU Time used in SCF iteration is   0.01 seconds
  >>> wall Time used in SCF iteration is   0.01 seconds
 ** Get Fock matrix number  11
- The Coulomb energy contribution    6.3004696537165286     
- The Exchange energy contribution    2.2382483331479852     
- The Fock energy contribution   -4.0622213205685425     
- 11     -7.6903387011   -0.00000000000   -1.00      0.00000    0.00    0.0000000    3.34E-08  ###
+ The Coulomb energy contribution    6.3004696970194987     
+ The Exchange energy contribution    2.2382483466593253     
+ The Fock energy contribution   -4.0622213503601730     
+ 11     -7.6903387011   -0.00000000000   -1.00      0.00000    0.00    0.0000000    3.89E-08  ###
 ** Make average of the last F and D matrices
 ** Get new density 
 No. of matmuls in get_density:     1
  >>>  CPU Time used in SCF iteration is   0.01 seconds
  >>> wall Time used in SCF iteration is   0.01 seconds
 ** Get Fock matrix number  12
- The Coulomb energy contribution    6.3004696737381156     
- The Exchange energy contribution    2.2382483393950525     
- The Fock energy contribution   -4.0622213343430627     
- 12     -7.6903387011   -0.00000000000   -1.00      0.00000    0.00    0.0000000    1.53E-11  ###
+ The Coulomb energy contribution    6.3004696737374539     
+ The Exchange energy contribution    2.2382483393948451     
+ The Fock energy contribution   -4.0622213343426088     
+ 12     -7.6903387011    0.00000000000   -1.00      0.00000    0.00    0.0000000    1.42E-11  ###
 SCF converged in     12 iterations
- >>>  CPU Time used in **ITER is   0.15 seconds
- >>> wall Time used in **ITER is   0.15 seconds
+ >>>  CPU Time used in **ITER is   0.10 seconds
+ >>> wall Time used in **ITER is   0.10 seconds
 
 Total no. of matmuls in SCF optimization:         64
 
@@ -457,27 +467,27 @@ Calculation of virtual orbital energies converged in     2 iterations!
   6   -0.00000000693   -1.0000    0.0000    0.0000000
   7   -0.00000000002   -1.0000    0.0000    0.0000000
   8   -0.00000000000   -1.0000    0.0000    0.0000000
-  9    0.00000000000   -1.0000    0.0000    0.0000000
- 10    0.00000000000   -1.0000    0.0000    0.0000000
+  9    0.00000000001   -1.0000    0.0000    0.0000000
+ 10   -0.00000000001   -1.0000    0.0000    0.0000000
  11   -0.00000000000   -1.0000    0.0000    0.0000000
- 12   -0.00000000000   -1.0000    0.0000    0.0000000
+ 12    0.00000000000   -1.0000    0.0000    0.0000000
 
 ======================================================================
                    LINSCF ITERATIONS:
   It.nr.               Energy                 AO Gradient norm
 ======================================================================
-    1            -7.68091605075678884873      0.223915424543692D+00
-    2            -7.68786463985436085977      0.103985808334818D+00
-    3            -7.68997749322828916263      0.394571566496080D-01
-    4            -7.69033829518937572800      0.133012713340042D-02
-    5            -7.69033869415135029612      0.230401879165620D-03
-    6            -7.69033870108154893330      0.105343781753820D-04
-    7            -7.69033870110241402074      0.174578687908073D-05
-    8            -7.69033870110295936229      0.365733018774825D-07
-    9            -7.69033870110294692779      0.177491255517925D-06
-   10            -7.69033870110293271694      0.397421048116765D-06
-   11            -7.69033870110295048050      0.334427932428671D-07
-   12            -7.69033870110295580957      0.153156973822234D-10
+    1            -7.68091605075679062509      0.223915424543692D+00
+    2            -7.68786463985436263613      0.103985808334818D+00
+    3            -7.68997749322829093899      0.394571566496085D-01
+    4            -7.69033829518937750436      0.133012713339982D-02
+    5            -7.69033869415134851977      0.230401879163882D-03
+    6            -7.69033870108154893330      0.105343781744223D-04
+    7            -7.69033870110241402074      0.174578687829439D-05
+    8            -7.69033870110295403322      0.365703555442063D-07
+    9            -7.69033870109695705253      0.586376192648929D-05
+   10            -7.69033870110295580957      0.510168216526598D-07
+   11            -7.69033870110295758593      0.389146682731180D-07
+   12            -7.69033870110295758593      0.142490726665456D-10
 
       SCF converged !!!! 
          >>> Final results from LSDALTON <<<
@@ -504,22 +514,22 @@ Calculation of virtual orbital energies converged in     2 iterations!
   %LOC%  
   %LOC% *******  LOCALIZE     4 VIRTUAL ORBITALS ******
   %LOC%  
-  %LOC%  1 sigma_2 =  3.43 mu =  0.0E+00 grd =  6.9E+01 it =  1 trust-region =  0.50 step = 0.00
+  %LOC%   1 sigma_2 =  3.43 mu =  0.0E+00 grd =  6.9E+01 it =  1 TR =  0.50 step = 0.00
 Linesearch  :   0 Original function value:           475.8
 Linesearch  :   1 Diff. in function value:           -20.6
 Linesearch  :   2 Diff. in function value:           104.6
 Linesearch done, we choose previous point 
-  %LOC%  2 sigma_2 =  3.43 mu =  0.0E+00 grd =  1.2E+01 it =  2 trust-region =  0.50 step = 0.69
+  %LOC%   2 sigma_2 =  3.43 mu =  0.0E+00 grd =  1.2E+01 it =  2 TR =  0.50 step = 0.69
 Linesearch  :   0 Original function value:           455.2
 Linesearch  :   1 Diff. in function value:            -0.6
 Linesearch  :   2 Diff. in function value:             2.3
 Linesearch done, we choose previous point 
-  %LOC%  3 sigma_2 =  3.43 mu =  0.0E+00 grd =  3.3E-02 it =  2 trust-region =  0.50 step = 0.10
+  %LOC%   3 sigma_2 =  3.43 mu =  0.0E+00 grd =  3.3E-02 it =  2 TR =  0.50 step = 0.10
 Linesearch  :   0 Original function value:           454.6
 Linesearch  :   1 Diff. in function value:            -0.0
 Linesearch  :   2 Diff. in function value:             0.0
 Linesearch done, we choose previous point 
-  %LOC%  4 sigma_2 =  3.43 mu =  0.0E+00 grd =  1.5E-08 it =  2 trust-region =  0.50 step = 0.00
+  %LOC%   4 sigma_2 =  3.43 mu =  0.0E+00 grd =  1.5E-08 it =  2 TR =  0.50 step = 0.00
   %LOC% 
   %LOC%  ********* Orbital localization converged ************
   %LOC%  *                                                   *
@@ -527,6 +537,7 @@ Linesearch done, we choose previous point
   %LOC%  * function is below the threshold, and we exit      *
   %LOC%  * the localization procedure.                       *
   %LOC%  *                                                   *
+  %LOC%  *  Minimal Hessiag diagonal :******
   %LOC%  *****************************************************
   %LOC% 
 
@@ -545,13 +556,13 @@ Linesearch done, we choose previous point
 
 
   %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
-  %LOC%   Max. sigma_2 and orb.number:    3.43    5
+  %LOC%   Max. sigma_2 and orb.number:    3.43    4
   %LOC%   Max. sigma_4 and orb.number:    4.01    4
   %LOC%   Min. sigma_2 and orb.number:    2.90    3
   %LOC%   Min. sigma_4 and orb.number:    3.57    3
 
- >>>  CPU Time used in Orbital Localization is   0.29 seconds
- >>> wall Time used in Orbital Localization is   0.29 seconds
+ >>>  CPU Time used in Orbital Localization is   0.23 seconds
+ >>> wall Time used in Orbital Localization is   0.23 seconds
   %LOC%
   %LOC% Localized orbitals written to lcm_orbitals.u
   %LOC%
@@ -573,16 +584,16 @@ FULL: Local memory use type full :  0.69E-06
 FULL: Distribute matrices        : F
 
  Orbital energies:
-           1  -2.4032310477292409     
-           2 -0.31283424070752364     
-           3   7.2672703209931522E-002
-           4  0.15380883929794706     
-           5  0.15380883929794709     
-           6  0.59892045090196200     
+           1  -2.4032310477293608     
+           2 -0.31283424070763183     
+           3   7.2672703209910150E-002
+           4  0.15380883929789202     
+           5  0.15380883929789207     
+           6  0.59892045090184787     
  Calculating carmom matrix for DEC calculation...
- get_available_memory: System identified to be MAC!
- Available Memory (GB) =       3.0280    
- Memory found by system call to be:    3.028     GB
+ get_available_memory: System identified to be LINUX!
+ Available Memory (GB) =       12.034    
+ Memory found by system call to be:    12.03     GB
  Using canonical orbitals as requested in input!
 
 
@@ -617,75 +628,24 @@ Singles          =    T
  ### ----------------------
  ###  Iteration     Residual norm          CC energy
  Using MO-CCSD: non-MPI scheme
- The Coulomb energy contribution    0.0000000000000000     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -0.0000000000000000     
  ###      1         0.464038956E-01       -0.118947774E-01
- The Coulomb energy contribution    1.7045062351713918E-006
- The Exchange energy contribution    1.1685406506736375E-005
- The Fock energy contribution    9.9809002715649831E-006
  ###      2         0.163266781E-01       -0.156518082E-01
- The Coulomb energy contribution    7.4093233102805157E-006
- The Exchange energy contribution    6.7082146691877116E-005
- The Fock energy contribution    5.9672823381596595E-005
  ###      3         0.351285154E-02       -0.175946379E-01
- The Coulomb energy contribution    1.4135699579089053E-005
- The Exchange energy contribution    1.5891341334664546E-004
- The Fock energy contribution    1.4477771376755638E-004
  ###      4         0.146850956E-02       -0.177184440E-01
- The Coulomb energy contribution    1.9089498330387128E-005
- The Exchange energy contribution    2.3190097819757676E-004
- The Fock energy contribution    2.1281147986718961E-004
  ###      5         0.263811068E-03       -0.177868917E-01
- The Coulomb energy contribution    1.9834907371982943E-005
- The Exchange energy contribution    2.4196357097088162E-004
- The Fock energy contribution    2.2212866359889866E-004
  ###      6         0.403132608E-04       -0.178006516E-01
- The Coulomb energy contribution    1.9943811786945196E-005
- The Exchange energy contribution    2.4295143127969467E-004
- The Fock energy contribution    2.2300761949274950E-004
  ###      7         0.733226433E-05       -0.178020710E-01
- The Coulomb energy contribution    1.9960899252905296E-005
- The Exchange energy contribution    2.4315449560231888E-004
- The Fock energy contribution    2.2319359634941357E-004
  ###      8         0.414271899E-05       -0.178022431E-01
- The Coulomb energy contribution    1.9972051383212140E-005
- The Exchange energy contribution    2.4332020640406034E-004
- The Fock energy contribution    2.2334815502084824E-004
  ###      9         0.215756375E-05       -0.178023688E-01
- The Coulomb energy contribution    1.9981705868353247E-005
- The Exchange energy contribution    2.4345619768177066E-004
- The Fock energy contribution    2.2347449181341739E-004
  ###     10         0.291802623E-06       -0.178025034E-01
- The Coulomb energy contribution    1.9981855654802953E-005
- The Exchange energy contribution    2.4345911444491396E-004
- The Fock energy contribution    2.2347725879011101E-004
  ###     11         0.738538696E-07       -0.178025181E-01
- The Coulomb energy contribution    1.9981753880792781E-005
- The Exchange energy contribution    2.4345816736912453E-004
- The Fock energy contribution    2.2347641348833178E-004
  ###     12         0.231715607E-07       -0.178025206E-01
- The Coulomb energy contribution    1.9981697039601722E-005
- The Exchange energy contribution    2.4345749093338784E-004
- The Fock energy contribution    2.2347579389378613E-004
  ###     13         0.115423022E-07       -0.178025201E-01
- The Coulomb energy contribution    1.9981654382344323E-005
- The Exchange energy contribution    2.4345689303579432E-004
- The Fock energy contribution    2.2347523865345000E-004
- ###     14         0.411542480E-08       -0.178025196E-01
- The Coulomb energy contribution    1.9981642891975093E-005
- The Exchange energy contribution    2.4345670704334089E-004
- The Fock energy contribution    2.2347506415136580E-004
- ###     15         0.726606017E-09       -0.178025193E-01
- The Coulomb energy contribution    1.9981642259577269E-005
- The Exchange energy contribution    2.4345669376080460E-004
- The Fock energy contribution    2.2347505150122735E-004
- ###     16         0.132293824E-09       -0.178025193E-01
- The Coulomb energy contribution    1.9981642404595113E-005
- The Exchange energy contribution    2.4345669556932612E-004
- The Fock energy contribution    2.2347505316473102E-004
- ###     17         0.306211112E-10       -0.178025193E-01
- CCSOL: MAIN LOOP      :  6.55    s
+ ###     14         0.411542491E-08       -0.178025196E-01
+ ###     15         0.726605992E-09       -0.178025193E-01
+ ###     16         0.132293781E-09       -0.178025193E-01
+ ###     17         0.306210488E-10       -0.178025193E-01
+ CCSOL: MAIN LOOP      : 0.604    s
 
 
 -------------------------------
@@ -693,16 +653,15 @@ Singles          =    T
 -------------------------------
 
 Hooray! CC equation is solved!
-CCSOL: Total cpu time    =  0.347     s
-CCSOL: Total wall time   =   3.60     s
+CCSOL: Total cpu time    =  0.181     s
+CCSOL: Total wall time   =  0.178     s
 Singles amplitudes norm  =  0.3100330E-01
 Doubles amplitudes norm  =  0.1330014    
 Total amplitudes norm    =  0.1365671    
 Corr. energy             =     -0.0178025193
 Number of CC iterations  =   17
- The Coulomb energy contribution    1.9981642424387244E-005
- The Exchange energy contribution    2.4345669578797037E-004
- The Fock energy contribution    2.2347505336358314E-004
+
+
  JAC ********************************************************
  JAC        Information for Jacobian eigenvalue solver       
  JAC        ------------------------------------------       
@@ -748,34 +707,28 @@ Number of CC iterations  =   17
  JAC     3      26        0.19122302         0.99801502E-05    F
  JAC     4      27        0.53827498         0.52754499E-04    F
  JAC     1      28        0.12973169         0.42022689E-06    F
- JAC     2      29        0.19122302         0.34048142E-06    F
- JAC     3      30        0.19122302         0.73505527E-06    F
+ JAC     2      29        0.19122302         0.30843262E-06    F
+ JAC     3      30        0.19122302         0.74906820E-06    F
  JAC     4      31        0.53827489         0.46172361E-05    F
  JAC     1      32        0.12973169         0.15404748E-07    T
  JAC     2      32        0.19122302         0.20922704E-07    T
  JAC     3      32        0.19122302         0.20922704E-07    T
  JAC     4      32        0.53827491         0.28027130E-06    F
- JAC     1      33        0.12973169         0.43635177E-14    T
+ JAC     1      33        0.12973169         0.44079594E-14    T
  JAC     2      33        0.19122302         0.20922704E-07    T
  JAC     3      33        0.19122302         0.20922704E-07    T
- JAC     4      33        0.53827491         0.37392753E-14    T
- JAC 
- JAC 
- JAC 
- JAC ******************************************************************************
- JAC CC excitation energies
- JAC ******************************************************************************
- JAC 
- JAC      Exci.    Hartree           eV            cm-1           ||T1|| (%)
- JAC       1      0.1297317       3.530181       28472.81         92.46
- JAC       2      0.1912230       5.203446       41968.60         92.02
- JAC       3      0.1912230       5.203446       41968.60         92.02
- JAC       4      0.5382749       14.64721       118137.7         15.53
- JAC 
- JAC ******************************************************************************
- JAC 
- JAC 
- JAC 
+ JAC     4      33        0.53827491         0.33876002E-14    T
+
+
+ ******************************************************************************
+ *                        CCSD     excitation energies                        *
+ ******************************************************************************
+
+       Exci.    Hartree           eV            cm-1           ||T1|| (%)
+        1      0.1297317       3.530181       28472.81         92.46
+        2      0.1912230       5.203446       41968.60         92.02
+        3      0.1912230       5.203446       41968.60         92.02
+        4      0.5382749       14.64721       118137.7         15.53
 
 
 
@@ -795,9 +748,9 @@ Number of CC iterations  =   17
              *                   CC ENERGY SUMMARY                    *
              **********************************************************
 
-               E: Hartree-Fock energy :       -7.6903387011
-               E: Correlation energy  :       -0.0178025193
-               E: Total CCSD energy   :       -7.7081412204
+               E: Hartree-Fock energy        :       -7.6903387011
+               E: Correlation energy         :       -0.0178025193
+               E: Total CCSD energy          :       -7.7081412204
 
 
 
@@ -807,20 +760,16 @@ Number of CC iterations  =   17
  Memory in use for array4      :   0.000     GB
  Max memory in use for array4  :  0.2522E-04 GB
  ------------------
- Allocated memory for array3   :   0.000     GB
- Memory in use for array3      :   0.000     GB
- Max memory in use for array3  :   0.000     GB
- ------------------
 
 
 ------------------------------------------------------
-Total CPU  time used in CC           :         1.40333     s
-Total Wall time used in CC           :         4.66900     s
+Total CPU  time used in CC           :        0.957525     s
+Total Wall time used in CC           :        0.961000     s
 ------------------------------------------------------
 
 
-Hostname       : kaspers-mbp-2.st.client.au.dk                     
-Job finished   : Date: 02/07/2015   Time: 13:20:08
+Hostname       : pablo-AU                                          
+Job finished   : Date: 20/11/2015   Time: 11:27:18
 
 
 
@@ -830,8 +779,8 @@ Job finished   : Date: 02/07/2015   Time: 13:20:08
 
 
 
- >>>  CPU Time used in *SCF is   2.08 seconds
- >>> wall Time used in *SCF is   6.45 seconds
+ >>>  CPU Time used in *SCF is   1.34 seconds
+ >>> wall Time used in *SCF is   1.35 seconds
 
 Total no. of matmuls used:                       418
 Total no. of Fock/KS matrix evaluations:          13
@@ -882,31 +831,31 @@ Total no. of Fock/KS matrix evaluations:          13
   Allocated memory (lstensor):                  0 byte  - Should be zero - otherwise a leakage is present
   Allocated memory (FMM   ):                    0 byte  - Should be zero - otherwise a leakage is present
   Allocated memory (XC    ):                    0 byte  - Should be zero - otherwise a leakage is present
-  Max allocated memory, TOTAL                         14.431 MB
+  Max allocated memory, TOTAL                        854.203 MB
   Max allocated memory, type(matrix)                  25.456 kB
-  Max allocated memory, real(realk)                    8.187 MB
+  Max allocated memory, real(realk)                  800.143 MB
   Max allocated memory, MPI                            0.000 Byte
   Max allocated memory, complex(complexk)              0.000 Byte
   Max allocated memory, integer                       37.396 kB
-  Max allocated memory, logical                        3.092 kB
+  Max allocated memory, logical                        1.092 kB
   Max allocated memory, character                      2.496 kB
   Max allocated memory, AOBATCH                        9.728 kB
   Max allocated memory, DECORBITAL                     0.000 Byte
   Max allocated memory, DECFRAG                        0.000 Byte
-  Max allocated memory, BATCHTOORB                     0.336 kB
+  Max allocated memory, BATCHTOORB                     0.112 kB
   Max allocated memory, DECAOBATCHINFO                 0.000 Byte
   Max allocated memory, MYPOINTER                      0.000 Byte
   Max allocated memory, fragmentAOS                    0.000 Byte
   Max allocated memory, ARRAY2                         0.000 Byte
   Max allocated memory, ARRAY4                         0.000 Byte
-  Max allocated memory, ARRAY                          6.048 MB
+  Max allocated memory, ARRAY                         53.760 MB
   Max allocated memory, PNOSpaceInfo                   0.000 Byte
   Max allocated memory, MP2DENS                        0.000 Byte
   Max allocated memory, TRACEBACK                      0.000 Byte
   Max allocated memory, MP2GRAD                        0.000 Byte
   Max allocated memory, ODBATCH                        1.056 kB
   Max allocated memory, LSAOTENSOR                     4.864 kB
-  Max allocated memory, SLSAOTENSOR                    6.440 kB
+  Max allocated memory, SLSAOTENSOR                    4.784 kB
   Max allocated memory, GLOBALLSAOTENSOR               0.000 Byte
   Max allocated memory, ATOMTYPEITEM                 153.056 kB
   Max allocated memory, ATOMITEM                       1.536 kB
@@ -927,9 +876,9 @@ Total no. of Fock/KS matrix evaluations:          13
 
   Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
   This is a non MPI calculation so naturally no memory is allocated on slaves!
- >>>  CPU Time used in LSDALTON is   2.14 seconds
- >>> wall Time used in LSDALTON is   7.61 seconds
+ >>>  CPU Time used in LSDALTON is   1.38 seconds
+ >>> wall Time used in LSDALTON is   1.39 seconds
 
 End simulation
-     Date and time (Linux)  : Thu Jul  2 13:20:08 2015
-     Host name              : kaspers-mbp-2.st.client.au.dk           
+     Date and time (Linux)  : Fri Nov 20 11:27:18 2015
+     Host name              : pablo-AU                                

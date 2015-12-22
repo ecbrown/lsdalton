@@ -61,7 +61,6 @@ logical            :: Subsystems
 CHARACTER(len=80)  :: BASISSET(nBasisBasParam)
 integer            :: MolecularCharge,Atomtypes,Totalnatoms,I,IPOS
 
-IF (doprint) WRITE(LUPRI,'(2X,A18,2X,I6)')'MOLPRINT IS SET TO',IPRINT
 BASIS=.FALSE.
 BASIS(RegBasParam) = .TRUE. !a regular basis is required at all times
 ATOMBASIS=.FALSE.

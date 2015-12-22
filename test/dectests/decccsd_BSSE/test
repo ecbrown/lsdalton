@@ -16,7 +16,7 @@ f.add(string = 'Nuclear repulsion',
 
 #FOT is 1.0e-4
 f.add(from_string = 'CCSD occupied single energies',
-      to_string   = 'DEC ENERGY SUMMARY',
+      to_string   = 'CCSD occupied   correlation energy',
       abs_tolerance = 1.0e-4)
 
 f.add(string = 'Correlation energy',

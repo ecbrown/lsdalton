@@ -295,7 +295,7 @@ contains
    !=========================
       arh%info_crop           = .false.
       arh%info_arh_weights    = .false.
-      arh%info_lineq          = .true.
+      arh%info_lineq          = .false.
       arh%info_levelshift     = .false.
    !DEBUG VARIABLES:
    !================
@@ -469,12 +469,14 @@ contains
       endif
       if (err > arh%error_decrease*errsave .or. (maxelm > 1.1E0_realk*arh%set_max_element .and. arh%lshift_by_hlgap)) then
           if (arh%lshift_by_hlgap) then
-             if (err > arh%error_decrease*errsave) then
-                write (arh%lupri,*) 'Residual is not going down, increase level shift'
-             else
-                write (arh%lupri,*) 'Solution vector too large, increase level shift'
+             if (arh%info_lineq) then
+                if (err > arh%error_decrease*errsave) then
+                   write (arh%lupri,*) 'Residual is not going down, increase level shift'
+                else
+                   write (arh%lupri,*) 'Solution vector too large, increase level shift'
+                endif
+                write (arh%lupri,*) 'Current level shift is', mu
              endif
-             write (arh%lupri,*) 'Current level shift is', mu
              arh%cfg_fixed_shift = .true.
              !FIXME: make the 2E0_realk a variable
              if (abs(mu) > 1.0E-2_realk) then
@@ -486,23 +488,35 @@ contains
                    arh%cfg_fixed_shift_param = 0.1E0_realk
                 endif
              endif
-             write (arh%lupri,*) 'New level shift set to:', -arh%cfg_fixed_shift_param
+             if (arh%info_lineq) then
+                write (arh%lupri,*) 'New level shift set to:', -arh%cfg_fixed_shift_param
+             endif
           else
              if (arh%set_optxelm) then
-                write (arh%lupri,*) 'Residual is not going down, decrease trust radius (xmax)'
+                if (arh%info_lineq) then
+                   write (arh%lupri,*) 'Residual is not going down, decrease trust radius (xmax)'
+                endif
                 call mat_max_elm(x, maxelm)
                 arh%set_max_element = maxelm*arh%contract_factor
-                write (arh%lupri,*) 'New trust radius (max element) =', arh%set_max_element
+                if (arh%info_lineq) then
+                   write (arh%lupri,*) 'New trust radius (max element) =', arh%set_max_element
+                endif
                 arh%trustradius_decreased = .true.
              else
-                write (arh%lupri,*) 'Residual is not going down, decrease trust radius (xnorm)'
+                if (arh%info_lineq) then
+                   write (arh%lupri,*) 'Residual is not going down, decrease trust radius (xnorm)'
+                endif
                 arh%trustradius_decreased = .true.
                 xnorm = sqrt(mat_sqnorm2(x))
                 arh%set_max_step = xnorm*arh%contract_factor
-                write (arh%lupri,*) 'New trust radius (max step)=', arh%set_max_step
+                if (arh%info_lineq) then
+                   write (arh%lupri,*) 'New trust radius (max step)=', arh%set_max_step
+                endif
                 call mat_max_elm(x, maxelm)
                 arh%set_max_element = maxelm*arh%contract_factor
-                write (arh%lupri,*) 'New trust radius (max element)=', arh%set_max_element
+                if (arh%info_lineq) then
+                   write (arh%lupri,*) 'New trust radius (max element)=', arh%set_max_element
+                endif
              endif
           endif
           do_LS = .true.

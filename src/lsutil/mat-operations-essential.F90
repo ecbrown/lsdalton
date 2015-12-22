@@ -20,14 +20,20 @@ MODULE matrix_operations
   use precision
   use lstiming
   use lsparameters
+  use memory_handling!, only: mem_allocated_global
   use matrix_module
-  use matrix_operations_dense
-  use matrix_operations_scalapack
-  use matrix_operations_pdmm
+  use matrix_operations_dense!, only: mat_dense_TrAB,mat_dense_Tr,mat_dense_sqnorm2,&
+     !&mat_dense_dotproduct,mat_dense_outdia_sqnorm2,mat_dense_outdia_sqnorm2
+  use matrix_operations_scalapack!, only: scalapack_mpi_set,scalapack_comm,&
+     !&scalapack_mynum,scalapack_member,scalapack_nodtot,BLOCK_SIZE,mat_scalapack_dotproduct,&
+     !&mat_scalapack_Tr,mat_scalapack_TrAB,mat_scalapack_outdia_sqnorm2,mat_scalapack_sqnorm2
+  use matrix_operations_pdmm!, only : mat_pdmm_dotproduct,mat_pdmm_TrAB,mat_pdmm_sqnorm2,&
+     !&pdmm_mpi_set,pdmm_comm,pdmm_mynum,pdmm_member,pdmm_nodtot,BLOCK_SIZE_PDM
   use matrix_op_unres_dense
-  use matrix_operations_csr
+  use matrix_operations_csr!, only: mat_csr_dotproduct,mat_csr_TrAB,mat_csr_Tr,mat_csr_outdia_sqnorm2,mat_csr_sqnorm2
 #ifdef VAR_MPI
-  use infpar_module
+  use infpar_module, only: infpar
+  use lsmpi_type!, only: init_mpi_subgroup
   use lsmpi_param
   use lsmpi_Bcast
   use lsmpi_Buffer
@@ -160,16 +166,16 @@ MODULE matrix_operations
 #endif
             select case(matrix_type)             
             case(mtype_dense)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_dense'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_dense'
             case(mtype_unres_dense)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_unres_dense'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_unres_dense'
             case(mtype_csr)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_csr'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_csr'
             case(mtype_scalapack)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_scalapack'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_scalapack'
 #ifdef VAR_ENABLE_TENSORS
             case(mtype_pdmm)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_pdmm'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_pdmm'
 #endif
             case default
                call lsquit("Unknown type of matrix",-1)
@@ -2813,9 +2819,9 @@ END MODULE Matrix_Operations
 !> \date 2011
 !> \param a the matrix type
 subroutine lsmpi_set_matrix_type_master(a)
-  use infpar_module
-  use lsmpi_Bcast
-  use lsmpi_param
+  use infpar_module, only: infpar
+  use lsmpi_Bcast, only: ls_mpibcast
+  use lsmpi_param, only: MPI_COMM_LSDALTON
   implicit none
   integer,intent(in) :: a
   call ls_mpibcast(a,infpar%master,MPI_COMM_LSDALTON)
@@ -2826,10 +2832,10 @@ end subroutine lsmpi_set_matrix_type_master
 !> \date 2011
 !> \param the matrix type
 subroutine lsmpi_set_matrix_type_slave()
-  use matrix_operations !mat_select_type
-  use infpar_module !infpar%master
-  use lsmpi_Bcast !ls_mpibcast
-  use lsmpi_param !MPI_COMM_LSDALTON
+  use matrix_operations, only: mat_select_type
+  use infpar_module, only:infpar
+  use lsmpi_Bcast, only: ls_mpibcast
+  use lsmpi_param, only: MPI_COMM_LSDALTON
   implicit none
   integer :: a
   call ls_mpibcast(a,infpar%master,MPI_COMM_LSDALTON)
@@ -2843,10 +2849,10 @@ end subroutine lsmpi_set_matrix_type_slave
 !> \date 2011
 !> \param the matrix type
 subroutine lsmpi_set_matrix_tmp_type_slave()
-  use matrix_operations
-  use infpar_module
-  use lsmpi_Bcast
-  use lsmpi_param
+  use matrix_operations, only: mat_select_tmp_type
+  use infpar_module, only: infpar
+  use lsmpi_Bcast, only: ls_mpibcast
+  use lsmpi_param, only: MPI_COMM_LSDALTON
   implicit none
   integer :: a
   call ls_mpibcast(a,infpar%master,MPI_COMM_LSDALTON)

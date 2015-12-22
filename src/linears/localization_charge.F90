@@ -111,8 +111,8 @@ real(realk), pointer :: tmp(:)
     nrmG = dsqrt(mat_sqnorm2(G))/real(norb)
     max_loc = fVal/real(norb)
 
-  write (ls%lupri,'(1X,A,I3,A,ES8.1,A,ES8.1,A,ES8.1,A,I2,A,f5.2,A,f5.2)') &
- & ' %LOC% ',i, ' max_loc = ',max_loc, &
+  write (ls%lupri,'(4X,A,I3,A,ES8.1,A,ES8.1,A,ES8.1,A,I2,A,f5.2,A,f5.2)') &
+ & '%LOC% ',i, ' max_loc = ',max_loc, &
  & ' mu = ',CFG%mu,' grd = ', nrmG, ' it = ',CFG%it, ' trust-region =', CFG%stepsize, ' step =',stepsize
 
 
@@ -139,7 +139,7 @@ real(realk), pointer :: tmp(:)
   r=2.0d0*(orig_eval-old_fVal)/CFG%r_denom
 
   if (r<0.0_realk) then
-       write(ls%lupri,*) ' %LOC% Step not accepted. Go back'
+       write(ls%lupri,'(4X,A)')'%LOC% Step not accepted. Go back'
        call mat_copy(1.0d0,CMOsav,CMO)
        call update_OrbLoc(CFG%PM_input,CMO,ls)
        fval = CFG%PM_input%funcVal
@@ -149,7 +149,7 @@ real(realk), pointer :: tmp(:)
    endif
 
    if (CFG%stepsize < 0.0001_realk) then
-         write(CFG%lupri,'(a)') ' %LOC% WARNING: Too many rejections for localization. We exit..' 
+         write(CFG%lupri,'(4X,a)') '%LOC% WARNING: Too many rejections for localization. We exit..' 
          exit
     end if
 
@@ -196,7 +196,7 @@ old_funcval = OrbLoc%funcval
 factor = 2.5d0
 step = 1.0d0
 step(1)=0.0d0
-if (OrbLoc%orb_debug) write(ls%lupri,'(a,I4,a,f15.1)') &
+if (OrbLoc%orb_debug) write(ls%lupri,'(4X,a,I4,a,f15.1)') &
 &'Linesearch number :', 0, ' Original function value: ', old_funcval
 do i=1,numb
     call mat_init(Xtemp(i),X%nrow,X%ncol)
@@ -211,7 +211,7 @@ do i=1,numb
     call update_OrbLoc(OrbLoc,CMOtemp(i),ls)
     oVal = OrbLoc%funcVal
     if (i==1) orig_eival = oval
-    if (OrbLoc%orb_debug) write(ls%lupri,'(a,I4,a,f15.4)')&
+    if (OrbLoc%orb_debug) write(ls%lupri,'(4X,a,I4,a,f15.4)')&
     &'Linesearch number :', i, ' Change ', oVal-old_funcval
     if (i==1 .and. oVal > old_funcVal) then
        nmats=i

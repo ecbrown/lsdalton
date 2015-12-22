@@ -9,7 +9,7 @@ use typedeftype, only: LSITEM, integralconfig, DALTONINPUT,&
      & BASISSETLIBRARYITEM
 use typedef, only: typedef_init_setting, getNbasis, PRINT_MOLECULEINFO,&
      & PRINT_MOLECULE_AND_BASIS, typedef_set_default_setting, &
-     & typedef_free_setting, print_basissetlibrary
+     & typedef_free_setting, print_basissetlibrary, print_basic_info
 use dec_typedef_module
 use lattice_type, only: lvec_list_t
 use lattice_vectors, only: pbc_setup_default
@@ -174,12 +174,12 @@ intinp%AUXMOLECULE%nSubSystems=0
 ALLOCATE(intinp%BASIS)
 call nullifyMainBasis(intinp%BASIS)
 
-IF (doprint) THEN
+!IF (doprint) THEN
    !CALL PRINT_INTRO(LUPRI)
-   CALL LS_TSTAMP('Start simulation',LUPRI)
+   CALL LS_TSTAMP('     Start simulation',LUPRI)
    CALL PRINT_MOL_FILE(LUPRI)
    CALL PRINT_DALTON_FILE(LUPRI)
-ENDIF
+!ENDIF
 
 !Initialize IO
 CALL io_init(intinp%IO)
@@ -281,6 +281,8 @@ IF (doprint) THEN
          CALL PRINT_MOLECULE_AND_BASIS(LUPRI,intinp%MOLECULE,intinp%BASIS%BINFO(I))
       ENDIF
    enddo
+ELSE
+   call PRINT_BASIC_INFO(LUPRI,intinp%MOLECULE,intinp%BASIS)
 ENDIF
 
 intinp%DO_DFT = dodft
@@ -339,9 +341,9 @@ character(len=2)   :: PROMPT
 LOGICAL            :: DONE_LINSCA,file_exist
 
 WRITE(LUPRI,*) '                     '
-WRITE(LUPRI,*) '-----------------------------------------'
-WRITE(LUPRI,*) '         PRINTING THE LSDALTON.INP FILE '
-WRITE(LUPRI,*) '-----------------------------------------'
+WRITE(LUPRI,'(4X,A)') '---------------------------------------------------'
+WRITE(LUPRI,'(4X,A)') '         PRINTING THE LSDALTON.INP FILE '
+WRITE(LUPRI,'(4X,A)') '---------------------------------------------------'
 WRITE(LUPRI,*) '                     '
 
 INQUIRE(file='LSDALTON.INP',EXIST=file_exist) 
@@ -358,13 +360,13 @@ DO
    IF(PROMPT(1:1) .EQ. '!' .OR. PROMPT .EQ. '#') CYCLE
    SELECT CASE(WORD) 
    CASE ('*END OF INPUT')
-      WRITE(LUPRI,'(2X,A100)') WORD   
+      WRITE(LUPRI,'(4X,A)') TRIM(WORD)
       EXIT
    CASE DEFAULT
-      WRITE(LUPRI,'(2X,A100)') WORD
+      WRITE(LUPRI,'(4X,A)') TRIM(WORD)
    END SELECT
 ENDDO
-WRITE(LUPRI,*)' '
+!WRITE(LUPRI,*)' '
 
 CALL LSCLOSE(LUCMD,'KEEP')
 
@@ -390,9 +392,9 @@ CHARACTER(len=1) :: KASYM(3,3),CRT
 CHARACTER(len=2) :: SYMTXT,ID3
 
 WRITE(LUPRI,*) '                     '
-WRITE(LUPRI,*) '-----------------------------------------'
-WRITE(LUPRI,*) '         PRINTING THE MOLECULE.INP FILE '
-WRITE(LUPRI,*) '-----------------------------------------'
+WRITE(LUPRI,'(4X,A)') '---------------------------------------------------'
+WRITE(LUPRI,'(4X,A)') '         PRINTING THE MOLECULE.INP FILE '
+WRITE(LUPRI,'(4X,A)') '---------------------------------------------------'
 WRITE(LUPRI,*) '                     '
 nAtoms = 0
 INQUIRE(file='MOLECULE.INP',EXIST=file_exist) 
@@ -409,20 +411,20 @@ DO
    IF (WORD(1:1) == '!' .or. WORD(1:1) == '#') CYCLE
    SELECT CASE(WORD)
    CASE('BASIS') 
-      WRITE(LUPRI,'(2X,A40)') WORD 
+      WRITE(LUPRI,'(4X,A40)') WORD 
       DO
          READ (LUINFO, '(A80)') WORD
          IF (WORD(1:1) == '!' .or. WORD(1:1) == '#') CYCLE
-         WRITE(LUPRI,'(2X,A40)') WORD 
+         WRITE(LUPRI,'(4X,A40)') WORD 
          EXIT
       ENDDO
    CASE DEFAULT
-      WRITE(LUPRI,'(2X,A40)') WORD     
+      WRITE(LUPRI,'(4X,A40)') WORD     
    END SELECT
    READ (LUINFO, '(A80)') WORD
-   WRITE(LUPRI,'(2X,A40)') WORD     
+   WRITE(LUPRI,'(4X,A40)') WORD     
    READ (LUINFO, '(A80)') WORD
-   WRITE(LUPRI,'(2X,A40)') WORD     
+   WRITE(LUPRI,'(4X,A40)') WORD     
    EXIT
 ENDDO
 
@@ -432,8 +434,8 @@ IPOS = INDEX(WORD,'Ato')
 IF (IPOS .NE. 0) THEN
    IPOS2 = INDEX(WORD(IPOS:80),'=')
    IF (IPOS2 .EQ. 0 .OR. (IPOS2 .GT. 10)) THEN
-      WRITE (LUPRI,'(2X,A50)') 'Incorrect input for # atomtypes'
-      WRITE (LUPRI,'(2X,A50)') 'Format is "Atomtypes=?"'
+      WRITE (LUPRI,'(4X,A50)') 'Incorrect input for # atomtypes'
+      WRITE (LUPRI,'(4X,A50)') 'Format is "Atomtypes=?"'
       CALL LSQUIT('Incorrect input for # atomtypes',lupri)
    ELSE
       READ (WORD((IPOS+IPOS2):80),*) Atomtypes
@@ -466,7 +468,7 @@ ELSE
    ENDIF
 ENDIF
 
-   WRITE(LUPRI,'(2X,A60)') WORD
+   WRITE(LUPRI,'(4X,A60)') WORD
    
    DO I=1,Atomtypes
       
@@ -475,8 +477,8 @@ ENDIF
       IF (IPOS .NE. 0) THEN
          IPOS2 = INDEX(WORD(IPOS:),'=')
          IF (IPOS2 .EQ. 0 .OR. (IPOS2 .GT. 6)) THEN
-            WRITE (LUPRI,'(2X,A50)') 'Incorrect input for # of atoms'
-            WRITE (LUPRI,'(2X,A50)') 'Format is "Atoms=?"'
+            WRITE (LUPRI,'(4X,A50)') 'Incorrect input for # of atoms'
+            WRITE (LUPRI,'(4X,A50)') 'Format is "Atoms=?"'
             CALL LSQUIT('Incorrect input for # of atoms',lupri)
          ELSE
             READ (WORD((IPOS+IPOS2):),*) nAtoms
@@ -484,31 +486,17 @@ ENDIF
       ELSE ! OLD INPUT STYLE
          READ (WORD,'(BN,F10.0,I5)',IOSTAT=ios) Q,nAtoms
          IF(IOS .NE. 0) THEN
-            WRITE (LUPRI,'(2X,A50,I4)') ' Error in the determination of the number &
+            WRITE (LUPRI,'(4X,A50,I4)') ' Error in the determination of the number &
                  & of atoms  for type ',I
-            WRITE (LUPRI,'(2X,A50)') "Correct input structure is: Atomtypes=???"
+            WRITE (LUPRI,'(4X,A50)') "Correct input structure is: Atomtypes=???"
             CALL LSQUIT('Error in determining the number of atoms',lupri)
          ENDIF
       ENDIF
-      WRITE(LUPRI,'(2X,A60)')  WORD
-      
-!       IF(nAtoms.GT. 10)THEN
-!          DO J=1,10
-!             READ (LUINFO, '(a80)') WORD
-!             WRITE(LUPRI,'(2X,A60)') WORD
-!          ENDDO
-!          WRITE(LUPRI,'(2X,A60)') 'WARNING: SINCE YOU HAVE MORE THAN 10 ATOMS&
-!               & OF THIS'
-!          WRITE(LUPRI,'(2X,A60)') 'TYPE I WILL NOT PRINT THEM ALL TO LIMIT OUTPUT'
-!          DO J=11,nAtoms
-!             READ (LUINFO, '(a80)') WORD
-!          ENDDO
-!       ELSE
-         DO J=1,nAtoms
-            READ (LUINFO, '(a80)') WORD
-            WRITE(LUPRI,'(2X,A60)') WORD
-         ENDDO
-!      ENDIF
+      WRITE(LUPRI,'(4X,A60)')  WORD
+      DO J=1,nAtoms
+         READ (LUINFO, '(a80)') WORD
+         WRITE(LUPRI,'(4X,A60)') WORD
+      ENDDO
    ENDDO
    
    CALL LSCLOSE(LUINFO,'KEEP')

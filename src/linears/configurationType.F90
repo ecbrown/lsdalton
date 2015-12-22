@@ -159,6 +159,8 @@ type ConfigItem
    logical              :: papitest
    !> Memory monitor for Matrices
    logical            :: mat_mem_monitor
+   !> sparsity info
+   logical              :: INFO_SPARSITY
 end type ConfigItem
 
 type LowAccuracyStartType

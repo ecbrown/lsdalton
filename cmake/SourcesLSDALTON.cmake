@@ -78,6 +78,7 @@ set(LSUTIL_COMMON_SOURCES6
     )
 
 set(LSUTIL_COMMON_SOURCES7
+    src/lsutil/workarounds.F90
     src/lsutil/crayio_util.F90
     src/lsutil/memory.F90
     src/lsutil/lsmpiBcast.F90
@@ -119,7 +120,6 @@ set(LSUTIL_TYPEOP_SOURCES
     src/lsutil/grid_utilities.F90
     src/lsutil/mat3dim.F90
     src/lsutil/papi.F90
-    src/lsutil/dec_workarounds.F90
     src/lsutil/response_prop_op.F90
     src/lsutil/AO_operations.F90
     src/lsutil/Molecule_operations.F90
@@ -267,6 +267,7 @@ set(DEC_SOURCES
     src/deccc/snoop_tools.F90
     src/deccc/decmpi.F90
     src/deccc/decmpiSlave.F90
+    src/deccc/ricc2.F90
     )
 set(GEOOPT_SOURCES
     src/geomopt/LSopt-input.F90

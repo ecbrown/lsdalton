@@ -7481,18 +7481,20 @@ implicit none
 TYPE(Allocitem),intent(in) :: Alloc
 integer,intent(in)         :: maxPrimPass(20),ndmat,nderiv,magderiv
 !
-Integer :: iLHS,iRHS,L,nTUV,nPrim,getMaxTUVdim
+Integer :: iLHS,iRHS,L,nTUV,nPrim,getMaxTUVdim,nTUVlhs
 
 !Maximal number of Wtuv-components 
 getMaxTUVdim = 0
 DO iLHS=0,Alloc%maxAngmomLHS
+  L = iLHS + nderiv + magderiv
+  nTUVlhs = (L+1)*(L+2)*(L+3)/6
   DO iRHS=0,Alloc%maxAngmomRHS
     L = iLHS + iRHS + nderiv + magderiv
     nTUV = (L+1)*(L+2)*(L+3)/6
     IF (iLHS+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomLHS getIntegralDimsJengine',-1)
     IF (iRHS+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomRHS getIntegralDimsJengine',-1)
     nPrim = Alloc%maxPrimAngmomLHS(iLHS+1)*max(maxPrimPass(iRHS+1),Alloc%maxPrimAngmomRHS(iRHS+1))
-    getMaxTUVdim = max(getMaxTUVdim,nTUV*nPrim)
+    getMaxTUVdim = max(getMaxTUVdim,nTUV*nPrim,nTUVlhs*nPrim*ndmat)
   ENDDO
 ENDDO
 

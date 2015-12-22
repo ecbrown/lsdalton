@@ -49,7 +49,7 @@ def chunkify(l, n):
     return [l[i:i+n] for i in range(0, len(l), n)]
 
 def print_line(l, r):
-    return "    write(lupri, '(a)') ' %s | %s'\n" % (l.ljust(24), r)
+    return "    write(lupri, '(4X,A)') ' %s | %s'\n" % (l.ljust(24), r)
 
 for line in s:
     chunk_l = chunkify(line[1], 50)
