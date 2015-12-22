@@ -55,7 +55,6 @@ cat > linsca_trilevel_2nd_local_csr.dal <<'%EOF%'
 .DIIS
 .START
  TRILEVEL
-.NOATOMSTART
 .CONVDYN
  STANDARD
 .2ND_LOC
