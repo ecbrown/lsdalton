@@ -2818,7 +2818,7 @@ contains
     logical, dimension(nvirt) :: virt_list
     logical, dimension(nocc) :: Occ_list
     logical :: pairfrag,estimated_frags
-    logical,pointer :: EOSatoms(:)
+    logical,pointer :: EOSatoms(:),aux_list(:)
     integer :: i,j,idx,n,atom1,atom2
     real(realk) :: pairdist
 
@@ -2946,6 +2946,27 @@ contains
 
     end if ReducedPairs
 
+    ! Union of Aux basis for input fragments
+    ! ******************************************************************
+    !
+    call mem_alloc(aux_list,MyMolecule%nauxbasis)
+    aux_list = .FALSE.
+    do i=1,fragment1%nAuxbasis
+       aux_list(fragment1%auxbasis_idx(i)) = .TRUE.
+    enddo
+    do i=1,fragment2%nAuxbasis
+       aux_list(fragment2%auxbasis_idx(i)) = .TRUE.
+    enddo
+    pairfragment%nAuxbasis = count(aux_list)
+    call mem_alloc(pairfragment%auxbasis_idx,pairfragment%nAuxbasis)
+    j=1
+    do i=1,MyMolecule%nauxbasis
+       IF(aux_list(i))THEN
+          pairfragment%auxbasis_idx(j) = i
+          j = j + 1
+       ENDIF
+    enddo
+    call mem_dealloc(aux_list)
 
     ! Construct pair fragment as union of input fragments
     ! ***************************************************
@@ -3693,22 +3714,30 @@ contains
     call mem_dealloc(which_aos)
 
     IF(MyMolecule%nauxbasis.GT.0)THEN
-       ! count number of basis functions on selected atoms
-       fragment%nAuxbasis = 0
-       do i=1,fragment%natoms
-          fragment%nAuxBasis = fragment%nAuxBasis &
-               & + MyMolecule%atom_auxsize(fragment%atoms_idx(i))
-       end do
-       ! Set basis function indices
-       call mem_alloc(fragment%auxbasis_idx,fragment%nauxbasis)
-       idx=0
-       do i=1,fragment%natoms
-          do j=1,MyMolecule%atom_auxsize(fragment%atoms_idx(i))
-             idx=idx+1
-             ! Basis function index
-             fragment%auxbasis_idx(idx) = MyMolecule%atom_auxstart(fragment%atoms_idx(i)) + j-1
+       IF(associated(fragment%auxbasis_idx))THEN
+!          IF(DECinfo%AuxReduction)THEN
+!             !fine the auxbasis_idx have been created in PerformAuxReduction/Merge
+!          ELSE
+!             call lsquit('AuxReduction: auxbasis_idx should have been constructed',-1)
+!          ENDIF
+       ELSE !construct it based on atoms_idx
+          ! count number of basis functions on selected atoms
+          fragment%nAuxbasis = 0
+          do i=1,fragment%natoms
+             fragment%nAuxBasis = fragment%nAuxBasis &
+                  & + MyMolecule%atom_auxsize(fragment%atoms_idx(i))
           end do
-       end do
+          ! Set basis function indices
+          call mem_alloc(fragment%auxbasis_idx,fragment%nauxbasis)
+          idx=0
+          do i=1,fragment%natoms
+             do j=1,MyMolecule%atom_auxsize(fragment%atoms_idx(i))
+                idx=idx+1
+                ! Basis function index
+                fragment%auxbasis_idx(idx) = MyMolecule%atom_auxstart(fragment%atoms_idx(i)) + j-1
+             end do
+          end do
+       ENDIF
     ENDIF
 
     IF(decinfo%F12)THEN

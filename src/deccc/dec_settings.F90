@@ -486,6 +486,15 @@ contains
        case('.ATOMICEXTENT')
           !Include all atomic orbitals on atoms in the fragment 
           DECinfo%AtomicExtent  = .true.
+       case('.AUXREDUCTION') 
+          ! Reduce the auxiliary orbital space during fragment reduction procedure
+          DECinfo%AuxReduction = .TRUE.
+       case('.AUXREDUCTIONTHRESH') 
+          ! The Threshold used in the Reduction of the auxiliary orbitals
+          ! This threshold is relative to FOT so in case of 
+          ! DECinfo%AuxReductionThresh=0.1 the actual threshold used in 
+          ! the code is DECinfo%FOT*0.1 = 1e-5 (for FOT=1e-4) 
+          read(input,*) DECinfo%AuxReductionThresh
 
        !KEYWORDS FOR CANONICAL FULL MOLECULAR MP2
        !**************************
