@@ -2369,10 +2369,20 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 #endif
 end subroutine RIMP2_integrals_and_amplitudes
 
+!> Purpose: Build the intermediate: exp( - epsiolon_A*t_laplace)
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine BuildTauVirt(Tvirt,nvirt,nLaplace,EpsVirt,LaplaceAmp)
    implicit none
-   integer,intent(in) :: nvirt,nLaplace
-   real(realk),intent(in) :: EpsVirt(nvirt),LaplaceAmp(nLaplace)
+   !> number of virtual orbitals
+   integer,intent(in) :: nvirt
+   !> number of laplace points
+   integer,intent(in) :: nLaplace
+   !> orbital energies 
+   real(realk),intent(in) :: EpsVirt(nvirt)
+   !> laplace amplitudes 
+   real(realk),intent(in) :: LaplaceAmp(nLaplace)
+   !> the intermediate
    real(realk),intent(inout) :: Tvirt(nvirt,nLaplace)
    !
    integer :: L,A
@@ -2386,10 +2396,20 @@ subroutine BuildTauVirt(Tvirt,nvirt,nLaplace,EpsVirt,LaplaceAmp)
    !$OMP END PARALLEL DO
 end subroutine BuildTauVirt
 
+!> Purpose: Build the intermediate: exp( - epsiolon_I*t_laplace)
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine BuildTauOcc(Tocc,nocc,nLaplace,EpsOcc,LaplaceAmp)
    implicit none
-   integer,intent(in) :: nocc,nLaplace
-   real(realk),intent(in) :: EpsOcc(nocc),LaplaceAmp(nLaplace)
+   !> number of occupied orbitals
+   integer,intent(in) :: nocc
+   !> number of laplace points
+   integer,intent(in) :: nLaplace
+   !> number of occupied orbital energies 
+   real(realk),intent(in) :: EpsOcc(nocc)
+   !> laplace amplitudes 
+   real(realk),intent(in) :: LaplaceAmp(nLaplace)
+   !> the intermediate
    real(realk),intent(inout) :: Tocc(nocc,nLaplace)
    !
    integer :: L,I
@@ -2403,6 +2423,9 @@ subroutine BuildTauOcc(Tocc,nocc,nLaplace,EpsOcc,LaplaceAmp)
    !$OMP END PARALLEL DO
 end subroutine BuildTauOcc
 
+!> Purpose: Place Core orbitals first in fitting coeff. Wrapper
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine PlaceCoreOrbFirst(Calpha,NBA,nvirtEOS,nocctot,ncore,nocc,Calpha3,UseGPU)
    implicit none
    integer,intent(in) :: NBA,nvirtEOS,nocctot,ncore,nocc
@@ -2416,6 +2439,9 @@ subroutine PlaceCoreOrbFirst(Calpha,NBA,nvirtEOS,nocctot,ncore,nocc,Calpha3,UseG
    ENDIF
 end subroutine PlaceCoreOrbFirst
 
+!> Purpose: Place Core orbitals first in fitting coeff. GPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine PlaceCoreOrbFirstGPU(Calpha,NBA,nvirtEOS,nocctot,ncore,nocc,Calpha3)
    implicit none
    integer,intent(in) :: NBA,nvirtEOS,nocctot,ncore,nocc
@@ -2459,6 +2485,9 @@ subroutine PlaceCoreOrbFirstGPU(Calpha,NBA,nvirtEOS,nocctot,ncore,nocc,Calpha3)
 #endif
 end subroutine PlaceCoreOrbFirstGPU
 
+!> Purpose: Place Core orbitals first in fitting coeff. CPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine PlaceCoreOrbFirstCPU(Calpha,NBA,nvirtEOS,nocctot,ncore,nocc,Calpha3)
    implicit none
    integer,intent(in) :: NBA,nvirtEOS,nocctot,ncore,nocc
@@ -2488,6 +2517,9 @@ subroutine PlaceCoreOrbFirstCPU(Calpha,NBA,nvirtEOS,nocctot,ncore,nocc,Calpha3)
    !$OMP END PARALLEL
 end subroutine PlaceCoreOrbFirstCPU
 
+!> Purpose: Place Core orbitals first in MO coeff Mat
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine PlaceCoreOrbFirst2(CC,nbasis,nocctot,ncore,nocc,CC3)
    implicit none
    integer,intent(in) :: nbasis,nocctot,ncore,nocc
@@ -2513,6 +2545,9 @@ subroutine PlaceCoreOrbFirst2(CC,nbasis,nocctot,ncore,nocc,CC3)
    !$OMP END PARALLEL
 end subroutine PlaceCoreOrbFirst2
 
+!> Purpose: Plug result into virtual intermediate. Wrapper
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine PlugInTotvirt2(tvirt2,nocc,nvirtOut,tvirt2TMP,MaxOccSize,offsetO,UseGPU)
    implicit none
    logical,intent(in) :: UseGPU
@@ -2526,6 +2561,9 @@ subroutine PlugInTotvirt2(tvirt2,nocc,nvirtOut,tvirt2TMP,MaxOccSize,offsetO,UseG
    ENDIF
 end subroutine PlugInTotvirt2
 
+!> Purpose: Plug result into virtual intermediate. GPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine PlugInTotvirt2GPU(tvirt2,nocc,nvirtOut,tvirt2TMP,MaxOccSize,offsetO)
    implicit none
    integer,intent(in) :: nocc,nvirtOut,MaxOccSize,offsetO
@@ -2557,6 +2595,9 @@ subroutine PlugInTotvirt2GPU(tvirt2,nocc,nvirtOut,tvirt2TMP,MaxOccSize,offsetO)
 #endif
 end subroutine PlugInTotvirt2GPU
 
+!> Purpose: Plug result into virtual intermediate. CPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine PlugInTotvirt2CPU(tvirt2,nocc,nvirtOut,tvirt2TMP,MaxOccSize,offsetO)
    implicit none
    integer,intent(in) :: nocc,nvirtOut,MaxOccSize,offsetO
@@ -2577,6 +2618,9 @@ subroutine PlugInTotvirt2CPU(tvirt2,nocc,nvirtOut,tvirt2TMP,MaxOccSize,offsetO)
    !$OMP END PARALLEL DO
 end subroutine PlugInTotvirt2CPU
 
+!> Purpose: Plug result into occupied intermediate. wrapper
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine PlugInTotocc2(tocc2,noccEOS,nvirt,tocc2TMP,MaxVirtSize,offsetV,UseGPU)
    implicit none
    integer,intent(in) :: noccEOS,nvirt,MaxVirtSize,offsetV
@@ -2590,6 +2634,9 @@ subroutine PlugInTotocc2(tocc2,noccEOS,nvirt,tocc2TMP,MaxVirtSize,offsetV,UseGPU
    ENDIF
 end subroutine PlugInTotocc2
 
+!> Purpose: Plug result into occupied intermediate. GPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine PlugInTotocc2GPU(tocc2,noccEOS,nvirt,tocc2TMP,MaxVirtSize,offsetV)
    implicit none
    integer,intent(in) :: noccEOS,nvirt,MaxVirtSize,offsetV
@@ -2619,6 +2666,9 @@ subroutine PlugInTotocc2GPU(tocc2,noccEOS,nvirt,tocc2TMP,MaxVirtSize,offsetV)
 #endif
 end subroutine PlugInTotocc2GPU
 
+!> Purpose: Plug result into occupied intermediate. CPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine PlugInTotocc2CPU(tocc2,noccEOS,nvirt,tocc2TMP,MaxVirtSize,offsetV)
    implicit none
    integer,intent(in) :: noccEOS,nvirt,MaxVirtSize,offsetV
@@ -2637,11 +2687,14 @@ subroutine PlugInTotocc2CPU(tocc2,noccEOS,nvirt,tocc2TMP,MaxVirtSize,offsetV)
    !$OMP END PARALLEL DO
 end subroutine PlugInTotocc2CPU
 
-!alphaCD(NBA,nvirt,nocc) is in the diagonal basis 
+!> Purpose: Construct the occupied doubles amplitudes partly transformed. wrapper
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_toccA(nvirt,nocc,noccEOS,NBA,Calpha,EVocc,EVvirt,tocc,UoccEOST,nvirt2,offset2,UseGPU)
    implicit none
    integer,intent(in) :: nvirt,nocc,noccEOS,NBA,nvirt2,offset2
    logical,intent(in) :: UseGPU
+   !alphaCD(NBA,nvirt,nocc) is in the diagonal basis 
    real(realk),intent(in) :: Calpha(NBA,nvirt,nocc)
    real(realk),intent(in) :: EVocc(nocc),EVvirt(nvirt),UoccEOST(nocc,noccEOS)
    real(realk),intent(inout) :: tocc(nocc,noccEOS,nvirt,nvirt2)
@@ -2652,6 +2705,9 @@ subroutine RIMP2_calc_toccA(nvirt,nocc,noccEOS,NBA,Calpha,EVocc,EVvirt,tocc,Uocc
    ENDIF
 END subroutine RIMP2_calc_toccA
 
+!> Purpose: Construct the occupied doubles amplitudes partly transformed. GPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_toccAGPU(nvirt,nocc,noccEOS,NBA,Calpha,EVocc,EVvirt,tocc,UoccEOST,nvirt2,offset2)
    implicit none
    integer,intent(in) :: nvirt,nocc,noccEOS,NBA,nvirt2,offset2
@@ -2716,6 +2772,9 @@ subroutine RIMP2_calc_toccAGPU(nvirt,nocc,noccEOS,NBA,Calpha,EVocc,EVvirt,tocc,U
 #endif
 END subroutine RIMP2_calc_toccAGPU
 
+!> Purpose: Construct the occupied doubles amplitudes partly transformed. CPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_toccACPU(nvirt,nocc,noccEOS,NBA,Calpha,EVocc,EVvirt,tocc,UoccEOST,nvirt2,offset2)
    implicit none
    integer,intent(in) :: nvirt,nocc,noccEOS,NBA,nvirt2,offset2
@@ -2754,6 +2813,9 @@ subroutine RIMP2_calc_toccACPU(nvirt,nocc,noccEOS,NBA,Calpha,EVocc,EVvirt,tocc,U
    !$OMP END PARALLEL DO
 END subroutine RIMP2_calc_toccACPU
 
+!> Purpose: Construct the virtual doubles amplitudes partly transformed. wrapper
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_tvirtA(nvirt,nocc,nvirtEOS,NBA,Calpha,EVocc,EVvirt,tvirt,&
      &UvirtEOST,nocc2,offset2,UseGPU)
    implicit none
@@ -2771,6 +2833,9 @@ subroutine RIMP2_calc_tvirtA(nvirt,nocc,nvirtEOS,NBA,Calpha,EVocc,EVvirt,tvirt,&
    ENDIF
 END subroutine RIMP2_calc_tvirtA
 
+!> Purpose: Construct the virtual doubles amplitudes partly transformed. GPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_tvirtAGPU(nvirt,nocc,nvirtEOS,NBA,Calpha,EVocc,EVvirt,tvirt,&
      &UvirtEOST,nocc2,offset2)
    implicit none
@@ -2834,6 +2899,9 @@ subroutine RIMP2_calc_tvirtAGPU(nvirt,nocc,nvirtEOS,NBA,Calpha,EVocc,EVvirt,tvir
 #endif
 END subroutine RIMP2_calc_tvirtAGPU
 
+!> Purpose: Construct the virtual doubles amplitudes partly transformed. CPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_tvirtACPU(nvirt,nocc,nvirtEOS,NBA,Calpha,EVocc,EVvirt,&
      & tvirt,UvirtEOST,nocc2,offset2)
    implicit none
@@ -2871,12 +2939,16 @@ subroutine RIMP2_calc_tvirtACPU(nvirt,nocc,nvirtEOS,NBA,Calpha,EVocc,EVvirt,&
    !$OMP END PARALLEL DO
 END subroutine RIMP2_calc_tvirtACPU
 
-!tocc(occLOC,occLOC,virtDIAG,virtLOC)=(I,J,A,B) !Transform A
+!> Purpose: Partly transform occ doubles amplitudes. wrapper
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_toccB(nvirt,noccEOS,tocc,UvirtT,toccEOS,UseGPU)
    implicit none
    integer,intent(in) :: nvirt,noccEOS
    logical,intent(in) :: UseGPU
+   
    real(realk),intent(in) :: tocc(noccEOS,noccEOS,nvirt,nvirt),UvirtT(nvirt,nvirt)
+   !tocc(occLOC,occLOC,virtDIAG,virtLOC)=(I,J,A,B) !Transform A
    real(realk),intent(inout) :: toccEOS(nvirt,noccEOS,nvirt,noccEOS)
    if(UseGPU)THEN
       call RIMP2_calc_toccBGPU(nvirt,noccEOS,tocc,UvirtT,toccEOS)
@@ -2885,6 +2957,9 @@ subroutine RIMP2_calc_toccB(nvirt,noccEOS,tocc,UvirtT,toccEOS,UseGPU)
    endif
 end subroutine RIMP2_calc_toccB
 
+!> Purpose: Partly transform occ doubles amplitudes. GPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_toccBGPU(nvirt,noccEOS,tocc,UvirtT,toccEOS)
    implicit none
    integer,intent(in) :: nvirt,noccEOS
@@ -2932,6 +3007,9 @@ subroutine RIMP2_calc_toccBGPU(nvirt,noccEOS,tocc,UvirtT,toccEOS)
 #endif
 end subroutine RIMP2_calc_toccBGPU
 
+!> Purpose: Partly transform occ doubles amplitudes. CPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_toccBCPU(nvirt,noccEOS,tocc,UvirtT,toccEOS)
    implicit none
    integer,intent(in) :: nvirt,noccEOS
@@ -2959,7 +3037,9 @@ subroutine RIMP2_calc_toccBCPU(nvirt,noccEOS,tocc,UvirtT,toccEOS)
    !$OMP END PARALLEL DO
 end subroutine RIMP2_calc_toccBCPU
 
-!tocc(occLOC,occLOC,virtDIAG,virtLOC)=(I,J,A,B) !Transform A
+!> Purpose: Partly transform occ doubles amplitudes.
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_toccB2(nvirt,noccEOS,tocc,UvirtT,toccEOS)
    implicit none
    integer,intent(in) :: nvirt,noccEOS
@@ -2987,6 +3067,9 @@ subroutine RIMP2_calc_toccB2(nvirt,noccEOS,tocc,UvirtT,toccEOS)
    !$OMP END PARALLEL DO
 end subroutine RIMP2_calc_toccB2
 
+!> Purpose: Partly transform virtual doubles amplitudes. wrapper
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_tvirtB(nvirtEOS,nocc,tvirt,UoccT,tvirtEOS,UseGPU)
    implicit none
    integer,intent(in) :: nvirtEOS,nocc
@@ -3000,6 +3083,9 @@ subroutine RIMP2_calc_tvirtB(nvirtEOS,nocc,tvirt,UoccT,tvirtEOS,UseGPU)
    ENDIF
 end subroutine RIMP2_calc_tvirtB
 
+!> Purpose: Partly transform virtual doubles amplitudes. GPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_tvirtBGPU(nvirtEOS,nocc,tvirt,UoccT,tvirtEOS)
    implicit none
    integer,intent(in) :: nvirtEOS,nocc
@@ -3047,6 +3133,9 @@ subroutine RIMP2_calc_tvirtBGPU(nvirtEOS,nocc,tvirt,UoccT,tvirtEOS)
 #endif
 end subroutine RIMP2_calc_tvirtBGPU
 
+!> Purpose: Partly transform virtual doubles amplitudes. CPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_tvirtBCPU(nvirtEOS,nocc,tvirt,UoccT,tvirtEOS)
    implicit none
    integer,intent(in) :: nvirtEOS,nocc
@@ -3074,6 +3163,9 @@ subroutine RIMP2_calc_tvirtBCPU(nvirtEOS,nocc,tvirt,UoccT,tvirtEOS)
    !$OMP END PARALLEL DO
 end subroutine RIMP2_calc_tvirtBCPU
 
+!> Purpose: Partly transform virtual doubles amplitudes. wrapper
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_TransAlpha1(nvirt,noccEOS,nba,UvirtT,AlphaCD4,AlphaCD5,useGPU)
    implicit none
    integer,intent(in) :: nvirt,noccEOS,nba
@@ -3087,6 +3179,9 @@ subroutine RIMP2_TransAlpha1(nvirt,noccEOS,nba,UvirtT,AlphaCD4,AlphaCD5,useGPU)
    ENDIF
 end subroutine RIMP2_TransAlpha1
 
+!> Purpose: Partly transform virtual doubles amplitudes. GPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_TransAlpha1GPU(nvirt,noccEOS,nba,UvirtT,AlphaCD4,AlphaCD5)
    implicit none
    integer,intent(in) :: nvirt,noccEOS,nba
@@ -3128,6 +3223,9 @@ subroutine RIMP2_TransAlpha1GPU(nvirt,noccEOS,nba,UvirtT,AlphaCD4,AlphaCD5)
 #endif
 end subroutine RIMP2_TransAlpha1GPU
 
+!> Purpose: Partly transform virtual doubles amplitudes. CPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_TransAlpha1CPU(nvirt,noccEOS,nba,UvirtT,AlphaCD4,AlphaCD5)
    implicit none
    integer,intent(in) :: nvirt,noccEOS,nba
@@ -3154,6 +3252,9 @@ subroutine RIMP2_TransAlpha1CPU(nvirt,noccEOS,nba,UvirtT,AlphaCD4,AlphaCD5)
 end subroutine RIMP2_TransAlpha1CPU
 
 !AlphaCD5(NBA,n3,n2) = UvirtEOST(n1,n3)*AlphaCD4(NBA,n1,n2)
+!> Purpose: Partly transform doubles amplitudes. wrapper
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_TransAlpha2(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5,useGPU)
    implicit none
    integer,intent(in) :: nba,n1,n2,n3
@@ -3168,6 +3269,9 @@ subroutine RIMP2_TransAlpha2(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5,useGPU)
    ENDIF
 end subroutine RIMP2_TransAlpha2
 
+!> Purpose: Partly transform doubles amplitudes. GPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_TransAlpha2GPU(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
    implicit none
    integer,intent(in) :: nba,n1,n2,n3
@@ -3210,6 +3314,9 @@ subroutine RIMP2_TransAlpha2GPU(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
 #endif
 end subroutine RIMP2_TransAlpha2GPU
 
+!> Purpose: Partly transform doubles amplitudes. CPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_TransAlpha2CPU(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
    implicit none
    integer,intent(in) :: nba,n1,n2,n3
@@ -3236,6 +3343,9 @@ subroutine RIMP2_TransAlpha2CPU(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
    !$OMP END PARALLEL DO
 end subroutine RIMP2_TransAlpha2CPU
 
+!> Purpose: Partly transform integrals. 
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_gocc(nvirt,noccEOS,NBA,Calpha3,goccEOS)
    implicit none
    integer,intent(in) :: nvirt,noccEOS,NBA
@@ -3278,6 +3388,9 @@ subroutine RIMP2_calc_gocc(nvirt,noccEOS,NBA,Calpha3,goccEOS)
 #endif
 end subroutine RIMP2_calc_gocc
 
+!> Purpose: Partly transform integrals. wrapper
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_gvirt(nvirtEOS,nocctot,NBA,nocc,Calpha3,gvirtEOS,offset,UseGPU)
    implicit none
    integer,intent(in) :: nvirtEOS,nocctot,NBA,nocc,offset
@@ -3292,6 +3405,9 @@ subroutine RIMP2_calc_gvirt(nvirtEOS,nocctot,NBA,nocc,Calpha3,gvirtEOS,offset,Us
    ENDIF
 end subroutine RIMP2_calc_gvirt
 
+!> Purpose: Partly transform integrals. GPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_gvirtGPU(nvirtEOS,nocctot,NBA,nocc,Calpha3,gvirtEOS,offset)
    implicit none
    integer,intent(in) :: nvirtEOS,nocctot,NBA,nocc,offset
@@ -3333,6 +3449,9 @@ subroutine RIMP2_calc_gvirtGPU(nvirtEOS,nocctot,NBA,nocc,Calpha3,gvirtEOS,offset
 #endif
 end subroutine RIMP2_calc_gvirtGPU
 
+!> Purpose: Partly transform integrals. CPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_gvirtCPU(nvirtEOS,nocctot,NBA,nocc,Calpha3,gvirtEOS,offset)
    implicit none
    integer,intent(in) :: nvirtEOS,nocctot,NBA,nocc,offset
@@ -3360,6 +3479,9 @@ subroutine RIMP2_calc_gvirtCPU(nvirtEOS,nocctot,NBA,nocc,Calpha3,gvirtEOS,offset
    !$OMP END PARALLEL DO
 end subroutine RIMP2_calc_gvirtCPU
 
+!> Purpose: Partly transform integrals. wrapper
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_gen4DimFO(NBA,Calpha3,n1,n2,Calpha4,n3,n4,djik,UseGPU)
    implicit none
    integer,intent(in) :: NBA,n1,n2,n3,n4
@@ -3373,6 +3495,9 @@ subroutine RIMP2_calc_gen4DimFO(NBA,Calpha3,n1,n2,Calpha4,n3,n4,djik,UseGPU)
    ENDIF
 end subroutine RIMP2_calc_gen4DimFO
 
+!> Purpose: Partly transform integrals. GPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_gen4DimFOGPU(NBA,Calpha3,n1,n2,Calpha4,n3,n4,djik)
    implicit none
    integer,intent(in) :: NBA,n1,n2,n3,n4
@@ -3414,6 +3539,9 @@ subroutine RIMP2_calc_gen4DimFOGPU(NBA,Calpha3,n1,n2,Calpha4,n3,n4,djik)
 #endif
 end subroutine RIMP2_calc_gen4DimFOGPU
 
+!> Purpose: Partly transform integrals. CPU version
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
 subroutine RIMP2_calc_gen4DimFOCPU(NBA,Calpha3,n1,n2,Calpha4,n3,n4,djik)
    implicit none
    integer,intent(in) :: NBA,n1,n2,n3,n4
