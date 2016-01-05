@@ -7533,6 +7533,7 @@ contains
     myjob%nocc(1) = myfragment%noccAOS
     myjob%nvirt(1) = myfragment%nvirtAOS
     myjob%nbasis(1) = myfragment%nbasis
+    myjob%nauxbasis(1) = myfragment%nauxbasis
     myjob%ntasks(1) = myfragment%ntasks
     myjob%jobsize(1) = myjob%nocc(1)*myjob%nvirt(1)*myjob%nbasis(1)
 
