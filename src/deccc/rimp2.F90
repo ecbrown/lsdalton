@@ -977,15 +977,21 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             IF(DECinfo%MemDebugPrint)print*,'STD: alloc toccAI(',nsize1,')'
             call mem_alloc(toccAI,nsize1,'RIMP2:toccAI')
          ENDIF
+
+         IF(UseGPU)THEN
+            !add accumulated FLOPS done in RIMP2_calc_toccAI
+            call AddFLOP_FLOPonGPUaccouting(NBA*nocc*(nvirt*1.0E0_realk)*nocc*nvirt)
+         ENDIF
+
          !$acc enter data create(toccAI,toccAiloc,toccAlocilocJ,toccBdiag) copyin(Calpha) if(UseGPU)
-         DO B=1,nvirt
-            offsetV = 1 + (B-1)*nvirt*noccOut*noccOut
-            offsetV2 = B*nvirt*noccOut*noccOut
-            DO J=1,nocc
-               offsetO = 1 + (J-1)*noccOut*nvirt
-               offsetO2 = J*noccOut*nvirt
+         DO BDIAG=1,nvirt
+            offsetV = 1 + (BDIAG-1)*nvirt*noccOut*noccOut
+            offsetV2 = BDIAG*nvirt*noccOut*noccOut
+            DO JDIAG=1,nocc
+               offsetO = 1 + (JDIAG-1)*noccOut*nvirt
+               offsetO2 = JDIAG*noccOut*nvirt
                !Build toccAI(nvirt,nocc)
-               call RIMP2_calc_toccAI(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,UseGPU,B,J)
+               call RIMP2_calc_toccAI(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,UseGPU,BDIAG,JDIAG)
 
                !Transform first occupied index (ADIAG,IDIAG) => (ADIAG,ILOC)
                M = nvirt     !rows of Output Matrix
@@ -1218,16 +1224,20 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                call mem_alloc(tvirtAB,nsize1,'RIMP2:tvirtAB')
             ENDIF
 
+            IF(UseGPU)THEN
+               !add accumulated FLOPS done in RIMP2_calc_tvirtAB
+               call AddFLOP_FLOPonGPUaccouting(NBA*nocc*(nvirt*1.0E0_realk)*nocc*nvirt) 
+            ENDIF
             !$acc enter data create(tvirtAB,tvirtAbloc,tvirt2,tvirt3) if(UseGPU)
-            DO J=1,nocc
-               offsetO3 = 1 + (J-1)*nvirtOut*nvirtOut*nocc
-               offsetO4 = J*nvirtOut*nvirtOut*nocc
-               DO I=1,nocc
-                  offsetO = 1 + (I-1)*nvirtOut*nvirtOut
-                  offsetO2 = I*nvirtOut*nvirtOut
+            DO JDIAG=1,nocc
+               offsetO3 = 1 + (JDIAG-1)*nvirtOut*nvirtOut*nocc
+               offsetO4 = JDIAG*nvirtOut*nvirtOut*nocc
+               DO IDIAG=1,nocc
+                  offsetO = 1 + (IDIAG-1)*nvirtOut*nvirtOut
+                  offsetO2 = IDIAG*nvirtOut*nvirtOut
 
-                  !Build toccAB(nvirt,nvirt)
-                  call RIMP2_calc_tvirtAB(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,UseGPU,I,J)
+                  !Build tvirtAB(nvirt,nvirt)
+                  call RIMP2_calc_tvirtAB(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,UseGPU,IDIAG,JDIAG)
                   
                   !Transform first Virtual index (ADIAG,BDIAG) => (ADIAG,BLOC)
                   M = nvirt                  !rows of Output Matrix
@@ -1298,7 +1308,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
             IF(use_bg_buf)THEN
                IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: dealloc toccAB(',size(tvirtAB),')'
+               IF(DECinfo%MemDebugPrint)print*,'BG: dealloc tvirtAB(',size(tvirtAB),')'
                call mem_pseudo_dealloc(tvirtAB)
                IF(DECinfo%MemDebugPrint)call printBGinfo()
                IF(DECinfo%MemDebugPrint)print*,'BG: dealloc tvirtAb(',size(tvirtAbloc),')'
@@ -1892,6 +1902,12 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ! effective time for slaves
       MyFragment%slavetime_work(MODEL_RIMP2) = tmpidiff
       call end_flop_counter(flops,gpuflops)
+#ifdef VAR_OPENACC
+      IF(UseGPU.AND.DECinfo%PL>1)THEN
+         WRITE(DECinfo%output,'(4X,A,I12)')'Estimated GPU FLOP    : ',nGpuFLOPS
+         WRITE(DECinfo%output,'(4X,A,I12)')'Actual GPU FLOP       : ',gpuflops
+      ENDIF
+#endif
    end if
 
 #ifdef VAR_MPI
@@ -2296,27 +2312,27 @@ end subroutine PlugInTotocc2CPU
 !> Purpose: Construct the virtual doubles amplitudes g(A,B) for given I,J. wrapper
 !> Author:  Thomas Kjaergaard
 !> Date:    Jan 2016
-subroutine RIMP2_calc_tvirtAB(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,UseGPU,I,J)
+subroutine RIMP2_calc_tvirtAB(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,UseGPU,IDIAG,JDIAG)
    implicit none
-   integer,intent(in) :: nvirt,nocc,NBA,I,J
+   integer,intent(in) :: nvirt,nocc,NBA,IDIAG,JDIAG
    logical,intent(in) :: UseGPU
    !alphaCD(NBA,nvirt,nocc) is in the diagonal basis 
    real(realk),intent(in) :: Calpha(NBA,nvirt,nocc)
    real(realk),intent(in) :: EVocc(nocc),EVvirt(nvirt)
    real(realk),intent(inout) :: tvirtAB(nvirt,nvirt)
    IF(UseGPU)THEN
-      call RIMP2_calc_tvirtABGPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,I,J)
+      call RIMP2_calc_tvirtABGPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,IDIAG,JDIAG)
    ELSE
-      call RIMP2_calc_tvirtABCPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,I,J)
+      call RIMP2_calc_tvirtABCPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,IDIAG,JDIAG)
    ENDIF
 END subroutine RIMP2_calc_tvirtAB
 
 !> Purpose: Construct the virtual doubles amplitudes t(A,B) for given I,J. GPU version
 !> Author:  Thomas Kjaergaard
 !> Date:    Jan 2016
-subroutine RIMP2_calc_tvirtABGPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,I,J)
+subroutine RIMP2_calc_tvirtABGPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,IDIAG,JDIAG)
    implicit none
-   integer,intent(in) :: nvirt,nocc,NBA,I,J
+   integer,intent(in) :: nvirt,nocc,NBA,IDIAG,JDIAG
    real(realk),intent(in) :: Calpha(NBA,nvirt,nocc)
    real(realk),intent(in) :: EVocc(nocc),EVvirt(nvirt)
    real(realk),intent(inout) :: tvirtAB(nvirt,nvirt)
@@ -2326,12 +2342,12 @@ subroutine RIMP2_calc_tvirtABGPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,I,J)
 #ifdef VAR_OPENACC
    !$ACC PARALLEL LOOP COLLAPSE(2)&
    !$ACC PRIVATE(ADIAG,BDIAG,ALPHAAUX,gmocont,deltaEPS) &
-   !$acc firstprivate(nvirt,nocc,NBA,I,J) &
+   !$acc firstprivate(nvirt,nocc,NBA,IDIAG,JDIAG) &
    !$acc present(tvirtAB,Calpha,EVocc,EVvirt)
 #else
    !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) &
    !$OMP PRIVATE(ADIAG,BDIAG,ALPHAAUX,gmocont,deltaEPS) &
-   !$OMP SHARED(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,I,J)
+   !$OMP SHARED(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,IDIAG,JDIAG)
 #endif
    do BDIAG=1,nvirt
       do ADIAG=1,nvirt
@@ -2340,16 +2356,15 @@ subroutine RIMP2_calc_tvirtABGPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,I,J)
          !$ACC loop seq
 #endif 
          do ALPHAAUX=1,nba  
-            gmocont = gmocont + Calpha(ALPHAAUX,ADIAG,I)*Calpha(ALPHAAUX,BDIAG,J)
+            gmocont = gmocont + Calpha(ALPHAAUX,ADIAG,IDIAG)*Calpha(ALPHAAUX,BDIAG,JDIAG)
          enddo
-         deltaEPS = EVocc(I)+EVocc(J)-EVvirt(BDIAG)-EVvirt(ADIAG)
+         deltaEPS = EVocc(IDIAG)+EVocc(JDIAG)-EVvirt(BDIAG)-EVvirt(ADIAG)
          tvirtAB(ADIAG,BDIAG)=gmocont/deltaEPS                
       enddo
    enddo
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
-   gpuflops = NBA*nvirt*nvirt
-   call AddFLOP_FLOPonGPUaccouting(gpuflops)
+   !GPU FLOP counting done outside
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -2358,9 +2373,9 @@ END subroutine RIMP2_calc_tvirtABGPU
 !> Purpose: Construct the virtual doubles amplitudes t(A,B) for given I,J. CPU version
 !> Author:  Thomas Kjaergaard
 !> Date:    Jan 2016
-subroutine RIMP2_calc_tvirtABCPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,I,J)
+subroutine RIMP2_calc_tvirtABCPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,IDIAG,JDIAG)
    implicit none
-   integer,intent(in) :: nvirt,nocc,NBA,I,J
+   integer,intent(in) :: nvirt,nocc,NBA,IDIAG,JDIAG
    real(realk),intent(in) :: Calpha(NBA,nvirt,nocc)
    real(realk),intent(in) :: EVocc(nocc),EVvirt(nvirt)
    real(realk),intent(inout) :: tvirtAB(nvirt,nvirt)
@@ -2369,14 +2384,14 @@ subroutine RIMP2_calc_tvirtABCPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,I,J)
    real(realk) :: gmocont,deltaEPS
    !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) &
    !$OMP PRIVATE(ADIAG,BDIAG,ALPHAAUX,gmocont,deltaEPS) &
-   !$OMP SHARED(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,I,J)
+   !$OMP SHARED(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,IDIAG,JDIAG)
    do BDIAG=1,nvirt
       do ADIAG=1,nvirt
          gmocont = 0.0E0_realk  
          do ALPHAAUX=1,nba  
-            gmocont = gmocont + Calpha(ALPHAAUX,ADIAG,I)*Calpha(ALPHAAUX,BDIAG,J)
+            gmocont = gmocont + Calpha(ALPHAAUX,ADIAG,IDIAG)*Calpha(ALPHAAUX,BDIAG,JDIAG)
          enddo
-         deltaEPS = EVocc(I)+EVocc(J)-EVvirt(BDIAG)-EVvirt(ADIAG)
+         deltaEPS = EVocc(IDIAG)+EVocc(JDIAG)-EVvirt(BDIAG)-EVvirt(ADIAG)
          tvirtAB(ADIAG,BDIAG)=gmocont/deltaEPS                
       enddo
    enddo
@@ -2386,27 +2401,27 @@ END subroutine RIMP2_calc_tvirtABCPU
 !> Purpose: Construct the occupied doubles amplitudes t(A,I) for given B,J. wrapper
 !> Author:  Thomas Kjaergaard
 !> Date:    Jan 2016
-subroutine RIMP2_calc_toccAI(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,UseGPU,B,J)
+subroutine RIMP2_calc_toccAI(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,UseGPU,BDIAG,JDIAG)
    implicit none
-   integer,intent(in) :: nvirt,nocc,NBA,B,J
+   integer,intent(in) :: nvirt,nocc,NBA,BDIAG,JDIAG
    logical,intent(in) :: UseGPU
    !alphaCD(NBA,nvirt,nocc) is in the diagonal basis 
    real(realk),intent(in) :: Calpha(NBA,nvirt,nocc)
    real(realk),intent(in) :: EVocc(nocc),EVvirt(nvirt)
    real(realk),intent(inout) :: toccAI(nvirt,nocc)
    IF(UseGPU)THEN
-      call RIMP2_calc_toccAIGPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,B,J)
+      call RIMP2_calc_toccAIGPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,BDIAG,JDIAG)
    ELSE
-      call RIMP2_calc_toccAICPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,B,J)
+      call RIMP2_calc_toccAICPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,BDIAG,JDIAG)
    ENDIF
 END subroutine RIMP2_calc_toccAI
 
 !> Purpose: Construct the occupied doubles amplitudes t(A,I) for given B,J. GPU version
 !> Author:  Thomas Kjaergaard
 !> Date:    Jan 2016
-subroutine RIMP2_calc_toccAIGPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,B,J)
+subroutine RIMP2_calc_toccAIGPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,BDIAG,JDIAG)
    implicit none
-   integer,intent(in) :: nvirt,nocc,NBA,B,J
+   integer,intent(in) :: nvirt,nocc,NBA,BDIAG,JDIAG
    real(realk),intent(in) :: Calpha(NBA,nvirt,nocc)
    real(realk),intent(in) :: EVocc(nocc),EVvirt(nvirt)
    real(realk),intent(inout) :: toccAI(nvirt,nocc)
@@ -2416,12 +2431,12 @@ subroutine RIMP2_calc_toccAIGPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,B,J)
 #ifdef VAR_OPENACC
    !$ACC PARALLEL LOOP COLLAPSE(2)&
    !$ACC PRIVATE(ADIAG,IDIAG,ALPHAAUX,gmocont,deltaEPS) &
-   !$acc firstprivate(nvirt,nocc,NBA,B,J) &
+   !$acc firstprivate(nvirt,nocc,NBA,BDIAG,JDIAG) &
    !$acc present(toccAI,Calpha,EVocc,EVvirt)
 #else
    !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) &
    !$OMP PRIVATE(ADIAG,IDIAG,ALPHAAUX,gmocont,deltaEPS) &
-   !$OMP SHARED(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,B,J)
+   !$OMP SHARED(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,BDIAG,JDIAG)
 #endif
    do ADIAG=1,nvirt
       do IDIAG=1,nocc
@@ -2430,16 +2445,15 @@ subroutine RIMP2_calc_toccAIGPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,B,J)
          !$ACC loop seq
 #endif 
          do ALPHAAUX=1,nba  
-            gmocont = gmocont + Calpha(ALPHAAUX,ADIAG,IDIAG)*Calpha(ALPHAAUX,B,J)
+            gmocont = gmocont + Calpha(ALPHAAUX,ADIAG,IDIAG)*Calpha(ALPHAAUX,BDIAG,JDIAG)
          enddo
-         deltaEPS = EVocc(IDIAG)+EVocc(J)-EVvirt(B)-EVvirt(ADIAG)
+         deltaEPS = EVocc(IDIAG)+EVocc(JDIAG)-EVvirt(BDIAG)-EVvirt(ADIAG)
          toccAI(ADIAG,IDIAG)=gmocont/deltaEPS                
       enddo
    enddo
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
-   gpuflops = NBA*nocc*nvirt
-   call AddFLOP_FLOPonGPUaccouting(gpuflops)
+   !GPU FLOP counting done outside
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -2448,9 +2462,9 @@ END subroutine RIMP2_calc_toccAIGPU
 !> Purpose: Construct the occupied doubles amplitudes t(A,I) for given B,J. CPU version
 !> Author:  Thomas Kjaergaard
 !> Date:    Jan 2016
-subroutine RIMP2_calc_toccAICPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,B,J)
+subroutine RIMP2_calc_toccAICPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,BDIAG,JDIAG)
    implicit none
-   integer,intent(in) :: nvirt,nocc,NBA,B,J
+   integer,intent(in) :: nvirt,nocc,NBA,BDIAG,JDIAG
    real(realk),intent(in) :: Calpha(NBA,nvirt,nocc)
    real(realk),intent(in) :: EVocc(nocc),EVvirt(nvirt)
    real(realk),intent(inout) :: toccAI(nvirt,nocc)
@@ -2459,14 +2473,14 @@ subroutine RIMP2_calc_toccAICPU(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,B,J)
    real(realk) :: gmocont,deltaEPS,TMP
    !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) &
    !$OMP PRIVATE(ADIAG,IDIAG,ALPHAAUX,gmocont,deltaEPS) &
-   !$OMP SHARED(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,B,J)
+   !$OMP SHARED(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,BDIAG,JDIAG)
    do ADIAG=1,nvirt
       do IDIAG=1,nocc
          gmocont = 0.0E0_realk  
          do ALPHAAUX=1,nba  
-            gmocont = gmocont + Calpha(ALPHAAUX,ADIAG,IDIAG)*Calpha(ALPHAAUX,B,J)
+            gmocont = gmocont + Calpha(ALPHAAUX,ADIAG,IDIAG)*Calpha(ALPHAAUX,BDIAG,JDIAG)
          enddo
-         deltaEPS = EVocc(IDIAG)+EVocc(J)-EVvirt(B)-EVvirt(ADIAG)
+         deltaEPS = EVocc(IDIAG)+EVocc(JDIAG)-EVvirt(BDIAG)-EVvirt(ADIAG)
          toccAI(ADIAG,IDIAG)=gmocont/deltaEPS                
       enddo
    enddo
@@ -2551,8 +2565,8 @@ subroutine RIMP2_calc_toccAGPU(nvirt,nocc,noccEOS,NBA,Calpha,EVocc,EVvirt,tocc,U
    enddo
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
-   !  gpuflops = NBA*nocc*nocc*nvirt*nvirt + nocc*nocc*nvirt*nvirt*noccEOS
-   !  call AddFLOP_FLOPonGPUaccouting(gpuflops)
+   gpuflops = NBA*nocc*nocc*nvirt*nvirt + nocc*nocc*nvirt*nvirt*noccEOS
+   call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -2678,8 +2692,8 @@ subroutine RIMP2_calc_tvirtAGPU(nvirt,nocc,nvirtEOS,NBA,Calpha,EVocc,EVvirt,tvir
    enddo
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
-   !  gpuflops = NBA*nocc*nocc*nvirt*nvirt + nocc*nocc*nvirt*nvirt*nvirtEOS
-   !  call AddFLOP_FLOPonGPUaccouting(gpuflops)
+   gpuflops = NBA*nocc*nocc*nvirt*nvirt + nocc*nocc*nvirt*nvirt*nvirtEOS
+   call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -2786,8 +2800,8 @@ subroutine RIMP2_calc_toccBGPU(nvirt,noccEOS,tocc,UvirtT,toccEOS)
    enddo
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
-   !  gpuflops = noccEOS*noccEOS*nvirt*nvirt*nvirt
-   !  call AddFLOP_FLOPonGPUaccouting(gpuflops)
+   gpuflops = noccEOS*noccEOS*nvirt*nvirt*nvirt
+   call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -2912,8 +2926,8 @@ subroutine RIMP2_calc_tvirtBGPU(nvirtEOS,nocc,tvirt,UoccT,tvirtEOS)
    enddo
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
-   !  gpuflops = nvirtEOS*nocc*nvirtEOS*nocc*nvirt
-   !  call AddFLOP_FLOPonGPUaccouting(gpuflops)
+   gpuflops = nvirtEOS*nocc*nvirtEOS*nocc*nvirt
+   call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -3002,8 +3016,8 @@ subroutine RIMP2_TransAlpha1GPU(nvirt,noccEOS,nba,UvirtT,AlphaCD4,AlphaCD5)
    enddo
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
-   !  gpuflops = NBA*nvirt*nvirt*noccEOS
-   !  call AddFLOP_FLOPonGPUaccouting(gpuflops)
+   gpuflops = NBA*nvirt*nvirt*noccEOS
+   call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -3066,7 +3080,7 @@ subroutine RIMP2_TransAlpha2GPU(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
    real(realk),intent(inout) :: AlphaCD5(NBA,n3,n2)
    !
    integer :: JLOC,BLOC,ALPHAAUX,BDIAG
-   real(realk) :: TMP
+   real(realk) :: TMP,gpuflops
 #ifdef VAR_OPENACC
    !$ACC PARALLEL LOOP COLLAPSE(3) &
    !$ACC PRIVATE(BLOC,JLOC,BDIAG,ALPHAAUX,TMP) &
@@ -3093,8 +3107,8 @@ subroutine RIMP2_TransAlpha2GPU(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
    enddo
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
-   !  gpuflops = NBA*nvirtEOS*nocctot*nvirt
-   !  call AddFLOP_FLOPonGPUaccouting(gpuflops)
+   gpuflops = NBA*nvirtEOS*nocctot*nvirt
+   call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -3139,7 +3153,7 @@ subroutine RIMP2_calc_gocc(nvirt,noccEOS,NBA,Calpha3,goccEOS)
    real(realk),intent(inout) :: goccEOS(nvirt,noccEOS,nvirt,noccEOS)
    !local variables
    integer :: BLOC,JLOC,ILOC,ALOC,ALPHAAUX
-   real(realk) :: TMP
+   real(realk) :: TMP,gpuflops
 #ifdef VAR_OPENACC
    !$ACC PARALLEL LOOP COLLAPSE(4) &
    !$ACC PRIVATE(BLOC,JLOC,ILOC,ALOC,ALPHAAUX,TMP) &
@@ -3169,6 +3183,8 @@ subroutine RIMP2_calc_gocc(nvirt,noccEOS,NBA,Calpha3,goccEOS)
    enddo
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
+   gpuflops = NBA*noccEOS*(noccEOS*nvirt*1.0E0_realk)*nvirt
+   call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -3201,7 +3217,7 @@ subroutine RIMP2_calc_gvirtGPU(nvirtEOS,nocctot,NBA,nocc,Calpha3,gvirtEOS,offset
    real(realk),intent(inout) :: gvirtEOS(nvirtEOS,nocc,nvirtEOS,nocctot)
    !local variables
    integer :: BLOC,JLOC,ILOC,ALOC,ALPHAAUX
-   real(realk) :: TMP
+   real(realk) :: TMP,gpuflops
 #ifdef VAR_OPENACC
    !$ACC PARALLEL LOOP COLLAPSE(4) &
    !$ACC PRIVATE(BLOC,JLOC,ILOC,ALOC,ALPHAAUX,TMP) &
@@ -3230,6 +3246,8 @@ subroutine RIMP2_calc_gvirtGPU(nvirtEOS,nocctot,NBA,nocc,Calpha3,gvirtEOS,offset
    enddo
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
+   gpuflops = NBA*nocctot*(nocc*nvirtEOS*1.0E0_realk)*nvirtEOS
+   call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -3291,7 +3309,7 @@ subroutine RIMP2_calc_gen4DimFOGPU(NBA,Calpha3,n1,n2,Calpha4,n3,n4,djik)
    real(realk),intent(inout) :: djik(n1,n2,n3,n4)
    !local variables
    integer :: A,B,C,D,ALPHAAUX
-   real(realk) :: TMP
+   real(realk) :: TMP,gpuflops
 #ifdef VAR_OPENACC
    !$ACC PARALLEL LOOP COLLAPSE(4) &
    !$ACC PRIVATE(a,b,c,d,ALPHAAUX,TMP) &
@@ -3320,6 +3338,8 @@ subroutine RIMP2_calc_gen4DimFOGPU(NBA,Calpha3,n1,n2,Calpha4,n3,n4,djik)
    enddo
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
+   gpuflops = NBA*n1*(n2*n3*1.0E0_realk)*n4
+   call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -3380,7 +3400,7 @@ subroutine BuildCtmpVLaplace2GPU(Ctmp,NBA,nvirtEOS,nocc,TauOcc,nLaplace,Ctmp2,Uo
    real(realk),intent(inout) :: Ctmp2(NBA,nvirtEOS,nocc,nLaplace)
    !local variables
    integer :: l,ILOC,IDIAG,A,ALPHA
-   real(realk) :: TMP
+   real(realk) :: TMP,gpuflops
 #ifdef VAR_OPENACC
    !$ACC PARALLEL LOOP COLLAPSE(3) &
    !$ACC PRIVATE(l,ILOC,IDIAG,A,ALPHA,TMP) &
@@ -3416,6 +3436,8 @@ subroutine BuildCtmpVLaplace2GPU(Ctmp,NBA,nvirtEOS,nocc,TauOcc,nLaplace,Ctmp2,Uo
    ENDDO
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
+   gpuflops = NBA*nocc*(nvirtEOS*nocc*1.0E0_realk)*nLaplace
+   call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -3476,7 +3498,7 @@ subroutine BuildCtmpVLaplaceGPU(Calpha,NBA,nvirt,nocc,nvirtEOS,TauVirt,nLaplace,
    real(realk),intent(inout) :: Ctmp(NBA,nvirtEOS,nocc,nLaplace)
    !local variables
    integer :: l,ALOC,ADIAG,I,ALPHA
-   real(realk) :: TMP
+   real(realk) :: TMP,gpuflops
 #ifdef VAR_OPENACC
    !$ACC PARALLEL LOOP COLLAPSE(3) &
    !$ACC PRIVATE(l,ALOC,I,ADIAG,ALPHA,TMP) &
@@ -3512,6 +3534,8 @@ subroutine BuildCtmpVLaplaceGPU(Calpha,NBA,nvirt,nocc,nvirtEOS,TauVirt,nLaplace,
    ENDDO
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
+   gpuflops = NBA*nvirt*(nvirtEOS*nocc*1.0E0_realk)*nLaplace
+   call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -3573,7 +3597,7 @@ subroutine BuildCtmpLaplaceGPU(Calpha,NBA,nvirt,nocc,noccEOS,TauOcc,nLaplace,Ctm
    real(realk),intent(inout) :: Ctmp(NBA,nvirt,noccEOS,nLaplace)
    !local variables
    integer :: l,ILOC,IDIAG,A,ALPHA
-   real(realk) :: TMP
+   real(realk) :: TMP,gpuflops
 #ifdef VAR_OPENACC
    !$ACC PARALLEL LOOP COLLAPSE(3) &
    !$ACC PRIVATE(l,ILOC,A,IDIAG,ALPHA,TMP) &
@@ -3609,6 +3633,8 @@ subroutine BuildCtmpLaplaceGPU(Calpha,NBA,nvirt,nocc,noccEOS,TauOcc,nLaplace,Ctm
    ENDDO
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
+   gpuflops = NBA*nocc*(nvirt*noccEOS*1.0E0_realk)*nLaplace
+   call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
@@ -3678,7 +3704,7 @@ subroutine BuildCtmp2LaplaceGPU(Ctmp,NBA,nvirt,nvirtEOS,nocc,TauVirt,nLaplace,Ct
    real(realk),intent(inout) :: Ctmp2(NBA,nvirtEOS,nocc,nLaplace)
    !local variables
    integer :: l,ILOC,ADIAG,ALOC,ALPHA
-   real(realk) :: TMP
+   real(realk) :: TMP,gpuflops
 #ifdef VAR_OPENACC
    !$ACC PARALLEL LOOP COLLAPSE(3) &
    !$ACC PRIVATE(l,ILOC,ADIAG,ALOC,ALPHA,TMP) &
@@ -3714,6 +3740,8 @@ subroutine BuildCtmp2LaplaceGPU(Ctmp,NBA,nvirt,nvirtEOS,nocc,TauVirt,nLaplace,Ct
    ENDDO
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
+   gpuflops = NBA*nvirt*(nocc*nvirtEOS*1.0E0_realk)*nLaplace
+   call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
