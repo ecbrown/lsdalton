@@ -2926,7 +2926,7 @@ subroutine RIMP2_calc_tvirtBGPU(nvirtEOS,nocc,tvirt,UoccT,tvirtEOS)
    enddo
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
-   gpuflops = nvirtEOS*nocc*nvirtEOS*nocc*nvirt
+   gpuflops = nvirtEOS*nocc*nvirtEOS*nocc*nocc
    call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
@@ -3107,7 +3107,7 @@ subroutine RIMP2_TransAlpha2GPU(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
    enddo
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
-   gpuflops = NBA*nvirtEOS*nocctot*nvirt
+   gpuflops = NBA*n1*n2*n3
    call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
