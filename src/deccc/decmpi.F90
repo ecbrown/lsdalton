@@ -2184,9 +2184,9 @@ contains
     !> String to print describing job list
     character(*),intent(in) :: string
     real(realk) :: Gflops, avflop, minflop, maxflop,tmp,totflops,tottime_actual,localloss
-    real(realk) :: gpuGflops,totgpuflops
+    real(realk) :: gpuGflops,totgpuflops,gpuminflop, gpumaxflop
     real(realk) :: globalloss, tottime_ideal, slavetime, localuse
-    integer :: i, minidx, maxidx,N
+    integer :: i, minidx, maxidx,N, gpuminidx, gpumaxidx
     logical :: Fragoptjobs
 
     if(jobs%njobs<1) then
@@ -2240,6 +2240,10 @@ contains
     maxflop        = tiny(maxflop)
     minidx         = 0
     maxidx         = 0
+    gpuminflop     = minflop
+    gpumaxflop     = maxflop
+    gpuminidx      = 0
+    gpumaxidx      = 0
     N              = 0
     Fragoptjobs    = any(jobs%dofragopt)
 
@@ -2291,6 +2295,21 @@ contains
           maxidx=i
        end if
 
+       ! Accumulated GPU Gflops per sec
+       tmp = Gflops/jobs%LMtime(i)
+       ! GPU Gflops per sec per node
+       tmp = tmp/real(jobs%nslaves(i))
+
+       ! Update min and max GPU flop per node per sec
+       if(gpuminflop>tmp) then
+          gpuminflop = tmp
+          gpuminidx=i
+       end if
+       if(gpumaxflop<tmp) then
+          gpumaxflop = tmp
+          gpumaxidx=i
+       end if
+
     end do
 
 
@@ -2316,12 +2335,18 @@ contains
        ! Average flops per node per sec
        avflop = totflops/tottime_actual
        write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL Gflops     = ', totflops
-       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL GPU Gflops = ', totgpuflops
        write(DECinfo%output,'(1X,a,g12.3)') 'AVERAGE Gflops/s per MPI process= ', avflop
        write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MINIMUM Gflops/s per MPI process = ', &
             & minflop, ' for job ', minidx
        write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MAXIMUM Gflops/s per MPI process = ', &
             & maxflop, ' for job ', maxidx
+       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL GPU Gflops = ', totgpuflops
+       write(DECinfo%output,'(1X,a,g12.3)') 'AVERAGE Gflops/s per MPI process= ', gpuavflop
+       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MINIMUM Gflops/s per MPI process = ', &
+            & gpuminflop, ' for job ', gpuminidx
+       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MAXIMUM Gflops/s per MPI process = ', &
+            & gpumaxflop, ' for job ', gpumaxidx
+       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL GPU Gflops = ', totgpuflops
 #endif
     write(DECinfo%output,'(1X,a,g12.3)') 'Global MPI loss (%)     = ', globalloss
        !if(.not. any(jobs%dofragopt) ) then
@@ -2676,7 +2701,8 @@ contains
     call ls_mpi_buffer(DECitem%RIMPSubGroupSize,Master)
     call ls_mpi_buffer(DECitem%RIMP2PDMTENSOR,Master)
     call ls_mpi_buffer(DECinfo%RIMP2ForcePDMCalpha,Master)
-    call ls_mpi_buffer(DECinfo%RIMP2_tiling,Master)
+    call ls_mpi_buffer(DECinfo%RIMP2_DoNotUseGPU,Master)
+    call ls_mpi_buffer(DECinfo%RIMP2_GPUDataRatio,Master)
     call ls_mpi_buffer(DECinfo%RIMP2_lowdin,Master)
     call ls_mpi_buffer(DECinfo%RIMP2_Laplace,Master)
     call ls_mpi_buffer(DECinfo%RIMP2_deactivateopenmp,Master)

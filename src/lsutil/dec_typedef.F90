@@ -460,8 +460,10 @@ module dec_typedef_module
      logical :: RIMP2PDMTENSOR
      !> Force the use of the code that distribute the Calpha
      logical :: RIMP2ForcePDMCalpha
-     !> Force tiling in Step 5 of RIMP2 code
-     logical :: RIMP2_tiling
+     !> Deactivate the GPU (debugging/profiling keyword)
+     logical :: RIMP2_DoNotUseGPU
+     !> How much slower is the data transfer than FLOPS (default 1000)
+     integer(kind=long) :: RIMP2_GPUDataRatio
      !> Use lowdin decomposition
      logical :: RIMP2_lowdin
      !> Use laplace transform in RIMP2 code
@@ -1876,7 +1878,8 @@ CONTAINS
     DECinfo%RIMPSubGroupSize         = 0
     DECinfo%RIMP2PDMTENSOR           = .false.
     DECinfo%RIMP2ForcePDMCalpha      = .false.
-    DECinfo%RIMP2_tiling             = .false.
+    DECinfo%RIMP2_DoNotUseGPU        = .false.
+    DECinfo%RIMP2_GPUDataRatio       = 1000_long
     DECinfo%RIMP2_lowdin             = .true.
     DECinfo%RIMP2_Laplace            = .false.
     DECinfo%RIMP2_deactivateopenmp   = .false.

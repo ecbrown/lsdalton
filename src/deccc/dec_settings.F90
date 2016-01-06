@@ -523,8 +523,10 @@ contains
           DECinfo%RIMP2PDMTENSOR      = .true.
        case('.RIMP2FORCEPDMCALPHA')
           DECinfo%RIMP2ForcePDMCalpha = .true.
-       case('.RIMP2_TILING')
-          DECinfo%RIMP2_tiling        = .true.
+       case('.RIMP2_DONOTUSEGPU')
+          DECinfo%RIMP2_DoNotUseGPU   = .true.
+       case('.RIMP2_DATARATIO')
+          read(input,*) DECinfo%RIMP2_GPUDataRatio  
        case('.RIMP2_CHOL')
           DECinfo%RIMP2_lowdin        = .false.
        case('.RIMP2_LAPLACE')
