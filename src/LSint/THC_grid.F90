@@ -23,6 +23,11 @@ integer :: nTHCGridPoints
 real(realk),pointer :: THCCOOR(:,:) !(3,nTHCGridPoints)
 real(realk),pointer :: THCWG(:)
 
+private
+
+public :: THCGENERATEGRID,ComputecoordsTHC,DETERMINEMAXGRIDPOINTSB,&
+     & DETERMINEMAXGRIDPOINTSA,THCWG,THCCOOR,nTHCGridPoints
+
 CONTAINS
 !> \brief wrapper exchange-correlation integral routine that build basinf.
 !> \author T. Kjaergaard

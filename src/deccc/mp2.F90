@@ -7,7 +7,11 @@ module mp2_module
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_type
+  use lsmpi_typeParam
+  use lsmpi_OneSided
   use lsmpi_module
+  use lsmpi_ReductionMod
+  use lsmpi_Bcast
 #endif
   use precision
   use lstiming!, only: lstimer
@@ -5107,28 +5111,28 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
    if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
 #endif
 
-   vs = t2%tdim(1)
-   os = t2%tdim(3)
-   no = iajb%dims(1)
-   nv = iajb%dims(2)
+#ifdef VAR_PGI
+   vs = tensor_get_tdim_idx(  t2,1)
+   os = tensor_get_tdim_idx(  t2,3)
+   no = tensor_get_dims_idx(iajb,1)
+   nv = tensor_get_dims_idx(iajb,2)
+#else
+   vs = t2%get_tdim_idx(1)
+   os = t2%get_tdim_idx(3)
+   no = iajb%get_dims_idx(1)
+   nv = iajb%get_dims_idx(2)
+#endif
 
-   call tensor_ainit(E1,[nv,nv],2,tdims = [vs,vs],local=local, atype="TDAR", bg=bg)
-   call tensor_ainit(E2,[no,no],2,tdims = [os,os],local=local, atype="TDAR", bg=bg)
+   call tensor_contract(omega2,'Omega(abij)=t2(acij)F(cb)',       t2,vvf,                   force_sync=.true.)
+   call tensor_contract(omega2,'Omega(abij)+=alpha*t2(abik)F(kj)',t2,oof,alpha=-1.0E0_realk,force_sync=.true.)
 
-   call tensor_cp_data(vvf,E1)
-   call tensor_cp_data(oof,E2)
-
-   ord = [1,4,2,3]
-   !call tensor_contract( 1.0E0_realk,t2,vvf,[2],[2],1,0.0E0_realk,omega2,ord,force_sync=.true.)
-   call tensor_contract( 1.0E0_realk,t2,E1,[2],[2],1,0.0E0_realk,omega2,ord,force_sync=.true.)
-
-   ord = [1,2,3,4]
-   !call tensor_contract(-1.0E0_realk,t2,oof,[4],[1],1,1.0E0_realk,omega2,ord,force_sync=.true.)
-   call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord,force_sync=.true.)
-
-
-   call tensor_ainit(Pijab_om2,omega2%dims,4,local=local,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR",&
+#ifdef VAR_PGII
+   call tensor_ainit(Pijab_om2,tensor_get_dims(omega2),4,local=local,tdims=tensor_get_tdim(omega2),atype="TDAR",&
       &fo=int(omega2%offset,kind=tensor_int),bg=bg)
+#else
+   call tensor_ainit(Pijab_om2,omega2%get_dims(),4,local=local,tdims=omega2%get_tdim(),atype="TDAR",&
+      &fo=int(omega2%offset,kind=tensor_int),bg=bg)
+#endif
 
 #ifdef VAR_MPI
    if(.not.local) call tensor_lock_local_wins(Pijab_om2,'e',mode)
@@ -5136,19 +5140,18 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
 #endif
 
    !INTRODUCE PERMUTATION
-   ord = [2,1,4,3]
-   call tensor_add(Pijab_om2,1.0E0_realk,omega2, a = 0.0E0_realk, order = ord )
+   call tensor_cp_data(omega2,Pijab_om2, order = [2,1,4,3] )
 
 #ifdef VAR_MPI
    if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
    if(.not.local) call tensor_unlock_local_wins(Pijab_om2)
 #endif
 
+   !ADD PERMUTATION
    call tensor_add(omega2,1.0E0_realk,Pijab_om2)
 
    !ADD INTEGRAL CONTRIB
-   ord = [2,4,1,3]
-   call tensor_add(omega2,1.0E0_realk,iajb, order = ord )
+   call tensor_add(omega2,1.0E0_realk,iajb, order = [3,1,4,2] )
 
 #ifdef VAR_MPI
    if(.not.local) call tensor_unlock_local_wins(omega2)
@@ -5160,8 +5163,6 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
 #endif
 
    call tensor_free(Pijab_om2)
-   call tensor_free(E2)
-   call tensor_free(E1)
 
 end subroutine get_simple_parallel_mp2_residual
 
@@ -5217,6 +5218,7 @@ subroutine MP2_integrals_and_amplitudes_workhorse_slave()
        & gvirtEOS, tvirtEOS, djik,blad,bat,first_order_integrals)
 
 end subroutine MP2_integrals_and_amplitudes_workhorse_slave
+
 subroutine get_simple_parallel_mp2_residual_slave()
    use tensor_interface_module
    use mp2_module, only: get_simple_parallel_mp2_residual

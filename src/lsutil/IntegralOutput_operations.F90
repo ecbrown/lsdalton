@@ -9,6 +9,7 @@ MODULE integraloutput_type
   private
   public :: nullifyIntegralOutput,initIntegralOutputDims,&
        & initIntegralOutputPDM,initIntegralOutputDims1
+
 CONTAINS
 SUBROUTINE nullifyIntegralOutput(IntOut)
 implicit none

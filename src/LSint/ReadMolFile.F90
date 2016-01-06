@@ -7,9 +7,19 @@ use files
   use fundamental
   use precision
   use TYPEDEF
+  use TYPEDEFTYPE 
   use molecule_module
+  use molecule_type
+  use molecule_typetype
   use lattice_type
   use lattice_vectors
+  use basis_typetype
+  use memory_handling
+  private
+
+  public :: READ_MOLFILE_AND_BUILD_MOLECULE,Obtain_Totalnatoms, &
+       & BUILD_DISTINCT_ATOMS, Geometry_analysis
+
 contains
 !> \brief read the molecule file and build the molecule structure 
 !> \author T. Kjaergaard
@@ -51,7 +61,6 @@ logical            :: Subsystems
 CHARACTER(len=80)  :: BASISSET(nBasisBasParam)
 integer            :: MolecularCharge,Atomtypes,Totalnatoms,I,IPOS
 
-IF (doprint) WRITE(LUPRI,'(2X,A18,2X,I6)')'MOLPRINT IS SET TO',IPRINT
 BASIS=.FALSE.
 BASIS(RegBasParam) = .TRUE. !a regular basis is required at all times
 ATOMBASIS=.FALSE.

@@ -83,6 +83,7 @@ public :: BATCHORBITALINFO,AOITEM,AOBATCH,AOITEMPOINTER,&
      & AOBATCHPOINTER,maxAOangmom,ExpThr
 
 private 
+
 contains
 
 !Added to avoid "has no symbols" linking warning

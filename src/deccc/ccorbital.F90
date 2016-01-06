@@ -71,7 +71,7 @@ contains
              &OccOrbitals,UnoccOrbitals)
        else ! Generate DEC orbitals
 
-          write(DECinfo%output,*) 'Generating DEC orbitals using simple Lowdin charge analysis'
+          write(DECinfo%output,'(4X,A)') 'Generating DEC orbitals using simple Lowdin charge analysis'
           
           call GenerateOrbitals_simple(nocc,nvirt,natoms, &
                & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
@@ -94,8 +94,8 @@ contains
     ! Print orbital info
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'Simple Lowdin-based orbital assignment: Summary'
-    write(DECinfo%output,*) '-----------------------------------------------'
+    write(DECinfo%output,'(4X,A)') 'Simple Lowdin-based orbital assignment: Summary'
+    write(DECinfo%output,'(4X,A)') '-----------------------------------------------'
     call print_orbital_info(mylsitem,nocc,natoms,nvirt,OccOrbitals,UnoccOrbitals,ncore=MyMolecule%ncore)
 
 
@@ -1218,8 +1218,10 @@ contains
        call mem_alloc(Co,nb,MyMolecule%nocc)
        call mem_alloc(Cv,nb,MyMolecule%nvirt)
 
+#ifdef VAR_MPI
        call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,Co,i8*nb*no)
        call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cv,i8*nb*nv)
+#endif
     else
        Co => MyMolecule%Co%elm2
        Cv => MyMolecule%Cv%elm2
@@ -1294,8 +1296,10 @@ contains
     if( MyMolecule%mem_distributed )then
        print *,"WARNING(GetMullikenVector): getting matrix in full, this should&
        & be replaced by a PDM operation, plus this is not tested at all"
+#ifdef VAR_MPI
        call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,C(1:nbasis,1:nocc) ,i8*nbasis*nocc)
        call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,C(1:nbasis,nocc+1:nbasis),i8*nbasis*nvirt)
+#endif
     else
        C(1:nbasis,1:nocc) = MyMolecule%Co%elm2(1:nbasis,1:nocc)
        C(1:nbasis,nocc+1:nbasis) = MyMolecule%Cv%elm2(1:nbasis,1:nvirt)
@@ -1658,8 +1662,10 @@ contains
     call mat_init(Cvirt_lcm,nb,nv)
     if( MyMolecule%mem_distributed )then
        if(matrix_type == mtype_dense) then
+#ifdef VAR_MPI
           call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,Cocc_lcm%elms ,i8*nb*no)
           call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cvirt_lcm%elms,i8*nb*nv)
+#endif
        else
           call lsquit("ERROR(check_lcm_against_canonical)this does not work with the selected matrix type (yet)",-1)
        endif
@@ -2695,34 +2701,34 @@ contains
     ! ****************************
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'ORBITAL DISTRIBUTION INFORMATION'
-    write(DECinfo%output,*) '********************************'
+    write(DECinfo%output,'(4X,A)') 'ORBITAL DISTRIBUTION INFORMATION'
+    write(DECinfo%output,'(4X,A)') '********************************'
     write(DECinfo%output,*)
     if(DECinfo%frozencore) then
-       write(DECinfo%output,*) '--- using frozen core approximation, only valence orbitals are printed'
+       write(DECinfo%output,'(4X,A)') '--- using frozen core approximation, only valence orbitals are printed'
        write(DECinfo%output,*)
     end if
-    write(DECinfo%output,*) '   Atom type     Occ Orbitals     Unocc Orbitals     Occ Secondary    Unocc Secondary'
+    write(DECinfo%output,*) '   Atom type   Occ Orbitals   Unocc Orbitals   Occ Secondary  Unocc Secondary'
     do i=1,natoms
-       write(DECinfo%output,'(1X,I5,4X,A4,4X,I6,11X,I6,11X,I6,11X,i6)') i, MyLsitem%input%molecule%atom(i)%name,&
+       write(DECinfo%output,'(1X,I5,4X,A4,2X,I6,9X,I6,9X,I6,9X,i6)') i, MyLsitem%input%molecule%atom(i)%name,&
             & nocc_per_atom(i), nvirt_per_atom(i), SECnocc_per_atom(i), SECnvirt_per_atom(i)
     end do
-    write(DECinfo%output,'(1X,A,11X,I6,11X,I6)') 'Total:', nocc-offset, nvirt
+    write(DECinfo%output,'(4X,A,6X,I6,9X,I6)') 'Total:', nocc-offset, nvirt
     write(DECinfo%output,*)
 
     ! Print out orbital extent summary
     ! ********************************
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)'
-    write(DECinfo%output,*) '**********************************************************************'
+    write(DECinfo%output,'(4X,A)') 'ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)'
+    write(DECinfo%output,'(4X,A)') '**********************************************************************'
     write(DECinfo%output,*)
-    write(DECinfo%output,'(1X,a,i6,a,i6)') 'Maximum occ orbital extent (#AOs) = ', occ_max_orbital_extent, &
+    write(DECinfo%output,'(4X,a,i6,a,i6)') 'Maximum occ orbital extent (#AOs) = ', occ_max_orbital_extent, &
          & '   -- Orbital index', occ_idx
-    write(DECinfo%output,'(1X,a,i6,a,i6)') 'Maximum virt orbital extent (#AOs) = ', virt_max_orbital_extent, &
+    write(DECinfo%output,'(4X,a,i6,a,i6)') 'Maximum virt orbital extent (#AOs) = ', virt_max_orbital_extent, &
          & '   -- Orbital index', virt_idx
-    write(DECinfo%output,'(1X,a,f12.4)') 'Average occ orbital extent (#AOs)  = ', occ_av_orbital_extent
-    write(DECinfo%output,'(1X,a,f12.4)') 'Average virt orbital extent (#AOs) = ', virt_av_orbital_extent
+    write(DECinfo%output,'(4X,a,f12.4)') 'Average occ orbital extent (#AOs)  = ', occ_av_orbital_extent
+    write(DECinfo%output,'(4X,a,f12.4)') 'Average virt orbital extent (#AOs) = ', virt_av_orbital_extent
     write(DECinfo%output,*)
     write(DECinfo%output,*)
 

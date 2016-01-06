@@ -11,32 +11,39 @@ module lsmpi_op
        & nullifyBasisset
   use basis_type, only: lsmpi_alloc_basissetinfo
   use memory_handling, only: mem_alloc,mem_dealloc, mem_shortintsize,&
-       & mem_realsize, mem_intsize, mem_allocated_mem_lstensor
+       & mem_realsize, mem_intsize, mem_allocated_mem_lstensor,&
+       & mem_change_background_alloc, mem_free_background_alloc,&
+       & mem_init_background_alloc
   use LSparameters
   use Matrix_Operations, only: mat_mpicopy, mtype_scalapack, matrix_type
   use matrix_operations_scalapack, only: pdm_matrixsync
   use molecule_typetype, only: MOLECULEINFO
-  use LSTENSOR_OPERATIONSMOD, only: lstensor_NULLIFY, lstensor,&
-       & slsaotensor_nullify,lsaotensor_nullify,&
-       & lsaotensor,slsaotensor
+  use LSTENSOR_TYPETYPE, only: lstensor,lsaotensor,slsaotensor
+  use LSTENSOR_OPERATIONSMOD, only: lstensor_NULLIFY, &
+       & slsaotensor_nullify,lsaotensor_nullify
   use LSTENSORmem, only: mem_LSTpointer_alloc, init_lstensorMem, &
        & retrieve_lstMemVal, free_lstensorMem, set_lstmemrealkbufferpointer
   use f12_module, only: GaussianGeminal
   use integraloutput_typetype, only: INTEGRALOUTPUT
   use dft_type,only: mpicopy_DFTparam
 #ifdef VAR_MPI
-  use lsmpi_type, only: ls_mpibcast, lsmpi_reduction, ls_mpisendrecv, &
-       & ls_mpi_buffer, lsmpi_local_reduction, get_rank_for_comm, &
-       & get_size_for_comm, ls_mpiInitBuffer, ls_MpiFinalizeBuffer, &
-       & lsmpi_print, lsmpi_default_mpi_group, lsmpi_finalize, lsmpi_barrier,&
-       & ls_mpiinitbufferaddtobuffer,printmpibuffersizes,ls_mpiModbuffersizes
+  use lsmpi_typeParam, only: get_rank_for_comm, lsmpi_barrier
+  use lsmpi_Bcast,only: ls_mpibcast 
+  use lsmpi_SendRecv,only: ls_mpisendrecv
+  use lsmpi_ReductionMod, only: lsmpi_reduction,lsmpi_local_reduction
+  use lsmpi_type, only: get_size_for_comm, &
+       & lsmpi_print, lsmpi_default_mpi_group, lsmpi_finalize
+  use lsmpi_Buffer, only: ls_mpi_buffer,ls_mpiInitBuffer,ls_MpiFinalizeBuffer,&
+  & ls_mpiinitbufferaddtobuffer,ls_mpiModbuffersizes
   use infpar_module
   use lsmpi_module
   use lsmpi_param
 #else
-  use lsmpi_type, only: ls_mpi_buffer, get_rank_for_comm, get_size_for_comm, &
+  use lsmpi_typeParam, only: get_rank_for_comm
+  use lsmpi_type, only: get_size_for_comm
+  use lsmpi_Buffer, only: ls_mpi_buffer, &
        & ls_mpiInitBuffer, ls_MpiFinalizeBuffer,&
-       & ls_mpiinitbufferaddtobuffer,printmpibuffersizes,ls_mpiModbuffersizes
+       & ls_mpiinitbufferaddtobuffer,ls_mpiModbuffersizes
   use lsmpi_param, only: LSMPIBROADCAST
 #endif
   use screen_mod
@@ -110,6 +117,24 @@ module lsmpi_op
   type(lstask),pointer :: rhs_current
   TYPE(molecularOrbitalInfo) :: orbInfo(4)
   END TYPE LS_TASK_MANAGER
+
+  private
+
+  public :: LS_TASK_MANAGER, LSMPI_TASK_LIST, LS_TASKS, LSTASK,LSTASK_p,&
+       & LSMPI_ALLOC_DALTONINPUT, mpicopy_lsitem, mpicopy_daltoninput, &
+       & mpicopy_setting, TestMPIcopySetting, mpicopy_screen, &
+       & mpicopy_screenchain, TestMPIcopyScreen, lsmpi_isend_lstmemrealkbuf, &
+       & lsmpi_probe_and_irecv_add_lstmemrealkbuf, &
+       & lsmpi_blocking_recv_add_lstmemrealkbuf, mpicopy_lstensor, &
+       & mpicopy_slsaotensor, mpicopy_lsaotensor, mpicopy_output, &
+       & MPICOPY_INTEGRALCONFIG, mpicopy_scheme, lsmpi_lstensor_reduction, &
+       & lstensor_buffer, mpicopy_molecule, mpicopy_atom, mpicopy_basissetinfo,&
+       & mpicopy_GaussianGeminal, mpicopy_reduced_screen_info, &
+       & init_slave_timers, get_slave_timers, &
+       & mem_init_background_alloc_all_nodes, &
+       & mem_free_background_alloc_all_nodes, &
+       & mem_change_background_alloc_all_nodes
+
 contains
 !> \brief mpi alloc the daltoninput structure
 !> \author S. Reine and T. Kjaergaard

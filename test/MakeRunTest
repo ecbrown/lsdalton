@@ -66,7 +66,7 @@ sys.exit(test.return_code)
 cd $testcase
 
 # Here we assume the location of the build directory to get the lsdalton. 
-../../../../build/lsdalton -noarch $item.dal $item.mol
+../../../build-gfortran-debug/lsdalton -noarch $item.dal $item.mol
 mkdir result
 mv $item.out result/$item_$item.out
 #

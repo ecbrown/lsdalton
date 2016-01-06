@@ -105,6 +105,10 @@ Type dyntype
      Logical :: Proj_grad
 endtype dyntype
 
+private
+
+public :: dyntype
+
 contains
 
 !Added to avoid "has no symbols" linking warning

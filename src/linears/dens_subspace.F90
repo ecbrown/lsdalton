@@ -73,15 +73,16 @@ CONTAINS
          call mat_init(tmp2,ndim,ndim)
          if (iteration == 1) then    !If initial D, transform to cholesky basis and add
             config%solver%old_energy = E
-            call mat_report_sparsity(D,'AO D ',nnz,config%lupri)
-            call mat_report_sparsity(F,'AO F ',nnz,config%lupri) 
-            
+            IF(config%INFO_SPARSITY)THEN
+               call mat_report_sparsity(D,'AO D ',nnz,config%lupri)
+               call mat_report_sparsity(F,'AO F ',nnz,config%lupri) 
+            ENDIF
             call x_to_oao_basis(config%decomp, D, tmp1)
             call res_to_oao_basis(config%decomp, F, tmp2)
-            
-            call mat_report_sparsity(tmp1,'OAO D',nnz,config%lupri)
-            call mat_report_sparsity(tmp2,'OAO F',nnz,config%lupri) 
-            
+            IF(config%INFO_SPARSITY)THEN            
+               call mat_report_sparsity(tmp1,'OAO D',nnz,config%lupri)
+               call mat_report_sparsity(tmp2,'OAO F',nnz,config%lupri) 
+            ENDIF
             call add_to_modFIFO(fifoqueue, tmp2, tmp1, E, .true.)
             
             if (config%opt%dumpmatrices) call dumpmats(iteration,tmp1,tmp2,config%opt%optlevel)
@@ -89,15 +90,17 @@ CONTAINS
             if (config%solver%step_accepted) then !Only add to queue if it is an accepted step!
                config%solver%Nrejections = 0
                config%solver%old_energy = E
-               call mat_report_sparsity(D,'AO D ',nnz,config%lupri)
-               call mat_report_sparsity(F,'AO F ',nnz,config%lupri) 
-               
+               IF(config%INFO_SPARSITY)THEN
+                  call mat_report_sparsity(D,'AO D ',nnz,config%lupri)
+                  call mat_report_sparsity(F,'AO F ',nnz,config%lupri) 
+               ENDIF
                call x_to_oao_basis(config%decomp, D, tmp1)
                call res_to_oao_basis(config%decomp, F, tmp2)
                
-               call mat_report_sparsity(tmp1,'OAO D',nnz,config%lupri)
-               call mat_report_sparsity(tmp2,'OAO F',nnz,config%lupri) 
-               
+               IF(config%INFO_SPARSITY)THEN
+                  call mat_report_sparsity(tmp1,'OAO D',nnz,config%lupri)
+                  call mat_report_sparsity(tmp2,'OAO F',nnz,config%lupri) 
+               ENDIF
                call add_to_modFIFO(fifoqueue, tmp2, tmp1, E, .true.)
                
                if (config%opt%dumpmatrices) call dumpmats(iteration,tmp1,tmp2,config%opt%optlevel)

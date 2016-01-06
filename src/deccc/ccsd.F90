@@ -10,6 +10,7 @@ module ccsd_module
   use typedeftype!, only: lsitem,lssetting
   use matrix_module!, only:matrix
   use matrix_operations!, only: mat_init, mat_zero, mat_free
+  use matrix_util
   use screen_mod!, only: DECscreenITEM
   use memory_handling!, only: mem_dealloc, mem_alloc
   use dec_typedef_module
@@ -26,8 +27,14 @@ module ccsd_module
   use IchorErimoduleHost
 #ifdef VAR_MPI
   use infpar_module
+  use lsmpi_Param !LSMPIBROADCAST
+  use lsmpi_typeParam 
+  use lsmpi_OneSided
+  use lsmpi_Buffer
+  use lsmpi_Bcast
   use lsmpi_type
   use lsmpi_module
+  use lsmpi_reductionMod
 #endif
 
   use lsparameters!, only: AORdefault
@@ -107,12 +114,19 @@ function precondition_doubles_newarr(omega2,ppfock,qqfock,loc,bg) result(prec)
    real(realk) :: time_prec
 
    call time_start_phase(PHASE_WORK, twall = time_prec)
-
-   if(omega2%mode/=4.or.ppfock%mode/=2.or.qqfock%mode/=2)then
+#ifdef VAR_PGI
+   if(tensor_get_mode(omega2)/=4.or.tensor_get_mode(ppfock)/=2.or.tensor_get_mode(qqfock)/=2)then
+#else
+   if(omega2%get_mode()/=4.or.ppfock%get_mode()/=2.or.qqfock%get_mode()/=2)then
+#endif
       call lsquit("ERROR(precondition_doubles_newarr):wrong number of modes&
          & for this operation",DECinfo%output)
    endif
-   dims = omega2%dims
+#ifdef VAR_PGI
+   dims = tensor_get_dims(omega2)
+#else
+   dims = omega2%get_dims()
+#endif
 
    !make sure all data is local
    if(loc)then
@@ -141,9 +155,13 @@ function precondition_doubles_newarr(omega2,ppfock,qqfock,loc,bg) result(prec)
    else
       !make sure all data is in the correct for this routine, that is omega2 is
       !TT_TILED_DIST and ppfock%addr_p_arr and qqfock%addr_p_arr are associated
-
-      call tensor_minit(prec,dims,4,atype="TDAR",tdims=int(omega2%tdim,kind=tensor_int)&
+#ifdef VAR_PGI
+      call tensor_minit(prec,dims,4,atype="TDAR",tdims=int(tensor_get_tdim(omega2),kind=tensor_int)&
          &,fo=int(omega2%offset,kind=tensor_int),bg=bg)
+#else
+      call tensor_minit(prec,dims,4,atype="TDAR",tdims=int(omega2%get_tdim(),kind=tensor_int)&
+         &,fo=int(omega2%offset,kind=tensor_int),bg=bg)
+#endif
       call tensor_change_atype_to_rep(ppfock,loc)
       call tensor_change_atype_to_rep(qqfock,loc)
       call precondition_doubles_parallel(omega2,ppfock,qqfock,prec)
@@ -670,15 +688,26 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
        !TODO: remove these sortings
        call tensor_init( tloc, [nv,no,nv,no], 4 )
        call tensor_cp_data( t2,   tloc, order = [1,3,2,4] )
-       tdi = t2%dims
-       if(.not.local)ttd = t2%tdim
+
+#ifdef VAR_PGI
+       tdi = tensor_get_dims(t2)
+       if(.not.local)ttd = tensor_get_tdim(t2)
+#else
+       tdi = t2%get_dims()
+       if(.not.local)ttd = t2%get_tdim()
+#endif
        ats = t2%atype
        call tensor_free( t2 )
 
        call tensor_init( oloc, [nv,no,nv,no], 4 )
        call tensor_zero( oloc )
-       odi = omega2%dims
-       if(.not.local)otd = omega2%tdim
+#ifdef VAR_PGI
+       odi = tensor_get_dims(omega2)
+       if(.not.local)otd = tensor_get_tdim(omega2)
+#else
+       odi = omega2%get_dims()
+       if(.not.local)otd = omega2%get_tdim()
+#endif
        aos = omega2%atype
        call tensor_free( omega2 )
 
@@ -795,18 +824,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
   subroutine get_ccsd_residual_integral_driven(ccmodel,omega2,t2,fock,t1fock,govov,no,nv,&
         ppfock,qqfock,pqfock,qpfock,xo,xv,yo,yv,nb,MyLsItem,omega1,iter,local,rest)
      implicit none
-!`DIL backend (depends on Fortran-2003/2008, MPI-3):
-#ifdef COMPILER_UNDERSTANDS_FORTRAN_2003
-#ifdef VAR_PTR_RESHAPE
-#ifdef VAR_MPI
-#define DIL_ACTIVE
-#define DIL_DEBUG_ON
-#endif
-#endif
-#endif
-!`DIL: temporary:
-#undef DIL_ACTIVE
-
      !> CC model
      integer,intent(in) :: ccmodel
      !> Number of basis functions
@@ -968,18 +985,16 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !!!!!!!!!!!!!!!!!!!!!!!!!!
      logical:: DIL_LOCK_OUTSIDE
      character(256):: tcs
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
      type(dil_tens_contr_t):: tch0,tch1,tch2,tch3,tch4,tch5 !tensor contraction handles for Scheme 1 (DIL)
      integer(INTL):: dil_mem,ll0,ll1,ll2,ll3
      integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
      integer(INTD):: ddims(MAX_TENSOR_RANK),ldims(MAX_TENSOR_RANK),rdims(MAX_TENSOR_RANK)
      integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
+#endif
      integer:: comp_range
      real(realk):: r0,r1
-     integer:: sch1=1,sch2=1,sch3=1,sch4=1,sch5=1,sch_sym=1
-#else
-     integer:: sch1=2,sch2=2,sch3=2,sch4=2,sch5=2,sch_sym=2
-#endif
+!    integer:: sch1=1,sch2=1,sch3=1,sch4=1,sch5=1,sch_sym=1 !``DIL: remove
 
      !init timing variables
      call time_start_phase(PHASE_WORK, twall = twall)
@@ -1036,8 +1051,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      o2v2                     = int((i8*nv2)*no2,kind=long)
      nor                      = no*(no+1)/2
      nvr                      = nv*(nv+1)/2
+#ifdef VAR_PGI
      vs                       = t2%tdim(1)
      os                       = t2%tdim(3)
+#else
+     vs                       = t2%get_tdim_idx(1)
+     os                       = t2%get_tdim_idx(3)
+#endif
      residual_nr              = RN_RESIDUAL_INT_DRIVEN
      nors                     = get_split_scheme_0(nor)
      nvrs                     = get_split_scheme_0(nvr)
@@ -1080,6 +1100,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      lg_me                    = int(0,kind=ls_mpik)
      lg_nnod                  = 1
 #ifdef VAR_MPI
+
      lg_me                    = infpar%lg_mynum
      lg_nnod                  = infpar%lg_nodtot
      lock_outside             = DECinfo%CCSD_NO_DEBUG_COMM
@@ -1088,15 +1109,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      lg_master                = (lg_me == 0)
      master                   = lg_master
 
-
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
      if(DIL_DEBUG) then !`DIL
         call dil_debug_to_file_start()
-        write(DECinfo%output,'("#DEBUG(DIL): Process ",i6,"[",i6,"] is in CCSD with free RAM = ",F15.4,1x,i13,1x,i13)')&
-         &infpar%lg_mynum,infpar%mynum,MemFree,mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
-        write(DECinfo%output,'("#DEBUG(DIL): Process ",i6,"[",i6,"] segments:",6(1x,i9))')&
-         &infpar%lg_mynum,infpar%mynum,no,nv,os,vs,nors,nvrs
+!        write(DECinfo%output,'("#DEBUG(DIL): Process ",i6,"[",i6,"] is in CCSD with free RAM = ",F15.4,1x,i13,1x,i13)')&
+!         &infpar%lg_mynum,infpar%mynum,MemFree,mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
+!        write(DECinfo%output,'("#DEBUG(DIL): Process ",i6,"[",i6,"] segments:",6(1x,i9))')&
+!         &infpar%lg_mynum,infpar%mynum,no,nv,os,vs,nors,nvrs
         write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] is in CCSD with free RAM = ",F15.4,1x,i13,1x,i13)')&
          &infpar%lg_mynum,infpar%mynum,MemFree,mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
         write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] segments:",6(1x,i9))')&
@@ -1184,26 +1204,18 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !           local mem
         ! scheme 1: All full 4-dimensional quantities are stored in PDM
      endif
-#ifdef DIL_ACTIVE
-     scheme=2 !`DIL: remove
-#endif
 
 #ifndef VAR_MPI
      if(scheme==3.or.scheme==2.or.scheme==1) call lsquit('ERROR(ccsd_residual_integral_driven): wrong choice of scheme!',-1)
 #endif
 
-#ifdef DIL_ACTIVE
-     scheme=1 !`DIL: remove
-#endif
      if(scheme==1) then
         if(.not.alloc_in_dummy) call lsquit('ERROR(ccsd_residual_integral_driven): DIL Scheme 1 needs MPI-3!',-1)
         DIL_LOCK_OUTSIDE=.true. !.TRUE. locks wins, flushes when needed, unlocks wins; .FALSE. locks/unlocks every time
      else
         DIL_LOCK_OUTSIDE=.true. !`DIL: meaningless for scheme/=1
      endif
-#ifdef DIL_ACTIVE
-     scheme=2 !`DIL: remove
-#endif
+!    scheme=2 !`DIL: remove
 
 #ifdef VAR_MPI
      !all communication for MPI prior to the loop
@@ -1248,7 +1260,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      hstatus = 80
      CALL MPI_GET_PROCESSOR_NAME(hname,hstatus,ierr)
 
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
      if(DIL_DEBUG) then !`DIL
         write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] with free RAM = ",F15.4," sits on ",'//&
@@ -1376,9 +1388,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      ! PRINT some information about the calculation
      ! --------------------------------------------
      if(master)then
-#ifdef DIL_ACTIVE
-        scheme=1 !`DIL: remove
-#endif
+!       scheme=1 !`DIL: remove
         if(scheme==4) then
            write(DECinfo%output,'("Using memory intensive scheme (NON-PDM)")')
         elseif(scheme==3) then
@@ -1420,17 +1430,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
                &MaxActualDimGamma,0,4,scheme,.true.,mylsitem%setting,intspec)
            endif
         endif
-#ifdef DIL_ACTIVE
-        scheme=2 !`DIL: remove
-#endif
 #ifdef COMPILER_UNDERSTANDS_FORTRAN_2003
         flush(DECinfo%output)
 #endif
      endif
 
-#ifdef DIL_ACTIVE
-     scheme=1 !`remove
-#endif
+!    scheme=1 !`remove
      ! allocate working arrays depending on the batch sizes
      w0size = get_wsize_for_ccsd_int_direct(0,no,os,nv,vs,nb,0,&
         &MaxActualDimAlpha,MaxActualDimGamma,0,scheme,mylsitem%setting,intspec)
@@ -1443,21 +1448,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      w3size = get_wsize_for_ccsd_int_direct(3,no,os,nv,vs,nb,0,&
         &MaxActualDimAlpha,MaxActualDimGamma,0,scheme,mylsitem%setting,intspec)
-#ifdef DIL_ACTIVE
-     scheme=2 !`remove
-#endif
+!    scheme=2 !`remove
 
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
      if(DIL_DEBUG) then !`DIL: remove
         write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"]: W_sizes:",4(1x,i11),2(1x,i4))') infpar%lg_mynum,infpar%mynum,&
         &w0size,w1size,w2size,w3size,MaxActualDimAlpha,MaxActualDimGamma
      endif
-#endif
-#else
-#ifdef VAR_MPI
-     write(*,'("#DEBUG(DIL): Process ",i6,"[",i6,"]: W_sizes:",4(1x,i11),6(1x,i6))') infpar%lg_mynum,infpar%mynum,&
-      &w0size,w1size,w2size,w3size,MaxActualDimAlpha,MaxActualDimGamma,os,vs,nors,nvrs !`DIL: remove
 #endif
 #endif
 
@@ -1475,6 +1473,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         case(4)
            locally_stored_tiles = 0
            locally_stored_v2o2  = locally_stored_v2o2  * 3
+#ifdef VAR_MPI
         case(3)
            locally_stored_tiles = locally_stored_tiles * 2
            locally_stored_v2o2  = locally_stored_v2o2  * 1
@@ -1483,8 +1482,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            locally_stored_v2o2  = 0
         case(1)
            locally_stored_tiles = locally_stored_tiles * 3 !``DIL: Why 3? o2ilej?
-#ifdef DIL_ACTIVE
-           locally_stored_v2o2  = dil_buf_size !`DIL: This is not O2V2 (just a const size buffer)
+           locally_stored_v2o2  = dil_buf_size !`DIL: This is not O2V2 (just a const size buffer for tensor algebra)
 #endif
         case default
            call lsquit("ERROR(ccsd_residual_integral_driven): bg buffering only imlemented for schemes 4-1",-1)
@@ -1496,10 +1494,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      endif
 
      !get u2 in pdm or local
-#ifdef DIL_ACTIVE
-     scheme=1 !`DIL: remove
+!    scheme=1 !`DIL: remove
+#ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 0: BG stat: ',infpar%lg_mynum,&
+     if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 0: BG stat: ',infpar%lg_mynum,&
       &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
@@ -1523,9 +1521,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call array_reorder_4d(  2.0E0_realk, t2%elm1,nv,nv,no,no,[2,1,3,4],0.0E0_realk,u2%elm1)
         call array_reorder_4d( -1.0E0_realk, t2%elm1,nv,nv,no,no,[2,1,4,3],1.0E0_realk,u2%elm1)
      endif
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 1: BG stat: ',infpar%lg_mynum,&
+     if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 1: BG stat: ',infpar%lg_mynum,&
       &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
      if(scheme==1) then
@@ -1535,9 +1533,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call mem_alloc(dil_buffer,dil_buf_size) !`DIL: the buffer size needs to be calculated
         endif
      endif
-     scheme=2 !`DIL: remove
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 2: BG stat: ',infpar%lg_mynum,&
+     if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 2: BG stat: ',infpar%lg_mynum,&
       &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
@@ -1550,9 +1547,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      if( CCmodel > MODEL_CC2 )then
 
-#ifdef DIL_ACTIVE
-        scheme=sch_sym !`DIL: remove
-#endif
+!       scheme=1 !`DIL: remove
         if(scheme==4)then
            write(def_atype,'(A4)')'LDAR'
         else
@@ -1562,20 +1557,20 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call tensor_ainit(gvoova, [nv,no,nv,no],4, local=local, atype=def_atype, tdims=[vs,os,vs,os], bg=use_bg_buf )
         call tensor_zero(gvvooa)
         call tensor_zero(gvoova)
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 3: BG stat: ',infpar%lg_mynum,&
-      &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
+        if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 3: BG stat: ',infpar%lg_mynum,&
+         &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
         if(scheme==1)then !`DIL: segment the last dimension of o2ilej as well
-           call tensor_ainit(o2ilej, [nv,nv,nor], 3, local=local, atype='TDAR', tdims=[vs,vs,nor], bg=use_bg_buf)
+           call tensor_ainit(o2ilej, [nv,nv,nor], 3, local=local, atype='TDAR', tdims=[vs,vs,nors], bg=use_bg_buf)
            call tensor_zero(o2ilej)
         endif
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 4: BG stat: ',infpar%lg_mynum,&
-      &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
+        if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 4: BG stat: ',infpar%lg_mynum,&
+         &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
         select case (scheme)
@@ -1592,7 +1587,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         case(1)
            sio4_mode = 3
            sio4_dims(1:sio4_mode) = [no,no,nor]
-           sio4_tdim(1:sio4_mode) = [os,os,nor]
+           sio4_tdim(1:sio4_mode) = [os,os,nors]
            write(def_atype,'(A4)')'TDAR'
         end select
 
@@ -1609,24 +1604,20 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            if(scheme==1.and.DIL_LOCK_OUTSIDE) call tensor_lock_wins(o2ilej,'s',all_nodes = .true.)
         endif
 #endif
-#ifdef DIL_ACTIVE
-        scheme=2 !`DIL: remove
-#endif
 
      endif
 
 
      !zero the matrix
-     !$OMP WORKSHARE
+     !OMP WORKSHARE
      Had = 0.0E0_realk
      Gbi = 0.0E0_realk
-     !$OMP END WORKSHARE
+     !OMP END WORKSHARE
 
      !get the t+ and t- for the Kobayshi-like B2 term
-#ifdef DIL_ACTIVE
-     scheme=1 !`DIL: remove
+#ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 5: BG stat: ',infpar%lg_mynum,&
+     if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 5: BG stat: ',infpar%lg_mynum,&
       &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
@@ -1637,9 +1628,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      endif
      call tensor_ainit(tpl,[nor,nvr],2,local=local,tdims=[nors,nvrs],atype=def_atype, bg=use_bg_buf )
      call tensor_ainit(tmi,[nor,nvr],2,local=local,tdims=[nors,nvrs],atype=def_atype, bg=use_bg_buf )
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 6: BG stat: ',infpar%lg_mynum,&
+     if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 6: BG stat: ',infpar%lg_mynum,&
       &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
@@ -1666,15 +1657,15 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call mem_pseudo_alloc(w2, w2size, simple = .false.)
         call mem_pseudo_alloc(w3, w3size, simple = .false.)
      else
-        call mem_alloc(w0, w0size, simple = .false.)
-        call mem_alloc(w1, w1size, simple = .false.)
-        call mem_alloc(w2, w2size, simple = .false.)
-        call mem_alloc(w3, w3size, simple = .false.)
+        call mem_alloc(w0, w0size, simple = .true.)
+        call mem_alloc(w1, w1size, simple = .true.)
+        call mem_alloc(w2, w2size, simple = .true.)
+        call mem_alloc(w3, w3size, simple = .true.)
      endif
-#ifdef DIL_ACTIVE
-     scheme=2 !`DIL: remove
+!    scheme=2 !`DIL: remove
+#ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 7: BG stat: ',infpar%lg_mynum,&
+     if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 7: BG stat: ',infpar%lg_mynum,&
       &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
@@ -1707,9 +1698,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      else
         call mem_alloc(uigcj,int((i8*o2v)*MaxActualDimGamma,kind=8))
      endif
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
-     write(DECinfo%output,*)'#DEBUG(DIL): Alloc Tracepoint 8: BG stat: ',infpar%lg_mynum,&
+     if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 8: BG stat: ',infpar%lg_mynum,&
       &mem_get_bg_buf_n()*8_8,mem_get_bg_buf_free()*8_8
 #endif
 #endif
@@ -1887,11 +1878,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
            if(.not.DECinfo%ccsolverskip)then
            !Lambda^h [gamma d] u[d c i j] = u [gamma c i j]
-#ifdef DIL_ACTIVE
-           scheme=sch1 !`DIL: remove
-#endif
+!          scheme=sch1 !`DIL: remove
            if(scheme==1) then !`DIL: Tensor contraction 1
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
               call time_start_phase(PHASE_COMM, at = time_intloop_work )
               if(gammaB/=1)then
                  if(alloc_in_dummy) then
@@ -1933,11 +1922,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               call dil_tensor_contract(tch0,DIL_TC_EACH,dil_mem,errc,locked=DIL_LOCK_OUTSIDE)
               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC1: TC: ',infpar%lg_mynum,errc
               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC1: Tens contr failed!',-1)
-#else
-              call lsquit('ERROR(ccsd_residual_integral_driven): This part (1) of Scheme 1 requires DIL backend!',-1)
-#endif
            elseif(scheme==2) then
-#ifdef VAR_MPI
               call time_start_phase(PHASE_COMM, at = time_intloop_work )
               !AS LONG AS THE INTEGRALS ARE WRITTEN IN W1 we might unlock here
               if(gammaB /= 1)then
@@ -1961,9 +1946,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            endif
            !u [gamma c i j ] -> u [i gamma c j]
            if(scheme/=1) call array_reorder_4d(1.0E0_realk,w1%d,lg,nv,no,no,[3,1,2,4],0.0E0_realk,uigcj%d)
-#ifdef DIL_ACTIVE
-           scheme=2 !`DIL: remove
-#endif
+!          scheme=2 !`DIL: remove
         endif
         endif NewGammaBatch
 
@@ -1993,7 +1976,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         la         = dimAlpha
         myload     = myload + la * lg
 
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
         if(DIL_DEBUG) then
            write(DIL_CONS_OUT,'("#DEBUG(DIL)[",i5,"]: Alpha-Gamma iteration started: ",i5,1x,i5,3x,i5,1x,i5)')&
@@ -2006,10 +1989,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         !u[k gamma  c j] * Lambda^p [alpha j] ^T = u [k gamma c alpha]
         call dgemm('n','t',no*nv*lg,la,no,1.0E0_realk,uigcj%d,no*nv*lg,xo(fa),nb,0.0E0_realk,w1%d,nv*no*lg) !`DIL: uigcj,w1 used
+#ifdef VAR_MPI
         call lsmpi_poke()
+#endif
         !Transpose u[k gamma c alpha]^T -> u[c alpha k gamma]
         call array_reorder_4d(1.0E0_realk,w1%d,no,lg, nv,la,[3,4,1,2],0.0E0_realk,w3%d) !`DIL: w1,w3 in use
+#ifdef VAR_MPI
         call lsmpi_poke()
+#endif
 
         !print*,"GAMMA:",fg,nbatchesGamma,"ALPHA:",fa,nbatchesAlpha
         !print*,"--------------------------------------------------"
@@ -2054,34 +2041,46 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call time_start_phase(PHASE_WORK, at = time_intloop_comm)
 
         call array_reorder_4d(1.0E0_realk,w1%d,nb,nb,la,lg,[4,2,3,1],0.0E0_realk,w0%d) !`DIL: w1,w0 in use
+#ifdef VAR_MPI
         call lsmpi_poke()
+#endif
 
         ! I [gamma delta alpha beta] * Lambda^p [beta l] = I[gamma delta alpha l]
         call dgemm('n','n',lg*la*nb,no,nb,1.0E0_realk,w0%d,lg*nb*la,xo,nb,0.0E0_realk,w2%d,lg*nb*la) !`DIL: w0,w2 in use: HUGE
+#ifdef VAR_MPI
         call lsmpi_poke()
+#endif
         !Transpose I [gamma delta alpha l]^T -> I [alpha l gamma delta]
         call array_reorder_4d(1.0E0_realk,w2%d,lg,nb,la,no,[3,4,1,2],0.0E0_realk,w1%d) !`DIL: w1,w2 in use
+#ifdef VAR_MPI
         call lsmpi_poke()
+#endif
 
         !u [b alpha k gamma] * I [alpha k gamma delta] =+ Had [a delta]
         call dgemm('n','n',nv,nb,lg*la*no,1.0E0_realk,w3%d,nv,w1%d,lg*la*no,1.0E0_realk,Had,nv) !`DIL: w1,w3 in use
+#ifdef VAR_MPI
         call lsmpi_poke()
+#endif
 
         !VVOO
         if ( Ccmodel > MODEL_CC2 ) then
            !I [alpha  i gamma delta] * Lambda^h [delta j]          = I [alpha i gamma j]
            call dgemm('n','n',la*no*lg,no,nb,1.0E0_realk,w1%d,la*no*lg,yo,nb,0.0E0_realk,w3%d,la*no*lg) !`DIL: w1,w3 in use
+#ifdef VAR_MPI
            call lsmpi_poke()
+#endif
            ! gvvoo = (vv|oo) constructed from w2%d                 = I [alpha i j  gamma]
            call array_reorder_4d(1.0E0_realk,w3%d,la,no,lg,no,[1,2,4,3],0.0E0_realk,w2%d) !`DIL: w3,w2 in use
+#ifdef VAR_MPI
            call lsmpi_poke()
+#endif
            !I [alpha  i j gamma] * Lambda^h [gamma b]            = I [alpha i j b]
            call dgemm('n','n',la*no2,nv,lg,1.0E0_realk,w2%d,la*no2,yv(fg),nb,0.0E0_realk,w3%d,la*no2) !`DIL: w2,w3 in use
+#ifdef VAR_MPI
            call lsmpi_poke()
-           !Lambda^p [alpha a]^T * I [alpha i j b]             =+ gvvoo [a i j b]
-#ifdef DIL_ACTIVE
-           scheme=sch2 !`DIL: remove
 #endif
+           !Lambda^p [alpha a]^T * I [alpha i j b]             =+ gvvoo [a i j b]
+!          scheme=sch2 !`DIL: remove
            if(scheme==4)then
               call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w3%d,la,1.0E0_realk,gvvooa%elm1,nv)
            elseif(scheme==3.or.scheme==2)then
@@ -2091,9 +2090,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               call time_start_phase(PHASE_COMM, at = time_intloop_work)
               call tensor_add(gvvooa,1.0E0_realk,w2%d,wrk=w0%d,iwrk=w0%n)
               call time_start_phase(PHASE_WORK, at = time_intloop_comm)
-#endif
            elseif(scheme==1) then !`DIL: Tensor contraction 2
-#ifdef DIL_ACTIVE
               if(DIL_DEBUG) then
                  write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 2:")')&
                     &infpar%lg_mynum,infpar%mynum
@@ -2125,22 +2122,25 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               call dil_tensor_contract(tch1,DIL_TC_EACH,dil_mem,errc,locked=DIL_LOCK_OUTSIDE)
               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC2: TC: ',infpar%lg_mynum,errc
               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC2: Tens contr failed!',-1)
-#else
-              call lsquit('ERROR(ccsd_residual_integral_driven): This part (2) of Scheme 1 requires DIL backend!',-1)
 #endif
            endif
+#ifdef VAR_MPI
            if(scheme/=1) call lsmpi_poke()
-#ifdef DIL_ACTIVE
-           scheme=2 !`DIL: remove
 #endif
+           
+!          scheme=2 !`DIL: remove
         endif
 
         ! I [alpha l gamma delta] * Lambda^h [delta c] = I[alpha l gamma c]
         call dgemm('n','n',lg*la*no,nv,nb,1.0E0_realk,w1%d,la*no*lg,yv,nb,0.0E0_realk,w3%d,la*no*lg) !`DIL: w1,w3 in use
+#ifdef VAR_MPI
         call lsmpi_poke()
+#endif
         !I [alpha l gamma c] * u [l gamma c j]  =+ Gbi [alpha j]
         call dgemm('n','n',la,no,nv*no*lg,1.0E0_realk,w3%d,la,uigcj%d,nv*no*lg,1.0E0_realk,Gbi(fa),nb) !`DIL: w3,uigcj in use
+#ifdef VAR_MPI
         call lsmpi_poke()
+#endif
 
         if ( Ccmodel > MODEL_CC2 ) then
 
@@ -2149,12 +2149,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            ! gvoov = (vo|ov) constructed from w2%d               = I [alpha j b  gamma]
            !I [alpha  j b gamma] * Lambda^h [gamma i]          = I [alpha j b i]
            call dgemm('n','n',la*no*nv,no,lg,1.0E0_realk,w2%d,la*no*nv,yo(fg),nb,0.0E0_realk,w1%d,la*no*nv) !`DIL: w2,w1 in use
+#ifdef VAR_MPI
            call lsmpi_poke()
+#endif
 
            !Lambda^p [alpha a]^T * I [alpha j b i]             =+ gvoov [a j b i]
-#ifdef DIL_ACTIVE
-           scheme=sch3 !`DIL: remove
-#endif
+!          scheme=sch3 !`DIL: remove
            if(scheme==4)then
               call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w1%d,la,1.0E0_realk,gvoova%elm1,nv)
            else if(scheme==3.or.scheme==2)then
@@ -2164,9 +2164,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               if( .not. alloc_in_dummy.and.lock_outside )call tensor_lock_wins(gvoova,'s',mode)
               call tensor_add(gvoova,1.0E0_realk,w2%d,wrk = w3%d, iwrk=w3%n)
               call time_start_phase(PHASE_WORK, at = time_intloop_comm)
-#endif
            else if(scheme==1)then !`DIL: Tensor contraction 3
-#ifdef DIL_ACTIVE
               if(DIL_DEBUG) then
                  write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 3:")')&
                     &infpar%lg_mynum,infpar%mynum
@@ -2197,14 +2195,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               call dil_tensor_contract(tch2,DIL_TC_EACH,dil_mem,errc,locked=DIL_LOCK_OUTSIDE)
               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC3: TC: ',infpar%lg_mynum,errc
               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Tens contr failed!',-1)
-#else
-              call lsquit('ERROR(ccsd_residual_integral_driven): This part (3) of Scheme 1 requires DIL backend!',-1)
 #endif
            endif
+#ifdef VAR_MPI
            if(scheme/=1) call lsmpi_poke()
-#ifdef DIL_ACTIVE
-           scheme=2 !`DIL: remove
 #endif
+!          scheme=2 !`DIL: remove
         endif
 
         call time_start_phase(PHASE_WORK, at = time_intloop_work)
@@ -2222,7 +2218,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               & batchsizeAlpha(alphaB),batchsizeGamma(gammaB),dimAlpha,nb,dimGamma,nb,&
               & INTSPEC,fullRHS,DECinfo%IntegralThreshold)
         ENDIF
+#ifdef VAR_MPI
         call lsmpi_poke()
+#endif
 
         call time_start_phase(PHASE_COMM, at = time_intloop_int)
 #ifdef VAR_MPI
@@ -2249,25 +2247,20 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               !the gamma batch, chose the trafolength as minimum of alpha batch-length
               !and the difference between first element of alpha batch and last element
               !of gamma batch
-#ifdef DIL_ACTIVE
-              scheme=sch_sym !`DIL: remove
-#endif
+!             scheme=sch_sym !`DIL: remove
               if(scheme /= 1) then
                  call get_a22_and_prepb22_terms_ex(w0%d,w1%d,w2%d,w3%d,tpl,tmi,no,nv,nb,fa,fg,la,lg,&
                     &xo,yo,xv,yv,omega2,sio4,scheme,[w0%n,w1%n,w2%n,w3%n],lock_outside,&
                     &time_intloop_B1work, time_intloop_B1comm, scal=0.5E0_realk)
               else
-#ifdef DIL_ACTIVE
-                 call get_a22_and_prepb22_terms_exd(w0%d,w1%d,w2%d,w3%d,tpl,tmi,no,nv,nb,fa,fg,la,lg,& !`DIL: w0,w1,w2,w3 in use
-                    &xo,yo,xv,yv,omega2,sio4,scheme,[w0%n,w1%n,w2%n,w3%n],o2ilej,lock_outside,DIL_LOCK_OUTSIDE,&
-                    &time_intloop_B1work, time_intloop_B1comm, scal=0.5E0_realk)
-#else
-                 call lsquit('ERROR(ccsd_residual_integral_driven): This part (4) of Scheme 1 requires DIL backend!',-1)
-#endif
+                 call get_a22_and_prepb22_terms_ex(w0%d,w1%d,w2%d,w3%d,tpl,tmi,no,nv,nb,fa,fg,la,lg,&
+                    &xo,yo,xv,yv,omega2,sio4,scheme,[w0%n,w1%n,w2%n,w3%n],lock_outside,&
+                    &time_intloop_B1work,time_intloop_B1comm,scal=0.5E0_realk,o2ilej=o2ilej,dil_lock_out=DIL_LOCK_OUTSIDE)
+!                 call get_a22_and_prepb22_terms_exd(w0%d,w1%d,w2%d,w3%d,tpl,tmi,no,nv,nb,fa,fg,la,lg,& !`DIL: w0,w1,w2,w3 in use
+!                    &xo,yo,xv,yv,omega2,sio4,scheme,[w0%n,w1%n,w2%n,w3%n],o2ilej,lock_outside,DIL_LOCK_OUTSIDE,&
+!                    &time_intloop_B1work,time_intloop_B1comm,scal=0.5E0_realk)
               endif
-#ifdef DIL_ACTIVE
-              scheme=2 !`DIL: remove
-#endif
+!             scheme=2 !`DIL: remove
               !start a new timing phase after these terms
               call time_start_phase(PHASE_WORK)
 
@@ -2277,17 +2270,21 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         !(w0%d):I[ delta gamma alpha beta] <- (w1%d):I[ alpha beta gamma delta ]
         call array_reorder_4d(1.0E0_realk,w1%d,la,nb,lg,nb,[2,3,1,4],0.0E0_realk,w0%d) !`DIL: w1,w0 in use
+#ifdef VAR_MPI
         call lsmpi_poke()
+#endif
         ! (w3%d):I[i gamma alpha beta] = Lambda^h[delta i] I[delta gamma alpha beta]
         call dgemm('t','n',no,lg*la*nb,nb,1.0E0_realk,yo,nb,w0%d,nb,0.0E0_realk,w2%d,no) !`DIL: w0,w2 in use
+#ifdef VAR_MPI
         call lsmpi_poke()
+#endif
         ! (w0%d):I[i gamma alpha j] = (w3%d):I[i gamma alpha beta] Lambda^h[beta j]
         call dgemm('n','n',no*lg*la,no,nb,1.0E0_realk,w2%d,no*lg*la,yo,nb,0.0E0_realk,w0%d,no*lg*la) !`DIL: w2,w0 in use
+#ifdef VAR_MPI
         call lsmpi_poke()
-        if( Ccmodel > MODEL_CC2 )then
-#ifdef DIL_ACTIVE
-           scheme=sch4 !`DIL: remove
 #endif
+        if( Ccmodel > MODEL_CC2 )then
+!          scheme=sch4 !`DIL: remove
            select case(scheme)
            case(4,3)
               ! (w3%d):I[alpha gamma i j] <- (w0%d):I[i gamma alpha j]
@@ -2307,16 +2304,18 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               else
                  call tensor_unlock_wins(sio4,.true.)
               endif
-#endif
            case(1) !`DIL: Tensor contraction 4
-#ifdef DIL_ACTIVE
-              if(sch_sym==1) then !symmetric occupied indices are packed in <sio4>
+!             if(sch_sym==1) then !symmetric occupied indices are packed in <sio4>
                ! (w3):I[ gamma i<=j alpha] <- (w0):I[i gamma alpha  j]
                ldims(1:4)=(/int(no,INTD),int(lg,INTD),int(la,INTD),int(no,INTD)/)
                call dil_tens_pack_sym2(w0%d,4_INTD,ldims,1_INTD,4_INTD,2_INTD,w3%d,tens_rank,ddims,errc)
                if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Symmetric packing failed!',-1)
                comp_range=ddims(2) !range of the composite index [i<=j]
+#ifdef VAR_PGI
                if(comp_range/=sio4%dims(3))&
+#else
+               if(comp_range/=sio4%get_dims_idx(3))&
+#endif
                 &call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Composite range mismatch!',-1)
                ! (w2):I[ l i<=j alpha] <- (w3):Lambda^p [gamma l ]^T I[gamma i<=j alpha]
                call dgemm('t','n',no,comp_range*la,lg,1.0E0_realk,xo(fg),nb,w3%d,lg,0.0E0_realk,w2%d,no)
@@ -2351,66 +2350,66 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
                call dil_tensor_contract(tch3,DIL_TC_EACH,dil_mem,errc,locked=DIL_LOCK_OUTSIDE)
                if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC4: TC: ',infpar%lg_mynum,errc
                if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Tens contr failed!',-1)
-              else !symmetric occupied indices are unpacked in <sio4>, like in Scheme 2
-               ! (w3):I[ gamma i j alpha] <- (w0):I[i gamma alpha  j]
-               call array_reorder_4d(1.0E0_realk,w0%d,no,lg,la,no,[2,1,4,3],0.0E0_realk,w3%d) !`DIL: w0,w3 in use
-               ! (w2):I[ l i j alpha] <- (w3):Lambda^p [gamma l ]^T I[gamma i j alpha]
-               call dgemm('t','n',no,no*no*la,lg,1.0E0_realk,xo(fg),nb,w3%d,lg,0.0E0_realk,w2%d,no) !`DIL: w3,w2 in use
-               ! (w3):I[ k l i j] <- (w2):Lambda^p [alpha k ]^T I[ l i j , alpha]^T
-               if(DIL_DEBUG) then
-                write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 4:")')&
-                 &infpar%lg_mynum,infpar%mynum
-               endif
-               tcs='D(k,l,i,j)+=L(u,k)*R(l,i,j,u)'
-               call dil_clean_tens_contr(tch3)
-               call dil_set_tens_contr_args(tch3,'d',errc,tens_distr=sio4)
-               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC4: DA: ',infpar%lg_mynum,errc
-               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Destination arg set failed!',-1)
-               tens_rank=2; tens_dims(1:tens_rank)=(/nb,no/)
-               call dil_set_tens_contr_args(tch3,'l',errc,tens_rank,tens_dims,xo)
-               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC4: LA: ',infpar%lg_mynum,errc
-               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Left arg set failed!',-1)
-               tens_rank=4; tens_dims(1:tens_rank)=(/no,no,no,la/); tens_bases(1:tens_rank)=(/0,0,0,fa-1_INTD/)
-               call dil_set_tens_contr_args(tch3,'r',errc,tens_rank,tens_dims,w2%d,tens_bases)
-               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC4: RA: ',infpar%lg_mynum,errc
-               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Right arg set failed!',-1)
-               call dil_set_tens_contr_spec(tch3,tcs,errc,&
-                     &ldims=(/int(la,INTD),int(no,INTD)/),lbase=(/int(fa-1,INTD),0_INTD/),&
-                     &rdims=(/int(no,INTD),int(no,INTD),int(no,INTD),int(la,INTD)/),rbase=(/0_INTD,0_INTD,0_INTD,int(fa-1,INTD)/))
-               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC4: CC: ',infpar%lg_mynum,errc
-               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Contr spec set failed!',-1)
-               dil_mem=dil_get_min_buf_size(tch3,errc)
-               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC4: BS: ',infpar%lg_mynum,errc,dil_mem
-               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Buf size set failed!',-1)
-               dil_mem=dil_buf_size*8_INTL; call dil_prepare_buffer(tch3,dil_mem,errc,dil_buffer)
-               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Buf alloc failed!',-1)
-               call dil_tensor_contract(tch3,DIL_TC_EACH,dil_mem,errc,locked=DIL_LOCK_OUTSIDE)
-               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC4: TC: ',infpar%lg_mynum,errc
-               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Tens contr failed!',-1)
-              endif
-#else
-              call lsquit('ERROR(ccsd_residual_integral_driven): This part (5) of Scheme 1 requires DIL backend!',-1)
+!             else !symmetric occupied indices are unpacked in <sio4>, like in Scheme 2
+!               ! (w3):I[ gamma i j alpha] <- (w0):I[i gamma alpha  j]
+!               call array_reorder_4d(1.0E0_realk,w0%d,no,lg,la,no,[2,1,4,3],0.0E0_realk,w3%d) !`DIL: w0,w3 in use
+!               ! (w2):I[ l i j alpha] <- (w3):Lambda^p [gamma l ]^T I[gamma i j alpha]
+!               call dgemm('t','n',no,no*no*la,lg,1.0E0_realk,xo(fg),nb,w3%d,lg,0.0E0_realk,w2%d,no) !`DIL: w3,w2 in use
+!               ! (w3):I[ k l i j] <- (w2):Lambda^p [alpha k ]^T I[ l i j , alpha]^T
+!               if(DIL_DEBUG) then
+!                write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 4:")')&
+!                 &infpar%lg_mynum,infpar%mynum
+!               endif
+!               tcs='D(k,l,i,j)+=L(u,k)*R(l,i,j,u)'
+!               call dil_clean_tens_contr(tch3)
+!               call dil_set_tens_contr_args(tch3,'d',errc,tens_distr=sio4)
+!               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC4: DA: ',infpar%lg_mynum,errc
+!               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Destination arg set failed!',-1)
+!               tens_rank=2; tens_dims(1:tens_rank)=(/nb,no/)
+!               call dil_set_tens_contr_args(tch3,'l',errc,tens_rank,tens_dims,xo)
+!               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC4: LA: ',infpar%lg_mynum,errc
+!               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Left arg set failed!',-1)
+!               tens_rank=4; tens_dims(1:tens_rank)=(/no,no,no,la/); tens_bases(1:tens_rank)=(/0,0,0,fa-1_INTD/)
+!               call dil_set_tens_contr_args(tch3,'r',errc,tens_rank,tens_dims,w2%d,tens_bases)
+!               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC4: RA: ',infpar%lg_mynum,errc
+!               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Right arg set failed!',-1)
+!               call dil_set_tens_contr_spec(tch3,tcs,errc,&
+!                     &ldims=(/int(la,INTD),int(no,INTD)/),lbase=(/int(fa-1,INTD),0_INTD/),&
+!                     &rdims=(/int(no,INTD),int(no,INTD),int(no,INTD),int(la,INTD)/),rbase=(/0_INTD,0_INTD,0_INTD,int(fa-1,INTD)/))
+!               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC4: CC: ',infpar%lg_mynum,errc
+!               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Contr spec set failed!',-1)
+!               dil_mem=dil_get_min_buf_size(tch3,errc)
+!               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC4: BS: ',infpar%lg_mynum,errc,dil_mem
+!               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Buf size set failed!',-1)
+!               dil_mem=dil_buf_size*8_INTL; call dil_prepare_buffer(tch3,dil_mem,errc,dil_buffer)
+!               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Buf alloc failed!',-1)
+!               call dil_tensor_contract(tch3,DIL_TC_EACH,dil_mem,errc,locked=DIL_LOCK_OUTSIDE)
+!               if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC4: TC: ',infpar%lg_mynum,errc
+!               if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Tens contr failed!',-1)
+!             endif
 #endif
            end select
-#ifdef DIL_ACTIVE
-           scheme=2 !`DIL: remove
-#endif
+!          scheme=2 !`DIL: remove
+#ifdef VAR_MPI
            if(scheme/=1) call lsmpi_poke()
+#endif
 
         endif
 
 
         ! (w2%d):I[gamma i j alpha] <- (w0%d):I[i gamma alpha j]
         call array_reorder_4d(1.0E0_realk,w0%d,no,lg,la,no,[2,1,4,3],0.0E0_realk,w2%d) !`DIL: w0,w2 in use
+#ifdef VAR_MPI
         call lsmpi_poke()
+#endif
         ! (w3%d):I[b i j alpha] = Lamda^p[gamma b] (w2%d):I[gamma i j alpha]
         call dgemm('t','n',nv,no2*la,lg,1.0E0_realk,xv(fg),nb,w2%d,lg,0.0E0_realk,w3%d,nv) !`DIL: w2,w3 in use
+#ifdef VAR_MPI
         call lsmpi_poke()
+#endif
 
         ! Omega += Lambda^p[alpha a]^T (w3%d):I[b i j alpha]^T
-#ifdef DIL_ACTIVE
-        scheme=sch5 !`DIL: remove
-#endif
+!       scheme=sch5 !`DIL: remove
         if(scheme==2)then
 #ifdef VAR_MPI
            call time_start_phase(PHASE_COMM, at = time_intloop_work )
@@ -2420,9 +2419,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_COMM, at = time_intloop_work )
            call tensor_add(omega2,1.0E0_realk,w2%d,wrk=w0%d,iwrk=w0%n)
            call time_start_phase(PHASE_WORK, at = time_intloop_comm )
-#endif
         elseif(scheme==1)then !`DIL: Tensor contraction 5
-#ifdef DIL_ACTIVE
            if(DIL_DEBUG) then
               write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 5:")')&
                  &infpar%lg_mynum,infpar%mynum
@@ -2454,13 +2451,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call dil_tensor_contract(tch4,DIL_TC_EACH,dil_mem,errc,locked=DIL_LOCK_OUTSIDE)
            if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC5: TC: ',infpar%lg_mynum,errc
            if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC5: Tens contr failed!',-1)
-#else
-           call lsquit('ERROR(ccsd_residual_integral_driven): This part (6) of Scheme 1 requires DIL backend!',-1)
 #endif
         else !scheme 3,4,0
            call dgemm('t','t',nv,o2v,la,0.5E0_realk,xv(fa),nb,w3%d,o2v,1.0E0_realk,omega2%elm1,nv)
         endif
-#ifdef DIL_ACTIVE
 #ifdef DIL_DEBUG_ON
         if(DIL_DEBUG) then
            write(DIL_CONS_OUT,'("#DEBUG(DIL)[",i5,"]: Alpha-Gamma iteration finished: ",i5,1x,i5,3x,i5,1x,i5)')&
@@ -2468,23 +2462,22 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            flush(DIL_CONS_OUT) !`DIL: remove
         endif
 #endif
-        scheme=2 !`DIL: remove
-#endif
+!       scheme=2 !`DIL: remove
+#ifdef VAR_MPI
         if(scheme/=1) call lsmpi_poke() !``DIL: Do I need to poke anything here?
+#endif
 
      endif
 
         !end do BatchAlpha
      end do BatchLoop
 
-#ifdef DIL_ACTIVE
 #ifdef DIL_DEBUG_ON
 !    write(*,'("#DEBUG(DIL)[",i6,"]: Alpha-Gamma loop is done.")') infpar%mynum !`DIL: remove
      if(DIL_DEBUG) then
       write(DIL_CONS_OUT,'("#DEBUG(DIL)[",i6,"]: Alpha-Gamma loop is done.")') infpar%mynum !`DIL: remove
      endif
      flush(DIL_CONS_OUT)
-#endif
 #endif
 
      if(DECinfo%ccsolverskip)then
@@ -2562,17 +2555,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      ! Finish the MPI part of the Residual calculation
      call time_start_phase(PHASE_IDLE, at = time_intloop_work )
 
-#ifdef DIL_ACTIVE
-     scheme=sch_sym !`DIL: remove
-#endif
+!    scheme=sch_sym !`DIL: remove
      if(alloc_in_dummy.and.(scheme==2.or.(scheme==1.and.DIL_LOCK_OUTSIDE)))then
         call tensor_unlock_wins(tpl, all_nodes = alloc_in_dummy, check =.not.alloc_in_dummy)
         call tensor_unlock_wins(tmi, all_nodes = alloc_in_dummy, check =.not.alloc_in_dummy)
         if(scheme==1.and.DIL_LOCK_OUTSIDE) call tensor_unlock_wins(o2ilej,all_nodes=.true.)
      endif
-#ifdef DIL_ACTIVE
-     scheme=2 !`DIL: remove
-#endif
+!    scheme=2 !`DIL: remove
 
      !!!!!!!!!!!!!!!!!!!!!!!!!DO NOT TOUCH THIS BARRIER!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
      call lsmpi_barrier(infpar%lg_comm)
@@ -2595,9 +2584,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call tensor_free(tmi)
      call tensor_free(tpl)
 
-#ifdef DIL_ACTIVE
-     scheme=1 !`DIL: remove
-#endif
+!    scheme=1 !`DIL: remove
      !Reallocate 1 temporary array
      if(scheme == 1) then
         maxsize64 = nb !`DIL: w1 is not used in Scheme 1, and perhaps 2 as well
@@ -2610,9 +2597,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      else
         call mem_alloc(w1,maxsize64,simple=.true.)
      endif
-#ifdef DIL_ACTIVE
-     scheme=2 !`DIL: remove
-#endif
+!    scheme=2 !`DIL: remove
 
 #ifdef VAR_MPI
      maxts=0
@@ -2808,24 +2793,16 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         endif
      endif
 
-#ifdef DIL_ACTIVE
-     scheme=1 !`DIL: remove
-#endif
-     if(scheme /= 1) then !``DIL: What is this for? w1 is large
+     if(scheme /= 1) then
       call ccsd_debug_print(ccmodel,1,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
      endif
-#ifdef DIL_ACTIVE
-     scheme=2 !`DIL: remove
-#endif
 
 
      if(Ccmodel>MODEL_CC2)then
 
         call time_start_phase(PHASE_WORK, twall = time_Bcnd )
 
-#ifdef DIL_ACTIVE
-        scheme=sch_sym !`DIL: remove
-#endif
+!       scheme=sch_sym !`DIL: remove
         !get B2.2 contributions
         !**********************
         if(scheme/=1) then !``DIL: w1,w2 are not used in Schemes 2 and 1
@@ -2840,9 +2817,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         if(scheme /= 1) then !``DIL: w1 is large
          call ccsd_debug_print(ccmodel,2,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
         endif
-#ifdef DIL_ACTIVE
-        scheme=2 !`DIL:remove
-#endif
+!       scheme=2 !`DIL:remove
 
 #ifdef VAR_MPI
         call time_start_phase(PHASE_COMM, at = time_Bcnd_work )
@@ -2895,15 +2870,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               &scheme,lock_outside,local)
         endif
 
-#ifdef DIL_ACTIVE
-        scheme=1 !`DIL:remove
-#endif
-        if(scheme /= 1) then !``DIL: w1 is large
+        if(scheme /= 1) then
          call ccsd_debug_print(ccmodel,3,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
         endif
-#ifdef DIL_ACTIVE
-        scheme=2 !`DIL:remove
-#endif
 
         if(scheme==3)then
            gvvooa%elm1 => null()
@@ -2920,10 +2889,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      endif
 
      !free local part
+#ifdef VAR_MPI
      if(.not.local)then
         if(scheme==4.or.scheme==3) call tensor_deallocate_dense(govov)
         govov%itype      = TT_TILED_DIST
      endif
+#endif
 
      if( use_bg_buf )then
         call mem_pseudo_dealloc(w1)
@@ -2931,9 +2902,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call mem_dealloc(w1)
      endif
 
-#ifdef DIL_ACTIVE
-     scheme=1 !`DIL:remove
-#endif
+!    scheme=1 !`DIL:remove
      if(Ccmodel>MODEL_CC2)then
         !DEALLOCATE STUFF
         if(scheme==1) call tensor_free(o2ilej)
@@ -2972,9 +2941,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         endif
 
      endif
-#ifdef DIL_ACTIVE
-     scheme=2 !`DIL:remove
-#endif
+!    scheme=2 !`DIL:remove
 
 
      !IN CASE OF MPI (AND CORRECT SCHEME) REDUCE TO MASTER
@@ -3013,8 +2980,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call mem_dealloc(Gbi)
         call mem_dealloc(Had)
 
-#ifdef DIL_ACTIVE
-        scheme=1 !`DIL: remove
+!       scheme=1 !`DIL: remove
+#ifdef VAR_MPI
         if(scheme == 1) then
            if(use_bg_buf)then
               call mem_pseudo_dealloc(dil_buffer)
@@ -3022,26 +2989,27 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               call mem_dealloc(dil_buffer)
            endif
         endif
-        scheme=2 !`DIL: remove
 #endif
+!       scheme=2 !`DIL: remove
 
         if(scheme==4.or.scheme==3)then
 
            call tensor_free(u2)
 
+#ifdef VAR_MPI
            if( .not.local )then
 
               call tensor_deallocate_dense( omega2 )
               call tensor_deallocate_dense( t2 )
 
            endif
+#endif
+
         endif
 
-#ifdef DIL_ACTIVE
 #ifdef DIL_DEBUG_ON
         flush(DIL_CONS_OUT)
         if(DIL_DEBUG) call dil_debug_to_file_finish() !`DIL
-#endif
 #endif
 
         return
@@ -3065,9 +3033,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      call time_start_phase(PHASE_WORK, ttot = time_get_ao_fock, twall = time_get_mo_fock)
 
-#ifdef DIL_ACTIVE
-     scheme=1 !`DIL: remove
-#endif
+!    scheme=1 !`DIL: remove
      !Reallocate 1 temporary array
      if(scheme==1) then
         maxsize64 = max(int((i8*no)*nb,kind=8),int((i8*nv)*nb,kind=8))
@@ -3080,9 +3046,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      else
         call mem_alloc(w1,maxsize64,simple=.true.)
      endif
-#ifdef DIL_ACTIVE
-     scheme=2 !`DIL: remove
-#endif
+!    scheme=2 !`DIL: remove
 
      !if(DECinfo%hack2)then
      !   OPEN(unit=337,file='full_t1fock_test.restart')
@@ -3141,13 +3105,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         endif
      endif
 
-
      !CCD can be achieved by not using singles residual updates here
      if(.not.DECinfo%CCDhack)then
 
-#ifdef DIL_ACTIVE
-        scheme=1 !`DIL: remove
-#endif
+!       scheme=1 !`DIL: remove
 
 #ifdef VAR_MPI
         if(scheme==2)then
@@ -3188,7 +3149,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         ! u [a i k c] * F[k c] =+ Omega [a i]
         if(scheme==1) then !DIL: tensor contraction 13
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
            if(DIL_DEBUG) then
               write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 13:")')&
                  &infpar%lg_mynum,infpar%mynum
@@ -3217,15 +3178,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call dil_tensor_contract(tch5,DIL_TC_EACH,dil_mem,errc)
            if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC13: TC: ',infpar%lg_mynum,errc
            if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC13: Tens contr failed!',-1)
-#else
-           call lsquit('ERROR(ccsd_residual_integral_driven): This part (7) of Scheme 1 requires DIL backend!',-1)
 #endif
         else
            call dgemv('n',nv*no,nv*no,1.0E0_realk,w1%d,nv*no,pqfock,1,1.0E0_realk,omega1,1)
         endif
-#ifdef DIL_ACTIVE
-        scheme=2 !`DIL: remove
-#endif
+!       scheme=2 !`DIL: remove
 
         !calculate singles G term
         ! Lambda^p [alpha a]^T Gbi [alpha i] =+ Omega [a i]
@@ -3242,26 +3199,24 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call calculate_E2_and_permute(ccmodel,ppfock,qqfock,w1%d,t2,xo,yv,Gbi,Had,no,nv,nb,&
         &omega2,o2v2,scheme,print_debug,lock_outside,time_Esing_work,time_Esing_comm)
 
-#ifdef DIL_ACTIVE
-     scheme=1 !`DIL: remove
-#endif
+!    scheme=1 !`DIL: remove
      if(use_bg_buf)then
         call mem_pseudo_dealloc(w1)
-#ifdef DIL_ACTIVE
+        call mem_dealloc(Gbi)
+        call mem_dealloc(Had)
+#ifdef VAR_MPI
         if(scheme==1) call mem_pseudo_dealloc(dil_buffer)
 #endif
      else
         call mem_dealloc(w1)
-#ifdef DIL_ACTIVE
+        call mem_dealloc(Gbi)
+        call mem_dealloc(Had)
+#ifdef VAR_MPI
         if(scheme==1) call mem_dealloc(dil_buffer)
 #endif
      endif
-     call mem_dealloc(Gbi)
-     call mem_dealloc(Had)
      call tensor_free(u2)
-#ifdef DIL_ACTIVE
-     scheme=2 !`DIL: remove
-#endif
+!    scheme=2 !`DIL: remove
 
      call time_start_phase(PHASE_WORK, ttot = time_Esing)
 
@@ -3295,7 +3250,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      call LSTIMER('START',tcpu_end,twall_end,DECinfo%output)
 
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
      flush(DIL_CONS_OUT)
      if(DIL_DEBUG) call dil_debug_to_file_finish() !`DIL
@@ -3624,8 +3579,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      o2v2                     = int((i8*nv2)*no2,kind=long)
      nor                      = no*(no+1)/2
      nvr                      = nv*(nv+1)/2
+#ifdef VAR_PGI
      vs                       = t2%tdim(1)
      os                       = t2%tdim(3)
+#else
+     vs                       = t2%get_tdim_idx(1)
+     os                       = t2%get_tdim_idx(3)
+#endif
      residual_nr              = RN_YET_ANOTHER_RES
      bs                       = vs
      nors                     = get_split_scheme_0(nor)
@@ -3969,19 +3929,30 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            time_cont1_tot = time_cont1_tot + time_cont1
 
            call time_start_phase(PHASE_WORK, twall = time_int1 )
+#ifdef VAR_PGI
            do i = 1, Cint%nlti
-
-              call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%mode)
+              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%mode)
+#else
+           do i = 1, Cint%get_nlti()
+              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
+#endif
 
               ndimA  = Cint%ti(i)%d(1)
               ndimB  = Cint%ti(i)%d(2)
               ndimC  = Cint%ti(i)%d(3)
               ndimD  = Cint%ti(i)%d(4)
 
+#ifdef VAR_PGI
               startA = 1  + (starts(1)-1)*Cint%tdim(1)
               startB = 1  + (starts(2)-1)*Cint%tdim(2)
               startC = fa + (starts(3)-1)*Cint%tdim(3)
               startD = fg + (starts(4)-1)*Cint%tdim(4)
+#else
+              startA = 1  + (starts(1)-1)*Cint%get_tdim_idx(1)
+              startB = 1  + (starts(2)-1)*Cint%get_tdim_idx(2)
+              startC = fa + (starts(3)-1)*Cint%get_tdim_idx(3)
+              startD = fg + (starts(4)-1)*Cint%get_tdim_idx(4)
+#endif
 
               call II_GET_ERI_INTEGRALBLOCK_INQUIRE(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                  & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
@@ -4142,19 +4113,31 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call tensor_free( int1 )
 
            call time_start_phase(PHASE_WORK, twall = time_int2 )
-           do i = 1, Cint%nlti
 
-              call get_midx(Cint%ti(i)%gt,starts,Cint%ntpm,Cint%mode)
+#ifdef VAR_PGI
+           do i = 1, Cint%nlti
+              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%mode)
+#else
+           do i = 1, Cint%get_nlti()
+              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
+#endif
 
               ndimA  = Cint%ti(i)%d(1)
               ndimB  = Cint%ti(i)%d(2)
               ndimC  = Cint%ti(i)%d(3)
               ndimD  = Cint%ti(i)%d(4)
 
+#ifdef VAR_PGI
               startA = fa + (starts(1)-1)*Cint%tdim(1)
               startB = 1  + (starts(2)-1)*Cint%tdim(2)
               startC = fg + (starts(3)-1)*Cint%tdim(3)
               startD = 1  + (starts(4)-1)*Cint%tdim(4)
+#else
+              startA = fa + (starts(1)-1)*Cint%get_tdim_idx(1)
+              startB = 1  + (starts(2)-1)*Cint%get_tdim_idx(2)
+              startC = fg + (starts(3)-1)*Cint%get_tdim_idx(3)
+              startD = 1  + (starts(4)-1)*Cint%get_tdim_idx(4)
+#endif
 
               call II_GET_ERI_INTEGRALBLOCK_INQUIRE(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                  & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
@@ -4975,7 +4958,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      order4 = [1,2,3,4]
      call tensor_contract(-1.0E0_realk,t2,int2,[4],[1],1,1.0E0_realk,omega2,order4,force_sync=.true.)
 
+#ifdef VAR_PGI
      call tensor_minit(int3,omega2%dims,4,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR",local=local)
+#else
+     call tensor_minit(int3,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),atype="TDAR",local=local)
+#endif
 
      call tensor_free(int1)
      call tensor_free(int2)
@@ -5024,7 +5011,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      integer(kind=8),intent(in)::o2v2
      real(realk),intent(inout)::ppf(:)
      real(realk),intent(inout)::qqf(:)
-     real(realk), pointer :: w1(:) !``DIL: Used to be o2v2, but it is not used in Schemes 2 and 1
+     real(realk), pointer :: w1(:) !`DIL: Used to be o2v2, but it is not used in Schemes 2 and 1
      type(tensor),intent(inout) :: t2
      real(realk),pointer:: xo(:)
      real(realk),pointer:: yv(:)
@@ -5099,9 +5086,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
         call assign_in_subblocks(w1,'=',omega2%elm1,o2v2)
 #else
-        !$OMP WORKSHARE
-        w1(1_long:o2v2) = omega2%elm1(1_long:o2v2)
-        !$OMP END WORKSHARE
+        call dcopy(o2v2,omega2%elm1,1,w1,1)
 #endif
 
         call array_reorder_4d(1.0E0_realk,w1,nv,nv,no,no,[2,1,4,3],1.0E0_realk,omega2%elm1)
@@ -5115,8 +5100,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         nnod             = infpar%lg_nodtot
         me               = infpar%lg_mynum
         mode             = int(MPI_MODE_NOCHECK,kind=ls_mpik)
+#ifdef VAR_PGI
         vs               = t2%tdim(1)
         os               = t2%tdim(3)
+#else
+        vs               = t2%get_tdim_idx(1)
+        os               = t2%get_tdim_idx(3)
+#endif
 
         call tensor_lock_local_wins(omega2,'e',mode)
 
@@ -5144,7 +5134,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         ord = [1,2,3,4]
         call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord, force_sync=.true.)
 
+#ifdef VAR_PGI
         call tensor_ainit(Pijab_om2,omega2%dims,4,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR")
+#else
+        call tensor_ainit(Pijab_om2,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),atype="TDAR")
+#endif
 
         call tensor_lock_local_wins(Pijab_om2,'e',mode)
         call tensor_unlock_local_wins(omega2)
@@ -5221,8 +5215,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      mode   = MPI_MODE_NOCHECK
      o2v2   = int((i8*no)*no*nv*nv,kind=8)
      master = ( me == 0_ls_mpik )
+#ifdef VAR_PGI
      os     = govov%tdim(1)
      vs     = govov%tdim(2)
+#else
+     os     = govov%get_tdim_idx(1)
+     vs     = govov%get_tdim_idx(2)
+#endif
      atype  = "TDAR"
 
      if(.not.alloc_in_dummy)call tensor_unlock_wins(omega2,.true.)
@@ -5236,6 +5235,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      !Build C intermediate
      ord = [2,3,1,4]
+     ord = [3,1,2,4]
      call tensor_add(Coovv,1.0E0_realk,gvvoo, a = 0.0E0_realk, order = ord)
      ord = [3,2,1,4]
      call tensor_contract(-0.5E0_realk,t2,govov,[2,3],[2,3],2,1.0E0_realk,Coovv,ord,force_sync=.true.)
@@ -5270,15 +5270,21 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !Calculate intermediates needed in D2 term
      fdim1  = [nv,no,no,nv]
      sdim1  = [vs,os,os,vs]
+#ifdef VAR_PGI
+     fdim2  = govov%get_dims()
+     sdim2  = govov%get_tdim()
+#else
      fdim2  = govov%dims
      sdim2  = govov%tdim
+#endif
      call tensor_ainit(Dvoov,fdim1,4,tdims=sdim1,atype=atype,local=local,bg=bg)
      call tensor_ainit(Lovov,fdim2,4,tdims=sdim2,atype=atype,local=local,bg=bg)
      call tensor_lock_local_wins(Dvoov,'e',mode)
      call tensor_lock_local_wins(Lovov,'e',mode)
 
      !careful gvvoo is ordered as (aijb) and gvoov is ordered as (ajbi) 
-     ord = [1,4,2,3]
+     !ord = [1,4,2,3]
+     ord = [1,3,4,2]
      call tensor_add(Dvoov, 2.0E0_realk,gvoov, a = 0.0E0_realk, order = ord)
      ord = [1,3,2,4]
      call tensor_add(Dvoov,-1.0E0_realk,gvvoo, order = ord)
@@ -5881,6 +5887,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         case(4)
            locally_stored_tiles = 0
            locally_stored_v2o2  = locally_stored_v2o2  * 3
+#ifdef VAR_MPI
         case(3)
            locally_stored_tiles = locally_stored_tiles * 2
            locally_stored_v2o2  = locally_stored_v2o2  * 1
@@ -5889,13 +5896,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            locally_stored_v2o2  = 0
         case(1)
            locally_stored_tiles = locally_stored_tiles * 3
-#ifdef DIL_ACTIVE
-           locally_stored_v2o2  = dil_buf_size !`DIL: This is not O2V2 (just a const size buffer)
-#endif
+           locally_stored_v2o2  = dil_buf_size !`DIL: This is not O2V2 (just a const size buffer for tensor algebra)
         case(0)
            print *,"WARNING(ccsd_residual_integral_driven): this is a hack to use scheme 0"
            locally_stored_tiles = locally_stored_tiles * 3
            locally_stored_v2o2  = 0
+#endif
         case default
            call lsquit("ERROR(ccsd_residual_integral_driven): bg buffering only imlemented for schemes 4-2",-1)
         end select
@@ -6069,11 +6075,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      tdim=[vs,vs,os,os]
      d1  =[nv,nv,no,no]
      if( vs>0 .and. os>0.and.nnod>0)then
-        call tensor_get_ntpm(d1(1:2),tdim(1:2),2,ntpm(1:2),ntiles)
+        ntpm(1:2) = get_ntpm(d1(1:2),tdim(1:2),2)
+        ntiles = ntpm(1) * ntpm(2)
         nloctilesvv=ceiling(float(ntiles)/float(nnod))
-        call tensor_get_ntpm(d1(3:4),tdim(3:4),2,ntpm(3:4),ntiles)
+        ntpm(3:4) = get_ntpm(d1(3:4),tdim(3:4),2)
+        ntiles = ntpm(3) * ntpm(4)
         nloctilesoo=ceiling(float(ntiles)/float(nnod))
-        call tensor_get_ntpm(d1,tdim,mode,ntpm,ntiles)
+        ntpm = get_ntpm(d1,tdim,mode)
+        ntiles = product(ntpm)
         nloctiles=ceiling(float(ntiles)/float(nnod))
         tszeoo = 1
         tszevv = 1
@@ -6087,11 +6096,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         nors = get_split_scheme_0(nor)
         nvrs = get_split_scheme_0(nvr)
-        call tensor_get_ntpm([nvr,nor],[nvrs,nors],2,dtpm,ntiles)
+        dtpm = get_ntpm([nvr,nor],[nvrs,nors],2)
+        ntiles = product(dtpm)
         nloctilestpm=ceiling(float(ntiles)/float(nnod))
         tszetpm = nvrs*nors
 
-        call tensor_get_ntpm([no,no,nor],[os,os,nors],3,dsio4,ntiles)
+        dsio4 = get_ntpm([no,no,nor],[os,os,nors],3)
+        ntiles = product(dsio4)
         nloctilessio4=ceiling(float(ntiles)/float(nnod))
         tszesio4 = nvrs*nors
 
@@ -6347,8 +6358,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            memin = memin + nloctilestpm*tszetpm*2.0E0_realk 
            ! uigcj 
            memin = memin + 1.0E0_realk*(i8*no*no)*nv*nbg
+#ifdef VAR_MPI
            ! dil_buffer
-#ifdef DIL_ACTIVE
            memin = memin + 1.0E0_realk*real(dil_buf_size,8) !`DIL: include my tensor contraction buffer in the BG
 #endif
         endif
@@ -6475,12 +6486,20 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      type(tensor) :: prec
      integer, dimension(2) :: dims
      integer :: a,i
+#ifdef VAR_PGI
      if(omega1%mode/=2.or.ppfock%mode/=2.or.qqfock%mode/=2)then
+#else
+     if(omega1%get_mode()/=2.or.ppfock%get_mode()/=2.or.qqfock%get_mode()/=2)then
+#endif
         call lsquit("ERROR(precondition_singles_newarr):wrong number of modes&
            & for this operation",DECinfo%output)
      endif
 
+#ifdef VAR_PGI
      dims = omega1%dims
+#else
+     dims = omega1%get_dims()
+#endif
      call tensor_init(prec, dims,2)
 
      do a=1,dims(1)
@@ -6845,11 +6864,19 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     type(array2) :: Cv_a2
     type(array2) :: t1_a2
 
+#ifdef VAR_PGI
     fockt1_a2%dims = fockt1%dims
     Co_a2%dims     = Co%dims
     Co2_a2%dims    = Co2%dims
     Cv_a2%dims     = Cv%dims
     t1_a2%dims     = t1%dims
+#else
+    fockt1_a2%dims = fockt1%get_dims()
+    Co_a2%dims     = Co%get_dims()
+    Co2_a2%dims    = Co2%get_dims()
+    Cv_a2%dims     = Cv%get_dims()
+    t1_a2%dims     = t1%get_dims()
+#endif
 
     fockt1_a2%val => fockt1%elm2
     Co_a2%val     => Co%elm2
@@ -8433,7 +8460,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      me = infpar%lg_mynum
 #endif
 
-#ifdef VAR_LSDEBUG
+!#ifdef VAR_LSDEBUG
      select case(print_nr)
      case(1)
         if(print_debug)then
@@ -8516,7 +8543,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      case default
         print *,"WARNING(ccsd_debug_print):unknown debug print selected"
      end select
-#endif
+!#endif
   end subroutine ccsd_debug_print
 
 
@@ -8661,8 +8688,9 @@ subroutine ccsd_data_preparation()
   use dec_typedef_module
   use typedeftype,only:lsitem
   use infpar_module
-  use lsmpi_type, only:ls_mpibcast,ls_mpibcast,LSMPIBROADCAST,&
-  &ls_mpiInitBuffer,ls_mpi_buffer,ls_mpiFinalizeBuffer
+  use lsmpi_Param !LSMPIBROADCAST
+  use lsmpi_Bcast, only:ls_mpibcast
+  use lsmpi_Buffer, only: ls_mpiInitBuffer,ls_mpi_buffer,ls_mpiFinalizeBuffer
   use lsmpi_op, only:mpicopy_lsitem
   use daltoninfo, only:ls_free
   use background_buffer_module, only: mem_is_background_buf_init
@@ -8836,9 +8864,9 @@ subroutine calculate_E2_and_permute_slave()
   use precision
   use lstiming
   use dec_typedef_module
-  use tensor_type_def_module
+  use tensor_interface_module
   use infpar_module
-  use lsmpi_type, only:ls_mpibcast
+  use lsmpi_Bcast, only:ls_mpibcast
   use daltoninfo, only:ls_free
   use background_buffer_module, only: mem_is_background_buf_init
   use memory_handling, only: mem_alloc, mem_dealloc,mem_pseudo_alloc,mem_pseudo_dealloc
@@ -8867,7 +8895,7 @@ subroutine calculate_E2_and_permute_slave()
 
   o2v2 = int((i8*no)*no*nv*nv,kind=8)
   if(mem_is_background_buf_init())then
-     call mem_pseudo_alloc(w1,o2v2)
+     if(s.ne.2.and.s.ne.1) call mem_pseudo_alloc(w1,o2v2)
      call mem_pseudo_alloc(ppf,i8*no*no)
      call mem_pseudo_alloc(qqf,i8*nv*nv)
   else
@@ -8890,7 +8918,7 @@ subroutine calculate_E2_and_permute_slave()
   if(mem_is_background_buf_init())then
      call mem_pseudo_dealloc(qqf)
      call mem_pseudo_dealloc(ppf)
-     call mem_pseudo_dealloc(w1)
+     if(s.ne.2.and.s.ne.1) call mem_pseudo_dealloc(w1)
      call mem_pseudo_dealloc(Had)
      call mem_pseudo_dealloc(Gbi)
      call mem_pseudo_dealloc(yv)
@@ -8914,13 +8942,14 @@ end subroutine calculate_E2_and_permute_slave
 !> Author:  Pablo Baudin
 !> Date:    January 2014
 subroutine moccsd_data_slave()
-
+  use precision
   use background_buffer_module, only: mem_is_background_buf_init
   use daltoninfo
   use dec_typedef_module
   use ccsd_module
   use infpar_module
   use lsmpi_type
+  use lsmpi_Bcast
   use tensor_interface_module
   use typedeftype, only: lsitem
   use decmpi_module, only: mpi_communicate_moccsd_data

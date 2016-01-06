@@ -6,7 +6,9 @@ USE precision
 USE lattice_type
 USE lattice_vectors
 USE pbc_msc
-
+use matrix_module
+use matrix_operations
+use memory_handling
 CONTAINS
 
 SUBROUTINE pbc_rspc_to_kspc_mat(Armat,Bkmat,nbast,kvec,oper)

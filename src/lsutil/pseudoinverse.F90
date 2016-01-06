@@ -4,6 +4,10 @@ MODULE pseudoinverseMod
   use precision  
   use memory_handling
 
+  private
+
+  public :: PSEUDOINVERSE
+
 CONTAINS
   !> \brief pseudo inverse routine
   !> n rows of S

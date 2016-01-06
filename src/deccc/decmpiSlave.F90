@@ -6,6 +6,7 @@ subroutine dec_lsmpi_slave(comm)
    use infpar_module
    use lsparameters
    use lsmpi_param
+   use lsmpi_Bcast
    use lsmpi_type
    use integralinterfaceMod!, only: II_screeninit, &
    !           & II_bcast_screen, II_screenfree
@@ -67,6 +68,8 @@ subroutine dec_lsmpi_slave(comm)
          ! DEC MP2 RI energy
       case(RIMP2INAMP);
          call RIMP2_integrals_and_amplitudes_slave
+      case(RIMP2INAMPAR);
+         call PerformAuxReduction_slave
       case(DECRIMP2F12);
          call get_rif12_fragment_energy_slave
       case(RIMP2F12Ccoup);
@@ -116,6 +119,8 @@ subroutine dec_lsmpi_slave(comm)
          call lsmpi_default_mpi_group
       case(PDMA4SLV);
          call pdm_tensor_slave
+      case(PDMA4SLV_void);
+         call pdm_tensor_slave_tens_void
       case(INITSLAVETIME);
          call init_slave_timers_slave(comm)
       case(GETSLAVETIME);

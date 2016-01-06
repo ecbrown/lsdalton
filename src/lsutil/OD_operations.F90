@@ -5,8 +5,10 @@ MODULE OD_Type
  use OD_TypeType
  use AO_typetype
  use AO_type
- use memory_handling
- private
+ use memory_handling,only: mem_realsize,mem_intsize,mem_logicalsize,&
+      & mem_deallocated_mem_ODitem,mem_dealloc
+
+private
  public :: getODscreening, FREE_ODitem, PRINT_OD, PRINT_ODBATCH
 ! use ls_util
  !************************************************
@@ -58,7 +60,6 @@ END SUBROUTINE getODscreening
 !> \date 2010
 !> \param OD the OD item
 SUBROUTINE FREE_ODitem(OD)
-  use memory_handling
 IMPLICIT NONE
  TYPE(ODITEM)   :: OD
  Integer        :: SIZE

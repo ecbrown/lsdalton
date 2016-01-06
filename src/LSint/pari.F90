@@ -6,14 +6,35 @@
 MODULE pari_mod
   use precision
   use Typedef  
+  use TypedefType  
   use ls_Integral_Interface
   use AtomSparse
   use mat3d_mod
   use mat2d_mod
   use LSparameters
   use molecule_module
+  use molecule_type
+  use molecule_typetype
   use memory_handling
   use lstiming
+  use lstensor_typetype
+  use io
+  use lstensor_operationsmod
+  use integraloutput_type
+  use basis_typetype
+  private
+
+  public :: getPariCoefficients,getPariCoeffABC,getPariCoefficientsBlock,&
+       & freePariCoefficients,getHQcoeff,getGQcoeff,getDQcoeff,&
+       & getDensityCoefficients,pariK_ThreeCenter,pariK_TwoCenter,&
+       & pari_alphaab,pari_alphacd_neighbour,pari_alphacd_full,&
+       & pari_alphaBeta,pari_alphaBeta_block,pari_charge_ab,pari_dipole_ab,&
+       & pari_alpha_charge,pari_alpha_dipole,pariK_transpose,&
+       & parik_add_transpose,pari_set_atomic_fragments,&
+       & pari_free_atomic_fragments,parik_xalpha_cont,pariSetPairFragment,&
+       & pariFreePairFragment,setNeighbourFragment,II_get_eigv_square_mat,&
+       & pari_alphaBetaFull, freeNeighbourFragment, selecteigv
+
 CONTAINS
 
   !> \brief Calculates the PARI (pair-atomic resolution-of-the-identity) fitting coefficients 
@@ -2327,8 +2348,8 @@ END SUBROUTINE check_min_max_Array_elem
 END MODULE pari_mod
 
 SUBROUTINE sub_DGEMM(TRANSA, TRANSB, M, N, K, ALPHA, A, LDA, B, LDB, BETA, C, LDC)
-use memory_handling
 use precision
+use memory_handling
 implicit none
 CHARACTER * 1  :: TRANSA, TRANSB
 INTEGER        :: M, N, K, LDA, LDB, LDC

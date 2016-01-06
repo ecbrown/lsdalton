@@ -57,7 +57,6 @@ cat > linsca_trilevel_2nd_all_SCALAPACK.dal <<'%EOF%'
 *DENSOPT
 .START
  TRILEVEL
-.NOATOMSTART
 .CONVDYN
  TIGHT
 .2ND_ALL

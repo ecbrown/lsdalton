@@ -3,10 +3,16 @@ module lsmpi_test
   use LSparameters
   use memory_handling
   use lsmpi_type
+  use lsmpi_Param
+  use lsmpi_typeParam
+  use lsmpi_Bcast
+  use lsmpi_SendRecv
 #ifdef VAR_MPI
   use infpar_module
 #endif
 
+private
+public :: test_mpi
 CONTAINS
   SUBROUTINE test_mpi(comm)
     implicit none

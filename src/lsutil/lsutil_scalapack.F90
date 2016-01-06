@@ -8,8 +8,14 @@ MODULE lsutil_ScalapackMod
  use LSTENSOR_OPERATIONSMOD
  use LSTENSOR_TYPETYPE
  use infpar_module
-
- private
+ use AO_typetype
+ use lsmpi_param
+ use lsparameters
+ use memory_handling
+ use lsmpi_Bcast 
+ use lsmpi_ReductionMod
+ use lsmpi_typeParam
+private
  
  public :: lsutil_Scalapack_init_master,&
       & lsutil_Scalapack_init_slave,&

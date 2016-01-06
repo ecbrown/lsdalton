@@ -5,6 +5,11 @@ module pcm_integrals
 use typedeftype, only: lssetting
 use lstiming
 use pcm_precision
+use matrix_module
+use matrix_operations
+use molecule_typetype, only: moleculeinfo, atomitem
+use pcm_utils, only: get_molecule
+use integralinterfacemod, only: II_get_ep_integrals3, II_get_ep_ab
 
 implicit none
 
@@ -25,9 +30,6 @@ contains
 !> Retrieves both electronic and nuclear MEP given an electronic density and a list
 !> of points.
 subroutine get_mep(nr_points, centers, mep, density, setting, lupri, luerr)
-
-   use matrix_module
-   use matrix_operations
 
    integer,         intent(in)  :: nr_points
    real(kind=dp),   intent(in)  :: centers(3, nr_points)
@@ -50,9 +52,6 @@ end subroutine get_mep
 !>
 !> Retrieves the nuclear MEP given a list of points.
 subroutine get_nuclear_mep(nr_points, centers, mep)
-
-   use molecule_typetype, only: moleculeinfo, atomitem
-   use pcm_utils, only: get_molecule
 
    integer,       intent(in)  :: nr_points
    real(kind=dp), intent(in)  :: centers(3, nr_points)
@@ -96,9 +95,6 @@ end subroutine get_nuclear_mep
 !> "nuclear attraction" integrals calculated at point r_i of the grid:
 !>     V_mu,nu,i =  - <mu|1/|r-r_i||nu>
 subroutine get_electronic_mep(nr_points, centers, mep, density_matrix, setting, lupri, luerr)
-
-   use integralinterfacemod, only: II_get_ep_integrals3, II_get_ep_ab
-   use matrix_module
 
    integer,                intent(in) :: nr_points
    real(kind=dp),         intent(in)  :: centers(3, nr_points)

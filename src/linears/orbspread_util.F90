@@ -18,6 +18,7 @@ use LSTIMING
 use integralInterfaceMod
 use decompMod !orbspread_data
 use arhDensity
+use lsparameters
 
 contains
   subroutine orbspread_free(orbspread_input,DoNotAllocateTmpM)

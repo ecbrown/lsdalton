@@ -19,7 +19,6 @@ module full
   use matrix_operations
   use memory_handling
   use MemoryLeakToolMod
-  use tensor_type_def_module
   use tensor_interface_module
 
   !  DEC DEPENDENCIES (within deccc directory)   
@@ -185,7 +184,7 @@ contains
 
        ! Print summary, set the error estimates to zero
        call print_total_energy_summary(EHF,Edft,Ecorr,MyMolecule%EF12singles,&
-            & 0.0E0_realk,0.0E0_realk,0.0E0_realk,0.0E0_realk)
+            & 0.0E0_realk,0.0E0_realk,0.0E0_realk,0.0E0_realk,0.0E0_realk)
 
     end if DoCorrelatedCalculation
 

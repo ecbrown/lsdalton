@@ -1,7 +1,7 @@
 module II_XC_interfaceModule
   use precision
   use TYPEDEFTYPE, only: lssetting
-  use TYPEDEF, only: GCAO2AO_transform_fullD,AO2GCAO_transform_matrixF
+  use TYPEDEF
   use Matrix_module, only: matrix
   use Matrix_Operations, only: mat_to_full, mat_init, mat_daxpy, &
        & mat_set_from_full, mat_assign, &
@@ -13,7 +13,10 @@ module II_XC_interfaceModule
   use IIDFTKSM
   use IIDFTD, only: II_DFT_DISP
   use DFT_type
+  use DFT_typetype
   use GCtransMod
+  use LSparameters
+
   private
   public :: II_get_xc_Fock_mat, II_get_xc_Fock_mat_full,&
        & II_get_AbsoluteValue_overlap, II_get_AbsoluteValue_overlapSame,&
@@ -73,7 +76,7 @@ TYPE(MATRIX),intent(inout) :: F(ndmat)
 REAL(REALK),intent(inout)           :: EDFT(ndmat)
 !
 TYPE(MATRIX)          :: temp
-INTEGER               :: i,j,ndmat2,idmat
+INTEGER               :: i,j,ndmat2,idmat,iprint
 TYPE(DFTDATATYPE)     :: DFTDATA
 REAL(REALK),pointer   :: DmatAO(:,:,:),EDFT2(:)
 REAL(REALK)           :: TS,TE,CPU1,CPU2,WALL1,WALL2,CPUTIME,WALLTIME
@@ -85,6 +88,7 @@ IF(matrix_type .EQ. mtype_unres_dense)THEN
 ELSE
    UNRES=.FALSE.
 ENDIF
+iprint=SETTING%SCHEME%INTPRINT
 call init_dftmemvar
 CALL LSTIMER('START',TS,TE,LUPRI)
 call initDFTdatatype(DFTDATA)
@@ -114,7 +118,7 @@ CALL LS_DZERO(DFTDATA%FKSM,nbast*nbast*ndmat2)
 
 call II_XC_TransformDmatToAOFull(D,ndmat,nbast,DmatAO,ndmat2,.TRUE.,setting,lupri)
 
-CALL II_DFT_KSM(SETTING,LUPRI,1,nbast,ndmat2,DmatAO,DFTDATA,EDFT2,UNRES)
+CALL II_DFT_KSM(SETTING,LUPRI,IPRINT,nbast,ndmat2,DmatAO,DFTDATA,EDFT2,UNRES)
 
 call mem_dft_dealloc(DmatAO)
 
@@ -188,7 +192,7 @@ real(realk),intent(in) :: DmatAO(nbast,nbast)
 !> The Kohn-Sham matrix
 real(realk),intent(inout) :: FmatAO(nbast,nbast)
 !
-INTEGER               :: i,j,ndmat2,idmat
+INTEGER               :: i,j,ndmat2,idmat,iprint
 TYPE(DFTDATATYPE)     :: DFTDATA
 REAL(REALK),pointer   :: EDFT2(:)
 REAL(REALK)           :: TS,TE,CPU1,CPU2,WALL1,WALL2,CPUTIME,WALLTIME,DUMMY(1,1)
@@ -225,7 +229,8 @@ DFTDATA%ndmat = ndmat2
 DFTDATA%nfmat = ndmat2
 call mem_dft_alloc(DFTDATA%FKSM,nbast,nbast,ndmat2)
 CALL LS_DZERO(DFTDATA%FKSM,nbast*nbast*ndmat2)
-CALL II_DFT_KSM(SETTING,LUPRI,1,nbast,ndmat2,DmatAO,DFTDATA,EDFT2,UNRES)
+iprint=SETTING%SCHEME%INTPRINT
+CALL II_DFT_KSM(SETTING,LUPRI,IPRINT,nbast,ndmat2,DmatAO,DFTDATA,EDFT2,UNRES)
 call mem_dft_dealloc(EDFT2)
 call DAXPY(nbast*nbast*ndmat2,0.5E0_realk,DFTDATA%FKSM,1,FmatAO,1)
 call mem_dft_dealloc(DFTDATA%FKSM)
@@ -374,7 +379,7 @@ REAL(REALK)           :: EDFT(ndmat)
 INTEGER               :: ndmat
 !
 TYPE(MATRIX)          :: temp
-INTEGER               :: i,j,ndmat2,idmat
+INTEGER               :: i,j,ndmat2,idmat,iprint
 TYPE(DFTDATATYPE)     :: DFTDATA
 REAL(REALK),pointer   :: DmatAO(:,:,:),EDFT2(:)
 REAL(REALK)           :: TS,TE,CPU1,CPU2,WALL1,WALL2,CPUTIME,WALLTIME
@@ -390,6 +395,7 @@ call init_dftmemvar
 CALL LSTIMER('START',TS,TE,LUPRI)
 call initDFTdatatype(DFTDATA)
 DFTDATA%nbast = nbast
+iprint=SETTING%SCHEME%INTPRINT
 ndmat2=ndmat
 IF(UNRES)ndmat2=2*ndmat
 call mem_dft_alloc(EDFT2,ndmat2)
@@ -407,7 +413,7 @@ RHOTHR = SETTING%scheme%DFT%RHOTHR
 SETTING%scheme%DFT%DFTHRI = DFTHRI*5000
 SETTING%scheme%DFT%RHOTHR = RHOTHR*5000
 
-CALL II_DFT_KSME(SETTING,LUPRI,1,nbast,ndmat2,DmatAO,DFTDATA,EDFT2,UNRES)
+CALL II_DFT_KSME(SETTING,LUPRI,iprint,nbast,ndmat2,DmatAO,DFTDATA,EDFT2,UNRES)
 
 call mem_dft_dealloc(DmatAO)
 
@@ -441,7 +447,6 @@ END SUBROUTINE II_get_xc_energy
 !> \author T. Kjaergaard
 !> \date 2008
 SUBROUTINE II_get_xc_geoderiv_molgrad(LUPRI,LUERR,SETTING,nbast,D,grad,natoms)
-use LSparameters
 IMPLICIT NONE
 !> the logical unit number for the output file
 INTEGER                   :: LUPRI
@@ -519,7 +524,7 @@ IF(nOrbitals .NE. nbast)&
 
 call II_XC_TransformDmatToAOFull_single(D,ndmat,nbast,DmatAO,ndmat2,.TRUE.,setting,lupri)
 
-CALL II_dft_geoderiv_molgrad(setting,LUPRI,1,nbast,ndmat,DmatAO,DFTDATA,UNRES)
+CALL II_dft_geoderiv_molgrad(setting,LUPRI,0,nbast,ndmat,DmatAO,DFTDATA,UNRES)
 CALL DCOPY(3*natoms,DFTDATA%grad,1,GRAD,1)
 CALL LSTIMER('II_get_xc_geoderiv_molgrad',TS,TE,LUPRI)
 call mem_dft_dealloc(DFTDATA%orb2atom)
@@ -975,7 +980,7 @@ ENDIF
 call mem_dft_alloc(DFTDATA%BMAT,nbast,nbast,nbmat)
 call II_XC_TransformDmatToAOFull_single(B,nbmat,nbast,DFTDATA%BMAT,nbmat,.FALSE.,setting,lupri)
 
-CALL II_DFT_geoderiv_kohnsham_mat(setting,LUPRI,1,nbast,1,DmatAO,DFTDATA,UNRES)
+CALL II_DFT_geoderiv_kohnsham_mat(setting,LUPRI,0,nbast,1,DmatAO,DFTDATA,UNRES)
 CALL DCOPY(3*natoms,DFTDATA%grad,1,GRAD,1)
 CALL LSTIMER('II_get_xc_geoderiv_FxDgrad',TS,TE,LUPRI)
 
@@ -1062,7 +1067,7 @@ ENDIF
 call mem_dft_alloc(DFTDATA%BMAT,nbast,nbast,nbmat)
 call II_XC_TransformDmatToAOFull_bc(A,B,nbast,DFTDATA%BMAT,nbmat,.FALSE.,setting,lupri)
 
-CALL II_DFT_geoderiv_linrspgrad(setting,LUPRI,1,nbast,1,DmatAO,DFTDATA,UNRES)
+CALL II_DFT_geoderiv_linrspgrad(setting,LUPRI,0,nbast,1,DmatAO,DFTDATA,UNRES)
 CALL DCOPY(3*natoms,DFTDATA%grad,1,GRAD,1)
 CALL LSTIMER('II_get_xc_geoderiv_GxDgrad',TS,TE,LUPRI)
 

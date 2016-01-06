@@ -1,21 +1,12 @@
 !Simple tools common for cc routines
 module cc_tools_module
    use,intrinsic :: iso_c_binding, only:c_f_pointer, c_loc, c_size_t
-
-!`DIL backend (depends on Fortran-2003/2008, MPI-3):
-#ifdef COMPILER_UNDERSTANDS_FORTRAN_2003
-#ifdef VAR_PTR_RESHAPE
-#ifdef VAR_MPI
-!#define DIL_ACTIVE
-!#define DIL_DEBUG_ON
-#endif
-#endif
-#endif
-
    use precision
    use memory_handling
 #ifdef VAR_MPI
+   use lsmpi_OneSided
    use lsmpi_type
+   use lsmpi_typeParam
    use lsmpi_module
    use infpar_module
 #endif
@@ -28,9 +19,9 @@ module cc_tools_module
    use reorder_frontend_module
    use tensor_interface_module
    use gpu_interfaces
-!#ifdef VAR_OPENACC
-!   use openacc, only: acc_is_present
-!#endif
+#ifdef VAR_OPENACC
+   use openacc, only: acc_handle_kind,acc_async_sync,acc_get_cuda_stream, acc_is_present
+#endif
 
    interface get_tpl_and_tmi
       module procedure get_tpl_and_tmi_fort, get_tpl_and_tmi_tensors
@@ -169,7 +160,11 @@ module cc_tools_module
       integer :: nelms,nvrs,nors
       integer :: gc,gd,gi,gj
       integer :: mingilej,maxgilej,mingcged,maxgcged
-      integer :: check, nfound, founds(t2%ntiles), mtile(t2%mode), ctile
+#ifdef VAR_PGI
+      integer :: check, nfound, founds(t2%ntiles), mtile(tensor_get_mode(t2)), ctile
+#else
+      integer :: check, nfound, founds(t2%ntiles), mtile(t2%get_mode()), ctile
+#endif
       logical :: Already_in,contributed
 
 #ifdef VAR_MPI
@@ -183,17 +178,30 @@ module cc_tools_module
       nvr = nv * (nv + 1) / 2
       nor = no * (no + 1) / 2
 
+#ifdef VAR_PGI
       nvrs = tpl%tdim(2)
       nors = tpl%tdim(1)
+#else
+      nvrs = tpl%get_tdim_idx(2)
+      nors = tpl%get_tdim_idx(1)
+#endif
 
       call mem_alloc(buf1,t2%tsize)
       call mem_alloc(buf2,t2%tsize)
 
+#ifdef VAR_PGI
       do lt = 1, tpl%nlti
+#else
+      do lt = 1, tpl%get_nlti()
+#endif
 
          gtnr = tpl%ti(lt)%gt
 
-         call get_midx(gtnr,otpl,tpl%ntpm,tpl%mode)
+#ifdef VAR_PGI
+         call get_midx(gtnr,otpl,tpl%ntpm,tensor_get_mode(tpl))
+#else
+         call get_midx(gtnr,otpl,tpl%ntpm,tpl%get_mode())
+#endif
 
          !Facilitate access
 !        call c_f_pointer(c_loc(tpl%ti(lt)%t),tpm,shape=tpl%ti(lt)%d(1:2)) !`DIL
@@ -207,9 +215,15 @@ module cc_tools_module
 
          !build list of tiles to get for the current tpl tile
          !get offset for tile counting
+#ifdef VAR_PGI
          do j=1,tpl%mode
             otpl(j)=(otpl(j)-1)*tpl%tdim(j)
          enddo
+#else
+         do j=1,tpl%get_mode()
+            otpl(j)=(otpl(j)-1)*tpl%get_tdim_idx(j)
+         enddo
+#endif
 
          dcged = tpl%ti(lt)%d(2)
          dilej = tpl%ti(lt)%d(1)
@@ -227,9 +241,17 @@ module cc_tools_module
 
                call calc_i_geq_j(gcged,nv,c,d)
 
-               mtile = [ (c-1)/t2%tdim(1)+1 , (d-1)/t2%tdim(2)+1, (j-1)/t2%tdim(3)+1, (i-1)/t2%tdim(4)+1 ]
+#ifdef VAR_PGI
+               mtile = [ (c-1)/t2%tdim(1)+1 , (d-1)/t2%tdim(2)+1,&
+                       & (j-1)/t2%tdim(3)+1,  (i-1)/t2%tdim(4)+1 ]
 
-               ctile = get_cidx(mtile,t2%ntpm,t2%mode)
+               ctile = get_cidx(mtile,t2%ntpm,tensor_get_mode(t2))
+#else
+               mtile = [ (c-1)/t2%get_tdim_idx(1)+1 , (d-1)/t2%get_tdim_idx(2)+1,&
+                       & (j-1)/t2%get_tdim_idx(3)+1,  (i-1)/t2%get_tdim_idx(4)+1 ]
+
+               ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
+#endif
 
                Already_in = .false.
 
@@ -257,12 +279,20 @@ module cc_tools_module
 
             ctile = founds(check)
 
-            call get_midx(ctile,mtile,t2%ntpm,t2%mode)
+#ifdef VAR_PGI
+            call get_midx(ctile,mtile,t2%ntpm,tensor_get_mode(t2))
+#else
+            call get_midx(ctile,mtile,t2%ntpm,t2%get_mode())
+#endif
 
             call get_tile_dim(tdim,t2,mtile)
 
             nelms = 1
-            do i=1,t2%mode
+#ifdef VAR_PGI
+            do i=1,tensor_get_mode(t2)
+#else
+            do i=1,t2%get_mode()
+#endif
                nelms = nelms * tdim(i)
             enddo
 
@@ -292,10 +322,17 @@ module cc_tools_module
 #endif
 
             !get offset for tile counting
-            ot2(1)=(mtile(1)-1)*t2%tdim(1)
-            ot2(2)=(mtile(2)-1)*t2%tdim(2)
-            ot2(3)=(mtile(3)-1)*t2%tdim(3)
-            ot2(4)=(mtile(4)-1)*t2%tdim(4)
+#ifdef VAR_PGI
+            ot2(1)=(mtile(1)-1)*tensor_get_tdim_idx(t2,1)
+            ot2(2)=(mtile(2)-1)*tensor_get_tdim_idx(t2,2)
+            ot2(3)=(mtile(3)-1)*tensor_get_tdim_idx(t2,3)
+            ot2(4)=(mtile(4)-1)*tensor_get_tdim_idx(t2,4)
+#else
+            ot2(1)=(mtile(1)-1)*t2%get_tdim_idx(1)
+            ot2(2)=(mtile(2)-1)*t2%get_tdim_idx(2)
+            ot2(3)=(mtile(3)-1)*t2%get_tdim_idx(3)
+            ot2(4)=(mtile(4)-1)*t2%get_tdim_idx(4)
+#endif
 
             da = tdim(1)
             db = tdim(2)
@@ -358,11 +395,19 @@ module cc_tools_module
 
 
 
-      do lt = 1, tmi%nlti
+#ifdef VAR_PGI
+      do lt = 1, tensor_get_nlti(tmi)
+#else
+      do lt = 1, tmi%get_nlti()
+#endif
 
          gtnr = tmi%ti(lt)%gt
 
-         call get_midx(gtnr,otmi,tmi%ntpm,tmi%mode)
+#ifdef VAR_PGI
+         call get_midx(gtnr,otmi,tmi%ntpm,tensor_get_mode(tmi))
+#else
+         call get_midx(gtnr,otmi,tmi%ntpm,tmi%get_mode())
+#endif
 
          !Facilitate access
 !        call c_f_pointer(c_loc(tmi%ti(lt)%t),tpm,shape=tmi%ti(lt)%d(1:2)) !`DIL
@@ -376,9 +421,15 @@ module cc_tools_module
 
          !build list of tiles to get for the current tmi tile
          !get offset for tile counting
-         do j=1,tmi%mode
-            otmi(j)=(otmi(j)-1)*tmi%tdim(j)
+#ifdef VAR_PGI
+         do j=1,tensor_get_mode(tmi)
+            otmi(j)=(otmi(j)-1)*tensor_get_tdim_idx(tmi,j)
          enddo
+#else
+         do j=1,tmi%get_mode()
+            otmi(j)=(otmi(j)-1)*tmi%get_tdim_idx(j)
+         enddo
+#endif
 
          dcged = tmi%ti(lt)%d(2)
          dilej = tmi%ti(lt)%d(1)
@@ -396,9 +447,17 @@ module cc_tools_module
 
                call calc_i_geq_j(gcged,nv,c,d)
 
-               mtile = [ (c-1)/t2%tdim(1)+1 , (d-1)/t2%tdim(2)+1, (j-1)/t2%tdim(3)+1, (i-1)/t2%tdim(4)+1 ]
+#ifdef VAR_PGI
+               mtile = [ (c-1)/tensor_get_tdim_idx(t2,1)+1 , (d-1)/tensor_get_tdim_idx(t2,2)+1, &
+                        &(j-1)/tensor_get_tdim_idx(t2,3)+1,  (i-1)/tensor_get_tdim_idx(t2,4)+1 ]
 
-               ctile = get_cidx(mtile,t2%ntpm,t2%mode)
+               ctile = get_cidx(mtile,t2%ntpm,tensor_get_mode(t2))
+#else
+               mtile = [ (c-1)/t2%get_tdim_idx(1)+1 , (d-1)/t2%get_tdim_idx(2)+1, &
+                        &(j-1)/t2%get_tdim_idx(3)+1,  (i-1)/t2%get_tdim_idx(4)+1 ]
+
+               ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
+#endif
 
                Already_in = .false.
 
@@ -426,12 +485,20 @@ module cc_tools_module
 
             ctile = founds(check)
 
-            call get_midx(ctile,mtile,t2%ntpm,t2%mode)
+#ifdef VAR_PGI
+            call get_midx(ctile,mtile,t2%ntpm,tensor_get_mode(t2))
+#else
+            call get_midx(ctile,mtile,t2%ntpm,t2%get_mode())
+#endif
 
             call get_tile_dim(tdim,t2,mtile)
 
             nelms = 1
-            do i=1,t2%mode
+#ifdef VAR_PGI
+            do i=1,tensor_get_mode(t2)
+#else
+            do i=1,t2%get_mode()
+#endif
                nelms = nelms * tdim(i)
             enddo
 
@@ -461,10 +528,17 @@ module cc_tools_module
 #endif
 
             !get offset for tile counting
-            ot2(1)=(mtile(1)-1)*t2%tdim(1)
-            ot2(2)=(mtile(2)-1)*t2%tdim(2)
-            ot2(3)=(mtile(3)-1)*t2%tdim(3)
-            ot2(4)=(mtile(4)-1)*t2%tdim(4)
+#ifdef VAR_PGI
+            ot2(1)=(mtile(1)-1)*tensor_get_tdim_idx(t2,1)
+            ot2(2)=(mtile(2)-1)*tensor_get_tdim_idx(t2,2)
+            ot2(3)=(mtile(3)-1)*tensor_get_tdim_idx(t2,3)
+            ot2(4)=(mtile(4)-1)*tensor_get_tdim_idx(t2,4)
+#else
+            ot2(1)=(mtile(1)-1)*t2%get_tdim_idx(1)
+            ot2(2)=(mtile(2)-1)*t2%get_tdim_idx(2)
+            ot2(3)=(mtile(3)-1)*t2%get_tdim_idx(3)
+            ot2(4)=(mtile(4)-1)*t2%get_tdim_idx(4)
+#endif
 
             da = tdim(1)
             db = tdim(2)
@@ -577,7 +651,7 @@ module cc_tools_module
    !> \author Patrick Ettenhuber
    !> \date December 2012
    subroutine get_a22_and_prepb22_terms_ex(w0,w1,w2,w3,tpl,tmi,no,nv,nb,fa,fg,la,lg,&
-         &xo,yo,xv,yv,om2,sio4,s,wszes,lo,twork,tcomm,order,rest_occ_om2,scal)
+         &xo,yo,xv,yv,om2,sio4,s,wszes,lo,twork,tcomm,order,rest_occ_om2,scal,o2ilej,dil_lock_out)
       implicit none
       !> W0 SIZE
       integer(kind=8),intent(in)  :: wszes(4)
@@ -588,7 +662,8 @@ module cc_tools_module
       real(realk),intent(inout) :: w3(wszes(4))
       !> the t+ and t- combinations with a value of the amplitudes with the
       !diagonal elements divided by two
-      type(tensor),intent(inout) :: tpl,tmi
+      type(tensor),intent(inout) :: tpl,tmi !tpl[nor,nvr],tmi[nor,nvr]
+      type(tensor),intent(inout),optional :: o2ilej !o2ilej[nv,nv,nor]
       !> number of occupied, virutal and ao indices
       integer, intent(in) :: no,nv,nb
       !> first alpha and first gamma indices of the current loop
@@ -605,6 +680,7 @@ module cc_tools_module
       !> scheme
       integer,intent(in) :: s
       logical,intent(in) :: lo
+      logical,intent(in),optional:: dil_lock_out
       !timing information
       real(realk) :: twork,tcomm
       integer,optional,intent(in) :: order(4)
@@ -618,6 +694,18 @@ module cc_tools_module
       integer :: faleg,laleg,laleg_req,i,nerrors
       integer, parameter :: nids = 15
       integer :: nids_use
+!{`DIL:
+     integer:: nors,nvrs
+     character(256):: tcs
+#ifdef VAR_MPI
+     type(dil_tens_contr_t):: tch
+     integer(INTL):: dil_mem,l0
+     integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
+     integer(INTD):: ddims(MAX_TENSOR_RANK),ldims(MAX_TENSOR_RANK),rdims(MAX_TENSOR_RANK)
+     integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
+#endif
+     real(realk):: r0
+!}
 #ifdef VAR_OPENACC
       integer(kind=acc_handle_kind) :: acc_h(nids),transp
       integer,parameter             :: lsacc_sync    = acc_async_sync
@@ -869,6 +957,7 @@ module cc_tools_module
 #endif
 #endif
 
+#ifdef VAR_MPI
       case(2)
 
          if( s0 - tred*nvr > s2 - nor*nvr)then
@@ -910,6 +999,95 @@ module cc_tools_module
          call tensor_gather(1.0E0_realk,tmi,0.0E0_realk,w2,(i8*nor)*nvr,oo=[2,1],wrk=buf,iwrk=nbuf)
          !(w3.2):sigma- [alpha<=gamma i<=j] = (w2):I- [alpha<=gamma c>=d] * (w2):t- [c>=d i>=j]
          call dgemm('n','n',tred,nor,nvr,0.5E0_realk,w0,tred,w2,nvr,0.0E0_realk,w3(tred*nor+1),tred)
+
+      case(1) !`DIL: Scheme 1 only
+         !!SYMMETRIC COMBINATION:
+         ! (w2): I[beta delta alpha gamma] <= (w1): I[alpha beta gamma delta]
+         call array_reorder_4d(1.0E0_realk,w1,la,nb,lg,nb,[2,4,1,3],0.0E0_realk,w2)
+         !(w0):I+ [delta alpha<=gamma beta] <= (w1):I [alpha beta gamma delta] + (w1):I[alpha delta gamma beta]
+         call get_I_plusminus_le(w2,'+',fa,fg,la,lg,nb,tlen,tred,goffs,s2,1,tred)
+         !(w0):I+ [delta alpha<=gamma c] = (w0):I+ [delta alpha<=gamma beta] * Lambda^h[beta c]
+         call dgemm('t','n',nb*tred,nv,nb,1.0E0_realk,w2,nb,yv,nb,0.0E0_realk,w0,nb*tred)
+         !(w2):I+ [alpha<=gamma c d] = (w0):I+ [delta, alpha<=gamma c] ^T * Lambda^h[delta d]
+         call dgemm('t','n',tred*nv,nv,nb,1.0E0_realk,w0,nb,yv,nb,0.0E0_realk,w2,nv*tred)
+         !(w0):I+ [alpha<=gamma c>=d] <= (w0):I+ [alpha<=gamma c d] 
+         call get_I_cged(w0,w2,tred,nv)
+         !(w3.1):sigma+ [alpha<=gamma i>=j] = (w0):I+ [alpha<=gamma c>=d] * (w0):t+ [c>=d i>=j]
+!        call dgemm('n','n',tred,nor,nvr,0.5E0_realk,w0,tred,tpl,nvr,0.0E0_realk,w3,tred)
+         if(DIL_DEBUG) then !`DIL: Tensor contraction 6
+          write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 6:",3(1x,i7))')&
+          &infpar%lg_mynum,infpar%mynum,nor,nvr,tred
+         endif
+         call dil_array_init(w3,i8*tred*nor)
+         tcs='D(z,y)+=L(z,x)*R(y,x)'
+         call dil_clean_tens_contr(tch)
+         tens_rank=2; tens_dims(1:tens_rank)=(/int(tred,INTD),int(nor,INTD)/)
+         call dil_set_tens_contr_args(tch,'d',errc,tens_rank,tens_dims,w3)
+         if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC6: DA: ',infpar%lg_mynum,errc
+         if(errc.ne.0) call lsquit('ERROR(get_a22_and_prepb22_terms_exd): TC6: Destination arg set failed!',-1)
+         tens_rank=2; tens_dims(1:tens_rank)=(/int(tred,INTD),int(nvr,INTD)/)
+         call dil_set_tens_contr_args(tch,'l',errc,tens_rank,tens_dims,w0)
+         if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC6: LA: ',infpar%lg_mynum,errc
+         if(errc.ne.0) call lsquit('ERROR(get_a22_and_prepb22_terms_exd): TC6: Left arg set failed!',-1)
+         call dil_set_tens_contr_args(tch,'r',errc,tens_distr=tpl)
+         if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC6: RA: ',infpar%lg_mynum,errc
+         if(errc.ne.0) call lsquit('ERROR(get_a22_and_prepb22_terms_exd): TC6: Right arg set failed!',-1)
+         call dil_set_tens_contr_spec(tch,tcs,errc,alpha=0.5E0_realk)
+         if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC6: CC: ',infpar%lg_mynum,errc
+         if(errc.ne.0) call lsquit('ERROR(get_a22_and_prepb22_terms_exd): TC6: Contr spec set failed!',-1)
+         dil_mem=dil_get_min_buf_size(tch,errc)
+         if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC6: BS: ',infpar%lg_mynum,errc,dil_mem
+         if(errc.ne.0) call lsquit('ERROR(get_a22_and_prepb22_terms_exd): TC6: Buf size set failed!',-1)
+         dil_mem=dil_buf_size*8_INTL; call dil_prepare_buffer(tch,dil_mem,errc,dil_buffer)
+         if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC6: Buf alloc failed!',-1)
+         call dil_tensor_contract(tch,DIL_TC_EACH,dil_mem,errc,locked=dil_lock_out)
+         if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC6: TC: ',infpar%lg_mynum,errc
+         if(errc.ne.0) call lsquit('ERROR(get_a22_and_prepb22_terms_exd): TC6: Tens contr failed!',-1)
+
+         !!ANTI-SYMMETRIC COMBINATION:
+         ! (w2): I[beta delta alpha gamma] <= (w1): I[alpha beta gamma delta]
+         call array_reorder_4d(1.0E0_realk,w1,la,nb,lg,nb,[2,4,1,3],0.0E0_realk,w2)
+         !(w0):I- [delta alpha<=gamma beta] <= (w1):I [alpha beta gamma delta] + (w1):I[alpha delta gamma beta]
+         call get_I_plusminus_le(w2,'-',fa,fg,la,lg,nb,tlen,tred,goffs,s2,1,tred)
+         !(w0):I- [delta alpha<=gamma c] = (w0):I- [delta alpha<=gamma beta] * Lambda^h[beta c]
+         call dgemm('t','n',nb*tred,nv,nb,1.0E0_realk,w2,nb,yv,nb,0.0E0_realk,w0,nb*tred)
+         !(w2):I- [alpha<=gamma c d] = (w0):I- [delta, alpha<=gamma c] ^T * Lambda^h[delta d]
+         call dgemm('t','n',tred*nv,nv,nb,1.0E0_realk,w0,nb,yv,nb,0.0E0_realk,w2,nv*tred)
+         !(w0):I- [alpha<=gamma c<=d] <= (w2):I- [alpha<=gamma c d]
+         call get_I_cged(w0,w2,tred,nv)
+         !(w3.2):sigma- [alpha<=gamma i<=j] = (w0):I- [alpha<=gamma c>=d] * (w0):t- [c>=d i>=j]
+!        call dgemm('n','n',tred,nor,nvr,0.5E0_realk,w0,tred,tmi,nvr,0.0E0_realk,w3(tred*nor+1),tred)
+         if(DIL_DEBUG) then !`DIL: Tensor contraction 7
+          write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 7:",3(1x,i7))')&
+          &infpar%lg_mynum,infpar%mynum,nor,nvr,tred
+         endif
+         call dil_array_init(w3(tred*nor+1:),i8*tred*nor)
+         tcs='D(z,y)+=L(z,x)*R(y,x)'
+         call dil_clean_tens_contr(tch)
+         tens_rank=2; tens_dims(1:tens_rank)=(/int(tred,INTD),int(nor,INTD)/)
+         call dil_set_tens_contr_args(tch,'d',errc,tens_rank,tens_dims,w3(tred*nor+1:))
+         if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC7: DA: ',infpar%lg_mynum,errc
+         if(errc.ne.0) call lsquit('ERROR(get_a22_and_prepb22_terms_exd): TC7: Destination arg set failed!',-1)
+         tens_rank=2; tens_dims(1:tens_rank)=(/int(tred,INTD),int(nvr,INTD)/)
+         call dil_set_tens_contr_args(tch,'l',errc,tens_rank,tens_dims,w0)
+         if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC7: LA: ',infpar%lg_mynum,errc
+         if(errc.ne.0) call lsquit('ERROR(get_a22_and_prepb22_terms_exd): TC7: Left arg set failed!',-1)
+         call dil_set_tens_contr_args(tch,'r',errc,tens_distr=tmi)
+         if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC7: RA: ',infpar%lg_mynum,errc
+         if(errc.ne.0) call lsquit('ERROR(get_a22_and_prepb22_terms_exd): TC7: Right arg set failed!',-1)
+         call dil_set_tens_contr_spec(tch,tcs,errc,alpha=0.5E0_realk)
+         if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC7: CC: ',infpar%lg_mynum,errc
+         if(errc.ne.0) call lsquit('ERROR(get_a22_and_prepb22_terms_exd): TC7: Contr spec set failed!',-1)
+         dil_mem=dil_get_min_buf_size(tch,errc)
+         if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC7: BS: ',infpar%lg_mynum,errc,dil_mem
+         if(errc.ne.0) call lsquit('ERROR(get_a22_and_prepb22_terms_exd): TC7: Buf size set failed!',-1)
+         dil_mem=dil_buf_size*8_INTL; call dil_prepare_buffer(tch,dil_mem,errc,dil_buffer)
+         if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC7: Buf alloc failed!',-1)
+         call dil_tensor_contract(tch,DIL_TC_EACH,dil_mem,errc,locked=dil_lock_out)
+         if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC7: TC: ',infpar%lg_mynum,errc
+         if(errc.ne.0) call lsquit('ERROR(get_a22_and_prepb22_terms_exd): TC7: Tens contr failed!',-1)
+
+#endif
       case default
          call lsquit("ERROR(get_a22_and_prepb22_terms_ex): wrong scheme on input",-1)
       end select
@@ -917,13 +1095,19 @@ module cc_tools_module
       !COMBINE THE TWO SIGMAS OF W3 IN W2
       !(w2):sigma[alpha<=gamma i<=j]=0.5*(w3.1):sigma+ [alpha<=gamma i<=j] + 0.5*(w3.2):sigma- [alpha <=gamm i<=j]
       !(w2):sigma[alpha>=gamma i<=j]=0.5*(w3.1):sigma+ [alpha<=gamma i<=j] - 0.5*(w3.2):sigma- [alpha <=gamm i<=j]
-      call combine_and_transform_sigma(om2,w0,w2,w3,s0,s2,s3,xv,xo,sio4,nor,tlen,tred,fa,fg,la,lg,&
-         &no,nv,nb,goffs,aoffs,s,lo,twork,tcomm,order=order,rest_occ_om2=rest_occ_om2,scal=scal,sio4_ilej = (s/=2))
+      if(s == 1) then
+       call combine_and_transform_sigma(om2,w0,w2,w3,s0,s2,s3,xv,xo,sio4,nor,tlen,tred,fa,fg,la,lg,&
+             &no,nv,nb,goffs,aoffs,s,lo,twork,tcomm,order=order,rest_occ_om2=rest_occ_om2,scal=scal,&
+             sio4_ilej = .false.,o2tens=o2ilej)
+      else
+       call combine_and_transform_sigma(om2,w0,w2,w3,s0,s2,s3,xv,xo,sio4,nor,tlen,tred,fa,fg,la,lg,&
+             &no,nv,nb,goffs,aoffs,s,lo,twork,tcomm,order=order,rest_occ_om2=rest_occ_om2,scal=scal,&
+             sio4_ilej = (s/=2))
+      endif
 
       call time_start_phase(PHASE_WORK, at=twork)
    end subroutine get_a22_and_prepb22_terms_ex
 
-#ifdef DIL_ACTIVE
    !> \brief calculate a and b terms in a Kobayashi fashion
    !> \author Patrick Ettenhuber, Dmitry I. Lyakh (`DIL)
    !> \date December 2012
@@ -963,17 +1147,16 @@ module cc_tools_module
       integer :: goffs,aoffs,tlen,tred,nor,nvr
       integer(kind=8) :: s0, s2, s3
 !{`DIL:
-#ifdef DIL_ACTIVE
-     integer:: nors,nvrs,scheme
+     integer:: nors,nvrs
      character(256):: tcs
+#ifdef VAR_MPI
      type(dil_tens_contr_t):: tch
      integer(INTL):: dil_mem,l0
      integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
      integer(INTD):: ddims(MAX_TENSOR_RANK),ldims(MAX_TENSOR_RANK),rdims(MAX_TENSOR_RANK)
      integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
-     real(realk):: r0
-     integer(INTD):: sch_sym=1
 #endif
+     real(realk):: r0
 !}
 
       call time_start_phase(PHASE_WORK)
@@ -1027,7 +1210,7 @@ module cc_tools_module
       endif
 
       select case(s)
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
       case(1) !`DIL: Scheme 1 only
          !!SYMMETRIC COMBINATION:
          ! (w2): I[beta delta alpha gamma] <= (w1): I[alpha beta gamma delta]
@@ -1125,14 +1308,12 @@ module cc_tools_module
       s0 = wszes(1)
       s2 = wszes(3)
       s3 = wszes(4)
-      if(s==1) then; scheme=sch_sym; else; scheme=s; endif  !`DIL: remove
       call combine_and_transform_sigma(om2,w0,w2,w3,s0,s2,s3,xv,xo,sio4,nor,tlen,tred,fa,fg,la,lg,&
-         &no,nv,nb,goffs,aoffs,scheme,lo,twork,tcomm,order=order,rest_occ_om2=rest_occ_om2,scal=scal,& !`DIL: scheme --> s
+         &no,nv,nb,goffs,aoffs,s,lo,twork,tcomm,order=order,rest_occ_om2=rest_occ_om2,scal=scal,&
          &sio4_ilej=(s/=2.and.s/=1),o2tens=o2ilej)
 
       call time_start_phase(PHASE_WORK, at=twork)
    end subroutine get_a22_and_prepb22_terms_exd
-#endif
 
    !> \brief Combine sigma matrixes in symmetric and antisymmetric combinations 
    !> \author Patrick Ettenhuber
@@ -1192,7 +1373,7 @@ module cc_tools_module
       integer ::occ,gamm,alpha,case_sel,full1,full2,offset1,offset2
       integer :: l1,l2,lsa,lsg,gamm_i_b,a,b,full1T,full2T,jump,ft1,ft2
       logical               :: second_trafo_step
-      real(realk),pointer   :: dumm(:)
+      real(realk),pointer   :: om_ptr(:)
       integer               :: mv((nv*nv)/2),st,dims(2),no2
       real(realk),pointer   :: source(:,:),drain(:,:)
       integer(kind=ls_mpik) :: mode
@@ -1204,9 +1385,9 @@ module cc_tools_module
       real(realk), pointer  :: h1(:,:,:,:), t1(:,:,:), h(:)
 #endif
       !$ integer, external  :: omp_get_thread_num,omp_get_num_threads,omp_get_max_threads
-#ifdef DIL_ACTIVE
 !{`DIL:
      character(256):: tcs
+#ifdef VAR_MPI
      type(dil_tens_contr_t):: tch0
      integer(INTL):: dil_mem,l0
      integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
@@ -1524,7 +1705,7 @@ module cc_tools_module
          call dgemm('t','n',nv,nor*full1,full2,1.0E0_realk,xvirt(fg+goffs),nb,w2,full2,0.0E0_realk,w3,nv)
          !transform alpha -> a , order is now sigma [ a b i j]
          if(s == 1) then !`DIL: Tensor contraction 8
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
           if(DIL_DEBUG) then
            write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 8:")')&
             &infpar%lg_mynum,infpar%mynum
@@ -1556,8 +1737,6 @@ module cc_tools_module
           call dil_tensor_contract(tch0,DIL_TC_EACH,dil_mem,errc,locked=lock_outside)
           if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC8: TC: ',infpar%lg_mynum,errc
           if(errc.ne.0) call lsquit('ERROR(combine_and_transform_sigma): TC8: Tens contr failed!',-1)
-#else
-          call lsquit('ERROR(combine_and_transform_sigma): This part (7) of Scheme 1 requires DIL backend!',-1)
 #endif
          else
             call dgemm('t','t',nv,nv*nor,full1,1.0E0_realk,xvirt(fa),nb,w3,nor*nv,0.0E0_realk,w2,nv)
@@ -1574,17 +1753,14 @@ module cc_tools_module
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
                      call assign_in_subblocks(omega%elm1,'+',w2,o2v2,scal2=scaleitby)
 #else
-                     !$OMP WORKSHARE
-                     omega%elm1(1_long:o2v2) = omega%elm1(1_long:o2v2) + scaleitby * w2(1_long:o2v2)
-                     !$OMP END WORKSHARE
+                     om_ptr => omega%elm1
+                     call daxpy(o2v2,scaleitby,w2,1,om_ptr,1)
 #endif
                   endif
                else if(s==2)then
 #ifdef VAR_MPI
                   if( .not.alloc_in_dummy.and.lock_outside )call tensor_lock_wins(omega,'s',mode)
-                  !$OMP WORKSHARE
-                  w2(1_long:o2v2) = scaleitby*w2(1_long:o2v2)
-                  !$OMP END WORKSHARE
+                  call dscal(o2v2,scaleitby,w2,1)
                   call time_start_phase(PHASE_COMM, at=twork)
                   call tensor_add(omega,1.0E0_realk,w2,wrk=w3,iwrk=s3)
                   call time_start_phase(PHASE_WORK, at=tcomm)
@@ -1592,8 +1768,8 @@ module cc_tools_module
                endif
             else
 #ifdef VAR_LSDEBUG
-               if(s/=4)call lsquit("ERROR(combine_and_transform_sigma)not implemented for other schemes than 4",-1)
-               if(s/=4)call lsquit("ERROR(combine_and_transform_sigma)only implemented for pairs for now",-1)
+               if(s/=4)call lsquit("ERROR(combine_and_transform_sigma): not implemented for other schemes than 4",-1)
+               if(s/=4)call lsquit("ERROR(combine_and_transform_sigma): only implemented for pairs for now",-1)
 #endif
                pos1 = 1
                call array_reorder_2d(scaleitby,w2(pos1:nv*nv+pos1-1),nv,nv,[2,1],1.0E0_realk,omega%elm1)
@@ -1631,7 +1807,7 @@ module cc_tools_module
             call dgemm('t','n',nv,nor*full1T,full2T,1.0E0_realk,xvirt(l1),nb,w2,full2T,0.0E0_realk,w3,nv)
             !transform alpha -> , order is now sigma[b a i j]
             if(s == 1)then !`DIL: Tensor contraction 9
-#ifdef DIL_ACTIVE
+#ifdef VAR_MPI
              if(DIL_DEBUG) then
               write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 9:")')&
                &infpar%lg_mynum,infpar%mynum
@@ -1663,8 +1839,6 @@ module cc_tools_module
              call dil_tensor_contract(tch0,DIL_TC_EACH,dil_mem,errc,locked=lock_outside)
              if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC9: TC: ',infpar%lg_mynum,errc
              if(errc.ne.0) call lsquit('ERROR(combine_and_transform_sigma): TC9: Tens contr failed!',-1)
-#else
-             call lsquit('ERROR(combine_and_transform_sigma): This part (8) of Scheme 1 requires DIL backend!',-1)
 #endif
             else
                call dgemm('t','t',nv,nv*nor,full1T,1.0E0_realk,xvirt(l2),nb,w3,nor*nv,0.0E0_realk,w2,nv)
@@ -1678,18 +1852,15 @@ module cc_tools_module
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
                         call assign_in_subblocks(omega%elm1,'+',w2,o2v2,scal2=scaleitby)
 #else
-                        !$OMP WORKSHARE
-                        omega%elm1(1_long:o2v2) = omega%elm1(1_long:o2v2) + scaleitby * w2(1_long:o2v2)
-                        !$OMP END WORKSHARE
+                        om_ptr => omega%elm1
+                        call daxpy(o2v2,scaleitby,w2,1,om_ptr,1)
 #endif
                      endif
                   else if(s==2)then
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
                      call assign_in_subblocks(w2,'=',w2,o2v2,scal2=scaleitby)
 #else
-                     !$OMP WORKSHARE
-                     w2(1_long:o2v2) = scaleitby*w2(1_long:o2v2)
-                     !$OMP END WORKSHARE
+                     call dscal(o2v2,scaleitby,w2,1)
 #endif
                      call time_start_phase(PHASE_COMM, at=twork)
                      call tensor_add(omega,1.0E0_realk,w2,wrk=w3,iwrk=s3)
@@ -1733,8 +1904,8 @@ module cc_tools_module
             call dgemm('t','t',no2,no2*nor,full1,1.0E0_realk,xocc(fa),nb,w3,nor*no2,1.0E0_realk,sio4%elm1,no2)
          else
             select case(s)
+#ifdef VAR_MPI
             case(1)
-#ifdef DIL_ACTIVE
              if(DIL_DEBUG) then !`DIL: Tensor contraction 10
               write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 10:")')&
                &infpar%lg_mynum,infpar%mynum
@@ -1766,14 +1937,10 @@ module cc_tools_module
              call dil_tensor_contract(tch0,DIL_TC_EACH,dil_mem,errc,locked=lock_outside)
              if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC10: TC: ',infpar%lg_mynum,errc
              if(errc.ne.0) call lsquit('ERROR(combine_and_transform_sigma): TC10: Tens contr failed!',-1)
-#else
-             call lsquit('ERROR(combine_and_transform_sigma): This part (9) of Scheme 1 requires DIL backend!',-1)
-#endif
             case(2)
                call dgemm('t','t',no2,no2*nor,full1,1.0E0_realk,xocc(fa),nb,w3,nor*no2,0.0E0_realk,w2,no2)
 
                call squareup_block_triangular_squarematrix(w2,no,no,do_block_transpose = .true.)
-#ifdef VAR_MPI
                if( lock_outside .and..not. alloc_in_dummy )call tensor_lock_wins(sio4,'s',mode)
                call time_start_phase(PHASE_COMM, at=twork)
                call tensor_add(sio4,1.0E0_realk,w2,wrk=w3,iwrk=s3)
@@ -1831,8 +1998,8 @@ module cc_tools_module
                call dgemm('t','t',no2,no2*nor,full1T,1.0E0_realk,xocc(l2),nb,w3,nor*no2,1.0E0_realk,sio4%elm1,no2)
             else
                select case(s)
+#ifdef VAR_MPI
                case(1)
-#ifdef DIL_ACTIVE
                 if(DIL_DEBUG) then !`DIL: Tensor contraction 11
                  write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 11:")')&
                   &infpar%lg_mynum,infpar%mynum
@@ -1864,13 +2031,9 @@ module cc_tools_module
                 call dil_tensor_contract(tch0,DIL_TC_EACH,dil_mem,errc,locked=lock_outside)
                 if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC11: TC: ',infpar%lg_mynum,errc
                 if(errc.ne.0) call lsquit('ERROR(combine_and_transform_sigma): TC11: Tens contr failed!',-1)
-#else
-                call lsquit('ERROR(combine_and_transform_sigma): This part (10) of Scheme 1 requires DIL backend!',-1)
-#endif
                case(2)
                   call dgemm('t','t',no2,no2*nor,full1T,1.0E0_realk,xocc(l2),nb,w3,nor*no2,0.0E0_realk,w2,no2)
                   call squareup_block_triangular_squarematrix(w2,no,no,do_block_transpose = .true.)
-#ifdef VAR_MPI
                   call time_start_phase(PHASE_COMM, at=twork)
                   if( lock_outside .and..not. alloc_in_dummy )call tensor_lock_wins(sio4,'s',mode)
                   call tensor_add(sio4,1.0E0_realk,w2,wrk=w3,iwrk=s3)
@@ -1906,7 +2069,6 @@ module cc_tools_module
             endif
          endif
       endif
-
 
    end subroutine combine_and_transform_sigma
 
@@ -2227,9 +2389,10 @@ module cc_tools_module
       integer(kind=8) :: o2v2,pos1,pos2,i,j,pos
       logical :: traf,np
       integer :: o(4)
+      real(realk), pointer :: om_ptr(:)
 !{`DIL:
-#ifdef DIL_ACTIVE
      character(256):: tcs
+#ifdef VAR_MPI
      type(dil_tens_contr_t):: tch
      integer(INTL):: dil_mem,l0
      integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
@@ -2289,23 +2452,20 @@ module cc_tools_module
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
             call assign_in_subblocks(om2%elm1,'+',w1,o2v2)
 #else
-            !$OMP WORKSHARE
-            om2%elm1(1:o2v2) = om2%elm1(1:o2v2) + w1(1:o2v2)
-            !$OMP END WORKSHARE
+            om_ptr => om2%elm1
+            call daxpy(o2v2,1.0E0_realk,w1,1,om_ptr,1)
 #endif
          endif
 
 
+#ifdef VAR_MPI
       else if(s==2.and.traf)then
 
-#ifdef VAR_MPI
          o = [1,2,3,4]
          call tensor_contract(0.5E0_realk,t2,sio4,[3,4],[1,2],2,1.0E0_realk,om2,o,force_sync=.true.)
-#endif
 
       else if(s==1)then
 
-#ifdef DIL_ACTIVE
          if(DIL_DEBUG) then !`DIL: Tensor contraction 12
           write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 12:",3(1x,i7))')&
           &infpar%lg_mynum,infpar%mynum
@@ -2623,7 +2783,8 @@ module cc_tools_module
             dims = [nb,nb,la,lg]
             tdim = [bs,bs,as,gs]
 
-            call tensor_get_ntpm(dims,tdim,4,ntpm,ntiles = ntiles)
+            ntpm = get_ntpm(dims,tdim,4)
+            ntiles = product(ntpm)
 
             do i = 1, ntiles
 
@@ -3765,8 +3926,10 @@ module cc_tools_module
      no=t1%dims(2)
      nb=Co%dims(1)
 
+#ifdef VAR_MPI
      ! synchronize singles data on slaves
      if(sync)call tensor_sync_replicated(t1)
+#endif
 
      ! get the T1 transformation matrices
      call tensor_cp_data(Cv,yv)

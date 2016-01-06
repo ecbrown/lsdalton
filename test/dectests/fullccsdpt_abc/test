@@ -17,9 +17,16 @@ f.add(string = 'Nuclear repulsion',
 f.add(from_string = 'Print frag. energies',
       to_string   = 'Single. prec. calc.?')
 
-f.add(from_string = 'CCSD correlation energy',
-      to_string   = 'CC Memory summary',
+f.add(string = 'orrelation energy',
       abs_tolerance = 1.0e-6)
+f.add(string = 'order energy',
+      abs_tolerance = 1.0e-6)
+f.add(string = 'Total CCSD',
+      abs_tolerance = 1.0e-6)
+
+#f.add(from_string = 'CCSD correlation energy',
+#      to_string   = 'CC Memory summary',
+#      abs_tolerance = 1.0e-6)
 
 # to ignore sign set                      ignore_sign = True   
 # to ignore numbers below 1.0e-4 set      ignore_below = 1.0e-4

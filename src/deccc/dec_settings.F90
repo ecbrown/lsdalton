@@ -34,7 +34,7 @@ contains
   !> configuration structure accordingly.
   !> \author Kasper Kristensen
   !> \date September 2010
-  SUBROUTINE config_dec_input(input,output,readword,word,fullcalc,doF12,doRIMP2)
+  SUBROUTINE config_dec_input(input,output,readword,word,fullcalc,doF12,doRI)
     implicit none
     !> Logical for keeping track of when to read
     LOGICAL,intent(inout)                :: READWORD
@@ -50,8 +50,8 @@ contains
     logical,intent(in) :: fullcalc
     !> do we do F12 calc (is a CABS basis required?)
     logical,intent(inout) :: doF12
-    !> do we do RIMP2 calc (is a AUX basis required?)
-    logical,intent(inout) :: doRIMP2
+    !> is a AUX basis required?
+    logical,intent(inout) :: doRI
     logical,save :: already_called = .false.
     integer :: nworkers
 
@@ -101,7 +101,6 @@ contains
        IF(WORD(1:13) == '*END OF INPUT') THEN
           EXIT
        END IF
-
 
 
        ! DEC INPUT INFO
@@ -164,42 +163,6 @@ contains
        case('.SNOOPDECFRAG')
           DECinfo%SNOOPdecfrag=.true.
 
-          ! CC RESPONSE
-          ! ===========
-       case('.LCCX')
-          DECinfo%lccx = .true.
-
-       case('.EXCITATIONENERGIES')
-          DECinfo%CCexci = .true.
-          read(input,*) DECinfo%JacobianNumEival
-
-       case('.JACOBIANLEFT')
-          DECinfo%JacobianLHTR = .true.
-
-       case('.JACOBIANTHR')
-          read(input,*) DECinfo%JacobianThr 
-
-       case('.JACOBIANMAXSUBSPACE')
-          read(input,*) DECinfo%JacobianMaxSubspace
-
-       case('.JACOBIANINITSUBSPACE')
-          read(input,*) DECinfo%JacobianInitialSubspace
-
-       case('.JACOBIANMAXITER')
-          read(input,*) DECinfo%JacobianMaxIter
-
-       case('.JACOBIANNOTPRECOND')
-          DECinfo%JacobianPrecond = .false.
-
-       case('.SINGLESEW1')
-          DECinfo%SinglesEW1 = .true.
-
-       case('.LW1')
-          DECinfo%LW1 = .true.
-
-       case('.P_EOM_MBPT2')
-          DECinfo%P_EOM_MBPT2 = .true.
-
 
        ! GENERAL INFO
        ! ============
@@ -220,7 +183,7 @@ contains
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
           DECinfo%NO_MO_CCSD  = .true.
-          doRIMP2 = .TRUE. !we need an Aux basis 
+          doRI = .TRUE. !we need an Aux basis 
 !       case('.LAOMP2') 
           !Keyword to calculate the Laplace Transfomed AO based MP2 energy
 !          call find_model_number_from_input(word, DECinfo%ccModel)
@@ -230,10 +193,15 @@ contains
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
           DECinfo%NO_MO_CCSD  = .true.
-          doRIMP2 = .TRUE. !we need an Aux basis 
+          doRI = .TRUE. !we need an Aux basis 
        case('.CC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
+       case('.RICC2')
+          call find_model_number_from_input(word, DECinfo%ccModel)
+          DECinfo%use_singles=.true. 
+          DECinfo%NO_MO_CCSD  = .true.
+          doRI = .TRUE. !we need an Aux basis 
        case('.CCD') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%CCDhack=.true.
@@ -362,6 +330,12 @@ contains
        case('.ONLYVIRTPART')
           ! Use only virtual partitioning scheme
           DECinfo%OnlyVirtPart=.true.
+
+
+       ! Read CC response keywords
+       ! -------------------------
+       case('*CCRESPONSE')
+          call read_cc_response_input(word,input,readword)
 
 
 
@@ -512,6 +486,15 @@ contains
        case('.ATOMICEXTENT')
           !Include all atomic orbitals on atoms in the fragment 
           DECinfo%AtomicExtent  = .true.
+       case('.AUXREDUCTION') 
+          ! Reduce the auxiliary orbital space during fragment reduction procedure
+          DECinfo%AuxReduction = .TRUE.
+       case('.AUXREDUCTIONTHRESH') 
+          ! The Threshold used in the Reduction of the auxiliary orbitals
+          ! This threshold is relative to FOT so in case of 
+          ! DECinfo%AuxReductionThresh=0.1 the actual threshold used in 
+          ! the code is DECinfo%FOT*0.1 = 1e-5 (for FOT=1e-4) 
+          read(input,*) DECinfo%AuxReductionThresh
 
        !KEYWORDS FOR CANONICAL FULL MOLECULAR MP2
        !**************************
@@ -540,8 +523,10 @@ contains
           DECinfo%RIMP2PDMTENSOR      = .true.
        case('.RIMP2FORCEPDMCALPHA')
           DECinfo%RIMP2ForcePDMCalpha = .true.
-       case('.RIMP2_TILING')
-          DECinfo%RIMP2_tiling        = .true.
+       case('.RIMP2_DONOTUSEGPU')
+          DECinfo%RIMP2_DoNotUseGPU   = .true.
+       case('.RIMP2_DATARATIO')
+          read(input,*) DECinfo%RIMP2_GPUDataRatio  
        case('.RIMP2_CHOL')
           DECinfo%RIMP2_lowdin        = .false.
        case('.RIMP2_LAPLACE')
@@ -819,6 +804,95 @@ contains
   END SUBROUTINE config_dec_input
 
 
+  subroutine read_cc_response_input(word,input,readword)
+
+     implicit none
+     !> Word read from input
+     character(len=80),intent(inout) :: word
+     !> Logical unit number for LSDALTON.INP
+     integer, intent(in) :: input
+     !> Logical for keeping track of when to read
+     logical, intent(inout) :: readword
+
+     do ! loop over input keywords
+
+        if(readword) then
+           read(input, '(a80)') word
+           call capitalize_string(word)
+           readword=.true.
+        endif
+
+        if ((word(1:1) .eq. '!') .or. (word(1:1) .eq. '#')) cycle
+
+        if(word(1:2) .eq. '**') then
+           readword=.false.
+           exit
+        endif
+
+        if(word(1:13) == '*END OF INPUT') then
+           backspace(input)
+           exit
+        end if
+
+        select case(word)
+        case('.NEXCIT')
+           DECinfo%CCexci = .true.
+           read(input,*) DECinfo%ccresp%nexcit
+
+        case('.USE_LEFT_TRANSFO')
+           DECinfo%ccresp%LHTR = .true.
+
+        case('.THRES')
+           read(input,*) DECinfo%ccresp%thres 
+
+        case('.MAXSUBSPACE')
+           read(input,*) DECinfo%ccresp%MaxSubspace
+
+        case('.INITSUBSPACE')
+           read(input,*) DECinfo%ccresp%InitialSubspace
+
+        case('.MAXITER')
+           read(input,*) DECinfo%ccresp%MaxIter
+
+        case('.NOT_PRECOND')
+           DECinfo%ccresp%Precond = .false.
+
+        case('.SINGLESEW1')
+           DECinfo%ccresp%SinglesEW1 = .true.
+
+        case('.LW1')
+           DECinfo%ccresp%LW1 = .true.
+
+        case('.P_EOM_MBPT2')
+           DECinfo%ccresp%P_EOM_MBPT2 = .true.
+
+        case('.MACRO_THR')
+           read(input,*) DECinfo%ccresp%macroThr
+
+        case('.MACRO_MAXIT')
+           read(input,*) DECinfo%ccresp%macro_maxit
+
+        case('.LCCX')
+           DECinfo%lccx = .true.
+           DECinfo%use_abs_overlap = .true.
+           DECinfo%decco = .true.
+        case('.LCCX_THR')
+           read(input,*) DECinfo%ccresp%lccx_thr
+        case('.LCCX_MAXIT')
+           read(input,*) DECinfo%ccresp%lccx_maxit
+        case('.LCCX_NAVAT')
+           read(input,*) DECinfo%ccresp%lccx_navat
+
+        case default
+           write(DECinfo%output,*) "Undefined keyword in **CCRESPONSE input: ",word
+           call lsquit("Undefined keyword in **CCRESPONSE input",DECinfo%output)
+        end select
+
+     end do
+
+  end subroutine read_cc_response_input
+
+
   !> \brief Check that DEC input is consistent with what is currently implemented
   !> \author Kasper Kristensen
   !> \date October 2010
@@ -834,8 +908,8 @@ contains
     ! ----------------------------------
     if (DECinfo%DECNP) then
        write(DECinfo%output,*)
-       write(DECinfo%output,*) "WARNING: DECNP calculate no pairs explicitly!"
-       write(DECinfo%output,*) "--> All pair and pair estimate related keywords &
+       write(DECinfo%output,'(4X,A)') "WARNING: DECNP calculate no pairs explicitly!"
+       write(DECinfo%output,'(4X,A)') "--> All pair and pair estimate related keywords &
          &will be ignored"
        DECinfo%PairEstimate=.false.
        DECinfo%PairEstimateIgnore = .true.
@@ -843,6 +917,8 @@ contains
        ! MODIFY FOR NEW MODEL
        ! Some models are not compatible with DECNP
        select case(DECinfo%ccmodel) 
+       case (MODEL_RICC2)
+          call lsquit("RICC2 model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_RPA)
           call lsquit("RPA model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_SOSEX)
@@ -860,6 +936,18 @@ contains
           call lsquit("SNOOP and DECNP are not compatible yet!",DECinfo%output)
        end if
 
+    end if
+
+    if ((.not.DECinfo%full_molecular_cc) .and. DECinfo%ccmodel==MODEL_RIMP2) then
+       write(DECinfo%output,'(4X,A)') ''
+       write(DECinfo%output,'(4X,A)') 'WARNING: User chose RI-MP2 as the final model,'
+       write(DECinfo%output,'(4X,A)') '         we therefore enforce RI-MP2 to be used'
+       write(DECinfo%output,'(4X,A)') '         also in the Fragment optimization and'
+       write(DECinfo%output,'(4X,A)') '         Pair estimates calculations.'
+       write(DECinfo%output,'(4X,A)') ''
+       DECinfo%PairEstimateModel = MODEL_RIMP2
+       DECinfo%fragopt_exp_model = MODEL_RIMP2
+       DECinfo%fragopt_red_model = MODEL_RIMP2
     end if
 
     ! Repeat atomic fragment calcs after fragment optimization if:
@@ -882,6 +970,15 @@ contains
        DECinfo%RepeatAF=.false.
     end if
 
+    IF(DECinfo%fragopt_exp_model.EQ.DECinfo%ccmodel)THEN       
+       IF(.NOT.DECinfo%RepeatAF)THEN
+          DECinfo%AFOC = .TRUE.
+       endif
+       IF(DECinfo%AFOC)THEN
+          write(DECinfo%output,'(4X,A)') &
+               & 'We activate the Atomic Fragment Optimization Correction (AFOC)'
+       ENDIF
+    ENDIF
     
     ! Local masters print less information if we use more than 100 nodes
     if( nodtot > 100 .and. DECinfo%PL<=1)then
@@ -958,13 +1055,8 @@ contains
        IF(.not. DECinfo%full_molecular_cc) then
           call lsquit('CC response is not implemented for DEC! Use **CC instead of **DEC.',-1)
        end IF
-       !For now we enforce canonical orbitals for CC response
-       if(.not. DECinfo%use_canonical) then
-          write(DECinfo%output,*) 'WARNING! We enforce canonical orbitals for CC response!'
-          DECinfo%use_canonical = .true.
-       end if
        ! P_EOM_MBPT2 only for right transformation
-       if(DECinfo%P_EOM_MBPT2 .and. DECinfo%JacobianLHTR) then
+       if(DECinfo%ccresp%P_EOM_MBPT2 .and. DECinfo%ccresp%LHTR) then
           call lsquit('P_EOM_MBPT2 only for Jacobian right transformation!',-1)
        end if
     end if CCresponse
@@ -976,8 +1068,20 @@ contains
          call lsquit('.LCCX requires **DEC, not **CC',DECinfo%output)
       end if
       if (.not. DECinfo%CCexci) then
-         call lsquit('.LCCX requires .EXCITATIONENERGIES under **DEC',DECinfo%output)
+         call lsquit('.LCCX requires .NEXCIT under *CCRESPONSE',DECinfo%output)
       end if
+      if (DECinfo%F12) then
+         call lsquit('.LCCX and F12 are not compatible ',DECinfo%output)
+      end if
+      if (DECinfo%use_canonical) then
+         call lsquit('.LCCX requires local orbitals (remove .CANONICAL) ',DECinfo%output)
+      end if
+
+      ! Avoid distribution of full molecule quantities
+      print *, "WARNING: Deactivate explicitly distribution of full matrices with LCCX"
+      DECinfo%force_distribution      = .true.
+      DECinfo%distribute_fullmolecule = .false.
+
     end if LCCX
 
 
@@ -1153,24 +1257,24 @@ contains
 
     if(DECinfo%use_bg_buffer.AND.(DECinfo%bg_memory<0.0E0_realk)) then
        DECinfo%bg_memory = 0.8_realk*DECinfo%memory
-       write(DECinfo%output,*) ''
-       write(DECinfo%output,*) 'WARNING: User did not specify the amount of memory to be used'
-       write(DECinfo%output,*) '         in connection with the background buffer.'
-       write(DECinfo%output,*) ''
-       write(DECinfo%output,*) 'By default, 80% of the total memory will be used:'
-       write(DECinfo%output,'(A,F6.3,A)') ' Total memory             = ', DECinfo%memory,   ' GB'
-       write(DECinfo%output,'(A,F6.3,A)') ' Background buffer memory = ', DECinfo%bg_memory,' GB'
-       write(DECinfo%output,*) ''
-       write(DECinfo%output,*) 'You can specify the amount of BG buffer memory yourself:'
+       write(DECinfo%output,'(4X,A)') ''
+       write(DECinfo%output,'(4X,A)') 'WARNING: User did not specify the amount of memory to be used'
+       write(DECinfo%output,'(4X,A)') '         in connection with the background buffer.'
+       write(DECinfo%output,'(4X,A)') ''
+       write(DECinfo%output,'(4X,A)') 'By default, 80% of the total memory will be used:'
+       write(DECinfo%output,'(4X,A,F6.3,A)') 'Total memory             = ', DECinfo%memory,   ' GB'
+       write(DECinfo%output,'(4X,A,F6.3,A)') 'Background buffer memory = ', DECinfo%bg_memory,' GB'
+       write(DECinfo%output,'(4X,A)') ''
+       write(DECinfo%output,'(4X,A)') 'You can specify the amount of BG buffer memory yourself:'
 #ifdef VAR_MPI
-       write(DECinfo%output,*) 'E.g. if each MPI process has 16 GB of memory available, '
-       write(DECinfo%output,*) 'and 8 GB should be used for the background buffer, then use'
+       write(DECinfo%output,'(4X,A)') 'E.g. if each MPI process has 16 GB of memory available, '
+       write(DECinfo%output,'(4X,A)') 'and 8 GB should be used for the background buffer, then use'
 #else
-       write(DECinfo%output,*) 'E.g. if there are 16 GB of memory available, '
-       write(DECinfo%output,*) 'and 8 GB should be used for the background buffer, then use'
+       write(DECinfo%output,'(4X,A)') 'E.g. if there are 16 GB of memory available, '
+       write(DECinfo%output,'(4X,A)') 'and 8 GB should be used for the background buffer, then use'
 #endif
-       write(DECinfo%output,*) '.BG_MEMORY'
-       write(DECinfo%output,*) '8.0'
+       write(DECinfo%output,'(4X,A)') '.BG_MEMORY'
+       write(DECinfo%output,'(4X,A)') '8.0'
     end if
 
     ! Check in the case of a DEC calculation that the cc-restart-files are not written
@@ -1235,19 +1339,6 @@ contains
        end select
     end if
 
-    if ((.not.DECinfo%full_molecular_cc) .and. DECinfo%ccmodel==MODEL_RIMP2) then
-       write(DECinfo%output,*) ''
-       write(DECinfo%output,*) 'WARNING: User chose RI-MP2 as the final model,'
-       write(DECinfo%output,*) '         we therefore enforce RI-MP2 to be used'
-       write(DECinfo%output,*) '         also in the Fragment optimization and'
-       write(DECinfo%output,*) '         Pair estimates calculations.'
-       write(DECinfo%output,*) ''
-       DECinfo%PairEstimateModel = MODEL_RIMP2
-       DECinfo%fragopt_exp_model = MODEL_RIMP2
-       DECinfo%fragopt_red_model = MODEL_RIMP2
-    end if
-
-    
     ! MP3 testing
     if(DECinfo%ccmodel==MODEL_MP3) then
        if(.not.DECinfo%full_molecular_cc) then
@@ -1258,6 +1349,13 @@ contains
        end if
        if(.not. DECinfo%use_canonical) then
           call lsquit('MP3 only implemented for canonical orbitals, insert .CANONICAL!',-1)
+       end if
+    end if
+
+    ! RICC2 
+    if (DECinfo%ccmodel==MODEL_RICC2) then
+       if(.not.DECinfo%full_molecular_cc .and. .not. DECinfo%lccx) then
+          call lsquit('RICC2 doesnot work with DEC (unless you use .LCCX)!',-1)
        end if
     end if
 
@@ -1309,11 +1407,11 @@ contains
   subroutine FullMemoryError(nsize)
     implicit none
     real(realk) :: nsize
-    WRITE(DECinfo%output,'(A)')'Error in Memory specification. '
-    WRITE(DECinfo%output,'(A)')'The memory specified using the .MEMORY keyword'
-    WRITE(DECinfo%output,'(A)')'is not big enough for the calculations requirements '
-    WRITE(DECinfo%output,'(A,F10.2,A)')'Requirements    :',nsize,' Gb'
-    WRITE(DECinfo%output,'(A,I12,A)')  'Memory specified:',DECinfo%memory,' Gb'
+    WRITE(DECinfo%output,'(4X,A)')'Error in Memory specification. '
+    WRITE(DECinfo%output,'(4X,A)')'The memory specified using the .MEMORY keyword'
+    WRITE(DECinfo%output,'(4X,A)')'is not big enough for the calculations requirements '
+    WRITE(DECinfo%output,'(4X,A,F10.2,A)')'Requirements    :',nsize,' Gb'
+    WRITE(DECinfo%output,'(4X,A,I12,A)')  'Memory specified:',DECinfo%memory,' Gb'
   end subroutine FullMemoryError
 
   subroutine DEC_settings_print(DECitem,lupri)
@@ -1334,17 +1432,29 @@ contains
     write(lupri,*) 'SNOOPrestart ', DECinfo%SNOOPrestart
     write(lupri,*) 'SNOOPonesub ', DECinfo%SNOOPonesub
     write(lupri,*) 'SNOOPdecfrag ', DECinfo%SNOOPdecfrag
+
     write(lupri,*) 'CCexci ', DECinfo%CCexci
-    write(lupri,*) 'JacobianNumEival ', DECinfo%JacobianNumEival
-    write(lupri,*) 'JacobianLHTR ', DECinfo%JacobianLHTR
-    write(lupri,*) 'JacobianThr ', DECinfo%JacobianThr
-    write(lupri,*) 'JacobianMaxSubspace ', DECinfo%JacobianMaxSubspace
-    write(lupri,*) 'JacobianInitialSubspace ', DECinfo%JacobianInitialSubspace
-    write(lupri,*) 'JacobianMaxIter ', DECinfo%JacobianMaxIter
-    write(lupri,*) 'JacobianPrecond ', DECinfo%JacobianPrecond
-    write(lupri,*) 'SinglesEW1 ', DECinfo%SinglesEW1
-    write(lupri,*) 'LW1 ', DECinfo%LW1
-    write(lupri,*) 'P_EOM_MBPT2 ', DECinfo%P_EOM_MBPT2
+    write(lupri,*) 'CCrespNexcit ',           DECinfo%ccresp%nexcit
+    write(lupri,*) 'CCrespLHTR ',             DECinfo%ccresp%LHTR
+    write(lupri,*) 'CCrespThres ',            DECinfo%ccresp%Thres
+    write(lupri,*) 'CCrespMaxSubspace ',      DECinfo%ccresp%MaxSubspace
+    write(lupri,*) 'CCrespInitialSubspace ',  DECinfo%ccresp%InitialSubspace
+    write(lupri,*) 'CCrespMaxIter ',          DECinfo%ccresp%MaxIter
+    write(lupri,*) 'CCrespPrecond ',          DECinfo%ccresp%Precond
+    write(lupri,*) 'CCRespSinglesEW1 ',       DECinfo%ccresp%SinglesEW1
+    write(lupri,*) 'CCRespLW1 ',              DECinfo%ccresp%LW1
+    write(lupri,*) 'CCRespP_EOM_MBPT2 ',      DECinfo%ccresp%P_EOM_MBPT2
+    write(lupri,*) 'CCrespMacroThr ',         DECinfo%ccresp%MacroThr
+    write(lupri,*) 'CCrespMacro_maxit ',      DECinfo%ccresp%Macro_maxit
+    write(lupri,*) 'LCCX ',      DECinfo%LCCX 
+    write(lupri,*) 'nNTO_pairs', DECinfo%ccresp%nNTO_pairs
+    write(lupri,*) 'LCCX_nocc',  DECinfo%ccresp%LCCX_nocc
+    write(lupri,*) 'LCCX_nvir',  DECinfo%ccresp%LCCX_nvir
+    write(lupri,*) 'LCCX_exci',  DECinfo%ccresp%LCCX_exci
+    write(lupri,*) 'LCCX_thr',   DECinfo%ccresp%LCCX_thr
+    write(lupri,*) 'LCCX_maxit', DECinfo%ccresp%LCCX_maxit
+    write(lupri,*) 'LCCX_navat', DECinfo%ccresp%LCCX_navat
+
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO
     write(lupri,*) 'DECNP ', DECitem%DECNP
@@ -1501,6 +1611,7 @@ contains
 
     case('.MP2');     modelnumber = MODEL_MP2
     case('.CC2');     modelnumber = MODEL_CC2
+    case('.RICC2');   modelnumber = MODEL_RICC2
     case('.CCSD');    modelnumber = MODEL_CCSD
     case('.CCD');     modelnumber = MODEL_CCSD  ! effectively use CCSD where singles amplitudes are zeroed
     case('.CCSD(T)'); modelnumber = MODEL_CCSDpT
@@ -1515,6 +1626,7 @@ contains
        write(DECinfo%output,*)'Models supported are:'
        write(DECinfo%output,*)'.MP2'
        write(DECinfo%output,*)'.CC2'
+       write(DECinfo%output,*)'.RICC2'
        write(DECinfo%output,*)'.CCSD'
        write(DECinfo%output,*)'.CCD'
        write(DECinfo%output,*)'.CCSD(T)'

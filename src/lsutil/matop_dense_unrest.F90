@@ -467,34 +467,6 @@ private
      call dcopy (i,b%elmsb,1,a%elmsb,1)
   end subroutine mat_unres_dense_assign
 
-#ifndef UNITTEST
-!> \brief See mat_mpicopy in mat-operations.f90
-  subroutine mat_unres_dense_mpicopy(a,slave,master)
-    use lsmpi_type
-     implicit none
-     TYPE(Matrix), TARGET, INTENT(INOUT) :: a
-     logical                     :: slave
-     integer(kind=ls_mpik)       :: master
-     integer                     :: i
-
-     call LS_MPI_BUFFER(a%nrow,Master)
-     call LS_MPI_BUFFER(a%ncol,Master)
-     IF(Slave)THEN
-        NULLIFY(a%iaux, a%raux)
-        nullify(A%elms)
-        nullify(A%elmsb)
-        call mat_unres_dense_init(a,a%nrow,a%ncol)
-        a%init_self_ptr => a
-        a%init_magic_tag = mat_init_magic_value
-     ENDIF
-     i = size(a%elms)!a%nrow*a%ncol
-     call LS_MPI_BUFFER(a%elms,i,Master)
-     i = size(a%elmsb)!a%nrow*a%ncol
-     call LS_MPI_BUFFER(a%elmsb,i,Master)
-
-   end subroutine mat_unres_dense_mpicopy
-#endif
-
 !> \brief See mat_copy in mat-operations.f90
   subroutine mat_unres_dense_copy(alpha,a,b)
      implicit none

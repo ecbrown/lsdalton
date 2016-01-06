@@ -7,6 +7,12 @@ use files
   use molecule_module
   use fundamental
   use lattice_type
+  use molecule_typetype
+  use basis_typetype
+  private 
+
+  public :: WRITE_MOLECULE_OUTPUT
+
 contains
 !> \brief builds a molecule input or output file
 !> \author T. Kjaergaard

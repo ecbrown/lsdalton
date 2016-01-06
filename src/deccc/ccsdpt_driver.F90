@@ -8,9 +8,16 @@ module ccsdpt_module
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_type
+  use lsmpi_OneSided
+  use lsmpi_Bcast
+  use lsmpi_Buffer
+  use lsmpi_ReductionMod
   use lsmpi_module
+  use lsmpi_param
+  use lsmpi_typeparam
 #endif
   use precision
+  use lsparameters
   use dec_typedef_module
   use memory_handling
   use lstiming!, only: lstimer
@@ -23,11 +30,9 @@ module ccsdpt_module
   use IntegralInterfaceMOD
   use IchorErimoduleHost
   use Fundamental, only: bohr_to_angstrom
-  use tensor_interface_module
-  use tensor_basic_module,only: assoc_ptr_arr, deassoc_ptr_arr
   use background_buffer_module,only: mem_is_background_buf_init,mem_get_bg_buf_free
+  use get_idx_mod
   use reorder_frontend_module
-  use lspdm_basic_module,only: get_residence_of_tile
   use tensor_interface_module
   
 #ifdef VAR_OPENACC
@@ -763,59 +768,59 @@ contains
   !> \date: september 2012
   !> \param: ccsd_t2, no and nv are nocc and nvirt, respectively, and U_occ and U_virt
   !          are unitary matrices from local --> canonical basis
-  subroutine ccsdpt_local_can_trans(ccsd_t2_arr,no,nv,U_occ,U_virt)
+  !subroutine ccsdpt_local_can_trans(ccsd_t2_arr,no,nv,U_occ,U_virt)
 
-    implicit none
-    !> ccsd doubles
-    type(tensor), intent(inout) :: ccsd_t2_arr
-    !> unitary transformation matrices
-    type(array2), intent(inout) :: U_occ, U_virt
-    !> integers
-    integer, intent(in) :: no, nv
-    !> temp array4 structures
-    type(array4) :: tmp1, tmp2
-    type(array4) :: ccsd_t2
+  !  implicit none
+  !  !> ccsd doubles
+  !  type(tensor), intent(inout) :: ccsd_t2_arr
+  !  !> unitary transformation matrices
+  !  type(array2), intent(inout) :: U_occ, U_virt
+  !  !> integers
+  !  integer, intent(in) :: no, nv
+  !  !> temp array4 structures
+  !  type(array4) :: tmp1, tmp2
+  !  type(array4) :: ccsd_t2
 
-    !FIXME: THIS IS A CRAPPY HACK, USING A LOT OF MEMORY
-    ccsd_t2       = array4_init(ccsd_t2_arr%dims)
-    ccsd_t2%val   = ccsd_t2_arr%elm4
-    call deassoc_ptr_arr(ccsd_t2_arr) 
+  !  !FIXME: THIS IS A CRAPPY HACK, USING A LOT OF MEMORY
+  !  ccsd_t2       = array4_init(ccsd_t2_arr%dims)
+  !  ccsd_t2%val   = ccsd_t2_arr%elm4
+  !  call deassoc_ptr_arr(ccsd_t2_arr) 
 
-    ! (a,i,b,j) are local basis indices and (A,I,B,J) refer to the canonical basis.
-    ! we want to carry out the transformation:
-    ! T^{AB}_{IJ} = sum_{aibj} U_{aA} U_{iI} U_{bB} U_{jJ} T^{ab}_{ij}
+  !  ! (a,i,b,j) are local basis indices and (A,I,B,J) refer to the canonical basis.
+  !  ! we want to carry out the transformation:
+  !  ! T^{AB}_{IJ} = sum_{aibj} U_{aA} U_{iI} U_{bB} U_{jJ} T^{ab}_{ij}
 
-    ! 1. Init temporary arrays, dims = aiai
-    tmp1 = array4_init_standard([nv,no,nv,no])
+  !  ! 1. Init temporary arrays, dims = aiai
+  !  tmp1 = array4_init_standard([nv,no,nv,no])
 
-    ! 2. 1st index: doub_ampl(a,i,b,j) --> tmp1(A,i,b,j)
-    call array4_contract1(ccsd_t2,U_virt,tmp1,.true.)
-    call array4_free(ccsd_t2)
+  !  ! 2. 1st index: doub_ampl(a,i,b,j) --> tmp1(A,i,b,j)
+  !  call array4_contract1(ccsd_t2,U_virt,tmp1,.true.)
+  !  call array4_free(ccsd_t2)
 
-    ! 3. 2nd index: tmp1(A,i,b,j) --> tmp1(i,A,b,j) --> tmp2(I,A,b,j)
-    call array4_reorder(tmp1,[2,1,3,4])
-    tmp2 = array4_init_standard([no,nv,nv,no])
-    call array4_contract1(tmp1,U_occ,tmp2,.true.)
-    call array4_free(tmp1)
+  !  ! 3. 2nd index: tmp1(A,i,b,j) --> tmp1(i,A,b,j) --> tmp2(I,A,b,j)
+  !  call array4_reorder(tmp1,[2,1,3,4])
+  !  tmp2 = array4_init_standard([no,nv,nv,no])
+  !  call array4_contract1(tmp1,U_occ,tmp2,.true.)
+  !  call array4_free(tmp1)
 
-    ! 4. 3rd index: tmp2(I,A,b,j) --> tmp2(j,b,A,I) --> tmp1(J,b,A,I)
-    call array4_reorder(tmp2,[4,3,2,1])
-    tmp1 = array4_init_standard([no,nv,nv,no])
-    call array4_contract1(tmp2,U_occ,tmp1,.true.)
-    call array4_free(tmp2)
+  !  ! 4. 3rd index: tmp2(I,A,b,j) --> tmp2(j,b,A,I) --> tmp1(J,b,A,I)
+  !  call array4_reorder(tmp2,[4,3,2,1])
+  !  tmp1 = array4_init_standard([no,nv,nv,no])
+  !  call array4_contract1(tmp2,U_occ,tmp1,.true.)
+  !  call array4_free(tmp2)
 
-    ! 5. 4th index: tmp1(J,b,A,I) --> tmp1(b,J,A,I) --> doub_ampl(B,J,A,I) = doub_ampl(A,I,B,J)
-    call array4_reorder(tmp1,[2,1,3,4])
-    ccsd_t2 = array4_init_standard([nv,no,nv,no])
-    call array4_contract1(tmp1,U_virt,ccsd_t2,.true.)
-    call array4_free(tmp1)
+  !  ! 5. 4th index: tmp1(J,b,A,I) --> tmp1(b,J,A,I) --> doub_ampl(B,J,A,I) = doub_ampl(A,I,B,J)
+  !  call array4_reorder(tmp1,[2,1,3,4])
+  !  ccsd_t2 = array4_init_standard([nv,no,nv,no])
+  !  call array4_contract1(tmp1,U_virt,ccsd_t2,.true.)
+  !  call array4_free(tmp1)
 
-    ccsd_t2_arr%dims = ccsd_t2%dims        
-    call assoc_ptr_arr(ccsd_t2_arr) 
-    ccsd_t2_arr%elm4 = ccsd_t2%val  
-    call array4_free(ccsd_t2)
+  !  ccsd_t2_arr%dims = ccsd_t2%dims        
+  !  call assoc_ptr_arr(ccsd_t2_arr) 
+  !  ccsd_t2_arr%elm4 = ccsd_t2%val  
+  !  call array4_free(ccsd_t2)
 
-  end subroutine ccsdpt_local_can_trans
+  !end subroutine ccsdpt_local_can_trans
 
 
   !> \brief: transform ccsd_doubles, ccsdpt_singles and ccsdpt_doubles from canonical to local basis
@@ -823,131 +828,131 @@ contains
   !> \date: september 2012
   !> \param: ccsd_t2, ccsdpt_t1, ccsdpt_t2, no and nv are nocc and nvirt, respectively, 
   !<         and U_occ and U_virt are unitary matrices from canonical --> local basis
-  subroutine ccsdpt_can_local_trans(ccsd_t2_arr,ccsdpt_t1_arr,ccsdpt_t2_arr,no,nv,U_occ,U_virt)
+  !subroutine ccsdpt_can_local_trans(ccsd_t2_arr,ccsdpt_t1_arr,ccsdpt_t2_arr,no,nv,U_occ,U_virt)
 
-    implicit none
-    !> ccsdpt_singles
-    type(tensor), intent(inout) :: ccsdpt_t1_arr
-    !> ccsd_doubles and ccsdpt_doubles
-    type(tensor), intent(inout) :: ccsd_t2_arr, ccsdpt_t2_arr
-    !> unitary transformation matrices
-    type(array2), intent(inout) :: U_occ, U_virt
-    !> integers
-    integer, intent(in) :: no, nv
-    !> temp array2 and array4 structures
-    type(array2) :: tmp0
-    type(array4) :: tmp1, tmp2, tmp3, tmp4
-    type(array2) :: ccsdpt_t1
-    type(array4) :: ccsd_t2, ccsdpt_t2
+  !  implicit none
+  !  !> ccsdpt_singles
+  !  type(tensor), intent(inout) :: ccsdpt_t1_arr
+  !  !> ccsd_doubles and ccsdpt_doubles
+  !  type(tensor), intent(inout) :: ccsd_t2_arr, ccsdpt_t2_arr
+  !  !> unitary transformation matrices
+  !  type(array2), intent(inout) :: U_occ, U_virt
+  !  !> integers
+  !  integer, intent(in) :: no, nv
+  !  !> temp array2 and array4 structures
+  !  type(array2) :: tmp0
+  !  type(array4) :: tmp1, tmp2, tmp3, tmp4
+  !  type(array2) :: ccsdpt_t1
+  !  type(array4) :: ccsd_t2, ccsdpt_t2
 
-    !FIXME: THIS IS A CRAPPY HACK, USING A LOT OF MEMORY
-    ccsdpt_t1     = array2_init(ccsdpt_t1_arr%dims)
-    ccsdpt_t1%val = ccsdpt_t1_arr%elm2
-    ccsdpt_t2     = array4_init(ccsdpt_t2_arr%dims)
-    ccsdpt_t2%val = ccsdpt_t2_arr%elm4
-    ccsd_t2       = array4_init(ccsd_t2_arr%dims)
-    ccsd_t2%val   = ccsd_t2_arr%elm4
-    
-    call deassoc_ptr_arr(ccsdpt_t1_arr) 
-    call deassoc_ptr_arr(ccsdpt_t2_arr) 
-    call deassoc_ptr_arr(ccsd_t2_arr) 
+  !  !FIXME: THIS IS A CRAPPY HACK, USING A LOT OF MEMORY
+  !  ccsdpt_t1     = array2_init(ccsdpt_t1_arr%dims)
+  !  ccsdpt_t1%val = ccsdpt_t1_arr%elm2
+  !  ccsdpt_t2     = array4_init(ccsdpt_t2_arr%dims)
+  !  ccsdpt_t2%val = ccsdpt_t2_arr%elm4
+  !  ccsd_t2       = array4_init(ccsd_t2_arr%dims)
+  !  ccsd_t2%val   = ccsd_t2_arr%elm4
+  !  
+  !  call deassoc_ptr_arr(ccsdpt_t1_arr) 
+  !  call deassoc_ptr_arr(ccsdpt_t2_arr) 
+  !  call deassoc_ptr_arr(ccsd_t2_arr) 
 
-    ! (a,i,b,j) are local basis indices and (A,I,B,J) refer to the canonical basis.
+  !  ! (a,i,b,j) are local basis indices and (A,I,B,J) refer to the canonical basis.
 
-    ! 1a. init temporary array4s, tmp1 and tmp3
-    tmp1 = array4_init_standard([nv,nv,no,no])
-    tmp3 = array4_init_standard([nv,nv,no,no])
-    ! 1b. init temporary array2, tmp0
-    tmp0 = array2_init_plain([nv,no])
+  !  ! 1a. init temporary array4s, tmp1 and tmp3
+  !  tmp1 = array4_init_standard([nv,nv,no,no])
+  !  tmp3 = array4_init_standard([nv,nv,no,no])
+  !  ! 1b. init temporary array2, tmp0
+  !  tmp0 = array2_init_plain([nv,no])
 
-    ! 2. 1st index:
-    ! ccsdpt_t2(A,B,I,J) --> tmp1(a,B,I,J)
-    ! ccsd_t2(B,A,J,I) --> tmp3(b,A,J,I)
-    call array4_contract1(ccsdpt_t2,U_virt,tmp1,.true.)
-    call array4_contract1(ccsd_t2,U_virt,tmp3,.true.)
-    ! ccsdpt_t1(A,I) --> tmp0(a,I)
-    call array2_matmul(U_virt,ccsdpt_t1,tmp0,'t','n',1.0E0_realk,0.0E0_realk)
+  !  ! 2. 1st index:
+  !  ! ccsdpt_t2(A,B,I,J) --> tmp1(a,B,I,J)
+  !  ! ccsd_t2(B,A,J,I) --> tmp3(b,A,J,I)
+  !  call array4_contract1(ccsdpt_t2,U_virt,tmp1,.true.)
+  !  call array4_contract1(ccsd_t2,U_virt,tmp3,.true.)
+  !  ! ccsdpt_t1(A,I) --> tmp0(a,I)
+  !  call array2_matmul(U_virt,ccsdpt_t1,tmp0,'t','n',1.0E0_realk,0.0E0_realk)
 
-    ! free ccsdpt_doubles and ccsd_doubles
-    call array4_free(ccsdpt_t2)
-    call array4_free(ccsd_t2)
+  !  ! free ccsdpt_doubles and ccsd_doubles
+  !  call array4_free(ccsdpt_t2)
+  !  call array4_free(ccsd_t2)
 
-    ! 3. 2nd index:
-    ! tmp1(a,B,I,J) --> tmp1(B,a,I,J) --> tmp2(b,a,I,J)
-    ! tmp3(b,A,J,I) --> tmp3(A,b,J,I) --> tmp4(a,b,J,I) 
-    ! tmp0(a,I) --> ccsdpt_t1(a,i)
-    call array4_reorder(tmp1,[2,1,3,4])
-    call array4_reorder(tmp3,[2,1,3,4])
+  !  ! 3. 2nd index:
+  !  ! tmp1(a,B,I,J) --> tmp1(B,a,I,J) --> tmp2(b,a,I,J)
+  !  ! tmp3(b,A,J,I) --> tmp3(A,b,J,I) --> tmp4(a,b,J,I) 
+  !  ! tmp0(a,I) --> ccsdpt_t1(a,i)
+  !  call array4_reorder(tmp1,[2,1,3,4])
+  !  call array4_reorder(tmp3,[2,1,3,4])
 
-    ! init temporary array4s, tmp2 and tmp4
-    tmp2 = array4_init_standard([nv,nv,no,no])
-    tmp4 = array4_init_standard([nv,nv,no,no])
+  !  ! init temporary array4s, tmp2 and tmp4
+  !  tmp2 = array4_init_standard([nv,nv,no,no])
+  !  tmp4 = array4_init_standard([nv,nv,no,no])
 
-    ! transformation time - ccsdpt_doubles and ccsd_doubles case
-    call array4_contract1(tmp1,U_virt,tmp2,.true.)
-    call array4_contract1(tmp3,U_virt,tmp4,.true.)
-    ! ccsdpt_singles case
-    call array2_matmul(tmp0,U_occ,ccsdpt_t1,'n','n',1.0E0_realk,0.0E0_realk)
+  !  ! transformation time - ccsdpt_doubles and ccsd_doubles case
+  !  call array4_contract1(tmp1,U_virt,tmp2,.true.)
+  !  call array4_contract1(tmp3,U_virt,tmp4,.true.)
+  !  ! ccsdpt_singles case
+  !  call array2_matmul(tmp0,U_occ,ccsdpt_t1,'n','n',1.0E0_realk,0.0E0_realk)
 
-    ! free tmp1 and tmp3
-    call array4_free(tmp1)
-    call array4_free(tmp3)
-    ! free tmp0
-    call array2_free(tmp0)
+  !  ! free tmp1 and tmp3
+  !  call array4_free(tmp1)
+  !  call array4_free(tmp3)
+  !  ! free tmp0
+  !  call array2_free(tmp0)
 
-    ! 4. 3rd index:
-    ! tmp2(b,a,I,J) --> tmp2(J,I,a,b) --> tmp1(j,I,a,b)
-    ! tmp4(a,b,J,I) --> tmp4(I,J,b,a) --> tmp3(i,J,b,a)
-    call array4_reorder(tmp2,[4,3,2,1])
-    call array4_reorder(tmp4,[4,3,2,1])
+  !  ! 4. 3rd index:
+  !  ! tmp2(b,a,I,J) --> tmp2(J,I,a,b) --> tmp1(j,I,a,b)
+  !  ! tmp4(a,b,J,I) --> tmp4(I,J,b,a) --> tmp3(i,J,b,a)
+  !  call array4_reorder(tmp2,[4,3,2,1])
+  !  call array4_reorder(tmp4,[4,3,2,1])
 
-    ! init temporary array4s, tmp1 and tmp3, once again
-    tmp1 = array4_init_standard([no,no,nv,nv])
-    tmp3 = array4_init_standard([no,no,nv,nv])
+  !  ! init temporary array4s, tmp1 and tmp3, once again
+  !  tmp1 = array4_init_standard([no,no,nv,nv])
+  !  tmp3 = array4_init_standard([no,no,nv,nv])
 
-    ! transformation time
-    call array4_contract1(tmp2,U_occ,tmp1,.true.)
-    call array4_contract1(tmp4,U_occ,tmp3,.true.)
+  !  ! transformation time
+  !  call array4_contract1(tmp2,U_occ,tmp1,.true.)
+  !  call array4_contract1(tmp4,U_occ,tmp3,.true.)
 
-    ! free tmp2 and tmp4
-    call array4_free(tmp2)
-    call array4_free(tmp4)
+  !  ! free tmp2 and tmp4
+  !  call array4_free(tmp2)
+  !  call array4_free(tmp4)
 
-    ! 5. 4th index:
-    ! tmp1(j,I,a,b) --> tmp1(I,j,a,b) --> ccsdpt_doubles(i,j,a,b)
-    ! tmp3(i,J,b,a) --> tmp3(J,i,b,a) --> ccsd_doubles(j,i,b,a)
-    call array4_reorder(tmp1,[2,1,3,4])
-    call array4_reorder(tmp3,[2,1,3,4])
+  !  ! 5. 4th index:
+  !  ! tmp1(j,I,a,b) --> tmp1(I,j,a,b) --> ccsdpt_doubles(i,j,a,b)
+  !  ! tmp3(i,J,b,a) --> tmp3(J,i,b,a) --> ccsd_doubles(j,i,b,a)
+  !  call array4_reorder(tmp1,[2,1,3,4])
+  !  call array4_reorder(tmp3,[2,1,3,4])
 
-    ! init ccsdpt_t2 and ccsd_t2 array4s once again
-    ccsdpt_t2 = array4_init_standard([no,no,nv,nv])
-    ccsd_t2 = array4_init_standard([no,no,nv,nv])
+  !  ! init ccsdpt_t2 and ccsd_t2 array4s once again
+  !  ccsdpt_t2 = array4_init_standard([no,no,nv,nv])
+  !  ccsd_t2 = array4_init_standard([no,no,nv,nv])
 
-    ! transformation time
-    call array4_contract1(tmp1,U_occ,ccsdpt_t2,.true.)
-    call array4_contract1(tmp3,U_occ,ccsd_t2,.true.)
+  !  ! transformation time
+  !  call array4_contract1(tmp1,U_occ,ccsdpt_t2,.true.)
+  !  call array4_contract1(tmp3,U_occ,ccsd_t2,.true.)
 
-    ! free tmp1 and tmp3
-    call array4_free(tmp1)
-    call array4_free(tmp3)
+  !  ! free tmp1 and tmp3
+  !  call array4_free(tmp1)
+  !  call array4_free(tmp3)
 
-    ccsdpt_t1_arr%dims    =  ccsdpt_t1%dims      
-    ccsdpt_t2_arr%dims    =  ccsdpt_t2%dims      
-    ccsd_t2_arr%dims      =  ccsd_t2%dims        
+  !  ccsdpt_t1_arr%dims    =  ccsdpt_t1%dims      
+  !  ccsdpt_t2_arr%dims    =  ccsdpt_t2%dims      
+  !  ccsd_t2_arr%dims      =  ccsd_t2%dims        
 
-    call assoc_ptr_arr(ccsdpt_t1_arr) 
-    call assoc_ptr_arr(ccsdpt_t2_arr) 
-    call assoc_ptr_arr(ccsd_t2_arr) 
+  !  call assoc_ptr_arr(ccsdpt_t1_arr) 
+  !  call assoc_ptr_arr(ccsdpt_t2_arr) 
+  !  call assoc_ptr_arr(ccsd_t2_arr) 
 
-    ccsdpt_t1_arr%elm2 = ccsdpt_t1%val
-    ccsdpt_t2_arr%elm4 = ccsdpt_t2%val
-    ccsd_t2_arr%elm4   = ccsd_t2%val  
+  !  ccsdpt_t1_arr%elm2 = ccsdpt_t1%val
+  !  ccsdpt_t2_arr%elm4 = ccsdpt_t2%val
+  !  ccsd_t2_arr%elm4   = ccsd_t2%val  
 
-    call array2_free(ccsdpt_t1)
-    call array4_free(ccsdpt_t2)
-    call array4_free(ccsd_t2)
+  !  call array2_free(ccsdpt_t1)
+  !  call array4_free(ccsdpt_t2)
+  !  call array4_free(ccsd_t2)
 
-  end subroutine ccsdpt_can_local_trans
+  !end subroutine ccsdpt_can_local_trans
 
 
   !> \brief: calculate E[5] contribution to fragment decnp-ccsd(t) energy correction
@@ -3841,6 +3846,7 @@ end module ccsdpt_module
 
   use infpar_module
   use lsmpi_type
+  use lsmpi_Bcast
   use decmpi_module
 
   use precision
@@ -3848,7 +3854,6 @@ end module ccsdpt_module
   use memory_handling
   use lstiming!, only: lstimer
   use typedeftype, only: Lsitem,lssetting
-  use tensor_type_def_module
   use tensor_interface_module
   use DALTONINFO
 

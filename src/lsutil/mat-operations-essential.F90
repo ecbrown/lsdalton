@@ -17,42 +17,28 @@
 !> ALWAYS and ONLY call mat_free on a matrix you have initialized with mat_init.
 !>
 MODULE matrix_operations
-!FIXME: order routines alphabetically
-!   use lstiming
-   use lsparameters
-   use matrix_module
-   use matrix_operations_dense
-   use matrix_operations_scalapack
-   use matrix_operations_pdmm
-   use LSTIMING
+  use precision
+  use lstiming
+  use lsparameters
+  use memory_handling!, only: mem_allocated_global
+  use matrix_module
+  use matrix_operations_dense!, only: mat_dense_TrAB,mat_dense_Tr,mat_dense_sqnorm2,&
+     !&mat_dense_dotproduct,mat_dense_outdia_sqnorm2,mat_dense_outdia_sqnorm2
+  use matrix_operations_scalapack!, only: scalapack_mpi_set,scalapack_comm,&
+     !&scalapack_mynum,scalapack_member,scalapack_nodtot,BLOCK_SIZE,mat_scalapack_dotproduct,&
+     !&mat_scalapack_Tr,mat_scalapack_TrAB,mat_scalapack_outdia_sqnorm2,mat_scalapack_sqnorm2
+  use matrix_operations_pdmm!, only : mat_pdmm_dotproduct,mat_pdmm_TrAB,mat_pdmm_sqnorm2,&
+     !&pdmm_mpi_set,pdmm_comm,pdmm_mynum,pdmm_member,pdmm_nodtot,BLOCK_SIZE_PDM
+  use matrix_op_unres_dense
+  use matrix_operations_csr!, only: mat_csr_dotproduct,mat_csr_TrAB,mat_csr_Tr,mat_csr_outdia_sqnorm2,mat_csr_sqnorm2
 #ifdef VAR_MPI
-   use lsmpi_type
-   use lsmpi_param
+  use infpar_module, only: infpar
+  use lsmpi_type!, only: init_mpi_subgroup
+  use lsmpi_param
+  use lsmpi_Bcast
+  use lsmpi_Buffer
+  use lsmpi_type
 #endif
-   use matrix_operations_csr
-   use matrix_op_unres_dense
-
-   private
-   public ::  matrixfiletype2, matrixfiletype, &
-        & mtype_symm_dense, mtype_dense, mtype_unres_dense, mtype_csr,&
-        & mtype_scalapack, mtype_pdmm, matrix_type, &
-        & SET_MATRIX_DEFAULT, mat_select_type, mat_finalize, mat_pass_info,&
-        & mat_timings, mat_no_of_matmuls, mat_select_tmp_type, &
-        & mat_init, mat_free, mat_get_nrow, mat_get_ncol, allocated_memory,&
-        & stat_deallocated_memory,mat_set_from_full,mat_to_full,mat_print,&
-        & mat_trans,mat_chol,mat_dpotrf,mat_dpotrs,mat_dpotri,mat_inv,&
-        & mat_clone,mat_assign,mat_mpicopy,mat_copy,mat_mul,mat_add,mat_daxpy,&
-        & mat_dposv,mat_abs_max_elm,mat_max_elm,mat_min_elm,mat_max_diag_elm,&
-        & mat_diag_f,mat_dsyev,mat_dsyevx,mat_section,mat_insert_section,&
-        & mat_identity,mat_add_identity,mat_create_block,mat_add_block,&
-        & mat_retrieve_block,mat_scal,mat_scal_dia,mat_scal_dia_vec,mat_zero,&
-        & mat_setlowertriangular_zero,set_lowertriangular_zero,&
-        & mat_write_to_disk,mat_write_info_to_disk,mat_read_from_disk,&
-        & mat_read_info_from_disk,mat_extract_diagonal,&
-        & no_of_matmuls, mat_tr, mat_trab, mat_dotproduct, mat_sqnorm2, &
-        & mat_outdia_sqnorm2, info_memory, max_no_of_matrices, no_of_matrices,&
-        & mat_to_full3D, string11_mtype,mat_add_to_fullunres,&
-        & mat_is_scalapack_type,mat_set_magic_tag
 
 !> Matrices are symmetric and dense (not implemented)
    integer, parameter :: mtype_symm_dense  = 1
@@ -95,6 +81,28 @@ MODULE matrix_operations
 !> True if timings for matrix operations are requested
    logical,save :: INFO_TIME_MAT! = .false. !default no timings
    logical,save :: INFO_memory! = .false. !default no memory printout
+
+   private
+   public ::  matrixfiletype2, matrixfiletype, &
+        & mtype_symm_dense, mtype_dense, mtype_unres_dense, mtype_csr,&
+        & mtype_scalapack, mtype_pdmm, matrix_type, &
+        & SET_MATRIX_DEFAULT, mat_select_type, mat_finalize, mat_pass_info,&
+        & mat_timings, mat_no_of_matmuls, mat_select_tmp_type, &
+        & mat_init, mat_free, mat_get_nrow, mat_get_ncol, allocated_memory,&
+        & stat_deallocated_memory,mat_set_from_full,mat_to_full,mat_print,&
+        & mat_trans,mat_chol,mat_dpotrf,mat_dpotrs,mat_dpotri,mat_inv,&
+        & mat_clone,mat_assign,mat_mpicopy,mat_copy,mat_mul,mat_add,mat_daxpy,&
+        & mat_dposv,mat_abs_max_elm,mat_max_elm,mat_min_elm,mat_max_diag_elm,&
+        & mat_diag_f,mat_dsyev,mat_dsyevx,mat_section,mat_insert_section,&
+        & mat_identity,mat_add_identity,mat_create_block,mat_add_block,&
+        & mat_retrieve_block,mat_scal,mat_scal_dia,mat_scal_dia_vec,mat_zero,&
+        & mat_setlowertriangular_zero,set_lowertriangular_zero,&
+        & mat_write_to_disk,mat_write_info_to_disk,mat_read_from_disk,&
+        & mat_read_info_from_disk,mat_extract_diagonal,&
+        & no_of_matmuls, mat_tr, mat_trab, mat_dotproduct, mat_sqnorm2, &
+        & mat_outdia_sqnorm2, info_memory, max_no_of_matrices, no_of_matrices,&
+        & mat_to_full3D, string11_mtype,mat_add_to_fullunres,&
+        & mat_is_scalapack_type,mat_set_magic_tag
 
    contains
      subroutine string11_mtype(matrix_type_val,String)
@@ -142,10 +150,6 @@ MODULE matrix_operations
 !> \date 2003
 !> \param a Indicates the matrix type (see module documentation) 
      SUBROUTINE mat_select_type(a,lupri,nbast)
-#ifdef VAR_MPI
-       use infpar_module
-       use lsmpi_type
-#endif
        implicit none
        INTEGER, INTENT(IN) :: a,lupri
        INTEGER, OPTIONAL :: nbast
@@ -162,16 +166,16 @@ MODULE matrix_operations
 #endif
             select case(matrix_type)             
             case(mtype_dense)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_dense'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_dense'
             case(mtype_unres_dense)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_unres_dense'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_unres_dense'
             case(mtype_csr)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_csr'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_csr'
             case(mtype_scalapack)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_scalapack'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_scalapack'
 #ifdef VAR_ENABLE_TENSORS
             case(mtype_pdmm)
-               WRITE(lupri,'(A)') 'Matrix type: mtype_pdmm'
+               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_pdmm'
 #endif
             case default
                call lsquit("Unknown type of matrix",-1)
@@ -372,10 +376,6 @@ MODULE matrix_operations
 !> \date 2015
 !> \param a Indicates the matrix type (see module documentation) 
      SUBROUTINE mat_select_tmp_type(a,lupri,nbast)
-#ifdef VAR_MPI
-       use infpar_module
-       use lsmpi_type
-#endif
        implicit none
        INTEGER, INTENT(IN) :: a,lupri
        INTEGER, OPTIONAL :: nbast
@@ -439,10 +439,6 @@ MODULE matrix_operations
      end subroutine DetermineBlockSize
 
      SUBROUTINE mat_finalize()
-#ifdef VAR_MPI
-       use infpar_module
-       use lsmpi_type
-#endif
        implicit none
 #ifdef VAR_MPI
        if(matrix_type.EQ.mtype_scalapack)then
@@ -453,7 +449,6 @@ MODULE matrix_operations
           CALL PDMM_GRIDEXIT
        endif
 #endif
-
 #endif
      END SUBROUTINE mat_finalize
 
@@ -1059,21 +1054,6 @@ MODULE matrix_operations
 #endif
         case default
            call lsquit('error mat_chol not implemented',-1)
-!!$           call mem_alloc(U_full,fulldim,fulldim) 
-!!$           call mem_alloc(work1,fulldim)
-!!$           call mem_alloc(IPVT,fulldim)
-!!$           call mat_to_full(A,1.0E0_realk,U_full)
-!!$           !Set lower half of U = 0:
-!!$           do i = 1, fulldim
-!!$              do j = 1, i-1
-!!$                 U_full(i,j) = 0.0E0_realk
-!!$              enddo
-!!$           enddo           
-!!$           call dchdc(U_full,fulldim,fulldim,work1,0,0,IERR)           
-!!$           call mat_set_from_full(U_full,1.0E0_realk,B)
-!!$           call mem_dealloc(U_full) 
-!!$           call mem_dealloc(work1)
-!!$           call mem_dealloc(IPVT)
          end select
          if (info_memory) write(mat_lu,*) 'After mat_trans: mem_allocated_global =', mem_allocated_global
          call time_mat_operations2(JOB_mat_chol)
@@ -1249,19 +1229,6 @@ MODULE matrix_operations
              call mat_unres_dense_inv(a,a_inv)
          case default
             call lsquit('mat_inv not implemented',-1)
-!!$            call mem_alloc(A_inv_full,fulldim,fulldim) 
-!!$            call mem_alloc(work1,fulldim)
-!!$            call mem_alloc(IPVT,fulldim)
-!!$            !Invert U and Ut:
-!!$            IPVT = 0 ; RCOND = 0.0E0_realk  
-!!$            call mat_to_full(A,1.0E0_realk,A_inv_full)
-!!$            call DGECO(A_inv_full,fulldim,fulldim,IPVT,RCOND,work1)
-!!$            call DGEDI(A_inv_full,fulldim,fulldim,IPVT,dummy,work1,01)
-!!$            !Convert framework:
-!!$            call mat_set_from_full(A_inv_full,1.0E0_realk,A_inv)
-!!$            call mem_dealloc(A_inv_full) 
-!!$            call mem_dealloc(work1)
-!!$            call mem_dealloc(IPVT)
          end select
          if (info_memory) write(mat_lu,*) 'After mat_trans: mem_allocated_global =', mem_allocated_global
          call time_mat_operations2(JOB_mat_inv)
@@ -1365,7 +1332,6 @@ MODULE matrix_operations
          end select
        contains
          subroutine mat_mpicopy_fallback(A,slave,master)
-           use lsmpi_type
           implicit none
           type(Matrix), intent(inout) :: A
           logical                     :: slave
@@ -1374,6 +1340,7 @@ MODULE matrix_operations
           real(realk), allocatable :: Afull(:,:)
           integer                  :: i, j
           
+#ifdef VAR_MPI
           CALL LS_MPI_BUFFER(A%nrow,Master)
           CALL LS_MPI_BUFFER(A%ncol,Master)
           allocate(Afull(A%nrow,A%ncol))
@@ -1385,8 +1352,65 @@ MODULE matrix_operations
              call mat_set_from_full(Afull,1.0E0_realk,A) 
           ENDIF
           deallocate(Afull)
-          
+#else
+          call lsquit('call mat_mpicopy_fallback, without MPI',-1)
+#endif          
         end subroutine mat_mpicopy_fallback
+
+        !> \brief See mat_mpicopy in mat-operations.f90
+        subroutine mat_dense_mpicopy(a,slave,master)
+          implicit none
+          TYPE(Matrix), TARGET, INTENT(INOUT) :: a
+          logical,intent(in)               :: slave
+          integer(kind=ls_mpik),intent(in) :: master
+          integer                          :: i
+#ifdef VAR_MPI
+          call LS_MPI_BUFFER(a%nrow,Master)
+          call LS_MPI_BUFFER(a%ncol,Master)
+          call LS_MPI_BUFFER(a%complex,Master)
+          IF(SLAVE)THEN
+             NULLIFY(a%iaux, a%raux)
+             nullify(A%elms)
+             nullify(A%elmsb)                
+             call mat_dense_init(a,a%nrow,a%ncol)
+             a%init_self_ptr => a
+             a%init_magic_tag = mat_init_magic_value
+          ENDIF
+          i = size(a%elms) !a%nrow*a%ncol
+          call LS_MPI_BUFFER(a%elms,i,Master)
+#else
+          call lsquit('call mat_dense_mpicopy, without MPI',-1)
+#endif
+        end subroutine mat_dense_mpicopy
+
+        !> \brief See mat_mpicopy in mat-operations.f90
+        subroutine mat_unres_dense_mpicopy(a,slave,master)
+          implicit none
+          TYPE(Matrix), TARGET, INTENT(INOUT) :: a
+          logical                     :: slave
+          integer(kind=ls_mpik)       :: master
+          integer                     :: i
+          
+#ifdef VAR_MPI
+          call LS_MPI_BUFFER(a%nrow,Master)
+          call LS_MPI_BUFFER(a%ncol,Master)
+          IF(Slave)THEN
+             NULLIFY(a%iaux, a%raux)
+             nullify(A%elms)
+             nullify(A%elmsb)
+             call mat_unres_dense_init(a,a%nrow,a%ncol)
+             a%init_self_ptr => a
+             a%init_magic_tag = mat_init_magic_value
+          ENDIF
+          i = size(a%elms)!a%nrow*a%ncol
+          call LS_MPI_BUFFER(a%elms,i,Master)
+          i = size(a%elmsb)!a%nrow*a%ncol
+          call LS_MPI_BUFFER(a%elmsb,i,Master)          
+#else
+          call lsquit('call mat_unres_dense_mpicopy, without MPI',-1)
+#endif
+        end subroutine mat_unres_dense_mpicopy
+        
        END SUBROUTINE mat_mpicopy
 #endif
 
@@ -2851,9 +2875,9 @@ END MODULE Matrix_Operations
 !> \date 2011
 !> \param a the matrix type
 subroutine lsmpi_set_matrix_type_master(a)
-  use infpar_module
-  use lsmpi_type
-  use lsmpi_param
+  use infpar_module, only: infpar
+  use lsmpi_Bcast, only: ls_mpibcast
+  use lsmpi_param, only: MPI_COMM_LSDALTON
   implicit none
   integer,intent(in) :: a
   call ls_mpibcast(a,infpar%master,MPI_COMM_LSDALTON)
@@ -2864,10 +2888,10 @@ end subroutine lsmpi_set_matrix_type_master
 !> \date 2011
 !> \param the matrix type
 subroutine lsmpi_set_matrix_type_slave()
-  use matrix_operations
-  use infpar_module
-  use lsmpi_type
-  use lsmpi_param
+  use matrix_operations, only: mat_select_type
+  use infpar_module, only:infpar
+  use lsmpi_Bcast, only: ls_mpibcast
+  use lsmpi_param, only: MPI_COMM_LSDALTON
   implicit none
   integer :: a
   call ls_mpibcast(a,infpar%master,MPI_COMM_LSDALTON)
@@ -2881,10 +2905,10 @@ end subroutine lsmpi_set_matrix_type_slave
 !> \date 2011
 !> \param the matrix type
 subroutine lsmpi_set_matrix_tmp_type_slave()
-  use matrix_operations
-  use infpar_module
-  use lsmpi_type
-  use lsmpi_param
+  use matrix_operations, only: mat_select_tmp_type
+  use infpar_module, only: infpar
+  use lsmpi_Bcast, only: ls_mpibcast
+  use lsmpi_param, only: MPI_COMM_LSDALTON
   implicit none
   integer :: a
   call ls_mpibcast(a,infpar%master,MPI_COMM_LSDALTON)

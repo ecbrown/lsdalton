@@ -10,16 +10,14 @@ MODULE IntegralInterfaceMOD
   use integral_type, only: INTEGRALINPUT
   use integraloutput_typetype, only: INTEGRALOUTPUT
   use integraloutput_type!, only: initintegraloutputdims,initintegraloutputpdm
-  use lstensor_operationsmod, only: lstensor, lstensor_nullify
+  use lstensor_typetype, only: lstensor
+  use lstensor_operationsmod, only: lstensor_nullify
   use ao_typetype, only: aoitem, BATCHORBITALINFO
   use ao_type, only: free_aoitem, freebatchorbitalinfo, initbatchorbitalinfo, &
        & setbatchorbitalinfo
   use basis_typetype
-  use TYPEDEF, only: getNbasis, retrieve_output, gcao2ao_transform_matrixd2, &
-       & retrieve_screen_output, ao2gcao_transform_matrixf, &
-       & gcao2ao_transform_fulld, ao2gcao_transform_fullf, &
-       & ao2gcao_half_transform_matrix,gcao2ao_half_transform_matrix,&
-       & GCAO2AO_transform_matrixD2,typedef_setMolecules
+  use TYPEDEF, only: getNbasis, retrieve_output, &
+       & retrieve_screen_output, typedef_setMolecules
   use KS_settings, only: SaveF0andD0,incrD0,incrF0,incremental_scheme,&
        & incrDdiff,do_increment,activate_incremental
   use ls_Integral_Interface, only: ls_same_mats, ls_getintegrals, &
@@ -41,8 +39,11 @@ MODULE IntegralInterfaceMOD
   use memory_handling, only: mem_alloc, mem_dealloc
 #ifdef VAR_MPI
   use lsmpi_op, only: mpicopy_screen
-  use lsmpi_type!, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, &
-!       & LSMPIBROADCAST,  ls_mpibcast, get_rank_for_comm
+  use lsmpi_Bcast
+  use lsmpi_Buffer!, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer
+  use lsmpi_Param!, only: LSMPIBROADCAST
+  use lsmpi_TypeParam!, only: get_rank_for_comm
+  use lsmpi_Type!, only: ls_mpibcast
   use infpar_module
 #endif
   use IIDFTINT
@@ -56,7 +57,10 @@ MODULE IntegralInterfaceMOD
   use SphCart_Matrices, only: BUILD_CART_TO_SPH_MAT
   use gridgenerationmodule
   use II_XC_interfaceModule
-  use GCtransMod
+  use GCtransMod, only: gcao2ao_transform_matrixd2, ao2gcao_transform_matrixf, &
+       & gcao2ao_transform_fulld, ao2gcao_transform_fullf, &
+       & ao2gcao_half_transform_matrix,gcao2ao_half_transform_matrix,&
+       & GCAO2AO_transform_matrixD2
   use dft_typetype
   use ls_util, only: ls_print_gradient
   public::  II_get_overlap, II_get_mixed_overlap,II_get_mixed_overlap_full,&
@@ -7772,15 +7776,17 @@ IF(setting%IntegralTransformGC)THEN
       ENDIF
       IF (default) THEN
          call II_get_coulomb_mat(LUPRI,LUERR,SETTING,incrDdiff,F,ndmat)   
-         DO I=1,ndmat
-            IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D_AO * J_AO(incrDdiff))
-               WRITE(lupri,*)'The increment Coulomb energy contribution ',&
-                    & fac*0.5E0_realk*mat_dotproduct(D_AO(I),F(I))
-            ELSE           ! dot(D_AO * J_AO(D_AO))
-               WRITE(lupri,*)'The Coulomb energy contribution ',&
-                    & fac*0.5E0_realk*mat_dotproduct(D_AO(I),F(I))
-            ENDIF
-         ENDDO
+         if (setting%scheme%intprint>1) then
+            DO I=1,ndmat
+               IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D_AO * J_AO(incrDdiff))
+                  WRITE(lupri,*)'The increment Coulomb energy contribution ',&
+                       & fac*0.5E0_realk*mat_dotproduct(D_AO(I),F(I))
+               ELSE           ! dot(D_AO * J_AO(D_AO))
+                  WRITE(lupri,*)'The Coulomb energy contribution ',&
+                       & fac*0.5E0_realk*mat_dotproduct(D_AO(I),F(I))
+               ENDIF
+            ENDDO
+         endif
          DO i=1,ndmat
             call mat_init(K(i),F(1)%nrow,F(1)%ncol)
             call mat_zero(K(i))
@@ -7791,27 +7797,31 @@ IF(setting%IntegralTransformGC)THEN
          ENDIF
          call II_get_exchange_mat(LUPRI,LUERR,SETTING,incrDdiff,ndmat,Dsym,K)
          DO i=1,ndmat
-            IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D_AO * K_AO(incrDdiff))
-               WRITE(lupri,*)'The increment Exchange energy contribution ',&
-                    & mat_dotproduct(D_AO(i),K(i))
-            ELSE           ! dot(D_AO * K_AO(D_AO)) 
-               WRITE(lupri,*)'The Exchange energy contribution ',&
-                    &mat_dotproduct(D_AO(i),K(i))
-            ENDIF
+            if (setting%scheme%intprint>1) then
+               IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D_AO * K_AO(incrDdiff))
+                  WRITE(lupri,*)'The increment Exchange energy contribution ',&
+                       & mat_dotproduct(D_AO(i),K(i))
+               ELSE           ! dot(D_AO * K_AO(D_AO)) 
+                  WRITE(lupri,*)'The Exchange energy contribution ',&
+                       &mat_dotproduct(D_AO(i),K(i))
+               ENDIF
+            endif
             call mat_daxpy(1E0_realk,K(i),F(i))
             call mat_free(K(i))
          ENDDO
       ELSE 
          call II_get_coulomb_and_exchange_mat(LUPRI,LUERR,SETTING,incrDdiff,F,ndmat)
-         DO i=1,ndmat
-            IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D_AO * F_AO(incrDdiff))
-               WRITE(lupri,*)'The increment J+K energy contribution ',&
-                    &-mat_dotproduct(D_AO(i),F(i))
-            ELSE           ! dot(D_AO * F_AO(D_AO))
-               WRITE(lupri,*)'The J+K energy contribution ',&
-                    &-mat_dotproduct(D_AO(i),F(i))
-            ENDIF
-         ENDDO
+         if (setting%scheme%intprint>1) then
+            DO i=1,ndmat
+               IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D_AO * F_AO(incrDdiff))
+                  WRITE(lupri,*)'The increment J+K energy contribution ',&
+                       &-mat_dotproduct(D_AO(i),F(i))
+               ELSE           ! dot(D_AO * F_AO(D_AO))
+                  WRITE(lupri,*)'The J+K energy contribution ',&
+                       &-mat_dotproduct(D_AO(i),F(i))
+               ENDIF
+            ENDDO
+         endif
       ENDIF
       IF(do_inc)THEN !obtain full AO fock matric F = incrF0 + incremental F 
          call mat_daxpy(1E0_realk,incrF0(1),F(1))
@@ -7819,10 +7829,12 @@ IF(setting%IntegralTransformGC)THEN
    ELSE
       IF (default) THEN
          call II_get_coulomb_mat(LUPRI,LUERR,SETTING,D_AO,F,ndmat)   
-         DO I=1,ndmat
-            WRITE(lupri,*)'The Coulomb energy contribution ',&
-                 & fac*0.5E0_realk*mat_dotproduct(D_AO(I),F(I))
-         ENDDO
+         if (setting%scheme%intprint>1) then
+            DO I=1,ndmat
+               WRITE(lupri,*)'The Coulomb energy contribution ',&
+                    & fac*0.5E0_realk*mat_dotproduct(D_AO(I),F(I))
+            ENDDO
+         endif
          DO i=1,ndmat
             call mat_init(K(i),F(1)%nrow,F(1)%ncol)
             call mat_zero(K(i))
@@ -7832,17 +7844,21 @@ IF(setting%IntegralTransformGC)THEN
          ENDIF
          call II_get_exchange_mat(LUPRI,LUERR,SETTING,D_AO,ndmat,Dsym,K)
          DO i=1,ndmat
-            WRITE(lupri,*)'The Exchange energy contribution ',&
-                 &mat_dotproduct(D_AO(i),K(i))
+            if (setting%scheme%intprint>1) then
+               WRITE(lupri,*)'The Exchange energy contribution ',&
+                    &mat_dotproduct(D_AO(i),K(i))
+            endif
             call mat_daxpy(1E0_realk,K(i),F(i))
             call mat_free(K(i))
          ENDDO
       ELSE 
          call II_get_coulomb_and_exchange_mat(LUPRI,LUERR,SETTING,D_AO,F,ndmat)
-         DO i=1,ndmat
+         if (setting%scheme%intprint>1) then
+            DO i=1,ndmat
                WRITE(lupri,*)'The J+K energy contribution ',&
                     &-mat_dotproduct(D_AO(i),F(i))
-         ENDDO
+            ENDDO
+         endif
       ENDIF
    ENDIF
    IF(SaveF0andD0)THEN
@@ -7873,14 +7889,16 @@ ELSE
       ENDIF
       IF (default) THEN
          call II_get_coulomb_mat(LUPRI,LUERR,SETTING,incrDdiff,F,ndmat)   
-         DO I=1,ndmat
-            IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D * J(incrDdiff))
-               WRITE(lupri,*)'The increment Coulomb energy contribution ',&
-                    &fac*0.5E0_realk*mat_dotproduct(D(I),F(I))
-            ELSE           ! dot(D * J(D))
-               WRITE(lupri,*)'The Coulomb energy contribution ',fac*0.5E0_realk*mat_dotproduct(D(I),F(I))
-            ENDIF
-         ENDDO
+         if (setting%scheme%intprint>1) then
+            DO I=1,ndmat
+               IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D * J(incrDdiff))
+                  WRITE(lupri,*)'The increment Coulomb energy contribution ',&
+                       &fac*0.5E0_realk*mat_dotproduct(D(I),F(I))
+               ELSE           ! dot(D * J(D))
+                  WRITE(lupri,*)'The Coulomb energy contribution ',fac*0.5E0_realk*mat_dotproduct(D(I),F(I))
+               ENDIF
+            ENDDO
+         endif
          DO i=1,ndmat
             call mat_init(K(i),F(I)%nrow,F(I)%ncol)
             call mat_zero(K(i))
@@ -7891,23 +7909,27 @@ ELSE
          ENDIF
          call II_get_exchange_mat(LUPRI,LUERR,SETTING,incrDdiff,ndmat,Dsym,K)
          DO i=1,ndmat
-            IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D * K(incrDdiff))
-               WRITE(lupri,*)'The increment Exchange energy contribution ',-mat_dotproduct(D(i),K(i))
-            ELSE           ! dot(D * K(D))
-               WRITE(lupri,*)'The Exchange energy contribution ',-mat_dotproduct(D(i),K(i))
-            ENDIF
+            if (setting%scheme%intprint>1) then
+               IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D * K(incrDdiff))
+                  WRITE(lupri,*)'The increment Exchange energy contribution ',-mat_dotproduct(D(i),K(i))
+               ELSE           ! dot(D * K(D))
+                  WRITE(lupri,*)'The Exchange energy contribution ',-mat_dotproduct(D(i),K(i))
+               ENDIF
+            endif
             call mat_daxpy(1E0_realk,K(i),F(i))
             call mat_free(K(i))
          ENDDO
       ELSE 
          call II_get_coulomb_and_exchange_mat(LUPRI,LUERR,SETTING,D,F,ndmat)
-         DO i=1,ndmat
-            IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D * F(incrDdiff))
-               WRITE(lupri,*)'The increment J+K energy contribution ',-mat_dotproduct(D(i),F(i))
-            ELSE           ! dot(D * F(D))
-               WRITE(lupri,*)'The J+K energy contribution ',-mat_dotproduct(D(i),F(i))
-            ENDIF
-         ENDDO
+         if (setting%scheme%intprint>1) then
+            DO i=1,ndmat
+               IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D * F(incrDdiff))
+                  WRITE(lupri,*)'The increment J+K energy contribution ',-mat_dotproduct(D(i),F(i))
+               ELSE           ! dot(D * F(D))
+                  WRITE(lupri,*)'The J+K energy contribution ',-mat_dotproduct(D(i),F(i))
+               ENDIF
+            ENDDO
+         endif
       ENDIF
       IF(do_inc)THEN !obtain full AO fock matric F = incrF0 + incremental F 
          call mat_daxpy(1E0_realk,incrF0(1),F(1))
@@ -7915,9 +7937,11 @@ ELSE
    ELSE
       IF (default) THEN
          call II_get_coulomb_mat(LUPRI,LUERR,SETTING,D,F,ndmat)   
-         DO I=1,ndmat
-            WRITE(lupri,*)'The Coulomb energy contribution ',fac*0.5E0_realk*mat_dotproduct(D(I),F(I))
-         ENDDO
+         if (setting%scheme%intprint>1) then
+            DO I=1,ndmat
+               WRITE(lupri,*)'The Coulomb energy contribution ',fac*0.5E0_realk*mat_dotproduct(D(I),F(I))
+            ENDDO
+         endif
          DO i=1,ndmat
             call mat_init(K(i),F(I)%nrow,F(I)%ncol)
             call mat_zero(K(i))
@@ -7927,15 +7951,19 @@ ELSE
          ENDIF
          call II_get_exchange_mat(LUPRI,LUERR,SETTING,D,ndmat,Dsym,K)
          DO i=1,ndmat
-            WRITE(lupri,*)'The Exchange energy contribution ',-mat_dotproduct(D(i),K(i))
+            if (setting%scheme%intprint>1) then
+               WRITE(lupri,*)'The Exchange energy contribution ',-mat_dotproduct(D(i),K(i))
+            endif
             call mat_daxpy(1E0_realk,K(i),F(i))
             call mat_free(K(i))
          ENDDO
       ELSE 
          call II_get_coulomb_and_exchange_mat(LUPRI,LUERR,SETTING,D,F,ndmat)
-         DO i=1,ndmat
-            WRITE(lupri,*)'The J+K energy contribution ',-mat_dotproduct(D(i),F(i))
-         ENDDO
+         if (setting%scheme%intprint>1) then
+            DO i=1,ndmat
+               WRITE(lupri,*)'The J+K energy contribution ',-mat_dotproduct(D(i),F(i))
+            ENDDO
+         endif
       ENDIF
    ENDIF
    IF(SaveF0andD0)THEN
@@ -7943,9 +7971,11 @@ ELSE
       call mat_assign(incrF0(1),F(1))
    ENDIF
 ENDIF
-DO i=1,ndmat
-   WRITE(lupri,*)'The Fock energy contribution ',-mat_dotproduct(D(i),F(i))
-ENDDO
+if (setting%scheme%intprint>1) then
+   DO i=1,ndmat
+      WRITE(lupri,*)'The Fock energy contribution ',-mat_dotproduct(D(i),F(i))
+   ENDDO
+endif
 
 END SUBROUTINE II_get_Fock_mat_array
 
@@ -8038,7 +8068,6 @@ END SUBROUTINE get_small_lambda
 
 SUBROUTINE get_T23(setting,lupri,luerr,T23,n2,n3,&
                   & AO2,AO3,GCAO2,GCAO3,constrain_factor)
-use io
 implicit none
 TYPE(lssetting),intent(inout) :: setting
 TYPE(MATRIX),intent(inout)    :: T23

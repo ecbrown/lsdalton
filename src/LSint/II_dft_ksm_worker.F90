@@ -2,9 +2,10 @@
 MODULE IIDFTKSMWORK
 use precision
 !use TYPEDEF
-use dft_type
+!use dft_type
+use dft_typetype
 use LS_UTIL,only: DGEMM_TS
-use dft_memory_handling
+use dft_memory_handling,only: mem_dft_alloc,mem_dft_dealloc
 !WARNING you must not add memory_handling, all memory goes through 
 !grid_memory_handling  module so as to determine the memory used in this module.
 #ifdef VAR_XCFUN
@@ -12,6 +13,26 @@ use xcfun_host
 #endif
 
 logical,save :: XCintNoOMP
+private
+
+public :: SetNoOMP, DFT_DOGGA_DOMETA, II_DFT_KSMLDA, II_DFT_KSMLDAUNRES, &
+     & II_DFT_KSMGGA, II_DFT_KSMMETA, II_DFT_KSMGGAUNRES, &
+     & II_GEODERIV_MOLGRAD_WORKER_LDA, II_GEODERIV_MOLGRAD_WORKER_GGA, &
+     & II_DFT_LINRSPLDA, II_DFT_LINRSPLDAUNRES, II_DFT_LINRSPGGA, &
+     & II_DFT_LINRSPGGAUNRES, II_DFT_QUADRSPLDA, II_DFT_QUADRSPGGA, &
+     & II_DFT_MAGDERIV_KOHNSHAMLDA, II_DFT_MAGDERIV_KOHNSHAMGGA, &
+     & II_DFT_MAGDERIV_LINRSPLDA, II_DFT_MAGDERIV_LINRSPGGA, &
+     & II_DFT_GEODERIV_KOHNSHAMLDA, II_DFT_GEODERIV_KOHNSHAMGGA, &
+     & II_DFT_GEODERIV_LINRSPLDA, II_DFT_GEODERIV_LINRSPGGA, II_DFT_KSMELDA, &
+     & II_DFT_KSMELDAUNRES, II_DFT_KSMEGGA, II_DFT_KSMEGGAUNRES, &
+     & II_DFT_DIST_LDA, II_DISTGGABUNRES, II_DISTGGA, II_DISTMETA,&
+     & LB94correction,CS00correction, II_GET_EXPVAL_LDA, II_GET_EXPVAL_GGA, &
+     & II_DFT_DISTMAGDERIV_LDA, II_DFT_DISTMAGDERIV_GGA, &
+     & II_GET_MAGDERIV_EXPVAL_LDA, II_DFT_DISTMAGDERIV_linrsp_LDA, &
+     & II_DFT_DISTMAGDERIV_linrsp_GGA, II_GET_MAGDERIV_EXPVAL_GGA, &
+     & II_DFT_DISTGEODERIV_LDA, II_DFT_DISTGEODERIV_GGA, &
+     & II_DFT_DISTGEODERIV2_LDA, II_DFT_DISTGEODERIV2_GGA, &
+     & xcfun_lda_init, xcfun_lda_free,XCintNoOMP
 
 CONTAINS
 SUBROUTINE SetNoOMP(InputNoOMP)

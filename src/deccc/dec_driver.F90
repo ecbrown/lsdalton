@@ -41,6 +41,8 @@ module dec_driver_module
   use decmpi_module
   use infpar_module
   use dec_driver_slave_module
+  use lsmpi_Bcast
+  use lsmpi_SendRecv
   use lsmpi_module
   use lsmpi_param
   use lsmpi_type
@@ -203,7 +205,7 @@ contains
     !> Note: If AFset=true then atomic fragment energies will always be calculated here!
     logical,intent(in) :: AFset
     integer :: i,j,k,dims(2),nbasis,counter
-    real(realk) :: Esos,Eerrs
+    real(realk) :: Esos,Eerrs,E_AFOC
     !real(realk) :: energies(ndecenergies)
     real(realk),pointer :: energies(:)!(ndecenergies)
     logical :: dens_save ! Internal control of MP2 density keyword
@@ -367,6 +369,16 @@ contains
        end do
     end if IsAfSet
 
+    !Atomic Fragment Optimization Correction (AFOC) 
+    IF(DECinfo%AFOC)THEN
+       E_AFOC = 0.0E0_realk
+       do i=1,nfrags
+          if( dofrag(i) ) then
+             E_AFOC = E_AFOC + AtomicFragments(i)%E_AFOC
+          endif
+       end do
+    ENDIF
+
     ! Now all atomic fragment energies have been calculated and the
     ! fragment information has been stored in AtomicFragments.
 
@@ -461,7 +473,7 @@ contains
        end if
 
        write(DECinfo%output,*)
-       write(DECinfo%output,*) '*** Calculating single and pair interaction energies ***'
+       write(DECinfo%output,'(4X,A)') '*** Calculating single and pair interaction energies ***'
        write(DECinfo%output,*)
 
 
@@ -472,10 +484,10 @@ contains
        ! Restart?
        if(DECinfo%DECrestart) then
           if(DECinfo%first_order) then ! density or gradient
-             write(DECinfo%output,*) 'Restarting pair fragments - energy and first order prop...'
+             write(DECinfo%output,'(4X,A)') 'Restarting pair fragments - energy and first order prop...'
              call read_gradient_and_energies_for_restart(nfrags,FragEnergies,jobs,fullgrad)
           else
-             write(DECinfo%output,*) 'Restarting pair fragments - energy...'
+             write(DECinfo%output,'(4X,A)') 'Restarting pair fragments - energy...'
              call read_fragment_energies_for_restart_driver(nfrags,FragEnergies,jobs,esti)
           end if
        end if
@@ -483,7 +495,7 @@ contains
           jobs%jobsdone  = .false.
           jobs%dofragopt = .false.
        endif
-
+       CALL FLUSH(DECinfo%output)
        call fragment_jobs(nocc,nvirt,nfrags,MyMolecule,mylsitem,&
             & OccOrbitals,virtOrbitals,jobs,AtomicFragments,&
             & FragEnergies,esti,fullgrad=fullgrad,t1old=t1old,t1new=t1new)
@@ -618,10 +630,10 @@ contains
 
     ! Print short summary
     call print_total_energy_summary(EHF,Edft,Ecorr,MyMolecule%EF12singles,&
-         & dE_est1,dE_est2,dE_est3,Eskip_est)
+         & dE_est1,dE_est2,dE_est3,Eskip_est,E_AFOC)
     if(DECinfo%ccmodel==MODEL_RPA)then
        call print_total_energy_summary(EHF,Edft,Esos,MyMolecule%EF12singles,&
-            &  Eerrs,dE_est2,dE_est3,Eskip_est,doSOS=.true.)
+            &  Eerrs,dE_est2,dE_est3,Eskip_est,E_AFOC,doSOS=.true.)
     endif
     call LSTIMER('DEC FINAL',tcpu,twall,DECinfo%output,ForcePrintTime)
 
@@ -728,105 +740,105 @@ subroutine print_dec_info()
   LogicString(2) = 'FALSE'
 
   LU = DECinfo%output
-  write(LU,'(/,a)') ' ================================================ '
-  write(LU,'(a)')   '                  DEC-CC driver                   '
-  write(LU,'(a,/)') ' ================================================ '
+  write(LU,'(/,4X,a)') ' ================================================ '
+  write(LU,'(4X,a)')   '                  DEC-CC driver                   '
+  write(LU,'(4X,a,/)') ' ================================================ '
   
   IF(.NOT.DECinfo%full_molecular_cc)THEN
    ! print dec input parameters
-   write(LU,'(/,a)') '--------------------------'
-   write(LU,'(a)')   '   DEC input parameters   '
-   write(LU,'(a,/)') '--------------------------'
-   write(LU,'(a,g15.2)') 'FOT (Fragment Optimization Threshold)               = ',DECinfo%FOT
-   write(LU,'(a,A5)')    'Use Pair Estimates to screen pairs                  =           ',&
+   write(LU,'(/,4X,a)') '--------------------------'
+   write(LU,'(4X,a)')   '   DEC input parameters   '
+   write(LU,'(4X,a,/)') '--------------------------'
+   write(LU,'(4X,a,g15.2)') 'FOT (Fragment Optimization Threshold)               = ',DECinfo%FOT
+   write(LU,'(4X,a,A5)')    'Use Pair Estimates to screen pairs                  =           ',&
         & LogicString(Log2It(DECinfo%PairEstimate))
    
    if(DECinfo%PairEstimate) then
-        write(LU,'(a,g15.3)') 'Pair distance cutoff threshold (Angstrom)           = ',&
+        write(LU,'(4X,a,g15.3)') 'Pair distance cutoff threshold (Angstrom)           = ',&
           & DECinfo%pair_distance_threshold*bohr_to_angstrom
         if (DECinfo%decco) then 
-           write(LU,'(a,i5)') 'Use Pair Estimate initialisation number of atom     = ',&
+           write(LU,'(4X,a,i5)') 'Use Pair Estimate initialisation number of atom     = ',&
              & DECinfo%estimateInitAtom
         else
-           write(LU,'(a,e15.3)') 'Use Pair Estimate initialisation radius (Angstrom)  = ',&
+           write(LU,'(4X,a,e15.3)') 'Use Pair Estimate initialisation radius (Angstrom)  = ',&
              & DECinfo%estimateINITradius*bohr_to_angstrom
         end if
         ! Pair estimates
-        write(LU,'(a,a)')     'Pair estimate model                                 =           ', &
+        write(LU,'(4X,a,a)')     'Pair estimate model                                 =           ', &
              & DECinfo%cc_models(DECinfo%PairEstimateModel)
    endif
 
-   write(LU,'(a,g15.3)') 'Simple orbital thr.                                 = ',&
+   write(LU,'(4X,a,g15.3)') 'Simple orbital thr.                                 = ',&
         & DECinfo%simple_orbital_threshold
-   write(LU,'(a,i5)')    'Expansion step size                                 =           ',&
+   write(LU,'(4X,a,i5)')    'Expansion step size                                 =           ',&
         & DECinfo%Frag_Exp_Size
-   write(LU,'(a,i5)')    'Print level                                         =           ',DECinfo%PL
-   write(LU,'(a,A5)')    'Fragment-adapted orbitals                           =           ',&
+   write(LU,'(4X,a,i5)')    'Print level                                         =           ',DECinfo%PL
+   write(LU,'(4X,a,A5)')    'Fragment-adapted orbitals                           =           ',&
         & LogicString(Log2It(DECinfo%FragAdapt))
-   write(LU,'(a,g15.3)') 'The Integral Screening threshold                    = ',&
+   write(LU,'(4X,a,g15.3)') 'The Integral Screening threshold                    = ',&
         & DECinfo%IntegralThreshold
-   write(LU,'(a,A5)')    'Memory Distribute Full info                         =           ',&
+   write(LU,'(4X,a,A5)')    'Memory Distribute Full info                         =           ',&
         & LogicString(Log2It(DECinfo%distribute_fullmolecule))
 
 
    !Oribtal Assignment 
-   write(LU,'(A)') ' '
-   write(LU,'(A)') 'DEC orbitals will be generated using  simple Lowdin charge analysis'
+   write(LU,'(4X,A)') ' '
+   write(LU,'(4X,A)') 'DEC orbitals will be generated using  simple Lowdin charge analysis'
    if(DECinfo%Distance) then
-      write(LU,'(A)') 'Assignment of Molecular Orbitals to Atoms will be based Distance criteria'
+      write(LU,'(4X,A)') 'Assignment of Molecular Orbitals to Atoms will be based Distance criteria'
    else 
-      write(LU,'(A)') 'Assignment of Molecular Orbitals to Atoms will be based on Lowdin charge analysis'
+      write(LU,'(4X,A)') 'Assignment of Molecular Orbitals to Atoms will be based on Lowdin charge analysis'
    endif
 
    !Fragment Optimization 
-   write(LU,'(A)') ' '
+   write(LU,'(4X,A)') ' '
    ! for CC models beyond MP2 (e.g. CCSD), option to use MP2 optimized fragments
-   write(LU,'(A,A)')'The wave function Model used for Atomic Fragment expansion scheme = ',&
+   write(LU,'(4X,A,A)')'The wave function Model used for Atomic Fragment expansion scheme = ',&
         & DECinfo%cc_models(DECinfo%fragopt_exp_model)
    IF(DECinfo%fragopt_exp_model.NE.DECinfo%ccModel)THEN
-      write(LU,'(A)')'This wave function model can be changed using the .FRAGEXPMODEL keyword'
-      write(LU,'(A)')'.FRAGEXPMODEL'
-      write(LU,'(A1,A)')'.',DECinfo%cc_models(DECinfo%ccModel)
+      write(LU,'(4X,A)')'This wave function model can be changed using the .FRAGEXPMODEL keyword'
+      write(LU,'(4X,A)')'.FRAGEXPMODEL'
+      write(LU,'(4X,A1,A)')'.',DECinfo%cc_models(DECinfo%ccModel)
    ENDIF
-   write(LU,'(A,A)')'Wave function Model used for Atomic Fragment reduction scheme = ',&
+   write(LU,'(4X,A,A)')'Wave function Model used for Atomic Fragment reduction scheme = ',&
         & DECinfo%cc_models(DECinfo%fragopt_red_model)
    IF(DECinfo%fragopt_red_model.NE.DECinfo%ccModel)THEN
-      write(LU,'(A)')'This wave function model can be changed using the .FRAGREDMODEL keyword'
-      write(LU,'(A)')'.FRAGREDMODEL'
-      write(LU,'(A1,A)')'.',DECinfo%cc_models(DECinfo%ccModel)
+      write(LU,'(4X,A)')'This wave function model can be changed using the .FRAGREDMODEL keyword'
+      write(LU,'(4X,A)')'.FRAGREDMODEL'
+      write(LU,'(4X,A1,A)')'.',DECinfo%cc_models(DECinfo%ccModel)
    ENDIF
   ENDIF
   write(LU,*)
 
   IF(DECinfo%ccModel.EQ.MODEL_RIMP2)THEN
-     write(LU,'(/,a)') '--------------------------'
-     write(LU,'(a)')   '  RI-MP2 input            '
-     write(LU,'(a,/)') '--------------------------'
-     write(LU,'(a,A5)') 'Full Molecular Auxiliary Atomic Extent              =           ',&
+     write(LU,'(/,4X,a)') '--------------------------'
+     write(LU,'(4X,a)')   '  RI-MP2 input            '
+     write(LU,'(4X,a,/)') '--------------------------'
+     write(LU,'(4X,a,A5)') 'Full Molecular Auxiliary Atomic Extent              =           ',&
           & LogicString(Log2It(DECinfo%FullAuxAtomicExtent))
-     write(LU,'(a,A5)') 'Use Natural Auxiliary Functions (NAF)               =           ',&
+     write(LU,'(4X,a,A5)') 'Use Natural Auxiliary Functions (NAF)               =           ',&
           & LogicString(Log2It(DECinfo%NAF))
-     write(LU,'(a,A5)') 'Use Laplace Transform                               =           ',&
+     write(LU,'(4X,a,A5)') 'Use Laplace Transform                               =           ',&
           & LogicString(Log2It(DECinfo%RIMP2_Laplace))
   ENDIF
 
   ! print cc parameters
-  write(LU,'(/,a)') '--------------------------'
-  write(LU,'(a)')   '  Coupled-cluster input   '
-  write(LU,'(a,/)') '--------------------------'
-  write(LU,'(a,A)')      'Wave function                =           ',DECinfo%cc_models(DECinfo%ccModel)
-  write(LU,'(a,i5)')     'Maximum number of iterations =           ',DECinfo%ccMaxIter
-  write(LU,'(a,g15.3)')  'Convergence threshold        = ',DECinfo%ccConvergenceThreshold
-  write(LU,'(a,A5)')     'Use CROP                     =           ',LogicString(Log2It(DECinfo%use_crop))
-  write(LU,'(a,i5)')     'CROP subspace                =           ',DECinfo%ccMaxDIIS
-  write(LU,'(a,A5)')     'Use Preconditioner           =           ',LogicString(Log2It(DECinfo%use_preconditioner))
-  write(LU,'(a,A5)')     'Precond. B                   =           ',LogicString(Log2It(DECinfo%use_preconditioner_in_b))
-  write(LU,'(a,A5)')     'Debug mode                   =           ',LogicString(Log2It(DECinfo%cc_driver_debug))
-  write(LU,'(a,A5)')     'CC Solver distributes Memory =           ',LogicString(Log2It(DECinfo%solver_par))
-  write(LU,'(a,F16.2)')  'Memory Usage Allowed(GB)     =',DECinfo%memory
-  write(LU,'(a,F16.2)')  'Backup Time Interval(s)      =',DECinfo%TimeBackup
-  write(LU,'(a,A5)')     'Use F12 correction           =           ',LogicString(Log2It(DECinfo%F12))
-  write(LU,'(A)')' '
+  write(LU,'(/,4X,a)') '--------------------------'
+  write(LU,'(4X,a)')   '  Coupled-cluster input   '
+  write(LU,'(4X,a,/)') '--------------------------'
+  write(LU,'(4X,a,A)')      'Wave function                =           ',DECinfo%cc_models(DECinfo%ccModel)
+  write(LU,'(4X,a,i5)')     'Maximum number of iterations =           ',DECinfo%ccMaxIter
+  write(LU,'(4X,a,g15.3)')  'Convergence threshold        = ',DECinfo%ccConvergenceThreshold
+  write(LU,'(4X,a,A5)')     'Use CROP                     =           ',LogicString(Log2It(DECinfo%use_crop))
+  write(LU,'(4X,a,i5)')     'CROP subspace                =           ',DECinfo%ccMaxDIIS
+  write(LU,'(4X,a,A5)')     'Use Preconditioner           =           ',LogicString(Log2It(DECinfo%use_preconditioner))
+  write(LU,'(4X,a,A5)')     'Precond. B                   =           ',LogicString(Log2It(DECinfo%use_preconditioner_in_b))
+  write(LU,'(4X,a,A5)')     'Debug mode                   =           ',LogicString(Log2It(DECinfo%cc_driver_debug))
+  write(LU,'(4X,a,A5)')     'CC Solver distributes Memory =           ',LogicString(Log2It(DECinfo%solver_par))
+  write(LU,'(4X,a,F16.2)')  'Memory Usage Allowed(GB)     =',DECinfo%memory
+  write(LU,'(4X,a,F16.2)')  'Backup Time Interval(s)      =',DECinfo%TimeBackup
+  write(LU,'(4X,a,A5)')     'Use F12 correction           =           ',LogicString(Log2It(DECinfo%F12))
+  write(LU,'(4X,A)')' '
   end subroutine print_dec_info
 
   function Log2It(LogicInput)
@@ -1421,7 +1433,7 @@ subroutine print_dec_info()
 
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) '*** Initiating optimization of atomic fragments ***'
+    write(DECinfo%output,'(4X,A)') '*** Initiating optimization of atomic fragments ***'
     write(DECinfo%output,*)
     write(DECinfo%output,*)
 
@@ -1463,13 +1475,13 @@ subroutine print_dec_info()
             &OccOrbitals,virtOrbitals,EstAtomicFragments,dofrag,esti,estijobs)
 
        if(DECinfo%DECrestart) then
-          write(DECinfo%output,*) 'Restarting pair fragment estimate calculations...'
+          write(DECinfo%output,'(4X,A)') 'Restarting pair fragment estimate calculations...'
           call read_fragment_energies_for_restart_driver(nfrags,FragEnergies,estijobs,esti)
        end if
 
        ! Merge job list of atomic fragment optimization and estimated fragments (in this order)
        call concatenate_joblists(fragoptjobs,estijobs,jobs)
-
+       CALL FLUSH(DECinfo%output)
        call fragment_jobs(nocc,nvirt,nfrags,MyMolecule,mylsitem,OccOrbitals,&
             & virtOrbitals,jobs,AtomicFragments,FragEnergies,esti,&
             & fragoptjobs=fragoptjobs,estijobs=estijobs,EstAtomicFragments=EstAtomicFragments)
@@ -1483,6 +1495,7 @@ subroutine print_dec_info()
 
        ! Just fragment opt.
        ! ******************
+       CALL FLUSH(DECinfo%output)
        call fragment_jobs(nocc,nvirt,nfrags,MyMolecule,mylsitem,OccOrbitals,&
             & virtOrbitals,fragoptjobs,AtomicFragments,FragEnergies,esti)
 
@@ -1613,20 +1626,19 @@ subroutine print_dec_info()
         end select
 
         write(DECinfo%output,*)
+        write(DECinfo%output,'(4X,a)') '******************************************************************'
+        write(DECinfo%output,'(4X,a)') '*                SUMMARY ATOMIC FRAGMENT ERROR                   *'
+        write(DECinfo%output,'(4X,a)') '******************************************************************'
         write(DECinfo%output,*)
-        write(DECinfo%output,'(1X,a)') '******************************************************************'
-        write(DECinfo%output,'(1X,a)') '*                SUMMARY ATOMIC FRAGMENT ERROR                   *'
-        write(DECinfo%output,'(1X,a)') '******************************************************************'
+        write(DECinfo%output,'(4X,a,i10)')    'Total number of fragments:                                      ', nfrags
         write(DECinfo%output,*)
-        write(DECinfo%output,'(1X,a,i10)')    'Total number of fragments:                                      ', nfrags
-        write(DECinfo%output,*)
-        write(DECinfo%output,'(1X,a,g20.10)') 'Estimated contribution beyond the fragment energy contribution: ',deltaE_p
+        write(DECinfo%output,'(4X,a,g20.10)') 'Estimated contribution beyond the fragment energy contribution: ',deltaE_p
         if(DECinfo%PL>0)then
            write(DECinfo%output,*)
-           write(DECinfo%output,'(1X,a,g20.10)') '-- individual estimated errors:'
-           write(DECinfo%output,'(1X,a,g20.10)') '   occupied fragment energy:   ',dE_occ
-           write(DECinfo%output,'(1X,a,g20.10)') '   virtual fragment energy:    ',dE_vir
-           write(DECinfo%output,'(1X,a,g20.10)') '   Lagrangian fragment energy: ',dE_Lag
+           write(DECinfo%output,'(4X,a,g20.10)') '-- individual estimated errors:'
+           write(DECinfo%output,'(4X,a,g20.10)') '   occupied fragment energy:   ',dE_occ
+           write(DECinfo%output,'(4X,a,g20.10)') '   virtual fragment energy:    ',dE_vir
+           write(DECinfo%output,'(4X,a,g20.10)') '   Lagrangian fragment energy: ',dE_Lag
         endif
         write(DECinfo%output,*)
      else

@@ -13,6 +13,7 @@ MODULE integraldriver
   use BuildBasisSet
   use ODbatches
   use OD_type
+  use OD_typetype
   use sphcart_matrices
   use precision
   use lstiming
@@ -31,6 +32,15 @@ MODULE integraldriver
   use thermite_distributeK
   use thermite_distributeK2
   use math_fun
+  use matrix_operations
+  use matrix_module
+  use integral_type
+  use integraloutput_typetype
+  use memory_handling
+#ifdef VAR_MPI
+  use infpar_module
+#endif
+
 SAVE
 TYPE LINKshell
 integer,pointer :: Belms(:)
@@ -6330,7 +6340,6 @@ END SUBROUTINE LINKSORT
 !> \param maxpasses the maximum number of passes
 !> \param ndmat number of density matrix
 SUBROUTINE allocIntegrals(PQ,Integral,maxPrim,maxTUVdim,maxOrb,lupri)
-  use memory_handling
 implicit none
 Integer :: lupri
 TYPE(Integrand)    :: PQ
@@ -6387,7 +6396,6 @@ END SUBROUTINE allocIntegrals
 !> \param lupri logical unit number
 SUBROUTINE allocIntegralsWRAP(PQ,Integral,Input,Alloc,iAlloc,npassTypes,MaxPassesForType,&
      & ndmat,dopasses,nOverlapOfPassType,lupri)
-use memory_handling
 implicit none
 Integer,intent(in)   :: nPassTypes,ndmat,lupri,iAlloc
 Integer,intent(in)   :: nOverlapOfPassType(nPassTypes)
@@ -6438,7 +6446,6 @@ END SUBROUTINE allocIntegralsWRAP
 
 subroutine determineMaxPassesForType(Alloc,iAlloc,npassTypes,MaxPassesForType,&
      & ndmat,dopasses,nOverlapOfPassType,lupri)
-use memory_handling
 implicit none
 Integer,intent(in)   :: nPassTypes,ndmat,lupri,iAlloc
 Integer,intent(in)   :: nOverlapOfPassType(nPassTypes)
@@ -6526,7 +6533,6 @@ end subroutine determineMaxPassesForType
 !> \param PQ contains integrand info to be deallocd
 !> \param Integral contains arrays to store intermidiates and final integrals, to be deallocd
 SUBROUTINE deallocIntegrals(PQ,Integral)
-  use memory_handling
 IMPLICIT NONE
 TYPE(Integrand)    :: PQ
 TYPE(Integralitem) :: Integral
@@ -7246,7 +7252,6 @@ END FUNCTION getScreeningOD
 !> \param A the linkshell
 !> \param I the size of the linkshell
 subroutine LINKshell_init(A,I)
-  use memory_handling
 implicit none
 type(LINKshell), intent(inout) :: A
 integer, intent(in)            :: I
@@ -7272,7 +7277,6 @@ end subroutine LINKshell_init
 !> \date 2010
 !> \param A the linkshell
 subroutine LINKshell_free(A)
-  use memory_handling
 implicit none
 type(LINKshell), intent(inout) :: A
 integer (kind=long) :: nsize
@@ -7493,18 +7497,20 @@ implicit none
 TYPE(Allocitem),intent(in) :: Alloc
 integer,intent(in)         :: maxPrimPass(20),ndmat,nderiv,magderiv
 !
-Integer :: iLHS,iRHS,L,nTUV,nPrim,getMaxTUVdim
+Integer :: iLHS,iRHS,L,nTUV,nPrim,getMaxTUVdim,nTUVlhs
 
 !Maximal number of Wtuv-components 
 getMaxTUVdim = 0
 DO iLHS=0,Alloc%maxAngmomLHS
+  L = iLHS + nderiv + magderiv
+  nTUVlhs = (L+1)*(L+2)*(L+3)/6
   DO iRHS=0,Alloc%maxAngmomRHS
     L = iLHS + iRHS + nderiv + magderiv
     nTUV = (L+1)*(L+2)*(L+3)/6
     IF (iLHS+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomLHS getIntegralDimsJengine',-1)
     IF (iRHS+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomRHS getIntegralDimsJengine',-1)
     nPrim = Alloc%maxPrimAngmomLHS(iLHS+1)*max(maxPrimPass(iRHS+1),Alloc%maxPrimAngmomRHS(iRHS+1))
-    getMaxTUVdim = max(getMaxTUVdim,nTUV*nPrim)
+    getMaxTUVdim = max(getMaxTUVdim,nTUV*nPrim,nTUVlhs*nPrim*ndmat)
   ENDDO
 ENDDO
 

@@ -11,6 +11,7 @@ MODULE density_optimization
    use queue_ops
    use diagonalization
    use matrix_util
+   use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk
    PUBLIC :: DOPT_get_density, get_density
    PRIVATE   
 

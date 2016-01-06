@@ -22,25 +22,7 @@ MODULE ls_Integral_Interface
        & AUXBasParam,CABBasParam,JKBasParam,VALBasParam,GCTBasParam,ADMBasParam
   use molecule_typetype, only: MOLECULE_PT, MOLECULEINFO
   use lstensor_typetype, only: lstensor
-  use lstensor_operationsmod, only: lstensor_nullify, &
-       & build_sublstensor_from_full_lstensor, lstensor_free,&
-       & copy_lstensor_to_lstensor, init_pcharge_lstensor,&
-       & init_gradientlstensor, init_lstensor_1dim, init_cs_lstensor,&
-       & init_ps_lstensor, set_lst_maxprimgab, init_mbie_lstensor_5dim,&
-       & init_lstensor_5dim, build_lstensor_from_full_3dim,&
-       & build_nuclearlstensor, lstensor_buildatomicgab,&
-       & lstensor_buildatomicmat, lstensor_alloc_kac_memdist,&
-       & set_lst_maxgabelms, set_lst_maxprimgabelms,&
-       & LSTENSOR_FULL_SYMMAT_FROM_TRIANGULARMAT,&
-       & add_lstensor_to_lstensor, add_sublstensor_to_full_lstensor,&
-       & lstensor_zero, memdist_lstensor_setuplocalinfo,&
-       & memdist_lstensor_setupfullinfo, lstensor_zero_lowertriangular,&
-       & lstensor_force_symmat_to_triangularmat, lstensor_local_free,&
-       & memdist_lstensor_buildfromscalapack, &
-       & Build_lst_from_matarray, build_empty_sublstensor,&
-       & alloc_build_empty_sublstensor, lstensor_alloc_memdist,&
-       & lstensor_collect_allocinfo,lstensor_print,&
-       & build_full_2dim_from_lstensor
+  use lstensor_operationsmod
   use integraloutput_type, only: initintegraloutputdims1,nullifyintegraloutput
   use TYPEDEF, only: getNbasis, set_sameallfrag, LS_FREEMMBUF, ls_emptyibuf,&
        & ls_emptyrbuf, ls_emptynucbuf, ls_fillnucbuf, ls_initmmbuf,&
@@ -66,8 +48,9 @@ MODULE ls_Integral_Interface
   use SphCart_Matrices, only: spherical_transformation
   use Thermite_OD, only: getTotalGeoComp
 #if VAR_MPI
-  use lsmpi_type, only: ls_mpibcast, lsmpi_barrier, &
-       & lsmpi_reduction, get_MPI_COMM_SELF
+  use lsmpi_Bcast, only: ls_mpibcast
+  use lsmpi_reductionMod, only:  lsmpi_reduction
+  use lsmpi_typeParam, only: get_MPI_COMM_SELF,lsmpi_barrier
   use lsmpi_op, only: LSTASK, LS_TASK_MANAGER, LSMPI_TASK_LIST,&
   & lsmpi_lstensor_reduction, lsmpi_probe_and_irecv_add_lstmemrealkbuf,&
   & lsmpi_isend_lstmemrealkbuf, lsmpi_blocking_recv_add_lstmemrealkbuf
@@ -7234,8 +7217,8 @@ END MODULE ls_Integral_Interface
 SUBROUTINE lsmpi_getIntegrals_masterToSlave(AO1,AO2,AO3,AO4,Oper,Spec,intType,geoOrder,SETTING,LUPRI,LUERR)
 use lsmpi_op, only: mpicopy_setting
 use lsparameters
-use lsmpi_type, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer, &
-     & LSMPIBROADCAST
+use lsmpi_Buffer, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer
+use lsmpi_param,only:LSMPIBROADCAST
 use infpar_module
 use typedeftype, only: lssetting
 implicit none
@@ -7264,8 +7247,8 @@ END SUBROUTINE lsmpi_getIntegrals_masterToSlave
 
 SUBROUTINE lsmpi_getIntegrals_Slave(comm)
 use lsmpi_op, only: mpicopy_setting
-use lsmpi_type, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer, &
-     & LSMPIBROADCAST
+use lsmpi_Buffer, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer
+use lsmpi_Param,only: LSMPIBROADCAST
 use lsparameters
 use infpar_module
 use typedeftype, only: lssetting
@@ -7300,8 +7283,8 @@ END SUBROUTINE lsmpi_getIntegrals_Slave
 SUBROUTINE lsmpi_jengine_masterToSlave(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
 use precision
 use lsmpi_op, only: mpicopy_setting
-use lsmpi_type, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer, &
-     & LSMPIBROADCAST
+use lsmpi_Buffer, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer
+use lsmpi_Param,only: LSMPIBROADCAST
 use lsparameters
 use infpar_module
 use typedeftype, only: lssetting
@@ -7335,8 +7318,8 @@ END SUBROUTINE lsmpi_jengine_masterToSlave
 
 SUBROUTINE lsmpi_jengine_Slave(comm)
 use lsmpi_op, only: mpicopy_setting
-use lsmpi_type, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer, &
-     & LSMPIBROADCAST
+use lsmpi_Buffer, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer
+use lsmpi_Param,only: LSMPIBROADCAST
 use lsparameters
 use infpar_module
 use typedeftype, only: lssetting
@@ -7364,8 +7347,8 @@ END SUBROUTINE lsmpi_jengine_Slave
 
 SUBROUTINE lsmpi_LinK_masterToSlave(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
 use lsmpi_op, only: mpicopy_setting
-use lsmpi_type, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer, &
-     & LSMPIBROADCAST
+use lsmpi_Buffer, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer
+use lsmpi_Param,only: LSMPIBROADCAST
 use lsparameters
 use infpar_module
 use typedeftype, only: lssetting
@@ -7395,8 +7378,8 @@ END SUBROUTINE lsmpi_LinK_masterToSlave
 
 SUBROUTINE lsmpi_LinK_Slave(comm)
 use lsmpi_op, only: mpicopy_setting
-use lsmpi_type, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer, &
-     & LSMPIBROADCAST
+use lsmpi_Buffer, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer
+use lsmpi_Param,only: LSMPIBROADCAST
 use infpar_module
 use lsparameters
 use typedeftype, only: lssetting

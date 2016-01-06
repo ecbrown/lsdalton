@@ -1,15 +1,18 @@
 module InteractionEnergyMod
-use files
+  use files
   use precision
   use matrix_module!, only: matrix
   use TYPEDEFTYPE!, only: lsitem
   use configurationType!, only: configitem
   use memory_handling!, only: mem_alloc, mem_dealloc
   use molecule_module!, only: print_geometry
+  use TYPEDEF
   use lstiming!, only: lstimer
   use WRITEMOLEFILE!, only: write_molecule_output
   use Energy_and_deriv
   use dec_typedef_module,only: DECinfo
+  use matrix_operations
+  use basis_typetype
 !===========================================================!
 !    The main driver for geometry optimization in LSDALTON  !
 !===========================================================!

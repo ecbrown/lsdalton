@@ -9,11 +9,22 @@ MODULE MBIEintegraldriver
   use TYPEDEF
   use ODbatches
   use OD_type
+  use OD_typetype
   use precision
   use lstiming
   use thermite_OD
   use Thermite_integrals
-  SAVE
+  use integraloutput_typetype
+  use integral_type
+  use overlaptype
+  use lstensor_typetype
+  use memory_handling
+  use ls_util
+  use ThermiteMem_module
+  private
+
+  public :: MBIE_INTEGRAL_DRIVER
+
 CONTAINS
 !> \brief Main driver for the calculation of absolute spherical multipoles used in MBIE
 !> \author T. Kjaergaard

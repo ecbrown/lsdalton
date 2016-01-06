@@ -4,8 +4,13 @@ subroutine lsmpi_init(OnMaster)
 #endif
    use memory_handling, only: mem_allocated_global
    use background_buffer_module, only: max_n_pointers, buf_realk
-
+   use lsparameters
 #ifdef VAR_MPI
+   use precision
+   use lstiming
+   use lsmpi_Buffer
+   use lsmpi_Bcast
+   use lsmpi_typeParam
    use lsmpi_param
    use lsmpi_type
    use lsmpi_op
@@ -81,7 +86,8 @@ subroutine lsmpi_init(OnMaster)
 
    !tensor initialization
 #ifdef VAR_ENABLE_TENSORS
-   call tensor_initialize_interface(infpar%lg_comm, mem_ctr=mem_allocated_global, pdm_slaves_signal = PDMA4SLV )
+   call tensor_initialize_interface(infpar%lg_comm, mem_ctr=mem_allocated_global,&
+      & pdm_slaves_signal = PDMA4SLV, sv = PDMA4SLV_void )
 #endif
 
 #else
@@ -97,12 +103,15 @@ subroutine lsmpi_init(OnMaster)
 end subroutine lsmpi_init 
 
 subroutine lsmpi_slave(comm)
+   use precision
+   use memory_handling
 #ifdef VAR_MPI
    use lsparameters
    use lstiming
    use infpar_module
    use lsmpi_param
    use lsmpi_op
+   use lsmpi_Bcast
    use lsmpi_type
    use lsmpi_test
    use integralinterfaceMod
@@ -177,6 +186,8 @@ subroutine lsmpi_slave(comm)
          call MP2_integrals_and_amplitudes_workhorse_slave
       case(RIMP2INAMP);
          call RIMP2_integrals_and_amplitudes_slave
+      case(RIMP2INAMPAR);
+         call PerformAuxReduction_slave
       case(LSTHCRIMP2INAMP);
          call lsquit('No LSTHCRIMP2_integrals_and_amplitudes_slave',-1)
       case(RIMP2FULL);
@@ -246,6 +257,8 @@ subroutine lsmpi_slave(comm)
          call PDMM_GRIDEXIT_SLAVE
       case(PDMA4SLV);
          call pdm_tensor_slave
+      case(PDMA4SLV_void);
+         call pdm_tensor_slave_tens_void
 #endif
       case(INITSLAVETIME);
          call init_slave_timers_slave(comm)

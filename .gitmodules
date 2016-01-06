@@ -9,7 +9,7 @@
 	url = https://gitlab.com/pe-software/pelib-public.git
 [submodule "external/ls-matrix-defop"]
 	path = external/ls-matrix-defop
-	url = https://gitlab.com/ajthorva/matrix-defop.git
+	url = https://gitlab.com/dalton/matrix-defop.git
 [submodule "external/pcmsolver"]
 	path = external/pcmsolver
 	url = https://github.com/PCMSolver/pcmsolver.git
@@ -18,7 +18,7 @@
 	url = git@gitlab.com:dalton/IchorIntegralLibrary.git
 [submodule "external/ScaTeLib"]
 	path = external/ScaTeLib
-	url = https://gitlab.com/pett/ScaTeLib.git
+	url = git@gitlab.com:pett/ScaTeLib.git
 [submodule "external/qcmatrix"]
 	path = external/qcmatrix
 	url = https://gitlab.com/bingao/qcmatrix.git

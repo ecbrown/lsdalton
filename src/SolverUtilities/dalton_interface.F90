@@ -14,9 +14,7 @@ MODULE dal_interface
        & mat_set_from_full, mat_assign, mat_scal
   use matrix_util,only: mat_get_isym, mcweeney_purify
    use TYPEDEFTYPE, only: lsitem, lssetting
-   use TYPEDEF, only: typedef_setlist_valence2full,getNbasis, &
-		& GCAO2AO_transform_matrixD2,&
-                & ao2gcao_transform_matrixf
+   use TYPEDEF, only: typedef_setlist_valence2full,getNbasis
    use basis_typetype,only:VALBasParam
    use dec_typedef_module, only: batchTOorb,DecAObatchinfo
    use LSparameters
@@ -41,6 +39,9 @@ MODULE dal_interface
    use gridgenerationmodule
    use crayio_tools_module
    use ls_util, only: ls_print_gradient
+   use GCtransMod, only: GCAO2AO_transform_matrixD2,&
+        & ao2gcao_transform_matrixf
+   use dft_typetype
 #ifdef BUILD_GEN1INT_LSDALTON
    ! debug GEN1INT
    use gen1int_host

@@ -85,7 +85,7 @@ contains
        nrmG = dsqrt(mat_sqnorm2(G))/real(norb)
        max_FM=sqrt(sqrt(maxval(CFG%PFM_input%omega)))
        max_orbspreads(i) =  max_FM
-       write(ls%lupri,'(A,I3,A,f6.2,A,ES8.1,A,ES8.1,A,I3,A,f5.2,A,f5.2)') &
+       write(ls%lupri,'(4X,A,I3,A,f6.2,A,ES8.1,A,ES8.1,A,I3,A,f5.2,A,f5.2)') &
             &'  %LOC% ',i,' sigma_4 =',max_FM,&
             &   '  mu = ',CFG%mu,'  grd =', nrmG, '  it =',CFG%it, '  trust-region = ', CFG%stepsize&
             & ,' step= ',stepsize
@@ -95,15 +95,15 @@ contains
 #endif
 
        if( nrmG.le. CFG%macro_thresh .and. i.gt.1) then
-          write(ls%lupri,'(a)') '  %LOC% '
-          write(ls%lupri,'(a)') '  %LOC%  ********* Orbital localization converged ************'
-          write(ls%lupri,'(a)') '  %LOC%  *                                                   *'
-          write(ls%lupri,'(a)') '  %LOC%  * The gradient norm for the orbital localization    *'
-          write(ls%lupri,'(a)') '  %LOC%  * function is below the threshold, and we exit      *'
-          write(ls%lupri,'(a)') '  %LOC%  * the localization procedure.                       *'
-          write(ls%lupri,'(a)') '  %LOC%  *                                                   *'
-          write(ls%lupri,'(a)') '  %LOC%  *****************************************************'
-          write(ls%lupri,'(a)') '  %LOC% '
+          write(ls%lupri,'(4X,a)') '  %LOC% '
+          write(ls%lupri,'(4X,a)') '  %LOC%  ********* Orbital localization converged ************'
+          write(ls%lupri,'(4X,a)') '  %LOC%  *                                                   *'
+          write(ls%lupri,'(4X,a)') '  %LOC%  * The gradient norm for the orbital localization    *'
+          write(ls%lupri,'(4X,a)') '  %LOC%  * function is below the threshold, and we exit      *'
+          write(ls%lupri,'(4X,a)') '  %LOC%  * the localization procedure.                       *'
+          write(ls%lupri,'(4X,a)') '  %LOC%  *                                                   *'
+          write(ls%lupri,'(4X,a)') '  %LOC%  *****************************************************'
+          write(ls%lupri,'(4X,a)') '  %LOC% '
           exit
        end if
 
@@ -124,11 +124,11 @@ contains
        oVal=CFG%PFM_input%kurt_val
 
        if (oVal-old_oVal < 0) then 
-          write(CFG%lupri,'(a)') "   Step accepted"
+          write(CFG%lupri,'(4X,a)') "   Step accepted"
           CFG%stepsize=min(CFG%stepsize*2.0,CFG%max_stepsize)
           !CMOS are updated in linesearch
        else
-          write(CFG%lupri,'(a)') "   Step rejected"
+          write(CFG%lupri,'(4X,a)') "   Step rejected"
           call mat_copy(1d0,cmosav,cmo)
           call kurt_updateAO(CFG%PFM_input,cmo)
           call kurt_value(CFG%PFM_input)
@@ -138,24 +138,24 @@ contains
        endif
 
        if (CFG%stepsize < 0.001) then
-          write(CFG%lupri,'(a)') '  %LOC%'
-          write(CFG%lupri,'(a)') '  %LOC% WARNING: Stepsize too small. ' 
+          write(CFG%lupri,'(4X,a)') '  %LOC%'
+          write(CFG%lupri,'(4X,a)') '  %LOC% WARNING: Stepsize too small. ' 
           if (i>5) then
              if  (abs(max_orbspreads(i)-max_orbspreads(i-5))< 0.1) then 
-                write(CFG%lupri,'(a)') '  %LOC% However, the locality of the least local orbital       ' 
-                write(CFG%lupri,'(a)') '  %LOC% has not changed significantly the last five iterations ' 
-                write(CFG%lupri,'(a)') '  %LOC% and the generated orbitals are localized, and will      ' 
-                write(CFG%lupri,'(a)') '  %LOC% be written to file.   '
-                write(CFG%lupri,'(a)') '  %LOC%'
+                write(CFG%lupri,'(4X,a)') '  %LOC% However, the locality of the least local orbital       ' 
+                write(CFG%lupri,'(4X,a)') '  %LOC% has not changed significantly the last five iterations ' 
+                write(CFG%lupri,'(4X,a)') '  %LOC% and the generated orbitals are localized, and will      ' 
+                write(CFG%lupri,'(4X,a)') '  %LOC% be written to file.   '
+                write(CFG%lupri,'(4X,a)') '  %LOC%'
                 exit
              endif
           endif
-          write(CFG%lupri,'(a)') '  %LOC% Cannot proceed with localization due to issues with    ' 
-          write(CFG%lupri,'(a)') '  %LOC% solving the level-shifted Newton equations. You may    ' 
-          write(CFG%lupri,'(a)') '  %LOC% try to restart calculation and lower the residual norm ' 
-          write(CFG%lupri,'(a)') '  %LOC% threshold for the micro iterations as described in     '
-          write(CFG%lupri,'(a)') '  %LOC% the user manual under section **LOCALIZE ORBITALS      '
-          write(CFG%lupri,'(a)') '  %LOC% and keyword .LOOSE MICRO THRESH                              ' 
+          write(CFG%lupri,'(4X,a)') '  %LOC% Cannot proceed with localization due to issues with    ' 
+          write(CFG%lupri,'(4X,a)') '  %LOC% solving the level-shifted Newton equations. You may    ' 
+          write(CFG%lupri,'(4X,a)') '  %LOC% try to restart calculation and lower the residual norm ' 
+          write(CFG%lupri,'(4X,a)') '  %LOC% threshold for the micro iterations as described in     '
+          write(CFG%lupri,'(4X,a)') '  %LOC% the user manual under section **LOCALIZE ORBITALS      '
+          write(CFG%lupri,'(4X,a)') '  %LOC% and keyword .LOOSE MICRO THRESH                              ' 
           call lsquit(' %LOC% Cannot converge micro iterations. ', CFG%lupri)
        elseif (oVal-old_oVal > 0.0) then
           cycle
@@ -180,27 +180,27 @@ contains
           call lsopen(lun,'localized_orbitals.restart','unknown','UNFORMATTED')
           call mat_write_to_disk(lun,CMOall,OnMaster)
           call LSclose(LUN,'KEEP')
-          write(CFG%lupri,'(a)') '  %LOC% temporary orbitals written to localized_orbitals.restart'
+          write(CFG%lupri,'(4X,a)') '  %LOC% temporary orbitals written to localized_orbitals.restart'
           counter = 0
        endif
 
 
     enddo
     if (iter_number==CFG%max_macroit) then
-       write(CFG%lupri,'(a)') '  %LOC% '
-       write(CFG%lupri,'(a)') '  %LOC%  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%'
-       write(CFG%lupri,'(a)') '  %LOC%  %%        LOCALIZATION PROCEDURE NOT CONVERGED!!!     %% '
-       write(CFG%lupri,'(a)') '  %LOC%  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%'
-       write(CFG%lupri,'(a)') '  %LOC% '
-       write(CFG%lupri,'(a)') '  %LOC%  Localization is not converged in the maximum number of     '
-       write(CFG%lupri,'(a)') '  %LOC%  iterations. Restart calculation by renaming orbital file'
-       write(CFG%lupri,'(a)') '  %LOC%  localized_orbitals.u to orbitals_in.u, and run calculation '
-       write(CFG%lupri,'(a)') '  %LOC%  using keyword .ONLY LOC in **LOCALIZE ORBITALS section'
-       write(CFG%lupri,'(a)') '  %LOC%  or restart calculation from scratch and increase number of '
-       write(CFG%lupri,'(a)') '  %LOC%  macro iterations allowed using keyword .MACRO IT as described '
-       write(CFG%lupri,'(a)') '  %LOC%  in user manual.'
-       write(CFG%lupri,'(a)') '  %LOC%   '
-       write(CFG%lupri,'(a)') '  '
+       write(CFG%lupri,'(4X,a)') '  %LOC% '
+       write(CFG%lupri,'(4X,a)') '  %LOC%  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%'
+       write(CFG%lupri,'(4X,a)') '  %LOC%  %%        LOCALIZATION PROCEDURE NOT CONVERGED!!!     %% '
+       write(CFG%lupri,'(4X,a)') '  %LOC%  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%'
+       write(CFG%lupri,'(4X,a)') '  %LOC% '
+       write(CFG%lupri,'(4X,a)') '  %LOC%  Localization is not converged in the maximum number of     '
+       write(CFG%lupri,'(4X,a)') '  %LOC%  iterations. Restart calculation by renaming orbital file'
+       write(CFG%lupri,'(4X,a)') '  %LOC%  localized_orbitals.u to orbitals_in.u, and run calculation '
+       write(CFG%lupri,'(4X,a)') '  %LOC%  using keyword .ONLY LOC in **LOCALIZE ORBITALS section'
+       write(CFG%lupri,'(4X,a)') '  %LOC%  or restart calculation from scratch and increase number of '
+       write(CFG%lupri,'(4X,a)') '  %LOC%  macro iterations allowed using keyword .MACRO IT as described '
+       write(CFG%lupri,'(4X,a)') '  %LOC%  in user manual.'
+       write(CFG%lupri,'(4X,a)') '  %LOC%   '
+       write(CFG%lupri,'(4X,a)') '  '
     endif
 
     
@@ -269,7 +269,7 @@ contains
     ! in case such a minimum is detected
     nrmG = sqrt(mat_sqnorm2(G))
     if (nrmG.lt. 1.0E-8_realk) then
-       write(CFG%lupri,'(a,ES10.2)') '  %LOC% False minimum detected. Gradient norm = ', nrmG 
+       write(CFG%lupri,'(4X,a,ES10.2)') '  %LOC% False minimum detected. Gradient norm = ', nrmG 
        call mat_assign(X,G)
        call normalize(X) 
        call mat_trans(X,G)
@@ -279,7 +279,7 @@ contains
        call updatecmo(cmo,X) 
        call orbspread_update(CFG%orbspread_inp,CMO)
        call orbspread_gradx(G,norb,CFG%orbspread_inp)
-       write(CFG%lupri,'(a,ES10.2)') '  %LOC% Norm after random rotation = ', sqrt(mat_sqnorm2(G)) 
+       write(CFG%lupri,'(4X,a,ES10.2)') '  %LOC% Norm after random rotation = ', sqrt(mat_sqnorm2(G)) 
     endif
 
     call orbspread_value(oVal,CFG%orbspread_inp)
@@ -300,7 +300,7 @@ contains
        imx  =  idamax(norb,CFG%orbspread_inp%spread2,1)
        nrmG = sqrt(mat_sqnorm2(G))/real(norb);old_nrmG(i)=nrmG
        max_orbspreads(i)=sqrt(CFG%orbspread_inp%spread2(imx))
-       write (ls%lupri,'(A,I4,A,f6.2,A,ES8.1,A,ES8.1,A,I2,A,f5.2,A,f5.2)') &
+       write (ls%lupri,'(4X,A,I4,A,f6.2,A,ES8.1,A,ES8.1,A,I2,A,f5.2,A,f5.2)') &
             &'  %LOC%',i,' sigma_2 =',max_orbspreads(i),&
             &  ' mu = ',CFG%mu,' grd = ', nrmG, ' it = ',CFG%it, ' TR = ',CFG%stepsize,' step =', stepsize
 
@@ -310,16 +310,16 @@ contains
 
 
        if( nrmG.le. CFG%macro_thresh .and. i.gt.1) then
-          write(ls%lupri,'(a)') '  %LOC% '
-          write(ls%lupri,'(a)') '  %LOC%  ********* Orbital localization converged ************'
-          write(ls%lupri,'(a)') '  %LOC%  *                                                   *'
-          write(ls%lupri,'(a)') '  %LOC%  * The gradient norm for the orbital localization    *'
-          write(ls%lupri,'(a)') '  %LOC%  * function is below the threshold, and we exit      *'
-          write(ls%lupri,'(a)') '  %LOC%  * the localization procedure.                       *'
-          write(ls%lupri,'(a)') '  %LOC%  *                                                   *'
-          write(ls%lupri,'(a,f6.2)') '  %LOC%  *  Minimal Hessiag diagonal :', CFG%minel_diagonal_hessian
-          write(ls%lupri,'(a)') '  %LOC%  *****************************************************'
-          write(ls%lupri,'(a)') '  %LOC% '
+          write(ls%lupri,'(4X,a)') '  %LOC% '
+          write(ls%lupri,'(4X,a)') '  %LOC%  ********* Orbital localization converged ************'
+          write(ls%lupri,'(4X,a)') '  %LOC%  *                                                   *'
+          write(ls%lupri,'(4X,a)') '  %LOC%  * The gradient norm for the orbital localization    *'
+          write(ls%lupri,'(4X,a)') '  %LOC%  * function is below the threshold, and we exit      *'
+          write(ls%lupri,'(4X,a)') '  %LOC%  * the localization procedure.                       *'
+          write(ls%lupri,'(4X,a)') '  %LOC%  *                                                   *'
+          write(ls%lupri,'(4X,a,f6.2)') '  %LOC%  *  Minimal Hessiag diagonal :', CFG%minel_diagonal_hessian
+          write(ls%lupri,'(4X,a)') '  %LOC%  *****************************************************'
+          write(ls%lupri,'(4X,a)') '  %LOC% '
           exit
        end if
 
@@ -345,7 +345,7 @@ contains
        call orbspread_value(oVal,CFG%orbspread_inp)
 
        if (oVal-old_oVal > -1E-10_realk) then
-          write(ls%lupri,'(a)') '  %LOC% Step not accepted. Go back'
+          write(ls%lupri,'(4X,a)') '  %LOC% Step not accepted. Go back'
           call mat_copy(1.0d0,CMOsav,CMO)
           call orbspread_update(CFG%orbspread_inp,CMO)
           call orbspread_value(oVal,CFG%orbspread_inp)
@@ -355,24 +355,24 @@ contains
        endif
 
        if (CFG%stepsize < 0.001_realk) then
-          write(CFG%lupri,'(a)') '  %LOC%'
-          write(CFG%lupri,'(a)') '  %LOC% WARNING: Stepsize too small. ' 
+          write(CFG%lupri,'(4X,a)') '  %LOC%'
+          write(CFG%lupri,'(4X,a)') '  %LOC% WARNING: Stepsize too small. ' 
           if (i>5) then
              if  (abs(max_orbspreads(i)-max_orbspreads(i-5))< 0.1_realk) then 
-                write(CFG%lupri,'(a)') '  %LOC% However, the locality of the least local orbital       ' 
-                write(CFG%lupri,'(a)') '  %LOC% has not changed significantly the last five iterations ' 
-                write(CFG%lupri,'(a)') '  %LOC% and the generated orbitals are localized, and will      ' 
-                write(CFG%lupri,'(a)') '  %LOC% be written to file.   '
-                write(CFG%lupri,'(a)') '  %LOC%'
+                write(CFG%lupri,'(4X,a)') '  %LOC% However, the locality of the least local orbital       ' 
+                write(CFG%lupri,'(4X,a)') '  %LOC% has not changed significantly the last five iterations ' 
+                write(CFG%lupri,'(4X,a)') '  %LOC% and the generated orbitals are localized, and will      ' 
+                write(CFG%lupri,'(4X,a)') '  %LOC% be written to file.   '
+                write(CFG%lupri,'(4X,a)') '  %LOC%'
                 exit
              endif
           endif
-          write(CFG%lupri,'(a)') '  %LOC% Cannot proceed with localization due to issues with    ' 
-          write(CFG%lupri,'(a)') '  %LOC% solving the level-shifted Newton equations. You may    ' 
-          write(CFG%lupri,'(a)') '  %LOC% try to restart calculation and lower the residual norm ' 
-          write(CFG%lupri,'(a)') '  %LOC% threshold for the micro iterations as described in     '
-          write(CFG%lupri,'(a)') '  %LOC% the user manual under section **LOCALIZE ORBITALS      '
-          write(CFG%lupri,'(a)') '  %LOC% and keyword .LOOSE MICRO THRESH                              ' 
+          write(CFG%lupri,'(4X,a)') '  %LOC% Cannot proceed with localization due to issues with    ' 
+          write(CFG%lupri,'(4X,a)') '  %LOC% solving the level-shifted Newton equations. You may    ' 
+          write(CFG%lupri,'(4X,a)') '  %LOC% try to restart calculation and lower the residual norm ' 
+          write(CFG%lupri,'(4X,a)') '  %LOC% threshold for the micro iterations as described in     '
+          write(CFG%lupri,'(4X,a)') '  %LOC% the user manual under section **LOCALIZE ORBITALS      '
+          write(CFG%lupri,'(4X,a)') '  %LOC% and keyword .LOOSE MICRO THRESH                              ' 
           call lsquit('%LOC% Cannot converge micro iterations. ', CFG%lupri)
        elseif (oVal-old_oVal > -1E-10) then
           cycle
@@ -393,25 +393,25 @@ contains
           call mat_write_to_disk(lun,CMOall,OnMaster)
           call LSclose(LUN,'KEEP')
           counter = 0
-          write(CFG%lupri,'(a)') '  %LOC% temporary orbitals written to localized_orbitals.restart'
+          write(CFG%lupri,'(4X,a)') '  %LOC% temporary orbitals written to localized_orbitals.restart'
        endif
 
 
     enddo
     if (iter_number==CFG%max_macroit) then
-       write(CFG%lupri,'(a)') '  %LOC% '
-       write(CFG%lupri,'(a)') '  %LOC%  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%'
-       write(CFG%lupri,'(a)') '  %LOC%  %%        LOCALIZATION PROCEDURE NOT CONVERGED!!!     %% '
-       write(CFG%lupri,'(a)') '  %LOC%  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%'
-       write(CFG%lupri,'(a)') '  %LOC% '
-       write(CFG%lupri,'(a)') '  %LOC%  Localization is not converged in the maximum number of     '
-       write(CFG%lupri,'(a)') '  %LOC%  iterations. Restart calculation by renaming orbital file'
-       write(CFG%lupri,'(a)') '  %LOC%  localized_orbitals.u to orbitals_in.u, and run calculation '
-       write(CFG%lupri,'(a)') '  %LOC%  using keyword .ONLY LOC in **LOCALIZE ORBITALS section'
-       write(CFG%lupri,'(a)') '  %LOC%  or restart calculation from scratch and increase number of '
-       write(CFG%lupri,'(a)') '  %LOC%  macro iterations allowed using keyword .MACRO IT as described '
-       write(CFG%lupri,'(a)') '  %LOC%  in user manual.'
-       write(CFG%lupri,'(a)') '  %LOC% '
+       write(CFG%lupri,'(4X,a)') '  %LOC% '
+       write(CFG%lupri,'(4X,a)') '  %LOC%  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%'
+       write(CFG%lupri,'(4X,a)') '  %LOC%  %%        LOCALIZATION PROCEDURE NOT CONVERGED!!!     %% '
+       write(CFG%lupri,'(4X,a)') '  %LOC%  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%'
+       write(CFG%lupri,'(4X,a)') '  %LOC% '
+       write(CFG%lupri,'(4X,a)') '  %LOC%  Localization is not converged in the maximum number of     '
+       write(CFG%lupri,'(4X,a)') '  %LOC%  iterations. Restart calculation by renaming orbital file'
+       write(CFG%lupri,'(4X,a)') '  %LOC%  localized_orbitals.u to orbitals_in.u, and run calculation '
+       write(CFG%lupri,'(4X,a)') '  %LOC%  using keyword .ONLY LOC in **LOCALIZE ORBITALS section'
+       write(CFG%lupri,'(4X,a)') '  %LOC%  or restart calculation from scratch and increase number of '
+       write(CFG%lupri,'(4X,a)') '  %LOC%  macro iterations allowed using keyword .MACRO IT as described '
+       write(CFG%lupri,'(4X,a)') '  %LOC%  in user manual.'
+       write(CFG%lupri,'(4X,a)') '  %LOC% '
     endif
    
     !Put localized block into full CMO matrix
@@ -447,8 +447,8 @@ contains
     step(3)= 4.0d0
     step(4)= 8.0d0
     old_funcval = CFG%PFM_input%kurt_val
-
-    if (CFG%orb_debug) write(CFG%lupri,'(a,I4,a,ES13.3)') &
+    
+    if (CFG%orb_debug) write(CFG%lupri,'(4X,a,I4,a,ES13.3)') &
          &'Linesearch number :', 0, ' Original function value: ', CFG%PFM_input%kurt_val
     do i=1,numb
        call mat_init(Xtemp(i),X%nrow,X%ncol)
@@ -459,7 +459,7 @@ contains
        call updatecmo(CMOtemp(i),Xtemp(i))      
        call kurt_updateAO(CFG%PFM_input,CMOtemp(i))
        call kurt_value(CFG%PFM_input)
-       if (CFG%orb_debug) write(CFG%lupri,'(a,I4,a,ES13.3)') &
+       if (CFG%orb_debug) write(CFG%lupri,'(4X,a,I4,a,ES13.3)') &
             &'Linesearch number :', i, ' Change ', CFG%PFM_input%kurt_val-old_funcval
        if (i==1 .and. CFG%PFM_input%kurt_val> old_funcVal) then
           oVal = CFG%PFM_input%kurt_val
@@ -509,7 +509,7 @@ contains
     max_iter = 5
     normX = sqrt(mat_sqnorm2(X))
     old_fval = fval
-    write(CFG%lupri,'(a,I4,a,f15.1)') &
+    if (CFG%orb_debug) write(CFG%lupri,'(4X,a,I4,a,f15.1)') &
          &'Linesearch  :', 0, ' Original function value: ', old_fval
 
     call mat_init(expX,X%nrow,X%ncol);    call mat_zero(expX)  
@@ -531,10 +531,11 @@ contains
        call mat_mul(CMOsave,scr,'n','n',1.0_realk,0.0_realk,cmo)
        call orbspread_update(CFG%orbspread_inp,cmo)  
        call orbspread_value(new_fval,CFG%orbspread_inp) 
-       write(CFG%lupri,'(a,I4,a,f15.1)') &
+       if(CFG%orb_debug) write(CFG%lupri,'(4X,a,I4,a,f15.1)') &
             &'Linesearch  :', i, ' Diff. in function value: ', new_fval-old_fval
        if (new_fval > old_fval) then
-          write(CFG%lupri,'(a)') 'Linesearch done, we choose previous point '
+          if(CFG%orb_debug)write(CFG%lupri,'(4X,a)') &
+               & 'Linesearch done, we choose previous point '
           call mat_assign(cmo,cmosave)
           call orbspread_update(CFG%orbspread_inp,cmosave) 
           fval = old_fval 
@@ -545,7 +546,8 @@ contains
           call mat_mul(X,expX,'n','n',1.0_realk,0.0_realk,scr) 
           old_fval = new_fval 
        elseif (i == max_iter) then
-          write(CFG%lupri,'(a)')  ' Linesearch max iter reached, we choose last point'
+          if(CFG%orb_debug)write(CFG%lupri,'(4X,a)')&
+               & ' Linesearch max iter reached, we choose last point'
        endif
     enddo
 

@@ -609,10 +609,6 @@ end subroutine ls_dcopy
   !> \date 1984
   subroutine lsquit(text,lupri)
   use precision
-#ifdef VAR_MPI
-  use infpar_module
-  use lsmpi_type
-#endif
 #ifdef VAR_IFORT
 #ifndef VAR_INT64
   use IFCORE
@@ -760,7 +756,7 @@ end subroutine ls_dcopy
 
       LTEXT = LEN(TEXT)
       IF (LTEXT .GT. 0) THEN
-         WRITE (LUPRIN,'(/A)') TEXT
+         WRITE (LUPRIN,'(/4X,A)') TEXT
       ELSE
          WRITE (LUPRIN,'()')
       END IF

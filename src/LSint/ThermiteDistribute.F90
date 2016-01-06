@@ -16,7 +16,14 @@ MODULE thermite_distribute
   use thermite_integrals
   use thermite_OD
   use LSTENSOR_OPERATIONSMOD
+  use LSTENSOR_typetype
   use OverlapType
+  use integral_type
+  use integraloutput_typetype
+  use ThermiteMem_module
+  private
+
+  public :: distributeCoulomb
 
 CONTAINS
 !> \brief Distribute Coulomb-type integrals using explicit integrals (as opposed to Jengine type integrals)

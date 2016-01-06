@@ -23,14 +23,13 @@ module ChargePrecMod
 use matrix_module
 use typedef
 use matrix_util
+use matrix_operations
 use matrix_operations_aux, only: mat_dmul
 use lowdin_module
 use loc_types
+use Pipek
 CONTAINS
 subroutine charge_precond(Xout,X,mu,inp)
-use loc_types
-use Pipek
-use matrix_operations_aux
 implicit none
 type(Matrix), intent(inout) :: Xout
 type(Matrix), intent(in) :: X
@@ -38,8 +37,6 @@ real(realk),  intent(in) :: mu
 type(PMitem), intent(in) :: inp
 real(realk),pointer   :: tmp(:), tmpP(:)
 integer                   :: i, ne
-
-
 
 ne = Xout%nrow*Xout%ncol
 select case(matrix_type)
@@ -72,8 +69,6 @@ end subroutine charge_precond
 
 
 subroutine PMMull_LinTra(Grad,HKappa,kappa,OrbLoc)
-use loc_types
-use Pipek
 implicit none
 type(PMitem)  :: OrbLoc
 type(matrix)      :: Hkappa
@@ -163,14 +158,7 @@ call mem_dealloc(factor)
 
 end subroutine PMMull_LinTra
 
-
-
-
-
-
 subroutine PMLowdin_LinTra(Grad,HKappa,kappa,OrbLoc)
-use loc_types
-use Pipek
 implicit none
 type(PMitem)  :: OrbLoc
 type(matrix)      :: Hkappa

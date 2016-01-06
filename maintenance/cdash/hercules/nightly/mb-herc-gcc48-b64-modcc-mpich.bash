@@ -6,7 +6,6 @@ source /opt/mpich-3.1.4-gnu-4.8/source.bash
 #
 export DALTON_NUM_MPI_PROCS=3
 export OMP_NUM_THREADS=2
-export CTEST_PROJECT_NAME=LSDALTON
 export LSDALTON_DEVELOPER=1
 #
 wrk=$1
@@ -21,7 +20,7 @@ cd $wrk/$lib
 #
 if [ ! -d $wrk/$lib/$bname ]
 then
-   ./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --type=release --coverage -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DENABLE_RSP=OFF -DENABLE_XCFUN=OFF -DBUILDNAME="$bname" $bname
+   ./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --type=release --coverage -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DTENSORS_ENABLE_REQUEST_MPI3=ON -DENABLE_RSP=OFF -DENABLE_XCFUN=OFF -DBUILDNAME="$bname" $bname
 fi
 if [ ! -d $DALTON_TMPDIR ]
 then

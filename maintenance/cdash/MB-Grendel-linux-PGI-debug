@@ -15,7 +15,6 @@ export DALTON_TMPDIR=$SCRATCH_DIR
 ###############################################################     copy here      #######################################################################################################################
 export OMP_NUM_THREADS=1
 export DALTON_NUM_MPI_PROCS=1
-export CTEST_PROJECT_NAME=LSDALTON
 export PATH=/usr/local/torque/bin:/com/pgi/linux86-64/2015/bin:/com/bin:/usr/local/bin:/bin:/usr/bin:$PATH
 export LD_LIBRARY_PATH=/com/pgi/linux86-64/2015/bin:$LD_LIBRARY_PATH
 #./setup --fc=pgf90 --cc=pgcc --blas=builtin --lapack=builtin -DENABLE_DEC=ON -DENABLE_TENSORS=ON -D BUILDNAME="RB-Grendel-linux-PGI-debug" --type=debug --check

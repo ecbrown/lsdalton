@@ -23,7 +23,8 @@ module full_molecule
   use dec_typedef_module
   use IntegralInterfaceMod
   use II_XC_interfaceModule
-
+  use lsparameters
+  use basis_typetype
   ! CABS
   use CABS_operations
   ! F12 MO-matrices
@@ -33,6 +34,10 @@ module full_molecule
   use dec_fragment_utils
   use dec_tools_module
   use array2_simple_operations
+#ifdef VAR_MPI
+  use infpar_module 
+#endif
+
 
   integer, save :: mol_block_size = -14938343
 
@@ -47,7 +52,7 @@ module full_molecule
        & molecule_mo_f12,calculate_fullmolecule_memory,&
        & dec_get_density_matrix_from_file, get_num_electrons,&
        & get_num_atoms,get_num_basis_functions,&
-       & get_num_aux_basis_functions
+       & get_num_aux_basis_functions,lccx_init_molecule
 
   private 
 
@@ -88,7 +93,9 @@ contains
     if(DECinfo%use_canonical) then ! overwrite local orbitals and use canonical orbitals
        call dec_get_canonical_orbitals(molecule,mylsitem)
     end if
+#ifdef VAR_MPI
     if (molecule%mem_distributed) call tensor_barrier(call_slaves=.true.)
+#endif
 
     call molecule_get_carmom(molecule,mylsitem)
 
@@ -104,10 +111,8 @@ contains
        if(.NOT. present(D)) then
           call lsquit("ERROR: (molecule_init_from_files) : Density needs to be present for F12 calc",-1)
        end if
-       IF( (.not. DECinfo%full_molecular_cc) .or. DECinfo%snoop)THEN
-          !> F12 Fock matrices in MO basis
-          call molecule_mo_f12(molecule,mylsitem,D)
-       ENDIF
+       !> F12 Fock matrices in MO basis
+       call molecule_mo_f12(molecule,mylsitem,D)
     end if
 
     
@@ -160,7 +165,9 @@ contains
 
     ! Fock matrix in MO basis
     call molecule_mo_fock(molecule)
+#ifdef VAR_MPI
     if (molecule%mem_distributed) call tensor_barrier(call_slaves=.true.)
+#endif
 
  
     if(DECinfo%use_canonical) then
@@ -272,31 +279,31 @@ contains
     write(DECinfo%output,*)
     if(molecule%nMO /= molecule%nbasis) then ! subsystem
 
-       write(DECinfo%output,'(/,a)') '-- Subsystem info --'
-       write(DECinfo%output,'(/,a,i6)') 'SUB: Overall charge of molecule : ',nint(mylsitem%input%molecule%charge)
-       write(DECinfo%output,'(/,a,i6)') 'SUB: Number of electrons        : ',molecule%nelectrons
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of atoms            : ',molecule%natoms
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of basis func.      : ',molecule%nbasis
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of aux. basis func. : ',molecule%nauxbasis
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of core orbitals    : ',molecule%ncore
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of valence orbitals : ',molecule%nval
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of occ. orbitals    : ',molecule%nocc
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of virt. orbitals   : ',molecule%nvirt
+       write(DECinfo%output,'(/,4X,a)') '-- Subsystem info --'
+       write(DECinfo%output,'(/,4X,a,i6)') 'SUB: Overall charge of molecule : ',nint(mylsitem%input%molecule%charge)
+       write(DECinfo%output,'(/,4X,a,i6)') 'SUB: Number of electrons        : ',molecule%nelectrons
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of atoms            : ',molecule%natoms
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of basis func.      : ',molecule%nbasis
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of aux. basis func. : ',molecule%nauxbasis
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of core orbitals    : ',molecule%ncore
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of valence orbitals : ',molecule%nval
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of occ. orbitals    : ',molecule%nocc
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of virt. orbitals   : ',molecule%nvirt
 
     else      ! full molecule
 
-       write(DECinfo%output,'(/,a)') '-- Full molecular info --'
-       write(DECinfo%output,'(/,a,i6)') 'FULL: Overall charge of molecule : ',nint(mylsitem%input%molecule%charge)
-       write(DECinfo%output,'(/,a,i6)') 'FULL: Number of electrons        : ',molecule%nelectrons
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of atoms            : ',molecule%natoms
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of basis func.      : ',molecule%nbasis
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of aux. basis func. : ',molecule%nauxbasis
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of core orbitals    : ',molecule%ncore
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of valence orbitals : ',molecule%nval
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of occ. orbitals    : ',molecule%nocc
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of virt. orbitals   : ',molecule%nvirt
-       write(DECinfo%output,'(a,g9.2)') 'FULL: Local memory use type full : ',memory_use
-       write(DECinfo%output,'(a,L)')    'FULL: Distribute matrices        : ',molecule%mem_distributed
+       write(DECinfo%output,'(/,4X,a)') '-- Full molecular info --'
+       write(DECinfo%output,'(/,4X,a,i6)') 'FULL: Overall charge of molecule : ',nint(mylsitem%input%molecule%charge)
+       write(DECinfo%output,'(/,4X,a,i6)') 'FULL: Number of electrons        : ',molecule%nelectrons
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of atoms            : ',molecule%natoms
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of basis func.      : ',molecule%nbasis
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of aux. basis func. : ',molecule%nauxbasis
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of core orbitals    : ',molecule%ncore
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of valence orbitals : ',molecule%nval
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of occ. orbitals    : ',molecule%nocc
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of virt. orbitals   : ',molecule%nvirt
+       write(DECinfo%output,'(4X,a,g9.2)') 'FULL: Local memory use type full : ',memory_use
+       write(DECinfo%output,'(4X,a,L)')    'FULL: Distribute matrices        : ',molecule%mem_distributed
 
     end if
     write(DECinfo%output,*)
@@ -376,29 +383,35 @@ contains
 
 
     call mem_alloc(tmp,nbasis,nbasis)
+#ifdef VAR_MPI
     if( Molecule%mem_distributed )then
        call tensor_deallocate_dense(Molecule%fock)
        call tensor_cp_tiled2dense(Molecule%Co,.false.)
     endif
+#endif
 
     ! Put occ orbitals into tmp
     do i=1,Molecule%nocc
        tmp(1:nbasis,i) = Molecule%Co%elm2(1:nbasis,i)
     end do
 
+#ifdef VAR_MPI
     if( Molecule%mem_distributed )then
        call tensor_deallocate_dense(Molecule%Co)
        call tensor_cp_tiled2dense(Molecule%Cv,.false.)
     endif
+#endif
 
     ! Put virt orbitals into tmp
     do i=1,Molecule%nvirt
        tmp(1:nbasis,i+Molecule%nocc) = Molecule%Cv%elm2(1:nbasis,i)
     end do
 
+#ifdef VAR_MPI
     if( Molecule%mem_distributed )then
        call tensor_deallocate_dense(Molecule%Cv)
     endif
+#endif
     
     ! All orbitals into C
     call mat_set_from_full(tmp,1.0_realk,C)
@@ -693,7 +706,7 @@ contains
 !       call dec_read_mat_tensor_from_file('carmommatrix',nbasis,nbasis,molecule%carmom,3)
 !    else
        ! Calculate carmom matrix from scratch
-       write(DECinfo%output,*) 'Calculating carmom matrix for DEC calculation...'
+       write(DECinfo%output,'(4X,A)') 'Calculating carmom matrix for DEC calculation...'
        call mat_init(XYZmat(1),nbasis,nbasis) !overlap matrix
        call mat_init(XYZmat(2),nbasis,nbasis) !X matrix
        call mat_init(XYZmat(3),nbasis,nbasis) !Y matrix
@@ -725,10 +738,12 @@ contains
        call mat_set_from_full(Molecule%Co%elm2(1:nbasis,1:nocc), 1E0_realk,Cocc)
        call mat_set_from_full(Molecule%Cv%elm2(1:nbasis,1:nvirt), 1E0_realk,Cvirt)
 
+#ifdef VAR_MPI
        if( Molecule%mem_distributed )then
           call tensor_deallocate_dense(Molecule%Co)
           call tensor_deallocate_dense(Molecule%Cv)
        endif
+#endif
 
        call mem_alloc(molecule%carmomocc,3,nocc)
        call mem_alloc(molecule%carmomvirt,3,nvirt)
@@ -1405,7 +1420,7 @@ contains
     call mem_dealloc(Dfull)
 
   end subroutine dec_get_density_matrix_from_file
-  
+
 
   ! THIS ROUTINE SHOULD BE RECONSIDERED IF WE FIND A GOOD ORBITAL INTERACTION MATRIX TO USE
   ! FOR FRAGMENT EXPANSION:   
@@ -1463,5 +1478,54 @@ contains
 !!$
 !!$  end subroutine molecule_get_interaction_matrices
 
+  subroutine lccx_init_molecule(molecule,ls,restart,D,F)
+     
+     implicit none
+     
+     type(fullmolecule) :: molecule
+     !> Integral settings
+     type(lsitem), intent(inout) :: ls
+     !> Restarting from HF and response 
+     logical, intent(in) :: restart
+     !> density and AO-fock matrices
+     type(Matrix), intent(inout) :: D, F
+
+     logical :: loc
+     integer :: tdim(2)
+
+     ! Init basic info (molecular dimensions etc.)
+     call molecule_init_basics(molecule,ls)       
+
+     if (restart) then
+        ! Get density matrix
+        call dec_get_density_matrix_from_file(Molecule%nbasis,D)
+
+        ! Get Fock matrix
+        call molecule_get_fock(molecule,ls)
+     else
+        ! Copy Fock matrix to molecule structure
+        loc = .not.molecule%mem_distributed
+        tdim = [mol_block_size,mol_block_size]
+
+        !FIXME: Avoid the mat_to_full and distribute it directly as tensor
+        call tensor_minit(molecule%fock,[F%nrow,F%ncol],2, local=loc, atype="TDPD",tdims=tdim)
+        call mat_to_full(F, 1.0_realk, molecule%fock%elm2)
+        if(.not.loc)then
+           call tensor_mv_dense2tiled(molecule%fock,.true.,dealloc_local=.true.)
+        endif
+        call mat_free(F)
+     end if
+     
+     call mem_alloc(molecule%PhantomAtom,molecule%nAtoms)
+     call getPhantomAtoms(ls,molecule%PhantomAtom,molecule%nAtoms)
+
+     ! Do not store AO Fock matrix if requested
+     if(DECinfo%noaofock) then
+        write(DECinfo%output,*) 'Warning: Not storing AO Fock matrix to minimize&
+           & memory usage - use at own risk!'
+        call tensor_free(molecule%fock)
+     end if
+
+  end subroutine lccx_init_molecule
 
 end module full_molecule
