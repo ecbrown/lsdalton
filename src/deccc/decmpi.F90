@@ -2184,7 +2184,7 @@ contains
     !> String to print describing job list
     character(*),intent(in) :: string
     real(realk) :: Gflops, avflop, minflop, maxflop,tmp,totflops,tottime_actual,localloss
-    real(realk) :: gpuGflops,totgpuflops,gpuminflop, gpumaxflop
+    real(realk) :: gpuGflops,totgpuflops,gpuminflop, gpumaxflop,gpuavflop
     real(realk) :: globalloss, tottime_ideal, slavetime, localuse
     integer :: i, minidx, maxidx,N, gpuminidx, gpumaxidx
     logical :: Fragoptjobs
@@ -2231,6 +2231,7 @@ contains
          & '#vir', '#bas', '#aux', 'GrpSiz', '#tasks', 'GFLOPS', 'GGFLOPS', 'Time(s)', 'CommT', 'Load1', 'Load2'
 
     avflop         = 0.0E0_realk
+    gpuavflop      = 0.0E0_realk
     totflops       = 0.0E0_realk
     totgpuflops    = 0.0E0_realk
     tottime_actual = 0.0E0_realk
@@ -2340,6 +2341,7 @@ contains
             & minflop, ' for job ', minidx
        write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MAXIMUM Gflops/s per MPI process = ', &
             & maxflop, ' for job ', maxidx
+       gpuavflop = totgpuflops/tottime_actual
        write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL GPU Gflops = ', totgpuflops
        write(DECinfo%output,'(1X,a,g12.3)') 'AVERAGE Gflops/s per MPI process= ', gpuavflop
        write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MINIMUM Gflops/s per MPI process = ', &
