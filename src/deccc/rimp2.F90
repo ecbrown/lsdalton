@@ -1408,7 +1408,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       !$acc exit data delete(Calpha2) if(UseGPU)
       IF(.NOT.use_bg_buf) call tensor_ainit(goccEOS,dimocc,4)
       !$acc enter data create(goccEOS%elm1) if(UseGPU)
-      call RIMP2_calc_gocc(nvirt,noccOut,NBA,Calpha3,goccEOS%elm1)
+      call RIMP2_calc_gocc(nvirt,noccOut,NBA,Calpha3,goccEOS%elm1,useGPU)
       !$acc exit data copyout(goccEOS%elm1) delete(Calpha3) if(UseGPU)
       IF(use_bg_buf)THEN
          IF(DECinfo%MemDebugPrint)call printBGinfo()
@@ -3143,10 +3143,26 @@ subroutine RIMP2_TransAlpha2CPU(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
    !$OMP END PARALLEL DO
 end subroutine RIMP2_TransAlpha2CPU
 
-!> Purpose: Partly transform integrals. 
+!> Purpose: Partly transform integrals. wrapper
 !> Author:  Thomas Kjaergaard
 !> Date:    Jan 2016
-subroutine RIMP2_calc_gocc(nvirt,noccEOS,NBA,Calpha3,goccEOS)
+subroutine RIMP2_calc_gocc(nvirt,noccEOS,NBA,Calpha3,goccEOS,useGPU)
+   implicit none
+   integer,intent(in) :: nvirt,noccEOS,NBA
+   logical,intent(in) :: UseGPU
+   real(realk),intent(in) :: Calpha3(NBA,nvirt,noccEOS)
+   real(realk),intent(inout) :: goccEOS(nvirt,noccEOS,nvirt,noccEOS)
+   IF(UseGPU)THEN
+      call RIMP2_calc_goccGPU(nvirt,noccEOS,NBA,Calpha3,goccEOS)
+   ELSE
+      call RIMP2_calc_goccCPU(nvirt,noccEOS,NBA,Calpha3,goccEOS)
+   ENDIF
+end subroutine RIMP2_calc_gocc
+
+!> Purpose: Partly transform integrals. GPU code
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
+subroutine RIMP2_calc_goccGPU(nvirt,noccEOS,NBA,Calpha3,goccEOS)
    implicit none
    integer,intent(in) :: nvirt,noccEOS,NBA
    real(realk),intent(in) :: Calpha3(NBA,nvirt,noccEOS)
@@ -3188,7 +3204,37 @@ subroutine RIMP2_calc_gocc(nvirt,noccEOS,NBA,Calpha3,goccEOS)
 #else
    !$OMP END PARALLEL DO
 #endif
-end subroutine RIMP2_calc_gocc
+end subroutine RIMP2_calc_goccGPU
+
+!> Purpose: Partly transform integrals. GPU code
+!> Author:  Thomas Kjaergaard
+!> Date:    Jan 2016
+subroutine RIMP2_calc_goccCPU(nvirt,noccEOS,NBA,Calpha3,goccEOS)
+   implicit none
+   integer,intent(in) :: nvirt,noccEOS,NBA
+   real(realk),intent(in) :: Calpha3(NBA,nvirt,noccEOS)
+   real(realk),intent(inout) :: goccEOS(nvirt,noccEOS,nvirt,noccEOS)
+   !local variables
+   integer :: BLOC,JLOC,ILOC,ALOC,ALPHAAUX
+   real(realk) :: TMP,gpuflops
+   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) &
+   !$OMP PRIVATE(BLOC,JLOC,ILOC,ALOC,ALPHAAUX,TMP) &
+   !$OMP SHARED(nvirt,noccEOS,NBA,Calpha3,goccEOS)
+   do jLOC=1,noccEOS
+      do bLOC=1,nvirt
+         do iLOC=1,noccEOS
+            do aLOC=1,nvirt
+               TMP = 0.0E0_realk
+               do ALPHAAUX = 1,nba
+                  tmp = tmp + Calpha3(alphaAUX,ALOC,ILOC)*Calpha3(alphaAUX,BLOC,JLOC) 
+               enddo
+               goccEOS(ALOC,ILOC,BLOC,JLOC) = tmp
+            enddo
+         enddo
+      enddo
+   enddo
+   !$OMP END PARALLEL DO
+end subroutine RIMP2_calc_goccCPU
 
 !> Purpose: Partly transform integrals. wrapper
 !> Author:  Thomas Kjaergaard
