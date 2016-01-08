@@ -35,7 +35,7 @@ use IchorErimoduleHost
 use background_buffer_module
 use tensor_interface_module
 use reorder_frontend_module
-use papi_module
+!use papi_module
 ! DEC DEPENDENCIES (within deccc directory) 
 ! *****************************************
 use cc_tools_module
@@ -188,7 +188,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    !> async handle
 #ifdef VAR_OPENACC
    integer(kind=acc_handle_kind) :: async_id
-   integer(kind=long) :: nDataTransfer,nGpuFLOPS,DataRatio
+   real(realk) :: nDataTransfer,nGpuFLOPS,DataRatio
 #ifdef VAR_PGF90
    integer*4, external :: acc_set_cuda_stream
 #endif
@@ -196,19 +196,11 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 #else
    integer :: async_id
 #endif
-#ifdef VAR_PAPI
-   integer(8) :: papiflops
-   integer :: eventset2
-#endif
 #ifdef VAR_MPI
    INTEGER(kind=ls_mpik) :: HSTATUS
    CHARACTER*(MPI_MAX_PROCESSOR_NAME) ::  HNAME
    TAG = 1319
 #endif  
-#ifdef VAR_PAPI
-   CALL LS_GETTIM(CPUTIME,WALLTIMESTART)
-   call myPAPI_start(eventset2)
-#endif
 
 #ifdef VAR_TIME
    ForcePrint = .TRUE.
@@ -395,29 +387,30 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
 #ifdef VAR_OPENACC
    !Deactivate GPU if # FLOP on GPU is smaller than data transfer time
-   nDataTransfer = nocctot8*nvirt8*nbasisAux8/numnodes
+   nDataTransfer = nocctot8*nvirt8*nbasisAux8/numnodes + &
+        & noccEOS8*noccEOS8*nvirt8*nvirt8
    IF(PerformLaplace)THEN
       nGpuFLOPS = noccEOS8*nocc8*nvirt8*nbasisAux8/numnodes +&
            &      noccEOS8*nvirt8*nvirt8*nbasisAux8/numnodes+&
            &      noccEOS8*noccEOS8*nvirt8*nvirt8*nbasisAux8/numnodes
    ELSE
-      nGpuFLOPS = 2_long*nocc8*nocc8*nvirt8*nvirt8*nbasisAux8/numnodes +&
+      nGpuFLOPS = 2.0E0_realk*nocc8*nocc8*nvirt8*nvirt8*nbasisAux8/numnodes +&
            &      (nocc8*nocc8*nvirt8*nvirt8)*noccEOS8 + &
            &      (nocc8*nvirt8*nvirt8*noccEOS8)*nvirt8 + &
            &      (nocc8*nvirt8*nvirt8*noccEOS8)*noccEOS8 + &
            &      (noccEOS8*nvirt8*nvirt8*noccEOS8)*nvirt + &
            &      (nocc8*nocc8*nvirt8*nvirt8)*nvirtEOS8 + &
            &      (nocc8*nocc8*nvirt8*nvirtEOS8)*nvirtEOS8 + &
-           &      (nocc8*nocc8*nvirtEOS8*nvirtEOS8)*nocc8*2_long
+           &      (nocc8*nocc8*nvirtEOS8*nvirtEOS8)*nocc8*2.0E0_realk
    ENDIF
    DataRatio = DECinfo%RIMP2_GPUDataRatio 
    IF(DECinfo%RIMP2_DoNotUseGPU) UseGPU = .FALSE.
    IF(nGpuFLOPS.LT.DataRatio*nDataTransfer) UseGPU = .FALSE.
    IF(DECinfo%PL>1)THEN
       WRITE(DECinfo%output,'(4X,A,L1)')'GPU code activated     : ',UseGPU
-      WRITE(DECinfo%output,'(4X,A,I12)')'Estimated GPU FLOPS    : ',nGpuFLOPS
-      WRITE(DECinfo%output,'(4X,A,I12)')'Estimated Data Transfer: ',nDataTransfer
-      WRITE(DECinfo%output,'(4X,A,F20.8)')'Ratio                  : ',(nGpuFLOPS*1.0E0_realk)/nDataTransfer
+      WRITE(DECinfo%output,'(4X,A,F20.2)')'Estimated (Giga) GPU FLOPS    : ',nGpuFLOPS*1.0E-9_realk
+      WRITE(DECinfo%output,'(4X,A,F20.2,A)')'Estimated Data Transfer: ',nDataTransfer*8.0E-9_realk,' GB'
+      WRITE(DECinfo%output,'(4X,A,F20.8)')'Ratio                  : ',nGpuFLOPS/nDataTransfer
    ENDIF
 #endif
 
@@ -992,7 +985,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                offsetO2 = JDIAG*noccOut*nvirt
                !Build toccAI(nvirt,nocc)
                call RIMP2_calc_toccAI(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,toccAI,UseGPU,BDIAG,JDIAG)
-
+               
                !Transform first occupied index (ADIAG,IDIAG) => (ADIAG,ILOC)
                M = nvirt     !rows of Output Matrix
                N = noccOut   !columns of Output Matrix
@@ -1237,8 +1230,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                   offsetO2 = IDIAG*nvirtOut*nvirtOut
 
                   !Build tvirtAB(nvirt,nvirt)
-                  call RIMP2_calc_tvirtAB(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,UseGPU,IDIAG,JDIAG)
-                  
+                  call RIMP2_calc_tvirtAB(nvirt,nocc,NBA,Calpha,EVocc,EVvirt,tvirtAB,UseGPU,IDIAG,JDIAG)         
+
                   !Transform first Virtual index (ADIAG,BDIAG) => (ADIAG,BLOC)
                   M = nvirt                  !rows of Output Matrix
                   N = nvirtOut               !columns of Output Matrix
@@ -1979,15 +1972,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    write(*,'(A,g10.3,A)')"DECRIMP2 time WORK",time_w," seconds"
    write(*,'(A,g10.3,A)')"DECRIMP2 time COMM",time_c," seconds"
    write(*,'(A,g10.3,A)')"DECRIMP2 time IDLE",time_i," seconds"
-#ifdef VAR_PAPI
-   CALL LS_GETTIM(CPUTIME,WALLTIMEEND)
-   WTIME = WALLTIMEEND-WALLTIMESTART  
-   CALL ls_TIMTXT('>>>  WALL Time used in RIMP2_integrals_and_amp is ',WTIME,LUPRI)
-   papiflops=0 ! zero flops (this is probably redundant)
-   call myPAPI_stop(eventset2,papiflops)
-   write(LUPRI,*) 'FLOPS for RIMP2_integrals_and_amplitudes   = ', papiflops
-   write(LUPRI,*) 'FLOPS/s for RIMP2_integrals_and_amplitudes = ', papiflops/WTIME
-#endif
 #endif
 end subroutine RIMP2_integrals_and_amplitudes
 
@@ -4022,10 +4006,6 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
 #else
    integer :: async_id
 #endif
-#ifdef VAR_PAPI
-   integer(8) :: papiflops
-   integer :: eventset2
-#endif
 #ifdef VAR_MPI
    INTEGER(kind=ls_mpik) :: HSTATUS
    CHARACTER*(MPI_MAX_PROCESSOR_NAME) ::  HNAME
@@ -4035,10 +4015,6 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    wakeslaves = infpar%lg_nodtot.GT.1
 #else
    wakeslaves = .false.
-#endif
-#ifdef VAR_PAPI
-   CALL LS_GETTIM(CPUTIME,WALLTIMESTART)
-   call myPAPI_start(eventset2)
 #endif
 
 
@@ -4665,15 +4641,6 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    write(*,'(A,g10.3,A)')"DECRIMP2F12Ccoup time WORK",time_w," seconds"
    write(*,'(A,g10.3,A)')"DECRIMP2F12Ccoup time COMM",time_c," seconds"
    write(*,'(A,g10.3,A)')"DECRIMP2F12Ccoup time IDLE",time_i," seconds"
-#ifdef VAR_PAPI
-   CALL LS_GETTIM(CPUTIME,WALLTIMEEND)
-   WTIME = WALLTIMEEND-WALLTIMESTART  
-   CALL ls_TIMTXT('>>>  WALL Time used in RIMP2F12Ccoup is ',WTIME,LUPRI)
-   papiflops=0 ! zero flops (this is probably redundant)
-   call myPAPI_stop(eventset2,papiflops)
-   write(LUPRI,*) 'FLOPS for RIMP2F12Ccoup   = ', papiflops
-   write(LUPRI,*) 'FLOPS/s for RIMP2F12Ccoup = ', papiflops/WTIME
-#endif
 #endif
    !  IF(PerformLaplace) call mem_dealloc(LaplaceW)
 
