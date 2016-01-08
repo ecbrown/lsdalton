@@ -2335,20 +2335,26 @@ contains
 #ifdef VAR_PAPI
        ! Average flops per node per sec
        avflop = totflops/tottime_actual
-       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL Gflops     = ', totflops
-       write(DECinfo%output,'(1X,a,g12.3)') 'AVERAGE Gflops/s per MPI process= ', avflop
-       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MINIMUM Gflops/s per MPI process = ', &
+       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL CPU Gflops     = ', totflops
+       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL CPU Gflops/s   = ', totflops/mastertime
+
+       write(DECinfo%output,'(1X,a,g12.3)') 'AVERAGE CPU Gflops/s per MPI process= ', avflop
+       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MINIMUM CPU Gflops/s per MPI process = ', &
             & minflop, ' for job ', minidx
-       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MAXIMUM Gflops/s per MPI process = ', &
+       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MAXIMUM CPU Gflops/s per MPI process = ', &
             & maxflop, ' for job ', maxidx
        gpuavflop = totgpuflops/tottime_actual
        write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL GPU Gflops = ', totgpuflops
-       write(DECinfo%output,'(1X,a,g12.3)') 'AVERAGE Gflops/s per MPI process= ', gpuavflop
-       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MINIMUM Gflops/s per MPI process = ', &
+       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL GPU Gflops/s = ', totgpuflops
+       write(DECinfo%output,'(1X,a,g12.3)') 'AVERAGE GPU Gflops/s per MPI process= ', gpuavflop
+       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MINIMUM GPU Gflops/s per MPI process = ', &
             & gpuminflop, ' for job ', gpuminidx
-       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MAXIMUM Gflops/s per MPI process = ', &
+       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MAXIMUM GPU Gflops/s per MPI process = ', &
             & gpumaxflop, ' for job ', gpumaxidx
-       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL GPU Gflops = ', totgpuflops
+
+       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL (CPU+GPU) Gflops     = ', (totflops+totgpuflops)
+       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL (CPU+GPU) Gflops/s   = ', (totflops+totgpuflops)/mastertime
+       write(DECinfo%output,'(1X,a,g12.3)') 'AVERAGE (CPU+GPU) Gflops/s per MPI process= ', gpuavflop+avflop
 #endif
     write(DECinfo%output,'(1X,a,g12.3)') 'Global MPI loss (%)     = ', globalloss
        !if(.not. any(jobs%dofragopt) ) then
