@@ -62,6 +62,27 @@ module gpu_interfaces
       real (C_FLOAT) :: alpha, beta
     end function cublasSgemm_v2
 
+    ! cublasDgemm_v2
+    integer (C_INT) function cublasDgemv_v2(handle,transa,m,n,alpha,A,&
+                                    & lda,x,incx,beta,y,incy) bind(C,name="cublasDgemv_v2")
+      use iso_c_binding
+      implicit none
+      type (C_PTR), value :: handle
+      type (C_PTR), value :: A, x, y
+      integer (C_INT), value :: m, n, lda, incx, incy
+      integer (C_INT), value :: transa
+      real (C_DOUBLE) :: alpha, beta
+    end function cublasDgemv_v2
+
+    ! cublasDgemm_v2
+    integer (C_INT) function cublasDcopy_v2(handle,n,X,incx,Y,incy) bind(C,name="cublasDcopy_v2")
+      use iso_c_binding
+      implicit none
+      type (C_PTR), value :: handle
+      type (C_PTR), value :: x, y
+      integer (C_INT), value :: n, incx, incy
+    end function cublasDcopy_v2
+
     ! cublasDdot_v2
     integer (C_INT) function cublasDdot_v2(handle,n,A,incA,B,incB,res) bind(C,name="cublasDdot_v2")
       use iso_c_binding
@@ -277,6 +298,130 @@ contains
 
   end subroutine ls_sgemm_acc
 
+  subroutine ls_dgemv_acc(transa,m,n,alpha,a,lda,x,incx,beta,y,incy,nx,ny,acc_handle,cublas_handle)
+    use precision
+    use iso_c_binding
+#ifdef VAR_OPENACC
+    use openacc
+#endif
+    implicit none
+    
+    character(len=1), intent(in) :: transa
+    integer, intent(in) :: m,n,lda,incx,incy
+    integer, intent(in) :: nx,ny
+    real(realk), intent(in), target :: a(m*n)
+    real(realk), intent(in), target :: x(nx)
+    real(realk), intent(inout), target :: y(ny)
+    real(realk), intent(in) :: alpha,beta
+#ifdef VAR_OPENACC
+    integer(kind=acc_handle_kind), intent(in) :: acc_handle
+#else
+    integer, intent(in) :: acc_handle
+#endif
+    type(c_ptr), intent(in) :: cublas_handle ! NOTE: To use cublas, make sure you've called cublasCreate_v2 beforehand!!!
+    integer*4 :: stat
+    logical :: async,false_arg1,false_arg2
+    integer :: transa_2
+
+    false_arg1 = .true.
+    if ((transa .eq. 'n') .or. (transa .eq. 'N') .or. (transa .eq. 't') .or. (transa .eq. 'T')) false_arg1 = .false.
+    
+    if (false_arg1) call lsquit('wrong argument to transa in ls_dgemm_acc',-1)
+
+#ifdef VAR_OPENACC
+       async = .false.
+       if (acc_handle .ne. acc_async_sync) async = .true.
+#ifdef VAR_CUBLAS
+       transa_2 = 0
+       if ((transa .eq. 't') .or. (transa .eq. 'T')) transa_2 = 1
+#endif
+
+#if defined(VAR_CRAY) && !defined(VAR_CUBLAS)
+
+       if (async) then
+!$acc host_data use_device(a,x,y)
+          call dgemv_acc_openacc_async(acc_handle,transa,m,n,alpha,a,lda,x,incx,beta,y,incy)
+!$acc end host_data
+       else
+!$acc host_data use_device(a,x,y)
+          call dgemv_acc(transa,m,n,alpha,a,lda,x,incx,beta,y,incy)
+!$acc end host_data
+       endif
+
+#elif defined(VAR_CUBLAS)
+
+!$acc host_data use_device(a,x,y)
+       stat = cublasDgemv_v2(cublas_handle,int(transa_2,kind=4),int(m,kind=4),int(n,kind=4),&
+                             & alpha,c_loc(a),int(lda,kind=4),c_loc(x),int(incx,kind=4),&
+                             & beta,c_loc(y),int(incy,kind=4))
+!$acc end host_data
+
+#endif
+
+       ! calculate the gpu flop count
+       IF(transa .eq. 'n')then !y = alpha*A(M,N)*x(N) + beta*y(M)
+          call addGEMV_FLOPonGPUaccouting(int(m,kind=8),int(n,kind=8),beta)
+       ELSE                    !y = alpha*A*T(M,N)*x(M) + beta*y(N)
+          call addGEMV_FLOPonGPUaccouting(int(n,kind=8),int(m,kind=8),beta)
+       ENDIF
+#else
+
+       ! call ordinary cpu dgemm
+       call dgemv(transa,m,n,alpha,a,lda,x,incx,beta,y,incy)
+
+#endif
+
+  end subroutine ls_dgemv_acc
+
+  subroutine ls_dcopy_acc(n,x,incx,y,incy,acc_handle,cublas_handle)    
+    use precision
+    use iso_c_binding
+#ifdef VAR_OPENACC
+    use openacc
+#endif
+    implicit none
+    
+    integer, intent(in) :: n,incx,incy
+    real(realk), intent(in), target :: x(n)
+    real(realk), intent(inout), target :: y(n)
+#ifdef VAR_OPENACC
+    integer(kind=acc_handle_kind), intent(in) :: acc_handle
+#else
+    integer, intent(in) :: acc_handle
+#endif
+    type(c_ptr), intent(in) :: cublas_handle ! NOTE: To use cublas, make sure you've called cublasCreate_v2 beforehand!!!
+    integer*4 :: stat
+    logical :: async
+
+#ifdef VAR_OPENACC
+       async = .false.
+       if (acc_handle .ne. acc_async_sync) async = .true.
+
+#if defined(VAR_CRAY) && !defined(VAR_CUBLAS)
+
+       if (async) then
+!$acc host_data use_device(x,y)
+          call dcopy_acc_openacc_async(acc_handle,n,x,incx,y,incy)
+!$acc end host_data
+       else
+!$acc host_data use_device(x,y)
+          call dcopy_acc(n,x,incx,y,incy)
+!$acc end host_data
+       endif
+
+#elif defined(VAR_CUBLAS)
+
+!$acc host_data use_device(x,y)
+       stat = cublasDcopy_v2(cublas_handle,int(n,kind=4),c_loc(x),int(incx,kind=4),c_loc(y),int(incy,kind=4))
+!$acc end host_data
+
+#endif
+       !No flops during a copy
+#else
+       ! call ordinary cpu dgemm
+       call dcopy(n,x,incx,y,incy)
+#endif
+  end subroutine ls_dcopy_acc
 
   subroutine ls_ddot_acc(n,a,inca,b,incb,res,acc_handle,cublas_handle)
 
@@ -447,12 +592,59 @@ contains
     real(realk), intent(in) :: beta
 
     IF(ABS(beta).GT.1.0E-10_realk)THEN
-       FLOPonGPU = FLOPonGPU + 2*M*N*K
+       IF(ABS(beta-1.0E0_realk).GT.1.0E-10_realk)THEN
+          !beta general
+          FLOPonGPU = FLOPonGPU + M*N*(2*K+3)
+          !should be M*N*(2*K+2)
+          !C <- alpha * AB + beta*C
+          !Operations(AB) = MNK (mult) + MN(K-1) (add)
+          !Operations(alpha*AB) = MNK (mult) + MN(K-1) (add) + MN (mult) = 2MNK
+          !Operations(alpha*AB + beta*C) = 2MNK + MN (mult) + MN (add) = MN(2K+2)
+          !but PAPI tells a different story 
+       ELSE
+          !beta = 1 
+          FLOPonGPU = FLOPonGPU + M*N*(2*K+2)
+          !should be 
+          !C <- alpha * AB + C
+          !Operations(AB) = MNK (mult) + MN(K-1) (add)
+          !Operations(alpha*AB) = MNK (mult) + MN(K-1) (add) + MN (mult) = 2MNK
+          !Operations(alpha*AB + C) = 2MNK + MN (add) = MN(2K+1)
+          !but PAPI tells a different story 
+       ENDIF
     ELSE
-       FLOPonGPU = FLOPonGPU + M*N*(2*K-1)
+       !beta = 0 
+       FLOPonGPU = FLOPonGPU + M*N*(2*K+2)
+       !should be 2*M*N*K
+       !C <- alpha * AB
+       !Operations(AB) = MNK (mult) + MN(K-1) (add)
+       !Operations(alpha*AB) = MNK (mult) + MN(K-1) (add) + MN (mult) = 2MNK
+       !but PAPI tells a different story 
     ENDIF
 
   end subroutine AddGEMM_FLOPonGPUaccouting
+
+  !assuming N is the summation index
+  subroutine addGEMV_FLOPonGPUaccouting(M,N,beta)
+
+    implicit none
+
+    integer(kind=8), intent(in) :: M,N
+    real(realk), intent(in) :: beta
+    IF(ABS(beta).GT.1.0E-10_realk)THEN
+       IF(ABS(beta-1.0E0_realk).GT.1.0E-10_realk)THEN
+          !beta general
+          FLOPonGPU = FLOPonGPU + M*(2*N+2)+2*N
+       ELSE
+          !beta=1
+          FLOPonGPU = FLOPonGPU + M*(2*N+1)+2*N
+       ENDIF
+    ELSE
+       !beta=0
+       FLOPonGPU = FLOPonGPU + M*(2*N+1)+2*N
+    ENDIF
+
+  end subroutine AddGEMV_FLOPonGPUaccouting
+
 
   subroutine addDOT_FLOPonGPUaccouting(K)
 
