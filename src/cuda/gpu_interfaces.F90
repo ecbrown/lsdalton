@@ -595,30 +595,24 @@ contains
        IF(ABS(beta-1.0E0_realk).GT.1.0E-10_realk)THEN
           !beta general
           FLOPonGPU = FLOPonGPU + M*N*(2*K+3)
-          !should be M*N*(2*K+2)
-          !C <- alpha * AB + beta*C
-          !Operations(AB) = MNK (mult) + MN(K-1) (add)
-          !Operations(alpha*AB) = MNK (mult) + MN(K-1) (add) + MN (mult) = 2MNK
-          !Operations(alpha*AB + beta*C) = 2MNK + MN (mult) + MN (add) = MN(2K+2)
-          !but PAPI tells a different story 
+          !General case DGEMM with alpha and beta Flops: 
+          !C(i,j)=beta*C(i,j) + alpha*sum_over_k{A(i,k)*B(k,j)}. 
+          !Evaluation of the sum_over_k takes 2K Flops (K mults + K adds). 
+          !Multiplication by alpha takes 1 Flop, multiplication by beta takes 1 Flop, 
+          !and the final summation of the two takes 1 Flop => (2K+3) Flops for each pair of (i,j) 
+          !=> MN*(2K+3) Flops total. 
        ELSE
           !beta = 1 
           FLOPonGPU = FLOPonGPU + M*N*(2*K+2)
-          !should be 
-          !C <- alpha * AB + C
-          !Operations(AB) = MNK (mult) + MN(K-1) (add)
-          !Operations(alpha*AB) = MNK (mult) + MN(K-1) (add) + MN (mult) = 2MNK
-          !Operations(alpha*AB + C) = 2MNK + MN (add) = MN(2K+1)
-          !but PAPI tells a different story 
+          !C(i,j)=C(i,j) + alpha*sum_over_k{A(i,k)*B(k,j)}. 
+          !Evaluation of the sum_over_k takes 2K Flops (K mults + K adds). 
+          !Multiplication by alpha takes 1 Flop, and the final summation of 
+          !the two takes 1 Flop => (2K+2) Flops for each pair of (i,j) 
+          !=> MN*(2K+2) Flops total. 
        ENDIF
     ELSE
        !beta = 0 
        FLOPonGPU = FLOPonGPU + M*N*(2*K+2)
-       !should be 2*M*N*K
-       !C <- alpha * AB
-       !Operations(AB) = MNK (mult) + MN(K-1) (add)
-       !Operations(alpha*AB) = MNK (mult) + MN(K-1) (add) + MN (mult) = 2MNK
-       !but PAPI tells a different story 
     ENDIF
 
   end subroutine AddGEMM_FLOPonGPUaccouting

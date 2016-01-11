@@ -390,18 +390,22 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    nDataTransfer = nocctot8*nvirt8*nbasisAux8/numnodes + &
         & noccEOS8*noccEOS8*nvirt8*nvirt8
    IF(PerformLaplace)THEN
-      nGpuFLOPS = noccEOS8*nocc8*nvirt8*nbasisAux8/numnodes +&
+      nGpuFLOPS = 2.0E0_realk*(noccEOS8*nocc8*nvirt8*nbasisAux8/numnodes +&
            &      noccEOS8*nvirt8*nvirt8*nbasisAux8/numnodes+&
-           &      noccEOS8*noccEOS8*nvirt8*nvirt8*nbasisAux8/numnodes
+           &      noccEOS8*noccEOS8*nvirt8*nvirt8*nbasisAux8/numnodes)
    ELSE
-      nGpuFLOPS = 2.0E0_realk*nocc8*nocc8*nvirt8*nvirt8*nbasisAux8/numnodes +&
+      !This is a very rough estimate - one calc showed 9827136509328 Flops 
+      !compared to actual value (obtained from PAPI)  14464612657656 Flops 
+      !but this is good enough to determine if the GPU should be used. 
+      nGpuFLOPS = 2.0E0_realk*(&
+           &      2.0E0_realk*nocc8*nocc8*nvirt8*nvirt8*nbasisAux8/numnodes +&
            &      (nocc8*nocc8*nvirt8*nvirt8)*noccEOS8 + &
            &      (nocc8*nvirt8*nvirt8*noccEOS8)*nvirt8 + &
            &      (nocc8*nvirt8*nvirt8*noccEOS8)*noccEOS8 + &
            &      (noccEOS8*nvirt8*nvirt8*noccEOS8)*nvirt + &
            &      (nocc8*nocc8*nvirt8*nvirt8)*nvirtEOS8 + &
            &      (nocc8*nocc8*nvirt8*nvirtEOS8)*nvirtEOS8 + &
-           &      (nocc8*nocc8*nvirtEOS8*nvirtEOS8)*nocc8*2.0E0_realk
+           &      (nocc8*nocc8*nvirtEOS8*nvirtEOS8)*nocc8*2.0E0_realk)
    ENDIF
    DataRatio = DECinfo%RIMP2_GPUDataRatio 
    IF(DECinfo%RIMP2_DoNotUseGPU) UseGPU = .FALSE.
@@ -1938,12 +1942,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ! effective time for slaves
       MyFragment%slavetime_work(MODEL_RIMP2) = tmpidiff
       call end_flop_counter(flops,gpuflops)
-#ifdef VAR_OPENACC
-      IF(UseGPU.AND.DECinfo%PL>1)THEN
-         WRITE(DECinfo%output,'(4X,A,F20.2)')'Estimated GPU FLOP  : ',nGpuFLOPS
-         WRITE(DECinfo%output,'(4X,A,F20.2)')'Actual GPU FLOP     : ',gpuflops
-      ENDIF
-#endif
    end if
 
 #ifdef VAR_MPI
