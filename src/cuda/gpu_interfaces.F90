@@ -62,7 +62,9 @@ module gpu_interfaces
       real (C_FLOAT) :: alpha, beta
     end function cublasSgemm_v2
 
-    ! cublasDgemm_v2
+    !> Purpose: cublasDgemv_v2
+    !> Author:  Thomas Kjaergaard
+    !> Date:    Jan 2016
     integer (C_INT) function cublasDgemv_v2(handle,transa,m,n,alpha,A,&
                                     & lda,x,incx,beta,y,incy) bind(C,name="cublasDgemv_v2")
       use iso_c_binding
@@ -74,7 +76,9 @@ module gpu_interfaces
       real (C_DOUBLE) :: alpha, beta
     end function cublasDgemv_v2
 
-    ! cublasDgemm_v2
+    !> Purpose: cublasDcopy_v2
+    !> Author:  Thomas Kjaergaard
+    !> Date:    Jan 2016
     integer (C_INT) function cublasDcopy_v2(handle,n,X,incx,Y,incy) bind(C,name="cublasDcopy_v2")
       use iso_c_binding
       implicit none
@@ -298,6 +302,9 @@ contains
 
   end subroutine ls_sgemm_acc
 
+  !> Purpose: gpu wrapper to DGEMM 
+  !> Author:  Thomas Kjaergaard
+  !> Date:    Jan 2016
   subroutine ls_dgemv_acc(transa,m,n,alpha,a,lda,x,incx,beta,y,incy,nx,ny,acc_handle,cublas_handle)
     use precision
     use iso_c_binding
@@ -373,6 +380,9 @@ contains
 
   end subroutine ls_dgemv_acc
 
+  !> Purpose: gpu wrapper to DCOPY 
+  !> Author:  Thomas Kjaergaard
+  !> Date:    Jan 2016
   subroutine ls_dcopy_acc(n,x,incx,y,incy,acc_handle,cublas_handle)    
     use precision
     use iso_c_binding
@@ -574,6 +584,9 @@ contains
   end subroutine ls_sdot_acc
 
 
+  !> Purpose: General FLOP accounting 
+  !> Author:  Thomas Kjaergaard
+  !> Date:    Jan 2016
   subroutine AddFLOP_FLOPonGPUaccouting(inputFLOPonGPU)
 
     implicit none
@@ -584,6 +597,9 @@ contains
 
   end subroutine AddFLOP_FLOPonGPUaccouting
 
+  !> Purpose: FLOP accounting for DGEMM
+  !> Author:  Thomas Kjaergaard
+  !> Date:    Jan 2016
   subroutine addGEMM_FLOPonGPUaccouting(M,N,K,beta)
 
     implicit none
@@ -617,7 +633,10 @@ contains
 
   end subroutine AddGEMM_FLOPonGPUaccouting
 
-  !assuming N is the summation index
+  
+  !> Purpose: FLOP accounting for DGEMV (assuming N is the summation index)
+  !> Author:  Thomas Kjaergaard
+  !> Date:    Jan 2016
   subroutine addGEMV_FLOPonGPUaccouting(M,N,beta)
 
     implicit none
@@ -651,6 +670,9 @@ contains
 
   end subroutine AddDOT_FLOPonGPUaccouting
 
+  !> Purpose: init the FLOP accounting
+  !> Author:  Thomas Kjaergaard
+  !> Date:    Jan 2016
   subroutine init_FLOPonGPUaccouting()
 
     implicit none
@@ -659,6 +681,9 @@ contains
 
   end subroutine Init_FLOPonGPUaccouting
 
+  !> Purpose: extract the number of FLOPs performed
+  !> Author:  Thomas Kjaergaard
+  !> Date:    Jan 2016
   subroutine extract_FLOPonGPUaccouting(outFLOPonGPU)
 
     implicit none
