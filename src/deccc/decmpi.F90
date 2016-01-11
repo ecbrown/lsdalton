@@ -2297,7 +2297,7 @@ contains
        end if
 
        ! Accumulated GPU Gflops per sec
-       tmp = Gflops/jobs%LMtime(i)
+       tmp = gpuGflops/jobs%LMtime(i)
        ! GPU Gflops per sec per node
        tmp = tmp/real(jobs%nslaves(i))
 
@@ -2345,7 +2345,7 @@ contains
             & maxflop, ' for job ', maxidx
        gpuavflop = totgpuflops/tottime_actual
        write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL GPU Gflops = ', totgpuflops
-       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL GPU Gflops/s = ', totgpuflops
+       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL GPU Gflops/s = ', totgpuflops/mastertime
        write(DECinfo%output,'(1X,a,g12.3)') 'AVERAGE GPU Gflops/s per MPI process= ', gpuavflop
        write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MINIMUM GPU Gflops/s per MPI process = ', &
             & gpuminflop, ' for job ', gpuminidx
