@@ -1940,8 +1940,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       call end_flop_counter(flops,gpuflops)
 #ifdef VAR_OPENACC
       IF(UseGPU.AND.DECinfo%PL>1)THEN
-         WRITE(DECinfo%output,'(4X,A,I12)')'Estimated GPU FLOP    : ',nGpuFLOPS
-         WRITE(DECinfo%output,'(4X,A,I12)')'Actual GPU FLOP       : ',gpuflops
+         WRITE(DECinfo%output,'(4X,A,F20.2)')'Estimated GPU FLOP  : ',nGpuFLOPS
+         WRITE(DECinfo%output,'(4X,A,F20.2)')'Actual GPU FLOP     : ',gpuflops
       ENDIF
 #endif
    end if
