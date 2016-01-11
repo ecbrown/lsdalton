@@ -1751,9 +1751,19 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          IF(nCoccTmp.NE.nocctot)call lsquit('Error in djik dim4',-1)
          !  djikEOS(nvirtAOS,noccEOS,noccEOS,noccAOS)
          IF(.NOT.use_bg_buf)call tensor_ainit(djik,dimvirt,4)
-         !$acc enter data create(djik%elm1) copyin(CalphaOcc) if(useGPU)
-         call RIMP2_calc_gen4DimFO(NBA,Calpha3,nvirt,noccEOS,CalphaOcc,noccEOS,nocctot,djik%elm1,useGPU)
-         !$acc exit data delete(Calpha3,CalphaOcc) copyout(djik%elm1) if(useGPU)
+
+         M = nvirt*noccEOS        !rows of Output Matrix
+         N = noccEOS*nocctot      !columns of Output Matrix
+         K = NBA                  !summation dimension
+         if(UseGPU)then            
+            !$acc enter data create(djik%elm1) copyin(CalphaOcc)
+            call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha3,M,CalphaOcc,K,0.0E0_realk,djik%elm1,M,&
+                 & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+            !$acc exit data delete(Calpha3,CalphaOcc) copyout(djik%elm1)
+         else
+            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaOcc,K,0.0E0_realk,djik%elm1,M)
+         endif
+!         call RIMP2_calc_gen4DimFO(NBA,Calpha3,nvirt,noccEOS,CalphaOcc,noccEOS,nocctot,djik%elm1,useGPU)
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
             IF(DECinfo%MemDebugPrint)print*,'BG: dealloc CalphaOcc(',size(CalphaOcc),')'
@@ -1836,8 +1846,19 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !generate blad(nvirtEOS,noccAOS,nvirtEOS,nvirtAOS)
          IF(.NOT.use_bg_buf)call tensor_ainit(blad,dimvirt,4)
          !$acc enter data create(blad%elm1) copyin(CalphaVV)  if(UseGPU)
-         call RIMP2_calc_gen4DimFO(NBA,Calpha3,nvirtEOS,nocc,CalphaVV,nvirtEOS,nvirt,blad%elm1,UseGPU)
-         !$acc exit data delete(Calpha3,CalphaVV) copyout(blad%elm1)  if(UseGPU) 
+
+         M = nvirtEOS*nocc        !rows of Output Matrix
+         N = nvirtEOS*nvirt       !columns of Output Matrix
+         K = NBA                  !summation dimension
+         if(UseGPU)then            
+            !$acc enter data create(djik%elm1) copyin(CalphaOcc)
+            call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha3,M,CalphaVV,K,0.0E0_realk,blad%elm1,M,&
+                 & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+            !$acc exit data delete(Calpha3,CalphaVV) copyout(blad%elm1)
+         else
+            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaVV,K,0.0E0_realk,blad%elm1,M)
+         endif
+!         call RIMP2_calc_gen4DimFO(NBA,Calpha3,nvirtEOS,nocc,CalphaVV,nvirtEOS,nvirt,blad%elm1,UseGPU)
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
             IF(DECinfo%MemDebugPrint)print*,'BG: dealloc CalphaVV(',size(CalphaVV),')'
