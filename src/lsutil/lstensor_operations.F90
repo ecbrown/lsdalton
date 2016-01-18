@@ -1527,8 +1527,8 @@ SUBROUTINE lstensor_alloc_Kac_memdist(TENSOR,AO1,AO3,nAtoms1,nAtoms3,AtomKac,CS_
            I=TENSOR%INDEX(IATOM,JATOM,1,1)
            IF(I.NE.0)THEN              
               TENSOR%LSAO(I)%GLSAOindex = infpar%mynum+1
-           ELSE
-              TENSOR%LSAO(I)%GLSAOindex = 0
+!           ELSE
+!              TENSOR%LSAO(I)%GLSAOindex = 0
            ENDIF
         ELSE
            TENSOR%INDEX(IATOM,JATOM,1,1) = 0

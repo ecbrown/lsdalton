@@ -6,6 +6,7 @@ MODULE GCtransMod
  use matrix_module
  use typedeftype
  use matrix_operations
+ use matrix_operations_scalapack
  use memory_handling
  use basis_typetype
 private
@@ -23,6 +24,12 @@ logical :: GCbuild
 
 Contains
 
+!===============================================================================
+
+! Subroutines that init/free/build/saves/recovers the transform matrices
+
+!===============================================================================
+
 subroutine init_AO2GCAO_GCAO2AO()
 GCbuild = .FALSE.
 call mat_nullify(GCAOtrans)
@@ -35,6 +42,186 @@ subroutine free_AO2GCAO_GCAO2AO()
      call mat_free(GCAOtrans_inv)
   ENDIF
 end subroutine free_AO2GCAO_GCAO2AO
+
+!> \brief Build AO,GCAO transformation matrix CC(AO,GCAO)
+!> \author T. Kjaergaard
+!> \date 2010
+!> \param CCfull the transformation matrix to be generated
+!> \param nbast the dimension, the number of basis functions
+!> \param setting the setting structure
+!> \param lupri the logical unit number for output
+SUBROUTINE build_GCtransformationmatrix(CC,nbast,setting,lupri)
+implicit none
+integer,intent(in)   :: lupri
+integer,intent(in)   :: nbast
+TYPE(LSSETTING) :: setting
+TYPE(MATRIX)    :: CC
+!
+integer :: nbast1,R1,I,ICHARGE,type,iang,norb,II,JJ,isp
+integer :: nOrbComp,cc1,cc2,ccJJ,ccII
+real(realk),parameter :: D0=0E0_realk
+real(realk),pointer :: TMP(:,:),TMPss(:,:)
+real(realk) :: TMPs
+logical :: matrix_exsist
+
+!this could be built directly into a coordinate form and then transformed into CSR !
+!so introduced special case for CSR 
+call mat_zero(CC)
+nbast1 = 0
+R1 = setting%BASIS(1)%p%BINFO(GCTBasParam)%Labelindex
+DO I=1,setting%MOLECULE(1)%p%natoms   
+   IF(setting%MOLECULE(1)%p%ATOM(I)%pointcharge)cycle
+   IF(R1.EQ.0)THEN
+      ICHARGE = INT(setting%MOLECULE(1)%p%ATOM(I)%CHARGE)      
+      type = setting%BASIS(1)%p%BINFO(GCTBasParam)%CHARGEINDEX(ICHARGE)
+   ELSE
+      type = setting%MOLECULE(1)%p%ATOM(I)%IDtype(R1)
+   ENDIF
+   do iang = 1,setting%BASIS(1)%p%BINFO(GCTBasParam)%ATOMTYPE(type)%nAngmom
+      norb = setting%BASIS(1)%p%BINFO(GCTBasParam)%ATOMTYPE(type)%SHELL(iang)%segment(1)%ncol
+      nOrbComp = (2*(iang-1))+1   !not true if cartesian
+      call mem_alloc(TMP,norb,norb)
+      DO JJ=1,norb
+         DO II=1,norb
+            TMP(II,JJ)=&
+                 &setting%BASIS(1)%p%BINFO(GCTBasParam)%ATOMTYPE(type)%SHELL(iang)%segment(1)%elms(II+(JJ-1)*norb)
+         ENDDO
+      ENDDO
+      !Build Block 
+      call mem_alloc(TMPss,norb*nOrbComp,norb*nOrbComp)
+      CALL LS_DZERO(TMPss,norb*nOrbComp*norb*nOrbComp)
+      IF(Setting%BASIS(1)%p%BINFO(RegBasParam)%SPHERICAL)THEN
+         nOrbComp = (2*(iang-1))+1   
+      ELSE
+         !not true if cartesian
+         call lsquit('CARTESIAN REQUIRE NOGCBASIS',-1)
+      ENDIF
+      DO JJ=1,norb
+         ccJJ = (JJ-1)*nOrbComp
+         DO II=1,norb
+            ccII = (II-1)*nOrbComp
+            TMPs = TMP(II,JJ)
+            do isp = 1,nOrbComp
+               cc1 = isp+ccII
+               cc2 = isp+ccJJ
+               TMPss(cc1,cc2)=TMPs
+            ENDDO
+         ENDDO !II
+      ENDDO !JJ
+      !Add to Full 
+
+      call mat_add_block(CC,TMPss,norb*nOrbComp,norb*nOrbComp,nbast1+1,nbast1+1)
+      call mem_dealloc(TMP)
+      call mem_dealloc(TMPss)
+      nbast1 = nbast1 + norb*nOrbComp
+   ENDDO
+enddo
+IF(nbast1.NE.nbast)&
+     & call lsquit('dim mismatch in build_GCtransformationmatrix',-1)
+end SUBROUTINE build_GCtransformationmatrix
+
+!> \brief Build AO,GCAO transformation matrix CC(AO,GCAO)
+!> \author T. Kjaergaard
+!> \date 2010
+!> \param CCfull the transformation matrix to be generated
+!> \param nbast the dimension, the number of basis functions
+!> \param setting the setting structure
+!> \param lupri the logical unit number for output
+SUBROUTINE write_GCtransformationmatrix(nbast,setting,lupri)
+implicit none
+integer,intent(in)   :: lupri
+integer   :: nbast
+TYPE(LSSETTING) :: setting
+real(realk),pointer :: CCfull(:,:)
+logical :: matrix_exsist
+character(len=30) :: filename 
+integer :: GCAOtrans_lun
+IF(GCbuild)THEN
+   !matrix already buildt
+   call mat_free(GCAOtrans)
+   call mat_free(GCAOtrans_inv)
+   GCbuild = .FALSE.
+ENDIF
+call mat_init(GCAOtrans,nbast,nbast)
+call build_GCtransformationmatrix(GCAOtrans,nbast,setting,lupri)
+IF(matrix_type .EQ. mtype_scalapack)THEN
+   filename = ' '
+   filename = 'GCAOtrans'
+   call mat_scalapack_write_single_mat_to_disk(GCAOtrans,filename)
+ELSE
+   INQUIRE(file='GCAOtrans',EXIST=matrix_exsist) 
+   IF(matrix_exsist)then
+      GCAOtrans_lun=-1
+      call lsopen(GCAOtrans_lun,'GCAOtrans','OLD','UNFORMATTED')
+      call lsclose(GCAOtrans_lun,'DELETE')
+   ENDIF
+   GCAOtrans_lun = -1  !initialization
+   call lsopen(GCAOtrans_lun,'GCAOtrans','UNKNOWN','UNFORMATTED')
+   rewind GCAOtrans_lun
+   call mat_write_to_disk(GCAOtrans_lun,GCAOtrans,.TRUE.)
+   call lsclose(GCAOtrans_lun,'KEEP')
+ENDIF
+call mat_init(GCAOtrans_inv,nbast,nbast)
+call mat_inv(GCAOtrans, GCAOtrans_inv) 
+GCbuild = .TRUE.
+end SUBROUTINE write_GCtransformationmatrix
+
+SUBROUTINE read_GCtransformationmatrix(CCmatrix,nbast,setting,lupri)
+implicit none
+integer,intent(in)   :: lupri
+integer,intent(in)   :: nbast
+integer   :: nbast2
+TYPE(LSSETTING) :: setting
+type(matrix),intent(inout) :: CCmatrix
+logical :: matrix_exsist,gcbasis
+integer :: GCAOtrans_lun
+character(len=30) :: filename 
+IF(GCbuild)THEN
+   call mat_assign(CCmatrix,GCAOtrans)
+ELSE
+   INQUIRE(file='GCAOtrans',EXIST=matrix_exsist) 
+   IF(matrix_exsist)then
+      IF(matrix_type .EQ. mtype_scalapack)THEN
+         filename = ' '
+         filename = 'GCAOtrans'
+         gcbasis = .FALSE. !do not read logical
+         call mat_scalapack_read_single_mat_from_disk(CCmatrix,filename,gcbasis)
+      ELSE
+         GCAOtrans_lun = -1  !initialization
+         call lsopen(GCAOtrans_lun,'GCAOtrans','OLD','UNFORMATTED')
+         rewind GCAOtrans_lun
+         call mat_read_from_disk(GCAOtrans_lun,CCmatrix,.TRUE.)
+         call lsclose(GCAOtrans_lun,'KEEP')
+      ENDIF
+   ELSE
+      call build_GCtransformationmatrix(CCmatrix,nbast,setting,lupri)      
+   ENDIF   
+ENDIF
+end SUBROUTINE read_GCtransformationmatrix
+
+SUBROUTINE read_GCtransInvformationmatrix(CCmatrix_inv,nbast,setting,lupri)
+implicit none
+integer,intent(in)   :: lupri
+integer,intent(in)   :: nbast
+integer   :: nbast2
+TYPE(LSSETTING) :: setting
+type(matrix),intent(inout) :: CCmatrix_inv
+type(matrix) :: CC
+IF(GCbuild)THEN
+   call mat_assign(CCmatrix_inv,GCAOtrans_inv)
+ELSE
+   call mat_init(CC,nbast,nbast)
+   call read_GCtransformationmatrix(CC,nbast,setting,lupri)
+   call mat_inv(CC,CCmatrix_inv) 
+   call mat_free(CC)
+ENDIF
+end SUBROUTINE read_GCtransInvformationmatrix
+
+!===============================================================================
+
+! Subroutines that transform back and forth 
+
+!===============================================================================
 
 !> \brief Transform AO Fock matrix to GCAO matrix
 !> \author T. Kjaergaard
@@ -129,6 +316,7 @@ Integer            :: side
 !
 integer :: nrow,ncol,ngcao
 real(realk),pointer :: wrk(:,:),CCfull(:,:)
+type(Matrix) :: CC
 nrow = n1
 ncol = n2
 IF (side.EQ.1) THEN
@@ -140,7 +328,11 @@ ELSE
 ENDIF
 
 call mem_alloc(CCfull,ngcao,ngcao)
-call read_GCtransformationmatrixfull(CCfull,ngcao,setting,lupri)
+call MAT_init(CC,ngcao,ngcao)
+call read_GCtransformationmatrix(CC,ngcao,setting,lupri)
+call mat_to_full(CC, 1.0E0_realk, CCfull)
+call MAT_free(CC)
+
 call mem_alloc(wrk,nrow,ncol)
 IF (side.EQ.1) THEN
    !FAO(nao,ncol) = CCfull(ngcao,ngcao)*Ffull(ngcao,ncol)  nao = ngcao
@@ -313,9 +505,12 @@ TYPE(LSSETTING) :: setting
 !
 real(realk),pointer :: CCfull(:,:)
 real(realk),pointer :: WRK(:,:)
-
+TYPE(Matrix) :: CC
 call mem_alloc(CCfull,nbast,nbast)
-call read_GCtransformationmatrixfull(CCfull,nbast,setting,lupri)
+call MAT_init(CC,nbast,nbast)
+call read_GCtransformationmatrix(CC,nbast,setting,lupri)
+call mat_to_full(CC, 1.0E0_realk, CCfull)
+call MAT_free(CC)
 call mem_alloc(wrk,nbast,nbast)
 call DGEMM('t','n',nbast,nbast,nbast,1E0_realk,&
      &CCfull,nbast,fullMAT,nbast,0E0_realk,WRK,nbast)
@@ -325,77 +520,6 @@ call mem_dealloc(wrk)
 call mem_dealloc(CCfull)
 
 end subroutine AO2GCAO_transform_fullF
-
-!!$!> \brief Transform Density from AO to GCAO
-!!$!> \author T. Kjaergaard
-!!$!> \date 2010
-!!$!> \param fullMAT array to be transformed
-!!$!> \param nbast number of basis functions
-!!$!> \param setting the setting structure
-!!$!> \param lupri the logical unit number for output
-!!$!> This one works for the density matrix and matrices that transform in the same way
-!!$!> For S,F,H1  se previous routine
-!!$subroutine AO2GCAO_transform_fullD(DmatAO,DmatGCAO,nbast,ndmat,setting,lupri)
-!!$implicit none
-!!$integer,intent(in) :: lupri,nbast,ndmat
-!!$real(realk) :: DmatAO(nbast,nbast,ndmat)
-!!$real(realk) :: DmatGCAO(nbast,nbast,ndmat)
-!!$TYPE(LSSETTING) :: setting
-!!$!
-!!$integer :: i
-!!$real(realk),pointer :: CCfull_inv(:,:),WRK(:,:)
-!!$
-!!$call mem_alloc(CCfull_inv,nbast,nbast)
-!!$call read_GCtransformationmatrixfull(CCfull_inv,nbast,setting,lupri)
-!!$call inv_fullmat(CCfull_inv,nbast)
-!!$call mem_alloc(WRK,nbast,nbast)
-!!$DO I=1,ndmat
-!!$   call DGEMM('n','n',nbast,nbast,nbast,1E0_realk,&
-!!$        &CCfull_inv,nbast,DmatAO(:,:,I),nbast,0E0_realk,WRK,nbast)
-!!$   call DGEMM('n','t',nbast,nbast,nbast,1E0_realk,&
-!!$        &WRK,nbast,CCfull_inv,nbast,0E0_realk,DmatGCAO(:,:,I),nbast)
-!!$ENDDO
-!!$call mem_dealloc(WRK)
-!!$call mem_dealloc(CCfull_inv)
-!!$
-!!$end subroutine AO2GCAO_transform_fullD
-
-!!$!> \brief Transform GCAO 3dim fortran array to AO
-!!$!> \author T. Kjaergaard
-!!$!> \date 2010
-!!$!>
-!!$!> This one works for S,F,H1 and other matrices that transform in the same way
-!!$!> For D se next routine
-!!$!>
-!!$!> \param MATGCAO GCAO array to be transformed
-!!$!> \param MATAO AO the output array
-!!$!> \param nbast number of basis functions
-!!$!> \param setting the setting structure
-!!$!> \param lupri the logical unit number for output
-!!$subroutine GCAO2AO_transform_fullF(MATGCAO,MATAO,nbast,ndmat,setting,lupri)
-!!$implicit none
-!!$integer,intent(in) :: lupri,ndmat,nbast
-!!$real(realk) :: MATGCAO(nbast,nbast,ndmat)
-!!$real(realk) :: MATAO(nbast,nbast,ndmat)
-!!$TYPE(LSSETTING) :: setting
-!!$!
-!!$integer :: I
-!!$real(realk),pointer :: CCfull_inv(:,:),WRK(:,:)
-!!$
-!!$call mem_alloc(CCfull_inv,nbast,nbast)
-!!$call read_GCtransformationmatrixfull(CCfull_inv,nbast,setting,lupri)
-!!$call inv_fullmat(CCfull_inv,nbast)
-!!$call mem_alloc(WRK,nbast,nbast)
-!!$DO I=1,ndmat
-!!$   call DGEMM('t','n',nbast,nbast,nbast,1E0_realk,&
-!!$        &CCfull_inv,nbast,matgcao(:,:,I),nbast,0E0_realk,WRK,nbast)
-!!$   call DGEMM('n','n',nbast,nbast,nbast,1E0_realk,&
-!!$        &WRK,nbast,CCfull_inv,nbast,0E0_realk,matao(:,:,I),nbast)
-!!$ENDDO
-!!$call mem_dealloc(WRK)
-!!$call mem_dealloc(CCfull_inv)
-!!$
-!!$end subroutine GCAO2AO_transform_fullF
 
 !> \brief Transform GCAO 3dim fortran array to AO
 !> \author T. Kjaergaard
@@ -420,9 +544,13 @@ integer :: I
 integer,pointer :: IPVT(:)
 real(realk) :: dummy(2),RCOND
 real(realk),pointer :: CCfull(:,:),WRK(:,:),WORK1(:)
+type(matrix) :: CC
 
 call mem_alloc(CCfull,nbast,nbast)
-call read_GCtransformationmatrixfull(CCfull,nbast,setting,lupri)
+call MAT_init(CC,nbast,nbast)
+call read_GCtransformationmatrix(CC,nbast,setting,lupri)
+call mat_to_full(CC, 1.0E0_realk, CCfull)
+call MAT_free(CC)
 call mem_alloc(WRK,nbast,nbast)
 DO I=1,ndmat
    call DGEMM('n','n',nbast,nbast,nbast,1E0_realk,&
@@ -434,265 +562,6 @@ call mem_dealloc(WRK)
 call mem_dealloc(CCfull)
 
 end subroutine GCAO2AO_transform_fullD
-
-!> \brief Build AO,GCAO transformation matrix CC(AO,GCAO)
-!> \author T. Kjaergaard
-!> \date 2010
-!> \param CCfull the transformation matrix to be generated
-!> \param nbast the dimension, the number of basis functions
-!> \param setting the setting structure
-!> \param lupri the logical unit number for output
-SUBROUTINE build_GCtransformationmatrixfull(CCfull,nbast,setting,lupri)
-implicit none
-integer,intent(in)   :: lupri
-integer,intent(in)   :: nbast
-TYPE(LSSETTING) :: setting
-!TYPE(MATRIX)    :: CC
-real(realk),intent(inout) :: CCfull(nbast,nbast)
-!
-integer :: nbast1,R1,I,ICHARGE,type,iang,norb,II,JJ,isp
-integer :: nOrbComp,cc1,cc2,ccJJ,ccII
-real(realk),parameter :: D0=0E0_realk
-real(realk),pointer :: TMP(:,:)
-real(realk) :: TMPs
-logical :: matrix_exsist
-
-!this could be built directly into a coordinate form and then transformed into CSR !
-!so introduced special case for CSR 
-DO JJ=1,nbast
-   DO II=1,nbast
-      CCfull(II,JJ) = D0
-   ENDDO
-ENDDO
-
-nbast1 = 0
-R1 = setting%BASIS(1)%p%BINFO(GCTBasParam)%Labelindex
-DO I=1,setting%MOLECULE(1)%p%natoms   
-   IF(setting%MOLECULE(1)%p%ATOM(I)%pointcharge)cycle
-   IF(R1.EQ.0)THEN
-      ICHARGE = INT(setting%MOLECULE(1)%p%ATOM(I)%CHARGE)      
-      type = setting%BASIS(1)%p%BINFO(GCTBasParam)%CHARGEINDEX(ICHARGE)
-   ELSE
-      type = setting%MOLECULE(1)%p%ATOM(I)%IDtype(R1)
-   ENDIF
-   do iang = 1,setting%BASIS(1)%p%BINFO(GCTBasParam)%ATOMTYPE(type)%nAngmom
-      norb = setting%BASIS(1)%p%BINFO(GCTBasParam)%ATOMTYPE(type)%SHELL(iang)%segment(1)%ncol
-      nOrbComp = (2*(iang-1))+1   !not true if cartesian
-      call mem_alloc(TMP,norb,norb)
-      DO JJ=1,norb
-         DO II=1,norb
-            TMP(II,JJ)=&
-                 &setting%BASIS(1)%p%BINFO(GCTBasParam)%ATOMTYPE(type)%SHELL(iang)%segment(1)%elms(II+(JJ-1)*norb)
-         ENDDO
-      ENDDO
-      nOrbComp = (2*(iang-1))+1   !not true if cartesian
-      DO JJ=1,norb
-         ccJJ = nbast1+(JJ-1)*nOrbComp
-         DO II=1,norb
-            ccII = nbast1+(II-1)*nOrbComp
-            TMPs = TMP(II,JJ)
-            do isp = 1,nOrbComp
-               cc1 = isp+ccII
-               cc2 = isp+ccJJ
-               CCfull(cc1,cc2)=TMPs
-            ENDDO
-         ENDDO !II
-      ENDDO !JJ
-      call mem_dealloc(TMP)
-      nbast1 = nbast1 + norb*nOrbComp
-   ENDDO
-enddo
-IF(nbast1.NE.nbast)&
-     & call lsquit('dim mismatch in build_GCtransformationmatrix',-1)
-end SUBROUTINE build_GCtransformationmatrixfull
-
-!> \brief Build AO,GCAO transformation matrix CC(AO,GCAO)
-!> \author T. Kjaergaard
-!> \date 2010
-!> \param CCfull the transformation matrix to be generated
-!> \param nbast the dimension, the number of basis functions
-!> \param setting the setting structure
-!> \param lupri the logical unit number for output
-SUBROUTINE write_GCtransformationmatrixfull(nbast,setting,lupri)
-implicit none
-integer,intent(in)   :: lupri
-integer   :: nbast
-TYPE(LSSETTING) :: setting
-!
-real(realk),pointer :: CCfull(:,:)
-logical :: matrix_exsist
-integer :: GCAOtrans_lun
-
-INQUIRE(file='GCAOtrans',EXIST=matrix_exsist) 
-IF(matrix_exsist)then
-   GCAOtrans_lun=-1
-   call lsopen(GCAOtrans_lun,'GCAOtrans','OLD','UNFORMATTED')
-   call lsclose(GCAOtrans_lun,'DELETE')
-ENDIF
-call mem_alloc(CCfull,nbast,nbast)
-call build_GCtransformationmatrixfull(CCfull,nbast,setting,lupri)
-GCAOtrans_lun = -1  !initialization
-call lsopen(GCAOtrans_lun,'GCAOtrans','UNKNOWN','UNFORMATTED')
-rewind GCAOtrans_lun
-WRITE(GCAOtrans_lun) nbast
-WRITE(GCAOtrans_lun) CCfull
-
-!print*,'write_GCtransformationmatrix nbast',nbast
-!call ls_output(CCfull,1,nbast,1,nbast,nbast,nbast,1,6)
-
-call lsclose(GCAOtrans_lun,'KEEP')
-call mem_dealloc(CCfull)
-end SUBROUTINE write_GCtransformationmatrixfull
-
-!> \brief Build AO,GCAO transformation matrix CC(AO,GCAO)
-!> \author T. Kjaergaard
-!> \date 2010
-!> \param CCfull the transformation matrix to be generated
-!> \param nbast the dimension, the number of basis functions
-!> \param setting the setting structure
-!> \param lupri the logical unit number for output
-SUBROUTINE write_GCtransformationmatrix(nbast,setting,lupri)
-implicit none
-integer,intent(in)   :: lupri
-integer   :: nbast
-TYPE(LSSETTING) :: setting
-real(realk),pointer :: CCfull(:,:)
-IF(matrix_type .EQ. mtype_scalapack)THEN
-   IF(GCbuild)THEN
-      !matrix already buildt
-      call mat_free(GCAOtrans)
-      call mat_free(GCAOtrans_inv)
-      GCbuild = .FALSE.
-   ENDIF
-   call mem_alloc(CCfull,nbast,nbast)
-   call read_GCtransformationmatrixfull(CCfull,nbast,setting,lupri)
-   
-   call mat_init(GCAOtrans,nbast,nbast)
-   IF(matrix_type .EQ. mtype_unres_dense)THEN
-      CALL DCOPY(nbast*nbast,CCfull,1,GCAOtrans%elms,1)
-      CALL DCOPY(nbast*nbast,CCfull,1,GCAOtrans%elmsb,1)
-   ELSE
-      call mat_set_from_full(CCfull,1E0_realk,GCAOtrans)
-   ENDIF
-   call mat_init(GCAOtrans_inv,nbast,nbast)
-   call inv_fullmat(CCfull,nbast)      
-   IF(matrix_type .EQ. mtype_unres_dense)THEN
-      CALL DCOPY(nbast*nbast,CCfull,1,GCAOtrans_inv%elms,1)
-      CALL DCOPY(nbast*nbast,CCfull,1,GCAOtrans_inv%elmsb,1)
-   ELSE
-      call mat_set_from_full(CCfull,1E0_realk,GCAOtrans_inv)
-   ENDIF
-   call mem_dealloc(CCfull)
-   GCbuild = .TRUE.
-!   WRITE(lupri,*)'THE GCAO'
-!   call mat_print(GCAOtrans,1,GCAOtrans%nrow,1,GCAOtrans%ncol,lupri)
-!   WRITE(lupri,*)'THE GCAO_inv'
-!   call mat_print(GCAO,1,GCAO%nrow,1,GCAO%ncol,lupri)
-ELSE
-   call write_GCtransformationmatrixfull(nbast,setting,lupri)
-ENDIF
-end SUBROUTINE write_GCtransformationmatrix
-
-!> \brief Build AO,GCAO transformation matrix CC(AO,GCAO)
-!> \author T. Kjaergaard
-!> \date 2010
-!> \param CCfull the transformation matrix to be generated
-!> \param nbast the dimension, the number of basis functions
-!> \param setting the setting structure
-!> \param lupri the logical unit number for output
-SUBROUTINE read_GCtransformationmatrixfull(CCfull,nbast,setting,lupri)
-implicit none
-integer,intent(in)   :: lupri
-integer,intent(in)   :: nbast
-integer   :: nbast2
-TYPE(LSSETTING) :: setting
-real(realk),intent(inout) :: CCfull(nbast,nbast)
-!
-logical :: matrix_exsist
-integer :: GCAOtrans_lun
-
-INQUIRE(file='GCAOtrans',EXIST=matrix_exsist) 
-IF(matrix_exsist)then
-   GCAOtrans_lun = -1  !initialization
-   call lsopen(GCAOtrans_lun,'GCAOtrans','OLD','UNFORMATTED')
-   rewind GCAOtrans_lun
-   READ(GCAOtrans_lun) nbast2
-   IF(nbast2.NE.nbast) THEN
-     write(lupri,'(A,2I5)') 'Error in read_GCtransformationmatrix - dim mismatch:',nbast,nbast2
-     call lsquit('dim mismatch read_GCtransformationmatrix',-1)
-   ENDIF
-   READ(GCAOtrans_lun) CCfull
-   call lsclose(GCAOtrans_lun,'KEEP')
-ELSE
-   call build_GCtransformationmatrixfull(CCfull,nbast,setting,lupri)
-ENDIF
-!print*,'read_GCtransformationmatrixfull nbast',nbast
-!call ls_output(CCfull,1,nbast,1,nbast,nbast,nbast,1,6)
-end SUBROUTINE read_GCtransformationmatrixfull
-
-SUBROUTINE read_GCtransformationmatrix(CCmatrix,nbast,setting,lupri)
-implicit none
-integer,intent(in)   :: lupri
-integer,intent(in)   :: nbast
-integer   :: nbast2
-TYPE(LSSETTING) :: setting
-type(matrix),intent(inout) :: CCmatrix
-real(realk),pointer :: CCfull(:,:)
-IF(GCbuild)THEN
-   call mat_assign(CCmatrix,GCAOtrans)
-ELSE
-   call mem_alloc(CCfull,nbast,nbast)
-   call read_GCtransformationmatrixfull(CCfull,nbast,setting,lupri)
-   IF(matrix_type .EQ. mtype_unres_dense)THEN
-      CALL DCOPY(CCmatrix%nrow*CCmatrix%ncol,CCfull,1,CCmatrix%elms,1)
-      CALL DCOPY(CCmatrix%nrow*CCmatrix%ncol,CCfull,1,CCmatrix%elmsb,1)
-   ELSE
-      call mat_set_from_full(CCfull,1E0_realk,CCmatrix)
-   ENDIF
-   call mem_dealloc(CCfull)
-ENDIF
-end SUBROUTINE read_GCtransformationmatrix
-
-SUBROUTINE read_GCtransInvformationmatrix(CCmatrix_inv,nbast,setting,lupri)
-implicit none
-integer,intent(in)   :: lupri
-integer,intent(in)   :: nbast
-integer   :: nbast2
-TYPE(LSSETTING) :: setting
-type(matrix),intent(inout) :: CCmatrix_inv
-real(realk),pointer :: CCfull_inv(:,:)
-IF(GCbuild)THEN
-   call mat_assign(CCmatrix_inv,GCAOtrans_inv)
-ELSE
-   call mem_alloc(CCfull_inv,nbast,nbast)
-   call read_GCtransformationmatrixfull(CCfull_inv,nbast,setting,lupri)
-   call inv_fullmat(CCfull_inv,nbast)
-   IF(matrix_type .EQ. mtype_unres_dense)THEN
-      CALL DCOPY(nbast*nbast,CCfull_inv,1,CCmatrix_inv%elms,1)
-      CALL DCOPY(nbast*nbast,CCfull_inv,1,CCmatrix_inv%elmsb,1)
-   ELSE
-      call mat_set_from_full(CCfull_inv,1E0_realk,CCmatrix_inv)
-   ENDIF
-   call mem_dealloc(CCfull_inv)
-ENDIF
-end SUBROUTINE read_GCtransInvformationmatrix
-
-subroutine inv_fullmat(CCfull_inv,nbast)
-implicit none
-integer :: nbast
-real(realk),intent(inout) :: CCfull_inv(nbast,nbast)
-integer :: i
-integer,pointer :: IPVT(:)
-real(realk) :: dummy(2),RCOND
-real(realk),pointer :: WRK(:,:),WORK1(:)
-call mem_alloc(IPVT,nbast)
-call mem_alloc(WORK1,nbast)
-IPVT = 0; RCOND = 0E0_realk; dummy = 0E0_realk
-call DGECO(CCfull_inv,nbast,nbast,IPVT,RCOND,work1)
-call DGEDI(CCfull_inv,nbast,nbast,IPVT,dummy,work1,01)!01=inverse only
-call mem_dealloc(IPVT)
-call mem_dealloc(WORK1)
-end subroutine inv_fullmat
 
 END MODULE GCTRANSMod
 

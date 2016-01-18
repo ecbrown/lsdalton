@@ -98,6 +98,7 @@ module matrix_operations_scalapack
   integer,parameter  :: Job_add_to_diag = 53
   integer,parameter  :: Job_read_from_disk = 54
   integer,parameter  :: Job_write_to_disk = 55
+  integer,parameter  :: Job_inv = 56
   Type(Grid) :: SLGrid
   
   Type(Matrix) :: darray(500)
@@ -127,7 +128,7 @@ module matrix_operations_scalapack
        & mat_scalapack_max_diag_elm,mat_scalapack_extract_diagonal,mat_scalapack_add_identity,&
        & mat_scalapack_zero,mat_scalapack_diag_f,mat_scalapack_diag_f_aux,mat_scalapack_dsyev,&
        & mat_scalapack_dsyev_aux,mat_scalapack_dsyevx,mat_scalapack_dpotrf,mat_scalapack_dpotrs,&
-       & mat_scalapack_ao_precond,&
+       & mat_scalapack_ao_precond,mat_scalapack_inv,Job_inv,&
        & mat_scalapack_tr,mat_scalapack_trAB,mat_scalapack_dotproduct,mat_scalapack_sqnorm2, &
        & mat_scalapack_outdia_sqnorm2,SLGrid,scalapack_nodtot,scalapack_mynum,scalapack_comm,&
        & scalapack_mpi_set,scalapack_member,Grid,Job_gridinit, Job_init, Job_free, Job_from_full, &
@@ -149,7 +150,7 @@ module matrix_operations_scalapack
        & Job_write_to_disk, mat_scalapack_write_single_mat_to_disk,&
        & mat_scalapack_read_single_mat_from_disk,mat_scalapack_add_to_diagonal,&
        & mat_scalapack_read_single_mat_from_disk_aux, &
-       & mat_scalapack_write_single_mat_to_disk_aux,&
+       & mat_scalapack_write_single_mat_to_disk_aux, mat_scalapack_inv_aux, &
        & mat_scalapack_add_block_owner,mat_scalapack_add_block_notowner,&
        & scalapack_nlocal_blocks, scalapack_local_blocks
   contains
@@ -196,11 +197,11 @@ module matrix_operations_scalapack
               & SLGrid%myrow:SLGrid%myrow,&
               & SLGrid%mycol:SLGrid%mycol))
       ENDIF
-      A%addr_on_grid = 0       
+      A%addr_on_grid = 0             
       IF (A%localnrow*A%localncol.gt. 0)THEN
          ALLOCATE(A%p(A%localnrow,A%localncol))
       else
-         ALLOCATE(A%p(1,1))
+         ALLOCATE(A%p(MAX(1,A%localnrow),MAX(1,A%localncol)))
       endif
       DO I=1, UBOUND(darray,1)
          IF (.NOT.ASSOCIATED(darray(I)%p)) THEN
@@ -932,7 +933,7 @@ module matrix_operations_scalapack
     real(Realk),target :: Afullblock(fullrow,fullcol)
     type(Matrix) :: A  
     type(Matrix) :: Aslave  
-    INTEGER      :: DESC_A(9), DESC_AF(9),IPROC,ISRCPROC,LOCr,I,J
+    INTEGER      :: DESC_A(9), DESC_AF(9),IPROC,ISRCPROC,I,J
     INTEGER      :: LLD, INFO, TMP(6),ia1,ia2,ja1,ja2,mm,nn,djob,nbast
     integer, external :: NUMROC
     real(Realk),pointer :: Atmp(:,:)
@@ -1006,7 +1007,7 @@ module matrix_operations_scalapack
     real(Realk) :: AF
     INTEGER     :: DESC_A(9), DESC_AF(9),ia1,ia2,ja1,ja2
     INTEGER     :: LLD, INFO, TMP(6),rowID,colID,mm,nn,djob
-    INTEGER     :: IPROC,ISRCPROC,LOCr,I,J,nbast
+    INTEGER     :: IPROC,ISRCPROC,I,J,nbast
     integer, external :: NUMROC
     integer,parameter :: nout=16
     real(realk) :: work(10000)
@@ -2230,6 +2231,7 @@ module matrix_operations_scalapack
           B%p,1,1,DESC_B,BETA,C%p,1,1,DESC_C)
 #endif     
    end subroutine mat_scalapack_mul
+
    !> \brief calculate the outer product of two vectors and store them in a matrix
    !> \autor Patrick Ettenhuber
    !> \date May, 2012
@@ -3028,12 +3030,75 @@ module matrix_operations_scalapack
 !   Finds the Cholesky factorization of A 
     CALL PDPOTRF('U',A%nrow,A%p,1,1,DESC_A,INFO)
     IF(INFO.NE. 0)THEN
+       print*,'INFO = ',INFO
        CALL LSQUIT('matop_scalapack mat_dpotrf_aux: PDPOTRF Failed',-1)
     ENDIF
 #endif
   end subroutine mat_scalapack_dpotrf_aux
 
-  !> \brief See mat_dpotrf in mat-operations.f90
+  !> \brief See mat_inv in mat-operations.f90
+  subroutine mat_scalapack_inv(A)
+    implicit none
+    TYPE(Matrix), intent(INOUT) :: A
+    !
+    integer :: DESC_A(9)
+#ifdef VAR_SCALAPACK
+
+    CALL PDM_SYNC(Job_inv,A)
+    CALL PDM_DSCINIT(DESC_A,A)
+    call mat_scalapack_inv_aux(A,DESC_A)
+#endif
+  end subroutine mat_scalapack_inv
+
+  subroutine mat_scalapack_inv_aux(A,DESC_A)
+    !B will be eigenvectors and eival the eigenvalues  
+    implicit none
+    TYPE(Matrix), intent(INOUT) :: A
+    integer,intent(IN)          :: DESC_A(9)
+    !
+    integer :: INFO,IPIV(3*A%nrow)
+    real(realk),pointer :: WORK(:)
+    integer,pointer :: IWORK(:)
+    integer :: LWORK,LIWORK
+
+#ifdef VAR_SCALAPACK
+!   Finds the Cholesky factorization of A 
+    CALL PDGETRF(A%nrow,A%ncol,A%p,1,1,DESC_A,IPIV,INFO)
+    IF(INFO.NE. 0)THEN
+       print*,'INFO = ',INFO
+       CALL LSQUIT('matop_scalapack mat_inv_aux: PDGETRF Failed A',-1)
+    ENDIF
+
+    LWORK = -1  !A workspace query is assumed
+    LIWORK = -1 !A workspace query is assumed
+    call mem_alloc(WORK,5)
+    call mem_alloc(IWORK,5)
+    CALL PDGETRI(A%nrow,A%p,1,1,DESC_A,IPIV,WORK,LWORK,IWORK,LIWORK,INFO)
+    IF(INFO.NE. 0)THEN
+       CALL LSQUIT('matop_scalapack mat_inv_aux: PDGETRI Failed B',-1)
+    ENDIF
+    !The workspace query functionality is broken!
+    LWORK  = NINT(WORK(1))+(A%localnrow*A%ncol+A%nrow*A%localncol)
+    LIWORK = IWORK(1)+(A%localnrow*A%ncol+A%nrow*A%localncol)
+!    WORKING
+!    LWORK  = NINT(WORK(1))+A%nrow*A%ncol
+!    LIWORK = IWORK(1)+A%nrow*A%ncol!+2*A%localnrow*A%localncol
+    call mem_dealloc(WORK)
+    call mem_dealloc(IWORK)
+    call mem_alloc(WORK,LWORK)
+    call mem_alloc(IWORK,LIWORK)
+
+    CALL PDGETRI(A%nrow,A%p,1,1,DESC_A,IPIV,WORK,LWORK,IWORK,LIWORK,INFO)
+    IF(INFO.NE. 0)THEN
+       print*,'INFO = ',INFO
+       CALL LSQUIT('matop_scalapack mat_inv_aux: PDGETRI Failed C',-1)
+    ENDIF
+    call mem_dealloc(WORK)
+    call mem_dealloc(IWORK)
+#endif
+  end subroutine mat_scalapack_inv_aux
+
+  !> \brief See mat_dpotrs in mat-operations.f90
   subroutine mat_scalapack_dpotrs(A,B)
     !B will be eigenvectors and eival the eigenvalues  
     implicit none
@@ -3964,6 +4029,9 @@ module matrix_operations_scalapack
       CALL PDM_DSCINIT(DESC_A,A)
       CALL PDM_DSCINIT(DESC_B,B)
       call mat_scalapack_dpotrs_aux(A,B,DESC_A,DESC_B)
+   CASE(Job_inv)
+      CALL PDM_DSCINIT(DESC_A,A)
+      call mat_scalapack_inv_aux(A,DESC_A)
    CASE(Job_ao_precond)
       ALLOCATE(diag(A%nrow))
       ALLOCATE(diag2(A%nrow))

@@ -222,13 +222,13 @@ MODULE matrix_operations
                             infpar%ScalapackGroupSize = nblocks
                          ENDIF
                       ENDIF
-                      WRITE(lupri,'(A,I5)')'Automatic determined Scalapack GroupSize = ',infpar%ScalapackGroupSize
+                      WRITE(lupri,'(4X,A,I5)')'Automatic determined Scalapack GroupSize = ',infpar%ScalapackGroupSize
                       nproc = infpar%ScalapackGroupSize
                    else
                       nproc = infpar%nodtot
                    endif
                 ELSE !infpar%ScalapackGroupSize.NE.-1 
-                   WRITE(lupri,'(A,I5)')'Scalapack GroupSize From Input = ',infpar%ScalapackGroupSize
+                   WRITE(lupri,'(4X,A,I5)')'Scalapack GroupSize From Input = ',infpar%ScalapackGroupSize
                    print*,'Scalapack GroupSize From Input = ',infpar%ScalapackGroupSize
                    print*,'infpar%inputblocksize',infpar%inputblocksize
                    nproc = infpar%ScalapackGroupSize
@@ -283,9 +283,9 @@ MODULE matrix_operations
                 ENDIF
                 print*,'call PDM_GRIDINIT'
                 CALL PDM_GRIDINIT(nrow,ncol,nbast)
-                WRITE(lupri,'(A,I5)')'Scalapack Grid initiation Block Size = ',BLOCK_SIZE
-                WRITE(lupri,'(A,I5)')'Scalapack Grid initiation nprow      = ',nrow
-                WRITE(lupri,'(A,I5)')'Scalapack Grid initiation npcol      = ',ncol
+                WRITE(lupri,'(4X,A,I5)')'Scalapack Grid initiation Block Size = ',BLOCK_SIZE
+                WRITE(lupri,'(4X,A,I5)')'Scalapack Grid initiation nprow      = ',nrow
+                WRITE(lupri,'(4X,A,I5)')'Scalapack Grid initiation npcol      = ',ncol
 #ifdef VAR_ENABLE_TENSORS
              elseif(matrix_type.EQ.mtype_pdmm)then
                 IF(.NOT.present(nbast))then
@@ -311,7 +311,7 @@ MODULE matrix_operations
                    pdmm_member = .TRUE.
                 ENDIF
                 CALL PDMM_GRIDINIT(nbast)
-                WRITE(lupri,'(A,I5)')'PDMM initiation Block Size = ',BLOCK_SIZE_PDM
+                WRITE(lupri,'(4X,A,I5)')'PDMM initiation Block Size = ',BLOCK_SIZE_PDM
 #endif
              endif
           ELSE
@@ -412,7 +412,7 @@ MODULE matrix_operations
           IF(MOD(nbast,blocksize).NE.0)THEN
              nblocks = nblocks + 2*nbast/blocksize + 1
           ENDIF
-          WRITE(lupri,'(A,I5,A,I6,A)')'A BlockSize of ',blocksize,' gives ',nblocks,' blocks'
+          WRITE(lupri,'(4X,A,I5,A,I6,A)')'A BlockSize of ',blocksize,' gives ',nblocks,' blocks'
 !          WRITE(lupri,'(A,F9.1,A)') 'Resulting in ',(nblocks*1.0E0_realk)/infpar%nodtot,' blocks per node'
           IF(nblocks .GE. 2*nodtot)THEN
              !more than 2 blocks per node, we can use all nodes efficiently
@@ -422,18 +422,18 @@ MODULE matrix_operations
              !We use a smaller block size, to reduce load imbalance
           ENDIF
           IF(I.EQ.size(blocklist).AND.(nblocks .GE. 2*nodtot))THEN
-             WRITE(lupri,'(A)')'The Minimum BlockSize = 128 Chosen.'
-             WRITE(lupri,'(A)')'This means that not all processes can take part in'
-             WRITE(lupri,'(A)')'the matrix operation parallelization. '
-             WRITE(lupri,'(A)')'You can manually set the BlockSize using the .SCALAPACKBLOCKSIZE keyword'
-             WRITE(lupri,'(A)')'Under the **GENERAL section. A smaller BlockSize will include more nodes'
-             WRITE(lupri,'(A)')'and improve load imbalance,'
-             WRITE(lupri,'(A)')'but will reduce the efficiency of the underlying Lapack Lib.'
+             WRITE(lupri,'(4X,A)')'The Minimum BlockSize = 128 Chosen.'
+             WRITE(lupri,'(4X,A)')'This means that not all processes can take part in'
+             WRITE(lupri,'(4X,A)')'the matrix operation parallelization. '
+             WRITE(lupri,'(4X,A)')'You can manually set the BlockSize using the .SCALAPACKBLOCKSIZE keyword'
+             WRITE(lupri,'(4X,A)')'Under the **GENERAL section. A smaller BlockSize will include more nodes'
+             WRITE(lupri,'(4X,A)')'and improve load imbalance,'
+             WRITE(lupri,'(4X,A)')'but will reduce the efficiency of the underlying Lapack Lib.'
           ENDIF
        enddo
        IF(blocksize.GT.nbast)THEN
-          WRITE(lupri,'(A)')'Warning: Due to the small size of matrices Scalapack is not recommended!'
-          WRITE(lupri,'(A)')'We set the blocksize equal to the number of basis functions'
+          WRITE(lupri,'(4X,A)')'Warning: Due to the small size of matrices Scalapack is not recommended!'
+          WRITE(lupri,'(4X,A)')'We set the blocksize equal to the number of basis functions'
           blocksize = nbast
        ENDIF
      end subroutine DetermineBlockSize
@@ -1068,7 +1068,7 @@ MODULE matrix_operations
         TYPE(Matrix),intent(inout)     :: a !overwrites matrix A
         integer :: info
 !        call time_mat_operations1
-        if (info_memory) write(mat_lu,*) 'Before mat_inv: mem_allocated_global =', mem_allocated_global
+        if (info_memory) write(mat_lu,*) 'Before mat_dpotrf: mem_allocated_global =', mem_allocated_global
         select case(matrix_type)
         case(mtype_dense)
            INFO = 0
@@ -1090,7 +1090,7 @@ MODULE matrix_operations
         case default
            call lsquit("mat_dpotrf not implemented for this type of matrix",-1)
          end select
-         if (info_memory) write(mat_lu,*) 'After mat_trans: mem_allocated_global =', mem_allocated_global
+         if (info_memory) write(mat_lu,*) 'After mat_dpotrf: mem_allocated_global =', mem_allocated_global
 !         call time_mat_operations2(JOB_mat_dpotrf)
        END SUBROUTINE mat_dpotrf
 
@@ -1105,7 +1105,7 @@ MODULE matrix_operations
         TYPE(Matrix),intent(inout)     :: b
         integer :: INFO
 !        call time_mat_operations1
-        if (info_memory) write(mat_lu,*) 'Before mat_inv: mem_allocated_global =', mem_allocated_global
+        if (info_memory) write(mat_lu,*) 'Before mat_dpotrs: mem_allocated_global =', mem_allocated_global
         select case(matrix_type)
         case(mtype_dense)
            CALL DPOTRS('U',A%nrow,B%ncol,A%elms,A%nrow,B%elms,B%nrow,INFO)
@@ -1121,7 +1121,7 @@ MODULE matrix_operations
         case default
            call lsquit("mat_dpotrf not implemented for this type of matrix",-1)
          end select
-         if (info_memory) write(mat_lu,*) 'After mat_trans: mem_allocated_global =', mem_allocated_global
+         if (info_memory) write(mat_lu,*) 'After mat_dpotrs: mem_allocated_global =', mem_allocated_global
 !         call time_mat_operations2(JOB_mat_dpotrs)
        END SUBROUTINE mat_dpotrs
 
@@ -1136,14 +1136,15 @@ MODULE matrix_operations
         TYPE(Matrix),intent(inout)        :: a
         integer :: INFO
 !        call time_mat_operations1
-        if (info_memory) write(mat_lu,*) 'Before mat_inv: mem_allocated_global =', mem_allocated_global
+        if (info_memory) write(mat_lu,*) 'Before mat_dpotri: mem_allocated_global =', mem_allocated_global
         select case(matrix_type)
         case(mtype_dense)
            CALL DPOTRI('U',A%nrow,A%elms,A%nrow,INFO)           
            IF(INFO.NE.0)CALL LSQUIT('DPOTRI ERROR',-1)
            !note that depending how you use this you will need to copy the  
-!        case(mtype_scalapack)
-           !           call mat_scalapack_chol(a,b)
+        case(mtype_scalapack)
+!           call mat_scalapack_dpotri(A)
+           call lsquit('mat_scalapack_dpotri not implemented',-1)
 #ifdef VAR_ENABLE_TENSORS
         case(mtype_pdmm)
            call mat_pdmm_dpotri(a)
@@ -1156,7 +1157,7 @@ MODULE matrix_operations
         case default
            call lsquit("mat_dpotrf not implemented for this type of matrix",-1)
          end select
-         if (info_memory) write(mat_lu,*) 'After mat_trans: mem_allocated_global =', mem_allocated_global
+         if (info_memory) write(mat_lu,*) 'After mat_dpotri: mem_allocated_global =', mem_allocated_global
 !         call time_mat_operations2(JOB_mat_dpotri)
        END SUBROUTINE mat_dpotri
 
@@ -1170,6 +1171,7 @@ MODULE matrix_operations
          implicit none
          TYPE(Matrix),intent(in)     :: A
          TYPE(Matrix)                :: A_inv !output
+         TYPE(Matrix)                :: tmpM1
          real(realk), pointer   :: work1(:)
          real(realk), pointer   :: A_inv_full(:,:) 
          integer,pointer    :: IPVT(:)
@@ -1196,20 +1198,8 @@ MODULE matrix_operations
              call mat_pdmm_inv(a,a_inv)
 #endif
          case(mtype_scalapack)
-!             call mat_scalapack_inv(a,b)
-            call mem_alloc(A_inv_full,fulldim,fulldim) 
-            call mem_alloc(work1,fulldim)
-            call mem_alloc(IPVT,fulldim)
-            !Invert U and Ut:
-            IPVT = 0 ; RCOND = 0.0E0_realk  
-            call mat_scalapack_to_full(A,1.0E0_realk,A_inv_full)
-            call DGECO(A_inv_full,fulldim,fulldim,IPVT,RCOND,work1)
-            call DGEDI(A_inv_full,fulldim,fulldim,IPVT,dummy,work1,01)
-            !Convert framework:
-            call mat_scalapack_set_from_full(A_inv_full,1.0E0_realk,A_inv)
-            call mem_dealloc(A_inv_full) 
-            call mem_dealloc(work1)
-            call mem_dealloc(IPVT)
+            call mat_assign(A_inv,A)
+            call mat_scalapack_inv(A_inv)
          case(mtype_csr)
 !             call mat_csr_inv(a,b)
             call mem_alloc(A_inv_full,fulldim,fulldim) 
