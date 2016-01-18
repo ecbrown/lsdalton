@@ -1879,7 +1879,7 @@ CONTAINS
     DECinfo%RIMP2PDMTENSOR           = .false.
     DECinfo%RIMP2ForcePDMCalpha      = .false.
     DECinfo%RIMP2_DoNotUseGPU        = .false.
-    DECinfo%RIMP2_GPUDataRatio       = 1000_long
+    DECinfo%RIMP2_GPUDataRatio       = 200_long
     DECinfo%RIMP2_lowdin             = .true.
     DECinfo%RIMP2_Laplace            = .false.
     DECinfo%RIMP2_deactivateopenmp   = .false.
