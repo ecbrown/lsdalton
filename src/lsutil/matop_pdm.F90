@@ -80,7 +80,7 @@ module matrix_operations_pdmm
        & mat_pdmm_chol, mat_pdmm_retrieve_block, mat_pdmm_extract_diagonal, &
        & mat_pdmm_dger, mat_pdmm_create_block, dummy_no_use, &
        & mat_pdmm_tr,mat_pdmm_trAB,mat_pdmm_dotproduct,&
-       & mat_pdmm_sqnorm2,mat_pdmm_outdia_sqnorm2
+       & mat_pdmm_sqnorm2,mat_pdmm_outdia_sqnorm2, mat_pdmm_add_block
 
 contains
   subroutine InitMatrixModulePDM()
