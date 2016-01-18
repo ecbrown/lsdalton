@@ -22,6 +22,7 @@ MODULE ls_Integral_Interface
        & AUXBasParam,CABBasParam,JKBasParam,VALBasParam,GCTBasParam,ADMBasParam
   use molecule_typetype, only: MOLECULE_PT, MOLECULEINFO
   use lstensor_typetype, only: lstensor
+  use lstensorMem,only: set_lstmemrealkbufferpointer
   use lstensor_operationsmod
   use integraloutput_type, only: initintegraloutputdims1,nullifyintegraloutput
   use TYPEDEF, only: getNbasis, set_sameallfrag, LS_FREEMMBUF, ls_emptyibuf,&
@@ -2022,7 +2023,7 @@ integer             :: n1,n2,n3,n4,n5,iMol
 Real(realk)         :: ts,te
 type(lstensor),pointer :: dmat_lhs,dmat_rhs,jmat,jmat_other
 type(lstensor),pointer :: gabCS_rhs,gabCS_lhs,gabCS_lhs_other
-type(lstensor),pointer :: gabCS_rhs_full,gabCS_lhs_full
+type(lstensor),pointer :: gabCS_rhs_full,gabCS_lhs_full,gabCS_rhs_other
 !
 logical :: IntegralTransformGC
 Logical :: rhsCS_created,lhsCS_created,rhsPS_created,lhsPS_created
@@ -2040,13 +2041,15 @@ type(lsmpi_task_list)      :: task_list
 type(lstask),pointer       :: lhs_current,rhs_current
 real(realk)                :: t(8),t1,t2,t3,t4,part(2)
 !THIS SHOULD BE DELETED WHEN SIMEN HAVE CLEANEDUP
-integer :: natom1,natom2,Dummyatomlist1(1),Dummyatomlist2(1),idmat
-integer,pointer :: atoms1(:),atoms2(:)
+integer :: natom1,natom2,natom3,natom4,Dummyatomlist1(1),Dummyatomlist2(1),idmat
+integer,pointer :: atoms1(:),atoms2(:),atoms3(:),atoms4(:)
 type(matrix) :: DmatrixRHS,DmatrixLHS
-integer(kind=long) :: nsizeFULL,nsizeLOCAL,nbuffer34
+integer(kind=long) :: nsizeFULL,nsizeLOCAL,nbuffer34,nbuffer8,nbuffer28
 logical,pointer :: MessageRecieved(:)
 real(realk),pointer :: buffer34(:)
-integer :: nbuffer34T
+integer :: nbuffer34T,COUNT1,COUNT2
+real(realk),pointer :: bufferTmp(:),bufferTmp2(:)
+
 CALL LS_GETTIM(t1,t2)
 t = 0E0_realk
 
@@ -2054,20 +2057,6 @@ t = 0E0_realk
 !1. J_AB = (AB|CD) D_CD        Partitioning on the LHS and RHS (all memdist matrices and isend/irecv)
 !2. G_ALPHA = (ALPHA|CD) D_CD  Only partitioning on the RHS (memdist DmatRHS)
 !3. J_AB = (AB|ALPHA) C_ALPHA  Only partitioning on the LHS (memdist Jmat and DmatLHS)
-! so we set up the RHSpartitioning and LHSpartitioning
-!print*,'AO1,AO2,AO3,AO4',AO1,AO2,AO3,AO4
-! THIS IS THE WAY IT SHOULD BE 
-!!$IF((AO1.EQ.AORdefault).AND.(AO2.EQ.AORdefault))THEN
-!!$   LHSpartioning = .TRUE. 
-!!$ELSEIF((AO1.EQ.AODFdefault).AND.(AO2.EQ.AOempty))THEN
-!!$   LHSpartioning = .FALSE.
-!!$ENDIF
-!!$IF((AO3.EQ.AORdefault).AND.(AO4.EQ.AORdefault))THEN
-!!$   RHSpartioning = .TRUE.
-!!$ELSEIF((AO3.EQ.AODFdefault).AND.(AO4.EQ.AOempty))THEN
-!!$   RHSpartioning = .FALSE.
-!!$ENDIF
-!FOR NOW WE FOLLOW the lsmpi.f90 file
 BOTHpartioning = .FALSE.
 IF((AO3.EQ.AORdefault).AND.(AO4.EQ.AORdefault))THEN
    IF((AO1.EQ.AORdefault).AND.(AO2.EQ.AORdefault))THEN
@@ -2118,8 +2107,8 @@ IF (setting%node.EQ.infpar%master) THEN
          call mat_init(DmatrixRHS,setting%DmatRHS(1)%p%nrow,setting%DmatRHS(1)%p%ncol)
          call mat_assign(DmatrixRHS,setting%DmatRHS(1)%p)
       ENDIF
-!      print*,'SCALAPACK PRINT AFTER possible(setlowertriangular_zero)',ForceRHSsymDMAT
-!      call mat_print(DmatrixRHS,1,DmatrixRHS%nrow,1,DmatrixRHS%ncol,6)
+!      WRITE(lupri,'(A,L1)')'MASTER SCALAPACK PRINT DmatrixRHS AFTER possible(setlowertriangular_zero)',ForceRHSsymDMAT
+!      call mat_print(DmatrixRHS,1,DmatrixRHS%nrow,1,DmatrixRHS%ncol,lupri)
    ENDIF
    IF(LHSpartioning.AND.lhs_created)THEN
       IF(ForceLHSsymDMAT)THEN
@@ -2133,8 +2122,8 @@ IF (setting%node.EQ.infpar%master) THEN
          call mat_init(DmatrixLHS,setting%DmatLHS(1)%p%nrow,setting%DmatLHS(1)%p%ncol)
          call mat_assign(DmatrixLHS,setting%DmatLHS(1)%p)
       ENDIF
-!      print*,'SCALAPACK PRINT AFTER possible(setlowertriangular_zero)',ForceLHSsymDMAT
-!      call mat_print(DmatrixLHS,1,DmatrixLHS%nrow,1,DmatrixLHS%ncol,6)
+!      WRITE(lupri,'(A,L1)')'MASTER SCALAPACK PRINT DmatrixLHS AFTER possible(setlowertriangular_zero)',ForceLHSsymDMAT
+!      call mat_print(DmatrixLHS,1,DmatrixLHS%nrow,1,DmatrixLHS%ncol,lupri)
    ENDIF
    call ls_mpibcast(LSJENGIN,infpar%master,setting%comm)
    call lsmpi_jengine_masterToSlave(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
@@ -2273,7 +2262,7 @@ IF(LHSpartioning)THEN
          call ls_memdist_lstensor_SetupLocalinfoDLHS(setting,AO1,AO2,AO3,AO4,&
               & intType,dmat_lhs,lhs_created,nAtom1,nAtom2,atoms1,atoms2,LHSpartioning,lupri,luerr)
          !The Coulomb Matrix
-         call ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,AO3,AO4,&
+         call ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,&
               & intType,jmat,nAtom1,nAtom2,atoms1,atoms2,1,2,LHSpartioning,lupri,luerr)
          !setup Gab for the LHS
          IF(lhsCS_created)THEN
@@ -2315,6 +2304,7 @@ ELSE
       gabCS_lhs => gabCS_lhs_full
    ENDIF
 ENDIF
+
 !=====================================================================================================
 !
 ! Actual Calculation
@@ -2332,107 +2322,205 @@ ENDIF
 !that is probably not a good Idea 
 !We should probably change this to start from mynum and go around to mynum-1 or something
 itask = -1
-lhs_current => tasks%lhs%first
-DO I=1,tasks%lhs%ntasks
-   IF((.NOT.LHSpartioning).OR.I-1.EQ.setting%node)THEN      
-      rhs_current => tasks%rhs%first
-      DO J=1,tasks%rhs%ntasks
-         IF((.NOT.RHSpartioning).OR.J-1.EQ.setting%node)THEN      
-            CALL SetTaskFragments(SETTING,lhs_current,'LHS',tasks%lhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
-            CALL SetTaskFragments(SETTING,rhs_current,'RHS',tasks%rhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
-            CALL getTaskDimension(tasks%orbInfo,lhs_current,AO1,AO2,'LHS',Spec,nbast1,nbast2,lupri)
-            CALL getTaskDimension(tasks%orbInfo,rhs_current,AO3,AO4,'RHS',Spec,nbast3,nbast4,lupri)
-            call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
-            CALL LS_GETTIM(t3,t4)
-            t(1) = t(1) + t3 - t1 !Node CPU time  += task CPU time
-            t(2) = t(2) + t4 - t2 !Node wall time += task wall time
-            CALL LS_GETTIM(t1,t2)
-            CALL ls_attach_lstensors_to_setting(setting,jmat,dmat_lhs,dmat_rhs,lhs_created,rhs_created)
-            CALL ls_attach_gab_to_setting(setting,gabCS_lhs,gabCS_rhs)
-            !*** CALCULATE INTEGRALS: matrix sub-block for MPI ***
-!            print*,'I setting%node',setting%node,'I,J',I,J,'tasks%lhs%ntasks,tasks%rhs%ntasks',tasks%lhs%ntasks,tasks%rhs%ntasks
-            CALL ls_jengine1(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
-            call ls_free_lstensors_from_setting(setting,lupri)
-            CALL ls_free_gab_from_setting(setting,lupri)            
-            CALL LS_GETTIM(t3,t4)
-            t(3) = t(3) + t3 - t1 !Node CPU time  += task CPU time
-            t(4) = t(4) + t4 - t2 !Node wall time += task wall time
-            CALL LS_GETTIM(t1,t2)
-            part(1) = part(1) + lhs_current%task_part
-            part(2) = part(2) + rhs_current%task_part
-         ENDIF
-         rhs_current => rhs_current%next
-      ENDDO !J
-   ELSEIF(Bothpartioning.AND.I-1.NE.setting%node)THEN
-      !node setting%node calculates a contribution that do not belong to itself
-      !but needs to be sendt to another node
-      rhs_current => tasks%rhs%first
-      DO J=1,tasks%rhs%ntasks
-         IF((.NOT.RHSpartioning).OR.J-1.EQ.setting%node)THEN      
-            CALL SetTaskFragments(SETTING,lhs_current,'LHS',tasks%lhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
-            CALL SetTaskFragments(SETTING,rhs_current,'RHS',tasks%rhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
-            CALL getTaskDimension(tasks%orbInfo,lhs_current,AO1,AO2,'LHS',Spec,nbast1,nbast2,lupri)
-            CALL getTaskDimension(tasks%orbInfo,rhs_current,AO3,AO4,'RHS',Spec,nbast3,nbast4,lupri)
-            call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
-            !still need to build tmp result_tensor and gabCS_lhs from gabCS_lhs_full
-            !if we have LHS and RHS partitioning, so that node I build a part of the 
-            !result tensor belonging to node J. 
-            call set_single_atomspointers(lhs_current,natom1,natom2,atoms1,atoms2)
-            call ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,AO3,AO4,&
-                 & intType,jmat_other,nAtom1,nAtom2,atoms1,atoms2,1,2,LHSpartioning,lupri,luerr)
-            !setup Gab for the LHS
-            IF(lhsCS_created)THEN
-               nullify(gabCS_lhs_other)
-               allocate(gabCS_lhs_other)
-               call build_sublstensor_from_full_lstensor(gabCS_lhs_other,gabCS_lhs_full,natom1,natom2,1,1,&
-                    & atoms1,atoms2,Dummyatomlist1,Dummyatomlist2,nbast1,nbast2,1,1,.TRUE.)
-            ENDIF
-            IF(lhs_current%full_mol_row)call mem_dealloc(atoms1)
-            IF(lhs_current%full_mol_col)call mem_dealloc(atoms2)
+IF(BOTHpartioning)THEN
+ rhs_current => tasks%rhs%first
+ DO J=1,tasks%rhs%ntasks
+  IF(J-1.EQ.setting%node)THEN !This is the only part of the density I own. 
+     !RHS part 
+     CALL SetTaskFragments(SETTING,rhs_current,'RHS',tasks%rhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
+     CALL getTaskDimension(tasks%orbInfo,rhs_current,AO3,AO4,'RHS',Spec,nbast3,nbast4,lupri)
+     !setup Gab for the RHS
+     call set_single_atomspointers(rhs_current,natom3,natom4,atoms3,atoms4)
+     IF(rhsCS_created)THEN
+        nullify(gabCS_rhs_other)
+        allocate(gabCS_rhs_other)
+        call build_sublstensor_from_full_lstensor(gabCS_rhs_other,gabCS_rhs_full,natom3,natom4,&
+             & 1,1,atoms3,atoms4,Dummyatomlist1,Dummyatomlist2,nbast3,nbast4,1,1,.TRUE.)
+     ENDIF
+     
+     lhs_current => tasks%lhs%first
+     DO I=1,tasks%lhs%ntasks
+        CALL SetTaskFragments(SETTING,lhs_current,'LHS',tasks%lhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
+        CALL getTaskDimension(tasks%orbInfo,lhs_current,AO1,AO2,'LHS',Spec,nbast1,nbast2,lupri)
+        call set_single_atomspointers(lhs_current,natom1,natom2,atoms1,atoms2)
+        !still need to build tmp result_tensor and gabCS_lhs from gabCS_lhs_full
+        !if we have LHS and RHS partitioning, so that node I build a part of the 
+        !result tensor belonging to node J. 
+        call ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,&
+             & intType,jmat_other,nAtom1,nAtom2,atoms1,atoms2,1,2,LHSpartioning,lupri,luerr)
+        !setup Gab for the LHS
+        IF(lhsCS_created)THEN
+           nullify(gabCS_lhs_other)
+           allocate(gabCS_lhs_other)
+           call build_sublstensor_from_full_lstensor(gabCS_lhs_other,gabCS_lhs_full,natom1,natom2,&
+                & 1,1,atoms1,atoms2,Dummyatomlist1,Dummyatomlist2,nbast1,nbast2,1,1,.TRUE.)
+        ENDIF
+        call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
 
-            CALL LS_GETTIM(t3,t4)
-            t(1) = t(1) + t3 - t1 !Node CPU time  += task CPU time
-            t(2) = t(2) + t4 - t2 !Node wall time += task wall time
-            CALL LS_GETTIM(t1,t2)
-            CALL ls_attach_lstensors_to_setting(setting,jmat_other,dmat_lhs,dmat_rhs,lhs_created,rhs_created)
-            CALL ls_attach_gab_to_setting(setting,gabCS_lhs_other,gabCS_rhs)
-            !*** CALCULATE INTEGRALS: matrix sub-block for MPI ***
-!            print*,'I setting%node',setting%node,'I,J',I,J,'tasks%lhs%ntasks,tasks%rhs%ntasks',tasks%lhs%ntasks,tasks%rhs%ntasks
-            CALL ls_jengine1(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
-            call ls_free_lstensors_from_setting(setting,lupri)
-            CALL ls_free_gab_from_setting(setting,lupri)
+        CALL LS_GETTIM(t3,t4)
+        t(1) = t(1) + t3 - t1 !Node CPU time  += task CPU time
+        t(2) = t(2) + t4 - t2 !Node wall time += task wall time
+        CALL LS_GETTIM(t1,t2)
+        CALL ls_attach_lstensors_to_setting(setting,jmat_other,dmat_lhs,dmat_rhs,&
+             & lhs_created,rhs_created)
+        CALL ls_attach_gab_to_setting(setting,gabCS_lhs_other,gabCS_rhs_other)
+        !*** CALCULATE INTEGRALS: matrix sub-block for MPI ***        
+        CALL ls_jengine1(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
+        call ls_free_lstensors_from_setting(setting,lupri)
+        CALL ls_free_gab_from_setting(setting,lupri)
+        CALL LS_GETTIM(t3,t4)
+        t(3) = t(3) + t3 - t1 !Node CPU time  += task CPU time
+        t(4) = t(4) + t4 - t2 !Node wall time += task wall time
+        CALL LS_GETTIM(t1,t2)
+        part(1) = part(1) + lhs_current%task_part
+        part(2) = part(2) + rhs_current%task_part
             
-            CALL LS_GETTIM(t3,t4)
-            t(3) = t(3) + t3 - t1 !Node CPU time  += task CPU time
-            t(4) = t(4) + t4 - t2 !Node wall time += task wall time
-            CALL LS_GETTIM(t1,t2)
-            part(1) = part(1) + lhs_current%task_part
-            part(2) = part(2) + rhs_current%task_part
+        !send to node I-1
+        IF(I-1.EQ.setting%node)THEN      
+           !Add to own 
+           call set_lstmemrealkbufferpointer(jmat_other%lstmem_index,bufferTmp,nbuffer8)
+           call set_lstmemrealkbufferpointer(jmat%lstmem_index,bufferTmp2,nbuffer28)
+           call DAXPY(nbuffer8,1.0E0_realk,bufferTmp,1,bufferTmp2,1)
+        ELSE
+           call lsmpi_isend_lstmemrealkbuf(jmat_other%lstmem_index,I-1,setting%node,setting%comm)
+        ENDIF
+        ! check for incoming messages and if any messages add to jmat realk buffer 
+        call lsmpi_probe_and_irecv_add_lstmemrealkbuf(jmat%lstmem_index,setting%node,&
+             & setting%comm,MessageRecieved,setting%numnodes)
+        !free LOCAL INFO from lstensor
+        call lstensor_local_free(jmat_other)
+        IF(lhs_current%full_mol_row)call mem_dealloc(atoms1)
+        IF(lhs_current%full_mol_col)call mem_dealloc(atoms2)
+        IF(lhsCS_created)THEN
+           call lstensor_free(gabCS_lhs_other)
+           deallocate(gabCS_lhs_other)
+           nullify(gabCS_lhs_other)
+        ENDIF
+        lhs_current => lhs_current%next 
+     ENDDO !I
+     IF(rhs_current%full_mol_row)call mem_dealloc(atoms3)
+     IF(rhs_current%full_mol_col)call mem_dealloc(atoms4)
+     IF(rhsCS_created)THEN
+        call lstensor_free(gabCS_rhs_other)
+        deallocate(gabCS_rhs_other)
+        nullify(gabCS_rhs_other)
+     ENDIF
+     !do nothing for now but otherwise build sublstensor an Isend to other
+  ENDIF
+  rhs_current => rhs_current%next
+ ENDDO !J
+ 
+ !if the node have not yet recieved a message from the other nodes 
+ !it will have to be a blocking operation so we have to wait for it 
+ call lsmpi_blocking_recv_add_lstmemrealkbuf(jmat%lstmem_index,setting%node,setting%comm,MessageRecieved,setting%numnodes)
+ call mem_dealloc(MessageRecieved)
+ELSE
+   lhs_current => tasks%lhs%first
+   DO I=1,tasks%lhs%ntasks
+      IF(Bothpartioning .OR. RHSpartioning .OR. (LHSpartioning.AND.I-1.EQ.setting%node))THEN
+         !In case of RHSpartitioning number of LHS tasks should be 1 and done by all
+         !J(FULL) = Sum_IRHS (FULL|IRHS) D(IRHS) 
+         !In case of LHSpartitioning node I-1 should do task I 
+         !J(ILHS) = (IRHS|FULL) D(FULL) 
+         rhs_current => tasks%rhs%first
+         DO J=1,tasks%rhs%ntasks
+            IF(Bothpartioning .OR. LHSpartioning .OR. (RHSpartioning.AND.J-1.EQ.setting%node))THEN
+               !In case of LHSpartitioning number of RHS tasks should be 1 and done by all
+               !J(ILHS) = (IRHS|FULL) D(FULL) 
+               !In case of RHSpartitioning node J-1 should do task J
+               !J(FULL) = Sum_IRHS (FULL|IRHS) D(IRHS) 
 
-            !send to node I-1
-            call lsmpi_isend_lstmemrealkbuf(jmat_other%lstmem_index,I-1,setting%node,setting%comm)!,request(I))
-            ! check for incoming messages and if any messages add to jmat realk buffer 
-            call lsmpi_probe_and_irecv_add_lstmemrealkbuf(jmat%lstmem_index,setting%node,&
-                 & setting%comm,MessageRecieved,setting%numnodes)
-            !free LOCAL INFO from lstensor
-            call lstensor_local_free(jmat_other)
-            IF(lhsCS_created)THEN
-               call lstensor_free(gabCS_lhs_other)
-               deallocate(gabCS_lhs_other)
-               nullify(gabCS_lhs_other)
-            ENDIF         
-         ENDIF
-         rhs_current => rhs_current%next
-      ENDDO !J
-      !do nothing for now but otherwise build sublstensor an Isend to other
-   ENDIF
-   lhs_current => lhs_current%next
-ENDDO !I
-IF(Bothpartioning)THEN
-   !if the node have not yet recieved a message from the other nodes 
-   !it will have to be a blocking operation so we have to wait for it 
-   call lsmpi_blocking_recv_add_lstmemrealkbuf(jmat%lstmem_index,setting%node,setting%comm,MessageRecieved,setting%numnodes)
-   call mem_dealloc(MessageRecieved)
+               CALL SetTaskFragments(SETTING,lhs_current,'LHS',tasks%lhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
+               CALL SetTaskFragments(SETTING,rhs_current,'RHS',tasks%rhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
+               CALL getTaskDimension(tasks%orbInfo,lhs_current,AO1,AO2,'LHS',Spec,nbast1,nbast2,lupri)
+               CALL getTaskDimension(tasks%orbInfo,rhs_current,AO3,AO4,'RHS',Spec,nbast3,nbast4,lupri)
+               call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
+               CALL LS_GETTIM(t3,t4)
+               t(1) = t(1) + t3 - t1 !Node CPU time  += task CPU time
+               t(2) = t(2) + t4 - t2 !Node wall time += task wall time
+               CALL LS_GETTIM(t1,t2)
+               CALL ls_attach_lstensors_to_setting(setting,jmat,dmat_lhs,dmat_rhs,lhs_created,rhs_created)
+               CALL ls_attach_gab_to_setting(setting,gabCS_lhs,gabCS_rhs)
+               !*** CALCULATE INTEGRALS: matrix sub-block for MPI ***
+               !            print*,'I setting%node',setting%node,'I,J',I,J,'tasks%lhs%ntasks,tasks%rhs%ntasks',tasks%lhs%ntasks,tasks%rhs%ntasks
+               CALL ls_jengine1(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
+               call ls_free_lstensors_from_setting(setting,lupri)
+               CALL ls_free_gab_from_setting(setting,lupri)            
+               CALL LS_GETTIM(t3,t4)
+               t(3) = t(3) + t3 - t1 !Node CPU time  += task CPU time
+               t(4) = t(4) + t4 - t2 !Node wall time += task wall time
+               CALL LS_GETTIM(t1,t2)
+               part(1) = part(1) + lhs_current%task_part
+               part(2) = part(2) + rhs_current%task_part
+            ENDIF
+            rhs_current => rhs_current%next
+         ENDDO !J
+      ELSEIF(Bothpartioning.AND.I-1.NE.setting%node)THEN
+         !node setting%node calculates a contribution that do not belong to itself
+         !but needs to be sendt to another node
+         rhs_current => tasks%rhs%first
+         DO J=1,tasks%rhs%ntasks
+            IF((.NOT.RHSpartioning).OR.J-1.EQ.setting%node)THEN      
+               CALL SetTaskFragments(SETTING,lhs_current,'LHS',tasks%lhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
+               CALL SetTaskFragments(SETTING,rhs_current,'RHS',tasks%rhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
+               CALL getTaskDimension(tasks%orbInfo,lhs_current,AO1,AO2,'LHS',Spec,nbast1,nbast2,lupri)
+               CALL getTaskDimension(tasks%orbInfo,rhs_current,AO3,AO4,'RHS',Spec,nbast3,nbast4,lupri)
+               call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
+               !still need to build tmp result_tensor and gabCS_lhs from gabCS_lhs_full
+               !if we have LHS and RHS partitioning, so that node I build a part of the 
+               !result tensor belonging to node J. 
+               call set_single_atomspointers(lhs_current,natom1,natom2,atoms1,atoms2)
+               call ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,&
+                    & intType,jmat_other,nAtom1,nAtom2,atoms1,atoms2,1,2,&
+                    & LHSpartioning,lupri,luerr)
+               !setup Gab for the LHS
+               IF(lhsCS_created)THEN
+                  nullify(gabCS_lhs_other)
+                  allocate(gabCS_lhs_other)
+                  call build_sublstensor_from_full_lstensor(gabCS_lhs_other,gabCS_lhs_full,natom1,natom2,1,1,&
+                       & atoms1,atoms2,Dummyatomlist1,Dummyatomlist2,nbast1,nbast2,1,1,.TRUE.)
+               ENDIF
+               IF(lhs_current%full_mol_row)call mem_dealloc(atoms1)
+               IF(lhs_current%full_mol_col)call mem_dealloc(atoms2)
+               
+               CALL LS_GETTIM(t3,t4)
+               t(1) = t(1) + t3 - t1 !Node CPU time  += task CPU time
+               t(2) = t(2) + t4 - t2 !Node wall time += task wall time
+               CALL LS_GETTIM(t1,t2)
+               CALL ls_attach_lstensors_to_setting(setting,jmat_other,dmat_lhs,dmat_rhs,lhs_created,rhs_created)
+               CALL ls_attach_gab_to_setting(setting,gabCS_lhs_other,gabCS_rhs)
+               !*** CALCULATE INTEGRALS: matrix sub-block for MPI ***
+               !            print*,'I setting%node',setting%node,'I,J',I,J,'tasks%lhs%ntasks,tasks%rhs%ntasks',tasks%lhs%ntasks,tasks%rhs%ntasks
+               CALL ls_jengine1(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
+               call ls_free_lstensors_from_setting(setting,lupri)
+               CALL ls_free_gab_from_setting(setting,lupri)
+               
+               CALL LS_GETTIM(t3,t4)
+               t(3) = t(3) + t3 - t1 !Node CPU time  += task CPU time
+               t(4) = t(4) + t4 - t2 !Node wall time += task wall time
+               CALL LS_GETTIM(t1,t2)
+               part(1) = part(1) + lhs_current%task_part
+               part(2) = part(2) + rhs_current%task_part
+               
+               !send to node I-1
+               call lsmpi_isend_lstmemrealkbuf(jmat_other%lstmem_index,I-1,setting%node,setting%comm)!,request(I))
+               ! check for incoming messages and if any messages add to jmat realk buffer 
+               call lsmpi_probe_and_irecv_add_lstmemrealkbuf(jmat%lstmem_index,setting%node,&
+                    & setting%comm,MessageRecieved,setting%numnodes)
+               !free LOCAL INFO from lstensor
+               call lstensor_local_free(jmat_other)
+               IF(lhsCS_created)THEN
+                  call lstensor_free(gabCS_lhs_other)
+                  deallocate(gabCS_lhs_other)
+                  nullify(gabCS_lhs_other)
+               ENDIF
+            ENDIF
+            rhs_current => rhs_current%next
+         ENDDO !J
+         !do nothing for now but otherwise build sublstensor an Isend to other
+      ENDIF
+      lhs_current => lhs_current%next
+   ENDDO !I
 ENDIF
 
 call ls_free_lstensors(dmat_lhs,dmat_rhs,lhs_created,rhs_created)
@@ -2466,6 +2554,7 @@ ELSE
    !a simple reduction sould give us the full jmat
    CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,setting%node,setting%comm)
 ENDIF
+
 CALL LS_GETTIM(t3,t4)
 t(5) = t(5) + t3 - t1 !Node CPU time  += task CPU time
 t(6) = t(6) + t4 - t2 !Node wall time += task wall time
@@ -2578,6 +2667,7 @@ ENDIF
 #else
   call lsquit('ls_jengine_memdist but no MPI',-1) 
 #endif
+
 END SUBROUTINE ls_jengine_memdist
 
 !> \brief retrive a full block from a type matrix
@@ -6101,12 +6191,12 @@ CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
 #endif
 end subroutine ls_memdist_lstensor_SetupLocalinfoDRHS
 
-subroutine ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,AO3,AO4,&
+subroutine ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,&
      & intType,result_tensor,nAtom1,nAtom2,atoms1,atoms2,AOindex1,AOindex2,&
      & LHSpartioning,lupri,luerr)
 implicit none
 Type(LSSETTING),intent(inout) :: SETTING
-integer,intent(IN)            :: AO1,AO2,AO3,AO4,intType,AOindex1,AOindex2
+integer,intent(IN)            :: AO1,AO2,intType,AOindex1,AOindex2
 TYPE(LSTENSOR),pointer        :: result_tensor
 INTEGER,intent(IN)            :: lupri,luerr
 integer,intent(IN) :: natom1,natom2
@@ -6122,7 +6212,7 @@ LOGICAL :: useAO1,useAO2
 
 CALL init_integral_input(INT_INPUT,SETTING)
 ! Set up AOs for the SUB system! Each node does this for itself once. 
-CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,.TRUE.)
+CALL SetInputAO(INT_INPUT,AO1,AO2,AO1,AO2,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,.TRUE.)
 !=====================================================
 !   The Density Matrices    
 !=====================================================

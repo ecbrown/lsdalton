@@ -201,7 +201,7 @@ module matrix_operations_scalapack
       IF (A%localnrow*A%localncol.gt. 0)THEN
          ALLOCATE(A%p(A%localnrow,A%localncol))
       else
-         ALLOCATE(A%p(MAX(1,A%localnrow),MAX(1,A%localncol)))
+         ALLOCATE(A%p(1,1))
       endif
       DO I=1, UBOUND(darray,1)
          IF (.NOT.ASSOCIATED(darray(I)%p)) THEN
