@@ -2395,6 +2395,10 @@ end subroutine mat_insert_section
             call mat_scalapack_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
          case(mtype_unres_dense)
              call mat_unres_dense_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
+#ifdef VAR_ENABLE_TENSORS
+         case(mtype_pdmm)
+              call mat_pdmm_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
+#endif
          case default
               call lsquit("mat_add_block not implemented for this type of matrix",-1)
          end select
