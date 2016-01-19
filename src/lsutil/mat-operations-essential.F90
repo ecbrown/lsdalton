@@ -1177,6 +1177,7 @@ MODULE matrix_operations
          integer,pointer    :: IPVT(:)
          real(realk)            :: RCOND, dummy(2), tmstart, tmend
          integer                :: IERR, i, j, fulldim, ndim
+         integer                :: IPIV(A%nrow),lwork,INFO
 
          call time_mat_operations1
                   
@@ -1203,18 +1204,19 @@ MODULE matrix_operations
          case(mtype_csr)
 !             call mat_csr_inv(a,b)
             call mem_alloc(A_inv_full,fulldim,fulldim) 
-            call mem_alloc(work1,fulldim)
-            call mem_alloc(IPVT,fulldim)
-            !Invert U and Ut:
-            IPVT = 0 ; RCOND = 0.0E0_realk  
             call mat_csr_to_full(A,1.0E0_realk,A_inv_full)
-            call DGECO(A_inv_full,fulldim,fulldim,IPVT,RCOND,work1)
-            call DGEDI(A_inv_full,fulldim,fulldim,IPVT,dummy,work1,01)
+            call DGETRF(fulldim,fulldim,A_inv_full,fulldim,IPIV,INFO)
+            lwork = -1
+            call mem_alloc(work1,5)
+            call DGETRI(fulldim,A_inv_full,fulldim,IPIV,work1,lwork,INFO)
+            lwork = NINT(work1(1))
+            call mem_dealloc(work1)
+            call mem_alloc(work1,lwork)
+            call DGETRI(fulldim,A_inv_full,fulldim,IPIV,work1,lwork,INFO)
+            call mem_dealloc(work1)
             !Convert framework:
             call mat_csr_set_from_full(A_inv_full,1.0E0_realk,A_inv)
             call mem_dealloc(A_inv_full) 
-            call mem_dealloc(work1)
-            call mem_dealloc(IPVT)
          case(mtype_unres_dense)
              call mat_unres_dense_inv(a,a_inv)
          case default
@@ -2377,6 +2379,8 @@ end subroutine mat_insert_section
          integer, intent(in) :: fullrow,fullcol,insertrow,insertcol
          real(Realk), intent(in) :: fullmat(fullrow,fullcol)
          type(Matrix), intent(inout) :: A
+         real(realk),pointer :: afull(:,:)
+         integer :: i,j
          call time_mat_operations1
 
          !if (INFO_TIME_MAT) CALL LSTIMER('START ',mat_TSTR,mat_TEN,mat_lu)
@@ -2394,11 +2398,22 @@ end subroutine mat_insert_section
          case(mtype_scalapack)
             call mat_scalapack_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
          case(mtype_unres_dense)
-             call mat_unres_dense_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
+            call mat_unres_dense_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
 #ifdef VAR_ENABLE_TENSORS
          case(mtype_pdmm)
-              call mat_pdmm_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
+            call mat_pdmm_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
 #endif
+         case(mtype_csr)
+!            call mat_csr_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
+            allocate(afull(a%nrow, a%ncol))
+            call mat_csr_to_full(a,1E0_realk,afull)  
+            do j = insertcol, insertcol+fullcol-1
+               do i = insertrow, insertrow+fullrow-1
+                  Afull(i,j) = Afull(i,j) + fullmat(i-insertrow+1,j-insertcol+1)
+               enddo
+            enddo
+            call mat_csr_set_from_full(afull, 1E0_realk, a)
+            deallocate(afull)
          case default
               call lsquit("mat_add_block not implemented for this type of matrix",-1)
          end select

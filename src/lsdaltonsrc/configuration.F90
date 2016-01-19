@@ -4224,8 +4224,17 @@ endif
 #endif
 #endif
       endif
+
+      IF(config%integral%MEMDIST)THEN
+#ifdef VAR_MPI
+         IF(infpar%nodtot.LT.2)THEN
+            call lsquit('.MEMDIST require more than 1 MPI node',-1)
+         ENDIF
+#else
+         call lsquit('.MEMDIST require more than 1 MPI node',-1)
+#endif
+      ENDIF
    else
-      IF(config%integral%MEMDIST)call lsquit('.MEMDIST require .SCALAPACK',-1)
       IF(ls%setting%scheme%MEMDIST)call lsquit('.MEMDIST require .SCALAPACK',-1)
    endif
 
