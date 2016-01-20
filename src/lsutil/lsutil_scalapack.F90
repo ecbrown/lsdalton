@@ -528,13 +528,13 @@ logical   :: useAO1,useAO2,ODscreen
 !local variables
 #ifdef VAR_SCALAPACK
 integer(kind=short) :: Thrlog
-integer :: nAtoms1,nAtoms2,numnodes,nLocalBlocks,I,J,imyblock
-integer :: nMaxRow,nMaxCol,iBlocks,nAtomsArray1,nAtomsArray2,nn2
+integer :: nAtoms1,nAtoms2,numnodes,nLocalBlocks,I,J,imyblock,II
+integer :: nMaxRow,nMaxCol,iBlocks,nAtomsArray1,nAtomsArray2,nn2,JJ
 Integer :: iLSAO,n1,n2,iglobalstartrow,iglobalstartcol,sA,sB,nn1
 Integer :: RowSize,ColSize,IATOM,JATOM,IDMAT,sc,sr,maxAng,maxBat
 integer(kind=short),pointer  :: AtomDrhs(:,:)
 logical :: MEMDISTMATRIX,DSYM,AddSymBlock
-real(realk) :: factor
+real(realk) :: factor,MaxDmatVal
 real(realk),pointer :: ATMP(:,:,:)
 integer,pointer :: Rowindex(:),nRow(:),AtomsArray1(:)
 integer,pointer :: Colindex(:),nCol(:),AtomsArray2(:)
@@ -544,7 +544,7 @@ integer :: DistColLST(nbastRHS2)
 integer :: DistColATMP(nbastRHS2)
 Integer :: Jbat,Ibat,nbat2,nbat1,offset1,offset2,sA3,sB3,offsetB,offsetA
 Integer :: Jangmom,nOrbB,Iangmom,nOrbA,sr2,sc2,sA2,sB2,nDistCol2,nDistRow2
-
+integer(kind=short) :: MaxDmatValshort
 !print*,'Before mat_scalapack_print_global',scalapack_comm
 !print*,'MPI_COMM_LSDALTON',MPI_COMM_LSDALTON
 !call lsmpi_barrier(scalapack_comm)
@@ -589,6 +589,14 @@ DO imyblock=1,nLocalBlocks
    RowSize = nRow(imyblock)
    ColSize = nCol(imyblock)
 
+   MaxDmatVal = MAXVAL(ABS(ATMP(1:RowSize,1:ColSize,imyblock)))
+
+   IF (MaxDmatVal.GT.shortintCRIT) THEN
+      MaxDmatValshort = CEILING(LOG10(MaxDmatVal))
+   ELSE
+      MaxDmatValshort = shortzero !meaning -33=> 10**-33=0
+   ENDIF
+
    call determineAtomsArray(RowSize,iglobalstartrow,&
         & AtomsArray1,nAtoms1,nAtomsArray1,AO1)
 
@@ -596,16 +604,15 @@ DO imyblock=1,nLocalBlocks
         & AtomsArray2,nAtoms2,nAtomsArray2,AO2)
 
 !   print*,'AtomsArray1:',AtomsArray1(1:nAtomsArray1),'   nAtomsArray1',nAtomsArray1
-!   print*,'AtomsArray2:',AtomsArray2(1:nAtomsArray2),'   nAtomsArray2',nAtomsArray2
-   !FIXME Remember DSYM ???  
+!   print*,'AtomsArray2:',AtomsArray2(1:nAtomsArray2),'   nAtomsArray2',nAtomsArray2   
    DO J=1,nAtomsArray2
       JATOM = AtomsArray2(J)
       DO I=1,nAtomsArray1
          IATOM = AtomsArray1(I)
-         AtomDrhs(IATOM,JATOM) = 3 
-         IF(DSYM)AtomDrhs(JATOM,IATOM) = 3 
-         AtomDrhs(IATOM,IATOM) = 3 
-         AtomDrhs(JATOM,JATOM) = 3 
+         AtomDrhs(IATOM,JATOM) = MAX(AtomDrhs(IATOM,JATOM),MaxDmatValshort)
+         IF(DSYM)AtomDrhs(JATOM,IATOM) = MAX(AtomDrhs(JATOM,IATOM),MaxDmatValshort)
+!         AtomDrhs(IATOM,IATOM) = MaxDmatValshort 
+!         AtomDrhs(JATOM,JATOM) = MaxDmatValshort
       ENDDO
    ENDDO
 ENDDO
@@ -618,7 +625,7 @@ call init_lstensor_5dim(lst_DRHS,AO1,AO2,AO1,AO2,nbastRHS1,nbastRHS2,1,1,nDmatRH
 
 !print*,'AtomDrhs Thrlog',Thrlog,' MYNUM',infpar%mynum
 !call shortint_output(AtomDrhs,nAtoms1,nAtoms2,6)
-!
+
 !call lsmpi_barrier(scalapack_comm)
 !call sleep(5*infpar%mynum)
 
@@ -663,41 +670,71 @@ DO IDMAT=1,nDmatRHS
 !  print*,'AtomsArray1(1:nAtomsArray1)',AtomsArray1(1:nAtomsArray1)
 !  print*,'AtomsArray2(1:nAtomsArray2)',AtomsArray2(1:nAtomsArray2)
 
-  sc = 0
-  DO J=1,nAtomsArray2
-   JATOM = AtomsArray2(J)
-   n2 = AO2%ATOMICnORB(JATOM) 
-   sr = 0
-   DO I=1,nAtomsArray1
-    IATOM = AtomsArray1(I)
-    n1 = AO1%ATOMICnORB(IATOM) 
+  IF(MAXVAL(ABS(ATMP(1:RowSize,1:ColSize,imyblock))).GT.1.0E-8_realk)THEN
+   sc = 0
+   DO J=1,nAtomsArray2
+    JATOM = AtomsArray2(J)
+    n2 = AO2%ATOMICnORB(JATOM) 
+    sr = 0
+    DO I=1,nAtomsArray1
+     IATOM = AtomsArray1(I)
+     n1 = AO1%ATOMICnORB(IATOM) 
 
-!    print*,'IATOM,JATOM=',IATOM,JATOM,'n1,n2',n1,n2
-            
-    iLSAO = lst_DRHS%INDEX(IATOM,JATOM,1,1)
+     iLSAO = lst_DRHS%INDEX(IATOM,JATOM,1,1)
+!     print*,'MAXVAL(ATMP)=',MAXVAL(ATMP(sr+1:MIN(nMaxRow,sr+nDistRow),sc+1:MIN(nMaxCol,sc+nDistCol),imyblock))
+     IF(iLSAO.EQ.0)THEN !CYCLE  !BLOCK IS ZERO 
+        !BLOCK IS ZERO ??
+        JJ = 1
+        DO II=1,IATOM-1
+           JJ = JJ + AO1%ATOMICnBATCH(II) 
+        ENDDO
+        sA = lst_DRHS%AO(1)%p%BATCH(JJ)%startOrbital(1)
+        JJ = 1
+        DO II=1,JATOM-1
+           JJ = JJ + AO2%ATOMICnBATCH(II) 
+        ENDDO
+        sB = lst_DRHS%AO(2)%p%BATCH(JJ)%startOrbital(1)
+        call determinenDistRow(nDistRow,sA,iglobalstartrow,n1,RowSize,DistRowLST,DistRowATMP,nbastRHS1)
+        call determinenDistRow(nDistCol,sB,iglobalstartcol,n2,ColSize,DistColLST,DistColATMP,nbastRHS2)
 
-    IF(iLSAO.EQ.0)THEN
-       call lsquit('Error lsutil_scalapack_build_lst_from_matarray',-1)
-    ENDIF
+     ELSE
+        maxBat = lst_DRHS%LSAO(iLSAO)%maxBat
+        maxAng = lst_DRHS%LSAO(iLSAO)%maxAng 
+        factor = 1.0E0_realk
+        sA = lst_DRHS%LSAO(iLSAO)%startGlobalOrb(1)
+        sB = lst_DRHS%LSAO(iLSAO)%startGlobalOrb(1+maxAng*maxBat)    
+        call determinenDistRow(nDistRow,sA,iglobalstartrow,n1,RowSize,DistRowLST,DistRowATMP,nbastRHS1)
+        call determinenDistRow(nDistCol,sB,iglobalstartcol,n2,ColSize,DistColLST,DistColATMP,nbastRHS2)
 
-    maxBat = lst_DRHS%LSAO(iLSAO)%maxBat
-    maxAng = lst_DRHS%LSAO(iLSAO)%maxAng 
-    factor = 1.0E0_realk
-    sA = lst_DRHS%LSAO(iLSAO)%startGlobalOrb(1)
-    sB = lst_DRHS%LSAO(iLSAO)%startGlobalOrb(1+maxAng*maxBat)    
-    call determinenDistRow(nDistRow,sA,iglobalstartrow,n1,RowSize,DistRowLST,DistRowATMP,nbastRHS1)
-    call determinenDistRow(nDistCol,sB,iglobalstartcol,n2,ColSize,DistColLST,DistColATMP,nbastRHS2)
-    call AddLstBlock(lst_DRHS%LSAO(iLSAO)%elms,lst_DRHS%LSAO(iLSAO)%nelms,&
-         & n1,n2,nDmatRHS,ATMP,nMaxRow,&
-         & nMaxCol,imyblock,nLocalBlocks,nDistRow,nDistCol,DistRowLST,DistRowATMP,&
-         & DistColLST,DistColATMP,sA,sB,sr,sc,IDMAT,factor,nbastRHS1,nbastRHS2)
 
-!        print*,'lst_DRHS%LSAO(',iLSAO,')%ELMS MYNUM=',infpar%mynum
-!        call ls_output(lst_DRHS%LSAO(iLSAO)%elms,1,n1,1,n2,n1,n2,1,6)
-    sr = sr + nDistRow
+!        print*,'n1 =',n1,' n2 =',n2,' sA=',sA,' sB=',sB,'nbastRHS1',nbastRHS1,'nbastRHS2',nbastRHS2,' MYNUM=',infpar%mynum
+!        print*,'sr+1',sr+1,' : ',MIN(nMaxRow,sr+nDistRow)
+!        print*,'sc+1',sc+1,' : ',MIN(nMaxCol,sc+nDistCol)
+!        WRITE(6,'(A,I5,A,I5)') 'sr = ',sr,' nDistRow',nDistRow
+!                            index in LST     index in ATMP        global index 
+!        WRITE(6,'(3A18)') 'DistRowLST(I)','sr+DistRowATMP(I)','sA+DistRowLST(I)-1'
+!        DO II=1,nDistRow
+!           WRITE(6,'(3I18)') DistRowLST(II),sr+DistRowATMP(II),sA+DistRowLST(II)-1
+!        ENDDO
+!        FLUSH(6)
+!        WRITE(6,'(A,I5,A,I5)') 'sc = ',sc,' nDistCol=',nDistCol
+!        WRITE(6,'(3A18)') 'DistColLST(I)','sc+DistColATMP(I)','sA+DistColLST(I)-1'
+!        DO II=1,nDistCol
+!           WRITE(6,'(3I18)') DistColLST(II),sc+DistColATMP(II),sA+DistColLST(II)-1
+!        ENDDO
+!        FLUSH(6)
+        
+        call AddLstBlock(lst_DRHS%LSAO(iLSAO)%elms,lst_DRHS%LSAO(iLSAO)%nelms,&
+             & n1,n2,nDmatRHS,ATMP,nMaxRow,&
+             & nMaxCol,imyblock,nLocalBlocks,nDistRow,nDistCol,DistRowLST,DistRowATMP,&
+             & DistColLST,DistColATMP,sA,sB,sr,sc,IDMAT,factor,nbastRHS1,nbastRHS2)
+        
+     ENDIF
+     sr = sr + nDistRow
+    ENDDO
+    sc = sc + nDistCol
    ENDDO
-   sc = sc + nDistCol
-  ENDDO
+  ENDIF
  ENDDO
 ENDDO
 
@@ -720,7 +757,7 @@ call mem_dealloc(Colindex)
 call mem_dealloc(nRow)
 call mem_dealloc(nCol)
 #else
-call lsquit('lsutil_scalapack_build_lst_from_matarray',-1)
+call lsquit('lsutil_scalapack_build_lst_from_matarrayB',-1)
 #endif
 end subroutine lsutil_scalapack_build_lst_from_matarray
 
@@ -766,10 +803,19 @@ integer,intent(in) :: sr,sc
 integer :: I,J
 DO J=1,nDistCol
    DO I=1,nDistRow
-!      WRITE(6,'(A,I3,A,I3,A,I3,A,I3,A,I3,A,F16.8)')'A2elms(',sA+DistRowLST(I)-1,',',sB+DistColLST(J)-1&
-!           & ,') = ATMP(',sr+DistRowATMP(I),',',sc+DistColATMP(J),',',iBlocks,') =+ ',ATMP(sr+DistRowATMP(I),sc+DistColATMP(J),iBlocks)
-!      WRITE(6,'(A,I3,A,I3,A,F16.8)')'Aelms(',sA2+DistRowLST(I),',',sB2+DistColLST(J)&
-!           & ,') = ',elms(sA2+DistRowLST(I),sB2+DistColLST(J),IDMAT)
+!      print*,'I=',I
+!      WRITE(6,'(A,I3,A,I3,A,I3,A,I3,A,I3,A,F16.8)')'A2elms(',sA+DistRowLST(I)-1,',',&
+!           & sB+DistColLST(J)-1&
+!           & ,') = ATMP(',sr+DistRowATMP(I),',',sc+DistColATMP(J),',',iBlocks,') =+ ',&
+!           & ATMP(sr+DistRowATMP(I),sc+DistColATMP(J),iBlocks)
+
+!      WRITE(6,'(A,I3,A,I3,A,I3,A,I3,A,I3,A,F16.8)')'A2elms(',DistRowLST(I),',',DistColLST(J)&
+!           &,') =? ATMP(',sr+DistRowATMP(I),',',sc+DistColATMP(J),',',iBlocks,') =+ ',&
+!           & ATMP(sr+DistRowATMP(I),sc+DistColATMP(J),iBlocks)
+!      WRITE(6,'(A,I3,A,I3,A,I3,A,I3,A,I3,A,F16.8)')'A2elms(',DistRowLST(I),',',DistColLST(J)&
+!           &,') =? ATMP(',sr+DistRowATMP(I),',',sc+DistColATMP(J),',',iBlocks,') =+ ',&
+!           & ATMP(sr+DistRowATMP(I),sc+DistColATMP(J),iBlocks)
+      
       elms(DistRowLST(I),DistColLST(J),IDMAT) = elms(DistRowLST(I),DistColLST(J),IDMAT) + &
            & ATMP(sr+DistRowATMP(I),sc+DistColATMP(J),iBlocks)
    ENDDO
