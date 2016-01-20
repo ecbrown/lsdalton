@@ -51,7 +51,7 @@ MODULE ls_Integral_Interface
 #if VAR_MPI
   use lsmpi_Bcast, only: ls_mpibcast
   use lsmpi_reductionMod, only:  lsmpi_reduction
-  use lsmpi_typeParam, only: get_MPI_COMM_SELF,lsmpi_barrier
+  use lsmpi_typeParam, only: get_MPI_COMM_SELF,lsmpi_barrier, lsmpi_get_count
   use lsmpi_op, only: LSTASK, LS_TASK_MANAGER, LSMPI_TASK_LIST,&
   & lsmpi_lstensor_reduction, lsmpi_probe_and_irecv_add_lstmemrealkbuf,&
   & lsmpi_isend_lstmemrealkbuf, lsmpi_blocking_recv_add_lstmemrealkbuf
@@ -59,6 +59,10 @@ MODULE ls_Integral_Interface
        & getTaskDimension, SetTaskFragments, ls_free_tasks,&
        & lsmpi_free_MPI_task_list, lsmpi_time_harvest,&
        & set_reduced_screen_info, ls_print_tasks
+  use lsmpi_type
+  use lsmpi_SendRecv
+  use lsmpi_OneSided
+  use lsmpi_module
   use infpar_module
   use lsutil_ScalapackMod
 #endif
@@ -2045,10 +2049,17 @@ integer :: natom1,natom2,natom3,natom4,Dummyatomlist1(1),Dummyatomlist2(1),idmat
 integer,pointer :: atoms1(:),atoms2(:),atoms3(:),atoms4(:)
 type(matrix) :: DmatrixRHS,DmatrixLHS
 integer(kind=long) :: nsizeFULL,nsizeLOCAL,nbuffer34,nbuffer8,nbuffer28
+integer :: nbuffer34T,FreeBuffer,K
 logical,pointer :: MessageRecieved(:)
 real(realk),pointer :: buffer34(:)
-integer :: nbuffer34T,COUNT1,COUNT2
 real(realk),pointer :: bufferTmp(:),bufferTmp2(:)
+real(realk),pointer :: bufferMPI1(:),bufferMPI2(:)
+logical :: UseBuffer1,UseBuffer2,MessageRecievedW,ALLOCbufferTmp
+logical :: NotAllMessageRecieved
+integer(kind=ls_mpik) :: COUNT1,COUNT2,RCVNODE,SNDNODE,TAG,ierr
+integer(kind=ls_mpik) :: request1,request2,request3
+integer(kind=ls_mpik) :: lsmpi_status(MPI_STATUS_SIZE)
+TAG = 15379
 
 CALL LS_GETTIM(t1,t2)
 t = 0E0_realk
@@ -2322,7 +2333,14 @@ ENDIF
 !that is probably not a good Idea 
 !We should probably change this to start from mynum and go around to mynum-1 or something
 itask = -1
+UseBuffer1 = .TRUE.
+UseBuffer2 = .TRUE.
+FreeBuffer = 1
+nullify(bufferMPI1)
+nullify(bufferMPI2)
+
 IF(BOTHpartioning)THEN
+
  rhs_current => tasks%rhs%first
  DO J=1,tasks%rhs%ntasks
   IF(J-1.EQ.setting%node)THEN !This is the only part of the density I own. 
@@ -2357,6 +2375,9 @@ IF(BOTHpartioning)THEN
         ENDIF
         call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
 
+        !==============================================================================
+        ! *** CALCULATE INTEGRALS: matrix sub-block for MPI ***        
+        !==============================================================================
         CALL LS_GETTIM(t3,t4)
         t(1) = t(1) + t3 - t1 !Node CPU time  += task CPU time
         t(2) = t(2) + t4 - t2 !Node wall time += task wall time
@@ -2374,19 +2395,77 @@ IF(BOTHpartioning)THEN
         CALL LS_GETTIM(t1,t2)
         part(1) = part(1) + lhs_current%task_part
         part(2) = part(2) + rhs_current%task_part
-            
-        !send to node I-1
+
+        !==============================================================================
+        ! Send Blocks of the Coulomb Matrix 
+        !==============================================================================
         IF(I-1.EQ.setting%node)THEN      
            !Add to own 
            call set_lstmemrealkbufferpointer(jmat_other%lstmem_index,bufferTmp,nbuffer8)
            call set_lstmemrealkbufferpointer(jmat%lstmem_index,bufferTmp2,nbuffer28)
            call DAXPY(nbuffer8,1.0E0_realk,bufferTmp,1,bufferTmp2,1)
         ELSE
-           call lsmpi_isend_lstmemrealkbuf(jmat_other%lstmem_index,I-1,setting%node,setting%comm)
+           call set_lstmemrealkbufferpointer(jmat_other%lstmem_index,bufferTmp,nbuffer8)
+           RCVNODE = I-1
+           IF(UseBuffer1)THEN
+              call mem_alloc(bufferMPI1,nbuffer8)
+              call DCOPY(nbuffer8,bufferTmp,1,bufferMPI1,1)
+              COUNT1 = nbuffer8
+              call LSMPI_ISEND(bufferMPI1,COUNT1,RCVNODE,TAG,setting%comm,request1)
+              UseBuffer1 = .FALSE.
+           ELSEIF(UseBuffer2)THEN
+              call mem_alloc(bufferMPI2,nbuffer8)
+              call DCOPY(nbuffer8,bufferTmp,1,bufferMPI2,1)
+              COUNT2 = nbuffer8
+              call LSMPI_ISEND(bufferMPI2,COUNT2,RCVNODE,TAG,setting%comm,request2)
+              UseBuffer2 = .FALSE.
+           ELSE !Both Buffers are full
+              IF(FreeBuffer.EQ.1)THEN
+                 !wait on 1 
+                 call lsmpi_wait(request1)!must have been received before we can deallocate
+                 call mem_dealloc(bufferMPI1)
+                 FreeBuffer=2 !next time free 2
+                 UseBuffer1=.TRUE.
+              ELSEIF(FreeBuffer.EQ.2)THEN
+                 !wait on 2 
+                 call lsmpi_wait(request2)!must have been received before we can deallocate
+                 call mem_dealloc(bufferMPI2)
+                 FreeBuffer=1 !next time free 1
+                 UseBuffer2=.TRUE. !buffer2 is ready to use                 
+              ENDIF
+           ENDIF
         ENDIF
-        ! check for incoming messages and if any messages add to jmat realk buffer 
-        call lsmpi_probe_and_irecv_add_lstmemrealkbuf(jmat%lstmem_index,setting%node,&
-             & setting%comm,MessageRecieved,setting%numnodes)
+        !==============================================================================
+        ! Recv Blocks of the Coulomb Matrix 
+        !==============================================================================
+        IF(COUNT(MessageRecieved).NE.setting%numnodes)THEN
+           call set_lstmemrealkbufferpointer(jmat%lstmem_index,bufferTmp2,nbuffer28)
+           COUNT1 = nbuffer28
+           MessageRecievedW = .TRUE.
+           ALLOCbufferTmp=.FALSE.
+           DO WHILE(MessageRecievedW)
+              call lsmpi_iprobe(setting%comm,MessageRecievedW,lsmpi_status)
+              IF(MessageRecievedW)THEN
+                 IF(.NOT.ALLOCbufferTmp)THEN
+                    call mem_alloc(bufferTmp,COUNT1)
+                    ALLOCbufferTmp=.TRUE.
+                 ENDIF
+                 !get the sender ID
+                 SNDNODE = lsmpi_status(MPI_SOURCE)
+                 call LSMPI_GET_COUNT(lsmpi_status,COUNT2)
+                 IF(COUNT2.NE.COUNT1)CALL LSQUIT('COUNT WRONG IN JENGINE_MEMDIST_B1',-1)
+                 MessageRecieved(SNDNODE+1) = .TRUE.
+                 call LSMPI_IRECV(bufferTmp,COUNT2,SNDNODE,TAG,setting%comm,request3)
+                 call LSMPI_WAIT(request3) !must complete this RECV before adding to Jmat
+                 !add to buffer
+                 do K=1,COUNT1
+                    bufferTmp2(K)=bufferTmp2(K)+bufferTmp(K) 
+                 enddo
+              ENDIF
+           ENDDO
+           IF(ALLOCbufferTmp)call mem_dealloc(bufferTmp)
+        ENDIF
+
         !free LOCAL INFO from lstensor
         call lstensor_local_free(jmat_other)
         IF(lhs_current%full_mol_row)call mem_dealloc(atoms1)
@@ -2410,9 +2489,47 @@ IF(BOTHpartioning)THEN
   rhs_current => rhs_current%next
  ENDDO !J
  
- !if the node have not yet recieved a message from the other nodes 
- !it will have to be a blocking operation so we have to wait for it 
- call lsmpi_blocking_recv_add_lstmemrealkbuf(jmat%lstmem_index,setting%node,setting%comm,MessageRecieved,setting%numnodes)
+ IF(COUNT(MessageRecieved).NE.setting%numnodes)THEN
+    !if the node have not yet recieved a message from the other nodes 
+    !it will have to be a blocking operation so we have to wait for it 
+
+    call set_lstmemrealkbufferpointer(jmat%lstmem_index,bufferTmp2,nbuffer28)
+    COUNT1 = nbuffer28
+    NotAllMessageRecieved = COUNT(MessageRecieved).NE.setting%numnodes
+    ALLOCbufferTmp=.FALSE.
+    MessageRecievedW = .TRUE.
+    DO WHILE(NotAllMessageRecieved)
+       call lsmpi_probe(setting%comm,lsmpi_status)
+       IF(.NOT.ALLOCbufferTmp)THEN
+          call mem_alloc(bufferTmp,COUNT1)
+          ALLOCbufferTmp=.TRUE.
+       ENDIF
+       !get the sender ID
+       SNDNODE = lsmpi_status(MPI_SOURCE)
+       call LSMPI_GET_COUNT(lsmpi_status,COUNT2)
+       IF(COUNT2.NE.COUNT1)CALL LSQUIT('COUNT WRONG IN JENGINE_MEMDIST_B1',-1)
+       MessageRecieved(SNDNODE+1) = .TRUE.
+       NotAllMessageRecieved = COUNT(MessageRecieved).NE.setting%numnodes
+       call LSMPI_IRECV(bufferTmp,COUNT2,SNDNODE,TAG,setting%comm,request3)
+       call LSMPI_WAIT(request3)!must wait for recv to finish before adding to Jmat
+       !add to buffer
+       do K=1,COUNT1
+          bufferTmp2(K)=bufferTmp2(K)+bufferTmp(K) 
+       enddo       
+    ENDDO
+    IF(ALLOCbufferTmp)call mem_dealloc(bufferTmp)
+ ENDIF
+ 
+ IF(associated(bufferMPI1))THEN
+    !wait on 1 
+    call lsmpi_wait(request1)
+    call mem_dealloc(bufferMPI1)
+ ENDIF
+ IF(associated(bufferMPI2))THEN
+    !wait on 2 
+    call lsmpi_wait(request2)
+    call mem_dealloc(bufferMPI2)
+ ENDIF
  call mem_dealloc(MessageRecieved)
 ELSE
    lhs_current => tasks%lhs%first
