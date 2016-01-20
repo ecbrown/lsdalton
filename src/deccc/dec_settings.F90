@@ -616,6 +616,9 @@ contains
 
        ! KEYWORDS RELATED TO F12
        ! ***********************
+       case('.RIF12')
+          DECinfo%F12=.TRUE.
+          DECinfo%RIF12=.TRUE.
        case('.F12')
           DECinfo%F12=.true.; doF12 = .TRUE.
        case('.F12FRAGOPT')     

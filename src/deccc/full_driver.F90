@@ -63,10 +63,13 @@ contains
     !> Correlation Energy 
     real(realk),intent(inout) :: Ecorr
     !local variables
+    integer             :: i,j,a,b,nocc,nbasis,nvirt,noccfull
+    real(realk),pointer :: gao(:,:,:,:)
+    real(realk),pointer :: AIBJ(:,:,:,:)
     type(tensor) :: Tai
     type(tensor) :: Taibj
     real(realk) :: Eerr,Edft
-    real(realk) :: Ecorr_rimp2, Ecorr_rimp2f12
+    real(realk) :: Ecorr_rimp2, Ecorr_rimp2f12, Ecorr_ccsd, Ecorr_riccsdf12, Ttmp, Gtmp
     logical :: Success
     write(DECinfo%output,'(/,a)') ' ================================================ '
     write(DECinfo%output,'(a)')   '              Full molecular driver               '
@@ -75,6 +78,19 @@ contains
 #ifdef VAR_MPI
     call set_dec_settings_on_slaves()
 #endif
+
+
+    if(DECinfo%FrozenCore) then
+       nocc = MyMolecule%nval
+    else
+       nocc = MyMolecule%nocc
+    end if
+
+    nvirt = MyMolecule%nvirt
+    nbasis = MyMolecule%nbasis
+
+    ! noccfull: Always equal to total number of occ orbitals
+    noccfull = MyMolecule%nocc
 
 
     ! For SNOOP we might want to skip correlated calculation
@@ -86,61 +102,77 @@ contains
     else
 
        !MODIFY FOR NEW MODEL
-
        ! run cc program
        if(DECinfo%F12) then ! F12 correction
           if(DECinfo%ccModel==MODEL_MP2) then
              !This is not a production code - it is too slow.
              call full_canonical_mp2_f12(MyMolecule,MyLsitem,D,Ecorr)
           elseif(DECinfo%ccModel==MODEL_RIMP2) then
-             if(DECinfo%F12CCSD) then
-                print *,"F12CCSD"
-                call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)
+             call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)
+             Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_ri_f12 the MP2 energy
+             call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12)
+             Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
+             write(DECinfo%output,'(/,a)') ' ================================================ '
+             write(DECinfo%output,'(a)')   '                 Energy Summary                   '
+             write(DECinfo%output,'(a,/)') ' ================================================ '
+             write(*,'(/,a)') ' ================================================ '
+             write(*,'(a)')   '                 Energy Summary                   '
+             write(*,'(a,/)') ' ================================================ '
+             write(*,'(1X,a,f20.10)')               'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
+             write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
+             write(*,'(1X,a,f20.10)')               'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
+             write(DECinfo%output,'(1X,a,f20.10)')  'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
+             write(*,'(1X,a,f20.10)')               'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
+             write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
+             print *,"END of RIMP2F12"
+          elseif(DECinfo%ccModel==MODEL_CCSD) then
+             if(DECinfo%RIF12) then
+                Ecorr_ccsd = 0.0E0_realk !FIXME: Calc CCSD energy and set to CCSD energy
+                Ecorr_riccsdf12 = 0.0E0_realk
                 call full_get_ccsd_singles_and_doubles(MyMolecule,MyLsitem,Tai,Taibj)
-                Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_rimp2_f12 the MP2 energy
-                call full_canonical_rimp2_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12,Taibj%elm4,Tai%elm2)
-                Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
-                write(DECinfo%output,'(/,a)') ' ================================================ '
-                write(DECinfo%output,'(a)')   '                 Energy Summary                   '
-                write(DECinfo%output,'(a,/)') ' ================================================ '
-                write(*,'(/,a)') ' ================================================ '
-                write(*,'(a)')   '                 Energy Summary                   '
-                write(*,'(a,/)') ' ================================================ '
-                write(*,'(1X,a,f20.10)')               'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
-                write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
-                write(*,'(1X,a,f20.10)')               'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
-                write(DECinfo%output,'(1X,a,f20.10)')  'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
-                write(*,'(1X,a,f20.10)')               'RIMP2-F12 CORRECTION TO ENERGY =  ', Ecorr_rimp2+Ecorr_rimp2f12
-                write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
-                print *,"END of RIMP2F12"
+
+                ! Get all AO integrals in regular basis
+                call mem_alloc(gAO,nbasis,nbasis,nbasis,nbasis)
+                gAO = 0.0E0_realk
+                call get_full_AO_integrals(nbasis,nbasis,gao,MyLsitem,'RRRRC')
+
+                ! Transform AO integrals to MO integrals (A I | B J)
+                call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
+                & MyMolecule,'aiai',gAO,AIBJ)
+                call mem_dealloc(gao)
+
+                ! Calculate standard CCSD energy (brainless summation in this test code)
+                do j=1,nocc
+                   do b=1,nvirt
+                      do i=1,nocc
+                         do a=1,nvirt
+                            ! Energy = sum_{ijab} ( Tai*Tbj + Taibj) * (ai | bj)
+                            Ttmp = Tai%elm2(a,i)*Tai%elm2(b,j) + Taibj%elm4(a,i,b,j)
+                            Gtmp = 2.0E0_realk * AIBJ(a,i,b,j) - AIBJ(b,i,a,j)
+                            Ecorr_ccsd = Ecorr_ccsd + Ttmp * Gtmp
+                         end do
+                      end do
+                   end do
+                end do
+                call mem_dealloc(AIBJ)
+
+               call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_riccsdf12,Taibj%elm4,Tai%elm2)
+                Ecorr = Ecorr_ccsd + Ecorr_riccsdf12
+
+                print *, '----------------------------------------'
+                print *, ' CCSD(2)_F12 energy summary             '
+                print *, '----------------------------------------'
+                write(*,'(1X,a,f20.10)') 'E_CCSD               : ', Ecorr_ccsd
+                write(*,'(1X,a,f20.10)') 'Delta E_CCSD(2)_F12  : ', Ecorr_riccsdf12
+                print *, '----------------------------------------'
+                write(*,'(1X,a,f20.10)') 'E_corr(CCCSD(2)_F12) : ', Ecorr 
 
                 call tensor_free(Taibj)
                 call tensor_free(Tai)
-                
              else
-
-                call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)       
-                Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_rimp2_f12 the MP2 energy
-                call full_canonical_rimp2_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12)
-                Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
-                write(DECinfo%output,'(/,a)') ' ================================================ '
-                write(DECinfo%output,'(a)')   '                 Energy Summary                   '
-                write(DECinfo%output,'(a,/)') ' ================================================ '
-                write(*,'(/,a)') ' ================================================ '
-                write(*,'(a)')   '                 Energy Summary                   '
-                write(*,'(a,/)') ' ================================================ '
-                write(*,'(1X,a,f20.10)')               'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
-                write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
-                write(*,'(1X,a,f20.10)')               'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
-                write(DECinfo%output,'(1X,a,f20.10)')  'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
-                write(*,'(1X,a,f20.10)')               'RIMP2-F12 CORRECTION TO ENERGY =  ', Ecorr_rimp2+Ecorr_rimp2f12
-                write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
-                print *,"END of RIMP2F12"
+                call full_get_ccsd_f12_energy(MyMolecule,MyLsitem,D,Ecorr)
              endif
-
-          else
-             call full_get_ccsd_f12_energy(MyMolecule,MyLsitem,D,Ecorr)
-          end if
+          endif
 
        elseif(DECinfo%ccModel==MODEL_RIMP2)then
           !       call lsquit('RIMP2 currently not implemented for **CC ',-1)
@@ -1300,9 +1332,6 @@ contains
     real(realk),pointer :: Vijij(:,:)
     real(realk),pointer :: Vjiij(:,:)    
 
-    real(realk),pointer :: Vijij_mp2f12(:,:)
-    real(realk),pointer :: Vjiij_mp2f12(:,:)    
-
     real(realk),pointer :: Vijij_Viajb_term1(:,:)
     real(realk),pointer :: Vijij_Viajb_term2(:,:)
     real(realk),pointer :: Vijij_Viajb_term3(:,:)
@@ -1855,6 +1884,9 @@ contains
        
     endif
 
+   
+    !CCSD specific MP2F12
+
     call mem_alloc(Bijij,nocc,nocc)
 
     call mp2f12_Bijij(Bijij,Dijkl,Tirjk,Tijkr,Girjs,hJir%elms,Krr%elms,&
@@ -1875,8 +1907,6 @@ contains
     else
        call submp2f12_EBXfull(E22,Bijij,Bjiij,Xijkl,Fii%elms,nocc)
     endif
-
-
 
     call free_F12_mixed_MO_Matrices(HJir,Krr,Frr,Fac,Fpp,Fii,Fmm,Frm,Fcp,Fic,Fcd)
     call mem_dealloc(Rapbq)
@@ -1902,28 +1932,16 @@ contains
     EF12 = E21 + E22
 
     if(DECinfo%F12Debug) then
-       call mem_alloc(Vijij_mp2f12,nocc,nocc)
-       call mem_alloc(Vjiij_mp2f12,nocc,nocc)
-
-       call mp2f12_Vijij(Vijij_mp2f12,Ripjq,Gipjq,Fijkl,Rimjc,Gimjc,nocc,noccfull,nbasis,ncabs)
-       call mp2f12_Vjiij(Vjiij_mp2f12,Ripjq,Gipjq,Fijkl,Rimjc,Gimjc,nocc,noccfull,nbasis,ncabs)
-       
-       ! CCSD coupling V_ij^ij & V_ji^ij 
-       ! call  ccsdf12_Viajb_coupling(Vijij_mp2f12,Vjiij_mp2f12,Ciajb,Taibj%elm4,nocc,nvirt)
-
        print *, '----------------------------------------'
-       print *, ' CCSD-F12 energy summary                '
+       print *, ' CCSD(2)_F12 energy summary             '
        print *, '----------------------------------------'
-       write(*,'(1X,a,f25.10)') 'E21_Vijij_MP2_noC: ', 2.0E0_REALK*mp2f12_E21(Vijij_mp2f12, Vjiij_mp2f12, nocc)
-       write(*,'(1X,a,f25.10)') 'E22+E23_Vijij_MP2: ', E22
-       write(*,'(1X,a,f25.10)') 'E21_Vijij_CCSD:    ', E21_Viajb + E21_Viija + E21_Viajj
+       write(*,'(1X,a,f20.10)') ' E_CCSD                : ', ECCSD
+       write(*,'(1X,a,f20.10)') ' E_MP2-F12(geminal)    : ', EF12
+       write(*,'(1X,a,f20.10)') ' E21                   : ', E21
+       write(*,'(1X,a,f20.10)') ' E22                   : ', E22
+       write(*,'(1X,a,f20.10)') ' Delta E_CCSD(2)_F12   : ', E21_Viajb + E21_Viija + E21_Viajj
        print *, '----------------------------------------'
-       write(*,'(1X,a,f25.10)') 'sum:               ', 2.0E0_REALK*mp2f12_E21(Vijij_mp2f12, Vjiij_mp2f12, nocc) + & 
-            & E22 + E21_Viajb + E21_Viija + E21_Viajj
-        
-       call mem_dealloc(Vijij_mp2f12)
-       call mem_dealloc(Vjiij_mp2f12)
-
+       write(*,'(1X,a,f20.10)') ' E_corr CCSDF12(2)_F12 : ', EF12 + E21_Viajb + E21_Viija + E21_Viajj
     endif
     
     call mem_dealloc(Ciajb)

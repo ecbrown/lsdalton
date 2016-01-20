@@ -33,8 +33,17 @@ use f12_routines_module,only: &
      & ContractTwo4CenterF12IntegralsRI_V5,&
      & ContractTwo4CenterF12IntegralsRI_X3X4,&
      & ContractTwo4CenterF12IntegralsRI_X3X4MPI,&
-     & Contractone4centerF12integralsri_v1a,&
-     & ContractTwo4centerF12integralsri_v2a,&
+     & Contractone4CenterF12IntegralsRI_V1a,&
+     & ContractTwo4CenterF12IntegralsRI_V2a,&
+     & ContractTwo4CenterF12IntegralsRI_V3aV4a,&
+     & ContractTwo4CenterF12IntegralsRI_V5a,&
+     & ContractOne4CenterF12IntegralsRI_V1b,&
+     & ContractTwo4CenterF12IntegralsRI_V2b,&
+     & ContractOne4CenterF12IntegralsRI_V1c,&
+     & ContractTwo4CenterF12IntegralsRI_V2c,&
+     & ContractTwo4CenterF12IntegralsRI_V3bV4b,&
+     & ContractTwo4CenterF12IntegralsRI_V3cV4c,&
+
      & ContractTwo4CenterF12IntegralsRI_V2X2,&
      & get_F12_mixed_MO_Matrices, free_f12_mixed_mo_matrices,&
      & MO_transform_AOMatrix
@@ -53,7 +62,7 @@ use lsmpi_op,only: mpicopy_lsitem
 use decmpi_module,only: mpi_bcast_fullmolecule
 #endif
 
-public :: full_canonical_rimp2_f12, lsmpi_matrix_bufcopy,&
+public :: full_canonical_ri_f12, lsmpi_matrix_bufcopy,&
      & NaturalLinearScalingF12Terms
 
 private
@@ -73,7 +82,7 @@ contains
 !> keeping full AO integrals in memory. Only for testing.
 !> \author Thomas Kjaergaard
 !> \date 2015
-subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Taibj,ccsd_Tai)
+subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Taibj,ccsd_Tai)
    implicit none
    !> Full molecule info
    type(fullmolecule), intent(inout) :: MyMolecule 
@@ -91,10 +100,11 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    integer :: nbasis,nocc,nvirt,ncabsAO,ncabsMO
    !> Canonical MP2 correlation energy
    real(realk) :: mp2_energy
+   real(realk) :: E_MP2F12, E_CCSDF12, EVa, EVb, EVc
    real(realk) :: E21,Econt(1),E23
    real(realk) :: E_21,E_22,E_23, E_F12, E_21C, E_21Ctmp
    real(realk) :: EV1,EV2,EV3,EV4,EV5,EX1,EX2,EX3,EX4
-   real(realk) :: EV1a,EV2a,EV3a,EV4a
+   real(realk) :: EV1a,EV2a,EV3a,EV4a,EV5a
    real(realk) :: EV1b,EV2b,EV3b,EV4b
    real(realk) :: EV1c,EV2c,EV3c,EV4c
    real(realk) :: EV1d,EV2d,EV3d,EV4d
@@ -406,12 +416,6 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
          
          !perform this suborutine on the GPU (async)  - you do not need to wait for the results
          call ContractOne4CenterF12IntegralsRI_v1(NBA,nocc,nocv,offset,CalphaF,EV1)
-
-         if(DECinfo%F12CCSD) then
-            call ContractOne4CenterF12IntegralsRI_v1a(NBA,nocc,nvirt,nocv,noccfull,CalphaF,ccsd_Taibj,EV1a)
-            print *, "EV1a: ", EV1a
-         endif
-
          call mem_dealloc(CalphaF)
 
          !The minus is due to the Valeev factor
@@ -520,15 +524,9 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
       !Build the G coefficient of Eq. 90 of J Comput Chem 32: 2492–2513, 2011
       !Unique: CalphaR(NBA,nocc,nocv)
 
-      if(DECinfo%F12CCSD) then
-         call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
-            & FORCEPRINT,wakeslaves,Cfull,nocv,Cfull,nocv,&
-            & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
-      else  
-         call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
-            & FORCEPRINT,wakeslaves,Co,nocc,Cfull,nocv,&
-            & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
-      endif
+      call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
+      & FORCEPRINT,wakeslaves,Co,nocc,Cfull,nocv,&
+      & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
 
       ABdecompCreateR = .FALSE.
 
@@ -857,11 +855,6 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
 
 #else
 
-      if(DECinfo%F12CCSD) then
-         call ContractTwo4CenterF12IntegralsRI_v2a(nBA,nocc,nocv,nvirt,noccfull,CalphaR,CalphaG,ccsd_Taibj,EV2a)
-         print *,"EV2a", EV2a
-      endif  
-
       nsize = NBA*nocv*nocc
       call mem_alloc(CalphaT,nsize)               ! G_qj = C_qk B_kj 
       M = nocv*NBA         !rows of Output Matrix
@@ -1090,14 +1083,6 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
       !Do on GPU (Async)
       call ContractTwo4CenterF12IntegralsRI_V3V4(NBA,NBA,nocc,noccfull,ncabsMO,nocv,offset,&
          & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,EV3,EV4)   
-
-      if(DECinfo%F12CCSD) then
-
-         !call ContractTwo4CenterF12IntegralsRI_V3aV4a(NBA,NBA,nocc,noccfull,ncabsMO,nocv,&
-         !   & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,EV3,EV4)   
-
-      endif
-
 
 #endif
       call LSTIMER('FULLRIMP2 F12:EV3V4',TS2,TE2,DECinfo%output,ForcePrint)
@@ -1585,21 +1570,14 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
 
    call LSTIMER('FULLRIMP2 F12:B9',TS2,TE2,DECinfo%output,ForcePrint)
 
-
-
-
    call mem_dealloc(CalphaT)
    IF(associated(CalphaG))THEN
       call mem_dealloc(CalphaG)
    ENDIF
    call mem_dealloc(ABdecompG)
    
-   call mem_dealloc(Co)
-   call mem_dealloc(Cv)
    call mem_dealloc(Fkj)
    
-   call mem_dealloc(Cfull)
-   call free_F12_mixed_MO_Matrices(HJir,Krr,Frr,Fac,Fpp,Fii,Fmm,Frm,Fcp,Fic,Fcd)
    call LSTIMER('FULLRIMP2 F12:Step3',TS2,TE2,DECinfo%output,ForcePrint)
 
 
@@ -1690,7 +1668,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
 #endif
 
     E_21 = 0.0E0_realk
-    E_21 = EV1 + EV2 + EV3 + EV4 +EV5 + E_21C
+    E_21 = EV1 + EV2 + EV3 + EV4
 
     if(DECinfo%F12debug.AND.master) then
        print *, '----------------------------------------'
@@ -1703,9 +1681,9 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
        write(*,'(1X,a,g25.16)') " E21_V_term2:  ", EV2
        write(*,'(1X,a,g25.16)') " E21_V_term3:  ", EV3
        write(*,'(1X,a,g25.16)') " E21_V_term4:  ", EV4
-       write(*,'(1X,a,g25.16)') " E21_V_term5:  ", EV5
+       write(*,'(1X,a,g25.16)') " E21_C_term :  ", EV5
        print *, '----------------------------------------'
-       write(*,'(1X,a,g25.16)') " E21_Vsum:     ", E_21
+       write(*,'(1X,a,g25.16)') " E21_Vsum:     ", E_21+EV5+E_21C
        
        write(DECinfo%output,'(1X,a,g25.16)') '----------------------------------------'
        write(DECinfo%output,'(1X,a,g25.16)') ' E21 V term                             '
@@ -1717,9 +1695,9 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
        write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term2:  ", EV2
        write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term3:  ", EV3
        write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term4:  ", EV4
-       write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term5:  ", EV5
+       write(DECinfo%output,'(1X,a,g25.16)') " E21_C_term :  ", EV5
        write(DECinfo%output,'(1X,a,g25.16)') '----------------------------------------'
-       write(DECinfo%output,'(1X,a,g25.16)') " E21_Vsum:     ", E_21       
+       write(DECinfo%output,'(1X,a,g25.16)') " E21_Vsum:     ", E_21+EV5+E_21C   
     endif
     E_22 = 0.0E0_realk
     E_22 = EX1 + EX2 + EX3 + EX4 
@@ -1820,7 +1798,238 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
 
     CALL LSTIMER('FULL RIMP2F12 ',TS,TE,DECINFO%OUTPUT,FORCEPRINT)
 
-  end subroutine full_canonical_rimp2_f12
+    !==============================================================
+    !=                                                            =
+    != Implementation of CCSD(2)_R12                              =
+    !=                                                            =
+    !==============================================================
+
+    if(DECinfo%RIF12) then
+
+       !==============================================================
+       != Term v1a: Vij^ab_v1a = Fijab                               =
+       !==============================================================
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'R' !Regular AO basis function on center 3
+       intspec(3) = 'R' !Regular AO basis function on center 4
+       intspec(4) = 'F' !The Gaussian geminal divided by the Coulomb operator g/r12 (GGemCouOperator)
+       intspec(5) = 'F' !The Gaussian geminal divided by the Coulomb operator g/r12 (GGemCouOperator)
+
+       call mem_alloc(ABdecompF,nAux,nAux)
+       ABdecompCreateF = .TRUE.
+       call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,FORCEPRINT, &
+       & wakeslaves,Co,nocc,Cfull,nocv,mynum,numnodesstd,CalphaF,NBA,ABdecompF,&
+       & ABdecompCreateF,intspec,use_bg_buf)
+       call mem_dealloc(ABdecompF)
+       ABdecompCreateF = .FALSE.
+       call ContractOne4CenterF12IntegralsRI_V1a(NBA,nocc,nvirt,nocv,noccfull,CalphaF,ccsd_Taibj,EV1a)
+       !call mem_dealloc(CalphaF)
+       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1a = ', EV1a
+
+       !==============================================================
+       != Term v2a: Vij^ab_v2a = Gijpq * Rpqab  G = r12^-1,  R = f12 =
+       !==============================================================
+
+       call mem_alloc(ABdecompR,nAux,nAux)
+       ABdecompCreateR = .TRUE.
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'R' !Regular AO basis function on center 3
+       intspec(3) = 'R' !Regular AO basis function on center 4
+       intspec(4) = 'C' !Regular Coulomb operator 1/r12
+       intspec(5) = 'C' !The metric operator = Regular Coulomb operator 1/r12
+       !Build the G coefficient of Eq. 90 of J Comput Chem 32: 2492–2513, 2011
+       !Unique: CalphaR(NBA,nocv,nvirt)
+
+       call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
+       & FORCEPRINT,wakeslaves,Cfull,nocv,Cfull,nocv,&
+       & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+       ABdecompCreateR = .FALSE.
+       call mem_dealloc(ABdecompR)
+
+       call mem_alloc(ABdecompG,nAux,nAux)
+       ABdecompCreateG = .TRUE.
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'R' !Regular AO basis function on center 3
+       intspec(3) = 'R' !Regular AO basis function on center 4
+       intspec(4) = 'G' !The Gaussian geminal operator g
+       intspec(5) = 'G' !The Gaussian geminal operator g
+       !Unique: CalphaG(NBA,nocv,nocc)
+
+       call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
+       & FORCEPRINT,wakeslaves,Co,nocc,Cfull,nocv,&
+       & mynum,numnodesstd,CalphaG,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+       ABdecompCreateG = .FALSE.
+       call mem_dealloc(ABdecompG)
+
+       call ContractTwo4CenterF12IntegralsRI_V2a(nBA,offset,nocc,nvirt,nocv,noccfull,CalphaR,CalphaG,ccsd_Taibj,EV2a)
+       !call mem_dealloc(CalphaR)
+       !call mem_dealloc(CalphaG)
+       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2a = ', EV2a
+
+       !==============================================================
+       != Term v3a+v4a: Vij^ab_v3a = Gijmc * Rmcab                   =
+       !==============================================================
+       call mem_alloc(ABdecompR,nAux,nAux)
+       ABdecompCreateR = .TRUE.
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'R' !Regular AO basis function on center 3
+       intspec(3) = 'C' !CABS AO basis function on center 4
+       intspec(4) = 'C' !The Coulomb Operator
+       intspec(5) = 'C' !The Coulomb Operator
+       !Unique: CalphaRcabsMO(NBA,ncabsMO,nocc)
+       call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
+       & FORCEPRINT,wakeslaves,Cfull,nocv,MyMolecule%CMO_CABS,ncabsMO,&
+       & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+       call mem_dealloc(ABdecompR)
+
+       call mem_alloc(ABdecompG,nAux,nAux)
+       ABdecompCreateG = .TRUE.
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'R' !Regular AO basis function on center 3
+       intspec(3) = 'C' !CABS AO basis function on center 4
+       intspec(4) = 'G' !The Gaussian geminal operator g
+       intspec(5) = 'G' !The Gaussian geminal operator g
+       !Unique: CalphaGcabsMO(NBA,nocc,ncabsMO)
+       call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
+       & FORCEPRINT,wakeslaves,Co,nocc,MyMolecule%CMO_CABS,ncabsMO,& 
+       & mynum,numnodesstd,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+       ABdecompCreateG = .FALSE.
+       call mem_dealloc(ABdecompG)
+
+       call ContractTwo4CenterF12IntegralsRI_V3aV4a(NBA,NBA,nocc,nvirt,nocv,noccfull,ncabsMO,&
+       & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,ccsd_Taibj,EV3a,EV4a)   
+       !call mem_dealloc(CalphaR)
+       !call mem_dealloc(CalphaG)
+       !call mem_dealloc(CalphaRcabsMO)
+       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3a = ', EV3a
+       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4a = ', EV4a
+
+       !==============================================================
+       != Term C-term: Cij^ab = Xijab + Xjiba                        =
+       !==============================================================
+
+       m = NBA*nocc       
+       k = ncabsMO         ! T_ia = A_ic F_ac^T
+       n = nvirt           
+       nsize = nBA*nocc*nvirt
+       call mem_alloc(CalphaT, nsize)
+
+       call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGcabsMO,m,Fac%elms,n,0.0E0_realk,CalphaT,m)
+       call ContractTwo4CenterF12IntegralsRI_V5a(nBA,nocc,nvirt,noccfull,CalphaG,CalphaT,ccsd_Taibj,EV5a)
+       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV5a = ', EV5a
+
+       !call mem_dealloc(CalphaGcabsMO)
+       call mem_dealloc(CalphaT)
+
+       !==============================================================
+       != Term v1b: Vij^ia_1b = Fijia                                =
+       !==============================================================
+       call ContractOne4CenterF12IntegralsRI_V1b(NBA,offset,nocc,nvirt,nocv,noccfull,CalphaF,ccsd_Tai,EV1b)
+       !call mem_dealloc(CalphaF)
+       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1b = ', EV1b
+
+       !==============================================================
+       != Term v2b: Vij^ia_2b = Fijia                                =
+       !==============================================================
+       call ContractTwo4CenterF12IntegralsRI_V2b(NBA,offset,nocc,nvirt,nocv,noccfull,CalphaR,CalphaG,ccsd_Tai,EV2b)
+       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2b = ', EV2b
+       !call mem_dealloc(CalphaR)
+       !call mem_dealloc(CalphaG)
+
+       !==============================================================
+       != Term v3b+v4b: Vij^ia_v3b = Gijmc * Rmcia                   =
+       !==============================================================
+       call ContractTwo4CenterF12IntegralsRI_V3bV4b(NBA,NBA,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
+       & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,ccsd_Tai,EV3b,EV4b)   
+       !call mem_dealloc(CalphaR)
+       !call mem_dealloc(CalphaG)
+       !call mem_dealloc(CalphaRcabsMO)
+       !call mem_dealloc(CalphaGcabsMO)
+       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3b = ', EV3b
+       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4b = ', EV4b
+
+       !==============================================================
+       != Term v1c: Vij^aj_v1c = Fijai                               =
+       !==============================================================
+       call ContractOne4CenterF12IntegralsRI_V1c(NBA,offset,nocc,nvirt,nocv,noccfull,CalphaF,ccsd_Tai,EV1c)
+       call mem_dealloc(CalphaF)
+       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1c = ', EV1c
+
+       !==============================================================
+       != Term v2c: Vij^aj_v2c = Riapq*Gijpq                         =
+       !==============================================================
+       call ContractTwo4CenterF12IntegralsRI_V2c(NBA,offset,nocc,nvirt,nocv,noccfull,CalphaR,CalphaG,ccsd_Tai,EV2c)
+       !call mem_dealloc(CalphaR)
+       !call mem_dealloc(CalphaG)
+       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2c = ', EV2c
+
+       !==============================================================
+       != Term v3c+v4c: Vij^aj_v3c = Gijmc * Rmcai                   =
+       !==============================================================
+       call ContractTwo4CenterF12IntegralsRI_V3cV4c(NBA,NBA,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
+       & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,ccsd_Tai,EV3c,EV4c)   
+
+       call mem_dealloc(CalphaR)
+       call mem_dealloc(CalphaG)
+       call mem_dealloc(CalphaRcabsMO)
+       call mem_dealloc(CalphaGcabsMO)
+
+       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3c = ', EV3c
+       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4c = ', EV4c
+
+       EVa = EV1a + EV2a + EV3a + EV4a + EV5a
+       EVb = EV1b + EV2b + EV3b + EV4b
+       EVc = EV1c + EV2c + EV3c + EV4c
+       E_MP2F12  = E_21+E_22+E_23
+       E_CCSDF12 = EVa + EVb + EVc 
+
+       print *, '----------------------------------------'        
+       print *, ' E21 CCSD Viajb-terms (DEBUG)          ' 
+       print *, '----------------------------------------' 
+       print *, ' E21_Viajb_term1: ', EV1a
+       print *, ' E21_Viajb_term2: ', EV2a
+       print *, ' E21_Viajb_term3: ', EV3a
+       print *, ' E21_Viajb_term4: ', EV4a
+       print *, ' E21_Viajb_term5: ', EV5a
+       print *, '----------------------------------------' 
+       print *, ' sum: ', EV1a+EV2a+EV3a+EV4a+EV5a 
+       print *, '----------------------------------------' 
+       print *, ' E21 CCSD Viija_terms (DEBUG)          '
+       print *, '----------------------------------------'
+       print *, ' E21_Viija_term1: ', EV1b 
+       print *, ' E21_Viija_term2: ', EV2b 
+       print *, ' E21_Viija_term3: ', EV3b 
+       print *, ' E21_Viija_term4: ', EV4b 
+       print *, '----------------------------------------'
+       print *, ' sum: ', EV1b+EV2b+EV3b+EV4b 
+       print *, '----------------------------------------'
+       print *, '  E21 CCSD Viajj_terms (DEBUG)          '
+       print *, '----------------------------------------'
+       print *, 'E21_Viajj_term1: ', EV1c 
+       print *, 'E21_Viajj_term2: ', EV2c
+       print *, 'E21_Viajj_term3: ', EV3c
+       print *, 'E21_Viajj_term4: ', EV4c
+       print *, '----------------------------------------'
+       print *, 'sum: ', EV1c + EV2c + EV3c + EV4c 
+       print *, '----------------------------------------'        
+       print *, '      CCSD(2)_F12 Correction  Summary   ' 
+       print *, '----------------------------------------' 
+       write(*,'(1X,a,f20.10)') 'E_MP2-F12(geminal)    : ', E_MP2F12
+       write(*,'(1X,a,f20.10)') 'E_21                  : ', E_21
+       write(*,'(1X,a,f20.10)') 'E_22                  : ', E_22 + E_23
+       write(*,'(1X,a,f20.10)') 'Delta E_CCSD(2)_F12   : ', E_CCSDF12
+       print *, '----------------------------------------'
+       write(*,'(1X,a,f20.10)') 'E_CCSD(2)_F12         : ', E_MP2F12 + E_CCSDF12 
+       print *, '----------------------------------------'
+
+    endif
+
+    call mem_dealloc(Cv)
+    call mem_dealloc(Cfull) 
+    call mem_dealloc(Co)
+    call free_F12_mixed_MO_Matrices(HJir,Krr,Frr,Fac,Fpp,Fii,Fmm,Frm,Fcp,Fic,Fcd)
+
+    end subroutine full_canonical_ri_f12
 
   subroutine ReadFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,n,master)
     integer,intent(in) :: n
@@ -2154,7 +2363,7 @@ end module fullrimp2f12
 
 #ifdef VAR_MPI
   subroutine full_canonical_rimp2f12_slave
-    use fullrimp2f12,only: full_canonical_rimp2_f12, lsmpi_matrix_bufcopy
+    use fullrimp2f12,only: full_canonical_ri_f12, lsmpi_matrix_bufcopy
     use infpar_module !infpar
     use lsmpi_Buffer,only:ls_mpiInitBuffer,ls_mpiFinalizeBuffer
     use lsmpi_param,only:LSMPIBROADCAST,MPI_COMM_LSDALTON 
