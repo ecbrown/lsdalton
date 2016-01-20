@@ -1,6 +1,6 @@
 !Simple tools common for cc routines
 module cc_tools_module
-   use,intrinsic :: iso_c_binding, only:c_f_pointer, c_loc, c_size_t
+   use,intrinsic :: iso_c_binding, only: c_f_pointer, c_loc, c_size_t, c_ptr, c_null_ptr
    use precision
    use memory_handling
 #ifdef VAR_MPI
@@ -694,29 +694,29 @@ module cc_tools_module
       integer :: faleg,laleg,laleg_req,i,nerrors
       integer, parameter :: nids = 15
       integer :: nids_use
-!{`DIL:
-     integer:: nors,nvrs
-     character(256):: tcs
+      integer:: nors,nvrs
+      character(256):: tcs
 #ifdef VAR_MPI
-     type(dil_tens_contr_t):: tch
-     integer(INTL):: dil_mem,l0
-     integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
-     integer(INTD):: ddims(MAX_TENSOR_RANK),ldims(MAX_TENSOR_RANK),rdims(MAX_TENSOR_RANK)
-     integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
+      type(dil_tens_contr_t):: tch
+      integer(INTL):: dil_mem,l0
+      integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
+      integer(INTD):: ddims(MAX_TENSOR_RANK),ldims(MAX_TENSOR_RANK),rdims(MAX_TENSOR_RANK)
+      integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
 #endif
-     real(realk):: r0
-!}
+      real(realk):: r0
 #ifdef VAR_OPENACC
       integer(kind=acc_handle_kind) :: acc_h(nids),transp
       integer,parameter             :: lsacc_sync    = acc_async_sync
       integer,parameter             :: lsacc_handlek = acc_handle_kind
       integer(c_size_t)             :: total_gpu,free_gpu
+      type(c_ptr), external         :: acc_get_cuda_stream
 #else
       integer                       :: acc_h(nids),transp
       integer,parameter             :: lsacc_sync    = -4
       integer,parameter             :: lsacc_handlek = 4
 #endif
-      type(c_ptr)                   :: cub_h(nids),dummy47
+      type(c_ptr)                   :: cub_h(nids)
+      type(c_ptr), target           :: dummy47
       real(realk) :: p10, nul
       integer(4)  :: stat,curr_id
       logical :: one
