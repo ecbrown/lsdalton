@@ -1808,12 +1808,10 @@ contains
      integer, intent(out)     :: track_priority_list(Nfull)
      !> Orbital contribution to fock matrix
      real(realk), intent(out) :: priority_list(Nfull)
+     real(realk), pointer :: oof(:,:), vvf(:,:)
 
      integer :: ncore, i, j, idx
 
-     if( MyMolecule%mem_distributed )then
-        call lsquit("ERROR(get_fock_priority_list) mem_distributed not implemented",-1)
-     endif
      
      priority_list = 0.0E0_realk
 
@@ -1827,21 +1825,52 @@ contains
      ! Get contribution to fock matrix for a given orbital as the maximum fock
      ! element between the given orbital and all the EOS orbitals.
      if (occ_list) then
-        ! core is excluded later
-        do i=ncore+1,Nfull
+        if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+           call mem_alloc(oof,Nfull,MyFragment%noccEOS)
+           call tensor_fetch_cols(MyMolecule%ooFock,MyFragment%occEOSidx,oof,i8*MyFragment%noccEOS*Nfull)
+           ! core is excluded later
            do j=1,MyFragment%noccEOS
-              idx = MyFragment%occEOSidx(j)
-              priority_list(i) = max(priority_list(i), abs(MyMolecule%ooFock%elm2(idx,i)))
+              do i=ncore+1,Nfull
+                 priority_list(i) = max(priority_list(i), abs(oof(i,j)))
+              end do
            end do
-        end do
+           call mem_dealloc(oof)
+#endif
+        else
+           oof => MyMolecule%ooFock%elm2
+           ! core is excluded later
+           do i=ncore+1,Nfull
+              do j=1,MyFragment%noccEOS
+                 idx = MyFragment%occEOSidx(j)
+                 priority_list(i) = max(priority_list(i), abs(oof(idx,i)))
+              end do
+           end do
+           oof => null()
+        endif
      else
-        do i=1,Nfull
+        if( MyMolecule%mem_distributed )then
+           call mem_alloc(vvf,Nfull,MyFragment%nvirtEOS)
+#ifdef VAR_MPI
+           call tensor_fetch_cols(MyMolecule%vvFock,MyFragment%virtEOSidx,vvf,i8*MyFragment%nvirtEOS*Nfull)
            do j=1,MyFragment%nvirtEOS
-              idx = MyFragment%virtEOSidx(j)
-              priority_list(i) = max(priority_list(i), abs(MyMolecule%vvFock%elm2(idx,i)))
+              do i=1,Nfull
+                 priority_list(i) = max(priority_list(i), abs(vvf(i,j)))
+              end do
            end do
-        end do
-     end if
+           call mem_dealloc(vvf)
+#endif
+        else
+           vvf => MyMolecule%vvFock%elm2
+           do i=1,Nfull
+              do j=1,MyFragment%nvirtEOS
+                 idx = MyFragment%virtEOSidx(j)
+                 priority_list(i) = max(priority_list(i), abs(vvf(idx,i)))
+              end do
+           end do
+           vvf => null()
+        endif
+     endif
 
      ! Sort contribution list and keep only the track list
      do i=1,Nfull
@@ -3807,7 +3836,8 @@ contains
     integer :: i,j,idx,atom_k,nocc,nvirt,nbasis,natoms,k,offset
     integer :: full_orb_idx,fullcomm,fullnode,fullnumnodes,nbasisf,noccf,nvirtf,ncoref
     logical,pointer :: which_atoms(:)
-    real(realk), pointer :: Co(:,:),Cv(:,:),fock(:,:),oofock(:,:),vvfock(:,:),Cfrag(:,:)
+    real(realk), pointer :: Co(:,:),Cv(:,:),fock(:,:),oofock(:,:),vvfock(:,:)
+    real(realk), pointer, contiguous :: Cfrag(:,:),p(:)
     TYPE(MoleculeInfo),pointer      :: molecule1
     TYPE(BASISINFO),pointer         :: basis1
     logical :: use_bg_buf
@@ -3882,18 +3912,18 @@ contains
 
     if( MyMolecule%mem_distributed )then
        !FIXME: in the long run, avoid this, also the statements further down
-       print *,"WARNING(atomic_fragment_basis) converting to full dense, this should be avoided"
-       if (use_bg_buf) then
-          call mem_pseudo_alloc( Co, i8*nbasis, i8*nocc  )
-          call mem_pseudo_alloc( Cv, i8*nbasis, i8*nvirt )
-       else
-          call mem_alloc( Co, nbasis, nocc  )
-          call mem_alloc( Cv, nbasis, nvirt )
-       end if
-#ifdef VAR_MPI
-       call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,Co,i8*nbasis*nocc)
-       call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cv,i8*nbasis*nvirt)
-#endif
+!       print *,"WARNING(atomic_fragment_basis) converting to full dense, this should be avoided"
+!       if (use_bg_buf) then
+!          call mem_pseudo_alloc( Co, i8*nbasis, i8*nocc  )
+!          call mem_pseudo_alloc( Cv, i8*nbasis, i8*nvirt )
+!       else
+!          call mem_alloc( Co, nbasis, nocc  )
+!          call mem_alloc( Cv, nbasis, nvirt )
+!       end if
+!#ifdef VAR_MPI
+!       call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,Co,i8*nbasis*nocc)
+!       call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cv,i8*nbasis*nvirt)
+!#endif
     else
        Co => MyMolecule%Co%elm2
        Cv => MyMolecule%Cv%elm2
@@ -3911,10 +3941,17 @@ contains
        call mem_alloc(Cfrag,nbasis,noccf)
        call mem_alloc(SC,nbasisf,noccf)
     end if
-    do i=1,noccf
-       full_orb_idx = fragment%occAOSidx(i)
-       Cfrag(:,i) = Co(:,full_orb_idx)
-    end do
+
+    if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+       call tensor_fetch_cols(MyMolecule%Co,fragment%occAOSidx(1:noccf),Cfrag,i8*nbasis*noccf)
+#endif
+    else
+       do i=1,noccf
+          full_orb_idx = fragment%occAOSidx(i)
+          Cfrag(:,i) = Co(:,full_orb_idx)
+       end do
+    endif
 
     ! half transformed overlap: SC = Sfragfull Cofrag,  dimension:  (nbasisf,noccf)
     call dec_simple_dgemm(nbasisf,nbasis,noccf,Sfragfull,Cfrag,SC,'N','N')
@@ -3943,10 +3980,18 @@ contains
        call mem_alloc(Cfrag,nbasis,ncoref)
        call mem_alloc(SC,nbasisf,ncoref)
     end if
-    do i=1,ncoref
-       full_orb_idx = fragment%coreidx(i)
-       Cfrag(:,i) = Co(:,full_orb_idx)
-    end do
+
+    if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+       call tensor_fetch_cols(MyMolecule%Co,fragment%coreidx(1:ncoref),Cfrag,i8*nbasis*ncoref)
+#endif
+    else
+       do i=1,ncoref
+          full_orb_idx = fragment%coreidx(i)
+          Cfrag(:,i) = Co(:,full_orb_idx)
+       end do
+    endif
+
     call dec_simple_dgemm(nbasisf,nbasis,ncoref,Sfragfull,Cfrag,SC,'N','N')
 
     do i=1,ncoref
@@ -3971,10 +4016,17 @@ contains
        call mem_alloc(Cfrag,nbasis,nvirtf)
        call mem_alloc(SC,nbasisf,nvirtf)
     end if
-    do i=1,nvirtf
-       full_orb_idx = fragment%virtAOSidx(i)
-       Cfrag(:,i) = Cv(:,full_orb_idx)
-    end do
+
+    if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+       call tensor_fetch_cols(MyMolecule%Cv,fragment%virtAOSidx(1:nvirtf),Cfrag,i8*nbasis*nvirtf)
+#endif
+    else
+       do i=1,nvirtf
+          full_orb_idx = fragment%virtAOSidx(i)
+          Cfrag(:,i) = Cv(:,full_orb_idx)
+       end do
+    endif
     call dec_simple_dgemm(nbasisf,nbasis,nvirtf,Sfragfull,Cfrag,SC,'N','N')
 
     do i=1,nvirtf
@@ -3984,36 +4036,31 @@ contains
     if (use_bg_buf) then
        call mem_pseudo_dealloc(SC)
        call mem_pseudo_dealloc(Cfrag)
+       call mem_pseudo_dealloc(Sfragfull)
     else
        call mem_dealloc(SC)
        call mem_dealloc(Cfrag)
+       call mem_dealloc(Sfragfull)
     end if
 
 
     if( MyMolecule%mem_distributed )then
 
        if (use_bg_buf) then
-          call mem_pseudo_dealloc(Cv)
-          call mem_pseudo_dealloc(Co)
-          call mem_pseudo_dealloc(Sfragfull)
-          call mem_pseudo_alloc( fock, i8*nbasis, i8*nbasis )
+       !   call mem_pseudo_dealloc(Cv)
+       !   call mem_pseudo_dealloc(Co)
+       !   call mem_pseudo_alloc( fock, i8*nbasis, i8*nbasis )
        else
-          call mem_dealloc(Cv)
-          call mem_dealloc(Co)
-          call mem_dealloc(Sfragfull)
-          call mem_alloc( fock, nbasis, nbasis )
+       !   call mem_dealloc(Cv)
+       !   call mem_dealloc(Co)
+       !   call mem_alloc( fock, nbasis, nbasis )
        end if
 
-#ifdef VAR_MPI
-       call tensor_gather(1.0E0_realk,MyMolecule%fock,0.0E0_realk,fock,i8*nbasis*nbasis)
-#endif
+!#ifdef VAR_MPI
+!       call tensor_gather(1.0E0_realk,MyMolecule%fock,0.0E0_realk,fock,i8*nbasis*nbasis)
+!#endif
     else
 
-       if (use_bg_buf) then
-          call mem_pseudo_dealloc(Sfragfull)
-       else
-          call mem_dealloc(Sfragfull)
-       end if
        Co => null()
        Cv => null()
 
@@ -4024,28 +4071,38 @@ contains
 
     ! adjust fock matrix in ao basis
     if(.not. DECinfo%noaofock) then
+
        call mem_alloc(fragment%fock,nbasisf,nbasisf)
        fragment%fock=0.0E0_realk
-       call adjust_square_matrix2(fock,fragment%fock,fragment%basis_idx,&
-            & MyMolecule%nbasis,nbasisf)
+
+       if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+          call tensor_fetch_cols(MyMolecule%fock,fragment%basis_idx,fragment%fock,&
+             &i8*nbasisf*nbasisf,rowsn=fragment%basis_idx)
+#endif
+       else
+          call adjust_square_matrix2(fock,fragment%fock,fragment%basis_idx,&
+             & MyMolecule%nbasis,nbasisf)
+       endif
+
     end if
 
     if( MyMolecule%mem_distributed )then
 
        if (use_bg_buf) then
-          call mem_pseudo_dealloc(fock)
-          call mem_pseudo_alloc(oofock,i8*nocc,i8*nocc)
-          call mem_pseudo_alloc(vvfock,i8*nvirt,i8*nvirt)
+          !call mem_pseudo_dealloc(fock)
+          !call mem_pseudo_alloc(oofock,i8*nocc,i8*nocc)
+          !call mem_pseudo_alloc(vvfock,i8*nvirt,i8*nvirt)
        else
-          call mem_dealloc(fock)
-          call mem_alloc(oofock,nocc,nocc)
-          call mem_alloc(vvfock,nvirt,nvirt)
+          !call mem_dealloc(fock)
+          !call mem_alloc(oofock,nocc,nocc)
+          !call mem_alloc(vvfock,nvirt,nvirt)
        end if
 
-#ifdef VAR_MPI
-       call tensor_gather(1.0E0_realk,MyMolecule%oofock,0.0E0_realk,oofock,i8*nocc*nocc   )
-       call tensor_gather(1.0E0_realk,MyMolecule%vvfock,0.0E0_realk,vvfock,i8*nvirt*nvirt )
-#endif
+!#ifdef VAR_MPI
+!       call tensor_gather(1.0E0_realk,MyMolecule%oofock,0.0E0_realk,oofock,i8*nocc*nocc   )
+!       call tensor_gather(1.0E0_realk,MyMolecule%vvfock,0.0E0_realk,vvfock,i8*nvirt*nvirt )
+!#endif
 
     else
        fock => null()
@@ -4061,13 +4118,27 @@ contains
 
     ! Occ-occ block  (valence-valence for frozen core)
     call mem_alloc(fragment%ppfockLOC,fragment%noccLOC,fragment%noccLOC)
-    call adjust_square_matrix2(oofock,fragment%ppfockLOC,fragment%occAOSidx,&
-         & MyMolecule%nocc,fragment%noccAOS)
+    if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+       call tensor_fetch_cols(MyMolecule%oofock,fragment%occAOSidx,fragment%ppfockLOC,&
+          &i8*fragment%noccAOS**2,rowsn=fragment%occAOSidx)
+#endif
+    else
+       call adjust_square_matrix2(oofock,fragment%ppfockLOC,fragment%occAOSidx,&
+          & MyMolecule%nocc,fragment%noccAOS)
+    endif
 
     ! Virtual-virtual block
     call mem_alloc(fragment%qqfockLOC,fragment%nvirtLOC,fragment%nvirtLOC)
-    call adjust_square_matrix2(vvfock,fragment%qqfockLOC,fragment%virtAOSidx,&
-         & MyMolecule%nvirt,fragment%nvirtAOS)
+    if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+       call tensor_fetch_cols(MyMolecule%vvfock,fragment%virtAOSidx,fragment%qqfockLOC,&
+          &i8*fragment%nvirtAOS**2,rowsn=fragment%virtAOSidx)
+#endif
+    else
+       call adjust_square_matrix2(vvfock,fragment%qqfockLOC,fragment%virtAOSidx,&
+          & MyMolecule%nvirt,fragment%nvirtAOS)
+    endif
 
     ! Core-core block
     if(fragment%ncore>0) then
@@ -4077,13 +4148,13 @@ contains
     end if
 
     if( MyMolecule%mem_distributed )then
-       if (use_bg_buf) then
-          call mem_pseudo_dealloc(vvfock)
-          call mem_pseudo_dealloc(oofock)
-       else
-          call mem_dealloc(vvfock)
-          call mem_dealloc(oofock)
-       end if
+       !if (use_bg_buf) then
+       !   call mem_pseudo_dealloc(vvfock)
+       !   call mem_pseudo_dealloc(oofock)
+       !else
+       !   call mem_dealloc(vvfock)
+       !   call mem_dealloc(oofock)
+       !end if
     else
        oofock => null()
        vvfock => null()
