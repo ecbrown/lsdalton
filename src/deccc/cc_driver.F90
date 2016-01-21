@@ -3834,7 +3834,11 @@ subroutine ccsolver_free_special(pgmo_up,pgmo_diag,MOinfo,restart,mo_ccsd,pno_cv
    ! free memory from MO-based CCSD
    if(.not. restart)then
       if (mo_ccsd) then
+#ifdef VAR_PGI
+         if (tensor_get_dims_idx(pgmo_diag,2)>1) call tensor_free(pgmo_up)
+#else
          if (pgmo_diag%get_dims_idx(2)>1) call tensor_free(pgmo_up)
+#endif
          call tensor_free(pgmo_diag)
          call mem_dealloc(MOinfo%dimInd1)
          call mem_dealloc(MOinfo%dimInd2)
