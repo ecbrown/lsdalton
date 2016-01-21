@@ -3654,7 +3654,7 @@ DO IODtype=1,nODTypes
    IF(N.NE.TypeOverlapindex(IODtype)%dim)call lsquit('error in selectodtype',lupri)
 ENDDO
 
-IF (IPRINT.GT. 0) THEN
+IF (IPRINT.GT. 1) THEN
    CALL LSHEADER(LUPRI,'Output from SelectODTypesFromODbatch')
    WRITE(LUPRI,'(1X,A,I5)') 'Number of OD-batches', nBatches
    WRITE(LUPRI,'(1X,A,I5)') 'Number of ODtypes   ', nODTypes

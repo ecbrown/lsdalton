@@ -2167,6 +2167,7 @@ IF(RHSpartioning)THEN
    !STEP 1 : Determine which nodes own which part of the lstensor 
    rhs_current => tasks%rhs%first
    IF(tasks%rhs%ntasks.GT.setting%numnodes)call lsquit('MPI MEMDIST RHS error',-1)
+
    DO J=1,tasks%rhs%ntasks
       ! I always set the mynum in the global info of the lstensor
       call set_single_atomspointers(rhs_current,natom1,natom2,atoms1,atoms2)
@@ -2182,6 +2183,7 @@ IF(RHSpartioning)THEN
       IF(rhs_current%full_mol_col)call mem_dealloc(atoms2)
       rhs_current => rhs_current%next
    ENDDO !J
+
    IF(rhs_created)Dmat_rhs%LowerDiagZero = ForceRHSsymDMAT
    !STEP 2 : setup node local info for the memory distributed lstensor
    rhs_current => tasks%rhs%first
@@ -2208,6 +2210,7 @@ IF(RHSpartioning)THEN
       ENDIF
       rhs_current => rhs_current%next
    ENDDO !J
+
    IF(.NOT.LOCALINFOSETUP)THEN
       print*,'WARNING: no RHS tasks for mynum',setting%node
       IF(rhs_created)THEN
@@ -2219,6 +2222,7 @@ IF(RHSpartioning)THEN
          call alloc_build_empty_sublstensor(gabCS_rhs)
       ENDIF
    ENDIF
+
    if(dmat_rhs%ndim5.GT.1) call lsquit('error',-1)
    !STEP 3 : build memory distributed lstensor from scalapack formattet Density matrix
    IF(rhs_created)THEN
@@ -4992,7 +4996,7 @@ IF(sameMOL)THEN
    iPQxyz = IX + 2*IY + 4*IZ
    !iPQxyz  Meaning
    ! 0      no symmetry   
-   IF(setting%scheme%intprint.GT.0)THEN
+   IF(setting%scheme%intprint.GT.1)THEN
       IF(setting%node.EQ.0)THEN
          IF(iPQxyz.EQ. 0)WRITE(lupri,*)'SET_SYMMETRY: No Symmetry' 
          IF(iPQxyz.EQ. 1)WRITE(lupri,*)'SET_SYMMETRY: YZ planar molecule' 
@@ -5901,7 +5905,7 @@ TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
 Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
 integer              :: ndim2(5),nmat
 Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
-Logical              :: MBIE_SCREENINT,LHSGAB
+Logical              :: MBIE_SCREENINT,LHSGAB,ODscreen2
 type(matrix)         :: tmp
 integer              :: AO_order(4)
 INTEGER :: LHS1,LHS2,RHS1,RHS2,nbastLHS1,nbastLHS2,nbastRHS1,nbastRHS2
@@ -5909,7 +5913,7 @@ INTEGER :: nDmatLHS,nDmatRHS,idmat
 LOGICAL :: useAO1,useAO2,LinK,MEMDISTMATRIX
 ODscreen13 = .FALSE.
 LinK = lstype.EQ.'AC_TYPE'
-
+ODscreen = SETTING%SCHEME%OD_SCREEN
 
 NULLIFY(result_tensor)
 NULLIFY(result_tensor_other)
@@ -5943,12 +5947,12 @@ IF (setting%LHSdfull.OR.setting%LHSdmat)THEN
       nbastLHS2 = INT_INPUT%AOdim(LHS2)
       useAO1 = .NOT.INT_INPUT%AO(LHS1)%p%empty
       useAO2 = .NOT.INT_INPUT%AO(LHS2)%p%empty
-      ODscreen = .FALSE. 
+      ODscreen2 = .FALSE. 
       ALLOCATE(dmat_lhs)
       call LSTENSOR_nullify(dmat_lhs)
       call memdist_lstensor_SetupFullinfo(dmat_lhs,&
            &INT_INPUT%AO(LHS1)%p,INT_INPUT%AO(LHS2)%p,&
-           & nbastLHS1,nbastLHS2,nDmatLHS,useAO1,useAO2,ODscreen,lupri)
+           & nbastLHS1,nbastLHS2,nDmatLHS,useAO1,useAO2,ODscreen2,lupri)
       lhs_created = .TRUE.
    ELSE
       !FULL Densities 
@@ -6127,7 +6131,6 @@ ELSE
   write(lupri,*) 'Error in ls_create_lstensor_full, no corresponding case for lstype =',lstype
   CALL LSQUIT('Error in ls_create_lstensor_full, no corresponding case for lstype',-1)
 ENDIF
-ODscreen = SETTING%SCHEME%OD_SCREEN
 
 !call lstimer('cr-B',ts,te,6)
 ! Set up result tensor based on Spec and AOs

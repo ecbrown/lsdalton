@@ -3203,7 +3203,7 @@ Integer,intent(IN)                    :: iprint,iunit
 integer :: iAO
 logical :: doall
 
-IF (iprint.GE.1) THEN
+IF (iprint.GT.1) THEN
   WRITE(IUNIT,'(A,I4)') 'Printing reduced screening information with print level',iprint
   IF (redCS%isset) THEN
 #ifdef VAR_MPI
