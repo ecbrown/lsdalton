@@ -649,7 +649,7 @@ module matrix_operations_scalapack
      implicit none
      TYPE(Matrix) :: A
      integer :: i,j
-#ifdef VAR_SCALAPACK        
+#ifdef VAR_SCALAPACK             
      do i=1,A%localnrow
         do j=1,A%localncol
            A%p(i,j)=scalapack_mynum+1
@@ -916,11 +916,14 @@ module matrix_operations_scalapack
 
     IF(LLD.LT.fullrow)call lsquit('Error in mat_scalapack_add_block',-1)
     call mem_alloc(Atmp,LLD,fullcol)
+    !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(I,J) SHARED(fullcol,&
+    !$OMP fullrow,Afullblock,Atmp)
     DO J=1,fullcol
        DO I=1,fullrow
           Atmp(I,J) = Afullblock(I,J)
        ENDDO
     ENDDO
+    !$OMP END PARALLEL DO
     CALL PDGEADD('N',fullrow,fullcol,alpha,Atmp,1,1,DESC_AF, &
                & beta,A%p,insertrow,insertcol,DESC_A)
     call mem_dealloc(Atmp)
@@ -976,11 +979,14 @@ module matrix_operations_scalapack
 
     IF(LLD.LT.fullrow)call lsquit('Error in mat_scalapack_add_block_owner',-1)
     call mem_alloc(Atmp,LLD,fullcol)
+    !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(I,J) SHARED(fullcol,&
+    !$OMP fullrow,Afullblock,Atmp)
     DO J=1,fullcol
        DO I=1,fullrow
           Atmp(I,J) = Afullblock(I,J)
        ENDDO
     ENDDO
+    !$OMP END PARALLEL DO
     IF(infpar%mynum.EQ.infpar%master)THEN
        CALL PDGEADD('N',fullrow,fullcol,1.0_realk,Atmp,1,1,DESC_AF, &
             & 1.0_realk,A%p,insertrow,insertcol,DESC_A)
@@ -1093,11 +1099,14 @@ module matrix_operations_scalapack
     CALL PDGEADD('N',fullrow,fullcol,1.0_realk,A%p,insertrow,insertcol,DESC_A, &
                & 0.0_realk,Atmp,1,1,DESC_AF)
 
+    !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(I,J) SHARED(fullcol,&
+    !$OMP fullrow,Afullblock,Atmp)
     DO J=1,fullcol
        DO I=1,fullrow
           Afullblock(I,J) = Atmp(I,J)
        ENDDO
     ENDDO
+    !$OMP END PARALLEL DO
 
     call mem_dealloc(Atmp)
 #endif
@@ -2354,8 +2363,10 @@ module matrix_operations_scalapack
      call ls_mpibcast(a,B%nrow,infpar%master,SLGrid%comm)    
      
      !scale c if needed
-     if ((C%localnrow*C%localncol.NE. 0) .and. (AB(2)/= 1.0E0_realk))THEN
-       CALL DSCAL(C%localnrow*C%localncol,AB(2),C%p,1)
+     if (ABS(AB(2)) .LT. 1.0E-20_realk)THEN
+        CALL LS_DZERO(C%p,C%localnrow*C%localncol)
+     elseif ((C%localnrow*C%localncol.NE. 0) .and. (AB(2)/= 1.0E0_realk))THEN
+        CALL DSCAL(C%localnrow*C%localncol,AB(2),C%p,1)
      endif
 
      !transpose in a halfway efficient way, thus it is recommended to rewrite the
@@ -2520,6 +2531,7 @@ module matrix_operations_scalapack
      REAL(REALK)  :: MAXA
      !mpi stuff:
      integer(kind=ls_mpik) :: ierr, comm, one,two,zero,pos_mpi(2)
+     pos=0
 #ifdef VAR_SCALAPACK
      one=1
      two=2
@@ -2577,6 +2589,7 @@ module matrix_operations_scalapack
      INTEGER      :: DESC_A(9), i,j
      REAL(REALK)  :: MAXA
      integer(kind=ls_mpik) :: ierr, comm, one,two,zero,pos_mpi(2)
+     pos=0
 #ifdef VAR_SCALAPACK
      one=1
      two=2
@@ -2586,7 +2599,7 @@ module matrix_operations_scalapack
 
      val=huge(0.0)
      pos_mpi = 0
-     !max localy
+     !min localy
      DO j=1,A%localncol
         DO i=1,A%localnrow
            if (A%p(i,j) .LT. val) then
@@ -3706,7 +3719,7 @@ module matrix_operations_scalapack
    real(REALK),allocatable :: diag(:),diag2(:)
    real(REALK),pointer :: diag3(:)
    logical :: logi
-   INTEGER :: n1,n2,TMP(4),nocc,symm,mynum,nbuffer,bufferproc
+   INTEGER :: n1,n2,TMP(4),nocc,symm,mynum,nbuffer,bufferproc,tmp2(2)
    real(REALK) :: PDLATRA, DDOT,omega
 #ifdef VAR_SCALAPACK
    integer :: localnrow(0:infpar%nodtot-1),loc,glb,l,nelemst,max_block_idx
@@ -3877,9 +3890,12 @@ module matrix_operations_scalapack
       !CALL DGEBR2D(SLGrid%ictxt,'A','I',B%nrow,1,diag,B%nrow,&
       !   &SLGrid%myrow,SLGrid%mycol)
       call ls_mpibcast(diag,B%nrow,infpar%master,SLGrid%comm)
-      if (B%localnrow*B%localncol.NE. 0 .and. (AB(2) /= 1.0E0_realk))THEN
-        CALL DSCAL(B%localnrow*B%localncol,AB(2),B%p,1)
+      if (ABS(AB(2)) .LT. 1.0E-20_realk)THEN
+         CALL LS_DZERO(B%p,B%localnrow*B%localncol)
+      elseif (B%localnrow*B%localncol.NE. 0 .and. (AB(2) /= 1.0E0_realk))THEN
+         CALL DSCAL(B%localnrow*B%localncol,AB(2),B%p,1)
       endif
+
       if ((T(1)=='t').or.(T(1)=='T')) then
         CALL PDM_DSCINIT(DESC_A,A)
         CALL PDM_DSCINIT(DESC_C,C)
@@ -3922,47 +3938,48 @@ module matrix_operations_scalapack
    ! using AF for val and tmp(1:2) for pos to reuse variables
    ! tmp(3) for comm and tmp(4) for ierr 
      AF=-huge(0.0)
-
+     tmp2(1)=1; tmp2(2)=1
      !max localy
      DO j=1,A%localncol
         DO i=1,A%localnrow
            if (A%p(i,j) > AF) then
               AF = A%p(i,j)
-              tmp(1)=i; tmp(2)=j
+              tmp2(1)=i; tmp2(2)=j
            endif
         ENDDO
      ENDDO
 
      !convert local positions into global positions
-     tmp(1) = indxl2g(tmp(1),BLOCK_SIZE,SLGrid%myrow,0,SLGrid%nprow)
-     tmp(2) = indxl2g(tmp(2),BLOCK_SIZE,SLGrid%mycol,0,SLGrid%npcol)
+     tmp2(1) = indxl2g(tmp2(1),BLOCK_SIZE,SLGrid%myrow,0,SLGrid%nprow)
+     tmp2(2) = indxl2g(tmp2(2),BLOCK_SIZE,SLGrid%mycol,0,SLGrid%npcol)
      tmpi=tmp
 
      !gather local max values and ther position
-     call MPI_GATHER(AF,one,MPI_DOUBLE_PRECISION,AB,one,MPI_DOUBLE_PRECISION,zero,SLGrid%comm,tmpi(4))
-     call MPI_GATHER(tmpi,two,MPI_INTEGER,n1,two,MPI_INTEGER,zero,SLGrid%comm,tmpi(4))
+     call MPI_GATHER(AF,one,MPI_DOUBLE_PRECISION,AB,one,MPI_DOUBLE_PRECISION,zero,SLGrid%comm,ierr)
+     call MPI_GATHER(tmp2,two,MPI_INTEGER,n1,two,MPI_INTEGER,zero,SLGrid%comm,ierr)
    CASE(Job_min)
    ! using AF for val and tmp(1:2) for pos to reuse variables
    ! tmp(3) for comm and tmp(4) for ierr 
      AF=huge(0.0)
+     tmp2(1)=1; tmp2(2)=1
 
      !min localy
      DO j=1,A%localncol
         DO i=1,A%localnrow
            if (A%p(i,j) < AF) then
               AF = A%p(i,j)
-              tmp(1)=i; tmp(2)=j
+              tmp2(1)=i; tmp2(2)=j
            endif
         ENDDO
      ENDDO
      !convert local positions into global positions
-     tmp(1) = indxl2g(tmp(1),BLOCK_SIZE,SLGrid%myrow,0,SLGrid%nprow)
-     tmp(2) = indxl2g(tmp(2),BLOCK_SIZE,SLGrid%mycol,0,SLGrid%npcol)
+     tmp2(1) = indxl2g(tmp2(1),BLOCK_SIZE,SLGrid%myrow,0,SLGrid%nprow)
+     tmp2(2) = indxl2g(tmp2(2),BLOCK_SIZE,SLGrid%mycol,0,SLGrid%npcol)
      tmpi=tmp
 
      !gather local max values and ther position
-     call MPI_GATHER(AF,one,MPI_DOUBLE_PRECISION,AB,one,MPI_DOUBLE_PRECISION,zero,SLGrid%comm,tmpi(4))
-     call MPI_GATHER(tmpi,two,MPI_INTEGER,n1,two,MPI_INTEGER,zero,SLGrid%comm,tmpi(4))
+     call MPI_GATHER(AF,one,MPI_DOUBLE_PRECISION,AB,one,MPI_DOUBLE_PRECISION,zero,SLGrid%comm,ierr)
+     call MPI_GATHER(tmp2,two,MPI_INTEGER,n1,two,MPI_INTEGER,zero,SLGrid%comm,ierr)
 
    CASE(Job_absmax)
       AF = 0.0E0_realk

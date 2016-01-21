@@ -1799,6 +1799,9 @@ MODULE matrix_operations
          TYPE(Matrix), INTENT(IN)    :: a
          integer, optional           :: pos(2)
          integer                     :: tmp(2)
+         val = 0.0E0_realk
+         tmp(1) = 1
+         tmp(2) = 1
 
          if (info_memory) write(mat_lu,*) 'Before mat_max_elm: mem_allocated_global =', mem_allocated_global
          !if (INFO_TIME_MAT) CALL LSTIMER('START ',mat_TSTR,mat_TEN,mat_lu)
@@ -1834,7 +1837,9 @@ MODULE matrix_operations
          TYPE(Matrix), INTENT(IN)    :: a
          integer, optional           :: pos(2)
          integer                     :: tmp(2)
-
+         val = 0.0E0_realk
+         tmp(1) = 1
+         tmp(2) = 1
          if (info_memory) write(mat_lu,*) 'Before mat_min_elm: mem_allocated_global =', mem_allocated_global
 
          select case(matrix_type)
@@ -1868,6 +1873,8 @@ MODULE matrix_operations
          TYPE(Matrix), INTENT(IN)    :: a
          INTEGER, INTENT(OUT)        :: pos
          REAL(REALK),  INTENT(OUT)   :: val
+         pos=1
+         val = 0.0E0_realk
 
          !if (INFO_TIME_MAT) CALL LSTIMER('START ',mat_TSTR,mat_TEN,mat_lu)
          if (a%nrow /= a%ncol) then

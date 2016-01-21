@@ -335,13 +335,13 @@ real(realk) :: rtmp
  enddo
 
  do i=1,nocc
-       j=idamax(n-i+1,occnum(i),1)
-       j=j+i-1
-       if (j.gt.i) then
-        call dswap(n, CMO(j,1),n,CMO(i,1),n)   
-        tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
-        rtmp=occnum(i); occnum(i)=occnum(j); occnum(j)=rtmp
-       endif
+    j=idamax(n-i+1,occnum(i),1)
+    j=j+i-1
+    if (j.gt.i) then
+       call dswap(n, CMO(j,1),n,CMO(i,1),n)   
+       tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
+       rtmp=occnum(i); occnum(i)=occnum(j); occnum(j)=rtmp
+    endif
  enddo
  call mem_dealloc(occnum)
 
@@ -350,17 +350,17 @@ real(realk) :: rtmp
  ! --> "core" OAOs before "valence" OAOs
  call mem_alloc(occnum,nocc)
  do i=1,nocc
-   occnum(i) = ddot(ncore,CMO(i,1),n,CMO(i,1),n) 
+    occnum(i) = ddot(ncore,CMO(i,1),n,CMO(i,1),n) 
  enddo
-
+ 
  do i=1,ncore
-       j=idamax(nocc-i+1,occnum(i),1)
-       j=j+i-1
-       if (j.gt.i) then
-        call dswap(n, CMO(j,1),n,CMO(i,1),n)   
-        tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
-        rtmp=occnum(i); occnum(i)=occnum(j); occnum(j)=rtmp
-       endif
+    j=idamax(nocc-i+1,occnum(i),1)
+    j=j+i-1
+    if (j.gt.i) then
+       call dswap(n, CMO(j,1),n,CMO(i,1),n)   
+       tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
+       rtmp=occnum(i); occnum(i)=occnum(j); occnum(j)=rtmp
+    endif
  enddo
  call mem_dealloc(occnum)
  
@@ -405,57 +405,57 @@ data iter /0/
 
   call mem_alloc(mx,nvirt+1)
 
- do 
-
-  changes=0
-
-  do i=ncore+1,nocc
-
-!$OMP PARALLEL DO DEFAULT(SHARED)  PRIVATE(j,tmp,spread,T) &
-!$OMP FIRSTPRIVATE(CMO,uindex) SCHEDULE(DYNAMIC,1) 
-     do j=nocc,n
-
-       if (j.gt.nocc) then
-        call dswap(n, CMO(j,1),n,CMO(i,1),n)   
-        tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
-       endif
-
-       call leastchange_blocktransf(T,CMO,n,nocc,ncore)
-       call leastchange_orbspread(spread,uindex,n,T,&
-           &DIPX,DIPY,DIPZ,SECX,SECY,SECZ)
-
-       if (j.gt.nocc) then
-        call dswap(n, CMO(j,1),n,CMO(i,1),n)   
-        tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
-       endif
-
-       mx(j-nocc+1) = spread(idamax(n,spread,1))
-
+  do 
+     
+     changes=0
+     
+     do i=ncore+1,nocc
+        
+        !$OMP PARALLEL DO DEFAULT(SHARED)  PRIVATE(j,tmp,spread,T) &
+        !$OMP FIRSTPRIVATE(CMO,uindex) SCHEDULE(DYNAMIC,1) 
+        do j=nocc,n
+           
+           if (j.gt.nocc) then
+              call dswap(n, CMO(j,1),n,CMO(i,1),n)   
+              tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
+           endif
+           
+           call leastchange_blocktransf(T,CMO,n,nocc,ncore)
+           call leastchange_orbspread(spread,uindex,n,T,&
+                &DIPX,DIPY,DIPZ,SECX,SECY,SECZ)
+           
+           if (j.gt.nocc) then
+              call dswap(n, CMO(j,1),n,CMO(i,1),n)   
+              tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
+           endif
+           
+           mx(j-nocc+1) = spread(idamax(n,spread,1))
+           
+        enddo
+        !$OMP END PARALLEL DO
+        
+        idx=leastchange_idmin(nvirt+1,mx) 
+        j= idx + nocc - 1
+        
+        if (j.gt.nocc) then
+           call dswap(n, CMO(i,1),n,CMO(j,1),n) 
+           tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
+           changes = changes+1
+        endif
+        
      enddo
-!$OMP END PARALLEL DO
-
-     idx=leastchange_idmin(nvirt+1,mx) 
-     j= idx + nocc - 1
-
-     if (j.gt.nocc) then
-       call dswap(n, CMO(i,1),n,CMO(j,1),n) 
-       tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
-       changes = changes+1
-     endif
-
+     
+     iter = iter + 1
+     write(*,'(2X,I4,1X,A,I4,1X,A,F8.5)') &
+          &     iter, 'Changes= ', changes, 'Max spread= ', mx(idx)
+     
+     if (changes.eq. 0) exit
+     
   enddo
-
- iter = iter + 1
- write(*,'(2X,I4,1X,A,I4,1X,A,F8.5)') &
- &     iter, 'Changes= ', changes, 'Max spread= ', mx(idx)
-
- if (changes.eq. 0) exit
-
- enddo
-
- call mem_dealloc(propint)
- call mem_dealloc(mx)
-
+  
+  call mem_dealloc(propint)
+  call mem_dealloc(mx)
+  
 end subroutine leastchange_rowsort_bf
 
 end module leastchange_module
