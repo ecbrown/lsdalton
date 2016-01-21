@@ -179,8 +179,8 @@ module cc_tools_module
       nor = no * (no + 1) / 2
 
 #ifdef VAR_PGI
-      nvrs = tpl%tdim(2)
-      nors = tpl%tdim(1)
+      nvrs = tensor_get_tdim_idx(tpl,2)
+      nors = tensor_get_tdim_idx(tpl,1)
 #else
       nvrs = tpl%get_tdim_idx(2)
       nors = tpl%get_tdim_idx(1)
@@ -217,7 +217,7 @@ module cc_tools_module
          !get offset for tile counting
 #ifdef VAR_PGI
          do j=1,tpl%mode
-            otpl(j)=(otpl(j)-1)*tpl%tdim(j)
+            otpl(j)=(otpl(j)-1)*tensor_get_tdim_idx(tpl,j)
          enddo
 #else
          do j=1,tpl%get_mode()
@@ -242,8 +242,8 @@ module cc_tools_module
                call calc_i_geq_j(gcged,nv,c,d)
 
 #ifdef VAR_PGI
-               mtile = [ (c-1)/t2%tdim(1)+1 , (d-1)/t2%tdim(2)+1,&
-                       & (j-1)/t2%tdim(3)+1,  (i-1)/t2%tdim(4)+1 ]
+               mtile = [ (c-1)/tensor_get_tdim_idx(t2,1)+1 , (d-1)/tensor_get_tdim_idx(t2,2)+1,&
+                       & (j-1)/tensor_get_tdim_idx(t2,3)+1,  (i-1)/tensor_get_tdim_idx(t2,4)+1 ]
 
                ctile = get_cidx(mtile,t2%ntpm,tensor_get_mode(t2))
 #else
