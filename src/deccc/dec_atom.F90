@@ -4078,7 +4078,7 @@ contains
        if( MyMolecule%mem_distributed )then
 #ifdef VAR_MPI
           call tensor_fetch_cols(MyMolecule%fock,fragment%basis_idx,fragment%fock,&
-             &i8*nbasisf*nbasisf,rowsn=fragment%basis_idx)
+             &i8*nbasisf*nbasisf,rowsn=fragment%basis_idx,symmetric=.true.)
 #endif
        else
           call adjust_square_matrix2(fock,fragment%fock,fragment%basis_idx,&
@@ -4121,7 +4121,7 @@ contains
     if( MyMolecule%mem_distributed )then
 #ifdef VAR_MPI
        call tensor_fetch_cols(MyMolecule%oofock,fragment%occAOSidx,fragment%ppfockLOC,&
-          &i8*fragment%noccAOS**2,rowsn=fragment%occAOSidx)
+          &i8*fragment%noccAOS**2,rowsn=fragment%occAOSidx,symmetric=.true.)
 #endif
     else
        call adjust_square_matrix2(oofock,fragment%ppfockLOC,fragment%occAOSidx,&
@@ -4133,7 +4133,7 @@ contains
     if( MyMolecule%mem_distributed )then
 #ifdef VAR_MPI
        call tensor_fetch_cols(MyMolecule%vvfock,fragment%virtAOSidx,fragment%qqfockLOC,&
-          &i8*fragment%nvirtAOS**2,rowsn=fragment%virtAOSidx)
+          &i8*fragment%nvirtAOS**2,rowsn=fragment%virtAOSidx,symmetric=.true.)
 #endif
     else
        call adjust_square_matrix2(vvfock,fragment%qqfockLOC,fragment%virtAOSidx,&
