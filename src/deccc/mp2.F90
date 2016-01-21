@@ -5126,7 +5126,7 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
    call tensor_contract(omega2,'Omega(abij)=t2(acij)F(cb)',       t2,vvf,                   force_sync=.true.)
    call tensor_contract(omega2,'Omega(abij)+=alpha*t2(abik)F(kj)',t2,oof,alpha=-1.0E0_realk,force_sync=.true.)
 
-#ifdef VAR_PGII
+#ifdef VAR_PGI
    call tensor_ainit(Pijab_om2,tensor_get_dims(omega2),4,local=local,tdims=tensor_get_tdim(omega2),atype="TDAR",&
       &fo=int(omega2%offset,kind=tensor_int),bg=bg)
 #else

@@ -2444,11 +2444,19 @@ contains
     time_cont4_tot = 0.0E0_realk
 
 
+#ifdef VAR_PGI
+    nb = tensor_get_dims_idx(trafo1,1)
+    n1 = tensor_get_dims_idx(trafo1,2)
+    n2 = tensor_get_dims_idx(trafo2,2)
+    n3 = tensor_get_dims_idx(trafo3,2)
+    n4 = tensor_get_dims_idx(trafo4,2)
+#else
     nb = trafo1%get_dims_idx(1)
     n1 = trafo1%get_dims_idx(2)
     n2 = trafo2%get_dims_idx(2)
     n3 = trafo3%get_dims_idx(2)
     n4 = trafo4%get_dims_idx(2)
+#endif
     !Get default splits, they should never be the ones used later
     n1s = get_split_scheme_0(n1)
     n2s = get_split_scheme_0(n2)
@@ -2458,18 +2466,32 @@ contains
     !If the dim in the trafo matrix corresponds to the trafo dim then the
     !segmets are set to the same lengths. Same dimensions are required to
     !have the same segmenting, therefore it may be overwritten several times
+#ifdef VAR_PGI
+    do i = 1, integral%mode
+       if(integral%dims(i) == n1) n1s = tensor_get_tdim_idx(integral,i)
+       if(integral%dims(i) == n2) n2s = tensor_get_tdim_idx(integral,i)
+       if(integral%dims(i) == n3) n3s = tensor_get_tdim_idx(integral,i)
+       if(integral%dims(i) == n4) n4s = tensor_get_tdim_idx(integral,i)
+    enddo
+    if( tensor_get_dims_idx(integral,1) /= n1 .or. tensor_get_dims_idx(integral,2) /= n2 .or. &
+         & tensor_get_dims_idx(integral,3) /= n3 .or. tensor_get_dims_idx(integral,4) /= n4)then
+       call lsquit("ERROR(get_mo_integral_par)wrong dimensions of the integrals&
+            & or the transformation matrices",-1)
+    endif
+#else
     do i = 1, integral%get_mode()
        if(integral%get_dims_idx(i) == n1) n1s = integral%get_tdim_idx(i)
        if(integral%get_dims_idx(i) == n2) n2s = integral%get_tdim_idx(i)
        if(integral%get_dims_idx(i) == n3) n3s = integral%get_tdim_idx(i)
        if(integral%get_dims_idx(i) == n4) n4s = integral%get_tdim_idx(i)
     enddo
-
     if( integral%get_dims_idx(1) /= n1 .or. integral%get_dims_idx(2) /= n2 .or. &
          & integral%get_dims_idx(3) /= n3 .or. integral%get_dims_idx(4) /= n4)then
        call lsquit("ERROR(get_mo_integral_par)wrong dimensions of the integrals&
             & or the transformation matrices",-1)
     endif
+#endif
+
     bs = get_split_scheme_0(nb)
 
     IF(DECinfo%useIchor)THEN
@@ -3006,7 +3028,11 @@ contains
              !TODO: introduce OMP in order to speed up the routine
              do t1 = 1, integral%ntpm(1)
 
+#ifdef VAR_PGI
+                startA = 1 + (t1-1)*tensor_get_tdim_idx(integral,1)
+#else
                 startA = 1 + (t1-1)*integral%get_tdim_idx(1)
+#endif
                 if(((n1-(t1-1)*n1s)/n1s)>=1)then
                    ndimA=n1s
                 else
@@ -3023,7 +3049,11 @@ contains
 
                 do t2 = 1, integral%ntpm(2)
 
+#ifdef VAR_PGI
+                   startB = 1 + (t2-1)*tensor_get_tdim_idx(integral,2)
+#else
                    startB = 1 + (t2-1)*integral%get_tdim_idx(2)
+#endif
                    if(((n2-(t2-1)*n2s)/n2s)>=1)then
                       ndimB=n2s
                    else
@@ -3040,7 +3070,11 @@ contains
 
                    do t3 = 1, integral%ntpm(3)
 
+#ifdef VAR_PGI
+                      startC = 1 + (t3-1)*tensor_get_tdim_idx(integral,3)
+#else
                       startC = 1 + (t3-1)*integral%get_tdim_idx(3)
+#endif
                       if(((n3-(t3-1)*n3s)/n3s)>=1)then
                          ndimC=n3s
                       else
@@ -3057,7 +3091,11 @@ contains
 
                       do t4 = 1, integral%ntpm(4)
 
+#ifdef VAR_PGI
+                         startD = 1 + (t4-1)*tensor_get_tdim_idx(integral,4)
+#else
                          startD = 1 + (t4-1)*integral%get_tdim_idx(4)
+#endif
                          if(((n4-(t4-1)*n4s)/n4s)>=1)then
                             ndimD=n4s
                          else
@@ -3069,7 +3107,11 @@ contains
                          k = lg
 
 
+#ifdef VAR_PGI
+                         tilenr=get_cidx([t1,t2,t3,t4],integral%ntpm,tensor_get_mode(integral))
+#else
                          tilenr=get_cidx([t1,t2,t3,t4],integral%ntpm,integral%get_mode())
+#endif
 
                          bidx = mod(buf_sent,nbuffs)+1
 
@@ -3208,19 +3250,32 @@ contains
 
           call time_start_phase(PHASE_WORK, twall = time_int1 )
           call tensor_ainit(Cint, [nb,nb,la,lg], 4, local=local, atype="TDAR", tdims=[bs,bs,as,gs])
-          do i = 1, Cint%get_nlti()
 
+#ifdef VAR_PGI
+          do i = 1, Cint%nlti
+             call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,tensor_get_mode(Cint))
+#else
+          do i = 1, Cint%get_nlti()
              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
+#endif
+
 
              ndimA  = Cint%ti(i)%d(1)
              ndimB  = Cint%ti(i)%d(2)
              ndimC  = Cint%ti(i)%d(3)
              ndimD  = Cint%ti(i)%d(4)
 
+#ifdef VAR_PGI
+             startA = 1  + (starts(1)-1)*tensor_get_tdim_idx(Cint,1)
+             startB = 1  + (starts(2)-1)*tensor_get_tdim_idx(Cint,2)
+             startC = fa + (starts(3)-1)*tensor_get_tdim_idx(Cint,3)
+             startD = fg + (starts(4)-1)*tensor_get_tdim_idx(Cint,4)
+#else
              startA = 1  + (starts(1)-1)*Cint%get_tdim_idx(1)
              startB = 1  + (starts(2)-1)*Cint%get_tdim_idx(2)
              startC = fa + (starts(3)-1)*Cint%get_tdim_idx(3)
              startD = fg + (starts(4)-1)*Cint%get_tdim_idx(4)
+#endif
 
              call II_GET_ERI_INTEGRALBLOCK_INQUIRE(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                 & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
