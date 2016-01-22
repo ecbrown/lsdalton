@@ -2045,81 +2045,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !VVOO
         if ( Ccmodel > MODEL_CC2 ) then
 
-           call calculate_vvoo(nb,no,nv,la,lg,fa,fg,w0%d,w1%d,w2%d,w3%d,yo,yv,xv,gvvooa,scheme)
+           call calculate_vvoo(nb,no,nv,la,lg,fa,fg,w0%d,w1%d,w2%d,w3%d,&
+                 &yo,yv,xv,gvvooa,scheme,lock_outside)
 
         endif
 
-        ! I [alpha l gamma delta] * Lambda^h [delta c] = I[alpha l gamma c]
-        call dgemm('n','n',lg*la*no,nv,nb,1.0E0_realk,w1%d,la*no*lg,yv,nb,0.0E0_realk,w3%d,la*no*lg) !`DIL: w1,w3 in use
-#ifdef VAR_MPI
-        call lsmpi_poke()
-#endif
-        !I [alpha l gamma c] * u [l gamma c j]  =+ Gbi [alpha j]
-        call dgemm('n','n',la,no,nv*no*lg,1.0E0_realk,w3%d,la,uigcj%d,nv*no*lg,1.0E0_realk,Gbi(fa),nb) !`DIL: w3,uigcj in use
-#ifdef VAR_MPI
-        call lsmpi_poke()
-#endif
+        call calculate_Gbi_and_voov(nb,no,nv,la,lg,fa,fg,w0%d,w1%d,w2%d,w3%d,&
+              &yo,yv,xv,uigcj%d,Gbi,gvoova,scheme,ccmodel,lock_outside)
 
-        if ( Ccmodel > MODEL_CC2 ) then
-
-           !Reorder I [alpha j gamma b]                      -> I [alpha j b gamma]
-           call array_reorder_4d(1.0E0_realk,w3%d,la,no,lg,nv,[1,2,4,3],0.0E0_realk,w2%d) !`DIL: w3,w2 in use
-           ! gvoov = (vo|ov) constructed from w2%d               = I [alpha j b  gamma]
-           !I [alpha  j b gamma] * Lambda^h [gamma i]          = I [alpha j b i]
-           call dgemm('n','n',la*no*nv,no,lg,1.0E0_realk,w2%d,la*no*nv,yo(fg),nb,0.0E0_realk,w1%d,la*no*nv) !`DIL: w2,w1 in use
-#ifdef VAR_MPI
-           call lsmpi_poke()
-#endif
-
-           !Lambda^p [alpha a]^T * I [alpha j b i]             =+ gvoov [a j b i]
-!          scheme=sch3 !`DIL: remove
-           if(scheme==4)then
-              call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w1%d,la,1.0E0_realk,gvoova%elm1,nv)
-           else if(scheme==3.or.scheme==2)then
-#ifdef VAR_MPI
-              call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w1%d,la,0.0E0_realk,w2%d,nv)
-              call time_start_phase(PHASE_COMM, at = time_intloop_work)
-              if( .not. alloc_in_dummy.and.lock_outside )call tensor_lock_wins(gvoova,'s',mode)
-              call tensor_add(gvoova,1.0E0_realk,w2%d,wrk = w3%d, iwrk=w3%n)
-              call time_start_phase(PHASE_WORK, at = time_intloop_comm)
-           else if(scheme==1)then !`DIL: Tensor contraction 3
-              if(DIL_DEBUG) then
-                 write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 3:")')&
-                    &infpar%lg_mynum,infpar%mynum
-              endif
-              tcs='D(a,j,b,i)+=L(u,a)*R(u,j,b,i)'
-              call dil_clean_tens_contr(tch2)
-              call dil_set_tens_contr_args(tch2,'d',errc,tens_distr=gvoova)
-              if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC3: DA: ',infpar%lg_mynum,errc
-              if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Destination arg set failed!',-1)
-              tens_rank=2; tens_dims(1:tens_rank)=(/nb,nv/)
-              call dil_set_tens_contr_args(tch2,'l',errc,tens_rank,tens_dims,xv)
-              if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC3: LA: ',infpar%lg_mynum,errc
-              if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Left arg set failed!',-1)
-              tens_rank=4; tens_dims(1:tens_rank)=(/la,no,nv,no/); tens_bases(1:tens_rank)=(/fa-1_INTD,0,0,0/)
-              call dil_set_tens_contr_args(tch2,'r',errc,tens_rank,tens_dims,w1%d,tens_bases)
-              if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC3: RA: ',infpar%lg_mynum,errc
-              if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Right arg set failed!',-1)
-              call dil_set_tens_contr_spec(tch2,tcs,errc,&
-                 &ldims=(/int(la,INTD),int(nv,INTD)/),lbase=(/int(fa-1,INTD),0_INTD/),&
-                 &rdims=(/int(la,INTD),int(no,INTD),int(nv,INTD),int(no,INTD)/),rbase=(/int(fa-1,INTD),0_INTD,0_INTD,0_INTD/))
-              if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC3: CC: ',infpar%lg_mynum,errc
-              if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Contr spec set failed!',-1)
-              dil_mem=dil_get_min_buf_size(tch2,errc)
-              if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC3: BS: ',infpar%lg_mynum,errc,dil_mem
-              if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Buf size set failed!',-1)
-              dil_mem=dil_buf_size*8_INTL; call dil_prepare_buffer(tch2,dil_mem,errc,dil_buffer)
-              if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Buf alloc failed!',-1)
-              call dil_tensor_contract(tch2,DIL_TC_EACH,dil_mem,errc,locked=DIL_LOCK_OUTSIDE)
-              if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC3: TC: ',infpar%lg_mynum,errc
-              if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Tens contr failed!',-1)
-#endif
-           endif
-#ifdef VAR_MPI
-           if(scheme/=1) call lsmpi_poke()
-#endif
-!          scheme=2 !`DIL: remove
-        endif
 
         call time_start_phase(PHASE_WORK, at = time_intloop_work)
         IF(DECinfo%useIchor)THEN
@@ -8492,9 +8425,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #endif
   end subroutine calculate_Had_and_intermediates
 
-  subroutine calculate_vvoo(nb,no,nv,la,lg,fa,fg,w0,w1,w2,w3,yo,yv,xv,vvoo,scheme)
+  subroutine calculate_vvoo(nb,no,nv,la,lg,fa,fg,w0,w1,w2,w3,yo,yv,xv,vvoo,scheme,lo)
      implicit none
      integer, intent(in)         :: nb, no, nv, la, lg, fa, fg, scheme
+     logical, intent(in)         :: lo
      real(realk), intent(in)     :: yo(no*nb), yv(nv*nb), xv(nv*nb), w1(no*nb*la*lg)
      real(realk), intent(inout)  :: w0(:), w2(no*no*max(la*lg,nv*nv)), w3(no*no*la*max(lg,nv))
      type(tensor), intent(inout) :: vvoo
@@ -8507,6 +8441,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
      integer(INTD):: ddims(MAX_TENSOR_RANK),ldims(MAX_TENSOR_RANK),rdims(MAX_TENSOR_RANK)
      integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
+     integer(kind=ls_mpik) :: mode
+     mode = MPI_MODE_NOCHECK
 #endif
 
      no2 = no**2
@@ -8533,11 +8469,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w3,la,1.0E0_realk,vvoo%elm1,nv)
      elseif(scheme==3.or.scheme==2)then
 #if VAR_MPI
-        if(.not. alloc_in_dummy .and. lock_outside) call tensor_lock_wins(vvoo,'s',mode)
+        if(.not. alloc_in_dummy .and. lo) call tensor_lock_wins(vvoo,'s',assert=mode)
         call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w3,la,0.0E0_realk,w2,nv)
-        call time_start_phase(PHASE_COMM, at = time_intloop_work)
+        call time_start_phase(PHASE_COMM)
         call tensor_add(vvoo,1.0E0_realk,w2,wrk=w0,iwrk=size(w0,kind=long))
-        call time_start_phase(PHASE_WORK, at = time_intloop_comm)
+        call time_start_phase(PHASE_WORK)
      elseif(scheme==1) then !`DIL: Tensor contraction 2
         if(DIL_DEBUG) then
            write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 2:")')&
@@ -8578,6 +8514,102 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
   end subroutine calculate_vvoo
 
+  subroutine calculate_Gbi_and_voov(nb,no,nv,la,lg,fa,fg,w0,w1,w2,w3,yo,yv,xv,uigcj,Gbi,voov,scheme,ccmodel,lo)
+     implicit none
+     integer, intent(in)         :: nb, no, nv, la, lg, fa, fg, scheme, ccmodel
+     logical, intent(in)         :: lo
+     real(realk), intent(in)     :: yo(no*nb), yv(nv*nb), xv(nv*nb), uigcj(no*lg*nv*no)
+     real(realk), intent(inout)  :: w0(:), w1(:), w2(:), w3(:), Gbi(nb,no)
+     type(tensor), intent(inout) :: voov
+
+     integer(kind=8) :: no2, o2v
+     logical:: DIL_LOCK_OUTSIDE
+     character(256):: tcs
+#ifdef VAR_MPI
+     type(dil_tens_contr_t):: tch0,tch1,tch2,tch3,tch4,tch5 !tensor contraction handles for Scheme 1 (DIL)
+     integer(INTL):: dil_mem,ll0,ll1,ll2,ll3
+     integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
+     integer(INTD):: ddims(MAX_TENSOR_RANK),ldims(MAX_TENSOR_RANK),rdims(MAX_TENSOR_RANK)
+     integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
+     integer(kind=ls_mpik) :: mode
+     mode = MPI_MODE_NOCHECK
+#endif
+
+     no2 = no**2
+     o2v = no2 * nv
+
+     ! I [alpha l gamma delta] * Lambda^h [delta c] = I[alpha l gamma c]
+     call dgemm('n','n',lg*la*no,nv,nb,1.0E0_realk,w1,la*no*lg,yv,nb,0.0E0_realk,w3,la*no*lg) !`DIL: w1,w3 in use
+#ifdef VAR_MPI
+     call lsmpi_poke()
+#endif
+     !I [alpha l gamma c] * u [l gamma c j]  =+ Gbi [alpha j]
+     call dgemm('n','n',la,no,nv*no*lg,1.0E0_realk,w3,la,uigcj,nv*no*lg,1.0E0_realk,Gbi(fa,1),nb) !`DIL: w3,uigcj in use
+#ifdef VAR_MPI
+     call lsmpi_poke()
+#endif
+
+     if ( Ccmodel > MODEL_CC2 ) then
+
+        !Reorder I [alpha j gamma b]                      -> I [alpha j b gamma]
+        call array_reorder_4d(1.0E0_realk,w3,la,no,lg,nv,[1,2,4,3],0.0E0_realk,w2) !`DIL: w3,w2 in use
+        ! gvoov = (vo|ov) constructed from w2%d               = I [alpha j b  gamma]
+        !I [alpha  j b gamma] * Lambda^h [gamma i]          = I [alpha j b i]
+        call dgemm('n','n',la*no*nv,no,lg,1.0E0_realk,w2,la*no*nv,yo(fg),nb,0.0E0_realk,w1,la*no*nv) !`DIL: w2,w1 in use
+#ifdef VAR_MPI
+        call lsmpi_poke()
+#endif
+
+        !Lambda^p [alpha a]^T * I [alpha j b i]             =+ gvoov [a j b i]
+        !          scheme=sch3 !`DIL: remove
+        if(scheme==4)then
+           call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w1,la,1.0E0_realk,voov%elm1,nv)
+        else if(scheme==3.or.scheme==2)then
+#ifdef VAR_MPI
+           call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w1,la,0.0E0_realk,w2,nv)
+           call time_start_phase(PHASE_COMM)
+           if( .not. alloc_in_dummy.and.lo)call tensor_lock_wins(voov,'s',assert=mode)
+           call tensor_add(voov,1.0E0_realk,w2,wrk = w3, iwrk=size(w3,kind=long))
+           call time_start_phase(PHASE_WORK)
+        else if(scheme==1)then !`DIL: Tensor contraction 3
+           if(DIL_DEBUG) then
+              write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 3:")')&
+                    &infpar%lg_mynum,infpar%mynum
+           endif
+           tcs='D(a,j,b,i)+=L(u,a)*R(u,j,b,i)'
+           call dil_clean_tens_contr(tch2)
+           call dil_set_tens_contr_args(tch2,'d',errc,tens_distr=voov)
+           if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC3: DA: ',infpar%lg_mynum,errc
+           if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Destination arg set failed!',-1)
+           tens_rank=2; tens_dims(1:tens_rank)=(/nb,nv/)
+           call dil_set_tens_contr_args(tch2,'l',errc,tens_rank,tens_dims,xv)
+           if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC3: LA: ',infpar%lg_mynum,errc
+           if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Left arg set failed!',-1)
+           tens_rank=4; tens_dims(1:tens_rank)=(/la,no,nv,no/); tens_bases(1:tens_rank)=(/fa-1_INTD,0,0,0/)
+           call dil_set_tens_contr_args(tch2,'r',errc,tens_rank,tens_dims,w1,tens_bases)
+           if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC3: RA: ',infpar%lg_mynum,errc
+           if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Right arg set failed!',-1)
+           call dil_set_tens_contr_spec(tch2,tcs,errc,&
+                 &ldims=(/int(la,INTD),int(nv,INTD)/),lbase=(/int(fa-1,INTD),0_INTD/),&
+                 &rdims=(/int(la,INTD),int(no,INTD),int(nv,INTD),int(no,INTD)/),rbase=(/int(fa-1,INTD),0_INTD,0_INTD,0_INTD/))
+           if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC3: CC: ',infpar%lg_mynum,errc
+           if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Contr spec set failed!',-1)
+           dil_mem=dil_get_min_buf_size(tch2,errc)
+           if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC3: BS: ',infpar%lg_mynum,errc,dil_mem
+           if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Buf size set failed!',-1)
+           dil_mem=dil_buf_size*8_INTL; call dil_prepare_buffer(tch2,dil_mem,errc,dil_buffer)
+           if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Buf alloc failed!',-1)
+           call dil_tensor_contract(tch2,DIL_TC_EACH,dil_mem,errc,locked=DIL_LOCK_OUTSIDE)
+           if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DIL: TC3: TC: ',infpar%lg_mynum,errc
+           if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC3: Tens contr failed!',-1)
+#endif
+        endif
+#ifdef VAR_MPI
+        if(scheme/=1) call lsmpi_poke()
+#endif
+        !          scheme=2 !`DIL: remove
+     endif
+  end subroutine calculate_Gbi_and_voov
 
   subroutine ccsd_debug_print(ccmodel,print_nr,master,local,&
         &scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
