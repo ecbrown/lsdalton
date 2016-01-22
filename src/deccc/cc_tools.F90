@@ -821,13 +821,15 @@ module cc_tools_module
 
          if(nids_use <= 0)call lsquit("ERROR(get_a22_and_prepb22_terms_ex): not enough memory on the GPU available",-1)
 
-         !increase the batch size until the intermediates to not fit into the GPU memory anymore
+         !increase the batch size until the intermediates to not fit into the GPU memory anymore or if fewer async handles become
+         !necessary
          do laleg_req = 2, tred + 1
             !            #of async ids      w0 size          w2 size            w3 size
             if(free_gpu - nids_use * 8 * (nb*laleg_req*nv + nb*laleg_req*nb + laleg_req*nor*nvr) < 0 ) exit
+            !if(tred/laleg_req < nids_use ) exit
          enddo
 
-      !reduce the found requested size by one which was the last size that fulfilled the memory requirements
+         !reduce the found requested size by one which was the last size that fulfilled the memory requirements
          laleg_req = laleg_req - 1
 
       case default
@@ -860,8 +862,6 @@ module cc_tools_module
             !(w2):I+ [beta delta alpha<=gamma] <= (w2):I [beta delta alpha gamma ] + (w2):I[delta beta alpha gamma]
             call get_I_plusminus_le(w2,'+',fa,fg,la,lg,nb,tlen,tred,goffs,s2,faleg,laleg)
 
-            !acc data copyin(w2(1:nb*laleg*nb)) copyout(w3(1+(faleg-1)*nor:nor+(faleg+laleg-2)*nor)) &
-            !acc& wait(transp) async(acc_h(curr_id)) 
             !$acc enter data copyin(w2(1:nb*laleg*nb)) create(w3(1+(faleg-1)*nor:nor+(faleg+laleg-2)*nor)) &
             !$acc& wait(transp) async(acc_h(curr_id)) 
 
@@ -884,7 +884,6 @@ module cc_tools_module
             !(w3.1):sigma+ [alpha<=gamma i>=j] = (w2):I+ [alpha<=gamma c>=d] * t+ [c>=d i>=j]
             call dgemm('n','n',laleg,nor,nvr,0.5E0_realk,w0,laleg,tpl%elm1,nvr,nul,w3(faleg),tred)
 #endif
-            !acc end data 
             !$acc exit data copyout(w3(1+(faleg-1)*nor:nor+(faleg+laleg-2)*nor)) delete(w2(1:nb*laleg*nb)) &
             !$acc& async(acc_h(curr_id))
          enddo
@@ -912,9 +911,6 @@ module cc_tools_module
             !(w2):I+ [beta delta alpha<=gamma] <= (w2):I [beta delta alpha gamma ] + (w2):I[delta beta alpha gamma]
             call get_I_plusminus_le(w2,'-',fa,fg,la,lg,nb,tlen,tred,goffs,s2,faleg,laleg)
 
-            !acc data copyin(w2(1:nb*laleg*nb)) copyout(w3(tred*nor+1+(faleg-1)*nor:tred*nor+nor+(faleg+laleg-2)*nor))&
-            !acc& wait(transp) async(acc_h(curr_id))
-
             !$acc enter data copyin(w2(1:nb*laleg*nb)) create(w3(tred*nor+1+(faleg-1)*nor:tred*nor+nor+(faleg+laleg-2)*nor))&
             !$acc& wait(transp) async(acc_h(curr_id))
 
@@ -936,7 +932,6 @@ module cc_tools_module
 #else
             call dgemm('n','n',laleg,nor,nvr,0.5E0_realk,w0,laleg,tmi%elm1,nvr,nul,w3(tred*nor+faleg),tred)
 #endif
-            !acc end data 
             !$acc exit data copyout(w3(tred*nor+1+(faleg-1)*nor:tred*nor+nor+(faleg+laleg-2)*nor)) &
             !$acc& delete(w2(1:nb*laleg*nb)) async(acc_h(curr_id))
 

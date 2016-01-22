@@ -3,7 +3,7 @@
 !> \author Patrick Ettenhuber, Marcin Ziolkowski, and Kasper Kristensen
 module ccsd_module
   
-  use,intrinsic :: iso_c_binding,only:c_ptr,c_f_pointer,c_associated,c_null_ptr,c_loc
+  use,intrinsic :: iso_c_binding,only:c_ptr,c_f_pointer,c_associated,c_null_ptr,c_loc,c_size_t
 
   use precision
   use lstiming!, only: lstimer
@@ -40,6 +40,10 @@ module ccsd_module
   use lsparameters!, only: AORdefault
   use tensor_interface_module
   use reorder_frontend_module
+  use gpu_interfaces
+#ifdef VAR_OPENACC
+  use openacc, only: acc_handle_kind,acc_async_sync,acc_get_cuda_stream, acc_is_present
+#endif
 
     ! DEC DEPENDENCIES (within deccc directory)   
     ! *****************************************
@@ -2040,27 +2044,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #endif
         call time_start_phase(PHASE_WORK, at = time_intloop_comm)
 
-        call array_reorder_4d(1.0E0_realk,w1%d,nb,nb,la,lg,[4,2,3,1],0.0E0_realk,w0%d) !`DIL: w1,w0 in use
-#ifdef VAR_MPI
-        call lsmpi_poke()
-#endif
-
-        ! I [gamma delta alpha beta] * Lambda^p [beta l] = I[gamma delta alpha l]
-        call dgemm('n','n',lg*la*nb,no,nb,1.0E0_realk,w0%d,lg*nb*la,xo,nb,0.0E0_realk,w2%d,lg*nb*la) !`DIL: w0,w2 in use: HUGE
-#ifdef VAR_MPI
-        call lsmpi_poke()
-#endif
-        !Transpose I [gamma delta alpha l]^T -> I [alpha l gamma delta]
-        call array_reorder_4d(1.0E0_realk,w2%d,lg,nb,la,no,[3,4,1,2],0.0E0_realk,w1%d) !`DIL: w1,w2 in use
-#ifdef VAR_MPI
-        call lsmpi_poke()
-#endif
-
-        !u [b alpha k gamma] * I [alpha k gamma delta] =+ Had [a delta]
-        call dgemm('n','n',nv,nb,lg*la*no,1.0E0_realk,w3%d,nv,w1%d,lg*la*no,1.0E0_realk,Had,nv) !`DIL: w1,w3 in use
-#ifdef VAR_MPI
-        call lsmpi_poke()
-#endif
+        call calculate_Had_and_intermediates(nb,no,nv,la,lg,w0%d,w1%d,w2%d,w3%d,Had,xo)
 
         !VVOO
         if ( Ccmodel > MODEL_CC2 ) then
@@ -8441,6 +8425,137 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     call mem_dealloc(tmp1)
 
   end subroutine get_E2_and_permute
+
+  subroutine calculate_Had_and_intermediates(nb,no,nv,la,lg,w0,w1,w2,w3,Had,xo)
+     implicit none
+     integer, intent(in) :: nb, no, nv, la, lg
+     real(realk), intent(in) :: xo(:), w3(:)
+     real(realk), intent(inout) :: w0(:), w1(:), w2(:), Had(:)
+     integer :: p1,p2,p3,p4,fd,bd
+     integer :: l1,l2,l3,l4,ld
+     integer,parameter             :: nids          = 14               ! use 14 calc ids and 2 for transport
+     type(c_ptr)                   :: cub_h(nids)                      ! these are the aligned cuda handles
+     integer(4) :: stat,cid
+     integer                       :: nids_use
+#ifdef VAR_OPENACC
+     integer(c_size_t)             :: total_gpu,free_gpu
+     integer(kind=acc_handle_kind) :: acc_h(nids),t1,t2                ! these are the acc handles
+     type(c_ptr), target           :: cust
+     type(c_ptr), external         :: acc_get_cuda_stream
+#else
+     integer :: acc_h(nids),t1,t2
+#endif
+
+     acc_h = 0
+     cub_h = c_null_ptr
+     stat = 0
+
+
+#ifdef VAR_OPENACC
+     if (DECinfo%acc_async) then
+        do cid = 1,nids
+           acc_h(cid) = int(cid-1,kind=acc_handle_kind)
+        enddo
+        t1 = nids
+        t2 = nids + 1
+     else
+        acc_h  = acc_async_sync
+        t1     = acc_async_sync
+        t2     = acc_async_sync
+     endif
+
+#ifdef VAR_CUBLAS
+     ! initialize the CUBLAS context
+     do cid = 1,nids
+        stat = cublasCreate_v2(cub_h(cid)); cust = acc_get_cuda_stream(acc_h(cid)); stat = cublasSetStream_v2(cub_h(cid), cust)
+     enddo
+#endif
+
+     total_gpu = 0
+     free_gpu  = 0
+     call get_dev_mem(total_gpu,free_gpu)
+
+     !subtract the memory required to store xo, w3 and Had
+     free_gpu = free_gpu - 8 * (nb*no + nv*no*la*lg + nv*nb)
+
+     !decrease the number of async ids with minimal batch size until all fits into GPU memory
+     ld = 1
+     do nids_use = nids, 0
+        !           #of async ids       w0 size       w1 size       w2 size
+        if(free_gpu - nids_use * 8 * (nb*lg*la*ld + no*lg*la*ld + no*lg*la*ld) > 0) exit
+     enddo
+     if(nids_use <= 0)call lsquit("ERROR(calculate_Had_and_intermediates): not enough memory on the GPU available",-1)
+
+     !increase the batch size until the intermediates to not fit into the GPU memory anymore or if fewer async handles become necessary
+     do ld = 2, nb + 1
+        !           #of async ids       w0 size       w1 size       w2 size
+        if(free_gpu - nids_use * 8 * (nb*lg*la*ld + no*lg*la*ld + no*lg*la*ld) < 0) exit
+     enddo
+
+     !reduce the found requested size by one which was the last size that fulfilled the memory requirements
+     bd = ld - 1
+
+#else
+     bd = nb
+#endif
+
+     nids_use = 3
+
+     !Without openacc we first permute the integrals to I [beta alpha gamma delta]
+     call array_reorder(1.0E0_realk,w1,[nb,nb,la,lg],[1,3,4,2],0.0E0_realk,w0) !`DIL: w1,w0 in use
+
+     !$acc enter data copyin(xo) async(t1) 
+     !$acc enter data copyin(w3(1:nv*no*la*lg), Had) async(t2) 
+     do fd = 1, nb, bd
+
+        
+        cid = mod(cid,nids_use)+1
+
+        ld = bd
+        if(nb-fd+1<bd) ld = nb-fd+1
+
+        p1 = 1+(fd-1)*nb*lg*la
+        l1 = ld*nb*lg*la
+        p2 = 1+(fd-1)*no*lg*la
+        l2 = ld*no*lg*la
+        p3 = 1+(fd-1)*nv
+
+
+        ! ===================================================================================================
+        ! Lambda^p [beta l]^T * I [beta alpha gamma delta]  = I[ l alpha gamma delta ]
+        ! ===================================================================================================
+        !$acc enter data copyin(w0(p1:p1+l1-1)) create(w2(p2:p2+l2-1),w1(p2:p2+l2-1)) async(acc_h(cid)) wait(t1)
+        call ls_dgemm_acc('t','n',no,la*lg*ld,nb,1.0E0_realk,xo,nb,w0(p1),nb,0.0E0_realk,w2(p2),no,&
+              &i8*nb*no,i8*l2,i8*l2,acc_h(cid),cub_h(cid))
+
+
+        ! ===================================================================================================
+        ! Transpose I [l alpha gamma delta ] -> I [alpha l gamma delta]
+        ! ===================================================================================================
+        call array_reorder(1.0E0_realk,w2(p2:p2+l2-1),[no,la,lg,ld],[2,1,3,4],0.0E0_realk,w1(p2:p2+l2-1),acc_h(cid)) 
+
+
+        ! ===================================================================================================
+        ! u [b alpha k gamma] * I [alpha k gamma delta] =+ Had [a delta]
+        ! ===================================================================================================
+        !$acc wait(t2)
+        call ls_dgemm_acc('n','n',nv,ld,lg*la*no,1.0E0_realk,w3,nv,w1(p2),lg*la*no,1.0E0_realk,Had(p3),nv,&
+              &i8*nv*la*no*lg,i8*la*no*lg*ld,i8*nv*nb,acc_h(cid),cub_h(cid))
+        !$acc exit data copyout(w1(p2:p2+l2-1)) delete(w0(p1:p1+l1-1),w2(p2:p2+l2-1)) async(acc_h(cid))
+
+#ifdef VAR_MPI
+        call lsmpi_poke()
+#endif
+
+     enddo
+     !$acc wait
+     !$acc exit data delete(xo,w3) copyout(Had)
+
+#ifdef VAR_CUBLAS
+     ! Destroy the CUBLAS contexts 
+     do cid = 1,nids; stat = cublasDestroy_v2(cub_h(cid)); enddo
+#endif
+  end subroutine calculate_Had_and_intermediates
 
   subroutine ccsd_debug_print(ccmodel,print_nr,master,local,&
         &scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
