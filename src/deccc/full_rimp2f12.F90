@@ -36,7 +36,7 @@ use f12_routines_module,only: &
      & Contractone4CenterF12IntegralsRI_V1a,&
      & ContractTwo4CenterF12IntegralsRI_V2a,&
      & ContractTwo4CenterF12IntegralsRI_V3aV4a,&
-     & ContractTwo4CenterF12IntegralsRI_V5a,&
+     & ContractTwo4CenterF12IntegralsRI_C1aC2a,&
      & ContractOne4CenterF12IntegralsRI_V1b,&
      & ContractTwo4CenterF12IntegralsRI_V2b,&
      & ContractOne4CenterF12IntegralsRI_V1c,&
@@ -82,7 +82,7 @@ contains
 !> keeping full AO integrals in memory. Only for testing.
 !> \author Thomas Kjaergaard
 !> \date 2015
-subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Taibj,ccsd_Tai)
+subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,ccsd_Tai)
    implicit none
    !> Full molecule info
    type(fullmolecule), intent(inout) :: MyMolecule 
@@ -91,7 +91,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
    !> HF density matrix
    type(matrix),intent(in) :: Dmat
    !> MP2-F12 correlation energy
-   real(realk),intent(inout) :: mp2f12_energy
+   real(realk),intent(inout) :: f12_energy
    !> CCSD amplitudes
    real(realk),intent(in),optional :: ccsd_Taibj(:,:,:,:)
    real(realk),intent(in),optional :: ccsd_Tai(:,:)
@@ -104,7 +104,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
    real(realk) :: E21,Econt(1),E23
    real(realk) :: E_21,E_22,E_23, E_F12, E_21C, E_21Ctmp
    real(realk) :: EV1,EV2,EV3,EV4,EV5,EX1,EX2,EX3,EX4
-   real(realk) :: EV1a,EV2a,EV3a,EV4a,EV5a
+   real(realk) :: EV1a,EV2a,EV3a,EV4a,ECijab
    real(realk) :: EV1b,EV2b,EV3b,EV4b
    real(realk) :: EV1c,EV2c,EV3c,EV4c
    real(realk) :: EV1d,EV2d,EV3d,EV4d
@@ -172,8 +172,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
       call lsquit("ERROR(full_canonical_rimp2_f12): does not work with PDM type fullmolecule",-1)
    endif
    E_21C = 0.0E0_realk
-   MP2_energy = mp2f12_energy
-   mp2f12_energy = 0.0E0_realk
+   MP2_energy = f12_energy
+   f12_energy = 0.0E0_realk
    use_bg_buf = .FALSE.
 
    lupri = DECinfo%output
@@ -393,7 +393,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
          lsmpibufferRIMP2(2)=EV1
       ENDIF
 #else
-      mp2f12_energy = mp2f12_energy  + EV1
+      f12_energy = f12_energy  + EV1
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V1,LS) = ',EV1
       WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V1,LS) = ',EV1
 #endif         
@@ -435,7 +435,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
 #ifdef VAR_MPI 
       lsmpibufferRIMP2(2)=EV1       !we need to perform a MPI reduction at the end 
 #else
-      mp2f12_energy = mp2f12_energy  + EV1
+      f12_energy = f12_energy  + EV1
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V1,RI) = ',EV1
       WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V1,RI) = ',EV1
 #endif   
@@ -453,7 +453,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
          lsmpibufferRIMP2(3)=EX1
       ENDIF
 #else
-      mp2f12_energy = mp2f12_energy  + EX1
+      f12_energy = f12_energy  + EX1
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(X1,LS) = ',EX1
       WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(X1,LS) = ',EX1
 #endif         
@@ -504,7 +504,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
 #ifdef VAR_MPI 
       lsmpibufferRIMP2(3)= EX1       !we need to perform a MPI reduction at the end 
 #else
-      mp2f12_energy = mp2f12_energy  + EX1
+      f12_energy = f12_energy  + EX1
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(X1,RI) = ', EX1
       WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(X1,RI) = ', EX1
 #endif   
@@ -564,7 +564,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
          lsmpibufferRIMP2(1)=EB1
       ENDIF
 #else
-      mp2f12_energy = mp2f12_energy  + EB1
+      f12_energy = f12_energy  + EB1
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B1,LS) = ',EB1
       WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B1,LS) = ',EB1
 #endif         
@@ -683,7 +683,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
 #ifdef VAR_MPI 
       lsmpibufferRIMP2(1)=EB1       !we need to perform a MPI reduction at the end 
 #else
-      mp2f12_energy = mp2f12_energy  + EB1
+      f12_energy = f12_energy  + EB1
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B1,RI) = ', EB1
       WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B1,RI) = ', EB1
 #endif   
@@ -745,9 +745,9 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
    lsmpibufferRIMP2(5)=EB3       !we need to perform a MPI reduction at the end 
 #else
    !1.0E0_realk because that term has an overall pluss in Eqs. 25-26
-   mp2f12_energy = mp2f12_energy  + EB2
+   f12_energy = f12_energy  + EB2
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B2,RI) = ',EB2
-   mp2f12_energy = mp2f12_energy  + EB3
+   f12_energy = f12_energy  + EB3
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B3,RI) = ',EB3
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B2,RI) = ',EB2
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B3,RI) = ',EB3
@@ -890,10 +890,10 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
    lsmpibufferRIMP2(6)=EV2      !we need to perform a MPI reduction at the end 
    lsmpibufferRIMP2(7)=EX2      !we need to perform a MPI reduction at the end    
 #else
-   mp2f12_energy = mp2f12_energy + EV2
+   f12_energy = f12_energy + EV2
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V2,RI) = ',EV2       
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V2,RI) = ',EV2
-   mp2f12_energy = mp2f12_energy  + EX2
+   f12_energy = f12_energy  + EX2
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(X2,RI) = ',EX2       
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(X2,RI) = ',EX2
 #endif
@@ -1010,7 +1010,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
 #ifdef VAR_MPI 
       lsmpibufferRIMP2(20)=E_21C      !we need to perform a MPI reduction at the end 
 #else
-      mp2f12_energy = mp2f12_energy + E_21C
+      f12_energy = f12_energy + E_21C
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(CC,RI) = ',E_21C 
       WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(CC,RI) = ',E_21C 
 #endif      
@@ -1107,7 +1107,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
    lsmpibufferRIMP2(8)=EV3      !we need to perform a MPI reduction at the end 
    lsmpibufferRIMP2(9)=EV4      !we need to perform a MPI reduction at the end 
 #else
-   mp2f12_energy = mp2f12_energy  + EV3 + EV4
+   f12_energy = f12_energy  + EV3 + EV4
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V3,RI) = ',EV3       
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V4,RI) = ',EV4       
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V3,RI) = ',EV3       
@@ -1191,7 +1191,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
 #ifdef VAR_MPI
    lsmpibufferRIMP2(10)=EV5      !we need to perform a MPI reduction at the end 
 #else
-   mp2f12_energy = mp2f12_energy + EV5
+   f12_energy = f12_energy + EV5
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V5,RI) = ', EV5
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V5,RI) = ', EV5
 #endif
@@ -1308,7 +1308,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
    lsmpibufferRIMP2(11)=EX3      !we need to perform a MPI reduction at the end 
    lsmpibufferRIMP2(12)=EX4      !we need to perform a MPI reduction at the end 
 #else
-   mp2f12_energy = mp2f12_energy  + EX3 + EX4
+   f12_energy = f12_energy  + EX3 + EX4
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(X3,RI) = ',EX3
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(X4,RI) = ',EX4
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(X3,RI) = ',EX3
@@ -1360,7 +1360,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
 #ifdef VAR_MPI 
    lsmpibufferRIMP2(13)=EB4      !we need to perform a MPI reduction at the end 
 #else
-   mp2f12_energy = mp2f12_energy  + EB4
+   f12_energy = f12_energy  + EB4
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B4,RI) = ',EB4
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B4,RI) = ', EB4
 #endif
@@ -1401,7 +1401,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
 #ifdef VAR_MPI 
    lsmpibufferRIMP2(14)=EB5      !we need to perform a MPI reduction at the end 
 #else
-   mp2f12_energy = mp2f12_energy  + EB5
+   f12_energy = f12_energy  + EB5
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B5,RI) = ',EB5
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B5,RI) = ', EB5
 #endif
@@ -1443,7 +1443,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
 #ifdef VAR_MPI 
    lsmpibufferRIMP2(15)=EB6      !we need to perform a MPI reduction at the end 
 #else
-   mp2f12_energy = mp2f12_energy  + EB6
+   f12_energy = f12_energy  + EB6
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B6,RI) = ',EB6
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B6,RI) = ', EB6
 #endif
@@ -1488,7 +1488,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
 #ifdef VAR_MPI 
    lsmpibufferRIMP2(17)=EB7      !we need to perform a MPI reduction at the end 
 #else
-   mp2f12_energy = mp2f12_energy  + EB7
+   f12_energy = f12_energy  + EB7
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B7,RI) = ',EB7
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B7,RI) = ', EB7
 #endif
@@ -1526,7 +1526,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
 #ifdef VAR_MPI 
    lsmpibufferRIMP2(18)=EB8      !we need to perform a MPI reduction at the end 
 #else
-   mp2f12_energy = mp2f12_energy  + EB8
+   f12_energy = f12_energy  + EB8
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B8,RI) = ', EB8
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B8,RI) = ', EB8
 #endif
@@ -1563,7 +1563,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
 #ifdef VAR_MPI 
    lsmpibufferRIMP2(19)=EB9      !we need to perform a MPI reduction at the end 
 #else
-   mp2f12_energy = mp2f12_energy  + EB9
+   f12_energy = f12_energy  + EB9
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B9,RI) = ', EB9
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B9,RI) = ', EB9
 #endif
@@ -1605,7 +1605,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
    EB9=lsmpibufferRIMP2(19)
    E_21C=lsmpibufferRIMP2(20)
    DO I=1,size(lsmpibufferRIMP2)
-      mp2f12_energy = mp2f12_energy  + lsmpibufferRIMP2(I)
+      f12_energy = f12_energy  + lsmpibufferRIMP2(I)
    ENDDO
 
    IF(master)THEN
@@ -1825,6 +1825,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
        call ContractOne4CenterF12IntegralsRI_V1a(NBA,nocc,nvirt,nocv,noccfull,CalphaF,ccsd_Taibj,EV1a)
        !call mem_dealloc(CalphaF)
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1a = ', EV1a
+       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1a = ', EV1a
 
        !==============================================================
        != Term v2a: Vij^ab_v2a = Gijpq * Rpqab  G = r12^-1,  R = f12 =
@@ -1865,6 +1866,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
        !call mem_dealloc(CalphaR)
        !call mem_dealloc(CalphaG)
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2a = ', EV2a
+       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2a = ', EV2a
 
        !==============================================================
        != Term v3a+v4a: Vij^ab_v3a = Gijmc * Rmcab                   =
@@ -1903,6 +1905,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
        !call mem_dealloc(CalphaRcabsMO)
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3a = ', EV3a
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4a = ', EV4a
+       WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3a = ', EV3a
+       WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4a = ', EV4a
 
        !==============================================================
        != Term C-term: Cij^ab = Xijab + Xjiba                        =
@@ -1915,8 +1919,9 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
        call mem_alloc(CalphaT, nsize)
 
        call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGcabsMO,m,Fac%elms,n,0.0E0_realk,CalphaT,m)
-       call ContractTwo4CenterF12IntegralsRI_V5a(nBA,nocc,nvirt,noccfull,CalphaG,CalphaT,ccsd_Taibj,EV5a)
-       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV5a = ', EV5a
+       call ContractTwo4CenterF12IntegralsRI_C1aC2a(nBA,nocc,nvirt,noccfull,CalphaG,CalphaT,ccsd_Taibj,ECijab)
+       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: ECijab = ', ECijab
+       WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: ECijab = ', ECijab
 
        !call mem_dealloc(CalphaGcabsMO)
        call mem_dealloc(CalphaT)
@@ -1927,12 +1932,15 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
        call ContractOne4CenterF12IntegralsRI_V1b(NBA,offset,nocc,nvirt,nocv,noccfull,CalphaF,ccsd_Tai,EV1b)
        !call mem_dealloc(CalphaF)
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1b = ', EV1b
+       WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1b = ', EV1b
 
        !==============================================================
        != Term v2b: Vij^ia_2b = Fijia                                =
        !==============================================================
        call ContractTwo4CenterF12IntegralsRI_V2b(NBA,offset,nocc,nvirt,nocv,noccfull,CalphaR,CalphaG,ccsd_Tai,EV2b)
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2b = ', EV2b
+       WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2b = ', EV2b
+
        !call mem_dealloc(CalphaR)
        !call mem_dealloc(CalphaG)
 
@@ -1947,6 +1955,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
        !call mem_dealloc(CalphaGcabsMO)
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3b = ', EV3b
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4b = ', EV4b
+       WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3b = ', EV3b
+       WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4b = ', EV4b
 
        !==============================================================
        != Term v1c: Vij^aj_v1c = Fijai                               =
@@ -1954,6 +1964,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
        call ContractOne4CenterF12IntegralsRI_V1c(NBA,offset,nocc,nvirt,nocv,noccfull,CalphaF,ccsd_Tai,EV1c)
        call mem_dealloc(CalphaF)
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1c = ', EV1c
+       WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1c = ', EV1c
 
        !==============================================================
        != Term v2c: Vij^aj_v2c = Riapq*Gijpq                         =
@@ -1962,6 +1973,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
        !call mem_dealloc(CalphaR)
        !call mem_dealloc(CalphaG)
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2c = ', EV2c
+       WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2c = ', EV2c
 
        !==============================================================
        != Term v3c+v4c: Vij^aj_v3c = Gijmc * Rmcai                   =
@@ -1977,11 +1989,16 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3c = ', EV3c
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4c = ', EV4c
 
-       EVa = EV1a + EV2a + EV3a + EV4a + EV5a
+       WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3c = ', EV3c
+       WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4c = ', EV4c
+
+       EVa = EV1a + EV2a + EV3a + EV4a 
        EVb = EV1b + EV2b + EV3b + EV4b
        EVc = EV1c + EV2c + EV3c + EV4c
+     
        E_MP2F12  = E_21+E_22+E_23
-       E_CCSDF12 = EVa + EVb + EVc 
+       E_CCSDF12 = EVa + EVb + EVc + ECijab
+       f12_energy = E_MP2F12 + E_CCSDF12 
 
        print *, '----------------------------------------'        
        print *, ' E21 CCSD Viajb-terms (DEBUG)          ' 
@@ -1990,9 +2007,9 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
        print *, ' E21_Viajb_term2: ', EV2a
        print *, ' E21_Viajb_term3: ', EV3a
        print *, ' E21_Viajb_term4: ', EV4a
-       print *, ' E21_Viajb_term5: ', EV5a
+       print *, ' E21_Ciajb_term1: ', ECijab
        print *, '----------------------------------------' 
-       print *, ' sum: ', EV1a+EV2a+EV3a+EV4a+EV5a 
+       print *, ' sum: ', EV1a+EV2a+EV3a+EV4a+ECijab
        print *, '----------------------------------------' 
        print *, ' E21 CCSD Viija_terms (DEBUG)          '
        print *, '----------------------------------------'
@@ -2015,11 +2032,13 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_Tai
        print *, '      CCSD(2)_F12 Correction  Summary   ' 
        print *, '----------------------------------------' 
        write(*,'(1X,a,f20.10)') 'E_MP2-F12(geminal)    : ', E_MP2F12
-       write(*,'(1X,a,f20.10)') 'E_21                  : ', E_21
-       write(*,'(1X,a,f20.10)') 'E_22                  : ', E_22 + E_23
-       write(*,'(1X,a,f20.10)') 'Delta E_CCSD(2)_F12   : ', E_CCSDF12
+       write(*,'(1X,a,f20.10)') 'E21                   : ', E_21
+       write(*,'(1X,a,f20.10)') 'E22 + E23             : ', E_22 + E_23
+       write(*,'(1X,a,f20.10)') 'ECijab                : ', ECijab
        print *, '----------------------------------------'
-       write(*,'(1X,a,f20.10)') 'E_CCSD(2)_F12         : ', E_MP2F12 + E_CCSDF12 
+       write(*,'(1X,a,f20.10)') 'Delta E_CCSD(2)_F12   : ', E_CCSDF12 
+       print *, '----------------------------------------'
+       write(*,'(1X,a,f20.10)') 'E_corr CCSDF12(2)_F12 : ', E_MP2F12 + E_CCSDF12 
        print *, '----------------------------------------'
 
     endif

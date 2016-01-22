@@ -159,13 +159,18 @@ contains
                call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_riccsdf12,Taibj%elm4,Tai%elm2)
                 Ecorr = Ecorr_ccsd + Ecorr_riccsdf12
 
-                print *, '----------------------------------------'
-                print *, ' CCSD(2)_F12 energy summary             '
-                print *, '----------------------------------------'
-                write(*,'(1X,a,f20.10)') 'E_CCSD               : ', Ecorr_ccsd
-                write(*,'(1X,a,f20.10)') 'Delta E_CCSD(2)_F12  : ', Ecorr_riccsdf12
-                print *, '----------------------------------------'
-                write(*,'(1X,a,f20.10)') 'E_corr(CCCSD(2)_F12) : ', Ecorr 
+                write(DECinfo%output,'(/,a)') ' ================================================ '
+                write(DECinfo%output,'(a)')   '                 Energy Summary                   '
+                write(DECinfo%output,'(a,/)') ' ================================================ '
+                write(*,'(/,a)') ' ================================================ '
+                write(*,'(a)')   '                 Energy Summary                   '
+                write(*,'(a,/)') ' ================================================ '
+                write(*,'(1X,a,f20.10)')               'CCSD CORRECTION TO ENERGY =     ', Ecorr_ccsd
+                write(DECinfo%output,'(1X,a,f20.10)')  'CCSD CORRECTION TO ENERGY =     ', Ecorr_ccsd
+                write(*,'(1X,a,f20.10)')               'F12 CORRECTION TO ENERGY =      ', Ecorr_riccsdf12
+                write(DECinfo%output,'(1X,a,f20.10)')  'F12 CORRECTION TO ENERGY =      ', Ecorr_riccsdf12
+                write(*,'(1X,a,f20.10)')               'CCSD-F12 CORRECTION TO ENERGY = ', Ecorr 
+                write(DECinfo%output,'(1X,a,f20.10)')  'CCSD-F12 CORRECTION TO ENERGY = ', Ecorr
 
                 call tensor_free(Taibj)
                 call tensor_free(Tai)
@@ -1284,8 +1289,8 @@ contains
     real(realk), intent(inout) :: ECCSD_F12
     real(realk),pointer :: gao(:,:,:,:)
     real(realk),pointer :: AIBJ(:,:,:,:)
-    real(realk) :: ECCSD, Ef12, Ttmp, Gtmp,E21,E22
-    integer :: ncabs, ncabsAO, nocc,nvirt,nbasis,noccfull, i,j,a,b
+    real(realk) :: ECCSD,Ef12,Ttmp,Gtmp,E21,E22,E21_debug,E_mp2f12_geminal,ECijab
+    integer :: ncabs,ncabsAO,nocc,nvirt,nbasis,noccfull,i,j,a,b
     type(tensor) :: Tai
     type(tensor) :: Taibj
     real(realk),pointer :: Ripjq(:,:,:,:)
@@ -1331,6 +1336,9 @@ contains
     !   F12 specific
     real(realk),pointer :: Vijij(:,:)
     real(realk),pointer :: Vjiij(:,:)    
+
+    real(realk),pointer :: Vijij_debug(:,:)
+    real(realk),pointer :: Vjiij_debug(:,:)    
 
     real(realk),pointer :: Vijij_Viajb_term1(:,:)
     real(realk),pointer :: Vijij_Viajb_term2(:,:)
@@ -1519,17 +1527,25 @@ contains
     call mem_alloc(Vijij,nocc,nocc)
     call mem_alloc(Vjiij,nocc,nocc)
 
+
+    if(DECinfo%F12DEBUG) then
+       call mem_alloc(Vijij_debug,nocc,nocc)
+       call mem_alloc(Vjiij_debug,nocc,nocc)
+       call mp2f12_Vijij(Vijij_debug,Ripjq,Gipjq,Fijkl,Rimjc,Gimjc,nocc,noccfull,nbasis,ncabs)
+       call mp2f12_Vjiij(Vjiij_debug,Ripjq,Gipjq,Fijkl,Rimjc,Gimjc,nocc,noccfull,nbasis,ncabs)
+    endif
+
     ! INTEGRAL GUYS: DO YOUR MAGIC FOR THE F12 CONTRIBUTION HERE...
     call mp2f12_Vijij(Vijij,Ripjq,Gipjq,Fijkl,Rimjc,Gimjc,nocc,noccfull,nbasis,ncabs)
     call mp2f12_Vjiij(Vjiij,Ripjq,Gipjq,Fijkl,Rimjc,Gimjc,nocc,noccfull,nbasis,ncabs)
 
     call mem_alloc(Ciajb,nocc,nvirt,nocc,nvirt)
-
     call mp2f12_Ciajb(Ciajb,Giajc,Fac%elms,nocc,nvirt,ncabs)
    
     !> --------------------------------------
     !>               Viajb ccsd
     !>---------------------------------------
+
     ! V_ij^ab
     call mem_alloc(Viajb,nocc,nvirt,nocc,nvirt) 
     call ccsdf12_Viajb(Viajb,Rapbq,Gipjq,Fiajb,Rambc,Gimjc,nocc,noccfull,nbasis,ncabs,nvirt)
@@ -1692,8 +1708,9 @@ contains
 
        E21_Viajb = 2.0E0_REALK*(mp2f12_E21(Vijij_Viajb_term1, Vjiij_Viajb_term1, nocc) + & 
             & mp2f12_E21(Vijij_Viajb_term2, Vjiij_Viajb_term2, nocc) + &
-            & mp2f12_E21(Vijij_Viajb_term3, Vjiij_Viajb_term3, nocc) + mp2f12_E21(Vijij_Viajb_term4, Vjiij_Viajb_term4, nocc) + &
-            & mp2f12_E21(Vijij_Viajb_term5, Vjiij_Viajb_term5, nocc))
+            & mp2f12_E21(Vijij_Viajb_term3, Vjiij_Viajb_term3, nocc) + mp2f12_E21(Vijij_Viajb_term4, Vjiij_Viajb_term4, nocc))
+
+       ECijab = 2.0E0_REALK*mp2f12_E21(Vijij_Viajb_term5, Vjiij_Viajb_term5, nocc)
 
        call mem_alloc(Vijij_Viija_term1,nocc,nocc)
        call mem_alloc(Vijij_Viija_term2,nocc,nocc)
@@ -1823,7 +1840,6 @@ contains
     call mem_dealloc(Vjiij)
 
     if(DECinfo%F12DEBUG) then
-
        call mem_dealloc(Vijij_Viajb_term1)
        call mem_dealloc(Vijij_Viajb_term2)
        call mem_dealloc(Vijij_Viajb_term3)
@@ -1859,7 +1875,6 @@ contains
        call mem_dealloc(Vjiij_Vijja_term3)
        call mem_dealloc(Vjiij_Vijja_term4) 
        call mem_dealloc(Vjiij_Vijja_all)
-
     endif
 
      if(DECinfo%use_canonical) then
@@ -1931,17 +1946,30 @@ contains
     
     EF12 = E21 + E22
 
-    if(DECinfo%F12Debug) then
+
+    if(DECinfo%F12DEBUG) then
+
+       E21_debug  = 2.0E0_realk*mp2f12_E21(Vijij_debug,Vjiij_debug,nocc)
+       E_mp2f12_geminal = E21_debug + E22
+       call mem_dealloc(Vijij_debug)
+       call mem_dealloc(Vjiij_debug)
+    endif
+
+    if(DECinfo%F12DEBUG) then
        print *, '----------------------------------------'
        print *, ' CCSD(2)_F12 energy summary             '
        print *, '----------------------------------------'
        write(*,'(1X,a,f20.10)') ' E_CCSD                : ', ECCSD
-       write(*,'(1X,a,f20.10)') ' E_MP2-F12(geminal)    : ', EF12
-       write(*,'(1X,a,f20.10)') ' E21                   : ', E21
-       write(*,'(1X,a,f20.10)') ' E22                   : ', E22
-       write(*,'(1X,a,f20.10)') ' Delta E_CCSD(2)_F12   : ', E21_Viajb + E21_Viija + E21_Viajj
        print *, '----------------------------------------'
-       write(*,'(1X,a,f20.10)') ' E_corr CCSDF12(2)_F12 : ', EF12 + E21_Viajb + E21_Viija + E21_Viajj
+       write(*,'(1X,a,f20.10)') ' E_MP2-F12(geminal)    : ', E_mp2f12_geminal
+       write(*,'(1X,a,f20.10)') ' E21_debug             : ', E21_debug
+       write(*,'(1X,a,f20.10)') ' E22+E23               : ', E22
+       write(*,'(1X,a,f20.10)') ' ECijab                : ', ECijab
+       print *, '----------------------------------------'
+       write(*,'(1X,a,f20.10)') ' Delta E_CCSD(2)_F12   : ', ECijab + E21_Viajb + E21_Viija + E21_Viajj
+       print *, '----------------------------------------'
+       write(*,'(1X,a,f20.10)') ' E_corr CCSDF12(2)_F12 : ', EF12 
+       print *, '----------------------------------------'
     endif
     
     call mem_dealloc(Ciajb)
