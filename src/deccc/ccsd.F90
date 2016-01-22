@@ -8314,10 +8314,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      integer :: acc_h(nids),t1,t2
 #endif
 
-     acc_h = 0
-     cub_h = c_null_ptr
-     stat = 0
+     nids_use = 1
+     acc_h    = 0
+     cub_h    = c_null_ptr
+     stat     = 0
+     bd       = nb
 
+     print *,"basis on  input",nb
 
 #ifdef VAR_OPENACC
      if (DECinfo%acc_async) then
@@ -8362,12 +8365,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      !reduce the found requested size by one which was the last size that fulfilled the memory requirements
      bd = ld - 1
-
-#else
-     bd = nb
 #endif
-
-     nids_use = 3
 
      !Without openacc we first permute the integrals to I [beta alpha gamma delta]
      call array_reorder(1.0E0_realk,w1,[nb,nb,la,lg],[1,3,4,2],0.0E0_realk,w0) !`DIL: w1,w0 in use
@@ -8376,7 +8374,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !$acc enter data copyin(w3(1:nv*no*la*lg), Had) async(t2) 
      do fd = 1, nb, bd
 
-        
         cid = mod(cid,nids_use)+1
 
         ld = bd
@@ -8388,7 +8385,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         l2 = ld*no*lg*la
         p3 = 1+(fd-1)*nv
 
-
         ! ===================================================================================================
         ! Lambda^p [beta l]^T * I [beta alpha gamma delta]  = I[ l alpha gamma delta ]
         ! ===================================================================================================
@@ -8396,12 +8392,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call ls_dgemm_acc('t','n',no,la*lg*ld,nb,1.0E0_realk,xo,nb,w0(p1),nb,0.0E0_realk,w2(p2),no,&
               &i8*nb*no,i8*l2,i8*l2,acc_h(cid),cub_h(cid))
 
-
         ! ===================================================================================================
         ! Transpose I [l alpha gamma delta ] -> I [alpha l gamma delta]
         ! ===================================================================================================
         call array_reorder(1.0E0_realk,w2(p2:p2+l2-1),[no,la,lg,ld],[2,1,3,4],0.0E0_realk,w1(p2:p2+l2-1),acc_h(cid)) 
-
 
         ! ===================================================================================================
         ! u [b alpha k gamma] * I [alpha k gamma delta] =+ Had [a delta]
@@ -8423,6 +8417,53 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      ! Destroy the CUBLAS contexts 
      do cid = 1,nids; stat = cublasDestroy_v2(cub_h(cid)); enddo
 #endif
+
+!NO OPENACC
+!#else
+!     bd = nb
+!
+!     w0 =0.0E0_realk
+!     call array_reorder(1.0E0_realk,w1,[nb,nb,la,lg],[4,2,3,1],0.0E0_realk,w0) !`DIL: w1,w0 in use
+!     print *,"after reoder",nn(w0)
+!#ifdef VAR_MPI
+!     call lsmpi_poke()
+!#endif
+!
+!     ! I [gamma delta alpha beta] * Lambda^p [beta l] = I[gamma delta alpha l]
+!     w2 =0.0E0_realk
+!     call dgemm('n','n',lg*la*nb,no,nb,1.0E0_realk,w0,lg*nb*la,xo,nb,0.0E0_realk,w2,lg*nb*la) !`DIL: w0,w2 in use: HUGE
+!        print *,"Foo norm 1",nn(w2)
+!#ifdef VAR_MPI
+!     call lsmpi_poke()
+!#endif
+!     !Transpose I [gamma delta alpha l]^T -> I [alpha l gamma delta]
+!     w1 =0.0E0_realk
+!     call array_reorder(1.0E0_realk,w2,[lg,nb,la,no],[3,4,1,2],0.0E0_realk,w1) !`DIL: w1,w2 in use
+!        print *,"Foo norm 2",nn(w1)
+!#ifdef VAR_MPI
+!     call lsmpi_poke()
+!#endif
+!
+!     !u [b alpha k gamma] * I [alpha k gamma delta] =+ Had [a delta]
+!     call dgemm('n','n',nv,nb,lg*la*no,1.0E0_realk,w3,nv,w1,lg*la*no,1.0E0_realk,Had,nv) !`DIL: w1,w3 in use
+!        print *,"Foo norm 3",nn(Had)
+!#ifdef VAR_MPI
+!     call lsmpi_poke()
+!#endif
+!
+!#endif
+     contains
+        function nn(a) result(n)
+           implicit none
+           real(realk), intent(in) :: a(:)
+           real(realk) :: n
+           integer :: i
+           n = 0.0E0_realk
+           do i=1,size(a)
+              n = n + a(i)**2
+           enddo
+           n = sqrt(n)
+        end function nn
   end subroutine calculate_Had_and_intermediates
 
   subroutine calculate_vvoo(nb,no,nv,la,lg,fa,fg,w0,w1,w2,w3,yo,yv,xv,vvoo,scheme,lo)
