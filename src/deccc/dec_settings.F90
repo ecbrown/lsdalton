@@ -727,7 +727,6 @@ contains
 
        ! DEC ORBITAL TREATMENT
        ! *********************
-       case('.READDECORBITALS'); DECinfo%read_dec_orbitals=.true.
        case('.ONLY_GENERATE_DECORBS'); DECinfo%only_generate_DECorbs=.true.
        case('.MULLIKEN'); DECinfo%mulliken=.true.
        case('.DISTANCE'); DECinfo%distance=.true.
@@ -1470,7 +1469,6 @@ contains
     write(lupri,*) 'HFrestart ', DECitem%HFrestart
     write(lupri,*) 'DECrestart ', DECitem%HFrestart
     write(lupri,*) 'TimeBackup ', DECitem%TimeBackup
-    write(lupri,*) 'read_dec_orbitals ', DECitem%read_dec_orbitals
     write(lupri,*) 'only_generate_DECorbs ', DECitem%only_generate_DECorbs
     write(lupri,*) 'IntegralThreshold ', DECitem%IntegralThreshold
     write(lupri,*) 'UseIchor ', DECitem%UseIchor
