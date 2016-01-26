@@ -41,9 +41,9 @@ module ccsd_module
   use tensor_interface_module
   use reorder_frontend_module
   use gpu_interfaces
-!#ifdef VAR_OMP
-!  use omp_lib, only: omp_get_thread_num, omp_get_num_threads
-!#endif
+#ifdef VAR_OMP
+  use omp_lib, only: omp_get_thread_num, omp_get_max_threads, omp_get_nested,omp_set_nested
+#endif
 #ifdef VAR_OPENACC
   use openacc, only: acc_handle_kind,acc_async_sync,acc_get_cuda_stream, acc_is_present
 #endif
@@ -8441,9 +8441,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      integer(kind=ls_mpik) :: mode
 #endif
      real(realk), pointer :: t(:)
-#ifdef VAR_OMP
-     integer, external :: omp_get_num_threads, omp_get_thread_num
-#endif
+!#ifdef VAR_OMP
+!     integer, external :: omp_get_num_threads, omp_get_thread_num
+!#endif
      integer :: tid, tnr
      integer :: fd,bd,b1,b2,e1,e2,e3,e4,e5,e6,e7,l1,l2,l3,l4,l5
      integer :: ld
@@ -8451,7 +8451,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      type(c_ptr)                   :: cub_h(nids)                      ! these are the aligned cuda handles
      integer(4) :: stat,cid
      integer                       :: nids_use
-     logical                       :: all_on
+     logical                       :: all_on, nested
 #ifdef VAR_OPENACC
      integer(c_size_t)             :: total_gpu,free_gpu
      integer(kind=acc_handle_kind) :: acc_h(nids),t1,t2                ! these are the acc handles
@@ -8461,7 +8461,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      integer :: acc_h(nids),t1,t2
 #endif
 
-     nids_use = 1
      acc_h    = 0
      cub_h    = c_null_ptr
      stat     = 0
@@ -8473,11 +8472,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      o2v      = no2 * nv
      tnr      = 1
 #ifdef VAR_OMP
-     tnr = omp_get_num_threads()
+     tnr = omp_get_max_threads()
      ! OMP MEMORY ADAPTION
-     tnr = min(tnr,size(w3)/(nv*nv*no))
+     tnr = min(tnr,size(w3)/(no*max(la*lg,nv*nv)))
      if(tnr <= 0) call lsquit("ERROR(calculate_Had_and_intermediates): w3 is not allocated large enough",-1)
+     nested = omp_get_nested()
+     call omp_set_nested(.true.)
 #endif
+     nids_use = tnr
 
 #ifdef VAR_MPI
      mode     = MPI_MODE_NOCHECK
@@ -8513,7 +8515,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      ! decrease the number of async ids with minimal batch size until all fits into GPU memory
      ld = 1
-     do nids_use = nids, 0
+     do nids_use = tnr, 0
         !           #of async ids       w0 size       w1 size       w2 size
         if(free_gpu - nids_use * 8 * (nb*lg*la*ld + no*lg*la*ld + no*lg*la*ld) > 0) exit
      enddo
@@ -8545,8 +8547,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         t => w3
      end select
 
-     print *,"I have found",nids_use,tnr,bd,no,all_on
-
      !$acc enter data copyin(yv(1:nv*nb),xv(1:nv*nb),yo(1:nb*no)) async(t1)
      !$acc enter data copyin(t) async(t2) if(all_on) 
 
@@ -8556,7 +8556,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !$omp& e3,e4,e5,e6,e7,fd,ld)
      tid = 0
 #ifdef VAR_OMP
-     tid = omp_get_num_threads()
+     tid = omp_get_thread_num()
 #endif
      !$omp do
      do fd = 1, no, bd
@@ -8567,7 +8567,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         if(no-fd+1<bd) ld = no-fd+1
 
         ! w0 beginnigs and ends
-        b1 = 1+(fd-1)*la*no*lg
+        b1 = 1+(cid-1)*bd*la*max(nb*lg,nv*no)
         l1 = la*ld*nb*lg
         l2 = la*ld*nb*lg
         e1 = b1 + l1 - 1
@@ -8581,7 +8581,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         e7 = b1 + l4 - 1
 
         ! w3 beginnigs and ends
-        b2 = 1 + cid*no*max(la*lg,nv*nv)
+        b2 = 1 + (cid-1)*bd*no*max(la*lg,nv*nv)
         e4 = b2 + l3 - 1
         e5 = b2 + l5 - 1
         e6 = b2 + max(l3,l5) - 1
@@ -8664,6 +8664,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !$acc exit data copyout(t) if(all_on)
 
      !$omp end parallel
+
+#ifdef VAR_OMP
+     call omp_set_nested(nested)
+#endif
 
      if(scheme==3.or.scheme==2)then
 #if VAR_MPI
