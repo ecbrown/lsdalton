@@ -41,6 +41,9 @@ module ccsd_module
   use tensor_interface_module
   use reorder_frontend_module
   use gpu_interfaces
+#ifdef VAR_OMP
+  use omp_lib, only: omp_get_thread_num, omp_get_max_threads, omp_get_nested,omp_set_nested
+#endif
 #ifdef VAR_OPENACC
   use openacc, only: acc_handle_kind,acc_async_sync,acc_get_cuda_stream, acc_is_present
 #endif
@@ -2050,7 +2053,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         endif
 
-        call calculate_Gbi_and_voov(nb,no,nv,la,lg,fa,fg,w0%d,w1%d,w2%d,w3%d,&
+        call calculate_Gbi_and_voov(nb,no,nv,la,lg,fa,fg,w1%d,w2%d,w3%d,&
               &yo,yv,xv,uigcj%d,Gbi,gvoova,scheme,ccmodel,lock_outside)
 
 
@@ -8322,8 +8325,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      stat     = 0
      bd       = nb
 
-     print *,"basis on  input",nb
-
 #ifdef VAR_OPENACC
      if (DECinfo%acc_async) then
         do cid = 1,nids
@@ -8372,9 +8373,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !Without openacc we first permute the integrals to I [beta alpha gamma delta]
      call array_reorder(1.0E0_realk,w1,[nb,nb,la,lg],[1,3,4,2],0.0E0_realk,w0) !`DIL: w1,w0 in use
 
-     !$acc enter data copyin(xo) async(t1) 
-     !$acc enter data copyin(w3(1:nv*no*la*lg), Had) async(t2) 
+     !$acc enter data copyin(xo(1:nb*no)) async(t1) 
+     !$acc enter data copyin(w3(1:nv*no*la*lg), Had(1:nb*nv)) async(t2) 
      do fd = 1, nb, bd
+
 
         cid = mod(cid,nids_use)+1
 
@@ -8387,27 +8389,24 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         l2 = ld*no*lg*la
         p3 = 1+(fd-1)*nv
 
-        !print *,"1 For",fa,fg,"have",nn(w0(1:nb*nb*la*lg)),nn(xo),"ints",p1,p2,p3,l1,l2
         ! ===================================================================================================
         ! Lambda^p [beta l]^T * I [beta alpha gamma delta]  = I[ l alpha gamma delta ]
         ! ===================================================================================================
-        !$acc enter data copyin(w0(p1:p1+l1-1)) create(w2(p2:p2+l2-1),w1(p2:p2+l2-1)) async(acc_h(cid)) wait(t1)
+        !$acc enter data copyin(w2(p2:p2+l2-1),w0(p1:p1+l1-1)) create(w1(p2:p2+l2-1)) async(acc_h(cid)) wait(t1)
         call ls_dgemm_acc('t','n',no,la*lg*ld,nb,1.0E0_realk,xo,nb,w0(p1),nb,0.0E0_realk,w2(p2),no,&
-              &i8*nb*no,i8*l2,i8*l2,acc_h(cid),cub_h(cid))
+              &i8*nb*no,i8*l1,i8*l2,acc_h(cid),cub_h(cid))
 
-        !print *,"2 For",fa,fg,"have",nn(w2(1:no*nb*la*lg))
         ! ===================================================================================================
         ! Transpose I [l alpha gamma delta ] -> I [alpha l gamma delta]
         ! ===================================================================================================
         call array_reorder(1.0E0_realk,w2(p2:p2+l2-1),[no,la,lg,ld],[2,1,3,4],0.0E0_realk,w1(p2:p2+l2-1),acc_h(cid)) 
 
-        !print *,"3 For",fa,fg,"have",nn(w1(1:no*nb*la*lg)),nn(w3(1:nv*la*no*lg))
         ! ===================================================================================================
         ! u [b alpha k gamma] * I [alpha k gamma delta] =+ Had [a delta]
         ! ===================================================================================================
         !$acc wait(t2)
         call ls_dgemm_acc('n','n',nv,ld,lg*la*no,1.0E0_realk,w3,nv,w1(p2),lg*la*no,1.0E0_realk,Had(p3),nv,&
-              &i8*nv*la*no*lg,i8*la*no*lg*ld,i8*nv*nb,acc_h(cid),cub_h(cid))
+              &i8*nv*la*no*lg,i8*l2,i8*nv*nb,acc_h(cid),cub_h(cid))
         !$acc exit data copyout(w1(p2:p2+l2-1)) delete(w0(p1:p1+l1-1),w2(p2:p2+l2-1)) async(acc_h(cid))
 
 #ifdef VAR_MPI
@@ -8416,7 +8415,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      enddo
      !$acc wait
-     !$acc exit data delete(xo,w3) copyout(Had)
+     !$acc exit data delete(xo(1:nb*no),w3) copyout(Had(1:nb*nv))
 
 #ifdef VAR_CUBLAS
      ! Destroy the CUBLAS contexts 
@@ -8429,8 +8428,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      implicit none
      integer, intent(in)         :: nb, no, nv, la, lg, fa, fg, scheme
      logical, intent(in)         :: lo
-     real(realk), intent(in)     :: yo(no*nb), yv(nv*nb), xv(nv*nb), w1(no*nb*la*lg)
-     real(realk), intent(inout)  :: w0(:), w2(no*no*max(la*lg,nv*nv)), w3(no*no*la*max(lg,nv))
+     real(realk), intent(in)             :: yo(no*nb), yv(nv*nb), xv(nv*nb), w1(no*nb*la*lg)
+     real(realk), intent(inout), target  :: w0(:), w2(:), w3(:)
      type(tensor), intent(inout) :: vvoo
      integer(kind=8) :: no2, o2v
      logical:: DIL_LOCK_OUTSIDE
@@ -8442,39 +8441,246 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      integer(INTD):: ddims(MAX_TENSOR_RANK),ldims(MAX_TENSOR_RANK),rdims(MAX_TENSOR_RANK)
      integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
      integer(kind=ls_mpik) :: mode
-     mode = MPI_MODE_NOCHECK
+#endif
+     real(realk), pointer :: t(:)
+!#ifdef VAR_OMP
+!     integer, external :: omp_get_num_threads, omp_get_thread_num
+!#endif
+     integer :: tid, tnr
+     integer :: fd,bd,b1,b2,e1,e2,e3,e4,e5,e6,e7,l1,l2,l3,l4,l5
+     integer :: ld
+     integer,parameter             :: nids          = 14               ! use 14 calc ids and 2 for transport
+     type(c_ptr)                   :: cub_h(nids)                      ! these are the aligned cuda handles
+     integer(4) :: stat,cid
+     integer                       :: nids_use
+     logical                       :: all_on, nested
+#ifdef VAR_OPENACC
+     integer(c_size_t)             :: total_gpu,free_gpu
+     integer(kind=acc_handle_kind) :: acc_h(nids),t1,t2                ! these are the acc handles
+     type(c_ptr), target           :: cust
+     type(c_ptr), external         :: acc_get_cuda_stream
+#else
+     integer :: acc_h(nids),t1,t2
 #endif
 
-     no2 = no**2
-     o2v = no2 * nv
+     acc_h    = 0
+     cub_h    = c_null_ptr
+     stat     = 0
+     ! IMPORTANT: THE SIZE OF w3 IS ONLY ADAPTED TO THE FOLLOWING CONDITION:
+     bd       = min(no,la)
+     ld       = bd
+     fd       = 1
+     no2      = no**2
+     o2v      = no2 * nv
+     tnr      = 1
+#ifdef VAR_OMP
+     tnr = omp_get_max_threads()
+     ! OMP MEMORY ADAPTION
+     tnr = min(tnr,size(w3)/(no*max(la*lg,nv*nv)))
+     if(tnr <= 0) call lsquit("ERROR(calculate_Had_and_intermediates): w3 is not allocated large enough",-1)
+     nested = omp_get_nested()
+     call omp_set_nested(.true.)
+#endif
+     nids_use = tnr
 
-     !I [alpha  i gamma delta] * Lambda^h [delta j]          = I [alpha i gamma j]
-     call dgemm('n','n',la*no*lg,no,nb,1.0E0_realk,w1,la*no*lg,yo,nb,0.0E0_realk,w3,la*no*lg) !`DIL: w1,w3 in use
 #ifdef VAR_MPI
-     call lsmpi_poke()
+     mode     = MPI_MODE_NOCHECK
 #endif
-     ! gvvoo = (vv|oo) constructed from w2%d                 = I [alpha i j  gamma]
-     call array_reorder_4d(1.0E0_realk,w3,la,no,lg,no,[1,2,4,3],0.0E0_realk,w2) !`DIL: w3,w2 in use
-#ifdef VAR_MPI
-     call lsmpi_poke()
+
+#ifdef VAR_OPENACC
+     if (DECinfo%acc_async) then
+        do cid = 1,nids
+           acc_h(cid) = int(cid-1,kind=acc_handle_kind)
+        enddo
+        t1 = nids
+        t2 = nids + 1
+     else
+        acc_h  = acc_async_sync
+        t1     = acc_async_sync
+        t2     = acc_async_sync
+     endif
+
+#ifdef VAR_CUBLAS
+     ! initialize the CUBLAS context
+     do cid = 1,nids
+        stat = cublasCreate_v2(cub_h(cid)); cust = acc_get_cuda_stream(acc_h(cid)); stat = cublasSetStream_v2(cub_h(cid), cust)
+     enddo
 #endif
-     !I [alpha  i j gamma] * Lambda^h [gamma b]            = I [alpha i j b]
-     call dgemm('n','n',la*no2,nv,lg,1.0E0_realk,w2,la*no2,yv(fg),nb,0.0E0_realk,w3,la*no2) !`DIL: w2,w3 in use
-#ifdef VAR_MPI
-     call lsmpi_poke()
+
+     total_gpu = 0
+     free_gpu  = 0
+     call get_dev_mem(total_gpu,free_gpu)
+
+     !subtract the memory required to store yv,xv, and xo
+     free_gpu = free_gpu - 8 * (nb*no + 2*nv*nb)
+
+
+     ! decrease the number of async ids with minimal batch size until all fits into GPU memory
+     ld = 1
+     do nids_use = tnr, 0
+        !           #of async ids       w0 size       w1 size       w2 size
+        if(free_gpu - nids_use * 8 * (nb*lg*la*ld + no*lg*la*ld + no*lg*la*ld) > 0) exit
+     enddo
+     if(nids_use <= 0)call lsquit("ERROR(calculate_Had_and_intermediates): not enough memory on the GPU available",-1)
+
+     nids_use = min(nids_use,tnr)
+
+     ! increase the batch size until the intermediates to not fit into the GPU memory anymore or if fewer async handles become necessary
+     ! The upper limit of the loop is chosen to match the condition marked with IMPORTANT further up
+     do ld = 2, bd + 1
+        !           #of async ids       w0 size       w1 size       w2 size
+        if(free_gpu - nids_use * 8 * (nb*lg*la*ld + no*lg*la*ld + no*lg*la*ld) < 0) exit
+     enddo
+
+     ! Adapt for the case where the full nv*nv*no*no integral can be stored on the GPU
+     if((free_gpu - 8 * (nv*nv*no*no) > 0).and.no==ld)then
+        all_on = .true.
+     endif
+
+     !reduce the found requested size by one which was the last size that fulfilled the memory requirements
+     bd = ld - 1
 #endif
-     !Lambda^p [alpha a]^T * I [alpha i j b]             =+ gvvoo [a i j b]
-     !          scheme=sch2 !`DIL: remove
-     if(scheme==4)then
-        call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w3,la,1.0E0_realk,vvoo%elm1,nv)
-     elseif(scheme==3.or.scheme==2)then
+     select case (scheme)
+     case(4)
+        t => vvoo%elm1
+     case(3,2)
+        t => w2
+     case(1)
+        t => w3
+     end select
+
+     !$acc enter data copyin(yv(1:nv*nb),xv(1:nv*nb),yo(1:nb*no)) async(t1)
+     !$acc enter data copyin(t) async(t2) if(all_on) 
+
+     !$omp parallel num_threads(nids_use) default(none) shared(w0,w1,w2,w3,yv,xv,yo,all_on,&
+     !$omp& tnr,la,no,lg,nb,bd,nv,t,nids_use,acc_h,cub_h,fa,fg,scheme,t1,t2) private(tid,&
+     !$omp& b1,b2,l1,l2,l3,l4,l5,e1,e2,cid,&
+     !$omp& e3,e4,e5,e6,e7,fd,ld)
+     tid = 0
+#ifdef VAR_OMP
+     tid = omp_get_thread_num()
+#endif
+     !$omp do
+     do fd = 1, no, bd
+
+        cid = mod(tid,nids_use)+1
+
+        ld = bd
+        if(no-fd+1<bd) ld = no-fd+1
+
+        ! w0 beginnigs and ends
+        b1 = 1+(cid-1)*bd*la*max(nb*lg,nv*no)
+        l1 = la*ld*nb*lg
+        l2 = la*ld*nb*lg
+        e1 = b1 + l1 - 1
+        e2 = b1 + l2 - 1
+        e3 = max(e1,e2)
+
+        l3 = la*lg*no*ld
+        l4 = la*ld*no*nv
+        l5 = nv*ld*no*nv
+
+        e7 = b1 + l4 - 1
+
+        ! w3 beginnigs and ends
+        b2 = 1 + (cid-1)*bd*no*max(la*lg,nv*nv)
+        e4 = b2 + l3 - 1
+        e5 = b2 + l5 - 1
+        e6 = b2 + max(l3,l5) - 1
+
+        !get occupied index last: I [alpha  i gamma delta] => I [ delta gamma alpha i]
+        if( bd==no )then
+           call array_reorder(1.0E0_realk,w1,[la,no,lg,nb],[4,3,1,2],0.0E0_realk,w0) 
+        else
+           call manual_4312_reordering_f2t([la,ld,lg,nb],[la,no,lg,nb],[1,fd,1,1],1.0E0_realk,w1,0.0E0_realk,w0(b1:e1))
+        endif
+
+
+        ! ===================================================================================================
+        ! I [delta gamma alpha  i]^T *   Lambda^h [delta j]        = I [gamma alpha i j]
+        ! ===================================================================================================
+        !$acc enter data copyin(w0(b1:e1)) create(w3(b2:e6)) async(acc_h(cid)) wait(t1)
+        call ls_dgemm_acc('t','n',la*ld*lg,no,nb,1.0E0_realk,w0(b1:e1),nb,yo,nb,0.0E0_realk,w3(b2:e4),la*ld*lg,&
+              &i8*l1,i8*no*nb,i8*l3,acc_h(cid),cub_h(cid)) !`DIL: w0,w2,w3 in use
+
+        ! ===================================================================================================
+        ! I [gamma alpha  i j]^T * Lambda^h [gamma b]              = I [alpha i j b]
+        ! ===================================================================================================
+        call ls_dgemm_acc('t','n',la*no*ld,nv,lg,1.0E0_realk,w3(b2:e4),lg,yv(fg),nb,0.0E0_realk,w0(b1:e7),la*no*ld,&
+              &i8*l3,i8*nb*nv,i8*l4,acc_h(cid),cub_h(cid)) !`DIL: w0,w2,w3 in use
+
+        ! ===================================================================================================
+        ! Lambda^p [alpha a]^T * I [alpha i j b]             =+ gvvoo [a i j b] (scheme 1 does the contraction further down)
+        ! ===================================================================================================
+        select case (scheme)
+        case(4)
+
+           if( all_on )then
+
+              !$acc wait(t2)
+              call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,1.0E0_realk,t,nv,&
+                    &i8*nb*nv,i8*l4,i8*l5,acc_h(cid),cub_h(cid))
+
+           else
+
+              call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,0.0E0_realk,w3(b2:e5),nv,&
+                    &i8*nb*nv,i8*l4,i8*l5,acc_h(cid),cub_h(cid))
+              !$acc exit data copyout(w3(b2:e5)) delete(w0(b1:e1)) wait(acc_h(cid))
+
+              if( bd==no )then
+                 call array_reorder(1.0E0_realk,w3(b2:e5),[nv,no,no,nv],[1,2,3,4],1.0E0_realk,t) 
+              else
+                 call manual_1234_reordering_t2f([nv,ld,no,nv],[nv,no,no,nv],[1,fd,1,1],1.0E0_realk,w3(b2:e5),1.0E0_realk,t)
+              endif
+
+           endif
+
+        case(3,2)
+              ! TODO: If the batches produced here were adapted to the tensor tiling/slicing we could work with async remote updates
+
+              if( all_on )then
+                 call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,0.0E0_realk,t,nv,&
+                       &i8*nb*nv,i8*l4,i8*l5,acc_h(cid),cub_h(cid))
+              else
+                 call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,0.0E0_realk,w3(b2:e5),nv,&
+                       &i8*nb*nv,i8*l4,i8*l5,acc_h(cid),cub_h(cid))
+                 !$acc exit data copyout(w3(b2:e5)) delete(w0(b1:e1)) wait(acc_h(cid))
+
+                 call manual_1234_reordering_t2f([nv,ld,no,nv],[nv,no,no,nv],[1,fd,1,1],1.0E0_realk,w3(b2:e5),0.0E0_realk,t)
+              endif
+
+        case(1)
+           !TODO: check whether the smaller copyout works (and releases the memory on the device)
+           !$acc exit data copyout(w0(b1:b1+l4-1)) delete(w3(b2:e6)) wait(acc_h(cid))
+
+           ! For scheme 1 only sorting and the contraction is carried out later
+           call manual_1234_reordering_t2f([la,ld,no,nv],[la,no,no,nv],[1,fd,1,1],1.0E0_realk,w0(b1:e2),0.0E0_realk,w3)
+
+        end select
+
+     enddo
+     !$omp end do
+
+     !$acc wait
+     !$acc exit data delete(yv(1:nv*nb),xv(1:nv*nb),yo(1:nb*no))
+     !$acc exit data copyout(t) if(all_on)
+
+     !$omp end parallel
+
+#ifdef VAR_OMP
+     call omp_set_nested(nested)
+#endif
+
+     if(scheme==3.or.scheme==2)then
 #if VAR_MPI
+
         if(.not. alloc_in_dummy .and. lo) call tensor_lock_wins(vvoo,'s',assert=mode)
-        call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w3,la,0.0E0_realk,w2,nv)
+
         call time_start_phase(PHASE_COMM)
         call tensor_add(vvoo,1.0E0_realk,w2,wrk=w0,iwrk=size(w0,kind=long))
         call time_start_phase(PHASE_WORK)
      elseif(scheme==1) then !`DIL: Tensor contraction 2
+
         if(DIL_DEBUG) then
            write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] starting tensor contraction 2:")')&
                  &infpar%lg_mynum,infpar%mynum
@@ -8512,14 +8718,19 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      if(scheme/=1) call lsmpi_poke()
 #endif
 
+#ifdef VAR_CUBLAS
+     ! Destroy the CUBLAS contexts 
+     do cid = 1,nids; stat = cublasDestroy_v2(cub_h(cid)); enddo
+#endif
+
   end subroutine calculate_vvoo
 
-  subroutine calculate_Gbi_and_voov(nb,no,nv,la,lg,fa,fg,w0,w1,w2,w3,yo,yv,xv,uigcj,Gbi,voov,scheme,ccmodel,lo)
+  subroutine calculate_Gbi_and_voov(nb,no,nv,la,lg,fa,fg,w1,w2,w3,yo,yv,xv,uigcj,Gbi,voov,scheme,ccmodel,lo)
      implicit none
      integer, intent(in)         :: nb, no, nv, la, lg, fa, fg, scheme, ccmodel
      logical, intent(in)         :: lo
      real(realk), intent(in)     :: yo(no*nb), yv(nv*nb), xv(nv*nb), uigcj(no*lg*nv*no)
-     real(realk), intent(inout)  :: w0(:), w1(:), w2(:), w3(:), Gbi(nb,no)
+     real(realk), intent(inout)  :: w1(:), w2(:), w3(:), Gbi(nb,no)
      type(tensor), intent(inout) :: voov
 
      integer(kind=8) :: no2, o2v
@@ -8734,6 +8945,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      case(0)
 
         maxsize64 = int((i8*nb*nb)*nba*nbg,kind=8)
+        maxsize64 = max(maxsize64,int((i8*no*no)*nba*nv,kind=8))
+
         select case(s)
         case(2,1)
 
@@ -8802,6 +9015,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         maxsize64 = max(int((i8*nv)*no*nba*nbg,kind=8),int((i8*no*no)*nba*nbg,kind=8))
         maxsize64 = max(maxsize64,int((i8*no*no*nv)*nba,kind=8))
+        maxsize64 = max(maxsize64,int((i8*no*nv*nv)*nba,kind=8))
         maxsize64 = max(maxsize64,int((2_long*nor)*nba*nbg,kind=8)) 
         maxsize64 = max(maxsize64,int((i8*nor)*nv*nba,kind=8)) 
         maxsize64 = max(maxsize64,int((i8*nor)*nv*nbg,kind=8)) 
