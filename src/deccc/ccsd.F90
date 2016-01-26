@@ -8458,7 +8458,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      integer(c_size_t)             :: total_gpu,free_gpu
      integer(kind=acc_handle_kind) :: acc_h(nids),t1,t2                ! these are the acc handles
      type(c_ptr), target           :: cust
+#ifdef VAR_PGI
      type(c_ptr), external         :: acc_get_cuda_stream
+#endif
 #else
      integer :: acc_h(nids),t1,t2
 #endif
