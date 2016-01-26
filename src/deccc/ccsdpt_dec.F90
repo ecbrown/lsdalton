@@ -61,7 +61,9 @@ contains
     integer*4 :: stat
 #ifdef VAR_OPENACC
     integer(kind=acc_handle_kind) :: async_idx(num_idxs), handle
+#ifdef VAR_PGI
     type(c_ptr), external         :: acc_get_cuda_stream
+#endif
 #ifdef VAR_PGF90
     integer*4, external :: acc_set_cuda_stream
 #endif
@@ -219,7 +221,9 @@ contains
     integer*4 :: stat
 #ifdef VAR_OPENACC
     integer(kind=acc_handle_kind) :: async_idx(num_idxs), handle
+#ifdef VAR_PGI
     type(c_ptr), external         :: acc_get_cuda_stream
+#endif
 #ifdef VAR_PGF90
     integer*4, external :: acc_set_cuda_stream
 #endif
@@ -379,7 +383,9 @@ contains
     integer*4 :: stat
 #ifdef VAR_OPENACC
     integer(kind=acc_handle_kind) :: async_idx(num_idxs), handle
+#ifdef VAR_PGI
     type(c_ptr), external         :: acc_get_cuda_stream
+#endif
 #ifdef VAR_PGF90
     integer*4, external :: acc_set_cuda_stream
 #endif
@@ -540,7 +546,9 @@ contains
     integer*4 :: stat
 #ifdef VAR_OPENACC
     integer(kind=acc_handle_kind) :: async_idx(num_idxs), handle
+#ifdef VAR_PGI
     type(c_ptr), external         :: acc_get_cuda_stream
+#endif
 #ifdef VAR_PGF90
     integer*4, external :: acc_set_cuda_stream
 #endif
@@ -707,7 +715,9 @@ contains
     integer*4 :: stat
 #ifdef VAR_OPENACC
     integer(kind=acc_handle_kind) :: async_idx(num_idxs), handle
+#ifdef VAR_PGI
     type(c_ptr), external         :: acc_get_cuda_stream
+#endif
 #ifdef VAR_PGF90
     integer*4, external :: acc_set_cuda_stream
 #endif
@@ -996,7 +1006,9 @@ contains
     integer*4 :: stat
 #ifdef VAR_OPENACC
     integer(kind=acc_handle_kind) :: async_idx(num_idxs), handle
+#ifdef VAR_PGI
     type(c_ptr), external         :: acc_get_cuda_stream
+#endif
 #ifdef VAR_PGF90
     integer*4, external :: acc_set_cuda_stream
 #endif

@@ -709,7 +709,9 @@ module cc_tools_module
       integer,parameter             :: lsacc_sync    = acc_async_sync
       integer,parameter             :: lsacc_handlek = acc_handle_kind
       integer(c_size_t)             :: total_gpu,free_gpu
+#ifdef VAR_PGI
       type(c_ptr), external         :: acc_get_cuda_stream
+#endif
 #else
       integer                       :: acc_h(nids),transp
       integer,parameter             :: lsacc_sync    = -4
