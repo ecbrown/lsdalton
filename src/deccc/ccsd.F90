@@ -982,9 +982,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      character(tensor_MSG_LEN) :: msg
      !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
      !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-#ifdef VAR_OMP
-     integer, external :: OMP_GET_THREAD_NUM, OMP_GET_MAX_THREADS
-#endif
      character(4) :: def_atype
      integer, parameter :: bs = 1
      integer:: nors,nvrs
@@ -3335,9 +3332,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      real(realk), parameter :: frac = 0.8E0_realk
      !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
      !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-#ifdef VAR_OMP
-     integer, external :: OMP_GET_THREAD_NUM, OMP_GET_MAX_THREADS
-#endif
      character(4) :: def_atype
 
      !init timing and memory measuring variables
@@ -8551,8 +8545,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         t => w3
      end select
 
-     !$acc enter data copyin(yv(1:nv*nb),xv(1:nv*nb),yo(1:nb*no)) async(t1)
-     !$acc enter data copyin(t) async(t2) if(all_on) 
+     !$acc enter data copyin(yv(1:nv*nb),xv(1:nv*nb),yo(1:nb*no)) 
+     ! async(t1)
+     !$acc enter data copyin(t) if(all_on) 
+     ! async(t2) 
 
      !$omp parallel num_threads(nids_use) default(none) shared(w0,w1,w2,w3,yv,xv,yo,all_on,&
      !$omp& tnr,la,no,lg,nb,bd,nv,t,nids_use,acc_h,cub_h,fa,fg,scheme,t1,t2) private(tid,&
@@ -8619,7 +8615,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
            if( all_on )then
 
-              !$acc wait(t2)
+              !acc wait(t2)
               call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,1.0E0_realk,t,nv,&
                     &i8*nb*nv,i8*l4,i8*l5,acc_h(cid),cub_h(cid))
 
@@ -8662,12 +8658,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      enddo
      !$omp end do
+     !$omp end parallel
 
      !$acc wait
      !$acc exit data delete(yv(1:nv*nb),xv(1:nv*nb),yo(1:nb*no))
      !$acc exit data copyout(t) if(all_on)
 
-     !$omp end parallel
 
 #ifdef VAR_OMP
      call omp_set_nested(nested)
