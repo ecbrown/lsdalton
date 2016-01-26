@@ -41,6 +41,9 @@ module ccsd_module
   use tensor_interface_module
   use reorder_frontend_module
   use gpu_interfaces
+!#ifdef VAR_OMP
+!  use omp_lib, only: omp_get_thread_num, omp_get_num_threads
+!#endif
 #ifdef VAR_OPENACC
   use openacc, only: acc_handle_kind,acc_async_sync,acc_get_cuda_stream, acc_is_present
 #endif
@@ -8437,12 +8440,18 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
      integer(kind=ls_mpik) :: mode
 #endif
+     real(realk), pointer :: t(:)
+#ifdef VAR_OMP
+     integer, external :: omp_get_num_threads, omp_get_thread_num
+#endif
+     integer :: tid, tnr
      integer :: fd,bd,b1,b2,e1,e2,e3,e4,e5,e6,e7,l1,l2,l3,l4,l5
      integer :: ld
      integer,parameter             :: nids          = 14               ! use 14 calc ids and 2 for transport
      type(c_ptr)                   :: cub_h(nids)                      ! these are the aligned cuda handles
      integer(4) :: stat,cid
      integer                       :: nids_use
+     logical                       :: all_on
 #ifdef VAR_OPENACC
      integer(c_size_t)             :: total_gpu,free_gpu
      integer(kind=acc_handle_kind) :: acc_h(nids),t1,t2                ! these are the acc handles
@@ -8456,11 +8465,19 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      acc_h    = 0
      cub_h    = c_null_ptr
      stat     = 0
-     bd       = no
+     ! IMPORTANT: THE SIZE OF w3 IS ONLY ADAPTED TO THE FOLLOWING CONDITION:
+     bd       = min(no,la)
      ld       = bd
      fd       = 1
      no2      = no**2
      o2v      = no2 * nv
+     tnr      = 1
+#ifdef VAR_OMP
+     tnr = omp_get_num_threads()
+     ! OMP MEMORY ADAPTION
+     tnr = min(tnr,size(w3)/(nv*nv*no))
+     if(tnr <= 0) call lsquit("ERROR(calculate_Had_and_intermediates): w3 is not allocated large enough",-1)
+#endif
 
 #ifdef VAR_MPI
      mode     = MPI_MODE_NOCHECK
@@ -8490,10 +8507,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      free_gpu  = 0
      call get_dev_mem(total_gpu,free_gpu)
 
-     !subtract the memory required to store xo, w3 and Had
-     free_gpu = free_gpu - 8 * (nb*no + nv*no*la*lg + nv*nb)
+     !subtract the memory required to store yv,xv, and xo
+     free_gpu = free_gpu - 8 * (nb*no + 2*nv*nb)
 
-     !decrease the number of async ids with minimal batch size until all fits into GPU memory
+
+     ! decrease the number of async ids with minimal batch size until all fits into GPU memory
      ld = 1
      do nids_use = nids, 0
         !           #of async ids       w0 size       w1 size       w2 size
@@ -8501,26 +8519,49 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      enddo
      if(nids_use <= 0)call lsquit("ERROR(calculate_Had_and_intermediates): not enough memory on the GPU available",-1)
 
-     !increase the batch size until the intermediates to not fit into the GPU memory anymore or if fewer async handles become necessary
-     do ld = 2, no + 1
+     nids_use = min(nids_use,tnr)
+
+     ! increase the batch size until the intermediates to not fit into the GPU memory anymore or if fewer async handles become necessary
+     ! The upper limit of the loop is chosen to match the condition marked with IMPORTANT further up
+     do ld = 2, bd + 1
         !           #of async ids       w0 size       w1 size       w2 size
         if(free_gpu - nids_use * 8 * (nb*lg*la*ld + no*lg*la*ld + no*lg*la*ld) < 0) exit
      enddo
 
+     ! Adapt for the case where the full nv*nv*no*no integral can be stored on the GPU
+     if((free_gpu - 8 * (nv*nv*no*no) > 0).and.no==ld)then
+        all_on = .true.
+     endif
+
      !reduce the found requested size by one which was the last size that fulfilled the memory requirements
      bd = ld - 1
 #endif
+     select case (scheme)
+     case(4)
+        t => vvoo%elm1
+     case(3,2)
+        t => w2
+     case(1)
+        t => w3
+     end select
 
-     ! IMPORTANT: THE SIZE OF w3 IS ONLY ADAPTED TO THE FOLLOWING CONDITION:
-     bd = min(3,min(bd,la))
-
-     !TODO: Automatic adaption
+     print *,"I have found",nids_use,tnr,bd,no,all_on
 
      !$acc enter data copyin(yv(1:nv*nb),xv(1:nv*nb),yo(1:nb*no)) async(t1)
-     !$acc enter data copyin(vvoo%elm1(1:no*no*nv*nv)) if(bd==no.and.scheme==4)
+     !$acc enter data copyin(t) async(t2) if(all_on) 
+
+     !$omp parallel num_threads(nids_use) default(none) shared(w0,w1,w2,w3,yv,xv,yo,all_on,&
+     !$omp& tnr,la,no,lg,nb,bd,nv,t,nids_use,acc_h,cub_h,fa,fg,scheme,t1,t2) private(tid,&
+     !$omp& b1,b2,l1,l2,l3,l4,l5,e1,e2,cid,&
+     !$omp& e3,e4,e5,e6,e7,fd,ld)
+     tid = 0
+#ifdef VAR_OMP
+     tid = omp_get_num_threads()
+#endif
+     !$omp do
      do fd = 1, no, bd
 
-        cid = mod(cid,nids_use)+1
+        cid = mod(tid,nids_use)+1
 
         ld = bd
         if(no-fd+1<bd) ld = no-fd+1
@@ -8546,7 +8587,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         e6 = b2 + max(l3,l5) - 1
 
         !get occupied index last: I [alpha  i gamma delta] => I [ delta gamma alpha i]
-        if( bd == no )then
+        if( bd==no )then
            call array_reorder(1.0E0_realk,w1,[la,no,lg,nb],[4,3,1,2],0.0E0_realk,w0) 
         else
            call manual_4312_reordering_f2t([la,ld,lg,nb],[la,no,lg,nb],[1,fd,1,1],1.0E0_realk,w1,0.0E0_realk,w0(b1:e1))
@@ -8572,31 +8613,43 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         select case (scheme)
         case(4)
 
-           if( bd == no )then
+           if( all_on )then
 
-              call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,1.0E0_realk,vvoo%elm1,nv,&
+              !$acc wait(t2)
+              call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,1.0E0_realk,t,nv,&
                     &i8*nb*nv,i8*l4,i8*l5,acc_h(cid),cub_h(cid))
 
            else
 
               call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,0.0E0_realk,w3(b2:e5),nv,&
                     &i8*nb*nv,i8*l4,i8*l5,acc_h(cid),cub_h(cid))
-              !$acc exit data copyout(w3(b2:e5)) delete(w0(b1:e1)) async(acc_h(cid))
+              !$acc exit data copyout(w3(b2:e5)) delete(w0(b1:e1)) wait(acc_h(cid))
 
-              call manual_1234_reordering_t2f([nv,ld,no,nv],[nv,no,no,nv],[1,fd,1,1],1.0E0_realk,w3(b2:e5),1.0E0_realk,vvoo%elm1)
+              if( bd==no )then
+                 call array_reorder(1.0E0_realk,w3(b2:e5),[nv,no,no,nv],[1,2,3,4],1.0E0_realk,t) 
+              else
+                 call manual_1234_reordering_t2f([nv,ld,no,nv],[nv,no,no,nv],[1,fd,1,1],1.0E0_realk,w3(b2:e5),1.0E0_realk,t)
+              endif
 
            endif
 
         case(3,2)
+              ! TODO: If the batches produced here were adapted to the tensor tiling/slicing we could work with async remote updates
 
-              call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,0.0E0_realk,w3(b2:e5),nv,&
-                    &i8*nb*nv,i8*l4,i8*l5,acc_h(cid),cub_h(cid))
-              !$acc exit data copyout(w3(b2:e5)) delete(w0(b1:e1)) async(acc_h(cid))
+              if( all_on )then
+                 call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,0.0E0_realk,t,nv,&
+                       &i8*nb*nv,i8*l4,i8*l5,acc_h(cid),cub_h(cid))
+              else
+                 call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,0.0E0_realk,w3(b2:e5),nv,&
+                       &i8*nb*nv,i8*l4,i8*l5,acc_h(cid),cub_h(cid))
+                 !$acc exit data copyout(w3(b2:e5)) delete(w0(b1:e1)) wait(acc_h(cid))
 
-              call manual_1234_reordering_t2f([nv,ld,no,nv],[nv,no,no,nv],[1,fd,1,1],1.0E0_realk,w3(b2:e5),0.0E0_realk,w2)
+                 call manual_1234_reordering_t2f([nv,ld,no,nv],[nv,no,no,nv],[1,fd,1,1],1.0E0_realk,w3(b2:e5),0.0E0_realk,t)
+              endif
 
         case(1)
-           !$acc exit data copyout(w0(b1:b1+l4-1)) delete(w3(b2:e6)) async(acc_h(cid))
+           !TODO: check whether the smaller copyout works (and releases the memory on the device)
+           !$acc exit data copyout(w0(b1:b1+l4-1)) delete(w3(b2:e6)) wait(acc_h(cid))
 
            ! For scheme 1 only sorting and the contraction is carried out later
            call manual_1234_reordering_t2f([la,ld,no,nv],[la,no,no,nv],[1,fd,1,1],1.0E0_realk,w0(b1:e2),0.0E0_realk,w3)
@@ -8604,9 +8657,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         end select
 
      enddo
+     !$omp end do
+
      !$acc wait
-     !$acc exit data delete(yv(1:nv*nb),xv(1:nv*nb),yo(1:nb*no)) async(t1)
-     !$acc exit data copyout(vvoo%elm1(1:no*no*nv*nv)) if(bd==no.and.scheme==4)
+     !$acc exit data delete(yv(1:nv*nb),xv(1:nv*nb),yo(1:nb*no))
+     !$acc exit data copyout(t) if(all_on)
+
+     !$omp end parallel
 
      if(scheme==3.or.scheme==2)then
 #if VAR_MPI
