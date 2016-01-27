@@ -8437,12 +8437,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      integer(kind=ls_mpik) :: mode
 #endif
      real(realk), pointer :: t(:)
-!#ifdef VAR_OMP
-!     integer, external :: omp_get_num_threads, omp_get_thread_num
-!#endif
-     integer :: tid, tnr
-     integer :: fd,bd,b1,b2,e1,e2,e3,e4,e5,e6,e7,l1,l2,l3,l4,l5
-     integer :: ld
+     integer              :: tid, tnr, rest1, rest2
+     integer              :: fd,bd,b1,b2,e1,e2,e3,e4,e5,e6,e7,l1,l2,l3,l4
+     integer              :: ld
      integer,parameter             :: nids          = 14               ! use 14 calc ids and 2 for transport
      type(c_ptr)                   :: cub_h(nids)                      ! these are the aligned cuda handles
      integer(4) :: stat,cid
@@ -8472,7 +8469,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef VAR_OMP
      tnr = omp_get_max_threads()
      ! OMP MEMORY ADAPTION
-     tnr = min(tnr,size(w3)/(no*max(la*lg,nv*nv)))
+     rest1 = size(w3)/(no*max(la*lg,nv*nv))
+     rest2 = size(w0)/(la*max(nb*lg,nv*no))
+     tnr   = min(tnr,min(rest1,rest2))
      if(tnr <= 0) call lsquit("ERROR(calculate_Had_and_intermediates): w3 is not allocated large enough",-1)
      nested = omp_get_nested()
      call omp_set_nested(.true.)
@@ -8514,8 +8513,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      ! decrease the number of async ids with minimal batch size until all fits into GPU memory
      ld = 1
      do nids_use = tnr, 0
-        !           #of async ids       w0 size       w1 size       w2 size
-        if(free_gpu - nids_use * 8 * (nb*lg*la*ld + no*lg*la*ld + no*lg*la*ld) > 0) exit
+        !           #of async ids              w0 size                w3 size 
+        if(free_gpu - nids_use * 8 * (ld*la*max(nb*lg,nv*no) + ld*no*max(la*lg,nv*nv) ) > 0) exit
      enddo
      if(nids_use <= 0)call lsquit("ERROR(calculate_Had_and_intermediates): not enough memory on the GPU available",-1)
 
@@ -8524,14 +8523,19 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      ! increase the batch size until the intermediates to not fit into the GPU memory anymore or if fewer async handles become necessary
      ! The upper limit of the loop is chosen to match the condition marked with IMPORTANT further up
      do ld = 2, bd + 1
-        !           #of async ids       w0 size       w1 size       w2 size
-        if(free_gpu - nids_use * 8 * (nb*lg*la*ld + no*lg*la*ld + no*lg*la*ld) < 0) exit
+        !           #of async ids              w0 size                w3 size 
+        if(free_gpu - nids_use * 8 * (ld*la*max(nb*lg,nv*no) + ld*no*max(la*lg,nv*nv) ) < 0) exit
+        ! also quit if the sizes become too big to store in the corresponding workspaces
+        if(size(w3)/(nids_use*ld*no*max(la*lg,nv*nv)))exit
+        if(size(w0)/(nids_use*ld*la*max(nb*lg,nv*no)))exit
      enddo
 
+     ! TODO: use the all_on variable as an optimization for small calculations!!!!!!
      ! Adapt for the case where the full nv*nv*no*no integral can be stored on the GPU
-     if((free_gpu - 8 * (nv*nv*no*no) > 0).and.no==ld)then
-        all_on = .true.
-     endif
+     !if((free_gpu - 8 * (nv*nv*no*no) > 0).and.no==ld)then
+     !   all_on = .true.
+     !endif
+     all_on = .false.
 
      !reduce the found requested size by one which was the last size that fulfilled the memory requirements
      bd = ld - 1
@@ -8545,20 +8549,18 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         t => w3
      end select
 
-     !$acc enter data copyin(yv(1:nv*nb),xv(1:nv*nb),yo(1:nb*no)) 
-     ! async(t1)
+     !$acc enter data copyin(yv(1:nv*nb),xv(1:nv*nb),yo(1:nb*no)) async(t1)
      !$acc enter data copyin(t) if(all_on) 
-     ! async(t2) 
 
-     !$omp parallel num_threads(nids_use) default(none) shared(w0,w1,w2,w3,yv,xv,yo,all_on,&
-     !$omp& tnr,la,no,lg,nb,bd,nv,t,nids_use,acc_h,cub_h,fa,fg,scheme,t1,t2) private(tid,&
-     !$omp& b1,b2,l1,l2,l3,l4,l5,e1,e2,cid,&
-     !$omp& e3,e4,e5,e6,e7,fd,ld)
+     !omp parallel num_threads(nids_use) default(none) shared(w0,w1,w2,w3,yv,xv,yo,all_on,&
+     !omp& tnr,la,no,lg,nb,bd,nv,t,nids_use,acc_h,cub_h,fa,fg,scheme,t1,t2) private(tid,&
+     !omp& b1,b2,l1,l2,l3,l4,e1,e2,cid,&
+     !omp& e3,e4,e5,e6,fd,ld)
      tid = 0
 #ifdef VAR_OMP
      tid = omp_get_thread_num()
 #endif
-     !$omp do
+     !omp do schedule(dynamic)
      do fd = 1, no, bd
 
         cid = mod(tid,nids_use)+1
@@ -8569,22 +8571,18 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         ! w0 beginnigs and ends
         b1 = 1+(cid-1)*bd*la*max(nb*lg,nv*no)
         l1 = la*ld*nb*lg
-        l2 = la*ld*nb*lg
+        l2 = la*ld*nv*no
         e1 = b1 + l1 - 1
         e2 = b1 + l2 - 1
         e3 = max(e1,e2)
 
-        l3 = la*lg*no*ld
-        l4 = la*ld*no*nv
-        l5 = nv*ld*no*nv
-
-        e7 = b1 + l4 - 1
-
         ! w3 beginnigs and ends
         b2 = 1 + (cid-1)*bd*no*max(la*lg,nv*nv)
+        l3 = la*lg*no*ld
+        l4 = nv*ld*no*nv
         e4 = b2 + l3 - 1
-        e5 = b2 + l5 - 1
-        e6 = b2 + max(l3,l5) - 1
+        e5 = b2 + l4 - 1
+        e6 = b2 + max(l3,l4) - 1
 
         !get occupied index last: I [alpha  i gamma delta] => I [ delta gamma alpha i]
         if( bd==no )then
@@ -8593,19 +8591,18 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call manual_4312_reordering_f2t([la,ld,lg,nb],[la,no,lg,nb],[1,fd,1,1],1.0E0_realk,w1,0.0E0_realk,w0(b1:e1))
         endif
 
-
         ! ===================================================================================================
         ! I [delta gamma alpha  i]^T *   Lambda^h [delta j]        = I [gamma alpha i j]
         ! ===================================================================================================
-        !$acc enter data copyin(w0(b1:e1)) create(w3(b2:e6)) async(acc_h(cid)) wait(t1)
+        !$acc enter data copyin(w0(b1:e3)) create(w3(b2:e6)) async(acc_h(cid)) wait(t1)
         call ls_dgemm_acc('t','n',la*ld*lg,no,nb,1.0E0_realk,w0(b1:e1),nb,yo,nb,0.0E0_realk,w3(b2:e4),la*ld*lg,&
               &i8*l1,i8*no*nb,i8*l3,acc_h(cid),cub_h(cid)) !`DIL: w0,w2,w3 in use
 
         ! ===================================================================================================
         ! I [gamma alpha  i j]^T * Lambda^h [gamma b]              = I [alpha i j b]
         ! ===================================================================================================
-        call ls_dgemm_acc('t','n',la*no*ld,nv,lg,1.0E0_realk,w3(b2:e4),lg,yv(fg),nb,0.0E0_realk,w0(b1:e7),la*no*ld,&
-              &i8*l3,i8*nb*nv,i8*l4,acc_h(cid),cub_h(cid)) !`DIL: w0,w2,w3 in use
+        call ls_dgemm_acc('t','n',la*no*ld,nv,lg,1.0E0_realk,w3(b2:e4),lg,yv(fg),nb,0.0E0_realk,w0(b1:e2),la*no*ld,&
+              &i8*l3,i8*nb*nv,i8*l2,acc_h(cid),cub_h(cid)) !`DIL: w0,w2,w3 in use
 
         ! ===================================================================================================
         ! Lambda^p [alpha a]^T * I [alpha i j b]             =+ gvvoo [a i j b] (scheme 1 does the contraction further down)
@@ -8616,13 +8613,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            if( all_on )then
 
               !acc wait(t2)
-              call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,1.0E0_realk,t,nv,&
-                    &i8*nb*nv,i8*l4,i8*l5,acc_h(cid),cub_h(cid))
+              call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e2),la,1.0E0_realk,t,nv,&
+                    &i8*nb*nv,i8*l2,i8*l4,acc_h(cid),cub_h(cid))
 
            else
 
-              call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,0.0E0_realk,w3(b2:e5),nv,&
-                    &i8*nb*nv,i8*l4,i8*l5,acc_h(cid),cub_h(cid))
+              call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e2),la,0.0E0_realk,w3(b2:e5),nv,&
+                    &i8*nb*nv,i8*l2,i8*l4,acc_h(cid),cub_h(cid))
               !$acc exit data copyout(w3(b2:e5)) delete(w0(b1:e1)) wait(acc_h(cid))
 
               if( bd==no )then
@@ -8637,11 +8634,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               ! TODO: If the batches produced here were adapted to the tensor tiling/slicing we could work with async remote updates
 
               if( all_on )then
-                 call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,0.0E0_realk,t,nv,&
-                       &i8*nb*nv,i8*l4,i8*l5,acc_h(cid),cub_h(cid))
+                 call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e2),la,0.0E0_realk,t,nv,&
+                       &i8*nb*nv,i8*l2,i8*l4,acc_h(cid),cub_h(cid))
               else
-                 call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e7),la,0.0E0_realk,w3(b2:e5),nv,&
-                       &i8*nb*nv,i8*l4,i8*l5,acc_h(cid),cub_h(cid))
+                 call ls_dgemm_acc('t','n',nv,no*ld*nv,la,1.0E0_realk,xv(fa),nb,w0(b1:e2),la,0.0E0_realk,w3(b2:e5),nv,&
+                       &i8*nb*nv,i8*l2,i8*l4,acc_h(cid),cub_h(cid))
                  !$acc exit data copyout(w3(b2:e5)) delete(w0(b1:e1)) wait(acc_h(cid))
 
                  call manual_1234_reordering_t2f([nv,ld,no,nv],[nv,no,no,nv],[1,fd,1,1],1.0E0_realk,w3(b2:e5),0.0E0_realk,t)
@@ -8649,7 +8646,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         case(1)
            !TODO: check whether the smaller copyout works (and releases the memory on the device)
-           !$acc exit data copyout(w0(b1:b1+l4-1)) delete(w3(b2:e6)) wait(acc_h(cid))
+           !$acc exit data copyout(w0(b1:e2)) delete(w3(b2:e6)) wait(acc_h(cid))
 
            ! For scheme 1 only sorting and the contraction is carried out later
            call manual_1234_reordering_t2f([la,ld,no,nv],[la,no,no,nv],[1,fd,1,1],1.0E0_realk,w0(b1:e2),0.0E0_realk,w3)
@@ -8657,8 +8654,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         end select
 
      enddo
-     !$omp end do
-     !$omp end parallel
+     !omp end do
+     !omp end parallel
 
      !$acc wait
      !$acc exit data delete(yv(1:nv*nb),xv(1:nv*nb),yo(1:nb*no))
