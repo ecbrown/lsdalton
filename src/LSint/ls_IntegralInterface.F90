@@ -437,7 +437,6 @@ IF(.NOT.(setting%scheme%CS_int.OR.setting%scheme%PS_int))THEN
            & result_tensor_full,lupri,luerr)
    ENDIF
 ENDIF
-
 DO itask=1,task_list%numMPItasks
   I=task_list%taskPair(1,itask)
   J=task_list%taskPair(2,itask)
@@ -2411,19 +2410,8 @@ IF(BOTHpartioning)THEN
         ELSE
            call set_lstmemrealkbufferpointer(jmat_other%lstmem_index,bufferTmp,nbuffer8)
            RCVNODE = I-1
-           IF(UseBuffer1)THEN
-              call mem_alloc(bufferMPI1,nbuffer8)
-              call DCOPY(nbuffer8,bufferTmp,1,bufferMPI1,1)
-              COUNT1 = nbuffer8
-              call LSMPI_ISEND(bufferMPI1,COUNT1,RCVNODE,TAG,setting%comm,request1)
-              UseBuffer1 = .FALSE.
-           ELSEIF(UseBuffer2)THEN
-              call mem_alloc(bufferMPI2,nbuffer8)
-              call DCOPY(nbuffer8,bufferTmp,1,bufferMPI2,1)
-              COUNT2 = nbuffer8
-              call LSMPI_ISEND(bufferMPI2,COUNT2,RCVNODE,TAG,setting%comm,request2)
-              UseBuffer2 = .FALSE.
-           ELSE !Both Buffers are full
+           IF((.NOT.UseBuffer1).AND.(.NOT.UseBuffer2))THEN
+              !Both Buffers are full
               IF(FreeBuffer.EQ.1)THEN
                  !wait on 1 
                  call lsmpi_wait(request1)!must have been received before we can deallocate
@@ -2437,6 +2425,19 @@ IF(BOTHpartioning)THEN
                  FreeBuffer=1 !next time free 1
                  UseBuffer2=.TRUE. !buffer2 is ready to use                 
               ENDIF
+           ENDIF
+           IF(UseBuffer1)THEN
+              call mem_alloc(bufferMPI1,nbuffer8)
+              call DCOPY(nbuffer8,bufferTmp,1,bufferMPI1,1)
+              COUNT1 = nbuffer8
+              call LSMPI_ISEND(bufferMPI1,COUNT1,RCVNODE,TAG,setting%comm,request1)
+              UseBuffer1 = .FALSE.
+           ELSEIF(UseBuffer2)THEN
+              call mem_alloc(bufferMPI2,nbuffer8)
+              call DCOPY(nbuffer8,bufferTmp,1,bufferMPI2,1)
+              COUNT2 = nbuffer8
+              call LSMPI_ISEND(bufferMPI2,COUNT2,RCVNODE,TAG,setting%comm,request2)
+              UseBuffer2 = .FALSE.
            ENDIF
         ENDIF
         !==============================================================================
@@ -2492,7 +2493,7 @@ IF(BOTHpartioning)THEN
   ENDIF
   rhs_current => rhs_current%next
  ENDDO !J
- 
+
  IF(COUNT(MessageRecieved).NE.setting%numnodes)THEN
     !if the node have not yet recieved a message from the other nodes 
     !it will have to be a blocking operation so we have to wait for it 
@@ -2500,6 +2501,7 @@ IF(BOTHpartioning)THEN
     call set_lstmemrealkbufferpointer(jmat%lstmem_index,bufferTmp2,nbuffer28)
     COUNT1 = nbuffer28
     NotAllMessageRecieved = COUNT(MessageRecieved).NE.setting%numnodes
+    
     ALLOCbufferTmp=.FALSE.
     MessageRecievedW = .TRUE.
     DO WHILE(NotAllMessageRecieved)
@@ -2523,7 +2525,7 @@ IF(BOTHpartioning)THEN
     ENDDO
     IF(ALLOCbufferTmp)call mem_dealloc(bufferTmp)
  ENDIF
- 
+
  IF(associated(bufferMPI1))THEN
     !wait on 1 
     call lsmpi_wait(request1)
@@ -2538,16 +2540,16 @@ IF(BOTHpartioning)THEN
 ELSE
    lhs_current => tasks%lhs%first
    DO I=1,tasks%lhs%ntasks
-      IF(Bothpartioning .OR. RHSpartioning .OR. (LHSpartioning.AND.I-1.EQ.setting%node))THEN
+      IF(RHSpartioning .OR. (LHSpartioning.AND.I-1.EQ.setting%node))THEN
          !In case of RHSpartitioning number of LHS tasks should be 1 and done by all
          !J(FULL) = Sum_IRHS (FULL|IRHS) D(IRHS) 
          !In case of LHSpartitioning node I-1 should do task I 
-         !J(ILHS) = (IRHS|FULL) D(FULL) 
+         !J(ILHS) = (ILHS|FULL) D(FULL) 
          rhs_current => tasks%rhs%first
          DO J=1,tasks%rhs%ntasks
-            IF(Bothpartioning .OR. LHSpartioning .OR. (RHSpartioning.AND.J-1.EQ.setting%node))THEN
+            IF(LHSpartioning .OR. (RHSpartioning.AND.J-1.EQ.setting%node))THEN
                !In case of LHSpartitioning number of RHS tasks should be 1 and done by all
-               !J(ILHS) = (IRHS|FULL) D(FULL) 
+               !J(ILHS) = (ILHS|FULL) D(FULL) 
                !In case of RHSpartitioning node J-1 should do task J
                !J(FULL) = Sum_IRHS (FULL|IRHS) D(IRHS) 
 
@@ -2576,69 +2578,6 @@ ELSE
             ENDIF
             rhs_current => rhs_current%next
          ENDDO !J
-      ELSEIF(Bothpartioning.AND.I-1.NE.setting%node)THEN
-         !node setting%node calculates a contribution that do not belong to itself
-         !but needs to be sendt to another node
-         rhs_current => tasks%rhs%first
-         DO J=1,tasks%rhs%ntasks
-            IF((.NOT.RHSpartioning).OR.J-1.EQ.setting%node)THEN      
-               CALL SetTaskFragments(SETTING,lhs_current,'LHS',tasks%lhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
-               CALL SetTaskFragments(SETTING,rhs_current,'RHS',tasks%rhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
-               CALL getTaskDimension(tasks%orbInfo,lhs_current,AO1,AO2,'LHS',Spec,nbast1,nbast2,lupri)
-               CALL getTaskDimension(tasks%orbInfo,rhs_current,AO3,AO4,'RHS',Spec,nbast3,nbast4,lupri)
-               call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
-               !still need to build tmp result_tensor and gabCS_lhs from gabCS_lhs_full
-               !if we have LHS and RHS partitioning, so that node I build a part of the 
-               !result tensor belonging to node J. 
-               call set_single_atomspointers(lhs_current,natom1,natom2,atoms1,atoms2)
-               call ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,&
-                    & intType,jmat_other,nAtom1,nAtom2,atoms1,atoms2,1,2,&
-                    & LHSpartioning,lupri,luerr)
-               !setup Gab for the LHS
-               IF(lhsCS_created)THEN
-                  nullify(gabCS_lhs_other)
-                  allocate(gabCS_lhs_other)
-                  call build_sublstensor_from_full_lstensor(gabCS_lhs_other,gabCS_lhs_full,natom1,natom2,1,1,&
-                       & atoms1,atoms2,Dummyatomlist1,Dummyatomlist2,nbast1,nbast2,1,1,.TRUE.)
-               ENDIF
-               IF(lhs_current%full_mol_row)call mem_dealloc(atoms1)
-               IF(lhs_current%full_mol_col)call mem_dealloc(atoms2)
-               
-               CALL LS_GETTIM(t3,t4)
-               t(1) = t(1) + t3 - t1 !Node CPU time  += task CPU time
-               t(2) = t(2) + t4 - t2 !Node wall time += task wall time
-               CALL LS_GETTIM(t1,t2)
-               CALL ls_attach_lstensors_to_setting(setting,jmat_other,dmat_lhs,dmat_rhs,lhs_created,rhs_created)
-               CALL ls_attach_gab_to_setting(setting,gabCS_lhs_other,gabCS_rhs)
-               !*** CALCULATE INTEGRALS: matrix sub-block for MPI ***
-               !            print*,'I setting%node',setting%node,'I,J',I,J,'tasks%lhs%ntasks,tasks%rhs%ntasks',tasks%lhs%ntasks,tasks%rhs%ntasks
-               CALL ls_jengine1(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
-               call ls_free_lstensors_from_setting(setting,lupri)
-               CALL ls_free_gab_from_setting(setting,lupri)
-               
-               CALL LS_GETTIM(t3,t4)
-               t(3) = t(3) + t3 - t1 !Node CPU time  += task CPU time
-               t(4) = t(4) + t4 - t2 !Node wall time += task wall time
-               CALL LS_GETTIM(t1,t2)
-               part(1) = part(1) + lhs_current%task_part
-               part(2) = part(2) + rhs_current%task_part
-               
-               !send to node I-1
-               call lsmpi_isend_lstmemrealkbuf(jmat_other%lstmem_index,I-1,setting%node,setting%comm)!,request(I))
-               ! check for incoming messages and if any messages add to jmat realk buffer 
-               call lsmpi_probe_and_irecv_add_lstmemrealkbuf(jmat%lstmem_index,setting%node,&
-                    & setting%comm,MessageRecieved,setting%numnodes)
-               !free LOCAL INFO from lstensor
-               call lstensor_local_free(jmat_other)
-               IF(lhsCS_created)THEN
-                  call lstensor_free(gabCS_lhs_other)
-                  deallocate(gabCS_lhs_other)
-                  nullify(gabCS_lhs_other)
-               ENDIF
-            ENDIF
-            rhs_current => rhs_current%next
-         ENDDO !J
-         !do nothing for now but otherwise build sublstensor an Isend to other
       ENDIF
       lhs_current => lhs_current%next
    ENDDO !I
