@@ -2919,10 +2919,10 @@ module matrix_operations_scalapack
     IF(INFO.NE. 0)THEN
        CALL LSQUIT('matop_scalapack mat_diag_f: PDSYGVX Failed A ',-1)
     ENDIF
-    LWORK  = INT(WORK(1))
-    LIWORK = IWORK(1)
-    LWORK_SAVE  = INT(WORK(1))
-    LIWORK_SAVE = IWORK(1)
+    LWORK  = MAX(INT(WORK(1)),5)
+    LIWORK = MAX(IWORK(1),5)
+    LWORK_SAVE  = LWORK
+    LIWORK_SAVE = LIWORK
     call mem_dealloc(WORK)
     call mem_dealloc(IWORK)
     call mem_alloc(WORK,LWORK)
@@ -3045,7 +3045,7 @@ module matrix_operations_scalapack
     IF(INFO.NE. 0)THEN
        CALL LSQUIT('matop_scalapack mat_dsyev: PDSYEV Failed A ',-1)
     ENDIF
-    LWORK = INT(WORK(1))
+    LWORK = MAX(INT(WORK(1)),5)
     call mem_dealloc(WORK)
     call mem_alloc(WORK,LWORK)
     call mem_alloc(Atmp,size(A%p,1),size(A%p,2))
@@ -3099,8 +3099,8 @@ module matrix_operations_scalapack
     neig = 1
     VL = 0
     VU = 0
-    lwork = -1
-    liwork = -1
+    lwork = -1   !A workspace query is assumed
+    liwork = -1  !A workspace query is assumed
     call mem_alloc(choltemp,10)
     call mem_alloc(icholtemp,10)
     call mem_alloc(ifail,ndim)
@@ -3116,8 +3116,8 @@ module matrix_operations_scalapack
        &  choltemp, lwork, icholtemp, liwork, &
        &  IFAIL, ICLUSTR, GAP, INFO )
     call mem_dealloc(Atmp)
-    lwork =  INT(choltemp(1))
-    liwork = icholtemp(1)
+    lwork =  MAX(INT(choltemp(1)),5)
+    liwork = MAX(icholtemp(1),5)
     call mem_dealloc(choltemp)
     call mem_dealloc(icholtemp)
     call mem_alloc(choltemp,lwork)
@@ -3182,7 +3182,7 @@ module matrix_operations_scalapack
     call mem_alloc(WORK,5)
     call  PDGESVD('V','V',A%nrow,A%ncol,A%p,1,1,DESC_A,S,U%p,1,1,DESC_U,&
          &        VT%p,1,1,DESC_VT,WORK,LWORK,INFO)
-    LWORK = NINT(WORK(1))
+    LWORK = MAX(NINT(WORK(1)),5)
     call mem_dealloc(WORK)
     call mem_alloc(WORK,LWORK)
     call  PDGESVD('V','V',A%nrow,A%ncol,A%p,1,1,DESC_A,S,U%p,1,1,DESC_U,&
@@ -3266,8 +3266,8 @@ module matrix_operations_scalapack
        CALL LSQUIT('matop_scalapack mat_inv_aux: PDGETRI Failed B',-1)
     ENDIF
     !The workspace query functionality is broken!
-    LWORK  = NINT(WORK(1))+(A%localnrow*A%ncol+A%nrow*A%localncol)
-    LIWORK = IWORK(1)+(A%localnrow*A%ncol+A%nrow*A%localncol)
+    LWORK  = MAX(NINT(WORK(1))+(A%localnrow*A%ncol+A%nrow*A%localncol),5)
+    LIWORK = MAX(IWORK(1)+(A%localnrow*A%ncol+A%nrow*A%localncol),5)
 !    WORKING
 !    LWORK  = NINT(WORK(1))+A%nrow*A%ncol
 !    LIWORK = IWORK(1)+A%nrow*A%ncol!+2*A%localnrow*A%localncol
