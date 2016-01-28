@@ -1309,6 +1309,8 @@ integer :: i,j,k,lv,vk,len
 integer, pointer :: vlist(:,:), list(:,:)
 logical :: DENSELEVEL2
 
+ !FIXME: REMOVE THE MAT_TO_FULL  BUILD IT IN BLOCKS  
+
  call mem_alloc(tCMO,CMO%ncol,CMO%nrow)
  call mem_alloc(tvCMO,vCMO%ncol,vCMO%nrow)
 
@@ -1316,42 +1318,41 @@ logical :: DENSELEVEL2
  IF(DENSELEVEL2)THEN
   call mat_to_full(vCMO,1E0_realk,tvCMO,matype=mtype_dense) !Level 2 Mat 
  ELSE
-  call mat_to_full(vCMO,1E0_realk,tvCMO)                   !Level 2 Mat 
+  call mat_to_full(vCMO,1E0_realk,tvCMO)                    !Level 2 Mat 
  ENDIF
  tCMO = 0E0_realk
 
  do i=1,len
- if (vlist(i,1).gt.vlist(i,2)) cycle
- vk = 0
- do j= list(i,1),list(i,2)
-    lv = vlist(i,1) + vk
- do k =1,vCMO%ncol
+    if (vlist(i,1).gt.vlist(i,2)) cycle
+    vk = 0
+    do j= list(i,1),list(i,2)
+       lv = vlist(i,1) + vk
+       do k =1,vCMO%ncol
+          
+          
+          tCMO(j,k) = tvCMO(lv,k)
 
-   
-    tCMO(j,k) = tvCMO(lv,k)
-
-    !tCMO(list(i,1):list(i,2),1:vCMO%ncol) = &
-   !& tvCMO(vlist(i,1):vlist(i,2),1:vCMO%ncol)
+          !tCMO(list(i,1):list(i,2),1:vCMO%ncol) = &
+          !& tvCMO(vlist(i,1):vlist(i,2),1:vCMO%ncol)
+       enddo
+       vk=vk+1
+    enddo
  enddo
- vk=vk+1
- enddo
- enddo
-
-
+ 
  k = vCMO%ncol + 1;
  do i=1, len-1
- if (vlist(i,1).gt.vlist(i,2)) cycle
-   do j=list(i,2)+1 , list(i+1,1)-1
-      tCMO(j,k) = 1E0_realk
-      k = k + 1
-   enddo  
+    if (vlist(i,1).gt.vlist(i,2)) cycle
+    do j=list(i,2)+1 , list(i+1,1)-1
+       tCMO(j,k) = 1E0_realk
+       k = k + 1
+    enddo
  enddo
-
+ 
  do j=list(len,2)+1, CMO%ncol
-      tCMO(j,k) = 1E0_realk
-      k = k + 1
+    tCMO(j,k) = 1E0_realk
+    k = k + 1
  enddo
-
+ 
  call set_matop_timer_optlevel(3)
  call mat_set_from_full(tCMO,1E0_realk,CMO) !Level 3 Mat 
 
