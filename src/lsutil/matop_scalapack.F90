@@ -824,6 +824,7 @@ module matrix_operations_scalapack
     TYPE(Matrix), INTENT(INOUT)    :: A
     integer,intent(in) :: i,j
     !
+#ifdef VAR_SCALAPACK
     integer :: IWORK
     INTEGER      :: DESC_A(9),TMP2(2)
     CALL PDM_SYNC(Job_swaprow,A)
@@ -837,6 +838,7 @@ module matrix_operations_scalapack
     ENDIF
     call ls_mpibcast(TMP2,2,infpar%mynum,scalapack_comm)
     Call PDSWAP(A%ncol,A%p,TMP2(1),1,DESC_A,A%nrow,A%p,TMP2(2),1,DESC_A,A%nrow)
+#endif
   end subroutine mat_scalapack_swaprow
 
   subroutine GRIDINFO_SETUP(nbast)
@@ -3161,6 +3163,7 @@ module matrix_operations_scalapack
     TYPE(Matrix), intent(INOUT) :: A,VT,U
     real(realk), intent(INOUT) :: S(nS)
     integer :: DESC_A(9),DESC_U(9),DESC_VT(9)
+#ifdef VAR_SCALAPACK
     !local
     integer :: LWORK,INFO
     real(realk),pointer :: WORK(:)
@@ -3185,7 +3188,7 @@ module matrix_operations_scalapack
     call  PDGESVD('V','V',A%nrow,A%ncol,A%p,1,1,DESC_A,S,U%p,1,1,DESC_U,&
          &        VT%p,1,1,DESC_VT,WORK,LWORK,INFO)
     call mem_dealloc(WORK)
-
+#endif
   end subroutine mat_scalapack_dgesvd_aux
 
   !> \brief See mat_dpotrf in mat-operations.f90
