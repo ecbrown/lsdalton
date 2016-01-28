@@ -50,7 +50,7 @@ module f12_routines_module
        & Contracttwo4centerf12integralsrib9, Contracttwo4centerf12integralsRIC, & 
        & ContractOne4CenterF12IntegralsRI_X1, & 
        & ContractOne4CenterF12IntegralsRI_X1can, &
-       & ContractTwo4CenterF12IntegralsRI_V5, & 
+       & ContractTwo4CenterF12IntegralsRI_C1C2, & 
        & ContractTwo4CenterF12IntegralsRI_X2, &
        & ContractTwo4CenterF12IntegralsRI_V2, ContractTwo4CenterF12IntegralsRIB6_pf, &
        & contracttwo4centerf12integralsRI_X2mpi, contracttwo4centerf12integralsRI_X3X4mpi, &
@@ -3186,7 +3186,7 @@ subroutine ContractTwo4CenterF12IntegralsRIC(nBA,n1,n2,CalphaV,CalphaD,Taibj,EJK
    EJK = - ED - 2.5E0_realk*EJ + 0.5E0_realk*EK 
 end subroutine ContractTwo4CenterF12IntegralsRIC
 
-subroutine ContractTwo4CenterF12IntegralsRI_V5(MyMolecule,offset,nBA,n1,n2,CalphaV,CalphaD,&
+subroutine ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,n1,n2,CalphaV,CalphaD,&
      & CalphaT,nocv,noccfull,NBA2,EJK) 
 
    implicit none 
@@ -3234,7 +3234,7 @@ subroutine ContractTwo4CenterF12IntegralsRI_V5(MyMolecule,offset,nBA,n1,n2,Calph
    ENDDO
    !$OMP END PARALLEL DO
    EJK = -5.0E0_realk/4.0E0_realk*EJ + 1.0E0_realk/4.0E0_realk*EK    
-end subroutine ContractTwo4CenterF12IntegralsRI_V5
+end subroutine ContractTwo4CenterF12IntegralsRI_C1C2
 
 subroutine ContractTwo4CenterF12IntegralsRI_X2(nBA,n1,n2,CalphaG,CalphaT,EJK)
    implicit none
@@ -4519,7 +4519,7 @@ subroutine ContractOne4CenterF12IntegralsRI_V1b(nBA,offset,nocc,nvirt,nocv,noccf
    !Exchange Fiijj
    EK = 0.0E0_realk
    EJ = 0.0E0_realk
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(I,J,&
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(I,J,A,&
    !$OMP ALPHA,tmpEJ,tmpEK) SHARED(Tai,Calpha,nocc,nvirt,noccfull,nba,offset) REDUCTION(+:EK,EJ)
    DO A=1,nvirt
       DO J=1,nocc
@@ -4845,7 +4845,6 @@ subroutine ContractTwo4CenterF12IntegralsRI_V3bV4b(nBA,nBA2,offset,nocc,nvirt,no
    !$OMP END PARALLEL DO
    EJK3 = 1.25E0_realk*EJ3-0.25E0_realk*EK3
    EJK4 = 1.25E0_realk*EJ4-0.25E0_realk*EK4
-
 end subroutine ContractTwo4CenterF12IntegralsRI_V3bV4b
 
 subroutine ContractTwo4CenterF12IntegralsRI_V3cV4c(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
@@ -4895,7 +4894,6 @@ subroutine ContractTwo4CenterF12IntegralsRI_V3cV4c(nBA,nBA2,offset,nocc,nvirt,no
                   ENDDO
                   tmpEJ3 = tmpEJ3 + tmpR3*tmpG13 
                   tmpEK3 = tmpEK3 + tmpR4*tmpG13
-
                   tmpEJ4 = tmpEJ4 + tmpR4*tmpG23
                   tmpEK4 = tmpEK4 + tmpR3*tmpG23
                ENDDO
@@ -4910,14 +4908,14 @@ subroutine ContractTwo4CenterF12IntegralsRI_V3cV4c(nBA,nBA2,offset,nocc,nvirt,no
    !$OMP END PARALLEL DO
    EJK3 = 1.25E0_realk*EJ3-0.25E0_realk*EK3
    EJK4 = 1.25E0_realk*EJ4-0.25E0_realk*EK4
-
 end subroutine ContractTwo4CenterF12IntegralsRI_V3cV4c
 
-subroutine ContractTwo4CenterF12IntegralsRI_C1aC2a(nBA,nocc,nvirt,noccfull,CalphaC,CalphaD,Taibj,EJK) 
+
+subroutine ContractTwo4CenterF12IntegralsRI_C1aC2a(nBA,nocc,nvirt,nocv,noccfull,CalphaC,CalphaD,Taibj,EJK) 
 
    implicit none 
-   integer,intent(in)        :: nBA,nocc,nvirt,noccfull
-   real(realk),intent(in)    :: CalphaC(nBA,nocc,nvirt)
+   integer,intent(in)        :: nBA,nocc,nvirt,nocv,noccfull
+   real(realk),intent(in)    :: CalphaC(nBA,nocc,nocv)
    real(realk),intent(in)    :: CalphaD(nBA,nocc,nvirt)
    real(realk),intent(in)    :: Taibj(nvirt,nocc,nvirt,nocc)
    real(realk),intent(inout) :: EJK

@@ -294,11 +294,23 @@ contains
              IF(DECinfo%F12Ccoupling.AND.(MyFragment%isopt.or.DECinfo%F12fragopt))THEN
                 !Only calculate F12 C (C*C) coupling if requested and for optimized fragment 
                 call RIMP2F12_Ccoupling_Energy(MyFragment,EnergyF12Ccoupling, Fragment1, Fragment2)
+
+                if(DECinfo%F12debug) then
+                   WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(pf,CCoupling) = ',EnergyF12Ccoupling
+                   WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(pf,CCoupling) = ',EnergyF12Ccoupling
+                endif
+
              end if
           else
              IF(DECinfo%F12Ccoupling.AND.(MyFragment%isopt.or.DECinfo%F12fragopt))THEN
                 !Only calculate F12 C (C*C) coupling if requested and for optimized fragment 
                 call RIMP2F12_Ccoupling_Energy(MyFragment,EnergyF12Ccoupling)
+
+                if(DECinfo%F12debug) then
+                   WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(sf,CCoupling) = ',EnergyF12Ccoupling
+                   WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(sf,CCoupling) = ',EnergyF12Ccoupling
+                endif
+
              end if
           end if
 
@@ -369,24 +381,44 @@ contains
        end if
 
        ! CCSD-F12 Code
+
        CCSDF12: if(DECinfo%F12) then
 
           call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
-             &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2_occEOS)
-          if(pair) then
-             if(MyFragment%isopt) then
-                call get_f12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel)  
+          & MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2_occEOS)
+
+          if(DECinfo%RIF12) then
+
+             if(pair) then
+                if(MyFragment%isopt) then
+                   call get_rif12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel)  
+                end if
+             else
+                ! Calculate F12 only for optimized fragment or if it has been requested by input
+                if(MyFragment%isopt .or. DECinfo%F12fragopt) then
+                   call get_rif12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel)  
+                end if
              end if
+
           else
-             ! Calculate F12 only for optimized fragment or if it has been requested by input
-             if(MyFragment%isopt .or. DECinfo%F12fragopt) then
-                call get_f12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel)  
+
+             if(pair) then
+                if(MyFragment%isopt) then
+                   call get_f12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel)  
+                end if
+             else
+                print *, "Single Fragment Calculation"
+                ! Calculate F12 only for optimized fragment or if it has been requested by input
+                if(MyFragment%isopt .or. DECinfo%F12fragopt) then
+                   call get_f12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel)  
+                end if
              end if
-          end if
+
+          endif
 
           call tensor_free(t2_occEOS)
 
-       endif CCSDF12
+       end if CCSDF12
 
        ! Calculate combined single+doubles amplitudes
        ! ********************************************

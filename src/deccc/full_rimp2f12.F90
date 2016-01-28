@@ -30,7 +30,7 @@ use f12_routines_module,only: &
      & ContractTwo4CenterF12IntegralsRI_X2,&
      & ContractTwo4CenterF12IntegralsRI_X2MPI,&
      & ContractTwo4CenterF12IntegralsRI_V3V4,&
-     & ContractTwo4CenterF12IntegralsRI_V5,&
+     & ContractTwo4CenterF12IntegralsRI_C1C2,&
      & ContractTwo4CenterF12IntegralsRI_X3X4,&
      & ContractTwo4CenterF12IntegralsRI_X3X4MPI,&
      & Contractone4CenterF12IntegralsRI_V1a,&
@@ -100,16 +100,16 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
    integer :: nbasis,nocc,nvirt,ncabsAO,ncabsMO
    !> Canonical MP2 correlation energy
    real(realk) :: mp2_energy
-   real(realk) :: E_MP2F12, E_CCSDF12, EVa, EVb, EVc
+   real(realk) :: E_MP2F12_geminal, E_CCSDF12, EVa, EVb, EVc
    real(realk) :: E21,Econt(1),E23
    real(realk) :: E_21,E_22,E_23, E_F12, E_21C, E_21Ctmp
-   real(realk) :: EV1,EV2,EV3,EV4,EV5,EX1,EX2,EX3,EX4
+   real(realk) :: EV1,EV2,EV3,EV4,EC1C2,EX1,EX2,EX3,EX4
    real(realk) :: EV1a,EV2a,EV3a,EV4a,ECijab
    real(realk) :: EV1b,EV2b,EV3b,EV4b
    real(realk) :: EV1c,EV2c,EV3c,EV4c
    real(realk) :: EV1d,EV2d,EV3d,EV4d
    real(realk) :: EB1,EB2,EB3,EB4,EB5,EB6,EB7,EB8,EB9
-   real(realk) :: EV1tmp,EV2tmp,EV3tmp,EV4tmp,EV5tmp,EX1tmp,EX2tmp,EX3tmp,EX4tmp
+   real(realk) :: EV1tmp,EV2tmp,EV3tmp,EV4tmp,EC1C2tmp,EX1tmp,EX2tmp,EX3tmp,EX4tmp
    real(realk) :: EB1tmp,EB2tmp,EB3tmp,EB4tmp,EB5tmp,EB6tmp,EB7tmp,EB8tmp,EB9tmp
    integer     :: F12RIB4, F12RIB6, F12RIB9
    real(realk) :: TS,TE,TS2,TE2
@@ -530,13 +530,6 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
 
       ABdecompCreateR = .FALSE.
 
-      if(DECinfo%F12CCSD) then
-         !Maybe optimized
-        ! call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
-        !    & FORCEPRINT,wakeslaves,Cfull,nocv,Cfull,nocv,&
-        !    & mynum,numnodesstd,CalphaR2,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
-      endif
-
    ENDIF
 
 
@@ -820,7 +813,6 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
                IF(size(CalphaG).NE.nsize)call lsquit('MPI Bcast error in Full RIMP2F12 A',-1)
                call ls_mpibcast(CalphaG,nsize,node,infpar%lg_comm)
               
-
                !call ContractTwo4CenterF12IntegralsRI_V2X2(nBA,nocc,nocv,CalphaR,CalphaG,CalphaG,CalphaT,NBA2,EV2tmp,EX2tmp)
                call ContractTwo4CenterF12IntegralsRI_V2(nBA,nocc,nocv,CalphaR,CalphaG,NBA2,EV2tmp)
                call ContractTwo4CenterF12IntegralsRI_X2(nBA,nocc,nocv,CalphaG,CalphaT,EX2tmp)
@@ -1120,7 +1112,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
    
    !==========================================================
    !=                                                        =
-   != V5:     Caibj = (Gcibj*Fac + Gcjai*Fcb)*Taibj          =
+   != C1C2:     Caibj = (Gcibj*Fac + Gcjai*Fcb)*Taibj          =
    !=                                                        = 
    !========================================================== 
 
@@ -1133,10 +1125,10 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
       call mem_alloc(CalphaT, nsize)
       call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGcabsMO,m,Fac%elms,n,0.0E0_realk,CalphaT,m)
 
-      call LSTIMER('START FULLRIMP2 F12:EV5',TS2,TE2,DECinfo%output,ForcePrint)
+      call LSTIMER('START FULLRIMP2 F12:EC1C2',TS2,TE2,DECinfo%output,ForcePrint)
 #ifdef VAR_MPI 
       IF(wakeslaves)THEN
-         EV5 = 0.0E0_realk
+         EC1C2 = 0.0E0_realk
          DO inode = 1,numnodes
             nbuf1 = nAuxMPI(inode)
             NBA2 = nAuxMPI(inode)
@@ -1146,8 +1138,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
                node = mynum            
                IF(size(CalphaR).NE.nsize)call lsquit('MPI Bcast error in Full RIMP2F12 D',-1)
                call ls_mpibcast(CalphaR,nsize,node,infpar%lg_comm)        
-               call ContractTwo4CenterF12IntegralsRI_V5(MyMolecule,offset,nBA,nocc,nvirt,&
-                    & CalphaG,CalphaT,CalphaR,nocv,noccfull,NBA,EV5tmp)
+               call ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,nocc,nvirt,&
+                    & CalphaG,CalphaT,CalphaR,nocv,noccfull,NBA,EC1C2tmp)
             ELSE
                node = inode-1
                !recieve
@@ -1157,43 +1149,43 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
                   call mem_alloc(CalphaMPI,nsize)
                ENDIF
                call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
-               call ContractTwo4CenterF12IntegralsRI_V5(MyMolecule,offset,nBA,nocc,nvirt,&
-                    & CalphaG,CalphaT,CalphaMPI,nocv,noccfull,NBA2,EV5tmp)
+               call ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,nocc,nvirt,&
+                    & CalphaG,CalphaT,CalphaMPI,nocv,noccfull,NBA2,EC1C2tmp)
                IF(use_bg_buf)THEN
                   call mem_pseudo_dealloc(CalphaMPI)
                ELSE
                   call mem_dealloc(CalphaMPI)
                ENDIF
             ENDIF
-            EV5 = EV5 + EV5tmp
+            EC1C2 = EC1C2 + EC1C2tmp
          ENDDO
       ELSE
-         call ContractTwo4CenterF12IntegralsRI_V5(MyMolecule,offset,nBA,nocc,nvirt,CalphaG,&
-              & CalphaT,CalphaR,nocv,noccfull,NBA,EV5)
+         call ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,nocc,nvirt,CalphaG,&
+              & CalphaT,CalphaR,nocv,noccfull,NBA,EC1C2)
       ENDIF
 #else
-      call ContractTwo4CenterF12IntegralsRI_V5(MyMolecule,offset,nBA,nocc,nvirt,CalphaG,&
-           & CalphaT,CalphaR,nocv,noccfull,NBA,EV5)
+      call ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,nocc,nvirt,CalphaG,&
+           & CalphaT,CalphaR,nocv,noccfull,NBA,EC1C2)
 #endif
-      call LSTIMER('FULLRIMP2 F12:EV5',TS2,TE2,DECinfo%output,ForcePrint)
+      call LSTIMER('FULLRIMP2 F12:EC1C2',TS2,TE2,DECinfo%output,ForcePrint)
       call mem_dealloc(CalphaT)
-      RestartBuffer(10) = EV5
+      RestartBuffer(10) = EC1C2
       ComputeTerm(10) = .FALSE.
       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
    ELSE
       if(master)then
-         EV5 = RestartBuffer(10) 
+         EC1C2 = RestartBuffer(10) 
       else
-         EV5 = 0.0E0_realk
+         EC1C2 = 0.0E0_realk
       endif
    ENDIF
 
 #ifdef VAR_MPI
-   lsmpibufferRIMP2(10)=EV5      !we need to perform a MPI reduction at the end 
+   lsmpibufferRIMP2(10)=EC1C2      !we need to perform a MPI reduction at the end 
 #else
-   f12_energy = f12_energy + EV5
-   WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V5,RI) = ', EV5
-   WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V5,RI) = ', EV5
+   f12_energy = f12_energy + EC1C2
+   WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(C1C2,RI) = ', EC1C2
+   WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(C1C2,RI) = ', EC1C2
 #endif
 
    IF(associated(CalphaR))THEN
@@ -1593,7 +1585,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
    EX2=lsmpibufferRIMP2(7)
    EV3=lsmpibufferRIMP2(8)
    EV4=lsmpibufferRIMP2(9)
-   EV5=lsmpibufferRIMP2(10)
+ EC1C2=lsmpibufferRIMP2(10)
    EX3=lsmpibufferRIMP2(11)
    EX4=lsmpibufferRIMP2(12)
    EB4=lsmpibufferRIMP2(13)
@@ -1633,7 +1625,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
       ENDIF
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V3,RI) = ', EV3
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V4,RI) = ', EV4
-      WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V5,RI) = ', EV5
+      WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(C1C2,RI) = ', EC1C2
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(X3,RI) = ', EX3
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(X4,RI) = ', EX4
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B4,RI) = ', EB4
@@ -1654,7 +1646,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
       ENDIF
       WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V3,RI) = ', EV3
       WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V4,RI) = ', EV4
-      WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(V5,RI) = ', EV5
+      WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(C1C2,RI) = ', EC1C2
       WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(X3,RI) = ', EX3
       WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(X4,RI) = ', EX4
       WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B4,RI) = ', EB4
@@ -1675,29 +1667,29 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
        print *, ' E21 V term                             '
        print *, '----------------------------------------'
        if(DECinfo%F12CCoupling) then
-          write(*,'(1X,a,g25.16)') " E21_CC_term:  ", E_21C
+          write(*,'(1X,a,g25.16)') " E21_CC_term: ", E_21C
        endif
-       write(*,'(1X,a,g25.16)') " E21_V_term1:  ", EV1
-       write(*,'(1X,a,g25.16)') " E21_V_term2:  ", EV2
-       write(*,'(1X,a,g25.16)') " E21_V_term3:  ", EV3
-       write(*,'(1X,a,g25.16)') " E21_V_term4:  ", EV4
-       write(*,'(1X,a,g25.16)') " E21_C_term :  ", EV5
+       write(*,'(1X,a,g25.16)') " E21_V_term1:    ", EV1
+       write(*,'(1X,a,g25.16)') " E21_V_term2:    ", EV2
+       write(*,'(1X,a,g25.16)') " E21_V_term3:    ", EV3
+       write(*,'(1X,a,g25.16)') " E21_V_term4:    ", EV4
+       write(*,'(1X,a,g25.16)') " E21_C1C2_term:  ", EC1C2
        print *, '----------------------------------------'
-       write(*,'(1X,a,g25.16)') " E21_Vsum:     ", E_21+EV5+E_21C
+       write(*,'(1X,a,g25.16)') " E21_Vsum:       ", E_21+EC1C2+E_21C
        
        write(DECinfo%output,'(1X,a,g25.16)') '----------------------------------------'
        write(DECinfo%output,'(1X,a,g25.16)') ' E21 V term                             '
        write(DECinfo%output,'(1X,a,g25.16)') '----------------------------------------'
        if(DECinfo%F12Ccoupling) then
-          write(DECinfo%output,'(1X,a,g25.16)') " E21_CC_term:  ", E_21C
+          write(DECinfo%output,'(1X,a,g25.16)') " E21_CC_term: ", E_21C
        endif
-       write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term1:  ", EV1
-       write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term2:  ", EV2
-       write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term3:  ", EV3
-       write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term4:  ", EV4
-       write(DECinfo%output,'(1X,a,g25.16)') " E21_C_term :  ", EV5
+       write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term1:    ", EV1
+       write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term2:    ", EV2
+       write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term3:    ", EV3
+       write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term4:    ", EV4
+       write(DECinfo%output,'(1X,a,g25.16)') " E21_C1C2_term:  ", EC1C2
        write(DECinfo%output,'(1X,a,g25.16)') '----------------------------------------'
-       write(DECinfo%output,'(1X,a,g25.16)') " E21_Vsum:     ", E_21+EV5+E_21C   
+       write(DECinfo%output,'(1X,a,g25.16)') " E21_Vsum:       ", E_21+EC1C2+E_21C   
     endif
     E_22 = 0.0E0_realk
     E_22 = EX1 + EX2 + EX3 + EX4 
@@ -1768,7 +1760,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
 
     if(DECinfo%F12debug.AND.master) then
        print *,   '----------------------------------------------------------------'
-       print *,   '                   CC-MP2-F12 CALCULATION                       '
+       print *,   '                      MP2-F12 CALCULATION                       '
        print *,   '----------------------------------------------------------------'
        write(*,'(1X,a,f20.10)') ' MP2 CORRELATION ENERGY (For CC) =  ', MP2_energy
        write(*,'(1X,a,f20.10)') ' F12 E21 CORRECTION TO ENERGY =     ', E_21
@@ -1781,7 +1773,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
     end if
     if(master)then
        write(DECinfo%output,'(1X,a,f20.10)') '----------------------------------------------------------------'
-       write(DECinfo%output,'(1X,a,f20.10)') '                      CC-MP2-F12 CALCULATION                    '
+       write(DECinfo%output,'(1X,a,f20.10)') '                         MP2-F12 CALCULATION                    '
        write(DECinfo%output,'(1X,a,f20.10)') '----------------------------------------------------------------'
        write(DECinfo%output,'(1X,a,f20.10)') ' MP2 CORRELATION ENERGY (For CC) =  ', MP2_energy
        write(DECinfo%output,'(1X,a,f20.10)') ' F12 E21 CORRECTION TO ENERGY =     ', E_21
@@ -1919,7 +1911,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
        call mem_alloc(CalphaT, nsize)
 
        call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGcabsMO,m,Fac%elms,n,0.0E0_realk,CalphaT,m)
-       call ContractTwo4CenterF12IntegralsRI_C1aC2a(nBA,nocc,nvirt,noccfull,CalphaG,CalphaT,ccsd_Taibj,ECijab)
+       call ContractTwo4CenterF12IntegralsRI_C1aC2a(nBA,nocc,nvirt,nocv,noccfull,CalphaG,CalphaT,ccsd_Taibj,ECijab)
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: ECijab = ', ECijab
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: ECijab = ', ECijab
 
@@ -1996,9 +1988,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
        EVb = EV1b + EV2b + EV3b + EV4b
        EVc = EV1c + EV2c + EV3c + EV4c
      
-       E_MP2F12  = E_21+E_22+E_23
+       E_MP2F12_geminal  = E_21+E_22+E_23
        E_CCSDF12 = EVa + EVb + EVc + ECijab
-       f12_energy = E_MP2F12 + E_CCSDF12 
 
        print *, '----------------------------------------'        
        print *, ' E21 CCSD Viajb-terms (DEBUG)          ' 
@@ -2031,15 +2022,17 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
        print *, '----------------------------------------'        
        print *, '      CCSD(2)_F12 Correction  Summary   ' 
        print *, '----------------------------------------' 
-       write(*,'(1X,a,f20.10)') 'E_MP2-F12(geminal)    : ', E_MP2F12
+       write(*,'(1X,a,f20.10)') 'E_MP2-F12(geminal)    : ', E_MP2F12_geminal
        write(*,'(1X,a,f20.10)') 'E21                   : ', E_21
        write(*,'(1X,a,f20.10)') 'E22 + E23             : ', E_22 + E_23
        write(*,'(1X,a,f20.10)') 'ECijab                : ', ECijab
        print *, '----------------------------------------'
        write(*,'(1X,a,f20.10)') 'Delta E_CCSD(2)_F12   : ', E_CCSDF12 
        print *, '----------------------------------------'
-       write(*,'(1X,a,f20.10)') 'E_corr CCSDF12(2)_F12 : ', E_MP2F12 + E_CCSDF12 
+       write(*,'(1X,a,f20.10)') 'E_corr CCSDF12(2)_F12 : ', E_MP2F12_geminal + E_CCSDF12 
        print *, '----------------------------------------'
+
+       f12_energy = E_MP2F12_geminal + E_CCSDF12 
 
     endif
 

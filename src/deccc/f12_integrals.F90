@@ -2656,7 +2656,7 @@ contains
     real(realk) :: X1energy, X2energy, X3energy, X4energy 
     real(realk) :: B1energy, B2energy, B3energy, B4energy
     real(realk) :: B5energy, B6energy, B7energy, B8energy, B9energy  
-    real(realk) :: E_21, E_21C, E_22, E_23, E_F12
+    real(realk) :: E_21, E_21C, E_22, E_23, E_MP2F12, E_MP2F12geminal, E_CCSDF12
     real(realk) :: tmp, energy, tmp2
     real(realk) :: temp
     real(realk) :: MP2energy, CCSDenergy
@@ -2842,7 +2842,7 @@ contains
     call stats_globalmem(DECinfo%output)
         
     E_21 = 0.0E0_realk
-    E_21 = Venergy(1) + Venergy(2) + Venergy(3) + Venergy(4) + Venergy(5)
+    E_21 = Venergy(1) + Venergy(2) + Venergy(3) + Venergy(4)
 
     ! MP2F12 CCoupling
     E_21C = 0.0E0_realk
@@ -2855,29 +2855,27 @@ contains
        print *, '----------------------------------------'
        print *, ' E21 V term                             '
        print *, '----------------------------------------'
-       write(*,'(1X,a,g25.16)') " E21_CC_term:  ", E_21C
+       write(*,'(1X,a,g25.16)') " E21_C3_term:  ", E_21C
        write(*,'(1X,a,g25.16)') " E21_V_term1:  ", Venergy(1)
        write(*,'(1X,a,g25.16)') " E21_V_term2:  ", Venergy(2)
        write(*,'(1X,a,g25.16)') " E21_V_term3:  ", Venergy(3)
        write(*,'(1X,a,g25.16)') " E21_V_term4:  ", Venergy(4)
-       write(*,'(1X,a,g25.16)') " E21_V_term5:  ", Venergy(5)
+       write(*,'(1X,a,g25.16)') " E21_C1C2   :  ", Venergy(5)
        print *, '----------------------------------------'
-       write(*,'(1X,a,g25.16)') " E21_Vsum:     ", E_21
+       write(*,'(1X,a,g25.16)') " E21_Vsum:     ", E_21 + Venergy(5) 
 
        write(DECinfo%output,'(1X,a,g25.16)') '----------------------------------------'
        write(DECinfo%output,'(1X,a,g25.16)') ' E21 V term                             '
        write(DECinfo%output,'(1X,a,g25.16)') '----------------------------------------'
-       write(DECinfo%output,'(1X,a,g25.16)') " E21_CC_term:  ", E_21C
+       write(DECinfo%output,'(1X,a,g25.16)') " E21_C3_term:  ", E_21C
        write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term1:  ", Venergy(1)
        write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term2:  ", Venergy(2)
        write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term3:  ", Venergy(3)
        write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term4:  ", Venergy(4)
-       write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term5:  ", Venergy(5)
+       write(DECinfo%output,'(1X,a,g25.16)') " E21_C1C2   :  ", Venergy(5)
        write(DECinfo%output,'(1X,a,g25.16)') '----------------------------------------'
-       write(DECinfo%output,'(1X,a,f15.16)') " E21_Vsum:     ", E_21
+       write(DECinfo%output,'(1X,a,f15.16)') " E21_Vsum:     ", E_21 + Venergy(5)
     end if
-
-    call mem_dealloc(Venergy)
 
     ! ***********************************************************
     ! Creating the F matrix 
@@ -3097,8 +3095,8 @@ contains
        write(DECinfo%output,'(1X,a,g25.16)') " E23_B_sum:   ", E_23
     end if
 
-    E_F12 = 0.0E0_realk
-    E_F12 = E_21 + E_22 + E_23
+    E_MP2F12 = 0.0E0_realk
+    E_MP2F12 = E_21 + (Venergy(5)) + E_22 + E_23
 
     !> MP2-energy from an MP2-calculation
     MP2energy = Myfragment%energies(FRAGMODEL_OCCMP2)
@@ -3109,30 +3107,45 @@ contains
        print *,   '----------------------------------------------------------------'
        print *,   '                   DEC-MP2-F12 CALCULATION                      '
        print *,   '----------------------------------------------------------------'
-       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: MP2 CORRELATION ENERGY (For CC) =  ', MP2energy
-       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 E21 CORRECTION TO ENERGY =     ', E_21
-       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 E22 CORRECTION TO ENERGY =     ', E_22
-       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 E23 CORRECTION TO ENERGY =     ', E_23
-       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 E22+E23 CORRECTION TO ENERGY = ', E_22+E_23
-       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 CORRECTION TO ENERGY =         ', E_F12
-       print *, '-------------------------------------------------------'
-       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: TOTAL CORRELATION ENERGY (For CC) =', MP2energy+E_F12
+       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: MP2 CORRELATION ENERGY (For CC) = ', MP2energy
+       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 EV CORRECTION TO ENERGY =     ', E_21
+       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 EC CORRECTION TO ENERGY =     ', Venergy(5)+E_21C
+       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 EX CORRECTION TO ENERGY =     ', E_22
+       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 EB CORRECTION TO ENERGY =     ', E_23
+       write(*,'(1X,a)')'---------------------------------------------------------------------'
+       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 CORRECTION TO ENERGY =        ', E_MP2F12
+       write(*,'(/,a)') ' ================================================ '
+       write(*,'(a)')   '                 Energy Summary                   '
+       write(*,'(a,/)') ' ================================================ ' 
+       write(*,'(1X,a,f20.10)') ' MP2 CORRELATION ENERGY (CC) =      ', MP2energy
+       write(*,'(1X,a,f20.10)') ' F12 CORRELATION ENERGY (CC) =      ', E_MP2F12
+       write(*,'(1X,a,f20.10)') ' MP2-F12 CORRELATION ENERGY (CC) =  ', MP2energy+E_MP2F12
     end if
 
     write(DECinfo%output,'(1X,a,f20.10)') '----------------------------------------------------------------'
     write(DECinfo%output,'(1X,a,f20.10)') '                  WANGY DEC-MP2-F12 CALCULATION                 '
     write(DECinfo%output,'(1X,a,f20.10)') '----------------------------------------------------------------'
     write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: MP2 CORRELATION ENERGY (For CC) =  ', MP2energy
-    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 E21 CORRECTION TO ENERGY =     ', E_21
-    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 E22 CORRECTION TO ENERGY =     ', E_22
-    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 E23 CORRECTION TO ENERGY =     ', E_23
-    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 E22+E23 CORRECTION TO ENERGY = ', E_22+E_23
-    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 CORRECTION TO ENERGY =         ', E_F12
-    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: MP2-F12 CORRELATION ENERGY (CC) =  ', MP2energy+E_F12
+    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 EV CORRECTION TO ENERGY =      ', E_21
+    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 EC CORRECTION TO ENERGY =      ', Venergy(5)+E_21C
+    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 EX CORRECTION TO ENERGY =      ', E_22
+    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 EB CORRECTION TO ENERGY =      ', E_23
+    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 EX+EB CORRECTION TO ENERGY =   ', E_22+E_23
+    write(*,'(1X,a)')  '---------------------------------------------------------------------'
+    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: F12 CORRECTION TO ENERGY =         ', E_MP2F12
+
+    write(DECinfo%output,'(/,a)') ' ================================================ '
+    write(DECinfo%output,'(a)')   '                 Energy Summary                   '
+    write(DECinfo%output,'(a,/)') ' ================================================ '
+    write(DECinfo%output,'(1X,a,f20.10)') ' MP2 CORRELATION ENERGY (CC) =      ', MP2energy
+    write(DECinfo%output,'(1X,a,f20.10)') ' F12 CORRELATION ENERGY (CC) =      ', E_MP2F12
+    write(DECinfo%output,'(1X,a,f20.10)') ' MP2-F12 CORRELATION ENERGY (CC) =  ', MP2energy+E_MP2F12
 
     !> Setting the MP2-F12 correction
-    Myfragment%energies(FRAGMODEL_MP2f12) = E_F12
-    
+    Myfragment%energies(FRAGMODEL_MP2f12) = E_MP2F12
+
+    call mem_dealloc(Venergy)
+
     ! Which model? CCSD 
     WhichCCmodel: select case(case) 
 
@@ -3178,30 +3191,32 @@ contains
        WRITE(DECinfo%output,*) "Memory statistics after subroutine get_EV4:"  
        call stats_globalmem(DECinfo%output)
 
-       print *, '----------------------------------------'
-       print *, ' E_CCSD_Vijab energies                  '
-       print *, '----------------------------------------'
-       print *, " ECCSD_Vijab_term1: ", ECCSD_Vijab(1)
-       print *, " ECCSD_Vijab_term2: ", ECCSD_Vijab(2)
-       print *, " ECCSD_Vijab_term3: ", ECCSD_Vijab(3)
-       print *, " ECCSD_Vijab_term4: ", ECCSD_Vijab(4)
-       print *, " ECCSD_Vijab_term5: ", ECCSD_Vijab(5)
-       print *, '----------------------------------------'
-       print *, " sum: ", ECCSD_Vijab(1) + ECCSD_Vijab(2) + ECCSD_Vijab(3) + ECCSD_Vijab(4) + ECCSD_Vijab(5) 
+       if(DECinfo%F12DEBUG) then
 
-       write(DECinfo%output,*) '----------------------------------------'
-       write(DECinfo%output,*) ' E_CCSD_Vijab energies                  '
-       write(DECinfo%output,*) '----------------------------------------'
-       write(DECinfo%output,*) " ECCSD_Vijab_term1: ", ECCSD_Vijab(1)
-       write(DECinfo%output,*) " ECCSD_Vijab_term2: ", ECCSD_Vijab(2)
-       write(DECinfo%output,*) " ECCSD_Vijab_term3: ", ECCSD_Vijab(3)
-       write(DECinfo%output,*) " ECCSD_Vijab_term4: ", ECCSD_Vijab(4)
-       write(DECinfo%output,*) " ECCSD_Vijab_term5: ", ECCSD_Vijab(5)
-       write(DECinfo%output,*) '----------------------------------------'
-       write(DECinfo%output,*) " sum: ", ECCSD_Vijab(1) + ECCSD_Vijab(2) + ECCSD_Vijab(3) + ECCSD_Vijab(4) + ECCSD_Vijab(5) 
-       ECCSD_E21 = ECCSD_Vijab(1) + ECCSD_Vijab(2) + ECCSD_Vijab(3) + ECCSD_Vijab(4) + ECCSD_Vijab(5) 
+          print *, '----------------------------------------'
+          print *, ' E_CCSD_Vijab energies                  '
+          print *, '----------------------------------------'
+          print *, " ECCSD_Vijab_term1: ", ECCSD_Vijab(1)
+          print *, " ECCSD_Vijab_term2: ", ECCSD_Vijab(2)
+          print *, " ECCSD_Vijab_term3: ", ECCSD_Vijab(3)
+          print *, " ECCSD_Vijab_term4: ", ECCSD_Vijab(4)
+          print *, " ECCSD_Cijab:       ", ECCSD_Vijab(5)
+          print *, '----------------------------------------'
+          print *, " sum: ", ECCSD_Vijab(1) + ECCSD_Vijab(2) + ECCSD_Vijab(3) + ECCSD_Vijab(4) + ECCSD_Vijab(5) 
 
-       call mem_dealloc(ECCSD_Vijab)
+          write(DECinfo%output,*) '----------------------------------------'
+          write(DECinfo%output,*) ' E_CCSD_Vijab energies                  '
+          write(DECinfo%output,*) '----------------------------------------'
+          write(DECinfo%output,*) " ECCSD_Vijab_term1: ", ECCSD_Vijab(1)
+          write(DECinfo%output,*) " ECCSD_Vijab_term2: ", ECCSD_Vijab(2)
+          write(DECinfo%output,*) " ECCSD_Vijab_term3: ", ECCSD_Vijab(3)
+          write(DECinfo%output,*) " ECCSD_Vijab_term4: ", ECCSD_Vijab(4)
+          write(DECinfo%output,*) " ECCSD_Cijab      : ", ECCSD_Vijab(5)
+          write(DECinfo%output,*) '----------------------------------------'
+          write(DECinfo%output,*) " sum: ", ECCSD_Vijab(1) + ECCSD_Vijab(2) + ECCSD_Vijab(3) + ECCSD_Vijab(4) + ECCSD_Vijab(5) 
+          ECCSD_E21 = ECCSD_Vijab(1) + ECCSD_Vijab(2) + ECCSD_Vijab(3) + ECCSD_Vijab(4) + ECCSD_Vijab(5) 
+
+       endif
 
        ! ***********************************************************
        !    Next term V_ij^ia (V_ijia) or (Viija)
@@ -3231,26 +3246,30 @@ contains
        WRITE(DECinfo%output,*) "Memory statistics after subroutine ccsdf12_Vijia_EV3:"  
        call stats_globalmem(DECinfo%output)
 
-       print *, '----------------------------------------'
-       print *, ' E_CCSD_Vijia energies                  '
-       print *, '----------------------------------------'
-       print *, " ECCSD_Vijia_term1: ", ECCSD_Vijia(1)
-       print *, " ECCSD_Vijia_term2: ", ECCSD_Vijia(2)
-       print *, " ECCSD_Vijia_term3: ", ECCSD_Vijia(3)
-       print *, " ECCSD_Vijia_term4: ", ECCSD_Vijia(4)
-       print *, '----------------------------------------'
-       print *, " sum: ", ECCSD_Vijia(1) + ECCSD_Vijia(2) + ECCSD_Vijia(3) + ECCSD_Vijia(4) 
+       if(DECinfo%F12DEBUG) then
 
-       write(DECinfo%output,*) '----------------------------------------'
-       write(DECinfo%output,*) ' E_CCSD_Vijia energies                  '
-       write(DECinfo%output,*) '----------------------------------------'
-       write(DECinfo%output,*) " ECCSD_Vijia_term1: ", ECCSD_Vijia(1)
-       write(DECinfo%output,*) " ECCSD_Vijia_term2: ", ECCSD_Vijia(2)
-       write(DECinfo%output,*) " ECCSD_Vijia_term3: ", ECCSD_Vijia(3)
-       write(DECinfo%output,*) " ECCSD_Vijia_term4: ", ECCSD_Vijia(4)
-       write(DECinfo%output,*) '----------------------------------------'
-       write(DECinfo%output,*) " sum: ", ECCSD_Vijia(1) + ECCSD_Vijia(2) + ECCSD_Vijia(3) + ECCSD_Vijia(4) 
-       ECCSD_E21 = ECCSD_E21 + ECCSD_Vijia(1) + ECCSD_Vijia(2) + ECCSD_Vijia(3) + ECCSD_Vijia(4) 
+          print *, '----------------------------------------'
+          print *, ' E_CCSD_Vijia energies                  '
+          print *, '----------------------------------------'
+          print *, " ECCSD_Vijia_term1: ", ECCSD_Vijia(1)
+          print *, " ECCSD_Vijia_term2: ", ECCSD_Vijia(2)
+          print *, " ECCSD_Vijia_term3: ", ECCSD_Vijia(3)
+          print *, " ECCSD_Vijia_term4: ", ECCSD_Vijia(4)
+          print *, '----------------------------------------'
+          print *, " sum: ", ECCSD_Vijia(1) + ECCSD_Vijia(2) + ECCSD_Vijia(3) + ECCSD_Vijia(4) 
+
+          write(DECinfo%output,*) '----------------------------------------'
+          write(DECinfo%output,*) ' E_CCSD_Vijia energies                  '
+          write(DECinfo%output,*) '----------------------------------------'
+          write(DECinfo%output,*) " ECCSD_Vijia_term1: ", ECCSD_Vijia(1)
+          write(DECinfo%output,*) " ECCSD_Vijia_term2: ", ECCSD_Vijia(2)
+          write(DECinfo%output,*) " ECCSD_Vijia_term3: ", ECCSD_Vijia(3)
+          write(DECinfo%output,*) " ECCSD_Vijia_term4: ", ECCSD_Vijia(4)
+          write(DECinfo%output,*) '----------------------------------------'
+          write(DECinfo%output,*) " sum: ", ECCSD_Vijia(1) + ECCSD_Vijia(2) + ECCSD_Vijia(3) + ECCSD_Vijia(4) 
+          ECCSD_E21 = ECCSD_E21 + ECCSD_Vijia(1) + ECCSD_Vijia(2) + ECCSD_Vijia(3) + ECCSD_Vijia(4) 
+
+       endif
 
        call mem_dealloc(ECCSD_Vijia)
        
@@ -3282,49 +3301,63 @@ contains
        WRITE(DECinfo%output,*) "Memory statistics after subroutine ccsdf12_Viajj_EV3:"  
        call stats_globalmem(DECinfo%output)
 
-       print *, '----------------------------------------'
-       print *, ' E_CCSD_Vijaj energies                  '
-       print *, '----------------------------------------'
-       print *, " ECCSD_Vijaj_term1: ", ECCSD_Vijaj(1)
-       print *, " ECCSD_Vijaj_term2: ", ECCSD_Vijaj(2)
-       print *, " ECCSD_Vijaj_term3: ", ECCSD_Vijaj(3)
-       print *, " ECCSD_Vijaj_term4: ", ECCSD_Vijaj(4)
-       print *, '----------------------------------------'
-       print *, " sum: ", ECCSD_Vijaj(1) + ECCSD_Vijaj(2) + ECCSD_Vijaj(3) + ECCSD_Vijaj(4) 
+       if(DECinfo%F12DEBUG) then
 
-       write(DECinfo%output,*) '----------------------------------------'
-       write(DECinfo%output,*) ' E_CCSD_Vijaj energies                  '
-       write(DECinfo%output,*) '----------------------------------------'
-       write(DECinfo%output,*) " ECCSD_Vijaj_term1: ", ECCSD_Vijaj(1)
-       write(DECinfo%output,*) " ECCSD_Vijaj_term2: ", ECCSD_Vijaj(2)
-       write(DECinfo%output,*) " ECCSD_Vijaj_term3: ", ECCSD_Vijaj(3)
-       write(DECinfo%output,*) " ECCSD_Vijaj_term4: ", ECCSD_Vijaj(4)
-       write(DECinfo%output,*) '----------------------------------------'
-       write(DECinfo%output,*) " sum: ", ECCSD_Vijaj(1) + ECCSD_Vijaj(2) + ECCSD_Vijaj(3) + ECCSD_Vijaj(4) 
-       ECCSD_E21 = ECCSD_E21 + ECCSD_Vijaj(1) + ECCSD_Vijaj(2) + ECCSD_Vijaj(3) + ECCSD_Vijaj(4) 
+          print *, '----------------------------------------'
+          print *, ' E_CCSD_Vijaj energies                  '
+          print *, '----------------------------------------'
+          print *, " ECCSD_Vijaj_term1: ", ECCSD_Vijaj(1)
+          print *, " ECCSD_Vijaj_term2: ", ECCSD_Vijaj(2)
+          print *, " ECCSD_Vijaj_term3: ", ECCSD_Vijaj(3)
+          print *, " ECCSD_Vijaj_term4: ", ECCSD_Vijaj(4)
+          print *, '----------------------------------------'
+          print *, " sum: ", ECCSD_Vijaj(1) + ECCSD_Vijaj(2) + ECCSD_Vijaj(3) + ECCSD_Vijaj(4) 
+
+          write(DECinfo%output,*) '----------------------------------------'
+          write(DECinfo%output,*) ' E_CCSD_Vijaj energies                  '
+          write(DECinfo%output,*) '----------------------------------------'
+          write(DECinfo%output,*) " ECCSD_Vijaj_term1: ", ECCSD_Vijaj(1)
+          write(DECinfo%output,*) " ECCSD_Vijaj_term2: ", ECCSD_Vijaj(2)
+          write(DECinfo%output,*) " ECCSD_Vijaj_term3: ", ECCSD_Vijaj(3)
+          write(DECinfo%output,*) " ECCSD_Vijaj_term4: ", ECCSD_Vijaj(4)
+          write(DECinfo%output,*) '----------------------------------------'
+          write(DECinfo%output,*) " sum: ", ECCSD_Vijaj(1) + ECCSD_Vijaj(2) + ECCSD_Vijaj(3) + ECCSD_Vijaj(4) 
+          ECCSD_E21 = ECCSD_E21 + ECCSD_Vijaj(1) + ECCSD_Vijaj(2) + ECCSD_Vijaj(3) + ECCSD_Vijaj(4) 
+
+       endif
 
     call mem_dealloc(ECCSD_Vijaj)
 
-    E_F12 = ECCSD_E21 + E_21+E_22+E_23
-    
+    E_MP2F12geminal = E_21+E_22+E_23 
+    E_CCSDF12 = E_MP2F12geminal + ECCSD_E21 
+
+ 
     call get_ccsd_energy(CCSDenergy,MyFragment,CoccEOS,CoccAOStot,CvirtAOS,CocvAOStot,Ccabs,Cri,Tai,Taibj)
     call LSTIMER('get_ccsd_energy_timings: ',tcpu,twall,DECinfo%output)
   
     WRITE(DECinfo%output,*) "Memory statistics after subroutine get_ccsd_energy:"  
     call stats_globalmem(DECinfo%output)
-    
-    if(DECinfo%F12debug) then
+  
+    if(DECinfo%F12DEBUG) then  
        print *,   '----------------------------------------------------------------'
        print *,   '                   DEC-CCSD-F12 CALCULATION                     '
        print *,   '----------------------------------------------------------------'
-       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: E21 MP2 CORRECTION TO ENERGY = ', E_21
-       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: E21 CCSD    CORRECTION TO ENERGY = ', ECCSD_E21
-       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: E22+E23 MP2 CORRECTION TO ENERGY = ', E_22+E_23
-       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: CCSD-F12 CORRECTION TO ENERGY =    ', E_F12
-       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: CCSD ENERGY =                      ', CCSDenergy
-       print *, '----------------------------------------'
-       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: TOTAL CORRELATION ENERGY =         ', CCSDenergy+E_F12
-    end if
+       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: E_MP2-F12(geminal)  =        ', E_MP2F12geminal
+       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: E21                 =        ', E_21
+       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: E22 + E23           =        ', E_22 + E_23
+       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: ECijab              =        ', ECCSD_Vijab(5)
+       print *, '------------------------------------------------------'
+       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: Delta E_CCSD(2)_F12 =        ', ECCSD_E21
+       print *, '------------------------------------------------------'
+       write(*,'(1X,a,f20.10)') ' WANGY TOYCODE: Delta E_corr E_CCSD(2)_F12 = ', E_CCSDF12
+
+       write(*,'(/,a)') ' ================================================ '
+       write(*,'(a)')   '                 Energy Summary                   '
+       write(*,'(a,/)') ' ================================================ '
+       write(*,'(1X,a,f20.10)') ' CCSD CORRELATION ENERGY  (CC) =      ', CCSDenergy
+       write(*,'(1X,a,f20.10)') ' F12 CORRECTION TO ENERGY (CC) =      ', E_CCSDF12 
+       write(*,'(1X,a,f20.10)') ' CCSD-F12 CORRELATION ENERGY (CC) =   ', CCSDenergy + E_CCSDF12 
+    endif
 
     write(DECinfo%output,'(1X,a,f20.10)') '----------------------------------------------------------------'
     write(DECinfo%output,'(1X,a,f20.10)') '                 WANGY DEC-CCSD-F12 CALCULATION                 '
@@ -3332,12 +3365,14 @@ contains
     write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: E21 MP2 CORRECTION TO ENERGY = ', E_21
     write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: E21 CCSD    CORRECTION TO ENERGY = ', ECCSD_E21
     write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: E22+E23 MP2 CORRECTION TO ENERGY = ', E_22+E_23
-    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: CCSD-F12 CORRECTION TO ENERGY =    ', E_F12
+    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: CCSD-F12 CORRECTION TO ENERGY =    ', E_CCSDF12
     write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: CCSD ENERGY =                      ', CCSDenergy
-    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: TOTAL CORRELATION ENERGY =         ', CCSDenergy+E_F12
+    write(DECinfo%output,'(1X,a,f20.10)') ' WANGY TOYCODE: TOTAL CORRELATION ENERGY =         ', CCSDenergy+E_CCSDF12
 
    !> Setting the CCSD-F12 correction (Needs to be changed)
-    Myfragment%energies(FRAGMODEL_CCSDf12) = E_F12
+    Myfragment%energies(FRAGMODEL_CCSDf12) = E_CCSDF12
+
+    call mem_dealloc(ECCSD_Vijab)
 
     end select WhichCCmodel
 

@@ -101,14 +101,14 @@ contains
     type(decfrag),intent(in), optional :: Fragment1
     !> Fragment 2 in the pair fragment
     type(decfrag),intent(in), optional :: Fragment2
-    !> Logical variable to check if this is a pair fragment
-    logical :: dopair
-    !Pairfragment
-    logical,pointer :: dopair_occ(:,:)
 
     !========================================================
     !   Allocating integer space sizes
     !========================================================
+    !> Logical variable to check if this is a pair fragment
+    logical :: dopair
+    !Pairfragment
+    logical,pointer :: dopair_occ(:,:)
     !> number of AO orbitals
     integer :: nbasis
     !> number of occupied MO orbitals in EOS 
@@ -177,7 +177,12 @@ contains
     real(realk) :: TS,TE,TS2,TE2
     real(realk) :: ExchangeF12V1,CoulombF12V1
     real(realk) :: CoulombF12X1,ExchangeF12X1 
-    real(realk) :: EV1,EV2,EV3,EV4,EV5,EX1,EX2,EX3,EX4
+    real(realk) :: EV1,EV2,EV3,EV4,EC1C2,EX1,EX2,EX3,EX4
+    real(realk) :: EV1a,EV2a,EV3a,EV4a,EC1a2a
+    real(realk) :: EV1b,EV2b,EV3b,EV4b
+    real(realk) :: EV1c,EV2c,EV3c,EV4c
+    real(realk) :: EV1d,EV2d,EV3d,EV4d
+
     real(realk) :: EB1,EB2,EB3,EB4,EB5,EB6,EB7,EB8,EB9
     integer :: lupri
 
@@ -1000,43 +1005,47 @@ contains
    call mem_dealloc(CalphaRcabsMO)
 
    !==========================================================
-   != V5: Caibj = (Gcibj*Fac + Gcjai*Fcb)*Taibj              =
+   != C1C2: Caibj = (Gcibj*Fac + Gcjai*Fcb)*Taibj            =
    !========================================================== 
    !CalphaCcabs(NBA,noccEOS,ncabsMO) replaced by CalphaGcabsMO(NBA,noccEOS,ncabsMO)
+   EC1C2 = 0E0_realk
 
-    !C(alpha*i,ncabsMO)*F(cabsMO,nvirt)
-    nsize = nBA*noccEOS*nvirtAOS
-    call mem_alloc(CalphaD,nsize)
-    m = NBA*noccEOS       
-    n = nvirtAOS
-    k = ncabsMO         
-    call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGcabsMO,m,Fac,n,0.0E0_realk,CalphaD,m)
+   if(.NOT. DECinfo%RIF12) then 
 
-    intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-    intspec(2) = 'R' !Regular AO basis function on center 3
-    intspec(3) = 'R' !Regular AO basis function on center 4
-    intspec(4) = 'G' !The Gaussian geminal operator g
-    intspec(5) = 'G' !The Gaussian geminal operator g
-    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
-         & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CvAOS,nvirtAOS,&
-         & mynum,numnodes,CalphaCvirt,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+      !C(alpha*i,ncabsMO)*F(cabsMO,nvirt)
+      nsize = nBA*noccEOS*nvirtAOS
+      call mem_alloc(CalphaD,nsize)
+      m = NBA*noccEOS       
+      n = nvirtAOS
+      k = ncabsMO         
+      call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGcabsMO,m,Fac,n,0.0E0_realk,CalphaD,m)
 
-      call LSTIMER('DEC RIMP2F12 START:EV5',TS2,TE2,DECinfo%output,ForcePrint)
-      call ContractTwo4CenterF12IntegralsRIV5_dec(nBA,noccEOS,nvirtAOS,CalphaCvirt,CalphaD,Taibj,EV5,dopair_occ)
+      intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+      intspec(2) = 'R' !Regular AO basis function on center 3
+      intspec(3) = 'R' !Regular AO basis function on center 4
+      intspec(4) = 'G' !The Gaussian geminal operator g
+      intspec(5) = 'G' !The Gaussian geminal operator g
+      call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
+      & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CvAOS,nvirtAOS,&
+      & mynum,numnodes,CalphaCvirt,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+
+      call LSTIMER('DEC RIMP2F12 START:EC1C2',TS2,TE2,DECinfo%output,ForcePrint)
+      call ContractTwo4CenterF12IntegralsRIC1C2_dec(nBA,noccEOS,nvirtAOS,CalphaCvirt,CalphaD,Taibj,EC1C2,dopair_occ)
 
 #ifdef VAR_MPI 
-    !print *, "EV5, mynum", EV5, mynum
-    lsmpibufferRIMP2(10)=EV5
+      lsmpibufferRIMP2(10)=EC1C2
 #else
-    mp2f12_energy = mp2f12_energy  + EV5
-    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(V5,RI) = ', EV5
-    WRITE(*,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(V5,RI) = ', EV5
+      mp2f12_energy = mp2f12_energy  + EC1C2
+      WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(C1C2,RI) = ', EC1C2
+      WRITE(*,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(C1C2,RI) = ', EC1C2
 #endif  
 
-    call LSTIMER('DEC RIMP2F12:EV5',TS2,TE2,DECinfo%output,ForcePrint)
+      call LSTIMER('DEC RIMP2F12:EC1C2',TS2,TE2,DECinfo%output,ForcePrint)
+      call mem_dealloc(CalphaD)
+      call mem_dealloc(CalphaCvirt)
 
-    call mem_dealloc(CalphaD)
-    call mem_dealloc(CalphaCvirt)
+   endif
+
     !==========================================================
     !=                                                        =
     != X3:         Step 3  Gimjc*Gimjc                        =
@@ -1046,7 +1055,7 @@ contains
     != Dim: (noccEOS,noccAOS,noccEOS,ncabsMO)  need 4 Calphas =
     !=                                                        =
     !==========================================================
-    !   We need CalphaGocc(NBA,noccEOS,noccEOS) but this is a subset of CalphaG(NBA,noccEOS,nbasis)
+    ! We need CalphaGocc(NBA,noccEOS,noccEOS) but this is a subset of CalphaG(NBA,noccEOS,nbasis)
      intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
      intspec(2) = 'R' !Regular AO basis function on center 3
      intspec(3) = 'R' !Regular AO basis function on center 4
@@ -1377,29 +1386,14 @@ contains
     WRITE(*,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(B9,RI) = ', EB9
 #endif
     call LSTIMER('DEC RIMP2F12:EB9',TS2,TE2,DECinfo%output,ForcePrint)
+
     ! ***********************************************************
     !    Free Memory
     ! ***********************************************************
-    call mem_dealloc(dopair_occ)
     call mem_dealloc(CalphaCocc)
-
     call mem_dealloc(CalphaG)
     call mem_dealloc(ABdecompG)
     call mem_dealloc(CalphaD)
-    
-    call mem_dealloc(CoEOS)
-    call mem_dealloc(CoAOS)
-    call mem_dealloc(CoAOStot)
-    call mem_dealloc(CvAOS)
-
-    call mem_dealloc(Fac)
-    call mem_dealloc(Fpp)
-    call mem_dealloc(Fkj)
-    call mem_dealloc(Fnm)
-
-    call mem_dealloc(Cfull)
-    call mem_dealloc(CMO_CABS)
-    call mem_dealloc(CMO_RI)
 
     call LSTIMER('DEC RIMP2:Step3',TS2,TE2,DECinfo%output,ForcePrint)
     call LSTIMER('DEC RIMP2F12',TS,TE,DECinfo%output,ForcePrint)
@@ -1417,7 +1411,7 @@ contains
    EX2=lsmpibufferRIMP2(7)
    EV3=lsmpibufferRIMP2(8)
    EV4=lsmpibufferRIMP2(9)
-   EV5=lsmpibufferRIMP2(10)
+   EC1C2=lsmpibufferRIMP2(10)
    EX3=lsmpibufferRIMP2(11)
    EX4=lsmpibufferRIMP2(12)
    EB4=lsmpibufferRIMP2(13)
@@ -1449,7 +1443,7 @@ contains
 !      ENDIF
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(V3,RI) = ', EV3
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(V4,RI) = ', EV4
-      WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(V5,RI) = ', EV5
+      WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(V5,RI) = ', EC1C2
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(X3,RI) = ', EX3
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(X4,RI) = ', EX4
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(B4,RI) = ', EB4
@@ -1463,7 +1457,7 @@ contains
 #endif
 
     E_21 = 0.0E0_realk
-    E_21 = EV1 + EV2 + EV3 + EV4 +EV5 
+    E_21 = EV1 + EV2 + EV3 + EV4 
 
     if(DECinfo%F12debug .AND. master) then
        write(DECinfo%output,'(1X,a,g25.16)') '----------------------------------------'
@@ -1475,9 +1469,9 @@ contains
        write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term2:  ", EV2
        write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term3:  ", EV3
        write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term4:  ", EV4
-       write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term5:  ", EV5
+       write(DECinfo%output,'(1X,a,g25.16)') " E21_C_term1and2:  ", EC1C2
        write(DECinfo%output,'(1X,a,g25.16)') '----------------------------------------'
-       write(DECinfo%output,'(1X,a,g25.16)') " E21_Vsum:     ", E_21
+       write(DECinfo%output,'(1X,a,g25.16)') " E21_Vsum:     ", E_21 + EC1C2
     end if
 
     E_22 = EX1 + EX2 + EX3 + EX4 
@@ -1523,9 +1517,6 @@ contains
     !> MP2-energy from an MP2-calculation
     RIMP2_energy = Myfragment%energies(FRAGMODEL_OCCRIMP2)
 
-    ! print *, "Myfragment%energies(FRAGMODEL_OCCRIMP2)", Myfragment%energies(FRAGMODEL_OCCRIMP2)
-
-
     if(DECinfo%F12debug .AND. master) then
        write(DECinfo%output,'(1X,a,f20.10)') '----------------------------------------------------------------'
        write(DECinfo%output,'(1X,a,f20.10)') '                  DEC-RI-MP2-F12 CALCULATION                    '
@@ -1548,6 +1539,221 @@ contains
     IF(DECinfo%FullCabsAtomicExtent)THEN
        MyFragment%Mylsitem%setting%sameMol = SavesameMol
     ENDIF
+
+
+    !==============================================================
+    !=                                                            =
+    != Implementation of CCSD(2)_R12                              =
+    !=                                                            =
+    !==============================================================
+
+    if(DECinfo%RIF12) then
+
+       !==============================================================
+       != Term v1a: Vij^ab_v1a = Fijab                               =
+       !==============================================================
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'R' !Regular AO basis function on center 3
+       intspec(3) = 'R' !Regular AO basis function on center 4
+       intspec(4) = 'F' !The Gaussian geminal divided by the Coulomb operator g/r12 (GGemCouOperator)
+       intspec(5) = 'F' !The Gaussian geminal divided by the Coulomb operator g/r12 (GGemCouOperator)
+
+       call mem_alloc(ABdecompF,nAux,nAux)
+       ABdecompCreateF = .TRUE.
+       call Build_CalphaMO2(MyFragment%Mylsitem,master,nbasis,nbasis,nAux,LUPRI,FORCEPRINT, &
+       & wakeslaves,CoEOS,noccEOS,Cfull,nocvAOS,mynum,numnodesstd,CalphaF,NBA,ABdecompF,&
+       & ABdecompCreateF,intspec,use_bg_buf)
+       call mem_dealloc(ABdecompF)
+       ABdecompCreateF = .FALSE.
+       call ContractOne4CenterF12IntegralsRIV1a_dec(NBA,noccEOS,nvirtAOS,nocvAOS,noccAOStot,CalphaF,Taibj,EV1a,dopair_occ)
+       !call mem_dealloc(CalphaF)
+       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV1a = ', EV1a
+       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV1a = ', EV1a
+
+       !==============================================================
+       != Term v2a: Vij^ab_v2a = Gijpq * Rpqab  G = r12^-1,  R = f12 =
+       !==============================================================
+       call mem_alloc(ABdecompR,nAux,nAux)
+       ABdecompCreateR = .TRUE.
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'R' !Regular AO basis function on center 3
+       intspec(3) = 'R' !Regular AO basis function on center 4
+       intspec(4) = 'C' !Regular Coulomb operator 1/r12
+       intspec(5) = 'C' !The metric operator = Regular Coulomb operator 1/r12
+       !Build the G coefficient of Eq. 90 of J Comput Chem 32: 2492–2513, 2011
+       !Unique: CalphaR(NBA,nocv,nvirt)
+
+       call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
+       & FORCEPRINT,wakeslaves,Cfull,nocvAOS,Cfull,nocvAOS,&
+       & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+       ABdecompCreateR = .FALSE.
+       call mem_dealloc(ABdecompR)
+
+       call mem_alloc(ABdecompG,nAux,nAux)
+       ABdecompCreateG = .TRUE.
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'R' !Regular AO basis function on center 3
+       intspec(3) = 'R' !Regular AO basis function on center 4
+       intspec(4) = 'G' !The Gaussian geminal operator g
+       intspec(5) = 'G' !The Gaussian geminal operator g
+       !Unique: CalphaG(NBA,nocv,nocc)
+
+       call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
+       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,Cfull,nocvAOS,&
+       & mynum,numnodesstd,CalphaG,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+       ABdecompCreateG = .FALSE.
+       call mem_dealloc(ABdecompG)
+
+       call ContractTwo4CenterF12IntegralsRIV2a_dec(nBA,offset,noccEOS,nvirtAOS,nocvAOS & 
+                &,noccAOStot,CalphaR,CalphaG,Taibj,EV2a,dopair_occ)
+       !call mem_dealloc(CalphaR)
+       !call mem_dealloc(CalphaG)
+       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV2a = ', EV2a
+       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV2a = ', EV2a
+
+       !==============================================================
+       != Term v3a+v4a: Vij^ab_v3a = Gijmc * Rmcab                   =
+       !==============================================================
+       call mem_alloc(ABdecompR,nAux,nAux)
+       ABdecompCreateR = .TRUE.
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'R' !Regular AO basis function on center 3
+       intspec(3) = 'C' !CABS AO basis function on center 4
+       intspec(4) = 'C' !The Coulomb Operator
+       intspec(5) = 'C' !The Coulomb Operator
+       !Unique: CalphaRcabsMO(NBA,ncabsMO,nocc)
+       call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
+       & FORCEPRINT,wakeslaves,Cfull,nocvAOS,CMO_CABS,ncabsMO,&
+       & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+       call mem_dealloc(ABdecompR)
+
+       call mem_alloc(ABdecompG,nAux,nAux)
+       ABdecompCreateG = .TRUE.
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'R' !Regular AO basis function on center 3
+       intspec(3) = 'C' !CABS AO basis function on center 4
+       intspec(4) = 'G' !The Gaussian geminal operator g
+       intspec(5) = 'G' !The Gaussian geminal operator g
+       !Unique: CalphaGcabsMO(NBA,nocc,ncabsMO)
+       call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
+       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABS,ncabsMO,&
+       & mynum,numnodesstd,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+       ABdecompCreateG = .FALSE.
+       call mem_dealloc(ABdecompG)
+
+       call ContractTwo4CenterF12IntegralsRIV3aV4a_dec(NBA,NBA,noccEOS,nvirtAOS,nocvAOS,noccAOStot,ncabsMO,&
+       & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Taibj,EV3a,EV4a,dopair_occ)
+       !call mem_dealloc(CalphaR)
+       !call mem_dealloc(CalphaG)
+       !call mem_dealloc(CalphaRcabsMO)
+       !call mem_dealloc(CalphaGcabsMO)
+       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV3a = ', EV3a
+       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV4a = ', EV4a
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV3a = ', EV3a
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV4a = ', EV4a
+
+       !==============================================================
+       != Term C-term: Cij^ab = Xijab + Xjiba                        =
+       !==============================================================
+
+       m = NBA*noccEOS
+       k = ncabsMO         ! T_ia = A_ic F_ac^T
+       n = nvirtAOS
+       nsize = nBA*noccEOS*nvirtAOS
+       call mem_alloc(CalphaT, nsize)
+
+       call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGcabsMO,m,Fac,n,0.0E0_realk,CalphaT,m)
+       call ContractTwo4CenterF12IntegralsRIC1aC2a_dec(nBA,noccEOS,nvirtAOS,nocvAOS, &
+                                & noccAOStot,CalphaG,CalphaT,Taibj,EC1a2a,dopair_occ)
+       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EC1a2a = ', EC1a2a
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EC1a2a = ', EC1a2a
+       call mem_dealloc(CalphaT)
+
+       !==============================================================
+       != Term v1b: Vij^ia_1b = Fijia                                =
+       !==============================================================
+       call ContractOne4CenterF12IntegralsRIV1b_dec(NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,CalphaF,Tai,EV1b,dopair_occ)
+       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV1b = ', EV1b
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV1b = ', EV1b
+
+       !==============================================================
+       != Term v2b: Vij^ia_2b = Fijia                                =
+       !==============================================================
+       call ContractTwo4CenterF12IntegralsRIV2b_dec(NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,&
+                        & CalphaR,CalphaG,Tai,EV2b,dopair_occ)
+       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV2b = ', EV2b
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV2b = ', EV2b
+
+       !==============================================================
+       != Term v3b+v4b: Vij^ia_v3b = Gijmc * Rmcia                   =
+       !==============================================================
+       call ContractTwo4CenterF12IntegralsRIV3bV4b_dec(NBA,NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,ncabsMO,&
+       & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Tai,EV3b,EV4b,dopair_occ)
+       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV3b = ', EV3b
+       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV4b = ', EV4b
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV3b = ', EV3b
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV4b = ', EV4b
+
+       !==============================================================
+       != Term v1c: Vij^aj_v1c = Fijai                               =
+       !==============================================================
+       call ContractOne4CenterF12IntegralsRIV1c_dec(NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,CalphaF,Tai,EV1c,dopair_occ)
+       call mem_dealloc(CalphaF)
+       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV1c = ', EV1c
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV1c = ', EV1c
+
+       !==============================================================
+       != Term v2c: Vij^aj_v2c = Riapq*Gijpq                         =
+       !==============================================================
+       call ContractTwo4CenterF12IntegralsRIV2c_dec(NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,CalphaR, &
+                                 & CalphaG,Tai,EV2c,dopair_occ)
+       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV2c = ', EV2c
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV2c = ', EV2c
+
+       !==============================================================
+       != Term v3c+v4c: Vij^aj_v3c = Gijmc * Rmcai                   =
+       !==============================================================
+       call ContractTwo4CenterF12IntegralsRIV3cV4c_dec(NBA,NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,ncabsMO,&
+       & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Tai,EV3c,EV4c,dopair_occ)
+
+       call mem_dealloc(CalphaR)
+       call mem_dealloc(CalphaG)
+       call mem_dealloc(CalphaRcabsMO)
+       call mem_dealloc(CalphaGcabsMO)
+
+       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV3c = ', EV3c
+       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV4c = ', EV4c
+
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV3c = ', EV3c
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV4c = ', EV4c
+
+
+
+
+
+
+
+
+     
+
+
+    endif
+
+    call mem_dealloc(Cfull)
+    call mem_dealloc(CoEOS)
+    call mem_dealloc(CoAOS)
+    call mem_dealloc(CoAOStot)
+    call mem_dealloc(CvAOS)
+
+    call mem_dealloc(Fac)
+    call mem_dealloc(Fpp)
+    call mem_dealloc(Fkj)
+    call mem_dealloc(Fnm)
+
+    call mem_dealloc(CMO_CABS)
+    call mem_dealloc(CMO_RI)
+    call mem_dealloc(dopair_occ)
+
 
   end subroutine get_rif12_fragment_energy
 

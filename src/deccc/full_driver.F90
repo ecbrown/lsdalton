@@ -1190,10 +1190,6 @@ contains
        ENDDO
     ENDDO
 
-    !print *, "EJ: ", 5.0/4.0*EJ
-    !print *, "EK: ", 1.0/4.0*EK
-    !print *, "EJ + EK: ", 5.0/4.0*EJ + 1.0/4.0*EK 
-
   end function mp2f12_E21
 
   !> Function for finding the E22 energy (canonical)
@@ -1669,28 +1665,6 @@ contains
        call  ccsdf12_Viajb_coupling(Vijij_Viajb_term3,Vjiij_Viajb_term3,Viajb_term3,Taibj%elm4,nocc,nvirt)
        call  ccsdf12_Viajb_coupling(Vijij_Viajb_term4,Vjiij_Viajb_term4,Viajb_term4,Taibj%elm4,nocc,nvirt)
        call  ccsdf12_Viajb_coupling(Vijij_Viajb_term5,Vjiij_Viajb_term5,Ciajb,Taibj%elm4,nocc,nvirt)
-
-!!$       print *, '----------------------------------------'
-!!$       print *, '  Taibj                                 '
-!!$       print *, '----------------------------------------'
-!!$       DO i=1,nocc
-!!$          DO j=1,nocc
-!!$             DO a=1,nvirt
-!!$                DO b=1,nvirt
-!!$                      print *, "a b i j value: ", a,b,i,j, Taibj%elm4(a,i,b,j) 
-!!$                ENDDO
-!!$             ENDDO
-!!$          ENDDO
-!!$       ENDDO
-!!$
-!!$       print *, '----------------------------------------'
-!!$       print *, '  Tai                                 '
-!!$       print *, '----------------------------------------'
-!!$       DO i=1,nocc
-!!$          DO a=1,nvirt
-!!$             print *, "a i  value: ", a,i, Tai%velm2(a,i) 
-!!$          ENDDO
-!!$       ENDDO
 
        print *, '----------------------------------------'
        print *, ' E21 CCSD Viajb-terms (DEBUG)          '
