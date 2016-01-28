@@ -8,6 +8,7 @@ use IntegralInterfaceMOD
 use matrix_util
 use matrix_module
 use matrix_operations
+use matrix_operations_aux
 use LSparameters
 use memory_handling
 use TYPEDEF,only: count_ncore
@@ -25,63 +26,51 @@ type(Matrix) :: A, wrk
 
 end subroutine leastchange_to_oao_basis
 
-
-function leastchange_propint(decomp,ls,lupri,luerr)
+subroutine leastchange_propint(decomp,ls,lupri,luerr,&
+     & DIPX,DIPY,DIPZ,SECX,SECY,SECZ,n)
 implicit none
+integer      :: n, lupri,luerr
 type(decompItem),intent(inout) :: decomp
 integer, parameter  :: nderiv=2, nMAT=10
 TYPE(lsitem) :: ls
-Real(realk),pointer :: leastchange_propint(:,:,:)
-type(Matrix) :: propint(nMAT)
-INTEGER               :: i, n,lupri,luerr
+type(matrix) :: DIPX,DIPY,DIPZ,SECX,SECY,SECZ
+!local variables
+INTEGER      :: i
  
-!     n   = ls%setting%BASIS(1)%p%REGULAR%nbast
-     n = getNbasis(AORdefault,Contractedinttype,ls%SETTING%MOLECULE(1)%p,LUPRI)
+I=2 !X
+call mat_init(DIPX,n,n)
+call II_get_single_carmom(lupri,luerr,ls%setting,DIPX,I,nderiv,0E0_realk,0E0_realk,0E0_realk)
 
-     DO i=1,nMAT
-        call mat_init(propint(I),n,n)
-     ENDDO
+I=3 !Y
+call mat_init(DIPY,n,n)
+call II_get_single_carmom(lupri,luerr,ls%setting,DIPY,I,nderiv,0E0_realk,0E0_realk,0E0_realk)
 
-     call II_get_carmom(lupri,luerr,ls%setting,propint,nMAT,nderiv,0E0_realk,0E0_realk,0E0_realk)
+I=4 !Z
+call mat_init(DIPZ,n,n)
+call II_get_single_carmom(lupri,luerr,ls%setting,DIPZ,I,nderiv,0E0_realk,0E0_realk,0E0_realk)
 
-     call mat_free(propint(1))
-     call mat_free(propint(6))
-     call mat_free(propint(7))
-     call mat_free(propint(9))
+I=5 !XX
+call mat_init(SECX,n,n)
+call II_get_single_carmom(lupri,luerr,ls%setting,SECX,I,nderiv,0E0_realk,0E0_realk,0E0_realk)
 
-     call leastchange_to_oao_basis(decomp,propint(2))
-     call leastchange_to_oao_basis(decomp,propint(3))
-     call leastchange_to_oao_basis(decomp,propint(4))
-     call leastchange_to_oao_basis(decomp,propint(5))
-     call leastchange_to_oao_basis(decomp,propint(8))
-     call leastchange_to_oao_basis(decomp,propint(10))
+I=8 !YY
+call mat_init(SECY,n,n)
+call II_get_single_carmom(lupri,luerr,ls%setting,SECY,I,nderiv,0E0_realk,0E0_realk,0E0_realk)
 
-     allocate(leastchange_propint(n,n,6))
+I=10 !ZZ
+call mat_init(SECZ,n,n)
+call II_get_single_carmom(lupri,luerr,ls%setting,SECZ,I,nderiv,0E0_realk,0E0_realk,0E0_realk)
 
-     do i=1,4
-      call mat_to_full(propint(i+1),1E0_realk,leastchange_propint(:,:,i))
-      call mat_free(propint(i+1))
-     enddo
-     
-     call mat_to_full(propint(8),1E0_realk,leastchange_propint(:,:,5))
-     call mat_free(propint(8))
-     
-     call mat_to_full(propint(10),1E0_realk,leastchange_propint(:,:,6))
-     call mat_free(propint(10))
-
-     
-  return
-end function leastchange_propint
-
+end subroutine leastchange_propint
 
 subroutine leastchange_blocktransf(T,CMO,nbas,nocc,ncore)
 implicit none
-integer     :: nbas,ncore,nocc
-real(realk) :: T(nbas,nbas), CMO(nbas,nbas)
-integer     :: nval, nvirt,LWORK,INFO
-real(realk),pointer :: U(:,:), S(:), VT(:,:),WORK(:), F(:,:),CB(:,:)
-character*27 :: msg
-INFO=0
+integer,intent(in)  :: nbas,ncore,nocc
+type(matrix),intent(in)    :: CMO  !CMO(nbas,nbas)
+type(matrix),intent(inout) :: T !T(nbas,nbas)
+integer             :: nval, nvirt
+real(realk),pointer :: S(:)
+type(matrix)        :: U,VT,TmpT,CB
 
  nvirt = nbas - nocc
  nval  = nocc - ncore
@@ -89,122 +78,84 @@ INFO=0
 !core block
 if (ncore.gt.0) then
 
- call mem_alloc(S,ncore)
- call mem_alloc(U,ncore,ncore)
- call mem_alloc(VT,ncore,ncore)
- call mem_alloc(CB,ncore,ncore)
-
- CB = CMO(1:ncore,1:ncore)
-
-!optimal memory
- LWORK = -1
- call mem_alloc(WORK,5)
- call dgesvd('A','A',ncore,ncore,CB,ncore,S,U,ncore,VT,ncore,WORK,LWORK,INFO)
- LWORK=nint(WORK(1))
- call mem_dealloc(WORK)
- call mem_alloc(WORK,LWORK)
- call dgesvd('A','A',ncore,ncore,CB,ncore,S,U,ncore,VT,ncore,WORK,LWORK,INFO)
-
- call mem_dealloc(CB)
- call mem_dealloc(S)
- call mem_dealloc(WORK)
-
- if (INFO.ne. 0) then
-   write(msg,'(A,I3)') 'dgesvd failed with INFO=',INFO
-   call lsquit(msg,-1)
- endif
-
- 
- call mem_alloc(F,ncore,ncore)
-
- call dgemm('T','T',ncore,ncore,ncore,1E0_realk,VT,ncore,U,ncore,0E0_realk,F,ncore)
-
- call mem_dealloc(U)
- call mem_dealloc(VT)
-
- call dgemm('N','N',nbas,ncore,ncore,1E0_realk,CMO(1,1),nbas,F,ncore,0E0_realk,T(1,1),nbas)
-
- call mem_dealloc(F)
+   call mem_alloc(S,ncore)
+   call mat_init(U,ncore,ncore)
+   call mat_init(VT,ncore,ncore)
+   call mat_init(CB,ncore,ncore)
+   
+   ! CB = CMO(1:ncore,1:ncore)
+   call mat_section(CMO,1,ncore,1,ncore,CB)
+   call mat_dgesvd(CB,U,VT,ncore,S) !SVD of CB = CMO(1:ncore,1:ncore)
+   call mem_dealloc(S)
+   !Use CB as Tmporary F = VT^T*U^T
+   call mat_dgemm('T','T',ncore,ncore,ncore,1E0_realk,VT,ncore,U,ncore,0E0_realk,CB,ncore)
+   
+   call mat_free(U)
+   call mat_free(VT)
+   
+   !T(nbas,ncore) = sum_i^ncore CMO(1:nbas,i) * F(i,ncore)  
+   call mat_init(TmpT,nbas,ncore)
+   call mat_dgemm('N','N',nbas,ncore,ncore,1E0_realk,CMO,nbas,CB,ncore,0E0_realk,TmpT,nbas)
+   call mat_insert_section(TmpT,1,nbas,1,ncore,T)
+   call mat_free(CB)
+   call mat_free(TmpT)
 endif
+
 !valence block
-!optimal memory
 
- call mem_alloc(S,nval)
- call mem_alloc(U,nval,nval)
- call mem_alloc(VT,nval,nval)
- call mem_alloc(CB,nval,nval)
+call mem_alloc(S,nval)
+call mat_init(U,nval,nval)
+call mat_init(VT,nval,nval)
+call mat_init(CB,nval,nval)
+!CB = CMO(ncore+1:ncore+nval,ncore+1:ncore+nval)
+call mat_section(CMO,ncore+1,ncore+nval,ncore+1,ncore+nval,CB)
+call mat_dgesvd(CB,U,VT,nval,S) !SVD of CB = CMO(ncore+1:ncore+nval,ncore+1:ncore+nval)
+call mem_dealloc(S)
+!Use CB as Tmporary F = VT^T*U^T
+call mat_dgemm('T','T',nval,nval,nval,1E0_realk,VT,nval,U,nval,0E0_realk,CB,nval)
+call mat_free(U)
+call mat_free(VT)
+call mat_init(U,nbas,nval)
 
- CB = CMO(ncore+1:ncore+nval,ncore+1:ncore+nval)
-
- call mem_alloc(WORK,5)
- LWORK = -1
- call dgesvd('A','A',nval,nval,CB,nval,S,U,nval,VT,nval,WORK,LWORK,INFO)
- LWORK=nint(WORK(1))
- call mem_dealloc(WORK)
- call mem_alloc(WORK,LWORK)
- call dgesvd('A','A',nval,nval,CB,nval,S,U,nval,VT,nval,WORK,LWORK,INFO)
-
- call mem_dealloc(CB)
- call mem_dealloc(S)
- call mem_dealloc(WORK)
-
- if (INFO.ne. 0) then
-   write(msg,'(A,I3)') 'dgesvd failed with INFO=',INFO
-   call lsquit(msg,-1)
- endif
-
- 
- call mem_alloc(F,nval,nval)
-
- call dgemm('T','T',nval,nval,nval,1E0_realk,VT,nval,U,nval,0E0_realk,F,nval)
-
- call mem_dealloc(U)
- call mem_dealloc(VT)
-
- call dgemm('N','N',nbas,nval,nval,1E0_realk,CMO(1,ncore+1),nbas,F,nval,0E0_realk,T(1,ncore+1),nbas)
-
- call mem_dealloc(F)
-
+!U = CMO(1:nbas,ncore+1:ncore+nval)
+call mat_section(CMO,1,nbas,ncore+1,ncore+nval,U)
+!T(1:nbas,ncore+1:ncore+nval) = CMO(1:nbas,ncore+1:ncore+nval) * F(1:nval,1:nval)
+call mat_init(TmpT,nbas,nval)
+call mat_dgemm('N','N',nbas,nval,nval,1E0_realk,U,nbas,CB,nval,0E0_realk,TmpT,nbas)
+call mat_insert_section(TmpT,1,nbas,ncore+1,ncore+nval,T)
+call mat_free(U)
+call mat_free(CB)
+call mat_free(TmpT)
 
 !virtual block
-!optimal memory
 if (nvirt .gt. 0) then
  
- call mem_alloc(S,nvirt)
- call mem_alloc(U,nvirt,nvirt)
- call mem_alloc(VT,nvirt,nvirt)
- call mem_alloc(CB,nvirt,nvirt)
+   call mem_alloc(S,nvirt)
+   call mat_init(U,nvirt,nvirt)
+   call mat_init(VT,nvirt,nvirt)
+   call mat_init(CB,nvirt,nvirt)
 
- CB = CMO(nocc+1:nbas,nocc+1:nbas)
+   !CB = CMO(nocc+1:nbas,nocc+1:nbas)
+   call mat_section(CMO,nocc+1,nbas,nocc+1,nbas,CB)
+   call mat_dgesvd(CB,U,VT,nvirt,S) !SVD of CB = CMO(nocc+1:nbas,nocc+1:nbas)
+   call mem_dealloc(S)
+   !Use CB as Tmporary F = VT^T*U^T
+   call mat_dgemm('T','T',nvirt,nvirt,nvirt,1E0_realk,VT,nvirt,U,nvirt,0E0_realk,CB,nvirt)
+   call mat_free(U)
+   call mat_free(VT)
+   call mat_init(U,nbas,nvirt)
 
- call mem_alloc(WORK,5)
- LWORK=-1
- call dgesvd('A','A',nvirt,nvirt,CB,nvirt,S,U,nvirt,VT,nvirt,WORK,LWORK,INFO)
- LWORK=nint(WORK(1))
- call mem_dealloc(WORK)
- call mem_alloc(WORK,LWORK)
- call dgesvd('A','A',nvirt,nvirt,CB,nvirt,S,U,nvirt,VT,nvirt,WORK,LWORK,INFO)
+   !U = CMO(1:nbas,nocc+1:nocc+nvirt)
+   call mat_section(CMO,1,nbas,nocc+1,nocc+nvirt,U)
 
- call mem_dealloc(CB)
- call mem_dealloc(S)
- call mem_dealloc(WORK)
+   !T(1:nbas,nocc+1:nocc+nvirt) = CMO(1:nbas,nocc+1:nocc+nvirt) * F(1:nvirt,1:nvirt)
+   call mat_init(TmpT,nbas,nvirt)
 
- if (INFO.ne. 0) then
-   write(msg,'(A,I3)') 'dgesvd failed with INFO=',INFO
-   call lsquit(msg,-1)
- endif
-
- 
- call mem_alloc(F,nvirt,nvirt)
-
- call dgemm('T','T',nvirt,nvirt,nvirt,1E0_realk,VT,nvirt,U,nvirt,0E0_realk,F,nvirt)
- 
- call mem_dealloc(U)
- call mem_dealloc(VT)
-
- call dgemm('N','N',nbas,nvirt,nvirt,1E0_realk,CMO(1,nocc+1),nbas,F,nvirt,0E0_realk,T(1,nocc+1),nbas)
-
- call mem_dealloc(F)
+   call mat_dgemm('N','N',nbas,nvirt,nvirt,1E0_realk,U,nbas,CB,nvirt,0E0_realk,TmpT,nbas)
+   call mat_insert_section(TmpT,1,nbas,nocc+1,nocc+nvirt,T)
+   call mat_free(U)
+   call mat_free(CB)
+   call mat_free(TmpT)
 end if
 end subroutine leastchange_blocktransf
 
@@ -212,53 +163,65 @@ subroutine leastchange_orbspread(spread,uindex,n,&
                      &T,DIPX,DIPY,DIPZ,SECX,SECY,SECZ)
 implicit none
 integer :: n, uindex(2*n)
-real(realk) :: spread(n),T(n,n),DIPX(n,n),DIPY(n,n),DIPZ(n,n)
-real(realk) :: SECX(n,n),SECY(n,n),SECZ(n,n)
-real(realk),pointer :: tmp(:), tmpT(:,:)
+real(realk) :: spread(n)
+type(matrix) :: T,DIPX,DIPY,DIPZ
+type(matrix) :: SECX,SECY,SECZ
+type(matrix) :: tmpT,tmp
 real(realk) :: sec,dip
 integer     :: i, itmp
 real(realk), external :: ddot
 
 
- call leastchange_iuindex(uindex(n+1),uindex,n)
+call leastchange_iuindex(uindex(n+1),uindex,n)
 
- call mem_alloc(tmp,n)
- call mem_alloc(tmpT,n,n)
+call mat_init(tmpT,n,n)
+call leastchange_rowreorder(tmpT,T,uindex(n+1),n)
 
- call leastchange_rowreorder(tmpT,T,uindex(n+1),n)
+call mat_assign(T,TmpT)
+call mat_free(TmpT)
 
- T = tmpT
-
- call mem_dealloc(tmpT)
-
-
- 
+call mat_init(tmp,n,1)
+call mat_init(tmpT,n,1)
 
  do i=1,n
-     call dsymv('u',n,1E0_realk,SECX,n,T(1,i),1,0E0_realk,tmp,1)
-     sec = ddot(n,T(1,i),1,tmp,1)
-     call dsymv('u',n,1E0_realk,DIPX,n,T(1,i),1,0E0_realk,tmp,1)
-     dip = ddot(n,T(1,i),1,tmp,1)
-     spread(i) = sec - dip*dip
+!    call dsymv('u',n,1E0_realk,SECX,n,T(1,i),1,0E0_realk,tmp,1)
+!     sec = ddot(n,T(1,i),1,tmp,1)
+!     call dsymv('u',n,1E0_realk,DIPX,n,T(1,i),1,0E0_realk,tmp,1)
+!     dip = ddot(n,T(1,i),1,tmp,1)
+!     spread(i) = sec - dip*dip
 
+    !TmpT(1:n) = T(1:n,i:i)
+    call mat_section(TmpT,1,n,i,i,T)
 
-     call dsymv('u',n,1E0_realk,SECY,n,T(1,i),1,0E0_realk,tmp,1)
-     sec = ddot(n,T(1,i),1,tmp,1)
-     call dsymv('u',n,1E0_realk,DIPY,n,T(1,i),1,0E0_realk,tmp,1)
-     dip = ddot(n,T(1,i),1,tmp,1)
-     spread(i) = spread(i) + sec - dip*dip
-     
+    !tmp(1:n) = SECX(1:n,1:n)*T(1:n,i) 
+    call mat_mul(SECX,TmpT,'N','N',1.0E0_realk,0.0E0_realk,tmp)
+    sec = mat_dotproduct(TmpT,tmp)
+    !tmp(1:n) = DIPX(1:n,1:n)*T(1:n,i) 
+    call mat_mul(DIPX,TmpT,'N','N',1.0E0_realk,0.0E0_realk,tmp)
+    dip = mat_dotproduct(TmpT,tmp)
+    spread(i) = sec - dip*dip
 
-     call dsymv('u',n,1E0_realk,SECZ,n,T(1,i),1,0E0_realk,tmp,1)
-     sec = ddot(n,T(1,i),1,tmp,1)
-     call dsymv('u',n,1E0_realk,DIPZ,n,T(1,i),1,0E0_realk,tmp,1)
-     dip = ddot(n,T(1,i),1,tmp,1)
-     spread(i) = spread(i) + sec - dip*dip
+    !tmp(1:n) = SECY(1:n,1:n)*T(1:n,i) 
+    call mat_mul(SECY,TmpT,'N','N',1.0E0_realk,0.0E0_realk,tmp)
+    sec = mat_dotproduct(TmpT,tmp)
+    !tmp(1:n) = DIPY(1:n,1:n)*T(1:n,i) 
+    call mat_mul(DIPY,TmpT,'N','N',1.0E0_realk,0.0E0_realk,tmp)
+    dip = mat_dotproduct(TmpT,tmp)
+    spread(i) = spread(i) + sec - dip*dip
 
-     spread(i) = sqrt(spread(i))
+    !tmp(1:n) = SECZ(1:n,1:n)*T(1:n,i) 
+    call mat_mul(SECZ,TmpT,'N','N',1.0E0_realk,0.0E0_realk,tmp)
+    sec = mat_dotproduct(TmpT,tmp)
+    !tmp(1:n) = DIPZ(1:n,1:n)*T(1:n,i) 
+    call mat_mul(DIPZ,TmpT,'N','N',1.0E0_realk,0.0E0_realk,tmp)
+    dip = mat_dotproduct(TmpT,tmp)
+    spread(i) = spread(i) + sec - dip*dip
+
+    spread(i) = sqrt(spread(i))
  enddo
+ call mat_free(tmp)
+ call mat_free(tmpT)
 
- call mem_dealloc(tmp)
 end subroutine leastchange_orbspread
 
 function leastchange_idmin(n,vec)
@@ -278,184 +241,176 @@ subroutine leastchange_rowreorder(B,A,uindex,n)
 implicit none
 integer :: n, i
 integer :: uindex(n)
-real(realk) :: A(n,n), B(n,n)
+type(matrix),intent(in) :: A
+type(matrix),intent(inout) :: B
+!a row
+type(matrix) :: TMP
+!real(realk) :: A(n,n), B(n,n)
 
-   do i=1,n
-      call dcopy(n,A(uindex(i),1),n,B(i,1),n)
-   enddo
+call mat_init(TMP,1,n)
+call mat_assign(B,A)
+do i=1,n
+   IF(uindex(i).NE.i)THEN 
+!      call dcopy(n,A(uindex(i),1),n,B(i,1),n)
+
+      ! TMP= A(uindex(i):uindex(i),1:n)
+      call mat_section(A,uindex(i),uindex(i),1,n,TMP)
+      ! B(i:i,1:n) 
+      call mat_insert_section(TMP,i,i,1,n,B)
+   ENDIF
+enddo
+call mat_free(TMP)
 
 end subroutine leastchange_rowreorder
 
 subroutine leastchange_iuindex(iuindex,uindex,n)
 integer :: n, i
-integer :: iuindex(n),uindex(n)
-  
-   do i=1,n
-      iuindex(uindex(i))=i
-   enddo
-
+integer :: iuindex(n),uindex(n)  
+do i=1,n
+   iuindex(uindex(i))=i
+enddo
 end subroutine leastchange_iuindex   
-
-
-subroutine leastchange_rowsort_diag(uindex,CMO,nocc,n)
-implicit none
-integer :: n,nocc, uindex(n)
-real(realk) :: CMO(n,n)
-integer, external :: idamax
-integer :: i,j,tmp
-
- do i=1,nocc
-       j=idamax(n-i+1,CMO(i,i),1)
-       j=j+i-1
-       if (j.gt.i) then
-        call dswap(n, CMO(j,1),n,CMO(i,1),n)   
-        tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
-       endif
- enddo
- 
-end subroutine leastchange_rowsort_diag
 
 subroutine leastchange_rowsort_occup(uindex,CMO,ncore,nocc,n)
 implicit none
 integer :: n,ncore,nocc, uindex(n)
-real(realk) :: CMO(n,n)
+type(matrix) :: CMO !CMO(n,n)
 real(realk),pointer :: occnum(:)
-integer, external     :: idamax
-real(realk), external :: ddot
+!real(realk), external :: ddot
 integer :: i,j,tmp
 real(realk) :: rtmp
+type(matrix) :: Dens
 
+! 1. Order orbitals according to occupied/virtual occupation
+! --> "occupied" OAOs before "virtual" OAOs
+! Build occnum(j) = sum_i^nocc CMO(j,i)*CMO(j,i)
 
+call mat_init(Dens,n,n)
+!Dens(1:n,1:n) = CMO(1:n,1:nocc)*CMO^T(1:nocc,1:n)
+call mat_dgemm('N','T',n,n,nocc,1.0E0_realk,CMO,CMO%nrow,CMO,CMO%nrow,0.0E0_realk,Dens,Dens%nrow)
 
- ! 1. Order orbitals according to occupied/virtual occupation
- ! --> "occupied" OAOs before "virtual" OAOs
- call mem_alloc(occnum,n)
- do i=1,n
-   occnum(i) = ddot(nocc,CMO(i,1),n,CMO(i,1),n) 
- enddo
+call mem_alloc(occnum,n)
+!occnum(i) = Dens(i,i)
+call mat_extract_diagonal(occnum,Dens)
 
- do i=1,nocc
-    j=idamax(n-i+1,occnum(i),1)
-    j=j+i-1
-    if (j.gt.i) then
-       call dswap(n, CMO(j,1),n,CMO(i,1),n)   
-       tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
-       rtmp=occnum(i); occnum(i)=occnum(j); occnum(j)=rtmp
-    endif
- enddo
- call mem_dealloc(occnum)
+call leastchange_SwapRows(nocc,n,n,occnum,CMO,uindex)
 
+! 2. Order orbitals according to core/valence occupation
+! --> "core" OAOs before "valence" OAOs
+! Build occnum(j) = sum_i^ncore CMO(j,i)*CMO(j,i)
 
- ! 2. Order orbitals according to core/valence occupation
- ! --> "core" OAOs before "valence" OAOs
- call mem_alloc(occnum,nocc)
- do i=1,nocc
-    occnum(i) = ddot(ncore,CMO(i,1),n,CMO(i,1),n) 
- enddo
+!Dens(1:n,1:n) = CMO(1:n,1:ncore)*CMO^T(1:ncore,1:n)
+call mat_dgemm('N','T',n,n,ncore,1.0E0_realk,CMO,CMO%nrow,CMO,CMO%nrow,0.0E0_realk,Dens,Dens%nrow)
+
+call mat_extract_diagonal(occnum,Dens)
+call mat_free(Dens)
  
- do i=1,ncore
-    j=idamax(nocc-i+1,occnum(i),1)
-    j=j+i-1
-    if (j.gt.i) then
-       call dswap(n, CMO(j,1),n,CMO(i,1),n)   
-       tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
-       rtmp=occnum(i); occnum(i)=occnum(j); occnum(j)=rtmp
-    endif
- enddo
- call mem_dealloc(occnum)
+call leastchange_SwapRows(ncore,n,nocc,occnum,CMO,uindex)
+call mem_dealloc(occnum)
  
 end subroutine leastchange_rowsort_occup
 
-
+subroutine leastchange_SwapRows(nocc,n,n2,occnum,CMO,uindex)
+  implicit none
+  integer,intent(in) :: nocc,n,n2
+  type(matrix),intent(inout) :: CMO !CMO(n,n)
+  integer,intent(inout) :: uindex(n)
+  real(realk),intent(inout) :: occnum(n)
+  !local variables
+  integer :: i,j,tmp
+  real(realk) :: rtmp
+  integer, external     :: idamax
+!FIXME: 
+!1. First determine the swaps - reducing the number of swaps 
+!                               if a row is swapped several times 
+!2. Then do the actual swaps!!!
+  do i=1,nocc
+     j=idamax(n2-i+1,occnum(i),1)
+     j=j+i-1
+     if (j.gt.i) then
+        call mat_swaprow(CMO,j,i)
+        tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
+        rtmp=occnum(i); occnum(i)=occnum(j); occnum(j)=rtmp
+     endif
+  enddo
+end subroutine leastchange_SwapRows
 
 subroutine leastchange_rowsort_bf(decomp,uindex,T,CMO,ncore,nocc,n,ls,&
                                  &lupri,luerr)
 implicit none
 TYPE(lsitem) :: ls
 type(decompItem),intent(inout) :: decomp
-real(realk) :: T(n,n), CMO(n,n), spread(n)
+type(matrix) :: T, CMO
+real(realk) :: spread(n)
 real(realk),pointer :: mx(:)
-real(realk),pointer :: DIPX(:,:), DIPY(:,:), DIPZ(:,:)
-real(realk),pointer :: SECX(:,:), SECY(:,:), SECZ(:,:)
-Real(realk),pointer :: propint(:,:,:)
+type(matrix) :: DIPX, DIPY, DIPZ
+type(matrix) :: SECX, SECY, SECZ
 integer :: uindex(2*n), tmp, changes, ncore,nocc,nvirt,n,idx
 integer, external :: idamax
 real(realk),external :: ddot
 integer :: i,j,lupri,luerr,iter
 data iter /0/
 
+call leastchange_propint(decomp,ls,lupri,luerr,DIPX,DIPY,DIPZ,SECX,SECY,SECZ,n)
 
-  propint => leastchange_propint(decomp,ls,lupri,luerr)
+nvirt = n - nocc
 
-  DIPX => propint(:,:,1)
-  DIPY => propint(:,:,2)
-  DIPZ => propint(:,:,3)
-  SECX => propint(:,:,4)
-  SECY => propint(:,:,5)
-  SECZ => propint(:,:,6)
+call mem_alloc(mx,nvirt+1)
 
-  !call dumpmat('DIPX.bin',DIPX,8*n*n)
-  !call dumpmat('DIPY.bin',DIPY,8*n*n)
-  !call dumpmat('DIPZ.bin',DIPZ,8*n*n)
-  !call dumpmat('SECX.bin',SECX,8*n*n)
-  !call dumpmat('SECY.bin',SECY,8*n*n)
-  !call dumpmat('SECZ.bin',SECZ,8*n*n)
-
-  nvirt = n - nocc
-
-  call mem_alloc(mx,nvirt+1)
-
-  do 
+do 
+   
+   changes=0
      
-     changes=0
-     
-     do i=ncore+1,nocc
+   do i=ncore+1,nocc
         
-        !$OMP PARALLEL DO DEFAULT(SHARED)  PRIVATE(j,tmp,spread,T) &
-        !$OMP FIRSTPRIVATE(CMO,uindex) SCHEDULE(DYNAMIC,1) 
-        do j=nocc,n
-           
-           if (j.gt.nocc) then
-              call dswap(n, CMO(j,1),n,CMO(i,1),n)   
-              tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
-           endif
-           
-           call leastchange_blocktransf(T,CMO,n,nocc,ncore)
-           call leastchange_orbspread(spread,uindex,n,T,&
-                &DIPX,DIPY,DIPZ,SECX,SECY,SECZ)
-           
-           if (j.gt.nocc) then
-              call dswap(n, CMO(j,1),n,CMO(i,1),n)   
-              tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
-           endif
-           
-           mx(j-nocc+1) = spread(idamax(n,spread,1))
-           
-        enddo
-        !$OMP END PARALLEL DO
-        
-        idx=leastchange_idmin(nvirt+1,mx) 
-        j= idx + nocc - 1
-        
-        if (j.gt.nocc) then
-           call dswap(n, CMO(i,1),n,CMO(j,1),n) 
-           tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
-           changes = changes+1
-        endif
-        
-     enddo
+      !$OMP PARALLEL DO DEFAULT(SHARED)  PRIVATE(j,tmp,spread,T) &
+      !$OMP FIRSTPRIVATE(CMO,uindex) SCHEDULE(DYNAMIC,1) 
+      do j=nocc,n
+         
+         if (j.gt.nocc) then
+            call mat_swaprow(CMO,j,i)
+            tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
+         endif
+         call leastchange_blocktransf(T,CMO,n,nocc,ncore)
+         call leastchange_orbspread(spread,uindex,n,T,&
+              & DIPX,DIPY,DIPZ,SECX,SECY,SECZ)
+         
+         if (j.gt.nocc) then
+            call mat_swaprow(CMO,j,i)
+            tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
+         endif
+         
+         mx(j-nocc+1) = spread(idamax(n,spread,1))
+         
+      enddo
+      !$OMP END PARALLEL DO
+      
+      idx=leastchange_idmin(nvirt+1,mx) 
+      j= idx + nocc - 1
+      
+      if (j.gt.nocc) then
+         call mat_swaprow(CMO,j,i)
+         tmp=uindex(i); uindex(i)=uindex(j); uindex(j)=tmp
+         changes = changes+1
+      endif
+      
+   enddo
      
-     iter = iter + 1
-     write(*,'(2X,I4,1X,A,I4,1X,A,F8.5)') &
-          &     iter, 'Changes= ', changes, 'Max spread= ', mx(idx)
-     
-     if (changes.eq. 0) exit
-     
-  enddo
+   iter = iter + 1
+   write(*,'(2X,I4,1X,A,I4,1X,A,F8.5)') &
+        &     iter, 'Changes= ', changes, 'Max spread= ', mx(idx)
+   
+   if (changes.eq. 0) exit
+   
+enddo
   
-  call mem_dealloc(propint)
-  call mem_dealloc(mx)
-  
+call mem_dealloc(mx)
+call mat_free(DIPX)
+call mat_free(DIPY)
+call mat_free(DIPZ)
+call mat_free(SECX)
+call mat_free(SECY)
+call mat_free(SECZ)
 end subroutine leastchange_rowsort_bf
 
 end module leastchange_module
@@ -465,6 +420,7 @@ use precision
 use TYPEDEFTYPE, only: lsitem
 use IntegralInterfaceMOD
 use matrix_operations
+use matrix_operations_aux
 use matrix_module
 use memory_handling
 implicit none
@@ -475,141 +431,134 @@ integer,intent(in)       :: lupri, luerr
 
 integer                  :: n, i, nel, nocc,nvirt,occidx,virtidx
 integer, parameter       :: nderiv=2, nMAT=10
-type(Matrix)             :: propint(nMAT), PROPT
-real(realk)              :: sec,dip, maxocc, maxvirt
-real(realk), pointer :: T(:,:), PROPTf(:,:)
-real(realk), pointer :: spread(:)
+type(Matrix)             :: propint(nMAT), PROPT,Tmp
+real(realk)              :: sec, maxocc, maxvirt
+real(realk), pointer :: spread(:),dip(:)
 real(realk), external    :: ddot
 integer, external        :: idamax
 
-
-  n=CMO%nrow
-
-  DO i=1,nMAT
-     call mat_init(propint(I),n,n)
-  ENDDO
-     call II_get_carmom(lupri,luerr,ls%setting,propint,nMAT,nderiv,0E0_realk,0E0_realk,0E0_realk)
-
-! Free what we do not need
-     call mat_free(propint(1))
-     call mat_free(propint(6))
-     call mat_free(propint(7))
-     call mat_free(propint(9))
-
-! SEC = SECX + SECY + SECZ
-     call mat_daxpy(1E0_realk,propint(8),propint(5))
-     call mat_free(propint(8))
-     call mat_daxpy(1E0_realk,propint(10),propint(5))
-     call mat_free(propint(10))
+n=CMO%nrow
+I = 5
+call mat_init(propint(I),n,n)
+call II_get_single_carmom(lupri,luerr,ls%setting,propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
+I = 8
+call mat_init(propint(I),n,n)
+call II_get_single_carmom(lupri,luerr,ls%setting,propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
+! propint(5)   -> SECX+SECY+SECZ 
+call mat_daxpy(1E0_realk,propint(8),propint(5))
+call mat_free(propint(8))
+I = 10
+call mat_init(propint(I),n,n)
+call II_get_single_carmom(lupri,luerr,ls%setting,propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
+! propint(5)   -> SECX+SECY+SECZ 
+call mat_daxpy(1E0_realk,propint(10),propint(5))
+call mat_free(propint(10))
 
 ! SEC, prepare T and PROPT=SEC*T 
-     call mat_init(PROPT,n,n)
-     call mat_mul(propint(5),CMO,'n','n',1E0_realk,0E0_realk,PROPT)
-     call mat_free(propint(5))
+call mat_init(PROPT,n,n)
+call mat_mul(propint(5),CMO,'n','n',1E0_realk,0E0_realk,PROPT)
+call mat_free(propint(5))
 
-     call mem_alloc(PROPTf,n,n)
-     call mat_to_full(PROPT,1E0_realk,PROPTf)
-     call mat_free(PROPT)
-
-     call mem_alloc(T,n,n)
-     call mat_to_full(CMO,1E0_realk,T)
-
-     call mem_alloc(spread,n)
-
- do i=1,n
-     sec = ddot(n,T(1,i),1,PROPTf(1,i),1)
-     spread(i) = sec
- enddo
-
+call mat_init(Tmp,n,n)
+!Tmp(1:n,1:n) = CMO^T(1:n,1:n)*PROP(1:n,1:n)
+call mat_dgemm('T','N',n,n,n,1.0E0_realk,CMO,n,PROPT,PROPT%nrow,0.0E0_realk,Tmp,Tmp%nrow)
+!spread(i) = Tmp(i,i) = CMO(i,1:n)^T*PROP(1:n,i)
+call mem_alloc(spread,n)
+call mat_extract_diagonal(spread,Tmp)
 
 !DIPX
-     call mat_init(PROPT,n,n)
-     call mat_mul(propint(2),CMO,'n','n',1E0_realk,0E0_realk,PROPT)
-     call mat_free(propint(2))
 
-     call mat_to_full(PROPT,1E0_realk,PROPTf)
-     call mat_free(PROPT)
-
- do i=1,n
-     dip = ddot(n,T(1,i),1,PROPTf(1,i),1)
-     spread(i) = spread(i) - dip*dip
- enddo
+I = 2
+call mat_init(propint(I),n,n)
+call II_get_single_carmom(lupri,luerr,ls%setting,propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
+call mat_mul(propint(2),CMO,'n','n',1E0_realk,0E0_realk,PROPT)
+call mat_free(propint(2))
+!Tmp(1:n,1:n) = CMO^T(1:n,1:n)*PROP(1:n,1:n)
+call mat_dgemm('T','N',n,n,n,1.0E0_realk,CMO,n,PROPT,PROPT%nrow,0.0E0_realk,Tmp,Tmp%nrow)
+!dip(i) = Tmp(i,i) = T(i,1:n)^T*PROP(1:n,i)
+call mem_alloc(dip,n)
+call mat_extract_diagonal(dip,Tmp)
+do i=1,n
+   spread(i) = spread(i) - dip(i)*dip(i)
+enddo
 
 !DIPY
-     call mat_init(PROPT,n,n)
-     call mat_mul(propint(3),CMO,'n','n',1E0_realk,0E0_realk,PROPT)
-     call mat_free(propint(3))
-
-     call mat_to_full(PROPT,1E0_realk,PROPTf)
-     call mat_free(PROPT)
-
- do i=1,n
-     dip = ddot(n,T(1,i),1,PROPTf(1,i),1)
-     spread(i) = spread(i) - dip*dip
- enddo
+I = 3
+call mat_init(propint(I),n,n)
+call II_get_single_carmom(lupri,luerr,ls%setting,propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
+call mat_mul(propint(3),CMO,'n','n',1E0_realk,0E0_realk,PROPT)
+call mat_free(propint(3))
+!Tmp(1:n,1:n) = CMO^T(1:n,1:n)*PROP(1:n,1:n)
+call mat_dgemm('T','N',n,n,n,1.0E0_realk,CMO,n,PROPT,PROPT%nrow,0.0E0_realk,Tmp,Tmp%nrow)
+!dip(i) = Tmp(i,i) = T(i,1:n)^T*PROP(1:n,i)
+call mat_extract_diagonal(dip,Tmp)
+do i=1,n
+   spread(i) = spread(i) - dip(i)*dip(i)
+enddo
 
 !DIPZ
-     call mat_init(PROPT,n,n)
-     call mat_mul(propint(4),CMO,'n','n',1E0_realk,0E0_realk,PROPT)
-     call mat_free(propint(4))
+I = 4
+call mat_init(propint(I),n,n)
+call II_get_single_carmom(lupri,luerr,ls%setting,propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
+call mat_mul(propint(4),CMO,'n','n',1E0_realk,0E0_realk,PROPT)
+call mat_free(propint(4))
+!Tmp(1:n,1:n) = CMO^T(1:n,1:n)*PROP(1:n,1:n)
+call mat_dgemm('T','N',n,n,n,1.0E0_realk,CMO,n,PROPT,PROPT%nrow,0.0E0_realk,Tmp,Tmp%nrow)
+!dip(i) = Tmp(i,i) = CMO(i,1:n)^T*PROP(1:n,i)
+call mat_extract_diagonal(dip,Tmp)
+do i=1,n
+   spread(i) = spread(i) - dip(i)*dip(i)
+   spread(i) = sqrt(spread(i))
+enddo
 
-     call mat_to_full(PROPT,1E0_realk,PROPTf)
-     call mat_free(PROPT)
+call mem_dealloc(dip)
+call mat_free(PROPT)
+call mat_free(Tmp)
 
- do i=1,n
-     dip = ddot(n,T(1,i),1,PROPTf(1,i),1)
-     spread(i) = spread(i) - dip*dip
-     
-     spread(i) = sqrt(spread(i))
- enddo
+mx = spread(idamax(n,spread,1))
 
- call mem_dealloc(T)
- call mem_dealloc(PROPTf)
+! Number of electrons
+nel = ls%input%molecule%nelectrons
+! number of occupied and virtual orbitals (assuming even number of electrons)
+nocc = nel/2
+nvirt = n-nocc
+! Indices for orbitals with max orb. spread
+occidx = idamax(nocc,spread(1:nocc),1)
+virtidx = nocc + idamax(nvirt,spread(nocc+1:n),1)
+! Max occ and virt orbital spreads
+maxocc = spread(occidx)
+maxvirt = spread(virtidx)
 
- mx = spread(idamax(n,spread,1))
+write(lupri,*)
+write(lupri,'(4X,a,i8)') 'Number of electrons  in molecule = ', nel
+write(lupri,'(4X,a,i8)') 'Number of occ. orb.  in molecule = ', nocc
+write(lupri,'(4X,a,i8)') 'Number of virt. orb. in molecule = ', nvirt
+write(lupri,*)
+write(lupri,*)
 
- ! Number of electrons
- nel = ls%input%molecule%nelectrons
- ! number of occupied and virtual orbitals (assuming even number of electrons)
- nocc = nel/2
- nvirt = n-nocc
- ! Indices for orbitals with max orb. spread
- occidx = idamax(nocc,spread(1:nocc),1)
- virtidx = nocc + idamax(nvirt,spread(nocc+1:n),1)
- ! Max occ and virt orbital spreads
- maxocc = spread(occidx)
- maxvirt = spread(virtidx)
+!write(lupri,*) 'Orbspreads for occupied orbitals:'
+!write(lupri,*) '*********************************'
+!do i=1,nocc
+!   write(lupri,*) i, spread(i)
+!end do
 
- write(lupri,*)
- write(lupri,'(4X,a,i8)') 'Number of electrons  in molecule = ', nel
- write(lupri,'(4X,a,i8)') 'Number of occ. orb.  in molecule = ', nocc
- write(lupri,'(4X,a,i8)') 'Number of virt. orb. in molecule = ', nvirt
- write(lupri,*)
- write(lupri,*)
-
- !write(lupri,*) 'Orbspreads for occupied orbitals:'
- !write(lupri,*) '*********************************'
- !do i=1,nocc
- !   write(lupri,*) i, spread(i)
- !end do
-
- !write(lupri,*)
- !write(lupri,*)
- !write(lupri,*) 'Orbspreads for virtual orbitals:'
- !write(lupri,*) '********************************'
- !do i=nocc+1,n
- !   write(lupri,*) i, spread(i)
- !end do
- !write(lupri,*)
- !write(lupri,*)
- !write(lupri,*) 'Maximum orb. spread (MOS) summary'
- !write(lupri,*) '*********************************'
+!write(lupri,*)
+!write(lupri,*)
+!write(lupri,*) 'Orbspreads for virtual orbitals:'
+!write(lupri,*) '********************************'
+!do i=nocc+1,n
+!   write(lupri,*) i, spread(i)
+!end do
+!write(lupri,*)
+!write(lupri,*)
+!write(lupri,*) 'Maximum orb. spread (MOS) summary'
+!write(lupri,*) '*********************************'
 ! write(lupri,'(4X,a)') 'OCCUPIED: (Orbital index, MOS) = ', occidx, maxocc
 ! write(lupri,'(4X,a)') 'VIRTUAL : (Orbital index, MOS) = ', virtidx, maxvirt
 ! write(lupri,*)
 ! write(lupri,*)
 
- call mem_dealloc(spread)
+call mem_dealloc(spread)
 
 end subroutine leastchangeOrbspreadStandalone
 
@@ -627,20 +576,17 @@ implicit none
 type(decompItem) :: decomp
 type(Matrix) :: CMO
 type(lsitem) :: ls
-type(Matrix) :: tmp
+type(Matrix) :: CMOf
 integer :: n, nocc, ncore, i
 integer, allocatable :: uindex(:)
-real(realk),pointer :: CMOf(:,:), Tf(:,:)
+type(Matrix) :: Tf
 
-  print*,'inside leastchange_lcv'
+  !print*,'inside leastchange_lcv'
   !convert CMO to orthonormal basis
   n = CMO%nrow
-  call mat_init(tmp,n,n)
-  call mat_mul(decomp%U,CMO,'n','n',1E0_realk,0E0_realk,tmp)
+  call mat_init(CMOf,n,n)
+  call mat_mul(decomp%U,CMO,'n','n',1E0_realk,0E0_realk,CMOf)
 
-  call mem_alloc(CMOf,n,n)
-  call mat_to_full(tmp,1E0_realk,CMOf)
-  call mat_free(tmp)
   !get ncore
   ncore = count_ncore(ls)
 
@@ -654,10 +600,11 @@ real(realk),pointer :: CMOf(:,:), Tf(:,:)
   call leastchange_rowsort_occup(uindex,CMOf,ncore,nocc,n)
 
   !brute force sorting
-  call mem_alloc(Tf,n,n)
-  if (decomp%cfg_lcvbf) &
- &call leastchange_rowsort_bf(decomp,uindex,Tf,CMOf,ncore,nocc,n,ls,&
-                            &decomp%lupri,decomp%luerr)
+  call mat_init(Tf,n,n)
+  if (decomp%cfg_lcvbf) then
+     call leastchange_rowsort_bf(decomp,uindex,Tf,CMOf,ncore,nocc,n,ls,&
+          &decomp%lupri,decomp%luerr)
+  endif
 
   !lcv basis
   call leastchange_blocktransf(Tf,CMOf,n,nocc,ncore)
@@ -665,24 +612,17 @@ real(realk),pointer :: CMOf(:,:), Tf(:,:)
   !inverse sorting index
   call leastchange_iuindex(uindex(n+1),uindex,n)
 
+  call mat_free(CMOf)
+
+  call mat_init(CMOf,n,n)
   !reorder to original
   call leastchange_rowreorder(CMOf,Tf,uindex(n+1),n)
 
-
   !back to gcscf basis
-  call mem_dealloc(Tf)
+  call mat_free(Tf)
   deallocate(uindex)
-
-
-  call mat_init(tmp,n,n)
-  call mat_set_from_full(CMOf,1E0_realk,tmp)
-
-  call mem_dealloc(CMOf)
- 
-  call mat_mul(decomp%U_inv,tmp,'n','n',1E0_realk,0E0_realk,CMO)
-  
-  call mat_free(tmp)
-
+  call mat_mul(decomp%U_inv,CMOf,'n','n',1E0_realk,0E0_realk,CMO)
+  call mat_free(CMOf)
 
 end subroutine leastchange_lcv
 
@@ -698,44 +638,28 @@ implicit none
 type(decompItem),intent(in) :: decomp
 type(Matrix) :: CMO
 type(lsitem) :: ls
-type(Matrix) :: tmp
 integer :: n, nocc, ncore
-real(realk),pointer :: CMOf(:,:), Tf(:,:)
+type(Matrix) :: CMOf,Tf
 
 !  write(decomp%lupri,*)'inside leastchange_lcm'
 !  print*,'inside leastchange_lcm'
   !convert CMO to orthonormal basis
   n = CMO%nrow
-  call mat_init(tmp,n,n)
-  call mat_mul(decomp%U,CMO,'n','n',1E0_realk,0E0_realk,tmp)
-  call mem_alloc(CMOf,n,n)
-  call mat_to_full(tmp,1E0_realk,CMOf)
-  call mat_free(tmp)
-
+  call mat_init(CMOf,n,n)
+  call mat_mul(decomp%U,CMO,'n','n',1E0_realk,0E0_realk,CMOf)
   !get ncore
   ncore = count_ncore(ls)
 
-  call mem_alloc(Tf,n,n)
-
   !lcm basis
+  call mat_init(Tf,n,n)
   call leastchange_blocktransf(Tf,CMOf,n,nocc,ncore)
+  call mat_free(CMOf)
 
-  call mem_dealloc(CMOf)
-
-  !back to gcscf basis
-
-  call mat_init(tmp,n,n)
-  call mat_set_from_full(Tf,1E0_realk,tmp)
-
-  call mem_dealloc(Tf)
- 
-  call mat_mul(decomp%U_inv,tmp,'n','n',1E0_realk,0E0_realk,CMO)
-  
-  call mat_free(tmp)
+  !back to gcscf basis 
+  call mat_mul(decomp%U_inv,Tf,'n','n',1E0_realk,0E0_realk,CMO)  
+  call mat_free(Tf)
 
 end subroutine leastchange_lcm
-
-
 
 !> \brief Get normalized projected atomic orbitals (PAOs),
 !> where the occupied space have been projected out.

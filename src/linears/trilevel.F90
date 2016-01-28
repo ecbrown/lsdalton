@@ -1935,12 +1935,10 @@ type(LowAccuracyStartType)  :: LAStype
   !cfg_max_element = maxelm_save
   !cfg_dd_local = .false.
   !cfg_convergence_threshold = thr_save
-
   ! get Valence Cmo
   call mem_alloc(eival,nbast)
   call mat_diag_f(F(1),S,eival,Cmo)
   call mem_dealloc(eival)
-
 
   CALL mat_free(H1)
   CALL mat_free(F(1))
@@ -2081,10 +2079,10 @@ type(LowAccuracyStartType)  :: LAStype
   call screen_init()! we change basis, can nolonger use the gabs in memory
   !Get Level3 screening matrices (they have been calculated once before)
   call II_precalc_ScreenMat(config%decomp%lupri,config%decomp%luerr,ls%SETTING)
-
-  call leastchangeOrbspreadStandalone(mx,ls,config%decomp%lcv_Cmo,config%decomp%lupri,config%decomp%luerr)
-  write(*,*) 'Orbspread standalone full CMO: ', mx
-
+  IF(config%decomp%cfg_lcv.OR.config%decomp%cfg_lcm)THEN
+     call leastchangeOrbspreadStandalone(mx,ls,config%decomp%lcv_Cmo,config%decomp%lupri,config%decomp%luerr)
+     write(*,*) 'Orbspread standalone full CMO: ', mx
+  ENDIF
   call trilevel_atominfo_free(ai)
   ls%setting%scheme%ADMM_EXCHANGE = ADMM_EXCHANGE
 

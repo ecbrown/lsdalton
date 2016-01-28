@@ -364,7 +364,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
         if (config%mat_mem_monitor) then
            write(lupri,*)
-           WRITE(LUPRI,'("Max no. of matrices allocated in Level 2 / get_initial_dens: ",I10)') max_no_of_matrices
+           WRITE(LUPRI,'(4X,"Max no. of matrices allocated in Level 2 / get_initial_dens: ",I10)') max_no_of_matrices
            max_no_of_matrices = no_of_matrices
         endif
         !write (lupri,*) 'Start density:'

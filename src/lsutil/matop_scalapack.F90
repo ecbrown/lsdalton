@@ -12,7 +12,7 @@ module matrix_operations_scalapack
   use matrix_module,only: matrix
   use LSmatrix_type,only: lsmatrix
   use precision
-  use lsparameters
+  use lsparameters  
   use files
 #ifdef VAR_MPI
   use infpar_module
@@ -99,6 +99,11 @@ module matrix_operations_scalapack
   integer,parameter  :: Job_read_from_disk = 54
   integer,parameter  :: Job_write_to_disk = 55
   integer,parameter  :: Job_inv = 56
+  integer,parameter  :: Job_swaprow = 57
+  integer,parameter  :: Job_dgemm = 58
+  integer,parameter  :: Job_section = 59
+  integer,parameter  :: Job_dgesvd = 60
+  integer,parameter  :: Job_insert_section = 61
   Type(Grid) :: SLGrid
   
   Type(Matrix) :: darray(500)
@@ -152,7 +157,10 @@ module matrix_operations_scalapack
        & mat_scalapack_read_single_mat_from_disk_aux, &
        & mat_scalapack_write_single_mat_to_disk_aux, mat_scalapack_inv_aux, &
        & mat_scalapack_add_block_owner,mat_scalapack_add_block_notowner,&
-       & scalapack_nlocal_blocks, scalapack_local_blocks
+       & scalapack_nlocal_blocks, scalapack_local_blocks, Job_swaprow, &
+       & mat_scalapack_swaprow, Job_dgemm, mat_scalapack_dgemm, Job_section,&
+       & mat_scalapack_section,Job_dgesvd,mat_scalapack_dgesvd, Job_insert_section,&
+       & mat_scalapack_insert_section, mat_scalapack_dgesvd_aux
   contains
     SUBROUTINE DARRAY_NULLIFY
       IMPLICIT NONE
@@ -810,6 +818,27 @@ module matrix_operations_scalapack
 
   end subroutine mat_scalapack_to_full3D
 
+  !> \brief See mat_swap in mat-operations-aux.F90
+  subroutine mat_scalapack_swaprow(A,j,i)
+    implicit none
+    TYPE(Matrix), INTENT(INOUT)    :: A
+    integer,intent(in) :: i,j
+    !
+    integer :: IWORK
+    INTEGER      :: DESC_A(9),TMP2(2)
+    CALL PDM_SYNC(Job_swaprow,A)
+    CALL PDM_DSCINIT(DESC_A, A)
+    IF(I.LT.J)THEN
+       TMP2(1)=I
+       TMP2(2)=J
+    ELSE
+       TMP2(1)=J
+       TMP2(2)=I
+    ENDIF
+    call ls_mpibcast(TMP2,2,infpar%mynum,scalapack_comm)
+    Call PDSWAP(A%ncol,A%p,TMP2(1),1,DESC_A,A%nrow,A%p,TMP2(2),1,DESC_A,A%nrow)
+  end subroutine mat_scalapack_swaprow
+
   subroutine GRIDINFO_SETUP(nbast)
     implicit none
     integer,intent(in) :: nbast
@@ -969,6 +998,7 @@ module matrix_operations_scalapack
     TMP(6) = SLGrid%mycol
 
     call ls_mpibcast(TMP,6,infpar%mynum,scalapack_comm)
+
     LLD =  MAX(1,NUMROC(nbast,nbast,SLGrid%myrow,SLGrid%myrow,SLGrid%nprow))
     CALL DESCINIT(DESC_AF,nbast,nbast,nbast,nbast,&
          & SLGrid%myrow,SLGrid%mycol,SLGrid%ictxt,LLD,INFO)
@@ -1036,6 +1066,7 @@ module matrix_operations_scalapack
        CALL PDM_DSCINIT(DESC_A, Aslave)       
        nbast = Aslave%nrow
     ENDIF
+    TMP = 0 
     call ls_mpibcast(TMP,6,owner,scalapack_comm)
     fullrow = TMP(1)
     fullcol = TMP(2)
@@ -1111,6 +1142,56 @@ module matrix_operations_scalapack
     call mem_dealloc(Atmp)
 #endif
   end subroutine mat_scalapack_retrieve_block
+
+  !> \brief See mat_section in mat-operations.f90
+  subroutine mat_scalapack_section(A,from_row,to_row,from_col,to_col,Asec)
+    implicit none
+    integer, intent(in) :: from_row,to_row,from_col,to_col
+    type(Matrix) :: Asec  !dim: fullrow,fullcol
+    type(Matrix) :: A  !, intent(inout)
+    INTEGER      :: DESC_A(9), DESC_Asec(9)
+    INTEGER      :: LLD, INFO, TMP2(2),i,j
+    integer, external :: NUMROC
+    real(realk), pointer :: Atmp(:,:)
+    integer :: fullrow,fullcol
+#ifdef VAR_SCALAPACK
+    fullrow = to_row - from_row + 1
+    fullcol = to_col - from_col + 1
+    CALL PDM_SYNC(Job_section,A,Asec)
+    CALL PDM_DSCINIT(DESC_A, A)
+    CALL PDM_DSCINIT(DESC_Asec, Asec)
+    TMP2(1) = from_row
+    TMP2(2) = from_col
+    call ls_mpibcast(TMP2,2,infpar%master,scalapack_comm)
+    CALL PDGEADD('N',fullrow,fullcol,1.0_realk,A%p,from_row,from_col,DESC_A, &
+         & 0.0_realk,Asec%p,1,1,DESC_Asec)
+#endif
+  end subroutine mat_scalapack_section
+
+  !> \brief See mat_insert_section in mat-operations.f90
+  subroutine mat_scalapack_insert_section(Asec,from_row,to_row,from_col,to_col,A)
+    implicit none
+    integer, intent(in) :: from_row,to_row,from_col,to_col
+    type(Matrix) :: A  !, intent(inout)
+    type(Matrix) :: Asec  !dim: fullrow,fullcol
+    INTEGER      :: DESC_A(9), DESC_Asec(9)
+    INTEGER      :: LLD, INFO, TMP2(2),i,j
+    integer, external :: NUMROC
+    real(realk), pointer :: Atmp(:,:)
+    integer :: fullrow,fullcol
+#ifdef VAR_SCALAPACK
+    fullrow = to_row - from_row + 1
+    fullcol = to_col - from_col + 1
+    CALL PDM_SYNC(Job_insert_section,A,Asec)
+    CALL PDM_DSCINIT(DESC_A, A)
+    CALL PDM_DSCINIT(DESC_Asec, Asec)
+    TMP2(1) = from_row
+    TMP2(2) = from_col
+    call ls_mpibcast(TMP2,2,infpar%master,scalapack_comm)
+    CALL PDGEADD('N',fullrow,fullcol,1.0_realk,Asec%p,1,1,DESC_Asec, &
+         & 0.0_realk,A%p,from_row,from_col,DESC_A)
+#endif
+  end subroutine mat_scalapack_insert_section
 
   subroutine mat_scalapack_create_block(A,Afull,fullrow,fullcol,insertrow,insertcol)
     implicit none
@@ -2240,6 +2321,69 @@ module matrix_operations_scalapack
           B%p,1,1,DESC_B,BETA,C%p,1,1,DESC_C)
 #endif     
    end subroutine mat_scalapack_mul
+   
+  !> \brief General Matrix Mulitpilication C(M,N) = alpha*A(LDA,*)*B(LDB,*) + beta*C(M,N)
+   subroutine mat_scalapack_dgemm(ta,tb,M,N,K,alpha,A,LDA,B,LDB,beta,C,LDC)
+     implicit none
+     character, intent(in)    :: ta, tb
+     integer, INTENT(IN)      :: m,k,n,LDA,LDB,LDC
+     TYPE(Matrix), intent(IN) :: a, b
+     REAL(realk), INTENT(IN)  :: alpha, beta
+     TYPE(Matrix), intent(inout):: c
+     !
+     INTEGER      :: DESC_A(9),DESC_B(9),DESC_C(9)
+     REAL(REALK)  :: AB(2)
+     integer      :: Tmp5(5)
+#ifdef VAR_SCALAPACK
+
+     CALL PDM_SYNC(Job_dgemm,A,B,C)     
+     CALL PDM_DSCINIT(DESC_A,A)
+     CALL PDM_DSCINIT(DESC_B,B)
+     CALL PDM_DSCINIT(DESC_C,C)
+     
+     AB(1)=ALPHA; AB(2)=BETA
+     CALL DGEBS2D(SLGrid%ictxt,'A','I',2,1,AB,2)
+     
+     if (ta == 'n' .or. ta == 'N') then
+        Tmp5(1) = 1
+     elseif (ta == 't' .or. ta == 'T') then
+        Tmp5(1) = 2
+     endif
+     
+     if (tb == 'n' .or. tb == 'N') then
+        Tmp5(2) = 1
+     elseif (tb == 't' .or. tb == 'T') then
+        Tmp5(2) = 2
+     endif
+     Tmp5(3) = M
+     Tmp5(4) = N
+     Tmp5(5) = K
+     call ls_mpibcast(Tmp5,5,infpar%master,scalapack_comm)
+
+     CALL PDGEMM(TA,TB,M,N,K,ALPHA,A%p,1,1,DESC_A,&
+          B%p,1,1,DESC_B,BETA,C%p,1,1,DESC_C)
+#endif     
+   end subroutine mat_scalapack_dgemm
+
+  !> \brief See mat_density_from_orbs in mat-operations.f90
+   subroutine mat_scalapack_density_from_orbs(a, b,ndim,nocc)
+     implicit none
+     TYPE(Matrix), intent(IN) :: a
+     TYPE(Matrix), intent(inout):: b
+     integer,intent(in) :: ndim,nocc
+     !
+     INTEGER      :: DESC_A(9),DESC_B(9)
+#ifdef VAR_SCALAPACK
+
+     CALL PDM_SYNC(Job_density_from_orbs,A,B)
+     CALL PDM_DSCINIT(DESC_A,A)
+     CALL PDM_DSCINIT(DESC_B,B)
+     !B(M,N) = A(M,K)*A^T(K,N)
+     call ls_mpibcast(nocc,infpar%master,scalapack_comm)
+     CALL PDGEMM('N','T',A%nrow,A%ncol,nocc,1E0_realk,A%p,1,1,DESC_A,&
+          A%p,1,1,DESC_A,0E0_realk,B%p,1,1,DESC_B)
+#endif     
+   end subroutine mat_scalapack_density_from_orbs
 
    !> \brief calculate the outer product of two vectors and store them in a matrix
    !> \autor Patrick Ettenhuber
@@ -2270,8 +2414,8 @@ module matrix_operations_scalapack
         print*,'ERROR IN DESCINIT   INFO = ',IERR
         call lsquit('ERROR IN DESCINIT',-1)
      ENDIF
-     CALL IGEBS2D(SLGrid%ictxt,'A','I',9,1,DESC_X,9)
-     CALL IGEBS2D(SLGrid%ictxt,'A','I',9,1,DESC_Y,9)
+!     CALL IGEBS2D(SLGrid%ictxt,'A','I',9,1,DESC_X,9)
+!     CALL IGEBS2D(SLGrid%ictxt,'A','I',9,1,DESC_Y,9)
      call pdger(A%nrow,A%ncol,AB(1),x,1,1,DESC_X,1,y,1,1,DESC_Y,1,A%p,1,1,DESC_A,ierr)
 #endif     
    end subroutine mat_scalapack_dger
@@ -2399,26 +2543,6 @@ module matrix_operations_scalapack
      call mat_scalapack_free(BT)
 #endif     
    end subroutine mat_scalapack_dmul
-
-  !> \brief See mat_density_from_orbs in mat-operations.f90
-   subroutine mat_scalapack_density_from_orbs(a, b,ndim,nocc)
-     implicit none
-     TYPE(Matrix), intent(IN) :: a
-     TYPE(Matrix), intent(inout):: b
-     integer,intent(in) :: ndim,nocc
-     !
-     INTEGER      :: DESC_A(9),DESC_B(9)
-#ifdef VAR_SCALAPACK
-
-     CALL PDM_SYNC(Job_density_from_orbs,A,B)
-     CALL PDM_DSCINIT(DESC_A,A)
-     CALL PDM_DSCINIT(DESC_B,B)
-
-     call ls_mpibcast(nocc,infpar%master,scalapack_comm)
-     CALL PDGEMM('N','T',A%nrow,A%ncol,nocc,1E0_realk,A%p,1,1,DESC_A,&
-          A%p,1,1,DESC_A,0E0_realk,B%p,1,1,DESC_B)
-#endif     
-   end subroutine mat_scalapack_density_from_orbs
 
 !> \brief See mat_tr in mat-operations.f90
   function mat_scalapack_tr(A)
@@ -3015,6 +3139,54 @@ module matrix_operations_scalapack
     call mem_dealloc(ICLUSTR)
 #endif
   end subroutine mat_scalapack_dsyevx_aux
+
+  subroutine mat_scalapack_dgesvd(A,U,VT,nS,S)
+    implicit none
+    integer :: nS
+    TYPE(Matrix), intent(INOUT) :: A,VT,U
+    real(realk), intent(INOUT) :: S(nS)
+#ifdef VAR_SCALAPACK
+    integer :: DESC_A(9),DESC_U(9),DESC_VT(9)
+    CALL PDM_SYNC(Job_dgesvd,A,U,VT)
+    CALL PDM_DSCINIT(DESC_A,A)
+    CALL PDM_DSCINIT(DESC_U,U)
+    CALL PDM_DSCINIT(DESC_VT,VT)
+    call mat_scalapack_dgesvd_aux(A,DESC_A,U,DESC_U,VT,DESC_VT,nS,S)
+#endif
+  end subroutine mat_scalapack_dgesvd
+
+  subroutine mat_scalapack_dgesvd_aux(A,DESC_A,U,DESC_U,VT,DESC_VT,nS,S)
+    implicit none
+    integer :: nS
+    TYPE(Matrix), intent(INOUT) :: A,VT,U
+    real(realk), intent(INOUT) :: S(nS)
+    integer :: DESC_A(9),DESC_U(9),DESC_VT(9)
+    !local
+    integer :: LWORK,INFO
+    real(realk),pointer :: WORK(:)
+    ! PDGESVD computes the singular value decomposition (SVD) of an
+    ! M-by-N matrix A, optionally computing the left and/or right
+    ! singular vectors. The SVD is written as A = U * SIGMA * transpose(V)
+    ! where SIGMA is an M-by-N matrix which is zero except for its
+    ! min(M,N) diagonal elements, U is an M-by-M orthogonal matrix, and
+    ! V is an N-by-N orthogonal matrix. The diagonal elements of SIGMA
+    ! are the singular values of A and the columns of U and V are the
+    ! corresponding right and left singular vectors, respectively. The
+    ! singular values are returned in array S in decreasing order and
+    ! only the first min(M,N) columns of U and rows of VT = V**T are
+    ! computed.
+    LWORK = -1  !workspace query
+    call mem_alloc(WORK,5)
+    call  PDGESVD('V','V',A%nrow,A%ncol,A%p,1,1,DESC_A,S,U%p,1,1,DESC_U,&
+         &        VT%p,1,1,DESC_VT,WORK,LWORK,INFO)
+    LWORK = NINT(WORK(1))
+    call mem_dealloc(WORK)
+    call mem_alloc(WORK,LWORK)
+    call  PDGESVD('V','V',A%nrow,A%ncol,A%p,1,1,DESC_A,S,U%p,1,1,DESC_U,&
+         &        VT%p,1,1,DESC_VT,WORK,LWORK,INFO)
+    call mem_dealloc(WORK)
+
+  end subroutine mat_scalapack_dgesvd_aux
 
   !> \brief See mat_dpotrf in mat-operations.f90
   subroutine mat_scalapack_dpotrf(A)
@@ -3716,14 +3888,14 @@ module matrix_operations_scalapack
    INTEGER DESC_A(DLEN_), DESC_B(DLEN_), DESC_C(DLEN_), DESC_AF(DLEN_)
    real(REALK) :: AF, AB(2)
    real(REALK),allocatable :: AF2(:)
-   real(REALK),allocatable :: diag(:),diag2(:)
+   real(REALK),pointer :: diag(:),diag2(:)
    real(REALK),pointer :: diag3(:)
    logical :: logi
    INTEGER :: n1,n2,TMP(4),nocc,symm,mynum,nbuffer,bufferproc,tmp2(2)
    real(REALK) :: PDLATRA, DDOT,omega
 #ifdef VAR_SCALAPACK
    integer :: localnrow(0:infpar%nodtot-1),loc,glb,l,nelemst,max_block_idx
-   integer :: localncol(0:infpar%nodtot-1)
+   integer :: localncol(0:infpar%nodtot-1),tmp5(5)
    integer :: bufferOffset(0:infpar%nodtot-1)
    integer :: fullrow,fullcol,insertrow,insertcol,nsize,fulldim1,fulldim2,ieig
    logical :: Communicationnodes(0:infpar%nodtot-1),debug,gcbasis
@@ -3736,8 +3908,10 @@ module matrix_operations_scalapack
    integer(kind=ls_mpik) :: tmpi(4),ierr,one=1,two=2,zero=0
    INTEGER :: LLD, INFO, BS
    integer, external :: numroc
+   character :: ta,tb
    EXTERNAL PDLATRA, DDOT
    CALL PDM_SYNC(JOB,A,B,C) !Job is output
+
 !   CALL PDM_DSCINIT(DESC_A,A)
 !   CALL PDM_DSCINIT(DESC_B,B)
 !   CALL PDM_DSCINIT(DESC_C,C)
@@ -3851,20 +4025,44 @@ module matrix_operations_scalapack
 
       CALL PDGEMM(T(1),T(2),m,n,k,AB(1),A%p,1,1,DESC_A,&
            &B%p,1,1,DESC_B,AB(2),C%p,1,1,DESC_C)
+   CASE(Job_dgemm)
+      CALL PDM_DSCINIT(DESC_A,A)
+      CALL PDM_DSCINIT(DESC_B,B)
+      CALL PDM_DSCINIT(DESC_C,C)
+      CALL DGEBR2D(SLGrid%ictxt,'A','I',2,1,AB,2,&
+           &SLGrid%myrow,SLGrid%mycol)
+      call ls_mpibcast(Tmp5,5,infpar%master,scalapack_comm)
+      if (Tmp5(1).EQ.1) then
+         ta = 'n'
+      else
+         ta = 't'
+      endif
+      if (Tmp5(2).EQ.1) then
+         tb = 'n'
+      else
+         tb = 't'
+      endif
+      CALL PDGEMM(TA,TB,Tmp5(3),Tmp5(4),Tmp5(5),AB(1),A%p,1,1,DESC_A,&
+           B%p,1,1,DESC_B,AB(2),C%p,1,1,DESC_C)
    CASE(Job_dger)
       call PDM_DSCINIT(DESC_A,A)
       !Recieve AB
       CALL DGEBR2D(SLGrid%ictxt,'A','I',2,1,AB,2,&
            &SLGrid%myrow,SLGrid%mycol)
-      CALL IGEBR2D(SLGrid%ictxt,'A','I',9,1,DESC_B,9,&
-           &SLGrid%myrow,SLGrid%mycol)
-      CALL IGEBR2D(SLGrid%ictxt,'A','I',9,1,DESC_C,9,&
-           &SLGrid%myrow,SLGrid%mycol)
-      allocate(diag(A%nrow))
-      allocate(diag2(A%ncol))
-      call pdger(A%nrow,A%ncol,AB(1),diag,1,1,DESC_B&
-            ,1,diag2,1,1,DESC_C,1,A%p,1,1,DESC_A,ierr)
-      deallocate(diag,diag2)
+      LLD=MAX(1,NUMROC(A%nrow,A%nrow,0,0,1))
+      CALL DESCINIT(DESC_B,A%nrow,1,A%nrow,1,0,0,SLGrid%ictxt,LLD,ierr)
+      LLD=MAX(1,NUMROC(A%ncol,A%ncol,0,0,1))
+      CALL DESCINIT(DESC_C,A%ncol,1,A%ncol,1,0,0,SLGrid%ictxt,LLD,ierr)
+ !     CALL IGEBR2D(SLGrid%ictxt,'A','I',9,1,DESC_B,9,&
+ !          &SLGrid%myrow,SLGrid%mycol)
+ !     CALL IGEBR2D(SLGrid%ictxt,'A','I',9,1,DESC_C,9,&
+ !          &SLGrid%myrow,SLGrid%mycol)
+      call mem_alloc(diag,A%nrow)
+      call mem_alloc(diag2,A%ncol)
+      call pdger(A%nrow,A%ncol,AB(1),diag,1,1,DESC_B, &
+           & 1,diag2,1,1,DESC_C,1,A%p,1,1,DESC_A,ierr)
+      call mem_dealloc(diag)
+      call mem_dealloc(diag2)
    CASE(Job_hmul)
       CALL DGEBR2D(SLGrid%ictxt,'A','I',2,1,AB,2,&
            &SLGrid%myrow,SLGrid%mycol)
@@ -3886,7 +4084,7 @@ module matrix_operations_scalapack
            &SLGrid%myrow,SLGrid%mycol)
       CALL SGEBR2D(SLGrid%ictxt,'A','I',2,1,T,2,&
            &SLGrid%myrow,SLGrid%mycol)
-      allocate(diag(B%nrow))
+      call mem_alloc(diag,B%nrow)
       !CALL DGEBR2D(SLGrid%ictxt,'A','I',B%nrow,1,diag,B%nrow,&
       !   &SLGrid%myrow,SLGrid%mycol)
       call ls_mpibcast(diag,B%nrow,infpar%master,SLGrid%comm)
@@ -3926,7 +4124,7 @@ module matrix_operations_scalapack
         enddo
         l=l+1
       enddo
-      deallocate(diag)
+      call mem_dealloc(diag)
    CASE(Job_density_from_orbs)
       CALL PDM_DSCINIT(DESC_A,A)
       CALL PDM_DSCINIT(DESC_B,B)
@@ -4001,17 +4199,17 @@ module matrix_operations_scalapack
       CALL DGSUM2D( SLGrid%ictxt,'A','I',1,1,AB,1,0,0)
    CASE(Job_extract_diag)
       CALL PDM_DSCINIT(DESC_A,A)
-      ALLOCATE(diag(A%nrow))
+      call mem_alloc(diag,A%nrow)
       diag = 0.0E0_realk
       CALL PDLADIAG(A%nrow,A%p,1,1,DESC_A,PLUGIN_EXTRACT,diag)
       CALL DGSUM2D( SLGrid%ictxt,'A','I',A%nrow,1,diag,A%ncol,0,0)
-      DEALLOCATE(diag)
+      call mem_dealloc(diag)
    CASE(Job_add_to_diag)
       CALL PDM_DSCINIT(DESC_A, A)
-      ALLOCATE(diag(A%nrow))
+      call mem_alloc(diag,A%nrow)
       call ls_mpibcast(diag,A%nrow,infpar%master,scalapack_comm)
       CALL PDLADIAG(A%nrow,A%p,1,1,DESC_A, PLUGIN_ADD2, diag)
-      DEALLOCATE(diag)
+      call mem_dealloc(diag)
    CASE(Job_add_identity)
       CALL PDM_DSCINIT(DESC_A,A)
       CALL DGEBR2D(SLGrid%ictxt,'A','I',2,1,AB,2,&
@@ -4026,15 +4224,15 @@ module matrix_operations_scalapack
       CALL PDM_DSCINIT(DESC_A,A)
       CALL PDM_DSCINIT(DESC_B,B)
       CALL PDM_DSCINIT(DESC_C,C)
-      ALLOCATE(diag(A%nrow))
+      call mem_alloc(diag,A%nrow)
       call mat_scalapack_diag_f_aux(A,B,diag,C,DESC_A,DESC_B,DESC_C)
-      DEALLOCATE(diag)
+      call mem_dealloc(diag)
    CASE(Job_dsyev)
       CALL PDM_DSCINIT(DESC_A,A)
       CALL PDM_DSCINIT(DESC_B,B)
-      ALLOCATE(diag(A%nrow))
+      call mem_alloc(diag,A%nrow)
       call mat_scalapack_dsyev_aux(A,B,diag,A%nrow,DESC_A,DESC_B)
-      DEALLOCATE(diag)
+      call mem_dealloc(diag)
    CASE(Job_dsyevx)
       CALL PDM_DSCINIT(DESC_A,A)
       CALL ls_mpibcast(ieig,infpar%master,scalapack_comm)
@@ -4050,12 +4248,12 @@ module matrix_operations_scalapack
       CALL PDM_DSCINIT(DESC_A,A)
       call mat_scalapack_inv_aux(A,DESC_A)
    CASE(Job_ao_precond)
-      ALLOCATE(diag(A%nrow))
-      ALLOCATE(diag2(A%nrow))
+      call mem_alloc(diag,A%nrow)
+      call mem_alloc(diag2,A%nrow)
       CALL PDM_DSCINIT(DESC_A,A)
       CALL mat_scalapack_ao_precond_aux(A,A%nrow,DESC_A,symm,omega,diag,diag2)
-      DEALLOCATE(diag)
-      DEALLOCATE(diag2)
+      call mem_dealloc(diag)
+      call mem_dealloc(diag2)
    CASE(Job_add_block)
       CALL PDM_DSCINIT(DESC_A, A)
       call ls_mpibcast(TMP,4,infpar%master,scalapack_comm)
@@ -4101,6 +4299,18 @@ module matrix_operations_scalapack
       ENDIF     
       CALL PDGEADD('N',fullrow,fullcol,1.0_realk,A%p,insertrow,insertcol,DESC_A, &
            & 0.0_realk,AF,1,1,DESC_AF)
+   CASE(Job_section)
+      CALL PDM_DSCINIT(DESC_A, A)
+      CALL PDM_DSCINIT(DESC_B, B) !subA
+      call ls_mpibcast(TMP2,2,infpar%master,scalapack_comm)
+      CALL PDGEADD('N',B%nrow,B%ncol,1.0_realk,A%p,TMP2(1),TMP2(2),DESC_A, &
+               & 0.0_realk,B%p,1,1,DESC_B)
+   CASE(Job_insert_section)
+      CALL PDM_DSCINIT(DESC_A, A)
+      CALL PDM_DSCINIT(DESC_B, B) !subA
+      call ls_mpibcast(TMP2,2,infpar%master,scalapack_comm)
+      CALL PDGEADD('N',B%nrow,B%ncol,1.0_realk,B%p,1,1,DESC_B, &
+               & 0.0_realk,A%p,TMP2(1),TMP2(2),DESC_A)
    CASE(Job_print_global)
       call sleep(scalapack_mynum) !so first slave wait 1 sec, second slave wait for 2 sec
                                   !hopefully the matrix is then printet one block at a time
@@ -4131,6 +4341,18 @@ module matrix_operations_scalapack
    CASE(Job_write_to_disk)
       call ls_mpibcast(filename,30,infpar%master,scalapack_comm)
       CALL mat_scalapack_write_single_mat_to_disk_aux(A,filename)
+   CASE(Job_swaprow)
+      CALL PDM_DSCINIT(DESC_A, A)
+      call ls_mpibcast(TMP2,2,infpar%mynum,scalapack_comm)
+      Call PDSWAP(A%ncol,A%p,TMP2(1),1,DESC_A,A%nrow,A%p,TMP2(2),1,DESC_A,A%nrow)
+   CASE(Job_dgesvd)
+      CALL PDM_DSCINIT(DESC_A,A)
+      CALL PDM_DSCINIT(DESC_B,B)
+      CALL PDM_DSCINIT(DESC_C,C)
+      n = MIN(A%nrow,A%ncol)
+      call mem_alloc(diag,n)
+      call mat_scalapack_dgesvd_aux(A,DESC_A,B,DESC_B,C,DESC_C,n,diag)
+      call mem_dealloc(diag)
    CASE DEFAULT
       print *,'PDM_SLAVE Job unknown: ',job
    END SELECT

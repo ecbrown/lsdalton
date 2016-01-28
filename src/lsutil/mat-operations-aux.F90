@@ -45,7 +45,7 @@ MODULE matrix_operations_aux
         & MAT_TO_VEC, mat_report_sparsity, mat_inquire_cutoff, mat_dmul,&
         & mat_hmul, mat_hdiv, mat_dger, mat_dhmul, mat_zero_cutoff,&
         & mat_dE_dmu, mat_column_norm, mat_sum, mat_Condition_Number,&
-        & mat_plugin_diagonal
+        & mat_plugin_diagonal, mat_swaprow, mat_dgemm, mat_dgesvd
    contains
 
 SUBROUTINE Mat_Condition_Number(A,ConditionNumber)
@@ -146,6 +146,115 @@ SUBROUTINE mat_density_from_orbs_nocc(a, c,nocc,nocca,noccb)
   call time_mat_operations2(JOB_mat_density_from_orbs)
   
 END SUBROUTINE mat_density_from_orbs_nocc
+
+!> \brief General Matrix Mulitpilication C(M,N) = alpha*A(LDA,*)*B(LDB,*) + beta*C(M,N)
+!> \author T. Kjærgaard
+!> \date 2016
+SUBROUTINE mat_dgemm(ta,tb,M,N,K,alpha,a,LDA,b,LDB,beta,C,LDC)
+  implicit none
+  character, intent(in)    :: ta, tb
+  integer,intent(in) :: M,N,K,LDA,LDB,LDC
+  TYPE(Matrix), intent(IN) :: a,b
+  TYPE(Matrix), intent(inout):: c
+  REAL(realk), INTENT(IN)  :: alpha, beta
+  call time_mat_operations1
+  no_of_matmuls = no_of_matmuls + 1
+  select case(matrix_type)
+  case(mtype_dense)     
+     call DGEMM(TA,TB,M,N,K,Alpha,A%elms,LDA,B%elms,LDB,Beta,C%elms,LDC)
+  case(mtype_scalapack)
+     call mat_scalapack_dgemm(ta,tb,M,N,K,alpha,a,LDA,b,LDB,beta,C,LDC)
+  case default
+     call lsquit('mat_dgemm not implemented for this type')
+  end select
+  call time_mat_operations2(JOB_mat_mul)
+  
+END SUBROUTINE mat_dgemm
+
+!> \brief Swaps rows of matrix A(j,:) = A(i,:) AND A(i,:) = A(j,:) 
+!> \author T. Kjaergaard
+!> \date Jan 2016
+SUBROUTINE mat_swaprow(A,j,i)
+  implicit none
+  !> The matrix
+  Type(Matrix),intent(inout) :: A 
+  !> row index that should be switched 
+  integer,intent(in) :: j,i
+  !local variables
+  real(realk),pointer :: Afull(:,:)
+
+  select case(matrix_type)
+  case(mtype_dense)
+     call dswap(A%ncol,A%elms(j),A%nrow,A%elms(i),A%nrow)
+  case(mtype_scalapack)
+     call mat_scalapack_swaprow(A,j,i)
+  case default
+     call mem_alloc(Afull,A%nrow,A%ncol)
+     call mat_to_full(A,1.0E0_realk,Afull)
+     call dswap(A%ncol, Afull(j,1),A%nrow,Afull(i,1),A%nrow)
+     call mat_set_from_full(Afull,1.0E0_realk,A)
+     call mem_dealloc(Afull)
+  end select
+  
+end SUBROUTINE mat_swaprow
+
+!> \brief Performs SVD decomposition of A = U * S * transpose(V)
+!> \author T. Kjaergaard
+!> \date Jan 2016
+SUBROUTINE mat_dgesvd(A,U,VT,nS,S)
+  implicit none
+  !> number of singular values nS = MIN(A%nrow,A%ncol)
+  integer,intent(in) :: nS
+  !> The matrix to be decomposed 
+  TYPE(Matrix), intent(INOUT) :: A
+  !> The other matrices
+  TYPE(Matrix), intent(INOUT) :: VT,U
+  !the singular values 
+  real(realk), intent(INOUT) :: S(nS)
+  !local variables
+  integer :: LWORK,INFO
+  real(realk),pointer :: WORK(:) 
+  real(realk),pointer :: Afull(:,:)
+  real(realk),pointer :: Ufull(:,:)
+  real(realk),pointer :: VTfull(:,:)
+
+  select case(matrix_type)
+  case(mtype_dense)
+     LWORK = -1 !memory inquery 
+     call mem_alloc(WORK,5)
+     call dgesvd('A','A',A%nrow,A%ncol,A%elms,A%nrow,S,U%elms,U%nrow,VT%elms,VT%nrow,WORK,LWORK,INFO)
+     LWORK=nint(WORK(1))
+     call mem_dealloc(WORK)
+     call mem_alloc(WORK,LWORK)
+     call dgesvd('A','A',A%nrow,A%ncol,A%elms,A%nrow,S,U%elms,U%nrow,VT%elms,VT%nrow,WORK,LWORK,INFO)
+     call mem_dealloc(WORK)
+  case(mtype_scalapack)
+     call mat_scalapack_dgesvd(A,U,VT,nS,S)
+  case default
+     call mem_alloc(Afull,A%nrow,A%ncol)
+     call mem_alloc(Ufull,U%nrow,U%ncol)
+     call mem_alloc(VTfull,VT%nrow,VT%ncol)
+
+     call mat_to_full(A,1.0E0_realk,Afull)
+     
+     LWORK = -1 !memory inquery 
+     call mem_alloc(WORK,5)
+     call dgesvd('A','A',A%nrow,A%ncol,Afull,A%nrow,S,Ufull,U%nrow,VTfull,VT%nrow,WORK,LWORK,INFO)
+     LWORK=nint(WORK(1))
+     call mem_dealloc(WORK)
+     call mem_alloc(WORK,LWORK)
+     call dgesvd('A','A',A%nrow,A%ncol,Afull,A%nrow,S,Ufull,U%nrow,VTfull,VT%nrow,WORK,LWORK,INFO)
+     call mem_dealloc(WORK)
+
+     call mat_set_from_full(Afull,1.0E0_realk,A)
+     call mat_set_from_full(Ufull,1.0E0_realk,U)
+     call mat_set_from_full(VTfull,1.0E0_realk,VT)
+     call mem_dealloc(Afull)
+     call mem_dealloc(Ufull)
+     call mem_dealloc(VTfull)
+  end select
+  
+end SUBROUTINE mat_dgesvd
 
 !> \brief Compute maximum and minimum eigenvalue of matrix A
 !> \author B. Jansik

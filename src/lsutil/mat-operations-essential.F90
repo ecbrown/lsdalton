@@ -200,15 +200,15 @@ MODULE matrix_operations
                       !determine block size. 
                       !The optimal is a blocksize big enough to reduce communication and optimize lapack
                       call DetermineBlockSize(infpar%inputblocksize,infpar%nodtot,nbast,lupri)
-                      WRITE(lupri,'(A,I5)')'Automatic determined Scalapack BlockSize = ',infpar%inputblocksize
+                      WRITE(lupri,'(4X,A,I5)')'Automatic determined Scalapack BlockSize = ',infpar%inputblocksize
                    ELSE
-                      WRITE(lupri,'(A,I5)')'Scalapack BlockSize From Input = ',infpar%inputblocksize
+                      WRITE(lupri,'(4X,A,I5)')'Scalapack BlockSize From Input = ',infpar%inputblocksize
                    ENDIF
                    nblocks = (nbast/infpar%inputblocksize)*(nbast/infpar%inputblocksize)
                    IF(MOD(nbast,infpar%inputblocksize).NE.0)THEN
                       nblocks = nblocks + 2*(nbast/infpar%inputblocksize) + 1
                    ENDIF
-                   WRITE(lupri,'(A,I5)')'Number of Scalapack Blocks = ',nblocks
+                   WRITE(lupri,'(4X,A,I5)')'Number of Scalapack Blocks = ',nblocks
                    if(matrix_type.EQ.mtype_scalapack)then
                       IF(nblocks .GE. 2*infpar%nodtot)THEN
                          !2 or more blocks per node, we can use all nodes
@@ -2124,7 +2124,7 @@ MODULE matrix_operations
   END SUBROUTINE mat_dsyevx
 
 !> \brief Returns a section of a matrix
-!> \author L. Thogersen
+!> \author L. Thogersen modified by Thomas Kjaergaard
 !> \date 2003
 !> \param A Input type(matrix)
 !> \param from_row Begin at this row
@@ -2139,7 +2139,9 @@ MODULE matrix_operations
       type(Matrix), intent(inout) :: Asec  !output
       type(Matrix) :: B,Bsec
       real(realk),pointer :: Afull(:,:),Bsecfull(:,:)
-      
+      integer :: fullrow,fullcol
+      fullrow = to_row - from_row + 1
+      fullcol = to_col - from_col + 1
       !Check if Asec is inside A
       if (to_row > A%nrow .or. from_row < 1 .or. from_col < 1 .or. A%ncol < to_col) then
          call lsquit('Asec not inside A in mat_section',-1)
@@ -2159,26 +2161,14 @@ MODULE matrix_operations
          call mat_dense_section(A,from_row,to_row,from_col,to_col,Asec)
       case(mtype_unres_dense)
          call mat_unres_dense_section(A,from_row,to_row,from_col,to_col,Asec)
-      case(mtype_scalapack)
-#ifdef VAR_SCALAPACK
-         write(*,'(A)') 'Fallback mat_section for mtype_scalapack'
-         call mem_alloc(Afull,A%nrow,A%ncol)
-         call mat_dense_init(B,A%nrow,A%ncol)
-         !transform from type to dense type
-         call mat_to_full(A,1E0_realk,Afull)
-         call mat_dense_set_from_full(Afull,1E0_realk,B)
-         call mem_dealloc(Afull)
-         !build section from dense mat
-         call mat_dense_init(Bsec,Asec%nrow,Asec%ncol)
-         call mat_dense_section(B,from_row,to_row,from_col,to_col,Bsec)
-         call mat_dense_free(B)
-         !build full from dense section mat
-         call mem_alloc(Bsecfull,Asec%nrow,Asec%ncol)
-         call mat_dense_to_full(Bsec, 1E0_realk, Bsecfull)
-         call mat_dense_free(Bsec)
+      case(mtype_csr)         
+         call mem_alloc(Bsecfull,fullrow,fullcol)
+         call mat_csr_retrieve_block_full(A,Bsecfull,fullrow,fullcol,from_row,from_col)
          call mat_set_from_full(Bsecfull,1E0_realk,Asec)
          call mem_dealloc(Bsecfull)
-         write(*,'(A)') 'debug: fallback mat_section finished'
+      case(mtype_scalapack)
+#ifdef VAR_SCALAPACK
+         call mat_scalapack_section(A,from_row,to_row,from_col,to_col,Asec)
 #else
          call lsquit('matrix type scalapack requires VAR_SCALAPACK',-1)
 #endif
@@ -2206,10 +2196,14 @@ type(matrix), intent(inout) :: A
 
 !Check if Asec is inside A
 if (to_row > A%nrow .or. from_row < 1 .or. from_col < 1 .or. A%ncol < to_col) then
+   print*,'from_row',from_row,' to_row',to_row
+   print*,'from_col',from_col,' to_col',to_col   
    CALL LSQUIT( 'Asec not inside A in mat_insert_section',-1)
 endif
 !Check if the section size is positive
 if (from_row > to_row .or. from_col > to_col) then
+   print*,'from_row',from_row,' to_row',to_row
+   print*,'from_col',from_col,' to_col',to_col
    CALL LSQUIT( 'from_row or from_col > to_row or to_col in mat_insert_section',-1)
 endif
 !Check if allocated space for section is the right size
@@ -2223,6 +2217,12 @@ case (mtype_dense)
   call mat_dense_insert_section (Asec, from_row, to_row, from_col, to_col, A)
 case(mtype_unres_dense)
   call mat_unres_dense_insert_section (Asec, from_row, to_row, from_col, to_col, A)
+case(mtype_scalapack)
+#ifdef VAR_SCALAPACK
+   call mat_scalapack_insert_section(Asec, from_row, to_row, from_col, to_col, A)
+#else
+   call lsquit('matrix type scalapack requires VAR_SCALAPACK',-1)
+#endif
 case default
   call lsquit("mat_insert_section not implemented for this type of matrix",-1)
 end select

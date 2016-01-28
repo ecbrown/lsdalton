@@ -1930,6 +1930,10 @@ nbast = carmom%nrow
 SETTING%SCHEME%CMorder = nderiv
 SETTING%SCHEME%CMimat = imat
 call initIntegralOutputDims(setting%output,nbast,nbast,1,1,1)
+!FIXME MAKE THIS WORK
+!IF(mat_is_scalapack_type())then
+!   call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,nbast,nbast,1,2)
+!ENDIF
 CALL ls_getIntegrals(AORdefault,AORdefault,AOempty,AOempty,&
      & CarmomOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
 SETTING%SCHEME%CMorder = 0
