@@ -125,7 +125,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    integer :: ILOC,JLOC,ALOC,BLOC,M,N,K,nAtoms,nbasis2,nbasisAux
    logical :: fc,ForcePrint,master,wakeslave
    logical :: CollaborateWithSlaves
-   real(realk),pointer :: Calpha(:),Calpha2(:),Calpha3(:),CalphaVV(:)
+   real(realk),pointer :: Calpha(:),Calpha2(:),Calpha3(:),CalphaVV(:),Calpha4(:)
    real(realk),pointer :: UoccEOS(:,:),UvirtEOS(:,:),Ctmp(:),Ctmp2(:)
    real(realk),pointer :: tocc(:),UoccEOST(:,:),UvirtT(:,:),tocc3(:)
    real(realk),pointer :: toccTMP(:,:),TMPAlphaBeta_minus_sqrt(:,:),tocc2(:)
@@ -977,7 +977,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
          IF(UseGPU)THEN
             !add accumulated FLOPS done in RIMP2_calc_toccAI
-            call AddFLOP_FLOPonGPUaccouting(nocc*nocc*(nvirt*2.0E0_realk)*nvirt)
+            call AddFLOP_FLOPonGPUaccouting(nocc*nvirt*&
+                 & (nocc*nvirt*2.0E0_realk+nocc*2.0E0_realk+2.0E0_realk))
          ENDIF
 
          !$acc enter data create(toccAI,toccAiloc,toccAlocilocJ,toccBdiag) copyin(Calpha) if(UseGPU)
@@ -1244,7 +1245,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
             IF(UseGPU)THEN
                !add accumulated FLOPS done in RIMP2_calc_tvirtAB
-               call AddFLOP_FLOPonGPUaccouting(nocc*(nvirt*2.0E0_realk)*nocc*nvirt) 
+               call AddFLOP_FLOPonGPUaccouting(nocc*nocc*& 
+                    & (nvirt*nvirt*2.0E0_realk+nvirt*2.0E0_realk+2.0E0_realk)) 
             ENDIF
             !$acc enter data create(tvirtAB,tvirtAbloc,tvirt2,tvirt3) if(UseGPU)
             DO JDIAG=1,nocc
@@ -1454,6 +1456,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          call dcopy(NBA*nvirt*noccOut,Calpha3,1,Calpha2,1) 
       endif
       
+      !Memory on device during this dgemm: Calpha(NBA,nvirt,nocc)+goccEOS%elm1(nvirt*noccOut,nvirt*noccOut)
+      !                                   +Calpha3(NBA,nvirt,noccOut)+Calpha2(NBA,nvirt,noccOut)
       !Calpha(NBA,ALOC,ILOC)**T*Calpha(NBA,BLOC,JLOC)
       M = nvirt*noccOut          !rows of Output Matrix
       N = nvirt*noccOut          !columns of Output Matrix
@@ -1495,97 +1499,102 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    not_DECNP_2: if (.not. DECinfo%DECNP) then
       dimvirt = [nvirtOut,nocc,nvirtOut,nocctot]   ! Output order
       IF(NBA.GT.0)THEN
-         !        CALL LSTIMER('START ',TS3,TE3,LUPRI,FORCEPRINT)
-         IF(fc)THEN
-            nsize2 = nba*nvirt*nocctot
-            nsize3 = nba*nvirt*nocctot
-            IF(use_bg_buf)THEN
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha2(',nsize2,')'
-               call mem_pseudo_alloc(Calpha2,nsize2)
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha3(',nsize3,')'
-               call mem_pseudo_alloc(Calpha3,nsize3)
-            ELSE
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha2(',nsize2,')'
-               call mem_alloc(Calpha2,nsize2,'RIMP2:Calha2B')
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha3(',nsize3,')'
-               call mem_alloc(Calpha3,nsize3,'RIMP2:Calha3B')
-            ENDIF
-            !Look at the MP2 code for discussion on frozen core and first_order_integrals
-            !and the order of core and valence in nocctot
-            !$acc enter data create(Calpha3)  if(UseGPU)
-            call PlaceCoreOrbFirst(Calpha,NBA,nvirt,nocctot,ncore,nocc,Calpha3,UseGPU)
-            ! Transform index delta to local occupied index 
-            !(alphaAux;gamma,Jloc) = (alphaAux;gamma,J)*U(J,Jloc)    
-            M = nba*nvirt        !rows of Output Matrix
-            N = nocctot          !columns of Output Matrix
-            K = nocctot          !summation dimension
-            IF(UseGPU)THEN
-               !$acc enter data create(Calpha2) 
-               call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,Calpha3,M,UoccallT,K,0.0E0_realk,Calpha2,M,&
-                    & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
-               !$acc exit data delete(Calpha3)
-            ELSE
-               call dgemm('N','N',M,N,K,1.0E0_realk,Calpha3,M,UoccallT,K,0.0E0_realk,Calpha2,M)
-            ENDIF
-            IF(use_bg_buf)THEN
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha3(',size(Calpha3),')'
-               call mem_pseudo_dealloc(Calpha3)
-            ELSE
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha3(',size(Calpha3),')'
-               call mem_dealloc(Calpha3)
-            ENDIF
-         ELSE
-            nsize = nba*nvirt*nocc
-            IF(use_bg_buf)THEN
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha2(',nsize,')'
-               call mem_pseudo_alloc(Calpha2,nsize)
-            ELSE
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha2(',nsize,')'
-               call mem_alloc(Calpha2,nsize,'RIMP2:Calha2C')
-            ENDIF
-            ! Transform index delta to local occupied index 
-            !(alphaAux;gamma,Jloc) = (alphaAux;gamma,J)*U(J,Jloc)     UoccEOST(iDIAG,iLOC)
-            M = nba*nvirt        !rows of Output Matrix
-            N = nocc             !columns of Output Matrix
-            K = nocc             !summation dimension
-            IF(UseGPU)THEN
-               !$acc enter data create(Calpha2)
-               call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,Calpha,M,UoccT,K,0.0E0_realk,Calpha2,M,&
-                    & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
-            ELSE
-               call dgemm('N','N',M,N,K,1.0E0_realk,Calpha,M,UoccT,K,0.0E0_realk,Calpha2,M)
-            ENDIF
-         ENDIF
+
          nsize = nba*nvirtOut*nocctot
+         nsize2 = nba*nvirtOut*nocctot
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
             IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha3(',nsize,')'
             call mem_pseudo_alloc(Calpha3,nsize)
+            IF(DECinfo%MemDebugPrint)call printBGinfo()
+            IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha2(',nsize2,')'
+            call mem_pseudo_alloc(Calpha2,nsize2)
          ELSE
             IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
             IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha3(',nsize,')'
             call mem_alloc(Calpha3,nsize,'RIMP2:Calha3C')
+            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
+            IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha2(',nsize2,')'
+            call mem_alloc(Calpha2,nsize2,'RIMP2:Calha2B')
          ENDIF
-         !$acc enter data create(Calpha3) if(UseGPU)
+
+         !$acc enter data create(Calpha2) if(UseGPU)
          IF(DECinfo%DECNP)THEN
-            call RIMP2_TransAlpha2(nocctot,nvirt,nvirtOut,nba,UvirtT,Calpha2,Calpha3,useGPU)
+            call RIMP2_TransAlpha2(nocctot,nvirt,nvirtOut,nba,UvirtT,Calpha,Calpha2,useGPU)
          ELSE
-            call RIMP2_TransAlpha2(nocctot,nvirt,nvirtOut,nba,UvirtEOST,Calpha2,Calpha3,useGPU)
+            call RIMP2_TransAlpha2(nocctot,nvirt,nvirtOut,nba,UvirtEOST,Calpha,Calpha2,useGPU)
          ENDIF
+
+         IF(.NOT.first_order)THEN
+            !$acc exit data delete(Calpha) if(UseGPU)
+         ENDIF
+
+         IF(fc)THEN
+            nsize4 = nba*nvirtOut*nocctot
+            IF(use_bg_buf)THEN
+               IF(DECinfo%MemDebugPrint)call printBGinfo()
+               IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha4(',nsize4,')'
+               call mem_pseudo_alloc(Calpha4,nsize4)
+            ELSE
+               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
+               IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha4(',nsize4,')'
+               call mem_alloc(Calpha4,nsize4,'RIMP2:Calha4B')
+            ENDIF
+
+            !Look at the MP2 code for discussion on frozen core and first_order_integrals
+            !and the order of core and valence in nocctot
+            
+            !$acc enter data create(Calpha4)  if(UseGPU)
+            call PlaceCoreOrbFirst(Calpha2,NBA,nvirtOut,nocctot,ncore,nocc,Calpha4,UseGPU)
+            IF(.NOT.first_order)THEN
+               !$acc exit data delete(Calpha2) if(UseGPU)
+            ENDIF
+            ! Transform index delta to local occupied index 
+            !(alphaAux;gamma,Jloc) = (alphaAux;gamma,J)*U(J,Jloc)    
+            M = nba*nvirtOut     !rows of Output Matrix
+            N = nocctot          !columns of Output Matrix
+            K = nocctot          !summation dimension
+            IF(UseGPU)THEN
+               !$acc enter data create(Calpha3) 
+               call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,Calpha4,M,UoccallT,K,0.0E0_realk,Calpha3,M,&
+                    & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+               !$acc exit data delete(Calpha4)
+            ELSE
+               call dgemm('N','N',M,N,K,1.0E0_realk,Calpha4,M,UoccallT,K,0.0E0_realk,Calpha3,M)
+            ENDIF
+
+            IF(use_bg_buf)THEN
+               IF(DECinfo%MemDebugPrint)call printBGinfo()
+               IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha4(',size(Calpha4),')'
+               call mem_pseudo_dealloc(Calpha4)
+            ELSE
+               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
+               IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha4(',size(Calpha4),')'
+               call mem_dealloc(Calpha4)
+            ENDIF
+         ELSE
+            ! Transform index delta to local occupied index 
+            !(alphaAux;gamma,Jloc) = (alphaAux;gamma,J)*U(J,Jloc)     UoccEOST(iDIAG,iLOC)
+            M = nba*nvirtOut     !rows of Output Matrix
+            N = nocc             !columns of Output Matrix
+            K = nocc             !summation dimension
+            IF(UseGPU)THEN
+               !$acc enter data create(Calpha3)
+               call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,Calpha2,M,UoccT,K,0.0E0_realk,Calpha3,M,&
+                    & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+               !$acc exit data delete(Calpha2)
+            ELSE
+               call dgemm('N','N',M,N,K,1.0E0_realk,Calpha2,M,UoccT,K,0.0E0_realk,Calpha3,M)
+            ENDIF
+         ENDIF
+
          IF(.NOT.use_bg_buf)call tensor_ainit(gvirtEOS,dimvirt,4)
 
          !Copy valence part to Calpha2(NBA,nvirtOut,nocc) = Calpha3(NBA,nvirtOut,ncore+1:nocctot) 
          IJ1 = 1+offset*NBA*nvirtOut
          IJ2 = NBA*nvirtOut*nocctot
          if(UseGPU)THEN
+            !$acc enter data create(Calpha2)
             call ls_dcopy_acc(NBA*nvirtOut*nocc,Calpha3(IJ1:IJ2),1,Calpha2,1,async_id,cublas_handle)
          else
             call dcopy(NBA*nvirtOut*nocc,Calpha3(IJ1),1,Calpha2,1) 
@@ -1606,21 +1615,20 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha3(',size(Calpha3),')'
-            call mem_pseudo_dealloc(Calpha3)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
             IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha2(',size(Calpha2),')'
             call mem_pseudo_dealloc(Calpha2)
+            IF(DECinfo%MemDebugPrint)call printBGinfo()
+            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha3(',size(Calpha3),')'
+            call mem_pseudo_dealloc(Calpha3)
          ELSE
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha3(',size(Calpha3),')'
-            call mem_dealloc(Calpha3)
             IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
             IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha2(',size(Calpha2),')'
             call mem_dealloc(Calpha2)
+            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
+            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha3(',size(Calpha3),')'
+            call mem_dealloc(Calpha3)
          ENDIF
          IF(.NOT.first_order)THEN
-            !$acc exit data delete(Calpha) if(UseGPU)
             IF(use_bg_buf)THEN
                IF(DECinfo%MemDebugPrint)call printBGinfo()
                IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha(',size(Calpha),')'
@@ -2428,7 +2436,7 @@ subroutine RIMP2_calc_tvirtABGPU(nvirt,nocc,EVocc,EVvirt,tvirtAB,IDIAG,JDIAG)
 #endif
    do BDIAG=1,nvirt
       do ADIAG=1,nvirt
-         deltaEPS = EVocc(IDIAG)+EVocc(JDIAG)-EVvirt(BDIAG)-EVvirt(ADIAG)
+         deltaEPS = -EVvirt(BDIAG)-EVvirt(ADIAG)+(EVocc(IDIAG)+EVocc(JDIAG))
          tvirtAB(ADIAG,BDIAG)=tvirtAB(ADIAG,BDIAG)/deltaEPS
       enddo
    enddo
@@ -2456,7 +2464,7 @@ subroutine RIMP2_calc_tvirtABCPU(nvirt,nocc,EVocc,EVvirt,tvirtAB,IDIAG,JDIAG)
    !$OMP SHARED(nvirt,nocc,EVocc,EVvirt,tvirtAB,IDIAG,JDIAG)
    do BDIAG=1,nvirt
       do ADIAG=1,nvirt
-         deltaEPS = EVocc(IDIAG)+EVocc(JDIAG)-EVvirt(BDIAG)-EVvirt(ADIAG) 
+         deltaEPS = -EVvirt(ADIAG)-EVvirt(BDIAG)+(EVocc(IDIAG)+EVocc(JDIAG))
          tvirtAB(ADIAG,BDIAG)=tvirtAB(ADIAG,BDIAG)/deltaEPS
       enddo
    enddo
@@ -2503,7 +2511,7 @@ subroutine RIMP2_calc_toccAIGPU(nvirt,nocc,EVocc,EVvirt,toccAI,BDIAG,JDIAG)
 #endif 
    do IDIAG=1,nocc
       do ADIAG=1,nvirt
-         deltaEPS = EVocc(IDIAG)+EVocc(JDIAG)-EVvirt(BDIAG)-EVvirt(ADIAG)
+         deltaEPS = EVocc(IDIAG)-EVvirt(ADIAG)+(EVocc(JDIAG)-EVvirt(BDIAG))
          toccAI(ADIAG,IDIAG)=toccAI(ADIAG,IDIAG)/deltaEPS
       enddo 
    enddo 
@@ -2530,7 +2538,7 @@ subroutine RIMP2_calc_toccAICPU(nvirt,nocc,EVocc,EVvirt,toccAI,BDIAG,JDIAG)
    !$OMP SHARED(nvirt,nocc,EVocc,EVvirt,toccAI,BDIAG,JDIAG)
    do IDIAG=1,nocc 
       do ADIAG=1,nvirt
-         deltaEPS = EVocc(IDIAG)+EVocc(JDIAG)-EVvirt(BDIAG)-EVvirt(ADIAG)
+         deltaEPS = EVocc(IDIAG)-EVvirt(ADIAG)+(EVocc(JDIAG)-EVvirt(BDIAG))
          toccAI(ADIAG,IDIAG)=toccAI(ADIAG,IDIAG)/deltaEPS
       enddo
    enddo
@@ -2711,7 +2719,7 @@ subroutine RIMP2_TransAlpha2GPU(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
    enddo
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
-   gpuflops = NBA*n1*n2*n3
+   gpuflops = 2.0E0_realk*NBA*n1*n2*n3
    call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
