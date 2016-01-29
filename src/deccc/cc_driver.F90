@@ -2114,7 +2114,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    type(tensor) :: omega2_opt, t2_opt, omega2_prec, u
    type(tensor) :: xo,yo,xv,yv,h1
    type(tensor) :: Lmo, Co_orig, Cv_orig
-   real(realk)             :: test_norm,two_norm_total, one_norm_total,one_norm1, one_norm2, prev_norm
+   real(realk)             :: test_norm,two_norm_total, one_norm_total,one_norm1, one_norm2, prev_norm, s_norm, d_norm
    real(realk), pointer    :: B(:,:),c(:)
    integer                 :: iter,last_iter,i,j,k,l,iter_idx,next,nSS,ib,ie
    logical                 :: crop_ok,break_iterations,saferun, use_pseudo_diag_basis, use_pnos, get_multipliers
@@ -2195,15 +2195,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    prec             = .true.
    prec_not1        = .false.
 
-   if( saferun .and. (2.0E0_realk*mem_o2v2 > 0.5E0_realk*MemFree) )then
-      print *,"WARNING(ccsolver_par): detected high memory requirements, I will"
-      print *,"therefore not save any amplitudes to file. This requires a makeover"
-
-      saferun = .false.
-   endif
-
    nnodes      = 1
-
 #ifdef VAR_MPI
    nnodes      = infpar%lg_nodtot
 #ifndef COMPILER_UNDERSTANDS_FORTRAN_2003
@@ -2654,22 +2646,28 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    ! get guess amplitude vectors in the first iteration --> generate or read t*.restart
    ! ----------------------------------------------------------------------------------
-   two_norm_total = DECinfo%ccConvergenceThreshold + 1.0E0_realk
    if(use_singles)then
 
-      call get_guess_vectors_singles(nb,ccmodel,JOB,prec,Uo%elm2,Uv%elm2,oofock_prec,vvfock_prec, &
-         & vofock_prec,ovfock_prec,t1(1),two_norm_total,ccenergy,restart,old_iter,mylsitem, &
-         & cc_F_lab(1,1,1),cc_F_lab(2,1,1),cc_F_lab(3,1,1))
+      call get_guess_vectors_singles(ccmodel,JOB,prec,Uo,Uv,oofock_prec,vvfock_prec, &
+         & vofock_prec,ovfock_prec,t1(1),s_norm,ccenergy,restart,old_iter,mylsitem)
    
-
+   else
+      s_norm = 0.0E0_realk
    end if
    if (use_doubles) then
 
-      call get_guess_vectors_doubles(nb,ccmodel,JOB,prec,Uo%elm2,Uv%elm2,oofock_prec,vvfock_prec, &
-         & vofock_prec,ovfock_prec,iajb,t2(1),two_norm_total,ccenergy,restart,old_iter,local, &
-         & mylsitem,safefilet21,safefilet22,safefilet2f)
-
+      call get_guess_vectors_doubles(ccmodel,JOB,prec,Uo,Uv,oofock_prec,vvfock_prec, &
+         & vofock_prec,ovfock_prec,iajb,t2(1),d_norm,ccenergy,restart,old_iter,local,mylsitem)
+   else
+      d_norm = 0.0E0_realk
    end if
+
+   ! check for convergence
+   if( restart )then
+      two_norm_total = sqrt( (s_norm)**2 + (d_norm)**2 )
+   else
+      two_norm_total = DECinfo%ccConvergenceThreshold + 1.0E0_realk
+   endif
    restart_from_converged = (two_norm_total < DECinfo%ccConvergenceThreshold)
 
    call tensor_free(vofock_prec)
@@ -2868,13 +2866,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
             ! or insert a call to get_cc_energy if your model uses the standard CC energy expression.
 
             EnergyForCCmodel: select case(CCmodel)
-            case( MODEL_MP2 )
+            case( MODEL_MP2, MODEL_RIMP2, MODEL_LSTHCRIMP2, MODEL_LAOMP2 )
 
-               ccenergy = get_mp2_energy(t2(iter_idx),iajb,no,nv)
-
-            case( MODEL_RIMP2,MODEL_LSTHCRIMP2,MODEL_LAOMP2)
-
-               ccenergy = get_mp2_energy(t2(iter_idx),iajb,no,nv)
+               ccenergy = get_mp2_energy(t2(iter_idx),iajb)
 
             case( MODEL_RICC2 )
 
@@ -2883,7 +2877,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
             case( MODEL_CC2, MODEL_CCSD )
 
                ! CC2, CCSD, or CCSD(T) (for (T) calculate CCSD contribution here)
-               ccenergy = get_cc_energy(t1(iter_idx),t2(iter_idx),iajb,no,nv)
+               ccenergy = get_cc_energy(t1(iter_idx),t2(iter_idx),iajb)
 
             case(MODEL_RPA)
 
@@ -3095,6 +3089,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    endif
 
    !SAFE THE FINAL AMPLITUDES, NOT YET REORDERED
+   !                          ------------------
    if(saferun.and..not.restart_from_converged.and..not.DECinfo%CRASHCALC)then
       if(use_singles)then
          call save_current_guess_singles(last_iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t1(iter_idx),.true.,job)
@@ -3899,19 +3894,31 @@ subroutine ccsolver_free_special(pgmo_up,pgmo_diag,MOinfo,restart,mo_ccsd,pno_cv
    endif
 end subroutine ccsolver_free_special
 
-!> \brief should be a general subroutine to get the guess amplitudes when
-! starting up a CCSD or CC2 calculation and checks for files which contain
-! amplitudes of a previous calculation.
+!> \brief The current start vectors will generate (or read) a start vetor for
+! the specified model and job (amplitudes or multipliers)
+! 
+! Input:
+!       ccmodel    - the model specifier (CC2, CCSD ...)
+!       job        - the job specifier (amplitudes or multipliers)
+!       prec       - do we use preconditioning
+!       oof        - occupied-occupied Fock block
+!       vvf        - virtual-virtual Fock block
+!       vof        - virtual-occupied Fock block (not necessarily zero)
+!       ovf        - occupied-virtual Fock block (not necessarily zero)
+!       mylsitem   - integral info for generating the starting guess
+! Output:
+!       t1         - starting guess or restart amplitudes
+!       norm       - untouched for a starting guess or the residual norm of the iteration of restart
+!       energy     - untouched for a starting guess or the energy of the iteration of restart
+!       restart    - if a restart has been requested, did we actually use restart amplitudes (or is it starting guess)
+!       iter_start - the iteration of the restart
 !
-! (Nov. 2015: divided into singles and doubles routines by Pablo Baudin)
 !> \author Patrick Ettenhuber 
-!> \date December 2012
-subroutine get_guess_vectors_singles(nb,ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,t1, &
+!> \date January 2016
+subroutine get_guess_vectors_singles(ccmodel,job,prec,Uo,Uv,oof,vvf,vof,ovf,t1, &
       & norm,energy,restart,iter_start,mylsitem)
 
    implicit none
-   !> number of basis function
-   integer, intent(in) :: nb
    !> coupled cluster model
    integer, intent(in) :: ccmodel
    !> JOB done by the solver
@@ -3919,7 +3926,7 @@ subroutine get_guess_vectors_singles(nb,ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,t
    !>  Use preconditioner
    logical, intent(in) :: prec
    !> unitary transformation matrices - indices: (local,pseudo-canonical)
-   real(realk), intent(inout) :: Uo(:,:),Uv(:,:)
+   type(tensor), intent(in) :: Uo,Uv
    !> MO fock matrix
    type(tensor), intent(inout) :: oof,vvf,vof,ovf
    !> Guess doubles amplitudes on output
@@ -3936,72 +3943,75 @@ subroutine get_guess_vectors_singles(nb,ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,t
    type(lsitem), intent(inout) :: mylsitem
 
    !> local variables
-   integer :: no,nv,i,a
-   integer :: saved_nel11,saved_nel12,saved_nel1f
-   logical(8) :: file_status11,file_status12,file_status1f
-   integer(8) :: fu_t11,fu_t12,fu_t1,fu_t1f
-   integer(8) :: saved_iter11,saved_iter12,saved_iter1f
-   logical :: file_exists11,file_exists12,file_exists1f,readfile1
-   logical :: all_singles, fin1_exists, get_multipliers, use_bg
-   character(11) :: fullname11, fullname12, fin1
-   character(tensor_MSG_LEN) :: msg
-   integer      :: cc_i1, cc_i2
-   real(realk)  :: cc_n1, cc_e1. cc_n2, cc_e2
+   integer      :: i, a
+   integer      :: cc_i1, cc_i2, errc, job_id
+   real(realk)  :: cc_n1, cc_e1, cc_n2, cc_e2
    character(3) :: lab
+   logical      :: fn_exists, get_multipliers
 
    select case(job)
    case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO)
       job_id = 1
+      get_multipliers = .false.
    case(SOLVE_MULTIPLIERS)
       job_id = 2
+      get_multipliers = .true.
    end select
-
-   ! save
-   if( final_) then
-      lab = trim(cc_F_lab(3,1,job_id))
-   else
-      lab = trim(cc_F_lab(mod(iter,2)+1,1,job_id))
-   endif
-   use_bg = (mem_is_background_buf_init())
-
-   nv=t1%dims(1)
-   no=t1%dims(2)
-
 
    iter_start = 0
    DECrestart: if(DECinfo%DECrestart)then
 
       restart = .true.
-      !check for converged
-      errc = get_ccrestart_info(cc_F_lab(3,1,job_id),cc_i1,cc_n1,cc_e1)
-      if( cc_i1 /= 0 ) then
-         lab        = cc_F_lab(3,1,job_id)
-         iter_start = cc_i1
-         norm       = cc_n1
-         energy     = cc_e1
-      else
-         errc = get_ccrestart_info(cc_F_lab(1,1,job_id),cc_i1,cc_n1,cc_e1)
-         errc = get_ccrestart_info(cc_F_lab(2,1,job_id),cc_i2,cc_n2,cc_e2)
+      inquire(file=cc_fn, exist=fn_exists, iostat=errc)
 
-         if (cc_i1 > cc_i2)then
-            lab        = cc_F_lab(1,1,job_id)
+      if( fn_exists ) then
+
+         !check for converged
+         errc = get_ccrestart_info(cc_F_lab(3,1,job_id),cc_i1,cc_n1,cc_e1)
+
+         if( cc_i1 /= 0 ) then
+
+            lab        = cc_F_lab(3,1,job_id)
             iter_start = cc_i1
             norm       = cc_n1
             energy     = cc_e1
+
          else
-            lab        = cc_F_lab(2,1,job_id)
-            iter_start = cc_i2
-            norm       = cc_n2
-            energy     = cc_e2
+            ! check the alternately saved amplitudes and use the ones with the
+            ! higher iteration number
+            errc = get_ccrestart_info(cc_F_lab(1,1,job_id),cc_i1,cc_n1,cc_e1)
+            errc = get_ccrestart_info(cc_F_lab(2,1,job_id),cc_i2,cc_n2,cc_e2)
+
+            if (cc_i1 == 0 .and.  cc_i2==0)then
+               restart = .false.
+            else if (cc_i1 > cc_i2)then
+               lab        = cc_F_lab(1,1,job_id)
+               iter_start = cc_i1
+               norm       = cc_n1
+               energy     = cc_e1
+            else if (cc_i1 < cc_i2)then
+               lab        = cc_F_lab(2,1,job_id)
+               iter_start = cc_i2
+               norm       = cc_n2
+               energy     = cc_e2
+            else
+               call lsquit("ERROR(get_guess_vectors_singles): this is not supposed to happen",DECinfo%output)
+            endif
          endif
+
+      else
+
+         restart = .false.
+
       endif
 
    else
+
       restart = .false.
+
    endif DECrestart
 
-
-   if(readfile1)then
+   if( restart )then
       errc = tensor_read(t1,label=lab)
       ! Transform to the basis used in the solver
       call tensor_transform_basis([Uo,Uv],2, [t1], [[2,1]], [[1,1]], 2, 1,bg=mem_is_background_buf_init())
@@ -4012,7 +4022,8 @@ subroutine get_guess_vectors_singles(nb,ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,t
       if(get_multipliers)then
          select case(ccmodel)
          case(MODEL_CCSD)
-            call array_reorder_2d(-2.0E0_realk,ovf%elm2,no,nv,[2,1],0.0E0_realk,t1%elm2)
+            call tensor_cp_data(ovf,t1,[2,1])
+            call tensor_scale(t1,-2.0E0_realk)
          case default
             call tensor_zero(t1)
          end select
@@ -4024,9 +4035,10 @@ subroutine get_guess_vectors_singles(nb,ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,t
             call tensor_zero(t1)
          end select
 
+         ! TODO: write a tensor routine for this 
          if(prec)then
-            do a=1,nv
-               do i=1,no
+            do a=1,t1%dims(1)
+               do i=1,t1%dims(2) 
 
                   t1%elm2(a,i) = t1%elm2(a,i)/( oof%elm2(i,i) - vvf%elm2(a,a) ) 
 
@@ -4040,19 +4052,31 @@ subroutine get_guess_vectors_singles(nb,ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,t
 end subroutine get_guess_vectors_singles
 
 
-!> \brief should be a general subroutine to get the guess amplitudes when
-! starting up a CCSD or CC2 calculation and checks for files which contain
-! amplitudes of a previous calculation.
+!> \brief The current start vectors will generate (or read) a start vetor for
+! the specified model and job (amplitudes or multipliers)
+! 
+! Input:
+!       ccmodel    - the model specifier (CC2, CCSD ...)
+!       job        - the job specifier (amplitudes or multipliers)
+!       prec       - do we use preconditioning
+!       oof        - occupied-occupied Fock block
+!       vvf        - virtual-virtual Fock block
+!       vof        - virtual-occupied Fock block (not necessarily zero)
+!       ovf        - occupied-virtual Fock block (not necessarily zero)
+!       mylsitem   - integral info for generating the starting guess
+! Output:
+!       t1         - starting guess or restart amplitudes
+!       norm       - untouched for a starting guess or the residual norm of the iteration of restart
+!       energy     - untouched for a starting guess or the energy of the iteration of restart
+!       restart    - if a restart has been requested, did we actually use restart amplitudes (or is it starting guess)
+!       iter_start - the iteration of the restart
 !
-! (Nov. 2015: divided into singles and doubles routines by Pablo Baudin)
 !> \author Patrick Ettenhuber 
-!> \date December 2012
-subroutine get_guess_vectors_doubles(nb,ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,iajb,t2, &
-      & norm,energy,restart,iter_start,local,mylsitem,safefilet21,safefilet22,safefilet2f)
+!> \date January 2016
+subroutine get_guess_vectors_doubles(ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,iajb,t2, &
+      & norm,energy,restart,iter_start,local,mylsitem)
 
    implicit none
-   !> number of basis function
-   integer, intent(in) :: nb
    !> coupled cluster model
    integer, intent(in) :: ccmodel
    !> JOB done by the solver
@@ -4060,7 +4084,7 @@ subroutine get_guess_vectors_doubles(nb,ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,i
    !>  Use preconditioner
    logical, intent(in) :: prec
    !> unitary transformation matrices - indices: (local,pseudo-canonical)
-   real(realk), intent(inout) :: Uo(:,:),Uv(:,:)
+   type(tensor), intent(in) :: Uo,Uv
    !> MO fock matrix
    type(tensor), intent(inout) :: oof,vvf,vof,ovf
    !> two electron integrals
@@ -4079,135 +4103,87 @@ subroutine get_guess_vectors_doubles(nb,ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,i
    logical, intent(in) :: local
    !> integral info
    type(lsitem), intent(inout) :: mylsitem
-   !> the filenames to check for valid doubles amplitudes
-   character(3),intent(in),optional :: safefilet21,safefilet22,safefilet2f
 
    !> local variables
-   integer :: no,nv,saved_nel21,saved_nel22,saved_nel2f
-   integer(8) :: fu_t21,fu_t22,fu_t2,fu_t2f
-   logical(8) :: file_status21,file_status22,file_status2f
-   integer(8) :: saved_iter21,saved_iter22,saved_iter2f
-   logical :: file_exists21,file_exists22,file_exists2f,readfile2
-   logical :: all_doubles, fin2_exists, get_multipliers, use_bg
-   character(11) :: fullname21, fullname22, fin2
-   character(tensor_MSG_LEN) :: msg
+   !> local variables
+   integer      :: cc_i1, cc_i2, errc, job_id
+   real(realk)  :: cc_n1, cc_e1, cc_n2, cc_e2
+   character(3) :: lab
+   logical      :: fn_exists, get_multipliers
 
-   all_doubles=present(safefilet21).and.present(safefilet22).and.present(safefilet2f)
-   get_multipliers = (JOB == SOLVE_MULTIPLIERS)
-   use_bg = (mem_is_background_buf_init()) .and. (mem_get_bg_buf_free() > t2%nelms)
+   select case(job)
+   case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO)
+      job_id = 1
+      get_multipliers = .false.
+   case(SOLVE_MULTIPLIERS)
+      job_id = 2
+      get_multipliers = .true.
+   end select
 
-   !print *,"CHECK INPUT",safefilet11,safefilet12,all_singles
-   fu_t21=121
-   fu_t22=122
-   fu_t2f=123
-   nv=t2%dims(1)
-   no=t2%dims(3)
+   iter_start = 0
+   DECrestart: if(DECinfo%DECrestart)then
 
-   !errc = get_ccrestart_info(cc_F_lab(j,i),cc_i(j,i),cc_n(j,i),cc_e(j,i))
+      restart = .true.
+      inquire(file=cc_fn, exist=fn_exists, iostat=errc)
 
-   iter_start=0
-   !check for safe files of the amplitudes in the current directory and read
-   !them if they exist and ok
-   readfile2 = .false.
+      if( fn_exists ) then
 
-   if(DECinfo%DECrestart)then
+         !check for converged
+         errc = get_ccrestart_info(cc_F_lab(3,2,job_id),cc_i1,cc_n1,cc_e1)
 
-      !CHECK IF THERE ARE CONVERGED AMPLITUDES AVAILABLE
-      if (all_doubles) then
-         fin2=safefilet2f//'.restart'
-         INQUIRE(FILE=fin2,EXIST=file_exists2f)
-         if(file_exists2f)then
+         if( cc_i1 /= 0 ) then
 
-            file_status2f=.true.
-            OPEN(fu_t2f,FILE=fin2,STATUS='OLD',FORM='UNFORMATTED')
-            READ(fu_t2f)saved_iter2f
-            READ(fu_t2f)saved_nel2f
-            if(saved_nel2f/=no**2*nv**2)then
-               print *,"WARNING(ccsolver_par):wrong dimensions in final doubles amplitudes file,&
-                  & checking previous iterations"
-            else
-               fu_t2=fu_t2f
-               readfile2=.true.
-            endif
-            iter_start = int(saved_iter2f)
-         endif
-      end if
+            lab        = cc_F_lab(3,1,job_id)
+            iter_start = cc_i1
+            norm       = cc_n1
+            energy     = cc_e1
 
-      !THEN CHECK IF THERE ARE AMPLITUDES FROM OTHER ITERATIONS AVAILALBE
-      if(all_doubles.and..not.readfile2)then
-
-         fullname21=safefilet21//'.restart'
-         fullname22=safefilet22//'.restart'
-
-         file_status21=.false.
-         INQUIRE(FILE=fullname21,EXIST=file_exists21)
-         if(file_exists21)then
-            file_status21=.true.
-            OPEN(fu_t21,FILE=fullname21,STATUS='OLD',FORM='UNFORMATTED')
-            READ(fu_t21)saved_iter21
-            READ(fu_t21)saved_nel21
-            if(saved_nel21/=no*no*nv*nv)then
-               call lsquit("ERROR(ccsolver_par):wrong dimensions in amplitude &
-                  &file",DECinfo%output)
-            endif
-         endif
-
-         file_status22=.false.
-         INQUIRE(FILE=fullname22,EXIST=file_exists22)
-         if(file_exists22)then
-            file_status22=.true.
-            OPEN(fu_t22,FILE=fullname22,STATUS='OLD',FORM='UNFORMATTED')
-            READ(fu_t22)saved_iter22
-            READ(fu_t22)saved_nel22
-            if(saved_nel22/=no*no*nv*nv)then
-               call lsquit("ERROR(ccsolver_par):wrong dimensions in amplitude &
-                  &file",DECinfo%output)
-            endif
-         endif
-
-         !CHECK WHICH IS THE PREFERRED FILE TO READ
-         if(file_status21.and.file_status22)then
-            if(saved_iter21>saved_iter22)then
-               iter_start=int(saved_iter21)
-               fu_t2=fu_t21
-               CLOSE(fu_t22)
-               readfile2=.true.
-            else
-               iter_start=int(saved_iter22)
-               fu_t2=fu_t22
-               CLOSE(fu_t21)
-               readfile2=.true.
-            endif
-            WRITE(DECinfo%output,'("RESTARTING CC CALCULATION WITH TRIAL-VECS FROM: ",I3)')iter_start
-         else if(file_status21)then
-            iter_start=int(saved_iter21)
-            fu_t2=fu_t21
-            WRITE(DECinfo%output,'("RESTARTING CC CALCULATION WITH TRIAL-VECS FROM: ",I3)')iter_start
-            readfile2=.true.
-         else if(file_status22)then
-            iter_start=int(saved_iter22)
-            fu_t2=fu_t22
-            WRITE(DECinfo%output,'("RESTARTING CC CALCULATION WITH TRIAL-VECS FROM: ",I3)')iter_start
-            readfile2=.true.
          else
-            iter_start=0
-         endif  
+            ! check the alternately saved amplitudes and use the ones with the
+            ! higher iteration number
+            errc = get_ccrestart_info(cc_F_lab(1,2,job_id),cc_i1,cc_n1,cc_e1)
+            errc = get_ccrestart_info(cc_F_lab(2,2,job_id),cc_i2,cc_n2,cc_e2)
+
+            if (cc_i1 == 0 .and.  cc_i2==0)then
+
+               restart = .false.
+
+            else if (cc_i1 > cc_i2)then
+
+               lab        = cc_F_lab(1,2,job_id)
+               iter_start = cc_i1
+               norm       = cc_n1
+               energy     = cc_e1
+
+            else if (cc_i1 < cc_i2)then
+
+               lab        = cc_F_lab(2,2,job_id)
+               iter_start = cc_i2
+               norm       = cc_n2
+               energy     = cc_e2
+
+            else
+               call lsquit("ERROR(get_guess_vectors_singles): this is not supposed to happen",DECinfo%output)
+            endif
+         endif
+
+      else
+
+         restart = .false.
+
       endif
 
-   endif
+   else
+
+      restart = .false.
+
+   endif DECrestart
 
 
-   if(readfile2)then
-      ! allocate dense part of t2 array:
-      if (.not.local) call tensor_allocate_dense(t2,bg=use_bg)
-      READ(fu_t2) t2%elm1
-      READ(fu_t2) norm
-      READ(fu_t2) energy
-      CLOSE(fu_t2)
-      ! mv dense part to tiles:
-      call local_can_trans(no,nv,nb,Uo,Uv,vvoo=t2%elm1)
-      if (.not.local) call tensor_mv_dense2tiled(t2,.false.)
-      restart = .true.
+   if( restart )then
+      errc = tensor_read(t2,label=lab)
+      ! Transform to the basis used in the solver
+      call tensor_transform_basis([Uo,Uv],2, [t2], [[2,2,1,1]], [[1,1,1,1]], 4, 1,bg=mem_is_background_buf_init())
    else
       if(get_multipliers)then
          select case(ccmodel)
@@ -4219,7 +4195,11 @@ subroutine get_guess_vectors_doubles(nb,ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,i
       else
          select case(ccmodel)
          case(MODEL_MP2,MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT)
+
             call get_starting_guess( iajb, t2, oof, vvf, local, "MP2AMP", prec )
+            energy = get_mp2_energy(t2,iajb)
+            write (DECinfo%output,'("CC Info: MP2 Energy: ",g10.7)') energy
+
          case default
             call tensor_zero(t2)
          end select
@@ -4395,25 +4375,41 @@ function update_ccrestart_info(label,iter,norm,e) result(errc)
    ! intermediate storage for the info
    integer,     dimension(size(cc_F_lab,dim=1),size(cc_F_lab,dim=2),size(cc_F_lab,dim=3)) :: cc_i 
    real(realk), dimension(size(cc_F_lab,dim=1),size(cc_F_lab,dim=2),size(cc_F_lab,dim=3)) :: cc_n, cc_e
+   character(3)       :: lab
+   integer(kind=long) :: it
 
    inquire(file=cc_fn, exist=fn_existed, iostat=errc)
    if( errc /= 0 ) call lsquit("ERROR(update_ccrestart_info): inquire failed",decinfo%output)
 
    found_label=.false.
+   ! Initialize the info and identify the label, then delete the old file
+   cc_i = 0
+   cc_n = 0.0E0_realk
+   cc_e = 0.0E0_realk
+
    if( fn_existed )then
-      ! Read the existing info and identify the label, then delete the old file
+
+      ! Read the existing info and identify the label, then delete the old file,
+      ! also find the label
 
       open(unit=cc_fu,file=cc_fn,access="stream",status='old',form='unformatted',action="read",iostat=errc)
       if( errc /= 0 ) call lsquit("ERROR(update_ccrestart_info): open 1 failed",decinfo%output)
+
 
       do k = 1, size(cc_F_lab,dim=3)
          do j = 1, size(cc_F_lab,dim=2)
             do i = 1, size(cc_F_lab,dim=1)
 
-               errc = get_ccrestart_info(cc_F_lab(i,j,k),cc_i(i,j,k),cc_n(i,j,k),cc_e(i,j,k))
-               if( errc /= 0 ) call lsquit("ERROR(update_ccrestart_info): reading failed",decinfo%output)
+               ! Read information from file
+               read(unit=cc_fu,iostat=errc) lab,it,cc_n(i,j,k),cc_e(i,j,k)
+               cc_i(i,j,k) = it
 
-               if(cc_F_lab(i,j,k) == label)then
+               ! check for errors
+               if( errc /= 0 )              call lsquit("ERROR(update_ccrestart_info): reading failed",decinfo%output)
+               if( lab /= cc_F_lab(i,j,k) ) call lsquit("ERROR(update_ccrestart_info): file damaged",decinfo%output)
+
+               ! get label indices
+               if( lab  == label )then
                   i_upd = i
                   j_upd = j
                   k_upd = k
@@ -4424,15 +4420,13 @@ function update_ccrestart_info(label,iter,norm,e) result(errc)
          enddo
       enddo
 
+      ! Delete the old file
       close(unit=cc_fu,status="delete",iostat=errc)
       if( errc /= 0 ) call lsquit("ERROR(update_ccrestart_info): delete failed",decinfo%output)
 
    else
-      ! Initialize the info and identify the label, then delete the old file
-      cc_i = 0
-      cc_n = 0.0E0_realk
-      cc_e = 0.0E0_realk
 
+      ! Find the label
       outer_loop: do k = 1, size(cc_F_lab,dim=3)
          do j = 1, size(cc_F_lab,dim=2)
             do i = 1, size(cc_F_lab,dim=1)
@@ -4451,9 +4445,19 @@ function update_ccrestart_info(label,iter,norm,e) result(errc)
 
    endif
 
-   if(.not. found_label) call lsquit("ERROR(update_ccrestart_info): label not present in cc_F_lab",decinfo%output)
 
-   open(unit=cc_fu,file=cc_fn,access="stream",status='new',form='unformatted',action="write",iostat=errc)
+   if(found_label)then
+      ! Update info for this one
+      cc_i(i_upd,j_upd,k_upd) = iter
+      cc_n(i_upd,j_upd,k_upd) = norm
+      cc_e(i_upd,j_upd,k_upd) = e
+   else
+      call lsquit("ERROR(update_ccrestart_info): label not present in cc_F_lab",decinfo%output)
+   endif
+
+
+   ! Write the new file with the updated info
+   open(unit=cc_fu,file=cc_fn,access="stream",status='replace',form='unformatted',action="write",iostat=errc)
    if( errc /= 0 ) call lsquit("ERROR(update_ccrestart_info): open 2 failed",decinfo%output)
 
    do k = 1, size(cc_F_lab,dim=3)
@@ -4496,13 +4500,14 @@ function get_ccrestart_info(label,iter,norm,e) result(errc)
 
    ! indexing
    integer :: i, j, k, i_upd, j_upd, k_upd
-   logical :: fn_existed, is_open, is_read
+   logical :: fn_existed, is_open, is_read, lab_found
 
    ! intermediate storage for the info
    integer,     dimension(size(cc_F_lab,dim=1),size(cc_F_lab,dim=2),size(cc_F_lab,dim=3)) :: cc_i 
    real(realk), dimension(size(cc_F_lab,dim=1),size(cc_F_lab,dim=2),size(cc_F_lab,dim=3)) :: cc_n, cc_e
    character(3)       :: l
-   integer(kind=long) :: iter_long
+   integer(kind=long) :: iter_read
+   real(realk)        :: norm_read, e_read
    character(20) :: rd
    
    inquire(file=cc_fn, exist=fn_existed, opened=is_open, read=rd,iostat=errc)
@@ -4518,23 +4523,35 @@ function get_ccrestart_info(label,iter,norm,e) result(errc)
       if( errc /= 0 ) call lsquit("ERROR(get_ccrestart_info): open failed",decinfo%output)
    endif
 
+   lab_found = .false.
    outer_dim:  do k = 1, size(cc_F_lab,dim=3)
       do j = 1, size(cc_F_lab,dim=2)
          do i = 1, size(cc_F_lab,dim=1)
 
-            if(cc_F_lab(i,j,k) == label)then
+            read(cc_fu,iostat=errc) l, iter_read, norm_read, e_read
+            if( errc /= 0 ) call lsquit("ERROR(get_ccrestart_info): reading failed",decinfo%output)
+
+            if( l  == label )then
                i_upd = i
                j_upd = j
                k_upd = k
-               read(cc_fu,iostat=errc) l,iter_long,norm,e
-               if( errc /= 0 ) call lsquit("ERROR(update_ccrestart_info): writing failed",decinfo%output)
-               iter = iter_long
+
+               iter = iter_read
+               norm = norm_read
+               e    = e_read
+
+               lab_found = .true.
+
                exit outer_dim
             endif
 
          enddo
       enddo
    enddo outer_dim
+
+   if(.not. lab_found )then
+      call lsquit("ERROR(get_ccrestart_info): label not found",decinfo%output)
+   endif
 
    if(.not. is_open )then
       close(unit=cc_fu,status="keep",iostat=errc)
