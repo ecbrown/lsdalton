@@ -4356,6 +4356,10 @@ contains
        write(wunit) fragment%REDfrags(i)%FOT
     end do
 
+    !Only for Atomic Fragments 
+    IF(DECinfo%AFOC.AND.((.NOT.fragment%pairfrag).AND.(.NOT.fragment%pairesti)))THEN
+       write(wunit) fragment%E_AFOC
+    ENDIF
 
   end subroutine fragment_write_data
 
@@ -4615,8 +4619,10 @@ contains
        call read_64bit_to_int(runit,fragment%REDfrags(i)%nvirtAOS,fragment%REDfrags(i)%virtAOSidx)
        read(runit) fragment%REDfrags(i)%FOT
     end do
-
-
+    !Only for Atomic Fragments 
+    IF(DECinfo%AFOC.AND.((.NOT.fragment%pairfrag).AND.(.NOT.fragment%pairesti)))THEN
+       read(runit) fragment%E_AFOC
+    ENDIF
   end subroutine fragment_read_data
 
 
