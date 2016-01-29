@@ -477,8 +477,6 @@ contains
                 call atomic_fragment_init_basis_part(nvirt, nocc, OccOrbitals,&
                      & virtOrbitals,MyMolecule,mylsitem,AtomicFragments(atomA))
 
-                  print *,"Dec driver slave"
-
                 call get_number_of_integral_tasks_for_mpi(AtomicFragments(atomA),ntasks)
                 no = AtomicFragments(atomA)%noccAOS
                 nv = AtomicFragments(atomA)%nvirtAOS

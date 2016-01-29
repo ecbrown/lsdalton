@@ -416,7 +416,6 @@ contains
     if(DoBasis) then
        call atomic_fragment_init_basis_part(nvirt, nocc, OccOrbitals,virtOrbitals,&
             & MyMolecule,mylsitem,fragment)
-       print *,"in atomic_fragment_init_orbital_specific"
     else
        fragment%BasisInfoIsSet=.false.
     end if
@@ -2505,8 +2504,6 @@ contains
     ! Basis info has now been set
     fragment%BasisInfoIsSet=.true.
 
-    print *,"Done with atomic_fragment_init_basis_part"
-    
   end subroutine atomic_fragment_init_basis_part
 
 
@@ -4163,8 +4160,6 @@ contains
        ! Local orbitals
        call fragment_basis_point_to_LOs(Fragment)
     end if
-
-    print *,"DONE WITH THIS"
 
   end subroutine atomic_fragment_basis
 

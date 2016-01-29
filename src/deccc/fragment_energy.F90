@@ -89,8 +89,6 @@ contains
     call atomic_fragment_init_basis_part(nvirt, nocc, OccOrbitals,&
          & virtOrbitals,MyMolecule,mylsitem,MyFragment)
 
-      print *,"in fragment energy"
-     
     ! Attach fragments singles amplitudes to fragment structure
     ! if long-range singles polarization effects are requested.
     if(DECinfo%SinglesPolari) then
