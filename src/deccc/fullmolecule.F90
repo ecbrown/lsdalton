@@ -624,26 +624,14 @@ contains
     implicit none
     type(fullmolecule), intent(inout) :: molecule
     type(lsitem), intent(inout) :: mylsitem
-    integer :: nbasis
-    real(realk),pointer :: C(:,:)
-
-    nbasis = molecule%nbasis
 
     ! Get Fock matrix
     call molecule_get_fock(molecule,mylsitem)
-
-    ! Get orbitals
-    call mem_alloc(C,nbasis,nbasis)
-    IF(DECinfo%use_canonical)THEN
-       call dec_read_mat_from_file('cmo_orbitals.u',nbasis,nbasis,C)       
-    ELSE
-       call dec_read_mat_from_file('lcm_orbitals.u',nbasis,nbasis,C)
-    ENDIF
-    call molecule_generate_basis(molecule,C)
-    call mem_dealloc(C)
+    
+    ! Get basis from file
+    call molecule_generate_basis_file(molecule)
 
   end subroutine molecule_get_reference_state
-
 
 
 
@@ -1104,6 +1092,62 @@ contains
   end subroutine molecule_get_atomic_sizes
 
   !> \brief Set occupied and virtual MO orbitals in molecule type
+  subroutine molecule_generate_basis_file(molecule)
+
+    implicit none
+    !> Full molecule info
+    type(fullmolecule), intent(inout) :: molecule
+    integer :: nbasis,nocc,nvirt,i,j,k
+    integer :: tdim(2)
+    logical :: loc
+    integer :: offset, errc
+    character(14) :: fname
+    type(tensor_Ext_Fhandle) :: fh
+
+    loc = .not.molecule%mem_distributed
+    tdim = [mol_block_size,mol_block_size]
+
+    nbasis = molecule%nbasis
+    nocc = molecule%nocc
+    nvirt = molecule%nvirt
+
+    if(DECinfo%use_canonical)then
+       fname = 'cmo_orbitals.u'
+    else
+       fname = 'lcm_orbitals.u'
+    endif
+
+    ! Read occupied block
+    call tensor_minit(molecule%Co,[nbasis,nocc ],2, local=loc, atype="TDAR",tdims=tdim)
+
+    ! Init external file handle with 2 64bit integers offset
+    call tensor_Ext_Fhandle_init(fh,fname, 8*2, label = fname(1:12)//" occ")
+
+    ! Read file into the tensor format
+    errc = tensor_read(molecule%Co,ext_file=fh)
+
+    if(errc /= 0) call lsquit("ERROR(molecule_generate_basis_file): reading occ orbitals failed",DECinfo%output)
+
+    call tensor_Ext_Fhandle_free(fh)
+
+
+
+    ! Read Virtual Block
+    call tensor_minit(molecule%Cv,[nbasis,nvirt],2, local=loc, atype="TDAR",tdims=tdim)
+
+    ! Init external file handle with 2 64bit integers + nbasis * nocc * double precision offset
+    call tensor_Ext_Fhandle_init(fh,fname, 8*2+nocc*nbasis*8, label = fname(1:12)//" vir")
+
+    ! Read file into the tensor format
+    errc = tensor_read(molecule%Cv,ext_file=fh)
+
+    if(errc /= 0) call lsquit("ERROR(molecule_generate_basis_file): reading virt orbitals failed",DECinfo%output)
+
+    call tensor_Ext_Fhandle_free(fh)
+
+  end subroutine molecule_generate_basis_file
+
+  !> \brief Set occupied and virtual MO orbitals in molecule type
   subroutine molecule_generate_basis(molecule,C)
 
     implicit none
@@ -1181,8 +1225,8 @@ contains
      !     & molecule%fock,molecule%oofock)
 
      call tensor_minit(tmp, [nbasis,nocc], 2, local=loc, atype='TDAR',tdims=tdim  )
-     call tensor_contract(1.0E0_realk,molecule%fock,molecule%Co,[2],[1],1,0.0E0_realk,tmp,ord,force_sync=.true.)
-     call tensor_contract(1.0E0_realk,molecule%Co,tmp,[1],[1],1,0.0E0_realk,molecule%oofock,ord,force_sync=.true.)
+     call tensor_contract(tmp,"T(alpha,j)=F(alpha,beta)*C(beta,j)",molecule%fock,molecule%Co,force_sync=.true.)
+     call tensor_contract(molecule%oofock,"F(i,j)=C(alpha,i)*T(alpha,j)",molecule%Co,tmp,force_sync=.true.)
      call tensor_free(tmp)
 
 
@@ -1192,8 +1236,8 @@ contains
      !     & molecule%fock,molecule%qqfock)
 
      call tensor_minit(tmp, [nbasis,nvirt], 2, local=loc, atype='TDAR',tdims=tdim  )
-     call tensor_contract(1.0E0_realk,molecule%fock,molecule%Cv,[2],[1],1,0.0E0_realk,tmp,ord,force_sync=.true.)
-     call tensor_contract(1.0E0_realk,molecule%Cv,tmp,[1],[1],1,0.0E0_realk,molecule%vvfock,ord,force_sync=.true.)
+     call tensor_contract(tmp,"T(alpha,b)=F(alpha,beta)*C(beta,b)",molecule%fock,molecule%Cv,force_sync=.true.)
+     call tensor_contract(molecule%oofock,"F(a,b)=C(alpha,a)*T(alpha,b)",molecule%Cv,tmp,force_sync=.true.)
      call tensor_free(tmp)
 
   end subroutine molecule_mo_fock
