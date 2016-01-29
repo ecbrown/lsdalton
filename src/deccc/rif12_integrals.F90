@@ -132,6 +132,7 @@ contains
     !> TMP 
     integer :: ix, iy, i, j, m, n, k, l, p, q, c, r, s, t, a, b
     real(realk) :: E_21, E_21C, E_22, E_23, E_F12
+    real(realk) :: E_MP2F12_geminal,E_CCSDF12, EVa,EVb,EVc
     real(realk) :: tmp, energy, tmp2
     real(realk) :: temp
     real(realk) :: rimp2_energy
@@ -755,7 +756,7 @@ contains
     mp2f12_energy = mp2f12_energy  + EB2
     WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(B2,RI) = ',EB2
     mp2f12_energy = mp2f12_energy  + EB3
-    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B3,RI) = ',EB3
+    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(B3,RI) = ',EB3
     WRITE(*,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(B2,RI) = ',EB2
     WRITE(*,'(A50,F20.13)')'DEC RIMP2F12 Energy contribution: E(B3,RI) = ',EB3
 #endif
@@ -1469,7 +1470,7 @@ contains
        write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term2:  ", EV2
        write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term3:  ", EV3
        write(DECinfo%output,'(1X,a,g25.16)') " E21_V_term4:  ", EV4
-       write(DECinfo%output,'(1X,a,g25.16)') " E21_C_term1and2:  ", EC1C2
+       write(DECinfo%output,'(1X,a,g25.16)') " E21_C_term:   ", EC1C2
        write(DECinfo%output,'(1X,a,g25.16)') '----------------------------------------'
        write(DECinfo%output,'(1X,a,g25.16)') " E21_Vsum:     ", E_21 + EC1C2
     end if
@@ -1567,8 +1568,8 @@ contains
        ABdecompCreateF = .FALSE.
        call ContractOne4CenterF12IntegralsRIV1a_dec(NBA,noccEOS,nvirtAOS,nocvAOS,noccAOStot,CalphaF,Taibj,EV1a,dopair_occ)
        !call mem_dealloc(CalphaF)
-       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV1a = ', EV1a
-       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV1a = ', EV1a
+       WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV1a = ', EV1a
+       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV1a = ', EV1a
 
        !==============================================================
        != Term v2a: Vij^ab_v2a = Gijpq * Rpqab  G = r12^-1,  R = f12 =
@@ -1608,8 +1609,8 @@ contains
                 &,noccAOStot,CalphaR,CalphaG,Taibj,EV2a,dopair_occ)
        !call mem_dealloc(CalphaR)
        !call mem_dealloc(CalphaG)
-       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV2a = ', EV2a
-       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV2a = ', EV2a
+       WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV2a = ', EV2a
+       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV2a = ', EV2a
 
        !==============================================================
        != Term v3a+v4a: Vij^ab_v3a = Gijmc * Rmcab                   =
@@ -1647,10 +1648,10 @@ contains
        !call mem_dealloc(CalphaG)
        !call mem_dealloc(CalphaRcabsMO)
        !call mem_dealloc(CalphaGcabsMO)
-       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV3a = ', EV3a
-       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV4a = ', EV4a
-       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV3a = ', EV3a
-       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV4a = ', EV4a
+       WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV3a = ', EV3a
+       WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV4a = ', EV4a
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV3a = ', EV3a
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV4a = ', EV4a
 
        !==============================================================
        != Term C-term: Cij^ab = Xijab + Xjiba                        =
@@ -1665,50 +1666,50 @@ contains
        call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGcabsMO,m,Fac,n,0.0E0_realk,CalphaT,m)
        call ContractTwo4CenterF12IntegralsRIC1aC2a_dec(nBA,noccEOS,nvirtAOS,nocvAOS, &
                                 & noccAOStot,CalphaG,CalphaT,Taibj,EC1a2a,dopair_occ)
-       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EC1a2a = ', EC1a2a
-       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EC1a2a = ', EC1a2a
+       WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EC1a2a = ', EC1a2a
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EC1a2a = ', EC1a2a
        call mem_dealloc(CalphaT)
 
        !==============================================================
        != Term v1b: Vij^ia_1b = Fijia                                =
        !==============================================================
        call ContractOne4CenterF12IntegralsRIV1b_dec(NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,CalphaF,Tai,EV1b,dopair_occ)
-       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV1b = ', EV1b
-       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV1b = ', EV1b
+       WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV1b = ', EV1b
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV1b = ', EV1b
 
        !==============================================================
        != Term v2b: Vij^ia_2b = Fijia                                =
        !==============================================================
        call ContractTwo4CenterF12IntegralsRIV2b_dec(NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,&
                         & CalphaR,CalphaG,Tai,EV2b,dopair_occ)
-       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV2b = ', EV2b
-       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV2b = ', EV2b
+       WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV2b = ', EV2b
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV2b = ', EV2b
 
        !==============================================================
        != Term v3b+v4b: Vij^ia_v3b = Gijmc * Rmcia                   =
        !==============================================================
        call ContractTwo4CenterF12IntegralsRIV3bV4b_dec(NBA,NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,ncabsMO,&
        & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Tai,EV3b,EV4b,dopair_occ)
-       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV3b = ', EV3b
-       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV4b = ', EV4b
-       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV3b = ', EV3b
-       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV4b = ', EV4b
+       WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV3b = ', EV3b
+       WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV4b = ', EV4b
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV3b = ', EV3b
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV4b = ', EV4b
 
        !==============================================================
        != Term v1c: Vij^aj_v1c = Fijai                               =
        !==============================================================
        call ContractOne4CenterF12IntegralsRIV1c_dec(NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,CalphaF,Tai,EV1c,dopair_occ)
        call mem_dealloc(CalphaF)
-       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV1c = ', EV1c
-       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV1c = ', EV1c
+       WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV1c = ', EV1c
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV1c = ', EV1c
 
        !==============================================================
        != Term v2c: Vij^aj_v2c = Riapq*Gijpq                         =
        !==============================================================
        call ContractTwo4CenterF12IntegralsRIV2c_dec(NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,CalphaR, &
                                  & CalphaG,Tai,EV2c,dopair_occ)
-       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV2c = ', EV2c
-       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV2c = ', EV2c
+       WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV2c = ', EV2c
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV2c = ', EV2c
 
        !==============================================================
        != Term v3c+v4c: Vij^aj_v3c = Gijmc * Rmcai                   =
@@ -1721,21 +1722,62 @@ contains
        call mem_dealloc(CalphaRcabsMO)
        call mem_dealloc(CalphaGcabsMO)
 
-       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV3c = ', EV3c
-       WRITE(*,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV4c = ', EV4c
+       WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV3c = ', EV3c
+       WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV4c = ', EV4c
 
-       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV3c = ', EV3c
-       WRITE(DECinfo%output,'(A50,F20.13)')'DEC CCSD(2)_RI Energy contribution: EV4c = ', EV4c
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV3c = ', EV3c
+       WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV4c = ', EV4c
 
+       EVa = EV1a + EV2a + EV3a + EV4a
+       EVb = EV1b + EV2b + EV3b + EV4b
+       EVc = EV1c + EV2c + EV3c + EV4c
 
+       E_MP2F12_geminal  = E_21+E_22+E_23
+       E_CCSDF12 = EVa + EVb + EVc + EC1a2a
 
+       print *, '----------------------------------------'
+       print *, ' E21 CCSD Viajb-terms (DEBUG)           '
+       print *, '----------------------------------------'
+       print *, ' E21_Viajb_term1: ', EV1a
+       print *, ' E21_Viajb_term2: ', EV2a
+       print *, ' E21_Viajb_term3: ', EV3a
+       print *, ' E21_Viajb_term4: ', EV4a
+       print *, ' E21_Ciajb_term1: ', EC1a2a
+       print *, '----------------------------------------'
+       print *, ' sum: ', EV1a+EV2a+EV3a+EV4a+EC1a2a
+       print *, '----------------------------------------'
+       print *, ' E21 CCSD Viija_terms (DEBUG)           '
+       print *, '----------------------------------------'
+       print *, ' E21_Viija_term1: ', EV1b
+       print *, ' E21_Viija_term2: ', EV2b
+       print *, ' E21_Viija_term3: ', EV3b
+       print *, ' E21_Viija_term4: ', EV4b
+       print *, '----------------------------------------'
+       print *, ' sum: ', EV1b+EV2b+EV3b+EV4b
+       print *, '----------------------------------------'
+       print *, '  E21 CCSD Viajj_terms (DEBUG)          '
+       print *, '----------------------------------------'
+       print *, 'E21_Viajj_term1: ', EV1c
+       print *, 'E21_Viajj_term2: ', EV2c
+       print *, 'E21_Viajj_term3: ', EV3c
+       print *, 'E21_Viajj_term4: ', EV4c
+       print *, '----------------------------------------'
+       print *, 'sum: ', EV1c + EV2c + EV3c + EV4c
+       print *, '----------------------------------------'
+       print *, '      CCSD(2)_F12 Correction  Summary   '
+       print *, '----------------------------------------'
+       write(*,'(1X,a,f20.10)') 'E_MP2-F12(geminal)    : ', E_MP2F12_geminal
+       write(*,'(1X,a,f20.10)') 'E21                   : ', E_21
+       write(*,'(1X,a,f20.10)') 'E22 + E23             : ', E_22 + E_23
+       write(*,'(1X,a,f20.10)') 'EC1a2a                : ', EC1a2a
+       print *, '----------------------------------------'
+       write(*,'(1X,a,f20.10)') 'Delta E_CCSD(2)_F12   : ', E_CCSDF12
+       print *, '----------------------------------------'
+       write(*,'(1X,a,f20.10)') 'E_corr CCSDF12(2)_F12 : ', E_MP2F12_geminal + E_CCSDF12
+       print *, '----------------------------------------'
 
-
-
-
-
-     
-
+       !> Setting the CCSD(2)_F12 correction
+       Myfragment%energies(FRAGMODEL_RICCSDF12) = E_MP2F12_geminal + E_CCSDF12
 
     endif
 
