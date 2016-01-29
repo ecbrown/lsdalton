@@ -502,37 +502,44 @@ contains
     type(fullmolecule), intent(inout) :: molecule
     !> LSitem
     type(lsitem), intent(inout) :: mylsitem
+
     integer :: nbasis
     logical :: fock_exist, loc
-    integer :: tdim(2)
+    integer :: tdim(2), errc
+    type(tensor_Ext_Fhandle) :: fh
 
     loc = .not.molecule%mem_distributed
     tdim = [mol_block_size,mol_block_size]
 
     ! Init stuff
     nbasis = molecule%nbasis
-    call tensor_minit(molecule%fock,[nbasis,nbasis],2, local=loc, atype="TDPD",tdims=tdim)
+    call tensor_minit(molecule%fock,[nbasis,nbasis],2, local=loc, atype="TDAR",tdims=tdim)
     inquire(file='fock.restart',exist=fock_exist)
+
 
     ! Read or construct fock matrix
     ! *****************************
     if(fock_exist) then
 
+       ! Init external file handle with 2 64bit integers offset
+       call tensor_Ext_Fhandle_init(fh,trim('fock.restart'),8*2,label="AO Fock")
+
        ! Read Fock matrix from file
-       if( .not. loc) print *,"WARNING(molecule_get_fock): reading to dense, this should be MPI I/O"
        write(DECinfo%output,*) 'Reading Fock matrix from file fock.restart...'
        write(DECinfo%output,*)
-       call dec_read_mat_from_file('fock.restart',nbasis,nbasis,molecule%fock%elm2)
+
+       ! Read file into the tensor format
+       errc = tensor_read(molecule%fock,ext_file=fh)
+
+       if(errc /= 0) call lsquit("ERROR(molecule_get_fock): reading fock matrix failed",DECinfo%output)
+
+       call tensor_Ext_Fhandle_free(fh)
 
     else
 
        call lsquit('molecule_get_fock: Fock matrix does not exist!',-1)
 
     end if
-
-    if(.not.loc)then
-       call tensor_mv_dense2tiled(molecule%fock,.true.,dealloc_local=.true.)
-    endif
 
   end subroutine molecule_get_fock
 
@@ -1237,7 +1244,7 @@ contains
 
      call tensor_minit(tmp, [nbasis,nvirt], 2, local=loc, atype='TDAR',tdims=tdim  )
      call tensor_contract(tmp,"T(alpha,b)=F(alpha,beta)*C(beta,b)",molecule%fock,molecule%Cv,force_sync=.true.)
-     call tensor_contract(molecule%oofock,"F(a,b)=C(alpha,a)*T(alpha,b)",molecule%Cv,tmp,force_sync=.true.)
+     call tensor_contract(molecule%vvfock,"F(a,b)=C(alpha,a)*T(alpha,b)",molecule%Cv,tmp,force_sync=.true.)
      call tensor_free(tmp)
 
   end subroutine molecule_mo_fock
