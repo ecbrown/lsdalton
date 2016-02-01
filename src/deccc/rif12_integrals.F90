@@ -241,7 +241,7 @@ contains
 #else
     FORCEPRINT = .FALSE.
 #endif    
-    call LSTIMER('START ',TS,TE,DECinfo%output,ForcePrint)
+    call LSTIMER('START DEC-RIMP2-F12: ',TS,TE,DECinfo%output,ForcePrint)
 
 #ifdef VAR_MPI
     master= (infpar%lg_mynum == infpar%master)
@@ -1397,7 +1397,7 @@ contains
     call mem_dealloc(CalphaD)
 
     call LSTIMER('DEC RIMP2:Step3',TS2,TE2,DECinfo%output,ForcePrint)
-    call LSTIMER('DEC RIMP2F12',TS,TE,DECinfo%output,ForcePrint)
+    call LSTIMER('STOP DEC-RIMP2-F12: ',TS,TE,DECinfo%output,ForcePrint)
 
 #ifdef VAR_MPI
    nbuf1 = 20
@@ -1550,6 +1550,9 @@ contains
 
     if(DECinfo%RIF12) then
 
+       call LSTIMER('START DEC-RICCSD(2)_/F12: ',TS,TE,DECinfo%output,ForcePrint)
+       call LSTIMER('START DEC-RICCSD(2)_/F12 V1a: ',TS2,TE2,DECinfo%output,ForcePrint)
+       
        !==============================================================
        != Term v1a: Vij^ab_v1a = Fijab                               =
        !==============================================================
@@ -1570,6 +1573,8 @@ contains
        !call mem_dealloc(CalphaF)
        WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV1a = ', EV1a
        WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV1a = ', EV1a
+
+       call LSTIMER('DEC-RICCSD(2)_/F12 V1a: ',TS2,TE2,DECinfo%output,ForcePrint)
 
        !==============================================================
        != Term v2a: Vij^ab_v2a = Gijpq * Rpqab  G = r12^-1,  R = f12 =
@@ -1597,7 +1602,6 @@ contains
        intspec(3) = 'R' !Regular AO basis function on center 4
        intspec(4) = 'G' !The Gaussian geminal operator g
        intspec(5) = 'G' !The Gaussian geminal operator g
-       !Unique: CalphaG(NBA,nocv,nocc)
 
        call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
        & FORCEPRINT,wakeslaves,CoEOS,noccEOS,Cfull,nocvAOS,&
@@ -1607,10 +1611,10 @@ contains
 
        call ContractTwo4CenterF12IntegralsRIV2a_dec(nBA,offset,noccEOS,nvirtAOS,nocvAOS & 
                 &,noccAOStot,CalphaR,CalphaG,Taibj,EV2a,dopair_occ)
-       !call mem_dealloc(CalphaR)
-       !call mem_dealloc(CalphaG)
        WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV2a = ', EV2a
        WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV2a = ', EV2a
+
+       call LSTIMER('DEC-RICCSD(2)_/F12 V2a: ',TS2,TE2,DECinfo%output,ForcePrint)
 
        !==============================================================
        != Term v3a+v4a: Vij^ab_v3a = Gijmc * Rmcab                   =
@@ -1644,15 +1648,12 @@ contains
 
        call ContractTwo4CenterF12IntegralsRIV3aV4a_dec(NBA,NBA,noccEOS,nvirtAOS,nocvAOS,noccAOStot,ncabsMO,&
        & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Taibj,EV3a,EV4a,dopair_occ)
-       !call mem_dealloc(CalphaR)
-       !call mem_dealloc(CalphaG)
-       !call mem_dealloc(CalphaRcabsMO)
-       !call mem_dealloc(CalphaGcabsMO)
        WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV3a = ', EV3a
        WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV4a = ', EV4a
        WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV3a = ', EV3a
        WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV4a = ', EV4a
 
+       call LSTIMER('DEC-RICCSD(2)_/F12 V3aV4a: ',TS2,TE2,DECinfo%output,ForcePrint)
        !==============================================================
        != Term C-term: Cij^ab = Xijab + Xjiba                        =
        !==============================================================
@@ -1669,6 +1670,8 @@ contains
        WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EC1a2a = ', EC1a2a
        WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EC1a2a = ', EC1a2a
        call mem_dealloc(CalphaT)
+       
+       call LSTIMER('DEC-RICCSD(2)_/F12 Cijab: ',TS2,TE2,DECinfo%output,ForcePrint)
 
        !==============================================================
        != Term v1b: Vij^ia_1b = Fijia                                =
@@ -1677,6 +1680,7 @@ contains
        WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV1b = ', EV1b
        WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV1b = ', EV1b
 
+       call LSTIMER('DEC-RICCSD(2)_/F12 V1b: ',TS2,TE2,DECinfo%output,ForcePrint)
        !==============================================================
        != Term v2b: Vij^ia_2b = Fijia                                =
        !==============================================================
@@ -1685,8 +1689,9 @@ contains
        WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV2b = ', EV2b
        WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV2b = ', EV2b
 
+       call LSTIMER('DEC-RICCSD(2)_/F12 V2b: ',TS2,TE2,DECinfo%output,ForcePrint)
        !==============================================================
-       != Term v3b+v4b: Vij^ia_v3b = Gijmc * Rmcia                   =
+       != Term v3b+v4b: Vij^ia_v3bv4b = Gijmc * Rmcia                   =
        !==============================================================
        call ContractTwo4CenterF12IntegralsRIV3bV4b_dec(NBA,NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,ncabsMO,&
        & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Tai,EV3b,EV4b,dopair_occ)
@@ -1695,6 +1700,7 @@ contains
        WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV3b = ', EV3b
        WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV4b = ', EV4b
 
+       call LSTIMER('DEC-RICCSD(2)_/F12 V3bV4b: ',TS2,TE2,DECinfo%output,ForcePrint)
        !==============================================================
        != Term v1c: Vij^aj_v1c = Fijai                               =
        !==============================================================
@@ -1702,7 +1708,8 @@ contains
        call mem_dealloc(CalphaF)
        WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV1c = ', EV1c
        WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV1c = ', EV1c
-
+       
+       call LSTIMER('DEC-RICCSD(2)_/F12 V1c: ',TS2,TE2,DECinfo%output,ForcePrint)
        !==============================================================
        != Term v2c: Vij^aj_v2c = Riapq*Gijpq                         =
        !==============================================================
@@ -1711,11 +1718,14 @@ contains
        WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV2c = ', EV2c
        WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV2c = ', EV2c
 
+       call LSTIMER('DEC-RICCSD(2)_/F12 V2c:  ',TS2,TE2,DECinfo%output,ForcePrint)
        !==============================================================
        != Term v3c+v4c: Vij^aj_v3c = Gijmc * Rmcai                   =
        !==============================================================
        call ContractTwo4CenterF12IntegralsRIV3cV4c_dec(NBA,NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,ncabsMO,&
        & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Tai,EV3c,EV4c,dopair_occ)
+
+       call LSTIMER('DEC-RICCSD(2)_/F12 V3cV4c: ',TS2,TE2,DECinfo%output,ForcePrint)
 
        call mem_dealloc(CalphaR)
        call mem_dealloc(CalphaG)
@@ -1778,6 +1788,8 @@ contains
 
        !> Setting the CCSD(2)_F12 correction
        Myfragment%energies(FRAGMODEL_RICCSDF12) = E_MP2F12_geminal + E_CCSDF12
+    
+       call LSTIMER('START DEC-RICCSD(2)_/F12: ',TS,TE,DECinfo%output,ForcePrint)
 
     endif
 
@@ -1795,8 +1807,7 @@ contains
     call mem_dealloc(CMO_CABS)
     call mem_dealloc(CMO_RI)
     call mem_dealloc(dopair_occ)
-
-
+ 
   end subroutine get_rif12_fragment_energy
 
   subroutine BuildKval(dopair_occ,noccEOS,Kval,noccpair,dopair)

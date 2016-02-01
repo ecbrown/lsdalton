@@ -43,7 +43,6 @@ use f12_routines_module,only: &
      & ContractTwo4CenterF12IntegralsRI_V2c,&
      & ContractTwo4CenterF12IntegralsRI_V3bV4b,&
      & ContractTwo4CenterF12IntegralsRI_V3cV4c,&
-
      & ContractTwo4CenterF12IntegralsRI_V2X2,&
      & get_F12_mixed_MO_Matrices, free_f12_mixed_mo_matrices,&
      & MO_transform_AOMatrix
@@ -322,7 +321,6 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
       write(*,'(a)')   '           FULL-RI-MP2F12 ENERGY TERMS             '
       write(*,'(a,/)') ' ================================================ '
    ENDIF
-   call LSTIMER('START ',TS2,TE2,DECinfo%output,ForcePrint)
 
 #ifdef VAR_MPI
    StartUpSlaves: if(wakeslaves .and. master) then
@@ -1788,7 +1786,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
     !> Deallocate
     call mem_dealloc(nAuxMPI)
 
-    CALL LSTIMER('FULL RIMP2F12 ',TS,TE,DECINFO%OUTPUT,FORCEPRINT)
+    CALL LSTIMER('STOP FULL RIMP2F12: ',TS,TE,DECINFO%OUTPUT,FORCEPRINT)
 
     !==============================================================
     !=                                                            =
@@ -1796,7 +1794,13 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
     !=                                                            =
     !==============================================================
 
+    WRITE(DECinfo%output,*) "Memory statistics after RIMP2F12:"
+    call stats_globalmem(DECinfo%output)
+
     if(DECinfo%RIF12) then
+       
+       call LSTIMER('START FULL RI CCSD(2)_/F12: ',TS,TE,DECinfo%output,ForcePrint)
+       call LSTIMER('START FULLRICCSD(2)_/F12 V1a:',TS2,TE2,DECinfo%output,ForcePrint)
 
        !==============================================================
        != Term v1a: Vij^ab_v1a = Fijab                               =
@@ -1818,6 +1822,11 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
        !call mem_dealloc(CalphaF)
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1a = ', EV1a
        WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1a = ', EV1a
+
+       call LSTIMER('FULLRICCSD(2)_/F12 V1a:',TS2,TE2,DECinfo%output,ForcePrint)
+
+       WRITE(DECinfo%output,*) "Memory statistics after V1a:"
+       call stats_globalmem(DECinfo%output)
 
        !==============================================================
        != Term v2a: Vij^ab_v2a = Gijpq * Rpqab  G = r12^-1,  R = f12 =
@@ -1860,8 +1869,13 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2a = ', EV2a
        WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2a = ', EV2a
 
+       call LSTIMER('FULLRICCSD(2)_/F12 V2a:',TS2,TE2,DECinfo%output,ForcePrint)
+
+       WRITE(DECinfo%output,*) "Memory statistics after V2a:"
+       call stats_globalmem(DECinfo%output)
+
        !==============================================================
-       != Term v3a+v4a: Vij^ab_v3a = Gijmc * Rmcab                   =
+       != Term v3a+v4a: Vij^ab_v3av4a = Gijmc * Rmcab                   =
        !==============================================================
        call mem_alloc(ABdecompR,nAux,nAux)
        ABdecompCreateR = .TRUE.
@@ -1900,6 +1914,11 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3a = ', EV3a
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4a = ', EV4a
 
+       call LSTIMER('FULLRICCSD(2)_/F12 V3aV4a:',TS2,TE2,DECinfo%output,ForcePrint)
+
+       WRITE(DECinfo%output,*) "Memory statistics after V3aV4a:"
+       call stats_globalmem(DECinfo%output)
+
        !==============================================================
        != Term C-term: Cij^ab = Xijab + Xjiba                        =
        !==============================================================
@@ -1918,6 +1937,10 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
        !call mem_dealloc(CalphaGcabsMO)
        call mem_dealloc(CalphaT)
 
+       call LSTIMER('FULLRICCSD(2)_/F12 Cijab:',TS2,TE2,DECinfo%output,ForcePrint)
+       WRITE(DECinfo%output,*) "Memory statistics after Cijab:"
+       call stats_globalmem(DECinfo%output)
+
        !==============================================================
        != Term v1b: Vij^ia_1b = Fijia                                =
        !==============================================================
@@ -1926,6 +1949,10 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1b = ', EV1b
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1b = ', EV1b
 
+       call LSTIMER('FULLRICCSD(2)_/F12 V1b:',TS2,TE2,DECinfo%output,ForcePrint)
+       WRITE(DECinfo%output,*) "Memory statistics after V1b:"
+       call stats_globalmem(DECinfo%output)
+
        !==============================================================
        != Term v2b: Vij^ia_2b = Fijia                                =
        !==============================================================
@@ -1933,22 +1960,23 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2b = ', EV2b
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2b = ', EV2b
 
-       !call mem_dealloc(CalphaR)
-       !call mem_dealloc(CalphaG)
+       call LSTIMER('FULLRICCSD(2)_/F12 V2b:',TS2,TE2,DECinfo%output,ForcePrint)
+       WRITE(DECinfo%output,*) "Memory statistics after V2b:"
+       call stats_globalmem(DECinfo%output)
 
        !==============================================================
        != Term v3b+v4b: Vij^ia_v3b = Gijmc * Rmcia                   =
        !==============================================================
        call ContractTwo4CenterF12IntegralsRI_V3bV4b(NBA,NBA,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
        & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,ccsd_Tai,EV3b,EV4b)   
-       !call mem_dealloc(CalphaR)
-       !call mem_dealloc(CalphaG)
-       !call mem_dealloc(CalphaRcabsMO)
-       !call mem_dealloc(CalphaGcabsMO)
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3b = ', EV3b
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4b = ', EV4b
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3b = ', EV3b
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4b = ', EV4b
+
+       call LSTIMER('FULLRICCSD(2)_/F12 V3bV4b:',TS2,TE2,DECinfo%output,ForcePrint)
+       WRITE(DECinfo%output,*) "Memory statistics after V3bVb:"
+       call stats_globalmem(DECinfo%output)
 
        !==============================================================
        != Term v1c: Vij^aj_v1c = Fijai                               =
@@ -1957,6 +1985,10 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
        call mem_dealloc(CalphaF)
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1c = ', EV1c
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1c = ', EV1c
+
+       call LSTIMER('FULLRICCSD(2)_/F12 V1c:',TS2,TE2,DECinfo%output,ForcePrint)
+       WRITE(DECinfo%output,*) "Memory statistics after V1c:"
+       call stats_globalmem(DECinfo%output)
 
        !==============================================================
        != Term v2c: Vij^aj_v2c = Riapq*Gijpq                         =
@@ -1967,8 +1999,12 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2c = ', EV2c
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2c = ', EV2c
 
+       call LSTIMER('FULLRICCSD(2)_/F12 V2c:',TS2,TE2,DECinfo%output,ForcePrint)
+       WRITE(DECinfo%output,*) "Memory statistics after V2c:"
+       call stats_globalmem(DECinfo%output)
+
        !==============================================================
-       != Term v3c+v4c: Vij^aj_v3c = Gijmc * Rmcai                   =
+       != Term v3c+v4c: Vij^aj_v3cv4c = Gijmc * Rmcai                   =
        !==============================================================
        call ContractTwo4CenterF12IntegralsRI_V3cV4c(NBA,NBA,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
        & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,ccsd_Tai,EV3c,EV4c)   
@@ -1983,6 +2019,11 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
 
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3c = ', EV3c
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4c = ', EV4c
+
+       call LSTIMER('FULLRICCSD(2)_/F12 V3cV4c: ',TS2,TE2,DECinfo%output,ForcePrint)
+       WRITE(DECinfo%output,*) "Memory statistics after V3cV4c:"
+       call stats_globalmem(DECinfo%output)
+
 
        EVa = EV1a + EV2a + EV3a + EV4a 
        EVb = EV1b + EV2b + EV3b + EV4b
@@ -2034,6 +2075,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
 
        f12_energy = E_MP2F12_geminal + E_CCSDF12 
 
+       call LSTIMER('STOP FULL RI CCSD(2)_/F12: ',TS,TE,DECinfo%output,ForcePrint)
     endif
 
     call mem_dealloc(Cv)
@@ -2041,7 +2083,10 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
     call mem_dealloc(Co)
     call free_F12_mixed_MO_Matrices(HJir,Krr,Frr,Fac,Fpp,Fii,Fmm,Frm,Fcp,Fic,Fcd)
 
-    end subroutine full_canonical_ri_f12
+    WRITE(DECinfo%output,*) "Memory statistics after END full_canonical_ri_f12:"
+    call stats_globalmem(DECinfo%output)
+
+  end subroutine full_canonical_ri_f12
 
   subroutine ReadFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,n,master)
     integer,intent(in) :: n

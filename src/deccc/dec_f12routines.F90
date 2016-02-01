@@ -1176,7 +1176,7 @@ subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec(nBA,nBA2,nocc,nvirt,nocv,n
    endif   
    EJ =  0.0E0_realk
    EK =  0.0E0_realk
-   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(a,b,i,j,alpha,&
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,b,i,j,alpha,&
    !$OMP tmp) SHARED(nBA,nocc,nvirt,Taibj,&
    !$OMP CalphaC,CalphaD,noccfull,dopair_occ) REDUCTION(+:EJ,EK)
    DO i=1,nocc
