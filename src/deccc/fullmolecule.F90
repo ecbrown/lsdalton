@@ -651,7 +651,8 @@ contains
     type(fullmolecule), intent(inout) :: molecule
     !> LSitem
     type(lsitem), intent(inout) :: mylsitem
-
+    !
+    logical :: DOI
 
     if(DECinfo%use_abs_overlap)then
 
@@ -662,9 +663,9 @@ contains
        call mem_alloc(molecule%ov_abs_overlap,molecule%nocc,molecule%nvirt)
 
        molecule%ov_abs_overlap=0.0E0_realk
-
+       DOI = .FALSE. !Do differentail overlap integral 
        call II_get_AbsoluteValue_overlap(DECinfo%output,6,Mylsitem%SETTING,molecule%nbasis,&
-          &molecule%nocc,molecule%nvirt,molecule%Co%elm2,molecule%Cv%elm2,molecule%ov_abs_overlap)
+          &molecule%nocc,molecule%nvirt,molecule%Co%elm2,molecule%Cv%elm2,molecule%ov_abs_overlap,DOI)
 
     endif
 
