@@ -2465,7 +2465,7 @@ end module fullrimp2f12
     ! *******************
     ! Main master:  Send stuff to local masters and deallocate temp. buffers
     ! Local master: Deallocate buffer etc.
-    call full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,rimp2f12_energy)
+    call full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,rimp2f12_energy)
     call mat_free(Dmat)
     call ls_free(MyLsitem)
     call molecule_finalize(MyMolecule,.false.)
