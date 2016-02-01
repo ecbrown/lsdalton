@@ -99,9 +99,16 @@ contains
        print*, 'Quits after DEC orbitals have been written to file'
        write(DECinfo%output,*)
        write(DECinfo%output,'(1X,a)') 'Quits after DEC orbitals have been written to file'
-       call lsquit('Quitting after DEC orbitals have been written to file',DECinfo%output)
+       do i=1,nOcc
+          call orbital_free(OccOrbitals(i))
+       end do
+       do i=1,nvirt
+          call orbital_free(virtOrbitals(i))
+       end do
+       call mem_dealloc(OccOrbitals)
+       call mem_dealloc(virtOrbitals)
+       return
     end if
-
 
 
     if (DECinfo%lccx) then
@@ -348,6 +355,7 @@ contains
 
     ! Done with estimates
     esti=.false.
+
     ! Save fragment energies and set model for atomic fragments appropriately
     IsAfSet: if(.not. AFset) then
        do i=1,nfrags
@@ -393,10 +401,12 @@ contains
 
     ! Get job list 
     calcAF = DECinfo%RepeatAF
-    !This is a hack to specify that only pair fragment jobs should be done
-    if(DECinfo%only_pair_frag_jobs) calcAF = .false.
     ! Always calculate atomic fragment energies if AFset is true
     if(AFset) calcAF=.true.
+    !This is a hack to specify that only pair fragment jobs should be done
+    if(DECinfo%only_pair_frag_jobs) calcAF = .false.
+    !This is a hack
+    if(DECinfo%onlyPairEstimate) calcAF = .false.
 
     call create_dec_joblist_driver(calcAF,MyMolecule,mylsitem,nfrags,nocc,nvirt,&
          &OccOrbitals,virtOrbitals,AtomicFragments,dofrag,.false.,jobs)

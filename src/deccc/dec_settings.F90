@@ -677,6 +677,10 @@ contains
        case('.PAIRFOTHR'); read(input,*) DECinfo%pairFOthr
        case('.NOTPAIRESTIMATE'); DECinfo%PairEstimate=.false.
        case('.IGNOREPAIRESTIMATE'); DECinfo%PairEstimateIgnore=.true.
+       case('.ONLYPAIRESTIMATE') 
+          DECinfo%OnlyPairEstimate=.true.
+          DECinfo%No_Pairs = .true.
+
        case('.ESTIMATEINITRADIUS')
           read(input,*) DECinfo%EstimateINITradius
           DECinfo%EstimateINITradius = DECinfo%EstimateINITradius/bohr_to_angstrom
@@ -909,6 +913,11 @@ contains
     if( DECinfo%HFrestart .and. .not. access_stream )then
        call lsquit("ERROR(check_dec_input): .HFRESTART requires .ACCESS_STREAM in **GENERAL when doing HF",DECinfo%output)
     endif
+
+    ! pair estimates check
+    if (DECinfo%OnlyPairEstimate .and. (.not.DECinfo%PairEstimate)) then
+       call lsquit("Keyword conflict: .NOTPAIRESTIMATE and .ONLYPAIRESTIMATE",DECinfo%output)
+    end if
 
     ! Check DECNP options compatibility:
     ! ----------------------------------
@@ -1554,6 +1563,7 @@ contains
     write(lupri,*) 'CheckPairs ', DECitem%CheckPairs
     write(lupri,*) 'pairFOthr ', DECitem%pairFOthr
     write(lupri,*) 'PairEstimate ', DECitem%PairEstimate
+    write(lupri,*) 'OnlyPairEstimate ', DECitem%OnlyPairEstimate
     write(lupri,*) 'first_order ', DECitem%first_order
     write(lupri,*) 'density ', DECitem%density
     write(lupri,*) 'unrelaxed ', DECitem%unrelaxed
