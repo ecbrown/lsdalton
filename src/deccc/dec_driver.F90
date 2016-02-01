@@ -348,6 +348,7 @@ contains
 
     ! Done with estimates
     esti=.false.
+
     ! Save fragment energies and set model for atomic fragments appropriately
     IsAfSet: if(.not. AFset) then
        do i=1,nfrags
@@ -393,10 +394,12 @@ contains
 
     ! Get job list 
     calcAF = DECinfo%RepeatAF
-    !This is a hack to specify that only pair fragment jobs should be done
-    if(DECinfo%only_pair_frag_jobs) calcAF = .false.
     ! Always calculate atomic fragment energies if AFset is true
     if(AFset) calcAF=.true.
+    !This is a hack to specify that only pair fragment jobs should be done
+    if(DECinfo%only_pair_frag_jobs) calcAF = .false.
+    !This is a hack
+    if(DECinfo%onlyPairEstimate) calcAF = .false.
 
     call create_dec_joblist_driver(calcAF,MyMolecule,mylsitem,nfrags,nocc,nvirt,&
          &OccOrbitals,virtOrbitals,AtomicFragments,dofrag,.false.,jobs)
