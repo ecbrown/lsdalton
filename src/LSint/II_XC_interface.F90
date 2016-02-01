@@ -239,7 +239,11 @@ IF (setting%scheme%intprint.GT.0.OR.PrintDFTmem) call stats_dft_mem(lupri)
 call time_II_operations2(JOB_II_get_xc_Fock_mat)
 END SUBROUTINE II_get_xc_Fock_mat_full
 
-SUBROUTINE II_get_AbsoluteValue_overlap(LUPRI,LUERR,SETTING,nbast,nmo1,nmo2,Cmat1,Cmat2,S)
+!> \brief Calculates the absolute overlap between MOs (added possibility to do DOI)
+!> \author T. Kjaergaard
+!> \date 2016
+SUBROUTINE II_get_AbsoluteValue_overlap(LUPRI,LUERR,SETTING,nbast,nmo1,nmo2,&
+     & Cmat1,Cmat2,S,DOI)
 IMPLICIT NONE
 !> the logical unit number for the output file
 INTEGER,intent(in)    :: LUPRI
@@ -257,6 +261,8 @@ real(realk),intent(in) :: Cmat1(nbast,nmo1)
 real(realk),intent(in) :: Cmat2(nbast,nmo2)
 !> The Absolute Valued overlap  matrix
 real(realk),intent(inout) :: S(nmo1,nmo2)
+!> Do the differential overlap integral instead
+logical               :: DOI
 !
 REAL(REALK)           :: TS,TE
 REAL(REALK),pointer   :: CMAT1AO(:,:),CMAT2AO(:,:)
@@ -288,11 +294,11 @@ IF(setting%IntegralTransformGC)THEN
    CALL DCOPY(nbast*nMO2,Cmat2,1,Cmat2AO,1)
    !Cmat1AO(nbast,nmo1) = CAO2GCAO(nbast,nbast)*Cmat1AO(nbast,nmo1)
    call GCAO2AO_half_transform_matrixFull(Cmat2AO,nbast,nmo2,setting,lupri,1)
-   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo1,nmo2,CMAT1AO,CMAT2AO,S,SameCmat)
+   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo1,nmo2,CMAT1AO,CMAT2AO,S,SameCmat,DOI)
    call mem_dft_dealloc(Cmat1AO)
    call mem_dft_dealloc(Cmat2AO)
 ELSE
-   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo1,nmo2,CMAT1,CMAT2,S,SameCmat)
+   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo1,nmo2,CMAT1,CMAT2,S,SameCmat,DOI)
 ENDIF
 
 
@@ -303,7 +309,10 @@ call stats_dft_mem(lupri)
 !call time_II_operations2(JOB_II_get_xc_Fock_mat)
 END SUBROUTINE II_get_AbsoluteValue_overlap
 
-SUBROUTINE II_get_AbsoluteValue_overlapSame(LUPRI,LUERR,SETTING,nbast,nmo,Cmat,S)
+!> \brief Calculates the absolute overlap between same MOs (added possibility to do DOI)
+!> \author T. Kjaergaard
+!> \date 2016
+SUBROUTINE II_get_AbsoluteValue_overlapSame(LUPRI,LUERR,SETTING,nbast,nmo,Cmat,S,DOI)
 IMPLICIT NONE
 !> the logical unit number for the output file
 INTEGER,intent(in)    :: LUPRI
@@ -319,6 +328,8 @@ INTEGER,intent(in)    :: nmo
 real(realk),intent(in) :: Cmat(nbast,nmo)
 !> The Absolute Valued overlap  matrix
 real(realk),intent(inout) :: S(nmo,nmo)
+!> Do the differential overlap integral instead
+logical               :: DOI
 !
 REAL(REALK)           :: TS,TE
 REAL(REALK),pointer   :: CMAT1AO(:,:)
@@ -345,10 +356,10 @@ IF(setting%IntegralTransformGC)THEN
    CALL DCOPY(nbast*nMO,Cmat,1,Cmat1AO,1)
    !Cmat1AO(nbast,nmo1) = CAO2GCAO(nbast,nbast)*Cmat1AO(nbast,nmo1)
    call GCAO2AO_half_transform_matrixFull(Cmat1AO,nbast,nmo,setting,lupri,1)
-   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo,nmo,CMAT1AO,CMAT1AO,S,SameCmat)
+   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo,nmo,CMAT1AO,CMAT1AO,S,SameCmat,DOI)
    call mem_dft_dealloc(Cmat1AO)
 ELSE
-   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo,nmo,CMAT,CMAT,S,SameCmat)
+   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo,nmo,CMAT,CMAT,S,SameCmat,DOI)
 ENDIF
 
 !revert to default grid
