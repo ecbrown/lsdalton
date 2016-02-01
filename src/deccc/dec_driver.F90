@@ -99,9 +99,16 @@ contains
        print*, 'Quits after DEC orbitals have been written to file'
        write(DECinfo%output,*)
        write(DECinfo%output,'(1X,a)') 'Quits after DEC orbitals have been written to file'
-       call lsquit('Quitting after DEC orbitals have been written to file',DECinfo%output)
+       do i=1,nOcc
+          call orbital_free(OccOrbitals(i))
+       end do
+       do i=1,nvirt
+          call orbital_free(virtOrbitals(i))
+       end do
+       call mem_dealloc(OccOrbitals)
+       call mem_dealloc(virtOrbitals)
+       return
     end if
-
 
 
     if (DECinfo%lccx) then
