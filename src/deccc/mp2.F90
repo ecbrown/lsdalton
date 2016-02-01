@@ -5123,7 +5123,7 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
    nv = iajb%get_dims_idx(2)
 #endif
 
-   call tensor_contract(omega2,'Omega(abij)=t2(acij)F(cb)',       t2,vvf,                   force_sync=.true.)
+   call tensor_contract(omega2,'Omega(abij)=t2(acij)F(cb)',       t2,vvf )
    call tensor_contract(omega2,'Omega(abij)+=alpha*t2(abik)F(kj)',t2,oof,alpha=-1.0E0_realk,force_sync=.true.)
 
 #ifdef VAR_PGII

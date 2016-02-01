@@ -2503,7 +2503,7 @@ contains
 
     ! Basis info has now been set
     fragment%BasisInfoIsSet=.true.
-    
+
   end subroutine atomic_fragment_init_basis_part
 
 
@@ -4087,24 +4087,8 @@ contains
 
     end if
 
-    if( MyMolecule%mem_distributed )then
+    if( .not. MyMolecule%mem_distributed )then
 
-       if (use_bg_buf) then
-          !call mem_pseudo_dealloc(fock)
-          !call mem_pseudo_alloc(oofock,i8*nocc,i8*nocc)
-          !call mem_pseudo_alloc(vvfock,i8*nvirt,i8*nvirt)
-       else
-          !call mem_dealloc(fock)
-          !call mem_alloc(oofock,nocc,nocc)
-          !call mem_alloc(vvfock,nvirt,nvirt)
-       end if
-
-!#ifdef VAR_MPI
-!       call tensor_gather(1.0E0_realk,MyMolecule%oofock,0.0E0_realk,oofock,i8*nocc*nocc   )
-!       call tensor_gather(1.0E0_realk,MyMolecule%vvfock,0.0E0_realk,vvfock,i8*nvirt*nvirt )
-!#endif
-
-    else
        fock => null()
 
        oofock => MyMolecule%oofock%elm2
@@ -4142,20 +4126,22 @@ contains
 
     ! Core-core block
     if(fragment%ncore>0) then
+
        call mem_alloc(fragment%ccfock,fragment%ncore,fragment%ncore,'AFB:ccfockLOC')
-       call adjust_square_matrix2(oofock,fragment%ccfock,fragment%coreidx,&
-            & MyMolecule%nocc,fragment%ncore)
+
+       if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+          call tensor_fetch_cols(MyMolecule%oofock,fragment%coreidx,fragment%ccfock,&
+             &i8*fragment%ncore**2,rowsn=fragment%coreidx,symmetric=.true.)
+#endif
+       else
+          call adjust_square_matrix2(oofock,fragment%ccfock,fragment%coreidx,&
+             & MyMolecule%nocc,fragment%ncore)
+       endif
+
     end if
 
-    if( MyMolecule%mem_distributed )then
-       !if (use_bg_buf) then
-       !   call mem_pseudo_dealloc(vvfock)
-       !   call mem_pseudo_dealloc(oofock)
-       !else
-       !   call mem_dealloc(vvfock)
-       !   call mem_dealloc(oofock)
-       !end if
-    else
+    if( .not. MyMolecule%mem_distributed )then
        oofock => null()
        vvfock => null()
     endif

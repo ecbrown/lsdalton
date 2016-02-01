@@ -6,6 +6,7 @@
 !> \date 2010-06-16
 !>
 MODULE DEC_settings_mod
+  use files, only : access_stream
   use typedeftype
   use fundamental
   use precision
@@ -381,7 +382,7 @@ contains
 
        !KEYWORDS FOR DEC PARALLELISM
        !****************************
-       case('.MANUAL_BATCHSIZES') 
+       case('.MANUAL_BATCHSIZES')  !debugging keyword to manually set alpha and gamma batch  sizes for some AO direct loops
           DECinfo%manual_batchsizes=.true.
           read(input,*) DECinfo%ccsdAbatch, DECinfo%ccsdGbatch
        case('.MANUAL_OCCBATCHSIZES') 
@@ -558,44 +559,44 @@ contains
 
        ! CCSOLVER SPECIFIC KEYWORDS
        ! **************************
-       case('.CCDRIVERDEBUG');        DECinfo%cc_driver_debug         = .true.
-       case('.CCSOLVER_LOCAL');       DECinfo%solver_par              = .false.
-       case('.CCSDPREVENTCANONICAL'); DECinfo%CCSDpreventcanonical    = .true.
-       case('.SPAWN_COMM_PROC');      DECinfo%spawn_comm_proc         = .true.
-       case('.CCSDNO_RESTART');       DECinfo%CCSDno_restart          = .true.
-       case('.DIIS');                 DECinfo%use_crop                = .false.
-       case('.CC_TILE_SIZE_GB')
+       case('.CCDRIVERDEBUG');        DECinfo%cc_driver_debug         = .true.   ! ccsolver in debug mode
+       case('.CCSOLVER_LOCAL');       DECinfo%solver_par              = .false.  ! ?
+       case('.CCSDPREVENTCANONICAL'); DECinfo%CCSDpreventcanonical    = .true.   ! prevent using a (pseudo) canconical basis when solving the cc equations
+       case('.CCSDNO_RESTART');       DECinfo%CCSDno_restart          = .true.   ! Do not use restart info even if it is present 
+       case('.DIIS');                 DECinfo%use_crop                = .false.  ! Use DIIS instead of CROP when solving the cc equations
+       case('.CC_TILE_SIZE_GB') ! set a tile size for the PDM tensors in GB
           read(input,*) DECinfo%cc_solver_tile_mem 
-       case('.NOTPREC')                 
+       case('.NOTPREC') ! Do not use preconditioning in the CROP solver
           DECinfo%use_preconditioner=.false.
           DECinfo%ccsolver_overwrite_prec = .true.
-       case('.NOTBPREC')
+       case('.NOTBPREC') ! Do not use preconditioning when setting up the B matrix in CROP
           DECinfo%use_preconditioner_in_b=.false.
           DECinfo%ccsolver_overwrite_prec = .true.
-       case('.PRECWITHFULL')
+       case('.PRECWITHFULL') 
           DECinfo%precondition_with_full=.true.
           DECinfo%ccsolver_overwrite_prec = .true.
-       case('.CCSOLVERSKIP')
+       case('.CCSOLVERSKIP') ! Skip the ccsolver and fill the final tensors with random numbers
           DECinfo%ccsolverskip = .true.
-       case('.MAXITER')
+       case('.MAXITER') ! Set ne maximum number of iterations in the ccsolver
           read(input,*) DECinfo%MaxIter
-       case('.TENSOR_SEGMENTING_SCHEME')
+       case('.TENSOR_SEGMENTING_SCHEME') ! select a specific way of segmenting the tensors used in the ccsolver
           read(input,*) DECinfo%tensor_segmenting_scheme
 
 
        ! CCSD RESIDUAL SPECIFIC KEYWORDS
        ! *******************************
-       case('.CCSDDYNAMIC_LOAD');         DECinfo%dyn_load             = .true.
-       case('.CCSDNODYNAMIC_LOAD');       DECinfo%dyn_load             = .false.
-       case('.CCSDMULTIPLIERS');          DECinfo%CCSDmultipliers      = .true.
-       case('.DEBUG_MULTIPLIERS_DIRECT'); DECinfo%simple_multipler_residual = .false.
-       case('.NO_MO_CCSD');               DECinfo%NO_MO_CCSD           = .true.
-       case('.CCSDEXPL');                 DECinfo%ccsd_expl            = .true.
-       case('.CCSDFORCE_SCHEME');         DECinfo%force_scheme         = .true.
+       case('.CCSDDYNAMIC_LOAD');         DECinfo%dyn_load             = .true.   ! use dynamic load in ccsd, this is mpi one-sided and not recommended on all systems
+       case('.CCSDNODYNAMIC_LOAD');       DECinfo%dyn_load             = .false.  ! prevent dynamic load
+       case('.CCSDMULTIPLIERS');          DECinfo%CCSDmultipliers      = .true.      ! solve the ccsd jacobian left equations in order to get the ccsd multipliers 
+       case('.DEBUG_MULTIPLIERS_DIRECT'); DECinfo%simple_multipler_residual = .false. ! ?
+       case('.NO_MO_CCSD');               DECinfo%NO_MO_CCSD           = .true.  ! Do not use the MO-direct ccsd residual schemes
+       case('.CCSDEXPL');                 DECinfo%ccsd_expl            = .true.  ! ?
+       case('.CCSDFORCE_SCHEME');         DECinfo%force_scheme         = .true.  ! Force a specific scheme in ccsd [1-5]
                                           read(input,*) DECinfo%en_mem
-       case('.CCINT_SCHEME');             DECinfo%ccintforce         = .true.
+
+       case('.CCINT_SCHEME');             DECinfo%ccintforce         = .true. ! use a specific scheme for the cc integral calculation 
                                           read(input,*) DECinfo%ccintscheme
-       case('.CCSD_DEBUG_COMMUNICATION'); DECinfo%CCSD_NO_DEBUG_COMM   = .false.
+       case('.CCSD_DEBUG_COMMUNICATION'); DECinfo%CCSD_NO_DEBUG_COMM   = .false. ! ? probably not used anymore
 
           ! Stripped-down keywords
           ! **********************
@@ -604,17 +605,17 @@ contains
 
        ! PNO-CCSD SPECIFIC KEYWORDS
        ! **************************
-       case('.USE_PNOS');                 DECinfo%use_pnos             = .true.
-       case('.PNO_DEBUG');                DECinfo%PNOtriangular        = .false.
-       case('.PNOTHR');        read(input,*) DECinfo%simplePNOthr
-       case('.NOPNOTRAFO');               DECinfo%noPNOtrafo           = .true.; DECinfo%noPNOtrunc=.true.
-       case('.NOPNOTRUNCATION');          DECinfo%noPNOtrunc           = .true.
-       case('.EOSPNOTHR');     read(input,*) DECinfo%EOSPNOthr
-       case('.NOFATRAFO');                DECinfo%noFAtrafo            = .true.; DECinfo%noFAtrunc=.true.
-       case('.NOFATRUNCATION');           DECinfo%noFAtrunc            = .true.
-       case('.PNOOVERLAPTHR'); read(input,*) DECinfo%PNOoverlapthr
-       case('.NOPNOOVERLAPTRUNCATION');   DECinfo%noPNOoverlaptrunc    = .true.
-       case('.PNO_S_ON_THE_FLY');         DECinfo%pno_S_on_the_fly     = .true.
+       case('.USE_PNOS');                 DECinfo%use_pnos             = .true.   ! Use PNO-CCSD scheme
+       case('.PNO_DEBUG');                DECinfo%PNOtriangular        = .false.  ! Do not use index restrictions i<=j for PNOs
+       case('.PNOTHR');        read(input,*) DECinfo%simplePNOthr ! Set the eigenvalue cutoff used when constructing the PNOs
+       case('.NOPNOTRAFO');               DECinfo%noPNOtrafo           = .true.; DECinfo%noPNOtrunc=.true. ! Use unit matrix for transforming to the PNO space
+       case('.NOPNOTRUNCATION');          DECinfo%noPNOtrunc           = .true.  ! Do not trunctate the PNO spaces
+       case('.EOSPNOTHR');     read(input,*) DECinfo%EOSPNOthr ! Special cutoff for the EOS pnos (in the FA space) as compared to the normal PNOs
+       case('.NOFATRAFO');                DECinfo%noFAtrafo            = .true.; DECinfo%noFAtrunc=.true. ! Use unit matrix for transforming to the FA space
+       case('.NOFATRUNCATION');           DECinfo%noFAtrunc            = .true.  ! Do not truncate the FA space
+       case('.PNOOVERLAPTHR'); read(input,*) DECinfo%PNOoverlapthr ! Truncation for PNO overlap spaces
+       case('.NOPNOOVERLAPTRUNCATION');   DECinfo%noPNOoverlaptrunc    = .true.  ! Do not trunctate PNO overlap spaces
+       case('.PNO_S_ON_THE_FLY');         DECinfo%pno_S_on_the_fly     = .true.  ! calculate the PNO overlap matrices on the fly rather than precompute them
 
        ! KEYWORDS RELATED TO F12
        ! ***********************
@@ -902,6 +903,12 @@ contains
 #ifdef VAR_MPI
     nodtot = infpar%nodtot
 #endif
+
+    ! Check restartin options
+    ! -----------------------
+    if( DECinfo%HFrestart .and. .not. access_stream )then
+       call lsquit("ERROR(check_dec_input): .HFRESTART requires .ACCESS_STREAM in **GENERAL when doing HF",DECinfo%output)
+    endif
 
     ! Check DECNP options compatibility:
     ! ----------------------------------
