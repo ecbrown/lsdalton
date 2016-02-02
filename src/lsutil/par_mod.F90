@@ -26,6 +26,8 @@ type infpar_struct
   integer(kind=ls_mpik) :: ScalapackGroupSize
   !> Enforce fully memory distrubuted run
   logical :: ScalapackFORCEMEMDIST
+  !> Use MPI IO 
+  logical :: ScalapackMPIIO
   !> number of nodes used in PDMM
   integer(kind=ls_mpik) :: pdmmGroupSize
 

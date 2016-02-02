@@ -36,6 +36,7 @@ USE scf_stats
 use linsca_diis 
 use EcData
 use daltoninfo
+use infpar_module
 use matrix_operations_scalapack,only: mat_scalapack_read_single_mat_from_disk
 
 type trilevel_atominfo
@@ -1372,12 +1373,17 @@ subroutine trilevel_readdens(D,lupri)
 implicit none
 Type(Matrix) :: D
 integer      :: lu, lupri, IDUM,LDUM
-logical      :: OnMaster,gcbasis
+logical      :: OnMaster,gcbasis,DoMPIIO
 character(len=30) :: filename
 data lu /-1/
 OnMaster = .TRUE.
 !WARNING the vdens.restart should also be tested for GCBASIS 
-IF(mat_is_scalapack_type())THEN
+#ifdef VAR_MPI
+DoMPIIO = infpar%ScalapackMPIIO
+#else
+DoMPIIO = .FALSE.
+#endif
+IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
    filename = ' '
    filename = 'vdens.restart'
    GcBasis = .FALSE. !Tell sub not to read gcbasis from file

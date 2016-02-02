@@ -11,6 +11,7 @@ MODULE density_optimization
    use queue_ops
    use diagonalization
    use matrix_util
+   use infpar_module
    use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk
    PUBLIC :: DOPT_get_density, get_density
    PRIVATE   
@@ -48,7 +49,7 @@ CONTAINS
 !** test nov2005
    real(realk) :: orbE,gradnorm
    type(Matrix) :: grad
-   logical :: OnMaster
+   logical :: OnMaster,DoMPIIO
    character(len=30) :: filename
    OnMaster=.TRUE.
 !
@@ -137,7 +138,12 @@ CONTAINS
 !** Write density to disk for possible restart
 !      
       IF(config%decomp%cfg_DumpDensRestart)THEN
-         IF(mat_is_scalapack_type())THEN
+#ifdef VAR_MPI
+         DoMPIIO = infpar%ScalapackMPIIO
+#else
+         DoMPIIO = .FALSE.
+#endif
+         IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
             filename = ' '
             IF(config%opt%optlevel.EQ.2)THEN
                filename = 'vdens.restart'

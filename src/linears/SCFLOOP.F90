@@ -30,6 +30,7 @@ module scfloop_module
   use density_subspace_min!, only: density_subspace_minimization
   use trustradius_mod!, only: update_trustradius
   use arh_debugging!, only: debug_diag_full_hessian
+  use infpar_module
   private 
   public :: scfloop, scf_afterplay
 CONTAINS
@@ -329,10 +330,14 @@ subroutine DumpDensityToDisk(config,D)
   !
   character(len=30) :: filename 
   integer :: dens_lun
-  logical :: OnMaster
+  logical :: OnMaster,DoMPIIO
   OnMaster=.true.
-  
-  IF(mat_is_scalapack_type())THEN
+#ifdef VAR_MPI
+  DoMPIIO = infpar%ScalapackMPIIO
+#else
+  DoMPIIO = .FALSE.
+#endif
+  IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
      filename = ' '
      IF(config%opt%optlevel.EQ.2)THEN
         filename = 'vdens.restart'

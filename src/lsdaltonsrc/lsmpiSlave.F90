@@ -63,6 +63,7 @@ subroutine lsmpi_init(OnMaster)
    !default number of nodes to be used with scalapack - can be changed
    infpar%ScalapackGroupSize = infpar%nodtot
    infpar%ScalapackFORCEMEMDIST=.FALSE.
+   infpar%ScalapackMPIIO=.FALSE.
 #ifdef VAR_SCALAPACK  
    scalapack_mpi_set = .FALSE.
 #endif   

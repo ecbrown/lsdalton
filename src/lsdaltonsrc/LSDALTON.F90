@@ -101,6 +101,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
        & II_get_AbsoluteValue_overlapSame
   use integralinterfaceIchorMod, only: II_Unittest_Ichor,II_Ichor_link_test,&
        & ii_unittest_ichor2center
+  use infpar_module
 #ifdef VAR_DEC
   use dec_main_mod
 #endif
@@ -131,7 +132,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   real(realk), allocatable :: eival(:)
   real(realk),pointer :: GGem(:,:,:,:,:)
   integer     :: lusoeo,funit
-  logical     :: soeosaveexist, HFdone,scfpurify,skipHFpart
+  logical     :: soeosaveexist, HFdone,scfpurify,skipHFpart,DoMPIIO
   type(matrix) :: Dmo, tmp
   integer             :: nelec
   Integer             :: Natoms
@@ -210,6 +211,11 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
      skipHFpart=.false.
   end if
 
+#ifdef VAR_MPI
+  DoMPIIO = infpar%ScalapackMPIIO
+#else
+  DoMPIIO = .FALSE.
+#endif
 
   SkipHF: if(skipHFpart) then   ! Skip Hartree-Fock related calculations
      write(lupri,*)
@@ -452,7 +458,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            call mat_diag_f(F(1),S,eival,Cmo)
            deallocate(eival)
 
-           IF(mat_is_scalapack_type())THEN
+           IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
               filename = ' '
               filename = 'cmo_orbitals.u'
               call mat_scalapack_write_single_mat_to_disk(Cmo,filename)
@@ -512,7 +518,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
         if ((config%decomp%cfg_lcm .or. config%decomp%cfg_mlo) .and. (.not.DECinfo%lccx)) then
            !write lcm to file
-           IF(mat_is_scalapack_type())THEN
+           IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
               filename = ' '
               filename = 'lcm_orbitals.u'
               call mat_scalapack_write_single_mat_to_disk(Cmo,filename)
@@ -769,7 +775,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
                call lsquit('No localization type was requested',ls%lupri)
            end if
            ! write localized orbitals
-           IF(mat_is_scalapack_type())THEN
+           IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
               filename = ' '
               filename = 'localized_orbitals.u'
               call mat_scalapack_write_single_mat_to_disk(Cmo,filename)
@@ -812,7 +818,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   if(config%decomp%cfg_PAO) then
      CALL Print_Memory_info(lupri,'before cfg_PAO')
      call mat_init(Cmo,nbast,nbast)
-     IF(mat_is_scalapack_type())THEN
+     IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
         filename = ' '
         filename = 'cmo_orbitals.u'
         call mat_scalapack_write_single_mat_to_disk(Cmo,filename)

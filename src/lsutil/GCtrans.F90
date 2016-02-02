@@ -9,6 +9,7 @@ MODULE GCtransMod
  use matrix_operations_scalapack
  use memory_handling
  use basis_typetype
+ use infpar_module
 private
 !STILL NEED TO GET UNRES WORKING AND TEST THE SCALAPACK THING (test without scalapack)
 public :: init_AO2GCAO_GCAO2AO, free_AO2GCAO_GCAO2AO, &
@@ -133,7 +134,7 @@ integer,intent(in)   :: lupri
 integer   :: nbast
 TYPE(LSSETTING) :: setting
 real(realk),pointer :: CCfull(:,:)
-logical :: matrix_exsist
+logical :: matrix_exsist,DoMPIIO
 character(len=30) :: filename 
 integer :: GCAOtrans_lun
 IF(GCbuild)THEN
@@ -144,7 +145,12 @@ IF(GCbuild)THEN
 ENDIF
 call mat_init(GCAOtrans,nbast,nbast)
 call build_GCtransformationmatrix(GCAOtrans,nbast,setting,lupri)
-IF(matrix_type .EQ. mtype_scalapack)THEN
+#ifdef VAR_MPI
+DoMPIIO = infpar%ScalapackMPIIO
+#else
+DoMPIIO = .FALSE.
+#endif
+IF(matrix_type .EQ. mtype_scalapack.AND.DoMPIIO)THEN
    filename = ' '
    filename = 'GCAOtrans'
    call mat_scalapack_write_single_mat_to_disk(GCAOtrans,filename)

@@ -1330,6 +1330,8 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
            READ(LUCMD,*) infpar%inputBLOCKSIZE
         CASE('.SCALAPACKFORCEMEMDIST');
            infpar%ScalapackFORCEMEMDIST=.TRUE.
+        CASE('.SCALAPACKMPIIO');
+           infpar%ScalapackMPIIO=.TRUE.
 #endif
         CASE('.TIME');                  call SET_LSTIME_PRINT(.TRUE.)
         CASE('.MATMEM');                config%mat_mem_monitor = .TRUE.

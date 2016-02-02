@@ -26,6 +26,7 @@ MODULE initial_guess
   use memory_handling
   use precision
   use GCtransMod
+  use infpar_module
   implicit none
   private
   public :: starting_guess_entry, get_initial_dens!, asymmetrize_starting_guess
@@ -51,7 +52,7 @@ subroutine get_initial_dens(H1,S,D,ls,config)
    real(realk) :: trace, Nelectrons
    integer :: restart_lun, idum, ldum, i, j
    logical :: restart_from_dens, restart_from_cmo, purify_failed, gcbasis,dens_exsist,cmo_exsist, start_from_guess, restart_l2
-   logical lcv_exsist,lcv_on_file,OnMaster 
+   logical lcv_exsist,lcv_on_file,OnMaster,DoMPIIO
    real(realk),parameter :: THRNEL = 1E-3_realk
    character(len=30) :: filename
    data lcv_on_file /.false./
@@ -98,7 +99,12 @@ subroutine get_initial_dens(H1,S,D,ls,config)
    !if(cfg_rsp_run_grad) & 
    !           & restart_from_dens = cfg_rsp_grad_drestart.and.restart_from_dens
    if (restart_from_dens) then
-      IF(mat_is_scalapack_type())THEN
+#ifdef VAR_MPI
+      DoMPIIO = infpar%ScalapackMPIIO
+#else
+      DoMPIIO = .FALSE.
+#endif
+      IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
          filename = ' '
          filename = 'dens.restart'
          GcBasis = .TRUE. !Tell sub to read gcbasis from file
