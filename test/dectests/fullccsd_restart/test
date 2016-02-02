@@ -43,7 +43,7 @@ f2.add(string = 'Memory in use for array4',
 
 # Build list of files to save for restart
 # =======================================
-HF_restart  = ['cmo_orbitals.u','lcm_orbitals.u','dens.restart','fock.restart','overlapmatrix']
+HF_restart  = ['cmo_orbitals.u','lcm_orbitals.u','dens.restart','fock.restart','overlap.restart']
 CC_restart = ['t11.restart','t12.restart','t21.restart','t22.restart']
 
 get_restart = ['-get','"'] + HF_restart + CC_restart + ['"']
