@@ -1371,6 +1371,9 @@ SUBROUTINE lstensor_collect_allocinfo(TENSOR1,&
 #endif
 end SUBROUTINE lstensor_collect_allocinfo
 
+!> \brief allocate a memory distribute lstensor - only allocate parts used
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 SUBROUTINE lstensor_alloc_memdist(TENSOR,AO1,AO2,AO3,AO4,useAO1,useAO2,useAO3,useAO4)
   implicit none
   TYPE(LSTENSOR)     :: TENSOR
@@ -1497,6 +1500,9 @@ SUBROUTINE lstensor_alloc_memdist(TENSOR,AO1,AO2,AO3,AO4,useAO1,useAO2,useAO3,us
 #endif
 END SUBROUTINE LSTENSOR_ALLOC_MEMDIST
 
+!> \brief allocate a memory distribute Exchange lstensor - only allocate parts used
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 SUBROUTINE lstensor_alloc_Kac_memdist(TENSOR,AO1,AO3,nAtoms1,nAtoms3,AtomKac,CS_THRLOG)
   implicit none
   TYPE(LSTENSOR)     :: TENSOR
@@ -1619,6 +1625,9 @@ SUBROUTINE lstensor_alloc_Kac_memdist(TENSOR,AO1,AO3,nAtoms1,nAtoms3,AtomKac,CS_
 #endif
 END SUBROUTINE LSTENSOR_ALLOC_KAC_MEMDIST
    
+!> \brief initialize an lstensor associated with 1 dim array
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
   SUBROUTINE Init_lstensor_1dim(TENSOR,ndim,lupri)
     implicit none
     TYPE(LSTENSOR)     :: TENSOR

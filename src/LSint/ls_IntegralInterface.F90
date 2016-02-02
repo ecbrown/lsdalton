@@ -5820,6 +5820,9 @@ CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
 setting%output%ndim = ndim2
 END SUBROUTINE ls_create_lstensor_full
 
+!> \brief Setup the full info of the memory distribute lstensors
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 subroutine ls_memdist_lstensor_SetupFullinfo(setting,lstype,AO1,AO2,AO3,AO4,&
      & Oper,Spec,intType,&
      & result_tensor,result_tensor_other,dmat_lhs,dmat_rhs,lhs_created,rhs_created,&
@@ -6168,6 +6171,9 @@ setting%output%ndim = ndim2
 #endif
 end subroutine ls_memdist_lstensor_SetupFullinfo
 
+!> \brief Setup the full info of the memory distribute lstensors for LHS density
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 subroutine ls_memdist_lstensor_SetupLocalinfoDLHS(setting,AO1,AO2,AO3,AO4,&
      & intType,dmat_lhs,lhs_created,nAtom1,nAtom2,atoms1,&
      & atoms2,LHSpartioning,lupri,luerr)
@@ -6210,6 +6216,9 @@ CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
 #endif
 end subroutine ls_memdist_lstensor_SetupLocalinfoDLHS
 
+!> \brief Setup the full info of the memory distribute lstensors for RHS density
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 subroutine ls_memdist_lstensor_SetupLocalinfoDRHS(setting,AO1,AO2,AO3,AO4,&
      & intType,dmat_rhs,rhs_created,nAtom1,nAtom2,atoms1,atoms2,RHSpartioning,lupri,luerr)
 implicit none
@@ -6250,6 +6259,9 @@ CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
 #endif
 end subroutine ls_memdist_lstensor_SetupLocalinfoDRHS
 
+!> \brief Setup the full info of the memory distribute lstensors for LHS result
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 subroutine ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,&
      & intType,result_tensor,nAtom1,nAtom2,atoms1,atoms2,AOindex1,AOindex2,&
      & LHSpartioning,lupri,luerr)
@@ -6288,6 +6300,9 @@ CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
 #endif
 end subroutine ls_memdist_lstensor_SetupLocalinfoRESLHS
 
+!> \brief Build an atom based Cauchy-Schwarz screening matrix (Gab)
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 subroutine ls_BuildAtomicGab(atomGab,nAtomA,nAtomB,AO1,AO2,&
      & Oper,SETTING,LUPRI,LUERR)
 implicit none
@@ -6339,6 +6354,9 @@ IF (rhs_created) THEN
 ENDIF
 END SUBROUTINE ls_free_lstensors
 
+!> \brief Free screening lstensor
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 subroutine ls_free_screeninglstensors(CS_rhs,CS_lhs,rhsCS_created,lhsCS_created)
 implicit none
 TYPE(LSTENSOR),pointer   :: CS_rhs,CS_lhs
@@ -6839,6 +6857,9 @@ nAtom1=lhs%nrow
 nAtom2=lhs%ncol
 end subroutine set_single_atomspointers
 
+!> \brief collect which part of the memory distribute result_tensor_full should be allocated
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 SUBROUTINE ls_collect_allocinfo_lstensor_full(lstype,result_tensor_full,&
      & nbast1,nbast2,nbast3,nbast4,lhs,rhs,sameAllFrag)
 implicit none
@@ -6867,6 +6888,9 @@ ELSE
 ENDIF
 END SUBROUTINE ls_collect_allocinfo_lstensor_full
 
+!> \brief collect which part of the memory distribute result_tensor_full should be allocated LHS
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 SUBROUTINE ls_collect_allocinfo_lstensor_full_ab(jmat_full,lhs,rhs,nbast1,nbast2,sameAllFrag)
 implicit none
 integer,intent(in)      :: nbast1,nbast2
@@ -6891,6 +6915,9 @@ IF(rhs%full_mol_row)call mem_dealloc(atoms3)
 IF(rhs%full_mol_col)call mem_dealloc(atoms4)
 END SUBROUTINE ls_collect_allocinfo_lstensor_full_ab
 
+!> \brief allocate memory distributed lstensor
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 SUBROUTINE ls_memdist_alloc_lstensor(setting,lstype,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
      &                             result_tensor,lupri,luerr)
 implicit none
@@ -6949,6 +6976,9 @@ call lstensor_alloc_memdist(result_tensor,Int_Input%AO(1)%p,Int_Input%AO(2)%p,In
 CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
 END SUBROUTINE ls_memdist_alloc_lstensor
 
+!> \brief allocate memory distributed lstensor based on Density LST_DRHS and screening matrices
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 SUBROUTINE ls_memdist_alloc_kac_lstensor(setting,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
      &                             result_tensor,GAB,GCD,LST_DRHS,lupri,luerr)
 implicit none
@@ -7023,6 +7053,9 @@ call mem_dealloc(AtomKac)
 CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
 
 CONTAINS
+  !> \brief GEMM for short integer matrices 'N' 'T'
+  !> \author Thomas Kjaergaard
+  !> \date Feb 2016
   subroutine shortIntGemmNT(AtomDbd,nAtoms2,nAtoms4,AtomGcd,nAtoms3,AtomTMP)
     implicit none
     integer,intent(in) :: nAtoms2,nAtoms4,nAtoms3
@@ -7047,6 +7080,9 @@ CONTAINS
     ENDDO
   end subroutine shortIntGemmNT
 
+  !> \brief GEMM for short integer matrices 'N' 'N'
+  !> \author Thomas Kjaergaard
+  !> \date Feb 2016
   subroutine shortIntGemmNN(AtomGab,nAtoms1,nAtoms2,AtomTMP,nAtoms3,AtomKac)
     implicit none
     integer,intent(in) :: nAtoms1,nAtoms2,nAtoms3
