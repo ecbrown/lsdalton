@@ -36,6 +36,8 @@ USE scf_stats
 use linsca_diis 
 use EcData
 use daltoninfo
+use infpar_module
+use matrix_operations_scalapack,only: mat_scalapack_read_single_mat_from_disk
 
 type trilevel_atominfo
      integer :: LUPRI
@@ -1231,17 +1233,9 @@ integer :: itype, ang, i, nbast, kmult,R
     enddo
  enddo
 
- call mem_alloc(tmp,nbast,nbast)
- tmp = 0E0_realk;
-
- do i=1,nbast
-  tmp(i,i) = occ(i)
- enddo
-
- call mat_set_from_full(tmp,1E0_realk,D,unres3=.true.)
-
+ call mat_zero(D)
+ call mat_plugin_diagonal(occ,D)
  call mem_dealloc(occ)
- call mem_dealloc(tmp)
 end subroutine trilevel_ATOMS_density
 
 !> \brief convert the Density matrix from the valence basis to full basis
@@ -1316,6 +1310,8 @@ integer :: i,j,k,lv,vk,len
 integer, pointer :: vlist(:,:), list(:,:)
 logical :: DENSELEVEL2
 
+ !FIXME: REMOVE THE MAT_TO_FULL  BUILD IT IN BLOCKS  
+
  call mem_alloc(tCMO,CMO%ncol,CMO%nrow)
  call mem_alloc(tvCMO,vCMO%ncol,vCMO%nrow)
 
@@ -1323,42 +1319,41 @@ logical :: DENSELEVEL2
  IF(DENSELEVEL2)THEN
   call mat_to_full(vCMO,1E0_realk,tvCMO,matype=mtype_dense) !Level 2 Mat 
  ELSE
-  call mat_to_full(vCMO,1E0_realk,tvCMO)                   !Level 2 Mat 
+  call mat_to_full(vCMO,1E0_realk,tvCMO)                    !Level 2 Mat 
  ENDIF
  tCMO = 0E0_realk
 
  do i=1,len
- if (vlist(i,1).gt.vlist(i,2)) cycle
- vk = 0
- do j= list(i,1),list(i,2)
-    lv = vlist(i,1) + vk
- do k =1,vCMO%ncol
+    if (vlist(i,1).gt.vlist(i,2)) cycle
+    vk = 0
+    do j= list(i,1),list(i,2)
+       lv = vlist(i,1) + vk
+       do k =1,vCMO%ncol
+          
+          
+          tCMO(j,k) = tvCMO(lv,k)
 
-   
-    tCMO(j,k) = tvCMO(lv,k)
-
-    !tCMO(list(i,1):list(i,2),1:vCMO%ncol) = &
-   !& tvCMO(vlist(i,1):vlist(i,2),1:vCMO%ncol)
+          !tCMO(list(i,1):list(i,2),1:vCMO%ncol) = &
+          !& tvCMO(vlist(i,1):vlist(i,2),1:vCMO%ncol)
+       enddo
+       vk=vk+1
+    enddo
  enddo
- vk=vk+1
- enddo
- enddo
-
-
+ 
  k = vCMO%ncol + 1;
  do i=1, len-1
- if (vlist(i,1).gt.vlist(i,2)) cycle
-   do j=list(i,2)+1 , list(i+1,1)-1
-      tCMO(j,k) = 1E0_realk
-      k = k + 1
-   enddo  
+    if (vlist(i,1).gt.vlist(i,2)) cycle
+    do j=list(i,2)+1 , list(i+1,1)-1
+       tCMO(j,k) = 1E0_realk
+       k = k + 1
+    enddo
  enddo
-
+ 
  do j=list(len,2)+1, CMO%ncol
-      tCMO(j,k) = 1E0_realk
-      k = k + 1
+    tCMO(j,k) = 1E0_realk
+    k = k + 1
  enddo
-
+ 
  call set_matop_timer_optlevel(3)
  call mat_set_from_full(tCMO,1E0_realk,CMO) !Level 3 Mat 
 
@@ -1378,13 +1373,27 @@ subroutine trilevel_readdens(D,lupri)
 implicit none
 Type(Matrix) :: D
 integer      :: lu, lupri, IDUM,LDUM
-logical      :: OnMaster
+logical      :: OnMaster,gcbasis,DoMPIIO
+character(len=30) :: filename
 data lu /-1/
 OnMaster = .TRUE.
-call lsopen(lu,'vdens.restart','OLD','UNFORMATTED')
-rewind lu
-call mat_read_from_disk(lu,D,OnMaster)
-call lsclose(lu,'KEEP')
+!WARNING the vdens.restart should also be tested for GCBASIS 
+#ifdef VAR_MPI
+DoMPIIO = infpar%ScalapackMPIIO
+#else
+DoMPIIO = .FALSE.
+#endif
+IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+   filename = ' '
+   filename = 'vdens.restart'
+   GcBasis = .FALSE. !Tell sub not to read gcbasis from file
+   call mat_scalapack_read_single_mat_from_disk(D,filename,gcbasis)
+ELSE
+   call lsopen(lu,'vdens.restart','OLD','UNFORMATTED')
+   rewind lu
+   call mat_read_from_disk(lu,D,OnMaster)
+   call lsclose(lu,'KEEP')
+ENDIF
 
 WRITE(LUPRI,*)
 WRITE(LUPRI,'(4X,A)') '*** RESTART FROM DENSITY ON DISK - READ FROM vdens.restart  ***'
@@ -1933,12 +1942,10 @@ type(LowAccuracyStartType)  :: LAStype
   !cfg_max_element = maxelm_save
   !cfg_dd_local = .false.
   !cfg_convergence_threshold = thr_save
-
   ! get Valence Cmo
   call mem_alloc(eival,nbast)
   call mat_diag_f(F(1),S,eival,Cmo)
   call mem_dealloc(eival)
-
 
   CALL mat_free(H1)
   CALL mat_free(F(1))
@@ -2079,10 +2086,10 @@ type(LowAccuracyStartType)  :: LAStype
   call screen_init()! we change basis, can nolonger use the gabs in memory
   !Get Level3 screening matrices (they have been calculated once before)
   call II_precalc_ScreenMat(config%decomp%lupri,config%decomp%luerr,ls%SETTING)
-
-  call leastchangeOrbspreadStandalone(mx,ls,config%decomp%lcv_Cmo,config%decomp%lupri,config%decomp%luerr)
-  write(*,*) 'Orbspread standalone full CMO: ', mx
-
+  IF(config%decomp%cfg_lcv.OR.config%decomp%cfg_lcm)THEN
+     call leastchangeOrbspreadStandalone(mx,ls,config%decomp%lcv_Cmo,config%decomp%lupri,config%decomp%luerr)
+     write(*,*) 'Orbspread standalone full CMO: ', mx
+  ENDIF
   call trilevel_atominfo_free(ai)
   ls%setting%scheme%ADMM_EXCHANGE = ADMM_EXCHANGE
 

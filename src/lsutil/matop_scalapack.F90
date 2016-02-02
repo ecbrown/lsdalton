@@ -12,7 +12,8 @@ module matrix_operations_scalapack
   use matrix_module,only: matrix
   use LSmatrix_type,only: lsmatrix
   use precision
-  use lsparameters
+  use lsparameters  
+  use files
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_type
@@ -94,6 +95,15 @@ module matrix_operations_scalapack
   integer,parameter  :: Job_min = 50
   integer,parameter  :: Job_scal_dia_vec = 51
   integer,parameter  :: Job_to_full3D = 52
+  integer,parameter  :: Job_add_to_diag = 53
+  integer,parameter  :: Job_read_from_disk = 54
+  integer,parameter  :: Job_write_to_disk = 55
+  integer,parameter  :: Job_inv = 56
+  integer,parameter  :: Job_swaprow = 57
+  integer,parameter  :: Job_dgemm = 58
+  integer,parameter  :: Job_section = 59
+  integer,parameter  :: Job_dgesvd = 60
+  integer,parameter  :: Job_insert_section = 61
   Type(Grid) :: SLGrid
   
   Type(Matrix) :: darray(500)
@@ -123,7 +133,7 @@ module matrix_operations_scalapack
        & mat_scalapack_max_diag_elm,mat_scalapack_extract_diagonal,mat_scalapack_add_identity,&
        & mat_scalapack_zero,mat_scalapack_diag_f,mat_scalapack_diag_f_aux,mat_scalapack_dsyev,&
        & mat_scalapack_dsyev_aux,mat_scalapack_dsyevx,mat_scalapack_dpotrf,mat_scalapack_dpotrs,&
-       & mat_scalapack_ao_precond,&
+       & mat_scalapack_ao_precond,mat_scalapack_inv,Job_inv,&
        & mat_scalapack_tr,mat_scalapack_trAB,mat_scalapack_dotproduct,mat_scalapack_sqnorm2, &
        & mat_scalapack_outdia_sqnorm2,SLGrid,scalapack_nodtot,scalapack_mynum,scalapack_comm,&
        & scalapack_mpi_set,scalapack_member,Grid,Job_gridinit, Job_init, Job_free, Job_from_full, &
@@ -141,7 +151,16 @@ module matrix_operations_scalapack
        & STA_BuildFullFromAllBuffer,STA_BuildBufferFromAlocal,STA_BuildBufferFromFull,&
        & PDM_DSCINIT, pdladiag, mat_scalapack_dsyevx_aux, mat_scalapack_dpotrf_aux,&
        & mat_scalapack_dpotrs_aux, mat_scalapack_ao_precond_aux, scalapack_scal_dia_aux,&
-       & scalapack_scal_dia_vec_aux
+       & scalapack_scal_dia_vec_aux, Job_add_to_diag, PLUGIN_ADD2, Job_read_from_disk,&
+       & Job_write_to_disk, mat_scalapack_write_single_mat_to_disk,&
+       & mat_scalapack_read_single_mat_from_disk,mat_scalapack_add_to_diagonal,&
+       & mat_scalapack_read_single_mat_from_disk_aux, &
+       & mat_scalapack_write_single_mat_to_disk_aux, mat_scalapack_inv_aux, &
+       & mat_scalapack_add_block_owner,mat_scalapack_add_block_notowner,&
+       & scalapack_nlocal_blocks, scalapack_local_blocks, Job_swaprow, &
+       & mat_scalapack_swaprow, Job_dgemm, mat_scalapack_dgemm, Job_section,&
+       & mat_scalapack_section,Job_dgesvd,mat_scalapack_dgesvd, Job_insert_section,&
+       & mat_scalapack_insert_section, mat_scalapack_dgesvd_aux
   contains
     SUBROUTINE DARRAY_NULLIFY
       IMPLICIT NONE
@@ -186,7 +205,7 @@ module matrix_operations_scalapack
               & SLGrid%myrow:SLGrid%myrow,&
               & SLGrid%mycol:SLGrid%mycol))
       ENDIF
-      A%addr_on_grid = 0       
+      A%addr_on_grid = 0             
       IF (A%localnrow*A%localncol.gt. 0)THEN
          ALLOCATE(A%p(A%localnrow,A%localncol))
       else
@@ -378,6 +397,16 @@ module matrix_operations_scalapack
      A(LL) = A(LL) + FDATA
      END SUBROUTINE
 
+    SUBROUTINE PLUGIN_ADD2(DESCA,A,LL,FDATA)
+     IMPLICIT NONE
+     INTEGER  :: DESCA(DLEN_), LL
+     REAL(REALK)  :: A(*), FDATA(DESCA(M_))
+     INTEGER  :: ID, INDXL2G, ICEIL
+     ID=INDXL2G(ICEIL(LL,DESCA(LLD_)),DESCA( NB_ ),&
+          &        SLGrid%mycol,DESCA(RSRC_),SLGrid%npcol)
+     A(LL) = A(LL) + FDATA(ID)
+     END SUBROUTINE
+
      SUBROUTINE PLUGIN_SCAL(DESCA,A,LL,FDATA)
      IMPLICIT NONE
      INTEGER  :: DESCA(DLEN_), LL
@@ -389,16 +418,15 @@ module matrix_operations_scalapack
      SUBROUTINE PDM_SYNC(JOB,A,B,C)
        IMPLICIT NONE
        INTEGER :: TMP(10), i,j, JOB, IERR
-       TYPE(Matrix), optional :: A, B, C
+       TYPE(Matrix) :: A
+       TYPE(Matrix), optional :: B, C
 #ifdef VAR_SCALAPACK  
       
        TMP(1:10) = 0      
        IF(scalapack_mynum.eq.infpar%master) then !code for master                              
           !Wake up ALL slaves 
           call ls_mpibcast(PDMSLAVE,infpar%master,MPI_COMM_LSDALTON)
-          IF (PRESENT(A)) THEN
-             TMP(1)=A%nrow ; TMP(2)=A%ncol
-          ENDIF
+          TMP(1)=A%nrow ; TMP(2)=A%ncol
           IF (PRESENT(B)) THEN
              TMP(4)=B%nrow ; TMP(5)=B%ncol
           ENDIF
@@ -413,7 +441,7 @@ module matrix_operations_scalapack
           ! j is the The process col coordinate of the process to send the message to
          do i=0,SLGrid%nprow-1
             do j=0,SLGrid%npcol-1
-               IF (PRESENT(A)) TMP(3) = A%addr_on_grid(i,j)
+               TMP(3) = A%addr_on_grid(i,j)
                IF (PRESENT(B)) TMP(6) = B%addr_on_grid(i,j)
                IF (PRESENT(C)) TMP(9) = C%addr_on_grid(i,j)
                if (.not.((i.eq. 0).and.(j.eq. 0))) then
@@ -425,20 +453,16 @@ module matrix_operations_scalapack
          !recieves TMP array
          CALL IGERV2D(SLGrid%ictxt,10,1,TMP,10,0,0)
          JOB = TMP(10) !slaves needs to know what to do
-         IF (TMP(3).gt. 0) THEN
+         IF (TMP(3).gt. 0) THEN 
             A = darray(TMP(3))
          ELSE
             A%nrow = TMP(1); A%ncol = TMP(2)
          ENDIF
-         IF (TMP(6).gt. 0) THEN
+         IF (TMP(6).gt. 0) THEN !B Present
             B = darray(TMP(6))
-         ELSE
-            B%nrow = TMP(4); B%ncol = TMP(5)
          ENDIF
-         IF (TMP(9).gt. 0) THEN
+         IF (TMP(9).gt. 0) THEN !C Present
             C = darray(TMP(9))
-         ELSE
-            C%nrow = TMP(7); C%ncol = TMP(8)
          ENDIF
       endif
 #endif
@@ -523,6 +547,7 @@ module matrix_operations_scalapack
       CALL DESCINIT(DESC,A%nrow,A%ncol,bnrow,bncol,0,0,SLGrid%ictxt,LLD,INFO)
       IF(INFO.NE. 0)THEN
          print*,'ERROR IN DESCINIT   INFO = ',INFO
+         call lsquit('ERROR IN DESCINIT',-1)
       ENDIF
 #endif
     END SUBROUTINE PDM_DSCINIT
@@ -632,7 +657,7 @@ module matrix_operations_scalapack
      implicit none
      TYPE(Matrix) :: A
      integer :: i,j
-#ifdef VAR_SCALAPACK        
+#ifdef VAR_SCALAPACK             
      do i=1,A%localnrow
         do j=1,A%localncol
            A%p(i,j)=scalapack_mynum+1
@@ -659,130 +684,31 @@ module matrix_operations_scalapack
 !> \brief See mat_set_from_full in mat-operations.f90
    subroutine mat_scalapack_set_from_full(afull,alpha,a)
      implicit none
-     real(realk), INTENT(IN)    :: afull(*)
+     TYPE(Matrix)               :: a
+     real(realk), INTENT(IN)    :: afull(a%nrow,a%ncol)
      real(realk), intent(in) :: alpha
-     TYPE(Matrix)               :: a 
      INTEGER      :: DESC_AF(9), DESC_A(9), I,nsize,n1,n2,shift
      INTEGER :: J,IP,IQ,P,Q,ip2,iq2,NBJ,NBI,iproc,preproc,nprow,npcol
 #ifdef VAR_SCALAPACK        
-     integer :: localnrow(0:infpar%nodtot-1)
+     integer :: localnrow(0:infpar%nodtot-1),BS
      integer :: localncol(0:infpar%nodtot-1)
      TYPE(matrix),pointer :: localA(:)
-
+     real(realk) :: beta
+     IF(infpar%ScalapackForceMemDist)THEN
+        call LsTraceBack('mat_scalapack_set_from_full called with infpar%ScalapackForceMemDist')
+        call lsquit('mat_scalapack_set_from_full called with infpar%ScalapackForceMemDist',-1)
+     ENDIF
      CALL PDM_SYNC(Job_from_full,A)
      ! Set up descriptors                                                      
      CALL PDM_DSCINIT(DESC_AF,A,A%nrow,A%ncol)
      CALL PDM_DSCINIT(DESC_A,A)
      !    DESC_AF(CTXT_) = SLGrid%Masterictxt
-     ! Master Part: Distributes a full matrix AFull (on master) to SCALAPACK distributed matrix A
-     IF(.NOT.infpar%ScalapackWorkAround)THEN
-        CALL PDGEMR2D(A%nrow,A%ncol,AFull,1,1,DESC_AF,&
-             & A%p,1,1,DESC_A,SLGrid%ictxt)
-     ELSE
-        shift=scalapack_nodtot/SLGrid%nprow
-        J=0
-        localnrow = 0
-        localncol = 0
-        jloop : do
-           preProc = 0
-           do npcol=1,SLGrid%npcol
-              do NBJ=1,BLOCK_SIZE
-                 J=J+1
-                 IF(J.GT.A%ncol)EXIT jloop
-                 Iproc = 0
-                 Ploop : DO
-                    IF(preProc+Iproc*shift.GT.scalapack_nodtot-1)EXIT Ploop
-                    localncol(preProc+Iproc*shift) = localncol(preProc+Iproc*shift)+1 
-                    Iproc = Iproc+1
-                 ENDDO Ploop
-                 I=0
-                 iloop3 : do
-                    Iproc=preProc
-                    do nprow=1,SLGrid%nprow
-                       localnrow(Iproc) = 0
-                       do NBI=1,BLOCK_SIZE
-                          I=I+1
-                          IF(I.GT.A%nrow)EXIT iloop3               
-                       enddo
-                       Iproc=Iproc+shift
-                    enddo
-                 enddo iloop3
-                 I=0
-                 iloop : do
-                    Iproc=preProc
-                    do nprow=1,SLGrid%nprow
-                       do NBI=1,BLOCK_SIZE
-                          I=I+1
-                          IF(I.GT.A%nrow)EXIT iloop               
-                          localnrow(Iproc) = localnrow(Iproc)+1 
-                       enddo
-                       Iproc=Iproc+shift
-                    enddo
-                 enddo iloop
-              enddo
-              preProc = preProc+1
-           enddo
-        enddo jloop
-
-        allocate(localA(0:scalapack_nodtot-1))
-        do I=0,scalapack_nodtot-1
-           localA(I)%nrow = localnrow(I)
-           localA(I)%ncol = localncol(I)
-           allocate(localA(I)%p(localnrow(I),localncol(I)))
-        enddo
-
-        shift=scalapack_nodtot/SLGrid%nprow
-        J=0
-        localnrow = 0
-        localncol = 0
-        jloop2 : do
-           preProc = 0
-           do npcol=1,SLGrid%npcol
-              do NBJ=1,BLOCK_SIZE
-                 J=J+1
-                 IF(J.GT.A%ncol)EXIT jloop2
-                 Iproc = 0
-                 Ploop2 : DO
-                    IF(preProc+Iproc*shift.GT.scalapack_nodtot-1)EXIT Ploop2
-                    localncol(preProc+Iproc*shift) = localncol(preProc+Iproc*shift)+1 
-                    Iproc = Iproc+1
-                 ENDDO Ploop2
-                 I=0
-                 localnrow = 0
-                 iloop2 : do
-                    Iproc=preProc
-                    do nprow=1,SLGrid%nprow
-                       do NBI=1,BLOCK_SIZE
-                          I=I+1
-                          IF(I.GT.A%nrow)EXIT iloop2               
-                          localnrow(Iproc) = localnrow(Iproc)+1 
-                          localA(Iproc)%p(localnrow(Iproc),localncol(Iproc)) = AFULL(I+(J-1)*A%nrow) 
-                          !                      write(6,'(A,I2,A,I2,A,I2,A,I2,A,I2,A,F16.8)')'Ap(',localnrow(Iproc),',',localncol(Iproc),',',iproc,') = AFULL(',&
-                          !                           & I,',',J,')=',AFULL(I+(J-1)*A%nrow) 
-                       enddo
-                       Iproc=Iproc+shift
-                    enddo
-                 enddo iloop2
-              enddo
-              preProc = preProc+1
-           enddo
-        enddo jloop2
-
-        do NBJ=1,A%localncol
-           do NBI=1,A%localnrow
-              A%p(NBI,NBJ) = localA(0)%p(NBI,NBJ)
-           enddo
-        enddo
-        DO Iproc = 1,scalapack_nodtot-1
-           IF(localA(Iproc)%nrow*localA(Iproc)%ncol.GT. 0)THEN
-              call ls_mpisendrecv(localA(Iproc)%p,localA(Iproc)%nrow,localA(Iproc)%ncol,scalapack_comm,infpar%master,Iproc)
-           ENDIF
-        ENDDO
-        do I=0,scalapack_nodtot-1
-           deallocate(localA(I)%p)
-        enddo
-     ENDIF
-     if (ALPHA.ne. 1.0E0_realk)call mat_scalapack_scal(alpha,a)
+     ! Master Part: Distributes a full matrix AFull (on master) to 
+     ! SCALAPACK distributed matrix A
+     call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
+     beta = 0.0E0_realk
+     BS = BLOCK_SIZE
+     Call PDGEADD('N',A%nrow,A%ncol,alpha,AFull,1,1,DESC_AF,beta,A%p,1,1,DESC_A)
 #endif
    end subroutine mat_scalapack_set_from_full
 
@@ -791,128 +717,28 @@ module matrix_operations_scalapack
      implicit none
     TYPE(Matrix),intent(in) :: a 
     real(realk), intent(in) :: alpha
-    real(realk)  :: afull(*)
+    real(realk)  :: afull(a%nrow,a%ncol)
     INTEGER      :: DESC_AF(9), DESC_A(9), I,nsize,n1,n2,shift
     INTEGER :: J,IP,IQ,P,Q,ip2,iq2,NBJ,NBI,iproc,preproc,nprow,npcol
 #ifdef VAR_SCALAPACK
+    real(realk) :: beta
     integer :: localnrow(0:infpar%nodtot-1)
     integer :: localncol(0:infpar%nodtot-1)
     TYPE(matrix),pointer :: localA(:)
+    IF(infpar%ScalapackForceMemDist)THEN
+       call LsTraceBack('mat_scalapack_to_full called with infpar%ScalapackForceMemDist')
+       call lsquit('mat_scalapack_to_full called with infpar%ScalapackForceMemDist',-1)
+    ENDIF
     CALL PDM_SYNC(Job_to_full,A)
     CALL PDM_DSCINIT(DESC_AF,A,A%nrow,A%ncol)
     CALL PDM_DSCINIT(DESC_A, A)
-    IF(.NOT.infpar%ScalapackWorkAround)THEN
-       ! Master Part: Collects full matrix AFull (on master) from SCALAPACK distributed matrix A
-       CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
-            &AFull,1,1,DESC_AF,SLGrid%ictxt)
-    ELSE
-       shift=scalapack_nodtot/SLGrid%nprow
-       J=0
-       localnrow = 0
-       localncol = 0
-       jloop : do
-          preProc = 0
-          do npcol=1,SLGrid%npcol
-             do NBJ=1,BLOCK_SIZE
-                J=J+1
-                IF(J.GT.A%ncol)EXIT jloop
-                Iproc = 0
-                Ploop : DO
-                   IF(preProc+Iproc*shift.GT.scalapack_nodtot-1)EXIT Ploop
-                   localncol(preProc+Iproc*shift) = localncol(preProc+Iproc*shift)+1 
-                   Iproc = Iproc+1
-                ENDDO Ploop
-                I=0
-                iloop3 : do
-                   Iproc=preProc
-                   do nprow=1,SLGrid%nprow
-                      localnrow(Iproc) = 0
-                      do NBI=1,BLOCK_SIZE
-                         I=I+1
-                         IF(I.GT.A%nrow)EXIT iloop3               
-                      enddo
-                      Iproc=Iproc+shift
-                   enddo
-                enddo iloop3
-                I=0
-                iloop : do
-                   Iproc=preProc
-                   do nprow=1,SLGrid%nprow
-                      do NBI=1,BLOCK_SIZE
-                         I=I+1
-                         IF(I.GT.A%nrow)EXIT iloop               
-                         localnrow(Iproc) = localnrow(Iproc)+1 
-                      enddo
-                      Iproc=Iproc+shift
-                   enddo
-                enddo iloop
-             enddo
-             preProc = preProc+1
-          enddo
-       enddo jloop
-       
-       allocate(localA(0:scalapack_nodtot-1))
-       do I=0,scalapack_nodtot-1
-          localA(I)%nrow = localnrow(I)
-          localA(I)%ncol = localncol(I)
-          allocate(localA(I)%p(localnrow(I),localncol(I)))
-       enddo
-       DO Iproc = 1,scalapack_nodtot-1
-          IF(localA(Iproc)%nrow*localA(Iproc)%ncol.GT. 0)THEN
-             call ls_mpisendrecv(localA(Iproc)%p,localA(Iproc)%nrow,localA(Iproc)%ncol,scalapack_comm,Iproc,infpar%master)
-          ENDIF
-       ENDDO       
-       do NBJ=1,A%localncol
-          do NBI=1,A%localnrow
-             localA(0)%p(NBI,NBJ) = A%p(NBI,NBJ)
-          enddo
-       enddo
-
-       shift=scalapack_nodtot/SLGrid%nprow
-       J=0
-       localnrow = 0
-       localncol = 0
-       jloop2 : do
-          preProc = 0
-          do npcol=1,SLGrid%npcol
-             do NBJ=1,BLOCK_SIZE
-                J=J+1
-                IF(J.GT.A%ncol)EXIT jloop2
-                Iproc = 0
-                Ploop2 : DO
-                   IF(preProc+Iproc*shift.GT.scalapack_nodtot-1)EXIT Ploop2
-                   localncol(preProc+Iproc*shift) = localncol(preProc+Iproc*shift)+1 
-                   Iproc = Iproc+1
-                ENDDO Ploop2
-                I=0
-                localnrow = 0
-                iloop2 : do
-                   Iproc=preProc
-                   do nprow=1,SLGrid%nprow
-                      do NBI=1,BLOCK_SIZE
-                         I=I+1
-                         IF(I.GT.A%nrow)EXIT iloop2               
-                         localnrow(Iproc) = localnrow(Iproc)+1 
-                         AFULL(I+(J-1)*A%nrow) = localA(Iproc)%p(localnrow(Iproc),localncol(Iproc))
-!                         write(6,'(A,I2,A,I2,A,I2,A,I2,A,I2,A,F16.8)')'Ap(',localnrow(Iproc),',',localncol(Iproc),',',iproc,') = AFULL(',&
-!                              & I,',',J,')=',AFULL(I+(J-1)*A%nrow) 
-                      enddo
-                      Iproc=Iproc+shift
-                   enddo
-                enddo iloop2
-             enddo
-             preProc = preProc+1
-          enddo
-       enddo jloop2
-
-       do I=0,scalapack_nodtot-1
-          deallocate(localA(I)%p)
-       enddo
-    ENDIF
-    nsize = a%nrow*a%ncol
-    if (alpha.ne. 1.0E0_realk) call dscal(nsize,alpha,afull,1)
+    ! Master Part: Collects full matrix AFull (on master) from 
+    ! SCALAPACK distributed matrix A
+    call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
+    beta = 0.0E0_realk
+    Call PDGEADD('N',A%nrow,A%ncol,alpha,A%p,1,1,&
+         & DESC_A,beta,AFull,1,1,DESC_AF)
 #endif
-
   end subroutine mat_scalapack_to_full
 
 !> \brief See mat_to_full in mat-operations.f90
@@ -922,10 +748,16 @@ module matrix_operations_scalapack
     TYPE(Matrix),intent(in) :: a 
     real(realk), intent(in) :: alpha
     real(realk)  :: afull(n1,n2,n3)
+    !
     INTEGER      :: DESC_AF(9), DESC_A(9), I,nsize
     INTEGER      :: J,n,m,mp1,OFFSET
+    real(realk)  :: beta,alpha2
     real(realk),pointer :: Afulltmp(:)
 #ifdef VAR_SCALAPACK
+    IF(infpar%ScalapackForceMemDist)THEN
+       call LsTraceBack('mat_scalapack_to_full3D called with infpar%ScalapackForceMemDist')
+       call lsquit('mat_scalapack_to_full3D called with infpar%ScalapackForceMemDist',-1)
+    ENDIF
     nsize = a%nrow*a%ncol
     IF(n1*n2.NE.nsize)call lsquit('dim mismatch mat_scalapack_to_full3D',-1)
 !    integer :: localnrow(0:infpar%nodtot-1)
@@ -936,9 +768,13 @@ module matrix_operations_scalapack
     CALL PDM_DSCINIT(DESC_A, A)
     ! Master Part: Collects full matrix AFull (on master) from SCALAPACK distributed matrix A
     call mem_alloc(Afulltmp,n1*n2)
-    CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
-         &AFulltmp,1,1,DESC_AF,SLGrid%ictxt)    
-
+    
+!    CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
+!         &AFulltmp,1,1,DESC_AF,SLGrid%ictxt)    
+    alpha2 = 1.0E0_realk
+    beta = 0.0E0_realk
+    Call PDGEADD('N',A%nrow,A%ncol,alpha2,A%p,1,1,&
+         & DESC_A,beta,AFulltmp,1,1,DESC_AF)
     N = a%nrow    !change diff
     M = MOD(N,7)  !change diff
     IF (M.NE.0) THEN
@@ -981,6 +817,29 @@ module matrix_operations_scalapack
 #endif
 
   end subroutine mat_scalapack_to_full3D
+
+  !> \brief See mat_swap in mat-operations-aux.F90
+  subroutine mat_scalapack_swaprow(A,j,i)
+    implicit none
+    TYPE(Matrix), INTENT(INOUT)    :: A
+    integer,intent(in) :: i,j
+    !
+#ifdef VAR_SCALAPACK
+    integer :: IWORK
+    INTEGER      :: DESC_A(9),TMP2(2)
+    CALL PDM_SYNC(Job_swaprow,A)
+    CALL PDM_DSCINIT(DESC_A, A)
+    IF(I.LT.J)THEN
+       TMP2(1)=I
+       TMP2(2)=J
+    ELSE
+       TMP2(1)=J
+       TMP2(2)=I
+    ENDIF
+    call ls_mpibcast(TMP2,2,infpar%mynum,scalapack_comm)
+    Call PDSWAP(A%ncol,A%p,TMP2(1),1,DESC_A,A%nrow,A%p,TMP2(2),1,DESC_A,A%nrow)
+#endif
+  end subroutine mat_scalapack_swaprow
 
   subroutine GRIDINFO_SETUP(nbast)
     implicit none
@@ -1045,17 +904,33 @@ module matrix_operations_scalapack
     deallocate(gridinfo_myblocks)
   end subroutine GRIDINFO_FREE
 
+  !Add block to matrix 
   subroutine mat_scalapack_add_block(A,Afullblock,fullrow,fullcol,insertrow,insertcol)
     implicit none
     integer, intent(in) :: fullrow,fullcol,insertrow,insertcol
     real(Realk),target :: Afullblock(fullrow,fullcol)
     type(Matrix) :: A  !, intent(inout)
+    real(realk) :: alpha,beta
+#ifdef VAR_SCALAPACK
+    alpha=1.0E0_realk
+    beta=1.0E0_realk
+    CALL PDM_SYNC(Job_add_block,A)
+    call mat_scalapack_add_block1(A,Afullblock,fullrow,fullcol,insertrow,insertcol,alpha,beta)
+#endif
+  end subroutine mat_scalapack_add_block
+
+  !Cmat = Alpha*Afull + beta*Cmat
+  subroutine mat_scalapack_add_block1(A,Afullblock,fullrow,fullcol,insertrow,insertcol,alpha,beta)
+    implicit none
+    integer, intent(in) :: fullrow,fullcol,insertrow,insertcol
+    real(Realk),target :: Afullblock(fullrow,fullcol)
+    real(Realk),pointer :: Atmp(:,:)
+    real(realk) :: alpha,beta
+    type(Matrix) :: A  !, intent(inout)
     INTEGER      :: DESC_A(9), DESC_AF(9)
-    INTEGER      :: LLD, INFO, TMP(4)
+    INTEGER      :: LLD, INFO, TMP(4),I,J
     integer, external :: NUMROC
 #ifdef VAR_SCALAPACK
-
-    CALL PDM_SYNC(Job_add_block,A)
     CALL PDM_DSCINIT(DESC_A, A)
     TMP(1) = fullrow
     TMP(2) = fullcol
@@ -1063,16 +938,167 @@ module matrix_operations_scalapack
     TMP(4) = insertcol
     call ls_mpibcast(TMP,4,infpar%master,scalapack_comm)
 
-    LLD =  MAX(1,NUMROC(fullrow, fullrow, SLGrid%myrow,0,SLGrid%nprow))
-    CALL DESCINIT(DESC_AF,fullrow,fullcol,fullrow,fullcol,0,0,SLGrid%ictxt,LLD,INFO)
+    LLD =  MAX(1,NUMROC(A%nrow,A%nrow,SLGrid%myrow,0,SLGrid%nprow))
+    CALL DESCINIT(DESC_AF,A%nrow,A%ncol,A%nrow,A%ncol,0,0,SLGrid%ictxt,LLD,INFO)
+    IF(INFO.NE. 0)THEN
+       print*,'ERROR IN DESCINIT   INFO = ',INFO
+       call lsquit('ERROR IN DESCINIT',-1)
+    ENDIF
 
-    CALL PDGEADD('N',fullrow,fullcol,1.0_realk,Afullblock,1,1,DESC_AF, &
-               & 1.0_realk,A%p,insertrow,insertcol,DESC_A)
+    IF(LLD.LT.fullrow)call lsquit('Error in mat_scalapack_add_block',-1)
+    call mem_alloc(Atmp,LLD,fullcol)
+    !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(I,J) SHARED(fullcol,&
+    !$OMP fullrow,Afullblock,Atmp)
+    DO J=1,fullcol
+       DO I=1,fullrow
+          Atmp(I,J) = Afullblock(I,J)
+       ENDDO
+    ENDDO
+    !$OMP END PARALLEL DO
+    CALL PDGEADD('N',fullrow,fullcol,alpha,Atmp,1,1,DESC_AF, &
+               & beta,A%p,insertrow,insertcol,DESC_A)
+    call mem_dealloc(Atmp)
 #endif
-  end subroutine mat_scalapack_add_block
+  end subroutine mat_scalapack_add_block1
 
+  subroutine mat_scalapack_add_block_owner(A,Afullblock,fullrow,fullcol,insertrow,insertcol)
+    implicit none
+    integer, intent(in) :: fullrow,fullcol,insertrow,insertcol
+    real(Realk),target :: Afullblock(fullrow,fullcol)
+    type(Matrix) :: A  
+    type(Matrix) :: Aslave  
+    INTEGER      :: DESC_A(9), DESC_AF(9),IPROC,ISRCPROC,I,J
+    INTEGER      :: LLD, INFO, TMP(6),ia1,ia2,ja1,ja2,mm,nn,djob,nbast
+    integer, external :: NUMROC
+    real(Realk),pointer :: Atmp(:,:)
+    integer,parameter :: nout=16
+    real(realk) :: work(10000)
+#ifdef VAR_SCALAPACK
+    IF(infpar%mynum.EQ.infpar%master)THEN
+       CALL PDM_SYNC(Job_add_block,A)
+       CALL PDM_DSCINIT(DESC_A, A)       
+       nbast = A%nrow
+    ELSE
+       !recieve the dummy PDMSLAVE integer 
+       call ls_mpibcast(djob,infpar%master,MPI_COMM_LSDALTON)
+       IF(PDMSLAVE.NE.djob)THEN
+          call lsquit('MPI sync error in mat_scalapack_add_block_owner',-1)
+       ENDIF
+       IF(scalapack_member)THEN   
+          CALL PDM_SYNC(DJOB,Aslave)
+       ELSE
+          RETURN
+       ENDIF
+       CALL PDM_DSCINIT(DESC_A,Aslave)       
+       nbast = Aslave%nrow
+    ENDIF
+    TMP(1) = fullrow
+    TMP(2) = fullcol
+    TMP(3) = insertrow
+    TMP(4) = insertcol
+    TMP(5) = SLGrid%myrow
+    TMP(6) = SLGrid%mycol
 
+    call ls_mpibcast(TMP,6,infpar%mynum,scalapack_comm)
 
+    LLD =  MAX(1,NUMROC(nbast,nbast,SLGrid%myrow,SLGrid%myrow,SLGrid%nprow))
+    CALL DESCINIT(DESC_AF,nbast,nbast,nbast,nbast,&
+         & SLGrid%myrow,SLGrid%mycol,SLGrid%ictxt,LLD,INFO)
+    IF(INFO.NE. 0)THEN
+       print*,'ERROR IN DESCINIT   INFO = ',INFO
+       call lsquit('ERROR IN DESCINIT',-1)
+    ENDIF
+
+    IF(LLD.LT.fullrow)call lsquit('Error in mat_scalapack_add_block_owner',-1)
+    call mem_alloc(Atmp,LLD,fullcol)
+    !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(I,J) SHARED(fullcol,&
+    !$OMP fullrow,Afullblock,Atmp)
+    DO J=1,fullcol
+       DO I=1,fullrow
+          Atmp(I,J) = Afullblock(I,J)
+       ENDDO
+    ENDDO
+    !$OMP END PARALLEL DO
+    IF(infpar%mynum.EQ.infpar%master)THEN
+       CALL PDGEADD('N',fullrow,fullcol,1.0_realk,Atmp,1,1,DESC_AF, &
+            & 1.0_realk,A%p,insertrow,insertcol,DESC_A)
+!       call blacs_barrier(SLGrid%ictxt, 'All')
+!       call pdlaprnt(A%nrow,A%ncol,A%p,1,1,desc_A,0,0,'A',nout,work)
+    ELSE
+       CALL PDGEADD('N',fullrow,fullcol,1.0_realk,Atmp,1,1,DESC_AF, &
+            & 1.0_realk,Aslave%p,insertrow,insertcol,DESC_A)
+!       call blacs_barrier(SLGrid%ictxt, 'All')
+!       call pdlaprnt(Aslave%nrow,Aslave%ncol,Aslave%p,1,1,desc_A,0,0,'A',nout,work)
+
+    ENDIF
+    call mem_dealloc(Atmp)
+#endif
+  end subroutine mat_scalapack_add_block_owner
+
+  subroutine mat_scalapack_add_block_notowner(A,owner)
+    implicit none
+    type(Matrix) :: A  
+    integer(kind=ls_mpik),intent(in) :: owner
+    !
+    integer :: fullrow,fullcol,insertrow,insertcol
+    type(Matrix) :: Aslave  
+    real(Realk) :: AF
+    INTEGER     :: DESC_A(9), DESC_AF(9),ia1,ia2,ja1,ja2
+    INTEGER     :: LLD, INFO, TMP(6),rowID,colID,mm,nn,djob
+    INTEGER     :: IPROC,ISRCPROC,I,J,nbast
+    integer, external :: NUMROC
+    integer,parameter :: nout=16
+    real(realk) :: work(10000)
+#ifdef VAR_SCALAPACK
+    IF(infpar%mynum.EQ.infpar%master)THEN
+       CALL PDM_SYNC(Job_add_block,A)
+       CALL PDM_DSCINIT(DESC_A, A)       
+       nbast = A%nrow
+    ELSE
+       !recieve the dummy job integer 
+       call ls_mpibcast(djob,infpar%master,MPI_COMM_LSDALTON)
+       IF(PDMSLAVE.NE.djob)THEN
+          call lsquit('MPI sync error in mat_scalapack_add_block_notowner',-1)
+       ENDIF
+       IF(scalapack_member)THEN   
+          CALL PDM_SYNC(DJOB,Aslave)
+       ELSE
+          RETURN
+       ENDIF
+       CALL PDM_DSCINIT(DESC_A, Aslave)       
+       nbast = Aslave%nrow
+    ENDIF
+    TMP = 0 
+    call ls_mpibcast(TMP,6,owner,scalapack_comm)
+    fullrow = TMP(1)
+    fullcol = TMP(2)
+    insertrow = TMP(3)
+    insertcol = TMP(4)
+    rowID = TMP(5)
+    colID = TMP(6)
+
+    LLD =  MAX(1,NUMROC(nbast,nbast,SLGrid%myrow,rowID,SLGrid%nprow))
+    CALL DESCINIT(DESC_AF,nbast,nbast,nbast,nbast,&
+         & rowID,colID,SLGrid%ictxt,LLD,INFO)
+    IF(INFO.NE. 0)THEN
+       print*,'ERROR IN DESCINIT   INFO = ',INFO
+       call lsquit('ERROR IN DESCINIT',-1)
+    ENDIF
+
+!    IF(LLD.GT.1)call lsquit('Error in mat_scalapack_add_block_notowner',-1)
+    IF(infpar%mynum.EQ.infpar%master)THEN
+       CALL PDGEADD('N',fullrow,fullcol,1.0_realk,AF,1,1,DESC_AF, &
+            & 1.0_realk,A%p,insertrow,insertcol,DESC_A)
+!       call blacs_barrier(SLGrid%ictxt, 'All')
+!       call pdlaprnt(A%nrow,A%ncol,A%p,1,1,desc_A,0,0,'A',nout,work)
+    ELSE
+       CALL PDGEADD('N',fullrow,fullcol,1.0_realk,AF,1,1,DESC_AF, &
+            & 1.0_realk,Aslave%p,insertrow,insertcol,DESC_A)
+!       call blacs_barrier(SLGrid%ictxt, 'All')
+!       call pdlaprnt(Aslave%nrow,Aslave%ncol,Aslave%p,1,1,desc_A,0,0,'A',nout,work)
+    ENDIF
+#endif
+  end subroutine mat_scalapack_add_block_notowner
 
 !> \brief See mat_retrieve_block in mat-operations.f90
   subroutine mat_scalapack_retrieve_block(A,Afullblock,fullrow,fullcol,insertrow,insertcol)
@@ -1083,84 +1109,195 @@ module matrix_operations_scalapack
     INTEGER      :: DESC_A(9), DESC_AF(9)
     INTEGER      :: LLD, INFO, TMP(4),i,j
     integer, external :: NUMROC
-    real(realk), pointer :: ABigfull(:,:)
+    real(realk), pointer :: Atmp(:,:)
 #ifdef VAR_SCALAPACK
+    CALL PDM_SYNC(Job_retrieve_block,A)
+    CALL PDM_DSCINIT(DESC_A, A)
+    TMP(1) = fullrow
+    TMP(2) = fullcol
+    TMP(3) = insertrow
+    TMP(4) = insertcol
+    call ls_mpibcast(TMP,4,infpar%master,scalapack_comm)
 
-    IF(.NOT.infpar%ScalapackWorkAround)THEN
-       CALL PDM_SYNC(Job_retrieve_block,A)
-       CALL PDM_DSCINIT(DESC_A, A)
-       TMP(1) = fullrow
-       TMP(2) = fullcol
-       TMP(3) = insertrow
-       TMP(4) = insertcol
-       call ls_mpibcast(TMP,4,infpar%master,scalapack_comm)
-       
-       LLD =  MAX(1,NUMROC(fullrow, fullrow, SLGrid%myrow,0,SLGrid%nprow))
-       CALL DESCINIT(DESC_AF,fullrow,fullcol,fullrow,fullcol,0,0,SLGrid%ictxt,LLD,INFO)
-       
-       CALL PDGEMR2D(fullrow,fullcol,A%p,insertrow,insertcol,DESC_A, &
-            &Afullblock,1,1,DESC_AF,SLGrid%ictxt)
-    ELSE
-       !Work around for PDGEMR2D issue 
-       call mem_alloc(ABigfull,A%nrow,A%ncol)
-       call mat_scalapack_to_full(A,1.0E0_realk,aBigfull)
-       !$OMP PARALLEL DO DEFAULT(none) PRIVATE(i,j) SHARED(ABigfull,&
-       !$OMP fullrow,fullcol,insertrow,insertcol,Afullblock)
-       do j = insertcol, insertcol+fullcol-1
-          do i = insertrow, insertrow+fullrow-1
-             Afullblock(i-insertrow+1,j-insertcol+1) = ABigfull(i,j)
-          enddo
-       enddo
-       !$OMP END PARALLEL DO
-       call mat_scalapack_set_from_full(aBigfull,1.0E0_realk,A)
-       call mem_dealloc(ABigfull)
+    LLD =  MAX(1,NUMROC(fullrow, fullrow, SLGrid%myrow,0,SLGrid%nprow))
+    CALL DESCINIT(DESC_AF,fullrow,fullcol,fullrow,fullcol,0,0,SLGrid%ictxt,LLD,INFO)
+    IF(INFO.NE. 0)THEN
+       print*,'ERROR IN DESCINIT   INFO = ',INFO
+       call lsquit('ERROR IN DESCINIT',-1)
     ENDIF
 
+    IF(LLD.LT.fullrow)call lsquit('Error in mat_scalapack_add_block',-1)
+    call mem_alloc(Atmp,LLD,fullcol)
+!    Atmp = 0.0E0_realk
+    CALL PDGEADD('N',fullrow,fullcol,1.0_realk,A%p,insertrow,insertcol,DESC_A, &
+               & 0.0_realk,Atmp,1,1,DESC_AF)
+
+    !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(I,J) SHARED(fullcol,&
+    !$OMP fullrow,Afullblock,Atmp)
+    DO J=1,fullcol
+       DO I=1,fullrow
+          Afullblock(I,J) = Atmp(I,J)
+       ENDDO
+    ENDDO
+    !$OMP END PARALLEL DO
+
+    call mem_dealloc(Atmp)
 #endif
   end subroutine mat_scalapack_retrieve_block
+
+  !> \brief See mat_section in mat-operations.f90
+  subroutine mat_scalapack_section(A,from_row,to_row,from_col,to_col,Asec)
+    implicit none
+    integer, intent(in) :: from_row,to_row,from_col,to_col
+    type(Matrix) :: Asec  !dim: fullrow,fullcol
+    type(Matrix) :: A  !, intent(inout)
+    INTEGER      :: DESC_A(9), DESC_Asec(9)
+    INTEGER      :: LLD, INFO, TMP2(2),i,j
+    integer, external :: NUMROC
+    real(realk), pointer :: Atmp(:,:)
+    integer :: fullrow,fullcol
+#ifdef VAR_SCALAPACK
+    fullrow = to_row - from_row + 1
+    fullcol = to_col - from_col + 1
+    CALL PDM_SYNC(Job_section,A,Asec)
+    CALL PDM_DSCINIT(DESC_A, A)
+    CALL PDM_DSCINIT(DESC_Asec, Asec)
+    TMP2(1) = from_row
+    TMP2(2) = from_col
+    call ls_mpibcast(TMP2,2,infpar%master,scalapack_comm)
+    CALL PDGEADD('N',fullrow,fullcol,1.0_realk,A%p,from_row,from_col,DESC_A, &
+         & 0.0_realk,Asec%p,1,1,DESC_Asec)
+#endif
+  end subroutine mat_scalapack_section
+
+  !> \brief See mat_insert_section in mat-operations.f90
+  subroutine mat_scalapack_insert_section(Asec,from_row,to_row,from_col,to_col,A)
+    implicit none
+    integer, intent(in) :: from_row,to_row,from_col,to_col
+    type(Matrix) :: A  !, intent(inout)
+    type(Matrix) :: Asec  !dim: fullrow,fullcol
+    INTEGER      :: DESC_A(9), DESC_Asec(9)
+    INTEGER      :: LLD, INFO, TMP2(2),i,j
+    integer, external :: NUMROC
+    real(realk), pointer :: Atmp(:,:)
+    integer :: fullrow,fullcol
+#ifdef VAR_SCALAPACK
+    fullrow = to_row - from_row + 1
+    fullcol = to_col - from_col + 1
+    CALL PDM_SYNC(Job_insert_section,A,Asec)
+    CALL PDM_DSCINIT(DESC_A, A)
+    CALL PDM_DSCINIT(DESC_Asec, Asec)
+    TMP2(1) = from_row
+    TMP2(2) = from_col
+    call ls_mpibcast(TMP2,2,infpar%master,scalapack_comm)
+    CALL PDGEADD('N',fullrow,fullcol,1.0_realk,Asec%p,1,1,DESC_Asec, &
+         & 0.0_realk,A%p,from_row,from_col,DESC_A)
+#endif
+  end subroutine mat_scalapack_insert_section
 
   subroutine mat_scalapack_create_block(A,Afull,fullrow,fullcol,insertrow,insertcol)
     implicit none
     integer, intent(in) :: fullrow,fullcol,insertrow,insertcol
     real(Realk),target :: Afull(fullrow,fullcol)
+    real(Realk),pointer :: Atmp(:,:)
     type(Matrix) :: A  !, intent(inout)
     INTEGER      :: DESC_A(9), DESC_AF(9)
-    INTEGER      :: LLD, INFO, TMP(4),i,j
+    INTEGER      :: LLD, INFO, TMP(4)
     integer, external :: NUMROC
-    real(realk), pointer :: ABigfull(:,:)
+    real(realk) :: alpha,beta 
 #ifdef VAR_SCALAPACK
-
-    IF(.NOT.infpar%ScalapackWorkAround)THEN
-       CALL PDM_SYNC(Job_create_block,A)
-       CALL PDM_DSCINIT(DESC_A, A)
-       TMP(1) = fullrow
-       TMP(2) = fullcol
-       TMP(3) = insertrow
-       TMP(4) = insertcol
-       call ls_mpibcast(TMP,4,infpar%master,scalapack_comm)
-       
-       LLD =  MAX(1,NUMROC(fullrow, fullrow, SLGrid%myrow,0,SLGrid%nprow))
-       CALL DESCINIT(DESC_AF,fullrow,fullcol,fullrow,fullcol,0,0,SLGrid%ictxt,LLD,INFO)
-       
-       CALL PDGEMR2D(fullrow,fullcol,Afull,1,1,DESC_AF, &
-                 &A%p,insertrow,insertcol,DESC_A,SLGrid%ictxt)
-    ELSE
-       !Work around for PDGEMR2D issue 
-       call mem_alloc(ABigfull,A%nrow,A%ncol)
-       call mat_scalapack_to_full(A,1.0E0_realk,aBigfull)
-       !$OMP PARALLEL DO DEFAULT(none) PRIVATE(i,j) SHARED(ABigfull,&
-       !$OMP fullrow,fullcol,insertrow,insertcol,Afull)
-       do j = insertcol, insertcol+fullcol-1
-          do i = insertrow, insertrow+fullrow-1
-             ABigfull(i,j) = Afull(i-insertrow+1,j-insertcol+1)
-          enddo
-       enddo
-       !$OMP END PARALLEL DO
-       call mat_scalapack_set_from_full(aBigfull,1.0E0_realk,A)
-       call mem_dealloc(ABigfull)
-    ENDIF
+    alpha=1.0E0_realk
+    beta=0.0E0_realk
+    CALL PDM_SYNC(Job_create_block,A)
+    call mat_scalapack_add_block1(A,Afull,fullrow,fullcol,insertrow,insertcol,alpha,beta)
 #endif
-  end subroutine  
+  end subroutine mat_scalapack_create_block
+
+  subroutine scalapack_nLocal_blocks(nLocalBlocks,nMaxRow,nMaxCol,&
+       & nbastRHS1,nbastRHS2)
+    implicit none
+    integer,intent(inout) :: nLocalBlocks,nMaxRow,nMaxCol
+    integer,intent(in)    :: nbastRHS1,nbastRHS2
+#ifdef VAR_SCALAPACK
+    !local variables
+    integer :: RowSize,ColSize,imyblock,iBlock
+    integer :: iglobalstartrow,iglobalstartcol
+    nLocalBlocks = gridinfo_mynblocks
+    nMaxRow=0
+    nMaxCol=0
+    do imyblock=1,gridinfo_mynblocks
+       iBlock = gridinfo_myblocks(imyblock)
+       iglobalstartrow = gridinfo_blocks(1,iBlock)
+       iglobalstartcol = gridinfo_blocks(2,iBlock)
+       RowSize = MIN(BLOCK_SIZE,(nbastRHS1-(iglobalstartrow-1)))
+       ColSize = MIN(BLOCK_SIZE,(nbastRHS2-(iglobalstartcol-1)))
+       nMaxRow = MAX(nMaxRow,RowSize)
+       nMaxCol = MAX(nMaxCol,ColSize)
+    enddo
+#endif
+  end subroutine scalapack_nLocal_blocks
+
+  subroutine scalapack_Local_blocks(nLocalBlocks,nMaxRow,nMaxCol,&
+       & nbastRHS1,nbastRHS2,ATMP,Rowindex,Colindex,nRow,nCol,A)
+    implicit none
+    integer,intent(in) :: nLocalBlocks,nMaxRow,nMaxCol
+    integer,intent(in) :: nbastRHS1,nbastRHS2
+    real(realk),intent(inout) :: ATMP(nMaxRow,nMaxCol,nLocalBlocks)
+    integer,intent(inout) :: Rowindex(nLocalBlocks)
+    integer,intent(inout) :: Colindex(nLocalBlocks)
+    integer,intent(inout) :: nRow(nLocalBlocks)
+    integer,intent(inout) :: nCol(nLocalBlocks)
+    type(matrix),optional :: A
+    !local variables
+    integer :: RowSize,ColSize,imyblock,iBlock,djob
+    integer :: iglobalstartrow,iglobalstartcol,API,APJ,i,j,APJ2
+    type(matrix) :: Aslave
+#ifdef VAR_SCALAPACK
+    IF(infpar%mynum.EQ.infpar%master)THEN
+       CALL PDM_SYNC(Job_add_block,A)
+    ELSE
+       !recieve the dummy PDMSLAVE integer 
+       call ls_mpibcast(djob,infpar%master,MPI_COMM_LSDALTON)
+       IF(PDMSLAVE.NE.djob)THEN
+          call lsquit('MPI sync error in mat_scalapack_add_block_owner',-1)
+       ENDIF
+       IF(scalapack_member)THEN   
+          CALL PDM_SYNC(DJOB,Aslave)
+       ELSE
+          RETURN
+       ENDIF
+    ENDIF
+
+    do imyblock=1,gridinfo_mynblocks
+       iBlock = gridinfo_myblocks(imyblock)
+       iglobalstartrow = gridinfo_blocks(1,iBlock)
+       iglobalstartcol = gridinfo_blocks(2,iBlock)
+       API = INDXG2L(iglobalstartrow,BLOCK_SIZE,0,0,slgrid%nprow)  !local index 
+       APJ = INDXG2L(iglobalstartcol,BLOCK_SIZE,0,0,slgrid%npcol)  !local index 
+       RowSize = MIN(BLOCK_SIZE,(nbastRHS1-(iglobalstartrow-1)))
+       ColSize = MIN(BLOCK_SIZE,(nbastRHS2-(iglobalstartcol-1)))
+       IF(infpar%mynum.EQ.infpar%master)THEN
+          DO J=0,ColSize-1
+             APJ2 = APJ+J
+             DO I=0,RowSize-1
+                ATMP(I+1,J+1,imyblock) = A%p(API+I,APJ2) 
+             ENDDO
+          ENDDO
+       ELSE
+          DO J=0,ColSize-1
+             APJ2 = APJ+J
+             DO I=0,RowSize-1
+                ATMP(I+1,J+1,imyblock) = Aslave%p(API+I,APJ2) 
+             ENDDO
+          ENDDO
+       ENDIF
+       Rowindex(imyblock) = iglobalstartrow
+       Colindex(imyblock) = iglobalstartcol
+       nRow(imyblock) = RowSize
+       nCol(imyblock) = ColSize
+    enddo
+#endif
+  end subroutine scalapack_Local_blocks
 
   subroutine scalapack_transform_aux(A,Afullblock,fulldim1,fulldim2,fullrow,fullcol,insertrow,insertcol,&
        & CommunicationNodes,localnrow2,localncol,Abuffer,nbuffer,bufferoffset,debug,bufferproc,nodes,funccall)
@@ -1423,7 +1560,6 @@ module matrix_operations_scalapack
                 localncol(iproc) = localncol(iproc) + ColSize
                 AddBlock(iProc)=.FALSE.
              ENDIF
-
              VI=VI+Rowsize
              Global_I = Global_I + Rowsize
              IF(nBlocksRow.GT.1)THEN
@@ -2187,6 +2323,70 @@ module matrix_operations_scalapack
           B%p,1,1,DESC_B,BETA,C%p,1,1,DESC_C)
 #endif     
    end subroutine mat_scalapack_mul
+   
+  !> \brief General Matrix Mulitpilication C(M,N) = alpha*A(LDA,*)*B(LDB,*) + beta*C(M,N)
+   subroutine mat_scalapack_dgemm(ta,tb,M,N,K,alpha,A,LDA,B,LDB,beta,C,LDC)
+     implicit none
+     character, intent(in)    :: ta, tb
+     integer, INTENT(IN)      :: m,k,n,LDA,LDB,LDC
+     TYPE(Matrix), intent(IN) :: a, b
+     REAL(realk), INTENT(IN)  :: alpha, beta
+     TYPE(Matrix), intent(inout):: c
+     !
+     INTEGER      :: DESC_A(9),DESC_B(9),DESC_C(9)
+     REAL(REALK)  :: AB(2)
+     integer      :: Tmp5(5)
+#ifdef VAR_SCALAPACK
+
+     CALL PDM_SYNC(Job_dgemm,A,B,C)     
+     CALL PDM_DSCINIT(DESC_A,A)
+     CALL PDM_DSCINIT(DESC_B,B)
+     CALL PDM_DSCINIT(DESC_C,C)
+     
+     AB(1)=ALPHA; AB(2)=BETA
+     CALL DGEBS2D(SLGrid%ictxt,'A','I',2,1,AB,2)
+     
+     if (ta == 'n' .or. ta == 'N') then
+        Tmp5(1) = 1
+     elseif (ta == 't' .or. ta == 'T') then
+        Tmp5(1) = 2
+     endif
+     
+     if (tb == 'n' .or. tb == 'N') then
+        Tmp5(2) = 1
+     elseif (tb == 't' .or. tb == 'T') then
+        Tmp5(2) = 2
+     endif
+     Tmp5(3) = M
+     Tmp5(4) = N
+     Tmp5(5) = K
+     call ls_mpibcast(Tmp5,5,infpar%master,scalapack_comm)
+
+     CALL PDGEMM(TA,TB,M,N,K,ALPHA,A%p,1,1,DESC_A,&
+          B%p,1,1,DESC_B,BETA,C%p,1,1,DESC_C)
+#endif     
+   end subroutine mat_scalapack_dgemm
+
+  !> \brief See mat_density_from_orbs in mat-operations.f90
+   subroutine mat_scalapack_density_from_orbs(a, b,ndim,nocc)
+     implicit none
+     TYPE(Matrix), intent(IN) :: a
+     TYPE(Matrix), intent(inout):: b
+     integer,intent(in) :: ndim,nocc
+     !
+     INTEGER      :: DESC_A(9),DESC_B(9)
+#ifdef VAR_SCALAPACK
+
+     CALL PDM_SYNC(Job_density_from_orbs,A,B)
+     CALL PDM_DSCINIT(DESC_A,A)
+     CALL PDM_DSCINIT(DESC_B,B)
+     !B(M,N) = A(M,K)*A^T(K,N)
+     call ls_mpibcast(nocc,infpar%master,scalapack_comm)
+     CALL PDGEMM('N','T',A%nrow,A%ncol,nocc,1E0_realk,A%p,1,1,DESC_A,&
+          A%p,1,1,DESC_A,0E0_realk,B%p,1,1,DESC_B)
+#endif     
+   end subroutine mat_scalapack_density_from_orbs
+
    !> \brief calculate the outer product of two vectors and store them in a matrix
    !> \autor Patrick Ettenhuber
    !> \date May, 2012
@@ -2199,19 +2399,26 @@ module matrix_operations_scalapack
      REAL(REALK)  :: AB(2)
      EXTERNAL NUMROC
 #ifdef VAR_SCALAPACK
-call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
-!     CALL PDM_SYNC(Job_dger,A) 
-!     AB(1)=alpha
-!     AB(2)=0.0E0_realk
-!     call PDM_DSCINIT(DESC_A,A)
-!     CALL DGEBS2D(SLGrid%ictxt,'A','I',2,1,AB,2)
-!     LLD=MAX(1,NUMROC(A%nrow,A%nrow,0,0,1))
-!     CALL DESCINIT(DESC_X,A%nrow,1,A%nrow,1,0,0,SLGrid%ictxt,LLD,ierr)
-!     LLD=MAX(1,NUMROC(A%ncol,A%ncol,0,0,1))
-!     CALL DESCINIT(DESC_Y,A%ncol,1,A%ncol,1,0,0,SLGrid%ictxt,LLD,ierr)
+     CALL PDM_SYNC(Job_dger,A) 
+     AB(1)=alpha
+     AB(2)=0.0E0_realk
+     call PDM_DSCINIT(DESC_A,A)
+     CALL DGEBS2D(SLGrid%ictxt,'A','I',2,1,AB,2)
+     LLD=MAX(1,NUMROC(A%nrow,A%nrow,0,0,1))
+     CALL DESCINIT(DESC_X,A%nrow,1,A%nrow,1,0,0,SLGrid%ictxt,LLD,ierr)
+     IF(IERR.NE. 0)THEN
+        print*,'ERROR IN DESCINIT   INFO = ',IERR
+        call lsquit('ERROR IN DESCINIT',-1)
+     ENDIF    
+     LLD=MAX(1,NUMROC(A%ncol,A%ncol,0,0,1))
+     CALL DESCINIT(DESC_Y,A%ncol,1,A%ncol,1,0,0,SLGrid%ictxt,LLD,ierr)
+     IF(IERR.NE. 0)THEN
+        print*,'ERROR IN DESCINIT   INFO = ',IERR
+        call lsquit('ERROR IN DESCINIT',-1)
+     ENDIF
 !     CALL IGEBS2D(SLGrid%ictxt,'A','I',9,1,DESC_X,9)
 !     CALL IGEBS2D(SLGrid%ictxt,'A','I',9,1,DESC_Y,9)
-!     call pdger(A%nrow,A%ncol,AB(1),x,1,1,DESC_X,1,y,1,1,DESC_Y,1,A%p,1,1,DESC_A,ierr)
+     call pdger(A%nrow,A%ncol,AB(1),x,1,1,DESC_X,1,y,1,1,DESC_Y,1,A%p,1,1,DESC_A,ierr)
 #endif     
    end subroutine mat_scalapack_dger
    
@@ -2300,10 +2507,12 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
      CALL SGEBS2D(SLGrid%ictxt,'A','I',2,1,T,2)
      !CALL DGEBS2D(SLGrid%ictxt,'A','I',B%nrow,1,a,B%nrow)
      call ls_mpibcast(a,B%nrow,infpar%master,SLGrid%comm)    
- 
+     
      !scale c if needed
-     if ((C%localnrow*C%localncol.NE. 0) .and. (AB(2)/= 1.0E0_realk))THEN
-       CALL DSCAL(C%localnrow*C%localncol,AB(2),C%p,1)
+     if (ABS(AB(2)) .LT. 1.0E-20_realk)THEN
+        CALL LS_DZERO(C%p,C%localnrow*C%localncol)
+     elseif ((C%localnrow*C%localncol.NE. 0) .and. (AB(2)/= 1.0E0_realk))THEN
+        CALL DSCAL(C%localnrow*C%localncol,AB(2),C%p,1)
      endif
 
      !transpose in a halfway efficient way, thus it is recommended to rewrite the
@@ -2336,26 +2545,6 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
      call mat_scalapack_free(BT)
 #endif     
    end subroutine mat_scalapack_dmul
-
-  !> \brief See mat_density_from_orbs in mat-operations.f90
-   subroutine mat_scalapack_density_from_orbs(a, b,ndim,nocc)
-     implicit none
-     TYPE(Matrix), intent(IN) :: a
-     TYPE(Matrix), intent(inout):: b
-     integer,intent(in) :: ndim,nocc
-     !
-     INTEGER      :: DESC_A(9),DESC_B(9)
-#ifdef VAR_SCALAPACK
-
-     CALL PDM_SYNC(Job_density_from_orbs,A,B)
-     CALL PDM_DSCINIT(DESC_A,A)
-     CALL PDM_DSCINIT(DESC_B,B)
-
-     call ls_mpibcast(nocc,infpar%master,scalapack_comm)
-     CALL PDGEMM('N','T',A%nrow,A%ncol,nocc,1E0_realk,A%p,1,1,DESC_A,&
-          A%p,1,1,DESC_A,0E0_realk,B%p,1,1,DESC_B)
-#endif     
-   end subroutine mat_scalapack_density_from_orbs
 
 !> \brief See mat_tr in mat-operations.f90
   function mat_scalapack_tr(A)
@@ -2468,6 +2657,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
      REAL(REALK)  :: MAXA
      !mpi stuff:
      integer(kind=ls_mpik) :: ierr, comm, one,two,zero,pos_mpi(2)
+     pos=0
 #ifdef VAR_SCALAPACK
      one=1
      two=2
@@ -2475,7 +2665,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
 
      CALL PDM_SYNC(Job_max,A)
 
-     val=-huge(0.0_realk)
+     val=-huge(0.0)
 
      !max localy
      DO j=1,A%localncol
@@ -2499,7 +2689,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
      call MPI_GATHER(pos_mpi,two,MPI_INTEGER,poss,two,MPI_INTEGER,zero,SLGrid%comm,ierr)
 
      !find max element
-     val=-huge(0.0_realk)
+     val=-huge(0.0)
      do i=1,SLGrid%nprocs
        if (vals(i) > val) then
           val = vals(i)
@@ -2525,6 +2715,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
      INTEGER      :: DESC_A(9), i,j
      REAL(REALK)  :: MAXA
      integer(kind=ls_mpik) :: ierr, comm, one,two,zero,pos_mpi(2)
+     pos=0
 #ifdef VAR_SCALAPACK
      one=1
      two=2
@@ -2532,30 +2723,32 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
 
      CALL PDM_SYNC(Job_min,A)
 
-     val=huge(0.0_realk)
-
-     !max localy
+     val=huge(0.0)
+     pos_mpi = 0
+     !min localy
      DO j=1,A%localncol
         DO i=1,A%localnrow
-           if (A%p(i,j) < val) then
+           if (A%p(i,j) .LT. val) then
               val = A%p(i,j)
               pos_mpi(1)=i; pos_mpi(2)=j
            endif
         ENDDO
      ENDDO
-
      !convert local positions into global positions
      pos_mpi(1) = indxl2g(pos_mpi(1),BLOCK_SIZE,SLGrid%myrow,zero,SLGrid%nprow)
      pos_mpi(2) = indxl2g(pos_mpi(2),BLOCK_SIZE,SLGrid%mycol,zero,SLGrid%npcol)
 
      !allocate space
      allocate(vals(SLGrid%nprocs),poss(2*SLGrid%nprocs))
- 
+     vals = huge(0.0)
+     poss = 0
+
      !gather local max values and ther position
      call MPI_GATHER(val,one,MPI_DOUBLE_PRECISION,vals,one,MPI_DOUBLE_PRECISION,zero,SLGrid%comm,ierr)
      call MPI_GATHER(pos_mpi,two,MPI_INTEGER,poss,two,MPI_INTEGER,zero,SLGrid%comm,ierr)
+
      !find max element
-     val=huge(0.0_realk)
+     val=huge(0.0)
      do i=1,SLGrid%nprocs
        if (vals(i) < val) then
           val = vals(i)
@@ -2608,6 +2801,22 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
      CALL DGSUM2D(SLGrid%ictxt, 'A', 'I', A%nrow, 1, diag_a, A%nrow, 0,0)
 #endif
    end subroutine mat_scalapack_extract_diagonal
+
+  !> \brief See mat_add_to_diagonal in mat-operations.f90
+  subroutine mat_scalapack_add_to_diagonal(diag_a,A)
+     implicit none
+     type(Matrix), intent(inout)   :: A
+     real(realk), intent(in) :: diag_a(A%nrow)
+     INTEGER :: DESC_A(9)
+     !
+#ifdef VAR_SCALAPACK
+     CALL PDM_SYNC(Job_add_to_diag,A)
+     CALL PDM_DSCINIT(DESC_A, A)
+     call ls_mpibcast(diag_a,A%nrow,infpar%master,scalapack_comm)
+     CALL PDLADIAG(A%nrow,A%p,1,1,DESC_A, PLUGIN_ADD2, diag_a)
+#endif
+   end subroutine mat_scalapack_add_to_diagonal
+
 
   !> \brief See mat_add_identity in mat-operations.f90
   !> A = alpha*I + beta*B
@@ -2710,10 +2919,10 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
     IF(INFO.NE. 0)THEN
        CALL LSQUIT('matop_scalapack mat_diag_f: PDSYGVX Failed A ',-1)
     ENDIF
-    LWORK  = INT(WORK(1))
-    LIWORK = IWORK(1)
-    LWORK_SAVE  = INT(WORK(1))
-    LIWORK_SAVE = IWORK(1)
+    LWORK  = MAX(INT(WORK(1)),5)
+    LIWORK = MAX(IWORK(1),5)
+    LWORK_SAVE  = LWORK
+    LIWORK_SAVE = LIWORK
     call mem_dealloc(WORK)
     call mem_dealloc(IWORK)
     call mem_alloc(WORK,LWORK)
@@ -2836,7 +3045,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
     IF(INFO.NE. 0)THEN
        CALL LSQUIT('matop_scalapack mat_dsyev: PDSYEV Failed A ',-1)
     ENDIF
-    LWORK = INT(WORK(1))
+    LWORK = MAX(INT(WORK(1)),5)
     call mem_dealloc(WORK)
     call mem_alloc(WORK,LWORK)
     call mem_alloc(Atmp,size(A%p,1),size(A%p,2))
@@ -2890,8 +3099,8 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
     neig = 1
     VL = 0
     VU = 0
-    lwork = -1
-    liwork = -1
+    lwork = -1   !A workspace query is assumed
+    liwork = -1  !A workspace query is assumed
     call mem_alloc(choltemp,10)
     call mem_alloc(icholtemp,10)
     call mem_alloc(ifail,ndim)
@@ -2907,8 +3116,8 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
        &  choltemp, lwork, icholtemp, liwork, &
        &  IFAIL, ICLUSTR, GAP, INFO )
     call mem_dealloc(Atmp)
-    lwork =  INT(choltemp(1))
-    liwork = icholtemp(1)
+    lwork =  MAX(INT(choltemp(1)),5)
+    liwork = MAX(icholtemp(1),5)
     call mem_dealloc(choltemp)
     call mem_dealloc(icholtemp)
     call mem_alloc(choltemp,lwork)
@@ -2932,6 +3141,55 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
     call mem_dealloc(ICLUSTR)
 #endif
   end subroutine mat_scalapack_dsyevx_aux
+
+  subroutine mat_scalapack_dgesvd(A,U,VT,nS,S)
+    implicit none
+    integer :: nS
+    TYPE(Matrix), intent(INOUT) :: A,VT,U
+    real(realk), intent(INOUT) :: S(nS)
+#ifdef VAR_SCALAPACK
+    integer :: DESC_A(9),DESC_U(9),DESC_VT(9)
+    CALL PDM_SYNC(Job_dgesvd,A,U,VT)
+    CALL PDM_DSCINIT(DESC_A,A)
+    CALL PDM_DSCINIT(DESC_U,U)
+    CALL PDM_DSCINIT(DESC_VT,VT)
+    call mat_scalapack_dgesvd_aux(A,DESC_A,U,DESC_U,VT,DESC_VT,nS,S)
+#endif
+  end subroutine mat_scalapack_dgesvd
+
+  subroutine mat_scalapack_dgesvd_aux(A,DESC_A,U,DESC_U,VT,DESC_VT,nS,S)
+    implicit none
+    integer :: nS
+    TYPE(Matrix), intent(INOUT) :: A,VT,U
+    real(realk), intent(INOUT) :: S(nS)
+    integer :: DESC_A(9),DESC_U(9),DESC_VT(9)
+#ifdef VAR_SCALAPACK
+    !local
+    integer :: LWORK,INFO
+    real(realk),pointer :: WORK(:)
+    ! PDGESVD computes the singular value decomposition (SVD) of an
+    ! M-by-N matrix A, optionally computing the left and/or right
+    ! singular vectors. The SVD is written as A = U * SIGMA * transpose(V)
+    ! where SIGMA is an M-by-N matrix which is zero except for its
+    ! min(M,N) diagonal elements, U is an M-by-M orthogonal matrix, and
+    ! V is an N-by-N orthogonal matrix. The diagonal elements of SIGMA
+    ! are the singular values of A and the columns of U and V are the
+    ! corresponding right and left singular vectors, respectively. The
+    ! singular values are returned in array S in decreasing order and
+    ! only the first min(M,N) columns of U and rows of VT = V**T are
+    ! computed.
+    LWORK = -1  !workspace query
+    call mem_alloc(WORK,5)
+    call  PDGESVD('V','V',A%nrow,A%ncol,A%p,1,1,DESC_A,S,U%p,1,1,DESC_U,&
+         &        VT%p,1,1,DESC_VT,WORK,LWORK,INFO)
+    LWORK = MAX(NINT(WORK(1)),5)
+    call mem_dealloc(WORK)
+    call mem_alloc(WORK,LWORK)
+    call  PDGESVD('V','V',A%nrow,A%ncol,A%p,1,1,DESC_A,S,U%p,1,1,DESC_U,&
+         &        VT%p,1,1,DESC_VT,WORK,LWORK,INFO)
+    call mem_dealloc(WORK)
+#endif
+  end subroutine mat_scalapack_dgesvd_aux
 
   !> \brief See mat_dpotrf in mat-operations.f90
   subroutine mat_scalapack_dpotrf(A)
@@ -2960,12 +3218,75 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
 !   Finds the Cholesky factorization of A 
     CALL PDPOTRF('U',A%nrow,A%p,1,1,DESC_A,INFO)
     IF(INFO.NE. 0)THEN
+       print*,'INFO = ',INFO
        CALL LSQUIT('matop_scalapack mat_dpotrf_aux: PDPOTRF Failed',-1)
     ENDIF
 #endif
   end subroutine mat_scalapack_dpotrf_aux
 
-  !> \brief See mat_dpotrf in mat-operations.f90
+  !> \brief See mat_inv in mat-operations.f90
+  subroutine mat_scalapack_inv(A)
+    implicit none
+    TYPE(Matrix), intent(INOUT) :: A
+    !
+    integer :: DESC_A(9)
+#ifdef VAR_SCALAPACK
+
+    CALL PDM_SYNC(Job_inv,A)
+    CALL PDM_DSCINIT(DESC_A,A)
+    call mat_scalapack_inv_aux(A,DESC_A)
+#endif
+  end subroutine mat_scalapack_inv
+
+  subroutine mat_scalapack_inv_aux(A,DESC_A)
+    !B will be eigenvectors and eival the eigenvalues  
+    implicit none
+    TYPE(Matrix), intent(INOUT) :: A
+    integer,intent(IN)          :: DESC_A(9)
+    !
+    integer :: INFO,IPIV(3*A%nrow)
+    real(realk),pointer :: WORK(:)
+    integer,pointer :: IWORK(:)
+    integer :: LWORK,LIWORK
+
+#ifdef VAR_SCALAPACK
+!   Finds the Cholesky factorization of A 
+    CALL PDGETRF(A%nrow,A%ncol,A%p,1,1,DESC_A,IPIV,INFO)
+    IF(INFO.NE. 0)THEN
+       print*,'INFO = ',INFO
+       CALL LSQUIT('matop_scalapack mat_inv_aux: PDGETRF Failed A',-1)
+    ENDIF
+
+    LWORK = -1  !A workspace query is assumed
+    LIWORK = -1 !A workspace query is assumed
+    call mem_alloc(WORK,5)
+    call mem_alloc(IWORK,5)
+    CALL PDGETRI(A%nrow,A%p,1,1,DESC_A,IPIV,WORK,LWORK,IWORK,LIWORK,INFO)
+    IF(INFO.NE. 0)THEN
+       CALL LSQUIT('matop_scalapack mat_inv_aux: PDGETRI Failed B',-1)
+    ENDIF
+    !The workspace query functionality is broken!
+    LWORK  = MAX(NINT(WORK(1))+(A%localnrow*A%ncol+A%nrow*A%localncol),5)
+    LIWORK = MAX(IWORK(1)+(A%localnrow*A%ncol+A%nrow*A%localncol),5)
+!    WORKING
+!    LWORK  = NINT(WORK(1))+A%nrow*A%ncol
+!    LIWORK = IWORK(1)+A%nrow*A%ncol!+2*A%localnrow*A%localncol
+    call mem_dealloc(WORK)
+    call mem_dealloc(IWORK)
+    call mem_alloc(WORK,LWORK)
+    call mem_alloc(IWORK,LIWORK)
+
+    CALL PDGETRI(A%nrow,A%p,1,1,DESC_A,IPIV,WORK,LWORK,IWORK,LIWORK,INFO)
+    IF(INFO.NE. 0)THEN
+       print*,'INFO = ',INFO
+       CALL LSQUIT('matop_scalapack mat_inv_aux: PDGETRI Failed C',-1)
+    ENDIF
+    call mem_dealloc(WORK)
+    call mem_dealloc(IWORK)
+#endif
+  end subroutine mat_scalapack_inv_aux
+
+  !> \brief See mat_dpotrs in mat-operations.f90
   subroutine mat_scalapack_dpotrs(A,B)
     !B will be eigenvectors and eival the eigenvalues  
     implicit none
@@ -3112,6 +3433,199 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
     call mem_dealloc(wcol)
 #endif
   END SUBROUTINE mat_scalapack_ao_precond_aux
+
+  subroutine mat_scalapack_read_single_mat_from_disk(A,filename,gcbasis)
+    implicit none
+    type(Matrix), intent(inout) :: A
+    character(len=30) :: filename 
+    logical,intent(inout) :: gcbasis  
+    !gcbasis on input : should last logical be read?
+    !gcbasis on output: Value of last logical read from disk
+    !
+#ifdef VAR_SCALAPACK
+    CALL PDM_SYNC(Job_read_from_disk,A)
+    call ls_mpibcast(filename,30,infpar%master,scalapack_comm)
+    call ls_mpibcast(gcbasis,infpar%master,scalapack_comm)
+    CALL mat_scalapack_read_single_mat_from_disk_aux(A,filename,gcbasis)
+#endif
+  end subroutine mat_scalapack_read_single_mat_from_disk
+
+  subroutine mat_scalapack_read_single_mat_from_disk_aux(A,filename,gcbasis)
+    implicit none
+    type(Matrix),intent(inout) :: A
+    character(len=30),intent(in) :: filename 
+    logical,intent(inout) :: gcbasis
+    !
+#ifdef VAR_SCALAPACK
+    integer(kind=ls_mpik) :: ierr,infile,pdims(2),nelements,dimsMPI(2)
+    integer(kind=ls_mpik) :: distribs(2),dargs(2),locsize,darray2
+    integer, dimension(MPI_STATUS_SIZE) :: mpistatus
+    integer(kind=MPI_ADDRESS_KIND) :: lb, locextent
+    integer(kind=MPI_OFFSET_KIND) :: disp
+    !integer(kind=MPI_File) :: infile
+    integer(kind=long) :: dims(2)
+    integer(kind=long) :: gcbasis8
+    integer(kind=ls_mpik) :: datatype
+    integer(kind=MPI_ADDRESS_KIND) :: mpi_logical_extent
+
+    !Step 1 read the 2 dimensions
+
+    !open in read only mode
+    call MPI_File_open(scalapack_comm,trim(filename),MPI_MODE_RDONLY,&
+         & MPI_INFO_NULL,infile,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err1',-1)
+    disp=0
+    call MPI_File_set_view(infile, disp, MPI_INTEGER,MPI_INTEGER8,&
+         & "native", MPI_INFO_NULL,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err2',-1)
+    call MPI_File_read_all(infile,dims,2,MPI_INTEGER8,MPI_STATUS_IGNORE,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err3',-1)
+    call MPI_File_close(infile,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err4',-1)
+
+    IF(dims(1).NE.A%nrow .AND. dims(2).NE.A%ncol)THEN
+       print*,'Dimensions read from disk=',dims
+       print*,'Dimensions expected=      ',A%nrow,A%ncol
+       call lsquit('dim mismatch in mat_scalapack_read_single_mat_from_disk_aux',-1)
+    ENDIF
+
+    !Step 2 create the darray that will read in the data
+
+    pdims(1) = SLGrid%nprow
+    pdims(2) = SLGrid%npcol
+    dimsMPI = [A%nrow,A%ncol]
+    distribs = [MPI_DISTRIBUTE_CYCLIC, MPI_DISTRIBUTE_CYCLIC]
+    dargs = [BLOCK_SIZE,BLOCK_SIZE]
+    call MPI_Type_create_darray(scalapack_nodtot,scalapack_mynum,2,dimsMPI,&
+         & distribs,dargs,pdims, MPI_ORDER_FORTRAN, MPI_DOUBLE_PRECISION, &
+         & darray2, ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err5',-1)
+    call MPI_Type_commit(darray2,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err6',-1)
+    call MPI_Type_size(darray2, locsize, ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err7',-1)
+    nelements = locsize/8
+    call MPI_Type_get_extent(darray2, lb, locextent, ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err8',-1)
+
+    !Step 3 readin the data (READONLY MODE) 
+   call MPI_File_open(scalapack_comm,trim(filename),MPI_MODE_RDONLY,&
+        & MPI_INFO_NULL, infile, ierr)
+   IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err9',-1)
+   disp = 16
+   call MPI_File_set_view(infile,disp,MPI_DOUBLE_PRECISION,darray2,"native",&
+        & MPI_INFO_NULL,ierr)
+   IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err10',-1)
+   A%p = 0.0E0_realk
+   call MPI_File_read_all(infile, A%p,nelements,MPI_DOUBLE_PRECISION,&
+        & MPI_STATUS_IGNORE,ierr)
+   IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err11',-1)
+   call MPI_File_close(infile,ierr)
+   IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err12',-1)
+
+   IF(Gcbasis)THEN
+      !open in read only mode
+      call MPI_File_open(scalapack_comm,trim(filename),MPI_MODE_RDONLY,&
+           & MPI_INFO_NULL,infile,ierr)
+      IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err1',-1)
+      disp=16+A%nrow*A%ncol*8 !2 8 byte integers and A%nrow*A%ncol 8 byte real(realk)
+      call MPI_File_set_view(infile, disp, MPI_INTEGER,MPI_INTEGER8,&
+           & "native", MPI_INFO_NULL,ierr)
+      IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err2',-1)
+      call MPI_File_read_all(infile,gcbasis8,1,MPI_INTEGER8,MPI_STATUS_IGNORE,ierr)
+      IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err3',-1)
+      call MPI_File_close(infile,ierr)
+      IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err4',-1)
+      Gcbasis = gcbasis8.NE.0
+   ENDIF
+
+#endif
+ end subroutine mat_scalapack_read_single_mat_from_disk_aux
+
+  subroutine mat_scalapack_write_single_mat_to_disk(A,filename)
+    implicit none
+    type(Matrix), intent(inout) :: A
+    character(len=30) :: filename 
+    integer(kind=long) :: n8,m8
+    !    
+#ifdef VAR_SCALAPACK
+    integer :: funit
+    logical :: file_exist
+
+    funit=-1
+    ! Delete existing file if it exists
+    inquire(file=trim(filename),exist=file_exist)
+    funit=-1
+    if(file_exist) then        
+       call lsopen(funit,trim(filename),'OLD','UNFORMATTED')
+       call lsclose(funit,'DELETE')
+    end if
+
+    !Step 1 write the 2 dimensions
+    funit=-1
+    call lsopen(funit,trim(filename),'NEW','UNFORMATTED')
+    m8 = A%nrow
+    n8 = A%ncol
+    write(funit) m8,n8
+    call lsclose(funit,'KEEP')
+
+    CALL PDM_SYNC(Job_write_to_disk,A)
+    call ls_mpibcast(filename,30,infpar%master,scalapack_comm)
+    CALL mat_scalapack_write_single_mat_to_disk_aux(A,filename)
+#endif
+  end subroutine mat_scalapack_write_single_mat_to_disk
+
+  subroutine mat_scalapack_write_single_mat_to_disk_aux(A,filename)
+    implicit none
+    type(Matrix), intent(inout) :: A
+    character(len=30) :: filename 
+#ifdef VAR_SCALAPACK
+    !local variables
+    integer(kind=ls_mpik) :: ierr,infile,pdims(2),nelements,dimsMPI(2)
+    integer(kind=ls_mpik) :: distribs(2),dargs(2),locsize,darray2
+    integer, dimension(MPI_STATUS_SIZE) :: mpistatus
+    integer(kind=MPI_ADDRESS_KIND) :: lb, locextent
+    integer(kind=MPI_OFFSET_KIND) :: disp
+    !integer(kind=MPI_File) :: infile
+    integer(kind=long) :: dims(2)
+
+    !Step 2 create the darray that will read in the data
+
+    pdims(1) = SLGrid%nprow
+    pdims(2) = SLGrid%npcol
+    dimsMPI(1) = A%nrow 
+    dimsMPI(2) = A%ncol
+    distribs = [MPI_DISTRIBUTE_CYCLIC, MPI_DISTRIBUTE_CYCLIC]
+    dargs = [BLOCK_SIZE,BLOCK_SIZE]
+    call MPI_Type_create_darray(scalapack_nodtot,scalapack_mynum,2,dimsMPI,&
+         & distribs,dargs,pdims, MPI_ORDER_FORTRAN, MPI_DOUBLE_PRECISION, &
+         & darray2, ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err1',-1)
+    call MPI_Type_commit(darray2,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err2',-1)
+    call MPI_Type_size(darray2, locsize, ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err3',-1)
+    nelements = locsize/8
+    call MPI_Type_get_extent(darray2, lb, locextent, ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err4',-1)
+    
+    !Step 3 write the data
+    
+    call MPI_File_open(scalapack_comm,trim(filename),MPI_MODE_WRONLY,&
+         & MPI_INFO_NULL, infile, ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err5',-1)
+    disp = 16 !write after the 2 long integers 
+    call MPI_File_set_view(infile,disp,MPI_DOUBLE_PRECISION,darray2,"native",&
+         & MPI_INFO_NULL,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err6',-1)
+    call MPI_File_write_all(infile, A%p,nelements,MPI_DOUBLE_PRECISION,&
+         & MPI_STATUS_IGNORE,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err7',-1)
+    call MPI_File_close(infile,ierr)
+    IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err8',-1)
+
+#endif
+ end subroutine mat_scalapack_write_single_mat_to_disk_aux
 
 #ifdef VAR_SCALAPACK  
       INTEGER FUNCTION INDXL2G( INDXLOC, NB, IPROC, ISRCPROC, NPROCS )
@@ -3319,6 +3833,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
    ! MPI_COMM_WORLD and SL_INIT should not be called directly
    SLGrid%ictxt = scalapack_comm
    ! Set up the process grid - sets ictxt to a BLACS handle
+
    CALL BLACS_GRIDINIT(SLGrid%ictxt, 'R', TMP(1), TMP(2))
    ! Again, do not call blacs_get. The BLACS system context
    ! and corresponding communicator are simply MPI communicators.
@@ -3371,32 +3886,33 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
    IMPLICIT NONE
    TYPE(Matrix) :: A, B, C, AUX
    CHARACTER :: T(2)
+   CHARACTER(len=30) :: filename
    INTEGER JOB, i, J
    INTEGER DESC_A(DLEN_), DESC_B(DLEN_), DESC_C(DLEN_), DESC_AF(DLEN_)
    real(REALK) :: AF, AB(2)
    real(REALK),allocatable :: AF2(:)
-   real(REALK),allocatable :: diag(:),diag2(:)
+   real(REALK),pointer :: diag(:),diag2(:)
    real(REALK),pointer :: diag3(:)
    logical :: logi
-   INTEGER :: n1,n2,TMP(4),nocc,symm,mynum,nbuffer,bufferproc
+   INTEGER :: n1,n2,TMP(4),nocc,symm,mynum,nbuffer,bufferproc,tmp2(2)
    real(REALK) :: PDLATRA, DDOT,omega
 #ifdef VAR_SCALAPACK
    integer :: localnrow(0:infpar%nodtot-1),loc,glb,l,nelemst,max_block_idx
-   integer :: localncol(0:infpar%nodtot-1)
+   integer :: localncol(0:infpar%nodtot-1),tmp5(5)
    integer :: bufferOffset(0:infpar%nodtot-1)
    integer :: fullrow,fullcol,insertrow,insertcol,nsize,fulldim1,fulldim2,ieig
-   logical :: Communicationnodes(0:infpar%nodtot-1),debug
+   logical :: Communicationnodes(0:infpar%nodtot-1),debug,gcbasis
    real(realk),pointer :: Afullblock(:,:)   
-   real(realk) :: eival
+   real(realk) :: eival,beta,alpha
    type(lsmatrix) :: Abuffer(0:0)
    integer,pointer :: address_on_grid(:,:)
    integer :: m,n,k
    integer(kind=long) :: nsize1,nsize2
    integer(kind=ls_mpik) :: tmpi(4),ierr,one=1,two=2,zero=0
-   INTEGER :: LLD, INFO
+   INTEGER :: LLD, INFO, BS
    integer, external :: numroc
+   character :: ta,tb
    EXTERNAL PDLATRA, DDOT
-
    CALL PDM_SYNC(JOB,A,B,C) !Job is output
 
 !   CALL PDM_DSCINIT(DESC_A,A)
@@ -3432,33 +3948,31 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
 !      DESC_AF(1:9)=0
 !      DESC_AF(2)=-1
       CALL PDM_DSCINIT(DESC_A,A)
-      ! Slave Part: Distributes a full matrix AFull (on master) to SCALAPACK distributed matrix A
-      IF(.NOT.infpar%ScalapackWorkAround)THEN
-         CALL PDGEMR2D(A%nrow,A%ncol,AF,1,1,DESC_AF,&
-              &A%p,1,1,DESC_A,SLGrid%ictxt)
-      ELSE
-         IF(A%localnrow*A%localncol.GT. 0)THEN
-            call ls_mpisendrecv(A%p,A%localnrow,A%localncol,scalapack_comm,infpar%master,scalapack_mynum)
-         ENDIF
-      ENDIF
+      ! Slave Part: Distributes a full matrix AFull (on master) 
+      ! to SCALAPACK distributed matrix A
+      call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
+      beta = 0.0E0_realk
+      BS = BLOCK_SIZE
+      Call PDGEADD('N',A%nrow,A%ncol,alpha,AF,1,1,DESC_AF,beta,A%p,1,1,DESC_A)
    CASE(Job_to_full3D)
       CALL PDM_DSCINIT(DESC_AF,A,A%nrow,A%ncol)
       CALL PDM_DSCINIT(DESC_A,A)
-      ! Slave Part: Collects full matrix AFull (on master) from SCALAPACK distributed matrix A
-      CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
-           &AF,1,1,DESC_AF,SLGrid%ictxt)
+      ! Slave Part: Collects full matrix AFull (on master) from 
+      ! SCALAPACK distributed matrix A
+!      CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
+!           &AF,1,1,DESC_AF,SLGrid%ictxt)
+      alpha = 1.0E0_realk
+      beta = 0.0E0_realk
+      Call PDGEADD('N',A%nrow,A%ncol,alpha,A%p,1,1,&
+           & DESC_A,beta,AF,1,1,DESC_AF)
    CASE(Job_to_full)
       CALL PDM_DSCINIT(DESC_AF,A,A%nrow,A%ncol)
       CALL PDM_DSCINIT(DESC_A,A)
-      ! Slave Part: Collects full matrix AFull (on master) from SCALAPACK distributed matrix A
-      IF(.NOT.infpar%ScalapackWorkAround)THEN
-         CALL PDGEMR2D(A%nrow,A%ncol,A%p,1,1,DESC_A,&
-              &AF,1,1,DESC_AF,SLGrid%ictxt)
-      ELSE
-         IF(A%localnrow*A%localncol.GT. 0)THEN
-            call ls_mpisendrecv(A%p,A%localnrow,A%localncol,scalapack_comm,scalapack_mynum,infpar%master)
-         ENDIF
-      ENDIF
+      ! Slave Part: Collects full matrix AFull (on master) from 
+      ! SCALAPACK distributed matrix A
+      beta = 0.0E0_realk
+      call ls_mpibcast(ALPHA,infpar%master,scalapack_comm)
+      Call PDGEADD('N',A%nrow,A%ncol,alpha,A%p,1,1,DESC_A,beta,AF,1,1,DESC_AF)
    CASE(Job_scal)
       CALL DGEBR2D(SLGrid%ictxt,'A','I',1,1,AF,1,&
            &SLGrid%myrow,SLGrid%mycol)
@@ -3514,21 +4028,44 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
 
       CALL PDGEMM(T(1),T(2),m,n,k,AB(1),A%p,1,1,DESC_A,&
            &B%p,1,1,DESC_B,AB(2),C%p,1,1,DESC_C)
+   CASE(Job_dgemm)
+      CALL PDM_DSCINIT(DESC_A,A)
+      CALL PDM_DSCINIT(DESC_B,B)
+      CALL PDM_DSCINIT(DESC_C,C)
+      CALL DGEBR2D(SLGrid%ictxt,'A','I',2,1,AB,2,&
+           &SLGrid%myrow,SLGrid%mycol)
+      call ls_mpibcast(Tmp5,5,infpar%master,scalapack_comm)
+      if (Tmp5(1).EQ.1) then
+         ta = 'n'
+      else
+         ta = 't'
+      endif
+      if (Tmp5(2).EQ.1) then
+         tb = 'n'
+      else
+         tb = 't'
+      endif
+      CALL PDGEMM(TA,TB,Tmp5(3),Tmp5(4),Tmp5(5),AB(1),A%p,1,1,DESC_A,&
+           B%p,1,1,DESC_B,AB(2),C%p,1,1,DESC_C)
    CASE(Job_dger)
-call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
-! This is wrong diag is not allocated!!!!!
-!      call PDM_DSCINIT(DESC_A,A)
-!      CALL DGEBR2D(SLGrid%ictxt,'A','I',2,1,AB,2,&
-!           &SLGrid%myrow,SLGrid%mycol)
-!      CALL IGEBR2D(SLGrid%ictxt,'A','I',9,1,DESC_B,9,&
-!           &SLGrid%myrow,SLGrid%mycol)
-!      CALL IGEBR2D(SLGrid%ictxt,'A','I',9,1,DESC_C,9,&
-!           &SLGrid%myrow,SLGrid%mycol)
-!      !allocate(diag(A%nrow))
-!      !allocate(diag2(A%ncol))
-!      call pdger(A%nrow,A%ncol,AB(1),diag,1,1,DESC_B&
-!            ,1,diag2,1,1,DESC_C,1,A%p,1,1,DESC_A,ierr)
-!      !deallocate(diag,diag2)
+      call PDM_DSCINIT(DESC_A,A)
+      !Recieve AB
+      CALL DGEBR2D(SLGrid%ictxt,'A','I',2,1,AB,2,&
+           &SLGrid%myrow,SLGrid%mycol)
+      LLD=MAX(1,NUMROC(A%nrow,A%nrow,0,0,1))
+      CALL DESCINIT(DESC_B,A%nrow,1,A%nrow,1,0,0,SLGrid%ictxt,LLD,ierr)
+      LLD=MAX(1,NUMROC(A%ncol,A%ncol,0,0,1))
+      CALL DESCINIT(DESC_C,A%ncol,1,A%ncol,1,0,0,SLGrid%ictxt,LLD,ierr)
+ !     CALL IGEBR2D(SLGrid%ictxt,'A','I',9,1,DESC_B,9,&
+ !          &SLGrid%myrow,SLGrid%mycol)
+ !     CALL IGEBR2D(SLGrid%ictxt,'A','I',9,1,DESC_C,9,&
+ !          &SLGrid%myrow,SLGrid%mycol)
+      call mem_alloc(diag,A%nrow)
+      call mem_alloc(diag2,A%ncol)
+      call pdger(A%nrow,A%ncol,AB(1),diag,1,1,DESC_B, &
+           & 1,diag2,1,1,DESC_C,1,A%p,1,1,DESC_A,ierr)
+      call mem_dealloc(diag)
+      call mem_dealloc(diag2)
    CASE(Job_hmul)
       CALL DGEBR2D(SLGrid%ictxt,'A','I',2,1,AB,2,&
            &SLGrid%myrow,SLGrid%mycol)
@@ -3545,19 +4082,21 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
        enddo
       enddo
 
-
    CASE(Job_dmul)
       CALL DGEBR2D(SLGrid%ictxt,'A','I',2,1,AB,2,&
            &SLGrid%myrow,SLGrid%mycol)
       CALL SGEBR2D(SLGrid%ictxt,'A','I',2,1,T,2,&
            &SLGrid%myrow,SLGrid%mycol)
-      allocate(diag(B%nrow))
+      call mem_alloc(diag,B%nrow)
       !CALL DGEBR2D(SLGrid%ictxt,'A','I',B%nrow,1,diag,B%nrow,&
       !   &SLGrid%myrow,SLGrid%mycol)
       call ls_mpibcast(diag,B%nrow,infpar%master,SLGrid%comm)
-      if (B%localnrow*B%localncol.NE. 0 .and. (AB(2) /= 1.0E0_realk))THEN
-        CALL DSCAL(B%localnrow*B%localncol,AB(2),B%p,1)
+      if (ABS(AB(2)) .LT. 1.0E-20_realk)THEN
+         CALL LS_DZERO(B%p,B%localnrow*B%localncol)
+      elseif (B%localnrow*B%localncol.NE. 0 .and. (AB(2) /= 1.0E0_realk))THEN
+         CALL DSCAL(B%localnrow*B%localncol,AB(2),B%p,1)
       endif
+
       if ((T(1)=='t').or.(T(1)=='T')) then
         CALL PDM_DSCINIT(DESC_A,A)
         CALL PDM_DSCINIT(DESC_C,C)
@@ -3565,6 +4104,7 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
             & 0.0E0_realk,C%p,1,1,DESC_C)
       endif
       l=0
+
       do i=1,B%localnrow,BLOCK_SIZE
         if(i*BLOCK_SIZE > B%localnrow)then
           max_block_idx = mod(B%localnrow,BLOCK_SIZE)
@@ -3575,14 +4115,19 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
           glb=(l*SLGrid%nprow+SLGrid%myrow)*BLOCK_SIZE+j
           loc=l*BLOCK_SIZE + j
           if((T(1)=='n') .or. (T(1)=='N'))then
-            CALL daxpy(B%localncol,diag(glb)*AB(1),A%p(loc,1),A%localnrow,B%p(loc,1),B%localnrow)
+             IF(B%localncol.GT.1)THEN
+                CALL daxpy(B%localncol,diag(glb)*AB(1),A%p(loc,1),&
+                     & A%localnrow,B%p(loc,1),B%localnrow)
+             ENDIF
           else if((T(1)=='t').or.(T(1)=='T')) then
-            CALL daxpy(B%localncol,diag(glb)*AB(1),C%p(loc,1),C%localnrow,B%p(loc,1),B%localnrow)
+             IF(B%localncol.GT.1)THEN
+                CALL daxpy(B%localncol,diag(glb)*AB(1),C%p(loc,1),C%localnrow,B%p(loc,1),B%localnrow)
+             ENDIF
           endif
         enddo
         l=l+1
       enddo
-      deallocate(diag)
+      call mem_dealloc(diag)
    CASE(Job_density_from_orbs)
       CALL PDM_DSCINIT(DESC_A,A)
       CALL PDM_DSCINIT(DESC_B,B)
@@ -3593,49 +4138,49 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
    CASE(Job_max)
    ! using AF for val and tmp(1:2) for pos to reuse variables
    ! tmp(3) for comm and tmp(4) for ierr 
-     AF=-huge(0.0_realk)
-
+     AF=-huge(0.0)
+     tmp2(1)=1; tmp2(2)=1
      !max localy
      DO j=1,A%localncol
         DO i=1,A%localnrow
            if (A%p(i,j) > AF) then
               AF = A%p(i,j)
-              tmp(1)=i; tmp(2)=j
+              tmp2(1)=i; tmp2(2)=j
            endif
         ENDDO
      ENDDO
 
      !convert local positions into global positions
-     tmp(1) = indxl2g(tmp(1),BLOCK_SIZE,SLGrid%myrow,0,SLGrid%nprow)
-     tmp(2) = indxl2g(tmp(2),BLOCK_SIZE,SLGrid%mycol,0,SLGrid%npcol)
+     tmp2(1) = indxl2g(tmp2(1),BLOCK_SIZE,SLGrid%myrow,0,SLGrid%nprow)
+     tmp2(2) = indxl2g(tmp2(2),BLOCK_SIZE,SLGrid%mycol,0,SLGrid%npcol)
      tmpi=tmp
 
      !gather local max values and ther position
-     call MPI_GATHER(AF,one,MPI_DOUBLE_PRECISION,AB,one,MPI_DOUBLE_PRECISION,zero,SLGrid%comm,tmpi(4))
-     call MPI_GATHER(tmpi,two,MPI_INTEGER,n1,two,MPI_INTEGER,zero,SLGrid%comm,tmpi(4))
+     call MPI_GATHER(AF,one,MPI_DOUBLE_PRECISION,AB,one,MPI_DOUBLE_PRECISION,zero,SLGrid%comm,ierr)
+     call MPI_GATHER(tmp2,two,MPI_INTEGER,n1,two,MPI_INTEGER,zero,SLGrid%comm,ierr)
    CASE(Job_min)
    ! using AF for val and tmp(1:2) for pos to reuse variables
    ! tmp(3) for comm and tmp(4) for ierr 
-     AF=huge(0.0_realk)
+     AF=huge(0.0)
+     tmp2(1)=1; tmp2(2)=1
 
      !min localy
      DO j=1,A%localncol
         DO i=1,A%localnrow
            if (A%p(i,j) < AF) then
               AF = A%p(i,j)
-              tmp(1)=i; tmp(2)=j
+              tmp2(1)=i; tmp2(2)=j
            endif
         ENDDO
      ENDDO
-
      !convert local positions into global positions
-     tmp(1) = indxl2g(tmp(1),BLOCK_SIZE,SLGrid%myrow,0,SLGrid%nprow)
-     tmp(2) = indxl2g(tmp(2),BLOCK_SIZE,SLGrid%mycol,0,SLGrid%npcol)
+     tmp2(1) = indxl2g(tmp2(1),BLOCK_SIZE,SLGrid%myrow,0,SLGrid%nprow)
+     tmp2(2) = indxl2g(tmp2(2),BLOCK_SIZE,SLGrid%mycol,0,SLGrid%npcol)
      tmpi=tmp
 
      !gather local max values and ther position
-     call MPI_GATHER(AF,one,MPI_DOUBLE_PRECISION,AB,one,MPI_DOUBLE_PRECISION,zero,SLGrid%comm,tmpi(4))
-     call MPI_GATHER(tmpi,two,MPI_INTEGER,n1,two,MPI_INTEGER,zero,SLGrid%comm,tmpi(4))
+     call MPI_GATHER(AF,one,MPI_DOUBLE_PRECISION,AB,one,MPI_DOUBLE_PRECISION,zero,SLGrid%comm,ierr)
+     call MPI_GATHER(tmp2,two,MPI_INTEGER,n1,two,MPI_INTEGER,zero,SLGrid%comm,ierr)
 
    CASE(Job_absmax)
       AF = 0.0E0_realk
@@ -3657,11 +4202,17 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       CALL DGSUM2D( SLGrid%ictxt,'A','I',1,1,AB,1,0,0)
    CASE(Job_extract_diag)
       CALL PDM_DSCINIT(DESC_A,A)
-      ALLOCATE(diag(A%nrow))
+      call mem_alloc(diag,A%nrow)
       diag = 0.0E0_realk
       CALL PDLADIAG(A%nrow,A%p,1,1,DESC_A,PLUGIN_EXTRACT,diag)
       CALL DGSUM2D( SLGrid%ictxt,'A','I',A%nrow,1,diag,A%ncol,0,0)
-      DEALLOCATE(diag)
+      call mem_dealloc(diag)
+   CASE(Job_add_to_diag)
+      CALL PDM_DSCINIT(DESC_A, A)
+      call mem_alloc(diag,A%nrow)
+      call ls_mpibcast(diag,A%nrow,infpar%master,scalapack_comm)
+      CALL PDLADIAG(A%nrow,A%p,1,1,DESC_A, PLUGIN_ADD2, diag)
+      call mem_dealloc(diag)
    CASE(Job_add_identity)
       CALL PDM_DSCINIT(DESC_A,A)
       CALL DGEBR2D(SLGrid%ictxt,'A','I',2,1,AB,2,&
@@ -3676,15 +4227,15 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       CALL PDM_DSCINIT(DESC_A,A)
       CALL PDM_DSCINIT(DESC_B,B)
       CALL PDM_DSCINIT(DESC_C,C)
-      ALLOCATE(diag(A%nrow))
+      call mem_alloc(diag,A%nrow)
       call mat_scalapack_diag_f_aux(A,B,diag,C,DESC_A,DESC_B,DESC_C)
-      DEALLOCATE(diag)
+      call mem_dealloc(diag)
    CASE(Job_dsyev)
       CALL PDM_DSCINIT(DESC_A,A)
       CALL PDM_DSCINIT(DESC_B,B)
-      ALLOCATE(diag(A%nrow))
+      call mem_alloc(diag,A%nrow)
       call mat_scalapack_dsyev_aux(A,B,diag,A%nrow,DESC_A,DESC_B)
-      DEALLOCATE(diag)
+      call mem_dealloc(diag)
    CASE(Job_dsyevx)
       CALL PDM_DSCINIT(DESC_A,A)
       CALL ls_mpibcast(ieig,infpar%master,scalapack_comm)
@@ -3696,13 +4247,16 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       CALL PDM_DSCINIT(DESC_A,A)
       CALL PDM_DSCINIT(DESC_B,B)
       call mat_scalapack_dpotrs_aux(A,B,DESC_A,DESC_B)
+   CASE(Job_inv)
+      CALL PDM_DSCINIT(DESC_A,A)
+      call mat_scalapack_inv_aux(A,DESC_A)
    CASE(Job_ao_precond)
-      ALLOCATE(diag(A%nrow))
-      ALLOCATE(diag2(A%nrow))
+      call mem_alloc(diag,A%nrow)
+      call mem_alloc(diag2,A%nrow)
       CALL PDM_DSCINIT(DESC_A,A)
       CALL mat_scalapack_ao_precond_aux(A,A%nrow,DESC_A,symm,omega,diag,diag2)
-      DEALLOCATE(diag)
-      DEALLOCATE(diag2)
+      call mem_dealloc(diag)
+      call mem_dealloc(diag2)
    CASE(Job_add_block)
       CALL PDM_DSCINIT(DESC_A, A)
       call ls_mpibcast(TMP,4,infpar%master,scalapack_comm)
@@ -3710,13 +4264,29 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       fullcol = TMP(2)
       insertrow = TMP(3)
       insertcol = TMP(4)
-
-      LLD =  MAX(1,NUMROC(fullrow, fullrow, SLGrid%myrow,0,SLGrid%nprow))
-      CALL DESCINIT(DESC_AF,fullrow,fullcol,fullrow,fullcol,0,0,SLGrid%ictxt,LLD,INFO)
-
-      CALL PDGEADD('N',fullrow,fullcol,1.0_realk,AF,1,1,DESC_AF, &
-                 & 1.0_realk,A%p,insertrow,insertcol,DESC_A)
-
+      LLD =  MAX(1,NUMROC(A%nrow,A%nrow,SLGrid%myrow,0,SLGrid%nprow))
+      CALL DESCINIT(DESC_AF,A%nrow,A%ncol,A%nrow,A%ncol,0,0,SLGrid%ictxt,LLD,INFO)
+      IF(INFO.NE. 0)THEN
+         print*,'ERROR IN DESCINIT   INFO = ',INFO
+         call lsquit('ERROR IN DESCINIT',-1)
+      ENDIF     
+      CALL PDGEADD('N',fullrow,fullcol,1.0E0_realk,AF,1,1,DESC_AF, &
+           & 1.0E0_realk,A%p,insertrow,insertcol,DESC_A)
+   CASE(Job_create_block)
+      CALL PDM_DSCINIT(DESC_A, A)
+      call ls_mpibcast(TMP,4,infpar%master,scalapack_comm)
+      fullrow = TMP(1)
+      fullcol = TMP(2)
+      insertrow = TMP(3)
+      insertcol = TMP(4)
+      LLD =  MAX(1,NUMROC(A%nrow,A%nrow,SLGrid%myrow,0,SLGrid%nprow))
+      CALL DESCINIT(DESC_AF,A%nrow,A%ncol,A%nrow,A%ncol,0,0,SLGrid%ictxt,LLD,INFO)
+      IF(INFO.NE. 0)THEN
+         print*,'ERROR IN DESCINIT   INFO = ',INFO
+         call lsquit('ERROR IN DESCINIT',-1)
+      ENDIF     
+      CALL PDGEADD('N',fullrow,fullcol,1.0E0_realk,AF,1,1,DESC_AF, &
+           & 0.0E0_realk,A%p,insertrow,insertcol,DESC_A)
    CASE(Job_retrieve_block)
       CALL PDM_DSCINIT(DESC_A,A)
       call ls_mpibcast(TMP,4,infpar%master,scalapack_comm)
@@ -3724,29 +4294,28 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       fullcol = TMP(2)
       insertrow = TMP(3)
       insertcol = TMP(4)
-
-      LLD =  MAX(1,NUMROC(fullrow, fullrow, SLGrid%myrow,0,SLGrid%nprow))
+      LLD =  MAX(1,NUMROC(fullrow, A%nrow, SLGrid%myrow,0,SLGrid%nprow))
       CALL DESCINIT(DESC_AF,fullrow,fullcol,fullrow,fullcol,0,0,SLGrid%ictxt,LLD,INFO)
-
-      CALL PDGEMR2D(fullrow,fullcol,A%p,insertrow,insertcol,DESC_A, &
-                   &AF,1,1,DESC_AF,SLGrid%ictxt)
-
-   CASE(Job_create_block)
-      CALL PDM_DSCINIT(DESC_A,A)
-      call ls_mpibcast(TMP,4,infpar%master,scalapack_comm)
-      fullrow = TMP(1)
-      fullcol = TMP(2)
-      insertrow = TMP(3)
-      insertcol = TMP(4)
-
-      LLD =  MAX(1,NUMROC(fullrow, fullrow, SLGrid%myrow,0,SLGrid%nprow))
-      CALL DESCINIT(DESC_AF,fullrow,fullcol,fullrow,fullcol,0,0,SLGrid%ictxt,LLD,INFO)
-
-      CALL PDGEMR2D(fullrow,fullcol,AF,1,1,DESC_AF, &
-                   &A%p,insertrow,insertcol,DESC_A,SLGrid%ictxt)
-
+      IF(INFO.NE. 0)THEN
+         print*,'ERROR IN DESCINIT   INFO = ',INFO
+         call lsquit('ERROR IN DESCINIT',-1)
+      ENDIF     
+      CALL PDGEADD('N',fullrow,fullcol,1.0_realk,A%p,insertrow,insertcol,DESC_A, &
+           & 0.0_realk,AF,1,1,DESC_AF)
+   CASE(Job_section)
+      CALL PDM_DSCINIT(DESC_A, A)
+      CALL PDM_DSCINIT(DESC_B, B) !subA
+      call ls_mpibcast(TMP2,2,infpar%master,scalapack_comm)
+      CALL PDGEADD('N',B%nrow,B%ncol,1.0_realk,A%p,TMP2(1),TMP2(2),DESC_A, &
+               & 0.0_realk,B%p,1,1,DESC_B)
+   CASE(Job_insert_section)
+      CALL PDM_DSCINIT(DESC_A, A)
+      CALL PDM_DSCINIT(DESC_B, B) !subA
+      call ls_mpibcast(TMP2,2,infpar%master,scalapack_comm)
+      CALL PDGEADD('N',B%nrow,B%ncol,1.0_realk,B%p,1,1,DESC_B, &
+               & 0.0_realk,A%p,TMP2(1),TMP2(2),DESC_A)
    CASE(Job_print_global)
-      call sleep(scalapack_mynum*5) !so first slave wait 5 sec, second slave wait for 10 sec
+      call sleep(scalapack_mynum) !so first slave wait 1 sec, second slave wait for 2 sec
                                   !hopefully the matrix is then printet one block at a time
       call mat_scaLapack_print_local(A)
       call lsmpi_barrier(scalapack_comm)
@@ -3768,7 +4337,27 @@ call lsquit('TKTKTKTKTKTKTKTKTKTK',-1)
       nsize1=A%localnrow*A%localncol*mem_realsize
       nsize2=A%nrow*A%ncol*mem_realsize
       call mem_deallocated_mem_type_matrix(nsize1,nsize2)
+   CASE(Job_read_from_disk)
+      call ls_mpibcast(filename,30,infpar%master,scalapack_comm)
+      call ls_mpibcast(gcbasis,infpar%master,scalapack_comm) 
+      CALL mat_scalapack_read_single_mat_from_disk_aux(A,filename,gcbasis)
+   CASE(Job_write_to_disk)
+      call ls_mpibcast(filename,30,infpar%master,scalapack_comm)
+      CALL mat_scalapack_write_single_mat_to_disk_aux(A,filename)
+   CASE(Job_swaprow)
+      CALL PDM_DSCINIT(DESC_A, A)
+      call ls_mpibcast(TMP2,2,infpar%mynum,scalapack_comm)
+      Call PDSWAP(A%ncol,A%p,TMP2(1),1,DESC_A,A%nrow,A%p,TMP2(2),1,DESC_A,A%nrow)
+   CASE(Job_dgesvd)
+      CALL PDM_DSCINIT(DESC_A,A)
+      CALL PDM_DSCINIT(DESC_B,B)
+      CALL PDM_DSCINIT(DESC_C,C)
+      n = MIN(A%nrow,A%ncol)
+      call mem_alloc(diag,n)
+      call mat_scalapack_dgesvd_aux(A,DESC_A,B,DESC_B,C,DESC_C,n,diag)
+      call mem_dealloc(diag)
    CASE DEFAULT
+      print *,'PDM_SLAVE Job unknown: ',job
    END SELECT
    
 #endif

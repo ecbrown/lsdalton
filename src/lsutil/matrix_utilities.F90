@@ -14,6 +14,7 @@ module matrix_util
 use precision
 use matrix_module
 use matrix_operations
+use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk
 use matrix_operations_aux, only: mat_to_full2, mat_set_from_full2,mat_density_from_orbs
 use files
 use memory_handling
@@ -486,7 +487,7 @@ contains
        WRITE(*,*) 'WARNING'
        WRITE(*,*) 'Taylor expansion matrix exponential not converged using 30 terms!'
        WRITE(*,*) 'Last term norm in expansion:', term_norm
-       stop
+       call lsquit('Taylor expansion matrix exponential not converged using 30 terms!',-1)
     end if
   enddo
 
@@ -571,7 +572,7 @@ contains
 
       if (i == 100) then
          WRITE(*,*) 'Density matrix not purified in 100 iterations (oao_purify)'
-                stop ' Density matrix not purified (oao_purify)'
+         call lsquit(' Density matrix not purified (oao_purify)',-1)
       end if
    enddo
    call mat_free(DD)
@@ -650,7 +651,7 @@ contains
          WRITE(*,*) 'exponential expansion of density matrix not' &
          &       //' converged using 30 terms'
          WRITE(*,*) 'Last term norm in expansion:', term_norm
-         stop
+         call lsquit('exponential expansion of density matrix not conv',-1)
       end if
     enddo
     !if (info_dens) then
@@ -818,7 +819,7 @@ contains
 
       if (A%nrow /= A%ncol) then
         !WRITE(LUPRI,*) 'Trying to symmetrice matrix where nrow /= ncol'
-        STOP 'Trying to symmetrice matrix where nrow /= ncol'
+         call lsquit('Trying to symmetrice matrix where nrow /= ncol',-1)
       endif
       call mat_init(Ax,A%nrow,A%ncol)
       call mat_init(AT,A%nrow,A%ncol)
@@ -840,7 +841,7 @@ contains
        
        if (A%nrow /= A%ncol) then
           !WRITE(LUPRI,*) 'Trying to antisymmetrize matrix where nrow /= ncol'
-          STOP 'Trying to antisymmetrize matrix where nrow /= ncol'
+          call lsquit('Trying to antisymmetrize matrix where nrow /= ncol',-1)
        endif
        call mat_init(AT,A%nrow,A%ncol)
        call mat_trans(A,AT)
@@ -1065,7 +1066,7 @@ contains
      &  0.0E0_realk, neig, eigenval, eigenvec, ndim, temp, Ltemp, Itemp, &
      &  IFAIL, INFO )
 
-   if (info /= 0) STOP 'Problem in DSYEVX (subroutine util_diag)'
+   if (info /= 0) call lsquit('Problem in DSYEVX (subroutine util_diag)',-1)
 
    write(lupri,*) "Dim of A and eigenvalues of A, # found:", ndim, neig
    write(lupri,*) "Eigenvalues are scaled by", scale_eig, "before printing!"
@@ -1350,24 +1351,32 @@ contains
   !>     2    A is anti-symmetric
   !>     3    no symmetry
   !>     4    zero matrix
-  function mat_get_isym(A)
+  function mat_get_isym(A,matsymthreshIn)
   implicit none
   type(Matrix), intent(in) :: A
+  real(realk),optional     :: matsymthreshIn
   integer                  :: mat_get_isym
 ! 
   Integer :: isym
   type(matrix) :: B,C
   real(realk)  :: norm
+  real(realk)  :: matsymthresh2
   !the threshold matsymthresh was previously given as input but a problem 
   !arised when different threshold was used to determine the symmetry 
-  !a different levels of the code. Specifically using one matsymthresh to determine
+  !at different levels of the code. Specifically using one matsymthresh to determine
   !that a density was symmetric - provide sym=.true. as input to the integral 
   !code that tested the symmetry with a different threshold and found a 
   !different result. 1.0E-10 was used as default most places before. 
+  IF(present(matsymthreshIn))THEN
+     matsymthresh2 = matsymthreshIn
+  ELSE
+     matsymthresh2 = matsymthresh
+  ENDIF
+  !now the inner most testing is done using a lower threshold
 
   norm = sqrt(mat_sqnorm2(A)/min(A%nrow,A%ncol))
 ! If the square-norm is below matsymthresh it is a zero matrix
-  IF (norm.LT.matsymthresh) THEN
+  IF (norm.LT.matsymthresh2) THEN
     isym = 4
   ELSE IF (A%nrow.EQ.A%ncol) THEN
     call mat_init(B,A%nrow,A%ncol)
@@ -1375,14 +1384,14 @@ contains
     norm = sqrt(mat_sqnorm2(B)/A%nrow)
 !   If the anti-symmetrix part of the matrix is zero (to within a rms-norm threshold) 
 !   the matrix must be symmetric
-    IF (norm.LT.matsymthresh) THEN
+    IF (norm.LT.matsymthresh2) THEN
       isym = 1
     ELSE
       call mat_init(C,A%nrow,A%ncol)
       call mat_add(1E0_realk,A,-1E0_realk,B,C)
       norm = sqrt(mat_sqnorm2(C)/A%nrow)
 !     If A - anti-sym(A) = 0
-      IF (norm.LT.matsymthresh) THEN
+      IF (norm.LT.matsymthresh2) THEN
         isym = 2
       ELSE
         isym = 3
@@ -1408,27 +1417,34 @@ contains
   !>     2    A is anti-symmetric
   !>     3    no symmetry
   !>     4    zero matrix
-  function matfull_get_isym(A,ndim1,ndim2)
+  function matfull_get_isym(A,ndim1,ndim2,matsymthreshIn)
   implicit none
   integer,intent(in)     :: ndim1,ndim2
   real(realk),intent(in) :: A(ndim1,ndim2) 
+  real(realk),optional   :: matsymthreshIn
   integer                :: matfull_get_isym
-! 
+!  
   Integer :: isym,nsize,i,j
   real(realk),pointer :: B(:,:),C(:,:)
   real(realk) :: norm
   real(realk), external :: ddot
+  real(realk)  :: matsymthresh2
   !the threshold matsymthresh was previously given as input but a problem 
   !arised when different threshold was used to determine the symmetry 
   !a different levels of the code. Specifically using one matsymthresh to determine
   !that a density was symmetric - provide sym=.true. as input to the integral 
   !code that tested the symmetry with a different threshold and found a 
   !different result. 1.0E-10 was used as default most places before. 
+  IF(present(matsymthreshIn))THEN
+     matsymthresh2 = matsymthreshIn
+  ELSE
+     matsymthresh2 = matsymthresh
+  ENDIF
 
   nsize=ndim1*ndim2
   norm = sqrt(ddot(nsize,A,1,A,1)/min(ndim1,ndim2))
   ! If the square-norm is below matsymthresh it is a zero matrix
-  IF (norm.LT.matsymthresh) THEN
+  IF (norm.LT.matsymthresh2) THEN
      isym = 4
   ELSE IF (ndim1.EQ.ndim2) THEN
      call mem_alloc(B,ndim1,ndim2)
@@ -1445,7 +1461,7 @@ contains
      norm = sqrt(ddot(nsize,B,1,B,1)/ndim1)
      !   If the anti-symmetrix part of the matrix is zero (to within a rms-norm threshold) 
      !   the matrix must be symmetric
-     IF (norm.LT.matsymthresh) THEN
+     IF (norm.LT.matsymthresh2) THEN
         isym = 1
      ELSE
         call mem_alloc(C,ndim1,ndim2)
@@ -1453,7 +1469,7 @@ contains
         call daxpy(nsize,-1E0_realk,B,1,C,1)
         norm = sqrt(ddot(nsize,C,1,C,1)/ndim1)
         !     If A - anti-sym(A) = 0
-        IF (norm.LT.matsymthresh) THEN
+        IF (norm.LT.matsymthresh2) THEN
            isym = 2
         ELSE
            isym = 3
@@ -1558,7 +1574,7 @@ contains
     type(matrix) :: F
     logical :: file_exist,OnMaster
     integer :: funit
-
+    character(len=30) :: filename
     funit=-1
 
     ! Delete existing file if it exists
@@ -1569,12 +1585,17 @@ contains
        call lsclose(funit,'DELETE')
     end if
 
-    ! Write Fock matrix elements to file 'fock.restart'.
-    call lsopen(funit,'fock.restart','NEW','UNFORMATTED')
-    OnMaster=.TRUE.
-    call mat_write_to_disk(funit,F,OnMaster)
-    call lsclose(funit,'KEEP')
-
+    IF(mat_is_scalapack_type())THEN
+       filename = ' '
+       filename = 'fock.restart'
+       call mat_scalapack_write_single_mat_to_disk(F,filename)
+    ELSE
+       ! Write Fock matrix elements to file 'fock.restart'.
+       call lsopen(funit,'fock.restart','NEW','UNFORMATTED')
+       OnMaster=.TRUE.
+       call mat_write_to_disk(funit,F,OnMaster)
+       call lsclose(funit,'KEEP')
+    ENDIF
   end subroutine save_fock_matrix_to_file
 
 
@@ -1614,23 +1635,29 @@ contains
     type(matrix) :: S
     logical :: file_exist,OnMaster
     integer :: funit
+    character(len=30) :: filename
 
     funit=-1
 
     ! Delete existing file if it exists
-    inquire(file="overlapmatrix",exist=file_exist)
+    inquire(file="overlap.restart",exist=file_exist)
     funit=-1
     if(file_exist) then 
-       call lsopen(funit,'overlapmatrix','OLD','UNFORMATTED')
+       call lsopen(funit,'overlap.restart','OLD','UNFORMATTED')
        call lsclose(funit,'DELETE')
     end if
 
-    ! Write overlap matrix elements to file 'overlapmatrix'.
-    call lsopen(funit,'overlapmatrix','NEW','UNFORMATTED')
-    OnMaster=.TRUE.
-    call mat_write_to_disk(funit,S,OnMaster)
-    call lsclose(funit,'KEEP')
-
+    IF(mat_is_scalapack_type())THEN
+       filename = ' '
+       filename = 'overlap.restart'
+       call mat_scalapack_write_single_mat_to_disk(S,filename)
+    ELSE
+       ! Write overlap matrix elements to file 'overlapmatrix'.
+       call lsopen(funit,'overlap.restart','NEW','UNFORMATTED')
+       OnMaster=.TRUE.
+       call mat_write_to_disk(funit,S,OnMaster)
+       call lsclose(funit,'KEEP')
+    ENDIF
   end subroutine save_overlap_matrix_to_file
 
 

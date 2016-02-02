@@ -29,6 +29,7 @@ MODULE TYPEDEF
 #ifdef VAR_MPI
  use infpar_module
  use lsmpi_param
+ use lsutil_ScalapackMod
 #endif
 INTERFACE retrieve_output
    MODULE PROCEDURE retrieve_output_mat_single, &
@@ -726,53 +727,53 @@ INTEGER            :: I,J,IPRINT
 INTEGER            :: LUPRI,ICHARGE,ITYPE1,ITYPE2
 
 WRITE(LUPRI,*) '                     '
-WRITE(LUPRI,'(A)')'THE MOLECULE'
+WRITE(LUPRI,'(4X,A)')'THE MOLECULE'
 
-WRITE(LUPRI,*) '--------------------------------------------------------------------'
-WRITE(LUPRI,'(A38,2X,F8.4)')'Molecular Charge                    :',MOLECULE%charge
-WRITE(LUPRI,'(2X,A38,2X,I7)')'Regular basisfunctions             :',MOLECULE%nbastREG
+WRITE(LUPRI,'(4X,A)') '--------------------------------------------------------------------'
+WRITE(LUPRI,'(4X,A38,2X,F8.4)')'Molecular Charge                    :',MOLECULE%charge
+WRITE(LUPRI,'(6X,A38,2X,I7)')'Regular basisfunctions             :',MOLECULE%nbastREG
 IF(BASIS%WBASIS(AuxBasParam)) THEN
-   WRITE(LUPRI,'(2X,A38,2X,I7)')'Auxiliary basisfunctions           :',MOLECULE%nbastAUX
+   WRITE(LUPRI,'(6X,A38,2X,I7)')'Auxiliary basisfunctions           :',MOLECULE%nbastAUX
 ENDIF
 IF(BASIS%WBASIS(CABBasParam)) THEN
-   WRITE(LUPRI,'(2X,A38,2X,I7)')'CABS basisfunctions                :',MOLECULE%nbastCABS
+   WRITE(LUPRI,'(6X,A38,2X,I7)')'CABS basisfunctions                :',MOLECULE%nbastCABS
 ENDIF
 IF(BASIS%WBASIS(JKBasParam)) THEN
-   WRITE(LUPRI,'(2X,A38,2X,I7)')'JK-fit basisfunctions              :',MOLECULE%nbastJK
+   WRITE(LUPRI,'(6X,A38,2X,I7)')'JK-fit basisfunctions              :',MOLECULE%nbastJK
 ENDIF
 IF(BASIS%WBASIS(ADMBasParam)) THEN
-   WRITE(LUPRI,'(2X,A38,2X,I7)')'ADMM basisfunctions                :',MOLECULE%nbastADMM
+   WRITE(LUPRI,'(6X,A38,2X,I7)')'ADMM basisfunctions                :',MOLECULE%nbastADMM
 ENDIF
-WRITE(LUPRI,'(2X,A38,2X,I7)')'Valence basisfunctions             :',MOLECULE%nbastVAL
+WRITE(LUPRI,'(6X,A38,2X,I7)')'Valence basisfunctions             :',MOLECULE%nbastVAL
 
-WRITE(LUPRI,'(2X,A38,2X,I7)')'Primitive Regular basisfunctions   :',MOLECULE%nprimbastREG
+WRITE(LUPRI,'(6X,A38,2X,I7)')'Primitive Regular basisfunctions   :',MOLECULE%nprimbastREG
 IF(BASIS%WBASIS(AuxBasParam)) THEN
-   WRITE(LUPRI,'(2X,A38,2X,I7)')'Primitive Auxiliary basisfunctions :',MOLECULE%nprimbastAUX
+   WRITE(LUPRI,'(6X,A38,2X,I7)')'Primitive Auxiliary basisfunctions :',MOLECULE%nprimbastAUX
 ENDIF
 IF(BASIS%WBASIS(CABBasParam)) THEN
-   WRITE(LUPRI,'(2X,A38,2X,I7)')'Primitive CABS basisfunctions      :',MOLECULE%nprimbastCABS
+   WRITE(LUPRI,'(6X,A38,2X,I7)')'Primitive CABS basisfunctions      :',MOLECULE%nprimbastCABS
 ENDIF
 IF(BASIS%WBASIS(JKBasParam)) THEN
-   WRITE(LUPRI,'(2X,A38,2X,I7)')'Primitive JK-fit basisfunctions    :',MOLECULE%nprimbastJK
+   WRITE(LUPRI,'(6X,A38,2X,I7)')'Primitive JK-fit basisfunctions    :',MOLECULE%nprimbastJK
 ENDIF
 IF(BASIS%WBASIS(ADMBasParam)) THEN
-   WRITE(LUPRI,'(2X,A38,2X,I7)')'Primitive ADMM basisfunctions      :',MOLECULE%nprimbastADMM
+   WRITE(LUPRI,'(6X,A38,2X,I7)')'Primitive ADMM basisfunctions      :',MOLECULE%nprimbastADMM
 ENDIF
-WRITE(LUPRI,'(2X,A38,2X,I7)')'Primitive Valence basisfunctions   :',MOLECULE%nprimbastVAL
-WRITE(LUPRI,*) '--------------------------------------------------------------------'
+WRITE(LUPRI,'(6X,A38,2X,I7)')'Primitive Valence basisfunctions   :',MOLECULE%nprimbastVAL
+WRITE(LUPRI,'(4X,A)') '--------------------------------------------------------------------'
 WRITE(LUPRI,*) '                     '
 
 WRITE(LUPRI,*) '                     '
 IF(BASIS%WBASIS(AuxBasParam)) THEN
-   WRITE(LUPRI,*) '--------------------------------------------------------------------'
-   WRITE(LUPRI,'(2X,A4,2X,A6,2X,A12,2X,A20,2X,A9,2X,A8,2X,A8)')'atom',&
+   WRITE(LUPRI,'(4X,A)') '--------------------------------------------------------------------'
+   WRITE(LUPRI,'(6X,A4,2X,A6,2X,A12,2X,A20,2X,A9,2X,A8,2X,A8)')'atom',&
         &'charge','Atomicbasis ','Auxiliarybasisset',' Phantom ','nPrimREG','nContREG'
-   WRITE(LUPRI,*) '--------------------------------------------------------------------'
+   WRITE(LUPRI,'(4X,A)') '--------------------------------------------------------------------'
 ELSE
-   WRITE(LUPRI,*) '--------------------------------------------------------------------'
-   WRITE(LUPRI,'(2X,A4,2X,A6,2X,A12,2X,A9,2X,A8,2X,A8)')'atom',&
+   WRITE(LUPRI,'(4X,A)') '--------------------------------------------------------------------'
+   WRITE(LUPRI,'(6X,A4,2X,A6,2X,A12,2X,A9,2X,A8,2X,A8)')'atom',&
         &'charge','Atomicbasis ',' Phantom ','nPrimREG','nContREG'
-   WRITE(LUPRI,*) '--------------------------------------------------------------------'
+   WRITE(LUPRI,'(4X,A)') '--------------------------------------------------------------------'
 ENDIF
 
 ! IF(MOLECULE%nAtoms .GT. 30)THEN
@@ -827,13 +828,13 @@ ENDIF
                ICHARGE = INT(MOLECULE%ATOM(I)%CHARGE)
                ITYPE1 = BASIS%BINFO(REGBASPARAM)%CHARGEINDEX(ICHARGE)
                ITYPE2 = BASIS%BINFO(AUXBASPARAM)%CHARGEINDEX(ICHARGE)
-               WRITE(LUPRI,'(2X,I4,2X,F6.3,2X,A12,2X,A20,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
+               WRITE(LUPRI,'(6X,I4,2X,F6.3,2X,A12,2X,A20,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
                     &BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%NAME,&
                     &BASIS%BINFO(AUXBASPARAM)%ATOMTYPE(itype2)%NAME,&
                     &MOLECULE%ATOM(I)%Phantom,&
                     &MOLECULE%ATOM(I)%nPrimOrbREG,MOLECULE%ATOM(I)%nContOrbREG
             ELSE
-               WRITE(LUPRI,'(2X,I4,2X,F6.3,2X,A12,2X,A20,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
+               WRITE(LUPRI,'(6X,I4,2X,F6.3,2X,A12,2X,A20,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
                     &'Pointcharge',' ',MOLECULE%ATOM(I)%Phantom,&
                     &MOLECULE%ATOM(I)%nPrimOrbREG,MOLECULE%ATOM(I)%nContOrbREG
             ENDIF
@@ -841,12 +842,12 @@ ENDIF
             IF(.NOT.MOLECULE%ATOM(I)%Pointcharge)THEN
                ICHARGE = INT(MOLECULE%ATOM(I)%CHARGE)
                ITYPE1 = BASIS%BINFO(REGBASPARAM)%CHARGEINDEX(ICHARGE)
-               WRITE(LUPRI,'(2X,I4,2X,F6.3,2X,A12,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
+               WRITE(LUPRI,'(6X,I4,2X,F6.3,2X,A12,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
                     &BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%NAME,&
                     &MOLECULE%ATOM(I)%Phantom,&
                     &MOLECULE%ATOM(I)%nPrimOrbREG,MOLECULE%ATOM(I)%nContOrbREG
             ELSE
-               WRITE(LUPRI,'(2X,I4,2X,F6.3,2X,A12,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
+               WRITE(LUPRI,'(6X,I4,2X,F6.3,2X,A12,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
                     &'Pointcharge',&
                     &MOLECULE%ATOM(I)%Phantom,&
                     &MOLECULE%ATOM(I)%nPrimOrbREG,MOLECULE%ATOM(I)%nContOrbREG
@@ -859,25 +860,25 @@ ENDIF
             IF(.NOT.MOLECULE%ATOM(I)%Pointcharge)THEN
                ITYPE1 = MOLECULE%ATOM(I)%IDtype(RegBasParam)
                ITYPE2 = MOLECULE%ATOM(I)%IDtype(AuxBasParam)
-               WRITE(LUPRI,'(2X,I4,2X,F6.3,2X,A12,2X,A20,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
+               WRITE(LUPRI,'(6X,I4,2X,F6.3,2X,A12,2X,A20,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
                     &BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%NAME,&
                     &BASIS%BINFO(AUXBASPARAM)%ATOMTYPE(itype2)%NAME,&
                     &MOLECULE%ATOM(I)%Phantom,&
                     &MOLECULE%ATOM(I)%nPrimOrbREG,MOLECULE%ATOM(I)%nContOrbREG
             ELSE
-               WRITE(LUPRI,'(2X,I4,2X,F6.3,2X,A12,2X,A20,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
+               WRITE(LUPRI,'(6X,I4,2X,F6.3,2X,A12,2X,A20,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
                     &'Pointcharge',' ',MOLECULE%ATOM(I)%Phantom,&
                     &MOLECULE%ATOM(I)%nPrimOrbREG,MOLECULE%ATOM(I)%nContOrbREG
             ENDIF
          ELSE
             IF(.NOT.MOLECULE%ATOM(I)%Pointcharge)THEN
                ITYPE1 = MOLECULE%ATOM(I)%IDtype(RegBasParam)
-               WRITE(LUPRI,'(2X,I4,2X,F6.3,2X,A12,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
+               WRITE(LUPRI,'(6X,I4,2X,F6.3,2X,A12,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
                     &BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%NAME,&
                     &MOLECULE%ATOM(I)%Phantom,&
                     &MOLECULE%ATOM(I)%nPrimOrbREG,MOLECULE%ATOM(I)%nContOrbREG
             ELSE
-               WRITE(LUPRI,'(2X,I4,2X,F6.3,2X,A12,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
+               WRITE(LUPRI,'(6X,I4,2X,F6.3,2X,A12,4X,L1,10X,I5,7X,I5)') I,MOLECULE%ATOM(I)%Charge,&
                     &'Pointcharge',&
                     &MOLECULE%ATOM(I)%Phantom,&
                     &MOLECULE%ATOM(I)%nPrimOrbREG,MOLECULE%ATOM(I)%nContOrbREG
@@ -889,12 +890,12 @@ ENDIF
 
 WRITE(LUPRI,*) '                     '
 
-WRITE(LUPRI,*)'The cartesian centers in Atomic units. '
-WRITE(LUPRI,'(2X,A4,2X,A4,2X,A7,2X,A16,2X,A16,2X,A16)')'ATOM','NAME',&
+WRITE(LUPRI,'(4X,A)')'The cartesian centers in Atomic units. '
+WRITE(LUPRI,'(6X,A4,2X,A4,2X,A7,2X,A16,2X,A16,2X,A16)')'ATOM','NAME',&
      &'ISOTOPE','      X     ','      Y     ','      Z     '
 IF(MOLECULE%nAtoms .LT. 30.OR.IPRINT.GT.0)THEN
    DO I=1,MOLECULE%nAtoms
-      WRITE(LUPRI,'(2X,I4,2X,A4,2X,I7,2X,F16.8,2X,F16.8,2X,F16.8)') I,&
+      WRITE(LUPRI,'(6X,I4,2X,A4,2X,I7,2X,F16.8,2X,F16.8,2X,F16.8)') I,&
            & MOLECULE%ATOM(I)%Name,&
            & MOLECULE%ATOM(I)%Isotope,&
            & MOLECULE%ATOM(I)%CENTER(1),&
@@ -903,19 +904,19 @@ IF(MOLECULE%nAtoms .LT. 30.OR.IPRINT.GT.0)THEN
    ENDDO
 ELSE
    DO I=1,30
-      WRITE(LUPRI,'(2X,I4,2X,A4,2X,I7,2X,F16.8,2X,F16.8,2X,F16.8)') I,&
+      WRITE(LUPRI,'(6X,I4,2X,A4,2X,I7,2X,F16.8,2X,F16.8,2X,F16.8)') I,&
            & MOLECULE%ATOM(I)%Name,&
            & MOLECULE%ATOM(I)%Isotope,&
            & MOLECULE%ATOM(I)%CENTER(1),&
            & MOLECULE%ATOM(I)%CENTER(2),&
            & MOLECULE%ATOM(I)%CENTER(3)
    ENDDO
-   WRITE(LUPRI,'(2X,A)')'Since you have more than 30 atoms only the first 30'
-   WRITE(LUPRI,'(2X,A)')'are printed in order to limit output'
-   WRITE(LUPRI,'(2X,A)')'to force full printout use'
-   WRITE(LUPRI,'(2X,A)')'.MOLPRINT'
-   WRITE(LUPRI,'(2X,A)')'1'
-   WRITE(LUPRI,'(2X,A)')'under **INTEGRALS in LSDALTON.INP'
+   WRITE(LUPRI,'(6X,A)')'Since you have more than 30 atoms only the first 30'
+   WRITE(LUPRI,'(6X,A)')'are printed in order to limit output'
+   WRITE(LUPRI,'(6X,A)')'to force full printout use'
+   WRITE(LUPRI,'(6X,A)')'.MOLPRINT'
+   WRITE(LUPRI,'(6X,A)')'1'
+   WRITE(LUPRI,'(6X,A)')'under **INTEGRALS in LSDALTON.INP'
 ENDIF
 
 WRITE(LUPRI,*) '                     '
@@ -1141,18 +1142,18 @@ LOGICAl             :: printbas,printed_dots
 INTEGER             :: oldset,oldtype,K,J,atom_of_type,L
 WRITE(LUPRI,*) '                     '
 
-WRITE(LUPRI,'(A)')'Atoms and basis sets'
-WRITE (LUPRI,'(A,I7)') '  Total number of atoms        :',MOLECULE%natoms
+WRITE(LUPRI,'(4X,A)')'Atoms and basis sets'
+WRITE (LUPRI,'(4X,A,I7)') '  Total number of atoms        :',MOLECULE%natoms
 TOTCHARGE=0
 TOTprim=0
 TOTcont=0
 R=basInfo%labelindex
-WRITE(LUPRI,'(2X,A3,2X,A9,A10,I4)')'THE',basInfo%label,' is on R =',R
-WRITE (LUPRI,'(A)')'--------------------------------------------------------&
+WRITE(LUPRI,'(6X,A3,2X,A9,A10,I4)')'THE',basInfo%label,' is on R =',R
+WRITE (LUPRI,'(4X,A)')'--------------------------------------------------------&
         &-------------'
-WRITE (LUPRI,'(2X,A4,1X,A5,2X,A6,1X,A8,16X,A4,5X,A4,3X,A5)')'atom','label','charge'&
+WRITE (LUPRI,'(6X,A4,1X,A5,2X,A6,1X,A8,16X,A4,5X,A4,3X,A5)')'atom','label','charge'&
      &,'basisset','prim','cont','basis'
-WRITE (LUPRI,'(A)')'--------------------------------------------------------&
+WRITE (LUPRI,'(4X,A)')'--------------------------------------------------------&
                                                                 &-------------'
 oldset=0
 oldtype=0
@@ -1171,7 +1172,7 @@ DO I=1,MOLECULE%nAtoms
       IF(atom_of_type.GT. 10)THEN
          PRINTBAS = .FALSE.
          IF(.NOT.printed_dots)THEN
-            WRITE (LUPRI,'(A7,1X,A4,1X,A7,1X,A20,1X,A7,2X,A7,1X,A25)') &
+            WRITE (LUPRI,'(4X,A7,1X,A4,1X,A7,1X,A20,1X,A7,2X,A7,1X,A25)') &
                  & '      :',':   ' ,'    :  ','    :               ',&
                  & '      :','      :','       :                 '
             printed_dots=.TRUE.
@@ -1191,13 +1192,13 @@ DO I=1,MOLECULE%nAtoms
    ENDIF
    IF(PRINTBAS)THEN
       IF(MOLECULE%ATOM(I)%pointcharge)THEN
-         WRITE (LUPRI,'(I7,1X,A4,1X,F7.3,1X,A20,1X,I7,2X,I7,1X,A45)') &
+         WRITE (LUPRI,'(4X,I7,1X,A4,1X,F7.3,1X,A20,1X,I7,2X,I7,1X,A45)') &
               & I,MOLECULE%ATOM(I)%NAME,&
               & MOLECULE%ATOM(I)%Charge,&
               & 'pointcharge         ',0,0, ' '
       ELSEIF(MOLECULE%ATOM(I)%phantom)THEN
          CALL BASTYP(LUPRI,MOLECULE,basInfo,I,type,CC)         
-         WRITE (LUPRI,'(I7,1X,A4,1X,F7.3,1X,A20,1X,I7,2X,I7,1X,A45)') &
+         WRITE (LUPRI,'(4X,I7,1X,A4,1X,F7.3,1X,A20,1X,I7,2X,I7,1X,A45)') &
               & I,MOLECULE%ATOM(I)%NAME,&
               & 0.0E0_realk,&
               & basInfo%ATOMTYPE(type)%Name,&
@@ -1205,7 +1206,7 @@ DO I=1,MOLECULE%nAtoms
               & basInfo%ATOMTYPE(type)%Totnorb, CC
       ELSE
          CALL BASTYP(LUPRI,MOLECULE,basInfo,I,type,CC)         
-         WRITE (LUPRI,'(I7,1X,A4,1X,F7.3,1X,A20,1X,I7,2X,I7,1X,A45)') &
+         WRITE (LUPRI,'(4X,I7,1X,A4,1X,F7.3,1X,A20,1X,I7,2X,I7,1X,A45)') &
               & I,MOLECULE%ATOM(I)%NAME,&
               & MOLECULE%ATOM(I)%Charge,&
               & basInfo%ATOMTYPE(type)%Name,&
@@ -1217,10 +1218,10 @@ DO I=1,MOLECULE%nAtoms
    PRINTBAS = .TRUE.
 ENDDO
 
-WRITE (LUPRI,'(A)')'--------------------------------------------------------&
+WRITE (LUPRI,'(4X,A)')'--------------------------------------------------------&
      &-------------'
-WRITE (LUPRI,'(A9,I7,26X,I7,2X,I7)')'total         ',TOTCHARGE,TOTprim,TOTcont
-WRITE (LUPRI,'(A)')'--------------------------------------------------------&
+WRITE (LUPRI,'(4X,A9,I7,26X,I7,2X,I7)')'total         ',TOTCHARGE,TOTprim,TOTcont
+WRITE (LUPRI,'(4X,A)')'--------------------------------------------------------&
      &-------------'
 WRITE(LUPRI,*) '                     '
 END SUBROUTINE PRINT_MOLECULE_AND_BASIS
@@ -1795,13 +1796,22 @@ logical,intent(in) :: IntegralTransformGC
 !
 TYPE(MATRIX)    :: TMP
 !
-IF(setting%Output%memdistResultTensor)then
-   call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
-        & setting%comm,setting%node,setting%numnodes,singleMAT)
+IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
+#ifdef VAR_MPI
+   call lsutil_scalapack_retrieve(singleMAT)
+#endif
+   setting%output%MemDistMatrix = .FALSE.
 ELSE
-   call Build_mat_from_lst(lupri,setting%Output%resultTensor,singleMAT)
+   IF(setting%Output%memdistResultTensor)then
+      call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
+           & setting%comm,setting%node,setting%numnodes,singleMAT)
+   ELSE
+      call Build_mat_from_lst(lupri,setting%Output%resultTensor,singleMAT)
+   ENDIF
 ENDIF
+
 call retrieve_postprocess(setting%Output%postprocess(1),singleMAT,lupri)
+
 call lstensor_free(setting%Output%resultTensor)
 deallocate(setting%Output%resultTensor)
 nullify(setting%Output%resultTensor)
@@ -1940,7 +1950,14 @@ IF(setting%Output%memdistResultTensor)then
    call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
         & setting%comm,setting%node,setting%numnodes,arrayMAT(1))
 ELSE
-   call Build_mat_from_lst(lupri,setting%Output%resultTensor,arrayMAT)
+   IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
+#ifdef VAR_MPI
+      call lsutil_scalapack_retrieve(arrayMAT)
+#endif
+      setting%output%MemDistMatrix = .FALSE.
+   ELSE
+      call Build_mat_from_lst(lupri,setting%Output%resultTensor,arrayMAT)
+   ENDIF
 ENDIF
 do I=1,size(arrayMAT)
    call retrieve_postprocess(setting%Output%postprocess(I),arrayMAT(I),lupri)
@@ -3186,7 +3203,7 @@ Integer,intent(IN)                    :: iprint,iunit
 integer :: iAO
 logical :: doall
 
-IF (iprint.GE.1) THEN
+IF (iprint.GT.1) THEN
   WRITE(IUNIT,'(A,I4)') 'Printing reduced screening information with print level',iprint
   IF (redCS%isset) THEN
 #ifdef VAR_MPI

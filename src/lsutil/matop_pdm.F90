@@ -80,7 +80,7 @@ module matrix_operations_pdmm
        & mat_pdmm_chol, mat_pdmm_retrieve_block, mat_pdmm_extract_diagonal, &
        & mat_pdmm_dger, mat_pdmm_create_block, dummy_no_use, &
        & mat_pdmm_tr,mat_pdmm_trAB,mat_pdmm_dotproduct,&
-       & mat_pdmm_sqnorm2,mat_pdmm_outdia_sqnorm2
+       & mat_pdmm_sqnorm2,mat_pdmm_outdia_sqnorm2, mat_pdmm_add_block
 
 contains
   subroutine InitMatrixModulePDM()
@@ -902,6 +902,25 @@ contains
     call mat_pdmm_set_from_full(Afull,1.0E0_realk,A)
     call mem_dealloc(Afull)
   end subroutine mat_pdmm_create_block
+
+  !> \brief See mat_add_block in mat-operations.f90
+  subroutine mat_pdmm_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
+    implicit none
+    integer, intent(in) :: fullrow,fullcol,insertrow,insertcol
+    real(Realk), intent(in) :: fullmat(fullrow,fullcol)
+    type(Matrix), intent(inout) :: A
+    real(realk),pointer :: Afull(:,:) 
+    integer :: i,j
+    call mem_alloc(Afull,A%nrow,A%ncol)
+    call mat_pdmm_to_full(A,1.0E0_realk,Afull)
+    do j = insertcol, insertcol+fullcol-1
+       do i = insertrow, insertrow+fullrow-1
+          Afull(i,j) = Afull(i,j) + fullmat(i-insertrow+1,j-insertcol+1)
+       enddo
+    enddo
+    call mat_pdmm_set_from_full(Afull,1.0E0_realk,A)
+    call mem_dealloc(Afull)
+  end subroutine mat_pdmm_add_block
 #else
   contains
     subroutine dummy_no_use

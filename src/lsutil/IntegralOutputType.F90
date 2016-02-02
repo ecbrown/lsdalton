@@ -22,6 +22,8 @@ type(lstensor)         :: RHScont
 Integer,pointer        :: postprocess(:) !see parameters in ls_parameters.f90
 LOGICAL                :: memdistResultTensor
 LOGICAL                :: doGRAD
+LOGICAL                :: MemDistMatrix
+Integer                :: Memdistint(4)
 Integer                :: ndim(5)
 Integer                :: ndim3D(4)
 ! buffer 

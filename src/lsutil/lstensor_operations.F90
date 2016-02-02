@@ -85,7 +85,10 @@ MODULE LSTENSOR_OPERATIONSMOD
        & Build_lstensor_from_full_5dim, Build_lstensor_from_full_3dim, &
        & Build_lstensor_from_full_2dim, ADD_FULL_2DIM_TO_LSTENSOR, &
        & determineODscreening, build_BatchGab, build_BatchGabK, &
-       & copy_batch_selms, BUILD_ATOMICODSCREEN,LSTAUXITEM,Build_mat_from_lst
+       & copy_batch_selms, BUILD_ATOMICODSCREEN,LSTAUXITEM,Build_mat_from_lst,&
+       & lstensor_collect_allocinfo, lstensor_alloc_memdist,&
+       & lstensor_buildatomicmat, lstensor_alloc_kac_memdist,&
+       & lstensor_family_reorder2D
 
 CONTAINS
   !PRIMITIVE SUBROUTINES
@@ -653,6 +656,9 @@ CONTAINS
     TYPE(LSTENSOR) :: LSTENSORitem
     !
     integer :: I,J,K,L,M
+    DO I=1,4
+       NULLIFY(LSTENSORitem%AO(I)%p)
+    ENDDO
 #ifdef VAR_MPI
     NULLIFY(LSTENSORitem%G_LSAO)
 #endif
@@ -703,6 +709,12 @@ CONTAINS
     integer(kind=long) :: nmemsize,AllocInt,AllocRealk,AllocIntS,nsize
     integer :: I,J,K,L,M,n1,n2,n3,n4,n5
     call lstensor_nullify(newLSTENSORitem)
+    DO I=1,4
+       IF(ASSOCIATED(oldLSTENSORitem%AO(I)%p))THEN
+          allocate(NEWLSTENSORitem%AO(I)%p)
+          call copy_aoitem(oldLSTENSORitem%AO(I)%p,NEWLSTENSORitem%AO(I)%p)
+       ENDIF
+    ENDDO
     IF(ASSOCIATED(oldLSTENSORitem%LSAO).OR.ASSOCIATED(oldLSTENSORitem%SLSAO))THEN
        call retrieve_lstmemval(oldLSTENSORitem%lstmem_index,AllocInt,AllocRealk,AllocIntS)
        call init_lstensorMem(AllocInt,AllocRealk,AllocIntS,newLSTENSORitem%lstmem_index)
@@ -839,7 +851,16 @@ CONTAINS
     integer(kind=long) :: nsize
     !
     integer :: I,J,K,L,M
-
+    DO I=1,4
+       IF(ASSOCIATED(LSTENSORitem%AO(I)%p))THEN
+          IF(LSTENSORitem%AO(I)%p%empty)THEN
+             call FREE_EMPTY_AO(LSTENSORitem%AO(I)%p)
+          ELSE
+             call FREE_AOITEM(6,LSTENSORitem%AO(I)%p)
+          ENDIF
+          deallocate(LSTENSORitem%AO(I)%p)
+       ENDIF
+    ENDDO
     call LSTENSOR_local_free(LSTENSORitem)
 
     IF(ASSOCIATED(LSTENSORitem%maxgab))THEN
@@ -938,15 +959,15 @@ CONTAINS
   !> \param ODscreen flag: use the overlap distribution screening 
   !> \param lupri the logical unit number for the output
   SUBROUTINE init_lstensor_5dim(TENSOR,AO1,AO2,AO3,AO4,nbast1,nbast2,nbast3,nbast4,&
-       & ndim5,useAO1,useAO2,useAO3,useAO4,ODscreen,ODscreen13,lupri)
+       & ndim5,useAO1,useAO2,useAO3,useAO4,ODscreen,ODscreen13,lupri,MEMDIST)
     implicit none
     INTEGER            :: nbast1,nbast2,nbast3,nbast4,lupri,ndim5
     TYPE(LSTENSOR)     :: TENSOR
     TYPE(AOITEM),target  :: AO1,AO2,AO3,AO4
-    logical   :: useAO1,useAO2,useAO3,useAO4,ODscreen,ODscreen13
+    logical   :: useAO1,useAO2,useAO3,useAO4,ODscreen,ODscreen13,MEMDIST
     !
-    TYPE(AOITEMPOINTER) :: AOT(4)
-    TYPE(AOITEM),target :: AOTE
+!    TYPE(AOITEMPOINTER) :: AOT(4)
+!    TYPE(AOITEM),target :: AOTE
     ! 
     INTEGER :: natom(4),nbat(4),AOTbatch(4),batAOT(4),nAng(4)
     !
@@ -957,7 +978,7 @@ CONTAINS
     ! COMMON
     INTEGER :: DIM,IELM,IMAT2,I,J,iAO,jAO,maxBat,maxAng,nLocal(4)
     INTEGER :: nElms,startLocalOrb,nAngG,batAOTG,dim2(4),maxnatom
-    integer :: offset,lstmem_index
+    integer :: offset,lstmem_index,nOrb2
     LOGICAL :: ERROR,Screen,ScreenAtom
     LOGICAL,pointer :: nonscreenAB(:,:),nonscreenAC(:,:),nonscreenCD(:,:)
     integer(kind=long) :: nmemsize,AllocInt,AllocIntS,AllocRealk,nsize
@@ -972,25 +993,41 @@ CONTAINS
     TENSOR%MagGradienttensor = .FALSE.
     TENSOR%Gradienttensor = .FALSE.
     tensor%screenoutput = .FALSE.
-    call SET_EMPTY_AO(AOTE)
-    AOT(1)%p => AO1
-    AOT(2)%p => AO2
-    AOT(3)%p => AO3
-    AOT(4)%p => AO4
-    IF(.NOT.useAO1) AOT(1)%p => AOTE
-    IF(.NOT.useAO2) AOT(2)%p => AOTE
-    IF(.NOT.useAO3) AOT(3)%p => AOTE
-    IF(.NOT.useAO4) AOT(4)%p => AOTE
-    IF(nbast1.NE.AOT(1)%p%nbast)then
+
+    allocate(TENSOR%AO(1)%p)
+    IF(useAO1)THEN
+       call copy_aoitem(AO1,TENSOR%AO(1)%p)
+    ELSE
+       call SET_EMPTY_AO(TENSOR%AO(1)%p)
+    ENDIF
+    allocate(TENSOR%AO(2)%p)
+    IF(useAO2)THEN
+       call copy_aoitem(AO2,TENSOR%AO(2)%p)
+    ELSE
+       call SET_EMPTY_AO(TENSOR%AO(2)%p)
+    ENDIF
+    allocate(TENSOR%AO(3)%p)
+    IF(useAO3)THEN
+       call copy_aoitem(AO3,TENSOR%AO(3)%p)
+    ELSE
+       call SET_EMPTY_AO(TENSOR%AO(3)%p)
+    ENDIF
+    allocate(TENSOR%AO(4)%p)
+    IF(useAO4)THEN
+       call copy_aoitem(AO4,TENSOR%AO(4)%p)
+    ELSE
+       call SET_EMPTY_AO(TENSOR%AO(4)%p)
+    ENDIF
+    IF(nbast1.NE.TENSOR%AO(1)%p%nbast)then
        print*,'nbast1',nbast1
-       print*,'AOT(1)%p%nbast',AOT(1)%p%nbast
+       print*,'TENSOR%AO(1)%p%nbast',TENSOR%AO(1)%p%nbast
        call lsquit('dim1 mismatch in init_lstensor_5dim',-1)
     ENDIF
-    IF(nbast2.NE.AOT(2)%p%nbast)call lsquit('dim2 mismatch in init_lstensor_5dim',-1)
-    IF(nbast3.NE.AOT(3)%p%nbast)call lsquit('dim3 mismatch in init_lstensor_5dim',-1)
-    IF(nbast4.NE.AOT(4)%p%nbast)call lsquit('dim4 mismatch in init_lstensor_5dim',-1)
+    IF(nbast2.NE.TENSOR%AO(2)%p%nbast)call lsquit('dim2 mismatch in init_lstensor_5dim',-1)
+    IF(nbast3.NE.TENSOR%AO(3)%p%nbast)call lsquit('dim3 mismatch in init_lstensor_5dim',-1)
+    IF(nbast4.NE.TENSOR%AO(4)%p%nbast)call lsquit('dim4 mismatch in init_lstensor_5dim',-1)
     DO IAO = 1,4
-       natom(iAO) = AOT(iAO)%p%natoms
+       natom(iAO) = TENSOR%AO(iAO)%p%natoms
     ENDDO
 
     maxnatom = MAX(natom(1),natom(2),natom(3),natom(4))
@@ -999,13 +1036,13 @@ CONTAINS
     call mem_allocated_mem_lstensor(nsize)
 !    inttmp => TENSOR%nAOBATCH
 !    DO IAO = 1,4
-!       inttmp2 => AOT(IAO)%p%ATOMICnBatch
+!       inttmp2 => TENSOR%AO(IAO)%p%ATOMICnBatch
 !       DO IATOM = 1,natom(iAO)
 !          inttmp(IATOM,IAO) = inttmp2(IATOM)
 !       ENDDO
 !    ENDDO
     DO IAO = 1,4
-       inttmp2 => AOT(IAO)%p%ATOMICnBatch
+       inttmp2 => TENSOR%AO(IAO)%p%ATOMICnBatch
        DO IATOM = 1,natom(iAO)
           TENSOR%nAOBATCH(IATOM,IAO) = inttmp2(IATOM)
        ENDDO
@@ -1019,27 +1056,27 @@ CONTAINS
     TENSOR%nbast(4) = nbast4
     TENSOR%ndim5 = ndim5
     DO IAO = 1,4
-       TENSOR%nbatches(iAO) = AOT(iAO)%p%nbatches
+       TENSOR%nbatches(iAO) = TENSOR%AO(iAO)%p%nbatches
     ENDDO
 
     
-    call mem_alloc(nonscreenAB,AOT(1)%p%natoms,AOT(2)%p%natoms)
+    call mem_alloc(nonscreenAB,TENSOR%AO(1)%p%natoms,TENSOR%AO(2)%p%natoms)
     IF(ODscreen)THEN
-       call build_atomicODScreen(AOT(1)%p,AOT(2)%p,nonscreenAB,AOT(1)%p%natoms,AOT(2)%p%natoms)
+       call build_atomicODScreen(TENSOR%AO(1)%p,TENSOR%AO(2)%p,nonscreenAB,TENSOR%AO(1)%p%natoms,TENSOR%AO(2)%p%natoms)
     else
        nonscreenAB = .true.
     ENDIF
 
-    call mem_alloc(nonscreenCD,AOT(3)%p%natoms,AOT(4)%p%natoms)
+    call mem_alloc(nonscreenCD,TENSOR%AO(3)%p%natoms,TENSOR%AO(4)%p%natoms)
     IF(ODscreen)THEN
-       call build_atomicODScreen(AOT(3)%p,AOT(4)%p,nonscreenCD,AOT(3)%p%natoms,AOT(4)%p%natoms)
+       call build_atomicODScreen(TENSOR%AO(3)%p,TENSOR%AO(4)%p,nonscreenCD,TENSOR%AO(3)%p%natoms,TENSOR%AO(4)%p%natoms)
     else
        nonscreenCD = .true.
     ENDIF
 
-    call mem_alloc(nonscreenAC,AOT(1)%p%natoms,AOT(3)%p%natoms)
+    call mem_alloc(nonscreenAC,TENSOR%AO(1)%p%natoms,TENSOR%AO(3)%p%natoms)
     IF(ODscreen13)THEN
-       call build_atomicODScreen(AOT(1)%p,AOT(3)%p,nonscreenAC,AOT(1)%p%natoms,AOT(3)%p%natoms)
+       call build_atomicODScreen(TENSOR%AO(1)%p,TENSOR%AO(3)%p,nonscreenAC,TENSOR%AO(1)%p%natoms,TENSOR%AO(3)%p%natoms)
     else
        nonscreenAC = .true.
     ENDIF
@@ -1080,17 +1117,17 @@ CONTAINS
     I = 0
     AOTbatch(4)=0
     DO Latom = 1,natom(4)
-       nbat(4) = AOT(4)%p%ATOMICnBatch(LATOM)
+       nbat(4) = TENSOR%AO(4)%p%ATOMICnBatch(LATOM)
        AOTbatch(3)=0
        DO Katom = 1,natom(3)
-          nbat(3) = AOT(3)%p%ATOMICnBatch(KATOM)
+          nbat(3) = TENSOR%AO(3)%p%ATOMICnBatch(KATOM)
           IF(nonscreenCD(Katom,Latom))THEN             
              AOTbatch(2)=0
              DO Jatom = 1,natom(2)
-                nbat(2) = AOT(2)%p%ATOMICnBatch(JATOM)
+                nbat(2) = TENSOR%AO(2)%p%ATOMICnBatch(JATOM)
                 AOTbatch(1)=0
                 DO Iatom = 1,natom(1)
-                   nbat(1) = AOT(1)%p%ATOMICnBatch(IATOM)
+                   nbat(1) = TENSOR%AO(1)%p%ATOMICnBatch(IATOM)
                    IF(nonscreenAB(Iatom,Jatom))THEN                          
                       IF(nonscreenAC(Iatom,Katom))THEN                          
                          I=I+1
@@ -1098,31 +1135,31 @@ CONTAINS
                          maxBat = MAX(maxBat,nBat(2))
                          maxBat = MAX(maxBat,nBat(3))
                          maxBat = MAX(maxBat,nBat(4))
-                         AllocInt = AllocInt + 4*maxBat
+                         IF(.NOT.MEMDIST)AllocInt = AllocInt + 4*maxBat
                          maxAng = 0
                          do IAO=1,4
                             batAOTG = AOTbatch(IAO)
                             DO Ibat = 1,nbat(iAO)
                                batAOTG = batAOTG+1
-                               maxAng = MAX(maxAng,AOT(iAO)%p%BATCH(batAOTG)%nAngmom)
+                               maxAng = MAX(maxAng,TENSOR%AO(iAO)%p%BATCH(batAOTG)%nAngmom)
                             ENDDO
                          enddo
-                         AllocInt = AllocInt + 12*maxBat*maxAng
+                         IF(.NOT.MEMDIST)AllocInt = AllocInt + 12*maxBat*maxAng
                          do IAO=1,4
                             DIM2(iAO) = 0
                             batAOTG = AOTbatch(IAO)
                             DO Ibat = 1,nbat(iAO)
                                batAOTG = batAOTG+1
-                               DO Iangmom = 1,AOT(IAO)%p%BATCH(batAOTG)%nAngmom
-                                  nOrbA = AOT(iAO)%p%BATCH(batAOTG)%nContracted(Iangmom)*&
-                                    & AOT(iAO)%p%BATCH(batAOTG)%nOrbComp(Iangmom)
+                               DO Iangmom = 1,TENSOR%AO(IAO)%p%BATCH(batAOTG)%nAngmom
+                                  nOrbA = TENSOR%AO(iAO)%p%BATCH(batAOTG)%nContracted(Iangmom)*&
+                                    & TENSOR%AO(iAO)%p%BATCH(batAOTG)%nOrbComp(Iangmom)
                                   DIM2(iAO) = DIM2(iAO) + nOrbA
                                ENDDO
                             ENDDO
                             IF(DIM2(iAO).EQ.0)DIM2(iAO)=1
                          ENDDO
                          DIM = DIM2(1)*DIM2(2)*DIM2(3)*DIM2(4)*ndim5
-                         AllocRealk = AllocRealk + DIM
+                         IF(.NOT.MEMDIST)AllocRealk = AllocRealk + DIM
                       ENDIF !AC screen
                    ENDIF !AB screen
                    AOTbatch(1) = AOTbatch(1) + nbat(1)
@@ -1137,25 +1174,29 @@ CONTAINS
     TENSOR%nLSAO = I
     CALL MEM_ALLOC(TENSOR%LSAO,I)
     call nullifyTENSORLSAO(TENSOR%LSAO)
-!    call lstimer('START',ts,te,6)
-    call init_lstensorMem(AllocInt,AllocRealk,AllocInts,lstmem_index)
-!    call lstimer('tensmem',ts,te,6)
-    call zero_lstensorMem
-    TENSOR%lstmem_index = lstmem_index
+
+    IF(.NOT.MEMDIST)THEN
+       call init_lstensorMem(AllocInt,AllocRealk,AllocInts,lstmem_index)
+       call zero_lstensorMem
+       TENSOR%lstmem_index = lstmem_index
+    ELSE
+       TENSOR%lstmem_index = -1
+    ENDIF
+
     I = 0
     AOTbatch(4)=0
     DO Latom = 1,natom(4)
-       nbat(4) = AOT(4)%p%ATOMICnBatch(LATOM)
+       nbat(4) = TENSOR%AO(4)%p%ATOMICnBatch(LATOM)
        AOTbatch(3)=0
        DO Katom = 1,natom(3)
-          nbat(3) = AOT(3)%p%ATOMICnBatch(KATOM)
+          nbat(3) = TENSOR%AO(3)%p%ATOMICnBatch(KATOM)
           IF(nonscreenCD(Katom,Latom))THEN             
           AOTbatch(2)=0
           DO Jatom = 1,natom(2)
-             nbat(2) = AOT(2)%p%ATOMICnBatch(JATOM)
+             nbat(2) = TENSOR%AO(2)%p%ATOMICnBatch(JATOM)
              AOTbatch(1)=0
              DO Iatom = 1,natom(1)
-                nbat(1) = AOT(1)%p%ATOMICnBatch(IATOM)
+                nbat(1) = TENSOR%AO(1)%p%ATOMICnBatch(IATOM)
                 IF(nonscreenAB(Iatom,Jatom))THEN                          
                    IF(nonscreenAC(Iatom,Katom))THEN                          
                       I=I+1
@@ -1174,37 +1215,48 @@ CONTAINS
                       maxBat = MAX(maxBat,nBat(3))
                       maxBat = MAX(maxBat,nBat(4))
                       lsao%maxBat = maxBat
-                      call mem_LSTpointer_alloc(lsao%nAngmom,maxBat*4)
+#ifdef VAR_MPI
+                      IF(MEMDIST)lsao%GLSAOindex = 0
+#endif
+                      IF(.NOT.MEMDIST)call mem_LSTpointer_alloc(lsao%nAngmom,maxBat*4)
                       maxAng = 0
                       do IAO=1,4
                          batAOTG = AOTbatch(IAO)
                          offset = (IAO-1)*maxBat
                          DO Ibat = 1,nbat(iAO)
                             batAOTG = batAOTG+1
-                            lsao%nAngmom(Ibat+offset) = AOT(iAO)%p%BATCH(batAOTG)%nAngmom
-                            maxAng = MAX(maxAng,AOT(iAO)%p%BATCH(batAOTG)%nAngmom)
+                            IF(.NOT.MEMDIST)lsao%nAngmom(Ibat+offset) = TENSOR%AO(iAO)%p%BATCH(batAOTG)%nAngmom
+                            maxAng = MAX(maxAng,TENSOR%AO(iAO)%p%BATCH(batAOTG)%nAngmom)
                          ENDDO
-                      enddo
+                      enddo                     
                       lsao%maxAng = maxAng
-                      call mem_LSTpointer_alloc(lsao%nOrb,maxAng*maxBat*4)
-                      call mem_LSTpointer_alloc(lsao%startLocalOrb,maxAng*maxBat*4)
-                      call mem_LSTpointer_alloc(lsao%startGlobalOrb,maxAng*maxBat*4)
+                      IF(.NOT.MEMDIST)call mem_LSTpointer_alloc(lsao%nOrb,maxAng*maxBat*4)
+                      IF(.NOT.MEMDIST)call mem_LSTpointer_alloc(lsao%startLocalOrb,maxAng*maxBat*4)
+                      IF(.NOT.MEMDIST)call mem_LSTpointer_alloc(lsao%startGlobalOrb,maxAng*maxBat*4)
                       do IAO=1,4
                          nLocal(iAO) = 0
                          batAOTG = AOTbatch(IAO)
                          startLocalOrb = 1
                          DO Ibat = 1,nbat(iAO)
                             batAOTG = batAOTG+1
-                            nAngG = AOT(iAO)%p%BATCH(batAOTG)%nAngmom 
+                            nAngG = TENSOR%AO(iAO)%p%BATCH(batAOTG)%nAngmom 
                             offset = (Ibat-1)*maxAng+(IAO-1)*maxAng*maxBat
                             DO Iangmom = 1,nAngG
-                               lsao%nOrb(Iangmom+offset)=AOT(iAO)%p%BATCH(batAOTG)%nContracted(Iangmom)*&
-                                    & AOT(iAO)%p%BATCH(batAOTG)%nOrbComp(Iangmom)
-                               nLocal(iAO) = nLocal(iAO) + lsao%nOrb(Iangmom+offset)
-                               lsao%startGlobalOrb(Iangmom+offset)=&
-                                    & AOT(iAO)%p%BATCH(batAOTG)%startOrbital(Iangmom)
-                               lsao%startLocalOrb(Iangmom+offset)=startLocalOrb
-                               startLocalOrb = startLocalOrb + lsao%nOrb(Iangmom+offset)
+                               IF(MEMDIST)THEN
+                                  nOrb2 = TENSOR%AO(iAO)%p%BATCH(batAOTG)%nContracted(Iangmom)*&
+                                    & TENSOR%AO(iAO)%p%BATCH(batAOTG)%nOrbComp(Iangmom)
+                                  nLocal(iAO) = nLocal(iAO) + nOrb2
+!                                  startLocalOrb = startLocalOrb + nOrb2
+                               ELSE
+                                  lsao%nOrb(Iangmom+offset)=&
+                                       & TENSOR%AO(iAO)%p%BATCH(batAOTG)%nContracted(Iangmom)*&
+                                       & TENSOR%AO(iAO)%p%BATCH(batAOTG)%nOrbComp(Iangmom)
+                                  nLocal(iAO) = nLocal(iAO) + lsao%nOrb(Iangmom+offset)
+                                  lsao%startGlobalOrb(Iangmom+offset)=&
+                                       & TENSOR%AO(iAO)%p%BATCH(batAOTG)%startOrbital(Iangmom)
+                                  lsao%startLocalOrb(Iangmom+offset)=startLocalOrb
+                                  startLocalOrb = startLocalOrb + lsao%nOrb(Iangmom+offset)
+                               ENDIF
                             ENDDO
                          ENDDO
                          IF(nLocal(iAO).EQ.0)nLocal(iAO)=1
@@ -1217,16 +1269,24 @@ CONTAINS
                          DO Lbat = 1,nbat(IAO)
                             offset = (Lbat-1)*maxAng+(IAO-1)*maxAng*maxBat
                             batAOT(IAO) = batAOT(IAO)+1
-                            nAng(IAO) = AOT(IAO)%p%BATCH(batAOT(IAO))%nAngmom
-                            DO Langmom = 1,nAng(IAO)
-                               nOrbD = lsao%nOrb(Langmom+offset)
-                               DIM2(iAO) = DIM2(iAO) + nOrbD
-                            ENDDO
+                            nAng(IAO) = TENSOR%AO(IAO)%p%BATCH(batAOT(IAO))%nAngmom
+                            IF(MEMDIST)THEN
+                               DO Langmom = 1,nAng(IAO)
+                                  nOrb2 = TENSOR%AO(IAO)%p%BATCH(batAOT(IAO))%nContracted(Langmom)*&
+                                    & TENSOR%AO(IAO)%p%BATCH(batAOT(IAO))%nOrbComp(Langmom)
+                                  DIM2(iAO) = DIM2(iAO) + nOrb2
+                               ENDDO
+                            ELSE
+                               DO Langmom = 1,nAng(IAO)
+                                  nOrbD = lsao%nOrb(Langmom+offset)
+                                  DIM2(iAO) = DIM2(iAO) + nOrbD
+                               ENDDO
+                            ENDIF
                          ENDDO
                          IF(DIM2(iAO).EQ.0)DIM2(iAO)=1
                       ENDDO
                       DIM = DIM2(1)*DIM2(2)*DIM2(3)*DIM2(4)*ndim5
-                      call mem_LSTpointer_alloc(lsao%elms,DIM)
+                      IF(.NOT.MEMDIST)call mem_LSTpointer_alloc(lsao%elms,DIM)
                       lsao%nelms = DIM/ndim5
 !                   ENDIF !screenatom
                    ENDIF !AC screen
@@ -1240,6 +1300,7 @@ CONTAINS
     ENDDO
     AOTbatch(4) = AOTbatch(4) + nbat(4)
  ENDDO
+
  !nullify the remaining terms
  DO J = I+1,TENSOR%nLSAO
     call lsaotensor_nullify(TENSOR%LSAO(J))
@@ -1248,10 +1309,325 @@ CONTAINS
  call mem_dealloc(nonscreenAB)
  call mem_dealloc(nonscreenAC)
  call mem_dealloc(nonscreenCD)
- call FREE_EMPTY_AO(AOTE)
- 
 END SUBROUTINE INIT_LSTENSOR_5DIM
 
+!> \brief copy an lstensor to a new lstensor
+!> \author T. Kjaergaard
+!> \date 2010
+!> \param TENSOR1 the original lstensor
+!> \param TENSOR2 the new sublstensor
+SUBROUTINE lstensor_collect_allocinfo(TENSOR1,&
+     & natoms1,natoms2,natoms3,natoms4,atoms1,atoms2,atoms3,atoms4,&
+     & nbast1,nbast2,nbast3,nbast4,sameFrag)
+  implicit none
+  TYPE(LSTENSOR)     :: TENSOR1
+  integer,intent(in) :: natoms1,natoms2,natoms3,natoms4,nbast1,nbast2,nbast3,nbast4
+  integer,intent(in) :: atoms1(natoms1),atoms2(natoms2),atoms3(natoms3),atoms4(natoms4)  
+  logical,intent(in) :: SameFrag
+  !
+#ifdef VAR_SCALAPACK
+  INTEGER   :: I1
+  INTEGER   :: Lbatch,Kbatch,Ibatch,Jbatch
+  INTEGER   :: IATOM1,IATOM2,JATOM1,JATOM2
+  INTEGER   :: KATOM1,KATOM2,LATOM1,LATOM2
+  IF(TENSOR1%maggradienttensor)THEN
+     call lsquit('Unknown option in lstensor_collect_allocinfo')
+  ELSEIF(TENSOR1%gradienttensor)THEN
+     call lsquit('Unknown option in lstensor_collect_allocinfo')
+  ELSEIF(TENSOR1%pChargetensor)THEN
+     call lsquit('Unknown option in lstensor_collect_allocinfo')
+  ELSEIF(TENSOR1%Screentensor)THEN
+     call lsquit('Unknown option in lstensor_collect_allocinfo')
+  ELSEIF(TENSOR1%Econtrib)THEN
+     call lsquit('Unknown option in lstensor_collect_allocinfo')
+  ELSE
+     Lbatch = 0
+     DO Latom2 = 1,natoms4
+        Latom1 = atoms4(Latom2)
+        Kbatch = 0
+        DO Katom2 = 1,natoms3
+           Katom1 = atoms3(Katom2)
+           Jbatch = 0
+           DO Jatom2 = 1,natoms2
+              Jatom1 = atoms2(Jatom2)
+              Ibatch = 0
+              DO Iatom2 = 1,natoms1
+                 Iatom1 = atoms1(Iatom2)
+                 I1 = TENSOR1%INDEX(IATOM1,JATOM1,KATOM1,LATOM1)
+                 IF(I1.NE.0)THEN
+                    TENSOR1%LSAO(I1)%GLSAOindex = infpar%mynum+1
+                 ENDIF
+                 Ibatch = Ibatch + TENSOR1%nAObatch(Iatom1,1)             
+              enddo
+              Jbatch = Jbatch + TENSOR1%nAObatch(Jatom1,2)             
+           enddo
+           Kbatch = Kbatch + TENSOR1%nAObatch(Katom1,3)             
+        enddo
+        Lbatch = Lbatch + TENSOR1%nAObatch(Latom1,4)             
+     enddo     
+  ENDIF
+#else
+  call lsquit('lstensor_collect_allocinfo require SCALAPACK',-1)
+#endif
+end SUBROUTINE lstensor_collect_allocinfo
+
+!> \brief allocate a memory distribute lstensor - only allocate parts used
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
+SUBROUTINE lstensor_alloc_memdist(TENSOR,AO1,AO2,AO3,AO4,useAO1,useAO2,useAO3,useAO4)
+  implicit none
+  TYPE(LSTENSOR)     :: TENSOR
+  TYPE(AOITEM),target  :: AO1,AO2,AO3,AO4
+  logical   :: useAO1,useAO2,useAO3,useAO4
+  !
+#ifdef VAR_SCALAPACK
+  TYPE(AOITEMPOINTER) :: AOT(4)
+  TYPE(AOITEM),target :: AOTE
+  integer :: nLSAO,I,maxbat,maxAng,DIM,nLocal(4),ndim5,lstmem_index
+  INTEGER :: natom(4),nbat(4),AOTbatch(4),batAOT(4),nAng(4)
+  integer(kind=long) :: nmemsize,AllocInt,AllocIntS,AllocRealk,nsize
+  integer :: Latom,Katom,Jatom,Iatom,IAO,nAngG,offset,batAOTG
+  integer :: Iangmom,startLocalOrb,Ibat
+  TYPE(LSAOTENSOR),pointer    :: lsao
+  ndim5 = TENSOR%ndim5
+  nLSAO = TENSOR%nLSAO
+
+  AllocInt = 0
+  AllocIntS = 0
+  AllocRealk = 0
+  DO I=1,nLSAO
+     IF(TENSOR%LSAO(I)%GLSAOindex.NE.0)THEN
+        maxbat = TENSOR%LSAO(I)%maxBat
+        maxAng = TENSOR%LSAO(I)%maxAng
+        DIM = TENSOR%LSAO(I)%nelms*ndim5
+        AllocInt = AllocInt + 4*maxbat + 12*maxBat*maxAng
+        AllocRealk = AllocRealk + DIM
+     ENDIF
+  ENDDO
+  IF(AllocInt.NE.0)THEN
+     call init_lstensorMem(AllocInt,AllocRealk,AllocInts,lstmem_index)
+     call zero_lstensorMem
+     TENSOR%lstmem_index = lstmem_index
+     call SET_EMPTY_AO(AOTE)
+     AOT(1)%p => AO1
+     AOT(2)%p => AO2
+     AOT(3)%p => AO3
+     AOT(4)%p => AO4
+     IF(.NOT.useAO1) AOT(1)%p => AOTE
+     IF(.NOT.useAO2) AOT(2)%p => AOTE
+     IF(.NOT.useAO3) AOT(3)%p => AOTE
+     IF(.NOT.useAO4) AOT(4)%p => AOTE
+
+     natom(1) = AOT(1)%p%natoms
+     natom(2) = AOT(2)%p%natoms
+     natom(3) = AOT(3)%p%natoms
+     natom(4) = AOT(4)%p%natoms
+!     print*,'natom',natom
+!     print*
+!     I = 0
+     AOTbatch(4)=0
+     DO Latom = 1,natom(4)
+      nbat(4) = AOT(4)%p%ATOMICnBatch(LATOM)
+      AOTbatch(3)=0
+      DO Katom = 1,natom(3)
+       nbat(3) = AOT(3)%p%ATOMICnBatch(KATOM)
+       AOTbatch(2)=0
+       DO Jatom = 1,natom(2)
+        nbat(2) = AOT(2)%p%ATOMICnBatch(JATOM)
+        AOTbatch(1)=0
+        DO Iatom = 1,natom(1)
+         nbat(1) = AOT(1)%p%ATOMICnBatch(IATOM)
+         I = TENSOR%INDEX(Iatom,Jatom,Katom,Latom)
+!         I=I+1
+!         print*,'alloc_memdist I=',I
+         IF(I.NE.0)THEN
+          IF(TENSOR%LSAO(I)%GLSAOindex.NE.0)THEN
+           lsao => TENSOR%LSAO(I)
+           maxbat = lsao%maxBat
+           maxAng = lsao%maxAng
+           call mem_LSTpointer_alloc(lsao%nAngmom,maxBat*4)
+           call mem_LSTpointer_alloc(lsao%nOrb,maxAng*maxBat*4)
+           call mem_LSTpointer_alloc(lsao%startLocalOrb,maxAng*maxBat*4)
+           call mem_LSTpointer_alloc(lsao%startGlobalOrb,maxAng*maxBat*4)
+           do IAO=1,4
+            nLocal(iAO) = 0
+            batAOTG = AOTbatch(IAO)
+            startLocalOrb = 1
+            DO Ibat = 1,nbat(iAO)
+             batAOTG = batAOTG+1
+             nAngG = AOT(iAO)%p%BATCH(batAOTG)%nAngmom 
+             offset = (IAO-1)*maxBat
+             lsao%nAngmom(Ibat+offset) = AOT(iAO)%p%BATCH(batAOTG)%nAngmom
+             offset = (Ibat-1)*maxAng+(IAO-1)*maxAng*maxBat
+             DO Iangmom = 1,nAngG
+              lsao%nOrb(Iangmom+offset)=&
+                   & AOT(iAO)%p%BATCH(batAOTG)%nContracted(Iangmom)*&
+                   & AOT(iAO)%p%BATCH(batAOTG)%nOrbComp(Iangmom)
+              nLocal(iAO) = nLocal(iAO) + lsao%nOrb(Iangmom+offset)
+              lsao%startGlobalOrb(Iangmom+offset)=&
+                   & AOT(iAO)%p%BATCH(batAOTG)%startOrbital(Iangmom)
+              lsao%startLocalOrb(Iangmom+offset)=startLocalOrb
+              startLocalOrb = startLocalOrb + lsao%nOrb(Iangmom+offset)
+             ENDDO
+            ENDDO
+            IF(nLocal(iAO).EQ.0)nLocal(iAO)=1
+            lsao%nLocal(iAO) = nLocal(iAO)
+           ENDDO
+           DIM = lsao%nelms*ndim5
+           call mem_LSTpointer_alloc(lsao%elms,DIM)
+          ENDIF
+         ENDIF
+         AOTbatch(1) = AOTbatch(1) + nbat(1)
+        ENDDO
+        AOTbatch(2) = AOTbatch(2) + nbat(2)
+       ENDDO
+       AOTbatch(3) = AOTbatch(3) + nbat(3)
+      ENDDO
+      AOTbatch(4) = AOTbatch(4) + nbat(4)
+     ENDDO
+     call FREE_EMPTY_AO(AOTE)
+  ELSE
+     !Dummy allocation
+     AllocInt = 1
+     AllocIntS = 1
+     AllocRealk = 1
+     call init_lstensorMem(AllocInt,AllocRealk,AllocInts,lstmem_index)
+     call zero_lstensorMem
+     TENSOR%lstmem_index = lstmem_index
+  ENDIF
+#else
+  call lsquit('lstensor_alloc_memdist require SCALAPACK',-1)
+#endif
+END SUBROUTINE LSTENSOR_ALLOC_MEMDIST
+
+!> \brief allocate a memory distribute Exchange lstensor - only allocate parts used
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
+SUBROUTINE lstensor_alloc_Kac_memdist(TENSOR,AO1,AO3,nAtoms1,nAtoms3,AtomKac,CS_THRLOG)
+  implicit none
+  TYPE(LSTENSOR)     :: TENSOR
+  TYPE(AOITEM),target  :: AO1,AO3
+  integer,intent(in) :: nAtoms1,nAtoms3
+  integer(kind=short),intent(in) :: AtomKac(nAtoms1,nAtoms3)
+  integer(kind=short) :: CS_THRLOG
+  !
+#ifdef VAR_SCALAPACK
+  TYPE(AOITEMPOINTER) :: AOT(4)
+  TYPE(AOITEM),target :: AOTE
+  integer :: nLSAO,I,maxbat,maxAng,DIM,nLocal(4),ndim5,lstmem_index
+  INTEGER :: natom(4),nbat(4),AOTbatch(4),batAOT(4),nAng(4)
+  integer(kind=long) :: nmemsize,AllocInt,AllocIntS,AllocRealk,nsize
+  integer :: Latom,Katom,Jatom,Iatom,IAO,nAngG,offset,batAOTG
+  integer :: Iangmom,startLocalOrb,Ibat
+  TYPE(LSAOTENSOR),pointer    :: lsao
+
+  AOT(1)%p => AO1
+  AOT(2)%p => AO3
+  AOT(3)%p => AO3
+  AOT(4)%p => AO3
+  ndim5 = TENSOR%ndim5
+  nLSAO = TENSOR%nLSAO
+  DO IATOM = 1,nAtoms1
+     DO JATOM = 1,nAtoms3
+        IF(AtomKac(IATOM,JATOM).GE.CS_THRLOG)THEN
+           I=TENSOR%INDEX(IATOM,JATOM,1,1)
+           IF(I.NE.0)THEN              
+              TENSOR%LSAO(I)%GLSAOindex = infpar%mynum+1
+!           ELSE
+!              TENSOR%LSAO(I)%GLSAOindex = 0
+           ENDIF
+        ELSE
+           TENSOR%INDEX(IATOM,JATOM,1,1) = 0
+        ENDIF
+     ENDDO
+  ENDDO
+
+  ndim5 = TENSOR%ndim5
+  nLSAO = TENSOR%nLSAO
+
+  AllocInt = 0
+  AllocIntS = 0
+  AllocRealk = 0
+  DO I=1,nLSAO
+     IF(TENSOR%LSAO(I)%GLSAOindex.NE.0)THEN
+        maxbat = TENSOR%LSAO(I)%maxBat
+        maxAng = TENSOR%LSAO(I)%maxAng
+        DIM = TENSOR%LSAO(I)%nelms*ndim5
+        AllocInt = AllocInt + 4*maxbat + 12*maxBat*maxAng
+        AllocRealk = AllocRealk + DIM
+     ENDIF
+  ENDDO
+  IF(AllocInt.NE.0)THEN
+     call init_lstensorMem(AllocInt,AllocRealk,AllocInts,lstmem_index)
+     call zero_lstensorMem
+     TENSOR%lstmem_index = lstmem_index
+     AOTbatch(2)=0
+     DO Katom = 1,natoms3
+        nbat(2) = AO3%ATOMICnBatch(KATOM)
+        AOTbatch(1)=0
+        DO Iatom = 1,natoms1
+           nbat(1) = AO1%ATOMICnBatch(IATOM)
+           I = TENSOR%INDEX(Iatom,Katom,1,1)
+           IF(I.NE.0)THEN
+            IF(TENSOR%LSAO(I)%GLSAOindex.NE.0)THEN
+              lsao => TENSOR%LSAO(I)
+              maxbat = lsao%maxBat
+              maxAng = lsao%maxAng
+              call mem_LSTpointer_alloc(lsao%nAngmom,maxBat*4)
+              call mem_LSTpointer_alloc(lsao%nOrb,maxAng*maxBat*4)
+              call mem_LSTpointer_alloc(lsao%startLocalOrb,maxAng*maxBat*4)
+              call mem_LSTpointer_alloc(lsao%startGlobalOrb,maxAng*maxBat*4)
+              lsao%nAngmom = 1
+              lsao%nOrb = 1
+              do IAO = 1,2
+                 nLocal(iAO) = 0
+                 batAOTG = AOTbatch(IAO)
+                 startLocalOrb = 1
+                 DO Ibat = 1,nbat(iAO)
+                    batAOTG = batAOTG+1
+                    nAngG = AOT(iAO)%p%BATCH(batAOTG)%nAngmom 
+                    offset = (IAO-1)*maxBat
+                    lsao%nAngmom(Ibat+offset) = AOT(iAO)%p%BATCH(batAOTG)%nAngmom
+                    offset = (Ibat-1)*maxAng+(IAO-1)*maxAng*maxBat
+                    DO Iangmom = 1,nAngG
+                       lsao%nOrb(Iangmom+offset)=&
+                            & AOT(iAO)%p%BATCH(batAOTG)%nContracted(Iangmom)*&
+                            & AOT(iAO)%p%BATCH(batAOTG)%nOrbComp(Iangmom)
+                       nLocal(iAO) = nLocal(iAO) + lsao%nOrb(Iangmom+offset)                       
+                       lsao%startGlobalOrb(Iangmom+offset)=&
+                            & AOT(iAO)%p%BATCH(batAOTG)%startOrbital(Iangmom)
+                       lsao%startLocalOrb(Iangmom+offset)=startLocalOrb
+                       startLocalOrb = startLocalOrb + lsao%nOrb(Iangmom+offset)
+                    ENDDO
+                 ENDDO
+                 IF(nLocal(iAO).EQ.0)nLocal(iAO)=1
+                 lsao%nLocal(iAO) = nLocal(iAO)
+              enddo
+              DIM = lsao%nelms*ndim5
+              call mem_LSTpointer_alloc(lsao%elms,DIM)
+            ENDIF
+           ENDIF
+           AOTbatch(1) = AOTbatch(1) + nbat(1)
+        ENDDO
+        AOTbatch(2) = AOTbatch(2) + nbat(2)
+     ENDDO
+  ELSE
+     !Dummy allocation
+     AllocInt = 1
+     AllocIntS = 1
+     AllocRealk = 1
+     call init_lstensorMem(AllocInt,AllocRealk,AllocInts,lstmem_index)
+     call zero_lstensorMem
+     TENSOR%lstmem_index = lstmem_index
+  ENDIF
+#else
+  call lsquit('lstensor_alloc_kac_memdist require SCALAPACK',-1)
+#endif
+END SUBROUTINE LSTENSOR_ALLOC_KAC_MEMDIST
+   
+!> \brief initialize an lstensor associated with 1 dim array
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
   SUBROUTINE Init_lstensor_1dim(TENSOR,ndim,lupri)
     implicit none
     TYPE(LSTENSOR)     :: TENSOR
@@ -2199,6 +2575,79 @@ END SUBROUTINE INIT_LSTENSOR_5DIM
 
     end SUBROUTINE memdist_lstensor_BuildFromScalapack
 
+    !> \brief reorder lstensor to handle Family type basis sets
+    !> \author T. Kjaergaard
+    !> \date 2015
+    !> \param TENSOR the lstensor
+    SUBROUTINE lstensor_family_reorder2D(TENSOR)
+    implicit none
+    TYPE(LSTENSOR)     :: TENSOR
+    !
+    integer :: maxAng,maxBat,nbat1,nbat2,IELM,Jbat,Ibat
+    integer :: offset2,offset1,Jangmom,Iangmom,nOrbB,sBtmp
+    integer :: JORB,IORB,nOrbA,sAtmp,IELMMAT,nelms,I
+    integer :: IATOM,JATOM,ndim1,ndim2,IMAT
+    TYPE(LSAOTENSOR),pointer    :: lsao
+    real(realk),pointer :: DUMMY(:)
+    REAL(REALK),pointer     :: elms(:)
+    logical :: PerformReorder
+    nelms = 0
+    PerformReorder=.FALSE.
+    DO I=1,tensor%nLSAO
+       nelms = MAX(nelms,TENSOR%LSAO(I)%nelms)
+       IF(TENSOR%LSAO(I)%maxAng.GT.1)PerformReorder=.true.
+    ENDDO
+    IF(PerformReorder)THEN
+       call mem_alloc(DUMMY,nelms*tensor%ndim5)
+       !In the case of family type basis set we need to reorder the TENSOR%LSAO(I)%elms 
+       !to correspond to the family basisset orientation. 
+       DO I=1,tensor%nLSAO
+          lsao => tensor%LSAO(I)
+          maxAng = lsao%maxAng
+          IF(maxAng.GT.1)THEN
+             IATOM = tensor%LSAO(I)%ATOM(1)
+             JATOM = tensor%LSAO(I)%ATOM(2)
+             nbat1 = TENSOR%nAOBATCH(IATOM,1)
+             nbat2 = TENSOR%nAOBATCH(JATOM,2)
+             IF(associated(TENSOR%LSAO(I)%elms))THEN
+                lsao => TENSOR%LSAO(I) 
+                ndim1 = lsao%nLocal(1)
+                ndim2 = lsao%nLocal(2)
+                elms => lsao%elms
+                maxBat = lsao%maxBat
+                IELM=0 !LSTENSOR ORDERING
+                DO IMAT=1,tensor%ndim5
+                 DO Jbat = 1,nbat2
+                  offset2 = (Jbat-1)*maxAng+maxBat*maxAng
+                  DO Jangmom = 1,lsao%nAngmom(Jbat+maxBat)
+                   nOrbB = lsao%nOrb(Jangmom+offset2)
+                   sBtmp = lsao%startGlobalOrb(Jangmom+offset2)-lsao%startGlobalOrb(1+maxBat*maxAng)
+                   DO JORB = 1,nOrbB
+                    DO Ibat = 1,nbat1
+                     offset1 = (Ibat-1)*maxAng
+                     DO Iangmom = 1,lsao%nAngmom(Ibat)
+                      nOrbA = lsao%nOrb(Iangmom+offset1)
+                      sAtmp = lsao%startGlobalOrb(Iangmom+offset1)-lsao%startGlobalOrb(1)
+                      DO IORB = 1,nOrbA
+                       IELM = IELM+1
+                       IELMMAT = sAtmp+IORB+(sBtmp+JORB-1)*ndim1 + (IMAT-1)*ndim1*ndim2
+                       DUMMY(IELM) = elms(IELMMAT)
+                      ENDDO
+                     ENDDO
+                    ENDDO
+                   ENDDO
+                  ENDDO
+                 ENDDO
+                ENDDO
+                CALL DCOPY(nDim1*nDim2*tensor%ndim5,dummy,1,elms,1)                    
+             ENDIF
+          ENDIF
+       ENDDO
+       call mem_dealloc(DUMMY)
+    ENDIF
+
+  end SUBROUTINE lstensor_family_reorder2D
+
   !> \brief copy an lstensor to a new lstensor
   !> \author T. Kjaergaard
   !> \date 2010
@@ -2596,7 +3045,7 @@ DO Jatom = 1,TENSOR%natom(2)
    ENDDO
 ENDDO
 #else
-    call lsquit('called memdist_lstensor_SetupFullinfo but no MPI',-1)
+    call lsquit('called memdist_lstensor_zero_lowerTriangularMat but no MPI',-1)
 #endif
 END SUBROUTINE memdist_lstensor_zero_lowerTriangularMat
 
@@ -2900,8 +3349,8 @@ end subroutine memdist_lstensor_SetupFullinfo
           DO Iatom2 = 1,natoms1
              Iatom1 = atoms1(Iatom2)
              I1 = TENSOR%G_INDEX(IATOM1,JATOM1)             
+             nbat(1) = AOT(1)%p%ATOMICnBatch(IATOM2)
              IF(I1.NE.0)THEN
-                nbat(1) = AOT(1)%p%ATOMICnBatch(IATOM2)
                 I2=I2+1
                 dim = TENSOR%G_LSAO(I1)%G_nLocal(1)*TENSOR%G_LSAO(I1)%G_nLocal(2)*ndim5
                 AllocRealk = AllocRealk + DIM
@@ -2938,8 +3387,8 @@ end subroutine memdist_lstensor_SetupFullinfo
           DO Iatom2 = 1,natoms1
              Iatom1 = atoms1(Iatom2)
              I1 = TENSOR%G_INDEX(IATOM1,JATOM1)             
+             nbat(1) = AOT(1)%p%ATOMICnBatch(IATOM2)
              IF(I1.NE.0)THEN
-                nbat(1) = AOT(1)%p%ATOMICnBatch(IATOM2)
                 I2=I2+1
                 TENSOR%INDEX(IATOM2,JATOM2,1,1) = I2
                 lsao => TENSOR%LSAO(I2)
@@ -3926,6 +4375,61 @@ end subroutine elmsFrom5dim_FuncLstSub
   !> \param MAT134 the 2 dimensional array
   !> \param dim1 the size of the 1. dimension
   !> \param dim2 the size of the 2. dimension
+  SUBROUTINE lstensor_BuildAtomicMat(AtomMat,nAtom1,nAtom2,TENSOR,AO1,AO2,lupri)
+    implicit none
+    integer              :: nAtom1,nAtom2,lupri
+    TYPE(LSTENSOR)       :: TENSOR
+    integer(kind=short)  :: AtomMat(nAtom1,nAtom2)
+    TYPE(AOITEM)         :: AO1,AO2
+    !
+    INTEGER    :: I,J,nbatches1,nbatches2,ndim5,jbatch,ibatch,nbatI,nbatJ
+    INTEGER    :: ibat,jbat,s1,s2,n1,n2,nA,nB,nAngB,nAngA,iAng1,iAng2
+    INTEGER    :: IATOM,JATOM,nbat1,nbat2,offset1,offset2,maxBat,maxAng
+    LOGICAL    :: ERROR
+    type(lsaotensor),pointer :: lsao
+    integer(kind=short) :: maxgab,maxgab2
+
+    ERROR=.FALSE.
+    IF(nAtom1.NE.TENSOR%nAtom(1))ERROR=.TRUE.
+    IF(nAtom2.NE.TENSOR%nAtom(2))ERROR=.TRUE.
+    IF(ERROR)THEN
+       print*,'ASSOCIATED(TENSOR%maxgab)',ASSOCIATED(TENSOR%maxgab)
+       print*,'LSTENSOR%nAtom1',TENSOR%nAtom(1),'nAtom1',nAtom1
+       print*,'LSTENSOR%nAtom2',TENSOR%nAtom(2),'nAtom2',nAtom2
+       CALL lsQUIT('ERR: lstensor_BuildAtomicGab dim mismatch',-1)
+    ENDIF
+    IF(TENSOR%ScreenTensor)THEN
+       call lsquit('call lstensor_BuildAtomicGab instead',-1)
+    ENDIF
+    ndim5 = TENSOR%ndim5
+    DO Jatom = 1,TENSOR%natom(2)
+       nBatJ = TENSOR%nAOBATCH(JATOM,2)
+       DO Iatom = 1,TENSOR%natom(1)       
+          I = TENSOR%INDEX(IATOM,JATOM,1,1)
+          IF(I.GT.0)THEN
+             lsao => TENSOR%LSAO(I)
+             Ibatch = lsao%AOBATCH(1)
+             Jbatch = lsao%AOBATCH(2)
+             maxBat = lsao%maxBat
+             maxAng = lsao%maxAng
+             nBatI = TENSOR%nAOBATCH(IATOM,1)
+
+             n1=TENSOR%LSAO(I)%nLocal(1)
+             n2=TENSOR%LSAO(I)%nLocal(2)
+             
+             call determine_maxabsval2(maxgab,lsao%elms,n1,n2,ndim5)
+             AtomMat(IAtom,JAtom) = maxgab
+          ELSE
+             AtomMat(IAtom,JAtom) = shortzero
+          ENDIF
+       ENDDO
+    ENDDO
+ 
+  END SUBROUTINE Lstensor_BuildAtomicMat
+  
+  !> \brief build Atomic Gab matrix
+  !> \author T. Kjaergaard
+  !> \date 2010
   SUBROUTINE lstensor_BuildAtomicGab(AtomGab,nAtom1,nAtom2,TENSOR,AO1,AO2,lupri)
     implicit none
     integer              :: nAtom1,nAtom2,lupri
@@ -3996,6 +4500,32 @@ end subroutine elmsFrom5dim_FuncLstSub
        maxgab = shortzero
     ENDIF
   end subroutine determine_maxabsval
+
+  subroutine determine_maxabsval2(maxgab,elms,n1,n2,ndim5)
+    implicit none
+    integer(kind=short) :: maxgab
+    integer     :: n1,n2,ndim5
+    real(realk) :: elms(n1,n2,ndim5)
+    !
+    real(realk) :: maxElm
+    integer :: IB,IA,iDmat
+    maxElm = 0E0_realk
+    DO IDMAT = 1,ndim5
+       DO IB=1,n2
+          DO IA=1,n1
+             maxElm = MAX(maxElm,ABS(elms(iA,iB,IDMAT)))
+          ENDDO
+       ENDDO
+    ENDDO
+    !Beware when converting from double precision to short integer 
+    !If double precision is less than 10^-33 then you can run into
+    !problems with short integer overflow
+    IF(maxElm.GT.shortintCRIT)THEN
+       maxgab = CEILING(LOG10(maxElm))
+    ELSE
+       maxgab = shortzero
+    ENDIF
+  end subroutine determine_maxabsval2
 
   !> \brief initiate the primitive screening lstensor structure
   !> \author T. Kjaergaard
@@ -5333,9 +5863,10 @@ subroutine Build_lst_from_dense_matarray(TENSOR,MAT,AO1,AO2,nbast1,nbast2,nmat,u
   TYPE(AOITEM),target :: AOT
   TYPE(AOITEM),pointer :: AOT1,AOT2,AOT3,AOT4
   logical :: useAO3,useAO4
-  LOGICAL :: MATELMZERO
+  LOGICAL :: MATELMZERO,MEMDIST
   integer :: I
   TYPE(LSTAUXITEM) :: LSTAUX
+  MEMDIST = .FALSE.
   call SET_EMPTY_AO(AOT)
   AOT1 => AO1
   AOT2 => AO2
@@ -5346,7 +5877,7 @@ subroutine Build_lst_from_dense_matarray(TENSOR,MAT,AO1,AO2,nbast1,nbast2,nmat,u
   useAO3=.TRUE.
   useAO4=.TRUE.
   call init_lstensor_5dim(TENSOR,AOT1,AOT2,AOT3,AOT4,nbast1,nbast2,&
-       &1,1,nmat,useAO1,useAO2,useAO3,useAO4,ODscreen,.FALSE.,lupri)
+       &1,1,nmat,useAO1,useAO2,useAO3,useAO4,ODscreen,.FALSE.,lupri,MEMDIST)
   call FREE_EMPTY_AO(AOT)
   call nullify_LSTAUXITEM(LSTAUX)
   call mem_alloc(LSTAUX%aMAT,TENSOR%ndim5)
@@ -6260,10 +6791,11 @@ INTEGER            :: nbast1,nbast2,nbast3,nbast4,nmat,lupri
 REAL(REALK),target  :: MAT2(nbast1,nbast2,nbast3,nbast4,nmat)
 logical   :: useAO1,useAO2,useAO3,useAO4
 !
-LOGICAL :: MATELMZERO
+LOGICAL :: MATELMZERO,MEMDIST
 TYPE(LSTAUXITEM) :: LSTAUX
+MEMDIST = .FALSE.
 call init_lstensor_5dim(TENSOR,AO1,AO2,AO3,AO4,nbast1,nbast2,&
-     &nbast3,nbast4,nmat,useAO1,useAO2,useAO3,useAO4,.FALSE.,.FALSE.,lupri)
+     &nbast3,nbast4,nmat,useAO1,useAO2,useAO3,useAO4,.FALSE.,.FALSE.,lupri,MEMDIST)
 call nullify_LSTAUXITEM(LSTAUX)
 LSTAUX%Mat5dim => MAT2
 MATELMZERO = .FALSE.

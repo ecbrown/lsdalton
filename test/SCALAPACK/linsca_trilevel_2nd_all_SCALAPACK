@@ -109,9 +109,9 @@ CTRL[5]=1
 ERROR[5]="1st L3 energy not correct -"
 
 # Test second order convergence
-CRIT1=`$GREP "0.0000000    2.06E-01" $log | wc -l`
-CRIT1=`$GREP "0.0000000    9.57E-03" $log | wc -l`
-CRIT2=`$GREP "0.0000000    6.81E-05" $log | wc -l`
+CRIT1=`$GREP "0.0000000    2.05[5-9]E-01" $log | wc -l`
+CRIT1=`$GREP "0.0000000    9.57[0-4]E-03" $log | wc -l`
+CRIT2=`$GREP "0.0000000    6.80[5-9]E-05" $log | wc -l`
 TEST[6]=`expr $CRIT1 + $CRIT2`
 CTRL[6]=2
 ERROR[6]="Not second order convergence -"

@@ -1284,9 +1284,9 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
            config%InteractionEnergy = .true.
         CASE('.PAPITEST')
            config%papitest=.true.
-        CASE('.ACCESS_STREAM')
-           ! Use stream access on all files open with lsopen
-           access_stream = .true.
+        CASE('.NO_ACCESS_STREAM')
+           ! Do not use stream access on all files open with lsopen
+           access_stream = .false.
         CASE('.FORCE_CRASH')
            ! Force program to crash when lsquit is called
            ! It can be use to get a stack on some systems
@@ -1323,13 +1323,15 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
 #ifdef VAR_MPI
         CASE('.SCALAPACKGROUPSIZE');
            READ(LUCMD,*) infpar%ScalapackGroupSize
-        CASE('.SCALAPACKWORKAROUND');
-           infpar%ScalapackWORKAROUND=.TRUE.
         CASE('.SCALAPACKAUTOGROUPSIZE');
            infpar%ScalapackGroupSize = -1
         CASE('.SCALAPACKBLOCKSIZE');  
            print*,'SCALAPACKBLOCKSIZE CHOSEN'
            READ(LUCMD,*) infpar%inputBLOCKSIZE
+        CASE('.SCALAPACKFORCEMEMDIST');
+           infpar%ScalapackFORCEMEMDIST=.TRUE.
+        CASE('.SCALAPACKMPIIO');
+           infpar%ScalapackMPIIO=.TRUE.
 #endif
         CASE('.TIME');                  call SET_LSTIME_PRINT(.TRUE.)
         CASE('.MATMEM');                config%mat_mem_monitor = .TRUE.
@@ -4224,8 +4226,17 @@ endif
 #endif
 #endif
       endif
+
+      IF(config%integral%MEMDIST)THEN
+#ifdef VAR_MPI
+         IF(infpar%nodtot.LT.2)THEN
+            call lsquit('.MEMDIST require more than 1 MPI node',-1)
+         ENDIF
+#else
+         call lsquit('.MEMDIST require more than 1 MPI node',-1)
+#endif
+      ENDIF
    else
-      IF(config%integral%MEMDIST)call lsquit('.MEMDIST require .SCALAPACK',-1)
       IF(ls%setting%scheme%MEMDIST)call lsquit('.MEMDIST require .SCALAPACK',-1)
    endif
 

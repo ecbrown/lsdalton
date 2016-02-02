@@ -21,12 +21,16 @@ module lsmpi_SendRecv
 
   INTERFACE lsmpi_recv
      MODULE PROCEDURE lsmpi_recv_realkV_4,lsmpi_recv_realkV_8,&
-          & lsmpi_recv_intV4,lsmpi_recv_realkV
+          & lsmpi_recv_intV4,lsmpi_recv_realk
   END INTERFACE lsmpi_recv
 
   INTERFACE lsmpi_isend
-     MODULE PROCEDURE lsmpi_isend_intV4,lsmpi_isend_realk
+     MODULE PROCEDURE lsmpi_isend_intV4,lsmpi_isend_realk,lsmpi_isend_realkV
   end INTERFACE lsmpi_isend
+
+  INTERFACE lsmpi_irecv
+     MODULE PROCEDURE lsmpi_irecv_realkV
+  end INTERFACE lsmpi_irecv
 
   INTERFACE ls_mpisendrecv
      MODULE PROCEDURE ls_mpisendrecv_integer,& 
@@ -48,7 +52,7 @@ module lsmpi_SendRecv
           &           ls_mpisendrecv_long
   END INTERFACE ls_mpisendrecv
 
-  public :: lsmpi_send,lsmpi_recv,lsmpi_isend,ls_mpisendrecv
+  public :: lsmpi_send,lsmpi_recv,lsmpi_isend,ls_mpisendrecv,lsmpi_irecv
 
   private
 
@@ -125,6 +129,28 @@ contains
     n=nbuf
     call lsmpi_recv_realkV_8(buffer,n,comm,sender)
   end subroutine lsmpi_recv_realkV_4
+
+  subroutine lsmpi_recv_intV4(buf,nbuf,sender,TAG1,comm)
+    implicit none
+    integer(kind=ls_mpik),intent(in) :: nbuf,sender,TAG1,comm
+    integer(kind=4) :: buf(nbuf)
+    integer(kind=ls_mpik) :: IERR
+#ifdef VAR_MPI
+    call MPI_RECV(buf,nbuf,MPI_INTEGER4,sender,TAG1,comm,lsmpi_status,ierr)
+#endif
+  end subroutine lsmpi_recv_intV4
+
+  subroutine lsmpi_recv_realk(buf,sender,TAG1,comm)
+    implicit none
+    integer(kind=ls_mpik),intent(in) :: sender,TAG1,comm
+    real(realk),intent(inout) :: buf
+    integer(kind=ls_mpik) :: IERR
+    integer(kind=ls_mpik) :: nbuf
+    nbuf = 1
+#ifdef VAR_MPI
+    call MPI_RECV(buf,nbuf,MPI_DOUBLE_PRECISION,sender,TAG1,comm,lsmpi_status,ierr)
+#endif
+  end subroutine lsmpi_recv_realk
 
   !####################################################################
   !             SENDRECV
@@ -909,7 +935,7 @@ contains
   end subroutine ls_mpisendrecv_characV2
 
   !####################################################################
-  !             ISEND
+  !             ISEND IRECV
   !####################################################################
 
   subroutine lsmpi_isend_intV4(buf,nbuf,receiver,TAG1,comm,request1)
@@ -920,6 +946,7 @@ contains
     integer(kind=ls_mpik) :: IERR
 #ifdef VAR_MPI
     call MPI_ISEND(buf,nbuf,MPI_INTEGER4,receiver,TAG1,comm,request1,ierr)
+    IF(ierr.NE.0) CALL LSMPI_MYFAIL(IERR)
 #endif
   end subroutine lsmpi_isend_intV4
 
@@ -932,33 +959,33 @@ contains
     nbuf = 1
 #ifdef VAR_MPI
     call MPI_ISEND(buf,nbuf,MPI_DOUBLE_PRECISION,receiver,TAG1,comm,req1,ierr)
+    IF(ierr.NE.0) CALL LSMPI_MYFAIL(IERR)
 #endif
   end subroutine lsmpi_isend_realk
 
-  !####################################################################
-  !             RECV
-  !####################################################################
+  subroutine lsmpi_isend_realkV(buf,nbuf,receiver,TAG1,comm,req1)
+    implicit none
+    integer(kind=ls_mpik),intent(in) :: receiver,TAG1,comm,nbuf
+    integer(kind=ls_mpik),intent(inout) :: req1
+    real(realk) :: buf(nbuf)
+    integer(kind=ls_mpik) :: IERR
+#ifdef VAR_MPI
+    call MPI_ISEND(buf,nbuf,MPI_DOUBLE_PRECISION,receiver,TAG1,comm,req1,ierr)
+    IF(ierr.NE.0) CALL LSMPI_MYFAIL(IERR)
+#endif
+  end subroutine lsmpi_isend_realkV
 
-  subroutine lsmpi_recv_intV4(buf,nbuf,sender,TAG1,comm)
+  subroutine lsmpi_irecv_realkV(buf,nbuf,sender,TAG1,comm,req1)
     implicit none
-    integer(kind=ls_mpik),intent(in) :: nbuf,sender,TAG1,comm
-    integer(kind=4) :: buf(nbuf)
+    integer(kind=ls_mpik),intent(in) :: sender,TAG1,comm,nbuf
+    integer(kind=ls_mpik),intent(inout) :: req1
+    real(realk) :: buf(nbuf)
     integer(kind=ls_mpik) :: IERR
 #ifdef VAR_MPI
-    call MPI_RECV(buf,nbuf,MPI_INTEGER4,sender,TAG1,comm,lsmpi_status,ierr)
+    call MPI_IRECV(buf,nbuf,MPI_DOUBLE_PRECISION,sender,TAG1,comm,req1,ierr)
+    IF(ierr.NE.0) CALL LSMPI_MYFAIL(IERR)
 #endif
-  end subroutine lsmpi_recv_intV4
-  subroutine lsmpi_recv_realkV(buf,sender,TAG1,comm)
-    implicit none
-    integer(kind=ls_mpik),intent(in) :: sender,TAG1,comm
-    real(realk),intent(inout) :: buf
-    integer(kind=ls_mpik) :: IERR
-    integer(kind=ls_mpik) :: nbuf
-    nbuf = 1
-#ifdef VAR_MPI
-    call MPI_RECV(buf,nbuf,MPI_DOUBLE_PRECISION,sender,TAG1,comm,lsmpi_status,ierr)
-#endif
-  end subroutine lsmpi_recv_realkV
+  end subroutine lsmpi_irecv_realkV
 
 end module lsmpi_SendRecv
 

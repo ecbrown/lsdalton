@@ -38,8 +38,8 @@ set(LSUTIL_COMMON_C_SOURCES
 set(LSUTIL_TYPE_SOURCES
     src/lsutil/file-operations.F90
     src/lsutil/ls_parameters.F90
+    src/lsutil/AOType.F90
     src/lsutil/fundamental.F90
-    src/lsutil/lstensorType.F90
     src/lsutil/dftType.F90
     src/lsutil/gpu_devices.F90
     src/lsutil/rsp-typedef.F90
@@ -53,7 +53,7 @@ set(LSUTIL_TYPE_SOURCES
 #These are allowed to depend on the above files
 set(LSUTIL_COMMON_SOURCES2
     src/lsutil/IntegralOutputType.F90
-    src/lsutil/AOType.F90
+    src/lsutil/lstensorType.F90
     )
 
 set(LSUTIL_COMMON_SOURCES3
@@ -133,6 +133,7 @@ set(LSUTIL_TYPEOP_SOURCES
     src/lsutil/dftMem.F90
     src/lsutil/Basisinfo_operations.F90
     src/lsutil/IntegralOutput_operations.F90
+    src/lsutil/lsutil_scalapack.F90
     src/lsutil/TYPE-OP.F90
     src/lsutil/GCtrans.F90
     src/lsutil/Build_AOBATCH.F90

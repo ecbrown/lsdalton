@@ -36,7 +36,7 @@ f.add(from_string = 'Print single and pair fragment energies',
 
 # Build list of files to save for restart
 # =======================================
-HF_restart  = ['cmo_orbitals.u','lcm_orbitals.u','dens.restart','fock.restart','overlapmatrix']
+HF_restart  = ['cmo_orbitals.u','lcm_orbitals.u','dens.restart','fock.restart','overlap.restart']
 DEC_restart = ['atomicfragmentsdone.info','atomicfragments.info','estimated_fragenergies.info']
 
 get_restart = ['-get','"'] + HF_restart + DEC_restart + ['"']

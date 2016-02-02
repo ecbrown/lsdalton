@@ -11,7 +11,8 @@ MODULE ls_Integral_Interface
        & mtype_scalapack, mat_to_full, mat_free, mat_retrieve_block,&
        & mat_init, mat_trans, mat_daxpy, mat_scal_dia, &
        & mat_setlowertriangular_zero, mat_assign, mat_print,&
-       & mat_write_to_disk, mtype_pdmm, mat_add_to_fullunres
+       & mat_write_to_disk, mtype_pdmm, mat_add_to_fullunres,&
+       & mat_is_scalapack_type
   use matrix_operations_scalapack, only: PDM_MATRIXSYNC,&
        & free_in_darray
   use matrix_util, only : matfull_get_isym,mat_get_isym,mat_same
@@ -21,29 +22,15 @@ MODULE ls_Integral_Interface
        & AUXBasParam,CABBasParam,JKBasParam,VALBasParam,GCTBasParam,ADMBasParam
   use molecule_typetype, only: MOLECULE_PT, MOLECULEINFO
   use lstensor_typetype, only: lstensor
-  use lstensor_operationsmod, only: lstensor_nullify, &
-       & build_sublstensor_from_full_lstensor, lstensor_free,&
-       & copy_lstensor_to_lstensor, init_pcharge_lstensor,&
-       & init_gradientlstensor, init_lstensor_1dim, init_cs_lstensor,&
-       & init_ps_lstensor, set_lst_maxprimgab, init_mbie_lstensor_5dim,&
-       & init_lstensor_5dim, build_lstensor_from_full_3dim,&
-       & build_nuclearlstensor, lstensor_buildatomicgab,&
-       & set_lst_maxgabelms, set_lst_maxprimgabelms,&
-       & LSTENSOR_FULL_SYMMAT_FROM_TRIANGULARMAT,&
-       & add_lstensor_to_lstensor, add_sublstensor_to_full_lstensor,&
-       & lstensor_zero, memdist_lstensor_setuplocalinfo,&
-       & memdist_lstensor_setupfullinfo, lstensor_zero_lowertriangular,&
-       & lstensor_force_symmat_to_triangularmat, lstensor_local_free,&
-       & memdist_lstensor_buildfromscalapack, &
-       & Build_lst_from_matarray, build_empty_sublstensor,&
-       & alloc_build_empty_sublstensor
+  use lstensorMem,only: set_lstmemrealkbufferpointer
+  use lstensor_operationsmod
   use integraloutput_type, only: initintegraloutputdims1,nullifyintegraloutput
   use TYPEDEF, only: getNbasis, set_sameallfrag, LS_FREEMMBUF, ls_emptyibuf,&
        & ls_emptyrbuf, ls_emptynucbuf, ls_fillnucbuf, ls_initmmbuf,&
        & retrieve_screen_output, typedef_free_setting,&
        & print_reduced_screening_info, retrieve_output_slave
   use memory_handling, only: mem_alloc, mem_dealloc, &
-       & mem_deallocated_mem_type_matrix
+       & mem_deallocated_mem_type_matrix, mem_realsize
   use Integralinfo, only: init_integral_input
   use integraldriver, only: main_integral_driver, jmatclassical, gradclassical,&
        & jmatclassicalmat, gradclassicalgrad, electronnuclearclassic
@@ -64,7 +51,7 @@ MODULE ls_Integral_Interface
 #if VAR_MPI
   use lsmpi_Bcast, only: ls_mpibcast
   use lsmpi_reductionMod, only:  lsmpi_reduction
-  use lsmpi_typeParam, only: get_MPI_COMM_SELF,lsmpi_barrier
+  use lsmpi_typeParam, only: get_MPI_COMM_SELF,lsmpi_barrier, lsmpi_get_count
   use lsmpi_op, only: LSTASK, LS_TASK_MANAGER, LSMPI_TASK_LIST,&
   & lsmpi_lstensor_reduction, lsmpi_probe_and_irecv_add_lstmemrealkbuf,&
   & lsmpi_isend_lstmemrealkbuf, lsmpi_blocking_recv_add_lstmemrealkbuf
@@ -72,7 +59,12 @@ MODULE ls_Integral_Interface
        & getTaskDimension, SetTaskFragments, ls_free_tasks,&
        & lsmpi_free_MPI_task_list, lsmpi_time_harvest,&
        & set_reduced_screen_info, ls_print_tasks
+  use lsmpi_type
+  use lsmpi_SendRecv
+  use lsmpi_OneSided
+  use lsmpi_module
   use infpar_module
+  use lsutil_ScalapackMod
 #endif
 
   INTERFACE ls_attachDmatToSetting
@@ -370,6 +362,7 @@ LSTYPE = 'FULLINT'
 IF(Spec.EQ.GeoDerivCoulombSpec)THEN
    LSTYPE = 'AB_TYPE'
 ENDIF
+!TK: In case of output%MEMDISTmatrix do not actually allocate the full lstensor setting%scheme%memdist
 CALL ls_create_lstensor_full(setting,LSTYPE,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
      & result_tensor_full,dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created,&
      & gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created,&
@@ -421,6 +414,29 @@ part(2) = 0E0_realk
 !write(6,*) 'timer for ',setting%node
 !CALL LSTIMER('mpitask',TS,TE,6)
 
+IF(.NOT.(setting%scheme%CS_int.OR.setting%scheme%PS_int))THEN
+   IF(setting%output%MemDistMatrix)THEN
+      !TK: In case of MEMDIST Make a dryrun loop to calc the memory needed
+      DO itask=1,task_list%numMPItasks
+         I=task_list%taskPair(1,itask)
+         J=task_list%taskPair(2,itask)
+         lhs_current => task_list%LHS(I)%p
+         rhs_current => task_list%RHS(J)%p
+         CALL SetTaskFragments(SETTING,lhs_current,'LHS',tasks%lhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
+         CALL SetTaskFragments(SETTING,rhs_current,'RHS',tasks%rhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
+         CALL getTaskDimension(tasks%orbInfo,lhs_current,AO1,AO2,'LHS',Spec,nbast1,nbast2,lupri)
+         CALL getTaskDimension(tasks%orbInfo,rhs_current,AO3,AO4,'RHS',Spec,nbast3,nbast4,lupri)
+         call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
+         call ls_collect_allocinfo_lstensor_full(lstype,result_tensor_full,&
+              & nbast1,nbast2,nbast3,nbast4,lhs_current,rhs_current,sameAllFrag)
+      ENDDO
+      Call freeDaltonFragments(SETTING)
+      CALL ls_setDefaultFragments(setting)
+      !Do the actual allocation of the part of the lstensor that will be used
+      call ls_memdist_alloc_lstensor(setting,LSTYPE,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
+           & result_tensor_full,lupri,luerr)
+   ENDIF
+ENDIF
 DO itask=1,task_list%numMPItasks
   I=task_list%taskPair(1,itask)
   J=task_list%taskPair(2,itask)
@@ -477,6 +493,7 @@ DO itask=1,task_list%numMPItasks
   ! ***************************************************************************
   ! *                                MPI Specific                             *
   ! ***************************************************************************
+
   call ls_extract_and_annihilate_lstensor_task(setting,result_tensor,LSTYPE,dmat_lhs,dmat_rhs,result_tensor_full,&
        & dmat_lhs_full,dmat_rhs_full,nbast1,nbast2,nbast3,nbast4,lhs_created,&
        & rhs_created,gabCS_rhs,gabCS_lhs,rhsCS_created,&
@@ -508,9 +525,24 @@ IF(Setting%scheme%cs_int.or.Setting%scheme%ps_int)THEN
    setting%output%screenTensor => result_tensor_full
    CALL lsmpi_lstensor_reduction(setting%output%screenTensor,infpar%master,setting%node,setting%comm)
 ELSE
-   setting%output%resultTensor => result_tensor_full
-   !CALL LSTIMER('START',TS,TE,6)
-   CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,setting%node,setting%comm)
+   IF(setting%output%memdistMatrix)THEN
+#ifdef VAR_SCALAPACK
+      call lsmpi_barrier(setting%comm)
+      !TK: In case of MEMDISTmatrix distribute the blocks to scalapack format. 
+      setting%output%resultTensor => result_tensor_full
+      IF(setting%node.EQ.infpar%master)THEN
+         call lsutil_scalapack_init_master(setting%output%MemdistInt(1),setting%output%MemdistInt(2),ndim2(5))
+      ELSE
+         call lsutil_scalapack_init_slave(ndim2(5))
+      ENDIF
+      call lsutil_lstensor_to_scalapack(result_tensor_full,setting%node,setting%comm,&
+           & setting%output%MemdistInt(3),setting%output%MemdistInt(4),PermuteResultTensor)
+#endif
+   ELSE
+      setting%output%resultTensor => result_tensor_full
+      CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,&
+           & setting%node,setting%comm)
+   ENDIF
 ENDIF
 
 !write(6,*) 'debug-timing:timer results for ',setting%node
@@ -545,7 +577,13 @@ ELSE
 !Permutational Symmetry
 !In order to exploit permutational symmetry we set the lower triangular Dmatrix to zero and multiply the upper by 2. We set the lower triangular screening matrices to zero and we now copy the transpose of the upper triangular part to the lower triangular part. 
 IF(PermuteResultTensor)THEN
-   call lstensor_full_symMat_from_triangularMat(setting%output%resultTensor)
+   IF(setting%output%memdistmatrix)THEN
+      !Permutational Symmetry is done using matrix operations in retrieve_output
+      setting%output%resultTensor%PermuteResultTensor=.TRUE.
+      setting%output%postprocess = SymFromTriangularPostprocess
+   ELSE
+      call lstensor_full_symMat_from_triangularMat(setting%output%resultTensor)
+   ENDIF
 ENDIF
 
 Call freeDaltonFragments(SETTING)
@@ -582,6 +620,7 @@ ENDIF
 
 ENDIF
 #endif
+
 END SUBROUTINE ls_getIntegrals
 
 #ifdef VAR_MPI
@@ -988,18 +1027,19 @@ Integer              :: LUPRI,LUERR
 #ifdef VAR_MPI
 integer                    :: ndim_full(5),itask,jtask,I,J
 integer                    :: nbast1,nbast2,nbast3,nbast4
-logical                    :: CS_SCREEN,PS_SCREEN,BOTHpartioning
+logical                    :: CS_SCREEN,PS_SCREEN
 #endif
 type(lstensor),pointer :: dmat_lhs,dmat_rhs,Kmat
 type(lstensor),pointer :: dmat_lhs_full,dmat_rhs_full,Kmat_full
 type(lstensor),pointer :: gabCS_rhs,gabCS_lhs
 type(lstensor),pointer :: gabCS_rhs_full,gabCS_lhs_full
-integer :: iAO,natoms,numnodes
+integer :: iAO,natoms,numnodes,ndim2(5)
 logical :: rhsCS_created,doscreen,UseMPI
 logical :: lhs_created,rhs_created,lhsCS_created,PermuteResultTensor
 #ifdef VAR_MPI
 Logical                    :: SMasterWakeSlaves
 integer(kind=ls_mpik)      :: Snode,SNumnodes,SComm
+ndim2 = setting%output%ndim
 IF(.NOT.setting%scheme%doMPI)THEN
  call deactivateIntegralMPI(Setting,Snode,SNumnodes,SComm,SMasterWakeSlaves)
 ENDIF
@@ -1011,19 +1051,18 @@ IF(matrix_type.EQ.mtype_pdmm)THEN
 ENDIF
 #endif
 #ifdef VAR_SCALAPACK
-IF(matrix_type.EQ.mtype_scalapack)THEN
-   IF (setting%node.EQ.infpar%master) THEN
-      !change into full format on master so that it can be bcast
-      call SetScalapackDmatToFull(setting,.TRUE.,.TRUE.)
+IF(.NOT.setting%output%memdistMatrix)THEN
+   IF(matrix_type.EQ.mtype_scalapack)THEN
+      IF (setting%node.EQ.infpar%master) THEN
+         !change into full format on master so that it can be bcast
+         call SetScalapackDmatToFull(setting,.TRUE.,.TRUE.)
+      ENDIF
    ENDIF
 ENDIF
 #endif
 CALL ls_setDefaultFragments(setting)
 UseMPI = .FALSE. !this is done inside ThermiteDriver for Link!
-CALL ls_create_lstensor_full(setting,'AC_TYPE',AO1,AO3,AO2,AO4,Oper,Spec,&
-     & intType,Kmat_full,dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created,&
-     & gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created,&
-     & PermuteResultTensor,doscreen,lupri,luerr,.TRUE.,useMPI)
+
 #ifdef VAR_MPI
 ! *******************************************************************************
 ! *  MPI Specific: Wake slaves and call this subroutine                         *
@@ -1041,6 +1080,24 @@ IF (setting%node.EQ.infpar%master) THEN
    ENDIF
 ENDIF
 #endif
+
+!TK: For MEMDIST the Kmat_full is not actually allocated 
+CALL ls_create_lstensor_full(setting,'AC_TYPE',AO1,AO3,AO2,AO4,Oper,Spec,&
+     & intType,Kmat_full,dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created,&
+     & gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created,&
+     & PermuteResultTensor,doscreen,lupri,luerr,.TRUE.,useMPI)
+
+!Calculate using the Kzw = Gab*Gcd*Dxy which part of Kmat should be allocated.  
+IF(setting%output%memdistMatrix)THEN
+#ifdef VAR_SCALAPACK
+   IF(rhsCS_created.AND.lhsCS_created)THEN
+      call ls_memdist_alloc_kac_lstensor(setting,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
+           & Kmat_full,gabCS_lhs_full,gabCS_rhs_full,dmat_rhs_full,lupri,luerr)
+   ELSE
+      call lsquit('ls_memdist_alloc_kac_lstensor require Gab,Gcd',-1)
+   ENDIF
+#endif
+ENDIF
 dmat_lhs => dmat_lhs_full
 dmat_rhs => dmat_rhs_full
 Kmat => Kmat_full
@@ -1055,20 +1112,41 @@ CALL ls_free_gab_from_setting(setting,lupri)
 ! *******************************************************************************
 ! *  MPI Specific: Reduction off the Exchange Matrix                            *
 ! *******************************************************************************
-IF (setting%node.EQ.infpar%master) THEN
-   IF(natoms.GT.1.AND.setting%scheme%LINK)then
-      !only do reduction if the master woke up the slaves
+IF(setting%output%memdistMatrix)THEN
+#ifdef VAR_SCALAPACK
+   call lsmpi_barrier(setting%comm)
+   !In case of MEMDISTmatrix distribute the blocks to scalapack format. 
+   setting%output%resultTensor => kmat_full
+   !Init scalapack tmp matrices
+   IF(setting%node.EQ.infpar%master)THEN
+      call lsutil_scalapack_init_master(setting%output%MemdistInt(1),&
+           & setting%output%MemdistInt(2),ndim2(5))
+   ELSE
+      call lsutil_scalapack_init_slave(ndim2(5))
+   ENDIF
+   !transform into the scalapakc format
+   call lsutil_lstensor_to_scalapackACC(kmat_full,setting%node,&
+        & setting%comm,setting%output%MemdistInt(3),&
+        & setting%output%MemdistInt(4),PermuteResultTensor)
+#endif
+ELSE
+   IF (setting%node.EQ.infpar%master) THEN
+      IF(natoms.GT.1.AND.setting%scheme%LINK)then
+         !only do reduction if the master woke up the slaves
+         call lsmpi_barrier(setting%comm)
+         setting%output%resultTensor => kmat_full
+         CALL lsmpi_lstensor_reduction(setting%output%resultTensor,&
+              & infpar%master,setting%node,setting%comm)
+      ELSE
+         setting%numnodes = numnodes
+      ENDIF
+   ELSE
+      !the slaves always does reduction
       call lsmpi_barrier(setting%comm)
       setting%output%resultTensor => kmat_full
-      CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,setting%node,setting%comm)
-   ELSE
-      setting%numnodes = numnodes
+      CALL lsmpi_lstensor_reduction(setting%output%resultTensor,&
+           & infpar%master,setting%node,setting%comm)
    ENDIF
-ELSE
-   !the slaves always does reduction
-   call lsmpi_barrier(setting%comm)
-   setting%output%resultTensor => kmat_full
-   CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,setting%node,setting%comm)
 ENDIF
 #endif
 
@@ -1099,167 +1177,6 @@ IF(.NOT.setting%scheme%doMPI)THEN
 ENDIF
 #endif
 END SUBROUTINE ls_get_exchange_mat
-
-!!$!> \brief Calculate the exchange matrix
-!!$!> \author T. Kjaergaard
-!!$!> \date 2010
-!!$!> \param AO1 the type of the basis ('Regular','DF-Aux',AOEmpty) on center 1
-!!$!> \param AO2 the type of the basis ('Regular','DF-Aux',AOEmpty) on center 2
-!!$!> \param AO3 the type of the basis ('Regular','DF-Aux',AOEmpty) on center 3
-!!$!> \param AO4 the type of the basis ('Regular','DF-Aux',AOEmpty) on center 4
-!!$!> \param Oper the label for the operator like ('Coulomb','Overlap','Kinetic')
-!!$!> \param Spec the label for the type of calc 'Regular' or 'Gradient'
-!!$!> \param intType the label for primitive or contracted calc
-!!$!> \param SETTING Integral evalualtion settings
-!!$!> \param LUPRI logical unit number of the Default output file
-!!$!> \param LUERR logical unit number of the Default error file
-!!$SUBROUTINE ls_get_exchange_mat(AO1,AO3,AO2,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
-!!$implicit none
-!!$integer              :: AO1,AO2,AO3,AO4,Oper,intType,Spec
-!!$Type(LSSETTING)      :: SETTING
-!!$Integer              :: LUPRI,LUERR
-!!$!
-!!$#ifdef VAR_MPI
-!!$integer                    :: ndim_full(5),itask,jtask,I,J
-!!$integer                    :: nbast1,nbast2,nbast3,nbast4
-!!$logical                    :: CS_SCREEN,PS_SCREEN,BOTHpartioning,SameAllFrag
-!!$type(ls_task_manager)      :: tasks
-!!$type(lsmpi_task_list)      :: task_list
-!!$type(lstask),pointer       :: lhs_current,rhs_current
-!!$#endif
-!!$type(lstensor),pointer :: dmat_lhs,dmat_rhs,Kmat
-!!$type(lstensor),pointer :: dmat_lhs_full,dmat_rhs_full,Kmat_full
-!!$type(lstensor),pointer :: gabCS_rhs,gabCS_lhs
-!!$type(lstensor),pointer :: gabCS_rhs_full,gabCS_lhs_full
-!!$integer :: iAO
-!!$logical :: rhsCS_created,doscreen
-!!$logical :: lhs_created,rhs_created,lhsCS_created,PermuteResultTensor
-!!$logical :: sameMolSave(4,4)
-!!$
-!!$#ifdef VAR_MPI
-!!$!HACK Turn off permutational symmetries in case of MPI
-!!$!ToDo Make MPI work with permutational symmetries
-!!$sameMolSave = setting%sameMol
-!!$setting%sameMol = .FALSE.
-!!$DO iAO=1,4
-!!$  setting%sameMol(iAO,iAO) = .TRUE.
-!!$ENDDO
-!!$#endif
-!!$
-!!$#ifdef VAR_SCALAPACK
-!!$   IF(matrix_type.EQ.mtype_scalapack.or.matrix_type.EQ.mtype_pdmm)THEN
-!!$      IF (setting%node.EQ.infpar%master) THEN
-!!$         !change into full format on master 
-!!$         call SetScalapackDmatToFull(setting,.TRUE.,.TRUE.)
-!!$      ENDIF
-!!$   ENDIF
-!!$#endif
-!!$
-!!$CALL ls_setDefaultFragments(setting)
-!!$CALL ls_create_lstensor_full(setting,'AC_TYPE',AO1,AO3,AO2,AO4,Oper,Spec,&
-!!$     & intType,Kmat_full,dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created,&
-!!$     & gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created,&
-!!$     & PermuteResultTensor,doscreen,lupri,luerr,.TRUE.)
-!!$
-!!$#ifdef VAR_MPI
-!!$ndim_full = setting%output%ndim
-!!$CS_screen = setting%scheme%CS_SCREEN
-!!$PS_screen = setting%scheme%PS_SCREEN
-!!$! ***************************************************************************
-!!$! *                                MPI Specific                             *
-!!$! ***************************************************************************
-!!$IF (setting%node.EQ.infpar%master) THEN
-!!$   call ls_mpibcast(LSLINK,infpar%master,setting%comm)
-!!$   call lsmpi_link_masterToSlave(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
-!!$ENDIF
-!!$
-!!$!!!!!Symmetry for MPI is handled by the CS-screening matrices
-!!$!!!!sameMolSave = Setting%sameMol
-!!$!!!!Setting%sameMol = .FALSE.
-!!$!!!!Setting%sameFrag = .FALSE.
-!!$
-!!$BOTHpartioning=.FALSE.
-!!$CALL lsmpi_set_task_manager(tasks,'LinK',AO1,AO2,AO3,AO4,Spec,intType,setting,BOTHpartioning,lupri,luerr)
-!!$CALL lsmpi_set_MPI_task_list(task_list,tasks,setting,lupri,luerr)
-!!$
-!!$DO itask=1,task_list%numMPItasks
-!!$  I=task_list%taskPair(1,itask)
-!!$  J=task_list%taskPair(2,itask)
-!!$  lhs_current => task_list%LHS(I)%p
-!!$  rhs_current => task_list%RHS(J)%p
-!!$  CALL SetTaskFragments(SETTING,lhs_current,'LHS',tasks%lhs_aux,.FALSE.,.FALSE.,.TRUE.,lupri)
-!!$  CALL SetTaskFragments(SETTING,rhs_current,'RHS',tasks%rhs_aux,.FALSE.,.FALSE.,.TRUE.,lupri)
-!!$  CALL getTaskDimension(tasks%orbInfo,lhs_current,AO1,AO3,'LHS',Spec,nbast1,nbast3,lupri)
-!!$  CALL getTaskDimension(tasks%orbInfo,rhs_current,AO2,AO4,'RHS',Spec,nbast2,nbast4,lupri)
-!!$  call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
-!!$  CALL ls_create_lstensor_task(setting,kmat,'AC_TYPE',dmat_lhs,dmat_rhs,&
-!!$       & kmat_full,dmat_lhs_full,dmat_rhs_full,&
-!!$       & gabCS_rhs_full,gabCS_lhs_full,gabCS_rhs,gabCS_lhs,&
-!!$       & rhsCS_created,lhsCS_created,&
-!!$       & nbast1,nbast2,nbast3,nbast4,lhs_created,rhs_created,lhs_current,rhs_current,&
-!!$       & tasks%sameAOsLHS,tasks%sameAOsRHS,tasks%sameODs,sameAllFrag,CS_screen,PS_SCREEN,doscreen)
-!!$#else
-!!$  ! ***************************************************************************
-!!$  ! *                                  Serial                                 *
-!!$  ! ***************************************************************************
-!!$  dmat_lhs => dmat_lhs_full
-!!$  dmat_rhs => dmat_rhs_full
-!!$  Kmat => Kmat_full
-!!$  gabCS_rhs => gabCS_rhs_full
-!!$  gabCS_lhs => gabCS_lhs_full
-!!$#endif
-!!$  ! ***************************************************************************
-!!$  ! *      Both for  Serial and MPI                                           *
-!!$  ! ***************************************************************************
-!!$  CALL ls_attach_lstensors_to_setting(setting,Kmat,dmat_lhs,dmat_rhs,lhs_created,rhs_created)
-!!$  CALL ls_attach_gab_to_setting(setting,gabCS_lhs,gabCS_rhs)   
-!!$  Call ls_get_exchange_mat1(AO1,AO3,AO2,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
-!!$  call ls_free_lstensors_from_setting(setting,lupri)
-!!$  CALL ls_free_gab_from_setting(setting,lupri)
-!!$#ifdef VAR_MPI
-!!$  call ls_extract_and_annihilate_lstensor_task(setting,kmat,'AC_TYPE',dmat_lhs,dmat_rhs,kmat_full,&
-!!$         & dmat_lhs_full,dmat_rhs_full,nbast1,nbast2,nbast3,nbast4,lhs_created,&
-!!$         & rhs_created,gabCS_rhs,gabCS_lhs,rhsCS_created,&
-!!$         & lhsCS_created,lhs_current,rhs_current,&
-!!$         & tasks%sameAOsLHS,tasks%sameAOsRHS,tasks%sameODs,SameAllFrag,CS_screen,PS_SCREEN,doscreen)
-!!$ENDDO !task
-!!$CALL lsmpi_free_MPI_task_list(task_list)
-!!$call ls_free_tasks(tasks%lhs,lupri)
-!!$call ls_free_tasks(tasks%rhs,lupri)
-!!$DO iAO=1,4
-!!$  call freeMolecularOrbitalInfo(tasks%orbInfo(iAO))
-!!$ENDDO
-!!$setting%sameMol = sameMolSave !Restores permutational symmetries
-!!$call lsmpi_barrier(setting%comm)
-!!$setting%output%resultTensor => kmat_full
-!!$CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,setting%node,setting%comm)
-!!$
-!!$IF (setting%node.NE.infpar%master) THEN
-!!$   !put slave to sleep
-!!$   call ls_free_lstensors(dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created)
-!!$   if (doscreen) Call ls_free_screeninglstensors(gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created)
-!!$   call lstensor_free(setting%output%resultTensor)
-!!$   deallocate(setting%output%resultTensor)
-!!$   nullify(setting%output%resultTensor)
-!!$   IF(associated(setting%output%postprocess))THEN
-!!$      call mem_dealloc(setting%output%postprocess)
-!!$   ENDIF
-!!$   call typedef_free_setting(SETTING)
-!!$   RETURN
-!!$ENDIF
-!!$
-!!$IF(PermuteResultTensor)THEN
-!!$   call lstensor_full_symMat_from_triangularMat(setting%output%resultTensor)
-!!$ENDIF
-!!$
-!!$Call freeDaltonFragments(SETTING)
-!!$setting%output%ndim = ndim_full
-!!$#endif
-!!$
-!!$CALL ls_free_lstensors(dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created)
-!!$if (doscreen) Call ls_free_screeninglstensors(gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created)
-!!$
-!!$END SUBROUTINE ls_get_exchange_mat
 
 !debug version DO NOT USE 
 subroutine ls_get_exchange_mat_serial(AO1,AO3,AO2,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
@@ -1408,6 +1325,11 @@ IF(INT_INPUT%DO_LINK)THEN
    ENDIF
    IF(Spec.EQ.magderivEcontribSpec)THEN
       setting%output%postprocess = 0
+   ENDIF
+   IF(setting%output%memdistMatrix)THEN
+      INT_INPUT%DRHS_SYM=.FALSE.
+      !the Density matrix is split up on the 
+      !nodes in a non symmetric fashion.
    ENDIF
 ENDIF
 Int_input%OD_SCREEN = SETTING%SCHEME%OD_SCREEN
@@ -1678,7 +1600,7 @@ TYPE(INTEGRALINPUT)  :: INT_INPUT
 !TYPE(INTEGRALOUTPUT) :: INT_OUTPUT
 TYPE(AOITEM),target  :: AObuild(4)
 Integer              :: nAObuilds
-Logical             :: FRAGMENT_SAVE,dograd,ODscreen
+Logical             :: FRAGMENT_SAVE,dograd,ODscreen,MEMDISTMATRIX
 integer :: ndim2(5)
 
 CALL ls_setDefaultFragments(setting)
@@ -1712,9 +1634,10 @@ allocate(setting%output%resultTensor)
 IF(Spec.EQ.EcontribSpec.OR.Spec.EQ.magderivEcontribSpec)THEN
    call init_lstensor_1dim(setting%output%resultTensor,ndim2(5),lupri)
 ELSE
+   MEMDISTMATRIX = .FALSE.
    call init_lstensor_5dim(setting%output%resultTensor,Int_Input%AO(1)%p,Int_Input%AO(2)%p,&
         & Int_Input%AO(3)%p,Int_Input%AO(4)%p,ndim2(1),ndim2(2),ndim2(3),ndim2(4),ndim2(5),&
-     & .TRUE.,.TRUE.,.FALSE.,.FALSE.,Int_input%OD_SCREEN,.FALSE.,lupri)
+     & .TRUE.,.TRUE.,.FALSE.,.FALSE.,Int_input%OD_SCREEN,.FALSE.,lupri,MEMDISTMATRIX)
 ENDIF
 ODscreen=.TRUE.
 CALL ls_setintegralinputdensities(INT_INPUT,SETTING,lupri,.TRUE.,.TRUE.,.FALSE.,ODscreen)
@@ -1752,7 +1675,7 @@ TYPE(INTEGRALINPUT)  :: INT_INPUT
 !TYPE(INTEGRALOUTPUT) :: INT_OUTPUT
 TYPE(AOITEM),target  :: AObuild(4)
 Integer              :: ndmat,nAObuilds,I
-Logical             :: FRAGMENT_SAVE,ODscreen
+Logical             :: FRAGMENT_SAVE,ODscreen,MEMDISTMATRIX
 integer :: ndim2(5)
 
 CALL ls_setDefaultFragments(setting)
@@ -1781,9 +1704,10 @@ nullify(setting%output%resultTensor)
 allocate(setting%output%resultTensor)
 ! OD_SCREENING FALSE BECAUSE K(b,d) = (ab|cd)*D(ac) it would test an ODscreen between b and d which is not in same OD
 ODscreen = .FALSE.
+MEMDISTMATRIX = .FALSE.
 call init_lstensor_5dim(setting%output%resultTensor,Int_Input%AO(1)%p,Int_Input%AO(2)%p,&
      & Int_Input%AO(3)%p,Int_Input%AO(4)%p,ndim2(1),ndim2(2),ndim2(3),ndim2(4),ndim2(5),&
-     & .TRUE.,.TRUE.,.FALSE.,.FALSE.,ODscreen,ODscreen,lupri)
+     & .TRUE.,.TRUE.,.FALSE.,.FALSE.,ODscreen,ODscreen,lupri,MEMDISTMATRIX)
 CALL ls_setintegralinputdensities(INT_INPUT,SETTING,lupri,.TRUE.,.TRUE.,.FALSE.,ODscreen)
 INT_INPUT%exchangeFactor = -0.5E0_realk*SETTING%SCHEME%exchangeFactor
 call MAIN_INTEGRAL_DRIVER(LUPRI,SETTING%SCHEME%INTPRINT,INT_INPUT,setting%OUTPUT)
@@ -1872,7 +1796,7 @@ ENDIF
 #endif
 !type(matrix)               :: tmp
 !CALL LSTIMER('START',TS,TE,6)
-IF(setting%scheme%memdist.AND.matrix_type.EQ.mtype_scalapack)THEN
+IF(setting%scheme%memdist.AND.mat_is_scalapack_type())THEN
    !Tempory fix for gradients and stuff 
    CALL ls_jengine_memdist(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
 ELSE
@@ -2102,7 +2026,7 @@ integer             :: n1,n2,n3,n4,n5,iMol
 Real(realk)         :: ts,te
 type(lstensor),pointer :: dmat_lhs,dmat_rhs,jmat,jmat_other
 type(lstensor),pointer :: gabCS_rhs,gabCS_lhs,gabCS_lhs_other
-type(lstensor),pointer :: gabCS_rhs_full,gabCS_lhs_full
+type(lstensor),pointer :: gabCS_rhs_full,gabCS_lhs_full,gabCS_rhs_other
 !
 logical :: IntegralTransformGC
 Logical :: rhsCS_created,lhsCS_created,rhsPS_created,lhsPS_created
@@ -2120,13 +2044,22 @@ type(lsmpi_task_list)      :: task_list
 type(lstask),pointer       :: lhs_current,rhs_current
 real(realk)                :: t(8),t1,t2,t3,t4,part(2)
 !THIS SHOULD BE DELETED WHEN SIMEN HAVE CLEANEDUP
-integer :: natom1,natom2,Dummyatomlist1(1),Dummyatomlist2(1),idmat
-integer,pointer :: atoms1(:),atoms2(:)
+integer :: natom1,natom2,natom3,natom4,Dummyatomlist1(1),Dummyatomlist2(1),idmat
+integer,pointer :: atoms1(:),atoms2(:),atoms3(:),atoms4(:)
 type(matrix) :: DmatrixRHS,DmatrixLHS
-integer(kind=long) :: nsizeFULL,nsizeLOCAL,nbuffer34
+integer(kind=long) :: nsizeFULL,nsizeLOCAL,nbuffer34,nbuffer8,nbuffer28
+integer :: nbuffer34T,FreeBuffer,K
 logical,pointer :: MessageRecieved(:)
 real(realk),pointer :: buffer34(:)
-integer :: nbuffer34T
+real(realk),pointer :: bufferTmp(:),bufferTmp2(:)
+real(realk),pointer :: bufferMPI1(:),bufferMPI2(:)
+logical :: UseBuffer1,UseBuffer2,MessageRecievedW,ALLOCbufferTmp
+logical :: NotAllMessageRecieved
+integer(kind=ls_mpik) :: COUNT1,COUNT2,RCVNODE,SNDNODE,TAG,ierr
+integer(kind=ls_mpik) :: request1,request2,request3
+integer(kind=ls_mpik) :: lsmpi_status(MPI_STATUS_SIZE)
+TAG = 15379
+
 CALL LS_GETTIM(t1,t2)
 t = 0E0_realk
 
@@ -2134,30 +2067,16 @@ t = 0E0_realk
 !1. J_AB = (AB|CD) D_CD        Partitioning on the LHS and RHS (all memdist matrices and isend/irecv)
 !2. G_ALPHA = (ALPHA|CD) D_CD  Only partitioning on the RHS (memdist DmatRHS)
 !3. J_AB = (AB|ALPHA) C_ALPHA  Only partitioning on the LHS (memdist Jmat and DmatLHS)
-! so we set up the RHSpartitioning and LHSpartitioning
-!print*,'AO1,AO2,AO3,AO4',AO1,AO2,AO3,AO4
-! THIS IS THE WAY IT SHOULD BE 
-!!$IF((AO1.EQ.AORdefault).AND.(AO2.EQ.AORdefault))THEN
-!!$   LHSpartioning = .TRUE. 
-!!$ELSEIF((AO1.EQ.AODFdefault).AND.(AO2.EQ.AOempty))THEN
-!!$   LHSpartioning = .FALSE.
-!!$ENDIF
-!!$IF((AO3.EQ.AORdefault).AND.(AO4.EQ.AORdefault))THEN
-!!$   RHSpartioning = .TRUE.
-!!$ELSEIF((AO3.EQ.AODFdefault).AND.(AO4.EQ.AOempty))THEN
-!!$   RHSpartioning = .FALSE.
-!!$ENDIF
-!FOR NOW WE FOLLOW the lsmpi.f90 file
 BOTHpartioning = .FALSE.
 IF((AO3.EQ.AORdefault).AND.(AO4.EQ.AORdefault))THEN
-!   IF((AO1.EQ.AORdefault).AND.(AO2.EQ.AORdefault))THEN
-!      LHSpartioning = .TRUE.
-!      RHSpartioning = .TRUE.
-!      BOTHpartioning = .TRUE.
-!   ELSE
+   IF((AO1.EQ.AORdefault).AND.(AO2.EQ.AORdefault))THEN
+      LHSpartioning = .TRUE.
+      RHSpartioning = .TRUE.
+      BOTHpartioning = .TRUE.
+   ELSE
       LHSpartioning = .FALSE.
       RHSpartioning = .TRUE.
-!   ENDIF
+   ENDIF
 ELSEIF((AO1.EQ.AORdefault).AND.(AO2.EQ.AORdefault))THEN
    LHSpartioning = .TRUE.
    RHSpartioning = .FALSE.
@@ -2198,8 +2117,8 @@ IF (setting%node.EQ.infpar%master) THEN
          call mat_init(DmatrixRHS,setting%DmatRHS(1)%p%nrow,setting%DmatRHS(1)%p%ncol)
          call mat_assign(DmatrixRHS,setting%DmatRHS(1)%p)
       ENDIF
-!      print*,'SCALAPACK PRINT AFTER possible(setlowertriangular_zero)',ForceRHSsymDMAT
-!      call mat_print(DmatrixRHS,1,DmatrixRHS%nrow,1,DmatrixRHS%ncol,6)
+!      WRITE(lupri,'(A,L1)')'MASTER SCALAPACK PRINT DmatrixRHS AFTER possible(setlowertriangular_zero)',ForceRHSsymDMAT
+!      call mat_print(DmatrixRHS,1,DmatrixRHS%nrow,1,DmatrixRHS%ncol,lupri)
    ENDIF
    IF(LHSpartioning.AND.lhs_created)THEN
       IF(ForceLHSsymDMAT)THEN
@@ -2213,8 +2132,8 @@ IF (setting%node.EQ.infpar%master) THEN
          call mat_init(DmatrixLHS,setting%DmatLHS(1)%p%nrow,setting%DmatLHS(1)%p%ncol)
          call mat_assign(DmatrixLHS,setting%DmatLHS(1)%p)
       ENDIF
-!      print*,'SCALAPACK PRINT AFTER possible(setlowertriangular_zero)',ForceLHSsymDMAT
-!      call mat_print(DmatrixLHS,1,DmatrixLHS%nrow,1,DmatrixLHS%ncol,6)
+!      WRITE(lupri,'(A,L1)')'MASTER SCALAPACK PRINT DmatrixLHS AFTER possible(setlowertriangular_zero)',ForceLHSsymDMAT
+!      call mat_print(DmatrixLHS,1,DmatrixLHS%nrow,1,DmatrixLHS%ncol,lupri)
    ENDIF
    call ls_mpibcast(LSJENGIN,infpar%master,setting%comm)
    call lsmpi_jengine_masterToSlave(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
@@ -2247,6 +2166,7 @@ IF(RHSpartioning)THEN
    !STEP 1 : Determine which nodes own which part of the lstensor 
    rhs_current => tasks%rhs%first
    IF(tasks%rhs%ntasks.GT.setting%numnodes)call lsquit('MPI MEMDIST RHS error',-1)
+
    DO J=1,tasks%rhs%ntasks
       ! I always set the mynum in the global info of the lstensor
       call set_single_atomspointers(rhs_current,natom1,natom2,atoms1,atoms2)
@@ -2262,6 +2182,7 @@ IF(RHSpartioning)THEN
       IF(rhs_current%full_mol_col)call mem_dealloc(atoms2)
       rhs_current => rhs_current%next
    ENDDO !J
+
    IF(rhs_created)Dmat_rhs%LowerDiagZero = ForceRHSsymDMAT
    !STEP 2 : setup node local info for the memory distributed lstensor
    rhs_current => tasks%rhs%first
@@ -2288,6 +2209,7 @@ IF(RHSpartioning)THEN
       ENDIF
       rhs_current => rhs_current%next
    ENDDO !J
+
    IF(.NOT.LOCALINFOSETUP)THEN
       print*,'WARNING: no RHS tasks for mynum',setting%node
       IF(rhs_created)THEN
@@ -2299,6 +2221,7 @@ IF(RHSpartioning)THEN
          call alloc_build_empty_sublstensor(gabCS_rhs)
       ENDIF
    ENDIF
+
    if(dmat_rhs%ndim5.GT.1) call lsquit('error',-1)
    !STEP 3 : build memory distributed lstensor from scalapack formattet Density matrix
    IF(rhs_created)THEN
@@ -2353,7 +2276,7 @@ IF(LHSpartioning)THEN
          call ls_memdist_lstensor_SetupLocalinfoDLHS(setting,AO1,AO2,AO3,AO4,&
               & intType,dmat_lhs,lhs_created,nAtom1,nAtom2,atoms1,atoms2,LHSpartioning,lupri,luerr)
          !The Coulomb Matrix
-         call ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,AO3,AO4,&
+         call ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,&
               & intType,jmat,nAtom1,nAtom2,atoms1,atoms2,1,2,LHSpartioning,lupri,luerr)
          !setup Gab for the LHS
          IF(lhsCS_created)THEN
@@ -2395,6 +2318,7 @@ ELSE
       gabCS_lhs => gabCS_lhs_full
    ENDIF
 ENDIF
+
 !=====================================================================================================
 !
 ! Actual Calculation
@@ -2412,107 +2336,251 @@ ENDIF
 !that is probably not a good Idea 
 !We should probably change this to start from mynum and go around to mynum-1 or something
 itask = -1
-lhs_current => tasks%lhs%first
-DO I=1,tasks%lhs%ntasks
-   IF((.NOT.LHSpartioning).OR.I-1.EQ.setting%node)THEN      
-      rhs_current => tasks%rhs%first
-      DO J=1,tasks%rhs%ntasks
-         IF((.NOT.RHSpartioning).OR.J-1.EQ.setting%node)THEN      
-            CALL SetTaskFragments(SETTING,lhs_current,'LHS',tasks%lhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
-            CALL SetTaskFragments(SETTING,rhs_current,'RHS',tasks%rhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
-            CALL getTaskDimension(tasks%orbInfo,lhs_current,AO1,AO2,'LHS',Spec,nbast1,nbast2,lupri)
-            CALL getTaskDimension(tasks%orbInfo,rhs_current,AO3,AO4,'RHS',Spec,nbast3,nbast4,lupri)
-            call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
-            CALL LS_GETTIM(t3,t4)
-            t(1) = t(1) + t3 - t1 !Node CPU time  += task CPU time
-            t(2) = t(2) + t4 - t2 !Node wall time += task wall time
-            CALL LS_GETTIM(t1,t2)
-            CALL ls_attach_lstensors_to_setting(setting,jmat,dmat_lhs,dmat_rhs,lhs_created,rhs_created)
-            CALL ls_attach_gab_to_setting(setting,gabCS_lhs,gabCS_rhs)
-            !*** CALCULATE INTEGRALS: matrix sub-block for MPI ***
-!            print*,'I setting%node',setting%node,'I,J',I,J,'tasks%lhs%ntasks,tasks%rhs%ntasks',tasks%lhs%ntasks,tasks%rhs%ntasks
-            CALL ls_jengine1(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
-            call ls_free_lstensors_from_setting(setting,lupri)
-            CALL ls_free_gab_from_setting(setting,lupri)            
-            CALL LS_GETTIM(t3,t4)
-            t(3) = t(3) + t3 - t1 !Node CPU time  += task CPU time
-            t(4) = t(4) + t4 - t2 !Node wall time += task wall time
-            CALL LS_GETTIM(t1,t2)
-            part(1) = part(1) + lhs_current%task_part
-            part(2) = part(2) + rhs_current%task_part
-         ENDIF
-         rhs_current => rhs_current%next
-      ENDDO !J
-   ELSEIF(Bothpartioning.AND.I-1.NE.setting%node)THEN
-      !node setting%node calculates a contribution that do not belong to itself
-      !but needs to be sendt to another node
-      rhs_current => tasks%rhs%first
-      DO J=1,tasks%rhs%ntasks
-         IF((.NOT.RHSpartioning).OR.J-1.EQ.setting%node)THEN      
-            CALL SetTaskFragments(SETTING,lhs_current,'LHS',tasks%lhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
-            CALL SetTaskFragments(SETTING,rhs_current,'RHS',tasks%rhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
-            CALL getTaskDimension(tasks%orbInfo,lhs_current,AO1,AO2,'LHS',Spec,nbast1,nbast2,lupri)
-            CALL getTaskDimension(tasks%orbInfo,rhs_current,AO3,AO4,'RHS',Spec,nbast3,nbast4,lupri)
-            call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
-            !still need to build tmp result_tensor and gabCS_lhs from gabCS_lhs_full
-            !if we have LHS and RHS partitioning, so that node I build a part of the 
-            !result tensor belonging to node J. 
-            call set_single_atomspointers(lhs_current,natom1,natom2,atoms1,atoms2)
-            call ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,AO3,AO4,&
-                 & intType,jmat_other,nAtom1,nAtom2,atoms1,atoms2,1,2,LHSpartioning,lupri,luerr)
-            !setup Gab for the LHS
-            IF(lhsCS_created)THEN
-               nullify(gabCS_lhs_other)
-               allocate(gabCS_lhs_other)
-               call build_sublstensor_from_full_lstensor(gabCS_lhs_other,gabCS_lhs_full,natom1,natom2,1,1,&
-                    & atoms1,atoms2,Dummyatomlist1,Dummyatomlist2,nbast1,nbast2,1,1,.TRUE.)
+UseBuffer1 = .TRUE.
+UseBuffer2 = .TRUE.
+FreeBuffer = 1
+nullify(bufferMPI1)
+nullify(bufferMPI2)
+
+IF(BOTHpartioning)THEN
+
+ rhs_current => tasks%rhs%first
+ DO J=1,tasks%rhs%ntasks
+  IF(J-1.EQ.setting%node)THEN !This is the only part of the density I own. 
+     !RHS part 
+     CALL SetTaskFragments(SETTING,rhs_current,'RHS',tasks%rhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
+     CALL getTaskDimension(tasks%orbInfo,rhs_current,AO3,AO4,'RHS',Spec,nbast3,nbast4,lupri)
+     !setup Gab for the RHS
+     call set_single_atomspointers(rhs_current,natom3,natom4,atoms3,atoms4)
+     IF(rhsCS_created)THEN
+        nullify(gabCS_rhs_other)
+        allocate(gabCS_rhs_other)
+        call build_sublstensor_from_full_lstensor(gabCS_rhs_other,gabCS_rhs_full,natom3,natom4,&
+             & 1,1,atoms3,atoms4,Dummyatomlist1,Dummyatomlist2,nbast3,nbast4,1,1,.TRUE.)
+     ENDIF
+     
+     lhs_current => tasks%lhs%first
+     DO I=1,tasks%lhs%ntasks
+        CALL SetTaskFragments(SETTING,lhs_current,'LHS',tasks%lhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
+        CALL getTaskDimension(tasks%orbInfo,lhs_current,AO1,AO2,'LHS',Spec,nbast1,nbast2,lupri)
+        call set_single_atomspointers(lhs_current,natom1,natom2,atoms1,atoms2)
+        !still need to build tmp result_tensor and gabCS_lhs from gabCS_lhs_full
+        !if we have LHS and RHS partitioning, so that node I build a part of the 
+        !result tensor belonging to node J. 
+        call ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,&
+             & intType,jmat_other,nAtom1,nAtom2,atoms1,atoms2,1,2,LHSpartioning,lupri,luerr)
+        !setup Gab for the LHS
+        IF(lhsCS_created)THEN
+           nullify(gabCS_lhs_other)
+           allocate(gabCS_lhs_other)
+           call build_sublstensor_from_full_lstensor(gabCS_lhs_other,gabCS_lhs_full,natom1,natom2,&
+                & 1,1,atoms1,atoms2,Dummyatomlist1,Dummyatomlist2,nbast1,nbast2,1,1,.TRUE.)
+        ENDIF
+        call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
+
+        !==============================================================================
+        ! *** CALCULATE INTEGRALS: matrix sub-block for MPI ***        
+        !==============================================================================
+        CALL LS_GETTIM(t3,t4)
+        t(1) = t(1) + t3 - t1 !Node CPU time  += task CPU time
+        t(2) = t(2) + t4 - t2 !Node wall time += task wall time
+        CALL LS_GETTIM(t1,t2)
+        CALL ls_attach_lstensors_to_setting(setting,jmat_other,dmat_lhs,dmat_rhs,&
+             & lhs_created,rhs_created)
+        CALL ls_attach_gab_to_setting(setting,gabCS_lhs_other,gabCS_rhs_other)
+        !*** CALCULATE INTEGRALS: matrix sub-block for MPI ***        
+        CALL ls_jengine1(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
+        call ls_free_lstensors_from_setting(setting,lupri)
+        CALL ls_free_gab_from_setting(setting,lupri)
+        CALL LS_GETTIM(t3,t4)
+        t(3) = t(3) + t3 - t1 !Node CPU time  += task CPU time
+        t(4) = t(4) + t4 - t2 !Node wall time += task wall time
+        CALL LS_GETTIM(t1,t2)
+        part(1) = part(1) + lhs_current%task_part
+        part(2) = part(2) + rhs_current%task_part
+
+        !==============================================================================
+        ! Send Blocks of the Coulomb Matrix 
+        !==============================================================================
+        IF(I-1.EQ.setting%node)THEN      
+           !Add to own 
+           call set_lstmemrealkbufferpointer(jmat_other%lstmem_index,bufferTmp,nbuffer8)
+           call set_lstmemrealkbufferpointer(jmat%lstmem_index,bufferTmp2,nbuffer28)
+           call DAXPY(nbuffer8,1.0E0_realk,bufferTmp,1,bufferTmp2,1)
+        ELSE
+           call set_lstmemrealkbufferpointer(jmat_other%lstmem_index,bufferTmp,nbuffer8)
+           RCVNODE = I-1
+           IF((.NOT.UseBuffer1).AND.(.NOT.UseBuffer2))THEN
+              !Both Buffers are full
+              IF(FreeBuffer.EQ.1)THEN
+                 !wait on 1 
+                 call lsmpi_wait(request1)!must have been received before we can deallocate
+                 call mem_dealloc(bufferMPI1)
+                 FreeBuffer=2 !next time free 2
+                 UseBuffer1=.TRUE.
+              ELSEIF(FreeBuffer.EQ.2)THEN
+                 !wait on 2 
+                 call lsmpi_wait(request2)!must have been received before we can deallocate
+                 call mem_dealloc(bufferMPI2)
+                 FreeBuffer=1 !next time free 1
+                 UseBuffer2=.TRUE. !buffer2 is ready to use                 
+              ENDIF
+           ENDIF
+           IF(UseBuffer1)THEN
+              call mem_alloc(bufferMPI1,nbuffer8)
+              call DCOPY(nbuffer8,bufferTmp,1,bufferMPI1,1)
+              COUNT1 = nbuffer8
+              call LSMPI_ISEND(bufferMPI1,COUNT1,RCVNODE,TAG,setting%comm,request1)
+              UseBuffer1 = .FALSE.
+           ELSEIF(UseBuffer2)THEN
+              call mem_alloc(bufferMPI2,nbuffer8)
+              call DCOPY(nbuffer8,bufferTmp,1,bufferMPI2,1)
+              COUNT2 = nbuffer8
+              call LSMPI_ISEND(bufferMPI2,COUNT2,RCVNODE,TAG,setting%comm,request2)
+              UseBuffer2 = .FALSE.
+           ENDIF
+        ENDIF
+        !==============================================================================
+        ! Recv Blocks of the Coulomb Matrix 
+        !==============================================================================
+        IF(COUNT(MessageRecieved).NE.setting%numnodes)THEN
+           call set_lstmemrealkbufferpointer(jmat%lstmem_index,bufferTmp2,nbuffer28)
+           COUNT1 = nbuffer28
+           MessageRecievedW = .TRUE.
+           ALLOCbufferTmp=.FALSE.
+           DO WHILE(MessageRecievedW)
+              call lsmpi_iprobe(setting%comm,MessageRecievedW,lsmpi_status)
+              IF(MessageRecievedW)THEN
+                 IF(.NOT.ALLOCbufferTmp)THEN
+                    call mem_alloc(bufferTmp,COUNT1)
+                    ALLOCbufferTmp=.TRUE.
+                 ENDIF
+                 !get the sender ID
+                 SNDNODE = lsmpi_status(MPI_SOURCE)
+                 call LSMPI_GET_COUNT(lsmpi_status,COUNT2)
+                 IF(COUNT2.NE.COUNT1)CALL LSQUIT('COUNT WRONG IN JENGINE_MEMDIST_B1',-1)
+                 MessageRecieved(SNDNODE+1) = .TRUE.
+                 call LSMPI_IRECV(bufferTmp,COUNT2,SNDNODE,TAG,setting%comm,request3)
+                 call LSMPI_WAIT(request3) !must complete this RECV before adding to Jmat
+                 !add to buffer
+                 do K=1,COUNT1
+                    bufferTmp2(K)=bufferTmp2(K)+bufferTmp(K) 
+                 enddo
+              ENDIF
+           ENDDO
+           IF(ALLOCbufferTmp)call mem_dealloc(bufferTmp)
+        ENDIF
+
+        !free LOCAL INFO from lstensor
+        call lstensor_local_free(jmat_other)
+        IF(lhs_current%full_mol_row)call mem_dealloc(atoms1)
+        IF(lhs_current%full_mol_col)call mem_dealloc(atoms2)
+        IF(lhsCS_created)THEN
+           call lstensor_free(gabCS_lhs_other)
+           deallocate(gabCS_lhs_other)
+           nullify(gabCS_lhs_other)
+        ENDIF
+        lhs_current => lhs_current%next 
+     ENDDO !I
+     IF(rhs_current%full_mol_row)call mem_dealloc(atoms3)
+     IF(rhs_current%full_mol_col)call mem_dealloc(atoms4)
+     IF(rhsCS_created)THEN
+        call lstensor_free(gabCS_rhs_other)
+        deallocate(gabCS_rhs_other)
+        nullify(gabCS_rhs_other)
+     ENDIF
+     !do nothing for now but otherwise build sublstensor an Isend to other
+  ENDIF
+  rhs_current => rhs_current%next
+ ENDDO !J
+
+ IF(COUNT(MessageRecieved).NE.setting%numnodes)THEN
+    !if the node have not yet recieved a message from the other nodes 
+    !it will have to be a blocking operation so we have to wait for it 
+
+    call set_lstmemrealkbufferpointer(jmat%lstmem_index,bufferTmp2,nbuffer28)
+    COUNT1 = nbuffer28
+    NotAllMessageRecieved = COUNT(MessageRecieved).NE.setting%numnodes
+    
+    ALLOCbufferTmp=.FALSE.
+    MessageRecievedW = .TRUE.
+    DO WHILE(NotAllMessageRecieved)
+       call lsmpi_probe(setting%comm,lsmpi_status)
+       IF(.NOT.ALLOCbufferTmp)THEN
+          call mem_alloc(bufferTmp,COUNT1)
+          ALLOCbufferTmp=.TRUE.
+       ENDIF
+       !get the sender ID
+       SNDNODE = lsmpi_status(MPI_SOURCE)
+       call LSMPI_GET_COUNT(lsmpi_status,COUNT2)
+       IF(COUNT2.NE.COUNT1)CALL LSQUIT('COUNT WRONG IN JENGINE_MEMDIST_B1',-1)
+       MessageRecieved(SNDNODE+1) = .TRUE.
+       NotAllMessageRecieved = COUNT(MessageRecieved).NE.setting%numnodes
+       call LSMPI_IRECV(bufferTmp,COUNT2,SNDNODE,TAG,setting%comm,request3)
+       call LSMPI_WAIT(request3)!must wait for recv to finish before adding to Jmat
+       !add to buffer
+       do K=1,COUNT1
+          bufferTmp2(K)=bufferTmp2(K)+bufferTmp(K) 
+       enddo       
+    ENDDO
+    IF(ALLOCbufferTmp)call mem_dealloc(bufferTmp)
+ ENDIF
+
+ IF(associated(bufferMPI1))THEN
+    !wait on 1 
+    call lsmpi_wait(request1)
+    call mem_dealloc(bufferMPI1)
+ ENDIF
+ IF(associated(bufferMPI2))THEN
+    !wait on 2 
+    call lsmpi_wait(request2)
+    call mem_dealloc(bufferMPI2)
+ ENDIF
+ call mem_dealloc(MessageRecieved)
+ELSE
+   lhs_current => tasks%lhs%first
+   DO I=1,tasks%lhs%ntasks
+      IF(RHSpartioning .OR. (LHSpartioning.AND.I-1.EQ.setting%node))THEN
+         !In case of RHSpartitioning number of LHS tasks should be 1 and done by all
+         !J(FULL) = Sum_IRHS (FULL|IRHS) D(IRHS) 
+         !In case of LHSpartitioning node I-1 should do task I 
+         !J(ILHS) = (ILHS|FULL) D(FULL) 
+         rhs_current => tasks%rhs%first
+         DO J=1,tasks%rhs%ntasks
+            IF(LHSpartioning .OR. (RHSpartioning.AND.J-1.EQ.setting%node))THEN
+               !In case of LHSpartitioning number of RHS tasks should be 1 and done by all
+               !J(ILHS) = (ILHS|FULL) D(FULL) 
+               !In case of RHSpartitioning node J-1 should do task J
+               !J(FULL) = Sum_IRHS (FULL|IRHS) D(IRHS) 
+
+               CALL SetTaskFragments(SETTING,lhs_current,'LHS',tasks%lhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
+               CALL SetTaskFragments(SETTING,rhs_current,'RHS',tasks%rhs_aux,.FALSE.,.FALSE.,.FALSE.,lupri)
+               CALL getTaskDimension(tasks%orbInfo,lhs_current,AO1,AO2,'LHS',Spec,nbast1,nbast2,lupri)
+               CALL getTaskDimension(tasks%orbInfo,rhs_current,AO3,AO4,'RHS',Spec,nbast3,nbast4,lupri)
+               call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
+               CALL LS_GETTIM(t3,t4)
+               t(1) = t(1) + t3 - t1 !Node CPU time  += task CPU time
+               t(2) = t(2) + t4 - t2 !Node wall time += task wall time
+               CALL LS_GETTIM(t1,t2)
+               CALL ls_attach_lstensors_to_setting(setting,jmat,dmat_lhs,dmat_rhs,lhs_created,rhs_created)
+               CALL ls_attach_gab_to_setting(setting,gabCS_lhs,gabCS_rhs)
+               !*** CALCULATE INTEGRALS: matrix sub-block for MPI ***
+               !            print*,'I setting%node',setting%node,'I,J',I,J,'tasks%lhs%ntasks,tasks%rhs%ntasks',tasks%lhs%ntasks,tasks%rhs%ntasks
+               CALL ls_jengine1(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
+               call ls_free_lstensors_from_setting(setting,lupri)
+               CALL ls_free_gab_from_setting(setting,lupri)            
+               CALL LS_GETTIM(t3,t4)
+               t(3) = t(3) + t3 - t1 !Node CPU time  += task CPU time
+               t(4) = t(4) + t4 - t2 !Node wall time += task wall time
+               CALL LS_GETTIM(t1,t2)
+               part(1) = part(1) + lhs_current%task_part
+               part(2) = part(2) + rhs_current%task_part
             ENDIF
-            IF(lhs_current%full_mol_row)call mem_dealloc(atoms1)
-            IF(lhs_current%full_mol_col)call mem_dealloc(atoms2)
-
-            CALL LS_GETTIM(t3,t4)
-            t(1) = t(1) + t3 - t1 !Node CPU time  += task CPU time
-            t(2) = t(2) + t4 - t2 !Node wall time += task wall time
-            CALL LS_GETTIM(t1,t2)
-            CALL ls_attach_lstensors_to_setting(setting,jmat_other,dmat_lhs,dmat_rhs,lhs_created,rhs_created)
-            CALL ls_attach_gab_to_setting(setting,gabCS_lhs_other,gabCS_rhs)
-            !*** CALCULATE INTEGRALS: matrix sub-block for MPI ***
-!            print*,'I setting%node',setting%node,'I,J',I,J,'tasks%lhs%ntasks,tasks%rhs%ntasks',tasks%lhs%ntasks,tasks%rhs%ntasks
-            CALL ls_jengine1(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
-            call ls_free_lstensors_from_setting(setting,lupri)
-            CALL ls_free_gab_from_setting(setting,lupri)
-            
-            CALL LS_GETTIM(t3,t4)
-            t(3) = t(3) + t3 - t1 !Node CPU time  += task CPU time
-            t(4) = t(4) + t4 - t2 !Node wall time += task wall time
-            CALL LS_GETTIM(t1,t2)
-            part(1) = part(1) + lhs_current%task_part
-            part(2) = part(2) + rhs_current%task_part
-
-            !send to node I-1
-            call lsmpi_isend_lstmemrealkbuf(jmat_other%lstmem_index,I-1,setting%node,setting%comm)!,request(I))
-            ! check for incoming messages and if any messages add to jmat realk buffer 
-            call lsmpi_probe_and_irecv_add_lstmemrealkbuf(jmat%lstmem_index,setting%node,&
-                 & setting%comm,MessageRecieved,setting%numnodes)
-            !free LOCAL INFO from lstensor
-            call lstensor_local_free(jmat_other)
-            IF(lhsCS_created)THEN
-               call lstensor_free(gabCS_lhs_other)
-               deallocate(gabCS_lhs_other)
-               nullify(gabCS_lhs_other)
-            ENDIF         
-         ENDIF
-         rhs_current => rhs_current%next
-      ENDDO !J
-      !do nothing for now but otherwise build sublstensor an Isend to other
-   ENDIF
-   lhs_current => lhs_current%next
-ENDDO !I
-IF(Bothpartioning)THEN
-   !if the node have not yet recieved a message from the other nodes 
-   !it will have to be a blocking operation so we have to wait for it 
-   call lsmpi_blocking_recv_add_lstmemrealkbuf(jmat%lstmem_index,setting%node,setting%comm,MessageRecieved,setting%numnodes)
-   call mem_dealloc(MessageRecieved)
+            rhs_current => rhs_current%next
+         ENDDO !J
+      ENDIF
+      lhs_current => lhs_current%next
+   ENDDO !I
 ENDIF
 
 call ls_free_lstensors(dmat_lhs,dmat_rhs,lhs_created,rhs_created)
@@ -2546,6 +2614,7 @@ ELSE
    !a simple reduction sould give us the full jmat
    CALL lsmpi_lstensor_reduction(setting%output%resultTensor,infpar%master,setting%node,setting%comm)
 ENDIF
+
 CALL LS_GETTIM(t3,t4)
 t(5) = t(5) + t3 - t1 !Node CPU time  += task CPU time
 t(6) = t(6) + t4 - t2 !Node wall time += task wall time
@@ -2562,12 +2631,22 @@ IF (setting%node.NE.infpar%master) THEN
          !Directly scalapack code because the slave is alive 
          !and normal mat_free wakes it up.      
          call PDM_MATRIXSYNC(DmatrixRHS)
+#ifdef VAR_SCALAPACK
+         nsizeFULL = DmatrixRHS%nrow*DmatrixRHS%ncol*mem_realsize
+         nsizeLOCAL= DmatrixRHS%localnrow*DmatrixRHS%localncol*mem_realsize
+#endif
+         call mem_deallocated_mem_type_matrix(nsizeLOCAL,nsizeFULL)
          CALL FREE_IN_DARRAY(DmatrixRHS)
       ENDIF
       IF(lhs_created)THEN
          !Directly scalapack code because the slave is alive 
          !and normal mat_free wakes it up.          
          call PDM_MATRIXSYNC(DmatrixLHS)
+#ifdef VAR_SCALAPACK
+         nsizeFULL = DmatrixLHS%nrow*DmatrixLHS%ncol*mem_realsize
+         nsizeLOCAL= DmatrixLHS%localnrow*DmatrixLHS%localncol*mem_realsize
+#endif
+         call mem_deallocated_mem_type_matrix(nsizeLOCAL,nsizeFULL)
          CALL FREE_IN_DARRAY(DmatrixLHS)
       ENDIF
       IF(PermuteResultTensor)THEN
@@ -2594,8 +2673,8 @@ ELSE
          !Directly scalapack code because the slave is alive 
          !and normal mat_free wakes it up.          
 #ifdef VAR_SCALAPACK
-         nsizeFULL = DmatrixRHS%nrow*DmatrixRHS%ncol
-         nsizeLOCAL= DmatrixRHS%localnrow*DmatrixRHS%localncol
+         nsizeFULL = DmatrixRHS%nrow*DmatrixRHS%ncol*mem_realsize
+         nsizeLOCAL= DmatrixRHS%localnrow*DmatrixRHS%localncol*mem_realsize
 #endif
          call mem_deallocated_mem_type_matrix(nsizeLOCAL,nsizeFULL)
          CALL FREE_IN_DARRAY(DmatrixRHS)
@@ -2608,8 +2687,8 @@ ELSE
       !and normal mat_free wakes it up.          
       call PDM_MATRIXSYNC(DmatrixLHS)
 #ifdef VAR_SCALAPACK
-      nsizeFULL = DmatrixLHS%nrow*DmatrixLHS%ncol
-      nsizeLOCAL= DmatrixLHS%localnrow*DmatrixLHS%localncol
+      nsizeFULL = DmatrixLHS%nrow*DmatrixLHS%ncol*mem_realsize
+      nsizeLOCAL= DmatrixLHS%localnrow*DmatrixLHS%localncol*mem_realsize
 #endif
       call mem_deallocated_mem_type_matrix(nsizeLOCAL,nsizeFULL)
       CALL FREE_IN_DARRAY(DmatrixLHS)
@@ -2648,6 +2727,7 @@ ENDIF
 #else
   call lsquit('ls_jengine_memdist but no MPI',-1) 
 #endif
+
 END SUBROUTINE ls_jengine_memdist
 
 !> \brief retrive a full block from a type matrix
@@ -3401,7 +3481,7 @@ Real(realk)          :: tstart,tend
 Integer              :: iAtom,iFragment,iAO,iprint
 integer :: ndim2(5)
 integer(kind=short) :: CS_THRLOG
-logical :: MBIE_INT
+logical :: MBIE_INT,MEMDISTMATRIX
 ndim2 = setting%output%ndim 
 !CALL ls_setDefaultFragments(setting)
 CALL init_integral_input(INT_INPUT,SETTING)
@@ -3430,9 +3510,10 @@ ELSE
        Int_Input%PS_int = .FALSE.
        nullify(setting%output%resultTensor)
        allocate(setting%output%resultTensor)
+       MEMDISTMATRIX = .FALSE.
        call init_lstensor_5dim(setting%output%resultTensor,Int_Input%AO(1)%p,Int_Input%AO(2)%p,&
             & Int_Input%AO(3)%p,Int_Input%AO(4)%p,INT_INPUT%AOdim(1),INT_INPUT%AOdim(2),1,&
-            & 1,1,.TRUE.,.TRUE.,.FALSE.,.FALSE.,.FALSE.,.FALSE.,lupri)
+            & 1,1,.TRUE.,.TRUE.,.FALSE.,.FALSE.,.FALSE.,.FALSE.,lupri,MEMDISTMATRIX)
 !       call init_cs_lstensor(setting%output%ScreenTensor,Int_Input%AO(1)%p,&
 !           &Int_Input%AO(2)%p,INT_INPUT%AOdim(1),INT_INPUT%AOdim(2),INT_INPUT%OD_SCREEN,lupri)
       call MAIN_INTEGRAL_DRIVER(LUPRI,IPRINT,INT_INPUT,setting%OUTPUT)
@@ -3612,7 +3693,7 @@ END SUBROUTINE ls_getNucScreenIntegrals
 SUBROUTINE SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,LHSGAB)
 implicit none
 integer              :: AO1,AO2,AO3,AO4,intType
-Type(LSSETTING)      :: SETTING
+Type(LSSETTING),intent(in) :: SETTING
 TYPE(INTEGRALINPUT)  :: INT_INPUT
 Integer              :: LUPRI,LUERR,nAObuilds
 TYPE(AOITEM),target  :: AObuild(4)
@@ -4567,6 +4648,8 @@ TYPE(LSSETTING),intent(INOUT)   :: setting
 character*(*)                   :: side
 !
 integer                :: idmat
+real(realk),parameter  :: matsymthreshIn = 1.0E-8_realk
+
 SELECT CASE(side)
 CASE('LHS')
   IF (setting%LHSdmat) CALL LSQUIT('Error in ls_attachDmatToSetting. LHS',lupri)
@@ -4579,7 +4662,7 @@ CASE('LHS')
   enddo
   call mem_alloc(setting%DsymLHS,ndmat)
   DO idmat = 1,ndmat
-    setting%DsymLHS(idmat) = mat_get_isym(Dmat(idmat)%p)
+    setting%DsymLHS(idmat) = mat_get_isym(Dmat(idmat)%p,matsymthreshIn)
   ENDDO
   setting%LHSdmatAOindex1 = AOindex1
   setting%LHSdmatAOindex2 = AOindex2
@@ -4594,7 +4677,7 @@ CASE('RHS')
   enddo
   call mem_alloc(setting%DsymRHS,ndmat)
   DO idmat = 1,ndmat
-    setting%DsymRHS(idmat) = mat_get_isym(Dmat(idmat)%p)
+    setting%DsymRHS(idmat) = mat_get_isym(Dmat(idmat)%p,matsymthreshIn)
   ENDDO
   setting%RHSdmatAOindex1 = AOindex1
   setting%RHSdmatAOindex2 = AOindex2
@@ -4622,6 +4705,7 @@ TYPE(LSSETTING),intent(INOUT)   :: setting
 character*(*)                   :: side
 !
 integer                :: idmat
+real(realk),parameter  :: matsymthreshIn = 1.0E-8_realk
 
 SELECT CASE(side)
 CASE('LHS')
@@ -4647,7 +4731,7 @@ CASE('LHS')
   setting%LHSdmatAOindex2 = AOindex2
   call mem_alloc(setting%DsymLHS,ndmat)
   DO idmat = 1,ndmat
-    setting%DsymLHS(idmat) = matfull_get_isym(Dmat(:,:,idmat),dim1,dim2)
+    setting%DsymLHS(idmat) = matfull_get_isym(Dmat(:,:,idmat),dim1,dim2,matsymthreshIn)
   ENDDO
 CASE('RHS')
   IF (setting%RHSdfull) CALL LSQUIT('Error in ls_attachDmatToSetting. RHS',lupri)
@@ -4672,7 +4756,7 @@ CASE('RHS')
   setting%RHSdmatAOindex2 = AOindex2
   call mem_alloc(setting%DsymRHS,ndmat)
   DO idmat = 1,ndmat
-    setting%DsymRHS(idmat) = matfull_get_isym(Dmat(:,:,idmat),dim1,dim2)
+    setting%DsymRHS(idmat) = matfull_get_isym(Dmat(:,:,idmat),dim1,dim2,matsymthreshIn)
   ENDDO
 CASE DEFAULT
   WRITE(LUPRI,'(1X,2A)') 'Error in ls_attachDmatToSetting. Side =',side
@@ -4851,7 +4935,7 @@ IF(sameMOL)THEN
    iPQxyz = IX + 2*IY + 4*IZ
    !iPQxyz  Meaning
    ! 0      no symmetry   
-   IF(setting%scheme%intprint.GT.0)THEN
+   IF(setting%scheme%intprint.GT.1)THEN
       IF(setting%node.EQ.0)THEN
          IF(iPQxyz.EQ. 0)WRITE(lupri,*)'SET_SYMMETRY: No Symmetry' 
          IF(iPQxyz.EQ. 1)WRITE(lupri,*)'SET_SYMMETRY: YZ planar molecule' 
@@ -5187,11 +5271,20 @@ IF(RHS)THEN
          IF((matrix_type .NE. mtype_unres_dense).AND.&
               & (nbastRHS1.EQ.setting%DmatRHS(1)%p%nrow.AND.nbastRHS2.EQ.setting%DmatRHS(1)%p%ncol))THEN
             !coulomb then screen AO
-            !FIXME the force triangluar sym matrix thing expects a full non OD screened lstensor
-            ODscreen = .FALSE.
-            !(ODscreenInput.AND.INTINPUT%sameRHSaos).AND.(((RHS1.EQ.3).AND.(RHS2.EQ.4)).AND.(useAO1.AND.useAO2))
-            call Build_lst_from_matarray(INTINPUT%lst_DRHS,setting%DmatRHS,INTINPUT%AO(RHS1)%p,&
-                 & INTINPUT%AO(RHS2)%p,nbastRHS1,nbastRHS2,nDmatRHS,useAO1,useAO2,ODscreen,lupri)
+            IF(setting%output%memdistMatrix)THEN
+#ifdef VAR_SCALAPACK
+               call lsutil_scalapack_build_lst_from_matarray(INTINPUT%lst_DRHS,setting%DmatRHS,&
+                    & INTINPUT%AO(RHS1)%p,&
+                    & INTINPUT%AO(RHS2)%p,nbastRHS1,nbastRHS2,nDmatRHS,useAO1,useAO2,ODscreen,lupri)
+#endif
+            ELSE
+               !FIXME the force triangluar sym matrix thing expects a full non OD screened lstensor
+               ODscreen = .FALSE.
+               !(ODscreenInput.AND.INTINPUT%sameRHSaos).AND.(((RHS1.EQ.3).AND.(RHS2.EQ.4)).AND.(useAO1.AND.useAO2))
+
+               call Build_lst_from_matarray(INTINPUT%lst_DRHS,setting%DmatRHS,INTINPUT%AO(RHS1)%p,&
+                    & INTINPUT%AO(RHS2)%p,nbastRHS1,nbastRHS2,nDmatRHS,useAO1,useAO2,ODscreen,lupri)
+            ENDIF
          ELSE
             call mem_alloc(DmatTMP,nbastRHS1,nbastRHS2,ndmatRHS)
             Tmpalloc = .TRUE.
@@ -5397,7 +5490,7 @@ TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
 Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
 integer              :: ndim2(5),nmat
 Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
-Logical              :: MBIE_SCREENINT,LHSGAB,LinK
+Logical              :: MBIE_SCREENINT,LHSGAB,LinK,MEMDISTMATRIX
 type(matrix)         :: tmp
 integer              :: AO_order(4)
 
@@ -5427,6 +5520,7 @@ CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPR
 ! Set up the input densities (if any)
 ODscreen = .FALSE.
 IF (lstype.EQ.'AB_TYPE')ODscreen = .TRUE.
+
 CALL ls_setIntegralInputDensities(INT_INPUT,setting,lupri,.TRUE.,.TRUE.,LinK,ODscreen)
 
 lhs_created = INT_INPUT%uselst_DLHS
@@ -5690,9 +5784,11 @@ IF (setting%scheme%cs_int.OR.setting%scheme%ps_int)THEN
         & SETTING,LUPRI,LUERR,.TRUE.)
 ELSE
    IF (fiveDim) THEN
+      MEMDISTMATRIX = setting%output%memdistMatrix
+      !IF memdist no actual memory allocation       
       call init_lstensor_5dim(result_tensor,Int_Input%AO(AO_order(1))%p,Int_Input%AO(AO_order(2))%p,&
            & Int_Input%AO(AO_order(3))%p,Int_Input%AO(AO_order(4))%p,ndim2(1),ndim2(2),ndim2(3),&
-           & ndim2(4),ndim2(5),useAO(1),useAO(2),useAO(3),useAO(4),ODscreen,ODscreen13,lupri)
+           & ndim2(4),ndim2(5),useAO(1),useAO(2),useAO(3),useAO(4),ODscreen,ODscreen13,lupri,MEMDISTMATRIX)
       IF(useAO(1))THEN
          IF(Int_Input%AO(AO_order(1))%p%nbast.NE.ndim2(1))call lsquit('dim mismatch lstensor',-1)
       ENDIF
@@ -5724,6 +5820,9 @@ CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
 setting%output%ndim = ndim2
 END SUBROUTINE ls_create_lstensor_full
 
+!> \brief Setup the full info of the memory distribute lstensors
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 subroutine ls_memdist_lstensor_SetupFullinfo(setting,lstype,AO1,AO2,AO3,AO4,&
      & Oper,Spec,intType,&
      & result_tensor,result_tensor_other,dmat_lhs,dmat_rhs,lhs_created,rhs_created,&
@@ -5748,15 +5847,15 @@ TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
 Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
 integer              :: ndim2(5),nmat
 Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
-Logical              :: MBIE_SCREENINT,LHSGAB
+Logical              :: MBIE_SCREENINT,LHSGAB,ODscreen2
 type(matrix)         :: tmp
 integer              :: AO_order(4)
 INTEGER :: LHS1,LHS2,RHS1,RHS2,nbastLHS1,nbastLHS2,nbastRHS1,nbastRHS2
 INTEGER :: nDmatLHS,nDmatRHS,idmat
-LOGICAL :: useAO1,useAO2,LinK
+LOGICAL :: useAO1,useAO2,LinK,MEMDISTMATRIX
 ODscreen13 = .FALSE.
 LinK = lstype.EQ.'AC_TYPE'
-
+ODscreen = SETTING%SCHEME%OD_SCREEN
 
 NULLIFY(result_tensor)
 NULLIFY(result_tensor_other)
@@ -5790,12 +5889,12 @@ IF (setting%LHSdfull.OR.setting%LHSdmat)THEN
       nbastLHS2 = INT_INPUT%AOdim(LHS2)
       useAO1 = .NOT.INT_INPUT%AO(LHS1)%p%empty
       useAO2 = .NOT.INT_INPUT%AO(LHS2)%p%empty
-      ODscreen = .FALSE. 
+      ODscreen2 = .FALSE. 
       ALLOCATE(dmat_lhs)
       call LSTENSOR_nullify(dmat_lhs)
       call memdist_lstensor_SetupFullinfo(dmat_lhs,&
            &INT_INPUT%AO(LHS1)%p,INT_INPUT%AO(LHS2)%p,&
-           & nbastLHS1,nbastLHS2,nDmatLHS,useAO1,useAO2,ODscreen,lupri)
+           & nbastLHS1,nbastLHS2,nDmatLHS,useAO1,useAO2,ODscreen2,lupri)
       lhs_created = .TRUE.
    ELSE
       !FULL Densities 
@@ -5974,7 +6073,6 @@ ELSE
   write(lupri,*) 'Error in ls_create_lstensor_full, no corresponding case for lstype =',lstype
   CALL LSQUIT('Error in ls_create_lstensor_full, no corresponding case for lstype',-1)
 ENDIF
-ODscreen = SETTING%SCHEME%OD_SCREEN
 
 !call lstimer('cr-B',ts,te,6)
 ! Set up result tensor based on Spec and AOs
@@ -6057,9 +6155,10 @@ IF (fiveDim) THEN
               & ndim2(1),ndim2(2),ndim2(5),useAO(1),useAO(2),ODscreen,lupri)
       ENDIF
    ELSE
+      MEMDISTMATRIX = .FALSE.
       call init_lstensor_5dim(result_tensor,Int_Input%AO(AO_order(1))%p,Int_Input%AO(AO_order(2))%p,&
            & Int_Input%AO(AO_order(3))%p,Int_Input%AO(AO_order(4))%p,ndim2(1),ndim2(2),ndim2(3),&
-           & ndim2(4),ndim2(5),useAO(1),useAO(2),useAO(3),useAO(4),ODscreen,ODscreen13,lupri)
+           & ndim2(4),ndim2(5),useAO(1),useAO(2),useAO(3),useAO(4),ODscreen,ODscreen13,lupri,MEMDISTMATRIX)
    ENDIF
 ENDIF
 CALL set_reduced_screen_info(setting%redCS,INT_INPUT%AO,dmat_lhs,dmat_rhs,&
@@ -6072,6 +6171,9 @@ setting%output%ndim = ndim2
 #endif
 end subroutine ls_memdist_lstensor_SetupFullinfo
 
+!> \brief Setup the full info of the memory distribute lstensors for LHS density
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 subroutine ls_memdist_lstensor_SetupLocalinfoDLHS(setting,AO1,AO2,AO3,AO4,&
      & intType,dmat_lhs,lhs_created,nAtom1,nAtom2,atoms1,&
      & atoms2,LHSpartioning,lupri,luerr)
@@ -6114,6 +6216,9 @@ CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
 #endif
 end subroutine ls_memdist_lstensor_SetupLocalinfoDLHS
 
+!> \brief Setup the full info of the memory distribute lstensors for RHS density
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 subroutine ls_memdist_lstensor_SetupLocalinfoDRHS(setting,AO1,AO2,AO3,AO4,&
      & intType,dmat_rhs,rhs_created,nAtom1,nAtom2,atoms1,atoms2,RHSpartioning,lupri,luerr)
 implicit none
@@ -6154,12 +6259,15 @@ CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
 #endif
 end subroutine ls_memdist_lstensor_SetupLocalinfoDRHS
 
-subroutine ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,AO3,AO4,&
+!> \brief Setup the full info of the memory distribute lstensors for LHS result
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
+subroutine ls_memdist_lstensor_SetupLocalinfoRESLHS(setting,AO1,AO2,&
      & intType,result_tensor,nAtom1,nAtom2,atoms1,atoms2,AOindex1,AOindex2,&
      & LHSpartioning,lupri,luerr)
 implicit none
 Type(LSSETTING),intent(inout) :: SETTING
-integer,intent(IN)            :: AO1,AO2,AO3,AO4,intType,AOindex1,AOindex2
+integer,intent(IN)            :: AO1,AO2,intType,AOindex1,AOindex2
 TYPE(LSTENSOR),pointer        :: result_tensor
 INTEGER,intent(IN)            :: lupri,luerr
 integer,intent(IN) :: natom1,natom2
@@ -6175,7 +6283,7 @@ LOGICAL :: useAO1,useAO2
 
 CALL init_integral_input(INT_INPUT,SETTING)
 ! Set up AOs for the SUB system! Each node does this for itself once. 
-CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,.TRUE.)
+CALL SetInputAO(INT_INPUT,AO1,AO2,AO1,AO2,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,.TRUE.)
 !=====================================================
 !   The Density Matrices    
 !=====================================================
@@ -6192,6 +6300,9 @@ CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
 #endif
 end subroutine ls_memdist_lstensor_SetupLocalinfoRESLHS
 
+!> \brief Build an atom based Cauchy-Schwarz screening matrix (Gab)
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 subroutine ls_BuildAtomicGab(atomGab,nAtomA,nAtomB,AO1,AO2,&
      & Oper,SETTING,LUPRI,LUERR)
 implicit none
@@ -6243,6 +6354,9 @@ IF (rhs_created) THEN
 ENDIF
 END SUBROUTINE ls_free_lstensors
 
+!> \brief Free screening lstensor
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
 subroutine ls_free_screeninglstensors(CS_rhs,CS_lhs,rhsCS_created,lhsCS_created)
 implicit none
 TYPE(LSTENSOR),pointer   :: CS_rhs,CS_lhs
@@ -6667,7 +6781,6 @@ integer,target :: Dummyatomlist1(1),Dummyatomlist2(1)
 integer,pointer :: atoms1(:),atoms2(:),atoms3(:),atoms4(:)
 integer :: natom1,natom2,natom3,natom4,i
 logical :: full,grad
-
 IF(lhs%full_mol_row)THEN
    call mem_alloc(atoms1,lhs%nrow)
    DO I=1,lhs%nrow
@@ -6743,6 +6856,254 @@ ENDIF
 nAtom1=lhs%nrow
 nAtom2=lhs%ncol
 end subroutine set_single_atomspointers
+
+!> \brief collect which part of the memory distribute result_tensor_full should be allocated
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
+SUBROUTINE ls_collect_allocinfo_lstensor_full(lstype,result_tensor_full,&
+     & nbast1,nbast2,nbast3,nbast4,lhs,rhs,sameAllFrag)
+implicit none
+integer,intent(in)      :: nbast1,nbast2,nbast3,nbast4
+character(len=7)        :: lstype
+TYPE(LSTENSOR),pointer  :: result_tensor_full
+TYPE(LSTASK),intent(IN) :: lhs,rhs
+Logical,intent(IN)      :: sameAllFrag
+IF (lstype.EQ.'AB_TYPE') THEN
+   call ls_collect_allocinfo_lstensor_full_ab(result_tensor_full,&
+        & lhs,rhs,nbast1,nbast2,sameAllFrag)
+ELSE IF (lstype.EQ.'AC_TYPE') THEN
+   call ls_collect_allocinfo_lstensor_full_ab(result_tensor_full,&
+        & lhs,rhs,nbast1,nbast3,sameAllFrag)
+ELSE
+   IF(nbast3.EQ.1.AND.nbast4.EQ.1)THEN
+      call ls_collect_allocinfo_lstensor_full_ab(result_tensor_full,&
+           & lhs,rhs,nbast1,nbast2,sameAllFrag)
+   ELSEIF(nbast2.EQ.1.AND.nbast4.EQ.1)THEN
+      call ls_collect_allocinfo_lstensor_full_ab(result_tensor_full,&
+           & lhs,rhs,nbast1,nbast3,sameAllFrag)
+   ELSE
+      print*,'lstype=',lstype
+      call lsquit('Unknown option in ls_collect_allocinfo_lstensor_full',-1)
+   ENDIF
+ENDIF
+END SUBROUTINE ls_collect_allocinfo_lstensor_full
+
+!> \brief collect which part of the memory distribute result_tensor_full should be allocated LHS
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
+SUBROUTINE ls_collect_allocinfo_lstensor_full_ab(jmat_full,lhs,rhs,nbast1,nbast2,sameAllFrag)
+implicit none
+integer,intent(in)      :: nbast1,nbast2
+TYPE(LSTENSOR),pointer  :: jmat_full
+TYPE(LSTASK),intent(IN) :: lhs,rhs
+logical :: sameAllFrag
+!local variables
+integer,target :: Dummyatomlist1(1),Dummyatomlist2(1)
+integer,pointer :: atoms1(:),atoms2(:),atoms3(:),atoms4(:)
+integer :: natom1,natom2,natom3,natom4 ,i
+nullify(atoms1)
+nullify(atoms2)
+nullify(atoms3)
+nullify(atoms4)
+call set_atomspointers(lhs,rhs,natom1,natom2,natom3,natom4,atoms1,atoms2,atoms3,atoms4,&
+     &                 Dummyatomlist1,Dummyatomlist2,.TRUE.,jmat_full%gradienttensor)
+call lstensor_collect_allocinfo(jmat_full,nAtom1,nAtom2,nAtom3,nAtom4,&
+     & atoms1,atoms2,atoms3,atoms4,nbast1,nbast2,1,1,sameAllFrag)
+IF(lhs%full_mol_row)call mem_dealloc(atoms1)
+IF(lhs%full_mol_col)call mem_dealloc(atoms2)
+IF(rhs%full_mol_row)call mem_dealloc(atoms3)
+IF(rhs%full_mol_col)call mem_dealloc(atoms4)
+END SUBROUTINE ls_collect_allocinfo_lstensor_full_ab
+
+!> \brief allocate memory distributed lstensor
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
+SUBROUTINE ls_memdist_alloc_lstensor(setting,lstype,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
+     &                             result_tensor,lupri,luerr)
+implicit none
+Type(LSSETTING),intent(inout) :: SETTING
+Character*(*)                 :: lstype
+integer                       :: AO1,AO2,AO3,AO4,Oper,intType,Spec
+TYPE(LSTENSOR),pointer        :: result_tensor
+INTEGER,intent(IN)            :: lupri,luerr
+!
+TYPE(INTEGRALINPUT)  :: INT_INPUT
+TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
+Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
+integer              :: ndim2(5),nmat
+Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
+Logical              :: MBIE_SCREENINT,LHSGAB,LinK
+type(matrix)         :: tmp
+ndim2 = setting%output%ndim
+nmat = setting%output%ndim(5)
+CALL init_integral_input(INT_INPUT,SETTING)
+INT_INPUT%operator = Oper
+! Set up AOs for the full system
+CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,.TRUE.)
+IF (lstype.EQ.'AB_TYPE') THEN
+  useAO(1) = .TRUE.
+  useAO(2) = .TRUE.
+  useAO(3) = .FALSE.
+  useAO(4) = .FALSE.
+ELSE IF (lstype.EQ.'AC_TYPE') THEN
+  useAO(1) = .TRUE.
+  useAO(2) = .FALSE.
+  useAO(3) = .TRUE.
+  useAO(4) = .FALSE.
+ELSE IF (lstype.EQ.'FULLINT') THEN
+  useAO(1) = .TRUE.
+  useAO(2) = .TRUE.
+  useAO(3) = .TRUE.
+  useAO(4) = .TRUE.
+ELSE
+   CALL LSQUIT('Unkown error in ls_memdist_alloc_lstensor',-1)
+ENDIF
+IF(useAO(1))THEN
+   IF(Int_Input%AO(1)%p%nbast.NE.ndim2(1))call lsquit('dim mismatch lstensor',-1)
+ENDIF
+IF(useAO(2))THEN
+   IF(Int_Input%AO(2)%p%nbast.NE.ndim2(2))call lsquit('dim mismatch lstensor',-1)
+ENDIF
+IF(useAO(3))THEN
+   IF(Int_Input%AO(3)%p%nbast.NE.ndim2(3))call lsquit('dim mismatch lstensor',-1)
+ENDIF
+IF(useAO(4))THEN
+   IF(Int_Input%AO(4)%p%nbast.NE.ndim2(4))call lsquit('dim mismatch lstensor',-1)
+ENDIF
+call lstensor_alloc_memdist(result_tensor,Int_Input%AO(1)%p,Int_Input%AO(2)%p,Int_Input%AO(3)%p,&
+     & Int_Input%AO(4)%p,useAO(1),useAO(2),useAO(3),useAO(4))
+! Do not free the input densities, this should be done in ls_free_lstensor_full
+CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
+END SUBROUTINE ls_memdist_alloc_lstensor
+
+!> \brief allocate memory distributed lstensor based on Density LST_DRHS and screening matrices
+!> \author Thomas Kjaergaard
+!> \date Feb 2016
+SUBROUTINE ls_memdist_alloc_kac_lstensor(setting,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
+     &                             result_tensor,GAB,GCD,LST_DRHS,lupri,luerr)
+implicit none
+Type(LSSETTING),intent(inout) :: SETTING
+integer                       :: AO1,AO2,AO3,AO4,Oper,intType,Spec
+TYPE(LSTENSOR),pointer        :: result_tensor
+INTEGER,intent(IN)            :: lupri,luerr
+TYPE(LSTENSOR)                :: GAB,GCD,LST_DRHS
+!
+TYPE(INTEGRALINPUT)  :: INT_INPUT
+TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
+Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
+integer              :: ndim2(5),nmat,dim1,dim2,dim3,dim4
+Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
+Logical              :: MBIE_SCREENINT,LHSGAB,LinK
+type(matrix)         :: tmp
+integer(kind=short),pointer  :: AtomGab(:,:),AtomGcd(:,:),AtomDbd(:,:)
+integer(kind=short),pointer  :: AtomKac(:,:),AtomTMP(:,:)
+ndim2 = setting%output%ndim
+nmat = setting%output%ndim(5)
+CALL init_integral_input(INT_INPUT,SETTING)
+INT_INPUT%operator = Oper
+! Set up AOs for the full system
+CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,.TRUE.)
+!lstype.EQ.'AC_TYPE'
+IF(Int_Input%AO(1)%p%nbast.NE.ndim2(1))call lsquit('dim mismatch lstensor',-1)
+IF(Int_Input%AO(3)%p%nbast.NE.ndim2(2))call lsquit('dim mismatch lstensor',-1)
+nAtoms1 = Int_Input%AO(1)%p%natoms
+nAtoms2 = Int_Input%AO(2)%p%natoms
+nAtoms3 = Int_Input%AO(3)%p%natoms
+nAtoms4 = Int_Input%AO(4)%p%natoms
+call mem_alloc(AtomDbd,nAtoms2,nAtoms4)
+call lstensor_BuildAtomicMat(AtomDbd,nAtoms2,nAtoms4,LST_DRHS,Int_Input%AO(2)%p,Int_Input%AO(4)%p,lupri)
+dim2 = Int_Input%AO(2)%p%nbast
+dim4 = Int_Input%AO(4)%p%nbast
+!call mem_alloc(Dfull,dim2,dim4)
+!call Build_full_2dim_from_lstensor(LST_DRHS,Dfull,dim2,dim4)
+!print*,'Dfull    MYNUM',infpar%mynum
+!call ls_output(Dfull,1,dim2,1,dim4,dim2,dim4,1,6)!
+!call mem_dealloc(Dfull)
+
+!print*,'AtomDbd'
+!call shortint_output(AtomDbd,nAtoms2,nAtoms4,6)
+call mem_alloc(AtomGcd,nAtoms3,nAtoms4)
+call lstensor_BuildAtomicGab(AtomGcd,nAtoms3,nAtoms4,GCD,Int_Input%AO(3)%p,Int_Input%AO(4)%p,lupri)
+!print*,'AtomGcd'
+!call shortint_output(AtomGcd,nAtoms3,nAtoms4,6)
+call mem_alloc(AtomTMP,nAtoms2,nAtoms3)
+!AtomTMP(Iatom2,Iatom3) = AtomDbd(Iatom2,Iatom4)*AtomGcd(Iatom3,Iatom4)
+call shortIntGemmNT(AtomDbd,nAtoms2,nAtoms4,AtomGcd,nAtoms3,AtomTMP)
+!print*,'AtomTMP'
+!call shortint_output(AtomTMP,nAtoms2,nAtoms3,6)
+call mem_dealloc(AtomGcd)
+call mem_dealloc(AtomDbd)
+call mem_alloc(AtomGab,nAtoms1,nAtoms2)
+call lstensor_BuildAtomicGab(AtomGab,nAtoms1,nAtoms2,GAB,Int_Input%AO(1)%p,Int_Input%AO(2)%p,lupri)
+!print*,'AtomGab'
+!call shortint_output(AtomGab,nAtoms1,nAtoms2,6)
+call mem_alloc(AtomKac,nAtoms1,nAtoms3)
+!AtomKac(Iatom1,Iatom3) = AtomGab(Iatom1,Iatom2)*AtomTMP(Iatom2,Iatom3)
+call shortIntGemmNN(AtomGab,nAtoms1,nAtoms2,AtomTMP,nAtoms3,AtomKac)
+
+!print*,'AtomKac  Int_Input%CS_Thrlog',Int_Input%CS_Thrlog-2
+!call shortint_output(AtomKac,nAtoms1,nAtoms3,6)
+
+call mem_dealloc(AtomGab)
+call mem_dealloc(AtomTMP)
+call lstensor_alloc_kac_memdist(result_tensor,Int_Input%AO(1)%p,Int_Input%AO(3)%p,&
+     & nAtoms1,nAtoms3,AtomKac,Int_Input%CS_Thrlog-2_short)
+call mem_dealloc(AtomKac)
+! Do not free the input densities, this should be done in ls_free_lstensor_full
+CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
+
+CONTAINS
+  !> \brief GEMM for short integer matrices 'N' 'T'
+  !> \author Thomas Kjaergaard
+  !> \date Feb 2016
+  subroutine shortIntGemmNT(AtomDbd,nAtoms2,nAtoms4,AtomGcd,nAtoms3,AtomTMP)
+    implicit none
+    integer,intent(in) :: nAtoms2,nAtoms4,nAtoms3
+    integer(kind=short),intent(in) :: AtomGcd(nAtoms3,nAtoms4)
+    integer(kind=short),intent(in) :: AtomDbd(nAtoms2,nAtoms4)
+    integer(kind=short),intent(inout) :: AtomTMP(nAtoms2,nAtoms3)
+    !local variablea
+    integer :: I,J,K
+    integer(kind=short) :: TMPshort
+    DO K=1,nAtoms3
+       DO J=1,nAtoms2
+          AtomTMP(J,K) = shortzero
+       ENDDO
+    ENDDO
+    DO I=1,nAtoms4
+       DO K=1,nAtoms3
+          TMPshort = AtomGcd(K,I)
+          DO J=1,nAtoms2
+             AtomTMP(J,K) = MAX(AtomTMP(J,K),AtomDbd(J,I)+TMPshort)
+          ENDDO
+       ENDDO
+    ENDDO
+  end subroutine shortIntGemmNT
+
+  !> \brief GEMM for short integer matrices 'N' 'N'
+  !> \author Thomas Kjaergaard
+  !> \date Feb 2016
+  subroutine shortIntGemmNN(AtomGab,nAtoms1,nAtoms2,AtomTMP,nAtoms3,AtomKac)
+    implicit none
+    integer,intent(in) :: nAtoms1,nAtoms2,nAtoms3
+    integer(kind=short),intent(in) :: AtomGab(nAtoms1,nAtoms2)
+    integer(kind=short),intent(in) :: AtomTmp(nAtoms2,nAtoms3)
+    integer(kind=short),intent(inout) :: AtomKac(nAtoms1,nAtoms3)
+    !local variablea
+    integer :: I,J,K
+    integer(kind=short) :: TMPshort
+    DO K=1,nAtoms3
+       DO I=1,nAtoms1
+          Tmpshort = shortzero
+          DO J=1,nAtoms2
+             Tmpshort = MAX(Tmpshort,AtomGab(I,J)+AtomTMP(J,K))
+          ENDDO
+          AtomKac(I,K) = Tmpshort
+       ENDDO
+    ENDDO
+  end subroutine shortIntGemmNN
+
+END SUBROUTINE ls_memdist_alloc_kac_lstensor
 #endif
 
 !> \brief set the densities in the integralinput structure correctly

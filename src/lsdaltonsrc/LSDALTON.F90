@@ -49,7 +49,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use matrix_operations, only: set_matrix_default,max_no_of_matrices, no_of_matrices, &
        & no_of_matmuls, mat_init, mat_free, mat_assign,mat_scal, &
        & mat_mul, mat_no_of_matmuls, mat_write_to_disk, mat_read_from_disk, mat_diag_f,&
-       & mat_TrAB, mat_print, mat_tr
+       & mat_TrAB, mat_print, mat_tr, mat_is_scalapack_type
+  use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk
   use configuration, only: config_shutdown, config_free
   use files, only: lsopen,lsclose
   use lsdalton_fock_module, only: lsint_fock_data
@@ -100,6 +101,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
        & II_get_AbsoluteValue_overlapSame
   use integralinterfaceIchorMod, only: II_Unittest_Ichor,II_Ichor_link_test,&
        & ii_unittest_ichor2center
+  use infpar_module
 #ifdef VAR_DEC
   use dec_main_mod
 #endif
@@ -130,12 +132,13 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   real(realk), allocatable :: eival(:)
   real(realk),pointer :: GGem(:,:,:,:,:)
   integer     :: lusoeo,funit
-  logical     :: soeosaveexist, HFdone,scfpurify,skipHFpart,DOI
+  logical     :: soeosaveexist, HFdone,scfpurify,skipHFpart,DOI,DoMPIIO
   type(matrix) :: Dmo, tmp
   integer             :: nelec
   Integer             :: Natoms
   Real(realk),pointer   ::      geomHessian(:,:)
   type(matrix) :: tempm1,tempm2
+  character(len=30) :: filename
 
   type(LowAccuracyStartType)  :: LAStype
   real(realk) :: ts_pcm, te_pcm
@@ -208,6 +211,11 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
      skipHFpart=.false.
   end if
 
+#ifdef VAR_MPI
+  DoMPIIO = infpar%ScalapackMPIIO
+#else
+  DoMPIIO = .FALSE.
+#endif
 
   SkipHF: if(skipHFpart) then   ! Skip Hartree-Fock related calculations
      write(lupri,*)
@@ -362,7 +370,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
         if (config%mat_mem_monitor) then
            write(lupri,*)
-           WRITE(LUPRI,'("Max no. of matrices allocated in Level 2 / get_initial_dens: ",I10)') max_no_of_matrices
+           WRITE(LUPRI,'(4X,"Max no. of matrices allocated in Level 2 / get_initial_dens: ",I10)') max_no_of_matrices
            max_no_of_matrices = no_of_matrices
         endif
         !write (lupri,*) 'Start density:'
@@ -450,11 +458,17 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            call mat_diag_f(F(1),S,eival,Cmo)
            deallocate(eival)
 
-           ! write CMO orbitals
-           lun = -1
-           CALL LSOPEN(lun,'cmo_orbitals.u','unknown','UNFORMATTED')
-           call mat_write_to_disk(lun,Cmo,OnMaster)
-           call LSclose(LUN,'KEEP')
+           IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+              filename = ' '
+              filename = 'cmo_orbitals.u'
+              call mat_scalapack_write_single_mat_to_disk(Cmo,filename)
+           ELSE
+              ! write CMO orbitals
+              lun = -1
+              CALL LSOPEN(lun,'cmo_orbitals.u','unknown','UNFORMATTED')
+              call mat_write_to_disk(lun,Cmo,OnMaster)
+              call LSclose(LUN,'KEEP')
+           ENDIF
 
 
            IF(config%decomp%debugAbsOverlap)THEN
@@ -485,14 +499,20 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
         if ((config%decomp%cfg_lcm .or. config%decomp%cfg_mlo) .and. (.not.DECinfo%lccx)) then
            !write lcm to file
-           lun = -1
-           CALL LSOPEN(lun,'lcm_orbitals.u','unknown','UNFORMATTED')
-           call mat_write_to_disk(lun,Cmo,OnMaster)
-           write(ls%lupri,*) ' '
+           IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+              filename = ' '
+              filename = 'lcm_orbitals.u'
+              call mat_scalapack_write_single_mat_to_disk(Cmo,filename)
+           ELSE
+              ! write CMO orbitals
+              lun = -1
+              CALL LSOPEN(lun,'lcm_orbitals.u','unknown','UNFORMATTED')
+              call mat_write_to_disk(lun,Cmo,OnMaster)
+              call LSclose(LUN,'KEEP')
+           ENDIF
            write(ls%lupri,'(4X,a)') '  %LOC%'
            write(ls%lupri,'(4X,a)') '  %LOC% Localized orbitals written to lcm_orbitals.u'
            write(ls%lupri,'(4X,a)') '  %LOC%'
-           call LSclose(LUN,'KEEP')
 
            if (.not. config%decomp%cfg_mlo) then
               call leastchangeOrbspreadStandalone(mx,ls,Cmo,config%decomp%lupri,config%decomp%luerr)
@@ -736,9 +756,15 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
                call lsquit('No localization type was requested',ls%lupri)
            end if
            ! write localized orbitals
-           lun = -1
-           CALL LSOPEN(lun,'localized_orbitals.u','unknown','UNFORMATTED')
-           call mat_write_to_disk(lun,Cmo,OnMaster)
+           IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+              filename = ' '
+              filename = 'localized_orbitals.u'
+              call mat_scalapack_write_single_mat_to_disk(Cmo,filename)
+           ELSE
+              lun = -1
+              CALL LSOPEN(lun,'localized_orbitals.u','unknown','UNFORMATTED')
+              call mat_write_to_disk(lun,Cmo,OnMaster)
+           ENDIF
            write(ls%lupri,'(a)') '  %LOC%'
            write(ls%lupri,'(a)') '  %LOC% Localized orbitals written to localized_orbitals.u'
            write(ls%lupri,'(a)') '  %LOC%'
@@ -773,10 +799,16 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   if(config%decomp%cfg_PAO) then
      CALL Print_Memory_info(lupri,'before cfg_PAO')
      call mat_init(Cmo,nbast,nbast)
-     funit = -1
-     call lsopen(funit,'cmo_orbitals.u','OLD','UNFORMATTED')
-     call mat_read_from_disk(funit,cmo,OnMaster)
-     call lsclose(funit,'KEEP')
+     IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+        filename = ' '
+        filename = 'cmo_orbitals.u'
+        call mat_scalapack_write_single_mat_to_disk(Cmo,filename)
+     ELSE
+        funit = -1
+        call lsopen(funit,'cmo_orbitals.u','OLD','UNFORMATTED')
+        call mat_read_from_disk(funit,cmo,OnMaster)
+        call lsclose(funit,'KEEP')
+     ENDIF
      if(.not. HFDone) then ! construct overlap matrix from scratch
         call mat_init(S,nbast,nbast)
         CALL II_get_overlap(lupri,luerr,ls%setting,S)

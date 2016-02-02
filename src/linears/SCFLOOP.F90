@@ -10,6 +10,7 @@ module scfloop_module
   use Matrix_Module
   use Matrix_Operations
   use Matrix_Operations_aux!, only: mat_report_sparsity
+  use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk
   use Matrix_util!, only: get_AO_gradient
   use lstiming!, only: lstimer
   use ks_settings!, only: ks_init_linesearch_fock, ks_free_linesearch_fock, SaveF0andD0
@@ -29,6 +30,7 @@ module scfloop_module
   use density_subspace_min!, only: density_subspace_minimization
   use trustradius_mod!, only: update_trustradius
   use arh_debugging!, only: debug_diag_full_hessian
+  use infpar_module
   private 
   public :: scfloop, scf_afterplay
 CONTAINS
@@ -238,19 +240,8 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
       ! Test for convergence
       IF(gradnrm < config%opt%set_convergence_threshold) then 
          ! Write dens.restart in case *someone* is using DEC (which postulate the existence of
-	 ! dens.restart) and a molecule whos density is converged already at starting guess 
-	 if (iteration==1) then
-            denslun = -1
-            IF(config%opt%optlevel.EQ.2)THEN
-               call lsopen(denslun,'vdens.restart','UNKNOWN','UNFORMATTED')
-            ELSE
-               call lsopen(denslun,'dens.restart','UNKNOWN','UNFORMATTED')
-            ENDIF
-            rewind denslun
-            call mat_write_to_disk(denslun,D(1),OnMaster)
-            call mat_write_info_to_disk(denslun,config%decomp%cfg_gcbasis)
-            call lsclose(denslun,'KEEP')
-         endif
+	 ! dens.restart) and a molecule whos density is converged already at starting guess
+         IF(iteration.EQ.1)call DumpDensityToDisk(config,D)
          if(.NOT.NotLastSCFLevel)THEN
             Write(config%lupri,'(4X,A,i6,A)')'SCF converged in ',iteration,' iterations'
             EXIT
@@ -331,6 +322,50 @@ nullify(config%davidSCF%fifoqueue)
 
 
 END SUBROUTINE scfloop
+
+subroutine DumpDensityToDisk(config,D)
+  implicit none
+  type(matrix),intent(inout)      :: D(1)
+  type(configItem),intent(inout)  :: config
+  !
+  character(len=30) :: filename 
+  integer :: dens_lun
+  logical :: OnMaster,DoMPIIO
+  OnMaster=.true.
+#ifdef VAR_MPI
+  DoMPIIO = infpar%ScalapackMPIIO
+#else
+  DoMPIIO = .FALSE.
+#endif
+  IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+     filename = ' '
+     IF(config%opt%optlevel.EQ.2)THEN
+        filename = 'vdens.restart'
+     ELSE
+        filename = 'dens.restart'
+     ENDIF
+     call mat_scalapack_write_single_mat_to_disk(D(1),filename)
+     dens_lun = -1
+     IF(config%opt%optlevel.EQ.2)THEN
+        call lsopen(dens_lun,'vdens.restart','UNKNOWN','UNFORMATTED','APPEND')
+     ELSE
+        call lsopen(dens_lun,'dens.restart','UNKNOWN','UNFORMATTED','APPEND')
+     ENDIF
+     call mat_write_info_to_disk(dens_lun,config%decomp%cfg_gcbasis)
+     call lsclose(dens_lun,'KEEP')            
+  ELSE
+     dens_lun = -1
+     IF(config%opt%optlevel.EQ.2)THEN
+        call lsopen(dens_lun,'vdens.restart','UNKNOWN','UNFORMATTED')
+     ELSE
+        call lsopen(dens_lun,'dens.restart','UNKNOWN','UNFORMATTED')
+     ENDIF
+     rewind dens_lun
+     call mat_write_to_disk(dens_lun,D(1),OnMaster)
+     call mat_write_info_to_disk(dens_lun,config%decomp%cfg_gcbasis)
+     call lsclose(dens_lun,'KEEP')
+  ENDIF
+end subroutine DumpDensityToDisk
 
 !> \brief Wrapper for Fock/KS matrix.
 !> \author L. Thogersen
