@@ -173,9 +173,11 @@ MODULE matrix_operations
                WRITE(lupri,'(4X,A)') 'Matrix type: mtype_csr'
             case(mtype_scalapack)
                WRITE(lupri,'(4X,A)') 'Matrix type: mtype_scalapack'
-#ifdef VAR_ENABLE_TENSORS
             case(mtype_pdmm)
+#ifdef VAR_ENABLE_TENSORS
                WRITE(lupri,'(4X,A)') 'Matrix type: mtype_pdmm'
+#else
+               call lsquit('matrix type pdmm requires VAR_ENABLE_TENSORS',-1)
 #endif
             case default
                call lsquit("Unknown type of matrix",-1)
@@ -2172,6 +2174,13 @@ MODULE matrix_operations
 #else
          call lsquit('matrix type scalapack requires VAR_SCALAPACK',-1)
 #endif
+#ifdef VAR_ENABLE_TENSORS
+      case(mtype_pdmm)
+         call mem_alloc(Bsecfull,fullrow,fullcol)
+         call mat_pdmm_retrieve_block(A,Bsecfull,fullrow,fullcol,from_row,from_col)
+         call mat_set_from_full(Bsecfull,1E0_realk,Asec)
+         call mem_dealloc(Bsecfull)
+#endif
       case default
          call lsquit("mat_section not implemented for this type of matrix",-1)
       end select
@@ -2193,7 +2202,9 @@ implicit none
 type(matrix), intent(in)    :: Asec
 integer, intent(in)         :: from_row, to_row, from_col, to_col
 type(matrix), intent(inout) :: A
-
+!
+integer :: fullrow,fullcol
+real(realk),pointer :: Asecfull(:,:)
 !Check if Asec is inside A
 if (to_row > A%nrow .or. from_row < 1 .or. from_col < 1 .or. A%ncol < to_col) then
    print*,'from_row',from_row,' to_row',to_row
@@ -2222,6 +2233,15 @@ case(mtype_scalapack)
    call mat_scalapack_insert_section(Asec, from_row, to_row, from_col, to_col, A)
 #else
    call lsquit('matrix type scalapack requires VAR_SCALAPACK',-1)
+#endif
+#ifdef VAR_ENABLE_TENSORS
+case(mtype_pdmm)
+   fullrow = to_row - from_row + 1
+   fullcol = to_col - from_col + 1
+   call mem_alloc(Asecfull,fullrow,fullcol)
+   call mat_pdmm_to_full(Asec, 1.0E0_realk, Asecfull)
+   call mat_pdmm_create_block(A,Asecfull,fullrow,fullcol,from_row,from_col)
+   call mem_dealloc(Asecfull)
 #endif
 case default
   call lsquit("mat_insert_section not implemented for this type of matrix",-1)

@@ -157,6 +157,8 @@ SUBROUTINE mat_dgemm(ta,tb,M,N,K,alpha,a,LDA,b,LDB,beta,C,LDC)
   TYPE(Matrix), intent(IN) :: a,b
   TYPE(Matrix), intent(inout):: c
   REAL(realk), INTENT(IN)  :: alpha, beta
+  !
+  real(realk),pointer :: Afull(:),Bfull(:),Cfull(:)
   call time_mat_operations1
   no_of_matmuls = no_of_matmuls + 1
   select case(matrix_type)
@@ -164,8 +166,17 @@ SUBROUTINE mat_dgemm(ta,tb,M,N,K,alpha,a,LDA,b,LDB,beta,C,LDC)
      call DGEMM(TA,TB,M,N,K,Alpha,A%elms,LDA,B%elms,LDB,Beta,C%elms,LDC)
   case(mtype_scalapack)
      call mat_scalapack_dgemm(ta,tb,M,N,K,alpha,a,LDA,b,LDB,beta,C,LDC)
-  case default
-     call lsquit('mat_dgemm not implemented for this type')
+  case default     
+     call mem_alloc(Afull,A%nrow*A%ncol)
+     call mem_alloc(Bfull,B%nrow*B%ncol)
+     call mem_alloc(Cfull,C%nrow*C%ncol)
+     call mat_to_full(A,1E0_realk,Afull)
+     call mat_to_full(B,1E0_realk,Bfull)
+     call DGEMM(TA,TB,M,N,K,Alpha,AFull,LDA,Bfull,LDB,Beta,Cfull,LDC)
+     call mat_set_from_full(Cfull,1E0_realk,C)
+     call mem_dealloc(Afull)
+     call mem_dealloc(Bfull)
+     call mem_dealloc(Cfull)
   end select
   call time_mat_operations2(JOB_mat_mul)
   
