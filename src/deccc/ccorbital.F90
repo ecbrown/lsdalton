@@ -55,6 +55,7 @@ contains
     type(decorbital),intent(inout) :: OccOrbitals(nocc)
     !> Unoccupied orbitals to be generated
     type(decorbital),intent(inout) :: UnoccOrbitals(nvirt)
+    logical :: readfailed
 
     ! Sanity check for ghost functions - only use occ partitioning scheme
     call orbital_check_phantom(MyMolecule)    
@@ -69,9 +70,16 @@ contains
     else
 
        ! Atom-based
-       OrbitalGeneration: if(DECinfo%read_dec_orbitals) then ! Read DEC orbitals form file
-          call read_DECorbitals_from_file(nocc,nvirt,&
-             &OccOrbitals,UnoccOrbitals)
+       OrbitalGeneration: if(DECinfo%DECrestart) then ! Read DEC orbitals form file
+          call read_DECorbitals_from_file(nocc,nvirt,OccOrbitals,UnoccOrbitals,readfailed)
+
+          if (readfailed) then
+             write(DECinfo%output,'(4X,A)') 'File DECorbitals.restart absent, generating DEC orbitals'
+             call GenerateOrbitals_simple(nocc,nvirt,natoms, &
+                & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
+          else
+             write(DECinfo%output,'(4X,A)') 'DEC orbitals read from file (DECorbitals.restart)'
+          end if
        else ! Generate DEC orbitals
 
           write(DECinfo%output,'(4X,A)') 'Generating DEC orbitals using simple Lowdin charge analysis'
@@ -2117,7 +2125,7 @@ contains
     enddo
   end subroutine ZeroSubsystemCMO
 
-  !> \brief Write all orbitals to file "DECorbitals.info"
+  !> \brief Write all orbitals to file "DECorbitals.restart"
   !> with occupied orbitals before virtupied orbitals.
   !> \author Kasper Kristensen
   !> \date January 2011
@@ -2133,14 +2141,14 @@ contains
     type(decorbital), dimension(nocc), intent(in) :: OccOrbitals
     !> Unoccupied orbital info for full molecule
     type(decorbital), dimension(nvirt), intent(in) :: UnoccOrbitals
-    character(len=16) :: FileName
+    character(len=20) :: FileName
     integer :: funit,i
 
 
-    ! Open file "DECorbitals.info"
-    ! ****************************
-    if(DECinfo%PL>0) write(DECinfo%output,*) 'Writing DEC orbitals to file DECorbitals.info...'
-    FileName = "DECorbitals.info"
+    ! Open file "DECorbitals.restart"
+    ! *******************************
+    if(DECinfo%PL>0) write(DECinfo%output,*) 'Writing DEC orbitals to file DECorbitals.restart'
+    FileName = "DECorbitals.restart"
     funit=-1
     call lsopen(funit,FileName,'REPLACE','UNFORMATTED')
 
@@ -2168,12 +2176,12 @@ contains
 
 
 
-  !> \brief Read all orbitals from file "DECorbitals.info"
+  !> \brief Read all orbitals from file "DECorbitals.restart"
   !> with occupied orbitals before virtupied orbitals.
   !> \author Kasper Kristensen
   !> \date January 2011
   subroutine read_DECorbitals_from_file(nocc,nvirt,&
-       &OccOrbitals,UnoccOrbitals)
+       &OccOrbitals,UnoccOrbitals,readfailed)
 
     implicit none
     !> Number of occupied orbitals in full molecule
@@ -2184,36 +2192,44 @@ contains
     type(decorbital), dimension(nocc), intent(inout) :: OccOrbitals
     !> Unoccupied orbital info for full molecule
     type(decorbital), dimension(nvirt), intent(inout) :: UnoccOrbitals
-    character(len=16) :: FileName
+    logical, intent(inout) :: readfailed
+    character(len=20) :: FileName
     integer :: funit,i
+    logical :: file_exists
 
 
-    ! Open file "DECorbitals.info"
-    ! ****************************
-    if(DECinfo%PL>0) write(DECinfo%output,*) 'Reading DEC orbitals from file DECorbitals.info...'
-    FileName = "DECorbitals.info"
-
+    ! Open file "DECorbitals.restart"
+    ! *******************************
+    if(DECinfo%PL>0) write(DECinfo%output,*) 'Reading DEC orbitals from file DECorbitals.restart'
+    FileName = "DECorbitals.restart"
     funit=-1
-    call lsopen(funit,FileName,'OLD','UNFORMATTED')
+    inquire(file=FileName,exist=file_exists)
+
+    if (file_exists) then
+       call lsopen(funit,FileName,'OLD','UNFORMATTED')
 
 
-    ! Read occupied orbitals from file
-    ! ********************************
-    do i=1,nocc
-       OccOrbitals(i) = orbital_read(funit)
-    end do
+       ! Read occupied orbitals from file
+       ! ********************************
+       do i=1,nocc
+          OccOrbitals(i) = orbital_read(funit)
+       end do
 
 
-    ! Read virtupied orbitals from file
-    ! **********************************
-    do i=1,nvirt
-       UnoccOrbitals(i) = orbital_read(funit)
-    end do
+       ! Read virtupied orbitals from file
+       ! **********************************
+       do i=1,nvirt
+          UnoccOrbitals(i) = orbital_read(funit)
+       end do
 
 
-    ! Close file
-    ! **********
-    call lsclose(funit,'KEEP')
+       ! Close file
+       ! **********
+       call lsclose(funit,'KEEP')
+       readfailed = .false.
+    else
+       readfailed = .true.
+    end if
 
 
 

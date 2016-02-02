@@ -62,7 +62,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use decompMod, only: decomp_init, decomp_shutdown, decomposition, get_oao_transformed_matrices
   use matrix_util, only: save_fock_matrix_to_file, save_overlap_matrix_to_file, util_mo_to_ao_2,read_fock_matrix_from_file
   ! Debug and Testing
-  use dal_interface, only: di_debug_general, di_debug_general2
+  use dal_interface, only: di_debug_general, di_debug_general2, TestAbsVal
   use extra_output, only: print_orbital_info2
   ! Profile
   use profile_int, only: di_profile_lsint
@@ -132,7 +132,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   real(realk), allocatable :: eival(:)
   real(realk),pointer :: GGem(:,:,:,:,:)
   integer     :: lusoeo,funit
-  logical     :: soeosaveexist, HFdone,scfpurify,skipHFpart,DoMPIIO
+  logical     :: soeosaveexist, HFdone,scfpurify,skipHFpart,DOI,DoMPIIO
   type(matrix) :: Dmo, tmp
   integer             :: nelec
   Integer             :: Natoms
@@ -470,28 +470,9 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               call LSclose(LUN,'KEEP')
            ENDIF
 
+
            IF(config%decomp%debugAbsOverlap)THEN
-              call mat_init(tempm1,nbast,nbast)
-              call mat_init(tempm2,nbast,nbast)
-!              This only works for NOGCBASIS
-!              call mat_mul(S,CMO,'n','n',1E0_realk,0E0_realk,tempm1)
-!              call mat_mul(CMO,tempm1,'t','n',1E0_realk,0E0_realk,tempm2)
-!              WRITE(lupri,*)'Overlap in MO basis '
-!              call mat_print(tempm2,1,nbast,1,nbast,lupri)
-              call mat_free(tempm1)
-              call II_get_AbsoluteValue_overlapSame(LUPRI,LUERR,ls%SETTING,nbast,nbast,CMO%elms,tempm2%elms)
-!              WRITE(lupri,*)'absolute Overlap in MO basis'
-!              call mat_print(tempm2,1,nbast,1,nbast,lupri)
-              WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap:',mat_tr(tempm2)
-              WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap with D:',mat_trAB(D(1),tempm2)
-              WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap with S:',mat_trAB(S,tempm2)
-              call II_get_AbsoluteValue_overlap(LUPRI,LUERR,ls%SETTING,nbast,nbast,nbast,CMO%elms,CMO%elms,tempm2%elms)
-!              WRITE(lupri,*)'absolute Overlap in MO basis(test2)  '
-!              call mat_print(tempm2,1,nbast,1,nbast,lupri)
-              WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap(test2):',mat_tr(tempm2)
-              WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap(test2) with D:',mat_trAB(D(1),tempm2)
-              WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap(test2) with S:',mat_trAB(S,tempm2)
-              call mat_free(tempm2)
+              call TestAbsVal(LUPRI,LUERR,ls,nbast,CMO,S,D(1))
            ENDIF
         endif
 

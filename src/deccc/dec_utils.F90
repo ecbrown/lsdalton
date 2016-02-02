@@ -799,7 +799,7 @@ end function max_batch_dimension
     MyMolecule%DistanceTable=0.0E0_realk
 
     ! get geometry
-    call mem_alloc(geometry,MyMolecule%nfrags,3)
+    call mem_alloc(geometry,MyMolecule%nfrags,3,'geometry')
     geometry=0.0E0_realk
     if(DECinfo%DECCO) then
        ! Geometry corresponds to center of charge for occupied MOs.
@@ -866,7 +866,7 @@ end function max_batch_dimension
     external dgesv
     infoLAPACK = 0
 
-    call mem_alloc(tmpA,n,n)  ! dgesv destroyes original A
+    call mem_alloc(tmpA,n,n,'Lineq: tmpA')  ! dgesv destroyes original A
     tmpA = A
 
     tmp = B
@@ -898,7 +898,7 @@ end function max_batch_dimension
     integer :: info
     external dgetrf,dgetri
 
-    call mem_alloc(output_full,n,n)
+    call mem_alloc(output_full,n,n,'invert_matrix output')
     call mem_alloc(work,n)
     call mem_alloc(ipiv,n)
 
@@ -982,10 +982,10 @@ end function max_batch_dimension
     real(realk),pointer :: eival(:)
     integer :: i
 
-    call mem_alloc(S,n,n)
-    call mem_alloc(C,n,n)
-    call mem_alloc(eivalM,n,n)
-    call mem_alloc(CeivalM,n,n)
+    call mem_alloc(S,n,n,'symmMat: S')
+    call mem_alloc(C,n,n,'symmMat: C')
+    call mem_alloc(eivalM,n,n,'symmMat: eival')
+    call mem_alloc(CeivalM,n,n,'symmMat: Ceival')
     call mem_alloc(eival,n)
 
 
@@ -1245,7 +1245,7 @@ end function max_batch_dimension
     file_exist=.false.
     inquire(file=filename,exist=file_exist)
     if(file_exist) then
-      call mem_alloc(tmp,dim1,dim2)
+      call mem_alloc(tmp,dim1,dim2,'ReadMatFromDisk:tmp')
 
        funit=-1
        call lsopen(funit,filename,'OLD','UNFORMATTED')
@@ -2245,10 +2245,10 @@ end function max_batch_dimension
 
     ! Init stuff
     ! **********
-    call mem_alloc(X,m,nterms)
-    call mem_alloc(XT,nterms,m)
-    call mem_alloc(XTy,nterms)
-    call mem_alloc(XTX,nterms,nterms)
+    call mem_alloc(X,m,nterms,'DECregression:X')
+    call mem_alloc(XT,nterms,m,'DECregression:XT')
+    call mem_alloc(XTy,nterms,'DECregression:XTy')
+    call mem_alloc(XTX,nterms,nterms,'DECregression:XTX')
 
     ! Generate set of vectors with powers of x values: X(i,j) = xval(i)**powers(j) 
     call dec_regression_get_powers(m,xval,nterms,powers,X,XT)
@@ -2648,7 +2648,7 @@ end function max_batch_dimension
        call dec_simple_dgemm(nbasis,nocc,nbasis,Cocc,Cocc2,dens,'n','t')
     else
        ! Cocc copy (avoid passing the same element into dgemm twice)
-       call mem_alloc(Cocc_copy,nbasis,nocc)
+       call mem_alloc(Cocc_copy,nbasis,nocc,'Cocc_copy')
        Cocc_copy = Cocc
 
        ! density = Cocc Cocc^T 
@@ -2760,7 +2760,7 @@ end function max_batch_dimension
 
        if( MyMolecule%mem_distributed )then
 #ifdef VAR_MPI
-          call mem_alloc(fock,MyMolecule%nbasis,MyMolecule%nbasis)
+          call mem_alloc(fock,MyMolecule%nbasis,MyMolecule%nbasis,'HFE:fock')
           call tensor_gather(1.0E0_realk,MyMolecule%fock,0.0E0_realk,fock,MyMolecule%nbasis**2*i8)
 #endif
        else
@@ -3077,7 +3077,7 @@ end function max_batch_dimension
     MyFragment%t1dims(2) = nocc
     call mem_alloc(MyFragment%t1_occidx,nocc)
     call mem_alloc(MyFragment%t1_virtidx,nvirt)
-    call mem_alloc(MyFragment%t1,nvirt,nocc)
+    call mem_alloc(MyFragment%t1,nvirt,nocc,'T1:t1')
     MyFragment%t1_occidx = MyFragment%occAOSidx ! occupied AOS indices
     MyFragment%t1_virtidx = MyFragment%virtAOSidx ! virtual AOS indices
 
@@ -3835,7 +3835,7 @@ end function max_batch_dimension
     real(realk),pointer :: tmp(:,:)
 
     ! tmp = C^T matA
-    call mem_alloc(tmp,nB,nA)
+    call mem_alloc(tmp,nB,nA,'DECSBT:tmp')
     call dec_simple_dgemm(nB,nA,nA,C,matA,tmp,'t','n')
 
     ! matB = tmp C
@@ -3864,7 +3864,7 @@ end function max_batch_dimension
     real(realk),pointer :: tmp(:,:)
 
     ! tmp = C matA
-    call mem_alloc(tmp,nB,nA)
+    call mem_alloc(tmp,nB,nA,'DECSBT2:tmp')
     call dec_simple_dgemm(nB,nA,nA,C,matA,tmp,'n','n')
 
     ! matB = tmp C^T
@@ -3900,7 +3900,7 @@ end function max_batch_dimension
     real(realk),pointer :: tmp(:,:)
 
     ! tmp = C1^T matA
-    call mem_alloc(tmp,nB1,nA)
+    call mem_alloc(tmp,nB1,nA,'DECDBT:tmp')
     call dec_simple_dgemm(nB1,nA,nA,C1,matA,tmp,'t','n')
 
     ! matB = tmp C2
@@ -3936,7 +3936,7 @@ end function max_batch_dimension
     real(realk),pointer :: tmp(:,:)
 
     ! tmp = C1 matA
-    call mem_alloc(tmp,nB,nA2)
+    call mem_alloc(tmp,nB,nA2,'DECDBT2:tmp')
     call dec_simple_dgemm(nB,nA1,nA2,C1,matA,tmp,'n','n')
 
     ! matB = tmp C2^T
@@ -4059,25 +4059,25 @@ end function max_batch_dimension
 
     ! Get inverse overlap for phi orbitals: M^-1 = (C^T S C)^-1
     ! *********************************************************
-    call mem_alloc(M,nMOC,nMOC)
+    call mem_alloc(M,nMOC,nMOC,'pMOsp:M')
     call dec_simple_basis_transform1(nAO,nMOC,C,S,M)
     ! Minv = M^-1
-    call mem_alloc(Minv,nMOC,nMOC)
+    call mem_alloc(Minv,nMOC,nMOC,'pMOsp:Minv')
 
     call invert_matrix(M,Minv,nMOC)
     call mem_dealloc(M)
 
     ! tmp = S Z
-    call mem_alloc(tmp,nAO,nMOZ)
+    call mem_alloc(tmp,nAO,nMOZ,'pMOsp:tmp')
     call dec_simple_dgemm(nAO,nAO,nMOZ,S,Z,tmp,'n','n')
 
     ! tmp2 = C^T S Z
-    call mem_alloc(tmp2,nMOC,nMOZ)
+    call mem_alloc(tmp2,nMOC,nMOZ,'pMOsp:tmp2')
     call dec_simple_dgemm(nMOC,nAO,nMOZ,C,tmp,tmp2,'t','n')
     call mem_dealloc(tmp)
 
     ! tmp = M^-1 C^T S Z
-    call mem_alloc(tmp,nMOC,nMOZ)
+    call mem_alloc(tmp,nMOC,nMOZ,'pMOsp:tmp')
     call dec_simple_dgemm(nMOC,nMOC,nMOZ,Minv,tmp2,tmp,'n','n')
     call mem_dealloc(tmp2)
 
@@ -4138,7 +4138,7 @@ end function max_batch_dimension
     ! Z - PZ = (Z  -  C M^-1 C^T S Z).
 
     ! Copy Z and calculate projection on Z: PZ = (C M^-1 C^T S) Z
-    call mem_alloc(PZ,nAO,nMOZ)
+    call mem_alloc(PZ,nAO,nMOZ,'pMOsp:PZ')
     PZ = Z 
     call project_onto_MO_space(nMOC,nMOZ,nAO,C,S,PZ)
 
@@ -4193,7 +4193,7 @@ end function max_batch_dimension
 
     ! (i) M = C^T S C
     ! ***************
-    call mem_alloc(M,nMO,nMO)
+    call mem_alloc(M,nMO,nMO,'OMO:M')
     call dec_simple_basis_transform1(nAO,nMO,C,S,M)
 
 
@@ -4212,7 +4212,7 @@ end function max_batch_dimension
     ! **********************************
 
     ! C T
-    call mem_alloc(CT,nAO,nMO)
+    call mem_alloc(CT,nAO,nMO,'OMO:CT')
     call dec_simple_dgemm(nAO,nMO,nMO,C,T,CT,'n','n')
 
     ! C_{mu p} --> lambda_p^{-1/2} (C T)_{mu p}

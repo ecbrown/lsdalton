@@ -2733,7 +2733,7 @@ contains
     if( mem_saving ) addsize = nbuffs*(i8*n1s)*n2s*n3s*n4s
     maxsize = maxsize + addsize
     
-    if(master)then
+    if(master.and. DECinfo%PL>2)then
        print *,"INFO(get_mo_integral_par): Getting Alpha:",MaxActualDimGamma," Gamma:",MaxActualDimGamma
        print *,"INFO(get_mo_integral_par): with elements:",maxsize,"in buffer",nbu
     endif
@@ -3590,8 +3590,10 @@ contains
 
      maxsize = w1size + w2size + (i8*n1*n2)*n3*n4
 
-     write (*,'("INFO(get_mo_integral_par): minimal memory requirements for s=0: ",g9.2," GB")')&
-        &dble(maxsize*8.0E0_realk)/(1024.0**3)
+     if( DECinfo%PL > 2)then
+        write (*,'(" INFO(get_mo_integral_par): minimal memory requirements for s=0: ",g9.2," GB")')&
+           &dble(maxsize*8.0E0_realk)/(1024.0**3)
+     endif
 
      check_next = dble(maxsize*8.0E0_realk)/(1024.0**3) > MemToUse .or.&
         & (nbu < maxsize.and. use_bg_buf)
@@ -3600,8 +3602,10 @@ contains
 
         s = 1
         maxsize = w1size + w2size
-        write (*,'("INFO(get_mo_integral_par): minimal memory requirements for s=1: ",g9.2," GB")')&
-           &dble(maxsize*8.0E0_realk)/(1024.0**3)
+        if( DECinfo%PL > 2)then
+           write (*,'(" INFO(get_mo_integral_par): minimal memory requirements for s=1: ",g9.2," GB")')&
+              &dble(maxsize*8.0E0_realk)/(1024.0**3)
+        endif
 
         check_next = dble(maxsize*8.0E0_realk)/(1024.0**3) > MemToUse .or.&
            & (nbu < maxsize.and.use_bg_buf) 
@@ -3614,8 +3618,10 @@ contains
 
            maxsize = w1size + w2size + (nbuffs*i8*n1s*n2s)*n3s*n4s
 
-           write (*,'("INFO(get_mo_integral_par): minimal memory requirements for s=2: ",g9.2," GB")')&
-              &dble(maxsize*8.0E0_realk)/(1024.0**3)
+           if( DECinfo%PL > 2)then
+              write (*,'(" INFO(get_mo_integral_par): minimal memory requirements for s=2: ",g9.2," GB")')&
+                 &dble(maxsize*8.0E0_realk)/(1024.0**3)
+           endif
 
            check_next = dble(maxsize*8.0E0_realk)/(1024.0**3) > MemToUse .or.&
               & (nbu < maxsize.and.use_bg_buf)
@@ -3707,7 +3713,9 @@ contains
      if(s==0) maxsize = maxsize + (i8*n1*n2)*n3*n4
      if(s==2) maxsize = maxsize + (nbuffs*i8*n1s*n2s)*n3s*n4s
 
-     print *,"REQUESTING scheme",s,"with a,g",nba,nbg,"maxsize,nbu",maxsize,nbu
+     if( DECinfo%PL > 3)then
+        print *,"REQUESTING scheme",s,"with a,g",nba,nbg,"maxsize,nbu",maxsize,nbu
+     endif
 
      if(float(maxsize*8)/(1024.0**3) > MemToUse)then
         print*,"ERROR(get_mo_integral_par):requesting ",float(maxsize*8)/(1024.0**3),"GB available ",MemToUse,"GB"

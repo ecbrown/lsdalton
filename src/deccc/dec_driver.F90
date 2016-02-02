@@ -99,9 +99,16 @@ contains
        print*, 'Quits after DEC orbitals have been written to file'
        write(DECinfo%output,*)
        write(DECinfo%output,'(1X,a)') 'Quits after DEC orbitals have been written to file'
-       call lsquit('Quitting after DEC orbitals have been written to file',DECinfo%output)
+       do i=1,nOcc
+          call orbital_free(OccOrbitals(i))
+       end do
+       do i=1,nvirt
+          call orbital_free(virtOrbitals(i))
+       end do
+       call mem_dealloc(OccOrbitals)
+       call mem_dealloc(virtOrbitals)
+       return
     end if
-
 
 
     if (DECinfo%lccx) then
@@ -348,6 +355,7 @@ contains
 
     ! Done with estimates
     esti=.false.
+
     ! Save fragment energies and set model for atomic fragments appropriately
     IsAfSet: if(.not. AFset) then
        do i=1,nfrags
@@ -393,10 +401,12 @@ contains
 
     ! Get job list 
     calcAF = DECinfo%RepeatAF
-    !This is a hack to specify that only pair fragment jobs should be done
-    if(DECinfo%only_pair_frag_jobs) calcAF = .false.
     ! Always calculate atomic fragment energies if AFset is true
     if(AFset) calcAF=.true.
+    !This is a hack to specify that only pair fragment jobs should be done
+    if(DECinfo%only_pair_frag_jobs) calcAF = .false.
+    !This is a hack
+    if(DECinfo%onlyPairEstimate) calcAF = .false.
 
     call create_dec_joblist_driver(calcAF,MyMolecule,mylsitem,nfrags,nocc,nvirt,&
          &OccOrbitals,virtOrbitals,AtomicFragments,dofrag,.false.,jobs)
@@ -1394,7 +1404,7 @@ subroutine print_dec_info()
     real(realk),pointer :: FragEnergiesPart(:,:)
     type(decfrag),pointer :: EstAtomicFragments(:)
     logical :: DoBasis,calcAF
-    real(realk) :: init_radius,tcpu1,twall1,tcpu2,twall2,mastertime,Epair_est,deltaE_p
+    real(realk) :: init_radius,tcpu1,twall1,tcpu2,twall2,mastertime,Epair_est,deltaE_p,EcorrAF
     integer :: nfrags,i,j,k
     type(joblist) :: jobs,fragoptjobs,estijobs
     integer(kind=ls_mpik) :: master
@@ -1521,6 +1531,31 @@ subroutine print_dec_info()
        ! Define which model to use in each pair calculation (info stored in MyMolecule%ccmodel)
        ! (Also calculate estimated correlation energy and estimated error by skipping pairs).
        call define_pair_calculations(nfrags,dofrag,FragEnergiesPart,MyMolecule,Epair_est,Eskip_est)
+       IF(DECinfo%fragopt_red_model.EQ.DECinfo%PairEstimateModel)THEN          
+          SELECT CASE(DECinfo%fragopt_red_model)
+             !> POSSIBLE MODIFY FOR NEW MODEL
+          case(MODEL_MP2)
+             EcorrAF = 0.0E0_realk
+             do i=1,nfrags
+                EcorrAF = EcorrAF + AtomicFragments(i)%energies(FRAGMODEL_OCCMP2)
+             enddo
+             write(DECinfo%output,'(4X,A)') 'A quick and dirty MP2 energy using the pair estimates'
+             write(DECinfo%output,'(4X,a,g20.10)') 'Atomic Fragment energy Contribution                    : ', EcorrAF
+             write(DECinfo%output,'(4X,a,g20.10)') 'MP2 energy (using Atomic Fragments + pair estimates)   : ', &
+                  & EcorrAF+Epair_est+Eskip_est
+          case(MODEL_RIMP2)
+             EcorrAF = 0.0E0_realk
+             do i=1,nfrags
+                EcorrAF = EcorrAF + AtomicFragments(i)%energies(FRAGMODEL_OCCRIMP2)
+             enddo
+             write(DECinfo%output,'(4X,A)') 'A quick and dirty RI-MP2 energy using the pair estimates'
+             write(DECinfo%output,'(4X,a,g20.10)') 'Atomic Fragment energy Contribution                    : ', EcorrAF
+             write(DECinfo%output,'(4X,a,g20.10)') 'RI-MP2 energy (using Atomic Fragments + pair estimates): ', &
+                  & EcorrAF+Epair_est+Eskip_est
+          case default
+             !Do nothing
+          end SELECT
+       ENDIF
        call mem_dealloc(FragEnergiesPart)
     else 
        Eskip_est = 0.0E0_realk

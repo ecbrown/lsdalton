@@ -88,7 +88,7 @@ contains
     ! Init fragment basis information
     call atomic_fragment_init_basis_part(nvirt, nocc, OccOrbitals,&
          & virtOrbitals,MyMolecule,mylsitem,MyFragment)
-     
+
     ! Attach fragments singles amplitudes to fragment structure
     ! if long-range singles polarization effects are requested.
     if(DECinfo%SinglesPolari) then
@@ -2599,9 +2599,29 @@ end subroutine AddF12CcouplingCorrection
      call expand_fragment(no,nv,exp_list_occ,exp_list_vir,exp_comb_list, &
         & ninit_occ,ninit_vir,MyAtom,MyMolecule,OccOrbitals,VirOrbitals, &
         & Occ_AOS,Vir_AOS,full_mol,frag_init=.true.,cbl=comb_list)
+
+     ! hack to do only pair estimates:
+     ! the atomic fragments are initialized but not optimized
+     if (DECinfo%OnlyPairEstimate) then
+        ! Initialize fragment base on the two orbital lists Occ_AOS/Vir_AOS:
+        call atomic_fragment_init_orbital_specific(MyAtom,nv,no,Vir_AOS,Occ_AOS,OccOrbitals, &
+           & VirOrbitals,MyMolecule,mylsitem,AtomicFragment,.false.,.false.) 
+        call mem_dealloc(exp_list_occ)
+        call mem_dealloc(exp_list_vir)
+        call mem_dealloc(exp_comb_list)
+        call mem_dealloc(Occ_AOS)
+        call mem_dealloc(Vir_AOS)
+        ! Get final timings before quiting
+        call dec_fragment_time_get(times_fragopt)
+        call dec_time_evaluate_efficiency_frag(AtomicFragment,times_fragopt,&
+           & AtomicFragment%ccmodel,'Fragment optmization')
+        return
+     end if
+
      ! Initialize fragment base on the two orbital lists Occ_AOS/Vir_AOS:
      call atomic_fragment_init_orbital_specific(MyAtom,nv,no,Vir_AOS,Occ_AOS,OccOrbitals, &
         & VirOrbitals,MyMolecule,mylsitem,AtomicFragment,.true.,.false.) 
+
      ! Get Energy for the initialized fragment
      call fragment_energy_and_prop(AtomicFragment,add_mp2_opt=add_mp2_opt) 
      ! Print initial fragment information

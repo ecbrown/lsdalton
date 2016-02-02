@@ -238,8 +238,6 @@ module dec_typedef_module
      logical :: EnforceRestart
      !> Creating files for restart: Time (in seconds) passing before backing up restart files
      real(realk) :: TimeBackup
-     !> Read DEC orbital file DECOrbitals.info from file (default: Existing file is overwritten)
-     logical :: read_dec_orbitals
 
      
      !> Integral Stuff
@@ -626,6 +624,8 @@ module dec_typedef_module
      real(realk) :: pairFOthr
      !> Estimate pair interaction energies using simple estimates?
      logical :: PairEstimate
+     !> Only calculate Pair estimates (no atomic and pair fragments)
+     logical :: OnlyPairEstimate
      !> Carry out pair estimate, but anyway run all pairs.
      logical :: PairEstimateIgnore
      !> initiation radius of the estimated fragments
@@ -1702,7 +1702,6 @@ CONTAINS
     DECinfo%DECrestart         = .false.
     DECinfo%EnforceRestart     = .false.
     DECinfo%TimeBackup         = 300.0E0_realk   ! backup every 5th minute
-    DECinfo%read_dec_orbitals  = .false.
     DECinfo%CheckPairs         = .false.
     DECinfo%frozencore         = .false.
     DECinfo%ncalc              = 0
@@ -1827,6 +1826,7 @@ CONTAINS
     DECinfo%PairMinDist             = 3.0E0_realk/bohr_to_angstrom  ! 3 Angstrom
     DECinfo%pairFOthr               =  0.0_realk
     DECinfo%PairEstimate            = .true.
+    DECinfo%OnlyPairEstimate        = .false.
     DECinfo%PairEstimateIgnore      = .false.
     DECinfo%EstimateINITradius      = 2.0E0_realk/bohr_to_angstrom
     DECinfo%EstimateInitAtom        = 1
