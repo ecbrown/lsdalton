@@ -2747,7 +2747,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
                call get_t1_matrices(MyLsitem,t1(iter_idx),Co,Cv,xo,yo,xv,yv,fock,t1fock,.true.)
             end select
          else
-            t1fock%elm2=fock%elm2
+            call tensor_cp_data(fock,t1fock)
          end if T1Related
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_t1_trafo, &
@@ -3616,7 +3616,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             !   &,no,nv,nb,MyLsItem)
             call get_ccsd_multipliers_parallel(omega1(use_i),o2,m2&
                 &,ml4,t1(use_i),tl2,t1fock,xo,yo,xv,yv&
-                &,no,nv,nb,MyLsItem)
+                &,no,nv,nb,iter,MyLsItem)
          else
             print *,"The multipliers integral direct scheme is not implemented yet! Quitting..."
             stop 0

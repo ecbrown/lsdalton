@@ -55,6 +55,7 @@ module decmpi_module
        & mpi_dec_fullinfo_master_to_slaves_precursor,&
        & wake_slaves_for_simple_mo,&
        & get_slaves_to_simple_par_mp2_res,&
+       & get_slaves_ccsd_multipliers_parallel,&
        & check_job, &
        & mpi_communicate_MyFragment_f12
 #else
@@ -3120,6 +3121,94 @@ contains
      endif
 
   end subroutine get_slaves_to_simple_par_mp2_res
+
+  !> Communicate data for ccsd residual to the slaves
+  !>
+  !> Author:  Dmytro Bykov
+  !> Date:    January 2016
+  subroutine get_slaves_ccsd_multipliers_parallel(rho1,rho2,tmp1,integral,&
+                                           &t1,t2,m1,m2,&
+                                           &xo,yo,xv,yv,&
+                                           &fo,iter)
+     implicit none
+
+     type(tensor),intent(inout) :: rho1,rho2
+     type(tensor),intent(inout) :: tmp1
+     type(tensor),intent(inout) :: integral
+     type(tensor),intent(inout) :: t1,t2,m1,m2
+     type(tensor),intent(inout) :: xo,yo,xv,yv
+     type(tensor),intent(inout) :: fo
+     
+     logical :: master
+     integer :: addr1(infpar%lg_nodtot)
+     integer :: addr2(infpar%lg_nodtot)
+     integer :: addr3(infpar%lg_nodtot)
+     integer :: addr4(infpar%lg_nodtot)
+     integer :: addr5(infpar%lg_nodtot)
+     integer :: addr6(infpar%lg_nodtot)
+     integer :: addr7(infpar%lg_nodtot)
+     integer :: addr8(infpar%lg_nodtot)
+     integer :: addr9(infpar%lg_nodtot)
+     integer :: addr10(infpar%lg_nodtot)
+     integer :: addr11(infpar%lg_nodtot)
+     integer :: addr12(infpar%lg_nodtot)
+     integer :: addr13(infpar%lg_nodtot)
+     integer :: iter
+
+     master = (infpar%lg_mynum == infpar%master)
+
+     if(master) call ls_mpibcast(CCSD_MULT_PAR,infpar%master,infpar%lg_comm)
+
+     if(master)then
+        addr1 = rho1%addr_p_arr
+        addr2 = rho2%addr_p_arr
+        addr3 = tmp1%addr_p_arr
+        addr4 = integral%addr_p_arr
+        addr5 = t1%addr_p_arr
+        addr6 = t2%addr_p_arr
+        addr7 = m1%addr_p_arr
+        addr8 = m2%addr_p_arr
+        addr9 = xo%addr_p_arr
+        addr10 = yo%addr_p_arr
+        addr11 = xv%addr_p_arr
+        addr12 = yv%addr_p_arr
+        addr13 = fo%addr_p_arr
+     endif
+
+     call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+     call ls_mpi_buffer(addr1,infpar%lg_nodtot,infpar%master)
+     call ls_mpi_buffer(addr2,infpar%lg_nodtot,infpar%master)
+     call ls_mpi_buffer(addr3,infpar%lg_nodtot,infpar%master)
+     call ls_mpi_buffer(addr4,infpar%lg_nodtot,infpar%master)
+     call ls_mpi_buffer(addr5,infpar%lg_nodtot,infpar%master)
+     call ls_mpi_buffer(addr6,infpar%lg_nodtot,infpar%master)
+     call ls_mpi_buffer(addr7,infpar%lg_nodtot,infpar%master)
+     call ls_mpi_buffer(addr8,infpar%lg_nodtot,infpar%master)
+     call ls_mpi_buffer(addr9,infpar%lg_nodtot,infpar%master)
+     call ls_mpi_buffer(addr10,infpar%lg_nodtot,infpar%master)
+     call ls_mpi_buffer(addr11,infpar%lg_nodtot,infpar%master)
+     call ls_mpi_buffer(addr12,infpar%lg_nodtot,infpar%master)
+     call ls_mpi_buffer(addr13,infpar%lg_nodtot,infpar%master)
+     call ls_mpi_buffer(iter,infpar%master)
+     call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+
+     if(.not.master)then
+       rho1     = get_tensor_from_parr(addr1(infpar%lg_mynum+1))
+       rho2     = get_tensor_from_parr(addr2(infpar%lg_mynum+1))
+       tmp1     = get_tensor_from_parr(addr3(infpar%lg_mynum+1))
+       integral = get_tensor_from_parr(addr4(infpar%lg_mynum+1))
+       t1       = get_tensor_from_parr(addr5(infpar%lg_mynum+1))
+       t2       = get_tensor_from_parr(addr6(infpar%lg_mynum+1))
+       m1       = get_tensor_from_parr(addr7(infpar%lg_mynum+1))
+       m2       = get_tensor_from_parr(addr8(infpar%lg_mynum+1))
+       xo       = get_tensor_from_parr(addr9(infpar%lg_mynum+1))
+       yo       = get_tensor_from_parr(addr10(infpar%lg_mynum+1))
+       xv       = get_tensor_from_parr(addr11(infpar%lg_mynum+1))
+       yv       = get_tensor_from_parr(addr12(infpar%lg_mynum+1))
+       fo       = get_tensor_from_parr(addr13(infpar%lg_mynum+1))
+     endif
+  
+   end subroutine get_slaves_ccsd_multipliers_parallel
 
 #endif
 

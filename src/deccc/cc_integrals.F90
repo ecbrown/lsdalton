@@ -2985,6 +2985,8 @@ contains
           call time_start_phase(PHASE_WORK, ttot = time_int1 )
           time_int1_tot = time_int1_tot + time_int1
 
+          !call print_norm(Cint,"Integral UNIQUE",print_on_rank=0)
+          !call print_norm(w1,nb**4*i8," NORM of the integral bbb :")
 
 #ifdef VAR_MPI
           if( .not.(collective.or.mem_saving).and.alloc_in_dummy )then
@@ -3235,7 +3237,6 @@ contains
           call time_start_phase(PHASE_WORK, ttot = time_int1 )
           time_int1_tot = time_int1_tot + time_int1
 
-          !call print_norm(Cint,"Integral",print_on_rank=0)
 
           call time_start_phase(PHASE_WORK, twall = time_cont1 )
           call tensor_ainit( int1, [nb,la,lg,n1], 4, local=local, atype="TDAR", tdims=[bs,as,gs,n1s] )
