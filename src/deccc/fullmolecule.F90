@@ -52,7 +52,7 @@ module full_molecule
        & molecule_mo_f12,calculate_fullmolecule_memory,&
        & dec_get_density_matrix_from_file, get_num_electrons,&
        & get_num_atoms,get_num_basis_functions,&
-       & get_num_aux_basis_functions
+       & get_num_aux_basis_functions,lccx_init_molecule
 
   private 
 
@@ -111,10 +111,8 @@ contains
        if(.NOT. present(D)) then
           call lsquit("ERROR: (molecule_init_from_files) : Density needs to be present for F12 calc",-1)
        end if
-       IF( (.not. DECinfo%full_molecular_cc) .or. DECinfo%snoop)THEN
-          !> F12 Fock matrices in MO basis
-          call molecule_mo_f12(molecule,mylsitem,D)
-       ENDIF
+       !> F12 Fock matrices in MO basis
+       call molecule_mo_f12(molecule,mylsitem,D)
     end if
 
     
@@ -281,31 +279,31 @@ contains
     write(DECinfo%output,*)
     if(molecule%nMO /= molecule%nbasis) then ! subsystem
 
-       write(DECinfo%output,'(/,a)') '-- Subsystem info --'
-       write(DECinfo%output,'(/,a,i6)') 'SUB: Overall charge of molecule : ',nint(mylsitem%input%molecule%charge)
-       write(DECinfo%output,'(/,a,i6)') 'SUB: Number of electrons        : ',molecule%nelectrons
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of atoms            : ',molecule%natoms
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of basis func.      : ',molecule%nbasis
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of aux. basis func. : ',molecule%nauxbasis
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of core orbitals    : ',molecule%ncore
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of valence orbitals : ',molecule%nval
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of occ. orbitals    : ',molecule%nocc
-       write(DECinfo%output,'(a,i6)')   'SUB: Number of virt. orbitals   : ',molecule%nvirt
+       write(DECinfo%output,'(/,4X,a)') '-- Subsystem info --'
+       write(DECinfo%output,'(/,4X,a,i6)') 'SUB: Overall charge of molecule : ',nint(mylsitem%input%molecule%charge)
+       write(DECinfo%output,'(/,4X,a,i6)') 'SUB: Number of electrons        : ',molecule%nelectrons
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of atoms            : ',molecule%natoms
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of basis func.      : ',molecule%nbasis
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of aux. basis func. : ',molecule%nauxbasis
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of core orbitals    : ',molecule%ncore
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of valence orbitals : ',molecule%nval
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of occ. orbitals    : ',molecule%nocc
+       write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of virt. orbitals   : ',molecule%nvirt
 
     else      ! full molecule
 
-       write(DECinfo%output,'(/,a)') '-- Full molecular info --'
-       write(DECinfo%output,'(/,a,i6)') 'FULL: Overall charge of molecule : ',nint(mylsitem%input%molecule%charge)
-       write(DECinfo%output,'(/,a,i6)') 'FULL: Number of electrons        : ',molecule%nelectrons
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of atoms            : ',molecule%natoms
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of basis func.      : ',molecule%nbasis
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of aux. basis func. : ',molecule%nauxbasis
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of core orbitals    : ',molecule%ncore
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of valence orbitals : ',molecule%nval
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of occ. orbitals    : ',molecule%nocc
-       write(DECinfo%output,'(a,i6)')   'FULL: Number of virt. orbitals   : ',molecule%nvirt
-       write(DECinfo%output,'(a,g9.2)') 'FULL: Local memory use type full : ',memory_use
-       write(DECinfo%output,'(a,L)')    'FULL: Distribute matrices        : ',molecule%mem_distributed
+       write(DECinfo%output,'(/,4X,a)') '-- Full molecular info --'
+       write(DECinfo%output,'(/,4X,a,i6)') 'FULL: Overall charge of molecule : ',nint(mylsitem%input%molecule%charge)
+       write(DECinfo%output,'(/,4X,a,i6)') 'FULL: Number of electrons        : ',molecule%nelectrons
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of atoms            : ',molecule%natoms
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of basis func.      : ',molecule%nbasis
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of aux. basis func. : ',molecule%nauxbasis
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of core orbitals    : ',molecule%ncore
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of valence orbitals : ',molecule%nval
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of occ. orbitals    : ',molecule%nocc
+       write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of virt. orbitals   : ',molecule%nvirt
+       write(DECinfo%output,'(4X,a,g9.2)') 'FULL: Local memory use type full : ',memory_use
+       write(DECinfo%output,'(4X,a,L)')    'FULL: Distribute matrices        : ',molecule%mem_distributed
 
     end if
     write(DECinfo%output,*)
@@ -504,37 +502,44 @@ contains
     type(fullmolecule), intent(inout) :: molecule
     !> LSitem
     type(lsitem), intent(inout) :: mylsitem
+
     integer :: nbasis
     logical :: fock_exist, loc
-    integer :: tdim(2)
+    integer :: tdim(2), errc
+    type(tensor_Ext_Fhandle) :: fh
 
     loc = .not.molecule%mem_distributed
     tdim = [mol_block_size,mol_block_size]
 
     ! Init stuff
     nbasis = molecule%nbasis
-    call tensor_minit(molecule%fock,[nbasis,nbasis],2, local=loc, atype="TDPD",tdims=tdim)
+    call tensor_minit(molecule%fock,[nbasis,nbasis],2, local=loc, atype="TDAR",tdims=tdim)
     inquire(file='fock.restart',exist=fock_exist)
+
 
     ! Read or construct fock matrix
     ! *****************************
     if(fock_exist) then
 
+       ! Init external file handle with 2 64bit integers offset
+       call tensor_Ext_Fhandle_init(fh,trim('fock.restart'),8*2,label="AO Fock")
+
        ! Read Fock matrix from file
-       if( .not. loc) print *,"WARNING(molecule_get_fock): reading to dense, this should be MPI I/O"
        write(DECinfo%output,*) 'Reading Fock matrix from file fock.restart...'
        write(DECinfo%output,*)
-       call dec_read_mat_from_file('fock.restart',nbasis,nbasis,molecule%fock%elm2)
+
+       ! Read file into the tensor format
+       errc = tensor_read(molecule%fock,ext_file=fh)
+
+       if(errc /= 0) call lsquit("ERROR(molecule_get_fock): reading fock matrix failed",DECinfo%output)
+
+       call tensor_Ext_Fhandle_free(fh)
 
     else
 
        call lsquit('molecule_get_fock: Fock matrix does not exist!',-1)
 
     end if
-
-    if(.not.loc)then
-       call tensor_mv_dense2tiled(molecule%fock,.true.,dealloc_local=.true.)
-    endif
 
   end subroutine molecule_get_fock
 
@@ -626,26 +631,14 @@ contains
     implicit none
     type(fullmolecule), intent(inout) :: molecule
     type(lsitem), intent(inout) :: mylsitem
-    integer :: nbasis
-    real(realk),pointer :: C(:,:)
-
-    nbasis = molecule%nbasis
 
     ! Get Fock matrix
     call molecule_get_fock(molecule,mylsitem)
-
-    ! Get orbitals
-    call mem_alloc(C,nbasis,nbasis)
-    IF(DECinfo%use_canonical)THEN
-       call dec_read_mat_from_file('cmo_orbitals.u',nbasis,nbasis,C)       
-    ELSE
-       call dec_read_mat_from_file('lcm_orbitals.u',nbasis,nbasis,C)
-    ENDIF
-    call molecule_generate_basis(molecule,C)
-    call mem_dealloc(C)
+    
+    ! Get basis from file
+    call molecule_generate_basis_file(molecule)
 
   end subroutine molecule_get_reference_state
-
 
 
 
@@ -658,7 +651,8 @@ contains
     type(fullmolecule), intent(inout) :: molecule
     !> LSitem
     type(lsitem), intent(inout) :: mylsitem
-
+    !
+    logical :: DOI
 
     if(DECinfo%use_abs_overlap)then
 
@@ -669,9 +663,9 @@ contains
        call mem_alloc(molecule%ov_abs_overlap,molecule%nocc,molecule%nvirt)
 
        molecule%ov_abs_overlap=0.0E0_realk
-
+       DOI = .FALSE. !Do differentail overlap integral 
        call II_get_AbsoluteValue_overlap(DECinfo%output,6,Mylsitem%SETTING,molecule%nbasis,&
-          &molecule%nocc,molecule%nvirt,molecule%Co%elm2,molecule%Cv%elm2,molecule%ov_abs_overlap)
+          &molecule%nocc,molecule%nvirt,molecule%Co%elm2,molecule%Cv%elm2,molecule%ov_abs_overlap,DOI)
 
     endif
 
@@ -708,7 +702,7 @@ contains
 !       call dec_read_mat_tensor_from_file('carmommatrix',nbasis,nbasis,molecule%carmom,3)
 !    else
        ! Calculate carmom matrix from scratch
-       write(DECinfo%output,*) 'Calculating carmom matrix for DEC calculation...'
+       write(DECinfo%output,'(4X,A)') 'Calculating carmom matrix for DEC calculation...'
        call mat_init(XYZmat(1),nbasis,nbasis) !overlap matrix
        call mat_init(XYZmat(2),nbasis,nbasis) !X matrix
        call mat_init(XYZmat(3),nbasis,nbasis) !Y matrix
@@ -1106,6 +1100,62 @@ contains
   end subroutine molecule_get_atomic_sizes
 
   !> \brief Set occupied and virtual MO orbitals in molecule type
+  subroutine molecule_generate_basis_file(molecule)
+
+    implicit none
+    !> Full molecule info
+    type(fullmolecule), intent(inout) :: molecule
+    integer :: nbasis,nocc,nvirt,i,j,k
+    integer :: tdim(2)
+    logical :: loc
+    integer :: offset, errc
+    character(14) :: fname
+    type(tensor_Ext_Fhandle) :: fh
+
+    loc = .not.molecule%mem_distributed
+    tdim = [mol_block_size,mol_block_size]
+
+    nbasis = molecule%nbasis
+    nocc = molecule%nocc
+    nvirt = molecule%nvirt
+
+    if(DECinfo%use_canonical)then
+       fname = 'cmo_orbitals.u'
+    else
+       fname = 'lcm_orbitals.u'
+    endif
+
+    ! Read occupied block
+    call tensor_minit(molecule%Co,[nbasis,nocc ],2, local=loc, atype="TDAR",tdims=tdim)
+
+    ! Init external file handle with 2 64bit integers offset
+    call tensor_Ext_Fhandle_init(fh,fname, 8*2, label = fname(1:12)//" occ")
+
+    ! Read file into the tensor format
+    errc = tensor_read(molecule%Co,ext_file=fh)
+
+    if(errc /= 0) call lsquit("ERROR(molecule_generate_basis_file): reading occ orbitals failed",DECinfo%output)
+
+    call tensor_Ext_Fhandle_free(fh)
+
+
+
+    ! Read Virtual Block
+    call tensor_minit(molecule%Cv,[nbasis,nvirt],2, local=loc, atype="TDAR",tdims=tdim)
+
+    ! Init external file handle with 2 64bit integers + nbasis * nocc * double precision offset
+    call tensor_Ext_Fhandle_init(fh,fname, 8*2+nocc*nbasis*8, label = fname(1:12)//" vir")
+
+    ! Read file into the tensor format
+    errc = tensor_read(molecule%Cv,ext_file=fh)
+
+    if(errc /= 0) call lsquit("ERROR(molecule_generate_basis_file): reading virt orbitals failed",DECinfo%output)
+
+    call tensor_Ext_Fhandle_free(fh)
+
+  end subroutine molecule_generate_basis_file
+
+  !> \brief Set occupied and virtual MO orbitals in molecule type
   subroutine molecule_generate_basis(molecule,C)
 
     implicit none
@@ -1183,8 +1233,8 @@ contains
      !     & molecule%fock,molecule%oofock)
 
      call tensor_minit(tmp, [nbasis,nocc], 2, local=loc, atype='TDAR',tdims=tdim  )
-     call tensor_contract(1.0E0_realk,molecule%fock,molecule%Co,[2],[1],1,0.0E0_realk,tmp,ord,force_sync=.true.)
-     call tensor_contract(1.0E0_realk,molecule%Co,tmp,[1],[1],1,0.0E0_realk,molecule%oofock,ord,force_sync=.true.)
+     call tensor_contract(tmp,"T(alpha,j)=F(alpha,beta)*C(beta,j)",molecule%fock,molecule%Co,force_sync=.true.)
+     call tensor_contract(molecule%oofock,"F(i,j)=C(alpha,i)*T(alpha,j)",molecule%Co,tmp,force_sync=.true.)
      call tensor_free(tmp)
 
 
@@ -1194,8 +1244,8 @@ contains
      !     & molecule%fock,molecule%qqfock)
 
      call tensor_minit(tmp, [nbasis,nvirt], 2, local=loc, atype='TDAR',tdims=tdim  )
-     call tensor_contract(1.0E0_realk,molecule%fock,molecule%Cv,[2],[1],1,0.0E0_realk,tmp,ord,force_sync=.true.)
-     call tensor_contract(1.0E0_realk,molecule%Cv,tmp,[1],[1],1,0.0E0_realk,molecule%vvfock,ord,force_sync=.true.)
+     call tensor_contract(tmp,"T(alpha,b)=F(alpha,beta)*C(beta,b)",molecule%fock,molecule%Cv,force_sync=.true.)
+     call tensor_contract(molecule%vvfock,"F(a,b)=C(alpha,a)*T(alpha,b)",molecule%Cv,tmp,force_sync=.true.)
      call tensor_free(tmp)
 
   end subroutine molecule_mo_fock
@@ -1422,7 +1472,7 @@ contains
     call mem_dealloc(Dfull)
 
   end subroutine dec_get_density_matrix_from_file
-  
+
 
   ! THIS ROUTINE SHOULD BE RECONSIDERED IF WE FIND A GOOD ORBITAL INTERACTION MATRIX TO USE
   ! FOR FRAGMENT EXPANSION:   
@@ -1480,5 +1530,54 @@ contains
 !!$
 !!$  end subroutine molecule_get_interaction_matrices
 
+  subroutine lccx_init_molecule(molecule,ls,restart,D,F)
+     
+     implicit none
+     
+     type(fullmolecule) :: molecule
+     !> Integral settings
+     type(lsitem), intent(inout) :: ls
+     !> Restarting from HF and response 
+     logical, intent(in) :: restart
+     !> density and AO-fock matrices
+     type(Matrix), intent(inout) :: D, F
+
+     logical :: loc
+     integer :: tdim(2)
+
+     ! Init basic info (molecular dimensions etc.)
+     call molecule_init_basics(molecule,ls)       
+
+     if (restart) then
+        ! Get density matrix
+        call dec_get_density_matrix_from_file(Molecule%nbasis,D)
+
+        ! Get Fock matrix
+        call molecule_get_fock(molecule,ls)
+     else
+        ! Copy Fock matrix to molecule structure
+        loc = .not.molecule%mem_distributed
+        tdim = [mol_block_size,mol_block_size]
+
+        !FIXME: Avoid the mat_to_full and distribute it directly as tensor
+        call tensor_minit(molecule%fock,[F%nrow,F%ncol],2, local=loc, atype="TDPD",tdims=tdim)
+        call mat_to_full(F, 1.0_realk, molecule%fock%elm2)
+        if(.not.loc)then
+           call tensor_mv_dense2tiled(molecule%fock,.true.,dealloc_local=.true.)
+        endif
+        call mat_free(F)
+     end if
+     
+     call mem_alloc(molecule%PhantomAtom,molecule%nAtoms)
+     call getPhantomAtoms(ls,molecule%PhantomAtom,molecule%nAtoms)
+
+     ! Do not store AO Fock matrix if requested
+     if(DECinfo%noaofock) then
+        write(DECinfo%output,*) 'Warning: Not storing AO Fock matrix to minimize&
+           & memory usage - use at own risk!'
+        call tensor_free(molecule%fock)
+     end if
+
+  end subroutine lccx_init_molecule
 
 end module full_molecule

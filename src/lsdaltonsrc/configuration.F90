@@ -61,6 +61,7 @@ use plt_driver_module
 #ifdef VAR_MPI
 use infpar_module
 use lsmpi_mod
+use lsmpi_bcast
 use lsmpi_type
 use lsmpi_param, only: SPLIT_MPI_MSG,MAX_SIZE_ONE_SIDED
 #endif
@@ -181,6 +182,8 @@ implicit none
   print*,'config_set_default_config:',infpar%inputBLOCKSIZE
 #endif
   config%mat_mem_monitor = .FALSE.
+  config%INFO_SPARSITY = .FALSE.
+  print*,'config%INFO_SPARSITY',config%INFO_SPARSITY
 end subroutine config_set_default_config
 
 !> \brief Wrapper to routines for read input files LSDALTON.INP and MOLECULE.INP.
@@ -415,9 +418,7 @@ DO
                 call lsquit('.NOECONTINCREM must be placed some pointer after .ARH DAVID',-1)
                ENDIF
                config%opt%cfg_saveF0andD0 = .false.
-!#ifdef MOD_UNRELEASED
 !            CASE('.ASYM');       config%opt%cfg_asym = .true.
-!#endif
             CASE('.CHOLESKY');   config%decomp%lowdin_diagonalize = .false.; config%decomp%cholesky_decomp   = .true.
             CASE('.CONFSHIFT');  config%diag%cfg_no_conf_shift = .false.
             CASE('.CONTFAC');    READ(LUCMD,*) config%solver%cfg_arh_contract
@@ -511,7 +512,6 @@ DO
                config%skipscfloop =  .TRUE.
             CASE('.RESTART');    
                config%diag%CFG_restart =  .TRUE.
-               config%opt%add_atoms_start=.FALSE.
             CASE('.CRASHCALC');    config%opt%crashcalc =  .TRUE.
             CASE('.TESTABSVAL');    config%decomp%debugAbsOverlap=.true.
             CASE('.PURIFYRESTARTDENSITY'); config%diag%CFG_purifyrestart =  .TRUE.
@@ -576,7 +576,6 @@ DO
             CASE('.STAB MAXIT'); READ(LUCMD,*) config%decomp%cfg_check_maxit
             CASE('.START');      READ(LUCMD,*) config%opt%cfg_start_guess 
                                  STARTGUESS = .TRUE.
-            CASE('.NOATOMSTART');config%opt%add_atoms_start=.FALSE.
             CASE('.DENSELEVEL2');
                !Use Dense Matrix type in level 2 of Trilevel
                config%opt%DENSELEVEL2=.TRUE.
@@ -1090,8 +1089,8 @@ subroutine DEC_meaningful_input(config)
         if (.not. config%response%tasks%getNTOs) then
            call lsquit("LCCX requires .NTO under **RESPONSE",config%lupri)
         end if
-        if (config%decomp%cfg_rsp_nexcit /= DECinfo%JacobianNumEival) then
-           call lsquit("LCCX requires .NEXCIT and .EXCITATIONENERGIES to be the same",&
+        if (config%decomp%cfg_rsp_nexcit /= DECinfo%ccresp%nexcit) then
+           call lsquit("LCCX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
               & config%lupri)
         end if
      end if
@@ -1141,7 +1140,7 @@ subroutine DEC_meaningful_input(config)
         IF(.NOT.DECinfo%use_canonical)THEN
            ! Turn on LCM scheme
            IF(.NOT.config%decomp%cfg_lcv)THEN
-              WRITE(config%lupri,*)'Warning **DEC and **CC enforces the use of the .LCM keyword'
+              WRITE(config%lupri,'(4X,A)')'Warning **DEC and **CC enforces the use of the .LCM keyword'
               config%decomp%cfg_lcv = .true.
               config%decomp%cfg_lcm=.true.
            ENDIF
@@ -1285,9 +1284,9 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
            config%InteractionEnergy = .true.
         CASE('.PAPITEST')
            config%papitest=.true.
-        CASE('.ACCESS_STREAM')
-           ! Use stream access on all files open with lsopen
-           access_stream = .true.
+        CASE('.NO_ACCESS_STREAM')
+           ! Do not use stream access on all files open with lsopen
+           access_stream = .false.
         CASE('.FORCE_CRASH')
            ! Force program to crash when lsquit is called
            ! It can be use to get a stack on some systems
@@ -1324,13 +1323,15 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
 #ifdef VAR_MPI
         CASE('.SCALAPACKGROUPSIZE');
            READ(LUCMD,*) infpar%ScalapackGroupSize
-        CASE('.SCALAPACKWORKAROUND');
-           infpar%ScalapackWORKAROUND=.TRUE.
         CASE('.SCALAPACKAUTOGROUPSIZE');
            infpar%ScalapackGroupSize = -1
         CASE('.SCALAPACKBLOCKSIZE');  
            print*,'SCALAPACKBLOCKSIZE CHOSEN'
            READ(LUCMD,*) infpar%inputBLOCKSIZE
+        CASE('.SCALAPACKFORCEMEMDIST');
+           infpar%ScalapackFORCEMEMDIST=.TRUE.
+        CASE('.SCALAPACKMPIIO');
+           infpar%ScalapackMPIIO=.TRUE.
 #endif
         CASE('.TIME');                  call SET_LSTIME_PRINT(.TRUE.)
         CASE('.MATMEM');                config%mat_mem_monitor = .TRUE.
@@ -1837,6 +1838,8 @@ SUBROUTINE config_info_input(config,lucmd,readword,word)
      CASE('.DEBUG_SCF_MEM')
         call Set_PrintSCFmemory(.TRUE.)
         call setPrintDFTmem(.TRUE.)
+     CASE('.INFO_SPARSITY')
+        config%INFO_SPARSITY = .true.
      CASE('.DEBUG_MPI_MEM')
         config%mpi_mem_monitor = .true.
      CASE('.DEBUG_ARH_LINTRA')
@@ -3338,8 +3341,8 @@ integer, external :: OMP_GET_NESTED
 !integer, external :: OMP_SET_NESTED
 #endif
 
-   write(config%lupri,*) 'Configuration:'
-   write(config%lupri,*) '=============='
+   write(config%lupri,'(4X,A)') 'Configuration:'
+   write(config%lupri,'(4X,A)') '=============='
 nthreads = 1
 #ifdef VAR_OMP
 !deactivates nested OpenMP behavior - this should be false per default-
@@ -3415,31 +3418,31 @@ config%av%ediis_history_size = config%av%diis_history_size
    ENDIF
    if(ls%input%DO_DFT)THEN
       IF(config%integral%DFT%CS00)THEN
-         WRITE(LUPRI,'(2X,A)')' '
+         WRITE(LUPRI,'(4X,A)')' '
          IF(ABS(config%integral%DFT%CS00SHIFT).LT.1.0E-12)THEN
-            WRITE(LUPRI,'(2X,A)')'Using the Casida-Salahub correction with a Zhan-Nichols-Dixon shift'
+            WRITE(LUPRI,'(4X,A)')'Using the Casida-Salahub correction with a Zhan-Nichols-Dixon shift'
          ELSE
-            WRITE(LUPRI,'(2X,A,D14.6,A)')'Using the Casida-Salahub correction with a shift of ',&
+            WRITE(LUPRI,'(4X,A,D14.6,A)')'Using the Casida-Salahub correction with a shift of ',&
                  & config%integral%DFT%CS00SHIFT,' a.u.'
          ENDIF
       ENDIF
    endif
    if(ls%input%DO_DFT)then
-      WRITE(LUPRI,'(2X,A)')' '
-      WRITE(LUPRI,'(2X,A)')'The Exchange-Correlation Grid specifications:'
+      WRITE(LUPRI,'(4X,A)')' '
+      WRITE(LUPRI,'(4X,A)')'The Exchange-Correlation Grid specifications:'
       SELECT CASE(config%integral%DFT%RADIALGRID)
       case(1)
-         WRITE(LUPRI,'(2X,A)')'Radial Quadrature : GC2 scheme'
-         WRITE(LUPRI,'(2X,A)')'                    Gauss-Chebyshev quadrature of second kind that we' 
-         WRITE(LUPRI,'(2X,A)')'                    use to generate (GC2)'
+         WRITE(LUPRI,'(4X,A)')'Radial Quadrature : GC2 scheme'
+         WRITE(LUPRI,'(4X,A)')'                    Gauss-Chebyshev quadrature of second kind that we' 
+         WRITE(LUPRI,'(4X,A)')'                    use to generate (GC2)'
       case(2)
-         WRITE(LUPRI,'(2X,A)')'Radial Quadrature : LMG scheme'
-         WRITE(LUPRI,'(2X,A)')'                    Radial grid as proposed by R. Lindh, P.A. Malmqvist'
-         WRITE(LUPRI,'(2X,A)')'                    and L. Gagliardi. Theor. Chem. Acc. (2001) 106, 178'
+         WRITE(LUPRI,'(4X,A)')'Radial Quadrature : LMG scheme'
+         WRITE(LUPRI,'(4X,A)')'                    Radial grid as proposed by R. Lindh, P.A. Malmqvist'
+         WRITE(LUPRI,'(4X,A)')'                    and L. Gagliardi. Theor. Chem. Acc. (2001) 106, 178'
       case(3)
-         WRITE(LUPRI,'(2X,A)')'Radial Quadrature : Treutler-Ahlrichs M4-T2 scheme'
-         WRITE(LUPRI,'(2X,A)')'                    (J. Chem. Phys. (1995) 102, 346).'
-         WRITE(LUPRI,'(2X,A)')'                    Implies also that the angular integration &
+         WRITE(LUPRI,'(4X,A)')'Radial Quadrature : Treutler-Ahlrichs M4-T2 scheme'
+         WRITE(LUPRI,'(4X,A)')'                    (J. Chem. Phys. (1995) 102, 346).'
+         WRITE(LUPRI,'(4X,A)')'                    Implies also that the angular integration &
               &quality becomes Z-dependant'
       CASE DEFAULT
          WRITE (LUPRI,*)'RADIAL GRID TYPE: ',config%integral%DFT%RADIALGRID,' not recognized'
@@ -3447,28 +3450,28 @@ config%av%ediis_history_size = config%av%diis_history_size
       END SELECT
       SELECT CASE(config%integral%DFT%PARTITIONING)
       case(1) 
-         WRITE(LUPRI,'(2X,A)')'Space partitioning: Stratmann-Scuseria-Frisch partitioning scheme'
-         WRITE(LUPRI,'(2X,A)')'                    Chem. Phys. Lett. (1996) vol. 213 page 257'
+         WRITE(LUPRI,'(4X,A)')'Space partitioning: Stratmann-Scuseria-Frisch partitioning scheme'
+         WRITE(LUPRI,'(4X,A)')'                    Chem. Phys. Lett. (1996) vol. 213 page 257'
       case(2)
-         WRITE(LUPRI,'(2X,A)')'Space partitioning: Becke partitioning scheme with atomic size correction'
-         WRITE(LUPRI,'(2X,A)')'                    J. Chem. Phys. (1988) vol 88 page 2547'
+         WRITE(LUPRI,'(4X,A)')'Space partitioning: Becke partitioning scheme with atomic size correction'
+         WRITE(LUPRI,'(4X,A)')'                    J. Chem. Phys. (1988) vol 88 page 2547'
       case(3)
-         WRITE(LUPRI,'(2X,A)')'Space partitioning: Becke partitioning scheme without atomic size correction'
-         WRITE(LUPRI,'(2X,A)')'                    J. Chem. Phys. (1988) vol 88 page 2547'
+         WRITE(LUPRI,'(4X,A)')'Space partitioning: Becke partitioning scheme without atomic size correction'
+         WRITE(LUPRI,'(4X,A)')'                    J. Chem. Phys. (1988) vol 88 page 2547'
       case(4)
-         WRITE(LUPRI,'(2X,A)')'Space partitioning: Becke partitioning scheme with atomic size correction'
-         WRITE(LUPRI,'(2X,A)')'                    J. Chem. Phys. (1988) vol 88 page 2547'
-         WRITE(LUPRI,'(2X,A)')'                    Combined with a blockwise handling of grid points'
-         WRITE(LUPRI,'(2X,A)')'                    J. Chem. Phys. (2004) vol 121, page 2915.'
-         WRITE(LUPRI,'(2X,A)')'                    Useful for large molecules.'
+         WRITE(LUPRI,'(4X,A)')'Space partitioning: Becke partitioning scheme with atomic size correction'
+         WRITE(LUPRI,'(4X,A)')'                    J. Chem. Phys. (1988) vol 88 page 2547'
+         WRITE(LUPRI,'(4X,A)')'                    Combined with a blockwise handling of grid points'
+         WRITE(LUPRI,'(4X,A)')'                    J. Chem. Phys. (2004) vol 121, page 2915.'
+         WRITE(LUPRI,'(4X,A)')'                    Useful for large molecules.'
       case(5)
-         WRITE(LUPRI,'(2X,A)')'Space partitioning: Stratmann-Scuseria-Frisch partitioning scheme'
-         WRITE(LUPRI,'(2X,A)')'                    Chem. Phys. Lett. (1996) vol. 213 page 257,'
-         WRITE(LUPRI,'(2X,A)')'                    Combined with a blockwise handling of grid points'
-         WRITE(LUPRI,'(2X,A)')'                    J. Chem. Phys. (2004) vol 121, page 2915.'
-         WRITE(LUPRI,'(2X,A)')'                    Useful for large molecules.'
+         WRITE(LUPRI,'(4X,A)')'Space partitioning: Stratmann-Scuseria-Frisch partitioning scheme'
+         WRITE(LUPRI,'(4X,A)')'                    Chem. Phys. Lett. (1996) vol. 213 page 257,'
+         WRITE(LUPRI,'(4X,A)')'                    Combined with a blockwise handling of grid points'
+         WRITE(LUPRI,'(4X,A)')'                    J. Chem. Phys. (2004) vol 121, page 2915.'
+         WRITE(LUPRI,'(4X,A)')'                    Useful for large molecules.'
       case(6)
-         WRITE(LUPRI,'(2X,A)')'Using CARTESIAN partitioning, currently NOT working - not implemented'
+         WRITE(LUPRI,'(4X,A)')'Using CARTESIAN partitioning, currently NOT working - not implemented'
          call lsquit('CARTESIAN partitioning, currently NOT working - not implemented',lupri)
       CASE DEFAULT
          WRITE (LUPRI,*)'PARTITIONING TYPE: ',config%integral%DFT%PARTITIONING,' not recognized'
@@ -3476,7 +3479,7 @@ config%av%ediis_history_size = config%av%diis_history_size
       END SELECT
       IF(.NOT.config%integral%DFT%NOPRUN)THEN
          WRITE(config%LUPRI,*)
-         WRITE (config%LUPRI,'(2X,A)')'We use grid pruning according to Mol. Phys. (1993) vol 78 page 997'
+         WRITE (config%LUPRI,'(4X,A)')'We use grid pruning according to Mol. Phys. (1993) vol 78 page 997'
       ENDIF
       WRITE(config%LUPRI,*)
       WRITE (config%LUPRI,'(4X,A,D11.4)') ' DFT LSint Radial integration threshold:  ',config%integral%DFT%RADINT
@@ -3492,9 +3495,9 @@ config%av%ediis_history_size = config%av%diis_history_size
            & ' The Exact Exchange Factor             :', config%integral%exchangeFactor
    endif
    if (config%opt%cfg_density_method == config%opt%cfg_f2d_arh .and. (.not. config%davidSCF%arh_davidson )) then
-      WRITE(config%LUPRI,*)
-      write (config%lupri,*) '  You have requested Augmented Roothaan-Hall optimization'
-      write (config%lupri,*) '  => explicit averaging is turned off!'
+      WRITE(config%LUPRI,'(A)')
+      write (config%lupri,'(4X,A)') 'You have requested Augmented Roothaan-Hall optimization'
+      write (config%lupri,'(4X,A)') '=> explicit averaging is turned off!'
       config%av%cfg_averaging = config%av%cfg_avg_none
       !if (config%solver%debug_arh) then
       !   write (config%lupri,*) '  Warning: Debugging Augmented Roothaan-Hall'
@@ -3502,18 +3505,20 @@ config%av%ediis_history_size = config%av%diis_history_size
       !   config%solver%cfg_arhterms = .false.
       !endif
       WRITE(config%LUPRI,*)
-      write(config%lupri,"('Expand trust radius if ratio is larger than:          ',F6.2)") config%solver%cfg_arh_expand_crit
-      write(config%lupri,"('Contract trust radius if ratio is smaller than:       ',F6.2)") config%solver%cfg_arh_contract_crit
-      write(config%lupri,"('On expansion, trust radius is expanded by a factor    ',F6.2)") config%solver%cfg_arh_expand
-      write(config%lupri,"('On contraction, trust radius is contracted by a factor',F6.2)") config%solver%cfg_arh_contract
+      write(config%lupri,'(4X,A,F6.2)')'Expand trust radius if ratio is larger than:          ',config%solver%cfg_arh_expand_crit
+      write(config%lupri,'(4X,A,F6.2)')'Contract trust radius if ratio is smaller than:       ',config%solver%cfg_arh_contract_crit
+      write(config%lupri,'(4X,A,F6.2)')'On expansion, trust radius is expanded by a factor    ',config%solver%cfg_arh_expand
+      write(config%lupri,'(4X,A,F6.2)')'On contraction, trust radius is contracted by a factor',config%solver%cfg_arh_contract
       if (config%solver%cfg_arh_truncate) then
          WRITE(config%LUPRI,*)
          if (config%opt%cfg_start_guess == 'H1DIAG' .and. config%solver%cfg_arh_microvecs < 5) then
-            WRITE(config%LUPRI,*) 'H1DIAG does not work well with only few saved microvectors for ARH...'
+            WRITE(config%LUPRI,'(4X,A)') 'H1DIAG does not work well with only few saved microvectors for ARH...'
             config%solver%cfg_arh_microvecs = 5
-            WRITE(config%LUPRI,*) 'Resetting max. size of subspace in ARH linear equations to:', config%solver%cfg_arh_microvecs
+            WRITE(config%LUPRI,'(4X,A,I8)') 'Resetting max. size of subspace in ARH linear equations to:', &
+                 & config%solver%cfg_arh_microvecs
          else        
-            WRITE(config%LUPRI,*) 'Maximum size of subspace in ARH linear equations:', config%solver%cfg_arh_microvecs
+            WRITE(config%LUPRI,'(4X,A,I8)') 'Maximum size of subspace in ARH linear equations:', &
+                 & config%solver%cfg_arh_microvecs
          endif
       endif
    endif
@@ -3521,13 +3526,13 @@ config%av%ediis_history_size = config%av%diis_history_size
    if (config%solver%cfg_2nd_order_all) then
       WRITE(config%LUPRI,*)
       config%av%CFG_averaging = config%av%CFG_AVG_none 
-      write (config%lupri,*) 'You have requested 2nd order optimization => no averaging (no DIIS)!'
+      write (config%lupri,'(4X,A)') 'You have requested 2nd order optimization => no averaging (no DIIS)!'
       config%solver%set_do_2nd_order = .true.
    endif
 
    WRITE(config%LUPRI,*)
-   WRITE(config%LUPRI,"('Density subspace min. method    : ',A)") AVG_NAMES(config%av%CFG_averaging)
-   WRITE(config%LUPRI,"('Density optimization : ',A)") F2D_NAMES(config%opt%CFG_density_method)
+   WRITE(config%LUPRI,'(4X,A,A)')'Density subspace min. method    : ',AVG_NAMES(config%av%CFG_averaging)
+   WRITE(config%LUPRI,'(4X,A,A)')'Density optimization            : ',F2D_NAMES(config%opt%CFG_density_method)
    !if (config%opt%CFG_density_method == config%opt%CFG_F2D_ROOTHAAN) then
    !   cfg_rsp_mostart = .true.
    !   cfg_rsp_moprec = .true.
@@ -3537,26 +3542,27 @@ config%av%ediis_history_size = config%av%diis_history_size
 !==================================================
 
    if (config%diag%cfg_lshift .ne. diag_lshift_none) then
-     WRITE(config%LUPRI,"('with ',A)") SHIFT_NAMES(config%diag%CFG_lshift)
+     WRITE(config%LUPRI,'(4X,A,A)')' with ',SHIFT_NAMES(config%diag%CFG_lshift)
      if (config%diag%cfg_lshift ==diag_lshift_dorth) then
-        WRITE(config%LUPRI,"('  where ',f6.3,' is largest accepted Dorth ratio  grep')") &
-             & config%av%cfg_settings(config%av%CFG_SET_TYPE)%max_dorth_ratio
+        WRITE(config%LUPRI,'(4X,A,f6.3,A)')'  where ',&
+             &config%av%cfg_settings(config%av%CFG_SET_TYPE)%max_dorth_ratio,&
+             &' is largest accepted Dorth ratio  grep'
      endif
    endif
 
    if (config%diag%cfg_custom_shift) then
       write(config%lupri,*)
-      write(config%lupri,"(i3,' levelshifts with the values')") config%diag%cfg_nshifts
+      write(config%lupri,'(4X,i3,A)') config%diag%cfg_nshifts,' levelshifts with the values'
       do i = 1, config%diag%cfg_nshifts
-         write(config%lupri,"(f5.2)") config%diag%cfg_levelshifts(i)
+         write(config%lupri,"(4X,f5.2)") config%diag%cfg_levelshifts(i)
       enddo
-      write(config%lupri, "('have been requested.')")
+      write(config%lupri,'(4X,A)')'have been requested.'
    endif
 
    !find the maximum number of stored vectors
    config%av%cfg_settings%max_history_size = config%av%diis_history_size
    WRITE(config%LUPRI,*)
-   WRITE(config%LUPRI,*) 'Maximum size of Fock/density queue in averaging:', &
+   WRITE(config%LUPRI,'(4X,A,i5)') 'Maximum size of Fock/density queue in averaging:', &
       &  config%av%cfg_settings(config%av%CFG_SET_type)%max_history_size
 
    if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then
@@ -3618,11 +3624,11 @@ config%av%ediis_history_size = config%av%diis_history_size
       endif 
       config%integral%nelectrons = config%decomp%NOCCA + config%decomp%NOCCB
       WRITE(config%LUPRI,*)
-      write(LUPRI,'(/,1x,a)') '--------------------------'
-      write(LUPRI,'(1x,a)')   '<Unrestricted calculation>'
-      write(LUPRI,'(1x,a)')   '--------------------------'
-      write(LUPRI,'(1x,a,i6)')   'ALPHA spin occupancy =',config%decomp%nocca
-      write(LUPRI,'(1x,a,i6,/)') 'BETA  spin occupancy =',config%decomp%noccb
+      write(LUPRI,'(/,4x,a)') '--------------------------'
+      write(LUPRI,'(4x,a)')   '<Unrestricted calculation>'
+      write(LUPRI,'(4x,a)')   '--------------------------'
+      write(LUPRI,'(4x,a,i6)')   'ALPHA spin occupancy =',config%decomp%nocca
+      write(LUPRI,'(4x,a,i6,/)') 'BETA  spin occupancy =',config%decomp%noccb
       call mat_select_type(mtype_unres_dense,lupri)
    else IF(config%decomp%nactive /= 0 .or. config%decomp%cfg_unres) THEN
       !unrestricted SCF if Nelec uneven or if cfg_unres=.true.
@@ -3639,8 +3645,8 @@ config%av%ediis_history_size = config%av%diis_history_size
       config%diag%nocca = config%decomp%NOCCA
       config%diag%noccb = config%decomp%NOCCb
       if(config%integral%nelectrons /= 0) then
-WRITE(config%LUPRI,*)
-write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stinne'
+         WRITE(config%LUPRI,*)
+         write(config%lupri,'(4X,A)') 'WARNING WARNING WARNING spin check commented out!!! /Stinne'
 
 !FIXME: What should be here?? What does spin mean here??? What do we actually
 !want to check???
@@ -3702,27 +3708,27 @@ write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stin
        call dft_dogga_dometa(dogga,dometa)
        IF (dogga.OR.dometa) THEN
 #ifndef VAR_XCFUN
-        write(LUPRI,'(1x,a)')   'The current gga or meta-gga calculation is unrestricted.'
-        write(LUPRI,'(1x,a)')   'Unrestricted calculations require the use of XCFUN.'
-        write(LUPRI,'(1x,a)')   'Recompile the code with XCFUN turned on to run unrestriced calculations.'
+        write(LUPRI,'(4x,a)')   'The current gga or meta-gga calculation is unrestricted.'
+        write(LUPRI,'(4x,a)')   'Unrestricted calculations require the use of XCFUN.'
+        write(LUPRI,'(4x,a)')   'Recompile the code with XCFUN turned on to run unrestriced calculations.'
         call lsquit('Unrestricted calculations require the use of XCFUN',-1)
 #endif
         IF (.NOT.CONFIG%INTEGRAL%DFT%XCFUN) THEN
-          write(LUPRI,'(1x,a)')   'The current gga or meta-gga calculation is unrestricted.'
-          write(LUPRI,'(1x,a)')   'Unrestricted calculations require the use of XCFUN.'
-          write(LUPRI,'(1x,a)')   'Remove keyword .PSFUN under **GENERAL to run unrestriced calculations.'
+          write(LUPRI,'(4x,a)')   'The current gga or meta-gga calculation is unrestricted.'
+          write(LUPRI,'(4x,a)')   'Unrestricted calculations require the use of XCFUN.'
+          write(LUPRI,'(4x,a)')   'Remove keyword .PSFUN under **GENERAL to run unrestriced calculations.'
           CALL LSQUIT('Unrestricted calculations require the use of XCFUN',lupri)
         ENDIF
        ENDIF
       ENDIF
       WRITE(config%LUPRI,*)
-      write(LUPRI,'(/,1x,a)') '--------------------------'
-      write(LUPRI,'(1x,a)')   '<Unrestricted calculation>'
-      write(LUPRI,'(1x,a)')   '--------------------------'
+      write(LUPRI,'(/,4x,a)') '--------------------------'
+      write(LUPRI,'(4x,a)')   '<Unrestricted calculation>'
+      write(LUPRI,'(4x,a)')   '--------------------------'
       if(config%decomp%spin == 2) &
-           & write(LUPRI,'(1x,a)') 'Spin symmetry = Triplet'
-      write(LUPRI,'(1x,a,i6)')   'ALPHA spin occupancy =', config%decomp%nocca
-      write(LUPRI,'(1x,a,i6,/)') 'BETA  spin occupancy =', config%decomp%noccb
+           & write(LUPRI,'(4x,a)') 'Spin symmetry = Triplet'
+      write(LUPRI,'(4x,a,i6)')   'ALPHA spin occupancy =', config%decomp%nocca
+      write(LUPRI,'(4x,a,i6,/)') 'BETA  spin occupancy =', config%decomp%noccb
 
       !fixme: should be available for other matrix types as well
       call mat_select_type(mtype_unres_dense,lupri)
@@ -3742,7 +3748,7 @@ write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stin
          CASE('SLOPP'); conv_factor = 1.0E-4_realk
          CASE DEFAULT
          WRITE(config%LUPRI,*)
-         WRITE (LUPRI,'(/,3A,/)') ' Keyword "',config%opt%cfg_convdyn_type,&
+         WRITE (LUPRI,'(/,4X,3A,/)') ' Keyword "',config%opt%cfg_convdyn_type,&
               & '" not recognized with .CONVDYN'
          WRITE (LUPRI,*) 'Options are TIGHT, STANDARD, and SLOPPY.'
          CALL lsQUIT('Illegal keyword with .CONVDYN',config%lupri)
@@ -3751,8 +3757,8 @@ write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stin
       IF(conv_factor*inverse_std_conv_factor.LT.0.9)THEN
          Write(config%LUPRI,'(A)')' '
          IF(.NOT.DECinfo%HFrestart)THEN
-            Write(config%LUPRI,'(A)')' Due to the tightend SCF convergence threshold we also tighten the integral Threshold'
-            Write(config%LUPRI,*)'with a factor:',conv_factor*inverse_std_conv_factor
+            Write(config%LUPRI,'(4X,A)')'Due to the tightend SCF convergence threshold we also tighten the integral Threshold'
+            Write(config%LUPRI,'(4X,A,F14.6)')'with a factor:',conv_factor*inverse_std_conv_factor
             ls%input%dalton%THRESHOLD = conv_factor*inverse_std_conv_factor*ls%input%dalton%THRESHOLD
             config%integral%THRESHOLD = conv_factor*inverse_std_conv_factor*config%integral%THRESHOLD
             ls%setting%scheme%THRESHOLD = conv_factor*inverse_std_conv_factor*ls%setting%scheme%THRESHOLD
@@ -3768,11 +3774,11 @@ write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stin
       endif
 
       WRITE(lupri,*)
-      WRITE(config%LUPRI,"('Dynamic convergence threshold for gradient: ',E10.2)") &
+      WRITE(config%LUPRI,'(4X,A,E10.2)')'Dynamic convergence threshold for gradient: ',&
            & config%opt%set_convergence_threshold
    else
       WRITE(lupri,*)
-      WRITE(config%LUPRI,"('Convergence threshold for gradient: ',E10.2)") &
+      WRITE(config%LUPRI,'(4X,A,E10.2)')'Convergence threshold for gradient        : ',&
            & config%opt%set_convergence_threshold
    endif
 
@@ -3782,35 +3788,35 @@ write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stin
    if (config%decomp%cfg_startvectors) then
       if (config%decomp%cfg_no_of_startvectors < config%decomp%cfg_rsp_nexcit) then
          WRITE(config%LUPRI,*)
-         WRITE(config%LUPRI,"('WARNING: Number of start vectors smaller than number of excitation energies!')")
-         WRITE(config%LUPRI,"('Resetting .NSTART to match .NEXCI')")
+         WRITE(config%LUPRI,'(4X,A)')'WARNING: Number of start vectors smaller than number of excitation energies!'
+         WRITE(config%LUPRI,'(4X,A)')'Resetting .NSTART to match .NEXCI'
          config%decomp%cfg_no_of_startvectors = config%decomp%cfg_rsp_nexcit
       else if (config%decomp%cfg_no_of_startvectors < config%decomp%cfg_hessian_nvec) then
          WRITE(config%LUPRI,*)
-         WRITE(config%LUPRI,"('WARNING: Number of start vectors smaller than number of requested Hessian eigenvalues!')")
-         WRITE(config%LUPRI,"('Resetting .NSTART to match .HESVEC')")
+         WRITE(config%LUPRI,'(4X,A)')'WARNING: Number of start vectors smaller than number of requested Hessian eigenvalues!'
+         WRITE(config%LUPRI,'(4X,A)')'Resetting .NSTART to match .HESVEC'
          config%decomp%cfg_no_of_startvectors = config%decomp%cfg_hessian_nvec
       endif
       if (config%decomp%cfg_homolumo_maxit < 100*config%decomp%cfg_no_of_startvectors) then
          WRITE(config%LUPRI,*)
-         WRITE(config%LUPRI,"('Increasing max. no. of HOMO-LUMO iterations to ', i6)") 100*config%decomp%cfg_no_of_startvectors
+         WRITE(config%LUPRI,'(4X,A,i6)')'Increasing max. no. of HOMO-LUMO iterations to ',100*config%decomp%cfg_no_of_startvectors
          config%decomp%cfg_homolumo_maxit = 100*config%decomp%cfg_no_of_startvectors
       endif
       if (config%decomp%cfg_check_maxit < 50*config%decomp%cfg_hessian_nvec) then
          WRITE(config%LUPRI,*)
-         WRITE(config%LUPRI,"('Increasing max. no. of Hessian iterations to ', i6)") 50*config%decomp%cfg_hessian_nvec
+         WRITE(config%LUPRI,'(4X,A,i6)')'Increasing max. no. of Hessian iterations to ', 50*config%decomp%cfg_hessian_nvec
          config%decomp%cfg_check_maxit = 50*config%decomp%cfg_hessian_nvec
       endif
    else if (config%decomp%cfg_rsp_nexcit > 0) then
       if (config%decomp%cfg_homolumo_maxit < 100*config%decomp%cfg_rsp_nexcit) then
          WRITE(config%LUPRI,*)
-         WRITE(config%LUPRI,"('Increasing max. no. of HOMO-LUMO iterations to ', i6)") 100*config%decomp%cfg_rsp_nexcit
+         WRITE(config%LUPRI,'(4X,A,i6)')'Increasing max. no. of HOMO-LUMO iterations to ',100*config%decomp%cfg_rsp_nexcit
          config%decomp%cfg_homolumo_maxit = 100*config%decomp%cfg_rsp_nexcit
       endif
    else if (config%decomp%cfg_hessian_nvec > 1) then
       if (config%decomp%cfg_check_maxit < 50*config%decomp%cfg_hessian_nvec) then
          WRITE(config%LUPRI,*)
-         WRITE(config%LUPRI,"('Increasing max. no. of Hessian iterations to ', i6)") 50*config%decomp%cfg_hessian_nvec
+         WRITE(config%LUPRI,'(4X,A,i6)')'Increasing max. no. of Hessian iterations to ',50*config%decomp%cfg_hessian_nvec
          config%decomp%cfg_check_maxit = 50*config%decomp%cfg_hessian_nvec
       endif
    endif
@@ -3824,9 +3830,9 @@ write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stin
    nocc = config%decomp%nocc
    nvirt = (nbast-nocc)
    if (nocc*nvirt .LT. MAX(config%decomp%cfg_rsp_nexcit,config%response%MCDinput%nexci)) then
-      write(lupri,*)'The number of Occupied Orbitals  :',nocc
-      write(lupri,*)'The number of Unoccupied Orbitals:',nvirt
-      write(lupri,*)'The Maximum number of allowed excitation energies:',nvirt*nocc
+      write(lupri,'(4X,A,I5)')'The number of Occupied Orbitals                  :',nocc
+      write(lupri,'(4X,A,I5)')'The number of Unoccupied Orbitals                :',nvirt
+      write(lupri,'(4X,A,I5)')'The Maximum number of allowed excitation energies:',nvirt*nocc
       print*,'The Maximum number of allowed excitation energies:',nvirt*nocc,'you asked for',&
            & MAX(config%decomp%cfg_rsp_nexcit,config%response%MCDinput%nexci)
       Call lsquit("Error in Input. The maximim number of excitation energies exceed.",-1)
@@ -3854,9 +3860,9 @@ write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stin
          ENDDO
       ENDIF
       IF(Phantom)THEN
-         WRITE(config%lupri,*)'Molecule contains Phantom atoms (basis functions without nuclei)'
-         WRITE(config%lupri,*)'Since not all Phantom atoms have been assigned a SubSystemLabel'
-         WRITE(config%lupri,*)'it is assumed that both Subsystems needs these Phantom atoms'          
+         WRITE(config%lupri,'(4X,A)')'Molecule contains Phantom atoms (basis functions without nuclei)'
+         WRITE(config%lupri,'(4X,A)')'Since not all Phantom atoms have been assigned a SubSystemLabel'
+         WRITE(config%lupri,'(4X,A)')'it is assumed that both Subsystems needs these Phantom atoms'          
       ELSE
          call lsquit('.INTERACTIONENERGY keyword require SubSystems in MOLECULE.INP',-1)
       ENDIF
@@ -3891,7 +3897,7 @@ write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stin
       WRITE(config%LUPRI,'(A,F7.1)')'The F12 Geminal exponent for the Regular Basis = ',&
            & ls%setting%basis(1)%p%BINFO(REGBASPARAM)%GeminalScalingFactor
       IF(config%integral%ATOMBASIS)THEN
-         WRITE(config%LUPRI,'(A)') 'WARNING BASIS (NOT ATOMBASIS) is required to auto detect the Geminal exponent'
+         WRITE(config%LUPRI,'(4X,A)') 'WARNING BASIS (NOT ATOMBASIS) is required to auto detect the Geminal exponent'
       ENDIF
    endif
 !ADMM basis input
@@ -3921,8 +3927,8 @@ write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stin
 
    if(config%integral%DALINK .AND. config%opt%cfg_incremental)THEN
       WRITE(config%LUPRI,*)
-      WRITE(config%lupri,*)'DalinK in combination with incremental'
-      WRITE(config%lupri,*)'can be tricky so we increse threshold'
+      WRITE(config%lupri,'(4X,A)')'DalinK in combination with incremental'
+      WRITE(config%lupri,'(4X,A)')'can be tricky so we increse threshold'
       print*,'DalinK in combination with incremental'
       print*,'can be tricky so we increse threshold'
       config%INTEGRAL%DASCREEN_THRLOG = 3 !tighten by 1000
@@ -3933,9 +3939,9 @@ write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stin
    if((.NOT.config%integral%LINK).AND.(.NOT.config%integral%JENGINE))THEN
       WRITE(config%LUPRI,*)
       IF(config%opt%cfg_incremental)THEN
-         WRITE(config%lupri,*)'You have chosen to run without the use of Jengine or LinK'
-         WRITE(config%lupri,*)'We therefore deactivate the incremental Fock matrix scheme'
-         WRITE(config%lupri,*)'as it will provide no speedup - only reduced accuracy'
+         WRITE(config%lupri,'(4X,A)')'You have chosen to run without the use of Jengine or LinK'
+         WRITE(config%lupri,'(4X,A)')'We therefore deactivate the incremental Fock matrix scheme'
+         WRITE(config%lupri,'(4X,A)')'as it will provide no speedup - only reduced accuracy'
       ENDIF
       config%opt%cfg_incremental = .FALSE.
    endif
@@ -3944,71 +3950,71 @@ write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stin
    if(config%opt%cfg_incremental)THEN
       !incremental and no change in threshold
       WRITE(config%LUPRI,*)
-      WRITE(config%lupri,*)'WARNING: You have chosen to run with the incremental Fock matrix scheme'
-      WRITE(config%lupri,*)'Due to the accumulated error in the incremental scheme the integral'
-      WRITE(config%lupri,*)'We recommend to tighten the threshold, with' 
-      WRITE(config%lupri,*)'.THRESH'
-      WRITE(config%lupri,*)'1.0D-9'
-      WRITE(config%lupri,*)'The scheme is first activated when the maximum element of the '
-      WRITE(config%lupri,*)'differences Matrix is below 0.1'
-      WRITE(config%lupri,*)'to the LSDALTON.INP file.'
+      WRITE(config%lupri,'(4X,A)')'WARNING: You have chosen to run with the incremental Fock matrix scheme'
+      WRITE(config%lupri,'(4X,A)')'Due to the accumulated error in the incremental scheme the integral'
+      WRITE(config%lupri,'(4X,A)')'We recommend to tighten the threshold, with' 
+      WRITE(config%lupri,'(4X,A)')'.THRESH'
+      WRITE(config%lupri,'(4X,A)')'1.0D-9'
+      WRITE(config%lupri,'(4X,A)')'The scheme is first activated when the maximum element of the '
+      WRITE(config%lupri,'(4X,A)')'differences Matrix is below 0.1'
+      WRITE(config%lupri,'(4X,A)')'to the LSDALTON.INP file.'
    endif
 
    IF(config%decomp%cfg_gcbasis)THEN
       IF(config%INTEGRAL%FORCEGCBASIS)THEN
          !do nothing
          IF(ls%input%basis%BINFO(REGBASPARAM)%DunningsBasis)THEN
-            WRITE(config%lupri,*)'We have detected a Dunnings Basis but the ' 
-            WRITE(config%lupri,*)'FORCEGCBASIS keyword is in effect.'
+            WRITE(config%lupri,'(4X,A)')'We have detected a Dunnings Basis but the ' 
+            WRITE(config%lupri,'(4X,A)')'FORCEGCBASIS keyword is in effect.'
          ENDIF
       ELSEIF(ls%input%basis%BINFO(REGBASPARAM)%DunningsBasis)THEN
-         WRITE(config%lupri,*)'We have detected a Dunnings Basis set so we deactivate the' 
-         WRITE(config%lupri,*)'use of the Grand Canonical basis, which is normally default.'
-         WRITE(config%lupri,*)'The use of Grand Canonical basis can be enforced using the FORCEGCBASIS keyword' 
+         WRITE(config%lupri,'(4X,A)')'We have detected a Dunnings Basis set so we deactivate the' 
+         WRITE(config%lupri,'(4X,A)')'use of the Grand Canonical basis, which is normally default.'
+         WRITE(config%lupri,'(4X,A)')'The use of Grand Canonical basis can be enforced using the FORCEGCBASIS keyword' 
          config%decomp%cfg_gcbasis = .FALSE.         
       ENDIF
    ENDIF
 
    IF(config%integral%contang) THEN
-      WRITE(config%lupri,'(A)')' '
-      WRITE(config%lupri,'(A)')'Shell ordering has been set to contracted first and angular components second.'
-      WRITE(config%lupri,'(A)')'To use the default angular contracted ordering remove keyword .CONTANG'
+      WRITE(config%lupri,'(4X,A)')' '
+      WRITE(config%lupri,'(4X,A)')'Shell ordering has been set to contracted first and angular components second.'
+      WRITE(config%lupri,'(4X,A)')'To use the default angular contracted ordering remove keyword .CONTANG'
    ENDIF
 
    config%INTEGRAL%NOGCINTEGRALTRANSFORM = ls%input%dalton%NOGCINTEGRALTRANSFORM
    IF(config%decomp%cfg_gcbasis)THEN
-      WRITE(config%lupri,'(A)')' '
-      WRITE(config%lupri,'(A)')'We perform the calculation in the Grand Canonical basis'
-      WRITE(config%lupri,'(A)')'(see PCCP 2009, 11, 5805-5813)'
-      WRITE(config%lupri,'(A)')'To use the standard input basis use .NOGCBASIS'
+      WRITE(config%lupri,'(4X,A)')' '
+      WRITE(config%lupri,'(4X,A)')'We perform the calculation in the Grand Canonical basis'
+      WRITE(config%lupri,'(4X,A)')'(see PCCP 2009, 11, 5805-5813)'
+      WRITE(config%lupri,'(4X,A)')'To use the standard input basis use .NOGCBASIS'
       
       IF(ls%input%dalton%NOGCINTEGRALTRANSFORM)THEN
          WRITE(config%lupri,'(A)')' '
-         WRITE(lupri,'(A)')'Due to the presence of the keyword (default for correlation)'
-         WRITE(lupri,'(A)')'.NOGCINTEGRALTRANSFORM'
-         WRITE(lupri,'(A)')'We transform the input basis to the Grand Canonical' 
-         WRITE(lupri,'(A)')'basis and perform integral evaluation using this basis' 
+         WRITE(lupri,'(4X,A)')'Due to the presence of the keyword (default for correlation)'
+         WRITE(lupri,'(4X,A)')'.NOGCINTEGRALTRANSFORM'
+         WRITE(lupri,'(4X,A)')'We transform the input basis to the Grand Canonical' 
+         WRITE(lupri,'(4X,A)')'basis and perform integral evaluation using this basis' 
          ls%setting%integraltransformGC = .FALSE.
       ELSE!default
          WRITE(config%lupri,'(A)')' '
          IF(.NOT.ls%input%basis%BINFO(REGBASPARAM)%Gcont)THEN
-            WRITE(lupri,'(A)')'Since the input basis set is a segmented contracted basis we'
-            WRITE(lupri,'(A)')'perform the integral evaluation in the more efficient'
-            WRITE(lupri,'(A)')'standard input basis and then transform to the Grand '
-            WRITE(lupri,'(A)')'Canonical basis, which is general contracted.'
-            WRITE(lupri,'(A)')'You can force the integral evaluation in Grand '
-            WRITE(lupri,'(A)')'Canonical basis by using the keyword'
-            WRITE(lupri,'(A)')'.NOGCINTEGRALTRANSFORM'
+            WRITE(lupri,'(4X,A)')'Since the input basis set is a segmented contracted basis we'
+            WRITE(lupri,'(4X,A)')'perform the integral evaluation in the more efficient'
+            WRITE(lupri,'(4X,A)')'standard input basis and then transform to the Grand '
+            WRITE(lupri,'(4X,A)')'Canonical basis, which is general contracted.'
+            WRITE(lupri,'(4X,A)')'You can force the integral evaluation in Grand '
+            WRITE(lupri,'(4X,A)')'Canonical basis by using the keyword'
+            WRITE(lupri,'(4X,A)')'.NOGCINTEGRALTRANSFORM'
             ls%setting%integraltransformGC = .TRUE.
          ELSE
-            WRITE(lupri,'(A)')'Since the input basis set is a general contracted basis like'
-            WRITE(lupri,'(A)')'the Grand Canonical basis, we transform the input basis to the'
-            WRITE(lupri,'(A)')'Grand Canonical basis and perform integral evaluation using this basis'
+            WRITE(lupri,'(4X,A)')'Since the input basis set is a general contracted basis like'
+            WRITE(lupri,'(4X,A)')'the Grand Canonical basis, we transform the input basis to the'
+            WRITE(lupri,'(4X,A)')'Grand Canonical basis and perform integral evaluation using this basis'
             ls%setting%integraltransformGC = .FALSE.
          ENDIF
       ENDIF
    ELSE
-      WRITE(config%lupri,'(A)')'We perform the calculation in the standard input basis'      
+      WRITE(config%lupri,'(4X,A)')'We perform the calculation in the standard input basis'      
       ls%setting%integraltransformGC = .FALSE.
    ENDIF
 
@@ -4016,22 +4022,22 @@ write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stin
 
 ! Write Screening Thresholds:
 !======================
-   WRITE(config%LUPRI,'(A)')' '
-   WRITE(config%LUPRI,'(A60,ES12.4)')'The Overall Screening threshold is set to              :',config%integral%THRESHOLD
-   WRITE(config%LUPRI,'(A60,ES12.4)')'The Screening threshold used for Coulomb               :',&
+   WRITE(config%LUPRI,'(4X,A)')' '
+   WRITE(config%LUPRI,'(4X,A,ES12.4)')'The Overall Screening threshold is set to              :',config%integral%THRESHOLD
+   WRITE(config%LUPRI,'(4X,A,ES12.4)')'The Screening threshold used for Coulomb               :',&
 & config%integral%THRESHOLD*config%integral%J_THR
-   WRITE(config%LUPRI,'(A60,ES12.4)')'The Screening threshold used for Exchange              :',&
+   WRITE(config%LUPRI,'(4X,A,ES12.4)')'The Screening threshold used for Exchange              :',&
 &config%integral%THRESHOLD*config%integral%K_THR
-   WRITE(config%LUPRI,'(A60,ES12.4)')'The Screening threshold used for One-electron operators:',&
+   WRITE(config%LUPRI,'(4X,A,ES12.4)')'The Screening threshold used for One-electron operators:',&
 &config%integral%THRESHOLD*config%integral%ONEEL_THR
    if(config%integral%DALINK)THEN
-      WRITE(config%LUPRI,'(A)')' '
-      WRITE(config%LUPRI,'(A,ES12.4)')'   DaLink have been activated, so in addition to using ',&
+      WRITE(config%LUPRI,'(4X,A)')' '
+      WRITE(config%LUPRI,'(4X,A,ES12.4)')'DaLink have been activated, so in addition to using    :',&
            & config%integral%THRESHOLD*config%integral%K_THR      
-      WRITE(config%LUPRI,'(A)')'   as a screening threshold on the integrals contribution to'
-      WRITE(config%LUPRI,'(A)')'   the Fock matrix, we also use a screening threshold'
-      WRITE(config%LUPRI,'(A,ES12.4)')'   on the integrals contribution to the Energy:       ',&
-      &config%integral%THRESHOLD*config%integral%K_THR*(1.0E+1_realk**(-config%INTEGRAL%DASCREEN_THRLOG))
+      WRITE(config%LUPRI,'(4X,A)')'as a screening threshold on the integrals contribution to'
+      WRITE(config%LUPRI,'(4X,A)')'the Fock matrix, we also use a screening threshold'
+      WRITE(config%LUPRI,'(4X,A,ES12.4)')'on the integrals contribution to the Energy            :',&
+           &config%integral%THRESHOLD*config%integral%K_THR*(1.0E+1_realk**(-config%INTEGRAL%DASCREEN_THRLOG))
    endif
 
 !Check setting for linear equations iterative solver:
@@ -4052,8 +4058,8 @@ write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stin
 
    if (config%opt%cfg_queue_on_disk) then
       WRITE(config%LUPRI,*)
-      write(config%lupri,*) 'Dump previous F, D matrices to disk while constructing new F'
-      write(config%lupri,*) '- memory saving, but time consuming!'
+      write(config%lupri,'(4X,A)') 'Dump previous F, D matrices to disk while constructing new F'
+      write(config%lupri,'(4X,A)') '- memory saving, but time consuming!'
    endif
 
    !if (config%opt%cfg_arh_disk_macro) then !Currently turned off, get_from_modFIFO_disk won't work!
@@ -4063,8 +4069,8 @@ write(config%lupri,*) 'WARNING WARNING WARNING spin check commented out!!! /Stin
 
    if (config%solver%cfg_arh_disk_micro) then
       WRITE(config%LUPRI,*)
-      write(config%lupri,*) 'ARH solver: Keep trial and sigma vectors on disk instead of in core'
-      write(config%lupri,*) '- memory saving, but time consuming!'
+      write(config%lupri,'(4X,A)') 'ARH solver: Keep trial and sigma vectors on disk instead of in core'
+      write(config%lupri,'(4X,A)') '- memory saving, but time consuming!'
    endif
 
    if (config%solver%cfg_arh_newdamp .and. .not. config%solver%cfg_arh_truncate) then
@@ -4220,8 +4226,17 @@ endif
 #endif
 #endif
       endif
+
+      IF(config%integral%MEMDIST)THEN
+#ifdef VAR_MPI
+         IF(infpar%nodtot.LT.2)THEN
+            call lsquit('.MEMDIST require more than 1 MPI node',-1)
+         ENDIF
+#else
+         call lsquit('.MEMDIST require more than 1 MPI node',-1)
+#endif
+      ENDIF
    else
-      IF(config%integral%MEMDIST)call lsquit('.MEMDIST require .SCALAPACK',-1)
       IF(ls%setting%scheme%MEMDIST)call lsquit('.MEMDIST require .SCALAPACK',-1)
    endif
 
@@ -4250,7 +4265,7 @@ endif
 
    IF(config%response%tasks%doESG.AND.config%optinfo%optimize)THEN
       print*,'config%doESGopt=.TRUE.'
-      WRITE(config%lupri,*)'config%doESGopt=.TRUE.'
+      WRITE(config%lupri,'(4X,A)')'config%doESGopt=.TRUE.'
       config%doESGopt=.TRUE.
    ENDIF
    ls%input%dalton%unres = config%decomp%cfg_unres
@@ -4269,18 +4284,18 @@ endif
       config%opt%cfg_oao_gradnrm = .TRUE.
    ENDIF
    IF(config%opt%cfg_oao_gradnrm)THEN
-      Write(config%lupri,*)'The SCF Convergence Criteria is applied to the gradnorm in OAO basis'
+      Write(config%lupri,'(4X,A)')'The SCF Convergence Criteria is applied to the gradnorm in OAO basis'
    ELSE
-      Write(config%lupri,*)'The SCF Convergence Criteria is applied to the gradnorm in AO basis'
+      Write(config%lupri,'(4X,A)')'The SCF Convergence Criteria is applied to the gradnorm in AO basis'
    ENDIF
 
    ! ORBITAL LOCALIZATION RELATED MATTERS
    if (config%decomp%cfg_mlo .and. (.not. config%decomp%cfg_lcm )) then
        write(config%lupri,*)  
-       write(config%lupri,*) '    ** ORBITAL LOCALIZATION INFORMATION **'  
-       write(config%lupri,*) ' Orbital localization using canonical molecular orbitals as starting guess '
-       write(config%lupri,*) ' is requested. For more efficient orbital localization (particularly for large) '
-       write(config%lupri,*) ' system, use options  .START/TRILEVEL and .LCM in *DENSOPT section.   '  
+       write(config%lupri,'(4X,A)') '    ** ORBITAL LOCALIZATION INFORMATION **'  
+       write(config%lupri,'(4X,A)') ' Orbital localization using canonical molecular orbitals as starting guess '
+       write(config%lupri,'(4X,A)') ' is requested. For more efficient orbital localization (particularly for large) '
+       write(config%lupri,'(4X,A)') ' system, use options  .START/TRILEVEL and .LCM in *DENSOPT section.   '  
        write(config%lupri,*) 
    endif 
    ! Check that DEC input is consistent with geometry optimization and orbital localization.
@@ -4295,7 +4310,7 @@ endif
    endif
 
    write(config%lupri,*)
-   write(config%lupri,*) 'End of configuration!'
+   write(config%lupri,'(4X,A)') 'End of configuration!'
    write(config%lupri,*)
    ls%setting%GPUMAXMEM = config%GPUMAXMEM
 end subroutine set_final_config_and_print
@@ -4357,6 +4372,7 @@ subroutine lsmpi_setmasterToSlaveFunc(WORD,hfweight)
 use infpar_module
 use xcfun_host,only: USEXCFUN
 use lsmpi_mod
+use lsmpi_bcast
   implicit none
   character(len=1024)  :: WORD
   real(realk) :: hfweight
@@ -4368,6 +4384,7 @@ end subroutine lsmpi_setmasterToSlaveFunc
 subroutine lsmpi_setSlaveFunc()
 use infpar_module
 use lsmpi_mod
+use lsmpi_bcast
 use xcfun_host,only: xcfun_host_init, USEXCFUN
 use IIDFTINT, only: II_DFTsetFunc
 use typedef
@@ -4384,6 +4401,7 @@ end subroutine lsmpi_setSlaveFunc
 subroutine lsmpi_addSlaveFunc()
 use infpar_module
 use lsmpi_mod
+use lsmpi_bcast
 use xcfun_host,only: USEXCFUN
 use IIDFTINT, only: II_DFTaddFunc
 use typedef

@@ -6,19 +6,31 @@ use IIDFTINT, only: II_DFTINT, TEST_NELECTRONS
 use IIDFTD, only: II_DFT_DISP
 use dft_type
 use dft_typetype
-use dft_memory_handling
 use IIDFTKSMWORK
 use IIABSVALINT
+use dft_memory_handling
 !WARNING you must not add memory_handling, all memory goes through 
 !grid_memory_handling  module so as to determine the memory used in this module.
 #ifdef VAR_MPI
+  use lsmpi_type
   use infpar_module
+  use lsmpi_ReductionMod
+  use lsmpi_Bcast
+  use lsmpi_typeParam
   use lsmpi_mod
   use LSparameters,only: LSMPI_IIDFTKSM,IIDFTGEO,IIDFTLIN,IIDFTQRS,&
        & IIDFTMAG,IIDFTMAL,IIDFTGKS,IIDFTGLR,LSMPI_IIDFTKSME
 #endif
   use xcfun_host,only: xcfun_type_gga,xcfun_type_lda,xcfun_type_metagga,&
        & xcfun_host_set_order, USEXCFUN
+  
+  private
+
+  public :: II_DFT_KSM,II_DFT_ABSVAL_OVERLAP,II_DFT_KSME,&
+       & II_DFT_GEODERIV_MOLGRAD,II_DFT_LINRSP,II_DFT_QUADRSP,&
+       & II_DFT_MAGDERIV_KOHNSHAM_MAT,II_DFT_MAGDERIV_LINRSP,&
+       & II_DFT_GEODERIV_KOHNSHAM_MAT,II_DFT_GEODERIV_LINRSPGRAD
+
 CONTAINS
 !> \brief main kohn-sham matrix driver
 !> \author T. Kjaergaard
@@ -164,7 +176,7 @@ IF(setting%node.EQ.infpar%master) THEN
    ENDIF
 #endif
    NELE = REAL(SETTING%MOLECULE(1)%p%NELECTRONS)
-   IF(IPRINT.GE. 0)THEN
+   IF(IPRINT.GE. 1)THEN
       IF(UNRES)THEN
          DO IDMAT=1,NDMAT/2
             IDMAT1 = 1 + (IDMAT-1)*2
@@ -197,7 +209,7 @@ END SUBROUTINE II_DFT_KSM
 !> name of a worker routine (II_DFT_KSMGGA,II_DFT_KSMLDA,II_DFT_KSMGGAUNRES,
 !> II_DFT_KSMLDAUNRES) which does the work for each grid point
 !>
-SUBROUTINE II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,IPRINT,nbast,nMO1,nMO2,CMAT1,CMAT2,ABSVALOVERLAP,SameCmat)
+SUBROUTINE II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,IPRINT,nbast,nMO1,nMO2,CMAT1,CMAT2,ABSVALOVERLAP,SameCmat,DOI)
   IMPLICIT NONE
 !> contains info about the molecule,basis and dft grid parameters
 TYPE(LSSETTING),intent(inout)  :: SETTING
@@ -217,9 +229,12 @@ REAL(REALK),intent(in) :: CMAT2(NBAST,NMO2)
 logical,intent(in) :: SameCmat
 !> absolute valued Overlap matrix
 REAL(REALK),intent(inout) :: ABSVALOVERLAP(NMO1,NMO2)
+!> Calc the differential overlap integral (DOI)
+logical,intent(in) :: DOI
 !
 LOGICAL          :: USE_MPI
 REAL(REALK)      :: DFTHRI
+integer          :: I,J
 USE_MPI = SETTING%SCHEME%doMPI
 IF(SETTING%MOLECULE(1)%p%NATOMS.EQ.1)USE_MPI=.FALSE.
 #ifdef VAR_MPI
@@ -227,14 +242,14 @@ IF(SETTING%MOLECULE(1)%p%NATOMS.EQ.1)USE_MPI=.FALSE.
 IF (setting%node.EQ.infpar%master) THEN
    IF(USE_MPI)call ls_mpibcast(LSMPI_IIDFTABSVALOVERLAP,infpar%master,setting%comm)
    IF(USE_MPI)call lsmpi_ABSVAL_masterToSlave(SETTING,LUPRI,IPRINT,nbast,nMO1,nMO2,&
-        & CMAT1,CMAT2,ABSVALOVERLAP,SameCmat,setting%comm)
+        & CMAT1,CMAT2,ABSVALOVERLAP,SameCmat,DOI,setting%comm)
 ENDIF
 #endif
 
 DFTHRI = 1.0E-16_realk
 
 call II_ABSVALINT(LUPRI,IPRINT,SETTING,CMAT1,CMAT2,NBAST,NMO1,NMO2,&
-     & ABSVALOVERLAP,USE_MPI,DFTHRI,SameCmat)
+     & ABSVALOVERLAP,USE_MPI,DFTHRI,SameCmat,DOI)
 
 #ifdef VAR_MPI
 !=================MPI Specific================================
@@ -244,6 +259,17 @@ IF(USE_MPI)THEN
 ENDIF
 !=============================================================
 #endif
+IF(DOI)THEN
+   !Take the squareroot 
+   !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(I,J) SHARED(ABSVALOVERLAP,NMO1,NMO2)
+   DO J = 1,NMO2
+      DO I = 1,NMO1
+         ABSVALOVERLAP(I,J) = SQRT(ABSVALOVERLAP(I,J))
+      ENDDO
+   ENDDO
+   !$OMP END PARALLEL DO
+ENDIF
+
 END SUBROUTINE II_DFT_ABSVAL_OVERLAP
 
 !> \brief main kohn-sham matrix driver
@@ -372,7 +398,7 @@ IF(setting%node.EQ.infpar%master) THEN
         &ndmat,SETTING%SCHEME%DFT%DFTELS,UNRES,LUPRI)
 #endif
    NELE = REAL(SETTING%MOLECULE(1)%p%NELECTRONS)
-   IF(IPRINT.GE. 0)THEN
+   IF(IPRINT.GE. 1)THEN
       IF(UNRES)THEN
          DO IDMAT=1,NDMAT/2
             IDMAT1 = 1 + (IDMAT-1)*2
@@ -1034,12 +1060,16 @@ END MODULE IIDFTKSM
 
 #ifdef VAR_MPI
 SUBROUTINE lsmpi_bufferDFTessentials1(LUPRI,IPRINT,NBAST,NDMAT,UNRES,comm)
+use precision
 use lsmpi_mod
+use lsmpi_buffer
+use lsmpi_typeParam
 use infpar_module
 use typedef
 use typedeftype
 use dft_type
 use dft_typetype
+use dft_memory_handling
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1056,12 +1086,16 @@ CALL ls_mpi_buffer(UNRES,infpar%master)
 END SUBROUTINE LSMPI_BUFFERDFTESSENTIALS1
 
 SUBROUTINE lsmpi_bufferDFTessentials2(SETTING,LUPRI,IPRINT,NBAST,NDMAT,DMAT,DFTdata,comm)
+use precision
 use lsmpi_mod
+use lsmpi_buffer
+use lsmpi_typeParam
 use infpar_module
 use typedef
 use typedeftype
 use dft_type
 use dft_typetype
+use dft_memory_handling
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1083,12 +1117,14 @@ END SUBROUTINE LSMPI_BUFFERDFTESSENTIALS2
 !==========================================================
 subroutine lsmpi_XCgeneric_masterToSlave(SETTING,LUPRI,&
      & IPRINT,nbast,ndmat,DMAT,DFTDATA,UNRES,comm)
+use precision
 use lsmpi_mod
 use infpar_module
 use typedef
 use typedeftype
 use dft_type
 use dft_typetype
+use dft_memory_handling
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1101,18 +1137,22 @@ CALL lsmpi_bufferDFTessentials2(SETTING,LUPRI,IPRINT,NBAST,NDMAT,DMAT,DFTdata,co
 end subroutine lsmpi_XCgeneric_masterToSlave
 
 subroutine lsmpi_ABSVAL_masterToSlave(SETTING,LUPRI,IPRINT,nbast,nMO1,nMO2,&
-        & CMAT1,CMAT2,ABSVALOVERLAP,SameCmat,comm)
+        & CMAT1,CMAT2,ABSVALOVERLAP,SameCmat,DOI,comm)
+use precision
 use lsmpi_mod
+use lsmpi_buffer
+use lsmpi_typeParam
 use infpar_module
 use typedef
 use typedeftype
+use dft_memory_handling
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,nMO1,nMO2
 integer(kind=ls_mpik) :: comm
 TYPE(LSSETTING)  :: SETTING
 REAL(REALK)      :: CMAT1(NBAST,NMO1)
 REAL(REALK)      :: CMAT2(NBAST,NMO2),ABSVALOVERLAP(NMO1,NMO2)
-logical          :: SameCmat
+logical          :: SameCmat,DOI
 
 call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,comm)
 CALL ls_mpi_buffer(LUPRI,infpar%master)
@@ -1121,6 +1161,7 @@ CALL ls_mpi_buffer(NBAST,infpar%master)
 CALL ls_mpi_buffer(NMO1,infpar%master)
 CALL ls_mpi_buffer(NMO2,infpar%master)
 CALL ls_mpi_buffer(SameCmat,infpar%master)
+CALL ls_mpi_buffer(DOI,infpar%master)
 CALL ls_mpi_buffer(CMAT1,NBAST,NMO1,infpar%master)
 IF(.NOT.SameCmat)THEN
    CALL ls_mpi_buffer(CMAT2,NBAST,NMO2,infpar%master)
@@ -1135,12 +1176,15 @@ end subroutine lsmpi_ABSVAL_masterToSlave
 ! MPI II_DFT_KSM Slave
 !==========================================================
 subroutine lsmpi_II_DFT_KSM_Slave(comm)
+use precision
 use lsmpi_mod
 use infpar_module
 use typedef
 use typedeftype
 use IIDFTKSM
+use dft_type
 use dft_typetype
+use dft_memory_handling
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1165,16 +1209,20 @@ end subroutine lsmpi_II_DFT_KSM_Slave
 
 !LSMPI_IIDFTABSVALOVERLAP
 subroutine lsmpi_II_DFT_ABSVALOVERLAP_Slave(comm)
+  use precision
   use lsmpi_mod
+  use lsmpi_buffer
+  use lsmpi_typeParam
   use infpar_module
   use typedef
   use typedeftype
   use IIDFTKSM
+  use dft_memory_handling
   implicit none
   INTEGER :: LUPRI,IPRINT,Nbast,NDMAT,NMO1,NMO2
   integer(kind=ls_mpik) :: comm
   TYPE(LSSETTING)  :: SETTING
-  logical :: SameCmat
+  logical :: SameCmat,DOI
   REAL(REALK),pointer :: CMAT1(:,:),CMAT2(:,:),ABSVALOVERLAP(:,:)
   call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,comm)
   CALL ls_mpi_buffer(LUPRI,infpar%master)
@@ -1183,6 +1231,7 @@ subroutine lsmpi_II_DFT_ABSVALOVERLAP_Slave(comm)
   CALL ls_mpi_buffer(NMO1,infpar%master)
   CALL ls_mpi_buffer(NMO2,infpar%master)
   CALL ls_mpi_buffer(SameCmat,infpar%master)
+  CALL ls_mpi_buffer(DOI,infpar%master)
   call mem_dft_alloc(CMAT1,NBAST,NMO1)
   CALL ls_mpi_buffer(CMAT1,NBAST,NMO1,infpar%master)
   IF(.NOT.SameCmat)THEN
@@ -1195,10 +1244,10 @@ subroutine lsmpi_II_DFT_ABSVALOVERLAP_Slave(comm)
   call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,comm)
   IF(SameCmat)THEN
      call II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,IPRINT,nbast,nMO1,nMO1,&
-          & CMAT1,CMAT1,ABSVALOVERLAP,SameCmat)
+          & CMAT1,CMAT1,ABSVALOVERLAP,SameCmat,DOI)
   ELSE
      call II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,IPRINT,nbast,nMO1,nMO2,&
-          & CMAT1,CMAT2,ABSVALOVERLAP,SameCmat)
+          & CMAT1,CMAT2,ABSVALOVERLAP,SameCmat,DOI)
   ENDIF
   call mem_dft_dealloc(CMAT1)
   IF(.NOT.SameCmat)THEN
@@ -1209,12 +1258,15 @@ subroutine lsmpi_II_DFT_ABSVALOVERLAP_Slave(comm)
 end subroutine lsmpi_II_DFT_ABSVALOVERLAP_Slave
 
 subroutine lsmpi_II_DFT_KSME_Slave(comm)
+use precision
 use lsmpi_mod
 use infpar_module
 use typedef
 use IIDFTKSM
 use typedeftype
+use dft_type
 use dft_typetype
+use dft_memory_handling
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1240,10 +1292,13 @@ end subroutine lsmpi_II_DFT_KSME_Slave
 ! MPI II_dft_geoderiv_molgrad Slave
 !==========================================================
 subroutine lsmpi_geoderiv_molgrad_Slave(comm)
+use precision
 use typedef
 use IIDFTKSM
 use typedeftype
+use dft_type
 use dft_typetype
+use dft_memory_handling
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1265,10 +1320,13 @@ end subroutine lsmpi_geoderiv_molgrad_Slave
 ! MPI ii_dft_linrsp Slave
 !==========================================================
 subroutine lsmpi_linrsp_Slave(comm)
+use precision
 use typedef
 use IIDFTKSM
 use typedeftype
+use dft_type
 use dft_typetype
+use dft_memory_handling
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1290,10 +1348,13 @@ end subroutine lsmpi_linrsp_Slave
 ! MPI ii_dft_quadrsp Slave
 !==========================================================
 subroutine lsmpi_quadrsp_Slave(comm)
+use precision
 use typedef
 use IIDFTKSM
 use typedeftype
+use dft_type
 use dft_typetype
+use dft_memory_handling
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1315,10 +1376,13 @@ end subroutine lsmpi_quadrsp_Slave
 ! MPI II_DFT_magderiv_kohnsham_mat Slave
 !==========================================================
 subroutine lsmpi_magderiv_Slave(comm)
+use precision
 use typedef
 use IIDFTKSM
 use typedeftype
+use dft_type
 use dft_typetype
+use dft_memory_handling
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1340,10 +1404,13 @@ end subroutine lsmpi_magderiv_Slave
 ! MPI II_dft_magderiv_linrsp Slave
 !==========================================================
 subroutine lsmpi_magderiv_linrsp_Slave(comm)
+use precision
 use typedef
 use IIDFTKSM
 use typedeftype
+use dft_type
 use dft_typetype
+use dft_memory_handling
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1365,10 +1432,13 @@ end subroutine lsmpi_magderiv_linrsp_Slave
 ! MPI II_DFT_geoderiv_kohnsham_mat Slave
 !==========================================================
 subroutine lsmpi_geoderiv_F_Slave(comm)
+use precision
 use typedef
 use IIDFTKSM
 use typedeftype
+use dft_type
 use dft_typetype
+use dft_memory_handling
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm
@@ -1390,10 +1460,13 @@ end subroutine lsmpi_geoderiv_F_Slave
 ! MPI II_DFT_geoderiv_linrspgrad Slave
 !==========================================================
 subroutine lsmpi_geoderiv_G_Slave(comm)
+use precision
 use typedef
 use typedeftype
+use dft_type
 use dft_typetype
 use IIDFTKSM
+use dft_memory_handling
 implicit none
 INTEGER :: LUPRI,IPRINT,Nbast,NDMAT
 integer(kind=ls_mpik) :: comm

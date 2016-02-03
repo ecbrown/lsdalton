@@ -24,8 +24,10 @@ type infpar_struct
   integer(kind=ls_mpik) :: lg_comm
   !> number of nodes used in scalapack
   integer(kind=ls_mpik) :: ScalapackGroupSize
-  !> Use scalapack workaround
-  logical :: ScalapackWorkAround
+  !> Enforce fully memory distrubuted run
+  logical :: ScalapackFORCEMEMDIST
+  !> Use MPI IO 
+  logical :: ScalapackMPIIO
   !> number of nodes used in PDMM
   integer(kind=ls_mpik) :: pdmmGroupSize
 

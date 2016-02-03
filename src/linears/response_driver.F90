@@ -314,9 +314,6 @@ Contains
   !> \author Kasper Kristensen
   !> \date 2010-01
   !  subroutine response_driver(setting,decomp,solver,F,D,S,AOR_input)
-  !    use TYPEDEF,       only: LSSETTING
-  !    use molecule_type, only: MOLECULE_PT, MOLECULEINFO
-  !    use response_wrapper_type_module, only: RSPSOLVERinputitem
   !    !> Contains matrices from OAO decomposition of overlap matrix
   !    type(LSSETTING),intent(in),target     :: setting
   !    !> Contains matrices from OAO decomposition of overlap matrix

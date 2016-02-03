@@ -11,7 +11,7 @@ MODULE dal_interface
        & mat_sqnorm2, mat_dotproduct, mtype_dense, mat_to_full, mat_init, &
        & mat_zero, mat_free, mat_add, mat_print, mat_read_from_disk,mat_add,&
        & mat_abs_max_elm, mat_daxpy, mat_trans, mat_mul, mat_inv,&
-       & mat_set_from_full, mat_assign, mat_scal
+       & mat_set_from_full, mat_assign, mat_scal,mat_tr
   use matrix_util,only: mat_get_isym, mcweeney_purify
    use TYPEDEFTYPE, only: lsitem, lssetting
    use TYPEDEF, only: typedef_setlist_valence2full,getNbasis
@@ -41,7 +41,7 @@ MODULE dal_interface
    use ls_util, only: ls_print_gradient
    use GCtransMod, only: GCAO2AO_transform_matrixD2,&
         & ao2gcao_transform_matrixf
-
+   use dft_typetype
 #ifdef BUILD_GEN1INT_LSDALTON
    ! debug GEN1INT
    use gen1int_host
@@ -83,7 +83,8 @@ END INTERFACE
         & di_SCF_EnergyCont, &
         & di_get_dipole, &
         & fockenergy_F,&
-        & di_GET_xc_quadrsp
+        & di_GET_xc_quadrsp,&
+        & TestAbsVal
    
    PRIVATE
 
@@ -92,6 +93,50 @@ END INTERFACE
    ! avoiding extensive modifications to existing subroutine interfaces.
    type(MATRIX), pointer, save  :: lH1
 CONTAINS
+
+  !> \brief Test absolute overlap and Differential overlap integral (DOI) 
+  !> \author Thomas Kjaergaard
+  !> \date 2016
+  subroutine TestAbsVal(LUPRI,LUERR,ls,nbast,CMO,S,D)
+    implicit none 
+    integer,intent(in) :: LUPRI,LUERR,nbast
+    type(matrix) :: CMO,S,D
+    TYPE(lsitem) :: ls
+    !
+    type(matrix) :: tempm2
+    logical :: DOI
+    
+    call mat_init(tempm2,nbast,nbast)
+
+    DOI = .FALSE. !Differential Overlap Integral
+    call II_get_AbsoluteValue_overlapSame(LUPRI,LUERR,ls%SETTING,nbast,nbast,CMO%elms,tempm2%elms,DOI)
+    !WRITE(lupri,*)'absolute Overlap in MO basis'
+    !call mat_print(tempm2,1,nbast,1,nbast,lupri)
+    WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap:',mat_tr(tempm2)
+    WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap with D:',mat_trAB(D,tempm2)
+    WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap with S:',mat_trAB(S,tempm2)
+    call II_get_AbsoluteValue_overlap(LUPRI,LUERR,ls%SETTING,nbast,nbast,nbast,CMO%elms,CMO%elms,tempm2%elms,DOI)
+    !WRITE(lupri,*)'absolute Overlap in MO basis(test2)  '
+    !call mat_print(tempm2,1,nbast,1,nbast,lupri)
+    WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap(test2):',mat_tr(tempm2)
+    WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap(test2) with D:',mat_trAB(D,tempm2)
+    WRITE(lupri,'(A,F16.8)')'Trace of Absolute nummerical overlap(test2) with S:',mat_trAB(S,tempm2)
+    !================================================
+    !  Differential Overlap Integral
+    !================================================
+    DOI = .TRUE. 
+    call II_get_AbsoluteValue_overlapSame(LUPRI,LUERR,ls%SETTING,nbast,nbast,CMO%elms,tempm2%elms,DOI)
+    WRITE(lupri,'(A,F16.8)')'Trace of DOI:',mat_tr(tempm2)
+    WRITE(lupri,'(A,F16.8)')'Trace of DOI with D:',mat_trAB(D,tempm2)
+    WRITE(lupri,'(A,F16.8)')'Trace of DOI with S:',mat_trAB(S,tempm2)
+    call II_get_AbsoluteValue_overlap(LUPRI,LUERR,ls%SETTING,nbast,nbast,nbast,CMO%elms,CMO%elms,tempm2%elms,DOI)
+    WRITE(lupri,'(A,F16.8)')'Trace of DOI(test2):',mat_tr(tempm2)
+    WRITE(lupri,'(A,F16.8)')'Trace of DOI(test2) with D:',mat_trAB(D,tempm2)
+    WRITE(lupri,'(A,F16.8)')'Trace of DOI(test2) with S:',mat_trAB(S,tempm2)
+
+    call mat_free(tempm2)    
+  end subroutine TestAbsVal
+
   subroutine di_debug_general(lupri,luerr,ls,nbast,S,D,debugProp)
       implicit none
       TYPE(lsitem),target :: ls

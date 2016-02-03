@@ -18,7 +18,9 @@ module dec_fragment_utils
   !       & stats_mem, get_avaiLable_memory
   use matrix_module!, only:matrix
   use matrix_operations
+#ifdef VAR_ENABLE_TENSORS
   use tensor_interface_module
+#endif
   use array4_simple_operations
   use IntegralInterfaceMOD!, only: ii_get_h1, ii_get_nucpot
   use BUILDAOBATCH
@@ -797,7 +799,7 @@ end function max_batch_dimension
     MyMolecule%DistanceTable=0.0E0_realk
 
     ! get geometry
-    call mem_alloc(geometry,MyMolecule%nfrags,3)
+    call mem_alloc(geometry,MyMolecule%nfrags,3,'geometry')
     geometry=0.0E0_realk
     if(DECinfo%DECCO) then
        ! Geometry corresponds to center of charge for occupied MOs.
@@ -864,7 +866,7 @@ end function max_batch_dimension
     external dgesv
     infoLAPACK = 0
 
-    call mem_alloc(tmpA,n,n)  ! dgesv destroyes original A
+    call mem_alloc(tmpA,n,n,'Lineq: tmpA')  ! dgesv destroyes original A
     tmpA = A
 
     tmp = B
@@ -896,7 +898,7 @@ end function max_batch_dimension
     integer :: info
     external dgetrf,dgetri
 
-    call mem_alloc(output_full,n,n)
+    call mem_alloc(output_full,n,n,'invert_matrix output')
     call mem_alloc(work,n)
     call mem_alloc(ipiv,n)
 
@@ -980,10 +982,10 @@ end function max_batch_dimension
     real(realk),pointer :: eival(:)
     integer :: i
 
-    call mem_alloc(S,n,n)
-    call mem_alloc(C,n,n)
-    call mem_alloc(eivalM,n,n)
-    call mem_alloc(CeivalM,n,n)
+    call mem_alloc(S,n,n,'symmMat: S')
+    call mem_alloc(C,n,n,'symmMat: C')
+    call mem_alloc(eivalM,n,n,'symmMat: eival')
+    call mem_alloc(CeivalM,n,n,'symmMat: Ceival')
     call mem_alloc(eival,n)
 
 
@@ -1193,9 +1195,10 @@ end function max_batch_dimension
     real(realk)            :: FOT
 
     FOT=DECinfo%FOT
-
-    write(DECinfo%output,'(a,f5.2)') " FOP Occ Radius for initial fragment: ",init_Occradius
-    write(DECinfo%output,'(a,f5.2)') " FOP Virt Radius for initial fragment: ",init_Virtradius
+    IF(DECinfo%PL>0)THEN
+       write(DECinfo%output,'(a,f5.2)') " FOP Occ Radius for initial fragment: ",init_Occradius
+       write(DECinfo%output,'(a,f5.2)') " FOP Virt Radius for initial fragment: ",init_Virtradius
+    ENDIF
 
     ! Include atoms within init_radius
     Occ=.false.
@@ -1242,7 +1245,7 @@ end function max_batch_dimension
     file_exist=.false.
     inquire(file=filename,exist=file_exist)
     if(file_exist) then
-      call mem_alloc(tmp,dim1,dim2)
+      call mem_alloc(tmp,dim1,dim2,'ReadMatFromDisk:tmp')
 
        funit=-1
        call lsopen(funit,filename,'OLD','UNFORMATTED')
@@ -2134,15 +2137,15 @@ end function max_batch_dimension
 
     memfound=.false.
     if(DECinfo%memory_defined) then ! do nothing 
-       write(DECinfo%output,'(1X,a,g12.4,a)') 'Memory set in input to be: ', DECinfo%memory, ' GB'
+       write(DECinfo%output,'(4X,a,g12.4,a)') 'Memory set in input to be: ', DECinfo%memory, ' GB'
 
        ! sanity check
        MemInUse = 1.0E-9_realk*mem_allocated_global
        if (DECinfo%memory<MemInUse) then
           call get_available_memory(DECinfo%output,Mem,memfound)
           DECinfo%memory = Mem
-          write(DECinfo%output,*) 'WARNING! Specified memory for DEC too small!'
-          write(DECinfo%output,'(1X,a,g12.4,a)') 'Memory set by default to be: ', DECinfo%memory, ' GB'
+          write(DECinfo%output,'(4X,A)') 'WARNING! Specified memory for DEC too small!'
+          write(DECinfo%output,'(4X,a,g12.4,a)') 'Memory set by default to be: ', DECinfo%memory, ' GB'
        end if
 
     else ! using system call
@@ -2151,12 +2154,12 @@ end function max_batch_dimension
 
        if(memfound) then
           DECinfo%memory = Mem
-          write(DECinfo%output,'(1X,a,g12.4,a)') 'Memory found by system call to be: ', DECinfo%memory, ' GB'
+          write(DECinfo%output,'(4X,a,g12.4,a)') 'Memory found by system call to be: ', DECinfo%memory, ' GB'
        else
-          write(DECinfo%output,*) 'WARNING! Memory could not be found using system call!'
-          write(DECinfo%output,*) 'For optimal performace specify memory (in GB) manually using &
+          write(DECinfo%output,'(4X,A)') 'WARNING! Memory could not be found using system call!'
+          write(DECinfo%output,'(4X,A)') 'For optimal performace specify memory (in GB) manually using &
                & .Memory keyword in *DEC section.'
-          write(DECinfo%output,'(1X,a,g12.4,a)') 'Memory set by default to be: ', DECinfo%memory, ' GB'
+          write(DECinfo%output,'(4X,a,g12.4,a)') 'Memory set by default to be: ', DECinfo%memory, ' GB'
        end if
 
     end if
@@ -2242,10 +2245,10 @@ end function max_batch_dimension
 
     ! Init stuff
     ! **********
-    call mem_alloc(X,m,nterms)
-    call mem_alloc(XT,nterms,m)
-    call mem_alloc(XTy,nterms)
-    call mem_alloc(XTX,nterms,nterms)
+    call mem_alloc(X,m,nterms,'DECregression:X')
+    call mem_alloc(XT,nterms,m,'DECregression:XT')
+    call mem_alloc(XTy,nterms,'DECregression:XTy')
+    call mem_alloc(XTX,nterms,nterms,'DECregression:XTX')
 
     ! Generate set of vectors with powers of x values: X(i,j) = xval(i)**powers(j) 
     call dec_regression_get_powers(m,xval,nterms,powers,X,XT)
@@ -2645,7 +2648,7 @@ end function max_batch_dimension
        call dec_simple_dgemm(nbasis,nocc,nbasis,Cocc,Cocc2,dens,'n','t')
     else
        ! Cocc copy (avoid passing the same element into dgemm twice)
-       call mem_alloc(Cocc_copy,nbasis,nocc)
+       call mem_alloc(Cocc_copy,nbasis,nocc,'Cocc_copy')
        Cocc_copy = Cocc
 
        ! density = Cocc Cocc^T 
@@ -2757,7 +2760,7 @@ end function max_batch_dimension
 
        if( MyMolecule%mem_distributed )then
 #ifdef VAR_MPI
-          call mem_alloc(fock,MyMolecule%nbasis,MyMolecule%nbasis)
+          call mem_alloc(fock,MyMolecule%nbasis,MyMolecule%nbasis,'HFE:fock')
           call tensor_gather(1.0E0_realk,MyMolecule%fock,0.0E0_realk,fock,MyMolecule%nbasis**2*i8)
 #endif
        else
@@ -3074,7 +3077,7 @@ end function max_batch_dimension
     MyFragment%t1dims(2) = nocc
     call mem_alloc(MyFragment%t1_occidx,nocc)
     call mem_alloc(MyFragment%t1_virtidx,nvirt)
-    call mem_alloc(MyFragment%t1,nvirt,nocc)
+    call mem_alloc(MyFragment%t1,nvirt,nocc,'T1:t1')
     MyFragment%t1_occidx = MyFragment%occAOSidx ! occupied AOS indices
     MyFragment%t1_virtidx = MyFragment%virtAOSidx ! virtual AOS indices
 
@@ -3509,10 +3512,10 @@ end function max_batch_dimension
     call read_64bit_to_int(funit,njobs,jobs%nauxbasis)
 
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'JOB LIST RESTART'
-    write(DECinfo%output,'(1X,a,i10)') '-- total number of jobs : ', jobs%njobs
-    write(DECinfo%output,'(1X,a,i10)') '-- number of jobs done  : ', count(jobs%jobsdone)
-    write(DECinfo%output,'(1X,a,i10)') '-- number of jobs to do : ', jobs%njobs-count(jobs%jobsdone)
+    write(DECinfo%output,'(4X,A)') 'JOB LIST RESTART'
+    write(DECinfo%output,'(4X,A,i10)') '-- total number of jobs : ', jobs%njobs
+    write(DECinfo%output,'(4X,A,i10)') '-- number of jobs done  : ', count(jobs%jobsdone)
+    write(DECinfo%output,'(4X,A,i10)') '-- number of jobs to do : ', jobs%njobs-count(jobs%jobsdone)
     write(DECinfo%output,*)
 
 
@@ -3832,7 +3835,7 @@ end function max_batch_dimension
     real(realk),pointer :: tmp(:,:)
 
     ! tmp = C^T matA
-    call mem_alloc(tmp,nB,nA)
+    call mem_alloc(tmp,nB,nA,'DECSBT:tmp')
     call dec_simple_dgemm(nB,nA,nA,C,matA,tmp,'t','n')
 
     ! matB = tmp C
@@ -3861,7 +3864,7 @@ end function max_batch_dimension
     real(realk),pointer :: tmp(:,:)
 
     ! tmp = C matA
-    call mem_alloc(tmp,nB,nA)
+    call mem_alloc(tmp,nB,nA,'DECSBT2:tmp')
     call dec_simple_dgemm(nB,nA,nA,C,matA,tmp,'n','n')
 
     ! matB = tmp C^T
@@ -3897,7 +3900,7 @@ end function max_batch_dimension
     real(realk),pointer :: tmp(:,:)
 
     ! tmp = C1^T matA
-    call mem_alloc(tmp,nB1,nA)
+    call mem_alloc(tmp,nB1,nA,'DECDBT:tmp')
     call dec_simple_dgemm(nB1,nA,nA,C1,matA,tmp,'t','n')
 
     ! matB = tmp C2
@@ -3933,7 +3936,7 @@ end function max_batch_dimension
     real(realk),pointer :: tmp(:,:)
 
     ! tmp = C1 matA
-    call mem_alloc(tmp,nB,nA2)
+    call mem_alloc(tmp,nB,nA2,'DECDBT2:tmp')
     call dec_simple_dgemm(nB,nA1,nA2,C1,matA,tmp,'n','n')
 
     ! matB = tmp C2^T
@@ -4056,25 +4059,25 @@ end function max_batch_dimension
 
     ! Get inverse overlap for phi orbitals: M^-1 = (C^T S C)^-1
     ! *********************************************************
-    call mem_alloc(M,nMOC,nMOC)
+    call mem_alloc(M,nMOC,nMOC,'pMOsp:M')
     call dec_simple_basis_transform1(nAO,nMOC,C,S,M)
     ! Minv = M^-1
-    call mem_alloc(Minv,nMOC,nMOC)
+    call mem_alloc(Minv,nMOC,nMOC,'pMOsp:Minv')
 
     call invert_matrix(M,Minv,nMOC)
     call mem_dealloc(M)
 
     ! tmp = S Z
-    call mem_alloc(tmp,nAO,nMOZ)
+    call mem_alloc(tmp,nAO,nMOZ,'pMOsp:tmp')
     call dec_simple_dgemm(nAO,nAO,nMOZ,S,Z,tmp,'n','n')
 
     ! tmp2 = C^T S Z
-    call mem_alloc(tmp2,nMOC,nMOZ)
+    call mem_alloc(tmp2,nMOC,nMOZ,'pMOsp:tmp2')
     call dec_simple_dgemm(nMOC,nAO,nMOZ,C,tmp,tmp2,'t','n')
     call mem_dealloc(tmp)
 
     ! tmp = M^-1 C^T S Z
-    call mem_alloc(tmp,nMOC,nMOZ)
+    call mem_alloc(tmp,nMOC,nMOZ,'pMOsp:tmp')
     call dec_simple_dgemm(nMOC,nMOC,nMOZ,Minv,tmp2,tmp,'n','n')
     call mem_dealloc(tmp2)
 
@@ -4135,7 +4138,7 @@ end function max_batch_dimension
     ! Z - PZ = (Z  -  C M^-1 C^T S Z).
 
     ! Copy Z and calculate projection on Z: PZ = (C M^-1 C^T S) Z
-    call mem_alloc(PZ,nAO,nMOZ)
+    call mem_alloc(PZ,nAO,nMOZ,'pMOsp:PZ')
     PZ = Z 
     call project_onto_MO_space(nMOC,nMOZ,nAO,C,S,PZ)
 
@@ -4190,7 +4193,7 @@ end function max_batch_dimension
 
     ! (i) M = C^T S C
     ! ***************
-    call mem_alloc(M,nMO,nMO)
+    call mem_alloc(M,nMO,nMO,'OMO:M')
     call dec_simple_basis_transform1(nAO,nMO,C,S,M)
 
 
@@ -4209,7 +4212,7 @@ end function max_batch_dimension
     ! **********************************
 
     ! C T
-    call mem_alloc(CT,nAO,nMO)
+    call mem_alloc(CT,nAO,nMO,'OMO:CT')
     call dec_simple_dgemm(nAO,nMO,nMO,C,T,CT,'n','n')
 
     ! C_{mu p} --> lambda_p^{-1/2} (C T)_{mu p}
@@ -4230,7 +4233,7 @@ end function max_batch_dimension
 
   !> \brief Print energy summary for CC calculation to both standard output and LSDALTON.OUT.
   subroutine print_total_energy_summary(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,dE_est3, &
-        & Eskip_est,doSOS)
+        & Eskip_est,E_AFOC,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4242,16 +4245,18 @@ end function max_batch_dimension
     real(realk),intent(in) :: dE_est1,dE_est2,dE_est3
     !> Estimated energy contribution from skipped pairs
     real(realk),intent(in) :: Eskip_est
+    !> Atomic Fragment Optimization Correction
+    real(realk),intent(in) :: E_AFOC
     logical,intent(in),optional :: doSOS
     integer :: lupri
 
     lupri=6
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & dE_est3,Eskip_est,lupri,doSOS=doSOS)
+         & dE_est3,Eskip_est,E_AFOC,lupri,doSOS=doSOS)
 
     lupri=DECinfo%output
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & dE_est3,Eskip_est,lupri,doSOS=doSOS)
+         & dE_est3,Eskip_est,E_AFOC,lupri,doSOS=doSOS)
 
 
   end subroutine print_total_energy_summary
@@ -4261,7 +4266,7 @@ end function max_batch_dimension
   !> \author Kasper Kristensen
   !> \date April 2013
   subroutine print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,&
-       & dE_est1,dE_est2,dE_est3,Eskip_est,lupri,doSOS)
+       & dE_est1,dE_est2,dE_est3,Eskip_est,E_AFOC,lupri,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4273,6 +4278,8 @@ end function max_batch_dimension
     real(realk),intent(in) :: dE_est1,dE_est2,dE_est3
     !> Estimated energy contribution from skipped pairs
     real(realk),intent(in) :: Eskip_est
+    !> Atomic Fragment Optimization Correction
+    real(realk),intent(in) :: E_AFOC
     !> Logical unit number to print to
     integer,intent(in) :: lupri
     !> SOS cont
@@ -4280,7 +4287,7 @@ end function max_batch_dimension
     logical :: SOS
     !> Total correlation energy including all corrections (e.g. F12)
     real(realk) :: Ectmp
-
+    
     if(DECinfo%F12singles) then
        Ectmp = Ecorr + EF12sing
     else
@@ -4295,13 +4302,13 @@ end function max_batch_dimension
     write(lupri,*)
     write(lupri,*)
     write(lupri,*)
-    write(lupri,'(13X,a)') '**********************************************************'
+    write(lupri,'(4X,a)') '******************************************************************************'
     if(DECinfo%full_molecular_cc) then
-       write(lupri,'(13X,a,19X,a,20X,a)') '*', 'CC ENERGY SUMMARY', '*'
+       write(lupri,'(4X,a,29X,a,30X,a)') '*', 'CC ENERGY SUMMARY', '*'
     else
-       write(lupri,'(13X,a,19X,a,19X,a)') '*', 'DEC ENERGY SUMMARY', '*'
+       write(lupri,'(4X,a,29X,a,29X,a)') '*', 'DEC ENERGY SUMMARY', '*'
     end if
-    write(lupri,'(13X,a)') '**********************************************************'
+    write(lupri,'(4X,a)') '******************************************************************************'
     write(lupri,*)
 
     ! Print reference/uncorrelated energy (HF or DFT)
@@ -4352,6 +4359,9 @@ end function max_batch_dimension
     case(MODEL_CC2)
        call print_energy('Total CC2 energy', Ehf+Ectmp,lupri)
 
+    case(MODEL_RICC2)
+       call print_energy('Total RI-CC2 energy', Ehf+Ectmp,lupri)
+
     case(MODEL_CCSD)
        if (DECinfo%F12) then
           call print_energy('Total CCSD-F12 energy', Ehf+Ectmp,lupri)
@@ -4387,6 +4397,12 @@ end function max_batch_dimension
 
     ! skip error print for full calculation (0 by definition)
     if(.not.DECinfo%full_molecular_cc)then  
+       IF(DECinfo%AFOC)THEN
+          call print_energy("Atomic Fragment Optimization Correction (AFOC)",E_AFOC,lupri)
+          Ectmp = Ectmp+E_AFOC
+          call print_energy("DEC energy including AFOC",Ehf+Ectmp,lupri)
+       ENDIF
+       call print_energy("Estimated energy from skipped pairs",Eskip_est,lupri)
        call print_energy("DEC energy + skipped pairs",Ehf+Ectmp+Eskip_est,lupri)
        write(lupri,*)
        if(.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart))then
@@ -4410,7 +4426,7 @@ end function max_batch_dimension
      character*(*), intent(in) :: text
      real(realk), intent(in) :: energy
 
-     character(len=28) :: printtext
+     character(len=48) :: printtext
      integer :: length,maxlength,totlength,i
 
      length = len(text)
@@ -4421,7 +4437,7 @@ end function max_batch_dimension
      if (length .gt. maxlength) then
         print*,'length=',len(text),'text:',text
         call lsquit('textlength provided to print_energy &
-           &is limited to 27 character',DECinfo%output)
+           &is limited to 47 character',DECinfo%output)
      end if
 
      ! copy text
@@ -4433,9 +4449,9 @@ end function max_batch_dimension
 
      ! print energy
      if (DECinfo%first_order) then
-        write(lupri,'(15X,2a,f20.10)') 'G: ',printtext,energy
+        write(lupri,'(5X,2a,f20.10)') 'G: ',printtext,energy
      else
-        write(lupri,'(15X,2a,f20.10)') 'E: ',printtext,energy
+        write(lupri,'(5X,2a,f20.10)') 'E: ',printtext,energy
      end if
 
   end subroutine print_energy
@@ -4504,15 +4520,15 @@ end function max_batch_dimension
 
        write(DECinfo%output,*)
        if(.not.DECinfo%onlyvirtpart) then  
-          write(DECinfo%output,'(1X,A,A,A,g20.10)') &
+          write(DECinfo%output,'(4X,A,A,A,g20.10)') &
                & 'MP2 occupied   ',CorrEnergyString(1:iCorrLen),' : ',energies(FRAGMODEL_OCCMP2)
        endif
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'MP2 virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'MP2 virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_VIRTMP2)
        endif
        if(.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart)) then  
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'MP2 Lagrangian ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'MP2 Lagrangian ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_LAGMP2)
        end if
        write(DECinfo%output,*)
@@ -4536,10 +4552,10 @@ end function max_batch_dimension
        end if
 
        write(DECinfo%output,*)
-       write(DECinfo%output,'(1X,a,a,a,g20.10)') 'CC2 occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CC2 occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
             & energies(FRAGMODEL_OCCCC2)
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'CC2 virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CC2 virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_VIRTCC2)
        end if
        write(DECinfo%output,*)
@@ -4565,10 +4581,10 @@ end function max_batch_dimension
        endif
 
        write(DECinfo%output,*)
-       write(DECinfo%output,'(1X,a,a,a,g20.10)') 'SOSEX occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'SOSEX occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
             & energies(FRAGMODEL_OCCSOS)
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'SOSEX virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'SOSEX virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_VIRTSOS)
        end if
        write(DECinfo%output,*)
@@ -4594,10 +4610,10 @@ end function max_batch_dimension
        endif
 
        write(DECinfo%output,*)
-       write(DECinfo%output,'(1X,a,a,a,g20.10)') 'dRPA occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'dRPA occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
             & energies(FRAGMODEL_OCCRPA)
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'dRPA virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'dRPA virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_VIRTRPA)
        end if
        write(DECinfo%output,*)
@@ -4622,10 +4638,10 @@ end function max_batch_dimension
        endif
 
        write(DECinfo%output,*)
-       write(DECinfo%output,'(1X,a,a,a,g20.10)') 'SOSEX occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'SOSEX occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
             & energies(FRAGMODEL_OCCSOS)
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'SOSEX virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'SOSEX virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_VIRTSOS)
        end if
        write(DECinfo%output,*)
@@ -4652,11 +4668,11 @@ end function max_batch_dimension
 
           write(DECinfo%output,*)
           if(.not.DECinfo%onlyvirtpart) then  
-             write(DECinfo%output,'(1X,a,a,a,g20.10)') 'CCSD occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+             write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCSD occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
                   & energies(FRAGMODEL_OCCCCSD)
           endif
           if(.not.DECinfo%onlyoccpart) then
-             write(DECinfo%output,'(1X,a,a,a,g20.10)') 'CCSD virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+             write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCSD virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
                   & energies(FRAGMODEL_VIRTCCSD)
           end if
           write(DECinfo%output,*)
@@ -4680,10 +4696,10 @@ end function max_batch_dimension
           end if
 
           write(DECinfo%output,*)
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'CCD occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCD occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_OCCCCSD)
           if(.not.DECinfo%onlyoccpart) then
-             write(DECinfo%output,'(1X,a,a,a,g20.10)') 'CCD virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+             write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCD virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
                   & energies(FRAGMODEL_VIRTCCSD)
           end if
           write(DECinfo%output,*)
@@ -4767,26 +4783,26 @@ end function max_batch_dimension
        write(DECinfo%output,*)
        write(DECinfo%output,*)
        if(.not.DECinfo%onlyvirtpart) then  
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'CCSD occupied ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCSD occupied ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_OCCCCSD)
-          write(DECinfo%output,'(1X,a,g20.10)') '(T) occupied correlation energy  : ', energies(FRAGMODEL_OCCpT)
-          write(DECinfo%output,'(1X,a,g20.10)') '(T) occupied 4th order energy    : ', energies(FRAGMODEL_OCCpT4)
-          write(DECinfo%output,'(1X,a,g20.10)') '(T) occupied 5th order energy    : ', energies(FRAGMODEL_OCCpT5)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) occupied correlation energy  : ', energies(FRAGMODEL_OCCpT)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) occupied 4th order energy    : ', energies(FRAGMODEL_OCCpT4)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) occupied 5th order energy    : ', energies(FRAGMODEL_OCCpT5)
        endif
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'CCSD virtual  ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCSD virtual  ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_VIRTCCSD)
-          write(DECinfo%output,'(1X,a,g20.10)') '(T) virtual  correlation energy  : ', energies(FRAGMODEL_VIRTpT)
-          write(DECinfo%output,'(1X,a,g20.10)') '(T) virtual  4th order energy    : ', energies(FRAGMODEL_VIRTpT4)
-          write(DECinfo%output,'(1X,a,g20.10)') '(T) virtual  5th order energy    : ', energies(FRAGMODEL_VIRTpT5)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) virtual  correlation energy  : ', energies(FRAGMODEL_VIRTpT)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) virtual  4th order energy    : ', energies(FRAGMODEL_VIRTpT4)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) virtual  5th order energy    : ', energies(FRAGMODEL_VIRTpT5)
        end if
        write(DECinfo%output,*)
        if(.not.DECinfo%onlyvirtpart) then  
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'Total CCSD(T) occupied ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'Total CCSD(T) occupied ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_OCCCCSD)+energies(FRAGMODEL_OCCpT)
        endif
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'Total CCSD(T) virtual  ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'Total CCSD(T) virtual  ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_VIRTCCSD)+energies(FRAGMODEL_VIRTpT)
        end if
        write(DECinfo%output,*)
@@ -4820,15 +4836,15 @@ end function max_batch_dimension
 
        write(DECinfo%output,*)
        if(.not.DECinfo%onlyvirtpart) then  
-          write(DECinfo%output,'(1X,A,A,A,g20.10)') &
+          write(DECinfo%output,'(4X,A,A,A,g20.10)') &
                & 'RI-MP2 occupied   ',CorrEnergyString(1:iCorrLen),' : ',energies(FRAGMODEL_OCCRIMP2)
        endif
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') &
                & 'RI-MP2 virtual    ',CorrEnergyString(1:iCorrLen),' : ', energies(FRAGMODEL_VIRTRIMP2)
        endif
        if(.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart)) then  
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') &
                &'RI-MP2 Lagrangian ',CorrEnergyString(1:iCorrLen),' : ', energies(FRAGMODEL_LAGRIMP2)
        end if
        write(DECinfo%output,*)
@@ -4862,15 +4878,15 @@ end function max_batch_dimension
 
        write(DECinfo%output,*)
        if(.not.DECinfo%onlyvirtpart) then  
-          write(DECinfo%output,'(1X,A,A,A,g20.10)') &
+          write(DECinfo%output,'(4X,A,A,A,g20.10)') &
                & 'LS-THC-RI-MP2 occupied   ',CorrEnergyString(1:iCorrLen),' : ',energies(FRAGMODEL_OCCLSTHCRIMP2)
        endif
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') &
                & 'LS-THC-RI-MP2 virtual    ',CorrEnergyString(1:iCorrLen),' : ', energies(FRAGMODEL_VIRTLSTHCRIMP2)
        endif
        if(.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart)) then  
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') &
                &'LS-THC-RI-MP2 Lagrangian ',CorrEnergyString(1:iCorrLen),' : ', energies(FRAGMODEL_LAGLSTHCRIMP2)
        end if
        write(DECinfo%output,*)
@@ -4898,9 +4914,9 @@ end function max_batch_dimension
              & DistanceTable, 'RIMP2f12 occupied pair energies','PF_MP2F12f12_OCC')
           
           write(DECinfo%output,*)   
-          write(DECinfo%output,'(1X,a,f20.10)') 'RIMP2 CORRECTION TO ENERGY:    ', energies(FRAGMODEL_OCCRIMP2)  
-          write(DECinfo%output,'(1X,a,f20.10)') 'F12 CORRECTION TO MP2 ENERGY:  ', energies(FRAGMODEL_RIMP2f12)
-          write(DECinfo%output,'(1X,a,f20.10)') 'RIMP2-F12 CORRECTION ENERGY:  ', &
+          write(DECinfo%output,'(4X,a,f20.10)') 'RIMP2 CORRECTION TO ENERGY:    ', energies(FRAGMODEL_OCCRIMP2)  
+          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO MP2 ENERGY:  ', energies(FRAGMODEL_RIMP2f12)
+          write(DECinfo%output,'(4X,a,f20.10)') 'RIMP2-F12 CORRECTION ENERGY:  ', &
              & energies(FRAGMODEL_OCCRIMP2) + energies(FRAGMODEL_RIMP2f12)
           write(DECinfo%output,*)       
 
@@ -4912,9 +4928,9 @@ end function max_batch_dimension
              & DistanceTable, 'MP2f12 occupied pair energies','PF_MP2F12f12_OCC')
          
           write(DECinfo%output,*)   
-          write(DECinfo%output,'(1X,a,f20.10)') 'MP2 CORRECTION TO ENERGY:      ', energies(FRAGMODEL_OCCMP2)  
-          write(DECinfo%output,'(1X,a,f20.10)') 'F12 CORRECTION TO MP2 ENERGY:  ', energies(FRAGMODEL_MP2f12)
-          write(DECinfo%output,'(1X,a,f20.10)') 'MP2-F12 CORRELATION ENERGY:    ', &
+          write(DECinfo%output,'(4X,a,f20.10)') 'MP2 CORRECTION TO ENERGY:      ', energies(FRAGMODEL_OCCMP2)  
+          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO MP2 ENERGY:  ', energies(FRAGMODEL_MP2f12)
+          write(DECinfo%output,'(4X,a,f20.10)') 'MP2-F12 CORRELATION ENERGY:    ', &
              & energies(FRAGMODEL_OCCMP2) + energies(FRAGMODEL_MP2f12)
           write(DECinfo%output,*)       
 
@@ -4925,9 +4941,9 @@ end function max_batch_dimension
              & DistanceTable, 'CCSDf12 occupied pair energies','PF_CCSDf12_OCC')
 
           write(DECinfo%output,*)   
-          write(DECinfo%output,'(1X,a,f20.10)') 'CCSD CORRECTION TO ENERGY:     ', energies(FRAGMODEL_OCCCCSD)
-          write(DECinfo%output,'(1X,a,f20.10)') 'F12 CORRECTION TO CCSD ENERGY: ', energies(FRAGMODEL_CCSDf12)
-          write(DECinfo%output,'(1X,a,f20.10)') 'CCSD-F12 CORRELATION ENERGY:   ', &
+          write(DECinfo%output,'(4X,a,f20.10)') 'CCSD CORRECTION TO ENERGY:     ', energies(FRAGMODEL_OCCCCSD)
+          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO CCSD ENERGY: ', energies(FRAGMODEL_CCSDf12)
+          write(DECinfo%output,'(4X,a,f20.10)') 'CCSD-F12 CORRELATION ENERGY:   ', &
              & energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_CCSDf12)
 
        end select
@@ -4936,7 +4952,7 @@ end function max_batch_dimension
 
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) '============================================================================='
+    write(DECinfo%output,'(4X,A)') '============================================================================='
 
   end subroutine print_all_fragment_energies
 
@@ -5008,7 +5024,7 @@ end function max_batch_dimension
           write(DECinfo%output,*)
           write(DECinfo%output,*)
           write(DECinfo%output,*)
-          write(DECinfo%output,'(1X,A,A,A,g20.10)') 'dRPA ', &
+          write(DECinfo%output,'(4X,A,A,A,g20.10)') 'dRPA ', &
              & CorrEnergyString(1:iCorrLen),' : ',ccenergies(cc_sol_o)
           write(DECinfo%output,*)
 
@@ -5033,7 +5049,7 @@ end function max_batch_dimension
           write(DECinfo%output,*)
           write(DECinfo%output,*)
           write(DECinfo%output,*)
-          write(DECinfo%output,'(1X,A,A,A,g20.10)') 'SOSEX ', &
+          write(DECinfo%output,'(4X,A,A,A,g20.10)') 'SOSEX ', &
              & CorrEnergyString(1:iCorrLen),' : ',ccenergies(cc_sol_o)
           write(DECinfo%output,*)
 
@@ -5058,7 +5074,7 @@ end function max_batch_dimension
           write(DECinfo%output,*)
           write(DECinfo%output,*)
           write(DECinfo%output,*)
-          write(DECinfo%output,'(1X,A,A,A,g20.10)') 'MP2 ', &
+          write(DECinfo%output,'(4X,A,A,A,g20.10)') 'MP2 ', &
              & CorrEnergyString(1:iCorrLen),' : ',ccenergies(cc_sol_o)
           write(DECinfo%output,*)
 
@@ -5083,7 +5099,7 @@ end function max_batch_dimension
           write(DECinfo%output,*)
           write(DECinfo%output,*)
           write(DECinfo%output,*)
-          write(DECinfo%output,'(1X,A,A,A,g20.10)') 'CC2 ', &
+          write(DECinfo%output,'(4X,A,A,A,g20.10)') 'CC2 ', &
              & CorrEnergyString(1:iCorrLen),' : ',ccenergies(cc_sol_o)
           write(DECinfo%output,*)
 
@@ -5108,7 +5124,7 @@ end function max_batch_dimension
           write(DECinfo%output,*)
           write(DECinfo%output,*)
           write(DECinfo%output,*)
-          write(DECinfo%output,'(1X,A,A,A,g20.10)') 'CCSD ', &
+          write(DECinfo%output,'(4X,A,A,A,g20.10)') 'CCSD ', &
              & CorrEnergyString(1:iCorrLen),' : ',ccenergies(cc_sol_o)
           write(DECinfo%output,*)
 
@@ -5190,16 +5206,16 @@ end function max_batch_dimension
           write(DECinfo%output,*)
           write(DECinfo%output,*)
           write(DECinfo%output,*)
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'CCSD ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCSD ', &
              & CorrEnergyString(1:iCorrLen),' : ', ccenergies(cc_sol_o)
-          write(DECinfo%output,'(1X,a,g20.10)') '(T) correlation energy  : ', &
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) correlation energy  : ', &
              & ccenergies(pT_full_o)
-          write(DECinfo%output,'(1X,a,g20.10)') '(T) 4th order energy    : ', &
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) 4th order energy    : ', &
              & ccenergies(pT_4_o)
-          write(DECinfo%output,'(1X,a,g20.10)') '(T) 5th order energy    : ', &
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) 5th order energy    : ', &
              & ccenergies(pT_5_o)
           write(DECinfo%output,*)
-          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'Total CCSD(T) ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'Total CCSD(T) ', &
              & CorrEnergyString(1:iCorrLen),' : ', ccenergies(cc_sol_o)+ccenergies(pT_full_o)
           write(DECinfo%output,*)
 
@@ -5227,7 +5243,7 @@ end function max_batch_dimension
        write(DECinfo%output,*)
        write(DECinfo%output,*)
        write(DECinfo%output,*)
-       write(DECinfo%output,'(1X,A,A,A,g20.10)') 'CCD ', &
+       write(DECinfo%output,'(4X,A,A,A,g20.10)') 'CCD ', &
           & CorrEnergyString(1:iCorrLen),' : ',ccenergies(cc_sol_o)
        write(DECinfo%output,*)
 
@@ -5235,7 +5251,7 @@ end function max_batch_dimension
 
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*)'============================================================================='
+    write(DECinfo%output,'(4X,A)')'============================================================================='
 
   end subroutine print_fragment_energies_full
 
@@ -5261,30 +5277,31 @@ end function max_batch_dimension
     IF(DECinfo%RepeatAF)THEN 
        write(DECinfo%output,*)
        write(DECinfo%output,*)
-       write(DECinfo%output,*) '================================================================='
-       write(DECinfo%output,*) trim(headline)
-       write(DECinfo%output,*) '================================================================='
+       write(DECinfo%output,'(4X,A)') '================================================================='
+       write(DECinfo%output,'(4X,A)') trim(headline)
+       write(DECinfo%output,'(4X,A)') '================================================================='
        write(DECinfo%output,*)
-       write(DECinfo%output,*) 'Fragment       Energy'
+       write(DECinfo%output,'(4X,A)') 'Fragment       Energy'
        do i=1,natoms
           if(.not. dofrag(i)) cycle
-          write(DECinfo%output,'(I6,3X,g20.10,2a)') i,FragEnergies(i,i), "    ",greplabel
+          write(DECinfo%output,'(4X,I6,3X,g20.10,2a)') i,FragEnergies(i,i), "    ",greplabel
        end do
     ELSE
        write(DECinfo%output,*)
        write(DECinfo%output,*)
-       write(DECinfo%output,*) '================================================================='
-       write(DECinfo%output,*) trim(headline)
-       write(DECinfo%output,*) '================================================================='
+       write(DECinfo%output,'(4X,A)') '================================================================='
+       write(DECinfo%output,'(4X,A)') trim(headline)
+       write(DECinfo%output,'(4X,A)') '================================================================='
        write(DECinfo%output,*)
-       write(DECinfo%output,*) 'Fragment       Energy'
+       write(DECinfo%output,'(4X,A)') 'Fragment       Energy'
        do i=1,natoms
           if(.not. dofrag(i)) cycle
-          write(DECinfo%output,'(I6,3X,g20.10,2a)') i,FragEnergies(i,i), "    ",greplabel
+          write(DECinfo%output,'(4X,I6,3X,g20.10,2a)') i,FragEnergies(i,i), "    ",greplabel
        end do
     ENDIF
 
   end subroutine print_atomic_fragment_energies
+
   subroutine print_atomic_fragment_energies_mod(atom,rad,FragEnergy,dofrag,greplabel)
 
     implicit none
@@ -5303,7 +5320,7 @@ end function max_batch_dimension
     rad_in_angstrom = rad * bohr_to_angstrom
 
     if(dofrag) then
-       write(DECinfo%output,'(I6,g20.10,3X,g20.10,2a)') atom,rad_in_angstrom,FragEnergy, "    ",greplabel
+       write(DECinfo%output,'(4X,I6,g20.10,3X,g20.10,2a)') atom,rad_in_angstrom,FragEnergy, "    ",greplabel
        flush(DECinfo%output)
     endif
 
@@ -5336,11 +5353,11 @@ end function max_batch_dimension
 
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) '================================================================='
-    write(DECinfo%output,*) trim(headline)
-    write(DECinfo%output,*) '================================================================='
+    write(DECinfo%output,'(4X,A)') '================================================================='
+    write(DECinfo%output,'(4X,A)') trim(headline)
+    write(DECinfo%output,'(4X,A)') '================================================================='
     write(DECinfo%output,*)
-    write(DECinfo%output,'(2X,a)') 'Frag1  Frag2     Dist(Ang)        Energy'
+    write(DECinfo%output,'(6X,a)') 'Frag1  Frag2     Dist(Ang)        Energy'
     thr=1.0E-15_realk
     do i=1,natoms
        do j=i+1,natoms
@@ -5354,7 +5371,7 @@ end function max_batch_dimension
           ! Only print if pair distance is below threshold and nonzero
           DistanceCheck: if(pairdist < DECinfo%pair_distance_threshold &
                & .and. abs(FragEnergies(i,j)) > thr  ) then
-             write(DECinfo%output,'(I6,2X,I6,2X,g14.5,2X,g20.10,2a)') &
+             write(DECinfo%output,'(4X,I6,2X,I6,2X,g14.5,2X,g20.10,2a)') &
                   & i,j,pairdist*bohr_to_angstrom, FragEnergies(i,j),"    ",greplabel
           end if DistanceCheck
 
@@ -5396,11 +5413,11 @@ end function max_batch_dimension
 
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) '================================================================='
-    write(DECinfo%output,*) trim(headline)
-    write(DECinfo%output,*) '================================================================='
+    write(DECinfo%output,'(4X,A)') '================================================================='
+    write(DECinfo%output,'(4X,A)') trim(headline)
+    write(DECinfo%output,'(4X,A)') '================================================================='
     write(DECinfo%output,*)
-    write(DECinfo%output,'(2X,a)') 'Atom1  Atom2     Dist(Ang)        Energy'
+    write(DECinfo%output,'(4X,a)') 'Atom1  Atom2     Dist(Ang)        Energy'
     thr=1.0E-15_realk
     do i=1,npairs
       P=pair_set(i,1)
@@ -5416,7 +5433,7 @@ end function max_batch_dimension
       DistanceCheck: if(pairdist < DECinfo%pair_distance_threshold &
            & .and. abs(FragEnergies(P,Q)) > thr  ) then
 
-        write(DECinfo%output,'(I6,2X,I6,2X,g14.5,2X,g20.10,2a)') &
+        write(DECinfo%output,'(4X,I6,2X,I6,2X,g14.5,2X,g20.10,2a)') &
              & P,Q,pairdist*bohr_to_angstrom, FragEnergies(P,Q),"    ",greplabel
       end if DistanceCheck
 
@@ -5889,14 +5906,14 @@ end function max_batch_dimension
      bg = mem_is_background_buf_init()
 
      ! Number of occupied/virtual orbitals assuming index ordering given above
-     nocc  = t2%dims(2)
-     nvirt = t2%dims(1)
+     nocc  = t2%get_dims_idx(2)
+     nvirt = t2%get_dims_idx(1)
 
      select case(t2%itype)
      case(TT_DENSE,TT_REPLICATED)
 
         ! Init combined amplitudes
-        call tensor_init(u,t2%dims,4,bg=bg)
+        call tensor_init(u,t2%get_dims(),4,bg=bg)
 
         if(DECinfo%use_singles)then
 
@@ -5924,8 +5941,8 @@ end function max_batch_dimension
      case( TT_TILED_DIST )
 
 
-        call tensor_init(u, t2%dims, int(t2%mode), tensor_type = t2%itype,&
-           &pdm = t2%access_type, tdims = int(t2%tdim), fo = int(t2%offset), bg=bg )
+        call tensor_init(u, t2%get_dims(), int(t2%get_mode()), tensor_type = t2%itype,&
+           &pdm = t2%access_type, tdims = int(t2%get_tdim()), fo = int(t2%offset), bg=bg )
 
         if(DECinfo%use_singles)then
 
@@ -6016,22 +6033,22 @@ end function max_batch_dimension
     end if
 
     ! Sanity check 2: Correct dimensions
-    if(A%dims(4) /= MyFragment%nocctot) then
-       print *, 'Array dim, #occ orbitals', A%dims(4), MyFragment%nocctot
+    if(A%get_dims_idx(4) /= MyFragment%nocctot) then
+       print *, 'Array dim, #occ orbitals', A%get_dims_idx(4), MyFragment%nocctot
        call lsquit('remove_core_orbitals_from_last_index: Dimension mismatch!',-1)
     end if
 
     ! Init with new dimensions - same as before, except for last index which is only valence indices
-    dims(1) = A%dims(1)
-    dims(2) = A%dims(2)
-    dims(3) = A%dims(3)
+    dims(1) = A%get_dims_idx(1)
+    dims(2) = A%get_dims_idx(2)
+    dims(3) = A%get_dims_idx(3)
     dims(4) = MyFragment%noccAOS
 
     if( A%itype == TT_DENSE )then
        call tensor_init(B, dims,4) 
 
        ! Copy elements from A to B, but only valence for last index
-       do l=1,B%dims(4)
+       do l=1,B%get_dims_idx(4)
            B%elm4(:,:,:,l) = A%elm4(:,:,:,l+MyFragment%ncore)
        end do
     else

@@ -16,6 +16,7 @@ use precision
 use matrix_module
 use matrix_operations
 use matrix_operations_aux
+use rspPrecond
 
 !> \brief Contains stuff concerning HOMO-LUMO gap and Hessian eigenvalues
 !> \author S. Host
@@ -165,23 +166,23 @@ contains
 
        if (.not. decomp%cfg_unres) then
           write(decomp%lupri,*)
-          write(decomp%lupri,*) 'Number of occupied orbitals:', decomp%nocc
-          write(decomp%lupri,*) 'Number of virtual orbitals:', decomp%S%nrow - decomp%nocc
+          write(decomp%lupri,'(4X,A,I8)') 'Number of occupied orbitals:', decomp%nocc
+          write(decomp%lupri,'(4X,A,I8)') 'Number of virtual orbitals: ', decomp%S%nrow - decomp%nocc
           write(decomp%lupri,*)
 
           if (DD%nocc > decomp%nocc) DD%nocc = decomp%nocc
           if (DD%nvirt > (decomp%S%nrow - decomp%nocc)) DD%nvirt = decomp%S%nrow - decomp%nocc
 
-          write(decomp%lupri,*) 'Number of occupied orbital energies to be found:', DD%nocc
-          write(decomp%lupri,*) 'Number of virtual orbital energies to be found:', DD%nvirt
+          write(decomp%lupri,'(4X,A,I8)') 'Number of occupied orbital energies to be found:', DD%nocc
+          write(decomp%lupri,'(4X,A,I8)') 'Number of virtual orbital energies to be found: ', DD%nvirt
           write(decomp%lupri,*)
        else
           write(decomp%lupri,*)
-          write(decomp%lupri,*) 'Number of occupied alpha orbitals:', decomp%nocca
-          write(decomp%lupri,*) 'Number of occupied beta orbitals:', decomp%noccb
+          write(decomp%lupri,'(4X,A,I8)') 'Number of occupied alpha orbitals:', decomp%nocca
+          write(decomp%lupri,'(4X,A,I8)') 'Number of occupied beta orbitals: ', decomp%noccb
           write(decomp%lupri,*)
-          write(decomp%lupri,*) 'Number of virtual alpha orbitals:', decomp%S%nrow - decomp%nocca
-          write(decomp%lupri,*) 'Number of virtual beta orbitals:', decomp%S%nrow - decomp%noccb
+          write(decomp%lupri,'(4X,A,I8)') 'Number of virtual alpha orbitals:', decomp%S%nrow - decomp%nocca
+          write(decomp%lupri,'(4X,A,I8)') 'Number of virtual beta orbitals: ', decomp%S%nrow - decomp%noccb
           write(decomp%lupri,*)
 
           DD%nocca = DD%nocc ; DD%noccb = DD%nocc
@@ -193,11 +194,11 @@ contains
           if (DD%nvirta > (decomp%S%nrow - decomp%nocca)) DD%nvirta = decomp%S%nrow - decomp%nocca
           if (DD%nvirtb > (decomp%S%nrow - decomp%noccb)) DD%nvirtb = decomp%S%nrow - decomp%noccb
 
-          write(decomp%lupri,*) 'Number of occupied alpha orbital energies to be found:', DD%nocca
-          write(decomp%lupri,*) 'Number of occupied beta orbital energies to be found:', DD%noccb
+          write(decomp%lupri,'(4X,A,I8)') 'Number of occupied alpha orbital energies to be found:', DD%nocca
+          write(decomp%lupri,'(4X,A,I8)') 'Number of occupied beta orbital energies to be found: ', DD%noccb
           write(decomp%lupri,*)
-          write(decomp%lupri,*) 'Number of virtual alpha orbital energies to be found:', DD%nvirta
-          write(decomp%lupri,*) 'Number of virtual beta orbital energies to be found:', DD%nvirtb
+          write(decomp%lupri,'(4X,A,I8)') 'Number of virtual alpha orbital energies to be found:', DD%nvirta
+          write(decomp%lupri,'(4X,A,I8)') 'Number of virtual beta orbital energies to be found: ', DD%nvirtb
           write(decomp%lupri,*)
        endif
 
@@ -288,7 +289,6 @@ contains
 !> ====================================================================================
 !>
    subroutine DD_homolumo_and_heseigen(DD,decomp,debug,do_rsp_iniguess,howmany,rsp_iniguess,fifoqueue)
-   use rspPrecond
    implicit none
           !> Contains settings for HOMO-LUMO gap and Hessian eigenvalues
           type(DDitem),intent(inout)  :: DD
@@ -337,37 +337,37 @@ contains
    call time_II_operations1
    !call gettim(cpu1,wall1)
    write(decomp%lupri,*)
-   write(decomp%lupri,'("Calculation of HOMO-LUMO gap")')
-   write(decomp%lupri,'("============================")')
+   write(decomp%lupri,'(4X,A)')"Calculation of HOMO-LUMO gap"
+   write(decomp%lupri,'(4X,A)')"============================"
 
    call DD_Fock_eigenvalue(DD,decomp,'h',0.0E0_realk)
    if (.not. decomp%cfg_hlgap_converged) then
       write (decomp%lupri,*)
-      write (decomp%lupri,'("Calculation of occupied orbital energies did not converge")')
+      write (decomp%lupri,'(4X,A)')"Calculation of occupied orbital energies did not converge"
       printgap = .false.
    else
       write (decomp%lupri,*)
-      write (decomp%lupri,'("Calculation of occupied orbital energies converged in", i6, " iterations!")') &
-      & decomp%cfg_hlgap_nit_conv
+      write (decomp%lupri,'(4X,A,i6,A)')"Calculation of occupied orbital energies converged in",&
+           & decomp%cfg_hlgap_nit_conv, " iterations!"      
    endif
    if (DD%nvirt > 0) then !Fix for atoms
       call DD_Fock_eigenvalue(DD,decomp,'l',0.0E0_realk)
       if (.not. decomp%cfg_hlgap_converged) then
          write (decomp%lupri,*)
-         write (decomp%lupri,'("Calculation of virtual orbital energies did not converge")')
+         write (decomp%lupri,'(4X,A)')"Calculation of virtual orbital energies did not converge"
          printgap = .false.
       else
          write (decomp%lupri,*)
-         write (decomp%lupri,'("Calculation of virtual orbital energies converged in", i6, " iterations!")') &
-         & decomp%cfg_hlgap_nit_conv
+         write (decomp%lupri,'(4X,A,i6,A)')"Calculation of virtual orbital energies converged in",&
+              & decomp%cfg_hlgap_nit_conv, " iterations!"
       endif
       if (printgap) then
          HOMOLUMOgap = DD%FUQ_eival(1)-DD%FUP_eival(1)
          write (decomp%lupri,*)
-         write (decomp%lupri,'("    E(LUMO):                     ", F12.6, " au")') DD%FUQ_eival(1)
-         write (decomp%lupri,'("   -E(HOMO):                     ", F12.6, " au")') DD%FUP_eival(1)
-         write (decomp%lupri,'("   ------------------------------")')
-         write (decomp%lupri,'("    HOMO-LUMO Gap (iteratively): ", F12.6, " au")') HOMOLUMOgap
+         write (decomp%lupri,'("     E(LUMO):                     ", F12.6, " au")') DD%FUQ_eival(1)
+         write (decomp%lupri,'("    -E(HOMO):                     ", F12.6, " au")') DD%FUP_eival(1)
+         write (decomp%lupri,'("    -------------------------------------------------")')
+         write (decomp%lupri,'("     HOMO-LUMO Gap (iteratively): ", F12.6, " au")') HOMOLUMOgap
          write (decomp%lupri,*)
          debug%iter_hlgap = HOMOLUMOgap
       else
@@ -2165,14 +2165,14 @@ contains
      ENDIF
 
      call mat_free(Mat)
-
-     write (decomp%lupri,*)
-     write (decomp%lupri,'("    E(LUMO):                  ", F12.6, " au")') LUMO
-     write (decomp%lupri,'("   -E(HOMO):                  ", F12.6, " au")') HOMO
-     write (decomp%lupri,'("   -------------------------------------")')
-     write (decomp%lupri,'("    HOMO-LUMO Gap (by diag.): ", F12.6, " au")') LUMO-HOMO
-     write (decomp%lupri,*)
-     
+     IF(.FALSE.)THEN !add keyword to print this if needed
+        write (decomp%lupri,*)
+        write (decomp%lupri,'("    E(LUMO):                  ", F12.6, " au")') LUMO
+        write (decomp%lupri,'("   -E(HOMO):                  ", F12.6, " au")') HOMO
+        write (decomp%lupri,'("   -------------------------------------")')
+        write (decomp%lupri,'("    HOMO-LUMO Gap (by diag.): ", F12.6, " au")') LUMO-HOMO
+        write (decomp%lupri,*)
+     ENDIF
      diag_hlgap = LUMO-HOMO
 
    endif

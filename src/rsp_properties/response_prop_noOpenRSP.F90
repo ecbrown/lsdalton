@@ -23,7 +23,7 @@ module response_noOpenRSP_module
   use response_wrapper_type_module, only: ALPHAinputItem,NMRinputItem
   use ls_Integral_Interface
   use nuclei_selected_shielding_mod  
-  use plt_driver_module, only: construct_plt_file_driver
+  use plt_driver_module, only: construct_plt_file_driver, pltinfo_set_default_config
   !***********************************************************************
   ! Driver routine for linear response (polarizability), NMR shielding and 
   ! excitation energies (quadratic response and hessian in the future)
@@ -336,6 +336,12 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
    plot = config%response%NTOinput%plt
    PL = config%response%NTOinput%PL
 
+   if (plot) then
+      ! Plt settings
+      call pltinfo_set_default_config(MyPlt)
+      myplt%frmt = 'ORB'
+   end if
+
    ndim = S%nrow
    ncor = count_ncore(ls)
    nocc = config%decomp%nocc
@@ -462,9 +468,6 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
       ! Write plt files to disk for most important orbitals
       ! ***************************************************
       if (plot) then
-         ! Plt settings
-         myplt%frmt = 'ORB'
-         myplt%manual_gridbox = .false.
 
          ! create occupied NTO files
          do i=1,nplt

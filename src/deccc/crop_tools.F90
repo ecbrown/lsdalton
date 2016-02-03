@@ -246,13 +246,13 @@ module crop_tools_module
       return
    end function get_cc_energy_arrold
 
-   function get_cc_energy_arrnew(t1,t2,gmo,nocc,nvirt) result(ecorr)
+   function get_cc_energy_arrnew(t1,t2,gmo) result(ecorr)
 
       implicit none
       type(tensor), intent(inout) :: t1
       type(tensor), intent(in) :: t2
       type(tensor), intent(inout) :: gmo
-      integer, intent(in) :: nocc,nvirt
+      integer :: nocc,nvirt
       real(realk) :: ecorr,ecorr_s,ecorr_d
       integer :: a,i,b,j
 
@@ -261,6 +261,14 @@ module crop_tools_module
       ecorr_d = 0.0E0_realk
 
       if(t2%itype==TT_DENSE.and.gmo%itype==TT_DENSE.and.(t1%itype==TT_DENSE.or.t1%itype==TT_REPLICATED))then
+
+#ifdef VAR_PGI
+         nocc  = tensor_get_dims_idx(gmo,1)
+         nvirt = tensor_get_dims_idx(gmo,2)
+#else
+         nocc  = gmo%get_dims_idx(1)
+         nvirt = gmo%get_dims_idx(2)
+#endif
 
          do j=1,nocc
             do b=1,nvirt
@@ -296,12 +304,12 @@ module crop_tools_module
 
    end function get_cc_energy_arrnew
 
-   function get_mp2_energy_arrnew(t2,gmo,nocc,nvirt) result(ecorr)
+   function get_mp2_energy_arrnew(t2,gmo) result(ecorr)
 
       implicit none
       type(tensor), intent(in) :: t2
       type(tensor), intent(inout) :: gmo
-      integer, intent(in) :: nocc,nvirt
+      integer :: nocc,nvirt
       real(realk) :: ecorr,ecorr_d
       integer :: a,i,b,j
 
@@ -309,6 +317,13 @@ module crop_tools_module
       ecorr_d = 0.0E0_realk
 
       if(t2%itype==TT_DENSE.and.gmo%itype==TT_DENSE)then
+#ifdef VAR_PGI
+         nocc  = tensor_get_dims_idx(gmo,1)
+         nvirt = tensor_get_dims_idx(gmo,2)
+#else
+         nocc  = gmo%get_dims_idx(1)
+         nvirt = gmo%get_dims_idx(2)
+#endif
          !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) PRIVATE(i,a,j,b) SHARED(nocc,&
          !$OMP nvirt,t2,gmo) REDUCTION(+:ecorr_d)
          do j=1,nocc
@@ -333,8 +348,6 @@ module crop_tools_module
 
 
    end function get_mp2_energy_arrnew
-
-
 
    
    !> \brief Get antisymmetrized double amplitudes
@@ -545,9 +558,9 @@ module crop_tools_module
    ! ce is the correlation energy
    ! t* are timings
    ! nt*, nm* are the squared l_2 norms of the amplitudes and multipliers
-   subroutine print_ccjob_summary(bi,gm,fj,li,us,ce,tew,tsw,tec,tsc,nt1,nt2,nm1,nm2)
+   subroutine print_ccjob_summary(bi,gm,fj,li,us,ud,ce,tew,tsw,tec,tsc,nt1,nt2,nm1,nm2)
       implicit none
-      logical, intent(in)        :: bi,gm,fj,us
+      logical, intent(in)        :: bi,gm,fj,us,ud
       integer, intent(in)        :: li
       real(realk), intent(in)    :: ce,tew,tsw,tec,tsc
       real(realk),intent(in) :: nt1
@@ -559,21 +572,26 @@ module crop_tools_module
       dnorm = 0.0E0_realk
       snorm = 0.0E0_realk
 
+      !> sanity check calculation must use doubles or/and singles
+      if ((.not.us) .and. (.not.ud)) call lsquit('ERROR(print_ccjob_summary) input inconsistent',-1)
+
       if(gm)then
          if(us)then
             if(.not. present(nm1) ) call lsquit('ERROR(print_ccjob_summary) no singles multipliers norm present',-1)
             snorm = nm1
          endif
-         if(.not. present(nm2) ) call lsquit('ERROR(print_ccjob_summary) no doubles multipliers norm present',-1)
-         dnorm = nm2
+         if(ud)then
+            if(.not. present(nm2) ) call lsquit('ERROR(print_ccjob_summary) no doubles multipliers norm present',-1)
+            dnorm = nm2
+         endif
       else
          if(us)snorm = nt1
-         dnorm = nt2
+         if(ud)dnorm = nt2
       endif
 
       tnorm = sqrt(snorm+dnorm)
       if(us)snorm = sqrt(snorm)
-      dnorm = sqrt(dnorm)
+      if(ud)dnorm = sqrt(dnorm)
 
 
       if( .not. fj .or. DECinfo%PL>1)then
@@ -599,16 +617,12 @@ module crop_tools_module
          !   write(DECinfo%output,'(a,f16.10)')  'Frag. corr. energy = ',ce
          !else
             if(gm)then
-               if(us)then
-                  write(DECinfo%output,'(a,g14.7)')  'Singles multiplier norm  = ',snorm
-               endif
-               write(DECinfo%output,'(a,g14.7)')  'Doubles multiplier norm  = ',dnorm
+               if(us) write(DECinfo%output,'(a,g14.7)')  'Singles multiplier norm  = ',snorm
+               if(ud) write(DECinfo%output,'(a,g14.7)')  'Doubles multiplier norm  = ',dnorm
                write(DECinfo%output,'(a,g14.7)')  'Total multiplier norm    = ',tnorm
             else
-               if(us)then
-                  write(DECinfo%output,'(a,g14.7)')  'Singles amplitudes norm  = ',snorm
-               endif
-               write(DECinfo%output,'(a,g14.7)')  'Doubles amplitudes norm  = ',dnorm
+               if(us) write(DECinfo%output,'(a,g14.7)')  'Singles amplitudes norm  = ',snorm
+               if(ud) write(DECinfo%output,'(a,g14.7)')  'Doubles amplitudes norm  = ',dnorm
                write(DECinfo%output,'(a,g14.7)')  'Total amplitudes norm    = ',tnorm
                write(DECinfo%output,'(a,f17.10)')  'Corr. energy             = ',ce
             endif

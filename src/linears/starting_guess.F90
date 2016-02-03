@@ -16,6 +16,7 @@ MODULE initial_guess
   use matrix_module
   use matrix_operations
   use matrix_operations_aux
+  use matrix_operations_scalapack,only: mat_scalapack_read_single_mat_from_disk
   use linsca_debug
   use matrix_util
   use typedefTYPE, only: LSSETTING, lsitem
@@ -25,6 +26,7 @@ MODULE initial_guess
   use memory_handling
   use precision
   use GCtransMod
+  use infpar_module
   implicit none
   private
   public :: starting_guess_entry, get_initial_dens!, asymmetrize_starting_guess
@@ -50,8 +52,9 @@ subroutine get_initial_dens(H1,S,D,ls,config)
    real(realk) :: trace, Nelectrons
    integer :: restart_lun, idum, ldum, i, j
    logical :: restart_from_dens, restart_from_cmo, purify_failed, gcbasis,dens_exsist,cmo_exsist, start_from_guess, restart_l2
-   logical lcv_exsist,lcv_on_file,OnMaster 
+   logical lcv_exsist,lcv_on_file,OnMaster,DoMPIIO
    real(realk),parameter :: THRNEL = 1E-3_realk
+   character(len=30) :: filename
    data lcv_on_file /.false./
    config%decomp%S => S !For ATOMS to work
    restart_from_dens = .false.
@@ -62,7 +65,6 @@ subroutine get_initial_dens(H1,S,D,ls,config)
   !IF (cfg_start_guess(1:5).eq.'FILE') THEN
    INQUIRE(file='dens.restart',EXIST=dens_exsist) 
    INQUIRE(file='cmo.restart',EXIST=cmo_exsist)
-
    restart_from_dens = dens_exsist.AND.config%diag%cfg_restart
    restart_from_cmo  = cmo_exsist.AND.config%diag%cfg_restart
    restart_l2        = config%diag%cfg_redo_l2.and.restart_from_dens    
@@ -97,20 +99,32 @@ subroutine get_initial_dens(H1,S,D,ls,config)
    !if(cfg_rsp_run_grad) & 
    !           & restart_from_dens = cfg_rsp_grad_drestart.and.restart_from_dens
    if (restart_from_dens) then
-     restart_lun = -1  !initialization
-     call lsopen(restart_lun,'dens.restart','OLD','UNFORMATTED')
-     rewind restart_lun
-     call mat_read_from_disk(restart_lun,D(1),OnMaster)
-     call mat_read_info_from_disk(restart_lun,gcbasis)
-     call lsclose(restart_lun,'KEEP')
-     IF (.NOT.(config%optinfo%optimize.AND.(config%optinfo%ItrNmr.GT. 0))) THEN
+#ifdef VAR_MPI
+      DoMPIIO = infpar%ScalapackMPIIO
+#else
+      DoMPIIO = .FALSE.
+#endif
+      IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+         filename = ' '
+         filename = 'dens.restart'
+         GcBasis = .TRUE. !Tell sub to read gcbasis from file
+         call mat_scalapack_read_single_mat_from_disk(D(1),filename,gcbasis)
+      ELSE
+         restart_lun = -1  !initialization
+         call lsopen(restart_lun,'dens.restart','OLD','UNFORMATTED')
+         rewind restart_lun
+         call mat_read_from_disk(restart_lun,D(1),OnMaster)
+         call mat_read_info_from_disk(restart_lun,gcbasis)
+         call lsclose(restart_lun,'KEEP')
+      ENDIF
+      IF (.NOT.(config%optinfo%optimize.AND.(config%optinfo%ItrNmr.GT. 0))) THEN
        WRITE(config%lupri,*)
        WRITE(config%lupri,*) '*** RESTART FROM DENSITY ON DISK - READ FROM dens.restart  ***'
        WRITE(config%lupri,*)
        WRITE(*,*)
        WRITE(*,*) '*** RESTART FROM DENSITY ON DISK - READ FROM dens.restart  ***'
        WRITE(*,*)
-     ENDIF
+      ENDIF
 
      if (lcv_exsist) then
         ! Print header
@@ -282,7 +296,7 @@ end subroutine get_initial_dens
     write(config%lupri,*)
     if (config%opt%cfg_start_guess=='H1DIAG') then
        write(*,*) 'Optimize first density for H1 operator'
-       write(config%lupri,*) 'Optimize first density for H1 operator'
+       write(config%lupri,'(4X,A)') 'Optimize first density for H1 operator'
        write(config%lupri,*)
        call starting_guess_h1(config,H1,D(1),S)
     else if (config%opt%cfg_start_guess=='HUCKEL') then
@@ -295,22 +309,22 @@ end subroutine get_initial_dens
     !   write(lupri,*) 'Take first density from atomic densities'
     !   call starting_guess_atden(D)
     else if (config%opt%cfg_start_guess=='ATOMS') then
-       write(config%lupri,*) 'First density: Atoms in molecule guess'
+       write(config%lupri,'(4X,A)') 'First density: Atoms in molecule guess'
        write(config%lupri,*)
        ndmat = 1
        call atoms_start(config,D,H1,S,ls,ndmat)
     else if (config%opt%cfg_start_guess=='TRILEVEL') then
-       write(config%lupri,*) 'First density: Trilevel procedure '
+       write(config%lupri,'(4X,A)') 'First density: Trilevel procedure '
        write(config%lupri,*)
        call trilevel_start(D,ls,config)
     else if (config%opt%cfg_start_guess=='LINCOMB') then
-       write(config%lupri,*) 'Starting guess is linear combination of densities on disk'
+       write(config%lupri,'(4X,A)') 'Starting guess is linear combination of densities on disk'
        write(config%lupri,*)
        call lsquit('starting_guess_lincomb removed',-1)
 !       call starting_guess_lincomb(D(1),config%opt)
     else
        write(*,*) 'Optimize first density for H1 operator'
-       write(config%lupri,*) 'Optimize first density for H1 operator'
+       write(config%lupri,'(4X,A)') 'Optimize first density for H1 operator'
        write(config%lupri,*)
        call starting_guess_h1(config,H1,D(1),S)
     !ELSE

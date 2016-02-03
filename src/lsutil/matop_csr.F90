@@ -636,27 +636,30 @@ contains
 
      INTEGER       job(8)
      INTEGER       m, n, lda, info
-     afull(1) = 0.0E0_realk !Stinne fix - some compilers complain about intent(out)
-                      !without MKL present
-     job(1) = 1
-     job(2) = 1
-     job(3) = 1
-     job(4) = 2
-     job(5) = a%nnz
-     job(6) = 2
-     lda = a%nrow
-     m = a%nrow
-     n = a%ncol
-     !RA: hack to handle zero matrix
-     if (a%nnz .eq. 0) then
-        return
-     endif
-     call mkl_ddnscsr(job, m, n, afull, lda, a%val, a%col, a%row, info)
-    if (abs(1.0E0_realk-alpha) > 1.0E-7_realk) then
-       do i=1, m*n
-          afull(i) = afull(i) * alpha
-       enddo
-    endif
+     IF(a%nnz .EQ. 0)THEN
+        do i=1, a%nrow*a%ncol
+           afull(i) = 0.0E0_realk
+        enddo
+     ELSE
+        afull(1) = 0.0E0_realk !Stinne fix - some compilers complain about intent(out)
+        !without MKL present
+        job(1) = 1
+        job(2) = 1
+        job(3) = 1
+        job(4) = 2
+        job(5) = a%nnz
+        job(6) = 2
+        lda = a%nrow
+        m = a%nrow
+        n = a%ncol
+        
+        call mkl_ddnscsr(job, m, n, afull, lda, a%val, a%col, a%row, info)
+        if (abs(1.0E0_realk-alpha) > 1.0E-7_realk) then
+           do i=1, m*n
+              afull(i) = afull(i) * alpha
+           enddo
+        endif
+     ENDIF
 #endif
   end subroutine mat_csr_to_full
 

@@ -11,6 +11,8 @@ use matrix_operations
 use matrix_operations_aux
 use matrix_util
 use memory_handling
+use arhDensity
+use decompMod
 use matrix_op_unres_dense, only: mat_unres_dense_create_elm_alph,&
      & mat_unres_dense_create_elm_beta
 !> True if the debug header should be printed. Set to false after 1st iteration.
@@ -81,8 +83,6 @@ contains
 !> Very expensive, so don't use this for more than about 20 basisfunctions or so, at most.
 !>
    subroutine debug_diag_full_hessian(solver,decomp)
-   use arhDensity
-   use decompMod
    implicit none
            !> Contains info and setting for linear equations solver
            type(solverItem),intent(inout) :: solver
@@ -150,8 +150,6 @@ contains
 !> Very expensive, so don't use this for more than about 20 basisfunctions or so, at most.
 !>
    subroutine debug_diag_full_hessian_unres(solver, decomp)
-   use arhDensity
-   use decompMod
    implicit none
            !> Contains info and setting for linear equations solver
            type(solverItem),intent(inout) :: solver

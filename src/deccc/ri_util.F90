@@ -6,7 +6,10 @@ module ri_util_module
 
 #ifdef VAR_MPI
   use infpar_module
+  use lsmpi_typeParam
   use lsmpi_type
+  use lsmpi_Bcast
+  use lsmpi_ReductionMod
 #endif
   use precision
   use lstiming!, only: lstimer
@@ -348,9 +351,17 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
      molecule1 => mylsitem%SETTING%MOLECULE(1)%p
      mylsitem%SETTING%MOLECULE(1)%p => mylsitem%INPUT%AUXMOLECULE
   ENDIF
+
+  IF(DECinfo%MemDebugPrint)print*,'STD: mem before II_get_RI_AlphaCD_3CenterIntFullOnAllNNdim'
+  IF(DECinfo%MemDebugPrint)call stats_globalmem(6)  
+
   call II_get_RI_AlphaCD_3CenterIntFullOnAllNNdim(mylsitem%setting,&
        & nAuxMPI,IndexToGlobal,numnodes,MaxnAuxMPI,intspec(1),&
        & GindexToLocal,nbasisAux)
+
+  IF(DECinfo%MemDebugPrint)print*,'STD: mem after II_get_RI_AlphaCD_3CenterIntFullOnAllNNdim'
+  IF(DECinfo%MemDebugPrint)call stats_globalmem(6)  
+
   IF(DECinfo%FullAuxAtomicExtent)THEN
      mylsitem%SETTING%MOLECULE(1)%p => molecule1
   ENDIF
@@ -1037,6 +1048,15 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
   integer,intent(inout) :: MaxNaux,nthreads
   !
   real(realk) :: maxsize,MemInGBCollected,ExternalAOtoMO,InternalAOtoMO 
+  integer(kind=long) :: dim18,AuxDimUsedInAOcode8,nbasis18,nbasis28,nocc8,nvirt8,MinAuxBatch8
+  dim18 = dim1
+  AuxDimUsedInAOcode8 = AuxDimUsedInAOcode
+  nbasis18 = nbasis1
+  nbasis28 = nbasis2
+  nocc8 = nocc
+  nvirt8 = nvirt
+  MinAuxBatch8 = MinAuxBatch
+
   !Determine memory available 
   IF(use_bg_buf)THEN
      maxsize = mem_get_bg_buf_free()*8.0E-9_realk*MemProcentBG
@@ -1048,16 +1068,16 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
   ELSE
      call get_currently_available_memory(MemInGBCollected)
      maxsize = MemInGBCollected*MemProcentSTD
-     IF(DECinfo%MemDebugPrint)print*,'BCAST Scheme: maxsize',maxsize,' GB'
+     IF(DECinfo%MemDebugPrint)print*,'DetermineMaxNauxRI: maxsize',maxsize,' GB'
   ENDIF
   !Memory estimate for the external AO to MO transformation
   IF(use_bg_buf)THEN
      !FullAlphaCD(dim1*nbasis1*nbasis2) + TmpAlphaCD(dim1*nbasis1*nocc) - No AlphaCD(dim1*nvirt*nocc) 
      !because FullAlphaCD(dim1*nbasis1*nbasis2) is used and then the size is shrunk
-     ExternalAOtoMO = (AuxDimUsedInAOcode*nbasis1*nbasis2+AuxDimUsedInAOcode*nbasis1*nocc)*8.0E-9_realk 
+     ExternalAOtoMO = (AuxDimUsedInAOcode8*nbasis18*nbasis28+AuxDimUsedInAOcode8*nbasis18*nocc8)*8.0E-9_realk 
   ELSE 
-     ExternalAOtoMO = (MAX(AuxDimUsedInAOcode*nbasis1*nbasis2+AuxDimUsedInAOcode*nbasis1*nocc,&
-          & AuxDimUsedInAOcode*nbasis1*nocc+AuxDimUsedInAOcode*nvirt*nocc)+1)*8.0E-9_realk 
+     ExternalAOtoMO = (MAX(AuxDimUsedInAOcode8*nbasis18*nbasis28+AuxDimUsedInAOcode8*nbasis18*nocc8,&
+          & AuxDimUsedInAOcode8*nbasis18*nocc8+AuxDimUsedInAOcode8*nvirt8*nocc8)+1)*8.0E-9_realk 
   ENDIF
   
   IF(DECinfo%MemDebugPrint)THEN
@@ -1086,10 +1106,10 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
      !We need to deactivate OpenMP!
      !   FullAlphaCD+                        W0
      IF(use_bg_buf)THEN
-        InternalAOtoMO = (dim1*nocc*nvirt+MinAuxBatch*nbasis1*nbasis2*nthreads+MinAuxBatch*nbasis1*nocc)*8.0E-9_realk
+        InternalAOtoMO = (dim18*nocc8*nvirt8+MinAuxBatch8*nbasis18*nbasis28*nthreads+MinAuxBatch8*nbasis18*nocc8)*8.0E-9_realk
      ELSE
-        InternalAOtoMO = (dim1*nocc*nvirt+MinAuxBatch*nbasis1*nbasis2*nthreads+MinAuxBatch*nbasis1*nocc+&
-             & nbasis1*nvirt+nbasis2*nocc)*8.0E-9_realk 
+        InternalAOtoMO = (dim18*nocc8*nvirt8+MinAuxBatch8*nbasis18*nbasis28*nthreads+MinAuxBatch8*nbasis18*nocc8+&
+             & nbasis18*nvirt8+nbasis28*nocc8)*8.0E-9_realk 
      ENDIF
      IF(DECinfo%PL.GT.0.OR.DECinfo%MemDebugPrint)THEN
         print*,'Minimal MaxNaux = ',MinAuxBatch
@@ -1112,10 +1132,10 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
            CALL lsquit('Not enough memory in build_calpha X1',-1)
         ENDIF
         IF(use_bg_buf)THEN
-           InternalAOtoMO = (dim1*nocc*nvirt+MinAuxBatch*nbasis1*nbasis2*nthreads+MinAuxBatch*nbasis1*nocc)*8.0E-9_realk
+           InternalAOtoMO = (dim18*nocc8*nvirt8+MinAuxBatch8*nbasis18*nbasis28*nthreads+MinAuxBatch8*nbasis18*nocc8)*8.0E-9_realk
         ELSE
-           InternalAOtoMO = (dim1*nocc*nvirt+MinAuxBatch*nbasis1*nbasis2*nthreads+MinAuxBatch*nbasis1*nocc+&
-                & nbasis1*nvirt+nbasis2*nocc)*8.0E-9_realk 
+           InternalAOtoMO = (dim18*nocc8*nvirt8+MinAuxBatch8*nbasis18*nbasis28*nthreads+MinAuxBatch8*nbasis18*nocc8+&
+                & nbasis18*nvirt8+nbasis28*nocc8)*8.0E-9_realk 
         ENDIF
         print*,'Minimal MaxNaux = ',MinAuxBatch,' and No OpenMP '
         print*,'InternalAOtoMO',InternalAOtoMO
@@ -1134,7 +1154,7 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
                    & /(nbasis1*nocc+nbasis1*nbasis2*nthreads))
               IF(MaxNaux.GT.dim1)MaxNaux = dim1 
               IF(MaxNaux.LT.1)call lsquit('Weird error should never happen',-1)
-              InternalAOtoMO = (dim1*nocc*nvirt+MaxNaux*nbasis1*nbasis2*nthreads+MaxNaux*nbasis1*nocc)*8.0E-9_realk
+              InternalAOtoMO = (dim18*nocc8*nvirt8+MaxNaux*nbasis18*nbasis28*nthreads+MaxNaux*nbasis18*nocc8)*8.0E-9_realk
 
               IF(DECinfo%PL.GT.0.OR.DECinfo%MemDebugPrint)THEN
                  print*,'MaxNaux',MaxNaux
@@ -1145,12 +1165,12 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
                  print*,'maxsize                 ',maxsize
               ENDIF
            ELSE
-              MaxNaux = FLOOR((MaxSize/8.0E-9_realk-dim1*nvirt*nocc-nbasis1*nvirt-nbasis2*nocc) &
-                   & /(nbasis1*nocc+nbasis1*nbasis2*nthreads))
+              MaxNaux = FLOOR((MaxSize/8.0E-9_realk-dim18*nvirt8*nocc8-nbasis18*nvirt8-nbasis28*nocc8) &
+                   & /(nbasis18*nocc8+nbasis18*nbasis28*nthreads))
               IF(MaxNaux.GT.dim1)MaxNaux = dim1 
               IF(MaxNaux.LT.1)call lsquit('Weird error should never happen',-1)
-              InternalAOtoMO = (dim1*nocc*nvirt+MaxNaux*nbasis1*nbasis2*nthreads+MaxNaux*nbasis1*nocc &
-                   & +nbasis1*nvirt+nbasis2*nocc)*8.0E-9_realk
+              InternalAOtoMO = (dim18*nocc8*nvirt8+MaxNaux*nbasis18*nbasis28*nthreads+MaxNaux*nbasis18*nocc8 &
+                   & +nbasis18*nvirt8+nbasis28*nocc8)*8.0E-9_realk
               IF(DECinfo%PL.GT.0.OR.DECinfo%MemDebugPrint)THEN
                  print*,'InternalAOtoMO',InternalAOtoMO,' GB'
                  print*,'maxsize       ',maxsize,' GB'
@@ -1168,16 +1188,16 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
         !MinAuxBatch = (maxsize/8.0E-9_realk-dim1*nocc*nvirt)/(nbasis1*nbasis2*nthreads+nbasis1*nocc)
         IF(use_bg_buf)THEN
            MaxNaux = MIN(dim1,&
-                & FLOOR((MaxSize/8.0E-9_realk-dim1*nvirt*nocc) &
-                & /(nbasis1*nocc+nbasis1*nbasis2*nthreads)))
+                & FLOOR((MaxSize/8.0E-9_realk-dim18*nvirt8*nocc8) &
+                & /(nbasis18*nocc8+nbasis18*nbasis28*nthreads)))
 
            IF(DECinfo%PL.GT.0.OR.DECinfo%MemDebugPrint)THEN
               print*,'MaxNaux',MaxNaux
-              InternalAOtoMO = (dim1*nocc*nvirt+MaxNaux*nbasis1*nbasis2*nthreads+MaxNaux*nbasis1*nocc)*8.0E-9_realk
+              InternalAOtoMO = (dim18*nocc8*nvirt8+MaxNaux*nbasis18*nbasis28*nthreads+MaxNaux*nbasis18*nocc8)*8.0E-9_realk
               print*,'InternalAOtoMO',InternalAOtoMO,' GB'
-              print*,'DetermineMaxNauxRI(elements)A:',dim1*nocc*nvirt
-              print*,'DetermineMaxNauxRI(elements)B:',MaxNaux*nbasis1*nbasis2*nthreads
-              print*,'DetermineMaxNauxRI(elements)C:',MaxNaux*nbasis1*nocc              
+              print*,'DetermineMaxNauxRI(elements)A:',dim18*nocc8*nvirt8
+              print*,'DetermineMaxNauxRI(elements)B:',MaxNaux*nbasis18*nbasis28*nthreads
+              print*,'DetermineMaxNauxRI(elements)C:',MaxNaux*nbasis18*nocc8              
               print*,'D Resulting in Memory Estimate of  ',&
                    & (buf_realk%offset+InternalAOtoMO/8.0E-9_realk)*8.0E-9_realk,' GB'           
               print*,'90% buffer size of                 ',buf_realk%nmax*8.0E-9_realk*MemProcentBG,' GB'
@@ -1185,12 +1205,12 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
            ENDIF
         ELSE
            MaxNaux = MIN(dim1,&
-                &FLOOR((MaxSize/8.0E-9_realk-dim1*nvirt*nocc-nbasis1*nvirt-nbasis2*nocc) &
-                & /(nbasis1*nocc+nbasis1*nbasis2*nthreads)))
+                &FLOOR((MaxSize/8.0E-9_realk-dim18*nvirt8*nocc8-nbasis18*nvirt8-nbasis28*nocc8) &
+                & /(nbasis18*nocc8+nbasis18*nbasis28*nthreads)))
            IF(DECinfo%PL.GT.0.OR.DECinfo%MemDebugPrint)THEN
               print*,'MaxNaux',MaxNaux
-              InternalAOtoMO = (dim1*nocc*nvirt+MaxNaux*nbasis1*nbasis2*nthreads+MaxNaux*nbasis1*nocc &
-                   & +nbasis1*nvirt+nbasis2*nocc)*8.0E-9_realk
+              InternalAOtoMO = (dim18*nocc8*nvirt8+MaxNaux*nbasis18*nbasis28*nthreads+MaxNaux*nbasis18*nocc8 &
+                   & +nbasis18*nvirt8+nbasis28*nocc8)*8.0E-9_realk
               print*,'InternalAOtoMO',InternalAOtoMO
               print*,'InternalAOtoMO(Elements)',InternalAOtoMO/8.0E-9_realk,' of the allowed',maxsize,' GB'
            ENDIF
@@ -2191,7 +2211,7 @@ subroutine Build_RIMP2grad(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
   real(realk) :: AlphaBetaDecomp(nbasisAux,nbasisAux),maxsize
   real(realk),pointer :: Calpha(:),CalphaTheta(:),AlphaBetaDeriv(:,:,:)
   real(realk),pointer :: Cpq(:,:),CalphaTmp(:)
-  logical :: SymDecomp,AlphaBetaDecompCreate
+  logical :: SymDecomp,AlphaBetaDecompCreate,MemreducedVersion
   integer(kind=8) :: nsize,natoms8,nbasisAux8
   integer :: MynbasisAuxMPI,MYNATOMSMPI,I,Oper,M,N,K,NBA
   integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
@@ -2302,11 +2322,26 @@ subroutine Build_RIMP2grad(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
      !4. Calculate the remianing gradient contribution: CalphaTheta(P,b,j)*(P|Q)^x*Calpha(Q,b,j)
      ! Calculate (P|Q)^x Full Aux
      IF(use_bg_buf)THEN
+        !here we allocate nbasisAux*nbasisAux*3*natoms in bagground buffer plus
+        !nbasisAux*nbasisAux*3*natoms outside background buffer
         maxsize = mem_get_bg_buf_free()*8.0E-9_realk !mem available in GB
+        MemreducedVersion = .FALSE.
+        IF(maxsize.LT.2*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+           MemreducedVersion = .TRUE.
+        ENDIF
+        call get_currently_available_memory(maxsize) !mem available in GB
+        IF(maxsize.LT.2*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+           MemreducedVersion = .TRUE.
+        ENDIF
      ELSE
         call get_currently_available_memory(maxsize) !mem available in GB
+        IF(maxsize.LT.3*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+           MemreducedVersion = .TRUE.
+        ELSE
+           MemreducedVersion = .FALSE.
+        ENDIF
      ENDIF
-     IF(maxsize.LT.3*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+     IF(MemreducedVersion)THEN
         !Memory reduced version
         IF(use_bg_buf)THEN
            call mem_pseudo_alloc(AlphaBetaDeriv,nbasisAux*i8,nbasisAux*i8,3*i8)
@@ -2400,12 +2435,28 @@ subroutine Build_RIMP2grad(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
      ENDIF
      !4. Calculate the remianing gradient contribution: CalphaTheta(P,b,j)*(P|Q)^x*Calpha(Q,b,j)
      ! Calculate (P|Q)^x Full Aux
+
      IF(use_bg_buf)THEN
+        !here we allocate nbasisAux*nbasisAux*3*natoms in bagground buffer plus
+        !nbasisAux*nbasisAux*3*natoms outside background buffer
         maxsize = mem_get_bg_buf_free()*8.0E-9_realk !mem available in GB
+        MemreducedVersion = .FALSE.
+        IF(maxsize.LT.2*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+           MemreducedVersion = .TRUE.
+        ENDIF
+        call get_currently_available_memory(maxsize) !mem available in GB
+        IF(maxsize.LT.2*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+           MemreducedVersion = .TRUE.
+        ENDIF
      ELSE
         call get_currently_available_memory(maxsize) !mem available in GB
+        IF(maxsize.LT.3*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+           MemreducedVersion = .TRUE.
+        ELSE
+           MemreducedVersion = .FALSE.
+        ENDIF
      ENDIF
-     IF(maxsize.LT.3*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+     IF(MemreducedVersion)THEN
         !Memory reduced version
         IF(use_bg_buf)THEN
            call mem_pseudo_alloc(AlphaBetaDeriv,nbasisAux*i8,nbasisAux*i8,3*i8)

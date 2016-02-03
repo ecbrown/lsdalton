@@ -9,6 +9,7 @@ use io_type
 use lsmpi_type
 #ifdef VAR_MPI
 use lsmpi_param
+use lsmpi_bcast
 use infpar_module
 #endif
 use lsparameters

@@ -67,7 +67,7 @@ END SUBROUTINE LSlib_set_external_comm
 
 SUBROUTINE LSlib_exit_slave()
 use infpar_module,      only : infpar
-use lsmpi_type,         only : ls_mpibcast
+use lsmpi_Bcast,         only : ls_mpibcast
 use LSparameters, only : LSMPIQUIT
 use lslib_state
 implicit none
@@ -1439,7 +1439,9 @@ subroutine build_setting_from_scratch(input,setting,nbast,nAtoms,Coord,Charge,&
   use integral_type
   use memory_handling
   use io
+  use basis_typetype
 #ifdef VAR_MPI
+  use lsmpi_typeParam
   use lsmpi_type
   use lsmpi_param
 #endif

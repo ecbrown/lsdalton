@@ -34,15 +34,17 @@ module matrix_operations_pdmm
 #ifdef VAR_ENABLE_TENSORS
   use lsparameters
   use memory_handling
-  use matrix_module
-  use LSmatrix_type
+  use matrix_module,only: matrix
+!  use LSmatrix_type
   use precision
 #ifdef VAR_MPI
   use infpar_module
-  use lsmpi_type
-  use lsmpi_param
+!  use lsmpi_type NOT USED (used by the subroutines outside module)
+!  use lsmpi_param NOT USED (used by the subroutines outside module)
 #endif
-  use tensor_interface_module
+  use tensor_interface_module,only:tensor,tensor_minit, tensor_free,&
+     &tensor_convert,tensor_cp_data,tensor_contract,tensor_hmul,tensor_add,&
+     &tensor_ddot,tensor_scale,tensor_zero, print_norm
 
   !> Pointer to a type(tensor). Necessary if we want arrays of derived types!
   type MatrixPDMp
@@ -78,7 +80,7 @@ module matrix_operations_pdmm
        & mat_pdmm_chol, mat_pdmm_retrieve_block, mat_pdmm_extract_diagonal, &
        & mat_pdmm_dger, mat_pdmm_create_block, dummy_no_use, &
        & mat_pdmm_tr,mat_pdmm_trAB,mat_pdmm_dotproduct,&
-       & mat_pdmm_sqnorm2,mat_pdmm_outdia_sqnorm2
+       & mat_pdmm_sqnorm2,mat_pdmm_outdia_sqnorm2, mat_pdmm_add_block
 
 contains
   subroutine InitMatrixModulePDM()
@@ -900,6 +902,25 @@ contains
     call mat_pdmm_set_from_full(Afull,1.0E0_realk,A)
     call mem_dealloc(Afull)
   end subroutine mat_pdmm_create_block
+
+  !> \brief See mat_add_block in mat-operations.f90
+  subroutine mat_pdmm_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
+    implicit none
+    integer, intent(in) :: fullrow,fullcol,insertrow,insertcol
+    real(Realk), intent(in) :: fullmat(fullrow,fullcol)
+    type(Matrix), intent(inout) :: A
+    real(realk),pointer :: Afull(:,:) 
+    integer :: i,j
+    call mem_alloc(Afull,A%nrow,A%ncol)
+    call mat_pdmm_to_full(A,1.0E0_realk,Afull)
+    do j = insertcol, insertcol+fullcol-1
+       do i = insertrow, insertrow+fullrow-1
+          Afull(i,j) = Afull(i,j) + fullmat(i-insertrow+1,j-insertcol+1)
+       enddo
+    enddo
+    call mat_pdmm_set_from_full(Afull,1.0E0_realk,A)
+    call mem_dealloc(Afull)
+  end subroutine mat_pdmm_add_block
 #else
   contains
     subroutine dummy_no_use
@@ -916,7 +937,7 @@ SUBROUTINE PDMM_GRIDINIT(NBAST)
   use matrix_module
 #ifdef VAR_MPI
   use infpar_module
-  use lsmpi_type
+  use lsmpi_Bcast,only: ls_mpibcast
   use lsmpi_param
 #endif
   IMPLICIT NONE
@@ -943,7 +964,7 @@ SUBROUTINE PDMM_GRIDEXIT()
   use matrix_operations_pdmm
 #ifdef VAR_MPI
   use infpar_module
-  use lsmpi_type
+  use lsmpi_Bcast,only: ls_mpibcast
   use lsmpi_param
 #endif
   IMPLICIT NONE

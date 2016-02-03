@@ -88,7 +88,7 @@ contains
     ! Init fragment basis information
     call atomic_fragment_init_basis_part(nvirt, nocc, OccOrbitals,&
          & virtOrbitals,MyMolecule,mylsitem,MyFragment)
-     
+
     ! Attach fragments singles amplitudes to fragment structure
     ! if long-range singles polarization effects are requested.
     if(DECinfo%SinglesPolari) then
@@ -825,31 +825,31 @@ end subroutine AddF12CcouplingCorrection
     ! Sanity checks
     ! *************
     something_wrong=.false.
-    if(t2occ%dims(1) /= nvirtAOS) something_wrong=.true.
-    if(t2occ%dims(2) /= noccEOS) something_wrong=.true.
-    if(t2occ%dims(3) /= nvirtAOS) something_wrong=.true.
-    if(t2occ%dims(4) /= noccEOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(4) /= noccEOS) something_wrong=.true.
     
-    if(gocc%dims(1) /= nvirtAOS) something_wrong=.true.
-    if(gocc%dims(2) /= noccEOS) something_wrong=.true.
-    if(gocc%dims(3) /= nvirtAOS) something_wrong=.true.
-    if(gocc%dims(4) /= noccEOS) something_wrong=.true.
+    if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+    if(gocc%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+    if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+    if(gocc%get_dims_idx(4) /= noccEOS) something_wrong=.true.
 
-    if(t2virt%dims(1) /= nvirtEOS) something_wrong=.true.
-    if(t2virt%dims(2) /= noccAOS) something_wrong=.true.
-    if(t2virt%dims(3) /= nvirtEOS) something_wrong=.true.
-    if(t2virt%dims(4) /= noccAOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
     
-    if(gvirt%dims(1) /= nvirtEOS) something_wrong=.true.
-    if(gvirt%dims(2) /= noccAOS) something_wrong=.true.
-    if(gvirt%dims(3) /= nvirtEOS) something_wrong=.true.
-    if(gvirt%dims(4) /= noccAOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
 
     if(something_wrong) then
-       print *, 't2occ%dims =', t2occ%dims
-       print *, 'gocc%dims  =', gocc%dims
-       print *, 't2virt%dims=', t2virt%dims
-       print *, 'gvirt%dims =', gvirt%dims
+       print *, 't2occ%get_dims() =', t2occ%get_dims()
+       print *, 'gocc%get_dims()  =', gocc%get_dims()
+       print *, 't2virt%get_dims()=', t2virt%get_dims()
+       print *, 'gvirt%get_dims() =', gvirt%get_dims()
        print *, 'noccEOS  = ', noccEOS
        print *, 'noccAOS  = ', noccAOS
        print *, 'nvirtEOS = ', nvirtEOS
@@ -875,7 +875,7 @@ end subroutine AddF12CcouplingCorrection
 
     ! Contributions from each individual virtual orbital
     call mem_alloc(virt_tmp,nvirtAOS,'AFE:virt_tmp')
-    virt_tmp = 0.0E0_realk       
+    virt_tmp = 0.0E0_realk
 
     !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(3)
     do j=1,noccEOS
@@ -889,7 +889,6 @@ end subroutine AddF12CcouplingCorrection
 
                 ! Energy contribution for orbitals (j,b,i,a)
                 tmp = t(a,i,b,j)*(prefac_coul*g(a,i,b,j) -prefac_k*g(b,i,a,j))
-
                 ! Update total atomic fragment energy contribution 1
                 Eocc = Eocc + tmp
 
@@ -1129,31 +1128,31 @@ end subroutine AddF12CcouplingCorrection
     ! Sanity checks
     ! *************
     something_wrong=.false.
-    if(t2occ%dims(1) /= nvirtAOS) something_wrong=.true.
-    if(t2occ%dims(2) /= noccEOS) something_wrong=.true.
-    if(t2occ%dims(3) /= nvirtAOS) something_wrong=.true.
-    if(t2occ%dims(4) /= noccEOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+    if(t2occ%get_dims_idx(4) /= noccEOS) something_wrong=.true.
     
-    if(gocc%dims(1) /= nvirtAOS) something_wrong=.true.
-    if(gocc%dims(2) /= noccEOS) something_wrong=.true.
-    if(gocc%dims(3) /= nvirtAOS) something_wrong=.true.
-    if(gocc%dims(4) /= noccEOS) something_wrong=.true.
+    if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+    if(gocc%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+    if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+    if(gocc%get_dims_idx(4) /= noccEOS) something_wrong=.true.
 
-    if(t2virt%dims(1) /= nvirtEOS) something_wrong=.true.
-    if(t2virt%dims(2) /= noccAOS) something_wrong=.true.
-    if(t2virt%dims(3) /= nvirtEOS) something_wrong=.true.
-    if(t2virt%dims(4) /= noccAOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
+    if(t2virt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
     
-    if(gvirt%dims(1) /= nvirtEOS) something_wrong=.true.
-    if(gvirt%dims(2) /= noccAOS) something_wrong=.true.
-    if(gvirt%dims(3) /= nvirtEOS) something_wrong=.true.
-    if(gvirt%dims(4) /= noccAOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
+    if(gvirt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
 
     if(something_wrong) then
-       print *, 't2occ%dims =', t2occ%dims
-       print *, 'gocc%dims  =', gocc%dims
-       print *, 't2virt%dims=', t2virt%dims
-       print *, 'gvirt%dims =', gvirt%dims
+       print *, 't2occ%get_dims() =', t2occ%get_dims()
+       print *, 'gocc%get_dims()  =', gocc%get_dims()
+       print *, 't2virt%get_dims()=', t2virt%get_dims()
+       print *, 'gvirt%get_dims() =', gvirt%get_dims()
        print *, 'noccEOS  = ', noccEOS
        print *, 'noccAOS  = ', noccAOS
        print *, 'nvirtEOS = ', nvirtEOS
@@ -1365,31 +1364,31 @@ end subroutine AddF12CcouplingCorrection
      ! Sanity checks
      ! *************
      something_wrong=.false.
-     if(t2occ%dims(1) /= nvirtAOS) something_wrong=.true.
-     if(t2occ%dims(2) /= noccEOS) something_wrong=.true.
-     if(t2occ%dims(3) /= nvirtAOS) something_wrong=.true.
-     if(t2occ%dims(4) /= noccAOS) something_wrong=.true.
+     if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+     if(t2occ%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+     if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+     if(t2occ%get_dims_idx(4) /= noccAOS) something_wrong=.true.
      
-     if(gocc%dims(1) /= nvirtAOS) something_wrong=.true.
-     if(gocc%dims(2) /= noccEOS) something_wrong=.true.
-     if(gocc%dims(3) /= nvirtAOS) something_wrong=.true.
-     if(gocc%dims(4) /= noccAOS) something_wrong=.true.
+     if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+     if(gocc%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+     if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+     if(gocc%get_dims_idx(4) /= noccAOS) something_wrong=.true.
       
-     if(t2virt%dims(1) /= nvirtEOS) something_wrong=.true.
-     if(t2virt%dims(2) /= noccAOS) something_wrong=.true.
-     if(t2virt%dims(3) /= nvirtAOS) something_wrong=.true.
-     if(t2virt%dims(4) /= noccAOS) something_wrong=.true.
+     if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+     if(t2virt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+     if(t2virt%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+     if(t2virt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
      
-     if(gvirt%dims(1) /= nvirtEOS) something_wrong=.true.
-     if(gvirt%dims(2) /= noccAOS) something_wrong=.true.
-     if(gvirt%dims(3) /= nvirtAOS) something_wrong=.true.
-     if(gvirt%dims(4) /= noccAOS) something_wrong=.true.
+     if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+     if(gvirt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+     if(gvirt%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+     if(gvirt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
       
      if(something_wrong) then
-        print *, 't2occ%dims =', t2occ%dims
-        print *, 'gocc%dims  =', gocc%dims
-        print *, 't2virt%dims=', t2virt%dims
-        print *, 'gvirt%dims =', gvirt%dims
+        print *, 't2occ%get_dims() =', t2occ%get_dims()
+        print *, 'gocc%get_dims()  =', gocc%get_dims()
+        print *, 't2virt%get_dims()=', t2virt%get_dims()
+        print *, 'gvirt%get_dims() =', gvirt%get_dims()
         print *, 'noccEOS  = ', noccEOS
         print *, 'noccAOS  = ', noccAOS
         print *, 'nvirtEOS = ', nvirtEOS
@@ -1746,33 +1745,33 @@ end subroutine AddF12CcouplingCorrection
      ! *************
      something_wrong=.false.
      IF(.NOT.DECinfo%OnlyVirtPart)THEN
-        if(t2occ%dims(1) /= nvirtAOS) something_wrong = .true.
-        if(t2occ%dims(2) /= noccEOS)  something_wrong = .true.
-        if(t2occ%dims(3) /= nvirtAOS) something_wrong = .true.
-        if(t2occ%dims(4) /= noccEOS)  something_wrong = .true.
+        if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
+        if(t2occ%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
+        if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
+        if(t2occ%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
 
-        if(gocc%dims(1) /= nvirtAOS) something_wrong = .true.
-        if(gocc%dims(2) /= noccEOS)  something_wrong = .true.
-        if(gocc%dims(3) /= nvirtAOS) something_wrong = .true.
-        if(gocc%dims(4) /= noccEOS)  something_wrong = .true.
+        if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
+        if(gocc%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
+        if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
+        if(gocc%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
      ENDIF
 
      IF(.NOT.DECinfo%OnlyOccPart)THEN
-        if(t2virt%dims(1) /= nvirtEOS) something_wrong = .true.
-        if(t2virt%dims(2) /= noccAOS)  something_wrong = .true.
-        if(t2virt%dims(3) /= nvirtEOS) something_wrong = .true.
-        if(t2virt%dims(4) /= noccAOS)  something_wrong = .true.
+        if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
+        if(t2virt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
+        if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
+        if(t2virt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
 
-        if(gvirt%dims(1) /= nvirtEOS) something_wrong = .true.
-        if(gvirt%dims(2) /= noccAOS)  something_wrong = .true.
-        if(gvirt%dims(3) /= nvirtEOS) something_wrong = .true.
-        if(gvirt%dims(4) /= noccAOS)  something_wrong = .true.
+        if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
+        if(gvirt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
+        if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
+        if(gvirt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
      ENDIF
      if(something_wrong) then
-        print *, 't2occ%dims =', t2occ%dims
-        print *, 'gocc%dims  =', gocc%dims
-        print *, 't2virt%dims=', t2virt%dims
-        print *, 'gvirt%dims =', gvirt%dims
+        print *, 't2occ%get_dims() =', t2occ%get_dims()
+        print *, 'gocc%get_dims()  =', gocc%get_dims()
+        print *, 't2virt%get_dims()=', t2virt%get_dims()
+        print *, 'gvirt%get_dims() =', gvirt%get_dims()
         print *, 'noccEOS  = ', noccEOS
         print *, 'noccAOS  = ', noccAOS
         print *, 'nvirtEOS = ', nvirtEOS
@@ -1964,25 +1963,27 @@ end subroutine AddF12CcouplingCorrection
      ! Print out contributions
      ! ***********************
 
-     write(DECinfo%output,*)
-     write(DECinfo%output,*)
-     write(DECinfo%output,*) '*****************************************************************************'
-     write(DECinfo%output,'(1X,a,2i7)') 'Energy summary for pair fragment: ', &
-        & Fragment1%EOSatoms(1), Fragment2%EOSatoms(1)
-     write(DECinfo%output,*) '*****************************************************************************'
-
-     if(.not. DECinfo%onlyvirtpart) then
-        write(DECinfo%output,'(1X,a,g16.5,g20.10)') 'Distance(Ang), pair occ energy  = ', pairdist,Eocc
-     endif
-     if(.not. DECinfo%onlyoccpart) then
-        write(DECinfo%output,'(1X,a,g16.5,g20.10)') 'Distance(Ang), pair virt energy = ', pairdist,Evirt
-     endif
-     if(.not. (DECinfo%onlyoccpart.or. DECinfo%onlyvirtpart)) then
-        write(DECinfo%output,'(1X,a,g16.5,g20.10)') 'Distance(Ang), pair lagr. occ term  = ', pairdist,lag_occ
-        write(DECinfo%output,'(1X,a,g16.5,g20.10)') 'Distance(Ang), pair lagr. virt term = ', pairdist,lag_virt
-     end if
-     write(DECinfo%output,*)
-     write(DECinfo%output,*)
+     IF(DECinfo%PL > 1)THEN
+        write(DECinfo%output,*)
+        write(DECinfo%output,*)
+        write(DECinfo%output,*) '*****************************************************************************'
+        write(DECinfo%output,'(1X,a,2i7)') 'Energy summary for pair fragment: ', &
+             & Fragment1%EOSatoms(1), Fragment2%EOSatoms(1)
+        write(DECinfo%output,*) '*****************************************************************************'
+        
+        if(.not. DECinfo%onlyvirtpart) then
+           write(DECinfo%output,'(1X,a,g16.5,g20.10)') 'Distance(Ang), pair occ energy  = ', pairdist,Eocc
+        endif
+        if(.not. DECinfo%onlyoccpart) then
+           write(DECinfo%output,'(1X,a,g16.5,g20.10)') 'Distance(Ang), pair virt energy = ', pairdist,Evirt
+        endif
+        if(.not. (DECinfo%onlyoccpart.or. DECinfo%onlyvirtpart)) then
+           write(DECinfo%output,'(1X,a,g16.5,g20.10)') 'Distance(Ang), pair lagr. occ term  = ', pairdist,lag_occ
+           write(DECinfo%output,'(1X,a,g16.5,g20.10)') 'Distance(Ang), pair lagr. virt term = ', pairdist,lag_virt
+        end if
+        write(DECinfo%output,*)
+        write(DECinfo%output,*)
+     ENDIF
 
      call LSTIMER('L.ENERGY CONTR',tcpu,twall,DECinfo%output)
      call LSTIMER('START',tcpu2,twall2,DECinfo%output)
@@ -2043,33 +2044,33 @@ end subroutine AddF12CcouplingCorrection
      ! *************
      something_wrong=.false.
      IF(.NOT.DECinfo%OnlyVirtPart)THEN
-        if(t2occ%dims(1) /= nvirtAOS) something_wrong = .true.
-        if(t2occ%dims(2) /= noccEOS)  something_wrong = .true.
-        if(t2occ%dims(3) /= nvirtAOS) something_wrong = .true.
-        if(t2occ%dims(4) /= noccEOS)  something_wrong = .true.
+        if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
+        if(t2occ%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
+        if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
+        if(t2occ%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
 
-        if(gocc%dims(1) /= nvirtAOS) something_wrong = .true.
-        if(gocc%dims(2) /= noccEOS)  something_wrong = .true.
-        if(gocc%dims(3) /= nvirtAOS) something_wrong = .true.
-        if(gocc%dims(4) /= noccEOS)  something_wrong = .true.
+        if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
+        if(gocc%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
+        if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
+        if(gocc%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
      ENDIF
 
      IF(.NOT.DECinfo%OnlyOccPart)THEN
-        if(t2virt%dims(1) /= nvirtEOS) something_wrong = .true.
-        if(t2virt%dims(2) /= noccAOS)  something_wrong = .true.
-        if(t2virt%dims(3) /= nvirtEOS) something_wrong = .true.
-        if(t2virt%dims(4) /= noccAOS)  something_wrong = .true.
+        if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
+        if(t2virt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
+        if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
+        if(t2virt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
 
-        if(gvirt%dims(1) /= nvirtEOS) something_wrong = .true.
-        if(gvirt%dims(2) /= noccAOS)  something_wrong = .true.
-        if(gvirt%dims(3) /= nvirtEOS) something_wrong = .true.
-        if(gvirt%dims(4) /= noccAOS)  something_wrong = .true.
+        if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
+        if(gvirt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
+        if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
+        if(gvirt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
      ENDIF
      if(something_wrong) then
-        print *, 't2occ%dims =', t2occ%dims
-        print *, 'gocc%dims  =', gocc%dims
-        print *, 't2virt%dims=', t2virt%dims
-        print *, 'gvirt%dims =', gvirt%dims
+        print *, 't2occ%get_dims() =', t2occ%get_dims()
+        print *, 'gocc%get_dims()  =', gocc%get_dims()
+        print *, 't2virt%get_dims()=', t2virt%get_dims()
+        print *, 'gvirt%get_dims() =', gvirt%get_dims()
         print *, 'noccEOS  = ', noccEOS
         print *, 'noccAOS  = ', noccAOS
         print *, 'nvirtEOS = ', nvirtEOS
@@ -2463,7 +2464,7 @@ end subroutine AddF12CcouplingCorrection
      real(realk), pointer :: times_fragopt(:)  
      !> number of core orbitals
      integer :: nc
-     integer :: idx,i,a,expit,redit
+     integer :: idx,i,a,expit,redit,nInitAuxbasis
      real(realk), dimension(ndecenergies) :: Eexp
      logical :: add_MP2_opt, comb_list
 
@@ -2480,7 +2481,7 @@ end subroutine AddF12CcouplingCorrection
 
      expit=0
      redit=0
-     if( DECinfo%print_small_calc )then
+     if(DECinfo%PL > 1.AND.DECinfo%print_small_calc )then
         write(DECinfo%output,'(a)')    ' FOP'
         write(DECinfo%output,'(a)')    ' FOP ==============================================='
         write(DECinfo%output,'(a,i4)') ' FOP  Site fragment generator for fragment,',MyAtom
@@ -2495,7 +2496,7 @@ end subroutine AddF12CcouplingCorrection
 
      ! Only do fragment optimization if there are orbitals assigned to central atom.
      if( (nocc_per_atom(MyAtom) == 0) .and. (nvir_per_atom(MyAtom) == 0) ) then
-        write(DECinfo%output,*) 'FOP Skipping optimization of fragment ', MyAtom
+        IF(DECinfo%PL > 1)write(DECinfo%output,*) 'FOP Skipping optimization of fragment ', MyAtom
         AtomicFragment%energies = 0E0_realk
         AtomicFragment%ccmodel  = DECinfo%ccmodel
 
@@ -2598,13 +2599,35 @@ end subroutine AddF12CcouplingCorrection
      call expand_fragment(no,nv,exp_list_occ,exp_list_vir,exp_comb_list, &
         & ninit_occ,ninit_vir,MyAtom,MyMolecule,OccOrbitals,VirOrbitals, &
         & Occ_AOS,Vir_AOS,full_mol,frag_init=.true.,cbl=comb_list)
+
+     ! hack to do only pair estimates:
+     ! the atomic fragments are initialized but not optimized
+     if (DECinfo%OnlyPairEstimate) then
+        ! Initialize fragment base on the two orbital lists Occ_AOS/Vir_AOS:
+        call atomic_fragment_init_orbital_specific(MyAtom,nv,no,Vir_AOS,Occ_AOS,OccOrbitals, &
+           & VirOrbitals,MyMolecule,mylsitem,AtomicFragment,.false.,.false.) 
+        call mem_dealloc(exp_list_occ)
+        call mem_dealloc(exp_list_vir)
+        call mem_dealloc(exp_comb_list)
+        call mem_dealloc(Occ_AOS)
+        call mem_dealloc(Vir_AOS)
+        ! Get final timings before quiting
+        call dec_fragment_time_get(times_fragopt)
+        call dec_time_evaluate_efficiency_frag(AtomicFragment,times_fragopt,&
+           & AtomicFragment%ccmodel,'Fragment optmization')
+        return
+     end if
+
      ! Initialize fragment base on the two orbital lists Occ_AOS/Vir_AOS:
      call atomic_fragment_init_orbital_specific(MyAtom,nv,no,Vir_AOS,Occ_AOS,OccOrbitals, &
         & VirOrbitals,MyMolecule,mylsitem,AtomicFragment,.true.,.false.) 
+
      ! Get Energy for the initialized fragment
      call fragment_energy_and_prop(AtomicFragment,add_mp2_opt=add_mp2_opt) 
      ! Print initial fragment information
-     if (full_mol) write(DECinfo%output,*) 'FOP Expansion Include Full Molecule !!!'
+     IF(DECinfo%PL > 1)THEN
+        if (full_mol) write(DECinfo%output,*) 'FOP Expansion Include Full Molecule !!!'
+     ENDIF
      call fragopt_print_info(AtomicFragment,AtomicFragment%ccmodel,0)
 
 
@@ -2627,7 +2650,7 @@ end subroutine AddF12CcouplingCorrection
      !                  Transition from expansion to reduction loop                     !
      !==================================================================================!
 
-     if( DECinfo%print_small_calc )then
+     if( DECinfo%PL > 1.AND.DECinfo%print_small_calc )then
         write(DECinfo%output,*) 'FOP'
         write(DECinfo%output,*) 'FOP ============================================='
         write(DECinfo%output,*) 'FOP  Expansion has converged. We start reduction '
@@ -2655,7 +2678,7 @@ end subroutine AddF12CcouplingCorrection
      ! the energy of the expanded fragment using the new model:
      if(DECinfo%fragopt_exp_model /= DECinfo%fragopt_red_model) then
         call fragment_energy_and_prop(AtomicFragment,add_mp2_opt=add_mp2_opt)
-        if( DECinfo%print_small_calc )then
+        if( DECinfo%PL > 1.AND.DECinfo%print_small_calc )then
            write(DECinfo%output,'(2a)') ' FOP Calculated ref atomic fragment energy for relevant CC model: ', &
               & DECinfo%cc_models(MyMolecule%ccmodel(MyAtom,Myatom))
            call fragopt_print_info(AtomicFragment,AtomicFragment%ccmodel,0)
@@ -2664,7 +2687,6 @@ end subroutine AddF12CcouplingCorrection
 
      !Store the energies of the expanded fragment
      Eexp = AtomicFragment%energies
-
      ! Get information on how the reduction should be performed:
      call define_frag_reduction(no,nv,natoms,MyAtom,MyMolecule,AtomicFragment, &
         & red_list_occ,red_list_vir,red_comb_list,nred_occ,nred_vir)
@@ -2683,6 +2705,15 @@ end subroutine AddF12CcouplingCorrection
               & red_list_vir,red_comb_list,Occ_AOS,Vir_AOS,MyAtom,MyMolecule,OccOrbitals, &
               & VirOrbitals,mylsitem,nred_occ,nred_vir,DECinfo%FOT,redit,add_MP2_opt)
      end if
+
+     if(DECinfo%AuxReduction)then
+        nInitAuxbasis = AtomicFragment%nauxbasis
+        call PerformAuxReduction(AtomicFragment)
+        write(DECinfo%output,'(1X,a,i6,a,i6,a,f5.2,a)')  'AuxRed Done: Auxiliary reduction removed ', &
+           & nInitAuxbasis-AtomicFragment%nauxbasis, ' of ',nInitAuxbasis, ' orbitals ( ', &
+           & (nInitAuxbasis-AtomicFragment%nauxbasis)*100.0_realk/nInitAuxbasis, ' %)'
+
+     endif
 
      !==================================================================================!
      !                              Finalize subroutine                                 !
@@ -2714,8 +2745,16 @@ end subroutine AddF12CcouplingCorrection
      ! Fragment has been optimized
      AtomicFragment%isopt = .true.
 
+     IF(DECinfo%AFOC)THEN
+        AtomicFragment%E_AFOC = get_occ_energy_fragopt(Eexp,DECinfo%ccmodel) &
+             & - get_occ_energy_fragopt(AtomicFragment%energies,DECinfo%ccmodel)
+     ELSE
+        AtomicFragment%E_AFOC = 0.0E0_realk
+     ENDIF
+
+
      ! Final print:
-     write(DECinfo%output,'(/A,I4,A,I4,A,I4,A/)') ' FOP SUMMARY: Fragment,',MyAtom, &
+     write(DECinfo%output,'(/4X,A,I4,A,I4,A,I4,A/)') 'FOP SUMMARY: Fragment,',MyAtom, &
         & '  converged after ',expit,' expansion and ',redit,' reduction steps'
 
   end subroutine optimize_atomic_fragment
@@ -2795,7 +2834,7 @@ end subroutine AddF12CcouplingCorrection
         call get_fragopt_energy_error(AtomicFragment,AtomicFragment%ccmodel,Eold)
 
         ! print expanded fragment information:
-        if (full_mol) write(DECinfo%output,*) 'FOP Expansion Include Full Molecule !!!'
+        if (DECinfo%PL > 1.AND.full_mol) write(DECinfo%output,*) 'FOP Expansion Include Full Molecule !!!'
         call fragopt_print_info(AtomicFragment,AtomicFragment%ccmodel,iter)
 
         ! Test if fragment energy (or energies) are converged to FOT precision
@@ -2820,7 +2859,7 @@ end subroutine AddF12CcouplingCorrection
 
         ! Exit loop if we are converged
         ExpansionConvergence: if(expansion_converged) then
-           if( DECinfo%print_small_calc )then
+           if( DECinfo%PL > 1.AND.DECinfo%print_small_calc )then
               write(DECinfo%output,*) 'FOP Fragment expansion converged in iteration ', iter
            endif
            exit EXPANSION_LOOP
@@ -2926,7 +2965,7 @@ end subroutine AddF12CcouplingCorrection
          & vir_priority_list,priority_list,Occ_AOS,Vir_AOS,MyAtom,MyMolecule,OccOrbitals, &
          & VirOrbitals,mylsitem,no_gap,nv_gap,FOT,iter,add_MP2_opt)
 
-    if(DECinfo%print_small_calc)then
+    if(DECinfo%PL > 1.AND.DECinfo%print_small_calc)then
        write(DECinfo%output,'(1X,a,i7,g14.3,3i7)') 'FOP reduction: Atom,FOT,O,V,B',MyAtom,FOT,&
           & AtomicFragment%noccAOS,AtomicFragment%nvirtAOS,AtomicFragment%nbasis
     endif
@@ -2972,7 +3011,7 @@ end subroutine AddF12CcouplingCorrection
        AtomicFragment%REDfrags(i)%FOT = FOTincreased
 
        ! Print summary (delete this at some point but nice to have for analysis now)
-       if(DECinfo%print_small_calc)then
+       if(DECinfo%PL > 1.AND.DECinfo%print_small_calc)then
           write(DECinfo%output,'(1X,a,i7,g14.3,3i7)') 'FOP reduction: Atom,FOT,O,V,B',MyAtom,&
              & FOTincreased, ReducedFragment%noccAOS,ReducedFragment%nvirtAOS,&
              & ReducedFragment%nbasis
@@ -3105,7 +3144,7 @@ end subroutine AddF12CcouplingCorrection
      ! -------------------------------------
      if (DECinfo%Frag_red_occ.and.(.not.DECinfo%Frag_red_virt)) then
         ! Start reducing occupied space:
-        if(DECinfo%print_small_calc)then
+        if(DECinfo%PL > 1.AND.DECinfo%print_small_calc)then
            write(DECinfo%output,'(1X,a,/)') 'FOP: User chose to reduce occupied space first'
         endif
         redocc = .true.
@@ -3114,7 +3153,7 @@ end subroutine AddF12CcouplingCorrection
         dE_vir = DECinfo%frag_red2_thr*FOT
      else if (DECinfo%Frag_red_virt.and.(.not.DECinfo%Frag_red_occ)) then
         ! Start reducing virtual space:
-        if(DECinfo%print_small_calc)then
+        if(DECinfo%PL > 1.AND.DECinfo%print_small_calc)then
            write(DECinfo%output,'(1X,a,/)') 'FOP: User chose to reduce virtual space first'
         endif
         redvir = .true.
@@ -3346,7 +3385,7 @@ end subroutine AddF12CcouplingCorrection
 
      ! PRINT INFO FOR FINAL (REDUCED) FRAGMENT:
      ! ****************************************
-     if(DECinfo%print_small_calc)then
+     if(DECinfo%PL > 1.AND.DECinfo%print_small_calc)then
         write(DECinfo%output,'(1X,a,/)') 'FOP'
         write(DECinfo%output,'(1X,a)') 'FOP========================================================='
         write(DECinfo%output,'(1X,a,i4)') 'FOP    LOCAL REDUCTION HAS CONVERGED FOR SITE',MyAtom
@@ -3467,7 +3506,7 @@ end subroutine AddF12CcouplingCorrection
        if(ov==1 .and. DECinfo%onlyoccpart) then
 
           !FIXME: dirty hack
-          t2 = array4_init(t2tens%dims)
+          t2 = array4_init(t2tens%get_dims())
           call tensor_convert(t2tens, t2%val)
           stens_atype = t2tens%atype
           call tensor_free(t2tens)
@@ -3488,13 +3527,13 @@ end subroutine AddF12CcouplingCorrection
           call lsquit('Error FOs usign onlyVirtpart not tested',-1)
        endif
        REDUCTION_LOOP: do iter=1,DECinfo%maxiter
-
-          if(ov==1) then
-             write(DECinfo%output,*) 'FOP Starting occ reduction step ', iter
-          else
-             write(DECinfo%output,*) 'FOP Starting virt reduction step ', iter
-          end if
-
+          IF(DECinfo%PL > 1)THEN
+             if(ov==1) then
+                write(DECinfo%output,*) 'FOP Starting occ reduction step ', iter
+             else
+                write(DECinfo%output,*) 'FOP Starting virt reduction step ', iter
+             end if
+          ENDIF
 
           ! Set rejection threshold and some bookkeeping of fragment size
           ! *************************************************************
@@ -3517,14 +3556,15 @@ end subroutine AddF12CcouplingCorrection
              ! decrease rejection threshold by a factor 10 in each step
              AtomicFragment%RejectThr(ov) = AtomicFragment%RejectThr(ov)/10.0_realk
           end if
-          if(ov==1) then
-             write(DECinfo%output,'(a,ES13.5)') ' FOP occ rejection threshold  : ',&
-                  & AtomicFragment%RejectThr(ov)
-          else
-             write(DECinfo%output,'(a,ES13.5)') ' FOP virt rejection threshold  : ',&
-                  & AtomicFragment%RejectThr(ov)
-          end if
-
+          IF(DECinfo%PL > 1)THEN
+             if(ov==1) then
+                write(DECinfo%output,'(a,ES13.5)') ' FOP occ rejection threshold  : ',&
+                     & AtomicFragment%RejectThr(ov)
+             else
+                write(DECinfo%output,'(a,ES13.5)') ' FOP virt rejection threshold  : ',&
+                     & AtomicFragment%RejectThr(ov)
+             end if
+          ENDIF
 
           ! Make fragment-adapted fragment with smaller AOS according to rejection threshold
           ! *********************************************************************************
@@ -3573,14 +3613,16 @@ end subroutine AddF12CcouplingCorrection
           ! ***************************************          
           if (reduction_converged) then
              ReductionPossible(ov)=.true.
-             if(ov==2) then  ! virtual reduction converged 
-                write(DECinfo%output,*) 'FOP Virt reduction of fragment converged in step', iter
-                cycle OCC_OR_VIRT  ! try to reduce occ space
-
-             else ! both occ and virtual reductions have converged
-                write(DECinfo%output,*) 'FOP Occ  reduction of fragment converged in step', iter
-                exit
-             end if
+             IF(DECinfo%PL > 1)THEN
+                if(ov==2) then  ! virtual reduction converged 
+                   write(DECinfo%output,*) 'FOP Virt reduction of fragment converged in step', iter
+                   cycle OCC_OR_VIRT  ! try to reduce occ space
+                   
+                else ! both occ and virtual reductions have converged
+                   write(DECinfo%output,*) 'FOP Occ  reduction of fragment converged in step', iter
+                   exit
+                end if
+             ENDIF
           end if
 
 
@@ -3588,7 +3630,9 @@ end subroutine AddF12CcouplingCorrection
           ! ******************************************************************
           if ( (iter == DECinfo%maxiter) .and. (ov==1) .and. &
                & (.not. any(ReductionPossible) ) ) then
-             write(DECinfo%output,*) "FOP No reduction possible. Use original converged fragment"
+             IF(DECinfo%PL > 1)THEN
+                write(DECinfo%output,*) "FOP No reduction possible. Use original converged fragment"
+             ENDIF
              AtomicFragment%RejectThr=0.0_realk
           end if
 
@@ -3599,42 +3643,43 @@ end subroutine AddF12CcouplingCorrection
 
     ! Print out info
     ! **************
-    write(DECinfo%output,*)'FOP'
-    write(DECinfo%output,'(1X,a)') 'FOP========================================================='
-    write(DECinfo%output,'(1X,a,i4)') 'FOP    FO REDUCTION HAS CONVERGED FOR SITE',MyAtom
-    write(DECinfo%output,'(1X,a)') 'FOP---------------------------------------------------------'
-    write(DECinfo%output,'(1X,a,i4)')    'FOP Done: Fragment number                  :', MyAtom
-    write(DECinfo%output,'(1X,a,i4)')    'FOP Done: Number of orbitals in virt total :', &
-         & AtomicFragment%nvirtFA
-    write(DECinfo%output,'(1X,a,i4)')    'FOP Done: Number of orbitals in occ total  :', &
-         & AtomicFragment%noccFA
-    write(DECinfo%output,'(1X,a,i4)')     'FOP Done: Number of basis functions        :', &
-         & AtomicFragment%nbasis
-    if(.not. DECinfo%onlyvirtpart) then
-       write(DECinfo%output,'(1X,a,f16.10)') 'FOP Done: Occupied Fragment energy         :',&
-         & get_occ_energy_fragopt(AtomicFragment%energies,AtomicFragment%ccmodel)
-    endif
-    if(.not. DECinfo%onlyoccpart) then
-       write(DECinfo%output,'(1X,a,f16.10)') 'FOP Done: Virtual Fragment energy          :',&
-         & get_virt_energy_fragopt(AtomicFragment%energies,AtomicFragment%ccmodel)
-    endif
-    if(.NOT.(DECinfo%onlyoccpart.OR. DECinfo%onlyvirtpart))then
-       write(DECinfo%output,'(1X,a,f16.10)') 'FOP Done: Lagrangian Fragment energy       :',&
-         & get_lag_energy_fragopt(AtomicFragment%energies,AtomicFragment%ccmodel)
-    end if
-    write(DECinfo%output,'(1X,a,g14.2)')  'FOP Done: Occupied reduction threshold     :', &
-         & AtomicFragment%RejectThr(1)
-    write(DECinfo%output,'(1X,a,g14.2)')  'FOP Done: Virtual  reduction threshold     :', &
-         & AtomicFragment%RejectThr(2)
-    write(DECinfo%output,'(1X,a,i6,a,i6,a,f5.2,a)')  'FOP Done: Occupied reduction removed ', &
-         & nocc_exp-AtomicFragment%noccFA, ' of ', nocc_exp, ' orbitals ( ', &
-         & (nocc_exp-AtomicFragment%noccFA)*100.0_realk/nocc_exp, ' %)'
-    write(DECinfo%output,'(1X,a,i6,a,i6,a,f5.2,a)')  'FOP Done: Virtual  reduction removed ', &
-         & nvirt_exp-AtomicFragment%nvirtFA, ' of ', nvirt_exp, ' orbitals ( ', &
-         & (nvirt_exp-AtomicFragment%nvirtFA)*100.0_realk/nvirt_exp, ' %)'
-    write(DECinfo%output,'(1X,a,/)') 'FOP========================================================='
-    write(DECinfo%output,*) 'FOP'
-
+    IF(DECinfo%PL > 1)THEN
+       write(DECinfo%output,*)'FOP'
+       write(DECinfo%output,'(1X,a)') 'FOP========================================================='
+       write(DECinfo%output,'(1X,a,i4)') 'FOP    FO REDUCTION HAS CONVERGED FOR SITE',MyAtom
+       write(DECinfo%output,'(1X,a)') 'FOP---------------------------------------------------------'
+       write(DECinfo%output,'(1X,a,i4)')    'FOP Done: Fragment number                  :', MyAtom
+       write(DECinfo%output,'(1X,a,i4)')    'FOP Done: Number of orbitals in virt total :', &
+            & AtomicFragment%nvirtFA
+       write(DECinfo%output,'(1X,a,i4)')    'FOP Done: Number of orbitals in occ total  :', &
+            & AtomicFragment%noccFA
+       write(DECinfo%output,'(1X,a,i4)')     'FOP Done: Number of basis functions        :', &
+            & AtomicFragment%nbasis
+       if(.not. DECinfo%onlyvirtpart) then
+          write(DECinfo%output,'(1X,a,f16.10)') 'FOP Done: Occupied Fragment energy         :',&
+               & get_occ_energy_fragopt(AtomicFragment%energies,AtomicFragment%ccmodel)
+       endif
+       if(.not. DECinfo%onlyoccpart) then
+          write(DECinfo%output,'(1X,a,f16.10)') 'FOP Done: Virtual Fragment energy          :',&
+               & get_virt_energy_fragopt(AtomicFragment%energies,AtomicFragment%ccmodel)
+       endif
+       if(.NOT.(DECinfo%onlyoccpart.OR. DECinfo%onlyvirtpart))then
+          write(DECinfo%output,'(1X,a,f16.10)') 'FOP Done: Lagrangian Fragment energy       :',&
+               & get_lag_energy_fragopt(AtomicFragment%energies,AtomicFragment%ccmodel)
+       end if
+       write(DECinfo%output,'(1X,a,g14.2)')  'FOP Done: Occupied reduction threshold     :', &
+            & AtomicFragment%RejectThr(1)
+       write(DECinfo%output,'(1X,a,g14.2)')  'FOP Done: Virtual  reduction threshold     :', &
+            & AtomicFragment%RejectThr(2)
+       write(DECinfo%output,'(1X,a,i6,a,i6,a,f5.2,a)')  'FOP Done: Occupied reduction removed ', &
+            & nocc_exp-AtomicFragment%noccFA, ' of ', nocc_exp, ' orbitals ( ', &
+            & (nocc_exp-AtomicFragment%noccFA)*100.0_realk/nocc_exp, ' %)'
+       write(DECinfo%output,'(1X,a,i6,a,i6,a,f5.2,a)')  'FOP Done: Virtual  reduction removed ', &
+            & nvirt_exp-AtomicFragment%nvirtFA, ' of ', nvirt_exp, ' orbitals ( ', &
+            & (nvirt_exp-AtomicFragment%nvirtFA)*100.0_realk/nvirt_exp, ' %)'
+       write(DECinfo%output,'(1X,a,/)') 'FOP========================================================='
+       write(DECinfo%output,*) 'FOP'
+    ENDIF
   end subroutine fragopt_reduce_FOs
 
 
@@ -3665,13 +3710,13 @@ end subroutine AddF12CcouplingCorrection
        lag_converged=.true.
     else
        if  (abs(frag%Elag_err) < FOT) then
-          if( DECinfo%print_small_calc )then
+          if(DECinfo%PL>1 .AND.DECinfo%print_small_calc )then
              write(DECinfo%output,'(1X,a,F14.9)') 'FOP: Lagrangian energy converged, energydiff =', &
                 & abs(frag%Elag_err)
           endif
           lag_converged=.true.
        else
-          if( DECinfo%print_small_calc )then
+          if( DECinfo%PL>1 .AND.DECinfo%print_small_calc )then
              write(DECinfo%output,*) 'FOP: Lagrangian energy NOT converged'
           endif
           lag_converged=.false.
@@ -3683,13 +3728,13 @@ end subroutine AddF12CcouplingCorrection
        occ_converged=.true.
     else
        if  (abs(frag%Eocc_err) < FOT) then
-          if( DECinfo%print_small_calc )then
+          if( DECinfo%PL>1 .AND.DECinfo%print_small_calc )then
              write(DECinfo%output,'(1X,a,F14.9)') 'FOP: Occupied energy converged, energydiff   =',&
                 & abs(frag%Eocc_err)
           endif
           occ_converged=.true.
        else
-          if( DECinfo%print_small_calc )then
+          if( DECinfo%PL>1 .AND.DECinfo%print_small_calc )then
              write(DECinfo%output,*) 'FOP: Occupied energy NOT converged'
           endif
           occ_converged=.false.
@@ -3701,13 +3746,13 @@ end subroutine AddF12CcouplingCorrection
        virt_converged=.true.
     else
        if  (abs(frag%Evir_err) < FOT) then
-          if( DECinfo%print_small_calc )then
+          if( DECinfo%PL>1 .AND.DECinfo%print_small_calc )then
              write(DECinfo%output,'(1X,a,F14.9)') 'FOP: Virtual energy converged, energydiff    =',&
                 & abs(frag%Evir_err)
           endif
           virt_converged=.true.
        else
-          if( DECinfo%print_small_calc )then
+          if( DECinfo%PL>1 .AND.DECinfo%print_small_calc )then
              write(DECinfo%output,*) 'FOP: Virtual energy NOT converged'
           endif
           virt_converged=.false.
@@ -3762,7 +3807,7 @@ end subroutine AddF12CcouplingCorrection
            Nmin = Nmax
         end if
 
-        if( DECinfo%print_small_calc )then
+        if( DECinfo%PL>1 .AND.DECinfo%print_small_calc )then
            if (reduce_occ) then
               write(DECinfo%output,*) &
                  & 'FOP: OCCUPIED REDUCTION CONVERGED', gap
@@ -3811,8 +3856,9 @@ end subroutine AddF12CcouplingCorrection
     type(array2),intent(inout),optional :: t1full
     type(tensor) :: g, t2
 
-
-    write(DECinfo%output,*) 'FOP Fragment includes all orbitals and fragment optimization is skipped'
+    IF(DECinfo%PL>1)THEN
+       write(DECinfo%output,*) 'FOP Fragment includes all orbitals and fragment optimization is skipped'
+    ENDIF
 
     ! Init fragment will orbital space for full molecule
     call fragment_init_simulate_full(MyAtom,nvirt, nocc, OccOrbitals,virtOrbitals,&
@@ -3872,7 +3918,7 @@ end subroutine AddF12CcouplingCorrection
     mp2 = .false.
     if (present(add_mp2_opt)) mp2 = add_mp2_opt
 
-    if(DECinfo%print_small_calc)then
+    if(DECinfo%PL>1 .AND.DECinfo%print_small_calc)then
        write(DECinfo%output,*)'FOP'
        if (mp2) write(DECinfo%output,*) 'FOP              MP2 INFORMATION (also requested):'
        write(DECinfo%output,*)'FOP'
@@ -4227,11 +4273,11 @@ end subroutine AddF12CcouplingCorrection
      type(decorbital), intent(inout) :: VirOrbitals(:)
 
      !> local variables
-     integer :: ncor, nval, nocc, nvir, norb, nnto, central_atom
-     integer :: i, j, k, nincl
+     integer :: ncor, nfco, nval, nocc, nvir, norb, nnto, central_site
+     integer :: i, j, k, nincl, nto_oidx, nto_vidx
      !> Orbital lists
      real(realk), pointer :: dist_orb_nto(:,:), ntos_priority_list(:)
-     integer, pointer :: track_ntos(:)
+     integer, pointer :: track_ntos(:), track_occ_nto(:), track_vir_nto(:)
      !> Logical vectors telling which orbitals to include in the fragment
      logical, pointer :: occ_list(:), vir_list(:)
      !> CC amplitudes and integrals
@@ -4239,16 +4285,29 @@ end subroutine AddF12CcouplingCorrection
      !> Main LCCX fragment
      type(decfrag) :: fragment
 
+     !========================
+     ! ORBITAL STRUCTURE:
+     !
+     ! Local core orbitals
+     ! :
+     ! Occupied NTOs
+     ! Local valence orbitals
+     ! :
+     ! Virtual NTOs
+     ! Local virtual orbtials
+     ! :
+     !========================
 
      ! Initialization
      ! **************
      nval = mymolecule%nval
      nvir = mymolecule%nvirt
      norb = mymolecule%nMO
-     nnto = DECinfo%nNTO_pairs
+     nnto = DECinfo%ccresp%nNTO_pairs
      ncor = mymolecule%ncore
      nocc = ncor + nval
-     if (DECinfo%frozencore) nocc = nval
+     nfco = 0
+     if (DECinfo%frozencore) nfco = ncor
 
      call mem_alloc(occ_list,nocc,'lccx_fragment_driver: occ_list')
      call mem_alloc(vir_list,nvir,'lccx_fragment_driver: vir_list')
@@ -4272,85 +4331,82 @@ end subroutine AddF12CcouplingCorrection
         call lsquit("ERROR(lccx_fragment_driver): wrong number of NTOs",DECinfo%output)
      end if
 
-     ! Set atomic site to be the one where the first occupied NTO is assigned.
-     central_atom = OccOrbitals(ncor+1)%centralatom
+     ! Set central site to be the one where the first occupied NTO is assigned.
+     central_site = OccOrbitals(ncor+1)%centralatom
 
-     ! By definition we include the EOS orbitals (except core)
+     ! By definition we include the EOS orbitals (except frozen core)
      ! 1) For Occupied orbitals:
      do i=1,nocc
-        if ((OccOrbitals(i)%centralatom == central_atom)) then      
+        if ((OccOrbitals(i)%centralatom == central_site) .and. &
+           & (i > nfco)) then      
            occ_list(i) = .true.
         end if
      end do
      ! 2) For Virtual orbitals:
      do i=1,nvir
-        if (VirOrbitals(i)%centralatom == central_atom) then      
+        if (VirOrbitals(i)%centralatom == central_site) then      
            vir_list(i) = .true.
         end if
      end do
 
-     ! get distance table between NTOs and all orbitals
-     call general_distance_table(nocc,nnto,MyMolecule%carmomocc, &
-        & MyMolecule%carmomocc(:,1:nnto),dist_orb_nto(1:nocc,1:nnto))
-     call general_distance_table(nvir,nnto,MyMolecule%carmomvirt, &
-        & MyMolecule%carmomocc(:,1:nnto),dist_orb_nto(1+nocc:norb,1:nnto))
-     call general_distance_table(nocc,nnto,MyMolecule%carmomocc, &
-        & MyMolecule%carmomvirt(:,1:nnto),dist_orb_nto(1:nocc,1+nnto:2*nnto))
-     call general_distance_table(nvir,nnto,MyMolecule%carmomvirt, &
-        & MyMolecule%carmomvirt(:,1:nnto),dist_orb_nto(1+nocc:norb,1+nnto:2*nnto))
+     ! All NTOs also need to be included
+     do i=1,nnto
+        occ_list(ncor+i) = .true.
+        vir_list(i) = .true.
+     end do
 
-     ! Loop over NTOs
-     do i=1,2*nnto
 
-        ! Treat occupied NTO
-        call GetSortedList(ntos_priority_list,track_ntos,dist_orb_nto,norb,2*nnto,i)
+     call mem_alloc(track_occ_nto,nocc)
+     call mem_alloc(track_vir_nto,nvir)
+     ! Loop over NTO pairs
+     do i=1,nnto
 
-        ! include closest orbitals to current NTO.
-        !nincl = 0
-        nincl = count(vir_list) + count(occ_list)
-        do j=1,norb
-           k = track_ntos(j)
-           if (k <= nocc) then
-              occ_list(k) = .true.
-              nincl = nincl + 1
-              !print *, "Occ orb ",k,"assigned to atom",OccOrbitals(k)%centralatom
-           else
-              vir_list(k-nocc) = .true.
-              nincl = nincl + 1
-              !print *, "Vir orb ",k-nocc,"assigned to atom",VirOrbitals(k-nocc)%centralatom
-           end if
-           if (nincl >= DECinfo%LCCX_norb) exit
+        ! get list of orbital ordered based on absolute overlap
+        nto_oidx = ncor + i
+        nto_vidx = nocc + i
+        call get_abs_overlap_pair_list(MyMolecule,nto_oidx,nto_vidx,&
+           &track_occ_nto,track_vir_nto)
+
+        ! include most relevant orbitals.
+        nincl = 0
+        do j=1,nocc
+           k=track_occ_nto(j)
+           if (k <= nfco) cycle
+           occ_list(k) = .true.
+           nincl = nincl + 1
+           if (nincl >= DECinfo%ccresp%LCCX_nocc) exit
+        end do
+
+        nincl = 0
+        do j=1,nvir
+           k=track_vir_nto(j)
+           vir_list(k) = .true.
+           nincl = nincl + 1
+           if (nincl >= DECinfo%ccresp%LCCX_nvir) exit
         end do
      end do
 
      ! Sanity check: All NTOs need to be included.
      do i=1,nnto
-        write(DECinfo%output,'(x,a,2i4)') "LCCX: occ NTO and central atom",i+ncor,OccOrbitals(ncor+i)%centralatom
-        write(DECinfo%output,'(x,a,2i4)') "LCCX: vir NTO and central atom",i+nocc,VirOrbitals(nocc+i)%centralatom
-        if (.not.(occ_list(i) .and. vir_list(i))) then
+        write(DECinfo%output,'(x,a,2i4)') "LCCX: occ NTO and central atom", &
+           & i+ncor,OccOrbitals(ncor+i)%centralatom
+        write(DECinfo%output,'(x,a,2i4)') "LCCX: vir NTO and central atom", &
+           & i+nocc,VirOrbitals(i)%centralatom
+        if (.not.(occ_list(ncor+i) .and. vir_list(i))) then
            call lsquit("ERROR(lccx_fragment_driver): one or several&
               & NTOs are not included in fragment",DECinfo%output)
         end if
      end do
 
-     !if (DECinfo%HACK) then
-     !   ! remove least important orbitals
-     !   do j=norb,(norb-9),-1
-     !      k = track_ntos(j)
-     !      if (k <= nocc) then
-     !         occ_list(k) = .false.
-     !      else
-     !         vir_list(k-nocc) = .false.
-     !      end if
-     !   end do
-     !end if
 
-     write(DECinfo%output,'(/,x,a,F7.2,a)') "LCCX: fragment include ", 1.0E2_realk*count(occ_list)/nocc," % of occupied space"
-     write(DECinfo%output,'(x,a,F7.2,a,/)') "LCCX: fragment include ", 1.0E2_realk*count(vir_list)/nvir," % of virtual space"
+     write(DECinfo%output,'(/,x,a,F7.2,a)') "LCCX: fragment include ", &
+        & 1.0E2_realk*count(occ_list)/(nocc-nfco)," % of occupied space"
+     write(DECinfo%output,'(x,a,F7.2,a,/)') "LCCX: fragment include ", &
+        & 1.0E2_realk*count(vir_list)/nvir," % of virtual space"
 
      ! Build fragment
      ! **************
-     call atomic_fragment_init_orbital_specific(central_atom,nvir,nocc,vir_list, &
+     call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
         & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
 
 
@@ -4361,8 +4417,13 @@ end subroutine AddF12CcouplingCorrection
 
      ! Free stuff
      ! **********
+     call mem_dealloc(track_occ_nto)
+     call mem_dealloc(track_vir_nto)
+
      call tensor_free(t1)
-     call tensor_free(t2)
+     if (DECinfo%ccmodel/=MODEL_RICC2) then
+        call tensor_free(t2)
+     end if
      call tensor_free(VOVO)
      call mem_dealloc(occ_list)
      call mem_dealloc(vir_list)

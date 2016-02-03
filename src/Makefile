@@ -7,11 +7,9 @@ include ./Makefile.config
 
 DALTON_LIBS =             \
 -Llsdaltonsrc -llsdaltonsrc\
--Lpcm -llspcm             \
 -Llinears -llinears       \
 -Lddynam -lddynam         \
 -Lgeomopt -lgeomopt       \
--Ldeccc -ldeccc           \
 -Lrsp_properties -lrsp_properties  \
 -Lresponsesolver -lresponsesolver \
 -LSolverUtilities -lsolverutilities \
@@ -23,15 +21,15 @@ DALTON_LIBS =             \
 -Lxcfun_host -lxcfun_host  \
 -Lcuda -lcuda\
 -Llsutil -llsutil
-
+#-Lpcm -llspcm             \
+#-Ldeccc -ldeccc           \
 # VAR_RSP needs MDO_OBJ ORS_OBJ 
 MODULES = LSU_OBJ CUD_OBJ XFH_OBJ PD_OBJ FMM_OBJ LSI_OBJ PBC_OBJ2 \
-	DFT_OBJ SOU_OBJ RSO_OBJ RSP_OBJ DEC_OBJ GEO_OBJ DYN_OBJ LIN_OBJ LSD_OBJ \
-	PCM_OBJ
+	DFT_OBJ SOU_OBJ RSO_OBJ RSP_OBJ GEO_OBJ DYN_OBJ LIN_OBJ LSD_OBJ
 
 # VAR_RSP needs ../external/matrix-defop/src ../external/openrsp/src
 SUBDIRS = lsutil cuda xcfun_host pdpack $(FMMDIR) LSint pbc2 dft SolverUtilities \
-	responsesolver rsp_properties deccc geomopt ddynam linears pcm lsdaltonsrc
+	responsesolver rsp_properties geomopt ddynam linears lsdaltonsrc
 PDLIB = pdpack/pdlib.a
 
 OBJPRG = lsdaltonsrc/lsdalton_wrapper.f90
@@ -132,7 +130,7 @@ clean :
 veryclean : 
 	$(RM) -rf $(SUBDIRS)
 
-LSD_OBJ	: LSU_OBJ CUD_OBJ LSI_OBJ DFT_OBJ GEO_OBJ DYN_OBJ DEC_OBJ LIN_OBJ PBC_OBJ2 RSP_OBJ RSO_OBJ SOU_OBJ
+LSD_OBJ	: LSU_OBJ CUD_OBJ LSI_OBJ DFT_OBJ GEO_OBJ DYN_OBJ LIN_OBJ PBC_OBJ2 RSP_OBJ RSO_OBJ SOU_OBJ
 	cd lsdaltonsrc && $(MAKE) all
 
 PD_OBJ	:
@@ -159,9 +157,6 @@ DYN_OBJ : LSU_OBJ LSI_OBJ GEO_OBJ
 LSI_OBJ : LSU_OBJ XFH_OBJ DFT_OBJ 
 	cd LSint && $(MAKE) all
 
-DEC_OBJ : LSU_OBJ LSI_OBJ LIN_OBJ CUD_OBJ
-	cd deccc && $(MAKE) all
-
 RSP_OBJ : LSU_OBJ LSI_OBJ LIN_OBJ
 	cd rsp_properties && $(MAKE) all
 
@@ -171,9 +166,9 @@ RSO_OBJ : LSU_OBJ LSI_OBJ SOU_OBJ
 SOU_OBJ : LSU_OBJ LSI_OBJ
 	cd SolverUtilities && $(MAKE) all
 
-PCM_OBJ : LSU_OBJ LSI_OBJ LIN_OBJ
-	cd pcm && $(MAKE) all
-
+#PCM_OBJ : LSU_OBJ LSI_OBJ LIN_OBJ
+#	cd pcm && $(MAKE) all
+#
 # VAR_RSP needs 
 #MDO_OBJ : LSU_OBJ
 #	cd ../external/matrix-defop/src && $(MAKE) all

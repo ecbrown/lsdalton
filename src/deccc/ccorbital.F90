@@ -55,6 +55,10 @@ contains
     type(decorbital),intent(inout) :: OccOrbitals(nocc)
     !> Unoccupied orbitals to be generated
     type(decorbital),intent(inout) :: UnoccOrbitals(nvirt)
+    logical :: readfailed
+
+    ! Sanity check for ghost functions - only use occ partitioning scheme
+    call orbital_check_phantom(MyMolecule)    
 
 
     DECCO: if(DECinfo%DECCO) then
@@ -66,12 +70,19 @@ contains
     else
 
        ! Atom-based
-       OrbitalGeneration: if(DECinfo%read_dec_orbitals) then ! Read DEC orbitals form file
-          call read_DECorbitals_from_file(nocc,nvirt,&
-             &OccOrbitals,UnoccOrbitals)
+       OrbitalGeneration: if(DECinfo%DECrestart) then ! Read DEC orbitals form file
+          call read_DECorbitals_from_file(nocc,nvirt,OccOrbitals,UnoccOrbitals,readfailed)
+
+          if (readfailed) then
+             write(DECinfo%output,'(4X,A)') 'File DECorbitals.restart absent, generating DEC orbitals'
+             call GenerateOrbitals_simple(nocc,nvirt,natoms, &
+                & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
+          else
+             write(DECinfo%output,'(4X,A)') 'DEC orbitals read from file (DECorbitals.restart)'
+          end if
        else ! Generate DEC orbitals
 
-          write(DECinfo%output,*) 'Generating DEC orbitals using simple Lowdin charge analysis'
+          write(DECinfo%output,'(4X,A)') 'Generating DEC orbitals using simple Lowdin charge analysis'
           
           call GenerateOrbitals_simple(nocc,nvirt,natoms, &
                & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
@@ -87,15 +98,15 @@ contains
             &OccOrbitals,UnoccOrbitals,natoms,DECinfo%simulate_natoms)
     end if
 
-    ! Set secondary atom for orbitals (see set_secondary_atom_for_orbitals)
+    ! Set secondary atom for orbitals
     call set_secondary_atom_for_orbitals(natoms,nocc,nvirt,MyMolecule,mylsitem,&
          & OccOrbitals,UnoccOrbitals)
 
     ! Print orbital info
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'Simple Lowdin-based orbital assignment: Summary'
-    write(DECinfo%output,*) '-----------------------------------------------'
+    write(DECinfo%output,'(4X,A)') 'Simple Lowdin-based orbital assignment: Summary'
+    write(DECinfo%output,'(4X,A)') '-----------------------------------------------'
     call print_orbital_info(mylsitem,nocc,natoms,nvirt,OccOrbitals,UnoccOrbitals,ncore=MyMolecule%ncore)
 
 
@@ -329,6 +340,44 @@ contains
 
   end subroutine copy_orbital
 
+
+  !> \brief Check whether there are any ghost functions (phantom).
+  !> If that is the case, turn on only occupied partitioning scheme by default
+  !> \author Kasper Kristensen
+  !> \date January 2016
+  subroutine orbital_check_phantom(MyMolecule)
+
+    implicit none
+    !> Molecule info
+    type(fullmolecule), intent(in) :: MyMolecule
+    integer :: i
+
+    CheckPhantom: do i=1,MyMolecule%natoms
+
+       PhantomPresent: if(MyMolecule%PhantomAtom(i)) then
+          ! For first-order properties, this needs to be implemented properly...
+          FirstOrder: if(DECinfo%first_order) then
+             call lsquit('DEC, ghost functions, and first-order properties are not compatible! Please fix...',-1)
+
+          else ! just energy calculations
+
+             ! Turn on only occupied partitioning scheme
+             if(.not. DECinfo%OnlyOccPart) then
+                write(DECinfo%output,*) 'DEC WARNING: The molecule contains ghost functions!'
+                write(DECinfo%output,*) 'DEC WARNING: I turn on the only occupied partitioning scheme'
+                DECinfo%OnlyOccPart=.true.
+                exit CheckPhantom
+             end if
+
+          end if FirstOrder
+
+       end if PhantomPresent
+
+    end do CheckPhantom
+
+  end subroutine orbital_check_phantom
+
+
   !> \brief Generate DEC orbitals for both occ and virt orbitals. For each orbital:
   !> 1. List atoms according to Lowdin charge for that orbital.
   !> 2. Include atoms from this list until "1 minus the sum of these Lowdin charges"
@@ -415,42 +464,8 @@ contains
        ! Sort Lowdin charges
        call real_inv_sort_with_tracking(lowdin_charge(:,i),basis_idx(:,i),nbasis)
        call real_inv_sort_with_tracking(atomic_gross_charge(:),atomic_idx(:,i),natoms)
-
-       ! Reassign central atom for phantom atoms - however not for SNOOP
-       IF(MyMolecule%PhantomAtom(atomic_idx(1,i)) .and. (.not. DECinfo%SNOOP)  ) THEN
-          !the first atom in the atomic_gross_charge(:,i) list is a Phantom atom
-          !we reorder the atomic_gross_charge(:,i) list to put a non Phantom atom on top
-          call mem_alloc(tmplowdin_charge,nAtoms)
-          call mem_alloc(tmpatomic_idx,nAtoms)
-          ni=0
-          do n=1,natoms
-             tmplowdin_charge(n) = atomic_gross_charge(n)
-             tmpatomic_idx(n) = atomic_idx(n,i)
-             IF(.NOT.MyMolecule%PhantomAtom(atomic_idx(n,i)))THEN
-                IF(ni.EQ.0)THEN
-                   !found the first non Phantom atom in lowdin list
-                   ni = n
-                ENDIF
-             ENDIF
-          enddo
-          !place the first non Phantom atom first
-          atomic_gross_charge(1) = tmplowdin_charge(ni) 
-          atomic_idx(1,i) = tmpatomic_idx(ni)
-          !place the other atoms in list
-          do n=1,ni-1                               
-             atomic_gross_charge(1+n) = tmplowdin_charge(n)
-             atomic_idx(1+n,i) = tmpatomic_idx(n)                
-          enddo
-          !number ni should not be placed because it is now number 1
-          !place the rest of the atoms in the list
-          do n=ni+1,nAtoms
-             atomic_gross_charge(n) = tmplowdin_charge(n)
-             atomic_idx(n,i) = tmpatomic_idx(n)                
-          enddo
-          call mem_dealloc(tmplowdin_charge)
-          call mem_dealloc(tmpatomic_idx)
-       ENDIF
        call mem_dealloc(atomic_gross_charge)
+
     end do GetLowdinCharges
     call mem_dealloc(ShalfC)
 
@@ -1326,7 +1341,7 @@ contains
 
   end subroutine GetMullikenVector
 
-  !> \brief Get Mulliken gross charges for a given orbital on all atoms
+  !> \brief  Use Distance criteria to determine central atom for orbital "i"  
   subroutine GetDistanceCentralAtom(orbI,natoms,MyMolecule,central_atom)
     implicit none
     integer, intent(in) :: orbI ! orbital number
@@ -1364,10 +1379,8 @@ contains
     catom = -101
     do atom=1,natoms
        IF(SQDIST(atom).LT.SQDISTVAL)THEN
-          IF(.NOT.MyMolecule%PhantomAtom(atom))THEN
-             SQDISTVAL = SQDIST(atom)
-             catom = atom
-          ENDIF
+          SQDISTVAL = SQDIST(atom)
+          catom = atom
        ENDIF
     enddo
     central_atom = catom
@@ -2112,7 +2125,7 @@ contains
     enddo
   end subroutine ZeroSubsystemCMO
 
-  !> \brief Write all orbitals to file "DECorbitals.info"
+  !> \brief Write all orbitals to file "DECorbitals.restart"
   !> with occupied orbitals before virtupied orbitals.
   !> \author Kasper Kristensen
   !> \date January 2011
@@ -2128,14 +2141,14 @@ contains
     type(decorbital), dimension(nocc), intent(in) :: OccOrbitals
     !> Unoccupied orbital info for full molecule
     type(decorbital), dimension(nvirt), intent(in) :: UnoccOrbitals
-    character(len=16) :: FileName
+    character(len=20) :: FileName
     integer :: funit,i
 
 
-    ! Open file "DECorbitals.info"
-    ! ****************************
-    if(DECinfo%PL>0) write(DECinfo%output,*) 'Writing DEC orbitals to file DECorbitals.info...'
-    FileName = "DECorbitals.info"
+    ! Open file "DECorbitals.restart"
+    ! *******************************
+    if(DECinfo%PL>0) write(DECinfo%output,*) 'Writing DEC orbitals to file DECorbitals.restart'
+    FileName = "DECorbitals.restart"
     funit=-1
     call lsopen(funit,FileName,'REPLACE','UNFORMATTED')
 
@@ -2163,12 +2176,12 @@ contains
 
 
 
-  !> \brief Read all orbitals from file "DECorbitals.info"
+  !> \brief Read all orbitals from file "DECorbitals.restart"
   !> with occupied orbitals before virtupied orbitals.
   !> \author Kasper Kristensen
   !> \date January 2011
   subroutine read_DECorbitals_from_file(nocc,nvirt,&
-       &OccOrbitals,UnoccOrbitals)
+       &OccOrbitals,UnoccOrbitals,readfailed)
 
     implicit none
     !> Number of occupied orbitals in full molecule
@@ -2179,36 +2192,44 @@ contains
     type(decorbital), dimension(nocc), intent(inout) :: OccOrbitals
     !> Unoccupied orbital info for full molecule
     type(decorbital), dimension(nvirt), intent(inout) :: UnoccOrbitals
-    character(len=16) :: FileName
+    logical, intent(inout) :: readfailed
+    character(len=20) :: FileName
     integer :: funit,i
+    logical :: file_exists
 
 
-    ! Open file "DECorbitals.info"
-    ! ****************************
-    if(DECinfo%PL>0) write(DECinfo%output,*) 'Reading DEC orbitals from file DECorbitals.info...'
-    FileName = "DECorbitals.info"
-
+    ! Open file "DECorbitals.restart"
+    ! *******************************
+    if(DECinfo%PL>0) write(DECinfo%output,*) 'Reading DEC orbitals from file DECorbitals.restart'
+    FileName = "DECorbitals.restart"
     funit=-1
-    call lsopen(funit,FileName,'OLD','UNFORMATTED')
+    inquire(file=FileName,exist=file_exists)
+
+    if (file_exists) then
+       call lsopen(funit,FileName,'OLD','UNFORMATTED')
 
 
-    ! Read occupied orbitals from file
-    ! ********************************
-    do i=1,nocc
-       OccOrbitals(i) = orbital_read(funit)
-    end do
+       ! Read occupied orbitals from file
+       ! ********************************
+       do i=1,nocc
+          OccOrbitals(i) = orbital_read(funit)
+       end do
 
 
-    ! Read virtupied orbitals from file
-    ! **********************************
-    do i=1,nvirt
-       UnoccOrbitals(i) = orbital_read(funit)
-    end do
+       ! Read virtupied orbitals from file
+       ! **********************************
+       do i=1,nvirt
+          UnoccOrbitals(i) = orbital_read(funit)
+       end do
 
 
-    ! Close file
-    ! **********
-    call lsclose(funit,'KEEP')
+       ! Close file
+       ! **********
+       call lsclose(funit,'KEEP')
+       readfailed = .false.
+    else
+       readfailed = .true.
+    end if
 
 
 
@@ -2701,34 +2722,34 @@ contains
     ! ****************************
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'ORBITAL DISTRIBUTION INFORMATION'
-    write(DECinfo%output,*) '********************************'
+    write(DECinfo%output,'(4X,A)') 'ORBITAL DISTRIBUTION INFORMATION'
+    write(DECinfo%output,'(4X,A)') '********************************'
     write(DECinfo%output,*)
     if(DECinfo%frozencore) then
-       write(DECinfo%output,*) '--- using frozen core approximation, only valence orbitals are printed'
+       write(DECinfo%output,'(4X,A)') '--- using frozen core approximation, only valence orbitals are printed'
        write(DECinfo%output,*)
     end if
-    write(DECinfo%output,*) '   Atom type     Occ Orbitals     Unocc Orbitals     Occ Secondary    Unocc Secondary'
+    write(DECinfo%output,*) '   Atom type   Occ Orbitals   Unocc Orbitals   Occ Secondary  Unocc Secondary'
     do i=1,natoms
-       write(DECinfo%output,'(1X,I5,4X,A4,4X,I6,11X,I6,11X,I6,11X,i6)') i, MyLsitem%input%molecule%atom(i)%name,&
+       write(DECinfo%output,'(1X,I5,4X,A4,2X,I6,9X,I6,9X,I6,9X,i6)') i, MyLsitem%input%molecule%atom(i)%name,&
             & nocc_per_atom(i), nvirt_per_atom(i), SECnocc_per_atom(i), SECnvirt_per_atom(i)
     end do
-    write(DECinfo%output,'(1X,A,11X,I6,11X,I6)') 'Total:', nocc-offset, nvirt
+    write(DECinfo%output,'(4X,A,6X,I6,9X,I6)') 'Total:', nocc-offset, nvirt
     write(DECinfo%output,*)
 
     ! Print out orbital extent summary
     ! ********************************
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)'
-    write(DECinfo%output,*) '**********************************************************************'
+    write(DECinfo%output,'(4X,A)') 'ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)'
+    write(DECinfo%output,'(4X,A)') '**********************************************************************'
     write(DECinfo%output,*)
-    write(DECinfo%output,'(1X,a,i6,a,i6)') 'Maximum occ orbital extent (#AOs) = ', occ_max_orbital_extent, &
+    write(DECinfo%output,'(4X,a,i6,a,i6)') 'Maximum occ orbital extent (#AOs) = ', occ_max_orbital_extent, &
          & '   -- Orbital index', occ_idx
-    write(DECinfo%output,'(1X,a,i6,a,i6)') 'Maximum virt orbital extent (#AOs) = ', virt_max_orbital_extent, &
+    write(DECinfo%output,'(4X,a,i6,a,i6)') 'Maximum virt orbital extent (#AOs) = ', virt_max_orbital_extent, &
          & '   -- Orbital index', virt_idx
-    write(DECinfo%output,'(1X,a,f12.4)') 'Average occ orbital extent (#AOs)  = ', occ_av_orbital_extent
-    write(DECinfo%output,'(1X,a,f12.4)') 'Average virt orbital extent (#AOs) = ', virt_av_orbital_extent
+    write(DECinfo%output,'(4X,a,f12.4)') 'Average occ orbital extent (#AOs)  = ', occ_av_orbital_extent
+    write(DECinfo%output,'(4X,a,f12.4)') 'Average virt orbital extent (#AOs) = ', virt_av_orbital_extent
     write(DECinfo%output,*)
     write(DECinfo%output,*)
 
@@ -2957,8 +2978,6 @@ contains
              write(DECinfo%output,*) 'Atom = ',i
              write(DECinfo%output,*) 'Number of occupied orbitals   assigned = ', nocc_per_atom(i)
              write(DECinfo%output,*) 'Number of virtupied orbitals assigned = ', nvirt_per_atom(i)
-             write(DECinfo%output,*) 'If you use Phantom Atoms try .ONLYOCCPART keyword'
-             print*,'If you use Phantom Atoms try .ONLYOCCPART keyword'
              call lsquit('Orbital assigment is inconsistent &
                   & with DEC scheme',DECinfo%output)
           end if
@@ -3114,44 +3133,33 @@ contains
     ! Which fragments to consider
     dofrag=.true.
     do i=1,natoms
+
+       ! Quit if occ orbital is assigned to ghost atom - indicates something is very wrong...
+       if(nocc_per_atom(i)/=0 .and. PhantomAtom(i)) then
+          print*,'ERROR   nocc_per_atom',nocc_per_atom(i),'nvirt_per_atom(i)',nvirt_per_atom(i)
+          print*,'ERROR   i',i,'PhantomAtom',PhantomAtom(i)
+          call lsquit('Occupied orbital assigned to ghost atom - something wrong!',-1)
+       end if
+
        if(DECinfo%onlyoccpart) then
           ! Only consider occupied orbitals
-
           if( (nocc_per_atom(i)==0) ) then
              dofrag(i)=.false.
-          else
-             if(PhantomAtom(i) .and. (.not. DECinfo%snoop)  )then
-                print*,'ERROR   nocc_per_atom',nocc_per_atom(i),'nvirt_per_atom(i)',nvirt_per_atom(i)
-                print*,'ERROR   i',i,'PhantomAtom',PhantomAtom(i)
-                dofrag(i)=.false.
-                print*,'Setting dofrag to false'
-             endif
-          endif
+          end if
+
        elseif(DECinfo%onlyvirtpart) then
           ! Only consider virtual orbitals
           if( (nvirt_per_atom(i)==0) ) then
              dofrag(i)=.false.
-          else
-             if(PhantomAtom(i) .and. (.not. DECinfo%snoop) )then
-                print*,'ERROR   nocc_per_atom',nocc_per_atom(i),'nvirt_per_atom(i)',nvirt_per_atom(i)
-                print*,'ERROR   i',i,'PhantomAtom',PhantomAtom(i)
-                dofrag(i)=.false.
-                print*,'Setting dofrag to false'
-             endif
           endif
+
        else
           ! Consider occupied as well as virtupied orbitals
           if( (nocc_per_atom(i)==0) .and. (nvirt_per_atom(i)==0) )then
              dofrag(i)=.false.
-          else
-             if(PhantomAtom(i) .and. (.not. DECinfo%snoop) )then
-                print*,'ERROR   nocc_per_atom',nocc_per_atom(i),'nvirt_per_atom(i)',nvirt_per_atom(i)
-                print*,'ERROR   i',i,'PhantomAtom',PhantomAtom(i)
-                dofrag(i)=.false.
-                print*,'Setting dofrag to false'
-             endif
-          endif
+          end if
        end if
+
     end do
 
     if( DECinfo%only_n_frag_jobs>0)then

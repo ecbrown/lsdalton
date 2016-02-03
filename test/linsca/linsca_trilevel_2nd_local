@@ -53,7 +53,6 @@ cat > linsca_trilevel_2nd_local.dal <<'%EOF%'
 .DIIS
 .START
  TRILEVEL
-.NOATOMSTART
 .CONVDYN
  STANDARD
 .2ND_LOC
@@ -105,8 +104,8 @@ CTRL[5]=1
 ERROR[5]="1st L3 energy not correct -"
 
 # Test second order convergence
-CRIT1=`$GREP "0.0000000    1.59E-04" $log | wc -l`
-CRIT2=`$GREP "0.0000000    8.07E-08" $log | wc -l`
+CRIT1=`$GREP "0.0000000    1.589E-04" $log | wc -l`
+CRIT2=`$GREP "0.0000000    8.072E-08" $log | wc -l`
 TEST[6]=`expr $CRIT1 + $CRIT2`
 CTRL[6]=2
 ERROR[6]="Not second order convergence -"

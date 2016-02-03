@@ -8,6 +8,7 @@ module atomic_fragment_operations
   use precision
   use lstiming!, only: lstimer
   use typedeftype!, only: lsitem
+!  use typedef
   use DALTONINFO!, only: build_ccfragmentlsitem
   use files!,only:lsopen,lsclose
   use matrix_module!, only:matrix
@@ -58,7 +59,7 @@ public :: calculate_mp2corrdens_frag,init_estimated_atomic_fragments
 public :: calculate_corrdens_aos,restart_atomic_fragments_from_file
 public :: calculate_corrdens_aos_occocc,update_full_t1_from_pair_frag
 public :: define_pair_calculations,create_dec_joblist_fragopt
-public :: define_frag_reduction, reduce_fragment
+public :: define_frag_reduction, reduce_fragment,get_abs_overlap_pair_list
 private
 contains
 
@@ -563,6 +564,7 @@ contains
     integer :: noccAOS,noccAOStot
     integer :: ix, iy,offset
     real(realk),pointer :: Fcp(:,:) 
+    logical :: transLHS,transRHS
 
     ! ============================================================
     !                        F12-Specific                        !
@@ -590,6 +592,12 @@ contains
     ncabsAO   = fragment%ncabsAO !size(fragment%Ccabs,1)
     nCabsAOOnly = fragment%nCabsAOOnly
     ncabsMO   = size(fragment%Ccabs,2)
+    IF(DECinfo%FullCabsAtomicExtent)THEN
+       nbasis2 = MyMolecule%nbasis
+    ELSE
+       nbasis2 = fragment%nbasis
+    ENDIF
+
     if(DECinfo%F12debug) then
        print *, "---------------------------------------"
        print *, " atomic_fragment_init_f12 dec_atom.F90 "
@@ -604,6 +612,7 @@ contains
        print *, "ncabsAO", ncabsAO
        print *, "ncabsAOOnly", ncabsAOOnly
        print *, "ncabsMO", ncabsMO
+       print *, "nbasis2", nbasis2
        print *, "---------------------------------------"
     end if 
 
@@ -612,10 +621,14 @@ contains
     ENDIF
 
     ! hJir
-    call mem_alloc(fragment%hJir, noccEOS, ncabsAO)
-    do j=1, fragment%nbasis
+    call mem_alloc(fragment%hJir, noccEOS, ncabsAO,'F12:hJir')
+    do j=1, nbasis2
        do i=1, fragment%noccEOS
-          iy = fragment%basis_idx(j)
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             iy = j
+          ELSE
+             iy = fragment%basis_idx(j)
+          ENDIF
           ix = fragment%occEOSidx(i)
           fragment%hJir(i,j) = MyMolecule%hJir(ix,iy)
        enddo
@@ -624,131 +637,171 @@ contains
        iy = mymolecule%nbasis+fragment%cabsbasis_idx(j)       
        do i=1, fragment%noccEOS
           ix = fragment%occEOSidx(i)
-          fragment%hJir(i,fragment%nbasis+j) = MyMolecule%hJir(ix,iy)          
+          fragment%hJir(i,nbasis2+j) = MyMolecule%hJir(ix,iy)          
        enddo
     enddo
 
-    call F12_RI_transform_realMat(fragment%hJir,noccEOS,ncabsAO,fragment%Cri,ncabsAO)
+    transLHS = .FALSE. !Transform LHS of matrix
+    transRHS = .TRUE.  !Transform RHS of matrix
+    call F12_RI_transform_realMat(fragment%hJir,noccEOS,ncabsAO,fragment%Cri,ncabsAO,transLHS,transRHS)
     
     ! Krs
-    call mem_alloc(fragment%Krs, ncabsAO, ncabsAO)
-    call BuildFragmentKrs(fragment%Krs,fragment,ncabsAO,MyMolecule,MyMolecule%Krs,MyMolecule%nCabsAO)
-
+    call mem_alloc(fragment%Krs, ncabsAO, ncabsAO,'F12:Krs')
+    call BuildFragmentKrs(fragment%Krs,fragment,ncabsAO,MyMolecule,MyMolecule%Krs,MyMolecule%nCabsAO,nbasis2)
+    
     !call dcopy(ncabsAO*ncabsAO, MyMolecule%Krs, 1, fragment%Krs, 1)
-    call F12_RI_transform_realMat(fragment%Krs,ncabsAO, ncabsAO,fragment%Cri,ncabsAO)
+    transLHS = .TRUE.  !Transform LHS of matrix
+    transRHS = .TRUE.  !Transform RHS of matrix
+    call F12_RI_transform_realMat(fragment%Krs,ncabsAO, ncabsAO,fragment%Cri,ncabsAO,transLHS,transRHS)
 
     ! Frs
-    call mem_alloc(fragment%Frs, ncabsAO, ncabsAO)
-    call BuildFragmentKrs(fragment%Frs,fragment,ncabsAO,MyMolecule,MyMolecule%Frs,MyMolecule%nCabsAO)
+    call mem_alloc(fragment%Frs, ncabsAO, ncabsAO,'F12:Frs')
+    call BuildFragmentKrs(fragment%Frs,fragment,ncabsAO,MyMolecule,MyMolecule%Frs,MyMolecule%nCabsAO,nbasis2)
 
     !call dcopy(ncabsAO*ncabsAO, MyMolecule%Frs, 1, fragment%Frs, 1)
-    call F12_RI_transform_realMat(fragment%Frs,ncabsAO,ncabsAO,fragment%Cri,ncabsAO)
+    transLHS = .TRUE.  !Transform LHS of matrix
+    transRHS = .TRUE.  !Transform RHS of matrix
+    call F12_RI_transform_realMat(fragment%Frs,ncabsAO,ncabsAO,fragment%Cri,ncabsAO,transLHS,transRHS)
 
     ! Frm
-    call mem_alloc(fragment%Frm, ncabsAO, noccAOStot)
+    call mem_alloc(fragment%Frm, ncabsAO, noccAOStot,'F12:Frm')
 
     ! Copy core orbitals explicitly for frozen core 
     ! (not necessary without frozen core)
     do j=1,offset
        iy = fragment%coreidx(j)
-       do i=1, fragment%nbasis
-          ix = fragment%basis_idx(i)
+       do i=1, nbasis2
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             ix = i
+          ELSE
+             ix = fragment%basis_idx(i)
+          ENDIF
           fragment%Frm(i,j) = MyMolecule%Frm(ix,iy)
        enddo
        do i=1,nCabsAOOnly
-          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
-          fragment%Frm(fragment%nbasis+i,j) = MyMolecule%Frm(ix,iy)
+          ix = Mymolecule%nbasis+fragment%cabsbasis_idx(i)
+          fragment%Frm(nbasis2+i,j) = MyMolecule%Frm(ix,iy)
        enddo
     enddo
 
     do j=1,noccAOS
        iy = fragment%occAOSidx(j)
-       do i=1, fragment%nbasis
-          ix = fragment%basis_idx(i)
+       do i=1, nbasis2
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             ix = i
+          ELSE
+             ix = fragment%basis_idx(i)
+          ENDIF
           ! Add offset to valence orbital index for frozen fore
           fragment%Frm(i,j+offset) = MyMolecule%Frm(ix,iy)
        enddo
        do i=1,nCabsAOOnly
           ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
           ! Add offset to valence orbital index for frozen fore
-          fragment%Frm(fragment%nbasis+i,j+offset) = MyMolecule%Frm(ix,iy)
+          fragment%Frm(nbasis2+i,j+offset) = MyMolecule%Frm(ix,iy)
        enddo
     enddo
-    call F12_RI_transform_realMat(fragment%Frm,ncabsAO,noccAOStot,fragment%Cri,ncabsAO)
+    transLHS = .TRUE.  !Transform LHS of matrix
+    transRHS = .FALSE.  !Transform RHS of matrix
+    call F12_RI_transform_realMat(fragment%Frm,ncabsAO,noccAOStot,fragment%Cri,ncabsAO,transLHS,transRHS)
     
     ! Fcp in the order of the index (occ to virt)
-    call mem_alloc(Fcp, ncabsAO, nocvAOStot)
+    call mem_alloc(Fcp, ncabsAO, nocvAOStot,'F12:Fcp')
 
     ! Copy core orbitals explicitly for frozen core (as above)
     do j=1,offset
        iy = fragment%coreidx(j)
-       do i=1, fragment%nbasis
-          ix = fragment%basis_idx(i)
+       do i=1, nbasis2
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             ix = i
+          ELSE
+             ix = fragment%basis_idx(i)
+          ENDIF
           Fcp(i,j) = MyMolecule%Fcp(ix,iy)
        enddo
        do i=1, nCabsAOOnly
-          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
-          Fcp(fragment%nbasis+i,j) = MyMolecule%Fcp(ix,iy)
+          ix = Mymolecule%nbasis+fragment%cabsbasis_idx(i)
+          Fcp(nbasis2+i,j) = MyMolecule%Fcp(ix,iy)
        enddo
     enddo
     do j=1, fragment%noccAOS
        iy = fragment%occAOSidx(j)
-       do i=1, fragment%nbasis
-          ix = fragment%basis_idx(i)
+       do i=1, nbasis2
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             ix = i
+          ELSE
+             ix = fragment%basis_idx(i)
+          ENDIF
           Fcp(i,j+offset) = MyMolecule%Fcp(ix,iy)
        enddo
        do i=1, nCabsAOOnly
           ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
-          Fcp(fragment%nbasis+i,j+offset) = MyMolecule%Fcp(ix,iy)
+          Fcp(nbasis2+i,j+offset) = MyMolecule%Fcp(ix,iy)
        enddo
     enddo
     do j=1,nvirtAOS
        iy = fragment%virtAOSidx(j)
-       do i=1, fragment%nbasis
-          ix = fragment%basis_idx(i)         
+       do i=1, nbasis2
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             ix = i
+          ELSE
+             ix = fragment%basis_idx(i)
+          ENDIF
           Fcp(i,j+noccAOStot) = MyMolecule%Fcp(ix,iy+MyMolecule%nocc)
        enddo
        do i=1, nCabsAOOnly
           ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)                
-          Fcp(fragment%nbasis+i,j+noccAOStot) = MyMolecule%Fcp(ix,iy+MyMolecule%nocc)
+          Fcp(nbasis2+i,j+noccAOStot) = MyMolecule%Fcp(ix,iy+MyMolecule%nocc)
        enddo
     enddo 
 
-    call mem_alloc(fragment%Fcp, ncabsMO, nocvAOStot)
+    call mem_alloc(fragment%Fcp, ncabsMO, nocvAOStot,'F12:Fcp2')
     call F12_CABS_transform_realMat(fragment%Fcp,Fcp,ncabsAO,nocvAOStot,fragment%Ccabs,ncabsAO,ncabsMO)
     call mem_dealloc(Fcp)
 
   end subroutine atomic_fragment_init_f12
 
-  subroutine BuildFragmentKrs(Krs,fragment,ncabsAO,MyMolecule,MKrs,MnCABSAO)
-    integer, intent(in) :: ncabsAO,MnCABSAO
+  subroutine BuildFragmentKrs(Krs,fragment,ncabsAO,MyMolecule,MKrs,MnCABSAO,nbasis2)
+    integer, intent(in) :: ncabsAO,MnCABSAO,nbasis2
     type(decfrag), intent(inout) :: fragment
     type(fullmolecule), intent(in) :: MyMolecule
     real(realk),intent(in) :: MKrs(MnCABSAO,MnCABSAO)
     real(realk),intent(inout) :: Krs(nCABSAO,nCABSAO)
     !
     integer :: i,j,ix,iy
-    do j=1, fragment%nbasis
-       iy = fragment%basis_idx(j)
-       do i=1, fragment%nbasis
-          ix = fragment%basis_idx(i)
+    do j=1, nbasis2
+       IF(DECinfo%FullCabsAtomicExtent)THEN
+          iy = j
+       ELSE
+          iy = fragment%basis_idx(j)
+       ENDIF
+       do i=1, nbasis2
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             ix = i
+          ELSE
+             ix = fragment%basis_idx(i)
+          ENDIF
           Krs(i,j) = MKrs(ix,iy)
        enddo
        do i=1, fragment%ncabsAOOnly
           ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
-          Krs(fragment%nbasis+i,j) = MKrs(ix,iy)
+          Krs(nbasis2+i,j) = MKrs(ix,iy)
        enddo
     enddo   
     do j=1, fragment%ncabsAOOnly
        iy = mymolecule%nbasis+fragment%cabsbasis_idx(j)
-       do i=1, fragment%nbasis
-          ix = fragment%basis_idx(i)
-          Krs(i,fragment%nbasis+j) = MKrs(ix,iy)
+       do i=1, nbasis2
+          IF(DECinfo%FullCabsAtomicExtent)THEN
+             ix = i
+          ELSE
+             ix = fragment%basis_idx(i)
+          ENDIF
+          Krs(i,nbasis2+j) = MKrs(ix,iy)
        enddo
        do i=1, fragment%ncabsAOOnly
           ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
-          Krs(fragment%nbasis+i,fragment%nbasis+j) = MKrs(ix,iy)
-       enddo
+          Krs(nbasis2+i,nbasis2+j) = MKrs(ix,iy)
+        enddo
     enddo   
   end subroutine BuildFragmentKrs
   !> \brief Initialize atomic fragments by simply including neighbouring atoms within
@@ -1755,12 +1808,10 @@ contains
      integer, intent(out)     :: track_priority_list(Nfull)
      !> Orbital contribution to fock matrix
      real(realk), intent(out) :: priority_list(Nfull)
+     real(realk), pointer :: oof(:,:), vvf(:,:)
 
      integer :: ncore, i, j, idx
 
-     if( MyMolecule%mem_distributed )then
-        call lsquit("ERROR(get_fock_priority_list) mem_distributed not implemented",-1)
-     endif
      
      priority_list = 0.0E0_realk
 
@@ -1774,21 +1825,52 @@ contains
      ! Get contribution to fock matrix for a given orbital as the maximum fock
      ! element between the given orbital and all the EOS orbitals.
      if (occ_list) then
-        ! core is excluded later
-        do i=ncore+1,Nfull
+        if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+           call mem_alloc(oof,Nfull,MyFragment%noccEOS,'FPL:oof')
+           call tensor_fetch_cols(MyMolecule%ooFock,MyFragment%occEOSidx,oof,i8*MyFragment%noccEOS*Nfull)
+           ! core is excluded later
            do j=1,MyFragment%noccEOS
-              idx = MyFragment%occEOSidx(j)
-              priority_list(i) = max(priority_list(i), abs(MyMolecule%ooFock%elm2(idx,i)))
+              do i=ncore+1,Nfull
+                 priority_list(i) = max(priority_list(i), abs(oof(i,j)))
+              end do
            end do
-        end do
+           call mem_dealloc(oof)
+#endif
+        else
+           oof => MyMolecule%ooFock%elm2
+           ! core is excluded later
+           do i=ncore+1,Nfull
+              do j=1,MyFragment%noccEOS
+                 idx = MyFragment%occEOSidx(j)
+                 priority_list(i) = max(priority_list(i), abs(oof(idx,i)))
+              end do
+           end do
+           oof => null()
+        endif
      else
-        do i=1,Nfull
+        if( MyMolecule%mem_distributed )then
+           call mem_alloc(vvf,Nfull,MyFragment%nvirtEOS,'FPL:vvf')
+#ifdef VAR_MPI
+           call tensor_fetch_cols(MyMolecule%vvFock,MyFragment%virtEOSidx,vvf,i8*MyFragment%nvirtEOS*Nfull)
            do j=1,MyFragment%nvirtEOS
-              idx = MyFragment%virtEOSidx(j)
-              priority_list(i) = max(priority_list(i), abs(MyMolecule%vvFock%elm2(idx,i)))
+              do i=1,Nfull
+                 priority_list(i) = max(priority_list(i), abs(vvf(i,j)))
+              end do
            end do
-        end do
-     end if
+           call mem_dealloc(vvf)
+#endif
+        else
+           vvf => MyMolecule%vvFock%elm2
+           do i=1,Nfull
+              do j=1,MyFragment%nvirtEOS
+                 idx = MyFragment%virtEOSidx(j)
+                 priority_list(i) = max(priority_list(i), abs(vvf(idx,i)))
+              end do
+           end do
+           vvf => null()
+        endif
+     endif
 
      ! Sort contribution list and keep only the track list
      do i=1,Nfull
@@ -1847,6 +1929,46 @@ contains
      !done
      call mem_dealloc(list_to_sort)
   end subroutine get_abs_overlap_priority_list
+
+  ! Get priority list of occupied and virtual orbitals based on their
+  ! absolute overlap with a specific pair of orbital.
+  subroutine get_abs_overlap_pair_list(MyMolecule,full_oidx,full_vidx,o_list,v_list)
+     implicit none
+     type(fullmolecule), intent(in) :: MyMolecule
+     !> specific orbital index in the full space
+     integer, intent(in) :: full_oidx, full_vidx
+     integer, intent(out) :: o_list(MyMolecule%nocc)
+     integer, intent(out) :: v_list(MyMolecule%nvirt)
+
+     real(realk), pointer :: list_to_sort(:)
+
+     integer :: no, nv, nb, i, a, idx
+
+     no = MyMolecule%nocc
+     nv = MyMolecule%nvirt
+
+     !alloc work space
+     call mem_alloc(list_to_sort,max(no,nv))
+
+     !Get virt list
+     list_to_sort = 0.0E0_realk
+     do a=1,nv
+        v_list(a) = a
+        list_to_sort(a) = max(list_to_sort(a), abs(MyMolecule%ov_abs_overlap(full_oidx,a)))
+     end do
+     call real_inv_sort_with_tracking(list_to_sort,v_list,nv)
+
+     !get occ list, core is excluded later
+     list_to_sort = 0.0E0_realk
+     do i=1,no
+        o_list(i) = i
+        list_to_sort(i) = max(list_to_sort(i), abs(MyMolecule%ov_abs_overlap(i,full_vidx)))
+     end do
+     call real_inv_sort_with_tracking(list_to_sort,o_list,no)
+
+     !done
+     call mem_dealloc(list_to_sort)
+  end subroutine get_abs_overlap_pair_list
 
 
   !> \brief Sanity check: The orbitals assigned to the central atom in the fragment should ALWAYS be included
@@ -1907,8 +2029,8 @@ contains
     nvirt = Myfragment%nvirtAOS
     noccEOS = Myfragment%noccEOS
     nvirtEOS = Myfragment%nvirtEOS
-    call mem_alloc(OU,nocc,nocc)
-    call mem_alloc(VU,nvirt,nvirt)
+    call mem_alloc(OU,nocc,nocc,'FA:OU')
+    call mem_alloc(VU,nvirt,nvirt,'FA:VU')
     call mem_alloc(Oeival,nocc)
     call mem_alloc(Veival,nvirt)
 
@@ -1943,8 +2065,8 @@ contains
     end do
 
     ! Virtual correlation density matrix
-    call mem_alloc(VirtMat,nvirtTRANS,nvirtTRANS)
-    call mem_alloc(tmpU,nvirtTRANS,nvirtTRANS)
+    call mem_alloc(VirtMat,nvirtTRANS,nvirtTRANS,'FA:VirtMat')
+    call mem_alloc(tmpU,nvirtTRANS,nvirtTRANS,'FA:tmpU')
     call mem_alloc(virteival,nvirtTRANS)
 
     if(Myfragment%nvirtEOS ==Myfragment%nvirtAOS) then
@@ -2044,9 +2166,9 @@ contains
     end do
 
     ! Occupied correlation density matrix
-    call mem_alloc(OccMat,noccTRANS,noccTRANS)
+    call mem_alloc(OccMat,noccTRANS,noccTRANS,'FA:OccMat')
     call mem_alloc(occeival,noccTRANS)
-    call mem_alloc(tmpU,noccTRANS,noccTRANS)
+    call mem_alloc(tmpU,noccTRANS,noccTRANS,'FA:tmpU')
 
 
     if(Myfragment%noccEOS ==Myfragment%noccAOS) then
@@ -2381,14 +2503,15 @@ contains
 
     ! Basis info has now been set
     fragment%BasisInfoIsSet=.true.
-    
+
   end subroutine atomic_fragment_init_basis_part
 
 
   subroutine create_f12_cabs_and_ri_fragment_info(fragment)
     implicit none 
     type(decfrag), intent(inout) :: fragment
-
+    !
+    logical :: FullMoleculeCalc
     ! ============================================================
     !                F12-Specific for Cabs and Cri               !
     ! ============================================================    
@@ -2397,8 +2520,15 @@ contains
        call dec_get_RI_orbitals_fragment(fragment, fragment%mylsitem)
 
        Fragment%ncabsAO = size(Fragment%Ccabs,1)
-       Fragment%ncabsAOOnly = Fragment%ncabsAO-Fragment%nbasis
        Fragment%ncabsMO = size(Fragment%Ccabs,2)
+
+       IF(DECinfo%FullCabsAtomicExtent)THEN       
+          FullMoleculeCalc=.FALSE.
+          call determine_CABSonly_nbast(Fragment%ncabsAOOnly,fragment%mylsitem,&
+               & DECinfo%output,Fullmoleculecalc)
+       ELSE
+          Fragment%ncabsAOOnly = Fragment%ncabsAO-Fragment%nbasis
+       ENDIF
     endif
 
   end subroutine create_f12_cabs_and_ri_fragment_info
@@ -2424,7 +2554,7 @@ contains
     ! --------------------------------------------------------
     ! Frozen core: Copy core MOs (fragment%coreMO), then valence MOs (fragment%Co)
     ! Not frozen core: Simply copy MOs stored in fragment%Co
-    call mem_alloc(Cocctot,fragment%nbasis,fragment%nocctot)
+    call mem_alloc(Cocctot,fragment%nbasis,fragment%nocctot,'F12:Cocctot')
     if(DECinfo%frozencore) then
        offset = fragment%ncore
        do i=1,offset
@@ -2445,7 +2575,7 @@ contains
     call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_cabs,FullMoleculeCalc)
     call mat_free(CMO_std)
 
-    call mem_alloc(fragment%Ccabs,CMO_cabs%nrow,CMO_cabs%ncol)
+    call mem_alloc(fragment%Ccabs,CMO_cabs%nrow,CMO_cabs%ncol,'F12:Ccabs')
     call mat_to_full(CMO_cabs,1.0E0_realk,fragment%Ccabs)
     call mat_free(CMO_cabs)
 
@@ -2471,7 +2601,7 @@ contains
     ! --------------------------------------------------------
     ! Frozen core: Copy core MOs (fragment%coreMO), then valence MOs (fragment%Co)
     ! Not frozen core: Simply copy MOs stored in fragment%Co
-    call mem_alloc(Cocctot,fragment%nbasis,fragment%nocctot)
+    call mem_alloc(Cocctot,fragment%nbasis,fragment%nocctot,'F12:Cocctot')
     if(DECinfo%frozencore) then
        offset = fragment%ncore
        do i=1,offset
@@ -2492,7 +2622,7 @@ contains
     call build_RI_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_RI,FullMolecule)
     call mat_free(CMO_std)
 
-    call mem_alloc(fragment%Cri,CMO_RI%nrow,CMO_RI%ncol)
+    call mem_alloc(fragment%Cri,CMO_RI%nrow,CMO_RI%ncol,'F12:Cri')
     call mat_to_full(CMO_RI,1.0E0_realk,fragment%Cri)
     call mat_free(CMO_RI)
 
@@ -2526,7 +2656,7 @@ contains
        ! Extract occupied XOS orbitals
        nXOS = fragment%noccAOS - fragment%noccEOS
        if(nXOS>0) then
-          call mem_alloc(XOS,nbasis,nXOS)
+          call mem_alloc(XOS,nbasis,nXOS,'FP:XOS')
           call extract_XOS_orbitals_occ(Fragment,nbasis,nXOS,XOS)
 
           ! (i) Project out possible virtupied components from the occupied XOS
@@ -2552,7 +2682,7 @@ contains
        ! Extract virtupied XOS orbitals
        nXOS = fragment%nvirtAOS - fragment%nvirtEOS
        if(nXOS>0) then
-          call mem_alloc(XOS,nbasis,nXOS)
+          call mem_alloc(XOS,nbasis,nXOS,'FP:XOS2')
           call extract_XOS_orbitals_virt(Fragment,nbasis,nXOS,XOS)
 
           ! (i) Project out possible occupied components from the virtupied XOS
@@ -2717,7 +2847,7 @@ contains
     logical, dimension(nvirt) :: virt_list
     logical, dimension(nocc) :: Occ_list
     logical :: pairfrag,estimated_frags
-    logical,pointer :: EOSatoms(:)
+    logical,pointer :: EOSatoms(:),aux_list(:)
     integer :: i,j,idx,n,atom1,atom2
     real(realk) :: pairdist
 
@@ -2761,12 +2891,12 @@ contains
     ! Find pair distance
     pairdist = get_distance_between_fragments(fragment1,&
          & fragment2,natoms,MyMolecule%DistanceTable)
-    if(DECinfo%PL>0) write(DECinfo%output,*) '--> Initiating pair fragment...'
-    if(DECinfo%PL>0) write(DECinfo%output,'(1X,a,F12.3)') 'Pair distance (Angstrom)      = '&
+    if(DECinfo%PL>0) write(DECinfo%output,'(4X,A)') '--> Initiating pair fragment...'
+    if(DECinfo%PL>0) write(DECinfo%output,'(5X,a,F12.3)') 'Pair distance (Angstrom)      = '&
          &, PairDist*bohr_to_angstrom
 
 
-
+    pairfragment%pairesti = estimated_frags !Is the Fragment a pair estimate ? 
 
     ! Find EOS atoms for pair: Union of EOS atoms for fragment1 and fragment2
     ! ***********************************************************************
@@ -2845,6 +2975,27 @@ contains
 
     end if ReducedPairs
 
+    ! Union of Aux basis for input fragments
+    ! ******************************************************************
+    !
+    call mem_alloc(aux_list,MyMolecule%nauxbasis)
+    aux_list = .FALSE.
+    do i=1,fragment1%nAuxbasis
+       aux_list(fragment1%auxbasis_idx(i)) = .TRUE.
+    enddo
+    do i=1,fragment2%nAuxbasis
+       aux_list(fragment2%auxbasis_idx(i)) = .TRUE.
+    enddo
+    pairfragment%nAuxbasis = count(aux_list)
+    call mem_alloc(pairfragment%auxbasis_idx,pairfragment%nAuxbasis)
+    j=1
+    do i=1,MyMolecule%nauxbasis
+       IF(aux_list(i))THEN
+          pairfragment%auxbasis_idx(j) = i
+          j = j + 1
+       ENDIF
+    enddo
+    call mem_dealloc(aux_list)
 
     ! Construct pair fragment as union of input fragments
     ! ***************************************************
@@ -3592,22 +3743,30 @@ contains
     call mem_dealloc(which_aos)
 
     IF(MyMolecule%nauxbasis.GT.0)THEN
-       ! count number of basis functions on selected atoms
-       fragment%nAuxbasis = 0
-       do i=1,fragment%natoms
-          fragment%nAuxBasis = fragment%nAuxBasis &
-               & + MyMolecule%atom_auxsize(fragment%atoms_idx(i))
-       end do
-       ! Set basis function indices
-       call mem_alloc(fragment%auxbasis_idx,fragment%nauxbasis)
-       idx=0
-       do i=1,fragment%natoms
-          do j=1,MyMolecule%atom_auxsize(fragment%atoms_idx(i))
-             idx=idx+1
-             ! Basis function index
-             fragment%auxbasis_idx(idx) = MyMolecule%atom_auxstart(fragment%atoms_idx(i)) + j-1
+       IF(associated(fragment%auxbasis_idx))THEN
+!          IF(DECinfo%AuxReduction)THEN
+!             !fine the auxbasis_idx have been created in PerformAuxReduction/Merge
+!          ELSE
+!             call lsquit('AuxReduction: auxbasis_idx should have been constructed',-1)
+!          ENDIF
+       ELSE !construct it based on atoms_idx
+          ! count number of basis functions on selected atoms
+          fragment%nAuxbasis = 0
+          do i=1,fragment%natoms
+             fragment%nAuxBasis = fragment%nAuxBasis &
+                  & + MyMolecule%atom_auxsize(fragment%atoms_idx(i))
           end do
-       end do
+          ! Set basis function indices
+          call mem_alloc(fragment%auxbasis_idx,fragment%nauxbasis)
+          idx=0
+          do i=1,fragment%natoms
+             do j=1,MyMolecule%atom_auxsize(fragment%atoms_idx(i))
+                idx=idx+1
+                ! Basis function index
+                fragment%auxbasis_idx(idx) = MyMolecule%atom_auxstart(fragment%atoms_idx(i)) + j-1
+             end do
+          end do
+       ENDIF
     ENDIF
 
     IF(decinfo%F12)THEN
@@ -3677,7 +3836,8 @@ contains
     integer :: i,j,idx,atom_k,nocc,nvirt,nbasis,natoms,k,offset
     integer :: full_orb_idx,fullcomm,fullnode,fullnumnodes,nbasisf,noccf,nvirtf,ncoref
     logical,pointer :: which_atoms(:)
-    real(realk), pointer :: Co(:,:),Cv(:,:),fock(:,:),oofock(:,:),vvfock(:,:),Cfrag(:,:)
+    real(realk), pointer :: Co(:,:),Cv(:,:),fock(:,:),oofock(:,:),vvfock(:,:)
+    real(realk), pointer, contiguous :: Cfrag(:,:),p(:)
     TYPE(MoleculeInfo),pointer      :: molecule1
     TYPE(BASISINFO),pointer         :: basis1
     logical :: use_bg_buf
@@ -3685,9 +3845,9 @@ contains
     use_bg_buf  = mem_is_background_buf_init()
 
     ! allocate C^o(nbasis,occ) C^v(nbasis,virt)
-    call mem_alloc(fragment%CoLOC, fragment%nbasis,  fragment%noccLOC)
-    call mem_alloc(fragment%CvLOC, fragment%nbasis,  fragment%nvirtLOC)
-    call mem_alloc(fragment%CoreMO, fragment%nbasis, fragment%ncore)
+    call mem_alloc(fragment%CoLOC, fragment%nbasis,  fragment%noccLOC,'AFB:CoLOC')
+    call mem_alloc(fragment%CvLOC, fragment%nbasis,  fragment%nvirtLOC,'AFB:CvLOC')
+    call mem_alloc(fragment%CoreMO, fragment%nbasis, fragment%ncore,'AFB:CoreMO')
     fragment%CoLOC=0.0E0_realk
     fragment%CvLOC=0.0E0_realk
     fragment%CoreMO=0.0E0_realk
@@ -3728,7 +3888,7 @@ contains
     if (use_bg_buf) then
        call mem_pseudo_alloc(Sfragfull,i8*nbasisf,i8*nbasis)
     else 
-       call mem_alloc(Sfragfull,nbasisf,nbasis)
+       call mem_alloc(Sfragfull,nbasisf,nbasis,'AFB:Sfragfull')
     end if
     call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,MyLsitem%SETTING,&
          & Sfragfull,nbasisf,nbasis,AORdefault,AORdefault)
@@ -3741,7 +3901,7 @@ contains
     Mylsitem%SETTING%BASIS(1)%p => basis1
 
     ! Overlap matrix for fragment (the "fragfrag" subset of Sfragfull)
-    call mem_alloc(fragment%S,nbasisf,nbasisf)
+    call mem_alloc(fragment%S,nbasisf,nbasisf,'AFB:S')
     do j=1,nbasisf
        full_orb_idx = fragment%basis_idx(j)
        do i=1,nbasisf
@@ -3752,18 +3912,18 @@ contains
 
     if( MyMolecule%mem_distributed )then
        !FIXME: in the long run, avoid this, also the statements further down
-       print *,"WARNING(atomic_fragment_basis) converting to full dense, this should be avoided"
-       if (use_bg_buf) then
-          call mem_pseudo_alloc( Co, i8*nbasis, i8*nocc  )
-          call mem_pseudo_alloc( Cv, i8*nbasis, i8*nvirt )
-       else
-          call mem_alloc( Co, nbasis, nocc  )
-          call mem_alloc( Cv, nbasis, nvirt )
-       end if
-#ifdef VAR_MPI
-       call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,Co,i8*nbasis*nocc)
-       call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cv,i8*nbasis*nvirt)
-#endif
+!       print *,"WARNING(atomic_fragment_basis) converting to full dense, this should be avoided"
+!       if (use_bg_buf) then
+!          call mem_pseudo_alloc( Co, i8*nbasis, i8*nocc  )
+!          call mem_pseudo_alloc( Cv, i8*nbasis, i8*nvirt )
+!       else
+!          call mem_alloc( Co, nbasis, nocc  )
+!          call mem_alloc( Cv, nbasis, nvirt )
+!       end if
+!#ifdef VAR_MPI
+!       call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,Co,i8*nbasis*nocc)
+!       call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cv,i8*nbasis*nvirt)
+!#endif
     else
        Co => MyMolecule%Co%elm2
        Cv => MyMolecule%Cv%elm2
@@ -3778,13 +3938,20 @@ contains
        call mem_pseudo_alloc(Cfrag,i8*nbasis,i8*noccf)
        call mem_pseudo_alloc(SC,i8*nbasisf,i8*noccf)
     else
-       call mem_alloc(Cfrag,nbasis,noccf)
-       call mem_alloc(SC,nbasisf,noccf)
+       call mem_alloc(Cfrag,nbasis,noccf,'AFB:Cfrag')
+       call mem_alloc(SC,nbasisf,noccf,'AFB:SC')
     end if
-    do i=1,noccf
-       full_orb_idx = fragment%occAOSidx(i)
-       Cfrag(:,i) = Co(:,full_orb_idx)
-    end do
+
+    if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+       call tensor_fetch_cols(MyMolecule%Co,fragment%occAOSidx(1:noccf),Cfrag,i8*nbasis*noccf)
+#endif
+    else
+       do i=1,noccf
+          full_orb_idx = fragment%occAOSidx(i)
+          Cfrag(:,i) = Co(:,full_orb_idx)
+       end do
+    endif
 
     ! half transformed overlap: SC = Sfragfull Cofrag,  dimension:  (nbasisf,noccf)
     call dec_simple_dgemm(nbasisf,nbasis,noccf,Sfragfull,Cfrag,SC,'N','N')
@@ -3810,13 +3977,21 @@ contains
        call mem_pseudo_alloc(Cfrag,i8*nbasis,i8*ncoref)
        call mem_pseudo_alloc(SC,i8*nbasisf,i8*ncoref)
     else
-       call mem_alloc(Cfrag,nbasis,ncoref)
-       call mem_alloc(SC,nbasisf,ncoref)
+       call mem_alloc(Cfrag,nbasis,ncoref,'AFB:Cfrag')
+       call mem_alloc(SC,nbasisf,ncoref,'AFB:SC')
     end if
-    do i=1,ncoref
-       full_orb_idx = fragment%coreidx(i)
-       Cfrag(:,i) = Co(:,full_orb_idx)
-    end do
+
+    if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+       call tensor_fetch_cols(MyMolecule%Co,fragment%coreidx(1:ncoref),Cfrag,i8*nbasis*ncoref)
+#endif
+    else
+       do i=1,ncoref
+          full_orb_idx = fragment%coreidx(i)
+          Cfrag(:,i) = Co(:,full_orb_idx)
+       end do
+    endif
+
     call dec_simple_dgemm(nbasisf,nbasis,ncoref,Sfragfull,Cfrag,SC,'N','N')
 
     do i=1,ncoref
@@ -3838,13 +4013,20 @@ contains
        call mem_pseudo_alloc(Cfrag,i8*nbasis,i8*nvirtf)
        call mem_pseudo_alloc(SC,i8*nbasisf,i8*nvirtf)
     else
-       call mem_alloc(Cfrag,nbasis,nvirtf)
-       call mem_alloc(SC,nbasisf,nvirtf)
+       call mem_alloc(Cfrag,nbasis,nvirtf,'AFB:Cfrag3')
+       call mem_alloc(SC,nbasisf,nvirtf,'AFB:SC3')
     end if
-    do i=1,nvirtf
-       full_orb_idx = fragment%virtAOSidx(i)
-       Cfrag(:,i) = Cv(:,full_orb_idx)
-    end do
+
+    if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+       call tensor_fetch_cols(MyMolecule%Cv,fragment%virtAOSidx(1:nvirtf),Cfrag,i8*nbasis*nvirtf)
+#endif
+    else
+       do i=1,nvirtf
+          full_orb_idx = fragment%virtAOSidx(i)
+          Cfrag(:,i) = Cv(:,full_orb_idx)
+       end do
+    endif
     call dec_simple_dgemm(nbasisf,nbasis,nvirtf,Sfragfull,Cfrag,SC,'N','N')
 
     do i=1,nvirtf
@@ -3854,36 +4036,31 @@ contains
     if (use_bg_buf) then
        call mem_pseudo_dealloc(SC)
        call mem_pseudo_dealloc(Cfrag)
+       call mem_pseudo_dealloc(Sfragfull)
     else
        call mem_dealloc(SC)
        call mem_dealloc(Cfrag)
+       call mem_dealloc(Sfragfull)
     end if
 
 
     if( MyMolecule%mem_distributed )then
 
        if (use_bg_buf) then
-          call mem_pseudo_dealloc(Cv)
-          call mem_pseudo_dealloc(Co)
-          call mem_pseudo_dealloc(Sfragfull)
-          call mem_pseudo_alloc( fock, i8*nbasis, i8*nbasis )
+       !   call mem_pseudo_dealloc(Cv)
+       !   call mem_pseudo_dealloc(Co)
+       !   call mem_pseudo_alloc( fock, i8*nbasis, i8*nbasis )
        else
-          call mem_dealloc(Cv)
-          call mem_dealloc(Co)
-          call mem_dealloc(Sfragfull)
-          call mem_alloc( fock, nbasis, nbasis )
+       !   call mem_dealloc(Cv)
+       !   call mem_dealloc(Co)
+       !   call mem_alloc( fock, nbasis, nbasis )
        end if
 
-#ifdef VAR_MPI
-       call tensor_gather(1.0E0_realk,MyMolecule%fock,0.0E0_realk,fock,i8*nbasis*nbasis)
-#endif
+!#ifdef VAR_MPI
+!       call tensor_gather(1.0E0_realk,MyMolecule%fock,0.0E0_realk,fock,i8*nbasis*nbasis)
+!#endif
     else
 
-       if (use_bg_buf) then
-          call mem_pseudo_dealloc(Sfragfull)
-       else
-          call mem_dealloc(Sfragfull)
-       end if
        Co => null()
        Cv => null()
 
@@ -3894,30 +4071,24 @@ contains
 
     ! adjust fock matrix in ao basis
     if(.not. DECinfo%noaofock) then
-       call mem_alloc(fragment%fock,nbasisf,nbasisf)
+
+       call mem_alloc(fragment%fock,nbasisf,nbasisf,'AFB:Ffock')
        fragment%fock=0.0E0_realk
-       call adjust_square_matrix2(fock,fragment%fock,fragment%basis_idx,&
-            & MyMolecule%nbasis,nbasisf)
+
+       if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+          call tensor_fetch_cols(MyMolecule%fock,fragment%basis_idx,fragment%fock,&
+             &i8*nbasisf*nbasisf,rowsn=fragment%basis_idx,symmetric=.true.)
+#endif
+       else
+          call adjust_square_matrix2(fock,fragment%fock,fragment%basis_idx,&
+             & MyMolecule%nbasis,nbasisf)
+       endif
+
     end if
 
-    if( MyMolecule%mem_distributed )then
+    if( .not. MyMolecule%mem_distributed )then
 
-       if (use_bg_buf) then
-          call mem_pseudo_dealloc(fock)
-          call mem_pseudo_alloc(oofock,i8*nocc,i8*nocc)
-          call mem_pseudo_alloc(vvfock,i8*nvirt,i8*nvirt)
-       else
-          call mem_dealloc(fock)
-          call mem_alloc(oofock,nocc,nocc)
-          call mem_alloc(vvfock,nvirt,nvirt)
-       end if
-
-#ifdef VAR_MPI
-       call tensor_gather(1.0E0_realk,MyMolecule%oofock,0.0E0_realk,oofock,i8*nocc*nocc   )
-       call tensor_gather(1.0E0_realk,MyMolecule%vvfock,0.0E0_realk,vvfock,i8*nvirt*nvirt )
-#endif
-
-    else
        fock => null()
 
        oofock => MyMolecule%oofock%elm2
@@ -3930,31 +4101,47 @@ contains
     ! For fragment-adapted orbitals, MO Fock matrix is set elsewhere (fragment_adapted_transformation_matrices)
 
     ! Occ-occ block  (valence-valence for frozen core)
-    call mem_alloc(fragment%ppfockLOC,fragment%noccLOC,fragment%noccLOC)
-    call adjust_square_matrix2(oofock,fragment%ppfockLOC,fragment%occAOSidx,&
-         & MyMolecule%nocc,fragment%noccAOS)
+    call mem_alloc(fragment%ppfockLOC,fragment%noccLOC,fragment%noccLOC,'AFB:ppfockLOC')
+    if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+       call tensor_fetch_cols(MyMolecule%oofock,fragment%occAOSidx,fragment%ppfockLOC,&
+          &i8*fragment%noccAOS**2,rowsn=fragment%occAOSidx,symmetric=.true.)
+#endif
+    else
+       call adjust_square_matrix2(oofock,fragment%ppfockLOC,fragment%occAOSidx,&
+          & MyMolecule%nocc,fragment%noccAOS)
+    endif
 
     ! Virtual-virtual block
-    call mem_alloc(fragment%qqfockLOC,fragment%nvirtLOC,fragment%nvirtLOC)
-    call adjust_square_matrix2(vvfock,fragment%qqfockLOC,fragment%virtAOSidx,&
-         & MyMolecule%nvirt,fragment%nvirtAOS)
+    call mem_alloc(fragment%qqfockLOC,fragment%nvirtLOC,fragment%nvirtLOC,'AFB:qqfockLOC')
+    if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+       call tensor_fetch_cols(MyMolecule%vvfock,fragment%virtAOSidx,fragment%qqfockLOC,&
+          &i8*fragment%nvirtAOS**2,rowsn=fragment%virtAOSidx,symmetric=.true.)
+#endif
+    else
+       call adjust_square_matrix2(vvfock,fragment%qqfockLOC,fragment%virtAOSidx,&
+          & MyMolecule%nvirt,fragment%nvirtAOS)
+    endif
 
     ! Core-core block
     if(fragment%ncore>0) then
-       call mem_alloc(fragment%ccfock,fragment%ncore,fragment%ncore)
-       call adjust_square_matrix2(oofock,fragment%ccfock,fragment%coreidx,&
-            & MyMolecule%nocc,fragment%ncore)
+
+       call mem_alloc(fragment%ccfock,fragment%ncore,fragment%ncore,'AFB:ccfockLOC')
+
+       if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+          call tensor_fetch_cols(MyMolecule%oofock,fragment%coreidx,fragment%ccfock,&
+             &i8*fragment%ncore**2,rowsn=fragment%coreidx,symmetric=.true.)
+#endif
+       else
+          call adjust_square_matrix2(oofock,fragment%ccfock,fragment%coreidx,&
+             & MyMolecule%nocc,fragment%ncore)
+       endif
+
     end if
 
-    if( MyMolecule%mem_distributed )then
-       if (use_bg_buf) then
-          call mem_pseudo_dealloc(vvfock)
-          call mem_pseudo_dealloc(oofock)
-       else
-          call mem_dealloc(vvfock)
-          call mem_dealloc(oofock)
-       end if
-    else
+    if( .not. MyMolecule%mem_distributed )then
        oofock => null()
        vvfock => null()
     endif
@@ -4155,6 +4342,10 @@ contains
        write(wunit) fragment%REDfrags(i)%FOT
     end do
 
+    !Only for Atomic Fragments 
+    IF(DECinfo%AFOC.AND.((.NOT.fragment%pairfrag).AND.(.NOT.fragment%pairesti)))THEN
+       write(wunit) fragment%E_AFOC
+    ENDIF
 
   end subroutine fragment_write_data
 
@@ -4414,8 +4605,10 @@ contains
        call read_64bit_to_int(runit,fragment%REDfrags(i)%nvirtAOS,fragment%REDfrags(i)%virtAOSidx)
        read(runit) fragment%REDfrags(i)%FOT
     end do
-
-
+    !Only for Atomic Fragments 
+    IF(DECinfo%AFOC.AND.((.NOT.fragment%pairfrag).AND.(.NOT.fragment%pairesti)))THEN
+       read(runit) fragment%E_AFOC
+    ENDIF
   end subroutine fragment_read_data
 
 
@@ -5030,7 +5223,7 @@ contains
 
     ! Save existing t1 amplitudes
     ! ***************************
-    call mem_alloc(oldt1,nvirtAOS,noccAOS)
+    call mem_alloc(oldt1,nvirtAOS,noccAOS,'oldt1')
     do i=1,noccAOS
        do a=1,nvirtAOS
           oldt1(a,i) = MyFragment%t1(a,i)
@@ -5263,27 +5456,27 @@ contains
 
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) '******************************************************************'
+    write(DECinfo%output,'(4X,A)') '******************************************************************'
     if(DECinfo%DECCO) then
-       write(DECinfo%output,*) '  OCCUPIED ORBITAL FRAGMENTS SORTED ACCORDING TO ESTIMATED SIZES  '
+       write(DECinfo%output,'(4X,A)') '  OCCUPIED ORBITAL FRAGMENTS SORTED ACCORDING TO ESTIMATED SIZES  '
     else
-       write(DECinfo%output,*) '       ATOMIC FRAGMENTS SORTED ACCORDING TO ESTIMATED SIZES       '
+       write(DECinfo%output,'(4X,A)') '       ATOMIC FRAGMENTS SORTED ACCORDING TO ESTIMATED SIZES       '
     end if
-    write(DECinfo%output,*) '******************************************************************'
+    write(DECinfo%output,'(4X,A)') '******************************************************************'
     write(DECinfo%output,*)
     if(DECinfo%DECCO) then
-       write(DECinfo%output,'(1X,a)') 'JobNumber    OrbitalIndex   NeighbourOrbitals'
+       write(DECinfo%output,'(5X,a)') 'JobNumber    OrbitalIndex   NeighbourOrbitals'
     else
-       write(DECinfo%output,'(1X,a)') 'JobNumber  AtomType  AtomIndex  SizeMeasure'
+       write(DECinfo%output,'(5X,a)') 'JobNumber  AtomType  AtomIndex  SizeMeasure'
     end if
     do i=1,natoms
        j=af_list(i)  ! atom index for job number "i"
        if(DECinfo%DECCO) then
           if(SizeMeasure(i)>0) then
-             write(DECinfo%output,'(1X,i7,7X,i7,7X,i7)') i,j,SizeMeasure(i)
+             write(DECinfo%output,'(5X,i7,7X,i7,7X,i7)') i,j,SizeMeasure(i)
           end if
        else
-          write(DECinfo%output,'(1X,i6,7X,a4,2X,i6,2X,i10)') i, MyLsitem%input%molecule%atom(j)%name, &
+          write(DECinfo%output,'(5X,i6,7X,a4,2X,i6,2X,i10)') i, MyLsitem%input%molecule%atom(j)%name, &
                & j, SizeMeasure(i)
        end if
     end do
@@ -5567,7 +5760,7 @@ contains
     integer,pointer :: auxbasissize(:)
     call LSTIMER('START',tcpu,twall,DECinfo%output)
 
-    write(DECinfo%output,*) 'Preparing job list...'
+    write(DECinfo%output,'(4X,A)') 'Preparing job list...'
     write(DECinfo%output,*)
     nbasis = MyMolecule%nbasis
     nauxbasis = MyMolecule%nauxbasis
@@ -5612,10 +5805,10 @@ contains
        no_pairs = .true.
     end if
 
-    call mem_alloc(occAOS,nocc,natoms)
-    call mem_alloc(virtAOS,nvirt,natoms)
-    call mem_alloc(Fragbasis,nbasis,natoms)
-    call mem_alloc(FragAuxbasis,nauxalloc,natoms)
+    call mem_alloc(occAOS,nocc,natoms,'JOBL:occAOS')
+    call mem_alloc(virtAOS,nvirt,natoms,'JOBL:virtAOS')
+    call mem_alloc(Fragbasis,nbasis,natoms,'JOBL:Fragbasis')
+    call mem_alloc(FragAuxbasis,nauxalloc,natoms,'JOBL:FragAuxbasis')
     call mem_alloc(fragsize,natoms)
     call mem_alloc(occsize,natoms)
     call mem_alloc(virtsize,natoms)
@@ -5631,9 +5824,9 @@ contains
     basissize = 0
     auxbasissize = 0
     if(nred>0) then
-       call mem_alloc(occAOSred,nocc,natoms,nred)
-       call mem_alloc(virtAOSred,nvirt,natoms,nred)
-       call mem_alloc(Fragbasisred,nbasis,natoms,nred)
+       call mem_alloc(occAOSred,nocc,natoms,nred,'JOBL:occAOSred')
+       call mem_alloc(virtAOSred,nvirt,natoms,nred,'JOBL:virtAOSred')
+       call mem_alloc(Fragbasisred,nbasis,natoms,nred,'JOBL:FragbasisRed')
        occAOSred=.false.
        virtAOSred=.false.
        FragBasisred=.false.
@@ -5789,18 +5982,18 @@ contains
 
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,'(1X,a)') '***************************************************************&
+    write(DECinfo%output,'(4X,a)') '***************************************************************&
          &****************'
     if(DECinfo%DECCO) then
-       write(DECinfo%output,*) '        Occ Orbital fragments listed according to total size'
+       write(DECinfo%output,'(4X,A)') '        Occ Orbital fragments listed according to total size'
     else
-       write(DECinfo%output,*) '             Atomic fragments listed according to total size'
+       write(DECinfo%output,'(4X,A)') '             Atomic fragments listed according to total size'
     end if
-    write(DECinfo%output,'(1X,a)') '***************************************************************&
+    write(DECinfo%output,'(4X,a)') '***************************************************************&
          &****************'
 
     if(DECinfo%PL <= 1) then
-       write(DECinfo%output,*) '   Index  #Occ  #Virt   #Bas  Rmax(AOS/AE)      Dmax(AOS/AE)      '
+       write(DECinfo%output,'(4X,A)') '   Index  #Occ  #Virt   #Bas  #Aux       Rmax(AOS/AE)      Dmax(AOS/AE)      '
     endif
 
     do i=1,natoms
@@ -5811,7 +6004,7 @@ contains
           if(DECinfo%PL>1)then
              write(DECinfo%output,*)
 !             write(DECinfo%output,*) '   Index  #Occ  #Virt   #Bas  Rmax(AOS/AE)      Dmax(AOS/AE)      '
-             write(DECinfo%output,*) '   Index  #Occ  #Virt   #Bas  #Aux  Rmax(AOS/AE)      Dmax(AOS/AE)      '
+             write(DECinfo%output,'(4X,A)') '   Index  #Occ  #Virt   #Bas  #Aux  Rmax(AOS/AE)      Dmax(AOS/AE)      '
           endif
 !          write(DECinfo%output,'(1X,i6,1X,i6,1X,i6,1X,i6,3X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3,10X,"FRAG_SIZE")') &
 !               & myatom, &
@@ -5822,7 +6015,7 @@ contains
 !               & AtomicFragments(myatom)%RmaxAE*bohr_to_angstrom, &
 !               & AtomicFragments(myatom)%DmaxAOS*bohr_to_angstrom, &
 !               & AtomicFragments(myatom)%DmaxAE*bohr_to_angstrom
-          write(DECinfo%output,'(1X,i6,1X,i6,1X,i6,1X,i6,1X,i6,3X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3,10X,"FRAG_SIZE")') &
+          write(DECinfo%output,'(5X,i6,1X,i6,1X,i6,1X,i6,1X,i6,3X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3,5X,"FRAG_SIZE")') &
                & myatom, &
                & occsize(myatom), &
                & virtsize(myatom), &
@@ -5833,9 +6026,9 @@ contains
                & AtomicFragments(myatom)%DmaxAOS*bohr_to_angstrom, &
                & AtomicFragments(myatom)%DmaxAE*bohr_to_angstrom
           if(DECinfo%PL>1)then
-             write(DECinfo%output,*) '   Rave(AOS/AE)      Rsdv(AOS/AE)      Dave(AOS/AE)      Dsdv(AOS/AE)'
+             write(DECinfo%output,'(4X,A)') '   Rave(AOS/AE)      Rsdv(AOS/AE)      Dave(AOS/AE)      Dsdv(AOS/AE)'
              write(DECinfo%output,&
-                  & '(4X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3," FRAG_SIZE_EXT")') &
+                  & '(8X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3," FRAG_SIZE_EXT")') &
                   & AtomicFragments(myatom)%RaveAOS*bohr_to_angstrom, &
                   & AtomicFragments(myatom)%RaveAE*bohr_to_angstrom, &
                   & AtomicFragments(myatom)%RsdvAOS*bohr_to_angstrom, &
@@ -5853,24 +6046,24 @@ contains
     end do
     write(DECinfo%output,*)
 
-    write(DECinfo%output,'(1X,a,i8,7X,"/",g15.5,"/",i8)')&
+    write(DECinfo%output,'(4X,a,i8,7X,"/",g15.5,"/",i8)')&
          &'FRAGANALYSIS: Max/Ave/Min occ         : ', maxocc,avocc,minocc
-    write(DECinfo%output,'(1X,a,i8,7X,"/",g15.5,"/",i8)')&
+    write(DECinfo%output,'(4X,a,i8,7X,"/",g15.5,"/",i8)')&
          &'FRAGANALYSIS: Max/Ave/Min virt        : ', maxvirt,avvirt,minvirt
-    write(DECinfo%output,'(1X,a,i8,7X,"/",g15.5,"/",i8)')&
+    write(DECinfo%output,'(4X,a,i8,7X,"/",g15.5,"/",i8)')&
          &'FRAGANALYSIS: Max/Ave/Min basis       : ', maxbasis,avbasis,minbasis
-    write(DECinfo%output,'(1X,a,i8,7X,"/",g15.5,"/",i8)')&
+    write(DECinfo%output,'(4X,a,i8,7X,"/",g15.5,"/",i8)')&
          &'FRAGANALYSIS: Max/Ave/Min aux basis   : ', maxauxbasis,avauxbasis,minauxbasis
-    write(DECinfo%output,'(1X,a,g15.5,"/",g15.5,"/",g15.5)')&
+    write(DECinfo%output,'(4X,a,g15.5,"/",g15.5,"/",g15.5)')&
          &'FRAGANALYSIS: Max/Ave/Min Radius AOS  : ',&
          &maxRmaxAOS*bohr_to_angstrom,avRmaxAOS*bohr_to_angstrom,minRmaxAOS*bohr_to_angstrom
-    write(DECinfo%output,'(1X,a,g15.5,"/",g15.5,"/",g15.5)')&
+    write(DECinfo%output,'(4X,a,g15.5,"/",g15.5,"/",g15.5)')&
          &'FRAGANALYSIS: Max/Ave/Min Radius AE   : ', &
          &maxRmaxAE*bohr_to_angstrom,avRmaxAE*bohr_to_angstrom,minRmaxAE*bohr_to_angstrom
-    write(DECinfo%output,'(1X,a,g15.5,"/",g15.5,"/",g15.5)')&
+    write(DECinfo%output,'(4X,a,g15.5,"/",g15.5,"/",g15.5)')&
          &'FRAGANALYSIS: Max/Ave/Min Diameter AOS: ',&
          &maxDmaxAOS*bohr_to_angstrom,avDmaxAOS*bohr_to_angstrom,minDmaxAOS*bohr_to_angstrom
-    write(DECinfo%output,'(1X,a,g15.5,"/",g15.5,"/",g15.5)')&
+    write(DECinfo%output,'(4X,a,g15.5,"/",g15.5,"/",g15.5)')&
          &'FRAGANALYSIS: Max/Ave/Min Diameter AE : ', &
          &maxDmaxAE*bohr_to_angstrom,avDmaxAE*bohr_to_angstrom,minDmaxAE*bohr_to_angstrom
     write(DECinfo%output,*)
@@ -5918,28 +6111,28 @@ contains
         
        write(DECinfo%output,*)
        write(DECinfo%output,*)
-       write(DECinfo%output,*) '*****************************************************'
+       write(DECinfo%output,'(4X,A)') '*****************************************************'
        if(esti) then
-          write(DECinfo%output,*) '*      DEC ESTIMATED FRAGMENT JOB LIST              *'
+          write(DECinfo%output,'(4X,A)') '*      DEC ESTIMATED FRAGMENT JOB LIST              *'
        else
-          write(DECinfo%output,*) '*               DEC FRAGMENT JOB LIST               *'
+          write(DECinfo%output,'(4X,A)') '*               DEC FRAGMENT JOB LIST               *'
        end if
-       write(DECinfo%output,*) '*****************************************************'
-       write(DECinfo%output,*) 'Number of jobs = ', njobs
+       write(DECinfo%output,'(4X,A)') '*****************************************************'
+       write(DECinfo%output,'(4X,A,I10)') 'Number of jobs =', njobs
        write(DECinfo%output,*)
        if(DECinfo%DECCO) then
-          write(DECinfo%output,'(x,a)') 'JobIndex         Jobsize         Occ EOS orbitals    #occ    #virt   #basis  #auxbasis'
+          write(DECinfo%output,'(5x,a)') 'JobIndex         Jobsize         Occ EOS orbitals    #occ    #virt   #basis  #auxbasis'
        else
-          write(DECinfo%output,'(x,a)') 'JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis'
+          write(DECinfo%output,'(5x,a)') 'JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis'
        end if
         
         
        do i=1,njobs
           if(jobs%atom1(i)==jobs%atom2(i)) then ! single
-             write(DECinfo%output,'(1X,i8,1X,i15,7X,i8,11X,i6,3X,i6,3X,i6,3X,i6)') &
+             write(DECinfo%output,'(5X,i8,1X,i15,7X,i8,11X,i6,3X,i6,3X,i6,3X,i6)') &
                   &i,jobs%jobsize(i),jobs%atom1(i),jobs%nocc(i),jobs%nvirt(i),jobs%nbasis(i),jobs%nauxbasis(i)
           else ! pair
-             write(DECinfo%output,'(1X,i8,1X,i15,7X,2i8,3X,i6,3X,i6,3X,i6,3X,i6)') &
+             write(DECinfo%output,'(5X,i8,1X,i15,7X,2i8,3X,i6,3X,i6,3X,i6,3X,i6)') &
                   &i,jobs%jobsize(i),jobs%atom1(i),jobs%atom2(i),jobs%nocc(i),jobs%nvirt(i),jobs%nbasis(i),jobs%nauxbasis(i)
           end if
        end do
@@ -5947,9 +6140,9 @@ contains
        write(DECinfo%output,*)
         
        ! Summary print out
-       write(DECinfo%output,'(1X,a,i10)') 'DEC JOB SUMMARY: Number of single jobs = ', nsingle
-       write(DECinfo%output,'(1X,a,i10)') 'DEC JOB SUMMARY: Number of pair jobs   = ', npair
-       write(DECinfo%output,'(1X,a,i10)') 'DEC JOB SUMMARY: Total number of jobs  = ', njobs
+       write(DECinfo%output,'(5X,a,i10)') 'DEC JOB SUMMARY: Number of single jobs = ', nsingle
+       write(DECinfo%output,'(5X,a,i10)') 'DEC JOB SUMMARY: Number of pair jobs   = ', npair
+       write(DECinfo%output,'(5X,a,i10)') 'DEC JOB SUMMARY: Total number of jobs  = ', njobs
        write(DECinfo%output,*)
        write(DECinfo%output,*)
     end if
@@ -6549,16 +6742,16 @@ contains
 
     ! Sanity check 1: Number current jobs should be sum of single jobs + old pairs
     if( jobs%njobs /= n ) then
-       write(DECinfo%output,*) 'Number of single  frags: ', nsingle
-       write(DECinfo%output,*) 'Number of pair    frags: ', npairold
-       write(DECinfo%output,*) 'Number of jobs in job list  : ', jobs%njobs
+       write(DECinfo%output,'(4X,A,I9)') 'Number of single  frags:      ', nsingle
+       write(DECinfo%output,'(4X,A,I9)') 'Number of pair    frags:      ', npairold
+       write(DECinfo%output,'(4X,A,I9)') 'Number of jobs in job list  : ', jobs%njobs
        call lsquit('expand_joblist_to_include_more_pairs: Error for job bookkeeping!',-1)
     end if
 
     ! Sanity check 2: New pairs to include
     if(npairold >= npairnew) then
-       write(DECinfo%output,*) 'Old: Paircut/npairs: ', oldpaircut,npairold
-       write(DECinfo%output,*) 'New: Paircut/npairs: ', newpaircut,npairnew
+       write(DECinfo%output,'(4X,A,I9)') 'Old: Paircut/npairs: ', oldpaircut,npairold
+       write(DECinfo%output,'(4X,A,I9)') 'New: Paircut/npairs: ', newpaircut,npairnew
        call lsquit('expand_joblist_to_include_more_pairs: No new pairs to include!',-1)
     end if
 
@@ -6603,8 +6796,8 @@ contains
     ! Set logical vectors with fragment orbital information
     ! *****************************************************
     ! occAOS(i,j) is true (false) if occupied orbital "i" is (not) included in  fragment "j"
-    call mem_alloc(occAOS,nocc,natoms)
-    call mem_alloc(virtAOS,nvirt,natoms)
+    call mem_alloc(occAOS,nocc,natoms,'EJOBL:occAOS')
+    call mem_alloc(virtAOS,nvirt,natoms,'EJOBL:virtAOS')
     ! same for reduced fragment spaces (see decfrag type)
     call get_logical_vectors_for_AOS(nocc,nvirt,natoms,dofrag,Fragments,&
          & occAOS, virtAOS)
@@ -7403,6 +7596,7 @@ contains
     myjob%nocc(1) = myfragment%noccAOS
     myjob%nvirt(1) = myfragment%nvirtAOS
     myjob%nbasis(1) = myfragment%nbasis
+    myjob%nauxbasis(1) = myfragment%nauxbasis
     myjob%ntasks(1) = myfragment%ntasks
     myjob%jobsize(1) = myjob%nocc(1)*myjob%nvirt(1)*myjob%nbasis(1)
 
@@ -8170,21 +8364,21 @@ contains
 
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,'(1X,a)') '******************************************************************'
-    write(DECinfo%output,'(1X,a)') '*            SUMMARY FOR PAIR ESTIMATE ANALYSIS                  *'
-    write(DECinfo%output,'(1X,a)') '******************************************************************'
+    write(DECinfo%output,'(4X,a)') '******************************************************************'
+    write(DECinfo%output,'(4X,a)') '*            SUMMARY FOR PAIR ESTIMATE ANALYSIS                  *'
+    write(DECinfo%output,'(4X,a)') '******************************************************************'
     write(DECinfo%output,*)
-    write(DECinfo%output,'(1X,a,i10)') 'Total number of pairs:                ', npairstot
-    write(DECinfo%output,'(1X,a,i10)') 'Number of pairs to calculate:         ', npairscalc
-    write(DECinfo%output,'(1X,a,i10)') 'Pairs to be skipped from calculation  ', npairsskip
+    write(DECinfo%output,'(4X,a,i10)') 'Total number of pairs:                ', npairstot
+    write(DECinfo%output,'(4X,a,i10)') 'Number of pairs to calculate:         ', npairscalc
+    write(DECinfo%output,'(4X,a,i10)') 'Pairs to be skipped from calculation  ', npairsskip
     write(DECinfo%output,*)
-    write(DECinfo%output,'(1X,a,i10)') 'Pairs to be treated using input FOT   ', npairsFOT
+    write(DECinfo%output,'(4X,a,i10)') 'Pairs to be treated using input FOT   ', npairsFOT
     do n=1,DECinfo%nFRAGSred
-       write(DECinfo%output,'(1X,a,i10,a,i10)') 'FOT level: ', n, '    --- #pairs   ', npairsRED(n)
+       write(DECinfo%output,'(4X,a,i10,a,i10)') 'FOT level: ', n, '    --- #pairs   ', npairsRED(n)
     end do
     write(DECinfo%output,*)
-    write(DECinfo%output,'(1X,a,g20.10)') 'Estimated pair correlation energy:         ', Epair_est
-    write(DECinfo%output,'(1X,a,g20.10)') 'Estimated contribution from skipped pairs: ', Eskip_est
+    write(DECinfo%output,'(4X,a,g20.10)') 'Estimated pair correlation energy:         ', Epair_est
+    write(DECinfo%output,'(4X,a,g20.10)') 'Estimated contribution from skipped pairs: ', Eskip_est
     write(DECinfo%output,*)
 
     ! Also print estimated pair fragment energies. Maybe this should be removed at some point
@@ -8201,7 +8395,7 @@ contains
 
 
     if(DECinfo%PairEstimateIgnore) then
-       write(DECinfo%output,*) ' ** WARNING: CALCULATING ALL PAIRS REGARDLESS OF ESTMATES ** ' 
+       write(DECinfo%output,'(4X,A)') ' ** WARNING: CALCULATING ALL PAIRS REGARDLESS OF ESTMATES ** ' 
        do P=1,natoms
           if(.not. dofrag(P)) cycle
           do Q=1,natoms

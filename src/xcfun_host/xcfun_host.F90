@@ -213,12 +213,12 @@ module xcfun_host
              call lsquit('Meta functionals current do not work.',lupri)
           ENDIF
        ELSE
-          WRITE(lupri,*)'The Functional chosen is a GGA type functional'
+          WRITE(lupri,'(4X,A)')'The Functional chosen is a GGA type functional'
           XCFUN_DOGGA = .TRUE.
           XCFUN_DOMETA = .FALSE.
        ENDIF
     ELSE
-       WRITE(lupri,*)'The Functional chosen is a LDA type functional'
+       WRITE(lupri,'(4X,A)')'The Functional chosen is a LDA type functional'
        XCFUN_DOGGA = .FALSE.
        XCFUN_DOMETA = .FALSE.
     ENDIF
@@ -230,10 +230,10 @@ module xcfun_host
          call lsquit('Error determining exact (HF) exchange weight.',lupri)
       ENDIF
       IF(ABS(hfweight).GT.1.0E-16_realk)THEN
-         WRITE(lupri,*)'The Functional chosen contains an exact exchange contribution'
-         WRITE(lupri,*)'with the weight:', hfweight
+         WRITE(lupri,'(4X,A)')'The Functional chosen contains an exact exchange contribution'
+         WRITE(lupri,'(4X,A,ES16.8)')'with the weight:', hfweight
       ELSE
-         WRITE(lupri,*)'The Functional chosen contains no exact exchange contribution'
+         WRITE(lupri,'(4X,A)')'The Functional chosen contains no exact exchange contribution'
       ENDIF
     ENDIF
     deallocate(DFTfuncStringSingle)
@@ -304,12 +304,12 @@ module xcfun_host
              call lsquit('Meta functionals current do not work.',lupri)
           ENDIF
        ELSE
-          WRITE(lupri,*)'The Functional chosen is a GGA type functional'
+          WRITE(lupri,'(4X,A)')'The Functional chosen is a GGA type functional'
           XCFUN_DOGGA = .TRUE.
           XCFUN_DOMETA = .FALSE.
        ENDIF
     ELSE
-       WRITE(lupri,*)'The Functional chosen is a LDA type functional'
+       WRITE(lupri,'(4X,A)')'The Functional chosen is a LDA type functional'
        XCFUN_DOGGA = .FALSE.
        XCFUN_DOMETA = .FALSE.
     ENDIF
@@ -318,10 +318,10 @@ module xcfun_host
        call lsquit('Error determining exact (HF) exchange weight.',lupri)
     ENDIF
     IF(ABS(hfweight).GT.1.0E-16_realk)THEN
-       WRITE(lupri,*)'The Functional chosen contains a exact exchange contribution'
-       WRITE(lupri,*)'with the weight:', hfweight
+       WRITE(lupri,'(4X,A)')'The Functional chosen contains a exact exchange contribution'
+       WRITE(lupri,'(4X,A,ES16.8)')'with the weight:', hfweight
     ELSE
-       WRITE(lupri,*)'The Functional chosen contains no exact exchange contribution'
+       WRITE(lupri,'(4X,A)')'The Functional chosen contains no exact exchange contribution'
     ENDIF
 #else
     call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)

@@ -2,6 +2,13 @@ MODULE mm_box_constructor
 
    USE mm_global_paras_mod
    USE mm_stats_mod
+   USE mm_sorting,   ONLY: mm_quicksort_wrt_branches
+   USE mm_memory_manager_mod, ONLY: mm_allocate,mm_deallocate
+   USE mm_W_pair_builder, ONLY: mm_translate_moments,mm_translate_raw_moments
+   USE mm_box_procs, ONLY: mm_deepest_level,mm_box, mm_branch, mm_grain, &
+        & mm_box_centre
+   USE mm_box_packer, ONLY: mm_init_pkd_paras,mm_shift_and_pack_paras
+
    IMPLICIT NONE
    PRIVATE
    ! Public procedures
@@ -23,8 +30,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE mm_init_box_builder(LHS_paras,RHS_mms,scheme)
-
-      USE mm_box_procs, ONLY: mm_deepest_level
 
       IMPLICIT NONE
       TYPE(raw_mm_paras), TARGET, INTENT(INOUT) :: LHS_paras(:)
@@ -48,9 +53,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE init_box_paras(LHS,RHS,scheme)
-
-      USE mm_sorting,   ONLY: mm_quicksort_wrt_branches
-      USE mm_box_procs, ONLY: mm_box, mm_branch, mm_grain, mm_box_centre
 
       IMPLICIT NONE
       TYPE(raw_mm_paras), INTENT(INOUT) :: LHS(:)
@@ -89,8 +91,6 @@ CONTAINS
 ! For now, automatically builds both
 
    SUBROUTINE build_paras_at_level(level,scheme)
-
-      USE mm_box_packer, ONLY: mm_init_pkd_paras
 
       IMPLICIT NONE
       TYPE(scheme_paras), INTENT(IN) :: scheme
@@ -132,8 +132,6 @@ CONTAINS
 
    RECURSIVE SUBROUTINE iterate_paras_to_level(l,scheme,side)
 
-      USE mm_box_packer, ONLY: mm_shift_and_pack_paras
-
       IMPLICIT NONE
       INTEGER,      INTENT(IN) :: l         ! level in box hierarchy
       TYPE(scheme_paras), INTENT(IN) :: scheme
@@ -174,8 +172,6 @@ CONTAINS
 
    SUBROUTINE build_qlm_at_level(level,scheme,memory)
 
-      USE mm_W_pair_builder, ONLY: mm_translate_raw_moments
-
       IMPLICIT NONE
       TYPE(scheme_paras), INTENT(IN) :: scheme
       INTEGER,      INTENT(IN) :: level
@@ -210,8 +206,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    RECURSIVE SUBROUTINE iterate_qlm_to_level(level,scheme,memory)
-
-      USE mm_W_pair_builder, ONLY: mm_translate_moments
 
       IMPLICIT NONE
       INTEGER,      INTENT(IN) :: level
@@ -311,8 +305,6 @@ CONTAINS
 
    SUBROUTINE preallocate_levels
 
-      USE mm_memory_manager_mod, ONLY: mm_allocate
-
       IMPLICIT NONE
       INTEGER :: i
 
@@ -336,8 +328,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE allocate_lm_at_level(l,mms_dim,LMAX)
-
-      USE mm_memory_manager_mod, ONLY: mm_allocate
 
       IMPLICIT NONE
       INTEGER, INTENT(IN) :: l, mms_dim, LMAX
@@ -366,7 +356,6 @@ CONTAINS
 
    SUBROUTINE deallocate_level(l,free_terms)
 
-      USE mm_memory_manager_mod, ONLY: mm_deallocate
       IMPLICIT NONE
       INTEGER, INTENT(IN) :: l
       CHARACTER(7),  INTENT(IN) :: free_terms
@@ -407,7 +396,6 @@ CONTAINS
 !-------------------------------------------------------------------------------
 
    SUBROUTINE mm_free_box_builder
-     use mm_memory_manager_mod, only: mm_deallocate
       IMPLICIT NONE
       INTEGER :: l
 

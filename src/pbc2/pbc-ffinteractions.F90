@@ -3,6 +3,7 @@ MODULE pbc_ff_contrib
 use files
 USE precision
 USE TYPEDEF
+USE TYPEDEFTYPE
 USE lattice_type
 USE lattice_vectors
 USE matrix_module
@@ -12,6 +13,8 @@ USE pbc_matrix_operations
 USE ls_util
 USE integralinterfaceMod
 USE lstiming
+use molecule_typetype
+use memory_handling
 CONTAINS
 
 SUBROUTINE pbc_controlmm(num_its,Tlat,Tlmax,lmax,square_intermed,latvec, &

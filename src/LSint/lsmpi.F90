@@ -7,10 +7,15 @@ module lsmpi_mod
   use typedefType
   use typedef
   use molecule_module
+  use molecule_type
   use AO_typetype
   use lstensor_OPERATIONSMOD
+  use molecule_typetype
+  use lstensor_typetype
 #ifdef VAR_MPI
   use infpar_module
+  use lsmpi_param
+  use lsmpi_reductionMod
 #endif
 contains
     SUBROUTINE lsmpi_set_task_manager(tasks,Routine,AO1,AO2,AO3,AO4,Spec,intType,setting,BothPartitioning,lupri,luerr,dohodi)
@@ -175,7 +180,7 @@ CALL LS_GETTIM(t1,t2)
 CALL LS_GETTIM(t3,t4)
 !IF (setting%node.EQ.infpar%master) write(lupri,*) 'debug:task1',t3-t1
 CALL LS_GETTIM(t1,t2)
-    IF (setting%scheme%intprint.GT.0) THEN
+    IF (setting%scheme%intprint.GT.1) THEN
       if (setting%node.EQ.infpar%master) call ls_print_tasks(tasks%lhs,lupri)
     ENDIF
     call mem_dealloc(timeMatrixLHS)
@@ -185,7 +190,7 @@ CALL LS_GETTIM(t1,t2)
     call ls_time_tasks(tasks%rhs,timeMatrixRHS,nAtoms(3),nAtoms(4),tasks%target_nrhs,&
      &                 lupri,setting%scheme%intprint)
     call mem_dealloc(timeMatrixRHS)
-    IF (setting%scheme%intprint.GT.0) THEN
+    IF (setting%scheme%intprint.GT.1) THEN
       if (setting%node.EQ.infpar%master) call ls_print_tasks(tasks%rhs,lupri)
     ENDIF
 
@@ -1666,7 +1671,6 @@ END SUBROUTINE jengine_time_estimate
 
 SUBROUTINE LinK_time_estimate(tmLHS,tmRHS,nA,nB,nC,nD,sameOD,noA,noB,noC,noD,&
  &                            AO1,AO2,AO3,AO4,Spec,setting,lupri)
-use typedef
 implicit none
 Real(realk),pointer           :: tmLHS(:,:)
 Real(realk),pointer           :: tmRHS(:,:)
@@ -2291,7 +2295,7 @@ Real(realk)         :: tot_cpu
 Real(realk)         :: tot_LHS
 Real(realk)         :: tot_RHS
 
-IF (iprint .GT. 0) THEN
+IF (iprint .GT. 1) THEN
   nodes = numnodes
   call mem_alloc(time_harvester,7,nodes)
   call ls_dzero(time_harvester,7*nodes)

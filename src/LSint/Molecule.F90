@@ -13,6 +13,14 @@ use molecule_type
 use molecule_typetype
 use LSparameters
 use basis_typetype
+
+private
+
+public :: getMolecularDimensions,setMolecularOrbitalInfo,getAtomicOrbitalInfo,&
+     & initMolecularOrbitalInfo,freeMolecularOrbitalInfo,DETERMINE_NELECTRONS,&
+     & BUILD_FRAGMENT,DETERMINE_FRAGMENTNBAST,BUILD_FRAGMENT2,FreeDaltonFragments,&
+     & freeFragments,DETERMINE_NBAST,DETERMINE_NBAST2,GET_GEOMETRY,PRINT_GEOMETRY
+
 CONTAINS
 
 
@@ -149,7 +157,6 @@ END SUBROUTINE setMolecularOrbitalInfo
 !> \param startAux The starting auxiliary orbital index of given atom
 !> \param endAux The last auxiliary orbital index of given atom
 SUBROUTINE getAtomicOrbitalInfo(orbitalInfo,iAtom,nReg,startReg,endReg,nAux,startAux,endAux)
-use typedef
 implicit none
 TYPE(MOLECULARORBITALINFO),intent(IN) :: orbitalInfo
 Integer,intent(IN)  :: iAtom

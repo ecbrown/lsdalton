@@ -15,6 +15,9 @@ f.add(string = 'Final HF energy',
 f.add(string = 'Correlation energy',
       rel_tolerance = 3.0e-3) # taking accumulation into account
 
+f.add(string = ' AFOC',
+      rel_tolerance = 3.0e-3) # taking accumulation into account
+
 f.add(from_string = 'CCSD occupied correlation energy',
       to_string   = 'Total CCSD(T) occupied correlation energy',
       abs_tolerance = 1.0e-3)

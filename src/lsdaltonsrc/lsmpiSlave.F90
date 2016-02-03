@@ -4,8 +4,13 @@ subroutine lsmpi_init(OnMaster)
 #endif
    use memory_handling, only: mem_allocated_global
    use background_buffer_module, only: max_n_pointers, buf_realk
-
+   use lsparameters
 #ifdef VAR_MPI
+   use precision
+   use lstiming
+   use lsmpi_Buffer
+   use lsmpi_Bcast
+   use lsmpi_typeParam
    use lsmpi_param
    use lsmpi_type
    use lsmpi_op
@@ -57,7 +62,8 @@ subroutine lsmpi_init(OnMaster)
    call get_size_for_comm( MPI_COMM_LSDALTON, infpar%nodtot )
    !default number of nodes to be used with scalapack - can be changed
    infpar%ScalapackGroupSize = infpar%nodtot
-   infpar%ScalapackWorkaround = .FALSE.
+   infpar%ScalapackFORCEMEMDIST=.FALSE.
+   infpar%ScalapackMPIIO=.FALSE.
 #ifdef VAR_SCALAPACK  
    scalapack_mpi_set = .FALSE.
 #endif   
@@ -98,12 +104,15 @@ subroutine lsmpi_init(OnMaster)
 end subroutine lsmpi_init 
 
 subroutine lsmpi_slave(comm)
+   use precision
+   use memory_handling
 #ifdef VAR_MPI
    use lsparameters
    use lstiming
    use infpar_module
    use lsmpi_param
    use lsmpi_op
+   use lsmpi_Bcast
    use lsmpi_type
    use lsmpi_test
    use integralinterfaceMod
@@ -178,6 +187,8 @@ subroutine lsmpi_slave(comm)
          call MP2_integrals_and_amplitudes_workhorse_slave
       case(RIMP2INAMP);
          call RIMP2_integrals_and_amplitudes_slave
+      case(RIMP2INAMPAR);
+         call PerformAuxReduction_slave
       case(LSTHCRIMP2INAMP);
          call lsquit('No LSTHCRIMP2_integrals_and_amplitudes_slave',-1)
       case(RIMP2FULL);

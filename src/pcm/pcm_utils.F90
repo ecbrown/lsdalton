@@ -3,7 +3,7 @@
 module pcm_utils
 
 use iso_c_binding
-use molecule_typetype, only: moleculeinfo
+use molecule_typetype, only: moleculeinfo,atomitem
 use pcm_precision
 
 implicit none
@@ -55,8 +55,6 @@ end function get_molecule
 !> from molecule derived type.
 subroutine get_coordinates(coordinates)
 
-   use molecule_typetype, only: atomitem
-
    real(c_double), intent(out) :: coordinates(3, *)
    integer(kind=regint_k) :: i
 
@@ -91,8 +89,6 @@ end function collect_nctot
 !> when generating the cavity. The vector of atomic charges is needed in order
 !> to provide the right atomic radii.
 subroutine collect_atoms(atomic_charges, atomic_centers)
-
-   use molecule_typetype, only: atomitem
 
    real(c_double), intent(out) :: atomic_charges(*)
    real(c_double), intent(out) :: atomic_centers(3, *)

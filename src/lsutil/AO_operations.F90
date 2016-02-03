@@ -2,16 +2,18 @@
 !> Contains the Atomic Orbital batch structure and associated subroutines
 
 MODULE AO_Type
-use AO_typeType
 use precision
-use LSmatrix_type
+use AO_typeType,only: aoitem, aobatch, BATCHORBITALINFO, maxAOangmom
 use lsmatrix_operations_dense
-use memory_handling
+use memory_handling,only: mem_alloc,mem_dealloc
+
 private 
+
 public :: SET_EMPTY_AO, FREE_EMPTY_AO, copy_aobatch, copy_aobatch2,&
      & PRINT_AO, PRINT_AOBATCH, FREE_AOITEM, initBatchOrbitalInfo,&
      & setBatchOrbitalInfo, freeBatchOrbitalInfo, SET_MAXJ, &
      & nullifyAOBATCH, nullifyAOITEM, COPY_AOITEM
+
 Contains
 
 subroutine nullifyAOITEM(AO)
@@ -41,61 +43,63 @@ implicit none
 type(aoitem) :: AO,AONEW
 integer :: I,nrow,ncol,iangmom
 
-AONEW%EMPTY = AO%EMPTY
-nullify(AONEW%BATCH)
-call mem_alloc(AONEW%BATCH,AO%nbatches)
-AONEW%nbatches = AO%nbatches
-DO I=1,AONEW%nbatches
-   call copy_aobatch2(AO%BATCH(I),AONEW%BATCH(I))
-ENDDO
-nullify(AONEW%CC)
-call mem_alloc(AONEW%CC,AO%nCC)
-AONEW%nCC=AO%nCC
-DO I=1,AONEW%nCC
-   nrow = AO%CC(I)%nrow
-   ncol = AO%CC(I)%ncol
-   CALL lsmat_dense_init(AONEW%CC(I),AO%CC(I)%nrow,AO%CC(I)%ncol)
-   call dcopy(nrow*ncol,AO%CC(I)%elms,1,AONEW%CC(I)%elms,1)   
-ENDDO
-nullify(AONEW%Angmom)
-call mem_alloc(AONEW%Angmom,SIZE(AO%Angmom))
-DO I=1,SIZE(AO%Angmom)
-   AONEW%angmom(I) = AO%angmom(I)
-ENDDO
-AONEW%nExp=AO%nExp
-nullify(AONEW%Exponents)
-call mem_alloc(AONEW%Exponents,AO%nExp)
-DO I=1,AONEW%nEXP
-   nrow = AO%Exponents(I)%nrow
-   CALL lsmat_dense_init(AONEW%Exponents(I),AO%Exponents(I)%nrow,1)
-   call dcopy(nrow,AO%Exponents(I)%elms,1,AONEW%Exponents(I)%elms,1)
-ENDDO
-
-DO I=1,AONEW%nbatches
-   nullify(AONEW%BATCH(I)%pExponents)
-   AONEW%BATCH(I)%pExponents => AONEW%Exponents(AONEW%BATCH(I)%ExpIndex)
-   do iangmom = 1, AONEW%BATCH(I)%nAngmom
-      nullify(AONEW%BATCH(I)%pCC(iangmom)%p)
-      AONEW%BATCH(I)%pCC(iangmom)%p => AONEW%CC(AONEW%BATCH(I)%CCindex(iangmom))
-   enddo
-ENDDO
-
-AONEW%natoms=AO%natoms
-AONEW%ntype=AO%ntype
-AONEW%nredtype=AO%nredtype
-AONEW%nbast=AO%nbast
-AONEW%nprimbast=AO%nprimbast
-AONEW%maxJ=AO%maxJ
-nullify(AONEW%ATOMICnORB)
-call mem_alloc(AONEW%ATOMICnORB,SIZE(AO%ATOMICnORB))
-DO I=1,SIZE(AO%ATOMICnORB)
-   AONEW%ATOMICnORB(I) = AO%ATOMICnORB(I)
-ENDDO
-nullify(AONEW%ATOMICnBATCH)
-call mem_alloc(AONEW%ATOMICnBATCH,SIZE(AO%ATOMICnBATCH))
-DO I=1,SIZE(AO%ATOMICnBATCH)
-   AONEW%ATOMICnBATCH(I) = AO%ATOMICnBATCH(I)
-ENDDO
+IF(.NOT.AO%EMPTY)THEN
+   AONEW%EMPTY = AO%EMPTY
+   nullify(AONEW%BATCH)
+   call mem_alloc(AONEW%BATCH,AO%nbatches)
+   AONEW%nbatches = AO%nbatches
+   DO I=1,AONEW%nbatches
+      call copy_aobatch2(AO%BATCH(I),AONEW%BATCH(I))
+   ENDDO
+   nullify(AONEW%CC)
+   call mem_alloc(AONEW%CC,AO%nCC)
+   AONEW%nCC=AO%nCC
+   DO I=1,AONEW%nCC
+      nrow = AO%CC(I)%nrow
+      ncol = AO%CC(I)%ncol
+      CALL lsmat_dense_init(AONEW%CC(I),AO%CC(I)%nrow,AO%CC(I)%ncol)
+      call dcopy(nrow*ncol,AO%CC(I)%elms,1,AONEW%CC(I)%elms,1)   
+   ENDDO
+   nullify(AONEW%Angmom)
+   call mem_alloc(AONEW%Angmom,SIZE(AO%Angmom))
+   DO I=1,SIZE(AO%Angmom)
+      AONEW%angmom(I) = AO%angmom(I)
+   ENDDO
+   AONEW%nExp=AO%nExp
+   nullify(AONEW%Exponents)
+   call mem_alloc(AONEW%Exponents,AO%nExp)
+   DO I=1,AONEW%nEXP
+      nrow = AO%Exponents(I)%nrow
+      CALL lsmat_dense_init(AONEW%Exponents(I),AO%Exponents(I)%nrow,1)
+      call dcopy(nrow,AO%Exponents(I)%elms,1,AONEW%Exponents(I)%elms,1)
+   ENDDO
+   DO I=1,AONEW%nbatches
+      nullify(AONEW%BATCH(I)%pExponents)
+      AONEW%BATCH(I)%pExponents => AONEW%Exponents(AONEW%BATCH(I)%ExpIndex)
+      do iangmom = 1, AONEW%BATCH(I)%nAngmom
+         nullify(AONEW%BATCH(I)%pCC(iangmom)%p)
+         AONEW%BATCH(I)%pCC(iangmom)%p => AONEW%CC(AONEW%BATCH(I)%CCindex(iangmom))
+      enddo
+   ENDDO
+   AONEW%natoms=AO%natoms
+   AONEW%ntype=AO%ntype
+   AONEW%nredtype=AO%nredtype
+   AONEW%nbast=AO%nbast
+   AONEW%nprimbast=AO%nprimbast
+   AONEW%maxJ=AO%maxJ
+   nullify(AONEW%ATOMICnORB)
+   call mem_alloc(AONEW%ATOMICnORB,SIZE(AO%ATOMICnORB))
+   DO I=1,SIZE(AO%ATOMICnORB)
+      AONEW%ATOMICnORB(I) = AO%ATOMICnORB(I)
+   ENDDO
+   nullify(AONEW%ATOMICnBATCH)
+   call mem_alloc(AONEW%ATOMICnBATCH,SIZE(AO%ATOMICnBATCH))
+   DO I=1,SIZE(AO%ATOMICnBATCH)
+      AONEW%ATOMICnBATCH(I) = AO%ATOMICnBATCH(I)
+   ENDDO
+ELSE
+   CALL SET_EMPTY_AO(AONEW)
+ENDIF
 end subroutine copy_aoitem
 
 subroutine nullifyAOBATCH(AO)
@@ -359,7 +363,6 @@ END SUBROUTINE FREE_AOITEM
 !> \param BO The batchorbitalinfo
 !> \param nbast The number of orbitals/basis functions
 SUBROUTINE initBatchOrbitalInfo(BO,nBast)
-use memory_handling
 implicit none
 TYPE(BATCHORBITALINFO),intent(INOUT) :: BO
 !this is really intent out but this will diassociate the pointer
@@ -410,7 +413,6 @@ END SUBROUTINE setBatchOrbitalInfo
 !> \date 18-03-2010
 !> \param BO The batchorbitalinfo
 SUBROUTINE freeBatchOrbitalInfo(BO)
-use memory_handling
 implicit none
 TYPE(BATCHORBITALINFO),intent(INOUT) :: BO
 

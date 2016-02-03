@@ -69,7 +69,7 @@ private
 
     array%dims=dims
     if(associated(array%val)) nullify(array%val)
-    call mem_alloc(array%val,dims(1),dims(2) )
+    call mem_alloc(array%val,dims(1),dims(2),'Array2initplain')
     array%val = 0.0E0_realk
 
     CreatedArrays2=CreatedArrays2+1
@@ -87,7 +87,7 @@ private
 
     array%dims=dims
     if(associated(array%val)) nullify(array%val)
-    call mem_alloc(array%val,dims(1),dims(2) )
+    call mem_alloc(array%val,dims(1),dims(2) ,'Array2initdata')
 
     CreatedArrays2=CreatedArrays2+1
 
@@ -199,7 +199,7 @@ private
     dims(2) = array%dims(1)
 
     ! transpose
-    call mem_alloc(dat,dims(1),dims(2) )
+    call mem_alloc(dat,dims(1),dims(2),'Array2Trans')
     do i=1,dims(1)
       do j=1,dims(2)
         dat(i,j) = array%val(j,i)
@@ -708,7 +708,7 @@ private
     Uocc = array2_init(occocc)
 
     ! The overlap matrix is simply the unit matrix because the local basis functions are orthogonal.
-    call mem_alloc(S,nocc,nocc)
+    call mem_alloc(S,nocc,nocc,'MP2IT:S')
     S=0.0E0_realk
     do i=1,nocc
        S(i,i) = 1E0_realk
@@ -758,7 +758,7 @@ private
 
     Uvirt = array2_init(virtvirt)
 
-    call mem_alloc(S,nvirt,nvirt)
+    call mem_alloc(S,nvirt,nvirt,'MP2IT:Sv')
     S=0.0E0_realk
     do i=1,nvirt
        S(i,i) = 1E0_realk
@@ -829,7 +829,7 @@ private
 
 
     ! The overlap matrix is simply the unit matrix because the local basis functions are orthogonal.
-    call mem_alloc(S,no,no)
+    call mem_alloc(S,no,no,'MP2IT:So')
     S=0.0E0_realk
     do i=1,no
        S(i,i) = 1E0_realk
@@ -866,7 +866,7 @@ private
     ! For the virtual space we do exactly the same with the virt-virt blocks of the Fock matrix
     ! and the virtual local MO coefficients (MyFragment%Cv). (Thus, comments are omitted below)
 
-    call mem_alloc(S,nv,nv)
+    call mem_alloc(S,nv,nv,'MP2IT:Svv')
     S=0.0E0_realk
     do i=1,nv
        S(i,i) = 1E0_realk
@@ -955,7 +955,7 @@ private
     ! Note: This is not strictly true because we used fitted MO coefficients, however
     !       this approximation which is (hopefully) much less severe than the 
     !       approximation associated with the FOT.
-    call mem_alloc(S,ncore,ncore)
+    call mem_alloc(S,ncore,ncore,'MP2IT:Scc')
     S=0.0E0_realk
     do i=1,ncore
        S(i,i) = 1E0_realk
@@ -963,7 +963,7 @@ private
 
     ! Solve eigenvalue problem
     call mem_alloc(EVcore,ncore)
-    call mem_alloc(Ucore,ncore,ncore)
+    call mem_alloc(Ucore,ncore,ncore,'MP2IT:Ucore')
     call solve_eigenvalue_problem(ncore,MyFragment%ccfock,S,EVcore,Ucore)
     call mem_dealloc(S)
     call mem_dealloc(EVcore)
@@ -972,7 +972,7 @@ private
     ! Solve Fock eigenvalue problem for valence-valence block
     ! *******************************************************
 
-    call mem_alloc(S,nval,nval)
+    call mem_alloc(S,nval,nval,'MP2IT:Sval')
     S=0.0E0_realk
     do i=1,nval
        S(i,i) = 1E0_realk
@@ -1084,7 +1084,7 @@ private
 
     Uvirt = array2_init(virtvirt)
 
-    call mem_alloc(S,nvirt,nvirt)
+    call mem_alloc(S,nvirt,nvirt,'MP2IT:Svv2')
     S=0.0E0_realk
     do i=1,nvirt
        S(i,i) = 1E0_realk

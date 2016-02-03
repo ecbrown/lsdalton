@@ -11,7 +11,7 @@ module matrix_operations_dense
   use memory_handling
   use matrix_module
 #ifdef VAR_ENABLE_TENSORS
-  use reorder_frontend_module
+  use reorder_frontend_module, only: array_reorder
 #endif
   use precision
 public :: mat_dense_init
@@ -29,6 +29,7 @@ public :: mat_dense_TrAB
 public :: mat_dense_mul
 public :: mat_dense_dmul
 public :: mat_dense_extract_diagonal
+public :: mat_dense_add_to_diagonal
 public :: mat_dense_add
 public :: mat_dense_daxpy
 public :: mat_dense_dotproduct
@@ -216,7 +217,8 @@ private
 !!#else
 !     call ls_transpose(A%elms,B%elms,A%nrow)
 #ifdef VAR_ENABLE_TENSORS
-     call mat_transpose(a%nrow,a%ncol,1.0E0_realk,a%elms,0.0E0_realk,b%elms)
+     !call mat_transpose(a%nrow,a%ncol,1.0E0_realk,a%elms,0.0E0_realk,b%elms)
+     call array_reorder(1.0E0_realk,a%elms,[a%nrow,a%ncol],[2,1],0.0E0_realk,b%elms)
 #else
      do j = 1,a%ncol
        do i = 1,a%nrow
@@ -241,38 +243,6 @@ private
      call dcopy (i,b%elms,1,a%elms,1)
 
   end subroutine mat_dense_assign
-
-
-#ifndef UNITTEST
-!> \brief See mat_mpicopy in mat-operations.f90
-  subroutine mat_dense_mpicopy(a,slave,master)
-#ifdef VAR_MPI
-    use lsmpi_type
-#endif
-     implicit none
-     TYPE(Matrix), TARGET, INTENT(INOUT) :: a
-     logical,intent(in)               :: slave
-     integer(kind=ls_mpik),intent(in) :: master
-     integer                          :: i
-#ifdef VAR_MPI
-     call LS_MPI_BUFFER(a%nrow,Master)
-     call LS_MPI_BUFFER(a%ncol,Master)
-     call LS_MPI_BUFFER(a%complex,Master)
-     IF(SLAVE)THEN
-        NULLIFY(a%iaux, a%raux)
-        nullify(A%elms)
-        nullify(A%elmsb)                
-        call mat_dense_init(a,a%nrow,a%ncol)
-        a%init_self_ptr => a
-        a%init_magic_tag = mat_init_magic_value
-     ENDIF
-     i = size(a%elms) !a%nrow*a%ncol
-     call LS_MPI_BUFFER(a%elms,i,Master)
-#else
-     call lsquit('call mat_dense_mpicopy, without LSMPI',-1)
-#endif
-   end subroutine mat_dense_mpicopy
-#endif
 
 !> \brief See mat_copy in mat-operations.f90
   subroutine mat_dense_copy(alpha,a,b)
@@ -410,6 +380,19 @@ private
       call dcopy(n,A%elms,n+1,diag,1)
 
   end subroutine mat_dense_extract_diagonal
+
+!> \brief Extract diagonal
+  subroutine mat_dense_add_to_diagonal(diag,A)
+    implicit none
+    real(realk), intent(in) :: diag(:)
+    type(Matrix), intent(inout) :: A
+    !
+    integer :: i,n
+    n = a%nrow
+    do i = 1,n
+       a%elms(i+(i-1)*n) = a%elms(i+(i-1)*n) + diag(i)
+    enddo
+  end subroutine mat_dense_add_to_diagonal
 
 !> \brief See mat_add in mat-operations.f90
   subroutine mat_dense_add(alpha,a,beta,b,c)
@@ -1851,23 +1834,36 @@ end subroutine mat_dense_insert_section
       TYPE(Matrix)                :: A_inv !output
       real(realk), pointer   :: work1(:)
       real(realk), pointer   :: A_inv_full(:,:) 
-      integer,pointer    :: IPVT(:)
-      real(realk)            :: RCOND, dummy(2), tmstart, tmend
-      integer                :: IERR, i, j, fulldim, ndim
+      integer :: fulldim
+!      integer,pointer    :: IPVT(:)
+!      real(realk)            :: RCOND, dummy(2), tmstart, tmend
+!      integer                :: IERR, i, j
+      integer                :: IPIV(A%nrow),lwork,INFO
       fulldim = a%nrow
       call mem_alloc(A_inv_full,fulldim,fulldim) 
-      call mem_alloc(work1,fulldim)
-      call mem_alloc(IPVT,fulldim)
-      !Invert U and Ut:
-      IPVT = 0 ; RCOND = 0.0E0_realk  
       call mat_dense_to_full(A,1.0E0_realk,A_inv_full)
-      call DGECO(A_inv_full,fulldim,fulldim,IPVT,RCOND,work1)
-      call DGEDI(A_inv_full,fulldim,fulldim,IPVT,dummy,work1,01)
-      !Convert framework:
+
+
+      call DGETRF(fulldim,fulldim,A_inv_full,fulldim,IPIV,INFO)
+      lwork = -1
+      call mem_alloc(work1,5)
+      call DGETRI(fulldim,A_inv_full,fulldim,IPIV,work1,lwork,INFO)
+      lwork = NINT(work1(1))
+      call mem_dealloc(work1)
+      call mem_alloc(work1,lwork)
+      call DGETRI(fulldim,A_inv_full,fulldim,IPIV,work1,lwork,INFO)
+      call mem_dealloc(work1)
+
+!      call mem_alloc(work1,fulldim)
+!      call mem_alloc(IPVT,fulldim)
+!      IPVT = 0 ; RCOND = 0.0E0_realk  
+!      call DGECO(A_inv_full,fulldim,fulldim,IPVT,RCOND,work1)
+!      call DGEDI(A_inv_full,fulldim,fulldim,IPVT,dummy,work1,01)
+!      call mem_dealloc(work1)
+!      call mem_dealloc(IPVT)
+
       call mat_dense_set_from_full(A_inv_full,1.0E0_realk,A_inv)
       call mem_dealloc(A_inv_full) 
-      call mem_dealloc(work1)
-      call mem_dealloc(IPVT)
     END SUBROUTINE mat_dense_inv
 
 !> \brief Compute the Cholesky decomposition factors of a positive definite matrix

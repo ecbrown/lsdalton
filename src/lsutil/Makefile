@@ -2,53 +2,6 @@ all: liblsutil.a
 
 include ../Makefile.config
 
-reord2d_2_reord.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord3d_1_reord.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord3d_2_reord.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord3d_3_reord.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord3d_1_utils_f2t.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord3d_2_utils_f2t.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord3d_3_utils_f2t.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord3d_1_utils_t2f.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord3d_2_utils_t2f.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord3d_3_utils_t2f.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord4d_1_reord.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord4d_2_reord.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord4d_3_reord.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord4d_4_reord.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord4d_1_utils_f2t.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord4d_2_utils_f2t.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord4d_3_utils_f2t.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord4d_4_utils_f2t.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord4d_1_utils_t2f.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord4d_2_utils_t2f.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord4d_3_utils_t2f.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reord4d_4_utils_t2f.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS}
-reorder_frontend.F90: ./autogen/generate_man_reord.py
-	python ../../LSDALTON/lsutil/autogen/generate_man_reord.py ${CPPFLAGS} "nocollapse"
-
 # Keep the file lists sorted for easier modification.
 
 C_OBJS = matop_csr_aux.o \
@@ -78,39 +31,7 @@ F90_OBJS = \
 	ptr_assoc.o \
 	OverlapDistributionType.o\
 	lstensor_operations.o\
-        reorder_frontend.o\
-	reord2d_2_reord.o\
-	reord3d_1_reord.o\
-	reord3d_2_reord.o\
-	reord3d_3_reord.o\
-	reord4d_1_reord.o\
-	reord4d_2_reord.o\
-	reord4d_3_reord.o\
-	reord4d_4_reord.o\
-	reord2d_1_utils_f2t.o\
-	reord2d_2_utils_f2t.o\
-	reord2d_1_utils_t2f.o\
-	reord2d_2_utils_t2f.o\
-	reord3d_1_utils_f2t.o\
-	reord3d_2_utils_f2t.o\
-	reord3d_3_utils_f2t.o\
-	reord3d_1_utils_t2f.o\
-	reord3d_2_utils_t2f.o\
-	reord3d_3_utils_t2f.o\
-	reord4d_1_utils_f2t.o\
-	reord4d_2_utils_f2t.o\
-	reord4d_3_utils_f2t.o\
-	reord4d_4_utils_f2t.o\
-	reord4d_1_utils_t2f.o\
-	reord4d_2_utils_t2f.o\
-	reord4d_3_utils_t2f.o\
-	reord4d_4_utils_t2f.o\
-        tensor_type_def.o\
-        tensor_interface.o\
-        lspdm_slave.o\
-        tensor_basic.o\
 	lapack_interface.o\
-        lspdm_basic.o\
 	lstensorType.o\
 	lstensor_Mem.o\
 	LSoptType.o\
@@ -118,6 +39,7 @@ F90_OBJS = \
 	pseudoinverse.o\
 	ProfileType.o\
 	lsmpiType.o\
+	lsmpiParam.o\
 	lsmpi-operations.o\
 	matop_pdm.o\
 	matop_scalapack.o\
@@ -127,6 +49,7 @@ F90_OBJS = \
 	matop_dense_unrest.o\
 	mat-operations-aux.o\
 	mat-operations-essential.o\
+	matp-operations-essential.o\
 	matrix_utilities.o\
 	matrix_module.o\
 	MoleculeType.o\
@@ -159,10 +82,8 @@ F90_OBJS = \
 	mat3dim.o\
 	rsp-typedef.o\
 	response_prop_type.o\
+	response_prop_op.o\
         fundamental.o\
-	lspdm_tensor_operations.o\
-	tensor_algebra_dil.o\
-	tensor_interface.o\
 	papi.o
 C_OBJS = crayio.o
 
@@ -176,7 +97,7 @@ clean :
 
 
 Makefile.depend depend: $(F90_OBJS:.o=.F90) $(C_OBJS:.o=.c)
-	../tools/f90dep.pl $(CPPFLAGS) $(INCLUDES) -- $(F90_OBJS:.o=.F90) $(C_OBJS:.o=.c) > Makefile.depend
+	../../tools/f90dep.pl $(CPPFLAGS) $(INCLUDES) -- $(F90_OBJS:.o=.F90) $(C_OBJS:.o=.c) > Makefile.depend
 
 include Makefile.depend
 ######################################################################

@@ -4,9 +4,14 @@ module pcm_scf
 
 use iso_c_binding
 use typedeftype, only: lssetting
-use pcm_config, only: pcmtype, PCM, pcm_global, context_
+use pcm_config, only: pcmtype, pcm_cfg, PCM, pcm_global, context_
 use pcm_precision
 use pcmsolver
+use integralinterfacemod, only: II_get_ep_ab
+use matrix_module
+use lstiming, only: lstimer
+use pcm_integrals, only: get_nuclear_mep, get_electronic_mep, get_mep
+use pcm_write, only: pcm_write_file, pcm_write_file_separate
 
 implicit none
 
@@ -32,10 +37,6 @@ contains
 !> \latexonly $V_{\mu\nu}^I$ \endlatexonly and contracts them with the
 !> apparent surface charge specified by the charge_name variable.
 subroutine pcm_scf_driver(density_matrix, fock_matrix, pol_ene)
-
-   use integralinterfacemod, only: II_get_ep_ab
-   use matrix_module
-   use lstiming, only: lstimer
 
    type(matrix),      intent(in) :: density_matrix
    type(matrix),   intent(inout) :: fock_matrix
@@ -103,12 +104,6 @@ end function get_pcm_energy
 !>    * switch between separate and total evaluation of the
 !>      nuclear and electronic parts;
 subroutine compute_mep_asc(density_matrix)
-
-   use pcm_integrals, only: get_nuclear_mep, get_electronic_mep, get_mep
-   use pcm_config, only: pcm_cfg
-   use pcm_write, only: pcm_write_file, pcm_write_file_separate
-   use matrix_module
-   use lstiming, only: lstimer
 
    type(matrix),    intent(in) :: density_matrix
 

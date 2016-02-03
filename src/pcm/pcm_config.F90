@@ -6,6 +6,10 @@ use, intrinsic :: iso_c_binding
 use typedeftype, only: lssetting
 use pcm_precision
 use pcmsolver
+use lstiming
+use pcm_utils, only: collect_nctot, collect_atoms, collect_symmetry_info
+use ls_util, only: lsheader
+use pcm_write, only: init_host_writer
 
 implicit none
 
@@ -93,9 +97,6 @@ end subroutine pcm_configure
 !> \param err_unit global error unit
 subroutine pcm_initialize(setting, print_unit, err_unit)
 
-  use lstiming, only: lstimer
-  use pcm_utils, only: collect_nctot, collect_atoms, collect_symmetry_info
-
   type(lssetting), intent(in)  :: setting
   integer :: print_unit, err_unit
 
@@ -157,8 +158,6 @@ end subroutine pcm_initialize
 !> This subroutine finalizes various global objects
 subroutine pcm_finalize()
 
-   use pcmsolver, only: pcmsolver_delete
-
    if (.not. is_initialized) then
        call lsquit('Error: PCM was never initialized.', -1)
    else
@@ -181,8 +180,6 @@ end subroutine pcm_finalize
 !> \param lupri
 subroutine pcm_input(pcm_inp, readword, keyword, lucmd, lupri)
 
-   use lstiming
-   use ls_util, only: lsheader
    type(pcmtype)           :: pcm_inp
    integer                 :: lucmd, lupri
    integer                 :: NError, NWarning
@@ -242,9 +239,6 @@ end subroutine pcm_input
 !> \param print_unit the printing unit to be used
 !> \param pcm_input PCM input section
 subroutine report_after_pcm_input(print_unit, pcm_cfg)
-
-   use pcmsolver, only: pcmsolver_print
-   use pcm_write, only: init_host_writer
    integer, optional, intent(in) :: print_unit
    type(pcmtype), intent(in)     :: pcm_cfg
 
@@ -314,8 +308,6 @@ end subroutine report_after_pcm_input
 ! Performs syntactic checks on PCMSolver input and fills the data structures
 ! holding input data
 function pcmsolver_input() result(host_input)
-
-  use pcmsolver, only: PCMInput
 
   type(PCMInput) :: host_input
 

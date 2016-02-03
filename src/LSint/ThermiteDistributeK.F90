@@ -17,6 +17,13 @@ MODULE thermite_distributeK
   use thermite_OD
   use LSTENSOR_OPERATIONSMOD
   use OverlapType
+  use integraloutput_typetype
+  use integral_type
+  use LSTENSOR_typetype
+  use thermite_distributeGen
+  private 
+
+  public :: distributeExchange,distributeExchangeMDM
 
 CONTAINS
 !> \brief Distribute exchange-type integrals
@@ -159,12 +166,12 @@ DO iPassP=1,P%nPasses
           sBK = Kmat%LSAO(indDB)%startLocalOrb(1+(batchB-1)*maxAng+maxANg*maxBat)-1
           !Densities mat pointers
           indCA  =  Dmat%index(atomC,atomA,1,1)
-          dCA => Dmat%LSAO(indCA)%elms
           indCB  =  Dmat%index(atomC,atomB,1,1)
-          dCB => Dmat%LSAO(indCB)%elms
           indDA  =  Dmat%index(atomD,atomA,1,1)
-          dDA => Dmat%LSAO(indDA)%elms
           indDB  =  Dmat%index(atomD,atomB,1,1)
+          dCA => Dmat%LSAO(indCA)%elms
+          dCB => Dmat%LSAO(indCB)%elms
+          dDA => Dmat%LSAO(indDA)%elms
           dDB => Dmat%LSAO(indDB)%elms
           !Densities dim and start
           nAd = Dmat%LSAO(indCA)%nLocal(2)
@@ -215,20 +222,20 @@ DO iPassP=1,P%nPasses
 
           !Densities
           indAC  =  Dmat%index(atomA,atomC,1,1)
-          dAC => Dmat%LSAO(indAC)%elms
           indBC  =  Dmat%index(atomB,atomC,1,1)
-          dBC => Dmat%LSAO(indBC)%elms
           indAD  =  Dmat%index(atomA,atomD,1,1)
-          dAD => Dmat%LSAO(indAD)%elms
           indBD  =  Dmat%index(atomB,atomD,1,1)
-          dBD => Dmat%LSAO(indBD)%elms
           indCA  =  Dmat%index(atomC,atomA,1,1)
-          dCA => Dmat%LSAO(indCA)%elms
           indCB  =  Dmat%index(atomC,atomB,1,1)
-          dCB => Dmat%LSAO(indCB)%elms
           indDA  =  Dmat%index(atomD,atomA,1,1)
-          dDA => Dmat%LSAO(indDA)%elms
           indDB  =  Dmat%index(atomD,atomB,1,1)
+          dAC => Dmat%LSAO(indAC)%elms
+          dBC => Dmat%LSAO(indBC)%elms
+          dAD => Dmat%LSAO(indAD)%elms
+          dBD => Dmat%LSAO(indBD)%elms
+          dCA => Dmat%LSAO(indCA)%elms
+          dCB => Dmat%LSAO(indCB)%elms
+          dDA => Dmat%LSAO(indDA)%elms
           dDB => Dmat%LSAO(indDB)%elms
           
           nAd = Dmat%LSAO(indCA)%nLocal(2)
@@ -266,12 +273,12 @@ DO iPassP=1,P%nPasses
        sDK = Kmat%LSAO(indDA)%startLocalOrb(1+(batchD-1)*maxAng) - 1 
 
        indBD  =  Dmat%index(atomB,atomD,1,1)
-       dBD => Dmat%LSAO(indBD)%elms
        indDB  =  Dmat%index(atomD,atomB,1,1)
-       dDB => Dmat%LSAO(indDB)%elms
        indBC  =  Dmat%index(atomB,atomC,1,1)
-       dBC => Dmat%LSAO(indBC)%elms
        indCB  =  Dmat%index(atomC,atomB,1,1)
+       dBD => Dmat%LSAO(indBD)%elms
+       dDB => Dmat%LSAO(indDB)%elms
+       dBC => Dmat%LSAO(indBC)%elms
        dCB => Dmat%LSAO(indCB)%elms
 
        nBd = Dmat%LSAO(indDB)%nLocal(2)
@@ -306,12 +313,12 @@ DO iPassP=1,P%nPasses
        maxAng = Kmat%LSAO(indCB)%maxAng
        sBK = Kmat%LSAO(indCB)%startLocalOrb(1+(batchB-1)*maxAng+maxAng*maxBat) - 1
        indBD  =  Dmat%index(atomB,atomD,1,1)
-       dBD => Dmat%LSAO(indBD)%elms
        indDB  =  Dmat%index(atomD,atomB,1,1)
-       dDB => Dmat%LSAO(indDB)%elms
        indAD  =  Dmat%index(atomA,atomD,1,1)
-       dAD => Dmat%LSAO(indAD)%elms
        indDA  =  Dmat%index(atomD,atomA,1,1)
+       dBD => Dmat%LSAO(indBD)%elms
+       dDB => Dmat%LSAO(indDB)%elms
+       dAD => Dmat%LSAO(indAD)%elms
        dDA => Dmat%LSAO(indDA)%elms
 
        nAd = Dmat%LSAO(indDA)%nLocal(2)
@@ -351,12 +358,12 @@ DO iPassP=1,P%nPasses
           sBK = Kmat%LSAO(indDB)%startLocalOrb(1+(batchB-1)*maxAng+maxANg*maxBat)-1
           !Densities mat pointers
           indCA  =  Dmat%index(atomC,atomA,1,1)
-          dCA => Dmat%LSAO(indCA)%elms
           indCB  =  Dmat%index(atomC,atomB,1,1)
-          dCB => Dmat%LSAO(indCB)%elms
           indDA  =  Dmat%index(atomD,atomA,1,1)
-          dDA => Dmat%LSAO(indDA)%elms
           indDB  =  Dmat%index(atomD,atomB,1,1)
+          dCA => Dmat%LSAO(indCA)%elms
+          dCB => Dmat%LSAO(indCB)%elms
+          dDA => Dmat%LSAO(indDA)%elms
           dDB => Dmat%LSAO(indDB)%elms
           !Densities dim and start
           nAd = Dmat%LSAO(indCA)%nLocal(2)
@@ -396,14 +403,16 @@ DO iPassP=1,P%nPasses
           sDK = Kmat%LSAO(indBD)%startLocalOrb(1+(batchD-1)*maxAng+maxAng*maxBat) - 1 
 
           indBD  =  Dmat%index(atomB,atomD,1,1)
-          dBD => Dmat%LSAO(indBD)%elms
           indAD  =  Dmat%index(atomA,atomD,1,1)
-          dAD => Dmat%LSAO(indAD)%elms
           indAC  =  Dmat%index(atomA,atomC,1,1)
-          dAC => Dmat%LSAO(indAC)%elms
           indBC  =  Dmat%index(atomB,atomC,1,1)
+
+          dBD => Dmat%LSAO(indBD)%elms
+          dAD => Dmat%LSAO(indAD)%elms
+          dAC => Dmat%LSAO(indAC)%elms
           dBC => Dmat%LSAO(indBC)%elms
           
+
           nAd = Dmat%LSAO(indAC)%nLocal(1)
           nBd = Dmat%LSAO(indBD)%nLocal(1)
           nCd = Dmat%LSAO(indAC)%nLocal(2)
@@ -437,8 +446,9 @@ DO iPassP=1,P%nPasses
           sBK = Kmat%LSAO(indCB)%startLocalOrb(1+(batchB-1)*maxAng+maxANg*maxBat)-1
           !Densities mat pointers
           indDA  =  Dmat%index(atomD,atomA,1,1)
-          dDA => Dmat%LSAO(indDA)%elms
           indDB  =  Dmat%index(atomD,atomB,1,1)
+
+          dDA => Dmat%LSAO(indDA)%elms
           dDB => Dmat%LSAO(indDB)%elms
           !Densities dim and start
           nAd = Dmat%LSAO(indCA)%nLocal(2)
@@ -469,8 +479,8 @@ DO iPassP=1,P%nPasses
           sBK = Kmat%LSAO(indBC)%startLocalOrb(1+(batchB-1)*maxAng) - 1
           
           indBD  =  Dmat%index(atomB,atomD,1,1)
-          dBD => Dmat%LSAO(indBD)%elms
           indAD  =  Dmat%index(atomA,atomD,1,1)
+          dBD => Dmat%LSAO(indBD)%elms
           dAD => Dmat%LSAO(indAD)%elms
           
           nAd = Dmat%LSAO(indAD)%nLocal(1)
@@ -504,9 +514,10 @@ DO iPassP=1,P%nPasses
           sDK = Kmat%LSAO(indDA)%startLocalOrb(1+(batchD-1)*maxAng) - 1 
           !Densities mat pointers
           indCB  =  Dmat%index(atomC,atomB,1,1)
-          dCB => Dmat%LSAO(indCB)%elms
           indDB  =  Dmat%index(atomD,atomB,1,1)
+          dCB => Dmat%LSAO(indCB)%elms
           dDB => Dmat%LSAO(indDB)%elms
+
           !Densities dim and start
           nBd = Dmat%LSAO(indDB)%nLocal(2)
           nCd = Dmat%LSAO(indCA)%nLocal(1)
@@ -537,8 +548,8 @@ DO iPassP=1,P%nPasses
           sDK = Kmat%LSAO(indAD)%startLocalOrb(1+(batchD-1)*maxAng+maxAng*maxBat) - 1
           
           indBD  =  Dmat%index(atomB,atomD,1,1)
-          dBD => Dmat%LSAO(indBD)%elms
           indBC  =  Dmat%index(atomB,atomC,1,1)
+          dBD => Dmat%LSAO(indBD)%elms
           dBC => Dmat%LSAO(indBC)%elms
           
           nBd = Dmat%LSAO(indBD)%nLocal(1)
@@ -566,8 +577,8 @@ DO iPassP=1,P%nPasses
        sCK = Kmat%LSAO(indAC)%startLocalOrb(1+(batchC-1)*maxAng+maxAng*maxBat) - 1
 
        indBD  =  Dmat%index(atomB,atomD,1,1)
-       dBD => Dmat%LSAO(indBD)%elms
        indDB  =  Dmat%index(atomD,atomB,1,1)
+       dBD => Dmat%LSAO(indBD)%elms
        dDB => Dmat%LSAO(indDB)%elms
        
        nBd = Dmat%LSAO(indBD)%nLocal(1)
@@ -579,6 +590,7 @@ DO iPassP=1,P%nPasses
     ELSE
        IF(DRHS_SYM)THEN
           !Exchange mat pointers
+          indDB = Dmat%index(atomD,atomB,1,1)
           indCA  =  Kmat%index(atomC,atomA,1,1)
           kCA => Kmat%LSAO(indCA)%elms
           !Exchange dim and start
@@ -888,7 +900,8 @@ DO iPassP=1,P%nPasses
 ENDDO !iPassP
 IF (nderiv.GT. 1) CALL freeDerivativeOverlapInfo(derivInfo)
 
-CONTAINS
+END SUBROUTINE distributeExchange
+
 SUBROUTINE Kfullsym_ndmat1(kCA,dDB,kDA,dCB,kCB,dDA,kDB,dCA,&
      & nAk,nBk,nCk,nDk,sAk,sBK,sCk,sDK,nAd,nBd,nCd,nDd,sAd,sBd,sCd,sDd, &
      & CDAB,infactor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,lupri)
@@ -1241,11 +1254,11 @@ ENDDO
 
 END SUBROUTINE kAC_BD
 
-SUBROUTINE kBC_AD(kBC,dAD,nBk,nCk,sBk,sCk,nAd,nDd,sAs,sDd,&
+SUBROUTINE kBC_AD(kBC,dAD,nBk,nCk,sBk,sCk,nAd,nDd,sAd,sDd,&
      & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
 implicit none
 Integer,intent(IN)        :: nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,lupri,ndmat
-Integer,intent(IN)        :: nBk,nCk,sBk,sCk,nAd,nDd,sAs,sDd
+Integer,intent(IN)        :: nBk,nCk,sBk,sCk,nAd,nDd,sAd,sDd
 Real(realk),intent(IN)    :: CDAB(nC,nD,nA,nB,ndim5,nPasses)
 Real(realk),intent(INOUT) :: kBC(nBk,nCk,ndim5output,ndmat)
 Real(realk),intent(IN)    :: dAD(nAd,nDd,ndmat)
@@ -1494,7 +1507,257 @@ ENDDO
 !$OMP END CRITICAL (distributeFockBlock)
 END SUBROUTINE kDA_CB
 
-END SUBROUTINE distributeExchange
+!> \brief Distribute exchange-type integrals for memory distribute matrix
+!> \author \latexonly S. Reine  \endlatexonly
+!> \date 2011-03-08
+!> \param Kmat contains the result lstensor
+!> \param CDAB matrix containing calculated integrals
+!> \param Dmat contains the rhs-density matrix/matrices
+!> \param ndmat number of rhs-density matries
+!> \param PQ information about the calculated integrals (to be distributed)
+!> \param Input contain info about the requested integral 
+!> \param Lsoutput contain info about the requested output, and actual output
+!> \param LUPRI logical unit number for output printing
+!> \param IPRINT integer containing printlevel
+SUBROUTINE distributeExchangeMDM(Kmat,CDAB,Dmat,ndmat,factor,PQ,Input,Lsoutput,LUPRI,IPRINT)
+implicit none 
+Type(integrand),intent(in)         :: PQ
+Type(IntegralInput),intent(in)     :: Input
+Type(IntegralOutput),intent(inout) :: Lsoutput
+Integer,intent(in)                 :: ndmat,LUPRI,IPRINT
+REAL(REALK),pointer                :: CDAB(:)
+TYPE(lstensor),intent(inout)       :: Kmat
+TYPE(lstensor),intent(in)          :: Dmat
+Real(realk),intent(IN)             :: factor
+!
+type(overlap),pointer :: P,Q
+logical :: SamePQ,SameLHSaos,SameRHSaos,SameODs,nucleiP,nucleiQ
+Logical :: permuteAB,permuteCD,permuteOD
+integer :: nAngmomP,ngeoderivcomp,nPasses
+integer :: iPass,iPassP,iPassQ,iDeriv,iDerivP,iDerivQ,maxAng,maxBat
+integer :: nA,nB,nC,nD,batchA,batchB,batchC,batchD,atomA,atomB,atomC,atomD
+integer :: indAC,indBC,indAD,indBD,nAk,nBk,nCk,nDk,sAk,sBk,sCk,sDk
+integer :: indCA,indCB,indDA,indDB,nAd,nBd,nCd,nDd,sAd,sBd,sCd,sDd
+integer :: ndim5,nderiv,ider,iatom,ndim5output,idim5
+Real(realk),pointer :: kAC(:),kBC(:),kAD(:),kBD(:),dBD(:),dAD(:),dBC(:),dAC(:)
+Real(realk),pointer :: kCA(:),kCB(:),kDA(:),kDB(:),dDB(:),dDA(:),dCB(:),dCA(:)
+real(realk) :: symfactor
+real(realk),parameter :: D2=2E0_realk 
+logical :: DRHS_SYM,antiAB,AntipermuteAB
+Type(derivativeInfo) :: derivInfo
+
+antiAB=.FALSE.
+DRHS_SYM = Input%DRHS_SYM
+IF(DRHS_SYM)THEN
+   call lsquit('DRHS_SYM should be false for MemDistMatrix',-1)
+ELSE
+   symfactor = factor
+ENDIF
+P => PQ%P%p
+Q => PQ%Q%p
+nAngmomP       = P%nAngmom
+SamePQ         = PQ%samePQ
+SameLHSaos     = INPUT%SameLHSaos
+SameRHSaos     = INPUT%SameRHSaos
+SameODs        = INPUT%SameODs
+ngeoderivcomp  = Input%ngeoderivcomp
+nderiv         = Input%ngeoderivcomp
+ndim5         = nDeriv
+ndim5output   = Lsoutput%ndim(5)/ndmat
+IF(P%magderiv.EQ.1)THEN
+   ndim5=ndim5*3
+   antiAB=.TRUE.
+ENDIF
+IF(nderiv.GT.1)then
+   CALL initDerivativeOverlapInfo(derivInfo,PQ,Input)
+   IF (IPRINT.GT. 50) THEN
+      CALL printDerivativeOverlapInfo(derivInfo,6)
+   ENDIF
+endif
+nucleiP        = (P%orbital1%type_nucleus.AND.P%orbital2%type_empty).OR. &
+     &           (P%orbital1%type_empty.AND.P%orbital2%type_nucleus)
+nucleiQ        = (Q%orbital1%type_nucleus.AND.Q%orbital2%type_empty).OR. &
+     &           (Q%orbital1%type_empty.AND.Q%orbital2%type_nucleus)
+
+nPasses = P%nPasses*Q%nPasses
+iPass = 0
+DO iPassP=1,P%nPasses
+  atomA  = P%orb1atom(iPassP)
+  batchA = P%orb1batch(iPassP)
+  nA     = P%orbital1%totOrbitals
+  atomB  = P%orb2atom(iPassP)
+  batchB = P%orb2batch(iPassP)
+  IF(nderiv.GT.1)then
+     derivInfo%Atom(1)=P%orb1mol(iPassP)
+     derivInfo%Atom(2)=P%orb2mol(iPassP)
+  ENDIF
+  nB     = P%orbital2%totOrbitals
+  IF (nucleiP) THEN
+    atomA = 1
+    atomB = 1
+  ENDIF
+  permuteAB  = SameLHSaos.AND.((batchA.NE.batchB).OR.(atomA.NE.atomB))
+  AntipermuteAB  = permuteAB.AND.antiAB
+  PassLookExK: DO iPassQ=1,Q%nPasses
+    iPass = iPass + 1
+
+    atomC  = Q%orb1atom(iPassQ)
+    batchC = Q%orb1batch(iPassQ)
+    nC     = Q%orbital1%totOrbitals
+    atomD  = Q%orb2atom(iPassQ)
+    batchD = Q%orb2batch(iPassQ)
+    nD     = Q%orbital2%totOrbitals
+    IF(nderiv.GT.1)then
+       derivInfo%Atom(3)=Q%orb1mol(iPassQ)
+       derivInfo%Atom(4)=Q%orb2mol(iPassQ)
+    ENDIF
+    IF (nucleiQ) THEN
+      atomC = 1
+      atomD = 1
+    ENDIF
+    permuteCD = SameRHSaos.AND.((batchC.NE.batchD).OR.(atomC.NE.atomD))
+    permuteOD = SameODs.AND..NOT.((batchA.EQ.batchC).AND.(atomA.EQ.atomC).AND.&
+   &                          (batchB.EQ.batchD).AND.(atomB.EQ.atomD) )
+
+    DO iDeriv=1,ndim5
+      iDim5 = iDeriv
+      IF (nderiv.GT. 1)THEN
+         iDer = derivInfo%dirComp(1,iDeriv)
+         iAtom = derivInfo%Atom(derivInfo%AO(1,iDeriv))
+         iDim5 = 3*(iAtom-1)+ider
+      ENDIF
+
+      indBD  =  Dmat%index(atomB,atomD,1,1)
+      IF(indBD.NE.0)THEN !Density matrix block is non zero 
+         indAC  =  Kmat%index(atomA,atomC,1,1)
+         call determineDimInfoKMDM(Kmat,indAC,nAk,nCk,sAk,sCk,batchA,batchC)
+         kAC => Kmat%LSAO(indAC)%elms
+         call determineDimInfoKMDM(Dmat,indBD,nBd,nDd,sBd,sDd,batchB,batchD)
+         dBD => Dmat%LSAO(indBD)%elms
+         
+         CALL kAC_BD(kAC,dBD,&
+              & nAk,nCk,sAk,sCk,nBd,nDd,sBd,sDd, &
+              & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+      ENDIF
+      IF (permuteOD) THEN
+         indDB  =  Dmat%index(atomD,atomB,1,1)
+         IF(indDB.NE.0)THEN !Density matrix block is non zero 
+            indCA  =  Kmat%index(atomC,atomA,1,1)
+            call determineDimInfoKMDM(Kmat,indCA,nCk,nAk,sCk,sAk,batchC,batchA)
+            kCA => Kmat%LSAO(indCA)%elms
+            call determineDimInfoKMDM(Dmat,indDB,nDd,nBd,sDd,sBd,batchD,batchB)
+            dDB => Dmat%LSAO(indDB)%elms
+            
+            CALL kCA_DB(kCA,dDB,&
+                 & nAk,nCk,sAk,sCk,nBd,nDd,sBd,sDd, &
+                 & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+         ENDIF
+         IF(permuteAB)THEN
+            indDA =  Dmat%index(atomD,atomA,1,1)
+            IF(indDA.NE.0)THEN !Density matrix block is non zero 
+               indCB  =  Kmat%index(atomC,atomB,1,1)
+               call determineDimInfoKMDM(Kmat,indCB,nCk,nBk,sCk,sBk,batchC,batchB)
+               kCB => Kmat%LSAO(indCB)%elms
+               call determineDimInfoKMDM(Dmat,indDA,nDd,nAd,sDd,sAd,batchD,batchA)
+               dDA => Dmat%LSAO(indDA)%elms
+
+               CALL kCB_DA(kCB,dDA,&
+                    & nBk,nCk,sBK,sCk,nAd,nDd,sAd,sDd, &
+                    & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+            ENDIF
+            IF(permuteCD)THEN
+               indCA =  Dmat%index(atomC,atomA,1,1)
+               IF(indCA.NE.0)THEN !Density matrix block is non zero 
+                  indDB  =  Kmat%index(atomD,atomB,1,1)
+                  call determineDimInfoKMDM(Kmat,indDB,nDk,nBk,sDk,sBk,batchD,batchB)
+                  kDB => Kmat%LSAO(indDB)%elms
+                  call determineDimInfoKMDM(Dmat,indCA,nCd,nAd,sCd,sAd,batchC,batchA)
+                  dCA => Dmat%LSAO(indCA)%elms
+                  
+                  call kDB_CA(kDB,dCA,&
+                       & nBk,nDk,sBk,sDk,nAd,nCd,sAd,sCd,&
+                       & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+               ENDIF
+            ENDIF
+         ENDIF
+         IF(permuteCD)THEN
+            indCB  =  Dmat%index(atomC,atomB,1,1)
+            IF(indCB.NE.0)THEN !Density matrix block is non zero 
+               indDA  =  Kmat%index(atomD,atomA,1,1)
+               call determineDimInfoKMDM(Kmat,indDA,nDk,nAk,sDk,sAk,batchD,batchA)
+               kDA => Kmat%LSAO(indDA)%elms
+               call determineDimInfoKMDM(Dmat,indCB,nCd,nBd,sCd,sBd,batchC,batchB)
+               dCB => Dmat%LSAO(indCB)%elms
+               
+               CALL kDA_CB(kDA,dCB,&
+                    & nAk,nDk,sAk,sDK,nBd,nCd,sBd,sCd, &
+                    & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+            ENDIF
+         ENDIF
+      ENDIF
+      IF(permuteAB)THEN
+         indAD  =  Dmat%index(atomA,atomD,1,1)
+         IF(indAD.NE.0)THEN !Density matrix block is non zero 
+            indBC  =  Kmat%index(atomB,atomC,1,1)
+            call determineDimInfoKMDM(Kmat,indBC,nBk,nCk,sBk,sCk,batchB,batchC)
+            kBC => Kmat%LSAO(indBC)%elms
+            call determineDimInfoKMDM(Dmat,indAD,nAd,nDd,sAd,sDd,batchA,batchD)
+            dAD => Dmat%LSAO(indAD)%elms
+            
+            CALL kBC_AD(kBC,dAD,&
+                 & nBk,nCk,sBK,sCk,nAd,nDd,sAd,sDd, &
+                 & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+         ENDIF
+         IF(permuteCD)THEN
+            indAC  =  Dmat%index(atomA,atomC,1,1)
+            IF(indAC.NE.0)THEN !Density matrix block is non zero 
+               indBD  =  Kmat%index(atomB,atomD,1,1)
+               call determineDimInfoKMDM(Kmat,indBD,nBk,nDk,sBk,sDk,batchB,batchD)
+               kBD => Kmat%LSAO(indBD)%elms
+               call determineDimInfoKMDM(Dmat,indAC,nAd,nCd,sAd,sCd,batchA,batchC)
+               dAC => Dmat%LSAO(indAC)%elms
+               
+               CALL kBD_AC(kBD,dAC,&
+                    & nBk,nDk,sBK,sDK,nAd,nCd,sAd,sCd, &
+                    & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+            ENDIF
+         ENDIF
+      ENDIF
+      IF(permuteCD)THEN
+         indBC  =  Dmat%index(atomB,atomC,1,1)
+         IF(indBC.NE.0)THEN !Density matrix block is non zero 
+            indAD  =  Kmat%index(atomA,atomD,1,1)
+            call determineDimInfoKMDM(Dmat,indBC,nBd,nCd,sBd,sCd,batchB,batchC)
+            dBC => Dmat%LSAO(indBC)%elms
+            call determineDimInfoKMDM(Kmat,indAD,nAk,nDk,sAk,sDk,batchA,batchD)
+            kAD => Kmat%LSAO(indAD)%elms
+            
+            CALL kAD_BC(kAD,dBC,&
+                 & nAk,nDk,sAk,sDK,nBd,nCd,sBd,sCd, &
+                 & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+         ENDIF
+      ENDIF
+   ENDDO
+  ENDDO PassLookExK !iPassQ
+ENDDO !iPassP
+IF (nderiv.GT. 1) CALL freeDerivativeOverlapInfo(derivInfo)
+
+END SUBROUTINE distributeExchangeMDM
+
+subroutine determineDimInfoKMDM(Kmat,indAC,nAk,nCk,sAk,sCk,batchA,batchC)
+  implicit none
+  integer,intent(in) :: indAC,batchA,batchC
+  integer,intent(inout) :: nAk,nCk,sAk,sCk
+  TYPE(lstensor),intent(in)       :: Kmat
+  !local
+  integer :: maxBat,maxAng        
+  nAk = Kmat%LSAO(indAC)%nLocal(1) 
+  nCk = Kmat%LSAO(indAC)%nLocal(2)
+  maxBat = Kmat%LSAO(indAC)%maxBat
+  maxAng = Kmat%LSAO(indAC)%maxAng
+  sAk = Kmat%LSAO(indAC)%startLocalOrb(1+(batchA-1)*maxAng) - 1 
+  sCk = Kmat%LSAO(indAC)%startLocalOrb(1+(batchC-1)*maxAng+maxAng*maxBat) - 1
+end subroutine determineDimInfoKMDM
 
 END MODULE thermite_distributeK
 

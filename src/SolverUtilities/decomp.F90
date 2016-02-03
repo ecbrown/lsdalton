@@ -397,7 +397,7 @@ contains
 
    if (decomp%cholesky_decomp .or. ndim < 3) then
       !print *, "Preparing to do cholesky decomposition..."
-      write (decomp%lupri,*) "Preparing to do cholesky decomposition..."
+      write (decomp%lupri,'(4X,A)') "Preparing to do cholesky decomposition..."
       call mat_chol(decomp%S,decomp%U)
       IF(.NOT.decomp%decompMatInit_U)call lsquit('Decomp: decomp%U not set',-1)
       IF(.NOT.decomp%decompMatInit_U_inv)call lsquit('Decomp: decomp%U_inv not set',-1)
@@ -405,7 +405,7 @@ contains
       call lstimer('CHOLDC',tmstart,tmend,decomp%lupri)
    else if (decomp%lowdin_diagonalize) then
       !print *, "Preparing to do S^1/2 decomposition..."
-      write (decomp%lupri,*) "Preparing to do S^1/2 decomposition..."
+      write (decomp%lupri,'(4X,A)') "Preparing to do S^1/2 decomposition..."
 
       if(decomp%cfg_unres) call lsquit('lowdin it not tested for unres',decomp%lupri)
 
@@ -415,14 +415,14 @@ contains
       call lstimer('LWDIAG',tmstart,tmend,decomp%lupri)
    else if (decomp%lowdin_iterative) then
       !print *, "Preparing to do iterative S^1/2 decomposition..."
-      write (decomp%lupri,*) "Preparing to do iterative S^1/2 decomposition..."
+      write (decomp%lupri,'(4X,A)') "Preparing to do iterative S^1/2 decomposition..."
       call lowdin_schulz(decomp%S,decomp%U,decomp%U_inv,decomp%lupri)
 !      call lsquit('Brano needs to add qblas routines to lsdalton own math lib',-1)
       call lstimer('LWITER',tmstart,tmend,decomp%lupri)
 
    else if (decomp%lowdin_qiterative) then
       !print *, "Preparing to do iterative S^1/2 decomposition..."
-      write (decomp%lupri,*) "Preparing to do iterative S^1/2 decomposition in quadruple precision..."
+      write (decomp%lupri,'(4X,A)') "Preparing to do iterative S^1/2 decomposition in quadruple precision..."
 
 ! Quadruple precision not supported by gfortran-4.1.1
 #ifndef VAR_OPEN64
@@ -450,6 +450,7 @@ contains
      &     'No type of decomposition specified '
           CALL lsQUIT(' No type of decomposition specified ',decomp%lupri)
    endif
+   write (decomp%lupri,*)' '
 
     if (decomp%lcv_basis) then
       !compute  U = lc_CMO*(lc_CMO'*S*lc_CMO)^-0.5

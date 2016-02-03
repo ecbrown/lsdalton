@@ -103,13 +103,13 @@ subroutine print_grid_maxmem(lupri,max_mem_used,STRING)
   character(len=20) :: trimstring
   trimstring = adjustl(string)
   if (max_mem_used < 100) then !Divide by 1 to typecast real
-     WRITE(LUPRI,'("  Max allocated memory, ", a20, f9.3, " Byte")') trimstring, max_mem_used/1.0E0_realk
+     WRITE(LUPRI,'(4X,"Max allocated memory, ", a20, f9.3, " Byte")') trimstring, max_mem_used/1.0E0_realk
   else if (max_mem_used < 1000000) then
-     WRITE(LUPRI,'("  Max allocated memory, ", a20, f9.3, " kB")') trimstring, max_mem_used/1024.0E0_realk
+     WRITE(LUPRI,'(4X,"Max allocated memory, ", a20, f9.3, " kB")') trimstring, max_mem_used/1024.0E0_realk
   else if (max_mem_used < 1000000000) then
-     WRITE(LUPRI,'("  Max allocated memory, ", a20, f9.3, " MB")') trimstring, max_mem_used/(1024.0E0_realk*1024.0E0_realk)
+     WRITE(LUPRI,'(4X,"Max allocated memory, ", a20, f9.3, " MB")') trimstring, max_mem_used/(1024.0E0_realk*1024.0E0_realk)
   else
-     WRITE(LUPRI,'("  Max allocated memory, ", a20, f9.3, " GB")') &
+     WRITE(LUPRI,'(4X,"Max allocated memory, ", a20, f9.3, " GB")') &
       & trimstring, max_mem_used/(1024.0E0_realk*1024.0E0_realk*1024.0E0_realk)
   endif
 end subroutine print_grid_maxmem

@@ -13,6 +13,11 @@ use io
 use io_type
 use memory_handling
 use integraloutput_type
+
+private
+
+public :: linsolv_df
+
 CONTAINS
 
 !> \brief  Driver for the density-fitting linear-equation solver, A c = b. Includes the calculation

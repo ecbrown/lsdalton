@@ -2,6 +2,7 @@
 !> Contains lstensor structure and associated subroutines
 MODULE LSTENSOR_TYPETYPE
   use precision
+  use AO_TypeType
   TYPE SLSAOTENSOR
      INTEGER :: nelms
      INTEGER(kind=short),pointer :: selms(:)
@@ -45,6 +46,7 @@ MODULE LSTENSOR_TYPETYPE
 #ifdef VAR_MPI
      TYPE(GLOBALLSAOTENSOR),pointer :: G_LSAO(:)
 #endif
+     TYPE(AOITEMPOINTER) :: AO(4)
      TYPE(LSAOTENSOR),pointer :: LSAO(:)
      TYPE(SLSAOTENSOR),pointer :: SLSAO(:)
      INTEGER :: nAtom(4)

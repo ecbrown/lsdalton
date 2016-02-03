@@ -14,6 +14,7 @@ use ThermiteMem_module
 use OverlapType
 use integral_type
 use lstensor_typetype
+use memory_handling
 TYPE Allocitem
 Integer        :: maxPrimAngmomLHS(20)    !used for Rtuv-tensor
 Integer        :: maxPrimAngmomRHS(20)    !used for Rtuv-tensor
@@ -98,6 +99,28 @@ LOGICAL                :: Jengine
 TYPE(TUVitem),pointer  :: TUV
 END TYPE Integralitem
 
+private 
+
+public :: Integralitem, Allocitem, SET_OVERLAP, MEM_OVERLAP, &
+     & MEM_SINGLE_OVERLAP, MEM_ORBITAL, MEM_OVERLAP1, getDerivComp, &
+     & INIT_OVERLAP, MEM_INIT_OVERLAP, ALLOC_OVERLAP, ALLOC_ORBITAL, &
+     & SetPassOrbitals, FinalizePass, FREE_OVERLAP, SET_FTUV, SETUPFTUVS1, &
+     & ftuvbasiscontraction, ftuvbasiscontraction_ca, GET_NPRIMITIVES, &
+     & SET_ORBITAL, PRINT_OVERLAP, PRINT_ORBITAL, BuildEcoeffTensor, &
+     & BuildEcoeffTensor_PA, DERLONDON_ETIJ, BuildEcoeffTensor_PA_old, &
+     & PrintContractEcoeff, SphericalTransformation, &
+     & SphericalTransformation_PA, SphericalTransformation1, &
+     & SphericalTransformation2, Buildsphericaltransformation, &
+     & PrintSphericalTransformation, ConstructContraction_PA, &
+     & PrintOverlapContraction, GET_ECOEFF, CART_ECOEFFS, ECOEF_ICASES, &
+     & ECOEF_IJCASES, PRN_ECOEFFS, PRN_ECINFO, HERM_ECOEFFS, &
+     & ECOEF_ICASES_HERM, ECOEF_IJCASES_HERM, SET_FTUVbatches, AddODtoFTUV, &
+     & InitFTUVbatches, MemFTUVbatches, SelectODTypesFromODbatch, &
+     & GET_NPRIM_FROM_ODBATCH, INIT_PASS, PrintTensor, GET_IJK, &
+     & SelectODPassTypes2, Allocitem_free, Allocitem_alloc, &
+     & ALLOCITEM_COLLECT, Allocitem_init, Allocitem_zero, Allocitem_print, &
+     & SET_ALLOC, INIT_PASS_FROM_OVERLAP, MEM_PASS_FROM_OVERLAP, &
+     & getTotalGeoComp, getODgeoComp
 CONTAINS
 !> \brief One of two routines to set up the overlap (and the two corresponding orbitals) from the OD-batch
 !> \author S. Reine and T. Kjaergaard
@@ -115,7 +138,6 @@ CONTAINS
 !> \param side The side ('LHS' or 'RHS')
 !> Simen: either remove side or iElectron!!!
 SUBROUTINE SET_OVERLAP(P,Input,sharedTUV,Integral,ODB,IELECTRON,LUPRI,IPRINT,DoAlloc)
-use memory_handling
 Implicit none
 TYPE(IntegralInput),target,intent(in) :: Input
 TYPE(IntegralItem),intent(inout)      :: Integral
@@ -993,7 +1015,6 @@ END SUBROUTINE MEM_INIT_OVERLAP
 !> \param geoOrder maximum geometrical differential order
 !> \param ndmat the number of density matrices
 SUBROUTINE ALLOC_OVERLAP(P,nprim12,npass,nAng,allocFTUV,nTUV,geoOrder,ndmat,ielectron)
-use memory_handling
 IMPLICIT NONE
 TYPE(Overlap)    :: P
 INTEGER          :: nprim1,nprim2,npass,nAng,nTUV,geoORder,ndmat,nprim12,ielectron
@@ -1063,7 +1084,6 @@ END SUBROUTINE ALLOC_OVERLAP
 !> \param maxA the maximum number of spherical transformation matrices
 !> \param FTUVorb flag to determine if this is a FTUV orbital
 SUBROUTINE ALLOC_ORBITAL(Orb,maxprim,npass,maxangmom,maxA,FTUVorb,ielectron)
-use memory_handling
 IMPLICIT NONE
 TYPE(Orbital) :: Orb
 Integer :: maxprim,maxangmom,maxA,npass,ielectron
@@ -1289,7 +1309,6 @@ END SUBROUTINE FREE_OVERLAP
 !> \param LUPRI the logical unit number for the output file
 !> \param IPRINT the printlevel, determining how much output should be generated
 SUBROUTINE SET_FTUV(P,Input,Integral,LUPRI,IPRINT)
-use memory_handling
 Implicit none
 TYPE(Overlap)       :: P
 TYPE(IntegralInput) :: Input
@@ -1859,7 +1878,6 @@ END SUBROUTINE PRINT_ORBITAL
 !> \param LUPRI the logical unit number for the output file
 !> \param IPRINT the printlevel, determining how much output should be generated
 SUBROUTINE BuildEcoeffTensor(TUV,P,signP,Ecoeffs,lm,Nijk,tuvP,nP,iAngmom,der,nPasses,LUPRI,IPRINT,nOperatorComp)
-use memory_handling
 implicit none
 TYPE(TUVitem)      :: TUV
 TYPE(Overlap)      :: P
@@ -3460,7 +3478,6 @@ END SUBROUTINE MemFTUVbatches
 !> \param side LHS or RHS specification
 SUBROUTINE SelectODTypesFromODbatch(ODtypeIndex,Alloc,ODB,nBatches,&
      &nODTypes,TypeOverlapindex,INPUT,IPRINT,LUPRI,SIDE)
-use memory_handling
 implicit none
 type(allocitem) :: alloc
 Integer       :: nBatches,nODTypes,IPRINT,LUPRI
@@ -3637,7 +3654,7 @@ DO IODtype=1,nODTypes
    IF(N.NE.TypeOverlapindex(IODtype)%dim)call lsquit('error in selectodtype',lupri)
 ENDDO
 
-IF (IPRINT.GT. 0) THEN
+IF (IPRINT.GT. 1) THEN
    CALL LSHEADER(LUPRI,'Output from SelectODTypesFromODbatch')
    WRITE(LUPRI,'(1X,A,I5)') 'Number of OD-batches', nBatches
    WRITE(LUPRI,'(1X,A,I5)') 'Number of ODtypes   ', nODTypes
@@ -4005,7 +4022,6 @@ END SUBROUTINE GET_IJK
 !> \param iprint The print level (the higher the more information)
 !> \param lupri The default print unit
 SUBROUTINE SelectODPassTypes2(ODpassesIndex,PassTypeOverlapindex,Q,nBatches,nPassTypes,alloc,input,IPRINT,LUPRI)
-use memory_handling
 implicit none
 Integer       :: nBatches,nPassTypes,IPRINT,LUPRI
 Integer       :: ODpassesIndex(nBatches)

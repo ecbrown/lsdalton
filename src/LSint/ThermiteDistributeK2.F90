@@ -17,6 +17,14 @@ MODULE thermite_distributeK2
   use thermite_OD
   use LSTENSOR_OPERATIONSMOD
   use OverlapType
+  use integraloutput_typetype
+  use integral_type
+  use LSTENSOR_typetype
+  use thermite_distributeGen
+  use memory_handling
+  private
+
+  public :: distributeKgrad, distributeKcont, distributemagKcont
 
 CONTAINS
 !> \brief Distribute exchange-type integrals

@@ -22,11 +22,12 @@
 set(LSUTIL_PRECISION_SOURCES
     src/lsutil/ls_precision.F90
     src/lsutil/lsmpi_mod.F90
-    src/lsutil/lsmpiParam.F90
     )
 set(LSUTIL_MATRIXM_SOURCES
+    src/lsutil/lsmpiParam.F90
     src/lsutil/matrix_module.F90
     src/lsutil/LSmatrixType.F90
+    src/lsutil/lsmpiTypeParam.F90
     )
 #These files are only allowed to use precision or Matrix_module
 #Usually these only contain type definitians
@@ -37,8 +38,8 @@ set(LSUTIL_COMMON_C_SOURCES
 set(LSUTIL_TYPE_SOURCES
     src/lsutil/file-operations.F90
     src/lsutil/ls_parameters.F90
+    src/lsutil/AOType.F90
     src/lsutil/fundamental.F90
-    src/lsutil/lstensorType.F90
     src/lsutil/dftType.F90
     src/lsutil/gpu_devices.F90
     src/lsutil/rsp-typedef.F90
@@ -52,7 +53,7 @@ set(LSUTIL_TYPE_SOURCES
 #These are allowed to depend on the above files
 set(LSUTIL_COMMON_SOURCES2
     src/lsutil/IntegralOutputType.F90
-    src/lsutil/AOType.F90
+    src/lsutil/lstensorType.F90
     )
 
 set(LSUTIL_COMMON_SOURCES3
@@ -77,11 +78,17 @@ set(LSUTIL_COMMON_SOURCES6
     )
 
 set(LSUTIL_COMMON_SOURCES7
+    src/lsutil/workarounds.F90
     src/lsutil/crayio_util.F90
     src/lsutil/memory.F90
+    src/lsutil/lsmpiBcast.F90
+    src/lsutil/lsmpiSendRecv.F90
+    src/lsutil/lsmpiReduction.F90
     )
 
 set(LSUTIL_COMMON_SOURCES8
+    src/lsutil/lsmpiBuffer.F90
+    src/lsutil/lsmpiOneSided.F90
     src/lsutil/lsmpiType.F90
     src/lsutil/common_utilities.F90
     )
@@ -102,6 +109,7 @@ set(LSUTIL_MATRIXU_SOURCES
     src/lsutil/mat-operations-aux.F90
     src/lsutil/matrix_utilities.F90
     src/lsutil/matp-operations-essential.F90
+    src/lsutil/lsmatop_dense.F90
     )
 set(LSUTIL_TYPEOP_SOURCES
     src/lsutil/SphCartMatrices.F90
@@ -109,11 +117,9 @@ set(LSUTIL_TYPEOP_SOURCES
     src/lsutil/gridgeneration_memory.F90
     src/lsutil/lapack_interface.F90
     src/lsutil/TestMPI.F90
-    src/lsutil/lsmatop_dense.F90
     src/lsutil/grid_utilities.F90
     src/lsutil/mat3dim.F90
     src/lsutil/papi.F90
-    src/lsutil/dec_workarounds.F90
     src/lsutil/response_prop_op.F90
     src/lsutil/AO_operations.F90
     src/lsutil/Molecule_operations.F90
@@ -127,11 +133,11 @@ set(LSUTIL_TYPEOP_SOURCES
     src/lsutil/dftMem.F90
     src/lsutil/Basisinfo_operations.F90
     src/lsutil/IntegralOutput_operations.F90
+    src/lsutil/lsutil_scalapack.F90
     src/lsutil/TYPE-OP.F90
     src/lsutil/GCtrans.F90
     src/lsutil/Build_AOBATCH.F90
     )
-#The Files above this line have been made private. TK
 set(LSUTILLIB_SOURCES
     src/lsutil/lowdin.F90
     src/lsutil/AtomicSparse.F90
@@ -263,6 +269,7 @@ set(DEC_SOURCES
     src/deccc/snoop_tools.F90
     src/deccc/decmpi.F90
     src/deccc/decmpiSlave.F90
+    src/deccc/ricc2.F90
     )
 set(GEOOPT_SOURCES
     src/geomopt/LSopt-input.F90

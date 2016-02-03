@@ -27,18 +27,23 @@ module lsmpi_op
   use integraloutput_typetype, only: INTEGRALOUTPUT
   use dft_type,only: mpicopy_DFTparam
 #ifdef VAR_MPI
-  use lsmpi_type, only: ls_mpibcast, lsmpi_reduction, ls_mpisendrecv, &
-       & ls_mpi_buffer, lsmpi_local_reduction, get_rank_for_comm, &
-       & get_size_for_comm, ls_mpiInitBuffer, ls_MpiFinalizeBuffer, &
-       & lsmpi_print, lsmpi_default_mpi_group, lsmpi_finalize, lsmpi_barrier,&
-       & ls_mpiinitbufferaddtobuffer,printmpibuffersizes,ls_mpiModbuffersizes
+  use lsmpi_typeParam, only: get_rank_for_comm, lsmpi_barrier, lsmpi_myfail
+  use lsmpi_Bcast,only: ls_mpibcast 
+  use lsmpi_SendRecv,only: ls_mpisendrecv
+  use lsmpi_ReductionMod, only: lsmpi_reduction,lsmpi_local_reduction
+  use lsmpi_type, only: get_size_for_comm, &
+       & lsmpi_print, lsmpi_default_mpi_group, lsmpi_finalize
+  use lsmpi_Buffer, only: ls_mpi_buffer,ls_mpiInitBuffer,ls_MpiFinalizeBuffer,&
+  & ls_mpiinitbufferaddtobuffer,ls_mpiModbuffersizes
   use infpar_module
   use lsmpi_module
   use lsmpi_param
 #else
-  use lsmpi_type, only: ls_mpi_buffer, get_rank_for_comm, get_size_for_comm, &
+  use lsmpi_typeParam, only: get_rank_for_comm
+  use lsmpi_type, only: get_size_for_comm
+  use lsmpi_Buffer, only: ls_mpi_buffer, &
        & ls_mpiInitBuffer, ls_MpiFinalizeBuffer,&
-       & ls_mpiinitbufferaddtobuffer,printmpibuffersizes,ls_mpiModbuffersizes
+       & ls_mpiinitbufferaddtobuffer,ls_mpiModbuffersizes
   use lsmpi_param, only: LSMPIBROADCAST
 #endif
   use screen_mod
@@ -112,6 +117,24 @@ module lsmpi_op
   type(lstask),pointer :: rhs_current
   TYPE(molecularOrbitalInfo) :: orbInfo(4)
   END TYPE LS_TASK_MANAGER
+
+  private
+
+  public :: LS_TASK_MANAGER, LSMPI_TASK_LIST, LS_TASKS, LSTASK,LSTASK_p,&
+       & LSMPI_ALLOC_DALTONINPUT, mpicopy_lsitem, mpicopy_daltoninput, &
+       & mpicopy_setting, TestMPIcopySetting, mpicopy_screen, &
+       & mpicopy_screenchain, TestMPIcopyScreen, lsmpi_isend_lstmemrealkbuf, &
+       & lsmpi_probe_and_irecv_add_lstmemrealkbuf, &
+       & lsmpi_blocking_recv_add_lstmemrealkbuf, mpicopy_lstensor, &
+       & mpicopy_slsaotensor, mpicopy_lsaotensor, mpicopy_output, &
+       & MPICOPY_INTEGRALCONFIG, mpicopy_scheme, lsmpi_lstensor_reduction, &
+       & lstensor_buffer, mpicopy_molecule, mpicopy_atom, mpicopy_basissetinfo,&
+       & mpicopy_GaussianGeminal, mpicopy_reduced_screen_info, &
+       & init_slave_timers, get_slave_timers, &
+       & mem_init_background_alloc_all_nodes, &
+       & mem_free_background_alloc_all_nodes, &
+       & mem_change_background_alloc_all_nodes
+
 contains
 !> \brief mpi alloc the daltoninput structure
 !> \author S. Reine and T. Kjaergaard
@@ -606,16 +629,9 @@ call set_lstmemrealkbufferpointer(lstmem_index,buffer,nbuffer)
 COUNT = nbuffer
 IF(nbuffer.GT.HUGE(COUNT))call lsquit('64 bit error in lsmpi_isend_lstmemrealkbuf',-1)
 call MPI_ISEND(buffer,COUNT,MPI_DOUBLE_PRECISION,RCVNODE,TAG,comm,request,ierr)
-IF(IERR.NE.MPI_SUCCESS)THEN
-   call lsquit('MPI_ISEND ERROR',-1)
-!   print*,'MPI_ERR_COMM',MPI_ERR_COMM
-!   print*,'MPI_ERR_COUNT',MPI_ERR_COUNT
-!   print*,'MPI_ERR_TYPE',MPI_ERR_TYPE
-!   print*,'MPI_ERR_TAG',MPI_ERR_TAG
-!   print*,'MPI_ERR_RANK',MPI_ERR_RANK
-!   print*,'MPI_ERR_INTERN',MPI_ERR_INTERN
-ENDIF
+IF(ierr.NE.MPI_SUCCESS)CALL LSMPI_MYFAIL(IERR)
 call MPI_Request_free(request,ierr)
+IF(ierr.NE.0)CALL LSMPI_MYFAIL(IERR)
 !call MPI_WAIT(request,ierr)
 end subroutine lsmpi_isend_lstmemrealkbuf
 
@@ -640,8 +656,10 @@ COUNT = nbuffer
 MessageRecieved = .TRUE.
 MessageRecievedW = .TRUE.
 ALLOC=.FALSE.
+ierr=0
 DO WHILE(MessageRecievedW)
    call MPI_IPROBE(MPI_ANY_SOURCE,TAG,comm,MessageRecieved,lsmpi_status,ierr)
+   IF(ierr.NE.0)CALL LSMPI_MYFAIL(IERR)
    MessageRecievedW = MessageRecieved 
    IF(MessageRecievedW)THEN
       IF(.NOT.ALLOC)THEN
@@ -651,10 +669,17 @@ DO WHILE(MessageRecievedW)
       !get the sender ID
       j = lsmpi_status(MPI_SOURCE)
       call MPI_GET_COUNT(lsmpi_status, MPI_DOUBLE_PRECISION, COUNT2,IERR)
+      IF(ierr.NE.0)CALL LSMPI_MYFAIL(IERR)
+
       IF(COUNT2.NE.COUNT)CALL LSQUIT('COUNT WRONG IN lsmpi_probe_and_irecv_add_lstmemrealkbuf ',-1)
       inputMessageRecieved(j+1) = .TRUE.
+
       call MPI_IRECV(buffer2,COUNT,MPI_DOUBLE_PRECISION,J,TAG,MPI_COMM_WORLD,request,ierr)
+      IF(ierr.NE.0)CALL LSMPI_MYFAIL(IERR)
+
       call MPI_Request_free(request,ierr) 
+      IF(ierr.NE.0)CALL LSMPI_MYFAIL(IERR)
+
 !      call MPI_WAIT(request,ierr)
       !add to buffer
       do I=1,COUNT
@@ -700,15 +725,18 @@ DO WHILE(.NOT.ALLMessageRecieved)
    ENDIF
    !blocking Recv   
    call MPI_PROBE(MPI_ANY_SOURCE,TAG,comm,lsmpi_status,ierr)
+   IF(ierr.NE.0)CALL LSMPI_MYFAIL(IERR)
    !get the sender ID
    j = lsmpi_status(MPI_SOURCE)
    call MPI_GET_COUNT(lsmpi_status, MPI_DOUBLE_PRECISION, COUNT2,IERR)
+   IF(ierr.NE.0)CALL LSMPI_MYFAIL(IERR)
    IF(COUNT2.NE.COUNT)THEN
       print*,'COUNT',COUNT,'infpar%mynm',infpar%mynum
       print*,'COUNT2',COUNT2,'infpar%mynm',infpar%mynum
       call lsquit('COUNT WRONG lsmpi_blocking_recv_add_lstmemrealkbuf',-1)
    ENDIF
    call MPI_RECV(buffer2,COUNT,MPI_DOUBLE_PRECISION,J,TAG,comm,lsmpi_status,ierr)
+   IF(ierr.NE.0)CALL LSMPI_MYFAIL(IERR)
    !add to buffer
    do K=1,COUNT
       buffer(K)=buffer(K)+buffer2(K) 
@@ -1223,6 +1251,10 @@ IF(isAssociated)THEN
 ELSE
    IF(SLAVE)NULLIFY(output%postprocess)
 ENDIF
+
+call LS_MPI_BUFFER(output%memdistResultTensor,Master)
+call LS_MPI_BUFFER(output%MemDistMatrix,Master)
+call LS_MPI_BUFFER(output%MemDistInt,4,Master)
 
 END SUBROUTINE mpicopy_output
 

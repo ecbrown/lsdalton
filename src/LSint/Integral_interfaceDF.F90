@@ -1,7 +1,7 @@
 MODULE IntegralInterfaceModuleDF
   use precision
-  use TYPEDEFTYPE,only : LSSETTING
   use Typedef  
+  use TypedefTYPE  
   use Matrix_module
   use Matrix_Operations
   use LSparameters
@@ -9,6 +9,8 @@ MODULE IntegralInterfaceModuleDF
   use ls_Integral_Interface
   use IO
   use molecule_module
+  use molecule_typetype
+  use molecule_type
   use pari_mod
   use mat3d_mod
   use lstensor_operationsmod
@@ -23,6 +25,8 @@ MODULE IntegralInterfaceModuleDF
   use iso_c_binding
   use f12_module
   use integraloutput_type
+  use mat3d_mod
+  use mat2d_mod
 !  use,intrinsic :: iso_c_binding,only:c_f_pointer, c_loc,C_PTR
   use ThermiteIntTransform_module
   public :: II_get_df_coulomb_mat,II_get_df_J_gradient, &
@@ -1906,7 +1910,6 @@ end subroutine symmetrizeKfull_3cContrib
 !> \param D the density matrix
 !> \param F the coulomb matrix
 SUBROUTINE II_get_regular_df_coulomb_mat(LUPRI,LUERR,SETTING,D,F,ndmat)
-!use linsolvdf
 IMPLICIT NONE
 TYPE(MATRIX),target   :: D(ndmat),F(ndmat)
 TYPE(LSSETTING)       :: SETTING
@@ -3221,14 +3224,15 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
           & '3 center RI: Allocating AO (alpha|CD)',dim1*n1*n2*8E-9_realk,' GB'
      w1size = dim1*n1*n2
      IF(use_bg_buf)THEN
-        IF(MemDebugPrint)print*,'w1size=',dim1,'*',n1,'*',n2,'=',dim1*n1*n2
+        IF(MemDebugPrint)print*,'w1size=',dim1,'*',n1,'*',n2,'=',w1size
         IF(MemDebugPrint)print*,'BG: Before b FullAlphaCD of size=',w1size
         IF(MemDebugPrint)call printBGinfo()
         call mem_pseudo_alloc(FullAlphaCD, w1size)
      ELSE
-        IF(MemDebugPrint)print*,'w1size=',dim1,'*',n1,'*',n2,'=',dim1*n1*n2
+        IF(MemDebugPrint)print*,'w1size=',dim1,'*',n1,'*',n2,'=',w1size
         IF(MemDebugPrint)print*,'STD: Before b FullAlphaCD of size=',w1size
-        IF(MemDebugPrint)call stats_globalmem(6)
+        IF(MemDebugPrint)call stats_globalmem(6) 
+        !wrong somehow the Max allocated memory shrinks
         call mem_alloc(FullAlphaCD,w1size,'IIDF3C:FullAlphaCD2')
      ENDIF
      call ls_dzero8(FullAlphaCD,w1size)
@@ -3300,7 +3304,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
         IF(use_bg_buf)THEN
            !do nothing
         ELSE
-           IF(MemDebugPrint)print*,'STD: Dealloc FullAlphaCD size(FullAlphaCD)=',size(FullAlphaCD)
+           IF(MemDebugPrint)print*,'STD: Dealloc FullAlphaCD size(FullAlphaCD)=',size(FullAlphaCD,kind=long)
            call mem_dealloc(FullAlphaCD)
            IF(MemDebugPrint)print*,'STD: Before FullAlphaCD w1size=',w1size
            IF(MemDebugPrint)call stats_globalmem(6)
@@ -3316,14 +3320,14 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
            !This looks weird but FullAlphaCD is currently pointing to the first 1:dim1*n1*n2 elements
            !of a "permanent" memory array. I only need the first 1:dim1*nMO1*nMO2 elements
            !so I shrink the array dimension by deassociating (NOT deallocating) and reassociate
-           IF(MemDebugPrint)print*,'BG: Before dealloc FullAlphaCD of size=',Size(FullAlphaCD)
+           IF(MemDebugPrint)print*,'BG: Before dealloc FullAlphaCD of size=',Size(FullAlphaCD,kind=long)
            IF(MemDebugPrint)call printBGinfo()
            call mem_pseudo_dealloc(FullAlphaCD)
            IF(MemDebugPrint)print*,'BG: Before alloc FullAlphaCD of size=',w1size
            IF(MemDebugPrint)call printBGinfo()
            call mem_pseudo_alloc(FullAlphaCD, w1size)
         ELSE
-           IF(MemDebugPrint)print*,'STD: Dealloc TmpAlphaCD=',size(TmpAlphaCD)
+           IF(MemDebugPrint)print*,'STD: Dealloc TmpAlphaCD=',size(TmpAlphaCD,kind=long)
            call mem_dealloc(TmpAlphaCD)
         ENDIF
      ENDIF
@@ -3333,7 +3337,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
   call FreeThermiteIntTransform(use_bg_buf)
   IF(RestricedSize)THEN
      IF(use_bg_buf)THEN
-        IF(MemDebugPrint)print*,'BG: Before dealloc w0 of size=',size(w0)
+        IF(MemDebugPrint)print*,'BG: Before dealloc w0 of size=',size(w0,kind=long)
         IF(MemDebugPrint)call printBGinfo()
         call mem_pseudo_dealloc(w0)
         nullify(setting%output%ResultMat)

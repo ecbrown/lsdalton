@@ -14,10 +14,16 @@ use LSparameters
 use precision
 use TYPEDEF
 use TYPEDEFTYPE
+use BUILDAOBATCH
 use dft_type
 use dft_typetype
 use LSmatrix_type
 use basis_typetype
+use lstiming
+use math_fun
+#ifdef VAR_MPI
+use infpar_module
+#endif
 ! Notes 
 ! OLD NOTATION !   NEW NOTATION
 !==========================================================
@@ -36,8 +42,7 @@ CONTAINS
 !> \author T. Kjaergaard
 !> \date 2010
 SUBROUTINE II_ABSVALINT(LUPRI,IPRINT,SETTING,CMAT1,CMAT2,NBAST,NMO1,NMO2,&
-     & ABSVALOVERLAP,USE_MPI,DFTHRI,SameCmat)
-use BUILDAOBATCH
+     & ABSVALOVERLAP,USE_MPI,DFTHRI,SameCmat,DOI)
 IMPLICIT NONE
 INTEGER,intent(in)     :: LUPRI,IPRINT,NBAST,NMO1,nMO2
 REAL(REALK),intent(in) :: CMAT1(NBAST,NMO1)
@@ -46,6 +51,7 @@ REAL(REALK),intent(inout) :: ABSVALOVERLAP(NMO1,NMO2)
 TYPE(LSSETTING) :: SETTING
 LOGICAL         :: USE_MPI !use MPI ?
 LOGICAL,intent(in) :: SameCmat !Cmat1 and Cmat2, same?
+LOGICAL,intent(in) :: DOI !do differentail overlap integral
 TYPE(BASINF)  :: BAS
 integer :: igrid,GRIDDONE
 REAL(REALK),parameter :: D0=0E0_realk
@@ -58,7 +64,7 @@ CALL BUILD_BASINF(LUPRI,IPRINT,BAS,SETTING,GRIDDONE,.FALSE.)
 CALL II_ABSVALINT1(LUPRI,IPRINT,CMAT1,CMAT2,NBAST,NMO1,nMO2,BAS,&
      &ABSVALOVERLAP,SETTING%SCHEME%noOMP,USE_MPI,setting%numnodes,setting%node,&
      &DFTHRI,SETTING%scheme%DFT%GridObject(igrid),maxNactbast,&
-     &GRIDITERATIONS,SameCmat)
+     &GRIDITERATIONS,SameCmat,DOI)
 CALL FREE_BASINF(BAS)
 dft_maxNactbast(igrid) = maxNactbast
 dft_GRIDITERATIONS(igrid) = GRIDITERATIONS
@@ -72,7 +78,7 @@ END SUBROUTINE SET_ABSVAL_MXBLLEN
 
 SUBROUTINE II_ABSVALINT1(LUPRI,IPRINT,CMAT1,CMAT2,NBAST,NMO1,nMO2,BAS,&
      &ABSVALOVERLAP,noOMP,USE_MPI,numnodes,node,DFTHRI,GridObject,&
-     &maxNactbast,GRIDITERATIONS,SameCmat) 
+     &maxNactbast,GRIDITERATIONS,SameCmat,DOI) 
 IMPLICIT NONE
 !> the logical unit number for the output file
 INTEGER,intent(in) :: LUPRI
@@ -92,6 +98,8 @@ TYPE(BASINF),intent(INOUT)  :: BAS
 REAL(REALK),intent(in) :: DFTHRI
 !> same Cmat1 and Cmat2
 logical,intent(in) :: SameCmat
+!> do differentail overlap integral
+LOGICAL,intent(in) :: DOI 
 !> 
 real(realk),intent(inout) :: ABSVALOVERLAP(NMO1,NMO2)
 !> shoould OpenMP be deactivated
@@ -206,7 +214,7 @@ CALL II_ABSVAL_GRID_LOOP(GridObject%NBUFLEN,IT,nbast,nmo1,nmo2,maxNactbast,&
      & BAS%CENT,ABSVALOVERLAP,DFThri,CMAT1,CMAT2,BAS%PRIEXPSTART,lupri,&
      & BAS%mxprim,BAS%shellangmom,MMM,BAS%maxangmom,BAS%nstart,BAS%priexp,&
      & spsize,sphmat,spsize2,spindex,LVALUE,MVALUE,NVALUE,noOMP,&
-     & node,GridObject%Id,SameCmat)
+     & node,GridObject%Id,SameCmat,DOI)
 call mem_dft_dealloc(SPHMAT)
 call mem_dft_dealloc(SPINDEX)
 call mem_dft_dealloc(LVALUE)
@@ -219,7 +227,7 @@ SUBROUTINE II_ABSVAL_GRID_LOOP(NBUFLEN,IT,nbast,nmo1,nmo2,maxNactbast,maxnshell,
      & DFThri,CMAT1,CMAT2,PRIEXPSTART,lupri,&
      & mxprim,shellangmom,MMM,maxangmom,nstart,priexp,spsize,&
      & sphmat,spsize2,spindex,LVALUE,MVALUE,NVALUE,noOMP,node,&
-     & GridId,SameCmat)
+     & GridId,SameCmat,DOI)
 implicit none
 integer,intent(in) :: LUPRI,MAXNSHELL,nbast,NBUFLEN,gridid,nmo1,nmo2
 integer :: IT
@@ -249,6 +257,8 @@ REAL(REALK),intent(in):: CENT(3,MAXNSHELL)
 real(realk),intent(inout) :: ABSVALOVERLAP(NMO1,NMO2)
 !> threshold for value of GAOs
 REAL(REALK),intent(in) :: DFTHRI
+!>do differentail overlap integral
+LOGICAL  :: DOI
 !> shoould OpenMP be deactivated
 LOGICAL  :: noOMP
 !> the index to start in PRIEXP(MXPRIM) for a given shell index 
@@ -302,7 +312,7 @@ IF(.NOT.noOMP) call mem_dft_TurnONThread_Memory()
 !$OMP tid,nthreads,TMP,TMP2) SHARED(ushells,CC,CCSTART,CCINDEX,CENT,Cmat1,Cmat2,&
 !$OMP PRIEXPSTART,shellangmom,MMM,maxangmom,nstart,priexp,spsize,spsize2,sphmat,&
 !$OMP spindex,ABSVALOVERLAP,noOMP,NBUFLEN,it,lupri,nbast,nmo1,nmo2,maxnshell,mxprim,&
-!$OMP dfthri,LVALUE,MVALUE,NVALUE,MaxNactBast,lugrid,SameCmat)
+!$OMP dfthri,LVALUE,MVALUE,NVALUE,MaxNactBast,lugrid,SameCmat,DOI)
 IF(.NOT.noOMP) call init_dft_threadmemvar()
 #ifdef VAR_OMP
 nthreads=OMP_GET_NUM_THREADS()
@@ -357,12 +367,12 @@ DO XX=1+tid,IT,nthreads
       IF(SameCmat)THEN
          CALL ABSVALOVERLAP_WORKER(LUPRI,NCURLEN,NactBas,NBAST,NMO1,&
               & WEIGHT(IPT:IPT+NCURLEN-1),GAO(1:NCURLEN*NactBas),ACTIVE_CMAT1,myABSVALOVERLAP,&
-              & TMP(1:NCURLEN*NMO1),TMP2(1:NCURLEN*NMO1))  
+              & TMP(1:NCURLEN*NMO1),TMP2(1:NCURLEN*NMO1),DOI)  
       ELSE
          CALL ABSVALOVERLAP_WORKER12(LUPRI,NCURLEN,NactBas,NBAST,NMO1,NMO2,&
               & WEIGHT(IPT:IPT+NCURLEN-1),GAO(1:NCURLEN*NactBas),&
               & ACTIVE_CMAT1,ACTIVE_CMAT2,myABSVALOVERLAP,&
-              & TMP(1:NCURLEN*NMO1),TMP2(1:NCURLEN*NMO2))  
+              & TMP(1:NCURLEN*NMO1),TMP2(1:NCURLEN*NMO2),DOI)  
       ENDIF
    ENDDO
 ENDDO
@@ -391,7 +401,7 @@ CALL LSCLOSE(LUGRID,'KEEP')
 END SUBROUTINE II_ABSVAL_GRID_LOOP
 
 SUBROUTINE ABSVALOVERLAP_WORKER(LUPRI,NBLEN,Nactbast,NBAST,&
-     &  NMO,WEIGHT,GAOS,CMAT,ABSVALOVERLAP,TMP,TMP2)
+     &  NMO,WEIGHT,GAOS,CMAT,ABSVALOVERLAP,TMP,TMP2,DOI)
 IMPLICIT NONE
 !> the logical unit number for the output file
 INTEGER,intent(in) :: LUPRI
@@ -411,27 +421,57 @@ REAL(REALK),intent(in) :: GAOS(NBLEN,NACTBAST)
 REAL(REALK),intent(inout) :: CMAT(NACTBAST,NMO)
 !> The absolute valued Overlap matrix in MO
 REAL(REALK),intent(inout) :: ABSVALOVERLAP(NMO,NMO)
-! TEMPORARY MEM FROM WORK
+!> TEMPORARY MEM FROM WORK
 REAL(REALK),intent(inout) :: TMP(NBLEN,NMO) 
 REAL(REALK),intent(inout) :: TMP2(NBLEN,NMO)
-!
+!> Differential overlap integral 
+LOGICAL :: DOI
+
+! IF(DOI)THEN
+!     Calc: Int |f(r)|^2 * |g(r)|^2 dr  = sum_grid weight(grid) * |f(grid)|^2 * |g(grid)|^2
+! ELSE
+!     Calc: Int |f(r)| * |g(r)| dr   = sum_grid weight(grid) * |f(grid)| * |g(grid)|
+! ENDIF
 Integer :: J,K,IBL,IACT
-!MO Values on grid point 
+!MO Values on grid point (Contract AO values with MO coef): f(grid)
 !TMP(NBLEN,NMO) = GAO(NBLEN,NACTBAST)*CMAT(NACTBAST,NMO)
 CALL DGEMM('N','N',NBLEN,NMO,NACTBAST,1.0E0_realk,&
      &             GAOS,NBLEN,CMAT,NACTBAST,0.0E0_realk,&
      &             TMP,NBLEN)
+IF(DOI)THEN
+   ! First half-contraction of MO's with grid point weight 
+   ! Take absolute value of MO values squared and multiply with weights
+   ! |f(grid)|^2 * weight(grid) 
+   DO J=1,NMO
+      DO K=1, NBLEN
+         TMP(K,J) = ABS(TMP(K,J))*ABS(TMP(K,J))
+      ENDDO
+      DO K=1, NBLEN
+         TMP2(K,J)= WEIGHT(K)*TMP(K,J)
+      ENDDO
+   ENDDO
+ELSE
+   !
+   ! First half-contraction of MO's with grid point weight
+   ! Take absolute value of MO values and multiply with weights
+   ! |f(grid)| * weight(grid) 
+   DO J=1,NMO
+      DO K=1, NBLEN
+         TMP(K,J) = ABS(TMP(K,J))
+      ENDDO
+      DO K=1, NBLEN
+         TMP2(K,J)= WEIGHT(K)*TMP(K,J)
+      ENDDO
+   ENDDO
 
-! First half-contraction of MO's with grid point weight
-DO J=1,NMO
-   DO K=1, NBLEN
-      TMP(K,J) = ABS(TMP(K,J))
-   ENDDO
-   DO K=1, NBLEN
-      TMP2(K,J)= WEIGHT(K)*TMP(K,J)
-   ENDDO
-ENDDO
+ENDIF
 !  Second half-contraction of MO's with grid point weight
+!  IF(DOI)THEN
+!     DOI(f,g) = sum_grid (|f(grid)|^2 * weight(grid)) * |g(grid)|^2 
+!  ELSE
+!     ABSVAL(f,g) = sum_grid (|f(grid)| * weight(grid)) * |g(grid)|
+!  ENDIF
+
 !ABSVALOVERLAP(NMO,NMO) =+ op(TMP)(NBLEN,NMO)*TMP2(NBLEN,NMO)
 CALL DGEMM('T','N',NMO,NMO,NBLEN,1.0E0_realk,&
      &             TMP,NBLEN,TMP2,NBLEN,1.0E0_realk,&
@@ -440,7 +480,7 @@ CALL DGEMM('T','N',NMO,NMO,NBLEN,1.0E0_realk,&
 END SUBROUTINE ABSVALOVERLAP_WORKER
 
 SUBROUTINE ABSVALOVERLAP_WORKER12(LUPRI,NBLEN,Nactbast,NBAST,&
-     &  NMO1,NMO2,WEIGHT,GAOS,CMAT1,CMAT2,ABSVALOVERLAP,TMP,TMP2)
+     &  NMO1,NMO2,WEIGHT,GAOS,CMAT1,CMAT2,ABSVALOVERLAP,TMP,TMP2,DOI)
 IMPLICIT NONE
 !> the logical unit number for the output file
 INTEGER,intent(in) :: LUPRI
@@ -465,6 +505,15 @@ REAL(REALK),intent(inout) :: ABSVALOVERLAP(NMO1,NMO2)
 ! TEMPORARY MEM FROM WORK
 REAL(REALK),intent(inout) :: TMP(NBLEN,NMO1) 
 REAL(REALK),intent(inout) :: TMP2(NBLEN,NMO2)
+!> Differential overlap integral 
+LOGICAL :: DOI
+
+! IF(DOI)THEN
+!     Calc: Int |f(r)|^2 * |g(r)|^2 dr  = sum_grid weight(grid) * |f(grid)|^2 * |g(grid)|^2
+! ELSE
+!     Calc: Int |f(r)| * |g(r)| dr   = sum_grid weight(grid) * |f(grid)| * |g(grid)|
+! ENDIF
+
 !
 Integer :: J,K,IBL,IACT
 !MO Values on grid point 
@@ -473,24 +522,45 @@ CALL DGEMM('N','N',NBLEN,NMO1,NACTBAST,1.0E0_realk,&
      &             GAOS,NBLEN,CMAT1,NACTBAST,0.0E0_realk,&
      &             TMP,NBLEN)
 
-! First half-contraction of MO's with grid point weight
-DO J=1,NMO1
-   DO K=1, NBLEN
-      TMP(K,J) = WEIGHT(K)*ABS(TMP(K,J))
+IF(DOI)THEN
+   ! First half-contraction of MO's with grid point weight 
+   ! Take absolute value of MO values squared and multiply with weights
+   ! |f(grid)|^2 * weight(grid) 
+   DO J=1,NMO1
+      DO K=1, NBLEN
+         TMP(K,J) = WEIGHT(K)*ABS(TMP(K,J))*ABS(TMP(K,J))
+      ENDDO
    ENDDO
-ENDDO
+ELSE
+   ! First half-contraction of MO's with grid point weight
+   ! |f(grid)| * weight(grid) 
+   DO J=1,NMO1
+      DO K=1, NBLEN
+         TMP(K,J) = WEIGHT(K)*ABS(TMP(K,J))
+      ENDDO
+   ENDDO
+ENDIF
+
 !Second MO Values on grid point 
 !TMP2(NBLEN,NMO2) = GAO(NBLEN,NACTBAST)*CMAT2(NACTBAST,NMO2)
 CALL DGEMM('N','N',NBLEN,NMO2,NACTBAST,1.0E0_realk,&
      &             GAOS,NBLEN,CMAT2,NACTBAST,0.0E0_realk,&
      &             TMP2,NBLEN)
-!take absolute value
-DO J=1,NMO2
-   DO K=1, NBLEN
-      TMP2(K,J) = ABS(TMP2(K,J))
+IF(DOI)THEN
+   !take absolute value squared
+   DO J=1,NMO2
+      DO K=1, NBLEN
+         TMP2(K,J) = ABS(TMP2(K,J))*ABS(TMP2(K,J))
+      ENDDO
    ENDDO
-ENDDO
-
+ELSE
+   !take absolute value
+   DO J=1,NMO2
+      DO K=1, NBLEN
+         TMP2(K,J) = ABS(TMP2(K,J))
+      ENDDO
+   ENDDO
+ENDIF
 !  Second half-contraction of MO's with grid point weight
 !ABSVALOVERLAP(NMO1,NMO2) =+ op(TMP)(NBLEN,NMO1)*TMP2(NBLEN,NMO2)
 CALL DGEMM('T','N',NMO1,NMO2,NBLEN,1.0E0_realk,&
@@ -894,7 +964,6 @@ END SUBROUTINE SHELL_TO_ABSVAL_ACTORB
 !> \author T. Kjaergaard
 !> \date 2010
 SUBROUTINE Build_PRECALCULATED_SPHMAT_ABSVAL(LUPRI,MAXANGMOM,SIZE,SPHMAT,SPINDEX) 
-use math_fun
 IMPLICIT NONE
 INTEGER,intent(in)        :: MAXANGMOM,SIZE,LUPRI
 INTEGER,intent(inout)     :: SPINDEX(MAXANGMOM+1)

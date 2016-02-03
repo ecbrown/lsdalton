@@ -189,6 +189,9 @@ Type opt_setting
 !
 End type opt_setting
 
+private
+public :: opt_setting
+
 contains
 
 !Added to avoid "has no symbols" linking warning
