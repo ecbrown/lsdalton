@@ -3522,7 +3522,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
    !> fock matrix preconditioner (?)
    type(tensor), intent(inout) :: ppfock_prec, qqfock_prec
    !> T1- transformation matrices
-   type(tensor), intent(in) :: xo,xv,yo,yv
+   type(tensor), intent(inout) :: xo,xv,yo,yv
    !> number of basis function
    integer, intent(in) :: nb
    !> Integral information

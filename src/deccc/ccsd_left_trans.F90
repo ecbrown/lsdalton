@@ -31,6 +31,9 @@ module ccsd_left_trans
   use infpar_module
   use lsmpi_type
   use lsmpi_module
+  use lsmpi_param
+  use lsmpi_Buffer
+  use lsmpi_ReductionMod
 #endif
   ! ========================= Implementation ========================
   public :: get_ccsd_multipliers_parallel
@@ -65,6 +68,7 @@ module ccsd_left_trans
     !type(decfrag), intent(inout)  :: MyFragment
     type(tensor),intent(inout)    :: m1,m2
     type(tensor),intent(inout)    :: t1,t2
+    !type(tensor),intent(in)    :: xo,yo,xv,yv
     type(tensor),intent(inout)    :: xo,yo,xv,yv
     type(tensor),intent(inout)    :: fo
     integer,intent(in)            :: no,nv,nb
@@ -171,8 +175,8 @@ module ccsd_left_trans
       
         !Calculate the intermediates
         !******************************** 
-        call tensor_contract(R2,'R2(abij)+=m2(cdij)g(cadb)*1/2',m2,integral,alpha=0.5E0_realk,force_sync=.true.)
-        call tensor_contract(R2,'R2(baji)+=m2(cdij)g(cadb)*1/2',m2,integral,alpha=0.5E0_realk,force_sync=.true.) 
+        !call tensor_contract(R2,'R2(abij)+=m2(cdij)g(cadb)*1/2',m2,integral,alpha=0.5E0_realk,force_sync=.true.)
+        !call tensor_contract(R2,'R2(baji)+=m2(cdij)g(cadb)*1/2',m2,integral,alpha=0.5E0_realk,force_sync=.true.) 
 
 
       enddo 
@@ -215,7 +219,8 @@ module ccsd_left_trans
 
     !INPUT declarations
     !******************
-    type(tensor), intent(inout)  :: trafo1,trafo2,trafo3,trafo4
+    type(tensor), intent(in)     :: trafo1,trafo2,trafo3,trafo4
+    !type(tensor), intent(inout)  :: trafo1,trafo2,trafo3,trafo4
     type(lsitem), intent(inout)  :: mylsitem
     character,    intent(inout)  :: INTSPEC(5)
     logical,      intent(in)     :: local

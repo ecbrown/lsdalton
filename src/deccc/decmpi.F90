@@ -3136,6 +3136,7 @@ contains
      type(tensor),intent(inout) :: tmp1
      type(tensor),intent(inout) :: integral
      type(tensor),intent(inout) :: t1,t2,m1,m2
+     !type(tensor),intent(in)    :: xo,yo,xv,yv
      type(tensor),intent(inout) :: xo,yo,xv,yv
      type(tensor),intent(inout) :: fo
      
