@@ -4346,7 +4346,7 @@ module matrix_operations_scalapack
       CALL mat_scalapack_write_single_mat_to_disk_aux(A,filename)
    CASE(Job_swaprow)
       CALL PDM_DSCINIT(DESC_A, A)
-      call ls_mpibcast(TMP2,2,infpar%mynum,scalapack_comm)
+      call ls_mpibcast(TMP2,2,infpar%master,scalapack_comm)
       Call PDSWAP(A%ncol,A%p,TMP2(1),1,DESC_A,A%nrow,A%p,TMP2(2),1,DESC_A,A%nrow)
    CASE(Job_dgesvd)
       CALL PDM_DSCINIT(DESC_A,A)
