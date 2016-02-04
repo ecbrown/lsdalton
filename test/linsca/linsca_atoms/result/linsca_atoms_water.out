@@ -1,0 +1,517 @@
+     THIS IS A DEBUG BUILD
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton 1.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+   This is an MPI run using       1 processes.
+ 
+     Who compiled             | tkjaer
+     Host                     | localhost.localdomain
+     System                   | Linux-3.16.6-200.fc20.x86_64
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | OFF
+     MPI                      | ON
+     Fortran compiler         | /usr/lib64/mpich/bin/mpif90
+     Fortran compiler version | GNU Fortran (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
+     C compiler               | /usr/lib64/mpich/bin/mpicc
+     C compiler version       | cc (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
+     C++ compiler             | /usr/lib64/mpich/bin/mpic++
+     C++ compiler version     | unknown
+     Static linking           | OFF
+     Last Git revision        | 649395e80342a2a8696454c20daa8bdabc289ce5
+     Git branch               | ThomasK/PrintOut
+     Configuration time       | 2015-12-20 15:12:23.375977
+  
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+   2     0         A                                                            
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like:
+ Atomtypes=2 Angstrom
+ (example using 2 atomtypes)
+ Note only integer charges are allowed in current LsDalton version
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+        8.    1                                                                 
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like
+ Charge=6.0 Atoms=2
+ Using an example of 2 Carbon atoms of this type
+ Note only integer charges are allowed in current LsDalton ve
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+        1.    2                                                                 
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like
+ Charge=6.0 Atoms=2
+ Using an example of 2 Carbon atoms of this type
+ Note only integer charges are allowed in current LsDalton ve
+
+         Start simulation
+     Date and time (Linux)  : Sun Dec 20 16:43:09 2015
+     Host name              : localhost.localdomain                   
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    BASIS                                   
+    6-31G Aux=Ahlrichs-Coulomb-Fit          
+    water R(OH) = 0.95Aa , <HOH = 109 deg.  
+    Distance in Aangstroms                  
+       2     0         A                                        
+            8.    1                                             
+    O      0.00000   0.00000   0.00000                          
+            1.    2                                             
+    H      0.55168   0.77340   0.00000                          
+    H      0.55168  -0.77340   0.00000                          
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **GENERAL
+    .TESTMPICOPY
+    .MATMEM
+    **INTEGRAL
+    .DENSFIT
+    **WAVE FUNCTIONS
+    .HF
+    *DENSOPT
+    .ARH
+    .START
+     ATOMS
+    .CONVTHR
+     1.0d-6
+    **INFO
+    .INFO_LINEQ
+    *END OF INPUT
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+   2     0         A                                                            
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like:
+ Atomtypes=2 Angstrom
+ (example using 2 atomtypes)
+ Note only integer charges are allowed in current LsDalton version
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+        8.    1                                                                 
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like
+ Charge=6.0 Atoms=2
+ Using an example of 2 Carbon atoms of this type
+ Note only integer charges are allowed in current LsDalton ve
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+        1.    2                                                                 
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like
+ Charge=6.0 Atoms=2
+ Using an example of 2 Carbon atoms of this type
+ Note only integer charges are allowed in current LsDalton ve
+ 
+ 
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       13
+      Auxiliary basisfunctions           :       66
+      Primitive Regular basisfunctions   :       30
+      Primitive Auxiliary basisfunctions :       70
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is an OpenMP calculation using   4 threads.
+    This is an MPI calculation using   1 processes
+
+    You have requested Augmented Roothaan-Hall optimization
+    => explicit averaging is turned off!
+
+    Expand trust radius if ratio is larger than:            0.75
+    Contract trust radius if ratio is smaller than:         0.25
+    On expansion, trust radius is expanded by a factor      1.20
+    On contraction, trust radius is contracted by a factor  0.70
+
+    Maximum size of subspace in ARH linear equations:       2
+
+    Density subspace min. method    : None                    
+    Density optimization            : Augmented RH optimization          
+
+    Maximum size of Fock/density queue in averaging:   10
+
+    Convergence threshold for gradient        :   0.10E-05
+     
+    We perform the calculation in the Grand Canonical basis
+    (see PCCP 2009, 11, 5805-5813)
+    To use the standard input basis use .NOGCBASIS
+ 
+    Since the input basis set is a segmented contracted basis we
+    perform the integral evaluation in the more efficient
+    standard input basis and then transform to the Grand 
+    Canonical basis, which is general contracted.
+    You can force the integral evaluation in Grand 
+    Canonical basis by using the keyword
+    .NOGCINTEGRALTRANSFORM
+     
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
+    The SCF Convergence Criteria is applied to the gradnorm in OAO basis
+
+    End of configuration!
+
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on 6-31G Charge   8
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -71.4946859143    0.00000000000    0.00      0.00000    0.00    4.531E+00 ###
+      2    -73.8341599123   -2.33947399805    0.00      0.00000    0.00    2.663E+00 ###
+      3    -74.2580432558   -0.42388334348   -1.00      0.00000    0.00    1.607E-01 ###
+      4    -74.2598387062   -0.00179545041   -1.00      0.00000    0.00    3.161E-02 ###
+      5    -74.2598920070   -0.00005330082   -1.00      0.00000    0.00    2.600E-03 ###
+      6    -74.2598924085   -0.00000040150   -1.00      0.00000    0.00    1.479E-06 ###
+
+    Level 1 atomic calculation on 6-31G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.3410549973    0.00000000000    0.00      0.00000    0.00    1.982E-01 ###
+      2     -0.3488197504   -0.00776475307    0.00      0.00000    0.00    1.270E-02 ###
+      3     -0.3488518065   -0.00003205613   -1.00      0.00000    0.00    3.937E-05 ###
+ 
+    Matrix type: mtype_dense
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:      -75.977918856058
+ 
+
+Max no. of matrices allocated in Level 2 / get_initial_dens:         24
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  1.00000000E-06
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -75.9274077143    0.00000000000    0.00      0.00000    0.00    3.767E-01 ###
+CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
+  Error of red space iteration  1:        0.0619224581 (mu =       0.00, xmax =   0.641401E-01, xnorm =   0.221891E+00, THR =   0.376728E-02)
+  Error of red space iteration  2:        0.0159736496 (mu =       0.00, xmax =   0.627946E-01, xnorm =   0.229346E+00, THR =   0.376728E-02)
+  Error of red space iteration  3:        0.0037990307 (mu =       0.00, xmax =   0.627946E-01, xnorm =   0.228059E+00, THR =   0.376728E-02)
+  Error of red space iteration  4:        0.0017551404 (mu =       0.00, xmax =   0.627946E-01, xnorm =   0.228712E+00, THR =   0.376728E-02)
+Newton equations converged in  4 iterations!
+ 0.60000 (xnorm)    0.06279    0.22871   -0.00        0.5200    0.0000         0          1    %%%
+ Trust radius based on max norm!
+ % trust-radius ok, h =   0.59999999999999998     
+      2    -75.9692569742   -0.04184925987    0.00      0.00000   -0.00    2.122E-01 ###
+CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
+  Error of red space iteration  1:        0.1353339842 (mu =       0.00, xmax =   0.133895E-01, xnorm =   0.518196E-01, THR =   0.212215E-02)
+  Error of red space iteration  2:        0.0181668319 (mu =       0.00, xmax =   0.347519E-01, xnorm =   0.878316E-01, THR =   0.212215E-02)
+  Error of red space iteration  3:        0.0024772935 (mu =       0.00, xmax =   0.338323E-01, xnorm =   0.847344E-01, THR =   0.212215E-02)
+  Error of red space iteration  4:        0.0007258619 (mu =       0.00, xmax =   0.336260E-01, xnorm =   0.843524E-01, THR =   0.212215E-02)
+Newton equations converged in  4 iterations!
+ 0.60000 (xnorm)    0.03363    0.08435   -0.00        0.9275    0.8803         1          2    %%%
+ Trust radius based on max norm!
+ % Expand trust-radius by a factor   1.2000000000000000      h(old), h(new):  0.59999999999999998       0.71999999999999997     
+ Absolute max step allowed is  0.59999999999999998       , resetting trust radius!
+      3    -75.9850506445   -0.01579367037    0.00      0.00000   -0.00    2.154E-02 ###
+CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
+  Error of red space iteration  1:        0.0153815626 (mu =       0.00, xmax =   0.367699E-02, xnorm =   0.106070E-01, THR =   0.215352E-03)
+  Error of red space iteration  2:        0.0012323404 (mu =       0.00, xmax =   0.397260E-02, xnorm =   0.124171E-01, THR =   0.215352E-03)
+  Error of red space iteration  3:        0.0001631883 (mu =       0.00, xmax =   0.393490E-02, xnorm =   0.122247E-01, THR =   0.215352E-03)
+Newton equations converged in  3 iterations!
+ 0.60000 (xnorm)    0.00393    0.01222   -0.00        1.0491    0.9383         2          3    %%%
+ Trust radius based on max norm!
+ Large ratio, double trust-radius
+ Absolute max step allowed is  0.59999999999999998       , resetting trust radius!
+      4    -75.9852981060   -0.00024746147    0.00      0.00000   -0.00    2.238E-03 ###
+CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
+  Error of red space iteration  1:        0.0002796322 (mu =       0.00, xmax =   0.936242E-03, xnorm =   0.209869E-02, THR =   0.223778E-04)
+  Error of red space iteration  2:        0.0000848362 (mu =       0.00, xmax =   0.969105E-03, xnorm =   0.214387E-02, THR =   0.223778E-04)
+  Error of red space iteration  3:        0.0000309464 (mu =       0.00, xmax =   0.966303E-03, xnorm =   0.216133E-02, THR =   0.223778E-04)
+  Error of red space iteration  4:        0.0000092635 (mu =       0.00, xmax =   0.974766E-03, xnorm =   0.218421E-02, THR =   0.223778E-04)
+Newton equations converged in  4 iterations!
+ 0.60000 (xnorm)    0.00097    0.00218   -0.00        1.0452    0.9482         3          4    %%%
+ Trust radius based on max norm!
+ Large ratio, double trust-radius
+ Absolute max step allowed is  0.59999999999999998       , resetting trust radius!
+      5    -75.9853029956   -0.00000488961    0.00      0.00000   -0.00    2.093E-04 ###
+CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
+  Error of red space iteration  1:        0.0001033286 (mu =       0.00, xmax =   0.487914E-04, xnorm =   0.156052E-03, THR =   0.209320E-06)
+  Error of red space iteration  2:        0.0000232316 (mu =       0.00, xmax =   0.521572E-04, xnorm =   0.165024E-03, THR =   0.209320E-06)
+  Error of red space iteration  3:        0.0000055627 (mu =       0.00, xmax =   0.532746E-04, xnorm =   0.167093E-03, THR =   0.209320E-06)
+  Error of red space iteration  4:        0.0000021282 (mu =       0.00, xmax =   0.545175E-04, xnorm =   0.169928E-03, THR =   0.209320E-06)
+Error went down by   90.84%
+  Error of red space iteration  5:        0.0000003602 (mu =       0.00, xmax =   0.552118E-04, xnorm =   0.171822E-03, THR =   0.209320E-06)
+  Error of red space iteration  6:        0.0000000712 (mu =       0.00, xmax =   0.552989E-04, xnorm =   0.172090E-03, THR =   0.209320E-06)
+Newton equations converged in  6 iterations!
+ 0.60000 (xnorm)    0.00006    0.00017   -0.00        1.0656    0.9017         4          5    %%%
+ Trust radius based on max norm!
+ Large ratio, double trust-radius
+ Absolute max step allowed is  0.59999999999999998       , resetting trust radius!
+      6    -75.9853030281   -0.00000003250    0.00      0.00000   -0.00    2.356E-05 ###
+CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
+  Error of red space iteration  1:        0.0000033501 (mu =       0.00, xmax =   0.610927E-05, xnorm =   0.170362E-04, THR =   0.235633E-07)
+  Error of red space iteration  2:        0.0000013931 (mu =       0.00, xmax =   0.596132E-05, xnorm =   0.163582E-04, THR =   0.235633E-07)
+  Error of red space iteration  3:        0.0000004074 (mu =       0.00, xmax =   0.585106E-05, xnorm =   0.162587E-04, THR =   0.235633E-07)
+  Error of red space iteration  4:        0.0000001293 (mu =       0.00, xmax =   0.584369E-05, xnorm =   0.162900E-04, THR =   0.235633E-07)
+Error went down by   90.72%
+  Error of red space iteration  5:        0.0000000501 (mu =       0.00, xmax =   0.584888E-05, xnorm =   0.163332E-04, THR =   0.235633E-07)
+  Error of red space iteration  6:        0.0000000075 (mu =       0.00, xmax =   0.585198E-05, xnorm =   0.163554E-04, THR =   0.235633E-07)
+Newton equations converged in  6 iterations!
+ 0.60000 (xnorm)    0.00001    0.00002   -0.00        1.0277    0.9734         5          6    %%%
+ Trust radius based on max norm!
+ Large ratio, double trust-radius
+ Absolute max step allowed is  0.59999999999999998       , resetting trust radius!
+      7    -75.9853030285   -0.00000000037    0.00      0.00000   -0.00    2.027E-06 ###
+CROP scheme, truncated subspace (CORE) - max. no. of vectors is  2
+  Error of red space iteration  1:        0.0000006362 (mu =       0.00, xmax =   0.781136E-06, xnorm =   0.191470E-05, THR =   0.202684E-08)
+  Error of red space iteration  2:        0.0000001871 (mu =       0.00, xmax =   0.724310E-06, xnorm =   0.193327E-05, THR =   0.202684E-08)
+  Error of red space iteration  3:        0.0000000876 (mu =       0.00, xmax =   0.739848E-06, xnorm =   0.197271E-05, THR =   0.202684E-08)
+  Error of red space iteration  4:        0.0000000341 (mu =       0.00, xmax =   0.744061E-06, xnorm =   0.202079E-05, THR =   0.202684E-08)
+Error went down by   81.77%
+  Error of red space iteration  5:        0.0000000095 (mu =       0.00, xmax =   0.751611E-06, xnorm =   0.205135E-05, THR =   0.202684E-08)
+  Error of red space iteration  6:        0.0000000026 (mu =       0.00, xmax =   0.753775E-06, xnorm =   0.205938E-05, THR =   0.202684E-08)
+  Error of red space iteration  7:        0.0000000004 (mu =       0.00, xmax =   0.754156E-06, xnorm =   0.206052E-05, THR =   0.202684E-08)
+Newton equations converged in  7 iterations!
+ 0.60000 (xnorm)    0.00000    0.00000   -0.00        1.0815    0.8967         6          7    %%%
+ Trust radius based on max norm!
+ Large ratio, double trust-radius
+ Absolute max step allowed is  0.59999999999999998       , resetting trust radius!
+      8    -75.9853030285   -0.00000000000    0.00      0.00000   -0.00    4.019E-07 ###
+    SCF converged in      8 iterations
+    >>>  CPU Time used in SCF iterations is   1.93 seconds
+    >>> wall Time used in SCF iterations is   0.96 seconds
+
+    Total no. of matmuls in SCF optimization:        677
+
+    Number of occupied orbitals:       5
+    Number of virtual orbitals:        8
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     3 iterations!
+
+    Calculation of virtual orbital energies converged in     4 iterations!
+
+     E(LUMO):                         0.206525 au
+    -E(HOMO):                        -0.553200 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     0.759724 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.04184925987    0.0000   -0.0000    0.0000000
+      3   -0.01579367037    0.0000   -0.0000    0.0000000
+      4   -0.00024746147    0.0000   -0.0000    0.0000000
+      5   -0.00000488961    0.0000   -0.0000    0.0000000
+      6   -0.00000003250    0.0000   -0.0000    0.0000000
+      7   -0.00000000037    0.0000   -0.0000    0.0000000
+      8   -0.00000000000    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -75.92740771428765356177      0.376727947400957D+00
+        2           -75.96925697415480271957      0.212214763658407D+00
+        3           -75.98505064452936608177      0.215351587083429D-01
+        4           -75.98529810599514178193      0.223777995090018D-02
+        5           -75.98530299560896139610      0.209320119773611D-03
+        6           -75.98530302810505077105      0.235633495907056D-04
+        7           -75.98530302847740358629      0.202683710744473D-05
+        8           -75.98530302848148210160      0.401933437835476D-06
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -75.985303028481
+          Nuclear repulsion:                       9.254577176284
+          Electronic energy:                     -85.239880204766
+
+    Total no. of matmuls used:                       693
+    Total no. of Fock/KS matrix evaluations:           9
+    Max no. of matrices allocated in Level 3:         41
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                         12.688 MB
+      Max allocated memory, type(matrix)                 106.432 kB
+      Max allocated memory, real(realk)                   12.538 MB
+      Max allocated memory, integer                      150.442 kB
+      Max allocated memory, logical                        3.108 kB
+      Max allocated memory, character                     74.880 kB
+      Max allocated memory, AOBATCH                       57.856 kB
+      Max allocated memory, ODBATCH                        6.600 kB
+      Max allocated memory, LSAOTENSOR                     7.488 kB
+      Max allocated memory, SLSAOTENSOR                    7.176 kB
+      Max allocated memory, ATOMTYPEITEM                 229.584 kB
+      Max allocated memory, ATOMITEM                       2.048 kB
+      Max allocated memory, LSMATRIX                       8.064 kB
+      Max allocated memory, OverlapT                     327.168 kB
+      Max allocated memory, linkshell                      1.260 kB
+      Max allocated memory, integrand                      1.032 MB
+      Max allocated memory, integralitem                   1.843 MB
+      Max allocated memory, IntWork                      220.384 kB
+      Max allocated memory, Overlap                        9.306 MB
+      Max allocated memory, ODitem                         4.800 kB
+      Max allocated memory, LStensor                      85.591 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+
+    >>>  CPU Time used in LSDALTON is   3.43 seconds
+    >>> wall Time used in LSDALTON is   1.86 seconds
+
+    End simulation
+     Date and time (Linux)  : Sun Dec 20 16:43:10 2015
+     Host name              : localhost.localdomain                   

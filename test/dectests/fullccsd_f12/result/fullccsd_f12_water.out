@@ -1,0 +1,683 @@
+     THIS IS A DEBUG BUILD
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton 1.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+   This is an MPI run using       3 processes.
+ 
+     Who compiled             | tkjaer
+     Host                     | localhost.localdomain
+     System                   | Linux-3.16.6-200.fc20.x86_64
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | OFF
+     MPI                      | ON
+     Fortran compiler         | /usr/lib64/mpich/bin/mpif90
+     Fortran compiler version | GNU Fortran (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
+     C compiler               | /usr/lib64/mpich/bin/mpicc
+     C compiler version       | cc (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
+     C++ compiler             | /usr/lib64/mpich/bin/mpic++
+     C++ compiler version     | unknown
+     Static linking           | OFF
+     Last Git revision        | 649395e80342a2a8696454c20daa8bdabc289ce5
+     Git branch               | ThomasK/PrintOut
+     Configuration time       | 2015-12-20 15:12:23.375977
+  
+
+         Start simulation
+     Date and time (Linux)  : Sun Dec 20 17:33:16 2015
+     Host name              : localhost.localdomain                   
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    BASIS                                   
+    6-31G Aux=cc-pVDZ CABS=aug-cc-pVDZ      
+                                            
+                                            
+    Atomtypes=2 Charge=0 Nosymmetry Angstrom                    
+    Charge=8.0 Atoms=1                                          
+    O    0.0000     0.0000  0.1173                              
+    Charge=1.0 Atoms=2                                          
+    H    0.0000     0.7572  -0.4692                             
+    H    0.0000     -0.7572 -0.4692                             
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **GENERAL
+    .NOGCBASIS
+    **WAVE FUNCTIONS
+    .HF
+    *DENSOPT
+    .ARH
+    .START
+    TRILEVEL
+    .CONVTHR
+    1.0d-5
+    **CC
+    .CCSD
+    .F12
+    .MEMORY
+    2.0
+    *END OF INPUT
+ 
+ 
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       13
+      Auxiliary basisfunctions           :       24
+      CABS basisfunctions                :       41
+      Primitive Regular basisfunctions   :       30
+      Primitive Auxiliary basisfunctions :       40
+      Primitive CABS basisfunctions      :       57
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is an OpenMP calculation using   4 threads.
+    This is an MPI calculation using   3 processes
+
+    You have requested Augmented Roothaan-Hall optimization
+    => explicit averaging is turned off!
+
+    Expand trust radius if ratio is larger than:            0.75
+    Contract trust radius if ratio is smaller than:         0.25
+    On expansion, trust radius is expanded by a factor      1.20
+    On contraction, trust radius is contracted by a factor  0.70
+
+    Maximum size of subspace in ARH linear equations:       2
+
+    Density subspace min. method    : None                    
+    Density optimization            : Augmented RH optimization          
+
+    Maximum size of Fock/density queue in averaging:   10
+
+    Convergence threshold for gradient        :   0.10E-04
+The F12 Geminal exponent for the Regular Basis =     1.0
+    We perform the calculation in the standard input basis
+     
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
+    The SCF Convergence Criteria is applied to the gradnorm in OAO basis
+    Warning **DEC and **CC enforces the use of the .LCM keyword
+
+    End of configuration!
+
+
+    First density: Trilevel procedure 
+
+    Level 2 molecular calculation
+    =============================
+ 
+    We now perform the 2. Level of the TRILEVEL starting guess 
+    see PCCP 11, 5805-5813 (2009) as well as JCTC 5, 1027 (2009)
+    The 2. level is a full molecular calculation done in a minimal basis
+ 
+    The 2. Level Basis
+    Total number of atoms        :      3
+    ---------------------------------------------------------------------
+    atom label  charge basisset                cont   basis
+    ---------------------------------------------------------------------
+          1 O      8.000 GC Minimal Basis           5   [2s1p]                                       
+          2 H      1.000 GC Minimal Basis           1   [1s]                                         
+          3 H      1.000 GC Minimal Basis           1   [1s]                                         
+    ---------------------------------------------------------------------
+    total         10                                7
+    ---------------------------------------------------------------------
+                      
+    Iteration 0 energy:      -75.241300214854
+ 
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  1.00000000E-04
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -74.3412887908    0.00000000000    0.00      0.00000    0.00    1.257E-01 ###
+      2    -74.3461486493   -0.00485985858    0.00      0.00000   -0.00    1.991E-02 ###
+      3    -74.3464850520   -0.00033640264    0.00      0.00000   -0.00    7.729E-03 ###
+      4    -74.3465584420   -0.00007339005    0.00      0.00000   -0.00    6.521E-04 ###
+      5    -74.3465584849   -0.00000004285    0.00      0.00000   -0.00    3.720E-05 ###
+    SCF converged in      5 iterations
+    >>>  CPU Time used in SCF iterations is   1.66 seconds
+    >>> wall Time used in SCF iterations is   1.06 seconds
+
+    Total no. of matmuls in SCF optimization:        336
+
+    Number of occupied orbitals:       5
+    Number of virtual orbitals:        2
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     3 iterations!
+
+    Calculation of virtual orbital energies converged in     1 iterations!
+
+     E(LUMO):                         1.397457 au
+    -E(HOMO):                         0.048227 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     1.349229 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.00485985858    0.0000   -0.0000    0.0000000
+      3   -0.00033640264    0.0000   -0.0000    0.0000000
+      4   -0.00007339005    0.0000   -0.0000    0.0000000
+      5   -0.00000004285    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -74.34128879076878604337      0.125748821876808D+00
+        2           -74.34614864934385991546      0.199073603435798D-01
+        3           -74.34648505198400414429      0.772895290997387D-02
+        4           -74.34655844203159347217      0.652145122235939D-03
+        5           -74.34655848487710727568      0.372006253665781D-04
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -74.346558484877
+          Nuclear repulsion:                       9.189533717437
+          Electronic energy:                     -83.536092202314
+
+    Level 2 minimization done! Starting Level 3 minimization...
+    Level 3 is the final level of the TRILEVEL algorithm 
+    and is the standard calculation using the TRILEVEL starting guess
+    obtained from Level 2.
+
+      %LOC%   
+      %LOC%   ********************************************
+      %LOC%   *       LEVEL 2 ORBITAL LOCALIZATION       *
+      %LOC%   ********************************************
+      %LOC%   
+      %LOC%  
+      %LOC% *******  LOCALIZE     1 CORE ORBITALS ******
+      %LOC%  
+      %LOC% Too few orbitals to localize...
+      %LOC%  
+      %LOC% *******  LOCALIZE     4 VALENCE ORBITALS ******
+      %LOC%  
+      %LOC%   1 sigma_2 =  1.18 mu =  0.0E+00 grd =  2.4E+00 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  1.08 mu = -7.0E-01 grd =  1.0E-01 it =  2 TR =  0.50 step = 1.00
+      %LOC%   3 sigma_2 =  1.08 mu =  0.0E+00 grd =  3.7E-04 it =  2 TR =  0.50 step = 0.04
+      %LOC%   4 sigma_2 =  1.08 mu =  0.0E+00 grd =  5.1E-09 it =  2 TR =  0.50 step = 0.00
+      %LOC% 
+      %LOC%  ********* Orbital localization converged ************
+      %LOC%  *                                                   *
+      %LOC%  * The gradient norm for the orbital localization    *
+      %LOC%  * function is below the threshold, and we exit      *
+      %LOC%  * the localization procedure.                       *
+      %LOC%  *                                                   *
+      %LOC%  *  Minimal Hessiag diagonal : -2.53
+      %LOC%  *****************************************************
+      %LOC% 
+      %LOC%  
+      %LOC% *******  LOCALIZE     2 VIRTUAL ORBITALS ******
+      %LOC%  
+      %LOC% False minimum detected. Gradient norm =   3.88E-15
+      %LOC% Norm after random rotation =   3.71E-02
+      %LOC%   1 sigma_2 =  1.47 mu =  0.0E+00 grd =  1.9E-02 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  1.31 mu = -3.7E+01 grd =  4.2E+00 it =  2 TR =  0.50 step = 2.00
+      %LOC%   3 sigma_2 =  1.27 mu =  0.0E+00 grd =  1.1E+00 it =  2 TR =  0.50 step = 0.82
+      %LOC%   4 sigma_2 =  1.27 mu =  0.0E+00 grd =  9.1E-03 it =  2 TR =  0.50 step = 0.16
+      %LOC%   5 sigma_2 =  1.27 mu =  0.0E+00 grd =  5.2E-09 it =  2 TR =  0.50 step = 0.00
+      %LOC% 
+      %LOC%  ********* Orbital localization converged ************
+      %LOC%  *                                                   *
+      %LOC%  * The gradient norm for the orbital localization    *
+      %LOC%  * function is below the threshold, and we exit      *
+      %LOC%  * the localization procedure.                       *
+      %LOC%  *                                                   *
+      %LOC%  *  Minimal Hessiag diagonal : -0.00
+      %LOC%  *****************************************************
+      %LOC% 
+
+      %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%
+      %LOC%   Max. sigma_2 and orb.number:    0.23    1
+      %LOC%   Max. sigma_4 and orb.number:    0.30    1
+      %LOC%   Min. sigma_2 and orb.number:    0.23    1
+      %LOC%   Min. sigma_4 and orb.number:    0.30    1
+
+
+      %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
+      %LOC%   Max. sigma_2 and orb.number:    1.08    4
+      %LOC%   Max. sigma_4 and orb.number:    1.28    5
+      %LOC%   Min. sigma_2 and orb.number:    0.88    3
+      %LOC%   Min. sigma_4 and orb.number:    1.06    2
+
+
+      %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
+      %LOC%   Max. sigma_2 and orb.number:    1.27    6
+      %LOC%   Max. sigma_4 and orb.number:    1.46    7
+      %LOC%   Min. sigma_2 and orb.number:    1.27    7
+      %LOC%   Min. sigma_4 and orb.number:    1.46    6
+
+    >>>  CPU Time used in Orbital Localization is   3.19 seconds
+    >>> wall Time used in Orbital Localization is   2.31 seconds
+    Warning: You use trilevel without a GCbasis. This is not
+             recommended and you may be doing something wrong
+
+    Number of electrons  in molecule =       10
+    Number of occ. orb.  in molecule =        5
+    Number of virt. orb. in molecule =        8
+
+
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  1.00000000E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -74.3465584849    0.00000000000    0.00      0.00000    0.00    1.497E+00 ###
+Newton equations converged in  4 iterations!
+- but scale solution since it is too large...
+      2    -75.7545528412   -1.40799435628    0.00      0.00000   -0.00    5.912E-01 ###
+      3    -75.9701949716   -0.21564213040    0.00      0.00000   -0.00    1.754E-01 ###
+      4    -75.9832113973   -0.01301642574    0.00      0.00000   -0.00    3.646E-02 ###
+      5    -75.9839359955   -0.00072459824    0.00      0.00000   -0.00    7.684E-03 ###
+      6    -75.9839734400   -0.00003744442    0.00      0.00000   -0.00    8.858E-04 ###
+      7    -75.9839744426   -0.00000100264    0.00      0.00000   -0.00    1.806E-04 ###
+      8    -75.9839744722   -0.00000002963    0.00      0.00000   -0.00    2.424E-05 ###
+      9    -75.9839744726   -0.00000000041    0.00      0.00000   -0.00    3.223E-06 ###
+    SCF converged in      9 iterations
+    >>>  CPU Time used in SCF iterations is   4.86 seconds
+    >>> wall Time used in SCF iterations is   3.37 seconds
+
+    Total no. of matmuls in SCF optimization:       1699
+
+    Number of occupied orbitals:       5
+    Number of virtual orbitals:        8
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     3 iterations!
+
+    Calculation of virtual orbital energies converged in     6 iterations!
+
+     E(LUMO):                         0.203641 au
+    -E(HOMO):                        -0.560613 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     0.764254 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -1.40799435628    0.0000   -0.0000    0.0000000
+      3   -0.21564213040    0.0000   -0.0000    0.0000000
+      4   -0.01301642574    0.0000   -0.0000    0.0000000
+      5   -0.00072459824    0.0000   -0.0000    0.0000000
+      6   -0.00003744442    0.0000   -0.0000    0.0000000
+      7   -0.00000100264    0.0000   -0.0000    0.0000000
+      8   -0.00000002963    0.0000   -0.0000    0.0000000
+      9   -0.00000000041    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -74.34655848487710727568      0.149716949978597D+01
+        2           -75.75455284116132759209      0.591243531737240D+00
+        3           -75.97019497156300360530      0.175400883028044D+00
+        4           -75.98321139730300899373      0.364625841192340D-01
+        5           -75.98393599554738386814      0.768411439839917D-02
+        6           -75.98397343997156383466      0.885827195872037D-03
+        7           -75.98397444260849908915      0.180588539206984D-03
+        8           -75.98397447223689482598      0.242412541511867D-04
+        9           -75.98397447264501636255      0.322259512409391D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -75.983974472645
+          Nuclear repulsion:                       9.189533717437
+          Electronic energy:                     -85.173508190082
+
+      %LOC%   
+      %LOC%   ********************************************
+      %LOC%   *       LEVEL 3 ORBITAL LOCALIZATION       *
+      %LOC%   ********************************************
+      %LOC%   
+      %LOC%  
+      %LOC% *******  LOCALIZE     1 CORE ORBITALS ******
+      %LOC%  
+      %LOC% Too few orbitals to localize...
+      %LOC%  
+      %LOC% *******  LOCALIZE     4 VALENCE ORBITALS ******
+      %LOC%  
+      %LOC%   1 sigma_2 =  1.46 mu =  0.0E+00 grd =  8.6E-01 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  1.46 mu =  0.0E+00 grd =  8.1E-04 it =  2 TR =  0.50 step = 0.20
+      %LOC%   3 sigma_2 =  1.46 mu =  0.0E+00 grd =  1.1E-08 it =  2 TR =  0.50 step = 0.00
+      %LOC% 
+      %LOC%  ********* Orbital localization converged ************
+      %LOC%  *                                                   *
+      %LOC%  * The gradient norm for the orbital localization    *
+      %LOC%  * function is below the threshold, and we exit      *
+      %LOC%  * the localization procedure.                       *
+      %LOC%  *                                                   *
+      %LOC%  *  Minimal Hessiag diagonal : -8.05
+      %LOC%  *****************************************************
+      %LOC% 
+      %LOC%  
+      %LOC% *******  LOCALIZE     8 VIRTUAL ORBITALS ******
+      %LOC%  
+      %LOC%   1 sigma_2 =  2.50 mu =  0.0E+00 grd =  2.2E+01 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  2.40 mu = -1.7E+02 grd =  9.7E+00 it =  7 TR =  0.50 step = 1.00
+      %LOC%   3 sigma_2 =  2.38 mu = -9.5E+01 grd =  4.3E+00 it =  6 TR =  0.50 step = 1.00
+      %LOC%   4 sigma_2 =  2.36 mu = -2.3E+01 grd =  8.5E-01 it =  7 TR =  0.50 step = 1.00
+      %LOC%   5 sigma_2 =  2.37 mu =  0.0E+00 grd =  2.4E-02 it =  7 TR =  0.50 step = 0.31
+      %LOC%   6 sigma_2 =  2.37 mu =  0.0E+00 grd =  5.7E-05 it =  6 TR =  0.50 step = 0.01
+      %LOC% 
+      %LOC%  ********* Orbital localization converged ************
+      %LOC%  *                                                   *
+      %LOC%  * The gradient norm for the orbital localization    *
+      %LOC%  * function is below the threshold, and we exit      *
+      %LOC%  * the localization procedure.                       *
+      %LOC%  *                                                   *
+      %LOC%  *  Minimal Hessiag diagonal :-65.15
+      %LOC%  *****************************************************
+      %LOC% 
+
+      %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%
+      %LOC%   Max. sigma_2 and orb.number:    0.23    1
+      %LOC%   Max. sigma_4 and orb.number:    0.30    1
+      %LOC%   Min. sigma_2 and orb.number:    0.23    1
+      %LOC%   Min. sigma_4 and orb.number:    0.30    1
+
+
+      %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
+      %LOC%   Max. sigma_2 and orb.number:    1.46    2
+      %LOC%   Max. sigma_4 and orb.number:    1.77    2
+      %LOC%   Min. sigma_2 and orb.number:    1.27    3
+      %LOC%   Min. sigma_4 and orb.number:    1.65    4
+
+
+      %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
+      %LOC%   Max. sigma_2 and orb.number:    2.37   12
+      %LOC%   Max. sigma_4 and orb.number:    2.73   12
+      %LOC%   Min. sigma_2 and orb.number:    1.57    6
+      %LOC%   Min. sigma_4 and orb.number:    1.98    6
+
+    >>>  CPU Time used in Orbital Localization is   2.40 seconds
+    >>> wall Time used in Orbital Localization is   1.56 seconds
+  
+      %LOC%
+      %LOC% Localized orbitals written to lcm_orbitals.u
+      %LOC%
+
+
+    -- Full molecular info --
+
+    FULL: Overall charge of molecule :      0
+
+    FULL: Number of electrons        :     10
+    FULL: Number of atoms            :      3
+    FULL: Number of basis func.      :     13
+    FULL: Number of aux. basis func. :     24
+    FULL: Number of core orbitals    :      1
+    FULL: Number of valence orbitals :      4
+    FULL: Number of occ. orbitals    :      5
+    FULL: Number of virt. orbitals   :      8
+    FULL: Local memory use type full :  0.32E-05
+    FULL: Distribute matrices        : F
+
+    Calculating carmom matrix for DEC calculation...
+ CABS basis test is successful
+    Memory set in input to be:    2.000     GB
+
+ Starting F12 singles correction solver
+ --------------------------------------
+ ###  Iteration     Residual norm         F12 Singles energy
+ ###      1          1.266749365            0.00000000000    
+ ###      2         0.3566826510E-01      -0.544797988454E-01
+ ###      3         0.1908839138E-01      -0.560256340894E-01
+ ###      4         0.1589412465E-02      -0.563698339287E-01
+ ###      5         0.5715755843E-03      -0.563782839750E-01
+ ###      6         0.1211875344E-03      -0.563791974665E-01
+ ###      7         0.4596485589E-04      -0.563792714090E-01
+ ###      8         0.1014118304E-04      -0.563792785776E-01
+ ###      9         0.3112576968E-05      -0.563792793400E-01
+ ###     10         0.5858930079E-06      -0.563792793776E-01
+ ###     11         0.2099483502E-06      -0.563792793805E-01
+ ###     12         0.1841862344E-07      -0.563792793807E-01
+F12 Singles equations solved in   12 iterations!
+F12 Singles energy correction:    -0.563792793807E-01
+
+    Full molecular calculation is carried out...
+
+
+ ================================================ 
+              Full molecular driver               
+ ================================================ 
+
+
+ ### Starting CC iterations
+ ### ----------------------
+ ###  Iteration     Residual norm          CC energy
+ Using MO-CCSD local scheme
+ ###      1         0.856520614E-01       -0.128850925    
+ ###      2         0.313580813E-01       -0.131108132    
+ ###      3         0.618886782E-02       -0.134961696    
+ ###      4         0.156200301E-02       -0.135306066    
+ ###      5         0.344030973E-03       -0.135376294    
+ ###      6         0.960701897E-04       -0.135381002    
+ ###      7         0.264470389E-04       -0.135379273    
+ ###      8         0.624329213E-05       -0.135379666    
+ ###      9         0.196428077E-05       -0.135379516    
+ ###     10         0.389122592E-06       -0.135379487    
+ ###     11         0.937852599E-07       -0.135379498    
+ ###     12         0.228950508E-07       -0.135379501    
+ ###     13         0.637444450E-08       -0.135379502    
+ ###     14         0.200622920E-08       -0.135379502    
+ ###     15         0.472489331E-09       -0.135379502    
+ CCSOL: MAIN LOOP      :  18.6    s
+
+
+-------------------------------
+  Coupled-cluster job summary  
+-------------------------------
+
+Hooray! CC equation is solved!
+CCSOL: Total cpu time    =   12.0     s
+CCSOL: Total wall time   =   6.03     s
+Singles amplitudes norm  =  0.1897290E-01
+Doubles amplitudes norm  =  0.1957095    
+Total amplitudes norm    =  0.1966270    
+Corr. energy             =     -0.1353795022
+Number of CC iterations  =   15
+ TOYCODE: CCSD CORRELATION ENERGY =  -0.13537950224189935     
+ TOYCODE: CCSD CORRECTION TO ENERGY      =  -0.13537950224189935     
+ TOYCODE: CCSD-F12 CORRECTION TO ENERGY  =  -0.32151716552796439     
+ TOYCODE: CCSD-F12 CORRELATION ENERGY    =  -0.45689666776986371     
+
+
+
+
+    ******************************************************************************
+    *                             CC ENERGY SUMMARY                              *
+    ******************************************************************************
+
+     E: Hartree-Fock energy                            :      -75.9839744726
+     E: Correlation energy                             :       -0.5132759472
+     E: F12 singles                                    :       -0.0563792794
+     E: Total CCSD-F12 energy                          :      -76.4972504198
+
+
+
+    CC Memory summary
+    -----------------
+     Allocated memory for array4   :   0.000     GB
+     Memory in use for array4      :   0.000     GB
+     Max memory in use for array4  :   0.000     GB
+    ------------------
+
+
+    ------------------------------------------------------
+    Total CPU  time used in CC           :         41.9990     s
+    Total Wall time used in CC           :         18.3490     s
+    ------------------------------------------------------
+
+
+    Hostname       : localhost.localdomain                             
+    Job finished   : Date: 20/12/2015   Time: 17:33:46
+
+
+
+    =============================================================================
+                              -- end of CC program --
+    =============================================================================
+
+
+
+    Total no. of matmuls used:                      2663
+    Total no. of Fock/KS matrix evaluations:          15
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                         37.953 MB
+      Max allocated memory, type(matrix)                 354.304 kB
+      Max allocated memory, real(realk)                   37.618 MB
+      Max allocated memory, integer                      335.407 kB
+      Max allocated memory, logical                        5.248 kB
+      Max allocated memory, character                    146.560 kB
+      Max allocated memory, AOBATCH                       55.808 kB
+      Max allocated memory, BATCHTOORB                     0.392 kB
+      Max allocated memory, ARRAY                        276.864 kB
+      Max allocated memory, TRACEBACK                      0.120 kB
+      Max allocated memory, ODBATCH                       46.640 kB
+      Max allocated memory, LSAOTENSOR                    28.080 kB
+      Max allocated memory, SLSAOTENSOR                   41.952 kB
+      Max allocated memory, ATOMTYPEITEM                 306.112 kB
+      Max allocated memory, ATOMITEM                       1.792 kB
+      Max allocated memory, LSMATRIX                       8.344 kB
+      Max allocated memory, OverlapT                       2.199 MB
+      Max allocated memory, linkshell                      4.068 kB
+      Max allocated memory, integrand                      2.322 MB
+      Max allocated memory, integralitem                   4.147 MB
+      Max allocated memory, IntWork                      488.736 kB
+      Max allocated memory, Overlap                       30.216 MB
+      Max allocated memory, ODitem                        33.920 kB
+      Max allocated memory, LStensor                     113.573 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+
+    >>>  CPU Time used in LSDALTON is  1 minute   2 seconds
+    >>> wall Time used in LSDALTON is  30.46 seconds
+
+    End simulation
+     Date and time (Linux)  : Sun Dec 20 17:33:46 2015
+     Host name              : localhost.localdomain                   

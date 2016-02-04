@@ -1,0 +1,32 @@
+#!/bin/bash                                                                                         
+TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/LSDAltonIfortMPIdebug
+SCRATCH_DIR=/tmp/tkjaer/LSDAltonIfortMPIdebug
+rm -rf $TMP_DIR
+rm -rf $SCRATCH_DIR
+
+git clone --recursive git@gitlab.com:dalton/lsdalton.git $TMP_DIR
+cd $TMP_DIR
+git log --pretty=format:"%an" --since=1.day > /home/tkjaer/NightlyTestingCdash/SINNERS
+
+
+export PATH=/com/git/2.3.2/bin:$PATH
+#source /com/bin/modules.sh                                                                         
+#module load openmpi/intel/1.8.4                                                                    
+source /com/OpenMPI/1.8.4/intel/load.sh
+
+export MATH_ROOT=$MKLROOT
+export OMP_NUM_THREADS=4
+export DALTON_NUM_MPI_PROCS=4
+export DALTON_TMPDIR=$SCRATCH_DIR
+
+./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --omp --mpi --type=debug --check -DENABLE_DEC=ON -DENAB\
+LE_TENSORS=ON -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON -DENABLE_RSP=OFF -DENABLE_PCMSOLVER=OFF -D BUILDNAME="MB-Grendel-linux-ifort-mpi-omp-\
+debug"
+
+cd $TMP_DIR/build
+ctest -D Nightly -L linsca -j4
+
+exit 0
+
+
+

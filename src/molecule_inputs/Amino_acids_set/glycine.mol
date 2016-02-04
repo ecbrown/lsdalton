@@ -1,0 +1,19 @@
+BASIS
+regbasis Aux=auxbasis 
+Obtained From Avogadro Using MMFF94
+ 
+Atomtypes=4 Nosymmetry Angstrom Charge=0
+Charge=1 Atoms=5
+H   -0.170770   -0.836260    1.199120 
+H   -0.199200    0.950950    1.200450 
+H    2.031650   -0.152320    1.279550 
+H    1.799170   -0.596870   -0.280030 
+H   -2.258240    0.412020   -1.501150 
+Charge=6 Atoms=2
+C    0.099220    0.062540    0.636600 
+C   -0.646220    0.028410   -0.690120 
+Charge=7 Atoms=1
+N    1.553060    0.107030    0.419530 
+Charge=8 Atoms=2
+O   -0.237390   -0.424890   -1.748470 
+O   -1.906160    0.499260   -0.590520 

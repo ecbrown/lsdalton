@@ -1,0 +1,21 @@
+**WAVE FUNCTIONS
+.DFT           
+B3LYP          
+*DENSOPT       
+.CONVDYN       
+TIGHT          
+.START         
+TRILEVEL       
+**RESPONS      
+*SOLVER        
+.CONVDYN       
+TIGHT          
+*BETA          
+.BFREQ         
+1
+0.05d0
+.CFREQ         
+1
+0.05d0
+*END OF INPUT     
+

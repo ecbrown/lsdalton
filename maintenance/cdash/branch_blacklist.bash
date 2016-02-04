@@ -1,0 +1,10 @@
+blacklist=(
+      'Yang/riccsdf12'
+      'ThomasK/IntrinsicBondOrbitals'
+      'ThomasK/Laplace'
+      'ThomasK/RobustMcWeeny'
+      'ThomasK/ScalapackBranch'
+      'ThomasK/ScalapackBranch'
+      'ThomasK/THC'
+      'ThomasK/NoLevel3CMODiagLCM'
+      )

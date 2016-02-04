@@ -1,0 +1,420 @@
+     THIS IS A DEBUG BUILD
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton 1.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+   This is an MPI run using       1 processes.
+ 
+     Who compiled             | tkjaer
+     Host                     | localhost.localdomain
+     System                   | Linux-3.16.6-200.fc20.x86_64
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | OFF
+     MPI                      | ON
+     Fortran compiler         | /usr/lib64/mpich/bin/mpif90
+     Fortran compiler version | GNU Fortran (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
+     C compiler               | /usr/lib64/mpich/bin/mpicc
+     C compiler version       | cc (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
+     C++ compiler             | /usr/lib64/mpich/bin/mpic++
+     C++ compiler version     | unknown
+     Static linking           | OFF
+     Last Git revision        | 649395e80342a2a8696454c20daa8bdabc289ce5
+     Git branch               | ThomasK/PrintOut
+     Configuration time       | 2015-12-20 15:12:23.375977
+  
+
+         Start simulation
+     Date and time (Linux)  : Sun Dec 20 18:18:19 2015
+     Host name              : localhost.localdomain                   
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    BASIS                                   
+    cc-pVDZ                                 
+                                            
+                                            
+    Atomtypes=2  Angstrom Nosymmetry                            
+    Charge=9.0 Atoms=1                                          
+    F         -0.17632        0.11634       -1.09866            
+    Charge=1.0 Atoms=1                                          
+    H          0.70368        0.11634       -1.09866            
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **GENERAL
+    .FORCEGCBASIS
+    **WAVE FUNCTIONS
+    .HF
+    *DENSOPT
+    .ARH
+    .START
+    TRILEVEL
+    .CONVTHR
+    1.0d-5
+    **INFO
+    .DEBUG_MPI_MEM
+    **CC
+    .RESTART
+    .FrozenCore
+    .CCSD
+    .ccThr
+    1e-7
+    .MEMORY
+    1.0
+    *END OF INPUT
+ 
+ 
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       19
+      Primitive Regular basisfunctions   :       33
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is an OpenMP calculation using   4 threads.
+    This is an MPI calculation using   1 processes
+
+    You have requested Augmented Roothaan-Hall optimization
+    => explicit averaging is turned off!
+
+    Expand trust radius if ratio is larger than:            0.75
+    Contract trust radius if ratio is smaller than:         0.25
+    On expansion, trust radius is expanded by a factor      1.20
+    On contraction, trust radius is contracted by a factor  0.70
+
+    Maximum size of subspace in ARH linear equations:       2
+
+    Density subspace min. method    : None                    
+    Density optimization            : Augmented RH optimization          
+
+    Maximum size of Fock/density queue in averaging:   10
+
+    Convergence threshold for gradient        :   0.10E-04
+    We have detected a Dunnings Basis but the 
+    FORCEGCBASIS keyword is in effect.
+     
+    We perform the calculation in the Grand Canonical basis
+    (see PCCP 2009, 11, 5805-5813)
+    To use the standard input basis use .NOGCBASIS
+ 
+    Due to the presence of the keyword (default for correlation)
+    .NOGCINTEGRALTRANSFORM
+    We transform the input basis to the Grand Canonical
+    basis and perform integral evaluation using this basis
+     
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
+    The SCF Convergence Criteria is applied to the gradnorm in OAO basis
+    Warning **DEC and **CC enforces the use of the .LCM keyword
+
+    End of configuration!
+
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on cc-pVDZ Charge   9
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -94.8667984660    0.00000000000    0.00      0.00000    0.00    4.676E+00 ###
+      2    -98.2802394508   -3.41344098473    0.00      0.00000    0.00    3.110E+00 ###
+      3    -99.0236472735   -0.74340782277   -1.00      0.00000    0.00    1.925E-01 ###
+      4    -99.0268710872   -0.00322381362   -1.00      0.00000    0.00    1.131E-02 ###
+      5    -99.0268956616   -0.00002457445   -1.00      0.00000    0.00    2.240E-03 ###
+      6    -99.0268960563   -0.00000039468   -1.00      0.00000    0.00    1.842E-05 ###
+
+    Level 1 atomic calculation on cc-pVDZ Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.3429625771    0.00000000000    0.00      0.00000    0.00    1.100E-01 ###
+      2     -0.3536272955   -0.01066471840    0.00      0.00000    0.00    8.311E-03 ###
+      3     -0.3536875643   -0.00006026878   -1.00      0.00000    0.00    1.058E-05 ###
+ 
+    Matrix type: mtype_dense
+
+ Hartree-Fock calculation is skipped!
+
+ Basis check ok: Using GC basis consistently
+
+
+    -- Full molecular info --
+
+    FULL: Overall charge of molecule :      0
+
+    FULL: Number of electrons        :     10
+    FULL: Number of atoms            :      2
+    FULL: Number of basis func.      :     19
+    FULL: Number of aux. basis func. :      0
+    FULL: Number of core orbitals    :      1
+    FULL: Number of valence orbitals :      4
+    FULL: Number of occ. orbitals    :      5
+    FULL: Number of virt. orbitals   :     14
+    FULL: Local memory use type full :  0.70E-05
+    FULL: Distribute matrices        : F
+
+ Reading Fock matrix from file fock.restart...
+
+    Calculating carmom matrix for DEC calculation...
+    Memory set in input to be:    1.000     GB
+
+    Full molecular calculation is carried out...
+
+
+ ================================================ 
+              Full molecular driver               
+ ================================================ 
+
+RESTARTING CC CALCULATION WITH TRIAL-VECS FROM:   4
+
+--------------------------
+  Coupled-cluster energy  
+--------------------------
+
+Wave function    = CCSD    
+MaxIter          =  100
+Num. b.f.        =   19
+Num. occ. orb.   =    4
+Num. unocc. orb. =   14
+Convergence      =  0.1E-06
+Debug mode       =    F
+Print level      =    2
+Use CROP         =    T
+CROP subspace    =    3
+Preconditioner   =    T
+Precond. B       =    T
+Singles          =    T
+
+ ### Re-starting CC iterations from amplitudes of iteration   4
+ ### ----------------------------------------------------------
+ ###  Iteration     Residual norm          CC energy
+ Using MO-CCSD: non-MPI scheme
+ ###      5         0.241765153E-03       -0.205264370    
+ ###      6         0.100214495E-03       -0.205263103    
+ ###      7         0.199714959E-04       -0.205263336    
+ ###      8         0.650747220E-05       -0.205263611    
+ ###      9         0.888786887E-06       -0.205263968    
+ ###     10         0.192588148E-06       -0.205263921    
+ ###     11         0.301344169E-07       -0.205263915    
+ CCSOL: MAIN LOOP      :  1.03    s
+
+
+-------------------------------
+  Coupled-cluster job summary  
+-------------------------------
+
+Hooray! CC equation is solved!
+CCSOL: Total cpu time    =   2.43     s
+CCSOL: Total wall time   =  0.876     s
+Singles amplitudes norm  =  0.1443856E-01
+Doubles amplitudes norm  =  0.1822897    
+Total amplitudes norm    =  0.1828607    
+Corr. energy             =     -0.2052639150
+Number of CC iterations  =   11
+
+
+
+ CCSD correlation energy :    -0.2052639150    
+
+
+
+ *****************************************************************************
+ *                      Full CCSD calculation is done !                      *
+ *****************************************************************************
+
+
+
+
+
+    ******************************************************************************
+    *                             CC ENERGY SUMMARY                              *
+    ******************************************************************************
+
+     E: Hartree-Fock energy                            :     -100.0190860355
+     E: Correlation energy                             :       -0.2052639150
+     E: Total CCSD energy                              :     -100.2243499505
+
+
+
+    CC Memory summary
+    -----------------
+     Allocated memory for array4   :   0.000     GB
+     Memory in use for array4      :   0.000     GB
+     Max memory in use for array4  :   0.000     GB
+    ------------------
+
+
+    ------------------------------------------------------
+    Total CPU  time used in CC           :         2.51400     s
+    Total Wall time used in CC           :        0.902000     s
+    ------------------------------------------------------
+
+
+    Hostname       : localhost.localdomain                             
+    Job finished   : Date: 20/12/2015   Time: 18:18:20
+
+
+
+    =============================================================================
+                              -- end of CC program --
+    =============================================================================
+
+
+
+    Total no. of matmuls used:                        39
+    Total no. of Fock/KS matrix evaluations:           0
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                         65.237 MB
+      Max allocated memory, type(matrix)                  37.640 kB
+      Max allocated memory, real(realk)                   64.901 MB
+      Max allocated memory, integer                      335.389 kB
+      Max allocated memory, logical                        3.108 kB
+      Max allocated memory, character                     74.880 kB
+      Max allocated memory, AOBATCH                       15.360 kB
+      Max allocated memory, BATCHTOORB                     0.112 kB
+      Max allocated memory, ARRAY                        276.864 kB
+      Max allocated memory, TRACEBACK                     12.000 Byte
+      Max allocated memory, ODBATCH                        3.520 kB
+      Max allocated memory, LSAOTENSOR                     4.992 kB
+      Max allocated memory, SLSAOTENSOR                    4.048 kB
+      Max allocated memory, ATOMTYPEITEM                 153.056 kB
+      Max allocated memory, ATOMITEM                       1.536 kB
+      Max allocated memory, LSMATRIX                       3.136 kB
+      Max allocated memory, OverlapT                     272.640 kB
+      Max allocated memory, linkshell                      0.660 kB
+      Max allocated memory, integrand                      2.322 MB
+      Max allocated memory, integralitem                   4.147 MB
+      Max allocated memory, IntWork                      502.272 kB
+      Max allocated memory, Overlap                       57.090 MB
+      Max allocated memory, ODitem                         2.560 kB
+      Max allocated memory, LStensor                      24.610 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+
+    The total memory used across all MPI nodes
+      Max allocated memory, TOTAL                         65.237 MB
+    time spent in unlock:        0.0000000000
+    Largest memory allocated on a single MPI slave node (including Master)
+      Max allocated memory, TOTAL                         65.237 MB
+    Largest memory allocated on a single MPI slave node (exclusing Master)
+      Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    >>>  CPU Time used in LSDALTON is   3.09 seconds
+    >>> wall Time used in LSDALTON is   1.06 seconds
+
+    End simulation
+     Date and time (Linux)  : Sun Dec 20 18:18:20 2015
+     Host name              : localhost.localdomain                   

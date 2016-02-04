@@ -1,0 +1,567 @@
+     THIS IS A DEBUG BUILD
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton 1.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+   This is an MPI run using       1 processes.
+ 
+     Who compiled             | tkjaer
+     Host                     | localhost.localdomain
+     System                   | Linux-3.16.6-200.fc20.x86_64
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | OFF
+     MPI                      | ON
+     Fortran compiler         | /usr/lib64/mpich/bin/mpif90
+     Fortran compiler version | GNU Fortran (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
+     C compiler               | /usr/lib64/mpich/bin/mpicc
+     C compiler version       | cc (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
+     C++ compiler             | /usr/lib64/mpich/bin/mpic++
+     C++ compiler version     | unknown
+     Static linking           | OFF
+     Last Git revision        | 649395e80342a2a8696454c20daa8bdabc289ce5
+     Git branch               | ThomasK/PrintOut
+     Configuration time       | 2015-12-20 15:12:23.375977
+  
+
+         Start simulation
+     Date and time (Linux)  : Sun Dec 20 17:06:55 2015
+     Host name              : localhost.localdomain                   
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    BASIS                                   
+    cc-pVDZ                                 
+                                            
+                                            
+    Atomtypes=2 Angstrom Nosymmetry                             
+    Charge=6.0 Atoms=2                                          
+    C          0.57878        0.01237        0.13701            
+    C         -0.57877       -0.01239       -0.13714            
+    Charge=1.0 Atoms=2                                          
+    H          1.61433        0.03455        0.38251            
+    H         -1.61434       -0.03454       -0.38238            
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **WAVE FUNCTIONS
+    .HF
+    *DENSOPT
+    .ARH
+    .START
+    TRILEVEL
+    .CONVDYN
+    TIGHT
+    **CC
+    .MP2
+    .MPMP2
+    .CANONICAL
+    .MEMORY
+    2.0
+    *END OF INPUT
+ 
+ 
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       38
+      Primitive Regular basisfunctions   :       66
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is an OpenMP calculation using   4 threads.
+    This is an MPI calculation using   1 processes
+
+    You have requested Augmented Roothaan-Hall optimization
+    => explicit averaging is turned off!
+
+    Expand trust radius if ratio is larger than:            0.75
+    Contract trust radius if ratio is smaller than:         0.25
+    On expansion, trust radius is expanded by a factor      1.20
+    On contraction, trust radius is contracted by a factor  0.70
+
+    Maximum size of subspace in ARH linear equations:       2
+
+    Density subspace min. method    : None                    
+    Density optimization            : Augmented RH optimization          
+
+    Maximum size of Fock/density queue in averaging:   10
+ 
+    Due to the tightend SCF convergence threshold we also tighten the integral Threshold
+    with a factor:      0.100000
+
+    Dynamic convergence threshold for gradient:   0.37E-05
+    We have detected a Dunnings Basis set so we deactivate the
+    use of the Grand Canonical basis, which is normally default.
+    The use of Grand Canonical basis can be enforced using the FORCEGCBASIS keyword
+    We perform the calculation in the standard input basis
+     
+    The Overall Screening threshold is set to              :  1.0000E-09
+    The Screening threshold used for Coulomb               :  1.0000E-11
+    The Screening threshold used for Exchange              :  1.0000E-09
+    The Screening threshold used for One-electron operators:  1.0000E-16
+    The SCF Convergence Criteria is applied to the gradnorm in OAO basis
+    We activate the Atomic Fragment Optimization Correction (AFOC)
+
+    End of configuration!
+
+
+    First density: Trilevel procedure 
+
+    Level 2 molecular calculation
+    =============================
+ 
+    We now perform the 2. Level of the TRILEVEL starting guess 
+    see PCCP 11, 5805-5813 (2009) as well as JCTC 5, 1027 (2009)
+    The 2. level is a full molecular calculation done in a minimal basis
+ 
+    The 2. Level Basis
+    Total number of atoms        :      4
+    ---------------------------------------------------------------------
+    atom label  charge basisset                cont   basis
+    ---------------------------------------------------------------------
+          1 C      6.000 GC Minimal Basis           5   [2s1p]                                       
+          2 C      6.000 GC Minimal Basis           5   [2s1p]                                       
+          3 H      1.000 GC Minimal Basis           1   [1s]                                         
+          4 H      1.000 GC Minimal Basis           1   [1s]                                         
+    ---------------------------------------------------------------------
+    total         14                               12
+    ---------------------------------------------------------------------
+                      
+    Iteration 0 energy:      -77.192481538289
+ 
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  3.74165739E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -76.6141194093    0.00000000000    0.00      0.00000    0.00    1.174E-01 ###
+      2    -76.6255792467   -0.01145983733    0.00      0.00000   -0.00    3.036E-02 ###
+      3    -76.6264253433   -0.00084609660    0.00      0.00000   -0.00    6.126E-04 ###
+      4    -76.6264255586   -0.00000021534    0.00      0.00000   -0.00    6.462E-05 ###
+      5    -76.6264255612   -0.00000000258    0.00      0.00000   -0.00    7.636E-06 ###
+    SCF converged in      5 iterations
+    >>>  CPU Time used in SCF iterations is   3.35 seconds
+    >>> wall Time used in SCF iterations is   1.35 seconds
+
+    Total no. of matmuls in SCF optimization:        325
+
+    Number of occupied orbitals:       7
+    Number of virtual orbitals:        5
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     6 iterations!
+
+    Calculation of virtual orbital energies converged in     4 iterations!
+
+     E(LUMO):                         0.180132 au
+    -E(HOMO):                        -0.503682 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     0.683814 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01145983733    0.0000   -0.0000    0.0000000
+      3   -0.00084609660    0.0000   -0.0000    0.0000000
+      4   -0.00000021534    0.0000   -0.0000    0.0000000
+      5   -0.00000000258    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -76.61411940933132314058      0.117407739510751D+00
+        2           -76.62557924665890141114      0.303558097633771D-01
+        3           -76.62642534325661358707      0.612566096248481D-03
+        4           -76.62642555859594040157      0.646216029525207D-04
+        5           -76.62642556118066750059      0.763591026822642D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -76.626425561181
+          Nuclear repulsion:                      24.952942688150
+          Electronic energy:                    -101.579368249330
+
+    Level 2 minimization done! Starting Level 3 minimization...
+    Level 3 is the final level of the TRILEVEL algorithm 
+    and is the standard calculation using the TRILEVEL starting guess
+    obtained from Level 2.
+
+
+    Number of electrons  in molecule =       14
+    Number of occ. orb.  in molecule =        7
+    Number of virt. orb. in molecule =       31
+
+
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  3.74165739E-06
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -76.6264255612    0.00000000000    0.00      0.00000    0.00    5.651E-01 ###
+      2    -76.8160021369   -0.18957657568    0.00      0.00000   -0.00    1.248E-01 ###
+      3    -76.8253515900   -0.00934945316    0.00      0.00000   -0.00    3.271E-02 ###
+      4    -76.8260261063   -0.00067451623    0.00      0.00000   -0.00    2.571E-03 ###
+      5    -76.8260329948   -0.00000688854    0.00      0.00000   -0.00    4.632E-04 ###
+      6    -76.8260332099   -0.00000021513    0.00      0.00000   -0.00    5.686E-05 ###
+      7    -76.8260332129   -0.00000000299    0.00      0.00000   -0.00    7.559E-06 ###
+      8    -76.8260332130   -0.00000000005    0.00      0.00000   -0.00    1.384E-06 ###
+    SCF converged in      8 iterations
+    >>>  CPU Time used in SCF iterations is  23.02 seconds
+    >>> wall Time used in SCF iterations is   9.65 seconds
+
+    Total no. of matmuls in SCF optimization:       1046
+
+    Number of occupied orbitals:       7
+    Number of virtual orbitals:       31
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     6 iterations!
+
+    Calculation of virtual orbital energies converged in    12 iterations!
+
+     E(LUMO):                         0.192491 au
+    -E(HOMO):                        -0.409240 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     0.601732 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.18957657568    0.0000   -0.0000    0.0000000
+      3   -0.00934945316    0.0000   -0.0000    0.0000000
+      4   -0.00067451623    0.0000   -0.0000    0.0000000
+      5   -0.00000688854    0.0000   -0.0000    0.0000000
+      6   -0.00000021513    0.0000   -0.0000    0.0000000
+      7   -0.00000000299    0.0000   -0.0000    0.0000000
+      8   -0.00000000005    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -76.62642556118069592230      0.565086857721124D+00
+        2           -76.81600213686303391114      0.124766737943088D+00
+        3           -76.82535159002327418420      0.327080727418438D-01
+        4           -76.82602610625475847428      0.257127062126777D-02
+        5           -76.82603299479097813673      0.463241400569318D-03
+        6           -76.82603320991816531205      0.568615525538927D-04
+        7           -76.82603321291011866379      0.755925495071855D-05
+        8           -76.82603321295582077255      0.138359995189050D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -76.826033212956
+          Nuclear repulsion:                      24.952942688150
+          Electronic energy:                    -101.778975901105
+
+
+
+    -- Full molecular info --
+
+    FULL: Overall charge of molecule :      0
+
+    FULL: Number of electrons        :     14
+    FULL: Number of atoms            :      4
+    FULL: Number of basis func.      :     38
+    FULL: Number of aux. basis func. :      0
+    FULL: Number of core orbitals    :      2
+    FULL: Number of valence orbitals :      5
+    FULL: Number of occ. orbitals    :      7
+    FULL: Number of virt. orbitals   :     31
+    FULL: Local memory use type full :  0.29E-04
+    FULL: Distribute matrices        : F
+
+ Orbital energies:
+           1  -11.244405213740396     
+           2  -11.240402625339669     
+           3  -1.0312336852037556     
+           4 -0.76039996844362379     
+           5 -0.67458652183433643     
+           6 -0.40924017046237887     
+           7 -0.40924017010293845     
+           8  0.19249140651641367     
+           9  0.20392394864877555     
+          10  0.20392395891488851     
+          11  0.22310538481327100     
+          12  0.50200534460587143     
+          13  0.53243887150208180     
+          14  0.65810553167494112     
+          15  0.65810553634847624     
+          16  0.82138108572907942     
+          17  0.82138112234733607     
+          18  0.85378478959735138     
+          19  0.95975512046696820     
+          20   1.1093550554317591     
+          21   1.2341774718190137     
+          22   1.2341774810036368     
+          23   1.2519951149147972     
+          24   1.2519951149147981     
+          25   1.3980992286817950     
+          26   1.4393853893406341     
+          27   1.6453759057708539     
+          28   1.6453759730433033     
+          29   1.6878362458643510     
+          30   1.6878362458644076     
+          31   2.0846334095917922     
+          32   2.0846334418084496     
+          33   2.1731195728164177     
+          34   2.5662644866797204     
+          35   2.7003361484583541     
+          36   2.7003361594308917     
+          37   3.2459913321593232     
+          38   3.7523155837515820     
+    Calculating carmom matrix for DEC calculation...
+    Memory set in input to be:    2.000     GB
+    Using canonical orbitals as requested in input!
+
+
+
+    Full molecular calculation is carried out...
+
+
+ ================================================ 
+              Full molecular driver               
+ ================================================ 
+
+ Using reallocation gives maxsize=   6.1456640000000003E-003  GB
+ Using 1 allocation at begining gives maxsize=   8.6545760000000006E-003  GB
+ Using reallocation gives maxsize=   8.2396160000000000E-003  GB
+ Using 1 allocation at begining gives maxsize=   1.1602976000000001E-002  GB
+ Using reallocation gives maxsize=   8.2396160000000000E-003  GB
+ Using 1 allocation at begining gives maxsize=   1.1602976000000001E-002  GB
+ Using reallocation gives maxsize=   3.0606416000000001E-002  GB
+ Using 1 allocation at begining gives maxsize=   3.0606752000000001E-002  GB
+ nbasis                         38
+ nocc                            7
+ nvirt                          31
+ MinAObatch                      6
+ numnodes                        1
+ nrownodes                       1
+ ncolnodes                       1
+ MaxAllowedDimAlpha             44
+ MaxAllowedDimGamma             44
+ MaxAllowedDimAlphaMPI          44
+ MaxAllowedDimGammaMPI          44
+ nOccBatchDimImax                7
+ nOccBatchDimJmax                7
+ sizetmp1                           2795584  =    2.2364672000000002E-002  GB
+ sizetmp2                            514976  =    4.1198080000000000E-003  GB
+ sizetmp3                            514976  =    4.1198080000000000E-003  GB
+ sizetmp4                               308  =    2.4640000000000000E-006  GB
+ Allocating tmp1
+ Allocating tmp2
+ Allocating tmp3
+ Allocating tmp4
+ MaxActualDimAlpha              38
+ MaxActualDimGamma              38
+ nOccBatchesI                    1
+ MP2 Energy(iB=           1 ) =  -0.25824592696654575     
+ 
+ MP2 CORRELATION ENERGY =  -0.25824592696654575     
+ 
+ >>>  WALL Time used in MP2 AO integral evaluation    0.60 seconds
+ >>>  CPU Time used in MP2 AO integral evaluation     1.91 seconds
+ >>>  WALL Time used in MP2 AO to MO transformation   0.55 seconds
+ >>>  CPU Time used in MP2 AO to MO transformation    0.59 seconds
+ >>>  WALL Time used in MP2 Energy evaluation         0.03 seconds
+ >>>  CPU Time used in MP2 Energy evaluation          0.08 seconds
+ Overall Time spent in MPI Communication and MPI Wait for rank=           0
+ >>>  WALL Time used MPI Communication inc. some Wait   0.00 seconds
+ >>>  CPU Time used MPI Communication inc. some Wait   0.00 seconds
+ >>>  WALL Time used in MPI Wait   0.00 seconds
+ >>>  CPU Time used in MPI Wait   0.00 seconds
+  
+
+
+
+
+    ******************************************************************************
+    *                             CC ENERGY SUMMARY                              *
+    ******************************************************************************
+
+     E: Hartree-Fock energy                            :      -76.8260332130
+     E: Correlation energy                             :       -0.2582459270
+     E: Total MP2 energy                               :      -77.0842791399
+
+
+
+    CC Memory summary
+    -----------------
+     Allocated memory for array4   :   0.000     GB
+     Memory in use for array4      :   0.000     GB
+     Max memory in use for array4  :   0.000     GB
+    ------------------
+
+
+    ------------------------------------------------------
+    Total CPU  time used in CC           :         2.65000     s
+    Total Wall time used in CC           :         1.21600     s
+    ------------------------------------------------------
+
+
+    Hostname       : localhost.localdomain                             
+    Job finished   : Date: 20/12/2015   Time: 17:07:09
+
+
+
+    =============================================================================
+                              -- end of CC program --
+    =============================================================================
+
+
+
+    Total no. of matmuls used:                      1074
+    Total no. of Fock/KS matrix evaluations:          14
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                         65.818 MB
+      Max allocated memory, type(matrix)                 450.528 kB
+      Max allocated memory, real(realk)                   65.483 MB
+      Max allocated memory, integer                      335.524 kB
+      Max allocated memory, logical                        2.684 kB
+      Max allocated memory, character                     74.080 kB
+      Max allocated memory, AOBATCH                       28.672 kB
+      Max allocated memory, BATCHTOORB                     0.112 kB
+      Max allocated memory, ODBATCH                       13.640 kB
+      Max allocated memory, LSAOTENSOR                    19.968 kB
+      Max allocated memory, SLSAOTENSOR                   15.456 kB
+      Max allocated memory, ATOMTYPEITEM                 153.056 kB
+      Max allocated memory, ATOMITEM                       2.048 kB
+      Max allocated memory, LSMATRIX                       3.136 kB
+      Max allocated memory, OverlapT                     508.928 kB
+      Max allocated memory, linkshell                      2.520 kB
+      Max allocated memory, integrand                      2.613 MB
+      Max allocated memory, integralitem                   8.986 MB
+      Max allocated memory, IntWork                      502.272 kB
+      Max allocated memory, Overlap                       57.090 MB
+      Max allocated memory, ODitem                         9.920 kB
+      Max allocated memory, LStensor                     239.482 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+
+    >>>  CPU Time used in LSDALTON is  31.07 seconds
+    >>> wall Time used in LSDALTON is  13.50 seconds
+
+    End simulation
+     Date and time (Linux)  : Sun Dec 20 17:07:09 2015
+     Host name              : localhost.localdomain                   
