@@ -236,11 +236,11 @@ contains
  
       !intermediate container vovo shape
       tbar = array4_init([nv,no,nv,no])
-#ifdef VAR_PGI
-      dims4 = t2f%dims
-#else
-      dims4 = t2f%get_dims()
-#endif
+!#ifdef VAR_PGI
+      dims4 = tensor_get_dims(t2f)
+!#else
+!      dims4 = t2f%get_dims()
+!#endif
       !Construct the tbar intermediate
       do j=1,dims4(4)
         do b=1,dims4(3)
@@ -552,13 +552,13 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
       !FIXME: all the following should be implemented in PDM
       !THIS IS JUST A WORKAROUND, ccsolver_par gives PDM tensors if more than
       !one node is used
-#ifdef VAR_PGI
-      call tensor_init(VOVO_local, VOVO%dims,     4, bg=bg)
-      call tensor_init(t2f_local,  t2_final%dims, 4, bg=bg)
-#else
-      call tensor_init(VOVO_local, VOVO%get_dims(),     4, bg=bg)
-      call tensor_init(t2f_local,  t2_final%get_dims(), 4, bg=bg)
-#endif
+!#ifdef VAR_PGI
+      call tensor_init(VOVO_local, tensor_get_dims(VOVO),     4, bg=bg)
+      call tensor_init(t2f_local,  tensor_get_dims(t2_final), 4, bg=bg)
+!#else
+!      call tensor_init(VOVO_local, VOVO%get_dims(),     4, bg=bg)
+!      call tensor_init(t2f_local,  t2_final%get_dims(), 4, bg=bg)
+!#endif
       call tensor_cp_data( VOVO,     VOVO_local  )
       call tensor_cp_data( t2_final, t2f_local   )
       call tensor_reorder(t2f_local,[1,3,2,4]) ! t2 in the order (a,b,i,j)
@@ -2443,10 +2443,15 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          call lsquit("ERROR(ccsolver_par): input specified that vovo was&
          & supplied, but vovo is not initialized",-1)
       endif
-
-      if(VOVO%itype == TT_TILED_DIST .and.(VOVO%get_tdim_idx(1)/=vs .or.  VOVO%get_tdim_idx(2)/=os))then
+!#ifdef VAR_PGI
+      if(VOVO%itype == TT_TILED_DIST .and.(tensor_get_tdim_idx(VOVO,1)/=vs .or. tensor_get_tdim_idx(VOVO,2)/=os))then
          call lsquit("ERROR(ccsolver_par): distribution of VOVO not fit for solver",-1)
       endif
+!#else
+!      if(VOVO%itype == TT_TILED_DIST .and.(VOVO%get_tdim_idx(1)/=vs .or.  VOVO%get_tdim_idx(2)/=os))then
+!         call lsquit("ERROR(ccsolver_par): distribution of VOVO not fit for solver",-1)
+!      endif
+!#endif
 
       trafo_vovo = .true.
 
@@ -3835,7 +3840,11 @@ subroutine ccsolver_free_special(pgmo_up,pgmo_diag,MOinfo,restart,mo_ccsd,pno_cv
    ! free memory from MO-based CCSD
    if(.not. restart)then
       if (mo_ccsd) then
-         if (pgmo_diag%get_dims_idx(2)>1) call tensor_free(pgmo_up)
+!#ifdef VAR_PGI
+         if (tensor_get_dims_idx(pgmo_diag,2)>1) call tensor_free(pgmo_up)
+!#else
+!         if (pgmo_diag%get_dims_idx(2)>1) call tensor_free(pgmo_up)
+!#endif
          call tensor_free(pgmo_diag)
          call mem_dealloc(MOinfo%dimInd1)
          call mem_dealloc(MOinfo%dimInd2)
