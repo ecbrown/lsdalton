@@ -4207,7 +4207,7 @@ subroutine get_guess_vectors_doubles(ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,iajb
 
             call get_starting_guess( iajb, t2, oof, vvf, local, "MP2AMP", prec )
             energy = get_mp2_energy(t2,iajb)
-            write (DECinfo%output,'("CC Info: MP2 Energy: ",g10.7)') energy
+            write (DECinfo%output,'("CC Info: MP2 Energy: ",g18.9)') energy
 
          case default
             call tensor_zero(t2)

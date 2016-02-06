@@ -262,13 +262,13 @@ module crop_tools_module
 
       if(t2%itype==TT_DENSE.and.gmo%itype==TT_DENSE.and.(t1%itype==TT_DENSE.or.t1%itype==TT_REPLICATED))then
 
-#ifdef VAR_PGI
+!!#ifdef VAR_PGI
          nocc  = tensor_get_dims_idx(gmo,1)
          nvirt = tensor_get_dims_idx(gmo,2)
-#else
-         nocc  = gmo%get_dims_idx(1)
-         nvirt = gmo%get_dims_idx(2)
-#endif
+!#else
+!         nocc  = gmo%get_dims_idx(1)
+!         nvirt = gmo%get_dims_idx(2)
+!#endif
 
          do j=1,nocc
             do b=1,nvirt
@@ -317,13 +317,13 @@ module crop_tools_module
       ecorr_d = 0.0E0_realk
 
       if(t2%itype==TT_DENSE.and.gmo%itype==TT_DENSE)then
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
          nocc  = tensor_get_dims_idx(gmo,1)
          nvirt = tensor_get_dims_idx(gmo,2)
-#else
-         nocc  = gmo%get_dims_idx(1)
-         nvirt = gmo%get_dims_idx(2)
-#endif
+!#else
+!         nocc  = gmo%get_dims_idx(1)
+!         nvirt = gmo%get_dims_idx(2)
+!#endif
          !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) PRIVATE(i,a,j,b) SHARED(nocc,&
          !$OMP nvirt,t2,gmo) REDUCTION(+:ecorr_d)
          do j=1,nocc
