@@ -5906,23 +5906,23 @@ end function max_batch_dimension
      bg = mem_is_background_buf_init()
 
      ! Number of occupied/virtual orbitals assuming index ordering given above
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
      nocc  = tensor_get_dims_idx(t2,2)
      nvirt = tensor_get_dims_idx(t2,1)
-#else
-     nocc  = t2%get_dims_idx(2)
-     nvirt = t2%get_dims_idx(1)
-#endif
+!#else
+!     nocc  = t2%get_dims_idx(2)
+!     nvirt = t2%get_dims_idx(1)
+!#endif
 
      select case(t2%itype)
      case(TT_DENSE,TT_REPLICATED)
 
         ! Init combined amplitudes
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
         call tensor_init(u,tensor_get_dims(t2),4,bg=bg)
-#else
-        call tensor_init(u,t2%get_dims(),4,bg=bg)
-#endif
+!#else
+!        call tensor_init(u,t2%get_dims(),4,bg=bg)
+!#endif
 
         if(DECinfo%use_singles)then
 
@@ -5950,13 +5950,13 @@ end function max_batch_dimension
      case( TT_TILED_DIST )
 
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
         call tensor_init(u, tensor_get_dims(t2), int(tensor_get_mode(t2)), tensor_type = t2%itype,&
            &pdm = t2%access_type, tdims = int(tensor_get_tdim(t2)), fo = int(t2%offset), bg=bg )
-#else
-        call tensor_init(u, t2%get_dims(), int(t2%get_mode()), tensor_type = t2%itype,&
-           &pdm = t2%access_type, tdims = int(t2%get_tdim()), fo = int(t2%offset), bg=bg )
-#endif
+!#else
+!        call tensor_init(u, t2%get_dims(), int(t2%get_mode()), tensor_type = t2%itype,&
+!           &pdm = t2%access_type, tdims = int(t2%get_tdim()), fo = int(t2%offset), bg=bg )
+!#endif
 
         if(DECinfo%use_singles)then
 
@@ -6046,7 +6046,7 @@ end function max_batch_dimension
        call lsquit('remove_core_orbitals_from_last_index: Only works for frozen core approx!',-1)
     end if
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
     ! Sanity check 2: Correct dimensions
     if(tensor_get_dims_idx(A,4) /= MyFragment%nocctot) then
        print *, 'Array dim, #occ orbitals', tensor_get_dims_idx(A,4), MyFragment%nocctot
@@ -6057,29 +6057,29 @@ end function max_batch_dimension
     dims(1) = tensor_get_dims_idx(A,1)
     dims(2) = tensor_get_dims_idx(A,2)
     dims(3) = tensor_get_dims_idx(A,3)
-#else
-    ! Sanity check 2: Correct dimensions
-    if(A%get_dims_idx(4) /= MyFragment%nocctot) then
-       print *, 'Array dim, #occ orbitals', A%get_dims_idx(4), MyFragment%nocctot
-       call lsquit('remove_core_orbitals_from_last_index: Dimension mismatch!',-1)
-    end if
-
-    ! Init with new dimensions - same as before, except for last index which is only valence indices
-    dims(1) = A%get_dims_idx(1)
-    dims(2) = A%get_dims_idx(2)
-    dims(3) = A%get_dims_idx(3)
-#endif
+!#else
+!    ! Sanity check 2: Correct dimensions
+!    if(A%get_dims_idx(4) /= MyFragment%nocctot) then
+!       print *, 'Array dim, #occ orbitals', A%get_dims_idx(4), MyFragment%nocctot
+!       call lsquit('remove_core_orbitals_from_last_index: Dimension mismatch!',-1)
+!    end if
+!
+!    ! Init with new dimensions - same as before, except for last index which is only valence indices
+!    dims(1) = A%get_dims_idx(1)
+!    dims(2) = A%get_dims_idx(2)
+!    dims(3) = A%get_dims_idx(3)
+!#endif
     dims(4) = MyFragment%noccAOS
 
     if( A%itype == TT_DENSE )then
        call tensor_init(B, dims,4) 
 
        ! Copy elements from A to B, but only valence for last index
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
        do l=1,tensor_get_dims_idx(B,4)
-#else
-       do l=1,B%get_dims_idx(4)
-#endif
+!#else
+!       do l=1,B%get_dims_idx(4)
+!#endif
            B%elm4(:,:,:,l) = A%elm4(:,:,:,l+MyFragment%ncore)
        end do
     else

@@ -160,11 +160,11 @@ module cc_tools_module
       integer :: nelms,nvrs,nors
       integer :: gc,gd,gi,gj
       integer :: mingilej,maxgilej,mingcged,maxgcged
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
       integer :: check, nfound, founds(t2%ntiles), mtile(tensor_get_mode(t2)), ctile
-#else
-      integer :: check, nfound, founds(t2%ntiles), mtile(t2%get_mode()), ctile
-#endif
+!#else
+!      integer :: check, nfound, founds(t2%ntiles), mtile(t2%get_mode()), ctile
+!#endif
       logical :: Already_in,contributed
 
 #ifdef VAR_MPI
@@ -178,30 +178,30 @@ module cc_tools_module
       nvr = nv * (nv + 1) / 2
       nor = no * (no + 1) / 2
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
       nvrs = tensor_get_tdim_idx(tpl,2)
       nors = tensor_get_tdim_idx(tpl,1)
-#else
-      nvrs = tpl%get_tdim_idx(2)
-      nors = tpl%get_tdim_idx(1)
-#endif
+!#else
+!      nvrs = tpl%get_tdim_idx(2)
+!      nors = tpl%get_tdim_idx(1)
+!#endif
 
       call mem_alloc(buf1,t2%tsize)
       call mem_alloc(buf2,t2%tsize)
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
       do lt = 1, tpl%nlti
-#else
-      do lt = 1, tpl%get_nlti()
-#endif
+!#else
+!      do lt = 1, tpl%get_nlti()
+!#endif
 
          gtnr = tpl%ti(lt)%gt
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
          call get_midx(gtnr,otpl,tpl%ntpm,tensor_get_mode(tpl))
-#else
-         call get_midx(gtnr,otpl,tpl%ntpm,tpl%get_mode())
-#endif
+!#else
+!         call get_midx(gtnr,otpl,tpl%ntpm,tpl%get_mode())
+!#endif
 
          !Facilitate access
 !        call c_f_pointer(c_loc(tpl%ti(lt)%t),tpm,shape=tpl%ti(lt)%d(1:2)) !`DIL
@@ -215,15 +215,15 @@ module cc_tools_module
 
          !build list of tiles to get for the current tpl tile
          !get offset for tile counting
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
          do j=1,tpl%mode
             otpl(j)=(otpl(j)-1)*tensor_get_tdim_idx(tpl,j)
          enddo
-#else
-         do j=1,tpl%get_mode()
-            otpl(j)=(otpl(j)-1)*tpl%get_tdim_idx(j)
-         enddo
-#endif
+!#else
+!         do j=1,tpl%get_mode()
+!            otpl(j)=(otpl(j)-1)*tpl%get_tdim_idx(j)
+!         enddo
+!#endif
 
          dcged = tpl%ti(lt)%d(2)
          dilej = tpl%ti(lt)%d(1)
@@ -241,17 +241,17 @@ module cc_tools_module
 
                call calc_i_geq_j(gcged,nv,c,d)
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
                mtile = [ (c-1)/tensor_get_tdim_idx(t2,1)+1 , (d-1)/tensor_get_tdim_idx(t2,2)+1,&
                        & (j-1)/tensor_get_tdim_idx(t2,3)+1,  (i-1)/tensor_get_tdim_idx(t2,4)+1 ]
 
                ctile = get_cidx(mtile,t2%ntpm,tensor_get_mode(t2))
-#else
-               mtile = [ (c-1)/t2%get_tdim_idx(1)+1 , (d-1)/t2%get_tdim_idx(2)+1,&
-                       & (j-1)/t2%get_tdim_idx(3)+1,  (i-1)/t2%get_tdim_idx(4)+1 ]
-
-               ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
-#endif
+!#else
+!               mtile = [ (c-1)/t2%get_tdim_idx(1)+1 , (d-1)/t2%get_tdim_idx(2)+1,&
+!                       & (j-1)/t2%get_tdim_idx(3)+1,  (i-1)/t2%get_tdim_idx(4)+1 ]
+!
+!               ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
+!#endif
 
                Already_in = .false.
 
@@ -279,20 +279,20 @@ module cc_tools_module
 
             ctile = founds(check)
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
             call get_midx(ctile,mtile,t2%ntpm,tensor_get_mode(t2))
-#else
-            call get_midx(ctile,mtile,t2%ntpm,t2%get_mode())
-#endif
+!#else
+!            call get_midx(ctile,mtile,t2%ntpm,t2%get_mode())
+!#endif
 
             call get_tile_dim(tdim,t2,mtile)
 
             nelms = 1
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
             do i=1,tensor_get_mode(t2)
-#else
-            do i=1,t2%get_mode()
-#endif
+!#else
+!            do i=1,t2%get_mode()
+!#endif
                nelms = nelms * tdim(i)
             enddo
 
@@ -322,17 +322,17 @@ module cc_tools_module
 #endif
 
             !get offset for tile counting
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
             ot2(1)=(mtile(1)-1)*tensor_get_tdim_idx(t2,1)
             ot2(2)=(mtile(2)-1)*tensor_get_tdim_idx(t2,2)
             ot2(3)=(mtile(3)-1)*tensor_get_tdim_idx(t2,3)
             ot2(4)=(mtile(4)-1)*tensor_get_tdim_idx(t2,4)
-#else
-            ot2(1)=(mtile(1)-1)*t2%get_tdim_idx(1)
-            ot2(2)=(mtile(2)-1)*t2%get_tdim_idx(2)
-            ot2(3)=(mtile(3)-1)*t2%get_tdim_idx(3)
-            ot2(4)=(mtile(4)-1)*t2%get_tdim_idx(4)
-#endif
+!#else
+!            ot2(1)=(mtile(1)-1)*t2%get_tdim_idx(1)
+!            ot2(2)=(mtile(2)-1)*t2%get_tdim_idx(2)
+!            ot2(3)=(mtile(3)-1)*t2%get_tdim_idx(3)
+!            ot2(4)=(mtile(4)-1)*t2%get_tdim_idx(4)
+!#endif
 
             da = tdim(1)
             db = tdim(2)
@@ -395,19 +395,19 @@ module cc_tools_module
 
 
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
       do lt = 1, tensor_get_nlti(tmi)
-#else
-      do lt = 1, tmi%get_nlti()
-#endif
+!#else
+!      do lt = 1, tmi%get_nlti()
+!#endif
 
          gtnr = tmi%ti(lt)%gt
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
          call get_midx(gtnr,otmi,tmi%ntpm,tensor_get_mode(tmi))
-#else
-         call get_midx(gtnr,otmi,tmi%ntpm,tmi%get_mode())
-#endif
+!#else
+!         call get_midx(gtnr,otmi,tmi%ntpm,tmi%get_mode())
+!#endif
 
          !Facilitate access
 !        call c_f_pointer(c_loc(tmi%ti(lt)%t),tpm,shape=tmi%ti(lt)%d(1:2)) !`DIL
@@ -421,15 +421,15 @@ module cc_tools_module
 
          !build list of tiles to get for the current tmi tile
          !get offset for tile counting
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
          do j=1,tensor_get_mode(tmi)
             otmi(j)=(otmi(j)-1)*tensor_get_tdim_idx(tmi,j)
          enddo
-#else
-         do j=1,tmi%get_mode()
-            otmi(j)=(otmi(j)-1)*tmi%get_tdim_idx(j)
-         enddo
-#endif
+!#else
+!         do j=1,tmi%get_mode()
+!            otmi(j)=(otmi(j)-1)*tmi%get_tdim_idx(j)
+!         enddo
+!#endif
 
          dcged = tmi%ti(lt)%d(2)
          dilej = tmi%ti(lt)%d(1)
@@ -447,17 +447,17 @@ module cc_tools_module
 
                call calc_i_geq_j(gcged,nv,c,d)
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
                mtile = [ (c-1)/tensor_get_tdim_idx(t2,1)+1 , (d-1)/tensor_get_tdim_idx(t2,2)+1, &
                         &(j-1)/tensor_get_tdim_idx(t2,3)+1,  (i-1)/tensor_get_tdim_idx(t2,4)+1 ]
 
                ctile = get_cidx(mtile,t2%ntpm,tensor_get_mode(t2))
-#else
-               mtile = [ (c-1)/t2%get_tdim_idx(1)+1 , (d-1)/t2%get_tdim_idx(2)+1, &
-                        &(j-1)/t2%get_tdim_idx(3)+1,  (i-1)/t2%get_tdim_idx(4)+1 ]
-
-               ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
-#endif
+!#else
+!               mtile = [ (c-1)/t2%get_tdim_idx(1)+1 , (d-1)/t2%get_tdim_idx(2)+1, &
+!                        &(j-1)/t2%get_tdim_idx(3)+1,  (i-1)/t2%get_tdim_idx(4)+1 ]
+!
+!               ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
+!#endif
 
                Already_in = .false.
 
@@ -485,20 +485,20 @@ module cc_tools_module
 
             ctile = founds(check)
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
             call get_midx(ctile,mtile,t2%ntpm,tensor_get_mode(t2))
-#else
-            call get_midx(ctile,mtile,t2%ntpm,t2%get_mode())
-#endif
+!#else
+!            call get_midx(ctile,mtile,t2%ntpm,t2%get_mode())
+!#endif
 
             call get_tile_dim(tdim,t2,mtile)
 
             nelms = 1
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
             do i=1,tensor_get_mode(t2)
-#else
-            do i=1,t2%get_mode()
-#endif
+!#else
+!            do i=1,t2%get_mode()
+!#endif
                nelms = nelms * tdim(i)
             enddo
 
@@ -528,17 +528,17 @@ module cc_tools_module
 #endif
 
             !get offset for tile counting
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
             ot2(1)=(mtile(1)-1)*tensor_get_tdim_idx(t2,1)
             ot2(2)=(mtile(2)-1)*tensor_get_tdim_idx(t2,2)
             ot2(3)=(mtile(3)-1)*tensor_get_tdim_idx(t2,3)
             ot2(4)=(mtile(4)-1)*tensor_get_tdim_idx(t2,4)
-#else
-            ot2(1)=(mtile(1)-1)*t2%get_tdim_idx(1)
-            ot2(2)=(mtile(2)-1)*t2%get_tdim_idx(2)
-            ot2(3)=(mtile(3)-1)*t2%get_tdim_idx(3)
-            ot2(4)=(mtile(4)-1)*t2%get_tdim_idx(4)
-#endif
+!#else
+!            ot2(1)=(mtile(1)-1)*t2%get_tdim_idx(1)
+!            ot2(2)=(mtile(2)-1)*t2%get_tdim_idx(2)
+!            ot2(3)=(mtile(3)-1)*t2%get_tdim_idx(3)
+!            ot2(4)=(mtile(4)-1)*t2%get_tdim_idx(4)
+!#endif
 
             da = tdim(1)
             db = tdim(2)
