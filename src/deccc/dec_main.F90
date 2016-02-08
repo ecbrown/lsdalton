@@ -57,7 +57,7 @@ contains
     !> Integral info
     type(lsitem), intent(inout) :: mylsitem
     !> Config info
-    type(configItem),intent(in)  :: config
+    type(configItem),intent(inout)  :: config
     !> Fock matrix 
     type(matrix),intent(inout) :: F
     !> HF density matrix 
@@ -119,7 +119,7 @@ contains
     !> Integral info
     type(lsitem), intent(inout) :: mylsitem
     !> Config info
-    type(configItem),intent(in)  :: config
+    type(configItem),intent(inout)  :: config
     type(matrix) :: D
     type(fullmolecule) :: Molecule
     integer :: nbasis
@@ -158,7 +158,7 @@ contains
     !> Integral info
     type(lsitem), intent(inout) :: mylsitem
     !> Config info
-    type(configItem),intent(in)  :: config
+    type(configItem),intent(inout)  :: config
     !> Molecule info
     type(fullmolecule),intent(inout) :: molecule
     !> HF density matrix
@@ -496,7 +496,7 @@ contains
      !> Integral settings
      type(lsitem), intent(inout) :: ls
      !> General configuration settings
-     type(configItem), intent(in) :: config
+     type(configItem), intent(inout) :: config
      !> Restarting from HF and response 
      logical, intent(in) :: restart
      !> density and AO-fock matrices

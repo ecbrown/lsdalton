@@ -7192,7 +7192,7 @@ IF (setting%scheme%intprint.GT.10) THEN
   write(lupri,'(A)') 'Fmat in II_get_coulomb_mat_mixed'
   DO I=1,ndmat
     write(lupri,'(1X,A,I3)')  'IDMAT',I
-    CALL mat_print(F(I),1,F(1)%ncol,1,F(1)%nrow,lupri)
+    CALL mat_print(F(I),1,F(1)%nrow,1,F(1)%ncol,lupri)
   ENDDO
 ENDIF
 
