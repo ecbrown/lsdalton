@@ -1648,7 +1648,6 @@ endif
        !==============================================================
        != Term v2a: Vij^ab_v2a = Gijpq * Rpqab  G = r12^-1,  R = f12 =
        !==============================================================
-
        call mem_alloc(ABdecompR,nAux,nAux)
        ABdecompCreateR = .TRUE.
        intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
@@ -1673,7 +1672,6 @@ endif
        intspec(4) = 'G' !The Gaussian geminal operator g
        intspec(5) = 'G' !The Gaussian geminal operator g
        !Unique: CalphaG(NBA,nocv,nocc)
-
        call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
        & FORCEPRINT,wakeslaves,Co,nocc,Cfull,nocv,&
        & mynum,numnodesstd,CalphaG,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
@@ -1860,6 +1858,7 @@ endif
        WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1b = ', EV1b
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1b = ', EV1b
 #endif     
+
        call LSTIMER('FULLRICCSD(2)_/F12 V1b:',TS2,TE2,DECinfo%output,ForcePrint)
        WRITE(DECinfo%output,*) "Memory statistics after V1b:"
        call stats_globalmem(DECinfo%output)
@@ -2049,6 +2048,7 @@ endif
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2c = ', EV2c
        f12_energy = f12_energy + EV2c
 #endif
+       
        call LSTIMER('FULLRICCSD(2)_/F12 V2c:',TS2,TE2,DECinfo%output,ForcePrint)
        WRITE(DECinfo%output,*) "Memory statistics after V2c:"
        call stats_globalmem(DECinfo%output)
@@ -2124,6 +2124,23 @@ endif
        WRITE(DECinfo%output,*) "Memory statistics after V3cV4c:"
        call stats_globalmem(DECinfo%output)
 
+#ifdef VAR_MPI
+       nbuf1 = nTermsCCSD 
+       CALL lsmpi_reduction(lsmpibufferCCSD,nbuf1,infpar%master,infpar%lg_comm)
+       EV1a = lsmpibufferCCSD(1)
+       EV2a = lsmpibufferCCSD(2)
+       EV3a = lsmpibufferCCSD(3)
+       EV4a = lsmpibufferCCSD(4)
+       EV1b = lsmpibufferCCSD(5)
+       EV2b = lsmpibufferCCSD(6)
+       EV3b = lsmpibufferCCSD(7)
+       EV4b = lsmpibufferCCSD(8)
+       EV1c = lsmpibufferCCSD(9)
+       EV2c = lsmpibufferCCSD(10)
+       EV3c = lsmpibufferCCSD(11)
+       EV4c = lsmpibufferCCSD(12)
+       ECijab = lsmpibufferCCSD(13)
+#endif
 
        EVa = EV1a + EV2a + EV3a + EV4a 
        EVb = EV1b + EV2b + EV3b + EV4b
