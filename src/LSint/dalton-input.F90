@@ -200,11 +200,14 @@ IF(intinp%DALTON%TIMINGS) CALL LSTIMER('READ DALTONFILE',TIM1,TIM2,LUPRI)
 !*  STRUCTURE
 !*
 !*************************************************
-  call pbc_setup_default(latt_config)
-  CALL READ_MOLFILE_AND_BUILD_MOLECULE(LUPRI,intinp%MOLECULE,LIBRARY,doprint,&
-       & intinp%dalton%molprint,intinp%dalton%DoSpherical,intinp%dalton%basis,&
-       & latt_config,intinp%dalton%atombasis)
-
+call pbc_setup_default(latt_config)
+CALL READ_MOLFILE_AND_BUILD_MOLECULE(LUPRI,intinp%MOLECULE,LIBRARY,doprint,&
+     & intinp%dalton%molprint,intinp%dalton%DoSpherical,intinp%dalton%basis,&
+     & latt_config,intinp%dalton%atombasis)
+IF(.NOT.intinp%dalton%DoSpherical)THEN
+   !use Cartesian Ecoefficients for Cartesian basis functions. 
+   intinp%DALTON%HermiteEcoeff = .FALSE.
+ENDIF
 CALL Geometry_analysis(intinp%MOLECULE,LUPRI)  
 
 integral%nelectrons = intinp%MOLECULE%nelectrons 
@@ -387,7 +390,7 @@ CHARACTER(len=80)  :: WORD
 integer            :: Atomtypes,natoms,Molecularcharge,ios
 integer,ALLOCATABLE:: BasisSetCharge(:) !Charge of each type 
 real(realk)        :: Q
-logical            :: DoOwn,DoCartesian
+logical            :: DoOwn
 CHARACTER(len=1) :: KASYM(3,3),CRT
 CHARACTER(len=2) :: SYMTXT,ID3
 
