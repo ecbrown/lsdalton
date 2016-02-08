@@ -209,6 +209,15 @@ CALL Geometry_analysis(intinp%MOLECULE,LUPRI)
 integral%nelectrons = intinp%MOLECULE%nelectrons 
 integral%molcharge = INT(intinp%MOLECULE%charge)
 numAtoms = intinp%MOLECULE%nAtoms
+#ifdef VAR_MPI
+  intinp%numFragments = min(numAtoms,intinp%numNodes)
+  intinp%numNodes     = infpar%nodtot
+  intinp%node         = infpar%mynum
+#else
+  intinp%numFragments = 1
+  intinp%numNodes     = 1
+  intinp%node         = 0
+#endif
 IF (doprint) THEN
   IF (intinp%numFragments.GT. 1) WRITE(LUPRI,*) 'Integrals calculated using ',intinp%numFragments, ' fragments'
 ENDIF

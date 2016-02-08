@@ -351,7 +351,7 @@ call integral_set_default_config(intinp%DALTON)
 NULLIFY(intinp%BASIS)
 CALL io_init(intinp%IO)
 #ifdef VAR_MPI
-  intinp%numFragments = min(numAtoms,intinp%numNodes)
+  intinp%numFragments = 1
   intinp%numNodes     = infpar%nodtot
   intinp%node         = infpar%mynum
 #else
