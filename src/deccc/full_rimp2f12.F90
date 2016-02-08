@@ -2124,23 +2124,6 @@ endif
        WRITE(DECinfo%output,*) "Memory statistics after V3cV4c:"
        call stats_globalmem(DECinfo%output)
 
-#ifdef VAR_MPI
-       nbuf1 = nTermsCCSD 
-       CALL lsmpi_reduction(lsmpibufferCCSD,nbuf1,infpar%master,infpar%lg_comm)
-       EV1a = lsmpibufferCCSD(1)
-       EV2a = lsmpibufferCCSD(2)
-       EV3a = lsmpibufferCCSD(3)
-       EV4a = lsmpibufferCCSD(4)
-       EV1b = lsmpibufferCCSD(5)
-       EV2b = lsmpibufferCCSD(6)
-       EV3b = lsmpibufferCCSD(7)
-       EV4b = lsmpibufferCCSD(8)
-       EV1c = lsmpibufferCCSD(9)
-       EV2c = lsmpibufferCCSD(10)
-       EV3c = lsmpibufferCCSD(11)
-       EV4c = lsmpibufferCCSD(12)
-       ECijab = lsmpibufferCCSD(13)
-#endif
 
        EVa = EV1a + EV2a + EV3a + EV4a 
        EVb = EV1b + EV2b + EV3b + EV4b
