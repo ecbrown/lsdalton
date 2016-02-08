@@ -1431,8 +1431,8 @@ subroutine ContractTwo4CenterF12IntegralsRIV2c_dec(nBA,nBA2,offset,nocc,nvirt,no
                         & CalphaR,CalphaG,Tai,EJK, dopair_occ_in)
 
    integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull,offset
-   real(realk),intent(in)    :: CalphaR(nBA2,nocv,nocv)
-   real(realk),intent(in)    :: CalphaG(nBA,nocc,nocv)
+   real(realk),intent(in)    :: CalphaR(nBA,nocv,nocv)
+   real(realk),intent(in)    :: CalphaG(nBA2,nocc,nocv)
    real(realk),intent(in)    :: Tai(nvirt,nocc)
 
    real(realk),intent(inout) :: EJK
@@ -1464,12 +1464,12 @@ subroutine ContractTwo4CenterF12IntegralsRIV2c_dec(nBA,nBA2,offset,nocc,nvirt,no
                   DO p=1,nocv
                      tmpR1 = 0.0E0_realk
                      tmpR2 = 0.0E0_realk
-                     DO alpha = 1,NBA2
+                     DO alpha = 1,NBA
                         tmpR1 = tmpR1 + CalphaR(alpha,j+offset,q)*CalphaR(alpha,a+noccfull,p)
                         tmpR2 = tmpR2 + CalphaR(alpha,j+offset,p)*CalphaR(alpha,a+noccfull,q)
                      ENDDO
                      tmpG = 0.0E0_realk
-                     DO beta = 1,NBA
+                     DO beta = 1,NBA2
                         tmpG = tmpG + CalphaG(beta,i,p)*CalphaG(beta,j,q)
                      ENDDO
                      tmpEJ = tmpEJ + tmpR1*tmpG

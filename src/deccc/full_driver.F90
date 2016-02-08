@@ -19,6 +19,8 @@ module full
   use matrix_operations
   use memory_handling
   use MemoryLeakToolMod
+
+  use tensor_basic_module
   use tensor_interface_module
 
   !  DEC DEPENDENCIES (within deccc directory)   
@@ -110,7 +112,11 @@ contains
           elseif(DECinfo%ccModel==MODEL_RIMP2) then
              call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)
              Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_ri_f12 the MP2 energy
-             call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12)
+             call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12,Taibj,Tai)
+
+             call tensor_free(Taibj)
+             call tensor_free(Tai)
+
              Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
              write(DECinfo%output,'(/,a)') ' ================================================ '
              write(DECinfo%output,'(a)')   '                 Energy Summary                   '
@@ -156,7 +162,7 @@ contains
                 end do
                 call mem_dealloc(AIBJ)
 
-               call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_riccsdf12,Taibj%elm4,Tai%elm2)
+               call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_riccsdf12,Taibj,Tai)
                 Ecorr = Ecorr_ccsd + Ecorr_riccsdf12
 
                 write(DECinfo%output,'(/,a)') ' ================================================ '
