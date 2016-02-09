@@ -114,19 +114,19 @@ function precondition_doubles_newarr(omega2,ppfock,qqfock,loc,bg) result(prec)
    real(realk) :: time_prec
 
    call time_start_phase(PHASE_WORK, twall = time_prec)
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
    if(tensor_get_mode(omega2)/=4.or.tensor_get_mode(ppfock)/=2.or.tensor_get_mode(qqfock)/=2)then
-#else
-   if(omega2%get_mode()/=4.or.ppfock%get_mode()/=2.or.qqfock%get_mode()/=2)then
-#endif
+!#else
+!   if(omega2%get_mode()/=4.or.ppfock%get_mode()/=2.or.qqfock%get_mode()/=2)then
+!#endif
       call lsquit("ERROR(precondition_doubles_newarr):wrong number of modes&
          & for this operation",DECinfo%output)
    endif
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
    dims = tensor_get_dims(omega2)
-#else
-   dims = omega2%get_dims()
-#endif
+!#else
+!   dims = omega2%get_dims()
+!#endif
 
    !make sure all data is local
    if(loc)then
@@ -155,13 +155,13 @@ function precondition_doubles_newarr(omega2,ppfock,qqfock,loc,bg) result(prec)
    else
       !make sure all data is in the correct for this routine, that is omega2 is
       !TT_TILED_DIST and ppfock%addr_p_arr and qqfock%addr_p_arr are associated
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
       call tensor_minit(prec,dims,4,atype="TDAR",tdims=int(tensor_get_tdim(omega2),kind=tensor_int)&
          &,fo=int(omega2%offset,kind=tensor_int),bg=bg)
-#else
-      call tensor_minit(prec,dims,4,atype="TDAR",tdims=int(omega2%get_tdim(),kind=tensor_int)&
-         &,fo=int(omega2%offset,kind=tensor_int),bg=bg)
-#endif
+!#else
+!      call tensor_minit(prec,dims,4,atype="TDAR",tdims=int(omega2%get_tdim(),kind=tensor_int)&
+!         &,fo=int(omega2%offset,kind=tensor_int),bg=bg)
+!#endif
       call tensor_change_atype_to_rep(ppfock,loc)
       call tensor_change_atype_to_rep(qqfock,loc)
       call precondition_doubles_parallel(omega2,ppfock,qqfock,prec)
@@ -689,25 +689,25 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
        call tensor_init( tloc, [nv,no,nv,no], 4 )
        call tensor_cp_data( t2,   tloc, order = [1,3,2,4] )
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
        tdi = tensor_get_dims(t2)
        if(.not.local)ttd = tensor_get_tdim(t2)
-#else
-       tdi = t2%get_dims()
-       if(.not.local)ttd = t2%get_tdim()
-#endif
+!#else
+!       tdi = t2%get_dims()
+!       if(.not.local)ttd = t2%get_tdim()
+!#endif
        ats = t2%atype
        call tensor_free( t2 )
 
        call tensor_init( oloc, [nv,no,nv,no], 4 )
        call tensor_zero( oloc )
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
        odi = tensor_get_dims(omega2)
        if(.not.local)otd = tensor_get_tdim(omega2)
-#else
-       odi = omega2%get_dims()
-       if(.not.local)otd = omega2%get_tdim()
-#endif
+!#else
+!       odi = omega2%get_dims()
+!       if(.not.local)otd = omega2%get_tdim()
+!#endif
        aos = omega2%atype
        call tensor_free( omega2 )
 
@@ -1051,13 +1051,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      o2v2                     = int((i8*nv2)*no2,kind=long)
      nor                      = no*(no+1)/2
      nvr                      = nv*(nv+1)/2
-#ifdef VAR_PGI
-     vs                       = t2%tdim(1)
-     os                       = t2%tdim(3)
-#else
-     vs                       = t2%get_tdim_idx(1)
-     os                       = t2%get_tdim_idx(3)
-#endif
+!#ifdef VAR_PGI
+     vs                       = tensor_get_tdim_idx(t2,1)
+     os                       = tensor_get_tdim_idx(t2,3)
+!#else
+!     vs                       = t2%get_tdim_idx(1)
+!     os                       = t2%get_tdim_idx(3)
+!#endif
      residual_nr              = RN_RESIDUAL_INT_DRIVEN
      nors                     = get_split_scheme_0(nor)
      nvrs                     = get_split_scheme_0(nvr)
@@ -2311,11 +2311,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
                call dil_tens_pack_sym2(w0%d,4_INTD,ldims,1_INTD,4_INTD,2_INTD,w3%d,tens_rank,ddims,errc)
                if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Symmetric packing failed!',-1)
                comp_range=ddims(2) !range of the composite index [i<=j]
-#ifdef VAR_PGI
-               if(comp_range/=sio4%dims(3))&
-#else
-               if(comp_range/=sio4%get_dims_idx(3))&
-#endif
+!#ifdef VAR_PGI
+               if(comp_range/=tensor_get_dims_idx(sio4,3))&
+!#else
+!               if(comp_range/=sio4%get_dims_idx(3))&
+!#endif
                 &call lsquit('ERROR(ccsd_residual_integral_driven): TC4: Composite range mismatch!',-1)
                ! (w2):I[ l i<=j alpha] <- (w3):Lambda^p [gamma l ]^T I[gamma i<=j alpha]
                call dgemm('t','n',no,comp_range*la,lg,1.0E0_realk,xo(fg),nb,w3%d,lg,0.0E0_realk,w2%d,no)
@@ -3579,13 +3579,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      o2v2                     = int((i8*nv2)*no2,kind=long)
      nor                      = no*(no+1)/2
      nvr                      = nv*(nv+1)/2
-#ifdef VAR_PGI
-     vs                       = t2%tdim(1)
-     os                       = t2%tdim(3)
-#else
-     vs                       = t2%get_tdim_idx(1)
-     os                       = t2%get_tdim_idx(3)
-#endif
+!#ifdef VAR_PGI
+     vs                       = tensor_get_tdim_idx(t2,1)
+     os                       = tensor_get_tdim_idx(t2,3)
+!#else
+!     vs                       = t2%get_tdim_idx(1)
+!     os                       = t2%get_tdim_idx(3)
+!#endif
      residual_nr              = RN_YET_ANOTHER_RES
      bs                       = vs
      nors                     = get_split_scheme_0(nor)
@@ -3929,30 +3929,30 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            time_cont1_tot = time_cont1_tot + time_cont1
 
            call time_start_phase(PHASE_WORK, twall = time_int1 )
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
            do i = 1, Cint%nlti
               call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%mode)
-#else
-           do i = 1, Cint%get_nlti()
-              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
-#endif
+!#else
+!           do i = 1, Cint%get_nlti()
+!              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
+!#endif
 
               ndimA  = Cint%ti(i)%d(1)
               ndimB  = Cint%ti(i)%d(2)
               ndimC  = Cint%ti(i)%d(3)
               ndimD  = Cint%ti(i)%d(4)
 
-#ifdef VAR_PGI
-              startA = 1  + (starts(1)-1)*Cint%tdim(1)
-              startB = 1  + (starts(2)-1)*Cint%tdim(2)
-              startC = fa + (starts(3)-1)*Cint%tdim(3)
-              startD = fg + (starts(4)-1)*Cint%tdim(4)
-#else
-              startA = 1  + (starts(1)-1)*Cint%get_tdim_idx(1)
-              startB = 1  + (starts(2)-1)*Cint%get_tdim_idx(2)
-              startC = fa + (starts(3)-1)*Cint%get_tdim_idx(3)
-              startD = fg + (starts(4)-1)*Cint%get_tdim_idx(4)
-#endif
+!#ifdef VAR_PGI
+              startA = 1  + (starts(1)-1)*tensor_get_tdim_idx(Cint,1)
+              startB = 1  + (starts(2)-1)*tensor_get_tdim_idx(Cint,2)
+              startC = fa + (starts(3)-1)*tensor_get_tdim_idx(Cint,3)
+              startD = fg + (starts(4)-1)*tensor_get_tdim_idx(Cint,4)
+!#else
+!              startA = 1  + (starts(1)-1)*Cint%get_tdim_idx(1)
+!              startB = 1  + (starts(2)-1)*Cint%get_tdim_idx(2)
+!              startC = fa + (starts(3)-1)*Cint%get_tdim_idx(3)
+!              startD = fg + (starts(4)-1)*Cint%get_tdim_idx(4)
+!#endif
 
               call II_GET_ERI_INTEGRALBLOCK_INQUIRE(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                  & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
@@ -4114,30 +4114,30 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
            call time_start_phase(PHASE_WORK, twall = time_int2 )
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
            do i = 1, Cint%nlti
               call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%mode)
-#else
-           do i = 1, Cint%get_nlti()
-              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
-#endif
+!#else
+!           do i = 1, Cint%get_nlti()
+!              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
+!#endif
 
               ndimA  = Cint%ti(i)%d(1)
               ndimB  = Cint%ti(i)%d(2)
               ndimC  = Cint%ti(i)%d(3)
               ndimD  = Cint%ti(i)%d(4)
 
-#ifdef VAR_PGI
-              startA = fa + (starts(1)-1)*Cint%tdim(1)
-              startB = 1  + (starts(2)-1)*Cint%tdim(2)
-              startC = fg + (starts(3)-1)*Cint%tdim(3)
-              startD = 1  + (starts(4)-1)*Cint%tdim(4)
-#else
-              startA = fa + (starts(1)-1)*Cint%get_tdim_idx(1)
-              startB = 1  + (starts(2)-1)*Cint%get_tdim_idx(2)
-              startC = fg + (starts(3)-1)*Cint%get_tdim_idx(3)
-              startD = 1  + (starts(4)-1)*Cint%get_tdim_idx(4)
-#endif
+!#ifdef VAR_PGI
+              startA = fa + (starts(1)-1)*tensor_get_tdim_idx(Cint,1)
+              startB = 1  + (starts(2)-1)*tensor_get_tdim_idx(Cint,2)
+              startC = fg + (starts(3)-1)*tensor_get_tdim_idx(Cint,3)
+              startD = 1  + (starts(4)-1)*tensor_get_tdim_idx(Cint,4)
+!#else
+!              startA = fa + (starts(1)-1)*Cint%get_tdim_idx(1)
+!              startB = 1  + (starts(2)-1)*Cint%get_tdim_idx(2)
+!              startC = fg + (starts(3)-1)*Cint%get_tdim_idx(3)
+!              startD = 1  + (starts(4)-1)*Cint%get_tdim_idx(4)
+!#endif
 
               call II_GET_ERI_INTEGRALBLOCK_INQUIRE(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                  & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
@@ -4958,11 +4958,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      order4 = [1,2,3,4]
      call tensor_contract(-1.0E0_realk,t2,int2,[4],[1],1,1.0E0_realk,omega2,order4,force_sync=.true.)
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
      call tensor_minit(int3,omega2%dims,4,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR",local=local)
-#else
-     call tensor_minit(int3,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),atype="TDAR",local=local)
-#endif
+!#else
+!     call tensor_minit(int3,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),atype="TDAR",local=local)
+!#endif
 
      call tensor_free(int1)
      call tensor_free(int2)
@@ -5100,13 +5100,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         nnod             = infpar%lg_nodtot
         me               = infpar%lg_mynum
         mode             = int(MPI_MODE_NOCHECK,kind=ls_mpik)
-#ifdef VAR_PGI
-        vs               = t2%tdim(1)
-        os               = t2%tdim(3)
-#else
-        vs               = t2%get_tdim_idx(1)
-        os               = t2%get_tdim_idx(3)
-#endif
+!#ifdef VAR_PGI
+        vs               = tensor_get_tdim_idx(t2,1)
+        os               = tensor_get_tdim_idx(t2,3)
+!#else
+!        vs               = t2%get_tdim_idx(1)
+!        os               = t2%get_tdim_idx(3)
+!#endif
 
         call tensor_lock_local_wins(omega2,'e',mode)
 
@@ -5134,11 +5134,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         ord = [1,2,3,4]
         call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord, force_sync=.true.)
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
         call tensor_ainit(Pijab_om2,omega2%dims,4,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR")
-#else
-        call tensor_ainit(Pijab_om2,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),atype="TDAR")
-#endif
+!#else
+!        call tensor_ainit(Pijab_om2,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),atype="TDAR")
+!#endif
 
         call tensor_lock_local_wins(Pijab_om2,'e',mode)
         call tensor_unlock_local_wins(omega2)
@@ -5215,13 +5215,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      mode   = MPI_MODE_NOCHECK
      o2v2   = int((i8*no)*no*nv*nv,kind=8)
      master = ( me == 0_ls_mpik )
-#ifdef VAR_PGI
-     os     = govov%tdim(1)
-     vs     = govov%tdim(2)
-#else
-     os     = govov%get_tdim_idx(1)
-     vs     = govov%get_tdim_idx(2)
-#endif
+!#ifdef VAR_PGI
+     os     = tensor_get_tdim_idx(govov,1)
+     vs     = tensor_get_tdim_idx(govov,2)
+!#else
+!     os     = govov%get_tdim_idx(1)
+!     vs     = govov%get_tdim_idx(2)
+!#endif
      atype  = "TDAR"
 
      if(.not.alloc_in_dummy)call tensor_unlock_wins(omega2,.true.)
@@ -5270,13 +5270,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !Calculate intermediates needed in D2 term
      fdim1  = [nv,no,no,nv]
      sdim1  = [vs,os,os,vs]
-#ifdef VAR_PGI
-     fdim2  = govov%get_dims()
-     sdim2  = govov%get_tdim()
-#else
-     fdim2  = govov%dims
-     sdim2  = govov%tdim
-#endif
+     fdim2  = tensor_get_dims(govov)
+     sdim2  = tensor_get_tdim(govov)
      call tensor_ainit(Dvoov,fdim1,4,tdims=sdim1,atype=atype,local=local,bg=bg)
      call tensor_ainit(Lovov,fdim2,4,tdims=sdim2,atype=atype,local=local,bg=bg)
      call tensor_lock_local_wins(Dvoov,'e',mode)
@@ -6486,20 +6481,20 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      type(tensor) :: prec
      integer, dimension(2) :: dims
      integer :: a,i
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
      if(omega1%mode/=2.or.ppfock%mode/=2.or.qqfock%mode/=2)then
-#else
-     if(omega1%get_mode()/=2.or.ppfock%get_mode()/=2.or.qqfock%get_mode()/=2)then
-#endif
+!#else
+!     if(omega1%get_mode()/=2.or.ppfock%get_mode()/=2.or.qqfock%get_mode()/=2)then
+!#endif
         call lsquit("ERROR(precondition_singles_newarr):wrong number of modes&
            & for this operation",DECinfo%output)
      endif
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
      dims = omega1%dims
-#else
-     dims = omega1%get_dims()
-#endif
+!#else
+!     dims = omega1%get_dims()
+!#endif
      call tensor_init(prec, dims,2)
 
      do a=1,dims(1)
@@ -6864,19 +6859,19 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     type(array2) :: Cv_a2
     type(array2) :: t1_a2
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
     fockt1_a2%dims = fockt1%dims
     Co_a2%dims     = Co%dims
     Co2_a2%dims    = Co2%dims
     Cv_a2%dims     = Cv%dims
     t1_a2%dims     = t1%dims
-#else
-    fockt1_a2%dims = fockt1%get_dims()
-    Co_a2%dims     = Co%get_dims()
-    Co2_a2%dims    = Co2%get_dims()
-    Cv_a2%dims     = Cv%get_dims()
-    t1_a2%dims     = t1%get_dims()
-#endif
+!#else
+!    fockt1_a2%dims = fockt1%get_dims()
+!    Co_a2%dims     = Co%get_dims()
+!    Co2_a2%dims    = Co2%get_dims()
+!    Cv_a2%dims     = Cv%get_dims()
+!    t1_a2%dims     = t1%get_dims()
+!#endif
 
     fockt1_a2%val => fockt1%elm2
     Co_a2%val     => Co%elm2

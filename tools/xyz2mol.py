@@ -46,7 +46,7 @@ titl1+='\n'
 titl2 = raw_input('Enter title line 2 []:\n')
 titl2+='\n'
 
-name = (sys.argv[1]).split('.')[0]
+name = sys.argv[1][0:-4] # remove .mol extension
 
 if (verbose):
     print '\nGenerating MOLECULE.INP file \n... \n'

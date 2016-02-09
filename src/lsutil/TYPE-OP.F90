@@ -77,7 +77,7 @@ public :: set_integral_comm, integral_set_default_config, PRINT_LSITEM, &
      & init_aoAtomInfo, free_reduced_screen_info, free_aoAtomInfo, &
      & free_aobatchinfo, typedef_setlist_valence2full, getAtomicCenters,&
      & getNbasis,count_ncore,retrieve_output,typedef_setMolecules,&
-     & print_basic_info
+     & print_basic_info, daltoninput_set_default
 
 
 Contains
@@ -335,6 +335,32 @@ dalton%LU_LUINDM=0
 dalton%LU_LUINDR=0
 
 END SUBROUTINE integral_set_default_config
+
+!> \brief set the daltoninput to default values
+!> \author T. Kjaergaard
+!> \date 2016
+!> \param dalton the daltoninput structure
+SUBROUTINE daltoninput_set_default(intinp)
+IMPLICIT NONE
+TYPE(DALTONINPUT)   :: intinp
+intinp%DO_DFT = .FALSE.
+intinp%POTNUC = 0.0E0_realk
+intinp%nfock = 0 
+NULLIFY(intinp%MOLECULE)
+call integral_set_default_config(intinp%DALTON)
+NULLIFY(intinp%BASIS)
+CALL io_init(intinp%IO)
+#ifdef VAR_MPI
+  intinp%numFragments = 1
+  intinp%numNodes     = infpar%nodtot
+  intinp%node         = infpar%mynum
+#else
+  intinp%numFragments = 1
+  intinp%numNodes     = 1
+  intinp%node         = 0
+#endif
+NULLIFY(intinp%AUXMOLECULE)
+end SUBROUTINE daltoninput_set_default
 
 !!$!> \brief attach dmat to integral input structure
 !!$!> \author S. Reine and T. Kjaergaard
