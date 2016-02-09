@@ -1045,8 +1045,8 @@ contains
        o2v2                     = int((i8*nv2)*no2,kind=long)
        nor                      = no*(no+1)/2
        nvr                      = nv*(nv+1)/2
-       vs                       = t2%get_tdim_idx(1)
-       os                       = t2%get_tdim_idx(3)
+       vs                       = tensor_get_tdim_idx(t2,1)
+       os                       = tensor_get_tdim_idx(t2,3)
        
        ! Memory info
        ! ***********

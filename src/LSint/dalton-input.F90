@@ -9,7 +9,8 @@ use typedeftype, only: LSITEM, integralconfig, DALTONINPUT,&
      & BASISSETLIBRARYITEM
 use typedef, only: typedef_init_setting, getNbasis, PRINT_MOLECULEINFO,&
      & PRINT_MOLECULE_AND_BASIS, typedef_set_default_setting, &
-     & typedef_free_setting, print_basissetlibrary, print_basic_info
+     & typedef_free_setting, print_basissetlibrary, print_basic_info,&
+     & daltoninput_set_default
 use dec_typedef_module
 use lattice_type, only: lvec_list_t
 use lattice_vectors, only: pbc_setup_default
@@ -162,11 +163,8 @@ logical              :: lopen
 LUCME=-1
 !CAREFUL
 
-intinp%nfock = 0 !number of fock matrices calculated
+call daltoninput_set_default(intinp)
 
-NULLIFY(intinp%MOLECULE)
-NULLIFY(intinp%AUXMOLECULE)
-NULLIFY(intinp%BASIS)
 ALLOCATE(intinp%MOLECULE)
 ALLOCATE(intinp%AUXMOLECULE)
 intinp%AUXMOLECULE%nAtoms=0
@@ -181,8 +179,6 @@ call nullifyMainBasis(intinp%BASIS)
    CALL PRINT_DALTON_FILE(LUPRI)
 !ENDIF
 
-!Initialize IO
-CALL io_init(intinp%IO)
 !*************************************************
 !*
 !*  READ THE LINSCA INTEGRAL SECTION OF THE DALTON
@@ -200,24 +196,27 @@ IF(intinp%DALTON%TIMINGS) CALL LSTIMER('READ DALTONFILE',TIM1,TIM2,LUPRI)
 !*  STRUCTURE
 !*
 !*************************************************
-  call pbc_setup_default(latt_config)
-  CALL READ_MOLFILE_AND_BUILD_MOLECULE(LUPRI,intinp%MOLECULE,LIBRARY,doprint,&
-       & intinp%dalton%molprint,intinp%dalton%DoSpherical,intinp%dalton%basis,&
-       & latt_config,intinp%dalton%atombasis)
-
+call pbc_setup_default(latt_config)
+CALL READ_MOLFILE_AND_BUILD_MOLECULE(LUPRI,intinp%MOLECULE,LIBRARY,doprint,&
+     & intinp%dalton%molprint,intinp%dalton%DoSpherical,intinp%dalton%basis,&
+     & latt_config,intinp%dalton%atombasis)
+IF(.NOT.intinp%dalton%DoSpherical)THEN
+   !use Cartesian Ecoefficients for Cartesian basis functions. 
+   intinp%DALTON%HermiteEcoeff = .FALSE.
+ENDIF
 CALL Geometry_analysis(intinp%MOLECULE,LUPRI)  
 
 integral%nelectrons = intinp%MOLECULE%nelectrons 
 integral%molcharge = INT(intinp%MOLECULE%charge)
 numAtoms = intinp%MOLECULE%nAtoms
 #ifdef VAR_MPI
-  intinp%node         = infpar%mynum
-  intinp%numNodes     = infpar%nodtot
   intinp%numFragments = min(numAtoms,intinp%numNodes)
+  intinp%numNodes     = infpar%nodtot
+  intinp%node         = infpar%mynum
 #else
-  intinp%node         = 0
-  intinp%numNodes     = 1
   intinp%numFragments = 1
+  intinp%numNodes     = 1
+  intinp%node         = 0
 #endif
 IF (doprint) THEN
   IF (intinp%numFragments.GT. 1) WRITE(LUPRI,*) 'Integrals calculated using ',intinp%numFragments, ' fragments'
@@ -387,7 +386,7 @@ CHARACTER(len=80)  :: WORD
 integer            :: Atomtypes,natoms,Molecularcharge,ios
 integer,ALLOCATABLE:: BasisSetCharge(:) !Charge of each type 
 real(realk)        :: Q
-logical            :: DoOwn,DoCartesian
+logical            :: DoOwn
 CHARACTER(len=1) :: KASYM(3,3),CRT
 CHARACTER(len=2) :: SYMTXT,ID3
 
@@ -530,8 +529,7 @@ FRAGMENT%luerr = lsfull%luerr
 FRAGMENT%optlevel = lsfull%optlevel
 FRAGMENT%fopen = lsfull%fopen
 
-CALL io_init(FRAGMENT%INPUT%IO)
-!no pointers so a simple copy is fine
+call daltoninput_set_default(FRAGMENT%INPUT)
 FRAGMENT%INPUT%DALTON = lsfull%INPUT%DALTON
 FRAGMENT%INPUT%DALTON%DFT = lsfull%INPUT%DALTON%DFT
 
@@ -637,7 +635,7 @@ FRAGMENTLSITEM%luerr = lsfull%luerr
 FRAGMENTLSITEM%optlevel = lsfull%optlevel
 FRAGMENTLSITEM%fopen = lsfull%fopen
 
-CALL io_init(FRAGMENTLSITEM%INPUT%IO)
+call daltoninput_set_default(FRAGMENTLSITEM%INPUT)
 !no pointers so a simple copy is fine
 FRAGMENTLSITEM%INPUT%DALTON = lsfull%INPUT%DALTON
 FRAGMENTLSITEM%INPUT%DALTON%DFT = lsfull%INPUT%DALTON%DFT
