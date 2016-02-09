@@ -2010,7 +2010,7 @@ type(LowAccuracyStartType)  :: LAStype
   call mat_init(config%decomp%lcv_CMO,nbast,nbast) !Level 3 Mat
   config%decomp%decompMatInit_lcv_CMO = .TRUE.
 
-  ! convert valence CMO to full cmo  Level 2 Mat (Cmo) => Level 3 Mat (lcv_Cmo)
+  ! convert valence CMO to full cmo:  Level 2 Mat (Cmo) => Level 3 Mat (lcv_Cmo)
   call trilevel_cmo_valence2full(config%decomp%lcv_Cmo,Cmo,list,vlist,len,&
        & config%opt%DENSELEVEL2)
   config%decomp%lcv_basis = .true.

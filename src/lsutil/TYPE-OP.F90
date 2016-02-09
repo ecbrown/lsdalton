@@ -1796,15 +1796,15 @@ logical,intent(in) :: IntegralTransformGC
 !
 TYPE(MATRIX)    :: TMP
 !
-IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
-#ifdef VAR_MPI
-   call lsutil_scalapack_retrieve(singleMAT)
-#endif
-   setting%output%MemDistMatrix = .FALSE.
+IF(setting%Output%memdistResultTensor)then
+   call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
+        & setting%comm,setting%node,setting%numnodes,singleMAT)
 ELSE
-   IF(setting%Output%memdistResultTensor)then
-      call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
-           & setting%comm,setting%node,setting%numnodes,singleMAT)
+   IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
+#ifdef VAR_MPI
+      call lsutil_scalapack_retrieve(singleMAT)
+#endif
+      setting%output%MemDistMatrix = .FALSE.
    ELSE
       call Build_mat_from_lst(lupri,setting%Output%resultTensor,singleMAT)
    ENDIF

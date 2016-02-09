@@ -51,13 +51,9 @@ contains
     counter=0
     
     ! Extract coefficients to be localized
-    call mem_alloc(tmp,nbas*norb)
     call mat_init(CMO,nbas,norb)
     ! extract matrix from CMOall(1,offset)
-    call mat_retrieve_block(CMOall,tmp,nbas,norb,1,CFG%offset)
-    call mat_set_from_full(tmp,1.0_realk,CMO)
-    call mem_dealloc(tmp)
-
+    call mat_section(CMOall,1,nbas,CFG%offset,CFG%offset+norb,CMO)
 
     call mem_alloc(max_orbspreads,CFG%max_macroit)
     call mat_init(X,norb,norb)
@@ -172,10 +168,7 @@ contains
        !make restart file
        counter = counter + 1
        if (counter == CFG%orbital_save_interval) then
-          call mem_alloc(tmp,nbas*norb)
-          call mat_to_full(CMO,1.0_realk,tmp)
-          call mat_create_block(CMOall,tmp,nbas,norb,1,CFG%offset)
-          call mem_dealloc(tmp)
+          call mat_insert_section(CMO,1,nbas,CFG%offset,CFG%offset+norb-1,CMOall)
           lun = -1
           call lsopen(lun,'localized_orbitals.restart','unknown','UNFORMATTED')
           call mat_write_to_disk(lun,CMOall,OnMaster)
@@ -205,11 +198,8 @@ contains
 
     
     !Put localized block into full CMO matrix
-    call mem_alloc(tmp,nbas*norb)
-    call mat_to_full(CMO,1.0_realk,tmp)
+    call mat_insert_section(CMO,1,nbas,CFG%offset,CFG%offset+norb-1,CMOall)
     call mat_free(CMO)
-    call mat_create_block(CMOall,tmp,nbas,norb,1,CFG%offset)
-    call mem_dealloc(tmp)
 
 
     call mem_dealloc(max_orbspreads)
@@ -246,13 +236,10 @@ contains
     counter=0
     counter2=0
     ! Extract coefficients to be localized
-    call mem_alloc(tmp,nbas*norb)
     call mat_init(CMO,nbas,norb)
-    ! extract matrix from CMOall(1,offset)
-    call mat_retrieve_block(CMOall,tmp,nbas,norb,1,CFG%offset)
-    call mat_set_from_full(tmp,1.0_realk,CMO)
-    call mem_dealloc(tmp)
-
+    ! extract matrix from CMOall(1,offset)    
+    !CMO(1:nbas,1:norb)=CMOall(1:nbas,CFG%offset:CFG%offset+norb-1)
+    call mat_section(CMOall,1,nbas,CFG%offset,CFG%offset+norb-1,CMO)
 
     call mem_alloc(max_orbspreads,CFG%max_macroit)
     call mem_alloc(old_nrmG,CFG%max_macroit)
@@ -260,7 +247,6 @@ contains
     call mat_init(G,norb,norb)
     call mat_init(P,norb,norb)
     call mat_init(CMOsav,CMO%nrow,CMO%ncol)
-
 
     call orbspread_init(CFG%orbspread_inp,m,norb)
     call orbspread_update(CFG%orbspread_inp,CMO)
@@ -284,11 +270,10 @@ contains
 
     call orbspread_value(oVal,CFG%orbspread_inp)
 
-
     call orbspread_precond_matrix2(CFG%orbspread_inp,P,norb)
     CFG%orbspread_inp%P => P
     CFG%P=> P
-
+    
     stepsize = CFG%stepsize
     CFG%mu = 0.0_realk
     stepsize=0.0_realk
@@ -298,7 +283,8 @@ contains
        CFG%old_mu = CFG%mu
        old_oVal = oVal
        imx  =  idamax(norb,CFG%orbspread_inp%spread2,1)
-       nrmG = sqrt(mat_sqnorm2(G))/real(norb);old_nrmG(i)=nrmG
+       nrmG = sqrt(mat_sqnorm2(G))/real(norb)
+       old_nrmG(i) = nrmG
        max_orbspreads(i)=sqrt(CFG%orbspread_inp%spread2(imx))
        write (ls%lupri,'(4X,A,I4,A,f6.2,A,ES8.1,A,ES8.1,A,I2,A,f5.2,A,f5.2)') &
             &'  %LOC%',i,' sigma_2 =',max_orbspreads(i),&
@@ -384,10 +370,7 @@ contains
        !make restart file
        counter = counter + 1
        if (counter == CFG%orbital_save_interval) then
-          call mem_alloc(tmp,nbas*norb)
-          call mat_to_full(CMO,1.0_realk,tmp)
-          call mat_create_block(CMOall,tmp,nbas,norb,1,CFG%offset)
-          call mem_dealloc(tmp)
+          call mat_insert_section(CMO,1,nbas,CFG%offset,CFG%offset+norb-1,CMOall)
           lun = -1
           call lsopen(lun,'localized_orbitals.restart','unknown','UNFORMATTED')
           call mat_write_to_disk(lun,CMOall,OnMaster)
@@ -415,12 +398,8 @@ contains
     endif
    
     !Put localized block into full CMO matrix
-    call mem_alloc(tmp,nbas*norb)
-    call mat_to_full(CMO,1.0_realk,tmp)
+    call mat_insert_section(CMO,1,nbas,CFG%offset,CFG%offset+norb-1,CMOall)
     call mat_free(CMO)
-    call mat_create_block(CMOall,tmp,nbas,norb,1,CFG%offset)
-    call mem_dealloc(tmp)
-
 
     call mem_dealloc(max_orbspreads)
     call mem_dealloc(old_nrmG)

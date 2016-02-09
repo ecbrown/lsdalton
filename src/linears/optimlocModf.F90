@@ -55,7 +55,7 @@ CONTAINS
        call get_correct_S(CFG,ls,nbas)
        CFG%PM_input%CMO => CMO
     end if
-
+    
     if (CFG%PFM_input%TESTCASE) then
        call kurtosis_test(ls,cmo,nbas,CMO%ncol)
        return
@@ -68,18 +68,19 @@ CONTAINS
     if (CFG%orbspread)  call orbspread_propint(CFG%orbspread_inp,ls)
     if (CFG%PFM)   call kurt_initAO(CFG%PFM_input,ls,cmo%ncol)
 
-
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     write(ls%lupri,'(4X,a,i5,a)') '  %LOC% *******  LOCALIZE ',ncore,' CORE ORBITALS ******'
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     CFG%PFM_input%m=m(1)
     CFG%offset = 1
     call localization(CMO,m(1),ncore,nbas,ls,CFG,.true.)
+
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     write(ls%lupri,'(4X,a,i5,a)') '  %LOC% *******  LOCALIZE ',nval,' VALENCE ORBITALS ******'
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     CFG%offset = ncore+1
     call localization(CMO,m(1),nval,nbas,ls,CFG,.false.)
+
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     write(ls%lupri,'(4X,a,i5,a)') '  %LOC% *******  LOCALIZE ',nvirt,' VIRTUAL ORBITALS ******'
     write(ls%lupri,'(4X,a)') '  %LOC%  '

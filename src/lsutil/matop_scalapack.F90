@@ -1029,7 +1029,6 @@ module matrix_operations_scalapack
             & 1.0_realk,Aslave%p,insertrow,insertcol,DESC_A)
 !       call blacs_barrier(SLGrid%ictxt, 'All')
 !       call pdlaprnt(Aslave%nrow,Aslave%ncol,Aslave%p,1,1,desc_A,0,0,'A',nout,work)
-
     ENDIF
     call mem_dealloc(Atmp)
 #endif
@@ -2483,6 +2482,9 @@ module matrix_operations_scalapack
      CHARACTER    :: T(2)
      logical :: check
 #ifdef VAR_SCALAPACK
+     integer(kind=ls_mpik) :: zero
+     zero=0
+
      !check the sizes of the matrices
      check = (((tb=='n').or.(tb=='N')).and.((B%nrow/=C%nrow).or.(B%ncol/=C%ncol)))
      check = check.or.(((tb=='t').or.(tb=='T')).and.((B%ncol/=C%nrow).or.(B%nrow/=C%ncol)))
@@ -2507,7 +2509,6 @@ module matrix_operations_scalapack
      CALL SGEBS2D(SLGrid%ictxt,'A','I',2,1,T,2)
      !CALL DGEBS2D(SLGrid%ictxt,'A','I',B%nrow,1,a,B%nrow)
      call ls_mpibcast(a,B%nrow,infpar%master,SLGrid%comm)    
-     
      !scale c if needed
      if (ABS(AB(2)) .LT. 1.0E-20_realk)THEN
         CALL LS_DZERO(C%p,C%localnrow*C%localncol)
@@ -2526,14 +2527,14 @@ module matrix_operations_scalapack
      ! calculate the multiplication locally
      l=0
      do i=1,C%localnrow,BLOCK_SIZE
-       if(i*BLOCK_SIZE > C%localnrow)then
+       if((l+1)*BLOCK_SIZE > C%localnrow)then
          max_block_idx = mod(C%localnrow,BLOCK_SIZE)
        else
          max_block_idx=BLOCK_SIZE
        endif
        do j=1,max_block_idx
-         glb=(l*SLGrid%nprow+SLGrid%myrow)*BLOCK_SIZE+j
          loc=l*BLOCK_SIZE + j
+         glb=(l*SLGrid%nprow+SLGrid%myrow)*BLOCK_SIZE+j 
          if((T(1)=='n') .or. (T(1)=='N'))then
            CALL daxpy(C%localncol,a(glb)*AB(1),B%p(loc,1),B%localnrow,C%p(loc,1),C%localnrow)
          else if((T(1)=='t').or.(T(1)=='T')) then
@@ -4091,6 +4092,7 @@ module matrix_operations_scalapack
       !CALL DGEBR2D(SLGrid%ictxt,'A','I',B%nrow,1,diag,B%nrow,&
       !   &SLGrid%myrow,SLGrid%mycol)
       call ls_mpibcast(diag,B%nrow,infpar%master,SLGrid%comm)
+
       if (ABS(AB(2)) .LT. 1.0E-20_realk)THEN
          CALL LS_DZERO(B%p,B%localnrow*B%localncol)
       elseif (B%localnrow*B%localncol.NE. 0 .and. (AB(2) /= 1.0E0_realk))THEN
@@ -4106,7 +4108,7 @@ module matrix_operations_scalapack
       l=0
 
       do i=1,B%localnrow,BLOCK_SIZE
-        if(i*BLOCK_SIZE > B%localnrow)then
+        if((l+1)*BLOCK_SIZE > B%localnrow)then
           max_block_idx = mod(B%localnrow,BLOCK_SIZE)
         else
           max_block_idx=BLOCK_SIZE
