@@ -320,13 +320,20 @@ nullify(config%davidSCF%decomp)
 !should this not be deallocated?
 nullify(config%davidSCF%fifoqueue)
 
+IF(config%GIMIC)THEN
+   call DumpMatrixToDiskGIMIC(ls,D(1),'CAODENS')
+ENDIF
 
 END SUBROUTINE scfloop
 
-subroutine DumpDensityToDisk(config,D)
+!> \brief Dump the Density matrix to disk
+!> \author Thomas Kjaergaard
+!> \date 2016
+subroutine DumpDensityToDisk(config,D,FilenameIn)
   implicit none
   type(matrix),intent(inout)      :: D(1)
   type(configItem),intent(inout)  :: config
+  character(len=7),optional       :: FilenameIn
   !
   character(len=30) :: filename 
   integer :: dens_lun
@@ -337,29 +344,25 @@ subroutine DumpDensityToDisk(config,D)
 #else
   DoMPIIO = .FALSE.
 #endif
-  IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
-     filename = ' '
+  filename = ' '
+  IF(present(FilenameIn))THEN
+     filename = FilenameIn
+  ELSE
      IF(config%opt%optlevel.EQ.2)THEN
         filename = 'vdens.restart'
      ELSE
         filename = 'dens.restart'
      ENDIF
+  ENDIF
+  IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
      call mat_scalapack_write_single_mat_to_disk(D(1),filename)
      dens_lun = -1
-     IF(config%opt%optlevel.EQ.2)THEN
-        call lsopen(dens_lun,'vdens.restart','UNKNOWN','UNFORMATTED','APPEND')
-     ELSE
-        call lsopen(dens_lun,'dens.restart','UNKNOWN','UNFORMATTED','APPEND')
-     ENDIF
+     call lsopen(dens_lun,TRIM(Filename),'UNKNOWN','UNFORMATTED','APPEND')
      call mat_write_info_to_disk(dens_lun,config%decomp%cfg_gcbasis)
      call lsclose(dens_lun,'KEEP')            
   ELSE
      dens_lun = -1
-     IF(config%opt%optlevel.EQ.2)THEN
-        call lsopen(dens_lun,'vdens.restart','UNKNOWN','UNFORMATTED')
-     ELSE
-        call lsopen(dens_lun,'dens.restart','UNKNOWN','UNFORMATTED')
-     ENDIF
+     call lsopen(dens_lun,TRIM(Filename),'UNKNOWN','UNFORMATTED')
      rewind dens_lun
      call mat_write_to_disk(dens_lun,D(1),OnMaster)
      call mat_write_info_to_disk(dens_lun,config%decomp%cfg_gcbasis)

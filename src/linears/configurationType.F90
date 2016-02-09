@@ -161,6 +161,8 @@ type ConfigItem
    logical            :: mat_mem_monitor
    !> sparsity info
    logical              :: INFO_SPARSITY
+   !> Produce GIMIC interface files CAODENS, ..
+   logical              :: GIMIC
 end type ConfigItem
 
 type LowAccuracyStartType

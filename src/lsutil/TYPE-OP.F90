@@ -14,6 +14,7 @@ MODULE TYPEDEF
  use io_type
  use integral_type
  use ao_type
+ use ao_typetype
  use lsmatrix_type
  use matrix_module
  use matrix_operations
@@ -77,8 +78,7 @@ public :: set_integral_comm, integral_set_default_config, PRINT_LSITEM, &
      & init_aoAtomInfo, free_reduced_screen_info, free_aoAtomInfo, &
      & free_aobatchinfo, typedef_setlist_valence2full, getAtomicCenters,&
      & getNbasis,count_ncore,retrieve_output,typedef_setMolecules,&
-     & print_basic_info
-
+     & print_basic_info, TurboMoleReorderMatrix, DumpMatrixToDiskGIMIC
 
 Contains
 subroutine set_integral_comm(setting,comm)
@@ -3529,6 +3529,159 @@ DO I=1,SETTING%MOLECULE(1)%p%nAtoms
    Centers(3,I) = SETTING%MOLECULE(1)%p%ATOM(I)%CENTER(3)
 ENDDO
 end subroutine getAtomicCenters
+
+!> \brief Dump the Density matrix to disk in Turbomole format for Gimic
+!> \author Thomas Kjaergaard
+!> \date 2016
+subroutine DumpMatrixToDiskGIMIC(ls,D,Filename)
+  implicit none
+  type(lsitem) :: ls
+  type(matrix),intent(in) :: D
+  character(len=7)        :: Filename
+  !
+  real(realk),pointer     :: CAODENS(:,:),TMP(:,:)
+  integer :: dens_lun,i,j
+  !
+  call mem_alloc(TMP,D%nrow,D%ncol)
+  call mat_to_full(D, 1.0E0_realk, TMP)
+  call mem_alloc(CAODENS,D%nrow,D%ncol)
+  !Reorder to Turbomole Format
+  call TurboMoleReorderMatrix(ls%input%BASIS,ls%input%MOLECULE,D%nrow,TMP,CAODENS)
+  call mem_dealloc(TMP)
+  dens_lun=-1
+  call lsopen(dens_lun,TRIM(Filename),'UNKNOWN','FORMATTED')
+  do j=1,D%ncol
+     !Scale off diagonal elements with 0.5
+     do i=1,j-1
+        WRITE(dens_lun,*) 0.5E0_realk*CAODENS(i,j)
+     enddo
+     !Diagonal elements 
+     WRITE(dens_lun,*) CAODENS(j,j)
+     !Scale off diagonal elements with 0.5
+     do i=j+1,D%nrow
+        WRITE(dens_lun,*) 0.5E0_realk*CAODENS(i,j)
+     enddo
+  enddo
+  call lsclose(dens_lun,'KEEP')
+  call mem_dealloc(CAODENS)
+end subroutine DumpMatrixToDiskGIMIC
+
+!> \brief Reorder Matrix to Turbomole format for Gimic
+!> \author Thomas Kjaergaard
+!> \date 2016
+subroutine TurboMoleReorderMatrix(BASIS,MOLECULE,n,MATIN,MATOUT)
+implicit none
+TYPE(MOLECULEINFO) :: MOLECULE
+TYPE(BASISINFO)    :: BASIS
+integer :: n
+real(realk),intent(in) :: MATIN(n,n)
+real(realk),intent(inout) :: MATOUT(n,n)
+!
+integer :: nOrbsAng(maxAOangmom)
+integer :: Offset(maxAOangmom)
+integer :: iOrbindex(n),iOrb,nOrbComp
+integer :: MaxAngmom,R,I,ii,icharge,itype1,iang,norb,jj
+!ASSUMES NO GCBASIS
+
+!print*,'MAT IN'
+!call ls_output(MATIN,1,n,1,n,n,n,1,6)
+
+R = BASIS%BINFO(REGBASPARAM)%Labelindex
+
+!Determine number of S,P,..
+nOrbsAng = 0 
+IF(R .EQ. 0)THEN
+   DO I=1,MOLECULE%Natoms
+      IF(MOLECULE%ATOM(I)%phantom)CYCLE
+      ICHARGE = INT(MOLECULE%ATOM(I)%CHARGE)
+      ITYPE1 = BASIS%BINFO(REGBASPARAM)%CHARGEINDEX(ICHARGE)
+      DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
+         nOrb = BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%SHELL(iAng)%norb
+         IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
+            nOrbComp = 2*iAng-1
+         ELSE
+            nOrbComp = iAng*(iAng+1)/2
+         ENDIF
+         nOrbsAng(iAng) = nOrbsAng(iAng) + nOrb*nOrbComp
+      ENDDO
+   ENDDO
+ELSE
+   DO I=1,MOLECULE%Natoms
+      IF(MOLECULE%ATOM(I)%phantom)CYCLE
+      ITYPE1 = MOLECULE%ATOM(I)%IDtype(RegBasParam)
+      DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
+         nOrb = BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%SHELL(iAng)%norb
+         IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
+            nOrbComp = 2*iAng-1
+         ELSE
+            nOrbComp = iAng*(iAng+1)/2
+         ENDIF
+         nOrbsAng(iAng) = nOrbsAng(iAng) + nOrb*nOrbComp
+      ENDDO
+   ENDDO
+ENDIF
+MaxAngmom=0
+do iAng=1,maxAOangmom
+   IF(nOrbsAng(iAng).GT.0)MaxAngmom=iAng
+enddo
+
+Offset(1)=0
+do iAng=2,MaxAngmom
+   Offset(iAng) = Offset(iAng-1) + nOrbsAng(iAng-1)
+enddo
+
+!Determine location in Turbomole array
+ii=0 
+nOrbsAng = 0 
+IF(R .EQ. 0)THEN
+   DO I=1,MOLECULE%Natoms
+      IF(MOLECULE%ATOM(I)%phantom)CYCLE
+      ICHARGE = INT(MOLECULE%ATOM(I)%CHARGE)
+      ITYPE1 = BASIS%BINFO(REGBASPARAM)%CHARGEINDEX(ICHARGE)
+      DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
+         IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
+            nOrbComp = 2*iAng-1
+         ELSE
+            nOrbComp = iAng*(iAng+1)/2
+         ENDIF
+         nOrb = BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%SHELL(iAng)%norb
+         DO iOrb = 1,nOrb*nOrbComp
+            ii = ii + 1
+            iOrbindex(ii) = Offset(iAng) + nOrbsAng(iAng) + iOrb
+         ENDDO
+         nOrbsAng(iAng) = nOrbsAng(iAng) + nOrb*nOrbComp
+      ENDDO
+   ENDDO
+ELSE
+   DO I=1,MOLECULE%Natoms
+      IF(MOLECULE%ATOM(I)%phantom)CYCLE
+      ITYPE1 = MOLECULE%ATOM(I)%IDtype(RegBasParam)
+      DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
+         IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
+            nOrbComp = 2*iAng-1
+         ELSE
+            nOrbComp = iAng*(iAng+1)/2
+         ENDIF
+         nOrb = BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%SHELL(iAng)%norb
+         DO iOrb = 1,nOrb*nOrbComp
+            ii = ii + 1
+            iOrbindex(ii) = Offset(iAng) + nOrbsAng(iAng) + iOrb
+         ENDDO
+         nOrbsAng(iAng) = nOrbsAng(iAng) + nOrb*nOrbComp
+      ENDDO
+   ENDDO
+ENDIF
+
+DO jj=1,n
+   DO ii=1,n
+      MATOUT(iOrbindex(ii),iOrbindex(jj)) = MATIN(ii,jj)
+   ENDDO
+ENDDO
+
+!print*,'MAT OUT'
+!call ls_output(MATOUT,1,n,1,n,n,n,1,6)
+
+end subroutine TurboMoleReorderMatrix
 
 END MODULE TYPEDEF
 

@@ -184,6 +184,7 @@ implicit none
   config%mat_mem_monitor = .FALSE.
   config%INFO_SPARSITY = .FALSE.
   print*,'config%INFO_SPARSITY',config%INFO_SPARSITY
+  config%GIMIC = .FALSE.
 end subroutine config_set_default_config
 
 !> \brief Wrapper to routines for read input files LSDALTON.INP and MOLECULE.INP.
@@ -1299,6 +1300,9 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
            config%SameSubSystems = .true.
         CASE('.SUBSYSTEMDENSITY')
            config%SubSystemDensity = .true.
+        CASE('.GIMIC')
+           config%GIMIC = .TRUE.
+           config%integral%NOFAMILY = .TRUE.
         CASE('.CSR');        config%opt%cfg_prefer_CSR = .true.
         CASE('.SCALAPACK');  config%opt%cfg_prefer_SCALAPACK = .true.
         CASE('.PDMM')
@@ -3851,6 +3855,15 @@ config%av%ediis_history_size = config%av%diis_history_size
       CALL lsQUIT('Cartesian basisfunction without H1DAIG starting guess.',config%lupri)
    endif
 
+   ! GIMIC sanity check
+   !=====================================================================
+   if(config%GIMIC.AND.ls%input%DALTON%DoSpherical)THEN
+      WRITE(config%LUPRI,'(A)')'The .GIMIC keyword requires Cartesian basisfunctions'
+      WRITE(config%LUPRI,'(A)')'Simply add "Cartesian" in the same line where you '
+      WRITE(config%LUPRI,'(A)')'specify "Angstrom" and "Atomtypes=X"'
+      CALL lsQUIT('GIMIC requires Cartesian basisfunctions.',config%lupri)
+   endif
+
 ! Check Counter Poise Input :
    IF(config%InteractionEnergy.AND.(ls%input%molecule%nSubSystems.NE.2))THEN
       Phantom = .FALSE.
@@ -3975,6 +3988,13 @@ config%av%ediis_history_size = config%av%diis_history_size
       ENDIF
    ENDIF
 
+   if(.NOT.ls%input%DALTON%DoSpherical.AND.config%decomp%cfg_gcbasis)THEN
+      WRITE(config%LUPRI,'(A)')'The GCbasis cannot be used with Cartesian basisfunctions'
+      WRITE(lupri,'(4X,A)')'**GENERAL'
+      WRITE(lupri,'(4X,A)')'.NOGCBASIS'
+      CALL lsQUIT('The GCbasis cannot be used with Cartesian basisfunctions',config%lupri)
+   endif
+
    IF(config%integral%contang) THEN
       WRITE(config%lupri,'(4X,A)')' '
       WRITE(config%lupri,'(4X,A)')'Shell ordering has been set to contracted first and angular components second.'
@@ -4017,6 +4037,7 @@ config%av%ediis_history_size = config%av%diis_history_size
       WRITE(config%lupri,'(4X,A)')'We perform the calculation in the standard input basis'      
       ls%setting%integraltransformGC = .FALSE.
    ENDIF
+
 
 
 
