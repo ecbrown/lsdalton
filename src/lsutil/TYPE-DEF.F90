@@ -470,7 +470,7 @@ END TYPE FRAGMENT_PT
 !*
 !* OBJECT CONTAINING INFORMATION ABOUT 
 !* THE INPUT TO THE DALTON PROGRAM
-!*
+!* Change daltoninput_set_default(DALTON)! 
 !*****************************************
 TYPE DALTONINPUT
 LOGICAL                    :: DO_DFT
