@@ -597,12 +597,12 @@ contains
     call solve_eigenvalue_problem(nbasis,molecule%fock%elm2,S,eival,C)
 
     ! Set MO coefficients
-    Molecule%Co%elm2 = C(:,1:nocc)   ! occupied 
-    Molecule%Cv%elm2 = C(:,nocc+1:nbasis)   ! virtupied
+    call tensor_convert(C(:,1:nocc), Molecule%Co)
+    call tensor_convert(C(:,nocc+1:nbasis), Molecule%Cv)
 
     ! Set Fock matrix in canonical MO basis 
-    Molecule%oofock%elm2=0.0_realk
-    Molecule%vvfock%elm2=0.0_realk
+    call tensor_zero(Molecule%oofock)
+    call tensor_zero(Molecule%vvfock)
     do i=1,nocc
        molecule%oofock%elm2(i,i) = eival(i)
     end do
