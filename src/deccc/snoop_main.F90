@@ -569,7 +569,15 @@ contains
 
        ! Sanity warning
        if(resnorm > prev_norm) then
-          write(DECinfo%output,'(a)') ' warning :: norm was smaller in previous iteration !!! '
+          lssub%setting%scheme%threshold = 0.1_realk*lssub%setting%scheme%threshold
+          write(DECinfo%output,'(1X,a)') ' warning :: norm was smaller in previous iteration !!! '
+          dodiis=(.not.dodiis)
+          if(dodiis) then
+             write(DECinfo%output,*) ' warning :: turning DIIS back on '
+          else
+             write(DECinfo%output,*) ' warning :: turning DIIS off '
+          end if
+          write(DECinfo%output,*) ' warning :: new intthr ', lssub%setting%scheme%threshold
        end if
        prev_norm=resnorm
 
