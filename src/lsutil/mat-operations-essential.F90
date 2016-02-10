@@ -2142,6 +2142,7 @@ MODULE matrix_operations
       type(Matrix) :: B,Bsec
       real(realk),pointer :: Afull(:,:),Bsecfull(:,:)
       integer :: fullrow,fullcol
+      call time_mat_operations1
       fullrow = to_row - from_row + 1
       fullcol = to_col - from_col + 1
       !Check if Asec is inside A
@@ -2184,6 +2185,7 @@ MODULE matrix_operations
       case default
          call lsquit("mat_section not implemented for this type of matrix",-1)
       end select
+      call time_mat_operations2(JOB_mat_section)
     END SUBROUTINE mat_section
    
 !> \brief Inserts (overwrites) a matrix-section into at matrix (like mat_section but opposite)
@@ -2205,6 +2207,7 @@ type(matrix), intent(inout) :: A
 !
 integer :: fullrow,fullcol
 real(realk),pointer :: Asecfull(:,:)
+call time_mat_operations1
 !Check if Asec is inside A
 if (to_row > A%nrow .or. from_row < 1 .or. from_col < 1 .or. A%ncol < to_col) then
    print*,'from_row',from_row,' to_row',to_row
@@ -2246,6 +2249,7 @@ case(mtype_pdmm)
 case default
   call lsquit("mat_insert_section not implemented for this type of matrix",-1)
 end select
+call time_mat_operations2(JOB_mat_section)
 
 end subroutine mat_insert_section
  

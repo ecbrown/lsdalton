@@ -193,7 +193,7 @@ SUBROUTINE mat_swaprow(A,j,i)
   integer,intent(in) :: j,i
   !local variables
   real(realk),pointer :: Afull(:,:)
-
+  call time_mat_operations1
   select case(matrix_type)
   case(mtype_dense)
      call dswap(A%ncol,A%elms(j),A%nrow,A%elms(i),A%nrow)
@@ -206,7 +206,7 @@ SUBROUTINE mat_swaprow(A,j,i)
      call mat_set_from_full(Afull,1.0E0_realk,A)
      call mem_dealloc(Afull)
   end select
-  
+  call time_mat_operations2(JOB_mat_swaprow)
 end SUBROUTINE mat_swaprow
 
 !> \brief Performs SVD decomposition of A = U * S * transpose(V)
@@ -228,6 +228,7 @@ SUBROUTINE mat_dgesvd(A,U,VT,nS,S)
   real(realk),pointer :: Afull(:,:)
   real(realk),pointer :: Ufull(:,:)
   real(realk),pointer :: VTfull(:,:)
+  call time_mat_operations1
 
   select case(matrix_type)
   case(mtype_dense)
@@ -265,6 +266,7 @@ SUBROUTINE mat_dgesvd(A,U,VT,nS,S)
      call mem_dealloc(VTfull)
   end select
   
+  call time_mat_operations2(JOB_mat_dgesvd)
 end SUBROUTINE mat_dgesvd
 
 !> \brief Compute maximum and minimum eigenvalue of matrix A
@@ -564,6 +566,7 @@ FUNCTION mat_dE_dmu(Fnew,Fdamp,SDS,Cmo,nocc)
          type(Matrix), intent(in) :: A
          integer, intent(in) :: from_row, to_row, from_col, to_col
          type(Matrix), intent(inout) :: B  !output
+         call time_mat_operations1
 
          if (to_row > B%nrow .or. from_row < 1 .or. from_col < 1 .or. B%ncol < to_col) then
            STOP 'wrong dimensions in mat_section2'
@@ -586,6 +589,7 @@ FUNCTION mat_dE_dmu(Fnew,Fdamp,SDS,Cmo,nocc)
          case default
               call lsquit("mat_section2 not implemented for this type of matrix",-1)
          end select
+         call time_mat_operations2(JOB_mat_section)
       END SUBROUTINE mat_section2
 
 !> \brief Mix two matrices into a plus and a minus combination
@@ -1461,28 +1465,82 @@ subroutine mat_read_from_disk2(iunit,A)
 !> \param alpha The alpha parameter
 !> \param beta The beta parameter
 !> \param c The output type(matrix)
-    subroutine mat_dmul (a, b, transb, alpha, beta, c)
+    subroutine mat_dmul(a, b, transb, alpha, beta, c)
          implicit none
          real(realk), intent(in)  :: a(:)
          TYPE(Matrix), intent(IN) :: b
          character, intent(in)    :: transb
          REAL(realk), INTENT(IN)  :: alpha, beta
          TYPE(Matrix), intent(inout):: c
-         integer :: ak, bk, ci, cj
+         integer :: ak, bk, ci, cj, n, m
+         TYPE(Matrix) :: C2,C3
+         real(realk),pointer :: bfull(:,:),cfull(:,:)
+         if (transb == 'n' .or. transb == 'N') then
+            !assumes bfull(n,m), cfull(n,m)
+            IF(b%nrow.NE.C%nrow)call lsquit('dim mismatch mat_dmul',-1)
+            IF(b%ncol.NE.C%ncol)call lsquit('dim mismatch mat_dmul',-1)
+         elseif (transb == 't' .or. transb == 'T') then                
+            IF(b%nrow.NE.C%ncol)call lsquit('dim mismatch mat_dmul',-1)
+            IF(b%ncol.NE.C%nrow)call lsquit('dim mismatch mat_dmul',-1)
+         else
+            print*,'unknown format in mat_dense_dmul'
+            CALL LSQUIT( 'unknown format in mat_dense_dmul',-1)
+         endif
+
          call time_mat_operations1
          select case(matrix_type)
          case(mtype_dense)
             call mat_dense_dmul(a,b,transb,alpha,beta,c)
          case(mtype_scalapack)
-            call mat_scalapack_dmul(a,b,transb,alpha,beta,c)
+            call mat_scalapack_dmul(a,b,transb,alpha,beta,c)          
 #ifdef VAR_ENABLE_TENSORS
          case(mtype_pdmm)
             call mat_pdmm_dmul(a,b,transb,alpha,beta,c)
 #endif
          case default
               call lsquit("mat_dmul not implemented for this type of matrix",-1)
+              !Not thoroughly tested 
+              call mem_alloc(bfull,b%nrow,b%ncol)
+              call mem_alloc(cfull,b%nrow,b%ncol)
+              cfull = 0.0E0_realk
+              call mat_to_full(B,1.0E0_realk,Bfull)
+              n = b%nrow
+              m = b%ncol
+              call gen_dmul(a,bfull,transb,alpha,beta,cfull,n,m) 
+              call mat_set_from_full(Cfull,1.0E0_realk,C)
+              call mem_dealloc(Bfull)
+              call mem_dealloc(Cfull)
          end select
          call time_mat_operations2(JOB_mat_dmul)
+         contains
+           !> \brief full version of mat_dmul 
+           subroutine gen_dmul(a,b,transb,alpha,beta,c,n,m) 
+             implicit none
+             real(realk), intent(in)  :: a(:)
+             real(realk), intent(IN)  :: b(:,:)
+             character, intent(in)    :: transb
+             REAL(realk), INTENT(IN)  :: alpha, beta
+             real(realk), intent(IN)  :: c(:,:)
+             INTEGER                  :: m,n,i
+                          
+             if (ABS(beta).LT.1.0E-15_realk)then 
+                cfull=0E0_realk
+             elseif (ABS(beta-1.0E0_realk).GT.1.0E-15_realk) then
+                call dscal(n*m,beta,cfull,1)
+             endif             
+             if (transb == 'n' .or. transb == 'N') then
+                !assumes bfull(n,m), cfull(n,m)
+                do i=1,n
+                   call daxpy(m,alpha*a(i),bfull(i,1),n,cfull(i,1),n)
+                enddo                
+             elseif (transb == 't' .or. transb == 'T') then                
+                !assumes bfull(n,m), cfull(m,n)
+                do i=1,m
+                   call daxpy(n,alpha*a(i),bfull(:,i),1,cfull(i,1),m)
+                enddo                
+             endif
+           end subroutine gen_dmul
+
     end subroutine mat_dmul
 
     !> \brief Make Cij = alpha*Aij*Bij+beta*Cij (Hadamard product), where alpha is a realk and A,B,C are type(matrix)
@@ -1611,6 +1669,7 @@ type(matrix),intent(inout) :: C
 character, intent(in)    ::transa, transb
 type(matrix) :: temp
 real(realk)  :: x(A%nrow),alpha,beta
+call time_mat_operations1
 
 select case(matrix_type)
 case default
@@ -1619,6 +1678,7 @@ case default
   call mat_hmul(1d0,temp,B,1d0,C)
   call mat_free(temp)
 end select
+call time_mat_operations2(JOB_mat_dhmul)
 end subroutine mat_dhmul
 
 

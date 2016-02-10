@@ -139,7 +139,7 @@ subroutine lsutil_lstensor_to_scalapack(tensor,mynum,comm,II,JJ,PermuteResultTen
 implicit none
 type(lstensor) :: tensor
 INTEGER(kind=ls_mpik),intent(in)   :: comm,mynum
-integer :: II,JJ
+integer :: II,JJ !index usually 1 and 2 
 logical :: PermuteResultTensor
 !
 integer :: TMP(tensor%nLSAO),I,n1,n2,maxBat,maxAng,s1,s2,mynum2,job,S1A,S2A,J
@@ -178,22 +178,21 @@ ENDDO
 call lsmpi_allreduce(TMP,tensor%nLSAO,comm)
 
 DO I=1,tensor%nLSAO
-
-!   print*,'XXX I=',I,'TMP(I)',TMP(I),'infpar%mynum',infpar%mynum,'mynum',mynum
    IF(TMP(I).EQ.infpar%mynum)THEN
-!      print*,'XXX I mynum=',mynum,' OWNER'
-
       maxBat = tensor%LSAO(I)%maxBat
       maxAng = tensor%LSAO(I)%maxAng 
       s1 = tensor%LSAO(I)%startGlobalOrb(1+(II-1)*maxAng*maxBat)
       s2 = tensor%LSAO(I)%startGlobalOrb(1+(JJ-1)*maxAng*maxBat)
       IF(PermuteResultTensor)THEN
          IF(s1.GT.s2)THEN !Lower triangular part 
-            !We switch 
+!            CYCLE !S1,S2 not known on the other slaves 
             II2 = JJ
             JJ2 = II
             s1 = tensor%LSAO(I)%startGlobalOrb(1+(II2-1)*maxAng*maxBat)
             s2 = tensor%LSAO(I)%startGlobalOrb(1+(JJ2-1)*maxAng*maxBat)
+            n1 = tensor%LSAO(I)%nLocal(II2)
+            n2 = tensor%LSAO(I)%nLocal(JJ2)
+            CALL LS_DZERO(tensor%LSAO(I)%elms,n1*n2)
          ELSE !upper triangular part
             II2 = II
             JJ2 = JJ
@@ -211,10 +210,11 @@ DO I=1,tensor%nLSAO
 !      print*,'XXX II,JJ',II,JJ,'IATOM1,IATOM2',IATOM1,IATOM2
 !      print*,'XXX n1,n2,s1,s2',n1,n2,s1,s2
       !This is my block
-!      print*,'XXX GLOBAL DIMS:',size(tensor%LSAO(I)%elms),tensor%LSAO(I)%nelms
+!      print*,'XXX nELMS:',size(tensor%LSAO(I)%elms),tensor%LSAO(I)%nelms
 !      print*,'XXX GLOBAL s1,s2',s1,s2
 !      print*,'XXX OWNER',TMP(I),'   ',n1,n2
 !      call ls_output(tensor%LSAO(I)%elms,1,n1,1,n2,n1,n2,1,6)
+
 !      print*,'XXX OWNER  elms:',tensor%LSAO(I)%elms
 !      Then Loop over collums 
       lsao => TENSOR%LSAO(I) 
@@ -234,6 +234,10 @@ DO I=1,tensor%nLSAO
                !the lower diagnal part to the upper diagonal part and 
                !after the reordering we could set it to zero again but no need. 
                call FULL_SYMelms_FROM_TRIANGULARelms3(elms,n1,n2,nTmpScalapackMat)
+
+!               print*,'XXX FULL_SYMelms_FROM_TRIANGULARelms3 ',n1,n2
+!               call ls_output(elms,1,n1,1,n2,n1,n2,1,6)
+
             ENDIF
          ENDIF
          nbat1 = TENSOR%nAOBATCH(IATOM1,II2)
@@ -328,6 +332,28 @@ call lsquit('lsutil_lstensor_to_scalapack require ScaLapack',-1)
 
 end subroutine lsutil_lstensor_to_scalapack
 
+!!$subroutine TransposeBlock(n1,n2,Mat)
+!!$implicit none
+!!$integer,intent(in) :: n1,n2
+!!$real(realk),intent(inout) :: Mat(n2*n1)
+!!$real(realk) :: Tmp(n1,n2)
+!!$!
+!!$integer :: I,J
+!!$!Transpose
+!!$do J=1,n2
+!!$   do I=1,n1 
+!!$      Tmp(I,J) = Mat(J+(I-1)*n2)
+!!$   enddo
+!!$enddo
+!!$!copy
+!!$do J=1,n2
+!!$   do I=1,n1 
+!!$      Mat(I+(J-1)*n1) = Tmp(I,J)
+!!$   enddo
+!!$enddo
+!!$
+!!$end subroutine TransposeBlock
+            
 !All nodes may have contribution to the same block Therefore this version
 !builds a block containing several atoms (ndimA,ndimB < BLOCK_SIZE**2)
 !Performs a reduction on the block followed by a add_block
@@ -349,7 +375,6 @@ integer :: IIn(4),nbastII,JATOM,ndimJ,IATOM
 #ifdef VAR_MPI
 #ifdef VAR_SCALAPACK  
 !call lsmpi_barrier(scalapack_comm)
-
 IIn(1)=1
 IIn(2)=1
 IIn(3)=1
