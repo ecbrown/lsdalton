@@ -1249,14 +1249,15 @@ end subroutine trilevel_ATOMS_density
 subroutine trilevel_density_valence2full(D,Dval,list,vlist,len,DENSELEVEL2)
 implicit none
 Type(Matrix) :: D,Dval
-real(realk),pointer  :: tD(:,:), tDval(:,:)
+real(realk),pointer  :: tDval(:,:)
+real(realk),pointer  :: tDTMP(:,:)
 integer :: i,j,k,len
-integer :: l1,l2,lvi,lvj,vk
+integer :: l1,l2,lvi,lvj,vk,nDim,l3,nDim2,nDim3
 integer, pointer :: vlist(:,:), list(:,:)
 logical :: DENSELEVEL2
 
- call mem_alloc(tD,D%ncol,D%nrow)
- call mem_alloc(tDval,Dval%ncol,Dval%nrow)
+ call mat_zero(D) 
+ call mem_alloc(tDval,Dval%nrow,Dval%ncol)
  call set_matop_timer_optlevel(2)
 
  IF(DENSELEVEL2)THEN
@@ -1264,33 +1265,68 @@ logical :: DENSELEVEL2
  ELSE
   call mat_to_full(Dval,1E0_realk,tDval)                   !Level 2 Mat 
  ENDIF
- tD = 0E0_realk
+
+ !We split the Matrix up in 2 
+ !In order to avoid having the full matrix on master
+ nDim = list(len,2)
+ nDim2 = list(len,2)/2
+ call mem_alloc(tDTMP,nDim,nDim2)
+ tDTMP = 0E0_realk
+ 
+ do j=1,len
+    if (vlist(j,1).gt.vlist(j,2)) cycle
+    vk=0
+    do l1 = list(j,1),list(j,2)
+       IF(l1.LE.nDim2)THEN
+          do i=1,len
+             if (vlist(i,1).gt.vlist(i,2)) cycle
+             lvj=vlist(j,1)+vk
+             k=0
+             do l2 = list(i,1),list(i,2)
+                lvi =vlist(i,1)+k
+                tDTMP(l2,l1) = tDval(lvi,lvj)
+                k=k+1
+                !  tD(list(i,1):list(i,2),list(j,1):list(j,2)) = &
+                !    & tDval(vlist(i,1):vlist(i,2),vlist(j,1):vlist(j,2))
+             enddo
+          enddo
+          vk=vk+1
+       ENDIF
+    enddo
+ enddo
+ call mat_create_block(D,tDTMP,nDim,nDim2,1,1) 
+ call mem_dealloc(tDTMP)
+ 
+ nDim3 = nDim - nDim2
+ call mem_alloc(tDTMP,nDim,nDim3)
+ tDTMP = 0E0_realk
 
  do j=1,len
- if (vlist(j,1).gt.vlist(j,2)) cycle
-  vk=0
-  do l1 = list(j,1),list(j,2)
-  do i=1,len
-    if (vlist(i,1).gt.vlist(i,2)) cycle
-     lvj=vlist(j,1)+vk
-     k=0
-     do l2 = list(i,1),list(i,2)
-      lvi =vlist(i,1)+k
-
-      tD(l2,l1) = tDval(lvi,lvj)
-      k=k+1
-    !  tD(list(i,1):list(i,2),list(j,1):list(j,2)) = &
-    !    & tDval(vlist(i,1):vlist(i,2),vlist(j,1):vlist(j,2))
-     enddo
+    if (vlist(j,1).gt.vlist(j,2)) cycle
+    vk=0
+    do l1 = list(j,1),list(j,2)
+       IF(l1.GT.nDim2)THEN
+          l3 = l1 - nDim2
+          do i=1,len
+             if (vlist(i,1).gt.vlist(i,2)) cycle
+             lvj=vlist(j,1)+vk
+             k=0
+             do l2 = list(i,1),list(i,2)
+                lvi =vlist(i,1)+k
+                tDTMP(l2,l3) = tDval(lvi,lvj)
+                k=k+1
+                !  tD(list(i,1):list(i,2),list(j,1):list(j,2)) = &
+                !    & tDval(vlist(i,1):vlist(i,2),vlist(j,1):vlist(j,2))
+             enddo
+          enddo
+       ENDIF
+       vk=vk+1
     enddo
-     vk=vk+1
-
-  enddo
  enddo
  call set_matop_timer_optlevel(3)
- call mat_set_from_full(tD,1E0_realk,D,'Dmat')  !Level 3 Mat
+ call mat_create_block(D,tDTMP,nDim,nDim3,1,nDim2+1) 
 
- call mem_dealloc(tD)
+ call mem_dealloc(tDTMP)
  call mem_dealloc(tDval)
 end subroutine trilevel_density_valence2full
 
@@ -1305,15 +1341,15 @@ end subroutine trilevel_density_valence2full
 subroutine trilevel_cmo_valence2full(CMO,vCMO,list,vlist,len,DENSELEVEL2)
 implicit none
 Type(Matrix) :: CMO,vCMO
-real(realk),pointer :: tCmo(:,:), tvCMO(:,:)
+real(realk),pointer :: tvCMO(:,:)
+real(realk),pointer :: tCmoTMP(:,:)
 integer :: i,j,k,lv,vk,len
 integer, pointer :: vlist(:,:), list(:,:)
 logical :: DENSELEVEL2
+integer :: nRows,nSecond,nRemainder
 
- !FIXME: REMOVE THE MAT_TO_FULL  BUILD IT IN BLOCKS  
-
- call mem_alloc(tCMO,CMO%ncol,CMO%nrow)
- call mem_alloc(tvCMO,vCMO%ncol,vCMO%nrow)
+ call mem_alloc(tvCMO,vCMO%nrow,vCMO%ncol)
+ call mat_zero(CMO) 
 
  call set_matop_timer_optlevel(2)
  IF(DENSELEVEL2)THEN
@@ -1321,8 +1357,9 @@ logical :: DENSELEVEL2
  ELSE
   call mat_to_full(vCMO,1E0_realk,tvCMO)                    !Level 2 Mat 
  ENDIF
- tCMO = 0E0_realk
-
+ !Build First Part of Level 3 CMO = tCMOTMP(1:CMO%nrow,1:vCMO%ncol)
+ call mem_alloc(tCMOTMP,CMO%nrow,vCMO%ncol)
+ tCMOTMP = 0E0_realk
  do i=1,len
     if (vlist(i,1).gt.vlist(i,2)) cycle
     vk = 0
@@ -1331,7 +1368,7 @@ logical :: DENSELEVEL2
        do k =1,vCMO%ncol
           
           
-          tCMO(j,k) = tvCMO(lv,k)
+          tCMOTMP(j,k) = tvCMO(lv,k)
 
           !tCMO(list(i,1):list(i,2),1:vCMO%ncol) = &
           !& tvCMO(vlist(i,1):vlist(i,2),1:vCMO%ncol)
@@ -1339,25 +1376,48 @@ logical :: DENSELEVEL2
        vk=vk+1
     enddo
  enddo
+ call mat_create_block(CMO,tCMOTMP,CMO%nrow,vCMO%ncol,1,1) 
+ call mem_dealloc(tCMOTMP)
  
- k = vCMO%ncol + 1;
+ k = 0
  do i=1, len-1
     if (vlist(i,1).gt.vlist(i,2)) cycle
     do j=list(i,2)+1 , list(i+1,1)-1
-       tCMO(j,k) = 1E0_realk
        k = k + 1
     enddo
  enddo
- 
- do j=list(len,2)+1, CMO%ncol
-    tCMO(j,k) = 1E0_realk
-    k = k + 1
- enddo
- 
- call set_matop_timer_optlevel(3)
- call mat_set_from_full(tCMO,1E0_realk,CMO) !Level 3 Mat 
+ nSecond = k
+ IF(nSecond.GT.0)THEN
+    !Build Second Part of Level 3 CMO
+    !tCMOTMP(1:CMO%nrow,vCMO%ncol+1:vCMO%ncol+nSecond)
+    call mem_alloc(tCMOTMP,CMO%nrow,nSecond)
+    tCMOTMP = 0E0_realk
+    !k = vCMO%nrow + 1;
+    k = 1
+    do i=1, len-1
+       if (vlist(i,1).gt.vlist(i,2)) cycle
+       do j=list(i,2)+1 , list(i+1,1)-1
+          tCMOTMP(j,k) = 1E0_realk
+          k = k + 1
+       enddo
+    enddo
+    call mat_create_block(CMO,tCMOTMP,CMO%nrow,nSecond,1,vCMO%ncol+1) 
+    call mem_dealloc(tCMOTMP)
+ ENDIF
 
- call mem_dealloc(tCMO)
+ nRemainder = CMO%ncol - (vCMO%ncol+nSecond)
+ IF(nRemainder.GT.0)THEN
+    nRows = CMO%nrow - list(len,2)
+    call mem_alloc(tCMOTMP,nRows,nRemainder)
+    tCMOTMP = 0E0_realk
+    do j=1,nRows
+       tCMOTMP(j,j) = 1E0_realk
+    enddo
+    !Build final part of Level 3 Mat 
+    call mat_create_block(CMO,tCMOTMP,nRows,nRemainder,list(len,2)+1,vCMO%ncol+nSecond+1) 
+    call mem_dealloc(tCMOTMP)
+ ENDIF
+ call set_matop_timer_optlevel(3)
  call mem_dealloc(tvCMO)
 end subroutine trilevel_cmo_valence2full
 
@@ -1643,6 +1703,7 @@ use direct_dens_util
 use daltoninfo
 use matrix_module
 use matrix_operations
+use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk
 use Matrix_Operations_aux!, only: mat_density_from_orbs
 use matrix_util
 use lsparameters
@@ -1654,6 +1715,7 @@ use io
 use basis_type
 use basis_typetype
 use optimlocMOD, only: optimloc
+use infpar_module
 implicit none
 TYPE(lsitem),target :: ls
 TYPE(trilevel_atominfo) :: ai
@@ -1669,7 +1731,9 @@ integer :: lun, idum, ldum,iAO,sz,ndmat,matrix_sav
 integer(8) :: fperm, vperm
 logical :: restart_from_dens, no_rhdiis, dalink, vdens_exists,admm_exchange
 logical :: OnMaster,DiagFmat,McWeeny,purify_failed,CS00,integraltransformGC
+logical :: DoMPIIO
 character(len=11) :: string11
+character(len=30) :: filename 
 type(ConfigItem) :: config
 real(realk),parameter :: THRNEL=1E-3_realk
 real(realk),external :: HOMO_energy
@@ -2031,12 +2095,26 @@ type(LowAccuracyStartType)  :: LAStype
   ENDIF
   call set_matop_timer_optlevel(3)
 
-  !save lcv_CMO basis
-  lun = -1
-  call lsopen(lun,'lcv_basis.restart','unknown','UNFORMATTED')
-  call mat_write_to_disk(lun,config%decomp%lcv_Cmo,OnMaster)
-  call mat_write_info_to_disk(lun,config%decomp%cfg_lcv)
-  call lsclose(lun,'KEEP')
+#ifdef VAR_MPI
+  DoMPIIO = infpar%ScalapackMPIIO
+#else
+  DoMPIIO = .FALSE.
+#endif
+  IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+     filename = 'lcv_basis.restart'
+     call mat_scalapack_write_single_mat_to_disk(config%decomp%lcv_Cmo,filename)
+     lun = -1
+     call lsopen(lun,'lcv_basis.restart','unknown','UNFORMATTED')
+     call mat_write_info_to_disk(lun,config%decomp%cfg_lcv)
+     call lsclose(lun,'KEEP')
+  ELSE
+     !save lcv_CMO basis
+     lun = -1
+     call lsopen(lun,'lcv_basis.restart','unknown','UNFORMATTED')
+     call mat_write_to_disk(lun,config%decomp%lcv_Cmo,OnMaster)
+     call mat_write_info_to_disk(lun,config%decomp%cfg_lcv)
+     call lsclose(lun,'KEEP')
+  ENDIF
 
   call mem_dealloc(list)
   call mem_dealloc(vlist)

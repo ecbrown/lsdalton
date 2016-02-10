@@ -42,10 +42,9 @@ CONTAINS
        CFG%PFM_input%norb=ncore
        !get core block
        call mat_init(CMOblock,nbas,ncore)
-       call mem_alloc(tmp,nbas*ncore)
-       call mat_retrieve_block(CMO,tmp,nbas,ncore,1,1)
-       call mat_set_from_full(tmp,1d0,CMOblock)
-       call mem_dealloc(tmp)
+       !CMOblock = CMO(1:nbas,1:ncore) 
+       call mat_section(CMO,1,nbas,1,ncore,CMOblock)
+
        IF(MajorMemreduced)THEN
           call compute_memreduced_noAOinit_omega(CFG%PFM_input,CMOblock,nbas,ls)
        ELSE
@@ -70,10 +69,8 @@ CONTAINS
     if (nval > 0) then
        CFG%PFM_input%norb = nval
        call mat_init(CMOblock,nbas,nval)
-       call mem_alloc(tmp,nbas*nval)
-       call mat_retrieve_block(CMO,tmp,nbas,nval,1,ncore+1)
-       call mat_set_from_full(tmp,1d0,CMOblock)
-       call mem_dealloc(tmp)
+       !CMOblock = CMO(1:nbas,ncore+1:ncore+nval)
+       call mat_section(CMO,1,nbas,ncore+1,ncore+nval,CMOblock)
        IF(MajorMemreduced)THEN
           call compute_memreduced_noAOinit_omega(CFG%PFM_input,CMOblock,nbas,ls)
        ELSE
@@ -103,10 +100,8 @@ CONTAINS
     if (nvirt > 0) then
        CFG%PFM_input%norb = nvirt
        call mat_init(CMOblock,nbas,nvirt)
-       call mem_alloc(tmp,nbas*nvirt)
-       call mat_retrieve_block(CMO,tmp,nbas,nvirt,1,ncore+nval+1)
-       call mat_set_from_full(tmp,1d0,CMOblock)
-       call mem_dealloc(tmp)
+       !CMOblock = CMO(1:nbas,ncore+nval+1:ncore+nval+nvirt)
+       call mat_section(CMO,1,nbas,ncore+nval+1,ncore+nval+nvirt,CMOblock)
        IF(MajorMemreduced)THEN
           call compute_memreduced_noAOinit_omega(CFG%PFM_input,CMOblock,nbas,ls)
        ELSE

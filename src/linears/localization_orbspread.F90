@@ -13,6 +13,7 @@ use typedef
 use loc_types
 use matrix_module, only: matrix
 use matrix_operations 
+use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk
 use matrix_operations_aux
 use kurtosis
 use davidson_settings
@@ -22,7 +23,7 @@ use integralInterfaceMod
 use decompMod !orbspread_data
 use orbspread_utilMod
 use matrix_util, only: matrix_exponential
-
+use infpar_module
 contains
 
 !> \brief Routine that drives macro iterations for localizing orbitals using FM
@@ -43,7 +44,14 @@ contains
     real(realk),pointer :: max_orbspreads(:)  
     real(realk), pointer :: tmp(:)
     integer :: lun, counter
-    logical :: OnMaster
+    logical :: onmaster,DoMPIIO
+    character(len=30) :: filename
+
+#ifdef VAR_MPI
+    DoMPIIO = infpar%ScalapackMPIIO
+#else
+    DoMPIIO = .FALSE.
+#endif
 
     !initializations 
     OnMaster=.true.
@@ -52,8 +60,8 @@ contains
     
     ! Extract coefficients to be localized
     call mat_init(CMO,nbas,norb)
-    ! extract matrix from CMOall(1,offset)
-    call mat_section(CMOall,1,nbas,CFG%offset,CFG%offset+norb,CMO)
+    ! extract matrix from CMOall(1:nbas,offset:offset+norb-1)
+    call mat_section(CMOall,1,nbas,CFG%offset,CFG%offset+norb-1,CMO)
 
     call mem_alloc(max_orbspreads,CFG%max_macroit)
     call mat_init(X,norb,norb)
@@ -169,10 +177,16 @@ contains
        counter = counter + 1
        if (counter == CFG%orbital_save_interval) then
           call mat_insert_section(CMO,1,nbas,CFG%offset,CFG%offset+norb-1,CMOall)
-          lun = -1
-          call lsopen(lun,'localized_orbitals.restart','unknown','UNFORMATTED')
-          call mat_write_to_disk(lun,CMOall,OnMaster)
-          call LSclose(LUN,'KEEP')
+          IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+             filename = ' '
+             filename = 'localized_orbitals.restart'
+             call mat_scalapack_write_single_mat_to_disk(CMOall,filename)
+          ELSE
+             lun = -1
+             call lsopen(lun,'localized_orbitals.restart','unknown','UNFORMATTED')
+             call mat_write_to_disk(lun,CMOall,OnMaster)
+             call LSclose(LUN,'KEEP')
+          ENDIF
           write(CFG%lupri,'(4X,a)') '  %LOC% temporary orbitals written to localized_orbitals.restart'
           counter = 0
        endif
@@ -228,9 +242,16 @@ contains
     real(realk),pointer :: max_orbspreads(:),old_nrmG(:)  
     real(realk),pointer :: tmp(:)
     integer :: lun, counter,nbas,counter2
-    logical :: onmaster
+    logical :: onmaster,DoMPIIO
+    character(len=30) :: filename
 
-        !initializations 
+#ifdef VAR_MPI
+    DoMPIIO = infpar%ScalapackMPIIO
+#else
+    DoMPIIO = .FALSE.
+#endif
+
+    !initializations 
     OnMaster=.true.
     nbas=CMOall%nrow
     counter=0
@@ -371,10 +392,17 @@ contains
        counter = counter + 1
        if (counter == CFG%orbital_save_interval) then
           call mat_insert_section(CMO,1,nbas,CFG%offset,CFG%offset+norb-1,CMOall)
-          lun = -1
-          call lsopen(lun,'localized_orbitals.restart','unknown','UNFORMATTED')
-          call mat_write_to_disk(lun,CMOall,OnMaster)
-          call LSclose(LUN,'KEEP')
+          
+          IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+             filename = ' '
+             filename = 'localized_orbitals.restart'
+             call mat_scalapack_write_single_mat_to_disk(CMOall,filename)
+          ELSE
+             lun = -1
+             call lsopen(lun,'localized_orbitals.restart','unknown','UNFORMATTED')
+             call mat_write_to_disk(lun,CMOall,OnMaster)
+             call LSclose(LUN,'KEEP')
+          ENDIF
           counter = 0
           write(CFG%lupri,'(4X,a)') '  %LOC% temporary orbitals written to localized_orbitals.restart'
        endif

@@ -694,6 +694,7 @@ module matrix_operations_scalapack
      integer :: localncol(0:infpar%nodtot-1)
      TYPE(matrix),pointer :: localA(:)
      real(realk) :: beta
+!     IF(infpar%ScalapackForceMemDist.AND.(A%nrow.EQ.76.AND.A%ncol.EQ.76))THEN
      IF(infpar%ScalapackForceMemDist)THEN
         call LsTraceBack('mat_scalapack_set_from_full called with infpar%ScalapackForceMemDist')
         call lsquit('mat_scalapack_set_from_full called with infpar%ScalapackForceMemDist',-1)
@@ -725,6 +726,7 @@ module matrix_operations_scalapack
     integer :: localnrow(0:infpar%nodtot-1)
     integer :: localncol(0:infpar%nodtot-1)
     TYPE(matrix),pointer :: localA(:)
+!    IF(infpar%ScalapackForceMemDist.AND.(A%nrow.EQ.76.AND.A%ncol.EQ.76))THEN
     IF(infpar%ScalapackForceMemDist)THEN
        call LsTraceBack('mat_scalapack_to_full called with infpar%ScalapackForceMemDist')
        call lsquit('mat_scalapack_to_full called with infpar%ScalapackForceMemDist',-1)
@@ -2588,9 +2590,9 @@ module matrix_operations_scalapack
 #ifdef VAR_SCALAPACK
      CALL PDM_SYNC(Job_dotproduct,A,B)
      IF (A%localnrow*A%localncol.NE. 0) THEN
-        DOT = DDOT(A%localnrow*A%localncol, A%p,1, B%p,1)
+        DOT = DDOT(A%localnrow*A%localncol,A%p,1, B%p,1)
      ENDIF
-     CALL DGSUM2D( SLGrid%ictxt,'A','I',1,1,DOT,1,0,0)
+     CALL DGSUM2D(SLGrid%ictxt,'A','I',1,1,DOT,1,0,0)
 #endif
      mat_scalapack_dotproduct = DOT
    end function mat_scalapack_dotproduct
