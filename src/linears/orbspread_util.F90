@@ -259,13 +259,11 @@ contains
     real(realk)  :: diagR(norb,3), tmp(norb)
     integer      :: x, m,i
     type(matrix) :: tmpM1
-
+    
     m=inp%m
-
     do x=1, 3
        call mat_extract_diagonal(diagR(:,x),inp%R(x))
     enddo
-
     tmp =  (inp%spread2**(m-1))
     call mat_zero(G)
     call mat_dmul(tmp,inp%Q,'n',-2E0_realk*m,0E0_realk,G)
@@ -300,7 +298,6 @@ contains
     integer :: i,x
     type(matrix) :: tmp,tmp1
     real(realk),pointer :: tmpvec(:)
-
     call mat_zero(P)
     m=inp%m
 

@@ -319,8 +319,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
      else
         !default - non PBC
         CALL mat_init(S,nbast,nbast)
-
         CALL II_get_overlap(lupri,luerr,ls%setting,S)
+
         CALL LSTIMER('*S    ',TIMSTR,TIMEND,lupri)
 
         CALL Print_Memory_info(lupri,'after II_get_overlap')
