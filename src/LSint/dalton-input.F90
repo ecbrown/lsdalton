@@ -520,7 +520,7 @@ integer            :: LUPRI
 !> the printlevel integer, determining how much output should be generated
 integer            :: IPRINT
 !
-integer            :: IAO,I
+integer            :: IAO,I,iB
 CHARACTER(len=9)   :: BASISLABEL
 integer,pointer :: FullAtomList(:)
 
@@ -575,12 +575,20 @@ IF(IPRINT .GT. 0)THEN
    enddo
 ENDIF
 
+do iB=nBasisBasParam,1,-1
+   IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+      CALL DETERMINE_NBAST(FRAGMENT%INPUT%MOLECULE,FRAGMENT%INPUT%BASIS%BINFO(iB),&
+           & FRAGMENT%input%dalton%DoSpherical,.FALSE.)
+   ENDIF
+enddo
+
 CALL typedef_init_setting(FRAGMENT%setting)
 CALL typedef_set_default_setting(FRAGMENT%SETTING,FRAGMENT%INPUT)
 IF(FRAGMENT%SETTING%IntegralTransformGC)THEN
    CALL LSQUIT('IntegralTransformGC true in build_AtomSpecfragmentlsitem',-1)
 ENDIF
 FRAGMENT%SETTING%IntegralTransformGC =.FALSE.
+
 
 ! Set setting communicator to be local group communicator
 #ifdef VAR_MPI
