@@ -58,8 +58,8 @@ use memory_handling, only: mem_alloc,mem_dealloc
 use dft_typetype
 use dft_memory_handling
 use plt_driver_module
-#ifdef VAR_MPI
 use infpar_module
+#ifdef VAR_MPI
 use lsmpi_mod
 use lsmpi_bcast
 use lsmpi_type
@@ -179,11 +179,9 @@ implicit none
   config%papitest      = .false.
 #ifdef VAR_MPI
   infpar%inputBLOCKSIZE = 0
-  print*,'config_set_default_config:',infpar%inputBLOCKSIZE
 #endif
   config%mat_mem_monitor = .FALSE.
   config%INFO_SPARSITY = .FALSE.
-  print*,'config%INFO_SPARSITY',config%INFO_SPARSITY
 end subroutine config_set_default_config
 
 !> \brief Wrapper to routines for read input files LSDALTON.INP and MOLECULE.INP.
@@ -4244,9 +4242,11 @@ endif
          ENDIF
 #endif
       ELSE
+#ifdef VAR_MPI
          IF(infpar%ScalapackFORCEMEMDIST)THEN
             call lsquit('.SCALAPACKFORCEMEMDIST requires .MEMDIST under **INTEGRALS',-1)
          ENDIF
+#endif
       ENDIF
    else
       IF(ls%setting%scheme%MEMDIST)call lsquit('.MEMDIST require .SCALAPACK',-1)
