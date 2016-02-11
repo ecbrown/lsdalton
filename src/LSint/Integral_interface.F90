@@ -1893,7 +1893,9 @@ SETTING%SCHEME%MOM_CENTER = (/ X,Y,Z /)
 nbast = carmom(1)%nrow
 SETTING%SCHEME%CMorder = nderiv
 call initIntegralOutputDims(setting%output,nbast,nbast,1,1,nmat)
-IF(mat_is_scalapack_type()) call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,nbast,nbast,1,2)
+IF(mat_is_scalapack_type())THEN
+   call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,nbast,nbast,1,2)
+ENDIF
 CALL ls_getIntegrals(AORdefault,AORdefault,AOempty,AOempty,&
      & CarmomOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
 SETTING%SCHEME%CMorder = 0

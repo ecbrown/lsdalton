@@ -50,7 +50,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
        & no_of_matmuls, mat_init, mat_free, mat_assign,mat_scal, &
        & mat_mul, mat_no_of_matmuls, mat_write_to_disk, mat_read_from_disk, mat_diag_f,&
        & mat_TrAB, mat_print, mat_tr, mat_is_scalapack_type
-  use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk
+  use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk,&
+       & mat_scalapack_read_single_mat_from_disk
   use configuration, only: config_shutdown, config_free
   use files, only: lsopen,lsclose
   use lsdalton_fock_module, only: lsint_fock_data
@@ -132,7 +133,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   real(realk), allocatable :: eival(:)
   real(realk),pointer :: GGem(:,:,:,:,:)
   integer     :: lusoeo,funit
-  logical     :: soeosaveexist, HFdone,scfpurify,skipHFpart,DOI,DoMPIIO
+  logical     :: soeosaveexist, HFdone,scfpurify,skipHFpart,DOI,DoMPIIO,gcbasisTmp
   type(matrix) :: Dmo, tmp
   integer             :: nelec
   Integer             :: Natoms
@@ -802,7 +803,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
      IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
         filename = ' '
         filename = 'cmo_orbitals.u'
-        call mat_scalapack_write_single_mat_to_disk(Cmo,filename)
+        gcbasisTmp = .FALSE. !do not read logical in the end of file
+        call mat_scalapack_read_single_mat_from_disk(Cmo,filename,gcbasisTmp)
      ELSE
         funit = -1
         call lsopen(funit,'cmo_orbitals.u','OLD','UNFORMATTED')

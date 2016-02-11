@@ -2731,6 +2731,15 @@ end function max_batch_dimension
        return
     end if
 
+    if(DECinfo%NOHFenergy) then
+       !This is so that a Fully memory distributed scheme can be used
+       !alternatively you would need to make a tensor_gather which gathers into scalapack format
+       write(DECinfo%output,*) 'Warning: NOHFENERGY keyword is set and HF energy is &
+            & set to zero'
+       Ehf = 0.0_realk
+       return
+    end if
+
     ! Init Fock matrix in matrix form
     call mat_init(F,MyMolecule%nbasis,MyMolecule%nbasis)
 

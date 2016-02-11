@@ -238,6 +238,8 @@ module dec_typedef_module
      logical :: EnforceRestart
      !> Creating files for restart: Time (in seconds) passing before backing up restart files
      real(realk) :: TimeBackup
+     !> Do not calculate the HF energy 
+     logical :: NOHFenergy
 
      
      !> Integral Stuff
@@ -1699,6 +1701,7 @@ CONTAINS
     DECinfo%convert64to32      = .false.
     DECinfo%convert32to64      = .false.
     DECinfo%HFrestart          = .false.
+    DECinfo%NOHFenergy         = .false.
     DECinfo%DECrestart         = .false.
     DECinfo%EnforceRestart     = .false.
     DECinfo%TimeBackup         = 300.0E0_realk   ! backup every 5th minute

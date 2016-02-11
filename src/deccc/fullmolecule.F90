@@ -16,6 +16,7 @@ module full_molecule
   use files!,only:lsopen,lsclose
   use tensor_interface_module
   use matrix_operations_pdmm, only: BLOCK_SIZE_PDM
+  use matrix_operations_scalapack, only: mat_scalapack_read_single_mat_from_disk
   use matrix_module!, only:matrix
   use matrix_util!,only:mat_init,mat_zero,mat_daxpy,mat_free,mat_to_full,&
 !       & mat_diag_f, mat_write_to_disk
@@ -338,7 +339,6 @@ contains
        call tensor_mv_dense2tiled(molecule%fock,.true.,dealloc_local=.true.)
     endif
 
-
     ! MO coefficient matrix
     call mem_alloc(basis,C%nrow,C%ncol)
     call mat_to_full(C, 1.0_realk, basis)
@@ -379,8 +379,6 @@ contains
 
     call mat_init(F,nbasis,nbasis)
     call mat_set_from_full(Molecule%fock%elm2,1.0_realk,F)
-
-
 
     call mem_alloc(tmp,nbasis,nbasis)
 #ifdef VAR_MPI
@@ -749,12 +747,14 @@ contains
           call util_AO_to_MO_different_trans(Cvirt, XYZmat(XYZ+1), Cvirt, Xvirt)
           call mat_free(XYZmat(XYZ+1)) 
           !extract diagonal for X
-          do I = 1,nocc
-             molecule%carmomocc(XYZ,I) = Xocc%elms(I+(I-1)*nocc)
-          enddo
-          do I = 1,nvirt
-             molecule%carmomvirt(XYZ,I) = Xvirt%elms(I+(I-1)*nvirt)
-          enddo
+          call mat_extract_diagonal(molecule%carmomocc(XYZ,:),Xocc)
+!          do I = 1,nocc
+!             molecule%carmomocc(XYZ,I) = Xocc%elms(I+(I-1)*nocc)
+!          enddo
+          call mat_extract_diagonal(molecule%carmomvirt(XYZ,:),Xvirt)
+!          do I = 1,nvirt
+!             molecule%carmomvirt(XYZ,I) = Xvirt%elms(I+(I-1)*nvirt)
+!          enddo
        enddo
 
        call mat_free(Cocc)
@@ -1418,29 +1418,45 @@ contains
     real(realk),pointer :: Dfull(:,:)
     logical :: gcbasis
     logical(kind=8) :: gcbasis8
+    logical :: DoMPIIO
+    character(len=30) :: filename
     ! Open density file
-    funit=-1
-    call lsopen(funit,'dens.restart','OLD','UNFORMATTED')
+#ifdef VAR_MPI
+    DoMPIIO = infpar%ScalapackMPIIO
+#else
+    DoMPIIO = .FALSE.
+#endif
 
-    ! Allocate real vector to temporarily hold density values
-    call mem_alloc(Dfull,nbasis,nbasis)
-
-    READ(funit) longdim1,longdim2 !dens.restart always written using kind=8
-    dim1 = int(longdim1)
-    dim2 = int(longdim2)
-
-    ! Sanity check
-    if( (dim1/=nbasis) .or. (dim2/=nbasis) ) then
-       print *, 'nbasis: ', nbasis
-       print *, 'dim1,dim2', dim1,dim2
-       call lsquit('dec_get_density_matrix_from_file: Error in density dimensions!',-1)
-    end if
-
-    ! Read density elements
-    read(funit) Dfull
-
-    read(funit) gcbasis8
-    gcbasis = gcbasis8
+    IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+       filename = ' '
+       filename = 'dens.restart'
+       gcbasis = .TRUE. !Tell sub to read gcbasis from file
+       call mat_init(D,nbasis,nbasis)
+       call mat_scalapack_read_single_mat_from_disk(D,filename,gcbasis)
+    ELSE
+       funit=-1
+       call lsopen(funit,'dens.restart','OLD','UNFORMATTED')
+       ! Allocate real vector to temporarily hold density values
+       call mem_alloc(Dfull,nbasis,nbasis)
+       READ(funit) longdim1,longdim2 !dens.restart always written using kind=8
+       dim1 = int(longdim1)
+       dim2 = int(longdim2)
+       ! Sanity check
+       if( (dim1/=nbasis) .or. (dim2/=nbasis) ) then
+          print *, 'nbasis: ', nbasis
+          print *, 'dim1,dim2', dim1,dim2
+          call lsquit('dec_get_density_matrix_from_file: Error in density dimensions!',-1)
+       end if
+       ! Read density elements
+       read(funit) Dfull
+       read(funit) gcbasis8
+       gcbasis = gcbasis8
+       call lsclose(funit,'KEEP')
+       ! Init density matrix
+       call mat_init(D,nbasis,nbasis)
+       call mat_set_from_full(Dfull,1.0_realk,D)
+       call mem_dealloc(Dfull)
+    ENDIF
 
     ! Basis set Sanity check
     if (gcbasis .and. .not. DECinfo%GCBASIS) then
@@ -1462,14 +1478,6 @@ contains
      else
         call lsquit('Basis check is messed up!!',DECinfo%output)
      endif
-
-     call lsclose(funit,'KEEP')
-
-    ! Init density matrix
-    call mat_init(D,nbasis,nbasis)
-
-    call mat_set_from_full(Dfull,1.0_realk,D)
-    call mem_dealloc(Dfull)
 
   end subroutine dec_get_density_matrix_from_file
 

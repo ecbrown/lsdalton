@@ -2613,6 +2613,7 @@ contains
     call ls_mpi_buffer(DECitem%use_singles,Master)
     call ls_mpi_buffer(DECitem%gcbasis,Master)
     call ls_mpi_buffer(DECitem%HFrestart,Master)
+    call ls_mpi_buffer(DECitem%NOHFenergy,Master)
     call ls_mpi_buffer(DECitem%DECrestart,Master)
     call ls_mpi_buffer(DECitem%EnforceRestart,Master)
     call ls_mpi_buffer(DECitem%TimeBackup,Master)

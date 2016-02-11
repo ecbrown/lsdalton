@@ -273,6 +273,10 @@ contains
           DECinfo%HFrestart=.true.           
           DECinfo%DECrestart=.false.           
 
+       case('.NOHFENERGY') 
+          !> Do not calculate HF energy
+          DECinfo%NOHFenergy=.true.           
+
        case('.ENFORCERESTART') 
           !> Enforce restart
           DECinfo%HFrestart=.true.           

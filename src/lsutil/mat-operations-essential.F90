@@ -266,6 +266,7 @@ MODULE matrix_operations
                 print*,'call ls_mpibcast with infpar%ScalapackGroupSize',infpar%ScalapackGroupSize
                 call ls_mpibcast(infpar%ScalapackGroupSize,infpar%master,MPI_COMM_LSDALTON)
                 call ls_mpibcast(infpar%ScalapackFORCEMEMDIST,infpar%master,MPI_COMM_LSDALTON)
+                call ls_mpibcast(infpar%ScalapackFORCEMEMDISTnbast,infpar%master,MPI_COMM_LSDALTON)
                 print*,'master done bcast'
                 IF(infpar%ScalapackGroupSize.NE.infpar%nodtot)THEN
                    IF(scalapack_mpi_set)THEN
@@ -322,6 +323,8 @@ MODULE matrix_operations
                 call ls_mpibcast(infpar%ScalapackGroupSize,infpar%master,&
                      & MPI_COMM_LSDALTON)
                 call ls_mpibcast(infpar%ScalapackFORCEMEMDIST,infpar%master,&
+                     & MPI_COMM_LSDALTON)
+                call ls_mpibcast(infpar%ScalapackFORCEMEMDISTnbast,infpar%master,&
                      & MPI_COMM_LSDALTON)
                 infpar%inputblocksize = infpar%ScalapackGroupSize
                 IF(infpar%ScalapackGroupSize.NE.infpar%nodtot)THEN
@@ -2891,7 +2894,7 @@ end subroutine set_lowertriangular_zero
 !> \date 2015
 !> \param A The type(matrix) input
 !> \param diag vector to hold the diagonal
-    subroutine mat_add_to_diagonal (diag,A)
+    subroutine mat_add_to_diagonal(diag,A)
       implicit none
       type(Matrix), intent(inout) :: A
       real(realk), intent(in) :: diag(A%nrow)
@@ -2902,7 +2905,7 @@ end subroutine set_lowertriangular_zero
       case(mtype_scalapack)
            call mat_scalapack_add_to_diagonal(diag,A)
       case default
-            call lsquit("mat_extract_diagonal not implemented for this type of matrix",-1)
+            call lsquit("mat_add_to_diagonal not implemented for this type of matrix",-1)
       end select
 
     end subroutine mat_add_to_diagonal

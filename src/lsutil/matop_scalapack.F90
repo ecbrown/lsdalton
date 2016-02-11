@@ -694,10 +694,12 @@ module matrix_operations_scalapack
      integer :: localncol(0:infpar%nodtot-1)
      TYPE(matrix),pointer :: localA(:)
      real(realk) :: beta
-!     IF(infpar%ScalapackForceMemDist.AND.(A%nrow.EQ.76.AND.A%ncol.EQ.76))THEN
      IF(infpar%ScalapackForceMemDist)THEN
-        call LsTraceBack('mat_scalapack_set_from_full called with infpar%ScalapackForceMemDist')
-        call lsquit('mat_scalapack_set_from_full called with infpar%ScalapackForceMemDist',-1)
+        n1 = infpar%ScalapackForceMemDistnbast
+        IF(A%nrow.EQ.n1.AND.A%ncol.EQ.n1)THEN
+           call LsTraceBack('mat_scalapack_set_from_full called with infpar%ScalapackForceMemDist')
+!           call lsquit('mat_scalapack_set_from_full called with infpar%ScalapackForceMemDist',-1)
+        ENDIF
      ENDIF
      CALL PDM_SYNC(Job_from_full,A)
      ! Set up descriptors                                                      
@@ -726,10 +728,12 @@ module matrix_operations_scalapack
     integer :: localnrow(0:infpar%nodtot-1)
     integer :: localncol(0:infpar%nodtot-1)
     TYPE(matrix),pointer :: localA(:)
-!    IF(infpar%ScalapackForceMemDist.AND.(A%nrow.EQ.76.AND.A%ncol.EQ.76))THEN
     IF(infpar%ScalapackForceMemDist)THEN
-       call LsTraceBack('mat_scalapack_to_full called with infpar%ScalapackForceMemDist')
-       call lsquit('mat_scalapack_to_full called with infpar%ScalapackForceMemDist',-1)
+       n1 = infpar%ScalapackForceMemDistnbast
+       IF(A%nrow.EQ.n1.AND.A%ncol.EQ.n1)THEN
+          call LsTraceBack('mat_scalapack_to_full called with infpar%ScalapackForceMemDist')
+!          call lsquit('mat_scalapack_to_full called with infpar%ScalapackForceMemDist',-1)
+       ENDIF
     ENDIF
     CALL PDM_SYNC(Job_to_full,A)
     CALL PDM_DSCINIT(DESC_AF,A,A%nrow,A%ncol)
@@ -757,8 +761,11 @@ module matrix_operations_scalapack
     real(realk),pointer :: Afulltmp(:)
 #ifdef VAR_SCALAPACK
     IF(infpar%ScalapackForceMemDist)THEN
-       call LsTraceBack('mat_scalapack_to_full3D called with infpar%ScalapackForceMemDist')
-       call lsquit('mat_scalapack_to_full3D called with infpar%ScalapackForceMemDist',-1)
+       n = infpar%ScalapackForceMemDistnbast
+       IF(A%nrow.EQ.n.AND.A%ncol.EQ.n)THEN
+          call LsTraceBack('mat_scalapack_to_full3D called with infpar%ScalapackForceMemDist')
+!          call lsquit('mat_scalapack_to_full3D called with infpar%ScalapackForceMemDist',-1)
+       ENDIF
     ENDIF
     nsize = a%nrow*a%ncol
     IF(n1*n2.NE.nsize)call lsquit('dim mismatch mat_scalapack_to_full3D',-1)

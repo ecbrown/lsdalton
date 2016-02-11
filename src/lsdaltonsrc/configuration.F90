@@ -1064,9 +1064,10 @@ subroutine DEC_meaningful_input(config)
         if (.not. DECinfo%full_molecular_cc) DECinfo%print_frags = .true.
      endif
 
-     ! CCSD does not work for SCALAPACK, Hubi please fix!
-     if(matrix_type==mtype_scalapack .and. (DECinfo%ccmodel/=MODEL_MP2) ) then
-        call lsquit('Error in input: Coupled-cluster beyond MP2 is not implemented for .SCALAPACK!',-1)
+     ! CCSD does not work for SCALAPACK, Hubi please fix!     
+     if(matrix_type==mtype_scalapack .and. &
+          & .NOT.(DECinfo%ccmodel.EQ.MODEL_MP2.OR.DECinfo%ccmodel.EQ.MODEL_RIMP2))then
+        call lsquit('Error in input: Coupled-cluster beyond MP2,RIMP2 is not implemented for .SCALAPACK!',-1)
      end if
      ! CCSD does not work for CSR, Thomas/Hubi please fix - make not matrix type
      ! subroutines
@@ -4235,6 +4236,17 @@ endif
 #else
          call lsquit('.MEMDIST require more than 1 MPI node',-1)
 #endif
+#ifdef VAR_MPI
+         IF(infpar%ScalapackFORCEMEMDIST)THEN
+            infpar%ScalapackFORCEMEMDISTnbast = nbast
+            print*,'infpar%ScalapackFORCEMEMDISTnbast',&
+                 & infpar%ScalapackFORCEMEMDISTnbast
+         ENDIF
+#endif
+      ELSE
+         IF(infpar%ScalapackFORCEMEMDIST)THEN
+            call lsquit('.SCALAPACKFORCEMEMDIST requires .MEMDIST under **INTEGRALS',-1)
+         ENDIF
       ENDIF
    else
       IF(ls%setting%scheme%MEMDIST)call lsquit('.MEMDIST require .SCALAPACK',-1)
