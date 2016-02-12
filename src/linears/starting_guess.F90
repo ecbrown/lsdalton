@@ -143,11 +143,19 @@ subroutine get_initial_dens(H1,S,D,ls,config)
         config%decomp%lcv_basis = .true.
  
         ! Load the file, check if that is plain L2 basis or localized LCV basis
-        restart_lun = -1;
-        call lsopen(restart_lun,'lcv_basis.restart','unknown','UNFORMATTED')
-        call mat_read_from_disk(restart_lun,config%decomp%lcv_Cmo,OnMaster)
-        call mat_read_info_from_disk(restart_lun,lcv_on_file)
-        call lsclose(restart_lun,'KEEP')
+        IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+           filename = ' '
+           filename = 'lcv_basis.restart'
+           lcv_on_file = .TRUE. !Tell sub to read gcbasis from file
+           call mat_scalapack_read_single_mat_from_disk(config%decomp%lcv_Cmo,&
+                & filename,lcv_on_file)
+        ELSE
+           restart_lun = -1;
+           call lsopen(restart_lun,'lcv_basis.restart','unknown','UNFORMATTED')
+           call mat_read_from_disk(restart_lun,config%decomp%lcv_Cmo,OnMaster)
+           call mat_read_info_from_disk(restart_lun,lcv_on_file)
+           call lsclose(restart_lun,'KEEP')
+        ENDIF
      endif
 
      ! Quit in case orbitals on file are not localized lcv basis and we are
@@ -222,11 +230,18 @@ subroutine get_initial_dens(H1,S,D,ls,config)
         endif !cfg_dd_purify_failed
      endif !purify
    elseif (restart_from_cmo) then
-     restart_lun = -1  !initialization
-     call lsopen(restart_lun,'cmo.restart','OLD','UNFORMATTED')
-     rewind restart_lun
      call mat_init(C,D(1)%nrow,D(1)%ncol)
-     call mat_read_from_disk(restart_lun,C,OnMaster)
+     IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+        filename = ' '
+        filename = 'cmo.restart'
+        GcBasis = .FALSE. !Tell sub to not read extra logical on file
+        call mat_scalapack_read_single_mat_from_disk(C,filename,gcbasis)
+     ELSE
+        restart_lun = -1  !initialization
+        call lsopen(restart_lun,'cmo.restart','OLD','UNFORMATTED')
+        rewind restart_lun
+        call mat_read_from_disk(restart_lun,C,OnMaster)
+     ENDIF
      call mat_density_from_orbs(C,D(1),config%decomp%nocc,config%decomp%nocca,config%decomp%noccb)
      call mat_free(C)
      call lsclose(restart_lun,'KEEP')

@@ -2673,12 +2673,24 @@ SUBROUTINE real_allocate_1dim(A,n,StringID)
    integer(kind=4),intent(in)  :: n
    REAL(REALK),pointer :: A(:)
    character(*), INTENT(IN), OPTIONAL :: StringID
-   integer :: IERR
+   integer :: IERR,nS
    integer (kind=long) :: nsize
    !$OMP CRITICAL
    nullify(A)
    ALLOCATE(A(n),STAT = IERR)
    !$OMP END CRITICAL
+#ifdef VAR_SCALAPACK
+   IF(infpar%ScalapackForceMemDist)THEN
+      nS = infpar%ScalapackForceMemDistnbast
+      IF(nS.GT.0)THEN
+         IF(n.EQ.nS*nS)THEN
+            print*,'nS = ',nS,'nS*nS=',nS*nS,'  n=',n
+            call LsTraceBack('Real 1Dim Correspond to FULL MATRIX')
+!            call lsquit('infpar%ScalapackForceMemDist: Real 1Dim => FULL MATRIX',-1)
+         ENDIF
+      ENDIF
+   ENDIF
+#endif
    nsize = size(A,KIND=long)*mem_realsize
    IF (IERR.NE. 0) THEN
       write(*,*) 'Error in real_allocate_1dim',IERR,n
@@ -2718,16 +2730,26 @@ SUBROUTINE real_allocate_1dim_int64(A,n,StringID)
    integer(kind=long),intent(in)  :: n
    REAL(REALK),pointer :: A(:)
    character(*), INTENT(IN), OPTIONAL :: StringID
-   integer :: IERR
+   integer :: IERR,nS
    integer (kind=long) :: nsize
    real(realk) :: MemAvail
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
    logical :: memfound
 #endif
-
    nullify(A)
    ALLOCATE(A(n),STAT = IERR)
-
+#ifdef VAR_SCALAPACK
+   IF(infpar%ScalapackForceMemDist)THEN
+      nS = infpar%ScalapackForceMemDistnbast
+      IF(nS.GT.0)THEN
+         IF(n.EQ.nS*nS)THEN
+            print*,'nS = ',nS,'nS*nS=',nS*nS,'  n=',n
+            call LsTraceBack('Real 1Dim Correspond to FULL MATRIX')
+!            call lsquit('infpar%ScalapackForceMemDist: Real 1Dim => FULL MATRIX',-1)
+         ENDIF
+      ENDIF
+   ENDIF
+#endif
    nsize = size(A,KIND=long)*mem_realsize
 
    IF (IERR.NE. 0) THEN
@@ -2754,10 +2776,20 @@ SUBROUTINE real_allocate_2dim(A,n1,n2,StringID)
    integer,intent(in)  :: n1, n2
    REAL(REALK),pointer :: A(:,:)
    character(*), INTENT(IN), OPTIONAL :: StringID
-   integer :: IERR
+   integer :: IERR,nS
    integer (kind=long) :: nsize
    nullify(A)
    ALLOCATE(A(n1,n2),STAT = IERR)
+#ifdef VAR_SCALAPACK
+   IF(infpar%ScalapackForceMemDist)THEN
+      nS = infpar%ScalapackForceMemDistnbast
+      IF(n1.EQ.nS.AND.n2.EQ.nS)THEN
+         print*,'nS = ',nS,'nS*nS=',nS*nS,'  n1=',n1,'n2=',n2
+         call LsTraceBack('Real 1Dim Correspond to FULL MATRIX')
+!         call lsquit('infpar%ScalapackForceMemDist: Real 1Dim => FULL MATRIX',-1)
+      ENDIF
+   ENDIF
+#endif
    nsize = size(A,KIND=long)*mem_realsize
    IF (IERR.NE. 0) THEN
       write(*,*) 'Error in real_allocate_2dim',IERR,n1,n2
@@ -2799,11 +2831,22 @@ SUBROUTINE real_allocate_2dim_zero(A,n1,n2,First,Second,StringID)
    integer,intent(in)  :: n1, n2
    REAL(REALK),pointer :: A(:,:)
    character(*), INTENT(IN), OPTIONAL :: StringID
-   integer :: IERR
+   integer :: IERR,nS
    integer (kind=long) :: nsize
    Logical :: First, Second
    !
    nullify(A)
+#ifdef VAR_SCALAPACK
+   IF(infpar%ScalapackForceMemDist)THEN
+      nS = infpar%ScalapackForceMemDistnbast
+      IF(n1.EQ.nS.AND.n2.EQ.nS)THEN
+         print*,'nS = ',nS,'nS*nS=',nS*nS,'  n1=',n1,'n2=',n2
+         call LsTraceBack('Real 1Dim Correspond to FULL MATRIX')
+!         call lsquit('infpar%ScalapackForceMemDist: Real 1Dim => FULL MATRIX',-1)
+      ENDIF
+   ENDIF
+#endif
+
    ! Both need zeroth element
    If (First .AND. Second) then
       ALLOCATE(A(0:n1,0:n2),STAT = IERR)
