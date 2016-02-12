@@ -148,7 +148,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    real(realk),pointer :: TauOcc(:,:),TauVirt(:,:)
    real(realk),pointer :: toccAI(:),toccAiloc(:),toccAlocilocJ(:),toccBdiag(:),toccBloc(:)
    real(realk),pointer :: tvirtAB(:),tvirtAbloc(:)
-   logical :: ABdecompCreate,useGPU,useGPU1
+   logical :: ABdecompCreate,useGPU,useGPU1,useGPU2
    integer,pointer :: IPVT(:)
    integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
    TYPE(MOLECULARORBITALINFO) :: orbitalInfo
@@ -953,9 +953,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 #ifdef VAR_OPENACC
          !GPU memory requirements in bytes (toccAI,toccAiloc,toccAlocilocJ,toccBdiag,Calpha)
          MemGPUreq = (nsize1+nsize2+nsize3+nsize4+NBA*nvirt*nocc)*8.0E0_realk
-         print*,'MemGPUreq',MemGPUreq,'nsize1,nsize2,nsize3,nsize4,NBA,nvirt,nocc',&
-              & nsize1,nsize2,nsize3,nsize4,NBA,nvirt,nocc
-         print*,'total_gpu',total_gpu
+!         print*,'MemGPUreq',MemGPUreq,'nsize1,nsize2,nsize3,nsize4,NBA,nvirt,nocc',&
+!              & nsize1,nsize2,nsize3,nsize4,NBA,nvirt,nocc
+!         print*,'total_gpu',total_gpu
          IF(MemGPUreq.GT.total_gpu)THEN
             !I use total_gpu because at this point noone else should be using the 
             !device, and free_gpu seem unreliable (mem not freed until it is needed)
@@ -1096,6 +1096,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !GPU memory requirements in bytes (toccBdiag,toccBloc,Calpha)
          MemGPUreq = (2*nsize4+NBA*nvirt*nocc)*8.0E0_realk
          IF(MemGPUreq.GT.total_gpu)THEN
+!            print*,'MemGPUreq',MemGPUreq
+!            print*,'total_gpu',total_gpu
             UseGPU2 = .FALSE.
             WRITE(DECInfo%output,*)'Deactivate GPU for toccBloc'
          ENDIF
@@ -1245,6 +1247,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 #ifdef VAR_OPENACC
             !GPU memory requirements in bytes (tvirtAB,tvirtAbloc,tvirt2,tvirt3,Calpha)
             MemGPUreq = (nsize1+nsize2+nsize3+nsize4+NBA*nvirt*nocc)*8.0E0_realk
+!            print*,'MemGPUreq',MemGPUreq
+!            print*,'total_gpu',total_gpu
             IF(MemGPUreq.GT.total_gpu)THEN
                UseGPU1 = .FALSE.
                WRITE(DECInfo%output,*)'Deactivate GPU for tvirt3'
@@ -1381,6 +1385,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 #ifdef VAR_OPENACC
             !GPU memory requirements in bytes (toccBdiag,toccBloc,Calpha)
             MemGPUreq = (2*nsize4+NBA*nvirt*nocc)*8.0E0_realk
+!            print*,'MemGPUreq',MemGPUreq
+!            print*,'total_gpu',total_gpu
             IF(MemGPUreq.GT.total_gpu)THEN
                UseGPU2 = .FALSE.
                WRITE(DECInfo%output,*)'Deactivate GPU for tvirt4'
@@ -1484,7 +1490,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       MemGPUreq = (2*nsize+NBA*nvirt*nocc)*8.0E0_realk
       IF(MemGPUreq.GT.total_gpu)THEN
          UseGPU1 = .FALSE.
-         WRITE(DECInfo%output,*)'Deactivate GPU for toccBdiag'
+         WRITE(DECInfo%output,*)'Deactivate GPU for goccEOS'
       ENDIF
 #endif
 
@@ -1593,7 +1599,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ENDIF
          IF(MemGPUreq.GT.total_gpu)THEN
             UseGPU1 = .FALSE.
-            WRITE(DECInfo%output,*)'Deactivate GPU for toccBdiag'
+            WRITE(DECInfo%output,*)'Deactivate GPU for gvirtEOS'
          ENDIF
 #endif
 
