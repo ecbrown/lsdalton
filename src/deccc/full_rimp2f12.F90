@@ -2135,10 +2135,10 @@ endif
        call LSTIMER('STOP FULL RI CCSD(2)_/F12: ',TS,TE,DECinfo%output,ForcePrint)
 
 #ifdef VAR_MPI
-       if(infpar%mynum .NE. 0) then
-          call tensor_free(Tai)
-          call tensor_free(Taibj)
-       endif
+!       if(infpar%mynum .NE. 0) then THIS DOESNT WORK!!!! ERROR
+!          call tensor_free(Tai)
+!          call tensor_free(Taibj)
+!       endif
 #endif
 
 
