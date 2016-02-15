@@ -4731,55 +4731,42 @@ subroutine ContractTwo4CenterF12IntegralsRI_V3aV4a(nBA,nBA2,nocc,nvirt,nocv,nocc
    real(realk),intent(inout) :: EJK3,EJK4
    !local variables
    integer     :: m,c,i,j,a,b,alpha,beta
-   real(realk) :: tmpR3,tmpG13,tmpG23
-   real(realk) :: tmpR4
-   real(realk) :: tmpEJ3, tmpEJ4, tmpEK3, tmpEK4
-   real(realk) :: EK3, EK4, EJ3, EJ4
+   real(realk) :: tmpR3,tmpG13
+   real(realk) :: tmpEJ3, tmpEK3
+   real(realk) :: EK3, EJ3
    !Exchange Ripjq*Gjpiq Scaling(N*N*O*O*Naux)
    EJ3 =  0.0E0_realk
    EK3 =  0.0E0_realk
-   EJ4 =  0.0E0_realk
-   EK4 =  0.0E0_realk
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,b,m,c,i,j,alpha,beta,tmpEJ3,tmpEJ4,&
-   !$OMP tmpR3,tmpG13,tmpG23,tmpR4) SHARED(nBA,nBA2,nocc,nvirt,noccfull,ncabsMO,CalphaRcabs,&
-   !$OMP CalphaGcabs,CalphaR,CalphaG,Taibj) REDUCTION(+:EJ3,EK3,EJ4,EK4)
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,b,m,c,i,j,alpha,beta,tmpEJ3,&
+   !$OMP tmpR3,tmpG13) SHARED(nBA,nBA2,nocc,nvirt,noccfull,ncabsMO,CalphaRcabs,&
+   !$OMP CalphaGcabs,CalphaR,CalphaG,Taibj) REDUCTION(+:EJ3,EK3)
    DO a=1,nvirt 
       DO b=1,nvirt 
          DO i=1,nocc
             DO j=1,nocc 
                tmpEJ3 = 0.0E0_realk
-               tmpEJ4 = 0.0E0_realk
                DO c=1,ncabsMO
                   DO m=1,noccfull
                      tmpR3 = 0.0E0_realk
-                     tmpR4 = 0.0E0_realk
                      DO alpha =1,NBA2
                         tmpR3 = tmpR3 + CalphaR(alpha,a+noccfull,m)*CalphaRcabs(alpha,b+noccfull,c)
-                        tmpR4 = tmpR4 + CalphaR(alpha,b+noccfull,m)*CalphaRcabs(alpha,a+noccfull,c)
                      ENDDO
                      tmpG13 = 0.0E0_realk
-                     tmpG23 = 0.0E0_realk
                      DO beta = 1,NBA
                         tmpG13 = tmpG13 + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
-                        tmpG23 = tmpG23 + CalphaG(beta,j,m)*CalphaGcabs(beta,i,c)
                      ENDDO
                      tmpEJ3 = tmpEJ3 + tmpR3*tmpG13 
-                     tmpEJ4 = tmpEJ4 + tmpR4*tmpG23
                   ENDDO
                ENDDO
                EJ3 = EJ3 + tmpEJ3*Taibj(a,i,b,j)
                EK3 = EK3 + tmpEJ3*Taibj(a,j,b,i)
-               EJ4 = EJ4 + tmpEJ4*Taibj(a,i,b,j)
-               EK4 = EK4 + tmpEJ4*Taibj(a,j,b,i)
-
             ENDDO
          ENDDO
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
-
    EJK3 = 1.25E0_realk*EJ3-0.25E0_realk*EK3
-   EJK4 = 1.25E0_realk*EJ4-0.25E0_realk*EK4
+   EJK4 = EJK3 
 
 end subroutine ContractTwo4CenterF12IntegralsRI_V3aV4a
 

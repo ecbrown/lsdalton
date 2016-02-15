@@ -1390,6 +1390,10 @@ contains
     call LSTIMER('DEC RIMP2:Step3',TS2,TE2,DECinfo%output,ForcePrint)
     call LSTIMER('STOP DEC-RIMP2-F12: ',TS,TE,DECinfo%output,ForcePrint)
 
+    E_21 = EV1 + EV2 + EV3 + EV4 
+    E_22 = EX1 + EX2 + EX3 + EX4 
+    E_23 = EB1 + EB2 + EB3 + EB4 + EB5 + EB6 + EB7 + EB8 + EB9
+    E_MP2F12_geminal = E_21+E_22+E_23
 
     !==============================================================
     !=                                                            =
@@ -1634,6 +1638,7 @@ contains
        != Term v1b: Vij^ia_1b = Fijia                                =
        !==============================================================
        call ContractOne4CenterF12IntegralsRIV1b_dec(NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,CalphaF,Tai,EV1b,dopair_occ)
+       call mem_dealloc(CalphaF)
 
 #ifdef VAR_MPI 
        lsmpibufferRIF12(26)=EV1b
@@ -1751,9 +1756,9 @@ contains
    lsmpibufferRIF12(29)=EV4b      !we need to perform a MPI reduction at the end 
 #else
    !Do on GPU (Async)
-   call ContractTwo4CenterF12IntegralsRIV34_dec(NBA,NBA,noccEOS,noccAOStot,ncabsMO,nocvAOS,&
-      & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,EV3b,EV4b,dopair_occ)
-   f12_energy = f12_energy  + EV3a + EV4a
+   call ContractTwo4CenterF12IntegralsRIV3bV4b_dec(NBA,NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,ncabsMO,&
+      & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Tai,EV3b,EV4b,dopair_occ)
+      f12_energy = f12_energy  + EV3b + EV4b
        WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV3b = ', EV3b
        WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV4b = ', EV4b
        WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV3b = ', EV3b
@@ -1762,139 +1767,6 @@ contains
 
        call LSTIMER('DEC-RICCSD(2)_/F12 V3bV4b: ',TS2,TE2,DECinfo%output,ForcePrint)
 
-       !==============================================================
-       != Term v1c: Vij^aj_v1c = Fijai                               =
-       !==============================================================
-       call ContractOne4CenterF12IntegralsRIV1c_dec(NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,CalphaF,Tai,EV1c,dopair_occ)
-       call mem_dealloc(CalphaF)
-      
-#ifdef VAR_MPI 
-       lsmpibufferRIF12(30)=EV1c
-#else
-       f12_energy = f12_energy  + EV1c
-       WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV1c = ', EV1c
-       WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV1c = ', EV1c
-#endif         
-       call LSTIMER('DEC-RICCSD(2)_/F12 V1c: ',TS2,TE2,DECinfo%output,ForcePrint)
-       !==============================================================
-       != Term v2c: Vij^aj_v2c = Riapq*Gijpq                         =
-       !==============================================================
-#ifdef VAR_MPI
-    IF(wakeslaves)THEN
-       EV2c = 0.0E0_realk
-       DO inode = 1,numnodes
-          nbuf1 = nAuxMPI(inode)
-          NBA2 =  nAuxMPI(inode)
-          !Warning CalphaG have dimension (nbuf1*noccEOS*noccAOS) but we only need the first
-          !part - we need (nbuf1*noccEOS*nocvAOS)
-          nsize = nbuf1*noccEOS*nocvAOS
-          IF(mynum.EQ.inode-1)THEN
-             !I Bcast My Own CalphaG
-             node = mynum
-             !IF(size(CalphaG).NE.nsize)call lsquit('MPI Bcast error in DEC RIMP2F12 A',-1)
-             call ls_mpibcast(CalphaG,nsize,node,infpar%lg_comm)
-             call ContractTwo4CenterF12IntegralsRIV2c_dec(nBA,nBA2,offset,noccEOS,nvirtAOS,nocvAOS & 
-              &,noccAOStot,CalphaR,CalphaG,Tai,EV2ctmp,dopair_occ)
-          ELSE
-             node = inode-1
-             !recieve
-             IF(use_bg_buf)THEN
-                call mem_pseudo_alloc(CalphaMPI,nsize)
-             ELSE
-                call mem_alloc(CalphaMPI,nsize)
-             ENDIF
-             call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
-             call ContractTwo4CenterF12IntegralsRIV2c_dec(nBA,nBA2,offset,noccEOS,nvirtAOS,nocvAOS & 
-              &,noccAOStot,CalphaR,CalphaMPI,Tai,EV2ctmp,dopair_occ)
-             IF(use_bg_buf)THEN
-                call mem_pseudo_dealloc(CalphaMPI)
-             ELSE
-                call mem_dealloc(CalphaMPI)
-             ENDIF
-          ENDIF
-          EV2c = EV2c + EV2ctmp
-       ENDDO
-    ELSE
-     call ContractTwo4CenterF12IntegralsRIV2c_dec(nBA,nBA,offset,noccEOS,nvirtAOS,nocvAOS & 
-              &,noccAOStot,CalphaR,CalphaG,Tai,EV2c,dopair_occ)
-    ENDIF
-    lsmpibufferRIF12(31)=EV2b      !we need to perform a MPI reduction at the end 
-#else
-     call ContractTwo4CenterF12IntegralsRIV2c_dec(NBA,NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,CalphaR, &
-                                 & CalphaG,Tai,EV2c,dopair_occ)
-     WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV2c = ', EV2c
-     WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV2c = ', EV2c
-     f12_energy = f12_energy + EV2c
-#endif
-
-       call LSTIMER('DEC-RICCSD(2)_/F12 V2c:  ',TS2,TE2,DECinfo%output,ForcePrint)
-       !==============================================================
-       != Term v3c+v4c: Vij^aj_v3c = Gijmc * Rmcai                   =
-       !==============================================================
-
-#ifdef VAR_MPI 
-   IF(wakeslaves)THEN
-      EV3c = 0.0E0_realk
-      EV4c = 0.0E0_realk
-      DO inode = 1,numnodes
-         nbuf1 = nAuxMPI(inode)
-         NBA2 = nAuxMPI(inode)
-         nsize =  nbuf1*nocvAOS*ncabsMO    !CalphaRcabsMO(NBA,nocvAOS,ncabsMO)
-         nsize2 = nbuf1*nocvAOS*nocvAOS    !CalphaR(NBA,nocvAOS,nocvAOS)
-         IF(mynum.EQ.inode-1)THEN
-            !I Bcast My Own CalphaG
-            node = mynum
-            IF(size(CalphaRcabsMO).NE.nsize)call lsquit('MPI Bcast error in DEC RIMP2F12 C1',-1)
-            call ls_mpibcast(CalphaRcabsMO,nsize,node,infpar%lg_comm)
-            IF(size(CalphaR).NE.nsize2)call lsquit('MPI Bcast error in DEC RIMP2F12 C2',-1)
-            call ls_mpibcast(CalphaR,nsize2,node,infpar%lg_comm)
-            call ContractTwo4CenterF12IntegralsRIV3cV4c_dec(NBA,NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,ncabsMO,&
-               & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Tai,EV3ctmp,EV4ctmp,dopair_occ)
-         ELSE
-            node = inode-1
-            !recieve
-            IF(use_bg_buf)THEN
-               call mem_pseudo_alloc(CalphaMPI,nsize)
-               call mem_pseudo_alloc(CalphaMPI2,nsize2)
-            ELSE
-               call mem_alloc(CalphaMPI,nsize)
-               call mem_alloc(CalphaMPI2,nsize2)
-            ENDIF
-            call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
-            call ls_mpibcast(CalphaMPI2,nsize2,node,infpar%lg_comm)
-            call ContractTwo4CenterF12IntegralsRIV3cV4c_dec(nBA,nBA2,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,ncabsMO,&
-               & CalphaMPI,CalphaGcabsMO,CalphaMPI2,CalphaG,Tai,EV3ctmp,EV4ctmp,dopair_occ)
-            IF(use_bg_buf)THEN
-               call mem_pseudo_dealloc(CalphaMPI)
-               call mem_pseudo_dealloc(CalphaMPI2)
-            ELSE
-               call mem_dealloc(CalphaMPI)
-               call mem_dealloc(CalphaMPI2)
-            ENDIF
-         ENDIF
-         EV3c = EV3c + EV3ctmp
-         EV4c = EV4c + EV4ctmp
-      ENDDO
-   ELSE
-      call ContractTwo4CenterF12IntegralsRIV3cV4c_dec(NBA,NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,ncabsMO,&
-      & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Tai,EV3c,EV4c,dopair_occ)
-   ENDIF
-
-   lsmpibufferRIF12(32)=EV3c      !we need to perform a MPI reduction at the end 
-   lsmpibufferRIF12(33)=EV4c      !we need to perform a MPI reduction at the end 
-#else
-   !Do on GPU (Async)
-   call ContractTwo4CenterF12IntegralsRIV3cV4c_dec(NBA,NBA,offset,noccEOS,nvirtAOS,nocvAOS,noccAOStot,ncabsMO,&
-      & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Tai,EV3c,EV4c,dopair_occ)
-      f12_energy = f12_energy  + EV3c + EV4c
-      WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV3c = ', EV3c
-      WRITE(*,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV4c = ', EV4c
-      WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV3c = ', EV3c
-      WRITE(DECinfo%output,'(A50,F20.13)')'DEC RI CCSD(2)_F12 Energy contribution: EV4c = ', EV4c
-#endif
-
-       call LSTIMER('DEC-RICCSD(2)_/F12 V3cV4c: ',TS2,TE2,DECinfo%output,ForcePrint)
-
        call mem_dealloc(CalphaR)
        call mem_dealloc(CalphaG)
        call mem_dealloc(CalphaRcabsMO)
@@ -1902,9 +1774,8 @@ contains
 
        EVa = EV1a + EV2a + EV3a + EV4a
        EVb = EV1b + EV2b + EV3b + EV4b
-       EVc = EV1c + EV2c + EV3c + EV4c
+       EVc = EVb 
 
-       E_MP2F12_geminal = E_21+E_22+E_23
        E_CCSDF12 = EVa + EVb + EVc + EC1a2a
 
        !> Setting the CCSD(2)_F12 correction
@@ -1915,7 +1786,7 @@ contains
     endif
 
 #ifdef VAR_MPI
-   nbuf1 = 34
+   nbuf1 = 30
    CALL lsmpi_reduction(lsmpibufferRIF12,nbuf1,infpar%master,infpar%lg_comm)
    
    EB1=lsmpibufferRIF12(1)
@@ -1949,17 +1820,16 @@ contains
    EV2b=lsmpibufferRIF12(27)
    EV3b=lsmpibufferRIF12(28)
    EV4b=lsmpibufferRIF12(29)
-     
-   EV1c=lsmpibufferRIF12(30)
-   EV2c=lsmpibufferRIF12(31)
-   EV3c=lsmpibufferRIF12(32)
-   EV4c=lsmpibufferRIF12(33)
    
    !WARNING THE C coupling term E_21C E(CC,RI) is handled outside this routine. 
 !   E_21C=lsmpibufferRIF12(20)
 
-   DO I=1,size(lsmpibufferRIF12)
+   DO I=1,25
       f12_energy = f12_energy  + lsmpibufferRIF12(I)
+   ENDDO
+
+   DO I=26,29
+      f12_energy = f12_energy  + 2.0E0_realk*lsmpibufferRIF12(I)
    ENDDO
 
    IF(master)THEN
@@ -1989,9 +1859,6 @@ contains
 
 #endif
 
-    E_21 = 0.0E0_realk
-    E_21 = EV1 + EV2 + EV3 + EV4 
-
     if(DECinfo%F12debug .AND. master) then
        write(DECinfo%output,'(1X,a,g25.16)') '----------------------------------------'
        write(DECinfo%output,'(1X,a,g25.16)') ' E21 V term                             '
@@ -2006,8 +1873,6 @@ contains
        write(DECinfo%output,'(1X,a,g25.16)') '----------------------------------------'
        write(DECinfo%output,'(1X,a,g25.16)') " E21_Vsum:     ", E_21 + EC1C2
     end if
-
-    E_22 = EX1 + EX2 + EX3 + EX4 
 
     if(DECinfo%F12debug .AND. master) then
        write(DECinfo%output,*) '----------------------------------------'
@@ -2024,8 +1889,6 @@ contains
     ! ***********************************************************
     !   Creating the B matrix 
     ! ***********************************************************
-
-    E_23 = EB1 + EB2 + EB3 + EB4 + EB5 + EB6 + EB7 + EB8 + EB9
 
     if(DECinfo%F12debug .AND. master) then
        write(DECinfo%output,*) '----------------------------------------'
@@ -2074,7 +1937,6 @@ contains
     ENDIF
 
     if(DECinfo%RIF12) then
-
        if(DECinfo%F12debug .AND. master) then
           print *, '----------------------------------------'
           print *, ' E21 DEC-CCSD Viajb-terms (DEBUG)       '
@@ -2098,12 +1960,12 @@ contains
           print *, '----------------------------------------'
           print *, ' E21 DEC-CCSD Viajj_terms (DEBUG)       '
           print *, '----------------------------------------'
-          print *, 'E21_Viajj_term1: ', EV1c
-          print *, 'E21_Viajj_term2: ', EV2c
-          print *, 'E21_Viajj_term3: ', EV3c
-          print *, 'E21_Viajj_term4: ', EV4c
+          print *, 'E21_Viajj_term1: ', EV1b
+          print *, 'E21_Viajj_term2: ', EV2b
+          print *, 'E21_Viajj_term3: ', EV4b
+          print *, 'E21_Viajj_term4: ', EV3b
           print *, '----------------------------------------'
-          print *, 'sum: ', EV1c + EV2c + EV3c + EV4c
+          print *, 'sum: ', EV1b + EV2b + EV3b + EV4b
           print *, '----------------------------------------'
           print *, ' DEC-CCSD(2)_F12 Correction  Summary    '
           print *, '----------------------------------------'
@@ -2117,7 +1979,6 @@ contains
           write(*,'(1X,a,f20.10)') 'E_corr CCSDF12(2)_F12 : ', E_MP2F12_geminal + E_CCSDF12
           print *, '----------------------------------------'
        endif
-
     endif
 
     call mem_dealloc(Cfull)

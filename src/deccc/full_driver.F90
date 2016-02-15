@@ -1439,10 +1439,15 @@ contains
        call lsquit("ERROR(full_get_ccsd_f12_energy): does not work with PDM fullmolecule",-1)
     endif
     ! Init dimensions
-    nocc = MyMolecule%nocc
+    if(DECinfo%FrozenCore) then
+       nocc = MyMolecule%nval
+    else
+       nocc = MyMolecule%nocc
+    end if
     nvirt = MyMolecule%nvirt
     nbasis = MyMolecule%nbasis
     noccfull = nocc
+
     call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMoleculeCalc)
     ! Get full CCSD singles (Tai) and doubles (Taibj) amplitudes
     call full_get_ccsd_singles_and_doubles(MyMolecule,MyLsitem,Tai,Taibj)
