@@ -575,7 +575,16 @@ DO
                                  config%decomp%cfg_hessian_nvec = 1
             CASE('.STAB MAXIT'); READ(LUCMD,*) config%decomp%cfg_check_maxit
             CASE('.START');      READ(LUCMD,*) config%opt%cfg_start_guess 
-                                 STARTGUESS = .TRUE.
+               STARTGUESS = .TRUE.
+               if (config%opt%cfg_start_guess=='H1DIAG'.OR.&
+                    & config%opt%cfg_start_guess=='ATOMS'.OR.&
+                    & config%opt%cfg_start_guess=='TRILEVEL') then
+                  !correct keyword starting
+               else
+                  WRITE(config%LUPRI,*) 'Unknown Keyword in starting guess.'
+                  WRITE(config%LUPRI,*) 'Choose: H1DIAG,ATOMS or TRILEVEL'
+                  CALL lsQUIT('Unknown Keyword in starting guess',config%lupri)
+               endif
             CASE('.DENSELEVEL2');
                !Use Dense Matrix type in level 2 of Trilevel
                config%opt%DENSELEVEL2=.TRUE.
