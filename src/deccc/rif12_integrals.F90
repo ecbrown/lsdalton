@@ -1908,7 +1908,7 @@ contains
     end if
 
     E_F12 = 0.0E0_realk
-    E_F12 = E_21 + E_22 + E_23
+    E_F12 = E_21 + E_22 + E_23 + EC1C2
 
     !> MP2-energy from an MP2-calculation
     RIMP2_energy = Myfragment%energies(FRAGMODEL_OCCRIMP2)

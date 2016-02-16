@@ -2817,25 +2817,24 @@ module f12_routines_module
 !=                                                            =
 !==============================================================
 !Perform on GPU 
-subroutine ContractOne4CenterF12IntegralsRI_V1(nBA,n,nocv,ncore,Calpha,EJK)
+subroutine ContractOne4CenterF12IntegralsRI_V1(nBA,nocc,nocv,offset,Calpha,EJK)
    implicit none
-   integer,intent(in)        :: nBA,n,ncore,nocv
-   real(realk),intent(in)    :: Calpha(nBA,n,nocv)
+   integer,intent(in)        :: nBA,nocc,nocv,offset
+   real(realk),intent(in)    :: Calpha(nBA,nocc,nocv)
    real(realk),intent(inout) :: EJK
    !local variables
    real(realk) :: EJ,EK
    integer :: I,ALPHA,J
-   real(realk) :: TMP,TMPV(n),TMPI
    !Exchange Fiijj
    EK = 0.0E0_realk
    EJ = 0
    !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(I,J,&
-   !$OMP ALPHA) SHARED(Calpha,n,nba,ncore) REDUCTION(+:EK,EJ)
-   DO I=1,n
-      DO J=1,n
+   !$OMP ALPHA) SHARED(Calpha,nocc,nba,offset) REDUCTION(+:EK,EJ)
+   DO I=1,nocc
+      DO J=1,nocc
             DO ALPHA = 1, NBA
-               EJ = EJ + Calpha(ALPHA,I,I+ncore)*Calpha(ALPHA,J,J+ncore)
-               EK = EK + Calpha(ALPHA,I,J+ncore)*Calpha(ALPHA,J,I+ncore)
+               EJ = EJ + Calpha(ALPHA,I,I+offset)*Calpha(ALPHA,J,J+offset)
+               EK = EK + Calpha(ALPHA,I,J+offset)*Calpha(ALPHA,J,I+offset)
             ENDDO
       ENDDO
    ENDDO

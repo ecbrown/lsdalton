@@ -1597,6 +1597,17 @@ endif
     WRITE(DECinfo%output,*) "Memory statistics after RIMP2F12:"
     call stats_globalmem(DECinfo%output)
 
+    E_21 = EV1 + EV2 + EV3 + EV4
+    E_22 = EX1 + EX2 + EX3 + EX4 
+    E_23 = EB1 + EB2 + EB3 + EB4 + EB5 + EB6 + EB7 + EB8 + EB9
+
+    E_22 = 0.0E0_realk
+    E_23 = 0.0E0_realk
+
+    E_21 = EV1 + EV2 + EV3 + EV4
+    E_22 = EX1 + EX2 + EX3 + EX4 
+    E_23 = EB1 + EB2 + EB3 + EB4 + EB5 + EB6 + EB7 + EB8 + EB9
+
     if(DECinfo%RIF12) then
 
 #ifdef VAR_MPI
@@ -1996,11 +2007,7 @@ endif
        EVa = EV1a + EV2a + EV3a + EV4a 
        EVb = EV1b + EV2b + EV3b + EV4b
        EVc = EVb
-     
-       E_21 = EV1 + EV2 + EV3 + EV4
-       E_22 = EX1 + EX2 + EX3 + EX4 
-       E_23 = EB1 + EB2 + EB3 + EB4 + EB5 + EB6 + EB7 + EB8 + EB9
-
+    
        E_MP2F12_geminal = E_21 + E_22 + E_23
        E_CCSDF12 = EVa + EVb + EVc + ECijab
 
@@ -2149,6 +2156,7 @@ endif
     endif
     
     if(DECinfo%F12debug.AND.master) then
+
        print *, '----------------------------------------'
        print *, ' E_22 X term                            '
        print *, '----------------------------------------'
@@ -2168,6 +2176,7 @@ endif
        write(DECinfo%output,'(1X,a,g25.16)') " E22_X_term4: ", EX4
        write(DECinfo%output,*) '----------------------------------------'
        write(DECinfo%output,'(1X,a,g25.16)') " E22_Xsum: ", E_22
+
     end if
 
     ! ***********************************************************
@@ -2208,7 +2217,8 @@ endif
     end if
 
     E_F12 = 0.0E0_realk
-    E_F12 = E_21 + E_22 + E_23
+    E_F12 = E_21 + E_22 + E_23 + EC1C2 + E_21C
+    f12_energy = E_F12
 
     if(DECinfo%F12debug.AND.master) then
        print *,   '----------------------------------------------------------------'
@@ -2235,7 +2245,7 @@ endif
        write(DECinfo%output,'(1X,a,f20.10)') ' F12 E22+E23 CORRECTION TO ENERGY = ', E_22+E_23
        write(DECinfo%output,'(1X,a,f20.10)') ' F12 CORRECTION TO ENERGY =         ', E_F12
        write(DECinfo%output,'(1X,a,f20.10)') ' MP2-F12 CORRELATION ENERGY (CC) =  ', MP2_energy+E_F12
-    
+
        if(DECinfo%RIF12) then
           print *, '----------------------------------------'        
           print *, ' E21 CCSD Viajb-terms (DEBUG)          ' 
@@ -2277,9 +2287,10 @@ endif
           print *, '----------------------------------------'
           write(*,'(1X,a,f20.10)') 'E_corr CCSDF12(2)_F12 : ', E_MP2F12_geminal + E_CCSDF12 
           print *, '----------------------------------------'
+
+          f12_energy = E_MP2F12_geminal + E_CCSDF12 
        endif
 
-       f12_energy = E_MP2F12_geminal + E_CCSDF12 
 
     endif
     FORCEPRINT = .TRUE.
