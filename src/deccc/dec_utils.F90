@@ -4941,15 +4941,15 @@ end function max_batch_dimension
 
           if(DECinfo%RIF12) then 
 
-             call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CCSDf12),dofrag,&
+             call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_RICCSDf12),dofrag,&
              & 'RICCSDF12 occupied single energies','AF_RICCSDf12_OCC')
-             if (print_pair) call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CCSDf12),dofrag,&
+             if (print_pair) call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_RICCSDf12),dofrag,&
              & DistanceTable, 'RICCSDf12 occupied pair energies','PF_RICCSDf12_OCC')
 
              write(DECinfo%output,*)   
-             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRECTION TO ENERGY:             ', energies(FRAGMODEL_OCCCCSD)
-             write(DECinfo%output,'(4X,a,f20.10)') 'RI CCSD(2)_/F12 CORRECTION TO CCSD ENERGY: ', energies(FRAGMODEL_RICCSDF12)
-             write(DECinfo%output,'(4X,a,f20.10)') 'DEC RI CCSD(2)_/F12 CORRECTION ENERGY:     ', &
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRECTION TO ENERGY:                 ', energies(FRAGMODEL_OCCCCSD)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC RI CCSD(2)_/F12 CORRECTION TO CCSD ENERGY: ', energies(FRAGMODEL_RICCSDF12)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC RI CCSD(2)_/F12 CORRELATION ENERGY:         ', &
              & energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_RICCSDF12)
              write(DECinfo%output,*)       
 

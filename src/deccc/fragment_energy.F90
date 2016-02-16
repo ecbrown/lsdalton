@@ -391,7 +391,8 @@ contains
 
              if(pair) then
                 if(MyFragment%isopt) then
-                   call get_rif12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel)  
+                   call get_rif12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel,&
+                   Fragment1, Fragment2)  
                 end if
              else
                 ! Calculate F12 only for optimized fragment or if it has been requested by input
@@ -404,7 +405,8 @@ contains
 
              if(pair) then
                 if(MyFragment%isopt) then
-                   call get_f12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel)  
+                   call get_f12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel, &
+                   & Fragment1, Fragment2)  
                 end if
              else
                 print *, "Single Fragment Calculation"

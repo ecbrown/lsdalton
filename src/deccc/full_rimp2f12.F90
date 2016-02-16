@@ -1637,7 +1637,7 @@ endif
       lsmpibufferRIF12(21)= EV1a       !we need to perform a MPI reduction at the end 
 #else
       f12_energy = f12_energy  + EV1a
-      WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1a = ', EV1a
+      WRITE(*,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV1a = ', EV1a
       WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1a = ', EV1a
 #endif   
 
