@@ -70,7 +70,7 @@ contains
     else
 
        ! Atom-based
-       OrbitalGeneration: if(DECinfo%DECrestart) then ! Read DEC orbitals form file
+       OrbitalGeneration: if(DECinfo%DECrestart.or.DECinfo%HFrestart) then ! Read DEC orbitals form file
           call read_DECorbitals_from_file(nocc,nvirt,OccOrbitals,UnoccOrbitals,readfailed)
 
           if (readfailed) then
