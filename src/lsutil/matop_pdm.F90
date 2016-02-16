@@ -506,10 +506,10 @@ contains
     ! Initialize tmp like A
     call tensor_minit(tmp,&
        &        pdmm_Marray(A%PDMID)%p%dims,&
-       &        pdmm_Marray(A%PDMID)%p%mode,&
-       &tdims = pdmm_Marray(A%PDMID)%p%tdim,&
+       &    int(pdmm_Marray(A%PDMID)%p%mode),&
+       &tdims = int(pdmm_Marray(A%PDMID)%p%tdim),&
        &atype = pdmm_Marray(A%PDMID)%p%atype,&
-       &fo    = pdmm_Marray(A%PDMID)%p%offset)
+       &fo    = int(pdmm_Marray(A%PDMID)%p%offset))
 
     call tensor_cp_data(pdmm_Marray(A%PDMID)%p,tmp)
 
