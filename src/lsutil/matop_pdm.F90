@@ -500,10 +500,23 @@ contains
     real(realk) :: alpha,beta
     type(matrix),intent(in) :: A,B
     type(matrix),intent(inout) :: C
+    type(tensor) :: tmp
+    integer :: nrow, ncol
 
-    call tensor_hmul(alpha,pdmm_Marray(A%PDMID)%p,pdmm_Marray(B%PDMID)%p,&
-         & beta,pdmm_Marray(C%PDMID)%p)
+    ! Initialize tmp like A
+    call tensor_minit(tmp,&
+       &        pdmm_Marray(A%PDMID)%p%dims,&
+       &        pdmm_Marray(A%PDMID)%p%mode,&
+       &tdims = pdmm_Marray(A%PDMID)%p%tdim,&
+       &atype = pdmm_Marray(A%PDMID)%p%atype,&
+       &fo    = pdmm_Marray(A%PDMID)%p%offset)
+
+    call tensor_cp_data(pdmm_Marray(A%PDMID)%p,tmp)
+
+    call tensor_hmul(tmp,pdmm_Marray(B%PDMID)%p,pre1=alpha)
     
+    call tensor_add(pdmm_Marray(C%PDMID)%p,alpha,tmp,a=beta)
+
 !    INTEGER                  :: i
 !    real(realk),pointer :: Afull(:),Bfull(:),Cfull(:)    
 !    call mem_alloc(Afull,A%nrow*A%ncol)
