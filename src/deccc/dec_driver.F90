@@ -1329,7 +1329,7 @@ subroutine print_dec_info()
              if(esti) then
                 ! Save info for estimated pair fragments restart
                 call write_fragment_energies_for_restart_driver(nfrags,FragEnergies,estijobs,esti)
-             else
+             else if (.not.any(jobs%dofragopt)) then
                 ! Standard fragments, save info for restart
                 if(DECinfo%first_order) then  ! density and/or gradient 
                    call write_gradient_and_energies_for_restart(nfrags,FragEnergies,jobs,fullgrad)
