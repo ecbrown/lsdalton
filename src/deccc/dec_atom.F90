@@ -59,7 +59,8 @@ public :: calculate_mp2corrdens_frag,init_estimated_atomic_fragments
 public :: calculate_corrdens_aos,restart_atomic_fragments_from_file
 public :: calculate_corrdens_aos_occocc,update_full_t1_from_pair_frag
 public :: define_pair_calculations,create_dec_joblist_fragopt
-public :: define_frag_reduction, reduce_fragment,get_abs_overlap_pair_list
+public :: define_frag_reduction, reduce_fragment,get_lofex_overlap_list
+public :: get_lofex_dist_list, get_lofex_lowdist_list
 private
 contains
 
@@ -142,6 +143,7 @@ contains
 
     ! ATOMIC VS. PAIR FRAGMENT
     ! ************************
+    fragment%pairesti=.false.
     IsThisAPairFragment: if(pairfrag) then
        if(DECinfo%PL>0) write(DECinfo%output,*) '-- Initializing pair fragment for atoms : ', fragment%EOSatoms
 
@@ -433,6 +435,7 @@ contains
     fragment%Eocc_err     = 0.0E0_realk
     fragment%Evir_err     = 0.0E0_realk
     fragment%Elag_err     = 0.0E0_realk
+    fragment%E_AFOC       = 0.0E0_realk
 
 
     ! Information related to singles amplitudes - only relevant for CC2 and CCSD
@@ -1930,45 +1933,238 @@ contains
      call mem_dealloc(list_to_sort)
   end subroutine get_abs_overlap_priority_list
 
-  ! Get priority list of occupied and virtual orbitals based on their
-  ! absolute overlap with a specific pair of orbital.
-  subroutine get_abs_overlap_pair_list(MyMolecule,full_oidx,full_vidx,o_list,v_list)
+
+  !> \brief   Get priority list of orbitals ordered based on overlap list
+  !> \author: Pablo Baudin
+  !> \date:   Dec. 2015
+  subroutine get_lofex_overlap_list(MyMolecule,full_oidx,full_vidx,track_list)
      implicit none
      type(fullmolecule), intent(in) :: MyMolecule
      !> specific orbital index in the full space
      integer, intent(in) :: full_oidx, full_vidx
-     integer, intent(out) :: o_list(MyMolecule%nocc)
-     integer, intent(out) :: v_list(MyMolecule%nvirt)
+     integer, intent(inout) :: track_list(MyMolecule%nMO)
 
      real(realk), pointer :: list_to_sort(:)
+     real(realk) :: tmp, thres
 
-     integer :: no, nv, nb, i, a, idx
+     integer :: no, nv, nb, i, a, norb
 
      no = MyMolecule%nocc
      nv = MyMolecule%nvirt
+     nb = MyMolecule%nMO
 
-     !alloc work space
-     call mem_alloc(list_to_sort,max(no,nv))
+     ! alloc work space
+     call mem_alloc(list_to_sort,nb)
 
-     !Get virt list
-     list_to_sort = 0.0E0_realk
-     do a=1,nv
-        v_list(a) = a
-        list_to_sort(a) = max(list_to_sort(a), abs(MyMolecule%ov_abs_overlap(full_oidx,a)))
-     end do
-     call real_inv_sort_with_tracking(list_to_sort,v_list,nv)
-
-     !get occ list, core is excluded later
      list_to_sort = 0.0E0_realk
      do i=1,no
-        o_list(i) = i
-        list_to_sort(i) = max(list_to_sort(i), abs(MyMolecule%ov_abs_overlap(i,full_vidx)))
+        track_list(i) = i
+        tmp = abs(MyMolecule%ov_abs_overlap(i,full_vidx)) + &
+            & abs(MyMolecule%oo_abs_overlap(i,full_oidx))
+        list_to_sort(i) = tmp
+
      end do
-     call real_inv_sort_with_tracking(list_to_sort,o_list,no)
+     do a=1,nv
+        track_list(no+a) = no+a
+        tmp = abs(MyMolecule%ov_abs_overlap(full_oidx,a)) + &
+            & abs(MyMolecule%vv_abs_overlap(full_vidx,a))
+        list_to_sort(no+a) = tmp
+     end do
+
+     ! sort and normalize
+     call real_inv_sort_with_tracking(list_to_sort,track_list,nb)
+     tmp = list_to_sort(1)
+     norb = nb
+     do i=1,nb
+        list_to_sort(i) = list_to_sort(i)/tmp
+     end do
 
      !done
      call mem_dealloc(list_to_sort)
-  end subroutine get_abs_overlap_pair_list
+  end subroutine get_lofex_overlap_list
+
+
+  !> \brief   Get priority list of orbitals ordered based on distance list
+  !> \author: Pablo Baudin
+  !> \date:   Dec. 2015
+  subroutine get_lofex_dist_list(MyMolecule,full_oidx,full_vidx,track_list)
+     implicit none
+     type(fullmolecule), intent(in) :: MyMolecule
+     !> specific orbital index in the full space
+     integer, intent(in) :: full_oidx, full_vidx
+     integer, intent(inout) :: track_list(MyMolecule%nMO)
+
+     real(realk), pointer :: list_to_sort(:), dist_orb(:,:)
+     real(realk) :: tmp
+
+     integer :: no, nv, nb, i, a
+
+     no = MyMolecule%nocc
+     nv = MyMolecule%nvirt
+     nb = MyMolecule%nMO
+
+     ! alloc work space
+     call mem_alloc(list_to_sort,nb)
+     call mem_alloc(dist_orb,nb,nb)
+
+     ! get distance table between NTOs and all orbitals
+     call general_distance_table(no,no,MyMolecule%carmomocc, &
+        & MyMolecule%carmomocc,dist_orb(1:no,1:no))
+     call general_distance_table(nv,no,MyMolecule%carmomvirt, &
+        & MyMolecule%carmomocc,dist_orb(1+no:nb,1:no))
+     call general_distance_table(no,nv,MyMolecule%carmomocc, &
+        & MyMolecule%carmomvirt,dist_orb(1:no,1+no:nb))
+     call general_distance_table(nv,nv,MyMolecule%carmomvirt, &
+        & MyMolecule%carmomvirt,dist_orb(1+no:nb,1+no:nb))
+      
+     list_to_sort = 0.0E0_realk
+     do i=1,no
+        track_list(i) = i
+        ! get min distance of orbital i to occ or vir NTO
+        list_to_sort(i) = min(dist_orb(i,full_vidx), dist_orb(i,full_oidx))
+     end do
+     do a=1,nv
+        track_list(no+a) = no+a
+        ! get min distance of orbital a to occ or vir NTO
+        list_to_sort(no+a) = min(dist_orb(no+a,full_vidx), dist_orb(no+a,full_oidx))
+     end do
+
+     call real_inv_sort_with_tracking(list_to_sort, track_list, nb)
+
+     ! invert track list small --> large
+     do i=1,nb/2
+        tmp = track_list(i)
+        track_list(i) = track_list(nb-i+1)
+        track_list(nb-i+1) = tmp
+     end do
+
+     !done
+     call mem_dealloc(list_to_sort)
+     call mem_dealloc(dist_orb)
+
+  end subroutine get_lofex_dist_list
+
+
+  !> \brief   Get priority list of orbitals ordered based on lowdin weighted distance list
+  !> \author: Pablo Baudin
+  !> \date:   Dec. 2015
+  subroutine get_lofex_lowdist_list(MyMolecule,full_oidx,full_vidx,track_list,lsit)
+     implicit none
+     type(fullmolecule), intent(in) :: MyMolecule
+     !> specific orbital index in the full space
+     integer, intent(in) :: full_oidx, full_vidx
+     integer, intent(inout) :: track_list(MyMolecule%nMO)
+     !> General LS info
+     type(lsitem),intent(inout) :: lsit
+
+     real(realk), pointer :: list_to_sort(:), dist_atom_orb(:,:)
+     real(realk), pointer :: lowdin_charge(:), ShalfC(:,:)
+
+     integer :: no, nv, nx, nb, i, j, ista, iend, natoms
+
+     no = MyMolecule%nocc
+     nv = MyMolecule%nvirt
+     nx = MyMolecule%nMO
+     nb = MyMolecule%nbasis
+     natoms = mymolecule%natoms
+
+     call mem_alloc(lowdin_charge,natoms)
+     call mem_alloc(ShalfC,nb,nx)
+
+     ! Get Lowdin matrix S^{1/2} C
+     call Get_matrix_for_lowdin_analysisFull(MyMolecule,lsit,ShalfC)
+
+     ! Get lowdin charges of NTOs
+     lowdin_charge = 0.0e0_realk
+     do i=1,natoms
+
+        ista = mymolecule%atom_start(i)
+        iend = mymolecule%atom_end(i) 
+        do j=ista,iend
+
+           lowdin_charge(i) = lowdin_charge(i) &
+              & + ShalfC(j,full_oidx)**2.0e0_realk &
+              & + ShalfC(j,full_vidx)**2.0e0_realk
+
+        end do
+     end do
+     call mem_dealloc(ShalfC)
+
+
+     ! get distance table between MOs and atoms
+     call mem_alloc(dist_atom_orb,natoms,nx)
+     call general_distance_table(natoms,no,MyMolecule%AtomCenters, &
+        & MyMolecule%carmomocc,dist_atom_orb(:,1:no))
+     call general_distance_table(natoms,nv,MyMolecule%AtomCenters, &
+        & MyMolecule%carmomvirt,dist_atom_orb(:,no+1:nx))
+
+      
+     call mem_alloc(list_to_sort,nx)
+     list_to_sort = 0.0E0_realk
+     do i=1,nx
+        do j=1,natoms
+           track_list(i) = i
+           list_to_sort(i) = list_to_sort(i) + lowdin_charge(j)/dist_atom_orb(j,i)
+        end do
+     end do
+     call mem_dealloc(lowdin_charge)
+     call mem_dealloc(dist_atom_orb)
+
+     call real_inv_sort_with_tracking(list_to_sort, track_list, nb)
+
+     !done
+     call mem_dealloc(list_to_sort)
+
+  end subroutine get_lofex_lowdist_list
+
+
+!  ! Get priority list of occupied and virtual orbitals based on their
+!  ! absolute overlap with a specific pair of orbitals (e.g. NTOs)
+!  subroutine get_abs_overlap_pair_lists(MyMolecule,full_oidx,full_vidx,o_list,v_list)
+!     implicit none
+!     type(fullmolecule), intent(in) :: MyMolecule
+!     !> specific orbital index in the full space
+!     integer, intent(in) :: full_oidx, full_vidx
+!     integer, intent(out) :: o_list(MyMolecule%nocc)
+!     integer, intent(out) :: v_list(MyMolecule%nvirt)
+!
+!     real(realk), pointer :: list_to_sort(:)
+!     real(realk) :: tmp
+!
+!     integer :: no, nv, nb, i, a, idx
+!
+!     no = MyMolecule%nocc
+!     nv = MyMolecule%nvirt
+!
+!     ! alloc work space
+!     call mem_alloc(list_to_sort,max(no,nv))
+!
+!     ! Get virt list: each orbital (a) contribution is given as,
+!     ! <|\phi_a|.|\phi_virt|> + <|\phi_a|.|\phi_occ|>
+!     list_to_sort = 0.0E0_realk
+!     do a=1,nv
+!        v_list(a) = a
+!        tmp = abs(MyMolecule%ov_abs_overlap(full_oidx,a)) + &
+!            & abs(MyMolecule%vv_abs_overlap(full_vidx,a))
+!        list_to_sort(a) = max(list_to_sort(a), tmp)
+!     end do
+!     call real_inv_sort_with_tracking(list_to_sort,v_list,nv)
+!
+!     ! Get occ list: each orbital (i) contribution is given as,
+!     ! <|\phi_i|.|\phi_virt|> + <|\phi_i|.|\phi_occ|>
+!     list_to_sort = 0.0E0_realk
+!     do i=1,no
+!        o_list(i) = i
+!        tmp = abs(MyMolecule%ov_abs_overlap(i,full_vidx)) + &
+!            & abs(MyMolecule%oo_abs_overlap(i,full_oidx))
+!        list_to_sort(i) = max(list_to_sort(i), tmp)
+!     end do
+!     call real_inv_sort_with_tracking(list_to_sort,o_list,no)
+!
+!     !done
+!     call mem_dealloc(list_to_sort)
+!
+!  end subroutine get_abs_overlap_pair_lists
 
 
   !> \brief Sanity check: The orbitals assigned to the central atom in the fragment should ALWAYS be included
@@ -4291,9 +4487,11 @@ contains
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
     write(wunit) int(fragment%EOSatoms(1),kind=8)
+    print *, "dbg: writing my atom",int(fragment%EOSatoms(1),kind=8)
 
     ! Occupied AOS orbitals
     write(wunit) int(fragment%noccAOS,kind=8)
+    print *, "dbg: writing noccAOS",int(fragment%noccAOS,kind=8)
     write(wunit) int(fragment%occAOSidx,kind=8)
 
     ! virtupied AOS orbitals
@@ -4343,7 +4541,7 @@ contains
     end do
 
     !Only for Atomic Fragments 
-    IF(DECinfo%AFOC.AND.((.NOT.fragment%pairfrag).AND.(.NOT.fragment%pairesti)))THEN
+    IF(DECinfo%AFOC)THEN
        write(wunit) fragment%E_AFOC
     ENDIF
 
@@ -4421,6 +4619,7 @@ contains
 
     ! Open file
     call lsopen(funit,FileName,'OLD','UNFORMATTED')
+    rewind(funit)
 
     write(*,             '(" Restarting with ",I4," converged atomic fragments")')ndone
     write(DECinfo%output,'(" Restarting with ",I4," converged atomic fragments")')ndone
@@ -4432,6 +4631,11 @@ contains
        ! Note that MyAtom can therefore not be read again in fragment_read_data
        ! Don't use the backspace function, it does not work with stream files !!
        call read_64bit_to_int(funit,MyAtom)
+       print *, 'MyAtom = ', MyAtom
+
+       !do j=1,100
+       !   call read_64bit_to_int(funit,MyAtom)
+       !end do
 
        ! Sanity check
        ! ------------
@@ -4445,6 +4649,9 @@ contains
        end do FindAtom
        ! Check that we found atom in job list
        if(idx==0) then
+          print *, 'MyAtom = ', MyAtom
+          print *, 'idx in job list = ', idx
+          print *, 'jobsdone=', jobs%jobsdone
           call lsquit('restart_atomic_fragments_from_file: Atom not found in job list!',-1)
        end if
 
@@ -4606,7 +4813,7 @@ contains
        read(runit) fragment%REDfrags(i)%FOT
     end do
     !Only for Atomic Fragments 
-    IF(DECinfo%AFOC.AND.((.NOT.fragment%pairfrag).AND.(.NOT.fragment%pairesti)))THEN
+    IF(DECinfo%AFOC)THEN
        read(runit) fragment%E_AFOC
     ENDIF
   end subroutine fragment_read_data

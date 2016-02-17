@@ -53,7 +53,7 @@ module full_molecule
        & molecule_mo_f12,calculate_fullmolecule_memory,&
        & dec_get_density_matrix_from_file, get_num_electrons,&
        & get_num_atoms,get_num_basis_functions,&
-       & get_num_aux_basis_functions,lccx_init_molecule
+       & get_num_aux_basis_functions,lofex_init_molecule
 
   private 
 
@@ -659,11 +659,20 @@ contains
        endif
 
        call mem_alloc(molecule%ov_abs_overlap,molecule%nocc,molecule%nvirt)
+       call mem_alloc(molecule%oo_abs_overlap,molecule%nocc,molecule%nocc)
+       call mem_alloc(molecule%vv_abs_overlap,molecule%nvirt,molecule%nvirt)
 
        molecule%ov_abs_overlap=0.0E0_realk
+       molecule%oo_abs_overlap=0.0E0_realk
+       molecule%vv_abs_overlap=0.0E0_realk
+
        DOI = .FALSE. !Do differentail overlap integral 
        call II_get_AbsoluteValue_overlap(DECinfo%output,6,Mylsitem%SETTING,molecule%nbasis,&
           &molecule%nocc,molecule%nvirt,molecule%Co%elm2,molecule%Cv%elm2,molecule%ov_abs_overlap,DOI)
+       call II_get_AbsoluteValue_overlap(DECinfo%output,6,Mylsitem%SETTING,molecule%nbasis,&
+          &molecule%nocc,molecule%nocc,molecule%Co%elm2,molecule%Co%elm2,molecule%oo_abs_overlap,DOI)
+       call II_get_AbsoluteValue_overlap(DECinfo%output,6,Mylsitem%SETTING,molecule%nbasis,&
+          &molecule%nvirt,molecule%nvirt,molecule%Cv%elm2,molecule%Cv%elm2,molecule%vv_abs_overlap,DOI)
 
     endif
 
@@ -770,13 +779,16 @@ contains
 
   !> \brief Destroy fullmolecule structure
   !> \param molecule Full molecular info
-  subroutine molecule_finalize(molecule,free_pdm)
+  subroutine molecule_finalize(molecule,free_pdm,free_lofex)
 
     implicit none
     type(fullmolecule), intent(inout) :: molecule
     logical, intent(in) :: free_pdm
-    logical :: free_tensors
+    logical, intent(in), optional :: free_lofex
+    logical :: free_tensors, lofex_all
 
+    lofex_all = .true.
+    if (present(free_lofex)) lofex_all = free_lofex
     ! Do not free anything if it has not been initiated (mainly for testing)
     if(DECinfo%SkipReadIn) return
 
@@ -793,11 +805,6 @@ contains
 
     if(molecule%Cv%initialized.and.free_tensors) then
        call tensor_free(molecule%Cv)
-    end if
-
-    ! Delete AO fock matrix
-    if(molecule%fock%initialized.and.free_tensors) then
-       call tensor_free(molecule%fock)
     end if
 
     ! OOFock
@@ -860,43 +867,6 @@ contains
 !!$       call mem_dealloc(molecule%Fcd)
 !!$    end if
 
-    ! Delete atomic info
-    if(associated(molecule%atom_size)) then
-       call mem_dealloc(molecule%atom_size)
-    end if
-
-    if(associated(molecule%atom_start)) then
-       call mem_dealloc(molecule%atom_start)
-    end if
-
-    if(associated(molecule%atom_end)) then
-       call mem_dealloc(molecule%atom_end)
-    end if
-
-    if(associated(molecule%bas_start)) then
-       call mem_dealloc(molecule%bas_start)
-    end if
-
-    if(associated(molecule%bas_end)) then
-       call mem_dealloc(molecule%bas_end)
-    end if
-
-    if(associated(molecule%atom_auxsize)) then
-       call mem_dealloc(molecule%atom_auxsize)
-    end if
-
-    if(associated(molecule%atom_auxstart)) then
-       call mem_dealloc(molecule%atom_auxstart)
-    end if
-
-    if(associated(molecule%atom_cabssize)) then
-       call mem_dealloc(molecule%atom_cabssize)
-    end if
-
-    if(associated(molecule%atom_cabsstart)) then
-       call mem_dealloc(molecule%atom_cabsstart)
-    end if
-
     if(associated(molecule%carmomocc)) then
        call mem_dealloc(molecule%carmomocc)
     end if
@@ -909,30 +879,83 @@ contains
        call mem_dealloc(molecule%AtomCenters)
     end if
 
-    if(associated(molecule%PhantomAtom)) then
-       call mem_dealloc(molecule%PhantomAtom)
-    end if
-
-    if(associated(molecule%SubSystemIndex)) then
-       call mem_dealloc(molecule%SubSystemIndex)
-    end if
-
     if(associated(molecule%DistanceTable)) then
        call mem_dealloc(molecule%DistanceTable)
-    end if
-
-    if(associated(molecule%ccmodel)) then
-       call mem_dealloc(molecule%ccmodel)
-    end if
-
-    if(associated(molecule%PairFOTlevel)) then
-       call mem_dealloc(molecule%PairFOTlevel)
     end if
 
     if(associated(molecule%ov_abs_overlap)) then
        call mem_dealloc(molecule%ov_abs_overlap)
     end if
     
+    if(associated(molecule%oo_abs_overlap)) then
+       call mem_dealloc(molecule%oo_abs_overlap)
+    end if
+    
+    if(associated(molecule%vv_abs_overlap)) then
+       call mem_dealloc(molecule%vv_abs_overlap)
+    end if
+    
+    ! avoid deleting stuff between iterations in lofex
+    if (lofex_all) then
+       ! Delete AO fock matrix
+       if(molecule%fock%initialized.and.free_tensors) then
+          call tensor_free(molecule%fock)
+       end if
+
+       if(associated(molecule%PhantomAtom)) then
+          call mem_dealloc(molecule%PhantomAtom)
+       end if
+
+       if(associated(molecule%SubSystemIndex)) then
+          call mem_dealloc(molecule%SubSystemIndex)
+       end if
+
+       if(associated(molecule%ccmodel)) then
+          call mem_dealloc(molecule%ccmodel)
+       end if
+
+       if(associated(molecule%PairFOTlevel)) then
+          call mem_dealloc(molecule%PairFOTlevel)
+       end if
+
+       ! Delete atomic info
+       if(associated(molecule%atom_size)) then
+          call mem_dealloc(molecule%atom_size)
+       end if
+
+       if(associated(molecule%atom_start)) then
+          call mem_dealloc(molecule%atom_start)
+       end if
+
+       if(associated(molecule%atom_end)) then
+          call mem_dealloc(molecule%atom_end)
+       end if
+
+       if(associated(molecule%bas_start)) then
+          call mem_dealloc(molecule%bas_start)
+       end if
+
+       if(associated(molecule%bas_end)) then
+          call mem_dealloc(molecule%bas_end)
+       end if
+
+       if(associated(molecule%atom_auxsize)) then
+          call mem_dealloc(molecule%atom_auxsize)
+       end if
+
+       if(associated(molecule%atom_auxstart)) then
+          call mem_dealloc(molecule%atom_auxstart)
+       end if
+
+       if(associated(molecule%atom_cabssize)) then
+          call mem_dealloc(molecule%atom_cabssize)
+       end if
+
+       if(associated(molecule%atom_cabsstart)) then
+          call mem_dealloc(molecule%atom_cabsstart)
+       end if
+    end if
+
   end subroutine molecule_finalize
 
   !> \brief Get number of atomic orbitals on atoms, first and last index in AO basis for full molecular matrices
@@ -1538,7 +1561,7 @@ contains
 !!$
 !!$  end subroutine molecule_get_interaction_matrices
 
-  subroutine lccx_init_molecule(molecule,ls,restart,D,F)
+  subroutine lofex_init_molecule(molecule,ls,restart,D,F)
      
      implicit none
      
@@ -1586,6 +1609,6 @@ contains
         call tensor_free(molecule%fock)
      end if
 
-  end subroutine lccx_init_molecule
+  end subroutine lofex_init_molecule
 
 end module full_molecule

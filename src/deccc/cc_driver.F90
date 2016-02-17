@@ -290,11 +290,10 @@ contains
       type(tensor), intent(inout), optional :: m1f,m2f
       type(decfrag), intent(inout), optional :: frag
       logical :: fj
-      integer :: os,vs, solver_job, solver_ccmodel,nnod,nexc
+      integer :: os,vs, solver_job, solver_ccmodel,nnod
       type(tensor) :: mp2_amp
       type(array4) :: t2a4,VOVOa4, m2a4, mp2a4
       type(array2) :: t1a2, m1a2
-      real(realk), pointer :: eival(:), singlescomp(:)
       nnod = 1
 #ifdef VAR_MPI
       nnod = infpar%lg_nodtot
@@ -331,26 +330,9 @@ contains
             & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p4=m2f, m2=t1f, m4=t2f,vovo_supplied=.true., frag=frag )
       endif
 
-      ! Calculate CCSD eigenvalues if requested
+      ! Calculate CC eigenvalues if requested
       if(DECinfo%CCexci) then
-         nexc = DECinfo%ccresp%nexcit
-         call mem_alloc(eival,nexc)
-         select case (ccmodel)
-         case(MODEL_RICC2)
-            call non_linear_davisdon_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,&
-               & t1f,t2f,nexc,eival)
-            call print_cc_excit(solver_ccmodel,nexc,eival)
-         case default
-            call mem_alloc(singlescomp,nexc)
-            call ccsd_eigenvalue_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,&
-               & nexc,eival,singlescomp)
-            call print_cc_excit(solver_ccmodel,nexc,eival,singlescomp)
-            call mem_dealloc(singlescomp)
-         end select
-         if (DECinfo%LCCX) then
-            DECinfo%ccresp%LCCX_exci = eival(1)
-         end if
-         call mem_dealloc(eival)
+         call cc_response_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,frag=frag)
       end if
 
    end subroutine ccsolver_job
@@ -3897,9 +3879,9 @@ subroutine ccsolver_free_special(pgmo_up,pgmo_diag,MOinfo,restart,mo_ccsd,pno_cv
    endif
 end subroutine ccsolver_free_special
 
-!> \brief The current start vectors will generate (or read) a start vetor for
-! the specified model and job (amplitudes or multipliers)
-! 
+!> \brief should be a general subroutine to get the guess amplitudes when
+! starting up a CCSD or CC2 calculation and checks for files which contain
+! amplitudes of a previous calculation.
 ! Input:
 !       ccmodel    - the model specifier (CC2, CCSD ...)
 !       job        - the job specifier (amplitudes or multipliers)

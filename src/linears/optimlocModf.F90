@@ -51,11 +51,12 @@ CONTAINS
 
     !Compute OrbLoc%SU needed for localization
     if (CFG%PM) then
+       if (nbas/=nMO) call lsquit("nbas /= nMO not supported yet for Pepek Mezey",ls%lupri)
        call mat_init(CFG%PM_input%SU,nbas,nbas)
        call get_correct_S(CFG,ls,nbas)
        CFG%PM_input%CMO => CMO
     end if
-    
+
     if (CFG%PFM_input%TESTCASE) then
        call kurtosis_test(ls,cmo,nbas,CMO%ncol)
        return
@@ -66,7 +67,8 @@ CONTAINS
 
 
     if (CFG%orbspread)  call orbspread_propint(CFG%orbspread_inp,ls)
-    if (CFG%PFM)   call kurt_initAO(CFG%PFM_input,ls,cmo%ncol)
+    if (CFG%PFM)   call kurt_initAO(CFG%PFM_input,ls,nbas)
+
 
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     write(ls%lupri,'(4X,a,i5,a)') '  %LOC% *******  LOCALIZE ',ncore,' CORE ORBITALS ******'
