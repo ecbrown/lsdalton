@@ -44,7 +44,7 @@ module full
   use fulllaomp2, only: full_canonical_laomp2
 
   public  :: full_driver,full_cc_dispatch,full_canonical_mp2_f12,&
-       & full_get_ccsd_f12_energy,full_get_ccsd_singles_and_doubles
+       & full_get_ccsdf12_energy,full_get_ccsd_singles_and_doubles
 
   private 
 
@@ -81,7 +81,7 @@ contains
     call set_dec_settings_on_slaves()
 #endif
 
-
+    !FROZENCORE 
     if(DECinfo%FrozenCore) then
        nocc = MyMolecule%nval
     else
@@ -93,7 +93,6 @@ contains
 
     ! noccfull: Always equal to total number of occ orbitals
     noccfull = MyMolecule%nocc
-
 
     ! For SNOOP we might want to skip correlated calculation
     DoCorrelatedCalculation: if(DECinfo%SNOOPjustHF) then
@@ -137,13 +136,10 @@ contains
              call tensor_free(Taibj)
              call tensor_free(Tai)
 
-          elseif(DECinfo%ccModel==MODEL_CCSD) then
+          elseif(DECinfo%CCModel==MODEL_CCSD) then
              if(DECinfo%RIF12) then
                 Ecorr_ccsd = 0.0E0_realk !FIXME: Calc CCSD energy and set to CCSD energy
                 Ecorr_riccsdf12 = 0.0E0_realk
-
-                call tensor_init(Taibj,[nvirt,nocc,nvirt,nocc],4)
-                call tensor_init(Tai,[nvirt,nocc],4)
 
                 call full_get_ccsd_singles_and_doubles(MyMolecule,MyLsitem,Tai,Taibj)
 
@@ -183,16 +179,16 @@ contains
                 write(*,'(a,/)') ' ================================================ '
                 write(*,'(1X,a,f20.10)')               'CCSD CORRECTION TO ENERGY =     ', Ecorr_ccsd
                 write(DECinfo%output,'(1X,a,f20.10)')  'CCSD CORRECTION TO ENERGY =     ', Ecorr_ccsd
-                write(*,'(1X,a,f20.10)')               'F12 CORRECTION TO ENERGY =      ', Ecorr_riccsdf12
-                write(DECinfo%output,'(1X,a,f20.10)')  'F12 CORRECTION TO ENERGY =      ', Ecorr_riccsdf12
-                write(*,'(1X,a,f20.10)')               'CCSD-F12 CORRECTION TO ENERGY = ', Ecorr 
-                write(DECinfo%output,'(1X,a,f20.10)')  'CCSD-F12 CORRECTION TO ENERGY = ', Ecorr
+                write(*,'(1X,a,f20.10)')               'RIF12 CORRECTION TO ENERGY =      ', Ecorr_riccsdf12
+                write(DECinfo%output,'(1X,a,f20.10)')  'RIF12 CORRECTION TO ENERGY =      ', Ecorr_riccsdf12
+                write(*,'(1X,a,f20.10)')               'CCSD-RIF12 CORRECTION TO ENERGY = ', Ecorr 
+                write(DECinfo%output,'(1X,a,f20.10)')  'CCSD-RIF12 CORRECTION TO ENERGY = ', Ecorr
 
                 call tensor_free(Taibj)
                 call tensor_free(Tai)
 
              else
-                call full_get_ccsd_f12_energy(MyMolecule,MyLsitem,D,Ecorr)
+                call full_get_ccsdf12_energy(MyMolecule,MyLsitem,D,Ecorr)
              endif
           endif
 
@@ -1288,7 +1284,7 @@ contains
 
   !> \brief Get CCSD-F12 energy, testing code.
   !> \date May 2012
-  subroutine full_get_ccsd_f12_energy(MyMolecule,MyLsitem,Dmat,ECCSD_F12)
+  subroutine full_get_ccsdf12_energy(MyMolecule,MyLsitem,Dmat,ECCSD_F12)
 
     implicit none
 
@@ -1450,14 +1446,17 @@ contains
        call lsquit("ERROR(full_get_ccsd_f12_energy): does not work with PDM fullmolecule",-1)
     endif
     ! Init dimensions
+
+    ! FROZENCORE FOR CCSDF12
     if(DECinfo%FrozenCore) then
        nocc = MyMolecule%nval
     else
        nocc = MyMolecule%nocc
     end if
+
     nvirt = MyMolecule%nvirt
     nbasis = MyMolecule%nbasis
-    noccfull = nocc
+    noccfull = MyMolecule%nocc !Important 
 
     call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMoleculeCalc)
     ! Get full CCSD singles (Tai) and doubles (Taibj) amplitudes
@@ -1536,15 +1535,14 @@ contains
        end do
     end do
 
-    write(*,'(1X,a)') '----------------------------------------------------'  
-    write(*,'(1X,a,f20.10)') 'TOYCODE: CCSD CORRELATION ENERGY = ', ECCSD
-    
-    !> DEC Input
-    write(DECinfo%output,*) 'TOYCODE: CCSD CORRELATION ENERGY = ', ECCSD
+    call mem_dealloc(AIBJ)
 
+    !write(*,'(1X,a)') '----------------------------------------------------'  
+    !write(*,'(1X,a,f20.10)') 'TOYCODE: CCSD CORRELATION ENERGY = ', ECCSD
+    !write(DECinfo%output,*) 'TOYCODE: CCSD CORRELATION ENERGY = ', ECCSD
+    
     call mem_alloc(Vijij,nocc,nocc)
     call mem_alloc(Vjiij,nocc,nocc)
-
 
     if(DECinfo%F12DEBUG) then
        call mem_alloc(Vijij_debug,nocc,nocc)
@@ -1567,7 +1565,7 @@ contains
     ! V_ij^ab
     call mem_alloc(Viajb,nocc,nvirt,nocc,nvirt) 
     call ccsdf12_Viajb(Viajb,Rapbq,Gipjq,Fiajb,Rambc,Gimjc,nocc,noccfull,nbasis,ncabs,nvirt)
-    
+
     if(DECinfo%F12DEBUG) then
        call mem_alloc(Viajb_term1,nocc,nvirt,nocc,nvirt) 
        call mem_alloc(Viajb_term2,nocc,nvirt,nocc,nvirt) 
@@ -1598,6 +1596,7 @@ contains
 
        Viija_term2 = 0.0E0_realk
        Viaji_term2 = 0.0E0_realk
+
        call ccsdf12_Viija1(Viija_term2,Ripaq,Gipjq,nocc,noccfull,nbasis,ncabs,nvirt)
        call ccsdf12_Viaji1(Viaji_term2,Ripaq,Gipjq,Fijka,Rimac,Ramic,Gimjc,nocc,noccfull,nbasis,ncabs,nvirt)      
 
@@ -1741,7 +1740,7 @@ contains
             & mp2f12_E21(Vijij_Viija_term2, Vjiij_Viaji_term2, nocc) + &
             & mp2f12_E21(Vijij_Viija_term3, Vjiij_Viaji_term3, nocc) + mp2f12_E21(Vijij_Viija_term4, Vjiij_Viaji_term4, nocc))
        print *, '----------------------------------------'
-       print *, ' debug: ', 2.0E0_REALK*mp2f12_E21(Vijij_Viija_all,Vjiij_Viaji_all, nocc)
+       print *, ' debug: ', 2.0E0_REALK*mp2f12_E21(Vijij_Viija_all,Vjiij_Viaji_all,nocc)
        
        E21_Viija =  2.0E0_REALK*(mp2f12_E21(Vijij_Viija_term1, Vjiij_Viaji_term1, nocc) + &
             & mp2f12_E21(Vijij_Viija_term2, Vjiij_Viaji_term2, nocc) + &
@@ -1829,7 +1828,7 @@ contains
 
     !> CCSD Specific MP2-F12 energy
     E21 = 2.0E0_realk*mp2f12_E21(Vijij,Vjiij,nocc)
-    ES2=MyMolecule%EF12singles
+    ES2 = MyMolecule%EF12singles
 
     ! F12 Specific
     call mem_dealloc(Vijij)
@@ -1932,9 +1931,7 @@ contains
        call mem_dealloc(Xijij)
        call mem_dealloc(Xjiij)
     else
-       
        call mem_dealloc(Xijkl)
-    
     endif
 
     call mem_dealloc(Bijij)
@@ -1942,9 +1939,7 @@ contains
     
     EF12 = E21 + E22
 
-
     if(DECinfo%F12DEBUG) then
-
        E21_debug  = 2.0E0_realk*mp2f12_E21(Vijij_debug,Vjiij_debug,nocc)
        E_mp2f12_geminal = E21_debug + E22
        call mem_dealloc(Vijij_debug)
@@ -1983,18 +1978,22 @@ contains
     write(*,'(1X,a,f20.10)') 'TOYCODE: FULL CCSD-F12 CORRECTION TO ENERGY     = ', ECCSD_F12 + ES2
    
     !> Input to DEC
-    write(DECinfo%output,*) 'TOYCODE: CCSD CORRECTION TO ENERGY      = ', ECCSD
-    write(DECinfo%output,*) 'TOYCODE: CCSD-F12 CORRECTION TO ENERGY  = ', EF12
-    write(DECinfo%output,*) 'TOYCODE: CCSD-F12 CORRELATION ENERGY    = ', ECCSD_F12
+    !write(DECinfo%output,*) 'TOYCODE: CCSD CORRECTION TO ENERGY      = ', ECCSD
+    !write(DECinfo%output,*) 'TOYCODE: CCSD-F12 CORRECTION TO ENERGY  = ', EF12
+    !write(DECinfo%output,*) 'TOYCODE: CCSD-F12 CORRELATION ENERGY    = ', ECCSD_F12
 
-    call mem_dealloc(AIBJ)
+    write(DECinfo%output,*)
+    write(DECinfo%output,'(4X,a,f20.10)') 'FULL CCSD CORRECTION TO ENERGY:              ', ECCSD
+    write(DECinfo%output,'(4X,a,f20.10)') 'FULL CCSD(2)_/F12 CORRECTION TO CCSD ENERGY: ', EF12
+    write(DECinfo%output,'(4X,a,f20.10)') 'FULL CCSD(2)_/F12 CORRELATION ENERGY:        ', ECCSD_F12
+    
     call tensor_free(Taibj)
     call tensor_free(Tai)
     call free_4Center_F12_integrals(&
          & Ripjq,Fijkl,Tijkl,Rimjc,Dijkl,Tirjk,Tijkr,Gipjq,Gimjc,Girjs,Girjm,&
          & Grimj,Gipja,Gpiaj,Gicjm,Gcimj,Gcirj,Gciaj,Giajc)
 
-  end subroutine full_get_ccsd_f12_energy
+  end subroutine full_get_ccsdf12_energy
 
   !> \brief Get CCSD singles and doubles amplitude for full molecule,
   !> only to be used for debugging purposes.

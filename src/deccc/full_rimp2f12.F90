@@ -1623,7 +1623,7 @@ endif
 #endif
 
        call LSTIMER('START FULL RI CCSD(2)_/F12: ',TS,TE,DECinfo%output,ForcePrint)
-       call LSTIMER('START FULLRICCSD(2)_/F12 V1a:',TS2,TE2,DECinfo%output,ForcePrint)
+       call LSTIMER('START FULL RI CCSD(2)_/F12 V1a:',TS2,TE2,DECinfo%output,ForcePrint)
 
        !==============================================================
        != Term v1a: Vij^ab_v1a = Fijab                               =
@@ -1649,10 +1649,10 @@ endif
 #else
       f12_energy = f12_energy  + EV1a
       WRITE(*,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV1a = ', EV1a
-      WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1a = ', EV1a
+      WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV1a = ', EV1a
 #endif   
 
-       call LSTIMER('FULLRICCSD(2)_/F12 V1a:',TS2,TE2,DECinfo%output,ForcePrint)
+       call LSTIMER('FULL RI CCSD(2)_/F12 V1a:',TS2,TE2,DECinfo%output,ForcePrint)
        WRITE(DECinfo%output,*) "Memory statistics after V1a:"
        call stats_globalmem(DECinfo%output)
 
@@ -1732,12 +1732,12 @@ endif
 #else
      call ContractTwo4CenterF12IntegralsRI_V2a(nBA,nBA,offset,nocc,nvirt,nocv & 
               &,noccfull,CalphaR,CalphaG,Taibj%elm4,EV2a)
-     WRITE(*,'(A50,F20.13)')'RI CCSD(2)_F12 Energy contribution: EV2a = ', EV2a
-     WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RI CCSD(2)_F12 Energy contribution: EV2a = ', EV2a
+     WRITE(*,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV2a = ', EV2a
+     WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV2a = ', EV2a
      f12_energy = f12_energy + EV2a
 #endif 
        
-       call LSTIMER('FULLRICCSD(2)_/F12 V2a:',TS2,TE2,DECinfo%output,ForcePrint)
+       call LSTIMER('FULL RI CCSD(2)_/F12 V2a:',TS2,TE2,DECinfo%output,ForcePrint)
        WRITE(DECinfo%output,*) "Memory statistics after V2a:"
        call stats_globalmem(DECinfo%output)
 
@@ -1824,10 +1824,10 @@ endif
 #else
        call ContractTwo4CenterF12IntegralsRI_V3aV4a(NBA,NBA,nocc,nvirt,nocv,noccfull,ncabsMO,&
        & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Taibj%elm4,EV3a,EV4a)   
-       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3a = ', EV3a
-       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4a = ', EV4a
-       WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3a = ', EV3a
-       WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4a = ', EV4a
+       WRITE(*,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV3a = ', EV3a
+       WRITE(*,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV4a = ', EV4a
+       WRITE(DECinfo%output,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV3a = ', EV3a
+       WRITE(DECinfo%output,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV4a = ', EV4a
        f12_energy = f12_energy  + EV3a + EV4a
 #endif
 
@@ -1849,11 +1849,11 @@ endif
       lsmpibufferRIF12(25)=ECijab
 #else
       f12_energy = f12_energy  + ECijab
-       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: ECijab = ', ECijab
+       WRITE(*,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: ECijab = ', ECijab
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: ECijab = ', ECijab
 #endif 
        call mem_dealloc(CalphaT)
-       call LSTIMER('FULLRICCSD(2)_/F12 Cijab:',TS2,TE2,DECinfo%output,ForcePrint)
+       call LSTIMER('FULL RI CCSD(2)_/F12 Cijab:',TS2,TE2,DECinfo%output,ForcePrint)
        WRITE(DECinfo%output,*) "Memory statistics after Cijab:"
        call stats_globalmem(DECinfo%output)
 
@@ -1867,11 +1867,11 @@ endif
        lsmpibufferRIF12(26)=EV1b
 #else
        f12_energy = f12_energy  + EV1b
-       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1b = ', EV1b
-       WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV1b = ', EV1b
+       WRITE(*,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV1b = ', EV1b
+       WRITE(DECinfo%output,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV1b = ', EV1b
 #endif     
 
-       call LSTIMER('FULLRICCSD(2)_/F12 V1b:',TS2,TE2,DECinfo%output,ForcePrint)
+       call LSTIMER('FULL RI CCSD(2)_/F12 V1b:',TS2,TE2,DECinfo%output,ForcePrint)
        WRITE(DECinfo%output,*) "Memory statistics after V1b:"
        call stats_globalmem(DECinfo%output)
 
@@ -1921,8 +1921,8 @@ endif
     lsmpibufferRIF12(27)=EV2b      !we need to perform a MPI reduction at the end 
 #else
      call ContractTwo4CenterF12IntegralsRI_V2b(NBA,NBA,offset,nocc,nvirt,nocv,noccfull,CalphaR,CalphaG,Tai%elm2,EV2b)
-     WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2b = ', EV2b
-     WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV2b = ', EV2b
+     WRITE(*,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV2b = ', EV2b
+     WRITE(DECinfo%output,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV2b = ', EV2b
      f12_energy = f12_energy + EV2b
 #endif
        call LSTIMER('FULLRICCSD(2)_/F12 V2b:',TS2,TE2,DECinfo%output,ForcePrint)
@@ -1984,14 +1984,14 @@ endif
 #else
        call ContractTwo4CenterF12IntegralsRI_V3bV4b(NBA,NBA,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
        & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Tai%elm2,EV3b,EV4b)   
-       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3b = ', EV3b
-       WRITE(*,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4b = ', EV4b
+       WRITE(*,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV3b = ', EV3b
+       WRITE(*,'(A50,F20.13)')'RI CCSD(2)_/F12 Energy contribution: EV4b = ', EV4b
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV3b = ', EV3b
        WRITE(DECinfo%output,'(A50,F20.13)')'CCSD(2)_RI Energy contribution: EV4b = ', EV4b
        f12_energy = f12_energy  + EV3b + EV4b
 #endif
 
-       call LSTIMER('FULLRICCSD(2)_/F12 V3bV4b:',TS2,TE2,DECinfo%output,ForcePrint)
+       call LSTIMER('FULL RI CCSD(2)_/F12 V3bV4b:',TS2,TE2,DECinfo%output,ForcePrint)
        WRITE(DECinfo%output,*) "Memory statistics after V3bVb:"
        call stats_globalmem(DECinfo%output)
 
