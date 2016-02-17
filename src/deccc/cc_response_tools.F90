@@ -2757,7 +2757,7 @@ contains
 
       ! Set dimensions needed for the davidson solver
       ! ---------------------------------------------
-      call set_cc_davisdon_solver_dims(nexc,subdim,no,nv,maxnumeival,use_doubles)
+      call set_cc_davidson_solver_dims(nexc,subdim,no,nv,maxnumeival,use_doubles)
 
       ! allocate trial vectors and optimized vector here
       ! ------------------------------------------------
@@ -3584,7 +3584,14 @@ contains
     end subroutine standard_davidson_ccsolver
 
 
-    subroutine set_cc_davisdon_solver_dims(k,M,no,nv,maxnumeival,use_doubles)
+    !> \brief: Get dimension for Davidson solver:
+    !  k = Number of target excitation energies
+    !  M = Initial dimension of subspace
+    !  maxnumeival = Maximu dimension of subspace (min of theoretical and computational value)
+    !
+    !> \Author: Pablo Baudin
+    !> \Date:   Jan. 2016
+    subroutine set_cc_davidson_solver_dims(k,M,no,nv,maxnumeival,use_doubles)
 
        implicit none
        integer, intent(inout) :: k,M
@@ -3646,9 +3653,12 @@ contains
              & start vectors is too large!',-1)
        end if
 
-    end subroutine set_cc_davisdon_solver_dims
+    end subroutine set_cc_davidson_solver_dims
 
 
+    !> \Brief: Print cc excitation energies
+    !> \Author: Pablo Baudin
+    !> \Date:  Jan. 2016
     subroutine print_cc_excit(ccmodel,nexc,eival,singlescomp)
 
        implicit none

@@ -817,6 +817,9 @@ contains
   END SUBROUTINE config_dec_input
 
 
+  !> \brief: Read *CCRESPONSE part of LSDALTON.INP file and set type accordingly
+  !> \author: Pablo Baudin
+  !> \date: Jan. 2016
   subroutine read_cc_response_input(word,input,readword)
 
      implicit none
@@ -900,6 +903,9 @@ contains
   end subroutine read_cc_response_input
 
 
+  !> \brief: Read *LOFEX part of LSDALTON.INP file and set type accordingly
+  !> \author: Pablo Baudin
+  !> \date: Feb. 2016
   subroutine read_lofex_input(word,input,readword)
 
      implicit none
@@ -1724,6 +1730,9 @@ contains
 
   end subroutine find_model_number_from_input
 
+  !> \brief Find which orbital list should be used in lofex based on input
+  !> \author Pablo Baudin
+  !> \date Feb. 2016
   subroutine find_lofex_list_from_input(myword,listnumber)
     implicit none
     !> Word read from input

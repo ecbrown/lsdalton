@@ -725,26 +725,9 @@ contains
 
      end do exci
 
-     ! print all final excitation energies
-     ! -----------------------------------
-     write(DECinfo%output,'(//6x,a)') '******************************************************************************'
-     write(DECinfo%output,'(6x,a)')   '*                           TDHF excitation energies                         *'
-     write(DECinfo%output,'(6x,a)')   '******************************************************************************'
-     write(DECinfo%output,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1'
-     do n=1,nexci
-        write(DECinfo%output,'(8x,i7,4X,3g15.7)') n,exc_array(n,1),exc_array(n,1)*hartree_to_eV,&
-           & exc_array(n,1)*hartree_to_cm1
-     end do
-     write(DECinfo%output,'(//6x,a)') '******************************************************************************'
-     write(DECinfo%output,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'LoFEx  excitation energies','*'
-     write(DECinfo%output,'(6x,a)') '******************************************************************************'
-     write(DECinfo%output,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1       Overlap w. guess   '
-     do n=1,nexci
-        write(DECinfo%output,'(8x,i7,4X,4g15.7)') n,exc_array(n,2),exc_array(n,2)*hartree_to_eV,&
-           & exc_array(n,2)*hartree_to_cm1,ove_array(n)
-     end do
-     write(DECinfo%output,*)
-     write(DECinfo%output,*)
+     ! print final lofex information
+     ! -----------------------------
+     call final_print_lofex(exc_array,ove_array,nexci)
      call mem_dealloc(ove_array)
      call mem_dealloc(exc_array)
 
@@ -786,5 +769,48 @@ contains
      end if
 
   end subroutine setup_lofex
+
+  !> \brief: final print of lofex information
+  !> \author: Pablo Baudin
+  !> \date: Feb. 2016
+  subroutine final_print_lofex(exc,ove,nexc)
+     implicit none
+     integer, intent(in) :: nexc
+     real(realk), intent(in) :: exc(nexc,2), ove(nexc)
+     integer :: n
+
+     write(DECinfo%output,*)
+     write(DECinfo%output,*)
+     write(DECinfo%output,*)
+     write(DECinfo%output,*)"                 $$\                $$$$$$$$\ $$$$$$$$\           "
+     write(DECinfo%output,*)"                 $$ |               $$  _____|$$  _____|          "
+     write(DECinfo%output,*)"                 $$ |      $$$$$$\  $$ |      $$ |      $$\   $$\ "
+     write(DECinfo%output,*)"                 $$ |     $$  __$$\ $$$$$\    $$$$$\    \$$\ $$  |"
+     write(DECinfo%output,*)"                 $$ |     $$ /  $$ |$$  __|   $$  __|    \$$$$  / "
+     write(DECinfo%output,*)"                 $$ |     $$ |  $$ |$$ |      $$ |       $$  $$<  "
+     write(DECinfo%output,*)"                 $$$$$$$$\\$$$$$$  |$$ |      $$$$$$$$\ $$  /\$$\ "
+     write(DECinfo%output,*)"                 \________|\______/ \__|      \________|\__/  \__|"
+     write(DECinfo%output,*)
+     write(DECinfo%output,*)
+     write(DECinfo%output,*)
+     write(DECinfo%output,'(6x,a)')   '******************************************************************************'
+     write(DECinfo%output,'(6x,a)')   '*                           TDHF excitation energies                         *'
+     write(DECinfo%output,'(6x,a)')   '******************************************************************************'
+     write(DECinfo%output,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1'
+     do n=1,nexc
+        write(DECinfo%output,'(8x,i7,4X,3g15.7)') n,exc(n,1),exc(n,1)*hartree_to_eV,exc(n,1)*hartree_to_cm1
+     end do
+     write(DECinfo%output,'(//6x,a)') '******************************************************************************'
+     write(DECinfo%output,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'LoFEx  excitation energies','*'
+     write(DECinfo%output,'(6x,a)') '******************************************************************************'
+     write(DECinfo%output,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1       Overlap w. guess   '
+     do n=1,nexc
+        write(DECinfo%output,'(8x,i7,4X,4g15.7)') n,exc(n,2),exc(n,2)*hartree_to_eV,exc(n,2)*hartree_to_cm1,ove(n)
+     end do
+     write(DECinfo%output,*)
+     write(DECinfo%output,*)
+     write(DECinfo%output,*)
+
+  end subroutine final_print_lofex
 
 end module dec_main_mod
