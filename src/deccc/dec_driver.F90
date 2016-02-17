@@ -111,12 +111,12 @@ contains
     end if
 
 
-    if (DECinfo%lccx) then
+    if (DECinfo%do_lofex) then
        ! *************************************************
        ! Build molecular fragment and solve amplitude
        ! and eigenvalue equations
        ! *************************************************
-       call lccx_fragment_driver(mymolecule,mylsitem, &
+       call lofex_fragment_driver(mymolecule,mylsitem, &
           & OccOrbitals,virtOrbitals)
     else
        ! *************************************************
@@ -142,7 +142,7 @@ contains
 
     call mem_dealloc(OccOrbitals)
     call mem_dealloc(virtOrbitals)
-    if (.not. DECinfo%lccx) then
+    if (.not. DECinfo%do_lofex) then
        call mem_dealloc(FragEnergiesOcc)
 
        do i=1,MyMolecule%nfrags

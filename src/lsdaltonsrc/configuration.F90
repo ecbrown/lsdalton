@@ -1078,18 +1078,18 @@ subroutine DEC_meaningful_input(config)
         CALL lsquit('MP2 RI input inconsitensy: add fitting basis set',config%lupri)
      endif
      ! DEC and response do not go together right now...
-     ! Except with LCCX which requires NTOs from **RESPONS
-     if(config%response%tasks%doResponse .and. (.not. DECinfo%lccx)) then
+     ! Except with LoFEx which requires NTOs from **RESPONS
+     if(config%response%tasks%doResponse .and. (.not. DECinfo%do_lofex)) then
         call lsquit('Error in input: **DEC or **CC cannot be used together with **RESPONS!',-1)
      end if
 
      ! Check local cc excitation energy input
-     if (DECinfo%LCCX) then
+     if (DECinfo%do_Lofex) then
         if (.not. config%response%tasks%getNTOs) then
-           call lsquit("LCCX requires .NTO under **RESPONSE",config%lupri)
+           call lsquit("*LOFEX requires .NTO under **RESPONSE",config%lupri)
         end if
         if (config%decomp%cfg_rsp_nexcit /= DECinfo%ccresp%nexcit) then
-           call lsquit("LCCX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
+           call lsquit("*LOFEX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
               & config%lupri)
         end if
      end if

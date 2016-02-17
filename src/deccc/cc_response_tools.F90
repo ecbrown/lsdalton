@@ -17,6 +17,7 @@ module cc_response_tools_module
   use matrix_module
   use lsparameters
   use memory_handling
+  use files
 #ifdef VAR_MPI
   use lsmpi_type
   use lsmpi_OneSided
@@ -33,8 +34,7 @@ module cc_response_tools_module
   use crop_tools_module
   use ricc2_module
 
-  public get_ccsd_multipliers_simple, ccsd_eigenvalue_solver, &
-     & non_linear_davisdon_solver, print_cc_excit
+  public get_ccsd_multipliers_simple, cc_response_solver
   private
 
 contains
@@ -2627,125 +2627,12 @@ contains
 
     end subroutine one_electron_trial_T1_integrals
 
-   
-    !> \brief  Wrapper to Davidson solver for non linear eigenvalue problems
-    !> \author Pablo Baudin
-    !> \date   Nov. 2015
-    subroutine non_linear_davisdon_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem, &
-          & t1,t2,nexc,final_eival)
-
-      implicit none
-
-      !> coupled cluster model
-      integer, intent(in) :: ccmodel
-      !> Number of atomic/occupied/virtual orbitals
-      integer,intent(in) :: nb,no,nv
-      !> Fock matrix in AO basis
-      real(realk),intent(in) :: fAO(nb,nb)
-      !> LS item structure
-      type(lsitem), intent(inout) :: MyLsItem
-      !> Occupied and virtual MO coefficients
-      !> (in practice these are intent(in))
-      real(realk),intent(inout) :: Co(nb,no),Cv(nb,nv)
-      !> Singles and doubles amplitudes
-      !> (effectively intent(in) but need to be intent(inout) for practical purposes)
-      type(tensor),intent(inout) :: t1,t2
-      !> nexcitation energies
-      integer, intent(in) :: nexc
-      !> excitation energies
-      real(realk), intent(inout) :: final_eival(nexc)
-
-      real(realk), pointer :: eival(:)
-      real(realk) :: freqold, freqnew,dif
-      integer :: i, iexc, macroiter
-      logical :: converged
-
-
-
-      ! Starting guess eigenvalue is set to zero
-      ! -----------------------------------------
-      call mem_alloc(eival,nexc)
-      do i=1,nexc
-         eival(i) = 0.0E0_realk
-      end do
-      converged = .false.
-
-
-      ! Print header
-      ! ------------
-      write(DECinfo%output,'(//,x,a)') '----------------------------'
-      write(DECinfo%output,'(x,a)')   '  Coupled-cluster Jacobian  '
-      write(DECinfo%output,'(x,a)')   '----------------------------'
-      write(DECinfo%output,'(/,x,a,e10.3)') 'Self-consistency threshold = ',DECinfo%ccresp%macroThr
-      write(DECinfo%output,'(x,a,f11.8)')   'Trial frequency (a.u.)     = ',eival(1)
-      write(DECinfo%output,'(/,x,a)') '### Starting Davidson Macro-iterations'
-      write(DECinfo%output,'(x,a)')   '### ----------------------------------'
-      write(DECinfo%output,'(x,a)')   '###'
-      write(DECinfo%output,'(x,a)')   '### State no.   Macro-iteration    delta(freq.)     freq. (a.u.)'
-      print '(/,x,a)', '### Starting Davidson Macro-iterations'
-      print '(x,a)',   '### ----------------------------------'
-      print '(x,a)',   '###'
-      print '(x,a)',   '### State no.   Macro-iteration    delta(freq.)     freq. (a.u.)'
-
-
-      ! Loop over excitation energies
-      ! -----------------------------
-      do iexc=1,nexc
-
-         write(DECinfo%output,'(x,a)') '### ------------------------------------------------------------'
-         print '(x,a)', '### ------------------------------------------------------------'
-
-         ! Macroiteration loops until self-consistency
-         ! -------------------------------------------
-         do macroiter=1,DECinfo%ccresp%macro_maxit
-
-            freqold = eival(iexc)
-
-
-            ! Solve eigenvalue problem for given freq
-            ! ---------------------------------------
-            call ccsd_eigenvalue_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem,t1,t2,iexc,eival)
-
-
-            ! check convergence
-            ! -----------------
-            dif = abs(freqold-eival(iexc))
-            if (dif < DECinfo%ccresp%macrothr) then
-               converged = .true.
-               write(DECinfo%output,'(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)') &
-                  & '###',iexc,macroiter,dif,eival(iexc)
-               print '(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)', &
-                  & '###',iexc,macroiter,dif,eival(iexc)
-               exit
-            else
-               write(DECinfo%output,'(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)') &
-                  & '###',iexc,macroiter,dif,eival(iexc)
-               print '(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)', &
-                  & '###',iexc,macroiter,dif,eival(iexc)
-            end if
-
-         end do
-
-         ! Check convergence
-         ! -----------------
-         if (.not. converged) then
-            call lsquit("non_linear_davidson_solver did not converged!",DECinfo%output)
-         end if
-
-         final_eival(iexc) = eival(iexc)
-      end do
-
-      call mem_dealloc(eival)
-
-
-    end subroutine non_linear_davisdon_solver
-
 
     !> \brief Noddy code implementation of Davidson eigenvalue solver (J. Comp. Phys. 17, 87 (1975))
-    !> for Jacobian right-hand side eigenvalue problem to get CCSD excitation energies.
-    !> \author Kasper Kristensen
+    !> for Jacobian right-hand side eigenvalue problem to get CCSD and CC2 excitation energies.
+    !> \author Kasper Kristensen, Pablo Baudin
     !> \date June 2015
-    subroutine ccsd_eigenvalue_solver(ccmodel,nb,no,nv,fAO,Co_l,Cv_l,mylsitem,t1,t2,k,eival,singlescomp)
+    subroutine cc_response_solver(ccmodel,nb,no,nv,fAO,Co_l,Cv_l,mylsitem,t1,t2,frag)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -2761,112 +2648,66 @@ contains
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
       type(tensor),intent(inout) :: t1,t2
-      !> nexcitation energies
-      integer, intent(in) :: k
-      !> excitation energies
-      real(realk), intent(inout) :: eival(k)
-      !> part of singles in excitation vector
-      real(realk), intent(inout), optional :: singlescomp(k)
+      !> DEC/LoFEx fragment
+      type(decfrag), intent(in), optional :: frag
 
-      real(realk),pointer :: lambdaREAL(:),Arbig(:,:),alphaR(:,:),alphaL(:,:),Ar(:,:),alpha(:,:)
-      integer :: Mold,M,p,i,j,iter,pl
-      integer(kind=long) :: maxnumeival,O,V
-      type(tensor),pointer :: b1(:), b2(:),Ab1(:),Ab2(:)
-      type(tensor) :: q1,zeta1,q2,zeta2,bopt1,bopt2
-      type(tensor) :: xo,xv,yo,yv,t1fock,Co,Cv,Uo,Uv
-      real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc,refX
-      real(realk),pointer :: res(:),lambdaIMAG(:)
+      !> number of excitation energies required
+      integer :: nexc
+      !> Initial dimension of subspace
+      integer :: subdim
+      !> excitation energies
+      real(realk), pointer :: eival(:)
+      !> part of singles in excitation vector
+      real(realk), pointer :: singlescomp(:)
+
+      integer :: p,i,j,iter,pl,targid,maxnumeival
+      type(tensor), pointer :: b1(:), b2(:), bopt1(:)
+      type(tensor) :: bopt2,xo,xv,yo,yv,t1fock,Co,Cv,Uo,Uv
+      real(realk) :: refX,overlap,sc,bnorm
       real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:)
       logical,pointer :: conv(:),singleex(:)
       logical :: allconv, use_singles, use_doubles
+      logical :: read_file, non_linear
 
       ! For timings
       real(realk) :: dtw, ttot
       character(80) :: tlabel
-      integer :: mem
       
       ! Start clock for initialization
       call time_start_phase(PHASE_INIT,twall=ttot)
 
-      ! keep track of alloc mem
-      mem = 0
+      ! print level
+      pl = DECinfo%PL
 
-      ! Sanity check
+      ! Model dependent initialization
+      select case (ccmodel)
+      case(MODEL_RICC2)
+         non_linear = .true.
+         use_doubles = .false.
+      case default
+         non_linear = .false.
+         use_doubles = .true.
+      end select
+
+      use_singles = DECinfo%use_singles
+      !FIXME: If the model does not use singles, we simply initialize the singles
+      ! are and set the singles to zero
+      if(.not. use_singles) then
+         call tensor_minit(t1,[nv,no],2)
+         call tensor_zero(t1)
+      end if
+
+      ! Sanity checks
+      ! -------------
       if(DECinfo%ccresp%SinglesEW1 .and. DECinfo%ccresp%Lhtr) then
          call lsquit('Second-order singles approximation not implemented for &
               & Jacobian left-hand transformation!',-1)
       end if
 
-      ! Notation and implementation is exactly like p. 91 of J. Comp. Phys. 17, 87 (1975), 
-      ! except that we may solve for more than one eigenvalue at the same time.
-      ! Also the convergence check is different and simply based on the residual.
 
 
-      ! print level
-      pl = DECinfo%PL
-
-      select case (ccmodel)
-      case(MODEL_RICC2)
-         use_doubles = .false.
-         refX = eival(k)
-      case default
-         use_doubles = .true.
-         pl = pl + 1
-         refX = 0.0e0_realk
-      end select
-
-      use_singles = DECinfo%use_singles
-
-      ! Size of zero-order orthonormal subspace M (M must be equal to or larger than k)
-      M = DECinfo%ccresp%InitialSubspace
-      if(M==0) then
-         ! M was not set by input, set it equal to the number of requested excitation energies
-         M=k
-      else
-         ! M set by input, only modify it if it is too small
-         if(M < k) then
-            write(DECinfo%output,*) 'WARNING! Initial Jacobian subspace set to',M
-            write(DECinfo%output,*) 'WARNING! This is smaller than the number of excitation energies',k
-            write(DECinfo%output,*) 'WARNING! I overrule input and set initial Jacobian subspace to',k
-            M=k
-         end if
-      end if
-
-
-      ! Sanity check: Requested number of initial eigenvalues/start vectors is not
-      ! larger than the maximum possible number of singles+doubles excitations.
-      O = int(no,kind=8)
-      V = int(nv,kind=8)
-      if (use_doubles) then
-         ! Different unique exciations (i/=j and a/=b):
-         ! Singles: t_i^a  --> O*V
-         ! Doubles: t_ii^aa --> O*V
-         !          t_ij^aa --> O*(O-1)*V / 2
-         !          t_ii^ab --> O*V*(V-1) / 2
-         !          t_ij^ab --> O*(O-1)*V*(V-1) / 2
-         !          
-         ! Division by 2 is due to symmetry: t_ij^ab = t_ji^ba
-         ! 
-         maxnumeival = O*V + O*V + O*(O-1)*V/2 + O*V*(V-1)/2 + O*(O-1)*V*(V-1)/2
-      else
-         ! Different unique exciations (i/=j and a/=b):
-         ! Singles: t_i^a  --> O*V
-         maxnumeival = O*V
-      end if
-
-      if( int(M,kind=8) > maxnumeival) then
-         print *, 'Number of startvectors ', M
-         print *, 'Max number of eigenvalues ',maxnumeival
-         call lsquit('ccsd_eigenvalue_solver: Number of requested &
-              & start vectors is too large!',-1)
-      end if
-
-
-      ! ********************************************************************************
-      !                         INITIALIZATION BEFORE SOLVER LOOP                      !
-      ! ********************************************************************************
-
-      ! Occ-occ and virt-virt Fock matrix blocks
+      ! Move to pseudo-canonical basis and get orbital energies
+      ! -------------------------------------------------------
       call mem_alloc(foo,no,no)
       call mem_alloc(fvv,nv,nv)
       call dec_simple_basis_transform1(nb,no,Co_l,fAO,foo)
@@ -2875,6 +2716,7 @@ contains
       call mem_alloc(evir,nv)
       call tensor_minit(Co,[nb,no],2)
       call tensor_minit(Cv,[nb,nv],2)
+
       if (.not.DECinfo%use_canonical) then
          call tensor_minit(Uo,[no,no],2)
          call tensor_minit(Uv,[nv,nv],2)
@@ -2883,7 +2725,8 @@ contains
 
          ! Transform amplitudes to canonical basis
          call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=t1%elm1)
-         if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]], [[1,1,1,1]], 4, 1)
+         if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]], &
+            & [[1,1,1,1]], 4, 1)
       else
          call tensor_convert( Co_l, Co )
          call tensor_convert( Cv_l, Cv )
@@ -2894,485 +2737,115 @@ contains
             evir(i) = fvv(i,i)
          end do
       end if
+
       call mem_dealloc(foo)
       call mem_dealloc(fvv)
-      mem = mem + O + V
-
-      ! Quick workaround. If the model does not use singles, we simply initialize the singles
-      ! are and set the singles to zero
-      if(.not. use_singles) then
-         call tensor_minit(t1,[nv,no],2)
-         call tensor_zero(t1)
-      end if
-      mem = mem + V*O
 
       ! T1 transformed quantities
       call get_T1_transformed_for_eigenvalue_solver(nb,no,nv,mylsitem,Co%elm2,Cv%elm2,fAO,t1,&
          & xo,xv,yo,yv,t1fock)
 
+      !FIXME: Co = xo and Cv = yv so we get read of xo and yv now
+      call tensor_free(xo)
+      call tensor_free(yv)
 
-      ! Allocate space for residual-related stuff
-      ! -----------------------------------------
-      call tensor_minit(q1,[nv,no],2)
-      call tensor_minit(zeta1,[nv,no],2)
-      call tensor_minit(bopt1,[nv,no],2)
+
+
+      !********************************************************************************
+      !                        INITIALIZATION BEFORE SOLVER LOOP                      !
+      !********************************************************************************
+
+      ! Set dimensions needed for the davidson solver
+      ! ---------------------------------------------
+      call set_cc_davisdon_solver_dims(nexc,subdim,no,nv,maxnumeival,use_doubles)
+
+      ! allocate trial vectors and optimized vector here
+      ! ------------------------------------------------
+      call mem_alloc(bopt1,nexc) ! keep all singles bopt for restart
+      do i=1,nexc
+         call tensor_minit(bopt1(i),[nv,no],2)
+         call tensor_zero(bopt1(i))
+      end do
+      call mem_alloc(b1,maxnumeival)
       if (use_doubles) then
-         call tensor_minit(q2,[nv,no,nv,no],4)
-         call tensor_minit(zeta2,[nv,no,nv,no],4)
          call tensor_minit(bopt2,[nv,no,nv,no],4)
+         call mem_alloc(b2,maxnumeival)
       end if
-      call mem_alloc(res,k)
-      call mem_alloc(conv,k)
-      call mem_alloc(singleex,M)
-      mem = mem + 3*V*O + 3*V*V*O*O + 2*k + M
-      conv=.false.
-      allconv=.false.
+      do i=1,subdim
+         call tensor_minit(b1(i),[nv,no],2)
+         call tensor_zero(b1(i))
+         if (use_doubles) then
+            call tensor_minit(b2(i),[nv,no,nv,no],4)
+            call tensor_zero(b2(i))
+         end if
+      end do
 
+      ! set eival arrays to include all trial frequencies
+      call mem_alloc(eival,subdim)
+      call mem_alloc(singleex,subdim)
+      call mem_alloc(singlescomp,nexc)
+      eival = 0.0e0_realk
 
-      if (pl>1) then
-         tlabel = "JAC-TIME: Init + T1-transformation"
-         call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
-      end if
 
       ! Get start vectors and associated eigenvalues
       ! --------------------------------------------
-      call mem_alloc(b1,DECinfo%ccresp%MaxSubspace)
-      call mem_alloc(Ab1,DECinfo%ccresp%MaxSubspace)
       if (use_doubles) then
-         call mem_alloc(b2,DECinfo%ccresp%MaxSubspace)
-         call mem_alloc(Ab2,DECinfo%ccresp%MaxSubspace)
-      end if
-      do i=1,M
-         call tensor_minit(b1(i),[nv,no],2)
-         call tensor_minit(Ab1(i),[nv,no],2)
-         if (use_doubles) then
-            call tensor_minit(b2(i),[nv,no,nv,no],4)
-            call tensor_minit(Ab2(i),[nv,no,nv,no],4)
-            call tensor_zero(b2(i))
-            call tensor_zero(Ab2(i))
-         end if
-      end do
-      call mem_alloc(lambdaREAL,M)
-
-
-      if (use_doubles) then
-         mem = mem + DECinfo%ccresp%MaxSubspace*(2*V*O + 2*V*V*O*O) + M
-         call ccsd_eigenvalue_solver_startguess(nb,mylsitem,xo,xv,yo,yv,M,no,nv,eocc,evir, &
-            & b1(1:M),b2(1:M),lambdaREAL,singleex,use_doubles)
+         call cc_response_solver_startguess(nb,mylsitem,Co,xv,yo,Cv,subdim,no,nv,eocc,evir, &
+            & b1(1:subdim),b2(1:subdim),eival,singleex,use_doubles)
       else
-         mem = mem + DECinfo%ccresp%MaxSubspace*2*V*O + M
+         ! Starting guess from files not implemented for doubles
          singleex = .true.
-         call eigenvalue_startguess_singles(nb,mylsitem,M,no,nv,eocc,evir,b1(1:M),lambdaREAL)
-      end if
-      select case(ccmodel)
-      case(MODEL_RICC2)
-         lambdaREAL(1:k) = eival(1:k) ! from input
-      case default
-         eival(1:k) = lambdaREAL(1:k)
-      end select
-
-      if (pl>1) then
-         tlabel = "JAC-TIME: Get starting guess"
-         call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+         call singles_startguess_from_files(subdim,no,nv,nb,b1(1:subdim),eival,Uo,Uv,Co,Cv, &
+            & read_file,frag)
+         if (.not.read_file) then
+            call singles_startguess_orbs(nb,subdim,no,nv,eocc,evir,b1(1:subdim),eival)
+         end if
       end if
 
-      ! Form Jacobian right-hand transformations A b on initial M trial vectors b
-      ! -------------------------------------------------------------------------
-      do i=1,M
-         if(DECinfo%ccresp%Lhtr) then
-            select case (ccmodel)
-            case (MODEL_CCSD)
-               call cc_jacobian_lhtr(mylsitem,Co,Cv,xo,xv,yo,yv,t1fock,&
-                  & t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
-            case default
-               print *, "ERROR(eigenvalue solver): Left hand transformation not&
-                  & implemented for input cc model",DECinfo%cc_models(ccmodel)
-               call lsquit("eigenvalue solver: Left hand transformation not&
-                  & implemented for input cc model",DECinfo%output)
-            end select
+      ! target state is always the first state (only used with lofex)
+      targid = 1
+
+      ! Call solver
+      ! -----------
+      if (non_linear) then
+         call non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
+            & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival, &
+            & ccmodel,mylsitem,use_doubles,singleex,pl,targid,refX)
+        
+         ! final print of excitation energies
+         ! ----------------------------------
+         if (DECinfo%do_lofex) then
+            DECinfo%lofex%exci = eival(1)
          else
-            select case (ccmodel)
-            case (MODEL_CCSD,MODEL_MP2)
-               call cc_jacobian_rhtr(mylsitem,xo,xv,yo,yv,t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
-            case (MODEL_RICC2)
-               call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),xo%elm2,yv%elm2, &
-                  & xv%elm2,yo%elm2,refX,mylsitem,first=.true.,t1fock=t1fock)
-            case default
-               print *, "ERROR(eigenvalue solver): right hand transformation not&
-                  & implemented for input cc model",DECinfo%cc_models(ccmodel)
-               call lsquit("eigenvalue solver: right hand transformation not&
-                  & implemented for input cc model",DECinfo%output)
-            end select
+            call print_cc_excit(ccmodel,nexc,eival(1:nexc))
          end if
-      end do
-
-      if (pl>1) then
-         tlabel = "JAC-TIME: Get first linear-transformation"
-         call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-      end if
-
-      ! Form Jacobian in reduced space
-      ! -------------------------------
-      ! Note: Arbig always contains the components of the Jacobian constructed at the given time,
-      !       and it is allocated such that there is room for more elements.
-      !       Ar below will contain the same elements but with the current dimensions.
-
-      call mem_alloc(Arbig,DECinfo%ccresp%MaxSubspace,DECinfo%ccresp%MaxSubspace)
-      mem = mem + DECinfo%ccresp%MaxSubspace*DECinfo%ccresp%MaxSubspace
-      Arbig=0.0_realk
-      do j=1,M
-         do i=1,M
-            ! Note that b(i) and Ab(i) both have structures (singles, doubles).
-            ! The reduced matrix is the dotproduct <b(i),Ab(j)>,
-            ! and it therefore becomes a sum of dot products of the singles
-            ! and doubles components
-            if(DECinfo%ccresp%Lhtr) then
-               ! For left-hand transformation, Ab is really b^T A where
-               ! b^T is a row vector and A is a matrix. We therefore effectively
-               ! get entry (j,i) of the reduced Jacobian when we calculate b(i) "dot" Ab(j) which is
-               ! really equal to {b^T A}(j) b(i).
-               ! (***)
-               Arbig(j,i) = tensor_ddot(b1(i),Ab1(j))
-               if (use_doubles) Arbig(j,i) = Arbig(j,i) + tensor_ddot(b2(i),Ab2(j))
-            else
-               Arbig(i,j) = tensor_ddot(b1(i),Ab1(j))
-               if (use_doubles) Arbig(i,j) = Arbig(i,j) + tensor_ddot(b2(i),Ab2(j))
-            end if
-         end do
-      end do
-
-
-
-      ! ***************************************************************************************
-      ! *                                MAIN SOLVER ITERATIONS                               *
-      ! ***************************************************************************************
-
-      if (pl>0) then
-         write(DECinfo%output,'(//,X,a)') 'JAC ********************************************************'
-         write(DECinfo%output,'(1X,a)') 'JAC        Information for Jacobian eigenvalue solver       '
-         write(DECinfo%output,'(1X,a)') 'JAC        ------------------------------------------       '
-         write(DECinfo%output,'(1X,a)') 'JAC '
-         write(DECinfo%output,*) 'JAC Number of eigenvalues      ',k
-         write(DECinfo%output,*) 'JAC Initial subspace dimension ',M
-         write(DECinfo%output,*) 'JAC Maximum subspace dimension ',maxnumeival
-         write(DECinfo%output,'(1X,a)') 'JAC '
-         write(DECinfo%output,'(1X,a)') 'JAC Start guess for eigenvalues'
-         write(DECinfo%output,'(1X,a)') 'JAC ---------------------------'
-         do i=1,k
-            if(singleex(i)) then
-               write(DECinfo%output,'(1X,a,i7,g20.10,1X,a)') 'JAC ',i,lambdaREAL(i), '  (singles ex.)'
-            else
-               write(DECinfo%output,'(1X,a,i7,g20.10,1X,a)') 'JAC ',i,lambdaREAL(i), '  (doubles ex.)'
-            end if
-         end do
-         write(DECinfo%output,'(1X,a)') 'JAC '
-         write(DECinfo%output,'(1X,a)') 'JAC ********************************************************'
-         write(DECinfo%output,'(1X,a)') 'JAC'
-         write(DECinfo%output,'(1X,a)') 'JAC Jacobian eigenvalue solver'
-         write(DECinfo%output,'(1X,a)') 'JAC'
-         write(DECinfo%output,'(1X,a)') 'JAC Which   Subspace     Eigenvalue           Residual       Conv?  '
-
-      end if
-      if (use_doubles) singlescomp = 0.0_realk
-      call mem_dealloc(lambdaREAL)
-
-      if (pl>1) then
-         tlabel = "JAC-TIME: Get first Jacobian matrix"
-         call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+      else
+         call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,Co,Cv,xv,yo, &
+            & eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival,ccmodel,mylsitem, &
+            & use_doubles,singleex,pl+1,iter,targid,singlescomp=singlescomp,Refx=refx)
+        
+         ! final print of excitation energies
+         ! ----------------------------------
+         if (DECinfo%do_lofex) then
+            DECinfo%lofex%exci = eival(1)
+         else
+            call print_cc_excit(ccmodel,nexc,eival(1:nexc),singlescomp=singlescomp(1:nexc))
+         end if
       end if
 
 
-      SolverLoop: do iter=1,DECinfo%ccresp%MaxIter
+      ! compute overlap of optimized vector with CIS/TDHF vector for lofex
+      if (DECinfo%do_lofex) then
+         call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),eival,Uo,Uv,Co,Cv, &
+            & read_file,frag)
 
-         ! Copy elements of reduced Jacobian into array having the proper dimensions
-         ! -------------------------------------------------------------------------
-         call mem_alloc(Ar,M,M)
-         do j=1,M
-            do i=1,M
-               Ar(i,j) = Arbig(i,j)
-            end do
-         end do
+         ! normalize read vector
+         call print_norm(b1(1),nrm=bnorm,returnsquared=.false.)
+         sc = 1.0_realk/bnorm
+         call tensor_scale(b1(1),sc)
 
-
-         ! Diagonalize reduced matrix Ar
-         ! -----------------------------
-         ! A alphaR = lambda alphaR
-         ! alphaL A = alphaL lambda
-         ! lambda is a diagonal matrix with eigenvalues on the diagonal
-         ! 
-         ! Note: We only consider real part of lambda! Imaginary part is simply removed
-         ! but a warning is issued if the imaginary part is sizable.
-         call mem_alloc(alphaR,M,M)
-         call mem_alloc(alphaL,M,M)
-         call mem_alloc(lambdaREAL,M)
-         call mem_alloc(lambdaIMAG,M)
-         call solve_nonsymmetric_eigenvalue_problem_unitoverlap(M,Ar,lambdaREAL,&
-              & lambdaIMAG,alphaR,alphaL)
-         eival(1:k) = lambdaREAL(1:k)
-         call mem_dealloc(Ar)
-
-         ! Any imaginary eigenvalue component? Print a warning if this is the case.
-         call ccsd_eigenvalue_check(k,M,lambdaREAL,lambdaIMAG)
-
-
-         ! NOTE: In general, for the Jacobian A we have:
-         !
-         ! A R = lambda A R 
-         ! L A = lambda L A
-         !
-         ! where A is a matrix, R/L is the right/left column/row eigenvector for eigenvalue lambda. 
-         ! For left/right eigenvectors, we need to work with left/right eigenvalues.
-         call mem_alloc(alpha,M,M)
-         do j=1,M
-            do i=1,M
-               if(DECinfo%ccresp%Lhtr) then
-                  alpha(i,j) = alphaL(i,j)
-               else
-                  alpha(i,j) = alphaR(i,j)
-               end if
-            end do
-         end do
-         call mem_dealloc(alphaR)
-         call mem_dealloc(alphaL)
-
-
-         ! Save current subspace dimension
-         Mold = M
-
-         if (pl>1) then
-            write(tlabel,'(a,i3)') "JAC-TIME: Solve reduce eigenvalue problem | it:",iter
-            call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-         end if
-
-         ! Residual, preconditioning and new trial vectors
-         ! -----------------------------------------------
-         ! Note. Here we check for k residuals (p=1,k), while in J. Comp. Phys. 17, 87 (1975)
-         ! only the k'th eigenvalue is considered.
-         ExcitationEnergyLoop: do p=1,k
-
-
-            ! Current optimal eigenvector bopt for eigenvalue p:
-            ! ''''''''''''''''''''''''''''''''''''''''''''''''''
-            ! bopt = sum_i^M alpha(i,p) b(i) 
-            ! 
-            ! Residual q:
-            ! '''''''''''
-            ! q = A bopt - eival bopt
-            ! 
-            ! Residual contains two components: singles (q1) and doubles (q2)
-            ! 
-            call tensor_zero(q1)
-            call tensor_zero(bopt1)
-            if (use_doubles) then
-               call tensor_zero(q2)
-               call tensor_zero(bopt2)
-            end if
-
-            ! TODO: call dgemms instead
-            do i=1,Mold
-               ! Update A bopt part
-               call tensor_add(q1,alpha(i,p),Ab1(i))
-               if (use_doubles) call tensor_add(q2,alpha(i,p),Ab2(i))
-
-               ! Calculate bopt
-               call tensor_add(bopt1,alpha(i,p),b1(i))
-               if (use_doubles) call tensor_add(bopt2,alpha(i,p),b2(i))
-            end do
-
-
-            ! Residual: A bopt - eival bopt  
-            ! q = q + fac * bopt
-            fac = - lambdaREAL(p)
-            call tensor_add(q1,fac,bopt1)
-            if (use_doubles) then
-               call tensor_add(q2,fac,bopt2)
-
-               ! Singles component of optimal vector: |bopt1| / |bopt|
-               call print_norm(bopt1,nrm=tmp1,returnsquared=.true.)
-               tmp2 = SD_dotproduct(bopt1,bopt2)
-               singlescomp(p) = (sqrt(tmp1) / sqrt(tmp2) )*100.0_realk
-            end if
-
-            ! Residual norm
-            if (use_doubles) then
-               res(p) = SD_dotproduct(q1,q2)
-               res(p) = sqrt(res(p))
-            else
-               call print_norm(q1,nrm=res(p),returnsquared=.false.)
-            end if
-
-            ! Check for convergence
-            conv(p) = (res(p)<DECinfo%ccresp%Thres) 
-            if (pl>0) then
-               write(DECinfo%output,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
-                  & 'JAC',p,M,lambdaREAL(p),res(p),conv(p)
-            end if
-
-            if(conv(p)) then
-               ! Do not include new vectors for eigenvalue p if it is already converged
-               cycle ExcitationEnergyLoop
-            else
-               ! Update M
-               M=M+1
-            end if
-
-            ! Sanity check for dimensions
-            if(M > DECinfo%ccresp%MaxSubspace) then
-               call lsquit('ccsd_eigenvalue_solver: M is too large! Not possible to extend subspace!',-1)
-            end if
-
-            ! Preconditioning
-            if(DECinfo%ccresp%Precond) then
-               call precondition_jacobian_residual(no,nv,eocc,evir,lambdaREAL(p), &
-                  & q1,q2,zeta1,zeta2,use_doubles)
-            else
-               ! Simply copy elements
-               zeta1%elm2 = q1%elm2
-               if (use_doubles) zeta2%elm4 = q2%elm4
-            end if
-
-            ! Component of precondioned residual orthogonal to current trial vectors:
-            !
-            ! b(M) = [ 1 - sum_{i=1}^{M-1} b(i) b(i)^T ] zeta
-            !
-            call tensor_minit(b1(M),[nv,no],2)
-            call tensor_zero(b1(M))
-            ! b(M) = zeta
-            call tensor_add(b1(M),1.0_realk,zeta1)
-            if (use_doubles) then
-               call tensor_minit(b2(M),[nv,no,nv,no],4)
-               call tensor_zero(b2(M))
-               ! b(M) = zeta
-               call tensor_add(b2(M),1.0_realk,zeta2)
-            end if
-
-            do i=1,M-1
-               ! b(i)^T zeta  (just a number when b(i) and zeta are considered as vectors)
-               bTzeta = -tensor_ddot(b1(i),zeta1)
-               if (use_doubles) bTzeta = bTzeta - tensor_ddot(b2(i),zeta2)
-               ! b(M) += - b(i) { b(i)^T zeta }
-               call tensor_add(b1(M),bTzeta,b1(i))
-               if (use_doubles) call tensor_add(b2(M),bTzeta,b2(i))
-            end do
-
-            ! Normalize b(M)
-            if (use_doubles) then
-               bnorm = SD_dotproduct(b1(M),b2(M))
-               bnorm = sqrt(bnorm)
-            else
-               call print_norm(b1(M),nrm=bnorm,returnsquared=.false.)
-            end if
-            if(bnorm < 0.1_realk*DECinfo%ccresp%Thres) then
-               ! Retreat! The norm of the new b vector is an order of magnitude smaller
-               ! than the desired convergence threshold, and we choose not to include the new b vector.
-               ! The components spanned by the new b vector were 
-               ! probably included by the b vector of one of the other excitation energies.
-               ! Reset M and deallocate b1 and b2 again.
-               call tensor_free(b1(M))
-               if (use_doubles) call tensor_free(b2(M))
-               M = M-1
-               if (pl>0) then
-                  write(DECinfo%output,'(1X,a,2i7)') &
-                     & 'WARNING: Zero norm after projection for exci/iter', p,iter
-                  cycle ExcitationEnergyLoop
-               end if
-            end if
-
-            sc = 1.0_realk/bnorm
-            call tensor_scale(b1(M),sc)
-            if (use_doubles) call tensor_scale(b2(M),sc)
-
-            if (pl>1) then
-               write(tlabel,'(a,i3,a,i3)') "JAC-TIME: residual part | it:",iter," | exc:",p
-               call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-            end if
-
-            ! Form Ab(M)
-            call tensor_minit(Ab1(M),[nv,no],2)
-            if (use_doubles) call tensor_minit(Ab2(M),[nv,no,nv,no],4)
-
-            if(DECinfo%ccresp%Lhtr) then
-               select case (ccmodel)
-               case (MODEL_CCSD)
-                  call cc_jacobian_lhtr(mylsitem,Co,Cv,xo,xv,yo,yv,t1fock,&
-                     & t1,t2,b1(M),b2(M),Ab1(M),Ab2(M))
-               case default
-                  print *, "ERROR(eigenvalue solver): Left hand transformation not&
-                     & implemented for input cc model",DECinfo%cc_models(ccmodel)
-                  call lsquit("eigenvalue solver: Left hand transformation not&
-                     & implemented for input cc model",DECinfo%output)
-               end select
-            else
-               select case (ccmodel)
-               case (MODEL_CCSD,MODEL_MP2)
-                  call cc_jacobian_rhtr(mylsitem,xo,xv,yo,yv,t1,t2,b1(M),b2(M),Ab1(M),Ab2(M))
-               case (MODEL_RICC2)
-                  call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(M),t1,b1(M), &
-                     & xo%elm2,yv%elm2,xv%elm2,yo%elm2,refX,mylsitem,first=.false.)
-               case default
-                  print *, "ERROR(eigenvalue solver): right hand transformation not&
-                     & implemented for input cc model",DECinfo%cc_models(ccmodel)
-                  call lsquit("eigenvalue solver: right hand transformation not&
-                     & implemented for input cc model",DECinfo%output)
-               end select
-            end if
-
-            if (pl>1) then
-               write(tlabel,'(a,i3,a,i3)') "JAC-TIME: linear-trans. | it:",iter," | exc:",p
-               call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-            end if
-
-         end do ExcitationEnergyLoop
-
-         ! Free stuff
-         call mem_dealloc(alpha)
-         call mem_dealloc(lambdaREAL)
-         call mem_dealloc(lambdaIMAG)
-
-         ! Are all eigenvalues converged?
-         allconv = all(conv)
-         if(allconv) then
-            exit SolverLoop
-         end if
-
-         ! Calculate new blocks of reduced Jacobian matrix A with new M. A is:
-         !
-         !      |   A(1:Mold ,   1:Mold)       A(1:Mold ,   Mold+1:M)    |
-         ! A =  |   A(Mold+1:M , 1:Mold)       A(Mold+1:M , Mold+1:M)    |
-         ! 
-         ! A(1:Mold , 1:Mold) has already been calculated, while the other blocks are
-         ! calculated here.
-         ! 
-         ! Difference between right- and left transformations, see comment (***) above!
-         do i=1,M
-            do j=Mold+1,M
-               if(DECinfo%ccresp%Lhtr) then
-                  Arbig(j,i) = tensor_ddot(b1(i),Ab1(j))
-                  if (use_doubles) Arbig(j,i) = Arbig(j,i) + tensor_ddot(b2(i),Ab2(j))
-                  if(i/=j) then
-                     Arbig(i,j) = tensor_ddot(b1(j),Ab1(i))
-                     if (use_doubles) Arbig(i,j) = Arbig(i,j) + tensor_ddot(b2(j),Ab2(i))
-                  end if
-               else
-                  Arbig(i,j) = tensor_ddot(b1(i),Ab1(j)) 
-                  if (use_doubles) Arbig(i,j) = Arbig(i,j) + tensor_ddot(b2(i),Ab2(j))
-                  if(i/=j) then
-                     Arbig(j,i) = tensor_ddot(b1(j),Ab1(i))
-                     if (use_doubles) Arbig(j,i) = Arbig(j,i) + tensor_ddot(b2(j),Ab2(i))
-                  end if
-               end if
-            end do
-         end do
-
-         if (pl>1) then
-            write(tlabel,'(a,i3)') "JAC-TIME: get update Jacobian | it:",iter
-            call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-         end if
-
-      end do SolverLoop
-
-      if(.not. allconv) then
-         call lsquit('Jacobian eigenvalue solver did not converge!',-1)
+         overlap = dabs(tensor_ddot(bopt1(1),b1(1)))
+         DECinfo%lofex%overlap = overlap*overlap
       end if
 
 
@@ -3381,35 +2854,37 @@ contains
       if (.not.DECinfo%use_canonical) then
          call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=t1%elm1)
          if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]], [[2,2,2,2]], 4, 1)
+
+         !do i=1,nexc
+         !   call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=bopt1(i)%elm1)
+         !end do
          call tensor_free(Uo)
          call tensor_free(Uv)
       end if
 
+      ! write singles eigenvectors to disk 
+      ! ----------------------------------
+      !call cc_write_singles_vector(bopt1(1:nexc),nexc,eival(1:nexc))
 
-      do i=1,M
+      do i=1,nexc
+         call tensor_free(bopt1(i))
+      end do
+      do i=1,subdim
          call tensor_free(b1(i))
-         call tensor_free(Ab1(i))
          if (use_doubles) then
             call tensor_free(b2(i))
-            call tensor_free(Ab2(i))
          end if
       end do
+      call mem_dealloc(bopt1)
       call mem_dealloc(b1)
-      call mem_dealloc(Ab1)
 
+      call mem_dealloc(eival)
       call mem_dealloc(eocc)
       call mem_dealloc(evir)
       call mem_dealloc(singleex)
-      call mem_dealloc(res)
-      call mem_dealloc(conv)
-      call mem_dealloc(Arbig)
-      call tensor_free(zeta1)
-      call tensor_free(q1)
-      call tensor_free(bopt1)
-      call tensor_free(xo)
+      call mem_dealloc(singlescomp)
       call tensor_free(xv)
       call tensor_free(yo)
-      call tensor_free(yv)
       call tensor_free(t1fock)
       call tensor_free(Co)
       call tensor_free(Cv)
@@ -3418,9 +2893,6 @@ contains
       end if
       if (use_doubles) then
          call mem_dealloc(b2)
-         call mem_dealloc(Ab2)
-         call tensor_free(zeta2)
-         call tensor_free(q2)
          call tensor_free(bopt2)
       end if
 
@@ -3433,13 +2905,754 @@ contains
          call time_start_phase(PHASE_INIT,ttot=ttot,labelttot=tlabel)
       end if
 
-    end subroutine ccsd_eigenvalue_solver
+    end subroutine cc_response_solver
+
+   
+    !> \brief  Wrapper to Davidson solver for non linear eigenvalue problems
+    !> \author Pablo Baudin
+    !> \date   Nov. 2015
+    subroutine non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
+            & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival, &
+            & ccmodel,mylsitem,use_doubles,singleex,pl,targid,refX)
+
+      implicit none
+
+      !> Number of atomic/occupied/virtual orbitals
+      integer,intent(in) :: nb,no,nv
+      !> Max size of subspace
+      integer, intent(in) :: maxnumeival
+      !> Number of requested excitation energies
+      integer, intent(in) :: nexc
+      !> Size of davidson subspace
+      integer, intent(inout) :: subdim
+      !> (pseudo)-canonical MO coefficients
+      !> (in practice these are intent(in))
+      type(tensor), intent(inout) :: Co,Cv
+      !> (pseudo)-canonical T1-transformed MO coefficients
+      !> (in practice these are intent(in))
+      type(tensor), intent(inout) :: yo,xv
+      !> (pseudo)-canonical orbital energies
+      real(realk), intent(in) :: eocc(no), evir(nv)
+      !> T1-transformed AO fock matrix
+      type(tensor), intent(in) :: t1fock
+      !> Singles and doubles amplitudes
+      !> (effectively intent(in) but need to be intent(inout) for practical purposes)
+      type(tensor),intent(inout) :: t1,t2
+      !> Singles and doubles trial and optimized vectors
+      type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
+      type(tensor),intent(inout) :: bopt1(nexc), bopt2
+      !> Guess (in) and optimized (out) excitation energies
+      real(realk), intent(inout) :: eival(subdim)
+      !> coupled cluster model
+      integer, intent(in) :: ccmodel
+      !> LS item structure
+      type(lsitem), intent(inout) :: MyLsItem
+      !> Does ccmodel use doubles?
+      logical, intent(in) :: use_doubles
+      !> part of singles in excitation vector
+      logical, intent(in) :: singleex(subdim)
+      !> print level
+      integer, intent(in) :: pl
+      !> index for target excited state in trial space
+      integer, intent(inout) :: targid
+      !> Reference excitation energy for effective Jacobian only
+      real(realk), intent(inout) :: RefX
+
+      real(realk), pointer :: final_eival(:)
+      real(realk) :: dif, sc, bnorm
+      integer :: i, iexc, macroiter, microiter
+      logical :: converged
+
+
+      call mem_alloc(final_eival,nexc)
+      final_eival = 0.0e0_realk
+
+      ! make sure that lofex starting eigenvalue is either
+      ! the TDSCF one or the one from previous lofex iter
+      if (DECinfo%do_lofex) eival(targid) = DECinfo%lofex%exci
+
+      if (subdim/=nexc) call lsquit("non-linear Davidson solver require init subspace&
+         & to have dimension nexcit",DECinfo%output)
+
+      ! Print header
+      ! ------------
+      write(DECinfo%output,'(//,x,a)') '----------------------------'
+      write(DECinfo%output,'(x,a)')   '  Coupled-cluster Jacobian  '
+      write(DECinfo%output,'(x,a)')   '----------------------------'
+      write(DECinfo%output,'(/,x,a,e10.3)') 'Self-consistency threshold = ',DECinfo%ccresp%macroThr
+      write(DECinfo%output,'(/,x,a)') '### Starting Davidson Macro-iterations'
+      write(DECinfo%output,'(x,a)')   '### ----------------------------------'
+      write(DECinfo%output,'(x,a)')   '###'
+      write(DECinfo%output,'(x,a)')   '### State no.  Macro-it   # Micro-it  delta(freq.)     freq. (a.u.)'
+      print '(/,x,a)', '### Starting Davidson Macro-iterations'
+      print '(x,a)',   '### ----------------------------------'
+      print '(x,a)',   '###'
+      print '(x,a)',   '### State no.  Macro-it   # Micro-it  delta(freq.)     freq. (a.u.)'
+
+
+      ! Loop over excitation energies
+      ! -----------------------------
+      do iexc=1,nexc
+
+         write(DECinfo%output,'(x,a)') '### ---------------------------------------------------------------'
+         print '(x,a)', '### ---------------------------------------------------------------'
+
+
+         ! Macroiteration loops until self-consistency
+         ! -------------------------------------------
+         do macroiter=1,DECinfo%ccresp%macro_maxit
+
+
+            Refx = eival(iexc)
+            targid = iexc
+
+            ! Solve eigenvalue problem for given freq
+            ! ---------------------------------------
+            call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
+               & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival, &
+               & ccmodel,mylsitem,use_doubles,singleex,pl,microiter,targid,Refx=Refx)
+
+            ! check convergence
+            ! -----------------
+            dif = abs(Refx-eival(iexc))
+            write(DECinfo%output,'(x,a,3x,i3,8x,i3,10x,i3,4x,e13.6,5x,f11.8)') &
+               & '###',targid,macroiter,microiter,dif,eival(iexc)
+            print '(x,a,3x,i3,8x,i3,10x,i3,4x,e13.6,5x,f11.8)', &
+               & '###',targid,macroiter,microiter,dif,eival(iexc)
+            if (dif < DECinfo%ccresp%macrothr) then
+               converged = .true.
+               exit
+            end if
+
+            ! copy optimized vector to trial space
+            ! ------------------------------------
+            do i=nexc+1,subdim
+               call tensor_free(b1(i))
+               if (use_doubles) call tensor_free(b2(i))
+            end do
+            do i=1,nexc
+               call tensor_cp_data(bopt1(i),b1(i))
+            end do
+            subdim = nexc
+
+
+         end do
+
+         ! Check convergence
+         ! -----------------
+         if (.not. converged) then
+            call lsquit("non_linear_davidson_solver did not converged!",DECinfo%output)
+         end if
+
+         final_eival(iexc) = eival(iexc)
+      end do
+
+      ! copy back converged eigenvalues to eival
+      eival(1:nexc) = final_eival
+      call mem_dealloc(final_eival)
+
+
+    end subroutine non_linear_davidson_ccsolver
+
+
+    ! Notation and implementation is exactly like p. 91 of J. Comp. Phys. 17, 87 (1975), 
+    ! except that we may solve for more than one eigenvalue at the same time.
+    ! Also the convergence check is different and simply based on the residual.
+    subroutine standard_davidson_ccsolver(nb,no,nv,maxnumeival,k,M,Co,Cv,xv,yo,eocc,evir, &
+          & t1fock,t1,t2,b1,b2,bopt1,bopt2,eival,ccmodel,mylsitem,use_doubles,singleex,pl, &
+          & iter,targid,singlescomp,refX)
+
+       implicit none
+
+       !> Number of atomic/occupied/virtual orbitals
+       integer,intent(in) :: nb,no,nv
+       !> Max size of subspace
+       integer, intent(in) :: maxnumeival
+       !> Number of requested excitation energies
+       integer, intent(in) :: k
+       !> Size of davidson subspace
+       integer, intent(inout) :: M
+       !> (pseudo)-canonical MO coefficients
+       !> (in practice these are intent(in))
+       type(tensor), intent(inout) :: Co,Cv
+       !> (pseudo)-canonical T1-transformed MO coefficients
+       !> (in practice these are intent(in))
+       type(tensor), intent(inout) :: yo,xv
+       !> (pseudo)-canonical orbital energies
+       real(realk), intent(in) :: eocc(no), evir(nv)
+       !> T1-transformed AO fock matrix
+       type(tensor), intent(in) :: t1fock
+       !> Singles and doubles amplitudes
+       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
+       type(tensor),intent(inout) :: t1,t2
+       !> Singles and doubles trial and optimized vectors
+       type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
+       type(tensor),intent(inout) :: bopt1(k), bopt2
+       !> Guess (in) and optimized (out) excitation energies
+       real(realk), intent(inout) :: eival(M)
+       !> coupled cluster model
+       integer, intent(in) :: ccmodel
+       !> LS item structure
+       type(lsitem), intent(inout) :: MyLsItem
+       !> Does ccmodel use doubles?
+       logical, intent(in) :: use_doubles
+       !> part of singles in excitation vector
+       logical, intent(in) :: singleex(M)
+       !> print level
+       integer, intent(in) :: pl
+       !> number of davidson iteration (out)
+       integer, intent(inout) :: iter
+       !> index of target excited state (LoFEx only)
+       integer, intent(inout) :: targid
+       !> part of singles in excitation vector
+       real(realk), intent(inout), optional :: singlescomp(k)
+       !> Reference excitation energy for effective Jacobian only
+       real(realk), intent(in), optional :: RefX
+
+       real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc,overlap,overtmp
+       real(realk), pointer :: Arbig(:,:),alphaR(:,:),alphaL(:,:),Ar(:,:),alpha(:,:)
+       real(realk), pointer :: res(:),lambdaREAL(:), lambdaIMAG(:)
+       type(tensor), pointer :: Ab1(:),Ab2(:)
+       type(tensor) :: q1,zeta1,q2,zeta2,btmp
+       integer :: Mold,p,i,j,oldtarg, idx
+       logical, pointer :: conv(:)
+       logical :: allconv
+
+       ! For timings
+       real(realk) :: dtw, ttot
+       character(80) :: tlabel
+
+
+       ! Sanity check: Orthonormalize trial vectors
+       ! ------------------------------------------
+       do i=1,M
+          ! Normalize b(i)
+          if (use_doubles) then
+             bnorm = SD_dotproduct(b1(i),b2(i))
+             bnorm = sqrt(bnorm)
+          else
+             call print_norm(b1(i),nrm=bnorm,returnsquared=.false.)
+          end if
+
+          sc = 1.0_realk/bnorm
+          call tensor_scale(b1(i),sc)
+          if (use_doubles) call tensor_scale(b2(i),sc)
+
+          do j=i+1,M
+             ! remove component in b(i) direction
+             bTzeta = -tensor_ddot(b1(j),b1(i))
+             if (use_doubles) bTzeta = bTzeta - tensor_ddot(b2(j),b2(i))
+             call tensor_add(b1(j),bTzeta,b1(i))
+             if (use_doubles) call tensor_add(b2(j),bTzeta,b2(i))
+          end do
+       end do
+       
+       ! keep track of which vector is the target vector in trial space
+       oldtarg = targid
+
+
+       ! Allocate space for residual-related stuff
+       ! -----------------------------------------
+       call tensor_minit(btmp,[nv,no],2)
+       call tensor_minit(q1,[nv,no],2)
+       call tensor_minit(zeta1,[nv,no],2)
+       if (use_doubles) then
+          call tensor_minit(q2,[nv,no,nv,no],4)
+          call tensor_minit(zeta2,[nv,no,nv,no],4)
+       end if
+       call mem_alloc(res,k)
+       call mem_alloc(conv,k)
+       conv=.false.
+       allconv=.false.
+
+       call mem_alloc(Ab1,maxnumeival)
+       if (use_doubles) then
+          call mem_alloc(Ab2,maxnumeival)
+       end if
+       do i=1,M
+          call tensor_minit(Ab1(i),[nv,no],2)
+          if (use_doubles) then
+             call tensor_minit(Ab2(i),[nv,no,nv,no],4)
+             call tensor_zero(Ab2(i))
+          end if
+       end do
+
+       ! Set real part of reduced eigenvalue problem to guessed eigenvalues
+       call mem_alloc(lambdaREAL,M)
+       lambdaREAL = eival
+       call mem_alloc(Arbig,maxnumeival,maxnumeival)
+
+       if (pl>1) then
+          tlabel = "JAC-TIME: Initialization"
+          call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
+       end if
+
+
+       ! ***************************************************************************************
+       ! *                                MAIN SOLVER ITERATIONS                               *
+       ! ***************************************************************************************
+
+       if (pl>0) then
+          write(DECinfo%output,'(//,X,a)') 'JAC ********************************************************'
+          write(DECinfo%output,'(1X,a)') 'JAC        Information for Jacobian eigenvalue solver       '
+          write(DECinfo%output,'(1X,a)') 'JAC        ------------------------------------------       '
+          write(DECinfo%output,'(1X,a)') 'JAC '
+          write(DECinfo%output,*) 'JAC Number of eigenvalues      ',k
+          write(DECinfo%output,*) 'JAC Initial subspace dimension ',M
+          write(DECinfo%output,*) 'JAC Maximum subspace dimension ',maxnumeival
+          write(DECinfo%output,'(1X,a)') 'JAC '
+          write(DECinfo%output,'(1X,a)') 'JAC Start guess for eigenvalues'
+          write(DECinfo%output,'(1X,a)') 'JAC ---------------------------'
+          do i=1,k
+             if(singleex(i)) then
+                write(DECinfo%output,'(1X,a,i7,g20.10,1X,a)') 'JAC ',i,lambdaREAL(i), '  (singles ex.)'
+             else
+                write(DECinfo%output,'(1X,a,i7,g20.10,1X,a)') 'JAC ',i,lambdaREAL(i), '  (doubles ex.)'
+             end if
+          end do
+          write(DECinfo%output,'(1X,a)') 'JAC '
+          write(DECinfo%output,'(1X,a)') 'JAC ********************************************************'
+          write(DECinfo%output,'(1X,a)') 'JAC'
+          write(DECinfo%output,'(1X,a)') 'JAC Jacobian eigenvalue solver'
+          write(DECinfo%output,'(1X,a)') 'JAC'
+          write(DECinfo%output,'(1X,a)') 'JAC Which   Subspace     Eigenvalue           Residual       Conv?  '
+
+       end if
+       if (use_doubles) singlescomp = 0.0_realk
+       call mem_dealloc(lambdaREAL)
+
+
+       Mold=0
+       SolverLoop: do iter=1,DECinfo%ccresp%MaxIter
+
+          ! Get linear transformed vectors:
+          ! -------------------------------
+          do i=Mold+1,M
+             if(DECinfo%ccresp%Lhtr) then
+                select case (ccmodel)
+                case (MODEL_CCSD)
+                   call cc_jacobian_lhtr(mylsitem,Co,Cv,Co,xv,yo,Cv,t1fock,&
+                      & t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
+                case default
+                   print *, "ERROR(eigenvalue solver): Left hand transformation not&
+                      & implemented for input cc model",DECinfo%cc_models(ccmodel)
+                   call lsquit("eigenvalue solver: Left hand transformation not&
+                      & implemented for input cc model",DECinfo%output)
+                end select
+             else
+                select case (ccmodel)
+                case (MODEL_CCSD,MODEL_MP2)
+                   call cc_jacobian_rhtr(mylsitem,Co,xv,yo,Cv,t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
+                case (MODEL_RICC2)
+                   call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),Co%elm2,Cv%elm2, &
+                      & xv%elm2,yo%elm2,refX,mylsitem,first=(iter==1),t1fock=t1fock)
+                case default
+                   print *, "ERROR(eigenvalue solver): right hand transformation not&
+                      & implemented for input cc model",DECinfo%cc_models(ccmodel)
+                   call lsquit("eigenvalue solver: right hand transformation not&
+                      & implemented for input cc model",DECinfo%output)
+                end select
+             end if
+
+          end do
+
+          ! Constructed reduced Jacobian
+          ! ----------------------------
+          Arbig=0.0_realk
+          do j=1,M
+             do i=1,M
+                ! Note that b(i) and Ab(i) both have structures (singles, doubles).
+                ! The reduced matrix is the dotproduct <b(i),Ab(j)>,
+                ! and it therefore becomes a sum of dot products of the singles
+                ! and doubles components
+                if(DECinfo%ccresp%Lhtr) then
+                   ! For left-hand transformation, Ab is really b^T A where
+                   ! b^T is a row vector and A is a matrix. We therefore effectively
+                   ! get entry (j,i) of the reduced Jacobian when we calculate b(i) "dot" Ab(j) which is
+                   ! really equal to {b^T A}(j) b(i).
+                   ! (***)
+                   Arbig(j,i) = tensor_ddot(b1(i),Ab1(j))
+                   if (use_doubles) Arbig(j,i) = Arbig(j,i) + tensor_ddot(b2(i),Ab2(j))
+                else
+                   Arbig(i,j) = tensor_ddot(b1(i),Ab1(j))
+                   if (use_doubles) Arbig(i,j) = Arbig(i,j) + tensor_ddot(b2(i),Ab2(j))
+                end if
+             end do
+          end do
+
+
+          ! Copy elements of reduced Jacobian into array having the proper dimensions
+          ! -------------------------------------------------------------------------
+          call mem_alloc(Ar,M,M)
+          do j=1,M
+             do i=1,M
+                Ar(i,j) = Arbig(i,j)
+             end do
+          end do
+
+
+          ! Diagonalize reduced matrix Ar
+          ! -----------------------------
+          ! A alphaR = lambda alphaR
+          ! alphaL A = alphaL lambda
+          ! lambda is a diagonal matrix with eigenvalues on the diagonal
+          ! 
+          ! Note: We only consider real part of lambda! Imaginary part is simply removed
+          ! but a warning is issued if the imaginary part is sizable.
+          call mem_alloc(alphaR,M,M)
+          call mem_alloc(alphaL,M,M)
+          call mem_alloc(lambdaREAL,M)
+          call mem_alloc(lambdaIMAG,M)
+          call solve_nonsymmetric_eigenvalue_problem_unitoverlap(M,Ar,lambdaREAL,&
+             & lambdaIMAG,alphaR,alphaL)
+          call mem_dealloc(Ar)
+
+          ! Any imaginary eigenvalue component? Print a warning if this is the case.
+          call cc_eigenvalue_check(k,M,lambdaREAL,lambdaIMAG)
+
+
+          ! NOTE: In general, for the Jacobian A we have:
+          !
+          ! A R = lambda A R 
+          ! L A = lambda L A
+          !
+          ! where A is a matrix, R/L is the right/left column/row eigenvector for eigenvalue lambda. 
+          ! For left/right eigenvectors, we need to work with left/right eigenvalues.
+          call mem_alloc(alpha,M,M)
+          do j=1,M
+             do i=1,M
+                if(DECinfo%ccresp%Lhtr) then
+                   alpha(i,j) = alphaL(i,j)
+                else
+                   alpha(i,j) = alphaR(i,j)
+                end if
+             end do
+          end do
+          call mem_dealloc(alphaR)
+          call mem_dealloc(alphaL)
+
+
+          ! Save current subspace dimension
+          Mold = M
+
+          if (pl>1) then
+             write(tlabel,'(a,i3)') "JAC-TIME: Solve reduce eigenvalue problem | it:",iter
+             call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+          end if
+
+
+          ! Calculate singles optimal eigenvectors 
+          ! --------------------------------------
+          if (DECinfo%do_lofex) then
+             overlap = 0.0e0_realk
+             boptlofex: do p=1,M
+
+                ! only one bopt1 should be allocated with lofex
+                call tensor_zero(btmp)
+                ! bopt = sum_i^M alpha(i,p) b(i) 
+                do i=1,Mold
+                   call tensor_add(btmp,alpha(i,p),b1(i))
+                end do
+
+                ! calculate overlap with target vector to check for root flipping
+                ! Normalize bopt1
+                call print_norm(btmp,nrm=bnorm,returnsquared=.false.)
+                sc = 1.0_realk/bnorm
+                call tensor_scale(btmp,sc)
+                overtmp = dabs(tensor_ddot(btmp,b1(oldtarg)))
+                overtmp = overtmp*overtmp
+
+                if (overtmp > overlap) then
+                   overlap = overtmp
+                   targid = p
+                   call tensor_cp_data(btmp,bopt1(1))
+                end if
+             end do boptlofex
+
+             ! check for root flipping
+             if (targid/=oldtarg) then
+                print *, "Root flipping in davidson solver, new/old&
+                   & target state",targid,oldtarg
+             end if
+          else
+             bopt: do p=1,k
+
+                call tensor_zero(bopt1(p))
+                ! bopt = sum_i^M alpha(i,p) b(i) 
+                do i=1,Mold
+                   call tensor_add(bopt1(p),alpha(i,p),b1(i))
+                end do
+
+             end do bopt
+          end if
+
+
+
+
+          ! Residual, preconditioning and new trial vectors
+          ! -----------------------------------------------
+          ! Note. Here we check for k residuals (p=1,k), while in J. Comp. Phys. 17, 87 (1975)
+          ! only the k'th eigenvalue is considered.
+          ExcitationEnergyLoop: do p=1,k
+
+
+             ! for lofex compute residual and new directions only for
+             ! the target eigenvalue (targid). But index p is still used 
+             ! for quantities of dimension k (i.e. one for lofex)
+             idx = p
+             if (DECinfo%do_lofex) idx = targid
+
+
+             ! Residual q:
+             ! '''''''''''
+             ! q = A bopt - eival bopt
+             ! 
+             ! Residual contains two components: singles (q1) and doubles (q2)
+             ! 
+             call tensor_zero(q1)
+             if (use_doubles) then
+                call tensor_zero(q2)
+                call tensor_zero(bopt2)
+             end if
+
+             do i=1,Mold
+                ! Update A bopt part
+                call tensor_add(q1,alpha(i,idx),Ab1(i))
+                if (use_doubles) then 
+                   call tensor_add(q2,alpha(i,idx),Ab2(i))
+                   call tensor_add(bopt2,alpha(i,idx),b2(i))
+                end if
+             end do
+
+
+             ! Residual: A bopt - eival bopt  
+             ! q = q + fac * bopt
+             fac = - lambdaREAL(idx)
+             call tensor_add(q1,fac,bopt1(p))
+             if (use_doubles) then
+                call tensor_add(q2,fac,bopt2)
+
+                ! Singles component of optimal vector: |bopt1| / |bopt|
+                call print_norm(bopt1(p),nrm=tmp1,returnsquared=.true.)
+                tmp2 = SD_dotproduct(bopt1(p),bopt2)
+                singlescomp(p) = (sqrt(tmp1) / sqrt(tmp2) )*100.0_realk
+             end if
+
+             ! Residual norm
+             if (use_doubles) then
+                res(p) = SD_dotproduct(q1,q2)
+                res(p) = sqrt(res(p))
+             else
+                call print_norm(q1,nrm=res(p),returnsquared=.false.)
+             end if
+
+
+             ! Check for convergence
+             conv(p) = (res(p)<DECinfo%ccresp%Thres) 
+             if (pl>0) then
+                write(DECinfo%output,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
+                   & 'JAC',idx,M,lambdaREAL(idx),res(p),conv(p)
+             end if
+             eival(p) = lambdaREAL(idx)
+
+             if(conv(p)) then
+                ! Do not include new vectors for eigenvalue p if it is already converged
+                cycle ExcitationEnergyLoop
+             else
+                ! Update M
+                M=M+1
+                !FIXME: implement restart with optimal vectors
+                if (M>maxnumeival) call lsquit("cc_eigenvalue_solver:: Jacobian dim &
+                   &dimension is too large",DECinfo%output)
+             end if
+
+             ! Sanity check for dimensions
+             if(M > maxnumeival) then
+                call lsquit('cc_eigenvalue_solver: M is too large! Not possible to &
+                &extend subspace!',DECinfo%output)
+             end if
+
+             ! Preconditioning
+             if(DECinfo%ccresp%Precond) then
+                call precondition_jacobian_residual(no,nv,eocc,evir,lambdaREAL(idx), &
+                   & q1,q2,zeta1,zeta2,use_doubles)
+             else
+                ! Simply copy elements
+                zeta1%elm2 = q1%elm2
+                if (use_doubles) zeta2%elm4 = q2%elm4
+             end if
+
+             ! Component of precondioned residual orthogonal to current trial vectors:
+             !
+             ! b(M) = [ 1 - sum_{i=1}^{M-1} b(i) b(i)^T ] zeta
+             !
+             call tensor_minit(b1(M),[nv,no],2)
+             call tensor_zero(b1(M))
+             ! b(M) = zeta
+             call tensor_add(b1(M),1.0_realk,zeta1)
+             if (use_doubles) then
+                call tensor_minit(b2(M),[nv,no,nv,no],4)
+                call tensor_zero(b2(M))
+                ! b(M) = zeta
+                call tensor_add(b2(M),1.0_realk,zeta2)
+             end if
+
+             ortho2: do j=1,100 !DECinfo%ccresp%MaxIter
+                do i=1,M-1
+                   ! b(i)^T zeta  (just a number when b(i) and zeta are considered as vectors)
+                   bTzeta = -tensor_ddot(b1(i),b1(M))
+                   if (use_doubles) bTzeta = bTzeta - tensor_ddot(b2(i),b2(M))
+                   ! b(M) += - b(i) { b(i)^T zeta }
+                   call tensor_add(b1(M),bTzeta,b1(i))
+                   if (use_doubles) call tensor_add(b2(M),bTzeta,b2(i))
+                end do
+
+
+                ! Normalize b(M)
+                if (use_doubles) then
+                   bnorm = SD_dotproduct(b1(M),b2(M))
+                   bnorm = sqrt(bnorm)
+                else
+                   call print_norm(b1(M),nrm=bnorm,returnsquared=.false.)
+                end if
+
+                sc = 1.0_realk/bnorm
+                call tensor_scale(b1(M),sc)
+                if (use_doubles) call tensor_scale(b2(M),sc)
+
+                if (bnorm>1.0e-1_realk) exit ortho2
+             end do ortho2
+
+
+
+             if (pl>1) then
+                write(tlabel,'(a,i3,a,i3)') "JAC-TIME: residual part | it:",iter," | exc:",idx
+                call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+             end if
+
+             ! Form Ab(M)
+             call tensor_minit(Ab1(M),[nv,no],2)
+             if (use_doubles) call tensor_minit(Ab2(M),[nv,no,nv,no],4)
+
+
+          end do ExcitationEnergyLoop
+
+          ! Free stuff
+          call mem_dealloc(alpha)
+          call mem_dealloc(lambdaREAL)
+          call mem_dealloc(lambdaIMAG)
+
+
+          ! Are all eigenvalues converged?
+          allconv = all(conv)
+
+          if(allconv) then
+             exit SolverLoop
+          end if
+
+       end do SolverLoop
+
+       if(.not. allconv) then
+          call lsquit('Jacobian eigenvalue solver did not converge!',-1)
+       end if
+
+
+       ! deallocate stuff
+       ! ----------------
+       call mem_dealloc(Arbig)
+       call tensor_free(btmp)
+       call tensor_free(q1)
+       call tensor_free(zeta1)
+       if (use_doubles) then
+          call tensor_free(q2)
+          call tensor_free(zeta2)
+       end if
+       call mem_dealloc(res)
+       call mem_dealloc(conv)
+
+       do i=1,M
+          call tensor_free(Ab1(i))
+          if (use_doubles) then
+             call tensor_free(Ab2(i))
+          end if
+       end do
+       call mem_dealloc(Ab1)
+       if (use_doubles) then
+          call mem_dealloc(Ab2)
+       end if
+
+    end subroutine standard_davidson_ccsolver
+
+
+    subroutine set_cc_davisdon_solver_dims(k,M,no,nv,maxnumeival,use_doubles)
+
+       implicit none
+       integer, intent(inout) :: k,M
+       integer, intent(in) :: no,nv
+       integer,intent(inout) :: maxnumeival
+       logical, intent(in) :: use_doubles
+       integer(kind=long) :: O,V,maxn
+
+       if (DECinfo%do_lofex) then
+          ! lofex targets only one eigenvalue at a time
+          k = 1
+          M = k
+       else
+          k = DECinfo%ccresp%nexcit
+          ! Size of zero-order orthonormal subspace M (M must be equal to or larger than k)
+          M = DECinfo%ccresp%InitialSubspace
+       end if
+
+       if(M==0) then
+          ! M was not set by input, set it equal to the number of requested excitation energies
+          M=DECinfo%ccresp%nexcit
+       else
+          ! M set by input, only modify it if it is too small
+          if(M < k) then
+             write(DECinfo%output,*) 'WARNING! Initial Jacobian subspace set to',M
+             M=DECinfo%ccresp%nexcit
+             write(DECinfo%output,*) 'WARNING! This is smaller than the number of excitation energies',M
+             write(DECinfo%output,*) 'WARNING! I overrule input and set initial Jacobian subspace to',M
+          end if
+       end if
+
+       ! Sanity check: Requested number of initial eigenvalues/start vectors is not
+       ! larger than the maximum possible number of singles+doubles excitations.
+       O = int(no,kind=long)
+       V = int(nv,kind=long)
+       if (use_doubles) then
+          ! Different unique exciations (i/=j and a/=b):
+          ! Singles: t_i^a  --> O*V
+          ! Doubles: t_ii^aa --> O*V
+          !          t_ij^aa --> O*(O-1)*V / 2
+          !          t_ii^ab --> O*V*(V-1) / 2
+          !          t_ij^ab --> O*(O-1)*V*(V-1) / 2
+          !          
+          ! Division by 2 is due to symmetry: t_ij^ab = t_ji^ba
+          ! 
+          maxn = O*V + O*V + O*(O-1)*V/2 + O*V*(V-1)/2 + O*(O-1)*V*(V-1)/2
+       else
+          ! Different unique exciations (i/=j and a/=b):
+          ! Singles: t_i^a  --> O*V
+          maxn = O*V
+       end if
+
+       maxnumeival = min(int(maxn,kind=4),DECinfo%ccresp%MaxSubspace)
+
+       if( M > maxnumeival) then
+          print *, 'Number of startvectors ', M
+          print *, 'Max number of eigenvalues ',maxnumeival
+          call lsquit('cc_eigenvalue_solver: Number of requested &
+             & start vectors is too large!',-1)
+       end if
+
+    end subroutine set_cc_davisdon_solver_dims
 
 
     subroutine print_cc_excit(ccmodel,nexc,eival,singlescomp)
 
        implicit none
-       integer, intent(in) :: nexc, ccmodel
+       integer, intent(in) :: ccmodel, nexc
        real(realk), intent(in) :: eival(nexc)
        real(realk), intent(in), optional :: singlescomp(nexc)
 
@@ -3526,12 +3739,11 @@ contains
     !> \date   Nov. 2015
     !
     !> We simply take the lowest M orbital energies differences in singles space. 
-    subroutine eigenvalue_startguess_singles(nb,mylsitem,M,no,nv,eocc,evir,b1,eival)
+    subroutine singles_startguess_orbs(nb,M,no,nv,eocc,evir,b1,eival)
 
       implicit none
 
       integer,intent(in) :: nb
-      type(lsitem) :: mylsitem
       !> Number of start vectors requested
       integer,intent(in) :: M
       !> Number of occupied/virtual orbitals in molecule
@@ -3559,7 +3771,7 @@ contains
          do a=1,nv
 
             ! Zero-order excitation energy (orbital difference)
-            ex = evir(a) - eocc(i) ! + 2.0_realk*gvoov%val(a,i,i,a) - gvvoo%val(a,a,i,i)
+            ex = evir(a) - eocc(i) 
 
             ! Is excitation energy lower than current maximum eigenvalue?
             if(ex < maxeival) then
@@ -3608,19 +3820,190 @@ contains
          eival(i) = mineivalS
 
          ! Singles vector - 1 in position of eigenvalue, zero elsewhere
-         ! Doubles vector - zero 
          b1(i)%elm2(s1(idxS),s2(idxS)) = 1.0_realk
 
       end do
 
-    end subroutine eigenvalue_startguess_singles
+    end subroutine singles_startguess_orbs
 
+
+    !> \brief:  Read starting guess from previous iterations or lower models
+    !> \author: Pablo Baudin
+    !> \date:   Jan. 2016
+    subroutine singles_startguess_from_files(M,no,nv,nb,b1,eival,Uo,Uv,Co,Cv,read_file,frag)
+
+       implicit none
+
+       !> Number of start vectors requested
+       integer,intent(in) :: M
+       !> Number of occupied/virtual orbitals in molecule
+       integer,intent(in) :: no,nv, nb
+       !> Singles components of start vectors
+       type(tensor),intent(inout) :: b1(M)
+       !> Eigenvalues for start vectors
+       real(realk),intent(inout) :: eival(M)
+       !> transformation matrices from local to canonical basis
+       type(tensor), intent(in) :: Uo, Uv
+       !> transformation matrices from atomic to canonical basis
+       type(tensor), intent(in) :: Co, Cv
+       !> Was information correctly read from file?
+       logical, intent(inout) :: read_file
+       !> DEC/LoFEx fragment
+       type(decfrag), intent(in), optional :: frag
+
+       real(realk), pointer :: e_read(:), x_read(:,:,:)
+       integer :: nexc, dim1, dim2, i, k, nread
+       integer :: io, fullio, iv, fulliv
+       integer :: funit
+       logical :: file_exists
+       character(25) :: filename
+
+       read_file = .false.
+
+       ! for lofex, M=1 but we need to read a number of vectors
+       ! corresponding to the target state in the whole space
+       ! which is given by DECinfo%ccresp%nexcit.
+       if (DECinfo%do_lofex) then
+          nread = DECinfo%ccresp%nexcit
+       else 
+          nread = M
+       end if
+
+       ! read vector from previous iterations CC2 vector:
+       ! ------------------------------------------------
+       filename = "exc_vec_cc2.restart"
+       inquire(file=filename,exist=file_exists)
+       if (file_exists) then
+
+          funit = -1
+          call lsopen(funit,filename,'unknown','unformatted')
+          rewind(funit)
+          ! Read information from file
+          read(funit) nexc, dim1, dim2
+          read_file = .true.
+          write(DECinfo%output,*) "Read CC2 start guess"
+
+          if ((dim1/=nv).or.(dim2/=no).or.(nexc<nread)) then
+             if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
+                &Reading CC2 starting guess failed, dimensions don't match"
+             read_file = .false.
+             call lsclose(funit,'KEEP')
+          end if
+       end if
+
+       ! Read converged vectors from TDHF if present and if CC2 vectors not read:
+       ! ------------------------------------------------------------------------
+       filename = "exc_vec_tdscf.restart"
+       inquire(file=filename,exist=file_exists)
+       if (file_exists.and.(.not.read_file)) then
+        
+          funit = -1
+          call lsopen(funit,filename,'unknown','unformatted')
+          rewind(funit)
+          ! Read information from file
+          read(funit) nexc, dim1, dim2
+          read_file = .true.
+          write(DECinfo%output,*) "Read TDSCF start guess"
+        
+          !if ((dim1/=nv).or.(dim2/=no).or.(nexc<nread)) then
+          if (nexc<nread) then
+             if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
+                &Reading TDSCF starting guess failed, dimensions don't match"
+             read_file = .false.
+             call lsclose(funit,'KEEP')
+          end if
+       end if
+
+
+       ! if one of the file was succesful then read vector 
+       ! and transform to canonical basis
+       ! -------------------------------------------------
+       if (read_file) then
+          call mem_alloc(e_read,nexc)
+          call mem_alloc(x_read,nexc,dim1,dim2)
+          read(funit) e_read
+          do i=1,nread
+             read(funit) x_read(i,:,:)
+          end do
+          call lsclose(funit,'KEEP')
+
+          ! keep only relevant information:
+          if (DECinfo%do_lofex.and.present(frag)) then
+             eival(1) = e_read(nread)
+             do io=1,no
+                fullio = frag%occAOSidx(io)
+                do iv=1,nv
+                   fulliv = frag%virtAOSidx(iv)
+                   b1(1)%elm2(iv,io) = x_read(nread,fulliv,fullio)
+                end do
+             end do
+
+             if (.not.DECinfo%use_canonical) then
+                ! convert vector to canonical basis
+                call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=b1(1)%elm1)
+             end if
+          else
+             do i=1,M
+                eival(i) = e_read(i)
+                b1(i)%elm2 = x_read(i,:,:)
+
+                if (.not.DECinfo%use_canonical) then
+                   ! convert vector to canonical basis
+                   call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=b1(i)%elm1)
+                end if
+             end do
+          end if
+
+          call mem_dealloc(e_read)
+          call mem_dealloc(x_read)
+       else
+          if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
+             &Reading starting guess failed, no known file available"
+       end if
+
+    end subroutine singles_startguess_from_files
+
+
+    !> \brief:  Write singles excitation vectors to disk
+    !> \author: Pablo Baudin
+    !> \date:   Jan. 2016
+    subroutine cc_write_singles_vector(b1,M,eival)
+
+       implicit none
+
+       !> Number of converged vector
+       integer,intent(in) :: M
+       !> Singles components of start vectors
+       type(tensor),intent(inout) :: b1(M)
+       !> Eigenvalues for start vectors
+       real(realk),intent(inout) :: eival(M)
+
+       integer :: funit, i
+       character(25) :: filename
+
+       funit = -1
+
+       ! CC2 vector (from previous iterations):
+       filename = "exc_vec_cc2.restart"
+       call lsopen(funit,filename,'unknown','unformatted')
+       rewind(funit)
+
+       ! Write information to file
+       write(funit) M, b1(1)%dims(1), b1(1)%dims(2)
+       write(funit) eival
+       do i=1,M
+          write(funit) b1(i)%elm2
+       end do
+       call lsclose(funit,'KEEP')
+
+    end subroutine cc_write_singles_vector
+    
 
     !> \brief Calculate start vector and associated eigenvalues for CCSD eigenvalue solver.
     !> We simply take the lowest M orbital energies differences in singles and doubles spaces. Correction - also add dominating two-electron integrals.
     !> \author Kasper Kristensen
     !> \date June 2015
-    subroutine ccsd_eigenvalue_solver_startguess(nb,mylsitem,xo_tensor,xv_tensor, &
+    subroutine cc_response_solver_startguess(nb,mylsitem,xo_tensor,xv_tensor, &
           & yo_tensor,yv_tensor,M,no,nv,eocc,evir,b1,b2,eival,singleex,use_doubles)
       implicit none
       integer,intent(in) :: nb
@@ -3649,10 +4032,10 @@ contains
 
       singleex=.true.
 
-      xo = array2_init([nb,no],xo_tensor%elm2)
-      xv = array2_init([nb,nv],xv_tensor%elm2)
-      yo = array2_init([nb,no],yo_tensor%elm2)
-      yv = array2_init([nb,nv],yv_tensor%elm2)
+      !xo = array2_init([nb,no],xo_tensor%elm2)
+      !xv = array2_init([nb,nv],xv_tensor%elm2)
+      !yo = array2_init([nb,no],yo_tensor%elm2)
+      !yv = array2_init([nb,nv],yv_tensor%elm2)
 
 
 
@@ -3803,21 +4186,21 @@ contains
          end do
       end if doubles
 
-      call array2_free(xo)
-      call array2_free(xv)
-      call array2_free(yo)
-      call array2_free(yv)
+      !call array2_free(xo)
+      !call array2_free(xv)
+      !call array2_free(yo)
+      !call array2_free(yv)
       !call array4_free(gvoov)
       !call array4_free(gvvoo)
 
-    end subroutine ccsd_eigenvalue_solver_startguess
+    end subroutine cc_response_solver_startguess
 
 
     !> The "reality" of CCSD eigenvalues and print warnings if any eigenvalue contains a significant
     !> imaginary component.
     !> \author Kasper Kristensen
     !> \date June 2015
-    subroutine ccsd_eigenvalue_check(k,M,lambdaREAL,lambdaIMAG)
+    subroutine cc_eigenvalue_check(k,M,lambdaREAL,lambdaIMAG)
       implicit none
       !> Number of target excitation energies
       integer,intent(in) :: k
@@ -3844,20 +4227,20 @@ contains
       ! Eigenvalues also present in subspace but which are not a target of calculation
       do i=k+1,M
          if( abs(lambdaIMAG(i))>eivalthr) then
-            !write(DECinfo%output,*) 'WARNING! Eigenvalue in subspace contains imaginary component!'
-            !write(DECinfo%output,*) 'WARNING! However, this is not a target eigenvalue'
-            !write(DECinfo%output,*) 'WARNING! so it is probably not a problem...'
-            !write(DECinfo%output,'(1X,a,i7)') 'Eigenvalue number:     ',i
-            !write(DECinfo%output,'(1X,a,2g20.10)') 'Real/imag components:  ',&
-            !     & lambdaREAL(i),lambdaIMAG(i)
+            write(DECinfo%output,*) 'WARNING! Eigenvalue in subspace contains imaginary component!'
+            write(DECinfo%output,*) 'WARNING! However, this is not a target eigenvalue'
+            write(DECinfo%output,*) 'WARNING! so it is probably not a problem...'
+            write(DECinfo%output,'(1X,a,i7)') 'Eigenvalue number:     ',i
+            write(DECinfo%output,'(1X,a,2g20.10)') 'Real/imag components:  ',&
+                 & lambdaREAL(i),lambdaIMAG(i)
          end if
       end do
 
-    end subroutine ccsd_eigenvalue_check
+    end subroutine cc_eigenvalue_check
 
 
     !> \brief Wrapper to calculate the necessary T1-transformed quantity used for
-    !> CCSD Jacobian eigenvalue problem.
+    !> CC Jacobian eigenvalue problem.
     !> Note: The tensors are also initialized here!
     !> \author Kasper Kristensen
     !> \date June 2015

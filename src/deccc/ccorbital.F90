@@ -29,7 +29,7 @@ module orbital_operations
   public :: GenerateOrbitals_driver,copy_orbital,&
        & get_number_of_orbitals_per_atom, which_fragments_to_consider,&
        & check_lcm_against_canonical, force_occupied_subsystemlocality,&
-       & check_occupied_subsystemlocality
+       & check_occupied_subsystemlocality, Get_matrix_for_lowdin_analysisFull
 
 contains
 
