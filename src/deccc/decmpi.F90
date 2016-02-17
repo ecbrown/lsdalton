@@ -3126,14 +3126,13 @@ contains
   !>
   !> Author:  Dmytro Bykov
   !> Date:    January 2016
-  subroutine get_slaves_ccsd_multipliers_parallel(rho1,rho2,tmp1,integral,&
+  subroutine get_slaves_ccsd_multipliers_parallel(rho1,rho2,integral,&
                                            &t1,t2,m1,m2,&
                                            &xo,yo,xv,yv,&
                                            &fo,iter)
      implicit none
 
      type(tensor),intent(inout) :: rho1,rho2
-     type(tensor),intent(inout) :: tmp1
      type(tensor),intent(inout) :: integral
      type(tensor),intent(inout) :: t1,t2,m1,m2
      !type(tensor),intent(in)    :: xo,yo,xv,yv
@@ -3163,7 +3162,6 @@ contains
      if(master)then
         addr1 = rho1%addr_p_arr
         addr2 = rho2%addr_p_arr
-        addr3 = tmp1%addr_p_arr
         addr4 = integral%addr_p_arr
         addr5 = t1%addr_p_arr
         addr6 = t2%addr_p_arr
@@ -3196,7 +3194,6 @@ contains
      if(.not.master)then
        rho1     = get_tensor_from_parr(addr1(infpar%lg_mynum+1))
        rho2     = get_tensor_from_parr(addr2(infpar%lg_mynum+1))
-       tmp1     = get_tensor_from_parr(addr3(infpar%lg_mynum+1))
        integral = get_tensor_from_parr(addr4(infpar%lg_mynum+1))
        t1       = get_tensor_from_parr(addr5(infpar%lg_mynum+1))
        t2       = get_tensor_from_parr(addr6(infpar%lg_mynum+1))

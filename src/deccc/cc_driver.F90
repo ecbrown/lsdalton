@@ -2293,10 +2293,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    ! initialize T1 matrices and fock transformed matrices for CC pp,pq,qp,qq
    if(CCmodel /= MODEL_MP2 .and. ccmodel /= MODEL_RPA&
      &.and. ccmodel /= MODEL_SOSEX) then
-      call tensor_minit(xo, occ_dims, 2, local=local, atype='LDAR', bg=bg )
-      call tensor_minit(yo, occ_dims, 2, local=local, atype='LDAR', bg=bg )
-      call tensor_minit(xv, virt_dims,2, local=local, atype='LDAR', bg=bg )
-      call tensor_minit(yv, virt_dims,2, local=local, atype='LDAR', bg=bg )
+      call tensor_minit(xo, occ_dims, 2, local=local, atype='REAR', bg=bg )
+      call tensor_minit(yo, occ_dims, 2, local=local, atype='REAR', bg=bg )
+      call tensor_minit(xv, virt_dims,2, local=local, atype='REAR', bg=bg )
+      call tensor_minit(yv, virt_dims,2, local=local, atype='REAR', bg=bg )
    end if
 
    ! allocate things
@@ -3598,7 +3598,6 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
 
 
       case( SOLVE_MULTIPLIERS )
-
          if (ccmodel == MODEL_CC2)then
             call lsquit("ERROR(ccsolver_get_residual): CC2 multipliers not implemented",-1)
          endif
@@ -3619,13 +3618,24 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             !call get_ccsd_multipliers_simple(omega1(use_i)%elm2,o2%elm4,m2%elm2&
             !   &,ml4%elm4,t1(use_i)%elm2,tl2%elm4,t1fock%elm2,xo%elm2,yo%elm2,xv%elm2,yv%elm2&
             !   &,no,nv,nb,MyLsItem)
-            call get_ccsd_multipliers_parallel(omega1(use_i),o2,m2&
+      !DEBUG DEBUG DEBUG
+      !call print_norm(m1,"m1 right 1:",print_=.true.)
+      call print_norm(o2,"o2 right 1:",print_=.true.)
+      !DEBUG DEBUG DEBUG
+            call get_ccsd_multipliers_parallel(omega1(use_i),o2,iajb,m2&
                 &,ml4,t1(use_i),tl2,t1fock,xo,yo,xv,yv&
                 &,no,nv,nb,iter,MyLsItem)
+      !DEBUG DEBUG DEBUG
+      !call print_norm(m1,"m1 right 2:",print_=.true.)
+      call print_norm(o2,"o2 right 2:",print_=.true.)
+      !DEBUG DEBUG DEBUG
          else
             print *,"The multipliers integral direct scheme is not implemented yet! Quitting..."
             stop 0
          endif
+
+         !DEBUG DEBUG DEBUG
+         print *,'Safely left get_ccsd_multipliers_parallel!'
 
          call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4])
          call tensor_free(o2)

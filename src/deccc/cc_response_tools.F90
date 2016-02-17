@@ -220,6 +220,7 @@ contains
 
      !Transform inactive Fock matrix into the different mo subspaces
      ! -> Foo
+
      call dgemm('t','n',no,nb,nb,1.0E0_realk,xo,nb,fo,nb,0.0E0_realk,w1,no)
      call dgemm('n','n',no,no,nb,1.0E0_realk,w1,no,yo,nb,0.0E0_realk,oof,no)
      ! -> Fov
@@ -285,6 +286,10 @@ contains
      !rho1 += w2(i a)^T
 
      call mat_transpose(no,nv,1.0E0_realk,w2,1.0E0_realk,rho1)
+     if( DECinfo%PL > 2) then
+        write(msg,*)"rho1 after (LT21I)"
+        call print_norm(rho1,int(ov,kind=8),msg)
+     endif
 
      !rho c - 1
      !-----
