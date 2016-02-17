@@ -143,6 +143,7 @@ contains
 
     ! ATOMIC VS. PAIR FRAGMENT
     ! ************************
+    fragment%pairesti=.false.
     IsThisAPairFragment: if(pairfrag) then
        if(DECinfo%PL>0) write(DECinfo%output,*) '-- Initializing pair fragment for atoms : ', fragment%EOSatoms
 
@@ -434,6 +435,7 @@ contains
     fragment%Eocc_err     = 0.0E0_realk
     fragment%Evir_err     = 0.0E0_realk
     fragment%Elag_err     = 0.0E0_realk
+    fragment%E_AFOC       = 0.0E0_realk
 
 
     ! Information related to singles amplitudes - only relevant for CC2 and CCSD
@@ -4485,9 +4487,11 @@ contains
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
     write(wunit) int(fragment%EOSatoms(1),kind=8)
+    print *, "dbg: writing my atom",int(fragment%EOSatoms(1),kind=8)
 
     ! Occupied AOS orbitals
     write(wunit) int(fragment%noccAOS,kind=8)
+    print *, "dbg: writing noccAOS",int(fragment%noccAOS,kind=8)
     write(wunit) int(fragment%occAOSidx,kind=8)
 
     ! virtupied AOS orbitals
@@ -4537,7 +4541,7 @@ contains
     end do
 
     !Only for Atomic Fragments 
-    IF(DECinfo%AFOC.AND.((.NOT.fragment%pairfrag).AND.(.NOT.fragment%pairesti)))THEN
+    IF(DECinfo%AFOC)THEN
        write(wunit) fragment%E_AFOC
     ENDIF
 
@@ -4615,6 +4619,7 @@ contains
 
     ! Open file
     call lsopen(funit,FileName,'OLD','UNFORMATTED')
+    rewind(funit)
 
     write(*,             '(" Restarting with ",I4," converged atomic fragments")')ndone
     write(DECinfo%output,'(" Restarting with ",I4," converged atomic fragments")')ndone
@@ -4626,6 +4631,11 @@ contains
        ! Note that MyAtom can therefore not be read again in fragment_read_data
        ! Don't use the backspace function, it does not work with stream files !!
        call read_64bit_to_int(funit,MyAtom)
+       print *, 'MyAtom = ', MyAtom
+
+       !do j=1,100
+       !   call read_64bit_to_int(funit,MyAtom)
+       !end do
 
        ! Sanity check
        ! ------------
@@ -4639,6 +4649,9 @@ contains
        end do FindAtom
        ! Check that we found atom in job list
        if(idx==0) then
+          print *, 'MyAtom = ', MyAtom
+          print *, 'idx in job list = ', idx
+          print *, 'jobsdone=', jobs%jobsdone
           call lsquit('restart_atomic_fragments_from_file: Atom not found in job list!',-1)
        end if
 
@@ -4800,7 +4813,7 @@ contains
        read(runit) fragment%REDfrags(i)%FOT
     end do
     !Only for Atomic Fragments 
-    IF(DECinfo%AFOC.AND.((.NOT.fragment%pairfrag).AND.(.NOT.fragment%pairesti)))THEN
+    IF(DECinfo%AFOC)THEN
        read(runit) fragment%E_AFOC
     ENDIF
   end subroutine fragment_read_data
