@@ -3615,9 +3615,9 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
          call tensor_cp_data(m4,ml4)
 
          if(DECinfo%simple_multipler_residual)then
-            !call get_ccsd_multipliers_simple(omega1(use_i)%elm2,o2%elm4,m2%elm2&
-            !   &,ml4%elm4,t1(use_i)%elm2,tl2%elm4,t1fock%elm2,xo%elm2,yo%elm2,xv%elm2,yv%elm2&
-            !   &,no,nv,nb,MyLsItem)
+            call get_ccsd_multipliers_simple(omega1(use_i)%elm2,o2%elm4,m2%elm2&
+               &,ml4%elm4,t1(use_i)%elm2,tl2%elm4,t1fock%elm2,xo%elm2,yo%elm2,xv%elm2,yv%elm2&
+               &,no,nv,nb,MyLsItem)
       !DEBUG DEBUG DEBUG
       !call print_norm(m1,"m1 right 1:",print_=.true.)
       call print_norm(o2,"o2 right 1:",print_=.true.)

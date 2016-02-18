@@ -47,6 +47,12 @@ module ccsd_left_trans
   !> ON INPUT
   !>            t1, t2          - converged CCSD amplitudes
   !>            m1, m2          - guess for Lagrange multipliers
+  !>            govov           - mo integrals
+  !>            fo              - ao fock matrix
+  !>            xo,yo,xv,yv     - transformation matricies 
+  !>            no,nv,nb        - dimentions 
+  !>            iter            - current iteration 
+  !>            MyLsItem        - integral info stuff
   !> ON OUTPUT
   !>            rho1,rho2       - residuals 
   !> \author Dmytro Bykov
@@ -57,7 +63,7 @@ module ccsd_left_trans
                                       & govov,&        !integrals
                                       & t1,t2,m1,m2,&  !amps and mults
                                       & fo,&           !AO Fock matrix 
-                                      & xo,yo,xv,yv,&  !transform matricies
+                                      & xo,yo,xv,yv,&  !transformation matricies
                                       & no,nv,nb,&     !number of occ, virt, basis
                                       & iter,&
                                       & MyLsItem)
@@ -100,8 +106,8 @@ module ccsd_left_trans
  
     !Service variables
     integer                       :: i,j,a,os,vs
-    integer                       :: ABatched,BBatched
-    integer                       :: blocklen
+    integer                       :: V2Batched,V4Batched
+    integer                       :: blv2,blv4
     logical                       :: master,local,bg,collective
  
     !INITIALIZE LOCAL INTERMEDIATES
@@ -118,7 +124,7 @@ module ccsd_left_trans
     call tensor_zero(rho1)
     call tensor_zero(rho2)
     !DEBUG DEBUG DEBUG
-    !print *,'Safely arrived at get_ccsd_multipliers_parallel'
+    print *,'Safely arrived at get_ccsd_multipliers_parallel'
     !print *,'On Input we have:'
     !call print_norm(fo,"fo:",print_=.true.)
     !call print_norm(rho1,"rho1:",print_=.true.)
@@ -156,6 +162,8 @@ module ccsd_left_trans
     if(.not.local) call tensor_lock_local_wins(rho2,'e',mode)
 #endif
 
+    write(*,*) 'I am here 1'
+
     !********************************
     !Get all intermediates
     !******************************** 
@@ -164,6 +172,8 @@ module ccsd_left_trans
     call tensor_ainit(X2, [nv,nv], 2, local=local, atype="TDAR", tdims=[nv,nv] )
     call tensor_contract(X2,'X2(fe)=z2(dkfl)t2(dkel)',m2,t2)
     
+    write(*,*) 'I am here 2'
+
     !Get needed Fock intermediates
     call tensor_ainit(tmp1, [nb,no], 2, local=local, atype='TDAR',tdims=[nb,no])
     call tensor_ainit(tmp2, [nb,nv], 2, local=local, atype='TDAR',tdims=[nb,nv])
@@ -175,46 +185,40 @@ module ccsd_left_trans
     call tensor_contract(tmp2,'T(alpha,a) = F(alpha,beta)*X(beta,a)',fo,yv)
     call tensor_contract(t1Fov,'F(i,a) = X(alpha,i)*T(alpha,a)',xo,tmp2)
     call tensor_contract(t1Fvv,'F(a,b) = X(alpha,a)*T(alpha,b)',xv,tmp2)
-    call print_norm(t1Foo,"t1Foo:",print_=.true.)
-    call print_norm(t1Fov,"t1Fov:",print_=.true.)
-    call print_norm(t1Fvv,"t1Fvv:",print_=.true.)
     call tensor_free(tmp2)
     call tensor_free(tmp1)
 
+    write(*,*) 'I am here 3'
+
     !Get classes of MO integrals
-    call print_norm(govov,"govov on input:",print_=.true.)
     call tensor_ainit(goovv, [no,no,nv,nv], 4, local=local, atype="TDAR", tdims=[no,no,nv,nv] )
     call get_mo_integral_par(goovv,xo,yo,xv,yv,mylsitem,intspec,local,collective)
-    call print_norm(goovv,"goovv:",print_=.true.)
     call tensor_ainit(gooov, [no,no,no,nv], 4, local=local, atype="TDAR", tdims=[no,no,no,nv] )
     call get_mo_integral_par(gooov,xo,yo,xo,yv,mylsitem,intspec,local,collective)
-    call print_norm(gooov,"gooov:",print_=.true.)
     call tensor_ainit(gvooo, [nv,no,no,no], 4, local=local, atype="TDAR", tdims=[nv,no,no,no] )
     call get_mo_integral_par(gvooo,xv,yo,xo,yo,mylsitem,intspec,local,collective)
-    call print_norm(gvooo,"gvooo:",print_=.true.)
     call tensor_ainit(goooo, [no,no,no,no], 4, local=local, atype="TDAR", tdims=[no,no,no,no] )
     call get_mo_integral_par(goooo,xo,yo,xo,yo,mylsitem,intspec,local,collective)
-    call print_norm(goooo,"goooo:",print_=.true.)
     
+    write(*,*) 'I am here 4'
     !Get classes of L
     call tensor_ainit(lovov, [no,nv,no,nv], 4, local=local, atype="TDAR", tdims=[no,nv,no,nv] )
     call tensor_add(lovov, 2.0E0_realk,govov, a = 0.0E0_realk)
     call tensor_add(lovov,-1.0E0_realk,govov, order=[1,4,3,2] )
-    call print_norm(lovov,"lovov:",print_=.true.)
 
+    write(*,*) 'I am here 5'
     call tensor_ainit(gvoov, [nv,no,no,nv], 4, local=local, atype="TDAR", tdims=[nv,no,no,nv] )
     call get_mo_integral_par(gvoov,xv,yo,xo,yv,mylsitem,intspec,local,collective)
-    call print_norm(gvoov,"gvoov:",print_=.true.)
     call tensor_ainit(lvoov, [nv,no,no,nv], 4, local=local, atype="TDAR", tdims=[nv,no,no,nv] )
     call tensor_add(lvoov, 2.0E0_realk,gvoov, a = 0.0E0_realk)
     call tensor_free(gvoov)
     call tensor_add(lvoov,-1.0E0_realk,goovv, order=[3,2,1,4] )
-    call print_norm(lvoov,"lvoov:",print_=.true.)
 
+    write(*,*) 'I am here 6'
     call tensor_ainit(lovoo, [no,nv,no,no], 4, local=local, atype="TDAR", tdims=[no,nv,no,no] )
     call tensor_add(lovoo, 2.0E0_realk,gooov, order=[3,4,1,2], a = 0.0E0_realk)
     call tensor_add(lovoo,-1.0E0_realk,gooov, order=[1,4,3,2] )
-    call print_norm(lovoo,"lovoo:",print_=.true.)
+    write(*,*) 'I am here 7'
 
     !********************************
     !Do the contructions in batches
@@ -222,35 +226,33 @@ module ccsd_left_trans
 
     !Here loop over two batched virtual indices must be started
     !DEBUG - so far:  
-    blocklen = nb
+    blv2 = nv
+    blv4 = nv
  
     !start loop over 2 batced MO virtual indecies 
-    do ABatched = 1, nb, blocklen
-      do BBatched = 1, nb, blocklen
+    do V2Batched = 1, nv, blv2
+      do V4Batched = 1, nv, blv4
 
         !Calculate 4 batched MO integrals
         !******************************** 
         bg = mem_is_background_buf_init()
 
         !DEBUG DEBUG DEBUG
-        !if(master.and.DECinfo%print_small_calc)then
-        ! write(DECinfo%output,*) 'Before get_4_batched_mo_int_par'
-        !endif
+        write(*,*) 'Before get_4_batched_mo_int_par'
         !DEBUG DEBUG DEBUG
 
-        call get_4_batched_mo_int_par(gvvvv,govvv,xo,xv,yo,yv,X4,MyLsItem,intspec,local)
+        call get_4_batched_mo_int_par(gvvvv,govvv,xo,xv,yo,yv,X4,V2Batched,&
+                                      &V4Batched,blv2,blv4,MyLsItem,intspec,local)
 
         !DEBUG DEBUG DEBUG
-        !call print_norm(m2%elm1,nv*no*nv*no*i8,"m2:")
-        !call print_norm(govvv%elm1,no*nv*nv*nv*i8,"govvv:")
-        !call print_norm(gvvvv%elm1,nv*nv*nv*nv*i8,"gvvvv:")
-        !call print_norm(X4%elm1,nv*no*nv*nv*i8,"X4 after batching:")
+        call print_norm(m2%elm1,nv*no*nv*no*i8,"m2:")
+        call print_norm(govvv%elm1,no*nv*nv*nv*i8,"govvv:")
+        call print_norm(gvvvv%elm1,nv*nv*nv*nv*i8,"gvvvv:")
+        call print_norm(X4%elm1,nv*no*nv*nv*i8,"X4 after batching:")
         !DEBUG DEBUG DEBUG
 
         !DEBUG DEBUG DEBUG
-        !if(master.and.DECinfo%print_small_calc)then
-        !write(DECinfo%output,*) 'After get_4_batched_mo_int_par'
-        !endif
+        write(*,*) 'After get_4_batched_mo_int_par'
         !DEBUG DEBUG DEBUG
       
         !Calculate the intermediates
@@ -290,8 +292,11 @@ module ccsd_left_trans
       enddo 
     enddo
 
-    call tensor_contract(rho1,'R1(ai)+=F(ei)X2(ae)*alpha',t1Fov,X2,alpha=-1.0E0_realk)
+    print *,'i am here 1',no,nv
 
+    call tensor_contract(rho1,'R1(ai)+=F(ie)X2(ae)*alpha',t1Fov,X2,alpha=-1.0E0_realk)
+
+    print *,'i am here 2'
     !o3v3 contractions:
     !******************
     call tensor_ainit(X1,[nv,no,no,nv],4,local=local,atype="TDAR",tdims=[nv,no,no,nv] )
@@ -314,6 +319,7 @@ module ccsd_left_trans
     call tensor_contract(rho2,'R2(aibj)+=z2(ajem)X1(emib)*alpha',m2,X1,alpha=-0.5E0_realk)
     call tensor_free(X1)
 
+    print *,'i am here 3'
     !# o4v2 contractions:
     !********************
     call tensor_contract(X5,'X5(dkil)+=t2(dkfj)L(jfil)*alpha',t2,lovoo,alpha=-1.0E0_realk)
@@ -335,6 +341,7 @@ module ccsd_left_trans
     call tensor_contract(rho2,'R2(aibj)+=X6(ijmn)g(manb)*alpha',X6,govov,alpha=0.5E0_realk)
     call tensor_free(X6)
 
+    print *,'i am here 4'
     !# 5th power contractions:
     !*************************
     !#L:o2v2(ovov)
@@ -370,6 +377,7 @@ module ccsd_left_trans
     call tensor_free(X3)
 
     call tensor_contract(rho2,'R2(aibj)+=z1(ak)L(jbik)*alpha',m1,lovoo,alpha=-1.0E0_realk)
+    print *,'i am here 5'
 
     !# 4th power contractions:
     !*************************
@@ -380,13 +388,15 @@ module ccsd_left_trans
     !print *,'Done with computations'
     !DEBUG DEBUG DEBUG
     
+    print *,'i am here 6'
     !PERMUTE
     !*********************
-    call tensor_ainit(X6,[nv,no,nv,no],4,local=local,atype="TDAR",tdims=[no,no,no,no] )
-    call tensor_cp_data(rho2, X6)
-    call tensor_add(rho2,1.0E0_realk,X6,order=[3,4,1,2])
-    call tensor_free(X6)
+    call tensor_ainit(X7,[nv,no,nv,no],4,local=local,atype="TDAR",tdims=[nv,no,nv,no] )
+    call tensor_cp_data(rho2, X7)
+    call tensor_add(rho2,1.0E0_realk,X7,order=[3,4,1,2])
+    call tensor_free(X7)
 
+    print *,'i am here 7'
     !ADD RIGHT HAND SIDES 
     !********************
     !DEBUG DEBUG DEBUG
@@ -394,11 +404,15 @@ module ccsd_left_trans
     !call print_norm(rho2,"rho2 without RHS:",print_=.true.)
     !DEBUG DEBUG DEBUG
     call tensor_add(rho2,2.0E0_realk,Lovov,order=[2,1,4,3])
-    call tensor_add(rho1,2.0E0_realk,t1Fov)
+    print *,'i am here 8'
+    call tensor_add(rho1,2.0E0_realk,t1Fov,order=[2,1])
     !DEBUG DEBUG DEBUG
     !call print_norm(rho1,"R1+RHS",print_=.true.)
     !call print_norm(rho2,"R2+RHS",print_=.true.)
     !DEBUG DEBUG DEBUG
+    
+    !Deallocations 
+    !********************
 
 
 #ifdef VAR_MPI
@@ -432,7 +446,8 @@ module ccsd_left_trans
   !> \author Dmytro Bykov and Patrick Ettenhuber 
   !> \start date   JAN 2016
   !> ----------------------------------------------------------------
-  subroutine get_4_batched_mo_int_par(gvvvv,govvv,trafo1,trafo2,trafo3,trafo4,X4,mylsitem,INTSPEC,local)
+  subroutine get_4_batched_mo_int_par(gvvvv,govvv,trafo1,trafo2,trafo3,trafo4,X4,V2Batched,&
+                                      &V4Batched,blv2,blv4,mylsitem,INTSPEC,local)
 
     implicit none
 
@@ -442,6 +457,8 @@ module ccsd_left_trans
     type(lsitem), intent(inout)  :: mylsitem
     character,    intent(inout)  :: INTSPEC(5)
     logical,      intent(in)     :: local
+    integer                      :: V2Batched,V4Batched
+    integer                      :: blv2,blv4
     
     !OUTPUT
     !******
@@ -452,12 +469,13 @@ module ccsd_left_trans
     !LOCAL INTERMEDIATES
     !*******************
     !Integral stuff
+    type(tensor)   :: xo,xv,yo,yv
     logical :: save_cs_screen, save_ps_screen
     integer :: alphaB,gammaB,dimAlpha,dimGamma
     integer :: MinAObatch
     integer :: idx,nb,no,nv,n1,n2,n3,n4
     integer :: m,n,j
-    integer :: fa,fg,la,lg,i,k,myload,nba,nbg,biA,biG,bsA,bsG
+    integer :: fa,fg,la,lg,i,k,l,myload,nba,nbg,biA,biG,bsA,bsG
     logical :: doscreen
     type(DecAObatchinfo),pointer :: AOGammabatchinfo(:)
     type(DecAObatchinfo),pointer :: AOAlphabatchinfo(:)
@@ -488,6 +506,8 @@ module ccsd_left_trans
     type(tensor) :: Cint, int1, int2 
 
     integer :: ndimA,  ndimB,  ndimC,  ndimD
+    integer :: vs,os,bs
+    integer :: a
     integer :: ndimAs, ndimBs, ndimCs, ndimDs
     integer :: startA, startB, startC, startD
     integer :: dims(4), tdim(4), starts(4), order4(4), buf_done, buf_sent, tilenr
@@ -496,7 +516,7 @@ module ccsd_left_trans
 #ifdef VAR_MPI
     integer(kind=ls_mpik), parameter :: mode = MPI_MODE_NOCHECK
 #endif
-    integer :: blocklen
+    integer :: bl,bla,blb,blg,bld
     !integer :: NewAlpha, NewBeta, NewGamma, NewDelta
     integer :: AlphaBatched, BetaBatched
     integer :: GammaBatched, DeltaBatched
@@ -518,6 +538,9 @@ module ccsd_left_trans
     else
        nbuffs         = 2
     endif
+       
+    !DEBUG DEBUG DEBUG
+    print *,"In the integral routine"
 
     !initialize the batch dimensions
     !DEBUG DEBUG DEBUG
@@ -593,6 +616,13 @@ module ccsd_left_trans
        print *,"Implement your own memory estimation here if necessary"
     endif
 
+    ! This is the place
+    save_cs_screen = mylsitem%setting%SCHEME%CS_SCREEN
+    save_ps_screen = mylsitem%setting%SCHEME%PS_SCREEN
+    mylsitem%setting%SCHEME%CS_SCREEN = .FALSE.
+    mylsitem%setting%SCHEME%PS_SCREEN = .FALSE.
+    doscreen = mylsitem%setting%SCHEME%CS_SCREEN.OR.mylsitem%setting%SCHEME%PS_SCREEN
+
     if(.not.local)then
        gvvvv%access_type = AT_ALL_ACCESS
        govvv%access_type = AT_ALL_ACCESS
@@ -665,8 +695,9 @@ module ccsd_left_trans
     call mem_alloc(jobdist,nbatchesAlpha*nbatchesGamma)
     jobdist = 0
 
+    print *,"We are here 1"
+
     myload = 0
-    fullRHS = nbatchesGamma.EQ.1.AND.nbatchesAlpha.EQ.1
 
     gammaB   = 0
     alphaB   = 0
@@ -678,29 +709,39 @@ module ccsd_left_trans
     !DEBUG DEBUG DEBUG
     !only one go through the integral loop 
     !must be changed accordingly to avail memory
-    blocklen = nb
+    bl = nb/2
     !DEBUG DEBUG DEBUG
 
     !DEBUG 
     !So far just the size of a basis
-    ndimA = nb
-    ndimB = nb
-    ndimC = nb
-    ndimD = nb
 
     no = n1
     nv = n2
 
-    print *, "no and nv", n1, "and", n2
+    vs = nv
+    os = no
+    bs = nb
 
-    print *,"are we distributed",local
-    call tensor_ainit( Cint, [nb,nb,nb,nb], 4, local=local, atype="TDAR", tdims=[nb,nb,nb,nb] )
+    !bl = nb/2
+    print *, "nb and bl", nb, bl
+    print *, "no and nv", no, nv
 
-    do AlphaBatched = 1, nb, blocklen
-       do BetaBatched = 1, nb, blocklen
 
-         call tensor_ainit( X4, [nv,no,nv,nv], 4, local=local, atype="TDAR", tdims=[nv,no,nv,nv] ) 
-         call tensor_zero(X4)
+    print *,"We are here 2",local
+    call tensor_ainit( gvvvv, [nv,nv,nv,nv], 4, local=local, atype="TDAR", tdims=[vs,vs,vs,vs] ) 
+    call tensor_ainit( govvv, [no,nv,nv,nv], 4, local=local, atype="TDAR", tdims=[os,vs,vs,vs] ) 
+    call tensor_ainit( X4, [nv,no,nv,nv], 4, local=local, atype="TDAR", tdims=[nv,no,nv,nv] ) 
+    
+    print *,"We are here 3"
+    call tensor_zero(gvvvv)
+    call tensor_zero(govvv)
+
+    call tensor_zero(X4)
+
+    print *,"We are here 4"
+    do AlphaBatched = 1, nb, bl
+       do BetaBatched = 1, nb, bl
+    print *,"We are here 5"
 
        !if(DECinfo%PL>2)then
        !      write (*, '("Rank",I3," starting job (",I3,"/",I3,",",I3,"/",I3,")")') &
@@ -710,13 +751,41 @@ module ccsd_left_trans
        !call time_start_phase(PHASE_WORK, twall = time_int1 )
 
        !start loop over 2 batced AO indecies 
-       do GammaBatched = 1, nb, blocklen
-          do DeltaBatched = 1, nb, blocklen
+       do GammaBatched = 1, nb, bl
+          do DeltaBatched = 1, nb, bl
 
-             BatchDimAlpha  = blocklen
-             BatchDimBeta   = blocklen
-             BatchDimGamma  = blocklen
-             BatchDimDelta  = blocklen
+             if(nb-AlphaBatched<bl)then 
+               bla = nb-AlphaBatched+1
+             else
+               bla = bl
+             endif 
+             if(nb-BetaBatched<bl)then 
+               blb = nb-BetaBatched+1
+             else
+               blb = bl
+             endif 
+             if(nb-GammaBatched<bl)then 
+               blg = nb-GammaBatched+1
+             else
+               blg = bl
+             endif 
+             if(nb-DeltaBatched<bl)then 
+               bld = nb-DeltaBatched+1
+             else
+               bld = bl
+             endif 
+    print *, "bla blb blg bld", bla, blb, blg, bld
+             BatchDimAlpha  = bla
+             BatchDimBeta   = blb
+             BatchDimGamma  = blg
+             BatchDimDelta  = bld
+    
+    ndimA = bla
+    ndimB = blb
+    ndimC = blg
+    ndimD = bld
+
+    call tensor_ainit( Cint, [bla,blb,blg,bld], 4, local=local, atype="TDAR" )
 
              !DEBUG 
              !must be changed to proper starting values
@@ -724,48 +793,149 @@ module ccsd_left_trans
              startB = BetaBatched
              startC = GammaBatched
              startD = DeltaBatched
+    
+    print *,"We are here 6",AlphaBatched,BetaBatched,GammaBatched,DeltaBatched
 
              call II_GET_ERI_INTEGRALBLOCK_INQUIRE(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                 & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
                 & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC)
 
+    print *,"We are here 7"
+    print *,"ndimA, B, C, D",ndimA,ndimB,ndimC,ndimD
+    print *,"ndimAs,Bs,Cs,Ds",ndimAs,ndimBs,ndimCs,ndimDs
+    print *,"startA, B, C, D",startA,startB,startC,startD
+
              call II_GET_ERI_INTEGRALBLOCK(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                   & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
                   & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC,Cint%elm1,w2,&
                   & DECinfo%IntegralThreshold,DECinfo%useIchor)
+    print *,"We are here 8"
 
-             call print_norm(Cint%elm1,nb**4*i8,"Test norm:")
+             !call print_norm(Cint%elm1,bl**4*i8,"Test norm:")
+    
+    call tensor_ainit(yv, [bld,nv], 2, local=local, atype="TDAR", tdims=[bs,vs])
+    call copy_stripe_from_full_matrix(trafo4%elm1,w1,DeltaBatched,bld,nb,nv)
+    call tensor_convert(w1,yv)
 
-             m  = nb*nb*nb
+    !DEBUG
+    print *, "Debug print trafo4: "
+    !do a=1,trafo4%nelms
+    ! if (ABS(trafo4%elm1(a))>0.00000001)then
+    !   write (*,'(i5,F12.8)') a, trafo4%elm1(a)
+    ! endif
+    !end do
+    write(*, *) ''
+    do i=1,trafo4%dims(1)
+      do j=1,trafo4%dims(2)
+        write(*,'(f16.10)',advance='no') trafo4%elm2(i,j)
+      end do
+      write(*, *) ''
+    end do
+    write(*, *) ''
+    do i=1,yv%dims(1)
+      do j=1,yv%dims(2)
+        write(*,'(f16.10)',advance='no') yv%elm2(i,j)
+      end do
+      write(*, *) ''
+    end do
+    !DEBUG
+    !print *, "Debug print yv: "
+    !do a=1,yv%nelms
+    ! if (ABS(trafo4%elm1(a))>0.00000001)then
+    !   write (*,'(i5,F12.8)') a, yv%elm1(a)
+    ! endif
+    !end do
 
-             call tensor_ainit( int1, [nb,nb,nb,nv], 4, local=local, atype="TDAR", tdims=[nb,nb,nb,nv] ) 
-             call tensor_contract(int1,'int1(ABGb)=Cint(ABGD)trafo4(Db)',Cint,trafo4,force_sync=.true.)
+             call tensor_ainit( int1, [bla,blb,blg,nv], 4, local=local, atype="TDAR", tdims=[bs,bs,bs,vs]) 
+             call tensor_contract(int1,'int1(ABGb)=Cint(ABGD)trafo4(Db)',Cint,yv,force_sync=.true.)
              call tensor_free(Cint)
+    print *,"We are here 9"
+    
+    call tensor_ainit(xv, [blg,nv], 2, local=local, atype="TDAR", tdims=[bs,vs])
+    call copy_stripe_from_full_matrix(trafo2%elm1,w1,GammaBatched,blg,nb,nv)
+    call tensor_convert(w1,xv)
 
-             call tensor_ainit( int2, [nb,nb,nv,nv], 4, local=local, atype="TDAR", tdims=[nb,nb,nv,nv] ) 
-             call tensor_contract(int2,'int2(mndb)=int1(mnrb)trafo2(rd)',int1,trafo2)
+             call tensor_ainit( int2, [bla,blb,nv,nv], 4, local=local, atype="TDAR", tdims=[bs,bs,vs,vs] ) 
+             call tensor_contract(int2,'int2(mndb)=int1(mnrb)trafo2(rd)',int1,xv)
+             call tensor_free(int1)
+    
+    print *,"We are here 10"
+    call tensor_ainit(yo, [blb,no], 2, local=local, atype="TDAR", tdims=[bs,os])
+    call copy_stripe_from_full_matrix(trafo3%elm1,w1,BetaBatched,blb,nb,no)
+    call tensor_convert(w1,yo)
+
+    call tensor_free(xv)
+    call tensor_ainit(xv, [bla,nv], 2, local=local, atype="TDAR", tdims=[bs,vs])
+    call copy_stripe_from_full_matrix(trafo2%elm1,w1,AlphaBatched,bla,nb,nv)
+    call tensor_convert(w1,xv)
+
+             call tensor_ainit( int1, [bla,no,nv,nv], 4, local=local, atype="TDAR", tdims=[bs,os,vs,vs] ) 
+             call tensor_contract(int1,'int1(mkea)=int2(mnea)trafo3(nk)',int2,yo)
+             call tensor_contract(X4,'X4(dkea)+=int1(Mkea)trafo2(Md)',int1,xv)
              call tensor_free(int1)
 
-             call tensor_ainit( int1, [nb,no,nv,nv], 4, local=local, atype="TDAR", tdims=[nb,no,nv,nv] ) 
-             call tensor_contract(int1,'int1(mkea)=int2(mnea)trafo3(nk)',int2,trafo3)
-             call tensor_contract(X4,'X4(dkea)+=int1(Mkea)trafo2(Md)',int1,trafo2)
-             call tensor_free(int1)
-
-             call tensor_ainit( int1, [nb,nv,nv,nv], 4, local=local, atype="TDAR", tdims=[nb,nv,nv,nv] ) 
-             call tensor_contract(int1,'int1(madb)=int2(mndb)trafo4(na)',int2,trafo4)
+    call tensor_free(yv)
+    call tensor_ainit(yv, [blb,nv], 2, local=local, atype="TDAR", tdims=[bs,vs])
+    call copy_stripe_from_full_matrix(trafo4%elm1,w1,BetaBatched,blb,nb,nv)
+    call tensor_convert(w1,yv)
+    
+             call tensor_ainit( int1, [bla,nv,nv,nv], 4, local=local, atype="TDAR", tdims=[bs,vs,vs,vs] ) 
+             call tensor_contract(int1,'int1(madb)=int2(mndb)trafo4(na)',int2,yv)
              call tensor_free(int2)
 
-             call tensor_ainit( gvvvv, [nv,nv,nv,nv], 4, local=local, atype="TDAR", tdims=[nv,nv,nv,nv] ) 
-             call tensor_contract(gvvvv,'gvvvv(cadb)=int1(madb)trafo2(mc)',int1,trafo2)
+             call tensor_contract(gvvvv,'gvvvv(cadb)+=int1(madb)trafo2(mc)',int1,xv)
+    
+    call tensor_ainit(xo, [bla,no], 2, local=local, atype="TDAR", tdims=[bs,os])
+    call copy_stripe_from_full_matrix(trafo1%elm1,w1,AlphaBatched,bla,nb,no)
+    call tensor_convert(w1,xo)
 
-             call tensor_ainit( govvv, [no,nv,nv,nv], 4, local=local, atype="TDAR", tdims=[no,nv,nv,nv] ) 
-             call tensor_contract(govvv,'govvv(jfea)=int1(mfea)trafo1(mj)',int1,trafo1)
+             call tensor_contract(govvv,'govvv(jfea)+=int1(mfea)trafo1(mj)',int1,xo)
+
              call tensor_free(int1)
+             call tensor_free(xo)
+             call tensor_free(yo)
+             call tensor_free(xv)
+             call tensor_free(yv)
+    print *,"We are here 11"
+
+    write(*, *) 'Gvvvv'
+    write(*, *) ''
+    do i=1,gvvvv%dims(1)
+      do j=1,gvvvv%dims(2)
+    do k=1,gvvvv%dims(3)
+      do l=1,gvvvv%dims(4)
+        write(*,'(f16.10)',advance='no') gvvvv%elm4(i,j,k,l)
+      end do
+      write(*, *) ''
+    end do
+      write(*, *) ''
+    end do
+      write(*, *) ''
+    end do
+    write(*, *) ''
+
           enddo
        enddo
 
        enddo
     enddo
+
+    write(*, *) 'Gvvvv full'
+    write(*, *) ''
+    do i=1,gvvvv%dims(1)
+      do j=1,gvvvv%dims(2)
+    do k=1,gvvvv%dims(3)
+      do l=1,gvvvv%dims(4)
+        write(*,'(f16.10)',advance='no') gvvvv%elm4(i,j,k,l)
+      end do
+      write(*, *) ''
+    end do
+      write(*, *) ''
+    end do
+      write(*, *) ''
+    end do
+    write(*, *) ''
+    !STOP 737    
 
     ! Free integral stuff
     ! *******************
