@@ -171,7 +171,8 @@ contains
     integer, dimension(8) :: values
     real(realk) :: tcpu1, twall1, tcpu2, twall2, EHF,Ecorr,Eerr,ES2
     real(realk) :: molgrad(3,Molecule%natoms)  
-
+    integer :: funit 
+     
 
     call LSTIMER('START',tcpu1,twall1,DECinfo%output)    
 
@@ -221,7 +222,7 @@ contains
        return
     end if
 
-    ! Sanity check: LCM orbitals span the same space as canonical orbitals 
+   ! Sanity check: LCM orbitals span the same space as canonical orbitals 
     if(DECinfo%check_lcm_orbitals) then
        call check_lcm_against_canonical(molecule,MyLsitem)
        return
@@ -235,7 +236,17 @@ contains
        call check_Occupied_SubSystemLocality(molecule,MyLsitem)
     endif
 
-    
+
+    !if Hack call
+    if(DECinfo%Hack) then
+       write(DECinfo%output,'(/,4X,a,/)') 'Hack Full molecular calculation is carried out...'
+       call full_driver(molecule,mylsitem,D,EHF,Ecorr)
+       funit = -1
+       call lsopen(funit,'hackdimension.out','replace','unformatted')
+        write(funit) molecule%ncore, molecule%nval, molecule%nvirt
+        call lsclose(funit,'KEEP')
+    endif
+
     if(DECinfo%full_molecular_cc) then
        ! -- Call full molecular CC
        write(DECinfo%output,'(/,4X,a,/)') 'Full molecular calculation is carried out...'

@@ -2118,6 +2118,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    logical                :: diag_oo_block, diag_vv_block, prec, prec_not1, prec_in_b
    character(4)           :: atype
    character              :: intspec(5)
+   integer :: ierr
 
    call time_start_phase(PHASE_WORK, twall = ttotstart_wall, tcpu = ttotstart_cpu )
 
@@ -2167,9 +2168,15 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    !Set defaults
    restart          = .false.
-   saferun          = .not.DECinfo%CCSDnosaferun
+   if(DECinfo%Hack) then
+      saferun          = .true.
+   else
+      saferun          = .not.DECinfo%CCSDnosaferun
+   endif
    prec             = .true.
    prec_not1        = .false.
+
+  
 
    nnodes      = 1
 #ifdef VAR_MPI
@@ -3156,6 +3163,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    if(use_doubles) then
       call tensor_transform_basis( [Uo,Uv], 2, [p4,VOVO], [[2,1,2,1],[2,1,2,1]], [[2,2,2,2],[2,2,2,2]], 4, 2,bg=bg_was_init)
    end if
+   if(DECinfo%Hack) then
+      ierr = tensor_write(VOVO,label='VOVO')
+   endif
    if(use_singles)then
       !call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=p2%elm1)
       call tensor_transform_basis([Uo,Uv], 2, [p2], [[2,1]], [[2,2]], 2, 1,bg=bg_was_init)

@@ -13,6 +13,9 @@ module fragment_energy_module
   use rpa_module
   use tensor_interface_module
   use background_buffer_module
+
+  use files
+
 #ifdef VAR_MPI
   use infpar_module
 #endif
@@ -168,12 +171,17 @@ contains
     !> ccsdpt arrays
     type(tensor) :: ccsdpt_t2, ccsdpt_t2occ, ccsdpt_t2virt
     type(tensor) :: m2,m2occ,m2virt
+    type(tensor) :: t1full, t2full, VOVOfull
+     integer :: funit,ncorefull,nvalfull,nvirtfull,ierr
 
     real(realk) :: tcpu, twall,debugenergy,EnergyF12Ccoupling,TS2,TE2
     ! timings are allocated and deallocated behind the curtains
     real(realk),pointer :: times_ccsd(:), times_pt(:)
     logical :: print_frags,abc,pair,get_mp2, use_bg
     integer :: a,b,i,j,k,l, ccmodel, nvA,noA,nvE,noE
+
+    integer :: ax, bx,ix, jx
+
 !    FORCEPRINT = .TRUE.
     CALL LSTIMER('START',TS2,TE2,DECinfo%output)!FORCEPRINT)
 
@@ -350,7 +358,59 @@ contains
           call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
              &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2occp,tensor_virtEOS=t2virtp)
        else
-          call fragment_ccsolver(MyFragment,t1,t2,VOVO)
+
+          if(DECinfo%Hack) then
+             funit = -1
+             call lsopen(funit,'hackdimension.out','old','unformatted')
+             read(funit) ncorefull, nvalfull, nvirtfull 
+
+             call lsclose(funit,'KEEP')
+
+             call tensor_init(t1full,[nvirtfull,nvalfull],2)
+             call tensor_init(t2full,[nvirtfull,nvirtfull,nvalfull,nvalfull],4)
+             call tensor_init(VOVOfull,[nvirtfull,nvalfull,nvirtfull,nvalfull],4)
+
+             ierr = tensor_read(t1full,fname='t1f.tns')
+             ierr = tensor_read(t2full,fname='t2f.tns')
+             ierr = tensor_read(VOVOfull,fname='VOVO.tns')
+
+             call tensor_init(t1,[MyFragment%nvirtAOS,MyFragment%noccAOS],2)
+             call tensor_init(t2,[MyFragment%nvirtAOS,MyFragment%noccAOS,MyFragment%nvirtAOS,MyFragment%noccAOS],4)
+             call tensor_init(VOVO,[MyFragment%nvirtAOS,MyFragment%noccAOS,MyFragment%nvirtAOS,MyFragment%noccAOS],4)
+
+             do ix=1,MyFragment%noccAOS
+                i = MyFragment%occAOSidx(ix) - ncorefull
+                do ax=1,MyFragment%nvirtAOS
+                   a = MyFragment%virtAOSidx(ax)
+                   t1%elm2(ax,ix) = t1full%elm2(a,i)
+                enddo
+             enddo
+
+             do ix=1,MyFragment%noccAOS
+                i = MyFragment%occAOSidx(ix) - ncorefull
+                do jx=1,MyFragment%noccAOS
+                   j = MyFragment%occAOSidx(jx) - ncorefull
+                   do ax=1,MyFragment%nvirtAOS
+                      a = MyFragment%virtAOSidx(ax)
+                      do bx=1,MyFragment%nvirtAOS         
+                         b = MyFragment%virtAOSidx(bx)
+                         t2%elm4(ax,ix,bx,jx) = t2full%elm4(a,b,i,j)
+
+                         VOVO%elm4(ax,ix,bx,jx) = VOVOfull%elm4(a,i,b,j)
+
+                      enddo
+                   enddo
+                enddo
+             enddo
+
+             call tensor_free(t1full)
+             call tensor_free(t2full)
+             call tensor_free(VOVOfull)
+
+          else
+             call fragment_ccsolver(MyFragment,t1,t2,VOVO)
+          endif
+
           if (get_mp2) then
              call mp2_solver(MyFragment,VOVO,t2MP2,.true.)
           end if
@@ -424,8 +484,7 @@ contains
        ! ********************************************
        ! u(a,i,b,j) = t2(a,i,b,j) + t1(a,i)*t1(b,j)          
        call get_combined_SingleDouble_amplitudes(t1,t2,u)
-
-
+     
        if (DECinfo%DECNP) then
           ! Extract EOS indices for amplitudes and integrals
           ! ************************************************
@@ -436,15 +495,17 @@ contains
              &MyFragment%idxo,MyFragment%idxu,VOVOocc,VOVOvirt)
 
        else
+
+       
           ! Extract EOS indices for amplitudes and integrals
           ! ************************************************
           ! Note, t2occ and t2virt also contain singles contributions
           call tensor_extract_eos_indices(u,MyFragment%noccEOS,MyFragment%nvirtEOS,&
              &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2occ,tensor_virtEOS=t2virt)
+          
           call tensor_extract_eos_indices(VOVO,MyFragment%noccEOS,MyFragment%nvirtEOS,&
-             &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=VOVOocc, &
+             & MyFragment%idxo,MyFragment%idxu,tensor_occEOS=VOVOocc, &
              & tensor_virtEOS=VOVOvirt)
-
           ! Extract also EOS indices from MP2 amplitudes:
           if (get_mp2) then
              call tensor_extract_eos_indices(t2MP2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
@@ -453,7 +514,6 @@ contains
           end if
            
        end if
-
        ! free stuff
        ! **********
        call tensor_free(u)
