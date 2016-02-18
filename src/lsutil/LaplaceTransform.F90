@@ -161,80 +161,84 @@ contains
     real(realk) :: w_new(omega), t_new(omega), w_old(omega), t_old(omega), w_storage(omega), t_storage(omega)
     logical :: kosher_p, converged_p
 
-    call exponents(t_old, omega, xmin, xmax)
-    call get_w0(w_old, t_old, omega, x, xsize)
-    call q_error(q1_old, q2_old, w_old, t_old, omega, x, xsize)
-    w_out(:) = w_old(:)
-    t_out(:) = t_old(:)
-    w_storage(:) = w_old(:)
-    t_storage(:) = t_old(:)
-    ! write (*,*) 'w0', w_storage
-    ! write (*,*) 't0', t_storage
-    ! write (*,*) 'q0', q1_old, q2_old
-    if (q1_old > hard_tolerance) then
-       itr = 1
-       converged_p = .false.
-       kosher_p = .true.
-       do while (itr <= maxitr .and. kosher_p .and. .not. converged_p)
-          ! w_old(:) = 1.
-          ! t_old(:) = 1.
-          call lmqt(w_old, t_new, t_old, omega, x, xsize)
-          call lmqw(w_new, w_old, t_new, omega, x, xsize)
-          ! call get_w0(w_new, t_new, omega, x, xsize)
-          call q_error(q1, q2, w_new, t_new, omega, x, xsize)
-          ! write (*,*) 'itr', itr
-          ! write (*,*) 'w', w_new
-          ! write (*,*) 't', t_new
-          ! write (*,*) 'q', q1, q2
-          ! stop
-          do alpha = 1, omega
-             if (w_new(alpha) /= w_new(alpha) .or. t_new(alpha) /= t_new(alpha)) then
-                kosher_p = .false.
-             end if
-          end do
-          if (kosher_p) then
-             w_err = sum((w_old(:) - w_new(:))**2)/omega
-             t_err = sum((t_old(:) - t_new(:))**2)/omega
-             if (sqrt(sum(w_new(:)**2))/omega < minsum_w) then
-                kosher_p = .false.
-             else if ((w_err < tolerance) .and. (t_err < tolerance)) then
-                ! write (*,*) 'alternate converged'
-                converged_p = .true.
-             else
-                itr = itr + 1
-             end if
-             w_old(:) = w_new(:)
-             t_old(:) = t_new(:)
-          else
-             ! write (*,*) 'alternatre not kosher'
-          end if
-       end do
-       iterations = itr
-       if (.not. kosher_p) then
-          w_out(:) = w_storage(:)
-          t_out(:) = t_storage(:)
-       else if (converged_p) then
-          if ((q1 < q1_old) .or. (q2 < q2_old)) then
-             w_out(:) = w_old(:)
-             t_out(:) = t_old(:)
-          else
-             w_out(:) = w_storage(:)
-             t_out(:) = t_storage(:)
-          end if
-       else
-          if ((q1 < q1_old) .or. (q2 < q2_old)) then
-             w_out(:) = w_old(:)
-             t_out(:) = t_old(:)
-          else
-             w_out(:) = w_storage(:)
-             t_out(:) = t_storage(:)
-          end if
-       end if
-    else
-       w_out(:) = w_storage(:)
-       t_out(:) = t_storage(:)
-       iterations = 0
-    end if
+    call exponents(t_out, omega, xmin, xmax)
+    call get_w0(w_out, t_out, omega, x, xsize)
+!    call q_error(q1_old, q2_old, w_old, t_old, omega, x, xsize)
+
+!!$    call exponents(t_old, omega, xmin, xmax)
+!!$    call get_w0(w_old, t_old, omega, x, xsize)
+!!$    call q_error(q1_old, q2_old, w_old, t_old, omega, x, xsize)
+!!$    w_out(:) = w_old(:)
+!!$    t_out(:) = t_old(:)
+!!$    w_storage(:) = w_old(:)
+!!$    t_storage(:) = t_old(:)
+!!$    ! write (*,*) 'w0', w_storage
+!!$    ! write (*,*) 't0', t_storage
+!!$    ! write (*,*) 'q0', q1_old, q2_old
+!!$    if (q1_old > hard_tolerance) then
+!!$       itr = 1
+!!$       converged_p = .false.
+!!$       kosher_p = .true.
+!!$       do while (itr <= maxitr .and. kosher_p .and. .not. converged_p)
+!!$          ! w_old(:) = 1.
+!!$          ! t_old(:) = 1.
+!!$          call lmqt(w_old, t_new, t_old, omega, x, xsize)
+!!$          call lmqw(w_new, w_old, t_new, omega, x, xsize)
+!!$          ! call get_w0(w_new, t_new, omega, x, xsize)
+!!$          call q_error(q1, q2, w_new, t_new, omega, x, xsize)
+!!$          ! write (*,*) 'itr', itr
+!!$          ! write (*,*) 'w', w_new
+!!$          ! write (*,*) 't', t_new
+!!$          ! write (*,*) 'q', q1, q2
+!!$          ! stop
+!!$          do alpha = 1, omega
+!!$             if (w_new(alpha) /= w_new(alpha) .or. t_new(alpha) /= t_new(alpha)) then
+!!$                kosher_p = .false.
+!!$             end if
+!!$          end do
+!!$          if (kosher_p) then
+!!$             w_err = sum((w_old(:) - w_new(:))**2)/omega
+!!$             t_err = sum((t_old(:) - t_new(:))**2)/omega
+!!$             if (sqrt(sum(w_new(:)**2))/omega < minsum_w) then
+!!$                kosher_p = .false.
+!!$             else if ((w_err < tolerance) .and. (t_err < tolerance)) then
+!!$                ! write (*,*) 'alternate converged'
+!!$                converged_p = .true.
+!!$             else
+!!$                itr = itr + 1
+!!$             end if
+!!$             w_old(:) = w_new(:)
+!!$             t_old(:) = t_new(:)
+!!$          else
+!!$             ! write (*,*) 'alternatre not kosher'
+!!$          end if
+!!$       end do
+!!$       iterations = itr
+!!$       if (.not. kosher_p) then
+!!$          w_out(:) = w_storage(:)
+!!$          t_out(:) = t_storage(:)
+!!$       else if (converged_p) then
+!!$          if ((q1 < q1_old) .or. (q2 < q2_old)) then
+!!$             w_out(:) = w_old(:)
+!!$             t_out(:) = t_old(:)
+!!$          else
+!!$             w_out(:) = w_storage(:)
+!!$             t_out(:) = t_storage(:)
+!!$          end if
+!!$       else
+!!$          if ((q1 < q1_old) .or. (q2 < q2_old)) then
+!!$             w_out(:) = w_old(:)
+!!$             t_out(:) = t_old(:)
+!!$          else
+!!$             w_out(:) = w_storage(:)
+!!$             t_out(:) = t_storage(:)
+!!$          end if
+!!$       end if
+!!$    else
+!!$       w_out(:) = w_storage(:)
+!!$       t_out(:) = t_storage(:)
+!!$       iterations = 0
+!!$    end if
   end subroutine alternate
 
 
