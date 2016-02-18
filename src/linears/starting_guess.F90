@@ -60,6 +60,11 @@ subroutine get_initial_dens(H1,S,D,ls,config)
    restart_from_dens = .false.
    restart_from_cmo = .false.
    OnMaster = .TRUE.
+#ifdef VAR_MPI
+   DoMPIIO = infpar%ScalapackMPIIO
+#else
+   DoMPIIO = .FALSE.
+#endif
   !The if-statment below breaks linsca_uhf_stability and fck3_df_molgrad_linsca
   !testcases, therefore commented out. 31-01-2009, /filip.
   !IF (cfg_start_guess(1:5).eq.'FILE') THEN
@@ -99,11 +104,6 @@ subroutine get_initial_dens(H1,S,D,ls,config)
    !if(cfg_rsp_run_grad) & 
    !           & restart_from_dens = cfg_rsp_grad_drestart.and.restart_from_dens
    if (restart_from_dens) then
-#ifdef VAR_MPI
-      DoMPIIO = infpar%ScalapackMPIIO
-#else
-      DoMPIIO = .FALSE.
-#endif
       IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
          filename = ' '
          filename = 'dens.restart'

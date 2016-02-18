@@ -132,7 +132,8 @@ public :: dec_time_evaluate_efficiency_frag, &
      & get_fragenergy_restart_filename, get_fragenergy_restart_filename_backup,&
      & get_num_of_pair_fragments, SD_dotproduct, max_batch_dimension, &
      & print_atomic_fragment_energies_mod, collect_MO_coeff_in_one_matrix_from_real, &
-     & collect_MO_coeff_in_one_matrix, partition_MO_coeff_into_two_matrices
+     & collect_MO_coeff_in_one_matrix, partition_MO_coeff_into_two_matrices, &
+     & transform_rsp_eigenvecs
 
 contains
 !> \brief Get maximum batch dimension encountered in integral program.
@@ -6434,7 +6435,187 @@ end function max_batch_dimension
 
   end subroutine partition_MO_coeff_into_two_matrices
 
+  !> \brief:  Transform TDSCF eigenvectors to mixed orbital space used in lofex
+  !> \author: Pablo Baudin
+  !> \date:   Jan 2016
+  subroutine transform_rsp_eigenvecs(nb,no,nv,D,S,C,ix,exc)
 
+     implicit none
+
+     !> number of orbitals
+     integer, intent(in) :: nb,no,nv
+     !> AO density, overlap, and MO coefficient matrices
+     type(matrix), intent(in) :: D, S, C
+     !> excitation of interest
+     integer, intent(in) :: ix
+     !> TDHF excitation
+     real(realk), intent(inout) :: exc
+
+     real(realk), pointer :: eival(:)
+     type(matrix), pointer :: eivec(:)
+     type(matrix) :: tempm1, tempm2
+
+     real(realk) :: norm, xvec, yvec
+     integer :: funit, i, a, k, p, q
+     logical :: file_exists
+     character(25) :: filename
+
+     filename = "rsp_eigenvecs"
+     inquire(file=filename,exist=file_exists)
+     if (file_exists) then
+
+        call mem_alloc(eival,ix)
+        call mem_alloc(eivec,ix)
+
+        ! Read AO eigenvectors from disk
+        call lsopen(funit,filename,'unknown','unformatted')
+        rewind(funit)
+        do i=1,ix ! from rsp_eigenvecs
+           read(funit) k, eival(i)
+           call mat_init(eivec(i),nb,nb)
+           call mat_read_from_disk(funit,eivec(i),.true.)
+        enddo
+        call lsclose(funit,'KEEP') 
+
+        ! write MO vector to disk
+        ! ***********************
+        funit = -1
+        filename = "exc_vec_tdscf.restart"
+        call lsopen(funit,filename,'unknown','unformatted')
+        rewind(funit)
+        write(funit) ix, nv, no
+        write(funit) eival
+
+        ! save eigenvalue for starting guess
+        DECinfo%lofex%exci = eival(ix)
+
+        ! transform vectors to local basis
+        call mat_init(tempm1,nb,nb)
+        call mat_init(tempm2,nv,no)
+        do k=1,ix
+           call rm_redundancies_vector('N',D,S,eivec(k))
+
+           ! X_mo = C^T S X_ao S C
+           ! ********************* 
+           call special_AO_to_MO(S,C,eivec(k),tempm1,.false.)
+           call mat_free(eivec(k))
+
+           ! Get transition density matrix
+           ! *****************************
+           do i=1,no
+              do a=1,nv
+                 q = a + no
+                 xvec = tempm1%elms(i + (q-1)*nb)
+                 yvec = tempm1%elms(q + (i-1)*nb)
+                 norm = (xvec + yvec)/dabs(xvec + yvec)
+                 tempm2%elms(a + (i-1)*nv) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
+              end do
+           end do
+
+           ! Write vector to file
+           write(funit) tempm2%elms
+
+        end do
+        call lsclose(funit,'KEEP')
+        call mat_free(tempm1)
+        call mat_free(tempm2)
+
+        exc=eival(ix)
+        call mem_dealloc(eival)
+        call mem_dealloc(eivec)
+
+     else
+        call lsquit("LOFEX: requires rsp_eigenvecs file to be on disk from TDHF",DECinfo%output)
+     end if
+
+
+  end subroutine transform_rsp_eigenvecs
+
+  ! This is a copy of util_scriptPx from rsp_utilities 
+  ! to avoid dependency problems
+  !*******************
+  !** Projecting PXQ^T + QXP^T
+  !*******************************
+  !If trans = T or t scriptPT is made:
+  !scriptP^T(X) = P^T X Q + Q^T X P in orbitalbase
+  !If trans = N or n scriptP is made:
+  !scriptP(X) = P X Q^T + Q X P^T in orbitalbase
+  subroutine rm_redundancies_vector(trans,D,S,X)
+     implicit none
+     character, intent(in) :: trans
+     type(Matrix), intent(in) :: D,S
+     type(Matrix), intent(inout) :: x
+     double precision :: norm
+     type(Matrix) :: P, Q, scr1,scr2,scr3
+
+     call mat_init(P,d%nrow,D%ncol)
+     call mat_init(Q,D%nrow,D%ncol)
+     call mat_init(scr1,D%nrow,D%ncol)
+     call mat_init(scr2,D%nrow,D%ncol)
+     call mat_init(scr3,D%nrow,D%ncol)
+     call mat_mul(D,S,'n','n',1E0_realk,0E0_realk,P)    
+     call mat_add_identity(1.0E0_realk,-1.0E0_realk,P,Q)  !Q = I-P
+     if (trans == 'T' .or. trans == 't') then
+        !** scr2 = P^TXQ
+        call mat_mul(P,x,'t','n',1E0_realk,0E0_realk,scr1)
+        call mat_mul(scr1,Q,'n','n',1E0_realk,0E0_realk,scr2)
+        !** scr3 = Q^TXP
+        call mat_mul(Q,X,'t','n',1E0_realk,0E0_realk,scr1)
+        call mat_mul(scr1,P,'n','n',1E0_realk,0E0_realk,scr3)
+        !** X = P^TXQ + Q^TXP
+        call mat_add(1E0_realk,scr2,1E0_realk,scr3,X)
+     elseif (trans == 'N' .or. trans == 'n') then
+        !** scr2 = PXQ^T
+        call mat_mul(P,x,'n','n',1E0_realk,0E0_realk,scr1)
+        call mat_mul(scr1,Q,'n','t',1E0_realk,0E0_realk,scr2)
+        !** scr3 = QXP^T
+        call mat_mul(Q,X,'n','n',1E0_realk,0E0_realk,scr1)
+        call mat_mul(scr1,P,'n','t',1E0_realk,0E0_realk,scr3)
+        !** X = PXQ^T + QXP^T
+        call mat_add(1E0_realk,scr2,1E0_realk,scr3,X)
+     else
+        WRITE(6,*) 'unknown transformation in rm_redundancies_vector',trans
+        STOP 'unknown transformation in rm_redundancies_vector'
+     endif
+     call mat_free(P)
+     call mat_free(Q)
+     call mat_free(scr1)
+     call mat_free(scr2)
+     call mat_free(scr3)
+
+  end subroutine rm_redundancies_vector
+
+  ! This is a copy of util_AO_to_MO from rsp_utilities 
+  ! to avoid dependency problems
+  subroutine special_AO_to_MO(S,C,X_ao,X_mo,cov)
+     ! if covariant
+     !Transform from the AO covariant basis to the MO basis
+     !X_mo = C^T X_ao C
+     ! else contravariant
+     !Transform from the AO contravariant basis to the MO basis
+     !X_mo = C^T S X_ao S C
+     implicit none
+     logical :: cov
+     type(Matrix), intent(in) :: S,X_ao,C
+     type(Matrix), intent(inout) :: X_mo  !output
+     type(Matrix) :: X,SC
+     integer :: ndim
+
+     call mat_init(X,S%nrow,S%ncol)
+     call mat_init(SC,S%nrow,S%ncol)
+     ndim = S%nrow
+     if (cov) then
+        call mat_assign(SC,C)
+     else
+        call mat_mul(S,C,'n','n',1E0_realk,0E0_realk,SC)
+     endif
+     call mat_mul(X_ao,SC,'n','n',1E0_realk,0E0_realk,X)
+     call mat_mul(SC,X,'t','n',1E0_realk,0E0_realk,X_mo)
+
+     call mat_free(X)
+     call mat_free(SC)
+
+  end subroutine special_AO_to_MO
 
 
 end module dec_fragment_utils

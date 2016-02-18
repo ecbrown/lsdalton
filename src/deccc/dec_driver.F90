@@ -111,12 +111,12 @@ contains
     end if
 
 
-    if (DECinfo%lccx) then
+    if (DECinfo%do_lofex) then
        ! *************************************************
        ! Build molecular fragment and solve amplitude
        ! and eigenvalue equations
        ! *************************************************
-       call lccx_fragment_driver(mymolecule,mylsitem, &
+       call lofex_fragment_driver(mymolecule,mylsitem, &
           & OccOrbitals,virtOrbitals)
     else
        ! *************************************************
@@ -142,7 +142,7 @@ contains
 
     call mem_dealloc(OccOrbitals)
     call mem_dealloc(virtOrbitals)
-    if (.not. DECinfo%lccx) then
+    if (.not. DECinfo%do_lofex) then
        call mem_dealloc(FragEnergiesOcc)
 
        do i=1,MyMolecule%nfrags
@@ -1329,7 +1329,7 @@ subroutine print_dec_info()
              if(esti) then
                 ! Save info for estimated pair fragments restart
                 call write_fragment_energies_for_restart_driver(nfrags,FragEnergies,estijobs,esti)
-             else
+             else if (.not.any(jobs%dofragopt)) then
                 ! Standard fragments, save info for restart
                 if(DECinfo%first_order) then  ! density and/or gradient 
                    call write_gradient_and_energies_for_restart(nfrags,FragEnergies,jobs,fullgrad)

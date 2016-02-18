@@ -29,7 +29,7 @@ module orbital_operations
   public :: GenerateOrbitals_driver,copy_orbital,&
        & get_number_of_orbitals_per_atom, which_fragments_to_consider,&
        & check_lcm_against_canonical, force_occupied_subsystemlocality,&
-       & check_occupied_subsystemlocality
+       & check_occupied_subsystemlocality, Get_matrix_for_lowdin_analysisFull
 
 contains
 
@@ -70,7 +70,7 @@ contains
     else
 
        ! Atom-based
-       OrbitalGeneration: if(DECinfo%DECrestart) then ! Read DEC orbitals form file
+       OrbitalGeneration: if(DECinfo%DECrestart.or.DECinfo%HFrestart) then ! Read DEC orbitals form file
           call read_DECorbitals_from_file(nocc,nvirt,OccOrbitals,UnoccOrbitals,readfailed)
 
           if (readfailed) then
