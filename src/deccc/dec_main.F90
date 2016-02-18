@@ -691,7 +691,7 @@ contains
            norm = norm + sv(i)*sv(i)
         end do
         i = 1
-        write(output,'(/,x,a,f10.6,a)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
+        write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
            & 100*sv(i)*sv(i)/norm,"%" 
         call mem_dealloc(sv)
       
@@ -730,24 +730,6 @@ contains
 
   end subroutine lofex_generate_mixed_orbital_space
 
-
-  ! setup number of occupied and virtual orbitals to be included in 
-  ! orbital space based on iteration idex and number of average atoms
-  subroutine setup_lofex(no,nv,na,it)
-     implicit none
-     integer, intent(in) :: no,nv,na,it
-
-     if (DECinfo%lofex%hack) then
-        DECinfo%lofex%nocc = it*6
-        DECinfo%lofex%nvir = it*56
-        DECinfo%lofex%norb = DECinfo%lofex%nocc + DECinfo%lofex%nvir
-     else
-        DECinfo%lofex%nocc = it*ceiling(real(no*DECinfo%lofex%navat)/na)
-        DECinfo%lofex%nvir = it*ceiling(real(nv*DECinfo%lofex%navat)/na)
-        DECinfo%lofex%norb = DECinfo%lofex%nocc + DECinfo%lofex%nvir
-     end if
-
-  end subroutine setup_lofex
 
   !> \brief: final print of lofex information
   !> \author: Pablo Baudin

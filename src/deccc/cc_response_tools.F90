@@ -3893,7 +3893,7 @@ contains
           call read_64bit_to_int(funit,dim1)
           call read_64bit_to_int(funit,dim2)
           read_file = .true.
-          write(DECinfo%output,*) "Read CC2 start guess"
+          print *, "Read CC2 start guess"
 
           if ((dim1/=nv).or.(dim2/=no).or.(nexc<nread)) then
              if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
@@ -3917,7 +3917,7 @@ contains
           call read_64bit_to_int(funit,dim1)
           call read_64bit_to_int(funit,dim2)
           read_file = .true.
-          write(DECinfo%output,*) "Read TDSCF start guess"
+          print *, "Read TDSCF start guess"
         
           !if ((dim1/=nv).or.(dim2/=no).or.(nexc<nread)) then
           if (nexc<nread) then
