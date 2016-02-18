@@ -515,7 +515,7 @@ contains
 
      integer :: p,q,a,i,n,nsv,ncor,nval,iter,nfco
      integer :: nexci,nocc,nvir,ndim,nolmo, nvlmo, nato, nMO
-     integer :: output,lun
+     integer :: output,funit
      integer :: INFO, lwork
      integer, pointer :: iwork(:)
      logical :: exists, read_lofex
@@ -552,13 +552,13 @@ contains
         ! ---------------------------
         read_lofex = .false.
         if (restart) then
-           lun = -1
+           funit = -1
            write(filename,'(a,i3.3,a)') 'lofex',n,'_orbitals.restart'
            inquire(file=filename,exist=exists)
            if (exists) then
-              call lsopen(lun,filename,'unknown','unformatted')
-              call mat_read_from_disk(lun,NTO)
-              call lsclose(lun,'KEEP')
+              call lsopen(funit,filename,'unknown','unformatted')
+              call mat_read_from_disk(funit,NTO)
+              call lsclose(funit,'KEEP')
               read_lofex = .true.
               print *, filename," succesfuly read from disk"
            end if
@@ -573,16 +573,16 @@ contains
 
            ! Read natural transition orbitals (NTO) from disk.
            ! *************************************************
-           lun = -1
+           funit = -1
            write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
            inquire(file=filename,exist=exists)
            if (exists) then
-              call lsopen(lun,filename,'unknown','unformatted')
-              read (lun) nsv
+              call lsopen(funit,filename,'unknown','unformatted')
+              call read_64bit_to_int(funit,nsv)
               call mem_alloc(sv,nsv)
-              read (lun) sv
-              call mat_read_from_disk(lun,NTO)
-              call lsclose(lun,'KEEP')
+              read(funit) sv
+              call mat_read_from_disk(funit,NTO)
+              call lsclose(funit,'KEEP')
            else
               call lsquit("LoFEx requires NTOs to be on disk!",DECinfo%output)
            end if
@@ -624,11 +624,11 @@ contains
 
            ! write hybrid NTO/LMO coef to file
            ! ---------------------------------
-           lun = -1
+           funit = -1
            write(filename,'(a,i3.3,a)') 'lofex',n,'_orbitals.restart'
-           call lsopen(lun,filename,'unknown','unformatted')
-           call mat_write_to_disk(lun,NTO)
-           call lsclose(lun,'KEEP')
+           call lsopen(funit,filename,'unknown','unformatted')
+           call mat_write_to_disk(funit,NTO)
+           call lsclose(funit,'KEEP')
         end if
   
         ! MO Fock matrix and MO coef in molecule structure

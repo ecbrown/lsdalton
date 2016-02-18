@@ -321,7 +321,7 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
    real(realk), pointer :: optwrk(:), sv(:)
 
    integer :: nexci,nocc,nvir,ndim,ncor,nval,nsv
-   integer :: lupri,luerr,lun
+   integer :: lupri,luerr,funit
    integer :: p,q,a,i,n,PL,nplt
    integer :: INFO, lwork
    integer, pointer :: iwork(:)
@@ -455,12 +455,12 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
       ! write NTOs and singular values to disk 
       ! **************************************
       if (save_to_disk) then
-         lun = -1
+         funit = -1
          write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
-         call lsopen(lun,filename,'unknown','unformatted')
-         write(lun) nsv, sv
-         call mat_write_to_disk(lun,NTO)
-         call lsclose(lun,'KEEP')
+         call lsopen(funit,filename,'unknown','unformatted')
+         write(funit) int(nsv,kind=long), sv
+         call mat_write_to_disk(funit,NTO)
+         call lsclose(funit,'KEEP')
          if (PL>=1) write(lupri,'(/,x,a,i5,2a,/)') 'NTO: NTOs of state ',n,' writen to disk: ',filename
       end if
 

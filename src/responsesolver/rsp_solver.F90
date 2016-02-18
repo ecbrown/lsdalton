@@ -344,7 +344,7 @@ contains
              rewind(lurestart)             
              WRITE(molcfg%lupri,*)'Write ',n_gd_or_exci,' excitation vectors to disk'
              do i = 1,n_gd_or_exci
-                write(lurestart) i, eival(i)
+                write(lurestart) int(i,kind=long), eival(i)
                 OnMaster=.TRUE.
                 call mat_write_to_disk(lurestart,eivecs(i),OnMaster)
              enddo
@@ -467,6 +467,7 @@ contains
     real(realk) :: norm,eivaldummy
     integer :: ndim,nb_prev,ibx,i,lurestart,k,nextra,ibx2
     logical :: fileexists,OnMaster,UseExcitationVecs
+    integer(kind=long) :: klong
     UseExcitationVecs = molcfg%solver%UseExcitationVecs
     ndim = S%nrow
     IF(UseExcitationVecs)THEN
@@ -545,7 +546,7 @@ contains
           CALL LSOPEN(lurestart,'rsp_eigenvecs','old','UNFORMATTED')
           rewind(lurestart)
           do i = 1, molcfg%solver%rsp_eigenvecs
-             read(lurestart) k, eivaldummy
+             read(lurestart) klong, eivaldummy
              call mat_init(Bvec_tmp(Nb_new+i),ndim,ndim)
              call mat_read_from_disk(lurestart,Bvec_tmp(Nb_new+i),OnMaster)
           enddo

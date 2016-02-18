@@ -3889,7 +3889,9 @@ contains
           call lsopen(funit,filename,'unknown','unformatted')
           rewind(funit)
           ! Read information from file
-          read(funit) nexc, dim1, dim2
+          call read_64bit_to_int(funit,nexc)
+          call read_64bit_to_int(funit,dim1)
+          call read_64bit_to_int(funit,dim2)
           read_file = .true.
           write(DECinfo%output,*) "Read CC2 start guess"
 
@@ -3911,7 +3913,9 @@ contains
           call lsopen(funit,filename,'unknown','unformatted')
           rewind(funit)
           ! Read information from file
-          read(funit) nexc, dim1, dim2
+          call read_64bit_to_int(funit,nexc)
+          call read_64bit_to_int(funit,dim1)
+          call read_64bit_to_int(funit,dim2)
           read_file = .true.
           write(DECinfo%output,*) "Read TDSCF start guess"
         
@@ -3999,7 +4003,9 @@ contains
        rewind(funit)
 
        ! Write information to file
-       write(funit) M, b1(1)%dims(1), b1(1)%dims(2)
+       write(funit) int(M,kind=long)
+       write(funit) int(b1(1)%dims(1),kind=long)
+       write(funit) int(b1(1)%dims(2),kind=long)
        write(funit) eival
        do i=1,M
           write(funit) b1(i)%elm2

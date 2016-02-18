@@ -6471,7 +6471,8 @@ end function max_batch_dimension
         call lsopen(funit,filename,'unknown','unformatted')
         rewind(funit)
         do i=1,ix ! from rsp_eigenvecs
-           read(funit) int(k,kind=long), eival(i)
+           call read_64bit_to_int(funit,k)
+           read(funit) eival(i)
            call mat_init(eivec(i),nb,nb)
            call mat_read_from_disk(funit,eivec(i),.true.)
         enddo
@@ -6483,7 +6484,7 @@ end function max_batch_dimension
         filename = "exc_vec_tdscf.restart"
         call lsopen(funit,filename,'unknown','unformatted')
         rewind(funit)
-        write(funit) ix, nv, no
+        write(funit) int(ix,kind=long), int(nv,kind=long), int(no,kind=long)
         write(funit) eival
 
         ! save eigenvalue for starting guess
