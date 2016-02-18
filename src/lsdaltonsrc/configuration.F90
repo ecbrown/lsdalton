@@ -1551,6 +1551,7 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
            INTEGRAL%PS_SCREEN = .FALSE. 
            INTEGRAL%OD_SCREEN = .FALSE.
            INTEGRAL%MBIE_SCREEN = .FALSE.
+           INTEGRAL%QQR_SCREEN = .FALSE.
            INTEGRAL%PARI_SCREEN = .FALSE. 
         CASE ('.THRESH')
            READ(LUCMD,*) INTEGRAL%THRESHOLD
@@ -1573,6 +1574,7 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
         CASE ('.NO PS');  INTEGRAL%PS_SCREEN = .FALSE. 
         CASE ('.NO PARISCREEN');  INTEGRAL%PARI_SCREEN = .FALSE. 
         CASE ('.MBIE');  INTEGRAL%MBIE_SCREEN = .TRUE. 
+        CASE ('.QQR');  INTEGRAL%QQR_SCREEN = .TRUE. 
         CASE ('.ADMM'); !Defaults to ADMM2 with B88 exchange
            IF (INTEGRAL%ADMM_EXCHANGE) THEN
              CALL LSQUIT('Illegal input under **INTEGRAL. Only one choice of ADMM basis.',lupri)
@@ -3934,6 +3936,12 @@ config%av%ediis_history_size = config%av%diis_history_size
       ls%input%dalton%DASCREEN_THRLOG = 3
       ls%setting%scheme%DASCREEN_THRLOG = 3
    endif
+
+   if(config%integral%QQR_SCREEN .AND. .NOT.config%integral%CS_SCREEN)THEN
+      WRITE(config%lupri,'(4X,A)')'QQR requires Cauchy-Schwarz screening integrals'
+      CALL lsQUIT('QQR requires Cauchy-Schwarz screening integrals',config%lupri)
+   endif
+
 
    if((.NOT.config%integral%LINK).AND.(.NOT.config%integral%JENGINE))THEN
       WRITE(config%LUPRI,*)

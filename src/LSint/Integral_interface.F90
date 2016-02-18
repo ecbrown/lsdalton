@@ -103,7 +103,7 @@ MODULE IntegralInterfaceMOD
        & II_get_2int_ScreenRealMat,transformed_f2_to_f3,transform_D3_to_D2,&
        & ii_get_2int_batchscreenmat, II_get_nst_spec_expval,&
        & II_get_magderivKcont, II_get_2center_erifull,&
-       & II_get_exchangeEcontF12,II_get_CoulombEcontF12
+       & II_get_exchangeEcontF12,II_get_CoulombEcontF12, II_get_QQRinfo
   private
 
 INTERFACE II_get_coulomb_mat
@@ -3501,7 +3501,7 @@ real(realk),pointer :: screenMat(:,:)
 Integer   :: natoms,n1,n2
 integer(kind=short) :: GABelm
 integer(kind=short),pointer :: MAT2(:,:)
-logical :: dofit,doF12
+logical :: dofit,doF12,doscreen
 integer :: AO1,AO2,AO3,AO4
 dummy=1
 call time_II_operations1()
@@ -3511,12 +3511,13 @@ dofit = SETTING%SCHEME%DENSFIT .OR. SETTING%SCHEME%PARI_J .OR. &
      & SETTING%SCHEME%PreCalcDFscreening
 
 doF12 = SETTING%SCHEME%PreCalcF12screening
+doscreen = SETTING%SCHEME%CS_SCREEN.OR.SETTING%SCHEME%PS_SCREEN &
+     & .OR.SETTING%SCHEME%MBIE_SCREEN
 IF(SETTING%SCHEME%saveGABtoMem)THEN
- IF(SETTING%SCHEME%CS_SCREEN.OR.SETTING%SCHEME%PS_SCREEN &
-      & .OR.SETTING%SCHEME%MBIE_SCREEN)THEN
+ IF(doscreen)THEN
     !set threshold 
     SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*&
-         &MIN(SETTING%SCHEME%ONEEL_THR,SETTING%SCHEME%J_THR,SETTING%SCHEME%K_THR)
+         & MIN(SETTING%SCHEME%ONEEL_THR,SETTING%SCHEME%J_THR,SETTING%SCHEME%K_THR)
     Oper(1)=CoulombOperator
     Oper(2)=NucleiOperator
     Oper(3)=ErfcOperator
@@ -8302,6 +8303,29 @@ ELSE
 ENDIF
 END SUBROUTINE get_large_Lambda
 !****ADMM specific routines ends here
+
+!> \brief Calculates the info needed for QQR screening 
+!> \author T. Kjaergaard
+!> \date 2016
+!> \param lupri Default print unit
+!> \param luerr Default error print unit
+!> \param setting Integral evalualtion settings
+!> \param nbatches number of AO batches (shells)
+!> \param nbast number of basis 
+!> \param GAB the screening matrix Gab(nbast,nbast)
+!> \param ExtentAB the extent of the Overlap distribution
+!> \param GAB the screening matrix Gab(nbast,nbast)
+SUBROUTINE II_get_QQRinfo(LUPRI,LUERR,SETTING,nbatches,nbast,Gab,ExtentAB,CenterAB)
+IMPLICIT NONE
+TYPE(LSSETTING)           :: SETTING
+INTEGER,intent(in)        :: LUPRI,LUERR,nbast,nbatches
+real(realk),intent(inout) :: GAB(nbatches,nbatches)
+real(realk),intent(inout) :: ExtentAB(nbatches,nbatches)
+real(realk),intent(inout) :: CenterAB(3,nbatches,nbatches)
+!Determine the screening matrix Gab(nbatches,nbatches)
+call II_get_2int_BatchScreenMat(LUPRI,LUERR,SETTING,nbatches,GAB,nbast)
+!call ls_QQRCenterAndExtent(LUPRI,LUERR,SETTING,nbast,ExtentAB,CenterAB)
+END SUBROUTINE II_get_QQRinfo
 
 End MODULE IntegralInterfaceMOD
 
