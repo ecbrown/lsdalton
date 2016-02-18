@@ -6471,7 +6471,7 @@ end function max_batch_dimension
         call lsopen(funit,filename,'unknown','unformatted')
         rewind(funit)
         do i=1,ix ! from rsp_eigenvecs
-           read(funit) k, eival(i)
+           read(funit) int(k,kind=long), eival(i)
            call mat_init(eivec(i),nb,nb)
            call mat_read_from_disk(funit,eivec(i),.true.)
         enddo

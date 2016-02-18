@@ -458,7 +458,7 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
          lun = -1
          write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
          call lsopen(lun,filename,'unknown','unformatted')
-         write(lun) sv
+         write(lun) nsv, sv
          call mat_write_to_disk(lun,NTO)
          call lsclose(lun,'KEEP')
          if (PL>=1) write(lupri,'(/,x,a,i5,2a,/)') 'NTO: NTOs of state ',n,' writen to disk: ',filename

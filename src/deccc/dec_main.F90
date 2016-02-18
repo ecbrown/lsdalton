@@ -537,10 +537,8 @@ contains
      nMO  = molecule%nMO
      nfco = 0
      if (DECinfo%frozencore) nfco = ncor
-     nsv = min(nval,nvir)
      nexci = DECinfo%ccresp%nexcit
 
-     call mem_alloc(sv,nsv)
      call mem_alloc(exc_array,nexci,2)
      call mem_alloc(ove_array,nexci)
      call mat_init(NTO,ndim,nMO)
@@ -577,10 +575,17 @@ contains
            ! *************************************************
            lun = -1
            write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
-           call lsopen(lun,filename,'unknown','unformatted')
-           read (lun) sv
-           call mat_read_from_disk(lun,NTO)
-           call lsclose(lun,'KEEP')
+           inquire(file=filename,exist=exists)
+           if (exists) then
+              call lsopen(lun,filename,'unknown','unformatted')
+              read (lun) nsv
+              call mem_alloc(sv,nsv)
+              read (lun) sv
+              call mat_read_from_disk(lun,NTO)
+              call lsclose(lun,'KEEP')
+           else
+              call lsquit("LoFEx requires NTOs to be on disk!",DECinfo%output)
+           end if
 
 
            ! Keep only dominant pair of NTOs
@@ -592,6 +597,7 @@ contains
            i = 1
            write(output,'(/,x,a,i5,a)') "LOFEX: The first ",i," NTO are frozen, the rest are localized"
            write(output,'(x,a,F8.3,/)') "LOFEX: smallest frozen NTO's relative sv^2",100*sv(i)*sv(i)/norm,"%"
+           call mem_dealloc(sv)
 
 
            ! Localize all but most important NTOs.
@@ -747,7 +753,6 @@ contains
 
      ! Delete molecule structure
      call molecule_finalize(molecule,.true.,free_lofex=.true.)
-     call mem_dealloc(sv)
      call mat_free(NTO)
 
   end subroutine lofex_driver
