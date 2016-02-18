@@ -43,7 +43,8 @@ public :: NullifyMPIbuffers,lsmpi_buffer_set_increm,lsmpi_buffer_get_increm,&
      & lsmpibufferInt8,lsmpibufferLog,lsmpibufferCha,nShort,lsmpibufferSho,&
      & time_lsmpi_win_flush,time_lsmpi_wait,time_lsmpi_win_unlock,poketimes,&
      & poketime,incremCha,incremLog,incremDP,incremInteger,MaxIncreaseSize,&
-     & get_rank_for_comm,LSMPI_MYFAIL, lsmpi_comm_free, lsmpi_barrier
+     & get_rank_for_comm,LSMPI_MYFAIL, lsmpi_comm_free, lsmpi_barrier,&
+     & LSMPI_GET_COUNT
 
 private
 
@@ -192,6 +193,20 @@ contains
     incremChaIn = incremChaSave
 
   END SUBROUTINE LSMPI_BUFFER_GET_INCREM
+
+  SUBROUTINE LSMPI_GET_COUNT(lsmpi_status,COUNT2)
+    implicit none
+    integer(kind=ls_mpik) :: COUNT2
+#ifdef VAR_MPI
+    integer(kind=ls_mpik) :: lsmpi_status(MPI_STATUS_SIZE)
+    integer(kind=ls_mpik) :: IERR
+
+    call MPI_GET_COUNT(lsmpi_status, MPI_DOUBLE_PRECISION, COUNT2,IERR)
+    IF(ierr.NE.0)CALL LSMPI_MYFAIL(IERR)
+#else
+    integer(kind=ls_mpik) :: lsmpi_status(:)
+#endif
+  END SUBROUTINE LSMPI_GET_COUNT
 
   SUBROUTINE PrintMPIbuffersizes()
     implicit none

@@ -58,8 +58,8 @@ use memory_handling, only: mem_alloc,mem_dealloc
 use dft_typetype
 use dft_memory_handling
 use plt_driver_module
-#ifdef VAR_MPI
 use infpar_module
+#ifdef VAR_MPI
 use lsmpi_mod
 use lsmpi_bcast
 use lsmpi_type
@@ -179,11 +179,9 @@ implicit none
   config%papitest      = .false.
 #ifdef VAR_MPI
   infpar%inputBLOCKSIZE = 0
-  print*,'config_set_default_config:',infpar%inputBLOCKSIZE
 #endif
   config%mat_mem_monitor = .FALSE.
   config%INFO_SPARSITY = .FALSE.
-  print*,'config%INFO_SPARSITY',config%INFO_SPARSITY
 end subroutine config_set_default_config
 
 !> \brief Wrapper to routines for read input files LSDALTON.INP and MOLECULE.INP.
@@ -1073,9 +1071,10 @@ subroutine DEC_meaningful_input(config)
         if (.not. DECinfo%full_molecular_cc) DECinfo%print_frags = .true.
      endif
 
-     ! CCSD does not work for SCALAPACK, Hubi please fix!
-     if(matrix_type==mtype_scalapack .and. (DECinfo%ccmodel/=MODEL_MP2) ) then
-        call lsquit('Error in input: Coupled-cluster beyond MP2 is not implemented for .SCALAPACK!',-1)
+     ! CCSD does not work for SCALAPACK, Hubi please fix!     
+     if(matrix_type==mtype_scalapack .and. &
+          & .NOT.(DECinfo%ccmodel.EQ.MODEL_MP2.OR.DECinfo%ccmodel.EQ.MODEL_RIMP2))then
+        call lsquit('Error in input: Coupled-cluster beyond MP2,RIMP2 is not implemented for .SCALAPACK!',-1)
      end if
      ! CCSD does not work for CSR, Thomas/Hubi please fix - make not matrix type
      ! subroutines
@@ -1088,18 +1087,18 @@ subroutine DEC_meaningful_input(config)
         CALL lsquit('MP2 RI input inconsitensy: add fitting basis set',config%lupri)
      endif
      ! DEC and response do not go together right now...
-     ! Except with LCCX which requires NTOs from **RESPONS
-     if(config%response%tasks%doResponse .and. (.not. DECinfo%lccx)) then
+     ! Except with LoFEx which requires NTOs from **RESPONS
+     if(config%response%tasks%doResponse .and. (.not. DECinfo%do_lofex)) then
         call lsquit('Error in input: **DEC or **CC cannot be used together with **RESPONS!',-1)
      end if
 
      ! Check local cc excitation energy input
-     if (DECinfo%LCCX) then
+     if (DECinfo%do_Lofex) then
         if (.not. config%response%tasks%getNTOs) then
-           call lsquit("LCCX requires .NTO under **RESPONSE",config%lupri)
+           call lsquit("*LOFEX requires .NTO under **RESPONSE",config%lupri)
         end if
         if (config%decomp%cfg_rsp_nexcit /= DECinfo%ccresp%nexcit) then
-           call lsquit("LCCX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
+           call lsquit("*LOFEX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
               & config%lupri)
         end if
      end if
@@ -1293,9 +1292,9 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
            config%InteractionEnergy = .true.
         CASE('.PAPITEST')
            config%papitest=.true.
-        CASE('.ACCESS_STREAM')
-           ! Use stream access on all files open with lsopen
-           access_stream = .true.
+        CASE('.NO_ACCESS_STREAM')
+           ! Do not use stream access on all files open with lsopen
+           access_stream = .false.
         CASE('.FORCE_CRASH')
            ! Force program to crash when lsquit is called
            ! It can be use to get a stack on some systems
@@ -1332,13 +1331,15 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
 #ifdef VAR_MPI
         CASE('.SCALAPACKGROUPSIZE');
            READ(LUCMD,*) infpar%ScalapackGroupSize
-        CASE('.SCALAPACKWORKAROUND');
-           infpar%ScalapackWORKAROUND=.TRUE.
         CASE('.SCALAPACKAUTOGROUPSIZE');
            infpar%ScalapackGroupSize = -1
         CASE('.SCALAPACKBLOCKSIZE');  
            print*,'SCALAPACKBLOCKSIZE CHOSEN'
            READ(LUCMD,*) infpar%inputBLOCKSIZE
+        CASE('.SCALAPACKFORCEMEMDIST');
+           infpar%ScalapackFORCEMEMDIST=.TRUE.
+        CASE('.SCALAPACKMPIIO');
+           infpar%ScalapackMPIIO=.TRUE.
 #endif
         CASE('.TIME');                  call SET_LSTIME_PRINT(.TRUE.)
         CASE('.MATMEM');                config%mat_mem_monitor = .TRUE.
@@ -4233,8 +4234,30 @@ endif
 #endif
 #endif
       endif
+
+      IF(config%integral%MEMDIST)THEN
+#ifdef VAR_MPI
+         IF(infpar%nodtot.LT.2)THEN
+            call lsquit('.MEMDIST require more than 1 MPI node',-1)
+         ENDIF
+#else
+         call lsquit('.MEMDIST require more than 1 MPI node',-1)
+#endif
+#ifdef VAR_MPI
+         IF(infpar%ScalapackFORCEMEMDIST)THEN
+            infpar%ScalapackFORCEMEMDISTnbast = nbast
+            print*,'infpar%ScalapackFORCEMEMDISTnbast',&
+                 & infpar%ScalapackFORCEMEMDISTnbast
+         ENDIF
+#endif
+      ELSE
+#ifdef VAR_MPI
+         IF(infpar%ScalapackFORCEMEMDIST)THEN
+            call lsquit('.SCALAPACKFORCEMEMDIST requires .MEMDIST under **INTEGRALS',-1)
+         ENDIF
+#endif
+      ENDIF
    else
-      IF(config%integral%MEMDIST)call lsquit('.MEMDIST require .SCALAPACK',-1)
       IF(ls%setting%scheme%MEMDIST)call lsquit('.MEMDIST require .SCALAPACK',-1)
    endif
 

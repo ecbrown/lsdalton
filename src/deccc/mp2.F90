@@ -5111,28 +5111,28 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
    if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
 #endif
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
    vs = tensor_get_tdim_idx(  t2,1)
    os = tensor_get_tdim_idx(  t2,3)
    no = tensor_get_dims_idx(iajb,1)
    nv = tensor_get_dims_idx(iajb,2)
-#else
-   vs = t2%get_tdim_idx(1)
-   os = t2%get_tdim_idx(3)
-   no = iajb%get_dims_idx(1)
-   nv = iajb%get_dims_idx(2)
-#endif
+!#else
+!   vs = t2%get_tdim_idx(1)
+!   os = t2%get_tdim_idx(3)
+!   no = iajb%get_dims_idx(1)
+!   nv = iajb%get_dims_idx(2)
+!#endif
 
-   call tensor_contract(omega2,'Omega(abij)=t2(acij)F(cb)',       t2,vvf,                   force_sync=.true.)
+   call tensor_contract(omega2,'Omega(abij)=t2(acij)F(cb)',       t2,vvf )
    call tensor_contract(omega2,'Omega(abij)+=alpha*t2(abik)F(kj)',t2,oof,alpha=-1.0E0_realk,force_sync=.true.)
 
-#ifdef VAR_PGII
+!#ifdef VAR_PGI
    call tensor_ainit(Pijab_om2,tensor_get_dims(omega2),4,local=local,tdims=tensor_get_tdim(omega2),atype="TDAR",&
       &fo=int(omega2%offset,kind=tensor_int),bg=bg)
-#else
-   call tensor_ainit(Pijab_om2,omega2%get_dims(),4,local=local,tdims=omega2%get_tdim(),atype="TDAR",&
-      &fo=int(omega2%offset,kind=tensor_int),bg=bg)
-#endif
+!#else
+!   call tensor_ainit(Pijab_om2,omega2%get_dims(),4,local=local,tdims=omega2%get_tdim(),atype="TDAR",&
+!      &fo=int(omega2%offset,kind=tensor_int),bg=bg)
+!#endif
 
 #ifdef VAR_MPI
    if(.not.local) call tensor_lock_local_wins(Pijab_om2,'e',mode)

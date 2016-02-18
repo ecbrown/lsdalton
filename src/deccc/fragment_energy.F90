@@ -1,8 +1,6 @@
 !> @file
 !> Module contains operations involving fragment energy calculations
 !> \author Ida-Marie Hoeyvik, Kasper Kristensen and Pablo Baudin
-
-!> Module contains operations involving fragment energy calculations
 module fragment_energy_module
 
   use fundamental
@@ -44,7 +42,7 @@ module fragment_energy_module
 
 public :: optimize_atomic_fragment, pair_driver_singles, atomic_driver, &
         & pair_driver, atomic_driver_advanced, plot_pair_energies, &
-        & lccx_fragment_driver
+        & lofex_fragment_driver
 private
 
 contains
@@ -88,7 +86,7 @@ contains
     ! Init fragment basis information
     call atomic_fragment_init_basis_part(nvirt, nocc, OccOrbitals,&
          & virtOrbitals,MyMolecule,mylsitem,MyFragment)
-     
+
     ! Attach fragments singles amplitudes to fragment structure
     ! if long-range singles polarization effects are requested.
     if(DECinfo%SinglesPolari) then
@@ -859,31 +857,32 @@ end subroutine AddF12CcouplingCorrection
     ! Sanity checks
     ! *************
     something_wrong=.false.
-    if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
-    if(t2occ%get_dims_idx(2) /= noccEOS) something_wrong=.true.
-    if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
-    if(t2occ%get_dims_idx(4) /= noccEOS) something_wrong=.true.
+!#ifdef VAR_PGI
+    if(tensor_get_dims_idx(t2occ,1) /= nvirtAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(t2occ,2) /= noccEOS) something_wrong=.true.
+    if(tensor_get_dims_idx(t2occ,3) /= nvirtAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(t2occ,4) /= noccEOS) something_wrong=.true.
     
-    if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
-    if(gocc%get_dims_idx(2) /= noccEOS) something_wrong=.true.
-    if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
-    if(gocc%get_dims_idx(4) /= noccEOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gocc,1) /= nvirtAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gocc,2) /= noccEOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gocc,3) /= nvirtAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gocc,4) /= noccEOS) something_wrong=.true.
 
-    if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
-    if(t2virt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
-    if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
-    if(t2virt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(t2virt,1) /= nvirtEOS) something_wrong=.true.
+    if(tensor_get_dims_idx(t2virt,2) /= noccAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(t2virt,3) /= nvirtEOS) something_wrong=.true.
+    if(tensor_get_dims_idx(t2virt,4) /= noccAOS) something_wrong=.true.
     
-    if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
-    if(gvirt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
-    if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
-    if(gvirt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gvirt,1) /= nvirtEOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gvirt,2) /= noccAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gvirt,3) /= nvirtEOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gvirt,4) /= noccAOS) something_wrong=.true.
 
     if(something_wrong) then
-       print *, 't2occ%get_dims() =', t2occ%get_dims()
-       print *, 'gocc%get_dims()  =', gocc%get_dims()
-       print *, 't2virt%get_dims()=', t2virt%get_dims()
-       print *, 'gvirt%get_dims() =', gvirt%get_dims()
+       print *, 't2occ%get_dims() =', tensor_get_dims(t2occ)
+       print *, 'gocc%get_dims()  =', tensor_get_dims(gocc)
+       print *, 't2virt%get_dims()=', tensor_get_dims(t2virt)
+       print *, 'gvirt%get_dims() =', tensor_get_dims(gvirt)
        print *, 'noccEOS  = ', noccEOS
        print *, 'noccAOS  = ', noccAOS
        print *, 'nvirtEOS = ', nvirtEOS
@@ -891,6 +890,40 @@ end subroutine AddF12CcouplingCorrection
        call lsquit('get_atomic_fragment_energy: &
             & Input dimensions do not match!',-1)
     end if
+!#else
+!    if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+!    if(t2occ%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+!    if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+!    if(t2occ%get_dims_idx(4) /= noccEOS) something_wrong=.true.
+!    
+!    if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+!    if(gocc%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+!    if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+!    if(gocc%get_dims_idx(4) /= noccEOS) something_wrong=.true.
+!
+!    if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+!    if(t2virt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+!    if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
+!    if(t2virt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+!    
+!    if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+!    if(gvirt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+!    if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
+!    if(gvirt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+!
+!    if(something_wrong) then
+!       print *, 't2occ%get_dims() =', t2occ%get_dims()
+!       print *, 'gocc%get_dims()  =', gocc%get_dims()
+!       print *, 't2virt%get_dims()=', t2virt%get_dims()
+!       print *, 'gvirt%get_dims() =', gvirt%get_dims()
+!       print *, 'noccEOS  = ', noccEOS
+!       print *, 'noccAOS  = ', noccAOS
+!       print *, 'nvirtEOS = ', nvirtEOS
+!       print *, 'nvirtAOS = ', nvirtAOS
+!       call lsquit('get_atomic_fragment_energy: &
+!            & Input dimensions do not match!',-1)
+!    end if
+!#endif
 
 
     ! Calculate Eocc and lag_occ
@@ -1162,31 +1195,32 @@ end subroutine AddF12CcouplingCorrection
     ! Sanity checks
     ! *************
     something_wrong=.false.
-    if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
-    if(t2occ%get_dims_idx(2) /= noccEOS) something_wrong=.true.
-    if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
-    if(t2occ%get_dims_idx(4) /= noccEOS) something_wrong=.true.
+!#ifdef VAR_PGI
+    if(tensor_get_dims_idx(t2occ,1) /= nvirtAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(t2occ,2) /= noccEOS) something_wrong=.true.
+    if(tensor_get_dims_idx(t2occ,3) /= nvirtAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(t2occ,4) /= noccEOS) something_wrong=.true.
     
-    if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
-    if(gocc%get_dims_idx(2) /= noccEOS) something_wrong=.true.
-    if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
-    if(gocc%get_dims_idx(4) /= noccEOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gocc,1) /= nvirtAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gocc,2) /= noccEOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gocc,3) /= nvirtAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gocc,4) /= noccEOS) something_wrong=.true.
 
-    if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
-    if(t2virt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
-    if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
-    if(t2virt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(t2virt,1) /= nvirtEOS) something_wrong=.true.
+    if(tensor_get_dims_idx(t2virt,2) /= noccAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(t2virt,3) /= nvirtEOS) something_wrong=.true.
+    if(tensor_get_dims_idx(t2virt,4) /= noccAOS) something_wrong=.true.
     
-    if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
-    if(gvirt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
-    if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
-    if(gvirt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gvirt,1) /= nvirtEOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gvirt,2) /= noccAOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gvirt,3) /= nvirtEOS) something_wrong=.true.
+    if(tensor_get_dims_idx(gvirt,4) /= noccAOS) something_wrong=.true.
 
     if(something_wrong) then
-       print *, 't2occ%get_dims() =', t2occ%get_dims()
-       print *, 'gocc%get_dims()  =', gocc%get_dims()
-       print *, 't2virt%get_dims()=', t2virt%get_dims()
-       print *, 'gvirt%get_dims() =', gvirt%get_dims()
+       print *, 't2occ%get_dims() =', tensor_get_dims(t2occ)
+       print *, 'gocc%get_dims()  =', tensor_get_dims(gocc)
+       print *, 't2virt%get_dims()=', tensor_get_dims(t2virt)
+       print *, 'gvirt%get_dims() =', tensor_get_dims(gvirt)
        print *, 'noccEOS  = ', noccEOS
        print *, 'noccAOS  = ', noccAOS
        print *, 'nvirtEOS = ', nvirtEOS
@@ -1194,6 +1228,40 @@ end subroutine AddF12CcouplingCorrection
        call lsquit('get_single_fragment_pT_energy: &
             & Input dimensions do not match!',-1)
     end if
+!#else
+!    if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+!    if(t2occ%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+!    if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+!    if(t2occ%get_dims_idx(4) /= noccEOS) something_wrong=.true.
+!    
+!    if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+!    if(gocc%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+!    if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+!    if(gocc%get_dims_idx(4) /= noccEOS) something_wrong=.true.
+!
+!    if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+!    if(t2virt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+!    if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
+!    if(t2virt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+!    
+!    if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+!    if(gvirt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+!    if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong=.true.
+!    if(gvirt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+!
+!    if(something_wrong) then
+!       print *, 't2occ%get_dims() =', t2occ%get_dims()
+!       print *, 'gocc%get_dims()  =', gocc%get_dims()
+!       print *, 't2virt%get_dims()=', t2virt%get_dims()
+!       print *, 'gvirt%get_dims() =', gvirt%get_dims()
+!       print *, 'noccEOS  = ', noccEOS
+!       print *, 'noccAOS  = ', noccAOS
+!       print *, 'nvirtEOS = ', nvirtEOS
+!       print *, 'nvirtAOS = ', nvirtAOS
+!       call lsquit('get_single_fragment_pT_energy: &
+!            & Input dimensions do not match!',-1)
+!    end if
+!#endif
 
 
     ! Calculate Eocc
@@ -1398,31 +1466,32 @@ end subroutine AddF12CcouplingCorrection
      ! Sanity checks
      ! *************
      something_wrong=.false.
-     if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
-     if(t2occ%get_dims_idx(2) /= noccEOS) something_wrong=.true.
-     if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
-     if(t2occ%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+!#ifdef VAR_PGI
+     if(tensor_get_dims_idx(t2occ,1) /= nvirtAOS) something_wrong=.true.
+     if(tensor_get_dims_idx(t2occ,2) /= noccEOS) something_wrong=.true.
+     if(tensor_get_dims_idx(t2occ,3) /= nvirtAOS) something_wrong=.true.
+     if(tensor_get_dims_idx(t2occ,4) /= noccAOS) something_wrong=.true.
      
-     if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
-     if(gocc%get_dims_idx(2) /= noccEOS) something_wrong=.true.
-     if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
-     if(gocc%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+     if(tensor_get_dims_idx(gocc,1) /= nvirtAOS) something_wrong=.true.
+     if(tensor_get_dims_idx(gocc,2) /= noccEOS) something_wrong=.true.
+     if(tensor_get_dims_idx(gocc,3) /= nvirtAOS) something_wrong=.true.
+     if(tensor_get_dims_idx(gocc,4) /= noccAOS) something_wrong=.true.
       
-     if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
-     if(t2virt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
-     if(t2virt%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
-     if(t2virt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+     if(tensor_get_dims_idx(t2virt,1) /= nvirtEOS) something_wrong=.true.
+     if(tensor_get_dims_idx(t2virt,2) /= noccAOS) something_wrong=.true.
+     if(tensor_get_dims_idx(t2virt,3) /= nvirtAOS) something_wrong=.true.
+     if(tensor_get_dims_idx(t2virt,4) /= noccAOS) something_wrong=.true.
      
-     if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
-     if(gvirt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
-     if(gvirt%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
-     if(gvirt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+     if(tensor_get_dims_idx(gvirt,1) /= nvirtEOS) something_wrong=.true.
+     if(tensor_get_dims_idx(gvirt,2) /= noccAOS) something_wrong=.true.
+     if(tensor_get_dims_idx(gvirt,3) /= nvirtAOS) something_wrong=.true.
+     if(tensor_get_dims_idx(gvirt,4) /= noccAOS) something_wrong=.true.
       
      if(something_wrong) then
-        print *, 't2occ%get_dims() =', t2occ%get_dims()
-        print *, 'gocc%get_dims()  =', gocc%get_dims()
-        print *, 't2virt%get_dims()=', t2virt%get_dims()
-        print *, 'gvirt%get_dims() =', gvirt%get_dims()
+        print *, 't2occ%get_dims() =', tensor_get_dims(t2occ)
+        print *, 'gocc%get_dims()  =', tensor_get_dims(gocc)
+        print *, 't2virt%get_dims()=', tensor_get_dims(t2virt)
+        print *, 'gvirt%get_dims() =', tensor_get_dims(gvirt)
         print *, 'noccEOS  = ', noccEOS
         print *, 'noccAOS  = ', noccAOS
         print *, 'nvirtEOS = ', nvirtEOS
@@ -1430,6 +1499,40 @@ end subroutine AddF12CcouplingCorrection
         call lsquit('get_decnp_fragment_energy: &
              & Input dimensions do not match!',-1)
      end if
+!#else
+!     if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+!     if(t2occ%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+!     if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+!     if(t2occ%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+!     
+!     if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong=.true.
+!     if(gocc%get_dims_idx(2) /= noccEOS) something_wrong=.true.
+!     if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+!     if(gocc%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+!      
+!     if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+!     if(t2virt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+!     if(t2virt%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+!     if(t2virt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+!     
+!     if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong=.true.
+!     if(gvirt%get_dims_idx(2) /= noccAOS) something_wrong=.true.
+!     if(gvirt%get_dims_idx(3) /= nvirtAOS) something_wrong=.true.
+!     if(gvirt%get_dims_idx(4) /= noccAOS) something_wrong=.true.
+!      
+!     if(something_wrong) then
+!        print *, 't2occ%get_dims() =', t2occ%get_dims()
+!        print *, 'gocc%get_dims()  =', gocc%get_dims()
+!        print *, 't2virt%get_dims()=', t2virt%get_dims()
+!        print *, 'gvirt%get_dims() =', gvirt%get_dims()
+!        print *, 'noccEOS  = ', noccEOS
+!        print *, 'noccAOS  = ', noccAOS
+!        print *, 'nvirtEOS = ', nvirtEOS
+!        print *, 'nvirtAOS = ', nvirtAOS
+!        call lsquit('get_decnp_fragment_energy: &
+!             & Input dimensions do not match!',-1)
+!     end if
+!#endif
       
      ! Point to tensor structure to avoid OMP problems:
      t => t2occ%elm4
@@ -1778,40 +1881,77 @@ end subroutine AddF12CcouplingCorrection
      ! Sanity checks
      ! *************
      something_wrong=.false.
+!#ifdef VAR_PGI
      IF(.NOT.DECinfo%OnlyVirtPart)THEN
-        if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
-        if(t2occ%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
-        if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
-        if(t2occ%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(t2occ,1) /= nvirtAOS) something_wrong = .true.
+        if(tensor_get_dims_idx(t2occ,2) /= noccEOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(t2occ,3) /= nvirtAOS) something_wrong = .true.
+        if(tensor_get_dims_idx(t2occ,4) /= noccEOS)  something_wrong = .true.
 
-        if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
-        if(gocc%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
-        if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
-        if(gocc%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(gocc,1) /= nvirtAOS) something_wrong = .true.
+        if(tensor_get_dims_idx(gocc,2) /= noccEOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(gocc,3) /= nvirtAOS) something_wrong = .true.
+        if(tensor_get_dims_idx(gocc,4) /= noccEOS)  something_wrong = .true.
      ENDIF
 
      IF(.NOT.DECinfo%OnlyOccPart)THEN
-        if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
-        if(t2virt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
-        if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
-        if(t2virt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(t2virt,1) /= nvirtEOS) something_wrong = .true.
+        if(tensor_get_dims_idx(t2virt,2) /= noccAOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(t2virt,3) /= nvirtEOS) something_wrong = .true.
+        if(tensor_get_dims_idx(t2virt,4) /= noccAOS)  something_wrong = .true.
 
-        if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
-        if(gvirt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
-        if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
-        if(gvirt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(gvirt,1) /= nvirtEOS) something_wrong = .true.
+        if(tensor_get_dims_idx(gvirt,2) /= noccAOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(gvirt,3) /= nvirtEOS) something_wrong = .true.
+        if(tensor_get_dims_idx(gvirt,4) /= noccAOS)  something_wrong = .true.
      ENDIF
      if(something_wrong) then
-        print *, 't2occ%get_dims() =', t2occ%get_dims()
-        print *, 'gocc%get_dims()  =', gocc%get_dims()
-        print *, 't2virt%get_dims()=', t2virt%get_dims()
-        print *, 'gvirt%get_dims() =', gvirt%get_dims()
+        print *, 't2occ%get_dims() =', tensor_get_dims(t2occ)
+        print *, 'gocc%get_dims()  =', tensor_get_dims(gocc)
+        print *, 't2virt%get_dims()=', tensor_get_dims(t2virt)
+        print *, 'gvirt%get_dims() =', tensor_get_dims(gvirt)
         print *, 'noccEOS  = ', noccEOS
         print *, 'noccAOS  = ', noccAOS
         print *, 'nvirtEOS = ', nvirtEOS
         print *, 'nvirtAOS = ', nvirtAOS
         call lsquit('get_pair_fragment_energy: Input dimensions do not match!',-1)
      end if
+!#else
+!     IF(.NOT.DECinfo%OnlyVirtPart)THEN
+!        if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
+!        if(t2occ%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
+!        if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
+!        if(t2occ%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
+!
+!        if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
+!        if(gocc%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
+!        if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
+!        if(gocc%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
+!     ENDIF
+!
+!     IF(.NOT.DECinfo%OnlyOccPart)THEN
+!        if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
+!        if(t2virt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
+!        if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
+!        if(t2virt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
+!
+!        if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
+!        if(gvirt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
+!        if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
+!        if(gvirt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
+!     ENDIF
+!     if(something_wrong) then
+!        print *, 't2occ%get_dims() =', t2occ%get_dims()
+!        print *, 'gocc%get_dims()  =', gocc%get_dims()
+!        print *, 't2virt%get_dims()=', t2virt%get_dims()
+!        print *, 'gvirt%get_dims() =', gvirt%get_dims()
+!        print *, 'noccEOS  = ', noccEOS
+!        print *, 'noccAOS  = ', noccAOS
+!        print *, 'nvirtEOS = ', nvirtEOS
+!        print *, 'nvirtAOS = ', nvirtAOS
+!        call lsquit('get_pair_fragment_energy: Input dimensions do not match!',-1)
+!     end if
+!#endif
 
      do_non_pdm = .false.
      if( .not.DECinfo%OnlyVIRTPart )then
@@ -2077,40 +2217,77 @@ end subroutine AddF12CcouplingCorrection
      ! Sanity checks
      ! *************
      something_wrong=.false.
+!#ifdef VAR_PGI
      IF(.NOT.DECinfo%OnlyVirtPart)THEN
-        if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
-        if(t2occ%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
-        if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
-        if(t2occ%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(t2occ,1) /= nvirtAOS) something_wrong = .true.
+        if(tensor_get_dims_idx(t2occ,2) /= noccEOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(t2occ,3) /= nvirtAOS) something_wrong = .true.
+        if(tensor_get_dims_idx(t2occ,4) /= noccEOS)  something_wrong = .true.
 
-        if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
-        if(gocc%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
-        if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
-        if(gocc%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(gocc,1) /= nvirtAOS) something_wrong = .true.
+        if(tensor_get_dims_idx(gocc,2) /= noccEOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(gocc,3) /= nvirtAOS) something_wrong = .true.
+        if(tensor_get_dims_idx(gocc,4) /= noccEOS)  something_wrong = .true.
      ENDIF
 
      IF(.NOT.DECinfo%OnlyOccPart)THEN
-        if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
-        if(t2virt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
-        if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
-        if(t2virt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(t2virt,1) /= nvirtEOS) something_wrong = .true.
+        if(tensor_get_dims_idx(t2virt,2) /= noccAOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(t2virt,3) /= nvirtEOS) something_wrong = .true.
+        if(tensor_get_dims_idx(t2virt,4) /= noccAOS)  something_wrong = .true.
 
-        if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
-        if(gvirt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
-        if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
-        if(gvirt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(gvirt,1) /= nvirtEOS) something_wrong = .true.
+        if(tensor_get_dims_idx(gvirt,2) /= noccAOS)  something_wrong = .true.
+        if(tensor_get_dims_idx(gvirt,3) /= nvirtEOS) something_wrong = .true.
+        if(tensor_get_dims_idx(gvirt,4) /= noccAOS)  something_wrong = .true.
      ENDIF
      if(something_wrong) then
-        print *, 't2occ%get_dims() =', t2occ%get_dims()
-        print *, 'gocc%get_dims()  =', gocc%get_dims()
-        print *, 't2virt%get_dims()=', t2virt%get_dims()
-        print *, 'gvirt%get_dims() =', gvirt%get_dims()
+        print *, 't2occ%get_dims() =', tensor_get_dims(t2occ)
+        print *, 'gocc%get_dims()  =', tensor_get_dims(gocc)
+        print *, 't2virt%get_dims()=', tensor_get_dims(t2virt)
+        print *, 'gvirt%get_dims() =', tensor_get_dims(gvirt)
         print *, 'noccEOS  = ', noccEOS
         print *, 'noccAOS  = ', noccAOS
         print *, 'nvirtEOS = ', nvirtEOS
         print *, 'nvirtAOS = ', nvirtAOS
         call lsquit('get_pair_fragment_pT4_energy: Input dimensions do not match!',-1)
      end if
+!#else
+!     IF(.NOT.DECinfo%OnlyVirtPart)THEN
+!        if(t2occ%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
+!        if(t2occ%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
+!        if(t2occ%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
+!        if(t2occ%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
+!
+!        if(gocc%get_dims_idx(1) /= nvirtAOS) something_wrong = .true.
+!        if(gocc%get_dims_idx(2) /= noccEOS)  something_wrong = .true.
+!        if(gocc%get_dims_idx(3) /= nvirtAOS) something_wrong = .true.
+!        if(gocc%get_dims_idx(4) /= noccEOS)  something_wrong = .true.
+!     ENDIF
+!
+!     IF(.NOT.DECinfo%OnlyOccPart)THEN
+!        if(t2virt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
+!        if(t2virt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
+!        if(t2virt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
+!        if(t2virt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
+!
+!        if(gvirt%get_dims_idx(1) /= nvirtEOS) something_wrong = .true.
+!        if(gvirt%get_dims_idx(2) /= noccAOS)  something_wrong = .true.
+!        if(gvirt%get_dims_idx(3) /= nvirtEOS) something_wrong = .true.
+!        if(gvirt%get_dims_idx(4) /= noccAOS)  something_wrong = .true.
+!     ENDIF
+!     if(something_wrong) then
+!        print *, 't2occ%get_dims() =', t2occ%get_dims()
+!        print *, 'gocc%get_dims()  =', gocc%get_dims()
+!        print *, 't2virt%get_dims()=', t2virt%get_dims()
+!        print *, 'gvirt%get_dims() =', gvirt%get_dims()
+!        print *, 'noccEOS  = ', noccEOS
+!        print *, 'noccAOS  = ', noccAOS
+!        print *, 'nvirtEOS = ', nvirtEOS
+!        print *, 'nvirtAOS = ', nvirtAOS
+!        call lsquit('get_pair_fragment_pT4_energy: Input dimensions do not match!',-1)
+!     end if
+!#endif
 
      do_non_pdm = .false.
      if( .not.DECinfo%OnlyVIRTPart )then
@@ -2633,9 +2810,29 @@ end subroutine AddF12CcouplingCorrection
      call expand_fragment(no,nv,exp_list_occ,exp_list_vir,exp_comb_list, &
         & ninit_occ,ninit_vir,MyAtom,MyMolecule,OccOrbitals,VirOrbitals, &
         & Occ_AOS,Vir_AOS,full_mol,frag_init=.true.,cbl=comb_list)
+
+     ! hack to do only pair estimates:
+     ! the atomic fragments are initialized but not optimized
+     if (DECinfo%OnlyPairEstimate) then
+        ! Initialize fragment base on the two orbital lists Occ_AOS/Vir_AOS:
+        call atomic_fragment_init_orbital_specific(MyAtom,nv,no,Vir_AOS,Occ_AOS,OccOrbitals, &
+           & VirOrbitals,MyMolecule,mylsitem,AtomicFragment,.false.,.false.) 
+        call mem_dealloc(exp_list_occ)
+        call mem_dealloc(exp_list_vir)
+        call mem_dealloc(exp_comb_list)
+        call mem_dealloc(Occ_AOS)
+        call mem_dealloc(Vir_AOS)
+        ! Get final timings before quiting
+        call dec_fragment_time_get(times_fragopt)
+        call dec_time_evaluate_efficiency_frag(AtomicFragment,times_fragopt,&
+           & AtomicFragment%ccmodel,'Fragment optmization')
+        return
+     end if
+
      ! Initialize fragment base on the two orbital lists Occ_AOS/Vir_AOS:
      call atomic_fragment_init_orbital_specific(MyAtom,nv,no,Vir_AOS,Occ_AOS,OccOrbitals, &
         & VirOrbitals,MyMolecule,mylsitem,AtomicFragment,.true.,.false.) 
+
      ! Get Energy for the initialized fragment
      call fragment_energy_and_prop(AtomicFragment,add_mp2_opt=add_mp2_opt) 
      ! Print initial fragment information
@@ -3520,7 +3717,11 @@ end subroutine AddF12CcouplingCorrection
        if(ov==1 .and. DECinfo%onlyoccpart) then
 
           !FIXME: dirty hack
-          t2 = array4_init(t2tens%get_dims())
+!#ifdef VAR_PGI
+          t2 = array4_init(tensor_get_dims(t2tens))
+!#else
+!          t2 = array4_init(t2tens%get_dims())
+!#endif
           call tensor_convert(t2tens, t2%val)
           stens_atype = t2tens%atype
           call tensor_free(t2tens)
@@ -4269,10 +4470,10 @@ end subroutine AddF12CcouplingCorrection
   end subroutine put_fragment_energy_contribs
 
 
-  !> \brief driver for local coupled cluster excitation energies
+  !> \brief driver for local coupled cluster excitation energies (LoFEx)
   !> \author Pablo Baudin
-  !> \date Oct. 2013
-  subroutine lccx_fragment_driver(mymolecule,mylsitem, &
+  !> \date Oct. 2015
+  subroutine lofex_fragment_driver(mymolecule,mylsitem, &
         & OccOrbitals,virOrbitals)
 
      implicit none
@@ -4290,13 +4491,12 @@ end subroutine AddF12CcouplingCorrection
      integer :: ncor, nfco, nval, nocc, nvir, norb, nnto, central_site
      integer :: i, j, k, nincl, nto_oidx, nto_vidx
      !> Orbital lists
-     real(realk), pointer :: dist_orb_nto(:,:), ntos_priority_list(:)
-     integer, pointer :: track_ntos(:), track_occ_nto(:), track_vir_nto(:)
+     integer, pointer :: track_ntos(:), track_nto_occ(:), track_nto_vir(:)
      !> Logical vectors telling which orbitals to include in the fragment
      logical, pointer :: occ_list(:), vir_list(:)
      !> CC amplitudes and integrals
      type(tensor) :: t1, t2, vovo
-     !> Main LCCX fragment
+     !> Main LoFEx fragment
      type(decfrag) :: fragment
 
      !========================
@@ -4317,20 +4517,20 @@ end subroutine AddF12CcouplingCorrection
      nval = mymolecule%nval
      nvir = mymolecule%nvirt
      norb = mymolecule%nMO
-     nnto = DECinfo%ccresp%nNTO_pairs
+     nnto = DECinfo%lofex%nNTO_pairs
      ncor = mymolecule%ncore
      nocc = ncor + nval
      nfco = 0
      if (DECinfo%frozencore) nfco = ncor
 
-     call mem_alloc(occ_list,nocc,'lccx_fragment_driver: occ_list')
-     call mem_alloc(vir_list,nvir,'lccx_fragment_driver: vir_list')
+     call mem_alloc(occ_list,nocc,'lofex_fragment_driver: occ_list')
+     call mem_alloc(vir_list,nvir,'lofex_fragment_driver: vir_list')
      occ_list(:) = .false.
      vir_list(:) = .false.
 
-     call mem_alloc(dist_orb_nto,norb,2*nnto,'lccx_fragment_driver: dist_orb_nto')
-     call mem_alloc(ntos_priority_list,norb,'lccx_fragment_driver: ntos_priotity_list')
-     call mem_alloc(track_ntos,norb,'lccx_fragment_driver: track_ntos')
+     call mem_alloc(track_nto_occ,nocc,'lofex_fragment_driver: track_nto_occ')
+     call mem_alloc(track_nto_vir,nvir,'lofex_fragment_driver: track_nto_vir')
+     call mem_alloc(track_ntos,norb,'lofex_fragment_driver: track_ntos')
 
      ! Build list of orbitals to include in fragment
      ! *********************************************
@@ -4338,11 +4538,11 @@ end subroutine AddF12CcouplingCorrection
      ! Sanity check: we need at least one pair of NTOs (occ and vir)
      !               and the number of NTOs needs to be lower min(nval,nvir)
      if ((nnto < 1) .or. (nnto > min(nval,nvir))) then
-        write(DECinfo%output,*) "ERROR(lccx_fragment_driver): wrong number of NTOs" 
+        write(DECinfo%output,*) "ERROR(lofex_fragment_driver): wrong number of NTOs" 
         write(DECinfo%output,*) " # NTOs = ",nnto 
         write(DECinfo%output,*) " # Occ = ",nval
         write(DECinfo%output,*) " # Virt = ",nvir
-        call lsquit("ERROR(lccx_fragment_driver): wrong number of NTOs",DECinfo%output)
+        call lsquit("ERROR(lofex_fragment_driver): wrong number of NTOs",DECinfo%output)
      end if
 
      ! Set central site to be the one where the first occupied NTO is assigned.
@@ -4370,58 +4570,140 @@ end subroutine AddF12CcouplingCorrection
      end do
 
 
-     call mem_alloc(track_occ_nto,nocc)
-     call mem_alloc(track_vir_nto,nvir)
+     if (nnto>1) then
+        call lsquit("This version is not made for multiple nto pairs",DECinfo%output)
+     end if
      ! Loop over NTO pairs
      do i=1,nnto
+        select case(DECinfo%lofex%list)
+        case(1)
+           ! include orbitals based on combined overlap list
 
-        ! get list of orbital ordered based on absolute overlap
-        nto_oidx = ncor + i
-        nto_vidx = nocc + i
-        call get_abs_overlap_pair_list(MyMolecule,nto_oidx,nto_vidx,&
-           &track_occ_nto,track_vir_nto)
+           ! get list of orbital ordered based on absolute overlap
+           nto_oidx = ncor + i
+           nto_vidx = nocc + i
+           call get_lofex_overlap_list(MyMolecule,nto_oidx,nto_vidx,track_ntos)
 
-        ! include most relevant orbitals.
-        nincl = 0
-        do j=1,nocc
-           k=track_occ_nto(j)
-           if (k <= nfco) cycle
-           occ_list(k) = .true.
-           nincl = nincl + 1
-           if (nincl >= DECinfo%ccresp%LCCX_nocc) exit
-        end do
+           ! include most relevant orbitals.
+           nincl = 0
+           do j=1,norb
+              k=track_ntos(j)
+              if (k <= nfco) then
+                 cycle ! do not include frozen core
+              else if (k<=nocc) then
+                 occ_list(k) = .true.
+                 nincl = nincl + 1
+              else
+                 vir_list(k-nocc) = .true.
+                 nincl = nincl + 1
+              end if
+              if (nincl >= DECinfo%lofex%norb) exit
+           end do
 
-        nincl = 0
-        do j=1,nvir
-           k=track_vir_nto(j)
-           vir_list(k) = .true.
-           nincl = nincl + 1
-           if (nincl >= DECinfo%ccresp%LCCX_nvir) exit
-        end do
+        !case(2)
+        !   ! include orbitals based on different overlap lists
+          
+        !   ! get list of orbital ordered based on absolute overlap
+        !   nto_oidx = ncor + i
+        !   nto_vidx = nocc + i
+        !   call get_abs_overlap_pair_lists(MyMolecule,nto_oidx,nto_vidx, &
+        !   & track_nto_occ,track_nto_vir)
+          
+        !   ! include most relevant orbitals.
+        !   nincl = 0
+        !   do j=1,nocc
+        !      k=track_nto_occ(j)
+        !      if (k <= nfco) then
+        !         cycle ! do not include frozen core
+        !      else 
+        !         occ_list(k) = .true.
+        !         nincl = nincl + 1
+        !      end if
+        !      if (nincl >= DECinfo%lofex%nocc) exit
+        !   end do
+        !   nincl = 0
+        !   do j=1,nvir
+        !      k=track_nto_vir(j)
+        !      vir_list(k) = .true.
+        !      nincl = nincl + 1
+        !      if (nincl >= DECinfo%lofex%nvir) exit
+        !   end do
+
+        case(2)
+           ! include orbitals based on combined distance list
+           nto_oidx = ncor + i
+           nto_vidx = nocc + i
+           call get_lofex_dist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos)
+
+           ! include most relevant orbitals.
+           nincl = 0
+           do j=1,norb
+              k=track_ntos(j)
+              if (k <= nfco) then
+                 cycle ! do not include frozen core
+              else if (k<=nocc) then
+                 occ_list(k) = .true.
+                 nincl = nincl + 1
+              else
+                 vir_list(k-nocc) = .true.
+                 nincl = nincl + 1
+              end if
+              if (nincl >= DECinfo%lofex%norb) exit
+           end do
+
+        case(3)
+           ! include orbitals based on combined lowdin-distance list
+
+           ! get list of orbital ordered based on absolute overlap
+           nto_oidx = ncor + i
+           nto_vidx = nocc + i
+           call get_lofex_lowdist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos,mylsitem)
+
+           ! include most relevant orbitals.
+           nincl = 0
+           do j=1,norb
+              k=track_ntos(j)
+              if (k <= nfco) then
+                 cycle ! do not include frozen core
+              else if (k<=nocc) then
+                 occ_list(k) = .true.
+                 nincl = nincl + 1
+              else
+                 vir_list(k-nocc) = .true.
+                 nincl = nincl + 1
+              end if
+              if (nincl >= DECinfo%lofex%norb) exit
+           end do
+
+        case default
+           call lsquit("ERROR(lofex_fragment_driver): lofex_list not&
+           & defined",DECinfo%output)
+
+        end select
      end do
 
      ! Sanity check: All NTOs need to be included.
      do i=1,nnto
-        write(DECinfo%output,'(x,a,2i4)') "LCCX: occ NTO and central atom", &
+        write(DECinfo%output,'(x,a,2i4)') "LOFEX: occ NTO and central atom", &
            & i+ncor,OccOrbitals(ncor+i)%centralatom
-        write(DECinfo%output,'(x,a,2i4)') "LCCX: vir NTO and central atom", &
+        write(DECinfo%output,'(x,a,2i4)') "LOFEX: vir NTO and central atom", &
            & i+nocc,VirOrbitals(i)%centralatom
         if (.not.(occ_list(ncor+i) .and. vir_list(i))) then
-           call lsquit("ERROR(lccx_fragment_driver): one or several&
+           call lsquit("ERROR(lofex_fragment_driver): one or several&
               & NTOs are not included in fragment",DECinfo%output)
         end if
      end do
 
 
-     write(DECinfo%output,'(/,x,a,F7.2,a)') "LCCX: fragment include ", &
-        & 1.0E2_realk*count(occ_list)/(nocc-nfco)," % of occupied space"
-     write(DECinfo%output,'(x,a,F7.2,a,/)') "LCCX: fragment include ", &
-        & 1.0E2_realk*count(vir_list)/nvir," % of virtual space"
-
      ! Build fragment
      ! **************
      call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
         & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
+
+     write(DECinfo%output,'(x,a,i4,a)')  "LOFEX: fragment nocc: ", fragment%noccAOS
+     write(DECinfo%output,'(x,a,i4,a)')  "LOFEX: fragment nvir: ", fragment%nvirtAOS
+     write(DECinfo%output,'(x,a,i4,a)')  "LOFEX: fragment nbas: ", fragment%nbasis
+     write(DECinfo%output,'(x,a,i4,a/)') "LOFEX: fragment naux: ", fragment%nauxbasis
 
 
      ! Solve amplitudes and eigenvalue equation for fragment
@@ -4431,22 +4713,19 @@ end subroutine AddF12CcouplingCorrection
 
      ! Free stuff
      ! **********
-     call mem_dealloc(track_occ_nto)
-     call mem_dealloc(track_vir_nto)
-
      call tensor_free(t1)
      if (DECinfo%ccmodel/=MODEL_RICC2) then
         call tensor_free(t2)
+        call tensor_free(VOVO)
      end if
-     call tensor_free(VOVO)
      call mem_dealloc(occ_list)
      call mem_dealloc(vir_list)
-     call mem_dealloc(dist_orb_nto)
-     call mem_dealloc(ntos_priority_list)
+     call mem_dealloc(track_nto_occ)
+     call mem_dealloc(track_nto_vir)
      call mem_dealloc(track_ntos)
      call atomic_fragment_free(fragment)
 
-  end subroutine lccx_fragment_driver
+  end subroutine lofex_fragment_driver
 
 
 end module fragment_energy_module

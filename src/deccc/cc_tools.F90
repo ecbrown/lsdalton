@@ -1,6 +1,6 @@
 !Simple tools common for cc routines
 module cc_tools_module
-   use,intrinsic :: iso_c_binding, only:c_f_pointer, c_loc, c_size_t
+   use,intrinsic :: iso_c_binding, only: c_f_pointer, c_loc, c_size_t, c_ptr, c_null_ptr
    use precision
    use memory_handling
 #ifdef VAR_MPI
@@ -160,11 +160,11 @@ module cc_tools_module
       integer :: nelms,nvrs,nors
       integer :: gc,gd,gi,gj
       integer :: mingilej,maxgilej,mingcged,maxgcged
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
       integer :: check, nfound, founds(t2%ntiles), mtile(tensor_get_mode(t2)), ctile
-#else
-      integer :: check, nfound, founds(t2%ntiles), mtile(t2%get_mode()), ctile
-#endif
+!#else
+!      integer :: check, nfound, founds(t2%ntiles), mtile(t2%get_mode()), ctile
+!#endif
       logical :: Already_in,contributed
 
 #ifdef VAR_MPI
@@ -178,30 +178,30 @@ module cc_tools_module
       nvr = nv * (nv + 1) / 2
       nor = no * (no + 1) / 2
 
-#ifdef VAR_PGI
-      nvrs = tpl%tdim(2)
-      nors = tpl%tdim(1)
-#else
-      nvrs = tpl%get_tdim_idx(2)
-      nors = tpl%get_tdim_idx(1)
-#endif
+!#ifdef VAR_PGI
+      nvrs = tensor_get_tdim_idx(tpl,2)
+      nors = tensor_get_tdim_idx(tpl,1)
+!#else
+!      nvrs = tpl%get_tdim_idx(2)
+!      nors = tpl%get_tdim_idx(1)
+!#endif
 
       call mem_alloc(buf1,t2%tsize)
       call mem_alloc(buf2,t2%tsize)
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
       do lt = 1, tpl%nlti
-#else
-      do lt = 1, tpl%get_nlti()
-#endif
+!#else
+!      do lt = 1, tpl%get_nlti()
+!#endif
 
          gtnr = tpl%ti(lt)%gt
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
          call get_midx(gtnr,otpl,tpl%ntpm,tensor_get_mode(tpl))
-#else
-         call get_midx(gtnr,otpl,tpl%ntpm,tpl%get_mode())
-#endif
+!#else
+!         call get_midx(gtnr,otpl,tpl%ntpm,tpl%get_mode())
+!#endif
 
          !Facilitate access
 !        call c_f_pointer(c_loc(tpl%ti(lt)%t),tpm,shape=tpl%ti(lt)%d(1:2)) !`DIL
@@ -215,15 +215,15 @@ module cc_tools_module
 
          !build list of tiles to get for the current tpl tile
          !get offset for tile counting
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
          do j=1,tpl%mode
-            otpl(j)=(otpl(j)-1)*tpl%tdim(j)
+            otpl(j)=(otpl(j)-1)*tensor_get_tdim_idx(tpl,j)
          enddo
-#else
-         do j=1,tpl%get_mode()
-            otpl(j)=(otpl(j)-1)*tpl%get_tdim_idx(j)
-         enddo
-#endif
+!#else
+!         do j=1,tpl%get_mode()
+!            otpl(j)=(otpl(j)-1)*tpl%get_tdim_idx(j)
+!         enddo
+!#endif
 
          dcged = tpl%ti(lt)%d(2)
          dilej = tpl%ti(lt)%d(1)
@@ -241,17 +241,17 @@ module cc_tools_module
 
                call calc_i_geq_j(gcged,nv,c,d)
 
-#ifdef VAR_PGI
-               mtile = [ (c-1)/t2%tdim(1)+1 , (d-1)/t2%tdim(2)+1,&
-                       & (j-1)/t2%tdim(3)+1,  (i-1)/t2%tdim(4)+1 ]
+!#ifdef VAR_PGI
+               mtile = [ (c-1)/tensor_get_tdim_idx(t2,1)+1 , (d-1)/tensor_get_tdim_idx(t2,2)+1,&
+                       & (j-1)/tensor_get_tdim_idx(t2,3)+1,  (i-1)/tensor_get_tdim_idx(t2,4)+1 ]
 
                ctile = get_cidx(mtile,t2%ntpm,tensor_get_mode(t2))
-#else
-               mtile = [ (c-1)/t2%get_tdim_idx(1)+1 , (d-1)/t2%get_tdim_idx(2)+1,&
-                       & (j-1)/t2%get_tdim_idx(3)+1,  (i-1)/t2%get_tdim_idx(4)+1 ]
-
-               ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
-#endif
+!#else
+!               mtile = [ (c-1)/t2%get_tdim_idx(1)+1 , (d-1)/t2%get_tdim_idx(2)+1,&
+!                       & (j-1)/t2%get_tdim_idx(3)+1,  (i-1)/t2%get_tdim_idx(4)+1 ]
+!
+!               ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
+!#endif
 
                Already_in = .false.
 
@@ -279,20 +279,20 @@ module cc_tools_module
 
             ctile = founds(check)
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
             call get_midx(ctile,mtile,t2%ntpm,tensor_get_mode(t2))
-#else
-            call get_midx(ctile,mtile,t2%ntpm,t2%get_mode())
-#endif
+!#else
+!            call get_midx(ctile,mtile,t2%ntpm,t2%get_mode())
+!#endif
 
             call get_tile_dim(tdim,t2,mtile)
 
             nelms = 1
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
             do i=1,tensor_get_mode(t2)
-#else
-            do i=1,t2%get_mode()
-#endif
+!#else
+!            do i=1,t2%get_mode()
+!#endif
                nelms = nelms * tdim(i)
             enddo
 
@@ -322,17 +322,17 @@ module cc_tools_module
 #endif
 
             !get offset for tile counting
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
             ot2(1)=(mtile(1)-1)*tensor_get_tdim_idx(t2,1)
             ot2(2)=(mtile(2)-1)*tensor_get_tdim_idx(t2,2)
             ot2(3)=(mtile(3)-1)*tensor_get_tdim_idx(t2,3)
             ot2(4)=(mtile(4)-1)*tensor_get_tdim_idx(t2,4)
-#else
-            ot2(1)=(mtile(1)-1)*t2%get_tdim_idx(1)
-            ot2(2)=(mtile(2)-1)*t2%get_tdim_idx(2)
-            ot2(3)=(mtile(3)-1)*t2%get_tdim_idx(3)
-            ot2(4)=(mtile(4)-1)*t2%get_tdim_idx(4)
-#endif
+!#else
+!            ot2(1)=(mtile(1)-1)*t2%get_tdim_idx(1)
+!            ot2(2)=(mtile(2)-1)*t2%get_tdim_idx(2)
+!            ot2(3)=(mtile(3)-1)*t2%get_tdim_idx(3)
+!            ot2(4)=(mtile(4)-1)*t2%get_tdim_idx(4)
+!#endif
 
             da = tdim(1)
             db = tdim(2)
@@ -395,19 +395,19 @@ module cc_tools_module
 
 
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
       do lt = 1, tensor_get_nlti(tmi)
-#else
-      do lt = 1, tmi%get_nlti()
-#endif
+!#else
+!      do lt = 1, tmi%get_nlti()
+!#endif
 
          gtnr = tmi%ti(lt)%gt
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
          call get_midx(gtnr,otmi,tmi%ntpm,tensor_get_mode(tmi))
-#else
-         call get_midx(gtnr,otmi,tmi%ntpm,tmi%get_mode())
-#endif
+!#else
+!         call get_midx(gtnr,otmi,tmi%ntpm,tmi%get_mode())
+!#endif
 
          !Facilitate access
 !        call c_f_pointer(c_loc(tmi%ti(lt)%t),tpm,shape=tmi%ti(lt)%d(1:2)) !`DIL
@@ -421,15 +421,15 @@ module cc_tools_module
 
          !build list of tiles to get for the current tmi tile
          !get offset for tile counting
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
          do j=1,tensor_get_mode(tmi)
             otmi(j)=(otmi(j)-1)*tensor_get_tdim_idx(tmi,j)
          enddo
-#else
-         do j=1,tmi%get_mode()
-            otmi(j)=(otmi(j)-1)*tmi%get_tdim_idx(j)
-         enddo
-#endif
+!#else
+!         do j=1,tmi%get_mode()
+!            otmi(j)=(otmi(j)-1)*tmi%get_tdim_idx(j)
+!         enddo
+!#endif
 
          dcged = tmi%ti(lt)%d(2)
          dilej = tmi%ti(lt)%d(1)
@@ -447,17 +447,17 @@ module cc_tools_module
 
                call calc_i_geq_j(gcged,nv,c,d)
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
                mtile = [ (c-1)/tensor_get_tdim_idx(t2,1)+1 , (d-1)/tensor_get_tdim_idx(t2,2)+1, &
                         &(j-1)/tensor_get_tdim_idx(t2,3)+1,  (i-1)/tensor_get_tdim_idx(t2,4)+1 ]
 
                ctile = get_cidx(mtile,t2%ntpm,tensor_get_mode(t2))
-#else
-               mtile = [ (c-1)/t2%get_tdim_idx(1)+1 , (d-1)/t2%get_tdim_idx(2)+1, &
-                        &(j-1)/t2%get_tdim_idx(3)+1,  (i-1)/t2%get_tdim_idx(4)+1 ]
-
-               ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
-#endif
+!#else
+!               mtile = [ (c-1)/t2%get_tdim_idx(1)+1 , (d-1)/t2%get_tdim_idx(2)+1, &
+!                        &(j-1)/t2%get_tdim_idx(3)+1,  (i-1)/t2%get_tdim_idx(4)+1 ]
+!
+!               ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
+!#endif
 
                Already_in = .false.
 
@@ -485,20 +485,20 @@ module cc_tools_module
 
             ctile = founds(check)
 
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
             call get_midx(ctile,mtile,t2%ntpm,tensor_get_mode(t2))
-#else
-            call get_midx(ctile,mtile,t2%ntpm,t2%get_mode())
-#endif
+!#else
+!            call get_midx(ctile,mtile,t2%ntpm,t2%get_mode())
+!#endif
 
             call get_tile_dim(tdim,t2,mtile)
 
             nelms = 1
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
             do i=1,tensor_get_mode(t2)
-#else
-            do i=1,t2%get_mode()
-#endif
+!#else
+!            do i=1,t2%get_mode()
+!#endif
                nelms = nelms * tdim(i)
             enddo
 
@@ -528,17 +528,17 @@ module cc_tools_module
 #endif
 
             !get offset for tile counting
-#ifdef VAR_PGI
+!#ifdef VAR_PGI
             ot2(1)=(mtile(1)-1)*tensor_get_tdim_idx(t2,1)
             ot2(2)=(mtile(2)-1)*tensor_get_tdim_idx(t2,2)
             ot2(3)=(mtile(3)-1)*tensor_get_tdim_idx(t2,3)
             ot2(4)=(mtile(4)-1)*tensor_get_tdim_idx(t2,4)
-#else
-            ot2(1)=(mtile(1)-1)*t2%get_tdim_idx(1)
-            ot2(2)=(mtile(2)-1)*t2%get_tdim_idx(2)
-            ot2(3)=(mtile(3)-1)*t2%get_tdim_idx(3)
-            ot2(4)=(mtile(4)-1)*t2%get_tdim_idx(4)
-#endif
+!#else
+!            ot2(1)=(mtile(1)-1)*t2%get_tdim_idx(1)
+!            ot2(2)=(mtile(2)-1)*t2%get_tdim_idx(2)
+!            ot2(3)=(mtile(3)-1)*t2%get_tdim_idx(3)
+!            ot2(4)=(mtile(4)-1)*t2%get_tdim_idx(4)
+!#endif
 
             da = tdim(1)
             db = tdim(2)
@@ -694,29 +694,31 @@ module cc_tools_module
       integer :: faleg,laleg,laleg_req,i,nerrors
       integer, parameter :: nids = 15
       integer :: nids_use
-!{`DIL:
-     integer:: nors,nvrs
-     character(256):: tcs
+      integer:: nors,nvrs
+      character(256):: tcs
 #ifdef VAR_MPI
-     type(dil_tens_contr_t):: tch
-     integer(INTL):: dil_mem,l0
-     integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
-     integer(INTD):: ddims(MAX_TENSOR_RANK),ldims(MAX_TENSOR_RANK),rdims(MAX_TENSOR_RANK)
-     integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
+      type(dil_tens_contr_t):: tch
+      integer(INTL):: dil_mem,l0
+      integer(INTD):: i0,i1,i2,i3,errc,tens_rank,tens_dims(MAX_TENSOR_RANK),tens_bases(MAX_TENSOR_RANK)
+      integer(INTD):: ddims(MAX_TENSOR_RANK),ldims(MAX_TENSOR_RANK),rdims(MAX_TENSOR_RANK)
+      integer(INTD):: dbase(MAX_TENSOR_RANK),lbase(MAX_TENSOR_RANK),rbase(MAX_TENSOR_RANK)
 #endif
-     real(realk):: r0
-!}
+      real(realk):: r0
 #ifdef VAR_OPENACC
       integer(kind=acc_handle_kind) :: acc_h(nids),transp
       integer,parameter             :: lsacc_sync    = acc_async_sync
       integer,parameter             :: lsacc_handlek = acc_handle_kind
       integer(c_size_t)             :: total_gpu,free_gpu
+#ifdef VAR_PGI
+      type(c_ptr), external         :: acc_get_cuda_stream
+#endif
 #else
       integer                       :: acc_h(nids),transp
       integer,parameter             :: lsacc_sync    = -4
       integer,parameter             :: lsacc_handlek = 4
 #endif
-      type(c_ptr)                   :: cub_h(nids),dummy47
+      type(c_ptr)                   :: cub_h(nids)
+      type(c_ptr), target           :: dummy47
       real(realk) :: p10, nul
       integer(4)  :: stat,curr_id
       logical :: one
@@ -821,13 +823,15 @@ module cc_tools_module
 
          if(nids_use <= 0)call lsquit("ERROR(get_a22_and_prepb22_terms_ex): not enough memory on the GPU available",-1)
 
-         !increase the batch size until the intermediates to not fit into the GPU memory anymore
+         !increase the batch size until the intermediates to not fit into the GPU memory anymore or if fewer async handles become
+         !necessary
          do laleg_req = 2, tred + 1
             !            #of async ids      w0 size          w2 size            w3 size
             if(free_gpu - nids_use * 8 * (nb*laleg_req*nv + nb*laleg_req*nb + laleg_req*nor*nvr) < 0 ) exit
+            !if(tred/laleg_req < nids_use ) exit
          enddo
 
-      !reduce the found requested size by one which was the last size that fulfilled the memory requirements
+         !reduce the found requested size by one which was the last size that fulfilled the memory requirements
          laleg_req = laleg_req - 1
 
       case default
@@ -860,8 +864,6 @@ module cc_tools_module
             !(w2):I+ [beta delta alpha<=gamma] <= (w2):I [beta delta alpha gamma ] + (w2):I[delta beta alpha gamma]
             call get_I_plusminus_le(w2,'+',fa,fg,la,lg,nb,tlen,tred,goffs,s2,faleg,laleg)
 
-            !acc data copyin(w2(1:nb*laleg*nb)) copyout(w3(1+(faleg-1)*nor:nor+(faleg+laleg-2)*nor)) &
-            !acc& wait(transp) async(acc_h(curr_id)) 
             !$acc enter data copyin(w2(1:nb*laleg*nb)) create(w3(1+(faleg-1)*nor:nor+(faleg+laleg-2)*nor)) &
             !$acc& wait(transp) async(acc_h(curr_id)) 
 
@@ -884,7 +886,6 @@ module cc_tools_module
             !(w3.1):sigma+ [alpha<=gamma i>=j] = (w2):I+ [alpha<=gamma c>=d] * t+ [c>=d i>=j]
             call dgemm('n','n',laleg,nor,nvr,0.5E0_realk,w0,laleg,tpl%elm1,nvr,nul,w3(faleg),tred)
 #endif
-            !acc end data 
             !$acc exit data copyout(w3(1+(faleg-1)*nor:nor+(faleg+laleg-2)*nor)) delete(w2(1:nb*laleg*nb)) &
             !$acc& async(acc_h(curr_id))
          enddo
@@ -912,9 +913,6 @@ module cc_tools_module
             !(w2):I+ [beta delta alpha<=gamma] <= (w2):I [beta delta alpha gamma ] + (w2):I[delta beta alpha gamma]
             call get_I_plusminus_le(w2,'-',fa,fg,la,lg,nb,tlen,tred,goffs,s2,faleg,laleg)
 
-            !acc data copyin(w2(1:nb*laleg*nb)) copyout(w3(tred*nor+1+(faleg-1)*nor:tred*nor+nor+(faleg+laleg-2)*nor))&
-            !acc& wait(transp) async(acc_h(curr_id))
-
             !$acc enter data copyin(w2(1:nb*laleg*nb)) create(w3(tred*nor+1+(faleg-1)*nor:tred*nor+nor+(faleg+laleg-2)*nor))&
             !$acc& wait(transp) async(acc_h(curr_id))
 
@@ -936,7 +934,6 @@ module cc_tools_module
 #else
             call dgemm('n','n',laleg,nor,nvr,0.5E0_realk,w0,laleg,tmi%elm1,nvr,nul,w3(tred*nor+faleg),tred)
 #endif
-            !acc end data 
             !$acc exit data copyout(w3(tred*nor+1+(faleg-1)*nor:tred*nor+nor+(faleg+laleg-2)*nor)) &
             !$acc& delete(w2(1:nb*laleg*nb)) async(acc_h(curr_id))
 

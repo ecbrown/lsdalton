@@ -844,6 +844,8 @@ contains
        call mem_alloc(MyMolecule%PairFOTlevel,MyMolecule%nfrags,MyMolecule%nfrags)
        if(DECinfo%use_abs_overlap)then
           call mem_alloc(MyMolecule%ov_abs_overlap,MyMolecule%nocc,MyMolecule%nvirt)
+          call mem_alloc(MyMolecule%oo_abs_overlap,MyMolecule%nocc,MyMolecule%nocc)
+          call mem_alloc(MyMolecule%vv_abs_overlap,MyMolecule%nvirt,MyMolecule%nvirt)
        endif
     end if
 
@@ -942,6 +944,8 @@ contains
          & master,MPI_COMM_LSDALTON)
     if(DECinfo%use_abs_overlap)then
        call ls_mpibcast(MyMolecule%ov_abs_overlap,MyMolecule%nocc,MyMolecule%nvirt,master,MPI_COMM_LSDALTON)
+       call ls_mpibcast(MyMolecule%oo_abs_overlap,MyMolecule%nocc,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
+       call ls_mpibcast(MyMolecule%vv_abs_overlap,MyMolecule%nvirt,MyMolecule%nvirt,master,MPI_COMM_LSDALTON)
     endif
 
   end subroutine mpi_bcast_fullmolecule
@@ -2576,8 +2580,6 @@ contains
 
     ! cc response
     call ls_mpi_buffer(DECitem%CCexci,Master)
-    call ls_mpi_buffer(DECitem%LCCX,Master)
-
     call ls_mpi_buffer(DECitem%ccresp%nexcit,Master)
     call ls_mpi_buffer(DECitem%ccresp%LHTR,Master)
     call ls_mpi_buffer(DECitem%ccresp%Thres,Master)
@@ -2590,13 +2592,19 @@ contains
     call ls_mpi_buffer(DECitem%ccresp%SinglesEW1,Master)
     call ls_mpi_buffer(DECitem%ccresp%LW1,Master)
     call ls_mpi_buffer(DECitem%ccresp%P_EOM_MBPT2,Master)
-    call ls_mpi_buffer(DECitem%ccresp%LCCX_exci,Master)
-    call ls_mpi_buffer(DECitem%ccresp%LCCX_thr,Master)
-    call ls_mpi_buffer(DECitem%ccresp%LCCX_maxit,Master)
-    call ls_mpi_buffer(DECitem%ccresp%nNTO_pairs,Master)
-    call ls_mpi_buffer(DECitem%ccresp%LCCX_navat,Master)
-    call ls_mpi_buffer(DECitem%ccresp%LCCX_nocc,Master)
-    call ls_mpi_buffer(DECitem%ccresp%LCCX_nvir,Master)
+
+    ! Lofex
+    call ls_mpi_buffer(DECitem%do_lofex,Master)
+    call ls_mpi_buffer(DECitem%lofex%exci,Master)
+    call ls_mpi_buffer(DECitem%lofex%overlap,Master)
+    call ls_mpi_buffer(DECitem%lofex%thres,Master)
+    call ls_mpi_buffer(DECitem%lofex%maxit,Master)
+    call ls_mpi_buffer(DECitem%lofex%nNTO_pairs,Master)
+    call ls_mpi_buffer(DECitem%lofex%navat,Master)
+    call ls_mpi_buffer(DECitem%lofex%nocc,Master)
+    call ls_mpi_buffer(DECitem%lofex%nvir,Master)
+    call ls_mpi_buffer(DECitem%lofex%hack,Master)
+    call ls_mpi_buffer(DECitem%lofex%list,Master)
 
     call ls_mpi_buffer(DECitem%doDEC,Master)
     call ls_mpi_buffer(DECitem%DECCO,Master)
@@ -2613,10 +2621,10 @@ contains
     call ls_mpi_buffer(DECitem%use_singles,Master)
     call ls_mpi_buffer(DECitem%gcbasis,Master)
     call ls_mpi_buffer(DECitem%HFrestart,Master)
+    call ls_mpi_buffer(DECitem%NOHFenergy,Master)
     call ls_mpi_buffer(DECitem%DECrestart,Master)
     call ls_mpi_buffer(DECitem%EnforceRestart,Master)
     call ls_mpi_buffer(DECitem%TimeBackup,Master)
-    call ls_mpi_buffer(DECitem%read_dec_orbitals,Master)
     call ls_mpi_buffer(DECitem%only_generate_DECorbs,Master)
     call ls_mpi_buffer(DECitem%memory,Master)
     call ls_mpi_buffer(DECitem%memory_defined,Master)
@@ -2778,6 +2786,7 @@ contains
     call ls_mpi_buffer(DECitem%checkpairs,Master)
     call ls_mpi_buffer(DECitem%pairFOthr,Master)
     call ls_mpi_buffer(DECitem%PairEstimate,Master)
+    call ls_mpi_buffer(DECitem%OnlyPairEstimate,Master)
     call ls_mpi_buffer(DECitem%EstimateInitRadius,Master)
     call ls_mpi_buffer(DECitem%EstimateInitAtom,Master)
     call ls_mpi_buffer(DECitem%PairEstimateModel,Master)
