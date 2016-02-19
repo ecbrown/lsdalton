@@ -4572,7 +4572,7 @@ end subroutine AddF12CcouplingCorrection
      !
      ! Get first MOS and corresponding excitation energy
      iter=1
-     call lofex_init_fragment(nato,nfco,nocc,nvir,norb,iter,track_ntos,priority_list, &
+     call lofex_init_fragment(nato,nfco,nocc,nvir,norb,track_ntos,priority_list, &
         & occ_list,vir_list,central_site,OccOrbitals,virOrbitals,mymolecule, &
         & mylsitem,fragment,full_mol)
 
@@ -4621,7 +4621,7 @@ end subroutine AddF12CcouplingCorrection
 
         ! Get new MOS and initialize fragment
         ! -----------------------------------
-        call lofex_init_fragment(nato,nfco,nocc,nvir,norb,iter,track_ntos,priority_list, &
+        call lofex_init_fragment(nato,nfco,nocc,nvir,norb,track_ntos,priority_list, &
            & occ_list,vir_list,central_site,OccOrbitals,virOrbitals,mymolecule, &
            & mylsitem,fragment,full_mol)
 
@@ -4683,14 +4683,14 @@ end subroutine AddF12CcouplingCorrection
   !> \brief:  Get MOS for specific iteration and initialize fragment
   !> \author: Pablo Baudin
   !> \date:   Feb. 2016
-  subroutine lofex_init_fragment(nato,nfco,nocc,nvir,norb,iter,track_ntos, &
+  subroutine lofex_init_fragment(nato,nfco,nocc,nvir,norb,track_ntos, &
      & priority_list,occ_list,vir_list,central_site,OccOrbitals,virOrbitals, &
      & mymolecule,mylsitem,fragment,full_mol)
 
      implicit none
 
      !> dimenssions
-     integer, intent(in) :: nato, nfco, nocc, nvir, norb, iter
+     integer, intent(in) :: nato, nfco, nocc, nvir, norb
      !> tracking list of orbitals
      integer, intent(in) :: track_ntos(norb)
      !> priority list of orbitals
@@ -4720,7 +4720,7 @@ end subroutine AddF12CcouplingCorrection
      ! --------------------
      output = DECinfo%output
      nincl = 0
-     norb_in_mos = ceiling(iter*real(norb*DECinfo%lofex%navat)/nato)
+     norb_in_mos = count(occ_list) + count(vir_list) + ceiling(real(norb*DECinfo%lofex%navat)/nato)
      if (DECinfo%lofex%list==4) then
 
         do j=1,norb
