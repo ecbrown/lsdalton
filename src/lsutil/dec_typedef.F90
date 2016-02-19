@@ -148,6 +148,9 @@ module dec_typedef_module
      logical :: hack
      !> Kind of priority list to be used for inclusion of orbitals
      integer :: list
+     !> parameters to select orbitals to put in the MOS
+     real(realk) :: list_thres
+     real(realk) :: list_step
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -1689,6 +1692,8 @@ CONTAINS
     DECinfo%lofex%navat = 10
     DECinfo%lofex%hack = .false.
     DECinfo%lofex%list = 3 ! lowdist
+    DECinfo%lofex%list_thres = -0.6_realk
+    DECinfo%lofex%list_step = -0.1_realk
 
 
     DECinfo%doDEC                  = .false.

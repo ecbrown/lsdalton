@@ -4457,8 +4457,8 @@ end subroutine AddF12CcouplingCorrection
      type(decorbital), intent(inout) :: VirOrbitals(:)
 
      !> local variables
-     real(realk) :: oldx
-     real(realk), pointer :: hack_array(:)
+     real(realk) :: oldx, save_list_thres
+     real(realk), pointer :: hack_array(:), priority_list(:)
      integer :: nato, ncor, nfco, nval, nocc, nvir, norb, nnto, central_site
      integer :: i, j, k, nincl, nto_oidx, nto_vidx, output, iter, norb_in_mos
      !> Orbital lists
@@ -4496,10 +4496,13 @@ end subroutine AddF12CcouplingCorrection
      nfco = 0
      if (DECinfo%frozencore) nfco = ncor
      output = DECinfo%output
+     save_list_thres = DECinfo%lofex%list_thres
 
      call mem_alloc(track_ntos,norb,'lofex_fragment_driver: track_ntos')
+     call mem_alloc(priority_list,norb,'lofex_fragment_driver: priority_list')
      call mem_alloc(occ_list,nocc,'lofex_fragment_driver: occ_list')
      call mem_alloc(vir_list,nvir,'lofex_fragment_driver: vir_list')
+     priority_list = 0.0E0_realk
      occ_list(:) = .false.
      vir_list(:) = .false.
 
@@ -4549,6 +4552,12 @@ end subroutine AddF12CcouplingCorrection
         ! weighted with lowdin charges
         call get_lofex_lowdist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos,mylsitem)
 
+     case(4)
+        ! get combined (occupied and virtual) distance list
+        ! weighted with lowdin charges (get actual list not just the track list)
+        call get_lofex_lowdist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos, &
+           & mylsitem,list=priority_list)
+
      case default
         call lsquit("ERROR(lofex_fragment_driver): lofex_list not defined",output)
      end select
@@ -4563,7 +4572,7 @@ end subroutine AddF12CcouplingCorrection
      !
      ! Get first MOS and corresponding excitation energy
      iter=1
-     call lofex_init_fragment(nato,nfco,nocc,nvir,norb,iter,track_ntos, &
+     call lofex_init_fragment(nato,nfco,nocc,nvir,norb,iter,track_ntos,priority_list, &
         & occ_list,vir_list,central_site,OccOrbitals,virOrbitals,mymolecule, &
         & mylsitem,fragment,full_mol)
 
@@ -4612,7 +4621,7 @@ end subroutine AddF12CcouplingCorrection
 
         ! Get new MOS and initialize fragment
         ! -----------------------------------
-        call lofex_init_fragment(nato,nfco,nocc,nvir,norb,iter,track_ntos, &
+        call lofex_init_fragment(nato,nfco,nocc,nvir,norb,iter,track_ntos,priority_list, &
            & occ_list,vir_list,central_site,OccOrbitals,virOrbitals,mymolecule, &
            & mylsitem,fragment,full_mol)
 
@@ -4660,10 +4669,13 @@ end subroutine AddF12CcouplingCorrection
      end do mos_opt_loop
 
 
+     ! reset list threshold to original value
+     DECinfo%lofex%list_thres = save_list_thres
 
      call mem_dealloc(occ_list)
      call mem_dealloc(vir_list)
      call mem_dealloc(track_ntos)
+     call mem_dealloc(priority_list)
 
   end subroutine lofex_fragment_driver
 
@@ -4672,15 +4684,17 @@ end subroutine AddF12CcouplingCorrection
   !> \author: Pablo Baudin
   !> \date:   Feb. 2016
   subroutine lofex_init_fragment(nato,nfco,nocc,nvir,norb,iter,track_ntos, &
-     & occ_list,vir_list,central_site,OccOrbitals,virOrbitals,mymolecule, &
-     & mylsitem,fragment,full_mol)
+     & priority_list,occ_list,vir_list,central_site,OccOrbitals,virOrbitals, &
+     & mymolecule,mylsitem,fragment,full_mol)
 
      implicit none
 
      !> dimenssions
      integer, intent(in) :: nato, nfco, nocc, nvir, norb, iter
-     !> priority list of orbitals
+     !> tracking list of orbitals
      integer, intent(in) :: track_ntos(norb)
+     !> priority list of orbitals
+     real(realk), intent(in) :: priority_list(norb)
      !> orbitals included in fragment
      logical, intent(inout) :: occ_list(nocc), vir_list(nvir)
      !> index of occupied NTO
@@ -4704,21 +4718,52 @@ end subroutine AddF12CcouplingCorrection
 
      ! increase size of MOS
      ! --------------------
+     output = DECinfo%output
      nincl = 0
      norb_in_mos = ceiling(iter*real(norb*DECinfo%lofex%navat)/nato)
-     do j=1,norb
-        k=track_ntos(j)
-        if (k <= nfco) then
-           cycle ! do not include frozen core
-        else if (k<=nocc) then
-           occ_list(k) = .true.
-           nincl = nincl + 1
-        else
-           vir_list(k-nocc) = .true.
-           nincl = nincl + 1
-        end if
-        if (nincl >= norb_in_mos) exit
-     end do
+     if (DECinfo%lofex%list==4) then
+
+        do j=1,norb
+           ! if measure smaller than threshold and enough orbs are included, exit
+           if ((priority_list(j)<DECinfo%lofex%list_thres) .and. (nincl>norb_in_mos)) exit
+
+           ! else include orbital to MOS:
+           k=track_ntos(j)
+           if (k <= nfco) then
+              cycle ! do not include frozen core
+           else if (k<=nocc) then
+              occ_list(k) = .true.
+              nincl = nincl + 1
+           else
+              vir_list(k-nocc) = .true.
+              nincl = nincl + 1
+           end if
+        end do
+
+        ! set threshold for next iteration to measure of last
+        ! included orbital times factor
+        DECinfo%lofex%list_thres = priority_list(j-1) + DECinfo%lofex%list_step
+
+     else
+
+        do j=1,norb
+           ! if enough orbs are included, exit
+           if (nincl > norb_in_mos) exit
+
+           ! else include orbital to MOS:
+           k=track_ntos(j)
+           if (k <= nfco) then
+              cycle ! do not include frozen core
+           else if (k<=nocc) then
+              occ_list(k) = .true.
+              nincl = nincl + 1
+           else
+              vir_list(k-nocc) = .true.
+              nincl = nincl + 1
+           end if
+        end do
+
+     end if
       
 
      ! Initialize fragment
@@ -4729,9 +4774,8 @@ end subroutine AddF12CcouplingCorrection
 
      ! Print some information
      ! ----------------------
-     output = DECinfo%output
-     if (norb_in_mos>=norb) then
-        full_mol=.true.
+     full_mol = ((count(occ_list) + count(vir_list)) >= (nvir + nocc - nfco) )
+     if (full_mol) then
         write(output,'(/x,a)') "WARNING: LoFEx fragment include full molecule!!"
      end if
      write(output,'(/x,a,i4,a)') "LOFEX: fragment nocc: ", fragment%noccAOS

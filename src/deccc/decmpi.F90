@@ -2605,6 +2605,8 @@ contains
     call ls_mpi_buffer(DECitem%lofex%nvir,Master)
     call ls_mpi_buffer(DECitem%lofex%hack,Master)
     call ls_mpi_buffer(DECitem%lofex%list,Master)
+    call ls_mpi_buffer(DECitem%lofex%list_thres,Master)
+    call ls_mpi_buffer(DECitem%lofex%list_step,Master)
 
     call ls_mpi_buffer(DECitem%doDEC,Master)
     call ls_mpi_buffer(DECitem%DECCO,Master)

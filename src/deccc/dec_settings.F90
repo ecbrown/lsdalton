@@ -954,6 +954,10 @@ contains
         case('.LIST')
            read(input,*) myword
            call find_lofex_list_from_input(myword,DECinfo%lofex%list)
+        case('.LIST_THRES')
+           read(input,*) DECinfo%lofex%list_thres 
+        case('.LIST_STEP')
+           read(input,*) DECinfo%lofex%list_step
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
@@ -1544,6 +1548,8 @@ contains
     write(lupri,*) 'lofex%navat', DECinfo%lofex%navat
     write(lupri,*) 'lofex%hack',  DECinfo%lofex%hack
     write(lupri,*) 'lofex%list',  DECinfo%lofex%list
+    write(lupri,*) 'lofex%list_thres',  DECinfo%lofex%list_thres
+    write(lupri,*) 'lofex%list_step',  DECinfo%lofex%list_step
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO
@@ -1744,14 +1750,16 @@ contains
 
     case('OVERLAP');     listnumber = 1
     case('DISTANCE');    listnumber = 2
-    case('LOWDIST');     listnumber = 3
+    case('LOWDIST1');    listnumber = 3
+    case('LOWDIST2');    listnumber = 4
     case default
        print *, 'LoFEx list not found: ', myword
        write(DECinfo%output,*)'LoFEx list not found: ', myword
        write(DECinfo%output,*)'Supported list are:'
        write(DECinfo%output,*)'OVERLAP'
        write(DECinfo%output,*)'DISTANCE'
-       write(DECinfo%output,*)'LOWDIST'
+       write(DECinfo%output,*)'LOWDIST1'
+       write(DECinfo%output,*)'LOWDIST2'
        call lsquit('Requested LoFEx list not found!',-1)
     end SELECT
 

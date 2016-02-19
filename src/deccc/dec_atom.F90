@@ -2048,7 +2048,7 @@ contains
   !> \brief   Get priority list of orbitals ordered based on lowdin weighted distance list
   !> \author: Pablo Baudin
   !> \date:   Dec. 2015
-  subroutine get_lofex_lowdist_list_and_norbs(MyMolecule,full_oidx,full_vidx,track_list,lsit)
+  subroutine get_lofex_lowdist_list(MyMolecule,full_oidx,full_vidx,track_list,lsit,list)
      implicit none
      type(fullmolecule), intent(in) :: MyMolecule
      !> specific orbital index in the full space
@@ -2056,6 +2056,8 @@ contains
      integer, intent(inout) :: track_list(MyMolecule%nMO)
      !> General LS info
      type(lsitem),intent(inout) :: lsit
+     !> actual measure list 
+     real(realk), intent(inout), optional :: list(mymolecule%nMO)
 
      real(realk), pointer :: list_to_sort(:), dist_atom_orb(:,:)
      real(realk), pointer :: lowdin_charge(:), ShalfC(:,:)
@@ -2099,102 +2101,35 @@ contains
         & MyMolecule%carmomvirt,dist_atom_orb(:,no+1:nx))
 
       
-     call mem_alloc(list_to_sort,nx)
-     list_to_sort = 0.0E0_realk
-     do i=1,nx
-        track_list(i) = i
-        do j=1,natoms
-           list_to_sort(i) = list_to_sort(i) + lowdin_charge(j)/dist_atom_orb(j,i)
+     if (present(list)) then
+        list = 0.0E0_realk
+        do i=1,nx
+           do j=1,natoms
+              track_list(i) = i
+              list(i) = list(i) + lowdin_charge(j)/dist_atom_orb(j,i)
+           end do
         end do
-        list_to_sort(i) = log(list_to_sort(i))
-     end do
+        call real_inv_sort_with_tracking(list, track_list, nb)
+        do i=1,nx
+           list(i) = log10(list(i))
+        end do
+
+     else
+        call mem_alloc(list_to_sort,nx)
+        list_to_sort = 0.0E0_realk
+        do i=1,nx
+           do j=1,natoms
+              track_list(i) = i
+              list_to_sort(i) = list_to_sort(i) + lowdin_charge(j)/dist_atom_orb(j,i)
+           end do
+        end do
+        call real_inv_sort_with_tracking(list_to_sort, track_list, nb)
+        call mem_dealloc(list_to_sort)
+
+     end if
+
      call mem_dealloc(lowdin_charge)
      call mem_dealloc(dist_atom_orb)
-
-     call real_inv_sort_with_tracking(list_to_sort, track_list, nb)
-
-     !! find number of orbitals to include
-     !do norb=1,nx
-     !   if (list_to_sort(i) < DECinfo%lofex%list_thres) exit
-     !end do
-       
-     !if norb<
-
-     !done
-     call mem_dealloc(list_to_sort)
-
-  end subroutine get_lofex_lowdist_list_and_norbs
-
-
-  !> \brief   Get priority list of orbitals ordered based on lowdin weighted distance list
-  !> \author: Pablo Baudin
-  !> \date:   Dec. 2015
-  subroutine get_lofex_lowdist_list(MyMolecule,full_oidx,full_vidx,track_list,lsit)
-     implicit none
-     type(fullmolecule), intent(in) :: MyMolecule
-     !> specific orbital index in the full space
-     integer, intent(in) :: full_oidx, full_vidx
-     integer, intent(inout) :: track_list(MyMolecule%nMO)
-     !> General LS info
-     type(lsitem),intent(inout) :: lsit
-
-     real(realk), pointer :: list_to_sort(:), dist_atom_orb(:,:)
-     real(realk), pointer :: lowdin_charge(:), ShalfC(:,:)
-
-     integer :: no, nv, nx, nb, i, j, ista, iend, natoms
-
-     no = MyMolecule%nocc
-     nv = MyMolecule%nvirt
-     nx = MyMolecule%nMO
-     nb = MyMolecule%nbasis
-     natoms = mymolecule%natoms
-
-     call mem_alloc(lowdin_charge,natoms)
-     call mem_alloc(ShalfC,nb,nx)
-
-     ! Get Lowdin matrix S^{1/2} C
-     call Get_matrix_for_lowdin_analysisFull(MyMolecule,lsit,ShalfC)
-
-     ! Get lowdin charges of NTOs
-     lowdin_charge = 0.0e0_realk
-     do i=1,natoms
-
-        ista = mymolecule%atom_start(i)
-        iend = mymolecule%atom_end(i) 
-        do j=ista,iend
-
-           lowdin_charge(i) = lowdin_charge(i) &
-              & + ShalfC(j,full_oidx)**2.0e0_realk &
-              & + ShalfC(j,full_vidx)**2.0e0_realk
-
-        end do
-     end do
-     call mem_dealloc(ShalfC)
-
-
-     ! get distance table between MOs and atoms
-     call mem_alloc(dist_atom_orb,natoms,nx)
-     call general_distance_table(natoms,no,MyMolecule%AtomCenters, &
-        & MyMolecule%carmomocc,dist_atom_orb(:,1:no))
-     call general_distance_table(natoms,nv,MyMolecule%AtomCenters, &
-        & MyMolecule%carmomvirt,dist_atom_orb(:,no+1:nx))
-
-      
-     call mem_alloc(list_to_sort,nx)
-     list_to_sort = 0.0E0_realk
-     do i=1,nx
-        do j=1,natoms
-           track_list(i) = i
-           list_to_sort(i) = list_to_sort(i) + lowdin_charge(j)/dist_atom_orb(j,i)
-        end do
-     end do
-     call mem_dealloc(lowdin_charge)
-     call mem_dealloc(dist_atom_orb)
-
-     call real_inv_sort_with_tracking(list_to_sort, track_list, nb)
-
-     !done
-     call mem_dealloc(list_to_sort)
 
   end subroutine get_lofex_lowdist_list
 
