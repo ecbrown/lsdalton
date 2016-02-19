@@ -1864,6 +1864,7 @@ IF(PerformCALC)THEN
        ENDIF
     ENDDO
  ENDIF
+
  NULLIFY(ML)
  ALLOCATE(ML(dim2))
  call mem_alloc(SORTING2,dim4)
@@ -1936,6 +1937,12 @@ IF(PerformCALC)THEN
  node = 0
  numnodes = 1
 #endif
+IF(LSOUTPUT%MemDistMatrix)THEN
+   !Full ABCD loop
+   node = 0 
+   numnodes = 1
+ENDIF
+
 #ifdef VAR_OMP
  nthreads=OMP_GET_NUM_THREADS()
  tid=OMP_GET_THREAD_NUM()
@@ -2204,18 +2211,20 @@ IF(PerformCALC)THEN
    ENDIF
    !Do diagonal =================================================
    IF(sameODs)THEN
-      ipasstype = ODpassesIndex(ILHS)
-      IRHSI(1) = ILHS
-      call mem_workpointer_alloc(TMPWORK,5*Q(iPassType)%nPrimitives)
-      CALL modifyOverlapCenter(Q(iPassType),Q(iPassType)%nPrimitives,&
-           & IRHSI,TMPWORK,&
-           & 1,1,atomC,atomD,atomIndexC,atomIndexD,batchC,batchD,X3,Y3,Z3,X4,Y4,Z4,&
-           & nRHSoverlaps,natoms3,natoms4,LUPRI,IPRINT)
-      call mem_workpointer_dealloc(TMPWORK)
-      CALL ExplicitIntegrals(Integral,PQ,P,Q(ipasstype),INPUT,LSOUTPUT,&
-           & ILHS,ILHS,LUPRI,IPRINT)
-      CALL DistributeIntegrals(INTEGRAL,PQ,INPUT,LSOUTPUT,LUPRI,IPRINT)
-      DoINT(ILHS) = .FALSE.
+      IF(DoINT(ILHS))THEN
+         ipasstype = ODpassesIndex(ILHS)
+         IRHSI(1) = ILHS
+         call mem_workpointer_alloc(TMPWORK,5*Q(iPassType)%nPrimitives)
+         CALL modifyOverlapCenter(Q(iPassType),Q(iPassType)%nPrimitives,&
+              & IRHSI,TMPWORK,&
+              & 1,1,atomC,atomD,atomIndexC,atomIndexD,batchC,batchD,X3,Y3,Z3,X4,Y4,Z4,&
+              & nRHSoverlaps,natoms3,natoms4,LUPRI,IPRINT)
+         call mem_workpointer_dealloc(TMPWORK)
+         CALL ExplicitIntegrals(Integral,PQ,P,Q(ipasstype),INPUT,LSOUTPUT,&
+              & ILHS,ILHS,LUPRI,IPRINT)
+         CALL DistributeIntegrals(INTEGRAL,PQ,INPUT,LSOUTPUT,LUPRI,IPRINT)
+         DoINT(ILHS) = .FALSE.
+      ENDIF
    ENDIF
    !Done diagonal ================================================
    CALL BUILD_LIST(LUPRI,LIST,DoINT,LISTSIZE,dim3*dim4,SIZEOFDOINT)
@@ -2893,8 +2902,15 @@ ELSE
                    & Integral%Econt,LUPRI,IPRINT)
            ENDIF
         ELSE
-           call distributeExchange(OUTPUT%resultTensor,integral%integralsABCD,input%LST_DRHS,&
-                & input%NDMAT_RHS,INPUT%exchangeFactor,PQ,Input,output,LUPRI,IPRINT)
+           IF(.NOT.OUTPUT%MemDistMatrix)THEN
+              call distributeExchange(OUTPUT%resultTensor,integral%integralsABCD,&
+                   & input%LST_DRHS,input%NDMAT_RHS,INPUT%exchangeFactor,PQ,Input,&
+                   & output,LUPRI,IPRINT)
+           ELSE
+              call distributeExchangeMDM(OUTPUT%resultTensor,integral%integralsABCD,&
+                   & input%LST_DRHS,input%NDMAT_RHS,INPUT%exchangeFactor,PQ,Input,&
+                   & output,LUPRI,IPRINT)
+           ENDIF
         ENDIF
        ENDIF
       ELSE
@@ -7481,18 +7497,20 @@ implicit none
 TYPE(Allocitem),intent(in) :: Alloc
 integer,intent(in)         :: maxPrimPass(20),ndmat,nderiv,magderiv
 !
-Integer :: iLHS,iRHS,L,nTUV,nPrim,getMaxTUVdim
+Integer :: iLHS,iRHS,L,nTUV,nPrim,getMaxTUVdim,nTUVlhs
 
 !Maximal number of Wtuv-components 
 getMaxTUVdim = 0
 DO iLHS=0,Alloc%maxAngmomLHS
+  L = iLHS + nderiv + magderiv
+  nTUVlhs = (L+1)*(L+2)*(L+3)/6
   DO iRHS=0,Alloc%maxAngmomRHS
     L = iLHS + iRHS + nderiv + magderiv
     nTUV = (L+1)*(L+2)*(L+3)/6
     IF (iLHS+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomLHS getIntegralDimsJengine',-1)
     IF (iRHS+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomRHS getIntegralDimsJengine',-1)
     nPrim = Alloc%maxPrimAngmomLHS(iLHS+1)*max(maxPrimPass(iRHS+1),Alloc%maxPrimAngmomRHS(iRHS+1))
-    getMaxTUVdim = max(getMaxTUVdim,nTUV*nPrim)
+    getMaxTUVdim = max(getMaxTUVdim,nTUV*nPrim,nTUVlhs*nPrim*ndmat)
   ENDDO
 ENDDO
 

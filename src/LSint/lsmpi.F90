@@ -180,7 +180,7 @@ CALL LS_GETTIM(t1,t2)
 CALL LS_GETTIM(t3,t4)
 !IF (setting%node.EQ.infpar%master) write(lupri,*) 'debug:task1',t3-t1
 CALL LS_GETTIM(t1,t2)
-    IF (setting%scheme%intprint.GT.0) THEN
+    IF (setting%scheme%intprint.GT.1) THEN
       if (setting%node.EQ.infpar%master) call ls_print_tasks(tasks%lhs,lupri)
     ENDIF
     call mem_dealloc(timeMatrixLHS)
@@ -190,7 +190,7 @@ CALL LS_GETTIM(t1,t2)
     call ls_time_tasks(tasks%rhs,timeMatrixRHS,nAtoms(3),nAtoms(4),tasks%target_nrhs,&
      &                 lupri,setting%scheme%intprint)
     call mem_dealloc(timeMatrixRHS)
-    IF (setting%scheme%intprint.GT.0) THEN
+    IF (setting%scheme%intprint.GT.1) THEN
       if (setting%node.EQ.infpar%master) call ls_print_tasks(tasks%rhs,lupri)
     ENDIF
 
@@ -2295,7 +2295,7 @@ Real(realk)         :: tot_cpu
 Real(realk)         :: tot_LHS
 Real(realk)         :: tot_RHS
 
-IF (iprint .GT. 0) THEN
+IF (iprint .GT. 1) THEN
   nodes = numnodes
   call mem_alloc(time_harvester,7,nodes)
   call ls_dzero(time_harvester,7*nodes)

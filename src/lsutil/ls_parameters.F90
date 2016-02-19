@@ -138,6 +138,7 @@ MODULE lsparameters
   integer,parameter :: DECRIMP2F12                  = 70
   integer,parameter :: SET_FORCE_CRASH              = 71
   integer,parameter :: LAOMP2FULL                   = 72
+  integer,parameter :: RIMP2INAMPAR                 = 73
 
 ! s
   integer,parameter :: SymFromTriangularPostprocess=1

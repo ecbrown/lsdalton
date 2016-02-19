@@ -53,7 +53,7 @@ contains
     !> LSitem for full system
     type(lsitem), intent(inout) :: lsfull
     !> Config info
-    type(configItem),intent(in)  :: config
+    type(configItem),intent(inout)  :: config
     !> Molecule info for full system
     type(fullmolecule),intent(inout) :: MyMoleculeFULL
     !> Density matrix for full system
@@ -80,7 +80,7 @@ contains
     !> LSitem for full system
     type(lsitem), intent(inout) :: lsfull
     !> Config info
-    type(configItem),intent(in)  :: config
+    type(configItem),intent(inout)  :: config
     !> Molecule info
     type(fullmolecule),intent(inout) :: MyMoleculeFULL
     !> Density matrix for full system
@@ -228,11 +228,13 @@ contains
        write(DECinfo%output,'(1X,a,i6,a,3i8)') 'ISOLATED SUBSYSTEM: ', this, &
             & ' -- #occ, #virt, #basis ', nocciso,nvirtiso,nbasisiso
 
-       ! Initial occ and virt MO coefficients for subsystem - simple h1 diagonalization for now
-       ! --> This should be made more efficient!
+       ! Initial occ and virt MO coefficients for subsystem using atoms-in-molecule start guess
        call mat_init(Cocciso(this),nbasisiso,nocciso)
        call mat_init(Cvirtiso(this),nbasisiso,nvirtiso)
-       call starting_orbitals_from_h1_split(lsiso,Cocciso(this),Cvirtiso(this))
+       call atoms_start_snoop_wrapper(config,lsiso,Cocciso(this),Cvirtiso(this))
+
+       ! Old (and much worse) one-electron start guess
+!       call starting_orbitals_from_h1_split(lsiso,Cocciso(this),Cvirtiso(this))
 
        ! SCF optimization for isolated subsystem "this"
        call mat_init(FAOiso,nbasisiso,nbasisiso)
@@ -567,7 +569,15 @@ contains
 
        ! Sanity warning
        if(resnorm > prev_norm) then
-          write(DECinfo%output,'(a)') ' warning :: norm was smaller in previous iteration !!! '
+          lssub%setting%scheme%threshold = 0.1_realk*lssub%setting%scheme%threshold
+          write(DECinfo%output,'(1X,a)') ' warning :: norm was smaller in previous iteration !!! '
+          dodiis=(.not.dodiis)
+          if(dodiis) then
+             write(DECinfo%output,*) ' warning :: turning DIIS back on '
+          else
+             write(DECinfo%output,*) ' warning :: turning DIIS off '
+          end if
+          write(DECinfo%output,*) ' warning :: new intthr ', lssub%setting%scheme%threshold
        end if
        prev_norm=resnorm
 

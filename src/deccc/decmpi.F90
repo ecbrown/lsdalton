@@ -844,6 +844,8 @@ contains
        call mem_alloc(MyMolecule%PairFOTlevel,MyMolecule%nfrags,MyMolecule%nfrags)
        if(DECinfo%use_abs_overlap)then
           call mem_alloc(MyMolecule%ov_abs_overlap,MyMolecule%nocc,MyMolecule%nvirt)
+          call mem_alloc(MyMolecule%oo_abs_overlap,MyMolecule%nocc,MyMolecule%nocc)
+          call mem_alloc(MyMolecule%vv_abs_overlap,MyMolecule%nvirt,MyMolecule%nvirt)
        endif
     end if
 
@@ -942,6 +944,8 @@ contains
          & master,MPI_COMM_LSDALTON)
     if(DECinfo%use_abs_overlap)then
        call ls_mpibcast(MyMolecule%ov_abs_overlap,MyMolecule%nocc,MyMolecule%nvirt,master,MPI_COMM_LSDALTON)
+       call ls_mpibcast(MyMolecule%oo_abs_overlap,MyMolecule%nocc,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
+       call ls_mpibcast(MyMolecule%vv_abs_overlap,MyMolecule%nvirt,MyMolecule%nvirt,master,MPI_COMM_LSDALTON)
     endif
 
   end subroutine mpi_bcast_fullmolecule
@@ -2184,9 +2188,9 @@ contains
     !> String to print describing job list
     character(*),intent(in) :: string
     real(realk) :: Gflops, avflop, minflop, maxflop,tmp,totflops,tottime_actual,localloss
-    real(realk) :: gpuGflops,totgpuflops
+    real(realk) :: gpuGflops,totgpuflops,gpuminflop, gpumaxflop,gpuavflop
     real(realk) :: globalloss, tottime_ideal, slavetime, localuse
-    integer :: i, minidx, maxidx,N
+    integer :: i, minidx, maxidx,N, gpuminidx, gpumaxidx
     logical :: Fragoptjobs
 
     if(jobs%njobs<1) then
@@ -2231,6 +2235,7 @@ contains
          & '#vir', '#bas', '#aux', 'GrpSiz', '#tasks', 'GFLOPS', 'GGFLOPS', 'Time(s)', 'CommT', 'Load1', 'Load2'
 
     avflop         = 0.0E0_realk
+    gpuavflop      = 0.0E0_realk
     totflops       = 0.0E0_realk
     totgpuflops    = 0.0E0_realk
     tottime_actual = 0.0E0_realk
@@ -2240,6 +2245,10 @@ contains
     maxflop        = tiny(maxflop)
     minidx         = 0
     maxidx         = 0
+    gpuminflop     = minflop
+    gpumaxflop     = maxflop
+    gpuminidx      = 0
+    gpumaxidx      = 0
     N              = 0
     Fragoptjobs    = any(jobs%dofragopt)
 
@@ -2291,6 +2300,21 @@ contains
           maxidx=i
        end if
 
+       ! Accumulated GPU Gflops per sec
+       tmp = gpuGflops/jobs%LMtime(i)
+       ! GPU Gflops per sec per node
+       tmp = tmp/real(jobs%nslaves(i))
+
+       ! Update min and max GPU flop per node per sec
+       if(gpuminflop>tmp) then
+          gpuminflop = tmp
+          gpuminidx=i
+       end if
+       if(gpumaxflop<tmp) then
+          gpumaxflop = tmp
+          gpumaxidx=i
+       end if
+
     end do
 
 
@@ -2315,13 +2339,26 @@ contains
 #ifdef VAR_PAPI
        ! Average flops per node per sec
        avflop = totflops/tottime_actual
-       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL Gflops     = ', totflops
-       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL GPU Gflops = ', totgpuflops
-       write(DECinfo%output,'(1X,a,g12.3)') 'AVERAGE Gflops/s per MPI process= ', avflop
-       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MINIMUM Gflops/s per MPI process = ', &
+       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL CPU Gflops     = ', totflops
+       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL CPU Gflops/s   = ', totflops/mastertime
+
+       write(DECinfo%output,'(1X,a,g12.3)') 'AVERAGE CPU Gflops/s per MPI process= ', avflop
+       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MINIMUM CPU Gflops/s per MPI process = ', &
             & minflop, ' for job ', minidx
-       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MAXIMUM Gflops/s per MPI process = ', &
+       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MAXIMUM CPU Gflops/s per MPI process = ', &
             & maxflop, ' for job ', maxidx
+       gpuavflop = totgpuflops/tottime_actual
+       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL GPU Gflops = ', totgpuflops
+       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL GPU Gflops/s = ', totgpuflops/mastertime
+       write(DECinfo%output,'(1X,a,g12.3)') 'AVERAGE GPU Gflops/s per MPI process= ', gpuavflop
+       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MINIMUM GPU Gflops/s per MPI process = ', &
+            & gpuminflop, ' for job ', gpuminidx
+       write(DECinfo%output,'(1X,a,g12.3,a,i8)') 'MAXIMUM GPU Gflops/s per MPI process = ', &
+            & gpumaxflop, ' for job ', gpumaxidx
+
+       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL (CPU+GPU) Gflops     = ', (totflops+totgpuflops)
+       write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL (CPU+GPU) Gflops/s   = ', (totflops+totgpuflops)/mastertime
+       write(DECinfo%output,'(1X,a,g12.3)') 'AVERAGE (CPU+GPU) Gflops/s per MPI process= ', gpuavflop+avflop
 #endif
     write(DECinfo%output,'(1X,a,g12.3)') 'Global MPI loss (%)     = ', globalloss
        !if(.not. any(jobs%dofragopt) ) then
@@ -2543,8 +2580,6 @@ contains
 
     ! cc response
     call ls_mpi_buffer(DECitem%CCexci,Master)
-    call ls_mpi_buffer(DECitem%LCCX,Master)
-
     call ls_mpi_buffer(DECitem%ccresp%nexcit,Master)
     call ls_mpi_buffer(DECitem%ccresp%LHTR,Master)
     call ls_mpi_buffer(DECitem%ccresp%Thres,Master)
@@ -2557,13 +2592,19 @@ contains
     call ls_mpi_buffer(DECitem%ccresp%SinglesEW1,Master)
     call ls_mpi_buffer(DECitem%ccresp%LW1,Master)
     call ls_mpi_buffer(DECitem%ccresp%P_EOM_MBPT2,Master)
-    call ls_mpi_buffer(DECitem%ccresp%LCCX_exci,Master)
-    call ls_mpi_buffer(DECitem%ccresp%LCCX_thr,Master)
-    call ls_mpi_buffer(DECitem%ccresp%LCCX_maxit,Master)
-    call ls_mpi_buffer(DECitem%ccresp%nNTO_pairs,Master)
-    call ls_mpi_buffer(DECitem%ccresp%LCCX_navat,Master)
-    call ls_mpi_buffer(DECitem%ccresp%LCCX_nocc,Master)
-    call ls_mpi_buffer(DECitem%ccresp%LCCX_nvir,Master)
+
+    ! Lofex
+    call ls_mpi_buffer(DECitem%do_lofex,Master)
+    call ls_mpi_buffer(DECitem%lofex%exci,Master)
+    call ls_mpi_buffer(DECitem%lofex%overlap,Master)
+    call ls_mpi_buffer(DECitem%lofex%thres,Master)
+    call ls_mpi_buffer(DECitem%lofex%maxit,Master)
+    call ls_mpi_buffer(DECitem%lofex%nNTO_pairs,Master)
+    call ls_mpi_buffer(DECitem%lofex%navat,Master)
+    call ls_mpi_buffer(DECitem%lofex%nocc,Master)
+    call ls_mpi_buffer(DECitem%lofex%nvir,Master)
+    call ls_mpi_buffer(DECitem%lofex%hack,Master)
+    call ls_mpi_buffer(DECitem%lofex%list,Master)
 
     call ls_mpi_buffer(DECitem%doDEC,Master)
     call ls_mpi_buffer(DECitem%DECCO,Master)
@@ -2580,10 +2621,10 @@ contains
     call ls_mpi_buffer(DECitem%use_singles,Master)
     call ls_mpi_buffer(DECitem%gcbasis,Master)
     call ls_mpi_buffer(DECitem%HFrestart,Master)
+    call ls_mpi_buffer(DECitem%NOHFenergy,Master)
     call ls_mpi_buffer(DECitem%DECrestart,Master)
     call ls_mpi_buffer(DECitem%EnforceRestart,Master)
     call ls_mpi_buffer(DECitem%TimeBackup,Master)
-    call ls_mpi_buffer(DECitem%read_dec_orbitals,Master)
     call ls_mpi_buffer(DECitem%only_generate_DECorbs,Master)
     call ls_mpi_buffer(DECitem%memory,Master)
     call ls_mpi_buffer(DECitem%memory_defined,Master)
@@ -2666,6 +2707,8 @@ contains
     call ls_mpi_buffer(DECitem%PureHydrogenDebug,Master)
     call ls_mpi_buffer(DECitem%StressTest,Master)
     call ls_mpi_buffer(DECitem%AtomicExtent,Master)
+    call ls_mpi_buffer(DECitem%AuxReduction,Master)
+    call ls_mpi_buffer(DECitem%AuxReductionThresh,Master)
     call ls_mpi_buffer(DECitem%MPMP2,Master)
     !RIMP2 settings
     call ls_mpi_buffer(DECitem%FullAuxAtomicExtent,Master)
@@ -2674,7 +2717,8 @@ contains
     call ls_mpi_buffer(DECitem%RIMPSubGroupSize,Master)
     call ls_mpi_buffer(DECitem%RIMP2PDMTENSOR,Master)
     call ls_mpi_buffer(DECinfo%RIMP2ForcePDMCalpha,Master)
-    call ls_mpi_buffer(DECinfo%RIMP2_tiling,Master)
+    call ls_mpi_buffer(DECinfo%RIMP2_DoNotUseGPU,Master)
+    call ls_mpi_buffer(DECinfo%RIMP2_GPUDataRatio,Master)
     call ls_mpi_buffer(DECinfo%RIMP2_lowdin,Master)
     call ls_mpi_buffer(DECinfo%RIMP2_Laplace,Master)
     call ls_mpi_buffer(DECinfo%RIMP2_nLaplace,Master)
@@ -2742,6 +2786,7 @@ contains
     call ls_mpi_buffer(DECitem%checkpairs,Master)
     call ls_mpi_buffer(DECitem%pairFOthr,Master)
     call ls_mpi_buffer(DECitem%PairEstimate,Master)
+    call ls_mpi_buffer(DECitem%OnlyPairEstimate,Master)
     call ls_mpi_buffer(DECitem%EstimateInitRadius,Master)
     call ls_mpi_buffer(DECitem%EstimateInitAtom,Master)
     call ls_mpi_buffer(DECitem%PairEstimateModel,Master)

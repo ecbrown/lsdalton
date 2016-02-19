@@ -1,5 +1,5 @@
 MODULE memory_handling
-use,intrinsic :: iso_c_binding,only:c_ptr,c_f_pointer,c_associated,c_null_ptr,c_loc
+use,intrinsic :: iso_c_binding,only:c_ptr,c_f_pointer,c_associated,c_null_ptr,c_loc,C_INTPTR_T
 use infpar_module
 use background_buffer_module
 use TYPEDEFTYPE, only : mpi_realk
@@ -19,6 +19,9 @@ use tensor_interface_module, only: tensor,tensor_initialize_bg_buf_from_lsdalton
 use lattice_type
 #ifdef VAR_MPI
 use lsmpi_module
+#endif
+#ifdef VAR_FUJI
+use mpi_workarounds_module
 #endif
 private
 public DetectHeapMemoryInit,DetectHeapMemory
@@ -1042,94 +1045,180 @@ INTERFACE mem_alloc
       implicit none
       !> Logical unit number for output file.
       integer,intent(in) :: lupri
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
-      WRITE(LUPRI,'("                  Memory statistics          ")')
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
-      WRITE(LUPRI,'("  Allocated memory (TOTAL):             ",i9," byte  &
-         &- Should be zero - otherwise a leakage is present")') mem_allocated_global
-      WRITE(LUPRI,'("  Allocated memory (type(matrix)):      ",i9," byte  &
-         &- Should be zero - otherwise a leakage is present")') mem_allocated_type_matrix
-      WRITE(LUPRI,'("  Allocated memory (real):              ",i9," byte  &
-         &- Should be zero - otherwise a leakage is present")') mem_allocated_real
-      WRITE(LUPRI,'("  Allocated memory (MPI):               ",i9," byte  &
-         &- Should be zero - otherwise a leakage is present")') mem_allocated_mpi
-      WRITE(LUPRI,'("  Allocated memory (complex):           ",i9," byte  &
-         &- Should be zero - otherwise a leakage is present")') mem_allocated_complex
-      WRITE(LUPRI,'("  Allocated memory (integer):           ",i9," byte  &
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"                  Memory statistics          ")')
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"  Allocated memory (TOTAL): ",i9," byte &
+           &Should be zero, otherwise a leakage is present")') mem_allocated_global
+      IF(mem_allocated_type_matrix.GT.0)THEN
+         WRITE(LUPRI,'(4X,"  Allocated memory (type(matrix)):      ",i9," byte  &
+              &- Should be zero - otherwise a leakage is present")') mem_allocated_type_matrix
+      ENDIF
+      IF(mem_allocated_real.GT.0)THEN
+         WRITE(LUPRI,'(4X,"  Allocated memory (real):              ",i9," byte  &
+              &- Should be zero - otherwise a leakage is present")') mem_allocated_real
+      ENDIF
+      IF(mem_allocated_mpi.GT.0)THEN
+         WRITE(LUPRI,'(4X,"  Allocated memory (MPI):               ",i9," byte  &
+              &- Should be zero - otherwise a leakage is present")') mem_allocated_mpi
+      ENDIF
+      IF(mem_allocated_complex.GT.0)THEN
+         WRITE(LUPRI,'(4X,"  Allocated memory (complex):           ",i9," byte  &
+              &- Should be zero - otherwise a leakage is present")') mem_allocated_complex
+      ENDIF
+      IF(mem_allocated_integer.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (integer):           ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_integer
-      WRITE(LUPRI,'("  Allocated memory (logical):           ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_logical.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (logical):           ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_logical
-      WRITE(LUPRI,'("  Allocated memory (character):         ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_character.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (character):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_character
-      WRITE(LUPRI,'("  Allocated memory (AOBATCH):           ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_AOBATCH.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (AOBATCH):           ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_AOBATCH
-      WRITE(LUPRI,'("  Allocated memory (ODBATCH):           ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_ODBATCH.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (ODBATCH):           ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_ODBATCH
-      WRITE(LUPRI,'("  Allocated memory (LSAOTENSOR):        ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_LSAOTENSOR.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (LSAOTENSOR):        ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_LSAOTENSOR
-      WRITE(LUPRI,'("  Allocated memory (SLSAOTENSOR):       ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_SLSAOTENSOR.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (SLSAOTENSOR):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_SLSAOTENSOR
-      WRITE(LUPRI,'("  Allocated memory (GLOBALLSAOTENSOR):  ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_GLOBALLSAOTENSOR.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (GLOBALLSAOTENSOR):  ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_GLOBALLSAOTENSOR
-      WRITE(LUPRI,'("  Allocated memory (ATOMTYPEITEM):      ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_ATOMTYPEITEM.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (ATOMTYPEITEM):      ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_ATOMTYPEITEM
-      WRITE(LUPRI,'("  Allocated memory (ATOMITEM):          ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_ATOMITEM.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (ATOMITEM):          ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_ATOMITEM
-      WRITE(LUPRI,'("  Allocated memory (LSMATRIX):          ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_LSMATRIX.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (LSMATRIX):          ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_LSMATRIX
-      WRITE(LUPRI,'("  Allocated memory (DECORBITAL):        ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_DECORBITAL.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (DECORBITAL):        ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_DECORBITAL
-      WRITE(LUPRI,'("  Allocated memory (DECFRAG):           ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_DECFRAG.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (DECFRAG):           ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_DECFRAG
-      WRITE(LUPRI,'("  Allocated memory (overlapType):       ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_overlapT.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (overlapType):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_overlapT
-      WRITE(LUPRI,'("  Allocated memory (BATCHTOORB):        ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_BATCHTOORB.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (BATCHTOORB):        ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_BATCHTOORB
-      WRITE(LUPRI,'("  Allocated memory (DECAOBATCHINFO):    ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_DECAOBATCHINFO.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (DECAOBATCHINFO):    ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_DECAOBATCHINFO
-      WRITE(LUPRI,'("  Allocated memory (MYPOINTER):         ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_MYPOINTER.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (MYPOINTER):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_MYPOINTER
-      WRITE(LUPRI,'("  Allocated memory (fragmentAOS):       ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_fragmentAOS.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (fragmentAOS):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_fragmentAOS
-      WRITE(LUPRI,'("  Allocated memory (ARRAY2):            ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_ARRAY2.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (ARRAY2):            ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_ARRAY2
-      WRITE(LUPRI,'("  Allocated memory (ARRAY4):            ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_ARRAY4.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (ARRAY4):            ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_ARRAY4
-      WRITE(LUPRI,'("  Allocated memory (ARRAY):             ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_ARRAY.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (ARRAY):             ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_ARRAY
-      WRITE(LUPRI,'("  Allocated memory (PNOSpaceInfo):      ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_PNOSpaceInfo.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (PNOSpaceInfo):      ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_PNOSpaceInfo
-      WRITE(LUPRI,'("  Allocated memory (MP2DENS):           ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_MP2DENS.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (MP2DENS):           ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_MP2DENS
-      WRITE(LUPRI,'("  Allocated memory (TRACEBACK):         ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_TRACEBACK.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (TRACEBACK):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_TRACEBACK
-      WRITE(LUPRI,'("  Allocated memory (MP2GRAD):           ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_MP2GRAD.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (MP2GRAD):           ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_MP2GRAD
-      WRITE(LUPRI,'("  Allocated memory (type(lvec_data)):   ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_lvec_data.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (type(lvec_data)):   ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_lvec_data
-      WRITE(LUPRI,'("  Allocated memory (type(lattice_cell)):",i9," byte  &
+      ENDIF
+      IF(mem_allocated_lattice_cell.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (type(lattice_cell)):",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_lattice_cell
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
-      WRITE(LUPRI,'("                  Additional Memory information          ")')
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
-      WRITE(LUPRI,'("  Allocated memory (linkshell):         ",i9," byte  &
+      ENDIF
+
+      IF(mem_allocated_linkshell+mem_allocated_integrand+mem_allocated_integralitem+&
+           & mem_allocated_intwork+mem_allocated_overlap+mem_allocated_ODitem+&
+           & mem_allocated_lstensor+mem_allocated_FMM+mem_allocated_XCcalc .GT.0)THEN
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"                  Additional Memory information          ")')
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      IF(mem_allocated_linkshell.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (linkshell):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_linkshell
-      WRITE(LUPRI,'("  Allocated memory (integrand):         ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_integrand.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (integrand):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_integrand
-      WRITE(LUPRI,'("  Allocated memory (integralitem):      ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_integralitem.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (integralitem):      ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_integralitem
-      WRITE(LUPRI,'("  Allocated memory (intwork):           ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_intwork.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (intwork):           ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_intwork
-      WRITE(LUPRI,'("  Allocated memory (overlap):           ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_overlap.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (overlap):           ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_overlap
-      WRITE(LUPRI,'("  Allocated memory (ODitem):            ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_ODitem.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (ODitem):            ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_ODitem
-      WRITE(LUPRI,'("  Allocated memory (lstensor):          ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_lstensor.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (lstensor):          ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_lstensor
-      WRITE(LUPRI,'("  Allocated memory (FMM   ):            ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_FMM.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (FMM   ):            ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_FMM
-      WRITE(LUPRI,'("  Allocated memory (XC    ):            ",i9," byte  &
+      ENDIF
+      IF(mem_allocated_XCcalc.GT.0)THEN
+      WRITE(LUPRI,'(4X,"  Allocated memory (XC    ):            ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_XCcalc
+      ENDIF
+      ENDIF
+      WRITE(LUPRI,*)''
 
       call print_maxmem(lupri,max_mem_used_global,'TOTAL')
 #ifdef VAR_SCALAPACK
@@ -1180,7 +1269,7 @@ INTERFACE mem_alloc
       CALL print_maxmem(lupri,max_mem_used_lvec_data,'Lvec_data')
       CALL print_maxmem(lupri,max_mem_used_lattice_cell,'Lattice_cell')
 
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
       WRITE(LUPRI,*)
    end subroutine stats_mem
 
@@ -1192,93 +1281,93 @@ INTERFACE mem_alloc
       implicit none
       !> Logical unit number for output file.
       integer,intent(in) :: lupri
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
-      WRITE(LUPRI,'("                  Memory statistics          ")')
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
-      WRITE(LUPRI,'("  Allocated MPI memory (TOTAL):           ",i9," byte  &
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"                  Memory statistics          ")')
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (TOTAL):           ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_global
-      WRITE(LUPRI,'("  Allocated MPI memory (type(matrix)):    ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (type(matrix)):    ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_type_matrix
-      WRITE(LUPRI,'("  Allocated MPI memory (real):            ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (real):            ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_real
-      WRITE(LUPRI,'("  Allocated MPI memory (MPI):             ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (MPI):             ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_mpi
-      WRITE(LUPRI,'("  Allocated MPI memory (complex):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (complex):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_complex
-      WRITE(LUPRI,'("  Allocated MPI memory (integer):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (integer):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_integer
-      WRITE(LUPRI,'("  Allocated MPI memory (logical):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (logical):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_logical
-      WRITE(LUPRI,'("  Allocated MPI memory (character):       ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (character):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_character
-      WRITE(LUPRI,'("  Allocated MPI memory (AOBATCH):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (AOBATCH):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_AOBATCH
-      WRITE(LUPRI,'("  Allocated MPI memory (ODBATCH):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (ODBATCH):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_ODBATCH
-      WRITE(LUPRI,'("  Allocated MPI memory (LSAOTENSOR):      ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (LSAOTENSOR):      ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_LSAOTENSOR
-      WRITE(LUPRI,'("  Allocated MPI memory (SLSAOTENSOR):     ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (SLSAOTENSOR):     ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_SLSAOTENSOR
-      WRITE(LUPRI,'("  Allocated MPI memory (GLOBALLSAOTENSOR):",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (GLOBALLSAOTENSOR):",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_GLOBALLSAOTENSOR
-      WRITE(LUPRI,'("  Allocated MPI memory (ATOMTYPEITEM):    ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (ATOMTYPEITEM):    ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_ATOMTYPEITEM
-      WRITE(LUPRI,'("  Allocated MPI memory (ATOMITEM):        ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (ATOMITEM):        ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_ATOMITEM
-      WRITE(LUPRI,'("  Allocated MPI memory (LSMATRIX):        ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (LSMATRIX):        ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_LSMATRIX
-      WRITE(LUPRI,'("  Allocated MPI memory (DECORBITAL):      ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (DECORBITAL):      ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_DECORBITAL
-      WRITE(LUPRI,'("  Allocated MPI memory (DECFRAG):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (DECFRAG):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_DECFRAG
-      WRITE(LUPRI,'("  Allocated MPI memory (overlapType):     ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (overlapType):     ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_overlapT
-      WRITE(LUPRI,'("  Allocated MPI memory (BATCHTOORB):      ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (BATCHTOORB):      ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_BATCHTOORB
-      WRITE(LUPRI,'("  Allocated MPI memory (DECAOBATCHINFO):  ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (DECAOBATCHINFO):  ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_DECAOBATCHINFO
-      WRITE(LUPRI,'("  Allocated MPI memory (MYPOINTER):       ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (MYPOINTER):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_MYPOINTER
-      WRITE(LUPRI,'("  Allocated MPI memory (fragmentAOS):     ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (fragmentAOS):     ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_fragmentAOS
-      WRITE(LUPRI,'("  Allocated MPI memory (ARRAY2):          ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (ARRAY2):          ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_ARRAY2
-      WRITE(LUPRI,'("  Allocated MPI memory (ARRAY4):          ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (ARRAY4):          ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_ARRAY4
-      WRITE(LUPRI,'("  Allocated MPI memory (ARRAY):           ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (ARRAY):           ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_ARRAY
-      WRITE(LUPRI,'("  Allocated MPI memory (PNOSpaceInfo):    ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (PNOSpaceInfo):    ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_PNOSpaceInfo
-      WRITE(LUPRI,'("  Allocated MPI memory (MP2DENS):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (MP2DENS):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_MP2DENS
-      WRITE(LUPRI,'("  Allocated MPI memory (TRACEBACK):       ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (TRACEBACK):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_TRACEBACK
-      WRITE(LUPRI,'("  Allocated MPI memory (MP2GRAD):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (MP2GRAD):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_MP2GRAD
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
-      WRITE(LUPRI,'("                  Additional Memory information          ")')
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
-      WRITE(LUPRI,'("  Allocated MPI memory (linkshell):       ",i9," byte  &
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"                  Additional Memory information          ")')
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (linkshell):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_linkshell
-      WRITE(LUPRI,'("  Allocated MPI memory (integrand):       ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (integrand):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_integrand
-      WRITE(LUPRI,'("  Allocated MPI memory (integralitem):    ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (integralitem):    ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_integralitem
-      WRITE(LUPRI,'("  Allocated MPI memory (IntWork):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (IntWork):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_IntWork
-      WRITE(LUPRI,'("  Allocated MPI memory (overlap):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (overlap):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_overlap
-      WRITE(LUPRI,'("  Allocated MPI memory (ODitem):          ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (ODitem):          ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_ODitem
-      WRITE(LUPRI,'("  Allocated MPI memory (lstensor):        ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (lstensor):        ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_lstensor
-      WRITE(LUPRI,'("  Allocated MPI memory (FMM   ):          ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (FMM   ):          ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_FMM
-      WRITE(LUPRI,'("  Allocated MPI memory (XC    ):          ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (XC    ):          ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_XCcalc
-      WRITE(LUPRI,'("  Allocated MPI memory (lvec_data):       ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (lvec_data):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_lvec_data
-      WRITE(LUPRI,'("  Allocated MPI memory (lattice_cell):    ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated MPI memory (lattice_cell):    ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_allocated_lattice_cell
 
       call print_maxmem(lupri,max_mem_used_global,'TOTAL')
@@ -1330,7 +1419,7 @@ INTERFACE mem_alloc
       CALL print_maxmem(lupri,max_mem_used_lvec_data,'Lvec_data')
       CALL print_maxmem(lupri,max_mem_used_lattice_cell,'Lattice_cell')
 
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
       WRITE(LUPRI,*)
    end subroutine stats_mpi_mem
 
@@ -1342,91 +1431,91 @@ INTERFACE mem_alloc
       !> Logical unit number for output file.
       integer,intent(in) :: lupri
       !$OMP CRITICAL
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
-      WRITE(LUPRI,'("  Tread Private             Memory statistics          ")')
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
-      WRITE(LUPRI,'("  Allocated memory (TOTAL):           ",i9," byte  &
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"  Tread Private             Memory statistics          ")')
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"  Allocated memory (TOTAL):           ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_global
-      WRITE(LUPRI,'("  Allocated memory (type(matrix)):    ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (type(matrix)):    ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_type_matrix
-      WRITE(LUPRI,'("  Allocated memory (real):            ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (real):            ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_real
-      WRITE(LUPRI,'("  Allocated memory (MPI):             ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (MPI):             ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_mpi
-      WRITE(LUPRI,'("  Allocated memory (complex):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (complex):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_complex
-      WRITE(LUPRI,'("  Allocated memory (integer):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (integer):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_integer
-      WRITE(LUPRI,'("  Allocated memory (logical):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (logical):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_logical
-      WRITE(LUPRI,'("  Allocated memory (character):       ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (character):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_character
-      WRITE(LUPRI,'("  Allocated memory (AOBATCH):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (AOBATCH):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_AOBATCH
-      WRITE(LUPRI,'("  Allocated memory (ODBATCH):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (ODBATCH):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_ODBATCH
-      WRITE(LUPRI,'("  Allocated memory (LSAOTENSOR):      ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (LSAOTENSOR):      ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_LSAOTENSOR
-      WRITE(LUPRI,'("  Allocated memory (SLSAOTENSOR):     ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (SLSAOTENSOR):     ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_SLSAOTENSOR
-      WRITE(LUPRI,'("  Allocated memory (GLOBALLSAOTENSOR):",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (GLOBALLSAOTENSOR):",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_GLOBALLSAOTENSOR
-      WRITE(LUPRI,'("  Allocated memory (ATOMTYPEITEM):    ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (ATOMTYPEITEM):    ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_ATOMTYPEITEM
-      WRITE(LUPRI,'("  Allocated memory (ATOMITEM):        ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (ATOMITEM):        ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_ATOMITEM
-      WRITE(LUPRI,'("  Allocated memory (LSMATRIX):        ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (LSMATRIX):        ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_LSMATRIX
-      WRITE(LUPRI,'("  Allocated memory (DECORBITAL):      ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (DECORBITAL):      ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_DECORBITAL
-      WRITE(LUPRI,'("  Allocated memory (DECFRAG):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (DECFRAG):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_DECFRAG
-      WRITE(LUPRI,'("  Allocated memory (overlapType):     ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (overlapType):     ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_overlapT
-      WRITE(LUPRI,'("  Allocated memory (BATCHTOORB):      ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (BATCHTOORB):      ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_BATCHTOORB
-      WRITE(LUPRI,'("  Allocated memory (DECAOBATCHINFO):  ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (DECAOBATCHINFO):  ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_DECAOBATCHINFO
-      WRITE(LUPRI,'("  Allocated memory (MYPOINTER):       ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (MYPOINTER):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_MYPOINTER
-      WRITE(LUPRI,'("  Allocated memory (fragmentAOS):     ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (fragmentAOS):     ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_fragmentAOS
-      WRITE(LUPRI,'("  Allocated memory (ARRAY2):          ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (ARRAY2):          ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_ARRAY2
-      WRITE(LUPRI,'("  Allocated memory (ARRAY4):          ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (ARRAY4):          ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_ARRAY4
-      WRITE(LUPRI,'("  Allocated memory (ARRAY):           ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (ARRAY):           ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_ARRAY
-      WRITE(LUPRI,'("  Allocated memory (PNOSpaceInfo):    ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (PNOSpaceInfo):    ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_PNOSpaceInfo
-      WRITE(LUPRI,'("  Allocated memory (MP2DENS):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (MP2DENS):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_MP2DENS
-      WRITE(LUPRI,'("  Allocated memory (TRACEBACK):       ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (TRACEBACK):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_TRACEBACK
-      WRITE(LUPRI,'("  Allocated memory (MP2GRAD):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (MP2GRAD):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_MP2GRAD
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
-      WRITE(LUPRI,'("                  Additional Memory information          ")')
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
-      WRITE(LUPRI,'("  Allocated memory (linkshell):       ",i9," byte  &
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"                  Additional Memory information          ")')
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"  Allocated memory (linkshell):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_linkshell
-      WRITE(LUPRI,'("  Allocated memory (integrand):       ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (integrand):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_integrand
-      WRITE(LUPRI,'("  Allocated memory (integralitem):    ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (integralitem):    ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_integralitem
-      WRITE(LUPRI,'("  Allocated memory (IntWork):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (IntWork):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_IntWork
-      WRITE(LUPRI,'("  Allocated memory (overlap):         ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (overlap):         ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_overlap
-      WRITE(LUPRI,'("  Allocated memory (ODitem):          ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (ODitem):          ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_ODitem
-      WRITE(LUPRI,'("  Allocated memory (lstensor):        ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (lstensor):        ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_lstensor
-      WRITE(LUPRI,'("  Allocated memory (FMM   ):          ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (FMM   ):          ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_FMM
-      WRITE(LUPRI,'("  Allocated memory (lvec_data):       ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (lvec_data):       ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_lvec_data
-      WRITE(LUPRI,'("  Allocated memory (lattice_cell):    ",i9," byte  &
+      WRITE(LUPRI,'(4X,"  Allocated memory (lattice_cell):    ",i9," byte  &
          &- Should be zero - otherwise a leakage is present")') mem_tp_allocated_lattice_cell
 
       call print_maxmem(lupri,max_mem_tp_used_global,'TOTAL')
@@ -1477,7 +1566,7 @@ INTERFACE mem_alloc
       CALL print_maxmem(lupri,max_mem_tp_used_lvec_data,'Lvec_data')
       CALL print_maxmem(lupri,max_mem_tp_used_lattice_cell,'Lattice_cell')
 
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
       WRITE(LUPRI,*)
       !$OMP END CRITICAL
    end subroutine stats_mem_tp
@@ -1564,9 +1653,9 @@ subroutine scf_stats_debug_mem(lupri,it)
    !> Logical unit number for output file
    integer,intent(in) :: lupri
    IF(PrintSCFmemory)THEN
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
-      WRITE(LUPRI,'("                  Memory statistics, iteration", i4)') it
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"                  Memory statistics, iteration", i4)') it
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
       call print_maxmem(lupri,max_mem_used_global,'TOTAL')
       if (max_mem_used_type_matrix > 0_long) call print_maxmem(lupri,max_mem_used_type_matrix,'type(matrix)')
       if (max_mem_used_real > 0_long) call print_maxmem(lupri,max_mem_used_real,'real')
@@ -1654,7 +1743,7 @@ subroutine scf_stats_debug_mem(lupri,it)
       if (mem_allocated_lstensor > 0_long) call print_mem_alloc(lupri,mem_allocated_lstensor,'lstensor')
       if (mem_allocated_lvec_data > 0_long) call print_mem_alloc(lupri,mem_allocated_lvec_data,'lvec_data')
       if (mem_allocated_lattice_cell > 0_long) call print_mem_alloc(lupri,mem_allocated_lattice_cell,'lattice_cell')
-      WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+      WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
       WRITE(LUPRI,*)
    ENDIF
 end subroutine scf_stats_debug_mem
@@ -1667,9 +1756,9 @@ subroutine debug_mem_stats(lupri)
    !> Logical unit number for output file
    integer,intent(in) :: lupri
 
-   WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
-   WRITE(LUPRI,'("                  Debug Memory Statistics              ")')
-   WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+   WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+   WRITE(LUPRI,'(4X,"                  Debug Memory Statistics              ")')
+   WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
    call print_maxmem(lupri,max_mem_used_global,'TOTAL')
    if (max_mem_used_type_matrix > 0_long) call print_maxmem(lupri,max_mem_used_type_matrix,'type(matrix)')
    if (max_mem_used_real > 0_long) call print_maxmem(lupri,max_mem_used_real,'real')
@@ -1754,7 +1843,7 @@ subroutine debug_mem_stats(lupri)
    if (mem_allocated_FMM > 0_long) call print_mem_alloc(lupri,mem_allocated_FMM,'FMM   ')
    if (mem_allocated_lvec_data > 0_long) call print_mem_alloc(lupri,mem_allocated_lvec_data,'lvec_data')
    if (mem_allocated_lattice_cell > 0_long) call print_mem_alloc(lupri,mem_allocated_lattice_cell,'lattice_cell')
-   WRITE(LUPRI,'("*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
+   WRITE(LUPRI,'(4X,"*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*")')
    WRITE(LUPRI,*)
 
   end subroutine debug_mem_stats
@@ -1773,17 +1862,19 @@ subroutine debug_mem_stats(lupri)
      character(len=27) :: trimstring
      !Character(len=3) ::  FORMATSTRING1
      !Character(len=23) ::  FORMATSTRING2
-     trimstring = adjustl(string)
-     if (max_mem_used < 100) then !Divide by 1 to typecast real
-        WRITE(LUPRI,'("  Max allocated memory, ", a27, f9.3, " Byte")') trimstring, max_mem_used/1.0E0_realk
-     else if (max_mem_used < 1000000) then
-        WRITE(LUPRI,'("  Max allocated memory, ", a27, f9.3, " kB")') trimstring, max_mem_used/1000.0E0_realk
-     else if (max_mem_used < 1000000000) then
-        WRITE(LUPRI,'("  Max allocated memory, ", a27, f9.3, " MB")') trimstring, max_mem_used/(1000.0E0_realk*1000.0E0_realk)
-     else
-        WRITE(LUPRI,'("  Max allocated memory, ", a27, f9.3, " GB")') trimstring, &
-           & max_mem_used/(1000.0E0_realk*1000.0E0_realk*1000.0E0_realk)
-     endif
+     IF(max_mem_used.GT.0)THEN
+        trimstring = adjustl(string)
+        if (max_mem_used < 100) then !Divide by 1 to typecast real
+           WRITE(LUPRI,'(4X,"  Max allocated memory, ", a27, f9.3, " Byte")') trimstring, max_mem_used/1.0E0_realk
+        else if (max_mem_used < 1000000) then
+           WRITE(LUPRI,'(4X,"  Max allocated memory, ", a27, f9.3, " kB")') trimstring, max_mem_used/1000.0E0_realk
+        else if (max_mem_used < 1000000000) then
+           WRITE(LUPRI,'(4X,"  Max allocated memory, ", a27, f9.3, " MB")') trimstring, max_mem_used/(1000.0E0_realk*1000.0E0_realk)
+        else
+           WRITE(LUPRI,'(4X,"  Max allocated memory, ", a27, f9.3, " GB")') trimstring, &
+                & max_mem_used/(1000.0E0_realk*1000.0E0_realk*1000.0E0_realk)
+        endif
+     ENDIF
   end subroutine print_maxmem
 
   !> \brief Print routine for memory statistics (current allocated memory).
@@ -1800,16 +1891,16 @@ subroutine debug_mem_stats(lupri)
      character(len=20) :: trimstring
      trimstring = adjustl(string)
      if (mem_used < 100) then !Divide by 1 to typecast real
-        WRITE(LUPRI,'("  Allocated memory, ", a24, f9.3, " Byte")')&
+        WRITE(LUPRI,'(4X,"  Allocated memory, ", a24, f9.3, " Byte")')&
            &trimstring, mem_used/1.0E0_realk
      else if (mem_used < 1000000) then
-        WRITE(LUPRI,'("  Allocated memory, ", a24, f9.3, " kB")')&
+        WRITE(LUPRI,'(4X,"  Allocated memory, ", a24, f9.3, " kB")')&
            &trimstring, mem_used/1000.0E0_realk
      else if (mem_used < 1000000000) then
-        WRITE(LUPRI,'("  Allocated memory, ", a24, f9.3, " MB")')&
+        WRITE(LUPRI,'(4X,"  Allocated memory, ", a24, f9.3, " MB")')&
            &trimstring, mem_used/(1000.0E0_realk*1000.0E0_realk)
      else
-        WRITE(LUPRI,'("  Allocated memory, ", a24, f9.3, " GB")')&
+        WRITE(LUPRI,'(4X,"  Allocated memory, ", a24, f9.3, " GB")')&
            &trimstring, mem_used/(1000.0E0_realk*1000.0E0_realk*1000.0E0_realk)
      endif
   end subroutine print_mem_alloc
@@ -2516,13 +2607,7 @@ subroutine mem_pseudo_alloc_mpirealk(A,n,comm,local,simple)
    logical,intent(in),optional         :: local,simple
    type(mpi_realk)                     :: A
    integer(kind=ls_mpik),optional,intent(in)    ::comm
-   integer (kind=ls_mpik)              :: IERR,info
-   integer (kind=long)                 :: nsize
-   character(120)                      :: errmsg
-   logical                             :: loc,simp
-#ifdef VAR_MPI
-   integer(kind=MPI_ADDRESS_KIND) :: lsmpi_len_realk,lb,bytes
-#endif
+   logical                             :: simp
 
    simp = .false.
    if(present(simple))simp = simple
@@ -2559,12 +2644,6 @@ end subroutine mem_pseudo_alloc_mpirealk
 subroutine mem_pseudo_dealloc_mpirealk(A)
    implicit none
    type(mpi_realk)                     :: A
-   integer(kind=ls_mpik)               :: IERR,info
-   integer (kind=long) :: nsize
-   character(120) :: errmsg
-#ifdef VAR_MPI
-   integer(kind=MPI_ADDRESS_KIND) :: lsmpi_len_realk,lb,bytes
-#endif
    !check the allocation type. If 0 a normal allocation was used, normal
    !deallocation will be used, if 1 MPI_ALLOC_MEM was used and it will be deallocd 
    !accordingly,               if 2 MPI_ALLOC_WIN was used and freeing the window
@@ -2594,12 +2673,24 @@ SUBROUTINE real_allocate_1dim(A,n,StringID)
    integer(kind=4),intent(in)  :: n
    REAL(REALK),pointer :: A(:)
    character(*), INTENT(IN), OPTIONAL :: StringID
-   integer :: IERR
+   integer :: IERR,nS
    integer (kind=long) :: nsize
    !$OMP CRITICAL
    nullify(A)
    ALLOCATE(A(n),STAT = IERR)
    !$OMP END CRITICAL
+#ifdef VAR_SCALAPACK
+   IF(infpar%ScalapackForceMemDist)THEN
+      nS = infpar%ScalapackForceMemDistnbast
+      IF(nS.GT.0)THEN
+         IF(n.EQ.nS*nS)THEN
+            print*,'nS = ',nS,'nS*nS=',nS*nS,'  n=',n
+            call LsTraceBack('Real 1Dim Correspond to FULL MATRIX')
+!            call lsquit('infpar%ScalapackForceMemDist: Real 1Dim => FULL MATRIX',-1)
+         ENDIF
+      ENDIF
+   ENDIF
+#endif
    nsize = size(A,KIND=long)*mem_realsize
    IF (IERR.NE. 0) THEN
       write(*,*) 'Error in real_allocate_1dim',IERR,n
@@ -2639,14 +2730,26 @@ SUBROUTINE real_allocate_1dim_int64(A,n,StringID)
    integer(kind=long),intent(in)  :: n
    REAL(REALK),pointer :: A(:)
    character(*), INTENT(IN), OPTIONAL :: StringID
-   integer :: IERR
+   integer :: IERR,nS
    integer (kind=long) :: nsize
    real(realk) :: MemAvail
+#ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
    logical :: memfound
-
+#endif
    nullify(A)
    ALLOCATE(A(n),STAT = IERR)
-
+#ifdef VAR_SCALAPACK
+   IF(infpar%ScalapackForceMemDist)THEN
+      nS = infpar%ScalapackForceMemDistnbast
+      IF(nS.GT.0)THEN
+         IF(n.EQ.nS*nS)THEN
+            print*,'nS = ',nS,'nS*nS=',nS*nS,'  n=',n
+            call LsTraceBack('Real 1Dim Correspond to FULL MATRIX')
+!            call lsquit('infpar%ScalapackForceMemDist: Real 1Dim => FULL MATRIX',-1)
+         ENDIF
+      ENDIF
+   ENDIF
+#endif
    nsize = size(A,KIND=long)*mem_realsize
 
    IF (IERR.NE. 0) THEN
@@ -2673,10 +2776,20 @@ SUBROUTINE real_allocate_2dim(A,n1,n2,StringID)
    integer,intent(in)  :: n1, n2
    REAL(REALK),pointer :: A(:,:)
    character(*), INTENT(IN), OPTIONAL :: StringID
-   integer :: IERR
+   integer :: IERR,nS
    integer (kind=long) :: nsize
    nullify(A)
    ALLOCATE(A(n1,n2),STAT = IERR)
+#ifdef VAR_SCALAPACK
+   IF(infpar%ScalapackForceMemDist)THEN
+      nS = infpar%ScalapackForceMemDistnbast
+      IF(n1.EQ.nS.AND.n2.EQ.nS)THEN
+         print*,'nS = ',nS,'nS*nS=',nS*nS,'  n1=',n1,'n2=',n2
+         call LsTraceBack('Real 1Dim Correspond to FULL MATRIX')
+!         call lsquit('infpar%ScalapackForceMemDist: Real 1Dim => FULL MATRIX',-1)
+      ENDIF
+   ENDIF
+#endif
    nsize = size(A,KIND=long)*mem_realsize
    IF (IERR.NE. 0) THEN
       write(*,*) 'Error in real_allocate_2dim',IERR,n1,n2
@@ -2718,11 +2831,22 @@ SUBROUTINE real_allocate_2dim_zero(A,n1,n2,First,Second,StringID)
    integer,intent(in)  :: n1, n2
    REAL(REALK),pointer :: A(:,:)
    character(*), INTENT(IN), OPTIONAL :: StringID
-   integer :: IERR
+   integer :: IERR,nS
    integer (kind=long) :: nsize
    Logical :: First, Second
    !
    nullify(A)
+#ifdef VAR_SCALAPACK
+   IF(infpar%ScalapackForceMemDist)THEN
+      nS = infpar%ScalapackForceMemDistnbast
+      IF(n1.EQ.nS.AND.n2.EQ.nS)THEN
+         print*,'nS = ',nS,'nS*nS=',nS*nS,'  n1=',n1,'n2=',n2
+         call LsTraceBack('Real 1Dim Correspond to FULL MATRIX')
+!         call lsquit('infpar%ScalapackForceMemDist: Real 1Dim => FULL MATRIX',-1)
+      ENDIF
+   ENDIF
+#endif
+
    ! Both need zeroth element
    If (First .AND. Second) then
       ALLOCATE(A(0:n1,0:n2),STAT = IERR)
@@ -3184,6 +3308,10 @@ SUBROUTINE lsmpi_allocate_dV8(A,cip,n)
    integer (kind=long) :: nsize
    character(120) :: errmsg
 #ifdef VAR_MPI
+#ifdef VAR_FUJI
+   integer(kind=MPI_ADDRESS_KIND) :: cip_mpiint
+   integer(kind=C_INTPTR_T)       :: cip_int
+#endif
    integer(kind=MPI_ADDRESS_KIND) :: lsmpi_len_realk,lb,bytes
    nullify(A)
    info = MPI_INFO_NULL
@@ -3203,7 +3331,14 @@ SUBROUTINE lsmpi_allocate_dV8(A,cip,n)
       print *,"calling MPI_ALLOC_MEM with",bytes,n,lsmpi_len_realk
       call lsquit('ERROR(mpi_allocate_dV8):something wrong in the subroutine, bytes<0',-1)
    endif
+
+#ifdef VAR_FUJI
+   call MPI_ALLOC_MEM(bytes,info,cip_mpiint,IERR)
+   cip_int = cip_mpiint
+   call int_to_c_ptr(cip_int, cip)
+#else
    call MPI_ALLOC_MEM(bytes,info,cip,IERR)
+#endif
 
    IF (IERR.NE. 0) THEN
       write (errmsg,'("ERROR(mpi_allocate_dV8):error in alloc",I5)') IERR
@@ -3229,6 +3364,10 @@ SUBROUTINE lsmpi_allocate_dV4(A,cip,n)
    integer (kind=long) :: nsize
    character(120) :: errmsg
 #ifdef VAR_MPI
+#ifdef VAR_FUJI
+   integer(kind=MPI_ADDRESS_KIND) :: cip_mpiint
+   integer(kind=C_INTPTR_T)       :: cip_int
+#endif
    integer(kind=MPI_ADDRESS_KIND) :: lsmpi_len_realk,lb,bytes
    nullify(A)
    info = MPI_INFO_NULL
@@ -3250,7 +3389,13 @@ SUBROUTINE lsmpi_allocate_dV4(A,cip,n)
       call lsquit('ERROR(mpi_allocate_dV4):something wrong in the subroutine, bytes<0',-1)
    endif
 
+#ifdef VAR_FUJI
+   call MPI_ALLOC_MEM(bytes,info,cip_mpiint,IERR)
+   cip_int = cip_mpiint
+   call int_to_c_ptr(cip_int, cip)
+#else
    call MPI_ALLOC_MEM(bytes,info,cip,IERR)
+#endif
 
    IF (IERR.NE. 0) THEN
       write (errmsg,'("ERROR(mpi_allocate_dV4):error in alloc",I5)') IERR
@@ -3591,6 +3736,10 @@ SUBROUTINE lsmpi_allocate_i8V(A,cip,n)  ! single precision
    integer (kind=long) :: nsize
    character(120) :: errmsg
 #ifdef VAR_MPI
+#ifdef VAR_FUJI
+   integer(kind=MPI_ADDRESS_KIND) :: cip_mpiint
+   integer(kind=C_INTPTR_T)       :: cip_int
+#endif
    integer(kind=MPI_ADDRESS_KIND) :: lsmpi_intlen,lb,bytes
    nullify(A)
 
@@ -3611,7 +3760,13 @@ SUBROUTINE lsmpi_allocate_i8V(A,cip,n)  ! single precision
       call lsquit('ERROR(mpi_allocate_i8V):something wrong in the subroutine, bytes<0',-1)
    endif
 
+#ifdef VAR_FUJI
+   call MPI_ALLOC_MEM(bytes,info,cip_mpiint,IERR)
+   cip_int = cip_mpiint
+   call int_to_c_ptr(cip_int, cip)
+#else
    call MPI_ALLOC_MEM(bytes,info,cip,IERR)
+#endif
 
    IF (IERR.NE. 0) THEN
       write (errmsg,'("ERROR(mpi_allocate_i8V):error in alloc",I5)') IERR
@@ -3641,6 +3796,10 @@ SUBROUTINE lsmpi_allocate_i4V(A,cip,n)  ! single precision
    integer (kind=long) :: nsize
    character(120) :: errmsg
 #ifdef VAR_MPI
+#ifdef VAR_FUJI
+   integer(kind=MPI_ADDRESS_KIND) :: cip_mpiint
+   integer(kind=C_INTPTR_T)       :: cip_int
+#endif
    integer(kind=MPI_ADDRESS_KIND) :: lsmpi_intlen,lb,bytes
    nullify(A)
 
@@ -3661,7 +3820,13 @@ SUBROUTINE lsmpi_allocate_i4V(A,cip,n)  ! single precision
       call lsquit('ERROR(mpi_allocate_i4V):something wrong in the subroutine, bytes<0',-1)
    endif
 
+#ifdef VAR_FUJI
+   call MPI_ALLOC_MEM(bytes,info,cip_mpiint,IERR)
+   cip_int = cip_mpiint
+   call int_to_c_ptr(cip_int, cip)
+#else
    call MPI_ALLOC_MEM(bytes,info,cip,IERR)
+#endif
 
    IF (IERR.NE. 0) THEN
       write (errmsg,'("ERROR(mpi_allocate_i4V):error in alloc",I5)') IERR

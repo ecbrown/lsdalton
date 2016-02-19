@@ -85,6 +85,10 @@ Integer,parameter :: JOB_mat_dmul                        = 71
 Integer,parameter :: JOB_mat_hmul                        = 72
 Integer,parameter :: JOB_mat_hdiv                        = 73
 Integer,parameter :: JOB_mat_dger                        = 74
+Integer,parameter :: JOB_mat_dhmul                       = 75
+Integer,parameter :: JOB_mat_section                     = 76
+Integer,parameter :: JOB_mat_swaprow                     = 77
+Integer,parameter :: JOB_mat_dgesvd                      = 78
 !parameters that are not job specifiers
 
 !> nphases should coincinde with the number of phase jobs in !PHASE PARAMETERS
@@ -130,6 +134,10 @@ Integer :: nmat_dmul(3)
 Integer :: nmat_hmul(3)
 Integer :: nmat_hdiv(3)
 Integer :: nmat_dger(3)
+Integer :: nmat_dhmul(3)
+Integer :: nmat_section(3)
+Integer :: nmat_swaprow(3)
+Integer :: nmat_dgesvd(3)
 
 !counters for integral interface routines. 
 Integer :: nII_get_overlap(3)
@@ -186,6 +194,7 @@ real(realk) :: CPUTIME_mat_read_from_disk(3),CPUTIME_mat_density_from_orbs(3)
 real(realk) :: CPUTIME_mat_scal_dia(3),CPUTIME_mat_scal_dia_vec(3)
 real(realk) :: CPUTIME_mat_chol(3),CPUTIME_mat_inv(3),CPUTIME_mat_dsyev(3)
 real(realk) :: CPUTIME_mat_dmul(3),CPUTIME_mat_hmul(3),CPUTIME_mat_hdiv(3),CPUTIME_mat_dger(3)
+real(realk) :: CPUTIME_mat_dhmul(3),CPUTIME_mat_section(3),CPUTIME_mat_swaprow(3),CPUTIME_mat_dgesvd(3)
 real(realk) :: CPUTIME_mat_setlowertriangular_zero(3),CPUTIME_mat_dsyevx(3),CPUTIME_mat_identity(3)
 real(realk) :: WALLTIME_TOTAL_mat(3),WALLTIME_mat_set_from_full(3),WALLTIME_mat_to_full(3)
 real(realk) :: WALLTIME_mat_trans(3),WALLTIME_mat_assign(3),WALLTIME_mat_copy(3),WALLTIME_mat_tr(3)
@@ -197,6 +206,7 @@ real(realk) :: WALLTIME_mat_read_from_disk(3),WALLTIME_mat_density_from_orbs(3)
 real(realk) :: WALLTIME_mat_scal_dia(3),WALLTIME_mat_scal_dia_vec(3)
 real(realk) :: WALLTIME_mat_chol(3),WALLTIME_mat_inv(3),WALLTIME_mat_dsyev(3)
 real(realk) :: WALLTIME_mat_dmul(3),WALLTIME_mat_hmul(3),WALLTIME_mat_hdiv(3),WALLTIME_mat_dger(3)
+real(realk) :: WALLTIME_mat_dhmul(3),WALLTIME_mat_section(3),WALLTIME_mat_swaprow(3),WALLTIME_mat_dgesvd(3)
 real(realk) :: WALLTIME_mat_setlowertriangular_zero(3),WALLTIME_mat_dsyevx(3),WALLTIME_mat_identity(3)
 !Timers for Integral interface routines
 real(realk) :: CPUTIME_II_get_overlap(3),CPUTIME_II_get_magderivOverlap(3)
@@ -302,6 +312,11 @@ subroutine init_timers()
    CPUTIME_mat_hmul(1:3) = 0.0E0_realk
    CPUTIME_mat_hdiv(1:3) = 0.0E0_realk
    CPUTIME_mat_dger(1:3) = 0.0E0_realk
+   CPUTIME_mat_dhmul(1:3) = 0.0E0_realk
+   CPUTIME_mat_section(1:3) = 0.0E0_realk
+   CPUTIME_mat_swaprow(1:3) = 0.0E0_realk
+   CPUTIME_mat_dgesvd(1:3) = 0.0E0_realk
+
    CPUTIME_II_get_overlap(1:3) = 0.0E0_realk  
    CPUTIME_II_get_magderivOverlap(1:3) = 0.0E0_realk  
    CPUTIME_II_get_maggradOverlap(1:3) = 0.0E0_realk  
@@ -376,6 +391,10 @@ subroutine init_timers()
    WALLTIME_mat_hmul(1:3) = 0.0E0_realk
    WALLTIME_mat_hdiv(1:3) = 0.0E0_realk
    WALLTIME_mat_dger(1:3) = 0.0E0_realk
+   WALLTIME_mat_dhmul(1:3) = 0.0E0_realk
+   WALLTIME_mat_section(1:3) = 0.0E0_realk
+   WALLTIME_mat_swaprow(1:3) = 0.0E0_realk
+   WALLTIME_mat_dgesvd(1:3) = 0.0E0_realk
 
    WALLTIME_II_get_overlap(1:3) = 0.0E0_realk  
    WALLTIME_II_get_magderivOverlap(1:3) = 0.0E0_realk  
@@ -449,6 +468,10 @@ subroutine init_timers()
    nmat_hmul = 0
    nmat_hdiv = 0
    nmat_dger = 0
+   nmat_dhmul = 0
+   nmat_section = 0
+   nmat_swaprow = 0
+   nmat_dgesvd = 0
    !
    nII_get_overlap(1:3) = 0  
    nII_get_magderivOverlap(1:3) = 0  
@@ -909,6 +932,23 @@ subroutine add_time_to_job(job,deltacpu,deltawall)
       nmat_dger(matoptlevel) = nmat_dger(matoptlevel)+1 
       CPUTIME_mat_dger(matoptlevel) = CPUTIME_mat_dger(matoptlevel) + deltacpu
       WALLTIME_mat_dger(matoptlevel) = WALLTIME_mat_dger(matoptlevel) + deltawall
+
+   CASE(JOB_mat_dhmul)
+      nmat_dhmul(matoptlevel) = nmat_dhmul(matoptlevel)+1 
+      CPUTIME_mat_dhmul(matoptlevel) = CPUTIME_mat_dhmul(matoptlevel) + deltacpu
+      WALLTIME_mat_dhmul(matoptlevel) = WALLTIME_mat_dhmul(matoptlevel) + deltawall
+   CASE(JOB_mat_section)
+      nmat_section(matoptlevel) = nmat_section(matoptlevel)+1 
+      CPUTIME_mat_section(matoptlevel) = CPUTIME_mat_section(matoptlevel) + deltacpu
+      WALLTIME_mat_section(matoptlevel) = WALLTIME_mat_section(matoptlevel) + deltawall
+   CASE(JOB_mat_swaprow)
+      nmat_swaprow(matoptlevel) = nmat_swaprow(matoptlevel)+1 
+      CPUTIME_mat_swaprow(matoptlevel) = CPUTIME_mat_swaprow(matoptlevel) + deltacpu
+      WALLTIME_mat_swaprow(matoptlevel) = WALLTIME_mat_swaprow(matoptlevel) + deltawall
+   CASE(JOB_mat_dgesvd)
+      nmat_dgesvd(matoptlevel) = nmat_dgesvd(matoptlevel)+1 
+      CPUTIME_mat_dgesvd(matoptlevel) = CPUTIME_mat_dgesvd(matoptlevel) + deltacpu
+      WALLTIME_mat_dgesvd(matoptlevel) = WALLTIME_mat_dgesvd(matoptlevel) + deltawall
    CASE(JOB_mat_dsyev)
       nmat_dsyev(matoptlevel) = nmat_dsyev(matoptlevel)+1 
       CPUTIME_mat_dsyev(matoptlevel) = CPUTIME_mat_dsyev(matoptlevel) + deltacpu
@@ -1174,6 +1214,14 @@ subroutine print_timers(lupri)
          &nmat_hdiv(I),CPUTIME_mat_hdiv(I),WALLTIME_mat_hdiv(I)
       IF(nmat_dger(I).GT.0)write(lupri,'(3X,A3,A18,I8,2F18.4)') ID,'mat_dger          ',&
          &nmat_dger(I),CPUTIME_mat_dger(I),WALLTIME_mat_dger(I)
+      IF(nmat_dhmul(I).GT.0)write(lupri,'(3X,A3,A18,I8,2F18.4)')   ID,'mat_dhmul         ',&
+         &nmat_dhmul(I),CPUTIME_mat_dhmul(I),WALLTIME_mat_dhmul(I)
+      IF(nmat_section(I).GT.0)write(lupri,'(3X,A3,A18,I8,2F18.4)') ID,'mat_section       ',&
+         &nmat_section(I),CPUTIME_mat_section(I),WALLTIME_mat_section(I)
+      IF(nmat_swaprow(I).GT.0)write(lupri,'(3X,A3,A18,I8,2F18.4)') ID,'mat_swaprow       ',&
+         &nmat_swaprow(I),CPUTIME_mat_swaprow(I),WALLTIME_mat_swaprow(I)
+      IF(nmat_dgesvd(I).GT.0)write(lupri,'(3X,A3,A18,I8,2F18.4)')  ID,'mat_dgesvd        ',&
+         &nmat_dgesvd(I),CPUTIME_mat_dgesvd(I),WALLTIME_mat_dgesvd(I)
       IF(nmat_dsyev(I).GT.0)write(lupri,'(3X,A3,A18,I8,2F18.4)') ID,'mat_dsyev          ',&
          &nmat_dsyev(I),CPUTIME_mat_dsyev(I),WALLTIME_mat_dsyev(I)
       IF(nmat_dsyevx(I).GT.0)write(lupri,'(3X,A3,A18,I8,2F18.4)') ID,'mat_dsyevx          ',&
@@ -1321,8 +1369,8 @@ SUBROUTINE LSTIMER(TEXT,CPUTIME,WALLTIME,LUPRI,FORCEPRINT)
       DELTAWALL=TIME2-WALLTIME
       IF(FORCEPRINT2.OR.LSTIME_PRINT) THEN
          !$OMP CRITICAL
-         CALL LS_TIMTXT('>>>  CPU Time used in '//TRIM(PRINTTEXT)//' is',DELTACPU,IUNIT)
-         CALL LS_TIMTXT('>>> wall Time used in '//TRIM(PRINTTEXT)//' is',DELTAWALL,IUNIT)
+         CALL LS_TIMTXT('   >>>  CPU Time used in '//TRIM(PRINTTEXT)//' is',DELTACPU,IUNIT)
+         CALL LS_TIMTXT('   >>> wall Time used in '//TRIM(PRINTTEXT)//' is',DELTAWALL,IUNIT)
          !$OMP END CRITICAL
       ENDIF
       WALLTIME=TIME2

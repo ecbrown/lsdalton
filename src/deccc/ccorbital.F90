@@ -29,7 +29,7 @@ module orbital_operations
   public :: GenerateOrbitals_driver,copy_orbital,&
        & get_number_of_orbitals_per_atom, which_fragments_to_consider,&
        & check_lcm_against_canonical, force_occupied_subsystemlocality,&
-       & check_occupied_subsystemlocality
+       & check_occupied_subsystemlocality, Get_matrix_for_lowdin_analysisFull
 
 contains
 
@@ -55,6 +55,10 @@ contains
     type(decorbital),intent(inout) :: OccOrbitals(nocc)
     !> Unoccupied orbitals to be generated
     type(decorbital),intent(inout) :: UnoccOrbitals(nvirt)
+    logical :: readfailed
+
+    ! Sanity check for ghost functions - only use occ partitioning scheme
+    call orbital_check_phantom(MyMolecule)    
 
 
     DECCO: if(DECinfo%DECCO) then
@@ -66,12 +70,19 @@ contains
     else
 
        ! Atom-based
-       OrbitalGeneration: if(DECinfo%read_dec_orbitals) then ! Read DEC orbitals form file
-          call read_DECorbitals_from_file(nocc,nvirt,&
-             &OccOrbitals,UnoccOrbitals)
+       OrbitalGeneration: if(DECinfo%DECrestart.or.DECinfo%HFrestart) then ! Read DEC orbitals form file
+          call read_DECorbitals_from_file(nocc,nvirt,OccOrbitals,UnoccOrbitals,readfailed)
+
+          if (readfailed) then
+             write(DECinfo%output,'(4X,A)') 'File DECorbitals.restart absent, generating DEC orbitals'
+             call GenerateOrbitals_simple(nocc,nvirt,natoms, &
+                & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
+          else
+             write(DECinfo%output,'(4X,A)') 'DEC orbitals read from file (DECorbitals.restart)'
+          end if
        else ! Generate DEC orbitals
 
-          write(DECinfo%output,*) 'Generating DEC orbitals using simple Lowdin charge analysis'
+          write(DECinfo%output,'(4X,A)') 'Generating DEC orbitals using simple Lowdin charge analysis'
           
           call GenerateOrbitals_simple(nocc,nvirt,natoms, &
                & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
@@ -87,15 +98,15 @@ contains
             &OccOrbitals,UnoccOrbitals,natoms,DECinfo%simulate_natoms)
     end if
 
-    ! Set secondary atom for orbitals (see set_secondary_atom_for_orbitals)
+    ! Set secondary atom for orbitals
     call set_secondary_atom_for_orbitals(natoms,nocc,nvirt,MyMolecule,mylsitem,&
          & OccOrbitals,UnoccOrbitals)
 
     ! Print orbital info
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'Simple Lowdin-based orbital assignment: Summary'
-    write(DECinfo%output,*) '-----------------------------------------------'
+    write(DECinfo%output,'(4X,A)') 'Simple Lowdin-based orbital assignment: Summary'
+    write(DECinfo%output,'(4X,A)') '-----------------------------------------------'
     call print_orbital_info(mylsitem,nocc,natoms,nvirt,OccOrbitals,UnoccOrbitals,ncore=MyMolecule%ncore)
 
 
@@ -329,6 +340,44 @@ contains
 
   end subroutine copy_orbital
 
+
+  !> \brief Check whether there are any ghost functions (phantom).
+  !> If that is the case, turn on only occupied partitioning scheme by default
+  !> \author Kasper Kristensen
+  !> \date January 2016
+  subroutine orbital_check_phantom(MyMolecule)
+
+    implicit none
+    !> Molecule info
+    type(fullmolecule), intent(in) :: MyMolecule
+    integer :: i
+
+    CheckPhantom: do i=1,MyMolecule%natoms
+
+       PhantomPresent: if(MyMolecule%PhantomAtom(i)) then
+          ! For first-order properties, this needs to be implemented properly...
+          FirstOrder: if(DECinfo%first_order) then
+             call lsquit('DEC, ghost functions, and first-order properties are not compatible! Please fix...',-1)
+
+          else ! just energy calculations
+
+             ! Turn on only occupied partitioning scheme
+             if(.not. DECinfo%OnlyOccPart) then
+                write(DECinfo%output,*) 'DEC WARNING: The molecule contains ghost functions!'
+                write(DECinfo%output,*) 'DEC WARNING: I turn on the only occupied partitioning scheme'
+                DECinfo%OnlyOccPart=.true.
+                exit CheckPhantom
+             end if
+
+          end if FirstOrder
+
+       end if PhantomPresent
+
+    end do CheckPhantom
+
+  end subroutine orbital_check_phantom
+
+
   !> \brief Generate DEC orbitals for both occ and virt orbitals. For each orbital:
   !> 1. List atoms according to Lowdin charge for that orbital.
   !> 2. Include atoms from this list until "1 minus the sum of these Lowdin charges"
@@ -361,15 +410,17 @@ contains
     integer, pointer :: list_of_aos_to_consider(:)
     real(realk) :: error,charge,mindist,twall,tcpu,maxlowdin
     logical :: keepon,ReAssignVirtHydrogenOrbs
-    real(realk), pointer :: ShalfC(:,:)
-    real(realk), pointer :: lowdin_charge(:,:)
-    integer, pointer :: basis_idx(:,:), atomic_idx(:,:), countocc(:), countvirt(:),central_atom2(:)
+ !   real(realk), pointer :: ShalfC(:,:)
+    real(realk), pointer :: lowdin_charge1(:),lowdin_charge2(:), atomic_idx2(:)
+    integer, pointer :: basis_idx1(:), atomic_idx1(:), countocc(:), countvirt(:),central_atom2(:)
     integer :: maxidx,offset,changedatom,nreass
     logical,pointer ::which_hydrogens(:), dofrag(:)
-    real(realk),pointer :: tmplowdin_charge(:),atomic_gross_charge(:)
+    real(realk),pointer :: tmplowdin_charge(:),atomic_gross_charge(:),ShalfCfull(:,:)
     integer,pointer :: tmpatomic_idx(:),basToatom(:)
     integer :: nvirtperatom,II,IDX,nu,k,kk,endidx,nMO
+    integer :: MaxBLOCKSIZE, nDimBlock,iShalfC, iBLOCKS, ioff
     logical,pointer :: WhichAOs(:)
+    type(matrix) :: ShalfC
 
     call LSTIMER('START',tcpu,twall,DECinfo%output)
 
@@ -379,80 +430,19 @@ contains
 
     ! For orbital assignment bookkeeping, only consider valence orbitals
     offset = MyMolecule%ncore  
+    call mem_alloc(lowdin_charge1,nbasis)
+    call mem_alloc(lowdin_charge2,nMO) 
+    call mat_init(ShalfC,nbasis,nMO)
 
-    call mem_alloc(lowdin_charge,nbasis,nMO)
-    call mem_alloc(ShalfC,nbasis,nMO)
-    call mem_alloc(basis_idx,nbasis,nMO)
-    call mem_alloc(atomic_idx,natoms,nMO)
+    call mem_alloc(basis_idx1,nbasis)
+    call mem_alloc(atomic_idx1,natoms)
+    call mem_alloc(atomic_idx2,nMO)
     if(DECinfo%Distance) then
        call mem_alloc(central_atom2,nMO)
     endif
 
     ! Get Lowdin matrix S^{1/2} C
     call Get_matrix_for_lowdin_analysis(MyMolecule, MyLsitem, ShalfC)
-    
-    ! *********************************************
-    ! Get Lowdin charges for all molecular orbitals
-    ! *********************************************
-    GetLowdinCharges: do i=1,nMO
-
-       if(DECinfo%Distance) then
-          ! Use Distance criteria to determine central atom for orbital "i"  
-          call GetDistanceCentralAtom(i,natoms,MyMolecule,central_atom2(i))
-       endif
-
-       ! Get vector with Lowdin charges for all atoms for orbital "i"
-       call GetLowdinVector(i,nbasis,nMO,ShalfC,lowdin_charge(:,i) )
-
-       call mem_alloc(atomic_gross_charge,natoms)
-       atomic_gross_charge = 0.0E0_realk
-       do atom=1,natoms
-          do nu=MyMolecule%atom_start(atom),MyMolecule%atom_end(atom) ! nu \in atom
-             atomic_gross_charge(atom)=atomic_gross_charge(atom)+abs(lowdin_charge(nu,i))
-          end do
-       enddo
-
-       ! Sort Lowdin charges
-       call real_inv_sort_with_tracking(lowdin_charge(:,i),basis_idx(:,i),nbasis)
-       call real_inv_sort_with_tracking(atomic_gross_charge(:),atomic_idx(:,i),natoms)
-
-       ! Reassign central atom for phantom atoms - however not for SNOOP
-       IF(MyMolecule%PhantomAtom(atomic_idx(1,i)) .and. (.not. DECinfo%SNOOP)  ) THEN
-          !the first atom in the atomic_gross_charge(:,i) list is a Phantom atom
-          !we reorder the atomic_gross_charge(:,i) list to put a non Phantom atom on top
-          call mem_alloc(tmplowdin_charge,nAtoms)
-          call mem_alloc(tmpatomic_idx,nAtoms)
-          ni=0
-          do n=1,natoms
-             tmplowdin_charge(n) = atomic_gross_charge(n)
-             tmpatomic_idx(n) = atomic_idx(n,i)
-             IF(.NOT.MyMolecule%PhantomAtom(atomic_idx(n,i)))THEN
-                IF(ni.EQ.0)THEN
-                   !found the first non Phantom atom in lowdin list
-                   ni = n
-                ENDIF
-             ENDIF
-          enddo
-          !place the first non Phantom atom first
-          atomic_gross_charge(1) = tmplowdin_charge(ni) 
-          atomic_idx(1,i) = tmpatomic_idx(ni)
-          !place the other atoms in list
-          do n=1,ni-1                               
-             atomic_gross_charge(1+n) = tmplowdin_charge(n)
-             atomic_idx(1+n,i) = tmpatomic_idx(n)                
-          enddo
-          !number ni should not be placed because it is now number 1
-          !place the rest of the atoms in the list
-          do n=ni+1,nAtoms
-             atomic_gross_charge(n) = tmplowdin_charge(n)
-             atomic_idx(n,i) = tmpatomic_idx(n)                
-          enddo
-          call mem_dealloc(tmplowdin_charge)
-          call mem_dealloc(tmpatomic_idx)
-       ENDIF
-       call mem_dealloc(atomic_gross_charge)
-    end do GetLowdinCharges
-    call mem_dealloc(ShalfC)
 
     ! *********************************************
     ! Initial orbital assignment and orbital extent
@@ -464,19 +454,63 @@ contains
        enddo
     enddo
     call mem_alloc(WhichAOs,nbasis)
+
+    !Extract a Block of ShalfC: ShalfCfull = ShalfC(:,1:nDimBlock)
+    MaxBLOCKSIZE = 10 !5000
+    nDimBlock = MIN(ShalfC%ncol,MaxBLOCKSIZE)
+    iShalfC = 0    
+    iBLOCKS = 1
+    call mem_alloc(ShalfCfull,ShalfC%nrow,nDimBlock)
+    call mat_retrieve_block(ShalfC,ShalfCfull,ShalfC%nrow,nDimBlock,1,1)
     OrbitalLoop: do i=1,nMO
+
+       if(DECinfo%Distance) then
+          ! Use Distance criteria to determine central atom for orbital "i"  
+          call GetDistanceCentralAtom(i,natoms,MyMolecule,central_atom2(i))
+       endif
+
+       ! Get vector with Lowdin charges for all atoms for orbital "i"
+       iShalfC = iShalfC + 1
+       IF(iShalfC.EQ.MaxBLOCKSIZE+1)THEN
+          !extract new block of ShalfC: ShalfCfull = ShalfC(:,ioff:ioff+nDimBlock)
+          nDimBlock = MIN(ShalfC%ncol-iBLOCKS*MaxBLOCKSIZE,MaxBLOCKSIZE)
+          iShalfC = 1
+          ioff = iBLOCKS*MaxBLOCKSIZE + 1
+          iBLOCKS = iBLOCKS + 1
+          IF(nDimBlock.NE.MaxBLOCKSIZE)THEN
+             call mem_dealloc(ShalfCfull)
+             call mem_alloc(ShalfCfull,ShalfC%nrow,nDimBlock)
+          ENDIF
+          call mat_retrieve_block(ShalfC,ShalfCfull,ShalfC%nrow,nDimBlock,1,ioff)
+       ENDIF
+       call GetLowdinVector(iShalfC,nbasis,nDimBlock,ShalfCfull,lowdin_charge1)
+       lowdin_charge2(i) = lowdin_charge1(2) !second charge in list for this MO 
+       call mem_alloc(atomic_gross_charge,natoms)
+       atomic_gross_charge = 0.0E0_realk
+       do atom=1,natoms
+          do nu=MyMolecule%atom_start(atom),MyMolecule%atom_end(atom) ! nu \in atom
+             atomic_gross_charge(atom)=atomic_gross_charge(atom)+abs(lowdin_charge1(nu))
+          end do
+       enddo
+
+       ! Sort Lowdin charges
+       call real_inv_sort_with_tracking(lowdin_charge1,basis_idx1,nbasis)
+       call real_inv_sort_with_tracking(atomic_gross_charge(:),atomic_idx1,natoms)
+       atomic_idx2(i) = atomic_idx1(2) !second atom in list for this MO 
+       call mem_dealloc(atomic_gross_charge)
+
        ! Central atom is the one with largest Lowdin charge (although this may be modified below)
        if(DECinfo%Distance) then
           !central atom determined from shortest distance from MO
           central_atom = central_atom2(i)
-          IF(atomic_idx(1,i).EQ.central_atom)THEN
+          IF(atomic_idx1(1).EQ.central_atom)THEN
              !do nothing the closest atom is also the one with the largest Lowdin charge
           ELSE
-             !we could reorder the lowdin_charge(:,i) list to put the central atom on top
+             !we could reorder the lowdin_charge1(:) list to put the central atom on top
              !but we do not care
           ENDIF
        ELSE
-          central_atom = atomic_idx(1,i)
+          central_atom = atomic_idx1(1)
        ENDIF
 
        !include all basis functions attached to new central atom
@@ -487,8 +521,8 @@ contains
           WhichAOs(nu) = .TRUE.          
           bas = bas + 1
           kloop22: do k=1,nbasis
-             IF(basis_idx(k,i).EQ.nu)THEN 
-                charge = charge + lowdin_charge(k,i)                
+             IF(basis_idx1(k).EQ.nu)THEN 
+                charge = charge + lowdin_charge1(k)                
                 exit kloop22
              ENDIF
           enddo kloop22
@@ -515,17 +549,17 @@ contains
           k=0
           LowdinAddLoop3: do n=1,nbasis
              !ensure the AO is not already included 
-             IF(.NOT.WhichAOs(basis_idx(n,i)))THEN
-                WhichAOs(basis_idx(n,i)) = .TRUE.
-                charge = charge + lowdin_charge(n,i)
+             IF(.NOT.WhichAOs(basis_idx1(n)))THEN
+                WhichAOs(basis_idx1(n)) = .TRUE.
+                charge = charge + lowdin_charge1(n)
                 !also include all components of this shell
-                IDX = basis_idx(n,i)
+                IDX = basis_idx1(n)
                 DO J=MyMolecule%bas_Start(IDX),MyMolecule%bas_End(IDX)
                    IF(.NOT.WhichAOs(J))THEN !if not already included 
                       WhichAOs(J) = .TRUE.
                       kloop23: do k=1,nbasis
-                         IF(basis_idx(k,i).EQ.J)THEN 
-                            charge = charge + lowdin_charge(k,i)
+                         IF(basis_idx1(k).EQ.J)THEN 
+                            charge = charge + lowdin_charge1(k)
                             exit kloop23
                          ENDIF
                       enddo kloop23
@@ -537,13 +571,13 @@ contains
                    exit LowdinAddLoop3
                 elseif(error .GT. 6.0E0_realk*approximated_norm_threshold) then 
                    !include all basis functions attached to this atom
-                   atom = basToatom(basis_idx(n,i))
+                   atom = basToatom(basis_idx1(n))
                    do nu=MyMolecule%atom_start(atom),MyMolecule%atom_end(atom)
                       IF(.NOT.WhichAOs(nu))THEN !if not already included 
                          WhichAOs(nu) = .TRUE.
                          kloop24: do k=1,nbasis
-                            IF(basis_idx(k,i).EQ.nu)THEN 
-                               charge = charge + lowdin_charge(k,i)
+                            IF(basis_idx1(k).EQ.nu)THEN 
+                               charge = charge + lowdin_charge1(k)
                                exit kloop24
                             ENDIF
                          enddo kloop24
@@ -586,8 +620,8 @@ contains
                 II = II + 1
                 if(DECinfo%PL>1) then
                    kloop21: do k=1,nbasis
-                      IF(basis_idx(k,i).EQ.IDX)THEN 
-                         charge = charge + lowdin_charge(k,i)
+                      IF(basis_idx1(k).EQ.IDX)THEN 
+                         charge = charge + lowdin_charge1(k)
                          exit kloop21
                       ENDIF
                    enddo kloop21
@@ -607,7 +641,7 @@ contains
              write(DECinfo%output,'(1X,10i7)') list_of_aos_to_consider(j:endidx)
           end do
 
-!          write(DECinfo%output,'(1X,a,100f10.3)')   'LOWDIN : ', lowdin_charge(1:norbital_extent,i) !not true anymore
+!          write(DECinfo%output,'(1X,a,100f10.3)')   'LOWDIN : ', lowdin_charge1(1:norbital_extent) !not true anymore
           write(DECinfo%output,'(1X,a,f12.5)')      'TOTAL LOWDIN : ', charge 
           write(DECinfo%output,'(1X,a,i6)')         'Central Atom : ', central_atom
           if(DECinfo%Distance) then
@@ -628,6 +662,8 @@ contains
        call mem_dealloc(list_of_aos_to_consider)
 
     end do OrbitalLoop
+    call mem_dealloc(ShalfCfull)
+    call mat_free(ShalfC)
     call mem_dealloc(WhichAOs)
     call mem_dealloc(basToatom)
 
@@ -678,6 +714,8 @@ contains
 
     end if HydrogenDebug
 
+
+    call mem_dealloc(basis_idx1)
 
     ! ****************************************************************************************
     ! * Reassign: Ensure that all atoms have both occupied and virtupied orbitals assigned  *
@@ -732,8 +770,8 @@ contains
                    ! (i)   Atom under consideration is number 2 in Lowdin list
                    ! (ii)  Lowdin charge for atom is larger than current max value
                    ! (iii) Orbital is not a core orbital
-                   if(atomic_idx(2,j)==atom .and. lowdin_charge(2,j) > maxlowdin ) then
-                      maxlowdin = lowdin_charge(2,j)
+                   if(atomic_idx2(j)==atom .and. lowdin_charge2(j) > maxlowdin ) then
+                      maxlowdin = lowdin_charge2(j)
                       maxidx = j
                       changedatom=OccOrbitals(j)%centralatom  ! atom which will "loose" an orbital
                    end if
@@ -760,8 +798,8 @@ contains
                 maxidx = 0
                 changedatom=0
                 do j=nocc+1,nMO
-                   if(atomic_idx(2,j)==atom .and. lowdin_charge(2,j) > maxlowdin ) then
-                      maxlowdin = lowdin_charge(2,j)
+                   if(atomic_idx2(j)==atom .and. lowdin_charge2(j) > maxlowdin ) then
+                      maxlowdin = lowdin_charge2(j)
                       maxidx = j-nocc   ! virtupied index in list of virtupied orbitals
                       changedatom=UnoccOrbitals(j-nocc)%centralatom
                    end if
@@ -840,9 +878,10 @@ contains
 
 
     call mem_dealloc(which_hydrogens)
-    call mem_dealloc(basis_idx)
-    call mem_dealloc(atomic_idx)
-    call mem_dealloc(lowdin_charge)
+    call mem_dealloc(atomic_idx1)
+    call mem_dealloc(atomic_idx2)
+    call mem_dealloc(lowdin_charge1)
+    call mem_dealloc(lowdin_charge2)
     if(DECinfo%Distance) then
        call mem_dealloc(central_atom2)
     endif
@@ -904,8 +943,7 @@ contains
     call mem_alloc(basis_idx,nbasis,nMO)
 
     ! Get Lowdin matrix S^{1/2} C
-    call Get_matrix_for_lowdin_analysis(MyMolecule, MyLsitem, ShalfC)
-
+    call Get_matrix_for_lowdin_analysisFull(MyMolecule, MyLsitem, ShalfC)
 
     ! ***********************************
     ! Get Lowdin charges for all orbitals
@@ -1193,7 +1231,7 @@ contains
 
   !> \brief Get matrix [S^{1/2} C] used for Lowdin population analysis
   !> \author Kasper Kristensen
-  subroutine Get_matrix_for_lowdin_analysis(MyMolecule, MyLsitem, ShalfC)
+  subroutine Get_matrix_for_lowdin_analysisFull(MyMolecule, MyLsitem, ShalfC)
 
     implicit none
     !> Full molecule info
@@ -1267,9 +1305,95 @@ contains
     call mem_dealloc(basis)
 
 
+  end subroutine Get_matrix_for_lowdin_analysisFull
+
+  !> \brief Get matrix [S^{1/2} C] used for Lowdin population analysis
+  !> \author Kasper Kristensen modified by Thomas Kjaergaard
+  subroutine Get_matrix_for_lowdin_analysis(MyMolecule, MyLsitem, ShalfC)
+    implicit none
+    !> Full molecule info
+    type(fullmolecule), intent(in) :: MyMolecule
+    !> General LS info
+    type(lsitem),intent(inout) :: MyLsitem
+    !> S^{1/2} C matrix
+    type(matrix),intent(inout) :: ShalfC !dimension(MyMolecule%nbasis,MyMolecule%nMO)
+    type(matrix) :: Shalf,basis,S,Co, Cv, Identity, Cmat
+    integer :: nb,no,nv,i,j,k,nMO
+    real(realk),pointer :: Cofull(:,:), Cvfull(:,:), eival(:)
+
+    nb = MyMolecule%nbasis
+    no = MyMolecule%nocc
+    nv = MyMolecule%nvirt
+    nMO = MyMolecule%nMO
+    call mat_init(basis,nb,nb)
+    
+    ! Get the basis: The MO coefficients
+    ! ******************
+    if( MyMolecule%mem_distributed )then
+       !Occupied 
+       call mem_alloc(Cofull,nb,MyMolecule%nocc)
+#ifdef VAR_MPI
+       call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,Cofull,i8*nb*no)
+#endif
+       !basis(1:nb,1:MyMolecule%nocc) = MyMolecule%Co(1:nb,1:MyMolecule%nocc)
+       call mat_create_block(basis,Cofull,nb,MyMolecule%nocc,1,1)
+       call mem_dealloc(Cofull)
+       !Virtual 
+       call mem_alloc(Cvfull,nb,MyMolecule%nvirt)
+#ifdef VAR_MPI
+       call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cvfull,i8*nb*nv)
+#endif
+       !basis(1:nb,MyMolecule%nocc+1:nb) = MyMolecule%Cv(1:nb,1:MyMolecule%nvirt)
+       call mat_create_block(basis,Cvfull,nb,MyMolecule%nvirt,1,MyMolecule%nocc+1)
+       call mem_dealloc(Cvfull)
+    else
+       Cofull => MyMolecule%Co%elm2
+       call mat_create_block(basis,Cofull,nb,MyMolecule%nocc,1,1)
+       Cvfull => MyMolecule%Cv%elm2
+       call mat_create_block(basis,Cvfull,nb,MyMolecule%nvirt,1,MyMolecule%nocc+1)
+    endif
+    nullify(Cofull)
+    nullify(Cvfull)
+
+    ! Get the AO overlap matrix 
+    ! ******************
+    call mat_init(S,nb,nb)
+    call II_get_overlap(DECinfo%output,DECinfo%output,MyLsitem%SETTING,S)
+
+    ! Get S^{1/2} matrix
+    ! ******************
+    !Solve eigenvalue problem: S*C = I*C*eival
+    call mat_init(Identity,nb,nb)
+    call mat_init(Cmat,nb,nb)
+    call mat_identity(Identity)
+    call mem_alloc(eival,nb)
+    call mat_diag_f(S,Identity,eival,Cmat)
+    call mat_free(S)
+
+    ! Diagonal matrix with eigenvalues to power 0.5 on the diagonal
+    do i=1,nb
+       eival(i) = eival(i)**0.5E0_realk
+    end do
+    call mat_identity(Identity)
+    call mat_scal_dia_vec(eival,Identity,nb)
+    call mem_dealloc(eival)
+
+    ! Calculate S^m:  S^m = C eival^m C^T
+    ! C eival^m (using ShalfC as Tmp Mat)
+    call mat_mul(Cmat,Identity, 'n', 'n', 1.0E0_realk, 0.0E0_realk,ShalfC)
+    ! (C eival^m)*C^T (using Identity as Tmp Mat)
+    call mat_mul(ShalfC,Cmat, 'n', 't', 1.0E0_realk, 0.0E0_realk,Identity)
+    call mat_free(Cmat)
+
+    ! S^{1/2} C
+    ! *********
+    ! Identity = (C eival^m)*C^T = S^{1/2}
+    call mat_mul(Identity,basis, 'n', 'n', 1.0E0_realk, 0.0E0_realk,ShalfC)
+
+    call mat_free(Identity)
+    call mat_free(basis)
+
   end subroutine Get_matrix_for_lowdin_analysis
-
-
 
   !> \brief Get Mulliken gross charges for a given orbital on all basisfunctions
   subroutine GetMullikenVector(orbI,nbasis,MyMolecule,charges,CtS)
@@ -1326,7 +1450,7 @@ contains
 
   end subroutine GetMullikenVector
 
-  !> \brief Get Mulliken gross charges for a given orbital on all atoms
+  !> \brief  Use Distance criteria to determine central atom for orbital "i"  
   subroutine GetDistanceCentralAtom(orbI,natoms,MyMolecule,central_atom)
     implicit none
     integer, intent(in) :: orbI ! orbital number
@@ -1364,10 +1488,8 @@ contains
     catom = -101
     do atom=1,natoms
        IF(SQDIST(atom).LT.SQDISTVAL)THEN
-          IF(.NOT.MyMolecule%PhantomAtom(atom))THEN
-             SQDISTVAL = SQDIST(atom)
-             catom = atom
-          ENDIF
+          SQDISTVAL = SQDIST(atom)
+          catom = atom
        ENDIF
     enddo
     central_atom = catom
@@ -2112,7 +2234,7 @@ contains
     enddo
   end subroutine ZeroSubsystemCMO
 
-  !> \brief Write all orbitals to file "DECorbitals.info"
+  !> \brief Write all orbitals to file "DECorbitals.restart"
   !> with occupied orbitals before virtupied orbitals.
   !> \author Kasper Kristensen
   !> \date January 2011
@@ -2128,14 +2250,14 @@ contains
     type(decorbital), dimension(nocc), intent(in) :: OccOrbitals
     !> Unoccupied orbital info for full molecule
     type(decorbital), dimension(nvirt), intent(in) :: UnoccOrbitals
-    character(len=16) :: FileName
+    character(len=20) :: FileName
     integer :: funit,i
 
 
-    ! Open file "DECorbitals.info"
-    ! ****************************
-    if(DECinfo%PL>0) write(DECinfo%output,*) 'Writing DEC orbitals to file DECorbitals.info...'
-    FileName = "DECorbitals.info"
+    ! Open file "DECorbitals.restart"
+    ! *******************************
+    if(DECinfo%PL>0) write(DECinfo%output,*) 'Writing DEC orbitals to file DECorbitals.restart'
+    FileName = "DECorbitals.restart"
     funit=-1
     call lsopen(funit,FileName,'REPLACE','UNFORMATTED')
 
@@ -2163,12 +2285,12 @@ contains
 
 
 
-  !> \brief Read all orbitals from file "DECorbitals.info"
+  !> \brief Read all orbitals from file "DECorbitals.restart"
   !> with occupied orbitals before virtupied orbitals.
   !> \author Kasper Kristensen
   !> \date January 2011
   subroutine read_DECorbitals_from_file(nocc,nvirt,&
-       &OccOrbitals,UnoccOrbitals)
+       &OccOrbitals,UnoccOrbitals,readfailed)
 
     implicit none
     !> Number of occupied orbitals in full molecule
@@ -2179,36 +2301,44 @@ contains
     type(decorbital), dimension(nocc), intent(inout) :: OccOrbitals
     !> Unoccupied orbital info for full molecule
     type(decorbital), dimension(nvirt), intent(inout) :: UnoccOrbitals
-    character(len=16) :: FileName
+    logical, intent(inout) :: readfailed
+    character(len=20) :: FileName
     integer :: funit,i
+    logical :: file_exists
 
 
-    ! Open file "DECorbitals.info"
-    ! ****************************
-    if(DECinfo%PL>0) write(DECinfo%output,*) 'Reading DEC orbitals from file DECorbitals.info...'
-    FileName = "DECorbitals.info"
-
+    ! Open file "DECorbitals.restart"
+    ! *******************************
+    if(DECinfo%PL>0) write(DECinfo%output,*) 'Reading DEC orbitals from file DECorbitals.restart'
+    FileName = "DECorbitals.restart"
     funit=-1
-    call lsopen(funit,FileName,'OLD','UNFORMATTED')
+    inquire(file=FileName,exist=file_exists)
+
+    if (file_exists) then
+       call lsopen(funit,FileName,'OLD','UNFORMATTED')
 
 
-    ! Read occupied orbitals from file
-    ! ********************************
-    do i=1,nocc
-       OccOrbitals(i) = orbital_read(funit)
-    end do
+       ! Read occupied orbitals from file
+       ! ********************************
+       do i=1,nocc
+          OccOrbitals(i) = orbital_read(funit)
+       end do
 
 
-    ! Read virtupied orbitals from file
-    ! **********************************
-    do i=1,nvirt
-       UnoccOrbitals(i) = orbital_read(funit)
-    end do
+       ! Read virtupied orbitals from file
+       ! **********************************
+       do i=1,nvirt
+          UnoccOrbitals(i) = orbital_read(funit)
+       end do
 
 
-    ! Close file
-    ! **********
-    call lsclose(funit,'KEEP')
+       ! Close file
+       ! **********
+       call lsclose(funit,'KEEP')
+       readfailed = .false.
+    else
+       readfailed = .true.
+    end if
 
 
 
@@ -2701,34 +2831,34 @@ contains
     ! ****************************
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'ORBITAL DISTRIBUTION INFORMATION'
-    write(DECinfo%output,*) '********************************'
+    write(DECinfo%output,'(4X,A)') 'ORBITAL DISTRIBUTION INFORMATION'
+    write(DECinfo%output,'(4X,A)') '********************************'
     write(DECinfo%output,*)
     if(DECinfo%frozencore) then
-       write(DECinfo%output,*) '--- using frozen core approximation, only valence orbitals are printed'
+       write(DECinfo%output,'(4X,A)') '--- using frozen core approximation, only valence orbitals are printed'
        write(DECinfo%output,*)
     end if
-    write(DECinfo%output,*) '   Atom type     Occ Orbitals     Unocc Orbitals     Occ Secondary    Unocc Secondary'
+    write(DECinfo%output,*) '   Atom type   Occ Orbitals   Unocc Orbitals   Occ Secondary  Unocc Secondary'
     do i=1,natoms
-       write(DECinfo%output,'(1X,I5,4X,A4,4X,I6,11X,I6,11X,I6,11X,i6)') i, MyLsitem%input%molecule%atom(i)%name,&
+       write(DECinfo%output,'(1X,I5,4X,A4,2X,I6,9X,I6,9X,I6,9X,i6)') i, MyLsitem%input%molecule%atom(i)%name,&
             & nocc_per_atom(i), nvirt_per_atom(i), SECnocc_per_atom(i), SECnvirt_per_atom(i)
     end do
-    write(DECinfo%output,'(1X,A,11X,I6,11X,I6)') 'Total:', nocc-offset, nvirt
+    write(DECinfo%output,'(4X,A,6X,I6,9X,I6)') 'Total:', nocc-offset, nvirt
     write(DECinfo%output,*)
 
     ! Print out orbital extent summary
     ! ********************************
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)'
-    write(DECinfo%output,*) '**********************************************************************'
+    write(DECinfo%output,'(4X,A)') 'ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)'
+    write(DECinfo%output,'(4X,A)') '**********************************************************************'
     write(DECinfo%output,*)
-    write(DECinfo%output,'(1X,a,i6,a,i6)') 'Maximum occ orbital extent (#AOs) = ', occ_max_orbital_extent, &
+    write(DECinfo%output,'(4X,a,i6,a,i6)') 'Maximum occ orbital extent (#AOs) = ', occ_max_orbital_extent, &
          & '   -- Orbital index', occ_idx
-    write(DECinfo%output,'(1X,a,i6,a,i6)') 'Maximum virt orbital extent (#AOs) = ', virt_max_orbital_extent, &
+    write(DECinfo%output,'(4X,a,i6,a,i6)') 'Maximum virt orbital extent (#AOs) = ', virt_max_orbital_extent, &
          & '   -- Orbital index', virt_idx
-    write(DECinfo%output,'(1X,a,f12.4)') 'Average occ orbital extent (#AOs)  = ', occ_av_orbital_extent
-    write(DECinfo%output,'(1X,a,f12.4)') 'Average virt orbital extent (#AOs) = ', virt_av_orbital_extent
+    write(DECinfo%output,'(4X,a,f12.4)') 'Average occ orbital extent (#AOs)  = ', occ_av_orbital_extent
+    write(DECinfo%output,'(4X,a,f12.4)') 'Average virt orbital extent (#AOs) = ', virt_av_orbital_extent
     write(DECinfo%output,*)
     write(DECinfo%output,*)
 
@@ -2957,8 +3087,6 @@ contains
              write(DECinfo%output,*) 'Atom = ',i
              write(DECinfo%output,*) 'Number of occupied orbitals   assigned = ', nocc_per_atom(i)
              write(DECinfo%output,*) 'Number of virtupied orbitals assigned = ', nvirt_per_atom(i)
-             write(DECinfo%output,*) 'If you use Phantom Atoms try .ONLYOCCPART keyword'
-             print*,'If you use Phantom Atoms try .ONLYOCCPART keyword'
              call lsquit('Orbital assigment is inconsistent &
                   & with DEC scheme',DECinfo%output)
           end if
@@ -3114,44 +3242,33 @@ contains
     ! Which fragments to consider
     dofrag=.true.
     do i=1,natoms
+
+       ! Quit if occ orbital is assigned to ghost atom - indicates something is very wrong...
+       if(nocc_per_atom(i)/=0 .and. PhantomAtom(i)) then
+          print*,'ERROR   nocc_per_atom',nocc_per_atom(i),'nvirt_per_atom(i)',nvirt_per_atom(i)
+          print*,'ERROR   i',i,'PhantomAtom',PhantomAtom(i)
+          call lsquit('Occupied orbital assigned to ghost atom - something wrong!',-1)
+       end if
+
        if(DECinfo%onlyoccpart) then
           ! Only consider occupied orbitals
-
           if( (nocc_per_atom(i)==0) ) then
              dofrag(i)=.false.
-          else
-             if(PhantomAtom(i) .and. (.not. DECinfo%snoop)  )then
-                print*,'ERROR   nocc_per_atom',nocc_per_atom(i),'nvirt_per_atom(i)',nvirt_per_atom(i)
-                print*,'ERROR   i',i,'PhantomAtom',PhantomAtom(i)
-                dofrag(i)=.false.
-                print*,'Setting dofrag to false'
-             endif
-          endif
+          end if
+
        elseif(DECinfo%onlyvirtpart) then
           ! Only consider virtual orbitals
           if( (nvirt_per_atom(i)==0) ) then
              dofrag(i)=.false.
-          else
-             if(PhantomAtom(i) .and. (.not. DECinfo%snoop) )then
-                print*,'ERROR   nocc_per_atom',nocc_per_atom(i),'nvirt_per_atom(i)',nvirt_per_atom(i)
-                print*,'ERROR   i',i,'PhantomAtom',PhantomAtom(i)
-                dofrag(i)=.false.
-                print*,'Setting dofrag to false'
-             endif
           endif
+
        else
           ! Consider occupied as well as virtupied orbitals
           if( (nocc_per_atom(i)==0) .and. (nvirt_per_atom(i)==0) )then
              dofrag(i)=.false.
-          else
-             if(PhantomAtom(i) .and. (.not. DECinfo%snoop) )then
-                print*,'ERROR   nocc_per_atom',nocc_per_atom(i),'nvirt_per_atom(i)',nvirt_per_atom(i)
-                print*,'ERROR   i',i,'PhantomAtom',PhantomAtom(i)
-                dofrag(i)=.false.
-                print*,'Setting dofrag to false'
-             endif
-          endif
+          end if
        end if
+
     end do
 
     if( DECinfo%only_n_frag_jobs>0)then

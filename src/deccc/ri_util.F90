@@ -2211,7 +2211,7 @@ subroutine Build_RIMP2grad(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
   real(realk) :: AlphaBetaDecomp(nbasisAux,nbasisAux),maxsize
   real(realk),pointer :: Calpha(:),CalphaTheta(:),AlphaBetaDeriv(:,:,:)
   real(realk),pointer :: Cpq(:,:),CalphaTmp(:)
-  logical :: SymDecomp,AlphaBetaDecompCreate
+  logical :: SymDecomp,AlphaBetaDecompCreate,MemreducedVersion
   integer(kind=8) :: nsize,natoms8,nbasisAux8
   integer :: MynbasisAuxMPI,MYNATOMSMPI,I,Oper,M,N,K,NBA
   integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
@@ -2322,11 +2322,26 @@ subroutine Build_RIMP2grad(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
      !4. Calculate the remianing gradient contribution: CalphaTheta(P,b,j)*(P|Q)^x*Calpha(Q,b,j)
      ! Calculate (P|Q)^x Full Aux
      IF(use_bg_buf)THEN
+        !here we allocate nbasisAux*nbasisAux*3*natoms in bagground buffer plus
+        !nbasisAux*nbasisAux*3*natoms outside background buffer
         maxsize = mem_get_bg_buf_free()*8.0E-9_realk !mem available in GB
+        MemreducedVersion = .FALSE.
+        IF(maxsize.LT.2*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+           MemreducedVersion = .TRUE.
+        ENDIF
+        call get_currently_available_memory(maxsize) !mem available in GB
+        IF(maxsize.LT.2*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+           MemreducedVersion = .TRUE.
+        ENDIF
      ELSE
         call get_currently_available_memory(maxsize) !mem available in GB
+        IF(maxsize.LT.3*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+           MemreducedVersion = .TRUE.
+        ELSE
+           MemreducedVersion = .FALSE.
+        ENDIF
      ENDIF
-     IF(maxsize.LT.3*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+     IF(MemreducedVersion)THEN
         !Memory reduced version
         IF(use_bg_buf)THEN
            call mem_pseudo_alloc(AlphaBetaDeriv,nbasisAux*i8,nbasisAux*i8,3*i8)
@@ -2420,12 +2435,28 @@ subroutine Build_RIMP2grad(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
      ENDIF
      !4. Calculate the remianing gradient contribution: CalphaTheta(P,b,j)*(P|Q)^x*Calpha(Q,b,j)
      ! Calculate (P|Q)^x Full Aux
+
      IF(use_bg_buf)THEN
+        !here we allocate nbasisAux*nbasisAux*3*natoms in bagground buffer plus
+        !nbasisAux*nbasisAux*3*natoms outside background buffer
         maxsize = mem_get_bg_buf_free()*8.0E-9_realk !mem available in GB
+        MemreducedVersion = .FALSE.
+        IF(maxsize.LT.2*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+           MemreducedVersion = .TRUE.
+        ENDIF
+        call get_currently_available_memory(maxsize) !mem available in GB
+        IF(maxsize.LT.2*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+           MemreducedVersion = .TRUE.
+        ENDIF
      ELSE
         call get_currently_available_memory(maxsize) !mem available in GB
+        IF(maxsize.LT.3*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+           MemreducedVersion = .TRUE.
+        ELSE
+           MemreducedVersion = .FALSE.
+        ENDIF
      ENDIF
-     IF(maxsize.LT.3*nbasisAux*nbasisAux*3*natoms*8E-9_realk)THEN
+     IF(MemreducedVersion)THEN
         !Memory reduced version
         IF(use_bg_buf)THEN
            call mem_pseudo_alloc(AlphaBetaDeriv,nbasisAux*i8,nbasisAux*i8,3*i8)

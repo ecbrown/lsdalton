@@ -25,11 +25,14 @@ module snoop_tools_module
   use IntegralInterfaceMOD!, only: ii_get_h1, ii_get_nucpot
   use BUILDAOBATCH
   use DALTONINFO
+  use trilevel_module
+  use configurationType
 
   ! DEC dependencies
   use dec_fragment_utils
   use orbital_operations
   use atomic_fragment_operations
+  use ccintegrals
 
 #ifdef VAR_MPI
   use infpar_module
@@ -46,7 +49,7 @@ public :: starting_orbitals_from_h1
 public :: starting_orbitals_from_h1_split
 public :: get_density_from_occ_orbitals_mat
 public :: build_subsystem_lsitem_ghost
-public :: snoop_write_restart_file
+public :: snoop_write_restart_file,atoms_start_snoop_wrapper
 public :: snoop_read_restart_file,get_orthogonal_basis_for_subsystem, &
      & orbitals_subsystem_vs_full_sanity_check, &
      & rotate_subsystem_orbitals_to_mimic_full_orbitals, &
@@ -143,6 +146,69 @@ contains
     end if
 
   end subroutine list_of_atoms_for_subsystem
+
+
+  !> \brief SNOOP-adapted wrapper for generating atoms-in-a-molecule starting guess
+  !> \author Kasper Kristensen
+  !> \date 2016
+  subroutine atoms_start_snoop_wrapper(config,mylsitem,Cocc,Cvirt)
+    implicit none
+    ! > Configuration information
+    type(ConfigItem),intent(inout) :: config
+    !> LS item info
+    type(lsitem), intent(inout) :: mylsitem
+    !> Occ and virt MO coefficients corresponding to ATOMS start guess 
+    !> (initialized BEFORE calling this subroutine)
+    type(matrix),intent(inout) :: Cocc,Cvirt
+    type(matrix)  :: CMO,D,H1,S,F
+    real(realk), pointer    :: eival(:)
+    integer :: nbasis,ndmatalloc,nocc,nocca,noccb
+
+    if(config%opt%MWPURIFYATOMSTART) then
+       call lsquit('atoms_start_snoop_wrapper: Fails with McWeeny purification!',-1)
+    end if
+
+    ! Get one-electron matrix and overlap
+    nbasis = Cocc%nrow
+    call mat_init(H1,nbasis,nbasis)
+    call mat_init(S,nbasis,nbasis)
+    call ii_get_h1(DECinfo%output,DECinfo%output,mylsitem%setting,H1)
+    call II_get_overlap(DECinfo%output,DECinfo%output,mylsitem%setting,S)
+
+    ! Get density matrix for atoms-in-a-molecule
+    ndmatalloc=1
+    call mat_init(D,nbasis,nbasis)
+    ! Work around to use proper dimensions in config
+    nocc=config%decomp%nocc
+    nocca=config%decomp%nocca
+    noccb=config%decomp%noccb
+    config%decomp%nocc = Cocc%ncol
+    config%decomp%nocca = Cocc%ncol/2
+    config%decomp%noccb = config%decomp%nocc - config%decomp%nocca
+    call atoms_start(config,D,H1,S,mylsitem,ndmatalloc)
+    config%decomp%nocc = nocc
+    config%decomp%nocca = nocca
+    config%decomp%noccb = noccb
+
+    ! Construct Fock matrix for this density
+    call mat_init(F,nbasis,nbasis)
+    call dec_fock_transformation(F,D,mylsitem,.true.,incl_h=.true.)
+    call mat_free(H1)
+    call mat_free(D)
+
+    ! Diagonalize Fock matrix
+    call mat_init(CMO,nbasis,nbasis)
+    call mem_alloc(eival,nbasis)
+    call mat_diag_f(F,S,eival,Cmo)
+    call mem_dealloc(eival)
+    call mat_free(S)
+    call mat_free(F)
+    
+    ! Put MO coefficients into output matrices
+    call partition_MO_coeff_into_two_matrices(CMO,Cocc,Cvirt)
+    call mat_free(CMO)
+
+  end subroutine atoms_start_snoop_wrapper
 
 
   !> \brief Obtain initial orbital guess by diagonalizing one-el. Hamiltonian

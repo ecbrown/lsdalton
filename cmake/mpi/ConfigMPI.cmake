@@ -38,17 +38,23 @@ if(MPI_FOUND)
 
    add_definitions(-DVAR_MPI)
 
-   # test whether we can use an mpi module
-   file(READ "${CMAKE_SOURCE_DIR}/cmake/mpi/test-MPI-f90-mod-i4.F90" _source)
-   check_fortran_source_compiles(${_source} MPI_F90_I4)
-   file(READ "${CMAKE_SOURCE_DIR}/cmake/mpi/test-MPI-f90-mod-i8.F90" _source)
-   check_fortran_source_compiles(${_source} MPI_F90_I8)
+   if(NOT USE_MPIF_H)
+      # test whether we can use an mpi module
+      file(READ "${CMAKE_SOURCE_DIR}/cmake/mpi/test-MPI-f90-mod-i4.F90" _source)
+      check_fortran_source_compiles(${_source} MPI_F90_I4)
+      file(READ "${CMAKE_SOURCE_DIR}/cmake/mpi/test-MPI-f90-mod-i8.F90" _source)
+      check_fortran_source_compiles(${_source} MPI_F90_I8)
 
-   if(MPI_F90_I4 OR MPI_F90_I8)
-      message("-- found mpi mod, setting -DUSE_MPI_MOD_F90")
-      add_definitions(-DUSE_MPI_MOD_F90)
+
+      if(MPI_F90_I4 OR MPI_F90_I8)
+         message("-- found mpi mod, setting -DUSE_MPI_MOD_F90")
+         add_definitions(-DUSE_MPI_MOD_F90)
+      else()
+         message("-- WARNING: mpi module not found, will use mpif.h instead")
+      endif()
    else()
-      message("-- WARNING: mpi module not found, will use mpif.h instead")
+      set(MPI_F90_I4 False)
+      set(MPI_F90_I8 False)
    endif()
 
    if(MPI_F90_I8)

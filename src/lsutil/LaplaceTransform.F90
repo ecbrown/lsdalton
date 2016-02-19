@@ -5,87 +5,101 @@
 MODULE LaplaceTransformMOD
   use precision
   use memory_handling
-  public :: get_laplace_quadrature_points
+  use LaplaceTransformDatexpMod
+  use LaplaceTransformBestapMod
 
+  public :: get_laplace_quadrature_points, get_minimax_laplace_quadrature_points, &
+       & get_minimax_fixed_laplace_quadrature_points
   private
 
 contains
   !> \brief main routine to calculate laplace quadrature point
   !> \author Jon Austad
   !> \date 2015-10-06
-  !> \param eps The list of orbital energies
   !> \param nlines number of orbital energies
+  !> \param eps The list of orbital energies
   !> \param omega The desired number of laplace quadrature point
-  !> \param nel number of electrons
-  !> \param t The laplace quadrature point exponents
-  !> \param w The laplace quadrature weights
-  subroutine get_laplace_quadrature_points(eps, nlines, omega, nocc, nvirt, w_out, t_out)
+  !> \param nocc the number of occupied orbitals
+  !> \param nvirt the number of virtual orbitals
+  !> \param w_out The laplace quadrature weights
+  !> \param t_out The laplace quadrature point exponents
+  subroutine get_laplace_quadrature_points(nlines, eps, omega, nocc, nvirt, w_out, t_out,opt)
     implicit none
-    integer, intent(in) :: nlines
+    integer, intent(in) :: nlines,opt
+    real(realk), intent(in) :: eps(nlines)
     integer, intent(in) :: omega
-    ! integer, parameter :: omega = omega_in !Hack, remove!
     integer, intent(in) :: nocc
     integer, intent(in) :: nvirt
-    real(realk), intent(in) :: eps(nlines)
     real(realk), intent(inout) :: t_out(omega), w_out(omega)
-
     !local variables
     integer :: ix, jx, ax, bx, s, N_tot, N_virt, N_occ, alpha, iterations
     integer :: xsize
     integer(kind=long) :: xsize8
-    integer, parameter :: xsize_max = 262144
-    real(realk),pointer :: x(:)    !x(nocc**2*nvirt**2)      !Fix this allocation
-!    real(realk) :: x_reduced(xsize_max)     !Should this be allocated anyway or only if used?
+    integer, parameter :: xsize_max = 1024 !2048 !8192 !262144
+    real(realk),pointer :: x(:)  
     real(realk) :: xmin, xmax, lsq_q1, lsq_q2, eps_aij, step
     real(realk) :: t(omega), w(omega)
+    logical :: ACCEPTED
+    integer :: i,InitialGuessOption
+
     N_tot = nlines
     N_occ = nocc
     N_virt = nvirt
-    xsize8 = (nocc**2)*1_long*(nvirt**2) !without a 64 bit integer this could cause an integer overflow. 
-    ! write (*,*) 'xsize', xsize
+    !without a 64 bit integer this could cause an integer overflow.     
+    xsize8 = (nocc**2)*1_long*(nvirt**2) 
     xmin = 2.0E0_realk*(eps(N_occ+1) - eps(N_occ))
     xmax = 2.0E0_realk*(eps(N_tot) - eps(1))
-    ! xmin = 1.0E0_realk
-    ! xmax = 1.9E0_realk
+
+!    print*,'xmin',xmin
+!    print*,'xmax',xmax
+!    print*,'eps(N_occ+1)',eps(N_occ+1)
+!    print*,'eps(N_occ)  ',eps(N_occ)
+!    print*,'eps(N_tot)  ',eps(N_tot)
+!    print*,'eps(1)      ',eps(1)
+
     if (xsize8 .LT. xsize_max) then
-       !write (*,*) 'OLD'
        xsize = nocc**2*nvirt**2
        call mem_alloc(x,xsize,'LT:xA')
        call buildX(N_occ,N_virt,N_tot,eps,x)
-       ! write (*,*) 'x', x
-       ! stop
     else
        xsize = xsize_max
        call mem_alloc(x,xsize,'LT:xB')
-       ! write (*,*) 'NEW'
        ! check for fenceposts!
        step = (xmax - xmin)/(xsize_max-1)
        x(1) = xmin
        x(xsize_max) = xmax
-       ! write (*,*) 1, xmin
        !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(s) SHARED(xmin,step,x)
        do s = 1, xsize_max-2
           x(s+1) = (xmin + s*step)
-          ! write (*,*) s+1, xmin + s*step
        end do
        !$OMP END PARALLEL DO
-       ! write (*,*) xsize_max, xmax
-       ! write (*,*) 'x', x_reduced
-       ! stop
     end if
-    ! write (*,*) ''
-    ! write (*,*) '===== ENOD ====='
-    ! write (*,*) 'omega = ', omega
 
-    call alternate(w, t, omega, iterations, xmin, xmax, x, xsize)
+    InitialGuessOption = opt
+    call alternate(w,t,omega,iterations,xmin,xmax,x,xsize,InitialGuessOption)
     call q_error(lsq_q1, lsq_q2, w, t, omega, x, xsize)
-    w_out(:) =  w(:)
-    t_out(:) = -t(:)              ! Flip sign due to Thomas' convention
+!
+!    WRITE(*,*)'lsq_q1',lsq_q1,'lsq_q2',lsq_q2
+!    WRITE(51,*)'lsq_q1',lsq_q1,'lsq_q2',lsq_q2
 
-    ! write (*,*) '===== DONE ====='
-    ! write (*,*) ''
-
-
+    ACCEPTED = .TRUE.
+    do i=1,omega
+!       WRITE(*,*)'t = ',t 
+!       WRITE(*,*)'w = ',w 
+!       WRITE(51,*)'t = ',t 
+!       WRITE(51,*)'w = ',w 
+       IF(ABS(t(i)).GT.2000.0E0_realk)ACCEPTED=.FALSE.
+       IF(w(i).LT.1.0E-20_realk)ACCEPTED=.FALSE.
+    enddo
+    IF(ACCEPTED)THEN
+!       WRITE(*,*)'ACCEPTED'       
+!       WRITE(51,*)'ACCEPTED'       
+       w_out(1:omega) =  w(1:omega)
+       ! Flip sign due to Thomas' convention
+       t_out(1:omega) = -t(1:omega)
+    ELSE
+       call lsquit('Error Laplace quadrature grid',-1)       
+    ENDIF
   end subroutine get_laplace_quadrature_points
 
   subroutine buildX(N_occ,N_virt,N_tot,eps,x)
@@ -137,108 +151,140 @@ contains
     t(:) = exp(ltn + (step(:))*ltincr)
   end subroutine exponents
 
-
   ! ========================================================================== !
   ! Iterative optimization of w and t
   ! ========================================================================== !
-  subroutine alternate(w_out, t_out, omega, iterations, xmin, xmax, x, xsize)
+  subroutine alternate(w_out, t_out, omega, iterations, xmin, xmax, x, xsize,InitialGuessOption)
     implicit none
 
     integer, intent(in) :: omega
     integer, intent(in) :: xsize
-    integer, intent(inout) :: iterations
+    integer, intent(inout) :: iterations,InitialGuessOption
     real(realk), intent(in) :: xmin, xmax
     real(realk), intent(in) :: x(xsize)
     real(realk), intent(inout) :: w_out(omega)
     real(realk), intent(inout) :: t_out(omega)
 
-    integer :: itr, s, ix, jx, ax, bx, alpha
+    integer :: itr, s, ix, jx, ax, bx, alpha,i
     integer, parameter :: maxitr = 512
     real(realk) :: w_err, t_err, q1_old, q2_old, q1, q2
     real(realk), parameter :: tolerance = 1.0e-008_realk
     real(realk), parameter :: hard_tolerance = 1.0e-012_realk
     real(realk), parameter :: minsum_w = 1.0e-5_realk
     real(realk) :: w_new(omega), t_new(omega), w_old(omega), t_old(omega), w_storage(omega), t_storage(omega)
-    logical :: kosher_p, converged_p
+    logical :: kosher_p, converged_p,ACCEPTED
 
-    call exponents(t_out, omega, xmin, xmax)
-    call get_w0(w_out, t_out, omega, x, xsize)
+!    call exponents(t_out, omega, xmin, xmax)
+!    call get_w0(w_out, t_out, omega, x, xsize)
 !    call q_error(q1_old, q2_old, w_old, t_old, omega, x, xsize)
+    IF(InitialGuessOption.EQ.1)THEN
+       call exponents(t_old, omega, xmin, xmax)
+       call get_w0(w_old, t_old, omega, x, xsize)
+       call q_error(q1_old, q2_old, w_old, t_old, omega, x, xsize)
+!       WRITE(*,*)'INITIAL q = ',q1_old
+!       WRITE(*,*)'INITIAL t = ',t_old
+!       WRITE(*,*)'INITIAL w = ',w_old 
+!       WRITE(51,*)'INITIAL q = ',q1_old
+!       WRITE(51,*)'INITIAL t = ',t_old 
+!       WRITE(51,*)'INITIAL w = ',w_old 
+       ACCEPTED=.TRUE.
+       do i=1,omega
+          IF(ABS(t_old(i)).GT.2000.0E0_realk)ACCEPTED=.FALSE.
+          IF(w_old(i).LT.1.0E-20_realk)ACCEPTED=.FALSE.
+       enddo
+       IF(.NOT.ACCEPTED)InitialGuessOption = 2
+    ENDIF
 
-!!$    call exponents(t_old, omega, xmin, xmax)
-!!$    call get_w0(w_old, t_old, omega, x, xsize)
-!!$    call q_error(q1_old, q2_old, w_old, t_old, omega, x, xsize)
-!!$    w_out(:) = w_old(:)
-!!$    t_out(:) = t_old(:)
-!!$    w_storage(:) = w_old(:)
-!!$    t_storage(:) = t_old(:)
-!!$    ! write (*,*) 'w0', w_storage
-!!$    ! write (*,*) 't0', t_storage
-!!$    ! write (*,*) 'q0', q1_old, q2_old
-!!$    if (q1_old > hard_tolerance) then
-!!$       itr = 1
-!!$       converged_p = .false.
-!!$       kosher_p = .true.
-!!$       do while (itr <= maxitr .and. kosher_p .and. .not. converged_p)
-!!$          ! w_old(:) = 1.
-!!$          ! t_old(:) = 1.
-!!$          call lmqt(w_old, t_new, t_old, omega, x, xsize)
-!!$          call lmqw(w_new, w_old, t_new, omega, x, xsize)
-!!$          ! call get_w0(w_new, t_new, omega, x, xsize)
-!!$          call q_error(q1, q2, w_new, t_new, omega, x, xsize)
-!!$          ! write (*,*) 'itr', itr
-!!$          ! write (*,*) 'w', w_new
-!!$          ! write (*,*) 't', t_new
-!!$          ! write (*,*) 'q', q1, q2
-!!$          ! stop
-!!$          do alpha = 1, omega
-!!$             if (w_new(alpha) /= w_new(alpha) .or. t_new(alpha) /= t_new(alpha)) then
-!!$                kosher_p = .false.
-!!$             end if
-!!$          end do
-!!$          if (kosher_p) then
-!!$             w_err = sum((w_old(:) - w_new(:))**2)/omega
-!!$             t_err = sum((t_old(:) - t_new(:))**2)/omega
-!!$             if (sqrt(sum(w_new(:)**2))/omega < minsum_w) then
-!!$                kosher_p = .false.
-!!$             else if ((w_err < tolerance) .and. (t_err < tolerance)) then
-!!$                ! write (*,*) 'alternate converged'
-!!$                converged_p = .true.
-!!$             else
-!!$                itr = itr + 1
-!!$             end if
-!!$             w_old(:) = w_new(:)
-!!$             t_old(:) = t_new(:)
-!!$          else
-!!$             ! write (*,*) 'alternatre not kosher'
-!!$          end if
-!!$       end do
-!!$       iterations = itr
-!!$       if (.not. kosher_p) then
-!!$          w_out(:) = w_storage(:)
-!!$          t_out(:) = t_storage(:)
-!!$       else if (converged_p) then
-!!$          if ((q1 < q1_old) .or. (q2 < q2_old)) then
-!!$             w_out(:) = w_old(:)
-!!$             t_out(:) = t_old(:)
-!!$          else
-!!$             w_out(:) = w_storage(:)
-!!$             t_out(:) = t_storage(:)
-!!$          end if
-!!$       else
-!!$          if ((q1 < q1_old) .or. (q2 < q2_old)) then
-!!$             w_out(:) = w_old(:)
-!!$             t_out(:) = t_old(:)
-!!$          else
-!!$             w_out(:) = w_storage(:)
-!!$             t_out(:) = t_storage(:)
-!!$          end if
-!!$       end if
-!!$    else
-!!$       w_out(:) = w_storage(:)
-!!$       t_out(:) = t_storage(:)
-!!$       iterations = 0
-!!$    end if
+    IF(InitialGuessOption.EQ.2)THEN
+       call get_minimax_fixed_laplace_quadrature_points(xmin,xmax, omega, w_old, t_old)
+       call q_error(q1_old, q2_old, w_old, t_old, omega, x, xsize)
+
+!       WRITE(*,*)'INITIAL2 q = ',q1_old
+!       WRITE(*,*)'INITIAL2 t = ',t_old
+!       WRITE(*,*)'INITIAL2 w = ',w_old 
+!       WRITE(51,*)'INITIAL2 q = ',q1_old
+!       WRITE(51,*)'INITIAL2 t = ',t_old 
+!       WRITE(51,*)'INITIAL2 w = ',w_old 
+       ACCEPTED=.TRUE.
+       do i=1,omega
+          IF(ABS(t_old(i)).GT.2000.0E0_realk)ACCEPTED=.FALSE.
+          IF(w_old(i).LT.1.0E-20_realk)ACCEPTED=.FALSE.
+       enddo
+       IF(.NOT.ACCEPTED)THEN
+          call lsquit('Error no good starting guess',-1)
+       ENDIF
+    ENDIF
+    w_out(:) = w_old(:)
+    t_out(:) = t_old(:)
+    w_storage(:) = w_old(:)
+    t_storage(:) = t_old(:)
+    ! write (*,*) 'w0', w_storage
+    ! write (*,*) 't0', t_storage
+    ! write (*,*) 'q0', q1_old, q2_old
+    if (q1_old > hard_tolerance) then
+       itr = 1
+       converged_p = .false.
+       kosher_p = .true.
+       do while (itr <= maxitr .and. kosher_p .and. .not. converged_p)
+          ! w_old(:) = 1.
+          ! t_old(:) = 1.
+          call lmqt(w_old, t_new, t_old, omega, x, xsize)
+          call lmqw(w_new, w_old, t_new, omega, x, xsize)
+          ! call get_w0(w_new, t_new, omega, x, xsize)
+          call q_error(q1, q2, w_new, t_new, omega, x, xsize)
+          ! write (*,*) 'itr', itr
+          ! write (*,*) 'w', w_new
+          ! write (*,*) 't', t_new
+          ! write (*,*) 'q', q1, q2
+          ! stop
+          do alpha = 1, omega
+             if (w_new(alpha) /= w_new(alpha) .or. t_new(alpha) /= t_new(alpha)) then
+                kosher_p = .false.
+             end if
+          end do
+          if (kosher_p) then
+             w_err = sum((w_old(:) - w_new(:))**2)/omega
+             t_err = sum((t_old(:) - t_new(:))**2)/omega
+             if (sqrt(sum(w_new(:)**2))/omega < minsum_w) then
+                kosher_p = .false.
+             else if ((w_err < tolerance) .and. (t_err < tolerance)) then
+                ! write (*,*) 'alternate converged'
+                converged_p = .true.
+             else
+                itr = itr + 1
+             end if
+             w_old(:) = w_new(:)
+             t_old(:) = t_new(:)
+          else
+             ! write (*,*) 'alternatre not kosher'
+          end if
+       end do
+       iterations = itr
+       if (.not. kosher_p) then
+          w_out(:) = w_storage(:)
+          t_out(:) = t_storage(:)
+       else if (converged_p) then
+          if ((q1 < q1_old) .or. (q2 < q2_old)) then
+             w_out(:) = w_old(:)
+             t_out(:) = t_old(:)
+          else
+             w_out(:) = w_storage(:)
+             t_out(:) = t_storage(:)
+          end if
+       else
+          if ((q1 < q1_old) .or. (q2 < q2_old)) then
+             w_out(:) = w_old(:)
+             t_out(:) = t_old(:)
+          else
+             w_out(:) = w_storage(:)
+             t_out(:) = t_storage(:)
+          end if
+       end if
+    else
+       w_out(:) = w_storage(:)
+       t_out(:) = t_storage(:)
+       iterations = 0
+    end if
   end subroutine alternate
 
 
@@ -332,13 +378,14 @@ contains
     real(realk), parameter :: lambda_tolerance = 1.0e-012_realk
     integer, parameter :: maxitr = 512
     logical :: converged_p, kosher_input_p
+    integer :: rejections
 
     kosher_input_p = .true.
     w(:) = w_in(:)
     itr = 1
     converged_p = .false.
     lambda = 1.0E0_realk/(2.0E0_realk**10)
-
+    rejections = 0
     b(:) = 0.0E0_realk
     A(:, :) = 0.0E0_realk
     call q_error(q1_prev, q2_prev, w, t, omega, x, xsize)
@@ -407,6 +454,7 @@ contains
                 ! or kosher_input_p = .false. ?
              end if
              ! write (*,*) '- accepted w', itr, q1_prev, q2_prev!, lambda, 'delta, t', delta, t
+             rejections = 0 
           ! else if ((q1p < q1_prev) .or. (q2p < q2_prev)) then
           else if (q1p < q1_prev) then
              w(:) = w_tmp_p(:)
@@ -419,6 +467,7 @@ contains
                 ! or kosher_input_p = .false. ?
              end if
              ! write (*,*) '+ accepted w', itr, q1_prev, q2_prev!, lambda, 'delta, t', delta, t
+             rejections = 0 
           else
              lambda = lambda*2
              if (lambda > 1.0E12_realk) then
@@ -427,6 +476,8 @@ contains
                 converged_p = .true.
              end if
              ! write (*,*) 'rejected  ', itr, q1_prev, q2_prev, lambda, 'delta, t', delta, t
+             rejections = rejections + 1
+             IF(rejections.GT.10)converged_p = .true.
           end if
           if ((q1_prev < tolerance) .and. (q2_prev < tolerance)) then
              converged_p = .true.
@@ -529,14 +580,14 @@ contains
     real(realk), parameter :: lambda_tolerance = 1.0e-012_realk
     integer, parameter :: maxitr = 512
     logical :: converged_p, kosher_input_p
-
+    integer :: rejections
     kosher_input_p = .true.
     t(:) = t_in(:)
     ! t(:) = 1.                   !REMOVE!
     itr = 1
     converged_p = .false.
     lambda = 1.0E0_realk/(2.0E0_realk**10)
-
+    rejections = 0
     b(:) = 0.0E0_realk
     A(:, :) = 0.0E0_realk
     call q_error(q1_prev, q2_prev, w, t, omega, x, xsize)
@@ -609,6 +660,7 @@ contains
                 ! or kosher_input_p = .false. ?
              end if
              ! write (*,*) '- accepted t', itr, q1_prev, q2_prev!, lambda, 'delta, t', delta, t
+             rejections = 0
           ! else if ((q1p < q1_prev) .or. (q2p < q2_prev)) then
           else if (q1p < q1_prev) then
              t(:) = t_tmp_p(:)
@@ -621,6 +673,7 @@ contains
                 ! or kosher_input_p = .false. ?
              end if
              ! write (*,*) '+ accepted t', itr, q1_prev, q2_prev!, lambda, 'delta, t', delta, t
+             rejections = 0
           else
              lambda = lambda*2
              if (lambda > 1.0E12_realk) then
@@ -629,6 +682,8 @@ contains
                 converged_p = .true.
              end if
              ! write (*,*) 'rejected  ', itr, q1_prev, q2_prev, lambda, 'delta, t', delta, t
+             rejections = rejections + 1
+             IF(rejections.GT.10)converged_p = .true.
           end if
           if ((q1_prev < tolerance) .and. (q2_prev < tolerance)) then
              converged_p = .true.
@@ -801,5 +856,108 @@ contains
     lsq_q2 = sqrt(lsq_q2/xsize)
 
   end subroutine q_error
+
+  !> \brief wrapper routine to Remez, JCP 129, 044112 (2008)]
+  !> 
+  !> The Remez (Minimax quardature) algorithm was courteously provided by 
+  !> Seiichiro Ten-no. This algorithm was published in 
+  !> The Minimax quardature was introduced into Laplace transformed   *
+  !> electronic structure by Takatsuka, Ten-no, and Hackbush.         *
+  !> "Minimax approximation for the decomposition of energy denominators in 
+  !> Laplace transformed Møller–Plesset perturbation theories" 
+  !> J.Chem.Phys., 129, 044112 (2008)
+  !> Author of the Minimax quardature algorithm: Akio Takatsuka (2007)     
+  !> 
+  !> This wrapper yield optimal quadrature points for a given Fixed number 
+  !> of quadrature points
+  !> 
+  !> \author Thomas Kjaergaard
+  !> \date 2016
+  !> \param Emin 
+  !> \param Emax
+  !> \param omega The desired number of laplace quadrature point
+  !> \param w_out The laplace quadrature weights
+  !> \param t_out The laplace quadrature point exponents
+  subroutine get_minimax_fixed_laplace_quadrature_points(Emin,Emax, omega, w_out, t_out)
+    implicit none
+    real(realk), intent(in) :: Emin,Emax
+    integer, intent(in) :: omega
+    real(realk), intent(inout) :: t_out(omega), w_out(omega)
+    !local variables
+    real(realk) ::  Coeff(40)
+    character(len=8) :: Demand     
+    logical :: Inf
+    integer :: K_Lap,idx,i
+    Demand = ' '
+    Inf = .FALSE.
+    K_Lap = omega ! The number of quadrature points (K_Lap=1,...,20)
+    call Remez(K_Lap,EMin,EMax,Coeff,Demand,Inf)
+
+    DO I=1,K_Lap
+       Idx = 2*I-1
+       t_out(I) = Coeff(Idx)
+       w_out(I) = Coeff(Idx+1)
+    ENDDO
+
+  end subroutine get_minimax_fixed_laplace_quadrature_points
+
+  !> \brief wrapper routine to Remez, JCP 129, 044112 (2008)]
+  !> 
+  !> The Remez (Minimax quardature) algorithm was courteously provided by 
+  !> Seiichiro Ten-no. This algorithm was published in 
+  !> The Minimax quardature was introduced into Laplace transformed   *
+  !> electronic structure by Takatsuka, Ten-no, and Hackbush.         *
+  !> "Minimax approximation for the decomposition of energy denominators in 
+  !> Laplace transformed Møller–Plesset perturbation theories" 
+  !> J.Chem.Phys., 129, 044112 (2008)
+  !> Author of the Minimax quardature algorithm: Akio Takatsuka (2007)     
+  !> 
+  !> This wrapper yield a number of quadrature points automatically determined 
+  !> based on requested accuracy 
+  !> 
+  !> \author Thomas Kjaergaard
+  !> \date 2016
+  !> \param Emin 
+  !> \param Emax
+  !> \param omega The desired number of laplace quadrature point
+  !> \param w_out The laplace quadrature weights
+  !> \param t_out The laplace quadrature point exponents
+  subroutine get_minimax_laplace_quadrature_points(Emin,Emax,omega,w_out,t_out,Thresh)
+    implicit none
+    real(realk), intent(in) :: Emin,Emax,Thresh
+    integer, intent(inout) :: omega
+    real(realk), intent(inout) :: t_out(20), w_out(20)
+    !local variables
+    real(realk) ::  Coeff(40)
+    character(len=8) :: Demand 
+    integer :: K_Lap,i,idx
+    logical :: Inf
+    Inf = .FALSE.
+    K_Lap = 0 !K_Lap is automatically determined based on
+              !requested accuracy 
+
+    !Demand : Select the accuracy which you want
+    !        = MILLI ... 10E-03 accuracy (K_Lap = 2-)
+    !        = MICRO ... 10E-06 accuracy (K_Lap = 4-)
+    !        = NANO  ... 10E-09 accuracy (K_Lap = 7-)
+    !        = PICO  ... 10E-12 accuracy (K_Lap =11-)
+    Demand = 'MILLI'
+    IF(Thresh.LE.10E-03_realk)Demand = 'MICRO'
+    IF(Thresh.LE.10E-06_realk)Demand = 'NANO'
+    IF(Thresh.LE.10E-09_realk)Demand = 'PICO'
+    
+    call Remez(K_Lap,EMin,EMax,Coeff,Demand,Inf)
+    omega = K_Lap
+
+    DO I=1,K_Lap
+       Idx = 2*I-1
+       t_out(I) = Coeff(Idx)
+       w_out(I) = Coeff(Idx+1)
+    ENDDO
+    DO I=K_Lap+1,20
+       t_out(I) = 0.0E0_realk
+       w_out(I) = 0.0E0_realk
+    ENDDO
+  end subroutine get_minimax_laplace_quadrature_points
 
 end MODULE LAPLACETRANSFORMMOD

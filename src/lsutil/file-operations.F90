@@ -1,7 +1,7 @@
 module files
 
     logical, save :: first = .true.
-    logical, save :: access_stream = .false.
+    logical, save :: access_stream = .true.
     integer, save :: IUNTAB(99)
 
 public :: lsopen,lsclose,access_stream

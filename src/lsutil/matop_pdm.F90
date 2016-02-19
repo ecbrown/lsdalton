@@ -80,7 +80,7 @@ module matrix_operations_pdmm
        & mat_pdmm_chol, mat_pdmm_retrieve_block, mat_pdmm_extract_diagonal, &
        & mat_pdmm_dger, mat_pdmm_create_block, dummy_no_use, &
        & mat_pdmm_tr,mat_pdmm_trAB,mat_pdmm_dotproduct,&
-       & mat_pdmm_sqnorm2,mat_pdmm_outdia_sqnorm2
+       & mat_pdmm_sqnorm2,mat_pdmm_outdia_sqnorm2, mat_pdmm_add_block
 
 contains
   subroutine InitMatrixModulePDM()
@@ -500,10 +500,23 @@ contains
     real(realk) :: alpha,beta
     type(matrix),intent(in) :: A,B
     type(matrix),intent(inout) :: C
+    type(tensor) :: tmp
+    integer :: nrow, ncol
 
-    call tensor_hmul(alpha,pdmm_Marray(A%PDMID)%p,pdmm_Marray(B%PDMID)%p,&
-         & beta,pdmm_Marray(C%PDMID)%p)
+    ! Initialize tmp like A
+    call tensor_minit(tmp,&
+       &        pdmm_Marray(A%PDMID)%p%dims,&
+       &    int(pdmm_Marray(A%PDMID)%p%mode),&
+       &tdims = int(pdmm_Marray(A%PDMID)%p%tdim),&
+       &atype = pdmm_Marray(A%PDMID)%p%atype,&
+       &fo    = int(pdmm_Marray(A%PDMID)%p%offset))
+
+    call tensor_cp_data(pdmm_Marray(A%PDMID)%p,tmp)
+
+    call tensor_hmul(tmp,pdmm_Marray(B%PDMID)%p,pre1=alpha)
     
+    call tensor_add(pdmm_Marray(C%PDMID)%p,alpha,tmp,a=beta)
+
 !    INTEGER                  :: i
 !    real(realk),pointer :: Afull(:),Bfull(:),Cfull(:)    
 !    call mem_alloc(Afull,A%nrow*A%ncol)
@@ -902,6 +915,25 @@ contains
     call mat_pdmm_set_from_full(Afull,1.0E0_realk,A)
     call mem_dealloc(Afull)
   end subroutine mat_pdmm_create_block
+
+  !> \brief See mat_add_block in mat-operations.f90
+  subroutine mat_pdmm_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
+    implicit none
+    integer, intent(in) :: fullrow,fullcol,insertrow,insertcol
+    real(Realk), intent(in) :: fullmat(fullrow,fullcol)
+    type(Matrix), intent(inout) :: A
+    real(realk),pointer :: Afull(:,:) 
+    integer :: i,j
+    call mem_alloc(Afull,A%nrow,A%ncol)
+    call mat_pdmm_to_full(A,1.0E0_realk,Afull)
+    do j = insertcol, insertcol+fullcol-1
+       do i = insertrow, insertrow+fullrow-1
+          Afull(i,j) = Afull(i,j) + fullmat(i-insertrow+1,j-insertcol+1)
+       enddo
+    enddo
+    call mat_pdmm_set_from_full(Afull,1.0E0_realk,A)
+    call mem_dealloc(Afull)
+  end subroutine mat_pdmm_add_block
 #else
   contains
     subroutine dummy_no_use

@@ -76,7 +76,7 @@ TYPE(MATRIX),intent(inout) :: F(ndmat)
 REAL(REALK),intent(inout)           :: EDFT(ndmat)
 !
 TYPE(MATRIX)          :: temp
-INTEGER               :: i,j,ndmat2,idmat
+INTEGER               :: i,j,ndmat2,idmat,iprint
 TYPE(DFTDATATYPE)     :: DFTDATA
 REAL(REALK),pointer   :: DmatAO(:,:,:),EDFT2(:)
 REAL(REALK)           :: TS,TE,CPU1,CPU2,WALL1,WALL2,CPUTIME,WALLTIME
@@ -88,6 +88,7 @@ IF(matrix_type .EQ. mtype_unres_dense)THEN
 ELSE
    UNRES=.FALSE.
 ENDIF
+iprint=SETTING%SCHEME%INTPRINT
 call init_dftmemvar
 CALL LSTIMER('START',TS,TE,LUPRI)
 call initDFTdatatype(DFTDATA)
@@ -117,7 +118,7 @@ CALL LS_DZERO(DFTDATA%FKSM,nbast*nbast*ndmat2)
 
 call II_XC_TransformDmatToAOFull(D,ndmat,nbast,DmatAO,ndmat2,.TRUE.,setting,lupri)
 
-CALL II_DFT_KSM(SETTING,LUPRI,1,nbast,ndmat2,DmatAO,DFTDATA,EDFT2,UNRES)
+CALL II_DFT_KSM(SETTING,LUPRI,IPRINT,nbast,ndmat2,DmatAO,DFTDATA,EDFT2,UNRES)
 
 call mem_dft_dealloc(DmatAO)
 
@@ -191,7 +192,7 @@ real(realk),intent(in) :: DmatAO(nbast,nbast)
 !> The Kohn-Sham matrix
 real(realk),intent(inout) :: FmatAO(nbast,nbast)
 !
-INTEGER               :: i,j,ndmat2,idmat
+INTEGER               :: i,j,ndmat2,idmat,iprint
 TYPE(DFTDATATYPE)     :: DFTDATA
 REAL(REALK),pointer   :: EDFT2(:)
 REAL(REALK)           :: TS,TE,CPU1,CPU2,WALL1,WALL2,CPUTIME,WALLTIME,DUMMY(1,1)
@@ -228,7 +229,8 @@ DFTDATA%ndmat = ndmat2
 DFTDATA%nfmat = ndmat2
 call mem_dft_alloc(DFTDATA%FKSM,nbast,nbast,ndmat2)
 CALL LS_DZERO(DFTDATA%FKSM,nbast*nbast*ndmat2)
-CALL II_DFT_KSM(SETTING,LUPRI,1,nbast,ndmat2,DmatAO,DFTDATA,EDFT2,UNRES)
+iprint=SETTING%SCHEME%INTPRINT
+CALL II_DFT_KSM(SETTING,LUPRI,IPRINT,nbast,ndmat2,DmatAO,DFTDATA,EDFT2,UNRES)
 call mem_dft_dealloc(EDFT2)
 call DAXPY(nbast*nbast*ndmat2,0.5E0_realk,DFTDATA%FKSM,1,FmatAO,1)
 call mem_dft_dealloc(DFTDATA%FKSM)
@@ -237,7 +239,11 @@ IF (setting%scheme%intprint.GT.0.OR.PrintDFTmem) call stats_dft_mem(lupri)
 call time_II_operations2(JOB_II_get_xc_Fock_mat)
 END SUBROUTINE II_get_xc_Fock_mat_full
 
-SUBROUTINE II_get_AbsoluteValue_overlap(LUPRI,LUERR,SETTING,nbast,nmo1,nmo2,Cmat1,Cmat2,S)
+!> \brief Calculates the absolute overlap between MOs (added possibility to do DOI)
+!> \author T. Kjaergaard
+!> \date 2016
+SUBROUTINE II_get_AbsoluteValue_overlap(LUPRI,LUERR,SETTING,nbast,nmo1,nmo2,&
+     & Cmat1,Cmat2,S,DOI)
 IMPLICIT NONE
 !> the logical unit number for the output file
 INTEGER,intent(in)    :: LUPRI
@@ -255,6 +261,8 @@ real(realk),intent(in) :: Cmat1(nbast,nmo1)
 real(realk),intent(in) :: Cmat2(nbast,nmo2)
 !> The Absolute Valued overlap  matrix
 real(realk),intent(inout) :: S(nmo1,nmo2)
+!> Do the differential overlap integral instead
+logical               :: DOI
 !
 REAL(REALK)           :: TS,TE
 REAL(REALK),pointer   :: CMAT1AO(:,:),CMAT2AO(:,:)
@@ -286,11 +294,11 @@ IF(setting%IntegralTransformGC)THEN
    CALL DCOPY(nbast*nMO2,Cmat2,1,Cmat2AO,1)
    !Cmat1AO(nbast,nmo1) = CAO2GCAO(nbast,nbast)*Cmat1AO(nbast,nmo1)
    call GCAO2AO_half_transform_matrixFull(Cmat2AO,nbast,nmo2,setting,lupri,1)
-   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo1,nmo2,CMAT1AO,CMAT2AO,S,SameCmat)
+   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo1,nmo2,CMAT1AO,CMAT2AO,S,SameCmat,DOI)
    call mem_dft_dealloc(Cmat1AO)
    call mem_dft_dealloc(Cmat2AO)
 ELSE
-   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo1,nmo2,CMAT1,CMAT2,S,SameCmat)
+   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo1,nmo2,CMAT1,CMAT2,S,SameCmat,DOI)
 ENDIF
 
 
@@ -301,7 +309,10 @@ call stats_dft_mem(lupri)
 !call time_II_operations2(JOB_II_get_xc_Fock_mat)
 END SUBROUTINE II_get_AbsoluteValue_overlap
 
-SUBROUTINE II_get_AbsoluteValue_overlapSame(LUPRI,LUERR,SETTING,nbast,nmo,Cmat,S)
+!> \brief Calculates the absolute overlap between same MOs (added possibility to do DOI)
+!> \author T. Kjaergaard
+!> \date 2016
+SUBROUTINE II_get_AbsoluteValue_overlapSame(LUPRI,LUERR,SETTING,nbast,nmo,Cmat,S,DOI)
 IMPLICIT NONE
 !> the logical unit number for the output file
 INTEGER,intent(in)    :: LUPRI
@@ -317,6 +328,8 @@ INTEGER,intent(in)    :: nmo
 real(realk),intent(in) :: Cmat(nbast,nmo)
 !> The Absolute Valued overlap  matrix
 real(realk),intent(inout) :: S(nmo,nmo)
+!> Do the differential overlap integral instead
+logical               :: DOI
 !
 REAL(REALK)           :: TS,TE
 REAL(REALK),pointer   :: CMAT1AO(:,:)
@@ -343,10 +356,10 @@ IF(setting%IntegralTransformGC)THEN
    CALL DCOPY(nbast*nMO,Cmat,1,Cmat1AO,1)
    !Cmat1AO(nbast,nmo1) = CAO2GCAO(nbast,nbast)*Cmat1AO(nbast,nmo1)
    call GCAO2AO_half_transform_matrixFull(Cmat1AO,nbast,nmo,setting,lupri,1)
-   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo,nmo,CMAT1AO,CMAT1AO,S,SameCmat)
+   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo,nmo,CMAT1AO,CMAT1AO,S,SameCmat,DOI)
    call mem_dft_dealloc(Cmat1AO)
 ELSE
-   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo,nmo,CMAT,CMAT,S,SameCmat)
+   CALL II_DFT_ABSVAL_OVERLAP(SETTING,LUPRI,1,nbast,nmo,nmo,CMAT,CMAT,S,SameCmat,DOI)
 ENDIF
 
 !revert to default grid
@@ -377,7 +390,7 @@ REAL(REALK)           :: EDFT(ndmat)
 INTEGER               :: ndmat
 !
 TYPE(MATRIX)          :: temp
-INTEGER               :: i,j,ndmat2,idmat
+INTEGER               :: i,j,ndmat2,idmat,iprint
 TYPE(DFTDATATYPE)     :: DFTDATA
 REAL(REALK),pointer   :: DmatAO(:,:,:),EDFT2(:)
 REAL(REALK)           :: TS,TE,CPU1,CPU2,WALL1,WALL2,CPUTIME,WALLTIME
@@ -393,6 +406,7 @@ call init_dftmemvar
 CALL LSTIMER('START',TS,TE,LUPRI)
 call initDFTdatatype(DFTDATA)
 DFTDATA%nbast = nbast
+iprint=SETTING%SCHEME%INTPRINT
 ndmat2=ndmat
 IF(UNRES)ndmat2=2*ndmat
 call mem_dft_alloc(EDFT2,ndmat2)
@@ -410,7 +424,7 @@ RHOTHR = SETTING%scheme%DFT%RHOTHR
 SETTING%scheme%DFT%DFTHRI = DFTHRI*5000
 SETTING%scheme%DFT%RHOTHR = RHOTHR*5000
 
-CALL II_DFT_KSME(SETTING,LUPRI,1,nbast,ndmat2,DmatAO,DFTDATA,EDFT2,UNRES)
+CALL II_DFT_KSME(SETTING,LUPRI,iprint,nbast,ndmat2,DmatAO,DFTDATA,EDFT2,UNRES)
 
 call mem_dft_dealloc(DmatAO)
 
@@ -521,7 +535,7 @@ IF(nOrbitals .NE. nbast)&
 
 call II_XC_TransformDmatToAOFull_single(D,ndmat,nbast,DmatAO,ndmat2,.TRUE.,setting,lupri)
 
-CALL II_dft_geoderiv_molgrad(setting,LUPRI,1,nbast,ndmat,DmatAO,DFTDATA,UNRES)
+CALL II_dft_geoderiv_molgrad(setting,LUPRI,0,nbast,ndmat,DmatAO,DFTDATA,UNRES)
 CALL DCOPY(3*natoms,DFTDATA%grad,1,GRAD,1)
 CALL LSTIMER('II_get_xc_geoderiv_molgrad',TS,TE,LUPRI)
 call mem_dft_dealloc(DFTDATA%orb2atom)
@@ -977,7 +991,7 @@ ENDIF
 call mem_dft_alloc(DFTDATA%BMAT,nbast,nbast,nbmat)
 call II_XC_TransformDmatToAOFull_single(B,nbmat,nbast,DFTDATA%BMAT,nbmat,.FALSE.,setting,lupri)
 
-CALL II_DFT_geoderiv_kohnsham_mat(setting,LUPRI,1,nbast,1,DmatAO,DFTDATA,UNRES)
+CALL II_DFT_geoderiv_kohnsham_mat(setting,LUPRI,0,nbast,1,DmatAO,DFTDATA,UNRES)
 CALL DCOPY(3*natoms,DFTDATA%grad,1,GRAD,1)
 CALL LSTIMER('II_get_xc_geoderiv_FxDgrad',TS,TE,LUPRI)
 
@@ -1064,7 +1078,7 @@ ENDIF
 call mem_dft_alloc(DFTDATA%BMAT,nbast,nbast,nbmat)
 call II_XC_TransformDmatToAOFull_bc(A,B,nbast,DFTDATA%BMAT,nbmat,.FALSE.,setting,lupri)
 
-CALL II_DFT_geoderiv_linrspgrad(setting,LUPRI,1,nbast,1,DmatAO,DFTDATA,UNRES)
+CALL II_DFT_geoderiv_linrspgrad(setting,LUPRI,0,nbast,1,DmatAO,DFTDATA,UNRES)
 CALL DCOPY(3*natoms,DFTDATA%grad,1,GRAD,1)
 CALL LSTIMER('II_get_xc_geoderiv_GxDgrad',TS,TE,LUPRI)
 

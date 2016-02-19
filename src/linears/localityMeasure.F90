@@ -42,10 +42,9 @@ CONTAINS
        CFG%PFM_input%norb=ncore
        !get core block
        call mat_init(CMOblock,nbas,ncore)
-       call mem_alloc(tmp,nbas*ncore)
-       call mat_retrieve_block(CMO,tmp,nbas,ncore,1,1)
-       call mat_set_from_full(tmp,1d0,CMOblock)
-       call mem_dealloc(tmp)
+       !CMOblock = CMO(1:nbas,1:ncore) 
+       call mat_section(CMO,1,nbas,1,ncore,CMOblock)
+
        IF(MajorMemreduced)THEN
           call compute_memreduced_noAOinit_omega(CFG%PFM_input,CMOblock,nbas,ls)
        ELSE
@@ -55,7 +54,7 @@ CONTAINS
        call orbspread_update(orbspread_input,CMOblock)
        call orbspread_free(orbspread_input,DoNotAllocateTmpM)
        write(CFG%lupri,*)
-       write(ls%lupri,'(a)') '  %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%'
+       write(ls%lupri,'(4X,a)') '  %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%'
        call LocalityMeasure_print(CFG,orbspread_input,ncore,0)
        write(CFG%lupri,*)
        IF(DoNotAllocateTmpM) call mem_dealloc(orbspread_input%spread2) 
@@ -70,10 +69,8 @@ CONTAINS
     if (nval > 0) then
        CFG%PFM_input%norb = nval
        call mat_init(CMOblock,nbas,nval)
-       call mem_alloc(tmp,nbas*nval)
-       call mat_retrieve_block(CMO,tmp,nbas,nval,1,ncore+1)
-       call mat_set_from_full(tmp,1d0,CMOblock)
-       call mem_dealloc(tmp)
+       !CMOblock = CMO(1:nbas,ncore+1:ncore+nval)
+       call mat_section(CMO,1,nbas,ncore+1,ncore+nval,CMOblock)
        IF(MajorMemreduced)THEN
           call compute_memreduced_noAOinit_omega(CFG%PFM_input,CMOblock,nbas,ls)
        ELSE
@@ -87,7 +84,7 @@ CONTAINS
        indx=minloc(orbspread_input%spread2)
        CFG%mostl_occ = indx(1)+ncore
        write(CFG%lupri,*)
-       write(CFG%lupri,'(a)') '  %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%'
+       write(CFG%lupri,'(4X,a)') '  %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%'
        call LocalityMeasure_print(CFG,orbspread_input,nval,ncore)
        write(CFG%lupri,*)
        IF(DoNotAllocateTmpM) call mem_dealloc(orbspread_input%spread2) 
@@ -103,10 +100,8 @@ CONTAINS
     if (nvirt > 0) then
        CFG%PFM_input%norb = nvirt
        call mat_init(CMOblock,nbas,nvirt)
-       call mem_alloc(tmp,nbas*nvirt)
-       call mat_retrieve_block(CMO,tmp,nbas,nvirt,1,ncore+nval+1)
-       call mat_set_from_full(tmp,1d0,CMOblock)
-       call mem_dealloc(tmp)
+       !CMOblock = CMO(1:nbas,ncore+nval+1:ncore+nval+nvirt)
+       call mat_section(CMO,1,nbas,ncore+nval+1,ncore+nval+nvirt,CMOblock)
        IF(MajorMemreduced)THEN
           call compute_memreduced_noAOinit_omega(CFG%PFM_input,CMOblock,nbas,ls)
        ELSE
@@ -120,7 +115,7 @@ CONTAINS
        indx=minloc(orbspread_input%spread2)
        CFG%mostl_virt  = indx(1)+ncore+nval
        write(CFG%lupri,*)
-       write(CFG%lupri,'(a)') '  %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%'
+       write(CFG%lupri,'(4X,a)') '  %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%'
        call LocalityMeasure_print(CFG,orbspread_input,nvirt,ncore+nval)
        IF(DoNotAllocateTmpM) call mem_dealloc(orbspread_input%spread2) 
        write(CFG%lupri,*)
@@ -150,7 +145,7 @@ CONTAINS
     call mem_alloc(kurtvec,ndim)
     if (CFG%orb_debug .or. CFG%all_orb_locality) then
        do i=1,ndim
-          write(CFG%lupri, '(a,i5,f15.3,f15.3)') 'Orbital number: sigma_2,   sigma_4 :'&
+          write(CFG%lupri, '(4X,a,i5,f15.3,f15.3)') 'Orbital number: sigma_2,   sigma_4 :'&
                &, i+offset,dsqrt(inp%spread2(i)),&
                &dsqrt(dsqrt(CFG%PFM_input%omega(i)))
        end do
@@ -158,15 +153,15 @@ CONTAINS
        write(CFG%lupri,*) '--------------------------------------------------'
        write(CFG%lupri,*)
     end if
-    write(CFG%lupri,'(a,f7.2,i5)') '  %LOC%   Max. sigma_2 and orb.number: ',&
+    write(CFG%lupri,'(4X,a,f7.2,i5)') '  %LOC%   Max. sigma_2 and orb.number: ',&
          &dsqrt(maxval(inp%spread2)),maxloc(inp%spread2)+offset
     kurtvec= dsqrt(dsqrt(CFG%PFM_input%omega))
-    write(CFG%lupri,'(a,f7.2,i5)') '  %LOC%   Max. sigma_4 and orb.number: ',&
+    write(CFG%lupri,'(4X,a,f7.2,i5)') '  %LOC%   Max. sigma_4 and orb.number: ',&
          &maxval(kurtvec),maxloc(kurtvec)+offset
-    write(CFG%lupri,'(a,f7.2,i5)') '  %LOC%   Min. sigma_2 and orb.number: ',&
+    write(CFG%lupri,'(4X,a,f7.2,i5)') '  %LOC%   Min. sigma_2 and orb.number: ',&
          &dsqrt(minval(inp%spread2)),minloc(inp%spread2)+offset
     kurtvec= dsqrt(dsqrt(CFG%PFM_input%omega))
-    write(CFG%lupri,'(a,f7.2,i5)') '  %LOC%   Min. sigma_4 and orb.number: ',&
+    write(CFG%lupri,'(4X,a,f7.2,i5)') '  %LOC%   Min. sigma_4 and orb.number: ',&
          &minval(kurtvec),minloc(kurtvec)+offset
     call mem_dealloc(kurtvec)
 

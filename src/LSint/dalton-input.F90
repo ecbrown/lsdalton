@@ -9,14 +9,15 @@ use typedeftype, only: LSITEM, integralconfig, DALTONINPUT,&
      & BASISSETLIBRARYITEM
 use typedef, only: typedef_init_setting, getNbasis, PRINT_MOLECULEINFO,&
      & PRINT_MOLECULE_AND_BASIS, typedef_set_default_setting, &
-     & typedef_free_setting, print_basissetlibrary
+     & typedef_free_setting, print_basissetlibrary, print_basic_info,&
+     & daltoninput_set_default
 use dec_typedef_module
 use lattice_type, only: lvec_list_t
 use lattice_vectors, only: pbc_setup_default
 use basis_type, only: copy_basissetinfo, free_basissetinfo,&
      & freeBrakebasinfo,initBrakebasinfo,&
      & copybrakebasinfo,buildbasisfrombrakebasinf,print_basissetinfo,&
-     & print_brakebas, add_basissetinfo
+     & print_brakebas, add_basissetinfo, buildEmptyBRAKEBASINFO
 use basis_typetype,only: nullifyBasisset,nullifyMainBasis,&
      & BasParamLABEL,nBasisBasParam,GCTBasParam,BRAKEBASINFO,&
      & RegBasParam,CABBasParam,AuxBasParam
@@ -162,11 +163,8 @@ logical              :: lopen
 LUCME=-1
 !CAREFUL
 
-intinp%nfock = 0 !number of fock matrices calculated
+call daltoninput_set_default(intinp)
 
-NULLIFY(intinp%MOLECULE)
-NULLIFY(intinp%AUXMOLECULE)
-NULLIFY(intinp%BASIS)
 ALLOCATE(intinp%MOLECULE)
 ALLOCATE(intinp%AUXMOLECULE)
 intinp%AUXMOLECULE%nAtoms=0
@@ -174,15 +172,13 @@ intinp%AUXMOLECULE%nSubSystems=0
 ALLOCATE(intinp%BASIS)
 call nullifyMainBasis(intinp%BASIS)
 
-IF (doprint) THEN
+!IF (doprint) THEN
    !CALL PRINT_INTRO(LUPRI)
-   CALL LS_TSTAMP('Start simulation',LUPRI)
+   CALL LS_TSTAMP('     Start simulation',LUPRI)
    CALL PRINT_MOL_FILE(LUPRI)
    CALL PRINT_DALTON_FILE(LUPRI)
-ENDIF
+!ENDIF
 
-!Initialize IO
-CALL io_init(intinp%IO)
 !*************************************************
 !*
 !*  READ THE LINSCA INTEGRAL SECTION OF THE DALTON
@@ -200,24 +196,27 @@ IF(intinp%DALTON%TIMINGS) CALL LSTIMER('READ DALTONFILE',TIM1,TIM2,LUPRI)
 !*  STRUCTURE
 !*
 !*************************************************
-  call pbc_setup_default(latt_config)
-  CALL READ_MOLFILE_AND_BUILD_MOLECULE(LUPRI,intinp%MOLECULE,LIBRARY,doprint,&
-       & intinp%dalton%molprint,intinp%dalton%DoSpherical,intinp%dalton%basis,&
-       & latt_config,intinp%dalton%atombasis)
-
+call pbc_setup_default(latt_config)
+CALL READ_MOLFILE_AND_BUILD_MOLECULE(LUPRI,intinp%MOLECULE,LIBRARY,doprint,&
+     & intinp%dalton%molprint,intinp%dalton%DoSpherical,intinp%dalton%basis,&
+     & latt_config,intinp%dalton%atombasis)
+IF(.NOT.intinp%dalton%DoSpherical)THEN
+   !use Cartesian Ecoefficients for Cartesian basis functions. 
+   intinp%DALTON%HermiteEcoeff = .FALSE.
+ENDIF
 CALL Geometry_analysis(intinp%MOLECULE,LUPRI)  
 
 integral%nelectrons = intinp%MOLECULE%nelectrons 
 integral%molcharge = INT(intinp%MOLECULE%charge)
 numAtoms = intinp%MOLECULE%nAtoms
 #ifdef VAR_MPI
-  intinp%node         = infpar%mynum
-  intinp%numNodes     = infpar%nodtot
   intinp%numFragments = min(numAtoms,intinp%numNodes)
+  intinp%numNodes     = infpar%nodtot
+  intinp%node         = infpar%mynum
 #else
-  intinp%node         = 0
-  intinp%numNodes     = 1
   intinp%numFragments = 1
+  intinp%numNodes     = 1
+  intinp%node         = 0
 #endif
 IF (doprint) THEN
   IF (intinp%numFragments.GT. 1) WRITE(LUPRI,*) 'Integrals calculated using ',intinp%numFragments, ' fragments'
@@ -274,14 +273,16 @@ do i=1,nBasisBasParam
 ENDDO
 
 IF (doprint) THEN
-   WRITE(lupri,*)'PRINT MOLECULE AND BASIS IN FULL INPUT'
+   WRITE(lupri,'(4X,A)')'PRINT MOLECULE AND BASIS IN FULL INPUT'
    CALL PRINT_MOLECULEINFO(LUPRI,intinp%MOLECULE,intinp%BASIS,intinp%DALTON%MOLPRINT)
-   do i=1,nBasisBasParam
-      IF(intinp%BASIS%WBASIS(I))THEN
-         CALL PRINT_MOLECULE_AND_BASIS(LUPRI,intinp%MOLECULE,intinp%BASIS%BINFO(I))
-      ENDIF
-   enddo
 ENDIF
+
+do i=1,nBasisBasParam
+   IF(intinp%BASIS%WBASIS(I))THEN
+      CALL PRINT_MOLECULE_AND_BASIS(LUPRI,intinp%MOLECULE,intinp%BASIS%BINFO(I))
+   ENDIF
+enddo
+call PRINT_BASIC_INFO(LUPRI,intinp%MOLECULE,intinp%BASIS)
 
 intinp%DO_DFT = dodft
 !CALL TSTAMP(' ',LUPRI)
@@ -339,9 +340,9 @@ character(len=2)   :: PROMPT
 LOGICAL            :: DONE_LINSCA,file_exist
 
 WRITE(LUPRI,*) '                     '
-WRITE(LUPRI,*) '-----------------------------------------'
-WRITE(LUPRI,*) '         PRINTING THE LSDALTON.INP FILE '
-WRITE(LUPRI,*) '-----------------------------------------'
+WRITE(LUPRI,'(4X,A)') '---------------------------------------------------'
+WRITE(LUPRI,'(4X,A)') '         PRINTING THE LSDALTON.INP FILE '
+WRITE(LUPRI,'(4X,A)') '---------------------------------------------------'
 WRITE(LUPRI,*) '                     '
 
 INQUIRE(file='LSDALTON.INP',EXIST=file_exist) 
@@ -358,13 +359,13 @@ DO
    IF(PROMPT(1:1) .EQ. '!' .OR. PROMPT .EQ. '#') CYCLE
    SELECT CASE(WORD) 
    CASE ('*END OF INPUT')
-      WRITE(LUPRI,'(2X,A100)') WORD   
+      WRITE(LUPRI,'(4X,A)') TRIM(WORD)
       EXIT
    CASE DEFAULT
-      WRITE(LUPRI,'(2X,A100)') WORD
+      WRITE(LUPRI,'(4X,A)') TRIM(WORD)
    END SELECT
 ENDDO
-WRITE(LUPRI,*)' '
+!WRITE(LUPRI,*)' '
 
 CALL LSCLOSE(LUCMD,'KEEP')
 
@@ -385,14 +386,14 @@ CHARACTER(len=80)  :: WORD
 integer            :: Atomtypes,natoms,Molecularcharge,ios
 integer,ALLOCATABLE:: BasisSetCharge(:) !Charge of each type 
 real(realk)        :: Q
-logical            :: DoOwn,DoCartesian
+logical            :: DoOwn
 CHARACTER(len=1) :: KASYM(3,3),CRT
 CHARACTER(len=2) :: SYMTXT,ID3
 
 WRITE(LUPRI,*) '                     '
-WRITE(LUPRI,*) '-----------------------------------------'
-WRITE(LUPRI,*) '         PRINTING THE MOLECULE.INP FILE '
-WRITE(LUPRI,*) '-----------------------------------------'
+WRITE(LUPRI,'(4X,A)') '---------------------------------------------------'
+WRITE(LUPRI,'(4X,A)') '         PRINTING THE MOLECULE.INP FILE '
+WRITE(LUPRI,'(4X,A)') '---------------------------------------------------'
 WRITE(LUPRI,*) '                     '
 nAtoms = 0
 INQUIRE(file='MOLECULE.INP',EXIST=file_exist) 
@@ -409,20 +410,20 @@ DO
    IF (WORD(1:1) == '!' .or. WORD(1:1) == '#') CYCLE
    SELECT CASE(WORD)
    CASE('BASIS') 
-      WRITE(LUPRI,'(2X,A40)') WORD 
+      WRITE(LUPRI,'(4X,A40)') WORD 
       DO
          READ (LUINFO, '(A80)') WORD
          IF (WORD(1:1) == '!' .or. WORD(1:1) == '#') CYCLE
-         WRITE(LUPRI,'(2X,A40)') WORD 
+         WRITE(LUPRI,'(4X,A40)') WORD 
          EXIT
       ENDDO
    CASE DEFAULT
-      WRITE(LUPRI,'(2X,A40)') WORD     
+      WRITE(LUPRI,'(4X,A40)') WORD     
    END SELECT
    READ (LUINFO, '(A80)') WORD
-   WRITE(LUPRI,'(2X,A40)') WORD     
+   WRITE(LUPRI,'(4X,A40)') WORD     
    READ (LUINFO, '(A80)') WORD
-   WRITE(LUPRI,'(2X,A40)') WORD     
+   WRITE(LUPRI,'(4X,A40)') WORD     
    EXIT
 ENDDO
 
@@ -432,8 +433,8 @@ IPOS = INDEX(WORD,'Ato')
 IF (IPOS .NE. 0) THEN
    IPOS2 = INDEX(WORD(IPOS:80),'=')
    IF (IPOS2 .EQ. 0 .OR. (IPOS2 .GT. 10)) THEN
-      WRITE (LUPRI,'(2X,A50)') 'Incorrect input for # atomtypes'
-      WRITE (LUPRI,'(2X,A50)') 'Format is "Atomtypes=?"'
+      WRITE (LUPRI,'(4X,A50)') 'Incorrect input for # atomtypes'
+      WRITE (LUPRI,'(4X,A50)') 'Format is "Atomtypes=?"'
       CALL LSQUIT('Incorrect input for # atomtypes',lupri)
    ELSE
       READ (WORD((IPOS+IPOS2):80),*) Atomtypes
@@ -466,7 +467,7 @@ ELSE
    ENDIF
 ENDIF
 
-   WRITE(LUPRI,'(2X,A60)') WORD
+   WRITE(LUPRI,'(4X,A60)') WORD
    
    DO I=1,Atomtypes
       
@@ -475,8 +476,8 @@ ENDIF
       IF (IPOS .NE. 0) THEN
          IPOS2 = INDEX(WORD(IPOS:),'=')
          IF (IPOS2 .EQ. 0 .OR. (IPOS2 .GT. 6)) THEN
-            WRITE (LUPRI,'(2X,A50)') 'Incorrect input for # of atoms'
-            WRITE (LUPRI,'(2X,A50)') 'Format is "Atoms=?"'
+            WRITE (LUPRI,'(4X,A50)') 'Incorrect input for # of atoms'
+            WRITE (LUPRI,'(4X,A50)') 'Format is "Atoms=?"'
             CALL LSQUIT('Incorrect input for # of atoms',lupri)
          ELSE
             READ (WORD((IPOS+IPOS2):),*) nAtoms
@@ -484,31 +485,17 @@ ENDIF
       ELSE ! OLD INPUT STYLE
          READ (WORD,'(BN,F10.0,I5)',IOSTAT=ios) Q,nAtoms
          IF(IOS .NE. 0) THEN
-            WRITE (LUPRI,'(2X,A50,I4)') ' Error in the determination of the number &
+            WRITE (LUPRI,'(4X,A50,I4)') ' Error in the determination of the number &
                  & of atoms  for type ',I
-            WRITE (LUPRI,'(2X,A50)') "Correct input structure is: Atomtypes=???"
+            WRITE (LUPRI,'(4X,A50)') "Correct input structure is: Atomtypes=???"
             CALL LSQUIT('Error in determining the number of atoms',lupri)
          ENDIF
       ENDIF
-      WRITE(LUPRI,'(2X,A60)')  WORD
-      
-!       IF(nAtoms.GT. 10)THEN
-!          DO J=1,10
-!             READ (LUINFO, '(a80)') WORD
-!             WRITE(LUPRI,'(2X,A60)') WORD
-!          ENDDO
-!          WRITE(LUPRI,'(2X,A60)') 'WARNING: SINCE YOU HAVE MORE THAN 10 ATOMS&
-!               & OF THIS'
-!          WRITE(LUPRI,'(2X,A60)') 'TYPE I WILL NOT PRINT THEM ALL TO LIMIT OUTPUT'
-!          DO J=11,nAtoms
-!             READ (LUINFO, '(a80)') WORD
-!          ENDDO
-!       ELSE
-         DO J=1,nAtoms
-            READ (LUINFO, '(a80)') WORD
-            WRITE(LUPRI,'(2X,A60)') WORD
-         ENDDO
-!      ENDIF
+      WRITE(LUPRI,'(4X,A60)')  WORD
+      DO J=1,nAtoms
+         READ (LUINFO, '(a80)') WORD
+         WRITE(LUPRI,'(4X,A60)') WORD
+      ENDDO
    ENDDO
    
    CALL LSCLOSE(LUINFO,'KEEP')
@@ -533,7 +520,7 @@ integer            :: LUPRI
 !> the printlevel integer, determining how much output should be generated
 integer            :: IPRINT
 !
-integer            :: IAO,I
+integer            :: IAO,I,iB
 CHARACTER(len=9)   :: BASISLABEL
 integer,pointer :: FullAtomList(:)
 
@@ -542,8 +529,7 @@ FRAGMENT%luerr = lsfull%luerr
 FRAGMENT%optlevel = lsfull%optlevel
 FRAGMENT%fopen = lsfull%fopen
 
-CALL io_init(FRAGMENT%INPUT%IO)
-!no pointers so a simple copy is fine
+call daltoninput_set_default(FRAGMENT%INPUT)
 FRAGMENT%INPUT%DALTON = lsfull%INPUT%DALTON
 FRAGMENT%INPUT%DALTON%DFT = lsfull%INPUT%DALTON%DFT
 
@@ -589,12 +575,20 @@ IF(IPRINT .GT. 0)THEN
    enddo
 ENDIF
 
+do iB=nBasisBasParam,1,-1
+   IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+      CALL DETERMINE_NBAST(FRAGMENT%INPUT%MOLECULE,FRAGMENT%INPUT%BASIS%BINFO(iB),&
+           & FRAGMENT%input%dalton%DoSpherical,.FALSE.)
+   ENDIF
+enddo
+
 CALL typedef_init_setting(FRAGMENT%setting)
 CALL typedef_set_default_setting(FRAGMENT%SETTING,FRAGMENT%INPUT)
 IF(FRAGMENT%SETTING%IntegralTransformGC)THEN
    CALL LSQUIT('IntegralTransformGC true in build_AtomSpecfragmentlsitem',-1)
 ENDIF
 FRAGMENT%SETTING%IntegralTransformGC =.FALSE.
+
 
 ! Set setting communicator to be local group communicator
 #ifdef VAR_MPI
@@ -649,7 +643,7 @@ FRAGMENTLSITEM%luerr = lsfull%luerr
 FRAGMENTLSITEM%optlevel = lsfull%optlevel
 FRAGMENTLSITEM%fopen = lsfull%fopen
 
-CALL io_init(FRAGMENTLSITEM%INPUT%IO)
+call daltoninput_set_default(FRAGMENTLSITEM%INPUT)
 !no pointers so a simple copy is fine
 FRAGMENTLSITEM%INPUT%DALTON = lsfull%INPUT%DALTON
 FRAGMENTLSITEM%INPUT%DALTON%DFT = lsfull%INPUT%DALTON%DFT
@@ -687,6 +681,10 @@ FRAGMENTLSITEM%input%numFragments  = lsfull%input%numFragments
 IF(IPRINT .GT. 0)THEN
    WRITE(lupri,*)'FRAGMENTLSITEM%input%BASIS%BINFO(1)'
    call print_basissetinfo(LUPRI,FRAGMENTLSITEM%input%BASIS%BINFO(1))
+   IF(lsfull%input%BASIS%WBASIS(2))THEN
+      WRITE(lupri,*)'FRAGMENTLSITEM%input%BASIS%BINFO(2)'
+      call print_basissetinfo(LUPRI,FRAGMENTLSITEM%input%BASIS%BINFO(2))
+   ENDIF
    WRITE(lupri,*)'PRINT MOLECULE AND BASIS IN CCFRAGMENT'
    CALL PRINT_MOLECULEINFO(LUPRI,FRAGMENTLSITEM%input%MOLECULE,FRAGMENTLSITEM%input%BASIS,IPRINT)
    do i=1,nBasisBasParam
@@ -775,39 +773,41 @@ DO I=1,nBASINFOARRAY
    call freeBrakebasinfo(BASINFOARRAY(I))
 ENDDO
 
-!!$iB=AuxBasParam
-!!$IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-!!$   CopyBasis(iB)=.FALSE.
-!!$   WhichAuxAos = .FALSE.
-!!$   DO I=1,fragment%NAuxBASIS
-!!$      WhichAuxAos(Fragment%AuxBASIS_IDX(I)) = .TRUE.
-!!$   ENDDO
-!!$   call mem_alloc(newTypeAUX,fragment%natoms)
-!!$   call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,fragment%NATOMS,newtypeAUX,&
-!!$     & NATOMSFULL,LUPRI,IPRINT,WhichAtoms,BASINFOARRAY,nBASINFOARRAY,WhichAuxAos,NAUXBASISFULL,iB)
-!!$   Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
-!!$        & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
-!!$   DO I=1,nBASINFOARRAY
-!!$      call freeBrakebasinfo(BASINFOARRAY(I))
-!!$   ENDDO
-!!$ENDIF
-!!$
-!!$iB=CABBasParam
-!!$IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-!!$   CopyBasis(iB)=.FALSE.
-!!$   WhichCabsAos = .FALSE.
-!!$   DO I=1,size(Fragment%CabsBASIS_IDX)
-!!$      WhichCabsAos(Fragment%CabsBASIS_IDX(I)) = .TRUE.
-!!$   ENDDO
-!!$   call mem_alloc(newTypeCABS,fragment%natoms)
-!!$   call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,fragment%NATOMS,newtypeCABS,&
-!!$        & NATOMSFULL,LUPRI,IPRINT,WhichAtoms,BASINFOARRAY,nBASINFOARRAY,WhichCabsAos,NCABSAOFULL,iB)
-!!$   Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
-!!$        & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
-!!$   DO I=1,nBASINFOARRAY
-!!$      call freeBrakebasinfo(BASINFOARRAY(I))
-!!$   ENDDO
-!!$ENDIF
+iB=AuxBasParam
+IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+   CopyBasis(iB)=.FALSE.
+   WhichAuxAos = .FALSE.
+   DO I=1,fragment%NAuxBASIS
+      WhichAuxAos(Fragment%AuxBASIS_IDX(I)) = .TRUE.
+   ENDDO
+   call mem_alloc(newTypeAUX,fragment%natoms)
+   call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,&
+        & fragment%NATOMS,newtypeAUX,NATOMSFULL,LUPRI,IPRINT,WhichAtoms,&
+        & BASINFOARRAY,nBASINFOARRAY,WhichAuxAos,NAUXBASISFULL,iB,natomtypesFull)
+   Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
+        & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
+   DO I=1,nBASINFOARRAY
+      call freeBrakebasinfo(BASINFOARRAY(I))
+   ENDDO
+ENDIF
+
+iB=CABBasParam
+IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+   CopyBasis(iB)=.FALSE.
+   WhichCabsAos = .FALSE.
+   DO I=1,size(Fragment%CabsBASIS_IDX)
+      WhichCabsAos(Fragment%CabsBASIS_IDX(I)) = .TRUE.
+   ENDDO
+   call mem_alloc(newTypeCABS,fragment%natoms)
+   call BuildNewBasInfoStructure1(LSFULL,FRAGMENTLSITEM,fragment%ATOMS_IDX,&
+        & fragment%NATOMS,newtypeCABS,NATOMSFULL,LUPRI,IPRINT,WhichAtoms,&
+        & BASINFOARRAY,nBASINFOARRAY,WhichCabsAos,NCABSAOFULL,iB,natomtypesFull)
+   Call BuildBasisFromBRAKEBASINF(BASINFOARRAY,fragment%NATOMS,nBASINFOARRAY,&
+        & lsfull%INPUT%BASIS%BINFO(iB),fragmentlsitem%INPUT%BASIS%BINFO(IB),iB)
+   DO I=1,nBASINFOARRAY
+      call freeBrakebasinfo(BASINFOARRAY(I))
+   ENDDO
+ENDIF
 
 !copy the rest 
 do iB=1,nBasisBasParam
@@ -839,21 +839,25 @@ DO i=1,fragment%natoms
 ENDDO
 call mem_dealloc(newTypeAO)
 
-!!$iB=AuxBasParam
-!!$IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-!!$   DO i=1,fragment%natoms
-!!$      fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeAUX(i)
-!!$   ENDDO
-!!$   call mem_dealloc(newTypeAUX)
-!!$ENDIF
-!!$
-!!$iB=CABBasParam
-!!$IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
-!!$   DO i=1,fragment%natoms
-!!$      fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeCABS(i)
-!!$   ENDDO
-!!$   call mem_dealloc(newTypeCABS)
-!!$ENDIF
+iB=AuxBasParam
+IF(.NOT.CopyBasis(iB))THEN
+   IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+      DO i=1,fragment%natoms
+         fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeAUX(i)
+      ENDDO
+      call mem_dealloc(newTypeAUX)
+   ENDIF
+ENDIF
+
+iB=CABBasParam
+IF(.NOT.CopyBasis(iB))THEN
+   IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+      DO i=1,fragment%natoms
+         fragmentlsitem%input%molecule%atom(i)%idtype(iB) = newTypeCABS(i)
+      ENDDO
+      call mem_dealloc(newTypeCABS)
+   ENDIF
+ENDIF
 
 call DETERMINE_FRAGMENTNBAST(lsfull%input%MOLECULE,FRAGMENTLSITEM%input%AUXMOLECULE,&
      & lsfull%input%BASIS,LUPRI)
@@ -930,13 +934,13 @@ DO Itype = 1,lsfull%input%basis%binfo(iB)%natomtypes
    iAngNew = 1
    do ang = 0,nAngmom-1
       nOrb = lsfull%input%basis%binfo(iB)%ATOMTYPE(itype)%SHELL(ang+1)%norb
-     BASINFO%OriginalnOrb(ang+1) = nOrb
+      BASINFO%OriginalnOrb(ang+1) = nOrb
       iOrbNew = 1 
       do iOrb = 1,nOrb
          BASINFO%Orb(iOrbNew,iAngNew) = iOrb
          iOrbNew = iOrbNew +  1
       enddo
-     BASINFO%nOrb(iAngNew) = iOrbNew-1
+      BASINFO%nOrb(iAngNew) = iOrbNew-1
       IF(BASINFO%nOrb(iAngNew).NE.0)THEN
          BASINFO%angmom(iAngNew) = ang 
          iAngNew = iAngNew + 1 
@@ -946,12 +950,11 @@ DO Itype = 1,lsfull%input%basis%binfo(iB)%natomtypes
    BASINFO%nangmom = iAngNew-1 
    IF(iAngNew.EQ.1)THEN
       !atom not included 
-      call lsquit('atom not included in BASIS list, but included in ATOMS list',-1)
    ELSE
       !Determine if unique BASINFO structure
       call DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique,natomtypesFull)
       IF(unique.EQ.0)THEN
-!         print*,'OLD BASIS TYPE  UNIQUE I=',itype
+!         print*,'OLD BASIS TYPE  UNIQUE=',nBASINFOARRAY + 1 ,' Itype=',itype
 !         print*,'Brakebas:'
 !         call print_Brakebas(BASINFO,6)
          IF(nBASINFOARRAY+1.GT.NATOMS+natomtypesFull)THEN
@@ -963,7 +966,7 @@ DO Itype = 1,lsfull%input%basis%binfo(iB)%natomtypes
          call copyBrakebasinfo(BASINFO,BASINFOARRAY(nBASINFOARRAY+1))
          nBASINFOARRAY = nBASINFOARRAY + 1 
       ELSE
-!         print*,'OLD BASIS TYPE NOT UNIQUE I=',Itype
+!         print*,'OLD BASIS TYPE NOT UNIQUE=',unique,' Itype=',Itype
 !         print*,'Brakebas:'
 !         call print_Brakebas(BASINFO,6)
       ENDIF         
@@ -1028,25 +1031,32 @@ DO i=1,natomsfull
       BASINFO%nangmom = iAngNew-1 
       IF(iAngNew.EQ.1)THEN
          !atom not included 
-         call lsquit('atom not included in BASIS list, but included in ATOMS list',-1)
-      ELSE
-         !Determine if unique BASINFO structure
-         call DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique,natomtypesFull)
-         IF(unique.EQ.0)THEN
-            !         call print_Brakebas(BASINFO,6)
-            IF(nBASINFOARRAY+1.GT.NATOMS+natomtypesFull)THEN
-               print*,'Error in BuildNewBasInfoStructure1B nBASINFOARRAY=',nBASINFOARRAY
-               print*,'NATOMS',NATOMS
-               print*,'natomtypesFull',natomtypesFull
-               call lsquit('Error in BuildNewBasInfoStructure1B nBASINFOARRAY',-1)
-            ENDIF
-            call copyBrakebasinfo(BASINFO,BASINFOARRAY(nBASINFOARRAY+1))
-            nBASINFOARRAY = nBASINFOARRAY + 1 
-            newType(iAtom) = nBASINFOARRAY
-         ELSE
-            newType(iAtom) = unique
-         ENDIF
+!         call lsquit('atom not included in BASIS list, but included in ATOMS list',-1)
+         call buildEmptyBRAKEBASINFO(BASINFO)
+!         print*,'EMPTY BRAKEBASINFO'
       ENDIF
+      !Determine if unique BASINFO structure
+      call DetermineIfUniqueBASINFO(BASINFO,BASINFOARRAY,NATOMS,nBASINFOARRAY,unique,natomtypesFull)      
+      IF(unique.EQ.0)THEN
+!         print*,'OLD BASIS TYPE  UNIQUE=',nBASINFOARRAY + 1 ,' Itype=',itype
+!         print*,'Brakebas:'
+!         call print_Brakebas(BASINFO,6)
+         IF(nBASINFOARRAY+1.GT.NATOMS+natomtypesFull)THEN
+            print*,'Error in BuildNewBasInfoStructure1B nBASINFOARRAY=',nBASINFOARRAY
+            print*,'NATOMS',NATOMS
+            print*,'natomtypesFull',natomtypesFull
+            call lsquit('Error in BuildNewBasInfoStructure1B nBASINFOARRAY',-1)
+         ENDIF
+         call copyBrakebasinfo(BASINFO,BASINFOARRAY(nBASINFOARRAY+1))
+         nBASINFOARRAY = nBASINFOARRAY + 1 
+         newType(iAtom) = nBASINFOARRAY
+      ELSE
+!         print*,'OLD BASIS TYPE NOT UNIQUE=',unique,' Itype=',Itype
+!         print*,'Brakebas:'
+!         call print_Brakebas(BASINFO,6)
+         
+         newType(iAtom) = unique
+      ENDIF      
    ELSE
       iOrbitalIndex = iOrbitalIndex + lsfull%input%basis%binfo(iB)%ATOMTYPE(itype)%TotnOrb
    ENDIF

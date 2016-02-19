@@ -324,24 +324,51 @@ contains
 
     !use the trick for arrays to just associate them
     t2occ_arr4%val          => t2occ%elm4
-    t2occ_arr4%dims         =  t2occ%get_dims()
-    t2occ_arr4%nelements    =  t2occ%get_nelms()
+!#ifdef VAR_PGI
+    t2occ_arr4%dims         = tensor_get_dims( t2occ)
+    t2occ_arr4%nelements    = tensor_get_nelms(t2occ)
+!#else
+!    t2occ_arr4%dims         =  t2occ%get_dims()
+!    t2occ_arr4%nelements    =  t2occ%get_nelms()
+!#endif
     t2virt_arr4%val         => t2virt%elm4
-    t2virt_arr4%dims        =  t2virt%get_dims()
-    t2virt_arr4%nelements   =  t2virt%get_nelms()
+!#ifdef VAR_PGI
+    t2virt_arr4%dims        = tensor_get_dims( t2virt)
+    t2virt_arr4%nelements   = tensor_get_nelms(t2virt)
+!#else
+!    t2virt_arr4%dims        =  t2virt%get_dims()
+!    t2virt_arr4%nelements   =  t2virt%get_nelms()
+!#endif
     VOVOocc_arr4%val        => VOVOocc%elm4
-    VOVOocc_arr4%dims       =  VOVOocc%get_dims()
-    VOVOocc_arr4%nelements  =  VOVOocc%get_nelms()
+!#ifdef VAR_PGI
+    VOVOocc_arr4%dims       = tensor_get_dims( VOVOocc)
+    VOVOocc_arr4%nelements  = tensor_get_nelms(VOVOocc)
+    VOVOvirt_arr4%dims      = tensor_get_dims(  VOVOvirt)
+    VOVOvirt_arr4%nelements = tensor_get_nelms( VOVOvirt)
+!#else
+!    VOVOocc_arr4%dims       =  VOVOocc%get_dims()
+!    VOVOocc_arr4%nelements  =  VOVOocc%get_nelms()
+!    VOVOvirt_arr4%dims      =  VOVOvirt%get_dims()
+!    VOVOvirt_arr4%nelements =  VOVOvirt%get_nelms()
+!#endif
     VOVOvirt_arr4%val       => VOVOvirt%elm4
-    VOVOvirt_arr4%dims      =  VOVOvirt%get_dims()
-    VOVOvirt_arr4%nelements =  VOVOvirt%get_nelms()
     if(.not. DECinfo%unrelaxed) then
        VOOO_arr4%val           => VOOO%elm4
-       VOOO_arr4%dims          =  VOOO%get_dims()
-       VOOO_arr4%nelements     =  VOOO%get_nelms()
+!#ifdef VAR_PGI
+       VOOO_arr4%dims          = tensor_get_dims( VOOO)
+       VOOO_arr4%nelements     = tensor_get_nelms(VOOO)
+!#else
+!       VOOO_arr4%dims          =  VOOO%get_dims()
+!       VOOO_arr4%nelements     =  VOOO%get_nelms()
+!#endif
        VOVV_arr4%val           => VOVV%elm4
-       VOVV_arr4%dims          =  VOVV%get_dims()
-       VOVV_arr4%nelements     =  VOVV%get_nelms()
+!#ifdef VAR_PGI
+       VOVV_arr4%dims          = tensor_get_dims( VOVV)
+       VOVV_arr4%nelements     = tensor_get_nelms(VOVV)
+!#else
+!       VOVV_arr4%dims          =  VOVV%get_dims()
+!       VOVV_arr4%nelements     =  VOVV%get_nelms()
+!#endif
     end if
 
     ! Get Theta arrays for occ and virt EOS
@@ -355,10 +382,18 @@ contains
     call array4_reorder(ThetaOCC,[1,2,4,3])
     ! t2(C,I,D,J) --> t2(C,I,J,D)
     call tensor_reorder(t2occ,[1,2,4,3])
-    t2occ_arr4%dims = t2occ%get_dims()
+!#ifdef VAR_PGI
+    t2occ_arr4%dims = tensor_get_dims(t2occ)
+!#else
+!    t2occ_arr4%dims = t2occ%get_dims()
+!#endif
     ! VOVOocc(C,I,D,J) --> VOVOocc(C,I,J,D)
     call tensor_reorder(VOVOocc,[1,2,4,3])
-    VOVOocc_arr4%dims =  VOVOocc%get_dims()
+!#ifdef VAR_PGI
+    VOVOocc_arr4%dims = tensor_get_dims( VOVOocc)
+!#else
+!    VOVOocc_arr4%dims =  VOVOocc%get_dims()
+!#endif
 
     ! Calculate MP2 density contributions to gradient
     ! ***********************************************
@@ -733,24 +768,54 @@ contains
 
     !use the trick for arrays to just associate them
     t2occ_arr4%val          => t2occ%elm4
-    t2occ_arr4%dims         =  t2occ%get_dims()
-    t2occ_arr4%nelements    =  t2occ%get_nelms()
+!#ifdef VAR_PGI
+    t2occ_arr4%dims         = tensor_get_dims( t2occ)
+    t2occ_arr4%nelements    = tensor_get_nelms(t2occ)
+!#else
+!    t2occ_arr4%dims         =  t2occ%get_dims()
+!    t2occ_arr4%nelements    =  t2occ%get_nelms()
+!#endif
     t2virt_arr4%val         => t2virt%elm4
-    t2virt_arr4%dims        =  t2virt%get_dims()
-    t2virt_arr4%nelements   =  t2virt%get_nelms()
+!#ifdef VAR_PGI
+    t2virt_arr4%dims        =  tensor_get_dims(t2virt)
+    t2virt_arr4%nelements    = tensor_get_nelms(t2virt)
+!#else
+!    t2virt_arr4%dims        =  t2virt%get_dims()
+!    t2virt_arr4%nelements   =  t2virt%get_nelms()
+!#endif
     VOVOocc_arr4%val        => VOVOocc%elm4
-    VOVOocc_arr4%dims       =  VOVOocc%get_dims()
-    VOVOocc_arr4%nelements  =  VOVOocc%nelms
+!#ifdef VAR_PGI
+    VOVOocc_arr4%dims       = tensor_get_dims( VOVOocc)
+    VOVOocc_arr4%nelements  = tensor_get_nelms(VOVOocc)
+!#else
+!    VOVOocc_arr4%dims       =  VOVOocc%get_dims()
+!    VOVOocc_arr4%nelements  =  VOVOocc%get_nelms()
+!#endif
     VOVOvirt_arr4%val       => VOVOvirt%elm4
-    VOVOvirt_arr4%dims      =  VOVOvirt%get_dims()
-    VOVOvirt_arr4%nelements =  VOVOvirt%get_nelms()
+!#ifdef VAR_PGI
+    VOVOvirt_arr4%dims      = tensor_get_dims( VOVOvirt)
+    VOVOvirt_arr4%nelements = tensor_get_nelms(VOVOvirt)
+!#else
+!    VOVOvirt_arr4%dims      =  VOVOvirt%get_dims()
+!    VOVOvirt_arr4%nelements =  VOVOvirt%get_nelms()
+!#endif
     if(.not. DECinfo%unrelaxed) then
        VOOO_arr4%val           => VOOO%elm4
-       VOOO_arr4%dims          =  VOOO%get_dims()
-       VOOO_arr4%nelements     =  VOOO%get_nelms()
+!#ifdef VAR_PGI
+       VOOO_arr4%dims          = tensor_get_dims( VOOO)
+       VOOO_arr4%nelements     = tensor_get_nelms(VOOO)
+!#else
+!       VOOO_arr4%dims          =  VOOO%get_dims()
+!       VOOO_arr4%nelements     =  VOOO%get_nelms()
+!#endif
        VOVV_arr4%val           => VOVV%elm4
-       VOVV_arr4%dims          =  VOVV%get_dims()
-       VOVV_arr4%nelements     =  VOVV%get_nelms()
+!#ifdef VAR_PGI
+       VOVV_arr4%dims          = tensor_get_dims( VOVV)
+       VOVV_arr4%nelements     = tensor_get_nelms(VOVV)
+!#else
+!       VOVV_arr4%dims          =  VOVV%get_dims()
+!       VOVV_arr4%nelements     =  VOVV%get_nelms()
+!#endif
     end if
 
     ! Get Theta arrays for occ and virt EOS
@@ -1111,6 +1176,7 @@ contains
     call extract_occupied_EOS_MO_indices(CoccEOS,PairFragment)
 
     IF(DECinfo%ccModel .EQ. MODEL_RIMP2)THEN
+       call LSTIMER('START',tKcpu1,tKwall1,DECinfo%output)
        call RIMP2_gradient_driver(PairFragment,ThetaOCC%val,Grad%Ltheta,natoms_frag,&
             & nbasis,PairFragment%noccEOS,nvirtAOS,CoccEOS%val,CvirtAOS%val,&
             & dopair_occ)

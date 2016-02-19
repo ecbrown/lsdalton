@@ -554,6 +554,7 @@ contains
     integer :: lupri    
 #ifdef VAR_MPI
     write(lupri,'(3X,A,I7,A)')'This is an MPI run using ',infpar%nodtot,' processes.'
+    write(lupri,*)''
 #endif
   end subroutine lsmpi_print
 
@@ -612,15 +613,15 @@ contains
       call lsmpi_reduction(time_lsmpi_win_unlock,infpar%master,MPI_COMM_LSDALTON)
   
       IF(infpar%mynum.eq.infpar%master) THEN
-         WRITE(lupri,'(A)')'  The total memory used across all MPI nodes'
+         WRITE(lupri,'(4X,A)')'The total memory used across all MPI nodes'
          call print_maxmem(lupri,recvbuffer,'TOTAL')
-         Write(lupri,'("time spent in unlock: ",f19.10)') time_lsmpi_win_unlock
+         Write(lupri,'(4X,"time spent in unlock: ",f19.10)') time_lsmpi_win_unlock
       ENDIF
       !Largest max_mem_used_global including Master
       CALL MPI_REDUCE(max_mem_used_global,recvbuffer,&
            & cnt,MPI_INTEGER8,MPI_MAX,root,MPI_COMM_LSDALTON,IERR)
       IF(infpar%mynum.eq.infpar%master) THEN
-         WRITE(lupri,'(A)')'  Largest memory allocated on a single MPI slave node (including Master)'
+         WRITE(lupri,'(4X,A)')'Largest memory allocated on a single MPI slave node (including Master)'
          call print_maxmem(lupri,recvbuffer,'TOTAL')
       ENDIF
       !Largest Slave max_mem_used_global (not including Master)      
@@ -628,7 +629,7 @@ contains
       CALL MPI_REDUCE(max_mem_used_global,recvbuffer,&
            & cnt,MPI_INTEGER8,MPI_MAX,root,MPI_COMM_LSDALTON,IERR)
       IF(infpar%mynum.eq.infpar%master) THEN
-         WRITE(lupri,'(A)')'  Largest memory allocated on a single MPI slave node (exclusing Master)'
+         WRITE(lupri,'(4X,A)')'Largest memory allocated on a single MPI slave node (exclusing Master)'
          call print_maxmem(lupri,recvbuffer,'TOTAL')
       ENDIF
 
@@ -651,12 +652,12 @@ contains
                  & MPI_COMM_LSDALTON,lsmpi_status,IERR)
             call copy_to_mem_stats(longintbufferInt)
             call mem_dealloc(longintbufferInt)
-            WRITE(LUPRI,'("  Memory statistics for MPI node number ",i9," ")') I
+            WRITE(LUPRI,'(4X,"  Memory statistics for MPI node number ",i9," ")') I
             call stats_mpi_mem(lupri)
             MPImem_allocated_global = MPImem_allocated_global + mem_allocated_global
             call flush(lupri)
          ENDDO
-         WRITE(LUPRI,'("  Allocated MPI memory a cross all slaves:  ",i9," byte  &
+         WRITE(LUPRI,'(4X,"  Allocated MPI memory a cross all slaves:  ",i9," byte  &
               &- Should be zero - otherwise a leakage is present")') MPImem_allocated_global
       ENDIF
 

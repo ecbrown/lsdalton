@@ -1144,7 +1144,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
       k = ncabsMO         ! D_ia = A_ic F_ca
       n = nvirt           
       !C(alpha*i,ncabsMO)*F(cabsMO,nvirt)
-      nsize = nBA*nocc*ncabsMO
+      nsize = nBA*nocc*nvirt
       call mem_alloc(CalphaT, nsize)
       call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGcabsMO,m,Fac%elms,n,0.0E0_realk,CalphaT,m)
 

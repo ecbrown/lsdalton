@@ -36,6 +36,8 @@ USE scf_stats
 use linsca_diis 
 use EcData
 use daltoninfo
+use infpar_module
+use matrix_operations_scalapack,only: mat_scalapack_read_single_mat_from_disk
 
 type trilevel_atominfo
      integer :: LUPRI
@@ -937,15 +939,15 @@ TYPE(lssetting)           :: atomicSetting
 logical :: integraltransformGC
 
 Write(ls%lupri,*)''
-Write(ls%lupri,*)'A set of atomic calculations are performed in order to construct'
-Write(ls%lupri,*)'the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))'
-Write(ls%lupri,*)'as well as JCTC 5, 1027 (2009)'
-Write(ls%lupri,*)'This is done in order to use the TRILEVEL starting guess and '
-Write(ls%lupri,*)'perform orbital localization'
-Write(ls%lupri,*)'This is Level 1 of the TRILEVEL starting guess and is performed per default.'
-Write(ls%lupri,*)'The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS'
-Write(ls%lupri,*)'under the **GENERAL section. This is NOT recommended if you do TRILEVEL '
-Write(ls%lupri,*)'or orbital localization.'
+Write(ls%lupri,'(4X,A)')'A set of atomic calculations are performed in order to construct'
+Write(ls%lupri,'(4X,A)')'the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))'
+Write(ls%lupri,'(4X,A)')'as well as JCTC 5, 1027 (2009)'
+Write(ls%lupri,'(4X,A)')'This is done in order to use the TRILEVEL starting guess and '
+Write(ls%lupri,'(4X,A)')'perform orbital localization'
+Write(ls%lupri,'(4X,A)')'This is Level 1 of the TRILEVEL starting guess and is performed per default.'
+Write(ls%lupri,'(4X,A)')'The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS'
+Write(ls%lupri,'(4X,A)')'under the **GENERAL section. This is NOT recommended if you do TRILEVEL '
+Write(ls%lupri,'(4X,A)')'or orbital localization.'
 Write(ls%lupri,*)''
 !> Contains the trilevel and atoms starting guess in addition to the construction of the GCbasis se PCCP 2009, 11, 5805-5813 
 
@@ -966,13 +968,14 @@ do i=1, ai%ND
    !print statements
    len = len_trim(ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%NAME)
    write(lupri,*)
-   write (lupri,'(1X,A,1X,A,1X,A,1X,I3)') 'Level 1 atomic calculation on', &
+   write (lupri,'(4X,A,1X,A,1X,A,1X,I3)') 'Level 1 atomic calculation on', &
   & ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%NAME(1:len), 'Charge', &
   & ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%Charge
-   write(lupri,*) '================================================'
-   write (*,'(1X,A,1X,A,1X,A,1X,I3)') 'Level 1 atomic calculation on', &
+   write(lupri,'(4X,A)') '================================================'
+   write (*,'(4X,A,1X,A,1X,A,1X,I3)') 'Level 1 atomic calculation on', &
   & ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%NAME(1:len), 'Charge', &
   & ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%Charge
+   write(lupri,*) ' '
  
    nbast = ls%input%molecule%atom(ai%NATOM(i))%nContOrbREG
    CALL mat_init(F(1),nbast,nbast)
@@ -1230,17 +1233,9 @@ integer :: itype, ang, i, nbast, kmult,R
     enddo
  enddo
 
- call mem_alloc(tmp,nbast,nbast)
- tmp = 0E0_realk;
-
- do i=1,nbast
-  tmp(i,i) = occ(i)
- enddo
-
- call mat_set_from_full(tmp,1E0_realk,D,unres3=.true.)
-
+ call mat_zero(D)
+ call mat_plugin_diagonal(occ,D)
  call mem_dealloc(occ)
- call mem_dealloc(tmp)
 end subroutine trilevel_ATOMS_density
 
 !> \brief convert the Density matrix from the valence basis to full basis
@@ -1254,14 +1249,15 @@ end subroutine trilevel_ATOMS_density
 subroutine trilevel_density_valence2full(D,Dval,list,vlist,len,DENSELEVEL2)
 implicit none
 Type(Matrix) :: D,Dval
-real(realk),pointer  :: tD(:,:), tDval(:,:)
+real(realk),pointer  :: tDval(:,:)
+real(realk),pointer  :: tDTMP(:,:)
 integer :: i,j,k,len
-integer :: l1,l2,lvi,lvj,vk
+integer :: l1,l2,lvi,lvj,vk,nDim,l3,nDim2,nDim3
 integer, pointer :: vlist(:,:), list(:,:)
 logical :: DENSELEVEL2
 
- call mem_alloc(tD,D%ncol,D%nrow)
- call mem_alloc(tDval,Dval%ncol,Dval%nrow)
+ call mat_zero(D) 
+ call mem_alloc(tDval,Dval%nrow,Dval%ncol)
  call set_matop_timer_optlevel(2)
 
  IF(DENSELEVEL2)THEN
@@ -1269,33 +1265,68 @@ logical :: DENSELEVEL2
  ELSE
   call mat_to_full(Dval,1E0_realk,tDval)                   !Level 2 Mat 
  ENDIF
- tD = 0E0_realk
+
+ !We split the Matrix up in 2 
+ !In order to avoid having the full matrix on master
+ nDim = list(len,2)
+ nDim2 = list(len,2)/2
+ call mem_alloc(tDTMP,nDim,nDim2)
+ tDTMP = 0E0_realk
+ 
+ do j=1,len
+    if (vlist(j,1).gt.vlist(j,2)) cycle
+    vk=0
+    do l1 = list(j,1),list(j,2)
+       IF(l1.LE.nDim2)THEN
+          do i=1,len
+             if (vlist(i,1).gt.vlist(i,2)) cycle
+             lvj=vlist(j,1)+vk
+             k=0
+             do l2 = list(i,1),list(i,2)
+                lvi =vlist(i,1)+k
+                tDTMP(l2,l1) = tDval(lvi,lvj)
+                k=k+1
+                !  tD(list(i,1):list(i,2),list(j,1):list(j,2)) = &
+                !    & tDval(vlist(i,1):vlist(i,2),vlist(j,1):vlist(j,2))
+             enddo
+          enddo
+          vk=vk+1
+       ENDIF
+    enddo
+ enddo
+ call mat_create_block(D,tDTMP,nDim,nDim2,1,1) 
+ call mem_dealloc(tDTMP)
+ 
+ nDim3 = nDim - nDim2
+ call mem_alloc(tDTMP,nDim,nDim3)
+ tDTMP = 0E0_realk
 
  do j=1,len
- if (vlist(j,1).gt.vlist(j,2)) cycle
-  vk=0
-  do l1 = list(j,1),list(j,2)
-  do i=1,len
-    if (vlist(i,1).gt.vlist(i,2)) cycle
-     lvj=vlist(j,1)+vk
-     k=0
-     do l2 = list(i,1),list(i,2)
-      lvi =vlist(i,1)+k
-
-      tD(l2,l1) = tDval(lvi,lvj)
-      k=k+1
-    !  tD(list(i,1):list(i,2),list(j,1):list(j,2)) = &
-    !    & tDval(vlist(i,1):vlist(i,2),vlist(j,1):vlist(j,2))
-     enddo
+    if (vlist(j,1).gt.vlist(j,2)) cycle
+    vk=0
+    do l1 = list(j,1),list(j,2)
+       IF(l1.GT.nDim2)THEN
+          l3 = l1 - nDim2
+          do i=1,len
+             if (vlist(i,1).gt.vlist(i,2)) cycle
+             lvj=vlist(j,1)+vk
+             k=0
+             do l2 = list(i,1),list(i,2)
+                lvi =vlist(i,1)+k
+                tDTMP(l2,l3) = tDval(lvi,lvj)
+                k=k+1
+                !  tD(list(i,1):list(i,2),list(j,1):list(j,2)) = &
+                !    & tDval(vlist(i,1):vlist(i,2),vlist(j,1):vlist(j,2))
+             enddo
+          enddo
+       ENDIF
+       vk=vk+1
     enddo
-     vk=vk+1
-
-  enddo
  enddo
  call set_matop_timer_optlevel(3)
- call mat_set_from_full(tD,1E0_realk,D,'Dmat')  !Level 3 Mat
+ call mat_create_block(D,tDTMP,nDim,nDim3,1,nDim2+1) 
 
- call mem_dealloc(tD)
+ call mem_dealloc(tDTMP)
  call mem_dealloc(tDval)
 end subroutine trilevel_density_valence2full
 
@@ -1310,58 +1341,83 @@ end subroutine trilevel_density_valence2full
 subroutine trilevel_cmo_valence2full(CMO,vCMO,list,vlist,len,DENSELEVEL2)
 implicit none
 Type(Matrix) :: CMO,vCMO
-real(realk),pointer :: tCmo(:,:), tvCMO(:,:)
+real(realk),pointer :: tvCMO(:,:)
+real(realk),pointer :: tCmoTMP(:,:)
 integer :: i,j,k,lv,vk,len
 integer, pointer :: vlist(:,:), list(:,:)
 logical :: DENSELEVEL2
+integer :: nRows,nSecond,nRemainder
 
- call mem_alloc(tCMO,CMO%ncol,CMO%nrow)
- call mem_alloc(tvCMO,vCMO%ncol,vCMO%nrow)
+ call mem_alloc(tvCMO,vCMO%nrow,vCMO%ncol)
+ call mat_zero(CMO) 
 
  call set_matop_timer_optlevel(2)
  IF(DENSELEVEL2)THEN
   call mat_to_full(vCMO,1E0_realk,tvCMO,matype=mtype_dense) !Level 2 Mat 
  ELSE
-  call mat_to_full(vCMO,1E0_realk,tvCMO)                   !Level 2 Mat 
+  call mat_to_full(vCMO,1E0_realk,tvCMO)                    !Level 2 Mat 
  ENDIF
- tCMO = 0E0_realk
-
+ !Build First Part of Level 3 CMO = tCMOTMP(1:CMO%nrow,1:vCMO%ncol)
+ call mem_alloc(tCMOTMP,CMO%nrow,vCMO%ncol)
+ tCMOTMP = 0E0_realk
  do i=1,len
- if (vlist(i,1).gt.vlist(i,2)) cycle
- vk = 0
- do j= list(i,1),list(i,2)
-    lv = vlist(i,1) + vk
- do k =1,vCMO%ncol
+    if (vlist(i,1).gt.vlist(i,2)) cycle
+    vk = 0
+    do j= list(i,1),list(i,2)
+       lv = vlist(i,1) + vk
+       do k =1,vCMO%ncol
+          
+          
+          tCMOTMP(j,k) = tvCMO(lv,k)
 
-   
-    tCMO(j,k) = tvCMO(lv,k)
-
-    !tCMO(list(i,1):list(i,2),1:vCMO%ncol) = &
-   !& tvCMO(vlist(i,1):vlist(i,2),1:vCMO%ncol)
+          !tCMO(list(i,1):list(i,2),1:vCMO%ncol) = &
+          !& tvCMO(vlist(i,1):vlist(i,2),1:vCMO%ncol)
+       enddo
+       vk=vk+1
+    enddo
  enddo
- vk=vk+1
- enddo
- enddo
-
-
- k = vCMO%ncol + 1;
+ call mat_create_block(CMO,tCMOTMP,CMO%nrow,vCMO%ncol,1,1) 
+ call mem_dealloc(tCMOTMP)
+ 
+ k = 0
  do i=1, len-1
- if (vlist(i,1).gt.vlist(i,2)) cycle
-   do j=list(i,2)+1 , list(i+1,1)-1
-      tCMO(j,k) = 1E0_realk
-      k = k + 1
-   enddo  
+    if (vlist(i,1).gt.vlist(i,2)) cycle
+    do j=list(i,2)+1 , list(i+1,1)-1
+       k = k + 1
+    enddo
  enddo
+ nSecond = k
+ IF(nSecond.GT.0)THEN
+    !Build Second Part of Level 3 CMO
+    !tCMOTMP(1:CMO%nrow,vCMO%ncol+1:vCMO%ncol+nSecond)
+    call mem_alloc(tCMOTMP,CMO%nrow,nSecond)
+    tCMOTMP = 0E0_realk
+    !k = vCMO%nrow + 1;
+    k = 1
+    do i=1, len-1
+       if (vlist(i,1).gt.vlist(i,2)) cycle
+       do j=list(i,2)+1 , list(i+1,1)-1
+          tCMOTMP(j,k) = 1E0_realk
+          k = k + 1
+       enddo
+    enddo
+    call mat_create_block(CMO,tCMOTMP,CMO%nrow,nSecond,1,vCMO%ncol+1) 
+    call mem_dealloc(tCMOTMP)
+ ENDIF
 
- do j=list(len,2)+1, CMO%ncol
-      tCMO(j,k) = 1E0_realk
-      k = k + 1
- enddo
-
+ nRemainder = CMO%ncol - (vCMO%ncol+nSecond)
+ IF(nRemainder.GT.0)THEN
+    nRows = CMO%nrow - list(len,2)
+    call mem_alloc(tCMOTMP,nRows,nRemainder)
+    tCMOTMP = 0E0_realk
+    do j=1,nRows
+       tCMOTMP(j,j) = 1E0_realk
+    enddo
+    !Build final part of Level 3 Mat 
+    call mat_create_block(CMO,tCMOTMP,nRows,nRemainder,list(len,2)+1,vCMO%ncol+nSecond+1) 
+    call mem_dealloc(tCMOTMP)
+ ENDIF
  call set_matop_timer_optlevel(3)
- call mat_set_from_full(tCMO,1E0_realk,CMO) !Level 3 Mat 
-
- call mem_dealloc(tCMO)
  call mem_dealloc(tvCMO)
 end subroutine trilevel_cmo_valence2full
 
@@ -1377,16 +1433,30 @@ subroutine trilevel_readdens(D,lupri)
 implicit none
 Type(Matrix) :: D
 integer      :: lu, lupri, IDUM,LDUM
-logical      :: OnMaster
+logical      :: OnMaster,gcbasis,DoMPIIO
+character(len=30) :: filename
 data lu /-1/
 OnMaster = .TRUE.
-call lsopen(lu,'vdens.restart','OLD','UNFORMATTED')
-rewind lu
-call mat_read_from_disk(lu,D,OnMaster)
-call lsclose(lu,'KEEP')
+!WARNING the vdens.restart should also be tested for GCBASIS 
+#ifdef VAR_MPI
+DoMPIIO = infpar%ScalapackMPIIO
+#else
+DoMPIIO = .FALSE.
+#endif
+IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+   filename = ' '
+   filename = 'vdens.restart'
+   GcBasis = .FALSE. !Tell sub not to read gcbasis from file
+   call mat_scalapack_read_single_mat_from_disk(D,filename,gcbasis)
+ELSE
+   call lsopen(lu,'vdens.restart','OLD','UNFORMATTED')
+   rewind lu
+   call mat_read_from_disk(lu,D,OnMaster)
+   call lsclose(lu,'KEEP')
+ENDIF
 
 WRITE(LUPRI,*)
-WRITE(LUPRI,*) '*** RESTART FROM DENSITY ON DISK - READ FROM vdens.restart  ***'
+WRITE(LUPRI,'(4X,A)') '*** RESTART FROM DENSITY ON DISK - READ FROM vdens.restart  ***'
 WRITE(LUPRI,*)
 WRITE(*,*)
 WRITE(*,*) '*** RESTART FROM DENSITY ON DISK - READ FROM vdens.restart  ***'
@@ -1426,8 +1496,8 @@ logical                 :: unres_sav
 
   IF(ls%input%basis%BINFO(REGBASPARAM)%GCbasis)THEN
      !the atomic calculation
-     WRITE(ls%LUPRI,'(A)')' Skipping gcbasis calculation'
-     WRITE(ls%LUPRI,'(A)')' This have already been done and input basis transformed.'
+     WRITE(ls%LUPRI,'(4X,A)')' Skipping gcbasis calculation'
+     WRITE(ls%LUPRI,'(4X,A)')' This have already been done and input basis transformed.'
      !we have transformed the input basis to GCbasis
      ls%setting%integraltransformGC = .FALSE.              
   ELSE
@@ -1519,7 +1589,7 @@ nbast = ls%input%BASIS%BINFO(REGBASPARAM)%nbast
 McWeeny = config%opt%MWPURIFYATOMSTART  !Option 1 
 DiagFmat = .FALSE.  !Option 2 
 IF(McWeeny)THEN
-   write(config%lupri,'(A,I3)')'Perform McWeeny purification on the non idempotent Atoms Density',1
+   write(config%lupri,'(4X,A,I3)')'Perform McWeeny purification on the non idempotent Atoms Density',1
    Nelectrons = 2*config%decomp%nocc + config%decomp%nactive
    call mat_init(Dpure,D(1)%nrow,D(1)%ncol)
    call mat_assign(Dpure,D(1))
@@ -1530,13 +1600,13 @@ IF(McWeeny)THEN
       if ( abs(2.0E0_realk*trace-Nelectrons) .le. THRNEL*Nelectrons)then
          call mat_assign(D(1),Dpure)
       else
-         write(config%lupri,*)'Warning: Descrepancy between 2.0*Tr(DS) after purification and Nelectrons '
-         write(config%lupri,*)'2.0*Tr(DS) = ',2.0E0_realk*trace,' Nelectrons = ', Nelectrons
-         write(config%lupri,*)'We fall back to a diagonalization'
+         write(config%lupri,'(4X,A)')'Warning: Descrepancy between 2.0*Tr(DS) after purification and Nelectrons '
+         write(config%lupri,'(4X,A,F10.3,A,F10.3)')'2.0*Tr(DS) =',2.0E0_realk*trace,' Nelectrons =', Nelectrons
+         write(config%lupri,'(4X,A)')'We fall back to a diagonalization'
          DiagFmat = .TRUE.
       endif
    else
-      write(config%lupri,*)'McWeeny purification of atomic density failed. We fall back to a diagonalization'
+      write(config%lupri,'(4X,A)')'McWeeny purification of atomic density failed. We fall back to a diagonalization'
    endif
    call mat_free(Dpure)
 !   call mat_free(Dpure2)
@@ -1563,7 +1633,8 @@ IF(DiagFmat)THEN
    ! idempotent density matrix  
    call di_get_fock_LSDALTON(D,H1,F,ndmat,E,config%decomp%lupri,config%decomp%luerr,ls)
    write(*,*) ' Iteration 0 energy:', E(1)
-   write(config%decomp%lupri,*) ' Iteration 0 energy:', E(1)
+   write(config%decomp%lupri,'(4X,A,F22.12)') 'Iteration 0 energy:', E(1)
+   write(config%decomp%lupri,*) ''
    
    if (config%decomp%cfg_unres) then
       call mem_alloc(eival,2*nbast)
@@ -1572,7 +1643,8 @@ IF(DiagFmat)THEN
    endif
    
    CALL mat_init(Cmo,nbast,nbast)
-   call mat_diag_f(F(1),config%decomp%S,eival,Cmo)
+   call mat_diag_f(F(1),S,eival,Cmo)
+
    !Commentet out by Thomas Kjaergaard - no testcase - code not testet ...
    !!Asymetrizing starting guess if .ASYM is in input
    !! 21.04.2010 C. Nygaard
@@ -1582,7 +1654,7 @@ IF(DiagFmat)THEN
    !endif
    
    call mat_density_from_orbs(Cmo,D(1),config%decomp%nocc,config%decomp%nocca,config%decomp%noccb)
-   
+
    if (config%decomp%cfg_unres) then
       sz = 2*CMO%nrow
    else
@@ -1602,6 +1674,7 @@ IF(DiagFmat)THEN
    
    ls%setting%scheme%DFT%DFTELS = ls%input%dalton%DFT%DFTELS      
 ENDIF
+
 CALL mat_free(F(1))
 
 END SUBROUTINE ATOMS_START
@@ -1632,6 +1705,7 @@ use direct_dens_util
 use daltoninfo
 use matrix_module
 use matrix_operations
+use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk
 use Matrix_Operations_aux!, only: mat_density_from_orbs
 use matrix_util
 use lsparameters
@@ -1643,6 +1717,7 @@ use io
 use basis_type
 use basis_typetype
 use optimlocMOD, only: optimloc
+use infpar_module
 implicit none
 TYPE(lsitem),target :: ls
 TYPE(trilevel_atominfo) :: ai
@@ -1658,7 +1733,9 @@ integer :: lun, idum, ldum,iAO,sz,ndmat,matrix_sav
 integer(8) :: fperm, vperm
 logical :: restart_from_dens, no_rhdiis, dalink, vdens_exists,admm_exchange
 logical :: OnMaster,DiagFmat,McWeeny,purify_failed,CS00,integraltransformGC
+logical :: DoMPIIO
 character(len=11) :: string11
+character(len=30) :: filename 
 type(ConfigItem) :: config
 real(realk),parameter :: THRNEL=1E-3_realk
 real(realk),external :: HOMO_energy
@@ -1709,15 +1786,15 @@ type(LowAccuracyStartType)  :: LAStype
   !set setting basis to the valens basis
   call set_default_AOs(AOVAL,AOdfAux)
 
-  write(config%lupri,'(1X,A)') 'Level 2 molecular calculation'
-  write(   * ,'(1X,A)') 'Level 2 molecular calculation'
-  write(config%lupri,'(A)') '============================='
+  write(config%lupri,'(4X,A)') 'Level 2 molecular calculation'
+  write(   * ,'(4X,A)') 'Level 2 molecular calculation'
+  write(config%lupri,'(4X,A)') '============================='
   Write(ls%lupri,'(A)')' '
-  Write(ls%lupri,'(1X,A)')'We now perform the 2. Level of the TRILEVEL starting guess '
-  Write(ls%lupri,'(1X,A)')'see PCCP 11, 5805-5813 (2009) as well as JCTC 5, 1027 (2009)'
-  Write(ls%lupri,'(1X,A)')'The 2. level is a full molecular calculation done in a minimal basis'
+  Write(ls%lupri,'(4X,A)')'We now perform the 2. Level of the TRILEVEL starting guess '
+  Write(ls%lupri,'(4X,A)')'see PCCP 11, 5805-5813 (2009) as well as JCTC 5, 1027 (2009)'
+  Write(ls%lupri,'(4X,A)')'The 2. level is a full molecular calculation done in a minimal basis'
   Write(ls%lupri,'(A)')' '
-  write(config%lupri,'(A)') '  The 2. Level Basis'
+  write(config%lupri,'(4X,A)') 'The 2. Level Basis'
   CALL PRINT_LEVEL2BASIS(config%lupri,&
        & ls%input%MOLECULE,ls%input%basis%BINFO(VALBASPARAM))
 !  call print_basissetinfo(config%LUPRI,ls%input%basis%VALENCE)
@@ -1729,7 +1806,7 @@ type(LowAccuracyStartType)  :: LAStype
   IF(config%opt%DENSELEVEL2)THEN
      matrix_sav  = matrix_type
      call mat_select_tmp_type(mtype_dense,config%lupri,nbast)
-     Write(ls%lupri,'(A)')'Chosing to do Level 2 in Dense matrix type'
+     Write(ls%lupri,'(4X,A)')'Chosing to do Level 2 in Dense matrix type'
   ENDIF
 
   call mat_init(Dval(1),nbast,nbast) !Level 2 Mat
@@ -1793,13 +1870,13 @@ type(LowAccuracyStartType)  :: LAStype
         if ( abs(2.0E0_realk*trace) .le. THRNEL*Nelectrons)then
            call mat_assign(Dval(1),Dpure)
         else
-           write(config%lupri,*)'Warning: Descrepancy between 2.0*Tr(DS) after purification and Nelectrons '
-           write(config%lupri,*)'2.0*Tr(DS) = ',2.0E0_realk*trace,' Nelectrons = ', Nelectrons
-           write(config%lupri,*)'We fall back to a diagonalization'
+           write(config%lupri,'(4X,A)')'Warning: Descrepancy between 2.0*Tr(DS) after purification and Nelectrons '
+           write(config%lupri,'(4X,A,F10.3,A,F10.3)')'2.0*Tr(DS) =',2.0E0_realk*trace,' Nelectrons =', Nelectrons
+           write(config%lupri,'(4X,A)')'We fall back to a diagonalization'
            DiagFmat = .TRUE.
         endif
      else
-        write(config%lupri,*)'McWeeny purification of atomic density failed. We fall back to a diagonalization'
+        write(config%lupri,'(4X,A)')'McWeeny purification of atomic density failed. We fall back to a diagonalization'
      endif
      call mat_free(Dpure)
   ELSE
@@ -1821,7 +1898,8 @@ type(LowAccuracyStartType)  :: LAStype
      if (.not.restart_from_dens) then
         call di_get_fock_LSDALTON(Dval,H1,F,ndmat,E,config%lupri,config%decomp%luerr,ls)
         write(*,*) ' Iteration 0 energy:', E(1)
-        write(config%lupri,*) ' Iteration 0 energy:', E(1)
+        write(config%lupri,'(4X,A,F22.12)') 'Iteration 0 energy:', E(1)
+        write(config%decomp%lupri,*) ''
         call mem_alloc(eival,nbast)
         call mat_diag_f(F(1),S,eival,Cmo)
         call mat_density_from_orbs(Cmo,Dval(1),config%decomp%nocc,config%decomp%nocca,config%decomp%noccb)
@@ -1892,11 +1970,11 @@ type(LowAccuracyStartType)  :: LAStype
      call revert_Low_accuracy_start_settings(config%lupri,ls,config,LAStype)
   ENDIF
   call scfloop(H1,F,Dval,S,E,ls,config)
-  write(   * ,'(1X,A)') 'Level 2 minimization done! Starting Level 3 minimization...'
-  write(config%lupri,'(1X,A)') 'Level 2 minimization done! Starting Level 3 minimization...'
-  Write(ls%lupri,'(1X,A)')'Level 3 is the final level of the TRILEVEL algorithm '
-  Write(ls%lupri,'(1X,A)')'and is the standard calculation using the TRILEVEL starting guess'
-  Write(ls%lupri,'(1X,A)')'obtained from Level 2.'
+  write(   * ,'(4X,A)') 'Level 2 minimization done! Starting Level 3 minimization...'
+  write(config%lupri,'(4X,A)') 'Level 2 minimization done! Starting Level 3 minimization...'
+  Write(ls%lupri,'(4X,A)')'Level 3 is the final level of the TRILEVEL algorithm '
+  Write(ls%lupri,'(4X,A)')'and is the standard calculation using the TRILEVEL starting guess'
+  Write(ls%lupri,'(4X,A)')'obtained from Level 2.'
 
   write(config%lupri,*)
   config%opt%optlevel = 3
@@ -1930,12 +2008,10 @@ type(LowAccuracyStartType)  :: LAStype
   !cfg_max_element = maxelm_save
   !cfg_dd_local = .false.
   !cfg_convergence_threshold = thr_save
-
   ! get Valence Cmo
   call mem_alloc(eival,nbast)
   call mat_diag_f(F(1),S,eival,Cmo)
   call mem_dealloc(eival)
-
 
   CALL mat_free(H1)
   CALL mat_free(F(1))
@@ -1953,11 +2029,11 @@ type(LowAccuracyStartType)  :: LAStype
      ls%setting%integraltransformGC = .false.
      call leastchange_lcv(config%decomp,Cmo,nocc,ls)
      if (config%decomp%cfg_mlo .and. (.not. config%davidOrbLoc%PFM_input%TESTCASE) .and. (.not. config%davidOrbLoc%NOL2OPT)) then
-        write(ls%lupri,'(a)')'  %LOC%   '
-        write(ls%lupri,'(a)')'  %LOC%   ********************************************'
-        write(ls%lupri,'(a)')'  %LOC%   *       LEVEL 2 ORBITAL LOCALIZATION       *'
-        write(ls%lupri,'(a)')'  %LOC%   ********************************************'
-        write(ls%lupri,'(a)')'  %LOC%   '
+        write(ls%lupri,'(4X,a)')'  %LOC%   '
+        write(ls%lupri,'(4X,a)')'  %LOC%   ********************************************'
+        write(ls%lupri,'(4X,a)')'  %LOC%   *       LEVEL 2 ORBITAL LOCALIZATION       *'
+        write(ls%lupri,'(4X,a)')'  %LOC%   ********************************************'
+        write(ls%lupri,'(4X,a)')'  %LOC%   '
         call optimloc(Cmo,config%decomp%nocc,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
      endif
      ls%setting%integraltransformGC = integraltransformGC
@@ -1993,14 +2069,14 @@ type(LowAccuracyStartType)  :: LAStype
      !This restores the proper value
      call mat_select_tmp_type(matrix_sav,config%lupri,nbast)
      call string11_mtype(matrix_sav,string11)
-     Write(ls%lupri,'(A,A)')'Done Level 2 so revert to chosen matrix type=',string11
+     Write(ls%lupri,'(4X,A,A)')'Done Level 2 so revert to chosen matrix type=',string11
   ENDIF
   call set_matop_timer_optlevel(3)
 
   call mat_init(config%decomp%lcv_CMO,nbast,nbast) !Level 3 Mat
   config%decomp%decompMatInit_lcv_CMO = .TRUE.
 
-  ! convert valence CMO to full cmo  Level 2 Mat (Cmo) => Level 3 Mat (lcv_Cmo)
+  ! convert valence CMO to full cmo:  Level 2 Mat (Cmo) => Level 3 Mat (lcv_Cmo)
   call trilevel_cmo_valence2full(config%decomp%lcv_Cmo,Cmo,list,vlist,len,&
        & config%opt%DENSELEVEL2)
   config%decomp%lcv_basis = .true.
@@ -2021,12 +2097,26 @@ type(LowAccuracyStartType)  :: LAStype
   ENDIF
   call set_matop_timer_optlevel(3)
 
-  !save lcv_CMO basis
-  lun = -1
-  call lsopen(lun,'lcv_basis.restart','unknown','UNFORMATTED')
-  call mat_write_to_disk(lun,config%decomp%lcv_Cmo,OnMaster)
-  call mat_write_info_to_disk(lun,config%decomp%cfg_lcv)
-  call lsclose(lun,'KEEP')
+#ifdef VAR_MPI
+  DoMPIIO = infpar%ScalapackMPIIO
+#else
+  DoMPIIO = .FALSE.
+#endif
+  IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+     filename = 'lcv_basis.restart'
+     call mat_scalapack_write_single_mat_to_disk(config%decomp%lcv_Cmo,filename)
+     lun = -1
+     call lsopen(lun,'lcv_basis.restart','unknown','UNFORMATTED')
+     call mat_write_info_to_disk(lun,config%decomp%cfg_lcv)
+     call lsclose(lun,'KEEP')
+  ELSE
+     !save lcv_CMO basis
+     lun = -1
+     call lsopen(lun,'lcv_basis.restart','unknown','UNFORMATTED')
+     call mat_write_to_disk(lun,config%decomp%lcv_Cmo,OnMaster)
+     call mat_write_info_to_disk(lun,config%decomp%cfg_lcv)
+     call lsclose(lun,'KEEP')
+  ENDIF
 
   call mem_dealloc(list)
   call mem_dealloc(vlist)
@@ -2039,8 +2129,8 @@ type(LowAccuracyStartType)  :: LAStype
 
   IF(.NOT.config%decomp%cfg_gcbasis)then
      IF(.NOT.ls%input%basis%BINFO(REGBASPARAM)%DunningsBasis)THEN
-        WRITE(config%lupri,*)'Warning: You use trilevel without a GCbasis. This is not'
-        WRITE(config%lupri,*)'         recommended and you may be doing something wrong'
+        WRITE(config%lupri,'(4X,A)')'Warning: You use trilevel without a GCbasis. This is not'
+        WRITE(config%lupri,'(4X,A)')'         recommended and you may be doing something wrong'
         print*,'Warning: You use trilevel without a GCbasis. This is not'
         print*,'         recommended and you may be doing something wrong'
      ENDIF
@@ -2076,10 +2166,10 @@ type(LowAccuracyStartType)  :: LAStype
   call screen_init()! we change basis, can nolonger use the gabs in memory
   !Get Level3 screening matrices (they have been calculated once before)
   call II_precalc_ScreenMat(config%decomp%lupri,config%decomp%luerr,ls%SETTING)
-
-  call leastchangeOrbspreadStandalone(mx,ls,config%decomp%lcv_Cmo,config%decomp%lupri,config%decomp%luerr)
-  write(*,*) 'Orbspread standalone full CMO: ', mx
-
+  IF(config%decomp%cfg_lcv.OR.config%decomp%cfg_lcm)THEN
+     call leastchangeOrbspreadStandalone(mx,ls,config%decomp%lcv_Cmo,config%decomp%lupri,config%decomp%luerr)
+     write(*,*) 'Orbspread standalone full CMO: ', mx
+  ENDIF
   call trilevel_atominfo_free(ai)
   ls%setting%scheme%ADMM_EXCHANGE = ADMM_EXCHANGE
 

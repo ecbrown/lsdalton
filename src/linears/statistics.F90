@@ -96,9 +96,9 @@ MODULE scf_stats
       else
         call scf_stats_print_table_header(opt)
         call scf_stats_print_table(opt,iteration)
-        if (opt%do_trustregion) then
-           call scf_stats_trustradius_header(opt%lupri)
-        endif
+!        if (opt%do_trustregion) then
+!           call scf_stats_trustradius_header(opt%lupri)
+!        endif
       endif
    end subroutine scf_stats_update
 
@@ -109,40 +109,53 @@ MODULE scf_stats
       implicit none
       !> Contains general settings for SCF optimization
       type(optItem), intent(in) :: opt
-
+      character(len=3) :: ItString
+      character(len=4) :: ExString
+      character(len=5) :: ASTRING
+      character(len=6) :: EString,RHinfoString
+      character(len=7) :: dEString,RHstring
+      character(len=12) :: gradstringOAO,gradstringAO
+      ItString = ' it'
+      Estring  = 'E(SCF)'
+      dEstring = 'dE(SCF)'
+      exstring = 'exit'
+      astring  = 'alpha'
+      RHstring = 'RHshift'
+      RHinfoString = 'RHinfo'
+      gradstringOAO = 'OAO gradient'
+      gradstringAO  = ' AO gradient'
       if (opt%cfg_density_method == opt%cfg_f2d_arh) then
-        print*,'("************************************************************************************")'
+        WRITE(*,'(4X,A)')"*********************************************************************************"
+        WRITE(opt%LUPRI,'(4X,A)')"******************************************************************************** ###"
         IF(opt%cfg_oao_gradnrm)THEN
-           print*,'it        E(HF)            dE(HF)         exit      alpha RHshift     OAO gradient'
+           WRITE(*,'(4X,A3,12X,A6,10X,A7,4X,A4,8X,A5,1X,A7,1X,A12)')&
+                & ItString,Estring,dEstring,exstring,astring,RHstring,gradstringOAO
+           WRITE(opt%LUPRI,'(4X,A3,12X,A6,10X,A7,4X,A4,8X,A5,1X,A7,1X,A12,A)')&
+                & ItString,Estring,dEstring,exstring,astring,RHstring,gradstringOAO,' ###'
         ELSE
-           print*,' it        E(HF)            dE(HF)         exit      alpha RHshift     AO gradient'
+           WRITE(*,'(4X,A3,12X,A6,10X,A7,4X,A4,8X,A5,1X,A7,1X,A12,A)')&
+                & ItString,Estring,dEstring,exstring,astring,RHstring,gradstringAO
+           WRITE(opt%LUPRI,'(4X,A3,12X,A6,10X,A7,4X,A4,8X,A5,1X,A7,1X,A12,A)')&
+                & ItString,Estring,dEstring,exstring,astring,RHstring,gradstringAO,' ###'
         ENDIF
-        print*,'("************************************************************************************")'
-        WRITE(opt%LUPRI,'("**************************************************************************************###")')
-        IF(opt%cfg_oao_gradnrm)THEN
-           WRITE(opt%LUPRI,'(" it        E(HF)            dE(HF)         exit      alpha RHshift &
-                &   OAO gradient     ###")')
-        ELSE
-           WRITE(opt%LUPRI,'(" it        E(HF)            dE(HF)         exit      alpha RHshift &
-                &   AO gradient     ###")')
-        ENDIF
-        WRITE(opt%LUPRI,'("****************************************************************** &
-                         & ********************###")')
+        WRITE(*,'(4X,A)')"*********************************************************************************"        
+        WRITE(opt%LUPRI,'(4X,A)')"******************************************************************************** ###"
       else
-        print*,'("*****************************************************************************************")'
+        WRITE(*,'(4X,A)')"*********************************************************************************"
+        WRITE(opt%LUPRI,'(4X,A)')"*********************************************************************************** ###"
         IF(opt%cfg_oao_gradnrm)THEN
-           print*,' it        E(HF)            dE(HF)         exit      alpha RHshift  RHinfo  OAO gradient'
+           WRITE(*,'(4X,A3,12X,A6,10X,A7,4X,A4,8X,A5,1X,A7,7X,A6,1X,A12)')&
+                & ItString,Estring,dEstring,exstring,astring,RHstring,RHinfoString,gradstringOAO
+           WRITE(opt%LUPRI,'(4X,A3,12X,A6,10X,A7,4X,A4,8X,A5,1X,A7,7X,A6,1X,A12,A)')&
+                & ItString,Estring,dEstring,exstring,astring,RHstring,RHinfoString,gradstringOAO,' ###'
         ELSE
-           print*,' it        E(HF)            dE(HF)         exit      alpha RHshift  RHinfo  AO gradient'
+           WRITE(*,'(4X,A3,12X,A6,10X,A7,4X,A4,8X,A5,1X,A7,7X,A6,1X,A12)')&
+                & ItString,Estring,dEstring,exstring,astring,RHstring,RHinfoString,gradstringAO
+           WRITE(opt%LUPRI,'(4X,A3,12X,A6,10X,A7,4X,A4,8X,A5,1X,A7,7X,A6,1X,A12,A)')&
+                & ItString,Estring,dEstring,exstring,astring,RHstring,RHinfoString,gradstringAO,' ###'
         ENDIF
-        print*,'("*****************************************************************************************")'
-        WRITE(opt%LUPRI,'("*******************************************************************************************###")')
-        IF(opt%cfg_oao_gradnrm)THEN
-           WRITE(opt%LUPRI,'(" it        E(HF)            dE(HF)         exit      alpha RHshift   RHinfo  OAO gradient    ###")')
-        ELSE
-           WRITE(opt%LUPRI,'(" it        E(HF)            dE(HF)         exit      alpha RHshift   RHinfo  AO gradient     ###")')
-        ENDIF
-        WRITE(opt%LUPRI,'("*******************************************************************************************###")')
+        WRITE(*,'(4X,A)')"*********************************************************************************"
+        WRITE(opt%LUPRI,'(4X,A)')"*********************************************************************************** ###"
       endif
    end subroutine scf_stats_print_table_header
 
@@ -190,42 +203,24 @@ MODULE scf_stats
          igrad = stat_ao_grad
       ENDIF
       if (opt%cfg_density_method == opt%cfg_f2d_arh) then
-        IF(iteration.EQ.0)THEN
-           print '(A5,f18.10,f17.11,f8.2,f13.5,f8.2,1es12.2)', 'Atoms',stat_tab(iteration,1),&
-                &stat_tab(iteration,2),stat_tab(iteration,6),stat_tab(iteration,11),stat_tab(iteration,7),&
-                &stat_gradnorm(iteration,igrad)
-           WRITE(opt%LUPRI,'(A5,f18.10,f17.11,f8.2,f13.5,f8.2,1es12.2,"  ###")') 'Atoms',stat_tab(iteration,1),&
-                &stat_tab(iteration,2),stat_tab(iteration,6),stat_tab(iteration,11),stat_tab(iteration,7),&
-                &stat_gradnorm(iteration,igrad)
-        ELSE
-           print '(i3,f18.10,f17.11,f8.2,f13.5,f8.2,1es12.2)', iteration,stat_tab(iteration,1),&
-                &stat_tab(iteration,2),stat_tab(iteration,6),stat_tab(iteration,11),stat_tab(iteration,7),&
-                &stat_gradnorm(iteration,igrad)
-           WRITE(opt%LUPRI,'(i3,f18.10,f17.11,f8.2,f13.5,f8.2,1es12.2,"  ###")') iteration,stat_tab(iteration,1),&
-                &stat_tab(iteration,2),stat_tab(iteration,6),stat_tab(iteration,11),stat_tab(iteration,7),&
-                &stat_gradnorm(iteration,igrad)
-        ENDIF
+         print '(4X,i3,f18.10,f17.11,f8.2,f13.5,f8.2,1es13.3)', iteration,stat_tab(iteration,1),&
+              &stat_tab(iteration,2),stat_tab(iteration,6),stat_tab(iteration,11),stat_tab(iteration,7),&
+              &stat_gradnorm(iteration,igrad)
+         WRITE(opt%LUPRI,'(4X,i3,f18.10,f17.11,f8.2,f13.5,f8.2,1es13.3," ###")') iteration,stat_tab(iteration,1),&
+              &stat_tab(iteration,2),stat_tab(iteration,6),stat_tab(iteration,11),stat_tab(iteration,7),&
+              &stat_gradnorm(iteration,igrad)
       else
-        IF(iteration.EQ.0)THEN
-           print '(A5,f18.10,f17.11,f8.2,f13.5,f8.2,f13.7,es12.2)', 'Atoms',stat_tab(iteration,1),&
-                &stat_tab(iteration,2),stat_tab(iteration,6),stat_tab(iteration,11),(stat_tab(iteration,j),j=7,8),&
-                &stat_gradnorm(iteration,igrad)
-           WRITE(opt%LUPRI,'(A5,f18.10,f17.11,f8.2,f13.5,f8.2,f13.7,es12.2,"  ###")') 'Atoms',stat_tab(iteration,1),&
-                &stat_tab(iteration,2),stat_tab(iteration,6),stat_tab(iteration,11),(stat_tab(iteration,j),j=7,8),&
-                &stat_gradnorm(iteration,igrad)
-        ELSE
-           print '(i3,f18.10,f17.11,f8.2,f13.5,f8.2,f13.7,es12.2)', iteration,stat_tab(iteration,1),&
-                &stat_tab(iteration,2),stat_tab(iteration,6),stat_tab(iteration,11),(stat_tab(iteration,j),j=7,8),&
-                &stat_gradnorm(iteration,igrad)
-           WRITE(opt%LUPRI,'(i3,f18.10,f17.11,f8.2,f13.5,f8.2,f13.7,es12.2,"  ###")') iteration,stat_tab(iteration,1),&
-                &stat_tab(iteration,2),stat_tab(iteration,6),stat_tab(iteration,11),(stat_tab(iteration,j),j=7,8),&
-                &stat_gradnorm(iteration,igrad)
-        ENDIF
+         print '(4X,i3,f18.10,f17.11,f8.2,f13.5,f8.2,f13.7,es13.3)', iteration,stat_tab(iteration,1),&
+              &stat_tab(iteration,2),stat_tab(iteration,6),stat_tab(iteration,11),(stat_tab(iteration,j),j=7,8),&
+              &stat_gradnorm(iteration,igrad)
+         WRITE(opt%LUPRI,'(4X,i3,f18.10,f17.11,f8.2,f13.5,f8.2,f13.7,es13.3," ###")') iteration,stat_tab(iteration,1),&
+              &stat_tab(iteration,2),stat_tab(iteration,6),stat_tab(iteration,11),(stat_tab(iteration,j),j=7,8),&
+              &stat_gradnorm(iteration,igrad)
       endif
       !  print '(i3,f18.10,f17.11,f8.2,f13.5,f8.2,f13.7,e12.2)', iteration-1,stat_tab(iteration-1,1),&
       !       &stat_tab(iteration-1,2),stat_tab(iteration-1,6),stat_tab(iteration-1,11),(stat_tab(iteration-1,j),j=7,8),&
       !       &stat_gradnorm(iteration-1)
-      !  WRITE(LUPRI,'(i3,f18.10,f17.11,f8.2,f13.5,f8.2,f13.7,e12.2,"  ###")') iteration-1,stat_tab(iteration-1,1),&
+      !  WRITE(LUPRI,'(4X,i3,f18.10,f17.11,f8.2,f13.5,f8.2,f13.7,e12.2,"  ###")') iteration-1,stat_tab(iteration-1,1),&
       !       &stat_tab(iteration-1,2),stat_tab(iteration-1,6),stat_tab(iteration-1,11),(stat_tab(iteration-1,j),j=7,8),&
       !       &stat_gradnorm(iteration-1)
    end subroutine scf_stats_print_table
@@ -245,11 +240,11 @@ MODULE scf_stats
       endif
 
       WRITE(opt%LUPRI,*)
-      WRITE(opt%LUPRI,"('********************************************************')")
-      WRITE(opt%LUPRI,"(' it       dE(HF)          exit   RHshift    RHinfo ')")
-      WRITE(opt%LUPRI,"('********************************************************')")
+      WRITE(opt%LUPRI,'(4X,A)')'********************************************************'
+      WRITE(opt%LUPRI,'(4X,A)')' it       dE(HF)          exit   RHshift    RHinfo '
+      WRITE(opt%LUPRI,'(4X,A)')'********************************************************'
       do i=1,stat_current_iteration
-         WRITE(opt%LUPRI,"(i3,f17.11,2f10.4,f13.7)") i,stat_tab(i,2),(stat_tab(i,j),j=6,8)
+         WRITE(opt%LUPRI,"(4X,i3,f17.11,2f10.4,f13.7)") i,stat_tab(i,2),(stat_tab(i,j),j=6,8)
       enddo
 
       IF(opt%cfg_oao_gradnrm)THEN
@@ -257,24 +252,25 @@ MODULE scf_stats
       ELSE
          igrad = stat_ao_grad
       ENDIF
+
       WRITE(opt%LUPRI,*)
-      WRITE(opt%LUPRI,'("======================================================================")')
-      WRITE(opt%LUPRI,'("                   LINSCF ITERATIONS:")')
+      WRITE(opt%LUPRI,'(4X,A)')'======================================================================'
+      WRITE(opt%LUPRI,'(4X,A)')'                   LINSCF ITERATIONS:'
       IF(opt%cfg_oao_gradnrm)THEN
-         WRITE(opt%LUPRI,'("  It.nr.               Energy                 OAO Gradient norm")')
+         WRITE(opt%LUPRI,'(4X,A)')'  It.nr.               Energy                 OAO Gradient norm'
       ELSE
-         WRITE(opt%LUPRI,'("  It.nr.               Energy                 AO Gradient norm")')
+         WRITE(opt%LUPRI,'(4X,A)')'  It.nr.               Energy                 AO Gradient norm'
       ENDIF
-      WRITE(opt%LUPRI,'("======================================================================")')
+      WRITE(opt%LUPRI,'(4X,A)')'======================================================================'
       IF(stat_energy(0).LT.-1.0E-16_realk)THEN
-         WRITE(opt%LUPRI,'(2x,A5,3x,f30.20,5x,d22.15)') 'Atoms',stat_energy(0),stat_gradnorm(0,igrad)
+         WRITE(opt%LUPRI,'(4X,2x,A5,3x,f30.20,5x,d22.15)') 'Atoms',stat_energy(0),stat_gradnorm(0,igrad)
       ENDIF
       do i=1,stat_current_iteration
-         WRITE(opt%LUPRI,'(2x,i3,5x,f30.20,5x,d22.15)') i,stat_energy(i),stat_gradnorm(i,igrad)
+         WRITE(opt%LUPRI,'(4X,2x,i3,5x,f30.20,5x,d22.15)') i,stat_energy(i),stat_gradnorm(i,igrad)
       enddo
       WRITE(opt%LUPRI,*)
       if (stat_current_iteration < opt%cfg_max_linscf_iterations) then
-        WRITE(opt%LUPRI,'("      SCF converged !!!! ")')
+        WRITE(opt%LUPRI,'(4X,A)')"      SCF converged !!!! "
         print*,"      SCF converged !!!! "
         !if (cfg_reduced_conv_scf) then
         !    write (lupri,*) 'NOTE: SCF converged to only', cfg_convergence_threshold
@@ -283,11 +279,11 @@ MODULE scf_stats
         !endif
       else
          if(opt%cfg_max_linscf_iterations.EQ.1)THEN
-            WRITE(opt%LUPRI,'("      SCF has failed to converge in ",i3," iterations")') stat_current_iteration
+            WRITE(opt%LUPRI,'(4X,A,i3,A)')"      SCF has failed to converge in ",stat_current_iteration," iterations"
          elseif(.not. opt%opt_quit)THEN
-            WRITE(opt%LUPRI,'("      SCF has failed to converge in ",i3," iterations")') stat_current_iteration
+            WRITE(opt%LUPRI,'(4X,A,i3,A)')"      SCF has failed to converge in ",stat_current_iteration," iterations"
          ELSE
-            WRITE(opt%LUPRI,'("      SCF has failed to converge in ",i3," iterations")') stat_current_iteration
+            WRITE(opt%LUPRI,'(4X,A,i3,A)')"      SCF has failed to converge in ",stat_current_iteration," iterations"
             IF(opt%optlevel.EQ.2)THEN
                ! The SCF failed to converge at the second level in the Trilevel scheme. 
                ! move dens.restart file to vdens.restart, otherwise the restart option 
@@ -301,13 +297,13 @@ MODULE scf_stats
             CALL lsQUIT('Computation terminated - convergence NOT obtained!!!!',opt%lupri)
          ENDIF
       endif
-      WRITE(opt%LUPRI,'("         >>> Final results from LSDALTON <<<")')
+      WRITE(opt%LUPRI,'(4X,A)')"         >>> Final SCF results from LSDALTON <<<"
       WRITE(opt%LUPRI,*)
       WRITE(opt%LUPRI,*) 
       if (opt%calctype == opt%dftcalc) then
-         WRITE(opt%LUPRI,'("      Final DFT energy:              ",f24.12)') stat_energy(stat_current_iteration)
+         WRITE(opt%LUPRI,'(4X,A,f24.12)')"      Final DFT energy:              ", stat_energy(stat_current_iteration)
       else if (opt%calctype == opt%hfcalc) then
-         WRITE(opt%LUPRI,'("      Final HF energy:               ",f24.12)') stat_energy(stat_current_iteration)
+         WRITE(opt%LUPRI,'(4X,A,f24.12)')"      Final HF energy:               ", stat_energy(stat_current_iteration)
       else
          call lsquit('Calculation type has not been set',opt%lupri)
       endif
@@ -315,12 +311,11 @@ MODULE scf_stats
 #ifdef HAS_PCMSOLVER
       if (pcm_cfg%do_pcm) then
          Epcm = get_pcm_energy()
-         WRITE(opt%LUPRI,'("      PCM polarization energy:       ",f24.12)') Epcm 
+         WRITE(opt%LUPRI,'(4X,A,f24.12)')"      PCM polarization energy:       ",Epcm 
       endif
 #endif  
-      WRITE(opt%LUPRI,'("      Nuclear repulsion:             ",f24.12)') opt%potnuc                                          
-      WRITE(opt%LUPRI,'("      Electronic energy:             ",f24.12)') &
-                                       stat_energy(stat_current_iteration)-opt%potnuc-Epcm
+      WRITE(opt%LUPRI,'(4X,A,f24.12)')"      Nuclear repulsion:             ",opt%potnuc                                          
+      WRITE(opt%LUPRI,'(4X,A,f24.12)')"      Electronic energy:             ",stat_energy(stat_current_iteration)-opt%potnuc-Epcm
       WRITE(opt%LUPRI,*)
 
    end subroutine scf_stats_end_print

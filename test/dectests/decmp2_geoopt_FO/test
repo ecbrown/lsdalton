@@ -25,6 +25,10 @@ f.add(from_string = 'MP2 occupied single energies',
 f.add(string = 'Allocated memory (TOTAL)')
 
 f.add(from_string = 'Final geometry',
+      to_string   = 'Updated trust radius',
+      abs_tolerance = 1.0e-4)
+
+f.add(from_string = 'End of Optimization',
       to_string   = 'Geometry converged in',
       abs_tolerance = 1.0e-4)
 

@@ -62,7 +62,9 @@ subroutine lsmpi_init(OnMaster)
    call get_size_for_comm( MPI_COMM_LSDALTON, infpar%nodtot )
    !default number of nodes to be used with scalapack - can be changed
    infpar%ScalapackGroupSize = infpar%nodtot
-   infpar%ScalapackWorkaround = .FALSE.
+   infpar%ScalapackFORCEMEMDIST=.FALSE.
+   infpar%ScalapackFORCEMEMDISTnbast=-1
+   infpar%ScalapackMPIIO=.FALSE.
 #ifdef VAR_SCALAPACK  
    scalapack_mpi_set = .FALSE.
 #endif   
@@ -186,6 +188,8 @@ subroutine lsmpi_slave(comm)
          call MP2_integrals_and_amplitudes_workhorse_slave
       case(RIMP2INAMP);
          call RIMP2_integrals_and_amplitudes_slave
+      case(RIMP2INAMPAR);
+         call PerformAuxReduction_slave
       case(LSTHCRIMP2INAMP);
          call lsquit('No LSTHCRIMP2_integrals_and_amplitudes_slave',-1)
       case(RIMP2FULL);

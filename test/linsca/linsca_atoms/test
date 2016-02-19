@@ -13,13 +13,13 @@ f = Filter()
 f.add(string = 'Final HF energy',
       rel_tolerance = 1.0e-9)
 
-f.add(from_string = ' E(HF)',
-      num_lines    = 5,
+f.add(from_string = ' E(SCF)',
+      num_lines    = 3,
       rel_tolerance = 1.0e-6)
 
-f.add(from_string = ' Get Fock matrix number   2',
-      num_lines    = 9,
-      rel_tolerance = 1.0e-6)
+#f.add(from_string = ' Get Fock matrix number   2',
+#      num_lines    = 9,
+#      rel_tolerance = 1.0e-6)
 
 f.add(string = 'HOMO-LUMO Gap',
       rel_tolerance = 1.0e-9)
