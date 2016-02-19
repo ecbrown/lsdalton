@@ -33,14 +33,19 @@ contains
     real(realk), intent(inout) :: t_out(omega), w_out(omega)
     !local variables
     integer :: ix, jx, ax, bx, s, N_tot, N_virt, N_occ, alpha, iterations
-    integer :: xsize
+    integer :: xsize,xsize2,xsize3
     integer(kind=long) :: xsize8
-    integer, parameter :: xsize_max = 1024 !2048 !8192 !262144
+    integer :: xsize_max = 1024 !2048 !8192 !262144
     real(realk),pointer :: x(:)  
     real(realk) :: xmin, xmax, lsq_q1, lsq_q2, eps_aij, step
     real(realk) :: t(omega), w(omega)
     logical :: ACCEPTED
-    integer :: i,InitialGuessOption
+    integer :: i,InitialGuessOption,offset
+
+    do I=1,40
+       xsize_max = I*1024 !2048 !8192 !262144
+       if(xsize_max.GT.nocc+nvirt)EXIT
+    enddo
 
     N_tot = nlines
     N_occ = nocc
@@ -50,6 +55,7 @@ contains
     xmin = 2.0E0_realk*(eps(N_occ+1) - eps(N_occ))
     xmax = 2.0E0_realk*(eps(N_tot) - eps(1))
 
+!    print*,'xsize_max',xsize_max
 !    print*,'xmin',xmin
 !    print*,'xmax',xmax
 !    print*,'eps(N_occ+1)',eps(N_occ+1)
@@ -64,13 +70,17 @@ contains
     else
        xsize = xsize_max
        call mem_alloc(x,xsize,'LT:xB')
+       call buildXRed(N_occ,N_virt,N_tot,eps,x,xsize,xsize3)
+
+       xsize2 = xsize_max-(xsize3)
+       offset = xsize3
        ! check for fenceposts!
-       step = (xmax - xmin)/(xsize_max-1)
-       x(1) = xmin
-       x(xsize_max) = xmax
-       !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(s) SHARED(xmin,step,x)
-       do s = 1, xsize_max-2
-          x(s+1) = (xmin + s*step)
+       step = (xmax - xmin)/(xsize2-1)
+       x(offset+1) = xmin
+       x(xsize) = xmax
+       !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(s) SHARED(xmin,step,x,xsize2,offset)
+       do s = 1,xsize2-2
+          x(offset+s+1) = (xmin + s*step)
        end do
        !$OMP END PARALLEL DO
     end if
@@ -95,8 +105,7 @@ contains
 !       WRITE(*,*)'ACCEPTED'       
 !       WRITE(51,*)'ACCEPTED'       
        w_out(1:omega) =  w(1:omega)
-       ! Flip sign due to Thomas' convention
-       t_out(1:omega) = -t(1:omega)
+       t_out(1:omega) =  t(1:omega)
     ELSE
        call lsquit('Error Laplace quadrature grid',-1)       
     ENDIF
@@ -123,6 +132,25 @@ contains
     end do
     !$OMP END PARALLEL DO
   end subroutine buildX
+
+  subroutine buildXRed(N_occ,N_virt,N_tot,eps,x,xsize,xsize3)
+    implicit none
+    integer,intent(in) :: N_occ,N_virt,N_tot,xsize
+    real(realk),intent(in) :: eps(N_tot)
+    real(realk),intent(inout) :: x(xsize)
+    integer,intent(inout) :: xsize3
+    !local variables
+    integer :: ix,ax
+    !HOMO and all occ 
+    do ix = 1, N_occ
+       x(ix) = 2.0E0_realk*eps(N_occ+1) - 2.0E0_realk*eps(ix)
+    enddo
+    !LUMO and all virt 
+    do ax = 2, N_virt
+       x(ax+N_occ-1) = 2.0E0_realk*eps(N_occ+ax) - 2.0E0_realk*eps(N_occ)
+    enddo
+    xsize3 = N_occ + N_virt-1
+  end subroutine buildXRed
 
   ! ============================================================================ !
   ! exponents
@@ -893,10 +921,17 @@ contains
     K_Lap = omega ! The number of quadrature points (K_Lap=1,...,20)
     call Remez(K_Lap,EMin,EMax,Coeff,Demand,Inf)
 
+    !Laplace-transformed MP2 energies are calculated using 
+    !the scaled parameters 
+    !weightBar = weight/Emin 
+    !amplitudeBar = amplitude/Emin
+
+!    CALL DSCAL(2*K_Lap,EMin,Coeff,1)
+
     DO I=1,K_Lap
        Idx = 2*I-1
-       t_out(I) = Coeff(Idx)
-       w_out(I) = Coeff(Idx+1)
+       w_out(I) = Coeff(Idx)
+       t_out(I) = Coeff(Idx+1)
     ENDDO
 
   end subroutine get_minimax_fixed_laplace_quadrature_points
@@ -949,15 +984,23 @@ contains
     call Remez(K_Lap,EMin,EMax,Coeff,Demand,Inf)
     omega = K_Lap
 
+    !Laplace-transformed MP2 energies are calculated using 
+    !the scaled parameters 
+    !weightBar = weight/Emin 
+    !amplitudeBar = amplitude/Emin
+
+!    CALL DSCAL(2*K_Lap,EMin,Coeff,1)
+
     DO I=1,K_Lap
        Idx = 2*I-1
-       t_out(I) = Coeff(Idx)
-       w_out(I) = Coeff(Idx+1)
+       w_out(I) = Coeff(Idx)
+       t_out(I) = Coeff(Idx+1)
     ENDDO
     DO I=K_Lap+1,20
        t_out(I) = 0.0E0_realk
        w_out(I) = 0.0E0_realk
     ENDDO
+    
   end subroutine get_minimax_laplace_quadrature_points
 
 end MODULE LAPLACETRANSFORMMOD

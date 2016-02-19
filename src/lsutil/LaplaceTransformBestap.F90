@@ -267,8 +267,8 @@ Module LaplaceTransformBestapMod
     WRITE(IW,'()') 
     !                                                                       
     !     ===== Multiply the scaling parameter (EMinIv = 1/EMin) =====      
-    !                                                                       
-    CALL DSCAL(IDim,EMinIv,Coeff,1) 
+    !        
+!    CALL DSCAL(IDim,EMinIv,Coeff,1) 
     !                                                                       
   END SUBROUTINE Remez
 
@@ -289,7 +289,7 @@ Module LaplaceTransformBestapMod
     IMPLICIT DOUBLE PRECISION (A-H,O-Z) 
     !                                                                       
     DIMENSION Coeff(40) 
-    !                                                                       
+    !
     Dum = 0.0D+00 
     DO I=1,K 
        Idx = 2*I-1 

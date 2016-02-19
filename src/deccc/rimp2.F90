@@ -154,7 +154,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
    TYPE(MOLECULARORBITALINFO) :: orbitalInfo
    real(realk), pointer   :: work1(:),Etmp2222(:)
-   real(realk)            :: RCOND
+   real(realk)            :: RCOND,Emin,Emax
    integer(kind=ls_mpik)  :: COUNT,TAG,IERR,request,Receiver,sender,J,COUNT2
    real(realk) :: TS,TE,TS2,TE2,TS3,TE3,CPUTIME,WALLTIMESTART,WALLTIMEEND,WTIME
    real(realk) :: tcpu_start,twall_start, tcpu_end,twall_end,MemEstimate
@@ -177,9 +177,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    integer :: nepsLaplace
    integer :: nLaplace,LaplaceOpt
 ! Old Static values
-!   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ -0.003431, &
-!      & -0.023534, -0.088984, -0.275603, -0.757121, -1.906218, -4.485611, &
-!      & -10.008000, -21.491075, -45.877205 /)
+!   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ 0.003431, &
+!      & 0.023534, 0.088984, 0.275603, 0.757121, 1.906218, 4.485611, &
+!      & 10.008000, 21.491075, 45.877205 /)
    ! OpenACC cannot for some reason copyin a parameter
    !  real(realk),parameter,dimension(10) :: LaplaceW = (/ 0.009348, &
    !       & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
@@ -750,20 +750,27 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 #endif
 
    IF(PerformLaplace)THEN
-      nepsLaplace = nocc+nvirt
-      call mem_alloc(epsLaplace,nepsLaplace)
-      DO I=1,nocc
-         epsLaplace(I)=EVocc(I)
-      ENDDO
-      DO I=1,nvirt
-         epsLaplace(nocc+I)=EVvirt(I)
-      ENDDO
-      LaplaceOpt = 1
       call mem_alloc(LaplaceW,nLaplace,'RIMP2:LaplaceW')
       call mem_alloc(LaplaceAmp,nLaplace,'RIMP2:LaplaceAmp')
-      call get_laplace_quadrature_points(nepsLaplace,epsLaplace,&
-           & nLaplace,nocc,nvirt,LaplaceW,LaplaceAmp,LaplaceOpt)
-      call mem_dealloc(epsLaplace)
+      IF(.TRUE.)THEN
+         nepsLaplace = nocc+nvirt
+         call mem_alloc(epsLaplace,nepsLaplace)
+         DO I=1,nocc
+            epsLaplace(I)=EVocc(I)
+         ENDDO
+         DO I=1,nvirt
+            epsLaplace(nocc+I)=EVvirt(I)
+         ENDDO         
+         LaplaceOpt = 1
+         call get_laplace_quadrature_points(nepsLaplace,epsLaplace,&
+              & nLaplace,nocc,nvirt,LaplaceW,LaplaceAmp,LaplaceOpt)
+         call mem_dealloc(epsLaplace)
+      ELSE
+         Emin = 2.0E0_realk*(EVvirt(1) - EVocc(nocc))
+         Emax = 2.0E0_realk*(MAXVAL(EVvirt) - MINVAL(EVocc))
+         call get_minimax_fixed_laplace_quadrature_points(Emin,Emax,&
+              & nLaplace,LaplaceW,LaplaceAmp)
+      ENDIF
       !  tau(a,l) = exp(epsilon_A*amp_l)   !l is the laplace points
       call BuildTauVirt(TauVirt,nvirt,nLaplace,EVvirt,LaplaceAmp)
       !  tau(i,l) = exp(-epsilon_I*amp_l)   !l is the laplace points
@@ -2202,7 +2209,7 @@ subroutine BuildTauVirt(Tvirt,nvirt,nLaplace,EpsVirt,LaplaceAmp)
    !$OMP A) SHARED(nvirt,nLaplace,EpsVirt,LaplaceAmp,Tvirt)
    do L=1,nLaplace
       do A=1,nvirt
-         Tvirt(A,L) = exp(EpsVirt(A)*LaplaceAmp(L))
+         Tvirt(A,L) = exp(-EpsVirt(A)*LaplaceAmp(L))
       enddo
    enddo
    !$OMP END PARALLEL DO
@@ -2229,7 +2236,7 @@ subroutine BuildTauOcc(Tocc,nocc,nLaplace,EpsOcc,LaplaceAmp)
    !$OMP I) SHARED(nocc,nLaplace,EpsOcc,LaplaceAmp,Tocc)
    do L=1,nLaplace
       do I=1,nocc
-         Tocc(I,L) = exp(-EpsOcc(I)*LaplaceAmp(L))
+         Tocc(I,L) = exp(EpsOcc(I)*LaplaceAmp(L))
       enddo
    enddo
    !$OMP END PARALLEL DO
@@ -3427,9 +3434,9 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    !Laplace values
    integer :: nLaplace
    !old static values
-   !   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ -0.003431, &
-   !      & -0.023534, -0.088984, -0.275603, -0.757121, -1.906218, -4.485611, &
-   !      & -10.008000, -21.491075, -45.877205 /)
+   !   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ 0.003431, &
+   !      & 0.023534, 0.088984, 0.275603, 0.757121, 1.906218, 4.485611, &
+   !      & 10.008000, 21.491075, 45.877205 /)
    ! OpenACC cannot for some reason copyin a parameter
    !  real(realk),parameter,dimension(10) :: LaplaceW = (/ 0.009348, &
    !       & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
@@ -4329,9 +4336,9 @@ subroutine PerformAuxReduction(MyFragment)
    !Laplace values
    integer,parameter :: nLaplace=10
    real(realk),pointer :: Ealpha(:)
-   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ -0.003431, &
-      & -0.023534, -0.088984, -0.275603, -0.757121, -1.906218, -4.485611, &
-      & -10.008000, -21.491075, -45.877205 /)
+   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ 0.003431, &
+      & 0.023534, 0.088984, 0.275603, 0.757121, 1.906218, 4.485611, &
+      & 10.008000, 21.491075, 45.877205 /)
    ! OpenACC cannot for some reason copyin a parameter
    !  real(realk),parameter,dimension(10) :: LaplaceW = (/ 0.009348, &
    !       & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
