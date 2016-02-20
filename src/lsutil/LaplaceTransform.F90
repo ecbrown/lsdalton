@@ -35,7 +35,7 @@ contains
     integer :: ix, jx, ax, bx, s, N_tot, N_virt, N_occ, alpha, iterations
     integer :: xsize,xsize2,xsize3
     integer(kind=long) :: xsize8
-    integer :: xsize_max = 1024 !2048 !8192 !262144
+    integer :: xsize_max = 2048 !8192 !262144
     real(realk),pointer :: x(:)  
     real(realk) :: xmin, xmax, lsq_q1, lsq_q2, eps_aij, step
     real(realk) :: t(omega), w(omega)
@@ -70,10 +70,12 @@ contains
     else
        xsize = xsize_max
        call mem_alloc(x,xsize,'LT:xB')
-       call buildXRed(N_occ,N_virt,N_tot,eps,x,xsize,xsize3)
+!       call buildXRed(N_occ,N_virt,N_tot,eps,x,xsize,xsize3)
+!       xsize2 = xsize_max-(xsize3)
+!       offset = xsize3
+       xsize2 = xsize_max
+       offset = 0
 
-       xsize2 = xsize_max-(xsize3)
-       offset = xsize3
        ! check for fenceposts!
        step = (xmax - xmin)/(xsize2-1)
        x(offset+1) = xmin
@@ -209,10 +211,10 @@ contains
        call exponents(t_old, omega, xmin, xmax)
        call get_w0(w_old, t_old, omega, x, xsize)
        call q_error(q1_old, q2_old, w_old, t_old, omega, x, xsize)
-!       WRITE(*,*)'INITIAL q = ',q1_old
+!       WRITE(*,*)'INITIAL q = ',q1_old, q2_old
 !       WRITE(*,*)'INITIAL t = ',t_old
 !       WRITE(*,*)'INITIAL w = ',w_old 
-!       WRITE(51,*)'INITIAL q = ',q1_old
+!       WRITE(51,*)'INITIAL q = ',q1_old, q2_old
 !       WRITE(51,*)'INITIAL t = ',t_old 
 !       WRITE(51,*)'INITIAL w = ',w_old 
        ACCEPTED=.TRUE.
@@ -227,10 +229,10 @@ contains
        call get_minimax_fixed_laplace_quadrature_points(xmin,xmax, omega, w_old, t_old)
        call q_error(q1_old, q2_old, w_old, t_old, omega, x, xsize)
 
-!       WRITE(*,*)'INITIAL2 q = ',q1_old
+!       WRITE(*,*)'INITIAL2 q = ',q1_old, q2_old
 !       WRITE(*,*)'INITIAL2 t = ',t_old
 !       WRITE(*,*)'INITIAL2 w = ',w_old 
-!       WRITE(51,*)'INITIAL2 q = ',q1_old
+!       WRITE(51,*)'INITIAL2 q = ',q1_old, q2_old
 !       WRITE(51,*)'INITIAL2 t = ',t_old 
 !       WRITE(51,*)'INITIAL2 w = ',w_old 
        ACCEPTED=.TRUE.
@@ -332,8 +334,8 @@ contains
     real(realk), intent(in) :: x(xsize)
     real(realk), intent(inout) :: w(omega)
 
-    integer :: k, l, m, info0, info1, s
-    real(realk) :: x0
+    integer :: k, l, m, info0, info1, s,ix
+    real(realk) :: x0,tmpg
     real(realk),pointer :: g(:) !xsize
     real(realk) :: work(5*omega)
     real(realk) :: gradient(omega), eigvals(omega), tmp(omega)
@@ -353,11 +355,27 @@ contains
        work(:) = 0.0E0_realk
        g(:) = x(:)**2
 
-       do l = 1, omega
-          gradient(l) = 2.0E0_realk*sum(g(:)*exp(-t(l)*x(:))/x(:))
+       do l = 1, omega     
+          !gradient(l) = 2.0E0_realk*sum(g(:)*exp(-t(l)*x(:))/x(:))
+          TMPg = 0.0E0_realk
+          !$OMP PARALLEL DO DEFAULT(none) PRIVATE(ix) SHARED(xsize,&
+          !$OMP g,t,x,l) REDUCTION(+:TMPg)
+          do ix = 1,xsize
+             TMPg = TMPg + g(ix)*exp(-t(l)*x(ix))/x(ix)
+          enddo
+          !$OMP END PARALLEL DO
+          gradient(l) = 2.0E0_realk*TMPg
           eigvals(l) = 0.0E0_realk
           do m = l, omega
-             hessian(l, m) = 2.0E0_realk*sum(g(:)*exp(-x*(t(l) + t(m))))
+             !hessian(l, m) = 2.0E0_realk*sum(g(:)*exp(-x*(t(l) + t(m))))
+             TMPg = 0.0E0_realk
+             !$OMP PARALLEL DO DEFAULT(none) PRIVATE(ix) SHARED(xsize,&
+             !$OMP g,t,x,l,m) REDUCTION(+:TMPg)
+             do ix = 1,xsize
+                TMPg = TMPg + g(ix)*exp(-x(ix)*(t(l) + t(m)))
+             enddo
+             !$OMP END PARALLEL DO
+             hessian(l, m) = 2.0E0_realk*TMPg
              hessian(m, l) = hessian(l, m)
           end do
        end do
@@ -425,6 +443,8 @@ contains
        end do
 
        if (kosher_input_p) then
+          !$OMP PARALLEL DO DEFAULT(none) PRIVATE(s,j_ks,k,l,j_ls) SHARED(xsize,&
+          !$OMP omega,t,x,w) REDUCTION(+:A,b)
           do s = 1, xsize
              do k = 1, omega
                 j_ks = exp(-t(k)*x(s))
@@ -436,6 +456,7 @@ contains
                 end do
              end do
           end do
+          !$OMP END PARALLEL DO
           A_p(:, :) = A(:, :)
           do k = 1, omega
              A_p(k, k) = A_p(k, k) + lambda*A_p(k, k)
@@ -632,6 +653,8 @@ contains
        end do
 
        if (kosher_input_p) then
+          !$OMP PARALLEL DO DEFAULT(none) PRIVATE(s,j_ks,k,l,j_ls) SHARED(xsize,&
+          !$OMP omega,t,x,w) REDUCTION(+:A,b)
           do s = 1, xsize
              do k = 1, omega
                 j_ks = -x(s)*w(k)*exp(-t(k)*x(s))
@@ -643,6 +666,7 @@ contains
                 end do
              end do
           end do
+          !$OMP END PARALLEL DO
           A_p(:, :) = A(:, :)
           do k = 1, omega
              A_p(k, k) = A_p(k, k) + lambda*A_p(k, k)
@@ -875,11 +899,14 @@ contains
 
     lsq_q1 = 0.0E0_realk
     lsq_q2 = 0.0E0_realk
+    !$OMP PARALLEL DO DEFAULT(none) PRIVATE(s,q) SHARED(xsize,&
+    !$OMP w,t,x) REDUCTION(+:lsq_q1,lsq_q2)
     do s = 1, xsize
        q = (sum(w(:)*exp(-t(:)*x(s))) - 1.0E0_realk/x(s))**2
        lsq_q1 = lsq_q1 + q
        lsq_q2 = lsq_q2 + q*x(s)**2
     end do
+    !$OMP END PARALLEL DO
     lsq_q1 = sqrt(lsq_q1/xsize)
     lsq_q2 = sqrt(lsq_q2/xsize)
 
@@ -933,6 +960,10 @@ contains
        w_out(I) = Coeff(Idx)
        t_out(I) = Coeff(Idx+1)
     ENDDO
+!    WRITE(*,*)'MINIA: t = ',t_out 
+!    WRITE(*,*)'MINIA: w = ',w_out 
+!    WRITE(51,*)'MINIA: t = ',t_out 
+!    WRITE(51,*)'MINIA: w = ',w_out 
 
   end subroutine get_minimax_fixed_laplace_quadrature_points
 
@@ -1000,6 +1031,10 @@ contains
        t_out(I) = 0.0E0_realk
        w_out(I) = 0.0E0_realk
     ENDDO
+!    WRITE(*,*)'MINIB: t = ',t_out 
+!    WRITE(*,*)'MINIB: w = ',w_out 
+!    WRITE(51,*)'MINIB: t = ',t_out 
+!    WRITE(51,*)'MINIB: w = ',w_out 
     
   end subroutine get_minimax_laplace_quadrature_points
 

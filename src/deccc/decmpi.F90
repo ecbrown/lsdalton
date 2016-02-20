@@ -2722,6 +2722,7 @@ contains
     call ls_mpi_buffer(DECinfo%RIMP2_lowdin,Master)
     call ls_mpi_buffer(DECinfo%RIMP2_Laplace,Master)
     call ls_mpi_buffer(DECinfo%RIMP2_nLaplace,Master)
+    call ls_mpi_buffer(DECinfo%MinimaxLaplace,Master)
     call ls_mpi_buffer(DECinfo%RIMP2_deactivateopenmp,Master)
     call ls_mpi_buffer(DECitem%DFTreference,Master)
     call ls_mpi_buffer(DECitem%mpisplit,Master)

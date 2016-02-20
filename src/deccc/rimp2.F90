@@ -752,7 +752,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    IF(PerformLaplace)THEN
       call mem_alloc(LaplaceW,nLaplace,'RIMP2:LaplaceW')
       call mem_alloc(LaplaceAmp,nLaplace,'RIMP2:LaplaceAmp')
-      IF(.TRUE.)THEN
+      IF(.NOT.DECinfo%minimaxLaplace)THEN
          nepsLaplace = nocc+nvirt
          call mem_alloc(epsLaplace,nepsLaplace)
          DO I=1,nocc
@@ -761,7 +761,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          DO I=1,nvirt
             epsLaplace(nocc+I)=EVvirt(I)
          ENDDO         
-         LaplaceOpt = 1
+         LaplaceOpt = 2
          call get_laplace_quadrature_points(nepsLaplace,epsLaplace,&
               & nLaplace,nocc,nvirt,LaplaceW,LaplaceAmp,LaplaceOpt)
          call mem_dealloc(epsLaplace)

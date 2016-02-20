@@ -541,6 +541,8 @@ contains
           DECinfo%RIMP2_lowdin        = .false.
        case('.RIMP2_LAPLACE')
           DECinfo%RIMP2_Laplace       = .true.
+       case('.RIMP2_MINIMAX')
+          DECinfo%MinimaxLaplace      = .true.
        case('.RIMP2_NLAPLACE')
           read(input,*) DECinfo%RIMP2_nLaplace
        case('.RIMP2_NOOMP')
