@@ -34,6 +34,7 @@ module matrix_operations_pdmm
 #ifdef VAR_ENABLE_TENSORS
   use lsparameters
   use memory_handling
+  use background_buffer_module
   use matrix_module,only: matrix
 !  use LSmatrix_type
   use precision
@@ -504,16 +505,9 @@ contains
     integer :: nrow, ncol
 
     ! Initialize tmp like A
-    call tensor_minit(tmp,&
-       &        pdmm_Marray(A%PDMID)%p%dims,&
-       &    int(pdmm_Marray(A%PDMID)%p%mode),&
-       &tdims = int(pdmm_Marray(A%PDMID)%p%tdim),&
-       &atype = pdmm_Marray(A%PDMID)%p%atype,&
-       &fo    = int(pdmm_Marray(A%PDMID)%p%offset))
+    call tensor_init(tmp,pdmm_Marray(A%PDMID)%p)!,bg=mem_is_background_buf_init())
 
-    call tensor_cp_data(pdmm_Marray(A%PDMID)%p,tmp)
-
-    call tensor_hmul(tmp,pdmm_Marray(B%PDMID)%p,pre1=alpha)
+    call tensor_hmul(alpha,tmp,pdmm_Marray(B%PDMID)%p)
     
     call tensor_add(pdmm_Marray(C%PDMID)%p,alpha,tmp,a=beta)
 
