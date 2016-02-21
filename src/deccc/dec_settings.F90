@@ -920,7 +920,7 @@ contains
      ! If we are here it's because a LoFEx 
      ! calcualtion will be run
      DECinfo%do_lofex = .true.
-     DECinfo%decco = .true. ! decco is needed by lofex
+     !DECinfo%decco = .true. ! decco is needed by lofex
 
      do ! loop over input keywords
 
@@ -1169,6 +1169,9 @@ contains
 
       ! check if absolute orbitals is required based on the requested list
       DECinfo%use_abs_overlap=((DECinfo%lofex%list==1))
+
+      ! use DECCO with LOFEX except with list 5 (ATOMIC EXTENT)
+      DEcinfo%decco = ((DECinfo%lofex%list/=5))
 
       ! Avoid distribution of full molecule quantities
       DECinfo%force_distribution      = .true.
@@ -1752,6 +1755,7 @@ contains
     case('DISTANCE');    listnumber = 2
     case('LOWDIST1');    listnumber = 3
     case('LOWDIST2');    listnumber = 4
+    case('ATOMIC_EXTENT');    listnumber = 5
     case default
        print *, 'LoFEx list not found: ', myword
        write(DECinfo%output,*)'LoFEx list not found: ', myword
@@ -1760,6 +1764,7 @@ contains
        write(DECinfo%output,*)'DISTANCE'
        write(DECinfo%output,*)'LOWDIST1'
        write(DECinfo%output,*)'LOWDIST2'
+       write(DECinfo%output,*)'ATOMIC_EXTENT'
        call lsquit('Requested LoFEx list not found!',-1)
     end SELECT
 

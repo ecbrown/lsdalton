@@ -4558,6 +4558,9 @@ end subroutine AddF12CcouplingCorrection
         call get_lofex_lowdist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos, &
            & mylsitem,list=priority_list)
 
+     case(5)
+        ! do nothing here, we are not relying on a list bu on the atomic extent
+
      case default
         call lsquit("ERROR(lofex_fragment_driver): lofex_list not defined",output)
      end select
@@ -4572,9 +4575,32 @@ end subroutine AddF12CcouplingCorrection
      !
      ! Get first MOS and corresponding excitation energy
      iter=1
-     call lofex_init_fragment(nato,nfco,nocc,nvir,norb,track_ntos,priority_list, &
-        & occ_list,vir_list,central_site,OccOrbitals,virOrbitals,mymolecule, &
-        & mylsitem,fragment,full_mol)
+     select case(DECinfo%lofex%list)
+     case(5)
+        call lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
+           & vir_list,OccOrbitals,virOrbitals,mymolecule,fragment)
+     case default
+        call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,track_ntos, &
+           & priority_list,occ_list,vir_list)
+     end select
+
+
+     ! Initialize fragment
+     ! -------------------
+     call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
+        & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
+      
+      
+     ! Print some information
+     ! ----------------------
+     full_mol = ((count(occ_list) + count(vir_list)) >= (nvir + nocc - nfco) )
+     if (full_mol) then
+        write(output,'(/x,a)') "WARNING: LoFEx fragment include full molecule!!"
+     end if
+     write(output,'(/x,a,i4,a)') "LOFEX: fragment nocc: ", fragment%noccAOS
+     write(output,'(x,a,i4,a)')  "LOFEX: fragment nvir: ", fragment%nvirtAOS
+     write(output,'(x,a,i4,a)')  "LOFEX: fragment nbas: ", fragment%nbasis
+     write(output,'(x,a,i4,a/)') "LOFEX: fragment naux: ", fragment%nauxbasis
 
 
      ! Solve amplitudes and eigenvalue equation for fragment
@@ -4621,10 +4647,33 @@ end subroutine AddF12CcouplingCorrection
 
         ! Get new MOS and initialize fragment
         ! -----------------------------------
-        call lofex_init_fragment(nato,nfco,nocc,nvir,norb,track_ntos,priority_list, &
-           & occ_list,vir_list,central_site,OccOrbitals,virOrbitals,mymolecule, &
-           & mylsitem,fragment,full_mol)
+        select case(DECinfo%lofex%list)
+        case(5)
+           call lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
+              & vir_list,OccOrbitals,virOrbitals,mymolecule,fragment)
+        case default
+           call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,track_ntos, &
+              & priority_list,occ_list,vir_list)
+        end select
 
+
+        ! Initialize fragment
+        ! -------------------
+        call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
+           & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
+         
+         
+        ! Print some information
+        ! ----------------------
+        full_mol = ((count(occ_list) + count(vir_list)) >= (nvir + nocc - nfco) )
+        if (full_mol) then
+           write(output,'(/x,a)') "WARNING: LoFEx fragment include full molecule!!"
+        end if
+        write(output,'(/x,a,i4,a)') "LOFEX: fragment nocc: ", fragment%noccAOS
+        write(output,'(x,a,i4,a)')  "LOFEX: fragment nvir: ", fragment%nvirtAOS
+        write(output,'(x,a,i4,a)')  "LOFEX: fragment nbas: ", fragment%nbasis
+        write(output,'(x,a,i4,a/)') "LOFEX: fragment naux: ", fragment%nauxbasis
+      
 
         ! Solve amplitudes and eigenvalue equation for fragment
         ! -----------------------------------------------------
@@ -4683,9 +4732,8 @@ end subroutine AddF12CcouplingCorrection
   !> \brief:  Get MOS for specific iteration and initialize fragment
   !> \author: Pablo Baudin
   !> \date:   Feb. 2016
-  subroutine lofex_init_fragment(nato,nfco,nocc,nvir,norb,track_ntos, &
-     & priority_list,occ_list,vir_list,central_site,OccOrbitals,virOrbitals, &
-     & mymolecule,mylsitem,fragment,full_mol)
+  subroutine lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,track_ntos, &
+        & priority_list,occ_list,vir_list)
 
      implicit none
 
@@ -4697,20 +4745,6 @@ end subroutine AddF12CcouplingCorrection
      real(realk), intent(in) :: priority_list(norb)
      !> orbitals included in fragment
      logical, intent(inout) :: occ_list(nocc), vir_list(nvir)
-     !> index of occupied NTO
-     integer, intent(in) :: central_site
-     !> Occupied orbitals in DEC format
-     type(decorbital), intent(in) :: OccOrbitals(:)
-     !> virtual orbitals in DEC format
-     type(decorbital), intent(in) :: VirOrbitals(:)
-     !> Full molecule info
-     type(fullmolecule), intent(in) :: MyMolecule
-     !> Integral info
-     type(lsitem), intent(inout) :: mylsitem
-     !> Main LoFEx fragment
-     type(decfrag), intent(inout) :: fragment
-     !> Is the full molecule included
-     logical, intent(inout) :: full_mol
 
      !> local variables
      integer :: nincl, norb_in_mos, j, k, output
@@ -4766,24 +4800,104 @@ end subroutine AddF12CcouplingCorrection
      end if
       
 
-     ! Initialize fragment
-     ! -------------------
-     call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
-        & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
-      
+  end subroutine lofex_set_orbital_space1
 
-     ! Print some information
-     ! ----------------------
-     full_mol = ((count(occ_list) + count(vir_list)) >= (nvir + nocc - nfco) )
-     if (full_mol) then
-        write(output,'(/x,a)') "WARNING: LoFEx fragment include full molecule!!"
+
+
+  subroutine lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
+        & vir_list,OccOrbitals,virOrbitals,mymolecule,fragment)
+
+     implicit none
+
+     !> dimenssions
+     integer, intent(in) :: nato, nfco, nocc, nvir, norb
+     !> orbitals included in fragment
+     logical, intent(inout) :: occ_list(nocc), vir_list(nvir)
+     !> Occupied orbitals in DEC format
+     type(decorbital), intent(in) :: OccOrbitals(nocc)
+     !> virtual orbitals in DEC format
+     type(decorbital), intent(in) :: VirOrbitals(nvir)
+     !> Full molecule info
+     type(fullmolecule), intent(in) :: MyMolecule
+     !> Main LoFEx fragment
+     type(decfrag), intent(inout) :: fragment
+
+     !> local variables
+     integer :: nincl, norb_in_mos, i, j, k, ncount, idx, check
+     logical, pointer :: atomic_extent(:)
+
+     ! get list of atoms in atomic extent
+     call mem_alloc(atomic_extent,nato)
+     atomic_extent = .false.
+
+     ! current number of orbitals in fragment
+     check = count(occ_list) + count(vir_list)
+
+     ! loop over occ orbitals included in previous fragment
+     do k=nfco+1,nocc
+
+        ! if orbital not included: cycle
+        if (.not.occ_list(k)) cycle
+
+        ! loop over atomic orbitals used for orbital k
+        do i=1,OccOrbitals(k)%numberofaos
+           idx = OccOrbitals(k)%aos(i)
+
+           ! find atom
+           ncount = 0
+           find_atom1: do j=1,nato
+              ncount = ncount + mymolecule%atom_size(j)
+              if (ncount>=idx) then
+                 atomic_extent(j) = .true.
+                 exit find_atom1
+              end if
+           end do find_atom1
+
+        end do
+     end do
+
+     ! loop over vir orbitals included in previous fragment
+     do k=1,nvir
+
+        ! if orbital not included: cycle
+        if (.not.vir_list(k)) cycle
+
+        ! loop over atomic orbitals used for orbital k
+        do i=1,VirOrbitals(k)%numberofaos
+           idx = VirOrbitals(k)%aos(i)
+
+           ! find atom
+           ncount = 0
+           find_atom2: do j=1,nato
+              ncount = ncount + mymolecule%atom_size(j)
+              if (ncount>=idx) then
+                 atomic_extent(j) = .true.
+                 exit find_atom2
+              end if
+           end do find_atom2
+
+        end do
+     end do
+
+     ! loop over occ orbitals and include those assigned to selected atoms
+     do i=nfco+1,nocc
+        if (atomic_extent(occorbitals(i)%centralatom)) then
+           occ_list(i) = .true.
+        end if
+     end do
+     ! loop over vir orbitals and include those assigned to selected atoms
+     do i=1,nvir
+        if (atomic_extent(virorbitals(i)%centralatom)) then
+           vir_list(i) = .true.
+        end if
+     end do
+
+     ! check that more orbitals were included
+     if (check >= count(occ_list) + count(vir_list)) then
+        call lsquit("LOFEX: MOS constant. Decrease .SIMPLEORBITALTHRESH or &
+           & use a different .LIST under *LOFEX",DECinfo%output)
      end if
-     write(output,'(/x,a,i4,a)') "LOFEX: fragment nocc: ", fragment%noccAOS
-     write(output,'(x,a,i4,a)')  "LOFEX: fragment nvir: ", fragment%nvirtAOS
-     write(output,'(x,a,i4,a)')  "LOFEX: fragment nbas: ", fragment%nbasis
-     write(output,'(x,a,i4,a/)') "LOFEX: fragment naux: ", fragment%nauxbasis
-      
-  end subroutine lofex_init_fragment
 
+  end subroutine lofex_set_orbital_space2
 
 end module fragment_energy_module
