@@ -2031,9 +2031,9 @@ contains
 
     !convert the parallel distributed quantities to local quantities, this is
     !essentially a copying if the tensors are not parallel distributed
-    call tensor_minit(Tai_local,[nvirt,nocc],2,atype="LDAR")
+    call tensor_minit(Tai_local,[nvirt,nocc],2,Ttype=TT_DenseTensor)
     call tensor_add(Tai_local,1.0E0_realk,Tai,a=0.0E0_realk)
-    call tensor_minit(Taibj_local,[nvirt,nocc,nvirt,nocc],4,atype="LDAR")
+    call tensor_minit(Taibj_local,[nvirt,nocc,nvirt,nocc],4,Ttype=TT_DenseTensor)
     call tensor_add(Taibj_local,1.0E0_realk,Taibj,a=0.0E0_realk)
 
     call tensor_free(Taibj)

@@ -5103,11 +5103,11 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
    nnod = infpar%lg_nodtot
    mode = MPI_MODE_NOCHECK
    if(.not.local.and.me == infpar%master)call get_slaves_to_simple_par_mp2_res(omega2,iajb,t2,oof,vvf,iter)
-   omega2%access_type = AT_ALL_ACCESS
-   iajb%access_type   = AT_ALL_ACCESS
-   t2%access_type     = AT_ALL_ACCESS
-   oof%access_type    = AT_ALL_ACCESS
-   vvf%access_type    = AT_ALL_ACCESS
+   omega2%access_type = AT_All
+   iajb%access_type   = AT_All
+   t2%access_type     = AT_All
+   oof%access_type    = AT_All
+   vvf%access_type    = AT_All
    if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
 #endif
 
@@ -5127,10 +5127,10 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
    call tensor_contract(omega2,'Omega(abij)+=alpha*t2(abik)F(kj)',t2,oof,alpha=-1.0E0_realk,force_sync=.true.)
 
 !#ifdef VAR_PGI
-   call tensor_ainit(Pijab_om2,tensor_get_dims(omega2),4,local=local,tdims=tensor_get_tdim(omega2),atype="TDAR",&
+   call tensor_ainit(Pijab_om2,tensor_get_dims(omega2),4,local=local,tdims=tensor_get_tdim(omega2),Ttype=TT_TiledDistributedTensor,&
       &fo=int(omega2%offset,kind=tensor_int),bg=bg)
 !#else
-!   call tensor_ainit(Pijab_om2,omega2%get_dims(),4,local=local,tdims=omega2%get_tdim(),atype="TDAR",&
+!   call tensor_ainit(Pijab_om2,omega2%get_dims(),4,local=local,tdims=omega2%get_tdim(),Ttype=TT_TiledDistributedTensor,&
 !      &fo=int(omega2%offset,kind=tensor_int),bg=bg)
 !#endif
 
@@ -5155,11 +5155,11 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
 
 #ifdef VAR_MPI
    if(.not.local) call tensor_unlock_local_wins(omega2)
-   omega2%access_type = AT_MASTER_ACCESS
-   iajb%access_type   = AT_MASTER_ACCESS
-   t2%access_type     = AT_MASTER_ACCESS
-   oof%access_type    = AT_MASTER_ACCESS
-   vvf%access_type    = AT_MASTER_ACCESS
+   omega2%access_type = AT_Master
+   iajb%access_type   = AT_Master
+   t2%access_type     = AT_Master
+   oof%access_type    = AT_Master
+   vvf%access_type    = AT_Master
 #endif
 
    call tensor_free(Pijab_om2)

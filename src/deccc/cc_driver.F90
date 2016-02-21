@@ -2420,11 +2420,11 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          & supplied, but vovo is not initialized",-1)
       endif
 !#ifdef VAR_PGI
-      if(VOVO%itype == TT_TILED_DIST .and.(tensor_get_tdim_idx(VOVO,1)/=vs .or. tensor_get_tdim_idx(VOVO,2)/=os))then
+      if(VOVO%itype == TT_TiledDistributedTensor .and.(tensor_get_tdim_idx(VOVO,1)/=vs .or. tensor_get_tdim_idx(VOVO,2)/=os))then
          call lsquit("ERROR(ccsolver_par): distribution of VOVO not fit for solver",-1)
       endif
 !#else
-!      if(VOVO%itype == TT_TILED_DIST .and.(VOVO%get_tdim_idx(1)/=vs .or.  VOVO%get_tdim_idx(2)/=os))then
+!      if(VOVO%itype == TT_TiledDistributedTensor .and.(VOVO%get_tdim_idx(1)/=vs .or.  VOVO%get_tdim_idx(2)/=os))then
 !         call lsquit("ERROR(ccsolver_par): distribution of VOVO not fit for solver",-1)
 !      endif
 !#endif
@@ -2444,8 +2444,8 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    call mem_alloc( vvfock_d, nv, nv )
    !call tensor_minit(Uo,   [no,no],  2, local=local, atype="TDPD", tdims = [os,os] )
    !call tensor_minit(Uv,   [nv,nv],  2, local=local, atype="TDPD", tdims = [vs,vs] )
-   call tensor_minit(Uo,   [no,no],  2, local=local, atype="REAR", tdims = [os,os] )
-   call tensor_minit(Uv,   [nv,nv],  2, local=local, atype="REAR", tdims = [vs,vs] )
+   call tensor_minit(Uo,   [no,no],  2, local=local, Ttype=TT_DenseReplicatedTensor, tdims = [os,os] )
+   call tensor_minit(Uv,   [nv,nv],  2, local=local, Ttype=TT_DenseReplicatedTensor, tdims = [vs,vs] )
    call tensor_minit( oo_fock, [no,no], 2, bg=bg )
    call tensor_minit( vv_fock, [nv,nv], 2, bg=bg )
 
@@ -2536,8 +2536,8 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    endif
 
    ! create transformation matrices in array form
-   call tensor_minit( Co , occ_dims, 2, local=local, atype="REAR", bg=bg )
-   call tensor_minit( Cv , virt_dims,2, local=local, atype="REAR", bg=bg )
+   call tensor_minit( Co , occ_dims, 2, local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
+   call tensor_minit( Cv , virt_dims,2, local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
 
    call tensor_convert( Co_d, Co )
    call tensor_convert( Cv_d, Cv )

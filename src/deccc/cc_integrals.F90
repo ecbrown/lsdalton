@@ -2177,7 +2177,7 @@ contains
 
        ncopy = dimQ*(dimQ+1)/2 + (ntot*(ntot-1)/2 + ntot-1)*(dimQ*(dimQ+1)/2)
        ! accumulate tile
-       if (nnod>1.and.pack_gmo%itype==TT_TILED_DIST) then
+       if (nnod>1.and.pack_gmo%itype==TT_TiledDistributedTensor) then
           call time_start_phase(PHASE_COMM)
 #ifdef VAR_MPI
           call tensor_acc_tile(pack_gmo,tile,w1(1:ncopy),ncopy)
@@ -2579,11 +2579,11 @@ contains
 
 
     if(.not.local)then
-       integral%access_type = AT_ALL_ACCESS
-       trafo1%access_type   = AT_ALL_ACCESS
-       trafo2%access_type   = AT_ALL_ACCESS
-       trafo3%access_type   = AT_ALL_ACCESS
-       trafo4%access_type   = AT_ALL_ACCESS
+       integral%access_type = AT_All
+       trafo1%access_type   = AT_All
+       trafo2%access_type   = AT_All
+       trafo3%access_type   = AT_All
+       trafo4%access_type   = AT_All
 #ifdef VAR_MPI
        call time_start_phase( PHASE_COMM )
        call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
@@ -2728,9 +2728,9 @@ contains
        doscreen = mylsitem%setting%SCHEME%CS_SCREEN.OR.mylsitem%setting%SCHEME%PS_SCREEN
 
 
-       call tensor_ainit( t1_par, [nb,n1], 2, local=local, atype="TDAR", tdims=[bs,n1s] )
+       call tensor_ainit( t1_par, [nb,n1], 2, local=local, Ttype=TT_TiledDistributedTensor, tdims=[bs,n1s] )
        call tensor_convert(trafo1%elm1,t1_par)
-       call tensor_ainit( t2_par, [nb,n2], 2, local=local, atype="TDAR", tdims=[bs,n2s] )
+       call tensor_ainit( t2_par, [nb,n2], 2, local=local, Ttype=TT_TiledDistributedTensor, tdims=[bs,n2s] )
        call tensor_convert(trafo2%elm1,t2_par)
 
        nbatchesAlpha = nb / MaxActualDimAlpha
@@ -3220,7 +3220,7 @@ contains
           endif
           
           call time_start_phase(PHASE_WORK, twall = time_t4fg )
-          call tensor_ainit(t4_fg, [lg,n4], 2, local=local, atype="TDAR", tdims=[gs,n4s])
+          call tensor_ainit(t4_fg, [lg,n4], 2, local=local, Ttype=TT_TiledDistributedTensor, tdims=[gs,n4s])
           call copy_stripe_from_full_matrix(trafo4%elm1,w1,fg,lg,nb,n4)
           call tensor_convert(w1,t4_fg)
           call time_start_phase(PHASE_WORK, ttot = time_t4fg )
@@ -3242,14 +3242,14 @@ contains
           myload = myload + la * lg
 
           call time_start_phase(PHASE_WORK, twall = time_t3fa )
-          call tensor_ainit(t3_fa, [la,n3], 2, local=local, atype="TDAR", tdims=[as,n3s])
+          call tensor_ainit(t3_fa, [la,n3], 2, local=local, Ttype=TT_TiledDistributedTensor, tdims=[as,n3s])
           call copy_stripe_from_full_matrix(trafo3%elm1,w1,fa,la,nb,n3)
           call tensor_convert(w1,t3_fa)
           call time_start_phase(PHASE_WORK, ttot = time_t3fa )
           time_t3fa_tot = time_t3fa_tot + time_t3fa
 
           call time_start_phase(PHASE_WORK, twall = time_int1 )
-          call tensor_ainit(Cint, [nb,nb,la,lg], 4, local=local, atype="TDAR", tdims=[bs,bs,as,gs])
+          call tensor_ainit(Cint, [nb,nb,la,lg], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[bs,bs,as,gs])
 
 !#ifdef VAR_PGI
           do i = 1, Cint%nlti
@@ -3293,7 +3293,7 @@ contains
           !call print_norm(Cint,"Integral",print_on_rank=0)
 
           call time_start_phase(PHASE_WORK, twall = time_cont1 )
-          call tensor_ainit( int1, [nb,la,lg,n1], 4, local=local, atype="TDAR", tdims=[bs,as,gs,n1s] )
+          call tensor_ainit( int1, [nb,la,lg,n1], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[bs,as,gs,n1s] )
           order4 = [2,3,4,1]
           call tensor_contract( 1.0E0_realk, t1_par,Cint,[1],[1],1,0.0E0_realk, int1, order4, &
              & force_sync=.true.,wrk=w1,iwrk=w1size)
@@ -3303,7 +3303,7 @@ contains
           !call print_norm(int1,"int1",print_on_rank=0)
 
           call time_start_phase(PHASE_WORK, twall = time_cont2 )
-          call tensor_ainit( int2, [la,lg,n1,n2], 4, local=local, atype="TDAR", tdims=[as,gs,n1s,n2s] )
+          call tensor_ainit( int2, [la,lg,n1,n2], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[as,gs,n1s,n2s] )
           call tensor_free( Cint )
           order4 = [2,3,4,1]
           call tensor_contract( 1.0E0_realk, t2_par,int1,[1],[1],1,0.0E0_realk, int2, order4, &
@@ -3314,7 +3314,7 @@ contains
           !call print_norm(int2,"int2",print_on_rank=0)
 
           call time_start_phase(PHASE_WORK, twall = time_cont3 )
-          call tensor_ainit( int3, [lg,n1,n2,n3], 4, local=local, atype="TDAR", tdims=[gs,n1s,n2s,n3s] )
+          call tensor_ainit( int3, [lg,n1,n2,n3], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[gs,n1s,n2s,n3s] )
           call tensor_free(int1)
           order4 = [2,3,4,1]
           call tensor_contract( 1.0E0_realk, t3_fa,int2,[1],[1],1,0.0E0_realk, int3, order4, &
@@ -3597,11 +3597,11 @@ contains
     endif
 
     if(.not.local)then
-       integral%access_type = AT_MASTER_ACCESS
-       trafo1%access_type = AT_MASTER_ACCESS
-       trafo2%access_type = AT_MASTER_ACCESS
-       trafo3%access_type = AT_MASTER_ACCESS
-       trafo4%access_type = AT_MASTER_ACCESS
+       integral%access_type = AT_Master
+       trafo1%access_type = AT_Master
+       trafo2%access_type = AT_Master
+       trafo3%access_type = AT_Master
+       trafo4%access_type = AT_Master
     endif
 
 

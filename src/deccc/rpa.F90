@@ -488,11 +488,11 @@ contains
    nnod = infpar%lg_nodtot
    mode = MPI_MODE_NOCHECK
    if(.not.local.and.me == infpar%master)call rpa_fock_communicate_data(t2,omega2,iajb,oof,vvf,no,nv)
-   omega2%access_type = AT_ALL_ACCESS
-   iajb%access_type   = AT_ALL_ACCESS
-   t2%access_type     = AT_ALL_ACCESS
-   oof%access_type    = AT_ALL_ACCESS
-   vvf%access_type    = AT_ALL_ACCESS
+   omega2%access_type = AT_All
+   iajb%access_type   = AT_All
+   t2%access_type     = AT_All
+   oof%access_type    = AT_All
+   vvf%access_type    = AT_All
    if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
     write(*,*) 'Total nodes in fock_para',nnod,'from',me
 #endif
@@ -502,8 +502,8 @@ contains
    no = tensor_get_dims_idx(iajb,1)
    nv = tensor_get_dims_idx(iajb,2)
 
-   call tensor_ainit(E1,[nv,nv],2,tdims = [vs,vs],local=local, atype="TDAR")
-   call tensor_ainit(E2,[no,no],2,tdims = [os,os],local=local, atype="TDAR")
+   call tensor_ainit(E1,[nv,nv],2,tdims = [vs,vs],local=local, Ttype=TT_TiledDistributedTensor)
+   call tensor_ainit(E2,[no,no],2,tdims = [os,os],local=local, Ttype=TT_TiledDistributedTensor)
 
    call tensor_cp_data(vvf,E1)
    call tensor_cp_data(oof,E2)
@@ -518,7 +518,7 @@ contains
 
 
    call tensor_ainit(Pijab_om2,tensor_get_dims(omega2),4,local=local,tdims=int(tensor_get_tdim(omega2),kind=tensor_int),&
-      &atype="TDAR",fo=int(omega2%offset,kind=tensor_int))
+      &Ttype=TT_TiledDistributedTensor,fo=int(omega2%offset,kind=tensor_int))
 
    call tensor_free(E1)
    call tensor_free(E2)
@@ -545,11 +545,11 @@ contains
 
 #ifdef VAR_MPI
    if(.not.local) call tensor_unlock_local_wins(omega2)
-   omega2%access_type = AT_MASTER_ACCESS
-   iajb%access_type   = AT_MASTER_ACCESS
-   t2%access_type     = AT_MASTER_ACCESS
-   oof%access_type    = AT_MASTER_ACCESS
-   vvf%access_type    = AT_MASTER_ACCESS
+   omega2%access_type = AT_Master
+   iajb%access_type   = AT_Master
+   t2%access_type     = AT_Master
+   oof%access_type    = AT_Master
+   vvf%access_type    = AT_Master
 #endif
 
    call tensor_free(Pijab_om2)
@@ -924,11 +924,11 @@ contains
    nnod = infpar%lg_nodtot
    mode = MPI_MODE_NOCHECK
    if(.not.local.and.me == infpar%master)call rpa_residual_communicate_data(t2,omega2,iajb,oof,vvf,no,nv)
-   omega2%access_type = AT_ALL_ACCESS
-   iajb%access_type   = AT_ALL_ACCESS
-   t2%access_type     = AT_ALL_ACCESS
-   oof%access_type    = AT_ALL_ACCESS
-   vvf%access_type    = AT_ALL_ACCESS
+   omega2%access_type = AT_All
+   iajb%access_type   = AT_All
+   t2%access_type     = AT_All
+   oof%access_type    = AT_All
+   vvf%access_type    = AT_All
    if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
     !write(*,*) 'Total nodes in fock_para',nnod,'from',me
    os     = tensor_get_tdim_idx(iajb,1)
@@ -942,8 +942,8 @@ contains
    no = tensor_get_dims_idx(iajb,1)
    nv = tensor_get_dims_idx(iajb,2)
 
-   call tensor_ainit(E1,[nv,nv],2,tdims = [vs,vs],local=local, atype="TDAR")
-   call tensor_ainit(E2,[no,no],2,tdims = [os,os],local=local, atype="TDAR")
+   call tensor_ainit(E1,[nv,nv],2,tdims = [vs,vs],local=local, Ttype=TT_TiledDistributedTensor)
+   call tensor_ainit(E2,[no,no],2,tdims = [os,os],local=local, Ttype=TT_TiledDistributedTensor)
 
    call tensor_cp_data(vvf,E1)
    call tensor_cp_data(oof,E2)
@@ -963,7 +963,7 @@ contains
 
 
    call tensor_ainit(Pijab_om2,tensor_get_dims(omega2),4,local=local,tdims=int(tensor_get_tdim(omega2),kind=tensor_int),&
-      &atype="TDAR",fo=int(omega2%offset,kind=tensor_int))
+      &Ttype=TT_TiledDistributedTensor,fo=int(omega2%offset,kind=tensor_int))
 
    call tensor_free(E1)
    call tensor_free(E2)
@@ -998,10 +998,10 @@ contains
    !ADD 2t*iajb
 #ifdef VAR_MPI
    call tensor_ainit(tg,[nvirt,nocc,nocc,nvirt],4,tdims=sdim1,&
-     & local=local, atype="TDAR")
+     & local=local, Ttype=TT_TiledDistributedTensor)
    if(.not.local) call tensor_lock_local_wins(tg,'e',mode)
 #else
-   call tensor_ainit(tg,[nvirt,nocc,nocc,nvirt],4,local=local, atype="TDAR")
+   call tensor_ainit(tg,[nvirt,nocc,nocc,nvirt],4,local=local, Ttype=TT_TiledDistributedTensor)
 #endif
 
 
@@ -1037,11 +1037,11 @@ contains
 
 #ifdef VAR_MPI
    if(.not.local) call tensor_unlock_local_wins(omega2)
-   omega2%access_type = AT_MASTER_ACCESS
-   iajb%access_type   = AT_MASTER_ACCESS
-   t2%access_type     = AT_MASTER_ACCESS
-   oof%access_type    = AT_MASTER_ACCESS
-   vvf%access_type    = AT_MASTER_ACCESS
+   omega2%access_type = AT_Master
+   iajb%access_type   = AT_Master
+   t2%access_type     = AT_Master
+   oof%access_type    = AT_Master
+   vvf%access_type    = AT_Master
 #endif
 
 
@@ -1178,9 +1178,9 @@ contains
 !   nnod = infpar%lg_nodtot
 !   mode = MPI_MODE_NOCHECK
 !   if(.not.local.and.me == infpar%master)call rpa_res_communicate_data(iajb,t2,omega2,nvirt,nocc)
-!   omega2%access_type = AT_ALL_ACCESS
-!   iajb%access_type   = AT_ALL_ACCESS
-!   t2%access_type     = AT_ALL_ACCESS
+!   omega2%access_type = AT_All
+!   iajb%access_type   = AT_All
+!   t2%access_type     = AT_All
 !   if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
 !   os     = iajb%get_tdim_idx(1)
 !   vs     = iajb%get_tdim_idx(2)
@@ -1199,10 +1199,10 @@ contains
 !   !ADD 2t*iajb
 !#ifdef VAR_MPI
 !   call tensor_ainit(tg,[nvirt,nocc,nocc,nvirt],4,tdims=sdim1,&
-!     & local=local, atype="TDAR")
+!     & local=local, Ttype=TT_TiledDistributedTensor)
 !   if(.not.local) call tensor_lock_local_wins(tg,'e',mode)
 !#else
-!   call tensor_ainit(tg,[nvirt,nocc,nocc,nvirt],4,local=local, atype="TDAR")
+!   call tensor_ainit(tg,[nvirt,nocc,nocc,nvirt],4,local=local, Ttype=TT_TiledDistributedTensor)
 !#endif
 !
 !
@@ -1234,9 +1234,9 @@ contains
 !
 !#ifdef VAR_MPI
 !   if(.not.local) call tensor_unlock_local_wins(omega2)
-!   omega2%access_type = AT_MASTER_ACCESS
-!   iajb%access_type   = AT_MASTER_ACCESS
-!   t2%access_type     = AT_MASTER_ACCESS
+!   omega2%access_type = AT_Master
+!   iajb%access_type   = AT_Master
+!   t2%access_type     = AT_Master
 !#endif
 !
 !
@@ -1458,7 +1458,7 @@ contains
     ecorr = 0.0E0_realk
     ecorr_d = 0.0E0_realk
 
-    if(t2%itype==TT_DENSE.and.gmo%itype==TT_DENSE)then
+    if(t2%itype==TT_DenseTensor.and.gmo%itype==TT_DenseTensor)then
       !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) PRIVATE(i,a,j,b) SHARED(nocc,&
       !$OMP nvirt,t2,gmo) REDUCTION(+:ecorr_d)
       do j=1,nocc
@@ -1475,7 +1475,7 @@ contains
 
       ecorr = ecorr_d
 
-    else if(t2%itype==TT_TILED_DIST.and.gmo%itype==TT_TILED_DIST)then
+    else if(t2%itype==TT_TiledDistributedTensor.and.gmo%itype==TT_TiledDistributedTensor)then
 
       ecorr=get_rpa_energy_parallel(t2,gmo)
 
@@ -1497,7 +1497,7 @@ contains
     ecorr = 0.0E0_realk
     ecorr_d = 0.0E0_realk
 
-    if(t2%itype==TT_DENSE.and.gmo%itype==TT_DENSE)then
+    if(t2%itype==TT_DenseTensor.and.gmo%itype==TT_DenseTensor)then
       !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) PRIVATE(i,a,j,b) SHARED(nocc,&
       !$OMP nvirt,t2,gmo) REDUCTION(+:ecorr_d)
       do j=1,nocc
@@ -1514,7 +1514,7 @@ contains
 
       ecorr = ecorr_d
 
-    else if(t2%itype==TT_TILED_DIST.and.gmo%itype==TT_TILED_DIST)then
+    else if(t2%itype==TT_TiledDistributedTensor.and.gmo%itype==TT_TiledDistributedTensor)then
 
       ecorr=get_sosex_cont_parallel(t2,gmo)
 

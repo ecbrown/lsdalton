@@ -1575,7 +1575,7 @@ contains
 
           ! Integrals (AB|IC) in the order (C,B,A,I)
           dims = [nvirt,nvirt,nvirt,nocc]   
-          call tensor_ainit(vvvo,dims,4,tdims=[nvirt,nvirt,nvirt,tile_size],atype="TDAR",bg=use_bg_buf)
+          call tensor_ainit(vvvo,dims,4,tdims=[nvirt,nvirt,nvirt,tile_size],Ttype=TT_TiledDistributedTensor,bg=use_bg_buf)
 
           call tensor_random(ovoo)
           call tensor_random(vvvo)
@@ -1657,7 +1657,7 @@ contains
     if (infpar%lg_nodtot .gt. 1) local = .false.
 #endif
 
-    call tensor_ainit(vvvo,dims,4,tdims=[nvirt,nvirt,nvirt,tile_size],atype="TDAR",local=local,bg=use_bg_buf)
+    call tensor_ainit(vvvo,dims,4,tdims=[nvirt,nvirt,nvirt,tile_size],Ttype=TT_TiledDistributedTensor,local=local,bg=use_bg_buf)
     call tensor_zero(vvvo)
 
     ! For efficiency when calling dgemm, save transposed matrices
@@ -2134,8 +2134,8 @@ contains
     if(DECinfo%ccsolverskip)then
        ats1 = vvvo%access_type
        ats2 = ovoo%access_type
-       vvvo%access_type = AT_ALL_ACCESS
-       ovoo%access_type = AT_ALL_ACCESS
+       vvvo%access_type = AT_All
+       ovoo%access_type = AT_All
        call tensor_random(vvvo)
        call tensor_random(ovoo)
        vvvo%access_type = ats1
@@ -2278,7 +2278,7 @@ contains
 
           ! vovv: Integrals (AB|IC) in the order (B,I,A,C)
           dims = [nvirt,nocc,nvirt,nvirt]
-          call tensor_ainit(vovv,dims,4,tdims=[nvirt,nocc,nvirt,tile_size],atype="TDAR",bg=use_bg_buf)
+          call tensor_ainit(vovv,dims,4,tdims=[nvirt,nocc,nvirt,tile_size],Ttype=TT_TiledDistributedTensor,bg=use_bg_buf)
 
           call tensor_random(ooov)
           call tensor_random(vovv)
@@ -2366,7 +2366,7 @@ contains
     if (infpar%lg_nodtot .gt. 1) local  = .false.
 #endif
 
-    call tensor_ainit(vovv,dims,4,tdims=[nvirt,nocc,nvirt,tile_size],atype="TDAR",local=local,bg=use_bg_buf)
+    call tensor_ainit(vovv,dims,4,tdims=[nvirt,nocc,nvirt,tile_size],Ttype=TT_TiledDistributedTensor,local=local,bg=use_bg_buf)
     call tensor_zero(vovv)
 
     ! For efficiency when calling dgemm, save transposed matrices

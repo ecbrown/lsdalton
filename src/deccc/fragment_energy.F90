@@ -1921,10 +1921,10 @@ end subroutine AddF12CcouplingCorrection
 
      do_non_pdm = .false.
      if( .not.DECinfo%OnlyVIRTPart )then
-        do_non_pdm = do_non_pdm .or. (t2occ%itype == TT_DENSE .and. gocc%itype == TT_DENSE )
+        do_non_pdm = do_non_pdm .or. (t2occ%itype == TT_DenseTensor .and. gocc%itype == TT_DenseTensor )
      endif
      if(.not.DECinfo%OnlyoccPart)then
-        do_non_pdm = do_non_pdm .or. (t2virt%itype ==  TT_DENSE .and. gvirt%itype == TT_DENSE)
+        do_non_pdm = do_non_pdm .or. (t2virt%itype ==  TT_DenseTensor .and. gvirt%itype == TT_DenseTensor)
      endif
 
      if( do_non_pdm )then
@@ -2257,10 +2257,10 @@ end subroutine AddF12CcouplingCorrection
 
      do_non_pdm = .false.
      if( .not.DECinfo%OnlyVIRTPart )then
-        do_non_pdm = do_non_pdm .or. (t2occ%itype == TT_DENSE .and. gocc%itype == TT_DENSE )
+        do_non_pdm = do_non_pdm .or. (t2occ%itype == TT_DenseTensor .and. gocc%itype == TT_DenseTensor )
      endif
      if(.not.DECinfo%OnlyoccPart)then
-        do_non_pdm = do_non_pdm .or. (t2virt%itype ==  TT_DENSE .and. gvirt%itype == TT_DENSE)
+        do_non_pdm = do_non_pdm .or. (t2virt%itype ==  TT_DenseTensor .and. gvirt%itype == TT_DenseTensor)
      endif
 
      if( do_non_pdm )then

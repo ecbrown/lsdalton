@@ -301,14 +301,14 @@ contains
 
     ! Sanity check
     all_ok=.false.
-    if( t2occ%itype == TT_DENSE .and. t2virt%itype == TT_DENSE .and. VOOO%itype == TT_DENSE .and.&
-         & VOVV%itype == TT_DENSE .and. VOVOocc%itype == TT_DENSE .and. VOVOvirt%itype == TT_DENSE ) then
+    if( t2occ%itype == TT_DenseTensor .and. t2virt%itype == TT_DenseTensor .and. VOOO%itype == TT_DenseTensor .and.&
+         & VOVV%itype == TT_DenseTensor .and. VOVOocc%itype == TT_DenseTensor .and. VOVOvirt%itype == TT_DenseTensor ) then
        all_ok=.true.
     end if
     ! Unrelaxed density, we don't use VOOO and VOVV so don't check those
     if(DECinfo%unrelaxed) then
-       if( t2occ%itype == TT_DENSE .and. t2virt%itype == TT_DENSE .and.&
-            & VOVOocc%itype == TT_DENSE .and. VOVOvirt%itype == TT_DENSE ) then
+       if( t2occ%itype == TT_DenseTensor .and. t2virt%itype == TT_DenseTensor .and.&
+            & VOVOocc%itype == TT_DenseTensor .and. VOVOvirt%itype == TT_DenseTensor ) then
           all_ok=.true.
        end if
     end if
@@ -740,14 +740,14 @@ contains
 
     ! Sanity check
     all_ok=.false.
-    if( t2occ%itype == TT_DENSE .and. t2virt%itype == TT_DENSE .and. VOOO%itype == TT_DENSE .and.&
-         & VOVV%itype == TT_DENSE .and. VOVOocc%itype == TT_DENSE .and. VOVOvirt%itype == TT_DENSE ) then
+    if( t2occ%itype == TT_DenseTensor .and. t2virt%itype == TT_DenseTensor .and. VOOO%itype == TT_DenseTensor .and.&
+         & VOVV%itype == TT_DenseTensor .and. VOVOocc%itype == TT_DenseTensor .and. VOVOvirt%itype == TT_DenseTensor ) then
        all_ok=.true.
     end if
     ! Unrelaxed density, we don't use VOOO and VOVV so don't check those
     if(DECinfo%unrelaxed) then
-       if( t2occ%itype == TT_DENSE .and. t2virt%itype == TT_DENSE .and.&
-            & VOVOocc%itype == TT_DENSE .and. VOVOvirt%itype == TT_DENSE ) then
+       if( t2occ%itype == TT_DenseTensor .and. t2virt%itype == TT_DenseTensor .and.&
+            & VOVOocc%itype == TT_DenseTensor .and. VOVOvirt%itype == TT_DenseTensor ) then
           all_ok=.true.
        end if
     end if

@@ -260,7 +260,7 @@ module crop_tools_module
       ecorr_s = 0.0E0_realk
       ecorr_d = 0.0E0_realk
 
-      if(t2%itype==TT_DENSE.and.gmo%itype==TT_DENSE.and.(t1%itype==TT_DENSE.or.t1%itype==TT_REPLICATED))then
+      if(t2%itype==TT_DenseTensor.and.gmo%itype==TT_DenseTensor.and.(t1%itype==TT_DenseTensor.or.t1%itype==TT_DenseReplicatedTensor))then
 
 !!#ifdef VAR_PGI
          nocc  = tensor_get_dims_idx(gmo,1)
@@ -290,14 +290,14 @@ module crop_tools_module
 
          ecorr = ecorr_s + ecorr_d
 
-      else if(t2%itype==TT_TILED_DIST.and.gmo%itype==TT_TILED_DIST)then
+      else if(t2%itype==TT_TiledDistributedTensor.and.gmo%itype==TT_TiledDistributedTensor)then
 
-         t1%itype = TT_REPLICATED
+         t1%itype = TT_DenseReplicatedTensor
 #ifdef VAR_MPI
          call tensor_sync_replicated(t1)
 #endif
          ecorr    = get_cc_energy_parallel(t2,gmo,t1)
-         t1%itype = TT_DENSE
+         t1%itype = TT_DenseTensor
 
       endif
 
@@ -316,7 +316,7 @@ module crop_tools_module
       ecorr = 0.0E0_realk
       ecorr_d = 0.0E0_realk
 
-      if(t2%itype==TT_DENSE.and.gmo%itype==TT_DENSE)then
+      if(t2%itype==TT_DenseTensor.and.gmo%itype==TT_DenseTensor)then
 !#ifdef VAR_PGI
          nocc  = tensor_get_dims_idx(gmo,1)
          nvirt = tensor_get_dims_idx(gmo,2)
@@ -340,7 +340,7 @@ module crop_tools_module
 
          ecorr = ecorr_d
 
-      else if(t2%itype==TT_TILED_DIST.and.gmo%itype==TT_TILED_DIST)then
+      else if(t2%itype==TT_TiledDistributedTensor.and.gmo%itype==TT_TiledDistributedTensor)then
 
          ecorr=get_cc_energy_parallel(t2,gmo)
 

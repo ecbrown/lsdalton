@@ -154,12 +154,12 @@ function precondition_doubles_newarr(omega2,ppfock,qqfock,loc,bg) result(prec)
 
    else
       !make sure all data is in the correct for this routine, that is omega2 is
-      !TT_TILED_DIST and ppfock%addr_p_arr and qqfock%addr_p_arr are associated
+      !TT_TiledDistributedTensor and ppfock%addr_p_arr and qqfock%addr_p_arr are associated
 !#ifdef VAR_PGI
-      call tensor_minit(prec,dims,4,atype="TDAR",tdims=int(tensor_get_tdim(omega2),kind=tensor_int)&
+      call tensor_minit(prec,dims,4,Ttype=TT_TiledDistributedTensor,tdims=int(tensor_get_tdim(omega2),kind=tensor_int)&
          &,fo=int(omega2%offset,kind=tensor_int),bg=bg)
 !#else
-!      call tensor_minit(prec,dims,4,atype="TDAR",tdims=int(omega2%get_tdim(),kind=tensor_int)&
+!      call tensor_minit(prec,dims,4,Ttype=TT_TiledDistributedTensor,tdims=int(omega2%get_tdim(),kind=tensor_int)&
 !         &,fo=int(omega2%offset,kind=tensor_int),bg=bg)
 !#endif
       call tensor_change_atype_to_rep(ppfock,loc)
@@ -1233,7 +1233,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
      if(.not.local) then
-        t2%access_type = AT_ALL_ACCESS
+        t2%access_type = AT_All
         if(scheme==4.or.scheme==3) then
 
            call tensor_lock_wins( t2, 's', mode , all_nodes = alloc_in_dummy )
@@ -1269,16 +1269,16 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #endif
 #endif
 
-     govov%access_type  = AT_ALL_ACCESS
-     omega2%access_type = AT_ALL_ACCESS
+     govov%access_type  = AT_All
+     omega2%access_type = AT_All
 
 #endif
 
      !if the residual is handeled as dense, allocate and zero it, adjust the
      !access parameters to the data
-     if(omega2%itype/=TT_DENSE.and.(scheme==3.or.scheme==4))then
+     if(omega2%itype/=TT_DenseTensor.and.(scheme==3.or.scheme==4))then
         call tensor_allocate_dense(omega2, bg = use_bg_buf)
-        omega2%itype=TT_DENSE
+        omega2%itype=TT_DenseTensor
      endif
      call tensor_zero(omega2)
 #ifdef VAR_MPI
@@ -2892,7 +2892,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef VAR_MPI
      if(.not.local)then
         if(scheme==4.or.scheme==3) call tensor_deallocate_dense(govov)
-        govov%itype      = TT_TILED_DIST
+        govov%itype      = TT_TiledDistributedTensor
      endif
 #endif
 
@@ -2960,11 +2960,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
 
      !set for correct access again
-     govov%access_type  = AT_MASTER_ACCESS
-     omega2%access_type = AT_MASTER_ACCESS
-     t2%access_type     = AT_MASTER_ACCESS
+     govov%access_type  = AT_Master
+     omega2%access_type = AT_Master
+     t2%access_type     = AT_Master
      if(scheme==2.or.scheme==1)then
-        u2%access_type     = AT_MASTER_ACCESS
+        u2%access_type     = AT_Master
      endif
 #endif
 
@@ -3613,14 +3613,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call time_start_phase(PHASE_WORK, at = time_init_comm)
      endif StartUpSlaves
 
-     t2%access_type     = AT_ALL_ACCESS
-     omega2%access_type = AT_ALL_ACCESS
-     govov%access_type  = AT_ALL_ACCESS
+     t2%access_type     = AT_All
+     omega2%access_type = AT_All
+     govov%access_type  = AT_All
 
-     call tensor_ainit(xo,[nb,no],2,local=local,tdims=[bs,os],atype="TDAR")
-     call tensor_ainit(yo,[nb,no],2,local=local,tdims=[bs,os],atype="TDAR")
-     call tensor_ainit(xv,[nb,nv],2,local=local,tdims=[bs,vs],atype="TDAR")
-     call tensor_ainit(yv,[nb,nv],2,local=local,tdims=[bs,vs],atype="TDAR")
+     call tensor_ainit(xo,[nb,no],2,local=local,tdims=[bs,os],Ttype=TT_TiledDistributedTensor)
+     call tensor_ainit(yo,[nb,no],2,local=local,tdims=[bs,os],Ttype=TT_TiledDistributedTensor)
+     call tensor_ainit(xv,[nb,nv],2,local=local,tdims=[bs,vs],Ttype=TT_TiledDistributedTensor)
+     call tensor_ainit(yv,[nb,nv],2,local=local,tdims=[bs,vs],Ttype=TT_TiledDistributedTensor)
 
      call tensor_convert(xo_f,xo)
      call tensor_convert(yo_f,yo)
@@ -3700,8 +3700,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      ! Use the dense amplitudes
      ! ------------------------
      !get the t+ and t- for the Kobayshi-like B2 term
-     call tensor_ainit(tpl,[nor,nvr],2,local=local,tdims=[nors,nvrs],atype="TDAR")
-     call tensor_ainit(tmi,[nor,nvr],2,local=local,tdims=[nors,nvrs],atype="TDAR")
+     call tensor_ainit(tpl,[nor,nvr],2,local=local,tdims=[nors,nvrs],Ttype=TT_TiledDistributedTensor)
+     call tensor_ainit(tmi,[nor,nvr],2,local=local,tdims=[nors,nvrs],Ttype=TT_TiledDistributedTensor)
      
      !call get_tpl_and_tmi(t2,tpl,tmi)
      call tensor_zero(tpl)
@@ -3726,13 +3726,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      print *,"alloc 1"
      call lsmpi_barrier(infpar%lg_comm)
-     call tensor_ainit(Had,[nv,nb],2,local=local,tdims=[vs,bs],atype="TDAR")
+     call tensor_ainit(Had,[nv,nb],2,local=local,tdims=[vs,bs],Ttype=TT_TiledDistributedTensor)
      print *,"alloc 2"
      call lsmpi_barrier(infpar%lg_comm)
-     call tensor_ainit(Gbi,[nb,no],2,local=local,tdims=[bs,os],atype="TDAR")
+     call tensor_ainit(Gbi,[nb,no],2,local=local,tdims=[bs,os],Ttype=TT_TiledDistributedTensor)
      print *,"alloc 3"
      call lsmpi_barrier(infpar%lg_comm)
-     call tensor_ainit(Gbi_local,[nb,no],2,local=local,atype="REAR")
+     call tensor_ainit(Gbi_local,[nb,no],2,local=local,Ttype=TT_DenseReplicatedTensor)
 
      call tensor_zero( Had )
      call tensor_zero( Gbi )
@@ -3742,13 +3742,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      print *,"alloc 4"
      call lsmpi_barrier(infpar%lg_comm)
-        call tensor_ainit(gvvoo, [nv,no,no,nv],4, local=local, atype="TDAR", tdims=[vs,os,os,vs])
+        call tensor_ainit(gvvoo, [nv,no,no,nv],4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[vs,os,os,vs])
      print *,"alloc 5"
      call lsmpi_barrier(infpar%lg_comm)
-        call tensor_ainit(gvoov, [nv,no,nv,no],4, local=local, atype="TDAR", tdims=[vs,os,vs,os])
+        call tensor_ainit(gvoov, [nv,no,nv,no],4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[vs,os,vs,os])
      print *,"alloc 6"
      call lsmpi_barrier(infpar%lg_comm)
-        call tensor_ainit(sio4,  [no,no,no,no],4, local=local, atype="TDAR", tdims=[os,os,os,os])
+        call tensor_ainit(sio4,  [no,no,no,no],4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[os,os,os,os])
      print *,"alloc 7"
      call lsmpi_barrier(infpar%lg_comm)
 
@@ -3838,28 +3838,28 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         endif
 
         call time_start_phase(PHASE_WORK, twall = time_yvfg )
-        call tensor_ainit(yv_fg, [lg,nv], 2, local=local, atype="TDAR", tdims=[gs,vs])
+        call tensor_ainit(yv_fg, [lg,nv], 2, local=local, Ttype=TT_TiledDistributedTensor, tdims=[gs,vs])
         call copy_stripe_from_full_matrix(yv_f,w0%d,fg,lg,nb,nv)
         call tensor_convert(w0%d,yv_fg,wrk=w1%d,iwrk=w1%n)
         call time_start_phase(PHASE_WORK, ttot = time_yvfg )
         time_yv_fg_tot = time_yv_fg_tot + time_yvfg
 
         call time_start_phase(PHASE_WORK, twall = time_yofg )
-        call tensor_ainit(yo_fg, [lg,no], 2, local=local, atype="TDAR", tdims=[gs,os])
+        call tensor_ainit(yo_fg, [lg,no], 2, local=local, Ttype=TT_TiledDistributedTensor, tdims=[gs,os])
         call copy_stripe_from_full_matrix(yo_f,w0%d,fg,lg,nb,no)
         call tensor_convert(w0%d,yo_fg,wrk=w1%d,iwrk=w1%n)
         call time_start_phase(PHASE_WORK, ttot = time_yofg )
         time_yo_fg_tot = time_yo_fg_tot + time_yofg
 
         call time_start_phase(PHASE_WORK, twall = time_xofg )
-        call tensor_ainit(xo_fg, [lg,no], 2, local=local, atype="TDAR", tdims=[gs,os])
+        call tensor_ainit(xo_fg, [lg,no], 2, local=local, Ttype=TT_TiledDistributedTensor, tdims=[gs,os])
         call copy_stripe_from_full_matrix(xo_f,w0%d,fg,lg,nb,no)
         call tensor_convert(w0%d,xo_fg,wrk=w1%d,iwrk=w1%n)
         call time_start_phase(PHASE_WORK, ttot = time_xofg )
         time_xo_fg_tot = time_xo_fg_tot + time_xofg
 
         call time_start_phase(PHASE_WORK, twall = time_xvfg )
-        call tensor_ainit(xv_fg, [lg,nv], 2, local=local, atype="TDAR", tdims=[gs,vs])
+        call tensor_ainit(xv_fg, [lg,nv], 2, local=local, Ttype=TT_TiledDistributedTensor, tdims=[gs,vs])
         call copy_stripe_from_full_matrix(xv_f,w0%d,fg,lg,nb,nv)
         call tensor_convert(w0%d,xv_fg,wrk=w1%d,iwrk=w1%n)
         call time_start_phase(PHASE_WORK, ttot = time_xvfg )
@@ -3898,28 +3898,28 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
 
            call time_start_phase(PHASE_WORK, twall = time_xofa )
-           call tensor_ainit(xo_fa, [la,no], 2, local=local, atype="TDAR", tdims=[as,os])
+           call tensor_ainit(xo_fa, [la,no], 2, local=local, Ttype=TT_TiledDistributedTensor, tdims=[as,os])
            call copy_stripe_from_full_matrix(xo_f,w0%d,fa,la,nb,no)
            call tensor_convert(w0%d,xo_fa,wrk=w1%d,iwrk=w1%n)
            call time_start_phase(PHASE_WORK, ttot = time_xofa )
            time_xo_fa_tot = time_xo_fa_tot + time_xofa
 
            call time_start_phase(PHASE_WORK, twall = time_xvfa )
-           call tensor_ainit(xv_fa, [la,nv], 2, local=local, atype="TDAR", tdims=[as,vs])
+           call tensor_ainit(xv_fa, [la,nv], 2, local=local, Ttype=TT_TiledDistributedTensor, tdims=[as,vs])
            call copy_stripe_from_full_matrix(xv_f,w0%d,fa,la,nb,nv)
            call tensor_convert(w0%d,xv_fa,wrk=w1%d,iwrk=w1%n)
            call time_start_phase(PHASE_WORK, ttot = time_xvfa )
            time_xv_fa_tot = time_xv_fa_tot + time_xvfa
 
            call time_start_phase(PHASE_WORK, twall = time_yvfa )
-           call tensor_ainit(yv_fa, [la,nv], 2, local=local, atype="TDAR", tdims=[as,vs])
+           call tensor_ainit(yv_fa, [la,nv], 2, local=local, Ttype=TT_TiledDistributedTensor, tdims=[as,vs])
            call copy_stripe_from_full_matrix(yv_f,w0%d,fa,la,nb,nv)
            call tensor_convert(w0%d,yv_fa,wrk=w1%d,iwrk=w1%n)
            call time_start_phase(PHASE_WORK, ttot = time_yvfa )
            time_yv_fa_tot = time_yv_fa_tot + time_yvfa
 
-           call tensor_ainit( int1, [nv,la,no,lg], 4, local=local, atype="TDAR", tdims=[vs,as,os,gs] )
-           call tensor_ainit( Cint, [nb,nb,la,lg], 4, local=local, atype="TDAR", tdims=[bs,bs,as,gs] )
+           call tensor_ainit( int1, [nv,la,no,lg], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[vs,as,os,gs] )
+           call tensor_ainit( Cint, [nb,nb,la,lg], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[bs,bs,as,gs] )
 
            call time_start_phase(PHASE_WORK, twall = time_cont1 )
            order4 = [3,4,1,2]
@@ -3967,7 +3967,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, ttot = time_int1 )
            time_int1_tot = time_int1_tot + time_int1
 
-           call tensor_ainit( int2, [la,no,lg,nb], 4, local=local, atype="TDAR", tdims=[as,os,gs,bs] )
+           call tensor_ainit( int2, [la,no,lg,nb], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[as,os,gs,bs] )
 
            call time_start_phase(PHASE_WORK, twall = time_cont2 )
            ! I [beta delta alpha gamma] * Lambda^p [beta l] = I [alpha l gamma delta]
@@ -3993,12 +3993,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call tensor_free( int1 )
            call tensor_free( Cint )
 
-           call tensor_ainit( int1, [la,no,lg,nv], 4, local=local, atype="TDAR", tdims=[as,os,gs,vs] )
+           call tensor_ainit( int1, [la,no,lg,nv], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[as,os,gs,vs] )
 
            !VVOO
            if ( Ccmodel > MODEL_CC2 ) then
 
-              call tensor_ainit( int3, [la,no,no,lg], 4, local=local, atype="TDAR", tdims=[as,os,os,gs] )
+              call tensor_ainit( int3, [la,no,no,lg], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[as,os,os,gs] )
 
               !I [alpha  i gamma delta] * Lambda^h [delta j]          = I [alpha i gamma j]
               call time_start_phase(PHASE_WORK, twall = time_cont4 )
@@ -4008,7 +4008,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               call time_start_phase(PHASE_WORK, ttot = time_cont4 )
               time_cont4_tot = time_cont4_tot + time_cont4
 
-              call tensor_ainit( int4, [la,no,no,nv], 4, local=local, atype="TDAR", tdims=[as,os,os,vs] )
+              call tensor_ainit( int4, [la,no,no,nv], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[as,os,os,vs] )
 
               !I [alpha  i j gamma] * Lambda^h [gamma b]            = I [alpha i j b]
               call time_start_phase(PHASE_WORK, twall = time_cont5 )
@@ -4046,7 +4046,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            time_cont7_tot = time_cont7_tot + time_cont7
 
            call tensor_free( int2 )
-           call tensor_ainit( int3, [la,no], 2, local=local, atype="TDAR", tdims=[as,os] )
+           call tensor_ainit( int3, [la,no], 2, local=local, Ttype=TT_TiledDistributedTensor, tdims=[as,os] )
 
            !I [alpha l gamma c] * u [l gamma c j]  =+ Gbi [alpha j]
            call time_start_phase(PHASE_WORK, twall = time_cont8 )
@@ -4079,13 +4079,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, ttot = time_convGBI )
            time_convGBI_tot = time_convGBI_tot + time_convGBI
 
-           call tensor_ainit(Cint, [la,nb,lg,nb], 4, local=local, atype="TDAR", tdims=[as,bs,gs,bs])
+           call tensor_ainit(Cint, [la,nb,lg,nb], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[as,bs,gs,bs])
            call tensor_free( int3 )
 
            if ( Ccmodel > MODEL_CC2 ) then
 
               call time_start_phase(PHASE_WORK, twall = time_cont9 )
-              call tensor_ainit( int3, [la,no,nv,no], 4, local=local, atype="TDAR", tdims=[as,os,vs,os] )
+              call tensor_ainit( int3, [la,no,nv,no], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[as,os,vs,os] )
 
               order4 = [1,2,3,4]
               !Reorder I [alpha j gamma b]  * Lambda^h [gamma i]          = I [alpha j b i]
@@ -4153,7 +4153,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            time_int2_tot = time_int2_tot + time_int2
 
            !FIXME: REPLACE WITH SYMM AND ANTISYMM COMBINATIONS
-           call tensor_ainit( int1, [lg,la,nv,nb], 4, local=local, atype="TDAR", tdims=[gs,as,vs,bs] )
+           call tensor_ainit( int1, [lg,la,nv,nb], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[gs,as,vs,bs] )
 
            !Transform c
            call time_start_phase(PHASE_WORK, twall = time_cont11 )
@@ -4163,7 +4163,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, ttot = time_cont11 )
            time_cont11_tot = time_cont11_tot + time_cont11
 
-           call tensor_ainit( int2, [lg,la,nv,nv], 4, local=local, atype="TDAR", tdims=[gs,as,vs,vs] )
+           call tensor_ainit( int2, [lg,la,nv,nv], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[gs,as,vs,vs] )
 
            !transform d
            call time_start_phase(PHASE_WORK, twall = time_cont12 )
@@ -4173,7 +4173,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, ttot = time_cont12 )
            time_cont12_tot = time_cont12_tot + time_cont12
 
-           call tensor_ainit( int3, [lg,la,no,no], 4, local=local, atype="TDAR", tdims=[gs,as,os,os] )
+           call tensor_ainit( int3, [lg,la,no,no], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[gs,as,os,os] )
            call tensor_free( int1 )
 
            !contract t(cd) and int2(cd)
@@ -4184,7 +4184,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, ttot = time_cont13 )
            time_cont13_tot = time_cont13_tot + time_cont13
 
-           call tensor_ainit( int4, [la,nv,no,no], 4, local=local, atype="TDAR", tdims=[as,vs,os,os] )
+           call tensor_ainit( int4, [la,nv,no,no], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[as,vs,os,os] )
            call tensor_free( int2 )
 
            !transform gamma to b
@@ -4208,7 +4208,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, ttot = time_cont15 )
            time_cont15_tot = time_cont15_tot + time_cont15
 
-           call tensor_ainit( int2, [lg,la,no,nb], 4, local=local, atype="TDAR", tdims=[gs,as,os,bs] )
+           call tensor_ainit( int2, [lg,la,no,nb], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[gs,as,os,bs] )
            call tensor_free( int4 )
 
            !Do B2 term from int3 - transform occ i
@@ -4233,7 +4233,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, ttot = time_cont17 )
            time_cont17_tot = time_cont17_tot + time_cont17
 
-           call tensor_ainit( int4, [nv,nv,no,la], 4, local=local, atype="TDAR", tdims=[vs,vs,os,as] )
+           call tensor_ainit( int4, [nv,nv,no,la], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[vs,vs,os,as] )
 
            !backtransform t2
            order4=[1,2,3,4]
@@ -4244,7 +4244,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, ttot = time_cont18 )
            time_cont18_tot = time_cont18_tot + time_cont18
 
-           call tensor_ainit( int1, [nv,nv,la,lg], 4, local=local, atype="TDAR", tdims=[vs,vs,as,gs] )
+           call tensor_ainit( int1, [nv,nv,la,lg], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[vs,vs,as,gs] )
 
            call time_start_phase(PHASE_WORK, twall = time_cont19 )
            call tensor_contract( 1.0E0_realk, int4, xo_fg, [3],[2],1, 0.0E0_realk, int1, order4,&
@@ -4267,7 +4267,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, ttot = time_cont20 )
            time_cont20_tot = time_cont20_tot + time_cont20
 
-           call tensor_ainit( int4, [la,nv,no,no], 4, local=local, atype="TDAR", tdims=[as,vs,os,os] )
+           call tensor_ainit( int4, [la,nv,no,no], 4, local=local, Ttype=TT_TiledDistributedTensor, tdims=[as,vs,os,os] )
            call tensor_free( int1 )
 
 
@@ -4834,16 +4834,16 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call tensor_unlock_wins(u2,     all_nodes=.true.)
      endif
 
-     govov%access_type  = AT_MASTER_ACCESS
-     omega2%access_type = AT_MASTER_ACCESS
-     t2%access_type     = AT_MASTER_ACCESS
-     u2%access_type     = AT_MASTER_ACCESS
-     Gbi%access_type    = AT_MASTER_ACCESS
-     Had%access_type    = AT_MASTER_ACCESS
-     xo%access_type     = AT_MASTER_ACCESS
-     xv%access_type     = AT_MASTER_ACCESS
-     yo%access_type     = AT_MASTER_ACCESS
-     yv%access_type     = AT_MASTER_ACCESS
+     govov%access_type  = AT_Master
+     omega2%access_type = AT_Master
+     t2%access_type     = AT_Master
+     u2%access_type     = AT_Master
+     Gbi%access_type    = AT_Master
+     Had%access_type    = AT_Master
+     xo%access_type     = AT_Master
+     xv%access_type     = AT_Master
+     yo%access_type     = AT_Master
+     yv%access_type     = AT_Master
 
 
      if(.not. master) then
@@ -4909,8 +4909,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !*************************
 
         !FIXME:this is a workaround, use complete pdm also in the trafos
-        call tensor_minit(int1, [nv,no], 2, atype="TDAR", tdims=[vs,os],local=local)
-        call tensor_minit(int2, [no,nv], 2, atype="TDAR", tdims=[os,vs],local=local)
+        call tensor_minit(int1, [nv,no], 2, Ttype=TT_TiledDistributedTensor, tdims=[vs,os],local=local)
+        call tensor_minit(int2, [no,nv], 2, Ttype=TT_TiledDistributedTensor, tdims=[os,vs],local=local)
         call tensor_convert(pqfock,int2,wrk=w0%d,iwrk=w0%n)
 
         ! u [a i k c] * F[k c] =+ Omega [a i]
@@ -4942,8 +4942,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !***********************************************************
      !Prepare the E2 term by transforming Had and Cbi and move them in
      !PDM, here rendundand work is performed, but only O^3, so cheap
-     call tensor_minit(int1,[nv,nv],2,tdims=[vs,vs],atype="TDAR",local=local)
-     call tensor_minit(int2,[no,no],2,tdims=[os,os],atype="TDAR",local=local)
+     call tensor_minit(int1,[nv,nv],2,tdims=[vs,vs],Ttype=TT_TiledDistributedTensor,local=local)
+     call tensor_minit(int2,[no,no],2,tdims=[os,os],Ttype=TT_TiledDistributedTensor,local=local)
      call tensor_convert(qqfock,int1,wrk=w0%d,iwrk=w0%n)
      call tensor_convert(ppfock,int2,wrk=w0%d,iwrk=w0%n)
 
@@ -4959,9 +4959,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call tensor_contract(-1.0E0_realk,t2,int2,[4],[1],1,1.0E0_realk,omega2,order4,force_sync=.true.)
 
 !#ifdef VAR_PGI
-     call tensor_minit(int3,omega2%dims,4,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR",local=local)
+     call tensor_minit(int3,omega2%dims,4,tdims=int(omega2%tdim,kind=tensor_int),Ttype=TT_TiledDistributedTensor,local=local)
 !#else
-!     call tensor_minit(int3,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),atype="TDAR",local=local)
+!     call tensor_minit(int3,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),Ttype=TT_TiledDistributedTensor,local=local)
 !#endif
 
      call tensor_free(int1)
@@ -5095,8 +5095,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef VAR_MPI
         !THE INTENSIVE SCHEMES
      else if(s==2.or.s==1)then
-        omega2%access_type = AT_ALL_ACCESS
-        t2%access_type     = AT_ALL_ACCESS
+        omega2%access_type = AT_All
+        t2%access_type     = AT_All
         nnod             = infpar%lg_nodtot
         me               = infpar%lg_mynum
         mode             = int(MPI_MODE_NOCHECK,kind=ls_mpik)
@@ -5113,7 +5113,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !Prepare the E2 term by transforming Had and Cbi and move them in
         !PDM, here rendundand work is performed, but only O^3, so cheap
         call tensor_ainit(E1,[nv,nv],2,tdims=[vs,vs],atype="TDPD",bg=bg)
-        E1%itype = TT_TILED_DIST
+        E1%itype = TT_TiledDistributedTensor
         call dcopy(nv2,qqf,1,E1%elm1,1)
         call tensor_lock_local_wins(E1,'e',mode)
         if (Ccmodel>MODEL_CC2) call dgemm('n','n',nv,nv,nb,-1.0E0_realk,Had,nv,yv,nb,1.0E0_realk,E1%elm1,nv)
@@ -5121,7 +5121,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         call tensor_ainit(E2,[no,no],2,tdims=[os,os],atype="TDPD",bg=bg)
         call tensor_lock_local_wins(E2,'e',mode)
-        E2%itype = TT_TILED_DIST
+        E2%itype = TT_TiledDistributedTensor
         call dcopy(no2,ppf,1,E2%elm1,1)
         if (Ccmodel>MODEL_CC2) call dgemm('t','n',no,no,nb,1.0E0_realk,xo,nb,Gbi,nb,1.0E0_realk,E2%elm1,no)
         call tensor_mv_dense2tiled(E2,.true.)
@@ -5135,9 +5135,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord, force_sync=.true.)
 
 !#ifdef VAR_PGI
-        call tensor_ainit(Pijab_om2,omega2%dims,4,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR")
+        call tensor_ainit(Pijab_om2,omega2%dims,4,tdims=int(omega2%tdim,kind=tensor_int),Ttype=TT_TiledDistributedTensor)
 !#else
-!        call tensor_ainit(Pijab_om2,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),atype="TDAR")
+!        call tensor_ainit(Pijab_om2,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),Ttype=TT_TiledDistributedTensor)
 !#endif
 
         call tensor_lock_local_wins(Pijab_om2,'e',mode)
@@ -5155,8 +5155,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call lsmpi_barrier(infpar%lg_comm)
         call tensor_free(Pijab_om2)
 
-        omega2%access_type = AT_MASTER_ACCESS
-        t2%access_type     = AT_MASTER_ACCESS
+        omega2%access_type = AT_Master
+        t2%access_type     = AT_Master
 
 #endif
      endif
@@ -7335,11 +7335,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
       end do
     end if
 
-   govov%access_type  = AT_ALL_ACCESS
-   t2%access_type     = AT_ALL_ACCESS
-   omega2%access_type = AT_ALL_ACCESS
+   govov%access_type  = AT_All
+   t2%access_type     = AT_All
+   omega2%access_type = AT_All
    if (.not.local) then
-     govov%itype  = TT_DENSE
+     govov%itype  = TT_DenseTensor
    end if
 #endif
     call tensor_zero(omega2)
@@ -7433,9 +7433,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
     ! Slaves exit the routines:
     if(.not. master) then
-      govov%access_type  = AT_MASTER_ACCESS
-      t2%access_type     = AT_MASTER_ACCESS
-      omega2%access_type = AT_MASTER_ACCESS
+      govov%access_type  = AT_Master
+      t2%access_type     = AT_Master
+      omega2%access_type = AT_Master
       ! Free arrays:
       if (use_bg_buf) then
          call mem_pseudo_dealloc(tmp0)
@@ -7567,12 +7567,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
     ! Move dense part to tiles
     if(.not.local)then
-      govov%access_type  = AT_MASTER_ACCESS
-      t2%access_type     = AT_MASTER_ACCESS
-      omega2%access_type = AT_MASTER_ACCESS
+      govov%access_type  = AT_Master
+      t2%access_type     = AT_Master
+      omega2%access_type = AT_Master
       call tensor_mv_dense2tiled(omega2,.true.)
       call tensor_deallocate_dense(govov)
-      govov%itype = TT_TILED_DIST
+      govov%itype = TT_TiledDistributedTensor
       call tensor_deallocate_dense(t2)
     endif
 #endif 
@@ -8692,7 +8692,7 @@ subroutine ccsd_data_preparation()
   use memory_handling, only: mem_alloc, mem_dealloc,mem_pseudo_alloc,mem_pseudo_dealloc
   use tensor_interface_module, only: tensor, tensor_ainit,tensor_free,&
       &tensor_allocate_dense,tensor_deallocate_dense,&
-      &get_tensor_from_parr,TT_DENSE,AT_ALL_ACCESS,AT_MASTER_ACCESS
+      &get_tensor_from_parr,TT_DenseTensor,AT_All,AT_Master
   ! DEC DEPENDENCIES (within deccc directory) 
   ! *****************************************
   use decmpi_module, only: mpi_communicate_ccsd_calcdata

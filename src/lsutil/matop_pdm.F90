@@ -45,7 +45,7 @@ module matrix_operations_pdmm
 #endif
   use tensor_interface_module,only:tensor,tensor_minit, tensor_free,&
      &tensor_convert,tensor_cp_data,tensor_contract,tensor_hmul,tensor_add,&
-     &tensor_ddot,tensor_scale,tensor_zero, print_norm
+     &tensor_ddot,tensor_scale,tensor_zero, print_norm, TT_TiledDistributedTensor
 
   !> Pointer to a type(tensor). Necessary if we want arrays of derived types!
   type MatrixPDMp
@@ -141,7 +141,8 @@ contains
 #else
     call lsquit('PDMM requires MPI',-1)
 #endif
-    call tensor_minit(pdmm_Marray(ID)%p,[nrow,ncol],mode,tdims=[BLOCK_SIZE_PDM,BLOCK_SIZE_PDM],atype="TDAR",fo=offsetpdmm)
+    call tensor_minit(pdmm_Marray(ID)%p,[nrow,ncol],tdim=[BLOCK_SIZE_PDM,BLOCK_SIZE_PDM],&
+       &Ttype=TT_TiledDistributedTensor,fo=offsetpdmm)
 
   end subroutine mat_pdmm_init
 

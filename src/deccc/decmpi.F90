@@ -1541,8 +1541,8 @@ contains
 
     endif
 
-    ccsd_t2%access_type = AT_ALL_ACCESS
-    vovo%access_type = AT_ALL_ACCESS
+    ccsd_t2%access_type = AT_All
+    vovo%access_type = AT_All
 
     if ((infpar%lg_mynum .eq. infpar%master) .and. (.not. print_frags) .and. present(ccsd_t1)) then
 

@@ -511,7 +511,7 @@ contains
 
     ! Init stuff
     nbasis = molecule%nbasis
-    call tensor_minit(molecule%fock,[nbasis,nbasis],2, local=loc, atype="TDAR",tdims=tdim)
+    call tensor_minit(molecule%fock,[nbasis,nbasis],2, local=loc, Ttype=TT_TiledDistributedTensor,tdims=tdim)
     inquire(file='fock.restart',exist=fock_exist)
 
 
@@ -1149,7 +1149,7 @@ contains
     endif
 
     ! Read occupied block
-    call tensor_minit(molecule%Co,[nbasis,nocc ],2, local=loc, atype="TDAR",tdims=tdim)
+    call tensor_minit(molecule%Co,[nbasis,nocc ],2, local=loc, Ttype=TT_TiledDistributedTensor,tdims=tdim)
 
     ! Init external file handle with 2 64bit integers offset
     call tensor_Ext_Fhandle_init(fh,fname, 8*2, label = fname(1:12)//" occ")
@@ -1164,7 +1164,7 @@ contains
 
 
     ! Read Virtual Block
-    call tensor_minit(molecule%Cv,[nbasis,nvirt],2, local=loc, atype="TDAR",tdims=tdim)
+    call tensor_minit(molecule%Cv,[nbasis,nvirt],2, local=loc, Ttype=TT_TiledDistributedTensor,tdims=tdim)
 
     ! Init external file handle with 2 64bit integers + nbasis * nocc * double precision offset
     call tensor_Ext_Fhandle_init(fh,fname, 8*2+nocc*nbasis*8, label = fname(1:12)//" vir")
@@ -1251,7 +1251,7 @@ contains
      tdim = [mol_block_size,mol_block_size]
 
      ! Occ-occ Fock matrix
-     call tensor_minit(molecule%oofock,[nocc,nocc],2, local=loc, atype="TDAR",tdims=tdim)
+     call tensor_minit(molecule%oofock,[nocc,nocc],2, local=loc, Ttype=TT_TiledDistributedTensor,tdims=tdim)
      !call dec_simple_basis_transform1(nbasis,nocc,molecule%Co,&
      !     & molecule%fock,molecule%oofock)
 
@@ -1262,7 +1262,7 @@ contains
 
 
      ! Virt-virt Fock matrix
-     call tensor_minit(molecule%vvfock,[nvirt,nvirt],2, local=loc, atype="TDAR",tdims=tdim)
+     call tensor_minit(molecule%vvfock,[nvirt,nvirt],2, local=loc, Ttype=TT_TiledDistributedTensor,tdims=tdim)
      !call dec_simple_basis_transform1(nbasis,nvirt,molecule%Cv,&
      !     & molecule%fock,molecule%qqfock)
 
