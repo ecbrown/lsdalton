@@ -120,7 +120,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! t1tmp[i,a] <= t1[a,i] (reordering)
    ! ----------------------------------
    call mem_alloc(t1tmp,no,nv,'RI-CC2: t1tmp')
-   call array_reorder_2d(1.0e0_realk,t1%elm1,nv,no,[2,1],0.0e0_realk,t1tmp)
+   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
 
    if (pl>1) then
       write(tlabel,'(a)') "RI-CC2: Initialization"
@@ -185,7 +185,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    if (pl>0) then
       write(tlabel,'(a)') "RI-CC2: get_Yinter_and_I_contribution"
       call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-      if (dbg) call print_norm(omega1%elm1,int(no*nv,kind=8),"omega1 after I term")
+      if (dbg) call print_norm(omega1%p%p,int(no*nv,kind=8),"omega1 after I term")
    end if
 
 
@@ -197,7 +197,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    if (pl>0) then
       write(tlabel,'(a)') "RI-CC2: Gamma-intermediates and JG part"
       call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-      if (dbg) call print_norm(omega1%elm1,int(no*nv,kind=8),"omega1 after JG term")
+      if (dbg) call print_norm(omega1%p%p,int(no*nv,kind=8),"omega1 after JG term")
    end if
 
 
@@ -206,21 +206,21 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! ----------------------------------
    !
    ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter%elm1,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
 
    ! Omega1[a;i] <= Omega1[a;i] - w1[a;Q,k] Boo[Q,k;i]
-   call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,Boo,nx*no,1.0E0_realk,Omega1%elm1,nv)
+   call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,Boo,nx*no,1.0E0_realk,Omega1%p%p,nv)
 
    do a=1,nv
       do i=1,no
-         omega1%elm2(a,i) = omega1%elm2(a,i) + (evir(a) - eocc(i))*t1%elm2(a,i)
+         call tensor_set_elm(omega1,[a,i],tensor_get_elm(omega1,[a,i]) + (evir(a) - eocc(i))*tensor_get_elm(t1,[a,i]))
       end do
    end do
 
    if (pl>1) then
       write(tlabel,'(a)') "RI-CC2: H part (last one)"
       call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
-      if (dbg) call print_norm(omega1%elm1,int(no*nv,kind=8),"omega1 after all terms")
+      if (dbg) call print_norm(omega1%p%p,int(no*nv,kind=8),"omega1 after all terms")
    end if
 
 
@@ -414,10 +414,10 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    call mem_alloc(ybo,nb,no,'RI-CC2-RX ybo')
 
    ! t1tmp[i,a] <= t1[a,i] (reordering)
-   call array_reorder_2d(1.0e0_realk,t1%elm1,nv,no,[2,1],0.0e0_realk,t1tmp)
+   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
 
    ! b1tmp[i,a] <= b1[a,i] (reordering)
-   call array_reorder_2d(1.0e0_realk,b1%elm1,nv,no,[2,1],0.0e0_realk,b1tmp)
+   call array_reorder_2d(1.0e0_realk,b1%p%p,nv,no,[2,1],0.0e0_realk,b1tmp)
    
 
 
@@ -524,9 +524,9 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    end if
 
    if (dbg) then
-      !call print_norm(sigma1%elm1,int(nv*no,kind=8),"sigma1 norm after I.1 part:")
+      !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after I.1 part:")
       write(DECinfo%output,'(//,a,/)') "linear transformed vector I.1"
-      call ls_output(sigma1%elm1, 1, nv, 1, no,nv,no,1, DECinfo%output)
+      call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
       if (dbg2) call tensor_zero(sigma1)
    end if
 
@@ -538,10 +538,10 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    ! -----------------------------------------------
    !
    ! sigma1[a;i] <= Eab[a;b] b[b;i]
-   call dgemm('n','n',nv,no,nv,1.0E0_realk,Eab,nv,b1%elm1,nv,1.0E0_realk,sigma1%elm1,nv)
+   call dgemm('n','n',nv,no,nv,1.0E0_realk,Eab,nv,b1%p%p,nv,1.0E0_realk,sigma1%p%p,nv)
    !
    ! sigma1[a;i] <= - b[a;j] Eij[j;i] + sigma1[a;i]
-   call dgemm('n','n',nv,no,no,-1.0E0_realk,b1%elm1,nv,Eij,no,1.0E0_realk,sigma1%elm1,nv)
+   call dgemm('n','n',nv,no,no,-1.0E0_realk,b1%p%p,nv,Eij,no,1.0E0_realk,sigma1%p%p,nv)
    call mem_dealloc(Eab)
    call mem_dealloc(Eij)
 
@@ -551,9 +551,9 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    end if
 
    if (dbg) then
-      !call print_norm(sigma1%elm1,int(nv*no,kind=8),"sigma1 norm after 0:")
+      !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after 0:")
       write(DECinfo%output,'(//,a,/)') "sigma1 0 part"
-      call ls_output(sigma1%elm1, 1, nv, 1, no,nv,no,1, DECinfo%output)
+      call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
    end if
 
 
@@ -564,9 +564,9 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
       & w1,w2,job=4,Bov=Bov,Bv_obar=Bv_obar,Bvbar_o=Bvbar_o,Yinter=Yinter,excit=excit)
 
    if (dbg) then
-      !call print_norm(sigma1%elm1,int(nv*no,kind=8),"sigma1 norm after I.2 part:")
+      !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after I.2 part:")
       write(DECinfo%output,'(//,a,/)') "linear transformed vector I.2"
-      call ls_output(sigma1%elm1, 1, nv, 1, no,nv,no,1, DECinfo%output)
+      call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
       if (dbg2) call tensor_zero(sigma1)
    end if
 
@@ -583,8 +583,8 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
 
    if (dbg) then
       write(DECinfo%output,'(//,a,/)') "linear transformed vector JG"
-      call ls_output(sigma1%elm1, 1, nv, 1, no,nv,no,1, DECinfo%output)
-      !call print_norm(sigma1%elm1,int(nv*no,kind=8),"sigma1 norm after JG:")
+      call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
+      !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after JG:")
       if (dbg2) call tensor_zero(sigma1)
    end if
 
@@ -599,15 +599,15 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    ! ----------------------------------
    !
    ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter%elm1,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
 
    ! sigma1[a;i] <= sigma1[a;i] - w1[a;Q,k] Boo[Q,k;i]
-   call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,Boo,nx*no,1.0E0_realk,sigma1%elm1,nv)
+   call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,Boo,nx*no,1.0E0_realk,sigma1%p%p,nv)
 
    if (dbg) then
       write(DECinfo%output,'(//,a,/)') "linear transformed vector H"
-      call ls_output(sigma1%elm1, 1, nv, 1, no,nv,no,1, DECinfo%output)
-      !call print_norm(sigma1%elm1,int(nv*no,kind=8),"sigma1 norm after H:")
+      call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
+      !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after H:")
       if (dbg2) call tensor_zero(sigma1)
    end if
 
@@ -896,10 +896,10 @@ subroutine get_b1_transformation_matrices(nb,no,nv,b1,Co,Cv,xbv,ybo)
    real(realk), intent(out) :: xbv(nb,nv), ybo(nb,no)
 
    ! xbv[alpha;a] <= - Co[alpha;i] b1[a;i]^T
-   call dgemm('n','t',nb,nv,no,-1.0E0_realk,Co,nb,b1%elm1,nv,0.0E0_realk,xbv,nb)
+   call dgemm('n','t',nb,nv,no,-1.0E0_realk,Co,nb,b1%p%p,nv,0.0E0_realk,xbv,nb)
 
    ! ybo[alpha;i] <=   Cv[alpha;a] b1[a;i]
-   call dgemm('n','n',nb,no,nv,1.0E0_realk,Cv,nb,b1%elm1,nv,0.0E0_realk,ybo,nb)
+   call dgemm('n','n',nb,no,nv,1.0E0_realk,Cv,nb,b1%p%p,nv,0.0E0_realk,ybo,nb)
 
 end subroutine get_b1_transformation_matrices
 
@@ -948,7 +948,7 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij,Yinter,
    ! ------------------------------------
    !
    ! w1[alpha;b] <= t1fock[alpha;beta] Cv[beta;b]
-   call dgemm('n','n',nb,nv,nb,1.0E0_realk,t1fock%elm1,nb,Cv,nb,0.0E0_realk,w1,nb)
+   call dgemm('n','n',nb,nv,nb,1.0E0_realk,t1fock%p%p,nb,Cv,nb,0.0E0_realk,w1,nb)
    !
    ! Eab[a;b] <= xv[alpha;a]^T w1[alpha;b]
    call dgemm('t','n',nv,nv,nb,1.0E0_realk,xv,nb,w1,nb,0.0E0_realk,Eab,nv)
@@ -958,7 +958,7 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij,Yinter,
    ! -----------------------------
    !
    ! w1[a,Q,k] <= Y[Q,a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter%elm1,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
    !
    ! Eab[a;b] <= Eab[a;b] - w1[a;Q,k] B[Q,k;b]
    call dgemm('n','n',nv,nv,nx*no,-1.0E0_realk,w1,nv,Bov,nx*no,1.0E0_realk,Eab,nv)
@@ -967,7 +967,7 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij,Yinter,
    ! ------------------------------------
    !
    ! w1[alpha;j] <= t1fock[alpha;beta] yo[beta;j]
-   call dgemm('n','n',nb,no,nb,1.0E0_realk,t1fock%elm1,nb,yo,nb,0.0E0_realk,w1,nb)
+   call dgemm('n','n',nb,no,nb,1.0E0_realk,t1fock%p%p,nb,yo,nb,0.0E0_realk,w1,nb)
    !
    ! Eij[i;j] <= Co[alpha;i]^T w1[alpha;j]
    call dgemm('t','n',no,no,nb,1.0E0_realk,Co,nb,w1,nb,0.0E0_realk,Eij,no)
@@ -980,7 +980,7 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij,Yinter,
    call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[2,1,3],0.0e0_realk,w1)
    !
    ! Eij[i;j] <= Y[Q,c;i]^T w1[j;Q,c]^T
-   call dgemm('t','t',no,no,nx*nv,1.0E0_realk,Yinter%elm1,nx*nv,w1,no,1.0E0_realk,Eij,no)
+   call dgemm('t','t',no,no,nx*nv,1.0E0_realk,Yinter%p%p,nx*nv,w1,no,1.0E0_realk,Eij,no)
 
 
    call lsopen(funit,filen,'unknown','unformatted')
@@ -1201,7 +1201,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,bdim,Bvo,fov,eocc,evir,vect
          !
          ! Yinter[P;a,I] <= w1[b,j;P]^T w2[a,I:b,j]^T
          pos1=1+(bsta-1)*nx*nv
-         call dgemm('t','t',nx,nv*bd,nv*no,1.0E0_realk,w1,nv*no,w2,nv*bd,0.0E0_realk,Yinter%elm1(pos1),nx)
+         call dgemm('t','t',nx,nv*bd,nv*no,1.0E0_realk,w1,nv*no,w2,nv*bd,0.0E0_realk,Yinter%p%p(pos1),nx)
          !
          ! Store on disk
          !funit = -1
@@ -1211,12 +1211,12 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,bdim,Bvo,fov,eocc,evir,vect
          !   filen = "ricc2_YTint.restart"
          !end if
          !call lsopen(funit,filen,'unknown','unformatted')
-         !write(funit) Yinter%elm1
+         !write(funit) Yinter%p%p
          !call lsclose(funit,'KEEP')
          !print *, "Yes"
       end if
       !write(DECinfo%output,*)"Yinter matrix ",ibat
-      !call ls_output(Yinter%elm1,1,2*nv,1,no,nx*nv,no,1,DECinfo%output)
+      !call ls_output(Yinter%p%p,1,2*nv,1,no,nx*nv,no,1,DECinfo%output)
 
 
 
@@ -1229,10 +1229,10 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,bdim,Bvo,fov,eocc,evir,vect
       pos1=1+(bsta-1)*nv
       if ((job==3) .or. (job==4)) then
          ! vector[a,I] <= vector[a,I] + w2[a,I;b,j] w1[b,j]
-         call dgemv('n',nv*bd,nv*no,1.0E0_realk,w2,nv*bd,w1,1,1.0E0_realk,vector%elm1(pos1),1)
+         call dgemv('n',nv*bd,nv*no,1.0E0_realk,w2,nv*bd,w1,1,1.0E0_realk,vector%p%p(pos1),1)
       else
          ! vector[a,I] <= w2[a,I;b,j] w1[b,j]
-         call dgemv('n',nv*bd,nv*no,1.0E0_realk,w2,nv*bd,w1,1,0.0E0_realk,vector%elm1(pos1),1)
+         call dgemv('n',nv*bd,nv*no,1.0E0_realk,w2,nv*bd,w1,1,0.0E0_realk,vector%p%p(pos1),1)
       end if
 
       bsta = bsta + bd ! starting index for next iteration
@@ -1275,7 +1275,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,Boo,Bba,interQ,Yinter,vec
 
 
    ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter%elm1,nx,nv,no,[1,3,2],0.0e0_realk,w1)
+   call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[1,3,2],0.0e0_realk,w1)
    !
    ! w2[Q,i;beta] <= w1[Q,i;a] Cv[beta;a]^T
    call dgemm('n','t',nx*no,nb,nv,1.0E0_realk,w1,nx*no,Cv,nb,0.0E0_realk,w2,nx*no)
@@ -1301,7 +1301,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,Boo,Bba,interQ,Yinter,vec
    call array_reorder_3d(1.0e0_realk,w2,nx,no,nb,[1,3,2],0.0e0_realk,w1)
    !
    ! vector[a;i] <= vector[a;i] + Bba[Q,beta;a]^T w1[Q,beta;i]
-   call dgemm('t','n',nv,no,nx*nb,1.0E0_realk,Bba,nx*nb,w1,nx*nb,1.0E0_realk,vector%elm1,nv)
+   call dgemm('t','n',nv,no,nx*nb,1.0E0_realk,Bba,nx*nb,w1,nx*nb,1.0E0_realk,vector%p%p,nv)
 
 
 end subroutine get_J_and_G_contributions

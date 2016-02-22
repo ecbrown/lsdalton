@@ -342,14 +342,14 @@ module pno_ccsd_module
 
         !The original space quantities carry no numbering
         d   => pno_cv(ns)%d
-        t   => pno_t2(ns)%elm1
+        t   => pno_t2(ns)%p%p
         idx => pno_cv(ns)%iaos
         pnv =  pno_cv(ns)%ns2
         pno =  pno_cv(ns)%n
         rpd =  pno_cv(ns)%rpd
         PS  =  pno_cv(ns)%PS
 
-        o   => pno_o2(ns)%elm1
+        o   => pno_o2(ns)%p%p
 
         !!!!!!!!!!!!!!!!!!!!!!!!!
         !!!  A2 Term !!!!!!!!!!!!
@@ -500,7 +500,7 @@ module pno_ccsd_module
 
 
            d   => pno_cv(ns)%d
-           t   => pno_t2(ns)%elm1
+           t   => pno_t2(ns)%p%p
            idx => pno_cv(ns)%iaos
            pnv =  pno_cv(ns)%ns2
            pno =  pno_cv(ns)%n
@@ -1934,13 +1934,13 @@ module pno_ccsd_module
 
            if ( PS )then
               call dgemm('t','n',pnv,nv,nv,1.0E0_realk,cv(nn)%d,nv,w1,nv,0.0E0_realk,tmp2,pnv)
-              call dgemm('n','n',pnv,pnv,nv,1.0E0_realk,tmp2,pnv,cv(nn)%d,nv,0.0E0_realk,pno_t2(nn)%elm1,pnv)
+              call dgemm('n','n',pnv,pnv,nv,1.0E0_realk,tmp2,pnv,cv(nn)%d,nv,0.0E0_realk,pno_t2(nn)%p%p,pnv)
            else
               call dgemm('t','n',pnv,pno**2*nv,nv,1.0E0_realk,cv(nn)%d,nv,w1,nv,0.0E0_realk,tmp2,pnv)
               !the amplitudes are symmetric, also after the transformation,
               !therefore it is not important in which order they are stored
               call array_reorder_4d(1.0E0_realk,tmp2,pnv,pno,nv,pno,[3,4,1,2],0.0E0_realk,tmp1)
-              call dgemm('t','n',pnv,pno**2*pnv,nv,1.0E0_realk,cv(nn)%d,nv,tmp1,nv,0.0E0_realk,pno_t2(nn)%elm1,pnv)
+              call dgemm('t','n',pnv,pno**2*pnv,nv,1.0E0_realk,cv(nn)%d,nv,tmp1,nv,0.0E0_realk,pno_t2(nn)%p%p,pnv)
            endif
 
            w1 => null()
@@ -2508,7 +2508,7 @@ module pno_ccsd_module
               endif
 
               d   => pno_cv(ns)%d
-              t   => pno_t2(ns)%elm1
+              t   => pno_t2(ns)%p%p
               idx => pno_cv(ns)%iaos
               pnv =  pno_cv(ns)%ns2
               pno =  pno_cv(ns)%n
@@ -2516,7 +2516,7 @@ module pno_ccsd_module
               PS  =  pno_cv(ns)%PS
               EOS =  pno_cv(ns)%is_FA_space 
 
-              o   => pno_o2(ns)%elm1
+              o   => pno_o2(ns)%p%p
 
               nor=rpd*(rpd+1)/2
 
@@ -2579,7 +2579,7 @@ module pno_ccsd_module
                  !sio4
                  call dgemm('t','n',no,rpd*la*rpd,lg,p10,xo(fg,1),nb,my_w4,lg,nul,my_w2,no)
                  call array_reorder_4d(p10,my_w2,no,rpd,la,rpd,[2,4,1,3],nul,my_w3)
-                 call dgemm('n','n',rpd*rpd*no,no,la,p10,my_w3,rpd*rpd*no,xo(fa,1),nb,p10,sio4(ns)%elm1,rpd*rpd*no)
+                 call dgemm('n','n',rpd*rpd*no,no,la,p10,my_w3,rpd*rpd*no,xo(fa,1),nb,p10,sio4(ns)%p%p,rpd*rpd*no)
 
 #ifndef VAR_OMP
                  call time_start_phase(PHASE_WORK, at = times_in_loops(3,1) )
@@ -2641,14 +2641,14 @@ module pno_ccsd_module
               endif
 
               d   => pno_cv(ns)%d
-              t   => pno_t2(ns)%elm1
+              t   => pno_t2(ns)%p%p
               idx => pno_cv(ns)%iaos
               pnv =  pno_cv(ns)%ns2
               pno =  pno_cv(ns)%n
               rpd =  pno_cv(ns)%rpd
               PS  =  pno_cv(ns)%PS
 
-              o   => pno_o2(ns)%elm1
+              o   => pno_o2(ns)%p%p
 
               if(this_is_query)then
 
@@ -2878,14 +2878,14 @@ module pno_ccsd_module
 
 
                  d   => pno_cv(ns)%d
-                 t   => pno_t2(ns)%elm1
+                 t   => pno_t2(ns)%p%p
                  idx => pno_cv(ns)%iaos
                  pnv =  pno_cv(ns)%ns2
                  pno =  pno_cv(ns)%n
                  rpd =  pno_cv(ns)%rpd
                  PS  =  pno_cv(ns)%PS
 
-                 o   => pno_o2(ns)%elm1
+                 o   => pno_o2(ns)%p%p
 
                  nor=rpd*(rpd+1)/2
                  nvr=pnv*(pnv+1)/2
@@ -3187,7 +3187,7 @@ module pno_ccsd_module
      pno =  pno_cv(ns)%n
      rpd =  pno_cv(ns)%rpd
      PS  =  pno_cv(ns)%PS
-     t   => pno_t2(ns)%elm1
+     t   => pno_t2(ns)%p%p
      o   => o2_space
 
      o2v2 = (i8*no**2)*nv**2
@@ -3197,9 +3197,9 @@ module pno_ccsd_module
 
      !jilk = ijkl
 #ifdef VAR_PTR_RESHAPE
-     sig(1:rpd,1:rpd,1:no,1:no) => sio4(ns)%elm1
+     sig(1:rpd,1:rpd,1:no,1:no) => sio4(ns)%p%p
 #elif defined(COMPILER_UNDERSTANDS_FORTRAN_2003)
-     call c_f_pointer(c_loc(sio4(ns)%elm1(1)),sig,[rpd,rpd,no,no])
+     call c_f_pointer(c_loc(sio4(ns)%p%p(1)),sig,[rpd,rpd,no,no])
 #else
      call lsquit("ERROR, YOUR COMPILER IS NOT F2003 COMPATIBLE",-1)
 #endif
@@ -3226,7 +3226,7 @@ module pno_ccsd_module
         endif
 
         d1   => pno_cv(ns2)%d
-        t21  => pno_t2(ns2)%elm1
+        t21  => pno_t2(ns2)%p%p
         idx1 => pno_cv(ns2)%iaos
         pnv1 =  pno_cv(ns2)%ns2
         pno1 =  pno_cv(ns2)%n
@@ -3587,7 +3587,7 @@ module pno_ccsd_module
      rpd     =  pno_cv(ns)%rpd
      FAspace =  pno_cv(ns)%is_FA_space
      PS      =  pno_cv(ns)%PS
-     t       => pno_t2(ns)%elm1
+     t       => pno_t2(ns)%p%p
 
      o       => o2_space
 
@@ -3615,7 +3615,7 @@ module pno_ccsd_module
         call get_overlap_idx(ns,ns1,pno_cv,oidx1,nidx1,ndidx1=diff11,ndidx2=diff12)
 
         d1       => pno_cv(ns1)%d
-        t21      => pno_t2(ns1)%elm1
+        t21      => pno_t2(ns1)%p%p
         idx1     => pno_cv(ns1)%iaos
         pnv1     =  pno_cv(ns1)%ns2
         pno1     =  pno_cv(ns1)%n
@@ -3783,7 +3783,7 @@ module pno_ccsd_module
                  call get_overlap_idx(ns,ns2,pno_cv,oidx2,nidx2,ndidx1=diff21,ndidx2=diff22)
 
                  d2   => pno_cv(ns2)%d
-                 t22  => pno_t2(ns2)%elm1
+                 t22  => pno_t2(ns2)%p%p
                  idx2 => pno_cv(ns2)%iaos
                  pnv2 =  pno_cv(ns2)%ns2
                  pno2 =  pno_cv(ns2)%n
@@ -4076,7 +4076,7 @@ module pno_ccsd_module
               call get_overlap_idx(ns,ns2,pno_cv,oidx2,nidx2,ndidx1=diff21,ndidx2=diff22)
 
               d2   => pno_cv(ns2)%d
-              t22  => pno_t2(ns2)%elm1
+              t22  => pno_t2(ns2)%p%p
               idx2 => pno_cv(ns2)%iaos
               pnv2 =  pno_cv(ns2)%ns2
               pno2 =  pno_cv(ns2)%n
@@ -4399,7 +4399,7 @@ module pno_ccsd_module
                  call get_overlap_idx(ns,ns2,pno_cv,oidx2,nidx2,ndidx1=diff21,ndidx2=diff22)
 
                  d2   => pno_cv(ns2)%d
-                 t22  => pno_t2(ns2)%elm1
+                 t22  => pno_t2(ns2)%p%p
                  idx2 => pno_cv(ns2)%iaos
                  pnv2 =  pno_cv(ns2)%ns2
                  pno2 =  pno_cv(ns2)%n
@@ -4668,7 +4668,7 @@ module pno_ccsd_module
               call get_overlap_idx(ns,ns2,pno_cv,oidx2,nidx2,ndidx1=diff21,ndidx2=diff22)
 
               d2   => pno_cv(ns2)%d
-              t22  => pno_t2(ns2)%elm1
+              t22  => pno_t2(ns2)%p%p
               idx2 => pno_cv(ns2)%iaos
               pnv2 =  pno_cv(ns2)%ns2
               pno2 =  pno_cv(ns2)%n
@@ -5008,7 +5008,7 @@ module pno_ccsd_module
               !   call get_overlap_idx(ns,ns2,pno_cv,oidx2,nidx2,ndidx1=diff21,ndidx2=diff22)
 
               !   d2   => pno_cv(ns2)%d
-              !   t22  => pno_t2(ns2)%elm1
+              !   t22  => pno_t2(ns2)%p%p
               !   idx2 => pno_cv(ns2)%iaos
               !   pnv2 =  pno_cv(ns2)%ns2
               !   pno2 =  pno_cv(ns2)%n
@@ -5196,7 +5196,7 @@ module pno_ccsd_module
            !   call get_overlap_idx(ns,ns2,pno_cv,oidx2,nidx2,ndidx1=diff21,ndidx2=diff22)
 
            !   d2   => pno_cv(ns2)%d
-           !   t22  => pno_t2(ns2)%elm1
+           !   t22  => pno_t2(ns2)%p%p
            !   idx2 => pno_cv(ns2)%iaos
            !   pnv2 =  pno_cv(ns2)%ns2
            !   pno2 =  pno_cv(ns2)%n
