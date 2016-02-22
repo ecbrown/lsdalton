@@ -1811,6 +1811,7 @@ contains
      integer, intent(out)     :: track_priority_list(Nfull)
      !> Orbital contribution to fock matrix
      real(realk), intent(out) :: priority_list(Nfull)
+     real(realk), pointer :: oofp(:), vvfp(:)
      real(realk), pointer :: oof(:,:), vvf(:,:)
 
      integer :: ncore, i, j, idx
@@ -1841,7 +1842,8 @@ contains
            call mem_dealloc(oof)
 #endif
         else
-           oof => MyMolecule%ooFock%elm2
+           oofp => tensor_get_data_ptr(MyMolecule%ooFock)
+           oof(1:Nfull,1:Nfull) => oofp
            ! core is excluded later
            do i=ncore+1,Nfull
               do j=1,MyFragment%noccEOS
@@ -1864,7 +1866,8 @@ contains
            call mem_dealloc(vvf)
 #endif
         else
-           vvf => MyMolecule%vvFock%elm2
+           vvfp => tensor_get_data_ptr(MyMolecule%vvFock)
+           vvf(1:Nfull,1:Nfull) => vvfp
            do i=1,Nfull
               do j=1,MyFragment%nvirtEOS
                  idx = MyFragment%virtEOSidx(j)
@@ -4049,15 +4052,15 @@ contains
     fragment%CoreMO=0.0E0_realk
 
     ! Dimensions, full molecule
-    nocc = MyMolecule%nocc
-    nvirt = MyMolecule%nvirt
-    nbasis = MyMolecule%nbasis
-    natoms = MyMolecule%natoms
+    nocc    = MyMolecule%nocc
+    nvirt   = MyMolecule%nvirt
+    nbasis  = MyMolecule%nbasis
+    natoms  = MyMolecule%natoms
     ! Dimensions, fragment
     nbasisf = fragment%nbasis
-    noccf = fragment%noccLOC
-    nvirtf = fragment%nvirtLOC
-    ncoref = fragment%ncore
+    noccf   = fragment%noccLOC
+    nvirtf  = fragment%nvirtLOC
+    ncoref  = fragment%ncore
 
 
 
@@ -4121,8 +4124,10 @@ contains
 !       call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cv,i8*nbasis*nvirt)
 !#endif
     else
-       Co => MyMolecule%Co%elm2
-       Cv => MyMolecule%Cv%elm2
+       p => tensor_get_data_ptr(MyMolecule%Co)
+       Co(1:nbasis,1:nocc)  => p
+       p => tensor_get_data_ptr(MyMolecule%Cv)
+       Cv(1:nbasis,1:nvirt) => p
     endif
 
 
@@ -4260,7 +4265,8 @@ contains
        Co => null()
        Cv => null()
 
-       fock => MyMolecule%fock%elm2
+       p => tensor_get_data_ptr(MyMolecule%fock)
+       fock(1:nbasis,1:nbasis) => p
 
     endif
 
@@ -4287,8 +4293,11 @@ contains
 
        fock => null()
 
-       oofock => MyMolecule%oofock%elm2
-       vvfock => MyMolecule%vvfock%elm2
+       p => tensor_get_data_ptr(MyMolecule%oofock)
+       oofock(1:nocc,1:nocc)   => p
+       p => tensor_get_data_ptr(MyMolecule%oofock)
+       vvfock(1:nvirt,1:nvirt) => p
+
     endif
 
     ! adjust fock matrices in mo basis
@@ -7825,6 +7834,7 @@ contains
     type(decfrag),intent(inout) :: MyFragment
     type(tensor) :: t2oEOS, t2vEOS
     integer :: noEOS, nvEOS
+    real(realk), pointer :: toE(:), tvE(:)
 
     noEOS = MyFragment%noccEOS
     nvEOS = MyFragment%nvirtEOS
@@ -7846,7 +7856,9 @@ contains
     case(1)
        ! Construct density matrix based only on EOS amplitudes
        call tensor_extract_eos_indices(t2,noEOS,nvEOS,MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2oEOS,tensor_virtEOS=t2vEOS)
-       call calculate_MP2corrdens_EOS(MyFragment,t2oEOS=t2oEOS%elm4,t2vEOS=t2vEOS%elm4)
+       toE => tensor_get_data_ptr(t2oEOS)
+       tvE => tensor_get_data_ptr(t2vEOS)
+       call calculate_MP2corrdens_EOS(MyFragment,t2oEOS=toE,t2vEOS=tvE)
 
        call tensor_free(t2oEOS)
        call tensor_free(t2vEOS)
@@ -7878,7 +7890,9 @@ contains
     !> MyFragment%occmat and MyFragment%virtmat, respectively.
     type(decfrag),intent(inout) :: MyFragment
     !> Doubles amplitudes (in EOS) stored as (a,i,b,j)
-    real(realk),intent(in), optional :: t2(:,:,:,:),t2oEOS(:,:,:,:),t2vEOS(:,:,:,:)
+    real(realk),intent(in), optional :: t2(MyFragment%nvirtAOS,MyFragment%noccAOS,MyFragment%nvirtAOS,MyFragment%noccAOS)
+    real(realk),intent(in), optional :: t2oEOS(MyFragment%nvirtAOS,MyFragment%noccEOS,MyFragment%nvirtAOS,MyFragment%noccEOS)
+    real(realk),intent(in), optional :: t2vEOS(MyFragment%nvirtEOS,MyFragment%noccAOS,MyFragment%nvirtEOS,MyFragment%noccAOS)
     integer :: i,j,k,a,b,c,ax,bx,ix,jx,oEOS,vEOS,oAOS,vAOS
     real(realk),parameter :: i2 = -2.0E0_realk
     real(realk),parameter :: i4 = 4.0E0_realk
