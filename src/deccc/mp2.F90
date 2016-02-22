@@ -5083,7 +5083,7 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
    integer(kind=ls_mpik) :: me,nnod,nod
    integer :: ml1,fai1,l1,tl1,lai1
    integer :: ml2,fai2,l2,tl2,lai2
-   integer :: fri,tri,vs,os
+   integer :: fri,tri
    character(tensor_MSG_LEN) :: msg
    real(realk) :: nrm
    integer(kind=8) :: w3size
@@ -5103,66 +5103,29 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
    nnod = infpar%lg_nodtot
    mode = MPI_MODE_NOCHECK
    if(.not.local.and.me == infpar%master)call get_slaves_to_simple_par_mp2_res(omega2,iajb,t2,oof,vvf,iter)
-   omega2%access_type = AT_All
-   iajb%access_type   = AT_All
-   t2%access_type     = AT_All
-   oof%access_type    = AT_All
-   vvf%access_type    = AT_All
    if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
 #endif
-
-!#ifdef VAR_PGI
-   vs = tensor_get_tdim_idx(  t2,1)
-   os = tensor_get_tdim_idx(  t2,3)
-   no = tensor_get_dims_idx(iajb,1)
-   nv = tensor_get_dims_idx(iajb,2)
-!#else
-!   vs = t2%get_tdim_idx(1)
-!   os = t2%get_tdim_idx(3)
-!   no = iajb%get_dims_idx(1)
-!   nv = iajb%get_dims_idx(2)
-!#endif
 
    call tensor_contract(omega2,'Omega(abij)=t2(acij)F(cb)',       t2,vvf )
    call tensor_contract(omega2,'Omega(abij)+=alpha*t2(abik)F(kj)',t2,oof,alpha=-1.0E0_realk,force_sync=.true.)
 
-!#ifdef VAR_PGI
-   call tensor_ainit(Pijab_om2,tensor_get_dims(omega2),4,local=local,tdims=tensor_get_tdim(omega2),Ttype=TT_TiledDistributedTensor,&
-      &fo=int(omega2%offset,kind=tensor_int),bg=bg)
-!#else
-!   call tensor_ainit(Pijab_om2,omega2%get_dims(),4,local=local,tdims=omega2%get_tdim(),Ttype=TT_TiledDistributedTensor,&
-!      &fo=int(omega2%offset,kind=tensor_int),bg=bg)
-!#endif
+   ! Copy the omega2 tensor
+   call tensor_init(Pijab_om2,omega2)
+   ! Add the permutation of omega2 and free it
+   call tensor_add(omega2,1.0E0_realk,Pijab_om2, order = [2,1,4,3])
+   call tensor_free(Pijab_om2)
 
-#ifdef VAR_MPI
-   if(.not.local) call tensor_lock_local_wins(Pijab_om2,'e',mode)
-   if(.not.local) call tensor_unlock_local_wins(omega2)
-#endif
-
-   !INTRODUCE PERMUTATION
-   call tensor_cp_data(omega2,Pijab_om2, order = [2,1,4,3] )
-
-#ifdef VAR_MPI
-   if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
-   if(.not.local) call tensor_unlock_local_wins(Pijab_om2)
-#endif
-
-   !ADD PERMUTATION
-   call tensor_add(omega2,1.0E0_realk,Pijab_om2)
-
-   !ADD INTEGRAL CONTRIB
+   ! Add the integral contribution
    call tensor_add(omega2,1.0E0_realk,iajb, order = [3,1,4,2] )
 
 #ifdef VAR_MPI
    if(.not.local) call tensor_unlock_local_wins(omega2)
-   omega2%access_type = AT_Master
-   iajb%access_type   = AT_Master
-   t2%access_type     = AT_Master
-   oof%access_type    = AT_Master
-   vvf%access_type    = AT_Master
+   call tensor_switch_access( omega2 )
+   call tensor_switch_access( t2     )
+   call tensor_switch_access( oof    )
+   call tensor_switch_access( vvf    )
 #endif
 
-   call tensor_free(Pijab_om2)
 
 end subroutine get_simple_parallel_mp2_residual
 

@@ -1209,8 +1209,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      if(scheme==3.or.scheme==2.or.scheme==1) call lsquit('ERROR(ccsd_residual_integral_driven): wrong choice of scheme!',-1)
 #endif
 
+     if(.not.alloc_in_dummy) call lsquit('ERROR(ccsd_residual_integral_driven): needs MPI-3!',-1)
      if(scheme==1) then
-        if(.not.alloc_in_dummy) call lsquit('ERROR(ccsd_residual_integral_driven): DIL Scheme 1 needs MPI-3!',-1)
         DIL_LOCK_OUTSIDE=.true. !.TRUE. locks wins, flushes when needed, unlocks wins; .FALSE. locks/unlocks every time
      else
         DIL_LOCK_OUTSIDE=.true. !`DIL: meaningless for scheme/=1
@@ -1237,6 +1237,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         if(scheme==4.or.scheme==3) then
 
            call tensor_lock_wins( t2, 's', mode , all_nodes = alloc_in_dummy )
+           t2local
 
            call tensor_allocate_dense( t2, bg = use_bg_buf, change=scheme/=2)
            buf_size =3_long*t2%tsize
@@ -5037,7 +5038,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      integer(kind=8) :: w3size
      integer(kind=ls_mpik) :: mode
      logical :: lock_safe,traf1,traf2,trafi, bg
-     type(tensor) :: E1,E2, Pijab_om2
+     type(tensor) :: E1,E2, Pijab_om2, tHad,tGbi, tyv, txo
      integer :: os, vs, ord(4)
 
      call time_start_phase(PHASE_WORK)
@@ -5051,16 +5052,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      me     = 0
      nnod   = 1
      bg     = mem_is_background_buf_init()
-
-#ifdef VAR_MPI
-     master=(infpar%lg_mynum==infpar%master)
-     if((s==2.or.s==1).and.master)then
-        ccmodel_copy = ccmodel
-        call time_start_phase(PHASE_COMM, at = tw)
-        call share_E2_with_slaves(ccmodel_copy,ppf,qqf,t2,xo,yv,Gbi,Had,no,nv,nb,omega2,s,lock_outside)
-        call time_start_phase(PHASE_WORK, at = tc)
-     endif
-#endif
 
 
      if(s==4.or.s==3.or.s==0)then
@@ -5088,78 +5079,72 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #else
         call dcopy(o2v2,omega2%elm1,1,w1,1)
 #endif
-
         call array_reorder_4d(1.0E0_realk,w1,nv,nv,no,no,[2,1,4,3],1.0E0_realk,omega2%elm1)
 
 
 #ifdef VAR_MPI
         !THE INTENSIVE SCHEMES
      else if(s==2.or.s==1)then
-        omega2%access_type = AT_All
-        t2%access_type     = AT_All
+
+        ! Get the slaves
+        master=(infpar%lg_mynum==infpar%master)
+        if(master)then
+           ccmodel_copy = ccmodel
+           call time_start_phase(PHASE_COMM, at = tw)
+           call share_E2_with_slaves(ccmodel_copy,ppf,qqf,t2,xo,yv,Gbi,Had,no,nv,nb,omega2,s,lock_outside)
+           call time_start_phase(PHASE_WORK, at = tc)
+        endif
+
         nnod             = infpar%lg_nodtot
         me               = infpar%lg_mynum
         mode             = int(MPI_MODE_NOCHECK,kind=ls_mpik)
-!#ifdef VAR_PGI
         vs               = tensor_get_tdim_idx(t2,1)
         os               = tensor_get_tdim_idx(t2,3)
-!#else
-!        vs               = t2%get_tdim_idx(1)
-!        os               = t2%get_tdim_idx(3)
-!#endif
 
         call tensor_lock_local_wins(omega2,'e',mode)
 
-        !Prepare the E2 term by transforming Had and Cbi and move them in
-        !PDM, here rendundand work is performed, but only O^3, so cheap
-        call tensor_ainit(E1,[nv,nv],2,tdims=[vs,vs],atype="TDPD",bg=bg)
-        E1%itype = TT_TiledDistributedTensor
-        call dcopy(nv2,qqf,1,E1%elm1,1)
-        call tensor_lock_local_wins(E1,'e',mode)
-        if (Ccmodel>MODEL_CC2) call dgemm('n','n',nv,nv,nb,-1.0E0_realk,Had,nv,yv,nb,1.0E0_realk,E1%elm1,nv)
-        call tensor_mv_dense2tiled(E1,.true.)
+        ! Get virt=virt t1 fock into tensor format
+        call tensor_init(E1,[nv,nv],bg=bg); call tensor_convert(qqf,E1)
 
-        call tensor_ainit(E2,[no,no],2,tdims=[os,os],atype="TDPD",bg=bg)
-        call tensor_lock_local_wins(E2,'e',mode)
-        E2%itype = TT_TiledDistributedTensor
-        call dcopy(no2,ppf,1,E2%elm1,1)
-        if (Ccmodel>MODEL_CC2) call dgemm('t','n',no,no,nb,1.0E0_realk,xo,nb,Gbi,nb,1.0E0_realk,E2%elm1,no)
-        call tensor_mv_dense2tiled(E2,.true.)
-        call tensor_unlock_local_wins(E1)
-        call tensor_unlock_local_wins(E2)
-
-
-        ord = [1,4,2,3]
-        call tensor_contract( 1.0E0_realk,t2,E1,[2],[2],1,1.0E0_realk,omega2,ord)
-        ord = [1,2,3,4]
-        call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord, force_sync=.true.)
-
-!#ifdef VAR_PGI
-        call tensor_ainit(Pijab_om2,omega2%dims,4,tdims=int(omega2%tdim,kind=tensor_int),Ttype=TT_TiledDistributedTensor)
-!#else
-!        call tensor_ainit(Pijab_om2,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),Ttype=TT_TiledDistributedTensor)
-!#endif
-
-        call tensor_lock_local_wins(Pijab_om2,'e',mode)
-        call tensor_unlock_local_wins(omega2)
-
-        call tensor_free(E2)
+        !call dgemm('n','n',nv,nv,nb,-1.0E0_realk,Had,nv,yv,nb,1.0E0_realk,E1%elm1,nv)
+        if (Ccmodel>MODEL_CC2)then
+           call tensor_assoc(tHad,Had,[nv,nb]); call tensor_assoc(tyv, yv, [nb,nv])
+           call tensor_contract(E1,'E1(ab)+=alpha*Had(aM)yv(Mb)',tHad,tyv,alpha=-1.0E0_realk)
+           call tensor_deassoc( tHad ); call tensor_deassoc( tyv )
+        endif
+        !ord = [1,4,2,3]
+        !call tensor_contract( 1.0E0_realk,t2,E1,[2],[2],1,1.0E0_realk,omega2,ord)
+        call tensor_contract(omega2,'Omega2(abij)+=t2(acij)E1(bc)',t2,E1)
         call tensor_free(E1)
 
-        !INTRODUCE PERMUTATION
-        ord = [2,1,4,3]
-        call tensor_add(Pijab_om2,1.0E0_realk,omega2, a = 0.0E0_realk, order = ord )
-        call tensor_unlock_local_wins(Pijab_om2)
-        call tensor_add(omega2,1.0E0_realk,Pijab_om2)
 
+        ! Get occ-occ t1 fock into tensor format
+        call tensor_init(E2,[no,no],bg=bg); call tensor_convert(ppf,E2)
+
+        !call dgemm('t','n',no,no,nb,1.0E0_realk,xo,nb,Gbi,nb,1.0E0_realk,E2%elm1,no)
+        if (Ccmodel>MODEL_CC2)then
+           call tensor_assoc(tGbi,Gbi,[no,nb]); call tensor_assoc(txo, xo, [nb,no])
+           call tensor_contract(E2,'E2(ki)+=xo(Mk)Gbi(Mi)',txo,tGbi)
+           call tensor_deassoc( tGbi ); call tensor_deassoc( txo )
+        endif
+        !ord = [1,2,3,4]
+        !call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord, force_sync=.true.)
+        call tensor_contract(omega2,'Omega2(abij)+=t2(abik)E2(ki)',t2,E2, force_sync=.true.)
+        call tensor_free(E2)
+        call tensor_unlock_local_wins(omega2)
+
+
+        !INTRODUCE PERMUTATION
+        call tensor_init(Pijab_om2,omega2)
+        call tensor_add(omega2,1.0E0_realk,Pijab_om2, order = [2,1,4,3])
         call lsmpi_barrier(infpar%lg_comm)
         call tensor_free(Pijab_om2)
 
-        omega2%access_type = AT_Master
-        t2%access_type     = AT_Master
-
+        call tensor_switch_access( omega2 )
+        call tensor_switch_access( t2     )
 #endif
      endif
+
 
      call time_start_phase(PHASE_WORK, at = tw)
   end subroutine calculate_E2_and_permute
@@ -8734,15 +8719,8 @@ subroutine ccsd_data_preparation()
   call mpi_communicate_ccsd_calcdata(ccmodel,om2,t2,govov,xodata,xvdata,yodata,yvdata,&
      &MyLsItem,nbas,nvirt,nocc,iter,local,res_nr)
 
-  if(local)then
-      call tensor_ainit(t2,    [nvirt,nvirt,nocc,nocc], 4, local=local, atype='LDAR', bg=bg )
-      call tensor_ainit(govov, [nocc,nvirt,nocc,nvirt], 4, local=local, atype='LDAR', bg=bg )
-      call tensor_ainit(om2,   [nvirt,nvirt,nocc,nocc], 4, local=local, atype='LDAR', bg=bg )
-  endif
-  
   ! Quantities, that need to be defined and setset
   ! ********************************************************
-   
 
   !split messages in 2GB parts, compare to counterpart in
   !mpi_communicate_ccsd_calcdate
@@ -8846,9 +8824,9 @@ subroutine ccsd_data_preparation()
      call mem_dealloc( yodata )
   endif
   if(local)then
-     call tensor_free(om2)
-     call tensor_free(govov)
-     call tensor_free(t2)
+     call tensor_free( om2   )
+     call tensor_free( govov )
+     call tensor_free( t2    )
   endif
 
   call ls_free(MyLsItem)

@@ -1467,6 +1467,9 @@ contains
 
     call LSTIMER('get_t1_free_gmo',tcpu,twall,DECinfo%output)
 
+    call tensor_switch_access( pgmo_diag )
+    if (nbatch>1) call tensor_switch_access( pgmo_up )
+
   end subroutine get_t1_free_gmo
 
 
@@ -1952,29 +1955,29 @@ contains
     type(tensor), intent(inout) :: pgmo_diag, pgmo_up
 
     logical :: use_bg_buf
-    character(4) :: at
+    integer :: at
     integer :: pgmo_dims
 
     use_bg_buf = mem_is_background_buf_init()
 
     ! define type of array:
     if (local_moccsd) then
-       at = 'RTAR'
+       at = TiledReplicatedTensor
     else 
-       at = 'TDAR'
+       at = TiledDistributedTensor
     end if
 
     ! Declare one array for the diagonal batches:
     pgmo_dims = ntot*(ntot+1)*dimMO*(dimMO+1)/4
-    call tensor_minit(pgmo_diag,[pgmo_dims,Nbat],2,local=mpi,atype=at,tdims=[pgmo_dims,1], &
+    call tensor_minit(pgmo_diag,[pgmo_dims,Nbat],local=mpi,Ttype=at,tdim=[pgmo_dims,1], &
        & bg=use_bg_buf)
     call tensor_zero(pgmo_diag)
 
     ! Declare one array for the upper diagonal batches if necesarry
     if (Nbat>1) then
       pgmo_dims = ntot*(ntot+1)*dimMO*dimMO/2
-      call tensor_minit(pgmo_up,[pgmo_dims,Nbat*(Nbat-1)/2],2,local=mpi,atype=at, &
-         & tdims=[pgmo_dims,1], bg=use_bg_buf)
+      call tensor_minit(pgmo_up,[pgmo_dims,Nbat*(Nbat-1)/2],local=mpi,Ttype=at, &
+         & tdim=[pgmo_dims,1], bg=use_bg_buf)
       call tensor_zero(pgmo_up)
     end if
 
@@ -2444,19 +2447,11 @@ contains
     time_cont4_tot = 0.0E0_realk
 
 
-!#ifdef VAR_PGI
     nb = tensor_get_dims_idx(trafo1,1)
     n1 = tensor_get_dims_idx(trafo1,2)
     n2 = tensor_get_dims_idx(trafo2,2)
     n3 = tensor_get_dims_idx(trafo3,2)
     n4 = tensor_get_dims_idx(trafo4,2)
-!#else
-!    nb = trafo1%get_dims_idx(1)
-!    n1 = trafo1%get_dims_idx(2)
-!    n2 = trafo2%get_dims_idx(2)
-!    n3 = trafo3%get_dims_idx(2)
-!    n4 = trafo4%get_dims_idx(2)
-!#endif
     !Get default splits, they should never be the ones used later
     n1s = get_split_scheme_0(n1)
     n2s = get_split_scheme_0(n2)
@@ -2579,11 +2574,6 @@ contains
 
 
     if(.not.local)then
-       integral%access_type = AT_All
-       trafo1%access_type   = AT_All
-       trafo2%access_type   = AT_All
-       trafo3%access_type   = AT_All
-       trafo4%access_type   = AT_All
 #ifdef VAR_MPI
        call time_start_phase( PHASE_COMM )
        call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
@@ -3597,11 +3587,11 @@ contains
     endif
 
     if(.not.local)then
-       integral%access_type = AT_Master
-       trafo1%access_type = AT_Master
-       trafo2%access_type = AT_Master
-       trafo3%access_type = AT_Master
-       trafo4%access_type = AT_Master
+       call tensor_switch_access(integral)
+       call tensor_switch_access(trafo1)
+       call tensor_switch_access(trafo2)
+       call tensor_switch_access(trafo3)
+       call tensor_switch_access(trafo4)
     endif
 
 
