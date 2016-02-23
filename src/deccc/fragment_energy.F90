@@ -231,10 +231,10 @@ contains
              ! Extract EOS indices for amplitudes and integrals
              ! ************************************************
              ! Note: EOS space is different for DECNP !!
-             call tensor_extract_decnp_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
-                &MyFragment%idxo,MyFragment%idxu,t2occ,t2virt)
-             call tensor_extract_decnp_indices(VOVO,MyFragment%noccEOS,MyFragment%nvirtEOS,&
-                &MyFragment%idxo,MyFragment%idxu,VOVOocc,VOVOvirt)
+             call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
+                &MyFragment%idxo,MyFragment%idxu,t2occ,t2virt,decnp=.true.)
+             call tensor_extract_eos_indices(VOVO,MyFragment%noccEOS,MyFragment%nvirtEOS,&
+                &MyFragment%idxo,MyFragment%idxu,VOVOocc,VOVOvirt,decnp=.true.)
            
              ! free stuff
              ! **********
@@ -278,10 +278,10 @@ contains
           ! Extract EOS indices for amplitudes and integrals
           ! ************************************************
           ! Note: EOS space is different for DECNP !!
-          call tensor_extract_decnp_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
-             &MyFragment%idxo,MyFragment%idxu,t2occ,t2virt)
-          call tensor_extract_decnp_indices(VOVO,MyFragment%noccEOS,MyFragment%nvirtEOS,&
-             &MyFragment%idxo,MyFragment%idxu,VOVOocc,VOVOvirt)
+          call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
+             &MyFragment%idxo,MyFragment%idxu,t2occ,t2virt,decnp=.true.)
+          call tensor_extract_eos_indices(VOVO,MyFragment%noccEOS,MyFragment%nvirtEOS,&
+             &MyFragment%idxo,MyFragment%idxu,VOVOocc,VOVOvirt,decnp=.true.)
           
           ! free stuff
           ! **********
@@ -416,10 +416,10 @@ contains
           ! Extract EOS indices for amplitudes and integrals
           ! ************************************************
           ! Note: EOS space is different for DECNP !!
-          call tensor_extract_decnp_indices(u,MyFragment%noccEOS,MyFragment%nvirtEOS,&
-             &MyFragment%idxo,MyFragment%idxu,t2occ,t2virt)
-          call tensor_extract_decnp_indices(VOVO,MyFragment%noccEOS,MyFragment%nvirtEOS,&
-             &MyFragment%idxo,MyFragment%idxu,VOVOocc,VOVOvirt)
+          call tensor_extract_eos_indices(u,MyFragment%noccEOS,MyFragment%nvirtEOS,&
+             &MyFragment%idxo,MyFragment%idxu,t2occ,t2virt,decnp=.true.)
+          call tensor_extract_eos_indices(VOVO,MyFragment%noccEOS,MyFragment%nvirtEOS,&
+             &MyFragment%idxo,MyFragment%idxu,VOVOocc,VOVOvirt,decnp=.true.)
 
        else
           ! Extract EOS indices for amplitudes and integrals
@@ -707,11 +707,14 @@ end subroutine AddF12CcouplingCorrection
 
      ! Calculate (T) fragment energy contributions:
      ! ********************************************
+
+     ! PETT: Why are we doing exactly the same thing in all of these cases??? FIXME
      if (DECinfo%DECNP) then
         ! Extract EOS indices, Note: EOS space is different for DECNP !!
-        call tensor_extract_decnp_indices(t2,frag%noccEOS,frag%nvirtEOS,frag%idxo,frag%idxu,t2occ,t2virt)
-        call tensor_extract_decnp_indices(ccsdpt_t2,frag%noccEOS,frag%nvirtEOS,frag%idxo,frag%idxu, &
-           & ccsdpt_t2occ,ccsdpt_t2virt)
+        call tensor_extract_eos_indices(t2,frag%noccEOS,frag%nvirtEOS,frag%idxo,frag%idxu,&
+           &tensor_occEOS=t2occ,tensor_virtEOS=t2virt,decnp=.true.)
+        call tensor_extract_eos_indices(ccsdpt_t2,frag%noccEOS,frag%nvirtEOS,frag%idxo,frag%idxu, &
+           & tensor_occEOS=ccsdpt_t2occ,tensor_virtEOS=ccsdpt_t2virt,decnp=.true.)
         ! release ccsd(t) doubles amplitudes
         call tensor_free(ccsdpt_t2)
 

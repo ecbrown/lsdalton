@@ -2390,8 +2390,8 @@ contains
     if (nbatch>1) call tensor_switch_access( pgmo_up )
 
     if(master)then
-       call lsmpi_bcast(Co,nbas,nocc,infpar%master,infpar%lg_comm)
-       call lsmpi_bcast(Cv,nbas,nvir,infpar%master,infpar%lg_comm)
+       call ls_mpibcast(Co,nbas,nocc,infpar%master,infpar%lg_comm)
+       call ls_mpibcast(Cv,nbas,nvir,infpar%master,infpar%lg_comm)
     endif
 
   end subroutine mpi_communicate_get_gmo_data

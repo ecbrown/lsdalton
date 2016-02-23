@@ -3898,6 +3898,7 @@ subroutine cc_gmo_data_slave()
   use tensor_interface_module
   use ccintegrals
   use daltoninfo
+  use lsmpi_Bcast
   use typedeftype, only: lsitem
   use decmpi_module, only: mpi_communicate_get_gmo_data
 
@@ -3924,8 +3925,8 @@ subroutine cc_gmo_data_slave()
 
   call mem_alloc(Co,nb,no)
   call mem_alloc(Cv,nb,nv)
-  call lsmpi_bcast(Co,nb,no,infpar%master,infpar%lg_comm)
-  call lsmpi_bcast(Cv,nb,nv,infpar%master,infpar%lg_comm)
+  call ls_mpibcast(Co,nb,no,infpar%master,infpar%lg_comm)
+  call ls_mpibcast(Cv,nb,nv,infpar%master,infpar%lg_comm)
 
   ! the slave call the routine to get MO int.
   call get_t1_free_gmo(mo_ccsd,MyLsItem,Co,Cv, &

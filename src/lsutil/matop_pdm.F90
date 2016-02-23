@@ -43,7 +43,7 @@ module matrix_operations_pdmm
 !  use lsmpi_type NOT USED (used by the subroutines outside module)
 !  use lsmpi_param NOT USED (used by the subroutines outside module)
 #endif
-  use tensor_interface_module,only:tensor,tensor_minit, tensor_free,&
+  use tensor_interface_module,only:tensor,tensor_init,tensor_minit,tensor_free,&
      &tensor_convert,tensor_cp_data,tensor_contract,tensor_hmul,tensor_add,&
      &tensor_ddot,tensor_scale,tensor_zero, print_norm, TT_TiledDistributedTensor
 

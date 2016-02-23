@@ -258,8 +258,6 @@ subroutine lsmpi_slave(comm)
          call PDMM_GRIDEXIT_SLAVE
       case(PDMA4SLV);
          call pdm_tensor_slave
-      case(PDMA4SLV_void);
-         call pdm_tensor_slave_tens_void
 #endif
       case(INITSLAVETIME);
          call init_slave_timers_slave(comm)

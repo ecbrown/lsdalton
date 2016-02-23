@@ -377,9 +377,9 @@ contains
           i_pos = (i_tile-1)*tile_size+1
           j_pos = (j_tile-1)*tile_size+1
 
-          call get_tile_dim(nelms,vvvo,i_tile)
+          nelms = product(tensor_get_actd(vvvo,i_tile))
           tile_size_tmp_i = int(nelms/nvirt**3)
-          call get_tile_dim(nelms,vvvo,j_tile)
+          nelms = product(tensor_get_actd(vvvo,j_tile))
           tile_size_tmp_j = int(nelms/nvirt**3)
 
           if((DECinfo%PL .gt. 2) .and. (ij_comp .gt. 0)) &
@@ -453,7 +453,7 @@ contains
 
              k_pos = (k_tile-1)*tile_size+1
 
-             call get_tile_dim(nelms,vvvo,k_tile)
+             nelms = product(tensor_get_actd(vvvo,k_tile))
              tile_size_tmp_k = int(nelms/((i8*nvirt)*(i8*nvirt**2)))
 
              !FIND k in buffer
@@ -1840,9 +1840,9 @@ contains
           a_pos = (a_tile-1)*tile_size+1
           b_pos = (b_tile-1)*tile_size+1
 
-          call get_tile_dim(nelms,vovv,a_tile)
+          nelms = product(tensor_get_actd(vovv,a_tile))
           tile_size_tmp_a = int(nelms/(nocc*nvirt**2))
-          call get_tile_dim(nelms,vovv,b_tile)
+          nelms = product(tensor_get_actd(vovv,b_tile))
           tile_size_tmp_b = int(nelms/(nocc*nvirt**2))
 
           !FIND a and b in buffer
@@ -1915,7 +1915,7 @@ contains
 
              c_pos = (c_tile-1)*tile_size+1
 
-             call get_tile_dim(nelms,vovv,c_tile)
+             nelms = product(tensor_get_actd(vovv,c_tile))
              tile_size_tmp_c = int(nelms/(nocc*nvirt**2))
 
              !FIND c in buffer

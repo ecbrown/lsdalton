@@ -263,7 +263,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
    else
       call mem_alloc(Fkj,nocc,nocc)
       !call dcopy(nocc*nocc, MyMolecule%oofock%elm2, 1, Fkj, 1)
-      call tensor_conver(MyMolecule%oofock,Fkj)
+      call tensor_convert(MyMolecule%oofock,Fkj)
    endif
 
    ! Cfull

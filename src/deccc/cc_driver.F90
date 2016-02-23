@@ -2553,9 +2553,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call tensor_minit(ovfock_prec, [no,nv], local=local, Ttype=TT_DenseReplicatedTensor )
    endif
 
-   call tensor_change_atype_to_rep( oofock_prec, local )
-   call tensor_change_atype_to_rep( vvfock_prec, local )
-
    if( prec_not1 ) then
       call tensor_convert( oofock_d, oofock_prec )
       call tensor_convert( vvfock_d, vvfock_prec )
@@ -2586,12 +2583,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       endif
 
    end if
-
-   if( ccmodel /= MODEL_MP2 .and. ccmodel /= MODEL_RPA &
-    &.and. ccmodel /= MODEL_SOSEX )then
-      call tensor_change_atype_to_d( oofock_prec )
-      call tensor_change_atype_to_d( vvfock_prec )
-   endif
 
    if(DECinfo%PL>1)call time_start_phase(PHASE_work, at = time_work, ttot = time_prec1,&
       &labelttot = 'CCSOL: PRECOND. INIT. :', output = DECinfo%output)
