@@ -472,7 +472,8 @@ contains
 
           ! Set fock matrix associated with fullmolecule structure
           ! equal to T1 transformed Fock matrix
-          MyMolecule%fock%elm2(1:nbasis,1:nbasis) = fockt1%val(1:nbasis,1:nbasis)
+          !MyMolecule%fock%elm2(1:nbasis,1:nbasis) = fockt1%val(1:nbasis,1:nbasis)
+          call tensor_convert(MyMolecule%fock,fockt1%val)
           call array2_free(fockt1)
 
           ! Init improved full molecular singles constructed from
