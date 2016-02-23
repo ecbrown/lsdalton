@@ -122,15 +122,15 @@ contains
 
     !calculate first part of doubles E term and its permutation
     ! (-1) t [a b i k] * F [k j] =+ Omega [a b i j]
-    call dgemm('n','n',v2o,no,no,-1.0E0_realk,t2%elm1,v2o,pfock%elm1,no,0.0E0_realk,w_o2v2,v2o)
+    call dgemm('n','n',v2o,no,no,-1.0E0_realk,t2%p%p,v2o,pfock%p%p,no,0.0E0_realk,w_o2v2,v2o)
     !call dgemm('n','n',v2o,no,no,-1.0E0_realk,t2%elm4,v2o,pfock%elm4,no,1.0E0_realk,omega2%elm4,v2o)
 
     !calculate second part of doubles E term
     ! F [a c] * t [c b i j] =+ Omega [a b i j]
-    call dgemm('n','n',nv,o2v,nv,1.0E0_realk,qfock%elm1,nv,t2%elm1,nv,1.0E0_realk,w_o2v2,nv)
+    call dgemm('n','n',nv,o2v,nv,1.0E0_realk,qfock%p%p,nv,t2%p%p,nv,1.0E0_realk,w_o2v2,nv)
 
     call tensor_convert(w_o2v2,omega2)
-    call array_reorder_4d(1.0E0_realk,omega2%elm1,nv,nv,no,no,[2,1,4,3],1.0E0_realk,w_o2v2)
+    call array_reorder_4d(1.0E0_realk,omega2%p%p,nv,nv,no,no,[2,1,4,3],1.0E0_realk,w_o2v2)
     call tensor_convert(w_o2v2,omega2)
     call mem_dealloc(w_o2v2)
 
@@ -163,33 +163,34 @@ contains
     character(tensor_MSG_LEN) :: msg
 
     dim1 = nocc*nvirt
-    call tensor_minit(Sckdl, [nocc,nvirt,nocc,nvirt],4,atype='TDAR')
+    call tensor_minit(Sckdl, [nocc,nvirt,nocc,nvirt],Ttype=TT_TiledDistributedTensor)
 
-    call array_reorder_4d(1.0E0_realk,t2%elm4,nvirt,nvirt,nocc,nocc,&
-      & [3,1,4,2],0.0E0_realk,Sckdl%elm4)
+    call array_reorder_4d(1.0E0_realk,t2%p%p,nvirt,nvirt,nocc,nocc,&
+      & [3,1,4,2],0.0E0_realk,Sckdl%p%p)
 
     do a=1,nvirt
      do i=1,nocc
-        Sckdl%elm4(i,a,i,a)=Sckdl%elm4(i,a,i,a)+1._realk
+        !Sckdl%elm4(i,a,i,a)=Sckdl%elm4(i,a,i,a)+1._realk
+        call tensor_upd_elm(Sckdl,[i,a,i,a],1._realk)
      enddo
     enddo
 
     call mem_alloc(Dckbj,dim1*dim1)
 
     call dgemm('n','n',dim1,dim1,dim1, &
-         & 1.0E0_realk,Sckdl%elm4,dim1,gmo%elm1,dim1,0.0E0_realk,Dckbj,dim1)
+         & 1.0E0_realk,Sckdl%p%p,dim1,gmo%p%p,dim1,0.0E0_realk,Dckbj,dim1)
 
     call mem_alloc(omegatmp,dim1*dim1)
 
     call dgemm('n','n',dim1,dim1,dim1, &
-         & 2.0E0_realk,Dckbj,dim1,Sckdl%elm4,dim1,0.0E0_realk,omegatmp,dim1)
+         & 2.0E0_realk,Dckbj,dim1,Sckdl%p%p,dim1,0.0E0_realk,omegatmp,dim1)
     
     call mem_dealloc(Dckbj)
     call tensor_free(Sckdl)
 
 
     call array_reorder_4d(1.0E0_realk,omegatmp,nocc,nvirt,nocc,nvirt,&
-    & [4,2,3,1],1.0E0_realk,omega2%elm1)
+    & [4,2,3,1],1.0E0_realk,omega2%p%p)
 
     call mem_dealloc(omegatmp)
 
@@ -405,7 +406,7 @@ contains
 !    ! 1
 !    !call array2_transpose(qfock)
 !    
-!    tmp = tensor_minit([nvirt,nvirt,nocc,nocc],4,atype='TDAR')
+!    tmp = tensor_minit([nvirt,nvirt,nocc,nocc],4,Ttype=TT_TiledDistributedTensor)
 !    call tensor_contract_outer_indices_rl(-1.0E0_realk,t2,pfock,0.0E0_realk,tmp)
 !    call tensor_add(omega2,1.0E0_realk,tmp)
 !    ! 1
@@ -488,11 +489,6 @@ contains
    nnod = infpar%lg_nodtot
    mode = MPI_MODE_NOCHECK
    if(.not.local.and.me == infpar%master)call rpa_fock_communicate_data(t2,omega2,iajb,oof,vvf,no,nv)
-   omega2%access_type = AT_All
-   iajb%access_type   = AT_All
-   t2%access_type     = AT_All
-   oof%access_type    = AT_All
-   vvf%access_type    = AT_All
    if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
     write(*,*) 'Total nodes in fock_para',nnod,'from',me
 #endif
@@ -502,8 +498,8 @@ contains
    no = tensor_get_dims_idx(iajb,1)
    nv = tensor_get_dims_idx(iajb,2)
 
-   call tensor_ainit(E1,[nv,nv],2,tdims = [vs,vs],local=local, Ttype=TT_TiledDistributedTensor)
-   call tensor_ainit(E2,[no,no],2,tdims = [os,os],local=local, Ttype=TT_TiledDistributedTensor)
+   call tensor_ainit(E1,[nv,nv],tdim = [vs,vs],local=local, Ttype=TT_TiledDistributedTensor)
+   call tensor_ainit(E2,[no,no],tdim = [os,os],local=local, Ttype=TT_TiledDistributedTensor)
 
    call tensor_cp_data(vvf,E1)
    call tensor_cp_data(oof,E2)
@@ -517,8 +513,8 @@ contains
    call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord,force_sync=.true.)
 
 
-   call tensor_ainit(Pijab_om2,tensor_get_dims(omega2),4,local=local,tdims=int(tensor_get_tdim(omega2),kind=tensor_int),&
-      &Ttype=TT_TiledDistributedTensor,fo=int(omega2%offset,kind=tensor_int))
+   call tensor_ainit(Pijab_om2,tensor_get_dims(omega2),local=local,tdim=tensor_get_tdim(omega2),&
+      &Ttype=TT_TiledDistributedTensor,fo=tensor_get_offset(omega2))
 
    call tensor_free(E1)
    call tensor_free(E2)
@@ -545,11 +541,11 @@ contains
 
 #ifdef VAR_MPI
    if(.not.local) call tensor_unlock_local_wins(omega2)
-   omega2%access_type = AT_Master
-   iajb%access_type   = AT_Master
-   t2%access_type     = AT_Master
-   oof%access_type    = AT_Master
-   vvf%access_type    = AT_Master
+   call tensor_switch_access(omega2)
+   call tensor_switch_access(iajb)
+   call tensor_switch_access(t2)
+   call tensor_switch_access(oof)
+   call tensor_switch_access(vvf)
 #endif
 
    call tensor_free(Pijab_om2)
@@ -627,7 +623,7 @@ contains
 !    call mem_alloc(w2,tl1*no)
 !
 !
-!    !t_par = tensor_ainit([nv,nv,no,no],4,atype='TDAR',local=.false.)
+!    !t_par = tensor_ainit([nv,nv,no,no],4,Ttype=TT_TiledDistributedTensor,local=.false.)
 !    !call tensor_convert(t2%elm4,t_par)
 !#ifdef VAR_MPI
 !    call tensor_lock_wins(t2,'s',mode)
@@ -639,7 +635,7 @@ contains
 !
 !    ! (-1) t [a b i k] * F [k j] =+ Omega [a b i j]
 !
-!    call dgemm('n','n',tl1,no,no,-1.0E0_realk,w2,tl1,pfock%elm1,no,0.0E0_realk,w_o2v2,tl1)
+!    call dgemm('n','n',tl1,no,no,-1.0E0_realk,w2,tl1,pfock%p%p,no,0.0E0_realk,w_o2v2,tl1)
 !
 !
 !#ifdef VAR_MPI
@@ -672,7 +668,7 @@ contains
 !    ! F[a c] * t [c b i j] =+ Omega [a b i j]
 !    write(*,*) 'Starting with dgemm virtual'
 !
-!      call dgemm('n','n',nv,tl2,nv,1.0E0_realk,qfock%elm1,nv,w2,nv,0.0E0_realk,w_o2v2,nv)
+!      call dgemm('n','n',nv,tl2,nv,1.0E0_realk,qfock%p%p,nv,w2,nv,0.0E0_realk,w_o2v2,nv)
 !      write(*,*) 'Done with dgemm virtual'
 !
 !
@@ -796,8 +792,8 @@ contains
     !call mem_alloc(foo,noc,noc)
     !call mem_alloc(fvv,nvir,nvir)
 
-    !foo = tensor_minit([nocc,nocc],2,atype='TDAR')
-    !fvv = tensor_minit([nvirt,nvirt],2,atype='TDAR',local=.false.)
+    !foo = tensor_minit([nocc,nocc],2,Ttype=TT_TiledDistributedTensor)
+    !fvv = tensor_minit([nvirt,nvirt],2,Ttype=TT_TiledDistributedTensor,local=.false.)
     !call tensor_convert(pfock%val,foo)
     !call tensor_convert(qfock%val,fvv)
     !call mem_alloc(foo,nocc,nocc)
@@ -808,7 +804,7 @@ contains
 
     call cpu_time(starttime)
 
-    call tensor_minit(t_par, [nvirt,nvirt,nocc,nocc],4,atype='TDAR')
+    call tensor_minit(t_par, [nvirt,nvirt,nocc,nocc],Ttype=TT_TiledDistributedTensor)
 
     call array4_reorder(t2,[1,3,2,4])
     call tensor_convert(t2%val,t_par)
@@ -829,7 +825,7 @@ contains
     !call array4_reorder(omega2,[1,3,2,4])
 
 
-    call tensor_minit(Sckdl, [nvirt,nvirt,nocc,nocc],4,atype='TDAR')
+    call tensor_minit(Sckdl, [nvirt,nvirt,nocc,nocc],Ttype=TT_TiledDistributedTensor)
     !call copy_array(t2,Sckdl)
     call array4_reorder(t2,[1,3,2,4])
     call tensor_convert(t2%val,Sckdl)
@@ -838,7 +834,8 @@ contains
 
     do a=1,nvirt
     do i=1,nocc
-    Sckdl%elm4(a,a,i,i)=Sckdl%elm4(a,a,i,i)+1._realk
+        !Sckdl%elm4(a,a,i,i)=Sckdl%elm4(a,a,i,i)+1._realk
+        call tensor_upd_elm(Sckdl,[a,a,i,i],1._realk)
     !remember to change to a,a,i,i,when t2 = array
     enddo
     enddo
@@ -904,7 +901,7 @@ contains
 
 
 
-    !t_par = tensor_minit([nvirt,nvirt,nocc,nocc],4,atype='TDAR')
+    !t_par = tensor_minit([nvirt,nvirt,nocc,nocc],4,Ttype=TT_TiledDistributedTensor)
 
 
     !call RPA_fock_para2(omega2,t2,pfock,qfock,noc,nvir)
@@ -924,11 +921,6 @@ contains
    nnod = infpar%lg_nodtot
    mode = MPI_MODE_NOCHECK
    if(.not.local.and.me == infpar%master)call rpa_residual_communicate_data(t2,omega2,iajb,oof,vvf,no,nv)
-   omega2%access_type = AT_All
-   iajb%access_type   = AT_All
-   t2%access_type     = AT_All
-   oof%access_type    = AT_All
-   vvf%access_type    = AT_All
    if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
     !write(*,*) 'Total nodes in fock_para',nnod,'from',me
    os     = tensor_get_tdim_idx(iajb,1)
@@ -942,8 +934,8 @@ contains
    no = tensor_get_dims_idx(iajb,1)
    nv = tensor_get_dims_idx(iajb,2)
 
-   call tensor_ainit(E1,[nv,nv],2,tdims = [vs,vs],local=local, Ttype=TT_TiledDistributedTensor)
-   call tensor_ainit(E2,[no,no],2,tdims = [os,os],local=local, Ttype=TT_TiledDistributedTensor)
+   call tensor_ainit(E1,[nv,nv],tdim=[vs,vs],local=local, Ttype=TT_TiledDistributedTensor)
+   call tensor_ainit(E2,[no,no],tdim=[os,os],local=local, Ttype=TT_TiledDistributedTensor)
 
    call tensor_cp_data(vvf,E1)
    call tensor_cp_data(oof,E2)
@@ -962,8 +954,8 @@ contains
    call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord,force_sync=.true.)
 
 
-   call tensor_ainit(Pijab_om2,tensor_get_dims(omega2),4,local=local,tdims=int(tensor_get_tdim(omega2),kind=tensor_int),&
-      &Ttype=TT_TiledDistributedTensor,fo=int(omega2%offset,kind=tensor_int))
+   call tensor_ainit(Pijab_om2,tensor_get_dims(omega2),local=local,tdim=tensor_get_tdim(omega2),&
+      &Ttype=TT_TiledDistributedTensor,fo=tensor_get_offset(omega2))
 
    call tensor_free(E1)
    call tensor_free(E2)
@@ -997,11 +989,11 @@ contains
 
    !ADD 2t*iajb
 #ifdef VAR_MPI
-   call tensor_ainit(tg,[nvirt,nocc,nocc,nvirt],4,tdims=sdim1,&
+   call tensor_ainit(tg,[nvirt,nocc,nocc,nvirt],tdim=sdim1,&
      & local=local, Ttype=TT_TiledDistributedTensor)
    if(.not.local) call tensor_lock_local_wins(tg,'e',mode)
 #else
-   call tensor_ainit(tg,[nvirt,nocc,nocc,nvirt],4,local=local, Ttype=TT_TiledDistributedTensor)
+   call tensor_ainit(tg,[nvirt,nocc,nocc,nvirt],local=local, Ttype=TT_TiledDistributedTensor)
 #endif
 
 
@@ -1037,11 +1029,11 @@ contains
 
 #ifdef VAR_MPI
    if(.not.local) call tensor_unlock_local_wins(omega2)
-   omega2%access_type = AT_Master
-   iajb%access_type   = AT_Master
-   t2%access_type     = AT_Master
-   oof%access_type    = AT_Master
-   vvf%access_type    = AT_Master
+   call tensor_switch_access(omega2)
+   call tensor_switch_access(iajb)
+   call tensor_switch_access(t2)
+   call tensor_switch_access(oof)
+   call tensor_switch_access(vvf)
 #endif
 
 
@@ -1096,7 +1088,7 @@ contains
 !!    call mo_work_dist(nvirt*nocc,fai,tl)
 !!    call mem_alloc(w2,tl*nocc*nvirt*nocc)
 !!
-!!    t_par = tensor_ainit([nvirt,nvirt,nocc,nocc],4,atype='TDAR')
+!!    t_par = tensor_ainit([nvirt,nvirt,nocc,nocc],4,Ttype=TT_TiledDistributedTensor)
 !!
 !    call array4_reorder(t2,[1,3,2,4])
 !!    call tensor_convert(t2%val,t_par)
@@ -1283,7 +1275,7 @@ contains
 !#endif
 !   
 !
-!    omegaw1 = tensor_ainit([nvirt,nvirt,nocc,nocc],4,atype='TDAR',local=.false.)
+!    omegaw1 = tensor_ainit([nvirt,nvirt,nocc,nocc],4,Ttype=TT_TiledDistributedTensor,local=.false.)
 !    !write(*,*) 'omegaw1 tdim=',omegaw1%get_tdim()
 !    !write(*,*) 'omegaw1 dims=',omegaw1%dims
 !    !write(*,*) 'omegaw1 tile=',omegaw1%ntiles
@@ -1315,7 +1307,7 @@ contains
 !    call mem_alloc(omegw,tl*nocc*nvirt)
 !    !call mem_alloc(omegw,tl*tl)
 !
-!    t_par = tensor_ainit([nvirt,nvirt,nocc,nocc],4,atype='TDAR',local=.false.)
+!    t_par = tensor_ainit([nvirt,nvirt,nocc,nocc],4,Ttype=TT_TiledDistributedTensor,local=.false.)
 !    !call array4_reorder(u2,[1,3,2,4])
 !    !call copy_array(u2,t_par)
 !    call tensor_convert(u2%elm4,t_par)
@@ -1458,24 +1450,24 @@ contains
     ecorr = 0.0E0_realk
     ecorr_d = 0.0E0_realk
 
-    if(t2%itype==TT_DenseTensor.and.gmo%itype==TT_DenseTensor)then
-      !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) PRIVATE(i,a,j,b) SHARED(nocc,&
-      !$OMP nvirt,t2,gmo) REDUCTION(+:ecorr_d)
+    if(tensor_is_Dense(t2).and.tensor_is_Dense(gmo))then
+      ! FIXME: Reintroduce OMP
+      !OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) PRIVATE(i,a,j,b) SHARED(nocc,&
+      !OMP nvirt,t2,gmo) REDUCTION(+:ecorr_d)
       do j=1,nocc
       do b=1,nvirt
       do i=1,nocc
       do a=1,nvirt
-      ecorr_d = ecorr_d + t2%elm4(a,b,i,j)* &
-       & (1.0E0_realk*gmo%elm4(i,a,j,b))
+      ecorr_d = ecorr_d + tensor_get_elm(t2,[a,b,i,j])* (1.0E0_realk*tensor_get_elm(gmo,[i,a,j,b]))
       end do
       end do
       end do
       end do
-      !$OMP END PARALLEL DO
+      !OMP END PARALLEL DO
 
       ecorr = ecorr_d
 
-    else if(t2%itype==TT_TiledDistributedTensor.and.gmo%itype==TT_TiledDistributedTensor)then
+    else if(tensor_is_TiledDistributed(t2).and.tensor_is_TiledDistributed(gmo))then
 
       ecorr=get_rpa_energy_parallel(t2,gmo)
 
@@ -1497,24 +1489,25 @@ contains
     ecorr = 0.0E0_realk
     ecorr_d = 0.0E0_realk
 
-    if(t2%itype==TT_DenseTensor.and.gmo%itype==TT_DenseTensor)then
-      !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) PRIVATE(i,a,j,b) SHARED(nocc,&
-      !$OMP nvirt,t2,gmo) REDUCTION(+:ecorr_d)
+    if(tensor_is_Dense(t2).and.tensor_is_Dense(gmo))then
+      ! FIXME: Reintroduce OMP
+      !OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) PRIVATE(i,a,j,b) SHARED(nocc,&
+      !OMP nvirt,t2,gmo) REDUCTION(+:ecorr_d)
       do j=1,nocc
       do b=1,nvirt
       do i=1,nocc
       do a=1,nvirt
-      ecorr_d = ecorr_d + t2%elm4(a,b,i,j)* &
-       & (-0.5E0_realk*gmo%elm4(i,b,j,a))
+      ecorr_d = ecorr_d + tensor_get_elm(t2,[a,b,i,j])* &
+       & (-0.5E0_realk*tensor_get_elm(gmo,[i,b,j,a]))
       end do
       end do
       end do
       end do
-      !$OMP END PARALLEL DO
+      !OMP END PARALLEL DO
 
       ecorr = ecorr_d
 
-    else if(t2%itype==TT_TiledDistributedTensor.and.gmo%itype==TT_TiledDistributedTensor)then
+    else if(tensor_is_TiledDistributed(t2).and.tensor_is_TiledDistributed(gmo))then
 
       ecorr=get_sosex_cont_parallel(t2,gmo)
 
@@ -1541,7 +1534,7 @@ contains
 !      call pdm_tensor_sync(infpar%lg_comm,JOB_GET_MP2_ENERGY,t2,gmo)
 !    endif
 !    call memory_allocate_tensor_dense(gmo)
-!    call cp_tileddata2fort(gmo,gmo%elm1,gmo%nelms,.true.)
+!    call cp_tileddata2fort(gmo,gmo%p%p,gmo%nelms,.true.)
 !
 !    E2=0.0E0_realk
 !    Ec=0.0E0_realk
@@ -1601,7 +1594,7 @@ contains
 !      call pdm_tensor_sync(infpar%lg_comm,JOB_GET_MP2_ENERGY,t2,gmo)
 !    endif
 !    call memory_allocate_tensor_dense(gmo)
-!    call cp_tileddata2fort(gmo,gmo%elm1,gmo%nelms,.true.)
+!    call cp_tileddata2fort(gmo,gmo%p%p,gmo%nelms,.true.)
 !
 !    E2=0.0E0_realk
 !    Ec=0.0E0_realk

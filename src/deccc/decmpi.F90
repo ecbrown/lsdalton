@@ -2903,11 +2903,11 @@ contains
 
     call tensor_buffer(nv,root=infpar%master,comm=infpar%lg_comm)
     call tensor_buffer(no)
-    call tensor_identify(omega2)
-    call tensor_identify(iajb)
-    call tensor_identify(t2)
-    call tensor_identify(oof)
-    call tensor_identify(vvf)
+    call tensor_switch_access(omega2)
+    call tensor_switch_access(iajb)
+    call tensor_switch_access(t2)
+    call tensor_switch_access(oof)
+    call tensor_switch_access(vvf)
     call tensor_buffer_finalize()
     !call ls_mpibcast(t2%elm1,nv*nv*no*no,infpar%master,infpar%lg_comm)
 

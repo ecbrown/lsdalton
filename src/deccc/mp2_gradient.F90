@@ -294,6 +294,8 @@ contains
     type(mp2grad),intent(inout) :: grad
     type(array4) :: ThetaOCC, ThetaVIRT
     real(realk) :: tcpu,twall, tcpu1,tcpu2, twall1,twall2
+    real(realk), pointer :: h(:)
+    integer  :: d(4)
     logical :: all_ok
 
     call LSTIMER('START',tcpu,twall,DECinfo%output)
@@ -301,16 +303,14 @@ contains
 
     ! Sanity check
     all_ok=.false.
-    if( t2occ%itype == TT_DenseTensor .and. t2virt%itype == TT_DenseTensor .and. VOOO%itype == TT_DenseTensor .and.&
-         & VOVV%itype == TT_DenseTensor .and. VOVOocc%itype == TT_DenseTensor .and. VOVOvirt%itype == TT_DenseTensor ) then
-       all_ok=.true.
-    end if
+    all_ok=all_ok.and.tensor_is_Dense(t2occ)
+    all_ok=all_ok.and.tensor_is_Dense(t2virt)
+    all_ok=all_ok.and.tensor_is_Dense(VOVOocc)
+    all_ok=all_ok.and.tensor_is_Dense(VOVOvirt)
     ! Unrelaxed density, we don't use VOOO and VOVV so don't check those
-    if(DECinfo%unrelaxed) then
-       if( t2occ%itype == TT_DenseTensor .and. t2virt%itype == TT_DenseTensor .and.&
-            & VOVOocc%itype == TT_DenseTensor .and. VOVOvirt%itype == TT_DenseTensor ) then
-          all_ok=.true.
-       end if
+    if(.not. DECinfo%unrelaxed) then
+       all_ok=all_ok.and.tensor_is_Dense(VOOO)
+       all_ok=all_ok.and.tensor_is_Dense(VOVV)
     end if
 
     if(.not. all_ok) then
@@ -323,52 +323,42 @@ contains
     call init_mp2grad(MyFragment,grad)
 
     !use the trick for arrays to just associate them
-    t2occ_arr4%val          => t2occ%elm4
-!#ifdef VAR_PGI
-    t2occ_arr4%dims         = tensor_get_dims( t2occ)
     t2occ_arr4%nelements    = tensor_get_nelms(t2occ)
-!#else
-!    t2occ_arr4%dims         =  t2occ%get_dims()
-!    t2occ_arr4%nelements    =  t2occ%get_nelms()
-!#endif
-    t2virt_arr4%val         => t2virt%elm4
-!#ifdef VAR_PGI
-    t2virt_arr4%dims        = tensor_get_dims( t2virt)
-    t2virt_arr4%nelements   = tensor_get_nelms(t2virt)
-!#else
-!    t2virt_arr4%dims        =  t2virt%get_dims()
-!    t2virt_arr4%nelements   =  t2virt%get_nelms()
-!#endif
-    VOVOocc_arr4%val        => VOVOocc%elm4
-!#ifdef VAR_PGI
-    VOVOocc_arr4%dims       = tensor_get_dims( VOVOocc)
-    VOVOocc_arr4%nelements  = tensor_get_nelms(VOVOocc)
-    VOVOvirt_arr4%dims      = tensor_get_dims(  VOVOvirt)
-    VOVOvirt_arr4%nelements = tensor_get_nelms( VOVOvirt)
-!#else
-!    VOVOocc_arr4%dims       =  VOVOocc%get_dims()
-!    VOVOocc_arr4%nelements  =  VOVOocc%get_nelms()
-!    VOVOvirt_arr4%dims      =  VOVOvirt%get_dims()
-!    VOVOvirt_arr4%nelements =  VOVOvirt%get_nelms()
-!#endif
-    VOVOvirt_arr4%val       => VOVOvirt%elm4
+    d                       = tensor_get_dims(t2occ)
+    t2occ_arr4%dims         = d
+    h                       => tensor_get_data_ptr(t2occ)
+    t2occ_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
+
+    t2virt_arr4%nelements    = tensor_get_nelms(t2virt)
+    d                       = tensor_get_dims(t2virt)
+    t2virt_arr4%dims         = d
+    h                       => tensor_get_data_ptr(t2virt)
+    t2virt_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
+
+    VOVOocc_arr4%nelements    = tensor_get_nelms(VOVOocc)
+    d                       = tensor_get_dims(VOVOocc)
+    VOVOocc_arr4%dims         = d
+    h                       => tensor_get_data_ptr(VOVOocc)
+    VOVOocc_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
+
+    VOVOvirt_arr4%nelements    = tensor_get_nelms(VOVOvirt)
+    d                       = tensor_get_dims(VOVOvirt)
+    VOVOvirt_arr4%dims         = d
+    h                       => tensor_get_data_ptr(VOVOvirt)
+    VOVOvirt_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
+
     if(.not. DECinfo%unrelaxed) then
-       VOOO_arr4%val           => VOOO%elm4
-!#ifdef VAR_PGI
-       VOOO_arr4%dims          = tensor_get_dims( VOOO)
-       VOOO_arr4%nelements     = tensor_get_nelms(VOOO)
-!#else
-!       VOOO_arr4%dims          =  VOOO%get_dims()
-!       VOOO_arr4%nelements     =  VOOO%get_nelms()
-!#endif
-       VOVV_arr4%val           => VOVV%elm4
-!#ifdef VAR_PGI
-       VOVV_arr4%dims          = tensor_get_dims( VOVV)
-       VOVV_arr4%nelements     = tensor_get_nelms(VOVV)
-!#else
-!       VOVV_arr4%dims          =  VOVV%get_dims()
-!       VOVV_arr4%nelements     =  VOVV%get_nelms()
-!#endif
+       VOOO_arr4%nelements    = tensor_get_nelms(VOOO)
+       d                       = tensor_get_dims(VOOO)
+       VOOO_arr4%dims         = d
+       h                       => tensor_get_data_ptr(VOOO)
+       VOOO_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
+
+       VOVV_arr4%nelements    = tensor_get_nelms(VOVV)
+       d                       = tensor_get_dims(VOVV)
+       VOVV_arr4%dims         = d
+       h                       => tensor_get_data_ptr(VOVV)
+       VOVV_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
     end if
 
     ! Get Theta arrays for occ and virt EOS
@@ -382,18 +372,10 @@ contains
     call array4_reorder(ThetaOCC,[1,2,4,3])
     ! t2(C,I,D,J) --> t2(C,I,J,D)
     call tensor_reorder(t2occ,[1,2,4,3])
-!#ifdef VAR_PGI
     t2occ_arr4%dims = tensor_get_dims(t2occ)
-!#else
-!    t2occ_arr4%dims = t2occ%get_dims()
-!#endif
     ! VOVOocc(C,I,D,J) --> VOVOocc(C,I,J,D)
     call tensor_reorder(VOVOocc,[1,2,4,3])
-!#ifdef VAR_PGI
     VOVOocc_arr4%dims = tensor_get_dims( VOVOocc)
-!#else
-!    VOVOocc_arr4%dims =  VOVOocc%get_dims()
-!#endif
 
     ! Calculate MP2 density contributions to gradient
     ! ***********************************************
@@ -734,31 +716,27 @@ contains
     type(mp2grad),intent(inout) :: grad
     real(realk) :: tcpu,twall, tcpu1,tcpu2, twall1,twall2
     logical :: all_ok
+    integer  :: d(4)
+    real(realk), pointer :: h(:)
 
     call LSTIMER('START',tcpu,twall,DECinfo%output)
     call LSTIMER('START',tcpu1,twall1,DECinfo%output)
 
     ! Sanity check
     all_ok=.false.
-    if( t2occ%itype == TT_DenseTensor .and. t2virt%itype == TT_DenseTensor .and. VOOO%itype == TT_DenseTensor .and.&
-         & VOVV%itype == TT_DenseTensor .and. VOVOocc%itype == TT_DenseTensor .and. VOVOvirt%itype == TT_DenseTensor ) then
-       all_ok=.true.
-    end if
+    all_ok=all_ok.and.tensor_is_Dense(t2occ)
+    all_ok=all_ok.and.tensor_is_Dense(t2virt)
+    all_ok=all_ok.and.tensor_is_Dense(VOVOocc)
+    all_ok=all_ok.and.tensor_is_Dense(VOVOvirt)
     ! Unrelaxed density, we don't use VOOO and VOVV so don't check those
-    if(DECinfo%unrelaxed) then
-       if( t2occ%itype == TT_DenseTensor .and. t2virt%itype == TT_DenseTensor .and.&
-            & VOVOocc%itype == TT_DenseTensor .and. VOVOvirt%itype == TT_DenseTensor ) then
-          all_ok=.true.
-       end if
+    if(.not. DECinfo%unrelaxed) then
+       all_ok=all_ok.and.tensor_is_Dense(VOOO)
+       all_ok=all_ok.and.tensor_is_Dense(VOVV)
     end if
 
     if(.not. all_ok) then
        call lsquit("ERROR(pair_calculate_mp2gradient_driver) a PDM version needs to be implemented",-1)
     endif
-
-
-    call LSTIMER('START',tcpu,twall,DECinfo%output)
-    call LSTIMER('START',tcpu1,twall1,DECinfo%output)
 
     write(DECinfo%output,*) 'Calculating MP2 gradient for pair fragment', &
          & PairFragment%EOSatoms
@@ -767,56 +745,44 @@ contains
     call init_mp2grad(PairFragment,grad)
 
     !use the trick for arrays to just associate them
-    t2occ_arr4%val          => t2occ%elm4
-!#ifdef VAR_PGI
-    t2occ_arr4%dims         = tensor_get_dims( t2occ)
     t2occ_arr4%nelements    = tensor_get_nelms(t2occ)
-!#else
-!    t2occ_arr4%dims         =  t2occ%get_dims()
-!    t2occ_arr4%nelements    =  t2occ%get_nelms()
-!#endif
-    t2virt_arr4%val         => t2virt%elm4
-!#ifdef VAR_PGI
-    t2virt_arr4%dims        =  tensor_get_dims(t2virt)
+    d                       = tensor_get_dims(t2occ)
+    t2occ_arr4%dims         = d
+    h                       => tensor_get_data_ptr(t2occ)
+    t2occ_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
+
     t2virt_arr4%nelements    = tensor_get_nelms(t2virt)
-!#else
-!    t2virt_arr4%dims        =  t2virt%get_dims()
-!    t2virt_arr4%nelements   =  t2virt%get_nelms()
-!#endif
-    VOVOocc_arr4%val        => VOVOocc%elm4
-!#ifdef VAR_PGI
-    VOVOocc_arr4%dims       = tensor_get_dims( VOVOocc)
-    VOVOocc_arr4%nelements  = tensor_get_nelms(VOVOocc)
-!#else
-!    VOVOocc_arr4%dims       =  VOVOocc%get_dims()
-!    VOVOocc_arr4%nelements  =  VOVOocc%get_nelms()
-!#endif
-    VOVOvirt_arr4%val       => VOVOvirt%elm4
-!#ifdef VAR_PGI
-    VOVOvirt_arr4%dims      = tensor_get_dims( VOVOvirt)
-    VOVOvirt_arr4%nelements = tensor_get_nelms(VOVOvirt)
-!#else
-!    VOVOvirt_arr4%dims      =  VOVOvirt%get_dims()
-!    VOVOvirt_arr4%nelements =  VOVOvirt%get_nelms()
-!#endif
+    d                       = tensor_get_dims(t2virt)
+    t2virt_arr4%dims         = d
+    h                       => tensor_get_data_ptr(t2virt)
+    t2virt_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
+
+    VOVOocc_arr4%nelements    = tensor_get_nelms(VOVOocc)
+    d                       = tensor_get_dims(VOVOocc)
+    VOVOocc_arr4%dims         = d
+    h                       => tensor_get_data_ptr(VOVOocc)
+    VOVOocc_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
+
+    VOVOvirt_arr4%nelements    = tensor_get_nelms(VOVOvirt)
+    d                       = tensor_get_dims(VOVOvirt)
+    VOVOvirt_arr4%dims         = d
+    h                       => tensor_get_data_ptr(VOVOvirt)
+    VOVOvirt_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
+
     if(.not. DECinfo%unrelaxed) then
-       VOOO_arr4%val           => VOOO%elm4
-!#ifdef VAR_PGI
-       VOOO_arr4%dims          = tensor_get_dims( VOOO)
-       VOOO_arr4%nelements     = tensor_get_nelms(VOOO)
-!#else
-!       VOOO_arr4%dims          =  VOOO%get_dims()
-!       VOOO_arr4%nelements     =  VOOO%get_nelms()
-!#endif
-       VOVV_arr4%val           => VOVV%elm4
-!#ifdef VAR_PGI
-       VOVV_arr4%dims          = tensor_get_dims( VOVV)
-       VOVV_arr4%nelements     = tensor_get_nelms(VOVV)
-!#else
-!       VOVV_arr4%dims          =  VOVV%get_dims()
-!       VOVV_arr4%nelements     =  VOVV%get_nelms()
-!#endif
+       VOOO_arr4%nelements    = tensor_get_nelms(VOOO)
+       d                       = tensor_get_dims(VOOO)
+       VOOO_arr4%dims         = d
+       h                       => tensor_get_data_ptr(VOOO)
+       VOOO_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
+
+       VOVV_arr4%nelements    = tensor_get_nelms(VOVV)
+       d                       = tensor_get_dims(VOVV)
+       VOVV_arr4%dims         = d
+       h                       => tensor_get_data_ptr(VOVV)
+       VOVV_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
     end if
+
 
     ! Get Theta arrays for occ and virt EOS
     ! *************************************
@@ -1382,7 +1348,7 @@ contains
     implicit none
 
     !> Full molecule info
-    type(fullmolecule), intent(in) :: MyMolecule
+    type(fullmolecule), intent(inout) :: MyMolecule
     !> LS setting info
     type(lsitem), intent(inout) :: mylsitem
     !> HF density matrix
@@ -1399,6 +1365,7 @@ contains
     real(realk) :: tcpu,twall, tcpu1,tcpu2, twall1,twall2, TrSrho
     real(realk),pointer :: basis(:,:)
     type(matrix) :: Phi
+    real(realk), pointer :: h(:)
 
     call LSTIMER('START',tcpu,twall,DECinfo%output)
     call LSTIMER('START',tcpu1,twall1,DECinfo%output)
@@ -1448,11 +1415,13 @@ contains
        call mat_init(C,nbasis,nbasis)
        call mat_init(F,nbasis,nbasis)
        call mem_alloc(basis,nbasis,nbasis)
-       basis(1:nbasis,1:nocc) = MyMolecule%Co%elm2(1:nbasis,1:nocc)
-       basis(1:nbasis,nocc+1:nbasis) = MyMolecule%Cv%elm2(1:nbasis,1:nvirt)
+       call tensor_convert(MyMolecule%Co,basis(1:nbasis,1:nocc))
+       call tensor_convert(MyMolecule%Co,basis(1:nbasis,nocc+1:nbasis))
        call mat_set_from_full(basis(1:nbasis,1:nbasis), 1E0_realk, C)
        call mem_dealloc(basis)
-       call mat_set_from_full(MyMolecule%fock%elm2(1:nbasis,1:nbasis), 1E0_realk, F)
+       ! Are we sure Molecule%fock is a DenseTensor?
+       h=>tensor_get_data_ptr(MyMolecule%fock)
+       call mat_set_from_full(h, 1E0_realk, F)
 
        ! Reorthonormalization matrix W
        call util_get_symm_part(rho)
@@ -2414,8 +2383,8 @@ contains
     call LSTIMER('START',tcpu,twall,DECinfo%output)
 
     ! Init stuff
-    noccEOS = t2occ%dims(2) ! number of occupied EOS orbitals
-    noccAOS = t2virt%dims(2) ! number of occupied AOS orbitals
+    noccEOS  = t2occ%dims(2) ! number of occupied EOS orbitals
+    noccAOS  = t2virt%dims(2) ! number of occupied AOS orbitals
     nvirtEOS = t2virt%dims(1) ! number of virtual EOS orbitals
     nvirtAOS = t2occ%dims(1) ! number of virtual AOS orbitals
 
@@ -2956,7 +2925,7 @@ end if UNRELAXED2
     implicit none
 
     !> Full molecule info
-    type(fullmolecule), intent(in) :: MyMolecule
+    type(fullmolecule), intent(inout) :: MyMolecule
     !> LS setting info
     type(lsitem), intent(inout) :: mylsitem
     !> HF density matrix
@@ -2979,6 +2948,7 @@ end if UNRELAXED2
     logical :: full_equation
     real(realk), dimension(3) :: HFdipole, MP2dipole
     real(realk) :: tcpu,twall, tcpu1,tcpu2, twall1,twall2
+    real(realk), pointer :: h(:)
 
     call LSTIMER('START',tcpu,twall,DECinfo%output)
     call LSTIMER('START',tcpu1,twall1,DECinfo%output)
@@ -3014,8 +2984,11 @@ end if UNRELAXED2
     ! **********************************
     call mat_init(Cocc,nbasis,nocc)
     call mat_init(Cvirt,nbasis,nvirt)
-    call mat_set_from_full(MyMolecule%Co%elm2(1:nbasis,1:nocc), 1E0_realk, Cocc)
-    call mat_set_from_full(MyMolecule%Cv%elm2(1:nbasis,1:nvirt), 1E0_realk, Cvirt)
+    ! Are we sure Molecule%Co and Molecule%Cv are Dense?
+    h => tensor_get_data_ptr(MyMolecule%Co)
+    call mat_set_from_full(h, 1E0_realk, Cocc)
+    h => tensor_get_data_ptr(MyMolecule%Cv)
+    call mat_set_from_full(h, 1E0_realk, Cvirt)
 
 
     ! Get RHS matrix for kappabar orbital rotation multiplier equation (dimension nvirt,nocc)
@@ -3449,7 +3422,7 @@ end if UNRELAXED2
     type(matrix) :: ppfock, qqfock,prec
     reaL(realk) :: tcpu,twall
     integer, dimension(2) :: kappabar_dims
-    real(realk), pointer :: B(:,:),c(:), Fockcorecore(:,:), Fockvalval(:,:),precfull(:,:)
+    real(realk), pointer :: B(:,:),c(:), Fockcorecore(:,:), Fockvalval(:,:),precfull(:,:),h(:)
     logical :: crop_ok,break_iterations
     real(realk) :: prev_norm, one_norm_total, two_norm_total
     real(realk) :: convthr
@@ -3542,12 +3515,12 @@ end if UNRELAXED2
        call mem_alloc(Fockvalval,nval,nval)
        do j=1,ncore
           do i=1,ncore
-             Fockcorecore(i,j) = MyMolecule%oofock%elm2(i,j)
+             Fockcorecore(i,j) = tensor_get_elm(MyMolecule%oofock,[i,j])
           end do
        end do
        do j=1,nval
           do i=1,nval
-             Fockvalval(i,j) = MyMolecule%oofock%elm2(i+ncore,j+ncore)
+             Fockvalval(i,j) = tensor_get_elm(MyMolecule%oofock,[i+ncore,j+ncore])
           end do
        end do
 
@@ -3573,17 +3546,19 @@ end if UNRELAXED2
 
        ! Occ-occ Fock block (both core and valence)
        call mat_init(ppfock,nocc,nocc)
-       call mat_set_from_full(MyMolecule%oofock%elm2(1:nocc,1:nocc), 1E0_realk,ppfock)
+       h => tensor_get_data_ptr(MyMolecule%oofock)
+       call mat_set_from_full(h, 1E0_realk,ppfock)
 
        ! Virt-virt Fock matrix block
        call mat_init(qqfock,nvirt,nvirt)
-       call mat_set_from_full(MyMolecule%vvfock%elm2(1:nvirt,1:nvirt), 1E0_realk,qqfock)
+       h => tensor_get_data_ptr(MyMolecule%vvfock)
+       call mat_set_from_full(h, 1E0_realk,qqfock)
 
        ! Preconditioning matrix
        call mem_alloc(precfull,nvirt,nocc)
        do i=1,nocc
           do a=1,nvirt
-             precfull(a,i) = MyMolecule%vvfock%elm2(a,a) - MyMolecule%oofock%elm2(i,i)
+             precfull(a,i) = tensor_get_elm(MyMolecule%vvfock,[a,a]) - tensor_get_elm(MyMolecule%oofock,[i,i])
           end do
        end do
        call mat_init(prec,nvirt,nocc)
@@ -4138,7 +4113,7 @@ end if UNRELAXED2
     !> Orbital-rotation multiplers
     type(matrix), intent(in) :: kappabarmat
     !> Full molecule structure
-    type(fullmolecule),intent(in) :: MyMolecule
+    type(fullmolecule),intent(inout) :: MyMolecule
     !> Correlation density matrix (rho) in AO basis:
     !> At input: Unrelaxed correlation density with only occ-occ and virt-virt blocks set (see mp2dens type def.)
     !> At output: Relaxed correlation density with also occ-virt and virt-occ blocks set.
@@ -4259,12 +4234,8 @@ end if UNRELAXED2
 
     ! Collect occ and virt MO coefficients
     call mem_alloc(C,nbasis,nbasis)
-    do i=1,nocc
-       C(:,i) = MyMolecule%Co%elm2(:,i)
-    end do
-    do i=1,nvirt
-       C(:,i+nocc) = MyMolecule%Cv%elm2(:,i)
-    end do
+    call tensor_convert(MyMolecule%Co,C(:,1:nocc))
+    call tensor_convert(MyMolecule%Cv,C(:,nocc+1:nbasis))
 
     ! tmp = C rhoMO_relaxation
     call mem_alloc(tmp,nbasis,nbasis)
@@ -4715,7 +4686,7 @@ end if UNRELAXED2
     call mem_alloc(Phiov_simple,nocc,nvirt)
     call mem_alloc(Phioo_simple,nocc,nocc)
     call get_Phi_MO_blocks_from_AO_simple(nbasis,nocc,nvirt,S,&
-         & MyMolecule%Co%elm2,MyMolecule%Cv%elm2,fullgrad%Phi,&
+         & MyMolecule%Co%p%p,MyMolecule%Cv%p%p,fullgrad%Phi,&
          & Phivo_simple,Phiov_simple,Phioo_simple)
     call mem_dealloc(S)
 
