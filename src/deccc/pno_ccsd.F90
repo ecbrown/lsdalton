@@ -1449,7 +1449,7 @@ module pno_ccsd_module
      type(PNOSpaceInfo),intent(in) :: pno_cv(n)
      real(realk), intent(inout) :: o2(nv,no,nv,no)
      integer :: ns,pno,pnv,i,j,a,b, rpd
-     real(realk), pointer :: tmp1(:),tmp2(:),d(:,:),po2(:,:,:,:), w1(:,:,:,:)
+     real(realk), pointer :: tmp1(:),tmp2(:),d(:,:),po2(:), w1(:,:,:,:)
      real(realk) :: one,nul
      integer, pointer :: idx(:)
      logical :: PS
@@ -1469,7 +1469,7 @@ module pno_ccsd_module
            pnv =  pno_cv(ns)%ns2
            PS  =  pno_cv(ns)%PS
            d   => pno_cv(ns)%d
-           po2 => pno_o2(ns)%elm4
+           po2 => tensor_get_data_ptr(pno_o2(ns))
            idx => pno_cv(ns)%iaos
 
 
@@ -1949,8 +1949,10 @@ module pno_ccsd_module
            !the algorithm if restrictions are put on the pair indices, but a bit more
            !complicated than this
            if( rpd==2 .and. .not.  cv(nn)%is_FA_space)then
+              tmp1 => tensor_get_data_ptr(pno_t2(nn))
+              w1(1:pnv,1:pno,1:pnv,1:pno) => tmp1
               do i = 1, pno
-                 pno_t2(nn)%elm4(:,i,:,i) = 0.0E0_realk
+                 w1(:,i,:,i) = 0.0E0_realk
               enddo
            endif
         endif

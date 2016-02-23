@@ -2475,20 +2475,6 @@ contains
        call tensor_switch_access( pgmo_up )
     end if
 
-
-
-
-    !communicate rest of the quantities, master here, slaves back in the slave
-    !routine, due to crappy pointer/non-pointer issues (->allocations)
-    if(master)then
-
-      nelms = int(i8*nvir*nvir*nocc*nocc,kind=8)
-
-      p => tensor_get_data_ptr(t2);    call ls_mpibcast(p,nelms,infpar%master,infpar%lg_comm)
-
-      p => tensor_get_data_ptr(govov); call ls_mpibcast(p,nelms,infpar%master,infpar%lg_comm)
-    endif
-
   end subroutine mpi_communicate_moccsd_data
 
   !> \brief Copy DEC setting structure to buffer (master)

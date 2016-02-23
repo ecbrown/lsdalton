@@ -6035,7 +6035,7 @@ end function max_batch_dimension
 
     if( tensor_is_Dense(A) )then
 
-       call tensor_init(B, dims, tensor_type=tensor_get_type(A), tdim=tensor_get_tdim(A), access_type=tensor_get_access_type(A))
+       call tensor_init(B, dims, Ttype=tensor_get_type(A), tdim=tensor_get_tdim(A), Atype=tensor_get_access_type(A))
 
        ! Copy elements from A to B, but only valence for last index
        do l=1,dims(4)
