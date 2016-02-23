@@ -15,6 +15,7 @@ use lsparameters
 !use dec_fragment_utils
 use CABS_operations
 use ccintegrals,only:get_ao_fock
+use tensor_interface_module
 use f12ri_util_module,only: GeneralTwo4CenterF12RICoef1112, &
        & GeneralTwo4CenterF12RICoef1223,F12RIB9,F12RIB9MPI, &
        & F12RIB8,F12RIB8MPI,F12RIB7,F12RIB7MPI,F12RIB6,F12RIB6MPI,&
@@ -233,45 +234,48 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
       call mem_alloc(Co,nbasis,nocc)
       do j=1,nocc
          do i=1,nbasis
-            Co(i,j) = MyMolecule%Co%elm2(i,MyMolecule%ncore+j)
+            Co(i,j) = tensor_get_elm(MyMolecule%Co,[i,MyMolecule%ncore+j])
          enddo
       enddo
    else
       call mem_alloc(Co,nbasis,nocc)
-      call dcopy(nbasis*nocc, MyMolecule%Co%elm2, 1, Co, 1)
+      !call dcopy(nbasis*nocc, MyMolecule%Co%p%p, 1, Co, 1)
+      call tensor_convert(MyMolecule%Co,Co)
    end if
 
    ! Cvirt
    call mem_alloc(Cv,nbasis,nvirt)
-   do j=1,nvirt
-      do i=1,nbasis
-         Cv(i,j) = MyMolecule%Cv%elm2(i,j)
-      enddo
-   enddo
+   call tensor_convert(MyMolecule%Cv,Cv)
+   !do j=1,nvirt
+   !   do i=1,nbasis
+   !      Cv(i,j) = MyMolecule%Cv%elm2(i,j)
+   !   enddo
+   !enddo
 
    ! Fkj
    if(DECinfo%frozencore) then
       call mem_alloc(Fkj,nocc,nocc)
       do j=1,nocc
          do i=1,nocc
-            Fkj(i,j) = MyMolecule%oofock%elm2(MyMolecule%ncore+i,MyMolecule%ncore+j)
+            Fkj(i,j) = tensor_get_elm(MyMolecule%oofock,[MyMolecule%ncore+i,MyMolecule%ncore+j])
          end do
       end do
    else
       call mem_alloc(Fkj,nocc,nocc)
-      call dcopy(nocc*nocc, MyMolecule%oofock%elm2, 1, Fkj, 1)
+      !call dcopy(nocc*nocc, MyMolecule%oofock%elm2, 1, Fkj, 1)
+      call tensor_conver(MyMolecule%oofock,Fkj)
    endif
 
    ! Cfull
    call mem_alloc(Cfull,nbasis,nocv)
    do J=1,noccfull
       do I=1,nbasis
-         Cfull(I,J) = MyMolecule%Co%elm2(I,J)
+         Cfull(I,J) = tensor_get_elm(MyMolecule%Co,[I,J])
       enddo
    enddo
    do P=1,nvirt
       do I=1,nbasis
-         Cfull(I,noccfull+P) = MyMolecule%Cv%elm2(I,P)
+         Cfull(I,noccfull+P) = tensor_get_elm(MyMolecule%Cv,[I,P])
       enddo
    enddo
 
@@ -937,19 +941,21 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
          call DGEMM('N','T',M,N,K,1.0E0_realk,CalphaGcabsMO,M,Fac%elms,N,0.0E0_realk,CalphaTmp,M) 
          
          call mem_alloc(EpsOcc,nocc) 
-         !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I) & 
-         !$OMP SHARED(nocc,MyMolecule,EpsOcc,offset) 
+         ! FIXME: REINTRODUCE OMP HERE
+         !OMP PARALLEL DO DEFAULT(none) PRIVATE(I) & 
+         !OMP SHARED(nocc,MyMolecule,EpsOcc,offset) 
          do I=1,nocc 
-            EpsOcc(I) = MyMolecule%oofock%elm2(I+offset,I+offset) 
+            EpsOcc(I) = tensor_get_elm(MyMolecule%oofock,[I+offset,I+offset]) 
          enddo
-         !$OMP END PARALLEL DO 
+         !OMP END PARALLEL DO 
          call mem_alloc(EpsVirt,nvirt) 
-         !$OMP PARALLEL DO DEFAULT(none) PRIVATE(A) & 
-         !$OMP SHARED(nvirt,MyMolecule,EpsVirt) 
+         ! FIXME: REINTRODUCE OMP HERE
+         !OMP PARALLEL DO DEFAULT(none) PRIVATE(A) & 
+         !OMP SHARED(nvirt,MyMolecule,EpsVirt) 
          do A=1,nvirt 
-            EpsVirt(A) = MyMolecule%vvfock%elm2(A,A) 
+            EpsVirt(A) = tensor_get_elm(MyMolecule%vvfock,[A,A]) 
          enddo
-         !$OMP END PARALLEL DO          
+         !OMP END PARALLEL DO          
 
       call LSTIMER('START FULLRIMP2 F12:E_21C',TS2,TE2,DECinfo%output,ForcePrint)
 #ifdef VAR_MPI 
@@ -2067,13 +2073,13 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
     !                + sum_mu,nu,rho,sigma D(mu,nu) (mu nu|rho sigma) Ftmp(rho,sigma)
     IF(DECinfo%NaturalLinearScalingF12TermsX1)THEN
        !The double commutator [[T,g],g] term
-       nocc = size(MyMolecule%Co%elm2,2)
-       nvirt = size(MyMolecule%Cv%elm2,2)
-       noccfull = size(MyMolecule%Co%elm2,2)
+       nocc  = tensor_get_dims_idx(MyMolecule%Co,2)
+       nvirt = tensor_get_dims_idx(MyMolecule%Cv,2)
+       noccfull = tensor_get_dims_idx(MyMolecule%Co,2)
        nbasis = Dmat%nrow
        IF(associated(MyMolecule%Fij))THEN
           call mat_init(Ftmp(1),nbasis,nbasis)
-          call BuildFtmpRIMP2F12(MyMolecule%Co%elm2,Dmat%ncol,noccfull,&
+          call BuildFtmpRIMP2F12(MyMolecule%Co%p%p,Dmat%ncol,noccfull,&
                & MyMolecule%Fij,Ftmp(1)%elms)
        ELSE
           ! Mixed AO/AO full MO Fock matrix 
@@ -2083,7 +2089,7 @@ subroutine full_canonical_rimp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy,ccsd_
                & MyMolecule,'ii',Fcc,Fii)
           call mat_free(Fcc)
           call mat_init(Ftmp(1),nbasis,nbasis)
-          call BuildFtmpRIMP2F12(MyMolecule%Co%elm2,Dmat%ncol,noccfull,&
+          call BuildFtmpRIMP2F12(MyMolecule%Co%p%p,Dmat%ncol,noccfull,&
                & Fii%elms,Ftmp(1)%elms)
           call mat_free(Fii)
        ENDIF

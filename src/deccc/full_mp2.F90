@@ -33,6 +33,7 @@ use files
   use IchorErimoduleHost
   use IntegralInterfaceDEC
   use LSTIMING
+  use tensor_interface_module
 
   !  DEC DEPENDENCIES (within deccc directory)   
   !  *****************************************
@@ -660,19 +661,22 @@ contains
     !IF(nrownodes.NE.nOccBatchesI)call lsquit('error in nocbatches in mp2',-1)
 
     call mem_alloc(EpsOcc,nocc)
-    !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
-    !$OMP SHARED(noccfull,MyMolecule,EpsOcc,offset)
+
+    ! FIXME: REINTRODUCE OMP
+    !OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
+    !OMP SHARED(noccfull,MyMolecule,EpsOcc,offset)
     do I=1+offset,noccfull
-       EpsOcc(I-offset) = MyMolecule%oofock%elm2(I,I)
+       EpsOcc(I-offset) = tensor_get_elm(MyMolecule%oofock,[I,I])
     enddo
-    !$OMP END PARALLEL DO
+    !OMP END PARALLEL DO
     call mem_alloc(EpsVirt,nvirt)
-    !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
-    !$OMP SHARED(nvirt,MyMolecule,EpsVirt)
+    ! FIXME: REINTRODUCE OMP
+    !OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
+    !OMP SHARED(nvirt,MyMolecule,EpsVirt)
     do A=1,nvirt
-       EpsVirt(A) = MyMolecule%vvfock%elm2(A,A)
+       EpsVirt(A) = tensor_get_elm(MyMolecule%vvfock,[A,A])
     enddo
-    !$OMP END PARALLEL DO
+    !OMP END PARALLEL DO
 
     ! ***************************************************************************************
     ! Restart
@@ -734,7 +738,7 @@ contains
        !construct tmp4(nb,nOccBatchDimI)
 !       call mem_alloc(tmp4,nb*nOccBatchDimI)
 !       IF(nb*nOccBatchDimI.GT.size(tmp4))CALL LSQUIT('TEST1 tmp4',-1)
-       call buildCoIMPMP2(tmp4,nb,nOccBatchDimI,nocc,Mymolecule%Co%elm2,&
+       call buildCoIMPMP2(tmp4,nb,nOccBatchDimI,nocc,Mymolecule%Co%p%p,&
             & offset,iB,nOccBatchDimImax)
 !       IF(dimAlphaMPI*dimGammaMPI*nb*nOccBatchDimI.GT.size(tmp2))CALL LSQUIT('TEST1 tmp2',-1)
 !       call mem_alloc(tmp2,dimAlphaMPI,dimGammaMPI,nb,nOccBatchDimI)
@@ -838,7 +842,7 @@ contains
        M = nvirt                                 !rows of Output Matrix
        N = nOccBatchDimI*dimAlphaMPI*dimGammaMPI !columns of Output Matrix
        K = nb                                    !summation dimension
-       call dgemm('T','N',M,N,K,1.0E0_realk,MyMolecule%Cv%elm2,K,tmp3,K,0.0E0_realk,tmp2,M)
+       call dgemm('T','N',M,N,K,1.0E0_realk,MyMolecule%Cv%p%p,K,tmp3,K,0.0E0_realk,tmp2,M)
 !       call mem_dealloc(tmp3)
 
        nOccBatchDimJ = nOccBatchDimJrank(JNODE)
@@ -872,7 +876,7 @@ contains
                 !+ nvirt*nOccBatchDimI*dimAlphaMPI*nOccBatchDimJ + dimGammaMPI*nOccBatchDimJ 
                 call BuildCgammaMPIMPMP2(nOccBatchDimJ,MAXnOccBatchDimJrank,ncolnodes,OccIndexJrank,&
                      & MAXnBlocksGamma,nBlocksGamma,offsetGamma,AOdimGamma,AOstartGamma,AOendGamma,&
-                     & Mymolecule%Co%elm2,nb,nocc,dimGammaMPI,tmp1,jnode,jnodeloop,offset)
+                     & Mymolecule%Co%p%p,nb,nocc,dimGammaMPI,tmp1,jnode,jnodeloop,offset)
                 !tmp3(nvirt,noccBI,dimAlpha,noccBJ)=tmp2(nvirt,noccI,dimAlpha,dimGammaMPI)*C(dimGammaMPI,noccBJ)
                 M = nvirt*nOccBatchDimI*dimAlphaMPI !rows of Output Matrix
                 N = nOccBatchDimJ  !columns of Output Matrix
@@ -914,7 +918,7 @@ contains
                    !+ nvirt*nOccBatchDimI,Max(dimAlpha2)*Max(dimGamma2) + dimGamma2*nOccBatchDimJ
                    call BuildCgammaMPIMPMP2(nOccBatchDimJ,MAXnOccBatchDimJrank,ncolnodes,&
                         & OccIndexJrank,MAXnBlocksGamma,nBlocksGamma,offsetGamma,AOdimGamma,&
-                        & AOstartGamma,AOendGamma,Mymolecule%Co%elm2,nb,nocc,dimGamma2,tmp4,&
+                        & AOstartGamma,AOendGamma,Mymolecule%Co%p%p,nb,nocc,dimGamma2,tmp4,&
                         & jnode,jnodeloop,offset)
                    !share alpha batches
                    !tmp3(nvirt,noccBI,dimAlpha,noccBJ)=tmp1(nvirt,noccBI,dimAlpha,dimGammaMPI)*C(dimGammaMPI,noccBJ)
@@ -959,7 +963,7 @@ contains
        !+ dimAlphaMPI*nOccBatchDimJ,nvirt*nOccBatchDimI
        !+ nvirt*nOccBatchDimJ*nvirt*nOccBatchDimI
        !+ dimAlphaMPI*nvirt
-       call BuildCAVMPMP2(nvirt,nBlocksAlpha,nrownodes,tmp1,Mymolecule%Cv%elm2,&
+       call BuildCAVMPMP2(nvirt,nBlocksAlpha,nrownodes,tmp1,Mymolecule%Cv%p%p,&
             & nb,dimAlphaMPI,inode,MAXnBlocksAlpha,offsetAlpha,AOdimAlpha,AOstartAlpha,AOendAlpha)
        !tmp3(nvirt,noccBJ,nvirt,noccBI) = tmp1(dimAlpha,nvirt)*tmp2(dimAlpha*nOccBatchDimJ,nvirt*nOccBatchDimI)
        M = nvirt                              !rows of Output Matrix
@@ -1660,6 +1664,7 @@ contains
     integer(kind=ls_mpik)  :: mpistatus(MPI_STATUS_SIZE) 
 #endif
     integer(kind=4) :: JobInfo1(2)
+    integer :: fooo
     !  Character(80)        :: FilenameCS,FilenamePS
 
     if(MyMolecule%mem_distributed)then
@@ -1907,19 +1912,20 @@ contains
        !do nothing
     ELSE
        call mem_alloc(EpsOcc,nocc)
-       !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
-       !$OMP SHARED(noccfull,MyMolecule,EpsOcc,offset)
+       ! FIXME: REINTRODUCE OMP, BTW IS OMP HERE REALLY NECESSARY?
+       !OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
+       !OMP SHARED(noccfull,MyMolecule,EpsOcc,offset)
        do I=1+offset,noccfull
-          EpsOcc(I-offset) = MyMolecule%oofock%elm2(I,I)
+          EpsOcc(I-offset) = tensor_get_elm(MyMolecule%oofock,[I,I])
        enddo
-       !$OMP END PARALLEL DO
+       !OMP END PARALLEL DO
        call mem_alloc(EpsVirt,nvirt)
-       !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
-       !$OMP SHARED(nvirt,MyMolecule,EpsVirt)
+       !OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
+       !OMP SHARED(nvirt,MyMolecule,EpsVirt)
        do A=1,nvirt
-          EpsVirt(A) = MyMolecule%vvfock%elm2(A,A)
+          EpsVirt(A) = tensor_get_elm(MyMolecule%vvfock,[A,A])
        enddo
-       !$OMP END PARALLEL DO
+       !OMP END PARALLEL DO
 
        ! ************************************************
        ! * Determine batch information for Gamma batch  *
@@ -2041,12 +2047,16 @@ contains
 
           !construct CoI(nb,nOccBatchDimI)
           call mem_alloc(CoI,nb,nOccBatchDimI)       
-          !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
-          !$OMP SHARED(nOccBatchDimI,MyMolecule,CoI,iB,nOccBatchDimImax,offset)
+
+          !FIXME: REINTRODUCE OMP, SORRY. PETT
+          !OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
+          !OMP SHARED(nOccBatchDimI,MyMolecule,CoI,iB,nOccBatchDimImax,offset)
           do I=1,nOccBatchDimI
-             CoI(:,I) = Mymolecule%Co%elm2(:,offset+I+(iB-1)*nOccBatchDimImax) 
+             do fooo = 1,size(CoI,1)
+                CoI(j,I) = tensor_get_elm(Mymolecule%Co,[fooo,offset+I+(iB-1)*nOccBatchDimImax]) 
+             enddo
           enddo
-          !$OMP END PARALLEL DO
+          !OMP END PARALLEL DO
 
           startjB = 1
           IF(PermutationalSymmetryIJ) startjB = iB
@@ -2065,12 +2075,15 @@ contains
              !construct CoJ(nb,nOccBatchDimJ)
              call mem_alloc(CoJ,nb,nOccBatchDimJ)       
              !TODO: OMP Workshare/Loop
-             !$OMP PARALLEL DO DEFAULT(none) PRIVATE(J) &
-             !$OMP SHARED(nOccBatchDimJ,MyMolecule,CoJ,jB,nOccBatchDimJmax,offset)
+             !FIXME: REINTRODUCE OMP, SORRY. PETT
+             !OMP PARALLEL DO DEFAULT(none) PRIVATE(J) &
+             !OMP SHARED(nOccBatchDimJ,MyMolecule,CoJ,jB,nOccBatchDimJmax,offset)
              do J=1,nOccBatchDimJ
-                CoJ(:,J) = Mymolecule%Co%elm2(:,offset+J+(jB-1)*nOccBatchDimJmax) 
+                do fooo = 1,size(CoJ,1)
+                   CoJ(fooo,J) = tensor_get_elm(Mymolecule%Co,[fooo,offset+J+(jB-1)*nOccBatchDimJmax]) 
+                enddo
              enddo
-             !$OMP END PARALLEL DO
+             !OMP END PARALLEL DO
              IF(.NOT.FullRHS)THEN
                 call mem_alloc(VOVO,nvirt*nOccBatchDimJ,nvirt*nOccBatchDimI)
              ENDIF
@@ -2146,7 +2159,7 @@ contains
                    M = nvirt                            !rows of Output Matrix
                    N = nOccBatchDimJ*dimAlpha*dimGamma  !columns of Output Matrix
                    K = nb                               !summation dimension
-                   call dgemm('T','N',M,N,K,1.0E0_realk,MyMolecule%Cv%elm2,K,tmp3,K,0.0E0_realk,tmp4,M)
+                   call dgemm('T','N',M,N,K,1.0E0_realk,MyMolecule%Cv%p%p,K,tmp3,K,0.0E0_realk,tmp4,M)
                    call mem_dealloc(tmp3)
 
                    !reorder: tmp5(dimAlpha,dimGamma,nvirt,nOccBatchDimJ) <= tmp4(nvirt,nOccBatchDimJ,dimAlpha,dimGamma)
@@ -2158,7 +2171,9 @@ contains
 
                    call mem_alloc(CvA,dimAlpha,nvirt)
                    do B=1,nvirt
-                      CvA(1:dimAlpha,B) = Mymolecule%Cv%elm2(AlphaStart:AlphaEnd,B)
+                      do fooo=1,dimAlpha
+                         CvA(fooo,B) = tensor_get_elm(Mymolecule%Cv,[AlphaStart+fooo-1,B])
+                      enddo
                    enddo
                    !VGVO(nvirt,dimGamma,nvirt,nOccBatchDimJ) = CvA(dimAlpha,nvirt)*tmp5(dimAlpha,dimGamma,nvirt,nOccBatchDimJ)
                    IF(nbatchesAlpha.EQ.1)THEN
@@ -2759,7 +2774,7 @@ contains
 
     implicit none
     !> Molecule info
-    type(fullmolecule), intent(in) :: MyMolecule
+    type(fullmolecule), intent(inout) :: MyMolecule
     !> LS Dalton info
     type(lsitem), intent(inout) :: mylsitem
     !> Canonical MP2 correlation energy
@@ -2800,25 +2815,27 @@ contains
        ! Only copy valence orbitals into array2 structure
        call mem_alloc(Cocc,nbasis,nocc)
        do i=1,nocc
-          Cocc(:,i) = MyMolecule%Co%elm2(:,i+Ncore)
+          do j=1,nbasis
+             Cocc(j,i) = tensor_get_elm(MyMolecule%Co,[j,i+Ncore])
+          enddo
        end do
 
        ! Fock valence
        do j=1,nocc
           do i=1,nocc
-             ppfock(i,j) = MyMolecule%oofock%elm2(i+Ncore,j+Ncore)
+             ppfock(i,j) = tensor_get_elm(MyMolecule%oofock,[i+Ncore,j+Ncore])
           end do
        end do
        offset = ncore
     else
        ! No frozen core, simply copy elements for all occupied orbitals
        call mem_alloc(Cocc,nbasis,nocc)
-       Cocc=MyMolecule%Co%elm2
-       ppfock = MyMolecule%oofock%elm2
+       call tensor_convert(MyMolecule%Co,Cocc)
+       call tensor_convert(MyMolecule%oofock,ppfock)
        offset=0
     end if
     call mem_alloc(Cvirt,nbasis,nvirt)
-    Cvirt = MyMolecule%Cv%elm2
+    call tensor_convert(MyMolecule%Cv,Cvirt)
 
     ! Get (AI|BJ) integrals stored in the order (A,I,B,J)
     ! ***************************************************
@@ -2834,8 +2851,9 @@ contains
           do I=1,nocc
              do A=1,nvirt
                 ! Difference in orbital energies: eps(I) + eps(J) - eps(A) - eps(B)
-                eps = MyMolecule%oofock%elm2(I+offset,I+offset) + MyMolecule%oofock%elm2(J+offset,J+offset) &
-                     & - MyMolecule%vvfock%elm2(A,A) - MyMolecule%vvfock%elm2(B,B)
+                eps = tensor_get_elm(MyMolecule%oofock,[I+offset,I+offset]) + &
+                   &tensor_get_elm(MyMolecule%oofock,[J+offset,J+offset]) &
+                     & - tensor_get_elm(MyMolecule%vvfock,[A,A]) - tensor_get_elm(MyMolecule%vvfock,[B,B])
 
                 ! Ecorr = sum_{IJAB} (AI|BJ) * [ 2*(AI|BJ) - (BI|AJ) ] / [eps(I)+eps(J)-eps(A)-eps(B)]
                 Ecorr = Ecorr + g%val(A,I,B,J)*(2E0_realk*g%val(A,I,B,J)-g%val(B,I,A,J))/eps
