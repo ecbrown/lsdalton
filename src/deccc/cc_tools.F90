@@ -3945,6 +3945,14 @@ module cc_tools_module
      call II_get_fock_mat_full(DECinfo%output,DECinfo%output,MyLsItem%setting,nb,w1,.false.,t1fock%elm1)
      call daxpy(nb**2,1.0E0_realk,fock%elm1,1,t1fock%elm1,1)
      call mem_dealloc(w1)
+
+#ifdef VAR_MPI
+     if( yv%itype == TT_Replicated )     call tensor_sync_replicated(yv)
+     if( xv%itype == TT_Replicated )     call tensor_sync_replicated(xv)
+     if( yo%itype == TT_Replicated )     call tensor_sync_replicated(yo)
+     if( xo%itype == TT_Replicated )     call tensor_sync_replicated(xo)
+     if( t1fock%itype == TT_Replicated ) call tensor_sync_replicated(t1fock)
+#endif
    end subroutine get_t1_matrices
 
 

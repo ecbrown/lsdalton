@@ -65,6 +65,7 @@ module ccintegrals
        & get_AO_Fock, get_AO_hJ, get_AO_K, get_MO_and_AO_batches_size,&
        & get_mem_mo_ccsd_warrays, unpack_gmo, get_mo_integral_par,&
        & get_max_batch_and_scheme_ccintegral, copy_stripe_from_full_matrix,&
+       & copy_block_from_full_matrix,&
        & getL, getL_simple_from_gmo_memory,get_t1_free_gmo,&
        & getL_simple_from_gmo_file, get_gmo_simple,&
        & get_oopq, get_exchange_as_oopq, get_work_array_size
@@ -2392,6 +2393,7 @@ contains
     real(realk), pointer :: one(:),two(:),thr(:)
     integer              :: onen,  twon,  thrn
     integer(kind=8) :: nbu
+    logical         :: wake_up
     real(realk) :: tot_intloop,         tot_intloop_min,     tot_intloop_max
     real(realk) :: time_t4fg_tot_max,   time_t4fg_tot_min,   time_t4fg_tot,    time_t4fg 
     real(realk) :: time_t3fa_tot_max,   time_t3fa_tot_min,   time_t3fa_tot,    time_t3fa
@@ -2430,6 +2432,7 @@ contains
     flushing_time = time_lsmpi_win_flush
 #endif
     completely_distributed = .false.
+    wake_up       = .not.(local.or.integral%access_type == AT_ALL_ACCESS)
     if(.not.local)then
        nbuffs         = integral%ntpm(4)
     else
@@ -2518,10 +2521,11 @@ contains
        nullify(batch2orbGamma)
        nullify(batchindexGamma)
     ENDIF
+    print *,master," INTEGRALS: have",wake_up
 #ifdef VAR_MPI
     if(master)then
        call time_start_phase( PHASE_COMM )
-       if(.not.local)call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,&
+       if(wake_up)call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,&
             &trafo4,mylsitem,collective)
        call time_start_phase( PHASE_WORK )
     endif
@@ -2578,12 +2582,15 @@ contains
     endif
 
 
+    print *,master," INTEGRALS: have",wake_up
     if(.not.local)then
-       integral%access_type = AT_ALL_ACCESS
-       trafo1%access_type   = AT_ALL_ACCESS
-       trafo2%access_type   = AT_ALL_ACCESS
-       trafo3%access_type   = AT_ALL_ACCESS
-       trafo4%access_type   = AT_ALL_ACCESS
+       if(wake_up)then
+          integral%access_type = AT_ALL_ACCESS
+          trafo1%access_type   = AT_ALL_ACCESS
+          trafo2%access_type   = AT_ALL_ACCESS
+          trafo3%access_type   = AT_ALL_ACCESS
+          trafo4%access_type   = AT_ALL_ACCESS
+       endif
 #ifdef VAR_MPI
        call time_start_phase( PHASE_COMM )
        call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
@@ -2597,6 +2604,7 @@ contains
 #endif
     endif
 
+    print *,master,"SEE DATA",MaxAllowedDimAlpha,MaxAllowedDimGamma,scheme,INTSPEC
 
     select case(scheme)
     case(0)
@@ -2775,8 +2783,8 @@ contains
     endif
 
     !First touch
-    w1(1) = 0.0E0_realk
-    w2(1) = 0.0E0_realk
+    w1 = 0.0E0_realk
+    w2 = 0.0E0_realk
 
     if(collective.or.mem_saving)then
 
@@ -2789,6 +2797,8 @@ contains
        endif
 
        work = 0.0E0_realk
+
+       print *,"intial norm on ",master,norm2(work)
 
     endif
 
@@ -3192,6 +3202,7 @@ contains
 
              call time_start_phase(PHASE_WORK, twall = time_cont4 )
              if(collective) then
+                print *,alphaB,gammaB,master,norm2(thr(1:m*k)),fg,"trafo4",trafo4%elm1(1:5)
                 call dgemm('t','n',m,n,k,1.0E0_realk,thr,k,trafo4%elm1(fg),nb,1.0E0_realk,work,m)
              else
                 call dgemm('t','n',m,n,k,1.0E0_realk,thr,k,trafo4%elm1(fg),nb,0.0E0_realk,w1,m)
@@ -3415,7 +3426,9 @@ contains
 
     if(collective)then
        call time_start_phase( PHASE_COMM )
+       print *,master,"work norm before allreduce",norm2(work),n1,n2,n3,n4
        call lsmpi_allreduce(work,(i8*n1)*n2*n3*n4,infpar%lg_comm)
+       print *,master,"work norm after allreduce",norm2(work),n1,n2,n3,n4
        call time_start_phase( PHASE_WORK )
        call tensor_convert(work,integral, wrk = w1, iwrk = w1size   )
     endif
@@ -3597,7 +3610,7 @@ contains
        call print_norm(integral," NORM of the integral :",print_=(me==0))
     endif
 
-    if(.not.local)then
+    if(wake_up)then
        integral%access_type = AT_MASTER_ACCESS
        trafo1%access_type = AT_MASTER_ACCESS
        trafo2%access_type = AT_MASTER_ACCESS
@@ -3860,6 +3873,18 @@ contains
      !$OMP END WORKSHARE
 
   end subroutine copy_stripe_from_full_matrix
+
+  subroutine copy_block_from_full_matrix(Mi,Mo,f1,l1,f2,l2,d1,d2)
+     implicit none
+     integer, intent(in) :: f1,l1,f2,l2,d1,d2
+     real(realk), intent(in) :: Mi(d1,d2)
+     real(realk), intent(out) :: Mo(l1, l2)
+
+     !$OMP WORKSHARE
+     Mo(:,:) = Mi(f1:f1+l1-1,f2:f2+l2-1)
+     !$OMP END WORKSHARE
+
+  end subroutine copy_block_from_full_matrix
 
 end module ccintegrals
 

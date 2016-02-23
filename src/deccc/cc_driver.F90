@@ -298,7 +298,7 @@ contains
       type(decfrag), intent(inout), optional :: frag
       logical :: fj
       integer :: os,vs, solver_job, solver_ccmodel,nnod,nexc
-      type(tensor) :: mp2_amp
+      type(tensor) :: mp2_amp, t1f_replicated
       type(array4) :: t2a4,VOVOa4, m2a4, mp2a4
       type(array2) :: t1a2, m1a2
       real(realk), pointer :: eival(:), singlescomp(:)
@@ -334,8 +334,13 @@ contains
       if(DECinfo%use_pnos) call tensor_free( mp2_amp )
 
       if(DECinfo%CCSDmultipliers)then
+
+         call tensor_minit(t1f_replicated,[nv,no],2,atype="REAR")
+         call tensor_cp_data(t1f,t1f_replicated)
          call ccsolver(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
-            & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p4=m2f, m2=t1f, m4=t2f,vovo_supplied=.true., frag=frag )
+            & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p4=m2f, m2=t1f_replicated, &
+            & m4=t2f,vovo_supplied=.true., frag=frag )
+         call tensor_free(t1f_replicated)
       endif
 
       ! Calculate CCSD eigenvalues if requested
@@ -2091,7 +2096,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    !> Occ-occ block of Fock matrix in MO basis
    type(tensor)        :: oo_fock
    !> Virt-virt block of Fock matrix in MO basis
-   type(tensor)        :: vv_fock
+   type(tensor)        :: vv_fock, test
 
    !> Do an MO-based CCSD calculation?
    logical :: mo_ccsd
@@ -2249,7 +2254,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       endif
       use_doubles = .true.
       use_singles = .true.
-      atype = 'LDAR'
+      atype = 'REAR'
 
    case( MODEL_RICC2 )
 
@@ -2404,6 +2409,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
       call get_t1_matrices(MyLsitem,m2,Co_orig,Cv_orig,xo,yo,xv,yv,fock,t1fock,.false.)
 
+
       call tensor_free(Cv_orig)
       call tensor_free(Co_orig)
 
@@ -2556,8 +2562,37 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vv=frag%VirtMat,oo=frag%OccMat)
    endif
    if(JOB==SOLVE_MULTIPLIERS)then
-      call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,bo=xo%elm1,bv=xv%elm1)
-      call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,bo=yo%elm1,bv=yv%elm1)
+      call tensor_minit(test, [no,no,nv,nv], 4, local=local, atype='TDAR', tdims=[os,os,vs,vs], bg=bg )
+      call tensor_zero(test)
+      call get_mo_integral_par(test, xo, yo, xv, yv, mylsitem, intspec, local, collective )
+      call print_norm(test," THE OOVV INTEGRAL MINIT 0:",print_=.true.)
+      call tensor_free(test)
+      !call tensor_init(test2,[nb,no])
+      !call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,bo=xo%elm1)
+      call tensor_minit(test, [no,no,nv,nv], 4, local=local, atype='TDAR', tdims=[os,os,vs,vs], bg=bg )
+      call tensor_zero(test)
+      call get_mo_integral_par(test, xo, yo, xv, yv, mylsitem, intspec, local, collective )
+      call print_norm(test," THE OOVV INTEGRAL MINIT 1:",print_=.true.)
+      call tensor_free(test)
+      call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,bo=yo%elm1)
+      call tensor_minit(test, [no,no,nv,nv], 4, local=local, atype='TDAR', tdims=[os,os,vs,vs], bg=bg )
+      call tensor_zero(test)
+      call get_mo_integral_par(test, xo, yo, xv, yv, mylsitem, intspec, local, collective )
+      call print_norm(test," THE OOVV INTEGRAL MINIT 2:",print_=.true.)
+      call tensor_free(test)
+      call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,bv=xv%elm1)
+      call tensor_minit(test, [no,no,nv,nv], 4, local=local, atype='TDAR', tdims=[os,os,vs,vs], bg=bg )
+      call tensor_zero(test)
+      call get_mo_integral_par(test, xo, yo, xv, yv, mylsitem, intspec, local, collective )
+      call print_norm(test," THE OOVV INTEGRAL MINIT 3:",print_=.true.)
+      call tensor_free(test)
+      call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,bv=yv%elm1)
+      call tensor_minit(test, [no,no,nv,nv], 4, local=local, atype='TDAR', tdims=[os,os,vs,vs], bg=bg )
+      call tensor_zero(test)
+      call get_mo_integral_par(test, xo, yo, xv, yv, mylsitem, intspec, local, collective )
+      call print_norm(test," THE OOVV INTEGRAL MINIT 4:",print_=.true.)
+      call tensor_free(test)
+      stop 0
    endif
 
    ! create transformation matrices in array form
@@ -2644,6 +2679,8 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          !call tensor_free(VOVO)
       endif
    end if
+   if(JOB == SOLVE_MULTIPLIERS )then
+   endif
 
    call mem_alloc( B, DECinfo%ccMaxDIIS, DECinfo%ccMaxDIIS )
    call mem_alloc( c, DECinfo%ccMaxDIIS                    )
@@ -2705,7 +2742,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       if(bg)then
          if(use_singles)then
             do i=1,DECinfo%ccMaxDIIS
-               call tensor_minit(omega1(i), ampl2_dims, 2 , local=local, atype='LDAR',bg=bg )
+               call tensor_minit(omega1(i), ampl2_dims, 2 , local=local, atype='REAR',bg=bg )
             enddo
          endif
          if(use_doubles)then
@@ -2730,7 +2767,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          ! ---------------------------
          if(use_singles)then
             if(iter <= DECinfo%ccMaxDIIS .and. .not. bg)then
-               call tensor_minit(omega1(iter_idx), ampl2_dims, 2 , local=local, atype='LDAR' )
+               call tensor_minit(omega1(iter_idx), ampl2_dims, 2 , local=local, atype='REAR' )
             endif
             call tensor_zero(omega1(iter_idx))
          endif
@@ -3566,6 +3603,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
    ! readme : get residuals, so far this solver supports only singles and doubles
    !          amplitudes (extension to higher iterative model is trivial); differences
    !          are mainly based on the set of residual vectors to be evaluated
+   integer :: os, vs
 
    use_i = get_iter_idx(iter)
 
@@ -3606,28 +3644,44 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             print *,"WARNING(ccsolver_get_residual): the CCSD multiplier residual is not yet parallelized"
          endif
 
-         !FIXME: remove this dirty workaround due to the noddy implementation
-         call tensor_minit(o2,[nv,no,nv,no],4)
-         call tensor_zero(o2)
-         call tensor_minit(tl2,[nv,no,nv,no],4)
-         call tensor_cp_data(t2(use_i),tl2,order=[1,3,2,4])
-         call tensor_minit(ml4,[nv,no,nv,no],4)
-         call tensor_cp_data(m4,ml4)
 
          if(DECinfo%simple_multipler_residual)then
+            !FIXME: remove this dirty workaround due to the noddy implementation
+            call tensor_minit(o2,[nv,no,nv,no],4)
+            call tensor_zero(o2)
+            call tensor_minit(tl2,[nv,no,nv,no],4)
+            call tensor_cp_data(t2(use_i),tl2,order=[1,3,2,4])
+            call tensor_minit(ml4,[nv,no,nv,no],4)
+            call tensor_cp_data(m4,ml4)
             call get_ccsd_multipliers_simple(omega1(use_i)%elm2,o2%elm4,m2%elm2&
                &,ml4%elm4,t1(use_i)%elm2,tl2%elm4,t1fock%elm2,xo%elm2,yo%elm2,xv%elm2,yv%elm2&
                &,no,nv,nb,MyLsItem)
+            !call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4])
       !DEBUG DEBUG DEBUG
       !call print_norm(m1,"m1 right 1:",print_=.true.)
       call print_norm(o2,"o2 right 1:",print_=.true.)
       !DEBUG DEBUG DEBUG
+            call tensor_free(o2)
+            call tensor_free(tl2)
+            call tensor_free(ml4)
+
+            vs = t2(use_i)%tdim(1)
+            os = t2(use_i)%tdim(4)
+
+            call tensor_minit(tl2,[nv,no,nv,no],4,tdims=[vs,os,vs,os],atype=t2(use_i)%atype)
+            call tensor_minit(o2, [nv,no,nv,no],4,tdims=[vs,os,vs,os],atype=t2(use_i)%atype)
+            call tensor_cp_data(t2(use_i),tl2,order=[1,3,2,4])
+            call tensor_zero(o2)
             call get_ccsd_multipliers_parallel(omega1(use_i),o2,iajb,m2&
-                &,ml4,t1(use_i),tl2,t1fock,xo,yo,xv,yv&
+                &,m4,t1(use_i),tl2,t1fock,xo,yo,xv,yv&
                 &,no,nv,nb,iter,MyLsItem)
+            call tensor_free(tl2)
+            call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4])
+            call tensor_free(o2)
+
       !DEBUG DEBUG DEBUG
       !call print_norm(m1,"m1 right 2:",print_=.true.)
-      call print_norm(o2,"o2 right 2:",print_=.true.)
+      call print_norm(omega2(use_i),"o2 right 2:",print_=.true.)
       !DEBUG DEBUG DEBUG
          else
             print *,"The multipliers integral direct scheme is not implemented yet! Quitting..."
@@ -3637,10 +3691,6 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
          !DEBUG DEBUG DEBUG
          print *,'Safely left get_ccsd_multipliers_parallel!'
 
-         call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4])
-         call tensor_free(o2)
-         call tensor_free(tl2)
-         call tensor_free(ml4)
 
       case default
          call lsquit("ERROR(ccsolver_get_residual): job not implemented for CC2, CCSD or CCSD(T)",-1)

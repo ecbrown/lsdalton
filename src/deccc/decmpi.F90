@@ -3126,18 +3126,20 @@ contains
   !>
   !> Author:  Dmytro Bykov
   !> Date:    January 2016
-  subroutine get_slaves_ccsd_multipliers_parallel(rho1,rho2,integral,&
+  subroutine get_slaves_ccsd_multipliers_parallel(rho1,rho2,govov,&
                                            &t1,t2,m1,m2,&
                                            &xo,yo,xv,yv,&
-                                           &fo,iter)
+                                           &fo,iter,&
+                                           & no,nv,nb,&
+                                           & MyLsItem)
      implicit none
 
      type(tensor),intent(inout) :: rho1,rho2
-     type(tensor),intent(inout) :: integral
+     type(tensor),intent(inout) :: govov
      type(tensor),intent(inout) :: t1,t2,m1,m2
-     !type(tensor),intent(in)    :: xo,yo,xv,yv
      type(tensor),intent(inout) :: xo,yo,xv,yv
      type(tensor),intent(inout) :: fo
+     type(lsitem)               :: MyLsItem
      
      logical :: master
      integer :: addr1(infpar%lg_nodtot)
@@ -3153,7 +3155,7 @@ contains
      integer :: addr11(infpar%lg_nodtot)
      integer :: addr12(infpar%lg_nodtot)
      integer :: addr13(infpar%lg_nodtot)
-     integer :: iter
+     integer :: iter,no,nv,nb
 
      master = (infpar%lg_mynum == infpar%master)
 
@@ -3162,7 +3164,7 @@ contains
      if(master)then
         addr1 = rho1%addr_p_arr
         addr2 = rho2%addr_p_arr
-        addr4 = integral%addr_p_arr
+        addr4 = govov%addr_p_arr
         addr5 = t1%addr_p_arr
         addr6 = t2%addr_p_arr
         addr7 = m1%addr_p_arr
@@ -3189,12 +3191,16 @@ contains
      call ls_mpi_buffer(addr12,infpar%lg_nodtot,infpar%master)
      call ls_mpi_buffer(addr13,infpar%lg_nodtot,infpar%master)
      call ls_mpi_buffer(iter,infpar%master)
+     call ls_mpi_buffer(no,infpar%master)
+     call ls_mpi_buffer(nv,infpar%master)
+     call ls_mpi_buffer(nb,infpar%master)
+     call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
      call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
      if(.not.master)then
        rho1     = get_tensor_from_parr(addr1(infpar%lg_mynum+1))
        rho2     = get_tensor_from_parr(addr2(infpar%lg_mynum+1))
-       integral = get_tensor_from_parr(addr4(infpar%lg_mynum+1))
+       govov    = get_tensor_from_parr(addr4(infpar%lg_mynum+1))
        t1       = get_tensor_from_parr(addr5(infpar%lg_mynum+1))
        t2       = get_tensor_from_parr(addr6(infpar%lg_mynum+1))
        m1       = get_tensor_from_parr(addr7(infpar%lg_mynum+1))
@@ -3205,7 +3211,7 @@ contains
        yv       = get_tensor_from_parr(addr12(infpar%lg_mynum+1))
        fo       = get_tensor_from_parr(addr13(infpar%lg_mynum+1))
      endif
-  
+
    end subroutine get_slaves_ccsd_multipliers_parallel
 
 #endif
