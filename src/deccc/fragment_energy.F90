@@ -171,7 +171,7 @@ contains
 
     real(realk) :: tcpu, twall,debugenergy,EnergyF12Ccoupling,TS2,TE2
     ! timings are allocated and deallocated behind the curtains
-    real(realk),pointer :: times_ccsd(:), times_pt(:)
+    real(realk),pointer :: times_ccsd(:), times_pt(:), h(:), t2p(:,:,:,:), t1p(:,:)
     logical :: print_frags,abc,pair,get_mp2, use_bg
     integer :: a,b,i,j,k,l, ccmodel, nvA,noA,nvE,noE
 !    FORCEPRINT = .TRUE.
@@ -247,15 +247,21 @@ contains
           end if
           ! MP2-F12 Code
           MP2F12: if(DECinfo%F12) then    
+             ! PETT: Is the dimensionality here correct? especially the singles?
+             h => tensor_get_data_ptr(t2occ)
+             t2p(1:nvA,1:noE,1:nvA,1:noE) => h
+             h => tensor_get_data_ptr(t1)
+             t1p(1:nvA,1:noA) => h
+
              if(pair) then
                 if(MyFragment%isopt) then
-                   call get_f12_fragment_energy(MyFragment, t2occ%elm4, t1%elm2, MyFragment%ccmodel,&
+                   call get_f12_fragment_energy(MyFragment,t2p,t1p, MyFragment%ccmodel,&
                       &  Fragment1, Fragment2)
                 end if
              else
                 ! Calculate F12 only for optimized fragment or if it has been requested by input
                 if(MyFragment%isopt .or. DECinfo%F12fragopt) then
-                   call get_f12_fragment_energy(MyFragment, t2occ%elm4, t1%elm2, MyFragment%ccmodel)
+                   call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)
                 end if
              end if
           end if MP2F12
@@ -300,15 +306,21 @@ contains
              end if
           end if
 
+          ! PETT: Is the dimensionality here correct? especially the singles?
+          h => tensor_get_data_ptr(t2occ)
+          t2p(1:nvA,1:noE,1:nvA,1:noE) => h
+          h => tensor_get_data_ptr(t1)
+          t1p(1:nvA,1:noA) => h
+
           if(pair) then
              if(MyFragment%isopt) then
-                call get_rif12_fragment_energy(MyFragment, t2occ%elm4, t1%elm2, MyFragment%ccmodel,&
+                call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel,&
                      &  Fragment1, Fragment2)
              end if
           else
              ! Calculate F12 only for optimized fragment or if it has been requested by input
              if(MyFragment%isopt .or. DECinfo%F12fragopt) then
-                call get_rif12_fragment_energy(MyFragment, t2occ%elm4, t1%elm2, MyFragment%ccmodel)
+                call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)
              end if
           end if
        end if RIMP2F12
@@ -369,16 +381,24 @@ contains
        ! CCSD-F12 Code
        CCSDF12: if(DECinfo%F12) then
 
+
           call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
              &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2_occEOS)
+
+          ! PETT: Is the dimensionality here correct? especially the singles?
+          h => tensor_get_data_ptr(t2_occEOS)
+          t2p(1:nvA,1:noE,1:nvA,1:noE) => h
+          h => tensor_get_data_ptr(t1)
+          t1p(1:nvA,1:noA) => h
+
           if(pair) then
              if(MyFragment%isopt) then
-                call get_f12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel)  
+                call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
              end if
           else
              ! Calculate F12 only for optimized fragment or if it has been requested by input
              if(MyFragment%isopt .or. DECinfo%F12fragopt) then
-                call get_f12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel)  
+                call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
              end if
           end if
 
@@ -757,7 +777,7 @@ end subroutine AddF12CcouplingCorrection
     real(realk) :: Eocc,lag_occ,Evirt,lag_virt,tmp,multaibj
     real(realk) :: prefac_coul,prefac_k
     real(realk),pointer :: occ_tmp(:),virt_tmp(:)
-    real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:)
+    real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:), h(:)
     logical ::  something_wrong,SOS,PerformLag! ,doOccPart, doVirtPart
     integer :: noccEOS,nvirtEOS,noccAOS,nvirtAOS
     integer :: i,j,k,a,b,c
@@ -896,8 +916,10 @@ end subroutine AddF12CcouplingCorrection
     ! **************************
 
     ! Point to tensor structure to avoid OMP problems:
-    t => t2occ%elm4
-    g => gocc%elm4
+    h => tensor_get_data_ptr(t2occ)
+    t(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
+    h => tensor_get_data_ptr(gocc)
+    g(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
     f => MyFragment%qqfock
 
     call mem_TurnONThread_Memory()
@@ -983,8 +1005,10 @@ end subroutine AddF12CcouplingCorrection
     ! ****************************
 
     ! Point to tensor structure to avoid OMP problems:
-    t => t2virt%elm4
-    g => gvirt%elm4
+    h => tensor_get_data_ptr(t2virt)
+    t(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
+    h => tensor_get_data_ptr(gvirt)
+    g(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
     f => MyFragment%ppfock
 
     call mem_TurnONThread_Memory()
@@ -1129,7 +1153,7 @@ end subroutine AddF12CcouplingCorrection
     real(realk) :: Eocc,Evirt,tmp,multaibj
     real(realk) :: prefac_coul,prefac_k
     real(realk),pointer :: occ_tmp(:),virt_tmp(:)
-    real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:)
+    real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:), h(:)
     logical ::  something_wrong
     integer :: noccEOS,nvirtEOS,noccAOS,nvirtAOS
     integer :: i,j,k,a,b,c
@@ -1234,8 +1258,10 @@ end subroutine AddF12CcouplingCorrection
     ! **************
 
     ! Point to tensor structure to avoid OMP problems:
-    t => t2occ%elm4
-    g => gocc%elm4
+    h => tensor_get_data_ptr(t2occ)
+    t(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
+    h => tensor_get_data_ptr(gocc)
+    g(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
     f => MyFragment%qqfock
 
     call mem_TurnONThread_Memory()
@@ -1288,8 +1314,10 @@ end subroutine AddF12CcouplingCorrection
     ! ***************
 
     ! Point to tensor structure to avoid OMP problems:
-    t => t2virt%elm4
-    g => gvirt%elm4
+    h => tensor_get_data_ptr(t2virt)
+    t(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
+    h => tensor_get_data_ptr(gvirt)
+    g(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
     f => MyFragment%ppfock
 
     call mem_TurnONThread_Memory()
@@ -1379,7 +1407,7 @@ end subroutine AddF12CcouplingCorrection
      logical, intent(in), optional :: pT_contrib
 
      real(realk), pointer :: occ_tmp(:), virt_tmp(:)
-     real(realk), pointer :: t(:,:,:,:), g(:,:,:,:)
+     real(realk), pointer :: t(:,:,:,:), g(:,:,:,:), h(:)
 
      real(realk) :: tcpu1, twall1, tcpu2,twall2, tcpu,twall
      real(realk) :: Eocc, Evirt
@@ -1501,8 +1529,10 @@ end subroutine AddF12CcouplingCorrection
 !#endif
       
      ! Point to tensor structure to avoid OMP problems:
-     t => t2occ%elm4
-     g => gocc%elm4
+     h => tensor_get_data_ptr(t2occ)
+     t(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
+     h => tensor_get_data_ptr(gocc)
+     g(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
 
      call mem_TurnONThread_Memory()
      !$OMP PARALLEL DEFAULT(none) PRIVATE(tmp,j,b,i,a,virt_tmp) &
@@ -1557,8 +1587,10 @@ end subroutine AddF12CcouplingCorrection
 
 
      ! Point to tensor structure to avoid OMP problems:
-     t => t2virt%elm4
-     g => gvirt%elm4
+     h => tensor_get_data_ptr(t2virt)
+     t(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
+     h => tensor_get_data_ptr(gvirt)
+     g(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
 
      call mem_TurnONThread_Memory()
      !$OMP PARALLEL DEFAULT(none) PRIVATE(tmp,j,b,i,a,occ_tmp) &
@@ -1774,7 +1806,7 @@ end subroutine AddF12CcouplingCorrection
      real(realk) :: tcpu,twall,tcpu1,tcpu2,twall1,twall2
      real(realk) :: pairdist,tmp,multaibj,prefac_coul,prefac_k
      real(realk) :: Eocc,lag_occ,Evirt,lag_virt
-     real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:),Amat(:,:)
+     real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:),Amat(:,:), h(:)
      logical,pointer :: dopair_occ(:,:), dopair_virt(:,:)
      logical :: something_wrong, do_non_pdm,SOS,PerformLag
      integer :: noccEOS,nvirtEOS,noccAOS,nvirtAOS
@@ -1921,10 +1953,10 @@ end subroutine AddF12CcouplingCorrection
 
      do_non_pdm = .false.
      if( .not.DECinfo%OnlyVIRTPart )then
-        do_non_pdm = do_non_pdm .or. (t2occ%itype == TT_DenseTensor .and. gocc%itype == TT_DenseTensor )
-     endif
-     if(.not.DECinfo%OnlyoccPart)then
-        do_non_pdm = do_non_pdm .or. (t2virt%itype ==  TT_DenseTensor .and. gvirt%itype == TT_DenseTensor)
+        do_non_pdm = do_non_pdm .or. (tensor_is_Dense(t2occ) .and. tensor_is_Dense(gocc) )
+     endif                                                                         
+     if(.not.DECinfo%OnlyoccPart)then                                              
+        do_non_pdm = do_non_pdm .or. (tensor_is_Dense(t2virt) .and. tensor_is_Dense(gvirt))
      endif
 
      if( do_non_pdm )then
@@ -1935,8 +1967,10 @@ end subroutine AddF12CcouplingCorrection
            ! **************************
 
            ! Point to tensor structure to avoid OMP problems:
-           t => t2occ%elm4
-           g => gocc%elm4
+           h => tensor_get_data_ptr(t2occ)
+           t(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
+           h => tensor_get_data_ptr(gocc)
+           g(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
            f => PairFragment%qqfock
 
            call mem_TurnONThread_Memory()
@@ -2021,8 +2055,10 @@ end subroutine AddF12CcouplingCorrection
            ! ****************************
 
            ! Point to tensor structure to avoid OMP problems:
-           t => t2virt%elm4
-           g => gvirt%elm4
+           h => tensor_get_data_ptr(t2virt)
+           t(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
+           h => tensor_get_data_ptr(gvirt)
+           g(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
            f => PairFragment%ppfock
 
            !$OMP PARALLEL DEFAULT(none) PRIVATE(multaibj,tmp,j,b,i,a,k) &
@@ -2157,7 +2193,7 @@ end subroutine AddF12CcouplingCorrection
 
      real(realk) :: multaibj,prefac_coul,prefac_k
      real(realk) :: Eocc,Evirt
-     real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:)
+     real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:), h(:)
      logical,pointer :: dopair_occ(:,:), dopair_virt(:,:)
      logical :: something_wrong, do_non_pdm
      integer :: noccEOS,nvirtEOS,noccAOS,nvirtAOS
@@ -2257,10 +2293,10 @@ end subroutine AddF12CcouplingCorrection
 
      do_non_pdm = .false.
      if( .not.DECinfo%OnlyVIRTPart )then
-        do_non_pdm = do_non_pdm .or. (t2occ%itype == TT_DenseTensor .and. gocc%itype == TT_DenseTensor )
+        do_non_pdm = do_non_pdm .or. (tensor_is_Dense(t2occ)  .and. tensor_is_Dense(gocc))
      endif
      if(.not.DECinfo%OnlyoccPart)then
-        do_non_pdm = do_non_pdm .or. (t2virt%itype ==  TT_DenseTensor .and. gvirt%itype == TT_DenseTensor)
+        do_non_pdm = do_non_pdm .or. (tensor_is_Dense(t2virt) .and. tensor_is_Dense(gvirt))
      endif
 
      if( do_non_pdm )then
@@ -2271,8 +2307,10 @@ end subroutine AddF12CcouplingCorrection
            ! **************
 
            ! Point to tensor structure to avoid OMP problems:
-           t => t2occ%elm4
-           g => gocc%elm4
+           h => tensor_get_data_ptr(t2occ)
+           t(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
+           h => tensor_get_data_ptr(gocc)
+           g(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
            f => PairFragment%qqfock
 
            call mem_TurnONThread_Memory()
@@ -2315,8 +2353,10 @@ end subroutine AddF12CcouplingCorrection
            ! ***************
 
            ! Point to tensor structure to avoid OMP problems:
-           t => t2virt%elm4
-           g => gvirt%elm4
+           h => tensor_get_data_ptr(t2virt)
+           t(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
+           h => tensor_get_data_ptr(gvirt)
+           g(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
            f => PairFragment%ppfock
 
            call mem_TurnONThread_Memory()
@@ -3639,7 +3679,7 @@ end subroutine AddF12CcouplingCorrection
     real(realk), dimension(ndecenergies) :: Eold
     real(realk) :: FOT
     type(array4)  :: t2
-    character(4) :: stens_atype
+    integer(4) :: stens_atype
     integer :: os,vs,nnod
     nnod=1
 #ifdef VAR_MPI
@@ -3689,7 +3729,7 @@ end subroutine AddF12CcouplingCorrection
 !          t2 = array4_init(t2tens%get_dims())
 !#endif
           call tensor_convert(t2tens, t2%val)
-          stens_atype = t2tens%atype
+          stens_atype = tensor_get_type(t2tens)
           call tensor_free(t2tens)
 
           call transform_virt_amp_to_FOs(t2,AtomicFragment)
@@ -3698,7 +3738,7 @@ end subroutine AddF12CcouplingCorrection
           !FIXME: dirty hack-restore input tensor with the new dimensions and data
           call get_symm_tensor_segmenting_simple(nnod,t2%dims(2),t2%dims(1),os,vs,&
              &DECinfo%cc_solver_tile_mem,DECinfo%tensor_segmenting_scheme)
-          call tensor_minit(t2tens,t2%dims,4, atype = stens_atype, tdims=[vs,os,vs,os])
+          call tensor_minit(t2tens,t2%dims,Ttype=stens_atype,tdim=[vs,os,vs,os])
           call tensor_convert(t2%val,t2tens)
           call array4_free(t2)
 
