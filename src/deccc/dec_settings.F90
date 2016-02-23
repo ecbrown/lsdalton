@@ -1310,14 +1310,17 @@ contains
           !number of laplace points not chosen 
           IF(DECinfo%FOT.GE.0.9999999999E-3_realk)THEN
              !FOT = 1.000000E-3 or higher 
-             DECinfo%RIMP2_nLaplace = 2
+             DECinfo%RIMP2_nLaplace = 3
           ELSEIF(DECinfo%FOT.GE.0.9999999999E-4_realk)THEN
              !DEFAULT 
              !FOT = 1.000000E-4 to 9.999E-4
-             DECinfo%RIMP2_nLaplace = 3
+             DECinfo%RIMP2_nLaplace = 5
+          ELSEIF(DECinfo%FOT.GE.0.9999999999E-5_realk)THEN
+             !FOT = 1.000000E-5 to 9.999E-5
+             DECinfo%RIMP2_nLaplace = 8
           ELSE
-             !FOT = below 1.0000E-4
-             DECinfo%RIMP2_nLaplace = 4
+             !FOT = below 1.0000E-5
+             DECinfo%RIMP2_nLaplace = 10
           ENDIF
        endif
     endif

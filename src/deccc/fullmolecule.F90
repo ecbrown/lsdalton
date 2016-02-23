@@ -94,10 +94,6 @@ contains
     if(DECinfo%use_canonical) then ! overwrite local orbitals and use canonical orbitals
        call dec_get_canonical_orbitals(molecule,mylsitem)
     end if
-!    if(Laplace)then
-!       call dec_get_LaplaceQuadPoints(molecule,mylsitem)
-!IS THIS BEFORE BCAST OF ...storage in mymolecule ?? 
-!    endif
 #ifdef VAR_MPI
     if (molecule%mem_distributed) call tensor_barrier(call_slaves=.true.)
 #endif

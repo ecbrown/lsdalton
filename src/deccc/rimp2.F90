@@ -327,22 +327,25 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
    IF(DECinfo%RIMP2_Laplace)THEN      
       IF(MyFragment%PairEsti)THEN
-         nLaplace = MIN(2,DECinfo%RIMP2_nLaplace-2)
+         !Use fewer laplace points for Pair Estimates 
+         nLaplace = MIN(3,DECinfo%RIMP2_nLaplace-2) !default = 3 (FOT=4) 
       ELSE
-         nLaplace = DECinfo%RIMP2_nLaplace     !default = 3 (FOT=4) 
+         nLaplace = DECinfo%RIMP2_nLaplace     !default = 5 (FOT=4) 
       ENDIF
       !In the case that noccEOS*noccEOS*nLaplace > nocc*nocc 
       !the laplace is not an advantage and we deactivate Laplace
-!      IF(noccEOS*noccEOS*nLaplace .GT. nocc*nocc)THEN
+      IF(noccEOS*noccEOS*nLaplace .GT. nocc*nocc)THEN
          PerformLaplace = .TRUE.
-!      ELSE
-!         PerformLaplace = .FALSE.
-!      ENDIF
+      ELSE
+         PerformLaplace = .FALSE.
+         IF(DECinfo%PL>0)THEN
+            WRITE(DECinfo%output,'(4X,A)')'Deactivating Laplace Transformation'
+         ENDIF
+      ENDIF
    ELSE
       PerformLaplace = .FALSE.
       nLaplace=-1
    ENDIF
-   print*,'PerformLaplace',PerformLaplace,' nLaplace = ',nLaplace
 
    ! For frozen core energy calculation, we never need core orbitals
    ! (but we do if first order integrals are required)

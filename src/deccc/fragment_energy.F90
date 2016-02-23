@@ -978,7 +978,6 @@ end subroutine AddF12CcouplingCorrection
     !$OMP END PARALLEL
     call mem_TurnOffThread_Memory()
 
-    print*,'AF Eocc',Eocc
 
     ! Calculate Evirt and lag_virt
     ! ****************************
@@ -1284,7 +1283,6 @@ end subroutine AddF12CcouplingCorrection
     !$OMP END PARALLEL
     call mem_TurnOffThread_Memory()
 
-    print*,'PT4 Eocc',Eocc
 
     ! Calculate Evirt
     ! ***************
@@ -2017,8 +2015,6 @@ end subroutine AddF12CcouplingCorrection
            lag_occ = 0.0E0_realk
         ENDIF
 
-        print*,'PAIR Eocc',Eocc
-    
         if(.not. DECinfo%onlyoccpart) then
 
            ! Calculate Evirt and lag_virt
