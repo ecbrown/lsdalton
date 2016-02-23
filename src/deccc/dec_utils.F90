@@ -3063,7 +3063,7 @@ end function max_batch_dimension
     !> Fragment info (only t1-related information will be modified here)
     type(decfrag), intent(inout) :: MyFragment
     !> Singles amplitudes to be stored (stored as virtual,occupied)
-    real(realk),intent(in) :: t1(:,:)
+    real(realk),intent(in) :: t1(MyFragment%nvirtAOS,MyFragment%noccAOS)
     integer :: nocc,nvirt,i,a,ix,ax
 
     ! Init dimensions

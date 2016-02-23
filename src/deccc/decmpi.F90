@@ -2362,7 +2362,7 @@ contains
     !> Number of MO batches
     integer :: nbatch
     !> SCF transformation matrices:
-    real(realk), pointer  :: Co(:,:), Cv(:,:)
+    real(realk)  :: Co(:,:), Cv(:,:)
     !> performed MO-based CCSD calculation ?
     logical :: mo_ccsd
     !> array with gmo on output:
@@ -2383,18 +2383,16 @@ contains
     call ls_mpi_buffer(nocc,infpar%master)
     call ls_mpi_buffer(nvir,infpar%master)
     call ls_mpi_buffer(nbatch,infpar%master)
-    if(.not.master)then
-      call mem_alloc(Co,nbas,nocc)
-      call mem_alloc(Cv,nbas,nvir)
-    endif
-    call ls_mpi_buffer(Co,nbas,nocc,infpar%master)
-    call ls_mpi_buffer(Cv,nbas,nvir,infpar%master)
-
     call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
     call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
     call tensor_switch_access( pgmo_diag )
     if (nbatch>1) call tensor_switch_access( pgmo_up )
+
+    if(master)then
+       call lsmpi_bcast(Co,nbas,nocc,infpar%master,infpar%lg_comm)
+       call lsmpi_bcast(Cv,nbas,nvir,infpar%master,infpar%lg_comm)
+    endif
 
   end subroutine mpi_communicate_get_gmo_data
 

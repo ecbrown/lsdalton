@@ -53,10 +53,10 @@ contains
      implicit none
 
      type(lsitem), intent(inout) :: MyLsItem
-     real(realk),intent(inout) :: rho1(:,:),rho2(:,:,:,:)
-     real(realk),intent(inout) :: t1f(:,:),t2f(:,:,:,:),m1(:,:),m2(:,:,:,:),fo(:,:)
-     real(realk),intent(in)    :: xo(:,:),yo(:,:),xv(:,:),yv(:,:)
      integer, intent(in)       :: no,nv,nb
+     real(realk),intent(inout) :: rho1(nv,no),rho2(nv,no,nv,no)
+     real(realk),intent(inout) :: t1f(nv,no),t2f(nv,no,nv,no),m1(nv,no),m2(nv,no,nv,no),fo(nb,nb)
+     real(realk),intent(in)    :: xo(nb,no),yo(nb,no),xv(nb,nv),yv(nb,nv)
      !> Calculate Jacobian left transformation.
      !> This implies that the RHS is not added at the end
      !> If JacobianLT is not present it is effectively set to false

@@ -880,7 +880,7 @@ contains
     !> number of orbitals:
     integer, intent(in) :: nb, no, nv
     !> SCF transformation matrices:
-    real(realk), pointer, intent(in) :: Co(:,:), Cv(:,:)
+    real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
     !> performed MO-based CCSD calculation ?
     logical, intent(inout) :: mo_ccsd
     !> array with packed gmo on output:
@@ -3892,6 +3892,7 @@ end module ccintegrals
 !> Date:    December 2013
 subroutine cc_gmo_data_slave()
   use precision
+  use infpar_module
   use memory_handling
   use dec_typedef_module
   use tensor_interface_module
@@ -3920,6 +3921,11 @@ subroutine cc_gmo_data_slave()
 
   call mpi_communicate_get_gmo_data(mo_ccsd,MyLsItem,Co,Cv, &
        & pgmo_diag,pgmo_up,nb,no,nv,nbatch)
+
+  call mem_alloc(Co,nb,no)
+  call mem_alloc(Cv,nb,nv)
+  call lsmpi_bcast(Co,nb,no,infpar%master,infpar%lg_comm)
+  call lsmpi_bcast(Cv,nb,nv,infpar%master,infpar%lg_comm)
 
   ! the slave call the routine to get MO int.
   call get_t1_free_gmo(mo_ccsd,MyLsItem,Co,Cv, &
