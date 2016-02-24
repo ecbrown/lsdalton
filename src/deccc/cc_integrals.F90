@@ -2521,7 +2521,7 @@ contains
        nullify(batch2orbGamma)
        nullify(batchindexGamma)
     ENDIF
-    print *,master," INTEGRALS: have",wake_up
+
 #ifdef VAR_MPI
     if(master)then
        call time_start_phase( PHASE_COMM )
@@ -2582,7 +2582,6 @@ contains
     endif
 
 
-    print *,master," INTEGRALS: have",wake_up
     if(.not.local)then
        if(wake_up)then
           integral%access_type = AT_ALL_ACCESS
@@ -2603,8 +2602,6 @@ contains
        call time_start_phase( PHASE_WORK )
 #endif
     endif
-
-    print *,master,"SEE DATA",MaxAllowedDimAlpha,MaxAllowedDimGamma,scheme,INTSPEC
 
     select case(scheme)
     case(0)
@@ -2783,8 +2780,8 @@ contains
     endif
 
     !First touch
-    w1 = 0.0E0_realk
-    w2 = 0.0E0_realk
+    w1(1) = 0.0E0_realk
+    w2(1) = 0.0E0_realk
 
     if(collective.or.mem_saving)then
 
@@ -2797,8 +2794,6 @@ contains
        endif
 
        work = 0.0E0_realk
-
-       print *,"intial norm on ",master,norm2(work)
 
     endif
 
@@ -3017,8 +3012,6 @@ contains
           call time_start_phase(PHASE_WORK, ttot = time_int1 )
           time_int1_tot = time_int1_tot + time_int1
 
-          !call print_norm(Cint,"Integral UNIQUE",print_on_rank=0)
-          !call print_norm(w1,nb**4*i8," NORM of the integral bbb :")
 
 #ifdef VAR_MPI
           if( .not.(collective.or.mem_saving).and.alloc_in_dummy )then
@@ -3202,7 +3195,6 @@ contains
 
              call time_start_phase(PHASE_WORK, twall = time_cont4 )
              if(collective) then
-                print *,alphaB,gammaB,master,norm2(thr(1:m*k)),fg,"trafo4",trafo4%elm1(1:5)
                 call dgemm('t','n',m,n,k,1.0E0_realk,thr,k,trafo4%elm1(fg),nb,1.0E0_realk,work,m)
              else
                 call dgemm('t','n',m,n,k,1.0E0_realk,thr,k,trafo4%elm1(fg),nb,0.0E0_realk,w1,m)
@@ -3426,9 +3418,7 @@ contains
 
     if(collective)then
        call time_start_phase( PHASE_COMM )
-       print *,master,"work norm before allreduce",norm2(work),n1,n2,n3,n4
        call lsmpi_allreduce(work,(i8*n1)*n2*n3*n4,infpar%lg_comm)
-       print *,master,"work norm after allreduce",norm2(work),n1,n2,n3,n4
        call time_start_phase( PHASE_WORK )
        call tensor_convert(work,integral, wrk = w1, iwrk = w1size   )
     endif

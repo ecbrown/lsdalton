@@ -221,16 +221,10 @@ call print_norm(t1Foo,"t1Foo norm:",print_=.true.)
     print *, 'I am here 3'
 
     !Get classes of MO integrals
-    call tensor_ainit(tmp1, [no,nv,no,nv], 4, local=local, atype="TDAR", tdims=[os,os,vs,vs] )
-    call tensor_zero(tmp1)
-    call get_mo_integral_par(tmp1,xo,yv,xo,yv,mylsitem,intspec,local,collective)
-call print_norm(tmp1,"tmp ovov:",print_=.true.)
-
     call tensor_ainit(goovv, [no,no,nv,nv], 4, local=local, atype="TDAR", tdims=[os,os,vs,vs] )
     call tensor_zero(goovv)
     call get_mo_integral_par(goovv,xo,yo,xv,yv,mylsitem,intspec,local,collective)
 call print_norm(goovv,"goovv norm:",print_=.true.)
-    stop 0
 
     call tensor_ainit(gooov, [no,no,no,nv], 4, local=local, atype="TDAR", tdims=[os,os,os,vs] )
     call get_mo_integral_par(gooov,xo,yo,xo,yv,mylsitem,intspec,local,collective)
@@ -266,7 +260,6 @@ call print_norm(goooo,"goooo norm:",print_=.true.)
 call print_norm(lovov,"lovov norm:",print_=.true.)
 call print_norm(lovoo,"lovoo norm:",print_=.true.)
 call print_norm(lvoov,"lvoov norm:",print_=.true.)
-stop 0
     !********************************
     !Do the contructions in batches
     !******************************** 
