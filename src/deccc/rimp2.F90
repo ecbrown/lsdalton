@@ -16,6 +16,7 @@ use lsmpi_module
 #endif
 use basis_typetype
 use precision
+use LaplaceTransformMod
 use lstiming
 use lowdin_module
 use screen_mod
@@ -153,7 +154,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
    TYPE(MOLECULARORBITALINFO) :: orbitalInfo
    real(realk), pointer   :: work1(:),Etmp2222(:)
-   real(realk)            :: RCOND
+   real(realk)            :: RCOND,Emin,Emax
    integer(kind=ls_mpik)  :: COUNT,TAG,IERR,request,Receiver,sender,J,COUNT2
    real(realk) :: TS,TE,TS2,TE2,TS3,TE3,CPUTIME,WALLTIMESTART,WALLTIMEEND,WTIME
    real(realk) :: tcpu_start,twall_start, tcpu_end,twall_end,MemEstimate
@@ -172,15 +173,11 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    character :: intspec(5)
    TYPE(MoleculeInfo),pointer :: molecule1,molecule2,molecule3,molecule4
    !Laplace values
-   integer,parameter :: nLaplace=10
-   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ -0.003431, &
-      & -0.023534, -0.088984, -0.275603, -0.757121, -1.906218, -4.485611, &
-      & -10.008000, -21.491075, -45.877205 /)
-   ! OpenACC cannot for some reason copyin a parameter
-   !  real(realk),parameter,dimension(10) :: LaplaceW = (/ 0.009348, &
-   !       & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
-   !       & 7.810243, 16.172017, 35.929402 /)
-   real(realk),pointer :: LaplaceW(:)   
+   real(realk),pointer :: epsLaplace(:)
+   integer :: nepsLaplace
+   integer :: nLaplace,LaplaceOpt
+   real(realk),pointer :: LaplaceAmp(:)   
+   real(realk),pointer :: LaplaceW(:)  
    ! cublas stuff
    type(c_ptr), target :: handle_cptr
    type(c_ptr) :: cublas_handle
@@ -329,27 +326,25 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    nocctot8 = nocctot
 
    IF(DECinfo%RIMP2_Laplace)THEN      
-      !IF(MyFragment%PairEsti)THEN
-      !   Reduce number of Laplace Points
-      !ELSE
-      !   nLaplace = DECinfo%RIMP2_nLaplace
-      !ENDIF
+      IF(MyFragment%PairEsti)THEN
+         !Use fewer laplace points for Pair Estimates 
+         nLaplace = MIN(3,DECinfo%RIMP2_nLaplace-2) !default = 3 (FOT=4) 
+      ELSE
+         nLaplace = DECinfo%RIMP2_nLaplace     !default = 5 (FOT=4) 
+      ENDIF
       !In the case that noccEOS*noccEOS*nLaplace > nocc*nocc 
       !the laplace is not an advantage and we deactivate Laplace
       IF(noccEOS*noccEOS*nLaplace .GT. nocc*nocc)THEN
          PerformLaplace = .TRUE.
       ELSE
          PerformLaplace = .FALSE.
+         IF(DECinfo%PL>0)THEN
+            WRITE(DECinfo%output,'(4X,A)')'Deactivating Laplace Transformation'
+         ENDIF
       ENDIF
    ELSE
       PerformLaplace = .FALSE.
-   ENDIF
-
-   IF(PerformLaplace)THEN
-      call mem_alloc(LaplaceW,nLaplace,'RIMP2:LaplaceW')
-      LaplaceW = (/ 0.009348, &
-         & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
-         & 7.810243, 16.172017, 35.929402 /)
+      nLaplace=-1
    ENDIF
 
    ! For frozen core energy calculation, we never need core orbitals
@@ -655,6 +650,30 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          call get_MP2_integral_transformation_matrices(MyFragment,CDIAGocc, CDIAGvirt, Uocc, Uvirt, &
               & EVocc, EVvirt)
       end if
+
+      IF(PerformLaplace)THEN
+         call mem_alloc(LaplaceW,nLaplace,'RIMP2:LaplaceW')
+         call mem_alloc(LaplaceAmp,nLaplace,'RIMP2:LaplaceAmp')
+         IF(.NOT.DECinfo%minimaxLaplace)THEN
+            nepsLaplace = nocc+nvirt
+            call mem_alloc(epsLaplace,nepsLaplace)
+            DO I=1,nocc
+               epsLaplace(I)=EVocc(I)
+            ENDDO
+            DO I=1,nvirt
+               epsLaplace(nocc+I)=EVvirt(I)
+            ENDDO
+            LaplaceOpt = 2
+            call get_laplace_quadrature_points(nepsLaplace,epsLaplace,&
+                 & nLaplace,nocc,nvirt,LaplaceW,LaplaceAmp,LaplaceOpt)
+            call mem_dealloc(epsLaplace)
+         ELSE
+            Emin = 2.0E0_realk*(EVvirt(1) - EVocc(nocc))
+            Emax = 2.0E0_realk*(MAXVAL(EVvirt) - MINVAL(EVocc))
+            call get_minimax_fixed_laplace_quadrature_points(Emin,Emax,&
+                 & nLaplace,LaplaceW,LaplaceAmp)
+         ENDIF
+      ENDIF
    else
       !allocate space
       CDIAGocc = array2_init([nbasis,nocc])
@@ -664,6 +683,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       if(fc) then
          CDIAGoccTALL = array2_init([nocctot,nbasis])
          UoccALL = array2_init([nocctot,nocctot])
+      endif
+      IF(PerformLaplace)THEN
+         call mem_alloc(LaplaceW,nLaplace,'RIMP2:LaplaceW')
+         call mem_alloc(LaplaceAmp,nLaplace,'RIMP2:LaplaceAmp')
       endif
    endif
    ! *************************************************************
@@ -717,6 +740,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       call ls_mpi_buffer(Uvirt%val,nvirt,nvirt,infpar%master) 
       call ls_mpi_buffer(EVocc,nocc,infpar%master) 
       call ls_mpi_buffer(EVvirt,nvirt,infpar%master) 
+      IF(PerformLaplace)THEN
+         call ls_mpi_buffer(LaplaceAmp,nLaplace,infpar%master) 
+         call ls_mpi_buffer(LaplaceW,nLaplace,infpar%master) 
+      endif
       if(fc) then
          call ls_mpi_buffer(CDIAGoccTALL%val,nocctot,nbasis,infpar%master) 
          call ls_mpi_buffer(UoccALL%val,nocctot,nocctot,infpar%master) 
@@ -733,6 +760,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       call ls_mpi_buffer(Uvirt%val,nvirt,nvirt,infpar%master) 
       call ls_mpi_buffer(EVocc,nocc,infpar%master) 
       call ls_mpi_buffer(EVvirt,nvirt,infpar%master) 
+      IF(PerformLaplace)THEN
+         call ls_mpi_buffer(LaplaceAmp,nLaplace,infpar%master) 
+         call ls_mpi_buffer(LaplaceW,nLaplace,infpar%master) 
+      endif
       if(fc) then
          call ls_mpi_buffer(CDIAGoccTALL%val,nocctot,nbasis,infpar%master) 
          call ls_mpi_buffer(UoccALL%val,nocctot,nocctot,infpar%master) 
@@ -754,6 +785,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       call BuildTauVirt(TauVirt,nvirt,nLaplace,EVvirt,LaplaceAmp)
       !  tau(i,l) = exp(-epsilon_I*amp_l)   !l is the laplace points
       call BuildTauOcc(TauOcc,nocc,nLaplace,EVOcc,LaplaceAmp)
+      CALL LSTIMER('DECRIMP2: LaplaceQov',TS2,TE2,LUPRI,FORCEPRINT)
    ENDIF
 
    ! Extract occupied EOS indices from rows of Uocc
@@ -2137,7 +2169,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    IF(ChangedDefault)THEN
       call set_default_AOs(oldAORegular,oldAOdfAux) !revert Changes
    ENDIF
-   IF(PerformLaplace) call mem_dealloc(LaplaceW)
+   IF(PerformLaplace)THEN
+      call mem_dealloc(LaplaceW)
+      call mem_dealloc(LaplaceAmp)
+   ENDIF
    IF(DECinfo%MemDebugPrint)THEN
       WRITE(DECinfo%output,*)'RIMP2meminfo: Memory After RIMP2 '
       IF(use_bg_buf)THEN
@@ -2184,7 +2219,7 @@ subroutine BuildTauVirt(Tvirt,nvirt,nLaplace,EpsVirt,LaplaceAmp)
    !$OMP A) SHARED(nvirt,nLaplace,EpsVirt,LaplaceAmp,Tvirt)
    do L=1,nLaplace
       do A=1,nvirt
-         Tvirt(A,L) = exp(EpsVirt(A)*LaplaceAmp(L))
+         Tvirt(A,L) = exp(-EpsVirt(A)*LaplaceAmp(L))
       enddo
    enddo
    !$OMP END PARALLEL DO
@@ -2211,7 +2246,7 @@ subroutine BuildTauOcc(Tocc,nocc,nLaplace,EpsOcc,LaplaceAmp)
    !$OMP I) SHARED(nocc,nLaplace,EpsOcc,LaplaceAmp,Tocc)
    do L=1,nLaplace
       do I=1,nocc
-         Tocc(I,L) = exp(-EpsOcc(I)*LaplaceAmp(L))
+         Tocc(I,L) = exp(EpsOcc(I)*LaplaceAmp(L))
       enddo
    enddo
    !$OMP END PARALLEL DO
@@ -3406,16 +3441,6 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    integer(kind=long) :: nocc8,nvirt8,noccEOS8,nbasis8,nvirtEOS8,nocctot8
    character :: intspec(5)
    TYPE(MoleculeInfo),pointer :: molecule1,molecule2,molecule3,molecule4
-   !Laplace values
-   integer,parameter :: nLaplace=10
-   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ -0.003431, &
-      & -0.023534, -0.088984, -0.275603, -0.757121, -1.906218, -4.485611, &
-      & -10.008000, -21.491075, -45.877205 /)
-   ! OpenACC cannot for some reason copyin a parameter
-   !  real(realk),parameter,dimension(10) :: LaplaceW = (/ 0.009348, &
-   !       & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
-   !       & 7.810243, 16.172017, 35.929402 /)
-   real(realk),pointer :: LaplaceW(:)   
    ! cublas stuff
    type(c_ptr) :: cublas_handle
    integer*4 :: stat
@@ -3467,13 +3492,6 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    !  stat = cudaSetDevice(int(0,kind=4))
    !  print*,'cudaSetDevice(0) gives stat=',stat
    !#endif
-
-   !  IF(PerformLaplace)THEN
-   !     call mem_alloc(LaplaceW,nLaplace,'RIMP2Cc:LaplaceW')
-   !     LaplaceW = (/ 0.009348, &
-   !          & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
-   !          & 7.810243, 16.172017, 35.929402 /)
-   !  ENDIF
 
 #ifdef VAR_TIME
    ForcePrint = .TRUE.
@@ -3600,20 +3618,12 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       nsize = nsize + nbasisAux8*nbasisAux8
    ENDIF
    IF(use_bg_buf)THEN
-      !        IF(PerformLaplace)THEN
-      !           call mem_pseudo_alloc(TauVirt,nvirt8,nLaplace*i8)
-      !           call mem_pseudo_alloc(TauOcc,nocc8,nLaplace*i8)
-      !        ENDIF
       call mem_pseudo_alloc(EVocc,nocc8)
       call mem_pseudo_alloc(EVvirt,nvirt8)
       call mem_pseudo_alloc(UoccEOST,nocc8,noccEOS8) 
       call mem_pseudo_alloc(UvirtT,nvirt8,nvirt8) 
       call mem_pseudo_alloc(ABdecomp,nbasisAux8,nbasisAux8)
    ELSE     
-      !        IF(PerformLaplace)THEN
-      !           call mem_alloc(TauVirt,nvirt,nLaplace,'RIMP2Cc:TauVirt')
-      !           call mem_alloc(TauOcc,nocc,nLaplace,'RIMP2Cc:TauOcc')
-      !        ENDIF
       call mem_alloc(EVocc,nocc,'RIMP2Cc:EVocc')
       call mem_alloc(EVvirt,nvirt,'RIMP2Cc:EVvirt')
       call mem_alloc(UoccEOST,nocc,noccEOS,'RIMP2Cc:UoccEOST') 
@@ -3639,14 +3649,6 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    endif
 
    !CDiagoccALL
-
-   !  IF(PerformLaplace)THEN
-   !     !  tau(a,l) = exp(epsilon_A*amp_l)   !l is the laplace points
-   !     call BuildTauVirt(TauVirt,nvirt,nLaplace,EVvirt,LaplaceAmp)
-   !     !  tau(i,l) = exp(-epsilon_I*amp_l)   !l is the laplace points
-   !     call BuildTauOcc(TauOcc,nocc,nLaplace,EVOcc,LaplaceAmp)
-   !  ENDIF
-
    IF(use_bg_buf)THEN
       call mem_pseudo_alloc(CFtmp,ncabsAO*i8,nvirt*i8)
       call mem_pseudo_alloc(Fca_diag,ncabsMO*i8,nvirt*i8)
@@ -3823,7 +3825,6 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    CALL LSTIMER('DECRIMP2F12Ccoup: TransMats ',TS2,TE2,LUPRI,FORCEPRINT)
 
    !!$acc enter data copyin(EVocc,EVvirt,UoccEOST,UvirtEOST,UoccT,UvirtT)
-   !!$acc enter data copyin(TauOcc,TauVirt,LaplaceW) if(PerformLaplace)
 
    !Build Galpha2(nAux,nocc,nvirt) = GalphaCabs(nAUx,nocc,ncabsMO)*Fca(ncabsMO,nvirt)
    !in the diagonal basis 
@@ -4003,18 +4004,10 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       call mem_pseudo_dealloc(UoccEOST) 
       call mem_pseudo_dealloc(EVvirt)
       call mem_pseudo_dealloc(EVocc)
-      !     IF(PerformLaplace)THEN
-      !        call mem_pseudo_dealloc(TauOcc)
-      !        call mem_pseudo_dealloc(TauVirt)
-      !     ENDIF
    ELSE
       call mem_dealloc(CiajbEOS)
       call mem_dealloc(TCiajbEOS)
       call mem_dealloc(ABdecomp) 
-      !     IF(PerformLaplace)THEN
-      !        call mem_dealloc(TauVirt)
-      !        call mem_dealloc(TauOcc)
-      !     ENDIF
       call mem_dealloc(EVocc)
       call mem_dealloc(EVvirt)
       call mem_dealloc(UoccEOST) 
@@ -4305,7 +4298,7 @@ subroutine PerformAuxReduction(MyFragment)
    logical :: use_bg_buf,useGPU
    logical,pointer :: WhichAux(:)
    integer(kind=ls_mpik)  :: request5,request6
-   real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem
+   real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem,Emin,Emax
    integer(kind=long) :: nSize,nsize1,nsize2,nsize3,nbasisAux8
    integer(kind=long) :: nocc8,nvirt8,noccEOS8,nbasis8,nvirtEOS8,nocctot8
    integer(kind=long) :: SaveMaxMemoryUsage
@@ -4314,16 +4307,10 @@ subroutine PerformAuxReduction(MyFragment)
    integer :: nImportantAux
    integer,pointer :: EalphaIndex(:)
    !Laplace values
-   integer,parameter :: nLaplace=10
+   integer,parameter :: nLaplace=4
    real(realk),pointer :: Ealpha(:)
-   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ -0.003431, &
-      & -0.023534, -0.088984, -0.275603, -0.757121, -1.906218, -4.485611, &
-      & -10.008000, -21.491075, -45.877205 /)
-   ! OpenACC cannot for some reason copyin a parameter
-   !  real(realk),parameter,dimension(10) :: LaplaceW = (/ 0.009348, &
-   !       & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
-   !       & 7.810243, 16.172017, 35.929402 /)
-   real(realk),pointer :: LaplaceW(:)   
+   real(realk),pointer :: LaplaceAmp(:)   
+   real(realk),pointer :: LaplaceW(:)  
    call time_start_phase(PHASE_WORK)
 
    ! If MPI is not used, consider the single node to be "master"
@@ -4343,11 +4330,6 @@ subroutine PerformAuxReduction(MyFragment)
 #ifdef VAR_MPI
    IF(DECinfo%use_bg_buffer) use_bg_buf = mem_is_background_buf_init()
 #endif
-
-   call mem_alloc(LaplaceW,nLaplace,'AuxRed:LaplaceW')
-   LaplaceW = (/ 0.009348, &
-        & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
-        & 7.810243, 16.172017, 35.929402 /)
 
    LUPRI = DECinfo%output
 
@@ -4394,6 +4376,8 @@ subroutine PerformAuxReduction(MyFragment)
       call mem_pseudo_alloc(TauOcc,nocc8,nLaplace*i8)
       call mem_pseudo_alloc(EVocc,nocc8)
       call mem_pseudo_alloc(EVvirt,nvirt8)
+      call mem_pseudo_alloc(LaplaceAmp,i8*nLaplace)
+      call mem_pseudo_alloc(LaplaceW,i8*nLaplace)
       call mem_pseudo_alloc(UoccEOST,nocc8,noccEOS8) 
       call mem_pseudo_alloc(UvirtT,nvirt8,nvirt8) 
       call mem_pseudo_alloc(UvirtEOST,nvirt8,nvirtEOS8)
@@ -4404,6 +4388,8 @@ subroutine PerformAuxReduction(MyFragment)
       call mem_alloc(TauOcc,nocc,nLaplace,'AuxRed:TauOcc')
       call mem_alloc(EVocc,nocc,'AuxRed:EVocc')
       call mem_alloc(EVvirt,nvirt,'AuxRed:EVvirt')
+      call mem_alloc(LaplaceAmp,nLaplace,'AuxRed:LaplaceAmp')
+      call mem_alloc(LaplaceW,nLaplace,'AuxRed:LaplaceW')
       call mem_alloc(UoccEOST,nocc,noccEOS,'AuxRed:UoccEOST') 
       call mem_alloc(UvirtT,nvirt,nvirt,'AuxRed:UvirtT') 
       call mem_alloc(UvirtEOST,nvirt,nvirtEOS,'AuxRed:UvirtEOST') 
@@ -4430,6 +4416,28 @@ subroutine PerformAuxReduction(MyFragment)
       CDIAGvirt = array2_init([nbasis,nvirt])
       Uocc = array2_init([nocc,nocc])
       Uvirt = array2_init([nvirt,nvirt])
+   endif
+
+   if(master) then
+      !   IF(.NOT.DECinfo%minimaxLaplace)THEN
+      !      nepsLaplace = nocc+nvirt
+      !      call mem_alloc(epsLaplace,nepsLaplace)
+      !      DO I=1,nocc
+      !         epsLaplace(I)=EVocc(I)
+      !      ENDDO
+      !      DO I=1,nvirt
+      !         epsLaplace(nocc+I)=EVvirt(I)
+      !      ENDDO
+      !      LaplaceOpt = 2
+      !      call get_laplace_quadrature_points(nepsLaplace,epsLaplace,&
+      !           & nLaplace,nocc,nvirt,LaplaceW,LaplaceAmp,LaplaceOpt)
+      !      call mem_dealloc(epsLaplace)
+      !   ELSE
+      Emin = 2.0E0_realk*(EVvirt(1) - EVocc(nocc))
+      Emax = 2.0E0_realk*(MAXVAL(EVvirt) - MINVAL(EVocc))
+      call get_minimax_fixed_laplace_quadrature_points(Emin,Emax,&
+           & nLaplace,LaplaceW,LaplaceAmp)
+      !   ENDIF
    endif
 
    ! *************************************************************
@@ -4481,6 +4489,8 @@ subroutine PerformAuxReduction(MyFragment)
       call ls_mpi_buffer(Uvirt%val,nvirt,nvirt,infpar%master) 
       call ls_mpi_buffer(EVocc,nocc,infpar%master) 
       call ls_mpi_buffer(EVvirt,nvirt,infpar%master) 
+      call ls_mpi_buffer(LaplaceAmp,nLaplace,infpar%master) 
+      call ls_mpi_buffer(LaplaceW,nLaplace,infpar%master) 
       call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
       call LSMPI_BUFFER_SET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
       call time_start_phase( PHASE_WORK )
@@ -4493,6 +4503,8 @@ subroutine PerformAuxReduction(MyFragment)
       call ls_mpi_buffer(Uvirt%val,nvirt,nvirt,infpar%master) 
       call ls_mpi_buffer(EVocc,nocc,infpar%master) 
       call ls_mpi_buffer(EVvirt,nvirt,infpar%master) 
+      call ls_mpi_buffer(LaplaceAmp,nLaplace,infpar%master) 
+      call ls_mpi_buffer(LaplaceW,nLaplace,infpar%master) 
       call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
       call time_start_phase( PHASE_WORK )
    endif StartUpSlaves
@@ -4504,6 +4516,7 @@ subroutine PerformAuxReduction(MyFragment)
    wakeslave = .false.
    CollaborateWithSlaves = .false.
 #endif
+
    !  tau(a,l) = exp(epsilon_A*amp_l)   !l is the laplace points
    call BuildTauVirt(TauVirt,nvirt,nLaplace,EVvirt,LaplaceAmp)
    !  tau(i,l) = exp(-epsilon_I*amp_l)   !l is the laplace points
@@ -4760,6 +4773,8 @@ subroutine PerformAuxReduction(MyFragment)
       call mem_pseudo_dealloc(UvirtEOST)
       call mem_pseudo_dealloc(UvirtT) 
       call mem_pseudo_dealloc(UoccEOST) 
+      call mem_pseudo_dealloc(LaplaceW)
+      call mem_pseudo_dealloc(LaplaceAmp)
       call mem_pseudo_dealloc(EVvirt)
       call mem_pseudo_dealloc(EVocc)
       call mem_pseudo_dealloc(TauOcc)
@@ -4771,13 +4786,14 @@ subroutine PerformAuxReduction(MyFragment)
       call mem_dealloc(TauOcc)
       call mem_dealloc(EVocc)
       call mem_dealloc(EVvirt)
+      call mem_dealloc(LaplaceAmp)
+      call mem_dealloc(LaplaceW)
       call mem_dealloc(UoccEOST) 
       call mem_dealloc(UvirtT) 
       call mem_dealloc(UvirtEOST)
       call mem_dealloc(UoccT) 
    ENDIF
 
-   call mem_dealloc(LaplaceW)
    call LSTIMER('AuxReduction ',TS,TE,DECinfo%output)
 
 end subroutine PerformAuxReduction

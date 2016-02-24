@@ -477,6 +477,10 @@ module dec_typedef_module
      logical :: RIMP2_lowdin
      !> Use laplace transform in RIMP2 code
      logical :: RIMP2_Laplace
+     !> Number of Laplace Points
+     integer :: RIMP2_nLaplace
+     !> Use Tenno's minimax laplace points
+     logical :: MinimaxLaplace
      !> Deactivate OpenMP in RI_UTIL
      logical :: RIMP2_deactivateopenmp
      !> MPI group is split if #nodes > O*V/RIMPIsplit
@@ -1900,6 +1904,8 @@ CONTAINS
     DECinfo%RIMP2_GPUDataRatio       = 200_long
     DECinfo%RIMP2_lowdin             = .true.
     DECinfo%RIMP2_Laplace            = .false.
+    DECinfo%RIMP2_nLaplace           = -1
+    DECinfo%MinimaxLaplace           = .false.
     DECinfo%RIMP2_deactivateopenmp   = .false.
 
     DECinfo%DFTreference             = .false.
