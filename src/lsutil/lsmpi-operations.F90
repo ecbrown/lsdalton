@@ -1399,6 +1399,7 @@ call LS_MPI_BUFFER(dalton%PS_DEBUG,Master)
 !Screen OD-batches by AO-batch extent
 call LS_MPI_BUFFER(dalton%OD_SCREEN,Master)
 call LS_MPI_BUFFER(dalton%MBIE_SCREEN,Master)
+call LS_MPI_BUFFER(dalton%QQR_SCREEN,Master)
 !Fragment molecule into to distinct parts, and construct matrices block by block
 call LS_MPI_BUFFER(dalton%FRAGMENT,Master)
 !Approximate number of atoms per fragment
@@ -1555,6 +1556,7 @@ call LS_MPI_BUFFER(scheme%PS_DEBUG,Master)
 !Screen OD-batches by AO-batch extent
 call LS_MPI_BUFFER(scheme%OD_SCREEN,Master)
 call LS_MPI_BUFFER(scheme%MBIE_SCREEN,Master)
+call LS_MPI_BUFFER(scheme%QQR_SCREEN,Master)
 !Fragment molecule into to distinct parts, and construct matrices block by block
 call LS_MPI_BUFFER(scheme%FRAGMENT,Master)
 !Approximate number of atoms per fragment

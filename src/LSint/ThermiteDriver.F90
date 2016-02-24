@@ -481,7 +481,6 @@ ENDDO
 call mem_dealloc(Q)
 call mem_dealloc(ODpassesIndex)
 CALL freeTUVitem(sharedTUV,Input)
-
 END SUBROUTINE McMurchieDavidson
 
 !> \brief driver routine to calculate the explicit integral for a given P and Q overlap
@@ -1625,6 +1624,7 @@ real(realk)    :: mbieP(2),RAB,CPUTIME3,CPUTIME4
 type(lstensor),pointer :: pGAB
 type(lstensor) :: localKmat
 logical :: MBIE_SCREEN,nograd,nonSR_EXCHANGE,sameLHSaos,PerformCALC
+logical :: QQR_SCREEN
 logical,pointer :: dopasses(:)
 Integer,pointer  :: ODTypeIndex(:)
 type(integerpointer),pointer :: PassTypeOverlapindex(:)
@@ -1663,6 +1663,7 @@ call Obtain_CS_THRLOG(CS_THRLOG,INPUT%CS_THRESHOLD/INPUT%exchangeFactor)
 DALINK_THRLOG = CS_THRLOG-INPUT%DASCREEN_THRLOG
 sameODs = INPUT%sameODs
 MBIE_SCREEN = INPUT%MBIE_SCREEN
+QQR_SCREEN = INPUT%QQR_SCREEN
 nonSR_EXCHANGE = .NOT.(Input%Operator.EQ.ErfcOperator)
 nLHSoverlaps = OD_LHS%nbatches
 nRHSoverlaps = OD_RHS%nbatches
@@ -1924,8 +1925,8 @@ IF(PerformCALC)THEN
 !$OMP nPassTypes,nLHSODtypes,CS_THRESHOLD,nonSR_EXCHANGE,&
 !$OMP Allocations,OD_LHS,OD_RHS,iprint,lupri,sharedTUV,nOverlapOfPassType,&
 !$OMP PassTypeOverlapIndex,TypeOverlapIndex,ODpassesIndex,dim3,dim4,sameods,&
-!$OMP aindex,bindex,mbie_screen,ml,ketshell,brashell,red_dmat_rhs,red_dmat_lhs,&
-!$OMP cs_thrlog,lsoutput,drhs_sym,dalink,dalink_thrlog,&
+!$OMP aindex,bindex,mbie_screen,qqr_screen,ml,ketshell,brashell,red_dmat_rhs,&
+!$OMP red_dmat_lhs,cs_thrlog,lsoutput,drhs_sym,dalink,dalink_thrlog,&
 !$OMP batchindex1,batchindex2,red_gab_lhs,red_gab_rhs,inputdo_passes,&
 !$OMP nRHSoverlaps,ndmat_rhs,factor,nograd,ILHSCOUNTINDEX,&
 !$OMP ODtypeIndex,nLHSbatches,ReductionECONT,nEcont)
@@ -2142,6 +2143,7 @@ ENDIF
       mbieP(2)=P%MBIE(2)
       RAB = P%ODextent
    ENDIF
+   IF(QQR_SCREEN)RAB = P%ODextent
    DO IRHS=1,SIZEOFDOINT
       DoINT(IRHS) = .FALSE.
    ENDDO
@@ -2162,6 +2164,7 @@ ENDIF
             !K(A,C) = Integral(A,B,C,D)*DRHS(B,D)
             IF(TMP_short+RED_GAB_TMP(nC) .LE. CS_THRLOG )EXIT LOOPD
             NOELEMENTSADDED = .FALSE.
+            DoINT(IRHS) = .TRUE.
             IF(MBIE_SCREEN)THEN
                screen = .FALSE.
                CALL MBIE_SCREENING(screen,RAB,P,mbieP,OD_RHS%BATCH(IRHS)%ODextent,&
@@ -2169,8 +2172,13 @@ ENDIF
                     & input%lst_GAB_RHS%MBIE(2,C,D),CS_THRESHOLD,&
                     & RED_DMAT_RHS(B,D),nonSR_EXCHANGE,Input%AttOmega,lupri)
                DoINT(IRHS) = .NOT.screen
-            ELSE
-               DoINT(IRHS) = .TRUE.
+            ENDIF
+            IF(QQR_SCREEN)THEN
+               screen = .FALSE.
+               CALL QQR_SCREENING(screen,RAB,P,OD_RHS%BATCH(IRHS)%ODextent,&
+                    & OD_RHS%BATCH(IRHS)%ODCenter,CS_THRESHOLD,&
+                    & RED_DMAT_RHS(B,D),REDGABLHS,RED_GAB_LHS(IRHS),lupri)
+               DoINT(IRHS) = .NOT.screen
             ENDIF
          ENDDO LOOPD
       ENDIF
@@ -2194,6 +2202,7 @@ ENDIF
                !K(B,C) = Integral(B,A,C,D)*DRHS(A,D)
                IF(TMP_short+RED_GAB_TMP(nC) .LE. CS_THRLOG )EXIT LOOPD2
                NOELEMENTSADDED = .FALSE.
+               DoINT(IRHS) = .TRUE.
                IF(MBIE_SCREEN)THEN
                   screen = .FALSE.
                   CALL MBIE_SCREENING(screen,RAB,P,mbieP,OD_RHS%BATCH(IRHS)%ODextent,&
@@ -2201,8 +2210,13 @@ ENDIF
                        & input%lst_GAB_RHS%MBIE(2,C,D),CS_THRESHOLD,&
                        & RED_DMAT_RHS(A,D),nonSR_EXCHANGE,Input%AttOmega,lupri)
                   DoINT(IRHS) = .NOT.screen
-               ELSE
-                  DoINT(IRHS) = .TRUE.
+               ENDIF
+               IF(QQR_SCREEN)THEN
+                  screen = .FALSE.
+                  CALL QQR_SCREENING(screen,RAB,P,OD_RHS%BATCH(IRHS)%ODextent,&
+                       & OD_RHS%BATCH(IRHS)%ODCenter,CS_THRESHOLD,&
+                       & RED_DMAT_RHS(B,D),REDGABLHS,RED_GAB_LHS(IRHS),lupri)
+                  DoINT(IRHS) = .NOT.screen
                ENDIF
             ENDDO LOOPD2
          ENDIF
@@ -7049,7 +7063,7 @@ logical     :: screen
 Real(realk) :: distance,distance2,extentSum,nomX,denomX,ERFC_Rpq,ERF_Rpq,CAMcorr
 Integer     :: dir
 !MBIE
-real(realk) :: RAB,RCD,X,Y,Z,RPQ,RPRIME,MBIE0,MBIE1,MBIEEST
+real(realk) :: RAB,RCD,X,Y,Z,RPQ,RPRIME,MBIE0,MBIE1,MBIEEST,QQRval
 real(realk),parameter :: D0=0E0_realk,D2=2E0_realk,D3=3E0_realk,D10=10E0_realk
 real(realk),parameter :: fourPim = 4E0_realk/3.14159265358979323846E0_realk !4/pi
 real(realk),parameter :: twosqPim = 1.1283791670955126E0_realk !2/sqrt(pi)
@@ -7059,9 +7073,36 @@ getScreening = .FALSE.
 !Cauchy-Schwarz screening
 IF (INPUT%CS_SCREEN) THEN
   screen = (P%maxGab+Q%maxGab.LE.INPUT%CS_THRLOG)
+!  IF(doprint)WRITE(51,'(A,ES22.10)')'CS=',10.0E0_realk**(P%maxGab+Q%maxGab)
   IF (screen) THEN
     getScreening = .TRUE.
     RETURN
+  ENDIF
+  IF(INPUT%QQR_SCREEN)THEN
+     RAB = P%ODextent
+     RCD = Q%ODextent
+     X=P%ODcenter(1) - Q%ODCENTER(1) 
+     Y=P%ODcenter(2) - Q%ODCENTER(2) 
+     Z=P%ODcenter(3) - Q%ODCENTER(3) 
+     RPQ = SQRT(X*X+Y*Y+Z*Z)
+     IF(RPQ .GT. RAB+RCD+2)THEN 
+        ! In order to obtain good estimates the Rab and Rcd should be as small as possible while still large enough 
+        ! to ensure that the multipole series converges. This is a bit tricky for small distances, but the value of eta
+        ! in ODbatches.f90 seem to allow this.   
+        Rprime = RPQ-RAB-RCD
+        !Note that MBIE-1 can be larger than MBIE-0 if RPQ is not much larger than RAB+RCD
+        QQRval=ABS( (10.0E0_realk**(P%maxGab+Q%maxGab))/(Rprime-1))
+        IF(INPUT%operator.EQ.ErfcOperator)call lsquit('THIS COMBI is not tested. TK',-1)
+        IF(INPUT%operator.EQ.CAMOperator)call lsquit('THIS COMBI is not tested. TK',-1)
+        screen = (QQRval.LE.INPUT%CS_THRESHOLD)
+!        IF(doprint)WRITE(51,'(A,ES22.10,A,ES22.10,A,ES22.10)')'QQR=',QQRval,' CS=',10.0E0_realk**(P%maxGab+Q%maxGab),' RPQ=',RPQ
+        IF (screen) THEN
+           getScreening = .TRUE.
+           RETURN
+        ENDIF
+!     ELSE
+!        IF(doprint)WRITE(51,'(A,ES22.10,A,ES22.10)')'CS=',10.0E0_realk**(P%maxGab+Q%maxGab),' RPQ=',RPQ        
+     ENDIF
   ENDIF
 ENDIF
 !Classical or extent based screening
@@ -7096,6 +7137,7 @@ IF(INPUT%MBIE_SCREEN)THEN
       MBIE0=ABS(P%MBIE(1)*Q%MBIE(1)/(Rprime-1))
       MBIE1=ABS(P%MBIE(1)*Q%MBIE(1)/RPQ)+ABS((P%MBIE(2)*Q%MBIE(1)+P%MBIE(1)*Q%MBIE(2))/(Rprime*Rprime-Rprime))
       MBIEEST = MIN(MBIE0,MBIE1)
+!      IF(doprint)WRITE(51,'(A,ES22.10,A,ES22.10)')'MBIE=',MBIEEST,' RPQ=',RPQ
       IF(INPUT%operator.EQ.ErfcOperator)THEN
          !   use of short range exchange replacing the 
          !   1/r12 operator with (1-erf(\omega r12))/r12 = erfc(\omega r12))/r12
@@ -7199,6 +7241,49 @@ IF(RPQ .GT. RAB+RCD+2)THEN
    screen = (MBIEEST*DREDreal.LE.CS_THRESHOLD)
 ENDIF
 END SUBROUTINE MBIE_SCREENING
+
+!> \brief determine if the integral should be calculated or screened away by QQR screening
+!> \author T. Kjaergaard
+!> \date 2010
+!> \param screen logical which determine if integral should be screened away
+!> \param Rab extent of the P overlap distribution
+!> \param P contains overlap distribution for the left hand side, electron 1
+!> \param RCD extent of the Q overlap distribution
+!> \param QODcenter center of Q overlap distribution
+!> \param CS_THRESHOLD the screening threshold
+!> \param DRED the reduced density matrix element multiplied on the integral
+!> \param GABLHS the LHS screening matrix element  
+!> \param GABRHS the RHS screening matrix element  
+!> \param LUPRI the logical unit number for the output file
+SUBROUTINE QQR_SCREENING(screen,RAB,P,RCD,QODcenter,CS_THRESHOLD,&
+     & DRED,GABLHS,GABRHS,lupri)
+implicit none
+logical,intent(inout) :: screen
+integer,intent(in) :: lupri
+type(overlap),intent(in) :: P
+real(realk),intent(in) :: RAB,CS_THRESHOLD,QODcenter(3),RCD
+integer(kind=short),intent(in) :: DRED,GABLHS,GABRHS
+!
+real(realk) :: RPQ,X,Y,Z,Dredreal,GABRHSreal,GABLHSreal,Rprime,QQRval
+real(realk),parameter :: D10=10E0_realk
+
+!RCD = Q%ODextent
+X=P%ODcenter(1) - QODCENTER(1)
+Y=P%ODcenter(2) - QODCENTER(2)
+Z=P%ODcenter(3) - QODCENTER(3)
+RPQ = SQRT(X*X+Y*Y+Z*Z)!braket distance
+IF(RPQ .GT. RAB+RCD+2)THEN 
+   DREDreal = D10**DRED
+   GABLHSreal = D10**GABLHS
+   GABRHSreal = D10**GABRHS
+   ! In order to obtain good estimates the Rab and Rcd should be as small as possible while still large enough 
+   ! to ensure that the multipole series converges. This is a bit tricky for small distances, but the value of eta
+   ! in ODbatches.f90 seem to allow this.   
+   Rprime = RPQ-RAB-RCD   
+   QQRval=GABLHSreal*GABRHSreal/(Rprime-1)
+   screen = (QQRval*DREDreal.LE.CS_THRESHOLD)
+ENDIF
+END SUBROUTINE QQR_SCREENING
 
 !> \brief determine if the integral should be calculated or screened away
 !> \author S. Reine

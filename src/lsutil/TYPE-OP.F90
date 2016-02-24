@@ -301,7 +301,8 @@ DALTON%saveGABtoMem = .TRUE.
 DALTON%PS_SCREEN = .TRUE.
 DALTON%OD_SCREEN = .TRUE.
 
-DALTON%MBIE_SCREEN = .FALSE.!.TRUE. For now it is turned off, until fully testet
+DALTON%MBIE_SCREEN = .FALSE.
+DALTON%QQR_SCREEN = .FALSE.!.TRUE. For now it is turned off, until fully testet
 DALTON%PS_DEBUG = .FALSE.
 DALTON%DEBUGKINETIC = .FALSE.
 !DALTON%FRAGMENT = .TRUE.
@@ -2936,6 +2937,7 @@ scheme%PS_SCREEN             = dalton_inp%PS_SCREEN
 scheme%PS_DEBUG              = dalton_inp%PS_DEBUG
 scheme%OD_SCREEN             = dalton_inp%OD_SCREEN
 scheme%MBIE_SCREEN           = dalton_inp%MBIE_SCREEN
+scheme%QQR_SCREEN            = dalton_inp%QQR_SCREEN
 scheme%FRAGMENT              = dalton_inp%FRAGMENT
 scheme%numAtomsPerFragment   = dalton_inp%numAtomsPerFragment
 scheme%LU_LUINTM             = dalton_inp%LU_LUINTM
@@ -3071,6 +3073,7 @@ WRITE(IUNIT,'(3X,A22,L7)') 'PS_SCREEN             ', scheme%PS_SCREEN
 WRITE(IUNIT,'(3X,A22,L7)') 'PS_DEBUG              ', scheme%PS_DEBUG              
 WRITE(IUNIT,'(3X,A22,L7)') 'OD_SCREEN             ', scheme%OD_SCREEN  
 WRITE(IUNIT,'(3X,A22,L7)') 'MBIE_SCREEN           ', scheme%MBIE_SCREEN
+WRITE(IUNIT,'(3X,A22,L7)') 'QQR_SCREEN            ', scheme%QQR_SCREEN
 WRITE(IUNIT,'(3X,A22,L7)') 'FRAGMENT              ', scheme%FRAGMENT              
 WRITE(IUNIT,'(3X,A22,I16)') 'numAtomsPerFragment   ', scheme%numAtomsPerFragment   
 WRITE(IUNIT,'(3X,A22,I7)') 'LU_LUINTM             ', scheme%LU_LUINTM             

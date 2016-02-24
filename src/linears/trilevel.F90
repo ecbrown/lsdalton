@@ -1001,6 +1001,7 @@ do i=1, ai%ND
    atomicSetting%scheme%MOPARI_K = .FALSE.
    atomicSetting%scheme%FMM = .FALSE.
    atomicSetting%scheme%MBIE_SCREEN = .FALSE.
+   atomicSetting%scheme%QQR_SCREEN = .FALSE.
    atomicSetting%scheme%CS_SCREEN = .FALSE.
    atomicSetting%scheme%PS_SCREEN = .FALSE.
    atomicSetting%scheme%LINK = .FALSE.
