@@ -198,6 +198,11 @@ contains
        case('.CC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
+       case('.RICCS')
+          call find_model_number_from_input(word, DECinfo%ccModel)
+          DECinfo%use_singles=.true. 
+          DECinfo%NO_MO_CCSD  = .true.
+          doRI = .TRUE. !we need an Aux basis 
        case('.RICC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
@@ -1006,6 +1011,8 @@ contains
        select case(DECinfo%ccmodel) 
        case (MODEL_RICC2)
           call lsquit("RICC2 model is not compatible with DECNP yet",DECinfo%output)
+       case (MODEL_RICCS)
+          call lsquit("RICCS model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_RPA)
           call lsquit("RPA model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_SOSEX)
@@ -1163,9 +1170,12 @@ contains
       if (DECinfo%use_canonical) then
          call lsquit('*LOFEX requires local orbitals (remove .CANONICAL) ',DECinfo%output)
       end if
-      if (DECinfo%ccmodel /= MODEL_RICC2) then
-         call lsquit('*LOFEX only implemented for RICC2 model',DECinfo%output)
-      end if
+      select case(DECinfo%ccmodel)
+      case(MODEL_RICC2, MODEL_RICCS)
+         !everything is fine
+      case default
+         call lsquit('*LOFEX not implemented for selected model',DECinfo%output)
+      end select
 
       ! check if absolute orbitals is required based on the requested list
       DECinfo%use_abs_overlap=((DECinfo%lofex%list==1))
@@ -1446,7 +1456,7 @@ contains
        end if
     end if
 
-    ! RICC2 
+    ! RICC2
     if (DECinfo%ccmodel==MODEL_RICC2) then
        if (.not.DECinfo%full_molecular_cc .and. .not. DECinfo%do_lofex) then
           call lsquit('RICC2 doesnot work with DEC (unless you use *LOFEX)!',-1)
@@ -1455,6 +1465,20 @@ contains
           call lsquit('RICC2 requires (pseudo)-canonical orbitals remove&
              & .CCSDPREVENTCANONICAL',-1)
        end if
+    end if
+
+    ! RICCS
+    if (DECinfo%ccmodel==MODEL_RICCS) then
+       if (.not.DECinfo%full_molecular_cc .and. .not. DECinfo%do_lofex) then
+          call lsquit('RICCS doesnot work with DEC (unless you use *LOFEX)!',-1)
+       end if
+       if (DECinfo%CCSDpreventcanonical) then
+          call lsquit('RICCS requires (pseudo)-canonical orbitals remove&
+             & .CCSDPREVENTCANONICAL',-1)
+       end if
+      if (.not. DECinfo%CCexci) then
+         call lsquit('RICCS model requires .NEXCIT under *CCRESPONSE',DECinfo%output)
+      end if
     end if
 
   end subroutine check_dec_input
@@ -1710,6 +1734,7 @@ contains
 
     case('.MP2');     modelnumber = MODEL_MP2
     case('.CC2');     modelnumber = MODEL_CC2
+    case('.RICCS');   modelnumber = MODEL_RICCS
     case('.RICC2');   modelnumber = MODEL_RICC2
     case('.CCSD');    modelnumber = MODEL_CCSD
     case('.CCD');     modelnumber = MODEL_CCSD  ! effectively use CCSD where singles amplitudes are zeroed
@@ -1725,6 +1750,7 @@ contains
        write(DECinfo%output,*)'Models supported are:'
        write(DECinfo%output,*)'.MP2'
        write(DECinfo%output,*)'.CC2'
+       write(DECinfo%output,*)'.RICCS'
        write(DECinfo%output,*)'.RICC2'
        write(DECinfo%output,*)'.CCSD'
        write(DECinfo%output,*)'.CCD'

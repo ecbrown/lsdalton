@@ -2679,8 +2679,11 @@ contains
       ! print level
       pl = DECinfo%PL
 
-      ! Model dependent initialization
+      ! MODIFY FOR NEW MODEL
       select case (ccmodel)
+      case(MODEL_RICCS)
+         non_linear = .false.
+         use_doubles = .false.
       case(MODEL_RICC2)
          non_linear = .true.
          use_doubles = .false.
@@ -2692,7 +2695,7 @@ contains
       use_singles = DECinfo%use_singles
       !FIXME: If the model does not use singles, we simply initialize the singles
       ! are and set the singles to zero
-      if(.not. use_singles) then
+      if ((.not. use_singles).or.(ccmodel==MODEL_RICCS)) then
          call tensor_minit(t1,[nv,no],2)
          call tensor_zero(t1)
       end if
@@ -2717,7 +2720,16 @@ contains
       call tensor_minit(Co,[nb,no],2)
       call tensor_minit(Cv,[nb,nv],2)
 
-      if (.not.DECinfo%use_canonical) then
+      if (DECinfo%use_canonical) then
+         call tensor_convert( Co_l, Co )
+         call tensor_convert( Cv_l, Cv )
+         do i=1,no
+            eocc(i) = foo(i,i)
+         end do
+         do i=1,nv
+            evir(i) = fvv(i,i)
+         end do
+      else
          call tensor_minit(Uo,[no,no],2)
          call tensor_minit(Uv,[nv,nv],2)
          call get_canonical_integral_transformation_matrices(no,nv,nb,foo,fvv,Co_l,Cv_l, &
@@ -2727,15 +2739,6 @@ contains
          call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=t1%elm1)
          if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]], &
             & [[1,1,1,1]], 4, 1)
-      else
-         call tensor_convert( Co_l, Co )
-         call tensor_convert( Cv_l, Cv )
-         do i=1,no
-            eocc(i) = foo(i,i)
-         end do
-         do i=1,nv
-            evir(i) = fvv(i,i)
-         end do
       end if
 
       call mem_dealloc(foo)
@@ -2812,30 +2815,17 @@ contains
             & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival, &
             & ccmodel,mylsitem,use_doubles,singleex,pl,targid,refX)
         
-         ! final print of excitation energies
-         ! ----------------------------------
-         if (DECinfo%do_lofex) then
-            DECinfo%lofex%exci = eival(1)
-         else
-            call print_cc_excit(ccmodel,nexc,eival(1:nexc))
-         end if
       else
          call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,Co,Cv,xv,yo, &
             & eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival,ccmodel,mylsitem, &
-            & use_doubles,singleex,pl+1,iter,targid,singlescomp=singlescomp,Refx=refx)
+            & use_doubles,singleex,pl+1,iter,targid,singlescomp=singlescomp)
         
-         ! final print of excitation energies
-         ! ----------------------------------
-         if (DECinfo%do_lofex) then
-            DECinfo%lofex%exci = eival(1)
-         else
-            call print_cc_excit(ccmodel,nexc,eival(1:nexc),singlescomp=singlescomp(1:nexc))
-         end if
       end if
 
 
       ! compute overlap of optimized vector with CIS/TDHF vector for lofex
       if (DECinfo%do_lofex) then
+         DECinfo%lofex%exci = eival(1)
          call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),eival,Uo,Uv,Co,Cv, &
             & read_file,frag)
 
@@ -2846,6 +2836,17 @@ contains
 
          overlap = dabs(tensor_ddot(bopt1(1),b1(1)))
          DECinfo%lofex%overlap = overlap*overlap
+      else
+
+         ! final print of excitation energies
+         ! ----------------------------------
+         ! MODIFY FOR NEW MODEL
+         select case(ccmodel)
+         case(MODEL_RICCS,MODEL_RICC2)
+            call print_cc_excit(ccmodel,nexc,eival(1:nexc))
+         case default
+            call print_cc_excit(ccmodel,nexc,eival(1:nexc),singlescomp=singlescomp(1:nexc))
+         end select
       end if
 
 
@@ -2888,7 +2889,7 @@ contains
       call tensor_free(t1fock)
       call tensor_free(Co)
       call tensor_free(Cv)
-      if(.not. DECinfo%use_singles) then
+      if ((.not. DECinfo%use_singles).or.(ccmodel==MODEL_RICCS)) then
          call tensor_free(t1)
       end if
       if (use_doubles) then
@@ -3171,6 +3172,7 @@ contains
        end if
        do i=1,M
           call tensor_minit(Ab1(i),[nv,no],2)
+          call tensor_zero(Ab1(i))
           if (use_doubles) then
              call tensor_minit(Ab2(i),[nv,no,nv,no],4)
              call tensor_zero(Ab2(i))
@@ -3227,6 +3229,7 @@ contains
 
           ! Get linear transformed vectors:
           ! -------------------------------
+          ! MODIFY FOR NEW MODEL
           do i=Mold+1,M
              if(DECinfo%ccresp%Lhtr) then
                 select case (ccmodel)
@@ -3246,6 +3249,9 @@ contains
                 case (MODEL_RICC2)
                    call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),Co%elm2,Cv%elm2, &
                       & xv%elm2,yo%elm2,refX,mylsitem,first=(iter==1),t1fock=t1fock)
+                case (MODEL_RICCS)
+                   call get_riccs_transfo(nb,no,nv,eocc,evir,Ab1(i),b1(i),Co%elm2,Cv%elm2, &
+                      & mylsitem,first=(iter==1))
                 case default
                    print *, "ERROR(eigenvalue solver): right hand transformation not&
                       & implemented for input cc model",DECinfo%cc_models(ccmodel)
@@ -3532,7 +3538,9 @@ contains
 
              ! Form Ab(M)
              call tensor_minit(Ab1(M),[nv,no],2)
+             call tensor_zero(Ab1(M))
              if (use_doubles) call tensor_minit(Ab2(M),[nv,no,nv,no],4)
+             if (use_doubles) call tensor_zero(Ab2(M))
 
 
           end do ExcitationEnergyLoop

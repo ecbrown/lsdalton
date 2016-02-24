@@ -299,6 +299,13 @@ contains
       nnod = infpar%lg_nodtot
 #endif
 
+      ! for CCS model only response calculation is needed:
+      if(ccmodel == MODEL_RICCS) then
+         call cc_response_solver(ccmodel,nb,no,nv,fock,Co,Cv,myls,t2f,t2f,frag=frag)
+         return
+      end if
+
+
       solver_ccmodel = ccmodel
       if(ccmodel == MODEL_CCSDpT) solver_ccmodel = MODEL_CCSD
       fj = present(frag)
@@ -1091,6 +1098,8 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
       write(DECinfo%output,'(1X,a)') '*                      Full CCSD calculation is done !                      *'
    else if (ccmodel == MODEL_CC2 ) then
       write(DECinfo%output,'(1X,a)') '*                      Full CC2 calculation is done !                       *'
+   else if (ccmodel == MODEL_RICCS ) then
+      write(DECinfo%output,'(1X,a)') '*                      Full RI-CCS calculation is done !                    *'
    else if (ccmodel == MODEL_RICC2 ) then
       write(DECinfo%output,'(1X,a)') '*                      Full RI-CC2 calculation is done !                    *'
    else if (ccmodel == MODEL_MP2 ) then
@@ -1127,11 +1136,12 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
 !else mod unreleased
 
    if( ccmodel /= MODEL_MP2 .and. ccmodel /= MODEL_RPA &
-     &.and. ccmodel /= MODEL_SOSEX ) then
+     &.and. ccmodel /= MODEL_SOSEX .and. ccmodel /= MODEL_RICCS) then
       ! free amplitude arrays
       call tensor_free(t1_final)
    endif
-   if ((.not. DECinfo%pt_hack) .and. (ccmodel /= MODEL_RICC2)) then
+   if ((.not. DECinfo%pt_hack) .and. (ccmodel /= MODEL_RICC2) &
+      & .and. (ccmodel /= MODEL_RICCS)) then
       call tensor_free(t2_final)
       call tensor_free(VOVO)
    endif

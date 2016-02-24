@@ -4372,6 +4372,9 @@ end function max_batch_dimension
     case(MODEL_RICC2)
        call print_energy('Total RI-CC2 energy', Ehf+Ectmp,lupri)
 
+    case(MODEL_RICCS)
+       call print_energy('Total RI-CCS energy', Ehf+Ectmp,lupri)
+
     case(MODEL_CCSD)
        if (DECinfo%F12) then
           call print_energy('Total CCSD-F12 energy', Ehf+Ectmp,lupri)
@@ -4401,7 +4404,8 @@ end function max_batch_dimension
           endif
        endif
     case default
-       print *, 'ERROR(print_total_energy) Unknown Energy DECinfo%ccmodel',DECinfo%ccmodel
+       print *, 'ERROR(print_total_energy) Unknown Energy DECinfo%ccmodel', &
+          & DECinfo%cc_models(DECinfo%ccmodel)
        call lsquit('Unknown Energy DECinfo%ccmodel',DECinfo%output)
     end select
 
