@@ -302,7 +302,7 @@ contains
     call LSTIMER('START',tcpu1,twall1,DECinfo%output)
 
     ! Sanity check
-    all_ok=.false.
+    all_ok=.true.
     all_ok=all_ok.and.tensor_is_Dense(t2occ)
     all_ok=all_ok.and.tensor_is_Dense(t2virt)
     all_ok=all_ok.and.tensor_is_Dense(VOVOocc)
@@ -723,7 +723,7 @@ contains
     call LSTIMER('START',tcpu1,twall1,DECinfo%output)
 
     ! Sanity check
-    all_ok=.false.
+    all_ok=.true.
     all_ok=all_ok.and.tensor_is_Dense(t2occ)
     all_ok=all_ok.and.tensor_is_Dense(t2virt)
     all_ok=all_ok.and.tensor_is_Dense(VOVOocc)
