@@ -483,13 +483,13 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
  
          if (abc) then
 
-            call tensor_init(ccsdpt_t1 , [nocc,nvirt],2, bg=bg)
-            call tensor_init(ccsdpt_t2 , [nocc,nocc,nvirt,nvirt],4, bg=bg)
+            call tensor_init(ccsdpt_t1 , [nocc,nvirt], bg=bg)
+            call tensor_init(ccsdpt_t2 , [nocc,nocc,nvirt,nvirt], bg=bg)
 
          else
  
-            call tensor_init(ccsdpt_t1, [nvirt,nocc],2,bg=bg)
-            call tensor_init(ccsdpt_t2, [nvirt,nvirt,nocc,nocc],4,bg=bg)
+            call tensor_init(ccsdpt_t1, [nvirt,nocc],bg=bg)
+            call tensor_init(ccsdpt_t2, [nvirt,nvirt,nocc,nocc],bg=bg)
    
          endif
 
@@ -1009,9 +1009,9 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
       else
 
          if (abc) then
-            call tensor_init(t1_final,[nocc,nvirt],2)
+            call tensor_init(t1_final,[nocc,nvirt])
          else
-            call tensor_init(t1_final,[nvirt,nocc],2)
+            call tensor_init(t1_final,[nvirt,nocc])
          endif
          call tensor_random(t1_final)
          call tensor_scale(t1_final,1.0E-1_realk)
@@ -1181,7 +1181,7 @@ subroutine fragment_ccsolver(MyFragment,t1,t2,VOVO,m1,m2)
    if(MyFragment%t1_stored) then
       dims(1) = MyFragment%nvirtAOS
       dims(2) = MyFragment%noccAOS
-      call tensor_init(t1,dims,2)
+      call tensor_init(t1,dims)
       call tensor_convert(MyFragment%t1,t1)
    end if
 
@@ -3113,8 +3113,8 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    call time_start_phase(PHASE_WORK,at = time_work, twall = ttotend_wall, tcpu = ttotend_cpu )
 
-   if (use_doubles) call print_norm(tmp1,t2fnorm2,.true.)
-   if (use_singles) call print_norm(tmp3,t1fnorm2,.true.)
+   if (use_doubles) t2fnorm2 = tensor_norm(tmp1)**2
+   if (use_singles) t1fnorm2 = tensor_norm(tmp3)**2
 
    call print_ccjob_summary(break_iterations,(JOB==SOLVE_MULTIPLIERS),fragment_job,&
       &last_iter+old_iter,use_singles,use_doubles,ccenergy,ttotend_wall,&

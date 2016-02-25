@@ -250,8 +250,8 @@ contains
 
     else !Slave only allocate
 
-      call tensor_init(C_can_occ  ,occAO , 2, bg=use_bg )
-      call tensor_init(C_can_virt ,virtAO, 2, bg=use_bg )
+      call tensor_init(C_can_occ  ,occAO , bg=use_bg )
+      call tensor_init(C_can_virt ,virtAO, bg=use_bg )
 
     endif
 
@@ -1590,7 +1590,7 @@ contains
 
           ! Integrals (AI|KJ) in the order (J,A,I,K)
           dims = [nocc,nvirt,nocc,nocc]
-          call tensor_init(ovoo, dims,4,bg=use_bg_buf)
+          call tensor_init(ovoo, dims,bg=use_bg_buf)
 
           ! Integrals (AB|IC) in the order (C,B,A,I)
           dims = [nvirt,nvirt,nvirt,nocc]   
@@ -1605,10 +1605,10 @@ contains
        elseif (nodtotal .eq. 1) then
 
           dims = [nocc,nvirt,nocc,nocc]
-          call tensor_init(ovoo, dims,4,bg=use_bg_buf)
+          call tensor_init(ovoo, dims,bg=use_bg_buf)
 
           dims = [nvirt,nvirt,nvirt,nocc]
-          call tensor_init(vvvo, dims,4,bg=use_bg_buf)
+          call tensor_init(vvvo, dims,bg=use_bg_buf)
 
           call tensor_random(ovoo)
           call tensor_random(vvvo)
@@ -1620,10 +1620,10 @@ contains
 #else
 
        dims = [nocc,nvirt,nocc,nocc]
-       call tensor_init(ovoo, dims,4,bg=use_bg_buf)
+       call tensor_init(ovoo, dims,bg=use_bg_buf)
 
        dims = [nvirt,nvirt,nvirt,nocc]
-       call tensor_init(vvvo, dims,4,bg=use_bg_buf)
+       call tensor_init(vvvo, dims,bg=use_bg_buf)
 
        call tensor_random(ovoo)
        call tensor_random(vvvo)
@@ -1666,7 +1666,7 @@ contains
 
     ! Integrals (AI|KJ) in the order (J,A,I,K)
     dims = [nocc,nvirt,nocc,nocc]
-    call tensor_init(ovoo, dims,4,bg=use_bg_buf)
+    call tensor_init(ovoo, dims,bg=use_bg_buf)
     call tensor_zero(ovoo)
 
     ! Integrals (AB|IC) in the order (C,B,A,I)
@@ -2294,7 +2294,7 @@ contains
 
           ! ooov: Integrals (AI|KJ) in the order (I,J,K,A)
           dims = [nocc,nocc,nocc,nvirt]
-          call tensor_init(ooov, dims,4,bg=use_bg_buf)
+          call tensor_init(ooov, dims,bg=use_bg_buf)
 
           ! vovv: Integrals (AB|IC) in the order (B,I,A,C)
           dims = [nvirt,nocc,nvirt,nvirt]
@@ -3929,13 +3929,13 @@ end module ccsdpt_module
        ! init ccsd(t) singles and ccsd(t) doubles
        if (abc) then
 
-          call tensor_init(ccsdpt_t1, [nocc,nvirt],2)
-          call tensor_init(ccsdpt_t2, [nocc,nocc,nvirt,nvirt],4)
+          call tensor_init(ccsdpt_t1, [nocc,nvirt])
+          call tensor_init(ccsdpt_t2, [nocc,nocc,nvirt,nvirt])
           
        else
 
-          call tensor_init(ccsdpt_t1, [nvirt,nocc],2)
-          call tensor_init(ccsdpt_t2, [nvirt,nvirt,nocc,nocc],4)
+          call tensor_init(ccsdpt_t1, [nvirt,nocc])
+          call tensor_init(ccsdpt_t2, [nvirt,nvirt,nocc,nocc])
 
        endif
 
@@ -3944,11 +3944,11 @@ end module ccsdpt_module
        ! init ccsd singles
        if (abc) then
 
-          call tensor_init(ccsd_t1, [nocc,nvirt],2)
+          call tensor_init(ccsd_t1, [nocc,nvirt])
 
        else
 
-          call tensor_init(ccsd_t1, [nvirt,nocc],2)
+          call tensor_init(ccsd_t1, [nvirt,nocc])
 
        endif
 

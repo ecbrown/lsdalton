@@ -146,7 +146,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! -----------------------------------------------
    call get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,.false.)
    print *,"RI-CC2: bdim, nbatch",bdim, (no-1)/bdim + 1
-   call tensor_init(Yinter,[nv,no,nx],3)
+   call tensor_init(Yinter,[nv,no,nx])
    call tensor_zero(Yinter)
    call mem_alloc(interQ,nx,'RI-CC2: interQ')
    call mem_alloc(fov,no,nv,'RI-CC2: fov')
@@ -458,7 +458,7 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    ! -----------------------------------------------
    call get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,.true.)
    print *,"RI-CC2-RX: bdim, nbatch",bdim, (no-1)/bdim + 1
-   call tensor_init(Yinter,[nv,no,nx],3)
+   call tensor_init(Yinter,[nv,no,nx])
    call tensor_zero(Yinter)
    call mem_alloc(interQ,nx,'RI-CC2-RX: interQ')
    call mem_alloc(tfov,no,nv,'RI-CC2-RX tfov')

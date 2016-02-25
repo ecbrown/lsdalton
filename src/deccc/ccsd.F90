@@ -700,7 +700,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     if(use_pnos)then
 
        !TODO: remove these sortings
-       call tensor_init( tloc, [nv,no,nv,no], 4 )
+       call tensor_init( tloc, [nv,no,nv,no] )
        call tensor_cp_data( t2, tloc, order = [1,3,2,4] )
 
        tdi = tensor_get_dims(t2)
@@ -708,7 +708,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
        ats = tensor_get_type(t2)
        call tensor_free( t2 )
 
-       call tensor_init( oloc, [nv,no,nv,no], 4 )
+       call tensor_init( oloc, [nv,no,nv,no] )
        call tensor_zero( oloc )
        odi = tensor_get_dims(omega2)
        if(.not.local)otd = tensor_get_tdim(omega2)
@@ -4769,7 +4769,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      endif
 
      dims = tensor_get_dims(omega1)
-     call tensor_init(prec, dims,2)
+     call tensor_init(prec, dims)
 
      do a=1,dims(1)
         do i=1,dims(2)

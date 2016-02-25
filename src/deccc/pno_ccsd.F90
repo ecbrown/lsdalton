@@ -1871,14 +1871,14 @@ module pno_ccsd_module
 
         if(cv(nn)%allocd)then
 
-           call tensor_init(o2(nn), [pnv,rpd,pnv,rpd],4)
+           call tensor_init(o2(nn), [pnv,rpd,pnv,rpd])
            call tensor_zero(o2(nn))
 
 
            if( cv(nn)%PS )then
-              call tensor_init(sio4(nn),[no,no],2)
+              call tensor_init(sio4(nn),[no,no])
            else
-              call tensor_init(sio4(nn),[no,no,pno,pno],4)
+              call tensor_init(sio4(nn),[no,no,pno,pno])
            endif
 
            call tensor_zero(sio4(nn))
@@ -1910,7 +1910,7 @@ module pno_ccsd_module
 
         if(cv(nn)%allocd)then
 
-           call tensor_init(pno_t2(nn), [pnv,rpd,pnv,rpd],4)
+           call tensor_init(pno_t2(nn), [pnv,rpd,pnv,rpd])
 
 #ifdef VAR_PTR_RESHAPE
            w1(1:nv,1:rpd,1:nv,1:rpd) => tmp1

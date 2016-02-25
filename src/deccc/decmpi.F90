@@ -804,13 +804,13 @@ contains
           call mem_alloc(MyMolecule%atom_cabsstart,MyMolecule%natoms)
        ENDIF
        if(.not.MyMolecule%mem_distributed)then
-          call tensor_init(MyMolecule%Co,[MyMolecule%nbasis,MyMolecule%nocc],2)
-          call tensor_init(MyMolecule%Cv,[MyMolecule%nbasis,MyMolecule%nvirt],2)
+          call tensor_init(MyMolecule%Co,[MyMolecule%nbasis,MyMolecule%nocc])
+          call tensor_init(MyMolecule%Cv,[MyMolecule%nbasis,MyMolecule%nvirt])
           if(.not. DECinfo%noaofock) then
-             call tensor_init(MyMolecule%fock,[MyMolecule%nbasis,MyMolecule%nbasis],2)
+             call tensor_init(MyMolecule%fock,[MyMolecule%nbasis,MyMolecule%nbasis])
           end if
-          call tensor_init(MyMolecule%oofock,[MyMolecule%nocc,MyMolecule%nocc],2)
-          call tensor_init(MyMolecule%vvfock,[MyMolecule%nvirt,MyMolecule%nvirt],2)
+          call tensor_init(MyMolecule%oofock,[MyMolecule%nocc,MyMolecule%nocc])
+          call tensor_init(MyMolecule%vvfock,[MyMolecule%nvirt,MyMolecule%nvirt])
        endif
 
        call mem_alloc(MyMolecule%carmomocc,3,MyMolecule%nocc)

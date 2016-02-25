@@ -683,13 +683,13 @@ end subroutine AddF12CcouplingCorrection
 
      ! init ccsd(t) singles and ccsd(t) doubles (*T1 and *T2)
      if (abc) then
-        call tensor_init(ccsdpt_t1,[frag%noccAOS,frag%nvirtAOS],2,bg=bg)
+        call tensor_init(ccsdpt_t1,[frag%noccAOS,frag%nvirtAOS],bg=bg)
         call tensor_init(ccsdpt_t2,[frag%noccAOS,frag%noccAOS,&
-             &frag%nvirtAOS,frag%nvirtAOS],4,bg=bg)
+             &frag%nvirtAOS,frag%nvirtAOS],bg=bg)
      else
-        call tensor_init(ccsdpt_t1, [frag%nvirtAOS,frag%noccAOS],2,bg=bg)
+        call tensor_init(ccsdpt_t1, [frag%nvirtAOS,frag%noccAOS],bg=bg)
         call tensor_init(ccsdpt_t2, [frag%nvirtAOS,frag%nvirtAOS,&
-             &frag%noccAOS,frag%noccAOS],4,bg=bg)
+             &frag%noccAOS,frag%noccAOS],bg=bg)
      endif
 
      ! call ccsd(t) driver and single fragment evaluation
