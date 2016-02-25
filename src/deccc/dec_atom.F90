@@ -4295,7 +4295,7 @@ contains
 
        p => tensor_get_data_ptr(MyMolecule%oofock)
        oofock(1:nocc,1:nocc)   => p
-       p => tensor_get_data_ptr(MyMolecule%oofock)
+       p => tensor_get_data_ptr(MyMolecule%vvfock)
        vvfock(1:nvirt,1:nvirt) => p
 
     endif
