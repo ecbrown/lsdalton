@@ -610,7 +610,7 @@ module crop_tools_module
          else
             write(DECinfo%output,'(a,i4,a)')  'Equation not solved in ', &
                & DECinfo%ccMaxIter, ' iterations!'
-            call lsquit('CC equation not solved!',DECinfo%output)
+            !call lsquit('CC equation not solved!',DECinfo%output)
          end if
          write(DECinfo%output,'(a,g10.3,a)') 'CCSOL: Total cpu time    = ',tec-tsc,' s'
          write(DECinfo%output,'(a,g10.3,a)') 'CCSOL: Total wall time   = ',tew-tsw,' s'

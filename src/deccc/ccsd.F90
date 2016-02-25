@@ -140,7 +140,7 @@ function precondition_doubles_newarr(omega2,ppfock,qqfock,loc,bg) result(prec)
       h => tensor_get_data_ptr(ppfock)
       o(1:no,1:no) => h
       h => tensor_get_data_ptr(qqfock)
-      o(1:nv,1:nv) => h
+      v(1:nv,1:nv) => h
 
 
       !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,r,o,v) &

@@ -2943,10 +2943,8 @@ contains
      integer :: addr4(infpar%lg_nodtot)
      integer :: addr5(infpar%lg_nodtot)
      logical :: master
-     real(realk) :: dummy
+     logical :: trafo1is(3), trafo2is(2), trafo3is 
 
-
-     dummy  = 0.0E0_realk
      master = (infpar%lg_mynum == infpar%master)
 
      if(master) call ls_mpibcast(MO_INTEGRAL_SIMPLE,infpar%master,infpar%lg_comm)
@@ -2956,11 +2954,38 @@ contains
      call ls_mpi_buffer(c,infpar%master)
      call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
-     call tensor_buffer(dummy,root=infpar%master,comm=infpar%lg_comm)
+     ! Identify whether there are identical trafo matrices
+     if(master)then
+        ! Check the identity of trafo 1 with all the others
+        trafo1is(1) = (tensor_identical(trafo1,trafo2))
+        trafo1is(2) = (tensor_identical(trafo1,trafo3))
+        trafo1is(3) = (tensor_identical(trafo1,trafo4))
+        ! Check the identity of trafo 2 with the remaining
+        trafo2is(1) = (tensor_identical(trafo2,trafo3))
+        trafo2is(2) = (tensor_identical(trafo2,trafo4))
+        ! Check the identity of trafo 3 with the remaining
+        trafo3is    = (tensor_identical(trafo3,trafo4))
+     endif
+
+     call tensor_buffer(trafo1is,3,root=infpar%master,comm=infpar%lg_comm)
+     call tensor_buffer(trafo2is,2)
+     call tensor_buffer(trafo3is)
      call tensor_switch_access(trafo1)
-     call tensor_switch_access(trafo2)
-     call tensor_switch_access(trafo3)
-     call tensor_switch_access(trafo4)
+     if(.not. trafo1is(1))then
+        call tensor_switch_access(trafo2)
+     else
+        call tensor_identify(trafo2)
+     endif
+     if(.not. (trafo1is(2) .or. trafo2is(1)))then
+        call tensor_switch_access(trafo3)
+     else
+        call tensor_identify(trafo3)
+     endif
+     if(.not. (trafo1is(3) .or. trafo2is(2) .or. trafo3is) )then
+        call tensor_switch_access(trafo4)
+     else
+        call tensor_identify(trafo4)
+     endif
      call tensor_switch_access(integral)
      call tensor_buffer_finalize()
 
@@ -2985,6 +3010,7 @@ contains
 
      call tensor_buffer( iter, root=infpar%master,comm=infpar%lg_comm)
      call tensor_switch_access( omega2 )
+     call tensor_switch_access( iajb   )
      call tensor_switch_access( t2     )
      call tensor_switch_access( oof    )
      call tensor_switch_access( vvf    )

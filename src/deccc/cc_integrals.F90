@@ -2484,7 +2484,6 @@ contains
     !If the dim in the trafo matrix corresponds to the trafo dim then the
     !segmets are set to the same lengths. Same dimensions are required to
     !have the same segmenting, therefore it may be overwritten several times
-!#ifdef VAR_PGI
     do i = 1, tensor_get_mode(integral)
        if(tensor_get_dims_idx(integral,i) == n1) n1s = tensor_get_tdim_idx(integral,i)
        if(tensor_get_dims_idx(integral,i) == n2) n2s = tensor_get_tdim_idx(integral,i)
@@ -2496,19 +2495,6 @@ contains
        call lsquit("ERROR(get_mo_integral_par)wrong dimensions of the integrals&
             & or the transformation matrices",-1)
     endif
-!#else
-!    do i = 1, integral%get_mode()
-!       if(integral%get_dims_idx(i) == n1) n1s = integral%get_tdim_idx(i)
-!       if(integral%get_dims_idx(i) == n2) n2s = integral%get_tdim_idx(i)
-!       if(integral%get_dims_idx(i) == n3) n3s = integral%get_tdim_idx(i)
-!       if(integral%get_dims_idx(i) == n4) n4s = integral%get_tdim_idx(i)
-!    enddo
-!    if( integral%get_dims_idx(1) /= n1 .or. integral%get_dims_idx(2) /= n2 .or. &
-!         & integral%get_dims_idx(3) /= n3 .or. integral%get_dims_idx(4) /= n4)then
-!       call lsquit("ERROR(get_mo_integral_par)wrong dimensions of the integrals&
-!            & or the transformation matrices",-1)
-!    endif
-!#endif
 
     bs = get_split_scheme_0(nb)
 
@@ -2539,10 +2525,11 @@ contains
 #ifdef VAR_MPI
     if(master)then
        call time_start_phase( PHASE_COMM )
-       if(.not.local)call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,&
-            &trafo4,mylsitem,collective)
+       if(.not.local)call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,collective)
        call time_start_phase( PHASE_WORK )
     endif
+    print*,"IN THE INTEGRAL ROUTINE 2"
+    call tensor_barrier(.false.)
 #endif
     !==================================================
     !                  Batch construction             !
@@ -2595,6 +2582,8 @@ contains
        endif
     endif
 
+    print*,"IN THE INTEGRAL ROUTINE 3"
+    call tensor_barrier(.false.)
 
     if(.not.local)then
 #ifdef VAR_MPI
@@ -3618,11 +3607,17 @@ contains
     endif
 
     if(.not.local)then
-       call tensor_switch_access(integral)
        call tensor_switch_access(trafo1)
-       call tensor_switch_access(trafo2)
-       call tensor_switch_access(trafo3)
-       call tensor_switch_access(trafo4)
+       if(.not. tensor_identical(trafo1,trafo2))then
+          call tensor_switch_access(trafo2)
+       endif
+       if(.not. (tensor_identical(trafo1,trafo3) .or. tensor_identical(trafo2,trafo3)))then
+          call tensor_switch_access(trafo3)
+       endif
+       if(.not. (tensor_identical(trafo1,trafo4) .or. tensor_identical(trafo2,trafo4) .or. tensor_identical(trafo3,trafo4)))then
+          call tensor_switch_access(trafo4)
+       endif
+       call tensor_switch_access(integral)
     endif
 
 

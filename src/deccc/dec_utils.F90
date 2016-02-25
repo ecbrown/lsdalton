@@ -5906,7 +5906,7 @@ end function max_batch_dimension
      !> Singles amplitudes t1(a,i)
      type(tensor),intent(in) :: t1
      !> Doubles amplitudes t2(a,i,b,j)
-     type(tensor),intent(in) :: t2
+     type(tensor),intent(inout) :: t2
      !> Combined single+double amplitudes
      type(tensor),intent(inout) :: u
      integer :: i,j,a,b,nocc,nvirt

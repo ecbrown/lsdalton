@@ -5096,14 +5096,13 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
    me   = 0
    nnod = 1
    bg = mem_is_background_buf_init()
-
    !GET SLAVES
 #ifdef VAR_MPI
    me   = infpar%lg_mynum
    nnod = infpar%lg_nodtot
    mode = MPI_MODE_NOCHECK
    if(.not.local.and.me == infpar%master)call get_slaves_to_simple_par_mp2_res(omega2,iajb,t2,oof,vvf,iter)
-   if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
+   !if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
 #endif
 
    call tensor_contract(omega2,'Omega(abij)=t2(acij)F(cb)',       t2,vvf )
@@ -5111,21 +5110,26 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
 
    ! Copy the omega2 tensor
    call tensor_init(Pijab_om2,omega2)
+
    ! Add the permutation of omega2 and free it
    call tensor_add(omega2,1.0E0_realk,Pijab_om2, order = [2,1,4,3])
-   call tensor_free(Pijab_om2)
 
    ! Add the integral contribution
    call tensor_add(omega2,1.0E0_realk,iajb, order = [3,1,4,2] )
+   omega2%p%p=0.0E0
 
 #ifdef VAR_MPI
-   if(.not.local) call tensor_unlock_local_wins(omega2)
-   call tensor_switch_access( omega2 )
-   call tensor_switch_access( t2     )
-   call tensor_switch_access( oof    )
-   call tensor_switch_access( vvf    )
+   !if(.not.local) call tensor_unlock_local_wins(omega2)
+   if(.not. local)then
+      call tensor_switch_access( omega2 )
+      call tensor_switch_access( iajb   )
+      call tensor_switch_access( t2     )
+      call tensor_switch_access( oof    )
+      call tensor_switch_access( vvf    )
+      call tensor_barrier(.false.)
+   endif
 #endif
-
+   call tensor_free(Pijab_om2)
 
 end subroutine get_simple_parallel_mp2_residual
 

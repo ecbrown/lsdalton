@@ -2527,6 +2527,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       ! DEBUG THIS FOR A PARALLEL CALCULATION
       call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,bo=xo%p%p,bv=xv%p%p)
       call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,bo=yo%p%p,bv=yv%p%p)
+      if( .not. local )then
+         call tensor_sync_replicated(xo); call tensor_sync_replicated(xv)
+         call tensor_sync_replicated(yo); call tensor_sync_replicated(yv)
+      endif
    endif
 
    ! create transformation matrices in array form
@@ -2580,6 +2584,13 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          call tensor_contract(tmp1,"T(alpha,a) = F(alpha,beta)*C(beta,a)",t1fock,Cv)
          call tensor_contract(ovfock_prec,"F(i,a) = beta*C(alpha,i)*T(alpha,a)",Co,tmp1,beta=-2.0E0_realk)
          call tensor_free(tmp1)
+         if(.not.local) call tensor_sync_replicated(ovfock_prec)
+      endif
+
+      if( .not. local )then
+         call tensor_sync_replicated(oofock_prec)
+         call tensor_sync_replicated(vvfock_prec)
+         call tensor_sync_replicated(vofock_prec)
       endif
 
    end if
@@ -2686,6 +2697,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          next     = get_iter_idx(iter + 1)
          nSS      = min(iter,DECinfo%ccMaxDIIS)
 
+
          ! Initialize residual vectors
          ! ---------------------------
          if(use_singles)then
@@ -2780,10 +2792,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
          ! Check for the convergence
          ! -------------------------
-         one_norm1 = 0.0E0_realk
-         one_norm2 = 0.0E0_realk
-         if(use_singles)call print_norm(omega1(iter_idx),one_norm1,.true.)
-         if(use_doubles)call print_norm(omega2(iter_idx),one_norm2,.true.)
+         one_norm1 = 0.0E0_realk; one_norm2 = 0.0E0_realk
+         if(use_singles) one_norm1 = tensor_norm(omega1(iter_idx))**2
+         if(use_doubles) one_norm2 = tensor_norm(omega2(iter_idx))**2
          one_norm_total = one_norm1 + one_norm2
          two_norm_total = sqrt(one_norm_total)
          test_norm      = two_norm_total
