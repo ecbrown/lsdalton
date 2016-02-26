@@ -224,14 +224,14 @@ subroutine lsmpi_slave(comm)
          call ls_mpibcast(force_crash,infpar%master,comm)
       case(SIMPLE_MP2_PAR);
          call get_simple_parallel_mp2_residual_slave
+      case(COMM_RICCS_TRANSFO);
+         call slaves_get_riccs_transfo
+      case(DECDRIVER);
+         call main_fragment_driver_slave
 #endif
       case(GROUPINIT);
          call init_mpi_groups_slave
          ! DEC driver - main loop
-#ifdef VAR_DEC
-      case(DECDRIVER);
-         call main_fragment_driver_slave
-#endif
       case(DEFAULTGROUPS);
          call lsmpi_default_mpi_group
 #ifdef VAR_SCALAPACK

@@ -55,8 +55,7 @@ module decmpi_module
        & mpi_dec_fullinfo_master_to_slaves_precursor,&
        & wake_slaves_for_simple_mo,&
        & get_slaves_to_simple_par_mp2_res,&
-       & check_job, &
-       & mpi_communicate_MyFragment_f12
+       & check_job, mpi_communicate_MyFragment_f12
 #else
 public :: check_job
 #endif
@@ -2555,6 +2554,7 @@ contains
     endif
 
   end subroutine mpi_communicate_moccsd_data
+
 
   !> \brief Copy DEC setting structure to buffer (master)
   !> or read from buffer (slave)
