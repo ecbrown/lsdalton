@@ -330,33 +330,33 @@ contains
     t2occ_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
 
     t2virt_arr4%nelements    = tensor_get_nelms(t2virt)
-    d                       = tensor_get_dims(t2virt)
+    d                        = tensor_get_dims(t2virt)
     t2virt_arr4%dims         = d
-    h                       => tensor_get_data_ptr(t2virt)
+    h                        => tensor_get_data_ptr(t2virt)
     t2virt_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
 
     VOVOocc_arr4%nelements    = tensor_get_nelms(VOVOocc)
-    d                       = tensor_get_dims(VOVOocc)
+    d                         = tensor_get_dims(VOVOocc)
     VOVOocc_arr4%dims         = d
-    h                       => tensor_get_data_ptr(VOVOocc)
+    h                         => tensor_get_data_ptr(VOVOocc)
     VOVOocc_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
 
     VOVOvirt_arr4%nelements    = tensor_get_nelms(VOVOvirt)
-    d                       = tensor_get_dims(VOVOvirt)
+    d                          = tensor_get_dims(VOVOvirt)
     VOVOvirt_arr4%dims         = d
-    h                       => tensor_get_data_ptr(VOVOvirt)
+    h                          => tensor_get_data_ptr(VOVOvirt)
     VOVOvirt_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
 
     if(.not. DECinfo%unrelaxed) then
-       VOOO_arr4%nelements    = tensor_get_nelms(VOOO)
+       VOOO_arr4%nelements     = tensor_get_nelms(VOOO)
        d                       = tensor_get_dims(VOOO)
-       VOOO_arr4%dims         = d
+       VOOO_arr4%dims          = d
        h                       => tensor_get_data_ptr(VOOO)
        VOOO_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
 
-       VOVV_arr4%nelements    = tensor_get_nelms(VOVV)
+       VOVV_arr4%nelements     = tensor_get_nelms(VOVV)
        d                       = tensor_get_dims(VOVV)
-       VOVV_arr4%dims         = d
+       VOVV_arr4%dims          = d
        h                       => tensor_get_data_ptr(VOVV)
        VOVV_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
     end if
@@ -375,7 +375,7 @@ contains
     t2occ_arr4%dims = tensor_get_dims(t2occ)
     ! VOVOocc(C,I,D,J) --> VOVOocc(C,I,J,D)
     call tensor_reorder(VOVOocc,[1,2,4,3])
-    VOVOocc_arr4%dims = tensor_get_dims( VOVOocc)
+    VOVOocc_arr4%dims = tensor_get_dims(VOVOocc)
 
     ! Calculate MP2 density contributions to gradient
     ! ***********************************************
@@ -752,33 +752,33 @@ contains
     t2occ_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
 
     t2virt_arr4%nelements    = tensor_get_nelms(t2virt)
-    d                       = tensor_get_dims(t2virt)
+    d                        = tensor_get_dims(t2virt)
     t2virt_arr4%dims         = d
-    h                       => tensor_get_data_ptr(t2virt)
+    h                        => tensor_get_data_ptr(t2virt)
     t2virt_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
 
     VOVOocc_arr4%nelements    = tensor_get_nelms(VOVOocc)
-    d                       = tensor_get_dims(VOVOocc)
+    d                         = tensor_get_dims(VOVOocc)
     VOVOocc_arr4%dims         = d
-    h                       => tensor_get_data_ptr(VOVOocc)
+    h                         => tensor_get_data_ptr(VOVOocc)
     VOVOocc_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
 
     VOVOvirt_arr4%nelements    = tensor_get_nelms(VOVOvirt)
-    d                       = tensor_get_dims(VOVOvirt)
+    d                          = tensor_get_dims(VOVOvirt)
     VOVOvirt_arr4%dims         = d
-    h                       => tensor_get_data_ptr(VOVOvirt)
+    h                          => tensor_get_data_ptr(VOVOvirt)
     VOVOvirt_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
 
     if(.not. DECinfo%unrelaxed) then
-       VOOO_arr4%nelements    = tensor_get_nelms(VOOO)
+       VOOO_arr4%nelements     = tensor_get_nelms(VOOO)
        d                       = tensor_get_dims(VOOO)
-       VOOO_arr4%dims         = d
+       VOOO_arr4%dims          = d
        h                       => tensor_get_data_ptr(VOOO)
        VOOO_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
 
-       VOVV_arr4%nelements    = tensor_get_nelms(VOVV)
+       VOVV_arr4%nelements     = tensor_get_nelms(VOVV)
        d                       = tensor_get_dims(VOVV)
-       VOVV_arr4%dims         = d
+       VOVV_arr4%dims          = d
        h                       => tensor_get_data_ptr(VOVV)
        VOVV_arr4%val(1:d(1),1:d(2),1:d(3),1:d(4)) => h
     end if

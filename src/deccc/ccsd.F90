@@ -691,7 +691,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     yop => tensor_get_data_ptr(yo)
     o1p => tensor_get_data_ptr(omega1)
     oof => tensor_get_data_ptr(ppfock)
-    vvf => tensor_get_data_ptr(ppfock)
+    vvf => tensor_get_data_ptr(qqfock)
     ovf => tensor_get_data_ptr(pqfock)
     vof => tensor_get_data_ptr(qpfock)
     aof => tensor_get_data_ptr(fock)
@@ -2702,7 +2702,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      min_wait_time = time_intloop_idle
 
 
-     if(scheme==3)then
+     if(scheme==4)then
+        gvoov%d => tensor_get_data_ptr(gvoova)
+        gvvoo%d => tensor_get_data_ptr(gvvooa)
+     else if(scheme==3)then
 
         if(lock_outside)then
            call tensor_lock_wins( gvoova , 's', mode, all_nodes = alloc_in_dummy )
@@ -2746,6 +2749,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     !not defined VAR_MPI: only use input ovov as integral, no need to do
     !something special
     govov => govovinp
+    if(scheme==4)then
+       gvoov%d => tensor_get_data_ptr(gvoova)
+       gvvoo%d => tensor_get_data_ptr(gvvooa)
+    endif
 #endif
 
 
@@ -2837,9 +2844,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         endif
      endif
 
-     !if(scheme /= 1) then
-     ! call ccsd_debug_print(ccmodel,1,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
-     !endif
+     if(scheme /= 1) then
+        call ccsd_debug_print(ccmodel,1,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
+     endif
 
 
      if(Ccmodel>MODEL_CC2)then
@@ -2850,17 +2857,17 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !get B2.2 contributions
         !**********************
         if(scheme/=1) then !``DIL: w1,w2 are not used in Schemes 2 and 1
-         call get_B22_contrib_mo(sio4,t2,w1%d,w2%d,no,nv,omega2,scheme,lock_outside,time_Bcnd_work,time_Bcnd_comm)
+           call get_B22_contrib_mo(sio4,t2,w1%d,w2%d,no,nv,omega2,scheme,lock_outside,time_Bcnd_work,time_Bcnd_comm)
         else
-         call get_B22_contrib_mo(sio4,t2,w1%d,w2%d,no,nv,omega2,scheme,lock_outside,time_Bcnd_work,time_Bcnd_comm,&
-         &tmp_tens=o2ilej)
+           call get_B22_contrib_mo(sio4,t2,w1%d,w2%d,no,nv,omega2,scheme,lock_outside,time_Bcnd_work,time_Bcnd_comm,&
+              &tmp_tens=o2ilej)
         endif
 
         call tensor_free(sio4)
 
-        !if(scheme /= 1) then !``DIL: w1 is large
-        ! call ccsd_debug_print(ccmodel,2,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
-        !endif
+        if(scheme /= 1) then !``DIL: w1 is large
+           call ccsd_debug_print(ccmodel,2,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
+        endif
 !       scheme=2 !`DIL:remove
 
 #ifdef VAR_MPI
@@ -2912,7 +2919,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         endif
 
         if(scheme /= 1) then
-         call ccsd_debug_print(ccmodel,3,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
+           call ccsd_debug_print(ccmodel,3,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
         endif
 
         if(scheme==3)then
@@ -2999,11 +3006,18 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call time_start_phase(PHASE_WORK, dt = time_reduction2)
 
      !set for correct access again
-     call tensor_switch_access(govovinp)
-     call tensor_switch_access(omega2inp)
-     call tensor_switch_access(t2inp)
-     if(scheme==2.or.scheme==1)then
-        call tensor_switch_access(u2)
+     if(.not. local)then
+        if(.not.master)then
+           govov  => null()
+           omega2 => null()
+           t2     => null()
+        endif
+        call tensor_switch_access(govovinp)
+        call tensor_switch_access(omega2inp)
+        call tensor_switch_access(t2inp)
+        if(scheme==2.or.scheme==1)then
+           call tensor_switch_access(u2)
+        endif
      endif
 #endif
 
@@ -3061,8 +3075,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      if(print_debug)then
         call print_norm(Gbi,int((i8*no)*nb,kind=8)," NORM(Gbi)       :")
         call print_norm(Had,int((i8*nv)*nb,kind=8)," NORM(Had)       :")
-        call print_norm(omega2,                    " NORM(omega2 s-o):")
-        call print_norm(govov,                     " NORM(govov s-o) :")
+        print *,"associatd",associated(omega2), associated(govov)
+        print *, "NORM(omega2):",tensor_norm(omega2)
+        print *, "NORM(govov):",tensor_norm(govov)
      endif
 #endif
 
@@ -3260,6 +3275,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      call time_start_phase(PHASE_WORK, ttot = time_Esing)
 
+     govov  => null()
+     omega2 => null()
+     t2     => null()
+
      if(master.and.DECinfo%PL>2)then
         write( *,'("-------------------------------------------------------------------")')
         write( *,'("CCSD total E2+singles  :",g10.3,"s")') time_Esing
@@ -3299,7 +3318,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      if(print_debug)then
         call print_norm(omega1,int((i8*no)*nv,kind=8)," NORM(omega1):")
-        call print_norm(omega2,                       " NORM(omega2):")
+        print *, " NORM(omega2):",tensor_norm(omega2inp)
      endif
      if(master.and.DECinfo%PL>1) then
         call DetectHeapMemory(mem_allocated,HeapMemoryUsage,&
@@ -3778,7 +3797,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            !contribution 3: preOmC [a j b i] -> =+ Omega [a b i j]
            call array_reorder_4d(1.0E0_realk,w1,nv,no,nv,no,[1,3,4,2],1.0E0_realk,omega2%p%p)
         endif
-
 
         !print *,infpar%lg_mynum,"done C"
         !call lsmpi_barrier(infpar%lg_comm)

@@ -2528,8 +2528,6 @@ contains
        if(.not.local)call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,collective)
        call time_start_phase( PHASE_WORK )
     endif
-    print*,"IN THE INTEGRAL ROUTINE 2"
-    call tensor_barrier(.false.)
 #endif
     !==================================================
     !                  Batch construction             !
@@ -2581,9 +2579,6 @@ contains
           print *,"INFO(get_mo_integral_par): with Alpha:",MaxAllowedDimAlpha," Gamma:",MaxAllowedDimGamma
        endif
     endif
-
-    print*,"IN THE INTEGRAL ROUTINE 3"
-    call tensor_barrier(.false.)
 
     if(.not.local)then
 #ifdef VAR_MPI

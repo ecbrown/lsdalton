@@ -1309,7 +1309,7 @@ module cc_tools_module
 #else
       real(realk), pointer  :: h1(:,:,:,:), t1(:,:,:), h(:)
 #endif
-      real(realk), pointer  :: dataptr(:)
+      real(realk), pointer  :: dataptr(:), sio4ptr(:)
       !$ integer, external  :: omp_get_thread_num,omp_get_num_threads,omp_get_max_threads
 !{`DIL:
      character(256):: tcs
@@ -1837,8 +1837,8 @@ module cc_tools_module
          call dgemm('t','n',no2,nor*full1,full2,1.0E0_realk,xocc(fg+goffs),nb,w2,full2,0.0E0_realk,w3,no2)
          !transform alpha -> a , order is now sigma [ k l i j]
          if( rest_sio4 )then
-            om_ptr => tensor_get_data_ptr(sio4)
-            call dgemm('t','t',no2,no2*nor,full1,1.0E0_realk,xocc(fa),nb,w3,nor*no2,1.0E0_realk,om_ptr,no2)
+            sio4ptr => tensor_get_data_ptr(sio4)
+            call dgemm('t','t',no2,no2*nor,full1,1.0E0_realk,xocc(fa),nb,w3,nor*no2,1.0E0_realk,sio4ptr,no2)
          else
             select case(s)
 #ifdef VAR_MPI
@@ -1937,8 +1937,8 @@ module cc_tools_module
 
             !transform alpha -> k, order is now sigma[k l i j]
             if( rest_sio4 )then
-               om_ptr => tensor_get_data_ptr(sio4)
-               call dgemm('t','t',no2,no2*nor,full1T,1.0E0_realk,xocc(l2),nb,w3,nor*no2,1.0E0_realk,om_ptr,no2)
+               sio4ptr => tensor_get_data_ptr(sio4)
+               call dgemm('t','t',no2,no2*nor,full1T,1.0E0_realk,xocc(l2),nb,w3,nor*no2,1.0E0_realk,sio4ptr,no2)
             else
                select case(s)
 #ifdef VAR_MPI
@@ -3914,7 +3914,7 @@ module cc_tools_module
      type(tensor), intent(inout) :: t1fock
      type(tensor) :: tmp,t1Dens
      logical, intent(in) :: sync
-     integer :: ord2(2), nb,no,nv
+     integer :: nb,no,nv
      real(realk), pointer :: w1(:), w2(:)
 
      nv=tensor_get_dims_idx(t1,1)
@@ -3925,36 +3925,31 @@ module cc_tools_module
      ! synchronize singles data on slaves
      if(sync)call tensor_sync_replicated(t1)
 #endif
-
+     
      ! get the T1 transformation matrices
      call tensor_cp_data(Cv,yv)
      call tensor_cp_data(Cv,xv)
-     ord2 = [1,2]
-     !call tensor_contract(-1.0E0_realk,Co,t1,[2],[2],1,1.0E0_realk,xv,ord2)
      call tensor_contract(xv,'xv(Ma)+=alpha*Co(Mi)t1(ai)',Co,t1,alpha=-1.0E0_realk)
 
      call tensor_cp_data(Co,yo)
      call tensor_cp_data(Co,xo)
-     !call tensor_contract(1.0E0_realk,Cv,t1,[2],[1],1,1.0E0_realk,yo,ord2)
-     call tensor_contract(yo,'yo(Ma)+=Cv(Ma)t1(ai)',Co,t1)
+     call tensor_contract(yo,'yo(Mi)+=Cv(Ma)t1(ai)',Cv,t1)
 
      !ONLY USE T1 PART OF THE DENSITY MATRIX AND THE FOCK 
 
      call tensor_init(t1Dens,[nb,nb],bg=mem_is_background_buf_init())
-     !call dgemm('n','n',nb,no,nv,1.0E0_realk,yv%elm1,nb,t1%elm1,nv,0.0E0_realk,t1fock%elm1,nb)
-     !call dgemm('n','t',nb,nb,no,1.0E0_realk,t1fock%elm1,nb,xo%elm1,nb,0.0E0_realk,w1,nb)
-     call tensor_init(tmp,[nb,nb],bg=mem_is_background_buf_init())
-     call tensor_contract(tmp, 'tmp(Mi)= Cv(Ma)t1(ai)',yv,t1)
-     call tensor_contract(t1Dens,'D(MN)=tmp(Mi)Co(Ni)',tmp,xo)
+     call tensor_init(tmp,[nb,no],bg=mem_is_background_buf_init())
+     call tensor_contract(tmp, 'tmp(Mi) = Cv(Ma) t1(ai)',yv,t1)
+     call tensor_contract(t1Dens,'D(MN) = tmp(Mi)Co(Ni)',tmp,xo)
      call tensor_free(tmp)
 
      w1 => tensor_get_data_ptr(t1Dens)
      w2 => tensor_get_data_ptr(t1fock)
      call II_get_fock_mat_full(DECinfo%output,DECinfo%output,MyLsItem%setting,nb,w1,.false.,w2)
-     !call daxpy(nb**2,1.0E0_realk,fock%elm1,1,t1fock%elm1,1)
      call tensor_free(t1Dens)
 
      call tensor_add(t1fock,1.0E0_realk,fock)
+
    end subroutine get_t1_matrices
 
 
