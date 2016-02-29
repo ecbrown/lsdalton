@@ -2772,6 +2772,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_crop_mat, &
             &labelttot= 'CCIT: CROP MATRIX     :', output = DECinfo%output, twall = time_solve_crop ) 
 
+      print *,"POST-HERE: 7"
          ! solve crop/diis equation
          !-------------------------
          call CalculateDIIScoefficientsII(nSS,B,c,DECinfo%PL>3)
@@ -2789,6 +2790,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
             call tensor_zero(t1_opt    )
          end if
 
+      print *,"POST-HERE: 8"
          if(use_doubles)then
             call tensor_minit(omega2_opt, ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os], bg=bg )
             call tensor_minit(t2_opt    , ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os], bg=bg )
@@ -2800,14 +2802,14 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
             ! mix singles
             if(use_singles) then
-               call tensor_add( omega1_opt, c(i), omega1(i) )
-               call tensor_add( t1_opt,     c(i), t1(i)     )
+               call tensor_add( omega1_opt, c(i), omega1(i), force_sync=(i==nSS) )
+               call tensor_add( t1_opt,     c(i), t1(i),     force_sync=(i==nSS) )
             end if
 
             ! mix doubles
             if(use_doubles)then
-               call tensor_add( omega2_opt, c(i), omega2(i) )
-               call tensor_add( t2_opt,     c(i), t2(i)     )
+               call tensor_add( omega2_opt, c(i), omega2(i), force_sync=(i==nSS) )
+               call tensor_add( t2_opt,     c(i), t2(i),     force_sync=(i==nSS) )
             end if
 
          end do
@@ -2914,12 +2916,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
          if(DECinfo%use_crop) then
             if(use_singles) then
-               call tensor_cp_data( omega1_opt, omega1(iter_idx) )
-               call tensor_cp_data( t1_opt,     t1(iter_idx)     )
+               call tensor_cp_data( omega1_opt, omega1(iter_idx), force_sync=.true. )
+               call tensor_cp_data( t1_opt,     t1(iter_idx),     force_sync=.true. )
             end if
             if(use_doubles) then
-               call tensor_cp_data( omega2_opt, omega2(iter_idx) )
-               call tensor_cp_data( t2_opt,     t2(iter_idx)     )
+               call tensor_cp_data( omega2_opt, omega2(iter_idx), force_sync=.true. )
+               call tensor_cp_data( t2_opt,     t2(iter_idx),     force_sync=.true. )
             end if
          end if
 
@@ -2937,8 +2939,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
                      call tensor_minit(t1(next),  ampl2_dims, local=local, Ttype=TT_DenseReplicatedTensor )
                   endif
                   call tensor_cp_data(t1_opt,t1(next))
-                  call tensor_add(t1(next),1.0E0_realk,omega1_prec)
+                  call tensor_add(t1(next),1.0E0_realk,omega1_prec, force_sync=.true.)
                   call tensor_free(omega1_prec)
+                  print *,"Singles ",tensor_norm(t1(next))
                end if
                if(use_doubles) then
                   omega2_prec = precondition_doubles(omega2_opt,oofock_prec,vvfock_prec,local)
@@ -2946,8 +2949,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
                      call tensor_minit(t2(next), ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os] )
                   endif
                   call tensor_cp_data(t2_opt,t2(next))
-                  call tensor_add(t2(next),1.0E0_realk,omega2_prec)
+                  call tensor_add(t2(next),1.0E0_realk,omega2_prec, force_sync=.true.)
                   call tensor_free(omega2_prec)
+                  print *,"Singles ",tensor_norm(t2(next))
                end if
 
             else
@@ -2956,14 +2960,14 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
                      call tensor_minit(t1(next), ampl2_dims, local=local, Ttype=TT_DenseReplicatedTensor )
                   endif
                   call tensor_cp_data(t1_opt,t1(next))
-                  call tensor_add(t1(next),1.0E0_realk,omega1_opt)
+                  call tensor_add(t1(next),1.0E0_realk,omega1_opt, force_sync=.true.)
                endif
                if(use_doubles) then
                   if(iter+1<=DECinfo%ccMaxDIIS.and..not.bg)then
                      call tensor_minit(t2(next), ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os] )
                   endif
                   call tensor_cp_data(t2_opt,t2(next))
-                  call tensor_add(t2(next),1.0E0_realk,omega2_opt)
+                  call tensor_add(t2(next),1.0E0_realk,omega2_opt, force_sync=.true.)
                end if
             end if
          end if

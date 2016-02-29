@@ -2022,7 +2022,7 @@ contains
 
              tile = tile + 1
 
-             nelms = product(tensor_get_actd(vvvo,tile))
+             nelms = tensor_get_actd(vvvo,tile)
              tile_size_tmp = nelms/((i8*nvirt)*(i8*nvirt**2))
 
              n = tile_size_tmp
@@ -2701,7 +2701,7 @@ contains
    
                 tile = tile + 1
    
-                nelms = product(tensor_get_actd(vovv,tile))
+                nelms = tensor_get_actd(vovv,tile)
                 tile_size_tmp = nelms/(nocc*(i8*nvirt**2))
    
                 n = tile_size_tmp

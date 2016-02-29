@@ -255,7 +255,7 @@ module cc_tools_module
          do check = 1,nfound
 
             ctile = founds(check)
-            tdim  = tensor_get_actd(t2,ctile)
+            tdim  = tensor_get_amtd(t2,ctile)
             nelms = product(tdim)
             call get_midx(ctile,mtile,tensor_get_ntpm(t2),tensor_get_mode(t2))
 
@@ -424,7 +424,7 @@ module cc_tools_module
          do check = 1,nfound
 
             ctile = founds(check)
-            tdim  = tensor_get_actd(t2,ctile)
+            tdim  = tensor_get_amtd(t2,ctile)
             nelms = product(tdim)
             call get_midx(ctile,mtile,tensor_get_ntpm(t2),tensor_get_mode(t2))
 
@@ -1690,7 +1690,9 @@ module cc_tools_module
                   call time_start_phase(PHASE_COMM, at=twork)
                   call tensor_buffer_spec_init(buf,wrk=w3)
                   call tensor_assoc(tmp,w2,[nv,nv,no,no])
+                  print *,infpar%lg_mynum,"adding one",tensor_norm(tmp)
                   call tensor_add(omega,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
+                  call tensor_flush_win(omega)
                   call tensor_deassoc(tmp)
                   call tensor_buffer_spec_free(buf)
                   call time_start_phase(PHASE_WORK, at=tcomm)
@@ -1796,7 +1798,9 @@ module cc_tools_module
                      call time_start_phase(PHASE_COMM, at=twork)
                      call tensor_buffer_spec_init(buf,wrk=w3)
                      call tensor_assoc(tmp,w2,[nv,nv,no,no])
+                     print *,infpar%lg_mynum,"adding two",tensor_norm(tmp)
                      call tensor_add(omega,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
+                     call tensor_flush_win(omega)
                      call tensor_deassoc(tmp)
                      call tensor_buffer_spec_free(buf)
                      call time_start_phase(PHASE_WORK, at=tcomm)
@@ -1883,6 +1887,7 @@ module cc_tools_module
                call tensor_buffer_spec_init(buf,wrk=w3)
                call tensor_assoc(tmp,w2,[no2,no2,no,no])
                call tensor_add(sio4,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
+               call tensor_flush_win(sio4)
                call tensor_deassoc(tmp)
                call tensor_buffer_spec_free(buf)
                if( alloc_in_dummy )then
@@ -1982,6 +1987,7 @@ module cc_tools_module
                   call tensor_buffer_spec_init(buf,wrk=w3)
                   call tensor_assoc(tmp,w2,[no2,no2,no,no])
                   call tensor_add(sio4,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
+                  call tensor_flush_win(sio4)
                   call tensor_buffer_spec_free(buf)
                   call tensor_deassoc(tmp)
                   if(alloc_in_dummy)then

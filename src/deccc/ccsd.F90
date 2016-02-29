@@ -1517,8 +1517,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call time_start_phase(PHASE_COMM, at = time_init_work )
 
         call tensor_ainit( u2,[nv,nv,no,no],local=local,Ttype=TT_TiledDistributedTensor,tdim=[vs,vs,os,os],bg=use_bg_buf)
-        call tensor_add( u2,  2.0E0_realk, t2, a = 0.0E0_realk, order=[2,1,3,4] )
-        call tensor_add( u2, -1.0E0_realk, t2, order=[2,1,4,3] )
+        call tensor_cp_data(t2,u2,order=[2,1,3,4])
+        call tensor_scale(u2,2.0E0_realk)
+        call tensor_add( u2, -1.0E0_realk, t2, order=[2,1,4,3],force_sync=.true. )
 
         if(alloc_in_dummy.and.(scheme/=1.or.DIL_LOCK_OUTSIDE)) then
             call tensor_lock_wins(u2,'s',all_nodes = .true.)
@@ -1618,7 +1619,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      endif
 
-
      !zero the matrix
      !OMP WORKSHARE
      Had = 0.0E0_realk
@@ -1648,6 +1648,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call get_tpl_and_tmi(t2,tpl,tmi)
 
      if(print_debug)then
+        call print_norm(t2, " NORM(t2)    :",print_=(lg_me==0))
         call print_norm(tpl," NORM(tpl)   :",print_=(lg_me==0))
         call print_norm(tmi," NORM(tmi)   :",print_=(lg_me==0))
      endif
@@ -1895,7 +1896,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               call time_start_phase(PHASE_COMM, at = time_intloop_work )
               if(gammaB/=1)then
                  if(alloc_in_dummy) then
-                    call lsmpi_win_flush(tensor_get_win(omega2,1),local=.false.)
+                    !call lsmpi_win_flush(tensor_get_win(omega2,1),local=.false.)
+                    call tensor_flush_win(omega2,local=.false.)
                  else
                     if(lock_outside) call tensor_unlock_wins(omega2,.true.)
                  endif
@@ -1938,7 +1940,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               !AS LONG AS THE INTEGRALS ARE WRITTEN IN W1 we might unlock here
               if(gammaB /= 1)then
                  if( alloc_in_dummy )then
-                    call lsmpi_win_flush(tensor_get_win(omega2,1),local=.false.)
+                    !call lsmpi_win_flush(tensor_get_win(omega2,1),local=.false.)
+                    call tensor_flush_win(omega2,local=.false.)
                  else
                     if( lock_outside )call tensor_unlock_wins(omega2,.true.)
                  endif
@@ -1948,7 +1951,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               call tensor_convert(u2,w2%d,buf=buf)
               call tensor_buffer_spec_free(buf)
 
-              if( alloc_in_dummy )call lsmpi_win_flush(tensor_get_win(u2,1),local=.true.)
+              !if( alloc_in_dummy )call lsmpi_win_flush(tensor_get_win(u2,1),local=.true.)
+              if( alloc_in_dummy )call tensor_flush_win(u2,local=.false.)
 
               call time_start_phase(PHASE_WORK, at = time_intloop_comm)
 
@@ -2046,7 +2050,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef VAR_MPI
         !AS LONG AS THE INTEGRALS ARE WRITTEN IN W1 we might unlock here
         if( alloc_in_dummy )then
-           if(scheme==2.or.(scheme==1.and.DIL_LOCK_OUTSIDE)) call lsmpi_win_flush(tensor_get_win(omega2,1),local=.true.)
+           !if(scheme==2.or.(scheme==1.and.DIL_LOCK_OUTSIDE)) call lsmpi_win_flush(tensor_get_win(omega2,1),local=.true.)
+           if(scheme==2.or.(scheme==1.and.DIL_LOCK_OUTSIDE)) call tensor_flush_win(omega2,local=.false.)
         else
            if(lock_outside.and.scheme==2) call tensor_unlock_wins(omega2,.true.)
         endif
@@ -2105,6 +2110,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               call tensor_assoc(tmp,w2%d,[nv,no,no,nv])
               call tensor_add(gvvooa,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
               call tensor_deassoc(tmp)
+              call tensor_flush_win(gvvooa)
               call tensor_buffer_spec_free(buf)
               call time_start_phase(PHASE_WORK, at = time_intloop_comm)
            elseif(scheme==1) then !`DIL: Tensor contraction 2
@@ -2181,7 +2187,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               if( .not. alloc_in_dummy.and.lock_outside )call tensor_lock_wins(gvoova,'s',mode)
               call tensor_buffer_spec_init(buf,wrk=w3%d)
               call tensor_assoc(tmp,w2%d,[nv,no,nv,no])
-              call tensor_add(gvoova,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
+              call tensor_add(gvoova,1.0E0_realk,tmp,DataAsync=.true.)
+              call tensor_flush_win(gvoova)
               call tensor_deassoc(tmp)
               call tensor_buffer_spec_free(buf)
               call time_start_phase(PHASE_WORK, at = time_intloop_comm)
@@ -2248,8 +2255,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         if( Ccmodel>MODEL_CC2 )then
            if( alloc_in_dummy )then
               if(scheme==3.or.scheme==2.or.(scheme==1.and.DIL_LOCK_OUTSIDE))then
-                 call lsmpi_win_flush(tensor_get_win(gvvooa,1),local=.true.)
-                 call lsmpi_win_flush(tensor_get_win(gvoova,1),local=.true.)
+                 !call lsmpi_win_flush(tensor_get_win(gvvooa,1),local=.true.)
+                 !call lsmpi_win_flush(tensor_get_win(gvoova,1),local=.true.)
+                 call tensor_flush_win(gvvooa,local=.false.)
+                 call tensor_flush_win(gvoova,local=.false.)
               endif
            else
               if((scheme==2.or.scheme==3) .and. lock_outside)then
@@ -2320,12 +2329,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               call dgemm('t','t',no,no*no*no,la,1.0E0_realk,xo(fa),nb,w2%d,no*no*no,0.0E0_realk,w3%d,no) !`DIL: w2,w3 in use
               if(.not.alloc_in_dummy)call tensor_lock_wins(sio4,'s',mode)
               call tensor_buffer_spec_init(buf,wrk=w2%d)
-              call tensor_assoc(tmp,w2%d,[no,no,no,no])
-              call tensor_add(sio4,1.0E0_realk,tmp,order = [1,2,3,4],buf=buf,DataAsync=.true.) !`DIL: w3,w2 in use
+              call tensor_assoc(tmp,w3%d,[no,no,no,no])
+              call tensor_add(sio4,1.0E0_realk,tmp,buf=buf,DataAsync=.true.) !`DIL: w3,w2 in use
+              call tensor_flush_win(sio4)
               call tensor_buffer_spec_free(buf)
               call tensor_deassoc(tmp)
               if( alloc_in_dummy )then
-                 call lsmpi_win_flush(tensor_get_win(sio4,1),local=.true.)
+                 !call lsmpi_win_flush(tensor_get_win(sio4,1),local=.true.)
+                 call tensor_flush_win(sio4,local=.false.)
               else
                  call tensor_unlock_wins(sio4,.true.)
               endif
@@ -2444,7 +2455,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_COMM, at = time_intloop_work )
            call tensor_buffer_spec_init(buf,wrk=w0%d)
            call tensor_assoc(tmp,w2%d,[nv,nv,no,no])
+           print *,"adding",tensor_norm(tmp)
            call tensor_add(omega2,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
+           call tensor_flush_win(omega2)
            call tensor_buffer_spec_free(buf)
            call tensor_deassoc(tmp)
            call time_start_phase(PHASE_WORK, at = time_intloop_comm )
@@ -3429,45 +3442,37 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         ! Get virt=virt t1 fock into tensor format
         call tensor_init(E1,[nv,nv],bg=bg); call tensor_convert(qqf,E1)
 
-        !call dgemm('n','n',nv,nv,nb,-1.0E0_realk,Had,nv,yv,nb,1.0E0_realk,E1%elm1,nv)
         if (Ccmodel>MODEL_CC2)then
            call tensor_assoc(tHad,Had,[nv,nb]); call tensor_assoc(tyv, yv, [nb,nv])
            call tensor_contract(E1,'E1(ab)+=alpha*Had(aM)yv(Mb)',tHad,tyv,alpha=-1.0E0_realk)
            call tensor_deassoc( tHad ); call tensor_deassoc( tyv )
         endif
-        !ord = [1,4,2,3]
-        !call tensor_contract( 1.0E0_realk,t2,E1,[2],[2],1,1.0E0_realk,omega2,ord)
-        call tensor_contract(omega2,'Omega2(abij)+=t2(acij)E1(bc)',t2,E1)
+        call tensor_contract(omega2,'Omega2(abij)+=t2(acij)E1(bc)',t2,E1,force_sync=.true.)
         call tensor_free(E1)
 
 
         ! Get occ-occ t1 fock into tensor format
         call tensor_init(E2,[no,no],bg=bg); call tensor_convert(ppf,E2)
 
-        !call dgemm('t','n',no,no,nb,1.0E0_realk,xo,nb,Gbi,nb,1.0E0_realk,E2%elm1,no)
         if (Ccmodel>MODEL_CC2)then
-           call tensor_assoc(tGbi,Gbi,[no,nb]); call tensor_assoc(txo, xo, [nb,no])
-           call tensor_contract(E2,'E2(ki)+=xo(Mk)Gbi(Mi)',txo,tGbi)
+           call tensor_assoc(tGbi,Gbi,[nb,no]); call tensor_assoc(txo, xo, [nb,no])
+           call tensor_contract(E2,'E2(kj)+=xo(Mk)Gbi(Mj)',txo,tGbi)
            call tensor_deassoc( tGbi ); call tensor_deassoc( txo )
         endif
-        !ord = [1,2,3,4]
-        !call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord, force_sync=.true.)
-        call tensor_contract(omega2,'Omega2(abij)+=t2(abik)E2(ki)',t2,E2, force_sync=.true.)
+        call tensor_contract(omega2,'Omega2(abij)+=alpha*t2(abik)E2(kj)',t2,E2, alpha=-1.0E0_realk,force_sync=.true.)
         call tensor_free(E2)
         call tensor_unlock_local_wins(omega2)
 
 
         !INTRODUCE PERMUTATION
         call tensor_init(Pijab_om2,omega2)
-        call tensor_add(omega2,1.0E0_realk,Pijab_om2, order = [2,1,4,3])
-        call lsmpi_barrier(infpar%lg_comm)
+        call tensor_add(omega2,1.0E0_realk,Pijab_om2,order=[2,1,4,3],force_sync=.true.)
         call tensor_free(Pijab_om2)
 
         call tensor_switch_access( omega2 )
         call tensor_switch_access( t2     )
 #endif
      endif
-
 
      call time_start_phase(PHASE_WORK, at = tw)
   end subroutine calculate_E2_and_permute
@@ -6779,7 +6784,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            !DEBUG PRINT NORM OMEGA
 #ifdef VAR_MPI
            if(.not.local)then
-              if(tensor_get_win_locked(omega2,1))call lsmpi_win_flush(tensor_get_win(omega2,1))
+              !if(tensor_get_win_locked(omega2,1))call lsmpi_win_flush(tensor_get_win(omega2,1))
+              if(tensor_get_win_locked(omega2,1))call tensor_flush_win(omega2)
            endif
 #endif
            call print_norm(omega2," NORM(omega2):",print_ = (me==0))
@@ -6787,7 +6793,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            !DEBUG PRINT NORM GOVOV
 #ifdef VAR_MPI
            if(.not.local)then
-              if(tensor_get_win_locked(govov,1))call lsmpi_win_flush(tensor_get_win(govov,1))
+              !if(tensor_get_win_locked(govov,1))call lsmpi_win_flush(tensor_get_win(govov,1))
+              if(tensor_get_win_locked(govov,1))call tensor_flush_win(govov)
            endif
 #endif
             call print_norm(govov," NORM(govov):",print_ = (me==0))
@@ -6796,7 +6803,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               !DEBUG PRINT NORM GVVOO
 #ifdef VAR_MPI
               if(.not.local.and..not.scheme==4)then
-                 if(tensor_get_win_locked(gvvooa,1))call lsmpi_win_flush(tensor_get_win(gvvooa,1))
+                 !if(tensor_get_win_locked(gvvooa,1))call lsmpi_win_flush(tensor_get_win(gvvooa,1))
+                 if(tensor_get_win_locked(gvvooa,1))call tensor_flush_win(gvvooa,1)
               endif
 #endif
               call print_norm(gvvooa," NORM(gvvoo):",print_ = (me==0))
@@ -6804,7 +6812,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               !DEBUG PRINT NORM GVOOV
 #ifdef VAR_MPI
               if(.not.local.and..not.scheme==4)then
-                 if(tensor_get_win_locked(gvoova,1))call lsmpi_win_flush(tensor_get_win(gvoova,1))
+                 !if(tensor_get_win_locked(gvoova,1))call lsmpi_win_flush(tensor_get_win(gvoova,1))
+                 if(tensor_get_win_locked(gvoova,1))call tensor_flush_win(gvoova)
               endif
 #endif
               call print_norm(gvoova," NORM(gvoov):",print_ = (me==0))
@@ -6814,7 +6823,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         if(print_debug.and.ccmodel>MODEL_CC2)then
 #ifdef VAR_MPI
            if(.not.local)then
-              if(tensor_get_win_locked(omega2,1))call lsmpi_win_flush(tensor_get_win(omega2,1))
+              !if(tensor_get_win_locked(omega2,1))call lsmpi_win_flush(tensor_get_win(omega2,1))
+              if(tensor_get_win_locked(omega2,1))call tensor_flush_win(omega2)
            endif
 #endif
            call print_norm(omega2," NORM(omega2 after B2.2):",print_ = (me==0))
@@ -6823,7 +6833,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         if(print_debug.and.ccmodel>MODEL_CC2)then
 #ifdef VAR_MPI
            if(.not.local)then
-              if(tensor_get_win_locked(omega2,1))call lsmpi_win_flush(tensor_get_win(omega2,1))
+              !if(tensor_get_win_locked(omega2,1))call lsmpi_win_flush(tensor_get_win(omega2,1))
+              if(tensor_get_win_locked(omega2,1))call tensor_flush_win(omega2)
            endif
 #endif
            call print_norm(omega2," NORM(omega2 after CND):",print_=(me==0))

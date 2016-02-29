@@ -1378,7 +1378,6 @@ contains
     !print *, infpar%lg_mynum,"comming",master
     if(master) call ls_mpibcast(CCSDSLV4E2,infpar%master,infpar%lg_comm)
     
-    call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
     call tensor_buffer(no,root=infpar%master,comm=infpar%lg_comm)
     call tensor_buffer( nv )
     call tensor_buffer( nb )
