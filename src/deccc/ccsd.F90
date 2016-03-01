@@ -2110,7 +2110,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               call tensor_assoc(tmp,w2%d,[nv,no,no,nv])
               call tensor_add(gvvooa,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
               call tensor_deassoc(tmp)
-              call tensor_flush_win(gvvooa)
               call tensor_buffer_spec_free(buf)
               call time_start_phase(PHASE_WORK, at = time_intloop_comm)
            elseif(scheme==1) then !`DIL: Tensor contraction 2
@@ -2187,8 +2186,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               if( .not. alloc_in_dummy.and.lock_outside )call tensor_lock_wins(gvoova,'s',mode)
               call tensor_buffer_spec_init(buf,wrk=w3%d)
               call tensor_assoc(tmp,w2%d,[nv,no,nv,no])
-              call tensor_add(gvoova,1.0E0_realk,tmp,DataAsync=.true.)
-              call tensor_flush_win(gvoova)
+              call tensor_add(gvoova,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
               call tensor_deassoc(tmp)
               call tensor_buffer_spec_free(buf)
               call time_start_phase(PHASE_WORK, at = time_intloop_comm)
@@ -2255,10 +2253,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         if( Ccmodel>MODEL_CC2 )then
            if( alloc_in_dummy )then
               if(scheme==3.or.scheme==2.or.(scheme==1.and.DIL_LOCK_OUTSIDE))then
-                 !call lsmpi_win_flush(tensor_get_win(gvvooa,1),local=.true.)
-                 !call lsmpi_win_flush(tensor_get_win(gvoova,1),local=.true.)
-                 call tensor_flush_win(gvvooa,local=.false.)
-                 call tensor_flush_win(gvoova,local=.false.)
+                 call tensor_flush_win(gvvooa,local=.true.)
+                 call tensor_flush_win(gvoova,local=.true.)
               endif
            else
               if((scheme==2.or.scheme==3) .and. lock_outside)then
@@ -2455,9 +2451,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_COMM, at = time_intloop_work )
            call tensor_buffer_spec_init(buf,wrk=w0%d)
            call tensor_assoc(tmp,w2%d,[nv,nv,no,no])
-           print *,"adding",tensor_norm(tmp)
            call tensor_add(omega2,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
-           call tensor_flush_win(omega2)
            call tensor_buffer_spec_free(buf)
            call tensor_deassoc(tmp)
            call time_start_phase(PHASE_WORK, at = time_intloop_comm )
@@ -3543,8 +3537,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      !Build C intermediate
      ord = [2,3,1,4]
-     ord = [3,1,2,4]
-     call tensor_add(Coovv,1.0E0_realk,gvvoo, a = 0.0E0_realk, order = ord)
+     call tensor_cp_data(gvvoo,Coovv,order=ord,force_sync=.true.)
      ord = [3,2,1,4]
      call tensor_contract(-0.5E0_realk,t2,govov,[2,3],[2,3],2,1.0E0_realk,Coovv,ord,force_sync=.true.)
 
@@ -3566,9 +3559,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call tensor_unlock_local_wins(O_pre)
 
      !add in permutations (1+0.5P_ij)
-     call tensor_add(omega2,1.0E0_realk,O_pre)
+     call tensor_add(omega2,1.0E0_realk,O_pre,force_sync=.true.)
      ord = [1,2,4,3]
-     call tensor_add(omega2,0.5E0_realk,O_pre,order=ord)
+     call tensor_add(omega2,0.5E0_realk,O_pre,order=ord,force_sync=.true.)
 
      !synchronize
      call tensor_free(O_pre)
@@ -3587,13 +3580,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !careful gvvoo is ordered as (aijb) and gvoov is ordered as (ajbi) 
      !ord = [1,4,2,3]
      ord = [1,3,4,2]
-     call tensor_add(Dvoov, 2.0E0_realk,gvoov, a = 0.0E0_realk, order = ord)
+     call tensor_add(Dvoov, 2.0E0_realk,gvoov, a = 0.0E0_realk, order = ord,force_sync=.true.)
      ord = [1,3,2,4]
-     call tensor_add(Dvoov,-1.0E0_realk,gvvoo, order = ord)
+     call tensor_add(Dvoov,-1.0E0_realk,gvvoo, order = ord,force_sync=.true.)
 
      ord = [1,4,3,2]
-     call tensor_add(Lovov, 2.0E0_realk,govov, a = 0.0E0_realk)
-     call tensor_add(Lovov,-1.0E0_realk,govov,order = ord )
+     call tensor_add(Lovov, 2.0E0_realk,govov, a = 0.0E0_realk,force_sync=.true.)
+     call tensor_add(Lovov,-1.0E0_realk,govov,order = ord ,force_sync=.true.)
      call tensor_unlock_local_wins(Lovov)
 
      !u2 is saved as (baij) 
@@ -3621,7 +3614,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call tensor_unlock_local_wins(O_pre)
 
      !add in permutations P_ij^ab (1+0.5P_ij)
-     call tensor_add(omega2,1.0E0_realk,O_pre)
+     call tensor_add(omega2,1.0E0_realk,O_pre,force_sync=.true.)
 
 
      !call tensor_unlock_wins(omega2,.true.)

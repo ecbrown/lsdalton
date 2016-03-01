@@ -1690,9 +1690,7 @@ module cc_tools_module
                   call time_start_phase(PHASE_COMM, at=twork)
                   call tensor_buffer_spec_init(buf,wrk=w3)
                   call tensor_assoc(tmp,w2,[nv,nv,no,no])
-                  print *,infpar%lg_mynum,"adding one",tensor_norm(tmp)
                   call tensor_add(omega,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
-                  call tensor_flush_win(omega)
                   call tensor_deassoc(tmp)
                   call tensor_buffer_spec_free(buf)
                   call time_start_phase(PHASE_WORK, at=tcomm)
@@ -1728,7 +1726,7 @@ module cc_tools_module
             if( lock_outside .and. (s==2.or.s==1) )then
                call time_start_phase(PHASE_COMM, at=twork)
                if( alloc_in_dummy )then
-                  call lsmpi_win_flush(tensor_get_win(omega,1),local=.true.)
+                  call tensor_flush_win(omega,local=.true.)
                else
                   call tensor_unlock_wins(omega,.true.)
                endif
@@ -1798,9 +1796,7 @@ module cc_tools_module
                      call time_start_phase(PHASE_COMM, at=twork)
                      call tensor_buffer_spec_init(buf,wrk=w3)
                      call tensor_assoc(tmp,w2,[nv,nv,no,no])
-                     print *,infpar%lg_mynum,"adding two",tensor_norm(tmp)
                      call tensor_add(omega,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
-                     call tensor_flush_win(omega)
                      call tensor_deassoc(tmp)
                      call tensor_buffer_spec_free(buf)
                      call time_start_phase(PHASE_WORK, at=tcomm)
@@ -1830,7 +1826,7 @@ module cc_tools_module
          if(lock_outside.and.(s==2.or.s==1))then
             call time_start_phase(PHASE_COMM, at=twork)
             if( alloc_in_dummy )then
-               call lsmpi_win_flush(tensor_get_win(omega,1),local=.true.)
+               call tensor_flush_win(omega,local=.true.)
             else
                call tensor_unlock_wins(omega,.true.)
             endif
@@ -1887,11 +1883,10 @@ module cc_tools_module
                call tensor_buffer_spec_init(buf,wrk=w3)
                call tensor_assoc(tmp,w2,[no2,no2,no,no])
                call tensor_add(sio4,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
-               call tensor_flush_win(sio4)
                call tensor_deassoc(tmp)
                call tensor_buffer_spec_free(buf)
                if( alloc_in_dummy )then
-                  call lsmpi_win_flush(tensor_get_win(sio4,1),local=.true.)
+                  call tensor_flush_win(sio4,local=.true.)
                else
                   if( lock_outside )call tensor_unlock_wins(sio4,.true.)
                endif
@@ -1987,11 +1982,10 @@ module cc_tools_module
                   call tensor_buffer_spec_init(buf,wrk=w3)
                   call tensor_assoc(tmp,w2,[no2,no2,no,no])
                   call tensor_add(sio4,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
-                  call tensor_flush_win(sio4)
                   call tensor_buffer_spec_free(buf)
                   call tensor_deassoc(tmp)
                   if(alloc_in_dummy)then
-                     call lsmpi_win_flush(tensor_get_win(sio4,1),local=.true.)
+                     call tensor_flush_win(sio4,local=.true.)
                   else
                      if( lock_outside )call tensor_unlock_wins(sio4,.true.)
                   endif
