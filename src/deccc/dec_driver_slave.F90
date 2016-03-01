@@ -368,7 +368,7 @@ contains
     real(realk) :: tot_work_time, tot_comm_time, tot_idle_time
     real(realk) :: test_work_time, test_comm_time, test_idle_time, test_master, testtime
     real(realk) :: t1cpuacc, t2cpuacc, t1wallacc, t2wallacc, mwork, midle, mcomm
-    real(realk) :: flops,gpu_flops
+    real(realk) :: flops,gpu_flops,localload
     real(realk), pointer :: slave_times(:)
     integer(kind=ls_mpik) :: master
     logical :: dividegroup
@@ -694,8 +694,14 @@ contains
           singlejob%dofragopt(1) = jobs%dofragopt(job)
           singlejob%ntasks(1)    = ntasks
 
-          print '(X,a,i5,a,i8,g14.6)', 'Slave ', infpar%mynum, ' is done with  job/time ', &
-               & job, singlejob%LMtime(1)
+          print '(X,a,i5,a,i8,g14.6,i4)', 'Slave ', infpar%mynum, ' is done with  job/time/slotsize ', &
+               & job, singlejob%LMtime(1), singlejob%nslaves(1)
+          if(DECinfo%PL>0)then
+             localload = (jobs%workt(i)+jobs%commt(i))/(jobs%LMtime(i)*jobs%nslaves(i))
+             print '(X,a,i5,a,i8,g14.6,i4)', 'Local Load1 ', localload
+             localload = (jobs%workt(i))/(jobs%LMtime(i)*jobs%nslaves(i))
+             print '(X,a,i5,a,i8,g14.6,i4)', 'Local Load2 ', localload
+          endif
 
           call mem_dealloc(slave_times)
           slave_times => null() 
