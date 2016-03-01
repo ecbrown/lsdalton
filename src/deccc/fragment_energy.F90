@@ -4758,8 +4758,8 @@ end subroutine AddF12CcouplingCorrection
      if (DECinfo%lofex%list==4) then
 
         do j=1,norb
-           ! if measure smaller than threshold and enough orbs are included, exit
-           if ((priority_list(j)<DECinfo%lofex%list_thres) .and. (nincl>norb_in_mos)) exit
+           ! if measure larger than threshold and enough orbs are included, exit
+           if ((priority_list(j)>DECinfo%lofex%list_thres) .and. (nincl>norb_in_mos)) exit
 
            ! else include orbital to MOS:
            k=track_ntos(j)
