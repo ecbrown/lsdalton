@@ -13,6 +13,8 @@ use typedef, only: typedef_init_setting, getNbasis, PRINT_MOLECULEINFO,&
      & daltoninput_set_default
 use dec_typedef_module
 use lattice_type, only: lvec_list_t
+use wannier_types, only: wannier_config
+use wannier_settings, only: wanniertypes_set_default 
 use lattice_vectors, only: pbc_setup_default
 use basis_type, only: copy_basissetinfo, free_basissetinfo,&
      & freeBrakebasinfo,initBrakebasinfo,&
@@ -149,7 +151,6 @@ logical              :: dodft
 logical              :: doDEC
 !> should we print to output file
 LOGICAL              :: doprint
-TYPE(lvec_list_t)    :: latt_config
 !
 TYPE(BASISSETLIBRARYITEM) :: LIBRARY(nBasisBasParam)
 integer              :: LUCME,IDUMMY,I
@@ -160,6 +161,8 @@ real(realk)          :: TIME_AUXBUILD_BASIS,TIME_READ_MOL,TSTART
 Integer              :: numAtoms, numNodes
 integer,pointer :: atoms(:)
 logical              :: lopen
+TYPE(lvec_list_t)    :: latt_config
+TYPE(wannier_config)    :: wconf
 LUCME=-1
 !CAREFUL
 
@@ -197,9 +200,11 @@ IF(intinp%DALTON%TIMINGS) CALL LSTIMER('READ DALTONFILE',TIM1,TIM2,LUPRI)
 !*
 !*************************************************
 call pbc_setup_default(latt_config)
+  call wanniertypes_set_default(wconf)
+
 CALL READ_MOLFILE_AND_BUILD_MOLECULE(LUPRI,intinp%MOLECULE,LIBRARY,doprint,&
      & intinp%dalton%molprint,intinp%dalton%DoSpherical,intinp%dalton%basis,&
-     & latt_config,intinp%dalton%atombasis)
+     & latt_config,wconf,intinp%dalton%atombasis)
 IF(.NOT.intinp%dalton%DoSpherical)THEN
    !use Cartesian Ecoefficients for Cartesian basis functions. 
    intinp%DALTON%HermiteEcoeff = .FALSE.
