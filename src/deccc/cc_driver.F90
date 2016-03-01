@@ -2118,7 +2118,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    type(tensor), pointer :: t1(:),omega1(:)
    type(tensor) :: omega1_opt, t1_opt, omega1_prec
    type(tensor) :: omega2_opt, t2_opt, omega2_prec, u
-   type(tensor) :: xo,yo,xv,yv,h1
+   type(tensor) :: xo,yo,xv,yv,h1, m2int
    type(tensor) :: Lmo, Co_orig, Cv_orig
    real(realk)             :: test_norm,two_norm_total, one_norm_total,one_norm1, one_norm2, prev_norm, s_norm, d_norm
    real(realk), pointer    :: B(:,:),c(:)
@@ -2146,7 +2146,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    logical                :: restart, restart_from_converged,collective,use_singles,use_doubles
    logical                :: vovo_avail, trafo_vovo, trafo_m4, trafo_m2,bg_was_init, bg
    logical                :: diag_oo_block, diag_vv_block, prec, prec_not1, prec_in_b
-   character(4)           :: atype
+   character(4)           :: atype, m2_orig_atype
    character              :: intspec(5)
 
    call time_start_phase(PHASE_WORK, twall = ttotstart_wall, tcpu = ttotstart_cpu )
@@ -2430,6 +2430,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       Cv_b2 => Cv_f
 
       fock_ => fock_f
+
+      m2_orig_atype = m2%atype
+      call tensor_minit(m2int,tensor_get_dims(m2),tensor_get_mode(m2),local=local,atype='REAR')
+      call tensor_cp_data(m2,m2int)
+      call tensor_free(m2)
+      call print_norm(m2int,"M1 AFTER COPY",print_=.true.)
    case default
       call lsquit("ERROR(ccsolver_par):unknown jobid",-1)
    end select
@@ -2554,7 +2560,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    !transform input to the diagonal basis!
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
    !if(trafo_m2)   call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=m2%elm1)
-   if(trafo_m2)   call tensor_transform_basis([Uo,Uv],2,[ m2   ], [[2,1]    ], [[1,1]    ], 2, 1,bg=bg_was_init)
+   print *,"found Trafo_m2",trafo_m2
+   if(trafo_m2)then
+      call tensor_transform_basis([Uo,Uv],2,[ m2int   ], [[2,1]    ], [[1,1]    ], 2, 1,bg=bg_was_init)
+      call tensor_sync_replicated(m2int)
+   endif
+   
    if(trafo_m4)   call tensor_transform_basis([Uo,Uv],2,[ m4   ], [[2,1,2,1]], [[1,1,1,1]], 4, 1,bg=bg_was_init)
    if(trafo_vovo) call tensor_transform_basis([Uo,Uv],2,[ VOVO ], [[2,1,2,1]], [[1,1,1,1]], 4, 1,bg=bg_was_init)
 
@@ -2772,7 +2783,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          !-------------------------------------------------------------
          call ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv, &
             & oofock_prec,vvfock_prec,xo,xv,yo,yv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up,MOinfo,mo_ccsd, &
-            & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,focc,fvirt,frag=frag,m2=m2,m4=m4,ec=ccenergy)
+            & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,focc,fvirt,frag=frag,m2=m2int,m4=m4,ec=ccenergy)
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_residual, &
             &labelttot= 'CCIT: RESIDUAL        :', output = DECinfo%output, twall = time_crop_mat ) 
@@ -2970,6 +2981,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
                   endif
                   call tensor_cp_data(t1_opt,t1(next))
                   call tensor_add(t1(next),1.0E0_realk,omega1_opt)
+                  if( .not. local) call tensor_sync_replicated(t1(next))
                endif
                if(use_doubles) then
                   if(iter+1<=DECinfo%ccMaxDIIS.and..not.bg)then
@@ -3197,7 +3209,13 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    endif
 
    !if(trafo_m2) call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=m2%elm1 )
-   if(trafo_m2) call tensor_transform_basis([Uo,Uv],2, [m2], [[2,1]], [[2,2]], 2, 1)
+   if(trafo_m2) call tensor_transform_basis([Uo,Uv],2, [m2int], [[2,1]], [[2,2]], 2, 1)
+   if( JOB==SOLVE_MULTIPLIERS)then
+        
+      call tensor_minit(m2,tensor_get_dims(m2int),tensor_get_mode(m2int),local=local,atype=m2_orig_atype)
+      call tensor_cp_data(m2int,m2)
+      call tensor_free(m2int)
+   endif
    if(trafo_m4) call tensor_transform_basis([Uo,Uv],2, [m4], [[2,1,2,1]], [[2,2,2,2]], 4, 1, bg=bg_was_init)
 
    if(fragment_job.and.use_pnos)then
@@ -3620,23 +3638,23 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
 
          if(DECinfo%simple_multipler_residual)then
             !FIXME: remove this dirty workaround due to the noddy implementation
-            call tensor_minit(o2,[nv,no,nv,no],4)
-            call tensor_zero(o2)
-            call tensor_minit(tl2,[nv,no,nv,no],4)
-            call tensor_cp_data(t2(use_i),tl2,order=[1,3,2,4])
-            call tensor_minit(ml4,[nv,no,nv,no],4)
-            call tensor_cp_data(m4,ml4)
-            call get_ccsd_multipliers_simple(omega1(use_i)%elm2,o2%elm4,m2%elm2&
-               &,ml4%elm4,t1(use_i)%elm2,tl2%elm4,t1fock%elm2,xo%elm2,yo%elm2,xv%elm2,yv%elm2&
-               &,no,nv,nb,MyLsItem)
-            !call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4])
-      !DEBUG DEBUG DEBUG
-      !call print_norm(m1,"m1 right 1:",print_=.true.)
-      call print_norm(o2,"o2 right 1:",print_=.true.)
-      !DEBUG DEBUG DEBUG
-            call tensor_free(o2)
-            call tensor_free(tl2)
-            call tensor_free(ml4)
+!            call tensor_minit(o2,[nv,no,nv,no],4)
+!            call tensor_zero(o2)
+!            call tensor_minit(tl2,[nv,no,nv,no],4)
+!            call tensor_cp_data(t2(use_i),tl2,order=[1,3,2,4])
+!            call tensor_minit(ml4,[nv,no,nv,no],4)
+!            call tensor_cp_data(m4,ml4)
+!            call get_ccsd_multipliers_simple(omega1(use_i)%elm2,o2%elm4,m2%elm2&
+!               &,ml4%elm4,t1(use_i)%elm2,tl2%elm4,t1fock%elm2,xo%elm2,yo%elm2,xv%elm2,yv%elm2&
+!               &,no,nv,nb,MyLsItem)
+!            !call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4])
+!      !DEBUG DEBUG DEBUG
+!      !call print_norm(m1,"m1 right 1:",print_=.true.)
+!      call print_norm(o2,"o2 right 1:",print_=.true.)
+!      !DEBUG DEBUG DEBUG
+!            call tensor_free(o2)
+!            call tensor_free(tl2)
+!            call tensor_free(ml4)
 
             vs = t2(use_i)%tdim(1)
             os = t2(use_i)%tdim(4)
@@ -3645,9 +3663,11 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             call tensor_minit(o2, [nv,no,nv,no],4,tdims=[vs,os,vs,os],atype=t2(use_i)%atype)
             call tensor_cp_data(t2(use_i),tl2,order=[1,3,2,4])
             call tensor_zero(o2)
+
             call get_ccsd_multipliers_parallel(omega1(use_i),o2,iajb,m2&
                 &,m4,t1(use_i),tl2,t1fock,xo,yo,xv,yv&
                 &,no,nv,nb,iter,MyLsItem)
+
             call tensor_free(tl2)
             call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4])
             call tensor_free(o2)
@@ -3662,7 +3682,18 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
          endif
 
          !DEBUG DEBUG DEBUG
-         print *,'Safely left get_ccsd_multipliers_parallel!'
+         print *,'Safely left get_ccsd_multipliers_parallel!',m2%access_type,AT_MASTER_ACCESS
+         print *,'Doubles',m4%access_type,AT_MASTER_ACCESS
+         print *,'mult 2',t2(use_i)%access_type,AT_MASTER_ACCESS
+         print *,'mult 1',t1(use_i)%access_type,AT_MASTER_ACCESS
+         print *,'res 2',omega2(use_i)%access_type,AT_MASTER_ACCESS
+         print *,'res 1',omega1(use_i)%access_type,AT_MASTER_ACCESS
+         print *,'iajb',iajb%access_type,AT_MASTER_ACCESS
+         print *,'xo',xo%access_type,AT_MASTER_ACCESS
+         print *,'xv',xv%access_type,AT_MASTER_ACCESS
+         print *,'yo',xo%access_type,AT_MASTER_ACCESS
+         print *,'yv',xv%access_type,AT_MASTER_ACCESS
+         print *,'t1fock',t1fock%access_type,AT_MASTER_ACCESS
 
 
       case default

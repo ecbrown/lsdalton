@@ -3212,6 +3212,8 @@ contains
        fo       = get_tensor_from_parr(addr13(infpar%lg_mynum+1))
      endif
 
+     print*,infpar%lg_mynum,"ASSOCIATED M2",associated(m1%elm1),norm2(m1%elm1)
+
    end subroutine get_slaves_ccsd_multipliers_parallel
 
 #endif

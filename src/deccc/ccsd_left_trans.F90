@@ -8,6 +8,7 @@
 module ccsd_left_trans
 
   ! ================= Declarations / Specifications =================
+  use lsmpi_Bcast
   use fundamental
   use precision
   use tensor_interface_module
@@ -138,7 +139,7 @@ module ccsd_left_trans
     print *,"rho2 access", rho2%access_type
     print *,"rho1 access", rho1%access_type
     print *,"fo access", fo%access_type
-    print *,"m1 access", m1%access_type
+    print *,me,"m1 access1", m1%access_type,associated(m1%elm1),norm2(m1%elm1)
     print *,"m2 access", m2%access_type
     print *,"t1 access", t1%access_type
     print *,"t2 access", t2%access_type
@@ -305,10 +306,14 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
                                       &V4Batched,blv2,blv4,MyLsItem,intspec,local,os,vs,bs)
 
         !DEBUG DEBUG DEBUG
-        call print_norm(m2,"m2:",print_=(infpar%lg_mynum==0))
-        call print_norm(gvvvv,"gvvvv:",print_=(infpar%lg_mynum==0))
-        call print_norm(govvv,"govvv:",print_=(infpar%lg_mynum==0))
-        call print_norm(X4,"X4:",print_=(infpar%lg_mynum==0))
+        !call print_norm(m2,"m2:",print_=(infpar%lg_mynum==0))
+        !call print_norm(gvvvv,"gvvvv:",print_=(infpar%lg_mynum==0))
+        !call print_norm(govvv,"govvv:",print_=(infpar%lg_mynum==0))
+        !call print_norm(X4,"X4:",print_=(infpar%lg_mynum==0))
+        call print_norm(m2,"m2:",print_=.true.)
+        call print_norm(gvvvv,"gvvvv:",print_=.true.)
+        call print_norm(govvv,"govvv:",print_=.true.)
+        call print_norm(X4,"X4:",print_=.true.)
         !DEBUG DEBUG DEBUG
 
         !DEBUG DEBUG DEBUG
@@ -317,27 +322,40 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
       
         !Calculate the intermediates
         !******************************** 
-        call tensor_contract(rho2,'R2(aibj)+=alpha*m2(cidj)g(cadb)',m2,gvvvv,alpha=0.5E0_realk)
+        call tensor_contract(rho2,'R2(aibj)+=alpha*m2(cidj)g(cadb)',m2,gvvvv,alpha=0.5E0_realk,force_sync=.true.)
         !destroy integral gcadb now!
+call print_norm(rho2,"R2 1:",print_=.true.)
         call tensor_free(gvvvv)
     write(*,*) 'I am here 8'
        
         !X4 intermediate 
-        call tensor_contract(X4,'X4(dkea)+=t2(djfk)g(jfea)*alpha',t2,govvv,alpha=-1.0E0_realk)
-        call tensor_contract(X4,'X4(dkea)+=t2(ejfk)g(jadf)*alpha',t2,govvv,alpha=-1.0E0_realk)
-        call tensor_contract(X4,'X4(dkea)+=t2(dkfj)g(jfea)*alpha',t2,govvv,alpha= 2.0E0_realk) 
-        call tensor_contract(X4,'X4(dkea)+=t2(dkfj)g(jaef)*alpha',t2,govvv,alpha=-1.0E0_realk) 
+        call tensor_contract(X4,'X4(dkea)+=t2(djfk)g(jfea)*alpha',t2,govvv,alpha=-1.0E0_realk,force_sync=.true.)
+        call tensor_contract(X4,'X4(dkea)+=t2(ejfk)g(jadf)*alpha',t2,govvv,alpha=-1.0E0_realk,force_sync=.true.)
+        call tensor_contract(X4,'X4(dkea)+=t2(dkfj)g(jfea)*alpha',t2,govvv,alpha= 2.0E0_realk,force_sync=.true.) 
+        call tensor_contract(X4,'X4(dkea)+=t2(dkfj)g(jaef)*alpha',t2,govvv,alpha=-1.0E0_realk,force_sync=.true.) 
+call print_norm(t2,"t2 check:",print_=.true.)
+call print_norm(X4,"X4 check:",print_=.true.)
     write(*,*) 'I am here 9'
 
         !R2 intermediate 
-        call tensor_contract(rho2,'R2(aibj)+=m1(cj)g(iacb)*alpha',m1,govvv,alpha= 2.0E0_realk)
-        call tensor_contract(rho2,'R2(aibj)+=m1(cj)g(ibca)*alpha',m1,govvv,alpha=-1.0E0_realk)
+
+call print_norm(rho2,"R2 before :",print_=(me==0))
+    !DEBUG - syncronize on the spot!
+    call tensor_sync_replicated(m1)
+call print_norm(m1,"m1 before :",print_=.true.)
+call print_norm(govvv,"govvv before :",print_=.true.)
+        call tensor_contract(rho2,'R2(aibj)+=m1(cj)g(iacb)*alpha',m1,govvv,alpha= 2.0E0_realk,force_sync=.true.)
+        call tensor_contract(rho2,'R2(aibj)+=m1(cj)g(ibca)*alpha',m1,govvv,alpha=-1.0E0_realk,force_sync=.true.)
+call print_norm(rho2,"R2 2:",print_=(me==0))
     write(*,*) 'I am here 10'
+!stop 0
 
         !R1 intermediate
         call tensor_contract(R1,'R1(ai)+=X2(cb)g(iacb)*alpha',X2,govvv,alpha= 2.0E0_realk)
         call tensor_contract(R1,'R1(ai)+=X2(cb)g(ibca)*alpha',X2,govvv,alpha=-1.0E0_realk)
         call tensor_contract(R1,'R1(ai)+=m2(dkei)X4(dkea)',m2,X4,force_sync=.true.) 
+
+call print_norm(R1,"R1 X2*giacb:",print_=.true.)
 
         !TODO this must be handled properly
         !if (v4!=v2) 
@@ -348,7 +366,7 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
 
         !X5 intermediate
         call tensor_contract(X5,'X5(dkil)=t2(fkel)g(iedf)*alpha',t2,govvv,alpha=-1.0E0_realk,force_sync=.true.) 
-        call print_norm(X5,"X5:",print_=.true.)
+call print_norm(X5,"X5:",print_=.true.)
         !destroy g(jfea) 
         call tensor_free(govvv)
 
@@ -357,98 +375,105 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
 
     print *,'i am here 1',no,nv
 
-    call tensor_contract(R1,'R1(ai)+=F(ie)X2(ae)*alpha',t1Fov,X2,alpha=-1.0E0_realk)
+    call tensor_contract(R1,'R1(ai)+=F(ie)X2(ae)*alpha',t1Fov,X2,alpha=-1.0E0_realk,force_sync=.true.)
+call print_norm(R1,"R1 F*X2:",print_=.true.)
 
     print *,'i am here 2'
     !o3v3 contractions:
     !******************
     call tensor_ainit(X1,[nv,no,no,nv],4,local=local,atype="TDAR",tdims=[vs,os,os,vs] )
     !L:o2v2(ovov)
-    call tensor_contract(X1,'X1(bkia)= t2(bkdl)L(ldia)*alpha',t2,lovov,alpha=2.0E0_realk)    
+    call tensor_contract(X1,'X1(bkia)= t2(bkdl)L(ldia)*alpha',t2,lovov,alpha=2.0E0_realk,force_sync=.true.)    
     print *,'i am here 2.1'
-    call tensor_contract(X1,'X1(bkia)+=t2(bldk)L(ldia)*alpha',t2,lovov,alpha=-1.0E0_realk)
+    call tensor_contract(X1,'X1(bkia)+=t2(bldk)L(ldia)*alpha',t2,lovov,alpha=-1.0E0_realk,force_sync=.true.)
     !L:o2v2(voov)
     call tensor_add(X1,1.0E0_realk,lvoov)
     print *,'i am here 2.2'
-    call tensor_contract(R1,'R1(ai)+=X1(bkia)z1(bk)',X1,m1)
+    call tensor_contract(R1,'R1(ai)+=X1(bkia)z1(bk)',X1,m1,force_sync=.true.)
     print *,'i am here 2.3'
 
-    call tensor_contract(X1,'X1(eimb)=t2(enfm)g(nbif)*alpha',t2,govov,alpha=-1.0E0_realk)
+call print_norm(R1,"R1 X1*z1:",print_=.true.)
+    call tensor_contract(X1,'X1(eimb)=t2(enfm)g(nbif)*alpha',t2,govov,alpha=-1.0E0_realk,force_sync=.true.)
     call tensor_add(X1,1.0E0_realk,goovv,order=[2,3,1,4])
-    call tensor_contract(rho2,'R2(aibj)+=z2(amej)X1(eimb)*alpha',m2,X1,alpha=-1.0E0_realk)
-    call tensor_contract(rho2,'R2(aibj)+=z2(ajem)X1(eimb)*alpha',m2,X1,alpha=-0.5E0_realk)
+    call tensor_contract(rho2,'R2(aibj)+=z2(amej)X1(eimb)*alpha',m2,X1,alpha=-1.0E0_realk,force_sync=.true.)
+    call tensor_contract(rho2,'R2(aibj)+=z2(ajem)X1(eimb)*alpha',m2,X1,alpha=-0.5E0_realk,force_sync=.true.)
  
-    call tensor_contract(X1,'X1(emjb) =t2(emfn)L(nfjb)*alpha',t2,lovov,alpha=2.0E0_realk)
-    call tensor_contract(X1,'X1(emjb)+=t2(enfm)L(nfjb)*alpha',t2,lovov,alpha=-1.0E0_realk)
+    call tensor_contract(X1,'X1(emjb) =t2(emfn)L(nfjb)*alpha',t2,lovov,alpha=2.0E0_realk,force_sync=.true.)
+    call tensor_contract(X1,'X1(emjb)+=t2(enfm)L(nfjb)*alpha',t2,lovov,alpha=-1.0E0_realk,force_sync=.true.)
     call tensor_add(X1,1.0E0_realk,lvoov)
-    call tensor_contract(rho2,'R2(aibj)+=z2(aiem)X1(emjb)',m2,X1)
-    call tensor_contract(rho2,'R2(aibj)+=z2(ajem)X1(emib)*alpha',m2,X1,alpha=-0.5E0_realk)
+    call tensor_contract(rho2,'R2(aibj)+=z2(aiem)X1(emjb)',m2,X1,force_sync=.true.)
+    call tensor_contract(rho2,'R2(aibj)+=z2(ajem)X1(emib)*alpha',m2,X1,alpha=-0.5E0_realk,force_sync=.true.)
     call tensor_free(X1)
 
+call print_norm(rho2,"rho2 z2*X1:",print_=.true.)
     print *,'i am here 3'
     !# o4v2 contractions:
     !********************
-    call tensor_contract(X5,'X5(dkil)+=t2(dkfj)L(jfil)*alpha',t2,lovoo,alpha=-1.0E0_realk)
-    call tensor_contract(X5,'X5(dkil)+=t2(djfl)g(jkif)',t2,gooov)
-    call tensor_contract(X5,'X5(dkil)+=t2(djfk)g(iljf)',t2,gooov)
+    call tensor_contract(X5,'X5(dkil)+=t2(dkfj)L(jfil)*alpha',t2,lovoo,alpha=-1.0E0_realk,force_sync=.true.)
+    call tensor_contract(X5,'X5(dkil)+=t2(djfl)g(jkif)',t2,gooov,force_sync=.true.)
+    call tensor_contract(X5,'X5(dkil)+=t2(djfk)g(iljf)',t2,gooov,force_sync=.true.)
     call tensor_add(X5,-1.0E0_realk,gvooo)
-    call tensor_contract(R1,'R1(ai)+=z2(dkal)X5(dkil)',m2,X5)
+    call tensor_contract(R1,'R1(ai)+=z2(dkal)X5(dkil)',m2,X5,force_sync=.true.)
     call tensor_free(X5)
 
     call tensor_ainit(X6,[no,no,no,no],4,local=local,atype="TDAR",tdims=[os,os,os,os] )
-    call tensor_contract(X6,'X6(kijl)=z2(dkei)t2(djel)',m2,t2)
-    call tensor_contract(R1,'R1(ai)+=X6(kijl)g(jkla)',X6,gooov)
+    call tensor_contract(X6,'X6(kijl)=z2(dkei)t2(djel)',m2,t2,force_sync=.true.)
+    call tensor_contract(R1,'R1(ai)+=X6(kijl)g(jkla)',X6,gooov,force_sync=.true.)
 
-    call tensor_contract(X6,'X6(jnim)=t2(fnem)g(jfie)',t2,govov)
+    call tensor_contract(X6,'X6(jnim)=t2(fnem)g(jfie)',t2,govov,force_sync=.true.)
     call tensor_add(X6,1.0E0_realk,goooo)
-    call tensor_contract(rho2,'R2(aibj)+=z2(ambn)X6(jnim)*alpha',m2,X6,alpha=0.5E0_realk)
+    call tensor_contract(rho2,'R2(aibj)+=z2(ambn)X6(jnim)*alpha',m2,X6,alpha=0.5E0_realk,force_sync=.true.)
 
-    call tensor_contract(X6,'X6(ijmn)=z2(cidj)t2(cmdn)',m2,t2)
-    call tensor_contract(rho2,'R2(aibj)+=X6(ijmn)g(manb)*alpha',X6,govov,alpha=0.5E0_realk)
+    call tensor_contract(X6,'X6(ijmn)=z2(cidj)t2(cmdn)',m2,t2,force_sync=.true.)
+    call tensor_contract(rho2,'R2(aibj)+=X6(ijmn)g(manb)*alpha',X6,govov,alpha=0.5E0_realk,force_sync=.true.)
     call tensor_free(X6)
 
+call print_norm(R1,"rho1 z2*X5:",print_=.true.)
+call print_norm(rho2,"rho2 X6*g:",print_=.true.)
     print *,'i am here 4'
     !# 5th power contractions:
     !*************************
     !#L:o2v2(ovov)
     call tensor_cp_data(t1Fvv,X2)
-    call tensor_contract(X2,'X2(ba)+=t2(dlbk)L(ldka)*alpha',t2,lovov,alpha=-1.0E0_realk)        
-    call tensor_contract(R1,'R1(ai)+=z1(bi)X2(ba)',m1,X2)
+    call tensor_contract(X2,'X2(ba)+=t2(dlbk)L(ldka)*alpha',t2,lovov,alpha=-1.0E0_realk,force_sync=.true.)        
+    call tensor_contract(R1,'R1(ai)+=z1(bi)X2(ba)',m1,X2,force_sync=.true.)
 
-    call tensor_contract(X2,'X2(af)=z2(eman)t2(emfn)',m2,t2)
-    call tensor_contract(rho2,'R2(aibj)+=L(ifjb)X2(af)*alpha',lovov,X2,alpha=-1.0E0_realk)
+    call tensor_contract(X2,'X2(af)=z2(eman)t2(emfn)',m2,t2,force_sync=.true.)
+    call tensor_contract(rho2,'R2(aibj)+=L(ifjb)X2(af)*alpha',lovov,X2,alpha=-1.0E0_realk,force_sync=.true.)
 
     call tensor_cp_data(t1Fvv,X2)
-    call tensor_contract(X2,'X2(eb)+=t2(fnem)L(nfmb)*alpha',t2,lovov,alpha=-1.0E0_realk)
-    call tensor_contract(rho2,'R2(aibj)+=z2(aiej)X2(eb)',m2,X2)
+    call tensor_contract(X2,'X2(eb)+=t2(fnem)L(nfmb)*alpha',t2,lovov,alpha=-1.0E0_realk,force_sync=.true.)
+    call tensor_contract(rho2,'R2(aibj)+=z2(aiej)X2(eb)',m2,X2,force_sync=.true.)
     call tensor_free(X2)
 
     call tensor_ainit(X3,[no,no],2,local=local,atype="TDAR",tdims=[os,os] )
     !#L:o2v2(ovov)
     call tensor_cp_data(t1Foo,X3)
-    call tensor_contract(X3,'X3(ij)+=t2(djbk)L(kbid)',t2,lovov)            
-    call tensor_contract(R1,'R1(ai)+=z1(aj)X3(ij)*alpha',m1,X3,alpha=-1.0E0_realk)
+    call tensor_contract(X3,'X3(ij)+=t2(djbk)L(kbid)',t2,lovov,force_sync=.true.)            
+    call tensor_contract(R1,'R1(ai)+=z1(aj)X3(ij)*alpha',m1,X3,alpha=-1.0E0_realk,force_sync=.true.)
 
-    call tensor_contract(X3,'X3(jl)=z2(dkej)t2(dkel)',m2,t2)
+    call tensor_contract(X3,'X3(jl)=z2(dkej)t2(dkel)',m2,t2,force_sync=.true.)
     !#L:o3v1(ooov)
-    call tensor_contract(R1,'R1(ai)+=L(ialj)X3(jl)*alpha',lovoo,X3,alpha=-1.0E0_realk)           
-    call tensor_contract(R1,'R1(ai)+=F(la)X3(il)*alpha',t1Fov,X3,alpha=-1.0E0_realk)
+    call tensor_contract(R1,'R1(ai)+=L(ialj)X3(jl)*alpha',lovoo,X3,alpha=-1.0E0_realk,force_sync=.true.)           
+    call tensor_contract(R1,'R1(ai)+=F(la)X3(il)*alpha',t1Fov,X3,alpha=-1.0E0_realk,force_sync=.true.)
 
-    call tensor_contract(X3,'X3(jn)=z2(emfj)t2(emfn)',m2,t2)
-    call tensor_contract(rho2,'R2(aibj)+=L(ianb)X3(jn)*alpha',lovov,X3,alpha=-1.0E0_realk)
+    call tensor_contract(X3,'X3(jn)=z2(emfj)t2(emfn)',m2,t2,force_sync=.true.)
+    call tensor_contract(rho2,'R2(aibj)+=L(ianb)X3(jn)*alpha',lovov,X3,alpha=-1.0E0_realk,force_sync=.false.)
 
     call tensor_cp_data(t1Foo,X3)
-    call tensor_contract(X3,'X3(jn)+=t2(fnem)L(mejf)',t2,lovov)
-    call tensor_contract(rho2,'R2(aibj)+=z2(aibn)X3(jn)*alpha',m2,X3,alpha=-1.0E0_realk)
+    call tensor_contract(X3,'X3(jn)+=t2(fnem)L(mejf)',t2,lovov,force_sync=.true.)
+    call tensor_contract(rho2,'R2(aibj)+=z2(aibn)X3(jn)*alpha',m2,X3,alpha=-1.0E0_realk,force_sync=.false.)
     call tensor_free(X3)
 
-    call tensor_contract(rho2,'R2(aibj)+=z1(ak)L(jbik)*alpha',m1,lovoo,alpha=-1.0E0_realk)
+    call tensor_contract(rho2,'R2(aibj)+=z1(ak)L(jbik)*alpha',m1,lovoo,alpha=-1.0E0_realk,force_sync=.false.)
     print *,'i am here 5'
 
+call print_norm(R1,"rho1 F*X3:",print_=.true.)
+call print_norm(rho2,"rho2 z1*L:",print_=.true.)
     !# 4th power contractions:
     !*************************
-    call tensor_contract(rho2,'R2(aibj)+=z1(ai)F(jb)*alpha',m1,t1Fov,alpha=2.0E0_realk) 
-    call tensor_contract(rho2,'R2(aibj)+=z1(aj)F(ib)*alpha',m1,t1Fov,alpha=-1.0E0_realk)
+    call tensor_contract(rho2,'R2(aibj)+=z1(ai)F(jb)*alpha',m1,t1Fov,alpha=2.0E0_realk,force_sync=.false.) 
+    call tensor_contract(rho2,'R2(aibj)+=z1(aj)F(ib)*alpha',m1,t1Fov,alpha=-1.0E0_realk,force_sync=.true.)
     
     !DEBUG DEBUG DEBUG
     !print *,'Done with computations'
@@ -466,8 +491,8 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
     !ADD RIGHT HAND SIDES 
     !********************
     !DEBUG DEBUG DEBUG
-    !call print_norm(rho1,"singles end",print_=.true.)
-    !call print_norm(rho2,"rho2 without RHS:",print_=.true.)
+    call print_norm(rho1,"singles end",print_=.true.)
+    call print_norm(rho2,"rho2 without RHS:",print_=.true.)
     !DEBUG DEBUG DEBUG
     call tensor_add(rho2,2.0E0_realk,Lovov,order=[2,1,4,3])
     print *,me,'i am here 8',R1%itype,rho1%itype,TT_DENSE,TT_REPLICATED,TT_TILED_DIST
@@ -476,13 +501,14 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
     call tensor_add(rho1,2.0E0_realk,t1Fov,order=[2,1])
     print *,'i am here 10'
     !DEBUG DEBUG DEBUG
-    !call print_norm(rho1,"R1+RHS",print_=.true.)
-    !call print_norm(rho2,"R2+RHS",print_=.true.)
+    call print_norm(rho1,"R1+RHS",print_=.true.)
+    call print_norm(rho2,"R2+RHS",print_=.true.)
     !DEBUG DEBUG DEBUG
     
     !Deallocations 
     !********************
     call tensor_free(R1)
+
     print *,'i am here 11'
 
 
@@ -490,7 +516,7 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
     rho1%access_type       = AT_MASTER_ACCESS
     rho2%access_type       = AT_MASTER_ACCESS
     !tmp1%access_type       = AT_MASTER_ACCESS
-    !integral%access_type   = AT_MASTER_ACCESS
+    govov%access_type      = AT_MASTER_ACCESS
     t1%access_type         = AT_MASTER_ACCESS
     t2%access_type         = AT_MASTER_ACCESS
     m1%access_type         = AT_MASTER_ACCESS
@@ -780,7 +806,7 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
     !DEBUG DEBUG DEBUG
     !only one go through the integral loop 
     !must be changed accordingly to avail memory
-    bl = nb/2
+    bl = 5
     !DEBUG DEBUG DEBUG
 
     !DEBUG 
@@ -789,7 +815,6 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
     no = n1
     nv = n2
 
-    !bl = nb/2
     print *, "nb and bl", nb, bl
     print *, "no and nv", no, nv
 
@@ -845,10 +870,12 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
              BatchDimDelta  = bld
     
     call tensor_ainit( Cint, [bla,blb,blg,bld], 4, local=local, atype="TDAR", tdims=[bs,bs,bs,bs] )
+    call tensor_zero(Cint)
 
              !DEBUG 
              !must be changed to proper starting values
              if(Cint%itype==TT_DENSE)then
+    print *, "TT_DENSE CASE"
                 ndimA = bla
                 ndimB = blb
                 ndimC = blg
@@ -870,13 +897,14 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
                      & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC,Cint%elm1,w2,&
                      & DECinfo%IntegralThreshold,DECinfo%useIchor)
              else
+    print *, "else then TT_DENSE CASE"
                  do lt=1,Cint%nlti
                     call get_midx(Cint%ti(lt)%gt,mtidx,Cint%ntpm,Cint%mode)
                     
-                    startA = 1 + (mtidx(1)-1)*tensor_get_tdim_idx(Cint,1)
-                    startB = 1 + (mtidx(2)-1)*tensor_get_tdim_idx(Cint,2)
-                    startC = 1 + (mtidx(3)-1)*tensor_get_tdim_idx(Cint,3)
-                    startD = 1 + (mtidx(4)-1)*tensor_get_tdim_idx(Cint,4)
+                    startA = AlphaBatched + (mtidx(1)-1)*tensor_get_tdim_idx(Cint,1)
+                    startB = BetaBatched  + (mtidx(2)-1)*tensor_get_tdim_idx(Cint,2)
+                    startC = GammaBatched + (mtidx(3)-1)*tensor_get_tdim_idx(Cint,3)
+                    startD = DeltaBatched + (mtidx(4)-1)*tensor_get_tdim_idx(Cint,4)
 
                     ndimA = Cint%ti(lt)%d(1)
                     ndimB = Cint%ti(lt)%d(2)
@@ -898,7 +926,7 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
 #ifdef VAR_MPI
     call tensor_barrier(.false.) 
 #endif
-    call print_norm(Cint,"Test norm Cint:",print_=(infpar%lg_mynum==0))
+    call print_norm(Cint,"Test norm Cint:",print_=.true.)
 
     !call tensor_ainit(yv, [bld,nv], 2, local=local, atype="TDAR", tdims=[bs,vs])
     !call copy_stripe_from_full_matrix(trafo4%elm1,w1,DeltaBatched,bld,nb,nv)
@@ -908,13 +936,13 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
     call tensor_convert(w1,yv)
 
     !DEBUG
-    print *, "Debug print trafo4: "
+    !print *, "Debug print trafo4: "
     !do a=1,trafo4%nelms
     ! if (ABS(trafo4%elm1(a))>0.00000001)then
     !   write (*,'(i5,F12.8)') a, trafo4%elm1(a)
     ! endif
     !end do
-    write(*, *) ''
+    !write(*, *) ''
 !    do i=1,trafo4%dims(1)
 !      do j=1,trafo4%dims(2)
 !        write(*,'(f16.10)',advance='no') trafo4%elm2(i,j)
@@ -942,6 +970,8 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
              call tensor_ainit( int1, [bla,blb,blg,blv4], 4, local=local, atype="TDAR", tdims=[bs,bs,bs,vs]) 
              call tensor_contract(int1,'int1(ABGb)=Cint(ABGD)trafo4(Db)',Cint,yv,force_sync=.true.)
              call tensor_free(Cint)
+    call print_norm(yv,"NORM(yv):",print_=.true.)
+    call print_norm(int1,"NORM(int1):",print_=.true.)
     print *,"We are here 9"
     
     call tensor_ainit(xv, [blg,nv], 2, atype="LDAR")
@@ -1005,7 +1035,7 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
     print *,"We are here 10.9"
     call tensor_convert(w1,xo)
     call print_norm(xo,"NORM(xo):",print_=.true.)
-    call print_norm(int1,"NORM(int1):",print_=(infpar%lg_mynum==0))
+    call print_norm(int1,"NORM(int1):",print_=.true.)
     print *,"We are here 10.10",int1%ntiles,int1%nlti,int1%ntpm
     print *,"We are here 10.10.1",govvv%ntiles,govvv%nlti,govvv%ntpm
     print *,"We are here 10.10.2",gvvvv%ntiles,gvvvv%nlti,gvvvv%ntpm
@@ -1043,6 +1073,7 @@ call print_norm(lvoov,"lvoov norm:",print_=.true.)
 
        enddo
     enddo
+
 
     !write(*, *) 'Gvvvv full'
     !write(*, *) ''
