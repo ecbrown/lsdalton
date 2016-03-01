@@ -3631,9 +3631,9 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             call lsquit("ERROR(ccsolver_get_residual): CC2 multipliers not implemented",-1)
          endif
 
-         if(.not. local)then
-            print *,"WARNING(ccsolver_get_residual): the CCSD multiplier residual is not yet parallelized"
-         endif
+         !if(.not. local)then
+         !   print *,"WARNING(ccsolver_get_residual): the CCSD multiplier residual is not yet parallelized"
+         !endif
 
 
          if(DECinfo%simple_multipler_residual)then
@@ -3672,29 +3672,10 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4])
             call tensor_free(o2)
 
-      !DEBUG DEBUG DEBUG
-      !call print_norm(m1,"m1 right 2:",print_=.true.)
-      call print_norm(omega2(use_i),"o2 right 2:",print_=.true.)
-      !DEBUG DEBUG DEBUG
          else
             print *,"The multipliers integral direct scheme is not implemented yet! Quitting..."
             stop 0
          endif
-
-         !DEBUG DEBUG DEBUG
-         print *,'Safely left get_ccsd_multipliers_parallel!',m2%access_type,AT_MASTER_ACCESS
-         print *,'Doubles',m4%access_type,AT_MASTER_ACCESS
-         print *,'mult 2',t2(use_i)%access_type,AT_MASTER_ACCESS
-         print *,'mult 1',t1(use_i)%access_type,AT_MASTER_ACCESS
-         print *,'res 2',omega2(use_i)%access_type,AT_MASTER_ACCESS
-         print *,'res 1',omega1(use_i)%access_type,AT_MASTER_ACCESS
-         print *,'iajb',iajb%access_type,AT_MASTER_ACCESS
-         print *,'xo',xo%access_type,AT_MASTER_ACCESS
-         print *,'xv',xv%access_type,AT_MASTER_ACCESS
-         print *,'yo',xo%access_type,AT_MASTER_ACCESS
-         print *,'yv',xv%access_type,AT_MASTER_ACCESS
-         print *,'t1fock',t1fock%access_type,AT_MASTER_ACCESS
-
 
       case default
          call lsquit("ERROR(ccsolver_get_residual): job not implemented for CC2, CCSD or CCSD(T)",-1)
