@@ -1533,9 +1533,9 @@ end subroutine AddF12CcouplingCorrection
       
      ! Point to tensor structure to avoid OMP problems:
      h => tensor_get_data_ptr(t2occ)
-     t(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
+     t(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccAOS) => h
      h => tensor_get_data_ptr(gocc)
-     g(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
+     g(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccAOS) => h
 
      call mem_TurnONThread_Memory()
      !$OMP PARALLEL DEFAULT(none) PRIVATE(tmp,j,b,i,a,virt_tmp) &
@@ -1591,9 +1591,9 @@ end subroutine AddF12CcouplingCorrection
 
      ! Point to tensor structure to avoid OMP problems:
      h => tensor_get_data_ptr(t2virt)
-     t(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
+     t(1:nvirtEOS,1:noccAOS,1:nvirtAOS,1:noccAOS) => h
      h => tensor_get_data_ptr(gvirt)
-     g(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
+     g(1:nvirtEOS,1:noccAOS,1:nvirtAOS,1:noccAOS) => h
 
      call mem_TurnONThread_Memory()
      !$OMP PARALLEL DEFAULT(none) PRIVATE(tmp,j,b,i,a,occ_tmp) &
