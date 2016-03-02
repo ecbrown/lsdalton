@@ -2577,11 +2577,13 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    if(JOB==SOLVE_MULTIPLIERS)then
       call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,bo=xo%elm1,bv=xv%elm1)
 #ifdef VAR_MPI
-      call tensor_sync_replicated(xo); call tensor_sync_replicated(xv)
+      call tensor_sync_replicated(xo)
+      call tensor_sync_replicated(xv)
 #endif
       call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,bo=yo%elm1,bv=yv%elm1)
 #ifdef VAR_MPI
-      call tensor_sync_replicated(yo); call tensor_sync_replicated(yv)
+      call tensor_sync_replicated(yo)
+      call tensor_sync_replicated(yv)
 #endif
    endif
 
@@ -2987,7 +2989,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
                   endif
                   call tensor_cp_data(t1_opt,t1(next))
                   call tensor_add(t1(next),1.0E0_realk,omega1_opt)
+#ifdef VAR_MPI
                   if( .not. local) call tensor_sync_replicated(t1(next))
+#endif
                endif
                if(use_doubles) then
                   if(iter+1<=DECinfo%ccMaxDIIS.and..not.bg)then
