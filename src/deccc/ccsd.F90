@@ -5520,7 +5520,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
       call tensor_cp_data(govovinp,govovlocal)
       t2     => t2local
       govov  => govovlocal
-      omega2 => omega2inp
+      omega2 => omega2local
     else
       t2     => t2inp
       govov  => govovinp
@@ -5638,6 +5638,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
           lte =  tensor_local_tile_nelms(pgmo_diag,idb)
           call lsmpi_reduction(ltp,lte,tile_master,infpar%lg_comm)
           call time_start_phase(PHASE_WORK)
+          print *,infpar%lg_mynum,"looping batch 1",PQ_batch,norm2(ltp(1:lte))
         else
           iub = MOinfo%tileInd(PQ_batch,1)
           call time_start_phase(PHASE_COMM)
@@ -5652,8 +5653,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     call tensor_zero(omega2)
 
     call LSTIMER('MO-CCSD INIT',tcpu1,twall1,DECinfo%output)
-
-
 
     !===========================================================================!
     !                        START LOOP OVER MO BATCHES                         !
@@ -5688,7 +5687,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     end do BatchPQ
 
     call LSTIMER('MO-CCSD main loop',tcpu1,twall1,DECinfo%output)
-
 
 
     !===========================================================================
@@ -5738,14 +5736,16 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     call time_start_phase(PHASE_WORK)
 #endif
 
-    call tensor_switch_access( t1        )
-    call tensor_switch_access( govovinp  )
-    call tensor_switch_access( t2inp     )
-    call tensor_switch_access( omega2inp )
-    call tensor_switch_access( pgmo_diag )
-    if (MOinfo%nbatch>1) then
-       call tensor_switch_access( pgmo_up )
-    end if
+    if(.not. local)then
+       call tensor_switch_access( t1        )
+       call tensor_switch_access( govovinp  )
+       call tensor_switch_access( t2inp     )
+       call tensor_switch_access( omega2inp )
+       call tensor_switch_access( pgmo_diag )
+       if (MOinfo%nbatch>1) then
+          call tensor_switch_access( pgmo_up )
+       end if
+    endif
 
     ! Slaves exit the routines:
     if(.not. master) then
