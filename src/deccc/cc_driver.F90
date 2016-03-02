@@ -2575,27 +2575,18 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    else
       call tensor_minit(tmp1, [nb,no], local=local, Ttype=TT_DenseTensor, bg=bg )
       ord2 = [1,2]
-      print *,"HERE: 1",tensor_norm(fock),tensor_norm(Co),tensor_get_type_str(oofock)
       call tensor_contract(tmp1,"T(alpha,j) = F(alpha,beta)*C(beta,j)",fock,Co)
-      print *,"HERE: 2",tensor_norm(tmp1)
       call tensor_contract(oofock_prec,"F(i,j) = C(alpha,i)*T(alpha,j)",Co,tmp1)
-      print *,"HERE: 3",tensor_norm(oofock_prec)
       call tensor_free(tmp1)
 
       call tensor_minit(tmp1, [nb,nv], local=local, Ttype=TT_DenseTensor, bg=bg )
-      print *,"HERE: 4",tensor_norm(fock),tensor_norm(Cv)
       call tensor_contract(tmp1,"T(alpha,b) = F(alpha,beta)*C(beta,b)",fock,Cv)
-      print *,"HERE: 5",tensor_norm(tmp1)
       call tensor_contract(vvfock_prec,"F(a,b) = C(alpha,a)*T(alpha,b)",Cv,tmp1)
-      print *,"HERE: 6",tensor_norm(vvfock_prec)
       call tensor_free(tmp1)
 
       call tensor_minit(tmp1, [nb,no], local=local, Ttype=TT_DenseTensor, bg=bg )
-      print *,"HERE: 7"
       call tensor_contract(tmp1,"T(alpha,i) = F(alpha,beta)*C(beta,i)",fock,Co)
-      print *,"HERE: 8"
       call tensor_contract(vofock_prec,"F(a,i) = C(alpha,a)*T(alpha,i)",Cv,tmp1)
-      print *,"HERE: 9"
       call tensor_free(tmp1)
 
       if(JOB == SOLVE_MULTIPLIERS )then

@@ -5116,7 +5116,6 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
 
    ! Add the integral contribution
    call tensor_add(omega2,1.0E0_realk,iajb, order = [3,1,4,2] )
-   omega2%p%p=0.0E0
 
 #ifdef VAR_MPI
    !if(.not.local) call tensor_unlock_local_wins(omega2)

@@ -2053,7 +2053,7 @@ contains
           !OMP SHARED(nOccBatchDimI,MyMolecule,CoI,iB,nOccBatchDimImax,offset)
           do I=1,nOccBatchDimI
              do fooo = 1,size(CoI,1)
-                CoI(j,I) = tensor_get_elm(Mymolecule%Co,[fooo,offset+I+(iB-1)*nOccBatchDimImax]) 
+                CoI(fooo,I) = tensor_get_elm(Mymolecule%Co,[fooo,offset+I+(iB-1)*nOccBatchDimImax]) 
              enddo
           enddo
           !OMP END PARALLEL DO
