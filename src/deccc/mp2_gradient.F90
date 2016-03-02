@@ -1416,7 +1416,7 @@ contains
        call mat_init(F,nbasis,nbasis)
        call mem_alloc(basis,nbasis,nbasis)
        call tensor_convert(MyMolecule%Co,basis(1:nbasis,1:nocc))
-       call tensor_convert(MyMolecule%Co,basis(1:nbasis,nocc+1:nbasis))
+       call tensor_convert(MyMolecule%Cv,basis(1:nbasis,nocc+1:nbasis))
        call mat_set_from_full(basis(1:nbasis,1:nbasis), 1E0_realk, C)
        call mem_dealloc(basis)
        ! Are we sure Molecule%fock is a DenseTensor?

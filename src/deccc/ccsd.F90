@@ -5734,7 +5734,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     no2v2 = int(nvir*nvir*nocc*nocc, kind=long)
     call lsmpi_local_reduction(omega2%p%p,no2v2,infpar%master)
     call time_start_phase(PHASE_WORK)
-#endif
 
     if(.not. local)then
        call tensor_switch_access( t1        )
@@ -5746,6 +5745,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
           call tensor_switch_access( pgmo_up )
        end if
     endif
+#endif
 
     ! Slaves exit the routines:
     if(.not. master) then

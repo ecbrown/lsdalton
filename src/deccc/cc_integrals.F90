@@ -1467,10 +1467,12 @@ contains
 
     call LSTIMER('get_t1_free_gmo',tcpu,twall,DECinfo%output)
 
+#ifdef VAR_MPI
     if( .not. local)then
        call tensor_switch_access( pgmo_diag )
        if (nbatch>1) call tensor_switch_access( pgmo_up )
     endif
+#endif
 
   end subroutine get_t1_free_gmo
 
@@ -2192,8 +2194,6 @@ contains
           call time_start_phase(PHASE_WORK)
        else if (nnod>1.and.tensor_is_TiledReplicated(pack_gmo)) then
           t => tensor_local_tile_ptr(pack_gmo,tile)
-          print *,infpar%lg_mynum,tile,"ONE",norm2(w1(1:ncopy)),norm2(t),tensor_get_tsze(pack_gmo),tensor_get_nlti(pack_gmo)&
-             &,tensor_get_nti(pack_gmo)
           call daxpy(ncopy,1.0E0_realk,w1,1,t,1)
        else
           t => tensor_get_data_ptr(pack_gmo)
@@ -2229,8 +2229,6 @@ contains
           call time_start_phase(PHASE_WORK)
        else if (nnod>1.and.tensor_is_TiledReplicated(pack_gmo)) then
           t => tensor_local_tile_ptr(pack_gmo,tile)
-          print *,infpar%lg_mynum,tile,"two",norm2(w1(1:ncopy)),norm2(t),tensor_get_tsze(pack_gmo),tensor_get_nlti(pack_gmo) ,&
-             &tensor_get_nti(pack_gmo)
           call daxpy(ncopy,1.0E0_realk,w1,1,t,1)
        else
           t => tensor_get_data_ptr(pack_gmo)
@@ -3606,7 +3604,7 @@ contains
     if(DECinfo%PL>2)then
        call print_norm(integral," NORM of the integral :",print_=(me==0))
     endif
-
+#ifdef VAR_MPI
     if(.not.local)then
        call tensor_switch_access(trafo1)
        if(.not. tensor_identical(trafo1,trafo2))then
@@ -3620,6 +3618,7 @@ contains
        endif
        call tensor_switch_access(integral)
     endif
+#endif
 
 
 

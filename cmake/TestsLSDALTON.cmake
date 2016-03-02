@@ -472,7 +472,6 @@ endif()
       endif(ENABLE_XCFUN)
 
       if(ENABLE_MPI)
-         add_lsdalton_runtest(dectests/fullccsd_0            "linsca;dec;fulldec")
       else(ENABLE_MPI)
          add_lsdalton_runtest(dectests/lofex_ricc2           "linsca;dec;fulldec")
          add_lsdalton_runtest(dectests/ricc2_exci_right      "linsca;dec;fulldec")

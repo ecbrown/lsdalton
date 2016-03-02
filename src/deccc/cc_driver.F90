@@ -2535,10 +2535,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       ! DEBUG THIS FOR A PARALLEL CALCULATION
       call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,bo=xo%p%p,bv=xv%p%p)
       call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,bo=yo%p%p,bv=yv%p%p)
+#ifdef VAR_MPI
       if( .not. local )then
          call tensor_sync_replicated(xo); call tensor_sync_replicated(xv)
          call tensor_sync_replicated(yo); call tensor_sync_replicated(yv)
       endif
+#endif
    endif
 
    ! create transformation matrices in array form
@@ -2573,19 +2575,19 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    else
       call tensor_minit(tmp1, [nb,no], local=local, Ttype=TT_DenseTensor, bg=bg )
       ord2 = [1,2]
-      print *,"HERE: 1"
+      print *,"HERE: 1",tensor_norm(fock),tensor_norm(Co),tensor_get_type_str(oofock)
       call tensor_contract(tmp1,"T(alpha,j) = F(alpha,beta)*C(beta,j)",fock,Co)
-      print *,"HERE: 2"
+      print *,"HERE: 2",tensor_norm(tmp1)
       call tensor_contract(oofock_prec,"F(i,j) = C(alpha,i)*T(alpha,j)",Co,tmp1)
-      print *,"HERE: 3"
+      print *,"HERE: 3",tensor_norm(oofock_prec)
       call tensor_free(tmp1)
 
       call tensor_minit(tmp1, [nb,nv], local=local, Ttype=TT_DenseTensor, bg=bg )
-      print *,"HERE: 4"
+      print *,"HERE: 4",tensor_norm(fock),tensor_norm(Cv)
       call tensor_contract(tmp1,"T(alpha,b) = F(alpha,beta)*C(beta,b)",fock,Cv)
-      print *,"HERE: 5"
+      print *,"HERE: 5",tensor_norm(tmp1)
       call tensor_contract(vvfock_prec,"F(a,b) = C(alpha,a)*T(alpha,b)",Cv,tmp1)
-      print *,"HERE: 6"
+      print *,"HERE: 6",tensor_norm(vvfock_prec)
       call tensor_free(tmp1)
 
       call tensor_minit(tmp1, [nb,no], local=local, Ttype=TT_DenseTensor, bg=bg )
@@ -2602,14 +2604,18 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          call tensor_contract(tmp1,"T(alpha,a) = F(alpha,beta)*C(beta,a)",t1fock,Cv)
          call tensor_contract(ovfock_prec,"F(i,a) = beta*C(alpha,i)*T(alpha,a)",Co,tmp1,beta=-2.0E0_realk)
          call tensor_free(tmp1)
+#ifdef VAR_MPI
          if(.not.local) call tensor_sync_replicated(ovfock_prec)
+#endif
       endif
 
+#ifdef VAR_MPI
       if( .not. local )then
          call tensor_sync_replicated(oofock_prec)
          call tensor_sync_replicated(vvfock_prec)
          call tensor_sync_replicated(vofock_prec)
       endif
+#endif
 
    end if
 
@@ -2749,7 +2755,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
             !t1fock%elm2=fock%elm2
             call tensor_cp_data(fock,t1fock)
          end if T1Related
-      print *,"POST-HERE: 5"
+      print *,"POST-HERE: 5",tensor_norm(t2(iter_idx))
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_t1_trafo, &
             &labelttot= 'CCIT: T1 TRAFO        :', output = DECinfo%output, twall = time_residual ) 
@@ -2771,7 +2777,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_crop_mat, &
             &labelttot= 'CCIT: CROP MATRIX     :', output = DECinfo%output, twall = time_solve_crop ) 
 
-      print *,"POST-HERE: 7"
+      print *,"POST-HERE: 7",tensor_norm(omega2(iter_idx))
          ! solve crop/diis equation
          !-------------------------
          call CalculateDIIScoefficientsII(nSS,B,c,DECinfo%PL>3)
@@ -4186,6 +4192,7 @@ subroutine get_guess_vectors_doubles(ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,iajb
 
             call get_starting_guess( iajb, t2, oof, vvf, local, "MP2AMP", prec )
             energy = get_mp2_energy(t2,iajb)
+            print *,"CC Info: MP2 Energy:",energy,"from",tensor_norm(t2),tensor_norm(iajb)
             write (DECinfo%output,'("CC Info: MP2 Energy: ",g18.9)') energy
 
          case default

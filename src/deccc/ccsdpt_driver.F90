@@ -2154,12 +2154,16 @@ contains
     if(DECinfo%ccsolverskip)then
        ats1 = tensor_get_access_type(vvvo)
        ats2 = tensor_get_access_type(ovoo)
+#ifdef VAR_MPI
        if( ats1 /= AT_All) call tensor_switch_access(vvvo)
        if( ats2 /= AT_All) call tensor_switch_access(ovoo)
+#endif
        call tensor_random(vvvo)
        call tensor_random(ovoo)
+#ifdef VAR_MPI
        if( ats1 /= AT_All) call tensor_switch_access(vvvo)
        if( ats2 /= AT_All) call tensor_switch_access(ovoo)
+#endif
     endif
 
     ! free stuff
