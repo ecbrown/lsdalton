@@ -2563,7 +2563,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    print *,"found Trafo_m2",trafo_m2
    if(trafo_m2)then
       call tensor_transform_basis([Uo,Uv],2,[ m2int   ], [[2,1]    ], [[1,1]    ], 2, 1,bg=bg_was_init)
+#ifdef VAR_MPI
       call tensor_sync_replicated(m2int)
+#endif
    endif
    
    if(trafo_m4)   call tensor_transform_basis([Uo,Uv],2,[ m4   ], [[2,1,2,1]], [[1,1,1,1]], 4, 1,bg=bg_was_init)
@@ -2574,9 +2576,13 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    endif
    if(JOB==SOLVE_MULTIPLIERS)then
       call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,bo=xo%elm1,bv=xv%elm1)
+#ifdef VAR_MPI
       call tensor_sync_replicated(xo); call tensor_sync_replicated(xv)
+#endif
       call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,bo=yo%elm1,bv=yv%elm1)
+#ifdef VAR_MPI
       call tensor_sync_replicated(yo); call tensor_sync_replicated(yv)
+#endif
    endif
 
    ! create transformation matrices in array form

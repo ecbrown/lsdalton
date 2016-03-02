@@ -292,7 +292,9 @@ module ccsd_left_trans
 
         !R2 intermediate 
         !DEBUG - syncronize on the spot!
+#ifdef VAR_MPI
         call tensor_sync_replicated(m1)
+#endif
         call tensor_contract(rho2,'R2(aibj)+=m1(cj)g(iacb)*alpha',m1,govvv,alpha= 2.0E0_realk,force_sync=.true.)
         call tensor_contract(rho2,'R2(aibj)+=m1(cj)g(ibca)*alpha',m1,govvv,alpha=-1.0E0_realk,force_sync=.true.)
         if(DECinfo%PL>DebugPrint)then
@@ -613,12 +615,14 @@ module ccsd_left_trans
     use_bg_buf = mem_is_background_buf_init()
     if(use_bg_buf)then
        nbu = mem_get_bg_buf_free()
-#ifdef VAR_MPI
-       call lsmpi_reduce_min(nbu,infpar%master,infpar%lg_comm)
-#endif
     else
-       nbu = 0
+       call get_currently_available_memory(MemFree)
+       nbu = MemFree*1024**3/8
     endif
+
+#ifdef VAR_MPI
+    call lsmpi_reduce_min(nbu,infpar%master,infpar%lg_comm)
+#endif
     
     ! Get free memory and determine maximum batch sizes
     ! -------------------------------------------------
@@ -634,7 +638,6 @@ module ccsd_left_trans
        ELSE
           call determine_maxBatchOrbitalsize(DECinfo%output,MyLsItem%setting,MinAObatch,'R')
        ENDIF
-       call get_currently_available_memory(MemFree)
     endif
 
     if(.not.local)then
@@ -878,12 +881,14 @@ use decmpi_module
     type(tensor)    :: rho1,rho2
 
 
+#ifdef VAR_MPI
    call get_slaves_ccsd_multipliers_parallel(rho1,rho2,govov,&
                                         &t1,t2,m1,m2,&
                                         &xo,yo,xv,yv,&
                                         &fo,iter,&
                                         &no,nv,nb,&
                                         &MyLsItem)
+#endif
    call get_ccsd_multipliers_parallel&
                                       &(rho1,rho2,&    !residuals 
                                       & govov,&        !integrals
