@@ -5909,6 +5909,7 @@ end function max_batch_dimension
      type(tensor),intent(inout) :: t2
      !> Combined single+double amplitudes
      type(tensor),intent(inout) :: u
+     type(tensor) :: tmp
      integer :: i,j,a,b,nocc,nvirt
 
      logical :: bg
@@ -5916,40 +5917,43 @@ end function max_batch_dimension
      bg = mem_is_background_buf_init()
 
      ! Number of occupied/virtual orbitals assuming index ordering given above
-     !nocc  = tensor_get_dims_idx(t2,2)
-     !nvirt = tensor_get_dims_idx(t2,1)
+     nocc  = tensor_get_dims_idx(t2,2)
+     nvirt = tensor_get_dims_idx(t2,1)
 
      call tensor_init(u,t2,bg=bg )
 
-     print *,"THIS IS A TEST AND MAY NOT WORK"
-     call tensor_contract(u,"tau(aibj) += t11(ai)*t12(bj)",t1,t1)
+     !call tensor_init(tmp,t1,bg=bg)
 
-     !if( tensor_is_Dense(u)) then
+     !call tensor_contract(u,"tau(aibj) += t11(ai)*t12(bj)",t1,tmp)
 
-
-     !   if(DECinfo%use_singles)then
-
-     !      do j=1,nocc
-     !         do b=1,nvirt
-     !            do i=1,nocc
-     !               do a=1,nvirt
-     !                  u%elm4(a,i,b,j) = t2%elm4(a,i,b,j) + t1%elm2(a,i)*t1%elm2(b,j)
-     !               end do
-     !            end do
-     !         end do
-     !      end do
-
-     !   endif
-     !else if( tensor_is_TiledDisributed(t2) )then
+     if( tensor_is_Dense(u)) then
 
 
-     !   if(DECinfo%use_singles)then
-     !     !call lspdm_get_combined_SingleDouble_amplitudes( t1, t2, u )
-     !   endif
+        if(DECinfo%use_singles)then
 
-     !case default
-     !   call lsquit("ERROR(get_combined_SingleDouble_amplitudes_newarr) no PDM version implemented yet",-1)
-     !end select
+           do j=1,nocc
+              do b=1,nvirt
+                 do i=1,nocc
+                    do a=1,nvirt
+                       !u%elm4(a,i,b,j) = t2%elm4(a,i,b,j) + t1%elm2(a,i)*t1%elm2(b,j)
+                       call tensor_set_elm( u,[a,i,b,j], tensor_get_elm(t2,[a,i,b,j]) + &
+                          &tensor_get_elm(t1,[a,i])*tensor_get_elm(t1,[b,j]) ) 
+                    end do
+                 end do
+              end do
+           end do
+
+        endif
+     else if( tensor_is_TiledDistributed(t2) )then
+
+
+        if(DECinfo%use_singles)then
+          !call lspdm_get_combined_SingleDouble_amplitudes( t1, t2, u )
+        endif
+
+     else
+        call lsquit("ERROR(get_combined_SingleDouble_amplitudes_newarr) no PDM version implemented yet",-1)
+     end if
 
 
   end subroutine get_combined_SingleDouble_amplitudes_newarr
