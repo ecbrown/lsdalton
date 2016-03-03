@@ -1945,7 +1945,7 @@ contains
       !FIXME: If the model does not use singles, we simply initialize the singles
       ! are and set the singles to zero
       if(.not. use_singles) then
-         call tensor_minit(t1,[nv,no],2)
+         call tensor_minit(t1,[nv,no])
          call tensor_zero(t1)
       end if
 
@@ -1966,12 +1966,12 @@ contains
       call dec_simple_basis_transform1(nb,nv,Cv_l,fAO,fvv)
       call mem_alloc(eocc,no)
       call mem_alloc(evir,nv)
-      call tensor_minit(Co,[nb,no],2)
-      call tensor_minit(Cv,[nb,nv],2)
+      call tensor_minit(Co,[nb,no])
+      call tensor_minit(Cv,[nb,nv])
 
       if (.not.DECinfo%use_canonical) then
-         call tensor_minit(Uo,[no,no],2)
-         call tensor_minit(Uv,[nv,nv],2)
+         call tensor_minit(Uo,[no,no])
+         call tensor_minit(Uv,[nv,nv])
          call get_canonical_integral_transformation_matrices(no,nv,nb,foo,fvv,Co_l,Cv_l, &
             & Co%p%p,Cv%p%p,Uo%p%p,Uv%p%p,eocc,evir)
 
@@ -2013,19 +2013,19 @@ contains
       ! ------------------------------------------------
       call mem_alloc(bopt1,nexc) ! keep all singles bopt for restart
       do i=1,nexc
-         call tensor_minit(bopt1(i),[nv,no],2)
+         call tensor_minit(bopt1(i),[nv,no])
          call tensor_zero(bopt1(i))
       end do
       call mem_alloc(b1,maxnumeival)
       if (use_doubles) then
-         call tensor_minit(bopt2,[nv,no,nv,no],4)
+         call tensor_minit(bopt2,[nv,no,nv,no])
          call mem_alloc(b2,maxnumeival)
       end if
       do i=1,subdim
-         call tensor_minit(b1(i),[nv,no],2)
+         call tensor_minit(b1(i),[nv,no])
          call tensor_zero(b1(i))
          if (use_doubles) then
-            call tensor_minit(b2(i),[nv,no,nv,no],4)
+            call tensor_minit(b2(i),[nv,no,nv,no])
             call tensor_zero(b2(i))
          end if
       end do
@@ -2403,12 +2403,12 @@ contains
 
        ! Allocate space for residual-related stuff
        ! -----------------------------------------
-       call tensor_minit(btmp,[nv,no],2)
-       call tensor_minit(q1,[nv,no],2)
-       call tensor_minit(zeta1,[nv,no],2)
+       call tensor_minit(btmp,[nv,no])
+       call tensor_minit(q1,[nv,no])
+       call tensor_minit(zeta1,[nv,no])
        if (use_doubles) then
-          call tensor_minit(q2,[nv,no,nv,no],4)
-          call tensor_minit(zeta2,[nv,no,nv,no],4)
+          call tensor_minit(q2,[nv,no,nv,no])
+          call tensor_minit(zeta2,[nv,no,nv,no])
        end if
        call mem_alloc(res,k)
        call mem_alloc(conv,k)
@@ -2420,9 +2420,9 @@ contains
           call mem_alloc(Ab2,maxnumeival)
        end if
        do i=1,M
-          call tensor_minit(Ab1(i),[nv,no],2)
+          call tensor_minit(Ab1(i),[nv,no])
           if (use_doubles) then
-             call tensor_minit(Ab2(i),[nv,no,nv,no],4)
+             call tensor_minit(Ab2(i),[nv,no,nv,no])
              call tensor_zero(Ab2(i))
           end if
        end do
@@ -2736,12 +2736,12 @@ contains
              !
              ! b(M) = [ 1 - sum_{i=1}^{M-1} b(i) b(i)^T ] zeta
              !
-             call tensor_minit(b1(M),[nv,no],2)
+             call tensor_minit(b1(M),[nv,no])
              call tensor_zero(b1(M))
              ! b(M) = zeta
              call tensor_add(b1(M),1.0_realk,zeta1)
              if (use_doubles) then
-                call tensor_minit(b2(M),[nv,no,nv,no],4)
+                call tensor_minit(b2(M),[nv,no,nv,no])
                 call tensor_zero(b2(M))
                 ! b(M) = zeta
                 call tensor_add(b2(M),1.0_realk,zeta2)
@@ -2781,8 +2781,8 @@ contains
              end if
 
              ! Form Ab(M)
-             call tensor_minit(Ab1(M),[nv,no],2)
-             if (use_doubles) call tensor_minit(Ab2(M),[nv,no,nv,no],4)
+             call tensor_minit(Ab1(M),[nv,no])
+             if (use_doubles) call tensor_minit(Ab2(M),[nv,no,nv,no])
 
 
           end do ExcitationEnergyLoop
@@ -3539,16 +3539,16 @@ contains
       type(tensor) :: fAO_tensor,Co_tensor,Cv_tensor
 
       ! Init tensors for hole and particle transformation coefficients + T1-transformed Fock
-      call tensor_minit(xo,[nbasis,nocc],2)
-      call tensor_minit(xv,[nbasis,nvirt],2)
-      call tensor_minit(yo,[nbasis,nocc],2)
-      call tensor_minit(yv,[nbasis,nvirt],2)
-      call tensor_minit(t1fock,[nbasis,nbasis],2)
+      call tensor_minit(xo,[nbasis,nocc])
+      call tensor_minit(xv,[nbasis,nvirt])
+      call tensor_minit(yo,[nbasis,nocc])
+      call tensor_minit(yv,[nbasis,nvirt])
+      call tensor_minit(t1fock,[nbasis,nbasis])
 
       ! Dirty workaround due to input in get_t1_matrices
-      call tensor_minit(fAO_tensor,[nbasis,nbasis],2)
-      call tensor_minit(Co_tensor,[nbasis,nocc],2)
-      call tensor_minit(Cv_tensor,[nbasis,nvirt],2)
+      call tensor_minit(fAO_tensor,[nbasis,nbasis])
+      call tensor_minit(Co_tensor,[nbasis,nocc])
+      call tensor_minit(Cv_tensor,[nbasis,nvirt])
       call tensor_convert(fAO,fAO_tensor)
       call tensor_convert(Co,Co_tensor)
       call tensor_convert(Cv,Cv_tensor)

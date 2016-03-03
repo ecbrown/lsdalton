@@ -2066,10 +2066,10 @@ contains
 
 
                 call lsmpi_acc(tmp2(first_el_i_block:first_el_i_block+nel2t-1),nel2t,p+first_el_i_block,&
-                   &dest,tensor_get_win(vvvo,wi_idx))
+                   &dest,tensor_get_win(vvvo,int(wi_idx)))
 
 #ifdef VAR_HAVE_MPI3
-                call lsmpi_win_flush(tensor_get_win(vvvo,wi_idx),rank=dest,local=.true.)
+                call lsmpi_win_flush(tensor_get_win(vvvo,int(wi_idx)),rank=dest,local=.true.)
 #else
                 call tensor_unlock_win(vvvo,tile)
 #endif
@@ -2732,10 +2732,10 @@ contains
                       &nel2t=int(mod(ov2*tile_size_tmp,i8*MAX_SIZE_ONE_SIDED),kind=ls_mpik)
    
                    call lsmpi_acc(tmp2(first_el_c_block:first_el_c_block+nel2t-1),nel2t,p+first_el_c_block,dest,&
-                      &tensor_get_win(vovv,wi_idx))
+                      &tensor_get_win(vovv,int(wi_idx)))
 
 #ifdef VAR_HAVE_MPI3
-                   call lsmpi_win_flush(tensor_get_win(vovv,wi_idx),rank=dest,local=.true.)
+                   call lsmpi_win_flush(tensor_get_win(vovv,int(wi_idx)),rank=dest,local=.true.)
 #else
                    call tensor_unlock_win(vovv,tile)
 #endif

@@ -716,7 +716,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
        call tensor_free( omega2 )
 
 
-       call tensor_init(gloc,[nv,no,nv,no],4)
+       call tensor_init(gloc,[nv,no,nv,no])
        call tensor_cp_data( iajb, gloc )
 
        olc => tensor_get_data_ptr(gloc)
@@ -1208,7 +1208,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      if(scheme==3.or.scheme==2.or.scheme==1) call lsquit('ERROR(ccsd_residual_integral_driven): wrong choice of scheme!',-1)
 #endif
 
-     if(.not.alloc_in_dummy) call lsquit('ERROR(ccsd_residual_integral_driven): needs MPI-3!',-1)
      if(scheme==1) then
         DIL_LOCK_OUTSIDE=.true. !.TRUE. locks wins, flushes when needed, unlocks wins; .FALSE. locks/unlocks every time
      else
@@ -1217,6 +1216,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 !    scheme=2 !`DIL: remove
 
 #ifdef VAR_MPI
+     if(.not.alloc_in_dummy) call lsquit('ERROR(ccsd_residual_integral_driven): needs MPI-3!',-1)
      !all communication for MPI prior to the loop
      call time_start_phase(PHASE_COMM, at = time_init_work )
 
@@ -6797,7 +6797,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef VAR_MPI
               if(.not.local.and..not.scheme==4)then
                  !if(tensor_get_win_locked(gvvooa,1))call lsmpi_win_flush(tensor_get_win(gvvooa,1))
-                 if(tensor_get_win_locked(gvvooa,1))call tensor_flush_win(gvvooa,1)
+                 if(tensor_get_win_locked(gvvooa,1))call tensor_flush_win(gvvooa)
               endif
 #endif
               call print_norm(gvvooa," NORM(gvvoo):",print_ = (me==0))

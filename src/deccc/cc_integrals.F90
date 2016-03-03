@@ -1959,7 +1959,7 @@ contains
     type(tensor), intent(inout) :: pgmo_diag, pgmo_up
 
     logical :: use_bg_buf
-    integer :: at
+    integer(kind=4) :: at
     integer :: pgmo_dims
 
     use_bg_buf = mem_is_background_buf_init()
@@ -2283,7 +2283,7 @@ contains
        if (nnod>1.and.tensor_is_TiledDistributed(pack_gmo)) then
           call time_start_phase(PHASE_COMM)
 #ifdef VAR_MPI
-          call tensor_get_tile(pack_gmo,int(tile,kind=4),tmp)
+          call tensor_get_tile(pack_gmo,tile,tmp)
 #endif
           call time_start_phase(PHASE_WORK)
        else if (nnod>1.and.tensor_is_TiledReplicated(pack_gmo)) then
@@ -2327,7 +2327,7 @@ contains
        if (nnod>1.and.tensor_is_TiledDistributed(pack_gmo)) then
           call time_start_phase(PHASE_COMM)
 #ifdef VAR_MPI
-          call tensor_get_tile(pack_gmo,int(tile,kind=4),tmp)
+          call tensor_get_tile(pack_gmo,tile,tmp)
 #endif
           call time_start_phase(PHASE_WORK)
        else if (nnod>1.and.tensor_is_TiledReplicated(pack_gmo)) then
