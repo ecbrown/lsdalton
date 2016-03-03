@@ -2116,7 +2116,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    logical                :: diag_oo_block, diag_vv_block, prec, prec_not1, prec_in_b
    integer(4)             :: atype
    character              :: intspec(5)
-   print *,"PRE-HERE: 1"
 
    call time_start_phase(PHASE_WORK, twall = ttotstart_wall, tcpu = ttotstart_cpu )
 
@@ -2161,7 +2160,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       intspec = ['R','R','R','R','C']
    endif
 
-   print *,"PRE-HERE: 2"
 
    call get_currently_available_memory(MemFree)
 
@@ -2249,7 +2247,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call lsquit("ERROR(ccsolver_par): requested model not yet implemented",-1)
 
    end select ModelSpecificSettings
-   print *,"PRE-HERE: 3"
 
    ! Sanity check 3: use doubles and/or singles
    if ((.not.use_singles) .and. (.not.use_doubles)) then
@@ -2301,7 +2298,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          call tensor_minit(t2(1), ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os] )
       endif
    end if
-   print *,"PRE-HERE: 4"
 
    ! Fock matices and density corresponding to input MOs
    call tensor_minit( fock, ao2_dims, local=local, Ttype=atype, bg=bg )
@@ -2370,7 +2366,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       else
          trafo_m2 = .false.
       endif
-   print *,"PRE-HERE: 5"
 
       call tensor_minit(Co_orig, occ_dims, local=local, Ttype=TT_DenseTensor,bg=bg )
       call tensor_minit(Cv_orig, virt_dims,local=local, Ttype=TT_DenseTensor,bg=bg )
@@ -2410,7 +2405,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    case default
       call lsquit("ERROR(ccsolver_par):unknown jobid",-1)
    end select
-   print *,"PRE-HERE: 6"
  
    if( DECinfo%ccsolver_overwrite_prec )then
       prec      = DECinfo%use_preconditioner
@@ -2453,7 +2447,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    !misuse Co_d and Cv_d as workspaces
    call dgemm('n','n',nb,no,nb,1.0E0_realk,fock_,nb,Co_b2,nb,0.0E0_realk,Co_d,nb)
    call dgemm('t','n',no,no,nb,1.0E0_realk,Co_b1,nb,Co_d,nb,0.0E0_realk,oo_fock%p%p,no)
-   print *,"PRE-HERE: 7"
 
    call dgemm('n','n',nb,nv,nb,1.0E0_realk,fock_,nb,Cv_b2,nb,0.0E0_realk,Cv_d,nb)
    call dgemm('t','n',nv,nv,nb,1.0E0_realk,Cv_b1,nb,Cv_d,nb,0.0E0_realk,vv_fock%p%p,nv)
@@ -2503,7 +2496,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          call tensor_set_elm(Uv,[aa,aa],1.0E0_realk)
       enddo
    endif
-   print *,"PRE-HERE: 8"
 
    call tensor_free(vv_fock)
    call tensor_free(oo_fock)
@@ -2555,8 +2547,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    if(DECinfo%PL>1)call time_start_phase(PHASE_work, at = time_work, ttot = time_fock_mat, &
       &twall = time_prec1 , labelttot = 'CCSOL: AO FOCK MATRIX :', output = DECinfo%output)
-
-   print *,"PRE-HERE: 9"
 
    ! get fock matrices, used in Preconditioning and MP2
    ! --------------------------------------------------
@@ -2678,8 +2668,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    If_not_converged: if(.not.restart_from_converged)then
 
-      print *,"POST-HERE: 1"
-
       !set special quantities, if the mos are precalculated set mos, if a PNO
       !calculation is requested, set the pno space information
       call ccsolver_get_special(ccmodel,mylsitem,no,nv,nb,use_pnos,mo_ccsd,Co,Cv,pgmo_diag,pgmo_up,&
@@ -2702,7 +2690,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
             enddo
          endif
       endif
-      print *,"POST-HERE: 2"
 
       ! Iterate the equations
       ! ---------------------
@@ -2714,7 +2701,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          next     = get_iter_idx(iter + 1)
          nSS      = min(iter,DECinfo%ccMaxDIIS)
 
-      print *,"POST-HERE: 3"
 
          ! Initialize residual vectors
          ! ---------------------------
@@ -2732,7 +2718,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
             call tensor_zero(omega2(iter_idx))
          end if
 
-      print *,"POST-HERE: 4"
          if(DECinfo%PL>1)call time_start_phase( PHASE_work, at = time_work, twall = time_t1_trafo ) 
 
          ! Get special t1 matrices, else just the normal fock and trafo matrices
@@ -2746,7 +2731,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
             !t1fock%elm2=fock%elm2
             call tensor_cp_data(fock,t1fock)
          end if T1Related
-      print *,"POST-HERE: 5",tensor_norm(t2(iter_idx))
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_t1_trafo, &
             &labelttot= 'CCIT: T1 TRAFO        :', output = DECinfo%output, twall = time_residual ) 
@@ -2768,7 +2752,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_crop_mat, &
             &labelttot= 'CCIT: CROP MATRIX     :', output = DECinfo%output, twall = time_solve_crop ) 
 
-      print *,"POST-HERE: 7",tensor_norm(omega2(iter_idx))
          ! solve crop/diis equation
          !-------------------------
          call CalculateDIIScoefficientsII(nSS,B,c,DECinfo%PL>3)
@@ -2786,7 +2769,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
             call tensor_zero(t1_opt    )
          end if
 
-      print *,"POST-HERE: 8"
          if(use_doubles)then
             call tensor_minit(omega2_opt, ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os], bg=bg )
             call tensor_minit(t2_opt    , ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os], bg=bg )
@@ -2937,7 +2919,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
                   call tensor_cp_data(t1_opt,t1(next))
                   call tensor_add(t1(next),1.0E0_realk,omega1_prec, force_sync=.true.)
                   call tensor_free(omega1_prec)
-                  print *,"Singles ",tensor_norm(t1(next))
                end if
                if(use_doubles) then
                   omega2_prec = precondition_doubles(omega2_opt,oofock_prec,vvfock_prec,local)
@@ -2947,7 +2928,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
                   call tensor_cp_data(t2_opt,t2(next))
                   call tensor_add(t2(next),1.0E0_realk,omega2_prec, force_sync=.true.)
                   call tensor_free(omega2_prec)
-                  print *,"Singles ",tensor_norm(t2(next))
                end if
 
             else

@@ -1101,7 +1101,7 @@ contains
             do c=1,nvirt
                do k=1,nocc
                   do l=1,nocc
-                     uA = 2.0_realk*A2(a,k,c,l) - A2(a,l,c,k)
+                     uA = -(2.0_realk*A2(a,k,c,l) - A2(a,l,c,k))
                      call tensor_upd_elm(rho1,[a,i],uA*gooov%val(k,i,l,c))
                   end do
                end do
@@ -1155,7 +1155,7 @@ contains
       if(whattodo/=2) then
          ! Not include zero-order term for 2^rho doubles component 
          ! (Eq. 38 in JCP 105, 6921 (1996))
-         call tensor_convert(govov%val,rho2)
+         call tensor_convert(gvovo%val,rho2)
          !do i=1,nocc
          !   do a=1,nvirt
          !      do j=1,nocc
@@ -1647,6 +1647,7 @@ contains
          call two_electron_trial_T1_integrals(gao,xv,yo,xo,yv,xvR,yoR,xoR,yvR,gvoov)
          call two_electron_trial_T1_integrals(gao,xv,yo,xo,yo,xvR,yoR,xoR,yoR,gvooo)
 
+
       else ! T1-transformed integrals
 
          gvvov = get_gmo_simple(gao,xv,yv,xo,yv)
@@ -1812,6 +1813,7 @@ contains
       g2 = get_gmo_simple(gao,z1,z2R,z3,z4)
       g3 = get_gmo_simple(gao,z1,z2,z3R,z4)
       g4 = get_gmo_simple(gao,z1,z2,z3,z4R)
+
 
       ! Add up contributions to construct final two-electron integrals
       g = array4_init([z1%dims(2),z2%dims(2),z3%dims(2),z4%dims(2)])
@@ -2504,7 +2506,21 @@ contains
                 end select
              end if
 
+
+             !print *,i,"b1",tensor_norm(b1(i))
+             !print *,i,"b2",tensor_norm(b2(i))
+             !print *,i,"Ab1",tensor_norm(Ab1(i))
+             !print *,i,"Ab2",tensor_norm(Ab2(i))
+
           end do
+
+          !print *,"t1",tensor_norm(t1)
+          !print *,"t2",tensor_norm(t2)
+          !print *,"Co",tensor_norm(Co)
+          !print *,"Cv",tensor_norm(Cv)
+          !print *,"xv",tensor_norm(xv)
+          !print *,"yo",tensor_norm(yo)
+          !print *,"yo",tensor_norm(yo)
 
           ! Constructed reduced Jacobian
           ! ----------------------------
@@ -2683,7 +2699,8 @@ contains
                 call tensor_add(q2,fac,bopt2)
 
                 ! Singles component of optimal vector: |bopt1| / |bopt|
-                call print_norm(bopt1(p),nrm=tmp1,returnsquared=.true.)
+                !call print_norm(bopt1(p),nrm=tmp1,returnsquared=.true.)
+                tmp1 = tensor_norm(bopt1(p))**2
                 tmp2 = SD_dotproduct(bopt1(p),bopt2)
                 singlescomp(p) = (sqrt(tmp1) / sqrt(tmp2) )*100.0_realk
              end if
@@ -2693,7 +2710,8 @@ contains
                 res(p) = SD_dotproduct(q1,q2)
                 res(p) = sqrt(res(p))
              else
-                call print_norm(q1,nrm=res(p),returnsquared=.false.)
+                !call print_norm(q1,nrm=res(p),returnsquared=.false.)
+                res(p) = tensor_norm(q1)
              end if
 
 
@@ -2732,6 +2750,7 @@ contains
                 if (use_doubles) call tensor_cp_data(q2,zeta2)
              end if
 
+
              ! Component of precondioned residual orthogonal to current trial vectors:
              !
              ! b(M) = [ 1 - sum_{i=1}^{M-1} b(i) b(i)^T ] zeta
@@ -2760,10 +2779,10 @@ contains
 
                 ! Normalize b(M)
                 if (use_doubles) then
-                   bnorm = SD_dotproduct(b1(M),b2(M))
-                   bnorm = sqrt(bnorm)
+                   bnorm = sqrt(SD_dotproduct(b1(M),b2(M)))
                 else
-                   call print_norm(b1(M),nrm=bnorm,returnsquared=.false.)
+                   !call print_norm(b1(M),nrm=bnorm,returnsquared=.false.)
+                   bnorm = tensor_norm(b1(M))
                 end if
 
                 sc = 1.0_realk/bnorm
@@ -2774,7 +2793,6 @@ contains
              end do ortho2
 
 
-
              if (pl>1) then
                 write(tlabel,'(a,i3,a,i3)') "JAC-TIME: residual part | it:",iter," | exc:",idx
                 call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
@@ -2782,7 +2800,11 @@ contains
 
              ! Form Ab(M)
              call tensor_minit(Ab1(M),[nv,no])
-             if (use_doubles) call tensor_minit(Ab2(M),[nv,no,nv,no])
+             call tensor_zero(Ab1(M))
+             if (use_doubles)then
+                call tensor_minit(Ab2(M),[nv,no,nv,no])
+                call tensor_zero(Ab2(M))
+             endif
 
 
           end do ExcitationEnergyLoop
@@ -2969,7 +2991,7 @@ contains
                print *, 'a,i,A,lambda',a,i,Aelm,lambda
                call lsquit('singles: unstable Jacobian residual',-1) 
             end if
-            call tensor_upd_elm(zeta1,[a,i], 1.0_realk/(lambda-Aelm)  ,'*')
+            call tensor_set_elm(zeta1,[a,i],tensor_get_elm(q1,[a,i])/(lambda-Aelm))
          end do
       end do
 
@@ -2984,7 +3006,7 @@ contains
                         print *, 'a,i,b,j,A,lambda',a,i,b,j,Aelm,lambda
                         call lsquit('doubles: unstable Jacobian residual',-1) 
                      end if
-                     call tensor_upd_elm(zeta2,[a,i,b,j],1.0_realk/(lambda-Aelm),'*')
+                     call tensor_set_elm(zeta2,[a,i,b,j],tensor_get_elm(q2,[a,i,b,j])/(lambda-Aelm))
                   end do
                end do
             end do

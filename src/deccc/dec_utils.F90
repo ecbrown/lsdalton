@@ -6273,9 +6273,7 @@ end function max_batch_dimension
     type(tensor),intent(in) :: b1,b2
     real(realk) :: ddot1, ddot2 
 
-    call print_norm(b1,nrm=ddot1,returnsquared=.true.)
-    call print_norm(b2,nrm=ddot2,returnsquared=.true.)
-    SD_ddot = ddot1+ddot2
+    SD_ddot = tensor_norm(b1)**2+tensor_norm(b2)**2
 
   end function SD_dotproduct
 
