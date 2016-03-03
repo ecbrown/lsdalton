@@ -225,7 +225,7 @@ contains
 
   !> @brief SCF loop over a priori Wannier orbitals.
   !> use an orthogonalisation potential of strength lambda=10^4
-  !> @author Karl R Leikanger
+  !> @author Karl R Leikanger and Elisa Rebolini
   !> @date 2015
   !> @param mos MO coefficients
   !> @param nbast Number of basis functions
