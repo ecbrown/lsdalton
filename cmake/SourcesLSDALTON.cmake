@@ -91,6 +91,9 @@ set(LSUTIL_COMMON_SOURCES8
     src/lsutil/lsmpiOneSided.F90
     src/lsutil/lsmpiType.F90
     src/lsutil/common_utilities.F90
+    src/lsutil/LaplaceTransformDatexp.F90
+    src/lsutil/LaplaceTransformBestap.F90
+    src/lsutil/LaplaceTransform.F90
     )
 
 set(LSUTIL_MATRIXO_SOURCES

@@ -133,7 +133,8 @@ public :: dec_time_evaluate_efficiency_frag, &
      & get_num_of_pair_fragments, SD_dotproduct, max_batch_dimension, &
      & print_atomic_fragment_energies_mod, collect_MO_coeff_in_one_matrix_from_real, &
      & collect_MO_coeff_in_one_matrix, partition_MO_coeff_into_two_matrices, &
-     & transform_rsp_eigenvecs
+     & transform_rsp_eigenvecs, read_masterwalltimerestart, &
+     & write_masterwalltimerestart
 
 contains
 !> \brief Get maximum batch dimension encountered in integral program.
@@ -6574,5 +6575,55 @@ end function max_batch_dimension
 
   end subroutine special_AO_to_MO
 
+  !> \brief Write the master wall time to restart file
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2016
+  subroutine write_masterwalltimeRestart(StringID,masterwalltime)
+    implicit none
+    real(realk),intent(in) :: masterwalltime
+    character(len=8),intent(in) :: StringID
+    !
+    character(len=26) :: filename
+    logical :: file_exist
+    integer :: funit
+    IF(StringID.EQ.'AFOPESTI')THEN
+       filename = 'MasterTimeafopesti.restart'
+    elseif(StringID.EQ.'PAIRFRAG')THEN
+       filename = 'MasterTimepairfrag.restart'
+    end if
+    funit = -1
+    call lsopen(funit,filename,'UNKNOWN','UNFORMATTED')
+    rewind(funit)
+    WRITE(funit) masterwalltime 
+    call lsclose(funit,'KEEP')
+  end subroutine write_masterwalltimeRestart
+
+  !> \brief Read the master wall time from restart file
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2016
+  subroutine read_masterwalltimeRestart(StringID,masterwalltime)
+    implicit none
+    real(realk),intent(inout) :: masterwalltime
+    character(len=8),intent(in) :: StringID
+    !
+    character(len=26) :: filename
+    logical :: file_exist
+    integer :: funit
+    masterwalltime = 0.0E0_realk
+    IF(StringID.EQ.'AFOPESTI')THEN
+       filename = 'MasterTimeafopesti.restart'
+    elseif(StringID.EQ.'PAIRFRAG')THEN
+       filename = 'MasterTimepairfrag.restart'
+    end if
+    file_exist = .FALSE.
+    inquire(file=FileName,exist=file_exist)
+    IF(file_exist)THEN
+       funit = -1
+       call lsopen(funit,filename,'OLD','UNFORMATTED')
+       rewind(funit)
+       READ(funit) masterwalltime 
+       call lsclose(funit,'KEEP')
+    ENDIF
+  end subroutine read_masterwalltimeRestart
 
 end module dec_fragment_utils

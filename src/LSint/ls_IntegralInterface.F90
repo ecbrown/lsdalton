@@ -760,6 +760,9 @@ IF (doscreen) THEN
   IF(Oper .EQ. CoulombOperator)Int_input%MBIE_SCREEN = SETTING%SCHEME%MBIE_SCREEN
   IF(Oper .EQ. ErfcOperator)Int_input%MBIE_SCREEN = SETTING%SCHEME%MBIE_SCREEN
   IF(Oper .EQ. CAMOperator)Int_input%MBIE_SCREEN = SETTING%SCHEME%MBIE_SCREEN
+  IF(Oper .EQ. CoulombOperator)Int_input%QQR_SCREEN = SETTING%SCHEME%QQR_SCREEN
+  IF(Oper .EQ. ErfcOperator)Int_input%QQR_SCREEN = SETTING%SCHEME%QQR_SCREEN
+  IF(Oper .EQ. CAMOperator)Int_input%QQR_SCREEN = SETTING%SCHEME%QQR_SCREEN
   CALL AttachScreeningMatricesToInput(INT_INPUT,AO1,AO2,AO3,AO4,Oper,SETTING,LUPRI,LUERR)
 ENDIF
 
@@ -1336,6 +1339,7 @@ Int_input%OD_SCREEN = SETTING%SCHEME%OD_SCREEN
 Int_input%CS_SCREEN = SETTING%SCHEME%CS_SCREEN
 Int_input%PS_SCREEN = SETTING%SCHEME%PS_SCREEN
 Int_input%MBIE_SCREEN = SETTING%SCHEME%MBIE_SCREEN
+Int_input%QQR_SCREEN = SETTING%SCHEME%QQR_SCREEN
 CALL AttachScreeningMatricesToInput(INT_INPUT,AO1,AO3,AO2,AO4,Oper,SETTING,LUPRI,LUERR)          
 
 IF(Oper .EQ. NucpotOperator) INT_INPUT%AddToIntegral = .TRUE.
@@ -1621,6 +1625,7 @@ Int_input%OD_SCREEN = SETTING%SCHEME%OD_SCREEN
 Int_input%CS_SCREEN = SETTING%SCHEME%CS_SCREEN
 Int_input%PS_SCREEN = SETTING%SCHEME%PS_SCREEN
 Int_input%MBIE_SCREEN = SETTING%SCHEME%MBIE_SCREEN
+Int_input%QQR_SCREEN = SETTING%SCHEME%QQR_SCREEN
 CALL AttachScreeningMatricesToInput(INT_INPUT,AO1,AO2,AO3,AO4,Oper,SETTING,LUPRI,LUERR)           
 setting%output%ndim = ndim2
 INT_INPUT%operator = Oper
@@ -1694,6 +1699,7 @@ Int_input%OD_SCREEN = SETTING%SCHEME%OD_SCREEN
 Int_input%CS_SCREEN = SETTING%SCHEME%CS_SCREEN
 Int_input%PS_SCREEN = SETTING%SCHEME%PS_SCREEN
 Int_input%MBIE_SCREEN = SETTING%SCHEME%MBIE_SCREEN
+Int_input%QQR_SCREEN = SETTING%SCHEME%QQR_SCREEN
 CALL AttachScreeningMatricesToInput(INT_INPUT,AO1,AO2,AO3,AO4,Oper,SETTING,LUPRI,LUERR)           
 setting%output%ndim = ndim2
 INT_INPUT%operator = Oper
@@ -3040,7 +3046,10 @@ INPUT%sameODs    = (AO1.EQ.AO3) .AND. (AO2.EQ.AO4).AND.setting%samefrag(1,3).AND
 nullify(input%LST_GAB_RHS)
 nullify(input%LST_GAB_LHS)
 ! Contracted screening matrix/matrices
-IF(Input%CS_SCREEN.OR.Input%PS_SCREEN.OR.Input%MBIE_SCREEN) THEN
+IF(Input%QQR_SCREEN)THEN
+   IF(.NOT.Input%CS_SCREEN)call lsquit('QQR requires Cauchy-Schwarz screening integrals',-1)
+ENDIF
+IF((Input%CS_SCREEN.OR.Input%PS_SCREEN).OR.Input%MBIE_SCREEN)THEN
   IF(SETTING%SCHEME%INTPRINT .GT. 10) WRITE(LUPRI,'(2X,A)')&
           &'call GET_GAB_MATRIX - the  screening matrix (THE BOOK 9.12.26)'
   IF (Oper.EQ.NucpotOperator.AND.AO1.EQ.AORdefault) THEN
@@ -3073,7 +3082,7 @@ implicit none
 TYPE(INTEGRALINPUT)  :: Input
 Type(LSSETTING)      :: SETTING
 Integer              :: LUPRI,LUERR
-IF(Input%CS_SCREEN.OR.Input%PS_SCREEN.OR.Input%MBIE_SCREEN) THEN
+IF((Input%CS_SCREEN.OR.Input%PS_SCREEN).OR.Input%MBIE_SCREEN)THEN
    IF(.NOT.Input%GAB_LHSusePointer)THEN
       call lstensor_free(input%LST_GAB_LHS)      
       deallocate(input%LST_GAB_LHS)
@@ -3093,11 +3102,15 @@ END SUBROUTINE free_screening_matrices
 !> \param AO1 the type of the basis ('Regular','DF-Aux',AOEmpty) on center 1
 !> \param AO2 the type of the basis ('Regular','DF-Aux',AOEmpty) on center 2
 !> \param Oper the label for the operator like ('Coulomb','Overlap','Kinetic')
+!> \param CS_INT Cauchy-Schwarz screening integrals
+!> \param PS_INT Primitive Cauchy-Schwarz screening integrals
+!> \param MBIE_INT multipole based integral screening integrals
 !> \param intType the label for primitive or contracted calc
 !> \param SETTING Integral evalualtion settings
 !> \param LUPRI logical unit number of the Default output file
 !> \param LUERR logical unit number of the Default error file
-SUBROUTINE ls_getScreenIntegrals(AO1,AO2,Oper,CS_INT,PS_INT,MBIE_INT,SETTING,LUPRI,LUERR)
+SUBROUTINE ls_getScreenIntegrals(AO1,AO2,Oper,CS_INT,PS_INT,&
+     & MBIE_INT,SETTING,LUPRI,LUERR)
 implicit none
 Type(LSSETTING)      :: SETTING
 Integer              :: LUPRI,LUERR
@@ -3117,7 +3130,8 @@ ENDDO
 Setting%basis(3)%p => Setting%basis(1)%p
 Setting%basis(4)%p => Setting%basis(2)%p
 MBIE_SCREENINT = MBIE_INT.AND.(Oper.EQ.CoulombOperator.OR.Oper.EQ.ErfcOperator.OR.Oper.EQ.CAMOperator)
-CALL ls_getScreenIntegrals1(AO1,AO2,Oper,CS_INT,PS_INT,MBIE_SCREENINT,SETTING,LUPRI,LUERR,LHS)
+CALL ls_getScreenIntegrals1(AO1,AO2,Oper,CS_INT,PS_INT,&
+     & MBIE_SCREENINT,SETTING,LUPRI,LUERR,LHS)
 DO iAO=1,4
   Setting%basis(iAO)%p => BasisBackup(iAO)%p
 ENDDO
@@ -3351,8 +3365,8 @@ IF(attach_to_input)THEN
             setting%Output%postprocess = 0
             call initIntegralOutputDims1(setting%Output,n1,n2,1,1,1)
             IF(.NOT.ReCalcGab)CALL LSTIMER('START ',tstart,tend,lupri)
-            CALL ls_getScreenIntegrals1(AO1,AO2,Oper,Input%CS_SCREEN,&
-                 & Input%PS_SCREEN,MBIE_SCREENINT,SETTING,LUPRI,LUERR,LHS)
+            CALL ls_getScreenIntegrals1(AO1,AO2,Oper,Input%CS_SCREEN,Input%PS_SCREEN,&
+                 & MBIE_SCREENINT,SETTING,LUPRI,LUERR,LHS)
             IF(.NOT.ReCalcGab)CALL LSTIMER(Filename(1:15),tstart,tend,lupri)
             CALL retrieve_screen_output(lupri,setting,GAB,IntegralTransformGC)
             call mem_alloc(setting%Output%postprocess,size(postprocess))
@@ -3465,13 +3479,14 @@ END subroutine DETERMINE_GAB_FILENAME
 !> \param LUPRI logical unit number of the Default output file
 !> \param LUERR logical unit number of the Default error file
 !> \param LHSGAB if this is a LHS screening matrix
-SUBROUTINE ls_getScreenIntegrals1(AO1,AO2,Oper,CS_SCREEN,PS_SCREEN,MBIE_SCREEN,&
-     & SETTING,LUPRI,LUERR,LHSGAB)
+SUBROUTINE ls_getScreenIntegrals1(AO1,AO2,Oper,CS_SCREEN,PS_SCREEN,&
+     & MBIE_SCREEN,SETTING,LUPRI,LUERR,LHSGAB)
 implicit none
 integer              :: AO1,AO2,Oper!,intType
 Type(LSSETTING)      :: SETTING
 Integer              :: LUPRI,LUERR
-LOGICAL              :: LHSGAB,CS_SCREEN,PS_SCREEN,MBIE_SCREEN
+LOGICAL              :: LHSGAB,CS_SCREEN,PS_SCREEN
+LOGICAL              :: MBIE_SCREEN
 !
 TYPE(INTEGRALINPUT)  :: INT_INPUT
 !TYPE(INTEGRALOUTPUT) :: INT_OUTPUT
@@ -5570,6 +5585,10 @@ doscreen = ((Oper.EQ.CoulombOperator).OR.(Oper.EQ.NucpotOperator)) &
 doscreen = doscreen.OR.(((Oper.EQ.GGemCouOperator).OR.(Oper.EQ.GGemOperator).OR.(Oper.EQ.GGemGrdOperator).OR.&
      &(Oper.EQ.ErfcOperator).OR.(Oper.EQ.CAMOperator).OR.(Oper.EQ.GGemQuaOperator)).AND.SETTING%SCHEME%MBIE_SCREEN)
 
+IF(SETTING%SCHEME%QQR_SCREEN)THEN
+   IF(.NOT.SETTING%SCHEME%CS_SCREEN)call lsquit('QQR requires Cauchy-Schwarz screening integrals',-1)
+ENDIF
+
 IF(INT_INPUT%DO_PROP)doscreen=.FALSE.
 IF(SETTING%SCHEME%CS_INT.OR.SETTING%SCHEME%PS_INT)doscreen=.FALSE.
 
@@ -6932,7 +6951,7 @@ TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
 Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
 integer              :: ndim2(5),nmat
 Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
-Logical              :: MBIE_SCREENINT,LHSGAB,LinK
+Logical              :: LHSGAB,LinK
 type(matrix)         :: tmp
 ndim2 = setting%output%ndim
 nmat = setting%output%ndim(5)
@@ -6993,7 +7012,7 @@ TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
 Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
 integer              :: ndim2(5),nmat,dim1,dim2,dim3,dim4
 Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
-Logical              :: MBIE_SCREENINT,LHSGAB,LinK
+Logical              :: LHSGAB,LinK
 type(matrix)         :: tmp
 integer(kind=short),pointer  :: AtomGab(:,:),AtomGcd(:,:),AtomDbd(:,:)
 integer(kind=short),pointer  :: AtomKac(:,:),AtomTMP(:,:)
