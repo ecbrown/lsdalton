@@ -221,13 +221,13 @@ contains
             ! thing under both conditions??????????????????????????????????
             if (abc) then
    
-               !call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,ov=ccsd_singles%p%p)
-               call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles], [[2,1]], [[1,1]], 2, 1,bg=use_bg)
+               call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,ov=ccsd_singles%p%p)
+               !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles], [[2,1]], [[1,1]], 2, 1,bg=use_bg)
    
             else
    
-               !call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,vo=ccsd_singles%p%p)
-               call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles], [[2,1]], [[1,1]], 2, 1,bg=use_bg)
+               call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vo=ccsd_singles%p%p)
+               !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles], [[2,1]], [[1,1]], 2, 1,bg=use_bg)
    
             endif
 
@@ -728,15 +728,15 @@ contains
 
        if (abc) then
 
-          call tensor_transform_basis([Uocc,Uvirt],2, [ccsdpt_doubles,ccsdpt_singles], &
-             &[[1,1,2,2],[1,2]], [[2,2,2,2],[2,2]], 4, 1,bg=use_bg)
-          !call can_local_trans(nocc,nvirt,nbasis,Uocccc%elm2,Uvirtirt%elm2,oovv=ccsdpt_doubles%p%p,ov=ccsdpt_singles%p%p)
+          !call tensor_transform_basis([Uocc,Uvirt],2, [ccsdpt_doubles,ccsdpt_singles], &
+          !   &[[1,1,2,2],[1,2]], [[2,2,2,2],[2,2]], 4, 1,bg=use_bg)
+          call can_local_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,oovv=ccsdpt_doubles%p%p,ov=ccsdpt_singles%p%p)
 
        else
 
-          call tensor_transform_basis([Uocc,Uvirt],2, [ccsdpt_doubles,ccsdpt_singles], &
-             &[[2,2,1,1],[2,1]], [[2,2,2,2],[2,2]], 4, 1,bg=use_bg)
-          !call can_local_trans(nocc,nvirt,nbasis,Uocccc%elm2,Uvirtirt%elm2,vvoo=ccsdpt_doubles%p%p,vo=ccsdpt_singles%p%p)
+          !call tensor_transform_basis([Uocc,Uvirt],2, [ccsdpt_doubles,ccsdpt_singles], &
+          !   &[[2,2,1,1],[2,1]], [[2,2,2,2],[2,2]], 4, 1,bg=use_bg)
+          call can_local_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vvoo=ccsdpt_doubles%p%p,vo=ccsdpt_singles%p%p)
 
        endif
 
@@ -746,13 +746,13 @@ contains
 
           if (abc) then
   
-             call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles],[[1,2]], [[2,2]], 2, 1,bg=use_bg)
-             !call can_local_trans(nocc,nvirt,nbasis,Uocccc%elm2,Uvirtirt%elm2,ov=ccsd_singles%p%p)
+             !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles],[[1,2]], [[2,2]], 2, 1,bg=use_bg)
+             call can_local_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,ov=ccsd_singles%p%p)
    
           else
    
-             call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles],[[2,1]], [[2,2]], 2, 1,bg=use_bg)
-             !call can_local_trans(nocc,nvirt,nbasis,Uocccc%elm2,Uvirtirt%elm2,vo=ccsd_singles%p%p)
+             !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles],[[2,1]], [[2,2]], 2, 1,bg=use_bg)
+             call can_local_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vo=ccsd_singles%p%p)
    
           endif
 
