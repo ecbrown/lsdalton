@@ -16,6 +16,7 @@ module full_molecule
   use files!,only:lsopen,lsclose
   use tensor_interface_module
   use matrix_operations_pdmm, only: BLOCK_SIZE_PDM
+  use matrix_operations_scalapack, only: mat_scalapack_read_single_mat_from_disk
   use matrix_module!, only:matrix
   use matrix_util!,only:mat_init,mat_zero,mat_daxpy,mat_free,mat_to_full,&
 !       & mat_diag_f, mat_write_to_disk
@@ -52,7 +53,7 @@ module full_molecule
        & molecule_mo_f12,calculate_fullmolecule_memory,&
        & dec_get_density_matrix_from_file, get_num_electrons,&
        & get_num_atoms,get_num_basis_functions,&
-       & get_num_aux_basis_functions,lccx_init_molecule
+       & get_num_aux_basis_functions,lofex_init_molecule
 
   private 
 
@@ -338,7 +339,6 @@ contains
        call tensor_mv_dense2tiled(molecule%fock,.true.,dealloc_local=.true.)
     endif
 
-
     ! MO coefficient matrix
     call mem_alloc(basis,C%nrow,C%ncol)
     call mat_to_full(C, 1.0_realk, basis)
@@ -379,8 +379,6 @@ contains
 
     call mat_init(F,nbasis,nbasis)
     call mat_set_from_full(Molecule%fock%elm2,1.0_realk,F)
-
-
 
     call mem_alloc(tmp,nbasis,nbasis)
 #ifdef VAR_MPI
@@ -597,12 +595,12 @@ contains
     call solve_eigenvalue_problem(nbasis,molecule%fock%elm2,S,eival,C)
 
     ! Set MO coefficients
-    Molecule%Co%elm2 = C(:,1:nocc)   ! occupied 
-    Molecule%Cv%elm2 = C(:,nocc+1:nbasis)   ! virtupied
+    call tensor_convert(C(:,1:nocc), Molecule%Co)
+    call tensor_convert(C(:,nocc+1:nbasis), Molecule%Cv)
 
     ! Set Fock matrix in canonical MO basis 
-    Molecule%oofock%elm2=0.0_realk
-    Molecule%vvfock%elm2=0.0_realk
+    call tensor_zero(Molecule%oofock)
+    call tensor_zero(Molecule%vvfock)
     do i=1,nocc
        molecule%oofock%elm2(i,i) = eival(i)
     end do
@@ -661,11 +659,20 @@ contains
        endif
 
        call mem_alloc(molecule%ov_abs_overlap,molecule%nocc,molecule%nvirt)
+       call mem_alloc(molecule%oo_abs_overlap,molecule%nocc,molecule%nocc)
+       call mem_alloc(molecule%vv_abs_overlap,molecule%nvirt,molecule%nvirt)
 
        molecule%ov_abs_overlap=0.0E0_realk
+       molecule%oo_abs_overlap=0.0E0_realk
+       molecule%vv_abs_overlap=0.0E0_realk
+
        DOI = .FALSE. !Do differentail overlap integral 
        call II_get_AbsoluteValue_overlap(DECinfo%output,6,Mylsitem%SETTING,molecule%nbasis,&
           &molecule%nocc,molecule%nvirt,molecule%Co%elm2,molecule%Cv%elm2,molecule%ov_abs_overlap,DOI)
+       call II_get_AbsoluteValue_overlap(DECinfo%output,6,Mylsitem%SETTING,molecule%nbasis,&
+          &molecule%nocc,molecule%nocc,molecule%Co%elm2,molecule%Co%elm2,molecule%oo_abs_overlap,DOI)
+       call II_get_AbsoluteValue_overlap(DECinfo%output,6,Mylsitem%SETTING,molecule%nbasis,&
+          &molecule%nvirt,molecule%nvirt,molecule%Cv%elm2,molecule%Cv%elm2,molecule%vv_abs_overlap,DOI)
 
     endif
 
@@ -749,12 +756,14 @@ contains
           call util_AO_to_MO_different_trans(Cvirt, XYZmat(XYZ+1), Cvirt, Xvirt)
           call mat_free(XYZmat(XYZ+1)) 
           !extract diagonal for X
-          do I = 1,nocc
-             molecule%carmomocc(XYZ,I) = Xocc%elms(I+(I-1)*nocc)
-          enddo
-          do I = 1,nvirt
-             molecule%carmomvirt(XYZ,I) = Xvirt%elms(I+(I-1)*nvirt)
-          enddo
+          call mat_extract_diagonal(molecule%carmomocc(XYZ,:),Xocc)
+!          do I = 1,nocc
+!             molecule%carmomocc(XYZ,I) = Xocc%elms(I+(I-1)*nocc)
+!          enddo
+          call mat_extract_diagonal(molecule%carmomvirt(XYZ,:),Xvirt)
+!          do I = 1,nvirt
+!             molecule%carmomvirt(XYZ,I) = Xvirt%elms(I+(I-1)*nvirt)
+!          enddo
        enddo
 
        call mat_free(Cocc)
@@ -770,13 +779,16 @@ contains
 
   !> \brief Destroy fullmolecule structure
   !> \param molecule Full molecular info
-  subroutine molecule_finalize(molecule,free_pdm)
+  subroutine molecule_finalize(molecule,free_pdm,free_lofex)
 
     implicit none
     type(fullmolecule), intent(inout) :: molecule
     logical, intent(in) :: free_pdm
-    logical :: free_tensors
+    logical, intent(in), optional :: free_lofex
+    logical :: free_tensors, lofex_all
 
+    lofex_all = .true.
+    if (present(free_lofex)) lofex_all = free_lofex
     ! Do not free anything if it has not been initiated (mainly for testing)
     if(DECinfo%SkipReadIn) return
 
@@ -793,11 +805,6 @@ contains
 
     if(molecule%Cv%initialized.and.free_tensors) then
        call tensor_free(molecule%Cv)
-    end if
-
-    ! Delete AO fock matrix
-    if(molecule%fock%initialized.and.free_tensors) then
-       call tensor_free(molecule%fock)
     end if
 
     ! OOFock
@@ -860,43 +867,6 @@ contains
 !!$       call mem_dealloc(molecule%Fcd)
 !!$    end if
 
-    ! Delete atomic info
-    if(associated(molecule%atom_size)) then
-       call mem_dealloc(molecule%atom_size)
-    end if
-
-    if(associated(molecule%atom_start)) then
-       call mem_dealloc(molecule%atom_start)
-    end if
-
-    if(associated(molecule%atom_end)) then
-       call mem_dealloc(molecule%atom_end)
-    end if
-
-    if(associated(molecule%bas_start)) then
-       call mem_dealloc(molecule%bas_start)
-    end if
-
-    if(associated(molecule%bas_end)) then
-       call mem_dealloc(molecule%bas_end)
-    end if
-
-    if(associated(molecule%atom_auxsize)) then
-       call mem_dealloc(molecule%atom_auxsize)
-    end if
-
-    if(associated(molecule%atom_auxstart)) then
-       call mem_dealloc(molecule%atom_auxstart)
-    end if
-
-    if(associated(molecule%atom_cabssize)) then
-       call mem_dealloc(molecule%atom_cabssize)
-    end if
-
-    if(associated(molecule%atom_cabsstart)) then
-       call mem_dealloc(molecule%atom_cabsstart)
-    end if
-
     if(associated(molecule%carmomocc)) then
        call mem_dealloc(molecule%carmomocc)
     end if
@@ -909,30 +879,83 @@ contains
        call mem_dealloc(molecule%AtomCenters)
     end if
 
-    if(associated(molecule%PhantomAtom)) then
-       call mem_dealloc(molecule%PhantomAtom)
-    end if
-
-    if(associated(molecule%SubSystemIndex)) then
-       call mem_dealloc(molecule%SubSystemIndex)
-    end if
-
     if(associated(molecule%DistanceTable)) then
        call mem_dealloc(molecule%DistanceTable)
-    end if
-
-    if(associated(molecule%ccmodel)) then
-       call mem_dealloc(molecule%ccmodel)
-    end if
-
-    if(associated(molecule%PairFOTlevel)) then
-       call mem_dealloc(molecule%PairFOTlevel)
     end if
 
     if(associated(molecule%ov_abs_overlap)) then
        call mem_dealloc(molecule%ov_abs_overlap)
     end if
     
+    if(associated(molecule%oo_abs_overlap)) then
+       call mem_dealloc(molecule%oo_abs_overlap)
+    end if
+    
+    if(associated(molecule%vv_abs_overlap)) then
+       call mem_dealloc(molecule%vv_abs_overlap)
+    end if
+    
+    ! avoid deleting stuff between iterations in lofex
+    if (lofex_all) then
+       ! Delete AO fock matrix
+       if(molecule%fock%initialized.and.free_tensors) then
+          call tensor_free(molecule%fock)
+       end if
+
+       if(associated(molecule%PhantomAtom)) then
+          call mem_dealloc(molecule%PhantomAtom)
+       end if
+
+       if(associated(molecule%SubSystemIndex)) then
+          call mem_dealloc(molecule%SubSystemIndex)
+       end if
+
+       if(associated(molecule%ccmodel)) then
+          call mem_dealloc(molecule%ccmodel)
+       end if
+
+       if(associated(molecule%PairFOTlevel)) then
+          call mem_dealloc(molecule%PairFOTlevel)
+       end if
+
+       ! Delete atomic info
+       if(associated(molecule%atom_size)) then
+          call mem_dealloc(molecule%atom_size)
+       end if
+
+       if(associated(molecule%atom_start)) then
+          call mem_dealloc(molecule%atom_start)
+       end if
+
+       if(associated(molecule%atom_end)) then
+          call mem_dealloc(molecule%atom_end)
+       end if
+
+       if(associated(molecule%bas_start)) then
+          call mem_dealloc(molecule%bas_start)
+       end if
+
+       if(associated(molecule%bas_end)) then
+          call mem_dealloc(molecule%bas_end)
+       end if
+
+       if(associated(molecule%atom_auxsize)) then
+          call mem_dealloc(molecule%atom_auxsize)
+       end if
+
+       if(associated(molecule%atom_auxstart)) then
+          call mem_dealloc(molecule%atom_auxstart)
+       end if
+
+       if(associated(molecule%atom_cabssize)) then
+          call mem_dealloc(molecule%atom_cabssize)
+       end if
+
+       if(associated(molecule%atom_cabsstart)) then
+          call mem_dealloc(molecule%atom_cabsstart)
+       end if
+    end if
+
   end subroutine molecule_finalize
 
   !> \brief Get number of atomic orbitals on atoms, first and last index in AO basis for full molecular matrices
@@ -1418,29 +1441,45 @@ contains
     real(realk),pointer :: Dfull(:,:)
     logical :: gcbasis
     logical(kind=8) :: gcbasis8
+    logical :: DoMPIIO
+    character(len=30) :: filename
     ! Open density file
-    funit=-1
-    call lsopen(funit,'dens.restart','OLD','UNFORMATTED')
+#ifdef VAR_MPI
+    DoMPIIO = infpar%ScalapackMPIIO
+#else
+    DoMPIIO = .FALSE.
+#endif
 
-    ! Allocate real vector to temporarily hold density values
-    call mem_alloc(Dfull,nbasis,nbasis)
-
-    READ(funit) longdim1,longdim2 !dens.restart always written using kind=8
-    dim1 = int(longdim1)
-    dim2 = int(longdim2)
-
-    ! Sanity check
-    if( (dim1/=nbasis) .or. (dim2/=nbasis) ) then
-       print *, 'nbasis: ', nbasis
-       print *, 'dim1,dim2', dim1,dim2
-       call lsquit('dec_get_density_matrix_from_file: Error in density dimensions!',-1)
-    end if
-
-    ! Read density elements
-    read(funit) Dfull
-
-    read(funit) gcbasis8
-    gcbasis = gcbasis8
+    IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+       filename = ' '
+       filename = 'dens.restart'
+       gcbasis = .TRUE. !Tell sub to read gcbasis from file
+       call mat_init(D,nbasis,nbasis)
+       call mat_scalapack_read_single_mat_from_disk(D,filename,gcbasis)
+    ELSE
+       funit=-1
+       call lsopen(funit,'dens.restart','OLD','UNFORMATTED')
+       ! Allocate real vector to temporarily hold density values
+       call mem_alloc(Dfull,nbasis,nbasis)
+       READ(funit) longdim1,longdim2 !dens.restart always written using kind=8
+       dim1 = int(longdim1)
+       dim2 = int(longdim2)
+       ! Sanity check
+       if( (dim1/=nbasis) .or. (dim2/=nbasis) ) then
+          print *, 'nbasis: ', nbasis
+          print *, 'dim1,dim2', dim1,dim2
+          call lsquit('dec_get_density_matrix_from_file: Error in density dimensions!',-1)
+       end if
+       ! Read density elements
+       read(funit) Dfull
+       read(funit) gcbasis8
+       gcbasis = gcbasis8
+       call lsclose(funit,'KEEP')
+       ! Init density matrix
+       call mat_init(D,nbasis,nbasis)
+       call mat_set_from_full(Dfull,1.0_realk,D)
+       call mem_dealloc(Dfull)
+    ENDIF
 
     ! Basis set Sanity check
     if (gcbasis .and. .not. DECinfo%GCBASIS) then
@@ -1462,14 +1501,6 @@ contains
      else
         call lsquit('Basis check is messed up!!',DECinfo%output)
      endif
-
-     call lsclose(funit,'KEEP')
-
-    ! Init density matrix
-    call mat_init(D,nbasis,nbasis)
-
-    call mat_set_from_full(Dfull,1.0_realk,D)
-    call mem_dealloc(Dfull)
 
   end subroutine dec_get_density_matrix_from_file
 
@@ -1530,7 +1561,7 @@ contains
 !!$
 !!$  end subroutine molecule_get_interaction_matrices
 
-  subroutine lccx_init_molecule(molecule,ls,restart,D,F)
+  subroutine lofex_init_molecule(molecule,ls,restart,D,F)
      
      implicit none
      
@@ -1578,6 +1609,6 @@ contains
         call tensor_free(molecule%fock)
      end if
 
-  end subroutine lccx_init_molecule
+  end subroutine lofex_init_molecule
 
 end module full_molecule

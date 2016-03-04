@@ -5,7 +5,7 @@
      ******************************************************************    
   
   
-      This is output from LSDALTON 2016.alpha
+      This is output from LSDALTON 1.0
   
   
       IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
@@ -45,10 +45,11 @@
       LSDALTON authors in alphabetical order (main contribution(s) in parenthesis)
       ----------------------------------------------------------------------------
       Vebjoern Bakken,         University of Oslo,        Norway    (Geometry optimizer)
-      Radovan Bast,            KTH Stockholm,             Sweden    (CMake, Testing)
+      Radovan Bast,            UiT The Arctic University of Norway  (CMake, Testing)
       Pablo Baudin,            Aarhus University,         Denmark   (DEC,CCSD)
       Sonia Coriani,           University of Trieste,     Italy     (Response)
       Patrick Ettenhuber,      Aarhus University,         Denmark   (CCSD)
+      Janus Juul Eriksen,      Aarhus University,         Denmark   (CCSD(T), DEC)
       Trygve Helgaker,         University of Oslo,        Norway    (Supervision)
       Stinne Hoest,            Aarhus University,         Denmark   (SCF optimization)
       Ida-Marie Hoeyvik,       Aarhus University,         Denmark   (Orbital localization, SCF optimization)
@@ -95,32 +96,28 @@
  Processor                | x86_64
  64-bit integers          | OFF
  MPI                      | OFF
- Fortran compiler         | /opt/intel/composer_xe_2013_sp1.3.174/bin/intel64/
-                          | ifort
- Fortran compiler version | ifort (IFORT) 14.0.3 20140422
- C compiler               | /opt/intel/composer_xe_2013_sp1.3.174/bin/intel64/
-                          | icc
- C compiler version       | icc (ICC) 14.0.3 20140422
- C++ compiler             | /opt/intel/composer_xe_2013_sp1.3.174/bin/intel64/
-                          | icpc
- C++ compiler version     | icpc (ICC) 14.0.3 20140422
+ Fortran compiler         | /usr/bin/gfortran
+ Fortran compiler version | GNU Fortran (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
+ C compiler               | /usr/bin/gcc
+ C compiler version       | gcc (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
+ C++ compiler             | /usr/bin/g++
+ C++ compiler version     | g++ (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
  BLAS                     | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
-                          | l64/libmkl_intel_lp64.so;/opt/intel/composer_xe_20
-                          | 13_sp1.3.174/mkl/lib/intel64/libmkl_sequential.so;
-                          | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
-                          | l64/libmkl_core.so;/usr/lib64/libpthread.so;/usr/l
-                          | ib64/libm.so
+                          | l64/libmkl_gf_lp64.so;/opt/intel/composer_xe_2013_
+                          | sp1.3.174/mkl/lib/intel64/libmkl_sequential.so;/op
+                          | t/intel/composer_xe_2013_sp1.3.174/mkl/lib/intel64
+                          | /libmkl_core.so;/usr/lib64/libpthread.so;/usr/lib6
+                          | 4/libm.so
  LAPACK                   | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
                           | l64/libmkl_lapack95_lp64.a;/opt/intel/composer_xe_
-                          | 2013_sp1.3.174/mkl/lib/intel64/libmkl_intel_lp64.s
-                          | o
+                          | 2013_sp1.3.174/mkl/lib/intel64/libmkl_gf_lp64.so
  Static linking           | OFF
- Last Git revision        | f4779f202ed41d49d7585d545748e18b6dbc3ffc
- Git branch               | aarhus
- Configuration time       | 2015-10-17 22:26:38.321873
+ Last Git revision        | 3514e0304d7c049ff911dec476a364d224ad41c9
+ Git branch               | ThomasK/Laplace
+ Configuration time       | 2015-12-15 13:41:56.843119
 
 Start simulation
-     Date and time (Linux)  : Sat Oct 17 22:29:35 2015
+     Date and time (Linux)  : Tue Dec 15 13:43:54 2015
      Host name              : localhost.localdomain                   
                       
  -----------------------------------------
@@ -248,16 +245,12 @@ BASISSETLIBRARY
    
   CALLING BUILD BASIS WITH DEFAULT REGULAR   BASIS
    
- OPENING FILE
- /home/tkjaer/DaltonDevelopment2016/AarhusBranchDebug/build-debug/basis/6-31G*
- OPENING FILE
- /home/tkjaer/DaltonDevelopment2016/AarhusBranchDebug/build-debug/basis/3-21G
+ OPENING FILE/home/tkjaer/DaltonDevelopment2016/LaplaceTrans/build-gfortran-debug/basis/6-31G*
+ OPENING FILE/home/tkjaer/DaltonDevelopment2016/LaplaceTrans/build-gfortran-debug/basis/3-21G
    
   CALLING BUILD BASIS WITH DEFAULT AUXILIARY BASIS
    
- OPENING FILE
- /home/tkjaer/DaltonDevelopment2016/AarhusBranchDebug/build-debug/basis/Ahlrichs
- -Coulomb-Fit
+ OPENING FILE/home/tkjaer/DaltonDevelopment2016/LaplaceTrans/build-gfortran-debug/basis/Ahlrichs-Coulomb-Fit
  PRINT MOLECULE AND BASIS IN FULL INPUT
                       
 THE MOLECULE
@@ -345,15 +338,15 @@ total         20                              100       80
  ==============
     This is a Single core calculation. (no OpenMP)
     This is a serial calculation (no MPI)
- 
+
 Density subspace min. method    : None                    
 Density optimization : Augmented RH optimization          
- 
+
  Maximum size of Fock/density queue in averaging:          10
  
  Due to the tightend SCF convergence threshold we also tighten the integral Threshold
- with a factor:  1.000000000000000E-002
- 
+ with a factor:   1.0000000000000000E-002
+
 Dynamic convergence threshold for gradient:   0.45E-06
  
 We perform the calculation in the Grand Canonical basis
@@ -377,9 +370,10 @@ basis and perform integral evaluation using this basis
           also in the Fragment optimization and
           Pair estimates calculations.
  
- 
+ We activate the Atomic Fragment Optimization Correction (AFOC)
+
  End of configuration!
- 
+
  
 Matrix type: mtype_dense
  
@@ -393,12 +387,12 @@ Matrix type: mtype_dense
  under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
  or orbital localization.
  
- 
+
  Level 1 atomic calculation on 6-31G* Charge   2
  ================================================
- The Coulomb energy contribution    2.49065749617308     
- The Exchange energy contribution    1.24532874808654     
- The Fock energy contribution   -1.24532874808654     
+ The Coulomb energy contribution    2.4906574961730765     
+ The Exchange energy contribution    1.2453287480865385     
+ The Fock energy contribution   -1.2453287480865385     
 **************************************************************************************###
  it        E(HF)            dE(HF)         exit      alpha RHshift    AO gradient     ###
 ******************************************************************  ********************###
@@ -406,24 +400,24 @@ Matrix type: mtype_dense
 ***********************************************************************************************%%%
  Trust Radius   Max element     Norm     RHshift       Ratio  Dpar/Dtot  Ndens(FIFO)    SCF it %%%
 ***********************************************************************************************%%%
- The Coulomb energy contribution    2.08752055612032     
- The Exchange energy contribution    1.04376027806016     
- The Fock energy contribution   -1.04376027806016     
+ The Coulomb energy contribution    2.0875205561203232     
+ The Exchange energy contribution    1.0437602780601614     
+ The Fock energy contribution   -1.0437602780601618     
   2     -2.8544117280   -0.11250492449    0.00      0.00000    0.00    1.24E-01  ###
- The Coulomb energy contribution    2.05359844580772     
- The Exchange energy contribution    1.02679922290386     
- The Fock energy contribution   -1.02679922290386     
+ The Coulomb energy contribution    2.0535984458077250     
+ The Exchange energy contribution    1.0267992229038625     
+ The Fock energy contribution   -1.0267992229038625     
   3     -2.8551603951   -0.00074866708   -1.00      0.00000    0.00    7.98E-04  ###
- The Coulomb energy contribution    2.05381267372948     
- The Exchange energy contribution    1.02690633686474     
- The Fock energy contribution   -1.02690633686474     
+ The Coulomb energy contribution    2.0538126737294795     
+ The Exchange energy contribution    1.0269063368647398     
+ The Fock energy contribution   -1.0269063368647395     
   4     -2.8551604262   -0.00000003110   -1.00      0.00000    0.00    6.15E-06  ###
- 
+
  Level 1 atomic calculation on 3-21G Charge   2
  ================================================
- The Coulomb energy contribution    2.43130879432975     
- The Exchange energy contribution    1.21565439716487     
- The Fock energy contribution   -1.21565439716487     
+ The Coulomb energy contribution    2.4313087943297469     
+ The Exchange energy contribution    1.2156543971648737     
+ The Fock energy contribution   -1.2156543971648732     
 **************************************************************************************###
  it        E(HF)            dE(HF)         exit      alpha RHshift    AO gradient     ###
 ******************************************************************  ********************###
@@ -431,32 +425,32 @@ Matrix type: mtype_dense
 ***********************************************************************************************%%%
  Trust Radius   Max element     Norm     RHshift       Ratio  Dpar/Dtot  Ndens(FIFO)    SCF it %%%
 ***********************************************************************************************%%%
- The Coulomb energy contribution    2.07929231123040     
- The Exchange energy contribution    1.03964615561520     
- The Fock energy contribution   -1.03964615561520     
+ The Coulomb energy contribution    2.0792923112304047     
+ The Exchange energy contribution    1.0396461556152028     
+ The Fock energy contribution   -1.0396461556152023     
   2     -2.8352629695   -0.10015306504    0.00      0.00000    0.00    1.10E-01  ###
- The Coulomb energy contribution    2.05709366522149     
- The Exchange energy contribution    1.02854683261075     
- The Fock energy contribution   -1.02854683261075     
+ The Coulomb energy contribution    2.0570936652214935     
+ The Exchange energy contribution    1.0285468326107470     
+ The Fock energy contribution   -1.0285468326107465     
   3     -2.8356798733   -0.00041690379   -1.00      0.00000    0.00    9.90E-05  ###
  
 Matrix type: mtype_dense
- 
+
  First density: Atoms in molecule guess
- 
- The Coulomb energy contribution    59.7647384136747     
- The Exchange energy contribution    11.8183302138223     
- The Fock energy contribution   -47.9464081998524     
-  Iteration 0 energy:  -30.2961446049097     
+
+ The Coulomb energy contribution    59.764738413674692     
+ The Exchange energy contribution    11.818330213822303     
+ The Fock energy contribution   -47.946408199852385     
+  Iteration 0 energy:  -30.296144604909657     
  Preparing to do S^1/2 decomposition...
 Matrix S     has nnz=       300 sparsity:     75.000 %
 Matrix AO D  has nnz=       400 sparsity:    100.000 %
-  Relative convergence threshold for solver:  1.000000000000000E-002
-  SCF Convergence criteria for gradient norm:  4.472135954999579E-007
+  Relative convergence threshold for solver:   1.0000000000000000E-002
+  SCF Convergence criteria for gradient norm:   4.4721359549995792E-007
 ** Get Fock matrix number   1
- The Coulomb energy contribution    60.1285952958616     
- The Exchange energy contribution    10.9807157942543     
- The Fock energy contribution   -49.1478795016074     
+ The Coulomb energy contribution    60.128595295861629     
+ The Exchange energy contribution    10.980715794254245     
+ The Fock energy contribution   -49.147879501607385     
 **************************************************************************************###
  it        E(HF)            dE(HF)         exit      alpha RHshift    OAO gradient     ###
 ******************************************************************  ********************###
@@ -470,117 +464,117 @@ Matrix AO F  has nnz=       400 sparsity:    100.000 %
 Matrix OAO D has nnz=       400 sparsity:    100.000 %
 Matrix OAO F has nnz=       400 sparsity:    100.000 %
 ** Get new density 
- OAO gradnorm  6.951792361786260E-002
+ OAO gradnorm   6.9517923617871888E-002
     2 step norm =  0.023 trust radius =   0.500 mu =   0.00 micro it. =   6  %#%
 No. of matmuls in get_density:    32
- >>>  CPU Time used in SCF iteration is   0.12 seconds
- >>> wall Time used in SCF iteration is   0.12 seconds
+ >>>  CPU Time used in SCF iteration is   0.06 seconds
+ >>> wall Time used in SCF iteration is   0.06 seconds
 ** Get Fock matrix number   2
- The Coulomb energy contribution    60.2589801816931     
- The Exchange energy contribution    11.0354875193875     
- The Fock energy contribution   -49.2234926623057     
-  2    -26.8841768550   -0.00167827789    0.00      0.00000    0.00    5.37E-03  ###
+ The Coulomb energy contribution    60.258980181693147     
+ The Exchange energy contribution    11.035487519387482     
+ The Fock energy contribution   -49.223492662305674     
+  2    -26.8841768550   -0.00167827789    0.00      0.00000   -0.00    5.37E-03  ###
 ** Make average of the last F and D matrices
 Matrix AO D  has nnz=       400 sparsity:    100.000 %
 Matrix AO F  has nnz=       400 sparsity:    100.000 %
 Matrix OAO D has nnz=       400 sparsity:    100.000 %
 Matrix OAO F has nnz=       400 sparsity:    100.000 %
 ** Get new density 
- OAO gradnorm  5.373348307244571E-003
+ OAO gradnorm   5.3733483072378680E-003
     3 step norm =  0.002 trust radius =   0.500 mu =   0.00 micro it. =   6  %#%
 No. of matmuls in get_density:    51
- >>>  CPU Time used in SCF iteration is   0.12 seconds
- >>> wall Time used in SCF iteration is   0.12 seconds
+ >>>  CPU Time used in SCF iteration is   0.06 seconds
+ >>> wall Time used in SCF iteration is   0.06 seconds
 ** Get Fock matrix number   3
- The Coulomb energy contribution    60.2664746477313     
- The Exchange energy contribution    11.0388561640431     
- The Fock energy contribution   -49.2276184836882     
-  3    -26.8841870249   -0.00001016994    0.00      0.00000    0.00    3.33E-04  ###
+ The Coulomb energy contribution    60.266474647731343     
+ The Exchange energy contribution    11.038856164043105     
+ The Fock energy contribution   -49.227618483688239     
+  3    -26.8841870249   -0.00001016994    0.00      0.00000   -0.00    3.33E-04  ###
 ** Make average of the last F and D matrices
 Matrix AO D  has nnz=       400 sparsity:    100.000 %
 Matrix AO F  has nnz=       400 sparsity:    100.000 %
 Matrix OAO D has nnz=       400 sparsity:    100.000 %
 Matrix OAO F has nnz=       400 sparsity:    100.000 %
 ** Get new density 
- OAO gradnorm  3.333511964103260E-004
+ OAO gradnorm   3.3335119640361436E-004
     4 step norm =  0.000 trust radius =   0.500 mu =   0.00 micro it. =   7  %#%
 No. of matmuls in get_density:    56
- >>>  CPU Time used in SCF iteration is   0.12 seconds
- >>> wall Time used in SCF iteration is   0.12 seconds
+ >>>  CPU Time used in SCF iteration is   0.05 seconds
+ >>> wall Time used in SCF iteration is   0.06 seconds
 ** Get Fock matrix number   4
- The Coulomb energy contribution    60.2663751002909     
- The Exchange energy contribution    11.0388462033629     
- The Fock energy contribution   -49.2275288969280     
-  4    -26.8841870712   -0.00000004630    0.00      0.00000    0.00    8.15E-06  ###
+ The Coulomb energy contribution    60.266375100290965     
+ The Exchange energy contribution    11.038846203362885     
+ The Fock energy contribution   -49.227528896928071     
+  4    -26.8841870712   -0.00000004630    0.00      0.00000   -0.00    8.15E-06  ###
 ** Make average of the last F and D matrices
 Matrix AO D  has nnz=       400 sparsity:    100.000 %
 Matrix AO F  has nnz=       400 sparsity:    100.000 %
 Matrix OAO D has nnz=       400 sparsity:    100.000 %
 Matrix OAO F has nnz=       400 sparsity:    100.000 %
 ** Get new density 
- OAO gradnorm  8.150846452762611E-006
+ OAO gradnorm   8.1508464521897086E-006
     5 step norm =  0.000 trust radius =   0.500 mu =   0.00 micro it. =   5  %#%
 No. of matmuls in get_density:    44
- >>>  CPU Time used in SCF iteration is   0.12 seconds
- >>> wall Time used in SCF iteration is   0.12 seconds
+ >>>  CPU Time used in SCF iteration is   0.05 seconds
+ >>> wall Time used in SCF iteration is   0.05 seconds
 ** Get Fock matrix number   5
- The Coulomb energy contribution    60.2663738913288     
- The Exchange energy contribution    11.0388456702915     
- The Fock energy contribution   -49.2275282210374     
-  5    -26.8841870712   -0.00000000003    0.00      0.00000    0.00    4.04E-07  ###
+ The Coulomb energy contribution    60.266373891328868     
+ The Exchange energy contribution    11.038845670291488     
+ The Fock energy contribution   -49.227528221037382     
+  5    -26.8841870712   -0.00000000003    0.00      0.00000   -0.00    4.04E-07  ###
 SCF converged in      5 iterations
- >>>  CPU Time used in **ITER is   0.61 seconds
- >>> wall Time used in **ITER is   0.61 seconds
- 
+ >>>  CPU Time used in **ITER is   0.27 seconds
+ >>> wall Time used in **ITER is   0.28 seconds
+
 Total no. of matmuls in SCF optimization:        285
- 
+
  Number of occupied orbitals:          10
  Number of virtual orbitals:          10
- 
+
  Number of occupied orbital energies to be found:           1
  Number of virtual orbital energies to be found:           1
- 
- 
+
+
 Calculation of HOMO-LUMO gap
 ============================
- 
+
 Calculation of occupied orbital energies converged in     9 iterations!
- 
+
 Calculation of virtual orbital energies converged in    10 iterations!
- 
+
     E(LUMO):                         1.467869 au
    -E(HOMO):                        -0.339806 au
    ------------------------------
     HOMO-LUMO Gap (iteratively):     1.807676 au
- 
- 
+
+
 ********************************************************
  it       dE(HF)          exit   RHshift    RHinfo 
 ********************************************************
   1    0.00000000000    0.0000    0.0000    0.0000000
-  2   -0.00167827789    0.0000    0.0000    0.0000000
-  3   -0.00001016994    0.0000    0.0000    0.0000000
-  4   -0.00000004630    0.0000    0.0000    0.0000000
-  5   -0.00000000003    0.0000    0.0000    0.0000000
- 
+  2   -0.00167827789    0.0000   -0.0000    0.0000000
+  3   -0.00001016994    0.0000   -0.0000    0.0000000
+  4   -0.00000004630    0.0000   -0.0000    0.0000000
+  5   -0.00000000003    0.0000   -0.0000    0.0000000
+
 ======================================================================
                    LINSCF ITERATIONS:
   It.nr.               Energy                 OAO Gradient norm
 ======================================================================
-    1           -26.88249857707143064545      0.695179236178626D-01
-    2           -26.88417685495923592498      0.537334830724457D-02
-    3           -26.88418702490108103120      0.333351196410326D-03
-    4           -26.88418707120133888111      0.815084645276261D-05
-    5           -26.88418707123088324806      0.404327048797348D-06
- 
+    1           -26.88249857707147327801      0.695179236178719D-01
+    2           -26.88417685495925013583      0.537334830723787D-02
+    3           -26.88418702490109524206      0.333351196403614D-03
+    4           -26.88418707120133888111      0.815084645218971D-05
+    5           -26.88418707123086903721      0.404327050925053D-06
+
       SCF converged !!!! 
          >>> Final results from LSDALTON <<<
- 
- 
+
+
       Final HF energy:                       -26.884187071231
       Nuclear repulsion:                      39.915329462308
       Electronic energy:                     -66.799516533539
- 
+
  inside leastchange_lcm
   %LOC%   
   %LOC%   ********************************************
@@ -680,26 +674,26 @@ Linesearch done, we choose previous point
   %LOC%  *  Minimal Hessiag diagonal :  0.00
   %LOC%  *****************************************************
   %LOC% 
- 
+
   %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
   %LOC%   Max. sigma_2 and orb.number:    1.05    1
   %LOC%   Max. sigma_4 and orb.number:    1.41    3
   %LOC%   Min. sigma_2 and orb.number:    1.01   10
   %LOC%   Min. sigma_4 and orb.number:    1.34    4
- 
- 
+
+
   %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
   %LOC%   Max. sigma_2 and orb.number:    1.70   19
   %LOC%   Max. sigma_4 and orb.number:    2.08   19
   %LOC%   Min. sigma_2 and orb.number:    1.35   20
   %LOC%   Min. sigma_4 and orb.number:    1.75   20
- 
- >>>  CPU Time used in Orbital Localization is   1.86 seconds
- >>> wall Time used in Orbital Localization is   1.87 seconds
+
+ >>>  CPU Time used in Orbital Localization is   0.70 seconds
+ >>> wall Time used in Orbital Localization is   0.70 seconds
   %LOC%
   %LOC% Localized orbitals written to lcm_orbitals.u
   %LOC%
- 
+
 
 -- Full molecular info --
 
@@ -714,16 +708,16 @@ FULL: Number of valence orbitals :     10
 FULL: Number of occ. orbitals    :     10
 FULL: Number of virt. orbitals   :     10
 FULL: Local memory use type full :  0.75E-05
-FULL: Distribute matrices        :  F
- 
+FULL: Distribute matrices        : F
+
  Calculating carmom matrix for DEC calculation...
  Memory set in input to be:    2.000     GB
- 
- 
+
+
 =============================================================================
              -- Divide, Expand & Consolidate Coupled-Cluster -- v: 0.02   
 =============================================================================
- 
+
 
 DEC calculation is carried out...
 
@@ -741,19 +735,28 @@ FOT (Fragment Optimization Threshold)               =        0.10E-02
 Use Pair Estimates to screen pairs                  =            TRUE
 Pair distance cutoff threshold (Angstrom)           =       0.100E+04
 Use Pair Estimate initialisation radius (Angstrom)  =       0.200E+01
-Pair estimate model                                 =     RIMP2   
+Pair estimate model                                 =           RIMP2   
 Simple orbital thr.                                 =       0.500E-01
 Expansion step size                                 =               5
 Print level                                         =               0
 Fragment-adapted orbitals                           =           FALSE
-The Integral Screening threshold                    =             1.0000E-10
+The Integral Screening threshold                    =       0.100E-09
+Memory Distribute Full info                         =           FALSE
  
 DEC orbitals will be generated using  simple Lowdin charge analysis
 Assignment of Molecular Orbitals to Atoms will be based on Lowdin charge analysis
  
 The wave function Model used for Atomic Fragment expansion scheme = RIMP2   
 Wave function Model used for Atomic Fragment reduction scheme = RIMP2   
- 
+
+
+--------------------------
+  RI-MP2 input            
+--------------------------
+
+Full Molecular Auxiliary Atomic Extent              =            TRUE
+Use Natural Auxiliary Functions (NAF)               =           FALSE
+Use Laplace Transform                               =           FALSE
 
 --------------------------
   Coupled-cluster input   
@@ -773,17 +776,16 @@ Backup Time Interval(s)      =          300.00
 Use F12 correction           =           FALSE
  
  Generating DEC orbitals using simple Lowdin charge analysis
- 
- 
+
+
  Simple Lowdin-based orbital assignment: Summary
  -----------------------------------------------
- 
- 
+
+
  ORBITAL DISTRIBUTION INFORMATION
  ********************************
- 
-    Atom type     Occ Orbitals     Unocc Orbitals     Occ Secondary    Unocc Sec
- ondary
+
+    Atom type     Occ Orbitals     Unocc Orbitals     Occ Secondary    Unocc Secondary
      1    H            1                1                1                1
      2    H            1                1                1                1
      3    He           1                1                1                1
@@ -795,26 +797,26 @@ Use F12 correction           =           FALSE
      9    He           1                1                1                1
     10    He           1                1                1                1
  Total:               10               10
- 
- 
- 
+
+
+
  ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)
  **********************************************************************
- 
+
  Maximum occ orbital extent (#AOs) =      2   -- Orbital index     1
  Maximum virt orbital extent (#AOs) =      4   -- Orbital index     9
  Average occ orbital extent (#AOs)  =       2.0000
  Average virt orbital extent (#AOs) =       2.2000
- 
- 
+
+
  >>>  CPU Time used in DEC INIT is   0.00 seconds
  >>> wall Time used in DEC INIT is   0.00 seconds
- 
- 
+
+
  ******************************************************************
         ATOMIC FRAGMENTS SORTED ACCORDING TO ESTIMATED SIZES       
  ******************************************************************
- 
+
  JobNumber  AtomType  AtomIndex  SizeMeasure
       1       He         4          64
       2       He         5          64
@@ -826,52 +828,53 @@ Use F12 correction           =           FALSE
       8       H          2          40
       9       He        10          40
      10       H          1          32
- 
- 
- 
- 
+
+
+
+
  *** Initiating optimization of atomic fragments ***
- 
- 
+
+
  FOP Occ Radius for initial fragment:  3.78
  FOP Virt Radius for initial fragment:  3.78
  FOP Occ Radius for initial fragment:  3.78
  FOP Virt Radius for initial fragment:  3.78
  Preparing job list...
- 
- 
- 
+
+
+
  *******************************************************************************
               Atomic fragments listed according to total size
  *******************************************************************************
     Index  #Occ  #Virt   #Bas  Rmax(AOS/AE)      Dmax(AOS/AE)      
-      1      3      3      6     1.97    /  1.97       1.97    /  1.97              FRAG_SIZE
-      2      3      3      6     1.04    /  1.04       1.97    /  1.97              FRAG_SIZE
- 
+      1      3      3      6     24     1.97    /  1.97       1.97    /  1.97              FRAG_SIZE
+      2      3      3      6     24     1.04    /  1.04       1.97    /  1.97              FRAG_SIZE
+
  FRAGANALYSIS: Max/Ave/Min occ         :        3       /     3.0000    /       3
  FRAGANALYSIS: Max/Ave/Min virt        :        3       /     3.0000    /       3
  FRAGANALYSIS: Max/Ave/Min basis       :        6       /     6.0000    /       6
+ FRAGANALYSIS: Max/Ave/Min aux basis   :       24       /     24.000    /      24
  FRAGANALYSIS: Max/Ave/Min Radius AOS  :      1.9746    /     1.5081    /     1.0416    
  FRAGANALYSIS: Max/Ave/Min Radius AE   :      1.9746    /     1.5081    /     1.0416    
  FRAGANALYSIS: Max/Ave/Min Diameter AOS:      1.9746    /     1.9746    /     1.9746    
  FRAGANALYSIS: Max/Ave/Min Diameter AE :      1.9746    /     1.9746    /     1.9746    
- 
- 
- 
+
+
+
  *****************************************************
  *      DEC ESTIMATED FRAGMENT JOB LIST              *
  *****************************************************
  Number of jobs =            1
- 
- JobIndex            Jobsize         Atom(s) involved    #occ   #virt  #basis
-        1                 54              1       2        3        3        6
- 
- 
+
+ JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis
+        1              54              1       2        3        3        6       24
+
+
  DEC JOB SUMMARY: Number of single jobs =          2
  DEC JOB SUMMARY: Number of pair jobs   =          1
  DEC JOB SUMMARY: Total number of jobs  =          1
- 
- 
+
+
  FOP
  FOP ===============================================
  FOP  Site fragment generator for fragment,   2
@@ -881,16 +884,16 @@ Use F12 correction           =           FALSE
  >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
  >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
- >>>  CPU Time used in Build_CalphaMO2 is   0.06 seconds
- >>> wall Time used in Build_CalphaMO2 is   0.06 seconds
- >>>  CPU Time used in DECRIMP2: CalphaMO is   0.06 seconds
- >>> wall Time used in DECRIMP2: CalphaMO is   0.06 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
+ >>>  CPU Time used in DECRIMP2: CalphaMO is   0.02 seconds
+ >>> wall Time used in DECRIMP2: CalphaMO is   0.02 seconds
  >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
  >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
- >>>  CPU Time used in DEC-RIMP2 is   0.06 seconds
- >>> wall Time used in DEC-RIMP2 is   0.06 seconds
+ >>>  CPU Time used in DEC-RIMP2 is   0.03 seconds
+ >>> wall Time used in DEC-RIMP2 is   0.03 seconds
  FOP
  FOP
  FOP=========================================================
@@ -900,6 +903,7 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :   5
  FOP Loop: Number of orbitals in occ total  :   5
  FOP Loop: Number of basis functions        :  10
+ FOP Loop: Number of aux basis functions    :  40
  FOP Loop: Occupied Fragment energy         :   -0.0097217497
  FOP Loop: Virtual Fragment energy          :   -0.0098933416
  FOP Loop: Lagrangian Fragment energy       :   -0.0097217497
@@ -909,16 +913,16 @@ Use F12 correction           =           FALSE
  >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
  >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
- >>>  CPU Time used in Build_CalphaMO2 is   0.10 seconds
- >>> wall Time used in Build_CalphaMO2 is   0.10 seconds
- >>>  CPU Time used in DECRIMP2: CalphaMO is   0.10 seconds
- >>> wall Time used in DECRIMP2: CalphaMO is   0.10 seconds
- >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.05 seconds
- >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.05 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.04 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.05 seconds
+ >>>  CPU Time used in DECRIMP2: CalphaMO is   0.04 seconds
+ >>> wall Time used in DECRIMP2: CalphaMO is   0.05 seconds
+ >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.03 seconds
+ >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.02 seconds
  >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
  >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
- >>>  CPU Time used in DEC-RIMP2 is   0.15 seconds
- >>> wall Time used in DEC-RIMP2 is   0.15 seconds
+ >>>  CPU Time used in DEC-RIMP2 is   0.07 seconds
+ >>> wall Time used in DEC-RIMP2 is   0.07 seconds
  FOP Expansion Include Full Molecule !!!
  FOP
  FOP
@@ -929,6 +933,7 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :  10
  FOP Loop: Number of orbitals in occ total  :  10
  FOP Loop: Number of basis functions        :  20
+ FOP Loop: Number of aux basis functions    :  80
  FOP Loop: Occupied Fragment energy         :   -0.0097230068
  FOP Loop: Virtual Fragment energy          :   -0.0098947358
  FOP Loop: Lagrangian Fragment energy       :   -0.0097230068
@@ -950,16 +955,16 @@ Use F12 correction           =           FALSE
  >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
  >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
- >>>  CPU Time used in Build_CalphaMO2 is   0.06 seconds
- >>> wall Time used in Build_CalphaMO2 is   0.06 seconds
- >>>  CPU Time used in DECRIMP2: CalphaMO is   0.06 seconds
- >>> wall Time used in DECRIMP2: CalphaMO is   0.06 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
+ >>>  CPU Time used in DECRIMP2: CalphaMO is   0.02 seconds
+ >>> wall Time used in DECRIMP2: CalphaMO is   0.02 seconds
  >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
  >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
- >>>  CPU Time used in DEC-RIMP2 is   0.06 seconds
- >>> wall Time used in DEC-RIMP2 is   0.06 seconds
+ >>>  CPU Time used in DEC-RIMP2 is   0.02 seconds
+ >>> wall Time used in DEC-RIMP2 is   0.03 seconds
  FOP
  FOP
  FOP=========================================================
@@ -969,6 +974,7 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :   5
  FOP Loop: Number of orbitals in occ total  :   5
  FOP Loop: Number of basis functions        :  10
+ FOP Loop: Number of aux basis functions    :  40
  FOP Loop: Occupied Fragment energy         :   -0.0097217497
  FOP Loop: Virtual Fragment energy          :   -0.0098933416
  FOP Loop: Lagrangian Fragment energy       :   -0.0097217497
@@ -984,16 +990,16 @@ Use F12 correction           =           FALSE
  >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
  >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
- >>>  CPU Time used in Build_CalphaMO2 is   0.05 seconds
- >>> wall Time used in Build_CalphaMO2 is   0.05 seconds
- >>>  CPU Time used in DECRIMP2: CalphaMO is   0.05 seconds
- >>> wall Time used in DECRIMP2: CalphaMO is   0.05 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
+ >>>  CPU Time used in DECRIMP2: CalphaMO is   0.02 seconds
+ >>> wall Time used in DECRIMP2: CalphaMO is   0.02 seconds
  >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
  >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
- >>>  CPU Time used in DEC-RIMP2 is   0.05 seconds
- >>> wall Time used in DEC-RIMP2 is   0.05 seconds
+ >>>  CPU Time used in DEC-RIMP2 is   0.02 seconds
+ >>> wall Time used in DEC-RIMP2 is   0.02 seconds
  FOP
  FOP
  FOP=========================================================
@@ -1003,6 +1009,7 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :   3
  FOP Loop: Number of orbitals in occ total  :   3
  FOP Loop: Number of basis functions        :   8
+ FOP Loop: Number of aux basis functions    :  32
  FOP Loop: Occupied Fragment energy         :   -0.0097052179
  FOP Loop: Virtual Fragment energy          :   -0.0098805420
  FOP Loop: Lagrangian Fragment energy       :   -0.0097052179
@@ -1018,16 +1025,16 @@ Use F12 correction           =           FALSE
  >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
  >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
- >>>  CPU Time used in Build_CalphaMO2 is   0.04 seconds
- >>> wall Time used in Build_CalphaMO2 is   0.04 seconds
- >>>  CPU Time used in DECRIMP2: CalphaMO is   0.04 seconds
- >>> wall Time used in DECRIMP2: CalphaMO is   0.04 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
+ >>>  CPU Time used in DECRIMP2: CalphaMO is   0.02 seconds
+ >>> wall Time used in DECRIMP2: CalphaMO is   0.02 seconds
  >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
  >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
- >>>  CPU Time used in DEC-RIMP2 is   0.04 seconds
- >>> wall Time used in DEC-RIMP2 is   0.04 seconds
+ >>>  CPU Time used in DEC-RIMP2 is   0.02 seconds
+ >>> wall Time used in DEC-RIMP2 is   0.02 seconds
  FOP
  FOP
  FOP=========================================================
@@ -1037,6 +1044,7 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :   2
  FOP Loop: Number of orbitals in occ total  :   2
  FOP Loop: Number of basis functions        :   6
+ FOP Loop: Number of aux basis functions    :  24
  FOP Loop: Occupied Fragment energy         :   -0.0095373771
  FOP Loop: Virtual Fragment energy          :   -0.0096051158
  FOP Loop: Lagrangian Fragment energy       :   -0.0095373771
@@ -1059,6 +1067,7 @@ Use F12 correction           =           FALSE
  FOP Done: Number of orbitals in virt total :   2
  FOP Done: Number of orbitals in occ total  :   2
  FOP Done: Number of basis functions        :   6
+ FOP Done: Number of aux basis functions    :  24
  FOP Done: Occupied Fragment energy         :   -0.0095373771
  FOP Done: Virtual Fragment energy          :   -0.0096051158
  FOP Done: Lagrangian Fragment energy       :   -0.0095373771
@@ -1080,16 +1089,16 @@ Use F12 correction           =           FALSE
  >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
  >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
- >>>  CPU Time used in Build_CalphaMO2 is   0.06 seconds
- >>> wall Time used in Build_CalphaMO2 is   0.06 seconds
- >>>  CPU Time used in DECRIMP2: CalphaMO is   0.06 seconds
- >>> wall Time used in DECRIMP2: CalphaMO is   0.06 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
+ >>>  CPU Time used in DECRIMP2: CalphaMO is   0.02 seconds
+ >>> wall Time used in DECRIMP2: CalphaMO is   0.02 seconds
  >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
  >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
- >>>  CPU Time used in DEC-RIMP2 is   0.06 seconds
- >>> wall Time used in DEC-RIMP2 is   0.06 seconds
+ >>>  CPU Time used in DEC-RIMP2 is   0.02 seconds
+ >>> wall Time used in DEC-RIMP2 is   0.03 seconds
  FOP
  FOP
  FOP=========================================================
@@ -1099,6 +1108,7 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :   5
  FOP Loop: Number of orbitals in occ total  :   5
  FOP Loop: Number of basis functions        :  10
+ FOP Loop: Number of aux basis functions    :  40
  FOP Loop: Occupied Fragment energy         :   -0.0109981700
  FOP Loop: Virtual Fragment energy          :   -0.0109569185
  FOP Loop: Lagrangian Fragment energy       :   -0.0109981700
@@ -1108,16 +1118,16 @@ Use F12 correction           =           FALSE
  >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
  >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
- >>>  CPU Time used in Build_CalphaMO2 is   0.10 seconds
- >>> wall Time used in Build_CalphaMO2 is   0.10 seconds
- >>>  CPU Time used in DECRIMP2: CalphaMO is   0.10 seconds
- >>> wall Time used in DECRIMP2: CalphaMO is   0.10 seconds
- >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.05 seconds
- >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.05 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.04 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.04 seconds
+ >>>  CPU Time used in DECRIMP2: CalphaMO is   0.04 seconds
+ >>> wall Time used in DECRIMP2: CalphaMO is   0.04 seconds
+ >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.03 seconds
+ >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.03 seconds
  >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
  >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
- >>>  CPU Time used in DEC-RIMP2 is   0.15 seconds
- >>> wall Time used in DEC-RIMP2 is   0.15 seconds
+ >>>  CPU Time used in DEC-RIMP2 is   0.07 seconds
+ >>> wall Time used in DEC-RIMP2 is   0.07 seconds
  FOP Expansion Include Full Molecule !!!
  FOP
  FOP
@@ -1128,6 +1138,7 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :  10
  FOP Loop: Number of orbitals in occ total  :  10
  FOP Loop: Number of basis functions        :  20
+ FOP Loop: Number of aux basis functions    :  80
  FOP Loop: Occupied Fragment energy         :   -0.0109984412
  FOP Loop: Virtual Fragment energy          :   -0.0109572768
  FOP Loop: Lagrangian Fragment energy       :   -0.0109984412
@@ -1149,16 +1160,16 @@ Use F12 correction           =           FALSE
  >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
  >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
- >>>  CPU Time used in Build_CalphaMO2 is   0.06 seconds
- >>> wall Time used in Build_CalphaMO2 is   0.06 seconds
- >>>  CPU Time used in DECRIMP2: CalphaMO is   0.06 seconds
- >>> wall Time used in DECRIMP2: CalphaMO is   0.06 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
+ >>>  CPU Time used in DECRIMP2: CalphaMO is   0.02 seconds
+ >>> wall Time used in DECRIMP2: CalphaMO is   0.02 seconds
  >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
  >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
- >>>  CPU Time used in DEC-RIMP2 is   0.06 seconds
- >>> wall Time used in DEC-RIMP2 is   0.06 seconds
+ >>>  CPU Time used in DEC-RIMP2 is   0.02 seconds
+ >>> wall Time used in DEC-RIMP2 is   0.02 seconds
  FOP
  FOP
  FOP=========================================================
@@ -1168,6 +1179,7 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :   5
  FOP Loop: Number of orbitals in occ total  :   5
  FOP Loop: Number of basis functions        :  10
+ FOP Loop: Number of aux basis functions    :  40
  FOP Loop: Occupied Fragment energy         :   -0.0109981700
  FOP Loop: Virtual Fragment energy          :   -0.0109569185
  FOP Loop: Lagrangian Fragment energy       :   -0.0109981700
@@ -1183,16 +1195,16 @@ Use F12 correction           =           FALSE
  >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
  >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
- >>>  CPU Time used in Build_CalphaMO2 is   0.04 seconds
- >>> wall Time used in Build_CalphaMO2 is   0.04 seconds
- >>>  CPU Time used in DECRIMP2: CalphaMO is   0.04 seconds
- >>> wall Time used in DECRIMP2: CalphaMO is   0.04 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
+ >>>  CPU Time used in DECRIMP2: CalphaMO is   0.02 seconds
+ >>> wall Time used in DECRIMP2: CalphaMO is   0.02 seconds
  >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
  >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
- >>>  CPU Time used in DEC-RIMP2 is   0.04 seconds
- >>> wall Time used in DEC-RIMP2 is   0.04 seconds
+ >>>  CPU Time used in DEC-RIMP2 is   0.02 seconds
+ >>> wall Time used in DEC-RIMP2 is   0.02 seconds
  FOP
  FOP
  FOP=========================================================
@@ -1202,6 +1214,7 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :   3
  FOP Loop: Number of orbitals in occ total  :   3
  FOP Loop: Number of basis functions        :   6
+ FOP Loop: Number of aux basis functions    :  24
  FOP Loop: Occupied Fragment energy         :   -0.0109885916
  FOP Loop: Virtual Fragment energy          :   -0.0109487661
  FOP Loop: Lagrangian Fragment energy       :   -0.0109885916
@@ -1217,16 +1230,16 @@ Use F12 correction           =           FALSE
  >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
  >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
- >>>  CPU Time used in Build_CalphaMO2 is   0.04 seconds
- >>> wall Time used in Build_CalphaMO2 is   0.04 seconds
- >>>  CPU Time used in DECRIMP2: CalphaMO is   0.04 seconds
- >>> wall Time used in DECRIMP2: CalphaMO is   0.04 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
+ >>>  CPU Time used in DECRIMP2: CalphaMO is   0.02 seconds
+ >>> wall Time used in DECRIMP2: CalphaMO is   0.02 seconds
  >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
  >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
- >>>  CPU Time used in DEC-RIMP2 is   0.04 seconds
- >>> wall Time used in DEC-RIMP2 is   0.04 seconds
+ >>>  CPU Time used in DEC-RIMP2 is   0.02 seconds
+ >>> wall Time used in DEC-RIMP2 is   0.02 seconds
  FOP
  FOP
  FOP=========================================================
@@ -1236,6 +1249,7 @@ Use F12 correction           =           FALSE
  FOP Loop: Number of orbitals in virt total :   2
  FOP Loop: Number of orbitals in occ total  :   2
  FOP Loop: Number of basis functions        :   6
+ FOP Loop: Number of aux basis functions    :  24
  FOP Loop: Occupied Fragment energy         :   -0.0109745025
  FOP Loop: Virtual Fragment energy          :   -0.0109393404
  FOP Loop: Lagrangian Fragment energy       :   -0.0109745025
@@ -1258,6 +1272,7 @@ Use F12 correction           =           FALSE
  FOP Done: Number of orbitals in virt total :   2
  FOP Done: Number of orbitals in occ total  :   2
  FOP Done: Number of basis functions        :   6
+ FOP Done: Number of aux basis functions    :  24
  FOP Done: Occupied Fragment energy         :   -0.0109745025
  FOP Done: Virtual Fragment energy          :   -0.0109393404
  FOP Done: Lagrangian Fragment energy       :   -0.0109745025
@@ -1274,18 +1289,18 @@ Use F12 correction           =           FALSE
  >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
  >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
- >>>  CPU Time used in Build_CalphaMO2 is   0.04 seconds
- >>> wall Time used in Build_CalphaMO2 is   0.04 seconds
- >>>  CPU Time used in DECRIMP2: CalphaMO is   0.04 seconds
- >>> wall Time used in DECRIMP2: CalphaMO is   0.04 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
+ >>>  CPU Time used in DECRIMP2: CalphaMO is   0.02 seconds
+ >>> wall Time used in DECRIMP2: CalphaMO is   0.02 seconds
  >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
  >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
- >>>  CPU Time used in DEC-RIMP2 is   0.04 seconds
- >>> wall Time used in DEC-RIMP2 is   0.04 seconds
- 
- 
+ >>>  CPU Time used in DEC-RIMP2 is   0.02 seconds
+ >>> wall Time used in DEC-RIMP2 is   0.02 seconds
+
+
  *****************************************************************************
  Energy summary for pair fragment:       1      2
  *****************************************************************************
@@ -1293,102 +1308,101 @@ Use F12 correction           =           FALSE
  Distance(Ang), pair virt energy =      0.95943       -0.2701079657E-03
  Distance(Ang), pair lagr. occ term  =      0.95943        0.3169896974E-03
  Distance(Ang), pair lagr. virt term =      0.95943        0.9544617466E-04
- 
- 
- 
- 
+
+
+
+
  ******************************************************************
  *                SUMMARY ATOMIC FRAGMENT ERROR                   *
  ******************************************************************
- 
+
  Total number of fragments:                                              10
- 
+
  Estimated contribution beyond the fragment energy contribution:     0.3075563707E-03
- 
+
  WARNING: Including one pair to avoid empty job list!
- 
- 
+
+
  ******************************************************************
  *            SUMMARY FOR PAIR ESTIMATE ANALYSIS                  *
  ******************************************************************
- 
+
  Total number of pairs:                         1
  Number of pairs to calculate:                  1
  Pairs to be skipped from calculation           0
- 
+
  Pairs to be treated using input FOT            1
- 
+
  Estimated pair correlation energy:            -0.2824423407E-03
  Estimated contribution from skipped pairs:      0.000000000    
- 
- 
- 
+
+
+
  =================================================================
  Estimated occupied pair energies
  =================================================================
- 
+
   Frag1  Frag2     Dist(Ang)        Energy
      1       2     0.95943         -0.2824423407E-03    PF_ESTIMATE
- 
- 
- >>>  CPU Time used in DEC Atomic Frags and Estimates is   0.81 seconds
- >>> wall Time used in DEC Atomic Frags and Estimates is   0.81 seconds
+
+
+ >>>  CPU Time used in DEC Atomic Frags and Estimates is   0.34 seconds
+ >>> wall Time used in DEC Atomic Frags and Estimates is   0.35 seconds
  Preparing job list...
- 
- 
- 
+
+
+
  *******************************************************************************
               Atomic fragments listed according to total size
  *******************************************************************************
     Index  #Occ  #Virt   #Bas  Rmax(AOS/AE)      Dmax(AOS/AE)      
-      1      2      2      6    0.959    /  1.97      0.959    /  1.97              FRAG_SIZE
-      2      2      2      6     1.04    /  1.04       1.97    /  1.97              FRAG_SIZE
- 
+      1      2      2      6     24    0.959    /  1.97      0.959    /  1.97              FRAG_SIZE
+      2      2      2      6     24     1.04    /  1.04       1.97    /  1.97              FRAG_SIZE
+
  FRAGANALYSIS: Max/Ave/Min occ         :        2       /     2.0000    /       2
  FRAGANALYSIS: Max/Ave/Min virt        :        2       /     2.0000    /       2
  FRAGANALYSIS: Max/Ave/Min basis       :        6       /     6.0000    /       6
+ FRAGANALYSIS: Max/Ave/Min aux basis   :       24       /     24.000    /      24
  FRAGANALYSIS: Max/Ave/Min Radius AOS  :      1.0416    /     1.0005    /    0.95943    
  FRAGANALYSIS: Max/Ave/Min Radius AE   :      1.9746    /     1.5081    /     1.0416    
  FRAGANALYSIS: Max/Ave/Min Diameter AOS:      1.9746    /     1.4670    /    0.95943    
  FRAGANALYSIS: Max/Ave/Min Diameter AE :      1.9746    /     1.9746    /     1.9746    
- 
- 
- 
+
+
+
  *****************************************************
  *               DEC FRAGMENT JOB LIST               *
  *****************************************************
- Number of jobs =            3
- 
- JobIndex            Jobsize         Atom(s) involved    #occ   #virt  #basis
-        1                 36              1       2        3        2        6
-        2                 24              1                2        2        6
-        3                 24              2                2        2        6
- 
- 
+ Number of jobs =            1
+
+ JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis
+        1              36              1       2        3        2        6       24
+
+
  DEC JOB SUMMARY: Number of single jobs =          2
  DEC JOB SUMMARY: Number of pair jobs   =          1
- DEC JOB SUMMARY: Total number of jobs  =          3
- 
- 
- 
+ DEC JOB SUMMARY: Total number of jobs  =          1
+
+
+
  *** Calculating single and pair interaction energies ***
- 
+
  >>>  CPU Time used in DECRIMP2: INIT is   0.00 seconds
  >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
  >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
- >>>  CPU Time used in Build_CalphaMO2 is   0.04 seconds
- >>> wall Time used in Build_CalphaMO2 is   0.04 seconds
- >>>  CPU Time used in DECRIMP2: CalphaMO is   0.04 seconds
- >>> wall Time used in DECRIMP2: CalphaMO is   0.04 seconds
+ >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
+ >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
+ >>>  CPU Time used in DECRIMP2: CalphaMO is   0.02 seconds
+ >>> wall Time used in DECRIMP2: CalphaMO is   0.02 seconds
  >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
  >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
  >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
- >>>  CPU Time used in DEC-RIMP2 is   0.04 seconds
- >>> wall Time used in DEC-RIMP2 is   0.04 seconds
- 
- 
+ >>>  CPU Time used in DEC-RIMP2 is   0.02 seconds
+ >>> wall Time used in DEC-RIMP2 is   0.02 seconds
+
+
  *****************************************************************************
  Energy summary for pair fragment:       1      2
  *****************************************************************************
@@ -1396,173 +1410,127 @@ Use F12 correction           =           FALSE
  Distance(Ang), pair virt energy =      0.95943       -0.2699876479E-03
  Distance(Ang), pair lagr. occ term  =      0.95943        0.3050083781E-03
  Distance(Ang), pair lagr. virt term =      0.95943        0.9538570566E-04
- 
- 
- >>>  CPU Time used in DECRIMP2: INIT is   0.00 seconds
- >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
- >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
- >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
- >>>  CPU Time used in Build_CalphaMO2 is   0.04 seconds
- >>> wall Time used in Build_CalphaMO2 is   0.04 seconds
- >>>  CPU Time used in DECRIMP2: CalphaMO is   0.04 seconds
- >>> wall Time used in DECRIMP2: CalphaMO is   0.04 seconds
- >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
- >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
- >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
- >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
- >>>  CPU Time used in DEC-RIMP2 is   0.04 seconds
- >>> wall Time used in DEC-RIMP2 is   0.04 seconds
- 
- 
- **********************************************************************
- Energy summary for fragment:       1
- **********************************************************************
- Single occupied energy =    -0.1097450246E-01
- Single virtual  energy =    -0.1093934038E-01
- Single Lagrangian occ term  =     0.6893923529E-02
- Single Lagrangian virt term =     0.4006687339E-02
- 
- 
- >>>  CPU Time used in DECRIMP2: INIT is   0.00 seconds
- >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
- >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
- >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
- >>>  CPU Time used in Build_CalphaMO2 is   0.04 seconds
- >>> wall Time used in Build_CalphaMO2 is   0.04 seconds
- >>>  CPU Time used in DECRIMP2: CalphaMO is   0.04 seconds
- >>> wall Time used in DECRIMP2: CalphaMO is   0.04 seconds
- >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
- >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
- >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
- >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
- >>>  CPU Time used in DEC-RIMP2 is   0.04 seconds
- >>> wall Time used in DEC-RIMP2 is   0.04 seconds
- 
- 
- **********************************************************************
- Energy summary for fragment:       2
- **********************************************************************
- Single occupied energy =    -0.9537377143E-02
- Single virtual  energy =    -0.9605115810E-02
- Single Lagrangian occ term  =     0.6126809276E-02
- Single Lagrangian virt term =     0.3373458649E-02
- 
- 
- >>>  CPU Time used in DEC Atomic and Pair Fragcalc is   0.13 seconds
- >>> wall Time used in DEC Atomic and Pair Fragcalc is   0.13 seconds
- 
- 
+
+
+ >>>  CPU Time used in DEC PAIR Fragment calc is   0.02 seconds
+ >>> wall Time used in DEC PAIR Fragment calc is   0.02 seconds
+
+
               ===============================================
               |   Print single and pair fragment energies   |
               ===============================================
- 
- 
- 
+
+
+
  =================================================================
  RI-MP2 occupied single energies
  =================================================================
- 
+
  Fragment       Energy
      1      -0.1097450246E-01    AF_RI_MP2_OCC
      2      -0.9537377143E-02    AF_RI_MP2_OCC
- 
- 
+
+
  =================================================================
  RI-MP2 virtual single energies
  =================================================================
- 
+
  Fragment       Energy
      1      -0.1093934038E-01    AF_RI_MP2_VIR
      2      -0.9605115810E-02    AF_RI_MP2_VIR
- 
- 
+
+
  =================================================================
  RI-MP2 Lagrangian single energies
  =================================================================
- 
+
  Fragment       Energy
      1      -0.1101323198E-01    AF_RI_MP2_LAG
      2      -0.9642225028E-02    AF_RI_MP2_LAG
- 
- 
+
+
  =================================================================
  RI-MP2 occupied pair energies
  =================================================================
- 
+
   Frag1  Frag2     Dist(Ang)        Energy
      1       2     0.95943         -0.2653229573E-03    PF_RI_MP2_OCC
- 
- 
+
+
  =================================================================
  RI-MP2 virtual pair energies
  =================================================================
- 
+
   Frag1  Frag2     Dist(Ang)        Energy
      1       2     0.95943         -0.2699876479E-03    PF_RI_MP2_VIR
- 
- 
+
+
  =================================================================
  RI-MP2 Lagrangian pair energies
  =================================================================
- 
+
   Frag1  Frag2     Dist(Ang)        Energy
      1       2     0.95943         -0.1349165214E-03    PF_RI_MP2_LAG
- 
+
  RI-MP2 occupied   correlation energy :    -0.2077720257E-01
  RI-MP2 virtual    correlation energy :    -0.2081444384E-01
  RI-MP2 Lagrangian correlation energy :    -0.2079037353E-01
- 
- 
- 
+
+
+
  =============================================================================
- 
- 
- 
- 
-             **********************************************************
-             *                   DEC ENERGY SUMMARY                   *
-             **********************************************************
- 
-               E: Hartree-Fock energy        :      -26.8841870712
-               E: Correlation energy         :       -0.0207772026
-               E: Total RIMP2 energy         :      -26.9049642738
-               E: DEC energy + skipped pairs :      -26.9049642738
- 
-               E: Estimated DEC err 1        :        0.0000372413
-               E: Estimated DEC err 2        :        0.0200000000
-               E: Estimated DEC err 3        :        0.0003075564
- 
- 
- >>>  CPU Time used in DEC FINAL is   0.03 seconds
- >>> wall Time used in DEC FINAL is   0.03 seconds
- 
+
+
+
+
+   ******************************************************************************
+   *                             DEC ENERGY SUMMARY                             *
+   ******************************************************************************
+
+     E: Hartree-Fock energy                            :      -26.8841870712
+     E: Correlation energy                             :       -0.0207772026
+     E: Total RIMP2 energy                             :      -26.9049642738
+     E: Atomic Fragment Optimization Correction (AFOC) :       -0.0002095684
+     E: DEC energy including AFOC                      :      -26.9051738422
+     E: Estimated energy from skipped pairs            :        0.0000000000
+     E: DEC energy + skipped pairs                     :      -26.9051738422
+
+     E: Estimated DEC err 1                            :        0.0000372413
+     E: Estimated DEC err 2                            :        0.0200000000
+     E: Estimated DEC err 3                            :        0.0003075564
+
+
+ >>>  CPU Time used in DEC FINAL is   0.01 seconds
+ >>> wall Time used in DEC FINAL is   0.01 seconds
+
  CC Memory summary
  -----------------
  Allocated memory for array4   :   0.000     GB
  Memory in use for array4      :   0.000     GB
  Max memory in use for array4  :   0.000     GB
  ------------------
- 
+
 
 ------------------------------------------------------
-Total CPU  time used in DEC          :        0.974000     s
-Total Wall time used in DEC          :        0.978000     s
+Total CPU  time used in DEC          :        0.376000     s
+Total Wall time used in DEC          :        0.380000     s
 ------------------------------------------------------
 
- 
-Job finished   : Date: 17/10/2015   Time: 22:29:39
- 
- 
+
+Hostname       : localhost.localdomain                             
+Job finished   : Date: 15/12/2015   Time: 13:43:56
+
+
 
 =============================================================================
                           -- end of DEC program --
 =============================================================================
 
- 
- 
- >>>  CPU Time used in *SCF is   4.06 seconds
- >>> wall Time used in *SCF is   4.07 seconds
- 
+
+
+ >>>  CPU Time used in *SCF is   1.53 seconds
+ >>> wall Time used in *SCF is   1.54 seconds
+
 Total no. of matmuls used:                      1622
 Total no. of Fock/KS matrix evaluations:           6
 *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
@@ -1612,17 +1580,17 @@ Total no. of Fock/KS matrix evaluations:           6
   Allocated memory (lstensor):                  0 byte  - Should be zero - otherwise a leakage is present
   Allocated memory (FMM   ):                    0 byte  - Should be zero - otherwise a leakage is present
   Allocated memory (XC    ):                    0 byte  - Should be zero - otherwise a leakage is present
-  Max allocated memory, TOTAL                          1.600 MB
-  Max allocated memory, type(matrix)                 164.800 kB
+  Max allocated memory, TOTAL                          1.331 MB
+  Max allocated memory, type(matrix)                 156.400 kB
   Max allocated memory, real(realk)                  788.240 kB
   Max allocated memory, MPI                            0.000 Byte
   Max allocated memory, complex(complexk)              0.000 Byte
   Max allocated memory, integer                       40.924 kB
-  Max allocated memory, logical                        2.796 kB
+  Max allocated memory, logical                        6.956 kB
   Max allocated memory, character                      4.768 kB
   Max allocated memory, AOBATCH                       27.136 kB
-  Max allocated memory, DECORBITAL                     4.928 kB
-  Max allocated memory, DECFRAG                      400.640 kB
+  Max allocated memory, DECORBITAL                     3.584 kB
+  Max allocated memory, DECFRAG                      360.320 kB
   Max allocated memory, BATCHTOORB                     0.000 Byte
   Max allocated memory, DECAOBATCHINFO                 0.000 Byte
   Max allocated memory, MYPOINTER                      0.000 Byte
@@ -1635,13 +1603,13 @@ Total no. of Fock/KS matrix evaluations:           6
   Max allocated memory, TRACEBACK                      0.000 Byte
   Max allocated memory, MP2GRAD                        0.000 Byte
   Max allocated memory, ODBATCH                        8.712 kB
-  Max allocated memory, LSAOTENSOR                    84.800 kB
-  Max allocated memory, SLSAOTENSOR                   80.384 kB
+  Max allocated memory, LSAOTENSOR                    60.800 kB
+  Max allocated memory, SLSAOTENSOR                   57.776 kB
   Max allocated memory, GLOBALLSAOTENSOR               0.000 Byte
-  Max allocated memory, ATOMTYPEITEM                 562.640 kB
+  Max allocated memory, ATOMTYPEITEM                 382.640 kB
   Max allocated memory, ATOMITEM                      10.240 kB
-  Max allocated memory, LSMATRIX                       1.440 kB
-  Max allocated memory, OverlapT                     200.704 kB
+  Max allocated memory, LSMATRIX                       1.008 kB
+  Max allocated memory, OverlapT                     145.408 kB
   Max allocated memory, linkshell                      2.232 kB
   Max allocated memory, integrand                    129.024 kB
   Max allocated memory, integralitem                 784.000 kB
@@ -1654,7 +1622,7 @@ Total no. of Fock/KS matrix evaluations:           6
   Max allocated memory, Lvec_data                      0.000 Byte
   Max allocated memory, Lattice_cell                   0.000 Byte
 *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
- 
+
   Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
   This is a non MPI calculation so naturally no memory is allocated on slaves!
       ===============================================================
@@ -1665,22 +1633,22 @@ Total no. of Fock/KS matrix evaluations:           6
    L1 mat_trans               16            0.0000            0.0000
    L1 mat_assign              21            0.0000            0.0000
    L1 mat_copy                 6            0.0000            0.0000
-   L1 mat_mul                 21            0.0000            0.0000
-   L1 mat_add                 23            0.0000            0.0000
+   L1 mat_mul                 21            0.0010            0.0000
+   L1 mat_add                 23            0.0000            0.0020
    L1 mat_daxpy               31            0.0000            0.0000
    L1 mat_dotproduct          39            0.0000            0.0000
-   L1 mat_sqnorm2             40            0.0000            0.0000
+   L1 mat_sqnorm2             40            0.0010            0.0000
    L1 mat_zero                18            0.0000            0.0000
       ==============================================================
-   L1 TOTAL MAT                             0.0000            0.0000
+   L1 TOTAL MAT                             0.0020            0.0020
       ==============================================================
-   L1     II_get_overlap       2            0.0010            0.0010
+   L1     II_get_overlap       2            0.0020            0.0020
    L1     II_get_kinetic       2            0.0000            0.0000
-   L1   II_get_nucel_mat       2            0.0040            0.0040
-   L1 II_GET_EXCHANGE_MA       7            0.0100            0.0130
-   L1 II_get_coulomb_mat       7            0.0120            0.0090
+   L1   II_get_nucel_mat       2            0.0010            0.0020
+   L1 II_GET_EXCHANGE_MA       7            0.0060            0.0070
+   L1 II_get_coulomb_mat       7            0.0050            0.0070
       ==============================================================
-   L1 TOTAL INTEGRAL                        0.0270            0.0270
+   L1 TOTAL INTEGRAL                        0.0140            0.0180
       ==============================================================
       ===============================================================
       Overall Timings for the Matrix Operations and Integral routines
@@ -1689,45 +1657,45 @@ Total no. of Fock/KS matrix evaluations:           6
       ===============================================================
    L3 mat_set_from_full       11            0.0000            0.0000
    L3 mat_to_full              9            0.0000            0.0000
-   L3 mat_trans              239            0.0000            0.0020
+   L3 mat_trans              239            0.0010            0.0010
    L3 mat_assign             449            0.0000            0.0010
    L3 mat_copy                32            0.0000            0.0000
-   L3 mat_mul               1600            0.0020            0.0030
+   L3 mat_mul               1600            0.0030            0.0030
    L3 mat_add                270            0.0000            0.0000
-   L3 mat_daxpy             5299            0.0050            0.0010
-   L3 mat_dotproduct        1285            0.0010            0.0020
-   L3 mat_sqnorm2           1243            0.0000            0.0010
-   L3 mat_diag_f               2            0.0010            0.0010
+   L3 mat_daxpy             5299            0.0060            0.0030
+   L3 mat_dotproduct        1285            0.0020            0.0010
+   L3 mat_sqnorm2           1243            0.0000            0.0030
+   L3 mat_diag_f               2            0.0010            0.0060
    L3 mat_create_block        10            0.0000            0.0000
    L3 mat_retrieve_block       4            0.0000            0.0000
-   L3 mat_scal               315            0.0000            0.0010
-   L3 mat_zero              1267            0.0010            0.0060
-   L3 mat_density_from_o       1            0.0000            0.0000
+   L3 mat_scal               315            0.0000            0.0000
+   L3 mat_zero              1267            0.0060            0.0030
+   L3 mat_density_from_o       1            0.0000            0.0010
    L3 mat_scal_dia_vec         2            0.0000            0.0000
    L3 mat_scal_dia            14            0.0000            0.0000
    L3 mat_dmul              2694            0.0010            0.0050
-   L3 mat_hmul               112            0.0000            0.0010
+   L3 mat_hmul               112            0.0000            0.0000
    L3 mat_dger               112            0.0000            0.0000
    L3 mat_dsyev                1            0.0000            0.0000
    L3 mat_identity            31            0.0000            0.0000
    L3 mat_write_to_disk        8            0.0000            0.0000
       ==============================================================
-   L3 TOTAL MAT                             0.0100            0.0180
+   L3 TOTAL MAT                             0.0190            0.0210
       ==============================================================
-   L3     II_get_overlap       2            0.0040            0.0040
-   L3     II_get_kinetic       2            0.0050            0.0040
-   L3   II_get_nucel_mat       2            0.0360            0.0360
-   L3 II_precalc_ScreenM       1            0.0240            0.0240
+   L3     II_get_overlap       2            0.0020            0.0010
+   L3     II_get_kinetic       2            0.0020            0.0020
+   L3   II_get_nucel_mat       2            0.0140            0.0150
+   L3 II_precalc_ScreenM       1            0.0110            0.0110
    L3      II_get_nucpot       2            0.0000            0.0000
-   L3 II_GET_EXCHANGE_MA       6            0.3870            0.3900
-   L3 II_get_coulomb_mat       6            0.2480            0.2470
-   L3           homolumo       1            0.6090            0.6100
+   L3 II_GET_EXCHANGE_MA       6            0.1580            0.1610
+   L3 II_get_coulomb_mat       6            0.1250            0.1260
+   L3           homolumo       1            0.1710            0.1710
       ==============================================================
-   L3 TOTAL INTEGRAL                        5.4200            5.4400
+   L3 TOTAL INTEGRAL                        2.0420            2.0950
       ==============================================================
- >>>  CPU Time used in LSDALTON is   4.18 seconds
- >>> wall Time used in LSDALTON is   4.19 seconds
+ >>>  CPU Time used in LSDALTON is   1.59 seconds
+ >>> wall Time used in LSDALTON is   1.63 seconds
 
 End simulation
-     Date and time (Linux)  : Sat Oct 17 22:29:39 2015
+     Date and time (Linux)  : Tue Dec 15 13:43:56 2015
      Host name              : localhost.localdomain                   

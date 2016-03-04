@@ -3154,13 +3154,13 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
      !the AO integrals are transformed to
      !MO basis with accumulation in setting%output%Result3D
 
-     w1size = dim1*nMO1*nMO2
+     w1size = dim1*(nMO1*i8)*nMO2
      IF(DECPRINTLEVEL.GT.2.OR.MemDebugPrint)THEN
         WRITE(LUPRI,'(A,F13.5,A)')&
              & '3 center RI: Allocating MO (alpha|AI)',dim1*nMO1*nMO2*8E-9_realk,' GB'
      ENDIF
      IF(use_bg_buf)THEN        
-        IF(MemDebugPrint)print*,'w1size=',dim1,'*',nMO1,'*',nMO2,'=',dim1*nMO1*nMO2
+        IF(MemDebugPrint)print*,'w1size=',dim1,'*',nMO1,'*',nMO2,'=',dim1*(nMO1*i8)*nMO2
         IF(MemDebugPrint)print*,'BG: Before a FullAlphaCD of size=',w1size
         IF(MemDebugPrint)call printBGinfo()
         call mem_pseudo_alloc(FullAlphaCD, w1size)
@@ -3176,7 +3176,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
           & '3 center RI: Allocating 5dim Buffer',MaxN*n1*n2*8E-9_realk,&
           & ' GB for each thread = ',MaxN*n1*n2*nthreads*8E-9_realk,' GB'
      IF(use_bg_buf)THEN
-        w0size = MaxN*n1*n2*nthreads
+        w0size = MaxN*(n1*i8*n2)*nthreads
         IF(MemDebugPrint)print*,'BG: w0=',MaxN,'*',n1,'*',n2,'*',nthreads,'=',MaxN*n1*n2*nthreads
         IF(MemDebugPrint)print*,'BG: Before w0 of size=',w0size
         IF(MemDebugPrint)call printBGinfo()
@@ -3192,7 +3192,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
         IF(MemDebugPrint)call stats_globalmem(6)
         call mem_alloc(setting%output%ResultMat,MaxN,1,n1,n2,nthreads,'IIDF3C:ResultMat')
      ENDIF
-     n8 = MaxN*n1*n2*nthreads
+     n8 = MaxN*(n1*i8*n2)*nthreads
      call ls_dzero8(setting%output%ResultMat,n8) !due to screening 
      IF(DECPRINTLEVEL.GT.2.OR.MemDebugPrint)WRITE(LUPRI,'(A,F13.5,A)')&
           & '3 center RI: Allocating TmpArray of ',MaxN*n1*nMO2*8E-9_realk,' GB'
@@ -3219,10 +3219,10 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
      DoThermiteIntTransform = .FALSE.
      call initIntegralOutputDims(setting%Output,1,1,1,1,1)
      call mem_alloc(setting%output%ResultMat,1,1,1,1,1,'IIDF3C:ResultMat2')
-     n8 = dim1*n1*n2
+     n8 = dim1*(n1*i8)*n2
      IF(DECPRINTLEVEL.GT.2.OR.MemDebugPrint)WRITE(LUPRI,'(A,F13.5,A)')&
           & '3 center RI: Allocating AO (alpha|CD)',dim1*n1*n2*8E-9_realk,' GB'
-     w1size = dim1*n1*n2
+     w1size = dim1*(n1*i8)*n2
      IF(use_bg_buf)THEN
         IF(MemDebugPrint)print*,'w1size=',dim1,'*',n1,'*',n2,'=',w1size
         IF(MemDebugPrint)print*,'BG: Before b FullAlphaCD of size=',w1size
@@ -3286,7 +3286,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
         K = n2        !summation dimension
         IF(DECPRINTLEVEL.GT.2.OR.MemDebugPrint)WRITE(LUPRI,'(A,F13.5,A)')&
              & '3 center RI: Allocating Full TmpArray ',M*N*8E-9_realk,' GB'
-        n8 = M*N
+        n8 = M*i8*N
         IF(use_bg_buf)THEN
            IF(MemDebugPrint)print*,'BG: Before TmpAlphaCD of size=',n8
            IF(MemDebugPrint)call printBGinfo()
@@ -3300,7 +3300,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
 
 !        print*,'II_get_RI_AlphaCD_3CenterIntFullOnAll:    FullAlphaCD(1:nA,1:4) HALF'
 !        call ls_output(TmpAlphaCD,1,dim1,1,4,dim1,n1*nMO2,1,6)
-        w1size = dim1*nMO1*nMO2
+        w1size = dim1*(nMO1*i8)*nMO2
         IF(use_bg_buf)THEN
            !do nothing
         ELSE

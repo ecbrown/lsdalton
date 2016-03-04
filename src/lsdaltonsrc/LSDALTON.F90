@@ -50,7 +50,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
        & no_of_matmuls, mat_init, mat_free, mat_assign,mat_scal, &
        & mat_mul, mat_no_of_matmuls, mat_write_to_disk, mat_read_from_disk, mat_diag_f,&
        & mat_TrAB, mat_print, mat_tr, mat_is_scalapack_type
-  use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk
+  use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk,&
+       & mat_scalapack_read_single_mat_from_disk
   use configuration, only: config_shutdown, config_free
   use files, only: lsopen,lsclose
   use lsdalton_fock_module, only: lsint_fock_data
@@ -132,7 +133,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   real(realk), allocatable :: eival(:)
   real(realk),pointer :: GGem(:,:,:,:,:)
   integer     :: lusoeo,funit
-  logical     :: soeosaveexist, HFdone,scfpurify,skipHFpart,DOI,DoMPIIO
+  logical     :: soeosaveexist, HFdone,scfpurify,skipHFpart,DOI,DoMPIIO,gcbasisTmp
   type(matrix) :: Dmo, tmp
   integer             :: nelec
   Integer             :: Natoms
@@ -483,7 +484,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         endif
 
         !localize orbitals
-        if (config%decomp%cfg_mlo .and. (.not.DECinfo%lccx)) then
+        if (config%decomp%cfg_mlo .and. (.not.DECinfo%do_lofex)) then
            CALL Print_Memory_info(lupri,'before ORBITAL LOCALIZATION')
            write(ls%lupri,'(4X,a)')'  %LOC%   '
            write(ls%lupri,'(4X,a)')'  %LOC%   ********************************************'
@@ -497,7 +498,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            CALL Print_Memory_info(lupri,'after ORBITAL LOCALIZATION')
         endif
 
-        if ((config%decomp%cfg_lcm .or. config%decomp%cfg_mlo) .and. (.not.DECinfo%lccx)) then
+        if ((config%decomp%cfg_lcm .or. config%decomp%cfg_mlo) .and. (.not.DECinfo%do_lofex)) then
            !write lcm to file
            IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
               filename = ' '
@@ -528,7 +529,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         ! or run dynamics
         If (.not. (config%optinfo%optimize .or. config%dynamics%do_dynamics)) then
            ! Single point DEC calculation using current HF files
-           DECcalculation: IF(DECinfo%doDEC .and. (.not. DECinfo%lccx)) then
+           DECcalculation: IF(DECinfo%doDEC .and. (.not. DECinfo%do_lofex)) then
 #ifdef VAR_DEC
               call dec_main_prog_input(ls,config,F(1),D(1),CMO,E(1))
 #else
@@ -619,9 +620,9 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            ENDIF
 
            ! Calculate excitation energies using local approximations:
-           if (DECinfo%lccx) then
+           if (DECinfo%do_lofex) then
 #ifdef VAR_DEC
-              call local_cc_excitation_energy_driver(ls,config,.false.,D(1),F(1))
+              call lofex_driver(ls,config,.false.,D(1),F(1),S)
 #else
               call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif
@@ -783,8 +784,13 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   DECcalculationHFrestart: if ( (DECinfo%doDEC .and. DECinfo%HFrestart) ) then
      CALL Print_Memory_info(lupri,'before dec_main_prog_file')
 #ifdef VAR_DEC
-     if (DECinfo%lccx) then
-        call local_cc_excitation_energy_driver(ls,config,.true.,D(1),F(1))
+     if (DECinfo%do_lofex) then
+        if(.not. HFDone) then ! construct overlap matrix from scratch
+           call mat_init(S,nbast,nbast)
+           CALL II_get_overlap(lupri,luerr,ls%setting,S)
+        end if
+        call lofex_driver(ls,config,.true.,D(1),F(1),S)
+        if(.not. HFDone) call mat_free(S)
      else
         call dec_main_prog_file(ls,config)
      end if
@@ -802,7 +808,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
      IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
         filename = ' '
         filename = 'cmo_orbitals.u'
-        call mat_scalapack_write_single_mat_to_disk(Cmo,filename)
+        gcbasisTmp = .FALSE. !do not read logical in the end of file
+        call mat_scalapack_read_single_mat_from_disk(Cmo,filename,gcbasisTmp)
      ELSE
         funit = -1
         call lsopen(funit,'cmo_orbitals.u','OLD','UNFORMATTED')

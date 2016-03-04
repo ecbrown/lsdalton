@@ -508,6 +508,7 @@ end subroutine diag_set_default_config
       mu_l = 0.0E0_realk
       call diag_Get_density(diag,F,S,mu_l,Dnew)
       k = 1   !number of diagonalizations or corresponing
+      ratio = 0.0E0_realk
       call ratio_Dorth_D(av,queue,S,Dnew,ratio)
       ratio_0 = ratio
       if (diag%info_rh_mu) WRITE(diag%LUPRI,*) 'mu, ratio',mu_l,ratio
@@ -862,6 +863,7 @@ end subroutine diag_set_default_config
 !         stat_tab(stat_current_iteration+1,8) = Gmochange
 !       elseif (diag%cfg_lshift == diag_lshift_dorth) then
        if (diag%cfg_lshift == diag_lshift_dorth) then
+         ratio = 0.0E0_realk
          call ratio_Dorth_D(av,queue,S,Dnew,ratio)
          stat_tab(stat_current_iteration+1,8) = ratio
        else

@@ -1001,6 +1001,7 @@ do i=1, ai%ND
    atomicSetting%scheme%MOPARI_K = .FALSE.
    atomicSetting%scheme%FMM = .FALSE.
    atomicSetting%scheme%MBIE_SCREEN = .FALSE.
+   atomicSetting%scheme%QQR_SCREEN = .FALSE.
    atomicSetting%scheme%CS_SCREEN = .FALSE.
    atomicSetting%scheme%PS_SCREEN = .FALSE.
    atomicSetting%scheme%LINK = .FALSE.
@@ -1643,7 +1644,8 @@ IF(DiagFmat)THEN
    endif
    
    CALL mat_init(Cmo,nbast,nbast)
-   call mat_diag_f(F(1),config%decomp%S,eival,Cmo)
+   call mat_diag_f(F(1),S,eival,Cmo)
+
    !Commentet out by Thomas Kjaergaard - no testcase - code not testet ...
    !!Asymetrizing starting guess if .ASYM is in input
    !! 21.04.2010 C. Nygaard
@@ -1653,7 +1655,7 @@ IF(DiagFmat)THEN
    !endif
    
    call mat_density_from_orbs(Cmo,D(1),config%decomp%nocc,config%decomp%nocca,config%decomp%noccb)
-   
+
    if (config%decomp%cfg_unres) then
       sz = 2*CMO%nrow
    else
@@ -1673,6 +1675,7 @@ IF(DiagFmat)THEN
    
    ls%setting%scheme%DFT%DFTELS = ls%input%dalton%DFT%DFTELS      
 ENDIF
+
 CALL mat_free(F(1))
 
 END SUBROUTINE ATOMS_START

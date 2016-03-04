@@ -94,7 +94,6 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_OCCRICC2  = 29 ! RI-CC2 occupied partitioning scheme
 
   type ccresponse
-
      !> Number of Jacobian eigenvalues to determine
      integer :: nexcit
      !> Use Jacobian left-transformations when determining CC eigenvalues 
@@ -125,22 +124,31 @@ module dec_typedef_module
      logical :: LW1
      !> Use P-EOM-MBPT2 model for excitation energies (Chem Phys Lett 248, 189 (1996))
      logical :: P_EOM_MBPT2
-     !> Main excitation energy
-     real(realk) :: LCCX_exci
-     !> self-consistent frequency threshold in LCCX
-     real(realk) :: LCCX_thr
-     !> Maximum number of iteration in fragment optimization in LCCX
-     integer :: LCCX_maxit
-     !> Number of natural transition orbitals (Only used with LCCX)
-     integer :: nNTO_pairs
-     !> only for developpers, The number of orbitals added in each step
-     ! of the fragment optimization in LCCX correpond to the number of 
-     ! orbital in LCCX_navat average atoms
-     integer :: LCCX_navat
-     !> Number of orbital to add in fragment for LCCX
-     integer :: LCCX_nocc
-     integer :: LCCX_nvir
   end type ccresponse
+
+  type lofextype
+     !> Current excitation energy
+     real(realk) :: exci
+     !> Overlap of optimized excitation vector with guess
+     real(realk) :: overlap
+     !> self-consistent frequency threshold
+     real(realk) :: thres
+     !> Maximum number of iteration in fragment optimization
+     integer :: maxit
+     !> Number of natural transition orbitals
+     integer :: nNTO_pairs
+     !> Number of orbitals added to the MOS in each iteration 
+     !  correponds to  navat * (nocc + nvirt) / natoms
+     integer :: navat
+     !> Number of orbital to add in fragment (norb = nocc + nvir)
+     integer :: norb
+     integer :: nocc
+     integer :: nvir
+     !> HACK to go to full molecules
+     logical :: hack
+     !> Kind of priority list to be used for inclusion of orbitals
+     integer :: list
+  end type lofextype
 
   !> \author Kasper Kristensen
   !> \date June 2010
@@ -190,8 +198,9 @@ module dec_typedef_module
      type(ccresponse) :: ccresp
      !> Calculate CC Jacobian eigenvalues
      logical :: CCexci
-     !> Do local coupled cluster excitation energy calculation
-     logical :: LCCX
+     !> Use LoFEx (Local Framework for the calculation of Excitation energies)
+     logical :: do_lofex
+     type(lofextype) :: lofex
 
 
      !> MAIN SETTINGS DEFINING DEC CALCULATION
@@ -238,6 +247,8 @@ module dec_typedef_module
      logical :: EnforceRestart
      !> Creating files for restart: Time (in seconds) passing before backing up restart files
      real(realk) :: TimeBackup
+     !> Do not calculate the HF energy 
+     logical :: NOHFenergy
 
      
      !> Integral Stuff
@@ -466,6 +477,10 @@ module dec_typedef_module
      logical :: RIMP2_lowdin
      !> Use laplace transform in RIMP2 code
      logical :: RIMP2_Laplace
+     !> Number of Laplace Points
+     integer :: RIMP2_nLaplace
+     !> Use Tenno's minimax laplace points
+     logical :: MinimaxLaplace
      !> Deactivate OpenMP in RI_UTIL
      logical :: RIMP2_deactivateopenmp
      !> MPI group is split if #nodes > O*V/RIMPIsplit
@@ -874,6 +889,8 @@ module dec_typedef_module
 
      !> Abs overlap information
      real(realk), pointer :: ov_abs_overlap(:,:) => null()
+     real(realk), pointer :: oo_abs_overlap(:,:) => null()
+     real(realk), pointer :: vv_abs_overlap(:,:) => null()
      !> carmom coord for occ
      real(realk), pointer :: carmomocc(:,:) => null()
      !> carmom coord for virt
@@ -1652,7 +1669,7 @@ CONTAINS
     DECinfo%CCexci = .false.
     DECinfo%ccresp%nexcit = 1
     DECinfo%ccresp%LHTR = .false.
-    DECinfo%ccresp%Thres = 1.0e-5
+    DECinfo%ccresp%Thres = 1.0e-4
     DECinfo%ccresp%MaxSubspace = 10000
     DECinfo%ccresp%MaxIter = 200
     DECinfo%ccresp%macroThr = 1.0e-4
@@ -1663,15 +1680,19 @@ CONTAINS
     DECinfo%ccresp%LW1 = .false.
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
 
-    ! local CC response
-    DECinfo%LCCX = .false.
-    DECinfo%ccresp%nNTO_pairs = 0
-    DECinfo%ccresp%LCCX_nocc = 0
-    DECinfo%ccresp%LCCX_nvir = 0
-    DECinfo%ccresp%LCCX_exci = 0.0E0_realk
-    DECinfo%ccresp%LCCX_thr = 1.0E-4_realk
-    DECinfo%ccresp%LCCX_maxit = 15
-    DECinfo%ccresp%LCCX_navat = 4
+    ! local CC response (lofex)
+    DECinfo%do_lofex = .false.
+    DECinfo%lofex%nNTO_pairs = 0
+    DECinfo%lofex%norb = 0
+    DECinfo%lofex%nocc = 0
+    DECinfo%lofex%nvir = 0
+    DECinfo%lofex%exci = 0.0E0_realk
+    DECinfo%lofex%overlap = 0.0E0_realk
+    DECinfo%lofex%thres = 7.35E-4_realk ! i.e. 0.02 eV
+    DECinfo%lofex%maxit = 15
+    DECinfo%lofex%navat = 10
+    DECinfo%lofex%hack = .false.
+    DECinfo%lofex%list = 3 ! lowdist
 
 
     DECinfo%doDEC                  = .false.
@@ -1699,6 +1720,7 @@ CONTAINS
     DECinfo%convert64to32      = .false.
     DECinfo%convert32to64      = .false.
     DECinfo%HFrestart          = .false.
+    DECinfo%NOHFenergy         = .false.
     DECinfo%DECrestart         = .false.
     DECinfo%EnforceRestart     = .false.
     DECinfo%TimeBackup         = 300.0E0_realk   ! backup every 5th minute
@@ -1882,6 +1904,8 @@ CONTAINS
     DECinfo%RIMP2_GPUDataRatio       = 200_long
     DECinfo%RIMP2_lowdin             = .true.
     DECinfo%RIMP2_Laplace            = .false.
+    DECinfo%RIMP2_nLaplace           = -1
+    DECinfo%MinimaxLaplace           = .false.
     DECinfo%RIMP2_deactivateopenmp   = .false.
 
     DECinfo%DFTreference             = .false.

@@ -9,6 +9,7 @@ module dec_main_mod
 #define version 0
 #define subversion 2
 
+  use fundamental
   use precision
   use lstiming!,only: lstimer
   use typedeftype!,only: lsitem
@@ -42,7 +43,7 @@ module dec_main_mod
   use fullrimp2f12,only: NaturalLinearScalingF12Terms
   public :: dec_main_prog_input, dec_main_prog_file, &
        & get_mp2gradient_and_energy_from_inputs, get_total_CCenergy_from_inputs, &
-       & local_cc_excitation_energy_driver
+       & lofex_driver
 private
 
 contains
@@ -57,7 +58,7 @@ contains
     !> Integral info
     type(lsitem), intent(inout) :: mylsitem
     !> Config info
-    type(configItem),intent(in)  :: config
+    type(configItem),intent(inout)  :: config
     !> Fock matrix 
     type(matrix),intent(inout) :: F
     !> HF density matrix 
@@ -119,7 +120,7 @@ contains
     !> Integral info
     type(lsitem), intent(inout) :: mylsitem
     !> Config info
-    type(configItem),intent(in)  :: config
+    type(configItem),intent(inout)  :: config
     type(matrix) :: D
     type(fullmolecule) :: Molecule
     integer :: nbasis
@@ -158,7 +159,7 @@ contains
     !> Integral info
     type(lsitem), intent(inout) :: mylsitem
     !> Config info
-    type(configItem),intent(in)  :: config
+    type(configItem),intent(inout)  :: config
     !> Molecule info
     type(fullmolecule),intent(inout) :: molecule
     !> HF density matrix
@@ -481,7 +482,7 @@ contains
   end subroutine print_calculation_bookkeeping
 
 
-  !> \brief Driver for the calculation of local cc excitation energies
+  !> \brief Driver for the calculation of cc excitation energies using LoFEx
   !> \author Pablo Baudin
   !> \date Oct. 2015
   !
@@ -489,18 +490,18 @@ contains
   ! spaces required to describe a given excitation energy.
   ! We then solve the amplitude and eigenvalue problem in the minimal
   ! space and repeat with increased orbital spaces until convergence.
-  subroutine local_cc_excitation_energy_driver(ls,config,restart,D,F)
+  subroutine lofex_driver(ls,config,restart,D,F,S)
 
      implicit none
 
      !> Integral settings
      type(lsitem), intent(inout) :: ls
      !> General configuration settings
-     type(configItem), intent(in) :: config
+     type(configItem), intent(inout) :: config
      !> Restarting from HF and response 
      logical, intent(in) :: restart
-     !> density and AO-fock matrices
-     type(Matrix), intent(inout) :: D, F
+     !> density and AO-fock matrices and overlap matrix
+     type(Matrix), intent(inout) :: D, F, S
 
      ! Local variables
      type(fullmolecule) :: molecule
@@ -510,12 +511,14 @@ contains
 
      real(realk) :: norm, xvec, yvec, ener, oldx
      real(realk), pointer :: optwrk(:), sv(:)
+     real(realk), pointer :: exc_array(:,:), ove_array(:), hack_array(:)
 
      integer :: p,q,a,i,n,nsv,ncor,nval,iter,nfco
-     integer :: nexci,nocc,nvir,ndim,nolmo, nvlmo, nato
+     integer :: nexci,nocc,nvir,ndim,nolmo, nvlmo, nato, nMO
      integer :: output,lun
      integer :: INFO, lwork
      integer, pointer :: iwork(:)
+     logical :: exists, read_lofex
 
      character(len=30) :: filename
      character(len=80) :: word
@@ -523,7 +526,7 @@ contains
      ! Initialization
      ! **************
      output = DECinfo%output
-     call lccx_init_molecule(molecule,ls,restart,D,F)
+     call lofex_init_molecule(molecule,ls,restart,D,F)
 
      ndim = molecule%nbasis
      ncor = molecule%ncore
@@ -531,69 +534,96 @@ contains
      nocc = molecule%nocc
      nval = molecule%nval
      nvir = molecule%nvirt
+     nMO  = molecule%nMO
      nfco = 0
      if (DECinfo%frozencore) nfco = ncor
      nsv = min(nval,nvir)
      nexci = DECinfo%ccresp%nexcit
 
      call mem_alloc(sv,nsv)
-     call mat_init(NTO,ndim,ndim)
+     call mem_alloc(exc_array,nexci,2)
+     call mem_alloc(ove_array,nexci)
+     call mat_init(NTO,ndim,nMO)
 
      ! Loop over required excitation energies
      ! **************************************
      exci: do n=1,nexci
 
 
-        ! Read natural transition orbitals (NTO) from disk.
-        ! *************************************************
-        lun = -1
-        write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
-        call lsopen(lun,filename,'unknown','unformatted')
-        read (lun) sv
-        call mat_read_from_disk(lun,NTO)
-        call lsclose(lun,'KEEP')
-
-
-        ! Get list of important NTOs (if the relative squared singular 
-        ! value is greater than 1% it is considered important).
-        ! ************************************************************
-        norm = 0.0e0_realk
-        do i=1,nsv
-           norm = norm + sv(i)*sv(i)
-        end do
-        do i=1,nsv
-           if (100*sv(i)*sv(i)/norm < 1.0e0_realk) then
-              exit
-           endif
-        enddo
-        i = i -1
-        if (i<1) then
-           call lsquit("ERROR: NTOs singular values do not make sence in LCCX",output)
-        else
-           write(output,'(/,x,a,i5,a)') "LCCX: The first ",i," NTO are frozen, the rest are localized"
-           write(output,'(x,a,F8.3,/)') "LCCX: smallest frozen NTO's relative sv^2",100*sv(i)*sv(i)/norm,"%"
+        ! try to read space from file
+        ! ---------------------------
+        read_lofex = .false.
+        if (restart) then
+           lun = -1
+           write(filename,'(a,i3.3,a)') 'lofex',n,'_orbitals.restart'
+           inquire(file=filename,exist=exists)
+           if (exists) then
+              call lsopen(lun,filename,'unknown','unformatted')
+              call mat_read_from_disk(lun,NTO)
+              call lsclose(lun,'KEEP')
+              read_lofex = .true.
+              print *, filename," succesfuly read from disk"
+           end if
+           ! set number of NTO pairs to 1
+           i = 1
         end if
 
 
-        ! Localize all but most important NTOs.
-        ! *************************************
-        nolmo = nocc - i
-        nvlmo = nvir - i 
-        call mat_init(tempm1,ndim,nolmo+nvlmo)
-        ! copy frozen core orbital (nothing to do with frozen core approx)
-        tempm1%elms(1:ndim*ncor) = NTO%elms(1:ndim*ncor)
-        ! copy valence orbitals minus occupied NTOs
-        tempm1%elms(1+ndim*ncor:ndim*nolmo) = NTO%elms(1+ndim*(ncor+i):nocc*ndim)
-        ! copy virtual orbitals minus virtual NTOs
-        tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo)) = NTO%elms(1+ndim*(nocc+i):ndim*ndim)
+        ! if hybrid NTO/LMO space not read from file then build it
+        ! --------------------------------------------------------
+        if (.not. read_lofex) then
 
-        call optimloc(tempm1,nolmo,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
+           ! Read natural transition orbitals (NTO) from disk.
+           ! *************************************************
+           lun = -1
+           write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
+           call lsopen(lun,filename,'unknown','unformatted')
+           read (lun) sv
+           call mat_read_from_disk(lun,NTO)
+           call lsclose(lun,'KEEP')
 
-        ! copy back localized part to NTO matrix which now is a mixed NTO/localized space
-        NTO%elms(1:ndim*ncor) = tempm1%elms(1:ndim*ncor)
-        NTO%elms(1+ndim*(ncor+i):nocc*ndim) = tempm1%elms(1+ndim*ncor:ndim*nolmo)
-        NTO%elms(1+ndim*(nocc+i):ndim*ndim) = tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo))
-        call mat_free(tempm1)
+
+           ! Keep only dominant pair of NTOs
+           ! *******************************
+           norm = 0.0e0_realk
+           do i=1,nsv
+              norm = norm + sv(i)*sv(i)
+           end do
+           i = 1
+           write(output,'(/,x,a,i5,a)') "LOFEX: The first ",i," NTO are frozen, the rest are localized"
+           write(output,'(x,a,F8.3,/)') "LOFEX: smallest frozen NTO's relative sv^2",100*sv(i)*sv(i)/norm,"%"
+
+
+           ! Localize all but most important NTOs.
+           ! *************************************
+           nolmo = nocc - i
+           nvlmo = nvir - i 
+
+           call mat_init(tempm1,ndim,nolmo+nvlmo)
+           ! copy frozen core orbital (nothing to do with frozen core approx)
+           tempm1%elms(1:ndim*ncor) = NTO%elms(1:ndim*ncor)
+           ! copy valence orbitals minus occupied NTOs
+           tempm1%elms(1+ndim*ncor:ndim*nolmo) = NTO%elms(1+ndim*(ncor+i):ndim*nocc)
+           ! copy virtual orbitals minus virtual NTOs
+           tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo)) = NTO%elms(1+ndim*(nocc+i):ndim*nMO)
+
+           call optimloc(tempm1,nolmo,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
+
+           ! copy back localized part to NTO matrix which now is a mixed NTO/localized space
+           NTO%elms(1:ndim*ncor) = tempm1%elms(1:ndim*ncor)
+           NTO%elms(1+ndim*(ncor+i):ndim*nocc) = tempm1%elms(1+ndim*ncor:ndim*nolmo)
+           NTO%elms(1+ndim*(nocc+i):ndim*nMO) = tempm1%elms(1+ndim*nolmo:ndim*(nolmo+nvlmo))
+           call mat_free(tempm1)
+
+
+           ! write hybrid NTO/LMO coef to file
+           ! ---------------------------------
+           lun = -1
+           write(filename,'(a,i3.3,a)') 'lofex',n,'_orbitals.restart'
+           call lsopen(lun,filename,'unknown','unformatted')
+           call mat_write_to_disk(lun,NTO)
+           call lsclose(lun,'KEEP')
+        end if
   
         ! MO Fock matrix and MO coef in molecule structure
         call molecule_generate_basis(molecule,NTO%elms)
@@ -609,47 +639,102 @@ contains
         call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
         call GetDistances(molecule,ls,output) 
 
+        !> Read TDHF/CIS eigenvectors and transform to local basis for starting guess
+        call transform_rsp_eigenvecs(ndim,nocc,nvir,D,S,NTO,n,exc_array(n,1))
+
 
         ! Get excitation energy:
         ! **********************
         DECinfo%ccresp%nexcit = n
-        DECinfo%ccresp%nNTO_pairs=i
+        DECinfo%lofex%nNTO_pairs=i
         iter=1
-        call setup_lccx(nocc-nfco,nvir,nato,iter)
+        call setup_lofex(nocc-nfco,nvir,nato,iter)
         call dec_main_prog(ls,config,molecule,D,ener)
-        oldx = DECinfo%ccresp%LCCX_exci
+        oldx = DECinfo%lofex%exci
+
+        if (DECinfo%lofex%norb>=nMO) then
+           write(output,'(x,a)') "LOFEX: full orbital space has been included (quiting)"
+           write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
+           exc_array(n,2) = DECinfo%lofex%exci
+           ove_array(n) = DECinfo%lofex%overlap
+           call molecule_finalize(molecule,.true.,free_lofex=.false.)
+           cycle
+        else
+           write(output,'(x,a,i4)') "LOFEX: excitation energy NOT converged yet:",iter
+           write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
+        end if
+
+        if (DECinfo%lofex%hack) then
+           call mem_alloc(hack_array,DECinfo%lofex%maxit)
+           hack_array(iter) = DECinfo%lofex%exci
+        end if
 
         ! Loop until convergence:
         ! ***********************
-        ! FIXME: Introduce proper maxiter and threshold
-        do iter=2,DECinfo%ccresp%lccx_maxit
-           call setup_lccx(nocc-nfco,nvir,nato,iter)
+        do iter=2,DECinfo%lofex%maxit
+           call setup_lofex(nocc-nfco,nvir,nato,iter)
            call dec_main_prog(ls,config,molecule,D,ener)
 
            ! check convergence
            ! -----------------
-           if (abs(oldx-DECinfo%ccresp%LCCX_exci)< DECinfo%ccresp%lccx_thr) then
-              write(output,'(x,a,i4)') "LCCX: excitation energy converged in iter:",iter
-              write(output,'(x,a,F10.5)') "LCCX: excitation energy =",DECinfo%ccresp%LCCX_exci
-              exit
+           if (DECinfo%lofex%hack) then
+              hack_array(iter) = DECinfo%lofex%exci
            else
-              write(output,'(x,a,i4)') "LCCX: excitation energy NOT converged yet:",iter
-              write(output,'(x,a,F10.5)') "LCCX: excitation energy =",DECinfo%ccresp%LCCX_exci
-              oldx = DECinfo%ccresp%LCCX_exci
+              if (abs(oldx-DECinfo%lofex%exci)< DECinfo%lofex%thres) then
+                 write(output,'(x,a,i4)') "LOFEX: excitation energy converged in iter:",iter
+                 write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
+                 write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-DECinfo%lofex%exci)
+                 exc_array(n,2) = DECinfo%lofex%exci
+                 ove_array(n) = DECinfo%lofex%overlap
+                 exit
+              else
+                 write(output,'(x,a,i4)') "LOFEX: excitation energy NOT converged yet:",iter
+                 write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
+                 write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-DECinfo%lofex%exci)
+                 oldx = DECinfo%lofex%exci
+              end if
            end if
 
            ! quick if the full molecule is included
            ! --------------------------------------
-           if ((DECinfo%ccresp%LCCX_nocc + DECinfo%ccresp%LCCX_nvir) >= ndim) then
-              write(output,'(x,a,i4)') "LCCX: full orbital space has been included (quiting)"
+           if (DECinfo%lofex%norb >= nMO) then
+              write(output,'(x,a,i4)') "LOFEX: full orbital space has been included (quiting)"
+              write(output,'(x,a)') "LOFEX: full orbital space has been included (quiting)"
+              write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
+              exc_array(n,2) = DECinfo%lofex%exci
+              ove_array(n) = DECinfo%lofex%overlap
               exit
            end if
         end do
 
+        if (DECinfo%lofex%hack) then
+           ! print all excitations
+           write(output,'(a)')
+           write(output,'(4x,a)') " nocc   nvir   ntot   freq."
+           write(output,'(4x,a)') "----------------------------"
+           do i=1,iter
+              ! frozen-core cc-pVDZ f12 as ref.
+              !write(output,'(3i7,F10.5)') i*5 , i*31 , i*36 , hack_array(i)
+              ! frozen-core aug-cc-pVDZ except on hydrogens f12 as ref.
+               write(output,'(3i7,F10.5)') i*6 , i*56 , i*62 , hack_array(i)
+           end do
+           call mem_dealloc(hack_array)
+        end if
+
+        call molecule_finalize(molecule,.true.,free_lofex=.false.)
+
      end do exci
 
+     ! print final lofex information
+     ! -----------------------------
+     call final_print_lofex(exc_array,ove_array,nexci)
+     call mem_dealloc(ove_array)
+     call mem_dealloc(exc_array)
+
      ! Restore input matrices
-     if (.not. restart) then
+     if (restart) then
+        call mat_free(D)
+     else
         if(DECinfo%noaofock) then
            ! We need to read Fock file first because it 
            ! is not stored in full molecule structure.
@@ -661,21 +746,71 @@ contains
      end if
 
      ! Delete molecule structure
-     call molecule_finalize(molecule,.true.)
+     call molecule_finalize(molecule,.true.,free_lofex=.true.)
      call mem_dealloc(sv)
      call mat_free(NTO)
 
-  end subroutine local_cc_excitation_energy_driver
+  end subroutine lofex_driver
 
   ! setup number of occupied and virtual orbitals to be included in 
   ! orbital space based on iteration idex and number of average atoms
-  subroutine setup_lccx(no,nv,na,it)
+  subroutine setup_lofex(no,nv,na,it)
      implicit none
      integer, intent(in) :: no,nv,na,it
 
-     DECinfo%ccresp%LCCX_nocc = it*ceiling(real(no*DECinfo%ccresp%lccx_navat)/na)
-     DECinfo%ccresp%LCCX_nvir = it*ceiling(real(nv*DECinfo%ccresp%lccx_navat)/na)
+     if (DECinfo%lofex%hack) then
+        DECinfo%lofex%nocc = it*6
+        DECinfo%lofex%nvir = it*56
+        DECinfo%lofex%norb = DECinfo%lofex%nocc + DECinfo%lofex%nvir
+     else
+        DECinfo%lofex%nocc = it*ceiling(real(no*DECinfo%lofex%navat)/na)
+        DECinfo%lofex%nvir = it*ceiling(real(nv*DECinfo%lofex%navat)/na)
+        DECinfo%lofex%norb = DECinfo%lofex%nocc + DECinfo%lofex%nvir
+     end if
 
-  end subroutine setup_lccx
+  end subroutine setup_lofex
+
+  !> \brief: final print of lofex information
+  !> \author: Pablo Baudin
+  !> \date: Feb. 2016
+  subroutine final_print_lofex(exc,ove,nexc)
+     implicit none
+     integer, intent(in) :: nexc
+     real(realk), intent(in) :: exc(nexc,2), ove(nexc)
+     integer :: n
+
+     write(DECinfo%output,*)
+     write(DECinfo%output,*)
+     write(DECinfo%output,*)
+     write(DECinfo%output,*)"                 $$\                $$$$$$$$\ $$$$$$$$\           "
+     write(DECinfo%output,*)"                 $$ |               $$  _____|$$  _____|          "
+     write(DECinfo%output,*)"                 $$ |      $$$$$$\  $$ |      $$ |      $$\   $$\ "
+     write(DECinfo%output,*)"                 $$ |     $$  __$$\ $$$$$\    $$$$$\    \$$\ $$  |"
+     write(DECinfo%output,*)"                 $$ |     $$ /  $$ |$$  __|   $$  __|    \$$$$  / "
+     write(DECinfo%output,*)"                 $$ |     $$ |  $$ |$$ |      $$ |       $$  $$<  "
+     write(DECinfo%output,*)"                 $$$$$$$$\\$$$$$$  |$$ |      $$$$$$$$\ $$  /\$$\ "
+     write(DECinfo%output,*)"                 \________|\______/ \__|      \________|\__/  \__|"
+     write(DECinfo%output,*)
+     write(DECinfo%output,*)
+     write(DECinfo%output,*)
+     write(DECinfo%output,'(6x,a)')   '******************************************************************************'
+     write(DECinfo%output,'(6x,a)')   '*                           TDHF excitation energies                         *'
+     write(DECinfo%output,'(6x,a)')   '******************************************************************************'
+     write(DECinfo%output,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1'
+     do n=1,nexc
+        write(DECinfo%output,'(8x,i7,4X,3g15.7)') n,exc(n,1),exc(n,1)*hartree_to_eV,exc(n,1)*hartree_to_cm1
+     end do
+     write(DECinfo%output,'(//6x,a)') '******************************************************************************'
+     write(DECinfo%output,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'LoFEx  excitation energies','*'
+     write(DECinfo%output,'(6x,a)') '******************************************************************************'
+     write(DECinfo%output,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1       Overlap w. guess   '
+     do n=1,nexc
+        write(DECinfo%output,'(8x,i7,4X,4g15.7)') n,exc(n,2),exc(n,2)*hartree_to_eV,exc(n,2)*hartree_to_cm1,ove(n)
+     end do
+     write(DECinfo%output,*)
+     write(DECinfo%output,*)
+     write(DECinfo%output,*)
+
+  end subroutine final_print_lofex
 
 end module dec_main_mod
