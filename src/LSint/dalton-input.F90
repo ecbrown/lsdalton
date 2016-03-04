@@ -600,6 +600,9 @@ fragment%setting%comm = 0
 fragment%setting%node = 0
 fragment%setting%numnodes = 1
 #endif
+!This is by far the most secure way to ensure that the proper 
+!screening matrices are used throughout
+fragment%setting%scheme%reCalcGab = .TRUE.
 END SUBROUTINE build_AtomSpecfragmentlsitem
 
 !> \brief build a lsitem as a fragment of a full lsitem, used in DEC
@@ -712,6 +715,9 @@ fragmentlsitem%setting%node = 0
 fragmentlsitem%setting%numnodes = 1
 #endif
 
+!This is by far the most secure way to ensure that the proper 
+!screening matrices are used throughout
+fragmentlsitem%setting%scheme%reCalcGab = .TRUE.
 END SUBROUTINE build_ccfragmentlsitem
 
 SUBROUTINE BuildNewBasInfoStructure(LSFULL,FRAGMENTLSITEM,fragment,&

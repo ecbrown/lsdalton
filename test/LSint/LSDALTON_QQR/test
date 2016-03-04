@@ -17,7 +17,7 @@ f.add(string = 'Final HF energy',
 f.add(from_string = 'LINSCF ITERATIONS',
       to_string   = 'SCF converged',
       mask = [1,2],
-      abs_tolerance = 1.0e-15)
+      abs_tolerance = 5.0e-14)
 
 f.add(string = 'Allocated memory (TOTAL)')
 

@@ -31,7 +31,8 @@ Module LaplaceTransformBestapMod
     !                                                                       
     PARAMETER (ItrEnd=50,ZERO=0.0D+00,ONE=1.0D+00,MxList=30,IW=6) 
     !                                                                       
-    CHARACTER*8 Demand,Milli,Micro,Nano,Pico 
+    CHARACTER*8 Demand,Micro,Nano,Pico 
+!    CHARACTER*8 Demand,Milli,Micro,Nano,Pico 
     !                                                                       
     DIMENSION Alpha(20),Omega(20),Xi(40),Coeff(40),V(40),T(40),DD(82),&
          &          CofOld(40),RList(MxList),IRMax(20),RMin(20),RMax(20)    
@@ -52,8 +53,8 @@ Module LaplaceTransformBestapMod
          &             3.450D+06, 5.754D+06, 9.494D+06, 1.550D+07/          
     DATA IRMax / 3, 7,13,16,22, 23,27,31,31,31,                       &
          &            31,31,31,31,31, 31,31,31,31,31/                       
-    DATA Milli   /8HMILLI   /,Micro   /8HMICRO   /,                   &
-         &     Nano    /8HNANO    /,Pico    /8HPICO    /                    
+!    DATA Milli   /8HMILLI   /,Micro   /8HMICRO   /,                   &
+!         &     Nano    /8HNANO    /,Pico    /8HPICO    /                    
     !                                                                       
     LOGICAL Change,Dbg,Error,SkpRem,StopBA 
     !                                                                       
@@ -595,7 +596,7 @@ Module LaplaceTransformBestapMod
     !-----------------------------------------------------------------------
     IMPLICIT DOUBLE PRECISION (A-H,O-Z) 
     !                                                                       
-    PARAMETER (ZERO=0.0D+00,ONE=1.0D+00,PT5=5.0D-01,MxIter=10000,     &
+    PARAMETER (ZERO=0.0D+00,ONE=1.0D+00,TWO=2.0D+00,PT5=5.0D-01,MxIter=10000,     &
          &           Thrs=1.0D-09,IW=6)                                     
     !                                                                       
     DIMENSION Coeff(40),T(40),DD(82) 
