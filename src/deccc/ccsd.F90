@@ -715,13 +715,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
        aos = tensor_get_type(omega2)
        call tensor_free( omega2 )
 
-
        call tensor_init(gloc,[nv,no,nv,no])
        call tensor_cp_data( iajb, gloc )
 
-       olc => tensor_get_data_ptr(gloc)
+       olc => tensor_get_data_ptr(oloc)
        glc => tensor_get_data_ptr(gloc)
-       tlc => tensor_get_data_ptr(t1fock)
+       tlc => tensor_get_data_ptr(tloc)
 
        if(present(frag))thEn
           call get_ccsd_residual_pno_style(t1p,tlc,o1p,&
@@ -732,7 +731,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
                &olc,glc,no,nv,nb,xop,xvp,yop,yvp,mylsitem,&
                &present(frag),pno_cv,pno_S,nspaces,t1f,iter)
        endif
-
 
        !TODO: remove these sortings
        call tensor_minit( t2, tdi, local = local, Ttype = ats, tdim=ttd )
