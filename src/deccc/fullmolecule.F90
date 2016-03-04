@@ -1173,35 +1173,20 @@ contains
     if( molecule%mem_distributed )then
        print *,"WARNING(molecule_generate_basis): going to full, this is not scalable"
     endif
+
     loc = .not.molecule%mem_distributed
     tdim = [mol_block_size,mol_block_size]
 
     nbasis = molecule%nbasis
     nocc = molecule%nocc
     nvirt = molecule%nvirt
+
     call tensor_minit(molecule%Co,[nbasis,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
-
-    ! assign
-    !molecule%Co = C(1:nbasis,1:nocc)
-    !molecule%Cv = C(1:nbasis,nocc+1:nbasis)
     call tensor_convert(C(1:nbasis,1:nocc),molecule%Co)
-    !do j = 1,nocc
-    !   do i = 1,nbasis
-    !      molecule%Co%elm2(i,j) = C(i,j)
-    !   enddo
-    !enddo
-
 
 
     call tensor_minit(molecule%Cv,[nbasis,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
     call tensor_convert(C(1:nbasis,nocc+1:nbasis),molecule%Cv)
-    !k=nocc+1
-    !do j=1,nvirt
-    !   do i=1,nbasis
-    !      molecule%Cv%elm2(i,j) = C(i,k)
-    !   enddo
-    !   k=k+1
-    !enddo
 
   end subroutine molecule_generate_basis
 
