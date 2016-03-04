@@ -1045,8 +1045,14 @@ Subroutine Read_PhaseFile(NumAtoms,Phase,FUPrint,PrintLevel,NumSteps,Time,&
   Integer, Dimension(NumTrajs)                    :: NumSteps
   Integer          :: PrintLevel, NumTrajs, FirstTraj,&
                       Iteration, I, J, K
+  logical :: saveaccess_stream
 !
+  !The DALTON.PHS file is written and read using Old format crap so 
+  !it does not work with access_stream. 
+  saveaccess_stream = access_stream
+  access_stream = .FALSE.
   Call LSOpen(Phase,'DALTON.PHS','OLD ','FORMATTED')
+  access_stream = saveaccess_stream
   Read(Phase,'(TR11,I7,TR8,I7)') FirstTraj, NumTrajs
   Write(FUPrint,'(A,I7,A)') ' DALTON.PHS contains ', NumTrajs, ' trajectories'
   Write(FUPrint,'(A,I7)')   ' The first trajectory is trajectory number ', &
