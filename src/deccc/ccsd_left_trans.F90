@@ -42,6 +42,7 @@ module ccsd_left_trans
 
   contains
 
+
   !> ----------------------------------------------------------------
   !> \brief Calculate contributions to the left transformation 
   !>        residual
