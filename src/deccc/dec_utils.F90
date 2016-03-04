@@ -5922,38 +5922,45 @@ end function max_batch_dimension
 
      call tensor_init(u,t2,bg=bg )
 
-     !call tensor_init(tmp,t1,bg=bg)
+     if( DECinfo%use_singles )then
 
-     !call tensor_contract(u,"tau(aibj) += t11(ai)*t12(bj)",t1,tmp)
+        ! Make a copy of the T1 amplitudes
+        call tensor_init(tmp,t1,bg=bg)
 
-     if( tensor_is_Dense(u)) then
+        ! Make an outer product
+        call tensor_contract(u,"tau(aibj) += t11(ai)*t12(bj)",t1,tmp)
 
+        call tensor_free(tmp)
+     endif
 
-        if(DECinfo%use_singles)then
-
-           do j=1,nocc
-              do b=1,nvirt
-                 do i=1,nocc
-                    do a=1,nvirt
-                       !u%elm4(a,i,b,j) = t2%elm4(a,i,b,j) + t1%elm2(a,i)*t1%elm2(b,j)
-                       call tensor_set_elm( u,[a,i,b,j], tensor_get_elm(t2,[a,i,b,j]) + &
-                          &tensor_get_elm(t1,[a,i])*tensor_get_elm(t1,[b,j]) ) 
-                    end do
-                 end do
-              end do
-           end do
-
-        endif
-     else if( tensor_is_TiledDistributed(t2) )then
+     !if( tensor_is_Dense(u)) then
 
 
-        if(DECinfo%use_singles)then
-          !call lspdm_get_combined_SingleDouble_amplitudes( t1, t2, u )
-        endif
+     !   if(DECinfo%use_singles)then
 
-     else
-        call lsquit("ERROR(get_combined_SingleDouble_amplitudes_newarr) no PDM version implemented yet",-1)
-     end if
+     !      do j=1,nocc
+     !         do b=1,nvirt
+     !            do i=1,nocc
+     !               do a=1,nvirt
+     !                  !u%elm4(a,i,b,j) = t2%elm4(a,i,b,j) + t1%elm2(a,i)*t1%elm2(b,j)
+     !                  call tensor_set_elm( u,[a,i,b,j], tensor_get_elm(t2,[a,i,b,j]) + &
+     !                     &tensor_get_elm(t1,[a,i])*tensor_get_elm(t1,[b,j]) ) 
+     !               end do
+     !            end do
+     !         end do
+     !      end do
+
+     !   endif
+     !else if( tensor_is_TiledDistributed(t2) )then
+
+
+     !   if(DECinfo%use_singles)then
+     !     !call lspdm_get_combined_SingleDouble_amplitudes( t1, t2, u )
+     !   endif
+
+     !else
+     !   call lsquit("ERROR(get_combined_SingleDouble_amplitudes_newarr) no PDM version implemented yet",-1)
+     !end if
 
 
   end subroutine get_combined_SingleDouble_amplitudes_newarr
