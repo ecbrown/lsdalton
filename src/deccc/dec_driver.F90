@@ -227,7 +227,7 @@ contains
     integer(kind=ls_mpik) :: groupsize
     integer :: MPIdatatype,MyAtom,nfrags
     type(joblist) :: jobs
-    real(realk) :: tcpu,twall,oldpaircut,newpaircut,tcpu1,tcpu2,twall1,twall2,mastertime
+    real(realk) :: tcpu,twall,oldpaircut,newpaircut,tcpu1,tcpu2,twall1,twall2,mastertime,mastertime0
     ! (T) contribution to fragment energies for occupied (:,:,1), and virtual (:,:,2) schemes 
     !> (:,:,3): Occupied E[4] contribution;  (:,:,4): Virtual E[4] contribution
     !> (:,:,5): Occupied E[5] contribution;  (:,:,6): Virtual E[5] contribution
@@ -441,9 +441,12 @@ contains
 #endif
     call LSTIMER('DEC JOBLIST',tcpu,twall,DECinfo%output)
     call LSTIMER('START',tcpu1,twall1,DECinfo%output)
-
-
-
+    mastertime = 0.0E0_realk
+    if(DECinfo%DECrestart) then
+       !Readin the time already spent in atomic fragment optimization and pair 
+       call read_MasterWallTimeRestart('PAIRFRAG',mastertime)
+    end if
+    mastertime0 = mastertime
 
     ! ***************************************************************************
     ! *                    SINGLE+PAIR FRAGMENTS                                *
@@ -509,7 +512,7 @@ contains
        CALL FLUSH(DECinfo%output)
        call fragment_jobs(nocc,nvirt,nfrags,MyMolecule,mylsitem,&
             & OccOrbitals,virtOrbitals,jobs,AtomicFragments,&
-            & FragEnergies,esti,fullgrad=fullgrad,t1old=t1old,t1new=t1new)
+            & FragEnergies,esti,mastertime,fullgrad=fullgrad,t1old=t1old,t1new=t1new)
 
        ! Compare amplitudes from single fragment calculations
        ! to amplitudes from  fragment (single+pair) calculations
@@ -543,7 +546,7 @@ contains
     end if
 
     call LSTIMER('START',tcpu2,twall2,DECinfo%output)
-    mastertime = twall2-twall1
+    mastertime = mastertime0 + (twall2-twall1)
     IF(DECinfo%RepeatAF)THEN
        call LSTIMER('DEC Atomic and Pair Fragcalc',tcpu,twall,DECinfo%output,ForcePrintTime)
     ELSE
@@ -554,6 +557,7 @@ contains
     ! Set all MPI groups equal to the world group
     call lsmpi_default_mpi_group
     ! Print MPI statistics
+    call write_masterwalltimeRestart('PAIRFRAG',mastertime)
     if(DECinfo%RepeatAF) then
        call print_MPI_fragment_statistics(jobs,mastertime,'ALL FRAGMENTS')
     else if (.not.DECinfo%no_pairs) then
@@ -869,7 +873,7 @@ subroutine print_dec_info()
   !> \author Kasper Kristensen
   !> \date May 2012
   subroutine fragment_jobs(nocc,nvirt,nfrags,MyMolecule,mylsitem,OccOrbitals,&
-       & virtOrbitals,jobs,AtomicFragments,FragEnergies,esti,&
+       & virtOrbitals,jobs,AtomicFragments,FragEnergies,esti,masterwalltime,&
        & fullgrad,t1old,t1new,fragoptjobs,estijobs,EstAtomicFragments)
 
     implicit none
@@ -895,6 +899,8 @@ subroutine print_dec_info()
     real(realk),intent(inout) :: FragEnergies(nfrags,nfrags,ndecenergies)
     !> Is this a calculation with predefined small orbital spaces used to estimate frag energies?
     logical,intent(in) :: esti
+    !> The walltime on global master 
+    real(realk),intent(inout) :: masterwalltime
     !> MP2 gradient structure (only if DECinfo%first_order is set)
     type(fullmp2grad),intent(inout),optional :: fullgrad
     !> Old t1 amplitudes (see main_fragment_driver for details)
@@ -914,12 +920,14 @@ subroutine print_dec_info()
     type(mp2grad) :: grad
     type(joblist) :: singlejob
     real(realk) :: fragenergy(ndecenergies)
-    real(realk) :: t1cpu, t2cpu, t1wall, t2wall, dt
+    real(realk) :: t1cpu, t2cpu, t1wall, t2wall, dt,masterwalltime0
+    real(realk) :: t0wall
     integer(kind=ls_mpik) ::master, sender, groupsize,IERR
-    logical :: only_update,dofragopt,backup_files
+    logical :: only_update,dofragopt,backup_files, AtomicFragmentAndEsti
 #ifdef VAR_MPI
     INTEGER(kind=ls_mpik) :: MPISTATUS(MPI_STATUS_SIZE)
 #endif
+    masterwalltime0 = masterwalltime
     master = 0
     fragenergy=0.0_realk
     only_update=.true.
@@ -1014,6 +1022,7 @@ subroutine print_dec_info()
 
     ! Timing for backup
     call LSTIMER('START',t1cpu,t1wall,DECinfo%output)
+    t0wall= t1wall
 
     counter=0
     JobLoop: do k=1,jobs%njobs+nworkers
@@ -1337,9 +1346,19 @@ subroutine print_dec_info()
                 else ! just energy
                    call write_fragment_energies_for_restart_driver(nfrags,FragEnergies,jobs,esti)
                 end if
-
              end if
 
+             !update masterwalltime 
+             masterwalltime = masterwalltime0+(t2wall - t0wall)
+             !Write Master wall time for MPI statistics (global loss)
+             AtomicFragmentAndEsti = esti.OR.any(jobs%dofragopt)
+             if(AtomicFragmentAndEsti)then
+                !Atomic fragment optimization and/or Pair estimates
+                call write_masterwalltimeRestart('AFOPESTI',masterwalltime)
+             else
+                !Pair fragments and/or atomic fragments 
+                call write_masterwalltimeRestart('PAIRFRAG',masterwalltime)
+             endif
              ! Reset timer
              call LSTIMER('START',t1cpu,t1wall,DECinfo%output)
 
@@ -1405,7 +1424,8 @@ subroutine print_dec_info()
     real(realk),pointer :: FragEnergiesPart(:,:)
     type(decfrag),pointer :: EstAtomicFragments(:)
     logical :: DoBasis,calcAF
-    real(realk) :: init_radius,tcpu1,twall1,tcpu2,twall2,mastertime,Epair_est,deltaE_p,EcorrAF
+    real(realk) :: init_radius,tcpu1,twall1,tcpu2,twall2,Epair_est,deltaE_p,EcorrAF
+    real(realk) :: mastertime,mastertime0
     integer :: nfrags,i,j,k
     type(joblist) :: jobs,fragoptjobs,estijobs
     integer(kind=ls_mpik) :: master
@@ -1414,6 +1434,12 @@ subroutine print_dec_info()
     master=0
 
     call LSTIMER('START',tcpu1,twall1,DECinfo%output)
+    mastertime = 0.0E0_realk
+    if(DECinfo%DECrestart) then
+       !Readin the time already spent in atomic fragment optimization and pair esti 
+       call read_MasterWallTimeRestart('AFOPESTI',mastertime)
+    end if
+    mastertime0 = mastertime
 
     nfrags= MyMolecule%nfrags
 
@@ -1494,7 +1520,7 @@ subroutine print_dec_info()
        call concatenate_joblists(fragoptjobs,estijobs,jobs)
        CALL FLUSH(DECinfo%output)
        call fragment_jobs(nocc,nvirt,nfrags,MyMolecule,mylsitem,OccOrbitals,&
-            & virtOrbitals,jobs,AtomicFragments,FragEnergies,esti,&
+            & virtOrbitals,jobs,AtomicFragments,FragEnergies,esti,mastertime,&
             & fragoptjobs=fragoptjobs,estijobs=estijobs,EstAtomicFragments=EstAtomicFragments)
        do i=1,nfrags
           if(dofrag(i)) then
@@ -1508,7 +1534,7 @@ subroutine print_dec_info()
        ! ******************
        CALL FLUSH(DECinfo%output)
        call fragment_jobs(nocc,nvirt,nfrags,MyMolecule,mylsitem,OccOrbitals,&
-            & virtOrbitals,fragoptjobs,AtomicFragments,FragEnergies,esti)
+            & virtOrbitals,fragoptjobs,AtomicFragments,FragEnergies,esti,mastertime)
 
     end if UseEstimatedFragments
 
@@ -1578,7 +1604,8 @@ subroutine print_dec_info()
 
     ! Timings and statistics print
     call LSTIMER('START',tcpu2,twall2,DECinfo%output)
-    mastertime = twall2-twall1
+    mastertime = mastertime0 + (twall2-twall1)
+    call write_masterwalltimeRestart('AFOPESTI',mastertime)
     if(esti) then
 #ifdef VAR_MPI
        call print_MPI_fragment_statistics(jobs,mastertime,'FRAGMENT OPT. + ESTIM.')

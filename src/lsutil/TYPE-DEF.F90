@@ -173,6 +173,8 @@ LOGICAL  :: PS_DEBUG
 LOGICAL  :: OD_SCREEN
 !Multipole Based Integral Estimate screening 
 LOGICAL  :: MBIE_SCREEN
+!Distance-dependent Schwarz-based integral estimate screening 
+LOGICAL  :: QQR_SCREEN
 !Fragment molecule into to distinct parts, and construct matrices block by block
 LOGICAL     :: FRAGMENT
 !Approximate number of atoms per fragment
@@ -339,6 +341,8 @@ LOGICAL  :: PS_DEBUG
 LOGICAL     :: OD_SCREEN 
 !Multipole Based Integral Estimate screening 
 LOGICAL     :: MBIE_SCREEN
+!Distance-dependent Schwarz-based integral estimate screening 
+LOGICAL  :: QQR_SCREEN
 !Fragment molecule into to distinct parts, and construct matrices block by block
 LOGICAL     :: FRAGMENT
 !Approximate number of atoms per fragment

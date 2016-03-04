@@ -49,7 +49,7 @@ IMPLICIT NONE
  type(lstensor),pointer :: GAB
  real(realk),parameter :: TEN=1E1_realk
 !                     R2PI52 = sqrt(2 * sqrt(PI^5) )
- OPT1=(INPUT%MBIE_SCREEN.OR.INPUT%MBIE_INT)
+ OPT1=(INPUT%MBIE_SCREEN.OR.INPUT%MBIE_INT.OR.INPUT%QQR_SCREEN)
  OPT2=(INPUT%DO_MULMOM.OR.INPUT%NonClassical_SCREEN)
  IF(INPUT%OE_Screen.AND.OPT1)THEN
     CALL LSQUIT('Input error to Create_ODbatches: multiple use of ODcenter, ODextent',iunit)
@@ -158,7 +158,7 @@ IMPLICIT NONE
      &       = INPUT%AO(AOA)%p%BATCH(IA)%nAngmom*(INPUT%AO(AOA)%p%BATCH(IA)%nAngmom+1)/2
 !     
        IF(INPUT%CS_SCREEN) OD%BATCH(IOD)%maxGAB  = maxGab
-       IF (INPUT%MBIE_SCREEN .OR. INPUT%MBIE_INT) THEN
+       IF (INPUT%MBIE_SCREEN .OR. INPUT%MBIE_INT .OR. INPUT%QQR_SCREEN) THEN
           CALL getMBIEcenterAndExtent(INPUT%AO(AOA)%p%BATCH(IA),&
                & INPUT%AO(AOB)%p%BATCH(IB),OD%BATCH(IOD),IUNIT)
        ENDIF
@@ -726,7 +726,7 @@ ENDDO
 
 END SUBROUTINE CALC_MAXGAB
 
-!> \brief Determine the center of the overlap distributions, and extent used in MBIE
+!> \brief Determine the center of the overlap distributions, and extent used in MBIE,QQR
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param AOA the first AO batch
