@@ -728,8 +728,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ! Communicate fragment information to slaves
       call mpi_communicate_mp2_int_and_amp(MyFragment,bat,first_order,.true.)
 
-      nsize = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt+10
+      nsize = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt
       if(fc) nsize = nsize + nocctot*nbasis + nocctot*nocctot
+      IF(PerformLaplace) nsize = nsize + 2*nLaplace
       call LSMPI_BUFFER_GET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
       call LSMPI_BUFFER_SET_INCREM(10_long,nsize,10_long,10_long)
 
@@ -4479,7 +4480,7 @@ subroutine PerformAuxReduction(MyFragment)
       ! Communicate fragment information to slaves
       call mpi_communicate_MyFragment(MyFragment)
 
-      nsize8 = nbasis*(nocc*i8+nvirt*i8)+nocc*nocc*i8+nvirt*nvirt*i8+nocc+nvirt+10_long
+      nsize8 = nbasis*(nocc*i8+nvirt*i8)+nocc*nocc*i8+nvirt*nvirt*i8+nocc+nvirt+2*nLaplace
       call LSMPI_BUFFER_GET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
       call LSMPI_BUFFER_SET_INCREM(10_long,nsize8,10_long,10_long)
       call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
