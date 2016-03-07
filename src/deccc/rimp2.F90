@@ -169,7 +169,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem
    integer(kind=long) :: nSize,nsize1,nsize2,nsize3,nsize4,nbasisAux8
    integer(kind=long) :: nocc8,nvirt8,noccEOS8,nbasis8,nvirtEOS8,nocctot8
-   integer(kind=long) :: SaveMaxMemoryUsage
+   integer(kind=long) :: SaveMaxMemoryUsage,noccOut8
    character :: intspec(5)
    TYPE(MoleculeInfo),pointer :: molecule1,molecule2,molecule3,molecule4
    !Laplace values
@@ -323,7 +323,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    noccEOS8 = noccEOS
    nbasis8 = nbasis
    nvirtEOS8 = nvirtEOS
-   nocctot8 = nocctot
 
    IF(DECinfo%RIMP2_Laplace)THEN      
       IF(MyFragment%PairEsti)THEN
@@ -350,6 +349,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    ! For frozen core energy calculation, we never need core orbitals
    ! (but we do if first order integrals are required)
    if(DECinfo%frozencore .and. (.not. first_order)) nocctot = nocc
+   nocctot8 = nocctot
 
    ! In general, for frozen core AND first order integrals, special care must be taken
    ! No frozen core OR frozen core calculation for just energy uses the same
@@ -449,12 +449,12 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
    IF(.NOT.master)THEN
       IF(DECinfo%MemDebugPrint)THEN
-         nsize=nocc+nvirt+nocc*noccEOS+nvirt*nvirt+nvirt*nvirtEOS+nocc*nocc
+         nsize=nocc8+nvirt8+nocc8*noccEOS8+nvirt8*nvirt8+nvirt8*nvirtEOS8+nocc8*nocc8
          IF(first_order)THEN
-            nsize = nsize + nbasis*nvirt + nbasis*nvirtEOS + nbasis*noccEOS + nbasis*nocctot
+            nsize = nsize + nbasis8*nvirt8 + nbasis8*nvirtEOS8 + nbasis8*noccEOS8 + nbasis8*nocctot8
          ENDIF
          if(fc) then
-            nsize = nsize + nocctot*nocctot+nbasis*nocctot
+            nsize = nsize + nocctot8*nocctot8+nbasis8*nocctot8
          endif
          nsize = nsize + nbasisAux8*nbasisAux8
          !        print*,'SLAVE Before Allocation of EVocc etc. nsize=',nsize
@@ -519,6 +519,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
    noccOut = noccEOS
    if (DECinfo%DECNP) noccOut = nocc
+   noccOut8 = noccOut
    dimocc = [nvirt,noccOut,nvirt,noccOut]   ! Output order
    IF(use_bg_buf)THEN
       !Due to the push pull mechanisme we must deallocate in the 
@@ -557,12 +558,12 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
    IF(master)THEN
       IF(DECinfo%MemDebugPrint)THEN
-         nsize=nocc+nvirt+nocc*noccEOS+nvirt*nvirt+nvirt*nvirtEOS+nocc*nocc
+         nsize=nocc8+nvirt8+nocc8*noccEOS8+nvirt8*nvirt8+nvirt8*nvirtEOS8+nocc8*nocc8
          IF(first_order)THEN
-            nsize = nsize + nbasis*nvirt + nbasis*nvirtEOS + nbasis*noccEOS + nbasis*nocctot
+            nsize = nsize + nbasis8*nvirt8 + nbasis8*nvirtEOS8 + nbasis8*noccEOS8 + nbasis8*nocctot8
          ENDIF
          if(fc) then
-            nsize = nsize + nocctot*nocctot+nbasis*nocctot
+            nsize = nsize + nocctot8*nocctot8+nbasis8*nocctot8
          endif
          nsize = nsize + nbasisAux8*nbasisAux8
          !        print*,'MASTER Before Allocation of EVocc etc. nsize=',nsize
@@ -728,9 +729,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ! Communicate fragment information to slaves
       call mpi_communicate_mp2_int_and_amp(MyFragment,bat,first_order,.true.)
 
-      nsize = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt
-      if(fc) nsize = nsize + nocctot*nbasis + nocctot*nocctot
-      IF(PerformLaplace) nsize = nsize + 2*nLaplace
+      nsize = nbasis8*(nocc8+nvirt8)+nocc8*nocc8+nvirt8*nvirt8+nocc8+nvirt8
+      IF(PerformLaplace) nsize = nsize + 2_long*nLaplace
+      if(fc) nsize = nsize + nocctot8*nbasis8 + nocctot8*nocctot8
       call LSMPI_BUFFER_GET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
       call LSMPI_BUFFER_SET_INCREM(10_long,nsize,10_long,10_long)
 
@@ -924,8 +925,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !Ctmp2(alpha,a,i,l) = TauVirt(A,l)*Ctmp(alpha,A,i,l)*U(A,a)
          !Ctmp(alpha,A,i,l) = TauOcc(I,l)*C(alpha,A,I)*U(I,i)
          !        CALL LSTIMER('START ',TS4,TE4,LUPRI,FORCEPRINT)
-         nsize1 = noccOut*(nvirt*i8)*NBA*nLaplace
-         nsize2 = noccOut*(nvirt*i8)*NBA*nLaplace
+         nsize1 = noccOut8*nvirt8*(NBA*i8)*nLaplace
+         nsize2 = noccOut8*nvirt8*(NBA*i8)*nLaplace
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
             IF(DECinfo%MemDebugPrint)print*,'BG: alloc Ctmp2(',nsize1,')'
@@ -974,13 +975,13 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !NON LAPLACE VERSION
 
          !Build toccAI(A,I=nsize1) for given (B,J) 
-         nsize1 = nvirt*nocc
+         nsize1 = nvirt8*nocc8
          !Build ToccAiloc(A,iloc=nsize2) for given (B,J) 
-         nsize2 = MAX(NBA,nvirt*noccOut)
+         nsize2 = MAX(NBA,nvirt8*noccOut8)
          !Build ToccAlocilocJ(aloc,iloc,J=nsize3) for given (B) 
-         nsize3 = nvirt*noccOut*nocc
+         nsize3 = nvirt8*noccOut8*nocc8
          !Build toccBdiag(aloc,iloc,jloc,B=nsize4)
-         nsize4 = nvirt*noccOut*noccOut*nvirt
+         nsize4 = nvirt8*noccOut8*noccOut8*nvirt8
          !Build toccBloc(aloc,iloc,jloc,Bloc=nsize4)
          useGPU1 = useGPU
 #ifdef VAR_OPENACC
@@ -1198,7 +1199,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       !     CALL LSTIMER('RIMP2: toccEOS',TS3,TE3,LUPRI,FORCEPRINT)
    ELSE
       IF(.NOT.use_bg_buf)call tensor_ainit(toccEOS,dimocc,4)
-      nsize = nvirt*noccOut*nvirt*noccOut
+      nsize = nvirt8*noccOut8*nvirt8*noccOut8
       call ls_dzero8(toccEOS%elm1,nsize)
    ENDIF
    !  CALL LSTIMER('DECRIMP2: tocc          ',TS2,TE2,LUPRI,FORCEPRINT)
@@ -1792,15 +1793,15 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       call time_start_phase( PHASE_COMM )
       CALL LSTIMER('RIMP2: Load imbalance',TS2,TE2,LUPRI,FORCEPRINT)
       ! occupied part
-      nSize = nvirt*noccEOS*nvirt*noccEOS
+      nSize = nvirt8*noccEOS8*nvirt8*noccEOS8
       call lsmpi_reduction(toccEOS%elm1,nsize,infpar%master,infpar%lg_comm)
-      nSize = nvirt*noccEOS*nvirt*noccEOS
+      nSize = nvirt8*noccEOS8*nvirt8*noccEOS8
       call lsmpi_reduction(goccEOS%elm1,nSize,infpar%master,infpar%lg_comm)
       ! virtual part
       if (.not. DECinfo%DECNP) then
-         nSize = nvirtEOS*nocc*nvirtEOS*nocc
+         nSize = nvirtEOS8*nocc8*nvirtEOS8*nocc8
          call lsmpi_reduction(tvirtEOS%elm1,nSize,infpar%master,infpar%lg_comm)
-         nSize = nvirtEOS*nocc*nvirtEOS*nocctot
+         nSize = nvirtEOS8*nocc8*nvirtEOS8*nocctot8
          call lsmpi_reduction(gvirtEOS%elm1,nsize,infpar%master,infpar%lg_comm)
       end if
       call time_start_phase(PHASE_WORK)
@@ -1831,8 +1832,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       !=====================================================================================
       dimvirt = [nvirt,noccEOS,noccEOS,nocctot]   ! Output order
       IF(NBA.GT.0)THEN
-         nsize2 = nba*MAX(nvirt*noccEOS,nocctot*nocctot)
-         nsize3 = nba*MAX(nvirt*noccEOS,nocc*nocctot)
+         nsize2 = nba*MAX(nvirt8*noccEOS8,nocctot8*nocctot8)
+         nsize3 = nba*MAX(nvirt8*noccEOS8,nocc8*nocctot8)
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
             IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha2(',nsize2,')'
