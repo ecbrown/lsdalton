@@ -1289,8 +1289,6 @@ contains
     ! Begin the loop over gamma batches
     !**********************************
 
-    print *,"called",nbatchesGamma,nbatchesAlpha
-
     BatchGamma: do gammaB = 1,nbatchesGamma            ! batches of AO batches
        IF(DECinfo%useIchor)THEN
           dimGamma = AOGammabatchinfo(gammaB)%dim         ! Dimension of gamma batch
