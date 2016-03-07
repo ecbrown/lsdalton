@@ -77,6 +77,7 @@ use pcm_config, only: pcmtype, pcm_configure, pcm_input
 #endif
 use LSparameters
 use iidftksmwork, only: dft_dogga_dometa
+use wannier_settings, only: wanniertypes_set_default, wannier_read_dalton_input
 use basis_typetype
 private
 public :: config_set_default_config, config_read_input, config_shutdown,&
@@ -165,6 +166,9 @@ implicit none
   config%GPUMAXMEM = 2.0E0_realk
   config%noDecEnergy = .false.
   call prof_set_default_config(config%prof)
+  ! setup wannier
+  call wanniertypes_set_default(config%wannier)
+  ! pbc2 setup
   call pbc_setup_default(config%latt_config)
   ! PLT info
   call pltinfo_set_default_config(config%Plt)
@@ -211,7 +215,7 @@ implicit none
    !read the MOLECULE.INP and set input
    call read_molfile_and_build_molecule(lupri,config%molecule,config%LIB,&
         & .FALSE.,0,config%integral%DoSpherical,config%integral%basis,&
-        & config%latt_config,config%integral%atombasis)
+        & config%latt_config,config%wannier,config%integral%atombasis)
    config%integral%nelectrons = config%molecule%nelectrons 
    config%integral%molcharge = INT(config%molecule%charge)
    !read the LSDALTON.INP and set input
@@ -706,6 +710,14 @@ DO
       CALL LS_dynamics_input(config%dynamics,readword,word,&
            & lucmd,lupri,config%molecule%NAtoms)
    ENDIF
+
+!
+! Wannier orbitals input sections
+!
+	IF (WORD(1:9)=='**WANNIER') THEN
+		config%wannier%do_wannier_scf = .true.
+		call wannier_read_dalton_input(config%wannier, word, lucmd, lupri)
+	ENDIF
 !
 
 !
@@ -819,6 +831,7 @@ DO
            CALL lsQUIT('Illegal keyword in **PBC.',lupri)
         END SELECT
      ENDIF
+
      IF (WORD == '*END OF INPUT') THEN
         READWORD=.FALSE.
         DONE=.TRUE.
