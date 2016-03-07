@@ -83,7 +83,7 @@ private
     implicit none
     type(array2) :: array
     integer, dimension(2), intent(in) :: dims
-    real(realk), dimension(:,:), intent(in) :: matrix
+    real(realk), intent(in) :: matrix(dims(1),dims(2))
 
     array%dims=dims
     if(associated(array%val)) nullify(array%val)

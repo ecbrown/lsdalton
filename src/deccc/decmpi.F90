@@ -742,7 +742,7 @@ contains
     type(fullmolecule),intent(inout) :: MyMolecule
     logical :: gm,assohjccAO
     integer(kind=ls_mpik) :: master
-    integer :: natoms2
+    integer :: natoms2, dummy
     integer :: Co_addr(infpar%nodtot)
     integer :: Cv_addr(infpar%nodtot)
     integer :: fock_addr(infpar%nodtot)
@@ -805,13 +805,13 @@ contains
           call mem_alloc(MyMolecule%atom_cabsstart,MyMolecule%natoms)
        ENDIF
        if(.not.MyMolecule%mem_distributed)then
-          call tensor_init(MyMolecule%Co,[MyMolecule%nbasis,MyMolecule%nocc],2)
-          call tensor_init(MyMolecule%Cv,[MyMolecule%nbasis,MyMolecule%nvirt],2)
+          call tensor_init(MyMolecule%Co,[MyMolecule%nbasis,MyMolecule%nocc])
+          call tensor_init(MyMolecule%Cv,[MyMolecule%nbasis,MyMolecule%nvirt])
           if(.not. DECinfo%noaofock) then
-             call tensor_init(MyMolecule%fock,[MyMolecule%nbasis,MyMolecule%nbasis],2)
+             call tensor_init(MyMolecule%fock,[MyMolecule%nbasis,MyMolecule%nbasis])
           end if
-          call tensor_init(MyMolecule%oofock,[MyMolecule%nocc,MyMolecule%nocc],2)
-          call tensor_init(MyMolecule%vvfock,[MyMolecule%nvirt,MyMolecule%nvirt],2)
+          call tensor_init(MyMolecule%oofock,[MyMolecule%nocc,MyMolecule%nocc])
+          call tensor_init(MyMolecule%vvfock,[MyMolecule%nvirt,MyMolecule%nvirt])
        endif
 
        call mem_alloc(MyMolecule%carmomocc,3,MyMolecule%nocc)
@@ -869,50 +869,31 @@ contains
 
     ! Real pointers
     ! -------------
+    call tensor_buffer(dummy,comm=MPI_COMM_LSDALTON,root=master)
     if(MyMolecule%mem_distributed)then
 
        !master get adresses
-       if(gm)then
-          Co_addr=MyMolecule%Co%addr_p_arr
-          Cv_addr=MyMolecule%Cv%addr_p_arr
-          if(.not. DECinfo%noaofock) then
-             fock_addr=MyMolecule%fock%addr_p_arr
-          endif
-          oofock_addr=MyMolecule%oofock%addr_p_arr
-          vvfock_addr=MyMolecule%vvfock%addr_p_arr
-       endif
-
-       !broadcast addresses
-       call ls_mpibcast(Co_addr,infpar%lg_nodtot,infpar%master,MPI_COMM_LSDALTON)
-       call ls_mpibcast(Cv_addr,infpar%lg_nodtot,infpar%master,MPI_COMM_LSDALTON)
+       call tensor_identify(MyMolecule%Co)
+       call tensor_identify(MyMolecule%Cv)
        if(.not. DECinfo%noaofock) then
-          call ls_mpibcast(fock_addr,infpar%lg_nodtot,infpar%master,MPI_COMM_LSDALTON)
+          call tensor_identify(MyMolecule%fock)
        endif
-       call ls_mpibcast(oofock_addr,infpar%lg_nodtot,infpar%master,MPI_COMM_LSDALTON)
-       call ls_mpibcast(vvfock_addr,infpar%lg_nodtot,infpar%master,MPI_COMM_LSDALTON)
+       call tensor_identify(MyMolecule%oofock)
+       call tensor_identify(MyMolecule%vvfock)
 
-       !slaves set matrices
-       if(.not.gm)then
-          MyMolecule%Co     = get_tensor_from_parr(Co_addr(infpar%lg_mynum+1))
-          MyMolecule%Cv     = get_tensor_from_parr(Cv_addr(infpar%lg_mynum+1))
-          if(.not. DECinfo%noaofock) then
-             MyMolecule%fock   = get_tensor_from_parr(fock_addr(infpar%lg_mynum+1))
-          endif
-          MyMolecule%oofock = get_tensor_from_parr(oofock_addr(infpar%lg_mynum+1))
-          MyMolecule%vvfock = get_tensor_from_parr(vvfock_addr(infpar%lg_mynum+1))
-       endif
 
     else
 
-       call ls_mpibcast(MyMolecule%Co%elm2,MyMolecule%nbasis,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
-       call ls_mpibcast(MyMolecule%Cv%elm2,MyMolecule%nbasis,MyMolecule%nvirt,master,MPI_COMM_LSDALTON)
+       call tensor_bcast_data(MyMolecule%Co)
+       call tensor_bcast_data(MyMolecule%Cv)
        if(.not. DECinfo%noaofock) then
-          call ls_mpibcast(MyMolecule%fock%elm2,MyMolecule%nbasis,MyMolecule%nbasis,master,MPI_COMM_LSDALTON)
-       end if
-       call ls_mpibcast(MyMolecule%oofock%elm2,MyMolecule%nocc,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
-       call ls_mpibcast(MyMolecule%vvfock%elm2,MyMolecule%nvirt,MyMolecule%nvirt,master,MPI_COMM_LSDALTON)
+          call tensor_bcast_data(MyMolecule%fock)
+       endif
+       call tensor_bcast_data(MyMolecule%oofock)
+       call tensor_bcast_data(MyMolecule%vvfock)
 
     endif
+    call tensor_buffer_finalize()
 
     call ls_mpibcast(MyMolecule%carmomocc,3,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%carmomvirt,3,MyMolecule%nvirt,master,MPI_COMM_LSDALTON)
@@ -1398,17 +1379,14 @@ contains
     !print *, infpar%lg_mynum,"comming",master
     if(master) call ls_mpibcast(CCSDSLV4E2,infpar%master,infpar%lg_comm)
     
-    call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
-    call ls_mpi_buffer(no,infpar%master)
-    call ls_mpi_buffer(nv,infpar%master)
-    call ls_mpi_buffer(nb,infpar%master)
-    call ls_mpi_buffer(s,infpar%master)
-    call ls_mpi_buffer(lo,infpar%master)
-    call ls_mpi_buffer(ccmodel,infpar%master)
-    if(master)oaddr=omega2%addr_p_arr
-    call ls_mpi_buffer(oaddr,infpar%lg_nodtot,infpar%master)
-    if(master)taddr=t2%addr_p_arr
-    call ls_mpi_buffer(taddr,infpar%lg_nodtot,infpar%master)
+    call tensor_buffer(no,root=infpar%master,comm=infpar%lg_comm)
+    call tensor_buffer( nv )
+    call tensor_buffer( nb )
+    call tensor_buffer( s  )
+    call tensor_buffer( lo )
+    call tensor_buffer( ccmodel )
+    call tensor_switch_access( omega2 )
+    call tensor_switch_access( t2     )
     if(.not.master)then
        if(mem_is_background_buf_init())then
           call mem_pseudo_alloc(xo,i8*nb*no)
@@ -1422,17 +1400,14 @@ contains
           call mem_alloc(Had,nv*nb)
        endif
     endif
-    call ls_mpi_buffer(xo,nb*no,infpar%master)
-    call ls_mpi_buffer(yv,nb*nv,infpar%master)
-    call ls_mpi_buffer(Gbi,nb*no,infpar%master)
-    call ls_mpi_buffer(Had,nv*nb,infpar%master)
-    call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+    call tensor_buffer( xo,  nb*no )
+    call tensor_buffer( yv,  nb*nv )
+    call tensor_buffer( Gbi, nb*no )
+    call tensor_buffer( Had, nv*nb, finalize=.true. )
+
     if(master)then
       call ls_mpibcast(ppf,no*no,infpar%master,infpar%lg_comm)
       call ls_mpibcast(qqf,nv*nv,infpar%master,infpar%lg_comm)
-    else
-      t2     = get_tensor_from_parr(taddr(infpar%lg_mynum+1))
-      omega2 = get_tensor_from_parr(oaddr(infpar%lg_mynum+1))
     endif
   end subroutine share_E2_with_slaves
 
@@ -1471,17 +1446,14 @@ contains
      call ls_mpi_buffer(loc,infpar%master)
      call ls_mpi_buffer(ccmodel,infpar%master)
      call ls_mpi_buffer(res_nr,infpar%master)
-     if(.not.loc)then
-        if(master)gaddr=govov%addr_p_arr
-        call ls_mpi_buffer(gaddr,infpar%lg_nodtot,infpar%master)
-        if(master)taddr=t2%addr_p_arr
-        call ls_mpi_buffer(taddr,infpar%lg_nodtot,infpar%master)
-        if(master)oaddr=om2%addr_p_arr
-        call ls_mpi_buffer(oaddr,infpar%lg_nodtot,infpar%master)
-     endif
      call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
      call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
+     if(.not.loc)then
+        call tensor_switch_access( govov )
+        call tensor_switch_access( t2    )
+        call tensor_switch_access( om2   )
+     endif
      !communicate rest of the quantities, master here, slaves back in the slave
      !routine, due to crappy pointer/non-pointer issues (->allocations)
      if(master)then
@@ -1497,12 +1469,6 @@ contains
         call ls_mpibcast(xv,nelms,infpar%master,infpar%lg_comm)
         call ls_mpibcast(yv,nelms,infpar%master,infpar%lg_comm)
 
-     else
-        if(.not.loc)then
-           govov = get_tensor_from_parr(gaddr(infpar%lg_mynum+1))
-           t2    = get_tensor_from_parr(taddr(infpar%lg_mynum+1))
-           om2   = get_tensor_from_parr(oaddr(infpar%lg_mynum+1))
-        endif
      endif
   end subroutine mpi_communicate_ccsd_calcdata
 
@@ -1519,6 +1485,7 @@ contains
     logical                             :: print_frags,abc
     integer,dimension(infpar%lg_nodtot) :: vovo_addr,t2_addr
     type(tensor), intent(inout), optional :: ccsd_t1
+    real(realk), pointer :: ccsd_t1_ptr(:)
 
     ! communicate mylsitem and integers
     call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
@@ -1528,26 +1495,16 @@ contains
     call ls_mpi_buffer(nvirt,infpar%master)
     call ls_mpi_buffer(print_frags,infpar%master)
     call ls_mpi_buffer(abc,infpar%master)
-    if (infpar%lg_mynum .eq. infpar%master) t2_addr = ccsd_t2%addr_p_arr
-    call ls_mpi_buffer(t2_addr,infpar%lg_nodtot,infpar%master)
-    if (infpar%lg_mynum .eq. infpar%master) vovo_addr = vovo%addr_p_arr
-    call ls_mpi_buffer(vovo_addr,infpar%lg_nodtot,infpar%master)
     call mpicopy_lsitem(mylsitem,infpar%lg_comm)
     call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
-    if (infpar%lg_mynum .ne. infpar%master) then
-
-       ccsd_t2 = get_tensor_from_parr(t2_addr(infpar%lg_mynum+1))
-       vovo = get_tensor_from_parr(vovo_addr(infpar%lg_mynum+1))
-
-    endif
-
-    ccsd_t2%access_type = AT_ALL_ACCESS
-    vovo%access_type = AT_ALL_ACCESS
+    call tensor_switch_access( vovo    )
+    call tensor_switch_access( ccsd_t2 )
 
     if ((infpar%lg_mynum .eq. infpar%master) .and. (.not. print_frags) .and. present(ccsd_t1)) then
 
-       call ls_mpibcast(ccsd_t1%elm1,nvirt*nocc,infpar%master,infpar%lg_comm)
+       ccsd_t1_ptr => tensor_get_data_ptr(ccsd_t1)
+       call ls_mpibcast(ccsd_t1_ptr,nvirt*nocc,infpar%master,infpar%lg_comm)
 
     endif
 
@@ -2405,7 +2362,7 @@ contains
     !> Number of MO batches
     integer :: nbatch
     !> SCF transformation matrices:
-    real(realk), pointer  :: Co(:,:), Cv(:,:)
+    real(realk)  :: Co(:,:), Cv(:,:)
     !> performed MO-based CCSD calculation ?
     logical :: mo_ccsd
     !> array with gmo on output:
@@ -2426,27 +2383,15 @@ contains
     call ls_mpi_buffer(nocc,infpar%master)
     call ls_mpi_buffer(nvir,infpar%master)
     call ls_mpi_buffer(nbatch,infpar%master)
-    if(.not.master)then
-      call mem_alloc(Co,nbas,nocc)
-      call mem_alloc(Cv,nbas,nvir)
-    endif
-    call ls_mpi_buffer(Co,nbas,nocc,infpar%master)
-    call ls_mpi_buffer(Cv,nbas,nvir,infpar%master)
-
-    if (master) pgmo_diag_addr=pgmo_diag%addr_p_arr
-    call ls_mpi_buffer(pgmo_diag_addr,infpar%lg_nodtot,infpar%master)
-
-    if (nbatch>1) then 
-      if (master) pgmo_up_addr=pgmo_up%addr_p_arr
-      call ls_mpi_buffer(pgmo_up_addr,infpar%lg_nodtot,infpar%master)
-    end if
-
     call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
     call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
-    if (.not.master) then
-      pgmo_diag = get_tensor_from_parr(pgmo_diag_addr(infpar%lg_mynum+1))
-      if (nbatch>1) pgmo_up   = get_tensor_from_parr(pgmo_up_addr(infpar%lg_mynum+1))
+    call tensor_switch_access( pgmo_diag )
+    if (nbatch>1) call tensor_switch_access( pgmo_up )
+
+    if(master)then
+       call ls_mpibcast(Co,nbas,nocc,infpar%master,infpar%lg_comm)
+       call ls_mpibcast(Cv,nbas,nvir,infpar%master,infpar%lg_comm)
     endif
 
   end subroutine mpi_communicate_get_gmo_data
@@ -2486,6 +2431,7 @@ contains
     integer :: ntot, k
     integer(kind=long) :: nelms
     logical :: master
+    real(realk), pointer :: p(:)
 
     master = (infpar%lg_mynum == infpar%master)
 
@@ -2511,49 +2457,21 @@ contains
     call ls_mpi_buffer(MOinfo%StartInd2,MOinfo%nbatch,infpar%master)
     call ls_mpi_buffer(MOinfo%dimTot,MOinfo%nbatch,infpar%master)
     call ls_mpi_buffer(MOinfo%tileInd,MOinfo%nbatch,2,infpar%master)
-
-    if(.not.loc)then
-      if(master)t1addr=t1%addr_p_arr
-      call ls_mpi_buffer(t1addr,infpar%lg_nodtot,infpar%master)
-      if(master)gaddr=govov%addr_p_arr
-      call ls_mpi_buffer(gaddr,infpar%lg_nodtot,infpar%master)
-      if(master)t2addr=t2%addr_p_arr
-      call ls_mpi_buffer(t2addr,infpar%lg_nodtot,infpar%master)
-      if(master)oaddr=om2%addr_p_arr
-      call ls_mpi_buffer(oaddr,infpar%lg_nodtot,infpar%master)
-    endif
-
-    if (master) pgmo_diag_addr=pgmo_diag%addr_p_arr
-    call ls_mpi_buffer(pgmo_diag_addr,infpar%lg_nodtot,infpar%master)
-
-    if (MOinfo%nbatch>1) then 
-      if (master) pgmo_up_addr=pgmo_up%addr_p_arr
-      call ls_mpi_buffer(pgmo_up_addr,infpar%lg_nodtot,infpar%master)
-    end if
  
     call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
     call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
-    !communicate rest of the quantities, master here, slaves back in the slave
-    !routine, due to crappy pointer/non-pointer issues (->allocations)
-    if(master)then
 
-      !split messages in 2GB parts, compare to counterpart in
-      !ccsd_data_preparation
-
-      nelms = int(i8*nvir*nvir*nocc*nocc,kind=8)
-      call ls_mpibcast(t2%elm1,nelms,infpar%master,infpar%lg_comm)
-      call ls_mpibcast(govov%elm1,nelms,infpar%master,infpar%lg_comm)
-    else
-      if(.not.loc)then
-        t1    = get_tensor_from_parr(t1addr(infpar%lg_mynum+1))
-        govov = get_tensor_from_parr(gaddr(infpar%lg_mynum+1))
-        t2    = get_tensor_from_parr(t2addr(infpar%lg_mynum+1))
-        om2   = get_tensor_from_parr(oaddr(infpar%lg_mynum+1))
-      endif
-      pgmo_diag = get_tensor_from_parr(pgmo_diag_addr(infpar%lg_mynum+1))
-      if (MOinfo%nbatch>1) pgmo_up = get_tensor_from_parr(pgmo_up_addr(infpar%lg_mynum+1))
+    if(.not. loc)then
+      call tensor_switch_access( t1 )
+      call tensor_switch_access( govov )
+      call tensor_switch_access( t2 )
+      call tensor_switch_access( om2 )
     endif
+    call tensor_switch_access( pgmo_diag )
+    if (MOinfo%nbatch>1) then
+       call tensor_switch_access( pgmo_up )
+    end if
 
   end subroutine mpi_communicate_moccsd_data
 
@@ -2932,31 +2850,18 @@ contains
 
     if(master) then
       call ls_mpibcast(RPAGETFOCK,infpar%master,infpar%lg_comm)
-      addr1 = omega2%addr_p_arr
-      addr2 = iajb%addr_p_arr
-      addr3 = t2%addr_p_arr
-      addr4 = oof%addr_p_arr
-      addr5 = vvf%addr_p_arr
     endif
 
 
-    call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
-    call ls_mpi_buffer(nv,infpar%master)
-    call ls_mpi_buffer(no,infpar%master)
-    call ls_mpi_buffer(addr1,infpar%lg_nodtot,infpar%master)
-    call ls_mpi_buffer(addr2,infpar%lg_nodtot,infpar%master)
-    call ls_mpi_buffer(addr3,infpar%lg_nodtot,infpar%master)
-    call ls_mpi_buffer(addr4,infpar%lg_nodtot,infpar%master)
-    call ls_mpi_buffer(addr5,infpar%lg_nodtot,infpar%master)
-    call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+    call tensor_buffer(nv,root=infpar%master,comm=infpar%lg_comm)
+    call tensor_buffer(no)
+    call tensor_identify(omega2)
+    call tensor_identify(iajb)
+    call tensor_identify(t2)
+    call tensor_identify(oof)
+    call tensor_identify(vvf)
+    call tensor_buffer_finalize()
 
-    if(.not.master)then
-      omega2 = get_tensor_from_parr(addr1(infpar%lg_mynum+1))
-      iajb   = get_tensor_from_parr(addr2(infpar%lg_mynum+1))
-      t2     = get_tensor_from_parr(addr3(infpar%lg_mynum+1))
-      oof    = get_tensor_from_parr(addr4(infpar%lg_mynum+1))
-      vvf    = get_tensor_from_parr(addr5(infpar%lg_mynum+1))
-    endif
     !call ls_mpibcast(t2%elm1,nv*nv*no*no,infpar%master,infpar%lg_comm)
 
 
@@ -2993,31 +2898,17 @@ contains
 
     if(master) then
       call ls_mpibcast(RPAGETFOCK,infpar%master,infpar%lg_comm)
-      addr1 = omega2%addr_p_arr
-      addr2 = iajb%addr_p_arr
-      addr3 = t2%addr_p_arr
-      addr4 = oof%addr_p_arr
-      addr5 = vvf%addr_p_arr
     endif
 
 
-    call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
-    call ls_mpi_buffer(nv,infpar%master)
-    call ls_mpi_buffer(no,infpar%master)
-    call ls_mpi_buffer(addr1,infpar%lg_nodtot,infpar%master)
-    call ls_mpi_buffer(addr2,infpar%lg_nodtot,infpar%master)
-    call ls_mpi_buffer(addr3,infpar%lg_nodtot,infpar%master)
-    call ls_mpi_buffer(addr4,infpar%lg_nodtot,infpar%master)
-    call ls_mpi_buffer(addr5,infpar%lg_nodtot,infpar%master)
-    call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
-
-    if(.not.master)then
-      omega2 = get_tensor_from_parr(addr1(infpar%lg_mynum+1))
-      iajb   = get_tensor_from_parr(addr2(infpar%lg_mynum+1))
-      t2     = get_tensor_from_parr(addr3(infpar%lg_mynum+1))
-      oof    = get_tensor_from_parr(addr4(infpar%lg_mynum+1))
-      vvf    = get_tensor_from_parr(addr5(infpar%lg_mynum+1))
-    endif
+    call tensor_buffer(nv,root=infpar%master,comm=infpar%lg_comm)
+    call tensor_buffer(no)
+    call tensor_switch_access(omega2)
+    call tensor_switch_access(iajb)
+    call tensor_switch_access(t2)
+    call tensor_switch_access(oof)
+    call tensor_switch_access(vvf)
+    call tensor_buffer_finalize()
     !call ls_mpibcast(t2%elm1,nv*nv*no*no,infpar%master,infpar%lg_comm)
 
 
@@ -3054,38 +2945,51 @@ contains
      integer :: addr4(infpar%lg_nodtot)
      integer :: addr5(infpar%lg_nodtot)
      logical :: master
-
+     logical :: trafo1is(3), trafo2is(2), trafo3is 
 
      master = (infpar%lg_mynum == infpar%master)
 
      if(master) call ls_mpibcast(MO_INTEGRAL_SIMPLE,infpar%master,infpar%lg_comm)
 
-     if(master)then
-        addr1 = trafo1%addr_p_arr
-        addr2 = trafo2%addr_p_arr
-        addr3 = trafo3%addr_p_arr
-        addr4 = trafo4%addr_p_arr
-        addr5 = integral%addr_p_arr
-     endif
-
      call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
-     call ls_mpi_buffer(addr1,infpar%lg_nodtot,infpar%master)
-     call ls_mpi_buffer(addr2,infpar%lg_nodtot,infpar%master)
-     call ls_mpi_buffer(addr3,infpar%lg_nodtot,infpar%master)
-     call ls_mpi_buffer(addr4,infpar%lg_nodtot,infpar%master)
-     call ls_mpi_buffer(addr5,infpar%lg_nodtot,infpar%master)
      call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
      call ls_mpi_buffer(c,infpar%master)
      call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
-     if(.not.master)then
-        trafo1 = get_tensor_from_parr(addr1(infpar%lg_mynum+1))
-        trafo2 = get_tensor_from_parr(addr2(infpar%lg_mynum+1))
-        trafo3 = get_tensor_from_parr(addr3(infpar%lg_mynum+1))
-        trafo4 = get_tensor_from_parr(addr4(infpar%lg_mynum+1))
-        integral = get_tensor_from_parr(addr5(infpar%lg_mynum+1))
+     ! Identify whether there are identical trafo matrices
+     if(master)then
+        ! Check the identity of trafo 1 with all the others
+        trafo1is(1) = (tensor_identical(trafo1,trafo2))
+        trafo1is(2) = (tensor_identical(trafo1,trafo3))
+        trafo1is(3) = (tensor_identical(trafo1,trafo4))
+        ! Check the identity of trafo 2 with the remaining
+        trafo2is(1) = (tensor_identical(trafo2,trafo3))
+        trafo2is(2) = (tensor_identical(trafo2,trafo4))
+        ! Check the identity of trafo 3 with the remaining
+        trafo3is    = (tensor_identical(trafo3,trafo4))
      endif
 
+     call tensor_buffer(trafo1is,3,root=infpar%master,comm=infpar%lg_comm)
+     call tensor_buffer(trafo2is,2)
+     call tensor_buffer(trafo3is)
+     call tensor_switch_access(trafo1)
+     if(.not. trafo1is(1))then
+        call tensor_switch_access(trafo2)
+     else
+        call tensor_identify(trafo2)
+     endif
+     if(.not. (trafo1is(2) .or. trafo2is(1)))then
+        call tensor_switch_access(trafo3)
+     else
+        call tensor_identify(trafo3)
+     endif
+     if(.not. (trafo1is(3) .or. trafo2is(2) .or. trafo3is) )then
+        call tensor_switch_access(trafo4)
+     else
+        call tensor_identify(trafo4)
+     endif
+     call tensor_switch_access(integral)
+     call tensor_buffer_finalize()
 
   end subroutine wake_slaves_for_simple_mo
 
@@ -3106,30 +3010,13 @@ contains
 
      if(master) call ls_mpibcast(SIMPLE_MP2_PAR,infpar%master,infpar%lg_comm)
 
-     if(master)then
-        addr1 = omega2%addr_p_arr
-        addr2 = iajb%addr_p_arr
-        addr3 = t2%addr_p_arr
-        addr4 = oof%addr_p_arr
-        addr5 = vvf%addr_p_arr
-     endif
-
-     call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
-     call ls_mpi_buffer(addr1,infpar%lg_nodtot,infpar%master)
-     call ls_mpi_buffer(addr2,infpar%lg_nodtot,infpar%master)
-     call ls_mpi_buffer(addr3,infpar%lg_nodtot,infpar%master)
-     call ls_mpi_buffer(addr4,infpar%lg_nodtot,infpar%master)
-     call ls_mpi_buffer(addr5,infpar%lg_nodtot,infpar%master)
-     call ls_mpi_buffer(iter,infpar%master)
-     call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
-
-     if(.not.master)then
-        omega2 = get_tensor_from_parr(addr1(infpar%lg_mynum+1))
-        iajb   = get_tensor_from_parr(addr2(infpar%lg_mynum+1))
-        t2     = get_tensor_from_parr(addr3(infpar%lg_mynum+1))
-        oof    = get_tensor_from_parr(addr4(infpar%lg_mynum+1))
-        vvf    = get_tensor_from_parr(addr5(infpar%lg_mynum+1))
-     endif
+     call tensor_buffer( iter, root=infpar%master,comm=infpar%lg_comm)
+     call tensor_switch_access( omega2 )
+     call tensor_switch_access( iajb   )
+     call tensor_switch_access( t2     )
+     call tensor_switch_access( oof    )
+     call tensor_switch_access( vvf    )
+     call tensor_buffer_finalize()
 
   end subroutine get_slaves_to_simple_par_mp2_res
 

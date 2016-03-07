@@ -27,6 +27,7 @@ use files
   use MemoryLeakToolMod
   use BUILDAOBATCH
   use lstiming
+  use tensor_interface_module, only: tensor_get_elm, tensor
 
   !  DEC DEPENDENCIES (within deccc directory)   
   !  *****************************************
@@ -289,8 +290,9 @@ contains
        intspec(4) = 'C' !Coulomb Operator
        intspec(5) = 'C' !Coulomb Operator
        call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
-            & FORCEPRINT,wakeslaves,MyMolecule%Cv%elm2,nvirt,&
-            & MyMolecule%Co%elm2(:,offset+1:offset+nocc),nocc,mynum,numnodes,&
+            & FORCEPRINT,wakeslaves,MyMolecule%Cv%p%p,nvirt,&
+            !& MyMolecule%Co%elm2(:,offset+1:offset+nocc),nocc,mynum,numnodes,&
+            & MyMolecule%Co%p%p(1+offset*nbasis:(offset+nocc-1)*nbasis),nocc,mynum,numnodes,&
             & Calpha,NBA,ABdecomp,ABdecompCreate,intspec,.FALSE.)
        !    PRINT*,'Build_CalphaMO2  nbasis,nAux,nvirt,nocc,NBA',NBA
        !    WRITE(6,*)'Final Calph2(NBA=',NBA,',nvirt=',nvirt,',nocc=',nocc,')'
@@ -300,20 +302,22 @@ contains
        
        call mem_alloc(EpsOcc,nocc)
        call mem_leaktool_alloc(EpsOcc,LT_Eps)
-       !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
-       !$OMP SHARED(nocc,MyMolecule,EpsOcc,offset)
+       ! FIXME: REINTRODUCE OMP
+       !OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
+       !OMP SHARED(nocc,MyMolecule,EpsOcc,offset)
        do I=1,nocc
-          EpsOcc(I) = MyMolecule%oofock%elm2(I+offset,I+offset)
+          EpsOcc(I) = tensor_get_elm(MyMolecule%oofock,[I+offset,I+offset])
        enddo
-       !$OMP END PARALLEL DO
+       !OMP END PARALLEL DO
        call mem_alloc(EpsVirt,nvirt)
        call mem_leaktool_alloc(EpsVirt,LT_Eps)
-       !$OMP PARALLEL DO DEFAULT(none) PRIVATE(A) &
-       !$OMP SHARED(nvirt,MyMolecule,EpsVirt)
+       ! FIXME: REINTRODUCE OMP
+       !OMP PARALLEL DO DEFAULT(none) PRIVATE(A) &
+       !OMP SHARED(nvirt,MyMolecule,EpsVirt)
        do A=1,nvirt
-          EpsVirt(A) = MyMolecule%vvfock%elm2(A,A)
+          EpsVirt(A) = tensor_get_elm(MyMolecule%vvfock,[A,A])
        enddo
-       !$OMP END PARALLEL DO
+       !OMP END PARALLEL DO
        
        IF(Wakeslaves)THEN
 #ifdef VAR_MPI

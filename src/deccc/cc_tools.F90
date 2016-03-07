@@ -3,6 +3,7 @@ module cc_tools_module
    use,intrinsic :: iso_c_binding, only: c_f_pointer, c_loc, c_size_t, c_ptr, c_null_ptr
    use precision
    use memory_handling
+   use background_buffer_module
 #ifdef VAR_MPI
    use lsmpi_OneSided
    use lsmpi_type
@@ -117,24 +118,23 @@ module cc_tools_module
       !> output amplitudes with indices restricted c>d,i<j
       type(tensor), intent(inout) :: tmi
       integer ::crvd,no,nv
-      nv   = t2%dims(1)
-      no   = t2%dims(3)
+      real(realk), pointer :: t2p(:), tpp(:), tmp(:)
+      nv   = tensor_get_dims_idx(t2,1)
+      no   = tensor_get_dims_idx(t2,3)
 
-      if ( (t2%itype  == TT_DENSE .or. t2%itype  == TT_REPLICATED) .and. &
-          &(tpl%itype == TT_DENSE .or. tpl%itype == TT_REPLICATED) .and. &
-          &(tmi%itype == TT_DENSE .or. tmi%itype == TT_REPLICATED) ) then
 
-         call get_tpl_and_tmi_fort(t2%elm1,nv,no,tpl%elm1,tmi%elm1)
+      if( tensor_is_Dense(t2) .and. tensor_is_Dense(tpl) .and.  tensor_is_Dense(tmi) )then
 
-         !maybe a sync replicated is needed here
+         t2p=>tensor_get_data_ptr(t2); tpp=>tensor_get_data_ptr(tpl); tmp=>tensor_get_data_ptr(tmi)
+         call get_tpl_and_tmi_fort(t2p,nv,no,tpp,tmp)
+
+      else if( tensor_is_TiledDistributed(t2) .and. tensor_is_TiledDistributed(tpl) .and.  tensor_is_TiledDistributed(tmi) )then
  
-      elseif( t2%itype == TT_TILED_DIST .and. tpl%itype == TT_TILED_DIST .and. tmi%itype == TT_TILED_DIST)then
-
          call lspdm_get_tpl_and_tmi(t2,tpl,tmi)
 
       else
-         call lsquit("ERROR(get_tpl_and_tmi_tensors): combination of itypes not implemented",-1)
-      endif
+         call lsquit("ERROR(get_tpl_and_tmi_tensors): t2,tpl and tmi need to be *all* TiledDistributed or Dense",-1)
+      end if
 
    end subroutine get_tpl_and_tmi_tensors
 
@@ -147,10 +147,10 @@ module cc_tools_module
       integer :: otmi(2),otpl(2),ot2(4)
 #ifdef VAR_PTR_RESHAPE
       real(realk), pointer, contiguous :: tt1(:,:,:,:),tt2(:,:,:,:),tpm(:,:)
-      real(realk), pointer, contiguous :: buf1(:),buf2(:)
+      real(realk), pointer, contiguous :: buf1(:),buf2(:), h(:)
 #else
       real(realk), pointer :: tt1(:,:,:,:),tt2(:,:,:,:),tpm(:,:)
-      real(realk), pointer :: buf1(:),buf2(:)
+      real(realk), pointer :: buf1(:),buf2(:), h(:)
 #endif
       integer :: dcged,dilej,ccged,cilej,gcged,gilej
       real(realk) :: sol
@@ -160,73 +160,57 @@ module cc_tools_module
       integer :: nelms,nvrs,nors
       integer :: gc,gd,gi,gj
       integer :: mingilej,maxgilej,mingcged,maxgcged
-!#ifdef VAR_PGI
-      integer :: check, nfound, founds(t2%ntiles), mtile(tensor_get_mode(t2)), ctile
-!#else
-!      integer :: check, nfound, founds(t2%ntiles), mtile(t2%get_mode()), ctile
-!#endif
+      integer :: check, nfound, founds(tensor_get_nti(t2)), mtile(tensor_get_mode(t2)), ctile
+      integer :: tpdim(tensor_get_mode(tpl))
+      integer :: tmdim(tensor_get_mode(tmi))
+      integer :: t2dim(tensor_get_mode(t2))
       logical :: Already_in,contributed
 
 #ifdef VAR_MPI
-      if( t2%access_type /= AT_ALL_ACCESS .or. tpl%access_type /= AT_ALL_ACCESS .or. tmi%access_type /= AT_ALL_ACCESS  )then
+      if(    AT_All /= tensor_get_access_type(t2)  .or. &
+           & AT_All /= tensor_get_access_type(tpl) .or. AT_All /= tensor_get_access_type(tpl)  )then
          call lsquit("ERROR(lspdm_get_tpl_and_tmi): access types of the arrays not (yet) possible",-1)
       endif
 
-      nv = t2%dims(1)
-      no = t2%dims(3)
+      nv = tensor_get_dims_idx(t2,1)
+      no = tensor_get_dims_idx(t2,3)
 
       nvr = nv * (nv + 1) / 2
       nor = no * (no + 1) / 2
 
-!#ifdef VAR_PGI
       nvrs = tensor_get_tdim_idx(tpl,2)
       nors = tensor_get_tdim_idx(tpl,1)
-!#else
-!      nvrs = tpl%get_tdim_idx(2)
-!      nors = tpl%get_tdim_idx(1)
-!#endif
 
-      call mem_alloc(buf1,t2%tsize)
-      call mem_alloc(buf2,t2%tsize)
+      call mem_alloc(buf1,tensor_get_tsze(t2))
+      call mem_alloc(buf2,tensor_get_tsze(t2))
 
-!#ifdef VAR_PGI
-      do lt = 1, tpl%nlti
-!#else
-!      do lt = 1, tpl%get_nlti()
-!#endif
+      do lt = 1, tensor_get_nlti(tpl)
 
-         gtnr = tpl%ti(lt)%gt
+         gtnr = tensor_local_tile_gt(tpl,lt)
 
-!#ifdef VAR_PGI
-         call get_midx(gtnr,otpl,tpl%ntpm,tensor_get_mode(tpl))
-!#else
-!         call get_midx(gtnr,otpl,tpl%ntpm,tpl%get_mode())
-!#endif
+         call get_midx(gtnr,otpl,tensor_get_ntpm(tpl),tensor_get_mode(tpl))
+
+         tpdim = tensor_local_tile_dims(tpl,lt)
 
          !Facilitate access
-!        call c_f_pointer(c_loc(tpl%ti(lt)%t),tpm,shape=tpl%ti(lt)%d(1:2)) !`DIL
 #ifdef VAR_PTR_RESHAPE
-         tpm(1:tpl%ti(lt)%d(1),1:tpl%ti(lt)%d(2)) => tpl%ti(lt)%t
+         h => tensor_local_tile_ptr(tpl,lt)
+         tpm(1:tpdim(1),1:tpdim(2)) => h
 #elif defined(COMPILER_UNDERSTANDS_FORTRAN_2003)
-         call c_f_pointer(c_loc(tpl%ti(lt)%t(1)),tpm,tpl%ti(lt)%d)
+         h => tensor_local_tile_ptr(tpl,lt)
+         call c_f_pointer(c_loc(h(1)),tpm,tpdim)
 #else
          call lsquit('ERROR(lspdm_get_tpl_and_tmi): unable to reshape pointers!',-1)
 #endif
 
          !build list of tiles to get for the current tpl tile
          !get offset for tile counting
-!#ifdef VAR_PGI
-         do j=1,tpl%mode
+         do j=1,tensor_get_mode(tpl)
             otpl(j)=(otpl(j)-1)*tensor_get_tdim_idx(tpl,j)
          enddo
-!#else
-!         do j=1,tpl%get_mode()
-!            otpl(j)=(otpl(j)-1)*tpl%get_tdim_idx(j)
-!         enddo
-!#endif
 
-         dcged = tpl%ti(lt)%d(2)
-         dilej = tpl%ti(lt)%d(1)
+         dcged = tensor_local_tile_dims_idx(tpl,lt,2)
+         dilej = tensor_local_tile_dims_idx(tpl,lt,1)
 
          nfound = 0
          do cilej=1,dilej
@@ -241,17 +225,10 @@ module cc_tools_module
 
                call calc_i_geq_j(gcged,nv,c,d)
 
-!#ifdef VAR_PGI
                mtile = [ (c-1)/tensor_get_tdim_idx(t2,1)+1 , (d-1)/tensor_get_tdim_idx(t2,2)+1,&
                        & (j-1)/tensor_get_tdim_idx(t2,3)+1,  (i-1)/tensor_get_tdim_idx(t2,4)+1 ]
 
-               ctile = get_cidx(mtile,t2%ntpm,tensor_get_mode(t2))
-!#else
-!               mtile = [ (c-1)/t2%get_tdim_idx(1)+1 , (d-1)/t2%get_tdim_idx(2)+1,&
-!                       & (j-1)/t2%get_tdim_idx(3)+1,  (i-1)/t2%get_tdim_idx(4)+1 ]
-!
-!               ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
-!#endif
+               ctile = get_cidx(mtile,tensor_get_ntpm(t2),tensor_get_mode(t2))
 
                Already_in = .false.
 
@@ -278,27 +255,14 @@ module cc_tools_module
          do check = 1,nfound
 
             ctile = founds(check)
+            tdim  = tensor_get_amtd(t2,ctile)
+            nelms = product(tdim)
+            call get_midx(ctile,mtile,tensor_get_ntpm(t2),tensor_get_mode(t2))
 
-!#ifdef VAR_PGI
-            call get_midx(ctile,mtile,t2%ntpm,tensor_get_mode(t2))
-!#else
-!            call get_midx(ctile,mtile,t2%ntpm,t2%get_mode())
-!#endif
 
-            call get_tile_dim(tdim,t2,mtile)
+            call tensor_get_tile(t2,mtile,buf1)
 
-            nelms = 1
-!#ifdef VAR_PGI
-            do i=1,tensor_get_mode(t2)
-!#else
-!            do i=1,t2%get_mode()
-!#endif
-               nelms = nelms * tdim(i)
-            enddo
-
-            call tensor_get_tile(t2,mtile,buf1,nelms)
-
-            if(mtile(2)/=mtile(1)) call tensor_get_tile(t2,[mtile(2),mtile(1),mtile(3),mtile(4)],buf2,nelms)
+            if(mtile(2)/=mtile(1)) call tensor_get_tile(t2,[mtile(2),mtile(1),mtile(3),mtile(4)],buf2)
 
 !           call c_f_pointer(c_loc(buf1),tt1,shape=tdim(1:4)) !`DIL
 #ifdef VAR_PTR_RESHAPE
@@ -322,17 +286,10 @@ module cc_tools_module
 #endif
 
             !get offset for tile counting
-!#ifdef VAR_PGI
             ot2(1)=(mtile(1)-1)*tensor_get_tdim_idx(t2,1)
             ot2(2)=(mtile(2)-1)*tensor_get_tdim_idx(t2,2)
             ot2(3)=(mtile(3)-1)*tensor_get_tdim_idx(t2,3)
             ot2(4)=(mtile(4)-1)*tensor_get_tdim_idx(t2,4)
-!#else
-!            ot2(1)=(mtile(1)-1)*t2%get_tdim_idx(1)
-!            ot2(2)=(mtile(2)-1)*t2%get_tdim_idx(2)
-!            ot2(3)=(mtile(3)-1)*t2%get_tdim_idx(3)
-!            ot2(4)=(mtile(4)-1)*t2%get_tdim_idx(4)
-!#endif
 
             da = tdim(1)
             db = tdim(2)
@@ -395,44 +352,34 @@ module cc_tools_module
 
 
 
-!#ifdef VAR_PGI
       do lt = 1, tensor_get_nlti(tmi)
-!#else
-!      do lt = 1, tmi%get_nlti()
-!#endif
 
-         gtnr = tmi%ti(lt)%gt
+         gtnr = tensor_local_tile_gt(tmi,lt)
 
-!#ifdef VAR_PGI
-         call get_midx(gtnr,otmi,tmi%ntpm,tensor_get_mode(tmi))
-!#else
-!         call get_midx(gtnr,otmi,tmi%ntpm,tmi%get_mode())
-!#endif
+         call get_midx(gtnr,otmi,tensor_get_ntpm(tmi),tensor_get_mode(tmi))
+
+         tmdim = tensor_local_tile_dims(tmi,lt)
 
          !Facilitate access
 !        call c_f_pointer(c_loc(tmi%ti(lt)%t),tpm,shape=tmi%ti(lt)%d(1:2)) !`DIL
 #ifdef VAR_PTR_RESHAPE
-         tpm(1:tmi%ti(lt)%d(1),1:tmi%ti(lt)%d(2)) => tmi%ti(lt)%t
+         h => tensor_local_tile_ptr(tmi,lt)
+         tpm(1:tmdim(1),1:tmdim(2)) => h
 #elif defined(COMPILER_UNDERSTANDS_FORTRAN_2003)
-         call c_f_pointer( c_loc(tmi%ti(lt)%t(1)), tpm, tmi%ti(lt)%d )
+         h => tensor_local_tile_ptr(tmi,lt)
+         call c_f_pointer(c_loc(h(1)),tpm,tmdim)
 #else
          call lsquit('ERROR(lspdm_get_tpl_and_tmi): unable to reshape pointers!',-1)
 #endif
 
          !build list of tiles to get for the current tmi tile
          !get offset for tile counting
-!#ifdef VAR_PGI
          do j=1,tensor_get_mode(tmi)
             otmi(j)=(otmi(j)-1)*tensor_get_tdim_idx(tmi,j)
          enddo
-!#else
-!         do j=1,tmi%get_mode()
-!            otmi(j)=(otmi(j)-1)*tmi%get_tdim_idx(j)
-!         enddo
-!#endif
 
-         dcged = tmi%ti(lt)%d(2)
-         dilej = tmi%ti(lt)%d(1)
+         dcged = tensor_local_tile_dims_idx(tmi,lt,2)
+         dilej = tensor_local_tile_dims_idx(tmi,lt,1)
 
          nfound = 0
          do cilej=1,dilej
@@ -447,17 +394,10 @@ module cc_tools_module
 
                call calc_i_geq_j(gcged,nv,c,d)
 
-!#ifdef VAR_PGI
                mtile = [ (c-1)/tensor_get_tdim_idx(t2,1)+1 , (d-1)/tensor_get_tdim_idx(t2,2)+1, &
                         &(j-1)/tensor_get_tdim_idx(t2,3)+1,  (i-1)/tensor_get_tdim_idx(t2,4)+1 ]
 
-               ctile = get_cidx(mtile,t2%ntpm,tensor_get_mode(t2))
-!#else
-!               mtile = [ (c-1)/t2%get_tdim_idx(1)+1 , (d-1)/t2%get_tdim_idx(2)+1, &
-!                        &(j-1)/t2%get_tdim_idx(3)+1,  (i-1)/t2%get_tdim_idx(4)+1 ]
-!
-!               ctile = get_cidx(mtile,t2%ntpm,t2%get_mode())
-!#endif
+               ctile = get_cidx(mtile,tensor_get_ntpm(t2),tensor_get_mode(t2))
 
                Already_in = .false.
 
@@ -484,27 +424,14 @@ module cc_tools_module
          do check = 1,nfound
 
             ctile = founds(check)
+            tdim  = tensor_get_amtd(t2,ctile)
+            nelms = product(tdim)
+            call get_midx(ctile,mtile,tensor_get_ntpm(t2),tensor_get_mode(t2))
 
-!#ifdef VAR_PGI
-            call get_midx(ctile,mtile,t2%ntpm,tensor_get_mode(t2))
-!#else
-!            call get_midx(ctile,mtile,t2%ntpm,t2%get_mode())
-!#endif
 
-            call get_tile_dim(tdim,t2,mtile)
+            call tensor_get_tile(t2,mtile,buf1)
 
-            nelms = 1
-!#ifdef VAR_PGI
-            do i=1,tensor_get_mode(t2)
-!#else
-!            do i=1,t2%get_mode()
-!#endif
-               nelms = nelms * tdim(i)
-            enddo
-
-            call tensor_get_tile(t2,mtile,buf1,nelms)
-
-            if(mtile(2)/=mtile(1)) call tensor_get_tile(t2,[mtile(2),mtile(1),mtile(3),mtile(4)],buf2,nelms)
+            if(mtile(2)/=mtile(1)) call tensor_get_tile(t2,[mtile(2),mtile(1),mtile(3),mtile(4)],buf2)
 
 !           call c_f_pointer(c_loc(buf1),tt1,shape=tdim(1:4)) !`DIL
 #ifdef VAR_PTR_RESHAPE
@@ -528,17 +455,10 @@ module cc_tools_module
 #endif
 
             !get offset for tile counting
-!#ifdef VAR_PGI
             ot2(1)=(mtile(1)-1)*tensor_get_tdim_idx(t2,1)
             ot2(2)=(mtile(2)-1)*tensor_get_tdim_idx(t2,2)
             ot2(3)=(mtile(3)-1)*tensor_get_tdim_idx(t2,3)
             ot2(4)=(mtile(4)-1)*tensor_get_tdim_idx(t2,4)
-!#else
-!            ot2(1)=(mtile(1)-1)*t2%get_tdim_idx(1)
-!            ot2(2)=(mtile(2)-1)*t2%get_tdim_idx(2)
-!            ot2(3)=(mtile(3)-1)*t2%get_tdim_idx(3)
-!            ot2(4)=(mtile(4)-1)*t2%get_tdim_idx(4)
-!#endif
 
             da = tdim(1)
             db = tdim(2)
@@ -689,7 +609,8 @@ module cc_tools_module
       integer :: goffs,aoffs,tlen,tred,nor,nvr
       integer(kind=8) :: s0, s2, s3
       character(80) :: msg
-      real(realk), pointer :: buf(:)
+      real(realk), pointer :: tmptr(:), tpptr(:)
+      type(buffer_spec)    :: buf
       integer(kind=8) :: nbuf
       integer :: faleg,laleg,laleg_req,i,nerrors
       integer, parameter :: nids = 15
@@ -843,11 +764,14 @@ module cc_tools_module
       laleg_req = tred
 #endif
 
+      tpptr => tensor_get_data_ptr(tpl)
+      tmptr => tensor_get_data_ptr(tmi)
+
 
       select case(s)
       case(4,3)
 
-         !$acc enter data copyin(yv(1:nb*nv)) copyin(tpl%elm1) create(w0(1:nb*laleg_req*nv)) async(transp)
+         !$acc enter data copyin(yv(1:nb*nv)) copyin(tpptr) create(w0(1:nb*laleg_req*nv)) async(transp)
 
          !!SYMMETRIC COMBINATION
          ! (w2): I[beta delta alpha gamma] <= (w1): I[alpha beta gamma delta]
@@ -880,19 +804,19 @@ module cc_tools_module
 
 #ifdef VAR_OPENACC
             !(w3.1):sigma+ [i>= j alpha<=gamma] = t+ [c>=d i>=j]^T * (w2):I+ [alpha<=gamma c>=d]^T
-            call ls_dgemm_acc('t','t',nor,laleg,nvr,0.5E0_realk,tpl%elm1,nvr,w0,laleg,nul,w3(1+(faleg-1)*nor),nor,&
+            call ls_dgemm_acc('t','t',nor,laleg,nvr,0.5E0_realk,tpptr,nvr,w0,laleg,nul,w3(1+(faleg-1)*nor),nor,&
             &i8*laleg*nvr,i8*nor*nvr,i8*laleg*nor,acc_h(curr_id),cub_h(curr_id))
 #else
             !(w3.1):sigma+ [alpha<=gamma i>=j] = (w2):I+ [alpha<=gamma c>=d] * t+ [c>=d i>=j]
-            call dgemm('n','n',laleg,nor,nvr,0.5E0_realk,w0,laleg,tpl%elm1,nvr,nul,w3(faleg),tred)
+            call dgemm('n','n',laleg,nor,nvr,0.5E0_realk,w0,laleg,tpptr,nvr,nul,w3(faleg),tred)
 #endif
             !$acc exit data copyout(w3(1+(faleg-1)*nor:nor+(faleg+laleg-2)*nor)) delete(w2(1:nb*laleg*nb)) &
             !$acc& async(acc_h(curr_id))
          enddo
 
          !$acc wait async(transp)
-         !$acc exit data delete(tpl%elm1) async(transp)
-         !$acc enter data copyin(tmi%elm1) async(transp)
+         !$acc exit data delete(tpptr) async(transp)
+         !$acc enter data copyin(tmptr) async(transp)
 
 #ifdef VAR_OPENACC
          call array_reorder_2d(p10,w3,nor,tred,[2,1],nul,w2)
@@ -929,17 +853,17 @@ module cc_tools_module
 
             !(w3.1):sigma+ [alpha<=gamma i>=j] = (w2):I+ [alpha<=gamma c>=d] * t+ [c>=d i>=j]
 #ifdef VAR_OPENACC
-            call ls_dgemm_acc('t','t',nor,laleg,nvr,0.5E0_realk,tmi%elm1,nvr,w0,laleg,nul,w3(tred*nor+1+(faleg-1)*nor),nor,&
+            call ls_dgemm_acc('t','t',nor,laleg,nvr,0.5E0_realk,tmptr,nvr,w0,laleg,nul,w3(tred*nor+1+(faleg-1)*nor),nor,&
             &i8*laleg*nvr,i8*nor*nvr,i8*laleg*nor,acc_h(curr_id),cub_h(curr_id))
 #else
-            call dgemm('n','n',laleg,nor,nvr,0.5E0_realk,w0,laleg,tmi%elm1,nvr,nul,w3(tred*nor+faleg),tred)
+            call dgemm('n','n',laleg,nor,nvr,0.5E0_realk,w0,laleg,tmptr,nvr,nul,w3(tred*nor+faleg),tred)
 #endif
             !$acc exit data copyout(w3(tred*nor+1+(faleg-1)*nor:tred*nor+nor+(faleg+laleg-2)*nor)) &
             !$acc& delete(w2(1:nb*laleg*nb)) async(acc_h(curr_id))
 
          enddo
          !$acc wait
-         !$acc exit data delete(yv(1:nb*nv),tmi%elm1,w0(1:nb*laleg_req*nv))
+         !$acc exit data delete(yv(1:nb*nv),tmptr,w0(1:nb*laleg_req*nv))
 
 #ifdef VAR_OPENACC
          call array_reorder_2d(p10,w3(tred*nor+1:tred*nor+tred*nor),nor,tred,[2,1],nul,w2)
@@ -958,10 +882,12 @@ module cc_tools_module
       case(2)
 
          if( s0 - tred*nvr > s2 - nor*nvr)then
-            buf  => w0(tred*nvr+1:)
+            !buf  => w0(tred*nvr+1:)
+            call tensor_buffer_spec_init(buf,wrk=w0(tred*nvr+1:))
             nbuf = s0 - tred*nvr
          else
-            buf  => w2(nor*nvr+1:)
+            !buf  => w2(nor*nvr+1:)
+            call tensor_buffer_spec_init(buf,wrk=w2(nor*nvr+1:))
             nbuf = s2 - nor*nvr
          endif
 
@@ -977,7 +903,7 @@ module cc_tools_module
          !(w0):I+ [alpha<=gamma c>=d] <= (w2):I+ [alpha<=gamma c d] 
          call get_I_cged(w0,w2,tred,nv)
          !(w2.2)tpl
-         call tensor_gather(1.0E0_realk,tpl,0.0E0_realk,w2,(i8*nor)*nvr,oo=[2,1],wrk=buf,iwrk=nbuf)
+         call tensor_gather(tpl,w2,order=[2,1],buf=buf)
          !(w3.1):sigma+ [alpha<=gamma i>=j] = (w2):I+ [alpha<=gamma c>=d] * (w2):t+ [c>=d i>=j]
          call dgemm('n','n',tred,nor,nvr,0.5E0_realk,w0,tred,w2,nvr,0.0E0_realk,w3,tred)
 
@@ -993,7 +919,7 @@ module cc_tools_module
          !(w0):I- [alpha<=gamma c<=d] <= (w2):I- [alpha<=gamma c d]
          call get_I_cged(w0,w2,tred,nv)
          !(w2)tmi
-         call tensor_gather(1.0E0_realk,tmi,0.0E0_realk,w2,(i8*nor)*nvr,oo=[2,1],wrk=buf,iwrk=nbuf)
+         call tensor_gather(tmi,w2,order=[2,1],buf=buf)
          !(w3.2):sigma- [alpha<=gamma i<=j] = (w2):I- [alpha<=gamma c>=d] * (w2):t- [c>=d i>=j]
          call dgemm('n','n',tred,nor,nvr,0.5E0_realk,w0,tred,w2,nvr,0.0E0_realk,w3(tred*nor+1),tred)
 
@@ -1376,11 +1302,14 @@ module cc_tools_module
       integer(kind=ls_mpik) :: mode
       integer(kind=long)    :: o2v2
       logical               :: rest_o2_occ, rest_sio4,qu
+      type(buffer_spec)     :: buf
+      type(tensor)          :: tmp
 #ifdef VAR_PTR_RESHAPE
       real(realk), pointer, contiguous  :: h1(:,:,:,:), t1(:,:,:), h(:)
 #else
       real(realk), pointer  :: h1(:,:,:,:), t1(:,:,:), h(:)
 #endif
+      real(realk), pointer  :: dataptr(:), sio4ptr(:)
       !$ integer, external  :: omp_get_thread_num,omp_get_num_threads,omp_get_max_threads
 !{`DIL:
      character(256):: tcs
@@ -1744,13 +1673,13 @@ module cc_tools_module
                call squareup_block_triangular_squarematrix(w2,nv,no,do_block_transpose = .true.)
 
                if(s==4.or.s==3)then
+                  om_ptr => tensor_get_data_ptr(omega)
                   if( present(order) )then
-                     call array_reorder_4d(scaleitby,w2,nv,nv,no,no,order,1.0E0_realk,omega%elm1)
+                     call array_reorder_4d(scaleitby,w2,nv,nv,no,no,order,1.0E0_realk,om_ptr)
                   else
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
-                     call assign_in_subblocks(omega%elm1,'+',w2,o2v2,scal2=scaleitby)
+                     call assign_in_subblocks(om_ptr,'+',w2,o2v2,scal2=scaleitby)
 #else
-                     om_ptr => omega%elm1
                      call daxpy(o2v2,scaleitby,w2,1,om_ptr,1)
 #endif
                   endif
@@ -1759,17 +1688,22 @@ module cc_tools_module
                   if( .not.alloc_in_dummy.and.lock_outside )call tensor_lock_wins(omega,'s',mode)
                   call dscal(o2v2,scaleitby,w2,1)
                   call time_start_phase(PHASE_COMM, at=twork)
-                  call tensor_add(omega,1.0E0_realk,w2,wrk=w3,iwrk=s3)
+                  call tensor_buffer_spec_init(buf,wrk=w3)
+                  call tensor_assoc(tmp,w2,[nv,nv,no,no])
+                  call tensor_add(omega,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
+                  call tensor_deassoc(tmp)
+                  call tensor_buffer_spec_free(buf)
                   call time_start_phase(PHASE_WORK, at=tcomm)
 #endif
                endif
             else
+               om_ptr => tensor_get_data_ptr(omega)
 #ifdef VAR_LSDEBUG
                if(s/=4)call lsquit("ERROR(combine_and_transform_sigma): not implemented for other schemes than 4",-1)
                if(s/=4)call lsquit("ERROR(combine_and_transform_sigma): only implemented for pairs for now",-1)
 #endif
                pos1 = 1
-               call array_reorder_2d(scaleitby,w2(pos1:nv*nv+pos1-1),nv,nv,[2,1],1.0E0_realk,omega%elm1)
+               call array_reorder_2d(scaleitby,w2(pos1:nv*nv+pos1-1),nv,nv,[2,1],1.0E0_realk,om_ptr)
 
             endif
          endif
@@ -1792,7 +1726,7 @@ module cc_tools_module
             if( lock_outside .and. (s==2.or.s==1) )then
                call time_start_phase(PHASE_COMM, at=twork)
                if( alloc_in_dummy )then
-                  call lsmpi_win_flush(omega%wi(1),local=.true.)
+                  call tensor_flush_win(omega,local=.true.)
                else
                   call tensor_unlock_wins(omega,.true.)
                endif
@@ -1843,13 +1777,13 @@ module cc_tools_module
                if(.not.rest_o2_occ)then
                   call squareup_block_triangular_squarematrix(w2,nv,no,do_block_transpose = .true.)
                   if(s==4.or.s==3)then
+                     om_ptr => tensor_get_data_ptr(omega)
                      if( present(order) )then
-                        call array_reorder_4d(scaleitby,w2,nv,nv,no,no,order,1.0E0_realk,omega%elm1)
+                        call array_reorder_4d(scaleitby,w2,nv,nv,no,no,order,1.0E0_realk,om_ptr)
                      else
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
-                        call assign_in_subblocks(omega%elm1,'+',w2,o2v2,scal2=scaleitby)
+                        call assign_in_subblocks(om_ptr,'+',w2,o2v2,scal2=scaleitby)
 #else
-                        om_ptr => omega%elm1
                         call daxpy(o2v2,scaleitby,w2,1,om_ptr,1)
 #endif
                      endif
@@ -1860,10 +1794,15 @@ module cc_tools_module
                      call dscal(o2v2,scaleitby,w2,1)
 #endif
                      call time_start_phase(PHASE_COMM, at=twork)
-                     call tensor_add(omega,1.0E0_realk,w2,wrk=w3,iwrk=s3)
+                     call tensor_buffer_spec_init(buf,wrk=w3)
+                     call tensor_assoc(tmp,w2,[nv,nv,no,no])
+                     call tensor_add(omega,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
+                     call tensor_deassoc(tmp)
+                     call tensor_buffer_spec_free(buf)
                      call time_start_phase(PHASE_WORK, at=tcomm)
                   endif
                else
+                  om_ptr => tensor_get_data_ptr(omega)
 #ifdef VAR_LSDEBUG
                   if(s/=4)call lsquit("ERROR(combine_and_transform_sigma)not implemented&
                      & for other schemes than 4",-1)
@@ -1871,7 +1810,7 @@ module cc_tools_module
                      & for pairs for now",-1)
 #endif
                   pos1 = 1
-                  call array_reorder_2d(scaleitby,w2(pos1:nv*nv+pos1-1),nv,nv,[2,1],1.0E0_realk,omega%elm1)
+                  call array_reorder_2d(scaleitby,w2(pos1:nv*nv+pos1-1),nv,nv,[2,1],1.0E0_realk,om_ptr)
                endif
             endif
          endif
@@ -1887,7 +1826,7 @@ module cc_tools_module
          if(lock_outside.and.(s==2.or.s==1))then
             call time_start_phase(PHASE_COMM, at=twork)
             if( alloc_in_dummy )then
-               call lsmpi_win_flush(omega%wi(1),local=.true.)
+               call tensor_flush_win(omega,local=.true.)
             else
                call tensor_unlock_wins(omega,.true.)
             endif
@@ -1898,7 +1837,8 @@ module cc_tools_module
          call dgemm('t','n',no2,nor*full1,full2,1.0E0_realk,xocc(fg+goffs),nb,w2,full2,0.0E0_realk,w3,no2)
          !transform alpha -> a , order is now sigma [ k l i j]
          if( rest_sio4 )then
-            call dgemm('t','t',no2,no2*nor,full1,1.0E0_realk,xocc(fa),nb,w3,nor*no2,1.0E0_realk,sio4%elm1,no2)
+            sio4ptr => tensor_get_data_ptr(sio4)
+            call dgemm('t','t',no2,no2*nor,full1,1.0E0_realk,xocc(fa),nb,w3,nor*no2,1.0E0_realk,sio4ptr,no2)
          else
             select case(s)
 #ifdef VAR_MPI
@@ -1937,12 +1877,16 @@ module cc_tools_module
             case(2)
                call dgemm('t','t',no2,no2*nor,full1,1.0E0_realk,xocc(fa),nb,w3,nor*no2,0.0E0_realk,w2,no2)
 
-               call squareup_block_triangular_squarematrix(w2,no,no,do_block_transpose = .true.)
+               call squareup_block_triangular_squarematrix(w2,no2,no2,do_block_transpose = .true.)
                if( lock_outside .and..not. alloc_in_dummy )call tensor_lock_wins(sio4,'s',mode)
                call time_start_phase(PHASE_COMM, at=twork)
-               call tensor_add(sio4,1.0E0_realk,w2,wrk=w3,iwrk=s3)
+               call tensor_buffer_spec_init(buf,wrk=w3)
+               call tensor_assoc(tmp,w2,[no2,no2,no,no])
+               call tensor_add(sio4,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
+               call tensor_deassoc(tmp)
+               call tensor_buffer_spec_free(buf)
                if( alloc_in_dummy )then
-                  call lsmpi_win_flush(sio4%wi(1),local=.true.)
+                  call tensor_flush_win(sio4,local=.true.)
                else
                   if( lock_outside )call tensor_unlock_wins(sio4,.true.)
                endif
@@ -1953,11 +1897,12 @@ module cc_tools_module
 #ifdef VAR_PTR_RESHAPE
                t1(1:no2,1:no2,1:nor)     => w2
                !this is a workaround for PGI 15.5 and 15.7
-               h => sio4%elm1
+               h => tensor_get_data_ptr(sio4)
                h1(1:no,1:no,1:no2,1:no2) => h
 #elif defined(COMPILER_UNDERSTANDS_FORTRAN_2003)
+               h => tensor_get_data_ptr(sio4)
                call c_f_pointer(c_loc(w2(1)),t1,[no2,no2,nor])
-               call c_f_pointer(c_loc(sio4%elm1(1)),h1,[no,no,no2,no2])
+               call c_f_pointer(c_loc(h(1)),h1,[no,no,no2,no2])
 #else
                call lsquit('ERROR(combine_and_transform_sigma): unable to reshape pointers!',-1)
 #endif
@@ -1992,7 +1937,8 @@ module cc_tools_module
 
             !transform alpha -> k, order is now sigma[k l i j]
             if( rest_sio4 )then
-               call dgemm('t','t',no2,no2*nor,full1T,1.0E0_realk,xocc(l2),nb,w3,nor*no2,1.0E0_realk,sio4%elm1,no2)
+               sio4ptr => tensor_get_data_ptr(sio4)
+               call dgemm('t','t',no2,no2*nor,full1T,1.0E0_realk,xocc(l2),nb,w3,nor*no2,1.0E0_realk,sio4ptr,no2)
             else
                select case(s)
 #ifdef VAR_MPI
@@ -2033,9 +1979,13 @@ module cc_tools_module
                   call squareup_block_triangular_squarematrix(w2,no,no,do_block_transpose = .true.)
                   call time_start_phase(PHASE_COMM, at=twork)
                   if( lock_outside .and..not. alloc_in_dummy )call tensor_lock_wins(sio4,'s',mode)
-                  call tensor_add(sio4,1.0E0_realk,w2,wrk=w3,iwrk=s3)
+                  call tensor_buffer_spec_init(buf,wrk=w3)
+                  call tensor_assoc(tmp,w2,[no2,no2,no,no])
+                  call tensor_add(sio4,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
+                  call tensor_buffer_spec_free(buf)
+                  call tensor_deassoc(tmp)
                   if(alloc_in_dummy)then
-                     call lsmpi_win_flush(sio4%wi(1),local=.true.)
+                     call tensor_flush_win(sio4,local=.true.)
                   else
                      if( lock_outside )call tensor_unlock_wins(sio4,.true.)
                   endif
@@ -2046,11 +1996,12 @@ module cc_tools_module
 #ifdef VAR_PTR_RESHAPE
                   t1(1:no2,1:no2,1:nor)     => w2
                   !this is a workaround for PGI 15.5 and 15.7
-                  h => sio4%elm1
+                  h => tensor_get_data_ptr(sio4)
                   h1(1:no,1:no,1:no2,1:no2) => h
 #elif defined(COMPILER_UNDERSTANDS_FORTRAN_2003)
+                  h => tensor_get_data_ptr(sio4)
                   call c_f_pointer(c_loc(w2(1)),t1,[no2,no2,nor])
-                  call c_f_pointer(c_loc(sio4%elm1(1)),h1,[no,no,no2,no2])
+                  call c_f_pointer(c_loc(h(1)),h1,[no,no,no2,no2])
 #else
                   call lsquit('ERROR(combine_and_transform_sigma): unable to reshape pointers!',-1)
 #endif
@@ -2386,7 +2337,7 @@ module cc_tools_module
       integer(kind=8) :: o2v2,pos1,pos2,i,j,pos
       logical :: traf,np
       integer :: o(4)
-      real(realk), pointer :: om_ptr(:)
+      real(realk), pointer :: om_ptr(:), si_ptr(:), t2_ptr(:)
 !{`DIL:
      character(256):: tcs
 #ifdef VAR_MPI
@@ -2437,19 +2388,21 @@ module cc_tools_module
       ! do contraction
       if((s==4.or.s==3).and.traf)then
 
+         om_ptr => tensor_get_data_ptr(om2)
+         si_ptr => tensor_get_data_ptr(sio4)
+         t2_ptr => tensor_get_data_ptr(t2)
 
          w1=0.0E0_realk
-         call dgemm('n','n',tl,nor,no*no,0.5E0_realk,t2%elm1(fai),nv*nv,sio4%elm1,no*no,0.0E0_realk,w1(fai),nv*nv)
+         call dgemm('n','n',tl,nor,no*no,0.5E0_realk,t2_ptr(fai),nv*nv,si_ptr,no*no,0.0E0_realk,w1(fai),nv*nv)
          
          call squareup_block_triangular_squarematrix(w1,nv,no,do_block_transpose = .true.)
 
          if(present(order))then
-            call array_reorder_4d(1.0E0_realk,w1,nv,nv,no,no,order,1.0E0_realk,om2%elm1)
+            call array_reorder_4d(1.0E0_realk,w1,nv,nv,no,no,order,1.0E0_realk,om_ptr)
          else
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
-            call assign_in_subblocks(om2%elm1,'+',w1,o2v2)
+            call assign_in_subblocks(om2_ptr,'+',w1,o2v2)
 #else
-            om_ptr => om2%elm1
             call daxpy(o2v2,1.0E0_realk,w1,1,om_ptr,1)
 #endif
          endif
@@ -2850,12 +2803,15 @@ module cc_tools_module
       integer :: atomI,atomJ,atomA,atomB
       !> energy reals
       real(realk) :: energy_tmp_1, energy_tmp_2
-      real(realk), pointer :: t1p(:,:), t2p(:,:,:,:), inp(:,:,:,:)
+      real(realk), pointer :: t1p(:,:), t2p(:,:,:,:), inp(:,:,:,:), h(:)
 
       ! Pointer to avoid OMP problems:
-      inp => integral%elm4(:,:,:,:)
-      t2p => t2%elm4(:,:,:,:)
-      t1p => t1%elm2(:,:)
+      h => tensor_get_data_ptr(integral)
+      inp(1:nv,1:nv,1:no,1:no) => h
+      h => tensor_get_data_ptr(t2)
+      t2p(1:nv,1:nv,1:no,1:no) => h
+      h => tensor_get_data_ptr(t1)
+      t1p(1:nv,1:no)           => h
 
       ! Get occupied partitioning energy:
       if (.not.DECinfo%OnlyVirtPart) then
@@ -2897,7 +2853,8 @@ module cc_tools_module
 
          ! reorder from (a,b,i,j) to (a,b,j,i)
          call tensor_reorder(integral,[1,2,4,3])
-         inp => integral%elm4(:,:,:,:)
+         h => tensor_get_data_ptr(integral)
+         inp(1:nv,1:nv,1:no,1:no) => h
 
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,atomI,j,atomJ,a,b,energy_tmp_1,energy_tmp_2),&
          !$OMP REDUCTION(+:tmp_fragener),&
@@ -2943,7 +2900,8 @@ module cc_tools_module
 
          ! reorder from (a,b,j,i) to (a,b,i,j)
          call tensor_reorder(integral,[1,2,4,3])
-         inp => integral%elm4(:,:,:,:)
+         h => tensor_get_data_ptr(integral)
+         inp(1:nv,1:nv,1:no,1:no) => h
 
       end if
       if (.not.DECinfo%OnlyOccPart) then
@@ -2985,7 +2943,8 @@ module cc_tools_module
 
          ! reorder from (a,b,i,j) to (a,b,j,i)
          call tensor_reorder(integral,[1,2,4,3])
-         inp => integral%elm4(:,:,:,:)
+         h => tensor_get_data_ptr(integral)
+         inp(1:nv,1:nv,1:no,1:no) => h
 
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,atomA,j,atomB,a,b,energy_tmp_1,energy_tmp_2),&
          !$OMP REDUCTION(+:tmp_fragener),&
@@ -3067,12 +3026,15 @@ module cc_tools_module
       integer :: i,j,a,b,atomI,atomJ
       !> energy reals
       real(realk) :: energy_tmp_1, energy_tmp_2
-      real(realk), pointer :: t1p(:,:), t2p(:,:,:,:), inp(:,:,:,:)
+      real(realk), pointer :: t1p(:,:), t2p(:,:,:,:), inp(:,:,:,:), h(:)
 
       ! Pointer to avoid OMP problems:
-      inp => integral%elm4(:,:,:,:)
-      t2p => t2%elm4(:,:,:,:)
-      t1p => t1%elm2(:,:)
+      h => tensor_get_data_ptr(integral)
+      inp(1:nv,1:nv,1:no,1:no) => h
+      h => tensor_get_data_ptr(t2)
+      t2p(1:nv,1:nv,1:no,1:no) => h
+      h => tensor_get_data_ptr(t1)
+      t1p(1:nv,1:no)           => h
 
       ! Get occupied partitioning energy:
       if (.not.DECinfo%OnlyVirtPart) then
@@ -3108,7 +3070,8 @@ module cc_tools_module
 
          ! reorder from (a,b,i,j) to (a,b,j,i)
          call tensor_reorder(integral,[1,2,4,3])
-         inp => integral%elm4(:,:,:,:)
+         h => tensor_get_data_ptr(integral)
+         inp(1:nv,1:nv,1:no,1:no) => h
 
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,atomI,j,atomJ,a,b,energy_tmp_1,energy_tmp_2),&
          !$OMP REDUCTION(+:tmp_fragener),&
@@ -3148,7 +3111,8 @@ module cc_tools_module
 
          ! reorder from (a,b,j,i) to (a,b,i,j)
          call tensor_reorder(integral,[1,2,4,3])
-         inp => integral%elm4(:,:,:,:)
+         h => tensor_get_data_ptr(integral)
+         inp(1:nv,1:nv,1:no,1:no) => h
 
       end if
       if (.not.DECinfo%OnlyOccPart) then
@@ -3184,7 +3148,8 @@ module cc_tools_module
 
          ! reorder from (a,b,i,j) to (a,b,j,i)
          call tensor_reorder(integral,[1,2,4,3])
-         inp => integral%elm4(:,:,:,:)
+         h => tensor_get_data_ptr(integral)
+         inp(1:nv,1:nv,1:no,1:no) => h
 
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,atomI,j,atomJ,a,b,energy_tmp_1,energy_tmp_2),&
          !$OMP REDUCTION(+:tmp_fragener),&
@@ -3263,12 +3228,16 @@ module cc_tools_module
       integer :: i,j,a,b,atomI
       !> energy reals
       real(realk) :: energy_tmp_1, energy_tmp_2
+      real(realk), pointer :: h(:)
       real(realk), pointer :: t1p(:,:), t2p(:,:,:,:), inp(:,:,:,:)
 
       ! Pointer to avoid OMP problems:
-      inp => integral%elm4(:,:,:,:)
-      t2p => t2%elm4(:,:,:,:)
-      t1p => t1%elm2(:,:)
+      h => tensor_get_data_ptr(integral)
+      inp(1:nvirt,1:nvirt,1:nocc,1:nocc) => h
+      h => tensor_get_data_ptr(t2)
+      t2p(1:nvirt,1:nvirt,1:nocc,1:nocc) => h
+      h => tensor_get_data_ptr(t1)
+      t1p(1:nvirt,1:nocc)                => h
 
       ! Get occupied partitioning energy:
       if (.not.DECinfo%OnlyVirtPart) then
@@ -3303,7 +3272,8 @@ module cc_tools_module
 
          ! reorder from (a,b,i,j) to (a,b,j,i)
          call tensor_reorder(integral,[1,2,4,3])
-         inp => integral%elm4(:,:,:,:)
+         h => tensor_get_data_ptr(integral)
+         inp(1:nvirt,1:nvirt,1:nocc,1:nocc) => h
 
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,atomI,j,a,b,energy_tmp_1,energy_tmp_2),&
          !$OMP REDUCTION(+:tmp_fragener),&
@@ -3336,7 +3306,8 @@ module cc_tools_module
 
          ! reorder from (a,b,j,i) to (a,b,i,j)
          call tensor_reorder(integral,[1,2,4,3])
-         inp => integral%elm4(:,:,:,:)
+         h => tensor_get_data_ptr(integral)
+         inp(1:nvirt,1:nvirt,1:nocc,1:nocc) => h
       end if
       if (.not.DECinfo%OnlyOccPart) then
          tmp_fragener=0.0e0_realk
@@ -3370,7 +3341,8 @@ module cc_tools_module
 
          ! reorder from (a,b,i,j) to (a,b,j,i)
          call tensor_reorder(integral,[1,2,4,3])
-         inp => integral%elm4(:,:,:,:)
+         h => tensor_get_data_ptr(integral)
+         inp(1:nvirt,1:nvirt,1:nocc,1:nocc) => h
 
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,atomI,j,a,b,energy_tmp_1,energy_tmp_2),&
          !$OMP REDUCTION(+:tmp_fragener),&
@@ -3436,6 +3408,7 @@ module cc_tools_module
       integer :: i,j,a,b,atomI,atomJ
       !> energy reals
       real(realk) :: energy_tmp, energy_res_cou, energy_res_exc
+      real(realk), pointer :: t2(:,:,:,:), t2pt(:,:,:,:), h(:)
 
       ! *************************************************************
       ! ************** do energy for full molecule ******************
@@ -3444,6 +3417,11 @@ module cc_tools_module
       ! ***********************
       !   do E[4] energy part
       ! ***********************
+
+      h => tensor_get_data_ptr(ccsd_doubles)
+      t2(1:nvirt,1:nvirt,1:nocc,1:nocc) => h
+      h => tensor_get_data_ptr(ccsdpt_doubles)
+      t2pt(1:nvirt,1:nvirt,1:nocc,1:nocc) => h
 
       ! ***note: we only run over nval (which might be equal to nocc_tot if frozencore = .false.)
       ! so we only assign orbitals for the space in which the core orbitals (the offset) are omited
@@ -3455,7 +3433,7 @@ module cc_tools_module
          ccsdpt_e4 = 0.0E0_realk
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,atomI,j,atomJ,a,b,energy_tmp), &
          !$OMP REDUCTION(+:energy_res_cou,eccsdpt_cou_occ), &
-         !$OMP SHARED(ccsd_doubles,ccsdpt_doubles,nocc,nvirt,occ_orbitals,offset)
+         !$OMP SHARED(t2,t2pt,nocc,nvirt,occ_orbitals,offset)
          do j=1,nocc
             atomJ = occ_orbitals(j+offset)%CentralAtom
             do i=1,nocc
@@ -3464,7 +3442,7 @@ module cc_tools_module
                do b=1,nvirt
                   do a=1,nvirt
 
-                     energy_tmp = ccsd_doubles%elm4(a,b,i,j) * ccsdpt_doubles%elm4(a,b,i,j)
+                     energy_tmp = t2(a,b,i,j) * t2pt(a,b,i,j)
                      eccsdpt_cou_occ(AtomI,AtomJ) = eccsdpt_cou_occ(AtomI,AtomJ) + energy_tmp
                      energy_res_cou = energy_res_cou + energy_tmp
 
@@ -3480,7 +3458,7 @@ module cc_tools_module
 
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,atomI,j,atomJ,a,b,energy_tmp), &
          !$OMP REDUCTION(+:energy_res_exc,eccsdpt_exc), &
-         !$OMP SHARED(ccsd_doubles,ccsdpt_doubles,nocc,nvirt,occ_orbitals,offset)
+         !$OMP SHARED(t2,t2pt,nocc,nvirt,occ_orbitals,offset)
          do j=1,nocc
             atomJ = occ_orbitals(j+offset)%CentralAtom
             do i=1,nocc
@@ -3489,7 +3467,7 @@ module cc_tools_module
                do b=1,nvirt
                   do a=1,nvirt
 
-                     energy_tmp = ccsd_doubles%elm4(a,b,i,j) * ccsdpt_doubles%elm4(a,b,i,j)
+                     energy_tmp = t2(a,b,i,j) * t2pt(a,b,i,j)
                      eccsdpt_exc(AtomI,AtomJ) = eccsdpt_exc(AtomI,AtomJ) + energy_tmp
                      energy_res_exc = energy_res_exc + energy_tmp
 
@@ -3527,7 +3505,7 @@ module cc_tools_module
          ccsdpt_e4 = 0.0E0_realk
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,atomI,j,atomJ,a,b,energy_tmp), &
          !$OMP REDUCTION(+:energy_res_cou,eccsdpt_cou_virt), &
-         !$OMP SHARED(ccsd_doubles,ccsdpt_doubles,nocc,nvirt,virt_orbitals)
+         !$OMP SHARED(t2,t2pt,nocc,nvirt,virt_orbitals,offset)
          do b=1,nvirt
             atomJ = virt_orbitals(b)%CentralAtom
             do a=1,nvirt
@@ -3536,7 +3514,7 @@ module cc_tools_module
                do j=1,nocc
                   do i=1,nocc
 
-                     energy_tmp = ccsd_doubles%elm4(a,b,i,j) * ccsdpt_doubles%elm4(a,b,i,j)
+                     energy_tmp = t2(a,b,i,j) * t2pt(a,b,i,j)
                      eccsdpt_cou_virt(AtomI,AtomJ) = eccsdpt_cou_virt(AtomI,AtomJ) + energy_tmp
                      energy_res_cou = energy_res_cou + energy_tmp
 
@@ -3552,7 +3530,7 @@ module cc_tools_module
 
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,atomI,j,atomJ,a,b,energy_tmp), &
          !$OMP REDUCTION(+:energy_res_exc,eccsdpt_exc), &
-         !$OMP SHARED(ccsd_doubles,ccsdpt_doubles,nocc,nvirt,virt_orbitals)
+         !$OMP SHARED(t2,t2pt,nocc,nvirt,virt_orbitals,offset)
          do b=1,nvirt
             atomJ = virt_orbitals(b)%CentralAtom
             do a=1,nvirt
@@ -3561,7 +3539,7 @@ module cc_tools_module
                do j=1,nocc
                   do i=1,nocc
 
-                     energy_tmp = ccsd_doubles%elm4(a,b,i,j) * ccsdpt_doubles%elm4(a,b,i,j)
+                     energy_tmp = t2(a,b,i,j) * t2pt(a,b,i,j)
                      eccsdpt_exc(AtomI,AtomJ) = eccsdpt_exc(AtomI,AtomJ) + energy_tmp
                      energy_res_exc = energy_res_exc + energy_tmp
 
@@ -3625,6 +3603,12 @@ module cc_tools_module
       integer :: i,a,AtomI,AtomA
       !> tmp energy real
       real(realk) :: energy_tmp
+      real(realk), pointer :: t1(:,:), t1pt(:,:), h(:)
+
+      h => tensor_get_data_ptr(ccsd_singles)
+      t1(1:nvirt,1:nocc) => h
+      h => tensor_get_data_ptr(ccsdpt_singles)
+      t1pt(1:nvirt,1:nocc) => h
 
       ! ***********************
       !   do E[5] energy part
@@ -3633,14 +3617,14 @@ module cc_tools_module
       ccsdpt_e5 = 0.0_realk
       energy_tmp = 0.0e0_realk
       !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,a,energy_tmp,AtomI,AtomA),&
-      !$OMP SHARED(ccsd_singles,ccsdpt_singles,nocc,nvirt,offset,occ_orbitals,unocc_orbitals),&
+      !$OMP SHARED(t1,t1pt,nocc,nvirt,offset,occ_orbitals,unocc_orbitals),&
       !$OMP REDUCTION(+:ccsdpt_e5),REDUCTION(+:e5_occ)
       do i=1,nocc
          AtomI = occ_orbitals(i+offset)%secondaryatom
          do a=1,nvirt
             AtomA = unocc_orbitals(a)%secondaryatom
 
-            energy_tmp = ccsd_singles%elm2(a,i) * ccsdpt_singles%elm2(a,i)
+            energy_tmp = t1(a,i) * t1pt(a,i)
             e5_occ(AtomA,AtomI) = e5_occ(AtomA,AtomI) + energy_tmp
             ! Important to update both (AtomI,AtomA) and (AtomA,AtomI) 
             e5_occ(AtomI,AtomA) = e5_occ(AtomA,AtomI)
@@ -3689,6 +3673,8 @@ module cc_tools_module
       integer :: i,j,a,b,atomI,atomJ
       !> energy reals
       real(realk) :: energy_tmp, energy_res_cou, energy_res_exc
+      real(realk), pointer :: t2(:,:,:,:), t2pt(:,:,:,:), h(:)
+
 
       ! *************************************************************
       ! ************** do energy for full molecule ******************
@@ -3701,6 +3687,11 @@ module cc_tools_module
       ! ***note: we only run over nval (which might be equal to nocc_tot if frozencore = .false.)
       ! so we only assign orbitals for the space in which the core orbitals (the offset) are omited
 
+      h => tensor_get_data_ptr(ccsd_doubles)
+      t2(1:nvirt,1:nvirt,1:nocc,1:nocc) => h
+      h => tensor_get_data_ptr(ccsdpt_doubles)
+      t2pt(1:nvirt,1:nvirt,1:nocc,1:nocc) => h
+
       if (.not.DECinfo%OnlyVirtPart) then
          eccsdpt_exc = 0.0_realk
          energy_res_cou = 0.0E0_realk
@@ -3708,7 +3699,7 @@ module cc_tools_module
          ccsdpt_e4 = 0.0E0_realk
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,atomI,j,atomJ,a,b,energy_tmp), &
          !$OMP REDUCTION(+:energy_res_cou,eccsdpt_cou_occ), &
-         !$OMP SHARED(ccsd_doubles,ccsdpt_doubles,nocc,nvirt,occ_orbitals,offset)
+         !$OMP SHARED(t2,t2pt,nocc,nvirt,occ_orbitals,offset)
          do j=1,nocc
             do i=1,nocc
                atomI = occ_orbitals(i+offset)%CentralAtom
@@ -3716,7 +3707,7 @@ module cc_tools_module
                do b=1,nvirt
                   do a=1,nvirt
 
-                     energy_tmp = ccsd_doubles%elm4(a,b,i,j) * ccsdpt_doubles%elm4(a,b,i,j)
+                     energy_tmp = t2(a,b,i,j) * t2pt(a,b,i,j)
                      eccsdpt_cou_occ(AtomI,AtomI) = eccsdpt_cou_occ(AtomI,AtomI) + energy_tmp
                      energy_res_cou = energy_res_cou + energy_tmp
 
@@ -3732,7 +3723,7 @@ module cc_tools_module
 
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,atomI,j,atomJ,a,b,energy_tmp), &
          !$OMP REDUCTION(+:energy_res_exc,eccsdpt_exc), &
-         !$OMP SHARED(ccsd_doubles,ccsdpt_doubles,nocc,nvirt,occ_orbitals,offset)
+         !$OMP SHARED(t2,t2pt,nocc,nvirt,occ_orbitals,offset)
          do j=1,nocc
             do i=1,nocc
                atomI = occ_orbitals(i+offset)%CentralAtom
@@ -3740,7 +3731,7 @@ module cc_tools_module
                do b=1,nvirt
                   do a=1,nvirt
 
-                     energy_tmp = ccsd_doubles%elm4(a,b,i,j) * ccsdpt_doubles%elm4(a,b,i,j)
+                     energy_tmp = t2(a,b,i,j) * t2pt(a,b,i,j)
                      eccsdpt_exc(AtomI,AtomI) = eccsdpt_exc(AtomI,AtomI) + energy_tmp
                      energy_res_exc = energy_res_exc + energy_tmp
 
@@ -3767,7 +3758,7 @@ module cc_tools_module
          ccsdpt_e4 = 0.0E0_realk
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,atomI,j,a,b,energy_tmp), &
          !$OMP REDUCTION(+:energy_res_cou,eccsdpt_cou_virt), &
-         !$OMP SHARED(ccsd_doubles,ccsdpt_doubles,nocc,nvirt,virt_orbitals)
+         !$OMP SHARED(t2,t2pt,nocc,nvirt,virt_orbitals)
          do b=1,nvirt
             do a=1,nvirt
                atomI = virt_orbitals(a)%CentralAtom
@@ -3775,7 +3766,7 @@ module cc_tools_module
                do j=1,nocc
                   do i=1,nocc
        
-                     energy_tmp = ccsd_doubles%elm4(a,b,i,j) * ccsdpt_doubles%elm4(a,b,i,j)
+                     energy_tmp = t2(a,b,i,j) * t2pt(a,b,i,j)
                      eccsdpt_cou_virt(AtomI,AtomI) = eccsdpt_cou_virt(AtomI,AtomI) + energy_tmp
                      energy_res_cou = energy_res_cou + energy_tmp
        
@@ -3791,7 +3782,7 @@ module cc_tools_module
        
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,atomI,j,a,b,energy_tmp), &
          !$OMP REDUCTION(+:energy_res_exc,eccsdpt_exc), &
-         !$OMP SHARED(ccsd_doubles,ccsdpt_doubles,nocc,nvirt,virt_orbitals)
+         !$OMP SHARED(t2,t2pt,nocc,nvirt,virt_orbitals)
          do b=1,nvirt
             do a=1,nvirt
                atomI = virt_orbitals(a)%CentralAtom
@@ -3799,7 +3790,7 @@ module cc_tools_module
                do j=1,nocc
                   do i=1,nocc
        
-                     energy_tmp = ccsd_doubles%elm4(a,b,i,j) * ccsdpt_doubles%elm4(a,b,i,j)
+                     energy_tmp = t2(a,b,i,j) * t2pt(a,b,i,j)
                      eccsdpt_exc(AtomI,AtomI) = eccsdpt_exc(AtomI,AtomI) + energy_tmp
                      energy_res_exc = energy_res_exc + energy_tmp
        
@@ -3850,22 +3841,28 @@ module cc_tools_module
       integer :: i,a,AtomI,AtomA
       !> tmp energy real
       real(realk) :: energy_tmp
+      real(realk), pointer :: t1(:,:), t1pt(:,:), h(:)
 
       ! ***********************
       !   do E[5] energy part
       ! ***********************
 
+      h => tensor_get_data_ptr(ccsd_singles)
+      t1(1:nvirt,1:nocc) => h
+      h => tensor_get_data_ptr(ccsdpt_singles)
+      t1pt(1:nvirt,1:nocc) => h
+
       if (.not.DECinfo%OnlyVirtPart) then
          ccsdpt_e5 = 0.0_realk
          energy_tmp = 0.0e0_realk
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,a,energy_tmp,AtomI),&
-         !$OMP SHARED(ccsd_singles,ccsdpt_singles,nocc,nvirt,offset,occ_orbitals),&
+         !$OMP SHARED(t1,t1pt,nocc,nvirt,offset,occ_orbitals),&
          !$OMP REDUCTION(+:ccsdpt_e5),REDUCTION(+:e5_occ)
          do i=1,nocc
             AtomI = occ_orbitals(i+offset)%secondaryatom
             do a=1,nvirt
 
-               energy_tmp = ccsd_singles%elm2(a,i) * ccsdpt_singles%elm2(a,i)
+               energy_tmp = t1(a,i) * t1pt(a,i)
                e5_occ(AtomI,AtomI) = e5_occ(AtomI,AtomI) + energy_tmp
                ccsdpt_e5 = ccsdpt_e5 + energy_tmp
 
@@ -3881,13 +3878,13 @@ module cc_tools_module
          ccsdpt_e5 = 0.0_realk
          energy_tmp = 0.0e0_realk
          !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,a,energy_tmp,AtomA),&
-         !$OMP SHARED(ccsd_singles,ccsdpt_singles,nocc,nvirt,unocc_orbitals),&
+         !$OMP SHARED(t1,t1pt,nocc,nvirt,unocc_orbitals),&
          !$OMP REDUCTION(+:ccsdpt_e5),REDUCTION(+:e5_virt)
          do i=1,nocc
             do a=1,nvirt
                AtomA = unocc_orbitals(a)%secondaryatom
 
-               energy_tmp = ccsd_singles%elm2(a,i) * ccsdpt_singles%elm2(a,i)
+               energy_tmp = t1(a,i) * t1pt(a,i)
                e5_virt(AtomA,AtomA) = e5_virt(AtomA,AtomA) + energy_tmp
                ccsdpt_e5 = ccsdpt_e5 + energy_tmp
 
@@ -3915,43 +3912,49 @@ module cc_tools_module
      type(tensor), intent(inout) :: xo,xv,yo,yv
      type(tensor), intent(in)    :: fock
      type(tensor), intent(inout) :: t1fock
+     type(tensor) :: tmp,t1Dens
      logical, intent(in) :: sync
-     integer :: ord2(2), nb,no,nv
-     real(realk), pointer :: w1(:)
+     integer :: nb,no,nv
+     real(realk), pointer :: w1(:), w2(:)
 
-     nv=t1%dims(1)
-     no=t1%dims(2)
-     nb=Co%dims(1)
+     nv=tensor_get_dims_idx(t1,1)
+     no=tensor_get_dims_idx(t1,2)
+     nb=tensor_get_dims_idx(Co,1)
 
 #ifdef VAR_MPI
      ! synchronize singles data on slaves
      if(sync)call tensor_sync_replicated(t1)
 #endif
-
+     
      ! get the T1 transformation matrices
      call tensor_cp_data(Cv,yv)
      call tensor_cp_data(Cv,xv)
-     ord2 = [1,2]
-     call tensor_contract(-1.0E0_realk,Co,t1,[2],[2],1,1.0E0_realk,xv,ord2)
+     call tensor_contract(xv,'xv(Ma)+=alpha*Co(Mi)t1(ai)',Co,t1,alpha=-1.0E0_realk)
 
      call tensor_cp_data(Co,yo)
      call tensor_cp_data(Co,xo)
-     call tensor_contract(1.0E0_realk,Cv,t1,[2],[1],1,1.0E0_realk,yo,ord2)
+     call tensor_contract(yo,'yo(Mi)+=Cv(Ma)t1(ai)',Cv,t1)
 
      !ONLY USE T1 PART OF THE DENSITY MATRIX AND THE FOCK 
-     call mem_alloc(w1,nb**2)
-     call dgemm('n','n',nb,no,nv,1.0E0_realk,yv%elm1,nb,t1%elm1,nv,0.0E0_realk,t1fock%elm1,nb)
-     call dgemm('n','t',nb,nb,no,1.0E0_realk,t1fock%elm1,nb,xo%elm1,nb,0.0E0_realk,w1,nb)
-     call II_get_fock_mat_full(DECinfo%output,DECinfo%output,MyLsItem%setting,nb,w1,.false.,t1fock%elm1)
-     call daxpy(nb**2,1.0E0_realk,fock%elm1,1,t1fock%elm1,1)
-     call mem_dealloc(w1)
+     call tensor_init(t1Dens,[nb,nb],bg=mem_is_background_buf_init())
+     call tensor_init(tmp,[nb,no],bg=mem_is_background_buf_init())
+     call tensor_contract(tmp, 'tmp(Mi) = Cv(Ma) t1(ai)',yv,t1)
+     call tensor_contract(t1Dens,'D(MN) = tmp(Mi)Co(Ni)',tmp,xo)
+     call tensor_free(tmp)
+
+     w1 => tensor_get_data_ptr(t1Dens)
+     w2 => tensor_get_data_ptr(t1fock)
+     call II_get_fock_mat_full(DECinfo%output,DECinfo%output,MyLsItem%setting,nb,w1,.false.,w2)
+     call tensor_free(t1Dens)
+
+     call tensor_add(t1fock,1.0E0_realk,fock)
 
 #ifdef VAR_MPI
-     if( yv%itype == TT_Replicated )     call tensor_sync_replicated(yv)
-     if( xv%itype == TT_Replicated )     call tensor_sync_replicated(xv)
-     if( yo%itype == TT_Replicated )     call tensor_sync_replicated(yo)
-     if( xo%itype == TT_Replicated )     call tensor_sync_replicated(xo)
-     if( t1fock%itype == TT_Replicated ) call tensor_sync_replicated(t1fock)
+     if( tensor_is_DenseReplicated(yv) )     call tensor_sync_replicated(yv)
+     if( tensor_is_DenseReplicated(xv) )     call tensor_sync_replicated(xv)
+     if( tensor_is_DenseReplicated(yo) )     call tensor_sync_replicated(yo)
+     if( tensor_is_DenseReplicated(xo) )     call tensor_sync_replicated(xo)
+     if( tensor_is_DenseReplicated(t1fock) ) call tensor_sync_replicated(t1fock)
 #endif
    end subroutine get_t1_matrices
 

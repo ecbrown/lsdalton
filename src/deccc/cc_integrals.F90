@@ -881,7 +881,7 @@ contains
     !> number of orbitals:
     integer, intent(in) :: nb, no, nv
     !> SCF transformation matrices:
-    real(realk), pointer, intent(in) :: Co(:,:), Cv(:,:)
+    real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
     !> performed MO-based CCSD calculation ?
     logical, intent(inout) :: mo_ccsd
     !> array with packed gmo on output:
@@ -1064,7 +1064,6 @@ contains
     call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 #endif
     call time_start_phase(PHASE_WORK)
-
 
     ! ************************************************
     ! * Determine batch information for Gamma batch  *
@@ -1291,6 +1290,7 @@ contains
     ! Begin the loop over gamma batches
     !**********************************
 
+    print *,"called",nbatchesGamma,nbatchesAlpha
 
     BatchGamma: do gammaB = 1,nbatchesGamma            ! batches of AO batches
        IF(DECinfo%useIchor)THEN
@@ -1467,6 +1467,13 @@ contains
     endif
 
     call LSTIMER('get_t1_free_gmo',tcpu,twall,DECinfo%output)
+
+#ifdef VAR_MPI
+    if( .not. local)then
+       call tensor_switch_access( pgmo_diag )
+       if (nbatch>1) call tensor_switch_access( pgmo_up )
+    endif
+#endif
 
   end subroutine get_t1_free_gmo
 
@@ -1953,29 +1960,29 @@ contains
     type(tensor), intent(inout) :: pgmo_diag, pgmo_up
 
     logical :: use_bg_buf
-    character(4) :: at
+    integer(kind=4) :: at
     integer :: pgmo_dims
 
     use_bg_buf = mem_is_background_buf_init()
 
     ! define type of array:
     if (local_moccsd) then
-       at = 'RTAR'
+       at = TT_TiledReplicatedTensor
     else 
-       at = 'TDAR'
+       at = TT_TiledDistributedTensor
     end if
 
     ! Declare one array for the diagonal batches:
     pgmo_dims = ntot*(ntot+1)*dimMO*(dimMO+1)/4
-    call tensor_minit(pgmo_diag,[pgmo_dims,Nbat],2,local=mpi,atype=at,tdims=[pgmo_dims,1], &
+    call tensor_minit(pgmo_diag,[pgmo_dims,Nbat],local=mpi,Ttype=at,tdim=[pgmo_dims,1], &
        & bg=use_bg_buf)
     call tensor_zero(pgmo_diag)
 
     ! Declare one array for the upper diagonal batches if necesarry
     if (Nbat>1) then
       pgmo_dims = ntot*(ntot+1)*dimMO*dimMO/2
-      call tensor_minit(pgmo_up,[pgmo_dims,Nbat*(Nbat-1)/2],2,local=mpi,atype=at, &
-         & tdims=[pgmo_dims,1], bg=use_bg_buf)
+      call tensor_minit(pgmo_up,[pgmo_dims,Nbat*(Nbat-1)/2],local=mpi,Ttype=at, &
+         & tdim=[pgmo_dims,1], bg=use_bg_buf)
       call tensor_zero(pgmo_up)
     end if
 
@@ -2152,6 +2159,8 @@ contains
 
     integer :: s, r, rs, q, ibatch, ipack, nnod
     integer(kind=long) :: ncopy
+    real(realk), pointer :: t(:), t2d(:,:)
+    integer :: d(2)
 
     nnod = 1
 #ifdef VAR_MPI
@@ -2178,16 +2187,20 @@ contains
 
        ncopy = dimQ*(dimQ+1)/2 + (ntot*(ntot-1)/2 + ntot-1)*(dimQ*(dimQ+1)/2)
        ! accumulate tile
-       if (nnod>1.and.pack_gmo%itype==TT_TILED_DIST) then
+       if (nnod>1.and.tensor_is_TiledDistributed(pack_gmo)) then
           call time_start_phase(PHASE_COMM)
 #ifdef VAR_MPI
-          call tensor_acc_tile(pack_gmo,tile,w1(1:ncopy),ncopy)
+          call tensor_acc_tile(pack_gmo,int(tile),w1(1:ncopy))
 #endif
           call time_start_phase(PHASE_WORK)
        else if (nnod>1.and.tensor_is_TiledReplicated(pack_gmo)) then
-          call daxpy(ncopy,1.0E0_realk,w1,1,pack_gmo%ti(tile)%t(:),1)
+          t => tensor_local_tile_ptr(pack_gmo,tile)
+          call daxpy(ncopy,1.0E0_realk,w1,1,t,1)
        else
-          call daxpy(ncopy,1.0E0_realk,w1,1,pack_gmo%elm2(:,tile),1)
+          t => tensor_get_data_ptr(pack_gmo)
+          d = tensor_get_dims(pack_gmo)
+          t2d(1:d(1),1:d(2)) => t
+          call daxpy(ncopy,1.0E0_realk,w1,1,t2d(:,tile),1)
        end if
 
     else
@@ -2212,13 +2225,17 @@ contains
        if (nnod>1.and.tensor_is_TiledDistributed(pack_gmo)) then
           call time_start_phase(PHASE_COMM)
 #ifdef VAR_MPI
-          call tensor_acc_tile(pack_gmo,tile,w1(1:ncopy),ncopy)
+          call tensor_acc_tile(pack_gmo,int(tile),w1(1:ncopy))
 #endif
           call time_start_phase(PHASE_WORK)
        else if (nnod>1.and.tensor_is_TiledReplicated(pack_gmo)) then
-          call daxpy(ncopy,1.0E0_realk,w1,1,pack_gmo%ti(tile)%t(:),1)
+          t => tensor_local_tile_ptr(pack_gmo,tile)
+          call daxpy(ncopy,1.0E0_realk,w1,1,t,1)
        else
-          call daxpy(ncopy,1.0E0_realk,w1,1,pack_gmo%elm2(:,tile),1)
+          t => tensor_get_data_ptr(pack_gmo)
+          d = tensor_get_dims(pack_gmo)
+          t2d(1:d(1),1:d(2)) => t
+          call daxpy(ncopy,1.0E0_realk,w1,1,t2d(:,tile),1)
        end if
 
     end if
@@ -2248,8 +2265,9 @@ contains
     !> working array:
     real(realk), intent(inout) :: tmp(:)
 
-    integer :: s, r, rs, sr, q, ibat1, ibat2, ipack, nnod
+    integer :: s, r, rs, sr, q, ibat1, ibat2, ipack, nnod, d(2)
     integer(kind=long) :: ncopy
+    real(realk), pointer :: t(:), t2d(:,:)
 
     ipack  = 1
     nnod = 1
@@ -2266,13 +2284,17 @@ contains
        if (nnod>1.and.tensor_is_TiledDistributed(pack_gmo)) then
           call time_start_phase(PHASE_COMM)
 #ifdef VAR_MPI
-          call tensor_get_tile(pack_gmo,int(tile,kind=4),tmp,ncopy)
+          call tensor_get_tile(pack_gmo,tile,tmp)
 #endif
           call time_start_phase(PHASE_WORK)
        else if (nnod>1.and.tensor_is_TiledReplicated(pack_gmo)) then
-          call dcopy(ncopy,pack_gmo%ti(tile)%t,1,tmp,1)
+          t => tensor_local_tile_ptr(pack_gmo,tile)
+          call dcopy(ncopy,t,1,tmp,1)
        else
-          call dcopy(ncopy,pack_gmo%elm2(1,tile),1,tmp,1)
+          t => tensor_get_data_ptr(pack_gmo)
+          d = tensor_get_dims(pack_gmo)
+          t2d(1:d(1),1:d(2)) => t
+          call dcopy(ncopy,t2d,1,tmp,1)
        end if
 
        !$OMP PARALLEL DO DEFAULT(NONE) SHARED(ntot,gmo,tmp,dimP,dimQ)&
@@ -2306,13 +2328,17 @@ contains
        if (nnod>1.and.tensor_is_TiledDistributed(pack_gmo)) then
           call time_start_phase(PHASE_COMM)
 #ifdef VAR_MPI
-          call tensor_get_tile(pack_gmo,int(tile,kind=4),tmp,ncopy)
+          call tensor_get_tile(pack_gmo,tile,tmp)
 #endif
           call time_start_phase(PHASE_WORK)
        else if (nnod>1.and.tensor_is_TiledReplicated(pack_gmo)) then
-          call dcopy(ncopy,pack_gmo%ti(tile)%t,1,tmp,1)
+          t => tensor_local_tile_ptr(pack_gmo,tile)
+          call dcopy(ncopy,t,1,tmp,1)
        else
-          call dcopy(ncopy,pack_gmo%elm2(1,tile),1,tmp,1)
+          t => tensor_get_data_ptr(pack_gmo)
+          d = tensor_get_dims(pack_gmo)
+          t2d(1:d(1),1:d(2)) => t
+          call dcopy(ncopy,t2d(1,tile),1,tmp,1)
        end if
 
        !$OMP PARALLEL DO DEFAULT(NONE) SHARED(ntot,gmo,tmp,dimP,dimQ)&
@@ -2394,6 +2420,10 @@ contains
     integer              :: onen,  twon,  thrn
     integer(kind=8) :: nbu
     logical         :: wake_up
+    type(tensor)    :: tmp
+    real(realk), pointer :: t1p(:),    t2p(:),    t3p(:),    t4p(:),   ltp(:)
+    real(realk), pointer :: t1p2(:,:), t2p2(:,:), t3p2(:,:), t4p2(:,:)
+    type(buffer_spec)    :: buf
     real(realk) :: tot_intloop,         tot_intloop_min,     tot_intloop_max
     real(realk) :: time_t4fg_tot_max,   time_t4fg_tot_min,   time_t4fg_tot,    time_t4fg 
     real(realk) :: time_t3fa_tot_max,   time_t3fa_tot_min,   time_t3fa_tot,    time_t3fa
@@ -2432,9 +2462,9 @@ contains
     flushing_time = time_lsmpi_win_flush
 #endif
     completely_distributed = .false.
-    wake_up       = .not.(local.or.integral%access_type == AT_ALL_ACCESS)
+    wake_up       = .not.(local.or.tensor_get_access_type(integral) == AT_All)
     if(.not.local)then
-       nbuffs         = integral%ntpm(4)
+       nbuffs         = tensor_get_ntpm_idx(integral,4)
     else
        nbuffs         = 2
     endif
@@ -2447,19 +2477,11 @@ contains
     time_cont4_tot = 0.0E0_realk
 
 
-!#ifdef VAR_PGI
     nb = tensor_get_dims_idx(trafo1,1)
     n1 = tensor_get_dims_idx(trafo1,2)
     n2 = tensor_get_dims_idx(trafo2,2)
     n3 = tensor_get_dims_idx(trafo3,2)
     n4 = tensor_get_dims_idx(trafo4,2)
-!#else
-!    nb = trafo1%get_dims_idx(1)
-!    n1 = trafo1%get_dims_idx(2)
-!    n2 = trafo2%get_dims_idx(2)
-!    n3 = trafo3%get_dims_idx(2)
-!    n4 = trafo4%get_dims_idx(2)
-!#endif
     !Get default splits, they should never be the ones used later
     n1s = get_split_scheme_0(n1)
     n2s = get_split_scheme_0(n2)
@@ -2469,31 +2491,17 @@ contains
     !If the dim in the trafo matrix corresponds to the trafo dim then the
     !segmets are set to the same lengths. Same dimensions are required to
     !have the same segmenting, therefore it may be overwritten several times
-!#ifdef VAR_PGI
-    do i = 1, integral%mode
-       if(integral%dims(i) == n1) n1s = tensor_get_tdim_idx(integral,i)
-       if(integral%dims(i) == n2) n2s = tensor_get_tdim_idx(integral,i)
-       if(integral%dims(i) == n3) n3s = tensor_get_tdim_idx(integral,i)
-       if(integral%dims(i) == n4) n4s = tensor_get_tdim_idx(integral,i)
+    do i = 1, tensor_get_mode(integral)
+       if(tensor_get_dims_idx(integral,i) == n1) n1s = tensor_get_tdim_idx(integral,i)
+       if(tensor_get_dims_idx(integral,i) == n2) n2s = tensor_get_tdim_idx(integral,i)
+       if(tensor_get_dims_idx(integral,i) == n3) n3s = tensor_get_tdim_idx(integral,i)
+       if(tensor_get_dims_idx(integral,i) == n4) n4s = tensor_get_tdim_idx(integral,i)
     enddo
     if( tensor_get_dims_idx(integral,1) /= n1 .or. tensor_get_dims_idx(integral,2) /= n2 .or. &
          & tensor_get_dims_idx(integral,3) /= n3 .or. tensor_get_dims_idx(integral,4) /= n4)then
        call lsquit("ERROR(get_mo_integral_par)wrong dimensions of the integrals&
             & or the transformation matrices",-1)
     endif
-!#else
-!    do i = 1, integral%get_mode()
-!       if(integral%get_dims_idx(i) == n1) n1s = integral%get_tdim_idx(i)
-!       if(integral%get_dims_idx(i) == n2) n2s = integral%get_tdim_idx(i)
-!       if(integral%get_dims_idx(i) == n3) n3s = integral%get_tdim_idx(i)
-!       if(integral%get_dims_idx(i) == n4) n4s = integral%get_tdim_idx(i)
-!    enddo
-!    if( integral%get_dims_idx(1) /= n1 .or. integral%get_dims_idx(2) /= n2 .or. &
-!         & integral%get_dims_idx(3) /= n3 .or. integral%get_dims_idx(4) /= n4)then
-!       call lsquit("ERROR(get_mo_integral_par)wrong dimensions of the integrals&
-!            & or the transformation matrices",-1)
-!    endif
-!#endif
 
     bs = get_split_scheme_0(nb)
 
@@ -2581,15 +2589,7 @@ contains
        endif
     endif
 
-
     if(.not.local)then
-       if(wake_up)then
-          integral%access_type = AT_ALL_ACCESS
-          trafo1%access_type   = AT_ALL_ACCESS
-          trafo2%access_type   = AT_ALL_ACCESS
-          trafo3%access_type   = AT_ALL_ACCESS
-          trafo4%access_type   = AT_ALL_ACCESS
-       endif
 #ifdef VAR_MPI
        call time_start_phase( PHASE_COMM )
        call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
@@ -2733,10 +2733,10 @@ contains
        doscreen = mylsitem%setting%SCHEME%CS_SCREEN.OR.mylsitem%setting%SCHEME%PS_SCREEN
 
 
-       call tensor_ainit( t1_par, [nb,n1], 2, local=local, atype="TDAR", tdims=[bs,n1s] )
-       call tensor_convert(trafo1%elm1,t1_par)
-       call tensor_ainit( t2_par, [nb,n2], 2, local=local, atype="TDAR", tdims=[bs,n2s] )
-       call tensor_convert(trafo2%elm1,t2_par)
+       call tensor_ainit( t1_par, [nb,n1], local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,n1s] )
+       call tensor_cp_data(trafo1,t1_par)
+       call tensor_ainit( t2_par, [nb,n2], local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,n2s] )
+       call tensor_cp_data(trafo2,t2_par)
 
        nbatchesAlpha = nb / MaxActualDimAlpha
        if( mod( nb, MaxActualDimAlpha ) > 0 ) nbatchesAlpha = nbatchesAlpha + 1
@@ -2880,6 +2880,15 @@ contains
        call tensor_lock_wins(integral, 's', all_nodes = .true. )
     endif
 #endif
+    t1p  => tensor_get_data_ptr(trafo1)
+    t1p2(1:nb,1:n1) => t1p
+    t2p  => tensor_get_data_ptr(trafo2)
+    t2p2(1:nb,1:n2) => t2p
+    t3p  => tensor_get_data_ptr(trafo3)
+    t3p2(1:nb,1:n3) => t3p
+    t4p  => tensor_get_data_ptr(trafo4)
+    t4p2(1:nb,1:n4) => t4p
+
 
 
     gammaB   = 0
@@ -3014,8 +3023,8 @@ contains
 
 
 #ifdef VAR_MPI
-          if( .not.(collective.or.mem_saving).and.alloc_in_dummy )then
-             call lsmpi_win_flush(integral%wi(1),local=.true.)
+          if( .not. (collective.or.mem_saving) )then
+             call lsmpi_win_flush(tensor_get_win(integral,1),local=.true.)
           endif
 #endif
 
@@ -3025,13 +3034,12 @@ contains
 
 #ifdef VAR_MPI
 
-
              one => w2(1:onen)
              two => w2(onen+1:onen+twon)
              thr => w2(onen+twon+1:onen+twon+thrn)
 
              !TODO: introduce OMP in order to speed up the routine
-             do t1 = 1, integral%ntpm(1)
+             do t1 = 1, tensor_get_ntpm_idx(integral,1)
 
 !#ifdef VAR_PGI
                 startA = 1 + (t1-1)*tensor_get_tdim_idx(integral,1)
@@ -3047,12 +3055,14 @@ contains
                 m = nb*la*lg
                 n = ndimA
                 k = nb
+
+
                 call time_start_phase(PHASE_WORK, twall = time_cont1 )
-                call dgemm('t','n',m,n,k,1.0E0_realk,w1,k,trafo1%elm2(1,startA),nb,0.0E0_realk,one,m)
+                call dgemm('t','n',m,n,k,1.0E0_realk,w1,k,t1p2(1,startA),nb,0.0E0_realk,one,m)
                 call time_start_phase(PHASE_WORK, ttot = time_cont1 )
                 time_cont1_tot = time_cont1_tot + time_cont1
 
-                do t2 = 1, integral%ntpm(2)
+                do t2 = 1, tensor_get_ntpm_idx(integral,1)
 
 !#ifdef VAR_PGI
                    startB = 1 + (t2-1)*tensor_get_tdim_idx(integral,2)
@@ -3069,11 +3079,11 @@ contains
                    n = ndimB
                    k = nb
                    call time_start_phase(PHASE_WORK, twall = time_cont2 )
-                   call dgemm('t','n',m,n,k,1.0E0_realk,one,k,trafo2%elm2(1,startB),nb,0.0E0_realk,two,m)
+                   call dgemm('t','n',m,n,k,1.0E0_realk,one,k,t2p2(1,startB),nb,0.0E0_realk,two,m)
                    call time_start_phase(PHASE_WORK, ttot = time_cont2 )
                    time_cont2_tot = time_cont2_tot + time_cont2
 
-                   do t3 = 1, integral%ntpm(3)
+                   do t3 = 1, tensor_get_ntpm_idx(integral,3)
 
 !#ifdef VAR_PGI
                       startC = 1 + (t3-1)*tensor_get_tdim_idx(integral,3)
@@ -3090,11 +3100,11 @@ contains
                       k = la
 
                       call time_start_phase(PHASE_WORK, twall = time_cont3 )
-                      call dgemm('t','n',m,n,k,1.0E0_realk,two,k,trafo3%elm2(fa,startC),nb,0.0E0_realk,thr,m)
+                      call dgemm('t','n',m,n,k,1.0E0_realk,two,k,t3p2(fa,startC),nb,0.0E0_realk,thr,m)
                       call time_start_phase(PHASE_WORK, ttot = time_cont3 )
                       time_cont3_tot = time_cont3_tot + time_cont3
 
-                      do t4 = 1, integral%ntpm(4)
+                      do t4 = 1, tensor_get_ntpm_idx(integral,4)
 
 !#ifdef VAR_PGI
                          startD = 1 + (t4-1)*tensor_get_tdim_idx(integral,4)
@@ -3113,7 +3123,7 @@ contains
 
 
 !#ifdef VAR_PGI
-                         tilenr=get_cidx([t1,t2,t3,t4],integral%ntpm,tensor_get_mode(integral))
+                         tilenr=get_cidx([t1,t2,t3,t4],tensor_get_ntpm(integral),tensor_get_mode(integral))
 !#else
 !                         tilenr=get_cidx([t1,t2,t3,t4],integral%ntpm,integral%get_mode())
 !#endif
@@ -3128,15 +3138,13 @@ contains
                          endif
     
 
-                         call dgemm('t','n',m,n,k,1.0E0_realk,thr,k,trafo4%elm2(fg,startD),nb,0.0E0_realk,work(bpos),m)
+                         call dgemm('t','n',m,n,k,1.0E0_realk,thr,k,t4p2(fg,startD),nb,0.0E0_realk,work(bpos),m)
                          !accumulate TODO, meeds to be optimized
 #ifdef VAR_MPI
 #ifdef VAR_HAVE_MPI3
-                         call tensor_acc_tile(integral,[t1,t2,t3,t4],work(bpos:bpos+m*n-1),m*n,&
-                            &req=req(bidx))
+                         call tensor_acc_tile(integral,[t1,t2,t3,t4],work(bpos:bpos+m*n-1),req=req(bidx))
 #else
-                         call tensor_acc_tile(integral,tilenr,work(bpos:bpos+m*n-1),m*n,&
-                            &)
+                         call tensor_acc_tile(integral,tilenr,work(bpos:bpos+m*n-1))
 #endif
 #endif
                          buf_sent = buf_sent + 1
@@ -3169,7 +3177,7 @@ contains
              n = ndimA
              k = nb
              call time_start_phase(PHASE_WORK, twall = time_cont1 )
-             call dgemm('t','n',m,n,k,1.0E0_realk,w1,k,trafo1%elm2(1,startA),nb,0.0E0_realk,one,m)
+             call dgemm('t','n',m,n,k,1.0E0_realk,w1,k,t1p2(1,startA),nb,0.0E0_realk,one,m)
              call time_start_phase(PHASE_WORK, ttot = time_cont1 )
              time_cont1_tot = time_cont1_tot + time_cont1
 
@@ -3177,7 +3185,7 @@ contains
              n = ndimB
              k = nb
              call time_start_phase(PHASE_WORK, twall = time_cont2 )
-             call dgemm('t','n',m,n,k,1.0E0_realk,one,k,trafo2%elm2(1,startB),nb,0.0E0_realk,two,m)
+             call dgemm('t','n',m,n,k,1.0E0_realk,one,k,t2p2(1,startB),nb,0.0E0_realk,two,m)
              call time_start_phase(PHASE_WORK, ttot = time_cont2 )
              time_cont2_tot = time_cont2_tot + time_cont2
 
@@ -3185,7 +3193,7 @@ contains
              n = ndimC
              k = la
              call time_start_phase(PHASE_WORK, twall = time_cont3 )
-             call dgemm('t','n',m,n,k,1.0E0_realk,two,k,trafo3%elm2(fa,startC),nb,0.0E0_realk,thr,m)
+             call dgemm('t','n',m,n,k,1.0E0_realk,two,k,t3p2(fa,startC),nb,0.0E0_realk,thr,m)
              call time_start_phase(PHASE_WORK, ttot = time_cont3 )
              time_cont3_tot = time_cont3_tot + time_cont3
 
@@ -3195,12 +3203,16 @@ contains
 
              call time_start_phase(PHASE_WORK, twall = time_cont4 )
              if(collective) then
-                call dgemm('t','n',m,n,k,1.0E0_realk,thr,k,trafo4%elm1(fg),nb,1.0E0_realk,work,m)
+                call dgemm('t','n',m,n,k,1.0E0_realk,thr,k,t4p(fg),nb,1.0E0_realk,work,m)
              else
-                call dgemm('t','n',m,n,k,1.0E0_realk,thr,k,trafo4%elm1(fg),nb,0.0E0_realk,w1,m)
+                call dgemm('t','n',m,n,k,1.0E0_realk,thr,k,t4p(fg),nb,0.0E0_realk,w1,m)
 
                 call time_start_phase( PHASE_COMM )
-                call tensor_add(integral,1.0E0_realk,w1,wrk=w2,iwrk=w2size)
+                call tensor_buffer_spec_init(buf,wrk=w2)
+                call tensor_assoc(tmp,w1,[ndimA,ndimB,ndimC,ndimD])
+                call tensor_add(integral,1.0E0_realk,tmp,buf=buf)
+                call tensor_deassoc(tmp)
+                call tensor_buffer_spec_free(buf)
                 call time_start_phase( PHASE_WORK )
              endif
              call time_start_phase(PHASE_WORK, ttot = time_cont4 )
@@ -3225,8 +3237,8 @@ contains
           endif
           
           call time_start_phase(PHASE_WORK, twall = time_t4fg )
-          call tensor_ainit(t4_fg, [lg,n4], 2, local=local, atype="TDAR", tdims=[gs,n4s])
-          call copy_stripe_from_full_matrix(trafo4%elm1,w1,fg,lg,nb,n4)
+          call tensor_ainit(t4_fg, [lg,n4], local=local, Ttype=TT_TiledDistributedTensor, tdim=[gs,n4s])
+          call copy_stripe_from_full_matrix(t4p,w1,fg,lg,nb,n4)
           call tensor_convert(w1,t4_fg)
           call time_start_phase(PHASE_WORK, ttot = time_t4fg )
           time_t4fg_tot = time_t4fg_tot + time_t4fg
@@ -3247,40 +3259,30 @@ contains
           myload = myload + la * lg
 
           call time_start_phase(PHASE_WORK, twall = time_t3fa )
-          call tensor_ainit(t3_fa, [la,n3], 2, local=local, atype="TDAR", tdims=[as,n3s])
-          call copy_stripe_from_full_matrix(trafo3%elm1,w1,fa,la,nb,n3)
+          call tensor_ainit(t3_fa, [la,n3], local=local, Ttype=TT_TiledDistributedTensor, tdim=[as,n3s])
+          call copy_stripe_from_full_matrix(t3p,w1,fa,la,nb,n3)
           call tensor_convert(w1,t3_fa)
           call time_start_phase(PHASE_WORK, ttot = time_t3fa )
           time_t3fa_tot = time_t3fa_tot + time_t3fa
 
           call time_start_phase(PHASE_WORK, twall = time_int1 )
-          call tensor_ainit(Cint, [nb,nb,la,lg], 4, local=local, atype="TDAR", tdims=[bs,bs,as,gs])
+          call tensor_ainit(Cint, [nb,nb,la,lg], local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,bs,as,gs])
 
-!#ifdef VAR_PGI
-          do i = 1, Cint%nlti
-             call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,tensor_get_mode(Cint))
-!#else
-!          do i = 1, Cint%get_nlti()
-!             call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
-!#endif
+          do i = 1, tensor_get_nlti(Cint)
+             call get_midx(tensor_local_tile_gt(Cint,i),starts,tensor_get_ntpm(Cint),tensor_get_mode(Cint))
 
 
-             ndimA  = Cint%ti(i)%d(1)
-             ndimB  = Cint%ti(i)%d(2)
-             ndimC  = Cint%ti(i)%d(3)
-             ndimD  = Cint%ti(i)%d(4)
+             ndimA  = tensor_local_tile_dims_idx(Cint,i,1)
+             ndimB  = tensor_local_tile_dims_idx(Cint,i,2)
+             ndimC  = tensor_local_tile_dims_idx(Cint,i,3)
+             ndimD  = tensor_local_tile_dims_idx(Cint,i,4)
 
-!#ifdef VAR_PGI
              startA = 1  + (starts(1)-1)*tensor_get_tdim_idx(Cint,1)
              startB = 1  + (starts(2)-1)*tensor_get_tdim_idx(Cint,2)
              startC = fa + (starts(3)-1)*tensor_get_tdim_idx(Cint,3)
              startD = fg + (starts(4)-1)*tensor_get_tdim_idx(Cint,4)
-!#else
-!             startA = 1  + (starts(1)-1)*Cint%get_tdim_idx(1)
-!             startB = 1  + (starts(2)-1)*Cint%get_tdim_idx(2)
-!             startC = fa + (starts(3)-1)*Cint%get_tdim_idx(3)
-!             startD = fg + (starts(4)-1)*Cint%get_tdim_idx(4)
-!#endif
+
+             ltp => tensor_local_tile_ptr(Cint,i)
 
              call II_GET_ERI_INTEGRALBLOCK_INQUIRE(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                 & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
@@ -3288,7 +3290,7 @@ contains
 
              call II_GET_ERI_INTEGRALBLOCK(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                   & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
-                  & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC,Cint%ti(i)%t,w1,&
+                  & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC,ltp,w1,&
                   & DECinfo%IntegralThreshold,DECinfo%useIchor)
 
           enddo
@@ -3297,32 +3299,33 @@ contains
 
 
           call time_start_phase(PHASE_WORK, twall = time_cont1 )
-          call tensor_ainit( int1, [nb,la,lg,n1], 4, local=local, atype="TDAR", tdims=[bs,as,gs,n1s] )
+          call tensor_ainit( int1, [nb,la,lg,n1], local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,as,gs,n1s] )
           order4 = [2,3,4,1]
-          call tensor_contract( 1.0E0_realk, t1_par,Cint,[1],[1],1,0.0E0_realk, int1, order4, &
-             & force_sync=.true.,wrk=w1,iwrk=w1size)
+          call tensor_buffer_spec_init(buf,wrk=w1)
+          call tensor_contract(1.0E0_realk, t1_par,Cint,[1],[1],1,0.0E0_realk, int1, order4, & 
+             & force_sync=.true.,buf=buf)
           call time_start_phase(PHASE_WORK, ttot = time_cont1 )
           time_cont1_tot = time_cont1_tot + time_cont1
 
           !call print_norm(int1,"int1",print_on_rank=0)
 
           call time_start_phase(PHASE_WORK, twall = time_cont2 )
-          call tensor_ainit( int2, [la,lg,n1,n2], 4, local=local, atype="TDAR", tdims=[as,gs,n1s,n2s] )
+          call tensor_ainit( int2, [la,lg,n1,n2], local=local, Ttype=TT_TiledDistributedTensor, tdim=[as,gs,n1s,n2s] )
           call tensor_free( Cint )
           order4 = [2,3,4,1]
           call tensor_contract( 1.0E0_realk, t2_par,int1,[1],[1],1,0.0E0_realk, int2, order4, &
-             & force_sync=.true.,wrk=w1,iwrk=w1size)
+             & force_sync=.true.,buf=buf)
           call time_start_phase(PHASE_WORK, ttot = time_cont2 )
           time_cont2_tot = time_cont2_tot + time_cont2
 
           !call print_norm(int2,"int2",print_on_rank=0)
 
           call time_start_phase(PHASE_WORK, twall = time_cont3 )
-          call tensor_ainit( int3, [lg,n1,n2,n3], 4, local=local, atype="TDAR", tdims=[gs,n1s,n2s,n3s] )
+          call tensor_ainit( int3, [lg,n1,n2,n3], local=local, Ttype=TT_TiledDistributedTensor, tdim=[gs,n1s,n2s,n3s] )
           call tensor_free(int1)
           order4 = [2,3,4,1]
           call tensor_contract( 1.0E0_realk, t3_fa,int2,[1],[1],1,0.0E0_realk, int3, order4, &
-             & force_sync=.true.,wrk=w1,iwrk=w1size)
+             & force_sync=.true.,buf=buf)
           call time_start_phase(PHASE_WORK, ttot = time_cont3 )
           time_cont3_tot = time_cont3_tot + time_cont3
 
@@ -3332,8 +3335,9 @@ contains
           call tensor_free(int2)
           order4 = [2,3,4,1]
           call tensor_contract( 1.0E0_realk, t4_fg,int3,[1],[1],1,1.0E0_realk, integral, order4, &
-             & force_sync=.true.,wrk=w1,iwrk=w1size)
+             & force_sync=.true.,buf=buf)
           call time_start_phase(PHASE_WORK, ttot = time_cont4 )
+          call tensor_buffer_spec_free(buf)
           time_cont4_tot = time_cont4_tot + time_cont4
 
           !call print_norm(integral,"integral",print_on_rank=0)
@@ -3420,13 +3424,17 @@ contains
        call time_start_phase( PHASE_COMM )
        call lsmpi_allreduce(work,(i8*n1)*n2*n3*n4,infpar%lg_comm)
        call time_start_phase( PHASE_WORK )
-       call tensor_convert(work,integral, wrk = w1, iwrk = w1size   )
+       call tensor_buffer_spec_init(buf, wrk=w1)
+       call tensor_convert(work,integral, buf=buf )
+       call tensor_buffer_spec_free(buf)
     endif
 
 #else
 
     call time_start_phase( PHASE_WORK )
-    call tensor_convert(work,integral, wrk = w1, iwrk = w1size )
+    call tensor_buffer_spec_init(buf,  wrk=w1)
+    call tensor_convert(work,integral, buf=buf )
+    call tensor_buffer_spec_free(buf)
 
 #endif
 
@@ -3599,14 +3607,21 @@ contains
     if(DECinfo%PL>2)then
        call print_norm(integral," NORM of the integral :",print_=(me==0))
     endif
-
-    if(wake_up)then
-       integral%access_type = AT_MASTER_ACCESS
-       trafo1%access_type = AT_MASTER_ACCESS
-       trafo2%access_type = AT_MASTER_ACCESS
-       trafo3%access_type = AT_MASTER_ACCESS
-       trafo4%access_type = AT_MASTER_ACCESS
+#ifdef VAR_MPI
+    if(.not.local)then
+       call tensor_switch_access(trafo1)
+       if(.not. tensor_identical(trafo1,trafo2))then
+          call tensor_switch_access(trafo2)
+       endif
+       if(.not. (tensor_identical(trafo1,trafo3) .or. tensor_identical(trafo2,trafo3)))then
+          call tensor_switch_access(trafo3)
+       endif
+       if(.not. (tensor_identical(trafo1,trafo4) .or. tensor_identical(trafo2,trafo4) .or. tensor_identical(trafo3,trafo4)))then
+          call tensor_switch_access(trafo4)
+       endif
+       call tensor_switch_access(integral)
     endif
+#endif
 
 
 
@@ -3887,11 +3902,13 @@ end module ccintegrals
 !> Date:    December 2013
 subroutine cc_gmo_data_slave()
   use precision
+  use infpar_module
   use memory_handling
   use dec_typedef_module
   use tensor_interface_module
   use ccintegrals
   use daltoninfo
+  use lsmpi_Bcast
   use typedeftype, only: lsitem
   use decmpi_module, only: mpi_communicate_get_gmo_data
 
@@ -3915,6 +3932,11 @@ subroutine cc_gmo_data_slave()
 
   call mpi_communicate_get_gmo_data(mo_ccsd,MyLsItem,Co,Cv, &
        & pgmo_diag,pgmo_up,nb,no,nv,nbatch)
+
+  call mem_alloc(Co,nb,no)
+  call mem_alloc(Cv,nb,nv)
+  call ls_mpibcast(Co,nb,no,infpar%master,infpar%lg_comm)
+  call ls_mpibcast(Cv,nb,nv,infpar%master,infpar%lg_comm)
 
   ! the slave call the routine to get MO int.
   call get_t1_free_gmo(mo_ccsd,MyLsItem,Co,Cv, &

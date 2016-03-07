@@ -163,7 +163,7 @@ contains
       !D^sd_ai = z^a_i
       do a=no+1,nb
          do i=1,no
-             Dsd%val(a,i) = m1f%elm2(a-no,i)
+             Dsd%val(a,i) = tensor_get_elm(m1f,[a-no,i])
          end do
       end do
  
@@ -176,8 +176,8 @@ contains
       temp2 = array4_init([nv,no,no,nv])
  
       !sort amps(ckbl) -> bckl
-      call array_reorder_4d(1.0E0_realk,m2f%elm4,nv,no,nv,no,[1,2,4,3],0.0E0_realk,temp1%val)
-      call array_reorder_4d(1.0E0_realk,t2f%elm4,nv,no,nv,no,[1,2,4,3],0.0E0_realk,temp2%val)
+      call array_reorder_4d(1.0E0_realk,m2f%p%p,nv,no,nv,no,[1,2,4,3],0.0E0_realk,temp1%val)
+      call array_reorder_4d(1.0E0_realk,t2f%p%p,nv,no,nv,no,[1,2,4,3],0.0E0_realk,temp2%val)
  
       !form Y_ba intermediate
       Yba = array2_init([nv,nv])
@@ -202,8 +202,8 @@ contains
       !container for amps vovo shape
       temp1 = array4_init([nv,no,nv,no])
       temp2 = array4_init([nv,no,nv,no])
-      call array_reorder_4d(1.0E0_realk,m2f%elm4,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp1%val)
-      call array_reorder_4d(1.0E0_realk,t2f%elm4,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp2%val)
+      call array_reorder_4d(1.0E0_realk,m2f%p%p,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp1%val)
+      call array_reorder_4d(1.0E0_realk,t2f%p%p,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp2%val)
  
       !form X intermediate
       Xij = array2_init([no,no])
@@ -231,18 +231,14 @@ contains
  
       !intermediate container vovo shape
       tbar = array4_init([nv,no,nv,no])
-!#ifdef VAR_PGI
       dims4 = tensor_get_dims(t2f)
-!#else
-!      dims4 = t2f%get_dims()
-!#endif
       !Construct the tbar intermediate
       do j=1,dims4(4)
         do b=1,dims4(3)
            do i=1,dims4(2)
               do a=1,dims4(1)
-                 tbar%val(a,i,b,j) = tbar%val(a,i,b,j) + 2.0*t2f%elm4(a,i,b,j)&
-                                      & - t2f%elm4(b,i,a,j)
+                 tbar%val(a,i,b,j) = tbar%val(a,i,b,j) + 2.0*tensor_get_elm(t2f,[a,i,b,j])&
+                                      & - tensor_get_elm(t2f,[b,i,a,j])
               end do
            end do
         end do
@@ -252,7 +248,7 @@ contains
       Eai = array2_init([nv,no])
  
       !container for amps
-      temp = array2_init([nv,no],m1f%elm2)
+      temp = array2_init_data([nv,no],m1f%p%p)
       call array4_contract_array2(tbar,temp,Eai)
       call array2_free(temp)
       call array4_free(tbar)
@@ -328,7 +324,7 @@ contains
 
       if(DECinfo%CCSDmultipliers)then
 
-         call tensor_minit(t1f_replicated,[nv,no],2,atype="REAR")
+         call tensor_minit(t1f_replicated,[nv,no],Ttype=TT_DenseReplicatedTensor)
          call tensor_cp_data(t1f,t1f_replicated)
          call ccsolver(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
             & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p4=m2f, m2=t1f_replicated, &
@@ -387,7 +383,7 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
    real(realk) :: ccenergy
    integer :: nenergies, cc_sol_o, pT_4_o, pT_5_o, pT_full_o
    integer :: cc_sol_v, pT_4_v, pT_5_v, pT_full_v
-   real(realk), pointer :: Co(:,:), Cv(:,:), oof(:,:),  vvf(:,:), fock(:,:)
+   real(realk), pointer :: Co(:,:), Cv(:,:), oof(:,:),  vvf(:,:), fock(:,:),h(:)
    !> local variables 
    character(len=30) :: CorrEnergyString
    integer :: iCorrLen, nsingle, npair, njobs
@@ -411,9 +407,12 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
 #ifdef VAR_MPI
    if(infpar%lg_nodtot>1)local=.false.
 #endif
-   Cv   => MyMolecule%Cv%elm2
-   fock => MyMolecule%fock%elm2
-   vvf  => MyMolecule%vvfock%elm2
+   h    => tensor_get_data_ptr(MyMolecule%Cv)
+   Cv(1:nbasis,1:nvirt)   => h
+   h    => tensor_get_data_ptr(MyMolecule%fock)
+   fock(1:nbasis,1:nbasis) => h
+   h    => tensor_get_data_ptr(MyMolecule%vvfock)
+   vvf(1:nvirt,1:nvirt)  => h
 
    ! is this a frozen core calculation or not?
    if (DECinfo%frozencore) then
@@ -434,8 +433,10 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
 
    else
       ncore = 0
-      Co => MyMolecule%Co%elm2
-      oof => MyMolecule%oofock%elm2
+      h => tensor_get_data_ptr(MyMolecule%Co)
+      Co(1:nbasis,1:nocc) => h
+      h => tensor_get_data_ptr(MyMolecule%oofock)
+      oof(1:nocc,1:nocc) => h
    end if
 
    ! nenergies is set to 8: a CC solver model plus pT corrections, 
@@ -488,13 +489,13 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
  
          if (abc) then
 
-            call tensor_init(ccsdpt_t1 , [nocc,nvirt],2, bg=bg)
-            call tensor_init(ccsdpt_t2 , [nocc,nocc,nvirt,nvirt],4, bg=bg)
+            call tensor_init(ccsdpt_t1 , [nocc,nvirt], bg=bg)
+            call tensor_init(ccsdpt_t2 , [nocc,nocc,nvirt,nvirt], bg=bg)
 
          else
  
-            call tensor_init(ccsdpt_t1, [nvirt,nocc],2,bg=bg)
-            call tensor_init(ccsdpt_t2, [nvirt,nvirt,nocc,nocc],4,bg=bg)
+            call tensor_init(ccsdpt_t1, [nvirt,nocc],bg=bg)
+            call tensor_init(ccsdpt_t2, [nvirt,nvirt,nocc,nocc],bg=bg)
    
          endif
 
@@ -534,13 +535,8 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
       !FIXME: all the following should be implemented in PDM
       !THIS IS JUST A WORKAROUND, ccsolver_par gives PDM tensors if more than
       !one node is used
-!#ifdef VAR_PGI
-      call tensor_init(VOVO_local, tensor_get_dims(VOVO),     4, bg=bg)
-      call tensor_init(t2f_local,  tensor_get_dims(t2_final), 4, bg=bg)
-!#else
-!      call tensor_init(VOVO_local, VOVO%get_dims(),     4, bg=bg)
-!      call tensor_init(t2f_local,  t2_final%get_dims(), 4, bg=bg)
-!#endif
+      call tensor_init(VOVO_local, tensor_get_dims(VOVO),     bg=bg)
+      call tensor_init(t2f_local,  tensor_get_dims(t2_final), bg=bg)
       call tensor_cp_data( VOVO,     VOVO_local  )
       call tensor_cp_data( t2_final, t2f_local   )
       call tensor_reorder(t2f_local,[1,3,2,4]) ! t2 in the order (a,b,i,j)
@@ -1019,9 +1015,9 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
       else
 
          if (abc) then
-            call tensor_init(t1_final,[nocc,nvirt],2)
+            call tensor_init(t1_final,[nocc,nvirt])
          else
-            call tensor_init(t1_final,[nvirt,nocc],2)
+            call tensor_init(t1_final,[nvirt,nocc])
          endif
          call tensor_random(t1_final)
          call tensor_scale(t1_final,1.0E-1_realk)
@@ -1191,7 +1187,7 @@ subroutine fragment_ccsolver(MyFragment,t1,t2,VOVO,m1,m2)
    if(MyFragment%t1_stored) then
       dims(1) = MyFragment%nvirtAOS
       dims(2) = MyFragment%noccAOS
-      call tensor_init(t1,dims,2)
+      call tensor_init(t1,dims)
       call tensor_convert(MyFragment%t1,t1)
    end if
 
@@ -1202,7 +1198,7 @@ subroutine fragment_ccsolver(MyFragment,t1,t2,VOVO,m1,m2)
 
    ! Save singles amplitudes in fragment structure
    if(DECinfo%SinglesPolari) then
-      call save_fragment_t1_AOSAOSamplitudes(MyFragment,t1%elm2)
+      call save_fragment_t1_AOSAOSamplitudes(MyFragment,t1%p%p)
    end if
 
 
@@ -1277,7 +1273,7 @@ subroutine mp2_solver_mol(mol,mls,RHS,t2,rhs_input,mp2_energy)
 
    implicit none
    !> Full molecular information
-   type(fullmolecule), intent(in) :: mol 
+   type(fullmolecule), intent(inout) :: mol 
    !corresponding lsitem info
    type(lsitem), intent(inout)  :: mls
    !> RHS array
@@ -1328,13 +1324,15 @@ subroutine mp2_solver_mol(mol,mls,RHS,t2,rhs_input,mp2_energy)
       call mem_alloc(oof,no,no)
 
       do i=1,no
-         Co(:,i) = mol%Co%elm2(:,i+Ncore)
+         do j=1,nb
+            Co(j,i) = tensor_get_elm(mol%Co,[j,i+Ncore])
+         enddo
       end do
 
       ! Fock valence
       do j=1,no
          do i=1,no
-            oof(i,j) = mol%oofock%elm2(i+Ncore,j+Ncore)
+            oof(i,j) = tensor_get_elm(mol%oofock,[i+Ncore,j+Ncore])
          end do
       end do
 
@@ -1345,12 +1343,12 @@ subroutine mp2_solver_mol(mol,mls,RHS,t2,rhs_input,mp2_energy)
       call mem_alloc(Co,nb,no)
       call mem_alloc(oof,no,no)
 
-      Co  = mol%Co%elm2
-      oof = mol%oofock%elm2
+      call tensor_convert(mol%Co,Co)
+      call tensor_convert(mol%oofock,oof)
 
    end if
 
-   call ccsolver(MODEL_MP2,Co,mol%Cv%elm2,mol%fock%elm2,nb,no,nv,mls,DECinfo%PL,&
+   call ccsolver(MODEL_MP2,Co,mol%Cv%p%p,mol%fock%p%p,nb,no,nv,mls,DECinfo%PL,&
       & e,RHS,.false.,local,SOLVE_AMPLITUDES, vovo_supplied=rhs_input, p4=t2)
 
    if(present(mp2_energy)) mp2_energy = e
@@ -2081,7 +2079,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    type(MObatchInfo) :: MOinfo
    !
    !work stuff
-   real(realk),pointer :: Co_d(:,:),Cv_d(:,:),focc(:),fvirt(:)
+   real(realk),pointer :: Co_d(:,:),Cv_d(:,:),focc(:),fvirt(:), h(:)
    real(realk),pointer :: Co_b1(:,:),Co_b2(:,:),Cv_b1(:,:),Cv_b2(:,:)
    real(realk),pointer :: fock_(:,:),oofock_d(:,:),vvfock_d(:,:)
    real(realk) :: ccenergy_check
@@ -2122,7 +2120,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    logical                :: restart, restart_from_converged,collective,use_singles,use_doubles
    logical                :: vovo_avail, trafo_vovo, trafo_m4, trafo_m2,bg_was_init, bg
    logical                :: diag_oo_block, diag_vv_block, prec, prec_not1, prec_in_b
-   character(4)           :: atype, m2_orig_atype
+   integer(4)             :: atype, m2_orig_atype
    character              :: intspec(5)
 
    call time_start_phase(PHASE_WORK, twall = ttotstart_wall, tcpu = ttotstart_cpu )
@@ -2200,7 +2198,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          call lsquit('ccsolver: Long range singles corrections requested, &
             & but p2 not present!',DECinfo%output)
       endif
-      if(.not. p2%initialized) then
+      if(.not. tensor_is_initialized(p2)) then
          call lsquit('ccsolver: Long range singles corrections requested, &
             & but t1_final does not contain existing amplitudes!',DECinfo%output)
       end if
@@ -2213,7 +2211,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
       use_doubles = .true.
       use_singles = .false.
-      atype = 'REAR'
+      atype = TT_DenseReplicatedTensor
 
    case( MODEL_RIMP2,MODEL_LSTHCRIMP2, MODEL_LAOMP2 )
 
@@ -2221,7 +2219,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
       use_doubles = .true.
       use_singles = .false.
-      atype = 'REAR'
+      atype = TT_DenseReplicatedTensor
 
    case( MODEL_CC2, MODEL_CCSD )
 
@@ -2230,25 +2228,25 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       endif
       use_doubles = .true.
       use_singles = .true.
-      atype = 'REAR'
+      atype = TT_DenseTensor
 
    case( MODEL_RICC2 )
 
       use_singles = .true.
       use_doubles = .false.
-      atype = 'LDAR'
+      atype = TT_DenseTensor
 
    case(MODEL_RPA)
 
       use_doubles = .true.
       use_singles = .false.
-      atype = 'LDAR'
+      atype = TT_DenseTensor
 
    case(MODEL_SOSEX)
 
       use_doubles = .true.
       use_singles = .false.
-      atype = 'LDAR'
+      atype = TT_DenseTensor
 
    case default
 
@@ -2274,10 +2272,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    ! initialize T1 matrices and fock transformed matrices for CC pp,pq,qp,qq
    if(CCmodel /= MODEL_MP2 .and. ccmodel /= MODEL_RPA&
      &.and. ccmodel /= MODEL_SOSEX) then
-      call tensor_minit(xo, occ_dims, 2, local=local, atype='REAR', bg=bg )
-      call tensor_minit(yo, occ_dims, 2, local=local, atype='REAR', bg=bg )
-      call tensor_minit(xv, virt_dims,2, local=local, atype='REAR', bg=bg )
-      call tensor_minit(yv, virt_dims,2, local=local, atype='REAR', bg=bg )
+      call tensor_minit(xo, occ_dims, local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
+      call tensor_minit(yo, occ_dims, local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
+      call tensor_minit(xv, virt_dims,local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
+      call tensor_minit(yv, virt_dims,local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
    end if
 
    ! allocate things
@@ -2287,10 +2285,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
       if( bg )then
          do i=1,DECinfo%ccMaxDIIS
-            call tensor_minit(t1(i), ampl2_dims, 2, local=local, atype='REPD', bg=bg )
+            call tensor_minit(t1(i), ampl2_dims, local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
          enddo
       else
-         call tensor_minit(t1(1), ampl2_dims, 2, local=local, atype='REPD' )
+         call tensor_minit(t1(1), ampl2_dims, local=local, Ttype=TT_DenseReplicatedTensor )
       endif
    end if
 
@@ -2300,18 +2298,18 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
       if( bg )then
          do i=1,DECinfo%ccMaxDIIS
-            call tensor_minit(t2(i), ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os], bg=bg )
+            call tensor_minit(t2(i), ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os], bg=bg )
          enddo
       else
-         call tensor_minit(t2(1), ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os] )
+         call tensor_minit(t2(1), ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os] )
       endif
    end if
 
    ! Fock matices and density corresponding to input MOs
-   call tensor_minit( fock, ao2_dims, 2, local=local, atype=atype, bg=bg )
+   call tensor_minit( fock, ao2_dims, local=local, Ttype=atype, bg=bg )
    call tensor_convert( fock_f,  fock )
 
-   call tensor_minit( t1fock, ao2_dims, 2, local=local, atype=atype , bg=bg )
+   call tensor_minit( t1fock, ao2_dims, local=local, Ttype=atype , bg=bg )
 
    !set job related
    select case(JOB)
@@ -2375,8 +2373,8 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          trafo_m2 = .false.
       endif
 
-      call tensor_minit(Co_orig, occ_dims, 2, local=local, atype='LDAR',bg=bg )
-      call tensor_minit(Cv_orig, virt_dims,2, local=local, atype='LDAR',bg=bg )
+      call tensor_minit(Co_orig, occ_dims, local=local, Ttype=TT_DenseTensor,bg=bg )
+      call tensor_minit(Cv_orig, virt_dims,local=local, Ttype=TT_DenseTensor,bg=bg )
 
       Co_b1 => Co_f
       Cv_b1 => Cv_f
@@ -2389,13 +2387,18 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call tensor_free(Cv_orig)
       call tensor_free(Co_orig)
 
-      Co_b1 => xo%elm2
-      Co_b2 => yo%elm2
+      h => tensor_get_data_ptr(xo)
+      Co_b1(1:nb,1:no) => h
+      h => tensor_get_data_ptr(yo)
+      Co_b2(1:nb,1:no) => h
 
-      Cv_b1 => xv%elm2
-      Cv_b2 => yv%elm2
+      h => tensor_get_data_ptr(xv)
+      Cv_b1(1:nb,1:nv) => h
+      h => tensor_get_data_ptr(yv)
+      Cv_b2(1:nb,1:nv) => h
 
-      fock_ => t1fock%elm2
+      h => tensor_get_data_ptr(t1fock)
+      fock_(1:nb,1:nb) => h
 
 
       !SOLVE IN FOCK DIAG BASIS
@@ -2407,8 +2410,8 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
       fock_ => fock_f
 
-      m2_orig_atype = m2%atype
-      call tensor_minit(m2int,tensor_get_dims(m2),tensor_get_mode(m2),local=local,atype='REAR')
+      m2_orig_atype = tensor_get_type(m2)
+      call tensor_minit(m2int,tensor_get_dims(m2),local=local,Ttype=TT_DenseReplicatedTensor)
       call tensor_cp_data(m2,m2int)
       call tensor_free(m2)
       call print_norm(m2int,"M1 AFTER COPY",print_=.true.)
@@ -2428,19 +2431,13 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    if(vovo_avail)then
 
-      if(.not.VOVO%initialized)then
+      if(.not.tensor_is_initialized(VOVO))then
          call lsquit("ERROR(ccsolver_par): input specified that vovo was&
          & supplied, but vovo is not initialized",-1)
       endif
-!#ifdef VAR_PGI
-      if(VOVO%itype == TT_TILED_DIST .and.(tensor_get_tdim_idx(VOVO,1)/=vs .or. tensor_get_tdim_idx(VOVO,2)/=os))then
+      if(tensor_is_TiledDistributed(VOVO) .and.(tensor_get_tdim_idx(VOVO,1)/=vs .or. tensor_get_tdim_idx(VOVO,2)/=os))then
          call lsquit("ERROR(ccsolver_par): distribution of VOVO not fit for solver",-1)
       endif
-!#else
-!      if(VOVO%itype == TT_TILED_DIST .and.(VOVO%get_tdim_idx(1)/=vs .or.  VOVO%get_tdim_idx(2)/=os))then
-!         call lsquit("ERROR(ccsolver_par): distribution of VOVO not fit for solver",-1)
-!      endif
-!#endif
 
       trafo_vovo = .true.
 
@@ -2455,19 +2452,17 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    call mem_alloc( Cv_d,     nb, nv )
    call mem_alloc( oofock_d, no, no )
    call mem_alloc( vvfock_d, nv, nv )
-   !call tensor_minit(Uo,   [no,no],  2, local=local, atype="TDPD", tdims = [os,os] )
-   !call tensor_minit(Uv,   [nv,nv],  2, local=local, atype="TDPD", tdims = [vs,vs] )
-   call tensor_minit(Uo,   [no,no],  2, local=local, atype="REAR", tdims = [os,os] )
-   call tensor_minit(Uv,   [nv,nv],  2, local=local, atype="REAR", tdims = [vs,vs] )
-   call tensor_minit( oo_fock, [no,no], 2, bg=bg )
-   call tensor_minit( vv_fock, [nv,nv], 2, bg=bg )
+   call tensor_minit(Uo,   [no,no], local=local, Ttype=TT_DenseReplicatedTensor, tdim = [os,os] )
+   call tensor_minit(Uv,   [nv,nv], local=local, Ttype=TT_DenseReplicatedTensor, tdim = [vs,vs] )
+   call tensor_minit( oo_fock, [no,no], bg=bg )
+   call tensor_minit( vv_fock, [nv,nv], bg=bg )
 
    !misuse Co_d and Cv_d as workspaces
    call dgemm('n','n',nb,no,nb,1.0E0_realk,fock_,nb,Co_b2,nb,0.0E0_realk,Co_d,nb)
-   call dgemm('t','n',no,no,nb,1.0E0_realk,Co_b1,nb,Co_d,nb,0.0E0_realk,oo_fock%elm1,no)
+   call dgemm('t','n',no,no,nb,1.0E0_realk,Co_b1,nb,Co_d,nb,0.0E0_realk,oo_fock%p%p,no)
 
    call dgemm('n','n',nb,nv,nb,1.0E0_realk,fock_,nb,Cv_b2,nb,0.0E0_realk,Cv_d,nb)
-   call dgemm('t','n',nv,nv,nb,1.0E0_realk,Cv_b1,nb,Cv_d,nb,0.0E0_realk,vv_fock%elm1,nv)
+   call dgemm('t','n',nv,nv,nb,1.0E0_realk,Cv_b1,nb,Cv_d,nb,0.0E0_realk,vv_fock%p%p,nv)
 
    Co_b1 => null()
    Co_b2 => null()
@@ -2481,8 +2476,8 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    diag_vv_block = use_pseudo_diag_basis
 
    if(use_pseudo_diag_basis)then
-      call get_canonical_integral_transformation_matrices(no,nv,nb,oo_fock%elm1,vv_fock%elm1,Co_f,Cv_f,&
-         & Co_d,Cv_d,Uo%elm2,Uv%elm2,focc,fvirt)
+      call get_canonical_integral_transformation_matrices(no,nv,nb,oo_fock%p%p,vv_fock%p%p,Co_f,Cv_f,&
+         & Co_d,Cv_d,Uo%p%p,Uv%p%p,focc,fvirt)
    endif
 
    !OO BLOCK
@@ -2493,10 +2488,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       enddo
    else
       Co_d     = Co_f
-      oofock_d = oo_fock%elm2
-      Uo%elm2  = 0.0E0_realk
+      call tensor_convert(oo_fock,oofock_d)
+      call tensor_zero(Uo)
       do ii=1,no
-         Uo%elm2(ii,ii) = 1.0E0_realk
+         call tensor_set_elm(Uo,[ii,ii],1.0E0_realk)
       enddo
    endif
 
@@ -2508,10 +2503,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       enddo
    else
       Cv_d     = Cv_f
-      vvfock_d = vv_fock%elm2
-      Uv%elm2  = 0.0E0_realk
+      call tensor_convert(vv_fock,vvfock_d)
+      call tensor_zero(Uo)
       do aa=1,nv
-         Uv%elm2(aa,aa) = 1.0E0_realk
+         call tensor_set_elm(Uv,[aa,aa],1.0E0_realk)
       enddo
    endif
 
@@ -2523,8 +2518,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call mem_dealloc( fvirt )
    end if
 
-   !call tensor_mv_dense2tiled(Uo,.not.local,dealloc_local = .false.)
-   !call tensor_mv_dense2tiled(Uv,.not.local,dealloc_local = .false.)
 #ifdef VAR_MPI
    if(.not. local)then
       call tensor_sync_replicated(Uo)
@@ -2548,24 +2541,23 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    if(trafo_vovo) call tensor_transform_basis([Uo,Uv],2,[ VOVO ], [[2,1,2,1]], [[1,1,1,1]], 4, 1,bg=bg_was_init)
 
    if(fragment_job.and.use_pnos)then
-      call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vv=frag%VirtMat,oo=frag%OccMat)
+      call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,vv=frag%VirtMat,oo=frag%OccMat)
    endif
    if(JOB==SOLVE_MULTIPLIERS)then
-      call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,bo=xo%elm1,bv=xv%elm1)
+      ! DEBUG THIS FOR A PARALLEL CALCULATION
+      call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,bo=xo%p%p,bv=xv%p%p)
+      call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,bo=yo%p%p,bv=yv%p%p)
 #ifdef VAR_MPI
-      call tensor_sync_replicated(xo)
-      call tensor_sync_replicated(xv)
-#endif
-      call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,bo=yo%elm1,bv=yv%elm1)
-#ifdef VAR_MPI
-      call tensor_sync_replicated(yo)
-      call tensor_sync_replicated(yv)
+      if( .not. local )then
+         call tensor_sync_replicated(xo); call tensor_sync_replicated(xv)
+         call tensor_sync_replicated(yo); call tensor_sync_replicated(yv)
+      endif
 #endif
    endif
 
    ! create transformation matrices in array form
-   call tensor_minit( Co , occ_dims, 2, local=local, atype="REAR", bg=bg )
-   call tensor_minit( Cv , virt_dims,2, local=local, atype="REAR", bg=bg )
+   call tensor_minit( Co , occ_dims, local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
+   call tensor_minit( Cv , virt_dims,local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
 
    call tensor_convert( Co_d, Co )
    call tensor_convert( Cv_d, Cv )
@@ -2576,56 +2568,57 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    if(DECinfo%PL>1)call time_start_phase(PHASE_work, at = time_work, ttot = time_fock_mat, &
       &twall = time_prec1 , labelttot = 'CCSOL: AO FOCK MATRIX :', output = DECinfo%output)
 
-
    ! get fock matrices, used in Preconditioning and MP2
    ! --------------------------------------------------
 
-   call tensor_minit(oofock_prec, [no,no], 2, local=local, atype='REPD', bg=bg )
-   call tensor_minit(vvfock_prec, [nv,nv], 2, local=local, atype='REPD', bg=bg )
-   call tensor_minit(vofock_prec, [nv,no], 2, local=local, atype='REPD' )
+   call tensor_minit(oofock_prec, [no,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
+   call tensor_minit(vvfock_prec, [nv,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
+   call tensor_minit(vofock_prec, [nv,no], local=local, Ttype=TT_DenseReplicatedTensor )
    if( JOB == SOLVE_MULTIPLIERS )then
-      call tensor_minit(ovfock_prec, [no,nv], 2, local=local, atype='REPD' )
+      call tensor_minit(ovfock_prec, [no,nv], local=local, Ttype=TT_DenseReplicatedTensor )
    endif
-
-   call tensor_change_atype_to_rep( oofock_prec, local )
-   call tensor_change_atype_to_rep( vvfock_prec, local )
 
    if( prec_not1 ) then
       call tensor_convert( oofock_d, oofock_prec )
       call tensor_convert( vvfock_d, vvfock_prec )
       call tensor_zero(vofock_prec)
    else
-      call tensor_minit(tmp1, [nb,no], 2, local=local, atype='LDAR', bg=bg )
+      call tensor_minit(tmp1, [nb,no], local=local, Ttype=TT_DenseTensor, bg=bg )
       ord2 = [1,2]
       call tensor_contract(tmp1,"T(alpha,j) = F(alpha,beta)*C(beta,j)",fock,Co)
       call tensor_contract(oofock_prec,"F(i,j) = C(alpha,i)*T(alpha,j)",Co,tmp1)
       call tensor_free(tmp1)
 
-      call tensor_minit(tmp1, [nb,nv], 2, local=local, atype='LDAR', bg=bg )
+      call tensor_minit(tmp1, [nb,nv], local=local, Ttype=TT_DenseTensor, bg=bg )
       call tensor_contract(tmp1,"T(alpha,b) = F(alpha,beta)*C(beta,b)",fock,Cv)
       call tensor_contract(vvfock_prec,"F(a,b) = C(alpha,a)*T(alpha,b)",Cv,tmp1)
       call tensor_free(tmp1)
 
-      call tensor_minit(tmp1, [nb,no], 2, local=local, atype='LDAR', bg=bg )
+      call tensor_minit(tmp1, [nb,no], local=local, Ttype=TT_DenseTensor, bg=bg )
       call tensor_contract(tmp1,"T(alpha,i) = F(alpha,beta)*C(beta,i)",fock,Co)
       call tensor_contract(vofock_prec,"F(a,i) = C(alpha,a)*T(alpha,i)",Cv,tmp1)
       call tensor_free(tmp1)
 
       if(JOB == SOLVE_MULTIPLIERS )then
          !For the starting guess
-         call tensor_minit(tmp1, [nb,nv], 2, local=local, atype='LDAR', bg=bg )
+         call tensor_minit(tmp1, [nb,nv], local=local, Ttype=TT_DenseTensor, bg=bg )
          call tensor_contract(tmp1,"T(alpha,a) = F(alpha,beta)*C(beta,a)",t1fock,Cv)
          call tensor_contract(ovfock_prec,"F(i,a) = beta*C(alpha,i)*T(alpha,a)",Co,tmp1,beta=-2.0E0_realk)
          call tensor_free(tmp1)
+#ifdef VAR_MPI
+         if(.not.local) call tensor_sync_replicated(ovfock_prec)
+#endif
       endif
 
-   end if
+#ifdef VAR_MPI
+      if( .not. local )then
+         call tensor_sync_replicated(oofock_prec)
+         call tensor_sync_replicated(vvfock_prec)
+         call tensor_sync_replicated(vofock_prec)
+      endif
+#endif
 
-   if( ccmodel /= MODEL_MP2 .and. ccmodel /= MODEL_RPA &
-    &.and. ccmodel /= MODEL_SOSEX )then
-      call tensor_change_atype_to_d( oofock_prec )
-      call tensor_change_atype_to_d( vvfock_prec )
-   endif
+   end if
 
    if(DECinfo%PL>1)call time_start_phase(PHASE_work, at = time_work, ttot = time_prec1,&
       &labelttot = 'CCSOL: PRECOND. INIT. :', output = DECinfo%output)
@@ -2637,7 +2630,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    !Get OVOV integrals from non-T1 transformed VOVO integrals or generate
    !----------------------------------------------------------------------
    if (use_doubles) then
-      call tensor_minit(iajb, [no,nv,no,nv], 4, local=local, atype='TDAR', tdims=[os,vs,os,vs], bg=bg )
+      call tensor_minit(iajb, [no,nv,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,vs,os,vs], bg=bg )
 
       if(.not.vovo_avail)then
          call tensor_zero(iajb)
@@ -2697,7 +2690,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    If_not_converged: if(.not.restart_from_converged)then
 
-
       !set special quantities, if the mos are precalculated set mos, if a PNO
       !calculation is requested, set the pno space information
       call ccsolver_get_special(ccmodel,mylsitem,no,nv,nb,use_pnos,mo_ccsd,Co,Cv,pgmo_diag,pgmo_up,&
@@ -2710,13 +2702,13 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       if(bg)then
          if(use_singles)then
             do i=1,DECinfo%ccMaxDIIS
-               call tensor_minit(omega1(i), ampl2_dims, 2 , local=local, atype='REAR',bg=bg )
+               call tensor_minit(omega1(i), ampl2_dims, local=local, Ttype=TT_DenseReplicatedTensor,bg=bg )
             enddo
          endif
          if(use_doubles)then
             do i=1,DECinfo%ccMaxDIIS
-               call tensor_minit(omega2(i), ampl4_dims, 4, local=local,&
-                  & atype='TDAR', tdims=[vs,vs,os,os], bg=bg )
+               call tensor_minit(omega2(i), ampl4_dims, local=local,&
+                  & Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os], bg=bg )
             enddo
          endif
       endif
@@ -2731,18 +2723,19 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          next     = get_iter_idx(iter + 1)
          nSS      = min(iter,DECinfo%ccMaxDIIS)
 
+
          ! Initialize residual vectors
          ! ---------------------------
          if(use_singles)then
             if(iter <= DECinfo%ccMaxDIIS .and. .not. bg)then
-               call tensor_minit(omega1(iter_idx), ampl2_dims, 2 , local=local, atype='REAR' )
+               call tensor_minit(omega1(iter_idx), ampl2_dims, local=local, Ttype=TT_DenseReplicatedTensor )
             endif
             call tensor_zero(omega1(iter_idx))
          endif
          if(use_doubles)then
             if(iter <= DECinfo%ccMaxDIIS .and. .not. bg)then
-               call tensor_minit(omega2(iter_idx), ampl4_dims, 4, local=local,&
-                  & atype='TDAR', tdims=[vs,vs,os,os] )
+               call tensor_minit(omega2(iter_idx), ampl4_dims, local=local,&
+                  & Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os] )
             endif
             call tensor_zero(omega2(iter_idx))
          end if
@@ -2790,15 +2783,15 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          ! Calculate linear combinations of the residual and parameter vectors
          ! -------------------------------------------------------------------
          if(use_singles) then
-            call tensor_minit(omega1_opt, ampl2_dims, 2 , local=local, atype='LDAR',bg=bg )
-            call tensor_minit(t1_opt    , ampl2_dims, 2 , local=local, atype='LDAR',bg=bg )
+            call tensor_minit(omega1_opt, ampl2_dims, local=local, Ttype=TT_DenseTensor,bg=bg )
+            call tensor_minit(t1_opt    , ampl2_dims, local=local, Ttype=TT_DenseTensor,bg=bg )
             call tensor_zero(omega1_opt)
             call tensor_zero(t1_opt    )
          end if
 
          if(use_doubles)then
-            call tensor_minit(omega2_opt, ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os], bg=bg )
-            call tensor_minit(t2_opt    , ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os], bg=bg )
+            call tensor_minit(omega2_opt, ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os], bg=bg )
+            call tensor_minit(t2_opt    , ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os], bg=bg )
             call tensor_zero( omega2_opt )
             call tensor_zero( t2_opt     )
          end if
@@ -2807,14 +2800,14 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
             ! mix singles
             if(use_singles) then
-               call tensor_add( omega1_opt, c(i), omega1(i) )
-               call tensor_add( t1_opt,     c(i), t1(i)     )
+               call tensor_add( omega1_opt, c(i), omega1(i), force_sync=(i==nSS) )
+               call tensor_add( t1_opt,     c(i), t1(i),     force_sync=(i==nSS) )
             end if
 
             ! mix doubles
             if(use_doubles)then
-               call tensor_add( omega2_opt, c(i), omega2(i) )
-               call tensor_add( t2_opt,     c(i), t2(i)     )
+               call tensor_add( omega2_opt, c(i), omega2(i), force_sync=(i==nSS) )
+               call tensor_add( t2_opt,     c(i), t2(i),     force_sync=(i==nSS) )
             end if
 
          end do
@@ -2824,10 +2817,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
          ! Check for the convergence
          ! -------------------------
-         one_norm1 = 0.0E0_realk
-         one_norm2 = 0.0E0_realk
-         if(use_singles)call print_norm(omega1(iter_idx),one_norm1,.true.)
-         if(use_doubles)call print_norm(omega2(iter_idx),one_norm2,.true.)
+         one_norm1 = 0.0E0_realk; one_norm2 = 0.0E0_realk
+         if(use_singles) one_norm1 = tensor_norm(omega1(iter_idx))**2
+         if(use_doubles) one_norm2 = tensor_norm(omega2(iter_idx))**2
          one_norm_total = one_norm1 + one_norm2
          two_norm_total = sqrt(one_norm_total)
          test_norm      = two_norm_total
@@ -2922,12 +2914,12 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
          if(DECinfo%use_crop) then
             if(use_singles) then
-               call tensor_cp_data( omega1_opt, omega1(iter_idx) )
-               call tensor_cp_data( t1_opt,     t1(iter_idx)     )
+               call tensor_cp_data( omega1_opt, omega1(iter_idx), force_sync=.true. )
+               call tensor_cp_data( t1_opt,     t1(iter_idx),     force_sync=.true. )
             end if
             if(use_doubles) then
-               call tensor_cp_data( omega2_opt, omega2(iter_idx) )
-               call tensor_cp_data( t2_opt,     t2(iter_idx)     )
+               call tensor_cp_data( omega2_opt, omega2(iter_idx), force_sync=.true. )
+               call tensor_cp_data( t2_opt,     t2(iter_idx),     force_sync=.true. )
             end if
          end if
 
@@ -2942,39 +2934,39 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
                if(use_singles) then
                   omega1_prec = precondition_singles(omega1_opt,oofock_prec,vvfock_prec)
                   if(iter+1<=DECinfo%ccMaxDIIS.and. .not. bg)then
-                     call tensor_minit(t1(next),  ampl2_dims, 2, local=local, atype='REPD' )
+                     call tensor_minit(t1(next),  ampl2_dims, local=local, Ttype=TT_DenseReplicatedTensor )
                   endif
                   call tensor_cp_data(t1_opt,t1(next))
-                  call tensor_add(t1(next),1.0E0_realk,omega1_prec)
+                  call tensor_add(t1(next),1.0E0_realk,omega1_prec, force_sync=.true.)
                   call tensor_free(omega1_prec)
                end if
                if(use_doubles) then
                   omega2_prec = precondition_doubles(omega2_opt,oofock_prec,vvfock_prec,local)
                   if(iter+1<=DECinfo%ccMaxDIIS.and..not.bg)then
-                     call tensor_minit(t2(next), ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os] )
+                     call tensor_minit(t2(next), ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os] )
                   endif
                   call tensor_cp_data(t2_opt,t2(next))
-                  call tensor_add(t2(next),1.0E0_realk,omega2_prec)
+                  call tensor_add(t2(next),1.0E0_realk,omega2_prec, force_sync=.true.)
                   call tensor_free(omega2_prec)
                end if
 
             else
                if(use_singles)then
                   if(iter+1<=DECinfo%ccMaxDIIS.and..not.bg)then
-                     call tensor_minit(t1(next), ampl2_dims, 2, local=local, atype='REPD' )
+                     call tensor_minit(t1(next), ampl2_dims, local=local, Ttype=TT_DenseReplicatedTensor )
                   endif
                   call tensor_cp_data(t1_opt,t1(next))
-                  call tensor_add(t1(next),1.0E0_realk,omega1_opt)
+                  call tensor_add(t1(next),1.0E0_realk,omega1_opt, force_sync=.true.)
 #ifdef VAR_MPI
                   if( .not. local) call tensor_sync_replicated(t1(next))
 #endif
                endif
                if(use_doubles) then
                   if(iter+1<=DECinfo%ccMaxDIIS.and..not.bg)then
-                     call tensor_minit(t2(next), ampl4_dims, 4, local=local, atype='TDAR', tdims=[vs,vs,os,os] )
+                     call tensor_minit(t2(next), ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os] )
                   endif
                   call tensor_cp_data(t2_opt,t2(next))
-                  call tensor_add(t2(next),1.0E0_realk,omega2_opt)
+                  call tensor_add(t2(next),1.0E0_realk,omega2_opt, force_sync=.true.)
                end if
             end if
          end if
@@ -3067,7 +3059,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    ! Save two-electron integrals in the order (virt,occ,virt,occ), save the used RHS or restore the old rhs
    if (use_doubles) then
       if(.not.vovo_avail)then
-         call tensor_minit( tmp2, [nv,no,nv,no], 4, local=local, tdims=[vs,os,vs,os],atype = "TDAR" )
+         call tensor_minit( tmp2, [nv,no,nv,no], local=local, tdim=[vs,os,vs,os],Ttype=TT_TiledDistributedTensor )
          call tensor_cp_data(iajb, tmp2, order = [2,1,4,3] )
       endif
       call tensor_free(iajb)
@@ -3094,11 +3086,11 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    ! Save final double amplitudes (to file if saferun)
    if (use_doubles) then
-      call tensor_minit( tmp1, [nv,no,nv,no], 4 , local=local, tdims = [vs,os,vs,os], atype = "TDAR" )
+      call tensor_minit( tmp1, [nv,no,nv,no], local=local, tdim = [vs,os,vs,os], Ttype=TT_TiledDistributedTensor )
       call tensor_cp_data(t2(iter_idx), tmp1, order = [1,3,2,4] )
    end if
    if(use_singles) then
-      call tensor_minit(tmp3,[nv,no],2)
+      call tensor_minit(tmp3,[nv,no])
       call tensor_cp_data(t1(iter_idx), tmp3 )
    endif
 
@@ -3149,8 +3141,8 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    call time_start_phase(PHASE_WORK,at = time_work, twall = ttotend_wall, tcpu = ttotend_cpu )
 
-   if (use_doubles) call print_norm(tmp1,t2fnorm2,.true.)
-   if (use_singles) call print_norm(tmp3,t1fnorm2,.true.)
+   if (use_doubles) t2fnorm2 = tensor_norm(tmp1)**2
+   if (use_singles) t1fnorm2 = tensor_norm(tmp3)**2
 
    call print_ccjob_summary(break_iterations,(JOB==SOLVE_MULTIPLIERS),fragment_job,&
       &last_iter+old_iter,use_singles,use_doubles,ccenergy,ttotend_wall,&
@@ -3161,22 +3153,22 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    !initialize and copy data to output arrays
    if(.not.vovo_avail.and.use_doubles)then
-      call tensor_minit( VOVO, [nv,no,nv,no], 4, local=local, tdims=[vs,os,vs,os],&
-         &atype = "TDAR", fo=int(tmp2%offset,kind=tensor_int), bg=bg_was_init )
+      call tensor_minit( VOVO, [nv,no,nv,no], local=local, tdim=[vs,os,vs,os],&
+         &Ttype=TT_TiledDistributedTensor, fo=tensor_get_offset(tmp2), bg=bg_was_init )
       call tensor_cp_data(tmp2, VOVO )
       call tensor_free(tmp2)
    endif
 
    if(use_doubles) then
-      call tensor_minit( p4, [nv,no,nv,no], 4 , local=local, tdims = [vs,os,vs,os], &
-         &atype = "TDAR", fo=int(tmp1%offset,kind=tensor_int), bg=bg_was_init)
+      call tensor_minit( p4, [nv,no,nv,no], local=local, tdim=[vs,os,vs,os], &
+         &Ttype=TT_TiledDistributedTensor, fo=tensor_get_offset(tmp1), bg=bg_was_init)
       call tensor_cp_data( tmp1, p4 )
       call tensor_free(tmp1)
    end if
 
    if(use_singles) then
       if(.not.longrange_singles) then 
-         call tensor_minit(p2,[nv,no],2, bg=bg_was_init)
+         call tensor_minit(p2,[nv,no], bg=bg_was_init)
       end if
       call tensor_cp_data(tmp3, p2 )
       call tensor_free(tmp3)
@@ -3198,14 +3190,14 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    if(trafo_m2) call tensor_transform_basis([Uo,Uv],2, [m2int], [[2,1]], [[2,2]], 2, 1)
    if( JOB==SOLVE_MULTIPLIERS)then
         
-      call tensor_minit(m2,tensor_get_dims(m2int),tensor_get_mode(m2int),local=local,atype=m2_orig_atype)
+      call tensor_minit(m2,tensor_get_dims(m2int),local=local,Ttype=m2_orig_atype)
       call tensor_cp_data(m2int,m2)
       call tensor_free(m2int)
    endif
    if(trafo_m4) call tensor_transform_basis([Uo,Uv],2, [m4], [[2,1,2,1]], [[2,2,2,2]], 4, 1, bg=bg_was_init)
 
    if(fragment_job.and.use_pnos)then
-      call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,oo=frag%OccMat,vv=frag%VirtMat)
+      call can_local_trans(no,nv,nb,Uo%p%p,Uv%p%p,oo=frag%OccMat,vv=frag%VirtMat)
    endif
 
    call tensor_free(Uo)
@@ -3621,7 +3613,6 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
          !   print *,"WARNING(ccsolver_get_residual): the CCSD multiplier residual is not yet parallelized"
          !endif
 
-
          if(DECinfo%simple_multipler_residual)then
             !FIXME: remove this dirty workaround due to the noddy implementation
 !            call tensor_minit(o2,[nv,no,nv,no],4)
@@ -3642,11 +3633,11 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
 !            call tensor_free(tl2)
 !            call tensor_free(ml4)
 
-            vs = t2(use_i)%tdim(1)
-            os = t2(use_i)%tdim(4)
+            vs = tensor_get_tdim_idx(t2(use_i),1)
+            os = tensor_get_tdim_idx(t2(use_i),4)
 
-            call tensor_minit(tl2,[nv,no,nv,no],4,tdims=[vs,os,vs,os],atype=t2(use_i)%atype)
-            call tensor_minit(o2, [nv,no,nv,no],4,tdims=[vs,os,vs,os],atype=t2(use_i)%atype)
+            call tensor_minit(tl2,[nv,no,nv,no],tdim=[vs,os,vs,os],Ttype=tensor_get_type(t2(use_i)))
+            call tensor_minit(o2, [nv,no,nv,no],tdim=[vs,os,vs,os],Ttype=tensor_get_type(t2(use_i)))
             call tensor_cp_data(t2(use_i),tl2,order=[1,3,2,4])
             call tensor_zero(o2)
 
@@ -3657,6 +3648,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             call tensor_free(tl2)
             call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4])
             call tensor_free(o2)
+
 
          else
             print *,"The multipliers integral direct scheme is not implemented yet! Quitting..."
@@ -3669,8 +3661,8 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
 
    case( MODEL_RICC2 )
 
-      call get_ricc2_residual(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),xo%elm2,yv%elm2, &
-         & xv%elm2,yo%elm2,MyLsItem,(iter==1),ec)
+      call get_ricc2_residual(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),xo%p%p,yv%p%p, &
+         & xv%p%p,yo%p%p,MyLsItem,(iter==1),ec)
 
    case( MODEL_RPA,MODEL_SOSEX )
 
@@ -3807,7 +3799,7 @@ subroutine ccsolver_get_special(ccmodel,mylsitem,no,nv,nb,use_pnos,mo_ccsd,Co,Cv
      & .and. (.not.ccmodel==MODEL_SOSEX)) then
       if(DECinfo%PL>1)call time_start_phase( PHASE_work, twall = time_mo_ints ) 
 
-      call get_t1_free_gmo(mo_ccsd,mylsitem,Co%elm2,Cv%elm2,pgmo_diag,pgmo_up, &
+      call get_t1_free_gmo(mo_ccsd,mylsitem,Co%p%p,Cv%p%p,pgmo_diag,pgmo_up, &
          & nb,no,nv,MOinfo)
 
       if(DECinfo%PL>1)call time_start_phase( PHASE_work, ttot = time_mo_ints,&
@@ -3821,8 +3813,8 @@ subroutine ccsolver_get_special(ccmodel,mylsitem,no,nv,nb,use_pnos,mo_ccsd,Co,Cv
       if(DECinfo%PL>1)call time_start_phase( PHASE_work, twall = time_pno_setup ) 
 
       !FIXME: do the PNO construction in MPI parallel
-      call tensor_init(tmp,[nv,no,nv,no],4)
-      call tensor_convert(m4, tmp%elm1 )
+      call tensor_init(tmp,[nv,no,nv,no])
+      call tensor_cp_data(m4,tmp)
 
       !GET THE PNO TRANSFORMATION MATRICES
       if(fragment_job)then
@@ -3835,14 +3827,14 @@ subroutine ccsolver_get_special(ccmodel,mylsitem,no,nv,nb,use_pnos,mo_ccsd,Co,Cv
          frag%nspaces = nspaces
 
          call mem_alloc( frag%CLocPNO, nspaces )
-         call get_pno_trafo_matrices(no,nv,nb,tmp%elm1,frag%CLocPNO,frag%nspaces,f=frag)
+         call get_pno_trafo_matrices(no,nv,nb,tmp%p%p,frag%CLocPNO,frag%nspaces,f=frag)
          pno_cv => frag%CLocPNO
 
       else
          !ALL PAIRS
          nspaces = no * ( no + 1 ) / 2
          call mem_alloc( pno_cv, nspaces )
-         call get_pno_trafo_matrices(no,nv,nb,tmp%elm1,pno_cv,nspaces,f=frag)
+         call get_pno_trafo_matrices(no,nv,nb,tmp%p%p,pno_cv,nspaces,f=frag)
 
       endif
 
@@ -3989,7 +3981,7 @@ subroutine get_guess_vectors_singles(ccmodel,job,prec,Uo,Uv,oof,vvf,vof,ovf,t1, 
    !> local variables
    integer      :: i, a
    integer      :: cc_i1, cc_i2, errc, job_id
-   real(realk)  :: cc_n1, cc_e1, cc_n2, cc_e2
+   real(realk)  :: cc_n1, cc_e1, cc_n2, cc_e2, factor
    character(3) :: lab
    logical      :: fn_exists, get_multipliers, tf_e, t1_e, t2_e
 
@@ -4030,10 +4022,10 @@ subroutine get_guess_vectors_singles(ccmodel,job,prec,Uo,Uv,oof,vvf,vof,ovf,t1, 
 
          ! TODO: write a tensor routine for this 
          if(prec)then
-            do a=1,t1%dims(1)
-               do i=1,t1%dims(2) 
-
-                  t1%elm2(a,i) = t1%elm2(a,i)/( oof%elm2(i,i) - vvf%elm2(a,a) ) 
+            do i=1,tensor_get_dims_idx(t1,2) 
+               do a=1,tensor_get_dims_idx(t1,1)
+                  
+                  call tensor_upd_elm(t1,[a,i], tensor_get_elm(oof,[i,i]) - tensor_get_elm(vvf,[a,a]), op="/" ) 
 
                end do
             end do
@@ -4220,6 +4212,7 @@ subroutine get_guess_vectors_doubles(ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,iajb
 
             call get_starting_guess( iajb, t2, oof, vvf, local, "MP2AMP", prec )
             energy = get_mp2_energy(t2,iajb)
+            print *,"CC Info: MP2 Energy:",energy,"from",tensor_norm(t2),tensor_norm(iajb)
             write (DECinfo%output,'("CC Info: MP2 Energy: ",g18.9)') energy
 
          case default
