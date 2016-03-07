@@ -1389,7 +1389,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                call mem_dealloc(TauVirtU)         
             ENDIF
 
-            IF(.NOT.use_bg_buf)call tensor_ainit(tvirtEOS,dimvirt,4)
+            IF(.NOT.use_bg_buf)call tensor_ainit(tvirtEOS,dimvirt)
 
             !tvirtEOS(a,i,b,j) = sum_l w_l*Ctmp2(alpha,a,i,l)*Ctmp2(alpha,b,j,l)
             !$acc enter data create(tvirtEOS%p%p) if(UseGPU)
@@ -1858,7 +1858,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                K = nvirt      !summation dimension
                !Calpha2(NBA,nvirtOut,nocctot) = Calpha(NBA,nvirt,nocctot)*UvirtT(nvirt,nvirtOut)
                IF(UseGPU1)THEN
-                  call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha(offsetO:offsetO2),M,UvirtEOST,K,0.0E0_8,Calpha2(offsetO3:offsetO4),M,&
+                  call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha(offsetO:offsetO2),M,UvirtEOST,K,0.0E0_8,&
+                       & Calpha2(offsetO3:offsetO4),M,&
                        & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                ELSE
                   call DGEMM('N','N',M,N,K,1.0E0_8,Calpha(offsetO),M,UvirtEOST,K,0.0E0_8,Calpha2(offsetO3),M)
@@ -2204,8 +2205,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             K = nvirt      !summation dimension
             !Calpha3(NBA,nvirtEOS,nocc) = Calpha2(NBA,nvirt,nocc)*UvirtEOST(nvirt,nvirtEOS)
             IF(UseGPU)THEN
-               call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha2(offsetO:offsetO2),M,UvirtEOST,K,0.0E0_8,Calpha3(offsetO3:offsetO4),M,&
-                    & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+              call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha2(offsetO:offsetO2),M,UvirtEOST,K,0.0E0_8,Calpha3(offsetO3:offsetO4),M,&
+                   & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
             ELSE
                call DGEMM('N','N',M,N,K,1.0E0_8,Calpha2(offsetO),M,UvirtEOST,K,0.0E0_8,Calpha3(offsetO3),M)
             ENDIF
