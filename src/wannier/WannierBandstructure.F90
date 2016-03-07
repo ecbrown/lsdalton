@@ -5,8 +5,7 @@ module wannier_bandstructure_tools
        bravais_lattice
   use molecule_typetype, only: &
        moleculeinfo
-  use typedeftype, only: &
-       daltoninput, &
+  use typedeftype, only: daltoninput, &
        lssetting
   use wlattice_domains, only: ltdom_init, &
        ltdom_free, &

@@ -435,12 +435,11 @@ end subroutine w_localize_section
 
  
   ! tmp for debugging. Print the matrix[S_{00}] in the mo basis
-  subroutine w_print_s00(mos, smat, blat, nbast, orth_mos)
+  subroutine w_print_s00(mos, smat, blat, nbast)
     use matrix_operations 
 
     type(lmatrixp), intent(inout) :: mos, smat
     type(bravais_lattice), intent(in) :: blat
-    type(lmatrixp), intent(out) :: orth_mos
     integer, intent(in) :: nbast
     
     integer :: cutoff
