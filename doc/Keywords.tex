@@ -2226,3 +2226,42 @@ option.
 
 \end{description}
 
+\section{**WANNIER}\label{sec:wan}
+
+{\bf NB: THE WANNIER CODE IS NOT YET WORKING.}
+
+Do SCF calculations for translation invariant systems using the Wannier - Roothaan - Hall algorithm.
+
+\ldots
+
+\begin{description}
+\item[\Key{AOCUTOFF}] \verb| | \newline
+	Determines the domain $\mathcal D_{AO}$ as the number of layers of cells around the reference cell along the x, y and z direction.
+
+	The defaulth value is set to [2 2 2] .
+	
+\item[\Key{ORTHPOT\_STRENGTH}] \verb| | \newline
+	The strength of the orthogonalizing potential $\lambda$.
+
+	The default value is set to $10^4$.
+
+\item[\Key{NF\_CUTOFF}] \verb| | \newline
+	The nearfield cutoff for the Coloumb interaction. Specified as a number o layers along the x, y and z axis arount the reference cell. 
+
+	The defaulth value is set to [5 5 5] .
+
+\item[\Key{N\_BVK\_}] \verb| | \newline
+
+	.. 
+
+\item[\Key{SCREENING\_THRESHOLD}] \verb| | \newline
+
+	Integral screening threshold. 
+	
+	The defaulth value is set to $10^{-14}$.
+\item[\Key{DEBUG\_MODE}] \verb| | \newline
+
+	And so you code, \\
+	in debug mode.
+	
+\end{description}

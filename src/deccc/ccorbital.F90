@@ -1242,7 +1242,7 @@ contains
     real(realk), dimension(MyMolecule%nbasis,MyMolecule%nMO),intent(inout) :: ShalfC
     real(realk), pointer :: Shalf(:,:)
     integer :: nb,no,nv,i,j,k,nMO
-    real(realk),pointer :: basis(:,:),S(:,:), Co(:,:), Cv(:,:)
+    real(realk),pointer :: basis(:,:),S(:,:), Co(:,:), Cv(:,:), Cvp(:), Cop(:)
 
     nb = MyMolecule%nbasis
     no = MyMolecule%nocc
@@ -1257,12 +1257,14 @@ contains
        call mem_alloc(Cv,nb,MyMolecule%nvirt)
 
 #ifdef VAR_MPI
-       call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,Co,i8*nb*no)
-       call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cv,i8*nb*nv)
+       call tensor_gather(MyMolecule%Co,Co)
+       call tensor_gather(MyMolecule%Cv,Cv)
 #endif
     else
-       Co => MyMolecule%Co%elm2
-       Cv => MyMolecule%Cv%elm2
+       Cop => tensor_get_data_ptr(MyMolecule%Co)
+       Co(1:nb,1:MyMolecule%nocc) => Cop
+       Cvp => tensor_get_data_ptr(MyMolecule%Cv)
+       Cv(1:nb,1:MyMolecule%nvirt) => Cvp
     endif
 
     do j=1,MyMolecule%nocc
@@ -1320,6 +1322,7 @@ contains
     type(matrix) :: Shalf,basis,S,Co, Cv, Identity, Cmat
     integer :: nb,no,nv,i,j,k,nMO
     real(realk),pointer :: Cofull(:,:), Cvfull(:,:), eival(:)
+    real(realk),pointer :: Cop(:), Cvp(:)
 
     nb = MyMolecule%nbasis
     no = MyMolecule%nocc
@@ -1333,7 +1336,7 @@ contains
        !Occupied 
        call mem_alloc(Cofull,nb,MyMolecule%nocc)
 #ifdef VAR_MPI
-       call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,Cofull,i8*nb*no)
+       call tensor_gather(MyMolecule%Co,Cofull)
 #endif
        !basis(1:nb,1:MyMolecule%nocc) = MyMolecule%Co(1:nb,1:MyMolecule%nocc)
        call mat_create_block(basis,Cofull,nb,MyMolecule%nocc,1,1)
@@ -1341,15 +1344,17 @@ contains
        !Virtual 
        call mem_alloc(Cvfull,nb,MyMolecule%nvirt)
 #ifdef VAR_MPI
-       call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cvfull,i8*nb*nv)
+       call tensor_gather(MyMolecule%Cv,Cvfull)
 #endif
        !basis(1:nb,MyMolecule%nocc+1:nb) = MyMolecule%Cv(1:nb,1:MyMolecule%nvirt)
        call mat_create_block(basis,Cvfull,nb,MyMolecule%nvirt,1,MyMolecule%nocc+1)
        call mem_dealloc(Cvfull)
     else
-       Cofull => MyMolecule%Co%elm2
+       Cop => tensor_get_data_ptr(MyMolecule%Co)
+       Cofull(1:nb,1:MyMolecule%nocc) => Cop
        call mat_create_block(basis,Cofull,nb,MyMolecule%nocc,1,1)
-       Cvfull => MyMolecule%Cv%elm2
+       Cvp => tensor_get_data_ptr(MyMolecule%Cv)
+       Cvfull(1:nb,1:MyMolecule%nvirt) => Cvp
        call mat_create_block(basis,Cvfull,nb,MyMolecule%nvirt,1,MyMolecule%nocc+1)
     endif
     nullify(Cofull)
@@ -1401,7 +1406,7 @@ contains
     implicit none
     integer, intent(in) :: orbI ! orbital number
     integer, intent(in) :: nbasis ! Number of basis functions
-    type(fullmolecule), intent(in) :: MyMolecule
+    type(fullmolecule), intent(inout) :: MyMolecule
     real(realk), dimension(nbasis), intent(inout) :: charges
     real(realk), dimension(nbasis,nbasis), intent(in) :: CtS
 #ifdef VAR_PTR_RESHAPE
@@ -1417,17 +1422,19 @@ contains
     nvirt=MyMolecule%nvirt
     call mem_alloc(C,nbasis,nbasis)
 
-    if( MyMolecule%mem_distributed )then
-       print *,"WARNING(GetMullikenVector): getting matrix in full, this should&
-       & be replaced by a PDM operation, plus this is not tested at all"
-#ifdef VAR_MPI
-       call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,C(1:nbasis,1:nocc) ,i8*nbasis*nocc)
-       call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,C(1:nbasis,nocc+1:nbasis),i8*nbasis*nvirt)
-#endif
-    else
-       C(1:nbasis,1:nocc) = MyMolecule%Co%elm2(1:nbasis,1:nocc)
-       C(1:nbasis,nocc+1:nbasis) = MyMolecule%Cv%elm2(1:nbasis,1:nvirt)
-    endif
+!    if( MyMolecule%mem_distributed )then
+!       print *,"WARNING(GetMullikenVector): getting matrix in full, this should&
+!       & be replaced by a PDM operation, plus this is not tested at all"
+!#ifdef VAR_MPI
+!       call tensor_gather(MyMolecule%Co,C(1:nbasis,1:nocc))
+!       call tensor_gather(MyMolecule%Cv,C(1:nbasis,nocc+1:nbasis))
+!#endif
+    !else
+       call tensor_convert(MyMolecule%Co,C( 1:nbasis, 1     :nocc  ))
+       call tensor_convert(MyMolecule%Cv,C( 1:nbasis, nocc+1:nbasis))
+       !C(1:nbasis,1:nocc) = MyMolecule%Co%elm2(1:nbasis,1:nocc)
+       !C(1:nbasis,nocc+1:nbasis) = MyMolecule%Cv%elm2(1:nbasis,1:nvirt)
+    !endif
 
 !    charges=0.0E0_realk
 
@@ -1715,7 +1722,8 @@ contains
     integer :: idx,a,b,funit
     real(realk) :: nocc_calc, nvirt_calc, tmp
     real(realk) :: can_norm, lcm_norm
-    real(realk),pointer :: occ_vector(:), virt_vector(:)
+    real(realk), pointer :: occ_vector(:), virt_vector(:)
+    real(realk), pointer :: fps(:),fpd(:,:), Co(:),Cod(:,:), Cv(:), Cvd(:,:)
 
     ! Sanity check: This is just a debugging routine and it only works for dense matrix type
     if(matrix_type/=mtype_dense) then
@@ -1746,7 +1754,9 @@ contains
           call lsquit("ERROR(check_lcm_against_canonical)this does not work with the selected matrix type (yet)",-1)
        !endif
     else
-       call mat_set_from_full(MyMolecule%fock%elm2(1:nb,1:nb), 1E0_realk,F)
+       fps => tensor_get_data_ptr(MyMolecule%fock)
+       fpd(1:nb,1:nb) => fps
+       call mat_set_from_full(fpd, 1E0_realk,F)
     endif
     call II_get_overlap(DECinfo%output,DECinfo%output,mylsitem%SETTING,S)
 
@@ -1785,15 +1795,19 @@ contains
     if( MyMolecule%mem_distributed )then
        if(matrix_type == mtype_dense) then
 #ifdef VAR_MPI
-          call tensor_gather(1.0E0_realk,MyMolecule%Co,0.0E0_realk,Cocc_lcm%elms ,i8*nb*no)
-          call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cvirt_lcm%elms,i8*nb*nv)
+          call tensor_gather(MyMolecule%Co,Cocc_lcm%elms )
+          call tensor_gather(MyMolecule%Cv,Cvirt_lcm%elms)
 #endif
        else
           call lsquit("ERROR(check_lcm_against_canonical)this does not work with the selected matrix type (yet)",-1)
        endif
     else
-       call mat_set_from_full(MyMolecule%Co%elm2(1:nb,1:no), 1E0_realk,Cocc_lcm)
-       call mat_set_from_full(MyMolecule%Cv%elm2(1:nb,1:nv), 1E0_realk,Cvirt_lcm)
+       Co => tensor_get_data_ptr(MyMolecule%Co)
+       Cod(1:nb,1:no) => Co
+       Cv => tensor_get_data_ptr(MyMolecule%Cv)
+       Cvd(1:nb,1:nv) => Cv
+       call mat_set_from_full(Cod(1:nb,1:no), 1E0_realk,Cocc_lcm)
+       call mat_set_from_full(Cvd(1:nb,1:nv), 1E0_realk,Cvirt_lcm)
     endif
 
 
@@ -1989,11 +2003,19 @@ contains
     integer :: i,isys,iatom,ibasissub(2),nbasisSub(2)
     real(realk), external :: ddot
 
+    real(realk), pointer :: Co(:), Cv(:)
+
+    Co     => tensor_get_data_ptr(MyMolecule%Co)
+    Cv     => tensor_get_data_ptr(MyMolecule%Cv)
+
     nbasis = MyMolecule%nbasis
-    nocc = MyMolecule%nocc
-    nvirt = MyMolecule%nvirt
+    nocc   = MyMolecule%nocc
+    nvirt  = MyMolecule%nvirt
     nBasis = MyMolecule%nbasis
     nAtoms = MyMolecule%natoms
+
+    
+
 
     call mem_alloc(OccOrbitals,nOcc)
     call mem_alloc(UnoccOrbitals,nvirt)
@@ -2036,12 +2058,12 @@ contains
     !MOs assigned to SubSystem 1 and AOs belonging to Subsystem 2
     call mem_alloc(Cocc1,nbasisSub(2),noccsub(1))
     call BuildSubsystemCMO(1,nbasisSub(2),noccsub(1),nocc,nAtoms,nbasis,&
-         & nOrb,MyMolecule%Co%elm2,Cocc1,CentralAtom,MyMolecule%SubSystemIndex)      
+         & nOrb,Co,Cocc1,CentralAtom,MyMolecule%SubSystemIndex)      
 
     !MOs assigned to SubSystem 2 and AOs belonging to Subsystem 1
     call mem_alloc(Cocc2,nbasisSub(1),noccsub(2))
     call BuildSubsystemCMO(2,nbasisSub(1),noccsub(2),nocc,nAtoms,nbasis,&
-         & nOrb,MyMolecule%Co%elm2,Cocc2,CentralAtom,MyMolecule%SubSystemIndex)      
+         & nOrb,Co,Cocc2,CentralAtom,MyMolecule%SubSystemIndex)      
 
     ! Delete orbitals
     call mem_dealloc(nOrb)
@@ -2068,7 +2090,7 @@ contains
     call ls_output(Cocc2,1,nbasisSub(1),1,noccsub(2),nbasisSub(1),noccsub(2),1,DECinfo%output)
 
     WRITE(DECinfo%output,*)'Full CMO '
-    call ls_output(MyMolecule%Co%elm2,1,nbasis,1,nocc,nbasis,nocc,1,DECinfo%output)
+    call ls_output(Co,1,nbasis,1,nocc,nbasis,nocc,1,DECinfo%output)
 
     call mem_dealloc(Cocc1)
     call mem_dealloc(Cocc2)
@@ -2091,10 +2113,14 @@ contains
     integer,pointer :: nOrb(:),centralatom(:)
     integer :: i,isys,iatom,ibasissub(2),nbasisSub(2)
     real(realk), external :: ddot
+    real(realk), pointer :: Co(:), Cv(:)
+
+    Co     => tensor_get_data_ptr(MyMolecule%Co)
+    Cv     => tensor_get_data_ptr(MyMolecule%Cv)
 
     nbasis = MyMolecule%nbasis
-    nocc = MyMolecule%nocc
-    nvirt = MyMolecule%nvirt
+    nocc   = MyMolecule%nocc
+    nvirt  = MyMolecule%nvirt
     nBasis = MyMolecule%nbasis
     nAtoms = MyMolecule%natoms
 
@@ -2139,13 +2165,13 @@ contains
     !MOs assigned to SubSystem 1 and AOs belonging to Subsystem 2
 
     call ZeroSubsystemCMO(1,nbasisSub(2),noccsub(1),nocc,nAtoms,nbasis,&
-         & nOrb,MyMolecule%Co%elm2,CentralAtom,MyMolecule%SubSystemIndex)      
+         & nOrb,Co,CentralAtom,MyMolecule%SubSystemIndex)      
 
     call ZeroSubsystemCMO(2,nbasisSub(1),noccsub(2),nocc,nAtoms,nbasis,&
-         & nOrb,MyMolecule%Co%elm2,CentralAtom,MyMolecule%SubSystemIndex)      
+         & nOrb,Co,CentralAtom,MyMolecule%SubSystemIndex)      
 
     WRITE(DECinfo%output,*)'CMO after force_Occupied_SubSystemLocality'
-    call ls_output(MyMolecule%Co%elm2,1,nbasis,1,nocc,nbasis,nocc,1,DECinfo%output)
+    call ls_output(Co,1,nbasis,1,nocc,nbasis,nocc,1,DECinfo%output)
 
     ! Delete orbitals
     call mem_dealloc(nOrb)

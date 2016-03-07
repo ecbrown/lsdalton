@@ -15,6 +15,7 @@ DALTON_LIBS =             \
 -LSolverUtilities -lsolverutilities \
 -Ldft -ldft		  \
 -Lpbc2 -lpbc2            \
+-Lwannier -lwannier            \
 -LLSint -lLSint           \
 -L$(FMMDIR) -lmm          \
 -Lpdpack -lpdpack         \
@@ -25,10 +26,11 @@ DALTON_LIBS =             \
 #-Ldeccc -ldeccc           \
 # VAR_RSP needs MDO_OBJ ORS_OBJ 
 MODULES = LSU_OBJ CUD_OBJ XFH_OBJ PD_OBJ FMM_OBJ LSI_OBJ PBC_OBJ2 \
-	DFT_OBJ SOU_OBJ RSO_OBJ RSP_OBJ GEO_OBJ DYN_OBJ LIN_OBJ LSD_OBJ
+	DFT_OBJ SOU_OBJ RSO_OBJ RSP_OBJ GEO_OBJ DYN_OBJ LIN_OBJ LSD_OBJ \
+	WAN_OBJ
 
 # VAR_RSP needs ../external/matrix-defop/src ../external/openrsp/src
-SUBDIRS = lsutil cuda xcfun_host pdpack $(FMMDIR) LSint pbc2 dft SolverUtilities \
+SUBDIRS = lsutil cuda xcfun_host pdpack $(FMMDIR) LSint pbc2 wannier dft SolverUtilities \
 	responsesolver rsp_properties geomopt ddynam linears lsdaltonsrc
 PDLIB = pdpack/pdlib.a
 
@@ -130,7 +132,7 @@ clean :
 veryclean : 
 	$(RM) -rf $(SUBDIRS)
 
-LSD_OBJ	: LSU_OBJ CUD_OBJ LSI_OBJ DFT_OBJ GEO_OBJ DYN_OBJ LIN_OBJ PBC_OBJ2 RSP_OBJ RSO_OBJ SOU_OBJ
+LSD_OBJ	: LSU_OBJ CUD_OBJ LSI_OBJ DFT_OBJ GEO_OBJ DYN_OBJ LIN_OBJ PBC_OBJ2 WAN_OBJ RSP_OBJ RSO_OBJ SOU_OBJ
 	cd lsdaltonsrc && $(MAKE) all
 
 PD_OBJ	:
@@ -169,6 +171,10 @@ SOU_OBJ : LSU_OBJ LSI_OBJ
 #PCM_OBJ : LSU_OBJ LSI_OBJ LIN_OBJ
 #	cd pcm && $(MAKE) all
 #
+WAN_OBJ: LSU_OBJ LSI_OBJ LIN_OBJ
+	cd wannier && $(MAKE) all
+
+
 # VAR_RSP needs 
 #MDO_OBJ : LSU_OBJ
 #	cd ../external/matrix-defop/src && $(MAKE) all

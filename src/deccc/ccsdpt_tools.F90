@@ -1523,7 +1523,7 @@ contains
      logical :: keep_looping,ij_done, new_i_needed, new_j_needed, new_k_needed
      logical :: found,found_ij,found_ji,found_ik,found_ki,found_jk,found_kj
      logical :: new_ij_needed,new_ji_needed,new_ik_needed,new_ki_needed,new_jk_needed,new_kj_needed
-     integer :: ts1,ts2
+     integer :: ts2
      integer(kind=ls_mpik) :: mode
      logical :: vovo
      integer :: tuple_type
@@ -1743,14 +1743,14 @@ contains
                        endif
 
                        if( alloc_in_dummy )then
-                          if (found_ik) call tensor_get_tile(array,ik_test,array_pdm_buff(:,ikbuf_test),ts2,&
+                          if (found_ik) call tensor_get_tile(array,ik_test,array_pdm_buff(:,ikbuf_test),&
                              &req=req(ikbuf_test))
-                          if (found_ki) call tensor_get_tile(array,ki_test,array_pdm_buff(:,kibuf_test),ts2,&
+                          if (found_ki) call tensor_get_tile(array,ki_test,array_pdm_buff(:,kibuf_test),&
                              &req=req(kibuf_test))
                        else
-                          if (found_ik) call tensor_get_tile(array,ik_test,array_pdm_buff(:,ikbuf_test),ts2,&
+                          if (found_ik) call tensor_get_tile(array,ik_test,array_pdm_buff(:,ikbuf_test),&
                              &flush_it=.true.)
-                          if (found_ki) call tensor_get_tile(array,ki_test,array_pdm_buff(:,kibuf_test),ts2,&
+                          if (found_ki) call tensor_get_tile(array,ki_test,array_pdm_buff(:,kibuf_test),&
                              &flush_it=.true.)
                        endif
 
@@ -1759,10 +1759,10 @@ contains
                        if (.not. alloc_in_dummy) call tensor_lock_win(array,jk_test,'s',assert=mode)
 
                        if( alloc_in_dummy )then
-                          call tensor_get_tile(array,jk_test,array_pdm_buff(:,jkbuf_test),ts2,&
+                          call tensor_get_tile(array,jk_test,array_pdm_buff(:,jkbuf_test),&
                              &req=req(jkbuf_test))
                        else
-                          call tensor_get_tile(array,jk_test,array_pdm_buff(:,jkbuf_test),ts2,&
+                          call tensor_get_tile(array,jk_test,array_pdm_buff(:,jkbuf_test),&
                              &flush_it=.true.)
                        endif
 
@@ -1776,22 +1776,22 @@ contains
                        endif
 
                        if( alloc_in_dummy )then
-                          if (found_ik) call tensor_get_tile(array,ik_test,array_pdm_buff(:,ikbuf_test),ts2,&
+                          if (found_ik) call tensor_get_tile(array,ik_test,array_pdm_buff(:,ikbuf_test),&
                              &req=req(ikbuf_test))
-                          if (found_ki) call tensor_get_tile(array,ki_test,array_pdm_buff(:,kibuf_test),ts2,&
+                          if (found_ki) call tensor_get_tile(array,ki_test,array_pdm_buff(:,kibuf_test),&
                              &req=req(kibuf_test))
-                          if (found_jk) call tensor_get_tile(array,jk_test,array_pdm_buff(:,jkbuf_test),ts2,&
+                          if (found_jk) call tensor_get_tile(array,jk_test,array_pdm_buff(:,jkbuf_test),&
                              &req=req(jkbuf_test))
-                          if (found_kj) call tensor_get_tile(array,kj_test,array_pdm_buff(:,kjbuf_test),ts2,&
+                          if (found_kj) call tensor_get_tile(array,kj_test,array_pdm_buff(:,kjbuf_test),&
                              &req=req(kjbuf_test))
                        else
-                          if (found_ik) call tensor_get_tile(array,ik_test,array_pdm_buff(:,ikbuf_test),ts2,&
+                          if (found_ik) call tensor_get_tile(array,ik_test,array_pdm_buff(:,ikbuf_test),&
                              &flush_it=.true.)
-                          if (found_ki) call tensor_get_tile(array,ki_test,array_pdm_buff(:,kibuf_test),ts2,&
+                          if (found_ki) call tensor_get_tile(array,ki_test,array_pdm_buff(:,kibuf_test),&
                              &flush_it=.true.)
-                          if (found_jk) call tensor_get_tile(array,jk_test,array_pdm_buff(:,jkbuf_test),ts2,&
+                          if (found_jk) call tensor_get_tile(array,jk_test,array_pdm_buff(:,jkbuf_test),&
                              &flush_it=.true.)
-                          if (found_kj) call tensor_get_tile(array,kj_test,array_pdm_buff(:,kjbuf_test),ts2,&
+                          if (found_kj) call tensor_get_tile(array,kj_test,array_pdm_buff(:,kjbuf_test),&
                              &flush_it=.true.)
                        endif
 
@@ -1800,13 +1800,10 @@ contains
                  else
 
                     if( .not.alloc_in_dummy ) call tensor_lock_win(array,k_test,'s',assert=mode)
-                    call get_tile_dim(ts1,array,k_test)
                     if( alloc_in_dummy )then
-                       call tensor_get_tile(array,k_test,array_pdm_buff(:,kbuf_test),ts1,&
-                          &req=req(kbuf_test))
+                       call tensor_get_tile(array,k_test,array_pdm_buff(:,kbuf_test),req=req(kbuf_test))
                     else
-                       call tensor_get_tile(array,k_test,array_pdm_buff(:,kbuf_test),ts1,&
-                          &flush_it=.true.)
+                       call tensor_get_tile(array,k_test,array_pdm_buff(:,kbuf_test),flush_it=.true.)
                     endif
 
                     needed(kbuf_test)       = .true.
@@ -1914,27 +1911,24 @@ contains
                              if (found_ji) call tensor_lock_win(array,ji_test,'s',assert=mode)
                           endif
                           if( alloc_in_dummy )then
-                             if (found_ij) call tensor_get_tile(array,ij_test,array_pdm_buff(:,ijbuf_test),ts2,&
+                             if (found_ij) call tensor_get_tile(array,ij_test,array_pdm_buff(:,ijbuf_test),&
                                 &req=req(ijbuf_test))
                              if (found_ji) call tensor_get_tile(array,ji_test,&
-                                &array_pdm_buff(:,jibuf_test),ts2,req=req(jibuf_test))
+                                &array_pdm_buff(:,jibuf_test),req=req(jibuf_test))
                           else
-                             if (found_ij) call tensor_get_tile(array,ij_test,array_pdm_buff(:,ijbuf_test),ts2,&
+                             if (found_ij) call tensor_get_tile(array,ij_test,array_pdm_buff(:,ijbuf_test),&
                                 &flush_it=.true.)
                              if (found_ji) call tensor_get_tile(array,ji_test,&
-                                &array_pdm_buff(:,jibuf_test),ts2,flush_it=.true.)
+                                &array_pdm_buff(:,jibuf_test),flush_it=.true.)
                           endif
 
                        else
 
                           if( .not. alloc_in_dummy ) call tensor_lock_win(array,j_test,'s',assert=mode)
-                          call get_tile_dim(ts1,array,j_test)
                           if(alloc_in_dummy)then
-                             call tensor_get_tile(array,j_test,array_pdm_buff(:,jbuf_test),ts1,&
-                                &req=req(jbuf_test))
+                             call tensor_get_tile(array,j_test,array_pdm_buff(:,jbuf_test),req=req(jbuf_test))
                           else
-                             call tensor_get_tile(array,j_test,array_pdm_buff(:,jbuf_test),ts1,&
-                                &flush_it=.true.)
+                             call tensor_get_tile(array,j_test,array_pdm_buff(:,jbuf_test),flush_it=.true.)
                           endif
 
                           needed(jbuf_test)       = .true.
@@ -1959,13 +1953,10 @@ contains
                        if(found)then
 
                           if( .not. alloc_in_dummy ) call tensor_lock_win(array,i_test,'s',assert=mode)
-                          call get_tile_dim(ts1,array,i_test)
                           if(alloc_in_dummy )then
-                             call tensor_get_tile(array,i_test,array_pdm_buff(:,ibuf_test),ts1,&
-                                &req=req(ibuf_test))
+                             call tensor_get_tile(array,i_test,array_pdm_buff(:,ibuf_test),req=req(ibuf_test))
                           else
-                             call tensor_get_tile(array,i_test,array_pdm_buff(:,ibuf_test),ts1,&
-                                &flush_it=.true.)
+                             call tensor_get_tile(array,i_test,array_pdm_buff(:,ibuf_test),flush_it=.true.)
                           endif
 
                           needed(ibuf_test)       = .true.

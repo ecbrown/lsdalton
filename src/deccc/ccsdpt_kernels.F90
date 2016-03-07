@@ -267,8 +267,8 @@ contains
 
 #endif
 
-    total_num_tiles_1 = vvvo%ntiles
-    total_num_tiles_2 = ccsd_doubles%ntiles
+    total_num_tiles_1 = tensor_get_nti(vvvo)
+    total_num_tiles_2 = tensor_get_nti(ccsd_doubles)
     if (total_num_tiles_1 .ne. total_num_tiles_2) call lsquit('total_num_tiles_1 .ne. total_num_tiles_2 (ijk)',DECinfo%output) 
     total_num_tiles = total_num_tiles_1
     dim_ts = int(nocc / tile_size)
@@ -377,9 +377,9 @@ contains
           i_pos = (i_tile-1)*tile_size+1
           j_pos = (j_tile-1)*tile_size+1
 
-          call get_tile_dim(nelms,vvvo,i_tile)
+          nelms = tensor_get_actd(vvvo,i_tile)
           tile_size_tmp_i = int(nelms/nvirt**3)
-          call get_tile_dim(nelms,vvvo,j_tile)
+          nelms = tensor_get_actd(vvvo,j_tile)
           tile_size_tmp_j = int(nelms/nvirt**3)
 
           if((DECinfo%PL .gt. 2) .and. (ij_comp .gt. 0)) &
@@ -433,12 +433,12 @@ contains
    
           else
    
-             if(vvvo%lock_set(i_tile)) call tensor_unlock_win(vvvo,i_tile)
-             if(vvvo%lock_set(j_tile)) call tensor_unlock_win(vvvo,j_tile)
-             if(ccsd_doubles%lock_set(i_tile)) call tensor_unlock_win(ccsd_doubles,i_tile)
-             if(ccsd_doubles%lock_set(j_tile)) call tensor_unlock_win(ccsd_doubles,j_tile)
-             if(vvoo%lock_set(ij)) call tensor_unlock_win(vvoo,ij)
-             if(vvoo%lock_set(ji)) call tensor_unlock_win(vvoo,ji)
+             if(tensor_get_win_locked(vvvo,i_tile)) call tensor_unlock_win(vvvo,i_tile)
+             if(tensor_get_win_locked(vvvo,j_tile)) call tensor_unlock_win(vvvo,j_tile)
+             if(tensor_get_win_locked(ccsd_doubles,i_tile)) call tensor_unlock_win(ccsd_doubles,i_tile)
+             if(tensor_get_win_locked(ccsd_doubles,j_tile)) call tensor_unlock_win(ccsd_doubles,j_tile)
+             if(tensor_get_win_locked(vvoo,ij)) call tensor_unlock_win(vvoo,ij)
+             if(tensor_get_win_locked(vvoo,ji)) call tensor_unlock_win(vvoo,ji)
    
           endif
 #endif
@@ -453,7 +453,7 @@ contains
 
              k_pos = (k_tile-1)*tile_size+1
 
-             call get_tile_dim(nelms,vvvo,k_tile)
+             nelms = tensor_get_actd(vvvo,k_tile)
              tile_size_tmp_k = int(nelms/((i8*nvirt)*(i8*nvirt**2)))
 
              !FIND k in buffer
@@ -504,12 +504,12 @@ contains
  
              else
   
-                if(vvvo%lock_set(k_tile)) call tensor_unlock_win(vvvo,k_tile)
-                if(ccsd_doubles%lock_set(k_tile)) call tensor_unlock_win(ccsd_doubles,k_tile)   
-                if(vvoo%lock_set(ik)) call tensor_unlock_win(vvoo,ik)
-                if(vvoo%lock_set(ki)) call tensor_unlock_win(vvoo,ki)
-                if(vvoo%lock_set(jk)) call tensor_unlock_win(vvoo,jk)
-                if(vvoo%lock_set(kj)) call tensor_unlock_win(vvoo,kj)
+                if(tensor_get_win_locked(vvvo,k_tile)) call tensor_unlock_win(vvvo,k_tile)
+                if(tensor_get_win_locked(ccsd_doubles,k_tile)) call tensor_unlock_win(ccsd_doubles,k_tile)   
+                if(tensor_get_win_locked(vvoo,ik)) call tensor_unlock_win(vvoo,ik)
+                if(tensor_get_win_locked(vvoo,ki)) call tensor_unlock_win(vvoo,ki)
+                if(tensor_get_win_locked(vvoo,jk)) call tensor_unlock_win(vvoo,jk)
+                if(tensor_get_win_locked(vvoo,kj)) call tensor_unlock_win(vvoo,kj)
 
              endif
 #endif
@@ -1779,8 +1779,8 @@ contains
 
 #endif
 
-    total_num_tiles_1 = vovv%ntiles
-    total_num_tiles_2 = ccsd_doubles%ntiles
+    total_num_tiles_1 = tensor_get_nti(vovv)
+    total_num_tiles_2 = tensor_get_nti(ccsd_doubles)
     if (total_num_tiles_1 .ne. total_num_tiles_2) call lsquit('total_num_tiles_1 .ne. total_num_tiles_2 (abc)',DECinfo%output) 
     total_num_tiles = total_num_tiles_1
     dim_ts = int(nvirt / tile_size)
@@ -1840,9 +1840,9 @@ contains
           a_pos = (a_tile-1)*tile_size+1
           b_pos = (b_tile-1)*tile_size+1
 
-          call get_tile_dim(nelms,vovv,a_tile)
+          nelms = tensor_get_actd(vovv,a_tile)
           tile_size_tmp_a = int(nelms/(nocc*nvirt**2))
-          call get_tile_dim(nelms,vovv,b_tile)
+          nelms = tensor_get_actd(vovv,b_tile)
           tile_size_tmp_b = int(nelms/(nocc*nvirt**2))
 
           !FIND a and b in buffer
@@ -1892,12 +1892,12 @@ contains
    
           else
    
-             if(vovv%lock_set(a_tile)) call tensor_unlock_win(vovv,a_tile)
-             if(vovv%lock_set(b_tile)) call tensor_unlock_win(vovv,b_tile)
-             if(ccsd_doubles%lock_set(a_tile)) call tensor_unlock_win(ccsd_doubles,a_tile)
-             if(ccsd_doubles%lock_set(b_tile)) call tensor_unlock_win(ccsd_doubles,b_tile)
-             if(oovv%lock_set(ab)) call tensor_unlock_win(oovv,ab)
-             if(oovv%lock_set(ba)) call tensor_unlock_win(oovv,ba)
+             if(tensor_get_win_locked(vovv,a_tile)) call tensor_unlock_win(vovv,a_tile)
+             if(tensor_get_win_locked(vovv,b_tile)) call tensor_unlock_win(vovv,b_tile)
+             if(tensor_get_win_locked(ccsd_doubles,a_tile)) call tensor_unlock_win(ccsd_doubles,a_tile)
+             if(tensor_get_win_locked(ccsd_doubles,b_tile)) call tensor_unlock_win(ccsd_doubles,b_tile)
+             if(tensor_get_win_locked(oovv,ab)) call tensor_unlock_win(oovv,ab)
+             if(tensor_get_win_locked(oovv,ba)) call tensor_unlock_win(oovv,ba)
    
           endif
 #endif
@@ -1915,7 +1915,7 @@ contains
 
              c_pos = (c_tile-1)*tile_size+1
 
-             call get_tile_dim(nelms,vovv,c_tile)
+             nelms = tensor_get_actd(vovv,c_tile)
              tile_size_tmp_c = int(nelms/(nocc*nvirt**2))
 
              !FIND c in buffer
@@ -1966,12 +1966,12 @@ contains
  
              else
   
-                if(vovv%lock_set(c_tile)) call tensor_unlock_win(vovv,c_tile)
-                if(ccsd_doubles%lock_set(c_tile)) call tensor_unlock_win(ccsd_doubles,c_tile)   
-                if(oovv%lock_set(ac)) call tensor_unlock_win(oovv,ac)
-                if(oovv%lock_set(ca)) call tensor_unlock_win(oovv,ca)
-                if(oovv%lock_set(bc)) call tensor_unlock_win(oovv,bc)
-                if(oovv%lock_set(cb)) call tensor_unlock_win(oovv,cb)
+                if(tensor_get_win_locked(vovv,c_tile)) call tensor_unlock_win(vovv,c_tile)
+                if(tensor_get_win_locked(ccsd_doubles,c_tile)) call tensor_unlock_win(ccsd_doubles,c_tile)   
+                if(tensor_get_win_locked(oovv,ac)) call tensor_unlock_win(oovv,ac)
+                if(tensor_get_win_locked(oovv,ca)) call tensor_unlock_win(oovv,ca)
+                if(tensor_get_win_locked(oovv,bc)) call tensor_unlock_win(oovv,bc)
+                if(tensor_get_win_locked(oovv,cb)) call tensor_unlock_win(oovv,cb)
 
              endif
 #endif

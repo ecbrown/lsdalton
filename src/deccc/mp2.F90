@@ -4165,16 +4165,16 @@ end subroutine Get_ijba_integrals
     !   call MP2F12_Ccoupling_energy(MyFragment)
     !endif
     
-    call tensor_init(goccEOS, goccEOS_arr4%dims,4)
+    call tensor_init(goccEOS, goccEOS_arr4%dims)
     call tensor_convert(goccEOS_arr4%val,goccEOS)
     call array4_free(goccEOS_arr4)
-    call tensor_init(toccEOS, toccEOS_arr4%dims,4)
+    call tensor_init(toccEOS, toccEOS_arr4%dims)
     call tensor_convert(toccEOS_arr4%val,toccEOS)
     call array4_free(toccEOS_arr4)
-    call tensor_init(gvirtEOS, gvirtEOS_arr4%dims,4)
+    call tensor_init(gvirtEOS, gvirtEOS_arr4%dims)
     call tensor_convert(gvirtEOS_arr4%val,gvirtEOS)
     call array4_free(gvirtEOS_arr4)
-    call tensor_init(tvirtEOS,tvirtEOS_arr4%dims,4)
+    call tensor_init(tvirtEOS,tvirtEOS_arr4%dims)
     call tensor_convert(tvirtEOS_arr4%val,tvirtEOS)
     call array4_free(tvirtEOS_arr4)
 
@@ -4221,22 +4221,22 @@ end subroutine Get_ijba_integrals
     call MP2_integrals_and_amplitudes_workhorse(MyFragment,goccEOS_arr4, toccEOS_arr4, &
          & gvirtEOS_arr4, tvirtEOS_arr4, djik_arr4,blad_arr4,bat,first_order_integrals)
 
-    call tensor_init(goccEOS, goccEOS_arr4%dims,4)
+    call tensor_init(goccEOS, goccEOS_arr4%dims)
     call tensor_convert(goccEOS_arr4%val,goccEOS)
     call array4_free(goccEOS_arr4)
-    call tensor_init(toccEOS,toccEOS_arr4%dims,4)
+    call tensor_init(toccEOS,toccEOS_arr4%dims)
     call tensor_convert(toccEOS_arr4%val,toccEOS)
     call array4_free(toccEOS_arr4)
-    call tensor_init(gvirtEOS, gvirtEOS_arr4%dims,4)
+    call tensor_init(gvirtEOS, gvirtEOS_arr4%dims)
     call tensor_convert(gvirtEOS_arr4%val,gvirtEOS)
     call array4_free(gvirtEOS_arr4)
-    call tensor_init(tvirtEOS, tvirtEOS_arr4%dims,4)
+    call tensor_init(tvirtEOS, tvirtEOS_arr4%dims)
     call tensor_convert(tvirtEOS_arr4%val,tvirtEOS)
     call array4_free(tvirtEOS_arr4)
-    call tensor_init(djik, djik_arr4%dims,4)
+    call tensor_init(djik, djik_arr4%dims)
     call tensor_convert(djik_arr4%val,djik)
     call array4_free(djik_arr4)
-    call tensor_init(blad, blad_arr4%dims,4)
+    call tensor_init(blad, blad_arr4%dims)
     call tensor_convert(blad_arr4%val,blad)
     call array4_free(blad_arr4)
 
@@ -5083,7 +5083,7 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
    integer(kind=ls_mpik) :: me,nnod,nod
    integer :: ml1,fai1,l1,tl1,lai1
    integer :: ml2,fai2,l2,tl2,lai2
-   integer :: fri,tri,vs,os
+   integer :: fri,tri
    character(tensor_MSG_LEN) :: msg
    real(realk) :: nrm
    integer(kind=8) :: w3size
@@ -5096,72 +5096,38 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
    me   = 0
    nnod = 1
    bg = mem_is_background_buf_init()
-
    !GET SLAVES
 #ifdef VAR_MPI
    me   = infpar%lg_mynum
    nnod = infpar%lg_nodtot
    mode = MPI_MODE_NOCHECK
    if(.not.local.and.me == infpar%master)call get_slaves_to_simple_par_mp2_res(omega2,iajb,t2,oof,vvf,iter)
-   omega2%access_type = AT_ALL_ACCESS
-   iajb%access_type   = AT_ALL_ACCESS
-   t2%access_type     = AT_ALL_ACCESS
-   oof%access_type    = AT_ALL_ACCESS
-   vvf%access_type    = AT_ALL_ACCESS
-   if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
+   !if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
 #endif
-
-!#ifdef VAR_PGI
-   vs = tensor_get_tdim_idx(  t2,1)
-   os = tensor_get_tdim_idx(  t2,3)
-   no = tensor_get_dims_idx(iajb,1)
-   nv = tensor_get_dims_idx(iajb,2)
-!#else
-!   vs = t2%get_tdim_idx(1)
-!   os = t2%get_tdim_idx(3)
-!   no = iajb%get_dims_idx(1)
-!   nv = iajb%get_dims_idx(2)
-!#endif
 
    call tensor_contract(omega2,'Omega(abij)=t2(acij)F(cb)',       t2,vvf )
    call tensor_contract(omega2,'Omega(abij)+=alpha*t2(abik)F(kj)',t2,oof,alpha=-1.0E0_realk,force_sync=.true.)
 
-!#ifdef VAR_PGI
-   call tensor_ainit(Pijab_om2,tensor_get_dims(omega2),4,local=local,tdims=tensor_get_tdim(omega2),atype="TDAR",&
-      &fo=int(omega2%offset,kind=tensor_int),bg=bg)
-!#else
-!   call tensor_ainit(Pijab_om2,omega2%get_dims(),4,local=local,tdims=omega2%get_tdim(),atype="TDAR",&
-!      &fo=int(omega2%offset,kind=tensor_int),bg=bg)
-!#endif
+   ! Copy the omega2 tensor
+   call tensor_init(Pijab_om2,omega2)
 
-#ifdef VAR_MPI
-   if(.not.local) call tensor_lock_local_wins(Pijab_om2,'e',mode)
-   if(.not.local) call tensor_unlock_local_wins(omega2)
-#endif
+   ! Add the permutation of omega2 and free it
+   call tensor_add(omega2,1.0E0_realk,Pijab_om2, order = [2,1,4,3])
 
-   !INTRODUCE PERMUTATION
-   call tensor_cp_data(omega2,Pijab_om2, order = [2,1,4,3] )
-
-#ifdef VAR_MPI
-   if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
-   if(.not.local) call tensor_unlock_local_wins(Pijab_om2)
-#endif
-
-   !ADD PERMUTATION
-   call tensor_add(omega2,1.0E0_realk,Pijab_om2)
-
-   !ADD INTEGRAL CONTRIB
+   ! Add the integral contribution
    call tensor_add(omega2,1.0E0_realk,iajb, order = [3,1,4,2] )
 
 #ifdef VAR_MPI
-   if(.not.local) call tensor_unlock_local_wins(omega2)
-   omega2%access_type = AT_MASTER_ACCESS
-   iajb%access_type   = AT_MASTER_ACCESS
-   t2%access_type     = AT_MASTER_ACCESS
-   oof%access_type    = AT_MASTER_ACCESS
-   vvf%access_type    = AT_MASTER_ACCESS
+   !if(.not.local) call tensor_unlock_local_wins(omega2)
+   if(.not. local)then
+      call tensor_switch_access( omega2 )
+      call tensor_switch_access( iajb   )
+      call tensor_switch_access( t2     )
+      call tensor_switch_access( oof    )
+      call tensor_switch_access( vvf    )
+      call tensor_barrier(.false.)
+   endif
 #endif
-
    call tensor_free(Pijab_om2)
 
 end subroutine get_simple_parallel_mp2_residual
