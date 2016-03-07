@@ -13,6 +13,7 @@ module full_mp3_module
   use matrix_operations
   use memory_handling
   use MemoryLeakToolMod
+  use tensor_interface_module, only: tensor, tensor_get_elm
 
   !  DEC DEPENDENCIES (within deccc directory)   
   !  *****************************************
@@ -98,8 +99,8 @@ contains
              do a=1,nvirt
 
                 ! Orbital energy difference
-                eps = MyMolecule%vvfock%elm2(a,a) + MyMolecule%vvfock%elm2(b,b) &
-                     & - MyMolecule%oofock%elm2(i,i) -  MyMolecule%oofock%elm2(j,j)
+                eps = tensor_get_elm(MyMolecule%vvfock,[a,a]) + tensor_get_elm(MyMolecule%vvfock,[b,b]) &
+                     & - tensor_get_elm(MyMolecule%oofock,[i,i]) -  tensor_get_elm(MyMolecule%oofock,[j,j])
 
                 ! Amplitude t (Eq. 14.4.41)
                 t(a,i,b,j) = - govov%val(i,a,j,b) / eps
@@ -212,8 +213,8 @@ contains
     nbasis = MyMolecule%nbasis
     call get_full_eri(mylsitem,nbasis,gao)
 
-    Co = array2_init([nbasis,nocc],MyMolecule%Co%elm2)
-    Cv = array2_init([nbasis,nvirt],MyMolecule%Cv%elm2)
+    Co = array2_init_data([nbasis,nocc],MyMolecule%Co%p%p)
+    Cv = array2_init_data([nbasis,nvirt],MyMolecule%Cv%p%p)
 
     govov = get_gmo_simple(gao,Co,Cv,Co,Cv)
     gvvoo = get_gmo_simple(gao,Cv,Cv,Co,Co)

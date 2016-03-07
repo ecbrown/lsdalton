@@ -890,7 +890,7 @@ contains
     !> All virtual orbitals put into matrix structure (initialized BEFORE calling this)
     type(matrix),intent(inout) :: Cvirtall
     real(realk),pointer :: Cocc(:,:),Cvirt(:,:)
-    integer :: i,this,j,noccsub,nvirtsub,atom,idx
+    integer :: i,this,j,noccsub,nvirtsub,atom,idx,k,nbasis
     type(decorbital),pointer :: OccOrbitals(:), VirtOrbitals(:)
 
     if(MyMoleculeFULL%mem_distributed)then
@@ -909,6 +909,7 @@ contains
 
     ! Occupied orbitals
     ! =================
+    nbasis = tensor_get_dims_idx(MyMoleculeFULL%Co,1)
     do i=1,nsub
 
        ! Subsystem under consideration
@@ -921,7 +922,9 @@ contains
           ! Does atom to which orbital "j" is assigned belong to subsystem "this"
           if(MyMoleculeFULL%SubSystemIndex(atom)==this) then  
              idx = idx + 1
-             Cocc(:,idx) = MyMoleculeFULL%Co%elm2(:,j)
+             do k = 1, nbasis
+                Cocc(k,idx) = tensor_get_elm(MyMoleculeFULL%Co,[k,j])
+             enddo
           end if
        end do
        noccsub=idx
@@ -936,7 +939,7 @@ contains
     ! Virtual orbitals
     ! ================
     ! Simply copy from molecule structure
-    call mat_set_from_full(MyMoleculeFULL%Cv%elm2,1E0_realk, Cvirtall)
+    call mat_set_from_full(MyMoleculeFULL%Cv%p%p,1E0_realk, Cvirtall)
 
   
     call mem_dealloc(Cocc)
@@ -961,7 +964,7 @@ contains
        & OccOrbitals,VirtOrbitals,lssub,CoccSUBmat,CvirtSUBmat,S)
     implicit none
     !> Full molecule info for FULL
-    type(fullmolecule),intent(in) :: MyMoleculeFULL
+    type(fullmolecule),intent(inout) :: MyMoleculeFULL
     !> Which subsystem
     integer,intent(in) :: sub
     !> Occupied and virtual orbitals in DEC format
@@ -1024,7 +1027,8 @@ contains
     ! Simply copy ALL virtual FULL orbitals because virtual dimensions are
     ! the same for subsystem and FULL
     call mem_alloc(CvirtFULL,nbasis,nvirt)
-    CvirtFULL = MyMoleculeFULL%Cv%elm2
+    !CvirtFULL = MyMoleculeFULL%Cv%elm2
+    call tensor_convert(MyMoleculeFULL%Cv,CvirtFULL)
 
     
     ! Rotate core subsystem orbitals to mimic FULL orbitals
@@ -1081,12 +1085,14 @@ contains
     !> assigned to subsystem
     real(realk) :: Ccore(MyMoleculeFULL%nbasis,ncoreSUB), &
          & Cval(MyMoleculeFULL%nbasis,nvalSUB)
-    integer :: j,idx,atom
+    integer :: j,idx,atom,k, nbasis
 
 
     if(MyMoleculeFULL%mem_distributed)then
        call lsquit("ERROR(extract_subsystem_occorbitals_from_FULL) not implemented for pdm",-1)
     endif
+
+    nbasis = tensor_get_dims_idx(MyMoleculeFULL%Co,1)
 
     ! Extract core orbitals
     ! *********************
@@ -1101,7 +1107,9 @@ contains
              call lsquit('extract_subsystem_occorbitals_from_FULL: &
                   & Core idx is too large',-1)
           end if
-          Ccore(:,idx) = MyMoleculeFULL%Co%elm2(:,j)
+          do k = 1, nbasis
+             Ccore(k,idx) = tensor_get_elm(MyMoleculeFULL%Co,[k,j])
+          enddo
        end if
     end do
 
@@ -1125,7 +1133,9 @@ contains
              call lsquit('extract_subsystem_occorbitals_from_FULL: &
                   & Valence idx is too large',-1)
           end if
-          Cval(:,idx) = MyMoleculeFULL%Co%elm2(:,j)
+          do k = 1, nbasis
+             Cval(k,idx) = tensor_get_elm(MyMoleculeFULL%Co,[k,j])
+          enddo
        end if
     end do
 

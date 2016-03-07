@@ -531,29 +531,29 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          dimvirt = [nvirtEOS,nocc,nvirtEOS,nvirt]   
          IF(DECinfo%MemDebugPrint)call printBGinfo()
          IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor blad(',dimvirt(1)*dimvirt(2)*dimvirt(3)*dimvirt(4),')'
-         call tensor_ainit(blad,dimvirt,4,bg=.TRUE.)
+         call tensor_ainit(blad,dimvirt,bg=.TRUE.)
          dimvirt = [nvirt,noccEOS,noccEOS,nocctot]   
          IF(DECinfo%MemDebugPrint)call printBGinfo()
          IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor djik(',dimvirt(1)*dimvirt(2)*dimvirt(3)*dimvirt(4),')'
-         call tensor_ainit(djik,dimvirt,4,bg=.TRUE.)
+         call tensor_ainit(djik,dimvirt,bg=.TRUE.)
       endif
       if (.not.DECinfo%DECNP) then
          !deallocated in fragment_energy.F90 line 677 (April 2015)
          dimvirt = [nvirtEOS,nocc,nvirtEOS,nocc]    
          IF(DECinfo%MemDebugPrint)call printBGinfo()
          IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor tvirtEOS(',dimvirt(1)*dimvirt(2)*dimvirt(3)*dimvirt(4),')'
-         call tensor_ainit(tvirtEOS,dimvirt,4,bg=.TRUE.)
+         call tensor_ainit(tvirtEOS,dimvirt,bg=.TRUE.)
          dimvirt = [nvirtEOS,nocc,nvirtEOS,nocctot] 
          IF(DECinfo%MemDebugPrint)call printBGinfo()
          IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor gvirtEOS(',dimvirt(1)*dimvirt(2)*dimvirt(3)*dimvirt(4),')'
-         call tensor_ainit(gvirtEOS,dimvirt,4,bg=.TRUE.)
+         call tensor_ainit(gvirtEOS,dimvirt,bg=.TRUE.)
       end if
       IF(DECinfo%MemDebugPrint)call printBGinfo()
       IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor toccEOS(',dimocc(1)*dimocc(2)*dimocc(3)*dimocc(4),')'
-      call tensor_ainit(toccEOS,dimocc,4,bg=.TRUE.)
+      call tensor_ainit(toccEOS,dimocc,bg=.TRUE.)
       IF(DECinfo%MemDebugPrint)call printBGinfo()
       IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor toccEOS(',dimocc(1)*dimocc(2)*dimocc(3)*dimocc(4),')'
-      call tensor_ainit(goccEOS,dimocc,4,bg=.TRUE.)
+      call tensor_ainit(goccEOS,dimocc,bg=.TRUE.)
    ENDIF
 
    IF(master)THEN
@@ -957,12 +957,12 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          IF(.NOT.use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
             IF(DECinfo%MemDebugPrint)print*,'STD: alloc tensor toccEOS(',dimocc(1)*dimocc(2)*dimocc(3)*dimocc(4),')'
-            call tensor_ainit(toccEOS,dimocc,4)
+            call tensor_ainit(toccEOS,dimocc)
          ENDIF
          !toccEOS(a,i,b,j) = sum_l w_l*Ctmp2(alpha,a,i,l)*Ctmp2(alpha,b,j,l)
-         !$acc enter data create(toccEOS%elm1) if(UseGPU)
-         call BuildTampLaplace(Ctmp2,NBA,nvirt,noccOut,toccEOS%elm1,nLaplace,LaplaceW,UseGpu)
-         !$acc exit data copyout(toccEOS%elm1) delete(Ctmp2) if(UseGPU)
+         !$acc enter data create(toccEOS%p%p) if(UseGPU)
+         call BuildTampLaplace(Ctmp2,NBA,nvirt,noccOut,toccEOS%p%p,nLaplace,LaplaceW,UseGpu)
+         !$acc exit data copyout(toccEOS%p%p) delete(Ctmp2) if(UseGPU)
          !        CALL LSTIMER('RIMP2: TampLaplaceOcc',TS4,TE4,LUPRI,FORCEPRINT)
          IF(use_bg_buf)THEN
             call mem_pseudo_dealloc(Ctmp)
@@ -1179,12 +1179,12 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             call mem_dealloc(toccBdiag)
          ENDIF
 
-         !reorder toccBloc(nvirt,noccOut,noccOut,nvirt) into toccEOS%elm1(nvirt,noccOut,nvirt,noccOut)
+         !reorder toccBloc(nvirt,noccOut,noccOut,nvirt) into toccEOS%p%p(nvirt,noccOut,nvirt,noccOut)
          !Pure OpenMP no GPU 
          dimVOOV = [nvirt,noccOut,noccOut,nvirt]   
-         IF(.NOT.use_bg_buf)call tensor_ainit(toccEOS,dimocc,4)
+         IF(.NOT.use_bg_buf)call tensor_ainit(toccEOS,dimocc)
          !ScaTeLib subroutine. OpenMP parallel. 
-         call manual_1243_reordering_dp(dimVOOV,1.0E0_realk,toccBloc,0.0E0_realk,toccEOS%elm1)
+         call manual_1243_reordering_dp(dimVOOV,1.0E0_realk,toccBloc,0.0E0_realk,toccEOS%p%p)
 
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
@@ -1198,9 +1198,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ENDIF
       !     CALL LSTIMER('RIMP2: toccEOS',TS3,TE3,LUPRI,FORCEPRINT)
    ELSE
-      IF(.NOT.use_bg_buf)call tensor_ainit(toccEOS,dimocc,4)
+      IF(.NOT.use_bg_buf)call tensor_ainit(toccEOS,dimocc)
       nsize = nvirt8*noccOut8*nvirt8*noccOut8
-      call ls_dzero8(toccEOS%elm1,nsize)
+      call ls_dzero8(toccEOS%p%p,nsize)
    ENDIF
    !  CALL LSTIMER('DECRIMP2: tocc          ',TS2,TE2,LUPRI,FORCEPRINT)
 
@@ -1253,10 +1253,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             !$acc exit data delete(Ctmp) if(UseGPU)
             !           CALL LSTIMER('RIMP2: Ctmp2o ',TS4,TE4,LUPRI,FORCEPRINT)
             !toccEOS(a,i,b,j) = sum_l w_l*Ctmp2(alpha,a,i,l)*Ctmp2(alpha,b,j,l)
-            IF(.NOT.use_bg_buf)call tensor_ainit(tvirtEOS,dimvirt,4)
-            !$acc enter data create(tvirtEOS%elm1) if(UseGPU)
-            call BuildTampLaplace(Ctmp2,NBA,nvirtOut,nocc,tvirtEOS%elm1,nLaplace,LaplaceW,UseGPU)
-            !$acc exit data copyout(tvirtEOS%elm1) delete(Ctmp2) if(UseGPU)
+            IF(.NOT.use_bg_buf)call tensor_ainit(tvirtEOS,dimvirt)
+            !$acc enter data create(tvirtEOS%p%p) if(UseGPU)
+            call BuildTampLaplace(Ctmp2,NBA,nvirtOut,nocc,tvirtEOS%p%p,nLaplace,LaplaceW,UseGPU)
+            !$acc exit data copyout(tvirtEOS%p%p) delete(Ctmp2) if(UseGPU)
             !           CALL LSTIMER('RIMP2: TampLaplaceVirt',TS4,TE4,LUPRI,FORCEPRINT)
             IF(use_bg_buf)THEN
                call mem_pseudo_dealloc(Ctmp)
@@ -1471,9 +1471,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
             !Reorder tvirt4(ALOC,BLOC,ILOC,JLOC) to tvirtEOS(ALOC,ILOC,BLOC,JLOC)
             dimVVOO = [nvirtOut,nvirtOut,nocc,nocc]   
-            IF(.NOT.use_bg_buf)call tensor_ainit(tvirtEOS,dimvirt,4)
+            IF(.NOT.use_bg_buf)call tensor_ainit(tvirtEOS,dimvirt)
             !ScaTeLib subroutine. OpenMP parallel. 
-            call manual_1324_reordering_dp(dimVVOO,1.0E0_realk,tvirt4,0.0E0_realk,tvirtEOS%elm1)
+            call manual_1324_reordering_dp(dimVVOO,1.0E0_realk,tvirt4,0.0E0_realk,tvirtEOS%p%p)
             
             IF(use_bg_buf)THEN
                IF(DECinfo%MemDebugPrint)call printBGinfo()
@@ -1488,10 +1488,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !        CALL LSTIMER('RIMP2: tvirtEOS',TS3,TE3,LUPRI,FORCEPRINT)
       ELSE
          IF(.NOT.use_bg_buf)Then
-            call tensor_ainit(tvirtEOS,dimvirt,4)
+            call tensor_ainit(tvirtEOS,dimvirt)
          ENDIF
          nSize = nvirtOut*nocc*nvirtOut*nocc
-         call ls_dzero8(tvirtEOS%elm1,nSize)
+         call ls_dzero8(tvirtEOS%p%p,nSize)
       ENDIF
    end if not_DECNP_1
 
@@ -1552,7 +1552,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ENDIF
       !Virtual transformation
       call RIMP2_TransAlpha1(nvirt,noccOut,nba,UvirtT,Calpha2,Calpha3,useGPU1)
-      IF(.NOT.use_bg_buf) call tensor_ainit(goccEOS,dimocc,4)
+      IF(.NOT.use_bg_buf) call tensor_ainit(goccEOS,dimocc)
 
       if(UseGPU1)THEN
          call ls_dcopy_acc(NBA*nvirt*noccOut,Calpha3,1,Calpha2,1,async_id,cublas_handle)
@@ -1560,19 +1560,19 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          call dcopy(NBA*nvirt*noccOut,Calpha3,1,Calpha2,1) 
       endif
       
-      !Memory on device during this dgemm: Calpha(NBA,nvirt,nocc)+goccEOS%elm1(nvirt*noccOut,nvirt*noccOut)
+      !Memory on device during this dgemm: Calpha(NBA,nvirt,nocc)+goccEOS%p%p(nvirt*noccOut,nvirt*noccOut)
       !                                   +Calpha3(NBA,nvirt,noccOut)+Calpha2(NBA,nvirt,noccOut)
       !Calpha(NBA,ALOC,ILOC)**T*Calpha(NBA,BLOC,JLOC)
       M = nvirt*noccOut          !rows of Output Matrix
       N = nvirt*noccOut          !columns of Output Matrix
       K = NBA                    !summation dimension
       IF(UseGPU1)THEN
-         !$acc enter data create(goccEOS%elm1)
-         call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha3,K,Calpha2,K,0.0E0_realk,goccEOS%elm1,M,&
+         !$acc enter data create(goccEOS%p%p)
+         call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha3,K,Calpha2,K,0.0E0_realk,goccEOS%p%p,M,&
               & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
-         !$acc exit data copyout(goccEOS%elm1) delete(Calpha3,Calpha2)
+         !$acc exit data copyout(goccEOS%p%p) delete(Calpha3,Calpha2)
       ELSE
-         call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,Calpha2,K,0.0E0_realk,goccEOS%elm1,M)
+         call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,Calpha2,K,0.0E0_realk,goccEOS%p%p,M)
       ENDIF
 
       IF(use_bg_buf)THEN
@@ -1592,9 +1592,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ENDIF
       !     CALL LSTIMER('RIMP2: goccEOS',TS3,TE3,LUPRI,FORCEPRINT)
    ELSE
-      IF(.NOT.use_bg_buf)call tensor_ainit(goccEOS,dimocc,4)
+      IF(.NOT.use_bg_buf)call tensor_ainit(goccEOS,dimocc)
       nSize = nvirt*noccOut*nvirt*noccOut
-      call ls_dzero8(goccEOS%elm1,nsize)
+      call ls_dzero8(goccEOS%p%p,nsize)
    ENDIF
 
    !=====================================================================================
@@ -1707,7 +1707,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             ENDIF
          ENDIF
 
-         IF(.NOT.use_bg_buf)call tensor_ainit(gvirtEOS,dimvirt,4)
+         IF(.NOT.use_bg_buf)call tensor_ainit(gvirtEOS,dimvirt)
 
          !Copy valence part to Calpha2(NBA,nvirtOut,nocc) = Calpha3(NBA,nvirtOut,ncore+1:nocctot) 
          IJ1 = 1+offset*NBA*nvirtOut
@@ -1724,12 +1724,12 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          N = nvirtOut*nocctot       !columns of Output Matrix
          K = NBA                    !summation dimension
          IF(UseGPU1)THEN
-            !$acc enter data create(gvirtEOS%elm1) 
-            call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha2,K,Calpha3,K,0.0E0_realk,gvirtEOS%elm1,M,&
+            !$acc enter data create(gvirtEOS%p%p) 
+            call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha2,K,Calpha3,K,0.0E0_realk,gvirtEOS%p%p,M,&
                  & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
-            !$acc exit data copyout(gvirtEOS%elm1) delete(Calpha3,Calpha2)
+            !$acc exit data copyout(gvirtEOS%p%p) delete(Calpha3,Calpha2)
          ELSE
-            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2,K,Calpha3,K,0.0E0_realk,gvirtEOS%elm1,M)
+            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2,K,Calpha3,K,0.0E0_realk,gvirtEOS%p%p,M)
          ENDIF
 
          IF(use_bg_buf)THEN
@@ -1760,9 +1760,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ENDIF   
          !        CALL LSTIMER('RIMP2: gvirtEOS',TS3,TE3,LUPRI,FORCEPRINT)
       ELSE
-         IF(.NOT.use_bg_buf)call tensor_ainit(gvirtEOS,dimvirt,4)
+         IF(.NOT.use_bg_buf)call tensor_ainit(gvirtEOS,dimvirt)
          nSize = nvirtOut*nocc*nvirtOut*nocctot
-         call ls_dzero8(gvirtEOS%elm1,nsize)
+         call ls_dzero8(gvirtEOS%p%p,nsize)
       ENDIF
    else ! DECNP: dealloc stuff
       if (.not.first_order) then
@@ -1794,15 +1794,15 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       CALL LSTIMER('RIMP2: Load imbalance',TS2,TE2,LUPRI,FORCEPRINT)
       ! occupied part
       nSize = nvirt8*noccEOS8*nvirt8*noccEOS8
-      call lsmpi_reduction(toccEOS%elm1,nsize,infpar%master,infpar%lg_comm)
+      call lsmpi_reduction(toccEOS%p%p,nsize,infpar%master,infpar%lg_comm)
       nSize = nvirt8*noccEOS8*nvirt8*noccEOS8
-      call lsmpi_reduction(goccEOS%elm1,nSize,infpar%master,infpar%lg_comm)
+      call lsmpi_reduction(goccEOS%p%p,nSize,infpar%master,infpar%lg_comm)
       ! virtual part
       if (.not. DECinfo%DECNP) then
          nSize = nvirtEOS8*nocc8*nvirtEOS8*nocc8
-         call lsmpi_reduction(tvirtEOS%elm1,nSize,infpar%master,infpar%lg_comm)
+         call lsmpi_reduction(tvirtEOS%p%p,nSize,infpar%master,infpar%lg_comm)
          nSize = nvirtEOS8*nocc8*nvirtEOS8*nocctot8
-         call lsmpi_reduction(gvirtEOS%elm1,nsize,infpar%master,infpar%lg_comm)
+         call lsmpi_reduction(gvirtEOS%p%p,nsize,infpar%master,infpar%lg_comm)
       end if
       call time_start_phase(PHASE_WORK)
       if (.not. Master) then
@@ -1877,18 +1877,18 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !        CALL LSTIMER('DECRIMP2: CalphaOO',TS2,TE2,LUPRI,FORCEPRINT)
          IF(nCoccTmp.NE.nocctot)call lsquit('Error in djik dim4',-1)
          !  djikEOS(nvirtAOS,noccEOS,noccEOS,noccAOS)
-         IF(.NOT.use_bg_buf)call tensor_ainit(djik,dimvirt,4)
+         IF(.NOT.use_bg_buf)call tensor_ainit(djik,dimvirt)
 
          M = nvirt*noccEOS        !rows of Output Matrix
          N = noccEOS*nocctot      !columns of Output Matrix
          K = NBA                  !summation dimension
          if(UseGPU)then            
-            !$acc enter data create(djik%elm1) copyin(CalphaOcc)
-            call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha3,M,CalphaOcc,K,0.0E0_realk,djik%elm1,M,&
+            !$acc enter data create(djik%p%p) copyin(CalphaOcc)
+            call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha3,M,CalphaOcc,K,0.0E0_realk,djik%p%p,M,&
                  & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
-            !$acc exit data delete(Calpha3,CalphaOcc) copyout(djik%elm1)
+            !$acc exit data delete(Calpha3,CalphaOcc) copyout(djik%p%p)
          else
-            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaOcc,K,0.0E0_realk,djik%elm1,M)
+            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaOcc,K,0.0E0_realk,djik%p%p,M)
          endif
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
@@ -1913,9 +1913,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ENDIF
          !        CALL LSTIMER('RIMP2: djik',TS3,TE3,LUPRI,FORCEPRINT)
       ELSE
-         IF(.NOT.use_bg_buf)call tensor_ainit(djik,dimvirt,4)
+         IF(.NOT.use_bg_buf)call tensor_ainit(djik,dimvirt)
          nSize = nvirt*noccEOS*noccEOS*nocctot
-         call ls_dzero8(djik%elm1,nsize)
+         call ls_dzero8(djik%p%p,nsize)
       ENDIF
 
       !=====================================================================================
@@ -1970,19 +1970,19 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             & mynum,numnodes,CalphaVV,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf)
          !        CALL LSTIMER('DECRIMP2: CalphaVV',TS2,TE2,LUPRI,FORCEPRINT)
          !generate blad(nvirtEOS,noccAOS,nvirtEOS,nvirtAOS)
-         IF(.NOT.use_bg_buf)call tensor_ainit(blad,dimvirt,4)
-         !$acc enter data create(blad%elm1) copyin(CalphaVV)  if(UseGPU)
+         IF(.NOT.use_bg_buf)call tensor_ainit(blad,dimvirt)
+         !$acc enter data create(blad%p%p) copyin(CalphaVV)  if(UseGPU)
 
          M = nvirtEOS*nocc        !rows of Output Matrix
          N = nvirtEOS*nvirt       !columns of Output Matrix
          K = NBA                  !summation dimension
          if(UseGPU)then            
-            !$acc enter data create(djik%elm1) copyin(CalphaOcc)
-            call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha3,M,CalphaVV,K,0.0E0_realk,blad%elm1,M,&
+            !$acc enter data create(djik%p%p) copyin(CalphaOcc)
+            call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha3,M,CalphaVV,K,0.0E0_realk,blad%p%p,M,&
                  & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
-            !$acc exit data delete(Calpha3,CalphaVV) copyout(blad%elm1)
+            !$acc exit data delete(Calpha3,CalphaVV) copyout(blad%p%p)
          else
-            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaVV,K,0.0E0_realk,blad%elm1,M)
+            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaVV,K,0.0E0_realk,blad%p%p,M)
          endif
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
@@ -2013,9 +2013,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ENDIF
          !        CALL LSTIMER('RIMP2: blad',TS3,TE3,LUPRI,FORCEPRINT)
       ELSE
-         IF(.NOT.use_bg_buf)call tensor_ainit(blad,dimvirt,4)
+         IF(.NOT.use_bg_buf)call tensor_ainit(blad,dimvirt)
          nSize = nvirtEOS*nocc*nvirtEOS*nvirt
-         call ls_dzero8(blad%elm1,nsize)
+         call ls_dzero8(blad%p%p,nsize)
       ENDIF
 
       !=====================================================================================
@@ -2028,9 +2028,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          call lsmpi_barrier(infpar%lg_comm)
          call time_start_phase( PHASE_COMM )
          nSize = nvirt*noccEOS*noccEOS*nocctot
-         call lsmpi_reduction(djik%elm1,nsize,infpar%master,infpar%lg_comm)
+         call lsmpi_reduction(djik%p%p,nsize,infpar%master,infpar%lg_comm)
          nSize = nvirtEOS*nocc*nvirtEOS*nvirt
-         call lsmpi_reduction(blad%elm1,nsize,infpar%master,infpar%lg_comm)
+         call lsmpi_reduction(blad%p%p,nsize,infpar%master,infpar%lg_comm)
          call time_start_phase( PHASE_WORK )
          if (.not. Master) then
             call tensor_free(djik)
