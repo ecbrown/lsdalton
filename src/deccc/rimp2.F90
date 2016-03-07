@@ -2967,7 +2967,7 @@ IF(UseGPU)THEN
    !$acc present(TauVirtU,TauVirt,UvirtEOST) 
 #else
    !$OMP PARALLEL DO DEFAULT(none) &
-   !$OMP PRIVATE(ALOC,ADIAG) SHARED(nvirt,nvirtOut,TauVirtU,TauVirt,UvirtEOST)
+   !$OMP PRIVATE(ALOC,ADIAG) SHARED(nvirt,nvirtOut,TauVirtU,TauVirt,UvirtEOST,l)
 #endif
    DO ALOC = 1,nvirtOut
       DO ADIAG = 1,nvirt
@@ -2983,7 +2983,7 @@ IF(UseGPU)THEN
 #endif
 ELSE
    !$OMP PARALLEL DO DEFAULT(none) &
-   !$OMP PRIVATE(ALOC,ADIAG) SHARED(nvirt,nvirtOut,TauVirtU,TauVirt,UvirtEOST)
+   !$OMP PRIVATE(ALOC,ADIAG) SHARED(nvirt,nvirtOut,TauVirtU,TauVirt,UvirtEOST,l)
    DO ALOC = 1,nvirtOut
       DO ADIAG = 1,nvirt
          TauVirtU(ADIAG,ALOC) = TauVirt(ADIAG,l)*UvirtEOST(ADIAG,ALOC)
