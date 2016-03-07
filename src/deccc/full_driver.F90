@@ -68,6 +68,8 @@ contains
     real(realk) :: Eerr,Edft
     real(realk) :: Ecorr_rimp2, Ecorr_rimp2f12
     logical :: Success
+    integer :: no, nv
+    real(realk), pointer :: t2p(:,:,:,:),t1p(:,:),h(:)
     write(DECinfo%output,'(/,a)') ' ================================================ '
     write(DECinfo%output,'(a)')   '              Full molecular driver               '
     write(DECinfo%output,'(a,/)') ' ================================================ '
@@ -75,6 +77,7 @@ contains
 #ifdef VAR_MPI
     call set_dec_settings_on_slaves()
 #endif
+
 
 
     ! For SNOOP we might want to skip correlated calculation
@@ -98,7 +101,13 @@ contains
                 call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)
                 call full_get_ccsd_singles_and_doubles(MyMolecule,MyLsitem,Tai,Taibj)
                 Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_rimp2_f12 the MP2 energy
-                call full_canonical_rimp2_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12,Taibj%elm4,Tai%elm2)
+                nv = tensor_get_dims_idx(Taibj,1)
+                no = tensor_get_dims_idx(Taibj,2)
+                h => tensor_get_data_ptr(Taibj)
+                t2p(1:nv,1:no,1:nv,1:no) => h
+                h => tensor_get_data_ptr(Tai)
+                t1p(1:nv,1:no) => h
+                call full_canonical_rimp2_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12,t2p,T1p)
                 Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
                 write(DECinfo%output,'(/,a)') ' ================================================ '
                 write(DECinfo%output,'(a)')   '                 Energy Summary                   '
@@ -227,7 +236,7 @@ contains
        call mem_alloc(ppfock_fc,nocc,nocc)
        do j=1,nocc
           do i=1,nocc
-             ppfock_fc(i,j) = MyMolecule%oofock%elm2(MyMolecule%ncore+i,MyMolecule%ncore+j)
+             ppfock_fc(i,j) = tensor_get_elm(MyMolecule%oofock,[MyMolecule%ncore+i,MyMolecule%ncore+j])
           end do
        end do
 
@@ -235,7 +244,7 @@ contains
        call mem_alloc(Co_fc,nbasis,nocc)
        do j=1,nocc
           do i=1,nbasis
-             Co_fc(i,j) = MyMolecule%Co%elm2(i,MyMolecule%ncore+j)
+             Co_fc(i,j) = tensor_get_elm(MyMolecule%Co,[i,MyMolecule%ncore+j])
           end do
        end do
 
@@ -249,9 +258,9 @@ contains
 
 
        if(DECinfo%CCSDmultipliers)then
-          call ccsolver_energy_multipliers(DECinfo%ccmodel,MyMolecule%Co%elm2,MyMolecule%Cv%elm2,&
-             & MyMolecule%fock%elm2, nbasis,nocc,nvirt,mylsitem, &
-             & print_level,fragment_job,MyMolecule%oofock%elm2,MyMolecule%vvfock%elm2,ecorr)
+          call ccsolver_energy_multipliers(DECinfo%ccmodel,MyMolecule%Co%p%p,MyMolecule%Cv%p%p,&
+             & MyMolecule%fock%p%p, nbasis,nocc,nvirt,mylsitem, &
+             & print_level,fragment_job,MyMolecule%oofock%p%p,MyMolecule%vvfock%p%p,ecorr)
        else
           Ecorr = ccsolver_justenergy(DECinfo%ccmodel,MyMolecule,nbasis,nocc,nvirt,&
              & mylsitem,print_level,fragment_job)
@@ -268,7 +277,7 @@ contains
 
     implicit none
     !> Full molecule info
-    type(fullmolecule), intent(in) :: MyMolecule
+    type(fullmolecule), intent(inout) :: MyMolecule
     !> Lsitem structure
     type(lsitem), intent(inout) :: mylsitem
     !> HF density matrix
@@ -485,9 +494,9 @@ contains
              do I=1,nocc
                 do A=1,nvirt
                    ! Difference in orbital energies: eps(I) + eps(J) - eps(A) - eps(B)
-                   eps = MyMolecule%oofock%elm2(I+offset,I+offset) &
-                        & + MyMolecule%oofock%elm2(J+offset,J+offset) &
-                        & - MyMolecule%vvfock%elm2(A,A) - MyMolecule%vvfock%elm2(B,B)
+                   eps = tensor_get_elm(MyMolecule%oofock,[I+offset,I+offset]) &
+                        & + tensor_get_elm(MyMolecule%oofock,[J+offset,J+offset]) &
+                        & - tensor_get_elm(MyMolecule%vvfock,[A,A]) - tensor_get_elm(MyMolecule%vvfock,[B,B])
                    eps = gmo(A,I,B,J)/eps
                    Taibj(a,i,b,j) = eps
                 enddo
@@ -519,8 +528,10 @@ contains
                 do A=1,nvirt
                    do I=1,nocc
                       ! Difference in orbital energies: eps(I) + eps(J) - eps(A) - eps(B)
-                      eps = MyMolecule%oofock%elm2(I+offset,I+offset) + MyMolecule%oofock%elm2(J+offset,J+offset) &
-                           & - MyMolecule%vvfock%elm2(A,A) - MyMolecule%vvfock%elm2(B,B)
+                      eps = tensor_get_elm(MyMolecule%oofock,[I+offset,I+offset]) + &
+                         &  tensor_get_elm(MyMolecule%oofock,[J+offset,J+offset]) - &
+                         &  tensor_get_elm(MyMolecule%vvfock,[A,A])               - &
+                         &  tensor_get_elm(MyMolecule%vvfock,[B,B])
 
                       tmp = tmp + (7.0E0_realk*Ciajb(I,A,J,B)*Ciajb(I,A,J,B) + 1.0E0_realk*Ciajb(I,A,J,B)*Ciajb(J,A,I,B))/eps
                    enddo
@@ -1473,7 +1484,7 @@ contains
           do i=1,nocc
              do a=1,nvirt
                 ! Energy = sum_{ijab} ( Tai*Tbj + Taibj) * (ai | bj)
-                Ttmp = Tai%elm2(a,i)*Tai%elm2(b,j) + Taibj%elm4(a,i,b,j)
+                Ttmp = tensor_get_elm(Tai,[a,i])*tensor_get_elm(Tai,[b,j]) + tensor_get_elm(Taibj,[a,i,b,j])
                 Gtmp = 2.0E0_realk * AIBJ(a,i,b,j) - AIBJ(b,i,a,j)
                 ECCSD = ECCSD + Ttmp * Gtmp
              end do
@@ -1601,8 +1612,8 @@ contains
     call mem_alloc(Vijja,nocc,nocc,nvirt)
     call ccsdf12_Vijja(Vijja,Ripaq,Gipjq,Fijka,Rimac,Ramic,Gimjc,nocc,noccfull,nbasis,ncabs,nvirt)
 
-    call ccsdf12_Vijij_coupling(Vijij,Ciajb,Taibj%elm4,Viajb,Viija,Viajj,Tai%elm2,nocc,nvirt)
-    call ccsdf12_Vjiij_coupling(Vjiij,Ciajb,Taibj%elm4,Viajb,Vijja,Viaji,Tai%elm2,nocc,nvirt)
+    call ccsdf12_Vijij_coupling(Vijij,Ciajb,Taibj%p%p,Viajb,Viija,Viajj,Tai%p%p,nocc,nvirt)
+    call ccsdf12_Vjiij_coupling(Vjiij,Ciajb,Taibj%p%p,Viajb,Vijja,Viaji,Tai%p%p,nocc,nvirt)
 
     !> Debug Coupling Terms
     if(DECinfo%F12DEBUG) then
@@ -1619,11 +1630,11 @@ contains
        call mem_alloc(Vjiij_Viajb_term4,nocc,nocc)
        call mem_alloc(Vjiij_Viajb_term5,nocc,nocc)
        
-       call  ccsdf12_Viajb_coupling(Vijij_Viajb_term1,Vjiij_Viajb_term1,Viajb_term1,Taibj%elm4,nocc,nvirt)
-       call  ccsdf12_Viajb_coupling(Vijij_Viajb_term2,Vjiij_Viajb_term2,Viajb_term2,Taibj%elm4,nocc,nvirt)
-       call  ccsdf12_Viajb_coupling(Vijij_Viajb_term3,Vjiij_Viajb_term3,Viajb_term3,Taibj%elm4,nocc,nvirt)
-       call  ccsdf12_Viajb_coupling(Vijij_Viajb_term4,Vjiij_Viajb_term4,Viajb_term4,Taibj%elm4,nocc,nvirt)
-       call  ccsdf12_Viajb_coupling(Vijij_Viajb_term5,Vjiij_Viajb_term5,Ciajb,Taibj%elm4,nocc,nvirt)
+       call  ccsdf12_Viajb_coupling(Vijij_Viajb_term1,Vjiij_Viajb_term1,Viajb_term1,Taibj%p%p,nocc,nvirt)
+       call  ccsdf12_Viajb_coupling(Vijij_Viajb_term2,Vjiij_Viajb_term2,Viajb_term2,Taibj%p%p,nocc,nvirt)
+       call  ccsdf12_Viajb_coupling(Vijij_Viajb_term3,Vjiij_Viajb_term3,Viajb_term3,Taibj%p%p,nocc,nvirt)
+       call  ccsdf12_Viajb_coupling(Vijij_Viajb_term4,Vjiij_Viajb_term4,Viajb_term4,Taibj%p%p,nocc,nvirt)
+       call  ccsdf12_Viajb_coupling(Vijij_Viajb_term5,Vjiij_Viajb_term5,Ciajb,Taibj%p%p,nocc,nvirt)
 
 !!$       print *, '----------------------------------------'
 !!$       print *, '  Taibj                                 '
@@ -1676,16 +1687,16 @@ contains
        call mem_alloc(Vjiij_Viaji_term3,nocc,nocc)
        call mem_alloc(Vjiij_Viaji_term4,nocc,nocc)
 
-       call  ccsdf12_Viija_coupling(Vijij_Viija_term1,Vjiij_Viaji_term1,Viija_term1,Viaji_term1,Tai%elm2,nocc,nvirt)
-       call  ccsdf12_Viija_coupling(Vijij_Viija_term2,Vjiij_Viaji_term2,Viija_term2,Viaji_term2,Tai%elm2,nocc,nvirt)
-       call  ccsdf12_Viija_coupling(Vijij_Viija_term3,Vjiij_Viaji_term3,Viija_term3,Viaji_term3,Tai%elm2,nocc,nvirt)
-       call  ccsdf12_Viija_coupling(Vijij_Viija_term4,Vjiij_Viaji_term4,Viija_term4,Viaji_term4,Tai%elm2,nocc,nvirt)
+       call  ccsdf12_Viija_coupling(Vijij_Viija_term1,Vjiij_Viaji_term1,Viija_term1,Viaji_term1,Tai%p%p,nocc,nvirt)
+       call  ccsdf12_Viija_coupling(Vijij_Viija_term2,Vjiij_Viaji_term2,Viija_term2,Viaji_term2,Tai%p%p,nocc,nvirt)
+       call  ccsdf12_Viija_coupling(Vijij_Viija_term3,Vjiij_Viaji_term3,Viija_term3,Viaji_term3,Tai%p%p,nocc,nvirt)
+       call  ccsdf12_Viija_coupling(Vijij_Viija_term4,Vjiij_Viaji_term4,Viija_term4,Viaji_term4,Tai%p%p,nocc,nvirt)
 
        !> Debug Test
        call mem_alloc(Vijij_Viija_all,nocc,nocc)
        call mem_alloc(Vjiij_Viaji_all,nocc,nocc)
 
-       call ccsdf12_Viija_coupling(Vijij_Viija_all,Vjiij_Viaji_all,Viija_full,Viaji_full,Tai%elm2,nocc,nvirt)
+       call ccsdf12_Viija_coupling(Vijij_Viija_all,Vjiij_Viaji_all,Viija_full,Viaji_full,Tai%p%p,nocc,nvirt)
      
        print *, '----------------------------------------'
        print *, ' E21 CCSD Viija_terms (DEBUG)          '
@@ -1716,16 +1727,16 @@ contains
        call mem_alloc(Vjiij_Vijja_term3,nocc,nocc)
        call mem_alloc(Vjiij_Vijja_term4,nocc,nocc)
 
-       call ccsdf12_Viajj_coupling(Vijij_Viajj_term1,Vjiij_Vijja_term1,Viajj_term1,Vijja_term1,Tai%elm2,nocc,nvirt)
-       call ccsdf12_Viajj_coupling(Vijij_Viajj_term2,Vjiij_Vijja_term2,Viajj_term2,Vijja_term2,Tai%elm2,nocc,nvirt)
-       call ccsdf12_Viajj_coupling(Vijij_Viajj_term3,Vjiij_Vijja_term3,Viajj_term3,Vijja_term3,Tai%elm2,nocc,nvirt)
-       call ccsdf12_Viajj_coupling(Vijij_Viajj_term4,Vjiij_Vijja_term4,Viajj_term4,Vijja_term4,Tai%elm2,nocc,nvirt)
+       call ccsdf12_Viajj_coupling(Vijij_Viajj_term1,Vjiij_Vijja_term1,Viajj_term1,Vijja_term1,Tai%p%p,nocc,nvirt)
+       call ccsdf12_Viajj_coupling(Vijij_Viajj_term2,Vjiij_Vijja_term2,Viajj_term2,Vijja_term2,Tai%p%p,nocc,nvirt)
+       call ccsdf12_Viajj_coupling(Vijij_Viajj_term3,Vjiij_Vijja_term3,Viajj_term3,Vijja_term3,Tai%p%p,nocc,nvirt)
+       call ccsdf12_Viajj_coupling(Vijij_Viajj_term4,Vjiij_Vijja_term4,Viajj_term4,Vijja_term4,Tai%p%p,nocc,nvirt)
      
        !> Debug Test
       call mem_alloc(Vijij_Viajj_all,nocc,nocc)
       call mem_alloc(Vjiij_Vijja_all,nocc,nocc)
 
-       call  ccsdf12_Viajj_coupling(Vijij_Viajj_all,Vjiij_Vijja_all,Viajj_full,Vijja_full,Tai%elm2,nocc,nvirt)
+       call  ccsdf12_Viajj_coupling(Vijij_Viajj_all,Vjiij_Vijja_all,Viajj_full,Vijja_full,Tai%p%p,nocc,nvirt)
 
        print *, '----------------------------------------'
        print *, '  E21 CCSD Viajj_terms (DEBUG)          '
@@ -2007,22 +2018,22 @@ contains
        call mem_alloc(ppfock,nocc,nocc)
        do j=1,nocc
           do i=1,nocc
-             ppfock(i,j) = MyMolecule%oofock%elm2(MyMolecule%ncore+i,MyMolecule%ncore+j)
+             ppfock(i,j) = tensor_get_elm(MyMolecule%oofock,[MyMolecule%ncore+i,MyMolecule%ncore+j])
           end do
        end do
 
        startidx = MyMolecule%ncore+1  
        endidx = MyMolecule%nocc
-       call ccsolver(solver_ccmodel,MyMolecule%Co%elm2(1:nbasis,startidx:endidx),&
-            & MyMolecule%Cv%elm2,MyMolecule%fock%elm2, nbasis,nocc,nvirt,mylsitem,&
+       call ccsolver(solver_ccmodel,MyMolecule%Co%p%p(1+(startidx-1)*nbasis:endidx*nbasis),&
+            & MyMolecule%Cv%p%p,MyMolecule%fock%p%p, nbasis,nocc,nvirt,mylsitem,&
             & print_level,energy,&
             & VOVO,.false.,local,SOLVE_AMPLITUDES,p2=Tai,p4=Taibj)
        call mem_dealloc(ppfock)
 
     else
 
-       call ccsolver(solver_ccmodel,MyMolecule%Co%elm2,MyMolecule%Cv%elm2,&
-            & MyMolecule%fock%elm2, nbasis,nocc,nvirt,mylsitem, print_level, &
+       call ccsolver(solver_ccmodel,MyMolecule%Co%p%p,MyMolecule%Cv%p%p,&
+            & MyMolecule%fock%p%p, nbasis,nocc,nvirt,mylsitem, print_level, &
             & energy,VOVO,.false.,local,SOLVE_AMPLITUDES,p2=Tai,p4=Taibj)
 
     end if
@@ -2031,9 +2042,9 @@ contains
 
     !convert the parallel distributed quantities to local quantities, this is
     !essentially a copying if the tensors are not parallel distributed
-    call tensor_minit(Tai_local,[nvirt,nocc],2,atype="LDAR")
+    call tensor_minit(Tai_local,[nvirt,nocc],Ttype=TT_DenseTensor)
     call tensor_add(Tai_local,1.0E0_realk,Tai,a=0.0E0_realk)
-    call tensor_minit(Taibj_local,[nvirt,nocc,nvirt,nocc],4,atype="LDAR")
+    call tensor_minit(Taibj_local,[nvirt,nocc,nvirt,nocc],Ttype=TT_DenseTensor)
     call tensor_add(Taibj_local,1.0E0_realk,Taibj,a=0.0E0_realk)
 
     call tensor_free(Taibj)
