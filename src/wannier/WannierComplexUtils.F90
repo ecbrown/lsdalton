@@ -223,7 +223,7 @@ contains
          k_dot_r = kpoint(1)*latvec(1) + kpoint(2)*latvec(2) + &
                  & kpoint(3)*latvec(3)
 
-         expon_kr = norm_const * exp(-complex(0,1)*k_dot_r) 
+         expon_kr = norm_const * exp(-cmplx(0,1)*k_dot_r) 
 
          
          call mem_alloc(tmp,nbast,nbast)
@@ -232,7 +232,7 @@ contains
          do k=1,nbast        
             do l=1,nbast
                kl = (l-1) * nbast + k
-               mat_L%elms(kl) = mat_L%elms(kl) + realpart(tmp(k,l))
+               mat_L%elms(kl) = mat_L%elms(kl) + real(tmp(k,l))
             enddo
          enddo
          call mem_dealloc(tmp)
@@ -263,8 +263,8 @@ contains
     enddo
 
     !combine the real and imaginary parts
-    !bloch_mat = reshape(complex(1,0)*bloch_r%elms + &
-    !     & complex(0,1)*bloch_i%elms, (/nbast, nbast/))
+    !bloch_mat = reshape(cmplx(1,0)*bloch_r%elms + &
+    !     & cmplx(0,1)*bloch_i%elms, (/nbast, nbast/))
 
     
     call ltdom_free(dom)
@@ -329,7 +329,7 @@ contains
           !Scalar product vec(K).vec(M)
           k_dot_M = vecK(1)*vecM(1) + vecK(2)*vecM(2) + vecK(3)*vecM(3)
           !Exponential prefactor exp(ikM)/N_BvK
-          exp_ikM = exp(complex(0,1)*k_dot_M) / nkpoints ** 1.0_realk
+          exp_ikM = exp(cmplx(0,1)*k_dot_M) / nkpoints ** 1.0_realk
           !MO coefficient at k-point k
           mos_k(:,:) = 0.0_complexk
           mos_k = mos_k_array(k)%bloch_array
@@ -407,9 +407,9 @@ contains
        k_dot_r = kpoint(1)*latvec(1) + kpoint(2)*latvec(2) + &
             & kpoint(3)*latvec(3)
 
-       expon_kr = norm_const * exp(complex(0,1)*k_dot_r)
-       expon_kr_real = realpart(expon_kr)
-       expon_kr_imag = imagpart(expon_kr)
+       expon_kr = norm_const * exp(cmplx(0,1)*k_dot_r)
+       expon_kr_real = real(expon_kr)
+       expon_kr_imag = imag(expon_kr)
        
        !Compute and accumulate the real and imaginary part of the Bloch matrix
        call mat_daxpy(expon_kr_imag, mat_L, bloch_i)
@@ -419,8 +419,8 @@ contains
     enddo
 
     !combine the real and imaginary parts
-    bloch_mat = reshape(complex(1,0)*bloch_r%elms + &
-         & complex(0,1)*bloch_i%elms, (/nbast, nbast/))
+    bloch_mat = reshape(cmplx(1,0)*bloch_r%elms + &
+         & cmplx(0,1)*bloch_i%elms, (/nbast, nbast/))
 
     
     call ltdom_free(dom)
@@ -434,10 +434,10 @@ contains
   subroutine wannier_invert_test()
       complex(complexk) :: mat_a(2,2), mat_ai(2,2)
 
-      mat_a(1,1) = complex(0.5, 0.5)
-      mat_a(2,1) = complex(0.0, 0.7)
-      mat_a(1,2) = complex(1.0, 1.1)
-      mat_a(2,2) = complex(0.5,-0.4)
+      mat_a(1,1) = cmplx(0.5, 0.5)
+      mat_a(2,1) = cmplx(0.0, 0.7)
+      mat_a(1,2) = cmplx(1.0, 1.1)
+      mat_a(2,2) = cmplx(0.5,-0.4)
 
 
       call wannier_invert(mat_a, mat_ai, 2, .true.)
