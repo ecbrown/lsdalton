@@ -263,6 +263,15 @@ add_library(
 target_link_libraries(pbclib lsintlib)
 
 add_library(
+    wannierlib
+	 ${WANNIER_FORTRAN_SOURCES}
+    )
+
+target_link_libraries(wannierlib lsintlib)
+target_link_libraries(wannierlib linearslib)
+
+
+add_library(
     ddynamlib
     ${DDYNAM_SOURCES}
     )
@@ -412,6 +421,7 @@ add_library(
     )
 
 target_link_libraries(lsdaltonmain pbclib)
+target_link_libraries(lsdaltonmain wannierlib)
 target_link_libraries(lsdaltonmain geooptlib)
 target_link_libraries(lsdaltonmain linearslib)
 if(ENABLE_DEC)
@@ -525,6 +535,7 @@ set(LIBS_TO_MERGE
     dftfunclib
     lsint
     pbclib
+	 wannierlib
     ddynamlib
 )
 
