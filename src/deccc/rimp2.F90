@@ -4805,6 +4805,7 @@ subroutine PerformAuxReduction(MyFragment)
          !Construct W(alpha,beta,l) = Ctmp2(alpha,a,i,l)*Calpha3(beta,a,i)
          nsize = nbasisAux*nbasisAux*nLaplace
          call mem_alloc(Walphabeta,nsize,'AuxRed:W1')
+         !Warning for MPI this is not a simple DGEMM loop because Ctmp2 and Calpha3 only holds part of nbasisAux
          call ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut,&
               & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf)
          IF(use_bg_buf)THEN
@@ -4926,16 +4927,9 @@ subroutine PerformAuxReduction(MyFragment)
          
          !Construct W(alpha,beta,l) = Ctmp2(alpha,a,i,l)*Calpha3(beta,a,i)
          !nsize = nbasisAux*nbasisAux*nLaplace
-         !call ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirtOut,nocc,&
-         !          & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf)
-         do l=1,nLaplace
-            offsetO = 1 + (l-1)*nbasisAux*nvirtOut*nocc
-            offsetO3 = 1 + (l-1)*nbasisAux*nbasisAux
-            M = nbasisAux      !rows of Output Matrix
-            N = nbasisAux      !columns of Output Matrix
-            K = nvirtOut*nocc  !summation dimension
-            call DGEMM('N','T',M,N,K,1.0E0_8,Ctmp2(offsetO),M,Calpha3,N,0.0E0_8,Walphabeta(offsetO3),M)
-         enddo
+         !Warning for MPI this is not a simple DGEMM loop because Ctmp2 and Calpha3 only holds part of nbasisAux
+         call ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirtOut,nocc,&
+              & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf)
          
          IF(use_bg_buf)THEN
             call mem_pseudo_dealloc(Calpha3)
