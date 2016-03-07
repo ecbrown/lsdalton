@@ -317,13 +317,13 @@ contains
       endif
 
       call ccsolver(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
-         & vovo,lrt1,loc,solver_job, p2=t1f, p4=t2f, m4=mp2_amp, vovo_supplied=DECinfo%use_pnos, frag=frag )
+         & vovo,lrt1,loc,solver_job, p2=t1f, p4=t2f, p8=mp2_amp, vovo_supplied=DECinfo%use_pnos, frag=frag )
 
       if(DECinfo%use_pnos) call tensor_free( mp2_amp )
 
       if(DECinfo%CCSDmultipliers)then
          call ccsolver(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
-            & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p4=m2f, m2=t1f, m4=t2f,vovo_supplied=.true., frag=frag )
+            & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p4=m2f, p6=t1f, p8=t2f,vovo_supplied=.true., frag=frag )
       endif
 
       ! Calculate CC eigenvalues if requested
@@ -2009,19 +2009,18 @@ end subroutine mp2_solver_mol
 ! fragment_job: specify whether it is a fragment job or a full calc
 ! longrange_singles : the longrange singles correction for the fock matrix on input
 ! local       : boolean which steers whether everything should be treated locally
-! m1,m2 ...   : additional parameter sets needed for special calcultions (pno ccsd, multipliers)
 !
 ! INPUT AND/OR OUTPUT:
 ! VOVO        : mo-integral WITHOUT T1 trafo on output
 ! vovo_supplied : does the VOVO contain the desired integrals or is it an empty containter, t
+! p1,p2 ...   : parameter sets for input and output
 !
 ! OUTPUT:
 ! ccenergy    : output correlation energy
-! p1,p2 ...   : parameter sets p with mode number containing the final parameters
 !> \author Patrick Ettenhuber (heavily adapted version from Marcin)
 subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       & mylsitem,ccPrintLevel,ccenergy,VOVO,longrange_singles,local,JOB, &
-      & frag,vovo_supplied,p1,p2,p3,p4,m1,m2,m3,m4)
+      & frag,vovo_supplied,p1,p2,p3,p4,p5,p6,p7,p8)
 
    implicit none
 
@@ -2055,7 +2054,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    logical,intent(inout)                     :: local
    integer,intent(in)                        :: JOB
    !additional information and parameter set
-   type(tensor), intent(inout), optional     :: m1,m2,m3,m4
+   type(tensor), intent(inout), optional     :: p5,p6,p7,p8
    !final parameters 
    type(tensor), intent(inout), optional     :: p1,p2,p3,p4
    type(decfrag), intent(inout), optional    :: frag
@@ -2329,9 +2328,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       get_multipliers = .false.
       prec_in_b       = .true.
 
-      if(.not.present(m4)) then
+      if(.not.present(p8)) then
          call lsquit('ccsolver: When using PNOs make sure MP2 amplitudes are &
-            & in m4',DECinfo%output)
+            & in p8',DECinfo%output)
       end if
 
       trafo_m4 = .true.
@@ -2351,16 +2350,16 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       get_multipliers = .true.
       prec_in_b       = .true.
 
-      if(.not.present(m4)) then
+      if(.not.present(p8)) then
          call lsquit('ccsolver: When solving for the multipliers, make sure the&
-         & doubles amplitudes are given in m4',DECinfo%output)
+         & doubles amplitudes are given in p8',DECinfo%output)
       end if
       trafo_m4 = .true.
 
       if(use_singles)then
-         if(.not.present(m2)) then
+         if(.not.present(p6)) then
             call lsquit('ccsolver: When solving for the multipliers, make sure the&
-               & singles amplitudes are given in m2',DECinfo%output)
+               & singles amplitudes are given in p6',DECinfo%output)
          end if
          trafo_m2 = .true.
       else
@@ -2375,7 +2374,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call tensor_convert( Co_b1, Co_orig )
       call tensor_convert( Cv_b1, Cv_orig )
 
-      call get_t1_matrices(MyLsitem,m2,Co_orig,Cv_orig,xo,yo,xv,yv,fock,t1fock,.false.)
+      call get_t1_matrices(MyLsitem,p6,Co_orig,Cv_orig,xo,yo,xv,yv,fock,t1fock,.false.)
 
       call tensor_free(Cv_orig)
       call tensor_free(Co_orig)
@@ -2515,9 +2514,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! 
    !transform input to the diagonal basis!
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-   !if(trafo_m2)   call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=m2%elm1)
-   if(trafo_m2)   call tensor_transform_basis([Uo,Uv],2,[ m2   ], [[2,1]    ], [[1,1]    ], 2, 1,bg=bg_was_init)
-   if(trafo_m4)   call tensor_transform_basis([Uo,Uv],2,[ m4   ], [[2,1,2,1]], [[1,1,1,1]], 4, 1,bg=bg_was_init)
+   !if(trafo_m2)   call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=p6%elm1)
+   if(trafo_m2)   call tensor_transform_basis([Uo,Uv],2,[ p6   ], [[2,1]    ], [[1,1]    ], 2, 1,bg=bg_was_init)
+   if(trafo_m4)   call tensor_transform_basis([Uo,Uv],2,[ p8   ], [[2,1,2,1]], [[1,1,1,1]], 4, 1,bg=bg_was_init)
    if(trafo_vovo) call tensor_transform_basis([Uo,Uv],2,[ VOVO ], [[2,1,2,1]], [[1,1,1,1]], 4, 1,bg=bg_was_init)
 
    if(fragment_job.and.use_pnos)then
@@ -2671,7 +2670,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       !set special quantities, if the mos are precalculated set mos, if a PNO
       !calculation is requested, set the pno space information
       call ccsolver_get_special(ccmodel,mylsitem,no,nv,nb,use_pnos,mo_ccsd,Co,Cv,pgmo_diag,pgmo_up,&
-         &MOinfo,nspaces,pno_cv,pno_S,m4=m4,frag=frag)
+         &MOinfo,nspaces,pno_cv,pno_S,m4=p8,frag=frag)
 
       break_iterations = .false.
       crop_ok          = .false.
@@ -2739,7 +2738,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          !-------------------------------------------------------------
          call ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv, &
             & oofock_prec,vvfock_prec,xo,xv,yo,yv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up,MOinfo,mo_ccsd, &
-            & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,focc,fvirt,frag=frag,m2=m2,m4=m4,ec=ccenergy)
+            & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,focc,fvirt,frag=frag,m2=p6,m4=p8,ec=ccenergy)
       !if(iter>5) call tensor_zero(omega2(iter_idx))
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_residual, &
@@ -3163,9 +3162,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call tensor_transform_basis([Uo,Uv], 2, [p2], [[2,1]], [[2,2]], 2, 1,bg=bg_was_init)
    endif
 
-   !if(trafo_m2) call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=m2%elm1 )
-   if(trafo_m2) call tensor_transform_basis([Uo,Uv],2, [m2], [[2,1]], [[2,2]], 2, 1)
-   if(trafo_m4) call tensor_transform_basis([Uo,Uv],2, [m4], [[2,1,2,1]], [[2,2,2,2]], 4, 1, bg=bg_was_init)
+   !if(trafo_m2) call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=p6%elm1 )
+   if(trafo_m2) call tensor_transform_basis([Uo,Uv],2, [p6], [[2,1]], [[2,2]], 2, 1)
+   if(trafo_m4) call tensor_transform_basis([Uo,Uv],2, [p8], [[2,1,2,1]], [[2,2,2,2]], 4, 1, bg=bg_was_init)
 
    if(fragment_job.and.use_pnos)then
       call can_local_trans(no,nv,nb,Uo%p%p,Uv%p%p,oo=frag%OccMat,vv=frag%VirtMat)
