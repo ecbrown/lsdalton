@@ -115,7 +115,7 @@ contains
        !> F12 Fock matrices in MO basis
        call molecule_mo_f12(molecule,mylsitem,D)
     end if
-
+   
     
     ! Do not store AO Fock matrix if requested
     if(DECinfo%noaofock) then
@@ -326,21 +326,23 @@ contains
     type(matrix),intent(in) :: C
     real(realk),pointer :: basis(:,:), h(:)
     logical :: loc
-    integer :: tdim(2)
+    integer :: tdim(2), nbasis
 
     loc = .not.molecule%mem_distributed
     tdim = [mol_block_size,mol_block_size]
 
+    nbasis = molecule%nbasis
+
     ! Fock matrix
     call tensor_minit(molecule%fock,[F%nrow,F%ncol],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
 
-    ! MO coefficient matrix, but also storage space
-    call mem_alloc(basis,C%nrow,C%ncol)
-
     !FIXME: Avoid the mat_to_full and redistribute it directly as tensor
+    call mem_alloc(basis,nbasis,nbasis)
     call mat_to_full(F, 1.0_realk,basis)
     call tensor_convert(basis,molecule%fock)
+    call mem_dealloc(basis)
 
+    call mem_alloc(basis,C%nrow,C%ncol)
     call mat_to_full(C, 1.0_realk, basis)
     call molecule_generate_basis(molecule,basis)
     call mem_dealloc(basis)
@@ -363,11 +365,12 @@ contains
     type(matrix),intent(inout) :: F
     !> MO coefficients
     type(matrix),intent(inout) :: C
-    integer :: nbasis,i, nocc
+    integer :: nbasis,i, nocc, nvirt
     real(realk),pointer :: tmp(:,:)
 
     nbasis = molecule%nbasis
     nocc   = molecule%nocc
+    nvirt  = molecule%nvirt
     call mat_init(C,nbasis,nbasis)
     if(DECinfo%noaofock) then
        ! We need to read Fock file first because it 
@@ -382,7 +385,7 @@ contains
     call mat_set_from_full(tmp,1.0_realk,F)
 
     call tensor_convert(Molecule%Co,tmp(1:nbasis,1:nocc))
-    call tensor_convert(Molecule%Cv,tmp(1:nbasis,nocc+1:nbasis))
+    call tensor_convert(Molecule%Cv,tmp(1:nbasis,nocc+1:nocc+nvirt))
     
     ! All orbitals into C
     call mat_set_from_full(tmp,1.0_realk,C)
@@ -569,7 +572,7 @@ contains
 
     ! Set MO coefficients
     call tensor_convert(C(:,1:nocc), Molecule%Co)
-    call tensor_convert(C(:,nocc+1:nbasis), Molecule%Cv)
+    call tensor_convert(C(:,nocc+1:nocc+nvirt), Molecule%Cv)
 
     ! Set Fock matrix in canonical MO basis 
     call tensor_zero(Molecule%oofock)
@@ -1178,15 +1181,15 @@ contains
     tdim = [mol_block_size,mol_block_size]
 
     nbasis = molecule%nbasis
-    nocc = molecule%nocc
-    nvirt = molecule%nvirt
+    nocc   = molecule%nocc
+    nvirt  = molecule%nvirt
 
     call tensor_minit(molecule%Co,[nbasis,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
     call tensor_convert(C(1:nbasis,1:nocc),molecule%Co)
 
 
     call tensor_minit(molecule%Cv,[nbasis,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
-    call tensor_convert(C(1:nbasis,nocc+1:nbasis),molecule%Cv)
+    call tensor_convert(C(1:nbasis,nocc+1:nocc+nvirt),molecule%Cv)
 
   end subroutine molecule_generate_basis
 
@@ -1219,7 +1222,6 @@ contains
      call tensor_contract(tmp,"T(alpha,j)=F(alpha,beta)*C(beta,j)",molecule%fock,molecule%Co,force_sync=.true.)
      call tensor_contract(molecule%oofock,"F(i,j)=C(alpha,i)*T(alpha,j)",molecule%Co,tmp,force_sync=.true.)
      call tensor_free(tmp)
-
 
      ! Virt-virt Fock matrix
      call tensor_minit(molecule%vvfock,[nvirt,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
