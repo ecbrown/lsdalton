@@ -1572,11 +1572,15 @@ contains
   subroutine save_fock_matrix_to_file(F)
     implicit none
     type(matrix) :: F
-    logical :: file_exist,OnMaster
+    logical :: file_exist,OnMaster,DoMPIIO
     integer :: funit
     character(len=30) :: filename
     funit=-1
-
+#ifdef VAR_MPI
+  DoMPIIO = infpar%ScalapackMPIIO
+#else
+  DoMPIIO = .FALSE.
+#endif
     ! Delete existing file if it exists
     inquire(file="fock.restart",exist=file_exist)
     funit=-1
@@ -1585,7 +1589,7 @@ contains
        call lsclose(funit,'DELETE')
     end if
 
-    IF(mat_is_scalapack_type())THEN
+    IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
        filename = ' '
        filename = 'fock.restart'
        call mat_scalapack_write_single_mat_to_disk(F,filename)
@@ -1633,12 +1637,15 @@ contains
   subroutine save_overlap_matrix_to_file(S)
     implicit none
     type(matrix) :: S
-    logical :: file_exist,OnMaster
+    logical :: file_exist,OnMaster,DoMPIIO
     integer :: funit
     character(len=30) :: filename
-
+#ifdef VAR_MPI
+    DoMPIIO = infpar%ScalapackMPIIO
+#else
+    DoMPIIO = .FALSE.
+#endif
     funit=-1
-
     ! Delete existing file if it exists
     inquire(file="overlap.restart",exist=file_exist)
     funit=-1
@@ -1647,7 +1654,7 @@ contains
        call lsclose(funit,'DELETE')
     end if
 
-    IF(mat_is_scalapack_type())THEN
+    IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
        filename = ' '
        filename = 'overlap.restart'
        call mat_scalapack_write_single_mat_to_disk(S,filename)
