@@ -18,7 +18,9 @@ use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk
 use matrix_operations_aux, only: mat_to_full2, mat_set_from_full2,mat_density_from_orbs
 use files
 use memory_handling
-
+#ifdef VAR_MPI
+use infpar_module
+#endif
 real(realk),parameter  :: matsymthresh = 1.0E-10_realk
 
 public :: verifymatrices
