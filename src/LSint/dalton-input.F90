@@ -387,7 +387,7 @@ integer            :: lupri
 integer            :: LUINFO,IDUMMY,I,J,IPOS,IPOS2
 logical            :: file_exist,Angstrom,Symmetry,dopbc
 logical            :: BASIS,ATOMDF,AUXBASIS
-CHARACTER(len=80)  :: WORD
+CHARACTER(len=120)  :: WORD
 integer            :: Atomtypes,natoms,Molecularcharge,ios
 integer,ALLOCATABLE:: BasisSetCharge(:) !Charge of each type 
 real(realk)        :: Q
@@ -411,13 +411,13 @@ ENDIF
 
 rewind(LUINFO)
 DO
-   READ (LUINFO, '(A80)') WORD
+   READ (LUINFO, '(A120)') WORD
    IF (WORD(1:1) == '!' .or. WORD(1:1) == '#') CYCLE
    SELECT CASE(WORD)
    CASE('BASIS') 
       WRITE(LUPRI,'(4X,A40)') WORD 
       DO
-         READ (LUINFO, '(A80)') WORD
+         READ (LUINFO, '(A120)') WORD
          IF (WORD(1:1) == '!' .or. WORD(1:1) == '#') CYCLE
          WRITE(LUPRI,'(4X,A40)') WORD 
          EXIT
@@ -425,24 +425,24 @@ DO
    CASE DEFAULT
       WRITE(LUPRI,'(4X,A40)') WORD     
    END SELECT
-   READ (LUINFO, '(A80)') WORD
+   READ (LUINFO, '(A120)') WORD
    WRITE(LUPRI,'(4X,A40)') WORD     
-   READ (LUINFO, '(A80)') WORD
+   READ (LUINFO, '(A120)') WORD
    WRITE(LUPRI,'(4X,A40)') WORD     
    EXIT
 ENDDO
 
-READ (LUINFO, '(a80)') WORD
+READ (LUINFO, '(a120)') WORD
 ! Number of different atom types
 IPOS = INDEX(WORD,'Ato')
 IF (IPOS .NE. 0) THEN
-   IPOS2 = INDEX(WORD(IPOS:80),'=')
+   IPOS2 = INDEX(WORD(IPOS:120),'=')
    IF (IPOS2 .EQ. 0 .OR. (IPOS2 .GT. 10)) THEN
       WRITE (LUPRI,'(4X,A50)') 'Incorrect input for # atomtypes'
       WRITE (LUPRI,'(4X,A50)') 'Format is "Atomtypes=?"'
       CALL LSQUIT('Incorrect input for # atomtypes',lupri)
    ELSE
-      READ (WORD((IPOS+IPOS2):80),*) Atomtypes
+      READ (WORD((IPOS+IPOS2):120),*) Atomtypes
    ENDIF
 
    IF (Atomtypes.EQ. 0) THEN
@@ -472,11 +472,11 @@ ELSE
    ENDIF
 ENDIF
 
-   WRITE(LUPRI,'(4X,A60)') WORD
+   WRITE(LUPRI,'(4X,A120)') WORD
    
    DO I=1,Atomtypes
       
-      READ (LUINFO, '(a80)') WORD
+      READ (LUINFO, '(a120)') WORD
       IPOS = INDEX(WORD,'Ato')
       IF (IPOS .NE. 0) THEN
          IPOS2 = INDEX(WORD(IPOS:),'=')
@@ -496,10 +496,10 @@ ENDIF
             CALL LSQUIT('Error in determining the number of atoms',lupri)
          ENDIF
       ENDIF
-      WRITE(LUPRI,'(4X,A60)')  WORD
+      WRITE(LUPRI,'(4X,A120)')  WORD
       DO J=1,nAtoms
-         READ (LUINFO, '(a80)') WORD
-         WRITE(LUPRI,'(4X,A60)') WORD
+         READ (LUINFO, '(a120)') WORD
+         WRITE(LUPRI,'(4X,A120)') WORD
       ENDDO
    ENDDO
    
