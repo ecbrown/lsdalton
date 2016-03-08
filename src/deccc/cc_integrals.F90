@@ -1289,9 +1289,6 @@ contains
     !**********************************
     ! Begin the loop over gamma batches
     !**********************************
-
-    print *,"called",nbatchesGamma,nbatchesAlpha
-
     BatchGamma: do gammaB = 1,nbatchesGamma            ! batches of AO batches
        IF(DECinfo%useIchor)THEN
           dimGamma = AOGammabatchinfo(gammaB)%dim         ! Dimension of gamma batch
@@ -2593,6 +2590,7 @@ contains
 #ifdef VAR_MPI
        call time_start_phase( PHASE_COMM )
        call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+       call ls_mpi_buffer(wake_up,infpar%master)
        call ls_mpi_buffer(MaxAllowedDimAlpha,infpar%master)
        call ls_mpi_buffer(MaxAllowedDimGamma,infpar%master)
        call ls_mpi_buffer(scheme,infpar%master)
@@ -3608,7 +3606,7 @@ contains
        call print_norm(integral," NORM of the integral :",print_=(me==0))
     endif
 #ifdef VAR_MPI
-    if(.not.local)then
+    if(wake_up)then
        call tensor_switch_access(trafo1)
        if(.not. tensor_identical(trafo1,trafo2))then
           call tensor_switch_access(trafo2)
@@ -3622,8 +3620,6 @@ contains
        call tensor_switch_access(integral)
     endif
 #endif
-
-
 
   end subroutine get_mo_integral_par
 

@@ -2228,25 +2228,25 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       endif
       use_doubles = .true.
       use_singles = .true.
-      atype = TT_DenseTensor
+      atype = TT_DenseReplicatedTensor
 
    case( MODEL_RICC2 )
 
       use_singles = .true.
       use_doubles = .false.
-      atype = TT_DenseTensor
+      atype = TT_DenseReplicatedTensor
 
    case(MODEL_RPA)
 
       use_doubles = .true.
       use_singles = .false.
-      atype = TT_DenseTensor
+      atype = TT_DenseReplicatedTensor
 
    case(MODEL_SOSEX)
 
       use_doubles = .true.
       use_singles = .false.
-      atype = TT_DenseTensor
+      atype = TT_DenseReplicatedTensor
 
    case default
 
@@ -2308,6 +2308,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    ! Fock matices and density corresponding to input MOs
    call tensor_minit( fock, ao2_dims, local=local, Ttype=atype, bg=bg )
    call tensor_convert( fock_f,  fock )
+   if(.not.local) call tensor_sync_replicated(fock)
 
    call tensor_minit( t1fock, ao2_dims, local=local, Ttype=atype , bg=bg )
 

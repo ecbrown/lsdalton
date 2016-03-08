@@ -5638,7 +5638,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
           lte =  tensor_local_tile_nelms(pgmo_diag,idb)
           call lsmpi_reduction(ltp,lte,tile_master,infpar%lg_comm)
           call time_start_phase(PHASE_WORK)
-          print *,infpar%lg_mynum,"looping batch 1",PQ_batch,norm2(ltp(1:lte))
         else
           iub = MOinfo%tileInd(PQ_batch,1)
           call time_start_phase(PHASE_COMM)
