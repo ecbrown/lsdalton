@@ -455,8 +455,8 @@ contains
     use openacc
 #endif
     implicit none
-    
-    integer, intent(in) :: n,incy
+    integer(kind=8), intent(in) :: n    
+    integer, intent(in) :: incy
     real(realk), intent(in) :: alpha
     real(realk), intent(inout), target :: y(n)
 #ifdef VAR_OPENACC
