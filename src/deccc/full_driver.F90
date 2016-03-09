@@ -2024,7 +2024,7 @@ contains
 
        startidx = MyMolecule%ncore+1  
        endidx = MyMolecule%nocc
-       call ccsolver(solver_ccmodel,MyMolecule%Co%p%p(1+(startidx-1)*nbasis:endidx*nbasis),&
+       call ccsolver_fort_interface(solver_ccmodel,MyMolecule%Co%p%p(1+(startidx-1)*nbasis:endidx*nbasis),&
             & MyMolecule%Cv%p%p,MyMolecule%fock%p%p, nbasis,nocc,nvirt,mylsitem,&
             & print_level,energy,&
             & VOVO,.false.,local,SOLVE_AMPLITUDES,p2=Tai,p4=Taibj)
@@ -2032,7 +2032,7 @@ contains
 
     else
 
-       call ccsolver(solver_ccmodel,MyMolecule%Co%p%p,MyMolecule%Cv%p%p,&
+       call ccsolver_fort_interface(solver_ccmodel,MyMolecule%Co%p%p,MyMolecule%Cv%p%p,&
             & MyMolecule%fock%p%p, nbasis,nocc,nvirt,mylsitem, print_level, &
             & energy,VOVO,.false.,local,SOLVE_AMPLITUDES,p2=Tai,p4=Taibj)
 

@@ -3905,11 +3905,11 @@ module cc_tools_module
    end subroutine ccsdpt_decnp_e5_full
 
 
-   subroutine get_t1_matrices(MyLsitem,t1,Co,Cv,xo,yo,xv,yv,fock,t1fock,sync)
+   subroutine get_t1_matrices(MyLsitem,t1,Co,Cv,yo,xv,fock,t1fock,sync)
      implicit none
      type(lsitem),intent(inout) :: MyLsItem
      type(tensor), intent(inout) :: t1, Co, Cv
-     type(tensor), intent(inout) :: xo,xv,yo,yv
+     type(tensor), intent(inout) :: xv,yo
      type(tensor), intent(in)    :: fock
      type(tensor), intent(inout) :: t1fock
      type(tensor) :: tmp,t1Dens
@@ -3927,20 +3927,18 @@ module cc_tools_module
 #endif
      
      ! get the T1 transformation matrices
-     call tensor_cp_data(Cv,yv)
      call tensor_cp_data(Cv,xv)
      call tensor_contract(xv,'xv(Ma)+=alpha*Co(Mi)t1(ai)',Co,t1,alpha=-1.0E0_realk)
 
      call tensor_cp_data(Co,yo)
-     call tensor_cp_data(Co,xo)
      call tensor_contract(yo,'yo(Mi)+=Cv(Ma)t1(ai)',Cv,t1)
 
      !ONLY USE T1 PART OF THE DENSITY MATRIX AND THE FOCK 
 
      call tensor_init(t1Dens,[nb,nb],bg=mem_is_background_buf_init())
      call tensor_init(tmp,[nb,no],bg=mem_is_background_buf_init())
-     call tensor_contract(tmp, 'tmp(Mi) = Cv(Ma) t1(ai)',yv,t1)
-     call tensor_contract(t1Dens,'D(MN) = tmp(Mi)Co(Ni)',tmp,xo)
+     call tensor_contract(tmp, 'tmp(Mi) = Cv(Ma) t1(ai)',Cv,t1)
+     call tensor_contract(t1Dens,'D(MN) = tmp(Mi)Co(Ni)',tmp,Co)
      call tensor_free(tmp)
 
      w1 => tensor_get_data_ptr(t1Dens)

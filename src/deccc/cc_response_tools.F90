@@ -3576,7 +3576,10 @@ contains
       call tensor_convert(Cv,Cv_tensor)
 
       ! Calculate T1-transformed Fock matrix
-      call get_t1_matrices(MyLsitem,t1,Co_tensor,Cv_tensor,xo,yo,xv,yv,fAO_tensor,t1fock,.false.)
+      call get_t1_matrices(MyLsitem,t1,Co_tensor,Cv_tensor,yo,xv,fAO_tensor,t1fock,.false.)
+
+      call tensor_cp_data(Co_tensor,xo)
+      call tensor_cp_data(Cv_tensor,yv)
 
       call tensor_free(fAO_tensor)
       call tensor_free(Co_tensor)
