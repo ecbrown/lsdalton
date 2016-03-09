@@ -5,9 +5,15 @@ module wannier_localisation
        bravais_lattice
   use molecule_typetype, only: &
        moleculeinfo
+  use molecule_type, only: &
+       copy_molecule, &
+       free_moleculeinfo, &
+       init_moleculeinfo
   use typedeftype, only: &
        daltoninput, &
        lssetting
+  use typedef, only: &
+       typedef_setmolecules
   use wlattice_domains, only: ltdom_init, &
        ltdom_free, &
        lattice_domains_type, &
@@ -20,18 +26,23 @@ module wannier_localisation
 	  timings_stop, &
 	  timings_type
   use wannier_utils, only: &
-       wu_indxtolatvec
+       wu_indxtolatvec, &
+       wcopy_atompositions, &
+       wtranslate_molecule
   use matrix_operations, only: &
        mat_daxpy, &
        mat_free, &
        mat_init, &
        mat_mul, &
-       mat_zero
+       mat_zero, &
+       mat_assign, &
+       mat_print
   use configurationType
   use davidson_settings
   use decompMod, only: orbspread_data
   use orbspread_utilMod
   use optimlocMOD
+  use integralinterfacemod, only: ii_get_carmom
 
   implicit none
   
@@ -173,13 +184,7 @@ end subroutine w_localize_section
       & cmo, cmofirst, cmolast, refcell, blat, setting, orbspread_inp, lupri, luerr)
 
    ! todo are all of these imports are necc??
-   use matrix_operations, only: mat_assign
-   use molecule_type, only: copy_molecule, free_moleculeinfo, init_moleculeinfo
-   use typedef, only: typedef_setmolecules
-   use wannier_utils, only: wcopy_atompositions, wtranslate_molecule
-   use integralinterfacemod, only: ii_get_carmom
-   use decompmod, only: orbspread_data
-
+   
    type(lmatrixp), intent(inout) :: cmo
    type(moleculeinfo), intent(in) :: refcell
    type(bravais_lattice), intent(in) :: blat
@@ -335,26 +340,20 @@ end subroutine w_localize_section
   !>   - lts_get instead of lts_copy
   !>   - ...
   subroutine w_calc_cartesian_moments_full(& 
-		  & cmo, refcell, blat, setting, carmom, lupri, luerr)
+       & cmo, refcell, blat, setting, carmom, lupri, luerr)
 
-	  use matrix_operations, only: mat_assign
-	  use molecule_type, only: copy_molecule, free_moleculeinfo, init_moleculeinfo
-	  use typedef, only: typedef_setmolecules
-  	  use wannier_utils, only: wcopy_atompositions, wtranslate_molecule
-	  use integralinterfacemod, only: ii_get_carmom
-
-	  type(lmatrixp), intent(inout) :: cmo
-	  type(moleculeinfo), intent(in) :: refcell
-	  type(bravais_lattice), intent(in) :: blat
-	  type(lssetting), intent(inout) :: setting
-	  type(matrix), intent(inout) :: carmom(4)
-	  integer :: lupri, luerr
-
-	  type(matrix) :: carmom_tmp(10), tmp, tmp2, cmo1, cmo2
-	  type(lattice_domains_type) :: dom
-	  integer :: i1, indx1, i2, indx2, n, m
-	  logical :: lstat
-	  type(moleculeinfo), target :: mol1, mol2
+    type(lmatrixp), intent(inout) :: cmo
+    type(moleculeinfo), intent(in) :: refcell
+    type(bravais_lattice), intent(in) :: blat
+    type(lssetting), intent(inout) :: setting
+    type(matrix), intent(inout) :: carmom(4)
+    integer :: lupri, luerr
+    
+    type(matrix) :: carmom_tmp(10), tmp, tmp2, cmo1, cmo2
+    type(lattice_domains_type) :: dom
+    integer :: i1, indx1, i2, indx2, n, m
+    logical :: lstat
+    type(moleculeinfo), target :: mol1, mol2
 
 	  call copy_molecule(refcell, mol1, lupri)
 	  call copy_molecule(refcell, mol2, lupri)
@@ -436,8 +435,7 @@ end subroutine w_localize_section
  
   ! tmp for debugging. Print the matrix[S_{00}] in the mo basis
   subroutine w_print_s00(mos, smat, blat, nbast)
-    use matrix_operations 
-
+    
     type(lmatrixp), intent(inout) :: mos, smat
     type(bravais_lattice), intent(in) :: blat
     integer, intent(in) :: nbast
@@ -478,8 +476,6 @@ end subroutine w_localize_section
   
   subroutine get_wannier_overlap(smat_wannier,dom_d0,smat,MO)
 
-    use matrix_operations, only: mat_assign, mat_print
-    
     type(lmatrixp),intent(out) :: smat_wannier
     type(lmatrixp),intent(in) :: smat
     type(lattice_domains_type),intent(in) :: dom_d0

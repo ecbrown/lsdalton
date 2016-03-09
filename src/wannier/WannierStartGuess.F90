@@ -11,6 +11,8 @@ module wannier_startguess_module
   use matrix_operations!
   use wlattice_domains, only: ltdom_init, ltdom_free, ltdom_getdomain, &
        & lattice_domains_type
+  use wannier_utils, only: &
+       w_set_kmesh
   implicit none
   private
   
@@ -33,8 +35,6 @@ contains
   !> @param[inout] smat Overlap matrix in real space
   !> @param[in] nbast Number of basis functions
   subroutine wannier_orthogonalisation(mos,wconf,smat, nbast, lupri, luerr)
-
-    use wannier_utils, only: w_set_kmesh 
 
     type(lmatrixp), intent(inout)       :: mos, smat
     type(wannier_config), intent(inout) :: wconf
@@ -218,8 +218,7 @@ contains
 !> @param[in] smat Overlap matrix in real space
 !> @param[inout] wconf Configurtion settings for Wannier module
   subroutine wannier_normalization(mos,smat,nbast,wconf,lupri,luerr)
-    use wannier_types
-    
+        
     type(lmatrixp), intent(inout)       :: mos
     type(lmatrixp), intent(in)          :: smat
     type(wannier_config), intent(inout) :: wconf

@@ -21,7 +21,9 @@ module wannier_orthpot
        mat_init, &
        mat_mul, &
        mat_zero, &
-       mat_trans
+       mat_trans, &
+       mat_print, &
+       mat_assign
 
   implicit none
 
@@ -30,9 +32,6 @@ contains
   
   subroutine my_w_calc_orthpot_alternative(mos, blat, orthpot, smat, thr)
 
-    use matrix_operations, only: &
-         mat_assign, mat_print
-    
     type(lmatrixp), intent(in) :: mos, smat
     type(bravais_lattice), intent(in) :: blat
     type(llmatrixp), intent(inout) :: orthpot
@@ -291,8 +290,6 @@ contains
   !>                            S_{0 lambda, (l2-M) nu} C_{0 p,M lambda}
   subroutine w_calc_orthpot(mos, blat, orthpot, smat, thr)
 
-    use matrix_operations, only: mat_print  ! delete
-
     implicit none
 
     type(lmatrixp), intent(inout) :: mos, smat
@@ -414,8 +411,6 @@ contains
   !> @date Dec. 2015
   subroutine my_w_calc_orthpot(mos, blat,orthpot,smat,thr)
 
-    use matrix_operations
-
     implicit none
 
     type(lmatrixp), intent(inout) :: mos, smat
@@ -527,8 +522,6 @@ contains
   end subroutine my_w_calc_orthpot
 
   subroutine w_calc_orthpot_alternative_2(mos, blat, orthpot, smat, thr)
-
-    use matrix_operations, only: mat_print  ! delete
 
     type(lmatrixp), intent(inout) :: mos, smat
     type(bravais_lattice), intent(in) :: blat

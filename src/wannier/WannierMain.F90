@@ -38,7 +38,8 @@ module wannier_main
        wcalc_oneptoper
   use wannier_utils, only: &
        wu_indxtocoor, &
-       wu_indxtolatvec
+       wu_indxtolatvec, &
+       wu_coortoindx
   use wannier_test_module
   use wannier_fock, only: &
        w_calc_fockmat, ao_integrals, fmm_tensors
@@ -52,7 +53,10 @@ module wannier_main
        mat_zero, &
        mat_dotproduct, &
        mat_abs_max_elm, &
-       mat_trans
+       mat_trans, &
+       mat_print, &
+       mat_section, &
+       mat_diag_f
   use configurationType
   use typedeftype, only: lsitem
   use av_utilities, only: util_HistoryStore, queue_init  
@@ -60,10 +64,16 @@ module wannier_main
   use davidson_settings
   use wannier_localisation
   use wannier_HF
+  use queue_module
+  use queue_ops
+  use scfloop_module
+  use diagonalization, only: dopt_get_density_shutdown, dopt_get_density_init
+  use scf_stats, only: scf_stats_init
+  use ks_settings, only: ks_init_linesearch_fock
  
   implicit none
   private
-  public :: wannier_driver, wannier_startguess
+  public :: wannier_driver, wannier_get_startguess
 
 contains
 
@@ -80,9 +90,6 @@ contains
   !> @param luerr Default print-unit for termination
   subroutine wannier_driver(Cmo,daltoninp, lsset, wconf, orbloc_info,nocc,nbast, lupri, luerr)
 
-    use matrix_operations, only: mat_print ! todo debug purp., remove!
-    use wannier_utils, only: wu_coortoindx
-
     type(matrix),intent(in)             :: Cmo
     type(wannier_config), intent(inout) :: wconf
     type(RedSpaceItem)                  :: orbloc_info
@@ -90,8 +97,7 @@ contains
     type(lssetting), intent(inout)      :: lsset
     integer, intent(in)                 :: lupri, luerr, nbast, nocc
     type(lmatrixp)                      :: dens !needed for bandstructure
-    !real(realk) :: kpoints(3, 3) !used for bandstructure caluclations
-
+    
     !> Time calculations
     type(timings_type) :: timings
     !> MO - coefficients
@@ -137,11 +143,6 @@ contains
        write (Luerr,*) '*** MO coefficients after orthogonalisation'
        call lts_print(mos,luerr)
     endif
-    
-    !write (*,*) '*** Localisation'
-    !call w_localisation(mos, nbast, nbast, daltoninp, wconf, lsset, &
-    !     &orbloc_info, timings, lupri, luerr)
-    !write (*,*) '*** End localisation'
     
     aoint%oneptoper = wcalc_oneptoper( &
          & lsset, aoint%maxgab, daltoninp%molecule, &
@@ -240,9 +241,6 @@ contains
   !> @param luerr Default print-unit for termination
   subroutine wannier_scf_loop(mos, nbast, nocc, aoint, fmmt, refcell, &
        & lsset, wconf, timings, lupri, luerr)
-
-    use matrix_operations, only: mat_print ! todo for debug., remove!
-    use wannier_utils, only: wu_coortoindx ! todo f...
 
     integer, intent(in) :: nbast, nocc, lupri, luerr
     type(moleculeinfo), intent(in) :: refcell
@@ -402,8 +400,6 @@ contains
   !> @param dens Density matrix on the lattice
   subroutine w_calc_dens(mos, blat, dens, n_occ)
 
-    use matrix_operations, only: mat_section, mat_print
-
     type(lmatrixp), intent(in) :: mos
     type(bravais_lattice), intent(in) :: blat
     type(lmatrixp), intent(inout) :: dens
@@ -475,8 +471,6 @@ contains
   !> @return MO matrix on the lattice (lmatrixp type)
   function w_init_cmat(Cmo, refcell, blat, nbast, nlayers, lupri)
 
-    use matrix_operations, only: mat_zero
-
     type(matrix)   :: Cmo
     type(lmatrixp) :: w_init_cmat
     integer, intent(in) :: nbast, nlayers, lupri
@@ -521,8 +515,6 @@ contains
   !> \param S Overlap matrix
   !> \param Cmo New MO coefficients
   subroutine diag_f_to_get_cmo(Fockmat,Smat,Orthmat,orth_strength,Cmo,timings,wconf,lupri,luerr)
-
-    use matrix_operations, only: mat_diag_f,mat_print
 
     type(llmatrixp), intent(inout)    :: Orthmat
     type(lmatrixp), intent(inout)     :: Fockmat, Smat
@@ -640,15 +632,8 @@ contains
   !> \param S Overlap matrix
   !> \param ls Contains information read from LSDALTON.INP 
   !> \param config Contains all info about configuration/settings for SCF calculation
-  subroutine wannier_startguess(H1,F,D,S,E,ls,config)
-    use queue_module
-    use queue_ops
-    use scfloop_module
-    use Matrix_Operations
-    use diagonalization, only: dopt_get_density_shutdown, dopt_get_density_init
-    USE scf_stats, only: scf_stats_init
-    use ks_settings, only: ks_init_linesearch_fock
-        
+  subroutine wannier_get_startguess(H1,F,D,S,E,ls,config)
+   
     type(matrix),intent(in)         :: H1
     type(matrix),intent(inout)      :: D(1), F(1), S
     type(configItem),intent(inout)  :: config
@@ -735,7 +720,7 @@ contains
     
     ! Free the SCF queue system
     call scf_shutdown(config,fifoqueue,queue)
-  end subroutine wannier_startguess
+  end subroutine wannier_get_startguess
 
 
 
@@ -747,29 +732,18 @@ contains
   !> @param fullCmo full MO coefficient matrix
   !> @param Cmo MO coefficient localized on the reference cell
   subroutine select_cmo(fullCmo,Cmo)
-    use matrix_operations, only: mat_section, mat_print
-
+    
     type(matrix), intent(in)      :: fullCmo
     type(lmatrixp), intent(inout) :: Cmo
 
     type(matrix) :: subCmo
 
-    !write(*,*) ''
-    !write(*,*) 'Full Molecular Coefficient'
-    !call mat_print(fullCmo,1,fullCmo%nrow,1,fullCmo%ncol,6)
-
     call mat_init(subCmo,fullCmo%nrow,Cmo%ncol)
     call mat_zero(subCmo)
-
-    !write(*,*) ''
-    !call mat_print(subCmo,1,subCmo%nrow,1,subCmo%ncol,6)
     call mat_section(fullCmo,1,fullCmo%nrow,1,Cmo%ncol,subCmo)
-    !write (6,*) 'Subsection of the MO coefficient matrix'
-    !call mat_print(subCmo,1,subCmo%nrow,1,subCmo%ncol,6)
     call lts_fromfull(subCmo,Cmo)
-    !call lts_print(Cmo,6)
-
     call mat_free(subCmo)
+
   end subroutine select_cmo
   
 !!$  !> @brief Lowdin orthogonalisation of the starting guess MO coefficients

@@ -7,10 +7,13 @@ module wannier_utils
   !TODO indxtocoor = indxtocoorpt
   !TODO integer parameter N, ... change names use eqs
   !TODO
-  use fundamental, only: bohr_to_angstrom
+  use fundamental, only: bohr_to_angstrom, pi
   use typedeftype, only: lssetting
   use matrix_operations, only: mat_free
+  use molecule_typetype, only: moleculeinfo
+  use memory_handling, only: mem_alloc
 
+  
   implicit none
   private
   public :: &
@@ -219,7 +222,7 @@ contains
   !> @param
   !> @param
   subroutine wtranslate_molecule(molecule, transl)
-    use molecule_typetype, only: moleculeinfo
+    
     type(moleculeinfo), intent(inout) :: molecule
     real(realk) :: transl(3)
 
@@ -238,7 +241,7 @@ contains
   !> @param
   !> @param
   subroutine wcopy_atompositions(molecule1, molecule2)
-    use molecule_typetype, only: moleculeinfo
+    
     type(moleculeinfo), intent(inout) :: molecule1
     type(moleculeinfo), intent(in) :: molecule2
 
@@ -261,8 +264,7 @@ contains
   !> @param
   !> @param
   function wget_reciprocal_vectors(blat) result(b)
-    use Fundamental, only: pi
-
+    
     type(bravais_lattice), intent(in) :: blat
 
     real(realk), dimension(3, 3) :: a, b
@@ -316,8 +318,6 @@ contains
   !> @param
 
   subroutine w_set_kmesh(gridpoints, ntot, blat, ninp)
-
-    use memory_handling, only: mem_alloc
 
     integer, intent(in) :: ninp(3)
     integer, intent(inout) :: ntot

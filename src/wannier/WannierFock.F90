@@ -36,7 +36,8 @@ module wannier_fock
        lts_axpy, &
        lts_store, &
        lts_load, &
-       lts_zero
+       lts_zero, &
+       lts_print
   use matrix_module, only: &
        matrix
   use timings_module
@@ -59,7 +60,8 @@ module wannier_fock
        mat_zero, &
        mat_dotproduct, &
        mat_abs_max_elm, &
-       mat_trans
+       mat_trans, &
+       mat_print
   use integralinterfacemod, only: &
        ii_get_coulomb_mat, &
        ii_get_exchange_mat 
@@ -109,8 +111,6 @@ contains
   subroutine w_calc_fockmat( &
        & refcell, dens, lsset, aoint, fmmt, wconf, timings, fockmat, lupri, luerr)
 
-    use lattice_storage, only: lts_print !for debug purposes
-    
     implicit none
     
     type(moleculeinfo), intent(in) :: refcell
@@ -182,8 +182,6 @@ contains
   !> this routine is only calculating the non redundant elements K_{refcell, m}, m>0 
   subroutine wcalc_fock_HFX( lsset, maxgab, blat, &
        & refcell, dens, nf_cutoff, f_mat, lupri, luerr, e_k)
-
-    use matrix_operations, only: mat_print ! todo debug purp., remove!
 
     integer, intent(in) :: lupri, luerr, nf_cutoff(3)
     type(lssetting), intent(inout) :: lsset
@@ -355,7 +353,7 @@ contains
   !> @brief Calculate e-e repulsion. Add the matrix to f_mat
   subroutine wcalc_fock_j(lsset, maxgab, blat, &
        & refcell, dens, nf_cutoff, f_mat, lupri, luerr, e_j)
-    use matrix_operations, only: mat_print  ! todo remove
+
     integer, intent(in) :: lupri, luerr, nf_cutoff(3)
     type(lssetting), intent(inout) :: lsset
     type(lmatrixp), intent(in) :: dens
@@ -514,7 +512,7 @@ contains
   !> @date 2015
   subroutine wcalc_fock_farfield(blat, dens, fmmt, lmax, f_mat, lupri, &
        & e_ff, e_nn)
-    use matrix_operations, only: mat_print
+
     integer,intent(in) :: lupri, lmax
     type(fmm_tensors), intent(inout) :: fmmt
     type(lmatrixp), intent(in) :: dens
