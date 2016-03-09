@@ -115,7 +115,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use pcm_utils, only: init_molecule
   use pcm_config, only: pcm_initialize, pcm_finalize
 #endif
-  use wannier_main, only: wannier_driver, wannier_startguess
+  use wannier_main, only: wannier_driver, wannier_get_startguess
   implicit none
   logical, intent(in) :: OnMaster
   logical, intent(inout):: meminfo_slaves
@@ -429,7 +429,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
        
               ! a priori wannier calculation
            else if (config%wannier%do_wannier_scf) then
-              call wannier_startguess(H1,F,D,S,E,ls,config)
+              call wannier_get_startguess(H1,F,D,S,E,ls,config)
               call mat_init(Cmo,nbast,nbast)
               call mat_zero(Cmo)
               allocate(eival(nbast))

@@ -10,7 +10,8 @@ module wannier_complex_utils
        bravais_lattice
   use matrix_module, only: &
        matrix
-  use wlattice_domains, only: ltdom_init, &
+  use wlattice_domains, only: &
+       ltdom_init, &
        ltdom_free, &
        ltdom_getlayer, &
        lattice_domains_type, &
@@ -33,7 +34,10 @@ module wannier_complex_utils
        mat_dotproduct, &
        mat_abs_max_elm, &
        mat_trans, &
-       mat_dsyev
+       mat_dsyev, &
+       mat_add, &
+       mat_print, &
+       mat_copy
   use memory_handling, only: mem_alloc, mem_dealloc
   use TYPEDEFTYPE
   use configurationType
@@ -61,7 +65,8 @@ module wannier_complex_utils
     complex(complexk), pointer, dimension(:,:) :: bloch_array
   end type bloch_arrays 
 contains
-!> @brief Find the inverse of a complex array
+
+  !> @brief Find the inverse of a complex array
   subroutine wannier_invert(u_array, u_array_inverted,  nbast, debug)
 
     complex(complexk), intent(in)    :: u_array(nbast,nbast)
@@ -106,7 +111,7 @@ contains
     
   end subroutine wannier_invert
 
-!> @brief Perform a unitary transformation V' = U^-1 V U
+  !> @brief Perform a unitary transformation V' = U^-1 V U
   subroutine wannier_similarity_transform(vtilde_array, u_array, v_array)
     complex(complexk), intent(inout) :: vtilde_array(:,:)
     
@@ -169,8 +174,6 @@ contains
 !> @param  wconf wannier configuration
   subroutine wannier_transform(wannier_mat,bloch_mats,kpoints,nkpoints,nbast,wconf)
 
-    use matrix_operations, only: mat_zero, mat_add, mat_init, mat_print, mat_copy
-    
     integer,intent(in)                  :: nbast, nkpoints
     type(lmatrixp), intent(inout)       :: wannier_mat
     real(realk), intent(in)             :: kpoints(3, nkpoints)
@@ -286,8 +289,6 @@ contains
   !> @param  wconf wannier configuration
   subroutine wannier_transform_mos(mos_w,mos_k_array,kpoints,nkpoints,nbast,wconf)
 
-    use matrix_operations, only: mat_zero, mat_add, mat_init, mat_print, mat_copy
-    
     integer,intent(in)                  :: nbast, nkpoints
     type(lmatrixp), intent(inout)       :: mos_w
     real(realk), intent(in)             :: kpoints(3, nkpoints)
@@ -367,8 +368,6 @@ contains
     
   subroutine bloch_transform(wannier_mat,bloch_mat,kpoint,nkpoint,nbast,wconf)
 
-    use matrix_operations, only: mat_zero, mat_add, mat_init, mat_print
-    
     integer,intent(in)                  :: nbast
     type(lmatrixp), intent(in)          :: wannier_mat
     complex(complexk), intent(out)      :: bloch_mat(nbast,nbast)

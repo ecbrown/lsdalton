@@ -1,14 +1,17 @@
 !> @file Subroutines for testing s.r. connected to the Wannier scf code.
 module wannier_test_module
   !#ifdef RUN_WANNIER_TESTS
+
   use precision
-  use wannier_types, only: bravais_lattice
+  use wannier_types
   use wannier_utils, only: wu_coortoindx, wu_indxtocoor, wu_indxtolatvec
   use wlattice_domains, only: ltdom_init, ltdom_free, ltdom_getdomain, &
        & lattice_domains_type
-  use lattice_storage!, only: lmatrixarrayp, lts_load, lts_store, lts_get
+  use lattice_storage, only: lts_tofull, lts_print, lmatrixarrayp, &
+       & lmatrixp, llmatrixp, lts_get, lts_copy, lts_load, lts_store
   use matrix_module, only: matrix
-  use matrix_operations!, only: mat_print
+  use matrix_operations, only: mat_init, mat_zero, mat_mul, mat_free, &
+       & mat_print, mat_tr, mat_sqnorm2
 
   implicit none
   private
@@ -22,6 +25,7 @@ contains
   !> @author Karl Leikanger
   !> @date 2015
   subroutine wtest_print_lmatarray_stored(sphmom)
+    
     type(lmatrixarrayp), intent(inout) :: sphmom
 
     type(lattice_domains_type) :: dom
@@ -95,9 +99,7 @@ contains
 
   !> @brief test if MO^T.S.MO = Id
   subroutine wannier_test_mos(mos,smat)
-    use lattice_storage, only: lts_tofull, lts_print
-    use matrix_operations
-
+    
     implicit none
 
     type(lmatrixp), intent(inout) :: mos,smat
@@ -149,8 +151,6 @@ contains
 
   !> @brief test if the trace of the density matrix is equal to the nb of electrons
   subroutine wannier_test_density(dens,smat)
-    use lattice_storage, only: lts_tofull
-    use matrix_operations
 
     implicit none
     type(lmatrixp), intent(inout) :: dens,smat
@@ -198,8 +198,7 @@ contains
   end subroutine wannier_test_density
 
   subroutine wtest_density(dens, smat, wconf, lupri, luerr)
-    use wannier_types
-
+    
     implicit none
     type(lmatrixp), intent(inout)       :: dens, smat
     type(wannier_config), intent(inout) :: wconf
@@ -257,9 +256,7 @@ contains
   
   !> @brief Test the orthonormality of the MOs in Wannier space
   subroutine wtest_orthonormality_wspace(mos,smat,nbast,wconf,lupri,luerr)
-    use wannier_types
-	 use matrix_operations, only:  mat_sqnorm2
-    
+       
     type(lmatrixp), intent(inout)       :: mos, smat
     type(wannier_config), intent(inout) :: wconf
     integer,intent(in)                  :: nbast,lupri,luerr
@@ -336,8 +333,7 @@ contains
   end subroutine wtest_orthonormality_wspace
 
   subroutine wtest_orthogonalising_potential(orthpot,smat,mos,nbast,wconf)
-    use wannier_types
-    
+        
     type(llmatrixp)                     :: orthpot
     type(lmatrixp)                      :: smat, mos
     integer                             :: nbast
