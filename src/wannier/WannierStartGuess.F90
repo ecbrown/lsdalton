@@ -1,4 +1,4 @@
-module wannier_startguess
+module wannier_startguess_module
   use precision
   use wannier_types, only: &
        wannier_config, &
@@ -308,4 +308,4 @@ contains
   end subroutine wannier_normalization
   
   
-end module wannier_startguess
+end module wannier_startguess_module

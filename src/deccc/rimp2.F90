@@ -2960,6 +2960,7 @@ real(realk),intent(inout) :: TauVirtU(nvirt,nvirtOut)
 logical,intent(in)        :: UseGPU
 !
 integer :: ADIAG,ALOC
+real(realk) :: gpuflops
 IF(UseGPU)THEN
 #ifdef VAR_OPENACC
    !$ACC PARALLEL LOOP &

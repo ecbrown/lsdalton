@@ -43,7 +43,7 @@ module wannier_main
   use wannier_fock, only: &
        w_calc_fockmat, ao_integrals, fmm_tensors
   use wannier_orthpot
-  use wannier_startguess
+  use wannier_startguess_module
   use matrix_operations, only: &
        mat_daxpy, &
        mat_free, &

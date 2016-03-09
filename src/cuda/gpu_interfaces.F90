@@ -455,7 +455,6 @@ contains
     use openacc
 #endif
     implicit none
-    
     integer, intent(in) :: n,incy
     real(realk), intent(in) :: alpha
     real(realk), intent(inout), target :: y(n)
@@ -467,6 +466,7 @@ contains
     type(c_ptr), intent(in) :: cublas_handle ! NOTE: To use cublas, make sure you've called cublasCreate_v2 beforehand!!!
     integer*4 :: stat
     logical :: async
+    real(realk) :: FLOPonGPU
 
 #ifdef VAR_OPENACC
        async = .false.
@@ -492,7 +492,8 @@ contains
 
 #endif
        !Add FLOPS to FLOP accounting
-       call addDOT_FLOPonGPUaccouting(n)
+       FLOPonGPU = 2*n
+       call AddFLOP_FLOPonGPUaccouting(FLOPonGPU)
 #else
        ! call ordinary cpu dgemm
        call dscal(n,alpha,y,incy)
