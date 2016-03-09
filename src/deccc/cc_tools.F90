@@ -3948,6 +3948,13 @@ module cc_tools_module
 
      call tensor_add(t1fock,1.0E0_realk,fock)
 
+#ifdef VAR_MPI
+     ! synchronize singles data on slaves
+     if(sync.and.tensor_is_DenseReplicated(xv))call tensor_sync_replicated(xv)
+     if(sync.and.tensor_is_DenseReplicated(yo))call tensor_sync_replicated(yo)
+     if(sync.and.tensor_is_DenseReplicated(t1fock))call tensor_sync_replicated(t1fock)
+#endif
+
    end subroutine get_t1_matrices
 
 

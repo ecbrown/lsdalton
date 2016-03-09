@@ -2441,18 +2441,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
          trafo_m2 = .false.
       endif
 
-      call tensor_minit(Co_orig, occ_dims, local=local, Ttype=TT_DenseTensor,bg=bg )
-      call tensor_minit(Cv_orig, virt_dims,local=local, Ttype=TT_DenseTensor,bg=bg )
-
-      Co_b1 => Co_f
-      Cv_b1 => Cv_f
-      call tensor_convert( Co_b1, Co_orig )
-      call tensor_convert( Cv_b1, Cv_orig )
-
-      call get_t1_matrices(MyLsitem,p6,Co_orig,Cv_orig,yo,xv,fock,t1fock,.false.)
-
-      call tensor_free(Cv_orig)
-      call tensor_free(Co_orig)
 
       !SOLVE IN FOCK DIAG BASIS
       Co_b1 => Co_f
@@ -2578,6 +2566,13 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
    call tensor_convert( Co_d, Co )
    call tensor_convert( Cv_d, Cv )
 
+#ifdef VAR_MPI
+   if(.not. local)then
+      call tensor_sync_replicated(Co)
+      call tensor_sync_replicated(Cv)
+   endif
+#endif
+
    call mem_dealloc( Co_d )
    call mem_dealloc( Cv_d )
 
@@ -2591,16 +2586,11 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
    if(fragment_job.and.use_pnos)then
       call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,vv=frag%VirtMat,oo=frag%OccMat)
    endif
+
+   ! Get the T1 transformation outside of the iterations when the multipliers
+   ! are to be obtained since the singles amplitudes do not change anymore
    if(JOB==SOLVE_MULTIPLIERS)then
-      ! DEBUG THIS FOR A PARALLEL CALCULATION
-      call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,bv=xv%p%p)
-      call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,bo=yo%p%p)
-#ifdef VAR_MPI
-      if( .not. local )then
-         call tensor_sync_replicated(Co); call tensor_sync_replicated(xv)
-         call tensor_sync_replicated(yo); call tensor_sync_replicated(Cv)
-      endif
-#endif
+      call get_t1_matrices(MyLsitem,p6,Co,Cv,yo,xv,fock,t1fock,.true.)
    endif
 
 
