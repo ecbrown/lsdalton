@@ -2896,12 +2896,8 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock,nb,no,nv, &
 
             if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, twall = time_write ) 
 
-            if(use_singles)then
-               call save_current_guess(singles,iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t1(next),.false.,job)
-            endif
-            if(use_doubles) then
-               call save_current_guess(doubles,iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t2(next),.false.,job)
-            endif
+            if(use_singles) call save_current_guess(singles,iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t1(next),.false.,job)
+            if(use_doubles) call save_current_guess(doubles,iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t2(next),.false.,job)
 
             if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_write, &
                &labelttot= ' CCIT: NEW GUESS WRITE :', output = DECinfo%output) 
@@ -2999,12 +2995,8 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock,nb,no,nv, &
    !SAFE THE FINAL AMPLITUDES, NOT YET REORDERED
    !                          ------------------
    if(saferun.and..not.restart_from_converged.and..not.DECinfo%CRASHCALC)then
-      if(use_singles)then
-         call save_current_guess(singles,last_iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t1(iter_idx),.true.,job)
-      end if
-      if (use_doubles) then
-         call save_current_guess(doubles,last_iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t2(iter_idx),.true.,job)
-      endif
+      if (use_singles) call save_current_guess(singles,last_iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t1(iter_idx),.true.,job)
+      if (use_doubles) call save_current_guess(doubles,last_iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t2(iter_idx),.true.,job)
    endif
 
    !Free workspace
