@@ -2311,6 +2311,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock,nb,no,nv, &
       use_doubles = .true.
       use_singles = .false.
       atype = TT_DenseReplicatedTensor
+      trafo_p4_out = .true.
 
    case( MODEL_RIMP2,MODEL_LSTHCRIMP2, MODEL_LAOMP2 )
 
@@ -2319,6 +2320,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock,nb,no,nv, &
       use_doubles = .true.
       use_singles = .false.
       atype = TT_DenseReplicatedTensor
+      trafo_p4_out = .true.
 
    case( MODEL_CC2, MODEL_CCSD )
 
@@ -2328,24 +2330,22 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock,nb,no,nv, &
       use_doubles = .true.
       use_singles = .true.
       atype = TT_DenseTensor
+      trafo_p2_out = .true.
+      trafo_p4_out = .true.
 
    case( MODEL_RICC2 )
 
       use_singles = .true.
       use_doubles = .false.
       atype = TT_DenseTensor
+      trafo_p2_out = .true.
 
-   case(MODEL_RPA)
-
-      use_doubles = .true.
-      use_singles = .false.
-      atype = TT_DenseTensor
-
-   case(MODEL_SOSEX)
+   case(MODEL_RPA,MODEL_SOSEX)
 
       use_doubles = .true.
       use_singles = .false.
       atype = TT_DenseTensor
+      trafo_p4_out = .true.
 
    case default
 
@@ -3071,14 +3071,20 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock,nb,no,nv, &
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
    if(use_doubles) then
-      call ccsolver_trafo_basis(Uo,Uv,p4,  .false.)
+      !call ccsolver_trafo_basis(Uo,Uv,p4,  .false.)
       call ccsolver_trafo_basis(Uo,Uv,VOVO,.false.)
    end if
    if(use_singles)then
-      call ccsolver_trafo_basis(Uo,Uv,p2,.false.)
+      !call ccsolver_trafo_basis(Uo,Uv,p2,.false.)
    endif
 
+   if(trafo_p1_out) call ccsolver_trafo_basis(Uo,Uv,p1,.false.)
+   if(trafo_p2_out) call ccsolver_trafo_basis(Uo,Uv,p2,.false.)
+   if(trafo_p3_out) call ccsolver_trafo_basis(Uo,Uv,p3,.false.)
+   if(trafo_p4_out) call ccsolver_trafo_basis(Uo,Uv,p4,.false.)
+   if(trafo_p5_out) call ccsolver_trafo_basis(Uo,Uv,p5,.false.)
    if(trafo_p6_out) call ccsolver_trafo_basis(Uo,Uv,p6,.false.)
+   if(trafo_p7_out) call ccsolver_trafo_basis(Uo,Uv,p7,.false.)
    if(trafo_p8_out) call ccsolver_trafo_basis(Uo,Uv,p8,.false.)
 
    if(fragment_job.and.use_pnos)then
@@ -3289,6 +3295,9 @@ subroutine ccsolver_get_basis(local,use_pnos,fock,Co_i,Cv_i,Uo,Uv,Co,Cv,oof,vvf,
          call tensor_set_elm(Uv,[aa,aa],1.0E0_realk)
       enddo
    endif
+
+   call mem_dealloc( focc  )
+   call mem_dealloc( fvirt )
 
 #ifdef VAR_MPI
    if(.not. local) then; call tensor_sync_replicated(Uo); call tensor_sync_replicated(Uv); endif
