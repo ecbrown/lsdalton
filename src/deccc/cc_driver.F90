@@ -64,6 +64,8 @@ character(3), dimension(3,2,2), parameter  :: cc_F_lab = reshape( &
    &  'm21','m22','m2f'/), shape(cc_F_lab)) 
 character(14), parameter :: cc_fn = "cc_nfo.restart"
 integer, parameter       :: cc_fu = 9984
+integer, parameter       :: singles = 1
+integer, parameter       :: doubles = 2
 
 interface mp2_solver
    module procedure mp2_solver_frag, mp2_solver_mol
@@ -2086,8 +2088,8 @@ end subroutine ccsolver_fort_interface
 ! begin implementing new features with setting local=.true. at the beginning
 ! and running without .spawn_comm_procs in the **CC input section. On
 ! INPUT:
-! Co_f,Cv_f : the occupied and virtual orbital transformation coefficients
-! fock_f      : the ao fock matrix
+! Co_i, Cv_i  : the occupied and virtual orbital transformation coefficients
+! fock        : the ao fock matrix
 ! nb,no,nv    : number of atomic, occupied and virtual orbitals respectively
 ! mylsitem    : the typical lsitem structure
 ! ccPrintLevel: print level (might be removed due to DECinfo%PL)
@@ -2103,7 +2105,7 @@ end subroutine ccsolver_fort_interface
 ! OUTPUT:
 ! ccenergy    : output correlation energy
 !> \author Patrick Ettenhuber (heavily adapted version from Marcin)
-subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
+subroutine ccsolver(ccmodel,Co_i,Cv_i,fock,nb,no,nv, &
       & mylsitem,ccPrintLevel,ccenergy,VOVO,longrange_singles,local,JOB, &
       & frag,vovo_supplied,p1,p2,p3,p4,p5,p6,p7,p8)
 
@@ -2120,9 +2122,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
    !> Fock matrix in AO basis for fragment or full molecule
    type(tensor), intent(inout)               :: fock
    !> Occupied MO coefficients for fragment/full molecule
-   type(tensor), intent(in)                  :: Co_f
+   type(tensor), intent(in)                  :: Co_i
    !> Virtual MO coefficients for fragment/full molecule
-   type(tensor), intent(in)                  :: Cv_f
+   type(tensor), intent(in)                  :: Cv_i
    !> LS item information
    type(lsitem), intent(inout)               :: mylsitem
    !> How much to print? ( ccPrintLevel>0 --> print info stuff)
@@ -2144,11 +2146,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
    type(tensor), intent(inout), optional     :: p1,p2,p3,p4
    type(decfrag), intent(inout), optional    :: frag
    logical, intent(in), optional             :: vovo_supplied
-   !
-   !> Occ-occ block of Fock matrix in MO basis
-   type(tensor)        :: oo_fock
-   !> Virt-virt block of Fock matrix in MO basis
-   type(tensor)        :: vv_fock
 
    !> Do an MO-based CCSD calculation?
    logical :: mo_ccsd
@@ -2157,9 +2154,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
    type(MObatchInfo) :: MOinfo
    !
    !work stuff
-   type(tensor) :: Co_d, Cv_d
    real(realk),pointer :: focc(:),fvirt(:), h(:)
-   real(realk),pointer :: oofock_d(:,:),vvfock_d(:,:)
    real(realk) :: ccenergy_check
    integer, dimension(2) :: occ_dims, virt_dims, ao2_dims, ampl2_dims, ord2
    integer, dimension(4) :: ampl4_dims
@@ -2177,13 +2172,13 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
    integer                 :: iter,last_iter,i,j,k,l,iter_idx,next,nSS,ib,ie
    logical                 :: crop_ok,break_iterations,saferun, use_pseudo_diag_basis, use_pnos, get_multipliers
    type(ri)                :: l_ao
-   type(tensor)            :: oofock_prec, vvfock_prec, vofock_prec, ovfock_prec
+   type(tensor)            :: oof, vvf, vof, ovf
    real(realk)             :: tcpu, twall, ttotend_cpu, ttotend_wall, ttotstart_cpu, ttotstart_wall
    real(realk)             :: iter_cpu,iter_wall
    integer                 :: nnodes, t2idx, t1idx
    logical                 :: fragment_job
    type(PNOSpaceInfo), pointer :: pno_cv(:), pno_S(:)
-   real(realk) :: time_work, time_comm, time_idle, time_fock_mat, time_prec1
+   real(realk) :: time_work, time_comm, time_idle, time_fock_mat, time_prec1, t_init
    real(realk) :: time_start_guess,time_copy_opt,time_crop_mat,time_energy,time_iter 
    real(realk) :: time_main,time_mixing,time_mo_ints,time_new_guess,time_norm,time_residual
    real(realk) :: time_solve_crop,time_t1_trafo,time_write,time_finalize
@@ -2196,12 +2191,21 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
    real(realk)            :: mem_o2v2, MemFree
    integer                :: ii, jj, aa, bb, cc, old_iter, nspaces, os, vs, counter
    logical                :: restart, restart_from_converged,collective,use_singles,use_doubles
-   logical                :: vovo_avail, trafo_vovo, trafo_m4, trafo_m2,bg_was_init, bg
-   logical                :: diag_oo_block, diag_vv_block, prec, prec_not1, prec_in_b
+   logical                :: vovo_avail, trafo_vovo, bg_was_init, bg
+   logical                :: trafo_p1_in, trafo_p1_out
+   logical                :: trafo_p2_in, trafo_p2_out
+   logical                :: trafo_p3_in, trafo_p3_out
+   logical                :: trafo_p4_in, trafo_p4_out
+   logical                :: trafo_p5_in, trafo_p5_out
+   logical                :: trafo_p6_in, trafo_p6_out
+   logical                :: trafo_p7_in, trafo_p7_out
+   logical                :: trafo_p8_in, trafo_p8_out
+   logical                :: prec, prec_not1, prec_in_b
    integer(4)             :: atype
    character              :: intspec(5)
 
    call time_start_phase(PHASE_WORK, twall = ttotstart_wall, tcpu = ttotstart_cpu )
+   t_init = ttotstart_wall
 
    time_work        = 0.0E0_realk
    time_comm        = 0.0E0_realk
@@ -2223,6 +2227,23 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
    time_t1_trafo    = 0.0E0_realk
    time_write       = 0.0E0_realk
    time_finalize    = 0.0E0_realk
+
+   trafo_p1_in  = .false.
+   trafo_p1_out = .false.
+   trafo_p2_in  = .false.
+   trafo_p2_out = .false.
+   trafo_p3_in  = .false.
+   trafo_p3_out = .false.
+   trafo_p4_in  = .false.
+   trafo_p4_out = .false.
+   trafo_p5_in  = .false.
+   trafo_p5_out = .false.
+   trafo_p6_in  = .false.
+   trafo_p6_out = .false.
+   trafo_p7_in  = .false.
+   trafo_p7_out = .false.
+   trafo_p8_in  = .false.
+   trafo_p8_out = .false.
 
    collective       = .true.
    fragment_job     = present(frag)
@@ -2383,6 +2404,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
 
    call tensor_minit( t1fock, ao2_dims, local=local, Ttype=atype , bg=bg )
 
+
    !set job related
    select case(JOB)
    case(SOLVE_AMPLITUDES)
@@ -2390,8 +2412,6 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
       use_pnos        = .false.
       get_multipliers = .false.
       prec_in_b       = .true.
-      trafo_m4        = .false.
-      trafo_m2        = .false.
 
    case(SOLVE_AMPLITUDES_PNO)
 
@@ -2404,8 +2424,8 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
             & in p8',DECinfo%output)
       end if
 
-      trafo_m4 = .true.
-      trafo_m2 = .false.
+      trafo_p8_in  = .true.
+      trafo_p8_out = .true.
 
    case(SOLVE_MULTIPLIERS)
 
@@ -2417,16 +2437,16 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
          call lsquit('ccsolver: When solving for the multipliers, make sure the&
          & doubles amplitudes are given in p8',DECinfo%output)
       end if
-      trafo_m4 = .true.
+      trafo_p8_in  = .true.
+      trafo_p8_out = .true.
 
       if(use_singles)then
          if(.not.present(p6)) then
             call lsquit('ccsolver: When solving for the multipliers, make sure the&
                & singles amplitudes are given in p6',DECinfo%output)
          end if
-         trafo_m2 = .true.
-      else
-         trafo_m2 = .false.
+         trafo_p6_in  = .true.
+         trafo_p6_out = .true.
       endif
 
    case default
@@ -2458,95 +2478,47 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
 
    endif
 
+   if(DECinfo%PL>1)call time_start_phase(PHASE_work, at = time_work, ttot = t_init, twall = time_prec1,&
+      &labelttot = 'CCSOL: Init :', output = DECinfo%output)
+
    ! go to a (pseudo) canonical basis
    ! --------------------------------
-   call mem_alloc( focc,     no     )
-   call mem_alloc( fvirt,    nv     )
-   call mem_alloc( oofock_d, no, no )
-   call mem_alloc( vvfock_d, nv, nv )
-   call tensor_minit(Uo,   [no,no], local=local, Ttype=TT_DenseReplicatedTensor, tdim = [os,os] )
-   call tensor_minit(Uv,   [nv,nv], local=local, Ttype=TT_DenseReplicatedTensor, tdim = [vs,vs] )
-   call tensor_minit( oo_fock, [no,no], bg=bg )
-   call tensor_minit( vv_fock, [nv,nv], bg=bg )
-
-   call tensor_minit( Co_d, [nb,no], bg=bg )
-   call tensor_minit( Cv_d, [nb,nv], bg=bg )
-
-   !misuse Co_d and Cv_d as temporary matrices when constructing the oof and vvf matrices
-   call tensor_contract(Co_d,   'tmp(Mj) = F(MN) * C(Nj)'  ,fock,Co_f)
-   call tensor_contract(oo_fock,'ooF(ij) = C(Mi) * tmp(Mj)',Co_f,Co_d)
-
-   call tensor_contract(Cv_d,   'tmp(Mb) = F(MN) * C(Nb)'  ,fock,Cv_f)
-   call tensor_contract(vv_fock,'vvF(ab) = C(Ma) * tmp(Mb)',Cv_f,Cv_d)
-
-
-   ! Do the diagonalization
-   use_pseudo_diag_basis = .not.(DECinfo%CCSDpreventcanonical)
-   if(use_pseudo_diag_basis)then
-      call get_canonical_integral_transformation_matrices(no,nv,nb,oo_fock%p%p,vv_fock%p%p,Co_f%p%p,Cv_f%p%p,&
-         & Co_d%p%p,Cv_d%p%p,Uo%p%p,Uv%p%p,focc,fvirt)
-   endif
-
+   call tensor_minit( Uo,   [no,no], local=local, Ttype=TT_DenseReplicatedTensor)
+   call tensor_minit( Uv,   [nv,nv], local=local, Ttype=TT_DenseReplicatedTensor)
    ! create transformation matrices and get the basis
    call tensor_minit( Co , occ_dims, local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
    call tensor_minit( Cv , virt_dims,local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
+   ! get the fock matrix blocks
+   call tensor_minit(oof, [no,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
+   call tensor_minit(vvf, [nv,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
+   call tensor_minit(vof, [nv,no], local=local, Ttype=TT_DenseReplicatedTensor )
+   call tensor_minit(ovf, [no,nv], local=local, Ttype=TT_DenseReplicatedTensor )
 
-   !OO BLOCK
-   diag_oo_block = use_pseudo_diag_basis.and..not.use_pnos
-   if( diag_oo_block )then
-      call tensor_cp_data(Co_d,Co)
-      oofock_d = 0.0E0_realk
-      do ii=1,no
-         oofock_d(ii,ii) = focc(ii)
-      enddo
-   else
-      call tensor_cp_data(Co_f,Co)
-      call tensor_convert(oo_fock,oofock_d)
-      call tensor_zero(Uo)
-      do ii=1,no
-         call tensor_set_elm(Uo,[ii,ii],1.0E0_realk)
-      enddo
-   endif
+   call ccsolver_get_basis(local,use_pnos,fock,Co_i,Cv_i,Uo,Uv,Co,Cv,oof,vvf,ovf,vof)
 
-   !VV BLOCK
-   diag_vv_block = use_pseudo_diag_basis
-   if( diag_vv_block )then
-      call tensor_cp_data(Cv_d,Cv)
-      vvfock_d = 0.0E0_realk
-      do aa=1,nv
-         vvfock_d(aa,aa) = fvirt(aa)
-      enddo
-   else
-      call tensor_cp_data(Cv_f,Cv)
-      call tensor_convert(vv_fock,vvfock_d)
-      call tensor_zero(Uo)
-      do aa=1,nv
-         call tensor_set_elm(Uv,[aa,aa],1.0E0_realk)
-      enddo
-   endif
-
-#ifdef VAR_MPI
-   if(.not. local) then; call tensor_sync_replicated(Uo); call tensor_sync_replicated(Uv); endif
-   if(.not. local) then; call tensor_sync_replicated(Co); call tensor_sync_replicated(Cv); endif
-#endif
-
-   call tensor_free(vv_fock)
-   call tensor_free(oo_fock)
-
-   if (ccmodel /= MODEL_RICC2) then
-      call mem_dealloc( focc  )
-      call mem_dealloc( fvirt )
+   ! Use diagonal fock matrix elements for RICC2
+   if (ccmodel == MODEL_RICC2) then
+      call mem_alloc( focc,  no )
+      call mem_alloc( fvirt, nv )
+      do ii = 1, no; focc(ii)  = tensor_get_elm(oof,[ii,ii]); enddo
+      do aa = 1, nv; fvirt(aa) = tensor_get_elm(vvf,[aa,aa]); enddo
    end if
 
-   call tensor_free( Co_d )
-   call tensor_free( Cv_d )
+   if(DECinfo%PL>1)call time_start_phase(PHASE_work, at = time_work, ttot = time_prec1,&
+      &labelttot = 'CCSOL: GET BASIS :', output = DECinfo%output)
 
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! 
    !transform input to the diagonal basis!
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-   if(trafo_m2)   call tensor_transform_basis([Uo,Uv],2,[ p6   ], [[2,1]    ], [[1,1]    ], 2, 1,bg=bg_was_init)
-   if(trafo_m4)   call tensor_transform_basis([Uo,Uv],2,[ p8   ], [[2,1,2,1]], [[1,1,1,1]], 4, 1,bg=bg_was_init)
-   if(trafo_vovo) call tensor_transform_basis([Uo,Uv],2,[ VOVO ], [[2,1,2,1]], [[1,1,1,1]], 4, 1,bg=bg_was_init)
+   if(trafo_p1_in) call ccsolver_trafo_basis(Uo,Uv,p1,.true.)
+   if(trafo_p2_in) call ccsolver_trafo_basis(Uo,Uv,p2,.true.)
+   if(trafo_p3_in) call ccsolver_trafo_basis(Uo,Uv,p3,.true.)
+   if(trafo_p4_in) call ccsolver_trafo_basis(Uo,Uv,p4,.true.)
+   if(trafo_p5_in) call ccsolver_trafo_basis(Uo,Uv,p5,.true.)
+   if(trafo_p6_in) call ccsolver_trafo_basis(Uo,Uv,p6,.true.)
+   if(trafo_p7_in) call ccsolver_trafo_basis(Uo,Uv,p7,.true.)
+   if(trafo_p8_in) call ccsolver_trafo_basis(Uo,Uv,p8,.true.)
+   if(trafo_vovo) call ccsolver_trafo_basis(Uo,Uv,VOVO,.true.)
 
    if(fragment_job.and.use_pnos)then
       call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,vv=frag%VirtMat,oo=frag%OccMat)
@@ -2559,63 +2531,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
    endif
 
 
+
+
    if(DECinfo%PL>1)call time_start_phase(PHASE_work, at = time_work, ttot = time_fock_mat, &
       &twall = time_prec1 , labelttot = 'CCSOL: AO FOCK MATRIX :', output = DECinfo%output)
-
-   ! get fock matrices, used in Preconditioning and MP2
-   ! --------------------------------------------------
-
-   call tensor_minit(oofock_prec, [no,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
-   call tensor_minit(vvfock_prec, [nv,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg )
-   call tensor_minit(vofock_prec, [nv,no], local=local, Ttype=TT_DenseReplicatedTensor )
-   if( JOB == SOLVE_MULTIPLIERS )then
-      call tensor_minit(ovfock_prec, [no,nv], local=local, Ttype=TT_DenseReplicatedTensor )
-   endif
-
-   if( prec_not1 ) then
-      call tensor_convert( oofock_d, oofock_prec )
-      call tensor_convert( vvfock_d, vvfock_prec )
-      call tensor_zero(vofock_prec)
-      if(JOB == SOLVE_MULTIPLIERS ) call tensor_zero(vofock_prec)
-   else
-      call tensor_minit(tmp1, [nb,no], local=local, Ttype=TT_DenseTensor, bg=bg )
-      ord2 = [1,2]
-      call tensor_contract(tmp1,"T(alpha,j) = F(alpha,beta)*C(beta,j)",fock,Co)
-      call tensor_contract(oofock_prec,"F(i,j) = C(alpha,i)*T(alpha,j)",Co,tmp1)
-      call tensor_free(tmp1)
-
-      call tensor_minit(tmp1, [nb,nv], local=local, Ttype=TT_DenseTensor, bg=bg )
-      call tensor_contract(tmp1,"T(alpha,b) = F(alpha,beta)*C(beta,b)",fock,Cv)
-      call tensor_contract(vvfock_prec,"F(a,b) = C(alpha,a)*T(alpha,b)",Cv,tmp1)
-      call tensor_free(tmp1)
-
-      call tensor_minit(tmp1, [nb,no], local=local, Ttype=TT_DenseTensor, bg=bg )
-      call tensor_contract(tmp1,"T(alpha,i) = F(alpha,beta)*C(beta,i)",fock,Co)
-      call tensor_contract(vofock_prec,"F(a,i) = C(alpha,a)*T(alpha,i)",Cv,tmp1)
-      call tensor_free(tmp1)
-
-      if(JOB == SOLVE_MULTIPLIERS )then
-         !For the starting guess
-         call tensor_minit(tmp1, [nb,nv], local=local, Ttype=TT_DenseTensor, bg=bg )
-         call tensor_contract(tmp1,"T(alpha,a) = F(alpha,beta)*C(beta,a)",t1fock,Cv)
-         call tensor_contract(ovfock_prec,"F(i,a) = beta*C(alpha,i)*T(alpha,a)",Co,tmp1,beta=-2.0E0_realk)
-         call tensor_free(tmp1)
-      endif
-   end if
-
-#ifdef VAR_MPI
-   !Synchronize the fock matrices on all nodes
-   if( .not. local )then
-      call tensor_sync_replicated(oofock_prec); call tensor_sync_replicated(vvfock_prec); call tensor_sync_replicated(vofock_prec)
-      if(JOB == SOLVE_MULTIPLIERS ) call tensor_sync_replicated(ovfock_prec)
-   endif
-#endif
-
-   if(DECinfo%PL>1)call time_start_phase(PHASE_work, at = time_work, ttot = time_prec1,&
-      &labelttot = 'CCSOL: PRECOND. INIT. :', output = DECinfo%output)
-
-   call mem_dealloc( oofock_d )
-   call mem_dealloc( vvfock_d )
 
 
    !Get OVOV integrals from non-T1 transformed VOVO integrals or generate
@@ -2641,16 +2560,16 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
    ! ----------------------------------------------------------------------------------
    if(use_singles)then
 
-      call get_guess_vectors_singles(ccmodel,JOB,prec,Uo,Uv,oofock_prec,vvfock_prec, &
-         & vofock_prec,ovfock_prec,t1(1),s_norm,ccenergy,restart,old_iter,mylsitem)
+      call get_guess_vectors_singles(ccmodel,JOB,prec,Uo,Uv,oof,vvf, &
+         & vof,ovf,t1(1),s_norm,ccenergy,restart,old_iter,mylsitem)
    
    else
       s_norm = 0.0E0_realk
    end if
    if (use_doubles) then
 
-      call get_guess_vectors_doubles(ccmodel,JOB,prec,Uo,Uv,oofock_prec,vvfock_prec, &
-         & vofock_prec,ovfock_prec,iajb,t2(1),d_norm,ccenergy,restart,old_iter,local,mylsitem)
+      call get_guess_vectors_doubles(ccmodel,JOB,prec,Uo,Uv,oof,vvf, &
+         & vof,ovf,iajb,t2(1),d_norm,ccenergy,restart,old_iter,local,mylsitem)
    else
       d_norm = 0.0E0_realk
    end if
@@ -2663,10 +2582,8 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
    endif
    restart_from_converged = (two_norm_total < DECinfo%ccConvergenceThreshold)
 
-   call tensor_free(vofock_prec)
-   if( JOB == SOLVE_MULTIPLIERS )then
-      call tensor_free(ovfock_prec)
-   endif
+   call tensor_free(vof)
+   call tensor_free(ovf)
 
    if(DECinfo%PL>1)call time_start_phase( PHASE_WORK, at = time_work, ttot = time_start_guess,&
       &labelttot = 'CCSOL: STARTING GUESS :', output = DECinfo%output, twall = time_main  )
@@ -2748,7 +2665,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
          !-------------------------------------------------------------
 
          call ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv, &
-            & oofock_prec,vvfock_prec,Co,xv,yo,Cv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up,MOinfo,mo_ccsd, &
+            & oof,vvf,Co,xv,yo,Cv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up,MOinfo,mo_ccsd, &
             & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,focc,fvirt,frag=frag,m1=p6,m2=p8,ec=ccenergy)
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_residual, &
@@ -2756,7 +2673,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
 
          !calculate crop matrix
          !---------------------
-         call ccsolver_calculate_crop_matrix(B,nSS,omega2,omega1,oofock_prec,vvfock_prec,ccmodel,local,prec_in_b)
+         call ccsolver_calculate_crop_matrix(B,nSS,omega2,omega1,oof,vvf,ccmodel,local,prec_in_b)
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_crop_mat, &
             &labelttot= 'CCIT: CROP MATRIX     :', output = DECinfo%output, twall = time_solve_crop ) 
@@ -2921,7 +2838,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
          if(.not.break_iterations) then
             if( prec ) then
                if(use_singles) then
-                  omega1_prec = precondition_singles(omega1_opt,oofock_prec,vvfock_prec)
+                  omega1_prec = precondition_singles(omega1_opt,oof,vvf)
                   if(iter+1<=DECinfo%ccMaxDIIS.and. .not. bg)then
                      call tensor_minit(t1(next),  ampl2_dims, local=local, Ttype=TT_DenseReplicatedTensor )
                   endif
@@ -2930,7 +2847,7 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
                   call tensor_free(omega1_prec)
                end if
                if(use_doubles) then
-                  omega2_prec = precondition_doubles(omega2_opt,oofock_prec,vvfock_prec,local)
+                  omega2_prec = precondition_doubles(omega2_opt,oof,vvf,local)
                   if(iter+1<=DECinfo%ccMaxDIIS.and..not.bg)then
                      call tensor_minit(t2(next), ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,os,os] )
                   endif
@@ -2980,10 +2897,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
             if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, twall = time_write ) 
 
             if(use_singles)then
-               call save_current_guess_singles(iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t1(next),.false.,job)
+               call save_current_guess(singles,iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t1(next),.false.,job)
             endif
             if(use_doubles) then
-               call save_current_guess_doubles(iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t2(next),.false.,job)
+               call save_current_guess(doubles,iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t2(next),.false.,job)
             endif
 
             if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_write, &
@@ -3052,8 +2969,8 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
    end if
 
    ! remove preconditioning matrices
-   call tensor_free(oofock_prec)
-   call tensor_free(vvfock_prec)
+   call tensor_free(oof)
+   call tensor_free(vvf)
 
    call tensor_free(Cv)
    call tensor_free(Co)
@@ -3083,10 +3000,10 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
    !                          ------------------
    if(saferun.and..not.restart_from_converged.and..not.DECinfo%CRASHCALC)then
       if(use_singles)then
-         call save_current_guess_singles(last_iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t1(iter_idx),.true.,job)
+         call save_current_guess(singles,last_iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t1(iter_idx),.true.,job)
       end if
       if (use_doubles) then
-         call save_current_guess_doubles(last_iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t2(iter_idx),.true.,job)
+         call save_current_guess(doubles,last_iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t2(iter_idx),.true.,job)
       endif
    endif
 
@@ -3162,16 +3079,15 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
    if(use_doubles) then
-      call tensor_transform_basis( [Uo,Uv], 2, [p4,VOVO], [[2,1,2,1],[2,1,2,1]], [[2,2,2,2],[2,2,2,2]], 4, 2,bg=bg_was_init)
+      call ccsolver_trafo_basis(Uo,Uv,p4,  .false.)
+      call ccsolver_trafo_basis(Uo,Uv,VOVO,.false.)
    end if
    if(use_singles)then
-      !call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=p2%elm1)
-      call tensor_transform_basis([Uo,Uv], 2, [p2], [[2,1]], [[2,2]], 2, 1,bg=bg_was_init)
+      call ccsolver_trafo_basis(Uo,Uv,p2,.false.)
    endif
 
-   !if(trafo_m2) call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=p6%elm1 )
-   if(trafo_m2) call tensor_transform_basis([Uo,Uv],2, [p6], [[2,1]], [[2,2]], 2, 1)
-   if(trafo_m4) call tensor_transform_basis([Uo,Uv],2, [p8], [[2,1,2,1]], [[2,2,2,2]], 4, 1, bg=bg_was_init)
+   if(trafo_p6_out) call ccsolver_trafo_basis(Uo,Uv,p6,.false.)
+   if(trafo_p8_out) call ccsolver_trafo_basis(Uo,Uv,p8,.false.)
 
    if(fragment_job.and.use_pnos)then
       call can_local_trans(no,nv,nb,Uo%p%p,Uv%p%p,oo=frag%OccMat,vv=frag%VirtMat)
@@ -3185,6 +3101,255 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock,nb,no,nv, &
       &labelttot = 'CCSOL: FINALIZATION   :', output = DECinfo%output )
 
 end subroutine ccsolver
+
+!> \author Patrick Ettenhuber (pettenhuber@gmail.com)
+!> \date March, 2016
+!> \intent Provide a general basis transformation interface independent of the
+!          mode of the tensor to be transformed. This routine only works with
+!          EVEN mode tensors and expects them to be ordered in blocks of [vo]
+!  Input :
+!        Uo - transformation matrix from the input basis to the basis used in the solver occ
+!        Uv - transformation matrix from the input basis to the basis used in the solver virt
+!        loc_to_diag - if .true. : local to diagonal
+!                      if .false.: diagonal to local
+!  Output:
+!        T - The transformed tensor
+subroutine ccsolver_trafo_basis(Uo,Uv,T,loc_to_diag)
+   implicit none
+   type(tensor), intent(in)    :: Uo, Uv
+   logical, intent(in)         :: loc_to_diag
+   type(tensor), intent(inout) :: T
+
+   integer :: int_dir
+   logical :: bg
+
+   bg = mem_is_background_buf_init()
+
+   if( loc_to_diag ) then
+      int_dir = 1
+   else
+      int_dir = 2
+   endif
+
+   select case(tensor_get_mode(T))
+   case(2)
+      call tensor_transform_basis([Uo,Uv],2, [T], [[2,1]], &
+         &[[int_dir,int_dir]], 2, 1, bg=bg)
+   case(4)
+      call tensor_transform_basis([Uo,Uv],2, [T], [[2,1,2,1]], &
+         &[[int_dir,int_dir,int_dir,int_dir]], 4, 1, bg=bg)
+   case(6)
+      call tensor_transform_basis([Uo,Uv],2, [T], [[2,1,2,1,2,1]], &
+         &[[int_dir,int_dir,int_dir,int_dir,int_dir,int_dir]], 6, 1, bg=bg)
+   case default
+      call lsquit("ERROR(ccsolver_trafo_basis): tensor transformation not implemented")
+   end select
+end subroutine ccsolver_trafo_basis
+
+!> \author Patrick Ettenhuber (pettenhuber@gmail.com)
+!> \date March, 2016
+!> \intent Provide a general basis transformation interface independent of the
+!          mode of the tensor to be transformed. This routine only works with
+!          EVEN mode tensors and expects them to be ordered first virtual then
+!          occupied indices
+!  Input :
+!        Uo - transformation matrix from the input basis to the basis used in the solver occ
+!        Uv - transformation matrix from the input basis to the basis used in the solver virt
+!        loc_to_diag - if .true. : local to diagonal
+!                      if .false.: diagonal to local
+!  Output:
+!        T - The transformed tensor
+subroutine ccsolver_trafo_basis2(Uo,Uv,T,loc_to_diag)
+   implicit none
+   type(tensor), intent(in)    :: Uo, Uv
+   logical, intent(in)         :: loc_to_diag
+   type(tensor), intent(inout) :: T
+
+   integer :: int_dir
+   logical :: bg
+
+   bg = mem_is_background_buf_init()
+
+   if( loc_to_diag ) then
+      int_dir = 1
+   else
+      int_dir = 2
+   endif
+
+   select case(tensor_get_mode(T))
+   case(2)
+      call tensor_transform_basis([Uo,Uv],2, [T], [[2,1]], &
+         &[[int_dir,int_dir]], 2, 1, bg=bg)
+   case(4)
+      call tensor_transform_basis([Uo,Uv],2, [T], [[2,2,1,1]], &
+         &[[int_dir,int_dir,int_dir,int_dir]], 4, 1, bg=bg)
+   case(6)
+      call tensor_transform_basis([Uo,Uv],2, [T], [[2,2,2,1,1,1]], &
+         &[[int_dir,int_dir,int_dir,int_dir,int_dir,int_dir]], 6, 1, bg=bg)
+   case default
+      call lsquit("ERROR(ccsolver_trafo_basis): tensor transformation not implemented")
+   end select
+end subroutine ccsolver_trafo_basis2
+
+!> \author Patrick Ettenhuber (pettenhuber@gmail.com)
+!> \date March, 2016
+!> \intent provide a simple interface for obtaining the basis used in the
+!          ccsolver. Note that the basis used in the soler is not necessarily
+!          the (pseudo) canonical HF basis and therefore the fock matrix is not
+!          necessarily diagonal. Furthermore the ov and vo blocks of the fock
+!          matrix are not necessarily zero, depending on the input
+!  Input :
+!        local    - do we force the operations to be local
+!        use_pnos - do we use pnos
+!        fock - the ao fock matrix
+!        Co_i - the input occ orbital coefficients
+!        Cv_i - the input virt orbital coefficients
+!  Output:
+!        Uo   - transformation matrix from the input basis to the basis used in the solver occ
+!        Uv   - transformation matrix from the input basis to the basis used in the solver virt
+!        Co   - transformation matrix from the ao basis to the basis used in the solver occ
+!        Cv   - transformation matrix from the ao basis to the basis used in the solver virt
+!        oof  - oo block of the fock matrix in the basis used in the solver
+!        vvf  - vv block of the fock matrix in the basis used in the solver
+!        ovf  - ov block of the fock matrix in the basis used in the solver
+!        vof  - vo block of the fock matrix in the basis used in the solver
+subroutine ccsolver_get_basis(local,use_pnos,fock,Co_i,Cv_i,Uo,Uv,Co,Cv,oof,vvf,ovf,vof)
+   implicit none
+   logical, intent(in)         :: local,use_pnos
+   type(tensor), intent(in)    :: fock, Co_i, Cv_i
+   type(tensor), intent(inout) :: Uo, Uv,Co, Cv, oof, vvf, ovf, vof
+
+   ! internal variables
+   real(realk), pointer :: oofock_d(:,:),vvfock_d(:,:)
+   real(realk), pointer :: focc(:),fvirt(:)
+   !> Occ-occ block of Fock matrix in the input MO basis
+   type(tensor) :: oof_i
+   !> Virt-virt block of Fock matrix in the input MO basis
+   type(tensor) :: vvf_i
+   !> the diagonal transformation coefficients
+   type(tensor) :: Co_d, Cv_d
+   ! temporary help matrix for contractions
+   type(tensor) :: tmp1
+   integer :: no, nv, nb, ii, jj, aa, bb
+   logical :: bg, use_pseudo_diag_basis, diag_oo_block, diag_vv_block
+
+   nb = tensor_get_dims_idx(Co_i,1)
+   no = tensor_get_dims_idx(Co_i,2)
+   nv = tensor_get_dims_idx(Cv_i,2)
+   bg = mem_is_background_buf_init()
+
+   call mem_alloc( focc,     no     )
+   call mem_alloc( fvirt,    nv     )
+   call mem_alloc( oofock_d, no, no )
+   call mem_alloc( vvfock_d, nv, nv )
+
+   call tensor_minit( oof_i, [no,no], bg=bg )
+   call tensor_minit( vvf_i, [nv,nv], bg=bg )
+
+   call tensor_minit( Co_d, [nb,no], bg=bg )
+   call tensor_minit( Cv_d, [nb,nv], bg=bg )
+
+   !misuse Co_d and Cv_d as temporary matrices when constructing the oof and vvf matrices
+   call tensor_contract(Co_d, 'tmp(Mj) = F(MN) * C(Nj)'  ,fock,Co_i)
+   call tensor_contract(oof_i,'ooF(ij) = C(Mi) * tmp(Mj)',Co_i,Co_d)
+
+   call tensor_contract(Cv_d,   'tmp(Mb) = F(MN) * C(Nb)'  ,fock,Cv_i)
+   call tensor_contract(vvf_i,'vvF(ab) = C(Ma) * tmp(Mb)',Cv_i,Cv_d)
+
+
+   ! Do the diagonalization
+   use_pseudo_diag_basis = .not.(DECinfo%CCSDpreventcanonical)
+   if(use_pseudo_diag_basis)then
+      call get_canonical_integral_transformation_matrices(no,nv,nb,oof_i%p%p,vvf_i%p%p,Co_i%p%p,Cv_i%p%p,&
+         & Co_d%p%p,Cv_d%p%p,Uo%p%p,Uv%p%p,focc,fvirt)
+   endif
+
+   !OO BLOCK
+   diag_oo_block = use_pseudo_diag_basis.and..not.use_pnos
+   if( diag_oo_block )then
+      call tensor_cp_data(Co_d,Co)
+      oofock_d = 0.0E0_realk
+      do ii=1,no
+         oofock_d(ii,ii) = focc(ii)
+      enddo
+   else
+      call tensor_cp_data(Co_i,Co)
+      call tensor_convert(oof_i,oofock_d)
+      call tensor_zero(Uo)
+      do ii=1,no
+         call tensor_set_elm(Uo,[ii,ii],1.0E0_realk)
+      enddo
+   endif
+
+   !VV BLOCK
+   diag_vv_block = use_pseudo_diag_basis
+   if( diag_vv_block )then
+      call tensor_cp_data(Cv_d,Cv)
+      vvfock_d = 0.0E0_realk
+      do aa=1,nv
+         vvfock_d(aa,aa) = fvirt(aa)
+      enddo
+   else
+      call tensor_cp_data(Cv_i,Cv)
+      call tensor_convert(vvf_i,vvfock_d)
+      call tensor_zero(Uo)
+      do aa=1,nv
+         call tensor_set_elm(Uv,[aa,aa],1.0E0_realk)
+      enddo
+   endif
+
+#ifdef VAR_MPI
+   if(.not. local) then; call tensor_sync_replicated(Uo); call tensor_sync_replicated(Uv); endif
+   if(.not. local) then; call tensor_sync_replicated(Co); call tensor_sync_replicated(Cv); endif
+#endif
+
+   call tensor_free(vvf_i)
+   call tensor_free(oof_i)
+
+   call tensor_free( Co_d )
+   call tensor_free( Cv_d )
+
+
+   ! get fock matrices, used in Preconditioning and MP2
+   ! --------------------------------------------------
+   if( DECinfo%ccsolver_overwrite_prec .and. DECinfo%precondition_with_full ) then
+      call tensor_convert( oofock_d, oof )
+      call tensor_convert( vvfock_d, vvf )
+      call tensor_zero(vof)
+      call tensor_zero(vof)
+   else
+      call tensor_minit(tmp1, [nb,no], local=local, Ttype=TT_DenseTensor, bg=bg )
+      call tensor_contract(tmp1,"T(alpha,j) = F(alpha,beta)*C(beta,j)",fock,Co)
+      call tensor_contract(oof,"F(i,j) = C(alpha,i)*T(alpha,j)",Co,tmp1)
+      call tensor_free(tmp1)
+
+      call tensor_minit(tmp1, [nb,nv], local=local, Ttype=TT_DenseTensor, bg=bg )
+      call tensor_contract(tmp1,"T(alpha,b) = F(alpha,beta)*C(beta,b)",fock,Cv)
+      call tensor_contract(vvf,"F(a,b) = C(alpha,a)*T(alpha,b)",Cv,tmp1)
+      call tensor_free(tmp1)
+
+      call tensor_minit(tmp1, [nb,no], local=local, Ttype=TT_DenseTensor, bg=bg )
+      call tensor_contract(tmp1,"T(alpha,i) = F(alpha,beta)*C(beta,i)",fock,Co)
+      call tensor_contract(vof,"F(a,i) = C(alpha,a)*T(alpha,i)",Cv,tmp1)
+      call tensor_free(tmp1)
+
+      call tensor_minit(tmp1, [nb,nv], local=local, Ttype=TT_DenseTensor, bg=bg )
+      call tensor_contract(tmp1,"T(alpha,a) = F(alpha,beta)*C(beta,a)",fock,Cv)
+      call tensor_contract(ovf,"F(i,a) = C(alpha,i)*T(alpha,a)",Co,tmp1)
+      call tensor_free(tmp1)
+   end if
+
+#ifdef VAR_MPI
+   !Synchronize the fock matrices on all nodes
+   if( .not. local )then
+      call tensor_sync_replicated(oof); call tensor_sync_replicated(vvf)
+      call tensor_sync_replicated(vof); call tensor_sync_replicated(ovf)
+   endif
+#endif
+
+   call mem_dealloc( oofock_d )
+   call mem_dealloc( vvfock_d )
+end subroutine ccsolver_get_basis
 
 subroutine ccdriver_set_tensor_segments_and_alloc_workspace(MyLsitem,nb,no,nv,os,vs,local,saferun,&
      & use_singles,JOB,ccmodel,bg_was_init)
@@ -3956,7 +4121,8 @@ subroutine get_guess_vectors_singles(ccmodel,job,prec,Uo,Uv,oof,vvf,vof,ovf,t1, 
    if( restart )then
       errc = tensor_read(t1,label=lab)
       ! Transform to the basis used in the solver
-      call tensor_transform_basis([Uo,Uv],2, [t1], [[2,1]], [[1,1]], 2, 1,bg=mem_is_background_buf_init())
+      !call tensor_transform_basis([Uo,Uv],2, [t1], [[2,1]], [[1,1]], 2, 1,bg=mem_is_background_buf_init())
+      call ccsolver_trafo_basis2(Uo,Uv,t1,.true.)
    else
       !This was an attempt to start with something else than 0 for CCSD, but
       !it does not seem worth it, even if the start is the amplitudes of the
@@ -3973,6 +4139,7 @@ subroutine get_guess_vectors_singles(ccmodel,job,prec,Uo,Uv,oof,vvf,vof,ovf,t1, 
          select case(ccmodel)
          case(MODEL_RICC2,MODEL_CC2,MODEL_CCSD)
             call tensor_cp_data(vof,t1)
+            call tensor_scale(t1,-2.0E0_realk)
          case default
             call tensor_zero(t1)
          end select
@@ -4154,7 +4321,8 @@ subroutine get_guess_vectors_doubles(ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,iajb
    if( restart )then
       errc = tensor_read(t2,label=lab)
       ! Transform to the basis used in the solver
-      call tensor_transform_basis([Uo,Uv],2, [t2], [[2,2,1,1]], [[1,1,1,1]], 4, 1,bg=mem_is_background_buf_init())
+      !call tensor_transform_basis([Uo,Uv],2, [t2], [[2,2,1,1]], [[1,1,1,1]], 4, 1,bg=mem_is_background_buf_init())
+      call ccsolver_trafo_basis2(Uo,Uv,t2,.true.)
    else
       if(get_multipliers)then
          select case(ccmodel)
@@ -4181,28 +4349,43 @@ subroutine get_guess_vectors_doubles(ccmodel,JOB,prec,Uo,Uv,oof,vvf,vof,ovf,iajb
 end subroutine get_guess_vectors_doubles
 
 
-!> \brief Subroutine to save cc restart information for singles amplitudes, it
+!> \brief Subroutine to save cc restart information for general amplitudes, it
 ! performs an transformation to the original basis before storing the tensor and
-! then transforms it back.
+! then transforms it back if the amplitudes are stored as vvv...ooo... 
+! Input:
+!      sdt : one of the parameters defined at the top of the module, referencing
+!            a part of the cc_F_lab array where the file names are stored for
+!            the parameters and model
+!      iter: the current iteration number
+!      res_norm: the current residual norm
+!      energy:   the current energy
+!      Uo: transformation matrix from the input basis to the solver basis occ
+!      Uv: transformation matrix from the input basis to the solver basis virt
+!      T: the amplitudes (or other parameters of your choice) ordered with the
+!         virtual dimensions first then the occupied dimensions
+!      final_ : do we save the final amplitudes -> different file name in
+!               cc_F_lab
+!      job: which kind of job? - different file name in cc_F_lab
 !
 !> \author Patrick Ettenhuber
 !> \date January 2016
-subroutine save_current_guess_singles(iter,res_norm,energy,Uo,Uv,t1,final_,job)
+subroutine save_current_guess(sdt,iter,res_norm,energy,Uo,Uv,T,final_,job)
 
    implicit none
    !> iteration number
-   integer,intent(in) :: iter, job
+   integer,intent(in) :: sdt,iter, job
    !> write the corresponding residual norm into the file
    real(realk), intent(in)    :: res_norm,energy
    !> singles guess amplitudes for the next iteration
-   type(tensor), intent(inout) :: t1, Uo, Uv
+   type(tensor), intent(in)    :: Uo, Uv
+   type(tensor), intent(inout) :: T
 
    logical, intent(in) :: final_
    character(3) :: lab
    integer :: job_id
 
    ! Transform to the original basis
-   call tensor_transform_basis([Uo,Uv],2, [t1], [[2,1]], [[2,2]], 2, 1,bg=mem_is_background_buf_init())
+   call ccsolver_trafo_basis2(Uo,Uv,T,.false.)
 
    select case(job)
    case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO)
@@ -4213,59 +4396,16 @@ subroutine save_current_guess_singles(iter,res_norm,energy,Uo,Uv,t1,final_,job)
 
    ! save
    if( final_) then
-      lab = trim(cc_F_lab(3,1,job_id))
+      lab = trim(cc_F_lab(3,sdt,job_id))
    else
-      lab = trim(cc_F_lab(mod(iter,2)+1,1,job_id))
+      lab = trim(cc_F_lab(mod(iter,2)+1,sdt,job_id))
    endif
-   call cc_save_guess_kernel(lab,iter,res_norm,energy,t1)
+   call cc_save_guess_kernel(lab,iter,res_norm,energy,T)
 
    ! Transform to the basis used in the solver
-   call tensor_transform_basis([Uo,Uv],2, [t1], [[2,1]], [[1,1]], 2, 1,bg=mem_is_background_buf_init())
+   call ccsolver_trafo_basis2(Uo,Uv,T,.true.)
 
-end subroutine save_current_guess_singles
-
-!> \brief Subroutine to save cc restart information for doubles amplitudes, it
-! performs an transformation to the original basis before storing the tensor and
-! then transforms it back.
-!
-!> \author Patrick Ettenhuber
-!> \date January 2016
-subroutine save_current_guess_doubles(iter,res_norm,energy,Uo,Uv,t2,final_,job)
-
-   implicit none
-   !> iteration number
-   integer,intent(in) :: iter, job
-   !> write the corresponding residual norm into the file
-   real(realk), intent(in)    :: res_norm,energy
-   !> singles guess amplitudes for the next iteration
-   type(tensor), intent(inout) :: t2, Uo, Uv
-
-   logical, intent(in) :: final_
-   character(3) :: lab
-   integer :: job_id
-
-   ! Transform to the original basis
-   call tensor_transform_basis([Uo,Uv],2, [t2], [[2,2,1,1]], [[2,2,2,2]], 4, 1,bg=mem_is_background_buf_init())
-
-   select case(job)
-   case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO)
-      job_id = 1
-   case(SOLVE_MULTIPLIERS)
-      job_id = 2
-   end select
-
-   ! save
-   if( final_) then
-      lab = trim(cc_F_lab(3,2,job_id))
-   else
-      lab = trim(cc_F_lab(mod(iter,2)+1,2,job_id))
-   endif
-   call cc_save_guess_kernel(lab,iter,res_norm,energy,t2)
-
-   ! Transform to the basis used in the solver
-   call tensor_transform_basis([Uo,Uv],2, [t2], [[2,2,1,1]], [[1,1,1,1]], 4, 1,bg=mem_is_background_buf_init())
-
-end subroutine save_current_guess_doubles
+end subroutine save_current_guess
 
 
 !> \brief Subroutine to save cc restart information for a general tensor, it
