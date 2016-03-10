@@ -2308,7 +2308,9 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    ! Fock matices and density corresponding to input MOs
    call tensor_minit( fock, ao2_dims, local=local, Ttype=atype, bg=bg )
    call tensor_convert( fock_f,  fock )
+#ifdef VAR_MPI
    if(.not.local) call tensor_sync_replicated(fock)
+#endif
 
    call tensor_minit( t1fock, ao2_dims, local=local, Ttype=atype , bg=bg )
 
