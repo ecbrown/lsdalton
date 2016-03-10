@@ -409,10 +409,18 @@ module ccsd_left_trans
 
     call tensor_cp_data(t1Foo,X3)
     call tensor_contract(X3,'X3(jn)+=t2(fnem)L(mejf)',t2,lovov,force_sync=.true.)
-    call tensor_contract(rho2,'R2(aibj)+=z2(aibn)X3(jn)*alpha',m2,X3,alpha=-1.0E0_realk,force_sync=.false.)
+    print *,"X3 tensor norm",tensor_norm(X3)
+    call tensor_contract(rho2,'R2(aibj)+=z2(aibn)X3(jn)*alpha',m2,X3,alpha=-1.0E0_realk,force_sync=.true.)
+    print *,"rho2 test 1",tensor_norm(X3),tensor_norm(m1),tensor_norm(lovoo),tensor_get_tdim(lovoo)
     call tensor_free(X3)
 
-    call tensor_contract(rho2,'R2(aibj)+=z1(ak)L(jbik)*alpha',m1,lovoo,alpha=-1.0E0_realk,force_sync=.false.)
+    !call tensor_ainit(X3,[nv,no],local=local,Ttype=TT_TiledDistributedTensor,tdim=[vs,os])
+    !call tensor_cp_data(m1,X3)
+    !print *,"compare norms m1, x3",tensor_norm(m1),tensor_norm(X3)
+    !call tensor_contract(rho2,'R2(aibj)+=alpha*L(jbik)*z1(ak)',lovoo,X3,alpha=-1.0E0_realk,force_sync=.true.)
+    call tensor_contract(rho2,'R2(aibj)+=alpha*L(jbik)*z1(ak)',lovoo,m1,alpha=-1.0E0_realk,force_sync=.true.)
+    !call tensor_contract(-1.0E0_realk,lovoo,m1,[4],[2],1,1.0E0_realk,rho2,order=[4,3,2,1],force_sync=.true.)
+    !call tensor_free(X3)
 
     if(DECinfo%PL>DebugPrint)then
       call print_norm(R1,"rho1 F*X3:",print_=.true.)

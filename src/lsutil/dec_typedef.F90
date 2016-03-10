@@ -1764,7 +1764,7 @@ CONTAINS
     DECinfo%CCSD_NO_DEBUG_COMM      = .true.
     DECinfo%spawn_comm_proc         = .false.
     DECinfo%CCSDmultipliers         = .false.
-    DECinfo%simple_multipler_residual = .true.
+    DECinfo%simple_multipler_residual = .false.
     DECinfo%use_pnos             = .false.
     DECinfo%pno_S_on_the_fly     = .false.
     DECinfo%noPNOtrafo           = .false.
