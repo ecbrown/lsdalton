@@ -286,19 +286,6 @@ ENDIF
 nbast = h%nrow
 CALL mat_init(tmp,nbast,nbast)
 CALL II_get_kinetic(LUPRI,LUERR,SETTING,tmp)
-!debug wannier
-if (h%nrow >=7) then
-   write(luerr,*) 'Z: Nuclear-electron matrix'
-   call mat_print(h,h%nrow/2-2,h%nrow/2+4,h%nrow/2-2,h%nrow/2+4,luerr)
-   write(luerr,*) 'T: Kinetic matrix'
-   call mat_print(tmp,tmp%nrow/2-2,tmp%nrow/2+4,tmp%nrow/2-2,tmp%nrow/2+4,luerr)
-else
-   write(luerr,*) 'Z: Nuclear-electron matrix'
-   call mat_print(h,1,h%nrow,1,h%ncol,luerr)
-   write(luerr,*) 'T: Kinetic matrix'
-   call mat_print(tmp,1,tmp%nrow,1,tmp%ncol,luerr)
-endif
-!debug wannier
 IF (setting%scheme%intprint.GE.2) write(lupri,'(A46,F18.8)') 'Kinetic-energy-matrix dot product:',mat_dotproduct(tmp,tmp)
 
 factor = 1E0_realk 
@@ -7973,28 +7960,6 @@ SUBROUTINE II_get_Fock_mat_array(LUPRI,LUERR,SETTING,D,Dsym,F,ndmat,setting_incr
               CALL ls_attachDmatToSetting(D,ndmat,setting,'LHS',2,4,.FALSE.,lupri)
            ENDIF
            call II_get_exchange_mat(LUPRI,LUERR,SETTING,D,ndmat,Dsym,K)
-           
-           !debug wannier
-           if (D(1)%nrow >= 7) then
-              
-              write (luerr,*) 'Dmat'
-              call mat_print(D(1),D(1)%nrow/2-2,D(1)%nrow/2+4,D(1)%nrow/2-2,D(1)%nrow/2+4,luerr)
-              write (luerr,*) 'Jmat'
-              call mat_print(F(1),D(1)%nrow/2-2,D(1)%nrow/2+4,D(1)%nrow/2-2,D(1)%nrow/2+4,luerr)
-              write (luerr,*) 'Kmat '
-              call mat_print(K(1),K(1)%nrow/2-2,K(1)%nrow/2+4,K(1)%nrow/2-2,K(1)%nrow/2+4,luerr)
-              
-           else
-
-              write (luerr,*) 'Dmat'
-              call mat_print(D(1),1,D(1)%nrow,1,D(1)%ncol,luerr)
-              write (luerr,*) 'Jmat'
-              call mat_print(F(1),1,F(1)%nrow,1,F(1)%ncol,luerr)
-              write (luerr,*) 'Kmat '
-              call mat_print(K(1),1,K(1)%nrow,1,K(1)%ncol,luerr)
-              
-           endif
-           !debug wannier
            DO i=1,ndmat
               if (setting%scheme%intprint>0) then
                  WRITE(lupri,*)'The Exchange energy contribution ',-mat_dotproduct(D(i),K(i))
