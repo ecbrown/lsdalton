@@ -2932,12 +2932,11 @@ contains
 
   end subroutine mpi_dec_fullinfo_master_to_slaves_precursor
 
-  subroutine wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,c)
+  subroutine wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem)
      implicit none
      type(tensor),intent(inout)   :: integral
      type(tensor),intent(inout)   :: trafo1,trafo2,trafo3,trafo4
      type(lsitem), intent(inout) :: mylsitem
-     logical, intent(inout) :: c
      integer :: addr1(infpar%lg_nodtot)
      integer :: addr2(infpar%lg_nodtot)
      integer :: addr3(infpar%lg_nodtot)
@@ -2952,7 +2951,6 @@ contains
 
      call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
      call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
-     call ls_mpi_buffer(c,infpar%master)
      call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
      ! Identify whether there are identical trafo matrices
@@ -2993,9 +2991,9 @@ contains
   end subroutine wake_slaves_for_simple_mo
 
 
-  subroutine get_slaves_to_simple_par_mp2_res(omega2,iajb,t2,oof,vvf,iter)
+  subroutine get_slaves_to_simple_par_mp2_res(omega2,t2,oof,vvf,iter)
      implicit none
-     type(tensor),intent(inout) :: omega2,iajb,t2,oof,vvf
+     type(tensor),intent(inout) :: omega2,t2,oof,vvf
      logical :: master
      integer :: addr1(infpar%lg_nodtot)
      integer :: addr2(infpar%lg_nodtot)
@@ -3011,7 +3009,6 @@ contains
 
      call tensor_buffer( iter, root=infpar%master,comm=infpar%lg_comm)
      call tensor_switch_access( omega2 )
-     call tensor_switch_access( iajb   )
      call tensor_switch_access( t2     )
      call tensor_switch_access( oof    )
      call tensor_switch_access( vvf    )
