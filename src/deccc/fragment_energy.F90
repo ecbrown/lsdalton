@@ -574,19 +574,19 @@ contains
        if(DECinfo%ccmodel == MODEL_CCSD)then
          if(pair) then
            ! Pair fragment
-           call pair_calculate_CCSDgradient_driver&
-                             &(Fragment1,Fragment2,MyFragment,t2occp,t2virtp,m2occ,m2virt,m1,&
-                                       &VOOO,VOVV,VOVOocc,VOVOvirt,grad)
-           call tensor_free(m2occ)
-           call tensor_free(m2virt) 
+           !call pair_calculate_CCSDgradient_driver&
+           !                  &(Fragment1,Fragment2,MyFragment,t2occp,t2virtp,m2occ,m2virt,m1,&
+           !                            &VOOO,VOVV,VOVOocc,VOVOvirt,grad)
+           !call tensor_free(m2occ)
+           !call tensor_free(m2virt) 
            
          else
            ! Atomic fragment
-           call single_calculate_CCSDgradient_driver&
-                             &(MyFragment,t2occp,t2virtp,m2occ,m2virt,m1,&
-                                       &VOOO,VOVV,VOVOocc,VOVOvirt,grad)
-           call tensor_free(m2occ)
-           call tensor_free(m2virt)
+           !call single_calculate_CCSDgradient_driver&
+           !                  &(MyFragment,t2occp,t2virtp,m2occ,m2virt,m1,&
+           !                            &VOOO,VOVV,VOVOocc,VOVOvirt,grad)
+           !call tensor_free(m2occ)
+           !call tensor_free(m2virt)
          endif
        endif
        if(DECinfo%ccmodel == MODEL_MP2.OR.DECinfo%ccmodel == MODEL_RIMP2)then

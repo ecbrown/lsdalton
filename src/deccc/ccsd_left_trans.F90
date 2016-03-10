@@ -111,7 +111,7 @@ module ccsd_left_trans
     integer                       :: blv2,blv4,bl
     integer                       :: DebugPrint=3
     logical                       :: master,local,bg,collective
- 
+
     !INITIALIZE LOCAL INTERMEDIATES
     !******************************
     intspec = ['R','R','R','R','C']
@@ -456,6 +456,7 @@ module ccsd_left_trans
     call tensor_free(lovoo)
 
 #ifdef VAR_MPI
+if(.not.local)then
     call tensor_switch_access(rho1)
     call tensor_switch_access(rho2)
     call tensor_switch_access(govov)
@@ -468,6 +469,7 @@ module ccsd_left_trans
     call tensor_switch_access(xv)
     call tensor_switch_access(yv)
     call tensor_switch_access(fo)
+endif
 #endif
 
   end subroutine get_ccsd_multipliers_parallel
@@ -672,7 +674,8 @@ module ccsd_left_trans
     !DEBUG DEBUG DEBUG
     !only one go through the integral loop 
     !must be changed accordingly to avail memory
-    bl = nb/2
+    !bl = nb/2
+    bl = nb
     !DEBUG DEBUG DEBUG
 
     call tensor_zero(gvvvv)

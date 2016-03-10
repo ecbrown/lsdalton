@@ -2401,7 +2401,7 @@ module cc_tools_module
             call array_reorder_4d(1.0E0_realk,w1,nv,nv,no,no,order,1.0E0_realk,om_ptr)
          else
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
-            call assign_in_subblocks(om2_ptr,'+',w1,o2v2)
+            call assign_in_subblocks(om_ptr,'+',w1,o2v2)
 #else
             call daxpy(o2v2,1.0E0_realk,w1,1,om_ptr,1)
 #endif
