@@ -2803,12 +2803,14 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
             if(use_singles) then
                call tensor_add( omega1_opt, c(i), omega1(i), force_sync=(i==nSS) )
                call tensor_add( t1_opt,     c(i), t1(i),     force_sync=(i==nSS) )
+               print *,"singles opt",i,tensor_norm(omega1_opt),tensor_norm(t1_opt)
             end if
 
             ! mix doubles
             if(use_doubles)then
                call tensor_add( omega2_opt, c(i), omega2(i), force_sync=(i==nSS) )
                call tensor_add( t2_opt,     c(i), t2(i),     force_sync=(i==nSS) )
+               print *,"doubles opt",i,tensor_norm(omega2_opt),tensor_norm(t2_opt)
             end if
 
          end do
@@ -3574,6 +3576,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
    !          amplitudes (extension to higher iterative model is trivial); differences
    !          are mainly based on the set of residual vectors to be evaluated
    integer :: os, vs
+   integer :: a
 
    use_i = get_iter_idx(iter)
 
@@ -3615,24 +3618,56 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
          !endif
 
          if(DECinfo%simple_multipler_residual)then
+
             !FIXME: remove this dirty workaround due to the noddy implementation
-!            call tensor_minit(o2,[nv,no,nv,no],4)
-!            call tensor_zero(o2)
-!            call tensor_minit(tl2,[nv,no,nv,no],4)
-!            call tensor_cp_data(t2(use_i),tl2,order=[1,3,2,4])
-!            call tensor_minit(ml4,[nv,no,nv,no],4)
-!            call tensor_cp_data(m4,ml4)
-!            call get_ccsd_multipliers_simple(omega1(use_i)%elm2,o2%elm4,m2%elm2&
-!               &,ml4%elm4,t1(use_i)%elm2,tl2%elm4,t1fock%elm2,xo%elm2,yo%elm2,xv%elm2,yv%elm2&
-!               &,no,nv,nb,MyLsItem)
-!            !call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4])
-!      !DEBUG DEBUG DEBUG
-!      !call print_norm(m1,"m1 right 1:",print_=.true.)
-!      call print_norm(o2,"o2 right 1:",print_=.true.)
-!      !DEBUG DEBUG DEBUG
-!            call tensor_free(o2)
-!            call tensor_free(tl2)
-!            call tensor_free(ml4)
+            call tensor_minit(o2,[nv,no,nv,no])
+            call tensor_zero(o2)
+            call tensor_minit(tl2,[nv,no,nv,no])
+            call tensor_cp_data(t2(use_i),tl2,order=[1,3,2,4])
+            call tensor_minit(ml4,[nv,no,nv,no])
+            call tensor_cp_data(m4,ml4)
+
+            !DEBUG DEBUG DEBUG
+            print *, "ON INPUT"
+            call print_norm(omega1(use_i),"omega1(use_i):",print_=.true.)
+            print *,"omega1(use_i):",tensor_norm(omega1(use_i))
+            call print_norm(o2,"o2:",print_=.true.)
+            print *,"o2:",tensor_norm(o2)
+            call print_norm(m2,"m2:",print_=.true.)
+            call print_norm(m4,"m4:",print_=.true.)
+            call print_norm(ml4,"ml4:",print_=.true.)
+            call print_norm(t1(use_i),"t1(use_i):",print_=.true.)
+            call print_norm(tl2,"tl2:",print_=.true.)
+            !DEBUG DEBUG DEBUG
+
+            call get_ccsd_multipliers_simple(omega1(use_i)%p%p,o2%p%p,m2%p%p&
+               &,ml4%p%p,t1(use_i)%p%p,tl2%p%p,t1fock%p%p,xo%p%p,yo%p%p,xv%p%p,yv%p%p&
+               &,no,nv,nb,MyLsItem)
+
+            !print *, "Debug print o2_aibj: "
+            !do a=1,tensor_get_nelms(o2)
+            !  if (ABS(o2%p%p(a))>0.00000001)then
+            !    write (*,'(i5,F12.8)') a, o2%p%p(a)
+            !  endif
+            !end do
+            !DEBUG DEBUG DEBUG
+
+            call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4])
+
+            !DEBUG DEBUG DEBUG
+            print *, "ON OUTPUT"
+            call print_norm(omega1(use_i),"omega1(use_i):",print_=.true.)
+            print *,"omega1(use_i):",tensor_norm(omega1(use_i))
+            call print_norm(o2,"o2:",print_=.true.)
+            print *,"o2:",tensor_norm(o2)
+            print *,"omega2 after copy back",tensor_norm(omega2(use_i))
+            !DEBUG
+
+            call tensor_free(o2)
+            call tensor_free(tl2)
+            call tensor_free(ml4)
+
+         else
 
             vs = tensor_get_tdim_idx(t2(use_i),1)
             os = tensor_get_tdim_idx(t2(use_i),4)
@@ -3642,18 +3677,50 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             call tensor_cp_data(t2(use_i),tl2,order=[1,3,2,4])
             call tensor_zero(o2)
 
+            !DEBUG DEBUG DEBUG
+            print *, "ON INPUT"
+            call print_norm(omega1(use_i),"omega1(use_i):",print_=.true.)
+            print *,"omega1(use_i):",tensor_norm(omega1(use_i))
+            call print_norm(o2,"o2:",print_=.true.)
+            print *,"o2:",tensor_norm(o2)
+            call print_norm(m2,"m2:",print_=.true.)
+            call print_norm(m4,"m4:",print_=.true.)
+            call print_norm(m4,"m4:",print_=.true.)
+            call print_norm(t1(use_i),"t1(use_i):",print_=.true.)
+            call print_norm(tl2,"tl2:",print_=.true.)
+            !DEBUG DEBUG DEBUG
+
             call get_ccsd_multipliers_parallel(omega1(use_i),o2,iajb,m2&
                 &,m4,t1(use_i),tl2,t1fock,xo,yo,xv,yv&
                 &,no,nv,nb,iter,MyLsItem)
 
+            !DEBUG
+            !print *, "Debug print o2_aibj: "
+            !do a=1,tensor_get_nelms(o2)
+            !  if (ABS(o2%p%p(a))>0.00000001)then
+            !    write (*,'(i5,F12.8)') a, o2%p%p(a)
+            !  endif
+            !end do
+            !DEBUG DEBUG DEBUG
+
+            !DEBUG DEBUG DEBUG
+            print *, "ON OUTPUT"
+            call print_norm(omega1(use_i),"omega1(use_i):",print_=.true.)
+            print *,"omega1(use_i):",tensor_norm(omega1(use_i))
+            call print_norm(o2,"o2:",print_=.true.)
+            print *,"o2:",tensor_norm(o2)
+            !DEBUG
+
             call tensor_free(tl2)
-            call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4])
+            call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4],force_sync=.true.)
+            !call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4])
             call tensor_free(o2)
+            !DEBUG
+            print *,"omega2 after copy back",tensor_norm(omega2(use_i))
+            !DEBUG
 
-
-         else
-            print *,"The multipliers integral direct scheme is not implemented yet! Quitting..."
-            stop 0
+            !print *,"The multipliers integral direct scheme is not implemented yet! Quitting..."
+            !stop 0
          endif
 
       case default
