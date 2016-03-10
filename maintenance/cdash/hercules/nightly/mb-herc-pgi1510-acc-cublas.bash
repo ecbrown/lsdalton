@@ -9,6 +9,7 @@ export LD_LIBRARY_PATH=${CUDA_HOME}/lib64
 export PATH=${CUDA_HOME}/bin:${PATH}
 export DALTON_NUM_MPI_PROCS=1
 export LSDALTON_DEVELOPER=1
+export CUDA_VISIBLE_DEVICES=0,1 # only use k40 cards
 #
 wrk=$1
 lib=lsdalton_$bname
