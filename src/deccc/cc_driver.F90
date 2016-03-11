@@ -2230,6 +2230,8 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local)
          call get_mo_integral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
          call tensor_scale(RHS(2),-1.0E0_realk)
 
+         ! YANG MODIFY RHS FOR F12 HERE !
+
       end select
 
    case(SOLVE_MULTIPLIERS)
@@ -2258,6 +2260,8 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local)
          ! scaling is taken care of by the prefactors RHS is -2Lovov  for zero order multipliers
          call tensor_add(RHS(2),2.0E0_realk,tmp,a=-4.0E0_tensor_dp,force_sync=.true.)
          call tensor_free(tmp)
+
+         ! MODIFY THIS RHS FOR HIGHER ORDER MULTIPLIERS !
 
       case default
          call lsquit("ERROR(get_RHS_for_model_and_job): model not supported in&
@@ -2288,16 +2292,18 @@ end subroutine get_RHS_for_model_and_job
 ! local       : boolean which steers whether everything should be treated locally
 !
 ! INPUT AND/OR OUTPUT:
-! VOVO        : mo-integral WITHOUT T1 trafo on output
-! vovo_supplied : does the VOVO contain the desired integrals or is it an empty containter, t
-! p1,p2 ...   : parameter sets for input and output
+! VOVO        : mo-integral WITHOUT T1 trafo on output, if allocated it is
+!               assumed to hold the correct integrals
+! p1,p2 ...   : parameter sets for input and output, p2 for singles, p4 for
+!               doubles, input p6 for singles p8 for doubles, here the code is
+!               the documentation, sorry
 !
 ! OUTPUT:
 ! ccenergy    : output correlation energy
 !> \author Patrick Ettenhuber (heavily adapted version from Marcin)
 subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       & mylsitem,ccPrintLevel,ccenergy,RHS_i,VOVO,longrange_singles,local,JOB, &
-      & frag,vovo_supplied,p1,p2,p3,p4,p5,p6,p7,p8)
+      & frag,p1,p2,p3,p4,p5,p6,p7,p8)
 
    implicit none
 
@@ -2331,7 +2337,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    !final parameters 
    type(tensor), intent(inout), optional     :: p1,p2,p3,p4
    type(decfrag), intent(inout), optional    :: frag
-   logical, intent(in), optional             :: vovo_supplied
 
    !> Do an MO-based CCSD calculation?
    logical :: mo_ccsd
