@@ -3814,6 +3814,8 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
    case( MODEL_RPA,MODEL_SOSEX )
 
       call RPA_residual_par(omega2(use_i),t2(use_i),iajb,ppfock_prec,qqfock_prec,no,nv,local)
+      ! subtract the pure, non-t1 transformed gaibj integral here, since it is  added in the solver again
+      call tensor_add(omega2(use_i),-1.0E0_realk,iajb,order=[3,1,4,2])
 
    case default
 
