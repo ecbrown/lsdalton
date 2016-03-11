@@ -2088,7 +2088,6 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO)
 
       ! construct the RHS for simple models
-      print *,"get RHS"
       call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local)
 
    case(SOLVE_MULTIPLIERS)
@@ -2124,9 +2123,6 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call tensor_free(t1fock)
 
    end select
-
-   print *,"get RHS DONE CALLING SOLVER"
-
 
    ! The RHS is freed in the ccsolver! If you want to use it after the solver
    ! you will need to adapt the solver accordingly
@@ -2241,6 +2237,8 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local)
       !MODIFY FOR NEW MODEL, make sure the model is supported in the solver!
       select case(ccmodel)
       case(MODEL_CCSD) !SINGLES AND DOUBLES RESIDUAL
+
+         call mem_alloc(RHS,2)
 
          ! The Singles RHS
          call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHSccsdSMult')
@@ -2737,7 +2735,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       call tensor_free(RHS_i(ii))
 
       call ccsolver_trafo_basis2(Uo,Uv,RHS(ii),.true.)
-      print *,"COPIED RHS",ii,tensor_norm(RHS(ii))
 
    enddo
    call mem_dealloc(RHS_i)
@@ -2751,7 +2748,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    if(trafo_p6_in) call ccsolver_trafo_basis(Uo,Uv,p6,.true.)
    if(trafo_p7_in) call ccsolver_trafo_basis(Uo,Uv,p7,.true.)
    if(trafo_p8_in) call ccsolver_trafo_basis(Uo,Uv,p8,.true.)
-   if(trafo_vovo) call ccsolver_trafo_basis(Uo,Uv,VOVO,.true.)
+   if(trafo_vovo)  call ccsolver_trafo_basis(Uo,Uv,VOVO,.true.)
 
    if(fragment_job.and.use_pnos)then
       call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,vv=frag%VirtMat,oo=frag%OccMat)
@@ -2859,7 +2856,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          next     = get_iter_idx(iter + 1)
          nSS      = min(iter,DECinfo%ccMaxDIIS)
 
-
          ! Initialize residual vectors as r = 0
          ! ------------------------------------
          if(use_singles) call tensor_zero(omega1(iter_idx))
@@ -2869,14 +2865,14 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
          ! Get special t1 matrices, else just the normal fock and trafo matrices
          ! ---------------------------------------------------------------------
-         T1Related : if(use_singles) then
+         if(use_singles) then
             select case( JOB )
             case( SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO)
                call get_t1_matrices(MyLsitem,t1(iter_idx),Co,Cv,yo,xv,fock,t1fock,.true.)
             end select
          else
             call tensor_cp_data(fock,t1fock)
-         end if T1Related
+         end if
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_t1_trafo, &
             &labelttot= 'CCIT: T1 TRAFO        :', output = DECinfo%output, twall = time_residual ) 
@@ -3166,10 +3162,8 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
    ! Save two-electron integrals in the order (virt,occ,virt,occ), save the used RHS or restore the old rhs
    if (use_doubles) then
-      if(.not.vovo_avail)then
-         call tensor_minit( tmp2, [nv,no,nv,no], local=local, tdim=[vs,os,vs,os],Ttype=TT_TiledDistributedTensor )
-         call tensor_cp_data(iajb, tmp2, order = [2,1,4,3] )
-      endif
+      call tensor_minit( tmp2, [nv,no,nv,no], local=local, tdim=[vs,os,vs,os],Ttype=TT_TiledDistributedTensor )
+      call tensor_cp_data(iajb, tmp2, order = [2,1,4,3] )
       call tensor_free(iajb)
    end if
 
@@ -3236,20 +3230,13 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    
    call ccdriver_dealloc_workspace(saferun,local,bg_was_init)
 
-
    !initialize and copy data to output arrays
-   if(.not.vovo_avail.and.use_doubles)then
-      !call tensor_minit( VOVO, [nv,no,nv,no], local=local, tdim=[vs,os,vs,os],&
-      !   &Ttype=TT_TiledDistributedTensor, fo=tensor_get_offset(tmp2), bg=bg_was_init )
-      !call tensor_cp_data(tmp2, VOVO )
+   if(use_doubles)then
       call tensor_init(VOVO,tmp2, bg = bg_was_init)
       call tensor_free(tmp2)
    endif
 
    if(use_doubles) then
-      !call tensor_minit( p4, [nv,no,nv,no], local=local, tdim=[vs,os,vs,os], &
-      !   &Ttype=TT_TiledDistributedTensor, fo=tensor_get_offset(tmp1), bg=bg_was_init)
-      !call tensor_cp_data( tmp1, p4 )
       call tensor_init( p4, tmp1, bg = bg_was_init )
       call tensor_free(tmp1)
    end if
@@ -3267,21 +3254,12 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
    if(use_doubles) then
-      !call ccsolver_trafo_basis(Uo,Uv,p4,  .false.)
       call ccsolver_trafo_basis(Uo,Uv,VOVO,.false.)
    end if
-   if(use_singles)then
-      !call ccsolver_trafo_basis(Uo,Uv,p2,.false.)
-   endif
    
-   print *,"freeing the tensors RHS"
-
-   ! Free the RHS
-   do ii=1,size(RHS)
-      call tensor_free(RHS(ii))
-   enddo
+   ! Free the RHS, if the original RHS is to be restored, this is the place!
+   do ii=1,size(RHS); call tensor_free(RHS(ii)); enddo
    call mem_dealloc(RHS)
-   print *,"freeing the tensors RHS DONE"
 
    if(trafo_p1_out) call ccsolver_trafo_basis(Uo,Uv,p1,.false.)
    if(trafo_p2_out) call ccsolver_trafo_basis(Uo,Uv,p2,.false.)
@@ -3291,6 +3269,21 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    if(trafo_p6_out) call ccsolver_trafo_basis(Uo,Uv,p6,.false.)
    if(trafo_p7_out) call ccsolver_trafo_basis(Uo,Uv,p7,.false.)
    if(trafo_p8_out) call ccsolver_trafo_basis(Uo,Uv,p8,.false.)
+
+   !ccenergy_check = 0.0E0_realk
+   !do ii =1,no
+   !do jj =1,no
+   !do aa =1,nv
+   !do bb =1,nv
+   !   ccenergy_check = ccenergy_check + (tensor_get_elm(p4,[aa,ii,bb,jj]) +&
+   !   & tensor_get_elm(p2,[aa,ii])*tensor_get_elm(p2,[bb,jj]) ) * &
+   !   & (2*tensor_get_elm(VOVO,[aa,ii,bb,jj]) - tensor_get_elm(VOVO,[aa,jj,bb,ii]))
+   !enddo
+   !enddo
+   !enddo
+   !enddo
+   !print *,"test energy",ccenergy,ccenergy_check
+
 
    if(fragment_job.and.use_pnos)then
       call can_local_trans(no,nv,nb,Uo%p%p,Uv%p%p,oo=frag%OccMat,vv=frag%VirtMat)
@@ -3467,7 +3460,7 @@ subroutine ccsolver_get_basis(local,use_pnos,fock,Co_i,Cv_i,Uo,Uv,Co,Cv,oof,vvf,
    call tensor_contract(Co_d, 'tmp(Mj) = F(MN) * C(Nj)'  ,fock,Co_i)
    call tensor_contract(oof_i,'ooF(ij) = C(Mi) * tmp(Mj)',Co_i,Co_d)
 
-   call tensor_contract(Cv_d,   'tmp(Mb) = F(MN) * C(Nb)'  ,fock,Cv_i)
+   call tensor_contract(Cv_d,   'tmp(Mb) = F(MN) * C(Nb)',fock,Cv_i)
    call tensor_contract(vvf_i,'vvF(ab) = C(Ma) * tmp(Mb)',Cv_i,Cv_d)
 
 

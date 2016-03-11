@@ -452,8 +452,10 @@ contains
      call dcopy(o2,oof,1,w1,1)
      ! w1 : \sum_{bdk} \hat{L}_{kbid}(i b d k) t^{db}_{jk} (b d k j) + \hat{F}_{ij}
      call dgemm('n','n',no,no,no*v2,1.0E0_realk,w3,no,w2,no*v2,1.0E0_realk,w1,no)
+     print *,"gemm 1",norm2(w1(1:no*no)),norm2(w3(1:no*no*nv*nv)),norm2(w2(1:no*no*nv*nv))
      ! w2 : \sum_{j} \zeta_{j}^{a} (a j) w1(ij)^T = w2
      call dgemm('n','t',nv,no,no,1.0E0_realk,m1,nv,w1,no,0.0E0_realk,w2,nv) 
+     print *,"gemm 2",norm2(w2(1:nv*no))
      !write(msg,*)"rho b - 2"
      !call print_norm(w2,int(ov,kind=8),msg)
      call daxpy(ov,-1.0E0_realk,w2,1,rho1,1)
@@ -464,8 +466,10 @@ contains
      call dcopy(v2,vvf,1,w1,1)
      ! w1 : \sum_{bdk} t^{db}_{lk} (b l d k)\hat{L}_{ldka}(l d k a)  + \hat{F}_{ba}
      call dgemm('n','n',nv,nv,o2*nv,-1.0E0_realk,w2,nv,Lovov,o2*nv,1.0E0_realk,w1,nv)
+     print *,"gemm 3",norm2(w1(1:nv*nv))
      ! w2 : \sum_{j} w1(b a)^T \zeta_{j}^{b} (b j) = w2
      call dgemm('t','n',nv,no,nv,1.0E0_realk,w1,nv,m1,nv,0.0E0_realk,w2,nv) 
+     print *,"gemm 4",norm2(w2(1:nv*no))
      !write(msg,*)"rho b - 1"
      !call print_norm(w2,int(ov,kind=8),msg)
      call daxpy(ov,1.0E0_realk,w2,1,rho1,1)
@@ -780,10 +784,10 @@ contains
      endif
 
      !ADD RIGHT HAND SIDES  (not for Jacobian left transformation)
-     if(.not. JacLT) then
-        call array_reorder_4d(2.0E0_realk,Lovov,no,nv,no,nv,[2,1,4,3],1.0E0_realk,rho2)
-        call mat_transpose(no,nv,2.0E0_realk,ovf,1.0E0_realk,rho1)
-     end if
+     !if(.not. JacLT) then
+     !   call array_reorder_4d(2.0E0_realk,Lovov,no,nv,no,nv,[2,1,4,3],1.0E0_realk,rho2)
+     !   call mat_transpose(no,nv,2.0E0_realk,ovf,1.0E0_realk,rho1)
+     !end if
 
      if( DECinfo%PL > 2) then
         write(*,*)"rho + RHS"
