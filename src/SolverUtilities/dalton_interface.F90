@@ -52,6 +52,14 @@ MODULE dal_interface
 #endif
    use IchorErimoduleHost
 
+!WARNING "USE MODULE" STATEMENTS must be here NOT in the subroutines
+!Therefor I moved these use statements. TK 
+#ifdef HAS_PCMSOLVER
+   use pcm_config
+   use pcm_linrsp, only: pcm_OITasc_mep 
+   use pcm_scf, only: pcm_scf_driver
+#endif
+
 INTERFACE di_GET_GbDs
 	MODULE PROCEDURE di_GET_GbDsSingle, di_GET_GbDsArray
 END INTERFACE
@@ -1839,10 +1847,6 @@ CONTAINS
    ! WE have to go through the interface to dalton before the fock
    ! evaluator learns how to handle arbitrary-type arrays.
    ! ===================================================================
-#ifdef HAS_PCMSOLVER
-   use pcm_config
-   use pcm_scf, only: pcm_scf_driver
-#endif
       IMPLICIT NONE
       integer, INTENT(IN)         :: ndmat, lupri,luerr
       TYPE(Matrix), INTENT(IN)    :: H1, D(ndmat)
@@ -2112,10 +2116,6 @@ CONTAINS
     !> \param Dmat  The Density matrix
      SUBROUTINE di_GET_GbDs_and_XC_linrsp_Array(GbDs,Gxc,lupri,luerr,&
                         & Bmat,nBmat,nbast,Dmat,do_dft,setting)
-#ifdef HAS_PCMSOLVER
-   use pcm_config
-   use pcm_linrsp, only: pcm_OITasc_mep 
-#endif
         IMPLICIT NONE
         INTEGER, intent(in)           :: lupri,luerr,nBmat,nbast
         TYPE(LSsetting),intent(inout), optional :: setting
