@@ -506,8 +506,12 @@ contains
           end if
        end if
        if(DECinfo%only_n_frag_jobs > 0)then
-          jobs%jobsdone  = .false.
-          jobs%dofragopt = .false.
+          do i=1,size(jobs%jobsdone)
+             jobs%jobsdone(i)  = .false.
+          enddo
+          do i=1,size(jobs%dofragopt)
+             jobs%dofragopt(i) = .false.
+          enddo
        endif
        CALL FLUSH(DECinfo%output)
        call fragment_jobs(nocc,nvirt,nfrags,MyMolecule,mylsitem,&

@@ -98,9 +98,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       & goccEOS, toccEOS,gvirtEOS, tvirtEOS, djik,blad)
 
    implicit none
-   !FIXME : Memory Usage RIMP2MEM, 
-   !FIXME : nAux distribution better - for better load balancing - split atoms
-
    !> Atomic fragment (or pair fragment)
    type(decfrag), intent(inout) :: MyFragment
    !> Integrals for occ EOS: (d j|c i) in the order (d,j,c,i) 
