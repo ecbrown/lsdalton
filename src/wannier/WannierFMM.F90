@@ -1,25 +1,30 @@
 module wannier_fmm
 
-	use precision
-	use wannier_utils !, only:
-	use wannier_types, only: bravais_lattice
-	use matrix_operations, only: mat_init, mat_abs_max_elm, mat_print, mat_zero
-	use typedef, only: typedef_setmolecules
-	use molecule_type, only: copy_molecule, free_moleculeinfo
-	use molecule_typetype, only: moleculeinfo
-	use integralinterfacemod, only: ii_get_sphmom, ii_carmom_to_shermom
-	use typedeftype, only: lssetting
-	use wlattice_domains, only: ltdom_init, ltdom_free, ltdom_getlayer, &
-		& lattice_domains_type, ltdom_getdomain
-	use lattice_storage!, only: lmatrixp, lts_init, lts_free, lts_get, lts_mat
-	use matrix_module, only: matrix
-	use timings_module
-	use memory_handling, only: mem_alloc, mem_dealloc
+  use precision
+  use wannier_utils !, only:
+  use wannier_types, only: bravais_lattice
+  use matrix_operations, only: &
+       mat_init, &
+       mat_abs_max_elm, &
+       mat_print, &
+       mat_zero, &
+       mat_free
+  use typedef, only: typedef_setmolecules
+  use molecule_type, only: copy_molecule, free_moleculeinfo
+  use molecule_typetype, only: moleculeinfo
+  use integralinterfacemod, only: ii_get_sphmom, ii_carmom_to_shermom
+  use typedeftype, only: lssetting
+  use wlattice_domains, only: ltdom_init, ltdom_free, ltdom_getlayer, &
+       & lattice_domains_type, ltdom_getdomain
+  use lattice_storage!, only: lmatrixp, lts_init, lts_free, lts_get, lts_mat
+  use matrix_module, only: matrix
+  use timings_module
+  use memory_handling, only: mem_alloc, mem_dealloc
 #ifdef RUN_WANNIER_TESTS
-	use wannier_test_module
-	use mm_T_worker, only: pbc_restore_T_matrix
+  use wannier_test_module
+  use mm_T_worker, only: pbc_restore_T_matrix
 #endif
-	use wannier_test_module, only: wtest_print_lmatarray_stored
+  use wannier_test_module, only: wtest_print_lmatarray_stored
 
 implicit none
 private
@@ -34,9 +39,6 @@ contains
 !> @author Johannes rekkedal
 !> @author Karl Leikanger
 function  wcalc_nucmom(refcell, maxmultmom, timings, lupri) result(nucmom)
-
-	use matrix_operations, only: mat_init, mat_zero, mat_free
-	use memory_handling, only: mem_alloc, mem_dealloc 
 
 	type(moleculeinfo), intent(in) :: refcell
 	integer,intent(in) :: lupri

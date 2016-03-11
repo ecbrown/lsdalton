@@ -499,7 +499,7 @@ contains
        call tensor_Ext_Fhandle_init(fh,trim('fock.restart'),8*2,label="AO Fock")
 
        ! Read Fock matrix from file
-       write(DECinfo%output,*) 'Reading Fock matrix from file fock.restart...'
+       write(DECinfo%output,'(4X,A)') 'Reading Fock matrix from file fock.restart...'
        write(DECinfo%output,*)
 
        ! Read file into the tensor format
@@ -664,10 +664,11 @@ contains
     !> LSitem
     type(lsitem), intent(inout) :: mylsitem
     type(matrix) :: XYZmat(4),Cocc,Cvirt,Xocc,Xvirt
-    integer :: nbasis,nocc,nvirt,natoms,nmat,nderiv,XYZ,I
+    integer :: nbasis,nocc,nvirt,natoms,nmat,nderiv,XYZ,I,funit,dim1,dim2
     real(realk) :: CenterX,CenterY,CenterZ
     real(realk), pointer :: Cop(:),Cvp(:)
-
+    integer(kind=8) :: longdim1,longdim2
+    logical :: carmom_exist
 
     ! Init stuff
     nbasis = molecule%nbasis
@@ -675,16 +676,36 @@ contains
     nvirt = molecule%nvirt
     natoms = molecule%natoms
 
-!    inquire(file='carmommatrix',exist=carmom_exist)
     ! Read or construct carmom matrices
     ! ********************************
-!    if(carmom_exist) then
-!       call lsquit('not implemented',-1)
-       ! Read overlap matrix from file
-!       write(DECinfo%output,*) 'Reading carmom matrices from file carmommatrix...'
-!       write(DECinfo%output,*)
-!       call dec_read_mat_tensor_from_file('carmommatrix',nbasis,nbasis,molecule%carmom,3)
-!    else
+
+    IF(DECinfo%HFrestart.OR.DECinfo%DECrestart)THEN
+       inquire(file='carmom.restart',exist=carmom_exist)
+    ELSE
+       carmom_exist = .FALSE.
+    ENDIF
+    if(carmom_exist) then
+       write(DECinfo%output,'(4X,A)') 'Reading carmom matrices from file carmom.restart'
+       ! Read carmom matrix from file
+       call mem_alloc(molecule%carmomocc,3,nocc)
+       call mem_alloc(molecule%carmomvirt,3,nvirt)
+       
+       funit=-1
+       call lsopen(funit,'carmom.restart','OLD','UNFORMATTED')
+       READ(funit) longdim1,longdim2 !carmom.restart always written using kind=8
+       dim1 = int(longdim1)
+       dim2 = int(longdim2)
+       ! Sanity check
+       if( (dim1/=nocc) .or. (dim2/=nvirt) ) then
+          print *, 'nocc/nvirt: ', nocc, nvirt
+          print *, 'dim1,dim2', dim1,dim2
+          call lsquit('molecule_get_carmom: Error in dimensions!',-1)
+       end if
+       ! Read density elements
+       read(funit) molecule%carmomocc
+       read(funit) molecule%carmomvirt
+       call lsclose(funit,'KEEP')
+    else
        ! Calculate carmom matrix from scratch
        write(DECinfo%output,'(4X,A)') 'Calculating carmom matrix for DEC calculation...'
        call mat_init(XYZmat(1),nbasis,nbasis) !overlap matrix
@@ -754,9 +775,22 @@ contains
        call mat_free(Xocc)
        call mat_free(Xvirt)
        
-       call mem_alloc(molecule%AtomCenters,3,nAtoms)
-       call getAtomicCenters(mylsitem%setting,molecule%AtomCenters,nAtoms)
+       !Write File Carmom.restart 
+       funit=-1
+       call lsopen(funit,'carmom.restart','UNKNOWN','UNFORMATTED')
+       longdim1 = nocc
+       longdim2 = nvirt
+       !carmom.restart always written using kind=8
+       WRITE(funit) longdim1,longdim2 
+       ! write density elements
+       write(funit) molecule%carmomocc
+       write(funit) molecule%carmomvirt
+       call lsclose(funit,'KEEP')
+    endif
 
+    call mem_alloc(molecule%AtomCenters,3,nAtoms)
+    call getAtomicCenters(mylsitem%setting,molecule%AtomCenters,nAtoms)
+       
   end subroutine molecule_get_carmom
 
 

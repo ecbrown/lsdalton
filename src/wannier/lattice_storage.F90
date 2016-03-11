@@ -25,11 +25,15 @@ module lattice_storage
   use precision
   use matrix_operations, only: mat_init, mat_free, mat_write_to_disk, &
        & mat_read_from_disk, mat_zero, mat_dotproduct, mat_trans, mat_add, &
-       & mat_copy, mat_daxpy, mat_assign
+       & mat_copy, mat_daxpy, mat_assign, mat_section, mat_print, mat_mul, &
+       & mat_insert_section
   use matrix_module, only: matrix, matrixp, mat_init_magic_value
   use memory_handling, only: mem_alloc, mem_dealloc
   use wannier_utils, only: wu_coortoindx, wu_indxtocoor, wu_lmax
   use files, only: lsopen, lsclose
+  use wlattice_domains, only: &
+       & lattice_domains_type, ltdom_getdomain, ltdom_init, ltdom_free, &
+       & ltdom_getlayer
 
   implicit none 
   private
@@ -1064,8 +1068,6 @@ contains
   subroutine lts_section_lmatrixp(lmat, latindx, lstat, output, &
 		  & start_row, end_row, start_col, end_col, work)
 
-    use matrix_operations, only: mat_section
-    
     type(lmatrixp), intent(in) :: lmat
     type(matrix), intent(inout) :: output
     integer, intent(in) :: latindx, start_row, end_row, start_col, end_col
@@ -1494,10 +1496,7 @@ contains
   !> @param imputmat1 1st matrix in dotprod.
   !> @param imputmat2 2nd matrix in dotprod.
   function lts_mat_dotprod(imputmat1, imputmat2) result(s)
-
-    use wlattice_domains, only: &
-         & lattice_domains_type, ltdom_getdomain, ltdom_init, ltdom_free
-
+    
     type(lmatrixp), intent(in) :: imputmat1, imputmat2
     real(realk) :: s
     type(lattice_domains_type) :: dom
@@ -1596,10 +1595,6 @@ contains
   !> @param imputmat1 1st matrix in dotprod.
   !> @param imputmat2 2nd matrix in dotprod.
   function lst_mat_add(imputmat1, c1, imputmat2, c2) result(res)
-
-    use wlattice_domains, only: &
-         & lattice_domains_type, ltdom_getdomain, ltdom_init, ltdom_free
-    use matrix_operations, only: mat_print  ! todo delete
 
     type(lmatrixp), intent(in) :: imputmat1, imputmat2
     real(realk), intent(in) :: c1, c2
@@ -1715,9 +1710,7 @@ contains
   !> @param llmat type(llmatrixp) X
   !> @param a 
   subroutine lts_daxpy_llmatrixp_to_lmatrixp (a, llmat, lmat)
-    use wlattice_domains, only: &
-         & lattice_domains_type, ltdom_getlayer, ltdom_init, ltdom_free
-    
+        
     implicit none
     
     type(lmatrixp), intent(in)     :: lmat
@@ -1799,10 +1792,6 @@ contains
   !> @param inputmat1 1st matrix in sum.
   !> @param inputmat2 2nd matrix in sum.
   subroutine lts_mat_daxpy(a, inputmat1, inputmat2)
-
-    use wlattice_domains, only: &
-         & lattice_domains_type, ltdom_getdomain, ltdom_init, ltdom_free
-    use matrix_operations, only: mat_print, mat_mul
 
     type(lmatrixp), intent(in) :: inputmat1
     type(lmatrixp), intent(inout) :: inputmat2
@@ -1911,10 +1900,7 @@ end subroutine
 !> @param lmatrixp to print.
 !> @param logical print unit.
 subroutine lts_mat_print(ltype, lpu)
-  use matrix_operations, only: mat_print
-  use wlattice_domains, only: &
-       lattice_domains_type, ltdom_init, ltdom_getdomain, ltdom_free
-  
+    
   type(lmatrixp), intent(inout) :: ltype
   integer, intent(in) :: lpu
   
@@ -1954,10 +1940,7 @@ end subroutine lts_mat_print
 !> @param lmatrixp to print.
 !> @param logical print unit.
 subroutine lts_llmatrixp_print(lltype, lpu)
-  use matrix_operations, only: mat_print
-    use wlattice_domains, only: &
-       lattice_domains_type, ltdom_init, ltdom_getdomain, ltdom_free
-  
+    
   type(llmatrixp), intent(inout) :: lltype
   integer, intent(in) :: lpu
   
@@ -2004,8 +1987,7 @@ end subroutine lts_llmatrixp_print
 !> @author KRL
 !> @date 2015
 function lts_mat_to_not_redundant(ltype, writetodisk) result(fullmat)
-  use wlattice_domains, only: &
-       & lattice_domains_type, ltdom_getdomain, ltdom_init, ltdom_free
+  
   type(lmatrixp), intent(in) :: ltype
   logical, intent(in), optional :: writetodisk
   type(lmatrixp) :: fullmat
@@ -2057,10 +2039,7 @@ end function lts_mat_to_not_redundant
 !> @date 2015
 !> @param ltype type(lmatrixp)
 subroutine lts_lmatrixp_to_matrix(ltype,fullmat,cutoff) !result(fullmat)
-  use matrix_operations, only : mat_insert_section, mat_print !todo for debug, to be removed
-  use wlattice_domains, only: &
-       & lattice_domains_type, ltdom_getlayer, ltdom_init, ltdom_free
-
+  
   type(lmatrixp), intent(inout) :: ltype
   type(matrix), intent(inout) :: fullmat
   integer, intent(in) :: cutoff
@@ -2168,10 +2147,7 @@ end subroutine lts_lmatrixp_to_matrix
 !> @date 2015
 !> @param ltype type(lmatrixp)
 subroutine lts_llmatrixp_to_matrix(ltype,fullmat,cutoff) !result(fullmat)
-  use matrix_operations, only : mat_insert_section, mat_print !todo for debug, to be removed
-  use wlattice_domains, only: &
-       & lattice_domains_type, ltdom_getlayer, ltdom_init, ltdom_free
-
+  
   type(llmatrixp), intent(inout) :: ltype
   type(matrix), intent(inout) :: fullmat
   integer, intent(in) :: cutoff
@@ -2284,10 +2260,7 @@ end subroutine lts_llmatrixp_to_matrix
 !> todo It might be a good idea to average over redundant elements 
 !> (more stable results ??)
 subroutine lts_matrix_to_lmatrixp(inputmat, ltype)
-  use matrix_operations, only : mat_section, mat_copy, mat_print
-  use wlattice_domains, only: &
-       & lattice_domains_type, ltdom_getlayer, ltdom_init, ltdom_free
-
+  
   type(matrix), intent(in)      :: inputmat
   type(lmatrixp), intent(inout) :: ltype
 
@@ -2382,12 +2355,7 @@ end subroutine
 
 ! fodo change name lts_write_full_to_disk
 subroutine dump_lmatrixp_to_disk(mat,natom,filename)
-
-	use wlattice_domains, only: &
-		& lattice_domains_type, ltdom_getdomain, ltdom_init, ltdom_free
-
-  use matrix_operations, only : mat_print
-  
+	  
 	type(lmatrixp), intent(inout)     :: mat
 	integer, intent(in)               :: natom
 	character(len=*), intent(in)     :: filename

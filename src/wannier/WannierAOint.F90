@@ -16,7 +16,8 @@ module wannier_ao_integrals
        mat_daxpy
   !use wannier_fmm, only: wannier_multipole_expan
   use typedef, only: &
-       typedef_setmolecules
+       typedef_setmolecules, &
+       print_moleculeinfo
   use molecule_type, only: &
        init_moleculeinfo, &
        copy_molecule, &
@@ -30,7 +31,8 @@ module wannier_ao_integrals
        ii_get_nucpot
   use typedeftype, only: &
        lssetting
-  use wlattice_domains, only: ltdom_init, &
+  use wlattice_domains, only: &
+       ltdom_init, &
        ltdom_free, &
        ltdom_getlayer, &
        lattice_domains_type, &
@@ -54,6 +56,12 @@ module wannier_ao_integrals
        timings_start, &
        timings_stop, &
        timings_type
+  use matrix_operations, only: &
+       mat_zero, &
+       mat_free, &
+       mat_print
+  use integralinterfacemod, only: &
+       ii_get_maxgabelm_screenmat
 #ifdef RUN_WANNIER_TESTS
   use wannier_test_module
 #endif
@@ -204,8 +212,6 @@ contains
   !> @date 2015
   function wcalc_nucattrc(lsset, maxgab, refcell, blat, nbast, timings, nfcutoffs, &
        & screening_thr, lupri, luerr) result(zmat)
-
-    use matrix_operations, only: mat_zero, mat_free
 
     integer, intent(in) :: nbast, nfcutoffs(3), lupri, luerr
     type(moleculeinfo), intent(in) :: refcell
@@ -403,8 +409,6 @@ contains
   function w_init_maxgab(lsset, refcell, blat, nbast, timings, screening_thr, &
        & lupri, luerr)
 
-    use integralinterfacemod, only: ii_get_maxgabelm_screenmat
-
     integer, intent(in) :: lupri, luerr, nbast
     type(lssetting), intent(inout) :: lsset
     type(moleculeinfo), intent(in) :: refcell
@@ -508,12 +512,6 @@ contains
   !> @param lupri
   !> @param luerr
   function wcalc_smat(lsset, refcell, blat, nbast, nlayers, timings, screening_thr, lupri, luerr)
-
-    use lattice_storage, only: lts_print
-    use wlattice_domains, only: ltdom_init, ltdom_free, ltdom_getlayer, &
-         & lattice_domains_type, ltdom_getdomain
-    use matrix_operations, only: mat_print
-    use typedef, only: print_moleculeinfo
 
     integer, intent(in) :: lupri, luerr, nbast, nlayers
     real(realk), intent(in) :: screening_thr

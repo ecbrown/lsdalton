@@ -42,7 +42,9 @@ module wannier_bandstructure_tools
        mat_dotproduct, &
        mat_abs_max_elm, &
        mat_trans, &
-       mat_dsyev
+       mat_dsyev, &
+       mat_add, &
+       mat_print
   use integralinterfacemod, only: &
        ii_get_coulomb_mat, &
        ii_get_exchange_mat 
@@ -69,6 +71,7 @@ contains
   !> @param npoints Number of sample points in path
   subroutine wannier_bandstructure_get_k_path(kpoint_begin, kpoint_end,npoints,&
   & kpoint_path)
+
     real(realk), intent(in)       :: kpoint_begin(3), kpoint_end(3)
     integer, intent(in)           :: npoints
     real(realk), intent(inout), dimension(3, npoints) :: kpoint_path
@@ -102,8 +105,7 @@ contains
   !> @param kpath_resolution The # of intermediate samplings between kpoints
   subroutine wannier_bandstructure_sample_kspace(mos, nbast, aoint, fmmt, refcell, &
        & lsset, wconf, timings, lupri, luerr, dens, kpoints, kpath_resolution)
-    use matrix_operations, only: mat_zero, mat_add, mat_init, mat_print
-    
+       
     integer, intent(in) :: nbast, lupri, luerr
     type(moleculeinfo), intent(in)      :: refcell
     type(lssetting), intent(inout)      :: lsset
