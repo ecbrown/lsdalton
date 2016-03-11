@@ -319,13 +319,13 @@ contains
       endif
 
       call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
-         & vovo,lrt1,loc,solver_job, p2=t1f, p4=t2f, p8=mp2_amp, vovo_supplied=DECinfo%use_pnos, frag=frag )
+         & vovo,lrt1,loc,solver_job, p2=t1f, p4=t2f, p8=mp2_amp, frag=frag )
 
       if(DECinfo%use_pnos) call tensor_free( mp2_amp )
 
       if(DECinfo%CCSDmultipliers)then
          call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
-            & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p4=m2f, p6=t1f, p8=t2f,vovo_supplied=.true., frag=frag )
+            & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p4=m2f, p6=t1f, p8=t2f, frag=frag )
       endif
 
       ! Calculate CC eigenvalues if requested
@@ -1253,7 +1253,7 @@ subroutine mp2_solver_frag(frag,RHS,t2,rhs_input,mp2_energy)
 
    call ccsolver_fort_interface(MODEL_MP2,frag%Co,frag%Cv,frag%fock,nb,&
       & no,nv, frag%mylsitem,DECinfo%PL,e,RHS,.false.,local,SOLVE_AMPLITUDES,frag=frag,&
-      & vovo_supplied = rhs_input, p4=t2)
+      &  p4=t2)
 
    if(present(mp2_energy)) mp2_energy = e
 
@@ -1349,7 +1349,7 @@ subroutine mp2_solver_mol(mol,mls,RHS,t2,rhs_input,mp2_energy)
    end if
 
    call ccsolver_fort_interface(MODEL_MP2,Co,mol%Cv%p%p,mol%fock%p%p,nb,no,nv,mls,DECinfo%PL,&
-      & e,RHS,.false.,local,SOLVE_AMPLITUDES, vovo_supplied=rhs_input, p4=t2)
+      & e,RHS,.false.,local,SOLVE_AMPLITUDES, p4=t2)
 
    if(present(mp2_energy)) mp2_energy = e
 
@@ -2010,13 +2010,16 @@ end subroutine mp2_solver_mol
 ! nb,no,nv    : number of atomic, occupied and virtual orbitals respectively
 ! mylsitem    : the typical lsitem structure
 ! ccPrintLevel: print level (might be removed due to DECinfo%PL)
-! fragment_job: specify whether it is a fragment job or a full calc
+! frag:         specify whether it is a fragment job or a full calc, if the
+!               fragment is present it is a fragment job
 ! longrange_singles : the longrange singles correction for the fock matrix on input
 ! local       : boolean which steers whether everything should be treated locally
+! JOB         : job is either SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO or
+!               SOLVE_MULTIPLIERS. Different input is expected with each of
+!               these for the parameters p1...
 !
 ! INPUT AND/OR OUTPUT:
 ! VOVO        : mo-integral WITHOUT T1 trafo on output
-! vovo_supplied : does the VOVO contain the desired integrals or is it an empty containter, t
 ! p1,p2 ...   : parameter sets for input and output
 !
 ! OUTPUT:
@@ -2024,7 +2027,7 @@ end subroutine mp2_solver_mol
 !> \author Patrick Ettenhuber (heavily adapted version from Marcin)
 subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       & mylsitem,ccPrintLevel,ccenergy,VOVO,longrange_singles,local,JOB, &
-      & frag,vovo_supplied,p1,p2,p3,p4,p5,p6,p7,p8)
+      & frag,p1,p2,p3,p4,p5,p6,p7,p8)
 
    implicit none
 
@@ -2062,7 +2065,6 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    !final parameters 
    type(tensor), intent(inout), optional     :: p1,p2,p3,p4
    type(decfrag), intent(inout), optional    :: frag
-   logical, intent(in), optional             :: vovo_supplied
 
    type(tensor) :: Co, Cv, fock, t1fock, yo, xv
    logical :: bg
@@ -2282,14 +2284,20 @@ end subroutine get_RHS_for_model_and_job
 ! begin implementing new features with setting local=.true. at the beginning
 ! and running without .spawn_comm_procs in the **CC input section. On
 ! INPUT:
+! ccmodel     : the coupled cluster model
 ! Co_i, Cv_i  : the occupied and virtual orbital transformation coefficients
 ! fock        : the ao fock matrix
-! nb,no,nv    : number of atomic, occupied and virtual orbitals respectively
 ! mylsitem    : the typical lsitem structure
 ! ccPrintLevel: print level (might be removed due to DECinfo%PL)
-! fragment_job: specify whether it is a fragment job or a full calc
+! frag:         specify whether it is a fragment job or a full calc, if the
+!               fragment is present it is a fragment job
 ! longrange_singles : the longrange singles correction for the fock matrix on input
+! RHS_i       : The input right hand sides for the coupled set of equations
+!               to solve
 ! local       : boolean which steers whether everything should be treated locally
+! JOB         : job is either SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO or
+!               SOLVE_MULTIPLIERS. Different input is expected with each of
+!               these for the parameters p1...
 !
 ! INPUT AND/OR OUTPUT:
 ! VOVO        : mo-integral WITHOUT T1 trafo on output, if allocated it is
