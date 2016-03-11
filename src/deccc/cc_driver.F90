@@ -2381,7 +2381,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    real(realk)            :: mem_o2v2, MemFree
    integer                :: ii, jj, aa, bb, cc, old_iter, nspaces, os, vs, counter
    logical                :: restart, restart_from_converged,collective,use_singles,use_doubles
-   logical                :: vovo_avail, trafo_vovo, bg_was_init, bg
+   logical                :: vovo_avail, bg_was_init, bg
    logical                :: trafo_p1_in, trafo_p1_out
    logical                :: trafo_p2_in, trafo_p2_out
    logical                :: trafo_p3_in, trafo_p3_out
@@ -2562,56 +2562,9 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       call lsquit("ccsolver: need to use singles and/or doubles",DECinfo%output)
    end if
 
-   ! These need to be optimized outside
-   !vs = tensor_get_tdim_idx(RHS_i(RHSdoubles_idx),1)
-   !os = tensor_get_tdim_idx(RHS_i(RHSdoubles_idx),2)
-   call ccdriver_set_tensor_segments_and_alloc_workspace(MyLsitem,nb,no,nv,os,vs,local,saferun,use_singles,JOB,ccmodel,bg_was_init)
-   bg = mem_is_background_buf_init()
-   bg_was_init = .false.
-
-   ! dimension vectors
-   occ_dims   = [nb,no]
-   virt_dims  = [nb,nv]
-   ao2_dims   = [nb,nb]
-   ampl4_dims = [nv,nv,no,no]
-   ampl2_dims = [nv,no]
-
-   ! initialize T1 matrices and fock transformed matrices for CC pp,pq,qp,qq
-   if(use_singles)then
-      call tensor_minit(yo, occ_dims, local=local, Ttype=TT_DenseTensor, bg=bg, label = 'ccsol_yo')
-      call tensor_minit(xv, virt_dims,local=local, Ttype=TT_DenseTensor, bg=bg, label = 'ccsol_xv' )
-   end if
-
-   ! allocate things
-   if(use_singles) then
-      call mem_alloc( t1,     DECinfo%ccMaxIter )
-      call mem_alloc( omega1, DECinfo%ccMaxIter )
-
-      do i=1,DECinfo%ccMaxDIIS
-         call tensor_minit(t1(i), ampl2_dims, local=local, Ttype=TT_DenseReplicatedTensor, &
-            &bg=bg, label="SinglesAmp" )
-      enddo
-   end if
-
-   if (use_doubles) then
-
-      call mem_alloc( t2,     DECinfo%ccMaxDIIS )
-      call mem_alloc( omega2, DECinfo%ccMaxDIIS )
-
-      do i=1,DECinfo%ccMaxDIIS
-         call tensor_minit(t2(i), ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, &
-            &tdim=[vs,vs,os,os], bg=bg, label="DoublesAmp" )
-      enddo
-
-   end if
-
-
-   call tensor_minit( t1fock, ao2_dims, local=local, Ttype=atype , bg=bg,&
-      & label='ccsol_t1fock' )
-
 
    !set job related
-   select case(JOB)
+   JobSpecificSettings: select case(JOB)
    case(SOLVE_AMPLITUDES)
 
       use_pnos        = .false.
@@ -2656,7 +2609,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
    case default
       call lsquit("ERROR(ccsolver_par):unknown jobid",-1)
-   end select
+   end select JobSpecificSettings
 
  
    if( DECinfo%ccsolver_overwrite_prec )then
@@ -2665,26 +2618,57 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       prec_in_b = DECinfo%use_preconditioner_in_b
    endif
 
-   vovo_avail = .false.
-   trafo_vovo = .false.
-   if(present(vovo_supplied)) vovo_avail = vovo_supplied
+   ! These need to be optimized outside
+   !vs = tensor_get_tdim_idx(RHS_i(RHSdoubles_idx),1)
+   !os = tensor_get_tdim_idx(RHS_i(RHSdoubles_idx),2)
+   call ccdriver_set_tensor_segments_and_alloc_workspace(MyLsitem,nb,no,nv,os,vs,local,saferun,use_singles,JOB,ccmodel,bg_was_init)
+   bg = mem_is_background_buf_init()
+   !bg_was_init = .false.
 
-   if(vovo_avail)then
-
-      if(.not.tensor_is_initialized(VOVO))then
-         call lsquit("ERROR(ccsolver_par): input specified that vovo was&
-         & supplied, but vovo is not initialized",-1)
-      endif
-      if(tensor_is_TiledDistributed(VOVO) .and.(tensor_get_tdim_idx(VOVO,1)/=vs .or. tensor_get_tdim_idx(VOVO,2)/=os))then
-         call lsquit("ERROR(ccsolver_par): distribution of VOVO not fit for solver",-1)
-      endif
-
-      trafo_vovo = .true.
-
-   endif
+   ! dimension vectors
+   occ_dims   = [nb,no]
+   virt_dims  = [nb,nv]
+   ao2_dims   = [nb,nb]
+   ampl4_dims = [nv,nv,no,no]
+   ampl2_dims = [nv,no]
+   vovo_avail = tensor_is_initialized(VOVO)
 
    if(DECinfo%PL>1)call time_start_phase(PHASE_work, at = time_work, ttot = t_init, twall = time_prec1,&
       &labelttot = 'CCSOL: Init :', output = DECinfo%output)
+
+   ! initialize T1 matrices and fock transformed matrices for CC and singles
+   ! amplitudes and residual
+   if(use_singles)then
+
+      call tensor_minit(yo, occ_dims, local=local, Ttype=TT_DenseTensor, bg=bg, label = 'ccsol_yo')
+      call tensor_minit(xv, virt_dims,local=local, Ttype=TT_DenseTensor, bg=bg, label = 'ccsol_xv' )
+
+      call mem_alloc( t1,     DECinfo%ccMaxIter )
+      call mem_alloc( omega1, DECinfo%ccMaxIter )
+
+      do i=1,DECinfo%ccMaxDIIS
+         call tensor_minit(t1(i), ampl2_dims, local=local, Ttype=TT_DenseReplicatedTensor, &
+            &bg=bg, label="SinglesAmp" )
+      enddo
+
+   end if
+
+   ! initialize doubles amplitudes and residuals
+   if (use_doubles) then
+
+      call mem_alloc( t2,     DECinfo%ccMaxDIIS )
+      call mem_alloc( omega2, DECinfo%ccMaxDIIS )
+
+      do i=1,DECinfo%ccMaxDIIS
+         call tensor_minit(t2(i), ampl4_dims, local=local, Ttype=TT_TiledDistributedTensor, &
+            &tdim=[vs,vs,os,os], bg=bg, label="DoublesAmp" )
+      enddo
+
+   end if
+
+
+   if( use_singles) call tensor_minit( t1fock, ao2_dims, local=local, Ttype=atype , bg=bg, label='ccsol_t1fock' )
+
 
    ! go to a (pseudo) canonical basis
    ! --------------------------------
@@ -2748,7 +2732,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    if(trafo_p6_in) call ccsolver_trafo_basis(Uo,Uv,p6,.true.)
    if(trafo_p7_in) call ccsolver_trafo_basis(Uo,Uv,p7,.true.)
    if(trafo_p8_in) call ccsolver_trafo_basis(Uo,Uv,p8,.true.)
-   if(trafo_vovo)  call ccsolver_trafo_basis(Uo,Uv,VOVO,.true.)
+   if(vovo_avail)  call ccsolver_trafo_basis(Uo,Uv,VOVO,.true.)
 
    if(fragment_job.and.use_pnos)then
       call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,vv=frag%VirtMat,oo=frag%OccMat)
@@ -2756,7 +2740,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
    ! Get the T1 transformation outside of the iterations when the multipliers
    ! are to be obtained since the singles amplitudes do not change anymore
-   if(JOB==SOLVE_MULTIPLIERS)then
+   if( JOB==SOLVE_MULTIPLIERS .and. use_singles )then
       call get_t1_matrices(MyLsitem,p6,Co,Cv,yo,xv,fock,t1fock,.true.)
    endif
 
@@ -2768,14 +2752,29 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    !Get OVOV integrals from non-T1 transformed VOVO integrals or generate
    !----------------------------------------------------------------------
    if (use_doubles) then
+
       call tensor_minit(iajb, [no,nv,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,vs,os,vs], bg=bg )
 
       if(.not.vovo_avail)then
+
          call tensor_zero(iajb)
          call get_mo_integral_par( iajb, Co, Cv, Co, Cv, mylsitem, intspec, local )
+
       else
+         ! Check external VOVO (no T1 trafo present!!)
+         if( nv/=tensor_get_dims_idx(VOVO,1).or.no/=tensor_get_dims_idx(VOVO,2) )then
+            call lsquit("ERROR(ccsolver): the external VOVO is allocated but cannot be used 1",6)
+         endif
+         if( .not. tensor_is_Dense(VOVO) )then
+            if( vs/=tensor_get_tdim_idx(VOVO,1).or.os/=tensor_get_tdim_idx(VOVO,2) )then
+               call lsquit("ERROR(ccsolver): the external VOVO is allocated but cannot be used 2",6)
+            endif
+         endif
+
+         ! Use external VOVO
          call tensor_cp_data(VOVO, iajb, order = [2,1,4,3])
          call tensor_free(VOVO)
+
       endif
    end if
 
@@ -2869,9 +2868,11 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
             select case( JOB )
             case( SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO)
                call get_t1_matrices(MyLsitem,t1(iter_idx),Co,Cv,yo,xv,fock,t1fock,.true.)
+            case( SOLVE_MULTIPLIERS )
+               ! Do nothing, the t1fock matrix and the yo and xv have been initialized
             end select
-         else
-            call tensor_cp_data(fock,t1fock)
+         !else
+         !   call tensor_cp_data(fock,t1fock)
          end if
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_t1_trafo, &
@@ -3179,7 +3180,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       call mem_dealloc( fvirt )
    end if
 
-   call tensor_free(t1fock)
+   if( use_singles) call tensor_free(t1fock)
 
    ! remove rest of the singles amplitudes and residuals
 
@@ -3602,10 +3603,12 @@ subroutine ccdriver_set_tensor_segments_and_alloc_workspace(MyLsitem,nb,no,nv,os
    ! allocate the buffer in the background
    use_bg      = DECinfo%use_bg_buffer
    bg_was_init = mem_is_background_buf_init()
+   print *,"BG was initialized",bg_was_init
 
    if(use_bg)then
 
-      bytes_to_alloc = int(DECinfo%bg_memory*1024.0**3, kind=8)
+      bytes_to_alloc = int(DECinfo%bg_memory*(1024.0**3), kind=8)
+
       if( bg_was_init )then
          if( .not. local )then
 #ifdef VAR_MPI
@@ -3643,7 +3646,7 @@ subroutine ccdriver_dealloc_workspace(saferun,local,bg_was_init)
 #endif
 
    ! deallocate the buffer in the background
-   use_bg = DECinfo%use_bg_buffer.and..not.saferun
+   use_bg = DECinfo%use_bg_buffer
 
    if(use_bg)then
 

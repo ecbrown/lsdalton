@@ -302,6 +302,7 @@ contains
 
        case('.BG_MEMORY') 
           read(input,*) DECinfo%bg_memory           
+          print *,"defined", DECinfo%bg_memory,(DECinfo%bg_memory*(1024**3))/8
 
        case('.USE_SYS_MEM_INFO') 
           DECinfo%use_system_memory_info = .true.
