@@ -2127,7 +2127,7 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    ! The RHS is freed in the ccsolver! If you want to use it after the solver
    ! you will need to adapt the solver accordingly
    call ccsolver(ccmodel,Co,Cv,fock,mylsitem,ccPrintLevel,ccenergy,RHS,VOVO,longrange_singles,local,JOB, &
-      & frag=frag,vovo_supplied=vovo_supplied,p1=p1,p2=p2,p3=p3,p4=p4,p5=p5,p6=p6,p7=p7,p8=p8)
+      & frag=frag,p1=p1,p2=p2,p3=p3,p4=p4,p5=p5,p6=p6,p7=p7,p8=p8)
 
    call tensor_deassoc(fock)
    call tensor_free(Cv)
