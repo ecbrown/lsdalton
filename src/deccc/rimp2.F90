@@ -333,9 +333,14 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       IF(noccEOS*noccEOS*nLaplace .GT. nocc*nocc)THEN
          PerformLaplace = .TRUE.
       ELSE
-         PerformLaplace = .FALSE.
-         IF(DECinfo%PL>0)THEN
-            WRITE(DECinfo%output,'(4X,A)')'Deactivating Laplace Transformation'
+         IF(DECinfo%RIMP2_ForceLaplace)THEN
+            PerformLaplace = .TRUE.
+         ELSE
+            PerformLaplace = .FALSE.
+            IF(DECinfo%PL>0)THEN
+               WRITE(DECinfo%output,'(4X,A)') &
+                    & 'Deactivating Laplace Transformation'
+            ENDIF
          ENDIF
       ENDIF
    ELSE
