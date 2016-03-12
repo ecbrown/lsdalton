@@ -3633,6 +3633,26 @@ end function max_batch_dimension
        do i=1,njobs
           jobs%comm_gl_master_time(i) = 0.0E0_realk
        enddo
+    else
+       nullify(jobs%atom1)
+       nullify(jobs%atom2)
+       nullify(jobs%jobsize)
+       nullify(jobs%jobsdone)
+       nullify(jobs%dofragopt)
+       nullify(jobs%esti)
+       nullify(jobs%nslaves)
+       nullify(jobs%nocc)
+       nullify(jobs%nvirt)
+       nullify(jobs%nbasis)
+       nullify(jobs%nauxbasis)
+       nullify(jobs%ntasks)
+       nullify(jobs%flops)
+       nullify(jobs%LMtime)
+       nullify(jobs%commt)
+       nullify(jobs%workt)
+       nullify(jobs%idlet)
+       nullify(jobs%gpu_flops)
+       nullify(jobs%comm_gl_master_time)
     end if
 
   end subroutine init_joblist

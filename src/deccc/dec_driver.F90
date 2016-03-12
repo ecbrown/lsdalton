@@ -505,7 +505,7 @@ contains
              call read_fragment_energies_for_restart_driver(nfrags,FragEnergies,jobs,esti)
           end if
        end if
-       if(DECinfo%only_n_frag_jobs > 0)then
+       if(DECinfo%only_n_frag_jobs > 1)then
           do i=1,size(jobs%jobsdone)
              jobs%jobsdone(i)  = .false.
           enddo
