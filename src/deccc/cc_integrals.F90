@@ -1289,8 +1289,6 @@ contains
     ! Begin the loop over gamma batches
     !**********************************
 
-    print *,"called",nbatchesGamma,nbatchesAlpha
-
     BatchGamma: do gammaB = 1,nbatchesGamma            ! batches of AO batches
        IF(DECinfo%useIchor)THEN
           dimGamma = AOGammabatchinfo(gammaB)%dim         ! Dimension of gamma batch
@@ -2363,14 +2361,13 @@ contains
 
   end subroutine unpack_gmo
 
-  subroutine get_mo_integral_par(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,INTSPEC,local,collective)
+  subroutine get_mo_integral_par(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,INTSPEC,local)
     implicit none
     type(tensor),intent(inout)  :: integral
     type(tensor),intent(inout)  :: trafo1,trafo2,trafo3,trafo4
     type(lsitem), intent(inout) :: mylsitem
     character, intent(inout)    :: INTSPEC(5)
-    logical, intent(in) :: local
-    logical, intent(inout) :: collective
+    logical, intent(in)    :: local
     !Integral stuff
     logical :: save_cs_screen, save_ps_screen
     integer :: alphaB,gammaB,dimAlpha,dimGamma
@@ -2438,6 +2435,7 @@ contains
     real(realk) :: time_c_min, time_c_max
     real(realk) :: time_i_min, time_i_max
     integer(kind=ls_mpik),pointer :: req(:)
+    logical :: collective
 #ifdef VAR_MPI
     integer(kind=ls_mpik), parameter :: mode = MPI_MODE_NOCHECK
 #endif
@@ -2529,7 +2527,7 @@ contains
 #ifdef VAR_MPI
     if(master)then
        call time_start_phase( PHASE_COMM )
-       if(.not.local)call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,collective)
+       if(.not.local)call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem)
        call time_start_phase( PHASE_WORK )
     endif
 #endif
@@ -3951,11 +3949,9 @@ subroutine get_mo_integral_par_slave()
   implicit none
   type(tensor) :: integral,trafo1,trafo2,trafo3,trafo4
   type(lsitem) :: mylsitem
-  logical :: c
   character :: is(5)
 
-
-  call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,c)
+  call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem)
 
   ! Set integral info
   ! *****************
@@ -3971,7 +3967,7 @@ subroutine get_mo_integral_par_slave()
      is = ['R','R','R','R','C'] 
   endif
 
-  call get_mo_integral_par(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,is,.false.,c)
+  call get_mo_integral_par(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,is,.false.)
   call ls_free(mylsitem)
 
 end subroutine get_mo_integral_par_slave

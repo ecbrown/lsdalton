@@ -630,8 +630,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
 
 
-
-
   subroutine ccsd_residual_wrapper(ccmodel,omega2,t2,&
              & fock,t1fock,iajb,no,nv,xo,xv,yo,yv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up,&
              & MOinfo,mo_ccsd,pno_cv,pno_s,nspaces,iter,local,use_pnos,rest,frag)
@@ -766,6 +764,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     call tensor_free( pqfock )
     call tensor_free( qpfock )
     call tensor_free( qqfock )
+
+    ! subtract the pure, non-t1 transformed gaibj integral here, since it is
+    ! added in the solver again
+    call tensor_add(omega2,-1.0E0_realk,iajb,order=[3,1,4,2])
+
 
  end subroutine ccsd_residual_wrapper
 
@@ -2692,7 +2695,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      else
         govov => govovinp
      endif
-
 
      call time_start_phase(PHASE_COMM, at = time_intloop_idle, twall = commtime )
 
