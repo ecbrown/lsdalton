@@ -178,7 +178,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    if (DECinfo%do_lofex) then
       ! not interested in energy: call with job=1
       call get_Yinter_and_I_contribution(nx,nb,no,nv,bdim,Bvo,fov,eocc,evir,omega1,w1,w2,job=1, &
-      & ecorr=ecorr,t1=t1tmp,Bov=Bov,Yinter=Yinter)
+      & t1=t1tmp,Bov=Bov,Yinter=Yinter)
    else
       ! call with job=2 to get correlation energy
       call get_Yinter_and_I_contribution(nx,nb,no,nv,bdim,Bvo,fov,eocc,evir,omega1,w1,w2,job=2, &
@@ -698,8 +698,7 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,mylsitem,first)
    integer :: w1size, w2size, bdim
    integer :: i,j,a,b,ii,jj
    real(realk) :: div, mem
-   integer :: pl
-   logical :: dbg, dbg2
+   logical :: dbg, dbg2, time
 
    ! Timings
    real(realk) :: dtw, ttot
@@ -723,7 +722,6 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,mylsitem,first)
    ! DBG 
    dbg = .false.
    dbg2 = .false.
-   pl = DECinfo%PL
    nx = mylsitem%input%molecule%nbastAUX
    nm = no + nv
 
@@ -740,6 +738,8 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,mylsitem,first)
    master        = (myrank == infpar%master)
    slaves = (nnodes>1)
 #endif
+   ! print timings?
+   time = (DECinfo%PL>0).and.master
 
 
    ! Waking up Slaves and communicate data
@@ -767,7 +767,13 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,mylsitem,first)
 
    ! Get three center integrals
    ! --------------------------
-   call time_start_phase(PHASE_WORK)
+   if (time) then
+      write(tlabel,'(a)') "RI-CCS: Initialization + MPI comm"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   else
+      call time_start_phase(PHASE_WORK)
+   end if
+   ! TODO: Use MPI IO to read integrals from file in all but the first iteration
    !funit = -1
    !filename = "riccs_Bint.restart"
    !if (first) then 
@@ -809,6 +815,10 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,mylsitem,first)
    !   call lsclose(funit,'KEEP')
    !end if
 
+   if (time) then
+      write(tlabel,'(a)') "RI-CCS: Get integrals"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
    ! Allocate working arrays and find out batch size
    ! -----------------------------------------------
@@ -869,6 +879,10 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,mylsitem,first)
    ! sigma1[a,i] <= sum_mu Cv[mu,a]^T w1[mu,i]
    call dgemm('t','n',nv,no,nb,1.0E0_realk,Cv,nb,w1,nb,0.0E0_realk,sigma1%elm1,nv)
 
+   if (time) then
+      write(tlabel,'(a)') "RI-CCS: Get b1-Fock Matrix"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
    ! Perform reduction if required and send slaves home
    ! --------------------------------------------------
@@ -898,6 +912,11 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,mylsitem,first)
    end do
 
 
+   if (time) then
+      write(tlabel,'(a)') "RI-CCS: Get last part of vector"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
+
    ! Finalization
    ! ------------
    call mem_dealloc(interQ)
@@ -908,7 +927,7 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,mylsitem,first)
    ! integral stuff
    call mem_dealloc(Bint)
 
-   if (pl>0) then
+   if (time) then
       write(tlabel,'(a)') "RI-CCS: Total time in residual"
       call time_start_phase(PHASE_WORK,ttot=ttot,labelttot=tlabel)
    end if

@@ -133,7 +133,7 @@ public :: dec_time_evaluate_efficiency_frag, &
      & get_num_of_pair_fragments, SD_dotproduct, max_batch_dimension, &
      & print_atomic_fragment_energies_mod, collect_MO_coeff_in_one_matrix_from_real, &
      & collect_MO_coeff_in_one_matrix, partition_MO_coeff_into_two_matrices, &
-     & transform_rsp_eigenvecs
+     & transform_exc_vec_tdscf
 
 contains
 !> \brief Get maximum batch dimension encountered in integral program.
@@ -6442,7 +6442,7 @@ end function max_batch_dimension
   !> \brief:  Transform TDSCF eigenvectors to mixed orbital space used in lofex
   !> \author: Pablo Baudin
   !> \date:   Jan 2016
-  subroutine transform_rsp_eigenvecs(nb,no,nv,D,S,C,ix,exc)
+  subroutine transform_exc_vec_tdscf(nb,no,nv,D,S,C,ix,exc)
 
      implicit none
 
@@ -6472,6 +6472,7 @@ end function max_batch_dimension
         call mem_alloc(eivec,ix)
 
         ! Read AO eigenvectors from disk
+        funit = -1
         call lsopen(funit,filename,'unknown','unformatted')
         rewind(funit)
         do i=1,ix ! from rsp_eigenvecs
@@ -6534,7 +6535,7 @@ end function max_batch_dimension
      end if
 
 
-  end subroutine transform_rsp_eigenvecs
+  end subroutine transform_exc_vec_tdscf
 
   ! This is a copy of util_scriptPx from rsp_utilities 
   ! to avoid dependency problems

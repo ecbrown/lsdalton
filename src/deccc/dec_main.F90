@@ -490,7 +490,7 @@ contains
   ! spaces required to describe a given excitation energy.
   ! We then solve the amplitude and eigenvalue problem in the minimal
   ! space and repeat with increased orbital spaces until convergence.
-  subroutine lofex_driver(ls,config,restart,D,F,S)
+  subroutine lofex_driver(ls,config,restart,F,D,S)
 
      implicit none
 
@@ -505,10 +505,59 @@ contains
 
      ! Local variables
      type(fullmolecule) :: molecule
-     type(Matrix) :: NTLMO
+     type(Matrix) :: NTLMO, CMO
      real(realk) :: dummy_ener
      real(realk), pointer :: exc_array(:,:), ove_array(:), hack_array(:)
-     integer :: iexc, nexc, nc, no, nv, nx, nb
+     integer :: iexc, nexc, nc, no, nv, nx, nb, funit
+     logical :: do_ccs
+
+
+     nb = get_num_basis_functions(ls)
+
+     ! Check how NTOs and starting guess should be calculated
+     ! ------------------------------------------------------
+     do_ccs = .true.
+     if (config%response%tasks%getNTOs) then
+        if (config%decomp%cfg_rsp_nexcit == DECinfo%ccresp%nexcit) then
+           write(DECinfo%output,*) "LOFEX: NTOs and starting guess generated from TD-SCF"
+           do_ccs = .false.
+        else
+           write(DECinfo%output,*) "WARNING: Inconsistent input between TD-SCF and LoFEx"
+           write(DECinfo%output,*) "WARNING: NTOs and starting get will be generated from CCS"
+           do_ccs = .true.
+        end if
+     else
+        write(DECinfo%output,*) "LOFEX: NTOs and starting guess generated from CCS"
+        do_ccs = .true.
+     end if
+
+
+     ! Get CCS excitation energies and vectors (on disk)
+     ! -------------------------------------------------
+     if (do_ccs) then
+        call lsquit("LoFEx not working with CCS yet",DECinfo%output)
+        DECinfo%full_molecular_cc = .true.
+        DECinfo%do_lofex = .false.
+        DECinfo%use_singles=.true. 
+        DECinfo%NO_MO_CCSD  = .true.
+        DECinfo%ccmodel = MODEL_RICCS
+        DECinfo%ccresp%print_eigenvecs = .true.
+        call mat_init(CMO,nb,nb)
+        call lsopen(funit,'cmo_orbitals.u','OLD','UNFORMATTED')
+        call mat_read_from_disk(funit,CMO,.true.)
+        call lsclose(funit,'KEEP')
+        if (restart) then
+           ! do nothing and assume CCS file is present
+           !call dec_main_prog_file(ls,config)
+        else
+           funit = -1
+           call dec_main_prog_input(ls,config,F,D,CMO,dummy_ener)
+        end if
+        DECinfo%ccmodel = MODEL_RICC2
+        DECinfo%full_molecular_cc = .false.
+        DECinfo%do_lofex = .true.
+        DECinfo%ccresp%print_eigenvecs = .false.
+     end if
 
 
      ! Initialization
@@ -519,13 +568,11 @@ contains
      no = molecule%nocc
      nv = molecule%nvirt
      nx = molecule%nMO
-     nb = molecule%nbasis
      nexc = DECinfo%ccresp%nexcit
 
      call mem_alloc(exc_array,nexc,2)
      call mem_alloc(ove_array,nexc)
      call mat_init(NTLMO,nb,nx)
-
 
      ! Loop over required excitation energies
      ! --------------------------------------
@@ -534,8 +581,8 @@ contains
 
         ! Generate mixed orbital space from NTOs and LMOs
         ! -----------------------------------------------
-        call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,NTLMO, &
-           & restart,ls,config)
+        call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,NTLMO,CMO, &
+           & restart,do_ccs,exc_array(iexc,1),ls,config)
 
   
         ! MO Fock matrix and MO coef in molecule structure
@@ -552,8 +599,10 @@ contains
         call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
         call GetDistances(molecule,ls,DECinfo%output) 
 
-        ! Read TDHF/CIS eigenvectors and transform to local basis for starting guess
-        call transform_rsp_eigenvecs(nb,no,nv,D,S,NTLMO,iexc,exc_array(iexc,1))
+        if (.not.do_ccs) then
+           ! Read TDHF eigenvectors and transform to local basis for starting guess
+           call transform_exc_vec_tdscf(nb,no,nv,D,S,NTLMO,iexc,exc_array(iexc,1))
+        end if
 
 
         !==============================================================================!
@@ -604,6 +653,7 @@ contains
      ! Delete molecule structure
      call molecule_finalize(molecule,.true.,free_lofex=.true.)
      call mat_free(NTLMO)
+     if (do_ccs) call mat_free(CMO)
 
   end subroutine lofex_driver
 
@@ -614,8 +664,8 @@ contains
   !
   !> \author: Pablo Baudin
   !> \date:   Feb. 2016
-  subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,NTLMO, &
-     & restart,ls,config)
+  subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,NTLMO,CMO, &
+        & restart,do_ccs,omega,ls,config)
 
      implicit none
 
@@ -623,10 +673,14 @@ contains
      integer, intent(in) :: iexc
      !> number of core, occupied, virtual and atomic orbitals
      integer, intent(in) :: nc,no,nv,nx,nb
-     !> mixed orbital space matrix
-     type(Matrix) :: NTLMO
+     !> mixed orbital space matrix and CMO
+     type(Matrix) :: NTLMO, CMO
      !> Restarting from HF and response 
      logical, intent(in) :: restart
+     !> Use vector to get NTOs
+     logical, intent(in) :: do_ccs
+     !> CCS excitation energy (output)
+     real(realk), intent(inout) :: omega
      !> Integral settings
      type(lsitem), intent(inout) :: ls
      !> General configuration settings
@@ -667,20 +721,27 @@ contains
      if (.not. read_lofex) then
       
       
-        ! Read natural transition orbitals (NTO) from disk.
-        ! -------------------------------------------------
-        funit = -1
-        write(filename,'(a,i3.3,a)') 'nto',iexc,'_orbitals.restart'
-        inquire(file=filename,exist=exists)
-        if (exists) then
-           call lsopen(funit,filename,'unknown','unformatted')
-           call read_64bit_to_int(funit,nsv)
-           call mem_alloc(sv,nsv)
-           read(funit) sv
-           call mat_read_from_disk(funit,NTLMO)
-           call lsclose(funit,'KEEP')
+        if (do_ccs) then
+           ! Generate NTOs from CCS response vector
+           ! --------------------------------------
+           call get_ntos_from_cc_rsp_vectors(iexc,nc,no,nv,nb,nsv,sv,omega,NTLMO,CMO)
+
         else
-           call lsquit("LoFEx requires NTOs to be on disk!",output)
+           ! Read natural transition orbitals (NTO) from disk.
+           ! -------------------------------------------------
+           funit = -1
+           write(filename,'(a,i3.3,a)') 'nto',iexc,'_orbitals.restart'
+           inquire(file=filename,exist=exists)
+           if (exists) then
+              call lsopen(funit,filename,'unknown','unformatted')
+              call read_64bit_to_int(funit,nsv)
+              call mem_alloc(sv,nsv)
+              read(funit) sv
+              call mat_read_from_disk(funit,NTLMO)
+              call lsclose(funit,'KEEP')
+           else
+              call lsquit("LoFEx requires NTOs to be on disk!",output)
+           end if
         end if
       
       
@@ -726,6 +787,9 @@ contains
         call lsopen(funit,filename,'unknown','unformatted')
         call mat_write_to_disk(funit,NTLMO)
         call lsclose(funit,'KEEP')
+
+        ! transform CCS vector to new basis
+        ! ---------------------------------
      end if
 
   end subroutine lofex_generate_mixed_orbital_space
@@ -773,5 +837,121 @@ contains
      write(DECinfo%output,*)
 
   end subroutine final_print_lofex
+
+
+  subroutine get_ntos_from_cc_rsp_vectors(iexc,nc,no,nv,nb,nsv,sv,omega,NTO,CMO)
+
+     implicit none
+
+     !> dimensions
+     integer, intent(in) :: iexc, nc, no, nv, nb
+     !> number of singular values
+     integer, intent(inout) :: nsv
+     !> singular values on output
+     real(realk), pointer :: sv(:)
+     !> CCS excitation energy (output)
+     real(realk), intent(inout) :: omega
+     !> Matrix containing NTOs on output
+     type(matrix), intent(inout) :: NTO
+     !> Matrix containing canonical orbitals
+     type(matrix), intent(inout) :: CMO
+
+
+     ! Local variables
+     real(realk), pointer :: optwrk(:), vector(:,:), Uocc(:,:), Vvir(:,:), dummy(:)
+
+     integer :: nval, dim1, dim2, M, i, a
+     integer :: INFO, lwork
+     integer, pointer :: iwork(:)
+
+     integer :: funit
+     logical :: exists
+     character(len=30) :: filename
+
+
+     nval = no-nc
+     call mem_alloc(vector,nv,no)
+
+     ! Read cc response eigenvectors from disk
+     ! ---------------------------------------
+     funit = -1
+     filename = 'cc_rsp_vecs.restart'
+     inquire(file=filename,exist=exists)
+     if (exists) then
+        call lsopen(funit,filename,'unknown','unformatted')
+
+        call read_64bit_to_int(funit,M) ! number of vectors on file
+        call read_64bit_to_int(funit,dim1) ! first dim of vector
+        call read_64bit_to_int(funit,dim2) ! second dim of vector
+
+        ! check dimensions
+        if ((iexc>M).or.(dim1/=nv).or.(dim2/=no)) then
+           call lsquit("get_ntos_from_cc_rsp_vectors: dimensions don't match",DECinfo%output)
+        end if
+
+        ! read eigenvalues
+        call mem_alloc(dummy,M)
+        read(funit) dummy
+        omega = dummy(iexc)
+        call mem_dealloc(dummy)
+
+        ! read vectors until iexc
+        do i=1,iexc
+           read(funit) vector
+        end do
+        call lsclose(funit,'KEEP')
+
+     else
+        call lsquit("LoFEx: cc_rsp_vecs.restart not present",DECinfo%output)
+     end if
+
+
+     ! Get NTOs by SVD of response vector
+     ! ----------------------------------
+     call mem_alloc(optwrk,1)
+     call mem_alloc(Uocc,nval,nval)
+     call mem_alloc(Vvir,nv,nv)
+     nsv= min(nval,nv)
+     call mem_alloc(sv,nsv)
+     call dgesvd('A','A',nv,nval,vector(1:nv,nc+1:no),nv,SV,Vvir,nv,Uocc,nval,optwrk,-1,INFO)
+     lwork = optwrk(1)
+     call mem_dealloc(optwrk)
+     call mem_alloc(optwrk,lwork)
+     call dgesvd('A','A',nv,nval,vector(1:nv,nc+1:no),nv,SV,Vvir,nv,Uocc,nval,optwrk,lwork,INFO)
+     call mem_dealloc(optwrk)
+     call mem_dealloc(vector)
+
+     if (INFO<0) then
+        print *, "SVD Illlegal value for argument ",-i," for excitation",iexc
+        call lsquit("ERROR(get_natural_transition_orbitals): SVD Illlegal value",-1)
+     else if (INFO>0) then
+        print *, "SVD did not converge for excitation",iexc
+        call lsquit("ERROR(get_natural_transition_orbitals): SVD did not converge",-1)
+     end if
+
+
+     ! Get transformation matrices from basis to NTOs
+     ! ----------------------------------------------
+
+     ! The core part is canonical
+     NTO%elms(1:nc*nb) = CMO%elms(1:nc*nb)
+
+     ! The valence part: sum_i C_[alpha,i] U_[j,i]
+     i = 1 + nb*nc
+     a = nb*no
+     call dgemm('n','n',nb,nval,nval,1.0E0_realk,CMO%elms(i:a),nb, &
+        & Uocc,nval,0.0E0_realk,NTO%elms(i:a),nb)
+
+     ! The virtual part: sum_a C_[alpha,a] V_[a,b]
+     i = 1 + nb*no
+     a = nb*(no+nv)
+     call dgemm('n','t',nb,nv,nv,1.0E0_realk,CMO%elms(i:a),nb, &
+        & Vvir,nv,0.0E0_realk,NTO%elms(i:a),nb)
+
+     call mem_dealloc(Uocc)
+     call mem_dealloc(Vvir)
+
+  end subroutine get_ntos_from_cc_rsp_vectors
+
 
 end module dec_main_mod

@@ -2856,16 +2856,22 @@ contains
          call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=t1%elm1)
          if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]], [[2,2,2,2]], 4, 1)
 
-         !do i=1,nexc
-         !   call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=bopt1(i)%elm1)
-         !end do
+         if (DECinfo%ccresp%print_eigenvecs) then
+            do i=1,nexc
+               call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=bopt1(i)%elm1)
+            end do
+         end if
          call tensor_free(Uo)
          call tensor_free(Uv)
       end if
 
-      ! write singles eigenvectors to disk 
-      ! ----------------------------------
-      !call cc_write_singles_vector(bopt1(1:nexc),nexc,eival(1:nexc))
+
+      if (DECinfo%ccresp%print_eigenvecs) then
+         ! write singles eigenvectors to disk 
+         ! ----------------------------------
+         call cc_write_singles_vector(bopt1(1:nexc),nexc,eival(1:nexc))
+      end if
+
 
       do i=1,nexc
          call tensor_free(bopt1(i))
@@ -3889,7 +3895,7 @@ contains
 
        ! read vector from previous iterations CC2 vector:
        ! ------------------------------------------------
-       filename = "exc_vec_cc2.restart"
+       filename = "cc_rsp_vecs.restart"
        inquire(file=filename,exist=file_exists)
        if (file_exists) then
 
@@ -3901,11 +3907,11 @@ contains
           call read_64bit_to_int(funit,dim1)
           call read_64bit_to_int(funit,dim2)
           read_file = .true.
-          print *, "Read CC2 start guess"
+          print *, "Read CCS start guess"
 
-          if ((dim1/=nv).or.(dim2/=no).or.(nexc<nread)) then
+          if (nexc<nread) then
              if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
-                &Reading CC2 starting guess failed, dimensions don't match"
+                &Reading CCS starting guess failed, dimensions don't match"
              read_file = .false.
              call lsclose(funit,'KEEP')
           end if
@@ -4006,7 +4012,7 @@ contains
        funit = -1
 
        ! CC2 vector (from previous iterations):
-       filename = "exc_vec_cc2.restart"
+       filename = "cc_rsp_vecs.restart"
        call lsopen(funit,filename,'unknown','unformatted')
        rewind(funit)
 

@@ -619,16 +619,19 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 #endif
            ENDIF
 
-           ! Calculate excitation energies using local approximations:
-           if (DECinfo%do_lofex) then
-#ifdef VAR_DEC
-              call lofex_driver(ls,config,.false.,D(1),F(1),S)
-#else
-              call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
-#endif
-           end if
            CALL Print_Memory_info(lupri,'after lsdalton_response')
         ENDIF
+
+
+        ! Calculate excitation energies using local approximations:
+        if (DECinfo%do_lofex) then
+#ifdef VAR_DEC
+           call lofex_driver(ls,config,.false.,F(1),D(1),S)
+#else
+           call lsquit('LoFEx requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
+#endif
+        end if
+
 
         call config_shutdown(config)
 
@@ -789,7 +792,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            call mat_init(S,nbast,nbast)
            CALL II_get_overlap(lupri,luerr,ls%setting,S)
         end if
-        call lofex_driver(ls,config,.true.,D(1),F(1),S)
+        call lofex_driver(ls,config,.true.,F(1),D(1),S)
         if(.not. HFDone) call mat_free(S)
      else
         call dec_main_prog_file(ls,config)

@@ -1561,6 +1561,10 @@ contains
 !!$
 !!$  end subroutine molecule_get_interaction_matrices
 
+
+  !> \brief:  LoFEx specific initialization of molecule structure
+  !> \author: Pablo Baudin
+  !> \date:   Feb. 2016
   subroutine lofex_init_molecule(molecule,ls,restart,D,F)
      
      implicit none

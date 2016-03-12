@@ -1171,7 +1171,7 @@ contains
          call lsquit('*LOFEX requires local orbitals (remove .CANONICAL) ',DECinfo%output)
       end if
       select case(DECinfo%ccmodel)
-      case(MODEL_RICC2, MODEL_RICCS)
+      case(MODEL_RICC2)
          !everything is fine
       case default
          call lsquit('*LOFEX not implemented for selected model',DECinfo%output)
@@ -1469,8 +1469,8 @@ contains
 
     ! RICCS
     if (DECinfo%ccmodel==MODEL_RICCS) then
-       if (.not.DECinfo%full_molecular_cc .and. .not. DECinfo%do_lofex) then
-          call lsquit('RICCS doesnot work with DEC (unless you use *LOFEX)!',-1)
+       if (.not.DECinfo%full_molecular_cc) then
+          call lsquit('RICCS doesnot work with DEC!',-1)
        end if
        if (DECinfo%CCSDpreventcanonical) then
           call lsquit('RICCS requires (pseudo)-canonical orbitals remove&

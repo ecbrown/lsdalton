@@ -124,6 +124,8 @@ module dec_typedef_module
      logical :: LW1
      !> Use P-EOM-MBPT2 model for excitation energies (Chem Phys Lett 248, 189 (1996))
      logical :: P_EOM_MBPT2
+     !> print optimized eigenvectors 
+     logical :: print_eigenvecs
   end type ccresponse
 
   type lofextype
@@ -1678,6 +1680,7 @@ CONTAINS
     DECinfo%ccresp%SinglesEW1 = .false.
     DECinfo%ccresp%LW1 = .false.
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
+    DECinfo%ccresp%print_eigenvecs = .false.
 
     ! local CC response (lofex)
     DECinfo%do_lofex = .false.
