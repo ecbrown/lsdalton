@@ -79,7 +79,7 @@ public :: set_integral_comm, integral_set_default_config, PRINT_LSITEM, &
      & free_aobatchinfo, typedef_setlist_valence2full, getAtomicCenters,&
      & getNbasis,count_ncore,retrieve_output,typedef_setMolecules,&
      & print_basic_info, daltoninput_set_default, TurboMoleReorderMatrix, &
-     & DumpMatrixToDiskGIMIC
+     & DumpMatrixToDiskGIMIC, DumpDxMatrixToDiskGIMIC
 
 Contains
 subroutine set_integral_comm(setting,comm)
@@ -3578,21 +3578,76 @@ subroutine DumpMatrixToDiskGIMIC(ls,D,Filename)
   dens_lun=-1
   call lsopen(dens_lun,TRIM(Filename),'UNKNOWN','FORMATTED')
   do j=1,D%ncol
-     !Scale off diagonal elements with 0.5
+     !Scale off diagonal elements with 2.0
      do i=1,j-1
-        WRITE(dens_lun,*) 0.5E0_realk*CAODENS(i,j)
+        WRITE(dens_lun,*) 2.0E0_realk*CAODENS(i,j)
      enddo
-     !Diagonal elements 
-     WRITE(dens_lun,*) CAODENS(j,j)
-     !Scale off diagonal elements with 0.5
+     !Diagonal elements  (Scale up with 2.0)
+     WRITE(dens_lun,*) 2.0E0_realk*CAODENS(j,j)
+     !Scale off diagonal elements with 2.0
      do i=j+1,D%nrow
-        WRITE(dens_lun,*) 0.5E0_realk*CAODENS(i,j)
+        WRITE(dens_lun,*) 2.0E0_realk*CAODENS(i,j)
      enddo
   enddo
   call lsclose(dens_lun,'KEEP')
   call mem_dealloc(CAODENS)
 end subroutine DumpMatrixToDiskGIMIC
 
+!> \brief Dump the perturbed density matrix to disk in Turbomole format for Gimic
+!> \author
+!> \date 2016
+subroutine DumpDxMatrixToDiskGIMIC(ls,Dx,Filename)
+  implicit none
+  type(lsitem) :: ls
+  type(matrix) :: Dx
+  character(len=8)        :: Filename
+  !
+  TYPE(BASISINFO)    :: BASIS
+  !type(matrix) :: TMP
+  !real(realk),ALLOCATABLE :: TMP(:,:)
+  real(realk),pointer     :: XCAODENS(:,:),TMP(:,:)
+  integer :: dens_lun,i,j, icoor
+  !
+  
+  call mem_alloc(TMP,Dx%nrow,Dx%ncol)
+  call mat_to_full(DX, 1.0E0_realk, TMP)
+  call mem_alloc(XCAODENS,Dx%nrow,Dx%ncol)
+  !ALLOCATE(TMP(Dx%nrow,Dx%ncol))
+  write(*,*) "full"
+  !call mat_to_full(Dx, 1.0E0_realk, TMP)
+  write(*,*) "XCAODENS alloc"
+  write(*,*) Dx%nrow
+  write(*,*) Dx%ncol
+  ! call mem_alloc(XCAODENS,Dx%nrow,Dx%ncol)
+  !enddo
+  !Reorder to Turbomole Format
+  !do icoor=1,3
+  write(*,*) "test1"
+  
+  Write(*,*) "LABELindex", BASIS%BINFO(1)%Labelindex
+  call TurboMoleReorderMatrix(ls%input%BASIS,ls%input%MOLECULE,Dx%nrow,TMP,XCAODENS)
+  
+  !call mem_dealloc(TMP)
+  dens_lun=-1
+  call lsopen(dens_lun,TRIM(Filename),'UNKNOWN','FORMATTED','APPEND')
+  write(*,*) "test2"
+  do j=1,Dx%ncol
+     !Scale off diagonal elements with 2.0
+     do i=1,j-1
+        WRITE(dens_lun,*) -4.0E0_realk*XCAODENS(i,j)
+     enddo
+     !Diagonal elements  (Scale up with 2.0)
+     WRITE(dens_lun,*) -4.0E0_realk*XCAODENS(j,j)
+     !Scale off diagonal elements with 2.0
+     do i=j+1,Dx%nrow
+        WRITE(dens_lun,*) -4.0E0_realk*XCAODENS(i,j)
+     enddo
+  enddo
+  WRITE(dens_lun,*) "" 
+  call lsclose(dens_lun,'KEEP')
+  call mem_dealloc(XCAODENS)
+  DEALLOCATE(TMP)
+end subroutine DumpDxMatrixToDiskGIMIC
 !> \brief Reorder Matrix to Turbomole format for Gimic
 !> \author Thomas Kjaergaard
 !> \date 2016
@@ -3613,8 +3668,8 @@ integer :: MaxAngmom,R,I,ii,icharge,itype1,iang,norb,jj
 !print*,'MAT IN'
 !call ls_output(MATIN,1,n,1,n,n,n,1,6)
 
+ 
 R = BASIS%BINFO(REGBASPARAM)%Labelindex
-
 !Determine number of S,P,..
 nOrbsAng = 0 
 IF(R .EQ. 0)THEN
