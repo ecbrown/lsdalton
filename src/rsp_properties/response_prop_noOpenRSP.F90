@@ -6,7 +6,8 @@ module response_noOpenRSP_module
   use precision
   use configurationType, only: configitem
   use TYPEDEFTYPE,   only: LSSETTING,lsitem,pltinfo
-  use TYPEDEF, only: count_ncore
+  use TYPEDEF, only: count_ncore,TurboMoleReorderMatrix, & 
+                 & DumpMatrixToDiskGIMIC,DumpDxMatrixToDiskGIMIC
   use memory_handling, only: mem_alloc, mem_dealloc
   use files, only: lsopen, lsclose
   use lstiming
@@ -77,7 +78,7 @@ subroutine lsdalton_response_noOpenRSP(ls,config,F,D,S)
         WRITE(config%LUPRI,*)'NMRshieldresponse_noOpenRSP'
         call LSTIMER('START',t1,t2,config%LUPRI)
         call NMRshieldresponse_noOpenRSP(molcfg,F,D,S,&
-             & config%response%NMRinput)
+             & config%response%NMRinput,config,ls)
         call LSTIMER('NMRshield',t1,t2,config%LUPRI)
      endif
      if(config%response%tasks%doNMRshield_selected) then
@@ -581,12 +582,14 @@ subroutine print_alpha(alpha,ALPHAinput,nfreq,lupri)
 end subroutine print_alpha
 
 
-subroutine NMRshieldresponse_noOpenRSP(molcfg,F,D,S,NMRinput)
+subroutine NMRshieldresponse_noOpenRSP(molcfg,F,D,S,NMRinput,config,ls)
   implicit none
   type(rsp_molcfg), intent(inout) :: molcfg
   type(Matrix),intent(in) :: F(1),D(1),S
   type(NMRinputItem),intent(in) :: NMRinput
   !
+  type(configItem),intent(inout)  :: config
+  type(lsitem), intent(in) :: ls
   real(realk),pointer          :: NMST(:,:),expval(:,:)
   real(realk)                  :: Factor,eival(1),eivalkF(3)
   integer                      :: natoms,icoor,jcoor,k,lupri,nbast,luerr,n_rhs
@@ -799,6 +802,14 @@ subroutine NMRshieldresponse_noOpenRSP(molcfg,F,D,S,NMRinput)
         call ABCcommutator(nbast,D(1),Xx(icoor),S,tempm1)
         call mat_free(Xx(icoor))
         call mat_daxpy(-4.0d0,tempm1,Dx(icoor))
+     !enddo
+
+     !Printing (Appending) Dx in XCAODENS file    
+     IF(config%GIMIC)THEN
+        write(*,*), 'Dumping XCAODENS'
+      call DumpDxMatrixToDiskGIMIC(ls,Dx(icoor),'XCAODENS')
+      
+     ENDIF
      enddo
      call mat_free(tempm1)
   ELSE
@@ -841,9 +852,19 @@ subroutine NMRshieldresponse_noOpenRSP(molcfg,F,D,S,NMRinput)
         call mat_daxpy(-4.0d0,tempm1,Dx(icoor))
         call mat_free(tempm1)
 
+        !Printing (Appending) Dx in XCAODENS file    
+        IF(config%GIMIC)THEN
+        write(*,*), 'Dumping XCAODENS'
+        call DumpDxMatrixToDiskGIMIC(ls,Dx(icoor),'XCAODENS')
+      
+        ENDIF
+     !enddo !B-field komponen
      enddo !B-field komponen
   ENDIF
 
+  !IF(config%GIMIC)THEN
+   !     call DumpMatrixToDiskGIMIC(ls,Dx(3),'XCAODENS')
+  !ENDIF
 !  call mem_alloc(NMST,3*NATOMS,3)
 !  do icoor=1,3
 !     !expval(3,NATOM,ndmat) X,Y,Z comp for each atom for each B derivate Density Matrix
