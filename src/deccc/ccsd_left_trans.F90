@@ -405,7 +405,7 @@ module ccsd_left_trans
     call tensor_contract(R1,'R1(ai)+=F(la)X3(il)*alpha',t1Fov,X3,alpha=-1.0E0_realk,force_sync=.true.)
 
     call tensor_contract(X3,'X3(jn)=z2(emfj)t2(emfn)',m2,t2,force_sync=.true.)
-    call tensor_contract(rho2,'R2(aibj)+=L(ianb)X3(jn)*alpha',lovov,X3,alpha=-1.0E0_realk,force_sync=.false.)
+    call tensor_contract(rho2,'R2(aibj)+=L(ianb)X3(jn)*alpha',lovov,X3,alpha=-1.0E0_realk,force_sync=.true.)
 
     call tensor_cp_data(t1Foo,X3)
     call tensor_contract(X3,'X3(jn)+=t2(fnem)L(mejf)',t2,lovov,force_sync=.true.)
