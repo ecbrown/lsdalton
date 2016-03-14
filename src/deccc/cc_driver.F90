@@ -3737,7 +3737,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
    !> This is a restarted calculation
    logical, intent(inout) :: restart
    !> Orbital energies (needed for RICC2)
-   real(realk), intent(in) :: eocc(no), evir(nv)
+   real(realk), intent(in), pointer :: eocc(:), evir(:)
    !> fragment in case of dec
    type(decfrag), intent(inout), optional    :: frag
    !> multipliers
