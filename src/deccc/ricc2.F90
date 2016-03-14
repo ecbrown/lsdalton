@@ -1046,31 +1046,28 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Bxa,Co,Cv,xv,yo,fi
    ! Get Bpo[Q,~p,~j] and divide it into Bvo[Q,~a,~j] and Boo[Q,i,~j]
    ! ----------------------------------------------------------------
    call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
-      & slaves,xv,nv,yo,no,myrank,nnodes,Bvo,nbx,VPQ, &
+      & slaves,xp,nm,yo,no,myrank,nnodes,Bpo,nbx,VPQ, &
       & create_VPQ,intspec,.false.)
-   !call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
-   !   & slaves,xp,nm,yo,no,myrank,nnodes,Bpo,nbx,VPQ, &
-   !   & create_VPQ,intspec,.false.)
-   !create_VPQ = .false. ! VPQ has been calculated
+   create_VPQ = .false. ! VPQ has been calculated
    call mem_dealloc(xp)
-   !call mem_alloc(Boo,nbx*no*no,'RI-CC2: Boo')
-   !call mem_alloc(Bvo,nbx*nv*no,'RI-CC2: Bvo')
-   !do i=1,no
-   !   ii = (i-1)*nbx*no
-   !   jj = (i-1)*nbx*nm
-   !   Boo(1+ii : ii+nbx*no) = Bpo(1+jj : jj+nbx*no)
-     
-   !   ii = (i-1)*nbx*nv
-   !   jj = nbx*no + (i-1)*nbx*nm
-   !   Bvo(1+ii : ii+nbx*nv) = Bpo(1+jj : jj+nbx*nv)
-   !end do
-   !call mem_dealloc(Bpo)
+   call mem_alloc(Boo,nbx*no*no,'RI-CC2: Boo')
+   call mem_alloc(Bvo,nbx*nv*no,'RI-CC2: Bvo')
+   do i=1,no
+      ii = (i-1)*nbx*no
+      jj = (i-1)*nbx*nm
+      Boo(1+ii : ii+nbx*no) = Bpo(1+jj : jj+nbx*no)
+    
+      ii = (i-1)*nbx*nv
+      jj = nbx*no + (i-1)*nbx*nm
+      Bvo(1+ii : ii+nbx*nv) = Bpo(1+jj : jj+nbx*nv)
+   end do
+   call mem_dealloc(Bpo)
 
 
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!1
    ! DEBUGGING 
    print *, "RICC2 DEBUGGING REMOVE BEFORE COMMIT!!!"
-   !call mem_dealloc(Boo)
+   call mem_dealloc(Boo)
    call build_CalphaMO2(myLSitem,.true.,nb,nb,nx,DECinfo%output,.false., &
       & .false.,co,no,yo,no,myrank,nnodes,Boo,nbatchx,VPQ, &
       & create_VPQ,intspec,.false.)
