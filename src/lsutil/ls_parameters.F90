@@ -140,6 +140,7 @@ MODULE lsparameters
   integer,parameter :: LAOMP2FULL                   = 72
   integer,parameter :: RIMP2INAMPAR                 = 73
   integer,parameter :: COMM_RICCS_TRANSFO           = 74
+  integer,parameter :: COMM_RICC2_RESIDUAL          = 75
 
 ! s
   integer,parameter :: SymFromTriangularPostprocess=1
