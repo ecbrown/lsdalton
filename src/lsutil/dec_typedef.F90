@@ -1695,8 +1695,8 @@ CONTAINS
     DECinfo%lofex%navat = 10
     DECinfo%lofex%hack = .false.
     DECinfo%lofex%list = 3 ! lowdist
-    DECinfo%lofex%list_thres = -0.6_realk
-    DECinfo%lofex%list_step = -0.1_realk
+    DECinfo%lofex%list_thres = 10.0_realk
+    DECinfo%lofex%list_step = 5.0_realk
 
 
     DECinfo%doDEC                  = .false.
