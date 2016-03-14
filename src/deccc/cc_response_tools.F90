@@ -2660,10 +2660,10 @@ contains
       !> part of singles in excitation vector
       real(realk), pointer :: singlescomp(:)
 
-      integer :: p,i,j,iter,pl,targid,maxnumeival
+      integer :: p,i,j,iter,pl,maxnumeival
       type(tensor), pointer :: b1(:), b2(:), bopt1(:)
       type(tensor) :: bopt2,xo,xv,yo,yv,t1fock,Co,Cv,Uo,Uv
-      real(realk) :: refX,overlap,sc,bnorm
+      real(realk) :: overlap,sc,bnorm
       real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:)
       logical,pointer :: conv(:),singleex(:)
       logical :: allconv, use_singles, use_doubles
@@ -2805,20 +2805,18 @@ contains
          end if
       end if
 
-      ! target state is always the first state (only used with lofex)
-      targid = 1
 
       ! Call solver
       ! -----------
       if (non_linear) then
          call non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
             & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival, &
-            & ccmodel,mylsitem,use_doubles,singleex,pl,targid,refX)
+            & ccmodel,mylsitem,use_doubles,singleex,pl)
         
       else
          call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,Co,Cv,xv,yo, &
             & eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival,ccmodel,mylsitem, &
-            & use_doubles,singleex,pl+1,iter,targid,singlescomp=singlescomp)
+            & use_doubles,singleex,pl+1,iter,non_linear=non_linear,singlescomp=singlescomp)
         
       end if
 
@@ -2920,7 +2918,7 @@ contains
     !> \date   Nov. 2015
     subroutine non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
             & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival, &
-            & ccmodel,mylsitem,use_doubles,singleex,pl,targid,refX)
+            & ccmodel,mylsitem,use_doubles,singleex,pl)
 
       implicit none
 
@@ -2960,13 +2958,9 @@ contains
       logical, intent(in) :: singleex(subdim)
       !> print level
       integer, intent(in) :: pl
-      !> index for target excited state in trial space
-      integer, intent(inout) :: targid
-      !> Reference excitation energy for effective Jacobian only
-      real(realk), intent(inout) :: RefX
 
       real(realk), pointer :: final_eival(:)
-      real(realk) :: dif, sc, bnorm
+      real(realk) :: dif, sc, bnorm, RefX
       integer :: i, iexc, macroiter, microiter
       logical :: converged
 
@@ -2976,7 +2970,7 @@ contains
 
       ! make sure that lofex starting eigenvalue is either
       ! the TDSCF one or the one from previous lofex iter
-      if (DECinfo%do_lofex) eival(targid) = DECinfo%lofex%exci
+      if (DECinfo%do_lofex) eival(1) = DECinfo%lofex%exci
 
       if (subdim/=nexc) call lsquit("non-linear Davidson solver require init subspace&
          & to have dimension nexcit",DECinfo%output)
@@ -3011,21 +3005,20 @@ contains
 
 
             Refx = eival(iexc)
-            targid = iexc
 
             ! Solve eigenvalue problem for given freq
             ! ---------------------------------------
             call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
                & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival, &
-               & ccmodel,mylsitem,use_doubles,singleex,pl,microiter,targid,Refx=Refx)
+               & ccmodel,mylsitem,use_doubles,singleex,pl,microiter,non_linear=.true.,Refx=Refx)
 
             ! check convergence
             ! -----------------
             dif = abs(Refx-eival(iexc))
             write(DECinfo%output,'(x,a,3x,i3,8x,i3,10x,i3,4x,e13.6,5x,f11.8)') &
-               & '###',targid,macroiter,microiter,dif,eival(iexc)
+               & '###',iexc,macroiter,microiter,dif,eival(iexc)
             print '(x,a,3x,i3,8x,i3,10x,i3,4x,e13.6,5x,f11.8)', &
-               & '###',targid,macroiter,microiter,dif,eival(iexc)
+               & '###',iexc,macroiter,microiter,dif,eival(iexc)
             if (dif < DECinfo%ccresp%macrothr) then
                converged = .true.
                exit
@@ -3067,7 +3060,7 @@ contains
     ! Also the convergence check is different and simply based on the residual.
     subroutine standard_davidson_ccsolver(nb,no,nv,maxnumeival,k,M,Co,Cv,xv,yo,eocc,evir, &
           & t1fock,t1,t2,b1,b2,bopt1,bopt2,eival,ccmodel,mylsitem,use_doubles,singleex,pl, &
-          & iter,targid,singlescomp,refX)
+          & iter,non_linear,singlescomp,refX)
 
        implicit none
 
@@ -3109,19 +3102,19 @@ contains
        integer, intent(in) :: pl
        !> number of davidson iteration (out)
        integer, intent(inout) :: iter
-       !> index of target excited state (LoFEx only)
-       integer, intent(inout) :: targid
+       !> non linear eigenvalue problem?
+       logical, intent(in) :: non_linear
        !> part of singles in excitation vector
        real(realk), intent(inout), optional :: singlescomp(k)
        !> Reference excitation energy for effective Jacobian only
        real(realk), intent(in), optional :: RefX
 
-       real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc,overlap,overtmp
+       real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc,overlap,overtmp, thres
        real(realk), pointer :: Arbig(:,:),alphaR(:,:),alphaL(:,:),Ar(:,:),alpha(:,:)
        real(realk), pointer :: res(:),lambdaREAL(:), lambdaIMAG(:)
        type(tensor), pointer :: Ab1(:),Ab2(:)
        type(tensor) :: q1,zeta1,q2,zeta2,btmp
-       integer :: Mold,p,i,j,oldtarg, idx
+       integer :: Mold,p,i,j,oldtarg, newtarg, idx
        logical, pointer :: conv(:)
        logical :: allconv
 
@@ -3155,7 +3148,8 @@ contains
        end do
        
        ! keep track of which vector is the target vector in trial space
-       oldtarg = targid
+       newtarg = 1
+       oldtarg = newtarg
 
 
        ! Allocate space for residual-related stuff
@@ -3371,20 +3365,21 @@ contains
                 call print_norm(btmp,nrm=bnorm,returnsquared=.false.)
                 sc = 1.0_realk/bnorm
                 call tensor_scale(btmp,sc)
-                overtmp = dabs(tensor_ddot(btmp,b1(oldtarg)))
+                overtmp = dabs(tensor_ddot(btmp,b1(1)))
                 overtmp = overtmp*overtmp
 
                 if (overtmp > overlap) then
                    overlap = overtmp
-                   targid = p
+                   newtarg = p
                    call tensor_cp_data(btmp,bopt1(1))
                 end if
              end do boptlofex
 
              ! check for root flipping
-             if (targid/=oldtarg) then
+             if (newtarg/=oldtarg) then
                 print *, "Root flipping in davidson solver, new/old&
-                   & target state",targid,oldtarg
+                   & target state",newtarg,oldtarg
+                oldtarg = newtarg
              end if
           else
              bopt: do p=1,k
@@ -3409,10 +3404,10 @@ contains
 
 
              ! for lofex compute residual and new directions only for
-             ! the target eigenvalue (targid). But index p is still used 
+             ! the target eigenvalue (newtarg). But index p is still used 
              ! for quantities of dimension k (i.e. one for lofex)
              idx = p
-             if (DECinfo%do_lofex) idx = targid
+             if (DECinfo%do_lofex) idx = newtarg
 
 
              ! Residual q:
@@ -3460,7 +3455,9 @@ contains
 
 
              ! Check for convergence
-             conv(p) = (res(p)<DECinfo%ccresp%Thres) 
+             thres = DECinfo%ccresp%Thres
+             if (non_linear) thres = max(thres,abs(RefX-lambdaREAL(idx)))
+             conv(p) = (res(p)<thres) 
              if (pl>0) then
                 write(DECinfo%output,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
                    & 'JAC',idx,M,lambdaREAL(idx),res(p),conv(p)
