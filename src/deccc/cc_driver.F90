@@ -2805,14 +2805,14 @@ subroutine ccsolver(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
             if(use_singles) then
                call tensor_add( omega1_opt, c(i), omega1(i), force_sync=(i==nSS) )
                call tensor_add( t1_opt,     c(i), t1(i),     force_sync=(i==nSS) )
-               print *,"singles opt",i,tensor_norm(omega1_opt),tensor_norm(t1_opt)
+               !print *,"singles opt",i,tensor_norm(omega1_opt),tensor_norm(t1_opt)
             end if
 
             ! mix doubles
             if(use_doubles)then
                call tensor_add( omega2_opt, c(i), omega2(i), force_sync=(i==nSS) )
                call tensor_add( t2_opt,     c(i), t2(i),     force_sync=(i==nSS) )
-               print *,"doubles opt",i,tensor_norm(omega2_opt),tensor_norm(t2_opt)
+               !print *,"doubles opt",i,tensor_norm(omega2_opt),tensor_norm(t2_opt)
             end if
 
          end do
@@ -3630,16 +3630,16 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             call tensor_cp_data(m4,ml4)
 
             !DEBUG DEBUG DEBUG
-            print *, "ON INPUT"
-            call print_norm(omega1(use_i),"omega1(use_i):",print_=.true.)
-            print *,"omega1(use_i):",tensor_norm(omega1(use_i))
-            call print_norm(o2,"o2:",print_=.true.)
-            print *,"o2:",tensor_norm(o2)
-            call print_norm(m2,"m2:",print_=.true.)
-            call print_norm(m4,"m4:",print_=.true.)
-            call print_norm(ml4,"ml4:",print_=.true.)
-            call print_norm(t1(use_i),"t1(use_i):",print_=.true.)
-            call print_norm(tl2,"tl2:",print_=.true.)
+            !print *, "ON INPUT"
+            !call print_norm(omega1(use_i),"omega1(use_i):",print_=.true.)
+            !print *,"omega1(use_i):",tensor_norm(omega1(use_i))
+            !call print_norm(o2,"o2:",print_=.true.)
+            !print *,"o2:",tensor_norm(o2)
+            !call print_norm(m2,"m2:",print_=.true.)
+            !call print_norm(m4,"m4:",print_=.true.)
+            !call print_norm(ml4,"ml4:",print_=.true.)
+            !call print_norm(t1(use_i),"t1(use_i):",print_=.true.)
+            !call print_norm(tl2,"tl2:",print_=.true.)
             !DEBUG DEBUG DEBUG
 
             call get_ccsd_multipliers_simple(omega1(use_i)%p%p,o2%p%p,m2%p%p&
@@ -3657,12 +3657,12 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             call tensor_cp_data(o2,omega2(use_i),order=[1,3,2,4])
 
             !DEBUG DEBUG DEBUG
-            print *, "ON OUTPUT"
-            call print_norm(omega1(use_i),"omega1(use_i):",print_=.true.)
-            print *,"omega1(use_i):",tensor_norm(omega1(use_i))
-            call print_norm(o2,"o2:",print_=.true.)
-            print *,"o2:",tensor_norm(o2)
-            print *,"omega2 after copy back",tensor_norm(omega2(use_i))
+            !print *, "ON OUTPUT"
+            !call print_norm(omega1(use_i),"omega1(use_i):",print_=.true.)
+            !print *,"omega1(use_i):",tensor_norm(omega1(use_i))
+            !call print_norm(o2,"o2:",print_=.true.)
+            !print *,"o2:",tensor_norm(o2)
+            !print *,"omega2 after copy back",tensor_norm(omega2(use_i))
             !DEBUG
 
             call tensor_free(o2)
@@ -3680,16 +3680,16 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             call tensor_zero(o2)
 
             !DEBUG DEBUG DEBUG
-            print *, "ON INPUT"
-            call print_norm(omega1(use_i),"omega1(use_i):",print_=.true.)
-            print *,"omega1(use_i):",tensor_norm(omega1(use_i))
-            call print_norm(o2,"o2:",print_=.true.)
-            print *,"o2:",tensor_norm(o2)
-            call print_norm(m2,"m2:",print_=.true.)
-            call print_norm(m4,"m4:",print_=.true.)
-            call print_norm(m4,"m4:",print_=.true.)
-            call print_norm(t1(use_i),"t1(use_i):",print_=.true.)
-            call print_norm(tl2,"tl2:",print_=.true.)
+            !print *, "ON INPUT"
+            !call print_norm(omega1(use_i),"omega1(use_i):",print_=.true.)
+            !print *,"omega1(use_i):",tensor_norm(omega1(use_i))
+            !call print_norm(o2,"o2:",print_=.true.)
+            !print *,"o2:",tensor_norm(o2)
+            !call print_norm(m2,"m2:",print_=.true.)
+            !call print_norm(m4,"m4:",print_=.true.)
+            !call print_norm(m4,"m4:",print_=.true.)
+            !call print_norm(t1(use_i),"t1(use_i):",print_=.true.)
+            !call print_norm(tl2,"tl2:",print_=.true.)
             !DEBUG DEBUG DEBUG
 
             call get_ccsd_multipliers_parallel(omega1(use_i),o2,iajb,m2&
@@ -3706,11 +3706,11 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             !DEBUG DEBUG DEBUG
 
             !DEBUG DEBUG DEBUG
-            print *, "ON OUTPUT"
-            call print_norm(omega1(use_i),"omega1(use_i):",print_=.true.)
-            print *,"omega1(use_i):",tensor_norm(omega1(use_i))
-            call print_norm(o2,"o2:",print_=.true.)
-            print *,"o2:",tensor_norm(o2)
+            !print *, "ON OUTPUT"
+            !call print_norm(omega1(use_i),"omega1(use_i):",print_=.true.)
+            !print *,"omega1(use_i):",tensor_norm(omega1(use_i))
+            !call print_norm(o2,"o2:",print_=.true.)
+            !print *,"o2:",tensor_norm(o2)
             !DEBUG
 
             call tensor_free(tl2)

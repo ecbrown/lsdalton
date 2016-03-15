@@ -409,9 +409,7 @@ module ccsd_left_trans
 
     call tensor_cp_data(t1Foo,X3)
     call tensor_contract(X3,'X3(jn)+=t2(fnem)L(mejf)',t2,lovov,force_sync=.true.)
-    print *,"X3 tensor norm",tensor_norm(X3)
     call tensor_contract(rho2,'R2(aibj)+=z2(aibn)X3(jn)*alpha',m2,X3,alpha=-1.0E0_realk,force_sync=.true.)
-    print *,"rho2 test 1",tensor_norm(X3),tensor_norm(m1),tensor_norm(lovoo),tensor_get_tdim(lovoo)
     call tensor_free(X3)
 
     !call tensor_ainit(X3,[nv,no],local=local,Ttype=TT_TiledDistributedTensor,tdim=[vs,os])
@@ -656,10 +654,9 @@ endif
     mylsitem%setting%SCHEME%PS_SCREEN = .FALSE.
     doscreen = mylsitem%setting%SCHEME%CS_SCREEN.OR.mylsitem%setting%SCHEME%PS_SCREEN
 
-    w1size = nb**4
-    w2size = nb**4
+    w1size = nb**2
 
-    maxsize = w1size + w2size
+    maxsize = w1size
     
     if( use_bg_buf ) then
        if(maxsize > nbu) then
@@ -669,20 +666,17 @@ endif
        endif
 
        call mem_pseudo_alloc( w1, w1size )
-       call mem_pseudo_alloc( w2, w2size )
     else
        call mem_alloc( w1, w1size )
-       call mem_alloc( w2, w2size )
     endif
 
     !First touch
     w1(1) = 0.0E0_realk
-    w2(1) = 0.0E0_realk
     
     !DEBUG DEBUG DEBUG
     !only one go through the integral loop 
     !must be changed accordingly to avail memory
-    !bl = nb/2
+    !bl = nb/4
     bl = nb
     !DEBUG DEBUG DEBUG
 
@@ -742,10 +736,30 @@ endif
                    & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
                    & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC)
 
+               !allocate scratch for integrals
+               w2size = ndimAs*ndimBs*ndimCs*ndimDs
+
+               if( use_bg_buf ) then
+                  call mem_pseudo_alloc( w2, w2size )
+               else
+                  call mem_alloc( w2, w2size )
+               endif
+
+               !First touch
+               w2(1) = 0.0E0_realk
+
                 call II_GET_ERI_INTEGRALBLOCK(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                      & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
                      & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC,Cint%p%p,w2,&
                      & DECinfo%IntegralThreshold,DECinfo%useIchor)
+
+               !DEallocate scratch for integrals
+               if( use_bg_buf )then
+                  call mem_pseudo_dealloc( w2 )
+               else
+                  call mem_dealloc( w2 )
+               endif
+
              else
                  do lt=1,tensor_get_nlti(Cint)
                     call get_midx(tensor_local_tile_gt(Cint,lt),mtidx,tensor_get_ntpm(Cint),tensor_get_mode(Cint))
@@ -766,10 +780,30 @@ endif
                        & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
                        & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC)
 
+                    !allocate scratch for integrals
+                    w2size = ndimAs*ndimBs*ndimCs*ndimDs
+
+                    if( use_bg_buf ) then
+                       call mem_pseudo_alloc( w2, w2size )
+                    else
+                       call mem_alloc( w2, w2size )
+                    endif
+
+                    !First touch
+                    w2(1) = 0.0E0_realk
+
                     call II_GET_ERI_INTEGRALBLOCK(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                          & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
                          & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC,ltp,w2,&
                          & DECinfo%IntegralThreshold,DECinfo%useIchor)
+
+                    !DEallocate scratch for integrals
+                    if( use_bg_buf )then
+                       call mem_pseudo_dealloc( w2 )
+                    else
+                       call mem_dealloc( w2 )
+                    endif
+
                  enddo
              endif
 
@@ -846,10 +880,8 @@ endif
     mylsitem%setting%SCHEME%PS_SCREEN = save_ps_screen
 
     if( use_bg_buf )then
-       call mem_pseudo_dealloc( w2 )
        call mem_pseudo_dealloc( w1 )
     else
-       call mem_dealloc( w2 )
        call mem_dealloc( w1 )
     endif
 
