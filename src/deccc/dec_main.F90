@@ -541,7 +541,7 @@ contains
         DECinfo%use_singles=.true. 
         DECinfo%NO_MO_CCSD  = .true.
         DECinfo%ccmodel = MODEL_RICCS
-        DECinfo%ccresp%print_eigenvecs = .true.
+        DECinfo%ccresp%save_vectors = .true.
         call mat_init(CMO,nb,nb)
         call lsopen(funit,'cmo_orbitals.u','OLD','UNFORMATTED')
         call mat_read_from_disk(funit,CMO,.true.)
@@ -556,7 +556,7 @@ contains
         DECinfo%ccmodel = MODEL_RICC2
         DECinfo%full_molecular_cc = .false.
         DECinfo%do_lofex = .true.
-        DECinfo%ccresp%print_eigenvecs = .false.
+        DECinfo%ccresp%save_vectors = .false.
      end if
 
 

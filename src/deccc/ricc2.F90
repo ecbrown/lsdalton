@@ -104,7 +104,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
    call time_start_phase(PHASE_INIT,twall=ttot)
 
-   dbg =.true.
+   dbg = .false.
    nx = mylsitem%input%molecule%nbastAUX
    nm = no + nv
 
@@ -1066,7 +1066,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Bxa,Co,Cv,xv,yo,fi
 
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!1
    ! DEBUGGING 
-   print *, "RICC2 DEBUGGING REMOVE BEFORE COMMIT!!!"
+   !print *, "RICC2 DEBUGGING REMOVE BEFORE COMMIT!!!"
    call mem_dealloc(Boo)
    call build_CalphaMO2(myLSitem,.true.,nb,nb,nx,DECinfo%output,.false., &
       & .false.,co,no,yo,no,myrank,nnodes,Boo,nbatchx,VPQ, &

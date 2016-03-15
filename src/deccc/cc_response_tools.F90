@@ -25,6 +25,7 @@ module cc_response_tools_module
 
   ! DEC DEPENDENCIES (within deccc directory)   
   ! *****************************************
+  use full_molecule
   use array2_simple_operations
   use array4_simple_operations
   use cc_tools_module
@@ -2632,7 +2633,7 @@ contains
     !> for Jacobian right-hand side eigenvalue problem to get CCSD and CC2 excitation energies.
     !> \author Kasper Kristensen, Pablo Baudin
     !> \date June 2015
-    subroutine cc_response_solver(ccmodel,nb,no,nv,fAO,Co_l,Cv_l,mylsitem,t1,t2,frag)
+    subroutine cc_response_solver(ccmodel,nb,no,nv,fAO,Co_l,Cv_l,mylsitem,t1,t2,frag,mol)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -2650,6 +2651,8 @@ contains
       type(tensor),intent(inout) :: t1,t2
       !> DEC/LoFEx fragment
       type(decfrag), intent(in), optional :: frag
+      !> Full molecule info
+      type(fullmolecule), intent(in), optional :: mol
 
       !> number of excitation energies required
       integer :: nexc
@@ -2854,7 +2857,7 @@ contains
          call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=t1%elm1)
          if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]], [[2,2,2,2]], 4, 1)
 
-         if (DECinfo%ccresp%print_eigenvecs) then
+         if (DECinfo%ccresp%save_vectors) then
             do i=1,nexc
                call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=bopt1(i)%elm1)
             end do
@@ -2864,10 +2867,10 @@ contains
       end if
 
 
-      if (DECinfo%ccresp%print_eigenvecs) then
+      if (DECinfo%ccresp%save_vectors) then
          ! write singles eigenvectors to disk 
          ! ----------------------------------
-         call cc_write_singles_vector(bopt1(1:nexc),nexc,eival(1:nexc))
+         call cc_write_singles_vector(bopt1(1:nexc),nexc,eival(1:nexc),mylsitem,frag,mol)
       end if
 
 
@@ -2967,10 +2970,6 @@ contains
 
       call mem_alloc(final_eival,nexc)
       final_eival = 0.0e0_realk
-
-      ! make sure that lofex starting eigenvalue is either
-      ! the TDSCF one or the one from previous lofex iter
-      if (DECinfo%do_lofex) eival(1) = DECinfo%lofex%exci
 
       if (subdim/=nexc) call lsquit("non-linear Davidson solver require init subspace&
          & to have dimension nexcit",DECinfo%output)
@@ -3456,7 +3455,7 @@ contains
 
              ! Check for convergence
              thres = DECinfo%ccresp%Thres
-             if (non_linear) thres = max(thres,abs(RefX-lambdaREAL(idx)))
+             !if (non_linear) thres = max(thres,abs(RefX-lambdaREAL(idx)))
              conv(p) = (res(p)<thres) 
              if (pl>0) then
                 write(DECinfo%output,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
@@ -3872,8 +3871,8 @@ contains
        !> DEC/LoFEx fragment
        type(decfrag), intent(in), optional :: frag
 
-       real(realk), pointer :: e_read(:), x_read(:,:,:)
-       integer :: nexc, dim1, dim2, i, k, nread
+       real(realk), pointer :: vector(:,:)
+       integer :: nvector, state, ivec, dim1, dim2, nread
        integer :: io, fullio, iv, fulliv
        integer :: funit
        logical :: file_exists
@@ -3890,101 +3889,136 @@ contains
           nread = M
        end if
 
-       ! read vector from previous iterations CC2 vector:
-       ! ------------------------------------------------
-       filename = "cc_rsp_vecs.restart"
+
+       ! Check for vectors on disk
+       ! -------------------------
+       filename = "rsp_eigenvecs.restart"
        inquire(file=filename,exist=file_exists)
-       if (file_exists) then
 
-          funit = -1
-          call lsopen(funit,filename,'unknown','unformatted')
-          rewind(funit)
-          ! Read information from file
-          call read_64bit_to_int(funit,nexc)
-          call read_64bit_to_int(funit,dim1)
-          call read_64bit_to_int(funit,dim2)
-          read_file = .true.
-          print *, "Read CCS start guess"
-
-          if (nexc<nread) then
-             if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
-                &Reading CCS starting guess failed, dimensions don't match"
-             read_file = .false.
-             call lsclose(funit,'KEEP')
-          end if
+       if (.not.file_exists) then
+          filename = "exc_vec_tdscf.restart"
+          inquire(file=filename,exist=file_exists)
        end if
 
-       ! Read converged vectors from TDHF if present and if CC2 vectors not read:
-       ! ------------------------------------------------------------------------
-       filename = "exc_vec_tdscf.restart"
-       inquire(file=filename,exist=file_exists)
-       if (file_exists.and.(.not.read_file)) then
-        
-          funit = -1
-          call lsopen(funit,filename,'unknown','unformatted')
-          rewind(funit)
-          ! Read information from file
-          call read_64bit_to_int(funit,nexc)
-          call read_64bit_to_int(funit,dim1)
-          call read_64bit_to_int(funit,dim2)
-          read_file = .true.
-          print *, "Read TDSCF start guess"
-        
-          !if ((dim1/=nv).or.(dim2/=no).or.(nexc<nread)) then
-          if (nexc<nread) then
-             if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
-                &Reading TDSCF starting guess failed, dimensions don't match"
-             read_file = .false.
-             call lsclose(funit,'KEEP')
-          end if
+       if (.not.file_exists) then
+          ! No vectors on disk starting guess will be calculated
+          read_file = .false.
+          return
        end if
 
 
-       ! if one of the file was succesful then read vector 
-       ! and transform to canonical basis
-       ! -------------------------------------------------
-       if (read_file) then
-          call mem_alloc(e_read,nexc)
-          call mem_alloc(x_read,nexc,dim1,dim2)
-          read(funit) e_read
-          do i=1,nread
-             read(funit) x_read(i,:,:)
-          end do
-          call lsclose(funit,'KEEP')
+       ! read vector from disk
+       ! ---------------------
+       funit = -1
+       call lsopen(funit,filename,'unknown','unformatted')
+       rewind(funit)
 
-          ! keep only relevant information:
-          if (DECinfo%do_lofex.and.present(frag)) then
-             eival(1) = e_read(nread)
+       read_vectors: if (DECinfo%do_lofex) then
+
+          if (.not.present(frag)) then
+             if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
+                &Reading starting guess vectors failed, frag not present with lofex"
+             read_file = .false.
+             return
+          end if 
+
+          call read_64bit_to_int(funit,nvector) ! number of vectors written in file
+
+          ! read the first vector information
+          call read_64bit_to_int(funit,state) ! index of the state of the vector written
+          read(funit) eival(1) ! excitation energy corresponding to vector
+          call read_64bit_to_int(funit,dim1) ! first dimension of vector
+          call read_64bit_to_int(funit,dim2) ! second dimension of vector
+
+          ! It is assume that all vector have the same dimensions
+          call mem_alloc(vector,dim1,dim2)
+          read(funit) vector
+
+          ! Is it the right state?
+          if (state==nread) then
+
+             ! project vector down to fragment basis
              do io=1,no
                 fullio = frag%occAOSidx(io)
                 do iv=1,nv
                    fulliv = frag%virtAOSidx(iv)
-                   b1(1)%elm2(iv,io) = x_read(nread,fulliv,fullio)
+                   b1(1)%elm2(iv,io) = vector(fulliv,fullio)
                 end do
              end do
-
              if (.not.DECinfo%use_canonical) then
                 ! convert vector to canonical basis
                 call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=b1(1)%elm1)
              end if
-          else
-             do i=1,M
-                eival(i) = e_read(i)
-                b1(i)%elm2 = x_read(i,:,:)
+             call mem_dealloc(vector)
+             read_file = .true.
+             exit read_vectors
 
-                if (.not.DECinfo%use_canonical) then
-                   ! convert vector to canonical basis
-                   call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=b1(i)%elm1)
-                end if
-             end do
           end if
 
-          call mem_dealloc(e_read)
-          call mem_dealloc(x_read)
-       else
-          if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
-             &Reading starting guess failed, no known file available"
-       end if
+          ! read other vectors
+          do ivec = 2, nvector
+             call read_64bit_to_int(funit,state) ! index of the state of the vector written
+             read(funit) eival(1) ! excitation energy corresponding to vector
+             call read_64bit_to_int(funit,dim1) ! first dimension of vector
+             call read_64bit_to_int(funit,dim2) ! second dimension of vector
+             read(funit) vector
+
+             ! Is it the right state?
+             if (state/=nread) cycle
+
+             ! project vector down to fragment basis
+             do io=1,no
+                fullio = frag%occAOSidx(io)
+                do iv=1,nv
+                   fulliv = frag%virtAOSidx(iv)
+                   b1(1)%elm2(iv,io) = vector(fulliv,fullio)
+                end do
+             end do
+             if (.not.DECinfo%use_canonical) then
+                ! convert vector to canonical basis
+                call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=b1(1)%elm1)
+             end if
+             call mem_dealloc(vector)
+             read_file = .true.
+             exit read_vectors
+
+          end do
+
+       else read_vectors
+
+          call read_64bit_to_int(funit,nvector) ! number of vectors written in file
+
+          ! It is assume that all vector have the same dimensions
+          ! and that the vectors are in order and corresponds to states 1,2,3...
+
+          ! read other vectors
+          do ivec = 1, nvector
+             call read_64bit_to_int(funit,state) ! index of the state of the vector written
+             read(funit) eival(ivec) ! excitation energy corresponding to vector
+             call read_64bit_to_int(funit,dim1) ! first dimension of vector
+             call read_64bit_to_int(funit,dim2) ! second dimension of vector
+
+             ! sanity checks
+             if ( (nvector<nread) .or. (dim1/=nv) .or. (dim2/=no) ) then
+                if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
+                   &Reading starting guess vectors failed, dimensions don't match"
+                read_file = .false.
+                return
+             end if 
+
+             read(funit) b1(ivec)%elm2
+             if (.not.DECinfo%use_canonical) then
+                ! convert vector to canonical basis
+                call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=b1(ivec)%elm1)
+             end if
+
+          end do
+
+          read_file = .true.
+
+       end if read_vectors
+
+       call lsclose(funit,'KEEP')
 
     end subroutine singles_startguess_from_files
 
@@ -3992,7 +4026,7 @@ contains
     !> \brief:  Write singles excitation vectors to disk
     !> \author: Pablo Baudin
     !> \date:   Jan. 2016
-    subroutine cc_write_singles_vector(b1,M,eival)
+    subroutine cc_write_singles_vector(b1,M,eival,mylsitem,frag,mol)
 
        implicit none
 
@@ -4002,25 +4036,69 @@ contains
        type(tensor),intent(inout) :: b1(M)
        !> Eigenvalues for start vectors
        real(realk),intent(inout) :: eival(M)
+       !> LS item structure
+       type(lsitem), intent(inout) :: MyLsItem
+       !> DEC/LoFEx fragment
+       type(decfrag), intent(in), optional :: frag
+       !> Full molecule info
+       type(fullmolecule), intent(in), optional :: mol
 
-       integer :: funit, i
+       real(realk), pointer :: vector(:,:)
+       integer :: funit, ivec, io, iv, nof, nvf, ntotocc, fulliv, fullio
        character(25) :: filename
 
        funit = -1
 
-       ! CC2 vector (from previous iterations):
-       filename = "cc_rsp_vecs.restart"
+       filename = "rsp_eigenvecs.restart"
        call lsopen(funit,filename,'unknown','unformatted')
        rewind(funit)
 
        ! Write information to file
-       write(funit) int(M,kind=long)
-       write(funit) int(b1(1)%dims(1),kind=long)
-       write(funit) int(b1(1)%dims(2),kind=long)
-       write(funit) eival
-       do i=1,M
-          write(funit) b1(i)%elm2
-       end do
+       if (DECinfo%do_lofex) then
+          if (.not.present(frag)) call lsquit("cc_write_singles_vector: &
+             &inconsistent input with LoFEx 1",DECinfo%output)
+          if (.not.present(mol)) call lsquit("cc_write_singles_vector: &
+             &inconsistent input with LoFEx 2",DECinfo%output)
+
+          nvf = mol%nvirt
+          nof = mol%nocc
+
+          ! write only first vector
+          write(funit) int(1,kind=long) ! number of vectors written
+          write(funit) int(DECinfo%ccresp%nexcit,kind=long) ! state correponding to vector
+          write(funit) eival(1) ! excitation energy corresponding to vector
+          write(funit) int(nvf,kind=long) ! first dimension of vector
+          write(funit) int(nof,kind=long) ! second dimension of vector
+
+          call mem_alloc(vector,nvf,nof) ! allocate vector in full dim
+          vector = 0.0e0_realk
+
+          ! loop over reduced dim
+          do io=1,b1(1)%dims(2)
+             fullio = frag%occAOSidx(io)
+             do iv=1,b1(1)%dims(1)
+                fulliv = frag%virtAOSidx(iv)
+                ! Set quantity in full vector
+                vector(fulliv,fullio) = b1(1)%elm2(iv,io)
+             end do
+          end do
+
+          write(funit) vector ! write vector to disk
+          call mem_dealloc(vector) 
+          
+       else
+          ! write all vectors
+          write(funit) int(M,kind=long) ! number of vectors written
+          do ivec=1,M
+             write(funit) int(ivec,kind=long) ! state correponding to vector
+             write(funit) eival(ivec) ! excitation energy corresponding to vector
+             write(funit) int(b1(ivec)%dims(1),kind=long) ! first dimension of vector
+             write(funit) int(b1(ivec)%dims(2),kind=long) ! second dimension of vector
+             write(funit) b1(ivec)%elm2 ! vector itself
+          end do
+
+       end if
+
        call lsclose(funit,'KEEP')
 
     end subroutine cc_write_singles_vector

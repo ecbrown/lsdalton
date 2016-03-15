@@ -2592,7 +2592,7 @@ contains
     call ls_mpi_buffer(DECitem%ccresp%SinglesEW1,Master)
     call ls_mpi_buffer(DECitem%ccresp%LW1,Master)
     call ls_mpi_buffer(DECitem%ccresp%P_EOM_MBPT2,Master)
-    call ls_mpi_buffer(DECitem%ccresp%print_eigenvecs,Master)
+    call ls_mpi_buffer(DECitem%ccresp%save_vectors,Master)
 
     ! Lofex
     call ls_mpi_buffer(DECitem%do_lofex,Master)

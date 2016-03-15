@@ -4605,7 +4605,7 @@ end subroutine AddF12CcouplingCorrection
 
      ! Solve amplitudes and eigenvalue equation for fragment
      ! -----------------------------------------------------
-     call fragment_ccsolver(fragment,t1,t2,VOVO)
+     call fragment_ccsolver(fragment,t1,t2,VOVO,mol=mymolecule)
 
 
      ! Free stuff
@@ -4677,7 +4677,7 @@ end subroutine AddF12CcouplingCorrection
 
         ! Solve amplitudes and eigenvalue equation for fragment
         ! -----------------------------------------------------
-        call fragment_ccsolver(fragment,t1,t2,VOVO)
+        call fragment_ccsolver(fragment,t1,t2,VOVO,mol=mymolecule)
          
          
         ! Free stuff

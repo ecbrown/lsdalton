@@ -6455,11 +6455,8 @@ end function max_batch_dimension
      !> TDHF excitation
      real(realk), intent(inout) :: exc
 
-     real(realk), pointer :: eival(:)
-     type(matrix), pointer :: eivec(:)
-     type(matrix) :: tempm1, tempm2
-
-     real(realk) :: norm, xvec, yvec
+     type(matrix) :: tempm1, tempm2, eivec
+     real(realk) :: norm, xvec, yvec, eival
      integer :: funit, i, a, k, p, q
      logical :: file_exists
      character(25) :: filename
@@ -6468,8 +6465,7 @@ end function max_batch_dimension
      inquire(file=filename,exist=file_exists)
      if (file_exists) then
 
-        call mem_alloc(eival,ix)
-        call mem_alloc(eivec,ix)
+        call mat_init(eivec,nb,nb)
 
         ! Read AO eigenvectors from disk
         funit = -1
@@ -6477,58 +6473,54 @@ end function max_batch_dimension
         rewind(funit)
         do i=1,ix ! from rsp_eigenvecs
            call read_64bit_to_int(funit,k)
-           read(funit) eival(i)
-           call mat_init(eivec(i),nb,nb)
-           call mat_read_from_disk(funit,eivec(i),.true.)
+           read(funit) eival
+           call mat_read_from_disk(funit,eivec,.true.)
         enddo
         call lsclose(funit,'KEEP') 
+
 
         ! write MO vector to disk
         ! ***********************
         funit = -1
-        filename = "exc_vec_tdscf.restart"
+        filename = "rsp_eigenvecs.restart"
         call lsopen(funit,filename,'unknown','unformatted')
         rewind(funit)
-        write(funit) int(ix,kind=long), int(nv,kind=long), int(no,kind=long)
-        write(funit) eival
-
-        ! save eigenvalue for starting guess
-        DECinfo%lofex%exci = eival(ix)
+        write(funit) int(1,kind=long) ! only write one vector
+        write(funit) int(ix,kind=long) ! State corresponding to vector
+        write(funit) eival ! excitation energy
+        write(funit) int(nv,kind=long) ! first dim of vector
+        write(funit) int(no,kind=long) ! second dim of vector
 
         ! transform vectors to local basis
+        call rm_redundancies_vector('N',D,S,eivec)
+
+        ! X_mo = C^T S X_ao S C
+        ! ********************* 
         call mat_init(tempm1,nb,nb)
+        call special_AO_to_MO(S,C,eivec,tempm1,.false.)
+        call mat_free(eivec)
+
+        ! Get transition density matrix
+        ! *****************************
         call mat_init(tempm2,nv,no)
-        do k=1,ix
-           call rm_redundancies_vector('N',D,S,eivec(k))
-
-           ! X_mo = C^T S X_ao S C
-           ! ********************* 
-           call special_AO_to_MO(S,C,eivec(k),tempm1,.false.)
-           call mat_free(eivec(k))
-
-           ! Get transition density matrix
-           ! *****************************
-           do i=1,no
-              do a=1,nv
-                 q = a + no
-                 xvec = tempm1%elms(i + (q-1)*nb)
-                 yvec = tempm1%elms(q + (i-1)*nb)
-                 norm = (xvec + yvec)/dabs(xvec + yvec)
-                 tempm2%elms(a + (i-1)*nv) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
-              end do
+        do i=1,no
+           do a=1,nv
+              q = a + no
+              xvec = tempm1%elms(i + (q-1)*nb)
+              yvec = tempm1%elms(q + (i-1)*nb)
+              norm = (xvec + yvec)/dabs(xvec + yvec)
+              tempm2%elms(a + (i-1)*nv) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
            end do
-
-           ! Write vector to file
-           write(funit) tempm2%elms
-
         end do
+
+        ! Write vector to file
+        write(funit) tempm2%elms
+
         call lsclose(funit,'KEEP')
         call mat_free(tempm1)
         call mat_free(tempm2)
 
-        exc=eival(ix)
-        call mem_dealloc(eival)
-        call mem_dealloc(eivec)
+        exc=eival
 
      else
         call lsquit("LOFEX: requires rsp_eigenvecs file to be on disk from TDHF",DECinfo%output)

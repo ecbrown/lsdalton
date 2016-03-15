@@ -278,7 +278,7 @@ contains
   
    end subroutine one_el_unrel_dens  
 
-   subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,e,vovo,lrt1,loc,t1f,t2f,m1f,m2f,frag)
+   subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,e,vovo,lrt1,loc,t1f,t2f,m1f,m2f,frag,mol)
       implicit none
       integer, intent(in) :: ccmodel, nb,no,nv, ccPr
       real(realk), intent(out) :: e
@@ -289,6 +289,8 @@ contains
       type(tensor), intent(inout) :: vovo,t1f,t2f
       type(tensor), intent(inout), optional :: m1f,m2f
       type(decfrag), intent(inout), optional :: frag
+      !> Full molecule info
+      type(fullmolecule), intent(in), optional :: mol
       logical :: fj
       integer :: os,vs, solver_job, solver_ccmodel,nnod
       type(tensor) :: mp2_amp
@@ -339,7 +341,7 @@ contains
 
       ! Calculate CC eigenvalues if requested
       if(DECinfo%CCexci) then
-         call cc_response_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,frag=frag)
+         call cc_response_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,frag=frag,mol=mol)
       end if
 
    end subroutine ccsolver_job
@@ -1153,7 +1155,7 @@ end function ccsolver_justenergy
 !> Intended to be used for CC2 and CCSD (and NOT for MP2).
 !> \author Kasper Kristensen, heavily modifed by PE
 !> \date January 2012
-subroutine fragment_ccsolver(MyFragment,t1,t2,VOVO,m1,m2)
+subroutine fragment_ccsolver(MyFragment,t1,t2,VOVO,m1,m2,mol)
 
    implicit none
 
@@ -1169,6 +1171,8 @@ subroutine fragment_ccsolver(MyFragment,t1,t2,VOVO,m1,m2)
    type(tensor),intent(inout), optional :: m1
    !> Doubles multipliers m2(a,i,b,j)
    type(tensor),intent(inout), optional :: m2
+   !> Full molecule info
+   type(fullmolecule), intent(in), optional :: mol
 
    !INTERNAL PARAMETERS
    type(tensor) :: mp2_amp
@@ -1201,7 +1205,7 @@ subroutine fragment_ccsolver(MyFragment,t1,t2,VOVO,m1,m2)
 
    call ccsolver_job(myfragment%ccmodel,myfragment%Co,myfragment%Cv,myfragment%fock,myfragment%nbasis,myfragment%noccAOS,&
       & myfragment%nvirtAOS,myfragment%mylsitem,DECinfo%PL,myfragment%ppfock,myfragment%qqfock,ccenergy,&
-      & VOVO,myfragment%t1_stored,local,t1,t2,m1f=m1,m2f=m2,frag=MyFragment)
+      & VOVO,myfragment%t1_stored,local,t1,t2,m1f=m1,m2f=m2,frag=MyFragment,mol=mol)
 
 
    ! Save singles amplitudes in fragment structure
