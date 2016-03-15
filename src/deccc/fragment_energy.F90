@@ -13,6 +13,7 @@ module fragment_energy_module
   use rpa_module
   use tensor_interface_module
   use background_buffer_module
+  use files
 #ifdef VAR_MPI
   use infpar_module
 #endif
@@ -4513,6 +4514,8 @@ end subroutine AddF12CcouplingCorrection
      !> Main LoFEx fragment
      type(decfrag) :: fragment
      logical :: full_mol
+     integer :: funit
+     character(25) :: filename
 
      !==================================
      ! STRUCTURE OF MIXED ORBITAL SPACE
@@ -4649,6 +4652,7 @@ end subroutine AddF12CcouplingCorrection
      ! Solve amplitudes and eigenvalue equation for fragment
      ! -----------------------------------------------------
      call fragment_ccsolver(fragment,t1,t2,VOVO,mol=mymolecule)
+     call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
 
 
      ! Free stuff
@@ -4721,6 +4725,7 @@ end subroutine AddF12CcouplingCorrection
         ! Solve amplitudes and eigenvalue equation for fragment
         ! -----------------------------------------------------
         call fragment_ccsolver(fragment,t1,t2,VOVO,mol=mymolecule)
+        call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
          
          
         ! Free stuff
@@ -4768,6 +4773,16 @@ end subroutine AddF12CcouplingCorrection
      call mem_dealloc(vir_list)
      call mem_dealloc(track_ntos)
      call mem_dealloc(priority_list)
+
+     ! delete amplitude and vector file to avoid confusion for next states
+     funit = -1
+     filename = "t1_lofex.restart"
+     call lsopen(funit,filename,'unknown','unformatted')
+     call lsclose(funit,'DELETE')
+     funit = -1
+     filename = "cc_rsp_eigenvecs.restart"
+     call lsopen(funit,filename,'unknown','unformatted')
+     call lsclose(funit,'DELETE')
 
   end subroutine lofex_fragment_driver
 
@@ -4942,5 +4957,63 @@ end subroutine AddF12CcouplingCorrection
      end if
 
   end subroutine lofex_set_orbital_space2
+
+
+  !> \brief:  Write optimized singles amplitude from current
+  !           iterations to disk after projection on full orbital space.
+  !           The amplitudes are written to disk outside the solver.
+  !
+  !> \author: Pablo Baudin
+  !> \date:   Mar. 2016
+  subroutine lofex_write_singles_amplitudes(nof,nvf,t1,frag)
+
+     implicit none
+
+     !> Number of occupied/virtual orbitals in  full molecule
+     integer,intent(in) :: nof,nvf
+     !> Singles components of start vectors
+     type(tensor),intent(inout) :: t1
+     !> DEC/LoFEx fragment
+     type(decfrag), intent(in) :: frag
+
+     real(realk), pointer :: vector(:,:)
+     integer :: dim1, dim2, io, fullio, iv, fulliv, funit
+     logical :: file_exists
+     character(25) :: filename
+
+
+     dim1 = tensor_get_dims_idx(t1,1)
+     dim2 = tensor_get_dims_idx(t1,2)
+
+     ! read vector from disk
+     ! ---------------------
+     funit = -1
+     filename = "t1_lofex.restart"
+     call lsopen(funit,filename,'unknown','unformatted')
+     rewind(funit)
+
+     write(funit) int(nvf,kind=long) ! first dimension of vector
+     write(funit) int(nof,kind=long) ! second dimension of vector
+
+     call mem_alloc(vector,nvf,nof) ! allocate vector in full dim
+     vector = 0.0e0_realk
+
+     ! loop over reduced dim
+     do io=1,dim2
+        fullio = frag%occAOSidx(io)
+        do iv=1,dim1
+           fulliv = frag%virtAOSidx(iv)
+           ! Set quantity in full vector
+           vector(fulliv,fullio) = tensor_get_elm(t1,[iv,io])
+        end do
+     end do
+
+     write(funit) vector ! write vector to disk
+
+     call mem_dealloc(vector)
+     call lsclose(funit,'KEEP')
+
+  end subroutine lofex_write_singles_amplitudes
+
 
 end module fragment_energy_module

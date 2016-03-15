@@ -133,7 +133,7 @@ public :: dec_time_evaluate_efficiency_frag, &
      & get_num_of_pair_fragments, SD_dotproduct, max_batch_dimension, &
      & print_atomic_fragment_energies_mod, collect_MO_coeff_in_one_matrix_from_real, &
      & collect_MO_coeff_in_one_matrix, partition_MO_coeff_into_two_matrices, &
-     & transform_exc_vec_tdscf, read_masterwalltimerestart, &
+     & transform_scf_rsp_eigenvecs, read_masterwalltimerestart, &
      & write_masterwalltimerestart
 
 contains
@@ -6471,7 +6471,7 @@ end function max_batch_dimension
   !> \brief:  Transform TDSCF eigenvectors to mixed orbital space used in lofex
   !> \author: Pablo Baudin
   !> \date:   Jan 2016
-  subroutine transform_exc_vec_tdscf(nb,no,nv,D,S,C,ix,exc)
+  subroutine transform_scf_rsp_eigenvecs(nb,no,nv,D,S,C,ix,exc)
 
      implicit none
 
@@ -6511,7 +6511,7 @@ end function max_batch_dimension
         ! write MO vector to disk
         ! ***********************
         funit = -1
-        filename = "rsp_eigenvecs.restart"
+        filename = "scf_rsp_eigenvecs.restart"
         call lsopen(funit,filename,'unknown','unformatted')
         rewind(funit)
         write(funit) int(1,kind=long) ! only write one vector
@@ -6556,7 +6556,7 @@ end function max_batch_dimension
      end if
 
 
-  end subroutine transform_exc_vec_tdscf
+  end subroutine transform_scf_rsp_eigenvecs
 
   ! This is a copy of util_scriptPx from rsp_utilities 
   ! to avoid dependency problems

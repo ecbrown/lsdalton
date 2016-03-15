@@ -2054,7 +2054,7 @@ contains
          ! Starting guess from files not implemented for doubles
          singleex = .true.
          call singles_startguess_from_files(subdim,no,nv,nb,b1(1:subdim),eival,Uo,Uv,Co,Cv, &
-            & read_file,frag)
+            & read_file,frag=frag)
          if (.not.read_file) then
             call singles_startguess_orbs(nb,subdim,no,nv,eocc,evir,b1(1:subdim),eival)
          end if
@@ -2080,7 +2080,7 @@ contains
       if (DECinfo%do_lofex) then
          DECinfo%lofex%exci = eival(1)
          call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),eival,Uo,Uv,Co,Cv, &
-            & read_file,frag)
+            & read_file,job=2,frag=frag)
 
          ! normalize read vector
          call print_norm(b1(1),nrm=bnorm,returnsquared=.false.)
@@ -3104,9 +3104,14 @@ contains
 
 
     !> \brief:  Read starting guess from previous iterations or lower models
+    !           job is optional and by default set to zero:
+    !           job = 0 read from available files (try first with cc file)
+    !           job = 1 read only from cc file (cc_rsp_eigenvecs.restart)
+    !           job = 2 read only from scf file (cc_rsp_eigenvecs.restart)
+    !
     !> \author: Pablo Baudin
     !> \date:   Jan. 2016
-    subroutine singles_startguess_from_files(M,no,nv,nb,b1,eival,Uo,Uv,Co,Cv,read_file,frag)
+    subroutine singles_startguess_from_files(M,no,nv,nb,b1,eival,Uo,Uv,Co,Cv,read_file,job,frag)
 
        implicit none
 
@@ -3124,6 +3129,8 @@ contains
        type(tensor), intent(in) :: Co, Cv
        !> Was information correctly read from file?
        logical, intent(inout) :: read_file
+       !> what to read
+       integer, intent(in), optional :: job
        !> DEC/LoFEx fragment
        type(decfrag), intent(in), optional :: frag
 
@@ -3148,20 +3155,56 @@ contains
 
        ! Check for vectors on disk
        ! -------------------------
-       filename = "rsp_eigenvecs.restart"
-       inquire(file=filename,exist=file_exists)
+       if (present(job)) then
+          select case(job)
+          case(0)
+             filename = "cc_rsp_eigenvecs.restart"
+             inquire(file=filename,exist=file_exists)
 
-       if (.not.file_exists) then
-          filename = "exc_vec_tdscf.restart"
+             if (.not.file_exists) then
+                filename = "scf_rsp_eigenvecs.restart"
+                inquire(file=filename,exist=file_exists)
+             end if
+
+             if (.not.file_exists) then
+                ! No vectors on disk starting guess will be calculated
+                read_file = .false.
+                return
+             end if
+          case(1)
+             filename = "cc_rsp_eigenvecs.restart"
+             inquire(file=filename,exist=file_exists)
+
+             if (.not.file_exists) then
+                ! No vectors on disk starting guess will be calculated
+                read_file = .false.
+                return
+             end if
+          case(2)
+             filename = "scf_rsp_eigenvecs.restart"
+             inquire(file=filename,exist=file_exists)
+
+             if (.not.file_exists) then
+                ! No vectors on disk starting guess will be calculated
+                read_file = .false.
+                return
+             end if
+          end select
+       else
+          filename = "cc_rsp_eigenvecs.restart"
           inquire(file=filename,exist=file_exists)
-       end if
 
-       if (.not.file_exists) then
-          ! No vectors on disk starting guess will be calculated
-          read_file = .false.
-          return
-       end if
+          if (.not.file_exists) then
+             filename = "scf_rsp_eigenvecs.restart"
+             inquire(file=filename,exist=file_exists)
+          end if
 
+          if (.not.file_exists) then
+             ! No vectors on disk starting guess will be calculated
+             read_file = .false.
+             return
+          end if
+       end if
 
        ! read vector from disk
        ! ---------------------
@@ -3308,7 +3351,7 @@ contains
 
        funit = -1
 
-       filename = "rsp_eigenvecs.restart"
+       filename = "cc_rsp_eigenvecs.restart"
        call lsopen(funit,filename,'unknown','unformatted')
        rewind(funit)
 

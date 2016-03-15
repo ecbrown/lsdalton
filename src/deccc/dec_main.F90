@@ -601,7 +601,7 @@ contains
 
         if (.not.do_ccs) then
            ! Read TDHF eigenvectors and transform to local basis for starting guess
-           call transform_exc_vec_tdscf(nb,no,nv,D,S,NTLMO,iexc,exc_array(iexc,1))
+           call transform_scf_rsp_eigenvecs(nb,no,nv,D,S,NTLMO,iexc,exc_array(iexc,1))
         end if
 
 
