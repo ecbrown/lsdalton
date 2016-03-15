@@ -1871,11 +1871,11 @@ subroutine slaves_get_riccs_transfo()
    call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
    ! initialize b1 and get it from master
-   call tensor_ainit(b1,[nv,no],2)
+   call tensor_ainit(b1,[nv,no])
    call ls_mpibcast(b1%p%p,i8*nv*no,infpar%master,infpar%lg_comm)
 
    ! initialize sigma1
-   call tensor_ainit(sigma1,[nv,no],2)
+   call tensor_ainit(sigma1,[nv,no])
    call tensor_zero(sigma1)
 
    ! call main routine
@@ -1955,11 +1955,11 @@ subroutine slaves_get_ricc2_residual()
    call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
    ! initialize b1 and get it from master
-   call tensor_ainit(t1,[nv,no],2)
+   call tensor_ainit(t1,[nv,no])
    call ls_mpibcast(t1%p%p,i8*nv*no,infpar%master,infpar%lg_comm)
 
    ! initialize sigma1
-   call tensor_ainit(omega1,[nv,no],2)
+   call tensor_ainit(omega1,[nv,no])
    call tensor_zero(omega1)
 
    ! call main routine

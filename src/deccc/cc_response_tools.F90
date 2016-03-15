@@ -3169,7 +3169,7 @@ contains
        call lsopen(funit,filename,'unknown','unformatted')
        rewind(funit)
 
-       read_vectors: if (DECinfo%do_lofex) then
+       if (DECinfo%do_lofex) then
 
           if (.not.present(frag)) then
              if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
@@ -3206,40 +3206,41 @@ contains
              end if
              call mem_dealloc(vector)
              read_file = .true.
-             exit read_vectors
+
+          else
+
+             ! read other vectors
+             loop1: do ivec = 2, nvector
+                call read_64bit_to_int(funit,state) ! index of the state of the vector written
+                read(funit) eival(1) ! excitation energy corresponding to vector
+                call read_64bit_to_int(funit,dim1) ! first dimension of vector
+                call read_64bit_to_int(funit,dim2) ! second dimension of vector
+                read(funit) vector
+
+                ! Is it the right state?
+                if (state/=nread) cycle
+
+                ! project vector down to fragment basis
+                do io=1,no
+                   fullio = frag%occAOSidx(io)
+                   do iv=1,nv
+                      fulliv = frag%virtAOSidx(iv)
+                      call tensor_set_elm(b1(1),[iv,io], vector(fulliv,fullio))
+                   end do
+                end do
+                if (.not.DECinfo%use_canonical) then
+                   ! convert vector to canonical basis
+                   call tensor_transform_basis([Uo,Uv],2,[b1(1)], [[2,1]],[[1,1]], 2, 1)
+                end if
+                call mem_dealloc(vector)
+                read_file = .true.
+                exit loop1
+
+             end do loop1
 
           end if
 
-          ! read other vectors
-          do ivec = 2, nvector
-             call read_64bit_to_int(funit,state) ! index of the state of the vector written
-             read(funit) eival(1) ! excitation energy corresponding to vector
-             call read_64bit_to_int(funit,dim1) ! first dimension of vector
-             call read_64bit_to_int(funit,dim2) ! second dimension of vector
-             read(funit) vector
-
-             ! Is it the right state?
-             if (state/=nread) cycle
-
-             ! project vector down to fragment basis
-             do io=1,no
-                fullio = frag%occAOSidx(io)
-                do iv=1,nv
-                   fulliv = frag%virtAOSidx(iv)
-                   call tensor_set_elm(b1(1),[iv,io], vector(fulliv,fullio))
-                end do
-             end do
-             if (.not.DECinfo%use_canonical) then
-                ! convert vector to canonical basis
-                call tensor_transform_basis([Uo,Uv],2,[b1(1)], [[2,1]],[[1,1]], 2, 1)
-             end if
-             call mem_dealloc(vector)
-             read_file = .true.
-             exit read_vectors
-
-          end do
-
-       else read_vectors
+       else 
 
           call read_64bit_to_int(funit,nvector) ! number of vectors written in file
 
@@ -3274,7 +3275,7 @@ contains
           call mem_dealloc(vector)
           read_file = .true.
 
-       end if read_vectors
+       end if 
 
        call lsclose(funit,'KEEP')
 
