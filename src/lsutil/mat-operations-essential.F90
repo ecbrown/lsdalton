@@ -891,30 +891,60 @@ MODULE matrix_operations
       SUBROUTINE mat_print(a, i_row1, i_rown, j_col1, j_coln, lu)
          implicit none
          TYPE(Matrix),intent(in) :: a
-         integer, intent(in)     :: i_row1, i_rown, j_col1, j_coln, lu 
+         integer, intent(in) :: lu
+         integer, intent(in),optional     :: i_row1, i_rown, j_col1, j_coln
+         
+         integer :: i,j,n,m
          REAL(REALK), ALLOCATABLE :: afull(:,:)
          real(realk)              :: sparsity
-         if (i_row1 < 1 .or. j_col1 < 1 .or. a%nrow < i_rown .or. a%ncol < j_coln) then
-           CALL LSQUIT( 'subsection out of bounds in mat_print',-1)
+         
+         if (.not.present(i_row1)) then
+            i=1
+         else
+            i=i_row1
          endif
+
+         if (.not.present(i_rown)) then
+            n=a%nrow
+         else
+            n=i_rown
+         endif
+
+         if (.not.present(j_col1)) then
+            j=1 
+         else
+            j=j_col1
+         endif
+         
+         if (.not.present(j_coln)) then
+            m=a%ncol
+         else
+            m=j_coln
+         endif
+         
+         if (i < 1 .or. j < 1 .or. a%nrow < n .or. a%ncol < m) then
+            CALL LSQUIT( 'subsection out of bounds in mat_print',-1)
+         endif
+         
          if (info_memory) write(mat_lu,*) 'Before mat_print: mem_allocated_global =', mem_allocated_global
+         
          select case(matrix_type)
          case(mtype_dense)
-             call mat_dense_print(a, i_row1, i_rown, j_col1, j_coln, lu)
+            call mat_dense_print(a, i, n, j, m, lu)
 #ifdef VAR_ENABLE_TENSORS
          case(mtype_pdmm)
-            call mat_pdmm_print(a, i_row1, i_rown, j_col1, j_coln, lu)
+            call mat_pdmm_print(a, i, n, j, m, lu)
 #endif
          case(mtype_scalapack)
 #ifdef VAR_SCALAPACK
             print*,'FALLBACK scalapack print'
             ALLOCATE (afull(a%nrow,a%ncol))
             call mat_scalapack_to_full(a, 1E0_realk,afull)
-            CALL LS_OUTPUT(afull, i_row1, i_rown, j_col1, j_coln,A%nrow,A%ncol,1, lu)
+            CALL LS_OUTPUT(afull, i, n, j, m,A%nrow,A%ncol,1, lu)
             DEALLOCATE(afull)
 #endif
          case(mtype_unres_dense)
-             call mat_unres_dense_print(a, i_row1, i_rown, j_col1, j_coln, lu)
+             call mat_unres_dense_print(a, i, n, j, m, lu)
          case(mtype_csr)
              call mat_csr_print(a, lu)
          case default
@@ -2842,7 +2872,6 @@ end subroutine set_lowertriangular_zero
          !if (INFO_TIME_MAT) CALL LSTIMER('READ  ',mat_TSTR,mat_TEN,mat_lu)
          if (info_memory) write(mat_lu,*) 'After mat_read_from_disk: mem_allocated_global =', mem_allocated_global
          call time_mat_operations2(JOB_mat_read_from_disk)
-
       end subroutine mat_read_from_disk
 
 !> \brief Read some logical auxiliary information from a type(matrix) on disk.

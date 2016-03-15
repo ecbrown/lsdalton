@@ -3488,7 +3488,7 @@ module matrix_operations_scalapack
     call MPI_File_set_view(infile, disp, MPI_INTEGER,MPI_INTEGER8,&
          & "native", MPI_INFO_NULL,ierr)
     IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err2',-1)
-    call MPI_File_read_all(infile,dims,2,MPI_INTEGER8,MPI_STATUS_IGNORE,ierr)
+    call MPI_File_read_all(infile,dims,2,MPI_INTEGER8,MPISTATUS,ierr)
     IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err3',-1)
     call MPI_File_close(infile,ierr)
     IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err4',-1)
@@ -3528,7 +3528,7 @@ module matrix_operations_scalapack
    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err10',-1)
    A%p = 0.0E0_realk
    call MPI_File_read_all(infile, A%p,nelements,MPI_DOUBLE_PRECISION,&
-        & MPI_STATUS_IGNORE,ierr)
+        & MPISTATUS,ierr)
    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err11',-1)
    call MPI_File_close(infile,ierr)
    IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err12',-1)
@@ -3542,7 +3542,7 @@ module matrix_operations_scalapack
       call MPI_File_set_view(infile, disp, MPI_INTEGER,MPI_INTEGER8,&
            & "native", MPI_INFO_NULL,ierr)
       IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err2',-1)
-      call MPI_File_read_all(infile,gcbasis8,1,MPI_INTEGER8,MPI_STATUS_IGNORE,ierr)
+      call MPI_File_read_all(infile,gcbasis8,1,MPI_INTEGER8,MPISTATUS,ierr)
       IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err3',-1)
       call MPI_File_close(infile,ierr)
       IF(ierr.NE.0)call lsquit('mat_scalapack_read_single_mat_from_disk_aux err4',-1)
@@ -3629,7 +3629,7 @@ module matrix_operations_scalapack
          & MPI_INFO_NULL,ierr)
     IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err6',-1)
     call MPI_File_write_all(infile, A%p,nelements,MPI_DOUBLE_PRECISION,&
-         & MPI_STATUS_IGNORE,ierr)
+         & MPISTATUS,ierr)
     IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err7',-1)
     call MPI_File_close(infile,ierr)
     IF(ierr.NE.0)call lsquit('mat_scalapack_write_single_mat_to_disk_aux err8',-1)

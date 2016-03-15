@@ -70,7 +70,7 @@ module ccsd_module
          & precondition_singles, precondition_doubles,get_aot1fock, get_fock_matrix_for_dec, &
          & gett1transformation, fullmolecular_get_aot1fock,calculate_E2_and_permute, &
          & get_max_batch_sizes,mo_work_dist, get_mo_ccsd_residual, &
-         & wrapper_get_ccsd_batch_sizes, yet_another_ccsd_residual,&
+         & wrapper_get_ccsd_batch_sizes, &
          & RN_RESIDUAL_INT_DRIVEN, RN_YET_ANOTHER_RES, get_min_mem_req
     private
 
@@ -110,63 +110,60 @@ function precondition_doubles_newarr(omega2,ppfock,qqfock,loc,bg) result(prec)
    logical, intent(in), optional :: bg
    type(tensor) :: prec
    integer, dimension(4) :: dims
-   integer :: a,i,b,j
+   integer :: a,i,b,j, no, nv
    real(realk) :: time_prec
+   real(realk), pointer :: h(:), p(:,:,:,:), r(:,:,:,:), o(:,:), v(:,:)
 
    call time_start_phase(PHASE_WORK, twall = time_prec)
-!#ifdef VAR_PGI
    if(tensor_get_mode(omega2)/=4.or.tensor_get_mode(ppfock)/=2.or.tensor_get_mode(qqfock)/=2)then
-!#else
-!   if(omega2%get_mode()/=4.or.ppfock%get_mode()/=2.or.qqfock%get_mode()/=2)then
-!#endif
       call lsquit("ERROR(precondition_doubles_newarr):wrong number of modes&
          & for this operation",DECinfo%output)
    endif
-!#ifdef VAR_PGI
+
    dims = tensor_get_dims(omega2)
-!#else
-!   dims = omega2%get_dims()
-!#endif
+   nv = dims(1)
+   no = dims(4)
 
    !make sure all data is local
    if(loc)then
-      call tensor_init(prec,dims,4,bg=bg)
+      if(.not.  tensor_is_Dense(omega2).or..not.tensor_is_Dense(ppfock).or..not.tensor_is_Dense(qqfock))then
+         call lsquit("ERROR(precondition_doubles_newarr): if loc, all tensors must be dense",DECinfo%output)
+      endif
 
-      !$OMP PARALLEL DEFAULT(NONE) SHARED(prec,dims,omega2,ppfock,qqfock) &
-      !$OMP PRIVATE(i,j,a,b)
+      call tensor_init(prec,dims,bg=bg)
 
-      !$OMP DO COLLAPSE(4)
-      do j=1,dims(4)
-         do i=1,dims(3)
-            do b=1,dims(2)
-               do a=1,dims(1)
+      ! Get the pointers to the chunks of data in the tensors
+      h => tensor_get_data_ptr(omega2)
+      r(1:nv,1:nv,1:no,1:no) => h
+      h => tensor_get_data_ptr(prec)
+      p(1:nv,1:nv,1:no,1:no) => h
+      h => tensor_get_data_ptr(ppfock)
+      o(1:no,1:no) => h
+      h => tensor_get_data_ptr(qqfock)
+      v(1:nv,1:nv) => h
 
-                  prec%elm4(a,b,i,j) = omega2%elm4(a,b,i,j) / &
-                     ( ppfock%elm2(i,i) - qqfock%elm2(a,a) + &
-                     ppfock%elm2(j,j) - qqfock%elm2(b,b) )
+
+      !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,r,o,v) &
+      !$OMP PRIVATE(i,j,a,b) SCHEDULE(STATIC)
+      do j=1,no
+         do i=1,no
+            do b=1,nv
+               do a=1,nv
+
+                  p(a,b,i,j) = r(a,b,i,j) /  ( o(i,i) - v(a,a) +  o(j,j) - v(b,b) )
 
                end do
             end do
          end do
       end do
-      !$OMP END DO
-      !$OMP END PARALLEL
+      !$OMP END PARALLEL DO
 
    else
       !make sure all data is in the correct for this routine, that is omega2 is
-      !TT_TILED_DIST and ppfock%addr_p_arr and qqfock%addr_p_arr are associated
-!#ifdef VAR_PGI
-      call tensor_minit(prec,dims,4,atype="TDAR",tdims=int(tensor_get_tdim(omega2),kind=tensor_int)&
-         &,fo=int(omega2%offset,kind=tensor_int),bg=bg)
-!#else
-!      call tensor_minit(prec,dims,4,atype="TDAR",tdims=int(omega2%get_tdim(),kind=tensor_int)&
-!         &,fo=int(omega2%offset,kind=tensor_int),bg=bg)
-!#endif
-      call tensor_change_atype_to_rep(ppfock,loc)
-      call tensor_change_atype_to_rep(qqfock,loc)
+      !TT_TiledDistributedTensor and ppfock%addr_p_arr and qqfock%addr_p_arr are associated
+      call tensor_minit(prec,dims,Ttype=TT_TiledDistributedTensor,tdim=tensor_get_tdim(omega2),&
+         &fo=tensor_get_offset(omega2),bg=bg)
       call precondition_doubles_parallel(omega2,ppfock,qqfock,prec)
-      call tensor_change_atype_to_d(ppfock)
-      call tensor_change_atype_to_d(qqfock)
 
    endif
 
@@ -633,8 +630,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
 
 
-
-
   subroutine ccsd_residual_wrapper(ccmodel,omega2,t2,&
              & fock,t1fock,iajb,no,nv,xo,xv,yo,yv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up,&
              & MOinfo,mo_ccsd,pno_cv,pno_s,nspaces,iter,local,use_pnos,rest,frag)
@@ -675,99 +670,105 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     type(tensor) :: tloc,oloc,gloc
     integer   :: tdi(4), odi(4)
     integer   :: ttd(4), otd(4)
-    character(4) :: ats, aos
+    integer(4) :: aos
+    integer(4) :: ats
+    real(realk), pointer :: t1p(:), xvp(:), xop(:), yvp(:), yop(:), o1p(:), oof(:), vvf(:), ovf(:), vof(:), aof(:), t1f(:)
+    real(realk), pointer :: glc(:), tlc(:), olc(:)
 
     !FIXME: MOVE THESE ALLOCATIONS ALL THE WAY DOWN IN THE INDIVIDUAL ROUTINES
-    call tensor_minit(ppfock, [no,no], 2, local=local, atype='LDAR' )
-    call tensor_minit(pqfock, [no,nv], 2, local=local, atype='LDAR' )
-    call tensor_minit(qpfock, [nv,no], 2, local=local, atype='LDAR' )
-    call tensor_minit(qqfock, [nv,nv], 2, local=local, atype='LDAR' )
+    ! AND REMOVE THE CORRESPONDING INPUT
+    call tensor_minit(ppfock, [no,no], local=local, Ttype=TT_DenseTensor )
+    call tensor_minit(pqfock, [no,nv], local=local, Ttype=TT_DenseTensor )
+    call tensor_minit(qpfock, [nv,no], local=local, Ttype=TT_DenseTensor )
+    call tensor_minit(qqfock, [nv,nv], local=local, Ttype=TT_DenseTensor )
+
+    t1p => tensor_get_data_ptr(t1)
+    xvp => tensor_get_data_ptr(xv)
+    xop => tensor_get_data_ptr(xo)
+    yvp => tensor_get_data_ptr(yv)
+    yop => tensor_get_data_ptr(yo)
+    o1p => tensor_get_data_ptr(omega1)
+    oof => tensor_get_data_ptr(ppfock)
+    vvf => tensor_get_data_ptr(qqfock)
+    ovf => tensor_get_data_ptr(pqfock)
+    vof => tensor_get_data_ptr(qpfock)
+    aof => tensor_get_data_ptr(fock)
+    t1f => tensor_get_data_ptr(t1fock)
 
     if(use_pnos)then
 
        !TODO: remove these sortings
-       call tensor_init( tloc, [nv,no,nv,no], 4 )
-       call tensor_cp_data( t2,   tloc, order = [1,3,2,4] )
+       call tensor_init( tloc, [nv,no,nv,no] )
+       call tensor_cp_data( t2, tloc, order = [1,3,2,4] )
 
-!#ifdef VAR_PGI
        tdi = tensor_get_dims(t2)
        if(.not.local)ttd = tensor_get_tdim(t2)
-!#else
-!       tdi = t2%get_dims()
-!       if(.not.local)ttd = t2%get_tdim()
-!#endif
-       ats = t2%atype
+       ats = tensor_get_type(t2)
        call tensor_free( t2 )
 
-       call tensor_init( oloc, [nv,no,nv,no], 4 )
+       call tensor_init( oloc, [nv,no,nv,no] )
        call tensor_zero( oloc )
-!#ifdef VAR_PGI
        odi = tensor_get_dims(omega2)
        if(.not.local)otd = tensor_get_tdim(omega2)
-!#else
-!       odi = omega2%get_dims()
-!       if(.not.local)otd = omega2%get_tdim()
-!#endif
-       aos = omega2%atype
+       aos = tensor_get_type(omega2)
        call tensor_free( omega2 )
 
-
-       call tensor_init(gloc,[nv,no,nv,no],4)
+       call tensor_init(gloc,[nv,no,nv,no])
        call tensor_cp_data( iajb, gloc )
-       IF(present(frag))THEN
-          call get_ccsd_residual_pno_style(t1%elm1,tloc%elm1,omega1%elm1,&
-               &oloc%elm1,gloc%elm1,no,nv,nb,xo%elm1,xv%elm1,yo%elm1,yv%elm1,mylsitem,&
-               &present(frag),pno_cv,pno_S,nspaces,t1fock%elm1,iter,f=frag)
-       ELSE
-          call get_ccsd_residual_pno_style(t1%elm1,tloc%elm1,omega1%elm1,&
-               &oloc%elm1,gloc%elm1,no,nv,nb,xo%elm1,xv%elm1,yo%elm1,yv%elm1,mylsitem,&
-               &present(frag),pno_cv,pno_S,nspaces,t1fock%elm1,iter)
-       ENDIF
+
+       olc => tensor_get_data_ptr(oloc)
+       glc => tensor_get_data_ptr(gloc)
+       tlc => tensor_get_data_ptr(tloc)
+
+       if(present(frag))thEn
+          call get_ccsd_residual_pno_style(t1p,tlc,o1p,&
+               &olc,glc,no,nv,nb,xop,xvp,yop,yvp,mylsitem,&
+               &present(frag),pno_cv,pno_S,nspaces,t1f,iter,f=frag)
+       else
+          call get_ccsd_residual_pno_style(t1p,tlc,o1p,&
+               &olc,glc,no,nv,nb,xop,xvp,yop,yvp,mylsitem,&
+               &present(frag),pno_cv,pno_S,nspaces,t1f,iter)
+       endif
+
        !TODO: remove these sortings
-       call tensor_minit( t2, tdi, 4, local = local, atype = ats, tdims=ttd )
+       call tensor_minit( t2, tdi, local = local, Ttype = ats, tdim=ttd )
        call tensor_cp_data( tloc, t2,     order = [1,3,2,4] )
        call tensor_free(tloc)
 
-       call tensor_minit( omega2, odi, 4, local = local, atype = aos, tdims=otd )
+       call tensor_minit( omega2, odi, local = local, Ttype = aos, tdim=otd )
        call tensor_cp_data( oloc, omega2, order = [1,3,2,4] )
-       call tensor_free(oloc)
+       call tensor_free( oloc )
 
        call tensor_free(gloc)
 
     else
 
+
        if (mo_ccsd) then 
 
           call get_mo_ccsd_residual(ccmodel,pgmo_diag,pgmo_up,t1,omega1,t2,omega2,&
-             & iajb,nb,no,nv,iter,MOinfo,mylsitem,xo%elm2,xv%elm2,yo%elm2,yv%elm2,&
+             & iajb,nb,no,nv,iter,MOinfo,mylsitem,xop,xvp,yop,yvp,&
              & fock,t1fock,ppfock,pqfock,qpfock,qqfock,local)
 
        else 
 
-          if (DECinfo%force_scheme.and. DECinfo%en_mem == 0) then
-
-             call yet_another_ccsd_residual(ccmodel,omega2,t2,&
-                & fock%elm1,t1fock%elm1,iajb,no,nv,ppfock%elm1,qqfock%elm1,pqfock%elm1,qpfock%elm1,&
-                & xo%elm1,xv%elm1,yo%elm1,yv%elm1,nb,MyLsItem,omega1%elm1,iter,local,&
-                & rest=rest)
-
-          else
-
-             call get_ccsd_residual_integral_driven(ccmodel,omega2,t2,&
-                & fock%elm1,t1fock%elm1,iajb,no,nv,ppfock%elm1,qqfock%elm1,pqfock%elm1,qpfock%elm1,&
-                & xo%elm1,xv%elm1,yo%elm1,yv%elm1,nb,MyLsItem,omega1%elm1,iter,local,&
-                & rest=rest)
-
-          endif
+          call get_ccsd_residual_integral_driven(ccmodel,omega2,t2,aof,t1f,iajb,no,nv,oof,vvf,ovf,vof,&
+             & xop,xvp,yop,yvp,nb,MyLsItem,o1p,iter,local,&
+             & rest=rest)
 
        end if
     endif
 
     !PART OF THE FIXME
-    call tensor_free(ppfock)
-    call tensor_free(pqfock)
-    call tensor_free(qpfock)
-    call tensor_free(qqfock)
+    call tensor_free( ppfock )
+    call tensor_free( pqfock )
+    call tensor_free( qpfock )
+    call tensor_free( qqfock )
+
+    ! subtract the pure, non-t1 transformed gaibj integral here, since it is
+    ! added in the solver again
+    call tensor_add(omega2,-1.0E0_realk,iajb,order=[3,1,4,2])
+
 
  end subroutine ccsd_residual_wrapper
 
@@ -821,7 +822,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
   !
   !rest = tells the routine wheter the calculation has been restarted from
   !amplitude files
-  subroutine get_ccsd_residual_integral_driven(ccmodel,omega2,t2,fock,t1fock,govov,no,nv,&
+  subroutine get_ccsd_residual_integral_driven(ccmodel,omega2inp,t2inp,fock,t1fock,govovinp,no,nv,&
         ppfock,qqfock,pqfock,qpfock,xo,xv,yo,yv,nb,MyLsItem,omega1,iter,local,rest)
      implicit none
      !> CC model
@@ -837,10 +838,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !> the zeroed doubles residual vector on input, on output this contains the
      !full doubles residual
      !real(realk),intent(inout) :: omega2(nv*nv*no*no)
-     type(tensor),intent(inout) :: omega2
+     type(tensor),intent(inout), target :: omega2inp
      !> the current guess amplitudes
      !real(realk),pointer,intent(in) ::t2(:)
-     type(tensor),intent(inout) :: t2
+     type(tensor),intent(inout), target :: t2inp
      !> on output this contains the occupied-occupied block of the t1-fock matrix
      real(realk),intent(inout) :: ppfock(no*no)
      !> on output this contains the virtual-virtual block of the t1-fock matrix
@@ -867,8 +868,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      ! for the slaves iter contains maximum allowed dim alpha
      ! and mdimg maximum allowed dim gamma
      integer,intent(in) :: iter
-     !real(realk),intent(inout) :: govov(nv*no*nv*no)
-     type(tensor),intent(inout) :: govov
+     type(tensor),intent(inout), target :: govovinp
      logical, intent(in) :: local
      !logical that specifies whether the amplitudes were read
      logical, optional, intent(inout) :: rest
@@ -924,6 +924,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      integer     :: scheme
      integer(kind=8) :: els2add
      logical :: memfound
+     type(tensor), pointer :: t2, omega2, govov
+     type(tensor), target  :: t2local, omega2local, govovlocal
+     type(tensor) :: tmp
 
      ! variables used for BATCH construction and INTEGRAL calculation
      integer :: alphaB,gammaB,dimAlpha,dimGamma
@@ -978,7 +981,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef VAR_OMP
      integer, external :: OMP_GET_THREAD_NUM, OMP_GET_MAX_THREADS
 #endif
-     character(4) :: def_atype
+     integer(4) :: def_atype
      integer, parameter :: bs = 1
      integer:: nors,nvrs
      type(tensor):: tpl,tmi
@@ -994,6 +997,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #endif
      integer:: comp_range
      real(realk):: r0,r1
+     type(buffer_spec) :: buf, bufA, bufB
 !    integer:: sch1=1,sch2=1,sch3=1,sch4=1,sch5=1,sch_sym=1 !``DIL: remove
 
      !init timing variables
@@ -1051,13 +1055,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      o2v2                     = int((i8*nv2)*no2,kind=long)
      nor                      = no*(no+1)/2
      nvr                      = nv*(nv+1)/2
-!#ifdef VAR_PGI
-     vs                       = tensor_get_tdim_idx(t2,1)
-     os                       = tensor_get_tdim_idx(t2,3)
-!#else
-!     vs                       = t2%get_tdim_idx(1)
-!     os                       = t2%get_tdim_idx(3)
-!#endif
+     vs                       = tensor_get_tdim_idx(t2inp,1)
+     os                       = tensor_get_tdim_idx(t2inp,3)
      residual_nr              = RN_RESIDUAL_INT_DRIVEN
      nors                     = get_split_scheme_0(nor)
      nvrs                     = get_split_scheme_0(nvr)
@@ -1130,7 +1129,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call time_start_phase(PHASE_COMM)
         call ls_mpibcast(CCSDDATA,infpar%master,infpar%lg_comm)
         ccmodel_copy = ccmodel
-        call mpi_communicate_ccsd_calcdata(ccmodel_copy,omega2,t2,govov,xo,xv,yo,yv,MyLsItem,nb,nv,no,iter,local,residual_nr)
+        call mpi_communicate_ccsd_calcdata(ccmodel_copy,omega2inp,t2inp,govovinp,xo,xv,yo,yv,&
+           &MyLsItem,nb,nv,no,iter,local,residual_nr)
         call time_start_phase(PHASE_WORK, at = time_init_comm)
      endif StartUpSlaves
 
@@ -1210,7 +1210,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #endif
 
      if(scheme==1) then
-        if(.not.alloc_in_dummy) call lsquit('ERROR(ccsd_residual_integral_driven): DIL Scheme 1 needs MPI-3!',-1)
         DIL_LOCK_OUTSIDE=.true. !.TRUE. locks wins, flushes when needed, unlocks wins; .FALSE. locks/unlocks every time
      else
         DIL_LOCK_OUTSIDE=.true. !`DIL: meaningless for scheme/=1
@@ -1218,6 +1217,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 !    scheme=2 !`DIL: remove
 
 #ifdef VAR_MPI
+     if(.not.alloc_in_dummy) call lsquit('ERROR(ccsd_residual_integral_driven): needs MPI-3!',-1)
      !all communication for MPI prior to the loop
      call time_start_phase(PHASE_COMM, at = time_init_work )
 
@@ -1232,27 +1232,44 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call ls_mpi_buffer(lock_outside,infpar%master)
      call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
-     if(.not.local) then
-        t2%access_type = AT_ALL_ACCESS
+     if(local) then ! If compiled with MPI but local = .true. use the Dense input tensors
+
+        t2     => t2inp
+        omega2 => omega2inp
+
+     else ! Chose a local tensor or the input tensors depending on the scheme
+
         if(scheme==4.or.scheme==3) then
 
-           call tensor_lock_wins( t2, 's', mode , all_nodes = alloc_in_dummy )
+           call tensor_init(t2local,     [nv,nv,no,no], TT_DenseTensor)
+           call tensor_init(omega2local, [nv,nv,no,no], TT_DenseTensor)
 
-           call tensor_allocate_dense( t2, bg = use_bg_buf, change=scheme/=2)
-           buf_size =3_long*t2%tsize
+           call tensor_lock_wins( t2inp, 's', mode , all_nodes = alloc_in_dummy )
+
+           buf_size =3_long*tensor_get_tsze(t2inp)
            if( use_bg_buf )then
               call mem_pseudo_alloc(buf1,buf_size)
            else
               call mem_alloc(buf1,buf_size)
            endif
-           call tensor_gather(1.0E0_realk,t2,0.0E0_realk,t2%elm1,o2v2,wrk=buf1,iwrk=buf_size)
+
+           call tensor_buffer_spec_init(buf,wrk=buf1)
+           call tensor_cp_data(t2inp,t2local,buf=buf)
+           call tensor_buffer_spec_free(buf)
+
            if( use_bg_buf )then
               call mem_pseudo_dealloc(buf1)
            else
               call mem_dealloc(buf1)
            endif
 
-           call tensor_unlock_wins( t2, all_nodes = alloc_in_dummy, check =.not.alloc_in_dummy )
+           call tensor_unlock_wins( t2inp, all_nodes = alloc_in_dummy, check =.not.alloc_in_dummy )
+
+           t2     => t2local
+           omega2 => omega2local
+        else
+           t2     => t2inp
+           omega2 => omega2inp
         endif
      endif
      call time_start_phase(PHASE_WORK, at = time_init_comm)
@@ -1260,27 +1277,22 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      hstatus = 80
      CALL MPI_GET_PROCESSOR_NAME(hname,hstatus,ierr)
 
-#ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
      if(DIL_DEBUG) then !`DIL
         write(DIL_CONS_OUT,'("#DEBUG(DIL): Process ",i6,"[",i6,"] with free RAM = ",F15.4," sits on ",'//&
          &'A32,": outside locks = ",l1,1x,l1)') infpar%lg_mynum,infpar%mynum,MemFree,hname(1:32),lock_outside,DIL_LOCK_OUTSIDE
      endif
 #endif
+
+!VAR_MPI
+#else
+     t2     => t2inp
+     omega2 => omega2inp
 #endif
 
-     govov%access_type  = AT_ALL_ACCESS
-     omega2%access_type = AT_ALL_ACCESS
-
-#endif
-
-     !if the residual is handeled as dense, allocate and zero it, adjust the
-     !access parameters to the data
-     if(omega2%itype/=TT_DENSE.and.(scheme==3.or.scheme==4))then
-        call tensor_allocate_dense(omega2, bg = use_bg_buf)
-        omega2%itype=TT_DENSE
-     endif
+     !Zero the residual which may have been allocated in the prior MPI section
      call tensor_zero(omega2)
+
 #ifdef VAR_MPI
      if(alloc_in_dummy.and.(scheme==2.or.(scheme==1.and.DIL_LOCK_OUTSIDE))) then
         call tensor_lock_wins(omega2,'s',all_nodes = .true.)
@@ -1464,7 +1476,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      if(use_bg_buf)then
         !if the needed space is smaller than the allocated space, reduce the buffer size
 #ifdef VAR_MPI
-        locally_stored_tiles = (t2%tsize*ceiling(float(t2%ntiles)/float(lg_nnod)))
+        locally_stored_tiles = (tensor_get_tsze(t2)*ceiling(float(tensor_get_nti(t2))/float(lg_nnod)))
 #else
         locally_stored_tiles = 0
 #endif
@@ -1505,9 +1517,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef VAR_MPI
         call time_start_phase(PHASE_COMM, at = time_init_work )
 
-        call tensor_ainit( u2, [nv,nv,no,no], 4, local=local, atype='TDAR', tdims=[vs,vs,os,os], bg=use_bg_buf )
-        call tensor_add( u2,  2.0E0_realk, t2, a = 0.0E0_realk, order=[2,1,3,4] )
-        call tensor_add( u2, -1.0E0_realk, t2, order=[2,1,4,3] )
+        call tensor_ainit( u2,[nv,nv,no,no],local=local,Ttype=TT_TiledDistributedTensor,tdim=[vs,vs,os,os],bg=use_bg_buf)
+        call tensor_cp_data(t2,u2,order=[2,1,3,4])
+        call tensor_scale(u2,2.0E0_realk)
+        call tensor_add( u2, -1.0E0_realk, t2, order=[2,1,4,3],force_sync=.true. )
 
         if(alloc_in_dummy.and.(scheme/=1.or.DIL_LOCK_OUTSIDE)) then
             call tensor_lock_wins(u2,'s',all_nodes = .true.)
@@ -1516,10 +1529,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call time_start_phase(PHASE_WORK, at = time_init_comm )
 #endif
      else
-        call tensor_ainit(u2, [nv,nv,no,no], 4, local=local, atype='LDAR', bg=use_bg_buf  )
+        call tensor_ainit(u2, [nv,nv,no,no], local=local, Ttype=TT_DenseTensor, bg=use_bg_buf  )
         !calculate u matrix: t[c d i j] -> t[d c i j], 2t[d c i j] - t[d c j i] = u [d c i j]
-        call array_reorder_4d(  2.0E0_realk, t2%elm1,nv,nv,no,no,[2,1,3,4],0.0E0_realk,u2%elm1)
-        call array_reorder_4d( -1.0E0_realk, t2%elm1,nv,nv,no,no,[2,1,4,3],1.0E0_realk,u2%elm1)
+        call array_reorder_4d(  2.0E0_realk, t2%p%p,nv,nv,no,no,[2,1,3,4],0.0E0_realk,u2%p%p)
+        call array_reorder_4d( -1.0E0_realk, t2%p%p,nv,nv,no,no,[2,1,4,3],1.0E0_realk,u2%p%p)
      endif
 #ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
@@ -1549,12 +1562,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
 !       scheme=1 !`DIL: remove
         if(scheme==4)then
-           write(def_atype,'(A4)')'LDAR'
+           def_atype = TT_DenseTensor
         else
-           write(def_atype,'(A4)')'TDAR'
+           def_atype = TT_TiledDistributedTensor
         endif
-        call tensor_ainit(gvvooa, [nv,no,no,nv],4, local=local, atype=def_atype, tdims=[vs,os,os,vs], bg=use_bg_buf )
-        call tensor_ainit(gvoova, [nv,no,nv,no],4, local=local, atype=def_atype, tdims=[vs,os,vs,os], bg=use_bg_buf )
+        call tensor_ainit(gvvooa, [nv,no,no,nv], local=local, Ttype=def_atype, tdim=[vs,os,os,vs], bg=use_bg_buf )
+        call tensor_ainit(gvoova, [nv,no,nv,no], local=local, Ttype=def_atype, tdim=[vs,os,vs,os], bg=use_bg_buf )
         call tensor_zero(gvvooa)
         call tensor_zero(gvoova)
 #ifdef VAR_MPI
@@ -1564,7 +1577,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #endif
 #endif
         if(scheme==1)then !`DIL: segment the last dimension of o2ilej as well
-           call tensor_ainit(o2ilej, [nv,nv,nor], 3, local=local, atype='TDAR', tdims=[vs,vs,nors], bg=use_bg_buf)
+           call tensor_ainit(o2ilej, [nv,nv,nor], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,nors], bg=use_bg_buf)
            call tensor_zero(o2ilej)
         endif
 #ifdef VAR_MPI
@@ -1578,20 +1591,20 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            sio4_mode = 3
            sio4_dims(1:sio4_mode) = [no,no,nor]
            sio4_tdim(1:sio4_mode) = [os,os,nor]
-           write(def_atype,'(A4)')'LDAR'
+           def_atype = TT_DenseTensor
         case(2)
            sio4_mode = 4
            sio4_dims(1:sio4_mode) = [no,no,no,no]
            sio4_tdim(1:sio4_mode) = [os,os,os,os]
-           write(def_atype,'(A4)')'TDAR'
+           def_atype = TT_TiledDistributedTensor
         case(1)
            sio4_mode = 3
            sio4_dims(1:sio4_mode) = [no,no,nor]
            sio4_tdim(1:sio4_mode) = [os,os,nors]
-           write(def_atype,'(A4)')'TDAR'
+           def_atype = TT_TiledDistributedTensor
         end select
 
-        call tensor_ainit(sio4,sio4_dims(1:sio4_mode),sio4_mode,local=local,atype=def_atype,tdims=sio4_tdim(1:sio4_mode))
+        call tensor_ainit(sio4,sio4_dims(1:sio4_mode),local=local,Ttype=def_atype,tdim=sio4_tdim(1:sio4_mode))
         call tensor_zero(sio4)
 
 #ifdef VAR_MPI
@@ -1607,7 +1620,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      endif
 
-
      !zero the matrix
      !OMP WORKSHARE
      Had = 0.0E0_realk
@@ -1622,12 +1634,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #endif
 #endif
      if(scheme==1.or.scheme==2) then
-        write(def_atype,'(A4)')'TDAR'
+        def_atype = TT_TiledDistributedTensor
      else
-        write(def_atype,'(A4)')'LDAR'
+        def_atype = TT_DenseTensor
      endif
-     call tensor_ainit(tpl,[nor,nvr],2,local=local,tdims=[nors,nvrs],atype=def_atype, bg=use_bg_buf )
-     call tensor_ainit(tmi,[nor,nvr],2,local=local,tdims=[nors,nvrs],atype=def_atype, bg=use_bg_buf )
+     call tensor_ainit(tpl,[nor,nvr],local=local,tdim=[nors,nvrs],Ttype=def_atype, bg=use_bg_buf )
+     call tensor_ainit(tmi,[nor,nvr],local=local,tdim=[nors,nvrs],Ttype=def_atype, bg=use_bg_buf )
 #ifdef VAR_MPI
 #ifdef DIL_DEBUG_ON
      if(DIL_DEBUG) write(DIL_CONS_OUT,*)'#DEBUG(DIL): Alloc Tracepoint 6: BG stat: ',infpar%lg_mynum,&
@@ -1637,6 +1649,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call get_tpl_and_tmi(t2,tpl,tmi)
 
      if(print_debug)then
+        call print_norm(t2, " NORM(t2)    :",print_=(lg_me==0))
         call print_norm(tpl," NORM(tpl)   :",print_=(lg_me==0))
         call print_norm(tmi," NORM(tmi)   :",print_=(lg_me==0))
      endif
@@ -1884,7 +1897,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               call time_start_phase(PHASE_COMM, at = time_intloop_work )
               if(gammaB/=1)then
                  if(alloc_in_dummy) then
-                    call lsmpi_win_flush(omega2%wi(1),local=.false.)
+                    !call lsmpi_win_flush(tensor_get_win(omega2,1),local=.false.)
+                    call tensor_flush_win(omega2,local=.false.)
                  else
                     if(lock_outside) call tensor_unlock_wins(omega2,.true.)
                  endif
@@ -1927,22 +1941,26 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               !AS LONG AS THE INTEGRALS ARE WRITTEN IN W1 we might unlock here
               if(gammaB /= 1)then
                  if( alloc_in_dummy )then
-                    call lsmpi_win_flush(omega2%wi(1),local=.false.)
+                    !call lsmpi_win_flush(tensor_get_win(omega2,1),local=.false.)
+                    call tensor_flush_win(omega2,local=.false.)
                  else
                     if( lock_outside )call tensor_unlock_wins(omega2,.true.)
                  endif
               endif
 
-              call tensor_convert(u2,w2%d,wrk=w1%d,iwrk=w1%n)
+              call tensor_buffer_spec_init(buf,wrk=w1%d)
+              call tensor_convert(u2,w2%d,buf=buf)
+              call tensor_buffer_spec_free(buf)
 
-              if( alloc_in_dummy )call lsmpi_win_flush(u2%wi(1),local=.true.)
+              !if( alloc_in_dummy )call lsmpi_win_flush(tensor_get_win(u2,1),local=.true.)
+              if( alloc_in_dummy )call tensor_flush_win(u2,local=.false.)
 
               call time_start_phase(PHASE_WORK, at = time_intloop_comm)
 
               call dgemm('n','n',lg,o2v,nv,1.0E0_realk,yv(fg),nb,w2%d,nv,0.0E0_realk,w1%d,lg)
 #endif 
            else !scheme={3,4}
-              call dgemm('n','n',lg,o2v,nv,1.0E0_realk,yv(fg),nb,u2%elm1,nv,0.0E0_realk,w1%d,lg)
+              call dgemm('n','n',lg,o2v,nv,1.0E0_realk,yv(fg),nb,u2%p%p,nv,0.0E0_realk,w1%d,lg)
            endif
            !u [gamma c i j ] -> u [i gamma c j]
            if(scheme/=1) call array_reorder_4d(1.0E0_realk,w1%d,lg,nv,no,no,[3,1,2,4],0.0E0_realk,uigcj%d)
@@ -2033,7 +2051,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef VAR_MPI
         !AS LONG AS THE INTEGRALS ARE WRITTEN IN W1 we might unlock here
         if( alloc_in_dummy )then
-           if(scheme==2.or.(scheme==1.and.DIL_LOCK_OUTSIDE)) call lsmpi_win_flush(omega2%wi(1),local=.true.)
+           !if(scheme==2.or.(scheme==1.and.DIL_LOCK_OUTSIDE)) call lsmpi_win_flush(tensor_get_win(omega2,1),local=.true.)
+           if(scheme==2.or.(scheme==1.and.DIL_LOCK_OUTSIDE)) call tensor_flush_win(omega2,local=.false.)
         else
            if(lock_outside.and.scheme==2) call tensor_unlock_wins(omega2,.true.)
         endif
@@ -2082,13 +2101,17 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            !Lambda^p [alpha a]^T * I [alpha i j b]             =+ gvvoo [a i j b]
 !          scheme=sch2 !`DIL: remove
            if(scheme==4)then
-              call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w3%d,la,1.0E0_realk,gvvooa%elm1,nv)
+              call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w3%d,la,1.0E0_realk,gvvooa%p%p,nv)
            elseif(scheme==3.or.scheme==2)then
 #if VAR_MPI
               if(.not. alloc_in_dummy .and. lock_outside) call tensor_lock_wins(gvvooa,'s',mode)
               call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w3%d,la,0.0E0_realk,w2%d,nv)
               call time_start_phase(PHASE_COMM, at = time_intloop_work)
-              call tensor_add(gvvooa,1.0E0_realk,w2%d,wrk=w0%d,iwrk=w0%n)
+              call tensor_buffer_spec_init(buf,wrk=w0%d)
+              call tensor_assoc(tmp,w2%d,[nv,no,no,nv])
+              call tensor_add(gvvooa,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
+              call tensor_deassoc(tmp)
+              call tensor_buffer_spec_free(buf)
               call time_start_phase(PHASE_WORK, at = time_intloop_comm)
            elseif(scheme==1) then !`DIL: Tensor contraction 2
               if(DIL_DEBUG) then
@@ -2156,13 +2179,17 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            !Lambda^p [alpha a]^T * I [alpha j b i]             =+ gvoov [a j b i]
 !          scheme=sch3 !`DIL: remove
            if(scheme==4)then
-              call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w1%d,la,1.0E0_realk,gvoova%elm1,nv)
+              call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w1%d,la,1.0E0_realk,gvoova%p%p,nv)
            else if(scheme==3.or.scheme==2)then
 #ifdef VAR_MPI
               call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w1%d,la,0.0E0_realk,w2%d,nv)
               call time_start_phase(PHASE_COMM, at = time_intloop_work)
               if( .not. alloc_in_dummy.and.lock_outside )call tensor_lock_wins(gvoova,'s',mode)
-              call tensor_add(gvoova,1.0E0_realk,w2%d,wrk = w3%d, iwrk=w3%n)
+              call tensor_buffer_spec_init(buf,wrk=w3%d)
+              call tensor_assoc(tmp,w2%d,[nv,no,nv,no])
+              call tensor_add(gvoova,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
+              call tensor_deassoc(tmp)
+              call tensor_buffer_spec_free(buf)
               call time_start_phase(PHASE_WORK, at = time_intloop_comm)
            else if(scheme==1)then !`DIL: Tensor contraction 3
               if(DIL_DEBUG) then
@@ -2227,8 +2254,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         if( Ccmodel>MODEL_CC2 )then
            if( alloc_in_dummy )then
               if(scheme==3.or.scheme==2.or.(scheme==1.and.DIL_LOCK_OUTSIDE))then
-                 call lsmpi_win_flush(gvvooa%wi(1),local=.true.)
-                 call lsmpi_win_flush(gvoova%wi(1),local=.true.)
+                 call tensor_flush_win(gvvooa,local=.true.)
+                 call tensor_flush_win(gvoova,local=.true.)
               endif
            else
               if((scheme==2.or.scheme==3) .and. lock_outside)then
@@ -2288,7 +2315,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            select case(scheme)
            case(4,3)
               ! (w3%d):I[alpha gamma i j] <- (w0%d):I[i gamma alpha j]
-              call add_int_to_sio4(w0%d,w2%d,w3%d,nor,no,nv,nb,fa,fg,la,lg,xo,sio4%elm1)
+              call add_int_to_sio4(w0%d,w2%d,w3%d,nor,no,nv,nb,fa,fg,la,lg,xo,sio4%p%p)
            case(2)
 #ifdef VAR_MPI
               ! (w3):I[ gamma i j alpha] <- (w0):I[i gamma alpha  j]
@@ -2298,9 +2325,15 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               ! (w3):I[ k l i j] <- (w2):Lambda^p [alpha k ]^T I[ l i j , alpha]^T
               call dgemm('t','t',no,no*no*no,la,1.0E0_realk,xo(fa),nb,w2%d,no*no*no,0.0E0_realk,w3%d,no) !`DIL: w2,w3 in use
               if(.not.alloc_in_dummy)call tensor_lock_wins(sio4,'s',mode)
-              call tensor_add(sio4,1.0E0_realk,w3%d,order = [1,2,3,4],wrk=w2%d,iwrk=w2%n) !`DIL: w3,w2 in use
+              call tensor_buffer_spec_init(buf,wrk=w2%d)
+              call tensor_assoc(tmp,w3%d,[no,no,no,no])
+              call tensor_add(sio4,1.0E0_realk,tmp,buf=buf,DataAsync=.true.) !`DIL: w3,w2 in use
+              call tensor_flush_win(sio4)
+              call tensor_buffer_spec_free(buf)
+              call tensor_deassoc(tmp)
               if( alloc_in_dummy )then
-                 call lsmpi_win_flush(sio4%wi(1),local=.true.)
+                 !call lsmpi_win_flush(tensor_get_win(sio4,1),local=.true.)
+                 call tensor_flush_win(sio4,local=.false.)
               else
                  call tensor_unlock_wins(sio4,.true.)
               endif
@@ -2417,7 +2450,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call time_start_phase(PHASE_WORK, at = time_intloop_comm )
            call dgemm('t','t',nv,o2v,la,0.5E0_realk,xv(fa),nb,w3%d,o2v,0.0E0_realk,w2%d,nv)
            call time_start_phase(PHASE_COMM, at = time_intloop_work )
-           call tensor_add(omega2,1.0E0_realk,w2%d,wrk=w0%d,iwrk=w0%n)
+           call tensor_buffer_spec_init(buf,wrk=w0%d)
+           call tensor_assoc(tmp,w2%d,[nv,nv,no,no])
+           call tensor_add(omega2,1.0E0_realk,tmp,buf=buf,DataAsync=.true.)
+           call tensor_buffer_spec_free(buf)
+           call tensor_deassoc(tmp)
            call time_start_phase(PHASE_WORK, at = time_intloop_comm )
         elseif(scheme==1)then !`DIL: Tensor contraction 5
            if(DIL_DEBUG) then
@@ -2453,7 +2490,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            if(errc.ne.0) call lsquit('ERROR(ccsd_residual_integral_driven): TC5: Tens contr failed!',-1)
 #endif
         else !scheme 3,4,0
-           call dgemm('t','t',nv,o2v,la,0.5E0_realk,xv(fa),nb,w3%d,o2v,1.0E0_realk,omega2%elm1,nv)
+           call dgemm('t','t',nv,o2v,la,0.5E0_realk,xv(fa),nb,w3%d,o2v,1.0E0_realk,omega2%p%p,nv)
         endif
 #ifdef DIL_DEBUG_ON
         if(DIL_DEBUG) then
@@ -2603,12 +2640,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      maxts=0
      nbuff=0
      if((scheme==4.or.scheme==3).and.(ccmodel > MODEL_CC2).and.(.not.local))then
-        maxts = max(govov%tsize,maxts)
+        maxts = max(tensor_get_tsze(govovinp),maxts)
         nbuff=nbuff+1
      endif
      if(scheme==3)then
-        maxts = max(gvoova%tsize,maxts)
-        maxts = max(gvvooa%tsize,maxts)
+        maxts = max(tensor_get_tsze(gvoova),maxts)
+        maxts = max(tensor_get_tsze(gvvooa),maxts)
         nbuff=nbuff+1
      endif
 
@@ -2620,7 +2657,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      if((scheme==4.or.scheme==3).and.(ccmodel > MODEL_CC2).and.(.not.local))then
 
-        call tensor_allocate_dense( govov, bg=use_bg_buf )
+        call tensor_init( govovlocal,tensor_get_dims(govovinp), Ttype=TT_DenseTensor, bg=use_bg_buf )
+
 
         if(scheme==3.and.use_bg_buf)then
            call mem_pseudo_alloc( gvvoo, o2v2, simple=.true. )
@@ -2634,12 +2672,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         endif
 
         if(lock_outside)then
-           call tensor_lock_wins( govov, 's', mode, all_nodes = alloc_in_dummy )
+           call tensor_lock_wins( govovinp, 's', mode, all_nodes = alloc_in_dummy )
         endif
 
-
         call time_start_phase(PHASE_COMM, twall = time_Bcnd )
-        call tensor_gather(1.0E0_realk,govov,0.0E0_realk,govov%elm1,o2v2,wrk=buf1,iwrk=buf_size)
+        !call tensor_gather(1.0E0_realk,govov,0.0E0_realk,govov%elm1,o2v2,wrk=buf1,iwrk=buf_size)
+        call tensor_buffer_spec_init(buf,wrk=buf1)
+        call tensor_cp_data(govovinp,govovlocal,buf=buf)
+        call tensor_buffer_spec_free(buf)
         call time_start_phase(PHASE_WORK, twall = time_Bcnd )
 
         if(.not.lock_outside)then
@@ -2650,8 +2690,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            endif
         endif
 
-     endif
+        govov => govovlocal
 
+     else
+        govov => govovinp
+     endif
 
      call time_start_phase(PHASE_COMM, at = time_intloop_idle, twall = commtime )
 
@@ -2666,7 +2709,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      min_wait_time = time_intloop_idle
 
 
-     if(scheme==3)then
+     if(scheme==4)then
+        gvoov%d => tensor_get_data_ptr(gvoova)
+        gvvoo%d => tensor_get_data_ptr(gvvooa)
+     else if(scheme==3)then
 
         if(lock_outside)then
            call tensor_lock_wins( gvoova , 's', mode, all_nodes = alloc_in_dummy )
@@ -2686,8 +2732,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
 
         if( Ccmodel>MODEL_CC2 )then
-           call tensor_gather(1.0E0_realk,gvoova,0.0E0_realk,gvoov%d,o2v2,wrk=buf2,iwrk=buf_size)
-           call tensor_gather(1.0E0_realk,gvvooa,0.0E0_realk,gvvoo%d,o2v2,wrk=buf3,iwrk=buf_size)
+           call tensor_buffer_spec_init(bufA,wrk=buf2)
+           call tensor_buffer_spec_init(bufB,wrk=buf3)
+           call tensor_gather(gvoova,gvoov%d,buf=bufA)
+           call tensor_gather(gvvooa,gvvoo%d,buf=bufB)
+           call tensor_buffer_spec_free(bufA)
+           call tensor_buffer_spec_free(bufB)
         endif
 
         if(.not.lock_outside)then
@@ -2702,6 +2752,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      endif
 
+#else
+    !not defined VAR_MPI: only use input ovov as integral, no need to do
+    !something special
+    govov => govovinp
+    if(scheme==4)then
+       gvoov%d => tensor_get_data_ptr(gvoova)
+       gvvoo%d => tensor_get_data_ptr(gvvooa)
+    endif
 #endif
 
 
@@ -2732,12 +2790,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !***********************************************************************
         if(Ccmodel > MODEL_CC2)then
 
-           if(scheme/=2.and.scheme/=1) call lsmpi_allreduce(sio4%elm1,int((i8*nor)*no2,kind=8),infpar%lg_comm)
+           if(scheme/=2.and.scheme/=1) call lsmpi_allreduce(sio4%p%p,int((i8*nor)*no2,kind=8),infpar%lg_comm)
 
            if(scheme==4)then
 
-              call lsmpi_allreduce(gvvooa%elm1,o2v2,infpar%lg_comm)
-              call lsmpi_allreduce(gvoova%elm1,o2v2,infpar%lg_comm)
+              call lsmpi_allreduce(gvvooa%p%p,o2v2,infpar%lg_comm)
+              call lsmpi_allreduce(gvoova%p%p,o2v2,infpar%lg_comm)
 
            endif
 
@@ -2794,7 +2852,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      endif
 
      if(scheme /= 1) then
-      call ccsd_debug_print(ccmodel,1,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
+        call ccsd_debug_print(ccmodel,1,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
      endif
 
 
@@ -2806,16 +2864,16 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !get B2.2 contributions
         !**********************
         if(scheme/=1) then !``DIL: w1,w2 are not used in Schemes 2 and 1
-         call get_B22_contrib_mo(sio4,t2,w1%d,w2%d,no,nv,omega2,scheme,lock_outside,time_Bcnd_work,time_Bcnd_comm)
+           call get_B22_contrib_mo(sio4,t2,w1%d,w2%d,no,nv,omega2,scheme,lock_outside,time_Bcnd_work,time_Bcnd_comm)
         else
-         call get_B22_contrib_mo(sio4,t2,w1%d,w2%d,no,nv,omega2,scheme,lock_outside,time_Bcnd_work,time_Bcnd_comm,&
-         &tmp_tens=o2ilej)
+           call get_B22_contrib_mo(sio4,t2,w1%d,w2%d,no,nv,omega2,scheme,lock_outside,time_Bcnd_work,time_Bcnd_comm,&
+              &tmp_tens=o2ilej)
         endif
 
         call tensor_free(sio4)
 
         if(scheme /= 1) then !``DIL: w1 is large
-         call ccsd_debug_print(ccmodel,2,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
+           call ccsd_debug_print(ccmodel,2,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
         endif
 !       scheme=2 !`DIL:remove
 
@@ -2836,14 +2894,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
                  call mem_dealloc(buf2)
               endif
            endif
-           gvoova%elm1 => gvoov%d
-           gvvooa%elm1 => gvvoo%d
-
         endif
 
         if((scheme==4.or.scheme==3).and..not.local)then
 
-           call tensor_unlock_wins(govov, all_nodes = alloc_in_dummy, check =.not.alloc_in_dummy )
+           call tensor_unlock_wins(govovinp, all_nodes = alloc_in_dummy, check =.not.alloc_in_dummy )
            if(lock_outside)then
               if( use_bg_buf )then
                  call mem_pseudo_dealloc(buf1)
@@ -2863,7 +2918,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !Get the C2 and D2 terms
         !***********************
         if(scheme==4.or.scheme==3)then
-           call get_cnd_terms_mo_3n4(w1%d,w2%d,w3%d,t2,u2,govov,gvoova,gvvooa,no,nv,omega2,&
+           call get_cnd_terms_mo_3n4(w1%d,w2%d,w3%d,t2,u2,govov,gvoov%d,gvvoo%d,no,nv,omega2,&
               &scheme,lock_outside,els2add,time_cnd_work,time_cnd_comm)
         else if(scheme==2.or.scheme==1)then !``DIL: w1,w2,w3 are not used in Schemes 2 and 1
            call get_cnd_terms_mo_2(w1%d,w2%d,w3%d,t2,u2,govov,gvoova,gvvooa,no,nv,omega2,&
@@ -2871,12 +2926,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         endif
 
         if(scheme /= 1) then
-         call ccsd_debug_print(ccmodel,3,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
+           call ccsd_debug_print(ccmodel,3,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
         endif
 
         if(scheme==3)then
-           gvvooa%elm1 => null()
-           gvoova%elm1 => null()
            if( use_bg_buf )then
               call mem_pseudo_dealloc(gvoov)
               call mem_pseudo_dealloc(gvvoo)
@@ -2891,8 +2944,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !free local part
 #ifdef VAR_MPI
      if(.not.local)then
-        if(scheme==4.or.scheme==3) call tensor_deallocate_dense(govov)
-        govov%itype      = TT_TILED_DIST
+        if(scheme==4.or.scheme==3) call tensor_free(govovlocal)
+        govov => govovinp
      endif
 #endif
 
@@ -2950,24 +3003,30 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call time_start_phase(PHASE_COMM)
 
      if(infpar%lg_nodtot>1) then
-        if(scheme==4.or.scheme==3)&
-           &call lsmpi_local_reduction(omega2%elm1,o2v2,infpar%master)
+        if(scheme==4.or.scheme==3)then
+           call lsmpi_local_reduction(omega2%p%p,o2v2,infpar%master)
+        endif
         call lsmpi_local_reduction(Gbi,nb*no,infpar%master)
         call lsmpi_local_reduction(Had,nb*nv,infpar%master)
      endif
 
      call time_start_phase(PHASE_WORK, dt = time_reduction2)
 
-
      !set for correct access again
-     govov%access_type  = AT_MASTER_ACCESS
-     omega2%access_type = AT_MASTER_ACCESS
-     t2%access_type     = AT_MASTER_ACCESS
-     if(scheme==2.or.scheme==1)then
-        u2%access_type     = AT_MASTER_ACCESS
+     if(.not. local)then
+        if(.not.master)then
+           govov  => null()
+           omega2 => null()
+           t2     => null()
+        endif
+        call tensor_switch_access(govovinp)
+        call tensor_switch_access(omega2inp)
+        call tensor_switch_access(t2inp)
+        if(scheme==2.or.scheme==1)then
+           call tensor_switch_access(u2)
+        endif
      endif
 #endif
-
 
      !call get_currently_available_memory(MemFree2)
      !call get_available_memory(6,MemFree3,memfound,.true.)
@@ -2994,13 +3053,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         if(scheme==4.or.scheme==3)then
 
-           call tensor_free(u2)
+           call tensor_free( u2 )
 
 #ifdef VAR_MPI
            if( .not.local )then
 
-              call tensor_deallocate_dense( omega2 )
-              call tensor_deallocate_dense( t2 )
+              call tensor_free( omega2local )
+              call tensor_free( t2local )
 
            endif
 #endif
@@ -3023,8 +3082,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      if(print_debug)then
         call print_norm(Gbi,int((i8*no)*nb,kind=8)," NORM(Gbi)       :")
         call print_norm(Had,int((i8*nv)*nb,kind=8)," NORM(Had)       :")
-        call print_norm(omega2,                    " NORM(omega2 s-o):")
-        call print_norm(govov,                     " NORM(govov s-o) :")
+        print *,"associatd",associated(omega2), associated(govov)
+        print *, "NORM(omega2):",tensor_norm(omega2)
+        print *, "NORM(govov):",tensor_norm(govov)
      endif
 #endif
 
@@ -3114,18 +3174,20 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         if(scheme==2)then
            call tensor_lock_wins(u2,'s', mode, all_nodes = alloc_in_dummy )
            if( use_bg_buf )then
-              call mem_pseudo_alloc(w2,u2%tsize * 3_long)
+              call mem_pseudo_alloc(w2,tensor_get_tsze(u2) * 3_long)
            else
-              call mem_alloc(w2,u2%tsize * 3_long)
+              call mem_alloc(w2,tensor_get_tsze(u2) * 3_long)
            endif
         endif
 #endif
         !calculate singles I term
         ! Reorder u [c a i k] -> u [a i k c]
         if(scheme==4.or.scheme==3)then
-           call array_reorder_4d(1.0E0_realk,u2%elm1,nv,nv,no,no,[2,3,4,1],0.0E0_realk,w1%d)
+           call array_reorder_4d(1.0E0_realk,u2%p%p,nv,nv,no,no,[2,3,4,1],0.0E0_realk,w1%d)
         else if(scheme==2)then
-           call tensor_convert(u2,w1%d,[2,3,4,1],wrk=w2%d,iwrk=w2%n)
+           call tensor_buffer_spec_init(buf,wrk=w2%d)
+           call tensor_convert(u2,w1%d,[2,3,4,1],buf=buf)
+           call tensor_buffer_spec_free(buf)
         endif
 
 
@@ -3220,6 +3282,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      call time_start_phase(PHASE_WORK, ttot = time_Esing)
 
+     govov  => null()
+     omega2 => null()
+     t2     => null()
+
      if(master.and.DECinfo%PL>2)then
         write( *,'("-------------------------------------------------------------------")')
         write( *,'("CCSD total E2+singles  :",g10.3,"s")') time_Esing
@@ -3231,8 +3297,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
 #ifdef VAR_MPI
      if((.not.local).and.(scheme==4.or.scheme==3))then
-        call tensor_mv_dense2tiled(omega2,.true.)
-        call tensor_deallocate_dense(t2)
+        call tensor_cp_data( omega2local, omega2inp )
+        call tensor_free( omega2local )
+        call tensor_free( t2local     )
      endif
      if(master.and.DECinfo%PL>2)then
         write(*,'("CCSD time in lsmpi_win_unlock phase C",g10.3)') time_lsmpi_win_unlock - unlock_time
@@ -3240,7 +3307,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         write(*,'("CCSD time in lsmpi_win_flush  phase C",g10.3)') time_lsmpi_win_flush  - flushing_time
      endif
 #endif
-
 
      call time_start_phase(PHASE_WORK, ttot = twall)
      if(master.and.DECinfo%PL>2)then
@@ -3259,7 +3325,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
      if(print_debug)then
         call print_norm(omega1,int((i8*no)*nv,kind=8)," NORM(omega1):")
-        call print_norm(omega2,                       " NORM(omega2):")
+        print *, " NORM(omega2):",tensor_norm(omega2inp)
      endif
      if(master.and.DECinfo%PL>1) then
         call DetectHeapMemory(mem_allocated,HeapMemoryUsage,&
@@ -3268,1740 +3334,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      endif
   end subroutine get_ccsd_residual_integral_driven
 
-  subroutine yet_another_ccsd_residual(ccmodel,omega2,t2,fock,t1fock,govov,no,nv,&
-        ppfock,qqfock,pqfock,qpfock,xo_f,xv_f,yo_f,yv_f,nb,MyLsItem, omega1,iter,local,rest)
-     implicit none
-
-     !> CC model
-     integer,intent(in) :: ccmodel
-     !> Number of basis functions
-     integer,intent(in) :: nb
-     !> Number of occupied orbitals
-     integer,intent(in) :: no
-     !> Number of virtual orbitals
-     integer,intent(in) :: nv
-
-     ! derived types needed for the calculation
-     !> the zeroed doubles residual vector on input, on output this contains the
-     !full doubles residual
-     !real(realk),intent(inout) :: omega2(nv*nv*no*no)
-     type(tensor),intent(inout) :: omega2
-     !> the current guess amplitudes
-     !real(realk),pointer,intent(in) ::t2(:)
-     type(tensor),intent(inout) :: t2
-     !> on output this contains the occupied-occupied block of the t1-fock matrix
-     real(realk),intent(inout) :: ppfock(no*no)
-     !> on output this contains the virtual-virtual block of the t1-fock matrix
-     real(realk),intent(inout) :: qqfock(nv*nv)
-     !> on output this contains the occupied-virtual block of the t1-fock matrix
-     real(realk),intent(inout) :: pqfock(no*nv)
-     !> on output this contains the virtual-occupied block of the t1-fock matrix
-     real(realk),intent(inout) :: qpfock(nv*no)
-     !> the ao-fock-matrix
-     real(realk),intent(inout) :: fock(nb*nb),t1fock(nb*nb)
-     !> zeroed on input, on output this contains the singles residual
-     real(realk),intent(inout) :: omega1(no*nv)
-     !> on input this contains the transformation matrices for t1-transformed
-     !integrals
-     real(realk),pointer :: xo_f(:),xv_f(:),yo_f(:),yv_f(:)
-
-     !> LS item with information needed for integrals
-     type(lsitem), intent(inout) :: MyLsItem
-
-     !govov is passed from the dec ccsd driver and is returned,
-     !only it is used in another shape here in the subroutine
-     !real(realk), dimension(nvirt*nocc*nvirt*nocc) :: govov
-     ! for the master iter is the iteration, mdimg = 0
-     ! for the slaves iter contains maximum allowed dim alpha
-     ! and mdimg maximum allowed dim gamma
-     integer,intent(in) :: iter
-     !real(realk),intent(inout) :: govov(nv*no*nv*no)
-     type(tensor),intent(inout) :: govov
-     logical, intent(in) :: local
-     !logical that specifies whether the amplitudes were read
-     logical, optional, intent(inout) :: rest
-
-     ! elementary types needed for the calculation
-     type(mpi_realk)      :: w0,w1,w2,w3
-     real(realk), pointer :: t2_d(:,:,:,:)
-     type(c_ptr) :: Hadc,t2_dc, Gbic
-     integer(kind=ls_mpik) :: Hadw,t2_dw,Gbiw,gvvoow,gvoovw
-
-     integer(kind=8) :: w0size,w1size,w2size,w3size,neloc
-     integer :: nors, nvrs, order4(4), order2(2)
-
-     ! Variables for mpi
-     logical :: master,lg_master
-     integer :: fe,ne
-     real(realk) :: startt, stopp
-     integer(kind=ls_mpik) :: ierr
-
-     integer :: sio4_mode, sio4_dims(4),sio4_tdim(4) 
-     type(tensor) :: u2, sio4
-     type(tensor) :: gvoov,gvvoo
-     type(tensor) :: Cint, Eint
-     type(tensor) :: int1, int2, int3, int4
-     type(tensor) :: uigcj,tpl,tmi
-     type(tensor) :: Had, Gbi, Gbi_local
-     type(tensor) :: xo, xo_fa, xo_fg
-     type(tensor) :: yo, yo_fa, yo_fg
-     type(tensor) :: xv, xv_fa, xv_fg
-     type(tensor) :: yv, yv_fa, yv_fg
-     !special arrays for scheme=1
-     type(tensor) :: t2jabi,u2kcjb
-     integer,pointer       :: tasks(:)
-     type(c_ptr)           :: tasksc
-     integer(kind=ls_mpik) :: tasksw,taskslw
-     integer(kind=ls_mpik) :: me,nnod
-     integer(kind=8)       :: len81,len82
-     integer(kind=4)       :: len41,len42
-     integer               :: lenI1,lenI2
-     integer,parameter :: inflen=5
-     real(realk)       :: inf(inflen)
-#ifdef VAR_MPI
-     ! stuff for direct communication
-     integer(kind=ls_mpik) :: gvvoo_w, gvoov_w
-     integer(kind=ls_mpik) :: hstatus, nctr,mode
-     integer :: rcnt(infpar%lg_nodtot),dsp(infpar%lg_nodtot)
-     character*(MPI_MAX_PROCESSOR_NAME) :: hname
-     real(realk),pointer :: buf1(:), buf2(:), buf3(:),p2(:,:)
-     !integer(kind=ls_mpik),pointer :: tasksw(:)
-     integer(kind=8) :: maxts,nbuff
-#endif
-     logical :: lock_outside
-
-     type(tensor) :: iFock
-     ! CHECKING and MEASURING variables
-     integer(kind=long) :: maxsize64,dummy64
-     integer :: myload,nelms,n4
-     real(realk) :: tcpu, twall,tcpu1,twall1,tcpu2,twall2, deb1,deb2,ActuallyUsed
-     real(realk) :: MemFree,MemFreeMin,MemUsed
-     real(realk) :: tcpu_end,twall_end,time_a, time_c, time_d,time_singles
-     real(realk) :: time_doubles,timewall_start,wait_time,max_wait_time,min_wait_time,ave_wait_time
-     integer     :: scheme
-     integer(kind=8) :: els2add
-     logical :: memfound
-
-     ! variables used for BATCH construction and INTEGRAL calculation
-     logical :: save_cs_screen, save_ps_screen
-     integer :: alphaB,gammaB,dimAlpha,dimGamma
-     integer :: dim1,dim2,dim3,K,MinAObatch
-     integer :: GammaStart, GammaEnd, AlphaStart, AlphaEnd
-     integer :: iorb,nthreads,idx
-     logical :: FoundInMem,doscreen
-     type(DecAObatchinfo),pointer :: AOGammabatchinfo(:)
-     type(DecAObatchinfo),pointer :: AOAlphabatchinfo(:)
-     integer :: iAO,nAObatches,AOGammaStart,AOGammaEnd,AOAlphaStart,AOAlphaEnd,iprint
-     logical :: MoTrans, NoSymmetry,SameMol
-     Character(80)        :: FilenameCS,FilenamePS
-     Character(80),pointer:: BatchfilenamesCS(:,:)
-     Character(80),pointer:: BatchfilenamesPS(:,:)
-     integer, pointer :: orb2batchAlpha(:), batchsizeAlpha(:), batchindexAlpha(:)
-     integer, pointer :: orb2batchGamma(:), batchsizeGamma(:), batchindexGamma(:)
-     TYPE(DECscreenITEM)    :: DecScreen
-     integer, pointer :: batchdimAlpha(:), batchdimGamma(:)     
-     type(batchtoorb), pointer :: batch2orbAlpha(:)
-     type(batchtoorb), pointer :: batch2orbGamma(:)
-     Character            :: INTSPEC(5)
-     logical :: fullRHS
-     integer :: MaxActualDimAlpha,nbatchesAlpha
-     integer :: MaxActualDimGamma,nbatchesGamma
-     integer :: ndimA,ndimB,ndimC,ndimD
-     integer :: ndimAs,ndimBs,ndimCs,ndimDs
-     integer :: startA,startB,startC,startD
-
-     integer :: a,b,i,j,l,m,n,c,d,fa,fg,la,lg,worksize
-     integer :: nb2,nb3,nv2,no2,b2v,o2v,v2o,no3,vs,os,bs,as,gs
-     integer(kind=8) :: nb4,o2v2,no4,buf_size
-     integer :: tlen,tred,nor,nvr,goffs,aoffs,nbuffs
-     integer :: prev_alphaB,mpi_buf,ccmodel_copy
-     logical :: jobtodo,first_round,dynamic_load,restart,print_debug
-     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-     !TEST AND DEVELOPMENT VARIABLES!!!!!
-     real(realk) :: op_start,op_stop, dt_last_phase
-     real(realk) :: time_init,    time_init_work,    time_init_comm, time_cndonly
-     real(realk) :: time_intloop, time_intloop_work, time_intloop_comm, time_intloop_idle, time_intloop_int
-     real(realk) :: unlock_time_max  , unlock_time_min  , unlock_time 
-     real(realk) :: waiting_time_max , waiting_time_min , waiting_time
-     real(realk) :: flushing_time_max, flushing_time_min, flushing_time
-     real(realk) :: initing_time_max,  initing_time_min,  initing_time
-     real(realk) :: phase_cntrs(nphases)
-     real(realk) :: tot_intloop, tot_intloop_max, tot_intloop_min
-     real(realk) :: time_yv_fg_tot_max,   time_yv_fg_tot_min,   time_yv_fg_tot,    time_yvfg
-     real(realk) :: time_yo_fg_tot_max,   time_yo_fg_tot_min,   time_yo_fg_tot,    time_yofg 
-     real(realk) :: time_xo_fg_tot_max,   time_xo_fg_tot_min,   time_xo_fg_tot,    time_xofg 
-     real(realk) :: time_xv_fg_tot_max,   time_xv_fg_tot_min,   time_xv_fg_tot,    time_xvfg 
-     real(realk) :: time_uigcj_tot_max,   time_uigcj_tot_min,   time_uigcj_tot,    time_uigcj
-     real(realk) :: time_xo_fa_tot_max,   time_xo_fa_tot_min,   time_xo_fa_tot,    time_xofa
-     real(realk) :: time_xv_fa_tot_max,   time_xv_fa_tot_min,   time_xv_fa_tot,    time_xvfa 
-     real(realk) :: time_yv_fa_tot_max,   time_yv_fa_tot_min,   time_yv_fa_tot,    time_yvfa
-     real(realk) :: time_cont1_tot_max,   time_cont1_tot_min,   time_cont1_tot,    time_cont1 
-     real(realk) :: time_int1_tot_max,    time_int1_tot_min,    time_int1_tot ,    time_int1
-     real(realk) :: time_cont2_tot_max,   time_cont2_tot_min,   time_cont2_tot,    time_cont2
-     real(realk) :: time_cont3_tot_max,   time_cont3_tot_min,   time_cont3_tot,    time_cont3
-     real(realk) :: time_cont4_tot_max,   time_cont4_tot_min,   time_cont4_tot,    time_cont4
-     real(realk) :: time_cont5_tot_max,   time_cont5_tot_min,   time_cont5_tot,    time_cont5
-     real(realk) :: time_cont6_tot_max,   time_cont6_tot_min,   time_cont6_tot,    time_cont6 
-     real(realk) :: time_cont7_tot_max,   time_cont7_tot_min,   time_cont7_tot,    time_cont7 
-     real(realk) :: time_cont8_tot_max,   time_cont8_tot_min,   time_cont8_tot,    time_cont8 
-     real(realk) :: time_convGBI_tot_max, time_convGBI_tot_min, time_convGBI_tot,  time_convGBI
-     real(realk) :: time_cont9_tot_max,   time_cont9_tot_min,   time_cont9_tot,    time_cont9
-     real(realk) :: time_cont10_tot_max,  time_cont10_tot_min,  time_cont10_tot,   time_cont10
-     real(realk) :: time_int2_tot_max,    time_int2_tot_min,    time_int2_tot,     time_int2
-     real(realk) :: time_cont11_tot_max,  time_cont11_tot_min,  time_cont11_tot,   time_cont11
-     real(realk) :: time_cont12_tot_max,  time_cont12_tot_min,  time_cont12_tot,   time_cont12
-     real(realk) :: time_cont13_tot_max,  time_cont13_tot_min,  time_cont13_tot,   time_cont13
-     real(realk) :: time_cont14_tot_max,  time_cont14_tot_min,  time_cont14_tot,   time_cont14
-     real(realk) :: time_cont15_tot_max,  time_cont15_tot_min,  time_cont15_tot,   time_cont15
-     real(realk) :: time_cont16_tot_max,  time_cont16_tot_min,  time_cont16_tot,   time_cont16
-     real(realk) :: time_cont17_tot_max,  time_cont17_tot_min,  time_cont17_tot,   time_cont17
-     real(realk) :: time_cont18_tot_max,  time_cont18_tot_min,  time_cont18_tot,   time_cont18
-     real(realk) :: time_cont19_tot_max,  time_cont19_tot_min,  time_cont19_tot,   time_cont19
-     real(realk) :: time_cont20_tot_max,  time_cont20_tot_min,  time_cont20_tot,   time_cont20
-     real(realk) :: time_cont21_tot_max,  time_cont21_tot_min,  time_cont21_tot,   time_cont21
-     real(realk) :: time_cont22_tot_max,  time_cont22_tot_min,  time_cont22_tot,   time_cont22
-     real(realk) :: time_cont23_tot_max,  time_cont23_tot_min,  time_cont23_tot,   time_cont23
-     real(realk) :: time_sync1_tot_max,   time_sync1_tot_min,   time_sync1_tot,    time_sync1
-     real(realk) :: time_sync2_tot_max,   time_sync2_tot_min,   time_sync2_tot,    time_sync2
-     real(realk) :: time_sync3_tot_max,   time_sync3_tot_min,   time_sync3_tot,    time_sync3
-     real(realk) :: time_sync4_tot_max,   time_sync4_tot_min,   time_sync4_tot,    time_sync4
-     real(realk) :: time_sync5_tot_max,   time_sync5_tot_min,   time_sync5_tot,    time_sync5
-     real(realk) :: time_sync6_tot_max,   time_sync6_tot_min,   time_sync6_tot,    time_sync6
-     real(realk) :: time_sync7_tot_max,   time_sync7_tot_min,   time_sync7_tot,    time_sync7
-     real(realk) :: time_sync8_tot_max,   time_sync8_tot_min,   time_sync8_tot,    time_sync8
-     real(realk) :: time_sync9_tot_max,   time_sync9_tot_min,   time_sync9_tot,    time_sync9
-     real(realk) :: time_sync10_tot_max,  time_sync10_tot_min,  time_sync10_tot,   time_sync10
-     real(realk) :: time_w_min, time_c_min, time_i_min, time_w_max, time_c_max, time_i_max
-     real(realk) :: time_get_batch_sizes
-     integer :: starts(4),residual_nr
-     integer(kind=long) :: xyz,zyx1,zyx2
-     integer(kind=long) :: mem_allocated,HeapMemoryUsage
-     logical :: debug
-     character(tensor_MSG_LEN) :: msg
-     real(realk), parameter :: frac = 0.8E0_realk
-     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-#ifdef VAR_OMP
-     integer, external :: OMP_GET_THREAD_NUM, OMP_GET_MAX_THREADS
-#endif
-     character(4) :: def_atype
-
-     !init timing and memory measuring variables
-     call time_start_phase(PHASE_WORK, twall = twall)
-     call DetectHeapMemoryInit()
-
-#ifdef VAR_MPI
-
-     time_init_work       = 0.0E0_realk
-     time_init_comm       = 0.0E0_realk
-     tot_intloop          = 0.0E0_realk
-     time_yv_fg_tot       = 0.0E0_realk
-     time_yo_fg_tot       = 0.0E0_realk
-     time_xo_fg_tot       = 0.0E0_realk
-     time_xv_fg_tot       = 0.0E0_realk
-     time_uigcj_tot       = 0.0E0_realk
-     time_xo_fa_tot       = 0.0E0_realk
-     time_xv_fa_tot       = 0.0E0_realk
-     time_yv_fa_tot       = 0.0E0_realk
-     time_cont1_tot       = 0.0E0_realk
-     time_int1_tot        = 0.0E0_realk
-     time_cont2_tot       = 0.0E0_realk
-     time_cont3_tot       = 0.0E0_realk
-     time_cont4_tot       = 0.0E0_realk
-     time_cont5_tot       = 0.0E0_realk
-     time_cont6_tot       = 0.0E0_realk
-     time_cont7_tot       = 0.0E0_realk
-     time_cont8_tot       = 0.0E0_realk
-     time_convGBI_tot     = 0.0E0_realk
-     time_cont9_tot       = 0.0E0_realk
-     time_cont10_tot      = 0.0E0_realk
-     time_int2_tot        = 0.0E0_realk
-     time_cont11_tot      = 0.0E0_realk
-     time_cont12_tot      = 0.0E0_realk
-     time_cont13_tot      = 0.0E0_realk
-     time_cont14_tot      = 0.0E0_realk
-     time_cont15_tot      = 0.0E0_realk
-     time_cont16_tot      = 0.0E0_realk
-     time_cont17_tot      = 0.0E0_realk
-     time_cont18_tot      = 0.0E0_realk
-     time_cont19_tot      = 0.0E0_realk
-     time_cont20_tot      = 0.0E0_realk
-     time_cont21_tot      = 0.0E0_realk
-     time_cont22_tot      = 0.0E0_realk
-     time_cont23_tot      = 0.0E0_realk
-     time_sync1_tot       = 0.0E0_realk
-     time_sync2_tot       = 0.0E0_realk
-     time_sync3_tot       = 0.0E0_realk
-     time_sync4_tot       = 0.0E0_realk
-     time_sync5_tot       = 0.0E0_realk
-     time_sync6_tot       = 0.0E0_realk
-     time_sync7_tot       = 0.0E0_realk
-     time_sync8_tot       = 0.0E0_realk
-     time_sync9_tot       = 0.0E0_realk
-     time_sync10_tot      = 0.0E0_realk
-     unlock_time          = time_lsmpi_win_unlock 
-     waiting_time         = time_lsmpi_wait
-     flushing_time        = time_lsmpi_win_flush
-     initing_time         = tensor_time_init
-
-     ! Set MPI related info
-     ! ********************
-     me                       = infpar%lg_mynum
-     nnod                     = infpar%lg_nodtot
-     lock_outside             = DECinfo%CCSD_NO_DEBUG_COMM
-     mode                     = MPI_MODE_NOCHECK
-     master                   = (me == 0)
-
-
-     ! Set default values for the path throug the routine
-     ! **************************************************
-     restart                  = .false.
-     if(present(rest))restart = rest
-     scheme                   = 0
-     dynamic_load             = DECinfo%dyn_load
-     startt                   = 0.0E0_realk
-     stopp                    = 0.0E0_realk
-     print_debug              = (DECinfo%PL>3)
-     debug                    = .false.
-
-     ! Set some shorthand notations
-     ! ****************************
-     nb2                      = nb*nb
-     nb3                      = nb2*nb
-     nb4                      = int((i8*nb3)*nb,kind=long)
-     nv2                      = nv*nv
-     no2                      = no*no
-     no3                      = no2*no
-     no4                      = int((i8*no3)*no,kind=long)
-     b2v                      = nb2*nv
-     o2v                      = no2*nv
-     v2o                      = nv2*no
-     o2v2                     = int((i8*nv2)*no2,kind=long)
-     nor                      = no*(no+1)/2
-     nvr                      = nv*(nv+1)/2
-!#ifdef VAR_PGI
-     vs                       = tensor_get_tdim_idx(t2,1)
-     os                       = tensor_get_tdim_idx(t2,3)
-!#else
-!     vs                       = t2%get_tdim_idx(1)
-!     os                       = t2%get_tdim_idx(3)
-!#endif
-     residual_nr              = RN_YET_ANOTHER_RES
-     bs                       = vs
-     nors                     = get_split_scheme_0(nor)
-     nvrs                     = get_split_scheme_0(nvr)
-
-
-     ! Set integral info
-     ! *****************
-     !R = Regular Basis set on the 1th center R = Regular Basis set on the 2th center R = Regular Basis set on the 3th center R = Regular Basis set on the 4th center 
-     !C = Coulomb operator
-     INTSPEC = ['R','R','R','R','C'] 
-     save_cs_screen = mylsitem%setting%SCHEME%CS_SCREEN
-     save_ps_screen = mylsitem%setting%SCHEME%PS_SCREEN
-     mylsitem%setting%SCHEME%CS_SCREEN = .FALSE.
-     mylsitem%setting%SCHEME%PS_SCREEN = .FALSE.
-     doscreen = mylsitem%setting%SCHEME%CS_SCREEN.OR.mylsitem%setting%SCHEME%PS_SCREEN
-
-
-     StartUpSlaves: if(master .and. nnod>1) then
-        call time_start_phase(PHASE_COMM)
-        call ls_mpibcast(CCSDDATA,infpar%master,infpar%lg_comm)
-        ccmodel_copy = ccmodel
-        call mpi_communicate_ccsd_calcdata(ccmodel_copy,omega2,t2,govov,xo_f,xv_f,&
-           &yo_f,yv_f,MyLsItem,nb,nv,no,iter,local,residual_nr)
-        call time_start_phase(PHASE_WORK, at = time_init_comm)
-     endif StartUpSlaves
-
-     t2%access_type     = AT_ALL_ACCESS
-     omega2%access_type = AT_ALL_ACCESS
-     govov%access_type  = AT_ALL_ACCESS
-
-     call tensor_ainit(xo,[nb,no],2,local=local,tdims=[bs,os],atype="TDAR")
-     call tensor_ainit(yo,[nb,no],2,local=local,tdims=[bs,os],atype="TDAR")
-     call tensor_ainit(xv,[nb,nv],2,local=local,tdims=[bs,vs],atype="TDAR")
-     call tensor_ainit(yv,[nb,nv],2,local=local,tdims=[bs,vs],atype="TDAR")
-
-     call tensor_convert(xo_f,xo)
-     call tensor_convert(yo_f,yo)
-     call tensor_convert(xv_f,xv)
-     call tensor_convert(yv_f,yv)
-
-     ! Memory info - should synchronize the nodes
-     ! ***********
-     call get_currently_available_memory(MemFree)
-     MemFreeMin = MemFree
-     call lsmpi_reduce_realk_min(MemFreeMin,infpar%master,infpar%lg_comm)
-     ! Estimate free mem to be the min times the number of nodes
-     MemFree = MemFreeMin * nnod
-
-     if(print_debug)then
-        call print_norm(xo," NORM(xo)    :",print_ = (me==0))
-        call print_norm(xv," NORM(xv)    :",print_ = (me==0))
-        call print_norm(yo," NORM(yo)    :",print_ = (me==0))
-        call print_norm(yv," NORM(yv)    :",print_ = (me==0))
-     endif
-
-     if(master) then
-        !==================================================
-        !                  Batch construction             !
-        !==================================================
-        IF(DECinfo%useIchor)THEN
-           iAO = 4 
-           call determine_MinimumAllowedAObatchSize(MyLsItem%setting,iAO,'R',MinAObatch)
-        ELSE
-           call determine_maxBatchOrbitalsize(DECinfo%output,MyLsItem%setting,MinAObatch,'R')
-        ENDIF
-        call time_start_phase(PHASE_WORK, twall = time_get_batch_sizes )
-        ! Get free memory and determine maximum batch sizes
-        ! -------------------------------------------------
-        call get_max_batch_sizes(scheme,nb,bs,nv,vs,no,os,MaxActualDimAlpha,MaxActualDimGamma,MinAObatch,&
-           &DECinfo%manual_batchsizes,iter,MemFreeMin,0_long,.true.,els2add,local,.false.,mylsitem%setting,intspec,&
-           &nbuf=nbuffs)
-        call time_start_phase(PHASE_WORK, ttot = time_get_batch_sizes )
-
-        ActuallyUsed=get_min_mem_req(no,os,nv,vs,nb,bs,MaxActualDimAlpha,&
-              &MaxActualDimGamma,nbuffs,4,0,.true.,mylsitem%setting,intspec)
-
-        if(scheme /= 0 ) call lsquit("ERROR(yet_another_ccsd_residual): for the collective memory only scheme 0 possible",-1)
-        
-     endif
-
-     !all communication for MPI prior to the loop
-     call time_start_phase(PHASE_COMM, at = time_init_work )
-     call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
-     call ls_mpi_buffer(scheme,infpar%master)
-     call ls_mpi_buffer(print_debug,infpar%master)
-     call ls_mpi_buffer(dynamic_load,infpar%master)
-     call ls_mpi_buffer(restart,infpar%master)
-     call ls_mpi_buffer(MaxActualDimAlpha,infpar%master)
-     call ls_mpi_buffer(MaxActualDimGamma,infpar%master)
-     call ls_mpi_buffer(nbuffs,infpar%master)
-     call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
-     call time_start_phase(PHASE_WORK, at = time_init_comm)
-
-     nbatchesAlpha = nb / MaxActualDimAlpha
-     if( mod( nb, MaxActualDimAlpha ) > 0 ) nbatchesAlpha = nbatchesAlpha + 1
-     nbatchesGamma = nb / MaxActualDimGamma
-     if( mod( nb, MaxActualDimGamma ) > 0 ) nbatchesGamma = nbatchesGamma + 1
-
-
-     hstatus = 80
-     CALL MPI_GET_PROCESSOR_NAME(hname,hstatus,ierr)
-
-     call tensor_lock_wins(omega2,'s',all_nodes = alloc_in_dummy)
-     call tensor_zero(omega2)
-
-
-     ! ************************************************
-     ! *  Allocate matrices used in the batched loop  *
-     ! ************************************************
-
-     ! Use the dense amplitudes
-     ! ------------------------
-     !get the t+ and t- for the Kobayshi-like B2 term
-     call tensor_ainit(tpl,[nor,nvr],2,local=local,tdims=[nors,nvrs],atype="TDAR")
-     call tensor_ainit(tmi,[nor,nvr],2,local=local,tdims=[nors,nvrs],atype="TDAR")
-     
-     !call get_tpl_and_tmi(t2,tpl,tmi)
-     call tensor_zero(tpl)
-     call tensor_zero(tmi)
-
-     if(print_debug)then
-        call print_norm(tpl," NORM(tpl)   :",print_=(me==0))
-        call print_norm(tmi," NORM(tmi)   :",print_=(me==0))
-     endif
-
-     call tensor_ainit( u2, [nv,nv,no,no], 4, local=local, atype='TDAR', tdims=[vs,vs,os,os] )
-     call tensor_add( u2,  2.0E0_realk, t2, a = 0.0E0_realk, order=[2,1,3,4] )
-     call tensor_add( u2, -1.0E0_realk, t2, order=[2,1,4,3] )
-
-     if( alloc_in_dummy )then
-        call tensor_lock_wins(u2,'s',all_nodes = .true.)
-     endif
-
-     if( print_debug )then
-        call print_norm(u2," NORM(u2)    :",print_=(me==0))
-     endif
-
-     print *,"alloc 1"
-     call lsmpi_barrier(infpar%lg_comm)
-     call tensor_ainit(Had,[nv,nb],2,local=local,tdims=[vs,bs],atype="TDAR")
-     print *,"alloc 2"
-     call lsmpi_barrier(infpar%lg_comm)
-     call tensor_ainit(Gbi,[nb,no],2,local=local,tdims=[bs,os],atype="TDAR")
-     print *,"alloc 3"
-     call lsmpi_barrier(infpar%lg_comm)
-     call tensor_ainit(Gbi_local,[nb,no],2,local=local,atype="REAR")
-
-     call tensor_zero( Had )
-     call tensor_zero( Gbi )
-     call tensor_zero( Gbi_local )
-
-     if( CCmodel > MODEL_CC2 )then
-
-     print *,"alloc 4"
-     call lsmpi_barrier(infpar%lg_comm)
-        call tensor_ainit(gvvoo, [nv,no,no,nv],4, local=local, atype="TDAR", tdims=[vs,os,os,vs])
-     print *,"alloc 5"
-     call lsmpi_barrier(infpar%lg_comm)
-        call tensor_ainit(gvoov, [nv,no,nv,no],4, local=local, atype="TDAR", tdims=[vs,os,vs,os])
-     print *,"alloc 6"
-     call lsmpi_barrier(infpar%lg_comm)
-        call tensor_ainit(sio4,  [no,no,no,no],4, local=local, atype="TDAR", tdims=[os,os,os,os])
-     print *,"alloc 7"
-     call lsmpi_barrier(infpar%lg_comm)
-
-        call tensor_zero(gvvoo)
-        call tensor_zero(gvoov)
-        call tensor_zero(sio4)
-
-
-        if( alloc_in_dummy )then
-           call tensor_lock_wins(gvvoo,'s',all_nodes = .true.)
-           call tensor_lock_wins(gvoov,'s',all_nodes = .true.)
-           call tensor_lock_wins(sio4, 's',all_nodes = .true.)
-        endif
-
-     endif
-
-     ! allocate working arrays depending on the batch sizes
-     w0size = get_wsize_for_ccsd_int_direct(0,no,os,nv,vs,nb,bs,MaxActualDimAlpha,&
-        &MaxActualDimGamma,nbuffs,0,setting = mylsitem%setting, intspec = intspec)
-     print *,"alloc w0",w0size,nb,MaxActualDimAlpha,MaxActualDimGamma
-     call lsmpi_barrier(infpar%lg_comm)
-     call mem_alloc( w0, w0size , simple = .true. )
-
-     w1size = get_wsize_for_ccsd_int_direct(1,no,os,nv,vs,nb,bs,MaxActualDimAlpha,&
-        &MaxActualDimGamma,nbuffs,0,setting = mylsitem%setting, intspec = intspec)
-     print *,"alloc w1",w1size
-     call lsmpi_barrier(infpar%lg_comm)
-     call mem_alloc( w1, w1size , simple = .true. )
-
-     !first touch
-     w0%d(1) = 0.0E0_realk
-     w1%d(1) = 0.0E0_realk
-
-
-#ifdef VAR_OMP
-     nthreads=OMP_GET_MAX_THREADS()
-     if(master.and.DECinfo%PL>2)write(DECinfo%output,*)&
-        & 'Starting CCSD residuals - OMP. Number of threads: ', OMP_GET_MAX_THREADS()
-#else
-     nthreads=1
-     if(master.and.DECinfo%PL>2)write(DECinfo%output,*) &
-        &'Starting CCSD integral/amplitudes - NO OMP!'
-#endif
-
-
-     if(master.and.DECinfo%PL>2)then
-        write(*,'("CCSD time in lsmpi_win_unlock phase A",g10.3)') time_lsmpi_win_unlock - unlock_time
-        write(*,'("CCSD time in lsmpi_wait       phase A",g10.3)') time_lsmpi_wait       - waiting_time
-        write(*,'("CCSD time in lsmpi_win_flush  phase A",g10.3)') time_lsmpi_win_flush  - flushing_time
-        write(*,'("CCSD time in tensor_init      phase A",g10.3)') tensor_time_init      - initing_time
-     endif
-     unlock_time   = time_lsmpi_win_unlock 
-     waiting_time  = time_lsmpi_wait
-     flushing_time = time_lsmpi_win_flush
-     initing_time  = tensor_time_init
-
-     myload = 0
-
-     !TIMING
-     call time_start_phase(PHASE_WORK, at = time_init_work, twall = time_intloop )
-     time_init = time_init_work + time_init_comm
-     if(master.and.DECinfo%PL>2)then
-        write( *,'("-------------------------------------------------------------------")')
-        write( *,'("CCSD residual init work:",g10.3,"s, comm:",g10.3,"s")')time_init_work,time_init_comm
-     endif
-     call time_phases_get_current(current_wt=phase_cntrs)
-
-     fullRHS=(nbatchesGamma.EQ.1).AND.(nbatchesAlpha.EQ.1)
-
-     !**********************************
-     ! Begin the loop over gamma batches
-     !**********************************
-     call time_start_phase( PHASE_WORK, twall = tot_intloop )
-
-     BatchGamma: do gammaB = 1,nbatchesGamma  ! AO batches
-        !short hand notation
-        fg = 1 + (gammaB-1)*MaxActualDimGamma
-        lg = nb - fg + 1
-        if( lg >= MaxActualDimGamma )then
-           lg = MaxActualDimGamma
-        endif
-
-        if( lg > bs )then
-           gs = bs
-        else
-           gs = lg
-        endif
-
-        call time_start_phase(PHASE_WORK, twall = time_yvfg )
-        call tensor_ainit(yv_fg, [lg,nv], 2, local=local, atype="TDAR", tdims=[gs,vs])
-        call copy_stripe_from_full_matrix(yv_f,w0%d,fg,lg,nb,nv)
-        call tensor_convert(w0%d,yv_fg,wrk=w1%d,iwrk=w1%n)
-        call time_start_phase(PHASE_WORK, ttot = time_yvfg )
-        time_yv_fg_tot = time_yv_fg_tot + time_yvfg
-
-        call time_start_phase(PHASE_WORK, twall = time_yofg )
-        call tensor_ainit(yo_fg, [lg,no], 2, local=local, atype="TDAR", tdims=[gs,os])
-        call copy_stripe_from_full_matrix(yo_f,w0%d,fg,lg,nb,no)
-        call tensor_convert(w0%d,yo_fg,wrk=w1%d,iwrk=w1%n)
-        call time_start_phase(PHASE_WORK, ttot = time_yofg )
-        time_yo_fg_tot = time_yo_fg_tot + time_yofg
-
-        call time_start_phase(PHASE_WORK, twall = time_xofg )
-        call tensor_ainit(xo_fg, [lg,no], 2, local=local, atype="TDAR", tdims=[gs,os])
-        call copy_stripe_from_full_matrix(xo_f,w0%d,fg,lg,nb,no)
-        call tensor_convert(w0%d,xo_fg,wrk=w1%d,iwrk=w1%n)
-        call time_start_phase(PHASE_WORK, ttot = time_xofg )
-        time_xo_fg_tot = time_xo_fg_tot + time_xofg
-
-        call time_start_phase(PHASE_WORK, twall = time_xvfg )
-        call tensor_ainit(xv_fg, [lg,nv], 2, local=local, atype="TDAR", tdims=[gs,vs])
-        call copy_stripe_from_full_matrix(xv_f,w0%d,fg,lg,nb,nv)
-        call tensor_convert(w0%d,xv_fg,wrk=w1%d,iwrk=w1%n)
-        call time_start_phase(PHASE_WORK, ttot = time_xvfg )
-        time_xv_fg_tot = time_xv_fg_tot + time_xvfg
-
-        call time_start_phase(PHASE_WORK, twall = time_uigcj )
-        call tensor_ainit( uigcj, [no,lg,nv,no], 4, local=local, atype='TDAR', tdims=[os,gs,vs,os] )
-        order4 = [3,1,2,4]
-        call tensor_contract( 1.0E0_realk, yv_fg, u2, [2],[1],1,0.0E0_realk,uigcj, order4,wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-        call time_start_phase(PHASE_WORK, ttot = time_uigcj )
-        time_uigcj_tot = time_uigcj_tot + time_uigcj
-
-
-        !**********************************
-        ! Begin the loop over alpha batches
-        !**********************************
-        BatchAlpha: do alphaB=1,nbatchesAlpha ! AO batches
-
-           !short hand notation
-           fa = 1 + (alphaB-1)*MaxActualDimAlpha
-           la = nb - fa + 1
-           if( la >= MaxActualDimAlpha )then
-              la = MaxActualDimAlpha
-           endif
-
-           if( la > bs )then
-              as = bs
-           else
-              as = la
-           endif
-
-           myload     = myload + la * lg
-
-           if(master.and.DECinfo%PL>2) write (*, '("starting job (",I3,"/",I3,",",I3,"/",I3,")")')&
-              &alphaB,nbatchesAlpha,gammaB,nbatchesGamma
-
-
-           call time_start_phase(PHASE_WORK, twall = time_xofa )
-           call tensor_ainit(xo_fa, [la,no], 2, local=local, atype="TDAR", tdims=[as,os])
-           call copy_stripe_from_full_matrix(xo_f,w0%d,fa,la,nb,no)
-           call tensor_convert(w0%d,xo_fa,wrk=w1%d,iwrk=w1%n)
-           call time_start_phase(PHASE_WORK, ttot = time_xofa )
-           time_xo_fa_tot = time_xo_fa_tot + time_xofa
-
-           call time_start_phase(PHASE_WORK, twall = time_xvfa )
-           call tensor_ainit(xv_fa, [la,nv], 2, local=local, atype="TDAR", tdims=[as,vs])
-           call copy_stripe_from_full_matrix(xv_f,w0%d,fa,la,nb,nv)
-           call tensor_convert(w0%d,xv_fa,wrk=w1%d,iwrk=w1%n)
-           call time_start_phase(PHASE_WORK, ttot = time_xvfa )
-           time_xv_fa_tot = time_xv_fa_tot + time_xvfa
-
-           call time_start_phase(PHASE_WORK, twall = time_yvfa )
-           call tensor_ainit(yv_fa, [la,nv], 2, local=local, atype="TDAR", tdims=[as,vs])
-           call copy_stripe_from_full_matrix(yv_f,w0%d,fa,la,nb,nv)
-           call tensor_convert(w0%d,yv_fa,wrk=w1%d,iwrk=w1%n)
-           call time_start_phase(PHASE_WORK, ttot = time_yvfa )
-           time_yv_fa_tot = time_yv_fa_tot + time_yvfa
-
-           call tensor_ainit( int1, [nv,la,no,lg], 4, local=local, atype="TDAR", tdims=[vs,as,os,gs] )
-           call tensor_ainit( Cint, [nb,nb,la,lg], 4, local=local, atype="TDAR", tdims=[bs,bs,as,gs] )
-
-           call time_start_phase(PHASE_WORK, twall = time_cont1 )
-           order4 = [3,4,1,2]
-           call tensor_contract( 1.0E0_realk, uigcj, xo_fa, [4],[2],1,0.0E0_realk, int1, order4,&
-               &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont1 )
-           time_cont1_tot = time_cont1_tot + time_cont1
-
-           call time_start_phase(PHASE_WORK, twall = time_int1 )
-!#ifdef VAR_PGI
-           do i = 1, Cint%nlti
-              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%mode)
-!#else
-!           do i = 1, Cint%get_nlti()
-!              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
-!#endif
-
-              ndimA  = Cint%ti(i)%d(1)
-              ndimB  = Cint%ti(i)%d(2)
-              ndimC  = Cint%ti(i)%d(3)
-              ndimD  = Cint%ti(i)%d(4)
-
-!#ifdef VAR_PGI
-              startA = 1  + (starts(1)-1)*tensor_get_tdim_idx(Cint,1)
-              startB = 1  + (starts(2)-1)*tensor_get_tdim_idx(Cint,2)
-              startC = fa + (starts(3)-1)*tensor_get_tdim_idx(Cint,3)
-              startD = fg + (starts(4)-1)*tensor_get_tdim_idx(Cint,4)
-!#else
-!              startA = 1  + (starts(1)-1)*Cint%get_tdim_idx(1)
-!              startB = 1  + (starts(2)-1)*Cint%get_tdim_idx(2)
-!              startC = fa + (starts(3)-1)*Cint%get_tdim_idx(3)
-!              startD = fg + (starts(4)-1)*Cint%get_tdim_idx(4)
-!#endif
-
-              call II_GET_ERI_INTEGRALBLOCK_INQUIRE(DECinfo%output,DECinfo%output,Mylsitem%setting,&
-                 & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
-                 & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC)
-
-              call II_GET_ERI_INTEGRALBLOCK(DECinfo%output,DECinfo%output,Mylsitem%setting,&
-                 & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
-                 & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC,Cint%ti(i)%t,w1%d,&
-                 & DECinfo%IntegralThreshold,DECinfo%useIchor)
-
-           enddo
-           call time_start_phase(PHASE_WORK, ttot = time_int1 )
-           time_int1_tot = time_int1_tot + time_int1
-
-           call tensor_ainit( int2, [la,no,lg,nb], 4, local=local, atype="TDAR", tdims=[as,os,gs,bs] )
-
-           call time_start_phase(PHASE_WORK, twall = time_cont2 )
-           ! I [beta delta alpha gamma] * Lambda^p [beta l] = I [alpha l gamma delta]
-           order4 = [2,4,3,1]
-           call tensor_contract( 1.0E0_realk, Cint, xo, [2],[1],1,0.0E0_realk, int2, order4,&
-              & wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont2 )
-           time_cont2_tot = time_cont2_tot + time_cont2
-
-           call time_start_phase( PHASE_IDLE, twall=time_sync1 )
-           call lsmpi_barrier(infpar%lg_comm)
-           call time_start_phase( PHASE_WORK, ttot=time_sync1 )
-           time_sync1_tot = time_sync1_tot + time_sync1
-
-           !u [b alpha k gamma] * I [alpha k gamma delta] =+ Had [a delta]
-           call time_start_phase(PHASE_WORK, twall = time_cont3 )
-           order2 = [1,2]
-           call tensor_contract( 1.0E0_realk, int1, int2, [2,3,4],[1,2,3],3,1.0E0_realk, Had, order2,&
-              &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont3 )
-           time_cont3_tot = time_cont3_tot + time_cont3
-
-           call tensor_free( int1 )
-           call tensor_free( Cint )
-
-           call tensor_ainit( int1, [la,no,lg,nv], 4, local=local, atype="TDAR", tdims=[as,os,gs,vs] )
-
-           !VVOO
-           if ( Ccmodel > MODEL_CC2 ) then
-
-              call tensor_ainit( int3, [la,no,no,lg], 4, local=local, atype="TDAR", tdims=[as,os,os,gs] )
-
-              !I [alpha  i gamma delta] * Lambda^h [delta j]          = I [alpha i gamma j]
-              call time_start_phase(PHASE_WORK, twall = time_cont4 )
-              order4 = [1,2,4,3]
-              call tensor_contract( 1.0E0_realk, int2, yo   , [4],[1],1, 0.0E0_realk, int3, order4,&
-                 &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-              call time_start_phase(PHASE_WORK, ttot = time_cont4 )
-              time_cont4_tot = time_cont4_tot + time_cont4
-
-              call tensor_ainit( int4, [la,no,no,nv], 4, local=local, atype="TDAR", tdims=[as,os,os,vs] )
-
-              !I [alpha  i j gamma] * Lambda^h [gamma b]            = I [alpha i j b]
-              call time_start_phase(PHASE_WORK, twall = time_cont5 )
-              order4 = [1,2,3,4]
-              call tensor_contract( 1.0E0_realk, int3, yv_fg, [4],[1],1, 0.0E0_realk, int4, order4,&
-                 & wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-              call time_start_phase(PHASE_WORK, ttot = time_cont5 )
-              time_cont5_tot = time_cont5_tot + time_cont5
-
-              call time_start_phase( PHASE_IDLE, twall=time_sync2 )
-              call lsmpi_barrier(infpar%lg_comm)
-              call time_start_phase( PHASE_WORK, ttot=time_sync2 )
-              time_sync2_tot = time_sync2_tot + time_sync2
-
-              call tensor_free( int3 )
-
-              !Lambda^p [alpha a]^T * I [alpha i j b]             =+ gvvoo [a i j b]
-              call time_start_phase(PHASE_WORK, twall = time_cont6 )
-              call tensor_contract( 1.0E0_realk, xv_fa, int4, [1],[1],1, 1.0E0_realk, gvvoo, order4,&
-                 &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-              call time_start_phase(PHASE_WORK, ttot = time_cont6 )
-              time_cont6_tot = time_cont6_tot + time_cont6
-
-              call tensor_free( int4 )
-
-           endif
-
-
-           ! I [alpha l gamma delta] * Lambda^h [delta c] = I[alpha l gamma c]
-           call time_start_phase(PHASE_WORK, twall = time_cont7 )
-           order4 = [1,2,3,4]
-           call tensor_contract( 1.0E0_realk, int2, yv, [4],[1],1, 0.0E0_realk, int1, order4,&
-              &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont7 )
-           time_cont7_tot = time_cont7_tot + time_cont7
-
-           call tensor_free( int2 )
-           call tensor_ainit( int3, [la,no], 2, local=local, atype="TDAR", tdims=[as,os] )
-
-           !I [alpha l gamma c] * u [l gamma c j]  =+ Gbi [alpha j]
-           call time_start_phase(PHASE_WORK, twall = time_cont8 )
-           order2 = [1,2]
-           call tensor_contract( 1.0E0_realk, int1, uigcj, [2,3,4],[1,2,3],3, 0.0E0_realk, int3, order2,&
-              & wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont8 )
-           time_cont8_tot = time_cont8_tot + time_cont8
-
-           call time_start_phase( PHASE_IDLE, twall=time_sync3 )
-           call lsmpi_barrier(infpar%lg_comm)
-           call time_start_phase( PHASE_WORK, ttot=time_sync3 )
-           time_sync3_tot = time_sync3_tot + time_sync3
-
-           !FIXME: find a more elegant solution for this contraction
-           call time_start_phase(PHASE_WORK, twall = time_convGBI )
-           if( me == 0 )then
-              call tensor_convert(int3,w0%d,wrk=w1%d,iwrk=w1%n)
-#ifdef VAR_PTR_RESHAPE
-              p2(1:la,1:no) => w0%d
-#elif defined(COMPILER_UNDERSTANDS_FORTRAN_2003)
-              call c_f_pointer(c_loc(w0%d(1)),p2,[la,no])
-#else
-              call lsquit("ERROR, YOUR COMPILER IS NOT F2003 COMPATIBLE",-1)
-#endif
-              !$OMP WORKSHARE
-              Gbi_local%elm2(fa:fa+la-1,:) = Gbi_local%elm2(fa:fa+la-1,:) + p2(:,:)
-              !$OMP END WORKSHARE
-           endif
-           call time_start_phase(PHASE_WORK, ttot = time_convGBI )
-           time_convGBI_tot = time_convGBI_tot + time_convGBI
-
-           call tensor_ainit(Cint, [la,nb,lg,nb], 4, local=local, atype="TDAR", tdims=[as,bs,gs,bs])
-           call tensor_free( int3 )
-
-           if ( Ccmodel > MODEL_CC2 ) then
-
-              call time_start_phase(PHASE_WORK, twall = time_cont9 )
-              call tensor_ainit( int3, [la,no,nv,no], 4, local=local, atype="TDAR", tdims=[as,os,vs,os] )
-
-              order4 = [1,2,3,4]
-              !Reorder I [alpha j gamma b]  * Lambda^h [gamma i]          = I [alpha j b i]
-              call tensor_contract( 1.0E0_realk, int1, yo_fg, [3],[1],1, 0.0E0_realk, int3, order4,&
-                 & wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-              call time_start_phase(PHASE_WORK, ttot = time_cont9 )
-              time_cont9_tot = time_cont9_tot + time_cont9
-
-              call time_start_phase( PHASE_IDLE, twall=time_sync4 )
-              call lsmpi_barrier(infpar%lg_comm)
-              call time_start_phase( PHASE_WORK, ttot=time_sync4 )
-              time_sync4_tot = time_sync4_tot + time_sync4
-
-              !Lambda^p [alpha a]^T * I [alpha j b i]             =+ gvoov [a j b i]
-              call time_start_phase(PHASE_WORK, twall = time_cont10 )
-              call tensor_contract( 1.0E0_realk, xv_fa, int3, [1],[1],1, 1.0E0_realk, gvoov, order4,&
-                 &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-              call time_start_phase(PHASE_WORK, ttot = time_cont10 )
-              time_cont10_tot = time_cont10_tot + time_cont10
-
-
-              call tensor_free( int3 )
-           endif
-
-           call tensor_free( int1 )
-
-           call time_start_phase(PHASE_WORK, twall = time_int2 )
-
-!#ifdef VAR_PGI
-           do i = 1, Cint%nlti
-              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%mode)
-!#else
-!           do i = 1, Cint%get_nlti()
-!              call get_midx(int(Cint%ti(i)%gt),starts,Cint%ntpm,Cint%get_mode())
-!#endif
-
-              ndimA  = Cint%ti(i)%d(1)
-              ndimB  = Cint%ti(i)%d(2)
-              ndimC  = Cint%ti(i)%d(3)
-              ndimD  = Cint%ti(i)%d(4)
-
-!#ifdef VAR_PGI
-              startA = fa + (starts(1)-1)*tensor_get_tdim_idx(Cint,1)
-              startB = 1  + (starts(2)-1)*tensor_get_tdim_idx(Cint,2)
-              startC = fg + (starts(3)-1)*tensor_get_tdim_idx(Cint,3)
-              startD = 1  + (starts(4)-1)*tensor_get_tdim_idx(Cint,4)
-!#else
-!              startA = fa + (starts(1)-1)*Cint%get_tdim_idx(1)
-!              startB = 1  + (starts(2)-1)*Cint%get_tdim_idx(2)
-!              startC = fg + (starts(3)-1)*Cint%get_tdim_idx(3)
-!              startD = 1  + (starts(4)-1)*Cint%get_tdim_idx(4)
-!#endif
-
-              call II_GET_ERI_INTEGRALBLOCK_INQUIRE(DECinfo%output,DECinfo%output,Mylsitem%setting,&
-                 & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
-                 & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC)
-
-              call II_GET_ERI_INTEGRALBLOCK(DECinfo%output,DECinfo%output,Mylsitem%setting,&
-                 & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
-                 & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC,Cint%ti(i)%t,w1%d,&
-                 & DECinfo%IntegralThreshold,DECinfo%useIchor)
-           enddo
-
-           call time_start_phase(PHASE_WORK, ttot = time_int2 )
-           time_int2_tot = time_int2_tot + time_int2
-
-           !FIXME: REPLACE WITH SYMM AND ANTISYMM COMBINATIONS
-           call tensor_ainit( int1, [lg,la,nv,nb], 4, local=local, atype="TDAR", tdims=[gs,as,vs,bs] )
-
-           !Transform c
-           call time_start_phase(PHASE_WORK, twall = time_cont11 )
-           order4=[2,1,4,3]
-           call tensor_contract( 1.0E0_realk, Cint, yv, [2],[1],1, 0.0E0_realk, int1, order4,&
-              &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont11 )
-           time_cont11_tot = time_cont11_tot + time_cont11
-
-           call tensor_ainit( int2, [lg,la,nv,nv], 4, local=local, atype="TDAR", tdims=[gs,as,vs,vs] )
-
-           !transform d
-           call time_start_phase(PHASE_WORK, twall = time_cont12 )
-           order4=[1,2,3,4]
-           call tensor_contract( 1.0E0_realk, int1, yv, [4],[1],1, 0.0E0_realk, int2, order4,&
-              &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont12 )
-           time_cont12_tot = time_cont12_tot + time_cont12
-
-           call tensor_ainit( int3, [lg,la,no,no], 4, local=local, atype="TDAR", tdims=[gs,as,os,os] )
-           call tensor_free( int1 )
-
-           !contract t(cd) and int2(cd)
-           call time_start_phase(PHASE_WORK, twall = time_cont13 )
-           order4=[1,2,3,4]
-           call tensor_contract( 1.0E0_realk, int2, t2, [3,4],[1,2],2, 0.0E0_realk, int3, order4,&
-              &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont13 )
-           time_cont13_tot = time_cont13_tot + time_cont13
-
-           call tensor_ainit( int4, [la,nv,no,no], 4, local=local, atype="TDAR", tdims=[as,vs,os,os] )
-           call tensor_free( int2 )
-
-           !transform gamma to b
-           call time_start_phase(PHASE_WORK, twall = time_cont14 )
-           order4=[2,1,3,4]
-           call tensor_contract( 1.0E0_realk, xv_fg, int3, [1],[1],1, 0.0E0_realk, int4, order4,&
-              & wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont14 )
-           time_cont14_tot = time_cont14_tot + time_cont14
-
-           call time_start_phase( PHASE_IDLE, twall=time_sync5 )
-           call lsmpi_barrier(infpar%lg_comm)
-           call time_start_phase( PHASE_WORK, ttot=time_sync5 )
-           time_sync5_tot = time_sync5_tot + time_sync5
-
-           !transform alpha to a and add to omega2
-           call time_start_phase(PHASE_WORK, twall = time_cont15 )
-           order4=[1,2,3,4]
-           call tensor_contract( 0.5E0_realk, xv_fa, int4, [1],[1],1, 1.0E0_realk, omega2, order4,&
-              &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont15 )
-           time_cont15_tot = time_cont15_tot + time_cont15
-
-           call tensor_ainit( int2, [lg,la,no,nb], 4, local=local, atype="TDAR", tdims=[gs,as,os,bs] )
-           call tensor_free( int4 )
-
-           !Do B2 term from int3 - transform occ i
-           call time_start_phase(PHASE_WORK, twall = time_cont16 )
-           order4=[2,1,4,3]
-           call tensor_contract( 1.0E0_realk, Cint, yo, [2],[1],1, 0.0E0_realk, int2, order4,&
-              &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont16 )
-           time_cont16_tot = time_cont16_tot + time_cont16
-
-           call time_start_phase( PHASE_IDLE, twall=time_sync6 )
-           call lsmpi_barrier(infpar%lg_comm)
-           call time_start_phase( PHASE_WORK, ttot=time_sync6 )
-           time_sync6_tot = time_sync6_tot + time_sync6
-           call tensor_free( Cint )
-
-           !transform occ j
-           call time_start_phase(PHASE_WORK, twall = time_cont17 )
-           order4=[1,2,3,4]
-           call tensor_contract( 1.0E0_realk, int2, yo, [4],[1],1, 1.0E0_realk, int3, order4,&
-              &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont17 )
-           time_cont17_tot = time_cont17_tot + time_cont17
-
-           call tensor_ainit( int4, [nv,nv,no,la], 4, local=local, atype="TDAR", tdims=[vs,vs,os,as] )
-
-           !backtransform t2
-           order4=[1,2,3,4]
-           call time_start_phase(PHASE_WORK, twall = time_cont18 )
-
-           call tensor_contract( 1.0E0_realk, t2, xo_fa, [3],[2],1, 0.0E0_realk, int4, order4,&
-              &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont18 )
-           time_cont18_tot = time_cont18_tot + time_cont18
-
-           call tensor_ainit( int1, [nv,nv,la,lg], 4, local=local, atype="TDAR", tdims=[vs,vs,as,gs] )
-
-           call time_start_phase(PHASE_WORK, twall = time_cont19 )
-           call tensor_contract( 1.0E0_realk, int4, xo_fg, [3],[2],1, 0.0E0_realk, int1, order4,&
-              &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont19 )
-           time_cont19_tot = time_cont19_tot + time_cont19
-
-
-           call time_start_phase( PHASE_IDLE, twall=time_sync7 )
-           call lsmpi_barrier(infpar%lg_comm)
-           call time_start_phase( PHASE_WORK, ttot=time_sync7 )
-           time_sync7_tot = time_sync7_tot + time_sync7
-
-           call tensor_free( int4 )
-
-           order4=[1,2,3,4]
-           call time_start_phase(PHASE_WORK, twall = time_cont20 )
-           call tensor_contract( 0.5E0_realk, int1, int3, [3,4],[2,1],2, 1.0E0_realk, omega2, order4,&
-              & wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont20 )
-           time_cont20_tot = time_cont20_tot + time_cont20
-
-           call tensor_ainit( int4, [la,nv,no,no], 4, local=local, atype="TDAR", tdims=[as,vs,os,os] )
-           call tensor_free( int1 )
-
-
-           !           if( Ccmodel > MODEL_CC2 )then
-           !              if(fa<=fg+lg-1)then
-           !                 !CHECK WHETHER THE TERM HAS TO BE DONE AT ALL, i.e. when the first
-           !                 !element in the alpha batch has a smaller index as the last element in
-           !                 !the gamma batch, chose the trafolength as minimum of alpha batch-length
-           !                 !and the difference between first element of alpha batch and last element
-           !                 !of gamma batch
-           !                 call get_a22_and_prepb22_terms_ex(w0%d,w1%d,w2%d,w3%d,tpl%d,tmi%d,no,nv,nb,fa,fg,la,lg,&
-           !                    &xo,yo,xv,yv,omega2,sio4,scheme,[w0%n,w1%n,w2%n,w3%n],lock_outside,&
-           !                    &time_intloop_B1work, time_intloop_B1comm, scal=0.5E0_realk  )
-           !
-           !                 !start a new timing phase after these terms
-           !                 call time_start_phase(PHASE_WORK)
-           !
-           !              endif
-           !           endif
-           !
-           !
-           !           !(w0%d):I[ delta gamma alpha beta] <- (w1%d):I[ alpha beta gamma delta ]
-           !           call array_reorder_4d(1.0E0_realk,w1%d,la,nb,lg,nb,[2,3,1,4],0.0E0_realk,w0%d)
-           !           call lsmpi_poke()
-           !           ! (w3%d):I[i gamma alpha beta] = Lambda^h[delta i] I[delta gamma alpha beta]
-           !           call dgemm('t','n',no,lg*la*nb,nb,1.0E0_realk,yo,nb,w0%d,nb,0.0E0_realk,w2%d,no)
-           !           call lsmpi_poke()
-           !           ! (w0%d):I[i gamma alpha j] = (w3%d):I[i gamma alpha beta] Lambda^h[beta j]
-           !           call dgemm('n','n',no*lg*la,no,nb,1.0E0_realk,w2%d,no*lg*la,yo,nb,0.0E0_realk,w0%d,no*lg*la)
-           !           call lsmpi_poke()
-           !           if( Ccmodel > MODEL_CC2 )then
-           !              select case(scheme)
-           !              case(4,3)
-           !                 ! (w3%d):I[alpha gamma i j] <- (w0%d):I[i gamma alpha j]
-           !                 call add_int_to_sio4(w0%d,w2%d,w3%d,nor,no,nv,nb,fa,fg,la,lg,xo,sio4%elm1)
-           !              case(2)
-           !                 ! (w3):I[ gamma i j alpha] <- (w0):I[i gamma alpha  j]
-           !                 call array_reorder_4d(1.0E0_realk,w0%d,no,lg,la,no,[2,1,4,3],0.0E0_realk,w3%d)
-           !                 ! (w2):I[ l i j alpha] <- (w3):Lambda^p [gamma l ]^T I[gamma i j alpha]
-           !                 call dgemm('t','n',no,no*no*la,lg,1.0E0_realk,xo(fg),nb,w3%d,lg,0.0E0_realk,w2%d,no)
-           !                 ! (w3):I[ k l i j] <- (w2):Lambda^p [alpha l ]^T I[ l i j , alpha]^T
-           !                 call dgemm('t','t',no,no*no*no,la,1.0E0_realk,xo(fa),nb,w2%d,no*no*no,0.0E0_realk,w3%d,no)
-           !                 if(.not.alloc_in_dummy)call tensor_lock_wins(sio4,'s',mode)
-           !                 call tensor_add(sio4,1.0E0_realk,w3%d,order = [1,2,3,4],wrk=w2%d,iwrk=w2%n)
-           !                 if( alloc_in_dummy )then
-           !                    call lsmpi_win_flush(sio4%wi(1),local=.true.)
-           !                 else
-           !                    call tensor_unlock_wins(sio4,.true.)
-           !                 endif
-           !              end select
-           !           endif
-           !           call lsmpi_poke()
-           !
-
-
-           !Transform second bas to occ in int2 to get T1 transformed integral contrib
-           !transform occ j
-           call time_start_phase(PHASE_WORK, twall = time_cont21 )
-           order4=[1,2,3,4]
-           call tensor_contract( 1.0E0_realk, int2, yo, [4],[1],1, 0.0E0_realk, int3, order4,&
-              &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont21 )
-           time_cont21_tot = time_cont21_tot + time_cont21
-
-           call time_start_phase( PHASE_IDLE, twall=time_sync8 )
-           call lsmpi_barrier(infpar%lg_comm)
-           call time_start_phase( PHASE_WORK, ttot=time_sync8 )
-           time_sync8_tot = time_sync8_tot + time_sync8
-
-           !g´transform gamma->b
-           call time_start_phase(PHASE_WORK, twall = time_cont22 )
-           order4=[2,1,3,4]
-           call tensor_contract( 1.0E0_realk, xv_fg, int3, [1],[1],1, 0.0E0_realk, int4, order4,&
-              &wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont22 )
-           time_cont22_tot = time_cont22_tot + time_cont22
-
-           call time_start_phase( PHASE_IDLE, twall=time_sync9 )
-           call lsmpi_barrier(infpar%lg_comm)
-           call time_start_phase( PHASE_WORK, ttot=time_sync9 )
-           time_sync9_tot = time_sync9_tot + time_sync9
-
-           call time_start_phase(PHASE_WORK, twall = time_cont23 )
-           order4=[1,2,3,4]
-           call tensor_contract( 0.5E0_realk, xv_fa, int4, [1],[1],1, 1.0E0_realk, omega2, order4,&
-              & wrk=w1%d,iwrk=w1%n,force_sync=.true.)
-           call time_start_phase(PHASE_WORK, ttot = time_cont23 )
-           time_cont23_tot = time_cont23_tot + time_cont23
-
-
-           call tensor_free( int3 )
-           call tensor_free( int2 )
-
-           call tensor_free( xo_fa )
-           call tensor_free( yv_fa )
-
-           call time_start_phase( PHASE_IDLE, twall=time_sync10 )
-           call lsmpi_barrier(infpar%lg_comm)
-           call time_start_phase( PHASE_WORK, ttot=time_sync10 )
-           time_sync10_tot = time_sync10_tot + time_sync10
-
-           call tensor_free( xv_fa )
-           call tensor_free( int4 )
-
-        end do BatchAlpha
-
-        call tensor_free( uigcj )
-        call tensor_free( yv_fg )
-        call tensor_free( yo_fg )
-        call tensor_free( xo_fg )
-        call tensor_free( xv_fg )
-
-     end do BatchGamma
-
-     call time_start_phase( PHASE_WORK, ttot = tot_intloop )
-
-     mylsitem%setting%SCHEME%CS_SCREEN = save_cs_screen
-     mylsitem%setting%SCHEME%PS_SCREEN = save_ps_screen
-
-     ! free arrays only needed in the batched loops
-     call time_start_phase(PHASE_COMM, at = time_intloop_work )
-
-     if( CCmodel > MODEL_CC2 )then
-        call tensor_unlock_wins(gvvoo,  all_nodes = alloc_in_dummy, check =.not.alloc_in_dummy)
-        call tensor_unlock_wins(gvoov,  all_nodes = alloc_in_dummy, check =.not.alloc_in_dummy)
-        call tensor_unlock_wins(sio4,   all_nodes = alloc_in_dummy, check =.not.alloc_in_dummy)
-     endif
-
-     call tensor_sync_replicated(Gbi_local)
-     call tensor_convert(Gbi_local%elm1,Gbi)
-     call tensor_free(Gbi_local)
-
-     call time_start_phase( PHASE_WORK )
-     call time_phases_get_diff(current_wt=phase_cntrs)
-
-     call tensor_free(tpl)
-     call tensor_free(tmi)
-     ! free working matrices and adapt to new requirements
-     call mem_dealloc(w0)
-     call mem_dealloc(w1)
-
-     if(DECinfo%PL>2)then
-
-        tot_intloop_min      =  tot_intloop 
-        time_yv_fg_tot_min   =  time_yv_fg_tot   
-        time_yo_fg_tot_min   =  time_yo_fg_tot   
-        time_xo_fg_tot_min   =  time_xo_fg_tot   
-        time_xv_fg_tot_min   =  time_xv_fg_tot   
-        time_uigcj_tot_min   =  time_uigcj_tot   
-        time_xo_fa_tot_min   =  time_xo_fa_tot   
-        time_xv_fa_tot_min   =  time_xv_fa_tot   
-        time_yv_fa_tot_min   =  time_yv_fa_tot   
-        time_cont1_tot_min   =  time_cont1_tot   
-        time_int1_tot_min    =  time_int1_tot   
-        time_cont2_tot_min   =  time_cont2_tot   
-        time_cont3_tot_min   =  time_cont3_tot   
-        time_cont4_tot_min   =  time_cont4_tot   
-        time_cont5_tot_min   =  time_cont5_tot   
-        time_cont6_tot_min   =  time_cont6_tot   
-        time_cont7_tot_min   =  time_cont7_tot   
-        time_cont8_tot_min   =  time_cont8_tot   
-        time_convGBI_tot_min =  time_convGBI_tot 
-        time_cont9_tot_min   =  time_cont9_tot 
-        time_cont10_tot_min  =  time_cont10_tot  
-        time_int2_tot_min    =  time_int2_tot    
-        time_cont11_tot_min  =  time_cont11_tot
-        time_cont12_tot_min  =  time_cont12_tot
-        time_cont13_tot_min  =  time_cont13_tot
-        time_cont14_tot_min  =  time_cont14_tot
-        time_cont15_tot_min  =  time_cont15_tot
-        time_cont16_tot_min  =  time_cont16_tot
-        time_cont17_tot_min  =  time_cont17_tot
-        time_cont18_tot_min  =  time_cont18_tot
-        time_cont19_tot_min  =  time_cont19_tot
-        time_cont20_tot_min  =  time_cont20_tot
-        time_cont21_tot_min  =  time_cont21_tot
-        time_cont22_tot_min  =  time_cont22_tot
-        time_cont23_tot_min  =  time_cont23_tot
-        time_sync1_tot_min   =  time_sync1_tot
-        time_sync2_tot_min   =  time_sync2_tot
-        time_sync3_tot_min   =  time_sync3_tot
-        time_sync4_tot_min   =  time_sync4_tot
-        time_sync5_tot_min   =  time_sync5_tot
-        time_sync6_tot_min   =  time_sync6_tot
-        time_sync7_tot_min   =  time_sync7_tot
-        time_sync8_tot_min   =  time_sync8_tot
-        time_sync9_tot_min   =  time_sync9_tot
-        time_sync10_tot_min  =  time_sync10_tot
-
-        tot_intloop_max      =  tot_intloop 
-        time_yv_fg_tot_max   =  time_yv_fg_tot   
-        time_yo_fg_tot_max   =  time_yo_fg_tot   
-        time_xo_fg_tot_max   =  time_xo_fg_tot   
-        time_xv_fg_tot_max   =  time_xv_fg_tot   
-        time_uigcj_tot_max   =  time_uigcj_tot   
-        time_xo_fa_tot_max   =  time_xo_fa_tot   
-        time_xv_fa_tot_max   =  time_xv_fa_tot   
-        time_yv_fa_tot_max   =  time_yv_fa_tot   
-        time_cont1_tot_max   =  time_cont1_tot   
-        time_int1_tot_max    =  time_int1_tot   
-        time_cont2_tot_max   =  time_cont2_tot   
-        time_cont3_tot_max   =  time_cont3_tot   
-        time_cont4_tot_max   =  time_cont4_tot   
-        time_cont5_tot_max   =  time_cont5_tot   
-        time_cont6_tot_max   =  time_cont6_tot   
-        time_cont7_tot_max   =  time_cont7_tot   
-        time_cont8_tot_max   =  time_cont8_tot   
-        time_convGBI_tot_max =  time_convGBI_tot 
-        time_cont9_tot_max   =  time_cont9_tot 
-        time_cont10_tot_max  =  time_cont10_tot  
-        time_int2_tot_max    =  time_int2_tot    
-        time_cont11_tot_max  =  time_cont11_tot
-        time_cont12_tot_max  =  time_cont12_tot
-        time_cont13_tot_max  =  time_cont13_tot
-        time_cont14_tot_max  =  time_cont14_tot
-        time_cont15_tot_max  =  time_cont15_tot
-        time_cont16_tot_max  =  time_cont16_tot
-        time_cont17_tot_max  =  time_cont17_tot
-        time_cont18_tot_max  =  time_cont18_tot
-        time_cont19_tot_max  =  time_cont19_tot
-        time_cont20_tot_max  =  time_cont20_tot
-        time_cont21_tot_max  =  time_cont21_tot
-        time_cont22_tot_max  =  time_cont22_tot
-        time_cont23_tot_max  =  time_cont23_tot
-        time_sync1_tot_max   =  time_sync1_tot
-        time_sync2_tot_max   =  time_sync2_tot
-        time_sync3_tot_max   =  time_sync3_tot
-        time_sync4_tot_max   =  time_sync4_tot
-        time_sync5_tot_max   =  time_sync5_tot
-        time_sync6_tot_max   =  time_sync6_tot
-        time_sync7_tot_max   =  time_sync7_tot
-        time_sync8_tot_max   =  time_sync8_tot
-        time_sync9_tot_max   =  time_sync9_tot
-        time_sync10_tot_max  =  time_sync10_tot
-
-
-        call lsmpi_reduce_realk_min( tot_intloop_min      , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_yv_fg_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_yo_fg_tot_min   , infpar%master, infpar%lg_comm  )
-        call lsmpi_reduce_realk_min( time_xo_fg_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_xv_fg_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_uigcj_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_xo_fa_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_xv_fa_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_yv_fa_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont1_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_int1_tot_min    , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont2_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont3_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont4_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont5_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont6_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont7_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont8_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_convGBI_tot_min , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont9_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont10_tot_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_int2_tot_min    , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont11_tot_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont12_tot_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont13_tot_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont14_tot_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont15_tot_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont16_tot_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont17_tot_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont18_tot_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont19_tot_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont20_tot_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont21_tot_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont22_tot_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_cont23_tot_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_sync1_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_sync2_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_sync3_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_sync4_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_sync5_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_sync6_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_sync7_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_sync8_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_sync9_tot_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_sync10_tot_min  , infpar%master, infpar%lg_comm )
-
-        call lsmpi_reduce_realk_max( tot_intloop_max      , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_yv_fg_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_yo_fg_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_xo_fg_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_xv_fg_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_uigcj_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_xo_fa_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_xv_fa_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_yv_fa_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont1_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_int1_tot_max    , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont2_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont3_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont4_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont5_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont6_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont7_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont8_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_convGBI_tot_max , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont9_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont10_tot_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_int2_tot_max    , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont11_tot_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont12_tot_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont13_tot_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont14_tot_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont15_tot_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont16_tot_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont17_tot_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont18_tot_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont19_tot_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont20_tot_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont21_tot_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont22_tot_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_cont23_tot_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_sync1_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_sync2_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_sync3_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_sync4_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_sync5_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_sync6_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_sync7_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_sync8_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_sync9_tot_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_sync10_tot_max  , infpar%master, infpar%lg_comm )
-
-        call lsmpi_local_reduction( tot_intloop      , infpar%master )
-        call lsmpi_local_reduction( time_yv_fg_tot   , infpar%master )
-        call lsmpi_local_reduction( time_yo_fg_tot   , infpar%master )
-        call lsmpi_local_reduction( time_xo_fg_tot   , infpar%master )
-        call lsmpi_local_reduction( time_xv_fg_tot   , infpar%master )
-        call lsmpi_local_reduction( time_uigcj_tot   , infpar%master )
-        call lsmpi_local_reduction( time_xo_fa_tot   , infpar%master )
-        call lsmpi_local_reduction( time_xv_fa_tot   , infpar%master )
-        call lsmpi_local_reduction( time_yv_fa_tot   , infpar%master )
-        call lsmpi_local_reduction( time_cont1_tot   , infpar%master )
-        call lsmpi_local_reduction( time_int1_tot    , infpar%master )
-        call lsmpi_local_reduction( time_cont2_tot   , infpar%master )
-        call lsmpi_local_reduction( time_cont3_tot   , infpar%master )
-        call lsmpi_local_reduction( time_cont4_tot   , infpar%master )
-        call lsmpi_local_reduction( time_cont5_tot   , infpar%master )
-        call lsmpi_local_reduction( time_cont6_tot   , infpar%master )
-        call lsmpi_local_reduction( time_cont7_tot   , infpar%master )
-        call lsmpi_local_reduction( time_cont8_tot   , infpar%master )
-        call lsmpi_local_reduction( time_convGBI_tot , infpar%master )
-        call lsmpi_local_reduction( time_cont9_tot   , infpar%master )
-        call lsmpi_local_reduction( time_cont10_tot  , infpar%master )
-        call lsmpi_local_reduction( time_int2_tot    , infpar%master )
-        call lsmpi_local_reduction( time_cont11_tot  , infpar%master )
-        call lsmpi_local_reduction( time_cont12_tot  , infpar%master )
-        call lsmpi_local_reduction( time_cont13_tot  , infpar%master )
-        call lsmpi_local_reduction( time_cont14_tot  , infpar%master )
-        call lsmpi_local_reduction( time_cont15_tot  , infpar%master )
-        call lsmpi_local_reduction( time_cont16_tot  , infpar%master )
-        call lsmpi_local_reduction( time_cont17_tot  , infpar%master )
-        call lsmpi_local_reduction( time_cont18_tot  , infpar%master )
-        call lsmpi_local_reduction( time_cont19_tot  , infpar%master )
-        call lsmpi_local_reduction( time_cont20_tot  , infpar%master )
-        call lsmpi_local_reduction( time_cont21_tot  , infpar%master )
-        call lsmpi_local_reduction( time_cont22_tot  , infpar%master )
-        call lsmpi_local_reduction( time_cont23_tot  , infpar%master )
-        call lsmpi_local_reduction( time_sync1_tot   , infpar%master )
-        call lsmpi_local_reduction( time_sync2_tot   , infpar%master )
-        call lsmpi_local_reduction( time_sync3_tot   , infpar%master )
-        call lsmpi_local_reduction( time_sync4_tot   , infpar%master )
-        call lsmpi_local_reduction( time_sync5_tot   , infpar%master )
-        call lsmpi_local_reduction( time_sync6_tot   , infpar%master )
-        call lsmpi_local_reduction( time_sync7_tot   , infpar%master )
-        call lsmpi_local_reduction( time_sync8_tot   , infpar%master )
-        call lsmpi_local_reduction( time_sync9_tot   , infpar%master )
-        call lsmpi_local_reduction( time_sync10_tot  , infpar%master )
-
-        unlock_time   = time_lsmpi_win_unlock - unlock_time
-        waiting_time  = time_lsmpi_wait       - waiting_time
-        flushing_time = time_lsmpi_win_flush  - flushing_time
-        initing_time  = tensor_time_init      - initing_time
-
-        unlock_time_min    = unlock_time
-        waiting_time_min   = waiting_time      
-        flushing_time_min  = flushing_time 
-        initing_time_min   = initing_time 
-
-        unlock_time_max    = unlock_time
-        waiting_time_max   = waiting_time      
-        flushing_time_max  = flushing_time 
-        initing_time_max   = initing_time 
-
-        call lsmpi_reduce_realk_min( unlock_time_min   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( waiting_time_min  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( flushing_time_min , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( initing_time_min  , infpar%master, infpar%lg_comm )
-
-        call lsmpi_reduce_realk_max( unlock_time_max   , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( waiting_time_max  , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( flushing_time_max , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( initing_time_max  , infpar%master, infpar%lg_comm )
-
-        call lsmpi_local_reduction( unlock_time   , infpar%master )
-        call lsmpi_local_reduction( waiting_time  , infpar%master )
-        call lsmpi_local_reduction( flushing_time , infpar%master )
-        call lsmpi_local_reduction( initing_time  , infpar%master )
-
-        time_w_min = phase_cntrs( PHASE_WORK_IDX )
-        time_c_min = phase_cntrs( PHASE_COMM_IDX )
-        time_i_min = phase_cntrs( PHASE_IDLE_IDX )
-
-        time_w_max = phase_cntrs( PHASE_WORK_IDX )
-        time_c_max = phase_cntrs( PHASE_COMM_IDX )
-        time_i_max = phase_cntrs( PHASE_IDLE_IDX )
-
-        call lsmpi_reduce_realk_min( time_w_min , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_c_min , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_min( time_i_min , infpar%master, infpar%lg_comm )
-
-        call lsmpi_reduce_realk_max( time_w_max , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_c_max , infpar%master, infpar%lg_comm )
-        call lsmpi_reduce_realk_max( time_i_max , infpar%master, infpar%lg_comm )
-
-        call lsmpi_local_reduction(phase_cntrs,nphases,infpar%master)
-
-        if(master)then
-           write(*,'("CCSD total time               phase B",g10.3,g10.3,g10.3)')&
-              & tot_intloop_max     ,      tot_intloop      /dble(nnod),tot_intloop_min 
-           write(*,'("CCSD time_yv_fg_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_yv_fg_tot_max  ,  time_yv_fg_tot   /dble(nnod),time_yv_fg_tot_min  ,  time_yv_fg_tot   / tot_intloop
-           write(*,'("CCSD time_yo_fg_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_yo_fg_tot_max  ,  time_yo_fg_tot   /dble(nnod),time_yo_fg_tot_min  ,  time_yo_fg_tot   / tot_intloop
-           write(*,'("CCSD time_xo_fg_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_xo_fg_tot_max  ,  time_xo_fg_tot   /dble(nnod),time_xo_fg_tot_min  ,  time_xo_fg_tot   / tot_intloop
-           write(*,'("CCSD time_xv_fg_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_xv_fg_tot_max  ,  time_xv_fg_tot   /dble(nnod),time_xv_fg_tot_min  ,  time_xv_fg_tot   / tot_intloop
-           write(*,'("CCSD time_uigcj_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_uigcj_tot_max  ,  time_uigcj_tot   /dble(nnod),time_uigcj_tot_min  ,  time_uigcj_tot   / tot_intloop
-           write(*,'("CCSD time_xo_fa_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_xo_fa_tot_max  ,  time_xo_fa_tot   /dble(nnod),time_xo_fa_tot_min  ,  time_xo_fa_tot   / tot_intloop
-           write(*,'("CCSD time_xv_fa_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_xv_fa_tot_max  ,  time_xv_fa_tot   /dble(nnod),time_xv_fa_tot_min  ,  time_xv_fa_tot   / tot_intloop
-           write(*,'("CCSD time_yv_fa_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_yv_fa_tot_max  ,  time_yv_fa_tot   /dble(nnod),time_yv_fa_tot_min  ,  time_yv_fa_tot   / tot_intloop
-           write(*,'("CCSD time_cont1_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont1_tot_max  ,  time_cont1_tot   /dble(nnod),time_cont1_tot_min  ,  time_cont1_tot   / tot_intloop
-           write(*,'("CCSD time_int1_tot            phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_int1_tot_max   ,  time_int1_tot    /dble(nnod),time_int1_tot_min   ,  time_int1_tot    / tot_intloop
-           write(*,'("CCSD time_cont2_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont2_tot_max  ,  time_cont2_tot   /dble(nnod),time_cont2_tot_min  ,  time_cont2_tot   / tot_intloop
-           write(*,'("CCSD time_cont3_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont3_tot_max  ,  time_cont3_tot   /dble(nnod),time_cont3_tot_min  ,  time_cont3_tot   / tot_intloop
-           write(*,'("CCSD time_cont4_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont4_tot_max  ,  time_cont4_tot   /dble(nnod),time_cont4_tot_min  ,  time_cont4_tot   / tot_intloop
-           write(*,'("CCSD time_cont5_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont5_tot_max  ,  time_cont5_tot   /dble(nnod),time_cont5_tot_min  ,  time_cont5_tot   / tot_intloop
-           write(*,'("CCSD time_cont6_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont6_tot_max  ,  time_cont6_tot   /dble(nnod),time_cont6_tot_min  ,  time_cont6_tot   / tot_intloop
-           write(*,'("CCSD time_cont7_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont7_tot_max  ,  time_cont7_tot   /dble(nnod),time_cont7_tot_min  ,  time_cont7_tot   / tot_intloop
-           write(*,'("CCSD time_cont8_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont8_tot_max  ,  time_cont8_tot   /dble(nnod),time_cont8_tot_min  ,  time_cont8_tot   / tot_intloop
-           write(*,'("CCSD time_convGBI_tot         phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_convGBI_tot_max,  time_convGBI_tot /dble(nnod),time_convGBI_tot_min,  time_convGBI_tot / tot_intloop
-           write(*,'("CCSD time_cont9_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont9_tot_max  ,  time_cont9_tot   /dble(nnod),time_cont9_tot_min  ,  time_cont9_tot   / tot_intloop
-           write(*,'("CCSD time_cont10_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont10_tot_max ,  time_cont10_tot  /dble(nnod),time_cont10_tot_min ,  time_cont10_tot  / tot_intloop
-           write(*,'("CCSD time_int2_tot            phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_int2_tot_max   ,  time_int2_tot    /dble(nnod),time_int2_tot_min   ,  time_int2_tot    / tot_intloop
-           write(*,'("CCSD time_cont11_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont11_tot_max ,  time_cont11_tot  /dble(nnod),time_cont11_tot_min ,  time_cont11_tot  / tot_intloop
-           write(*,'("CCSD time_cont12_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont12_tot_max ,  time_cont12_tot  /dble(nnod),time_cont12_tot_min ,  time_cont12_tot  / tot_intloop
-           write(*,'("CCSD time_cont13_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont13_tot_max ,  time_cont13_tot  /dble(nnod),time_cont13_tot_min ,  time_cont13_tot  / tot_intloop
-           write(*,'("CCSD time_cont14_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont14_tot_max ,  time_cont14_tot  /dble(nnod),time_cont14_tot_min ,  time_cont14_tot  / tot_intloop
-           write(*,'("CCSD time_cont15_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont15_tot_max ,  time_cont15_tot  /dble(nnod),time_cont15_tot_min ,  time_cont15_tot  / tot_intloop
-           write(*,'("CCSD time_cont16_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont16_tot_max ,  time_cont16_tot  /dble(nnod),time_cont16_tot_min ,  time_cont16_tot  / tot_intloop
-           write(*,'("CCSD time_cont17_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont17_tot_max ,  time_cont17_tot  /dble(nnod),time_cont17_tot_min ,  time_cont17_tot  / tot_intloop
-           write(*,'("CCSD time_cont18_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont18_tot_max ,  time_cont18_tot  /dble(nnod),time_cont18_tot_min ,  time_cont18_tot  / tot_intloop
-           write(*,'("CCSD time_cont19_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont19_tot_max ,  time_cont19_tot  /dble(nnod),time_cont19_tot_min ,  time_cont19_tot  / tot_intloop
-           write(*,'("CCSD time_cont20_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont20_tot_max ,  time_cont20_tot  /dble(nnod),time_cont20_tot_min ,  time_cont20_tot  / tot_intloop
-           write(*,'("CCSD time_cont21_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont21_tot_max ,  time_cont21_tot  /dble(nnod),time_cont21_tot_min ,  time_cont21_tot  / tot_intloop
-           write(*,'("CCSD time_cont22_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont22_tot_max ,  time_cont22_tot  /dble(nnod),time_cont22_tot_min ,  time_cont22_tot  / tot_intloop
-           write(*,'("CCSD time_cont23_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_cont23_tot_max ,  time_cont23_tot  /dble(nnod),time_cont23_tot_min ,  time_cont23_tot  / tot_intloop
-           write(*,'("CCSD time_sync1_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_sync1_tot_max  ,  time_sync1_tot   /dble(nnod),time_sync1_tot_min ,   time_sync1_tot  / tot_intloop
-           write(*,'("CCSD time_sync2_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_sync2_tot_max  ,  time_sync2_tot   /dble(nnod),time_sync2_tot_min ,   time_sync2_tot  / tot_intloop
-           write(*,'("CCSD time_sync3_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_sync3_tot_max  ,  time_sync3_tot   /dble(nnod),time_sync3_tot_min ,   time_sync3_tot  / tot_intloop
-           write(*,'("CCSD time_sync4_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_sync4_tot_max  ,  time_sync4_tot   /dble(nnod),time_sync4_tot_min ,   time_sync4_tot  / tot_intloop
-           write(*,'("CCSD time_sync5_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_sync5_tot_max  ,  time_sync5_tot   /dble(nnod),time_sync5_tot_min ,   time_sync5_tot  / tot_intloop
-           write(*,'("CCSD time_sync6_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_sync6_tot_max  ,  time_sync6_tot   /dble(nnod),time_sync6_tot_min ,   time_sync6_tot  / tot_intloop
-           write(*,'("CCSD time_sync7_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_sync7_tot_max  ,  time_sync7_tot   /dble(nnod),time_sync7_tot_min ,   time_sync7_tot  / tot_intloop
-           write(*,'("CCSD time_sync8_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_sync8_tot_max  ,  time_sync8_tot   /dble(nnod),time_sync8_tot_min ,   time_sync8_tot  / tot_intloop
-           write(*,'("CCSD time_sync9_tot           phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_sync9_tot_max  ,  time_sync9_tot   /dble(nnod),time_sync9_tot_min ,   time_sync9_tot  / tot_intloop
-           write(*,'("CCSD time_sync10_tot          phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_sync10_tot_max ,  time_sync10_tot  /dble(nnod),time_sync10_tot_min,   time_sync10_tot / tot_intloop
-           write(*,'("CCSD time in lsmpi_win_unlock phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & unlock_time_max, unlock_time/dble(nnod),unlock_time_min,          unlock_time   / tot_intloop
-           write(*,'("CCSD time in lsmpi_wait       phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & waiting_time_max,   waiting_time  /dble(nnod),waiting_time_min,   waiting_time  / tot_intloop
-           write(*,'("CCSD time in lsmpi_win_flush  phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & flushing_time_max,  flushing_time /dble(nnod),flushing_time_min,  flushing_time / tot_intloop
-           write(*,'("CCSD time in tensor_init      phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & initing_time_max,   initing_time  /dble(nnod),initing_time_min,   initing_time  / tot_intloop
-           write(*,'("CCSD time WORK                phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_w_max,phase_cntrs(PHASE_WORK_IDX)/dble(nnod),time_w_min,phase_cntrs(PHASE_WORK_IDX)/tot_intloop
-           write(*,'("CCSD time COMM                phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_c_max,phase_cntrs(PHASE_COMM_IDX)/dble(nnod),time_c_min,phase_cntrs(PHASE_COMM_IDX)/tot_intloop
-           write(*,'("CCSD time IDLE                phase B",g10.3,g10.3,g10.3,g10.3)')&
-              & time_i_max,phase_cntrs(PHASE_IDLE_IDX)/dble(nnod),time_i_min,phase_cntrs(PHASE_IDLE_IDX)/tot_intloop
-        endif
-     endif
-     unlock_time   = time_lsmpi_win_unlock 
-     waiting_time  = time_lsmpi_wait
-     flushing_time = time_lsmpi_win_flush
-     initing_time  = tensor_time_init
-
-     call ccsd_debug_print(ccmodel,1,master,local,scheme,print_debug,o2v2,w1,&
-        &omega2,govov,gvvoo,gvoov)
-
-     if(Ccmodel>MODEL_CC2)then
-
-
-        !get B2.2 contributions - CURRENTLY NOT NECESSARY
-        !**********************
-        !call get_B22_contrib_mo(sio4,t2,w1%d,w2%d,no,nv,omega2,scheme,lock_outside,&
-        !   &time_Bcnd_work,time_Bcnd_comm)
-
-        call tensor_free(sio4)
-
-        !Get the C2 and D2 terms
-        !***********************
-        call get_cnd_terms_mo_2(w1%d,w2%d,w3%d,t2,u2,govov,gvoov,gvvoo,no,nv,omega2,&
-           &scheme,lock_outside,local)
-
-        call ccsd_debug_print(ccmodel,3,master,local,scheme,print_debug,o2v2,w1,&
-           &omega2,govov,gvvoo,gvoov)
-
-        call tensor_free( gvoov )
-        call tensor_free( gvvoo )
-
-     endif
-
-     call tensor_unlock_wins(omega2, all_nodes = alloc_in_dummy, check =.not.alloc_in_dummy)
-
-     if(alloc_in_dummy)then
-        call tensor_unlock_wins(u2,     all_nodes=.true.)
-     endif
-
-     govov%access_type  = AT_MASTER_ACCESS
-     omega2%access_type = AT_MASTER_ACCESS
-     t2%access_type     = AT_MASTER_ACCESS
-     u2%access_type     = AT_MASTER_ACCESS
-     Gbi%access_type    = AT_MASTER_ACCESS
-     Had%access_type    = AT_MASTER_ACCESS
-     xo%access_type     = AT_MASTER_ACCESS
-     xv%access_type     = AT_MASTER_ACCESS
-     yo%access_type     = AT_MASTER_ACCESS
-     yv%access_type     = AT_MASTER_ACCESS
-
-
-     if(.not. master) then
-
-        return
-
-     endif
-
-#ifdef VAR_LSDEBUG
-     if(print_debug)then
-        call print_norm(Gbi,    " NORM(Gbi)       :",print_=(me==0))
-        call print_norm(Had,    " NORM(Had)       :",print_=(me==0))
-        call print_norm(omega2, " NORM(omega2 s-o):",print_=(me==0))
-        call print_norm(govov,  " NORM(govov s-o) :",print_=(me==0))
-     endif
-#endif
-
-
-
-     call mem_alloc(w0, max(max(i8*no*nv,i8*nb*no),i8*nb*nv), simple=.true.)
-
-     !Transform inactive Fock matrix into the different mo subspaces
-     if (Ccmodel>MODEL_CC2) then
-        ! -> Foo
-        call dgemm('t','n',no,nb,nb,1.0E0_realk,xo_f,nb,t1fock,nb,0.0E0_realk,w0%d,no)
-        call dgemm('n','n',no,no,nb,1.0E0_realk,w0%d,no,yo_f,nb,0.0E0_realk,ppfock,no)
-        ! -> Fov
-        call dgemm('n','n',no,nv,nb,1.0E0_realk,w0%d,no,yv_f,nb,0.0E0_realk,pqfock,no)
-        ! -> Fvo
-        call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv_f,nb,t1fock,nb,0.0E0_realk,w0%d,nv)
-        call dgemm('n','n',nv,no,nb,1.0E0_realk,w0%d,nv,yo_f,nb,0.0E0_realk,qpfock,nv)
-        ! -> Fvv
-        call dgemm('n','n',nv,nv,nb,1.0E0_realk,w0%d,nv,yv_f,nb,0.0E0_realk,qqfock,nv)
-     else
-        ! -> Foo
-        call dgemm('t','n',no,nb,nb,1.0E0_realk,xo_f,nb,fock,nb,0.0E0_realk,w0%d,no)
-        call dgemm('n','n',no,no,nb,1.0E0_realk,w0%d,no,yo_f,nb,0.0E0_realk,ppfock,no)
-        ! -> Fov
-        call dgemm('t','n',no,nb,nb,1.0E0_realk,xo_f,nb,t1fock,nb,0.0E0_realk,w0%d,no)
-        call dgemm('n','n',no,nv,nb,1.0E0_realk,w0%d,no,yv_f,nb,0.0E0_realk,pqfock,no)
-        ! -> Fvo
-        call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv_f,nb,fock,nb,0.0E0_realk,w0%d,nv)
-        call dgemm('n','n',nv,no,nb,1.0E0_realk,w0%d,nv,yo_f,nb,0.0E0_realk,qpfock,nv)
-        ! -> Fvv
-        call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv_f,nb,t1fock,nb,0.0E0_realk,w0%d,nv)
-        call dgemm('n','n',nv,nv,nb,1.0E0_realk,w0%d,nv,yv_f,nb,0.0E0_realk,qqfock,nv)
-     endif
-
-
-
-     if(print_debug)then
-        call print_norm(ppfock,int((i8*no)*no,kind=8)," NORM(ppfock)   :")
-        call print_norm(pqfock,int((i8*no)*nv,kind=8)," NORM(pqfock)   :")
-        call print_norm(qpfock,int((i8*no)*nv,kind=8)," NORM(qpfock)   :")
-        call print_norm(qqfock,int((i8*nv)*nv,kind=8)," NORM(qqfock)   :")
-     endif
-
-
-     !CCD can be achieved by not using singles residual updates here
-     if(.not. DECinfo%CCDhack)then
-
-        !GET SINGLES CONTRIBUTIONS
-        !*************************
-
-        !FIXME:this is a workaround, use complete pdm also in the trafos
-        call tensor_minit(int1, [nv,no], 2, atype="TDAR", tdims=[vs,os],local=local)
-        call tensor_minit(int2, [no,nv], 2, atype="TDAR", tdims=[os,vs],local=local)
-        call tensor_convert(pqfock,int2,wrk=w0%d,iwrk=w0%n)
-
-        ! u [a i k c] * F[k c] =+ Omega [a i]
-        order2=[1,2]
-        call tensor_contract(1.0E0_realk,u2,int2,[1,4],[2,1],2,0.0E0_realk,int1,order2,force_sync=.true.)
-
-        call tensor_free(int2)
-
-        !calculate singles G term
-        ! Lambda^p [alpha a]^T Gbi [alpha i] =+ Omega [a i]
-        call tensor_contract(1.0E0_realk,xv,Gbi,[1],[1],1,1.0E0_realk,int1,order2,force_sync=.true.)
-
-        !calculate singles H term
-        ! (-1) Had [a delta] * Lambda^h [delta i] =+ Omega[a i]
-        call tensor_contract(-1.0E0_realk,Had,yo,[2],[1],1,1.0E0_realk,int1,order2,force_sync=.true.)
-
-        call tensor_convert(int1,omega1,wrk = w0%d, iwrk = w0%n)
-
-        call tensor_free(int1)
-
-        !calculate singles J term
-        ! F [a i] = Omega [a i]
-        call daxpy(no*nv,1.0E0_realk,qpfock,1,omega1,1)
-
-     endif
-
-
-     !GET DOUBLES E2 TERM - AND INTRODUCE PERMUTATIONAL SYMMMETRY
-     !***********************************************************
-     !Prepare the E2 term by transforming Had and Cbi and move them in
-     !PDM, here rendundand work is performed, but only O^3, so cheap
-     call tensor_minit(int1,[nv,nv],2,tdims=[vs,vs],atype="TDAR",local=local)
-     call tensor_minit(int2,[no,no],2,tdims=[os,os],atype="TDAR",local=local)
-     call tensor_convert(qqfock,int1,wrk=w0%d,iwrk=w0%n)
-     call tensor_convert(ppfock,int2,wrk=w0%d,iwrk=w0%n)
-
-     order2=[1,2]
-     if (Ccmodel>MODEL_CC2)then
-        call tensor_contract(-1.0E0_realk,Had,yv,[2],[1],1,1.0E0_realk,int1,order2,force_sync=.true.)
-        call tensor_contract(1.0E0_realk,xo,Gbi,[1],[1],1,1.0E0_realk,int2,order2,force_sync=.true.)
-     endif
-
-     order4 = [1,4,2,3]
-     call tensor_contract( 1.0E0_realk,t2,int1,[2],[2],1,1.0E0_realk,omega2,order4,force_sync=.true.)
-     order4 = [1,2,3,4]
-     call tensor_contract(-1.0E0_realk,t2,int2,[4],[1],1,1.0E0_realk,omega2,order4,force_sync=.true.)
-
-!#ifdef VAR_PGI
-     call tensor_minit(int3,omega2%dims,4,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR",local=local)
-!#else
-!     call tensor_minit(int3,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),atype="TDAR",local=local)
-!#endif
-
-     call tensor_free(int1)
-     call tensor_free(int2)
-
-     !INTRODUCE PERMUTATION
-     order4 = [2,1,4,3]
-     call tensor_cp_data(omega2,int3, order = order4 )
-     call tensor_add(omega2,1.0E0_realk,int3)
-
-     call tensor_free(int3)
-
-     !call calculate_E2_and_permute(ccmodel,ppfock,qqfock,w1%d,t2,xo,yv,Gbi,Had,no,nv,nb,&
-     !   &omega2,o2v2,scheme,print_debug,lock_outside,time_Esing_work,time_Esing_comm)
-
-     call tensor_free(Had)
-     call tensor_free(Gbi)
-     call tensor_free(xo)
-     call tensor_free(yo)
-     call tensor_free(xv)
-     call tensor_free(yv)
-     call tensor_free(u2)
-
-     call mem_dealloc(w0)
-
-     if(print_debug)then
-        call print_norm(omega1,int((i8*no)*nv,kind=8)," NORM(omega1):")
-        call print_norm(omega2,                       " NORM(omega2):")
-     endif
-     if(master.and.DECinfo%PL>1) then
-        call DetectHeapMemory(mem_allocated,HeapMemoryUsage,&
-             & 'yet_another_ccsd_residual',DECinfo%output)
-        WRITE(DECinfo%output,'(A,f9.3,A)')'Expected Memory Used ',ActuallyUsed,' GB'
-     endif
-
-#else
-     call lsquit("ERROR(yet_another_ccsd_residual): MPI only",-1)
-#endif
-
-  end subroutine yet_another_ccsd_residual
 
   subroutine calculate_E2_and_permute(ccmodel,ppf,qqf,w1,t2,xo,yv,Gbi,Had,no,nv,nb,&
         &omega2,o2v2,s,pd,lock_outside,tw,tc)
@@ -5037,7 +3369,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      integer(kind=8) :: w3size
      integer(kind=ls_mpik) :: mode
      logical :: lock_safe,traf1,traf2,trafi, bg
-     type(tensor) :: E1,E2, Pijab_om2
+     type(tensor) :: E1,E2, Pijab_om2, tHad,tGbi, tyv, txo
      integer :: os, vs, ord(4)
 
      call time_start_phase(PHASE_WORK)
@@ -5052,31 +3384,20 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      nnod   = 1
      bg     = mem_is_background_buf_init()
 
-#ifdef VAR_MPI
-     master=(infpar%lg_mynum==infpar%master)
-     if((s==2.or.s==1).and.master)then
-        ccmodel_copy = ccmodel
-        call time_start_phase(PHASE_COMM, at = tw)
-        call share_E2_with_slaves(ccmodel_copy,ppf,qqf,t2,xo,yv,Gbi,Had,no,nv,nb,omega2,s,lock_outside)
-        call time_start_phase(PHASE_WORK, at = tc)
-     endif
-#endif
-
-
      if(s==4.or.s==3.or.s==0)then
         !calculate first part of doubles E term and its permutation
         ! F [k j] + Lambda^p [alpha k]^T * Gbi [alpha j] = G' [k j]
         call dcopy(no2,ppf,1,w1,1)
         if (Ccmodel>MODEL_CC2) call dgemm('t','n',no,no,nb,1.0E0_realk,xo,nb,Gbi,nb,1.0E0_realk,w1,no)
         ! (-1) t [a b i k] * G' [k j] =+ Omega [a b i j]
-        call dgemm('n','n',v2o,no,no,-1.0E0_realk,t2%elm1,v2o,w1,no,1.0E0_realk,omega2%elm1,v2o)
+        call dgemm('n','n',v2o,no,no,-1.0E0_realk,t2%p%p,v2o,w1,no,1.0E0_realk,omega2%p%p,v2o)
 
         !calculate second part of doubles E term
         ! F [b c] - Had [a delta] * Lambda^h [delta c] = H' [b c]
         call dcopy(nv2,qqf,1,w1,1)
         if (Ccmodel>MODEL_CC2) call dgemm('n','n',nv,nv,nb,-1.0E0_realk,Had,nv,yv,nb,1.0E0_realk,w1,nv)
         ! H'[a c] * t [c b i j] =+ Omega [a b i j]
-        call dgemm('n','n',nv,o2v,nv,1.0E0_realk,w1,nv,t2%elm1,nv,1.0E0_realk,omega2%elm1,nv)
+        call dgemm('n','n',nv,o2v,nv,1.0E0_realk,w1,nv,t2%p%p,nv,1.0E0_realk,omega2%p%p,nv)
 
         if(pd) then 
            call print_norm(omega2," NORM(omega2 before permut):")
@@ -5086,78 +3407,64 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
         call assign_in_subblocks(w1,'=',omega2%elm1,o2v2)
 #else
-        call dcopy(o2v2,omega2%elm1,1,w1,1)
+        call tensor_convert(omega2,w1)
 #endif
-
-        call array_reorder_4d(1.0E0_realk,w1,nv,nv,no,no,[2,1,4,3],1.0E0_realk,omega2%elm1)
+        call array_reorder_4d(1.0E0_realk,w1,nv,nv,no,no,[2,1,4,3],1.0E0_realk,omega2%p%p)
 
 
 #ifdef VAR_MPI
         !THE INTENSIVE SCHEMES
      else if(s==2.or.s==1)then
-        omega2%access_type = AT_ALL_ACCESS
-        t2%access_type     = AT_ALL_ACCESS
-        nnod             = infpar%lg_nodtot
-        me               = infpar%lg_mynum
-        mode             = int(MPI_MODE_NOCHECK,kind=ls_mpik)
-!#ifdef VAR_PGI
-        vs               = tensor_get_tdim_idx(t2,1)
-        os               = tensor_get_tdim_idx(t2,3)
-!#else
-!        vs               = t2%get_tdim_idx(1)
-!        os               = t2%get_tdim_idx(3)
-!#endif
+
+        ! Get the slaves
+        master=(infpar%lg_mynum==infpar%master)
+        if(master)then
+           ccmodel_copy = ccmodel
+           call time_start_phase(PHASE_COMM, at = tw)
+           call share_E2_with_slaves(ccmodel_copy,ppf,qqf,t2,xo,yv,Gbi,Had,no,nv,nb,omega2,s,lock_outside)
+           call time_start_phase(PHASE_WORK, at = tc)
+        endif
+
+        nnod = infpar%lg_nodtot
+        me   = infpar%lg_mynum
+        mode = int(MPI_MODE_NOCHECK,kind=ls_mpik)
+        vs   = tensor_get_tdim_idx(t2,1)
+        os   = tensor_get_tdim_idx(t2,3)
 
         call tensor_lock_local_wins(omega2,'e',mode)
 
-        !Prepare the E2 term by transforming Had and Cbi and move them in
-        !PDM, here rendundand work is performed, but only O^3, so cheap
-        call tensor_ainit(E1,[nv,nv],2,tdims=[vs,vs],atype="TDPD",bg=bg)
-        E1%itype = TT_TILED_DIST
-        call dcopy(nv2,qqf,1,E1%elm1,1)
-        call tensor_lock_local_wins(E1,'e',mode)
-        if (Ccmodel>MODEL_CC2) call dgemm('n','n',nv,nv,nb,-1.0E0_realk,Had,nv,yv,nb,1.0E0_realk,E1%elm1,nv)
-        call tensor_mv_dense2tiled(E1,.true.)
+        ! Get virt=virt t1 fock into tensor format
+        call tensor_init(E1,[nv,nv],bg=bg); call tensor_convert(qqf,E1)
 
-        call tensor_ainit(E2,[no,no],2,tdims=[os,os],atype="TDPD",bg=bg)
-        call tensor_lock_local_wins(E2,'e',mode)
-        E2%itype = TT_TILED_DIST
-        call dcopy(no2,ppf,1,E2%elm1,1)
-        if (Ccmodel>MODEL_CC2) call dgemm('t','n',no,no,nb,1.0E0_realk,xo,nb,Gbi,nb,1.0E0_realk,E2%elm1,no)
-        call tensor_mv_dense2tiled(E2,.true.)
-        call tensor_unlock_local_wins(E1)
-        call tensor_unlock_local_wins(E2)
-
-
-        ord = [1,4,2,3]
-        call tensor_contract( 1.0E0_realk,t2,E1,[2],[2],1,1.0E0_realk,omega2,ord)
-        ord = [1,2,3,4]
-        call tensor_contract(-1.0E0_realk,t2,E2,[4],[1],1,1.0E0_realk,omega2,ord, force_sync=.true.)
-
-!#ifdef VAR_PGI
-        call tensor_ainit(Pijab_om2,omega2%dims,4,tdims=int(omega2%tdim,kind=tensor_int),atype="TDAR")
-!#else
-!        call tensor_ainit(Pijab_om2,omega2%get_dims(),4,tdims=int(omega2%get_tdim(),kind=tensor_int),atype="TDAR")
-!#endif
-
-        call tensor_lock_local_wins(Pijab_om2,'e',mode)
-        call tensor_unlock_local_wins(omega2)
-
-        call tensor_free(E2)
+        if (Ccmodel>MODEL_CC2)then
+           call tensor_assoc(tHad,Had,[nv,nb]); call tensor_assoc(tyv, yv, [nb,nv])
+           call tensor_contract(E1,'E1(ab)+=alpha*Had(aM)yv(Mb)',tHad,tyv,alpha=-1.0E0_realk)
+           call tensor_deassoc( tHad ); call tensor_deassoc( tyv )
+        endif
+        call tensor_contract(omega2,'Omega2(abij)+=t2(acij)E1(bc)',t2,E1,force_sync=.true.)
         call tensor_free(E1)
 
-        !INTRODUCE PERMUTATION
-        ord = [2,1,4,3]
-        call tensor_add(Pijab_om2,1.0E0_realk,omega2, a = 0.0E0_realk, order = ord )
-        call tensor_unlock_local_wins(Pijab_om2)
-        call tensor_add(omega2,1.0E0_realk,Pijab_om2)
 
-        call lsmpi_barrier(infpar%lg_comm)
+        ! Get occ-occ t1 fock into tensor format
+        call tensor_init(E2,[no,no],bg=bg); call tensor_convert(ppf,E2)
+
+        if (Ccmodel>MODEL_CC2)then
+           call tensor_assoc(tGbi,Gbi,[nb,no]); call tensor_assoc(txo, xo, [nb,no])
+           call tensor_contract(E2,'E2(kj)+=xo(Mk)Gbi(Mj)',txo,tGbi)
+           call tensor_deassoc( tGbi ); call tensor_deassoc( txo )
+        endif
+        call tensor_contract(omega2,'Omega2(abij)+=alpha*t2(abik)E2(kj)',t2,E2, alpha=-1.0E0_realk,force_sync=.true.)
+        call tensor_free(E2)
+        call tensor_unlock_local_wins(omega2)
+
+
+        !INTRODUCE PERMUTATION
+        call tensor_init(Pijab_om2,omega2)
+        call tensor_add(omega2,1.0E0_realk,Pijab_om2,order=[2,1,4,3],force_sync=.true.)
         call tensor_free(Pijab_om2)
 
-        omega2%access_type = AT_MASTER_ACCESS
-        t2%access_type     = AT_MASTER_ACCESS
-
+        call tensor_switch_access( omega2 )
+        call tensor_switch_access( t2     )
 #endif
      endif
 
@@ -5201,7 +3508,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      integer(kind=ls_mpik) :: me, nnod, mode
      integer(kind=8) :: o2v2
      logical :: master,bg
-     character(4) :: atype
+     integer(4) :: atype
 
 
      call time_start_phase(PHASE_WORK)
@@ -5215,14 +3522,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      mode   = MPI_MODE_NOCHECK
      o2v2   = int((i8*no)*no*nv*nv,kind=8)
      master = ( me == 0_ls_mpik )
-!#ifdef VAR_PGI
      os     = tensor_get_tdim_idx(govov,1)
      vs     = tensor_get_tdim_idx(govov,2)
-!#else
-!     os     = govov%get_tdim_idx(1)
-!     vs     = govov%get_tdim_idx(2)
-!#endif
-     atype  = "TDAR"
+     atype  = TT_TiledDistributedTensor
 
      if(.not.alloc_in_dummy)call tensor_unlock_wins(omega2,.true.)
      !call tensor_lock_local_wins(omega2,'e',mode)
@@ -5230,21 +3532,19 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !Cterm
      fdim1 = [no,no,nv,nv]
      sdim1 = [os,os,vs,vs]
-     call tensor_ainit(Coovv,fdim1,4,tdims=sdim1,atype=atype,local=local,bg=bg)
+     call tensor_ainit(Coovv,fdim1,tdim=sdim1,Ttype=atype,local=local,bg=bg)
      call tensor_lock_local_wins(Coovv,'e',mode)
 
      !Build C intermediate
      ord = [2,3,1,4]
-     ord = [3,1,2,4]
-     call tensor_add(Coovv,1.0E0_realk,gvvoo, a = 0.0E0_realk, order = ord)
+     call tensor_cp_data(gvvoo,Coovv,order=ord,force_sync=.true.)
      ord = [3,2,1,4]
      call tensor_contract(-0.5E0_realk,t2,govov,[2,3],[2,3],2,1.0E0_realk,Coovv,ord,force_sync=.true.)
 
      !Inser synchronizatipn point
      fdim1 = [nv,nv,no,no]
      sdim1 = [vs,vs,os,os]
-     call tensor_ainit(O_pre,fdim1,4,tdims=int(sdim1,kind=tensor_int),&
-        &atype=atype,local=local,fo = int(omega2%offset,kind=tensor_int))
+     call tensor_ainit(O_pre,fdim1,tdim=int(sdim1),Ttype=atype,local=local,fo=tensor_get_offset(omega2))
      call tensor_lock_local_wins(O_pre,'e',mode)
 
      !now allow for access to the completed tiles
@@ -5259,9 +3559,9 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call tensor_unlock_local_wins(O_pre)
 
      !add in permutations (1+0.5P_ij)
-     call tensor_add(omega2,1.0E0_realk,O_pre)
+     call tensor_add(omega2,1.0E0_realk,O_pre,force_sync=.true.)
      ord = [1,2,4,3]
-     call tensor_add(omega2,0.5E0_realk,O_pre,order=ord)
+     call tensor_add(omega2,0.5E0_realk,O_pre,order=ord,force_sync=.true.)
 
      !synchronize
      call tensor_free(O_pre)
@@ -5272,21 +3572,21 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      sdim1  = [vs,os,os,vs]
      fdim2  = tensor_get_dims(govov)
      sdim2  = tensor_get_tdim(govov)
-     call tensor_ainit(Dvoov,fdim1,4,tdims=sdim1,atype=atype,local=local,bg=bg)
-     call tensor_ainit(Lovov,fdim2,4,tdims=sdim2,atype=atype,local=local,bg=bg)
+     call tensor_ainit(Dvoov,fdim1,tdim=sdim1,Ttype=atype,local=local,bg=bg)
+     call tensor_ainit(Lovov,fdim2,tdim=sdim2,Ttype=atype,local=local,bg=bg)
      call tensor_lock_local_wins(Dvoov,'e',mode)
      call tensor_lock_local_wins(Lovov,'e',mode)
 
      !careful gvvoo is ordered as (aijb) and gvoov is ordered as (ajbi) 
      !ord = [1,4,2,3]
      ord = [1,3,4,2]
-     call tensor_add(Dvoov, 2.0E0_realk,gvoov, a = 0.0E0_realk, order = ord)
+     call tensor_add(Dvoov, 2.0E0_realk,gvoov, a = 0.0E0_realk, order = ord,force_sync=.true.)
      ord = [1,3,2,4]
-     call tensor_add(Dvoov,-1.0E0_realk,gvvoo, order = ord)
+     call tensor_add(Dvoov,-1.0E0_realk,gvvoo, order = ord,force_sync=.true.)
 
      ord = [1,4,3,2]
-     call tensor_add(Lovov, 2.0E0_realk,govov, a = 0.0E0_realk)
-     call tensor_add(Lovov,-1.0E0_realk,govov,order = ord )
+     call tensor_add(Lovov, 2.0E0_realk,govov, a = 0.0E0_realk,force_sync=.true.)
+     call tensor_add(Lovov,-1.0E0_realk,govov,order = ord ,force_sync=.true.)
      call tensor_unlock_local_wins(Lovov)
 
      !u2 is saved as (baij) 
@@ -5296,8 +3596,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !Inser synchronizatipn point
      fdim1 = [nv,nv,no,no]
      sdim1 = [vs,vs,os,os]
-     call tensor_ainit(O_pre,fdim1,4,tdims=int(sdim1,kind=tensor_int),&
-        &atype=atype,local=local,fo = int(omega2%offset,kind=tensor_int))
+     call tensor_ainit(O_pre,fdim1,tdim=int(sdim1),Ttype=atype,local=local,fo=tensor_get_offset(omega2))
      call tensor_lock_local_wins(O_pre,'e',mode)
 
      call tensor_unlock_local_wins(Dvoov)
@@ -5315,7 +3614,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call tensor_unlock_local_wins(O_pre)
 
      !add in permutations P_ij^ab (1+0.5P_ij)
-     call tensor_add(omega2,1.0E0_realk,O_pre)
+     call tensor_add(omega2,1.0E0_realk,O_pre,force_sync=.true.)
 
 
      !call tensor_unlock_wins(omega2,.true.)
@@ -5336,10 +3635,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         &no,nv,omega2,s,lock_outside,els2add,tw,tc)
      implicit none
      !> input some empty workspace of zise v^2*o^2 
-     real(realk), intent(inout) :: w1(:)
-     real(realk),pointer :: w2(:),w3(:)
+     real(realk), intent(inout)  :: w1(:)
+     real(realk),pointer         :: w2(:),w3(:)
+     real(realk), intent(inout)  :: gvoov(:), gvvoo(:)
      !> the t1-transformed integrals
-     type(tensor), intent(inout) :: govov,gvvoo,gvoov
+     type(tensor), intent(inout) :: govov
      !> number of occupied orbitals 
      integer, intent(in) :: no
      !> nuber of virtual orbitals
@@ -5430,11 +3730,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         !Reorder gvvoo [a c k i] -> goovv [a i c k]
         if(s==5)then
-           call array_reorder_4d(1.0E0_realk,gvvoo%elm1,nv,nv,no,no,[1,4,2,3],0.0E0_realk,w2)
+           call array_reorder_4d(1.0E0_realk,gvvoo,nv,nv,no,no,[1,4,2,3],0.0E0_realk,w2)
         else if(s==4)then
-           call array_reorder_4d(1.0E0_realk,gvvoo%elm1,nv,no,no,nv,[1,3,4,2],0.0E0_realk,w2)
+           call array_reorder_4d(1.0E0_realk,gvvoo,nv,no,no,nv,[1,3,4,2],0.0E0_realk,w2)
         else if(s==3)then
-           call array_reorder_4d(1.0E0_realk,gvvoo%elm1,nv,no,no,nv,[1,3,4,2],0.0E0_realk,w1)
+           call array_reorder_4d(1.0E0_realk,gvvoo,nv,no,no,nv,[1,3,4,2],0.0E0_realk,w1)
            do i=1,tl
               call dcopy(no*nv,w1(fai+i-1),no*nv,w2(i),tl)
            enddo
@@ -5442,14 +3742,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         !Reorder t [a d l i] -> t [a i d l]
         if(s==4.or.s==5)then
-           call array_reorder_4d(1.0E0_realk,t2%elm1,nv,nv,no,no,[1,4,2,3],0.0E0_realk,w3)
+           call array_reorder_4d(1.0E0_realk,t2%p%p,nv,nv,no,no,[1,4,2,3],0.0E0_realk,w3)
            !w3 = 0.0E0_realk
            !call array_reorder_4d(1.0E0_realk,t2%elm1,nv,nv,no,no,[1,4,2,3],0.0E0_realk,w1)
            !do i=1,tl
            !   call dcopy(no*nv,w1(fai+i-1),no*nv,w3(fai+i-1),no*nv)
            !enddo
         else if(s==3)then
-           call array_reorder_4d(1.0E0_realk,t2%elm1,nv,nv,no,no,[1,4,2,3],0.0E0_realk,w1)
+           call array_reorder_4d(1.0E0_realk,t2%p%p,nv,nv,no,no,[1,4,2,3],0.0E0_realk,w1)
            do i=1,tl
               call dcopy(no*nv,w1(fai+i-1),no*nv,w3(i),tl)
            enddo
@@ -5459,7 +3759,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !SCHEME 4 AND 3 because of w1 being buffer before
         !Reorder govov [k d l c] -> govov [d l c k]
         if(s==3.or.s==4.or.s==5)then
-           call array_reorder_4d(1.0E0_realk,govov%elm1,no,nv,no,nv,[2,3,4,1],0.0E0_realk,w1)
+           call array_reorder_4d(1.0E0_realk,govov%p%p,no,nv,no,nv,[2,3,4,1],0.0E0_realk,w1)
         endif
 
         !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -5477,7 +3777,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            w1=0.0E0_realk
            call dgemm('n','t',tl,no*nv,no*nv,-1.0E0_realk,w2(faif),lead,w3,no*nv,0.0E0_realk,w1(fai),no*nv)
         else if(s==3)then
-           call array_reorder_4d(1.0E0_realk,t2%elm1,nv,nv,no,no,[1,4,2,3],0.0E0_realk,w1)
+           call array_reorder_4d(1.0E0_realk,t2%p%p,nv,nv,no,no,[1,4,2,3],0.0E0_realk,w1)
            call dgemm('n','t',tl,no*nv,no*nv,-1.0E0_realk,w2(faif),lead,w1,no*nv,0.0E0_realk,w3,lead)
            w1=0.0E0_realk
            do i=1,tl
@@ -5491,11 +3791,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
         if(s==3.or.s==4.or.s==5)then
            !contribution 1: 0.5*preOmC [a i b j] -> =+ Omega [a b i j]
-           call array_reorder_4d(0.5E0_realk,w1,nv,no,nv,no,[1,3,2,4],1.0E0_realk,omega2%elm1)
+           call array_reorder_4d(0.5E0_realk,w1,nv,no,nv,no,[1,3,2,4],1.0E0_realk,omega2%p%p)
            !contribution 3: preOmC [a j b i] -> =+ Omega [a b i j]
-           call array_reorder_4d(1.0E0_realk,w1,nv,no,nv,no,[1,3,4,2],1.0E0_realk,omega2%elm1)
+           call array_reorder_4d(1.0E0_realk,w1,nv,no,nv,no,[1,3,4,2],1.0E0_realk,omega2%p%p)
         endif
-
 
         !print *,infpar%lg_mynum,"done C"
         !call lsmpi_barrier(infpar%lg_comm)
@@ -5510,14 +3809,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         if(s==5)then
            w2=0.0e0_realk
            ! gvoov is already in the right order
-           call daxpy(nv*no*nv*no,2.0E0_realk,gvoov%elm1,1,w2,1)
-           call array_reorder_4d(-1.0E0_realk,gvvoo%elm1,nv,nv,no,no,[1,4,3,2],1.0E0_realk,w2)
+           call daxpy(nv*no*nv*no,2.0E0_realk,gvoov,1,w2,1)
+           call array_reorder_4d(-1.0E0_realk,gvvoo,nv,nv,no,no,[1,4,3,2],1.0E0_realk,w2)
         else if(s==4)then
-           call array_reorder_4d(2.0E0_realk,gvoov%elm1,nv,no,nv,no,[1,4,2,3],0.0E0_realk,w2)
-           call array_reorder_4d(-1.0E0_realk,gvvoo%elm1,nv,no,no,nv,[1,3,2,4],1.0E0_realk,w2)
+           call array_reorder_4d(2.0E0_realk,gvoov,nv,no,nv,no,[1,4,2,3],0.0E0_realk,w2)
+           call array_reorder_4d(-1.0E0_realk,gvvoo,nv,no,no,nv,[1,3,2,4],1.0E0_realk,w2)
         else if(s==3)then
-           call array_reorder_4d(2.0E0_realk,gvoov%elm1,nv,no,nv,no,[1,4,2,3],0.0E0_realk,w1)
-           call array_reorder_4d(-1.0E0_realk,gvvoo%elm1,nv,no,no,nv,[1,3,2,4],1.0E0_realk,w1)
+           call array_reorder_4d(2.0E0_realk,gvoov,nv,no,nv,no,[1,4,2,3],0.0E0_realk,w1)
+           call array_reorder_4d(-1.0E0_realk,gvvoo,nv,no,no,nv,[1,3,2,4],1.0E0_realk,w1)
            do i=1,tl
               call dcopy(no*nv,w1(fai+i-1),no*nv,w2(i),tl)
            enddo
@@ -5526,11 +3825,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         !Transpose u [d a i l] -> u [a i l d]
         if(s==5)then
-           call array_reorder_4d(1.0E0_realk,u2%elm1,nv,nv,no,no,[1,3,4,2],0.0E0_realk,w3)
+           call array_reorder_4d(1.0E0_realk,u2%p%p,nv,nv,no,no,[1,3,4,2],0.0E0_realk,w3)
         else if(s==4)then
-           call array_reorder_4d(1.0E0_realk,u2%elm1,nv,nv,no,no,[2,3,4,1],0.0E0_realk,w3)
+           call array_reorder_4d(1.0E0_realk,u2%p%p,nv,nv,no,no,[2,3,4,1],0.0E0_realk,w3)
         else if(s==3)then
-           call array_reorder_4d(1.0E0_realk,u2%elm1,nv,nv,no,no,[2,3,4,1],0.0E0_realk,w1)
+           call array_reorder_4d(1.0E0_realk,u2%p%p,nv,nv,no,no,[2,3,4,1],0.0E0_realk,w1)
            do i=1,tl
               call dcopy(no*nv,w1(fai+i-1),no*nv,w3(i),tl)
            enddo
@@ -5539,8 +3838,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !SCHEME 3 AND 4, because of the reordering using w1
         !(-1) * govov [l c k d] + 2*govov[l d k c] = L [l d k c]
         if(s==3.or.s==4.or.s==5)then
-           call array_reorder_4d(2.0E0_realk,govov%elm1,no,nv,no,nv,[1,2,3,4],0.0E0_realk,w1)
-           call array_reorder_4d(-1.0E0_realk,govov%elm1,no,nv,no,nv,[1,4,3,2],1.0E0_realk,w1)
+           call array_reorder_4d(2.0E0_realk,govov%p%p,no,nv,no,nv,[1,2,3,4],0.0E0_realk,w1)
+           call array_reorder_4d(-1.0E0_realk,govov%p%p,no,nv,no,nv,[1,4,3,2],1.0E0_realk,w1)
         endif
 
         !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -5557,7 +3856,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            w1=0.0E0_realk
            call dgemm('n','t',tl,nv*no,nv*no,0.5E0_realk,w2(faif),lead,w3,nv*no,0.0E0_realk,w1(fai),nv*no)
         else if(s==3)then
-           call array_reorder_4d(1.0E0_realk,u2%elm1,nv,nv,no,no,[2,3,4,1],0.0E0_realk,w1)
+           call array_reorder_4d(1.0E0_realk,u2%p%p,nv,nv,no,no,[2,3,4,1],0.0E0_realk,w1)
            call dgemm('n','t',tl,nv*no,nv*no,0.5E0_realk,w2(faif),lead,w1,nv*no,0.0E0_realk,w3,lead)
            w1=0.0E0_realk
            do i=1,tl
@@ -5570,7 +3869,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
         ! preOmD [a i b j] -> =+ Omega [a b i j]
         if(s==4.or.s==3.or.s==5)then
-           call array_reorder_4d(1.0E0_realk,w1,nv,no,nv,no,[1,3,2,4],1.0E0_realk,omega2%elm1)
+           call array_reorder_4d(1.0E0_realk,w1,nv,no,nv,no,[1,3,2,4],1.0E0_realk,omega2%p%p)
         endif
 
         if(mem_is_background_buf_init())then
@@ -6481,26 +4780,17 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      type(tensor) :: prec
      integer, dimension(2) :: dims
      integer :: a,i
-!#ifdef VAR_PGI
-     if(omega1%mode/=2.or.ppfock%mode/=2.or.qqfock%mode/=2)then
-!#else
-!     if(omega1%get_mode()/=2.or.ppfock%get_mode()/=2.or.qqfock%get_mode()/=2)then
-!#endif
-        call lsquit("ERROR(precondition_singles_newarr):wrong number of modes&
-           & for this operation",DECinfo%output)
+     if(tensor_get_mode(omega1)/=2.or.tensor_get_mode(ppfock)/=2.or.tensor_get_mode(qqfock)/=2)then
+        call lsquit("ERROR(precondition_singles_newarr):wrong number of modes for this operation",DECinfo%output)
      endif
 
-!#ifdef VAR_PGI
-     dims = omega1%dims
-!#else
-!     dims = omega1%get_dims()
-!#endif
-     call tensor_init(prec, dims,2)
+     dims = tensor_get_dims(omega1)
+     call tensor_init(prec, dims)
 
      do a=1,dims(1)
         do i=1,dims(2)
 
-           prec%elm2(a,i) = omega1%elm2(a,i)/( ppfock%elm2(i,i) - qqfock%elm2(a,a) ) 
+           call tensor_set_elm(prec,[a,i],tensor_get_elm(omega1,[a,i])/(tensor_get_elm(ppfock,[i,i])-tensor_get_elm(qqfock,[a,a])))
 
         end do
      end do
@@ -6748,6 +5038,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     type(array2) :: Co,Co2,Cv
     integer :: nbasis,nocc,nvirt
     integer,dimension(2) :: bo,bv
+    real(realk), pointer :: Cop(:), Cvp(:)
 
     ! Dimensions
     nbasis = MyMolecule%nbasis
@@ -6758,10 +5049,13 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     bv(1) = nbasis
     bv(2) = nvirt
 
+    Cop => tensor_get_data_ptr(MyMolecule%Co)
+    Cvp => tensor_get_data_ptr(MyMolecule%Cv)
+
     ! Initialize stuff in array2 format
-    Co = array2_init(bo,MyMolecule%Co%elm2)
-    Co2 = array2_init(bo,MyMolecule%Co%elm2)
-    Cv = array2_init(bv,MyMolecule%Cv%elm2)
+    Co  = array2_init_data(bo,Cop)
+    Co2 = array2_init_data(bo,Cop)
+    Cv  = array2_init_data(bv,Cvp)
 
     ! Get T1-transformed Fock matrix in AO basis
     call Get_AOt1Fock(mylsitem,t1,fockt1,nocc,nvirt,nbasis,Co,Co2,Cv)
@@ -6859,25 +5153,25 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     type(array2) :: Cv_a2
     type(array2) :: t1_a2
 
-!#ifdef VAR_PGI
-    fockt1_a2%dims = fockt1%dims
-    Co_a2%dims     = Co%dims
-    Co2_a2%dims    = Co2%dims
-    Cv_a2%dims     = Cv%dims
-    t1_a2%dims     = t1%dims
-!#else
-!    fockt1_a2%dims = fockt1%get_dims()
-!    Co_a2%dims     = Co%get_dims()
-!    Co2_a2%dims    = Co2%get_dims()
-!    Cv_a2%dims     = Cv%get_dims()
-!    t1_a2%dims     = t1%get_dims()
-!#endif
+    real(realk), pointer :: Cop(:), Co2p(:), ft1(:), Cvp(:), t1p(:)
 
-    fockt1_a2%val => fockt1%elm2
-    Co_a2%val     => Co%elm2
-    Co2_a2%val    => Co2%elm2
-    Cv_a2%val     => Cv%elm2
-    t1_a2%val     => t1%elm2
+    fockt1_a2%dims = tensor_get_dims(fockt1)
+    Co_a2%dims     = tensor_get_dims(Co)
+    Co2_a2%dims    = tensor_get_dims(Co2)
+    Cv_a2%dims     = tensor_get_dims(Cv)
+    t1_a2%dims     = tensor_get_dims(t1)
+
+    ft1  => tensor_get_data_ptr(fockt1)
+    Cop  => tensor_get_data_ptr(Co)
+    Co2p => tensor_get_data_ptr(Co2)
+    Cvp  => tensor_get_data_ptr(Cv)
+    t1p  => tensor_get_data_ptr(t1)
+
+    fockt1_a2%val(1:fockt1_a2%dims(1),1:fockt1_a2%dims(2)) => ft1 
+    Co_a2%val(1:Co_a2%dims(1),1:Co_a2%dims(2))     => Cop 
+    Co2_a2%val(1:Co2_a2%dims(1),1:Co2_a2%dims(1))  => Co2p
+    Cv_a2%val(1:Cv_a2%dims(1),1:Cv_a2%dims(1))     => Cvp 
+    t1_a2%val(1:t1_a2%dims(1),1:t1_a2%dims(1))     => t1p 
 
     call Get_AOt1Fock(mylsitem,t1_a2,fockt1_a2,nocc,nvirt,nbasis,Co_a2,Co2_a2,Cv_a2)
 
@@ -7032,7 +5326,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     end if
 
     ! Convert to output array2 format
-    call dcopy(nbasis*nbasis,fock%elms,1,fock_array%elm1,1)
+    call tensor_convert(fock%elms,fock_array)
     call mat_free(fock)
   end subroutine get_fock_matrix_for_dec_arraywrapper
 
@@ -7104,8 +5398,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
   !
   !> Author:  Pablo Baudin
   !> Date:    November 2013
-  subroutine get_mo_ccsd_residual(ccmodel,pgmo_diag,pgmo_up,t1,omega1,t2,omega2, &
-             & govov,nbas,nocc,nvir,iter,MOinfo,MyLsItem,lampo,lampv, &
+  subroutine get_mo_ccsd_residual(ccmodel,pgmo_diag,pgmo_up,t1,omega1,t2inp,omega2inp, &
+             & govovinp,nbas,nocc,nvir,iter,MOinfo,MyLsItem,lampo,lampv, &
              & lamho,lamhv,fock,t1fock,ppfock,pqfock,qpfock,qqfock,local)
 
     implicit none
@@ -7115,11 +5409,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     !> MO pack integrals; amplitudes and residuals:
     integer, intent(in) :: nbas, nocc, nvir, iter
     type(tensor), intent(inout) :: pgmo_diag, pgmo_up
-    type(tensor), intent(inout) :: govov
+    type(tensor), intent(inout), target :: govovinp
     type(tensor), intent(inout) :: t1
     type(tensor), intent(inout) :: omega1
-    type(tensor), intent(inout) :: t2
-    type(tensor), intent(inout) :: omega2
+    type(tensor), intent(inout), target :: t2inp
+    type(tensor), intent(inout), target :: omega2inp
 
     !> AO Fock matrix:
     type(tensor), intent(inout) :: fock, t1fock
@@ -7132,8 +5426,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     !> virtual-occupied block of the t1-fock matrix
     type(tensor), intent(inout) :: qpfock
     !> transformation matrices from AO to t1-MO:
-    real(realk), intent(in), pointer :: lampo(:,:), lampv(:,:)
-    real(realk), intent(in), pointer :: lamho(:,:), lamhv(:,:)
+    real(realk), intent(in) :: lampo(nbas,nocc), lampv(nbas,nvir)
+    real(realk), intent(in) :: lamho(nbas,nocc), lamhv(nbas,nvir)
 
     !> LS item with information needed for integrals
     type(lsitem), intent(inout) :: MyLsItem
@@ -7165,8 +5459,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     !> Working arrays:
     real(realk), pointer :: tmp0(:), tmp1(:), tmp2(:) 
     integer(kind=long) :: tmp_size, tmp_size0, tmp_size1, tmp_size2, no2v2
+    real(realk), pointer :: ltp(:)
+    type(tensor), pointer :: t2, govov, omega2
+    type(tensor), target :: t2local, govovlocal, omega2local
 
-    integer :: i, a
+    integer :: i, a, lte
 
     !> debug:
     logical :: print_debug, local_moccsd, use_bg_buf
@@ -7190,7 +5487,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
     ! find out how the MO int. are stored:
     local_moccsd = .false.
-    if (pgmo_diag%atype=='RTAR') local_moccsd = .true.
+    if(tensor_is_TiledReplicated(pgmo_diag)) local_moccsd = .true.
 
     ! Set MPI related info
     ! ********************
@@ -7215,16 +5512,29 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
 #ifdef VAR_MPI
     ! Change array type to be dense:
-    if (.not.local.and.master) then
-      call tensor_cp_tiled2dense(t2,.false.,bg=use_bg_buf)
-      call tensor_cp_tiled2dense(govov,.false.,bg=use_bg_buf)
-      call tensor_allocate_dense(omega2,bg=use_bg_buf,change=.true.)
+    if (.not.local) then
+      call tensor_init(t2local,     tensor_get_dims(t2inp),     bg=use_bg_buf)
+      call tensor_init(govovlocal,  tensor_get_dims(govovinp),  bg=use_bg_buf)
+      call tensor_init(omega2local, tensor_get_dims(omega2inp), bg=use_bg_buf)
+      call tensor_cp_data(t2inp,t2local)
+      call tensor_cp_data(govovinp,govovlocal)
+      t2     => t2local
+      govov  => govovlocal
+      omega2 => omega2local
+    else
+      t2     => t2inp
+      govov  => govovinp
+      omega2 => omega2inp
     end if 
+#else
+    t2     => t2inp
+    govov  => govovinp
+    omega2 => omega2inp
 #endif
 
-    call tensor_init(u2,    [nvir,nvir,nocc,nocc],4, bg=use_bg_buf)
-    call tensor_init(gvoov, [nvir,nocc,nocc,nvir],4, bg=use_bg_buf)
-    call tensor_init(gvvoo, [nvir,nvir,nocc,nocc],4, bg=use_bg_buf)
+    call tensor_init(u2,    [nvir,nvir,nocc,nocc], bg=use_bg_buf)
+    call tensor_init(gvoov, [nvir,nocc,nocc,nvir], bg=use_bg_buf)
+    call tensor_init(gvvoo, [nvir,nvir,nocc,nocc], bg=use_bg_buf)
     call tensor_zero(u2)
     call tensor_zero(gvoov)
     call tensor_zero(gvvoo)
@@ -7260,14 +5570,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     ! Calculate transformation matrix:
     !  xvir_ap = delta_ap - t_ai delta_ip
     xvir = 0.0E0_realk
-    call daxpy(nvir*nocc, -1.0E0_realk, t1%elm1, 1, xvir, 1)
+    call daxpy(nvir*nocc, -1.0E0_realk, t1%p%p, 1, xvir, 1)
     do a = 1, nvir
       xvir(nvir*nocc + a + (a-1)*nvir) = 1.0E0_realk
     end do
 
     !  yocc_ip = delta_ip + t'_ai delta_ap
     yocc = 0.0E0_realk
-    call mat_transpose(nvir,nocc,1.0E0_realk,t1%elm1,0.0E0_realk,yocc(1+nocc*nocc:))
+    call mat_transpose(nvir,nocc,1.0E0_realk,t1%p%p,0.0E0_realk,yocc(1+nocc*nocc:))
     do i = 1, nocc
       yocc(i + (i-1)*nocc) = 1.0E0_realk
     end do
@@ -7283,8 +5593,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     !===========================================================================
     ! Calculate  2*coulomb - exchange doubles amplitudes:
     ! ordered as u2[ab, ij] = 2*t2[ab, ij] - t2[ab, ji]
-    call daxpy(nvir*nvir*nocc*nocc,2.0E0_realk,t2%elm1,1,u2%elm1,1)
-    call array_reorder_3d(-1.0E0_realk,t2%elm1,nvir*nvir,nocc,nocc,[1,3,2],1.0E0_realk,u2%elm1)
+    call daxpy(nvir*nvir*nocc*nocc,2.0E0_realk,t2%p%p,1,u2%p%p,1)
+    call array_reorder_3d(-1.0E0_realk,t2%p%p,nvir*nvir,nocc,nocc,[1,3,2],1.0E0_realk,u2%p%p)
 
     call LSTIMER('MO-CCSD init calc.',tcpu1,twall1,DECinfo%output)
 
@@ -7303,8 +5613,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     StartUpSlaves: if (master.and.nnod>1) then
       ccmodel_copy = ccmodel
       call ls_mpibcast(MOCCSDDATA,infpar%master,infpar%lg_comm)
-      call mpi_communicate_moccsd_data(ccmodel_copy,pgmo_diag,pgmo_up,t1,t2,omega2, &
-             & govov,nbas,nocc,nvir,iter,MOinfo,MyLsItem,local)
+      call mpi_communicate_moccsd_data(ccmodel_copy,pgmo_diag,pgmo_up,t1,t2inp,omega2inp, &
+             & govovinp,nbas,nocc,nvir,iter,MOinfo,MyLsItem,local)
     end if StartUpSlaves
     call time_start_phase(PHASE_WORK)
 
@@ -7324,29 +5634,24 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         if (P_sta==Q_sta) then
           idb = MOinfo%tileInd(PQ_batch,1)
           call time_start_phase(PHASE_COMM)
-          call lsmpi_reduction(pgmo_diag%ti(idb)%t,pgmo_diag%ti(idb)%e,tile_master,infpar%lg_comm)
+          ltp => tensor_local_tile_ptr(pgmo_diag,idb)
+          lte =  tensor_local_tile_nelms(pgmo_diag,idb)
+          call lsmpi_reduction(ltp,lte,tile_master,infpar%lg_comm)
           call time_start_phase(PHASE_WORK)
         else
           iub = MOinfo%tileInd(PQ_batch,1)
           call time_start_phase(PHASE_COMM)
-          call lsmpi_reduction(pgmo_up%ti(iub)%t,pgmo_up%ti(iub)%e,tile_master,infpar%lg_comm)
+          ltp => tensor_local_tile_ptr(pgmo_up,iub)
+          lte =  tensor_local_tile_nelms(pgmo_up,iub)
+          call lsmpi_reduction(ltp,lte,tile_master,infpar%lg_comm)
           call time_start_phase(PHASE_WORK)
         end if
       end do
     end if
-
-   govov%access_type  = AT_ALL_ACCESS
-   t2%access_type     = AT_ALL_ACCESS
-   omega2%access_type = AT_ALL_ACCESS
-   if (.not.local) then
-     govov%itype  = TT_DENSE
-   end if
 #endif
     call tensor_zero(omega2)
 
     call LSTIMER('MO-CCSD INIT',tcpu1,twall1,DECinfo%output)
-
-
 
     !===========================================================================!
     !                        START LOOP OVER MO BATCHES                         !
@@ -7375,13 +5680,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
       ! Get intermediate for the calculation of residual
       call wrapper_get_intermediates(ccmodel,ntot,nocc,nvir,dimP,dimQ,P_sta,Q_sta,iter,gmo, &
-                         & xvir,yocc,t2%elm1,u2%elm1,B2prep,omega2%elm1,G_Pi,H_aQ, &
-                         & gvoov%elm1,gvvoo%elm1,tmp0,tmp1,tmp2)
+                         & xvir,yocc,t2%p%p,u2%p%p,B2prep,omega2%p%p,G_Pi,H_aQ, &
+                         & gvoov%p%p,gvvoo%p%p,tmp0,tmp1,tmp2)
 
     end do BatchPQ
 
     call LSTIMER('MO-CCSD main loop',tcpu1,twall1,DECinfo%output)
-
 
 
     !===========================================================================
@@ -7392,15 +5696,15 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
     if (ccmodel>MODEL_CC2) then
       ! get final B2 term and add it to residual:
-      call dgemm('n','n',nvir*nvir,nocc*nocc,nocc*nocc,0.5E0_realk,t2%elm1,nvir*nvir, &
-                & B2prep,nocc*nocc,0.5E0_realk,omega2%elm1,nvir*nvir)
+      call dgemm('n','n',nvir*nvir,nocc*nocc,nocc*nocc,0.5E0_realk,t2%p%p,nvir*nvir, &
+                & B2prep,nocc*nocc,0.5E0_realk,omega2%p%p,nvir*nvir)
        
       ! Calculate norm of A2 + B2 residual:
       if (print_debug.and.nnod==1) call print_norm(omega2,'debug: residual B2 norm:           ')
     end if
 
     call mpi_reduction_after_main_loop(ccmodel,ntot,nvir,nocc,iter,G_Pi,H_aQ, &
-       & gvoov%elm1,gvvoo%elm1)
+       & gvoov%p%p,gvvoo%p%p)
 
     if (use_bg_buf) then
        call mem_pseudo_dealloc(tmp2)
@@ -7416,7 +5720,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
       ! Get C2 and D2 terms
       time_CND_work = 0.0E0_realk
       time_CND_comm = 0.0E0_realk
-      call get_cnd_terms_mo_3n4(tmp0,tmp1,tmp2,t2,u2,govov,gvoov,gvvoo, &
+      call get_cnd_terms_mo_3n4(tmp0,tmp1,tmp2,t2,u2,govov,gvoov%p%p,gvvoo%p%p, &
          & nocc,nvir,omega2,5,.false.,0_long,time_CND_work,time_CND_comm)
 
     end if
@@ -7427,16 +5731,29 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #ifdef VAR_MPI
     call time_start_phase(PHASE_COMM)
     no2v2 = int(nvir*nvir*nocc*nocc, kind=long)
-    call lsmpi_local_reduction(omega2%elm1,no2v2,infpar%master)
+    call lsmpi_local_reduction(omega2%p%p,no2v2,infpar%master)
     call time_start_phase(PHASE_WORK)
+
+    if(.not. local)then
+       call tensor_switch_access( t1        )
+       call tensor_switch_access( govovinp  )
+       call tensor_switch_access( t2inp     )
+       call tensor_switch_access( omega2inp )
+       call tensor_switch_access( pgmo_diag )
+       if (MOinfo%nbatch>1) then
+          call tensor_switch_access( pgmo_up )
+       end if
+    endif
 #endif
 
     ! Slaves exit the routines:
     if(.not. master) then
-      govov%access_type  = AT_MASTER_ACCESS
-      t2%access_type     = AT_MASTER_ACCESS
-      omega2%access_type = AT_MASTER_ACCESS
       ! Free arrays:
+      if(.not.local)then
+         call tensor_free(omega2local)
+         call tensor_free(govovlocal)
+         call tensor_free(t2local)
+      endif
       if (use_bg_buf) then
          call mem_pseudo_dealloc(tmp0)
          call mem_pseudo_dealloc(H_aQ)
@@ -7474,7 +5791,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     !===========================================================================
     !                          GET MO-FOCK MATRICES
     call get_MO_fock_matrices(ccmodel,nbas,nocc,nvir,lampo,lampv,lamho,lamhv,tmp0, &
-                  & ppfock%elm1,pqfock%elm1,qpfock%elm1,qqfock%elm1,fock%elm1,t1fock%elm1)
+                  & ppfock%p%p,pqfock%p%p,qpfock%p%p,qqfock%p%p,fock%p%p,t1fock%p%p)
 
     if (print_debug) then
       call print_norm(ppfock,"MO-CCSD (ppfock):                ")
@@ -7493,31 +5810,31 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
       ! Get A1 term:
       ! Omega_ai = xvir_aP * G_Pi 
       call dgemm('n','n',nvir,nocc,ntot,1.0E0_realk,xvir,nvir,G_Pi,ntot, &
-                & 0.0E0_realk,omega1%elm1,nvir)
+                & 0.0E0_realk,omega1%p%p,nvir)
       ! Calculate norm of A1:
       if (print_debug) call print_norm(omega1,'debug: residual A1 norm:         ')
        
       ! Calculate B1 term:
       ! Omega_ai += - H_aQ * yocc_iQ 
       call dgemm('n','t',nvir,nocc,ntot,-1.0E0_realk,H_aQ,nvir,yocc,nocc, &
-                & 1.0E0_realk,omega1%elm1,nvir)
+                & 1.0E0_realk,omega1%p%p,nvir)
       ! Calculate norm of A1 + B1:
       if (print_debug) call print_norm(omega1,'debug: residual B1 norm:         ')
        
       ! Calculate C1 term:
       ! Reorder u2[ac, ik] -> u2[ai, kc]
-      call array_reorder_4d(1.0E0_realk,u2%elm1,nvir,nvir,nocc,nocc,[1,3,4,2], & 
+      call array_reorder_4d(1.0E0_realk,u2%p%p,nvir,nvir,nocc,nocc,[1,3,4,2], & 
                 & 0.0E0_realk,tmp0)
        
       ! Omega_ai += u2[ai, kc] * F_kc 
-      call dgemv('n',nvir*nocc,nvir*nocc,1.0E0_realk,tmp0,nvir*nocc,pqfock%elm1,1, &
-                & 1.0E0_realk,omega1%elm1,1)
+      call dgemv('n',nvir*nocc,nvir*nocc,1.0E0_realk,tmp0,nvir*nocc,pqfock%p%p,1, &
+                & 1.0E0_realk,omega1%p%p,1)
       ! Calculate norm of A1 + B1 + C1:
       if (print_debug) call print_norm(omega1,'debug: residual C1 norm:         ')
        
       ! Calculate D1 term:
       ! Omega_ai += F_ai
-      call daxpy(nocc*nvir,1.0E0_realk,qpfock%elm1,1,omega1%elm1,1)
+      call daxpy(nocc*nvir,1.0E0_realk,qpfock%p%p,1,omega1%p%p,1)
        
       ! Calculate norm of full single residual:
       if (print_debug) then
@@ -7530,8 +5847,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     !                   GET DOUBLES CCSD RESIDUAL AND FINALIZE
     !
     ! Get E2 term and introduce permutational symmetry
-    call get_E2_and_permute(ccmodel,ntot,nocc,nvir,ppfock%elm1,qqfock%elm1,tmp0,&
-         & t2%elm1,G_Pi,H_aQ,omega2%elm1)
+    call get_E2_and_permute(ccmodel,ntot,nocc,nvir,ppfock%p%p,qqfock%p%p,tmp0,&
+         & t2%p%p,G_Pi,H_aQ,omega2%p%p)
 
     ! Calculate norm of full double residual:
     if (print_debug) then
@@ -7567,13 +5884,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
     ! Move dense part to tiles
     if(.not.local)then
-      govov%access_type  = AT_MASTER_ACCESS
-      t2%access_type     = AT_MASTER_ACCESS
-      omega2%access_type = AT_MASTER_ACCESS
-      call tensor_mv_dense2tiled(omega2,.true.)
-      call tensor_deallocate_dense(govov)
-      govov%itype = TT_TILED_DIST
-      call tensor_deallocate_dense(t2)
+      call tensor_cp_data(omega2local,omega2inp)
+      call tensor_free(omega2local)
+      call tensor_free(govovlocal)
+      call tensor_free(t2local)
     endif
 #endif 
 
@@ -8462,11 +6776,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            !DEBUG PRINT NORM OMEGA
 #ifdef VAR_MPI
            if(.not.local)then
-              if(alloc_in_dummy)then
-                 if(omega2%lock_set(1))call lsmpi_win_flush(omega2%wi(1))
-              else
-                 call tensor_unlock_wins(omega2,check=.true.)
-              endif
+              !if(tensor_get_win_locked(omega2,1))call lsmpi_win_flush(tensor_get_win(omega2,1))
+              if(tensor_get_win_locked(omega2,1))call tensor_flush_win(omega2)
            endif
 #endif
            call print_norm(omega2," NORM(omega2):",print_ = (me==0))
@@ -8474,11 +6785,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            !DEBUG PRINT NORM GOVOV
 #ifdef VAR_MPI
            if(.not.local)then
-              if(alloc_in_dummy)then
-                 if(govov%lock_set(1))call lsmpi_win_flush(govov%wi(1))
-              else
-                 call tensor_unlock_wins(govov,check=.true.)
-              endif
+              !if(tensor_get_win_locked(govov,1))call lsmpi_win_flush(tensor_get_win(govov,1))
+              if(tensor_get_win_locked(govov,1))call tensor_flush_win(govov)
            endif
 #endif
             call print_norm(govov," NORM(govov):",print_ = (me==0))
@@ -8487,11 +6795,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               !DEBUG PRINT NORM GVVOO
 #ifdef VAR_MPI
               if(.not.local.and..not.scheme==4)then
-                 if(alloc_in_dummy)then
-                    if(gvvooa%lock_set(1))call lsmpi_win_flush(gvvooa%wi(1))
-                 else
-                    call tensor_unlock_wins(gvvooa,check=.true.)
-                 endif
+                 !if(tensor_get_win_locked(gvvooa,1))call lsmpi_win_flush(tensor_get_win(gvvooa,1))
+                 if(tensor_get_win_locked(gvvooa,1))call tensor_flush_win(gvvooa)
               endif
 #endif
               call print_norm(gvvooa," NORM(gvvoo):",print_ = (me==0))
@@ -8499,11 +6804,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               !DEBUG PRINT NORM GVOOV
 #ifdef VAR_MPI
               if(.not.local.and..not.scheme==4)then
-                 if(alloc_in_dummy)then
-                    if(gvoova%lock_set(1))call lsmpi_win_flush(gvoova%wi(1))
-                 else
-                    call tensor_unlock_wins(gvoova,check=.true.)
-                 endif
+                 !if(tensor_get_win_locked(gvoova,1))call lsmpi_win_flush(tensor_get_win(gvoova,1))
+                 if(tensor_get_win_locked(gvoova,1))call tensor_flush_win(gvoova)
               endif
 #endif
               call print_norm(gvoova," NORM(gvoov):",print_ = (me==0))
@@ -8513,11 +6815,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         if(print_debug.and.ccmodel>MODEL_CC2)then
 #ifdef VAR_MPI
            if(.not.local)then
-              if(alloc_in_dummy)then
-                 if(omega2%lock_set(1))call lsmpi_win_flush(omega2%wi(1))
-              else
-                 call tensor_unlock_wins(omega2,check=.true.)
-              endif
+              !if(tensor_get_win_locked(omega2,1))call lsmpi_win_flush(tensor_get_win(omega2,1))
+              if(tensor_get_win_locked(omega2,1))call tensor_flush_win(omega2)
            endif
 #endif
            call print_norm(omega2," NORM(omega2 after B2.2):",print_ = (me==0))
@@ -8526,11 +6825,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         if(print_debug.and.ccmodel>MODEL_CC2)then
 #ifdef VAR_MPI
            if(.not.local)then
-              if(alloc_in_dummy)then
-                 if(omega2%lock_set(1))call lsmpi_win_flush(omega2%wi(1))
-              else
-                 call tensor_unlock_wins(omega2,check=.true.)
-              endif
+              !if(tensor_get_win_locked(omega2,1))call lsmpi_win_flush(tensor_get_win(omega2,1))
+              if(tensor_get_win_locked(omega2,1))call tensor_flush_win(omega2)
            endif
 #endif
            call print_norm(omega2," NORM(omega2 after CND):",print_=(me==0))
@@ -8692,13 +6988,13 @@ subroutine ccsd_data_preparation()
   use memory_handling, only: mem_alloc, mem_dealloc,mem_pseudo_alloc,mem_pseudo_dealloc
   use tensor_interface_module, only: tensor, tensor_ainit,tensor_free,&
       &tensor_allocate_dense,tensor_deallocate_dense,&
-      &get_tensor_from_parr,TT_DENSE,AT_ALL_ACCESS,AT_MASTER_ACCESS
+      &get_tensor_from_parr,TT_DenseTensor,AT_All,AT_Master
   ! DEC DEPENDENCIES (within deccc directory) 
   ! *****************************************
   use decmpi_module, only: mpi_communicate_ccsd_calcdata
   use array2_simple_operations,only: array2_free,array2_init
   use array4_simple_operations,only: array4_free,array4_init
-  use ccsd_module, only:get_ccsd_residual_integral_driven,yet_another_ccsd_residual,&
+  use ccsd_module, only:get_ccsd_residual_integral_driven,&
      &RN_RESIDUAL_INT_DRIVEN,RN_YET_ANOTHER_RES
   implicit none
   !type(mp2_batch_construction) :: bat
@@ -8734,15 +7030,8 @@ subroutine ccsd_data_preparation()
   call mpi_communicate_ccsd_calcdata(ccmodel,om2,t2,govov,xodata,xvdata,yodata,yvdata,&
      &MyLsItem,nbas,nvirt,nocc,iter,local,res_nr)
 
-  if(local)then
-      call tensor_ainit(t2,    [nvirt,nvirt,nocc,nocc], 4, local=local, atype='LDAR', bg=bg )
-      call tensor_ainit(govov, [nocc,nvirt,nocc,nvirt], 4, local=local, atype='LDAR', bg=bg )
-      call tensor_ainit(om2,   [nvirt,nvirt,nocc,nocc], 4, local=local, atype='LDAR', bg=bg )
-  endif
-  
   ! Quantities, that need to be defined and setset
   ! ********************************************************
-   
 
   !split messages in 2GB parts, compare to counterpart in
   !mpi_communicate_ccsd_calcdate
@@ -8809,14 +7098,8 @@ subroutine ccsd_data_preparation()
 
   ! Calculate contribution to integrals/amplitudes for slave
   ! ********************************************************
-  select case (res_nr)
-  case( RN_RESIDUAL_INT_DRIVEN )
-     call get_ccsd_residual_integral_driven(ccmodel,om2,t2,f,t1f,govov,nocc,nvirt,&
-        ppf,qqf,pqf,qpf,xodata,xvdata,yodata,yvdata,nbas,MyLsItem,om1,iter,local)
-  case( RN_YET_ANOTHER_RES )
-     call yet_another_ccsd_residual(ccmodel,om2,t2,f,t1f,govov,nocc,nvirt,&
-        ppf,qqf,pqf,qpf,xodata,xvdata,yodata,yvdata,nbas,MyLsItem,om1,iter,local)
-  end select
+  call get_ccsd_residual_integral_driven(ccmodel,om2,t2,f,t1f,govov,nocc,nvirt,&
+     ppf,qqf,pqf,qpf,xodata,xvdata,yodata,yvdata,nbas,MyLsItem,om1,iter,local)
 
   ! FREE EVERYTHING
   ! ***************
@@ -8846,9 +7129,9 @@ subroutine ccsd_data_preparation()
      call mem_dealloc( yodata )
   endif
   if(local)then
-     call tensor_free(om2)
-     call tensor_free(govov)
-     call tensor_free(t2)
+     call tensor_free( om2   )
+     call tensor_free( govov )
+     call tensor_free( t2    )
   endif
 
   call ls_free(MyLsItem)
@@ -8994,25 +7277,6 @@ subroutine moccsd_data_slave()
   call mpi_communicate_moccsd_data(ccmodel,pgmo_diag,pgmo_up,t1,t2,omega2, &
          & govov,nbas,nocc,nvir,iter,MOinfo,MyLsItem,local)
   
-  !==============================================================================
-  ! Initialize arrays:
-  if (local) then 
-    call tensor_ainit(t1    , [nvir,nocc],           2, local=local, atype='LDAR', bg=bg)
-    call tensor_ainit(t2    , [nvir,nvir,nocc,nocc], 4, local=local, atype='LDAR', bg=bg)
-    call tensor_ainit(govov , [nocc,nvir,nocc,nvir], 4, local=local, atype='LDAR', bg=bg)
-    call tensor_ainit(omega2, [nvir,nvir,nocc,nocc], 4, local=local, atype='LDAR', bg=bg)
-  else
-    call tensor_allocate_dense(t2, bg=bg)
-    call tensor_allocate_dense(govov, bg=bg)
-    call tensor_allocate_dense(omega2, bg=bg, change=.true.)
-  end if
-
-  !split messages in 2GB parts, compare to counterpart in
-  !ccsd_data_preparation
-
-  nelms = int(i8*nvir*nvir*nocc*nocc,kind=8)
-  call ls_mpibcast(t2%elm1,nelms,infpar%master,infpar%lg_comm)
-  call ls_mpibcast(govov%elm1,nelms,infpar%master,infpar%lg_comm)
 
   !==============================================================================
   ! the slave call the routine to get MO-CCSD residual:
@@ -9029,15 +7293,5 @@ subroutine moccsd_data_slave()
   call mem_dealloc(MOinfo%dimTot)
   call mem_dealloc(MOinfo%tileInd)
 
-  if (local) then 
-    call tensor_free(omega2)
-    call tensor_free(govov)
-    call tensor_free(t2)
-    call tensor_free(t1)
-  else
-    call tensor_deallocate_dense(omega2)
-    call tensor_deallocate_dense(govov)
-    call tensor_deallocate_dense(t2)
-  end if
 end subroutine moccsd_data_slave
 #endif

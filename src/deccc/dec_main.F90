@@ -647,7 +647,7 @@ contains
         end if
 
         call mat_init(F,nb,nb)
-        call mat_set_from_full(Molecule%fock%elm2,1.0_realk,F)
+        call mat_set_from_full(Molecule%fock%p%p,1.0_realk,F)
      end if
 
      ! Delete molecule structure

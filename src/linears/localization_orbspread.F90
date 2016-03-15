@@ -26,6 +26,118 @@ use matrix_util, only: matrix_exponential
 use infpar_module
 contains
 
+!> \brief testing 
+!> \author Ida-Marie Hoeyvik
+  subroutine loc_wannier(CFG,CMO,m,norb)
+    implicit none
+    type(RedSpaceItem)           :: CFG
+    type(Matrix) , intent(inout ):: CMO
+    type(Matrix)                 :: expX 
+    integer      , intent(in)    :: m,norb
+    type(Matrix), target  ::  X, P, G
+    integer ::  i,imx,idamax,iter_number
+    real(realk) :: nrmG, oVal,old_oVal
+    real(realk) :: nrm_thresh,stepsize
+    real(realk),pointer :: tmp(:)
+    integer :: lun
+    logical :: onmaster
+
+        !initializations 
+    OnMaster=.true.
+    call mat_init(X,norb,norb)
+    call mat_init(G,norb,norb)
+    call mat_init(P,norb,norb)
+    call mat_init(expX,X%nrow,X%ncol);    call mat_zero(expX)
+
+
+!    call orbspread_init(CFG%orbspread_inp,m,norb)
+    call mat_identity(X)
+    call orbspread_update_mo_basis(CFG%orbspread_inp,X)
+    call orbspread_gradx(G,norb,CFG%orbspread_inp)
+    !check for symmetry minimum, make random rotation
+    ! in case such a minimum is detected
+    nrmG = sqrt(mat_sqnorm2(G))
+    if (nrmG.lt. 1.0E-8_realk) then
+       write(CFG%lupri,'(a,ES10.2)') '  %LOC% False minimum detected. Gradient norm = ', nrmG 
+       call mat_assign(X,G)
+       call normalize(X) 
+       call mat_trans(X,G)
+       call mat_daxpy(-1.0_realk,G,X)
+       call normalize(X)
+       call mat_scal(0.01_realk,X)
+       call updatecmo(cmo,X) 
+       call matrix_exponential(X,expX,1E-12_realk)
+       call orbspread_update_mo_basis(CFG%orbspread_inp,expX)
+       call orbspread_gradx(G,norb,CFG%orbspread_inp)
+       write(CFG%lupri,'(a,ES10.2)') '  %LOC% Norm after random rotation = ', sqrt(mat_sqnorm2(G)) 
+    endif
+
+    call orbspread_value(oVal,CFG%orbspread_inp)
+
+    call orbspread_precond_matrix2(CFG%orbspread_inp,P,norb)
+    CFG%orbspread_inp%P => P
+    CFG%P=> P
+
+    stepsize = CFG%stepsize
+    CFG%mu = 0.0_realk
+    stepsize=0.0_realk
+    CFG%it = 1
+    do i=1,CFG%max_macroit
+       iter_number= i
+       CFG%old_mu = CFG%mu
+       old_oVal = oVal
+       imx  =  idamax(norb,CFG%orbspread_inp%spread2,1)
+       nrmG = sqrt(mat_sqnorm2(G))/real(norb)
+       write (CFG%lupri,'(A,I4,A,f6.2,A,ES8.1,A,ES8.1,A,I2,A,f5.2,A,f5.2)') &
+            &'  %LOC%',i,' sigma_2 =',sqrt(CFG%orbspread_inp%spread2(imx)),&
+            &  ' mu = ',CFG%mu,' grd = ', nrmG, ' it = ',CFG%it, ' TR = ',CFG%stepsize,' step =', stepsize
+
+
+       if( nrmG.le. CFG%macro_thresh .and. i.gt.1) then
+          write(CFG%lupri,'(a)') '  %LOC%  ********* Orbital localization converged ************'
+          exit
+       end if
+
+       call davidson_solver(CFG,G,X)
+
+       ! global and local thresholds defined in CFG settings
+       if (dabs(CFG%mu)> 1.0_realk) CFG%conv_thresh=CFG%global_conv_thresh
+       if (dabs(CFG%mu)< 1.0_realk)  CFG%conv_thresh=CFG%local_conv_thresh
+
+       call updatecmo(cmo,X)
+       call matrix_exponential(X,expX,1E-12_realk)
+       call orbspread_update_mo_basis(CFG%orbspread_inp,expX)
+       call orbspread_value(oVal,CFG%orbspread_inp)
+
+       if (oVal-old_oVal > -1E-10_realk) then
+          write(CFG%lupri,'(a)') '  %LOC% Step not accepted. Go back'
+          !transform back (Uinv = exp(-X))
+          call mat_scal(-1.0_realk,X)
+          call matrix_exponential(X,expX,1E-12_realk)
+          call orbspread_update(CFG%orbspread_inp,expX)
+          call orbspread_value(oVal,CFG%orbspread_inp)
+          CFG%Stepsize = CFG%Stepsize/2.0_realk
+       else
+          CFG%Stepsize = min(CFG%Stepsize*1.5_realk,CFG%max_stepsize) 
+       endif
+
+       if (CFG%stepsize < 0.001_realk) then
+          call lsquit('%LOC% Cannot converge micro iterations. ', CFG%lupri)
+       endif
+       !new gradient
+       call orbspread_gradx(G,norb,CFG%orbspread_inp)
+       call orbspread_precond_matrix2(CFG%orbspread_inp,P,norb)
+    
+
+    enddo
+   
+
+    call mat_free(X)
+    call mat_free(G)
+    call mat_free(P)
+    call mat_free(expX)
+
+  end subroutine loc_wannier 
 !> \brief Routine that drives macro iterations for localizing orbitals using FM
 !> \author Ida-Marie Hoeyvik
   subroutine PFM_localize_davidson(CFG,CMOall,m,ls,norb)

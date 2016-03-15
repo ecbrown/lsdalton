@@ -90,6 +90,8 @@ real(realk) :: minel_diagonal_hessian
  type(PMitem)  :: PM_input
 ! Info used when localizing orbitals using PFM
  type(PFMitem) :: PFM_input
+! powers for occ virt
+integer :: m(2)
 ! true if using charge localiztion scheme
 logical :: PM
 ! true if orbital variance localization scheme

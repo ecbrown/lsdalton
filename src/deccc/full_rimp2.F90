@@ -27,6 +27,7 @@ use files
   use MemoryLeakToolMod
   use BUILDAOBATCH
   use lstiming
+  use tensor_interface_module, only: tensor, tensor_convert
 
   !  DEC DEPENDENCIES (within deccc directory)   
   !  *****************************************
@@ -143,7 +144,7 @@ contains
     logical :: MemoryReduced,AlphaCDAlloced,AlphaCD_Deallocate
     logical(kind=ls_mpik) :: TransferCompleted
     logical :: NotMatSet,file_exists,PerformCalc
-    real(realk),pointer :: Amat(:,:),Bmat(:,:)
+    real(realk),pointer :: Amat(:,:),Bmat(:,:),oofock(:,:),vvfock(:,:)
     character :: intspec(5)
     PerformCalc = .TRUE.
     if(MyMolecule%mem_distributed)then
@@ -289,8 +290,9 @@ contains
        intspec(4) = 'C' !Coulomb Operator
        intspec(5) = 'C' !Coulomb Operator
        call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
-            & FORCEPRINT,wakeslaves,MyMolecule%Cv%elm2,nvirt,&
-            & MyMolecule%Co%elm2(:,offset+1:offset+nocc),nocc,mynum,numnodes,&
+            & FORCEPRINT,wakeslaves,MyMolecule%Cv%p%p,nvirt,&
+            !& MyMolecule%Co%elm2(:,offset+1:offset+nocc),nocc,mynum,numnodes,&
+            & MyMolecule%Co%p%p(1+offset*nbasis:(offset+nocc-1)*nbasis),nocc,mynum,numnodes,&
             & Calpha,NBA,ABdecomp,ABdecompCreate,intspec,.FALSE.)
        !    PRINT*,'Build_CalphaMO2  nbasis,nAux,nvirt,nocc,NBA',NBA
        !    WRITE(6,*)'Final Calph2(NBA=',NBA,',nvirt=',nvirt,',nocc=',nocc,')'
@@ -300,20 +302,26 @@ contains
        
        call mem_alloc(EpsOcc,nocc)
        call mem_leaktool_alloc(EpsOcc,LT_Eps)
+       call mem_alloc(oofock,noccfull,noccfull)
+       call tensor_convert(MyMolecule%oofock,oofock)
        !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
-       !$OMP SHARED(nocc,MyMolecule,EpsOcc,offset)
+       !$OMP SHARED(nocc,oofock,EpsOcc,offset)
        do I=1,nocc
-          EpsOcc(I) = MyMolecule%oofock%elm2(I+offset,I+offset)
+          EpsOcc(I) = oofock(I+offset,I+offset)
        enddo
        !$OMP END PARALLEL DO
+       call mem_dealloc(oofock)
        call mem_alloc(EpsVirt,nvirt)
        call mem_leaktool_alloc(EpsVirt,LT_Eps)
+       call mem_alloc(vvfock,nvirt,nvirt)
+       call tensor_convert(MyMolecule%vvfock,vvfock)
        !$OMP PARALLEL DO DEFAULT(none) PRIVATE(A) &
-       !$OMP SHARED(nvirt,MyMolecule,EpsVirt)
+       !$OMP SHARED(nvirt,vvfock,EpsVirt)
        do A=1,nvirt
-          EpsVirt(A) = MyMolecule%vvfock%elm2(A,A)
+          EpsVirt(A) = vvfock(A,A)
        enddo
        !$OMP END PARALLEL DO
+       call mem_dealloc(vvfock)
        
        IF(Wakeslaves)THEN
 #ifdef VAR_MPI

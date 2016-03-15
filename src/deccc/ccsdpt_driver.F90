@@ -204,26 +204,30 @@ contains
       ! Uocc, Uvirt: unitary transformation matrices for canonical --> local basis (and vice versa)
       ! note: Uocc and Uvirt have indices (local,canonical)
 
-      call tensor_init(Uocc  ,occdims,  2, bg=use_bg )
-      call tensor_init(Uvirt ,virtdims, 2, bg=use_bg )
+      call tensor_init(Uocc  ,occdims,  bg=use_bg )
+      call tensor_init(Uvirt ,virtdims, bg=use_bg )
 
-      call tensor_init(C_can_occ  ,occAO , 2, bg=use_bg )
-      call tensor_init(C_can_virt ,virtAO, 2, bg=use_bg )
+      call tensor_init(C_can_occ  ,occAO , bg=use_bg )
+      call tensor_init(C_can_virt ,virtAO, bg=use_bg )
 
       if (.not. DECinfo%pt_hack) then
 
          call get_canonical_integral_transformation_matrices(nocc,nvirt,nbasis,ppfock,qqfock,Co,Cv,&
-                            & C_can_occ%elm2,C_can_virt%elm2,Uocc%elm2,Uvirt%elm2,eivalocc,eivalvirt)
+                            & C_can_occ%p%p,C_can_virt%p%p,Uocc%p%p,Uvirt%p%p,eivalocc,eivalvirt)
 
          if (.not. print_frags) then         
 
+            ! PETT: Why is there an if/else statement where you do the same
+            ! thing under both conditions??????????????????????????????????
             if (abc) then
    
-               call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,ov=ccsd_singles%elm1)
+               call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,ov=ccsd_singles%p%p)
+               !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles], [[2,1]], [[1,1]], 2, 1,bg=use_bg)
    
             else
    
-               call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,vo=ccsd_singles%elm1)
+               call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vo=ccsd_singles%p%p)
+               !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles], [[2,1]], [[1,1]], 2, 1,bg=use_bg)
    
             endif
 
@@ -231,12 +235,10 @@ contains
 
       else
 
-         call random_seed()
-         call random_number(C_can_occ%elm2)
-         call dscal(nbasis*nocc,1.0E-2_realk,C_can_occ%elm2,1)
-         call random_seed()
-         call random_number(C_can_virt%elm2)
-         call dscal(nbasis*nvirt,1.0E-2_realk,C_can_virt%elm2,1)
+         call tensor_random(C_can_occ)
+         call tensor_scale(C_can_occ,1.0E-2_realk)
+         call tensor_random(C_can_virt)
+         call tensor_scale(C_can_virt,1.0E-2_realk)
          call random_seed()
          call random_number(eivalocc)
          call dscal(nocc,-1.0E-2_realk,eivalocc,1)
@@ -248,8 +250,8 @@ contains
 
     else !Slave only allocate
 
-      call tensor_init(C_can_occ  ,occAO , 2, bg=use_bg )
-      call tensor_init(C_can_virt ,virtAO, 2, bg=use_bg )
+      call tensor_init(C_can_occ  ,occAO , bg=use_bg )
+      call tensor_init(C_can_virt ,virtAO, bg=use_bg )
 
     endif
 
@@ -319,8 +321,10 @@ contains
        call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
        call ls_mpi_buffer(eivalocc,nocc,infpar%master)
        call ls_mpi_buffer(eivalvirt,nvirt,infpar%master)
-       call ls_mpi_buffer(C_can_occ%elm2,nbasis,nocc,infpar%master)
-       call ls_mpi_buffer(C_can_virt%elm2,nbasis,nvirt,infpar%master)
+       ! Pett: do not do this! there are other possibilities to copy a tensor,
+       ! e.g. allocate it as a DenseReplicatedTensor
+       call ls_mpi_buffer(C_can_occ%p%p,nbasis*nocc,infpar%master)
+       call ls_mpi_buffer(C_can_virt%p%p,nbasis*nvirt,infpar%master)
        call ls_mpi_buffer(ijk_nbuffs,infpar%master)
        call ls_mpi_buffer(abc_nbuffs,infpar%master)
        call ls_mpi_buffer(ijk_tile_size,infpar%master)
@@ -344,11 +348,11 @@ contains
 
     if (abc) then
 
-       call get_CCSDpT_integrals_abc(mylsitem,nbasis,nocc,nvirt,C_can_occ%elm2,C_can_virt%elm2,ooov,vovv,abc_tile_size)
+       call get_CCSDpT_integrals_abc(mylsitem,nbasis,nocc,nvirt,C_can_occ%p%p,C_can_virt%p%p,ooov,vovv,abc_tile_size)
 
     else
 
-       call get_CCSDpT_integrals_ijk(mylsitem,nbasis,nocc,nvirt,C_can_occ%elm2,C_can_virt%elm2,ovoo,vvvo,ijk_tile_size)
+       call get_CCSDpT_integrals_ijk(mylsitem,nbasis,nocc,nvirt,C_can_occ%p%p,C_can_virt%p%p,ovoo,vvvo,ijk_tile_size)
 
     endif
 
@@ -411,22 +415,22 @@ contains
 
              if (nodtotal .gt. 1) then
 
-                call abc_loop_par(nocc,nvirt,ooov%elm1,vovo,vovv,ccsd_doubles,&
+                call abc_loop_par(nocc,nvirt,ooov%p%p,vovo,vovv,ccsd_doubles,&
                                 & eivalocc,eivalvirt,nodtotal,abc_nbuffs,abc_tile_size,&
-                                & ccsdpt_singles%elm1,ccsdpt_doubles%elm1)
+                                & ccsdpt_singles%p%p,ccsdpt_doubles%p%p)
 
              else
 
-                call abc_loop_ser(nocc,nvirt,ooov%elm1,vovo%elm1,vovv%elm1,ccsd_doubles%elm1,&
-                                & eivalocc,eivalvirt,ccsdpt_singles%elm1,ccsdpt_doubles%elm1)
+                call abc_loop_ser(nocc,nvirt,ooov%p%p,vovo%p%p,vovv%p%p,ccsd_doubles%p%p,&
+                                & eivalocc,eivalvirt,ccsdpt_singles%p%p,ccsdpt_doubles%p%p)
 
              endif
 
           else
 
-             call abc_loop_par(nocc,nvirt,ooov%elm1,vovo_in,vovv,ccsd_doubles_in,&
+             call abc_loop_par(nocc,nvirt,ooov%p%p,vovo_in,vovv,ccsd_doubles_in,&
                              & eivalocc,eivalvirt,nodtotal,abc_nbuffs,abc_tile_size,&
-                             & ccsdpt_singles%elm1,ccsdpt_doubles%elm1)
+                             & ccsdpt_singles%p%p,ccsdpt_doubles%p%p)
 
           endif
 
@@ -439,16 +443,16 @@ contains
                 if (DECinfo%pt_single_prec) then
 
 #ifdef VAR_REAL_SP
-                   call sp_abc_loop_par(nocc,nvirt,ooov%elm1,vovo,vovv,ccsd_doubles,&
+                   call sp_abc_loop_par(nocc,nvirt,ooov%p%p,vovo,vovv,ccsd_doubles,&
                                    & eivalocc,eivalvirt,nodtotal,abc_nbuffs,abc_tile_size,&
-                                   & e4=e4,e5=e5,t1=ccsd_singles%elm1)
+                                   & e4=e4,e5=e5,t1=ccsd_singles%p%p)
 #endif
 
                 else
 
-                   call abc_loop_par(nocc,nvirt,ooov%elm1,vovo,vovv,ccsd_doubles,&
+                   call abc_loop_par(nocc,nvirt,ooov%p%p,vovo,vovv,ccsd_doubles,&
                                    & eivalocc,eivalvirt,nodtotal,abc_nbuffs,abc_tile_size,&
-                                   & e4=e4,e5=e5,t1=ccsd_singles%elm1)
+                                   & e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
                 endif
 
@@ -457,14 +461,14 @@ contains
                 if (DECinfo%pt_single_prec) then
 
 #ifdef VAR_REAL_SP
-                   call sp_abc_loop_ser(nocc,nvirt,ooov%elm1,vovo%elm1,vovv%elm1,ccsd_doubles%elm1,&
-                                   & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%elm1)
+                   call sp_abc_loop_ser(nocc,nvirt,ooov%p%p,vovo%p%p,vovv%p%p,ccsd_doubles%p%p,&
+                                   & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
 #endif
 
                 else
 
-                   call abc_loop_ser(nocc,nvirt,ooov%elm1,vovo%elm1,vovv%elm1,ccsd_doubles%elm1,&
-                                   & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%elm1)
+                   call abc_loop_ser(nocc,nvirt,ooov%p%p,vovo%p%p,vovv%p%p,ccsd_doubles%p%p,&
+                                   & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
                 endif
 
@@ -475,16 +479,16 @@ contains
              if (DECinfo%pt_single_prec) then
 
 #ifdef VAR_REAL_SP
-                call sp_abc_loop_par(nocc,nvirt,ooov%elm1,vovo_in,vovv,ccsd_doubles_in,&
+                call sp_abc_loop_par(nocc,nvirt,ooov%p%p,vovo_in,vovv,ccsd_doubles_in,&
                                 & eivalocc,eivalvirt,nodtotal,abc_nbuffs,abc_tile_size,&
-                                & e4=e4,e5=e5,t1=ccsd_singles%elm1)
+                                & e4=e4,e5=e5,t1=ccsd_singles%p%p)
 #endif
 
              else
 
-                call abc_loop_par(nocc,nvirt,ooov%elm1,vovo_in,vovv,ccsd_doubles_in,&
+                call abc_loop_par(nocc,nvirt,ooov%p%p,vovo_in,vovv,ccsd_doubles_in,&
                                 & eivalocc,eivalvirt,nodtotal,abc_nbuffs,abc_tile_size,&
-                                & e4=e4,e5=e5,t1=ccsd_singles%elm1)
+                                & e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
              endif
 
@@ -501,22 +505,22 @@ contains
 
              if (nodtotal .gt. 1) then
 
-                call ijk_loop_par(nocc,nvirt,ovoo%elm1,vovo,vvvo,ccsd_doubles,&
+                call ijk_loop_par(nocc,nvirt,ovoo%p%p,vovo,vvvo,ccsd_doubles,&
                                 & eivalocc,eivalvirt,nodtotal,ijk_nbuffs,ijk_tile_size,&
-                                & ccsdpt_singles%elm1,ccsdpt_doubles%elm1)
+                                & ccsdpt_singles%p%p,ccsdpt_doubles%p%p)
 
              else
 
-                call ijk_loop_ser(nocc,nvirt,ovoo%elm1,vovo%elm1,vvvo%elm1,ccsd_doubles%elm1,&
-                                & eivalocc,eivalvirt,ccsdpt_singles%elm1,ccsdpt_doubles%elm1)
+                call ijk_loop_ser(nocc,nvirt,ovoo%p%p,vovo%p%p,vvvo%p%p,ccsd_doubles%p%p,&
+                                & eivalocc,eivalvirt,ccsdpt_singles%p%p,ccsdpt_doubles%p%p)
 
              endif
 
           else
 
-             call ijk_loop_par(nocc,nvirt,ovoo%elm1,vovo_in,vvvo,ccsd_doubles_in,&
+             call ijk_loop_par(nocc,nvirt,ovoo%p%p,vovo_in,vvvo,ccsd_doubles_in,&
                              & eivalocc,eivalvirt,nodtotal,ijk_nbuffs,ijk_tile_size,&
-                             & ccsdpt_singles%elm1,ccsdpt_doubles%elm1)
+                             & ccsdpt_singles%p%p,ccsdpt_doubles%p%p)
 
           endif   
 
@@ -529,16 +533,16 @@ contains
                 if (DECinfo%pt_single_prec) then
 
 #ifdef VAR_REAL_SP
-                   call sp_ijk_loop_par(nocc,nvirt,ovoo%elm1,vovo,vvvo,ccsd_doubles,&
+                   call sp_ijk_loop_par(nocc,nvirt,ovoo%p%p,vovo,vvvo,ccsd_doubles,&
                                    & eivalocc,eivalvirt,nodtotal,ijk_nbuffs,ijk_tile_size,&
-                                   & e4=e4,e5=e5,t1=ccsd_singles%elm1)
+                                   & e4=e4,e5=e5,t1=ccsd_singles%p%p)
 #endif
 
                 else
 
-                   call ijk_loop_par(nocc,nvirt,ovoo%elm1,vovo,vvvo,ccsd_doubles,&
+                   call ijk_loop_par(nocc,nvirt,ovoo%p%p,vovo,vvvo,ccsd_doubles,&
                                    & eivalocc,eivalvirt,nodtotal,ijk_nbuffs,ijk_tile_size,&
-                                   & e4=e4,e5=e5,t1=ccsd_singles%elm1)
+                                   & e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
                 endif
 
@@ -547,14 +551,14 @@ contains
                 if (DECinfo%pt_single_prec) then
 
 #ifdef VAR_REAL_SP
-                   call sp_ijk_loop_ser(nocc,nvirt,ovoo%elm1,vovo%elm1,vvvo%elm1,ccsd_doubles%elm1,&
-                                   & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%elm1)
+                   call sp_ijk_loop_ser(nocc,nvirt,ovoo%p%p,vovo%p%p,vvvo%p%p,ccsd_doubles%p%p,&
+                                   & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
 #endif
 
                 else
 
-                   call ijk_loop_ser(nocc,nvirt,ovoo%elm1,vovo%elm1,vvvo%elm1,ccsd_doubles%elm1,&
-                                   & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%elm1)
+                   call ijk_loop_ser(nocc,nvirt,ovoo%p%p,vovo%p%p,vvvo%p%p,ccsd_doubles%p%p,&
+                                   & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
                 endif
 
@@ -565,16 +569,16 @@ contains
              if (DECinfo%pt_single_prec) then
 
 #ifdef VAR_REAL_SP
-                call sp_ijk_loop_par(nocc,nvirt,ovoo%elm1,vovo_in,vvvo,ccsd_doubles_in,&
+                call sp_ijk_loop_par(nocc,nvirt,ovoo%p%p,vovo_in,vvvo,ccsd_doubles_in,&
                                 & eivalocc,eivalvirt,nodtotal,ijk_nbuffs,ijk_tile_size,&
-                                & e4=e4,e5=e5,t1=ccsd_singles%elm1)
+                                & e4=e4,e5=e5,t1=ccsd_singles%p%p)
 #endif
 
              else
 
-                call ijk_loop_par(nocc,nvirt,ovoo%elm1,vovo_in,vvvo,ccsd_doubles_in,&
+                call ijk_loop_par(nocc,nvirt,ovoo%p%p,vovo_in,vvvo,ccsd_doubles_in,&
                                 & eivalocc,eivalvirt,nodtotal,ijk_nbuffs,ijk_tile_size,&
-                                & e4=e4,e5=e5,t1=ccsd_singles%elm1)
+                                & e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
              endif
 
@@ -593,22 +597,22 @@ contains
        ! the serial version of the abc-loop
        if (print_frags) then
 
-          call abc_loop_ser(nocc,nvirt,ooov%elm1,vovo%elm1,vovv%elm1,ccsd_doubles%elm1,&
-                          & eivalocc,eivalvirt,ccsdpt_singles%elm1,ccsdpt_doubles%elm1)
+          call abc_loop_ser(nocc,nvirt,ooov%p%p,vovo%p%p,vovv%p%p,ccsd_doubles%p%p,&
+                          & eivalocc,eivalvirt,ccsdpt_singles%p%p,ccsdpt_doubles%p%p)
 
        else
 
           if (DECinfo%pt_single_prec) then
 
 #ifdef VAR_REAL_SP
-             call sp_abc_loop_ser(nocc,nvirt,ooov%elm1,vovo%elm1,vovv%elm1,ccsd_doubles%elm1,&
-                             & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%elm1)
+             call sp_abc_loop_ser(nocc,nvirt,ooov%p%p,vovo%p%p,vovv%p%p,ccsd_doubles%p%p,&
+                             & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
 #endif
 
           else
 
-             call abc_loop_ser(nocc,nvirt,ooov%elm1,vovo%elm1,vovv%elm1,ccsd_doubles%elm1,&
-                             & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%elm1)
+             call abc_loop_ser(nocc,nvirt,ooov%p%p,vovo%p%p,vovv%p%p,ccsd_doubles%p%p,&
+                             & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
           endif
 
@@ -619,22 +623,22 @@ contains
        ! the serial version of the ijk-loop
        if (print_frags) then
    
-          call ijk_loop_ser(nocc,nvirt,ovoo%elm1,vovo%elm1,vvvo%elm1,ccsd_doubles%elm1,&
-                          & eivalocc,eivalvirt,ccsdpt_singles%elm1,ccsdpt_doubles%elm1)
+          call ijk_loop_ser(nocc,nvirt,ovoo%p%p,vovo%p%p,vvvo%p%p,ccsd_doubles%p%p,&
+                          & eivalocc,eivalvirt,ccsdpt_singles%p%p,ccsdpt_doubles%p%p)
    
        else
 
           if (DECinfo%pt_single_prec) then
 
 #ifdef VAR_REAL_SP
-             call sp_ijk_loop_ser(nocc,nvirt,ovoo%elm1,vovo%elm1,vvvo%elm1,ccsd_doubles%elm1,&
-                             & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%elm1)
+             call sp_ijk_loop_ser(nocc,nvirt,ovoo%p%p,vovo%p%p,vvvo%p%p,ccsd_doubles%p%p,&
+                             & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
 #endif
 
           else
 
-             call ijk_loop_ser(nocc,nvirt,ovoo%elm1,vovo%elm1,vvvo%elm1,ccsd_doubles%elm1,&
-                             & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%elm1)
+             call ijk_loop_ser(nocc,nvirt,ovoo%p%p,vovo%p%p,vvvo%p%p,ccsd_doubles%p%p,&
+                             & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
           endif
 
@@ -682,8 +686,8 @@ contains
 
        if (print_frags) then
 
-          call lsmpi_local_reduction(ccsdpt_singles%elm1,ccsdpt_singles%nelms,infpar%master)
-          call lsmpi_local_reduction(ccsdpt_doubles%elm1,ccsdpt_doubles%nelms,infpar%master)
+          call lsmpi_local_reduction(ccsdpt_singles%p%p,tensor_get_nelms(ccsdpt_singles),infpar%master)
+          call lsmpi_local_reduction(ccsdpt_doubles%p%p,tensor_get_nelms(ccsdpt_doubles),infpar%master)
 
        else
 
@@ -724,11 +728,15 @@ contains
 
        if (abc) then
 
-          call can_local_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,oovv=ccsdpt_doubles%elm1,ov=ccsdpt_singles%elm1)
+          !call tensor_transform_basis([Uocc,Uvirt],2, [ccsdpt_doubles,ccsdpt_singles], &
+          !   &[[1,1,2,2],[1,2]], [[2,2,2,2],[2,2]], 4, 1,bg=use_bg)
+          call can_local_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,oovv=ccsdpt_doubles%p%p,ov=ccsdpt_singles%p%p)
 
        else
 
-          call can_local_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,vvoo=ccsdpt_doubles%elm1,vo=ccsdpt_singles%elm1)
+          !call tensor_transform_basis([Uocc,Uvirt],2, [ccsdpt_doubles,ccsdpt_singles], &
+          !   &[[2,2,1,1],[2,1]], [[2,2,2,2],[2,2]], 4, 1,bg=use_bg)
+          call can_local_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vvoo=ccsdpt_doubles%p%p,vo=ccsdpt_singles%p%p)
 
        endif
 
@@ -738,11 +746,13 @@ contains
 
           if (abc) then
   
-             call can_local_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,ov=ccsd_singles%elm1)
+             !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles],[[1,2]], [[2,2]], 2, 1,bg=use_bg)
+             call can_local_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,ov=ccsd_singles%p%p)
    
           else
    
-             call can_local_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,vo=ccsd_singles%elm1)
+             !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles],[[2,1]], [[2,2]], 2, 1,bg=use_bg)
+             call can_local_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vo=ccsd_singles%p%p)
    
           endif
 
@@ -1019,7 +1029,7 @@ contains
           if(.not. SEC_occ(i)) cycle iloop
           do a=1,nvirtAOS
 
-             energy_tmp = ccsd_singles%elm2(a,i) * ccsdpt_singles%elm2(a,i)
+             energy_tmp = tensor_get_elm(ccsd_singles,[a,i]) * tensor_get_elm(ccsdpt_singles,[a,i])
              ccsdpt_e5 = ccsdpt_e5 + energy_tmp
 
           end do
@@ -1043,7 +1053,8 @@ contains
           aloop: do a=1,nvirtAOS
              if(.not. SEC_virt(a)) cycle aloop
 
-             energy_tmp = ccsd_singles%elm2(a,i) * ccsdpt_singles%elm2(a,i)
+             energy_tmp = tensor_get_elm(ccsd_singles,[a,i]) * tensor_get_elm(ccsdpt_singles,[a,i])
+             !energy_tmp = ccsd_singles%elm2(a,i) * ccsdpt_singles%elm2(a,i)
              ccsdpt_e5 = ccsdpt_e5 + energy_tmp
 
           end do aloop
@@ -1105,7 +1116,8 @@ contains
        aloop: do a=1,nvirtAOS
           if(.not. SEC_virt(a)) cycle aloop
 
-          energy_tmp = ccsd_singles%elm2(a,i) * ccsdpt_singles%elm2(a,i)
+          energy_tmp = tensor_get_elm(ccsd_singles,[a,i]) * tensor_get_elm(ccsdpt_singles,[a,i])
+          !energy_tmp = ccsd_singles%elm2(a,i) * ccsdpt_singles%elm2(a,i)
           ccsdpt_e5 = ccsdpt_e5 + energy_tmp
 
        end do aloop
@@ -1184,7 +1196,8 @@ contains
           ! Only include if atomi/=atoma
           ! (the atomi=atoma contributions were included for atomic fragments)
           if(atomi/=atoma) then
-             energy_tmp = ccsd_singles%elm2(a,i) * ccsdpt_singles%elm2(a,i)
+             energy_tmp = tensor_get_elm(ccsd_singles,[a,i]) * tensor_get_elm(ccsdpt_singles,[a,i])
+             !energy_tmp = ccsd_singles%elm2(a,i) * ccsdpt_singles%elm2(a,i)
              ccsdpt_e5 = ccsdpt_e5 + energy_tmp
           end if
 
@@ -1283,9 +1296,10 @@ contains
        energy_res_cou = 0.0E0_realk
        energy_res_exc = 0.0E0_realk
    
-       !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,i_eos,j,a,b,energy_tmp),&
-       !$OMP SHARED(ccsd_doubles,ccsdpt_doubles,nocc_eos,nocc_aos,nvirt_aos,MyFragment),&
-       !$OMP REDUCTION(+:energy_res_cou),REDUCTION(+:virt_contribs)
+       !TODO: REINTRODUCE OMP
+       !OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,i_eos,j,a,b,energy_tmp),&
+       !OMP SHARED(ccsd_doubles,ccsdpt_doubles,nocc_eos,nocc_aos,nvirt_aos,MyFragment),&
+       !OMP REDUCTION(+:energy_res_cou),REDUCTION(+:virt_contribs)
        do j=1,nocc_aos
           do i=1,nocc_eos
              i_eos = MyFragment%idxo(i)
@@ -1293,8 +1307,8 @@ contains
              do b=1,nvirt_aos
                 do a=1,nvirt_aos
    
-                   energy_tmp = 4.0E0_realk * ccsd_doubles%elm4(a,b,i_eos,j) &
-                                  & * ccsdpt_doubles%elm4(a,b,i_eos,j)
+                   energy_tmp = 4.0E0_realk * tensor_get_elm(ccsd_doubles,[a,b,i_eos,j]) &
+                                  & * tensor_get_elm(ccsdpt_doubles,[a,b,i_eos,j])
                    energy_res_cou = energy_res_cou + energy_tmp
    
                    ! update contribution from aos orbital a
@@ -1309,14 +1323,16 @@ contains
    
           end do
        end do
-       !$OMP END PARALLEL DO
+       !OMP END PARALLEL DO
    
+       !TODO: REMOVE THIS, USE A COPY!!!!!!!
        ! reorder from (a,b,i,j) to (a,b,j,i)
        call tensor_reorder(ccsd_doubles,[1,2,4,3])
    
-       !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,i_eos,j,a,b,energy_tmp),&
-       !$OMP SHARED(ccsd_doubles,ccsdpt_doubles,nocc_eos,nocc_aos,nvirt_aos,MyFragment),&
-       !$OMP REDUCTION(+:energy_res_exc),REDUCTION(+:virt_contribs)
+       !TODO: REINTRODUCE OMP
+       !OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,i_eos,j,a,b,energy_tmp),&
+       !OMP SHARED(ccsd_doubles,ccsdpt_doubles,nocc_eos,nocc_aos,nvirt_aos,MyFragment),&
+       !OMP REDUCTION(+:energy_res_exc),REDUCTION(+:virt_contribs)
        do j=1,nocc_aos
           do i=1,nocc_eos
              i_eos = MyFragment%idxo(i)
@@ -1324,8 +1340,8 @@ contains
              do b=1,nvirt_aos
                 do a=1,nvirt_aos
    
-                   energy_tmp = 2.0E0_realk * ccsd_doubles%elm4(a,b,i_eos,j) &
-                                  & * ccsdpt_doubles%elm4(a,b,i_eos,j)
+                   energy_tmp = 2.0E0_realk * tensor_get_elm(ccsd_doubles,[a,b,i_eos,j]) &
+                                  & * tensor_get_elm(ccsdpt_doubles,[a,b,i_eos,j])
                    energy_res_exc = energy_res_exc - energy_tmp
    
                    ! update contribution from aos orbital a
@@ -1340,7 +1356,7 @@ contains
    
           end do
        end do
-       !$OMP END PARALLEL DO
+       !OMP END PARALLEL DO
    
        !get total fourth--order energy contribution
        MyFragment%energies(FRAGMODEL_OCCpT4) = energy_res_cou + energy_res_exc
@@ -1378,9 +1394,10 @@ contains
        energy_res_cou = 0.0E0_realk
        energy_res_exc = 0.0E0_realk
    
-       !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(a,a_eos,b,i,j,energy_tmp),&
-       !$OMP SHARED(ccsd_doubles,ccsdpt_doubles,nvirt_eos,nvirt_aos,nocc_aos,MyFragment),&
-       !$OMP REDUCTION(+:energy_res_exc),REDUCTION(+:occ_contribs)
+       !TODO: REINTRODUCE OMP
+       !OMP PARALLEL DO DEFAULT(NONE),PRIVATE(a,a_eos,b,i,j,energy_tmp),&
+       !OMP SHARED(ccsd_doubles,ccsdpt_doubles,nvirt_eos,nvirt_aos,nocc_aos,MyFragment),&
+       !OMP REDUCTION(+:energy_res_exc),REDUCTION(+:occ_contribs)
        do b=1,nvirt_aos
           do a=1,nvirt_eos
              a_eos = MyFragment%idxu(a)
@@ -1388,8 +1405,8 @@ contains
              do j=1,nocc_aos
                 do i=1,nocc_aos
    
-                   energy_tmp = 2.0E0_realk * ccsd_doubles%elm4(i,j,a_eos,b) &
-                                  & * ccsdpt_doubles%elm4(i,j,a_eos,b)
+                   energy_tmp = 2.0E0_realk * tensor_get_elm(ccsd_doubles,[i,j,a_eos,b]) &
+                                  & * tensor_get_elm(ccsdpt_doubles,[i,j,a_eos,b])
                    energy_res_exc = energy_res_exc - energy_tmp
    
                    ! update contribution from aos orbital i
@@ -1404,14 +1421,16 @@ contains
    
           end do
        end do
-       !$OMP END PARALLEL DO
+       !OMP END PARALLEL DO
    
+       !TODO: REMOVE THE TENSOR REORDER, USE A COPY INSTEAD!
        ! reorder form (j,i,a,b) to (i,j,a,b)
        call tensor_reorder(ccsd_doubles,[2,1,3,4])
    
-       !$OMP PARALLEL DO DEFAULT(NONE),PRIVATE(a,a_eos,b,i,j,energy_tmp),&
-       !$OMP SHARED(ccsd_doubles,ccsdpt_doubles,nvirt_eos,nvirt_aos,nocc_aos,MyFragment),&
-       !$OMP REDUCTION(+:energy_res_cou),REDUCTION(+:occ_contribs)
+       !TODO: REINTRODUCE OMP
+       !OMP PARALLEL DO DEFAULT(NONE),PRIVATE(a,a_eos,b,i,j,energy_tmp),&
+       !OMP SHARED(ccsd_doubles,ccsdpt_doubles,nvirt_eos,nvirt_aos,nocc_aos,MyFragment),&
+       !OMP REDUCTION(+:energy_res_cou),REDUCTION(+:occ_contribs)
        do b=1,nvirt_aos
           do a=1,nvirt_eos
              a_eos = MyFragment%idxu(a)
@@ -1419,8 +1438,8 @@ contains
              do j=1,nocc_aos
                 do i=1,nocc_aos
    
-                   energy_tmp = 4.0E0_realk * ccsd_doubles%elm4(i,j,a_eos,b) &
-                                  & * ccsdpt_doubles%elm4(i,j,a_eos,b)
+                   energy_tmp = 4.0E0_realk * tensor_get_elm(ccsd_doubles,[i,j,a_eos,b]) &
+                                  & * tensor_get_elm(ccsdpt_doubles,[i,j,a_eos,b])
                    energy_res_cou = energy_res_cou + energy_tmp
    
                    ! update contribution from aos orbital i
@@ -1435,7 +1454,7 @@ contains
    
           end do
        end do
-       !$OMP END PARALLEL DO
+       !OMP END PARALLEL DO
    
        !get total fourth--order energy contribution
        MyFragment%energies(FRAGMODEL_VIRTpT4) = energy_res_cou + energy_res_exc
@@ -1571,11 +1590,11 @@ contains
 
           ! Integrals (AI|KJ) in the order (J,A,I,K)
           dims = [nocc,nvirt,nocc,nocc]
-          call tensor_init(ovoo, dims,4,bg=use_bg_buf)
+          call tensor_init(ovoo, dims,bg=use_bg_buf)
 
           ! Integrals (AB|IC) in the order (C,B,A,I)
           dims = [nvirt,nvirt,nvirt,nocc]   
-          call tensor_ainit(vvvo,dims,4,tdims=[nvirt,nvirt,nvirt,tile_size],atype="TDAR",bg=use_bg_buf)
+          call tensor_ainit(vvvo,dims,tdim=[nvirt,nvirt,nvirt,tile_size],Ttype=TT_TiledDistributedTensor,bg=use_bg_buf)
 
           call tensor_random(ovoo)
           call tensor_random(vvvo)
@@ -1586,31 +1605,31 @@ contains
        elseif (nodtotal .eq. 1) then
 
           dims = [nocc,nvirt,nocc,nocc]
-          call tensor_init(ovoo, dims,4,bg=use_bg_buf)
+          call tensor_init(ovoo, dims,bg=use_bg_buf)
 
           dims = [nvirt,nvirt,nvirt,nocc]
-          call tensor_init(vvvo, dims,4,bg=use_bg_buf)
+          call tensor_init(vvvo, dims,bg=use_bg_buf)
 
           call tensor_random(ovoo)
           call tensor_random(vvvo)
 
-          call dscal(nvirt*nocc**3,1.0E-4_realk,ovoo%elm1,1)
-          call dscal(nocc*nvirt**3,1.0E-4_realk,vvvo%elm1,1)
+          call dscal(nvirt*nocc**3,1.0E-4_realk,ovoo%p%p,1)
+          call dscal(nocc*nvirt**3,1.0E-4_realk,vvvo%p%p,1)
 
        endif
 #else
 
        dims = [nocc,nvirt,nocc,nocc]
-       call tensor_init(ovoo, dims,4,bg=use_bg_buf)
+       call tensor_init(ovoo, dims,bg=use_bg_buf)
 
        dims = [nvirt,nvirt,nvirt,nocc]
-       call tensor_init(vvvo, dims,4,bg=use_bg_buf)
+       call tensor_init(vvvo, dims,bg=use_bg_buf)
 
        call tensor_random(ovoo)
        call tensor_random(vvvo)
 
-       call dscal(nvirt*nocc**3,1.0E-4_realk,ovoo%elm1,1)
-       call dscal(nocc*nvirt**3,1.0E-4_realk,vvvo%elm1,1)
+       call dscal(nvirt*nocc**3,1.0E-4_realk,ovoo%p%p,1)
+       call dscal(nocc*nvirt**3,1.0E-4_realk,vvvo%p%p,1)
 
 #endif
 
@@ -1647,7 +1666,7 @@ contains
 
     ! Integrals (AI|KJ) in the order (J,A,I,K)
     dims = [nocc,nvirt,nocc,nocc]
-    call tensor_init(ovoo, dims,4,bg=use_bg_buf)
+    call tensor_init(ovoo, dims,bg=use_bg_buf)
     call tensor_zero(ovoo)
 
     ! Integrals (AB|IC) in the order (C,B,A,I)
@@ -1657,7 +1676,7 @@ contains
     if (infpar%lg_nodtot .gt. 1) local = .false.
 #endif
 
-    call tensor_ainit(vvvo,dims,4,tdims=[nvirt,nvirt,nvirt,tile_size],atype="TDAR",local=local,bg=use_bg_buf)
+    call tensor_ainit(vvvo,dims,tdim=[nvirt,nvirt,nvirt,tile_size],Ttype=TT_TiledDistributedTensor,local=local,bg=use_bg_buf)
     call tensor_zero(vvvo)
 
     ! For efficiency when calling dgemm, save transposed matrices
@@ -1915,7 +1934,7 @@ contains
           call random_number(tmp1)
           call random_number(tmp2)
           call random_number(tmp3)
-          call random_number(ovoo%elm1)
+          call random_number(ovoo%p%p)
           first_round=.false.
           endif
        else
@@ -1971,7 +1990,7 @@ contains
        m = nvirt*nocc**2
        k = dimAlpha
        n = nocc
-       call dgemm('N','N',m,n,k,1.0E0_realk,tmp1,m,Cocc(AlphaStart,1),nbasis,1.0E0_realk,ovoo%elm1,m)
+       call dgemm('N','N',m,n,k,1.0E0_realk,tmp1,m,Cocc(AlphaStart,1),nbasis,1.0E0_realk,ovoo%p%p,m)
 
        ! Reorder: tmp3(B,alphaB;gammaB,A) --> tmp1(gammaB,A;B,alphaB)
        m = nvirt*dimAlpha
@@ -1990,7 +2009,7 @@ contains
 
           m = nvirt**3
           k = dimAlpha
-          total_num_tiles = vvvo%ntiles
+          total_num_tiles = tensor_get_nti(vvvo)
           tile = 0
 
           ! adapt comment to IJK scheme!!!
@@ -2003,7 +2022,7 @@ contains
 
              tile = tile + 1
 
-             call get_tile_dim(nelms,vvvo,i8*tile)
+             nelms = tensor_get_actd(vvvo,tile)
              tile_size_tmp = nelms/((i8*nvirt)*(i8*nvirt**2))
 
              n = tile_size_tmp
@@ -2046,10 +2065,11 @@ contains
                    &nel2t=int(mod(v3*tile_size_tmp,i8*MAX_SIZE_ONE_SIDED),kind=ls_mpik)
 
 
-                call lsmpi_acc(tmp2(first_el_i_block:first_el_i_block+nel2t-1),nel2t,p+first_el_i_block,dest,vvvo%wi(wi_idx))
+                call lsmpi_acc(tmp2(first_el_i_block:first_el_i_block+nel2t-1),nel2t,p+first_el_i_block,&
+                   &dest,tensor_get_win(vvvo,int(wi_idx)))
 
 #ifdef VAR_HAVE_MPI3
-                call lsmpi_win_flush(vvvo%wi(wi_idx),rank=dest,local=.true.)
+                call lsmpi_win_flush(tensor_get_win(vvvo,int(wi_idx)),rank=dest,local=.true.)
 #else
                 call tensor_unlock_win(vvvo,tile)
 #endif
@@ -2071,7 +2091,7 @@ contains
              ! for description, see mpi section above
              call dgemv('N',m,k,1.0E0_realk,tmp3,m,Cocc(AlphaStart,i),1,0.0E0_realk,tmp1,1)
 
-             call array_reorder_3d(1.0E0_realk,tmp1,nvirt,nvirt,nvirt,[3,2,1],1.0E0_realk,vvvo%elm4(:,:,:,i))
+             call array_reorder_3d(1.0E0_realk,tmp1,nvirt,nvirt,nvirt,[3,2,1],1.0E0_realk,vvvo%p%p(1+(i-1)*nvirt**3:i*nvirt**3))
 
           end do
 
@@ -2086,7 +2106,7 @@ contains
           ! for description, see mpi section above
           call dgemv('N',m,k,1.0E0_realk,tmp3,m,Cocc(AlphaStart,i),1,0.0E0_realk,tmp1,1)
 
-          call array_reorder_3d(1.0E0_realk,tmp1,nvirt,nvirt,nvirt,[3,2,1],1.0E0_realk,vvvo%elm4(:,:,:,i))
+          call array_reorder_3d(1.0E0_realk,tmp1,nvirt,nvirt,nvirt,[3,2,1],1.0E0_realk,vvvo%p%p(1+(i-1)*nvirt**3:i*nvirt**3))
 
        end do
 
@@ -2100,9 +2120,9 @@ contains
     if (infpar%lg_nodtot .gt. 1) then
 
 #ifdef VAR_PTR_RESHAPE
-       dummy2(1:(i8*nocc*nvirt)*nocc*nocc) => ovoo%elm1(:)
+       dummy2(1:(i8*nocc*nvirt)*nocc*nocc) => ovoo%p%p
 #elif defined(COMPILER_UNDERSTANDS_FORTRAN_2003)
-       call c_f_pointer(c_loc(ovoo%elm1(1)),dummy2,[(i8*nocc*nvirt)*nocc*nocc])      
+       call c_f_pointer(c_loc(ovoo%p%p(1)),dummy2,[(i8*nocc*nvirt)*nocc*nocc])      
 #else
        call lsquit("ERROR, YOUR COMPILER IS NOT F2003 COMPATIBLE",-1)
 #endif
@@ -2132,14 +2152,18 @@ contains
 #endif
 
     if(DECinfo%ccsolverskip)then
-       ats1 = vvvo%access_type
-       ats2 = ovoo%access_type
-       vvvo%access_type = AT_ALL_ACCESS
-       ovoo%access_type = AT_ALL_ACCESS
+       ats1 = tensor_get_access_type(vvvo)
+       ats2 = tensor_get_access_type(ovoo)
+#ifdef VAR_MPI
+       if( ats1 /= AT_All) call tensor_switch_access(vvvo)
+       if( ats2 /= AT_All) call tensor_switch_access(ovoo)
+#endif
        call tensor_random(vvvo)
        call tensor_random(ovoo)
-       vvvo%access_type = ats1
-       ovoo%access_type = ats2
+#ifdef VAR_MPI
+       if( ats1 /= AT_All) call tensor_switch_access(vvvo)
+       if( ats2 /= AT_All) call tensor_switch_access(ovoo)
+#endif
     endif
 
     ! free stuff
@@ -2274,11 +2298,11 @@ contains
 
           ! ooov: Integrals (AI|KJ) in the order (I,J,K,A)
           dims = [nocc,nocc,nocc,nvirt]
-          call tensor_init(ooov, dims,4,bg=use_bg_buf)
+          call tensor_init(ooov, dims,bg=use_bg_buf)
 
           ! vovv: Integrals (AB|IC) in the order (B,I,A,C)
           dims = [nvirt,nocc,nvirt,nvirt]
-          call tensor_ainit(vovv,dims,4,tdims=[nvirt,nocc,nvirt,tile_size],atype="TDAR",bg=use_bg_buf)
+          call tensor_ainit(vovv,dims,tdim=[nvirt,nocc,nvirt,tile_size],Ttype=TT_TiledDistributedTensor,bg=use_bg_buf)
 
           call tensor_random(ooov)
           call tensor_random(vovv)
@@ -2290,34 +2314,34 @@ contains
 
           ! ooov: Integrals (AI|KJ) in the order (I,J,K,A)
           dims = [nocc,nocc,nocc,nvirt]
-          call tensor_init(ooov, dims,4,bg=use_bg_buf)
+          call tensor_init(ooov, dims,bg=use_bg_buf)
 
           ! vovv: Integrals (AB|IC) in the order (B,I,A,C)
           dims = [nvirt,nocc,nvirt,nvirt]
-          call tensor_init(vovv,dims,4,bg=use_bg_buf)
+          call tensor_init(vovv,dims,bg=use_bg_buf)
 
           call tensor_random(ooov)
           call tensor_random(vovv)
 
-          call dscal(nvirt*nocc**3,1.0E-4_realk,ooov%elm1,1)
-          call dscal(nocc*nvirt**3,1.0E-4_realk,vovv%elm1,1)
+          call dscal(nvirt*nocc**3,1.0E-4_realk,ooov%p%p,1)
+          call dscal(nocc*nvirt**3,1.0E-4_realk,vovv%p%p,1)
 
        endif
 #else
 
        ! ooov: Integrals (AI|KJ) in the order (I,J,K,A)
        dims = [nocc,nocc,nocc,nvirt]
-       call tensor_init(ooov, dims,4,bg=use_bg_buf)
+       call tensor_init(ooov, dims,bg=use_bg_buf)
 
        ! vovv: Integrals (AB|IC) in the order (B,I,A,C)
        dims = [nvirt,nocc,nvirt,nvirt]
-       call tensor_init(vovv,dims,4,bg=use_bg_buf)
+       call tensor_init(vovv,dims,bg=use_bg_buf)
 
        call tensor_random(ooov)
        call tensor_random(vovv)
 
-       call dscal(nvirt*nocc**3,1.0E-4_realk,ooov%elm1,1)
-       call dscal(nocc*nvirt**3,1.0E-4_realk,vovv%elm1,1)
+       call dscal(nvirt*nocc**3,1.0E-4_realk,ooov%p%p,1)
+       call dscal(nocc*nvirt**3,1.0E-4_realk,vovv%p%p,1)
 
 #endif
 
@@ -2355,7 +2379,7 @@ contains
 
     ! ooov: Integrals (AI|KJ) in the order (I,J,K,A)
     dims = [nocc,nocc,nocc,nvirt]
-    call tensor_init(ooov, dims,4,bg=use_bg_buf)
+    call tensor_init(ooov, dims,bg=use_bg_buf)
     call tensor_zero(ooov)
 
     ! vovv: Integrals (AB|IC) in the order (B,I,A,C)
@@ -2366,7 +2390,7 @@ contains
     if (infpar%lg_nodtot .gt. 1) local  = .false.
 #endif
 
-    call tensor_ainit(vovv,dims,4,tdims=[nvirt,nocc,nvirt,tile_size],atype="TDAR",local=local,bg=use_bg_buf)
+    call tensor_ainit(vovv,dims,tdim=[nvirt,nocc,nvirt,tile_size],Ttype=TT_TiledDistributedTensor,local=local,bg=use_bg_buf)
     call tensor_zero(vovv)
 
     ! For efficiency when calling dgemm, save transposed matrices
@@ -2651,7 +2675,7 @@ contains
           m = nocc**3
           k = dimAlpha
           n = nvirt
-          call dgemm('N','N',m,n,k,1.0E0_realk,tmp3,m,Cvirt(AlphaStart,1),nbasis,1.0E0_realk,ooov%elm1,m)
+          call dgemm('N','N',m,n,k,1.0E0_realk,tmp3,m,Cvirt(AlphaStart,1),nbasis,1.0E0_realk,ooov%p%p,m)
 
           ! Reorder: tmp1(A,alphaB;gammaB,I) --> tmp2(gammaB,I;A,alphaB)
           m = nvirt*dimAlpha
@@ -2674,14 +2698,14 @@ contains
              m = nocc*nvirt**2
              k = dimAlpha
    
-             total_num_tiles = vovv%ntiles
+             total_num_tiles = tensor_get_nti(vovv)
              tile = 0
    
              do c=1,nvirt,tile_size
    
                 tile = tile + 1
    
-                call get_tile_dim(nelms,vovv,i8*tile)
+                nelms = tensor_get_actd(vovv,tile)
                 tile_size_tmp = nelms/(nocc*(i8*nvirt**2))
    
                 n = tile_size_tmp
@@ -2707,10 +2731,11 @@ contains
                       &(mod(ov2*tile_size_tmp-first_el_c_block+1,i8*MAX_SIZE_ONE_SIDED)/=0))&
                       &nel2t=int(mod(ov2*tile_size_tmp,i8*MAX_SIZE_ONE_SIDED),kind=ls_mpik)
    
-                   call lsmpi_acc(tmp2(first_el_c_block:first_el_c_block+nel2t-1),nel2t,p+first_el_c_block,dest,vovv%wi(wi_idx))
+                   call lsmpi_acc(tmp2(first_el_c_block:first_el_c_block+nel2t-1),nel2t,p+first_el_c_block,dest,&
+                      &tensor_get_win(vovv,int(wi_idx)))
 
 #ifdef VAR_HAVE_MPI3
-                   call lsmpi_win_flush(vovv%wi(wi_idx),rank=dest,local=.true.)
+                   call lsmpi_win_flush(tensor_get_win(vovv,int(wi_idx)),rank=dest,local=.true.)
 #else
                    call tensor_unlock_win(vovv,tile)
 #endif
@@ -2728,7 +2753,7 @@ contains
              m = nocc*nvirt**2
              k = dimAlpha
              n = nvirt
-             call dgemm('N','N',m,n,k,1.0E0_realk,tmp1,m,Cvirt(AlphaStart,1),nbasis,1.0E0_realk,vovv%elm1,m)
+             call dgemm('N','N',m,n,k,1.0E0_realk,tmp1,m,Cvirt(AlphaStart,1),nbasis,1.0E0_realk,vovv%p%p,m)
 
           endif
 
@@ -2737,7 +2762,7 @@ contains
           m = nocc*nvirt**2
           k = dimAlpha
           n = nvirt
-          call dgemm('N','N',m,n,k,1.0E0_realk,tmp1,m,Cvirt(AlphaStart,1),nbasis,1.0E0_realk,vovv%elm1,m)
+          call dgemm('N','N',m,n,k,1.0E0_realk,tmp1,m,Cvirt(AlphaStart,1),nbasis,1.0E0_realk,vovv%p%p,m)
 
 #endif
 
@@ -2749,9 +2774,9 @@ contains
     if (infpar%lg_nodtot .gt. 1) then
 
 #ifdef VAR_PTR_RESHAPE
-       dummy2(1:(i8*nocc*nocc)*nocc*nvirt) => ooov%elm1(:)
+       dummy2(1:(i8*nocc*nocc)*nocc*nvirt) => ooov%p%p
 #elif defined(COMPILER_UNDERSTANDS_FORTRAN_2003)
-       call c_f_pointer(c_loc(ooov%elm1(1)),dummy2,[(i8*nocc*nocc)*nocc*nvirt])
+       call c_f_pointer(c_loc(ooov%p%p(1)),dummy2,[(i8*nocc*nocc)*nocc*nvirt])
 #else
        call lsquit("ERROR, YOUR COMPILER IS NOT F2003 COMPATIBLE",-1)
 #endif
@@ -3667,17 +3692,17 @@ contains
 
           if (abc) then
 
-             call tensor_minit(vovo,[nocc,nocc,nvirt,nvirt],4,&
-                &tdims=[nocc,nocc,abc_tile_size,abc_tile_size],atype='TDAR',bg=use_bg)
-             call tensor_minit(ccsd_doubles,[nocc,nocc,nvirt,nvirt],4,&
-                &tdims=[nocc,nocc,nvirt,abc_tile_size],atype='TDAR',bg=use_bg)
+             call tensor_minit(vovo,[nocc,nocc,nvirt,nvirt],&
+                &tdim=[nocc,nocc,abc_tile_size,abc_tile_size],Ttype=TT_TiledDistributedTensor,bg=use_bg)
+             call tensor_minit(ccsd_doubles,[nocc,nocc,nvirt,nvirt],&
+                &tdim=[nocc,nocc,nvirt,abc_tile_size],Ttype=TT_TiledDistributedTensor,bg=use_bg)
 
           else
 
-             call tensor_minit(vovo,[nvirt,nvirt,nocc,nocc],4,&
-                &tdims=[nvirt,nvirt,ijk_tile_size,ijk_tile_size],atype='TDAR',bg=use_bg)
-             call tensor_minit(ccsd_doubles,[nvirt,nvirt,nocc,nocc],4,&
-                &tdims=[nvirt,nvirt,nocc,ijk_tile_size],atype='TDAR',bg=use_bg)
+             call tensor_minit(vovo,[nvirt,nvirt,nocc,nocc],&
+                &tdim=[nvirt,nvirt,ijk_tile_size,ijk_tile_size],Ttype=TT_TiledDistributedTensor,bg=use_bg)
+             call tensor_minit(ccsd_doubles,[nvirt,nvirt,nocc,nocc],&
+                &tdim=[nvirt,nvirt,nocc,ijk_tile_size],Ttype=TT_TiledDistributedTensor,bg=use_bg)
 
           endif
 
@@ -3690,39 +3715,39 @@ contains
 
           if (abc) then
 
-             call tensor_init(vovo,[nocc,nocc,nvirt,nvirt],4,bg=use_bg)
-             call tensor_init(ccsd_doubles,[nocc,nocc,nvirt,nvirt],4,bg=use_bg)
+             call tensor_init(vovo,[nocc,nocc,nvirt,nvirt],bg=use_bg)
+             call tensor_init(ccsd_doubles,[nocc,nocc,nvirt,nvirt],bg=use_bg)
 
           else
 
-             call tensor_init(vovo,[nvirt,nvirt,nocc,nocc],4,bg=use_bg)
-             call tensor_init(ccsd_doubles,[nvirt,nvirt,nocc,nocc],4,bg=use_bg)
+             call tensor_init(vovo,[nvirt,nvirt,nocc,nocc],bg=use_bg)
+             call tensor_init(ccsd_doubles,[nvirt,nvirt,nocc,nocc],bg=use_bg)
 
           endif
 
           call tensor_random(ccsd_doubles)
           call tensor_random(vovo)
-          call dscal(nocc**2*nvirt**2,1.0E-2_realk,ccsd_doubles%elm1,1)
-          call dscal(nocc**2*nvirt**2,1.0E-2_realk,vovo%elm1,1)
+          call dscal(nocc**2*nvirt**2,1.0E-2_realk,ccsd_doubles%p%p,1)
+          call dscal(nocc**2*nvirt**2,1.0E-2_realk,vovo%p%p,1)
 
        endif
 #else
        if (abc) then
 
-          call tensor_init(vovo,[nocc,nocc,nvirt,nvirt],4,bg=use_bg)
-          call tensor_init(ccsd_doubles,[nocc,nocc,nvirt,nvirt],4,bg=use_bg)
+          call tensor_init(vovo,[nocc,nocc,nvirt,nvirt],bg=use_bg)
+          call tensor_init(ccsd_doubles,[nocc,nocc,nvirt,nvirt],bg=use_bg)
 
        else
 
-          call tensor_init(vovo,[nvirt,nvirt,nocc,nocc],4)
-          call tensor_init(ccsd_doubles,[nvirt,nvirt,nocc,nocc],4)
+          call tensor_init(vovo,[nvirt,nvirt,nocc,nocc])
+          call tensor_init(ccsd_doubles,[nvirt,nvirt,nocc,nocc])
 
        endif
 
        call tensor_random(vovo)
        call tensor_random(ccsd_doubles)
-       call dscal(nocc**2*nvirt**2,1.0E-2_realk,ccsd_doubles%elm1,1)
-       call dscal(nocc**2*nvirt**2,1.0E-2_realk,vovo%elm1,1)
+       call dscal(nocc**2*nvirt**2,1.0E-2_realk,ccsd_doubles%p%p,1)
+       call dscal(nocc**2*nvirt**2,1.0E-2_realk,vovo%p%p,1)
 
 #endif
 
@@ -3733,37 +3758,43 @@ contains
 
           if (abc) then
 
-             call tensor_minit(vovo,[nocc,nocc,nvirt,nvirt],4,tdims=[nocc,nocc,abc_tile_size,abc_tile_size],atype='TDAR',bg=use_bg)
+             call tensor_minit(vovo,[nocc,nocc,nvirt,nvirt],tdim=[nocc,nocc,abc_tile_size,abc_tile_size],&
+                &Ttype=TT_TiledDistributedTensor,bg=use_bg)
              transform_bg = use_bg .and.  (mem_get_bg_buf_free()>=(i8*nocc*nocc)*nvirt*nvirt)
-             call tensor_init(tmp_tensor_1,[nocc,nocc,nvirt,nvirt],4,bg=transform_bg)
+             call tensor_init(tmp_tensor_1,[nocc,nocc,nvirt,nvirt],bg=transform_bg)
              call tensor_cp_data(vovo_in,tmp_tensor_1,order=[2,4,1,3])
-             call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,oovv=tmp_tensor_1%elm1)
+             ! FIXME: Do this with tensor_transform_basis as shown before
+             call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,oovv=tmp_tensor_1%p%p)
              call tensor_cp_data(tmp_tensor_1,vovo)
              call tensor_free(tmp_tensor_1)
-             call tensor_minit(ccsd_doubles,[nocc,nocc,nvirt,nvirt],4,tdims=[nocc,nocc,nvirt,abc_tile_size],atype='TDAR',bg=use_bg)
+             call tensor_minit(ccsd_doubles,[nocc,nocc,nvirt,nvirt],tdim=[nocc,nocc,nvirt,abc_tile_size],&
+                &Ttype=TT_TiledDistributedTensor,bg=use_bg)
              transform_bg = use_bg .and.  (mem_get_bg_buf_free()>=(i8*nocc*nocc)*nvirt*nvirt)
-             call tensor_init(tmp_tensor_2,[nocc,nocc,nvirt,nvirt],4,bg=transform_bg)
+             call tensor_init(tmp_tensor_2,[nocc,nocc,nvirt,nvirt],bg=transform_bg)
              call tensor_cp_data(ccsd_doubles_in,tmp_tensor_2,order=[2,4,3,1])
-             call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,oovv=tmp_tensor_2%elm1)
+             ! FIXME: Do this with tensor_transform_basis as shown before
+             call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,oovv=tmp_tensor_2%p%p)
              call tensor_cp_data(tmp_tensor_2,ccsd_doubles)
              call tensor_free(tmp_tensor_2)
 
           else
 
-             call tensor_minit(vovo,[nvirt,nvirt,nocc,nocc],4,&
-                &tdims=[nvirt,nvirt,ijk_tile_size,ijk_tile_size],atype='TDAR',bg=use_bg)
+             call tensor_minit(vovo,[nvirt,nvirt,nocc,nocc],&
+                &tdim=[nvirt,nvirt,ijk_tile_size,ijk_tile_size],Ttype=TT_TiledDistributedTensor,bg=use_bg)
              transform_bg = use_bg .and.  (mem_get_bg_buf_free()>=(i8*nocc*nocc)*nvirt*nvirt)
-             call tensor_init(tmp_tensor_1,[nvirt,nvirt,nocc,nocc],4,bg=transform_bg)
+             call tensor_init(tmp_tensor_1,[nvirt,nvirt,nocc,nocc],bg=transform_bg)
              call tensor_cp_data(vovo_in,tmp_tensor_1,order=[1,3,2,4])
-             call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,vvoo=tmp_tensor_1%elm1)
+             ! FIXME: Do this with tensor_transform_basis as shown before
+             call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vvoo=tmp_tensor_1%p%p)
              call tensor_cp_data(tmp_tensor_1,vovo)
              call tensor_free(tmp_tensor_1)
-             call tensor_minit(ccsd_doubles,[nvirt,nvirt,nocc,nocc],4,&
-                &tdims=[nvirt,nvirt,nocc,ijk_tile_size],atype='TDAR',bg=use_bg)
+             call tensor_minit(ccsd_doubles,[nvirt,nvirt,nocc,nocc],&
+                &tdim=[nvirt,nvirt,nocc,ijk_tile_size],Ttype=TT_TiledDistributedTensor,bg=use_bg)
              transform_bg = use_bg .and.  (mem_get_bg_buf_free()>=(i8*nocc*nocc)*nvirt*nvirt)
-             call tensor_init(tmp_tensor_2,[nvirt,nvirt,nocc,nocc],4,bg=transform_bg)
+             call tensor_init(tmp_tensor_2,[nvirt,nvirt,nocc,nocc],bg=transform_bg)
              call tensor_cp_data(ccsd_doubles_in,tmp_tensor_2,order=[1,3,4,2])
-             call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,vvoo=tmp_tensor_2%elm1)
+             ! FIXME: Do this with tensor_transform_basis as shown before
+             call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vvoo=tmp_tensor_2%p%p)
              call tensor_cp_data(tmp_tensor_2,ccsd_doubles)
              call tensor_free(tmp_tensor_2)
 
@@ -3773,21 +3804,25 @@ contains
 
           if (abc) then
 
-             call tensor_init(vovo,[nocc,nocc,nvirt,nvirt],4,bg=use_bg)
-             call array_reorder_4d(1.0E0_realk,vovo_in%elm1,nvirt,nocc,nvirt,nocc,[2,4,1,3],0.0E0_realk,vovo%elm1)
-             call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,oovv=vovo%elm1)
-             call tensor_init(ccsd_doubles,[nocc,nocc,nvirt,nvirt],4,bg=use_bg)
-             call array_reorder_4d(1.0E0_realk,ccsd_doubles_in%elm1,nvirt,nocc,nvirt,nocc,[2,4,3,1],0.0E0_realk,ccsd_doubles%elm1)
-             call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,oovv=ccsd_doubles%elm1)
+             call tensor_init(vovo,[nocc,nocc,nvirt,nvirt],bg=use_bg)
+             call array_reorder_4d(1.0E0_realk,vovo_in%p%p,nvirt,nocc,nvirt,nocc,[2,4,1,3],0.0E0_realk,vovo%p%p)
+             ! FIXME: Do this with tensor_transform_basis as shown before
+             call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,oovv=vovo%p%p)
+             call tensor_init(ccsd_doubles,[nocc,nocc,nvirt,nvirt],bg=use_bg)
+             call array_reorder_4d(1.0E0_realk,ccsd_doubles_in%p%p,nvirt,nocc,nvirt,nocc,[2,4,3,1],0.0E0_realk,ccsd_doubles%p%p)
+             ! FIXME: Do this with tensor_transform_basis as shown before
+             call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,oovv=ccsd_doubles%p%p)
 
           else
 
-             call tensor_init(vovo,[nvirt,nvirt,nocc,nocc],4,bg=use_bg)
-             call array_reorder_4d(1.0E0_realk,vovo_in%elm1,nvirt,nocc,nvirt,nocc,[1,3,2,4],0.0E0_realk,vovo%elm1)
-             call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,vvoo=vovo%elm1)
-             call tensor_init(ccsd_doubles,[nvirt,nvirt,nocc,nocc],4,bg=use_bg)
-             call array_reorder_4d(1.0E0_realk,ccsd_doubles_in%elm1,nvirt,nocc,nvirt,nocc,[1,3,4,2],0.0E0_realk,ccsd_doubles%elm1)
-             call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,vvoo=ccsd_doubles%elm1)
+             call tensor_init(vovo,[nvirt,nvirt,nocc,nocc],bg=use_bg)
+             call array_reorder_4d(1.0E0_realk,vovo_in%p%p,nvirt,nocc,nvirt,nocc,[1,3,2,4],0.0E0_realk,vovo%p%p)
+             ! FIXME: Do this with tensor_transform_basis as shown before
+             call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vvoo=vovo%p%p)
+             call tensor_init(ccsd_doubles,[nvirt,nvirt,nocc,nocc],bg=use_bg)
+             call array_reorder_4d(1.0E0_realk,ccsd_doubles_in%p%p,nvirt,nocc,nvirt,nocc,[1,3,4,2],0.0E0_realk,ccsd_doubles%p%p)
+             ! FIXME: Do this with tensor_transform_basis as shown before
+             call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vvoo=ccsd_doubles%p%p)
 
           endif
 
@@ -3795,21 +3830,25 @@ contains
 #else
        if (abc) then
 
-          call tensor_init(vovo,[nocc,nocc,nvirt,nvirt],4,bg=use_bg)
-          call array_reorder_4d(1.0E0_realk,vovo_in%elm1,nvirt,nocc,nvirt,nocc,[2,4,1,3],0.0E0_realk,vovo%elm1)
-          call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,oovv=vovo%elm1)
-          call tensor_init(ccsd_doubles,[nocc,nocc,nvirt,nvirt],4,bg=use_bg)
-          call array_reorder_4d(1.0E0_realk,ccsd_doubles_in%elm1,nvirt,nocc,nvirt,nocc,[2,4,3,1],0.0E0_realk,ccsd_doubles%elm1)
-          call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,oovv=ccsd_doubles%elm1)
+          call tensor_init(vovo,[nocc,nocc,nvirt,nvirt],bg=use_bg)
+          call array_reorder_4d(1.0E0_realk,vovo_in%p%p,nvirt,nocc,nvirt,nocc,[2,4,1,3],0.0E0_realk,vovo%p%p)
+          ! FIXME: Do this with tensor_transform_basis as shown before
+          call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,oovv=vovo%p%p)
+          call tensor_init(ccsd_doubles,[nocc,nocc,nvirt,nvirt],bg=use_bg)
+          call array_reorder_4d(1.0E0_realk,ccsd_doubles_in%p%p,nvirt,nocc,nvirt,nocc,[2,4,3,1],0.0E0_realk,ccsd_doubles%p%p)
+          ! FIXME: Do this with tensor_transform_basis as shown before
+          call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,oovv=ccsd_doubles%p%p)
 
        else
 
-          call tensor_init(vovo,[nvirt,nvirt,nocc,nocc],4,bg=use_bg)
-          call array_reorder_4d(1.0E0_realk,vovo_in%elm1,nvirt,nocc,nvirt,nocc,[1,3,2,4],0.0E0_realk,vovo%elm1)
-          call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,vvoo=vovo%elm1)
-          call tensor_init(ccsd_doubles,[nvirt,nvirt,nocc,nocc],4,bg=use_bg)
-          call array_reorder_4d(1.0E0_realk,ccsd_doubles_in%elm1,nvirt,nocc,nvirt,nocc,[1,3,4,2],0.0E0_realk,ccsd_doubles%elm1)
-          call local_can_trans(nocc,nvirt,nbasis,Uocc%elm2,Uvirt%elm2,vvoo=ccsd_doubles%elm1)
+          call tensor_init(vovo,[nvirt,nvirt,nocc,nocc],bg=use_bg)
+          call array_reorder_4d(1.0E0_realk,vovo_in%p%p,nvirt,nocc,nvirt,nocc,[1,3,2,4],0.0E0_realk,vovo%p%p)
+          ! FIXME: Do this with tensor_transform_basis as shown before
+          call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vvoo=vovo%p%p)
+          call tensor_init(ccsd_doubles,[nvirt,nvirt,nocc,nocc],bg=use_bg)
+          call array_reorder_4d(1.0E0_realk,ccsd_doubles_in%p%p,nvirt,nocc,nvirt,nocc,[1,3,4,2],0.0E0_realk,ccsd_doubles%p%p)
+          ! FIXME: Do this with tensor_transform_basis as shown before
+          call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vvoo=ccsd_doubles%p%p)
 
        endif
 #endif
@@ -3894,13 +3933,13 @@ end module ccsdpt_module
        ! init ccsd(t) singles and ccsd(t) doubles
        if (abc) then
 
-          call tensor_init(ccsdpt_t1, [nocc,nvirt],2)
-          call tensor_init(ccsdpt_t2, [nocc,nocc,nvirt,nvirt],4)
+          call tensor_init(ccsdpt_t1, [nocc,nvirt])
+          call tensor_init(ccsdpt_t2, [nocc,nocc,nvirt,nvirt])
           
        else
 
-          call tensor_init(ccsdpt_t1, [nvirt,nocc],2)
-          call tensor_init(ccsdpt_t2, [nvirt,nvirt,nocc,nocc],4)
+          call tensor_init(ccsdpt_t1, [nvirt,nocc])
+          call tensor_init(ccsdpt_t2, [nvirt,nvirt,nocc,nocc])
 
        endif
 
@@ -3909,15 +3948,15 @@ end module ccsdpt_module
        ! init ccsd singles
        if (abc) then
 
-          call tensor_init(ccsd_t1, [nocc,nvirt],2)
+          call tensor_init(ccsd_t1, [nocc,nvirt])
 
        else
 
-          call tensor_init(ccsd_t1, [nvirt,nocc],2)
+          call tensor_init(ccsd_t1, [nvirt,nocc])
 
        endif
 
-       call ls_mpibcast(ccsd_t1%elm1,nvirt*nocc,infpar%master,infpar%lg_comm)
+       call ls_mpibcast(ccsd_t1%p%p,nvirt*nocc,infpar%master,infpar%lg_comm)
 
        ccsdpt_e4 = 0.0E0_realk
        ccsdpt_e5 = 0.0E0_realk

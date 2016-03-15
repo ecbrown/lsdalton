@@ -1811,6 +1811,7 @@ contains
      integer, intent(out)     :: track_priority_list(Nfull)
      !> Orbital contribution to fock matrix
      real(realk), intent(out) :: priority_list(Nfull)
+     real(realk), pointer :: oofp(:), vvfp(:)
      real(realk), pointer :: oof(:,:), vvf(:,:)
 
      integer :: ncore, i, j, idx
@@ -1841,7 +1842,8 @@ contains
            call mem_dealloc(oof)
 #endif
         else
-           oof => MyMolecule%ooFock%elm2
+           oofp => tensor_get_data_ptr(MyMolecule%ooFock)
+           oof(1:Nfull,1:Nfull) => oofp
            ! core is excluded later
            do i=ncore+1,Nfull
               do j=1,MyFragment%noccEOS
@@ -1864,7 +1866,8 @@ contains
            call mem_dealloc(vvf)
 #endif
         else
-           vvf => MyMolecule%vvFock%elm2
+           vvfp => tensor_get_data_ptr(MyMolecule%vvFock)
+           vvf(1:Nfull,1:Nfull) => vvfp
            do i=1,Nfull
               do j=1,MyFragment%nvirtEOS
                  idx = MyFragment%virtEOSidx(j)
@@ -4100,15 +4103,15 @@ contains
     fragment%CoreMO=0.0E0_realk
 
     ! Dimensions, full molecule
-    nocc = MyMolecule%nocc
-    nvirt = MyMolecule%nvirt
-    nbasis = MyMolecule%nbasis
-    natoms = MyMolecule%natoms
+    nocc    = MyMolecule%nocc
+    nvirt   = MyMolecule%nvirt
+    nbasis  = MyMolecule%nbasis
+    natoms  = MyMolecule%natoms
     ! Dimensions, fragment
     nbasisf = fragment%nbasis
-    noccf = fragment%noccLOC
-    nvirtf = fragment%nvirtLOC
-    ncoref = fragment%ncore
+    noccf   = fragment%noccLOC
+    nvirtf  = fragment%nvirtLOC
+    ncoref  = fragment%ncore
 
 
 
@@ -4172,8 +4175,10 @@ contains
 !       call tensor_gather(1.0E0_realk,MyMolecule%Cv,0.0E0_realk,Cv,i8*nbasis*nvirt)
 !#endif
     else
-       Co => MyMolecule%Co%elm2
-       Cv => MyMolecule%Cv%elm2
+       p => tensor_get_data_ptr(MyMolecule%Co)
+       Co(1:nbasis,1:nocc)  => p
+       p => tensor_get_data_ptr(MyMolecule%Cv)
+       Cv(1:nbasis,1:nvirt) => p
     endif
 
 
@@ -4311,7 +4316,8 @@ contains
        Co => null()
        Cv => null()
 
-       fock => MyMolecule%fock%elm2
+       p => tensor_get_data_ptr(MyMolecule%fock)
+       fock(1:nbasis,1:nbasis) => p
 
     endif
 
@@ -4338,8 +4344,11 @@ contains
 
        fock => null()
 
-       oofock => MyMolecule%oofock%elm2
-       vvfock => MyMolecule%vvfock%elm2
+       p => tensor_get_data_ptr(MyMolecule%oofock)
+       oofock(1:nocc,1:nocc)   => p
+       p => tensor_get_data_ptr(MyMolecule%vvfock)
+       vvfock(1:nvirt,1:nvirt) => p
+
     endif
 
     ! adjust fock matrices in mo basis
@@ -6437,7 +6446,7 @@ contains
     type(joblist),intent(in) :: joblist1, joblist2
     !> Output joblist containing [joblist1 joblist2]
     type(joblist),intent(inout) :: joblist12
-    integer :: njobs,startidx
+    integer :: njobs,startidx,i
 
     ! Number of jobs in combined job list: Sum of original job lists
     njobs = joblist1%njobs + joblist2%njobs
@@ -6448,45 +6457,117 @@ contains
     ! ****************
 
     ! Joblist 1 --> Joblist12
-    joblist12%atom1(1:joblist1%njobs) = joblist1%atom1
-    joblist12%atom2(1:joblist1%njobs) = joblist1%atom2
-    joblist12%jobsize(1:joblist1%njobs) = joblist1%jobsize
-    joblist12%jobsdone(1:joblist1%njobs) = joblist1%jobsdone
-    joblist12%dofragopt(1:joblist1%njobs) = joblist1%dofragopt
-    joblist12%esti(1:joblist1%njobs) = joblist1%esti
-    joblist12%nslaves(1:joblist1%njobs) = joblist1%nslaves
-    joblist12%nocc(1:joblist1%njobs) = joblist1%nocc
-    joblist12%nvirt(1:joblist1%njobs) = joblist1%nvirt
-    joblist12%nbasis(1:joblist1%njobs) = joblist1%nbasis
-    joblist12%nauxbasis(1:joblist1%njobs) = joblist1%nauxbasis
-    joblist12%ntasks(1:joblist1%njobs) = joblist1%ntasks
-    joblist12%flops(1:joblist1%njobs) = joblist1%flops
-    joblist12%gpu_flops(1:joblist1%njobs) = joblist1%gpu_flops
-    joblist12%LMtime(1:joblist1%njobs) = joblist1%LMtime
-    joblist12%workt(1:joblist1%njobs) = joblist1%workt
-    joblist12%commt(1:joblist1%njobs) = joblist1%commt
-    joblist12%idlet(1:joblist1%njobs) = joblist1%idlet
+    do i=1,joblist1%njobs
+       joblist12%atom1(i) = joblist1%atom1(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%atom2(i) = joblist1%atom2(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%jobsize(i) = joblist1%jobsize(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%jobsdone(i) = joblist1%jobsdone(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%dofragopt(i) = joblist1%dofragopt(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%esti(i) = joblist1%esti(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%nslaves(i) = joblist1%nslaves(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%nocc(i) = joblist1%nocc(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%nvirt(i) = joblist1%nvirt(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%nbasis(i) = joblist1%nbasis(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%nauxbasis(i) = joblist1%nauxbasis(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%ntasks(i) = joblist1%ntasks(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%flops(i) = joblist1%flops(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%gpu_flops(i) = joblist1%gpu_flops(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%LMtime(i) = joblist1%LMtime(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%workt(i) = joblist1%workt(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%commt(i) = joblist1%commt(i)
+    enddo
+    do i=1,joblist1%njobs
+       joblist12%idlet(i) = joblist1%idlet(i)
+    enddo
 
     ! Joblist 2 --> Joblist12
-    startidx=joblist1%njobs+1
-    joblist12%atom1(startidx:njobs) = joblist2%atom1
-    joblist12%atom2(startidx:njobs) = joblist2%atom2
-    joblist12%jobsize(startidx:njobs) = joblist2%jobsize
-    joblist12%jobsdone(startidx:njobs) = joblist2%jobsdone
-    joblist12%dofragopt(startidx:njobs) = joblist2%dofragopt
-    joblist12%esti(startidx:njobs) = joblist2%esti
-    joblist12%nslaves(startidx:njobs) = joblist2%nslaves
-    joblist12%nocc(startidx:njobs) = joblist2%nocc
-    joblist12%nvirt(startidx:njobs) = joblist2%nvirt
-    joblist12%nbasis(startidx:njobs) = joblist2%nbasis
-    joblist12%nauxbasis(startidx:njobs) = joblist2%nauxbasis
-    joblist12%ntasks(startidx:njobs) = joblist2%ntasks
-    joblist12%flops(startidx:njobs) = joblist2%flops
-    joblist12%gpu_flops(startidx:njobs) = joblist2%gpu_flops
-    joblist12%LMtime(startidx:njobs) = joblist2%LMtime
-    joblist12%workt(startidx:njobs) = joblist2%workt
-    joblist12%commt(startidx:njobs) = joblist2%commt
-    joblist12%idlet(startidx:njobs) = joblist2%idlet
+    startidx=joblist1%njobs
+    do i=1,joblist2%njobs
+       joblist12%atom1(startidx+i) = joblist2%atom1(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%atom2(startidx+i) = joblist2%atom2(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%jobsize(startidx+i) = joblist2%jobsize(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%jobsdone(startidx+i) = joblist2%jobsdone(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%dofragopt(startidx+i) = joblist2%dofragopt(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%esti(startidx+i) = joblist2%esti(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%nslaves(startidx+i) = joblist2%nslaves(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%nocc(startidx+i) = joblist2%nocc(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%nvirt(startidx+i) = joblist2%nvirt(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%nbasis(startidx+i) = joblist2%nbasis(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%nauxbasis(startidx+i) = joblist2%nauxbasis(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%ntasks(startidx+i) = joblist2%ntasks(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%flops(startidx+i) = joblist2%flops(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%gpu_flops(startidx+i) = joblist2%gpu_flops(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%LMtime(startidx+i) = joblist2%LMtime(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%workt(startidx+i) = joblist2%workt(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%commt(startidx+i) = joblist2%commt(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%idlet(startidx+i) = joblist2%idlet(i)
+    enddo
 
   end subroutine concatenate_joblists
 
@@ -6810,13 +6891,19 @@ contains
        end do
     ENDIF
     ! No jobs have been done
-    jobs%jobsdone=.false.
+    do i=1,size(jobs%jobsdone)
+       jobs%jobsdone(i)=.false.
+    enddo
 
     ! Not fragment opt.
-    jobs%dofragopt=.false.
+    do i=1,size(jobs%dofragopt)
+       jobs%dofragopt(i)=.false.
+    enddo
 
     ! Estimated fragments?
-    jobs%esti=esti
+    do i=1,size(jobs%esti)
+       jobs%esti(i)=esti
+    enddo
 
     ! Clean up
     call mem_dealloc(atom1)
@@ -7032,24 +7119,57 @@ contains
 
     ! Set the first "nold" job in new job list to be identical to old job list
     ! ************************************************************************
-    jobs%atom1(1:nold) = oldjobs%atom1(1:nold)
-    jobs%atom2(1:nold) = oldjobs%atom2(1:nold)
-    jobs%jobsize(1:nold) = oldjobs%jobsize(1:nold)
-    jobs%jobsdone(1:nold) = oldjobs%jobsdone(1:nold)
-    jobs%dofragopt(1:nold) = oldjobs%dofragopt(1:nold)
-    jobs%esti(1:nold) = oldjobs%esti(1:nold)
-    jobs%nslaves(1:nold) = oldjobs%nslaves(1:nold)
-    jobs%nocc(1:nold) = oldjobs%nocc(1:nold)
-    jobs%nvirt(1:nold) = oldjobs%nvirt(1:nold)
-    jobs%nbasis(1:nold) = oldjobs%nbasis(1:nold)
-    jobs%ntasks(1:nold) = oldjobs%ntasks(1:nold)
-    jobs%flops(1:nold) = oldjobs%flops(1:nold)
-    jobs%gpu_flops(1:nold) = oldjobs%gpu_flops(1:nold)
-    jobs%LMtime(1:nold) = oldjobs%LMtime(1:nold)
-    jobs%workt(1:nold) = oldjobs%workt(1:nold)
-    jobs%commt(1:nold) = oldjobs%commt(1:nold)
-    jobs%idlet(1:nold) = oldjobs%idlet(1:nold)
-
+    do i=1,nold
+       jobs%atom1(i) = oldjobs%atom1(i)
+    enddo
+    do i=1,nold
+       jobs%atom2(i) = oldjobs%atom2(i)
+    enddo
+    do i=1,nold
+       jobs%jobsize(i) = oldjobs%jobsize(i)
+    enddo
+    do i=1,nold
+       jobs%jobsdone(i) = oldjobs%jobsdone(i)
+    enddo
+    do i=1,nold
+       jobs%dofragopt(i) = oldjobs%dofragopt(i)
+    enddo
+    do i=1,nold
+       jobs%esti(i) = oldjobs%esti(i)
+    enddo
+    do i=1,nold
+       jobs%nslaves(i) = oldjobs%nslaves(i)
+    enddo
+    do i=1,nold
+       jobs%nocc(i) = oldjobs%nocc(i)
+    enddo
+    do i=1,nold
+       jobs%nvirt(i) = oldjobs%nvirt(i)
+    enddo
+    do i=1,nold
+       jobs%nbasis(i) = oldjobs%nbasis(i)
+    enddo
+    do i=1,nold
+       jobs%ntasks(i) = oldjobs%ntasks(i)
+    enddo
+    do i=1,nold
+       jobs%flops(i) = oldjobs%flops(i)
+    enddo
+    do i=1,nold
+       jobs%gpu_flops(i) = oldjobs%gpu_flops(i)
+    enddo
+    do i=1,nold
+       jobs%LMtime(i) = oldjobs%LMtime(i)
+    enddo
+    do i=1,nold
+       jobs%workt(i) = oldjobs%workt(i)
+    enddo
+    do i=1,nold
+       jobs%commt(i) = oldjobs%commt(i)
+    enddo
+    do i=1,nold
+       jobs%idlet(i) = oldjobs%idlet(i)
+    enddo
 
     ! Set logical vectors with fragment orbital information
     ! *****************************************************
@@ -7215,25 +7335,58 @@ contains
     ! Init new job list
     call init_joblist(jobs%njobs,jobscopy)
 
-
     ! Copy old job list information
-    jobscopy%atom1     = jobs%atom1
-    jobscopy%atom2     = jobs%atom2
-    jobscopy%jobsize   = jobs%jobsize
-    jobscopy%jobsdone  = jobs%jobsdone
-    jobscopy%dofragopt = jobs%dofragopt
-    jobscopy%esti      = jobs%esti
-    jobscopy%nslaves   = jobs%nslaves
-    jobscopy%nocc      = jobs%nocc
-    jobscopy%nvirt    = jobs%nvirt
-    jobscopy%nbasis    = jobs%nbasis
-    jobscopy%ntasks    = jobs%ntasks
-    jobscopy%flops     = jobs%flops
-    jobscopy%gpu_flops = jobs%gpu_flops
-    jobscopy%LMtime    = jobs%LMtime
-    jobscopy%workt     = jobs%workt
-    jobscopy%commt     = jobs%commt
-    jobscopy%idlet     = jobs%idlet
+    do i=1,jobs%njobs
+       jobscopy%atom1(i) = jobs%atom1(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%atom2(i) = jobs%atom2(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%jobsize(i) = jobs%jobsize(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%jobsdone(i) = jobs%jobsdone(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%dofragopt(i) = jobs%dofragopt(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%esti(i)   = jobs%esti(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%nslaves(i)  = jobs%nslaves(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%nocc(i)  = jobs%nocc(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%nvirt(i)  = jobs%nvirt(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%nbasis(i)  = jobs%nbasis(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%ntasks(i)  = jobs%ntasks(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%flops(i)    = jobs%flops(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%gpu_flops(i) = jobs%gpu_flops(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%LMtime(i)  = jobs%LMtime(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%workt(i)   = jobs%workt(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%commt(i)   = jobs%commt(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%idlet(i)    = jobs%idlet(i)
+    enddo
 
   end subroutine copy_joblist
 
@@ -7876,6 +8029,7 @@ contains
     type(decfrag),intent(inout) :: MyFragment
     type(tensor) :: t2oEOS, t2vEOS
     integer :: noEOS, nvEOS
+    real(realk), pointer :: toE(:), tvE(:)
 
     noEOS = MyFragment%noccEOS
     nvEOS = MyFragment%nvirtEOS
@@ -7897,7 +8051,9 @@ contains
     case(1)
        ! Construct density matrix based only on EOS amplitudes
        call tensor_extract_eos_indices(t2,noEOS,nvEOS,MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2oEOS,tensor_virtEOS=t2vEOS)
-       call calculate_MP2corrdens_EOS(MyFragment,t2oEOS=t2oEOS%elm4,t2vEOS=t2vEOS%elm4)
+       toE => tensor_get_data_ptr(t2oEOS)
+       tvE => tensor_get_data_ptr(t2vEOS)
+       call calculate_MP2corrdens_EOS(MyFragment,t2oEOS=toE,t2vEOS=tvE)
 
        call tensor_free(t2oEOS)
        call tensor_free(t2vEOS)
@@ -7929,7 +8085,9 @@ contains
     !> MyFragment%occmat and MyFragment%virtmat, respectively.
     type(decfrag),intent(inout) :: MyFragment
     !> Doubles amplitudes (in EOS) stored as (a,i,b,j)
-    real(realk),intent(in), optional :: t2(:,:,:,:),t2oEOS(:,:,:,:),t2vEOS(:,:,:,:)
+    real(realk),intent(in), optional :: t2(MyFragment%nvirtAOS,MyFragment%noccAOS,MyFragment%nvirtAOS,MyFragment%noccAOS)
+    real(realk),intent(in), optional :: t2oEOS(MyFragment%nvirtAOS,MyFragment%noccEOS,MyFragment%nvirtAOS,MyFragment%noccEOS)
+    real(realk),intent(in), optional :: t2vEOS(MyFragment%nvirtEOS,MyFragment%noccAOS,MyFragment%nvirtEOS,MyFragment%noccAOS)
     integer :: i,j,k,a,b,c,ax,bx,ix,jx,oEOS,vEOS,oAOS,vAOS
     real(realk),parameter :: i2 = -2.0E0_realk
     real(realk),parameter :: i4 = 4.0E0_realk

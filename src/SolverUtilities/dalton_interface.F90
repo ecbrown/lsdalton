@@ -52,6 +52,14 @@ MODULE dal_interface
 #endif
    use IchorErimoduleHost
 
+!WARNING "USE MODULE" STATEMENTS must be here NOT in the subroutines
+!Therefor I moved these use statements. TK 
+#ifdef HAS_PCMSOLVER
+   use pcm_config
+   use pcm_linrsp, only: pcm_OITasc_mep 
+   use pcm_scf, only: pcm_scf_driver
+#endif
+
 INTERFACE di_GET_GbDs
 	MODULE PROCEDURE di_GET_GbDsSingle, di_GET_GbDsArray
 END INTERFACE
@@ -1309,7 +1317,7 @@ CONTAINS
       real(realk),parameter :: CS10=1E-10_REALK,CS11=1E-11_REALK,CS12=1E-12_REALK  
       real(realk),parameter :: CS13=1E-13_REALK,CS14=1E-14_REALK,CS15=1E-15_REALK  
       logical :: CS_screenSAVE, PS_screenSAVE, OE_screenSAVE, PARI_screenSAVE
-      logical :: OD_screenSAVE, MBIE_screenSAVE,SAVEReCalcGab
+      logical :: OD_screenSAVE, MBIE_screenSAVE,SAVEReCalcGab, QQR_screenSAVE
       character :: intspec(5)
       intspec(1) = 'R'
       intspec(2) = 'R'
@@ -1328,6 +1336,7 @@ CONTAINS
       PARI_screenSAVE = setting%scheme%PARI_screen
       OD_screenSAVE = setting%scheme%OD_screen
       MBIE_screenSAVE = setting%scheme%MBIE_screen
+      QQR_screenSAVE = setting%scheme%QQR_screen
 
       setting%scheme%CS_screen = .FALSE.
       setting%scheme%PS_screen = .FALSE.
@@ -1335,6 +1344,7 @@ CONTAINS
       setting%scheme%PARI_screen = .FALSE.
       setting%scheme%OD_screen = .FALSE.
       setting%scheme%MBIE_screen = .FALSE.
+      setting%scheme%QQR_screen = .FALSE.
       call mem_alloc(integrals,nbast,nbast,nbast,nbast)
       call II_get_4center_eri(LUPRI,LUERR,setting,integrals,&
            & nbast,nbast,nbast,nbast,intspec)
@@ -1362,6 +1372,7 @@ CONTAINS
       setting%scheme%PARI_screen = .FALSE.
       setting%scheme%OD_screen = .FALSE.
       setting%scheme%MBIE_screen = .FALSE.
+      setting%scheme%QQR_screen = .FALSE.
       !WARNING the screening integrals have been calculated using OD screening
       !so we need to recalc the screening matrix
 !      SAVEReCalcGab=setting%scheme%ReCalcGab
@@ -1407,6 +1418,7 @@ CONTAINS
       setting%scheme%PARI_screen = .FALSE.
       setting%scheme%OD_screen = .FALSE.
       setting%scheme%MBIE_screen = .FALSE.
+      setting%scheme%QQR_screen = .FALSE.
 !      setting%scheme%ReCalcGab = .TRUE.
       DO I=7,15,3
          THR=CS(I)         
@@ -1448,6 +1460,7 @@ CONTAINS
       setting%scheme%PARI_screen = .TRUE.
       setting%scheme%OD_screen = .TRUE.
       setting%scheme%MBIE_screen = .FALSE.
+      setting%scheme%QQR_screen = .FALSE.
 !      setting%scheme%ReCalcGab = .TRUE.
       DO I=7,15,3
          THR=CS(I)         
@@ -1487,6 +1500,7 @@ CONTAINS
       setting%scheme%PARI_screen = PARI_screenSAVE 
       setting%scheme%OD_screen = OD_screenSAVE  
       setting%scheme%MBIE_screen = MBIE_screenSAVE
+      setting%scheme%QQR_screen = QQR_screenSAVE
       setting%scheme%threshold = thresholdSAVE
 !      setting%scheme%ReCalcGab = SAVEReCalcGab
       call mem_dealloc(integrals)
@@ -1833,10 +1847,6 @@ CONTAINS
    ! WE have to go through the interface to dalton before the fock
    ! evaluator learns how to handle arbitrary-type arrays.
    ! ===================================================================
-#ifdef HAS_PCMSOLVER
-   use pcm_config
-   use pcm_scf, only: pcm_scf_driver
-#endif
       IMPLICIT NONE
       integer, INTENT(IN)         :: ndmat, lupri,luerr
       TYPE(Matrix), INTENT(IN)    :: H1, D(ndmat)
@@ -2106,10 +2116,6 @@ CONTAINS
     !> \param Dmat  The Density matrix
      SUBROUTINE di_GET_GbDs_and_XC_linrsp_Array(GbDs,Gxc,lupri,luerr,&
                         & Bmat,nBmat,nbast,Dmat,do_dft,setting)
-#ifdef HAS_PCMSOLVER
-   use pcm_config
-   use pcm_linrsp, only: pcm_OITasc_mep 
-#endif
         IMPLICIT NONE
         INTEGER, intent(in)           :: lupri,luerr,nBmat,nbast
         TYPE(LSsetting),intent(inout), optional :: setting
