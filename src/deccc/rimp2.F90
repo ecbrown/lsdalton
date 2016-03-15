@@ -5132,23 +5132,47 @@ subroutine PerformAuxReduction(MyFragment)
 
 end subroutine PerformAuxReduction
 
+!> \brief Construct the W(alpha,beta) matrix used in the Auxiliary Reduction procedure
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut,&
      & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf,UseGPU,&
      & async_id,cublas_handle)
   implicit none
-  integer,intent(in) :: nbasisAux,nLaplace,nvirt,noccOut,mynum,numnodes,NBA
-  logical,intent(in) :: CollaborateWithSlaves,use_bg_buf
+  !> number of auxiliary basis functions
+  integer,intent(in) :: nbasisAux
+  !> number of laplace quadrature points 
+  integer,intent(in) :: nLaplace
+  !> number of virtual orbitals
+  integer,intent(in) :: nvirt
+  !> number of occupied orbitals
+  integer,intent(in) :: noccOut
+  !> rank of MPI process
+  integer,intent(in) :: mynum
+  !> number of nodes 
+  integer,intent(in) :: numnodes
+  !> number of auxiliary basis functions assigned to this node
+  integer,intent(in) :: NBA
+  !> Should the master collaborate with slaves?
+  logical,intent(in) :: CollaborateWithSlaves
+  !> Should the background buffer be used?
+  logical,intent(in) :: use_bg_buf
+  !> The modified fitting coefficients (include laplace transform)
   real(realk),intent(in) :: Ctmp2(NBA*nvirt*noccOut*nLaplace)
+  !> The standard fitting coefficients 
   real(realk),intent(in) :: Calpha3(NBA*nvirt*noccOut)
+  !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: Walphabeta(nbasisAux*nbasisAux*nLaplace)
+  !> Use the GPU ? 
   logical,intent(in) :: UseGPU
+  !> cublas handle for use with GPU
   type(c_ptr),intent(in) :: cublas_handle
+  !> async id for use with GPU
 #ifdef VAR_OPENACC
-   integer(kind=acc_handle_kind),intent(in) :: async_id
+  integer(kind=acc_handle_kind),intent(in) :: async_id
 #else
-   integer,intent(in) :: async_id
+  integer,intent(in) :: async_id
 #endif
-
   !local variables
   integer :: nAuxMPI(numnodes),AuxMPIstartMy,iAuxMPIextraMy
   integer :: AuxMPIstartMPI,iAuxMPIextraMPI,inode,nbuf1
@@ -5231,6 +5255,9 @@ subroutine ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut
   ENDIF
 end subroutine ConstructWalphabetaAuxRed
 
+!> \brief Add partial MPI W(alpha,beta) block to full W(alpha,beta) (own block)
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine PlugWtmpIntoWfullOwn(Wtmp,NBA,nLaplace,Walphabeta,nbasisAux,AuxMPIstartMy,iAuxMPIextraMy)
 implicit none
 integer,intent(in) :: NBA,nLaplace,nbasisAux,AuxMPIstartMy,iAuxMPIextraMy
@@ -5282,6 +5309,9 @@ ELSE
 ENDIF
 end subroutine PlugWtmpIntoWfullOwn
 
+!> \brief Add partial MPI W(alpha,beta) block to full W(alpha,beta)
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine PlugWtmpIntoWfullMPI(Wtmp,NBA,NBAmpi,nLaplace,Walphabeta,nbasisAux,&
      & AuxMPIstartMy,iAuxMPIextraMy,AuxMPIstartMPI,iAuxMPIextraMPI)
 implicit none
@@ -5381,19 +5411,35 @@ ELSE
 ENDIF
 end subroutine PlugWtmpIntoWfullMPI
 
+!> \brief Construct the W(alpha,beta) matrix used in the Auxiliary Reduction procedure (no MPI) 
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine ConstructWalphabetaAuxRedOwn(Wtmp,NBA,nLaplace,nvirt,nocc,&
      & Ctmp2,Calpha3,UseGPU,async_id,cublas_handle)
   implicit none
-  integer,intent(in) :: NBA,nLaplace,nvirt,nocc
+  !> number of auxiliary basis functions assigned to this node
+  integer,intent(in) :: NBA
+  !> number of laplace quadrature points 
+  integer,intent(in) :: nLaplace
+  !> number of virtual orbitals
+  integer,intent(in) :: nvirt
+  !> number of occupied orbitals
+  integer,intent(in) :: nocc
+  !> The modified fitting coefficients (include laplace transform)
   real(realk),intent(in) :: Ctmp2(NBA*nvirt*nocc*nLaplace)
+  !> The standard fitting coefficients 
   real(realk),intent(in) :: Calpha3(NBA*nvirt*nocc)
+  !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: Wtmp(NBA*NBA*nLaplace)
+  !> Use the GPU ? 
   logical,intent(in)     :: UseGPU
+  !> cublas handle for use with GPU
   type(c_ptr),intent(in) :: cublas_handle
+  !> async id for use with GPU
 #ifdef VAR_OPENACC
-   integer(kind=acc_handle_kind),intent(in) :: async_id
+  integer(kind=acc_handle_kind),intent(in) :: async_id
 #else
-   integer,intent(in) :: async_id
+  integer,intent(in) :: async_id
 #endif
 !debug
 !  real(realk),intent(in) :: Ctmp2(NBA,nvirt*nocc,nLaplace)
@@ -5425,15 +5471,33 @@ subroutine ConstructWalphabetaAuxRedOwn(Wtmp,NBA,nLaplace,nvirt,nocc,&
 
 end subroutine ConstructWalphabetaAuxRedOwn
 
+!> \brief Construct the W(alpha,beta) matrix used in the Auxiliary Reduction procedure (MPI) 
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine ConstructWalphabetaAuxRedMPI(Wtmp,NBA,nLaplace,nvirt,nocc,&
      & Ctmp2,Cmpi,NBAmpi,UseGPU,async_id,cublas_handle)
   implicit none
-  integer,intent(in) :: NBA,nLaplace,nvirt,nocc,NBAmpi
+  !> number of auxiliary basis functions assigned to this node
+  integer,intent(in) :: NBA
+  !> number of laplace quadrature points 
+  integer,intent(in) :: nLaplace
+  !> number of virtual orbitals
+  integer,intent(in) :: nvirt
+  !> number of occupied orbitals
+  integer,intent(in) :: nocc
+  !> number of auxiliary basis functions recieved from another rank
+  integer,intent(in) :: NBAmpi
+  !> The modified fitting coefficients (include laplace transform)
   real(realk),intent(in) :: Ctmp2(NBA*nvirt*nocc*nLaplace)
+  !> The standard fitting coefficients recieved from another rank
   real(realk),intent(in) :: Cmpi(NBAmpi*nvirt*nocc)
+  !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: Wtmp(NBA*NBAmpi*nLaplace)
+  !> Use the GPU ? 
   logical,intent(in)     :: UseGPU
+  !> cublas handle for use with GPU
   type(c_ptr),intent(in) :: cublas_handle
+  !> async id for use with GPU
 #ifdef VAR_OPENACC
   integer(kind=acc_handle_kind),intent(in) :: async_id
 #else
@@ -5463,7 +5527,9 @@ subroutine ConstructWalphabetaAuxRedMPI(Wtmp,NBA,nLaplace,nvirt,nocc,&
   !$acc exit data copyout(Wtmp) if(UseGPU) 
 end subroutine ConstructWalphabetaAuxRedMPI
 
-!E(alpha,beta) = W(alpha,beta,l)*W(alpha,beta,l)
+!> \brief E(alpha,beta) = sum_l W(alpha,beta,l)*W(alpha,beta,l)*weight(l)
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine ConstructEalphabetaAuxRed(Ealphabeta,Walphabeta,NBA,nLaplace,LaplaceW)
   implicit none
   integer,intent(in) :: NBA,nLaplace
@@ -5481,6 +5547,9 @@ subroutine ConstructEalphabetaAuxRed(Ealphabeta,Walphabeta,NBA,nLaplace,LaplaceW
   !$OMP END PARALLEL DO
 end subroutine ConstructEalphabetaAuxRed
 
+!> \brief E(beta) = sum_alpha E(alpha,beta)
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine ConstructEalphaAuxRed(Ealpha,Ealphabeta,nbasisAux)
   implicit none
   integer,intent(in) :: nbasisAux
@@ -5500,6 +5569,9 @@ subroutine ConstructEalphaAuxRed(Ealpha,Ealphabeta,nbasisAux)
   !$OMP END PARALLEL DO
 end subroutine ConstructEalphaAuxRed
 
+!> \brief Find important auxiliary functions
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine FindnImportantAux(EalphaIndex,Ealphabeta,nbasisAux,nImportantAux)
   implicit none
   integer,intent(in) :: nbasisAux
@@ -5530,6 +5602,9 @@ subroutine FindnImportantAux(EalphaIndex,Ealphabeta,nbasisAux,nImportantAux)
   nImportantAux = nbasisAux-j
 end subroutine FindnImportantAux
 
+!> \brief Ensure that a full shell of basis functions(think px,py,pz) is kept if 1 function in shell is kept(like py).
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine AddAuxToCompleteShells(ls,auxbasis_idx,nImportantAux,EalphaIndex,nbasisAux)
   implicit none
   TYPE(LSITEM)       :: LS
