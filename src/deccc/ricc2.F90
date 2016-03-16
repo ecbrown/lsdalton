@@ -48,7 +48,7 @@ contains
 !> \author Pablo Baudin
 !> \date   Nov. 2015
 subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
-      & MyLsItem,first,ecorr)
+      & lsit,first,ecorr)
 
    implicit none
 
@@ -69,7 +69,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    !> transformation matrices for t1-transformed integrals
    real(realk), intent(in) :: xv(nb,nv),yo(nb,no)
    !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: MyLsItem
+   type(lsitem), intent(inout) :: lsit
    !> First iteration
    logical, intent(in) :: first
 
@@ -80,7 +80,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    !  ---------------
    !
    !> 3-center integral array
-   real(realk), pointer :: Bxa(:), Boo(:), Bvo(:), Bov(:)
+   real(realk), pointer :: Boo(:), Bvo(:), Bov(:)
    integer :: nx, nm, nbx
 
    ! MPI stuff
@@ -105,7 +105,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    call time_start_phase(PHASE_INIT,twall=ttot)
 
    dbg = .false.
-   nx = mylsitem%input%molecule%nbastAUX
+   nx = lsit%input%molecule%nbastAUX
    nm = no + nv
 
    ! Set MPI related info
@@ -135,7 +135,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
       call ls_mpi_buffer(cv,nb,nv,infpar%master)
       call ls_mpi_buffer(xv,nb,nv,infpar%master)
       call ls_mpi_buffer(yo,nb,no,infpar%master)
-      call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
+      call mpicopy_lsitem(lsit,infpar%lg_comm)
       call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
       call ls_mpibcast(t1%p%p,i8*nv*no,infpar%master,infpar%lg_comm)
@@ -162,8 +162,8 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! Get three center integrals in MO B^Q_pi 
    ! ---------------------------------------
    !It is assumed that you can have 3*(nbasisAux/numnodes,nvirt,nocc) + nbasisAux*nbasisAux  in memory 
-   call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Bxa,Co,Cv,xv,yo,first,mylsitem)
-   !if (dbg) call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Bxa,Co,xv,yo,Cv,mylsitem)
+   call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,lsit)
+   !if (dbg) call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
 
    if (prt) then
       write(tlabel,'(a)') "RI-CC2: Get 3-center intergrals"
@@ -223,7 +223,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
    ! Get J and G contribution to residual
    ! ------------------------------------
-   call get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,Boo,Bxa,interQ,Yinter,omega1,t1tmp,w1,w2)
+   call get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,omega1,t1tmp,w1,w2,lsit)
 
    if (prt) then
       write(tlabel,'(a)') "RI-CC2: Gamma-intermediates and JG part"
@@ -269,7 +269,6 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! integral stuff
    call mem_dealloc(Boo)
    call mem_dealloc(Bov)
-   call mem_dealloc(Bxa)
 
    if (prt) then
       write(tlabel,'(a)') "RI-CC2: Total time in residual"
@@ -347,7 +346,7 @@ end subroutine get_ricc2_mem
 ! Similar to get_ricc2_residual
 ! Based on J. Chem. Phys., 113, 5154, (2000)
 subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
-      & excit,mylsitem,first,t1fock)
+      & excit,lsit,first,t1fock)
 
    implicit none
 
@@ -372,7 +371,7 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    !> trial excitation energy
    real(realk), intent(in) :: excit
    !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: MyLsItem
+   type(lsitem), intent(inout) :: lsit
    !> First iteration
    logical, intent(in) :: first
    !> AO t1-transformed fock matrix
@@ -382,7 +381,7 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    !  ---------------
    !
    !> 3-center integral array
-   real(realk), pointer :: Bxa(:), Boo(:), Bvo(:), Bov(:)
+   real(realk), pointer :: Boo(:), Bvo(:), Bov(:)
    real(realk), pointer :: Bv_obar(:), Bvbar_o(:)
    integer :: nx, nm, nbx
 
@@ -419,7 +418,7 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    dbg = .false.
    dbg2 = .false.
    pl = DECinfo%PL
-   nx = mylsitem%input%molecule%nbastAUX
+   nx = lsit%input%molecule%nbastAUX
    nm = no + nv
    nbx = nx
 
@@ -474,10 +473,10 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Bxa,Co,Cv,xv,yo,first,mylsitem)
-   if (dbg2) call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Bxa,Co,xv,yo,Cv,mylsitem)
+   call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,lsit)
+   if (dbg2) call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
 
-   call get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,mylsitem)
+   call get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,lsit)
 
    if (pl>0) then
       write(tlabel,'(a)') "RI-CC2-RX: Get 3-center intergrals"
@@ -610,7 +609,7 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
 
    ! sigma J and G contribution
    ! --------------------------
-   call get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,Boo,Bxa,interQ,Yinter,sigma1,b1tmp,w1,w2)
+   call get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,sigma1,b1tmp,w1,w2,lsit)
 
    if (dbg) then
       write(DECinfo%output,'(//,a,/)') "linear transformed vector JG"
@@ -666,7 +665,6 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    call mem_dealloc(Bvo)
    call mem_dealloc(Boo)
    call mem_dealloc(Bov)
-   call mem_dealloc(Bxa)
    call mem_dealloc(Bv_obar)
    call mem_dealloc(Bvbar_o)
 
@@ -688,7 +686,7 @@ end subroutine get_ricc2_right_transfo
 !
 !> \author Pablo Baudin
 !> \date   Feb. 2016
-subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,mylsitem,first)
+subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
 
    implicit none
 
@@ -707,7 +705,7 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,mylsitem,first)
    !> canonical MO coefficients 
    real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
    !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: MyLsItem
+   type(lsitem), intent(inout) :: lsit
    !> First iteration
    logical, intent(in) :: first
 
@@ -749,7 +747,7 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,mylsitem,first)
    ! DBG 
    dbg = .false.
    dbg2 = .false.
-   nx = mylsitem%input%molecule%nbastAUX
+   nx = lsit%input%molecule%nbastAUX
    nm = no + nv
 
    ! print timings?
@@ -782,7 +780,7 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,mylsitem,first)
       call ls_mpi_buffer(evir,nv,infpar%master)
       call ls_mpi_buffer(co,nb,no,infpar%master)
       call ls_mpi_buffer(cv,nb,nv,infpar%master)
-      call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
+      call mpicopy_lsitem(lsit,infpar%lg_comm)
       call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
       call ls_mpibcast(b1%p%p,i8*nv*no,infpar%master,infpar%lg_comm)
@@ -815,7 +813,7 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,mylsitem,first)
       call mem_alloc(VPQ,nx*nx)
       call mat_init(identity,nb,nb)
       call mat_identity(identity)
-      call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
+      call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
          & slaves,identity%elms,nb,identity%elms,nb,myrank,nnodes,Bint,nbx,VPQ, &
          & create_VPQ,intspec,.false.)
       call mat_free(identity)
@@ -969,7 +967,7 @@ end subroutine get_riccs_transfo
 ! outside.
 !
 ! FIXME: We should calculate C^P_alpha,beta only once and then transform it.
-subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Bxa,Co,Cv,xv,yo,first,mylsitem)
+subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,lsit)
 
    implicit none
 
@@ -986,7 +984,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Bxa,Co,Cv,xv,yo,fi
    ! Batch dimension of Boo and Bvo on auxiliary set (output)
    integer, intent(inout) :: nbx
    !> three center integrals (allocated inside the routine)
-   real(realk), pointer, intent(inout) :: Boo(:), Bvo(:), Bov(:), Bxa(:)
+   real(realk), pointer, intent(inout) :: Boo(:), Bvo(:), Bov(:)
    !> transformation matrices for t1-transformed integrals
    real(realk), intent(in) :: xv(nb,nv), yo(nb,no)
    !> canonical MO coefficients
@@ -994,7 +992,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Bxa,Co,Cv,xv,yo,fi
    !> First iteration
    logical, intent(in) :: first
    !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: MyLsItem
+   type(lsitem), intent(inout) :: lsit
 
    !> Local variables
    real(realk), pointer :: xp(:,:), Bpo(:), VPQ(:)
@@ -1045,7 +1043,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Bxa,Co,Cv,xv,yo,fi
 
    ! Get Bpo[Q,~p,~j] and divide it into Bvo[Q,~a,~j] and Boo[Q,i,~j]
    ! ----------------------------------------------------------------
-   call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
+   call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
       & slaves,xp,nm,yo,no,myrank,nnodes,Bpo,nbx,VPQ, &
       & create_VPQ,intspec,.false.)
    create_VPQ = .false. ! VPQ has been calculated
@@ -1068,20 +1066,10 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Bxa,Co,Cv,xv,yo,fi
    ! DEBUGGING 
    !print *, "RICC2 DEBUGGING REMOVE BEFORE COMMIT!!!"
    call mem_dealloc(Boo)
-   call build_CalphaMO2(myLSitem,.true.,nb,nb,nx,DECinfo%output,.false., &
+   call build_CalphaMO2(lsit,.true.,nb,nb,nx,DECinfo%output,.false., &
       & .false.,co,no,yo,no,myrank,nnodes,Boo,nbatchx,VPQ, &
       & create_VPQ,intspec,.false.)
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!1
-
-
-   ! Get Bxa[Q,beta,~a] (the canonical order is [Q,~a,beta])
-   ! -------------------------------------------------------
-   call mat_init(identity,nb,nb)
-   call mat_identity(identity)
-   call build_CalphaMO2(myLSitem,.true.,nb,nb,nx,DECinfo%output,.false., &
-      & .false.,identity%elms,nb,xv,nv,myrank,nnodes,Bxa,nbatchx,VPQ, &
-      & create_VPQ,intspec,.false.)
-   call mat_free(identity)
 
 
    ! Get Bov[Q,i,a]
@@ -1094,7 +1082,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Bxa,Co,Cv,xv,yo,fi
    if (first) then 
 
       ! calculate integral
-      call build_CalphaMO2(myLSitem,.true.,nb,nb,nx,DECinfo%output,.false., &
+      call build_CalphaMO2(lsit,.true.,nb,nb,nx,DECinfo%output,.false., &
          & .false.,Co,no,Cv,nv,myrank,nnodes,Bov,nbatchx,VPQ, &
          & create_VPQ,intspec,.false.)
 
@@ -1132,7 +1120,7 @@ end subroutine get_ricc2_integrals
 !
 ! All integrals are allocated during this routine and needs to be deallocated
 ! outside.
-subroutine get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,mylsitem)
+subroutine get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,lsit)
 
    implicit none
 
@@ -1153,7 +1141,7 @@ subroutine get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,m
    !> transformation matrices for b1-transformed integrals
    real(realk), intent(in) :: xbv(nb,nv), ybo(nb,no)
    !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: MyLsItem
+   type(lsitem), intent(inout) :: lsit
 
    !> Local variables
    real(realk), pointer :: VPQ(:)
@@ -1189,12 +1177,12 @@ subroutine get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,m
    create_VPQ = .true.  ! on first call we calculate VPQ and get it back
    call mem_alloc(VPQ,nx*nx)
 
-   call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
+   call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
       & .false.,xv,nv,ybo,no,myrank,nnodes,Bv_obar,nbatchx,VPQ, &
       & create_VPQ,intspec,.false.)
 
    create_VPQ = .false.
-   call build_CalphaMO2(myLSitem,master,nb,nb,nx,DECinfo%output,.false., &
+   call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
       & .false.,xbv,nv,yo,no,myrank,nnodes,Bvbar_o,nbatchx,VPQ, &
       & create_VPQ,intspec,.false.)
 
@@ -1585,19 +1573,24 @@ end subroutine get_Yinter_and_I_contribution
 !> \date   Nov. 2015
 !
 ! Memory requirment for working arrays:
-!   dummy  = max(nx*nb*no)
 !   w1size = max(nx*no*nv, no*nb, nx*nb*no)
-!   w2size = max(nx*no*nb)
-subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,Boo,Bxa,interQ,Yinter,vector,x1,w1,w2)
+!   w2size = nx*no*nb
+!
+! Extra arrays allocated in here:
+!   VPQ = nx*nx
+!   Bxa = nx*nb*nv [batched over beta (nb)]
+!   dummy = nx*nb*no
+subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
+      & vector,x1,w1,w2,lsit)
 
    implicit none
 
-   !> orbital dimentions
-   integer, intent(in) :: nx, nb, no, nv 
+   !> orbital dimensions
+   integer, intent(in) :: nx, nb, no, nv
    !> transformation matrices
-   real(realk), intent(in) :: yo(nb,no), Cv(nb,nv)
+   real(realk), intent(in) :: yo(nb,no), Cv(nb,nv), xv(nb,nv)
    !> 3-center MO integrals
-   real(realk), intent(in) :: Boo(nx*no*no), Bxa(nx*nb*nv)
+   real(realk), intent(in) :: Boo(nx*no*no)
    !> I intermediates (B*x)
    real(realk), intent(in) :: interQ(nx)
    !> Y intermediates
@@ -1608,50 +1601,163 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,Boo,Bxa,interQ,Yinter,vec
    real(realk), intent(in) :: x1(no,nv)
    !> working arrays
    real(realk), intent(inout) :: w1(:), w2(:)
-   real(realk), pointer :: dummy(:)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   logical :: create_VPQ
+   real(realk), pointer :: dummy(:), VPQ(:), Bxa(:)
+   integer :: nbat, bsta, bend, ibat, bd, pos
 
 
-   ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[1,3,2],0.0e0_realk,w1)
-   !
-   ! w2[Q,i;beta] <= w1[Q,i;a] Cv[beta;a]^T
-   call dgemm('n','t',nx*no,nb,nv,1.0E0_realk,w1,nx*no,Cv,nb,0.0E0_realk,w2,nx*no)
-   !
-   ! w1[i,beta] <= yo[beta,i] (reordering)
-   call array_reorder_2d(1.0e0_realk,yo,nb,no,[2,1],0.0e0_realk,w1)
-   !
-   ! TODO: Maybe DGER should replace DGEMM in next call 
-   ! w2[Q;i,beta] <= w2[Q,i,beta] + 2 interQ[Q;1] w1[1;i,beta]
-   call dgemm('n','n',nx,no*nb,1,2.0E0_realk,interQ,nx,w1,1,1.0E0_realk,w2,nx)
-   !
-   ! w1[Q,i;c] <= Boo[Q,i;k] t1[k;c]
-   ! FIXME: remove this dummy array !!!
-   call mem_alloc(dummy,nx*no*no)
-   call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,dummy)
-   call dgemm('n','n',nx*no,nv,no,1.0E0_realk,dummy,nx*no,x1,no,0.0E0_realk,w1,nx*no)
-   call mem_dealloc(dummy)
-   !
-   ! w2[Q,i;beta] <= w2[Q,i;beta] - w1[Q,i;c] Cv[beta;c]^T 
-   call dgemm('n','t',nx*no,nb,nv,-1.0E0_realk,w1,nx*no,Cv,nb,1.0E0_realk,w2,nx*no)
-   !
-   ! w1[Q,beta,i] <= w2[Q,i,beta] (reordering)
-   call array_reorder_3d(1.0e0_realk,w2,nx,no,nb,[1,3,2],0.0e0_realk,w1)
-   !
-   ! vector[a;i] <= vector[a;i] + Bxa[Q,beta;a]^T w1[Q,beta;i]
-   call dgemm('t','n',nv,no,nx*nb,1.0E0_realk,Bxa,nx*nb,w1,nx*nb,1.0E0_realk,vector%p%p,nv)
 
+   ! Batch over basis set index beta
+   ! ===============================
+   create_VPQ = .true.  ! on first call we calculate VPQ and get it back
+   call mem_alloc(VPQ,nx*nx)
+
+   !FIXME: get batch dimension
+   bdim = nb
+   nbat=(nb-1)/bdim + 1 ! number of batches
+   bd = bdim ! batch dimension
+   bsta = 1  ! starting index in full space
+   batch_beta: do ibat=1,nbat
+
+      if (ibat==nbat) bd = nb - bdim*(nbat-1) ! dimension of last batch
+      bend = bsta + bd - 1
+
+      ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
+      call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[1,3,2],0.0e0_realk,w1)
+      !
+      ! w2[Q,i;beta] <= w1[Q,i;a] Cv[beta;a]^T
+      call dgemm('n','t',nx*no,bd,nv,1.0E0_realk,w1,nx*no,Cv(bsta:bend,:),bd,0.0E0_realk,w2,nx*no)
+      !
+      ! w1[i,beta] <= yo[beta,i] (reordering)  !! here beta is full
+      call array_reorder_2d(1.0e0_realk,yo,nb,no,[2,1],0.0e0_realk,w1)
+      !
+      ! TODO: Maybe DGER should replace DGEMM in next call 
+      ! w2[Q;i,beta] <= w2[Q,i,beta] + 2 interQ[Q;1] w1[1;i,beta]
+      pos = (bsta-1)*no + 1
+      call dgemm('n','n',nx,no*bd,1,2.0E0_realk,interQ,nx,w1(pos),1,1.0E0_realk,w2,nx)
+      !
+      ! w1[Q,i;c] <= Boo[Q,i;k] t1[k;c]
+      ! FIXME: remove this dummy array !!!
+      call mem_alloc(dummy,nx*no*no)
+      call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,dummy)
+      call dgemm('n','n',nx*no,nv,no,1.0E0_realk,dummy,nx*no,x1,no,0.0E0_realk,w1,nx*no)
+      call mem_dealloc(dummy)
+      !
+      ! w2[Q,i;beta] <= w2[Q,i;beta] - w1[Q,i;c] Cv[beta;c]^T 
+      call dgemm('n','t',nx*no,bd,nv,-1.0E0_realk,w1,nx*no,Cv(bsta:bend,:),bd,1.0E0_realk,w2,nx*no)
+      !
+      ! w1[Q,beta,i] <= w2[Q,i,beta] (reordering)
+      call array_reorder_3d(1.0e0_realk,w2,nx,no,bd,[1,3,2],0.0e0_realk,w1)
+      !
+      ! Get Bxa[Q,beta,~a] (the canonical order is [Q,~a,beta]; allocated inside)
+      call get_Bxa_integral(nv,nb,nx,bd,bsta,xv,create_VPQ,VPQ,Bxa,lsit)
+      !
+      ! vector[a;i] <= vector[a;i] + Bxa[Q,beta;a]^T w1[Q,beta;i]
+      call dgemm('t','n',nv,no,nx*bd,1.0E0_realk,Bxa,nx*bd,w1,nx*bd,1.0E0_realk,vector%p%p,nv)
+
+      call mem_dealloc(Bxa)
+
+      bsta = bsta + bd
+   end do batch_beta
+
+   call mem_dealloc(VPQ)
 
 end subroutine get_J_and_G_contributions
 
 
-subroutine ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Bxa,Co,xv,yo,Cv,mylsitem)
+!> \brief:  Calculate 3-center integral Bxa[Q,beta,~a] batched over beta
+!> \author: Pablo Baudin
+!> <date:   Mar. 2016
+!
+! FIXME: not very elegant call to integral code with identity matrix
+subroutine get_Bxa_integral(nv,nb,nx,bdim,bsta,xv,create_VPQ,VPQ,Bxa,lsit)
+
+   implicit none
+
+   !> Number of virtual orbitals
+   integer, intent(in) :: nv
+   !> Number of basis functions
+   integer, intent(in) :: nb
+   !> Number of auxiliary basis functions
+   integer, intent(in) :: nx
+   !> batch dimension and first index in full number of basis functions
+   integer, intent(in) :: bdim, bsta
+   !> transformation matrices for t1-transformed integrals
+   real(realk), intent(in) :: xv(nb,nv)
+   !> two center integrals 
+   logical, intent(inout) :: create_VPQ
+   real(realk), intent(inout) :: VPQ(nx*nx)
+   !> three center integrals (allocated inside the routine)
+   real(realk), pointer, intent(inout) :: Bxa(:)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   !> Local variables
+   real(realk), pointer :: identity(:,:)
+   integer :: myrank, nnodes
+   integer :: nbatchx, i, j
+   logical :: master, slaves
+   character :: intspec(5)
+
+
+   ! Set MPI related info
+   ! --------------------
+   myrank = 0
+   nnodes = 1
+   master = .true.
+   slaves = .false. ! is there local slaves
+#ifdef VAR_MPI
+   myrank = infpar%lg_mynum
+   nnodes = infpar%lg_nodtot
+   master = (myrank == infpar%master)
+   slaves = (nnodes>1)
+#endif
+
+
+   ! Set 3-center integrals specifications
+   ! -------------------------------------
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(4) = 'C' !Coulomb Operator
+   intspec(5) = 'C' !Coulomb Operator
+
+
+   ! Get Bxa[Q,beta,~a] (the canonical order is [Q,~a,beta])
+   ! -------------------------------------------------------
+   call mem_alloc(identity,nb,bdim)
+   do i=1,nb
+      do j=1,bdim
+         if (i==(bsta+j-1)) then 
+            identity(i,j) = 1.0e0_realk
+         else
+            identity(i,j) = 0.0e0_realk
+         end if
+      end do
+   end do
+
+   call build_CalphaMO2(lsit,.true.,nb,nb,nx,DECinfo%output,.false., &
+      & .false.,identity,bdim,xv,nv,myrank,nnodes,Bxa,nbatchx,VPQ, &
+      & create_VPQ,intspec,.false.)
+
+   call mem_dealloc(identity)
+
+   create_VPQ = .false.
+
+
+end subroutine get_Bxa_integral
+
+subroutine ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
 
    implicit none
 
    integer, intent(in) :: nx,nb,no,nv
-   real(realk), intent(in) :: Boo(nx*no*no), Bvo(nx*nv*no), Bov(nx*no*nv), Bxa(nx*nb*nv)
+   real(realk), intent(in) :: Boo(nx*no*no), Bvo(nx*nv*no), Bov(nx*no*nv)
    real(realk), intent(in) :: xv(nb,nv), yo(nb,no), Co(nb,no), Cv(nb,nv)
-   type(lsitem), intent(inout) :: mylsitem
+   type(lsitem), intent(inout) :: lsit
 
    type(array2) :: l1,l2,r1,r2
    type(array4) :: gao, gmo, gri
@@ -1662,7 +1768,7 @@ subroutine ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Bxa,Co,xv,yo,Cv,myl
    dbg = .false.
    thres = 1.0E-5_realk
 
-   call get_full_eri(mylsitem,nb,gao)
+   call get_full_eri(lsit,nb,gao)
 
 
    ! check integral (o~o|o~o)
@@ -1846,7 +1952,7 @@ subroutine slaves_get_riccs_transfo()
    !> MO coefficients
    real(realk), pointer :: Co(:,:), Cv(:,:)
    !> LS item with information needed for integrals
-   type(lsitem) :: MyLsItem
+   type(lsitem) :: lsit
    !> First iteration
    logical :: first
 
@@ -1867,7 +1973,7 @@ subroutine slaves_get_riccs_transfo()
    call ls_mpi_buffer(co,nb,no,infpar%master)
    call ls_mpi_buffer(cv,nb,nv,infpar%master)
 
-   call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
+   call mpicopy_lsitem(lsit,infpar%lg_comm)
    call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
    ! initialize b1 and get it from master
@@ -1879,7 +1985,7 @@ subroutine slaves_get_riccs_transfo()
    call tensor_zero(sigma1)
 
    ! call main routine
-   call get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,mylsitem,first)
+   call get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
 
    ! deallocate slave stuff:
    call tensor_free(b1)
@@ -1888,7 +1994,7 @@ subroutine slaves_get_riccs_transfo()
    call mem_dealloc(evir)
    call mem_dealloc(co)
    call mem_dealloc(cv)
-   call ls_free(mylsitem)
+   call ls_free(lsit)
 
 end subroutine slaves_get_riccs_transfo
 
@@ -1926,7 +2032,7 @@ subroutine slaves_get_ricc2_residual()
    !> T1-transformed MO coef.
    real(realk), pointer :: xv(:,:), yo(:,:)
    !> LS item with information needed for integrals
-   type(lsitem) :: MyLsItem
+   type(lsitem) :: lsit
    !> First iteration
    logical :: first
 
@@ -1951,7 +2057,7 @@ subroutine slaves_get_ricc2_residual()
    call ls_mpi_buffer(xv,nb,nv,infpar%master)
    call ls_mpi_buffer(yo,nb,no,infpar%master)
 
-   call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
+   call mpicopy_lsitem(lsit,infpar%lg_comm)
    call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
    ! initialize b1 and get it from master
@@ -1963,7 +2069,7 @@ subroutine slaves_get_ricc2_residual()
    call tensor_zero(omega1)
 
    ! call main routine
-   call get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,co,cv,xv,yo,mylsitem,first)
+   call get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,co,cv,xv,yo,lsit,first)
 
    ! deallocate slave stuff:
    call tensor_free(t1)
@@ -1974,7 +2080,7 @@ subroutine slaves_get_ricc2_residual()
    call mem_dealloc(cv)
    call mem_dealloc(xv)
    call mem_dealloc(yo)
-   call ls_free(mylsitem)
+   call ls_free(lsit)
 
 end subroutine slaves_get_ricc2_residual
 #endif
