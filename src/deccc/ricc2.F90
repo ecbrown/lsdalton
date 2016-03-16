@@ -236,11 +236,14 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! Get full residual (H contribution)
    ! ----------------------------------
    !
-   ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
+   ! w1[~a,Q,k] <= Yinter[Q,~a,k] (reordering)
    call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
-
-   ! Omega1[a;i] <= Omega1[a;i] - w1[a;Q,k] Boo[Q,k;i]
-   call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,Boo,nx*no,1.0E0_realk,Omega1%p%p,nv)
+   !
+   ! w2[Q,k,~i] <= Boo[Q,~i,k] (reordering)
+   call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
+   !
+   ! Omega1[a;i] <= Omega1[a;i] - w1[~a;Q,k] w2[Q,k,~i]
+   call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,Omega1%p%p,nv)
 
    do a=1,nv
       do i=1,no
@@ -631,8 +634,12 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
    call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
 
-   ! sigma1[a;i] <= sigma1[a;i] - w1[a;Q,k] Boo[Q,k;i]
-   call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,Boo,nx*no,1.0E0_realk,sigma1%p%p,nv)
+   ! w2[Q,k,~i] <= Boo[Q,~i,k] (reordering)
+   call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
+   !
+   ! sigma1[a;i] <= sigma1[a;i] - w1[~a;Q,k] w2[Q,k,~i]
+   call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,sigma1%p%p,nv)
+
 
    if (dbg) then
       write(DECinfo%output,'(//,a,/)') "linear transformed vector H"
@@ -995,8 +1002,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
    type(lsitem), intent(inout) :: lsit
 
    !> Local variables
-   real(realk), pointer :: xp(:,:), Bpo(:), VPQ(:)
-   type(matrix) :: identity
+   real(realk), pointer :: VPQ(:)
    integer :: myrank, nnodes
    integer :: nbatchx
    integer :: i,ii,jj
@@ -1022,13 +1028,6 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
 #endif
 
 
-   ! Get combined t1-transformation matrices
-   ! ---------------------------------------
-   call mem_alloc(xp,nb,nm,'RI-CC2: xp')
-   xp(:,1:no) = Co
-   xp(:,1+no:nm) = xv
-
-
    ! Set 3-center integrals specifications
    ! -------------------------------------
    intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
@@ -1041,35 +1040,19 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
    call mem_alloc(VPQ,nx*nx)
 
 
-   ! Get Bpo[Q,~p,~j] and divide it into Bvo[Q,~a,~j] and Boo[Q,i,~j]
-   ! ----------------------------------------------------------------
+   ! Get Bvo[Q,~a,~j]
+   ! ----------------
    call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
-      & slaves,xp,nm,yo,no,myrank,nnodes,Bpo,nbx,VPQ, &
+      & slaves,xv,nv,yo,no,myrank,nnodes,Bvo,nbx,VPQ, &
       & create_VPQ,intspec,.false.)
    create_VPQ = .false. ! VPQ has been calculated
-   call mem_dealloc(xp)
-   call mem_alloc(Boo,nbx*no*no,'RI-CC2: Boo')
-   call mem_alloc(Bvo,nbx*nv*no,'RI-CC2: Bvo')
-   do i=1,no
-      ii = (i-1)*nbx*no
-      jj = (i-1)*nbx*nm
-      Boo(1+ii : ii+nbx*no) = Bpo(1+jj : jj+nbx*no)
-    
-      ii = (i-1)*nbx*nv
-      jj = nbx*no + (i-1)*nbx*nm
-      Bvo(1+ii : ii+nbx*nv) = Bpo(1+jj : jj+nbx*nv)
-   end do
-   call mem_dealloc(Bpo)
 
 
-   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!1
-   ! DEBUGGING 
-   !print *, "RICC2 DEBUGGING REMOVE BEFORE COMMIT!!!"
-   call mem_dealloc(Boo)
+   ! Get Boo[Q,i,~j] ordered as Boo[Q,~j,i]
+   ! --------------------------------------
    call build_CalphaMO2(lsit,.true.,nb,nb,nx,DECinfo%output,.false., &
-      & .false.,co,no,yo,no,myrank,nnodes,Boo,nbatchx,VPQ, &
+      & .false.,yo,no,co,no,myrank,nnodes,Boo,nbatchx,VPQ, &
       & create_VPQ,intspec,.false.)
-   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!1
 
 
    ! Get Bov[Q,i,a]
@@ -1579,7 +1562,6 @@ end subroutine get_Yinter_and_I_contribution
 ! Extra arrays allocated in here:
 !   VPQ = nx*nx
 !   Bxa = nx*nb*nv [batched over beta (nb)]
-!   dummy = nx*nb*no
 subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
       & vector,x1,w1,w2,lsit)
 
@@ -1605,8 +1587,8 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
    type(lsitem), intent(inout) :: lsit
 
    logical :: create_VPQ
-   real(realk), pointer :: dummy(:), VPQ(:), Bxa(:)
-   integer :: nbat, bsta, bend, ibat, bd, pos
+   real(realk), pointer :: VPQ(:), Bxa(:)
+   integer :: nbat, bsta, bend, ibat, bd, pos, bdim
 
 
 
@@ -1639,12 +1621,8 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
       pos = (bsta-1)*no + 1
       call dgemm('n','n',nx,no*bd,1,2.0E0_realk,interQ,nx,w1(pos),1,1.0E0_realk,w2,nx)
       !
-      ! w1[Q,i;c] <= Boo[Q,i;k] t1[k;c]
-      ! FIXME: remove this dummy array !!!
-      call mem_alloc(dummy,nx*no*no)
-      call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,dummy)
-      call dgemm('n','n',nx*no,nv,no,1.0E0_realk,dummy,nx*no,x1,no,0.0E0_realk,w1,nx*no)
-      call mem_dealloc(dummy)
+      ! w1[Q,i;c] <= Boo[Q,~i;k] t1[k;c]
+      call dgemm('n','n',nx*no,nv,no,1.0E0_realk,Boo,nx*no,x1,no,0.0E0_realk,w1,nx*no)
       !
       ! w2[Q,i;beta] <= w2[Q,i;beta] - w1[Q,i;c] Cv[beta;c]^T 
       call dgemm('n','t',nx*no,bd,nv,-1.0E0_realk,w1,nx*no,Cv(bsta:bend,:),bd,1.0E0_realk,w2,nx*no)
