@@ -148,7 +148,6 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
    ! t1tmp[i,a] <= t1[a,i] (reordering)
    ! ----------------------------------
-   if (first) call tensor_zero(t1)
    call mem_alloc(t1tmp,no,nv,'RI-CC2: t1tmp')
    call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
 
@@ -156,7 +155,6 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
       write(tlabel,'(a)') "RI-CC2: Initialization"
       call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
    end if
-
 
 
    ! Get three center integrals in MO B^Q_pi 
@@ -175,7 +173,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! Allocate working arrays and find out batch size
    ! -----------------------------------------------
    call get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,.false.)
-   print *,"RI-CC2: bdim, nbatch",bdim, (no-1)/bdim + 1
+   if (first) print *,"RI-CC2: bdim, nbatch",bdim, (no-1)/bdim + 1
    call tensor_init(Yinter,[nv,no,nx])
    call tensor_zero(Yinter)
    call mem_alloc(interQ,nx,'RI-CC2: interQ')
@@ -211,6 +209,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
       & ecorr=ecorr,t1=t1tmp,Bov=Bov,Yinter=Yinter)
    end if
    call mem_dealloc(Bvo)
+   call mem_dealloc(Bov)
 
 
    if (prt) then
@@ -271,7 +270,6 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
    ! integral stuff
    call mem_dealloc(Boo)
-   call mem_dealloc(Bov)
 
    if (prt) then
       write(tlabel,'(a)') "RI-CC2: Total time in residual"
@@ -327,9 +325,9 @@ subroutine get_ricc2_mem(nx,nb,no,nv,bdim,w1size,w2size,mem,rsp)
 
    integer :: nbites
 
-   w1size = max(nx*no*no, nv*bdim*nv*no, nv*no*nx, no*nv, nx*no*nv, no*nb, nx*nb*no)
+   w1size = max(nx*no*no, nv*bdim*nv*no, nv*no*nx, no*nv, nx*no*nv, no*nb, nx*bdim*no)
    if (rsp) w1size = max(w1size, nb*nv, nv*nx*no, nb*no, no*nx*nv)
-   w2size = max(nx*no*no, nv*bdim*nv*no, nx*no*nb)
+   w2size = max(nx*no*no, nv*bdim*nv*no, nx*no*bdim)
 
    ! Y intermediates, interQ, fov + arrays
    nbites = nv*no*nx + nx + no*nv + w1size + w2size
@@ -490,7 +488,7 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    ! Allocate working arrays and find out batch size
    ! -----------------------------------------------
    call get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,.true.)
-   print *,"RI-CC2-RX: bdim, nbatch",bdim, (no-1)/bdim + 1
+   if (first) print *,"RI-CC2-RX: bdim, nbatch",bdim, (no-1)/bdim + 1
    call tensor_init(Yinter,[nv,no,nx])
    call tensor_zero(Yinter)
    call mem_alloc(interQ,nx,'RI-CC2-RX: interQ')
@@ -564,9 +562,6 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    end if
 
 
-
-
-
    ! Get 0 contribution to linear transformed vector
    ! -----------------------------------------------
    !
@@ -595,6 +590,10 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    ! -------------------------------------
    call get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,tfov,eocc,evir,sigma1, &
       & w1,w2,job=4,Bov=Bov,Bv_obar=Bv_obar,Bvbar_o=Bvbar_o,Yinter=Yinter,excit=excit)
+   call mem_dealloc(Bvo)
+   call mem_dealloc(Bov)
+   call mem_dealloc(Bv_obar)
+   call mem_dealloc(Bvbar_o)
 
    if (dbg) then
       !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after I.2 part:")
@@ -667,13 +666,7 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    call mem_dealloc(bfov)
    call mem_dealloc(xbv)
    call mem_dealloc(ybo)
-
-   ! integral stuff
-   call mem_dealloc(Bvo)
    call mem_dealloc(Boo)
-   call mem_dealloc(Bov)
-   call mem_dealloc(Bv_obar)
-   call mem_dealloc(Bvbar_o)
 
    if (pl>0) then
       write(tlabel,'(a)') "RI-CC2-RX: Total time in residual"
@@ -1502,18 +1495,6 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
          ! Yinter[P;a,I] <= w1[b,j;P]^T w2[a,I:b,j]^T
          pos1=1+(bsta-1)*nx*nv
          call dgemm('t','t',nx,nv*bd,nv*no,1.0E0_realk,w1,nv*no,w2,nv*bd,0.0E0_realk,Yinter%p%p(pos1),nx)
-         !
-         ! Store on disk
-         !funit = -1
-         !if (job=4) then 
-         !   filen = "ricc2_YBint.restart"
-         !else
-         !   filen = "ricc2_YTint.restart"
-         !end if
-         !call lsopen(funit,filen,'unknown','unformatted')
-         !write(funit) Yinter%p%p
-         !call lsclose(funit,'KEEP')
-         !print *, "Yes"
       end if
 
 
@@ -1556,8 +1537,8 @@ end subroutine get_Yinter_and_I_contribution
 !> \date   Nov. 2015
 !
 ! Memory requirment for working arrays:
-!   w1size = max(nx*no*nv, no*nb, nx*nb*no)
-!   w2size = nx*no*nb
+!   w1size = max(nx*no*nv, nx*bdim*no)
+!   w2size = nx*no*bdim
 subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
       & vector,x1,w1,w2,lsit)
 
