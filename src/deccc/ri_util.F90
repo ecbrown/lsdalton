@@ -58,38 +58,38 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   implicit none
 !> The LSitem that contains info about Basis, Molecule, etc. 
   type(lsitem), intent(inout) :: mylsitem
-!> The 1. dim of the array Calpha(NBA,nvirt,nocc) (intent OUT) roughly NBA=nbasisAux/numnodes
-  integer,intent(inout) :: NBA
-!> The 2. dimensions of the transformation matrices Cvirt(nbasis1,nvirt)
-  integer,intent(in) :: nvirt
-!> The 2. dimensions of the transformation matrices Cocc(nbasis2,nocc)
-  integer,intent(in) :: nocc
-!> The dimensions of the transformation matrices Cvirt(nbasis,1nvirt), ..
-  integer,intent(in) :: nbasisAux
-!> The logical unit number for printing 
-  integer,intent(in) :: LUPRI
+!> is this the master rank?
+  logical,intent(in) :: master
 !> The 1. dimension of the transformation matrices Cvirt(nbasis1,nvirt)
   integer,intent(in) :: nbasis1
 !> The 1. dimension of the transformation matrices Cocc(nbasis2,nocc)
   integer,intent(in) :: nbasis2
-!> The rank of the process (Master and Slaves all call this subroutine)
-  integer,intent(in) :: mynum
-!> The number of nodes in the communicator 
-  integer,intent(in) :: numnodes
-!> is this the master rank?
-  logical,intent(in) :: master
+!> Total number of auxiliary basis functions
+  integer,intent(in) :: nbasisAux
+!> The logical unit number for printing 
+  integer,intent(in) :: LUPRI
 !> Should the timings be printed ? 
   logical,intent(in) :: FORCEPRINT
 !> are the local slaves ? 
   logical,intent(in) :: CollaborateWithSlaves
-!> Should the decompositon matrix be computed (or is it provided as input)
-  logical,intent(in) :: AlphaBetaDecompCreate
-!> The decompositon matrix (P|Q)^(-1/2)
-  real(realk),intent(inout) :: AlphaBetaDecomp(nbasisAux,nbasisAux)
 !> The transformation matrices
   real(realk),intent(in) :: Cvirt(nbasis1,nvirt),Cocc(nbasis2,nocc)
+!> The 2. dimensions of the transformation matrices Cvirt(nbasis1,nvirt)
+  integer,intent(in) :: nvirt
+!> The 2. dimensions of the transformation matrices Cocc(nbasis2,nocc)
+  integer,intent(in) :: nocc
+!> The rank of the process (Master and Slaves all call this subroutine)
+  integer,intent(in) :: mynum
+!> The number of nodes in the communicator 
+  integer,intent(in) :: numnodes
 !> The output matrix Calpha(NBA,nvirt,nocc) WARNING this will allocated in this routine
   real(realk),pointer :: Calpha(:)
+!> The 1. dim of the array Calpha(NBA,nvirt,nocc) (intent OUT) roughly NBA=nbasisAux/numnodes
+  integer,intent(inout) :: NBA
+!> The decompositon matrix (P|Q)^(-1/2)
+  real(realk),intent(inout) :: AlphaBetaDecomp(nbasisAux,nbasisAux)
+!> Should the decompositon matrix be computed (or is it provided as input)
+  logical,intent(in) :: AlphaBetaDecompCreate
 !> AO int spec usually ('D','R','R','C','C') = (Aux,nbasis,nbasis) using Coulomb operator for Decomp and Int
   character,intent(in) :: intspec(5) 
 !> Use background buffer ? 
