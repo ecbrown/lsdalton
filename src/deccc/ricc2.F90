@@ -1558,10 +1558,6 @@ end subroutine get_Yinter_and_I_contribution
 ! Memory requirment for working arrays:
 !   w1size = max(nx*no*nv, no*nb, nx*nb*no)
 !   w2size = nx*no*nb
-!
-! Extra arrays allocated in here:
-!   VPQ = nx*nx
-!   Bxa = nx*nb*nv [batched over beta (nb)]
 subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
       & vector,x1,w1,w2,lsit)
 
@@ -1589,19 +1585,46 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
    logical :: create_VPQ
    real(realk), pointer :: VPQ(:), Bxa(:)
    integer :: nbat, bsta, bend, ibat, bd, pos, bdim
+   integer :: bmax, w1size, w2size
+   real(realk) :: factor, free_mem, mem
 
 
+   ! Get batch size for beta index
+   ! -----------------------------
+   !
+   ! working arrays are already allocated:
+   w1size = size(w1)
+   w2size = size(w2)
+   bmax = max(w1size/(nx*no), w2size/(nx*no), nb)
 
-   ! Batch over basis set index beta
-   ! ===============================
-   create_VPQ = .true.  ! on first call we calculate VPQ and get it back
-   call mem_alloc(VPQ,nx*nx)
+   ! It is assumed that you can allocate 3*(nx*bdim*nv) + bdim*nb + nx*nx in memory
+   call get_currently_available_memory(free_mem)
+   factor = 0.9_realk
+   bdim = 1
+   mem = (3*nx*bdim*nv + bdim*nb + nx*nx)*8.0e-9_realk ! in GB
 
-   !FIXME: get batch dimension
-   bdim = nb
+   if (mem >= factor*free_mem) then
+      write(DECinfo%output,*) "Available memory: ",factor*free_mem," GB"
+      write(DECinfo%output,*) "Required memory : ",mem," GB"
+      call lsquit("Not enough memory in get_J_and_G_contributions",DECinfo%output)
+   end if
+   
+   do while (mem < factor*free_mem)
+      bdim = bdim + 1
+      mem = (3*nx*bdim*nv + bdim*nb + nx*nx)*8.0e-9_realk ! in GB
+      if (bdim >= bmax) exit
+   end do
+
    nbat=(nb-1)/bdim + 1 ! number of batches
    bd = bdim ! batch dimension
    bsta = 1  ! starting index in full space
+
+   create_VPQ = .true.  ! on first call we calculate VPQ and get it back
+   call mem_alloc(VPQ,nx*nx)
+
+
+   ! Batch over basis set index beta
+   ! -------------------------------
    batch_beta: do ibat=1,nbat
 
       if (ibat==nbat) bd = nb - bdim*(nbat-1) ! dimension of last batch
