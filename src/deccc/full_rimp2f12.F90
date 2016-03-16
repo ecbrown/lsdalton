@@ -174,7 +174,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
    real(realk),pointer :: Cv(:,:)
    integer,parameter :: nTerms = 30
    logical :: ComputeTerm(nTerms)
-   logical :: bg
+   logical :: bg,TensorTiling3C
    real(realk) :: RestartBuffer(nTerms)
 #ifdef VAR_MPI
    real(realk) :: lsmpibufferRIF12(nTerms)
@@ -187,7 +187,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
    MP2_energy = f12_energy
    f12_energy = 0.0E0_realk
    use_bg_buf = .FALSE.
-
+   TensorTiling3C = .FALSE.
    lupri = DECinfo%output
 #ifdef VAR_TIME
    FORCEPRINT = .TRUE.
@@ -421,7 +421,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
          !Unique: CalphaF(NBA,nocc,nocc) Changed to Cfull nocv for CCSDF12 !!!!
          call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,FORCEPRINT, &
               & wakeslaves,Co,nocc,Cfull,nocv,mynum,numnodesstd,CalphaF,NBA,ABdecompF,&
-              & ABdecompCreateF,intspec,use_bg_buf)
+              & ABdecompCreateF,intspec,use_bg_buf,TensorTiling3C)
          call mem_dealloc(ABdecompF)
          ABdecompCreateF = .FALSE.
          
@@ -479,7 +479,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
          !Unique: CalphaX(NBA,nocc,nocc)
          call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
               & FORCEPRINT,wakeslaves,Co,nocc,Co,nocc,&
-              & mynum,numnodesstd,CalphaX,NBA,ABdecompX,ABdecompCreateX,intspec,use_bg_buf)
+              & mynum,numnodesstd,CalphaX,NBA,ABdecompX,ABdecompCreateX,&
+              & intspec,use_bg_buf,TensorTiling3C)
          ABdecompCreateX = .FALSE.
          
          !perform this suborutine on the GPU (async)  - you do not need to wait for the results
@@ -537,7 +538,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
 
       call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
       & FORCEPRINT,wakeslaves,Co,nocc,Cfull,nocv,&
-      & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+      & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,&
+      & use_bg_buf,TensorTiling3C)
 
       ABdecompCreateR = .FALSE.
 
@@ -548,7 +550,11 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
    IF(wakeslaves)THEN
       nbuf1=numnodes
       call mem_alloc(nAuxMPI,nbuf1)
-      call BuildnAuxMPIUsedRI(nAux,numnodesstd,nAuxMPI)  
+      IF(TensorTiling3C)THEN
+         call lsquit('TensorTiling3C not implemented',-1)
+      ELSE
+         call BuildnAuxMPIUsedRI(nAux,numnodesstd,nAuxMPI)  
+      ENDIF
    ELSE
       nbuf1 = 1
       call mem_alloc(nAuxMPI,nbuf1)
@@ -581,7 +587,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
          !Unique: CalphaD(NBA,nocc,nocc)
          call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
               & FORCEPRINT,wakeslaves,Co,nocc,Co,nocc,&
-              & mynum,numnodesstd,CalphaD,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+              & mynum,numnodesstd,CalphaD,NBA,ABdecompR,ABdecompCreateR,&
+              & intspec,use_bg_buf,TensorTiling3C)
          
          !Build the U matrix in Eq. 88 of J Comput Chem 32: 2492–2513, 2011
          call mem_alloc(Umat,nAux,nAux)
@@ -597,7 +604,12 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
          !CalphaD(NBA,nocc,nocc) = -0.5*CalphaD(NBA,nocc,nocc) + Loop_NBA2 Umat(NBA,NBA2)*CalphaR(NBA2,nocc,nocc)
          !Where NBA is the Auxiliary assigned to this node, while NBA2 can be assigned to another node
          IF(wakeslaves)THEN
-            call BuildnAuxMPIUsedRIinfo(nAux,numnodesstd,mynum,AuxMPIstartMy,iAuxMPIextraMy)
+            IF(TensorTiling3C)THEN
+               call lsquit('TensorTiling3C not implemented',-1)
+            ELSE
+               call BuildnAuxMPIUsedRIinfo(nAux,numnodesstd,mynum,&
+                    & AuxMPIstartMy,iAuxMPIextraMy)
+            ENDIF
             DO inode = 1,numnodes
                nbuf1 = nAuxMPI(inode)
                NBA2 = nAuxMPI(inode)
@@ -608,7 +620,12 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
                ELSE
                   factor = 1.0E0_realk
                ENDIF
-               call BuildnAuxMPIUsedRIinfo(nAux,numnodesstd,inode-1,AuxMPIstartMPI,iAuxMPIextraMPI)
+               IF(TensorTiling3C)THEN
+                  call lsquit('TensorTiling3C not implemented',-1)
+               ELSE
+                  call BuildnAuxMPIUsedRIinfo(nAux,numnodesstd,inode-1,&
+                       & AuxMPIstartMPI,iAuxMPIextraMPI)
+               ENDIF
                IF(use_bg_buf)THEN
                   call mem_pseudo_alloc(UmatTmp,NBA*i8,NBA2*i8)
                ELSE
@@ -709,7 +726,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
          !Unique: CalphaX(NBA,nocc,nocc) IF(NaturalLinearScalingF12TermsX1)
          call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
               & FORCEPRINT,wakeslaves,Co,nocc,Co,nocc,&
-              & mynum,numnodesstd,CalphaX,NBA,ABdecompX,ABdecompCreateX,intspec,use_bg_buf)
+              & mynum,numnodesstd,CalphaX,NBA,ABdecompX,ABdecompCreateX,&
+              & intspec,use_bg_buf,TensorTiling3C)
          ABdecompCreateX = .FALSE.
       ENDIF
       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
@@ -720,7 +738,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
       !Unique: CalphaXcabsAO(NBA,nocc,ncabsAO) 
       call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
            & FORCEPRINT,wakeslaves,Co,nocc,mymolecule%CMO_RI,ncabsAO,&
-           & mynum,numnodesstd,CalphaXcabsAO,NBA,ABdecompX,ABdecompCreateX,intspec,use_bg_buf)
+           & mynum,numnodesstd,CalphaXcabsAO,NBA,ABdecompX,ABdecompCreateX,&
+           & intspec,use_bg_buf,TensorTiling3C)
       call ContractOne4CenterF12IntegralsRI_B2B3(nBA,nocc,ncabsAO,CalphaXcabsAO,CalphaX,&
            & hJir%elms,1.0E0_realk,EB2,EB3)
       call mem_dealloc(CalphaXcabsAO)
@@ -794,7 +813,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
       !Unique: CalphaG(NBA,nocv,nocc)
       call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
            & FORCEPRINT,wakeslaves,Cfull,nocv,Co,nocc,&
-           & mynum,numnodesstd,CalphaG,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+           & mynum,numnodesstd,CalphaG,NBA,ABdecompG,ABdecompCreateG,&
+           & intspec,use_bg_buf,TensorTiling3C)
       ABdecompCreateG = .FALSE.
    ENDIF
 
@@ -920,7 +940,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
       !Unique: CalphaGcabsMO(NBA,nocc,ncabsMO)
       call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
            & FORCEPRINT,wakeslaves,Co,nocc,MyMolecule%CMO_CABS,ncabsMO,& !Changed to Cfull due to CCSD
-           & mynum,numnodesstd,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+           & mynum,numnodesstd,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,&
+           & intspec,use_bg_buf,TensorTiling3C)
    ENDIF
 
    IF(DECinfo%F12Ccoupling)THEN 
@@ -1031,7 +1052,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
       !Unique: CalphaRcabsMO(NBA,nocc,ncabsMO)
       call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
            & FORCEPRINT,wakeslaves,Cfull,nocv,MyMolecule%CMO_CABS,ncabsMO,& !Changed to Cfull due to CCSDF12 !!!
-           & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+           & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,&
+           & intspec,use_bg_buf,TensorTiling3C)
 
       call LSTIMER('START FULLRIMP2 F12:EV3V4',TS2,TE2,DECinfo%output,ForcePrint)
 #ifdef VAR_MPI 
@@ -1337,7 +1359,7 @@ endif
       call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
            & FORCEPRINT,wakeslaves,Co,nocc,mymolecule%CMO_RI,ncabsAO,&
            & mynum,numnodesstd,CalphaGcabsAO,NBA,ABdecompG,&
-           & ABdecompCreateG,intspec,use_bg_buf)
+           & ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
       ENDIF
    !==============================================================
    !=  B4: (ir|f12|jt)Kst(ir|f12|js)      (r,s,t=CabsAO)         =
@@ -1638,7 +1660,7 @@ endif
        ABdecompCreateF = .TRUE.
        call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,FORCEPRINT, &
        & wakeslaves,Co,nocc,Cfull,nocv,mynum,numnodesstd,CalphaF,NBA,ABdecompF,&
-       & ABdecompCreateF,intspec,use_bg_buf)
+       & ABdecompCreateF,intspec,use_bg_buf,TensorTiling3C)
        call mem_dealloc(ABdecompF)
        ABdecompCreateF = .FALSE.
 
@@ -1671,7 +1693,8 @@ endif
 
        call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
        & FORCEPRINT,wakeslaves,Cfull,nocv,Cfull,nocv,&
-       & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+       & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,&
+       & intspec,use_bg_buf,TensorTiling3C)
        ABdecompCreateR = .FALSE.
        call mem_dealloc(ABdecompR)
 
@@ -1685,7 +1708,8 @@ endif
        !Unique: CalphaG(NBA,nocv,nocc)
        call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
        & FORCEPRINT,wakeslaves,Co,nocc,Cfull,nocv,&
-       & mynum,numnodesstd,CalphaG,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+       & mynum,numnodesstd,CalphaG,NBA,ABdecompG,ABdecompCreateG,&
+       & intspec,use_bg_buf,TensorTiling3C)
        ABdecompCreateG = .FALSE.
        call mem_dealloc(ABdecompG)
        
@@ -1754,7 +1778,8 @@ endif
        !Unique: CalphaRcabsMO(NBA,ncabsMO,nocc)
        call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
        & FORCEPRINT,wakeslaves,Cfull,nocv,MyMolecule%CMO_CABS,ncabsMO,&
-       & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+       & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,&
+       & intspec,use_bg_buf,TensorTiling3C)
        call mem_dealloc(ABdecompR)
 
        call mem_alloc(ABdecompG,nAux,nAux)
@@ -1767,7 +1792,8 @@ endif
        !Unique: CalphaGcabsMO(NBA,nocc,ncabsMO)
        call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
        & FORCEPRINT,wakeslaves,Co,nocc,MyMolecule%CMO_CABS,ncabsMO,& 
-       & mynum,numnodesstd,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+       & mynum,numnodesstd,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,&
+       & intspec,use_bg_buf,TensorTiling3C)
        ABdecompCreateG = .FALSE.
        call mem_dealloc(ABdecompG)
 

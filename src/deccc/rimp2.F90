@@ -163,7 +163,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    integer(kind=long) :: incremChaIn,incremLogIn,incremDPIn,incremIntegerIn
    integer :: noccOut,nvirtOut,MaxOccSize,offsetO,offsetV2,offsetO2
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
-   logical :: use_bg_buf,PerformLaplace
+   logical :: use_bg_buf,PerformLaplace,TensorTiling3C
    integer(kind=ls_mpik)  :: request5,request6
    real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem
    integer(kind=long) :: nSize,nsize1,nsize2,nsize3,nsize4,nbasisAux8
@@ -311,6 +311,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    end if
    ! Initialize stuff
 
+   TensorTiling3C = .FALSE.
    natoms = MyFragment%natoms
    nbasis = MyFragment%nbasis
    nocc = MyFragment%noccAOS        ! occupied AOS (only valence for frozen core)
@@ -859,7 +860,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       intspec(5) = 'C' !Coulomb Operator
       call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
          & FORCEPRINT,CollaborateWithSlaves,CDIAGvirt%val,nvirt,CDIAGoccALL,nocctot,&
-         & mynum,numnodes,Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf)
+         & mynum,numnodes,Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf,TensorTiling3C)
    ELSE
       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
       intspec(2) = 'R' !Regular AO basis function on center 3
@@ -868,7 +869,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       intspec(5) = 'C' !Coulomb Operator     
       call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
          & FORCEPRINT,CollaborateWithSlaves,CDIAGvirt%val,nvirt,CDIAGocc%val,nocc,&
-         & mynum,numnodes,Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf)
+         & mynum,numnodes,Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf,TensorTiling3C)
       call array2_free(CDIAGocc)
    ENDIF
 
@@ -1839,7 +1840,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          intspec(5) = 'C' !Coulomb Operator
          call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
             & FORCEPRINT,CollaborateWithSlaves,CoccEOS,noccEOS,CoccTmp,nCoccTmp,&
-            & mynum,numnodes,CalphaOcc,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf)
+            & mynum,numnodes,CalphaOcc,NBA,ABdecomp,ABdecompCreate,intspec,&
+            & use_bg_buf,TensorTiling3C)
          !        CALL LSTIMER('DECRIMP2: CalphaOO',TS2,TE2,LUPRI,FORCEPRINT)
          IF(nCoccTmp.NE.nocctot)call lsquit('Error in djik dim4',-1)
          !  djikEOS(nvirtAOS,noccEOS,noccEOS,noccAOS)
@@ -1933,7 +1935,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          intspec(5) = 'C' !Coulomb Operator
          call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
             & FORCEPRINT,CollaborateWithSlaves,CvirtEOS,nvirtEOS,CvirtAOS,nvirt,&
-            & mynum,numnodes,CalphaVV,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf)
+            & mynum,numnodes,CalphaVV,NBA,ABdecomp,ABdecompCreate,intspec,&
+            & use_bg_buf,TensorTiling3C)
          !        CALL LSTIMER('DECRIMP2: CalphaVV',TS2,TE2,LUPRI,FORCEPRINT)
          !generate blad(nvirtEOS,noccAOS,nvirtEOS,nvirtAOS)
          IF(.NOT.use_bg_buf)call tensor_ainit(blad,dimvirt,4)
@@ -3399,7 +3402,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    integer :: ncabsAO,ncabsMO,ncabs(2)
    integer(kind=long) :: incremLogIn,incremDPIn,incremIntegerIn,incremChaIn
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
-   logical :: use_bg_buf,PerformLaplace
+   logical :: use_bg_buf,PerformLaplace,TensorTiling3C
    integer(kind=ls_mpik)  :: request5,request6
    real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem
    integer(kind=long) :: nSize,nsize1,nsize2,nsize3,nbasisAux8
@@ -3510,6 +3513,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       call start_flop_counter()
    end if
    ! Initialize stuff
+   TensorTiling3C = .FALSE.
 
    natoms = MyFragment%natoms
    nbasis = MyFragment%nbasis
@@ -3837,7 +3841,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nCabsAO,nbasisAux,LUPRI,&
       & FORCEPRINT,CollaborateWithSlaves,CDIAGocc%val,nocc,CFtmp,nvirt,&
       !       & FORCEPRINT,CollaborateWithSlaves,CDIAGocc%val,nocc,MyFragment%Ccabs,nCabsMO,&
-   & mynum,numnodes,Galpha2,NBA2,ABdecomp,ABdecompCreate,intspec,use_bg_buf)
+   & mynum,numnodes,Galpha2,NBA2,ABdecomp,ABdecompCreate,intspec,use_bg_buf,TensorTiling3C)
    ABdecompCreate = .FALSE.
 
    !Build Galpha(nAUx,nocc,nvirt) in the diagonal basis 
@@ -3850,7 +3854,8 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    intspec(5) = 'G' !Coulomb Operator     
    call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
       & FORCEPRINT,CollaborateWithSlaves,CDIAGocc%val,nocc,CDIAGvirt%val,nvirt,&
-      & mynum,numnodes,Galpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf)
+      & mynum,numnodes,Galpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf,&
+      & TensorTiling3C)
 
    IF(use_bg_buf)THEN
       call mem_pseudo_dealloc(CFtmp)
@@ -4302,7 +4307,7 @@ subroutine PerformAuxReduction(MyFragment)
    integer :: noccOut,nvirtOut,MaxOccSize,offsetO
    integer(kind=long) :: incremChaIn,incremLogIn,incremDPIn,incremIntegerIn,nsize8
    logical :: useAlphaCD5,useAlphaCD6,first_order
-   logical :: use_bg_buf,useGPU
+   logical :: use_bg_buf,useGPU,TensorTiling3C
    logical,pointer :: WhichAux(:)
    integer(kind=ls_mpik)  :: request5,request6
    real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem
@@ -4352,7 +4357,7 @@ subroutine PerformAuxReduction(MyFragment)
    LUPRI = DECinfo%output
 
    myload = 0
-
+   TensorTiling3C = .FALSE.
    ! Initialize stuff
    natoms = MyFragment%natoms
    nbasis = MyFragment%nbasis
@@ -4545,7 +4550,8 @@ subroutine PerformAuxReduction(MyFragment)
    intspec(5) = 'C' !Coulomb Operator     
    call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
         & FORCEPRINT,CollaborateWithSlaves,CDIAGvirt%val,nvirt,CDIAGocc%val,nocc,&
-        & mynum,numnodes,Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf)
+        & mynum,numnodes,Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf,&
+        & TensorTiling3C)
    call array2_free(CDIAGocc)
    call array2_free(CDIAGvirt)
 
@@ -4608,7 +4614,8 @@ subroutine PerformAuxReduction(MyFragment)
          nsize = nbasisAux*nbasisAux*nLaplace
          call mem_alloc(Walphabeta,nsize,'AuxRed:W1')
          call ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut,&
-              & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf)
+              & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,&
+              & use_bg_buf,TensorTiling3C)
          
          IF(use_bg_buf)THEN
             call mem_pseudo_dealloc(Calpha3)
@@ -4684,7 +4691,8 @@ subroutine PerformAuxReduction(MyFragment)
          !Construct W(alpha,beta,l) = Ctmp2(alpha,a,i,l)*Calpha3(beta,a,i)
          nsize = nbasisAux*nbasisAux*nLaplace
          call ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirtOut,nocc,&
-              & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf)
+              & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,&
+              & use_bg_buf,TensorTiling3C)
          
          IF(use_bg_buf)THEN
             call mem_pseudo_dealloc(Calpha3)
@@ -4782,14 +4790,16 @@ subroutine PerformAuxReduction(MyFragment)
 
 end subroutine PerformAuxReduction
 
-subroutine ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut,&
-     & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf)
+subroutine ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,&
+     & noccOut,Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,&
+     & use_bg_buf,TensorTiling3C)
   implicit none
   integer,intent(in) :: nbasisAux,nLaplace,nvirt,noccOut,mynum,numnodes,NBA
   logical,intent(in) :: CollaborateWithSlaves,use_bg_buf
   real(realk),intent(in) :: Ctmp2(NBA*nvirt*noccOut*nLaplace)
   real(realk),intent(in) :: Calpha3(NBA*nvirt*noccOut)
   real(realk),intent(inout) :: Walphabeta(nbasisAux*nbasisAux*nLaplace)
+  logical,intent(in) :: TensorTiling3C
   !local variables
   integer :: nAuxMPI(numnodes),AuxMPIstartMy,iAuxMPIextraMy
   integer :: AuxMPIstartMPI,iAuxMPIextraMPI,inode,nbuf1
@@ -4798,9 +4808,13 @@ subroutine ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut
   integer(kind=ls_mpik) :: node  
   
   IF(CollaborateWithSlaves)THEN
-     call BuildnAuxMPIUsedRI(nbasisAux,numnodes,nAuxMPI)
-     call BuildnAuxMPIUsedRIinfo(nbasisAux,numnodes,mynum,AuxMPIstartMy,iAuxMPIextraMy)
-
+     IF(TensorTiling3C)THEN
+        call lsquit('Walphabeta TensorTiling3C not implemented',-1)
+     ELSE
+        call BuildnAuxMPIUsedRI(nbasisAux,numnodes,nAuxMPI)
+        call BuildnAuxMPIUsedRIinfo(nbasisAux,numnodes,mynum,&
+             & AuxMPIstartMy,iAuxMPIextraMy)
+     ENDIF
      nsizeW = nbasisAux*nbasisAux*nLaplace
      call ls_dzero8(Walphabeta,nsizeW)
 
@@ -4851,8 +4865,12 @@ subroutine ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut
 #endif
            call ConstructWalphabetaAuxRedMPI(Wtmp,NBA,nLaplace,&
                 & nvirt,noccOut,Ctmp2,Cmpi,nbuf1)
-           call BuildnAuxMPIUsedRIinfo(nbasisAux,numnodes,inode-1,&
-                & AuxMPIstartMPI,iAuxMPIextraMPI)
+           IF(TensorTiling3C)THEN
+              call lsquit('Walphabeta TensorTiling3C not implemented',-1)
+           ELSE
+              call BuildnAuxMPIUsedRIinfo(nbasisAux,numnodes,inode-1,&
+                   & AuxMPIstartMPI,iAuxMPIextraMPI)
+           ENDIF
            call PlugWtmpIntoWfullMPI(Wtmp,NBA,nbuf1,nLaplace,Walphabeta,nbasisAux,&
                 & AuxMPIstartMy,iAuxMPIextraMy,AuxMPIstartMPI,iAuxMPIextraMPI)
            IF(use_bg_buf)THEN

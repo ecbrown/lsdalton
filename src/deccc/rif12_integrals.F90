@@ -226,7 +226,7 @@ contains
     real(realk) :: EV2atmp, EV3atmp, EV4atmp, EV2btmp, EV3btmp, EV4btmp
     real(realk) :: EV2ctmp, EV3ctmp, EV4ctmp
     real(realk),pointer :: CalphaMPI(:),CalphaMPI2(:)
-    logical :: SavesameMol(4,4)
+    logical :: SavesameMol(4,4),TensorTiling3C
 #ifdef VAR_MPI
     real(realk) :: lsmpibufferRIF12(34)
     lsmpibufferRIF12=0.0E0_realk
@@ -264,6 +264,7 @@ contains
     !========================================================
     !  Init stuff
     !========================================================
+    TensorTiling3C = .FALSE. 
     f12_energy = 0.0E0_realk 
 
     natoms    = MyFragment%natoms
@@ -523,7 +524,8 @@ contains
     !Unique; CalphaF(noccEOS,noccEOS)
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
          & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CoEOS,noccEOS,&
-         & mynum,numnodes,CalphaF,NBA,ABdecompF,ABdecompCreateF,intspec,use_bg_buf)
+         & mynum,numnodes,CalphaF,NBA,ABdecompF,ABdecompCreateF,intspec,&
+         & use_bg_buf,TensorTiling3C)
     ABdecompCreateF = .FALSE.
     !perform this suborutine on the GPU (async)  - you do not need to wait for the results
 
@@ -546,7 +548,8 @@ contains
     !Unique; CalphaX(noccEOS,noccAOS)
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
          & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CoAOS,noccAOS,&
-         & mynum,numnodes,CalphaX,NBA,ABdecompX,ABdecompCreateX,intspec,use_bg_buf)
+         & mynum,numnodes,CalphaX,NBA,ABdecompX,ABdecompCreateX,intspec,&
+         & use_bg_buf,TensorTiling3C)
     ABdecompCreateX = .FALSE.
 
     !perform this suborutine on the GPU (async)  - you do not need to wait for the results
@@ -577,7 +580,8 @@ contains
     !Unique: CalphaD(NBA,noccEOS,noccEOS)
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
          & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CoEOS,noccEOS,&
-         & mynum,numnodes,CalphaD,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+         & mynum,numnodes,CalphaD,NBA,ABdecompR,ABdecompCreateR,intspec,&
+         & use_bg_buf,TensorTiling3C)
     ABdecompCreateR = .FALSE.
     !We need CalphaR(NBA,noccEOS,noccEOS) but this is a subset of the CalphaR(NBA,noccEOS,nocvAOS)
     !so we calculate the full CalphaR(NBA,noccEOS,nbasis) which we need later 
@@ -586,7 +590,8 @@ contains
     !Unique: CalphaR(NBA,noccEOS,nocvAOS)
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
          & FORCEPRINT,wakeslaves,CoEOS,noccEOS,Cfull,nocvAOS,&
-         & mynum,numnodes,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+         & mynum,numnodes,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,&
+         & use_bg_buf,TensorTiling3C)
     !Build the U matrix in Eq. 88 of J Comput Chem 32: 2492–2513, 2011
     call mem_alloc(Umat,nAux,nAux)
     !perform this suborutine on the GPU (Async)
@@ -598,7 +603,11 @@ contains
     IF(wakeslaves)THEN
        nbuf1=numnodes
        call mem_alloc(nAuxMPI,nbuf1)
-       call BuildnAuxMPIUsedRI(nAux,numnodesstd,nAuxMPI)
+       IF(TensorTiling3C)THEN
+          call lsquit('TensorTiling3C not implemented',-1)
+       ELSE
+          call BuildnAuxMPIUsedRI(nAux,numnodesstd,nAuxMPI)
+       ENDIF
     ELSE
        nbuf1 = 1
        call mem_alloc(nAuxMPI,nbuf1)
@@ -622,7 +631,12 @@ contains
          !nbuf1=numnodes
          !call mem_alloc(nAuxMPI,nbuf1)
          !call BuildnAuxMPIUsedRI(nAux,numnodesstd,nAuxMPI) !3 50     
-         call BuildnAuxMPIUsedRIinfo(nAux,numnodesstd,mynum,AuxMPIstartMy,iAuxMPIextraMy)
+         IF(TensorTiling3C)THEN
+            call lsquit('TensorTiling3C not implemented',-1)
+         ELSE
+            call BuildnAuxMPIUsedRIinfo(nAux,numnodesstd,mynum,&
+                 & AuxMPIstartMy,iAuxMPIextraMy)
+         ENDIF
          DO inode = 1,numnodes
             nbuf1 = nAuxMPI(inode)
             NBA2 = nAuxMPI(inode)
@@ -633,7 +647,12 @@ contains
             ELSE
                factor = 1.0E0_realk
             ENDIF
-            call BuildnAuxMPIUsedRIinfo(nAux,numnodesstd,inode-1,AuxMPIstartMPI,iAuxMPIextraMPI)
+            IF(TensorTiling3C)THEN
+               call lsquit('TensorTiling3C not implemented',-1)
+            ELSE
+               call BuildnAuxMPIUsedRIinfo(nAux,numnodesstd,inode-1,&
+                    & AuxMPIstartMPI,iAuxMPIextraMPI)
+            ENDIF
             IF(use_bg_buf)THEN
                call mem_pseudo_alloc(UmatTmp,NBA*i8,NBA2*i8)
             ELSE
@@ -728,7 +747,8 @@ contains
     ENDIF
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
          & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_RI,ncabsAO,&
-         & mynum,numnodes,CalphaXcabsAO,NBA,ABdecompX,ABdecompCreateX,intspec,use_bg_buf)
+         & mynum,numnodes,CalphaXcabsAO,NBA,ABdecompX,ABdecompCreateX,intspec,&
+         & use_bg_buf,TensorTiling3C)
     IF(DECinfo%FullCabsAtomicExtent)THEN !Revert
        MyFragment%mylsitem%SETTING%MOLECULE(4)%p => molecule4
        MyFragment%Mylsitem%setting%sameMol = SavesameMol
@@ -790,8 +810,9 @@ contains
     intspec(5) = 'G' !The Gaussian geminal operator g
     !Unique: CalphaG(NBA,nocvAOS,noccAOS)
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,Cfull,nocvAOS,CoAOS,noccAOS, &
-       & mynum,numnodes,CalphaG,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+         & FORCEPRINT,wakeslaves,Cfull,nocvAOS,CoAOS,noccAOS, &
+         & mynum,numnodes,CalphaG,NBA,ABdecompG,ABdecompCreateG,intspec,&
+         & use_bg_buf,TensorTiling3C)
     ABdecompCreateG = .FALSE.
 
     call LSTIMER('DEC RIMP2F12 START:V2X2',TS2,TE2,DECinfo%output,ForcePrint)
@@ -901,7 +922,8 @@ contains
     ENDIF
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
          & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABS,ncabsMO,&
-         & mynum,numnodes,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+         & mynum,numnodes,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,intspec,&
+         & use_bg_buf,TensorTiling3C)
     IF(DECinfo%FullCabsAtomicExtent)THEN
        MyFragment%mylsitem%SETTING%MOLECULE(4)%p => molecule4
        MyFragment%Mylsitem%setting%sameMol = SavesameMol
@@ -922,7 +944,8 @@ contains
     ENDIF
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
          & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABS,ncabsMO,&
-         & mynum,numnodes,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+         & mynum,numnodes,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,intspec,&
+         & use_bg_buf,TensorTiling3C)
     IF(DECinfo%FullCabsAtomicExtent)THEN !Revert
        MyFragment%mylsitem%SETTING%MOLECULE(4)%p => molecule4
        MyFragment%Mylsitem%setting%sameMol = SavesameMol
@@ -1019,7 +1042,8 @@ contains
       intspec(5) = 'G' !The Gaussian geminal operator g
       call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CvAOS,nvirtAOS,&
-      & mynum,numnodes,CalphaCvirt,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+      & mynum,numnodes,CalphaCvirt,NBA,ABdecompG,ABdecompCreateG,intspec,&
+      & use_bg_buf,TensorTiling3C)
 
       call LSTIMER('DEC RIMP2F12 START:EC1C2',TS2,TE2,DECinfo%output,ForcePrint)
       call ContractTwo4CenterF12IntegralsRIC1C2_dec(nBA,noccEOS,nvirtAOS,CalphaCvirt,CalphaD,Taibj,EC1C2,dopair_occ)
@@ -1055,8 +1079,9 @@ contains
      intspec(5) = 'G' !The Gaussian geminal operator g
      
      call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
-        & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CoAOS,noccAOS,mynum,numnodes,CalphaCocc,&
-        & NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+        & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CoAOS,noccAOS,mynum,&
+        & numnodes,CalphaCocc,NBA,ABdecompG,ABdecompCreateG,intspec,&
+        & use_bg_buf,TensorTiling3C)
 
      !Do on GPU (Async) while the CPU starts calculating the next fitting Coef.
      nsize = NBA*noccAOStot*noccEOS
@@ -1076,9 +1101,10 @@ contains
         molecule3 => MyFragment%mylsitem%SETTING%MOLECULE(3)%p
         MyFragment%mylsitem%SETTING%MOLECULE(3)%p => MyFragment%mylsitem%INPUT%AUXMOLECULE
      ENDIF
-     call Build_CalphaMO2(MyFragment%MyLsitem,master,ncabsAO,nbasis,nAux,LUPRI, &
+     call Build_CalphaMO2(MyFragment%MyLsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
           & FORCEPRINT,wakeslaves,CMO_CABS,ncabsMO,CoAOS,noccAOS, &
-          & mynum,numnodes,CalphaCcabsT,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+          & mynum,numnodes,CalphaCcabsT,NBA,ABdecompG,ABdecompCreateG,&
+          & intspec,use_bg_buf,TensorTiling3C)
      IF(DECinfo%FullCabsAtomicExtent)THEN
         MyFragment%mylsitem%SETTING%MOLECULE(3)%p => molecule3
         MyFragment%Mylsitem%setting%sameMol = SavesameMol
@@ -1183,7 +1209,8 @@ contains
    ENDIF
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
         & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_RI,ncabsAO,&
-        & mynum,numnodes,CalphaGcabsAO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+        & mynum,numnodes,CalphaGcabsAO,NBA,ABdecompG,ABdecompCreateG,intspec,&
+        & use_bg_buf,TensorTiling3C)
    IF(DECinfo%FullCabsAtomicExtent)THEN
       MyFragment%mylsitem%SETTING%MOLECULE(4)%p => molecule4
       MyFragment%Mylsitem%setting%sameMol = SavesameMol
@@ -1221,8 +1248,9 @@ contains
     
      !NB! Can be optimized! 
      call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
-        & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CoEOS,noccEOS,mynum,numnodes,CalphaCocc,&
-        & NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+          & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CoEOS,noccEOS,mynum,&
+          & numnodes,CalphaCocc,NBA,ABdecompG,ABdecompCreateG,intspec,&
+          & use_bg_buf,TensorTiling3C)
 
    !We need CalphaG(NBA,nocc,noccAOS) but this is a subset of                                                               
    !CalphaG(NBA,nocc,nbasis) which we already have                                                                           
@@ -1262,8 +1290,9 @@ contains
     nsize = NBA*noccEOS*nocvAOS
     ! call mem_alloc(ABdecompG,nAux,nAux)
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
-       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,Cfull,nocvAOS,&
-       & mynum,numnodes,CalphaP,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+         & FORCEPRINT,wakeslaves,CoEOS,noccEOS,Cfull,nocvAOS,&
+         & mynum,numnodes,CalphaP,NBA,ABdecompG,ABdecompCreateG,intspec,&
+         & use_bg_buf,TensorTiling3C)
     !call mem_dealloc(ABdecompG)
 
     nsize = nBA*noccEOS*nocvAOS
@@ -1302,7 +1331,7 @@ contains
 
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CoAOStot,noccAOStot,mynum,numnodes,CalphaCoccT,&
-      & NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+      & NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
 
    !> Dgemm 
    nsize = nBA*noccEOS*noccAOStot
@@ -1419,7 +1448,7 @@ contains
        ABdecompCreateF = .TRUE.
        call Build_CalphaMO2(MyFragment%Mylsitem,master,nbasis,nbasis,nAux,LUPRI,FORCEPRINT, &
        & wakeslaves,CoEOS,noccEOS,Cfull,nocvAOS,mynum,numnodesstd,CalphaF,NBA,ABdecompF,&
-       & ABdecompCreateF,intspec,use_bg_buf)
+       & ABdecompCreateF,intspec,use_bg_buf,TensorTiling3C)
        call mem_dealloc(ABdecompF)
        ABdecompCreateF = .FALSE.
        call ContractOne4CenterF12IntegralsRIV1a_dec(NBA,noccEOS,nvirtAOS,nocvAOS,noccAOStot,CalphaF,Taibj,EV1a,dopair_occ)
@@ -1450,7 +1479,8 @@ contains
 
        call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
        & FORCEPRINT,wakeslaves,Cfull,nocvAOS,Cfull,nocvAOS,&
-       & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+       & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,&
+       & use_bg_buf,TensorTiling3C)
        ABdecompCreateR = .FALSE.
        call mem_dealloc(ABdecompR)
 
@@ -1464,7 +1494,8 @@ contains
 
        call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
        & FORCEPRINT,wakeslaves,CoEOS,noccEOS,Cfull,nocvAOS,&
-       & mynum,numnodesstd,CalphaG,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+       & mynum,numnodesstd,CalphaG,NBA,ABdecompG,ABdecompCreateG,intspec,&
+       & use_bg_buf,TensorTiling3C)
        ABdecompCreateG = .FALSE.
        call mem_dealloc(ABdecompG)
 
@@ -1531,7 +1562,8 @@ contains
        !Unique: CalphaRcabsMO(NBA,ncabsMO,nocc)
        call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
        & FORCEPRINT,wakeslaves,Cfull,nocvAOS,CMO_CABS,ncabsMO,&
-       & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,intspec,use_bg_buf)
+       & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,&
+       & intspec,use_bg_buf,TensorTiling3C)
        call mem_dealloc(ABdecompR)
 
        call mem_alloc(ABdecompG,nAux,nAux)
@@ -1542,9 +1574,10 @@ contains
        intspec(4) = 'G' !The Gaussian geminal operator g
        intspec(5) = 'G' !The Gaussian geminal operator g
        !Unique: CalphaGcabsMO(NBA,nocc,ncabsMO)
-       call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
-       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABS,ncabsMO,&
-       & mynum,numnodesstd,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf)
+       call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,ncabsAO,nAux,&
+            & LUPRI,FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_CABS,ncabsMO,&
+            & mynum,numnodesstd,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,&
+            & intspec,use_bg_buf,TensorTiling3C)
        ABdecompCreateG = .FALSE.
        call mem_dealloc(ABdecompG)
 
