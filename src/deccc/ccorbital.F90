@@ -61,10 +61,18 @@ contains
     call orbital_check_phantom(MyMolecule)    
 
 
-    DECCO: if(DECinfo%DECCO) then
+    WHATTODO: if(DECinfo%simulate_full) then
+
+       ! Simulate a full calculation by assigning all orbitals to atoms number 1,2,...,N
+       ! where N = DECinfo%simulate_natoms.
+       write(DECinfo%output,*) 'THIS IS A SIMULATED FULL MOLECULAR CALCULATION!'
+       call adjust_orbitals_for_full_simulation(nocc,nvirt,MyMolecule%nbasis,&
+            &OccOrbitals,UnoccOrbitals,natoms,DECinfo%simulate_natoms)
+
+    elseif(DECinfo%DECCO) then
        ! Orbital-based DEC
        call GenerateOrbitals_DECCO(nocc,nvirt,natoms, &
-          & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
+            & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
        return
 
     else
@@ -76,31 +84,26 @@ contains
           if (readfailed) then
              write(DECinfo%output,'(4X,A)') 'File DECorbitals.restart absent, generating DEC orbitals'
              call GenerateOrbitals_simple(nocc,nvirt,natoms, &
-                & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
+                  & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
           else
              write(DECinfo%output,'(4X,A)') 'DEC orbitals read from file (DECorbitals.restart)'
           end if
        else ! Generate DEC orbitals
 
           write(DECinfo%output,'(4X,A)') 'Generating DEC orbitals using simple Lowdin charge analysis'
-          
+
           call GenerateOrbitals_simple(nocc,nvirt,natoms, &
                & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
 
        end if OrbitalGeneration
 
-    end if DECCO
-
-    ! If we want to simulate full calculation, we simply assign ALL orbitals to atom 1
-    if(DECinfo%simulate_full) then
-       write(DECinfo%output,*) 'THIS IS A SIMULATED FULL MOLECULAR CALCULATION!'
-       call adjust_orbitals_for_full_simulation(nocc,nvirt,MyMolecule%nbasis,&
-            &OccOrbitals,UnoccOrbitals,natoms,DECinfo%simulate_natoms)
-    end if
+    end if WHATTODO
 
     ! Set secondary atom for orbitals
-    call set_secondary_atom_for_orbitals(natoms,nocc,nvirt,MyMolecule,mylsitem,&
-         & OccOrbitals,UnoccOrbitals)
+    if(.not. DECinfo%simulate_full) then
+       call set_secondary_atom_for_orbitals(natoms,nocc,nvirt,MyMolecule,mylsitem,&
+            & OccOrbitals,UnoccOrbitals)
+    end if
 
     ! Print orbital info
     write(DECinfo%output,*)
@@ -2592,7 +2595,7 @@ contains
   !> \author Kasper Kristensen
   !> \date April 2011
   subroutine adjust_orbitals_for_full_simulation(nocc,nvirt,nbasis,&
-       &OccOrbitals,UnoccOrbitals,natoms,n)
+       &OccOrbitals,VirtOrbitals,natoms,n)
 
     implicit none
     !> Number of occupied orbitals in full molecule
@@ -2600,18 +2603,18 @@ contains
     !> Number of virtupied orbitals in full molecule
     integer, intent(in) :: nvirt
     !> Number of basis functions in full molecule
-    !> (usually, but not necessarily, nocc+nvirt)
     integer,intent(in) :: nbasis
     !> Occupied orbital info for full molecule
     type(decorbital), dimension(nocc), intent(inout) :: OccOrbitals
-    !> Unoccupied orbital info for full molecule
-    type(decorbital), dimension(nvirt), intent(inout) :: UnoccOrbitals
+    !> Virtual orbital info for full molecule
+    type(decorbital), dimension(nvirt), intent(inout) :: VirtOrbitals
     !> Number of atoms in the molecule
     integer, intent(in) :: natoms
     !> Number of atomic sites with orbitals assigned in the simulation (default: 1)
     !> Thus, the first n atoms will get all orbitals evenly assigned.
     integer,intent(in) :: n
     integer :: i,j,orb,nocc_per_atom,nvirt_per_atom,atom
+    integer,pointer :: list_aos(:)
 
     ! Number of occupied/virtual orbitals per atom evenly distributed over n atoms
     nocc_per_atom = floor(real(nocc)/real(n))
@@ -2629,6 +2632,11 @@ contains
        call lsquit('Input n is larger than number of atoms!', DECinfo%output)
     end if
 
+    ! Simply include all atomic basis functions for all molecular orbital extents
+    call mem_alloc(list_aos,nbasis)
+    do i=1,nbasis
+       list_aos(i) = i
+    end do
 
     ! Assign occupied orbitals
     ! ************************
@@ -2640,36 +2648,21 @@ contains
           ! Increase orbital counter
           orb=orb+1
 
-          ! Free existing orbital info
-          call orbital_free(OccOrbitals(orb))
-          call mem_alloc(OccOrbitals(orb)%aos,nbasis)
-
-          ! Orbital extent is the full molecule
-          OccOrbitals(orb)%numberofaos=nbasis
-          do j=1,nbasis
-             OccOrbitals(orb)%aos(j) = j
-          end do
-
-          ! Central atom for this occupied orbital
-          OccOrbitals(orb)%centralatom = atom
+          ! Init occupied orbital "orb" assigned to "atom" using all AOs in orbital extent
+          OccOrbitals(orb) = orbital_init(orb,atom,nbasis,list_aos)
 
        end do
     end do
     i=orb+1
 
     ! Assign remaining occupied orbitals (if any) to the last atom n
+    atom=n
     do orb=i,nocc
-       call orbital_free(OccOrbitals(orb))
-       call mem_alloc(OccOrbitals(orb)%aos,nbasis)
-       OccOrbitals(orb)%numberofaos=nbasis
-       do j=1,nbasis
-          OccOrbitals(orb)%aos(j) = j
-       end do
-       OccOrbitals(orb)%centralatom = n
+       OccOrbitals(orb) = orbital_init(orb,atom,nbasis,list_aos)
     end do
 
 
-    ! Assign virtupied orbitals
+    ! Assign virtual orbitals
     ! **************************
 
     orb=0
@@ -2679,34 +2672,20 @@ contains
           ! Increase orbital counter
           orb=orb+1
 
-          ! Free existing orbital info
-          call orbital_free(UnoccOrbitals(orb))
-          call mem_alloc(UnoccOrbitals(orb)%aos,nbasis)
-
-          ! Orbital extent is the full molecule
-          UnoccOrbitals(orb)%numberofaos=nbasis
-          do j=1,nbasis
-             UnoccOrbitals(orb)%aos(j) = j
-          end do
-
-          ! Central atom for this virtupied orbital
-          UnoccOrbitals(orb)%centralatom = atom
+          ! Init virtual orbital "orb" assigned to "atom" using all AOs in orbital extent
+          VirtOrbitals(orb) = orbital_init(orb,atom,nbasis,list_aos)
 
        end do
     end do
     i=orb+1
 
-    ! Assign remaining virtupied orbitals (if any) to the last atom n
+    ! Assign remaining virtual orbitals (if any) to the last atom n
+    atom=n
     do orb=i,nvirt
-       call orbital_free(UnoccOrbitals(orb))
-       call mem_alloc(UnoccOrbitals(orb)%aos,nbasis)
-       UnoccOrbitals(orb)%numberofaos=nbasis
-       do j=1,nbasis
-          UnoccOrbitals(orb)%aos(j) = j
-       end do
-       UnoccOrbitals(orb)%centralatom = n
+       VirtOrbitals(orb) = orbital_init(orb,atom,nbasis,list_aos)
     end do
 
+    call mem_dealloc(list_aos)
 
   end subroutine adjust_orbitals_for_full_simulation
 
