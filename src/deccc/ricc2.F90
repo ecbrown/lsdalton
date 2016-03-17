@@ -1576,13 +1576,13 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
    ! working arrays are already allocated:
    w1size = size(w1)
    w2size = size(w2)
-   bmax = max(w1size/(nx*no), w2size/(nx*no), nb)
+   bmax = min(w1size/(nx*no), w2size/(nx*no), nb)
 
-   ! It is assumed that you can allocate 3*(nx*bdim*nv) + bdim*nb + nx*nx in memory
+   ! It is assumed that you can allocate 3*(nx*bdim*nv) + bdim*nb + 2*nx*nx in memory
    call get_currently_available_memory(free_mem)
    factor = 0.9_realk
    bdim = 1
-   mem = (3*nx*bdim*nv + bdim*nb + nx*nx)*8.0e-9_realk ! in GB
+   mem = (3*nx*bdim*nv + bdim*nb + 2*nx*nx)*8.0e-9_realk ! in GB
 
    if (mem >= factor*free_mem) then
       write(DECinfo%output,*) "Available memory: ",factor*free_mem," GB"
@@ -1592,7 +1592,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
    
    do while (mem < factor*free_mem)
       bdim = bdim + 1
-      mem = (3*nx*bdim*nv + bdim*nb + nx*nx)*8.0e-9_realk ! in GB
+      mem = (3*nx*bdim*nv + bdim*nb + 2*nx*nx)*8.0e-9_realk ! in GB
       if (bdim >= bmax) exit
    end do
 
@@ -1602,6 +1602,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
 
    create_VPQ = .true.  ! on first call we calculate VPQ and get it back
    call mem_alloc(VPQ,nx*nx)
+   if (DECinfo%pl>0) print *, "RI-CC2: beta loop bdim, nbat",bdim,nbat
 
 
    ! Batch over basis set index beta
@@ -1615,7 +1616,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
       call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[1,3,2],0.0e0_realk,w1)
       !
       ! w2[Q,i;beta] <= w1[Q,i;a] Cv[beta;a]^T
-      call dgemm('n','t',nx*no,bd,nv,1.0E0_realk,w1,nx*no,Cv(bsta:bend,:),bd,0.0E0_realk,w2,nx*no)
+      call dgemm('n','t',nx*no,bd,nv,1.0E0_realk,w1,nx*no,Cv(bsta,1),nb,0.0E0_realk,w2,nx*no)
       !
       ! w1[i,beta] <= yo[beta,i] (reordering)  !! here beta is full
       call array_reorder_2d(1.0e0_realk,yo,nb,no,[2,1],0.0e0_realk,w1)
@@ -1629,7 +1630,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
       call dgemm('n','n',nx*no,nv,no,1.0E0_realk,Boo,nx*no,x1,no,0.0E0_realk,w1,nx*no)
       !
       ! w2[Q,i;beta] <= w2[Q,i;beta] - w1[Q,i;c] Cv[beta;c]^T 
-      call dgemm('n','t',nx*no,bd,nv,-1.0E0_realk,w1,nx*no,Cv(bsta:bend,:),bd,1.0E0_realk,w2,nx*no)
+      call dgemm('n','t',nx*no,bd,nv,-1.0E0_realk,w1,nx*no,Cv(bsta,1),nb,1.0E0_realk,w2,nx*no)
       !
       ! w1[Q,beta,i] <= w2[Q,i,beta] (reordering)
       call array_reorder_3d(1.0e0_realk,w2,nx,no,bd,[1,3,2],0.0e0_realk,w1)
