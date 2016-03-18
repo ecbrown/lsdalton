@@ -347,9 +347,9 @@ $ D-TYPE FUNCTIONS
     1    1    0
      0.17500000  1.00000000
 a 13
-$ ALUMINIUM       (17s,11p,1d) -> [5s,4p,1d]                                     
-$ ALUMINIUM       (1s,1p)                                                        
-$ ALUMINIUM       (1d)                                                           
+$ ALUMINUM       (17s,11p,1d) -> [5s,4p,1d]                                     
+$ ALUMINUM       (1s,1p)                                                        
+$ ALUMINUM       (1d)                                                           
 $ S-TYPE FUNCTIONS
    17    5    0
  13983.10000000  0.00194267  0.00000000  0.00000000  0.00000000  0.00000000
