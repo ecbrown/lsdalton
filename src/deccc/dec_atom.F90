@@ -1157,7 +1157,7 @@ contains
      real(realk), pointer :: DistOccOcc(:,:), DistVirOcc(:,:)      
      real(realk), pointer :: DistOccAtom(:,:), DistVirAtom(:,:), DistOrbAtom(:,:)
      real(realk), pointer :: occ_priority_list(:), vir_priority_list(:), priority_list(:)
-     integer :: ncore, i
+     integer :: ncore, i, nphantoms
 
      ! Set # core orbitals to zero if the frozen core approximation is not used:
      if (DECinfo%frozencore) then
@@ -1166,12 +1166,15 @@ contains
         ncore = 0
      end if
 
+     ! Number of phantom atoms
+     nphantoms = count(MyMolecule%PhantomAtom)
+
      ! Get ninit_occ and ninit_vir:
-     ninit_occ = ceiling(DECinfo%Frag_Init_Size*(no_full-ncore)*1.0E0_realk/natoms)
+     ninit_occ = ceiling(DECinfo%Frag_Init_Size*(no_full-ncore)*1.0E0_realk/ (natoms-nphantoms) )
      ninit_vir = ceiling(DECinfo%Frag_Init_Size*nv_full*1.0E0_realk/natoms)
 
      ! Get nexp_occ and nexp_vir:
-     nexp_occ = ceiling(DECinfo%Frag_Exp_Size*(no_full-ncore)*1.0E0_realk/natoms)
+     nexp_occ = ceiling(DECinfo%Frag_Exp_Size*(no_full-ncore)*1.0E0_realk / (natoms-nphantoms) )
      nexp_vir = ceiling(DECinfo%Frag_Exp_Size*nv_full*1.0E0_realk/natoms)
 
      ! SCHEME 1:
