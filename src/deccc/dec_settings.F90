@@ -1485,8 +1485,9 @@ contains
        ENDIF
        IF(.NOT.(DECinfo%HFrestart.OR.DECinfo%DECrestart))THEN
           !EARLYBACKGROUNDBUFFER requires .RESTART or .HFRESTART
-          !Otherwise you run the HF calculation with a background buffer allocated, but not used
-          !atleast not used until the **DEC/**CC part
+          !Otherwise you run the HF calculation with a background buffer 
+          !allocated, but not used
+          !atleast not used until the **DEC or **CC part
           call lsquit('EARLYBACKGROUNDBUFFER requires .RESTART or .HFRESTART',-1)
        ENDIF
     ENDIF
