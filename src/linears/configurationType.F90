@@ -22,6 +22,7 @@ use ls_dynamicsType, only: dyntype
 use soeo_typedef, only: soeoItem_input
 use decompMod, only: DecompItem
 use lattice_type, only: lvec_list_t
+use wannier_types, only: wannier_config
 use davidson_settings, only: RedSpaceItem
 use arhDensity, only: solveritem
 #ifdef HAS_PCMSOLVER
@@ -161,6 +162,8 @@ type ConfigItem
    logical            :: mat_mem_monitor
    !> sparsity info
    logical              :: INFO_SPARSITY
+   !> Data relevant for wannier scf calculations
+   type(wannier_config) :: wannier
 end type ConfigItem
 
 type LowAccuracyStartType

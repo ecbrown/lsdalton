@@ -3438,16 +3438,21 @@ end function max_batch_dimension
     !> File unit number to write to (of course assumes that file is open)
     integer,intent(in) :: funit
     logical(8) :: jobsdone64(jobs%njobs),dofragopt64(jobs%njobs),esti64(jobs%njobs)
-
+    integer :: i
 
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
     ! IMPORTANT: ALWAYS WRITE AND READ INTEGERS AND LOGICALS WITH 64BIT!
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-
-    jobsdone64  = jobs%jobsdone
-    dofragopt64 = jobs%dofragopt
-    esti64      = jobs%esti
+    do i=1,jobs%njobs
+       jobsdone64(i)  = jobs%jobsdone(i)
+    enddo
+    do i=1,jobs%njobs
+       dofragopt64(i) = jobs%dofragopt(i)
+    enddo
+    do i=1,jobs%njobs
+       esti64(i)    = jobs%esti(i)
+    enddo
 
     write(funit) int(jobs%njobs,kind=8)
     write(funit) int(jobs%atom1,kind=8)
@@ -3543,7 +3548,8 @@ end function max_batch_dimension
     integer,intent(in) :: njobs
     !> Job list
     type(joblist),intent(inout) ::  jobs
-
+    !
+    integer :: i
     ! Number of jobs
     jobs%njobs = njobs
 
@@ -3555,13 +3561,25 @@ end function max_batch_dimension
        call mem_alloc(jobs%jobsdone,njobs)
        call mem_alloc(jobs%dofragopt,njobs)
        call mem_alloc(jobs%esti,njobs)
-       jobs%atom1     = 0
-       jobs%atom2     = 0
-       jobs%jobsize   = 0
-       jobs%jobsdone  = .false. ! no jobs are done
-       jobs%dofragopt = .false. 
-       jobs%esti      = .false.
-        
+       do i=1,njobs
+          jobs%atom1(i)  = 0
+       enddo
+       do i=1,njobs
+          jobs%atom2(i)   = 0
+       enddo
+       do i=1,njobs
+          jobs%jobsize(i) = 0
+       enddo
+       do i=1,njobs
+          jobs%jobsdone(i) = .false. ! no jobs are done
+       enddo
+       do i=1,njobs
+          jobs%dofragopt(i) = .false. 
+       enddo
+       do i=1,njobs
+          jobs%esti(i)    = .false.
+       enddo
+
        ! MPI fragment statistics
        call mem_alloc(jobs%nslaves,njobs)
        call mem_alloc(jobs%nocc,njobs)
@@ -3576,19 +3594,65 @@ end function max_batch_dimension
        call mem_alloc(jobs%idlet,njobs)
        call mem_alloc(jobs%gpu_flops,njobs)
        call mem_alloc(jobs%comm_gl_master_time,njobs)
-       jobs%nslaves   = 0
-       jobs%nocc      = 0
-       jobs%nvirt     = 0
-       jobs%nbasis    = 0
-       jobs%nauxbasis = 0
-       jobs%ntasks    = 0
-       jobs%flops     = 0.0E0_realk
-       jobs%LMtime    = 0.0E0_realk
-       jobs%commt     = 0.0E0_realk
-       jobs%workt     = 0.0E0_realk
-       jobs%idlet     = 0.0E0_realk
-       jobs%gpu_flops = 0.0E0_realk
-       jobs%comm_gl_master_time = 0.0E0_realk
+       do i=1,njobs
+          jobs%nslaves(i) = 0
+       enddo
+       do i=1,njobs
+          jobs%nocc(i)    = 0
+       enddo
+       do i=1,njobs
+          jobs%nvirt(i)   = 0
+       enddo
+       do i=1,njobs
+          jobs%nbasis(i)  = 0
+       enddo
+       do i=1,njobs
+          jobs%nauxbasis(i) = 0
+       enddo
+       do i=1,njobs
+          jobs%ntasks(i) = 0
+       enddo
+       do i=1,njobs
+          jobs%flops(i)   = 0.0E0_realk
+       enddo
+       do i=1,njobs
+          jobs%LMtime(i)  = 0.0E0_realk
+       enddo
+       do i=1,njobs
+          jobs%commt(i) = 0.0E0_realk
+       enddo
+       do i=1,njobs
+          jobs%workt(i)  = 0.0E0_realk
+       enddo
+       do i=1,njobs
+          jobs%idlet(i)  = 0.0E0_realk
+       enddo
+       do i=1,njobs
+          jobs%gpu_flops(i) = 0.0E0_realk
+       enddo
+       do i=1,njobs
+          jobs%comm_gl_master_time(i) = 0.0E0_realk
+       enddo
+    else
+       nullify(jobs%atom1)
+       nullify(jobs%atom2)
+       nullify(jobs%jobsize)
+       nullify(jobs%jobsdone)
+       nullify(jobs%dofragopt)
+       nullify(jobs%esti)
+       nullify(jobs%nslaves)
+       nullify(jobs%nocc)
+       nullify(jobs%nvirt)
+       nullify(jobs%nbasis)
+       nullify(jobs%nauxbasis)
+       nullify(jobs%ntasks)
+       nullify(jobs%flops)
+       nullify(jobs%LMtime)
+       nullify(jobs%commt)
+       nullify(jobs%workt)
+       nullify(jobs%idlet)
+       nullify(jobs%gpu_flops)
+       nullify(jobs%comm_gl_master_time)
     end if
 
   end subroutine init_joblist

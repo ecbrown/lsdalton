@@ -116,13 +116,13 @@
                               | 2013_sp1.3.174/mkl/lib/intel64/libmkl_intel_lp64.s
                               | o
      Static linking           | OFF
-     Last Git revision        | 5221c73579b9b464ac5cdf1c35346bade377a405
-     Git branch               | ThomasK/Laplace
-     Configuration time       | 2016-02-18 14:30:33.196802
+     Last Git revision        | 3712fc12e85f8432a1791704a0422fe495dddaaa
+     Git branch               | ThomasK/HotFixLaplaceWarning
+     Configuration time       | 2016-03-04 13:30:18.877826
   
 
          Start simulation
-     Date and time (Linux)  : Thu Feb 18 14:40:27 2016
+     Date and time (Linux)  : Fri Mar  4 13:51:22 2016
      Host name              : localhost.localdomain                   
                       
     ---------------------------------------------------
@@ -169,8 +169,9 @@
     .MPISPLIT
     0
     .RIMP2_LAPLACE
+    .RIMP2_MINIMAX
     .RIMP2_nLAPLACE
-    4
+    12
     .FOT
     1.0e-5
     .MEMORY
@@ -274,7 +275,7 @@ WARNING: but "Angstrom" was not specified in .mol file
  
     End of configuration!
  
-    >>>  CPU Time used in *INPUT is   0.00 seconds
+    >>>  CPU Time used in *INPUT is   0.01 seconds
     >>> wall Time used in *INPUT is   0.01 seconds
  
     Matrix type: mtype_dense
@@ -352,12 +353,12 @@ WARNING: but "Angstrom" was not specified in .mol file
       3     -2.8356798733   -0.00041690379   -1.00      0.00000    0.00    9.905E-05 ###
  
     Matrix type: mtype_dense
-    >>>  CPU Time used in *ATOM is   0.03 seconds
-    >>> wall Time used in *ATOM is   0.03 seconds
+    >>>  CPU Time used in *ATOM is   0.04 seconds
+    >>> wall Time used in *ATOM is   0.04 seconds
     >>>  CPU Time used in CS17_INPUT-Mole is   0.00 seconds
     >>> wall Time used in CS17_INPUT-Mole is   0.00 seconds
-    >>>  CPU Time used in II_precalc_ScreenMat is   0.03 seconds
-    >>> wall Time used in II_precalc_ScreenMat is   0.03 seconds
+    >>>  CPU Time used in II_precalc_ScreenMat is   0.04 seconds
+    >>> wall Time used in II_precalc_ScreenMat is   0.04 seconds
     >>>  CPU Time used in OVERLAP is   0.00 seconds
     >>> wall Time used in OVERLAP is   0.00 seconds
     >>>  CPU Time used in *S is   0.00 seconds
@@ -366,19 +367,19 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>> wall Time used in NucElec is   0.01 seconds
     >>>  CPU Time used in Kinetic is   0.00 seconds
     >>> wall Time used in Kinetic is   0.00 seconds
-    >>>  CPU Time used in *H1 is   0.01 seconds
-    >>> wall Time used in *H1 is   0.01 seconds
+    >>>  CPU Time used in *H1 is   0.02 seconds
+    >>> wall Time used in *H1 is   0.02 seconds
  
     First density: Atoms in molecule guess
  
     >>>  CPU Time used in reg-Jengine is   0.02 seconds
     >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.04 seconds
+    >>> wall Time used in LINK-Kbuild is   0.04 seconds
     Iteration 0 energy:      -30.296144604879
  
-    >>>  CPU Time used in *START is   0.05 seconds
-    >>> wall Time used in *START is   0.05 seconds
+    >>>  CPU Time used in *START is   0.07 seconds
+    >>> wall Time used in *START is   0.08 seconds
     Preparing to do S^1/2 decomposition...
     >>>  CPU Time used in LWDIAG is   0.00 seconds
     >>> wall Time used in LWDIAG is   0.00 seconds
@@ -387,12 +388,12 @@ WARNING: but "Angstrom" was not specified in .mol file
     SCF Convergence criteria for gradient norm:  4.47213595E-07
     >>>  CPU Time used in INIT SCF is   0.00 seconds
     >>> wall Time used in INIT SCF is   0.00 seconds
-    >>>  CPU Time used in reg-Jengine is   0.09 seconds
-    >>> wall Time used in reg-Jengine is   0.09 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
-    >>> wall Time used in LINK-Kbuild is   0.09 seconds
-    >>>  CPU Time used in FCK_FO is   0.18 seconds
-    >>> wall Time used in FCK_FO is   0.19 seconds
+    >>>  CPU Time used in reg-Jengine is   0.07 seconds
+    >>> wall Time used in reg-Jengine is   0.07 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.16 seconds
+    >>> wall Time used in FCK_FO is   0.16 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
     ******************************************************************************** ###
@@ -401,22 +402,22 @@ WARNING: but "Angstrom" was not specified in .mol file
       1    -26.8824985771    0.00000000000    0.00      0.00000    0.00    6.952E-02 ###
     >>>  CPU Time used in AVERAG is   0.00 seconds
     >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.01 seconds
-    >>> wall Time used in DAVID. SOLVER is   0.01 seconds
+    >>>  CPU Time used in DAVID. SOLVER is   0.00 seconds
+    >>> wall Time used in DAVID. SOLVER is   0.00 seconds
     >>>  CPU Time used in NEW D is   0.00 seconds
     >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.01 seconds
-    >>> wall Time used in ARH DAVIDS. is   0.01 seconds
-    >>>  CPU Time used in G_DENS is   0.01 seconds
-    >>> wall Time used in G_DENS is   0.01 seconds
-    >>>  CPU Time used in SCF iteration is   0.19 seconds
-    >>> wall Time used in SCF iteration is   0.20 seconds
-    >>>  CPU Time used in reg-Jengine is   0.08 seconds
-    >>> wall Time used in reg-Jengine is   0.09 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
-    >>> wall Time used in LINK-Kbuild is   0.09 seconds
-    >>>  CPU Time used in FCK_FO is   0.17 seconds
-    >>> wall Time used in FCK_FO is   0.18 seconds
+    >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
+    >>> wall Time used in ARH DAVIDS. is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.17 seconds
+    >>> wall Time used in SCF iteration is   0.17 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.08 seconds
+    >>> wall Time used in LINK-Kbuild is   0.08 seconds
+    >>>  CPU Time used in FCK_FO is   0.13 seconds
+    >>> wall Time used in FCK_FO is   0.13 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       2    -26.8841768550   -0.00167827789    0.00      0.00000    0.00    5.373E-03 ###
@@ -428,27 +429,6 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>> wall Time used in NEW D is   0.00 seconds
     >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
     >>> wall Time used in ARH DAVIDS. is   0.00 seconds
-    >>>  CPU Time used in G_DENS is   0.00 seconds
-    >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.18 seconds
-    >>> wall Time used in SCF iteration is   0.18 seconds
-    >>>  CPU Time used in reg-Jengine is   0.05 seconds
-    >>> wall Time used in reg-Jengine is   0.05 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.08 seconds
-    >>> wall Time used in LINK-Kbuild is   0.08 seconds
-    >>>  CPU Time used in FCK_FO is   0.12 seconds
-    >>> wall Time used in FCK_FO is   0.12 seconds
-    >>>  CPU Time used in G_GRAD is   0.00 seconds
-    >>> wall Time used in G_GRAD is   0.00 seconds
-      3    -26.8841870249   -0.00001016994    0.00      0.00000    0.00    3.334E-04 ###
-    >>>  CPU Time used in AVERAG is   0.00 seconds
-    >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.01 seconds
-    >>> wall Time used in DAVID. SOLVER is   0.00 seconds
-    >>>  CPU Time used in NEW D is   0.00 seconds
-    >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.01 seconds
-    >>> wall Time used in ARH DAVIDS. is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.01 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
     >>>  CPU Time used in SCF iteration is   0.13 seconds
@@ -457,7 +437,28 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>> wall Time used in reg-Jengine is   0.05 seconds
     >>>  CPU Time used in LINK-Kbuild is   0.08 seconds
     >>> wall Time used in LINK-Kbuild is   0.08 seconds
-    >>>  CPU Time used in FCK_FO is   0.12 seconds
+    >>>  CPU Time used in FCK_FO is   0.13 seconds
+    >>> wall Time used in FCK_FO is   0.13 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      3    -26.8841870249   -0.00001016994    0.00      0.00000    0.00    3.334E-04 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in DAVID. SOLVER is   0.01 seconds
+    >>> wall Time used in DAVID. SOLVER is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in ARH DAVIDS. is   0.01 seconds
+    >>> wall Time used in ARH DAVIDS. is   0.01 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.14 seconds
+    >>> wall Time used in SCF iteration is   0.14 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.08 seconds
+    >>> wall Time used in LINK-Kbuild is   0.08 seconds
+    >>>  CPU Time used in FCK_FO is   0.13 seconds
     >>> wall Time used in FCK_FO is   0.13 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
@@ -476,16 +477,16 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>> wall Time used in SCF iteration is   0.13 seconds
     >>>  CPU Time used in reg-Jengine is   0.05 seconds
     >>> wall Time used in reg-Jengine is   0.05 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
-    >>> wall Time used in LINK-Kbuild is   0.07 seconds
-    >>>  CPU Time used in FCK_FO is   0.12 seconds
-    >>> wall Time used in FCK_FO is   0.12 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.08 seconds
+    >>> wall Time used in LINK-Kbuild is   0.08 seconds
+    >>>  CPU Time used in FCK_FO is   0.13 seconds
+    >>> wall Time used in FCK_FO is   0.13 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       5    -26.8841870712   -0.00000000003    0.00      0.00000    0.00    4.043E-07 ###
     SCF converged in      5 iterations
-    >>>  CPU Time used in SCF iterations is   0.75 seconds
-    >>> wall Time used in SCF iterations is   0.76 seconds
+    >>>  CPU Time used in SCF iterations is   0.70 seconds
+    >>> wall Time used in SCF iterations is   0.70 seconds
  
     Total no. of matmuls in SCF optimization:        285
  
@@ -508,8 +509,8 @@ WARNING: but "Angstrom" was not specified in .mol file
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     1.807676 au
  
-    >>>  CPU Time used in HL GAP is   0.65 seconds
-    >>> wall Time used in HL GAP is   0.65 seconds
+    >>>  CPU Time used in HL GAP is   0.78 seconds
+    >>> wall Time used in HL GAP is   0.78 seconds
  
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
@@ -524,11 +525,11 @@ WARNING: but "Angstrom" was not specified in .mol file
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -26.88249857707400281015      0.695179235696987D-01
-        2           -26.88417685495916487071      0.537334830898900D-02
-        3           -26.88418702490100997693      0.333351196719002D-03
-        4           -26.88418707120128203769      0.815084646357833D-05
-        5           -26.88418707123084061550      0.404327055143018D-06
+        1           -26.88249857707400281015      0.695179235697008D-01
+        2           -26.88417685495919329242      0.537334830898727D-02
+        3           -26.88418702490100997693      0.333351196720724D-03
+        4           -26.88418707120126782684      0.815084646448509D-05
+        5           -26.88418707123081219379      0.404327053078059D-06
  
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
@@ -603,8 +604,8 @@ WARNING: but "Angstrom" was not specified in .mol file
  
     >>>  CPU Time used in OVERLAP is   0.00 seconds
     >>> wall Time used in OVERLAP is   0.00 seconds
-    >>>  CPU Time used in Orbital Localization is   2.01 seconds
-    >>> wall Time used in Orbital Localization is   2.02 seconds
+    >>>  CPU Time used in Orbital Localization is   2.20 seconds
+    >>> wall Time used in Orbital Localization is   2.22 seconds
       %LOC%
       %LOC% Localized orbitals written to lcm_orbitals.u
       %LOC%
@@ -807,49 +808,49 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>>  CPU Time used in Get_CholeskyFactor is   0.00 seconds
     >>> wall Time used in Get_CholeskyFactor is   0.00 seconds
     >>>  CPU Time used in CS10_FRAG     5 is   0.00 seconds
-    >>> wall Time used in CS10_FRAG     5 is   0.00 seconds
+    >>> wall Time used in CS10_FRAG     5 is   0.01 seconds
     >>>  CPU Time used in CS10_FRAG     5 is   0.01 seconds
     >>> wall Time used in CS10_FRAG     5 is   0.01 seconds
     >>>  CPU Time used in AlphaCD is   0.03 seconds
     >>> wall Time used in AlphaCD is   0.03 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   0.03 seconds
-    >>> wall Time used in Build_CalphaMO2 is   0.03 seconds
-    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.03 seconds
-    >>> wall Time used in DECRIMP2: CalphaMO is   0.03 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.04 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.04 seconds
+    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.04 seconds
+    >>> wall Time used in DECRIMP2: CalphaMO is   0.04 seconds
     >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
     >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
     >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
-    >>>  CPU Time used in DEC-RIMP2 is   0.03 seconds
+    >>>  CPU Time used in DEC-RIMP2 is   0.04 seconds
     >>> wall Time used in DEC-RIMP2 is   0.04 seconds
     >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
     >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
-    >>>  CPU Time used in SINGLE L.ENERGY is   0.03 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.04 seconds
     >>> wall Time used in SINGLE L.ENERGY is   0.04 seconds
-    >>>  CPU Time used in Fragment Energy is   0.03 seconds
+    >>>  CPU Time used in Fragment Energy is   0.04 seconds
     >>> wall Time used in Fragment Energy is   0.04 seconds
     >>>  CPU Time used in FRAGMENT INIT is   0.01 seconds
     >>> wall Time used in FRAGMENT INIT is   0.01 seconds
     >>>  CPU Time used in DECRIMP2: INIT is   0.00 seconds
     >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
-    >>>  CPU Time used in DECRIMP2: TransMats is   0.01 seconds
-    >>> wall Time used in DECRIMP2: TransMats is   0.01 seconds
-    >>>  CPU Time used in AlphaBeta is   0.01 seconds
-    >>> wall Time used in AlphaBeta is   0.01 seconds
+    >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
+    >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
+    >>>  CPU Time used in AlphaBeta is   0.02 seconds
+    >>> wall Time used in AlphaBeta is   0.02 seconds
     >>>  CPU Time used in Get_CholeskyFactor is   0.00 seconds
     >>> wall Time used in Get_CholeskyFactor is   0.00 seconds
     >>>  CPU Time used in CS10_FRAG    10 is   0.01 seconds
     >>> wall Time used in CS10_FRAG    10 is   0.01 seconds
     >>>  CPU Time used in CS10_FRAG    10 is   0.02 seconds
     >>> wall Time used in CS10_FRAG    10 is   0.02 seconds
-    >>>  CPU Time used in AlphaCD is   0.09 seconds
-    >>> wall Time used in AlphaCD is   0.09 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   0.10 seconds
-    >>> wall Time used in Build_CalphaMO2 is   0.10 seconds
-    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.10 seconds
-    >>> wall Time used in DECRIMP2: CalphaMO is   0.10 seconds
-    >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.01 seconds
-    >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.01 seconds
+    >>>  CPU Time used in AlphaCD is   0.10 seconds
+    >>> wall Time used in AlphaCD is   0.10 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.12 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.12 seconds
+    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.12 seconds
+    >>> wall Time used in DECRIMP2: CalphaMO is   0.12 seconds
+    >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
+    >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
     >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
     >>>  CPU Time used in DEC-RIMP2 is   0.12 seconds
@@ -860,7 +861,7 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>> wall Time used in SINGLE L.ENERGY is   0.12 seconds
     >>>  CPU Time used in Fragment Energy is   0.12 seconds
     >>> wall Time used in Fragment Energy is   0.12 seconds
-    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.01 seconds
     >>> wall Time used in FRAGMENT INIT is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: INIT is   0.00 seconds
     >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
@@ -876,10 +877,10 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>> wall Time used in CS10_FRAG     5 is   0.01 seconds
     >>>  CPU Time used in AlphaCD is   0.03 seconds
     >>> wall Time used in AlphaCD is   0.03 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   0.03 seconds
-    >>> wall Time used in Build_CalphaMO2 is   0.03 seconds
-    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.03 seconds
-    >>> wall Time used in DECRIMP2: CalphaMO is   0.03 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.04 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.04 seconds
+    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.04 seconds
+    >>> wall Time used in DECRIMP2: CalphaMO is   0.04 seconds
     >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
     >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
@@ -896,42 +897,12 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>> wall Time used in FRAGMENT INIT is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: INIT is   0.00 seconds
     >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
+    >>>  CPU Time used in DECRIMP2: LaplaceQov is   0.00 seconds
+    >>> wall Time used in DECRIMP2: LaplaceQov is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
     >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
-    >>>  CPU Time used in AlphaBeta is   0.00 seconds
-    >>> wall Time used in AlphaBeta is   0.00 seconds
-    >>>  CPU Time used in Get_CholeskyFactor is   0.00 seconds
-    >>> wall Time used in Get_CholeskyFactor is   0.00 seconds
-    >>>  CPU Time used in CS10_FRAG     4 is   0.00 seconds
-    >>> wall Time used in CS10_FRAG     4 is   0.00 seconds
-    >>>  CPU Time used in CS10_FRAG     4 is   0.01 seconds
-    >>> wall Time used in CS10_FRAG     4 is   0.00 seconds
-    >>>  CPU Time used in AlphaCD is   0.02 seconds
-    >>> wall Time used in AlphaCD is   0.02 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
-    >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
-    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.02 seconds
-    >>> wall Time used in DECRIMP2: CalphaMO is   0.02 seconds
-    >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
-    >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
-    >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
-    >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
-    >>>  CPU Time used in DEC-RIMP2 is   0.02 seconds
-    >>> wall Time used in DEC-RIMP2 is   0.03 seconds
-    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
-    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
-    >>>  CPU Time used in SINGLE L.ENERGY is   0.02 seconds
-    >>> wall Time used in SINGLE L.ENERGY is   0.03 seconds
-    >>>  CPU Time used in Fragment Energy is   0.02 seconds
-    >>> wall Time used in Fragment Energy is   0.03 seconds
-    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
-    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
-    >>>  CPU Time used in DECRIMP2: INIT is   0.00 seconds
-    >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
-    >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
-    >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
-    >>>  CPU Time used in AlphaBeta is   0.00 seconds
-    >>> wall Time used in AlphaBeta is   0.00 seconds
+    >>>  CPU Time used in AlphaBeta is   0.01 seconds
+    >>> wall Time used in AlphaBeta is   0.01 seconds
     >>>  CPU Time used in Get_CholeskyFactor is   0.00 seconds
     >>> wall Time used in Get_CholeskyFactor is   0.00 seconds
     >>>  CPU Time used in CS10_FRAG     4 is   0.00 seconds
@@ -940,9 +911,41 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>> wall Time used in CS10_FRAG     4 is   0.01 seconds
     >>>  CPU Time used in AlphaCD is   0.02 seconds
     >>> wall Time used in AlphaCD is   0.02 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.03 seconds
     >>> wall Time used in Build_CalphaMO2 is   0.03 seconds
-    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.02 seconds
+    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.03 seconds
+    >>> wall Time used in DECRIMP2: CalphaMO is   0.03 seconds
+    >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
+    >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
+    >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
+    >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
+    >>>  CPU Time used in DEC-RIMP2 is   0.03 seconds
+    >>> wall Time used in DEC-RIMP2 is   0.03 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.03 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.03 seconds
+    >>>  CPU Time used in Fragment Energy is   0.03 seconds
+    >>> wall Time used in Fragment Energy is   0.03 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+    >>>  CPU Time used in DECRIMP2: INIT is   0.00 seconds
+    >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
+    >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
+    >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
+    >>>  CPU Time used in AlphaBeta is   0.01 seconds
+    >>> wall Time used in AlphaBeta is   0.01 seconds
+    >>>  CPU Time used in Get_CholeskyFactor is   0.00 seconds
+    >>> wall Time used in Get_CholeskyFactor is   0.00 seconds
+    >>>  CPU Time used in CS10_FRAG     4 is   0.00 seconds
+    >>> wall Time used in CS10_FRAG     4 is   0.00 seconds
+    >>>  CPU Time used in CS10_FRAG     4 is   0.01 seconds
+    >>> wall Time used in CS10_FRAG     4 is   0.01 seconds
+    >>>  CPU Time used in AlphaCD is   0.02 seconds
+    >>> wall Time used in AlphaCD is   0.02 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.03 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.03 seconds
+    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.03 seconds
     >>> wall Time used in DECRIMP2: CalphaMO is   0.03 seconds
     >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
     >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
@@ -969,16 +972,16 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>> wall Time used in AlphaBeta is   0.01 seconds
     >>>  CPU Time used in Get_CholeskyFactor is   0.00 seconds
     >>> wall Time used in Get_CholeskyFactor is   0.00 seconds
-    >>>  CPU Time used in CS10_FRAG     5 is   0.01 seconds
+    >>>  CPU Time used in CS10_FRAG     5 is   0.00 seconds
     >>> wall Time used in CS10_FRAG     5 is   0.00 seconds
     >>>  CPU Time used in CS10_FRAG     5 is   0.01 seconds
     >>> wall Time used in CS10_FRAG     5 is   0.01 seconds
     >>>  CPU Time used in AlphaCD is   0.03 seconds
     >>> wall Time used in AlphaCD is   0.03 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   0.03 seconds
-    >>> wall Time used in Build_CalphaMO2 is   0.03 seconds
-    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.03 seconds
-    >>> wall Time used in DECRIMP2: CalphaMO is   0.03 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.04 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.04 seconds
+    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.04 seconds
+    >>> wall Time used in DECRIMP2: CalphaMO is   0.04 seconds
     >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
     >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
@@ -995,36 +998,36 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>> wall Time used in FRAGMENT INIT is   0.01 seconds
     >>>  CPU Time used in DECRIMP2: INIT is   0.00 seconds
     >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
-    >>>  CPU Time used in DECRIMP2: TransMats is   0.01 seconds
-    >>> wall Time used in DECRIMP2: TransMats is   0.01 seconds
-    >>>  CPU Time used in AlphaBeta is   0.01 seconds
-    >>> wall Time used in AlphaBeta is   0.01 seconds
+    >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
+    >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
+    >>>  CPU Time used in AlphaBeta is   0.02 seconds
+    >>> wall Time used in AlphaBeta is   0.02 seconds
     >>>  CPU Time used in Get_CholeskyFactor is   0.00 seconds
     >>> wall Time used in Get_CholeskyFactor is   0.00 seconds
     >>>  CPU Time used in CS10_FRAG    10 is   0.01 seconds
     >>> wall Time used in CS10_FRAG    10 is   0.01 seconds
     >>>  CPU Time used in CS10_FRAG    10 is   0.02 seconds
     >>> wall Time used in CS10_FRAG    10 is   0.02 seconds
-    >>>  CPU Time used in AlphaCD is   0.09 seconds
-    >>> wall Time used in AlphaCD is   0.09 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   0.10 seconds
-    >>> wall Time used in Build_CalphaMO2 is   0.10 seconds
-    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.10 seconds
-    >>> wall Time used in DECRIMP2: CalphaMO is   0.10 seconds
-    >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.01 seconds
-    >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.01 seconds
+    >>>  CPU Time used in AlphaCD is   0.10 seconds
+    >>> wall Time used in AlphaCD is   0.10 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.13 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.13 seconds
+    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.13 seconds
+    >>> wall Time used in DECRIMP2: CalphaMO is   0.13 seconds
+    >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
+    >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
     >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
-    >>>  CPU Time used in DEC-RIMP2 is   0.12 seconds
-    >>> wall Time used in DEC-RIMP2 is   0.12 seconds
+    >>>  CPU Time used in DEC-RIMP2 is   0.13 seconds
+    >>> wall Time used in DEC-RIMP2 is   0.13 seconds
     >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
     >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
-    >>>  CPU Time used in SINGLE L.ENERGY is   0.12 seconds
-    >>> wall Time used in SINGLE L.ENERGY is   0.12 seconds
-    >>>  CPU Time used in Fragment Energy is   0.12 seconds
-    >>> wall Time used in Fragment Energy is   0.12 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.13 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.13 seconds
+    >>>  CPU Time used in Fragment Energy is   0.13 seconds
+    >>> wall Time used in Fragment Energy is   0.13 seconds
     >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
-    >>> wall Time used in FRAGMENT INIT is   0.01 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: INIT is   0.00 seconds
     >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
@@ -1039,30 +1042,32 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>> wall Time used in CS10_FRAG     5 is   0.01 seconds
     >>>  CPU Time used in AlphaCD is   0.03 seconds
     >>> wall Time used in AlphaCD is   0.03 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   0.03 seconds
-    >>> wall Time used in Build_CalphaMO2 is   0.03 seconds
-    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.03 seconds
-    >>> wall Time used in DECRIMP2: CalphaMO is   0.03 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.04 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.04 seconds
+    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.04 seconds
+    >>> wall Time used in DECRIMP2: CalphaMO is   0.04 seconds
     >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
     >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
     >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
     >>>  CPU Time used in DEC-RIMP2 is   0.04 seconds
-    >>> wall Time used in DEC-RIMP2 is   0.03 seconds
+    >>> wall Time used in DEC-RIMP2 is   0.04 seconds
     >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
     >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
     >>>  CPU Time used in SINGLE L.ENERGY is   0.04 seconds
-    >>> wall Time used in SINGLE L.ENERGY is   0.03 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.04 seconds
     >>>  CPU Time used in Fragment Energy is   0.04 seconds
-    >>> wall Time used in Fragment Energy is   0.03 seconds
+    >>> wall Time used in Fragment Energy is   0.04 seconds
     >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
     >>> wall Time used in FRAGMENT INIT is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: INIT is   0.00 seconds
     >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
+    >>>  CPU Time used in DECRIMP2: LaplaceQov is   0.00 seconds
+    >>> wall Time used in DECRIMP2: LaplaceQov is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
     >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
     >>>  CPU Time used in AlphaBeta is   0.00 seconds
-    >>> wall Time used in AlphaBeta is   0.00 seconds
+    >>> wall Time used in AlphaBeta is   0.01 seconds
     >>>  CPU Time used in Get_CholeskyFactor is   0.00 seconds
     >>> wall Time used in Get_CholeskyFactor is   0.00 seconds
     >>>  CPU Time used in CS10_FRAG     3 is   0.00 seconds
@@ -1103,22 +1108,22 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>> wall Time used in CS10_FRAG     4 is   0.01 seconds
     >>>  CPU Time used in AlphaCD is   0.02 seconds
     >>> wall Time used in AlphaCD is   0.02 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
-    >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
-    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.02 seconds
-    >>> wall Time used in DECRIMP2: CalphaMO is   0.02 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.03 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.03 seconds
+    >>>  CPU Time used in DECRIMP2: CalphaMO is   0.03 seconds
+    >>> wall Time used in DECRIMP2: CalphaMO is   0.03 seconds
     >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
     >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
     >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
     >>>  CPU Time used in DEC-RIMP2 is   0.03 seconds
-    >>> wall Time used in DEC-RIMP2 is   0.02 seconds
+    >>> wall Time used in DEC-RIMP2 is   0.03 seconds
     >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
     >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
     >>>  CPU Time used in SINGLE L.ENERGY is   0.03 seconds
-    >>> wall Time used in SINGLE L.ENERGY is   0.02 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.03 seconds
     >>>  CPU Time used in Fragment Energy is   0.03 seconds
-    >>> wall Time used in Fragment Energy is   0.02 seconds
+    >>> wall Time used in Fragment Energy is   0.03 seconds
 
     FOP SUMMARY: Fragment,   1  converged after    1 expansion and    3 reduction steps
 
@@ -1126,6 +1131,8 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>> wall Time used in FRAGMENT INIT is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: INIT is   0.00 seconds
     >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
+    >>>  CPU Time used in DECRIMP2: LaplaceQov is   0.00 seconds
+    >>> wall Time used in DECRIMP2: LaplaceQov is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
     >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
     >>>  CPU Time used in AlphaBeta is   0.00 seconds
@@ -1137,7 +1144,7 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>>  CPU Time used in CS10_FRAG     3 is   0.00 seconds
     >>> wall Time used in CS10_FRAG     3 is   0.00 seconds
     >>>  CPU Time used in AlphaCD is   0.01 seconds
-    >>> wall Time used in AlphaCD is   0.01 seconds
+    >>> wall Time used in AlphaCD is   0.02 seconds
     >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
     >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
     >>>  CPU Time used in DECRIMP2: CalphaMO is   0.02 seconds
@@ -1161,7 +1168,7 @@ WARNING: but "Angstrom" was not specified in .mol file
  
     Total number of fragments:                                              10
  
-    Estimated contribution beyond the fragment energy contribution:     0.1227811840E-04
+    Estimated contribution beyond the fragment energy contribution:     0.9958458324E-05
  
  
  
@@ -1175,7 +1182,7 @@ WARNING: but "Angstrom" was not specified in .mol file
  
     Pairs to be treated using input FOT            1
  
-    Estimated pair correlation energy:            -0.2822274408E-03
+    Estimated pair correlation energy:            -0.2824320884E-03
     Estimated contribution from skipped pairs:      0.000000000    
  
  
@@ -1185,14 +1192,14 @@ WARNING: but "Angstrom" was not specified in .mol file
     =================================================================
  
       Frag1  Frag2     Dist(Ang)        Energy
-         1       2     0.95943         -0.2822274408E-03    PF_ESTIMATE
+         1       2     0.95943         -0.2824320884E-03    PF_ESTIMATE
  
  
     A quick and dirty RI-MP2 energy using the pair estimates
-    Atomic Fragment energy Contribution                    :    -0.2071087655E-01
-    RI-MP2 energy (using Atomic Fragments + pair estimates):    -0.2099310399E-01
-    >>>  CPU Time used in DEC Atomic Frags and Estimates is   0.55 seconds
-    >>> wall Time used in DEC Atomic Frags and Estimates is   0.55 seconds
+    Atomic Fragment energy Contribution                    :    -0.2071162677E-01
+    RI-MP2 energy (using Atomic Fragments + pair estimates):    -0.2099405885E-01
+    >>>  CPU Time used in DEC Atomic Frags and Estimates is   0.61 seconds
+    >>> wall Time used in DEC Atomic Frags and Estimates is   0.61 seconds
     Preparing job list...
  
  
@@ -1234,10 +1241,12 @@ WARNING: but "Angstrom" was not specified in .mol file
  
     *** Calculating single and pair interaction energies ***
  
-    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
-    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.01 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.01 seconds
     >>>  CPU Time used in DECRIMP2: INIT is   0.00 seconds
     >>> wall Time used in DECRIMP2: INIT is   0.00 seconds
+    >>>  CPU Time used in DECRIMP2: LaplaceQov is   0.00 seconds
+    >>> wall Time used in DECRIMP2: LaplaceQov is   0.00 seconds
     >>>  CPU Time used in DECRIMP2: TransMats is   0.00 seconds
     >>> wall Time used in DECRIMP2: TransMats is   0.00 seconds
     >>>  CPU Time used in AlphaBeta is   0.00 seconds
@@ -1251,11 +1260,11 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>>  CPU Time used in AlphaCD is   0.02 seconds
     >>> wall Time used in AlphaCD is   0.02 seconds
     >>>  CPU Time used in Build_CalphaMO2 is   0.03 seconds
-    >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.03 seconds
     >>>  CPU Time used in DECRIMP2: CalphaMO is   0.03 seconds
-    >>> wall Time used in DECRIMP2: CalphaMO is   0.02 seconds
-    >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
-    >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.00 seconds
+    >>> wall Time used in DECRIMP2: CalphaMO is   0.03 seconds
+    >>>  CPU Time used in RIMP2: toccEOS,goccEOS,.. is   0.01 seconds
+    >>> wall Time used in RIMP2: toccEOS,goccEOS,.. is   0.01 seconds
     >>>  CPU Time used in DECRIMP2: Finalize is   0.00 seconds
     >>> wall Time used in DECRIMP2: Finalize is   0.00 seconds
     >>>  CPU Time used in DEC-RIMP2 is   0.03 seconds
@@ -1266,8 +1275,8 @@ WARNING: but "Angstrom" was not specified in .mol file
     >>> wall Time used in SINGLE L.ENERGY is   0.03 seconds
     >>>  CPU Time used in Fragment Energy is   0.03 seconds
     >>> wall Time used in Fragment Energy is   0.03 seconds
-    >>>  CPU Time used in DEC PAIR Fragment calc is   0.03 seconds
-    >>> wall Time used in DEC PAIR Fragment calc is   0.03 seconds
+    >>>  CPU Time used in DEC PAIR Fragment calc is   0.04 seconds
+    >>> wall Time used in DEC PAIR Fragment calc is   0.04 seconds
  
  
               ===============================================
@@ -1281,8 +1290,8 @@ WARNING: but "Angstrom" was not specified in .mol file
     =================================================================
  
     Fragment       Energy
-         1      -0.1099625536E-01    AF_RI_MP2_OCC
-         2      -0.9714621196E-02    AF_RI_MP2_OCC
+         1      -0.1099676017E-01    AF_RI_MP2_OCC
+         2      -0.9714866599E-02    AF_RI_MP2_OCC
  
  
     =================================================================
@@ -1290,8 +1299,8 @@ WARNING: but "Angstrom" was not specified in .mol file
     =================================================================
  
     Fragment       Energy
-         1      -0.1095469549E-01    AF_RI_MP2_VIR
-         2      -0.9886431459E-02    AF_RI_MP2_VIR
+         1      -0.1095533318E-01    AF_RI_MP2_VIR
+         2      -0.9886720930E-02    AF_RI_MP2_VIR
  
  
     =================================================================
@@ -1299,8 +1308,8 @@ WARNING: but "Angstrom" was not specified in .mol file
     =================================================================
  
     Fragment       Energy
-         1      -0.1103548771E-01    AF_RI_MP2_LAG
-         2      -0.9967502939E-02    AF_RI_MP2_LAG
+         1      -0.1103580648E-01    AF_RI_MP2_LAG
+         2      -0.9967550979E-02    AF_RI_MP2_LAG
  
  
     =================================================================
@@ -1308,7 +1317,7 @@ WARNING: but "Angstrom" was not specified in .mol file
     =================================================================
  
       Frag1  Frag2     Dist(Ang)        Energy
-         1       2     0.95943         -0.2867363990E-03    PF_RI_MP2_OCC
+         1       2     0.95943         -0.2868080566E-03    PF_RI_MP2_OCC
  
  
     =================================================================
@@ -1316,7 +1325,7 @@ WARNING: but "Angstrom" was not specified in .mol file
     =================================================================
  
       Frag1  Frag2     Dist(Ang)        Energy
-         1       2     0.95943         -0.2680795229E-03    PF_RI_MP2_VIR
+         1       2     0.95943         -0.2680487179E-03    PF_RI_MP2_VIR
  
  
     =================================================================
@@ -1324,11 +1333,11 @@ WARNING: but "Angstrom" was not specified in .mol file
     =================================================================
  
       Frag1  Frag2     Dist(Ang)        Energy
-         1       2     0.95943         -0.1396272788E-03    PF_RI_MP2_LAG
+         1       2     0.95943         -0.1393738946E-03    PF_RI_MP2_LAG
  
-    RI-MP2 occupied   correlation energy :    -0.2099761295E-01
-    RI-MP2 virtual    correlation energy :    -0.2110920647E-01
-    RI-MP2 Lagrangian correlation energy :    -0.2114261793E-01
+    RI-MP2 occupied   correlation energy :    -0.2099843482E-01
+    RI-MP2 virtual    correlation energy :    -0.2111010282E-01
+    RI-MP2 Lagrangian correlation energy :    -0.2114273135E-01
  
  
  
@@ -1350,16 +1359,16 @@ WARNING: but "Angstrom" was not specified in .mol file
     ******************************************************************************
  
      E: Hartree-Fock energy                            :      -26.8841870712
-     E: Correlation energy                             :       -0.0209976130
-     E: Total RIMP2 energy                             :      -26.9051846842
-     E: Atomic Fragment Optimization Correction (AFOC) :       -0.0000120638
-     E: DEC energy including AFOC                      :      -26.9051967480
+     E: Correlation energy                             :       -0.0209984348
+     E: Total RIMP2 energy                             :      -26.9051855061
+     E: Atomic Fragment Optimization Correction (AFOC) :       -0.0000098212
+     E: DEC energy including AFOC                      :      -26.9051953273
      E: Estimated energy from skipped pairs            :        0.0000000000
-     E: DEC energy + skipped pairs                     :      -26.9051967480
+     E: DEC energy + skipped pairs                     :      -26.9051953273
  
-     E: Estimated DEC err 1                            :        0.0001450050
+     E: Estimated DEC err 1                            :        0.0001442965
      E: Estimated DEC err 2                            :        0.0002000000
-     E: Estimated DEC err 3                            :        0.0000122781
+     E: Estimated DEC err 3                            :        0.0000099585
  
  
     >>>  CPU Time used in DEC FINAL is   0.03 seconds
@@ -1374,12 +1383,12 @@ WARNING: but "Angstrom" was not specified in .mol file
  
 
     ------------------------------------------------------
-    Total CPU  time used in DEC          :        0.616000     s
-    Total Wall time used in DEC          :        0.618000     s
+    Total CPU  time used in DEC          :        0.689000     s
+    Total Wall time used in DEC          :        0.694000     s
     ------------------------------------------------------
 
  
-    Job finished   : Date: 18/02/2016   Time: 14:40:31
+    Job finished   : Date: 04/03/2016   Time: 13:51:27
  
  
 
@@ -1394,10 +1403,9 @@ WARNING: but "Angstrom" was not specified in .mol file
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-      Allocated memory (TOTAL):    188088 byte Should be zero, otherwise a leakage is present
-      Allocated memory (real):                 188088 byte  - Should be zero - otherwise a leakage is present
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                          1.785 MB
+      Max allocated memory, TOTAL                          1.606 MB
       Max allocated memory, type(matrix)                 164.800 kB
       Max allocated memory, real(realk)                  788.240 kB
       Max allocated memory, integer                       41.308 kB
@@ -1434,20 +1442,20 @@ WARNING: but "Angstrom" was not specified in .mol file
    L1 mat_copy                 6            0.0000            0.0000
    L1 mat_mul                 21            0.0000            0.0000
    L1 mat_add                 23            0.0000            0.0000
-   L1 mat_daxpy               31            0.0000            0.0000
+   L1 mat_daxpy               31            0.0010            0.0000
    L1 mat_dotproduct          18            0.0000            0.0000
-   L1 mat_sqnorm2             40            0.0010            0.0000
+   L1 mat_sqnorm2             40            0.0000            0.0000
    L1 mat_zero                18            0.0000            0.0000
       ==============================================================
    L1 TOTAL MAT                             0.0010            0.0000
       ==============================================================
-   L1     II_get_overlap       2            0.0030            0.0020
-   L1     II_get_kinetic       2            0.0020            0.0000
-   L1   II_get_nucel_mat       2            0.0020            0.0040
-   L1 II_GET_EXCHANGE_MA       7            0.0150            0.0140
-   L1 II_get_coulomb_mat       7            0.0090            0.0120
+   L1     II_get_overlap       2            0.0030            0.0030
+   L1     II_get_kinetic       2            0.0010            0.0020
+   L1   II_get_nucel_mat       2            0.0030            0.0030
+   L1 II_GET_EXCHANGE_MA       7            0.0170            0.0170
+   L1 II_get_coulomb_mat       7            0.0150            0.0140
       ==============================================================
-   L1 TOTAL INTEGRAL                        0.0310            0.0320
+   L1 TOTAL INTEGRAL                        0.0390            0.0390
       ==============================================================
       ===============================================================
       Overall Timings for the Matrix Operations and Integral routines
@@ -1456,47 +1464,47 @@ WARNING: but "Angstrom" was not specified in .mol file
       ===============================================================
    L3 mat_set_from_full        5            0.0000            0.0000
    L3 mat_to_full              6            0.0000            0.0000
-   L3 mat_trans              240            0.0020            0.0030
-   L3 mat_assign             450            0.0010            0.0000
+   L3 mat_trans              240            0.0010            0.0050
+   L3 mat_assign             450            0.0020            0.0000
    L3 mat_copy                32            0.0000            0.0000
-   L3 mat_mul               1607            0.0080            0.0070
-   L3 mat_add                271            0.0000            0.0000
-   L3 mat_daxpy             5299            0.0100            0.0060
-   L3 mat_dotproduct        1267            0.0030            0.0000
-   L3 mat_sqnorm2           1243            0.0020            0.0040
-   L3 mat_diag_f               3            0.0000            0.0010
+   L3 mat_mul               1607            0.0060            0.0040
+   L3 mat_add                271            0.0000            0.0020
+   L3 mat_daxpy             5299            0.0080            0.0070
+   L3 mat_dotproduct        1267            0.0010            0.0010
+   L3 mat_sqnorm2           1243            0.0010            0.0020
+   L3 mat_diag_f               3            0.0010            0.0100
    L3 mat_create_block        10            0.0000            0.0000
    L3 mat_retrieve_block       2            0.0000            0.0000
-   L3 mat_scal               315            0.0000            0.0000
-   L3 mat_zero              1268            0.0100            0.0090
+   L3 mat_scal               315            0.0010            0.0000
+   L3 mat_zero              1268            0.0030            0.0020
    L3 mat_density_from_o       1            0.0000            0.0000
    L3 mat_scal_dia_vec         3            0.0000            0.0000
    L3 mat_scal_dia            14            0.0000            0.0000
-   L3 mat_dmul              2694            0.0050            0.0060
-   L3 mat_hmul               112            0.0000            0.0020
-   L3 mat_dger               112            0.0010            0.0000
+   L3 mat_dmul              2694            0.0070            0.0060
+   L3 mat_hmul               112            0.0010            0.0000
+   L3 mat_dger               112            0.0000            0.0000
    L3 mat_section             12            0.0000            0.0000
-   L3 mat_dgesvd               2            0.0000            0.0010
+   L3 mat_dgesvd               2            0.0010            0.0000
    L3 mat_dsyev                1            0.0000            0.0000
    L3 mat_identity            33            0.0000            0.0000
-   L3 mat_write_to_disk        8            0.0010            0.0010
+   L3 mat_write_to_disk        8            0.0000            0.0010
       ==============================================================
-   L3 TOTAL MAT                             0.0370            0.0310
+   L3 TOTAL MAT                             0.0240            0.0340
       ==============================================================
-   L3     II_get_overlap       3            0.0070            0.0090
-   L3     II_get_kinetic       2            0.0060            0.0050
-   L3   II_get_nucel_mat       2            0.0340            0.0360
-   L3 II_precalc_ScreenM       1            0.0260            0.0260
+   L3     II_get_overlap       3            0.0100            0.0100
+   L3     II_get_kinetic       2            0.0070            0.0070
+   L3   II_get_nucel_mat       2            0.0430            0.0430
+   L3 II_precalc_ScreenM       1            0.0360            0.0370
    L3      II_get_nucpot       2            0.0000            0.0000
-   L3 II_GET_EXCHANGE_MA       6            0.4380            0.4410
-   L3 II_get_coulomb_mat       6            0.3390            0.3390
-   L3           homolumo       1            0.6490            0.6510
+   L3 II_GET_EXCHANGE_MA       6            0.4560            0.4590
+   L3 II_get_coulomb_mat       6            0.2880            0.2900
+   L3           homolumo       1            0.7750            0.7810
       ==============================================================
-   L3 TOTAL INTEGRAL                        5.6130            5.6420
+   L3 TOTAL INTEGRAL                        6.1100            6.1550
       ==============================================================
-    >>>  CPU Time used in LSDALTON is   4.16 seconds
-    >>> wall Time used in LSDALTON is   4.18 seconds
+    >>>  CPU Time used in LSDALTON is   4.55 seconds
+    >>> wall Time used in LSDALTON is   4.59 seconds
 
     End simulation
-     Date and time (Linux)  : Thu Feb 18 14:40:31 2016
+     Date and time (Linux)  : Fri Mar  4 13:51:27 2016
      Host name              : localhost.localdomain                   

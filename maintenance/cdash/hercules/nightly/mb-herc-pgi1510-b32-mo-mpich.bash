@@ -2,9 +2,9 @@ bname=$(basename "$0")
 bname=${bname/.bash/}
 ##########
 export LM_LICENSE_FILE=/opt/pgi/license.dat
-source /opt/pgi/linux86-64/15.7/pgi.sh
-source /opt/pgi/linux86-64/15.7/mpi.sh
-export LD_LIBRARY_PATH=/opt/pgi/15.7/share_objects/lib64:$LD_LIBRARY_PATH
+source /opt/pgi/linux86-64/15.10/pgi.sh
+source /opt/pgi/linux86-64/15.10/mpi.sh
+export LD_LIBRARY_PATH=/opt/pgi/15.10/share_objects/lib64:$LD_LIBRARY_PATH
 export DALTON_NUM_MPI_PROCS=6
 export OMP_NUM_THREADS=2
 export LSDALTON_DEVELOPER=1

@@ -5069,9 +5069,9 @@ end subroutine get_mpi_tasks_for_MP2_int_and_amp
 #endif
 
 
-subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
+subroutine get_simple_parallel_mp2_residual(omega2,t2,oof,vvf,iter,local)
    implicit none
-   type(tensor), intent(inout) :: omega2, iajb,t2,oof,vvf
+   type(tensor), intent(inout) :: omega2,t2,oof,vvf
    real(realk) :: tw,tc
    logical :: local
    integer,intent(in) :: iter
@@ -5101,7 +5101,7 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
    me   = infpar%lg_mynum
    nnod = infpar%lg_nodtot
    mode = MPI_MODE_NOCHECK
-   if(.not.local.and.me == infpar%master)call get_slaves_to_simple_par_mp2_res(omega2,iajb,t2,oof,vvf,iter)
+   if(.not.local.and.me == infpar%master)call get_slaves_to_simple_par_mp2_res(omega2,t2,oof,vvf,iter)
    !if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
 #endif
 
@@ -5114,14 +5114,10 @@ subroutine get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,local)
    ! Add the permutation of omega2 and free it
    call tensor_add(omega2,1.0E0_realk,Pijab_om2, order = [2,1,4,3])
 
-   ! Add the integral contribution
-   call tensor_add(omega2,1.0E0_realk,iajb, order = [3,1,4,2] )
-
 #ifdef VAR_MPI
    !if(.not.local) call tensor_unlock_local_wins(omega2)
    if(.not. local)then
       call tensor_switch_access( omega2 )
-      call tensor_switch_access( iajb   )
       call tensor_switch_access( t2     )
       call tensor_switch_access( oof    )
       call tensor_switch_access( vvf    )
@@ -5190,10 +5186,10 @@ subroutine get_simple_parallel_mp2_residual_slave()
    use mp2_module, only: get_simple_parallel_mp2_residual
    use decmpi_module, only: get_slaves_to_simple_par_mp2_res
    implicit none
-   type(tensor) :: omega2,iajb,t2,oof,vvf
+   type(tensor) :: omega2,t2,oof,vvf
    integer :: iter
-   call get_slaves_to_simple_par_mp2_res(omega2,iajb,t2,oof,vvf,iter)
-   call get_simple_parallel_mp2_residual(omega2,iajb,t2,oof,vvf,iter,.false.)
+   call get_slaves_to_simple_par_mp2_res(omega2,t2,oof,vvf,iter)
+   call get_simple_parallel_mp2_residual(omega2,t2,oof,vvf,iter,.false.)
 end subroutine get_simple_parallel_mp2_residual_slave
 
 #endif

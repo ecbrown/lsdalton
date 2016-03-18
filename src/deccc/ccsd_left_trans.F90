@@ -176,14 +176,14 @@ module ccsd_left_trans
     !Get classes of MO integrals
     call tensor_ainit(goovv, [no,no,nv,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,os,vs,vs] )
     call tensor_zero(goovv)
-    call get_mo_integral_par(goovv,xo,yo,xv,yv,mylsitem,intspec,local,collective)
+    call get_mo_integral_par(goovv,xo,yo,xv,yv,mylsitem,intspec,local)
 
     call tensor_ainit(gooov, [no,no,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,os,os,vs] )
-    call get_mo_integral_par(gooov,xo,yo,xo,yv,mylsitem,intspec,local,collective)
+    call get_mo_integral_par(gooov,xo,yo,xo,yv,mylsitem,intspec,local)
     call tensor_ainit(gvooo, [nv,no,no,no], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,os,os] )
-    call get_mo_integral_par(gvooo,xv,yo,xo,yo,mylsitem,intspec,local,collective)
+    call get_mo_integral_par(gvooo,xv,yo,xo,yo,mylsitem,intspec,local)
     call tensor_ainit(goooo, [no,no,no,no], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,os,os,os] )
-    call get_mo_integral_par(goooo,xo,yo,xo,yo,mylsitem,intspec,local,collective)
+    call get_mo_integral_par(goooo,xo,yo,xo,yo,mylsitem,intspec,local)
 
     if(DECinfo%PL>DebugPrint)then
       call print_norm(goovv,"goovv norm:",print_=.true.)
@@ -198,7 +198,7 @@ module ccsd_left_trans
     call tensor_add(lovov,-1.0E0_realk,govov, order=[1,4,3,2] )
 
     call tensor_ainit(gvoov, [nv,no,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,os,vs] )
-    call get_mo_integral_par(gvoov,xv,yo,xo,yv,mylsitem,intspec,local,collective)
+    call get_mo_integral_par(gvoov,xv,yo,xo,yv,mylsitem,intspec,local)
     call tensor_ainit(lvoov, [nv,no,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,os,vs] )
     call tensor_add(lvoov, 2.0E0_realk,gvoov, a = 0.0E0_realk)
     call tensor_free(gvoov)
@@ -439,9 +439,9 @@ module ccsd_left_trans
 
     !ADD RIGHT HAND SIDES 
     !********************
-    call tensor_add(rho2,2.0E0_realk,Lovov,order=[2,1,4,3])
     call tensor_add(rho1,1.0E0_realk,R1)
-    call tensor_add(rho1,2.0E0_realk,t1Fov,order=[2,1])
+    !call tensor_add(rho2,2.0E0_realk,Lovov,order=[2,1,4,3])
+    !call tensor_add(rho1,2.0E0_realk,t1Fov,order=[2,1])
     if(DECinfo%PL>DebugPrint)then
       call print_norm(rho1,"R1+RHS",print_=.true.)
       call print_norm(rho2,"R2+RHS",print_=.true.)

@@ -1,9 +1,12 @@
-BASIS
-3-21G Aux=cc-pVDZ-RI
+BASIS         
+3-21G Aux=cc-pVDZ-RI           
+          
+           
+Atomtypes=2  Angstrom Nosymmetry    
+Charge=3.0 Atoms=1       
+Li         -0.17632        0.11634       -1.09866        
+Charge=1.0 Atoms=1    
+H          0.70368        0.11634       -1.09866        
+                                                 
+     
 
-
-Atomtypes=2  Angstrom Nosymmetry
-Charge=3.0 Atoms=1
-Li         -0.17632        0.11634       -1.09866
-Charge=1.0 Atoms=1
-H          0.70368        0.11634       -1.09866

@@ -115,7 +115,7 @@ contains
        !> F12 Fock matrices in MO basis
        call molecule_mo_f12(molecule,mylsitem,D)
     end if
-
+   
     
     ! Do not store AO Fock matrix if requested
     if(DECinfo%noaofock) then
@@ -326,21 +326,23 @@ contains
     type(matrix),intent(in) :: C
     real(realk),pointer :: basis(:,:), h(:)
     logical :: loc
-    integer :: tdim(2)
+    integer :: tdim(2), nbasis
 
     loc = .not.molecule%mem_distributed
     tdim = [mol_block_size,mol_block_size]
 
+    nbasis = molecule%nbasis
+
     ! Fock matrix
     call tensor_minit(molecule%fock,[F%nrow,F%ncol],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
 
-    ! MO coefficient matrix, but also storage space
-    call mem_alloc(basis,C%nrow,C%ncol)
-
     !FIXME: Avoid the mat_to_full and redistribute it directly as tensor
+    call mem_alloc(basis,nbasis,nbasis)
     call mat_to_full(F, 1.0_realk,basis)
     call tensor_convert(basis,molecule%fock)
+    call mem_dealloc(basis)
 
+    call mem_alloc(basis,C%nrow,C%ncol)
     call mat_to_full(C, 1.0_realk, basis)
     call molecule_generate_basis(molecule,basis)
     call mem_dealloc(basis)
@@ -363,11 +365,12 @@ contains
     type(matrix),intent(inout) :: F
     !> MO coefficients
     type(matrix),intent(inout) :: C
-    integer :: nbasis,i, nocc
+    integer :: nbasis,i, nocc, nvirt
     real(realk),pointer :: tmp(:,:)
 
     nbasis = molecule%nbasis
     nocc   = molecule%nocc
+    nvirt  = molecule%nvirt
     call mat_init(C,nbasis,nbasis)
     if(DECinfo%noaofock) then
        ! We need to read Fock file first because it 
@@ -382,7 +385,7 @@ contains
     call mat_set_from_full(tmp,1.0_realk,F)
 
     call tensor_convert(Molecule%Co,tmp(1:nbasis,1:nocc))
-    call tensor_convert(Molecule%Cv,tmp(1:nbasis,nocc+1:nbasis))
+    call tensor_convert(Molecule%Cv,tmp(1:nbasis,nocc+1:nocc+nvirt))
     
     ! All orbitals into C
     call mat_set_from_full(tmp,1.0_realk,C)
@@ -496,7 +499,7 @@ contains
        call tensor_Ext_Fhandle_init(fh,trim('fock.restart'),8*2,label="AO Fock")
 
        ! Read Fock matrix from file
-       write(DECinfo%output,*) 'Reading Fock matrix from file fock.restart...'
+       write(DECinfo%output,'(4X,A)') 'Reading Fock matrix from file fock.restart...'
        write(DECinfo%output,*)
 
        ! Read file into the tensor format
@@ -569,7 +572,7 @@ contains
 
     ! Set MO coefficients
     call tensor_convert(C(:,1:nocc), Molecule%Co)
-    call tensor_convert(C(:,nocc+1:nbasis), Molecule%Cv)
+    call tensor_convert(C(:,nocc+1:nocc+nvirt), Molecule%Cv)
 
     ! Set Fock matrix in canonical MO basis 
     call tensor_zero(Molecule%oofock)
@@ -661,10 +664,11 @@ contains
     !> LSitem
     type(lsitem), intent(inout) :: mylsitem
     type(matrix) :: XYZmat(4),Cocc,Cvirt,Xocc,Xvirt
-    integer :: nbasis,nocc,nvirt,natoms,nmat,nderiv,XYZ,I
+    integer :: nbasis,nocc,nvirt,natoms,nmat,nderiv,XYZ,I,funit,dim1,dim2
     real(realk) :: CenterX,CenterY,CenterZ
     real(realk), pointer :: Cop(:),Cvp(:)
-
+    integer(kind=8) :: longdim1,longdim2
+    logical :: carmom_exist
 
     ! Init stuff
     nbasis = molecule%nbasis
@@ -672,16 +676,36 @@ contains
     nvirt = molecule%nvirt
     natoms = molecule%natoms
 
-!    inquire(file='carmommatrix',exist=carmom_exist)
     ! Read or construct carmom matrices
     ! ********************************
-!    if(carmom_exist) then
-!       call lsquit('not implemented',-1)
-       ! Read overlap matrix from file
-!       write(DECinfo%output,*) 'Reading carmom matrices from file carmommatrix...'
-!       write(DECinfo%output,*)
-!       call dec_read_mat_tensor_from_file('carmommatrix',nbasis,nbasis,molecule%carmom,3)
-!    else
+
+    IF(DECinfo%HFrestart.OR.DECinfo%DECrestart)THEN
+       inquire(file='carmom.restart',exist=carmom_exist)
+    ELSE
+       carmom_exist = .FALSE.
+    ENDIF
+    if(carmom_exist) then
+       write(DECinfo%output,'(4X,A)') 'Reading carmom matrices from file carmom.restart'
+       ! Read carmom matrix from file
+       call mem_alloc(molecule%carmomocc,3,nocc)
+       call mem_alloc(molecule%carmomvirt,3,nvirt)
+       
+       funit=-1
+       call lsopen(funit,'carmom.restart','OLD','UNFORMATTED')
+       READ(funit) longdim1,longdim2 !carmom.restart always written using kind=8
+       dim1 = int(longdim1)
+       dim2 = int(longdim2)
+       ! Sanity check
+       if( (dim1/=nocc) .or. (dim2/=nvirt) ) then
+          print *, 'nocc/nvirt: ', nocc, nvirt
+          print *, 'dim1,dim2', dim1,dim2
+          call lsquit('molecule_get_carmom: Error in dimensions!',-1)
+       end if
+       ! Read density elements
+       read(funit) molecule%carmomocc
+       read(funit) molecule%carmomvirt
+       call lsclose(funit,'KEEP')
+    else
        ! Calculate carmom matrix from scratch
        write(DECinfo%output,'(4X,A)') 'Calculating carmom matrix for DEC calculation...'
        call mat_init(XYZmat(1),nbasis,nbasis) !overlap matrix
@@ -751,9 +775,22 @@ contains
        call mat_free(Xocc)
        call mat_free(Xvirt)
        
-       call mem_alloc(molecule%AtomCenters,3,nAtoms)
-       call getAtomicCenters(mylsitem%setting,molecule%AtomCenters,nAtoms)
+       !Write File Carmom.restart 
+       funit=-1
+       call lsopen(funit,'carmom.restart','UNKNOWN','UNFORMATTED')
+       longdim1 = nocc
+       longdim2 = nvirt
+       !carmom.restart always written using kind=8
+       WRITE(funit) longdim1,longdim2 
+       ! write density elements
+       write(funit) molecule%carmomocc
+       write(funit) molecule%carmomvirt
+       call lsclose(funit,'KEEP')
+    endif
 
+    call mem_alloc(molecule%AtomCenters,3,nAtoms)
+    call getAtomicCenters(mylsitem%setting,molecule%AtomCenters,nAtoms)
+       
   end subroutine molecule_get_carmom
 
 
@@ -1173,35 +1210,20 @@ contains
     if( molecule%mem_distributed )then
        print *,"WARNING(molecule_generate_basis): going to full, this is not scalable"
     endif
+
     loc = .not.molecule%mem_distributed
     tdim = [mol_block_size,mol_block_size]
 
     nbasis = molecule%nbasis
-    nocc = molecule%nocc
-    nvirt = molecule%nvirt
+    nocc   = molecule%nocc
+    nvirt  = molecule%nvirt
+
     call tensor_minit(molecule%Co,[nbasis,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
-
-    ! assign
-    !molecule%Co = C(1:nbasis,1:nocc)
-    !molecule%Cv = C(1:nbasis,nocc+1:nbasis)
     call tensor_convert(C(1:nbasis,1:nocc),molecule%Co)
-    !do j = 1,nocc
-    !   do i = 1,nbasis
-    !      molecule%Co%elm2(i,j) = C(i,j)
-    !   enddo
-    !enddo
-
 
 
     call tensor_minit(molecule%Cv,[nbasis,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
-    call tensor_convert(C(1:nbasis,nocc+1:nbasis),molecule%Cv)
-    !k=nocc+1
-    !do j=1,nvirt
-    !   do i=1,nbasis
-    !      molecule%Cv%elm2(i,j) = C(i,k)
-    !   enddo
-    !   k=k+1
-    !enddo
+    call tensor_convert(C(1:nbasis,nocc+1:nocc+nvirt),molecule%Cv)
 
   end subroutine molecule_generate_basis
 
@@ -1234,7 +1256,6 @@ contains
      call tensor_contract(tmp,"T(alpha,j)=F(alpha,beta)*C(beta,j)",molecule%fock,molecule%Co,force_sync=.true.)
      call tensor_contract(molecule%oofock,"F(i,j)=C(alpha,i)*T(alpha,j)",molecule%Co,tmp,force_sync=.true.)
      call tensor_free(tmp)
-
 
      ! Virt-virt Fock matrix
      call tensor_minit(molecule%vvfock,[nvirt,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)

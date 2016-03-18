@@ -1894,47 +1894,51 @@ contains
 
     ! Allocate pointers for slave
     if(.not. AddToBuffer) then   ! this is a slave
-       call mem_alloc(jobs%atom1,jobs%njobs)
-       call mem_alloc(jobs%atom2,jobs%njobs)
-       call mem_alloc(jobs%jobsize,jobs%njobs)
-       call mem_alloc(jobs%jobsdone,jobs%njobs)
-       call mem_alloc(jobs%dofragopt,jobs%njobs)
-       call mem_alloc(jobs%esti,jobs%njobs)
-       call mem_alloc(jobs%nslaves,jobs%njobs)
-       call mem_alloc(jobs%nocc,jobs%njobs)
-       call mem_alloc(jobs%nvirt,jobs%njobs)
-       call mem_alloc(jobs%nbasis,jobs%njobs)
-       call mem_alloc(jobs%nauxbasis,jobs%njobs)
-       call mem_alloc(jobs%ntasks,jobs%njobs)
-       call mem_alloc(jobs%flops,jobs%njobs)
-       call mem_alloc(jobs%gpu_flops,jobs%njobs)
-       call mem_alloc(jobs%LMtime,jobs%njobs)
-       call mem_alloc(jobs%workt,jobs%njobs)
-       call mem_alloc(jobs%commt,jobs%njobs)
-       call mem_alloc(jobs%idlet,jobs%njobs)
-       call mem_alloc(jobs%comm_gl_master_time,jobs%njobs)
-    end if
+       IF(jobs%njobs.GT.0)THEN
+          call mem_alloc(jobs%atom1,jobs%njobs)
+          call mem_alloc(jobs%atom2,jobs%njobs)
+          call mem_alloc(jobs%jobsize,jobs%njobs)
+          call mem_alloc(jobs%jobsdone,jobs%njobs)
+          call mem_alloc(jobs%dofragopt,jobs%njobs)
+          call mem_alloc(jobs%esti,jobs%njobs)
+          call mem_alloc(jobs%nslaves,jobs%njobs)
+          call mem_alloc(jobs%nocc,jobs%njobs)
+          call mem_alloc(jobs%nvirt,jobs%njobs)
+          call mem_alloc(jobs%nbasis,jobs%njobs)
+          call mem_alloc(jobs%nauxbasis,jobs%njobs)
+          call mem_alloc(jobs%ntasks,jobs%njobs)
+          call mem_alloc(jobs%flops,jobs%njobs)
+          call mem_alloc(jobs%gpu_flops,jobs%njobs)
+          call mem_alloc(jobs%LMtime,jobs%njobs)
+          call mem_alloc(jobs%workt,jobs%njobs)
+          call mem_alloc(jobs%commt,jobs%njobs)
+          call mem_alloc(jobs%idlet,jobs%njobs)
+          call mem_alloc(jobs%comm_gl_master_time,jobs%njobs)
+       end if
+    endif
 
-    ! Buffer handling for pointers
-    call ls_mpi_buffer(jobs%atom1,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%atom2,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%jobsize,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%jobsdone,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%dofragopt,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%esti,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%nslaves,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%nocc,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%nvirt,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%nbasis,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%nauxbasis,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%ntasks,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%flops,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%gpu_flops,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%LMtime,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%workt,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%commt,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%idlet,jobs%njobs,master)
-    call ls_mpi_buffer(jobs%comm_gl_master_time,jobs%njobs,master)
+    IF(jobs%njobs.GT.0)THEN
+       ! Buffer handling for pointers
+       call ls_mpi_buffer(jobs%atom1,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%atom2,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%jobsize,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%jobsdone,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%dofragopt,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%esti,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%nslaves,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%nocc,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%nvirt,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%nbasis,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%nauxbasis,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%ntasks,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%flops,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%gpu_flops,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%LMtime,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%workt,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%commt,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%idlet,jobs%njobs,master)
+       call ls_mpi_buffer(jobs%comm_gl_master_time,jobs%njobs,master)
+    ENDIF
 
   end subroutine mpicopy_fragment_joblist
 
@@ -2640,6 +2644,7 @@ contains
     call ls_mpi_buffer(DECinfo%RIMP2_GPUDataRatio,Master)
     call ls_mpi_buffer(DECinfo%RIMP2_lowdin,Master)
     call ls_mpi_buffer(DECinfo%RIMP2_Laplace,Master)
+    call ls_mpi_buffer(DECinfo%RIMP2_ForceLaplace,Master)
     call ls_mpi_buffer(DECinfo%RIMP2_nLaplace,Master)
     call ls_mpi_buffer(DECinfo%MinimaxLaplace,Master)
     call ls_mpi_buffer(DECinfo%RIMP2_deactivateopenmp,Master)
@@ -2933,12 +2938,11 @@ contains
 
   end subroutine mpi_dec_fullinfo_master_to_slaves_precursor
 
-  subroutine wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,c)
+  subroutine wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem)
      implicit none
      type(tensor),intent(inout)   :: integral
      type(tensor),intent(inout)   :: trafo1,trafo2,trafo3,trafo4
      type(lsitem), intent(inout) :: mylsitem
-     logical, intent(inout) :: c
      integer :: addr1(infpar%lg_nodtot)
      integer :: addr2(infpar%lg_nodtot)
      integer :: addr3(infpar%lg_nodtot)
@@ -2953,7 +2957,6 @@ contains
 
      call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
      call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
-     call ls_mpi_buffer(c,infpar%master)
      call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
      ! Identify whether there are identical trafo matrices
@@ -2994,9 +2997,9 @@ contains
   end subroutine wake_slaves_for_simple_mo
 
 
-  subroutine get_slaves_to_simple_par_mp2_res(omega2,iajb,t2,oof,vvf,iter)
+  subroutine get_slaves_to_simple_par_mp2_res(omega2,t2,oof,vvf,iter)
      implicit none
-     type(tensor),intent(inout) :: omega2,iajb,t2,oof,vvf
+     type(tensor),intent(inout) :: omega2,t2,oof,vvf
      logical :: master
      integer :: addr1(infpar%lg_nodtot)
      integer :: addr2(infpar%lg_nodtot)
@@ -3012,7 +3015,6 @@ contains
 
      call tensor_buffer( iter, root=infpar%master,comm=infpar%lg_comm)
      call tensor_switch_access( omega2 )
-     call tensor_switch_access( iajb   )
      call tensor_switch_access( t2     )
      call tensor_switch_access( oof    )
      call tensor_switch_access( vvf    )

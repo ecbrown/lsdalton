@@ -23,6 +23,7 @@ type orbspread_data
  real(realk), pointer :: spread2(:)
  type(Matrix) :: R(3)
  type(Matrix) :: Q
+ type(Matrix) :: S
  type(Matrix), pointer :: G
  type(Matrix), pointer :: P
  type(Matrix) :: propint(10)

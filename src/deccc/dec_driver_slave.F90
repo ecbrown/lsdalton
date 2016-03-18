@@ -379,14 +379,14 @@ contains
 
     call LSTIMER('START',t1cpuacc,t1wallacc,DECinfo%output)
 
-    if(any(jobs%esti)) then
-       if(.not. present(EstAtomicFragments)) then
-          call lsquit('fragment_slaves: Estimated pair fragments requested, but estimated & 
-               & atomic fragments are not present!',-1)
+    if(jobs%njobs.GT.0)THEN
+       if(any(jobs%esti)) then
+          if(.not. present(EstAtomicFragments)) then
+             call lsquit('fragment_slaves: Estimated pair fragments requested, but estimated & 
+                  & atomic fragments are not present!',-1)
+          end if
        end if
-    end if
-
-
+    endif
 
     ! ********************************************************************
     ! *                        FRAGMENT CALCULATIONS                     *

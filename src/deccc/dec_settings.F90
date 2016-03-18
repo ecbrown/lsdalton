@@ -538,9 +538,11 @@ contains
        case('.RIMP2_DATARATIO')
           read(input,*) DECinfo%RIMP2_GPUDataRatio  
        case('.RIMP2_CHOL')
-          DECinfo%RIMP2_lowdin        = .false.
+          DECinfo%RIMP2_Lowdin        = .false.
        case('.RIMP2_LAPLACE')
           DECinfo%RIMP2_Laplace       = .true.
+       case('.RIMP2_FORCELAPLACE')
+          DECinfo%RIMP2_ForceLaplace  = .true.
        case('.RIMP2_MINIMAX')
           DECinfo%MinimaxLaplace      = .true.
        case('.RIMP2_NLAPLACE')

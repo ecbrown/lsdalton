@@ -7,7 +7,7 @@ export LSDALTON_DEVELOPER=1
 #
 wrk=$1
 lib=lsdalton_$bname
-git submodule update --init --recursive
+git submodule update --force --init --recursive
 #
 if [ ! -d $bname ]
 then

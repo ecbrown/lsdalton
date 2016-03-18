@@ -540,12 +540,14 @@ contains
    !call tensor_add(omega2,1.0E0_realk,iajb, order = ord )
 
 #ifdef VAR_MPI
-   if(.not.local) call tensor_unlock_local_wins(omega2)
-   call tensor_switch_access(omega2)
-   call tensor_switch_access(iajb)
-   call tensor_switch_access(t2)
-   call tensor_switch_access(oof)
-   call tensor_switch_access(vvf)
+   if(.not.local)then
+      call tensor_unlock_local_wins(omega2)
+      call tensor_switch_access(omega2)
+      call tensor_switch_access(iajb)
+      call tensor_switch_access(t2)
+      call tensor_switch_access(oof)
+      call tensor_switch_access(vvf)
+   endif
 #endif
 
    call tensor_free(Pijab_om2)
@@ -1028,12 +1030,14 @@ contains
 
 
 #ifdef VAR_MPI
-   if(.not.local) call tensor_unlock_local_wins(omega2)
-   call tensor_switch_access(omega2)
-   call tensor_switch_access(iajb)
-   call tensor_switch_access(t2)
-   call tensor_switch_access(oof)
-   call tensor_switch_access(vvf)
+  if(.not.local)then
+     call tensor_unlock_local_wins(omega2)
+     call tensor_switch_access(omega2)
+     call tensor_switch_access(iajb)
+     call tensor_switch_access(t2)
+     call tensor_switch_access(oof)
+     call tensor_switch_access(vvf)
+  endif
 #endif
 
 

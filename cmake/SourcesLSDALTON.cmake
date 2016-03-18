@@ -1,6 +1,6 @@
-# WARNING if you add a new set of sources that contain .F90 files
+# WARNING if you add a new set of sources that contain .F90 files 
 # remember to add it to the collection of all free fortran sources
-# LSDALTON_FREE_FORTRAN_SOURCES
+# LSDALTON_FREE_FORTRAN_SOURCES  
 # at the end of the file
 
 #####################################################
@@ -9,12 +9,12 @@
 # The LSUTIL_PRECISION_SOURCES is the first to be compiled
 # and contains only lsutil/ls_precision.F90
 # the next be compiled is LSUTIL_MATRIXM_SOURCES
-# which contains the matrix type definition.
+# which contains the matrix type definition. 
 # then LSUTIL_COMMON_C_SOURCES and
-# LSUTIL_TYPE_SOURCES which should only contain
-# type definitions and files which only depend on
+# LSUTIL_TYPE_SOURCES which should only contain 
+# type definitions and files which only depend on 
 # lsutil/ls_precision.F90 and lsutil/matrix_module.F90
-# then LSUTIL_COMMON_SOURCES2, LSUTIL_COMMON_SOURCES3,
+# then LSUTIL_COMMON_SOURCES2, LSUTIL_COMMON_SOURCES3, 
 # LSUTIL_COMMON_SOURCES4, and LSUTIL_COMMON_SOURCES5 and so on
 # Then at the end some Utillities are gathered in
 # LSUTILLIB_SOURCES
@@ -29,7 +29,7 @@ set(LSUTIL_MATRIXM_SOURCES
     src/lsutil/LSmatrixType.F90
     src/lsutil/lsmpiTypeParam.F90
     )
-#These files are only allowed to use precision or Matrix_module
+#These files are only allowed to use precision or Matrix_module  
 #Usually these only contain type definitians
 set(LSUTIL_COMMON_C_SOURCES
     src/lsutil/myPAPI_set_inherit.c
@@ -152,6 +152,9 @@ set(LSUTILLIB_SOURCES
     src/lsutil/ddynType.F90
     src/lsutil/ProfileType.F90
     src/lsutil/pbc_lattice_vectors.F90
+    src/lsutil/wannier_types.F90
+    src/lsutil/wannier_utils.F90
+    src/lsutil/wannierSettings.F90
     )
 
 set(CUDA_GPU_INTERFACE_SOURCES
@@ -282,7 +285,7 @@ set(GEOOPT_SOURCES
     src/geomopt/q_to_x.F90
     src/geomopt/dqdx.cpp
     )
-set(LINEARS_SOURCES
+set(LINEARS_SOURCES	
     src/linears/configurationType.F90
     src/linears/LocTypes.F90
     src/linears/ChargePrec.F90
@@ -332,14 +335,14 @@ set(LINEARS_SOURCES
     src/linears/trilevel.F90
     src/linears/plt_driver.F90
     )
-set(RSPSOLVER_SOURCES
+set(RSPSOLVER_SOURCES	
     src/responsesolver/rsp_cmplx_sym.F90
     src/responsesolver/rsp_cmplx_sym_new.F90
     src/responsesolver/rsp_complex.F90
     src/responsesolver/rsp_solver.F90
     src/responsesolver/rsp_std_sym.F90
     )
-set(SOLVERUTIL_SOURCES
+set(SOLVERUTIL_SOURCES	
     src/SolverUtilities/arh_density.F90
     src/SolverUtilities/dalton_interface.F90
     src/SolverUtilities/dd_utilities.F90
@@ -351,12 +354,28 @@ set(SOLVERUTIL_SOURCES
     src/SolverUtilities/rsp_precond.F90
     src/SolverUtilities/rsp_utilities.F90
     )
-set(RSP_PROPERTIES_SOURCES
+set(RSP_PROPERTIES_SOURCES	
     src/rsp_properties/response_prop_noOpenRSP.F90
     src/rsp_properties/molecular_hessian.F90
     src/rsp_properties/test_molHessian.F90
     src/rsp_properties/nuclei_selected_shielding.F90
     )
+set(WANNIER_FORTRAN_SOURCES
+	 src/wannier/timings_module.F90
+	 src/wannier/WannierMain.F90
+	 src/wannier/WannierFMM.F90
+	 src/wannier/WannierAOint.F90
+	 src/wannier/WlatticeDomains.F90
+	 src/wannier/lattice_storage.F90
+	 src/wannier/wannierTestModule.F90
+	 src/wannier/WannierOrthpot.F90
+	 src/wannier/WannierFock.F90
+	 src/wannier/WannierComplexUtils.F90
+	 src/wannier/WannierStartGuess.F90
+	 src/wannier/WannierBandstructure.F90
+	 src/wannier/WannierLocalisation.F90
+	 src/wannier/wannierHFenergy.F90
+)
 set(PBC_FORTRAN_SOURCES
     src/pbc2/pbc_compare.F90
     src/pbc2/pbc-matop.F90
@@ -481,10 +500,10 @@ set(LSDALTON_FREE_FORTRAN_SOURCES
     ${DDYNAM_SOURCES}
     ${DEC_SOURCES}
     ${GEOOPT_SOURCES}
-    ${LINEARS_SOURCES}
-    ${RSPSOLVER_SOURCES}
-    ${SOLVERUTIL_SOURCES}
-    ${RSP_PROPERTIES_SOURCES}
+    ${LINEARS_SOURCES}	
+    ${RSPSOLVER_SOURCES}	
+    ${SOLVERUTIL_SOURCES}	
+    ${RSP_PROPERTIES_SOURCES}	
     ${PBC_FORTRAN_SOURCES}
     ${FMM_SOURCES}
     ${LSINT_SOURCES}
