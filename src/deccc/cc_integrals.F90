@@ -3874,6 +3874,18 @@ contains
 
   end subroutine copy_stripe_from_full_matrix
 
+!> ----------------------------------------------------------------
+!> \brief Cuts out block from a full matrix 
+!> ON INPUT
+!>            Mi              - Input matrix
+!>            f1,f2           - start indices
+!>            l1,l2           - number of elms to cut in indices 1 and 2
+!>            d1,d2           - Input matrix dimensions 
+!> ON OUTPUT
+!>            Mo              - Output matrix
+!> \author Dmytro Bykov
+!> \start date   OCT 2015
+!> ----------------------------------------------------------------
   subroutine copy_block_from_full_matrix(Mi,Mo,f1,l1,f2,l2,d1,d2)
      implicit none
      integer, intent(in) :: f1,l1,f2,l2,d1,d2

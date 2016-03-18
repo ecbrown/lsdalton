@@ -2,7 +2,7 @@
 
 !> Subroutines related to the construction of the CCSD residual
 !> of the left transformation using tensor framework
-!> \author Dmytro Bykov and Dmitry Lyakh 
+!> \author Dmytro Bykov, Patrick Ettenhuber, Dmitry Lyakh 
 !> \date   OCT 2015
 
 module ccsd_left_trans
@@ -889,6 +889,12 @@ endif
 
 end module ccsd_left_trans
 
+!> ----------------------------------------------------------------
+!> \brief The slave routine to calculate contributions to the left
+!>        transformation residual
+!> \author Dmytro Bykov
+!> \start date   OCT 2015
+!> ----------------------------------------------------------------
 subroutine get_ccsd_multipliers_parallel_slave()
 use tensor_interface_module
 use typedeftype
