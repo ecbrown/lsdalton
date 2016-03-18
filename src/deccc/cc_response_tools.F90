@@ -785,10 +785,10 @@ contains
      endif
 
      !ADD RIGHT HAND SIDES  (not for Jacobian left transformation)
-     if(.not. JacLT) then
-        call array_reorder_4d(2.0E0_realk,Lovov,no,nv,no,nv,[2,1,4,3],1.0E0_realk,rho2)
-        call mat_transpose(no,nv,2.0E0_realk,ovf,1.0E0_realk,rho1)
-     end if
+     !if(.not. JacLT) then
+     !   call array_reorder_4d(2.0E0_realk,Lovov,no,nv,no,nv,[2,1,4,3],1.0E0_realk,rho2)
+     !   call mat_transpose(no,nv,2.0E0_realk,ovf,1.0E0_realk,rho1)
+     !end if
 
      if( DECinfo%PL > 2) then
         write(*,*)"rho + RHS"
