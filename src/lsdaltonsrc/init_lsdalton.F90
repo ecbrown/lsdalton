@@ -121,6 +121,10 @@ SUBROUTINE init_lsdalton_and_get_lsitem(lupri,luerr,nbast,ls,config)
 end SUBROUTINE init_lsdalton_and_get_lsitem
 
 #ifdef VAR_MPI
+
+!> \brief allocate the background buffer on the slaves (and master) 
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine MPIBackGroundBufferAllocate(bg_memory)
 implicit none
 real(realk) :: bg_memory
