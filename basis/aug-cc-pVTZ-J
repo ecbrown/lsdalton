@@ -324,8 +324,8 @@ $ F-TYPE FUNCTIONS
     1    1    0
       1.9170000  1.00000000
 a 13
-$ ALUMINIUM    (19s,9p,5d,1f) -> [9s,6p,5d,1f]
-$ ALUMINIUM    Diffuse (1s,1p,1d)
+$ ALUMINUM    (19s,9p,5d,1f) -> [9s,6p,5d,1f]
+$ ALUMINUM    Diffuse (1s,1p,1d)
 $ S-TYPE FUNCTIONS
    20   10    0
  408304972.0    -0.5332D-08 -0.1384D-08  0.00000000  0.00000000  0.00000000  0.00000000 
