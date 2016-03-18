@@ -509,7 +509,7 @@ contains
      real(realk) :: dummy_ener
      real(realk), pointer :: exc_array(:,:), ove_array(:), hack_array(:)
      integer :: iexc, nexc, nc, no, nv, nx, nb, funit
-     logical :: do_ccs
+     logical :: do_ccs, save_info
 
 
      nb = get_num_basis_functions(lsit)
@@ -519,11 +519,14 @@ contains
      ! Get CCS excitation energies and vectors (on disk)
      ! -------------------------------------------------
      if (do_ccs) then
+        ! TODO: Organize this crap!!!
         DECinfo%full_molecular_cc = .true.
         DECinfo%do_lofex = .false.
         DECinfo%use_singles=.true. 
         DECinfo%NO_MO_CCSD  = .true.
         DECinfo%ccmodel = MODEL_RICCS
+        save_info = DECinfo%ccresp%save_vectors
+        DECinfo%ccresp%save_vectors = .false.
         call mat_init(CMO,nb,nb)
         call lsopen(funit,'cmo_orbitals.u','old','unformatted')
         call mat_read_from_disk(funit,CMO,.true.)
@@ -535,6 +538,7 @@ contains
            funit = -1
            call dec_main_prog_input(lsit,config,F,D,CMO,dummy_ener)
         end if
+        DECinfo%ccresp%save_vectors = save_info
         DECinfo%ccmodel = MODEL_RICC2
         DECinfo%full_molecular_cc = .false.
         DECinfo%do_lofex = .true.
