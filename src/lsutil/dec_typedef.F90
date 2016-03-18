@@ -153,6 +153,10 @@ module dec_typedef_module
      !> parameters to select orbitals to put in the MOS
      real(realk) :: list_thres
      real(realk) :: list_step
+     !> Use CCS information to generate NTOs (default is to use TDHF)
+     logical :: use_ccs
+     !> Plot NTOs generated from CCS
+     logical :: plot_ccs_ntos
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -1703,6 +1707,8 @@ CONTAINS
     DECinfo%lofex%list = 3 ! lowdist
     DECinfo%lofex%list_thres = 10.0_realk
     DECinfo%lofex%list_step = 5.0_realk
+    DECinfo%lofex%use_ccs = .false.
+    DECinfo%lofex%plot_ccs_ntos = .false.
 
 
     DECinfo%doDEC                  = .false.

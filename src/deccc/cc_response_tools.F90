@@ -2080,7 +2080,7 @@ contains
       if (DECinfo%do_lofex) then
          DECinfo%lofex%exci = eival(1)
          call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),eival,Uo,Uv,Co,Cv, &
-            & read_file,job=2,frag=frag)
+            & read_file,job=1,frag=frag)
 
          ! normalize read vector
          call print_norm(b1(1),nrm=bnorm,returnsquared=.false.)
@@ -2089,6 +2089,7 @@ contains
 
          overlap = dabs(tensor_ddot(bopt1(1),b1(1)))
          DECinfo%lofex%overlap = overlap*overlap
+
       else
 
          ! final print of excitation energies
@@ -2100,6 +2101,12 @@ contains
          case default
             call print_cc_excit(ccmodel,nexc,eival(1:nexc),singlescomp=singlescomp(1:nexc))
          end select
+      end if
+
+
+      if (ccmodel==MODEL_RICCS.and.DECinfo%lofex%use_ccs) then
+         ! write CCS vector in AO basis for LoFEx
+         call lofex_write_ccs_vector(bopt1(1:nexc),nexc,eival(1:nexc),nb,Co,Cv)
       end if
 
 
@@ -2122,7 +2129,7 @@ contains
       if (DECinfo%ccresp%save_vectors) then
          ! write singles eigenvectors to disk 
          ! ----------------------------------
-         call cc_write_singles_vector(bopt1(1:nexc),nexc,eival(1:nexc),mylsitem,frag,mol)
+         call cc_write_singles_vector(bopt1(1:nexc),nexc,eival(1:nexc),frag,mol)
       end if
 
 
@@ -3104,10 +3111,10 @@ contains
 
 
     !> \brief:  Read starting guess from previous iterations or lower models
-    !           job is optional and by default set to zero:
-    !           job = 0 read from available files (try first with cc file)
-    !           job = 1 read only from cc file (cc_rsp_eigenvecs.restart)
-    !           job = 2 read only from scf file (cc_rsp_eigenvecs.restart)
+    !           job is optional and lofex specific:
+    !           job = 0 read only from cc file (cc_rsp_eigenvecs.restart)
+    !           job = 1 read only from lofex file (lofex_start_guess.restart)
+    !                   The lofex file contains optimized vector from CCS or TDHF
     !
     !> \author: Pablo Baudin
     !> \date:   Jan. 2016
@@ -3155,14 +3162,39 @@ contains
 
        ! Check for vectors on disk
        ! -------------------------
-       if (present(job)) then
-          select case(job)
-          case(0)
+       if (DECinfo%do_lofex) then
+
+          ! For lofex to files are possible depending on input
+          ! --------------------------------------------------
+          if (present(job)) then
+             select case(job)
+             case(0)
+                filename = "cc_rsp_eigenvecs.restart"
+                inquire(file=filename,exist=file_exists)
+
+                if (.not.file_exists) then
+                   ! No vectors on disk starting guess will be calculated
+                   read_file = .false.
+                   return
+                end if
+             case(1)
+                filename = "lofex_start_guess.restart"
+                inquire(file=filename,exist=file_exists)
+
+                if (.not.file_exists) then
+                   ! No vectors on disk starting guess will be calculated
+                   read_file = .false.
+                   return
+                end if
+             case default
+                call lsquit("singles_startguess_from_files: LoFEx, wrong job input",DECinfo%output)
+             end select
+          else
              filename = "cc_rsp_eigenvecs.restart"
              inquire(file=filename,exist=file_exists)
 
              if (.not.file_exists) then
-                filename = "scf_rsp_eigenvecs.restart"
+                filename = "lofex_start_guess.restart"
                 inquire(file=filename,exist=file_exists)
              end if
 
@@ -3171,33 +3203,12 @@ contains
                 read_file = .false.
                 return
              end if
-          case(1)
-             filename = "cc_rsp_eigenvecs.restart"
-             inquire(file=filename,exist=file_exists)
-
-             if (.not.file_exists) then
-                ! No vectors on disk starting guess will be calculated
-                read_file = .false.
-                return
-             end if
-          case(2)
-             filename = "scf_rsp_eigenvecs.restart"
-             inquire(file=filename,exist=file_exists)
-
-             if (.not.file_exists) then
-                ! No vectors on disk starting guess will be calculated
-                read_file = .false.
-                return
-             end if
-          end select
+          end if
        else
+          ! Just try to read cc_rsp_eigenvecs.restart
+          ! -----------------------------------------
           filename = "cc_rsp_eigenvecs.restart"
           inquire(file=filename,exist=file_exists)
-
-          if (.not.file_exists) then
-             filename = "scf_rsp_eigenvecs.restart"
-             inquire(file=filename,exist=file_exists)
-          end if
 
           if (.not.file_exists) then
              ! No vectors on disk starting guess will be calculated
@@ -3206,10 +3217,11 @@ contains
           end if
        end if
 
+
        ! read vector from disk
        ! ---------------------
        funit = -1
-       call lsopen(funit,filename,'unknown','unformatted')
+       call lsopen(funit,filename,'old','unformatted')
        rewind(funit)
 
        if (DECinfo%do_lofex) then
@@ -3218,6 +3230,7 @@ contains
              if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
                 &Reading starting guess vectors failed, frag not present with lofex"
              read_file = .false.
+             call lsclose(funit,"KEEP")
              return
           end if 
 
@@ -3303,6 +3316,7 @@ contains
                 if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
                    &Reading starting guess vectors failed, dimensions don't match"
                 read_file = .false.
+                call lsclose(funit,'KEEP')
                 return
              end if 
 
@@ -3327,8 +3341,8 @@ contains
 
     !> \brief:  Write singles excitation vectors to disk
     !> \author: Pablo Baudin
-    !> \date:   Jan. 2016
-    subroutine cc_write_singles_vector(b1,M,eival,mylsitem,frag,mol)
+    !> \date:   Mar. 2016
+    subroutine lofex_write_ccs_vector(b1,M,eival,nb,Co,Cv)
 
        implicit none
 
@@ -3338,15 +3352,64 @@ contains
        type(tensor),intent(inout) :: b1(M)
        !> Eigenvalues for start vectors
        real(realk),intent(inout) :: eival(M)
-       !> LS item structure
-       type(lsitem), intent(inout) :: MyLsItem
+       !> Number of basis function
+       integer,intent(in) :: nb
+       !> transformation matrices from pseudo-canonical space to AO
+       type(tensor),intent(in) :: Co, Cv
+
+       real(realk), pointer :: vector(:,:)
+       integer :: funit, ivec, nv, no
+       character(25) :: filename
+
+
+       funit = -1
+       filename = "ccs_rsp_eigenvecs.restart"
+       call lsopen(funit,filename,'unknown','unformatted')
+       rewind(funit)
+
+       nv = tensor_get_dims_idx(b1(1),1)
+       no = tensor_get_dims_idx(b1(1),2)
+       call mem_alloc(vector,nb,nb)
+
+       ! write all vectors
+       write(funit) int(M,kind=long) ! number of vectors written
+
+       do ivec=1,M
+          write(funit) int(ivec,kind=long) ! state correponding to vector
+          write(funit) eival(ivec) ! excitation energy corresponding to vector
+          write(funit) int(nb,kind=long) ! first dimension of vector
+          write(funit) int(nb,kind=long) ! second dimension of vector
+
+          call dec_diff_basis_transform2(nb,nv,no,Cv%p%p,Co%p%p,b1(ivec)%p%p,vector)
+          write(funit) vector ! vector itself
+       end do
+       call mem_dealloc(vector) 
+
+       call lsclose(funit,'KEEP')
+
+    end subroutine lofex_write_ccs_vector
+    
+
+    !> \brief:  Write singles excitation vectors to disk
+    !> \author: Pablo Baudin
+    !> \date:   Jan. 2016
+    subroutine cc_write_singles_vector(b1,M,eival,frag,mol)
+
+       implicit none
+
+       !> Number of converged vector
+       integer,intent(in) :: M
+       !> Singles components of start vectors
+       type(tensor),intent(inout) :: b1(M)
+       !> Eigenvalues for start vectors
+       real(realk),intent(inout) :: eival(M)
        !> DEC/LoFEx fragment
        type(decfrag), intent(in), optional :: frag
        !> Full molecule info
        type(fullmolecule), intent(in), optional :: mol
 
        real(realk), pointer :: vector(:,:)
-       integer :: funit, ivec, io, iv, nof, nvf, ntotocc, fulliv, fullio, nv, no
+       integer :: funit, ivec, io, iv, nof, nvf, fulliv, fullio, nv, no
        character(25) :: filename
 
        funit = -1

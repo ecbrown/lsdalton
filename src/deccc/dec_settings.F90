@@ -972,6 +972,10 @@ contains
            read(input,*) DECinfo%lofex%list_thres 
         case('.LIST_STEP')
            read(input,*) DECinfo%lofex%list_step
+        case('.USE_CCS') 
+           DECinfo%lofex%use_ccs = .true.
+        case('.PLOT_CCS_NTOS') 
+           DECinfo%lofex%plot_ccs_ntos = .true.
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
@@ -1607,6 +1611,8 @@ contains
     write(lupri,*) 'lofex%list',  DECinfo%lofex%list
     write(lupri,*) 'lofex%list_thres',  DECinfo%lofex%list_thres
     write(lupri,*) 'lofex%list_step',  DECinfo%lofex%list_step
+    write(lupri,*) 'lofex%use_ccs',  DECinfo%lofex%use_ccs
+    write(lupri,*) 'lofex%plot_ccs_ntos',  DECinfo%lofex%plot_ccs_ntos
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO

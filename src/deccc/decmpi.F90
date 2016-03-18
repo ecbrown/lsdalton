@@ -2530,6 +2530,8 @@ contains
     call ls_mpi_buffer(DECitem%lofex%list,Master)
     call ls_mpi_buffer(DECitem%lofex%list_thres,Master)
     call ls_mpi_buffer(DECitem%lofex%list_step,Master)
+    call ls_mpi_buffer(DECitem%lofex%use_ccs,Master)
+    call ls_mpi_buffer(DECitem%lofex%plot_ccs_ntos,Master)
 
     call ls_mpi_buffer(DECitem%doDEC,Master)
     call ls_mpi_buffer(DECitem%DECCO,Master)

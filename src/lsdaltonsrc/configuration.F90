@@ -1093,17 +1093,38 @@ subroutine DEC_meaningful_input(config)
      ! DEC and response do not go together right now...
      ! Except with LoFEx which requires NTOs from **RESPONS
      if(config%response%tasks%doResponse .and. (.not. DECinfo%do_lofex)) then
-        call lsquit('Error in input: **DEC or **CC cannot be used together with **RESPONS!',-1)
+        call lsquit('Error in input: **DEC or **CC cannot be used together with **RESPONSE!',-1)
      end if
 
-     ! Check local cc excitation energy input
+     ! Check consistency of lofex input
      if (DECinfo%do_Lofex) then
-        if (.not. config%response%tasks%getNTOs) then
-           call lsquit("*LOFEX requires .NTO under **RESPONSE",config%lupri)
-        end if
-        if (config%decomp%cfg_rsp_nexcit /= DECinfo%ccresp%nexcit) then
-           call lsquit("*LOFEX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
-              & config%lupri)
+        if (DECinfo%lofex%use_ccs) then
+           if (config%response%tasks%doResponse) then
+              write(DECinfo%output,*) "   "
+              write(DECinfo%output,*) "WARNING: Because of .USE_CCS keyword, the SCF response&
+                 & calculation will be ignored by LoFEx" 
+           end if
+        else 
+           if (.not. config%response%tasks%getNTOs) then
+              write(DECinfo%output,*) "   "
+              write(DECinfo%output,*) "Using LoFEx requires information from CCS or TDHF." 
+              write(DECinfo%output,*) "   e.g. to use TDHF:" 
+              write(DECinfo%output,*) "   "
+              write(DECinfo%output,*) "   **RESPONS" 
+              write(DECinfo%output,*) "   .NEXCIT" 
+              write(DECinfo%output,*) "   2" 
+              write(DECinfo%output,*) "   *NTO" 
+              write(DECinfo%output,*) "   "
+              write(DECinfo%output,*) "   e.g. to use CCS:" 
+              write(DECinfo%output,*) "   "
+              write(DECinfo%output,*) "   *LOFEX (under **DEC)" 
+              write(DECinfo%output,*) "   .USE_CCS" 
+              call lsquit("*LOFEX requires .NTO under **RESPONSE",config%lupri)
+           end if
+           if (config%decomp%cfg_rsp_nexcit /= DECinfo%ccresp%nexcit) then
+              call lsquit("*LOFEX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
+                 & config%lupri)
+           end if
         end if
      end if
 
