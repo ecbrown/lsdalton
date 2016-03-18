@@ -2040,7 +2040,6 @@ subroutine mem_init_background_alloc(bytes)
    implicit none
    integer(kind=8), intent(in) :: bytes
    integer(kind=8) :: nelms
-
    if(buf_realk%init)then
       call lsquit("ERROR(mem_free_background_alloc): background buffer already initialized",-1)
    endif
