@@ -797,9 +797,9 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
       call time_start_phase(PHASE_WORK)
    end if
    ! TODO: Use MPI IO to read integrals from file in all but the first iteration
-   !funit = -1
-   !filename = "riccs_Bint.restart"
-   !if (first) then 
+   funit = -1
+   write(filename,'(a,i3.3,a)') "riccs_Bint_",myrank,".restart"
+   if (first) then 
       ! calculate integral
 
       ! Set 3-center integrals specifications
@@ -819,24 +819,27 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
       call mat_free(identity)
       call mem_dealloc(VPQ)
 
-      !! store on disk
-      !call lsopen(funit,filename,'unknown','unformatted')
-      !write(funit) Bint
-      !call lsclose(funit,'KEEP')
-   !else
+      ! store on disk
+      call lsopen(funit,filename,'unknown','unformatted')
+      write(funit) nbx, nb, nb
+      write(funit) Bint
+      call lsclose(funit,'KEEP')
+   else
      
-   !   ! sanity check
-   !   inquire(file=filename,exist=file_exists)
-   !   if (.not.file_exists) then
-   !      call lsquit("get_riccs_integrals: file riccs_Bint.restart missing",DECinfo%output)
-   !   end if
-     
-   !   ! read integral from disk
-   !   call mem_alloc(Bint,nx*nb*nb,'RI-CCS: Bint')
-   !   call lsopen(funit,filename,'unknown','unformatted')
-   !   read(funit) Bint
-   !   call lsclose(funit,'KEEP')
-   !end if
+      ! sanity check
+      inquire(file=filename,exist=file_exists)
+      if (.not.file_exists) then
+         call lsquit("get_riccs_integrals: file riccs_Bint_xxx.restart missing",DECinfo%output)
+      end if
+    
+      ! read integral from disk
+      call lsopen(funit,filename,'unknown','unformatted')
+      read(funit) nbx, ii, jj
+      if ((ii/=nb).or.(jj/=nb)) call lsquit("get_riccs_integrals: wrong file",DECinfo%output)
+      call mem_alloc(Bint,nbx*nb*nb)
+      read(funit) Bint
+      call lsclose(funit,'KEEP')
+   end if
 
    if (time) then
       write(tlabel,'(a)') "RI-CCS: Get integrals"
