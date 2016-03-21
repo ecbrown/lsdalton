@@ -6537,7 +6537,7 @@ end function max_batch_dimension
         ! *****************************
         do i=1,nval
            do a=1,nv
-              q = a + no
+              q = a + no + nb*nc
               vector(i,a) = tempm1%elms(q + (i-1)*nb)
            end do
         end do
