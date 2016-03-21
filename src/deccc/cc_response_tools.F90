@@ -1921,7 +1921,7 @@ contains
       type(tensor), pointer :: b1(:), b2(:), bopt1(:)
       type(tensor) :: bopt2,xo,xv,yo,yv,t1fock,Co,Cv,Uo,Uv
       real(realk) :: overlap,sc,bnorm
-      real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:)
+      real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:),dummy(:)
       logical,pointer :: conv(:),singleex(:)
       logical :: allconv, use_singles, use_doubles
       logical :: read_file, non_linear
@@ -2058,6 +2058,9 @@ contains
          if (.not.read_file) then
             call singles_startguess_orbs(nb,subdim,no,nv,eocc,evir,b1(1:subdim),eival)
          end if
+         ! For lofex we use last excitation as starting guess
+         ! except for first iter where CCS/TDHF energy is used
+         if (DECinfo%do_lofex) eival(1) = DECinfo%lofex%exci
       end if
 
 
@@ -2078,9 +2081,12 @@ contains
 
       ! compute overlap of optimized vector with CIS/TDHF vector for lofex
       if (DECinfo%do_lofex) then
+         ! Set reference excitation energy (or optimized for next iter)
          DECinfo%lofex%exci = eival(1)
-         call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),eival,Uo,Uv,Co,Cv, &
+         call mem_alloc(dummy,nexc)
+         call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),dummy,Uo,Uv,Co,Cv, &
             & read_file,job=1,frag=frag)
+         call mem_dealloc(dummy)
 
          ! normalize read vector
          call print_norm(b1(1),nrm=bnorm,returnsquared=.false.)
@@ -2239,6 +2245,7 @@ contains
       write(DECinfo%output,'(x,a)')   '  Coupled-cluster Jacobian  '
       write(DECinfo%output,'(x,a)')   '----------------------------'
       write(DECinfo%output,'(/,x,a,e10.3)') 'Self-consistency threshold = ',DECinfo%ccresp%macroThr
+      if (DECinfo%do_lofex) write(DECinfo%output,'(x,a,e10.3)')  'Input excitation energy    = ',eival(1)
       write(DECinfo%output,'(/,x,a)') '### Starting Davidson Macro-iterations'
       write(DECinfo%output,'(x,a)')   '### ----------------------------------'
       write(DECinfo%output,'(x,a)')   '###'
@@ -3411,6 +3418,8 @@ contains
        real(realk), pointer :: vector(:,:)
        integer :: funit, ivec, io, iv, nof, nvf, fulliv, fullio, nv, no
        character(25) :: filename
+       !integer :: funit2, dummy
+       !real(realk) :: dumreal
 
        funit = -1
 
@@ -3438,7 +3447,25 @@ contains
           write(funit) int(nof,kind=long) ! second dimension of vector
 
           call mem_alloc(vector,nvf,nof) ! allocate vector in full dim
-          vector = 0.0e0_realk
+
+          !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!11
+          !! LOFEX HACK PUT SCF VECTOR AND OVERWRITE WITH CC2
+          !if (DECinfo%HACK) then
+          !   funit2=-1
+          !   call lsopen(funit2,"lofex_start_guess.restart",'unknown','unformatted')
+          !   call read_64bit_to_int(funit2,dummy) ! number of vectors written in file
+          !   ! read the first vector information
+          !   call read_64bit_to_int(funit2,dummy) ! index of the state of the vector written
+          !   read(funit2) dumreal ! excitation energy corresponding to vector
+          !   call read_64bit_to_int(funit2,dummy) ! first dimension of vector
+          !   call read_64bit_to_int(funit2,dummy) ! second dimension of vector
+            
+          !   ! It is assume that all vector have the same dimensions
+          !   read(funit2) vector
+          !else
+             vector = 0.0E0_realk
+          !end if
+          !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!11
 
           ! loop over reduced dim
           do io=1,no

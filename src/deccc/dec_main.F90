@@ -586,11 +586,12 @@ contains
 
         if (do_ccs) then
            ! Read CCS eigenvectors and transform to local basis for starting guess
-           call transform_ccs_rsp_eigenvecs(nb,no,nv,S,NTLMO,iexc,exc_array(iexc,1))
+           call transform_ccs_rsp_eigenvecs(nb,no,nv,S,NTLMO,iexc)
         else
            ! Read TDHF eigenvectors and transform to local basis for starting guess
-           call transform_scf_rsp_eigenvecs(nb,no,nv,D,S,NTLMO,iexc,exc_array(iexc,1))
+           call transform_scf_rsp_eigenvecs(nb,no,nv,D,S,NTLMO,iexc)
         end if
+        exc_array(iexc,1) = DECinfo%lofex%exci
 
 
         !==============================================================================!
