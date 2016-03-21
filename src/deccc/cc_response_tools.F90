@@ -3073,12 +3073,12 @@ contains
       end do
 
 
-      ! M lowest excitation energies - singles OR doubles
-      ! *************************************************
+      ! M lowest excitation energies - singles
+      ! **************************************
       inclS = .false.
 
       do i=1,M  
-         ! Find i'th lowest eigenvalue, regardless of whether it's singles or doubles
+         ! Find i'th lowest eigenvalue
          mineivalS = huge(1.0)
 
          do j=1,M

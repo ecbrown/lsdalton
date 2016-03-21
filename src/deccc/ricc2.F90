@@ -796,7 +796,10 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
    else
       call time_start_phase(PHASE_WORK)
    end if
-   ! TODO: Use MPI IO to read integrals from file in all but the first iteration
+
+
+   ! Generate three-center AO integrals
+   ! ----------------------------------
    funit = -1
    write(filename,'(a,i3.3,a)') "riccs_Bint_",myrank,".restart"
    if (first) then 
