@@ -787,7 +787,7 @@ subroutine get_number_of_integral_tasks_for_mpi(MyFragment,ntasks)
   integer :: MaxActualDimGamma,nbatchesGamma
   integer, pointer :: orb2batchAlpha(:), batchdimAlpha(:), batchsizeAlpha(:), batchindexAlpha(:)
   integer, pointer :: orb2batchGamma(:), batchdimGamma(:), batchsizeGamma(:), batchindexGamma(:)
-  logical :: mpi_split
+  logical :: mpi_split,ccsdtasks
   real(realk) :: memoryneeded
 
   ! Initialize stuff (just dummy arguments here)
@@ -801,6 +801,7 @@ subroutine get_number_of_integral_tasks_for_mpi(MyFragment,ntasks)
   nullify(batchindexGamma)
 
   ntasks = 0
+  ccsdtasks = .TRUE.
 
   !MODIFY FOR NEW MODEL
 
@@ -809,8 +810,13 @@ subroutine get_number_of_integral_tasks_for_mpi(MyFragment,ntasks)
      call get_optimal_batch_sizes_for_mp2_integrals(MyFragment,DECinfo%first_order,bat,.false.,.false.,memoryneeded)
   elseif(MyFragment%ccmodel==MODEL_RIMP2) then ! RIMP2
      !do nothing ntasks is not used anyway
+     ccsdtasks = .FALSE.
+  elseif(MyFragment%ccmodel==MODEL_SOSRIMP2) then ! SOS-RIMP2
+     !do nothing ntasks is not used anyway
+     ccsdtasks = .FALSE.
   elseif(MyFragment%ccmodel==MODEL_LSTHCRIMP2) then ! LS-THC-RIMP2
      !do nothing
+     ccsdtasks = .FALSE.
   else  ! CC2 or CCSD
      mpi_split = .true.
      call wrapper_get_ccsd_batch_sizes(MyFragment,bat,mpi_split,ntasks)
@@ -819,7 +825,7 @@ subroutine get_number_of_integral_tasks_for_mpi(MyFragment,ntasks)
      if (ntasks>0) return
   end if
 
-  if (.not. MyFragment%ccmodel==MODEL_RIMP2) then
+  if (ccsdtasks) then
      ! Get number of gamma batches
      call mem_alloc(orb2batchGamma,MyFragment%nbasis)
      call build_batchesofAOS(DECinfo%output,MyFragment%mylsitem%setting,bat%MaxAllowedDimGamma,&

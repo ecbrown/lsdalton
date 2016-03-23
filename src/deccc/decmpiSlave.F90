@@ -68,6 +68,8 @@ subroutine dec_lsmpi_slave(comm)
          ! DEC MP2 RI energy
       case(RIMP2INAMP);
          call RIMP2_integrals_and_amplitudes_slave
+      case(SOSRIMP2ENERGY);
+         call SOSRIMP2_energy_slave
       case(RIMP2INAMPAR);
          call PerformAuxReduction_slave
       case(DECRIMP2F12);

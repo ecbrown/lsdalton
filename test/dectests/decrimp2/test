@@ -32,9 +32,10 @@ f.add(string = ' AFOC',
 #f.add(string = 'PCS: Number of aux basis functions',
 #      rel_tolerance = 1.0e-3)
 
-f.add(from_string = 'RI-MP2 occupied single energies',
-      to_string   = 'RI-MP2 Lagrangian correlation energy',
+f.add(from_string = 'Opposite Spin (Coulomb type) occupied single energie',
+      to_string   = 'Same Spin         correlation energy',
       abs_tolerance = 1.0e-3)
+#      to_string   = 'RI-MP2 Lagrangian correlation energy',
 
 f.add(string = 'Allocated memory (TOTAL)')
 
