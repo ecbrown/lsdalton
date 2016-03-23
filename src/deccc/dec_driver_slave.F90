@@ -77,9 +77,11 @@ contains
     ! Set output unit number to 0 for slaves
     DECinfo%output=0
 
-    ! Allocate BackGround Buffer
-    call BackGroundBufferAllocate()
-
+    IF(.NOT.DECinfo%EarlyBackgroundBuffer)THEN
+       ! Allocate BackGround Buffer 
+       !(if EarlyBackgroundBuffer=.true. it is already allocated) 
+       call BackGroundBufferAllocate()
+    ENDIF
     ! GET FULL MOLECULAR INFO FROM MASTER
     ! ***********************************
 

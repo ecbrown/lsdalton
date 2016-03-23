@@ -131,6 +131,8 @@ subroutine lsmpi_slave(comm)
    integer(kind=ls_mpik) :: ierr
    integer :: job
    logical :: stay_in_slaveroutine
+   real(realk) bg_memory
+   integer(kind=long) :: bytes_to_alloc
 
    stay_in_slaveroutine = .true.
 
@@ -278,6 +280,10 @@ subroutine lsmpi_slave(comm)
 #endif
       case(SET_MAX_SIZE_ONE_SIDED);
          call ls_mpibcast(MAX_SIZE_ONE_SIDED,infpar%master,comm)
+      case(EARLYBACKGROUNDBUFFER);         
+         call ls_mpibcast(bg_memory,infpar%master,comm)
+         bytes_to_alloc = int(bg_memory*1.0E+9_realk,kind=8)
+         call mem_init_background_alloc(bytes_to_alloc)
       case(INIT_BG_BUF);
          call mem_init_background_alloc_slave(comm)
       case(FREE_BG_BUF);

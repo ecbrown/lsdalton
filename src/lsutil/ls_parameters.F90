@@ -138,7 +138,8 @@ MODULE lsparameters
   integer,parameter :: SET_FORCE_CRASH              = 71
   integer,parameter :: LAOMP2FULL                   = 72
   integer,parameter :: RIMP2INAMPAR                 = 73
-  integer,parameter :: SOSRIMP2ENERGY               = 74
+  integer,parameter :: EARLYBACKGROUNDBUFFER        = 74
+  integer,parameter :: SOSRIMP2ENERGY               = 75
 
 ! s
   integer,parameter :: SymFromTriangularPostprocess=1

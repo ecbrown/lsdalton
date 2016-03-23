@@ -275,6 +275,8 @@ module dec_typedef_module
      logical :: use_system_memory_info
      !> Memory available for Background buffer in DEC calculation
      real(realk) :: bg_memory
+     !> allocate the Background Buffer as the (almost) very first thing
+     logical     :: EarlyBackgroundBuffer 
 
      ! Memory use for full molecule structure
      real(realk) :: fullmolecule_memory
@@ -1728,6 +1730,7 @@ CONTAINS
     DECinfo%memory_defined         = .false.
     DECinfo%use_system_memory_info = .false.
     DECinfo%bg_memory              = -2.0E0_realk
+    DECinfo%EarlyBackgroundBuffer  = .false.
 
     ! -- Type of calculation
     DECinfo%full_molecular_cc  = .false. ! full molecular cc
