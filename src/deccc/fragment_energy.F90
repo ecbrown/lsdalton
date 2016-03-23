@@ -4481,9 +4481,9 @@ end subroutine AddF12CcouplingCorrection
 
 
   !> \brief:  Driver for local coupled cluster excitation energies (LoFEx)
-  !           Here is were the magic happens. The MOS is initialized
+  !           Here is were the magic happens. The XOS is initialized
   !           and optimized until self-consistency of the excitation 
-  !           energy.
+  !           energy under consideration.
   !         
   !> \author: Pablo Baudin
   !> \date:   Oct. 2015
@@ -4553,8 +4553,8 @@ end subroutine AddF12CcouplingCorrection
      vir_list(:) = .false.
 
 
-     ! Initialized minimal orbitals space (MOS)
-     ! ----------------------------------------
+     ! Initialized excitation orbitals space (XOS)
+     ! -------------------------------------------
 
      ! Set central site to be the one where the occupied NTO is assigned.
      central_site = OccOrbitals(ncor+1)%centralatom
@@ -4613,13 +4613,13 @@ end subroutine AddF12CcouplingCorrection
 
 
      !==========================================================!
-     !                      MOS OPTIMIZATION                    !
+     !                      XOS OPTIMIZATION                    !
      !==========================================================!
      !
-     ! The MOS is increased based on the priority list of 
+     ! The XOS is increased based on the priority list of 
      ! orbitals until the excitation energy is converged
      !
-     ! Get first MOS and corresponding excitation energy
+     ! Get first XOS and corresponding excitation energy
      iter=1
      select case(DECinfo%lofex%list)
      case(5)
@@ -4692,7 +4692,7 @@ end subroutine AddF12CcouplingCorrection
      mos_opt_loop: do iter=2,DECinfo%lofex%maxit
 
 
-        ! Get new MOS and initialize fragment
+        ! Get new XOS and initialize fragment
         ! -----------------------------------
         select case(DECinfo%lofex%list)
         case(5)
@@ -4787,7 +4787,7 @@ end subroutine AddF12CcouplingCorrection
   end subroutine lofex_fragment_driver
 
 
-  !> \brief:  Get MOS for specific iteration and initialize fragment
+  !> \brief:  Get XOS for specific iteration and initialize fragment
   !> \author: Pablo Baudin
   !> \date:   Feb. 2016
   subroutine lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,track_ntos, &
@@ -4808,7 +4808,7 @@ end subroutine AddF12CcouplingCorrection
      integer :: nincl, norb_in_mos, j, k, output
 
 
-     ! increase size of MOS
+     ! increase size of XOS
      ! --------------------
      output = DECinfo%output
      nincl = 0
@@ -4819,7 +4819,7 @@ end subroutine AddF12CcouplingCorrection
            ! if measure larger than threshold and enough orbs are included, exit
            if ((priority_list(j)>DECinfo%lofex%list_thres) .and. (nincl>norb_in_mos)) exit
 
-           ! else include orbital to MOS:
+           ! else include orbital to XOS:
            k=track_ntos(j)
            if (k <= nfco) then
               cycle ! do not include frozen core
@@ -4842,7 +4842,7 @@ end subroutine AddF12CcouplingCorrection
            ! if enough orbs are included, exit
            if (nincl > norb_in_mos) exit
 
-           ! else include orbital to MOS:
+           ! else include orbital to XOS:
            k=track_ntos(j)
            if (k <= nfco) then
               cycle ! do not include frozen core
@@ -4952,7 +4952,7 @@ end subroutine AddF12CcouplingCorrection
 
      ! check that more orbitals were included
      if (check >= count(occ_list) + count(vir_list)) then
-        call lsquit("LOFEX: MOS constant. Decrease .SIMPLEORBITALTHRESH or &
+        call lsquit("LOFEX: XOS constant. Decrease .SIMPLEORBITALTHRESH or &
            & use a different .LIST under *LOFEX",DECinfo%output)
      end if
 

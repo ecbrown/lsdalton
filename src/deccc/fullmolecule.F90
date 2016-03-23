@@ -91,9 +91,9 @@ contains
 
     call molecule_mo_fock(molecule)
 
-    if(DECinfo%use_canonical) then ! overwrite local orbitals and use canonical orbitals
-       call dec_get_canonical_orbitals(molecule,mylsitem)
-    end if
+    !if(DECinfo%use_canonical) then ! overwrite local orbitals and use canonical orbitals
+    !   call dec_get_canonical_orbitals(molecule,mylsitem)
+    !end if
 #ifdef VAR_MPI
     if (molecule%mem_distributed) call tensor_barrier(call_slaves=.true.)
 #endif
@@ -170,12 +170,6 @@ contains
     if (molecule%mem_distributed) call tensor_barrier(call_slaves=.true.)
 #endif
 
- 
-    if(DECinfo%use_canonical) then
-       ! overwrite local orbitals and use canonical orbitals
-       call dec_get_canonical_orbitals(molecule,mylsitem)
-    end if
-     
     call molecule_get_carmom(molecule,mylsitem)
 
     !> Interatomic distances in atomic units
@@ -342,10 +336,15 @@ contains
     call tensor_convert(basis,molecule%fock)
     call mem_dealloc(basis)
 
-    call mem_alloc(basis,C%nrow,C%ncol)
-    call mat_to_full(C, 1.0_realk, basis)
-    call molecule_generate_basis(molecule,basis)
-    call mem_dealloc(basis)
+    if (DECinfo%use_canonical) then
+       ! read canonical orbitals from file instead
+       call molecule_generate_basis_file(molecule)
+    else
+       call mem_alloc(basis,C%nrow,C%ncol)
+       call mat_to_full(C, 1.0_realk, basis)
+       call molecule_generate_basis(molecule,basis)
+       call mem_dealloc(basis)
+    end if
 
   end subroutine molecule_copy_FC_matrices
 

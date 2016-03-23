@@ -6473,7 +6473,7 @@ end function max_batch_dimension
   !> \brief:  Genereate NTOs by SVD of the CCS excitation vector
   !> \author: Pablo Baudin
   !> \date:   Mar. 2016
-  subroutine get_ntos_from_cc_rsp_vectors(iexc,nc,no,nv,nb,nsv,sv,omega,S,NTO,CMO,lsit)
+  subroutine get_ntos_from_cc_rsp_vectors(iexc,nc,no,nv,nb,nsv,sv,omega,S,NTO,lsit)
 
      implicit none
 
@@ -6485,14 +6485,14 @@ end function max_batch_dimension
      real(realk), pointer :: sv(:)
      !> CCS excitation energy (output)
      real(realk), intent(inout) :: omega
-     !> Matrix containing NTOs on output
-     type(matrix), intent(inout) :: NTO, CMO, S
+     !> Matrix containing NTOs on output and overlap matrix
+     type(matrix), intent(inout) :: NTO, S
      !> Integral settings
      type(lsitem), intent(inout) :: lsit
 
      ! Local variables
      real(realk), pointer :: optwrk(:), vector(:,:), Uocc(:,:), Vvir(:,:)
-     type(matrix) :: tempm1, eivec
+     type(matrix) :: tempm1, eivec, CMO
      type(pltinfo) :: myplt
 
      integer :: nval, i, a, k, q, funit
@@ -6505,6 +6505,11 @@ end function max_batch_dimension
 
      nval = no-nc
      call mem_alloc(vector,nval,nv)
+     call mat_init(CMO,nb,nb)
+     funit = -1
+     call lsopen(funit,'cmo_orbitals.u','old','unformatted')
+     call mat_read_from_disk(funit,CMO,.true.)
+     call lsclose(funit,'KEEP')
 
      filename = "ccs_rsp_eigenvecs.restart"
      inquire(file=filename,exist=file_exists)
@@ -6591,6 +6596,7 @@ end function max_batch_dimension
 
      call mem_dealloc(Uocc)
      call mem_dealloc(Vvir)
+     call mat_free(CMO)
 
 
      ! Plot dominant pair of NTOs

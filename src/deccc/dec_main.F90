@@ -486,11 +486,16 @@ contains
   !> \author Pablo Baudin
   !> \date Oct. 2015
   !
-  ! The driver use NTOs from CCS or TD-HF to define minimal orbital
+  ! The driver uses NTOs from CCS or TDHF to define excitation orbital
   ! spaces required to describe a given excitation energy.
-  ! We then solve the amplitude and eigenvalue problem in the minimal
+  ! We then solve the amplitude and eigenvalue problem in the reduced
   ! space and repeat with increased orbital spaces until convergence.
-  subroutine lofex_driver(lsit,config,restart,F,D,S)
+  !
+  ! .HFRESTART option doesn't really work with LoFEx it can be used
+  ! but it will try to read other files as well. Also if it is used
+  ! without .USE_CCS then it will assume that the both response vectors
+  ! and NTOs are present on disk.
+  subroutine lofex_driver(lsit,config,F,D,S)
 
      implicit none
 
@@ -498,56 +503,37 @@ contains
      type(lsitem), intent(inout) :: lsit
      !> General configuration settings
      type(configItem), intent(inout) :: config
-     !> Restarting from HF and response 
-     logical, intent(in) :: restart
      !> density and AO-fock matrices and overlap matrix
      type(Matrix), intent(inout) :: D, F, S
 
      ! Local variables
      type(fullmolecule) :: molecule
-     type(Matrix) :: NTLMO, CMO
+     type(Matrix) :: NTLMO
      real(realk) :: dummy_ener
      real(realk), pointer :: exc_array(:,:), ove_array(:), hack_array(:)
      integer :: iexc, nexc, nc, no, nv, nx, nb, funit
-     logical :: do_ccs, save_info
+     logical :: use_ccs, do_ccs, save_info, read_hf_files, restart
 
 
      nb = get_num_basis_functions(lsit)
-     do_ccs = DECinfo%lofex%use_ccs
+     use_ccs = DECinfo%lofex%use_ccs
+
+     ! Should we read HF (ground states) files?
+     read_hf_files = DECinfo%HFrestart .or. DECinfo%DECrestart
+     ! Should we try to read everything?
+     restart = DECinfo%DECrestart
 
 
-     ! Get CCS excitation energies and vectors (on disk)
-     ! -------------------------------------------------
-     if (do_ccs) then
-        ! TODO: Organize this crap!!!
-        DECinfo%full_molecular_cc = .true.
-        DECinfo%do_lofex = .false.
-        DECinfo%use_singles=.true. 
-        DECinfo%NO_MO_CCSD  = .true.
-        DECinfo%ccmodel = MODEL_RICCS
-        save_info = DECinfo%ccresp%save_vectors
-        DECinfo%ccresp%save_vectors = .false.
-        call mat_init(CMO,nb,nb)
-        call lsopen(funit,'cmo_orbitals.u','old','unformatted')
-        call mat_read_from_disk(funit,CMO,.true.)
-        call lsclose(funit,'KEEP')
-        if (restart) then
-           ! do nothing and assume CCS file is present
-           !call dec_main_prog_file(lsit,config)
-        else
-           funit = -1
-           call dec_main_prog_input(lsit,config,F,D,CMO,dummy_ener)
-        end if
-        DECinfo%ccresp%save_vectors = save_info
-        DECinfo%ccmodel = MODEL_RICC2
-        DECinfo%full_molecular_cc = .false.
-        DECinfo%do_lofex = .true.
+     ! Get CCS excitation energies and vectors (put on disk)
+     ! -----------------------------------------------------
+     if (use_ccs) then
+        call lofex_ccs_starting_guess(nb,restart,read_hf_files,F,D,lsit,config)
      end if
 
 
      ! Initialization
      ! --------------
-     call lofex_init_molecule(molecule,lsit,restart,D,F)
+     call lofex_init_molecule(molecule,lsit,read_hf_files,D,F)
 
      nc = molecule%ncore
      no = molecule%nocc
@@ -566,8 +552,8 @@ contains
 
         ! Generate mixed orbital space from NTOs and LMOs
         ! -----------------------------------------------
-        call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,S,NTLMO,CMO, &
-           & restart,do_ccs,exc_array(iexc,1),lsit,config)
+        call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,S,NTLMO, &
+           & restart,use_ccs,exc_array(iexc,1),lsit,config)
 
   
         ! MO Fock matrix and MO coef in molecule structure
@@ -584,7 +570,7 @@ contains
         call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
         call GetDistances(molecule,lsit,DECinfo%output) 
 
-        if (do_ccs) then
+        if (use_ccs) then
            ! Read CCS eigenvectors and transform to local basis for starting guess
            call transform_ccs_rsp_eigenvecs(nb,no,nv,S,NTLMO,iexc,exc_array(iexc,1))
         else
@@ -594,13 +580,13 @@ contains
 
 
         !==============================================================================!
-        !                         MAIN LOFEX CALL: MOS OPTIMIZATION                    !
+        !                         MAIN LOFEX CALL: XOS OPTIMIZATION                    !
         !==============================================================================!
         !
-        !> Select minimal orbital space (MOS)
+        !> Select excitation orbital space (XOS)
         !> Calculate CC amplitudes 
         !> Diagonalize Jaconbian => get excitation energy
-        !> Increase size of MOS
+        !> Increase size of XOS
         !> Repeat until self-consistent excitation energy
         DECinfo%ccresp%nexcit = iexc
         call dec_main_prog(lsit,config,molecule,D,dummy_ener)
@@ -619,7 +605,7 @@ contains
 
      ! print final lofex information
      ! -----------------------------
-     call final_print_lofex(exc_array,ove_array,nexc,do_ccs)
+     call final_print_lofex(exc_array,ove_array,nexc,use_ccs)
      call mem_dealloc(ove_array)
      call mem_dealloc(exc_array)
 
@@ -641,9 +627,78 @@ contains
      ! Delete molecule structure
      call molecule_finalize(molecule,.true.,free_lofex=.true.)
      call mat_free(NTLMO)
-     if (do_ccs) call mat_free(CMO)
 
   end subroutine lofex_driver
+
+
+  !> \brief:  Perform CCS calculation if needed by lofex
+  !> \author: Pablo Baudin
+  !> \date:   Mar. 2016
+  subroutine lofex_ccs_starting_guess(nb,restart,read_hf_files,F,D,lsit,config)
+
+     implicit none
+
+     !> number of basis functions
+     integer, intent(in) :: nb
+     !> try to read files for restart
+     logical, intent(in) :: restart, read_hf_files
+     !> Fock and density matrices
+     type(matrix), intent(inout) :: F,D
+     !> Integral settings
+     type(lsitem), intent(inout) :: lsit
+     !> General configuration settings
+     type(configItem), intent(inout) :: config
+
+     integer :: funit
+     character(25) :: filename
+     real(realk) :: dummy
+     logical :: do_ccs, exists
+     type(DECsettings) :: DECinfo_copy
+     type(matrix) :: CMO
+
+     ! Check wether a CCS calculation is required
+     ! ------------------------------------------
+     if (restart) then
+        do_ccs = .false.
+        ! Having this file is enough not to redo the ccs calculation
+        write(filename,'(a,i3.3,a)') 'ccs_rsp_eigenvecs.restart'
+        inquire(file=filename,exist=exists)
+        if (.not.exists) do_ccs = .true.
+     end if
+
+     if (do_ccs) then
+        ! save DECinfo
+        DECinfo_copy = DECinfo
+
+        DECinfo%full_molecular_cc = .true.
+        DECinfo%do_lofex = .false.
+        DECinfo%use_singles=.true. 
+        DECinfo%NO_MO_CCSD  = .true.
+        DECinfo%ccmodel = MODEL_RICCS
+        DECinfo%ccresp%save_vectors = .false.
+
+        ! by setting use canonical we enforce the use of canonical orbitals
+        ! which should ALWAYS corresponds to the one on file (cmo_orbitals.u)
+        DECinfo%use_canonical = .true.
+
+        ! perform CCS calculation
+        if (read_hf_files) then
+           call dec_main_prog_file(lsit,config)
+        else
+           call mat_init(CMO,nb,nb)
+           funit = -1
+           call lsopen(funit,'cmo_orbitals.u','old','unformatted')
+           call mat_read_from_disk(funit,CMO,.true.)
+           call lsclose(funit,'KEEP')
+           call dec_main_prog_input(lsit,config,F,D,CMO,dummy)
+           call mat_free(CMO)
+        end if
+
+        ! reset data
+        DECinfo = DECinfo_copy
+     end if
+
+  end subroutine lofex_ccs_starting_guess
 
 
   !> \brief:  Genereate mixed orbital space (NTO/LMO).
@@ -652,8 +707,8 @@ contains
   !
   !> \author: Pablo Baudin
   !> \date:   Feb. 2016
-  subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,S,NTLMO,CMO, &
-        & restart,do_ccs,omega,lsit,config)
+  subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,S,NTLMO, &
+        & restart,use_ccs,omega,lsit,config)
 
      implicit none
 
@@ -661,12 +716,12 @@ contains
      integer, intent(in) :: iexc
      !> number of core, occupied, virtual and atomic orbitals
      integer, intent(in) :: nc,no,nv,nx,nb
-     !> mixed orbital space matrix and CMO
-     type(Matrix) :: S, NTLMO, CMO
-     !> Restarting from HF and response 
+     !> mixed orbital space matrix
+     type(Matrix) :: S, NTLMO
+     !> Try to read files from disk
      logical, intent(in) :: restart
      !> Use vector to get NTOs
-     logical, intent(in) :: do_ccs
+     logical, intent(in) :: use_ccs
      !> CCS excitation energy (output)
      real(realk), intent(inout) :: omega
      !> Integral settings
@@ -707,10 +762,10 @@ contains
      if (.not. read_lofex) then
       
       
-        if (do_ccs) then
+        if (use_ccs) then
            ! Generate NTOs from CCS response vector
            ! --------------------------------------
-           call get_ntos_from_cc_rsp_vectors(iexc,nc,no,nv,nb,nsv,sv,omega,S,NTLMO,CMO,lsit)
+           call get_ntos_from_cc_rsp_vectors(iexc,nc,no,nv,nb,nsv,sv,omega,S,NTLMO,lsit)
 
         else
            ! Read natural transition orbitals (NTO) from disk.
@@ -782,11 +837,11 @@ contains
   !> \brief: final print of lofex information
   !> \author: Pablo Baudin
   !> \date: Feb. 2016
-  subroutine final_print_lofex(exc,ove,nexc,do_ccs)
+  subroutine final_print_lofex(exc,ove,nexc,use_ccs)
      implicit none
      integer, intent(in) :: nexc
      real(realk), intent(in) :: exc(nexc,2), ove(nexc)
-     logical, intent(in) :: do_ccs
+     logical, intent(in) :: use_ccs
      integer :: n
 
      write(DECinfo%output,*)
@@ -804,7 +859,7 @@ contains
      write(DECinfo%output,*)
      write(DECinfo%output,*)
      write(DECinfo%output,'(6x,a)')   '******************************************************************************'
-     if (do_ccs) then
+     if (use_ccs) then
         write(DECinfo%output,'(6x,a)')   '*                          RICCS excitation energies                         *'
      else
         write(DECinfo%output,'(6x,a)')   '*                           TDHF excitation energies                         *'
