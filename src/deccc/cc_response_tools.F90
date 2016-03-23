@@ -2501,6 +2501,9 @@ contains
                 case (MODEL_CCSD)
                    call cc_jacobian_lhtr(mylsitem,Co,Cv,Co,xv,yo,Cv,t1fock,&
                       & t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
+                case (MODEL_RICC2)
+                   call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),Co%p%p,Cv%p%p, &
+                      & xv%p%p,yo%p%p,refX,mylsitem,first=(iter==1),t1fock=t1fock)
                 case default
                    print *, "ERROR(eigenvalue solver): Left hand transformation not&
                       & implemented for input cc model",DECinfo%cc_models(ccmodel)
