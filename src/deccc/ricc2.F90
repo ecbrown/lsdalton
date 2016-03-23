@@ -1586,7 +1586,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
 
    ! It is assumed that you can allocate 3*(nx*bdim*nv) + bdim*nb + 2*nx*nx in memory
    call get_currently_available_memory(free_mem)
-   factor = 0.9_realk
+   factor = 0.8_realk
    bdim = 1
    mem = (3*nx*bdim*nv + bdim*nb + 2*nx*nx)*8.0e-9_realk ! in GB
 

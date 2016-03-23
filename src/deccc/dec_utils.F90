@@ -6624,7 +6624,7 @@ end function max_batch_dimension
   !> \brief:  Transform CCS eigenvectors to mixed orbital space used in lofex
   !> \author: Pablo Baudin
   !> \date:   Mar. 2016
-  subroutine transform_ccs_rsp_eigenvecs(nb,no,nv,S,C,ix,exc)
+  subroutine transform_ccs_rsp_eigenvecs(nb,no,nv,S,C,ix)
 
      implicit none
 
@@ -6634,8 +6634,6 @@ end function max_batch_dimension
      type(matrix), intent(in) :: S, C
      !> excitation of interest
      integer, intent(in) :: ix
-     !> TDHF excitation
-     real(realk), intent(inout) :: exc
 
      type(matrix) :: tempm1, tempm2, eivec
      real(realk) :: eival
@@ -6700,7 +6698,8 @@ end function max_batch_dimension
         call mat_free(tempm1)
         call mat_free(tempm2)
 
-        exc=eival
+        ! Set first guess for lofex excitation energy
+        DECinfo%lofex%exci=eival
 
      else
         call lsquit("LOFEX: requires ccs_rsp_eigenvecs.restart file to be on disk from CCS",DECinfo%output)
@@ -6712,7 +6711,7 @@ end function max_batch_dimension
   !> \brief:  Transform TDSCF eigenvectors to mixed orbital space used in lofex
   !> \author: Pablo Baudin
   !> \date:   Jan 2016
-  subroutine transform_scf_rsp_eigenvecs(nb,no,nv,D,S,C,ix,exc)
+  subroutine transform_scf_rsp_eigenvecs(nb,no,nv,D,S,C,ix)
 
      implicit none
 
@@ -6722,8 +6721,6 @@ end function max_batch_dimension
      type(matrix), intent(in) :: D, S, C
      !> excitation of interest
      integer, intent(in) :: ix
-     !> TDHF excitation
-     real(realk), intent(inout) :: exc
 
      type(matrix) :: tempm1, tempm2, eivec
      real(realk) :: norm, xvec, yvec, eival
@@ -6790,7 +6787,8 @@ end function max_batch_dimension
         call mat_free(tempm1)
         call mat_free(tempm2)
 
-        exc=eival
+        ! Set first guess for lofex excitation energy
+        DECinfo%lofex%exci=eival
 
      else
         call lsquit("LOFEX: requires rsp_eigenvecs file to be on disk from TDHF",DECinfo%output)
