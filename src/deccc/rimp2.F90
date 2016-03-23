@@ -4550,9 +4550,9 @@ subroutine PerformAuxReduction(MyFragment)
 !   !Memory Requirements in bytes 
    IF(DECinfo%PL>1)THEN
       WRITE(DECinfo%output,'(4X,A,L1)')'AuxRed:GPU code activated     : ',UseGPU
-      WRITE(DECinfo%output,'(4X,A,F20.2)')'AuxRed:Estimated (Giga) GPU FLOPS    : ',nGpuFLOPS*1.0E-9_realk
-      WRITE(DECinfo%output,'(4X,A,F20.2,A)')'AuxRed:Estimated Data Transfer: ',nDataTransfer*8.0E-9_realk,' GB'
-      WRITE(DECinfo%output,'(4X,A,F20.8)')'AuxRed:Ratio                  : ',nGpuFLOPS/nDataTransfer
+!      WRITE(DECinfo%output,'(4X,A,F20.2)')'AuxRed:Estimated (Giga) GPU FLOPS    : ',nGpuFLOPS*1.0E-9_realk
+!      WRITE(DECinfo%output,'(4X,A,F20.2,A)')'AuxRed:Estimated Data Transfer: ',nDataTransfer*8.0E-9_realk,' GB'
+!      WRITE(DECinfo%output,'(4X,A,F20.8)')'AuxRed:Ratio                  : ',nGpuFLOPS/nDataTransfer
    ENDIF
 #endif
 
