@@ -301,7 +301,7 @@ contains
 
       ! for CCS model only response calculation is needed:
       if(ccmodel == MODEL_RICCS) then
-         call cc_response_solver(ccmodel,nb,no,nv,fock,Co,Cv,myls,t2f,t2f,frag=frag)
+         call cc_response_solver(ccmodel,nb,no,nv,fock,Co,Cv,myls,t2f,t2f,frag=frag,mol=mol)
          return
       end if
 

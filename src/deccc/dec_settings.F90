@@ -1186,6 +1186,12 @@ contains
       select case(DECinfo%ccmodel)
       case(MODEL_RICC2)
          !everything is fine
+      case(MODEL_RICCS)
+         ! print warning for developer choice only
+         write(DECinfo%output,*) "WARNING: This choice of model for LoFEx can only&
+           & be relevant for developers"
+         print *, "WARNING: This choice of model for LoFEx can only&
+           & be relevant for developers"
       case default
          call lsquit('*LOFEX not implemented for selected model',DECinfo%output)
       end select
@@ -1502,8 +1508,8 @@ contains
 
     ! RICCS
     if (DECinfo%ccmodel==MODEL_RICCS) then
-       if (.not.DECinfo%full_molecular_cc) then
-          call lsquit('RICCS doesnot work with DEC!',-1)
+       if (.not.DECinfo%full_molecular_cc .and. .not. DECinfo%do_lofex) then
+          call lsquit('RICC2 doesnot work with DEC (unless you use *LOFEX)!',-1)
        end if
        if (DECinfo%CCSDpreventcanonical) then
           call lsquit('RICCS requires (pseudo)-canonical orbitals remove&
@@ -1818,6 +1824,7 @@ contains
     case('LOWDIST1');    listnumber = 3
     case('LOWDIST2');    listnumber = 4
     case('ATOMIC_EXTENT');    listnumber = 5
+    case('CCSHACK');    listnumber = 6
     case default
        print *, 'LoFEx list not found: ', myword
        write(DECinfo%output,*)'LoFEx list not found: ', myword
@@ -1827,6 +1834,7 @@ contains
        write(DECinfo%output,*)'LOWDIST1'
        write(DECinfo%output,*)'LOWDIST2'
        write(DECinfo%output,*)'ATOMIC_EXTENT'
+       write(DECinfo%output,*)'CCSHACK'
        call lsquit('Requested LoFEx list not found!',-1)
     end SELECT
 

@@ -813,7 +813,9 @@ contains
         ! copy virtual orbitals minus virtual NTOs
         tmp%elms(1+nb*nolmo:nb*(nolmo+nvlmo)) = NTLMO%elms(1+nb*(no+i):nb*nx)
       
-        call optimloc(tmp,nolmo,config%decomp%cfg_mlo_m,lsit,config%davidOrbLoc)
+        if (DECinfo%lofex%list/=6) then
+           call optimloc(tmp,nolmo,config%decomp%cfg_mlo_m,lsit,config%davidOrbLoc)
+        end if
       
         ! copy back localized part to NTLMO matrix which now is a mixed NTO/localized space
         NTLMO%elms(1:nb*nc) = tmp%elms(1:nb*nc)

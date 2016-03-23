@@ -4504,7 +4504,7 @@ end subroutine AddF12CcouplingCorrection
      real(realk) :: oldx, save_list_thres
      real(realk), pointer :: hack_array(:), priority_list(:)
      integer :: nato, ncor, nfco, nval, nocc, nvir, norb, nnto, central_site
-     integer :: i, j, k, nincl, nto_oidx, nto_vidx, output, iter, norb_in_mos
+     integer :: i, j, k, nincl, nto_oidx, nto_vidx, output, iter, norb_in_xos
      !> Orbital lists
      integer, pointer :: track_ntos(:)
      !> Logical vectors telling which orbitals to include in the fragment
@@ -4604,8 +4604,8 @@ end subroutine AddF12CcouplingCorrection
         call get_lofex_lowdist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos, &
            & mylsitem,list=priority_list)
 
-     case(5)
-        ! do nothing here, we are not relying on a list bu on the atomic extent
+     case(5,6)
+        ! do nothing here, we are not relying on a list but on the atomic extent
 
      case default
         call lsquit("ERROR(lofex_fragment_driver): lofex_list not defined",output)
@@ -4625,6 +4625,8 @@ end subroutine AddF12CcouplingCorrection
      case(5)
         call lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
            & vir_list,OccOrbitals,virOrbitals,mymolecule,fragment)
+     case(6)
+        ! include very minimal orbital space
      case default
         call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,track_ntos, &
            & priority_list,occ_list,vir_list)
@@ -4652,17 +4654,24 @@ end subroutine AddF12CcouplingCorrection
      ! Solve amplitudes and eigenvalue equation for fragment
      ! -----------------------------------------------------
      call fragment_ccsolver(fragment,t1,t2,VOVO,mol=mymolecule)
-     call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
+     if (DECinfo%ccresp%save_vectors .and. DECinfo%ccmodel/=MODEL_RICCS) then
+        call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
+     end if
 
 
      ! Free stuff
      ! ----------
      call atomic_fragment_free(fragment)
-     call tensor_free(t1)
-     if (DECinfo%ccmodel/=MODEL_RICC2) then
+     select case(DECinfo%ccmodel)
+     case(MODEL_RICCS)
+        ! nothing to free
+     case(MODEL_RICC2)
+        call tensor_free(t1)
+     case default
+        call tensor_free(t1)
         call tensor_free(t2)
         call tensor_free(VOVO)
-     end if
+     end select
 
 
      ! Prints and check if the full orbital space was included
@@ -4689,7 +4698,7 @@ end subroutine AddF12CcouplingCorrection
      ! --------------------------------------------
      ! save current excitation energy
      oldx = DECinfo%lofex%exci
-     mos_opt_loop: do iter=2,DECinfo%lofex%maxit
+     xos_opt_loop: do iter=2,DECinfo%lofex%maxit
 
 
         ! Get new XOS and initialize fragment
@@ -4698,6 +4707,12 @@ end subroutine AddF12CcouplingCorrection
         case(5)
            call lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
               & vir_list,OccOrbitals,virOrbitals,mymolecule,fragment)
+        case(6)
+           ! include all NTOs with positive (non-zero) singular value 
+           occ_list = .true.
+           vir_list(1:nocc) = .true.
+           ! or quit
+           if (iter==3) exit xos_opt_loop
         case default
            call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,track_ntos, &
               & priority_list,occ_list,vir_list)
@@ -4725,17 +4740,24 @@ end subroutine AddF12CcouplingCorrection
         ! Solve amplitudes and eigenvalue equation for fragment
         ! -----------------------------------------------------
         call fragment_ccsolver(fragment,t1,t2,VOVO,mol=mymolecule)
-        call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
+        if (DECinfo%ccresp%save_vectors .and. DECinfo%ccmodel/=MODEL_RICCS) then
+           call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
+        end if
          
          
         ! Free stuff
         ! ----------
         call atomic_fragment_free(fragment)
-        call tensor_free(t1)
-        if (DECinfo%ccmodel/=MODEL_RICC2) then
+        select case(DECinfo%ccmodel)
+        case(MODEL_RICCS)
+           ! nothing to free
+        case(MODEL_RICC2)
+           call tensor_free(t1)
+        case default
+           call tensor_free(t1)
            call tensor_free(t2)
            call tensor_free(VOVO)
-        end if
+        end select
 
 
         ! check convergence
@@ -4747,7 +4769,7 @@ end subroutine AddF12CcouplingCorrection
               write(output,'(/x,a,i4)') "LOFEX: excitation energy converged in iter:",iter
               write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
               write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-DECinfo%lofex%exci)
-              exit mos_opt_loop
+              exit xos_opt_loop
            else
               write(output,'(/x,a,i4)') "LOFEX: excitation energy NOT converged yet:",iter
               write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
@@ -4760,10 +4782,10 @@ end subroutine AddF12CcouplingCorrection
         ! --------------------------------------
         if (full_mol) then
            write(output,'(x,a)') "LOFEX: full orbital space has been included (quiting)"
-           exit mos_opt_loop
+           exit xos_opt_loop
         end if
 
-     end do mos_opt_loop
+     end do xos_opt_loop
 
 
      ! reset list threshold to original value
@@ -4805,19 +4827,19 @@ end subroutine AddF12CcouplingCorrection
      logical, intent(inout) :: occ_list(nocc), vir_list(nvir)
 
      !> local variables
-     integer :: nincl, norb_in_mos, j, k, output
+     integer :: nincl, norb_in_xos, j, k, output
 
 
      ! increase size of XOS
      ! --------------------
      output = DECinfo%output
      nincl = 0
-     norb_in_mos = count(occ_list) + count(vir_list) + ceiling(real(norb*DECinfo%lofex%navat)/nato)
+     norb_in_xos = count(occ_list) + count(vir_list) + ceiling(real(norb*DECinfo%lofex%navat)/nato)
      if (DECinfo%lofex%list==4) then
 
         do j=1,norb
            ! if measure larger than threshold and enough orbs are included, exit
-           if ((priority_list(j)>DECinfo%lofex%list_thres) .and. (nincl>norb_in_mos)) exit
+           if ((priority_list(j)>DECinfo%lofex%list_thres) .and. (nincl>norb_in_xos)) exit
 
            ! else include orbital to XOS:
            k=track_ntos(j)
@@ -4840,7 +4862,7 @@ end subroutine AddF12CcouplingCorrection
 
         do j=1,norb
            ! if enough orbs are included, exit
-           if (nincl > norb_in_mos) exit
+           if (nincl > norb_in_xos) exit
 
            ! else include orbital to XOS:
            k=track_ntos(j)
@@ -4881,7 +4903,7 @@ end subroutine AddF12CcouplingCorrection
      type(decfrag), intent(inout) :: fragment
 
      !> local variables
-     integer :: nincl, norb_in_mos, i, j, k, ncount, idx, check
+     integer :: nincl, norb_in_xos, i, j, k, ncount, idx, check
      logical, pointer :: atomic_extent(:)
 
      ! get list of atoms in atomic extent
