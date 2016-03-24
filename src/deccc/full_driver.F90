@@ -155,8 +155,7 @@ contains
           !       call lsquit('RIMP2 currently not implemented for **CC ',-1)
           call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr)       
        elseif(DECinfo%ccModel==MODEL_SOSRIMP2)then
-          call lsquit('SOSRIMP2 currently not implemented for **CC ',-1)
-          !call full_canonical_sosrimp2(MyMolecule,MyLsitem,Ecorr)       
+          call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr)       
        elseif(DECinfo%ccModel==MODEL_LAOMP2)then
           call full_canonical_laomp2(MyMolecule,MyLsitem,Ecorr)       
        elseif(DECinfo%ccModel==MODEL_LSTHCRIMP2)then
