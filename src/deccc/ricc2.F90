@@ -477,7 +477,7 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,lsit)
    if (dbg2) call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
 
-   call get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,lsit)
+   call get_b1_ricc2_integrals_right(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,lsit)
 
    if (pl>0) then
       write(tlabel,'(a)') "RI-CC2-RX: Get 3-center intergrals"
@@ -718,7 +718,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
   !
   !> 3-center integral array
   real(realk), pointer :: Boo(:), Bvo(:), Bov(:)
-  real(realk), pointer :: Bv_obar(:), Bvbar_o(:)
+  real(realk), pointer :: Bo_vbar(:), Bobar_v(:)
   integer :: nx, nm, nbx
 
   ! MPI stuff
@@ -812,202 +812,201 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
   call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,lsit)
   if (dbg2) call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
 
-stop 'fixme:  Implement get_b1_ricc2_integrals for left trans' 
-!  call get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,lsit)
+  call get_b1_ricc2_integrals_left(nx,nb,nm,no,nv,Bo_vbar,Bobar_v,Co,Cv,xbo,ybv,lsit)
 
   if (pl>0) then
      write(tlabel,'(a)') "RI-CC2-LX: Get 3-center intergrals"
      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
   end if
-
-
-  ! Allocate working arrays and find out batch size
-  ! -----------------------------------------------
-  call get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,.true.)
-  if (first) print *,"RI-CC2-LX: bdim, nbatch",bdim, (no-1)/bdim + 1
-  call tensor_init(Yinter,[nv,no,nx])
-  call tensor_zero(Yinter)
-  call mem_alloc(interQ,nx,'RI-CC2-LX: interQ')
-  call mem_alloc(tfov,no,nv,'RI-CC2-LX tfov')
-  call mem_alloc(bfov,no,nv,'RI-CC2-LX bfov')
-  call mem_alloc(Eab,nv,nv,'RI-CC2-LX Eab')
-  call mem_alloc(Eij,no,no,'RI-CC2-LX Eij')
-  call mem_alloc(w1,w1size,'RI-CC2-LX work array 1')
-  call mem_alloc(w2,w2size,'RI-CC2-LX work array 2')
-  interQ = 0.0e0_realk
-  tfov = 0.0e0_realk
-  bfov = 0.0e0_realk
-  Eab = 0.0e0_realk
-  Eij = 0.0e0_realk
-  w1 = 0.0e0_realk
-  w2 = 0.0e0_realk
-
-
-  ! Get (t1 and b1)-transformed MO fock matrix F_ia
-  ! -----------------------------------------------
-  call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov,w1,w2)
-
-  call get_x1trans_mo_fock(nx,nb,no,nv,b1tmp,interQ,Bov,bfov,w1,w2)
-
-  if (pl>1) then
-     write(*,'(a,2i4)') " RI-CC2-LX: Occ batch dimension:",bdim,no
-     write(tlabel,'(a)') "RI-CC2-LX: (T1 and B1)-MO Fock matrix F_ia"
-     call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-  end if
-
-  if (dbg) then
-     write(DECinfo%output,'(//,a,/)') "t1-fock matrix"
-     call ls_output(tfov, 1, no, 1, nv,no,nv,1, DECinfo%output)
-     call print_norm(tfov,int(nv*no,kind=8),"t1-perturbed fock jb")
-     write(DECinfo%output,'(//,a,/)') "b1-fock matrix"
-     call ls_output(bfov, 1, no, 1, nv,no,nv,1, DECinfo%output)
-     call print_norm(bfov,int(nv*no,kind=8),"b1-perturbed fock jb")
-  end if
-
-
-
-  ! Get sigma I.1 contribution and E-intermediates
-  ! ----------------------------------------------
-  call tensor_zero(sigma1)
-  if (first) then
-
-     ! Only time in this routine where Yinter is used to store t[ai;bj] B[Q;jb]
-     call get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,bfov,eocc,evir,sigma1,w1,w2, &
-          & job=1,Bov=Bov,Yinter=Yinter)
-
-     call get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij,Yinter,Bov)
-  else
-
-     ! We just get sigma I.1 contribution.
-     call get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,bfov,eocc,evir,sigma1,w1,w2,job=3)
-
-     ! Read E-int from disk
-     ! --------------------
-     funit = -1
-     call lsopen(funit,"ricc2_Eint.restart",'unknown','unformatted')
-     read(funit) Eab
-     read(funit) Eij
-     call lsclose(funit,'KEEP')
-  end if
-
-  if (dbg) then
-     !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after I.1 part:")
-     write(DECinfo%output,'(//,a,/)') "linear transformed vector I.1"
-     call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
-     if (dbg2) call tensor_zero(sigma1)
-  end if
-
-
-  ! Get 0 contribution to linear transformed vector
-  ! -----------------------------------------------
-  !
-  ! sigma1[a;i] <= Eab[a;b] b[b;i]
-  call dgemm('n','n',nv,no,nv,1.0E0_realk,Eab,nv,b1%p%p,nv,1.0E0_realk,sigma1%p%p,nv)
-  !
-  ! sigma1[a;i] <= - b[a;j] Eij[j;i] + sigma1[a;i]
-  call dgemm('n','n',nv,no,no,-1.0E0_realk,b1%p%p,nv,Eij,no,1.0E0_realk,sigma1%p%p,nv)
-  call mem_dealloc(Eab)
-  call mem_dealloc(Eij)
-
-  if (pl>1) then
-     write(tlabel,'(a)') "RI-CC2-LX: Sigma 0 contribution"
-     call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-  end if
-
-  if (dbg) then
-     !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after 0:")
-     write(DECinfo%output,'(//,a,/)') "sigma1 0 part"
-     call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
-  end if
-
-
-
-  ! Get Yinter and sigma I.2 contribution
-  ! -------------------------------------
-  call get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,tfov,eocc,evir,sigma1, &
-       & w1,w2,job=4,Bov=Bov,Bv_obar=Bv_obar,Bvbar_o=Bvbar_o,Yinter=Yinter,excit=excit)
-  call mem_dealloc(Bvo)
-  call mem_dealloc(Bov)
-  call mem_dealloc(Bv_obar)
-  call mem_dealloc(Bvbar_o)
-
-  if (dbg) then
-     !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after I.2 part:")
-     write(DECinfo%output,'(//,a,/)') "linear transformed vector I.2"
-     call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
-     if (dbg2) call tensor_zero(sigma1)
-  end if
-
-  if (pl>0) then
-     write(tlabel,'(a)') "RI-CC2-LX: get_Yinter_and_I_contribution"
-     call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-  end if
-
-
-
-  ! sigma J and G contribution
-  ! --------------------------
-  call get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,sigma1,b1tmp,w1,w2,lsit)
-
-  if (dbg) then
-     write(DECinfo%output,'(//,a,/)') "linear transformed vector JG"
-     call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
-     !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after JG:")
-     if (dbg2) call tensor_zero(sigma1)
-  end if
-
-  if (pl>0) then
-     write(tlabel,'(a)') "RI-CC2-LX: Gamma-intermediates and JG part"
-     call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-  end if
-
-
-
-  ! Get full residual (H contribution)
-  ! ----------------------------------
-  !
-  ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
-  call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
-
-  ! w2[Q,k,~i] <= Boo[Q,~i,k] (reordering)
-  call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
-  !
-  ! sigma1[a;i] <= sigma1[a;i] - w1[~a;Q,k] w2[Q,k,~i]
-  call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,sigma1%p%p,nv)
-
-
-  if (dbg) then
-     write(DECinfo%output,'(//,a,/)') "linear transformed vector H"
-     call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
-     !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after H:")
-     if (dbg2) call tensor_zero(sigma1)
-  end if
-
-  if (pl>1) then
-     write(tlabel,'(a)') "RI-CC2-LX: H part (last one)"
-     call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
-  end if
-
-
-  ! Finalization
-  ! ------------
-  call tensor_free(Yinter)
-
-  call mem_dealloc(interQ)
-  call mem_dealloc(t1tmp)
-  call mem_dealloc(b1tmp)
-  call mem_dealloc(w1)
-  call mem_dealloc(w2)
-  call mem_dealloc(tfov)
-  call mem_dealloc(bfov)
-  call mem_dealloc(xbo)
-  call mem_dealloc(ybv)
-  call mem_dealloc(Boo)
-
-  if (pl>0) then
-     write(tlabel,'(a)') "RI-CC2-LX: Total time in residual"
-     call time_start_phase(PHASE_WORK,ttot=ttot,labelttot=tlabel)
-  end if
+!!$
+!!$
+!!$  ! Allocate working arrays and find out batch size
+!!$  ! -----------------------------------------------
+!!$  call get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,.true.)
+!!$  if (first) print *,"RI-CC2-LX: bdim, nbatch",bdim, (no-1)/bdim + 1
+!!$  call tensor_init(Yinter,[nv,no,nx])
+!!$  call tensor_zero(Yinter)
+!!$  call mem_alloc(interQ,nx,'RI-CC2-LX: interQ')
+!!$  call mem_alloc(tfov,no,nv,'RI-CC2-LX tfov')
+!!$  call mem_alloc(bfov,no,nv,'RI-CC2-LX bfov')
+!!$  call mem_alloc(Eab,nv,nv,'RI-CC2-LX Eab')
+!!$  call mem_alloc(Eij,no,no,'RI-CC2-LX Eij')
+!!$  call mem_alloc(w1,w1size,'RI-CC2-LX work array 1')
+!!$  call mem_alloc(w2,w2size,'RI-CC2-LX work array 2')
+!!$  interQ = 0.0e0_realk
+!!$  tfov = 0.0e0_realk
+!!$  bfov = 0.0e0_realk
+!!$  Eab = 0.0e0_realk
+!!$  Eij = 0.0e0_realk
+!!$  w1 = 0.0e0_realk
+!!$  w2 = 0.0e0_realk
+!!$
+!!$
+!!$  ! Get (t1 and b1)-transformed MO fock matrix F_ia
+!!$  ! -----------------------------------------------
+!!$  call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov,w1,w2)
+!!$
+!!$  call get_x1trans_mo_fock(nx,nb,no,nv,b1tmp,interQ,Bov,bfov,w1,w2)
+!!$
+!!$  if (pl>1) then
+!!$     write(*,'(a,2i4)') " RI-CC2-LX: Occ batch dimension:",bdim,no
+!!$     write(tlabel,'(a)') "RI-CC2-LX: (T1 and B1)-MO Fock matrix F_ia"
+!!$     call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+!!$  end if
+!!$
+!!$  if (dbg) then
+!!$     write(DECinfo%output,'(//,a,/)') "t1-fock matrix"
+!!$     call ls_output(tfov, 1, no, 1, nv,no,nv,1, DECinfo%output)
+!!$     call print_norm(tfov,int(nv*no,kind=8),"t1-perturbed fock jb")
+!!$     write(DECinfo%output,'(//,a,/)') "b1-fock matrix"
+!!$     call ls_output(bfov, 1, no, 1, nv,no,nv,1, DECinfo%output)
+!!$     call print_norm(bfov,int(nv*no,kind=8),"b1-perturbed fock jb")
+!!$  end if
+!!$
+!!$
+!!$
+!!$  ! Get sigma I.1 contribution and E-intermediates
+!!$  ! ----------------------------------------------
+!!$  call tensor_zero(sigma1)
+!!$  if (first) then
+!!$
+!!$     ! Only time in this routine where Yinter is used to store t[ai;bj] B[Q;jb]
+!!$     call get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,bfov,eocc,evir,sigma1,w1,w2, &
+!!$          & job=1,Bov=Bov,Yinter=Yinter)
+!!$
+!!$     call get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij,Yinter,Bov)
+!!$  else
+!!$
+!!$     ! We just get sigma I.1 contribution.
+!!$     call get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,bfov,eocc,evir,sigma1,w1,w2,job=3)
+!!$
+!!$     ! Read E-int from disk
+!!$     ! --------------------
+!!$     funit = -1
+!!$     call lsopen(funit,"ricc2_Eint.restart",'unknown','unformatted')
+!!$     read(funit) Eab
+!!$     read(funit) Eij
+!!$     call lsclose(funit,'KEEP')
+!!$  end if
+!!$
+!!$  if (dbg) then
+!!$     !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after I.1 part:")
+!!$     write(DECinfo%output,'(//,a,/)') "linear transformed vector I.1"
+!!$     call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
+!!$     if (dbg2) call tensor_zero(sigma1)
+!!$  end if
+!!$
+!!$
+!!$  ! Get 0 contribution to linear transformed vector
+!!$  ! -----------------------------------------------
+!!$  !
+!!$  ! sigma1[a;i] <= Eab[a;b] b[b;i]
+!!$  call dgemm('n','n',nv,no,nv,1.0E0_realk,Eab,nv,b1%p%p,nv,1.0E0_realk,sigma1%p%p,nv)
+!!$  !
+!!$  ! sigma1[a;i] <= - b[a;j] Eij[j;i] + sigma1[a;i]
+!!$  call dgemm('n','n',nv,no,no,-1.0E0_realk,b1%p%p,nv,Eij,no,1.0E0_realk,sigma1%p%p,nv)
+!!$  call mem_dealloc(Eab)
+!!$  call mem_dealloc(Eij)
+!!$
+!!$  if (pl>1) then
+!!$     write(tlabel,'(a)') "RI-CC2-LX: Sigma 0 contribution"
+!!$     call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+!!$  end if
+!!$
+!!$  if (dbg) then
+!!$     !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after 0:")
+!!$     write(DECinfo%output,'(//,a,/)') "sigma1 0 part"
+!!$     call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
+!!$  end if
+!!$
+!!$
+!!$
+!!$  ! Get Yinter and sigma I.2 contribution
+!!$  ! -------------------------------------
+!!$  call get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,tfov,eocc,evir,sigma1, &
+!!$       & w1,w2,job=4,Bov=Bov,Bv_obar=Bv_obar,Bvbar_o=Bvbar_o,Yinter=Yinter,excit=excit)
+!!$  call mem_dealloc(Bvo)
+!!$  call mem_dealloc(Bov)
+!!$  call mem_dealloc(Bv_obar)
+!!$  call mem_dealloc(Bvbar_o)
+!!$
+!!$  if (dbg) then
+!!$     !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after I.2 part:")
+!!$     write(DECinfo%output,'(//,a,/)') "linear transformed vector I.2"
+!!$     call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
+!!$     if (dbg2) call tensor_zero(sigma1)
+!!$  end if
+!!$
+!!$  if (pl>0) then
+!!$     write(tlabel,'(a)') "RI-CC2-LX: get_Yinter_and_I_contribution"
+!!$     call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+!!$  end if
+!!$
+!!$
+!!$
+!!$  ! sigma J and G contribution
+!!$  ! --------------------------
+!!$  call get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,sigma1,b1tmp,w1,w2,lsit)
+!!$
+!!$  if (dbg) then
+!!$     write(DECinfo%output,'(//,a,/)') "linear transformed vector JG"
+!!$     call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
+!!$     !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after JG:")
+!!$     if (dbg2) call tensor_zero(sigma1)
+!!$  end if
+!!$
+!!$  if (pl>0) then
+!!$     write(tlabel,'(a)') "RI-CC2-LX: Gamma-intermediates and JG part"
+!!$     call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+!!$  end if
+!!$
+!!$
+!!$
+!!$  ! Get full residual (H contribution)
+!!$  ! ----------------------------------
+!!$  !
+!!$  ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
+!!$  call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+!!$
+!!$  ! w2[Q,k,~i] <= Boo[Q,~i,k] (reordering)
+!!$  call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
+!!$  !
+!!$  ! sigma1[a;i] <= sigma1[a;i] - w1[~a;Q,k] w2[Q,k,~i]
+!!$  call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,sigma1%p%p,nv)
+!!$
+!!$
+!!$  if (dbg) then
+!!$     write(DECinfo%output,'(//,a,/)') "linear transformed vector H"
+!!$     call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
+!!$     !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after H:")
+!!$     if (dbg2) call tensor_zero(sigma1)
+!!$  end if
+!!$
+!!$  if (pl>1) then
+!!$     write(tlabel,'(a)') "RI-CC2-LX: H part (last one)"
+!!$     call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
+!!$  end if
+!!$
+!!$
+!!$  ! Finalization
+!!$  ! ------------
+!!$  call tensor_free(Yinter)
+!!$
+!!$  call mem_dealloc(interQ)
+!!$  call mem_dealloc(t1tmp)
+!!$  call mem_dealloc(b1tmp)
+!!$  call mem_dealloc(w1)
+!!$  call mem_dealloc(w2)
+!!$  call mem_dealloc(tfov)
+!!$  call mem_dealloc(bfov)
+!!$  call mem_dealloc(xbo)
+!!$  call mem_dealloc(ybv)
+!!$  call mem_dealloc(Boo)
+!!$
+!!$  if (pl>0) then
+!!$     write(tlabel,'(a)') "RI-CC2-LX: Total time in residual"
+!!$     call time_start_phase(PHASE_WORK,ttot=ttot,labelttot=tlabel)
+!!$  end if
 
 end subroutine get_ricc2_left_transfo
 
@@ -1429,7 +1428,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
 end subroutine get_ricc2_integrals
 
 
-!> \brief  Get 3-center integrals with b1 transformation
+!> \brief  Get 3-center integrals with b1 transformation for right transformation
 !> \author Pablo Baudin
 !> \date   Nov. 2015
 !
@@ -1439,7 +1438,7 @@ end subroutine get_ricc2_integrals
 !
 ! All integrals are allocated during this routine and needs to be deallocated
 ! outside.
-subroutine get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,lsit)
+subroutine get_b1_ricc2_integrals_right(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,lsit)
 
    implicit none
 
@@ -1507,7 +1506,89 @@ subroutine get_b1_ricc2_integrals(nx,nb,nm,no,nv,Bv_obar,Bvbar_o,xv,xbv,yo,ybo,l
 
    call mem_dealloc(VPQ)
 
-end subroutine get_b1_ricc2_integrals
+ end subroutine get_b1_ricc2_integrals_right
+
+
+!> \brief  Get 3-center integrals with b1 transformation for left transformation
+!> \author Kasper Kristensen
+!> \date   March 2016
+!
+! Bo_vbar[P;i,a] = Co[alpha,i]^T C^P_alpha,beta ybv[beta,a]
+! Bobar_v[P;i,a] = xbo[alpha,i]^T C^P_alpha,beta Cv[beta,i]
+! C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
+!
+! All integrals are allocated during this routine and needs to be deallocated
+! outside.
+subroutine get_b1_ricc2_integrals_left(nx,nb,nm,no,nv,Bo_vbar,Bobar_v,Co,Cv,xbo,ybv,lsit)
+
+   implicit none
+
+   !> Number of auxiliary basis functions
+   integer, intent(in) :: nx
+   !> Number of basis functions
+   integer, intent(in) :: nb
+   !> Number of molecular orbitals
+   integer, intent(in) :: nm
+   !> Number of occupied orbitals
+   integer, intent(in) :: no
+   !> Number of virtual orbitals
+   integer, intent(in) :: nv
+   !> three center integrals (allocated inside the routine)
+   real(realk), pointer, intent(inout) :: Bo_vbar(:), Bobar_v(:)
+   !> Standard MO transformation matrices
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+   !> transformation matrices for b1-transformed integrals
+   real(realk), intent(in) :: xbo(nb,no), ybv(nb,nv)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   !> Local variables
+   real(realk), pointer :: VPQ(:)
+   integer :: myrank, nnodes
+   integer :: nbatchx
+   integer :: i,ii,jj
+   logical :: create_VPQ
+   logical :: master
+   character :: intspec(5)
+
+
+   ! Set MPI related info
+   ! --------------------
+   myrank = 0
+   nnodes = 1
+   master = .true.
+#ifdef VAR_MPI
+   myrank = infpar%lg_mynum
+   nnodes = infpar%lg_nodtot
+   master = (myrank == infpar%master)
+#endif
+
+
+   ! Set 3-center integrals specifications
+   ! -------------------------------------
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(4) = 'C' !Coulomb Operator
+   intspec(5) = 'C' !Coulomb Operator
+
+
+   create_VPQ = .true.  ! on first call we calculate VPQ and get it back
+   call mem_alloc(VPQ,nx*nx)
+
+   call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
+      & .false.,Co,no,ybv,nv,myrank,nnodes,Bo_vbar,nbatchx,VPQ, &
+      & create_VPQ,intspec,.false.)
+
+   create_VPQ = .false.
+   call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
+      & .false.,xbo,no,Cv,nv,myrank,nnodes,Bobar_v,nbatchx,VPQ, &
+      & create_VPQ,intspec,.false.)
+
+   call mem_dealloc(VPQ)
+
+ end subroutine get_b1_ricc2_integrals_left
+
 
 
 !> \brief  Calculate b1 transformation matrices for right transformation
