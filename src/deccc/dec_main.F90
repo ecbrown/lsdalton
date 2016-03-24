@@ -513,7 +513,7 @@ contains
      real(realk) :: dummy_ener, global_thres
      real(realk), pointer :: exc_array(:,:), ove_array(:), hack_array(:)
      integer :: iexc, nexc, nc, no, nv, nx, nb, funit, imacro, nroots_on_disk
-     logical :: use_ccs, do_ccs, save_info, read_hf_files, restart
+     logical :: use_ccs, save_info, read_hf_files, restart
 
 
      nb = get_num_basis_functions(lsit)
@@ -684,6 +684,8 @@ contains
      logical :: do_ccs, exists
      type(DECsettings) :: DECinfo_copy
      type(matrix) :: CMO
+
+     do_ccs = .true.
 
      ! Check wether a CCS calculation is required
      ! ------------------------------------------
