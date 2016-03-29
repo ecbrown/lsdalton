@@ -115,14 +115,16 @@ the dens.restart is given in terms of the grand canonical basis rather than the 
 \label{sec:LSlib}
 
 The {\lsdalton} library bundle \verb|liblsdalton.a| allows for porting \lsdalton\ code 
-functionality to other programs. Currently this functionalty is limited to 
+functionality to other programs. To build \verb|liblsdalton.a| add \verb|-DENABLE_LSLIB=ON| 
+to the \verb|setup| command. Currently this functionalty is limited to 
 the evaluation of certain standard AO integrals and integral components: the overlap 
-matrix, the one-electron integral matrix (combining kinetic energy and 
+matrix, the Cartesian multipole moment integrals, the one-electron integral matrix (combining kinetic energy and 
 nuclear-electron attraction contributions), the Coulomb, exchange and exchange-correlation 
 matrices and the four-center two-electron repulsion integrals. Also, the 
-first derivatives of these integral components with respect to the nuclear displacments 
-are available, see the file \verb|LSDALTON/lsdaltonsrc/LSlib_tester.F90|
-for details. 
+first- to third-order derivatives of these integral components with respect 
+to the nuclear displacments are available, see the file \verb|LSDALTON/lsdaltonsrc/LSlib_tester.F90|
+for details. Note that the mixed electrical and geometrical derivatives can be obtained from the dipole
+moment geometrical derivatives.
 
 After building \lsdalton\ under a \verb|build| directory (consult the installation guide
 \verb|http://dalton-installation.readthedocs.org| for assistance), the \lsdalton\ library 
@@ -156,7 +158,7 @@ you have to link to the external libraries required by \lsdalton, typically lapa
 and blas. For an example intel/mkl build
 
 \begin{verbatim}
-./setup --fc=ifort --cc=icc --cxx=icpc --mkl=parallel --omp
+./setup --fc=ifort --cc=icc --cxx=icpc --mkl=parallel --omp -DENABLE_LSLIB=ON
 \end{verbatim}
 %
 you can build the excecutable \verb|lslib_test.x| from \verb|lslib_test.F90| according to
