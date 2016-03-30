@@ -484,6 +484,7 @@ contains
 
     loc = .not.molecule%mem_distributed
     use_bg = DECinfo%EarlyBackgroundBuffer
+    IF(molecule%mem_distributed)use_bg = .FALSE.
     tdim = [mol_block_size,mol_block_size]
 
     ! Init stuff
@@ -1155,6 +1156,7 @@ contains
 
     loc = .not.molecule%mem_distributed
     use_bg = DECinfo%EarlyBackgroundBuffer
+    IF(molecule%mem_distributed)use_bg = .FALSE.
     tdim = [mol_block_size,mol_block_size]
 
     nbasis = molecule%nbasis
@@ -1248,6 +1250,7 @@ contains
 
      loc = .not.molecule%mem_distributed
      use_bg = DECinfo%EarlyBackgroundBuffer
+     IF(molecule%mem_distributed)use_bg = .FALSE.
      tdim = [mol_block_size,mol_block_size]
 
      ! Occ-occ Fock matrix
