@@ -133,7 +133,8 @@ integer(kind=8) :: bytes
 call ls_mpibcast(EARLYBACKGROUNDBUFFER,infpar%master,infpar%lg_comm)
 call ls_mpibcast(bg_memory,infpar%master,infpar%lg_comm)
 !bytes_to_alloc = int(bg_memory*1.0E+9_realk,kind=8)
-bytes=8  !Master do not use Background buffer
+!Master uses background buffer to store Fock matrices and MO coef. etc
+bytes = int((bg_memory/2)*1.0E+9_realk,kind=8)
 call mem_init_background_alloc(bytes)
 end subroutine MPIBackGroundBufferAllocate
 #endif

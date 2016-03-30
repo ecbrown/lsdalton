@@ -2043,7 +2043,6 @@ subroutine mem_init_background_alloc(bytes)
    if(buf_realk%init)then
       call lsquit("ERROR(mem_free_background_alloc): background buffer already initialized",-1)
    endif
-
    nelms = bytes/8_long
 #ifdef VAR_MPI
    call mem_alloc(buf_realk%p,buf_realk%c,nelms)

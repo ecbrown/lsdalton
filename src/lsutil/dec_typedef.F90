@@ -498,6 +498,9 @@ module dec_typedef_module
      integer(kind=ls_mpik) :: MPIgroupsize
      !> set whether to distribute the data in the full molecule structure
      logical :: distribute_fullmolecule,force_distribution
+     !> BlockSize to be used to distribute the data in the full molecule struct
+     integer :: distribute_blocksize
+
 
      !> Integral batching
      !> *****************
@@ -1737,8 +1740,12 @@ CONTAINS
 
 
     ! -- Debug modes
+    DECinfo%force_distribution      = .true.
     DECinfo%distribute_fullmolecule = .false.
-    DECinfo%force_distribution      = .false.
+    !Block size set to about 100MB 
+!    DECinfo%distribute_blocksize    = int(sqrt((0.1*GB)/dble(realk)))
+    !Block size set to about 134MB, but dividable by 2,4,8,..1024,2048 
+    DECinfo%distribute_blocksize    = 4096
     DECinfo%CRASHCALC               = .false.
     DECinfo%CRASHESTI               = .false.
     DECinfo%cc_driver_debug         = .false.

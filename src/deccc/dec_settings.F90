@@ -415,6 +415,8 @@ contains
        case('.NOT_DISTRIBUTE_FULLINFO')
           DECinfo%force_distribution      = .true.
           DECinfo%distribute_fullmolecule = .false.
+       case('.DISTRIBUTE_BLOCKSIZE')
+          read(input,*) DECinfo%distribute_blocksize 
 
 
        !KEYWORDS RELATED TO FRAGMENT SPACES
