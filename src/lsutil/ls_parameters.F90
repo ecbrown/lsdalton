@@ -140,6 +140,7 @@ MODULE lsparameters
   integer,parameter :: RIMP2INAMPAR                 = 73
   integer,parameter :: EARLYBACKGROUNDBUFFER        = 74
   integer,parameter :: SOSRIMP2ENERGY               = 75
+  integer,parameter :: CCSD_MULT_PAR                = 76
 
 ! s
   integer,parameter :: SymFromTriangularPostprocess=1

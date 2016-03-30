@@ -3405,7 +3405,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         !INTRODUCE PERMUTATION
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
-        call assign_in_subblocks(w1,'=',omega2%elm1,o2v2)
+        call assign_in_subblocks(w1,'=',omega2%p%p,o2v2)
 #else
         call tensor_convert(omega2,w1)
 #endif

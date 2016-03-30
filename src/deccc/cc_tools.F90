@@ -2401,7 +2401,7 @@ module cc_tools_module
             call array_reorder_4d(1.0E0_realk,w1,nv,nv,no,no,order,1.0E0_realk,om_ptr)
          else
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
-            call assign_in_subblocks(om2_ptr,'+',w1,o2v2)
+            call assign_in_subblocks(om_ptr,'+',w1,o2v2)
 #else
             call daxpy(o2v2,1.0E0_realk,w1,1,om_ptr,1)
 #endif
@@ -3934,7 +3934,6 @@ module cc_tools_module
      call tensor_contract(yo,'yo(Mi)+=Cv(Ma)t1(ai)',Cv,t1)
 
      !ONLY USE T1 PART OF THE DENSITY MATRIX AND THE FOCK 
-
      call tensor_init(t1Dens,[nb,nb],bg=mem_is_background_buf_init())
      call tensor_init(tmp,[nb,no],bg=mem_is_background_buf_init())
      call tensor_contract(tmp, 'tmp(Mi) = Cv(Ma) t1(ai)',Cv,t1)
@@ -3948,13 +3947,12 @@ module cc_tools_module
 
      call tensor_add(t1fock,1.0E0_realk,fock)
 
-#ifdef VAR_MPI
      ! synchronize singles data on slaves
-     if(sync.and.tensor_is_DenseReplicated(xv))call tensor_sync_replicated(xv)
-     if(sync.and.tensor_is_DenseReplicated(yo))call tensor_sync_replicated(yo)
-     if(sync.and.tensor_is_DenseReplicated(t1fock))call tensor_sync_replicated(t1fock)
+#ifdef VAR_MPI
+     if( sync .and. tensor_is_DenseReplicated(xv) )     call tensor_sync_replicated(xv)
+     if( sync .and. tensor_is_DenseReplicated(yo) )     call tensor_sync_replicated(yo)
+     if( sync .and. tensor_is_DenseReplicated(t1fock) ) call tensor_sync_replicated(t1fock)
 #endif
-
    end subroutine get_t1_matrices
 
 

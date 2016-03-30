@@ -55,6 +55,7 @@ module decmpi_module
        & mpi_dec_fullinfo_master_to_slaves_precursor,&
        & wake_slaves_for_simple_mo,&
        & get_slaves_to_simple_par_mp2_res,&
+       & get_slaves_ccsd_multipliers_parallel,&
        & check_job, &
        & mpi_communicate_MyFragment_f12
 #else
@@ -3027,6 +3028,58 @@ contains
      call tensor_buffer_finalize()
 
   end subroutine get_slaves_to_simple_par_mp2_res
+
+  !> Communicate data for ccsd residual to the slaves
+  !>
+  !> Author:  Dmytro Bykov
+  !> Date:    January 2016
+  subroutine get_slaves_ccsd_multipliers_parallel(rho1,rho2,govov,&
+                                           &t1,t2,m1,m2,&
+                                           &xo,yo,xv,yv,&
+                                           &fo,iter,&
+                                           & no,nv,nb,&
+                                           & MyLsItem)
+     implicit none
+
+     type(tensor),intent(inout) :: rho1,rho2
+     type(tensor),intent(inout) :: govov
+     type(tensor),intent(inout) :: t1,t2,m1,m2
+     type(tensor),intent(inout) :: xo,yo,xv,yv
+     type(tensor),intent(inout) :: fo
+     type(lsitem)               :: MyLsItem
+     
+     logical :: master
+     integer :: iter,no,nv,nb
+
+     master = (infpar%lg_mynum == infpar%master)
+
+     if(master) call ls_mpibcast(CCSD_MULT_PAR,infpar%master,infpar%lg_comm)
+
+
+     call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+     call ls_mpi_buffer(no,infpar%master)
+     call ls_mpi_buffer(nv,infpar%master)
+     call ls_mpi_buffer(nb,infpar%master)
+     call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
+     call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+
+     call tensor_buffer(iter, comm=infpar%lg_comm, root=infpar%master)
+     call tensor_switch_access(rho1)
+     call tensor_switch_access(rho2)
+     call tensor_switch_access(govov)
+     call tensor_switch_access(t1)
+     call tensor_switch_access(t2)
+     call tensor_switch_access(m1)
+     call tensor_switch_access(m2)
+     call tensor_switch_access(xo)
+     call tensor_switch_access(yo)
+     call tensor_switch_access(xv)
+     call tensor_switch_access(yv)
+     call tensor_switch_access(fo)
+     call tensor_buffer_finalize()
+
+
+   end subroutine get_slaves_ccsd_multipliers_parallel
 
 #endif
 

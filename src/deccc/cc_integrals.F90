@@ -65,6 +65,7 @@ module ccintegrals
        & get_AO_Fock, get_AO_hJ, get_AO_K, get_MO_and_AO_batches_size,&
        & get_mem_mo_ccsd_warrays, unpack_gmo, get_mo_integral_par,&
        & get_max_batch_and_scheme_ccintegral, copy_stripe_from_full_matrix,&
+       & copy_block_from_full_matrix,&
        & getL, getL_simple_from_gmo_memory,get_t1_free_gmo,&
        & getL_simple_from_gmo_file, get_gmo_simple,&
        & get_oopq, get_exchange_as_oopq, get_work_array_size
@@ -1288,7 +1289,6 @@ contains
     !**********************************
     ! Begin the loop over gamma batches
     !**********************************
-
     BatchGamma: do gammaB = 1,nbatchesGamma            ! batches of AO batches
        IF(DECinfo%useIchor)THEN
           dimGamma = AOGammabatchinfo(gammaB)%dim         ! Dimension of gamma batch
@@ -2415,6 +2415,7 @@ contains
     real(realk), pointer :: one(:),two(:),thr(:)
     integer              :: onen,  twon,  thrn
     integer(kind=8) :: nbu
+    logical         :: wake_up
     type(tensor)    :: tmp
     real(realk), pointer :: t1p(:),    t2p(:),    t3p(:),    t4p(:),   ltp(:)
     real(realk), pointer :: t1p2(:,:), t2p2(:,:), t3p2(:,:), t4p2(:,:)
@@ -2458,6 +2459,7 @@ contains
     flushing_time = time_lsmpi_win_flush
 #endif
     completely_distributed = .false.
+    wake_up       = .not.(local.or.tensor_get_access_type(integral) == AT_All)
     if(.not.local)then
        nbuffs         = tensor_get_ntpm_idx(integral,4)
     else
@@ -2524,10 +2526,11 @@ contains
        nullify(batch2orbGamma)
        nullify(batchindexGamma)
     ENDIF
+
 #ifdef VAR_MPI
     if(master)then
        call time_start_phase( PHASE_COMM )
-       if(.not.local)call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem)
+       if(wake_up)call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem)
        call time_start_phase( PHASE_WORK )
     endif
 #endif
@@ -2586,6 +2589,7 @@ contains
 #ifdef VAR_MPI
        call time_start_phase( PHASE_COMM )
        call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+       call ls_mpi_buffer(wake_up,infpar%master)
        call ls_mpi_buffer(MaxAllowedDimAlpha,infpar%master)
        call ls_mpi_buffer(MaxAllowedDimGamma,infpar%master)
        call ls_mpi_buffer(scheme,infpar%master)
@@ -2595,7 +2599,6 @@ contains
        call time_start_phase( PHASE_WORK )
 #endif
     endif
-
 
     select case(scheme)
     case(0)
@@ -3291,7 +3294,6 @@ contains
           call time_start_phase(PHASE_WORK, ttot = time_int1 )
           time_int1_tot = time_int1_tot + time_int1
 
-          !call print_norm(Cint,"Integral",print_on_rank=0)
 
           call time_start_phase(PHASE_WORK, twall = time_cont1 )
           call tensor_ainit( int1, [nb,la,lg,n1], local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,as,gs,n1s] )
@@ -3603,7 +3605,7 @@ contains
        call print_norm(integral," NORM of the integral :",print_=(me==0))
     endif
 #ifdef VAR_MPI
-    if(.not.local)then
+    if(wake_up)then
        call tensor_switch_access(trafo1)
        if(.not. tensor_identical(trafo1,trafo2))then
           call tensor_switch_access(trafo2)
@@ -3617,8 +3619,6 @@ contains
        call tensor_switch_access(integral)
     endif
 #endif
-
-
 
   end subroutine get_mo_integral_par
 
@@ -3873,6 +3873,30 @@ contains
      !$OMP END WORKSHARE
 
   end subroutine copy_stripe_from_full_matrix
+
+!> ----------------------------------------------------------------
+!> \brief Cuts out block from a full matrix 
+!> ON INPUT
+!>            Mi              - Input matrix
+!>            f1,f2           - start indices
+!>            l1,l2           - number of elms to cut in indices 1 and 2
+!>            d1,d2           - Input matrix dimensions 
+!> ON OUTPUT
+!>            Mo              - Output matrix
+!> \author Dmytro Bykov
+!> \start date   OCT 2015
+!> ----------------------------------------------------------------
+  subroutine copy_block_from_full_matrix(Mi,Mo,f1,l1,f2,l2,d1,d2)
+     implicit none
+     integer, intent(in) :: f1,l1,f2,l2,d1,d2
+     real(realk), intent(in) :: Mi(d1,d2)
+     real(realk), intent(out) :: Mo(l1, l2)
+
+     !$OMP WORKSHARE
+     Mo(:,:) = Mi(f1:f1+l1-1,f2:f2+l2-1)
+     !$OMP END WORKSHARE
+
+  end subroutine copy_block_from_full_matrix
 
 end module ccintegrals
 

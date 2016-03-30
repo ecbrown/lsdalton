@@ -800,7 +800,7 @@ module crop_tools_module
       endif
 
       if(present(bo))then
-         tmp(1:nb*no) = bo
+         call dcopy(nb*no,bo,1,tmp,1)
          ! tmp(alpha,i) U(i,I)   -> Co(alpha,I)
          call dgemm('n','n',nb,no,no,1.0E0_realk,tmp,nb,Uocc,no,0.0E0_realk,bo,nb)
       endif
