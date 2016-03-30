@@ -2553,6 +2553,7 @@ contains
     call ls_mpi_buffer(DECitem%memory_defined,Master)
     call ls_mpi_buffer(DECitem%fullmolecule_memory,Master)    
     call ls_mpi_buffer(DECitem%bg_memory,Master)
+    call ls_mpi_buffer(DECitem%EarlyBackgroundBuffer,Master)
     call ls_mpi_buffer(DECitem%array4OnFile,Master)
     call ls_mpi_buffer(DECitem%array4OnFile_specified,Master)
     call ls_mpi_buffer(DECitem%SinglesPolari,Master)

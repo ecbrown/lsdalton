@@ -303,6 +303,9 @@ contains
        case('.BG_MEMORY') 
           read(input,*) DECinfo%bg_memory           
 
+       case('.EARLYBACKGROUNDBUFFER')
+          DECinfo%EarlyBackgroundBuffer  = .true.
+
        case('.USE_SYS_MEM_INFO') 
           DECinfo%use_system_memory_info = .true.
 
@@ -1476,6 +1479,19 @@ contains
              & .CCSDPREVENTCANONICAL',-1)
        end if
     end if
+
+    IF(DECinfo%EarlyBackgroundBuffer)THEN
+       IF(.NOT.DECinfo%use_bg_buffer)THEN
+          call lsquit('EARLYBACKGROUNDBUFFER requires .BACKGROUND_BUFFER',-1)
+       ENDIF
+       IF(.NOT.(DECinfo%HFrestart.OR.DECinfo%DECrestart))THEN
+          !EARLYBACKGROUNDBUFFER requires .RESTART or .HFRESTART
+          !Otherwise you run the HF calculation with a background buffer 
+          !allocated, but not used
+          !atleast not used until the **DEC or **CC part
+          call lsquit('EARLYBACKGROUNDBUFFER requires .RESTART or .HFRESTART',-1)
+       ENDIF
+    ENDIF
 
   end subroutine check_dec_input
 
