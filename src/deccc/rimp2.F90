@@ -148,7 +148,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    real(realk),pointer :: OccContribsFull(:),VirtContribsFull(:),Calpha_debug(:,:,:)
    real(realk),pointer :: occ_tmp(:),virt_tmp(:),ABdecomp(:,:),CDIAGoccALL(:,:)
    real(realk),pointer :: CvirtAOS(:,:),CvirtEOS(:,:),CoccTmp(:,:),CDIAGoccALLcf(:,:)
-   real(realk),pointer :: TauOcc(:,:),TauVirt(:,:),TauOccU(:),TauVirtU(:)
+   real(realk),pointer :: TauOcc(:,:),TauVirt(:,:)
    real(realk),pointer :: toccAI(:),toccAiloc(:),toccAlocilocJ(:),toccBdiag(:),toccBloc(:)
    real(realk),pointer :: tvirtAB(:),tvirtAbloc(:),Walphabeta(:),Ealpha(:)
    real(realk),pointer :: WalphabetaP(:),WalphabetaQ(:)
@@ -2437,7 +2437,7 @@ subroutine SOSRIMP2_energy(MyFragment)
    real(realk) :: time_i,time_c,time_w,MemoryEstimateGB
    real(realk),pointer :: occ_tmp(:),virt_tmp(:),ABdecomp(:,:),CDIAGoccALL(:,:)
    real(realk),pointer :: CvirtAOS(:,:),CvirtEOS(:,:),CoccTmp(:,:),CDIAGoccALLcf(:,:)
-   real(realk),pointer :: TauOcc(:,:),TauVirt(:,:),TauOccU(:),TauVirtU(:)
+   real(realk),pointer :: TauOcc(:,:),TauVirt(:,:)
    real(realk),pointer :: toccAI(:),toccAiloc(:),toccAlocilocJ(:),toccBdiag(:),toccBloc(:)
    real(realk),pointer :: tvirtAB(:),tvirtAbloc(:),Walphabeta(:),Ealpha(:)
    real(realk),pointer :: WalphabetaP(:),WalphabetaQ(:)
@@ -2895,7 +2895,7 @@ subroutine SOSRIMP2_energy(MyFragment)
    IF(use_bg_buf)THEN
       call mem_pseudo_alloc(Calpha3,nsize)
    ELSE
-      call mem_alloc(Calpha3,nsize,'AuxRed:Ctmp')
+      call mem_alloc(Calpha3,nsize,'SOSRIMP2:Ctmp')
    ENDIF
    ! Calpha3(alpha,a,i,l) = C(alpha,A,I)*U(I,i)*U(A,a)
    call BuildRIMP2OccFitCoeff(NBA,noccOut,nvirt,Calpha3,use_bg_buf,&
@@ -2948,7 +2948,7 @@ subroutine SOSRIMP2_energy(MyFragment)
    IF(use_bg_buf)THEN
       call mem_pseudo_alloc(Calpha3,nsize)
    ELSE
-      call mem_alloc(Calpha3,nsize,'AuxRed:Ctmp')
+      call mem_alloc(Calpha3,nsize,'SOSRIMP2:Ctmp')
    ENDIF
    ! Calpha3(alpha,a,i,l) = C(alpha,A,I)*U(I,i)*U(A,a)
    call BuildRIMP2VirtFitCoeff(NBA,nvirt,nvirtOut,Calpha3,use_bg_buf,&
@@ -5059,7 +5059,6 @@ subroutine PerformAuxReduction(MyFragment)
    real(realk),pointer :: ABdecomp(:,:),CDIAGoccALL(:,:)
    real(realk),pointer :: CvirtAOS(:,:),CvirtEOS(:,:),CoccTmp(:,:),CDIAGoccALLcf(:,:)
    real(realk),pointer :: TauOcc(:,:),TauVirt(:,:),Walphabeta(:)
-   real(realk),pointer :: TauOccU(:),TauVirtU(:)
    logical :: ABdecompCreate
    integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
    integer(kind=ls_mpik)  :: COUNT,IERR,request,Receiver,sender,J,COUNT2
@@ -5413,6 +5412,7 @@ subroutine PerformAuxReduction(MyFragment)
          ENDIF
          ! Ctmp2(alpha,a,i,l) = TauVirt(A,l)*TauOcc(I,l)*C(alpha,A,I)*U(I,i)*U(A,a)
          CtmpTmpArray = .FALSE. 
+         !Copies Calpha to GPU and creates Ctmp2 on GPU
          call BuildLTRIMP2OccModifiedFitCoeff(NBA,noccOut,nvirt,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
               & UseGPU,nocc,nocc8,Calpha,TauOcc,UoccT,UoccEOST,TauVirt,UvirtT,async_id,cublas_handle,CtmpTmpArray)
          nsize = nba*nvirt*noccOut
@@ -5422,6 +5422,7 @@ subroutine PerformAuxReduction(MyFragment)
             call mem_alloc(Calpha3,nsize,'AuxRed:Ctmp')
          ENDIF
          ! Calpha3(alpha,a,i,l) = C(alpha,A,I)*U(I,i)*U(A,a)
+         !Creates Calpha3 on GPU
          call BuildRIMP2OccFitCoeff(NBA,noccOut,nvirt,Calpha3,use_bg_buf,&
               & UseGPU,nocc,Calpha,UoccEOST,UvirtT,async_id,cublas_handle)
          !Construct W(alpha,beta,l) = Ctmp2(alpha,a,i,l)*Calpha3(beta,a,i)
@@ -5430,6 +5431,7 @@ subroutine PerformAuxReduction(MyFragment)
          ! W(alpha,beta,l) = Ctmp2(alpha,a,i,l)*Calpha3(beta,a,i)
          !Warning for MPI this is not a simple DGEMM loop because Ctmp2 and Calpha3 only holds part of nbasisAux
          PairW = 0 !correspond to atomic fragment
+         !FIXME build Ealpha and do reduction on that. 
          call ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut,&
               & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf,&
               & UseGPU,async_id,cublas_handle,PairW)
@@ -5461,6 +5463,7 @@ subroutine PerformAuxReduction(MyFragment)
             call ConstructEalphabetaAuxRed(ABdecomp,Walphabeta,nbasisAux,nLaplace,LaplaceW)
          ENDIF
       ELSE
+         !$acc enter data copyin(Calpha) if(UseGPU) 
          call ls_dzero8(ABdecomp,nsize)
       ENDIF
 
@@ -5473,7 +5476,9 @@ subroutine PerformAuxReduction(MyFragment)
             call mem_alloc(Ctmp2,nsize1,'AuxRed:Ctmp2D')
          ENDIF
          !Ctmp2(alpha,a,i,l) = TauOcc(I,l)*TauVirt(A,l)*Calpha(alpha,A,I)*UvirtEOST(A,a)*U(I,i)
-         CtmpTmpArray = .FALSE. 
+         CtmpTmpArray = .FALSE.
+         !
+         !Copies creates Ctmp2 on GPU
          call BuildLTRIMP2VirtModifiedFitCoeff(NBA,nocc,nvirtOut,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
               & UseGPU,nvirt,nocc8,Calpha,TauOcc,UoccT,TauVirt,UvirtT,UvirtEOST,async_id,cublas_handle,&
               & CtmpTmpArray)
@@ -5484,8 +5489,11 @@ subroutine PerformAuxReduction(MyFragment)
          ELSE
             call mem_alloc(Calpha3,nsize,'AuxRed:Calha3D')
          ENDIF
+         !Copies creates Calpha3 on GPU
          call BuildRIMP2VirtFitCoeff(NBA,nvirt,nvirtOut,Calpha3,use_bg_buf,&
               & UseGPU,nocc,Calpha,UoccT,UvirtEOST,async_id,cublas_handle)
+         !$acc exit data delete(Calpha) if(UseGPU)
+
          !Construct W(alpha,beta,l) = Ctmp2(alpha,a,i,l)*Calpha3(beta,a,i)
          !nsize = nbasisAux*nbasisAux*nLaplace
          !Warning for MPI this is not a simple DGEMM loop because Ctmp2 and Calpha3 
@@ -5519,6 +5527,8 @@ subroutine PerformAuxReduction(MyFragment)
             !using  ABdecomp as tmp variables for E(alpha,beta)
             call ConstructEalphabetaAuxRed(ABdecomp,Walphabeta,nbasisAux,nLaplace,LaplaceW)
          ENDIF
+      ELSE
+         !$acc exit data delete(Calpha) if(UseGPU)
       ENDIF
 
       IF(master)THEN
@@ -6851,16 +6861,6 @@ subroutine ConstructWalphabetaAuxRedOwn(Wtmp,NBA,nLaplace,nvirt,nocc,&
            !W(alpha,beta,i) = Ctmp2(alpha,nvirt*nocc,l)*Calpha3(nvirt*nocc,beta)^T
            call dgemm('N','T',M,N,K,1.0E0_realk,Ctmp2(off1),M,Calpha3,N,0.0E0_realk,Wtmp(off2),M)
         ENDIF
-
-!        do beta=1,NBA
-!           do alpha=1,NBA
-!              WRITE(DECinfo%output,*)'W(alpha,beta,l=',alpha,beta,l,')=',Wtmp(alpha+(beta-1)*NBA+off2-1)
-!           enddo
-!        enddo
-
-
-!        WRITE(decinfo%output,*)'CODE Wtmp   l =',l
-!        call ls_output(Wtmp(off2),1,NBA,1,NBA,NBA,NBA,1,DECinfo%output)
      enddo
      !$acc exit data copyout(Wtmp) if(UseGPU) 
   ELSE
