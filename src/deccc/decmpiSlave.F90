@@ -129,6 +129,9 @@ subroutine dec_lsmpi_slave(comm)
       case(FREE_BG_BUF);
          call mem_free_background_alloc_slave(comm)
 
+      case(CCSD_MULT_PAR)
+         call get_ccsd_multipliers_parallel_slave
+
 #ifdef VAR_SCALAPACK
       case(GRIDINIT);
          call PDM_GRIDINIT_SLAVE
