@@ -1,0 +1,1309 @@
+     THIS IS A DEBUG BUILD
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton 1.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+   This is an MPI run using       4 processes.
+ 
+     Who compiled             | tkjaer
+     Host                     | localhost.localdomain
+     System                   | Linux-3.16.6-200.fc20.x86_64
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | OFF
+     MPI                      | ON
+     Fortran compiler         | /home/tkjaer/mpich2-install-debug/bin/mpif90
+     Fortran compiler version | ifort (IFORT) 14.0.3 20140422
+     C compiler               | /home/tkjaer/mpich2-install-debug/bin/mpicc
+     C compiler version       | icc (ICC) 14.0.3 20140422
+     C++ compiler             | /home/tkjaer/mpich2-install-debug/bin/mpic++
+     C++ compiler version     | unknown
+     BLAS                     | -Wl,--start-group;/opt/intel/composer_xe_2013_sp1.
+                              | 3.174/mkl/lib/intel64/libmkl_intel_lp64.so;/opt/in
+                              | tel/composer_xe_2013_sp1.3.174/mkl/lib/intel64/lib
+                              | mkl_intel_thread.so;/opt/intel/composer_xe_2013_sp
+                              | 1.3.174/mkl/lib/intel64/libmkl_core.so;/usr/lib64/
+                              | libpthread.so;/usr/lib64/libm.so;-openmp;-Wl,--end
+                              | -group
+     LAPACK                   | -Wl,--start-group;/opt/intel/composer_xe_2013_sp1.
+                              | 3.174/mkl/lib/intel64/libmkl_lapack95_lp64.a;/opt/
+                              | intel/composer_xe_2013_sp1.3.174/mkl/lib/intel64/l
+                              | ibmkl_intel_lp64.so;-openmp;-Wl,--end-group
+     Static linking           | OFF
+     Last Git revision        | a4f338386ef934b318eca9507b33375c9d084404
+     Git branch               | ThomasK/HotFixFockBlockSize
+     Configuration time       | 2016-03-30 21:07:39.173785
+  
+
+         Start simulation
+     Date and time (Linux)  : Wed Mar 30 21:12:35 2016
+     Host name              : localhost.localdomain                   
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    BASIS                                   
+    STO-3G Aux=cc-pVDZ                      
+                                            
+                                            
+    Atomtypes=2 Nosymmetry Angstrom                                                                                         
+    Charge=5.0 Atoms=3                                                                                                      
+    B          0.000000      0.0000000    0.0000000                                                                         
+    B          3.000000      0.0000000    1.4500000                                                                         
+    B          6.000000      0.0000000    0.0000000                                                                         
+    Charge=1.0 Atoms=3                                                                                                      
+    H          0.000000      1.4500000    0.0000000                                                                         
+    H          3.000000      0.0000000    0.0000000                                                                         
+    H          6.000000      0.0000000    1.4500000                                                                         
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **WAVE FUNCTIONS
+    .HF
+    *DENSOPT
+    .ARH
+    .START
+    TRILEVEL
+    .CONVTHR
+    1.0d-5
+    **DEC
+    .NOHFENERGY
+    .NOAOFOCK
+    .NOT_DISTRIBUTE_FULLINFO
+    .RESTART
+    .RIMP2
+    .RIMP2_CHOL
+    .AUXREDUCTION
+    .AUXREDUCTIONTHRESH
+    1.0d0
+    .RIMP2_DATARATIO
+    0
+    .MPIsplit
+    0
+    .FOT
+    1.0e-4
+    .MEMORY
+    2.0
+    .EARLYBACKGROUNDBUFFER
+    .BACKGROUND_BUFFER
+    .BG_MEMORY
+    1
+    .DECPRINT
+    3
+    *END OF INPUT
+ 
+ 
+                      
+    Atoms and basis sets
+      Total number of atoms        :      6
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 B      5.000 STO-3G                    15        5 [6s3p|2s1p]                                  
+          2 B      5.000 STO-3G                    15        5 [6s3p|2s1p]                                  
+          3 B      5.000 STO-3G                    15        5 [6s3p|2s1p]                                  
+          4 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+          5 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+          6 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+    ---------------------------------------------------------------------
+    total         18                               54       18
+    ---------------------------------------------------------------------
+                      
+                      
+    Atoms and basis sets
+      Total number of atoms        :      6
+      THE  AUXILIARY is on R =   2
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 B      5.000 cc-pVDZ                   26       14 [9s4p1d|3s2p1d]                              
+          2 B      5.000 cc-pVDZ                   26       14 [9s4p1d|3s2p1d]                              
+          3 B      5.000 cc-pVDZ                   26       14 [9s4p1d|3s2p1d]                              
+          4 H      1.000 cc-pVDZ                    7        5 [4s1p|2s1p]                                  
+          5 H      1.000 cc-pVDZ                    7        5 [4s1p|2s1p]                                  
+          6 H      1.000 cc-pVDZ                    7        5 [4s1p|2s1p]                                  
+    ---------------------------------------------------------------------
+    total         18                               99       57
+    ---------------------------------------------------------------------
+                      
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       18
+      Auxiliary basisfunctions           :       57
+      Primitive Regular basisfunctions   :       54
+      Primitive Auxiliary basisfunctions :       99
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is an OpenMP calculation using   4 threads.
+    This is an MPI calculation using   4 processes
+
+    You have requested Augmented Roothaan-Hall optimization
+    => explicit averaging is turned off!
+ 
+    Expand trust radius if ratio is larger than:            0.75
+    Contract trust radius if ratio is smaller than:         0.25
+    On expansion, trust radius is expanded by a factor      1.20
+    On contraction, trust radius is contracted by a factor  0.70
+ 
+    Maximum size of subspace in ARH linear equations:       2
+ 
+    Density subspace min. method    : None                    
+    Density optimization            : Augmented RH optimization          
+ 
+    Maximum size of Fock/density queue in averaging:   10
+ 
+    Convergence threshold for gradient        :   0.10E-04
+     
+    We perform the calculation in the Grand Canonical basis
+    (see PCCP 2009, 11, 5805-5813)
+    To use the standard input basis use .NOGCBASIS
+ 
+    Due to the presence of the keyword (default for correlation)
+    .NOGCINTEGRALTRANSFORM
+    We transform the input basis to the Grand Canonical
+    basis and perform integral evaluation using this basis
+     
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
+    The SCF Convergence Criteria is applied to the gradnorm in OAO basis
+    Warning **DEC and **CC enforces the use of the .LCM keyword
+    
+    WARNING: User chose RI-MP2 as the final model,
+             we therefore enforce RI-MP2 to be used
+             also in the Fragment optimization and
+             Pair estimates calculations.
+    
+    We activate the Atomic Fragment Optimization Correction (AFOC)
+ 
+    End of configuration!
+ 
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+ 
+    Level 1 atomic calculation on STO-3G Charge   5
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -23.9308579816    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Level 1 atomic calculation on STO-3G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Matrix type: mtype_dense
+ 
+ Hartree-Fock calculation is skipped!
+ 
+ Basis check ok: Using GC basis consistently
+ 
+
+    -- Full molecular info --
+
+    FULL: Overall charge of molecule :      0
+
+    FULL: Number of electrons        :     18
+    FULL: Number of atoms            :      6
+    FULL: Number of basis func.      :     18
+    FULL: Number of aux. basis func. :     57
+    FULL: Number of core orbitals    :      3
+    FULL: Number of valence orbitals :      6
+    FULL: Number of occ. orbitals    :      9
+    FULL: Number of virt. orbitals   :      9
+    FULL: Local memory use type full :  0.36E-05
+    FULL: Distribute matrices        :  F
+ 
+    Reading Fock matrix from file fock.restart...
+ 
+    Calculating carmom matrix for DEC calculation...
+ Warning: Not storing AO Fock matrix to minimize memory usage - use at own risk!
+    Memory set in input to be:    2.000     GB
+ 
+ 
+    =============================================================================
+                 -- Divide, Expand & Consolidate Coupled-Cluster -- v: 0.02   
+    =============================================================================
+ 
+
+    DEC calculation is carried out...
+
+
+     ================================================ 
+                      DEC-CC driver                   
+     ================================================ 
+
+
+    --------------------------
+       DEC input parameters   
+    --------------------------
+
+    FOT (Fragment Optimization Threshold)               =        0.10E-03
+    Use Pair Estimates to screen pairs                  =            TRUE
+    Pair distance cutoff threshold (Angstrom)           =       0.100E+04
+    Use Pair Estimate initialisation radius (Angstrom)  =       0.200E+01
+    Pair estimate model                                 =           RIMP2   
+    Simple orbital thr.                                 =       0.500E-01
+    Expansion step size                                 =               5
+    Print level                                         =               3
+    Fragment-adapted orbitals                           =           FALSE
+    The Integral Screening threshold                    =       0.100E-09
+    Memory Distribute Full info                         =           FALSE
+     
+    DEC orbitals will be generated using  simple Lowdin charge analysis
+    Assignment of Molecular Orbitals to Atoms will be based on Lowdin charge analysis
+     
+    The wave function Model used for Atomic Fragment expansion scheme = RIMP2   
+    Wave function Model used for Atomic Fragment reduction scheme = RIMP2   
+ 
+
+    --------------------------
+      RI-MP2 input            
+    --------------------------
+
+    Full Molecular Auxiliary Atomic Extent              =           FALSE
+    Use Natural Auxiliary Functions (NAF)               =           FALSE
+    Use Laplace Transform                               =           FALSE
+
+    --------------------------
+      Coupled-cluster input   
+    --------------------------
+
+    Wave function                =           RIMP2   
+    Maximum number of iterations =             100
+    Convergence threshold        =       0.100E-05
+    Use CROP                     =            TRUE
+    CROP subspace                =               3
+    Use Preconditioner           =            TRUE
+    Precond. B                   =            TRUE
+    Debug mode                   =           FALSE
+    CC Solver distributes Memory =           FALSE
+    Memory Usage Allowed(GB)     =            2.00
+    Backup Time Interval(s)      =          300.00
+    Use F12 correction           =           FALSE
+     
+ Reading DEC orbitals from file DECorbitals.restart
+    File DECorbitals.restart absent, generating DEC orbitals
+ ORBITAL:          1
+ -------------------------------------
+ #AOS   :     5
+      11     12     13     14     15
+ TOTAL LOWDIN :      0.99961
+ Central Atom :      3
+ 
+ ORBITAL:          2
+ -------------------------------------
+ #AOS   :     5
+       6      7      8      9     10
+ TOTAL LOWDIN :      0.99961
+ Central Atom :      2
+ 
+ ORBITAL:          3
+ -------------------------------------
+ #AOS   :     5
+       1      2      3      4      5
+ TOTAL LOWDIN :      0.99961
+ Central Atom :      1
+ 
+ ORBITAL:          4
+ -------------------------------------
+ #AOS   :     5
+      11     12     13     14     15
+ TOTAL LOWDIN :      0.99285
+ Central Atom :      3
+ 
+ ORBITAL:          5
+ -------------------------------------
+ #AOS   :     5
+       6      7      8      9     10
+ TOTAL LOWDIN :      0.99239
+ Central Atom :      2
+ 
+ ORBITAL:          6
+ -------------------------------------
+ #AOS   :     5
+       1      2      3      4      5
+ TOTAL LOWDIN :      0.99152
+ Central Atom :      1
+ 
+ ORBITAL:          7
+ -------------------------------------
+ #AOS   :     6
+       6      7      8      9     10     17
+ TOTAL LOWDIN :      0.99618
+ Central Atom :      5
+ 
+ ORBITAL:          8
+ -------------------------------------
+ #AOS   :     6
+      11     12     13     14     15     18
+ TOTAL LOWDIN :      0.99796
+ Central Atom :      6
+ 
+ ORBITAL:          9
+ -------------------------------------
+ #AOS   :     6
+       1      2      3      4      5     16
+ TOTAL LOWDIN :      0.99989
+ Central Atom :      4
+ 
+ ORBITAL:         10
+ -------------------------------------
+ #AOS   :     6
+       6      7      8      9     10     17
+ TOTAL LOWDIN :      0.99985
+ Central Atom :      2
+ 
+ ORBITAL:         11
+ -------------------------------------
+ #AOS   :     5
+       1      2      3      4      5
+ TOTAL LOWDIN :      0.99880
+ Central Atom :      1
+ 
+ ORBITAL:         12
+ -------------------------------------
+ #AOS   :     6
+       1      2      3      4      5     16
+ TOTAL LOWDIN :      0.99999
+ Central Atom :      1
+ 
+ ORBITAL:         13
+ -------------------------------------
+ #AOS   :     5
+      11     12     13     14     15
+ TOTAL LOWDIN :      0.99903
+ Central Atom :      3
+ 
+ ORBITAL:         14
+ -------------------------------------
+ #AOS   :     5
+      11     12     13     14     15
+ TOTAL LOWDIN :      0.99902
+ Central Atom :      3
+ 
+ ORBITAL:         15
+ -------------------------------------
+ #AOS   :     6
+      11     12     13     14     15     18
+ TOTAL LOWDIN :      0.99987
+ Central Atom :      3
+ 
+ ORBITAL:         16
+ -------------------------------------
+ #AOS   :     5
+       6      7      8      9     10
+ TOTAL LOWDIN :      0.99828
+ Central Atom :      2
+ 
+ ORBITAL:         17
+ -------------------------------------
+ #AOS   :     5
+       1      2      3      4      5
+ TOTAL LOWDIN :      0.99896
+ Central Atom :      1
+ 
+ ORBITAL:         18
+ -------------------------------------
+ #AOS   :     5
+       6      7      8      9     10
+ TOTAL LOWDIN :      0.99799
+ Central Atom :      2
+ 
+ 
+ 
+    Simple Lowdin-based orbital assignment: Summary
+    -----------------------------------------------
+ 
+ 
+    ORBITAL DISTRIBUTION INFORMATION
+    ********************************
+ 
+    Atom type   Occ Orbitals   Unocc Orbitals   Occ Secondary  Unocc Secondary
+     1    B          3              3              3              3
+     2    B          3              3              3              3
+     3    B          3              3              3              3
+     4    H          0              0              0              0
+     5    H          0              0              0              0
+     6    H          0              0              0              0
+    Total:           9              9
+ 
+ 
+ 
+    ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)
+    **********************************************************************
+ 
+    Maximum occ orbital extent (#AOs) =      6   -- Orbital index     7
+    Maximum virt orbital extent (#AOs) =      6   -- Orbital index     1
+    Average occ orbital extent (#AOs)  =       5.3333
+    Average virt orbital extent (#AOs) =       5.3333
+ 
+ 
+ Occupied orbital:            1
+ ************************************************
+ Central atom:            3
+ # AOs in orbital extent:            5
+ AOs in orbital extent  : 
+          11
+          12
+          13
+          14
+          15
+ 
+ Occupied orbital:            2
+ ************************************************
+ Central atom:            2
+ # AOs in orbital extent:            5
+ AOs in orbital extent  : 
+           6
+           7
+           8
+           9
+          10
+ 
+ Occupied orbital:            3
+ ************************************************
+ Central atom:            1
+ # AOs in orbital extent:            5
+ AOs in orbital extent  : 
+           1
+           2
+           3
+           4
+           5
+ 
+ Occupied orbital:            4
+ ************************************************
+ Central atom:            3
+ # AOs in orbital extent:            5
+ AOs in orbital extent  : 
+          11
+          12
+          13
+          14
+          15
+ 
+ Occupied orbital:            5
+ ************************************************
+ Central atom:            2
+ # AOs in orbital extent:            5
+ AOs in orbital extent  : 
+           6
+           7
+           8
+           9
+          10
+ 
+ Occupied orbital:            6
+ ************************************************
+ Central atom:            1
+ # AOs in orbital extent:            5
+ AOs in orbital extent  : 
+           1
+           2
+           3
+           4
+           5
+ 
+ Occupied orbital:            7
+ ************************************************
+ Central atom:            2
+ # AOs in orbital extent:            6
+ AOs in orbital extent  : 
+           6
+           7
+           8
+           9
+          10
+          17
+ 
+ Occupied orbital:            8
+ ************************************************
+ Central atom:            3
+ # AOs in orbital extent:            6
+ AOs in orbital extent  : 
+          11
+          12
+          13
+          14
+          15
+          18
+ 
+ Occupied orbital:            9
+ ************************************************
+ Central atom:            1
+ # AOs in orbital extent:            6
+ AOs in orbital extent  : 
+           1
+           2
+           3
+           4
+           5
+          16
+ 
+ 
+ 
+ Virtual orbital:            1
+ ************************************************
+ Central atom:            2
+ # AOs in orbital extent:            6
+ AOs in orbital extent  : 
+           6
+           7
+           8
+           9
+          10
+          17
+ 
+ Virtual orbital:            2
+ ************************************************
+ Central atom:            1
+ # AOs in orbital extent:            5
+ AOs in orbital extent  : 
+           1
+           2
+           3
+           4
+           5
+ 
+ Virtual orbital:            3
+ ************************************************
+ Central atom:            1
+ # AOs in orbital extent:            6
+ AOs in orbital extent  : 
+           1
+           2
+           3
+           4
+           5
+          16
+ 
+ Virtual orbital:            4
+ ************************************************
+ Central atom:            3
+ # AOs in orbital extent:            5
+ AOs in orbital extent  : 
+          11
+          12
+          13
+          14
+          15
+ 
+ Virtual orbital:            5
+ ************************************************
+ Central atom:            3
+ # AOs in orbital extent:            5
+ AOs in orbital extent  : 
+          11
+          12
+          13
+          14
+          15
+ 
+ Virtual orbital:            6
+ ************************************************
+ Central atom:            3
+ # AOs in orbital extent:            6
+ AOs in orbital extent  : 
+          11
+          12
+          13
+          14
+          15
+          18
+ 
+ Virtual orbital:            7
+ ************************************************
+ Central atom:            2
+ # AOs in orbital extent:            5
+ AOs in orbital extent  : 
+           6
+           7
+           8
+           9
+          10
+ 
+ Virtual orbital:            8
+ ************************************************
+ Central atom:            1
+ # AOs in orbital extent:            5
+ AOs in orbital extent  : 
+           1
+           2
+           3
+           4
+           5
+ 
+ Virtual orbital:            9
+ ************************************************
+ Central atom:            2
+ # AOs in orbital extent:            5
+ AOs in orbital extent  : 
+           6
+           7
+           8
+           9
+          10
+ 
+ 
+ 
+ Writing DEC orbitals to file DECorbitals.restart
+    >>>  CPU Time used in DEC INIT is   0.01 seconds
+    >>> wall Time used in DEC INIT is   0.00 seconds
+ 
+ 
+    ******************************************************************
+           ATOMIC FRAGMENTS SORTED ACCORDING TO ESTIMATED SIZES       
+    ******************************************************************
+ 
+     JobNumber  AtomType  AtomIndex  SizeMeasure
+          1       B          2         540
+          2       B          1         360
+          3       B          3         360
+          4       H          4           0
+          5       H          5           0
+          6       H          6           0
+ 
+ 
+ Restarting atomic fragment optimizations....
+ 
+    JOB LIST RESTART
+    -- total number of jobs :          3
+    -- number of jobs done  :          3
+    -- number of jobs to do :          0
+ 
+DEC restart: Reading        3 fragments
+ Restarting with    3 converged atomic fragments
+ -- Initializing standard fragment on atom :            2
+ 
+ FRAGINIT: Initialized fragment :           2
+ -- Target --
+ FRAGINIT: Occ EOS     :      3
+ FRAGINIT: virt EOS   :      3
+ -- Target + Buffer --
+ FRAGINIT: Occ AOS     :      5
+ FRAGINIT: virt AOS   :      5
+ FRAGINIT: Basis       :     17
+ FRAGINIT: Aux Basis   :     52
+ FRAGINIT: Dist AOS/AE :      6.000     6.173
+ 
+ -- Initializing standard fragment on atom :            1
+ 
+ FRAGINIT: Initialized fragment :           1
+ -- Target --
+ FRAGINIT: Occ EOS     :      3
+ FRAGINIT: virt EOS   :      3
+ -- Target + Buffer --
+ FRAGINIT: Occ AOS     :      4
+ FRAGINIT: virt AOS   :      4
+ FRAGINIT: Basis       :     12
+ FRAGINIT: Aux Basis   :     38
+ FRAGINIT: Dist AOS/AE :      3.332     3.634
+ 
+ -- Initializing standard fragment on atom :            3
+ 
+ FRAGINIT: Initialized fragment :           3
+ -- Target --
+ FRAGINIT: Occ EOS     :      3
+ FRAGINIT: virt EOS   :      3
+ -- Target + Buffer --
+ FRAGINIT: Occ AOS     :      4
+ FRAGINIT: virt AOS   :      4
+ FRAGINIT: Basis       :     12
+ FRAGINIT: Aux Basis   :     38
+ FRAGINIT: Dist AOS/AE :      3.332     3.332
+ 
+ 
+ 
+    *** Initiating optimization of atomic fragments ***
+ 
+ 
+ FOP Occ Radius for initial fragment:  3.78
+ FOP Virt Radius for initial fragment:  3.78
+ -- Initializing standard fragment on atom :            1
+ 
+ FRAGINIT: Initialized fragment :           1
+ -- Target --
+ FRAGINIT: Occ EOS     :      3
+ FRAGINIT: virt EOS   :      3
+ -- Target + Buffer --
+ FRAGINIT: Occ AOS     :      3
+ FRAGINIT: virt AOS   :      3
+ FRAGINIT: Basis       :      6
+ FRAGINIT: Aux Basis   :     19
+ FRAGINIT: Dist AOS/AE :      0.000     1.450
+ 
+ FOP Occ Radius for initial fragment:  3.78
+ FOP Virt Radius for initial fragment:  3.78
+ -- Initializing standard fragment on atom :            2
+ 
+ FRAGINIT: Initialized fragment :           2
+ -- Target --
+ FRAGINIT: Occ EOS     :      3
+ FRAGINIT: virt EOS   :      3
+ -- Target + Buffer --
+ FRAGINIT: Occ AOS     :      3
+ FRAGINIT: virt AOS   :      3
+ FRAGINIT: Basis       :      6
+ FRAGINIT: Aux Basis   :     19
+ FRAGINIT: Dist AOS/AE :      0.000     1.450
+ 
+ FOP Occ Radius for initial fragment:  3.78
+ FOP Virt Radius for initial fragment:  3.78
+ -- Initializing standard fragment on atom :            3
+ 
+ FRAGINIT: Initialized fragment :           3
+ -- Target --
+ FRAGINIT: Occ EOS     :      3
+ FRAGINIT: virt EOS   :      3
+ -- Target + Buffer --
+ FRAGINIT: Occ AOS     :      3
+ FRAGINIT: virt AOS   :      3
+ FRAGINIT: Basis       :      6
+ FRAGINIT: Aux Basis   :     19
+ FRAGINIT: Dist AOS/AE :      0.000     1.450
+ 
+    Preparing job list...
+ 
+ 
+ 
+    *******************************************************************************
+                 Atomic fragments listed according to total size
+    *******************************************************************************
+ 
+       Index  #Occ  #Virt   #Bas  #Aux  Rmax(AOS/AE)      Dmax(AOS/AE)      
+          1      3      3      6     19     0.00    /  1.45       0.00    /  1.45         FRAG_SIZE
+       Rave(AOS/AE)      Rsdv(AOS/AE)      Dave(AOS/AE)      Dsdv(AOS/AE)
+          0.00    / 0.725       0.00    /  1.03       0.00    /  1.45       0.00    /  0.00     FRAG_SIZE_EXT
+ 
+    ------------------------------------------------------------------
+ 
+       Index  #Occ  #Virt   #Bas  #Aux  Rmax(AOS/AE)      Dmax(AOS/AE)      
+          2      3      3      6     19     0.00    /  1.45       0.00    /  1.45         FRAG_SIZE
+       Rave(AOS/AE)      Rsdv(AOS/AE)      Dave(AOS/AE)      Dsdv(AOS/AE)
+          0.00    / 0.725       0.00    /  1.03       0.00    /  1.45       0.00    /  0.00     FRAG_SIZE_EXT
+ 
+    ------------------------------------------------------------------
+ 
+       Index  #Occ  #Virt   #Bas  #Aux  Rmax(AOS/AE)      Dmax(AOS/AE)      
+          3      3      3      6     19     0.00    /  1.45       0.00    /  1.45         FRAG_SIZE
+       Rave(AOS/AE)      Rsdv(AOS/AE)      Dave(AOS/AE)      Dsdv(AOS/AE)
+          0.00    / 0.725       0.00    /  1.03       0.00    /  1.45       0.00    /  0.00     FRAG_SIZE_EXT
+ 
+    ------------------------------------------------------------------
+ 
+    FRAGANALYSIS: Max/Ave/Min occ         :        3       /     3.0000    /       3
+    FRAGANALYSIS: Max/Ave/Min virt        :        3       /     3.0000    /       3
+    FRAGANALYSIS: Max/Ave/Min basis       :        6       /     6.0000    /       6
+    FRAGANALYSIS: Max/Ave/Min aux basis   :       19       /     19.000    /      19
+    FRAGANALYSIS: Max/Ave/Min Radius AOS  :      0.0000    /     0.0000    /     0.0000    
+    FRAGANALYSIS: Max/Ave/Min Radius AE   :      1.4500    /     1.4500    /     1.4500    
+    FRAGANALYSIS: Max/Ave/Min Diameter AOS:      0.0000    /     0.0000    /     0.0000    
+    FRAGANALYSIS: Max/Ave/Min Diameter AE :      1.4500    /     1.4500    /     1.4500    
+ 
+ 
+ 
+    *****************************************************
+    *      DEC ESTIMATED FRAGMENT JOB LIST              *
+    *****************************************************
+    Number of jobs =         3
+ 
+     JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis
+            1             432              1       2        6        6       12       38
+            2             432              1       3        6        6       12       38
+            3             432              2       3        6        6       12       38
+ 
+ 
+     DEC JOB SUMMARY: Number of single jobs =          3
+     DEC JOB SUMMARY: Number of pair jobs   =          3
+     DEC JOB SUMMARY: Total number of jobs  =          3
+ 
+ 
+    Restarting pair fragment estimate calculations...
+ 
+    JOB LIST RESTART
+    -- total number of jobs :          3
+    -- number of jobs done  :          3
+    -- number of jobs to do :          0
+ 
+ *** MPI GROUPSIZE SET TO            3
+ MPI Group Information
+ Only 1 MPI group of GROUPSIZE:      3
+ 
+    ******************************************************************
+    *                SUMMARY ATOMIC FRAGMENT ERROR                   *
+    ******************************************************************
+ 
+    Total number of fragments:                                               6
+ 
+    Estimated contribution beyond the fragment energy contribution:     0.1251967060E-03
+ 
+    -- individual estimated errors:
+       occupied fragment energy:       0.1251967060E-03
+       virtual fragment energy:        0.6002576110E-04
+       Lagrangian fragment energy:     0.1055059566E-03
+ 
+ 
+ 
+    ******************************************************************
+    *            SUMMARY FOR PAIR ESTIMATE ANALYSIS                  *
+    ******************************************************************
+ 
+    Total number of pairs:                         3
+    Number of pairs to calculate:                  2
+    Pairs to be skipped from calculation           1
+ 
+    Pairs to be treated using input FOT            2
+ 
+    Estimated pair correlation energy:            -0.7501934921E-03
+    Estimated contribution from skipped pairs:    -0.7371108396E-05
+ 
+ 
+ 
+    =================================================================
+    Estimated occupied pair energies
+    =================================================================
+ 
+      Frag1  Frag2     Dist(Ang)        Energy
+         1       2      3.3320         -0.3575142396E-03    PF_ESTIMATE
+         1       3      6.0000         -0.7371108396E-05    PF_ESTIMATE
+         2       3      3.3320         -0.3853081441E-03    PF_ESTIMATE
+ 
+ 
+    A quick and dirty RI-MP2 energy using the pair estimates
+    Atomic Fragment energy Contribution                    :    -0.9215687616E-01
+    RI-MP2 energy (using Atomic Fragments + pair estimates):    -0.9291444076E-01
+ 
+ 
+ *********************************************************************
+  MPI fragment statistics: FRAGMENT OPT. + ESTIM.
+ *********************************************************************
+ 
+ 
+ Printed information
+ -------------------
+ Job    : Fragment job number
+ #occ   : Number of occupied AOS orbitals in fragment
+ #vir   : Number of virtual AOS orbitals in fragment
+ #bas   : Number of basis functions in fragment
+ #aux   : Number of aux basis functions in fragment
+ GrpSiz : Number of slaves used for fragment incl. local master (Groupe Size)
+ #tasks : Number of integral tasks for fragment (nalpha*ngamma)
+ GFLOPS : Accumulated GFLOPS for fragment (local master AND local slaves)
+ GGFLOPS: Accumulated GPU GFLOPS for fragment (local master AND local slaves)
+ Time(s): Time (in seconds) used by local master (NOT local slaves)
+ CommT  : Time (in seconds) used by local master to communicate data to the
+          global master (correspond to job n+1)
+ Load   : Load distribution measure (ideally 1.0, smaller in practice)
+       Load1 = (Sum of working and communication times for ALL MPI processes in slot)
+            / (slotsize * [Local master time] )
+       Load2 = (Sum of working times for ALL MPI processes in slot)
+            / (slotsize * [Local master time] )
+ 
+ Note: The Load given below is set to -1 for cases where it is not implemented
+       Similarly, GFLOPS is set to -1 if you have not linked to the PAPI library
+ 
+ 
+    Job #occ #vir #bas #aux GrpSiz #tasks   GFLOPS    GGFLOPS    Time(s)      CommT    Load1  Load2
+      1    5    5   17   42      3      0  -1.00       0.00       1.38       0.00      0.674  0.632  STAT
+      2    4    4   12   37      3      0  -1.00       0.00       1.69       0.00      0.588  0.562  STAT
+      3    4    4   12   27      3      0  -1.00       0.00      0.929       0.00      0.691  0.647  STAT
+------------------------------------- Fragment optimization done -------------------------------------
+      4    6    6   12   38      3      0  -1.00       0.00      0.127       0.00      0.682  0.606  STAT
+      5    6    6   12   38      3      0  -1.00       0.00      0.152       0.00      0.658  0.623  STAT
+      6    6    6   12   38      3      0  -1.00       0.00      0.132       0.00      0.730  0.634  STAT
+ -----------------------------------------------------------------------------
+ Number of jobs done     =        6
+ Time-to-solution (s)    =    0.110E-01
+ TOTAL time(s) all nodes =     13.2    
+ Global MPI loss (%)     =   -0.399E+05
+ Local MPI loss (%)      =    0.142E+05
+ Total MPI loss (%)      =   -0.258E+05
+ -----------------------------------------------------------------------------
+ 
+ 
+    >>>  CPU Time used in DEC Atomic Frags and Estimates is   0.02 seconds
+    >>> wall Time used in DEC Atomic Frags and Estimates is   0.01 seconds
+    Preparing job list...
+ 
+ 
+ 
+    *******************************************************************************
+                 Atomic fragments listed according to total size
+    *******************************************************************************
+ 
+       Index  #Occ  #Virt   #Bas  #Aux  Rmax(AOS/AE)      Dmax(AOS/AE)      
+          2      5      5     17     52     3.33    /  3.33       6.00    /  6.17         FRAG_SIZE
+       Rave(AOS/AE)      Rsdv(AOS/AE)      Dave(AOS/AE)      Dsdv(AOS/AE)
+          2.22    /  2.22       1.92    /  1.47       4.22    /  3.41       1.54    /  1.58     FRAG_SIZE_EXT
+ 
+    ------------------------------------------------------------------
+ 
+       Index  #Occ  #Virt   #Bas  #Aux  Rmax(AOS/AE)      Dmax(AOS/AE)      
+          1      4      4     12     38     3.33    /  3.33       3.33    /  3.63         FRAG_SIZE
+       Rave(AOS/AE)      Rsdv(AOS/AE)      Dave(AOS/AE)      Dsdv(AOS/AE)
+          1.67    /  1.95       2.36    /  1.53       3.33    /  2.70       0.00    / 0.989     FRAG_SIZE_EXT
+ 
+    ------------------------------------------------------------------
+ 
+       Index  #Occ  #Virt   #Bas  #Aux  Rmax(AOS/AE)      Dmax(AOS/AE)      
+          3      4      4     12     38     3.33    /  3.33       3.33    /  3.33         FRAG_SIZE
+       Rave(AOS/AE)      Rsdv(AOS/AE)      Dave(AOS/AE)      Dsdv(AOS/AE)
+          1.67    /  1.95       2.36    /  1.53       3.33    /  2.59       0.00    / 0.899     FRAG_SIZE_EXT
+ 
+    ------------------------------------------------------------------
+ 
+    FRAGANALYSIS: Max/Ave/Min occ         :        5       /     4.3333    /       4
+    FRAGANALYSIS: Max/Ave/Min virt        :        5       /     4.3333    /       4
+    FRAGANALYSIS: Max/Ave/Min basis       :       17       /     13.667    /      12
+    FRAGANALYSIS: Max/Ave/Min aux basis   :       52       /     42.667    /      38
+    FRAGANALYSIS: Max/Ave/Min Radius AOS  :      3.3320    /     3.3320    /     3.3320    
+    FRAGANALYSIS: Max/Ave/Min Radius AE   :      3.3320    /     3.3320    /     3.3320    
+    FRAGANALYSIS: Max/Ave/Min Diameter AOS:      6.0000    /     4.2214    /     3.3320    
+    FRAGANALYSIS: Max/Ave/Min Diameter AE :      6.1727    /     4.3795    /     3.3320    
+ 
+ 
+ 
+    *****************************************************
+    *               DEC FRAGMENT JOB LIST               *
+    *****************************************************
+    Number of jobs =         2
+ 
+     JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis
+            1             952              2       3        7        8       17       52
+            2             756              1       2        7        6       18       57
+ 
+ 
+     DEC JOB SUMMARY: Number of single jobs =          3
+     DEC JOB SUMMARY: Number of pair jobs   =          2
+     DEC JOB SUMMARY: Total number of jobs  =          2
+ 
+ 
+ 
+    *** Calculating single and pair interaction energies ***
+ 
+    Restarting pair fragments - energy...
+ WARNING: Restart file: fragenergies.info                       
+ does not exist! I therefore calculate it from scratch...
+ *** MPI GROUPSIZE SET TO            3
+ MPI Group Information
+ Only 1 MPI group of GROUPSIZE:      3
+Master received job       1 from        1 -- missing #jobs:        1
+Master received job       2 from        1 -- missing #jobs:        0
+ WARNING: No pair points to plot!
+    >>>  CPU Time used in DEC PAIR Fragment calc is   0.90 seconds
+    >>> wall Time used in DEC PAIR Fragment calc is   0.69 seconds
+ 
+ 
+ *********************************************************************
+  MPI fragment statistics: PAIR FRAGMENTS
+ *********************************************************************
+ 
+ 
+ Printed information
+ -------------------
+ Job    : Fragment job number
+ #occ   : Number of occupied AOS orbitals in fragment
+ #vir   : Number of virtual AOS orbitals in fragment
+ #bas   : Number of basis functions in fragment
+ #aux   : Number of aux basis functions in fragment
+ GrpSiz : Number of slaves used for fragment incl. local master (Groupe Size)
+ #tasks : Number of integral tasks for fragment (nalpha*ngamma)
+ GFLOPS : Accumulated GFLOPS for fragment (local master AND local slaves)
+ GGFLOPS: Accumulated GPU GFLOPS for fragment (local master AND local slaves)
+ Time(s): Time (in seconds) used by local master (NOT local slaves)
+ CommT  : Time (in seconds) used by local master to communicate data to the
+          global master (correspond to job n+1)
+ Load   : Load distribution measure (ideally 1.0, smaller in practice)
+       Load1 = (Sum of working and communication times for ALL MPI processes in slot)
+            / (slotsize * [Local master time] )
+       Load2 = (Sum of working times for ALL MPI processes in slot)
+            / (slotsize * [Local master time] )
+ 
+ Note: The Load given below is set to -1 for cases where it is not implemented
+       Similarly, GFLOPS is set to -1 if you have not linked to the PAPI library
+ 
+ 
+    Job #occ #vir #bas #aux GrpSiz #tasks   GFLOPS    GGFLOPS    Time(s)      CommT    Load1  Load2
+      1    7    8   17   52      3      0  -1.00       0.00      0.377      0.800E-02  0.546  0.469  STAT
+      2    7    6   18   57      3      0  -1.00       0.00      0.285       0.00      0.653  0.608  STAT
+ -----------------------------------------------------------------------------
+ Number of jobs done     =        2
+ Time-to-solution (s)    =    0.689    
+ TOTAL time(s) all nodes =     1.99    
+ Global MPI loss (%)     =     3.92    
+ Local MPI loss (%)      =     39.2    
+ Total MPI loss (%)      =     43.1    
+ -----------------------------------------------------------------------------
+ 
+ 
+ 
+ 
+              ===============================================
+              |   Print single and pair fragment energies   |
+              ===============================================
+ 
+ 
+ 
+    =================================================================
+    RI-MP2 occupied single energies
+    =================================================================
+ 
+    Fragment       Energy
+         1      -0.3060765852E-01    AF_RI_MP2_OCC
+         2      -0.3086609247E-01    AF_RI_MP2_OCC
+         3      -0.3068312517E-01    AF_RI_MP2_OCC
+ 
+ 
+    =================================================================
+    RI-MP2 virtual single energies
+    =================================================================
+ 
+    Fragment       Energy
+         1      -0.3060088480E-01    AF_RI_MP2_VIR
+         2      -0.3089182722E-01    AF_RI_MP2_VIR
+         3      -0.3069548902E-01    AF_RI_MP2_VIR
+ 
+ 
+    =================================================================
+    RI-MP2 Lagrangian single energies
+    =================================================================
+ 
+    Fragment       Energy
+         1      -0.3060684729E-01    AF_RI_MP2_LAG
+         2      -0.3088782062E-01    AF_RI_MP2_LAG
+         3      -0.3069198040E-01    AF_RI_MP2_LAG
+ 
+ 
+    =================================================================
+    RI-MP2 occupied pair energies
+    =================================================================
+ 
+      Frag1  Frag2     Dist(Ang)        Energy
+         1       2      3.3320         -0.3545977991E-03    PF_RI_MP2_OCC
+         2       3      3.3320         -0.3851071272E-03    PF_RI_MP2_OCC
+ 
+ 
+    =================================================================
+    RI-MP2 virtual pair energies
+    =================================================================
+ 
+      Frag1  Frag2     Dist(Ang)        Energy
+         1       2      3.3320         -0.3894431256E-03    PF_RI_MP2_VIR
+         2       3      3.3320         -0.3833276102E-03    PF_RI_MP2_VIR
+ 
+ 
+    =================================================================
+    RI-MP2 Lagrangian pair energies
+    =================================================================
+ 
+      Frag1  Frag2     Dist(Ang)        Energy
+         1       2      3.3320         -0.3565486372E-03    PF_RI_MP2_LAG
+         2       3      3.3320         -0.3732725771E-03    PF_RI_MP2_LAG
+ 
+    RI-MP2 occupied   correlation energy :    -0.9289658109E-01
+    RI-MP2 virtual    correlation energy :    -0.9296097177E-01
+    RI-MP2 Lagrangian correlation energy :    -0.9291646952E-01
+ 
+ 
+ 
+    =============================================================================
+ Warning: NOFOCKAO keyword is set and HF energy is  set to zero
+ 
+ 
+ 
+ 
+    ******************************************************************************
+    *                             DEC ENERGY SUMMARY                             *
+    ******************************************************************************
+ 
+     E: Hartree-Fock energy                            :        0.0000000000
+     E: Correlation energy                             :       -0.0928965811
+     E: Total RIMP2 energy                             :       -0.0928965811
+     E: Atomic Fragment Optimization Correction (AFOC) :       -0.0001251967
+     E: DEC energy including AFOC                      :       -0.0930217778
+     E: Estimated energy from skipped pairs            :       -0.0000073711
+     E: DEC energy + skipped pairs                     :       -0.0930291489
+ 
+     E: Estimated DEC err 1                            :        0.0000643907
+     E: Estimated DEC err 2                            :        0.0012000000
+     E: Estimated DEC err 3                            :        0.0001178256
+ 
+ 
+    >>>  CPU Time used in DEC FINAL is   0.00 seconds
+    >>> wall Time used in DEC FINAL is   0.00 seconds
+Orbitals removed
+ 
+    CC Memory summary
+    -----------------
+     Allocated memory for array4   :   0.000     GB
+     Memory in use for array4      :   0.000     GB
+     Max memory in use for array4  :   0.000     GB
+    ------------------
+ 
+
+    ------------------------------------------------------
+    Total CPU  time used in DEC          :         1.02600     s
+    Total Wall time used in DEC          :        0.758000     s
+    ------------------------------------------------------
+
+ 
+    Job finished   : Date: 30/03/2016   Time: 21:12:36
+ 
+ 
+
+    =============================================================================
+                              -- end of DEC program --
+    =============================================================================
+
+ 
+ 
+    Total no. of matmuls used:                        21
+    Total no. of Fock/KS matrix evaluations:           0
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL): 500000000 byte Should be zero, otherwise a leakage is present
+      Allocated memory (MPI):               500000000 byte  - Should be zero - otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                        500.659 MB
+      Max allocated memory, type(matrix)                  15.552 kB
+      Max allocated memory, real(realk)                  810.912 kB
+      Max allocated memory, MPI                          500.000 MB
+      Max allocated memory, integer                       26.376 kB
+      Max allocated memory, logical                        4.720 kB
+      Max allocated memory, character                    146.560 kB
+      Max allocated memory, AOBATCH                       16.896 kB
+      Max allocated memory, DECORBITAL                     5.456 kB
+      Max allocated memory, DECFRAG                      256.800 kB
+      Max allocated memory, ODBATCH                        0.528 kB
+      Max allocated memory, LSAOTENSOR                    15.552 kB
+      Max allocated memory, ATOMTYPEITEM                 337.584 kB
+      Max allocated memory, ATOMITEM                       3.584 kB
+      Max allocated memory, LSMATRIX                       3.520 kB
+      Max allocated memory, OverlapT                      75.264 kB
+      Max allocated memory, integrand                     18.144 kB
+      Max allocated memory, integralitem                 615.600 kB
+      Max allocated memory, IntWork                       57.312 kB
+      Max allocated memory, Overlap                       19.520 kB
+      Max allocated memory, ODitem                         0.384 kB
+      Max allocated memory, LStensor                      14.641 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+ 
+    >>>  CPU Time used in LSDALTON is   2.24 seconds
+    >>> wall Time used in LSDALTON is   1.31 seconds
+
+    End simulation
+     Date and time (Linux)  : Wed Mar 30 21:12:36 2016
+     Host name              : localhost.localdomain                   

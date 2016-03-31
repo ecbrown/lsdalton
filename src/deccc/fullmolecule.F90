@@ -478,16 +478,18 @@ contains
     type(lsitem), intent(inout) :: mylsitem
 
     integer :: nbasis
-    logical :: fock_exist, loc
+    logical :: fock_exist, loc,use_bg
     integer :: tdim(2), errc
     type(tensor_Ext_Fhandle) :: fh
 
     loc = .not.molecule%mem_distributed
+    use_bg = DECinfo%EarlyBackgroundBuffer
+    IF(molecule%mem_distributed)use_bg = .FALSE.
     tdim = [mol_block_size,mol_block_size]
 
     ! Init stuff
     nbasis = molecule%nbasis
-    call tensor_minit(molecule%fock,[nbasis,nbasis],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim)
+    call tensor_minit(molecule%fock,[nbasis,nbasis],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
     inquire(file='fock.restart',exist=fock_exist)
 
 
@@ -815,13 +817,10 @@ contains
        free_tensors = .true.
     endif
     
-    ! Delete transformation matrices for general basis
-    if(tensor_is_initialized(molecule%Co).and.free_tensors) then
-       call tensor_free(molecule%Co)
-    end if
-
-    if(tensor_is_initialized(molecule%Cv).and.free_tensors) then
-       call tensor_free(molecule%Cv)
+    ! Delete transformation matrices for general basis (Order matters)
+    ! VVFock
+    if(tensor_is_initialized(molecule%vvfock).and.free_tensors) then
+       call tensor_free(molecule%vvfock)
     end if
 
     ! OOFock
@@ -829,9 +828,12 @@ contains
        call tensor_free(molecule%oofock)
     end if
 
-    ! VVFock
-    if(tensor_is_initialized(molecule%vvfock).and.free_tensors) then
-       call tensor_free(molecule%vvfock)
+    if(tensor_is_initialized(molecule%Cv).and.free_tensors) then
+       call tensor_free(molecule%Cv)
+    end if
+
+    if(tensor_is_initialized(molecule%Co).and.free_tensors) then
+       call tensor_free(molecule%Co)
     end if
 
     !Deallocate CABS MO
@@ -1147,12 +1149,14 @@ contains
     type(fullmolecule), intent(inout) :: molecule
     integer :: nbasis,nocc,nvirt,i,j,k
     integer :: tdim(2)
-    logical :: loc
+    logical :: loc,use_bg
     integer :: offset, errc
     character(14) :: fname
     type(tensor_Ext_Fhandle) :: fh
 
     loc = .not.molecule%mem_distributed
+    use_bg = DECinfo%EarlyBackgroundBuffer
+    IF(molecule%mem_distributed)use_bg = .FALSE.
     tdim = [mol_block_size,mol_block_size]
 
     nbasis = molecule%nbasis
@@ -1166,7 +1170,7 @@ contains
     endif
 
     ! Read occupied block
-    call tensor_minit(molecule%Co,[nbasis,nocc ],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim)
+    call tensor_minit(molecule%Co,[nbasis,nocc ],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
 
     ! Init external file handle with 2 64bit integers offset
     call tensor_Ext_Fhandle_init(fh,fname, 8*2, label = fname(1:12)//" occ")
@@ -1181,7 +1185,7 @@ contains
 
 
     ! Read Virtual Block
-    call tensor_minit(molecule%Cv,[nbasis,nvirt],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim)
+    call tensor_minit(molecule%Cv,[nbasis,nvirt],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
 
     ! Init external file handle with 2 64bit integers + nbasis * nocc * double precision offset
     call tensor_Ext_Fhandle_init(fh,fname, 8*2+nocc*nbasis*8, label = fname(1:12)//" vir")
@@ -1234,7 +1238,7 @@ contains
      implicit none
      type(fullmolecule), intent(inout) :: molecule
      integer :: nocc, nvirt,nbasis
-     logical :: loc
+     logical :: loc,use_bg
      integer :: tdim(2),ord(2)
      type(tensor) :: tmp
 
@@ -1245,24 +1249,26 @@ contains
      ord = [1,2]
 
      loc = .not.molecule%mem_distributed
+     use_bg = DECinfo%EarlyBackgroundBuffer
+     IF(molecule%mem_distributed)use_bg = .FALSE.
      tdim = [mol_block_size,mol_block_size]
 
      ! Occ-occ Fock matrix
-     call tensor_minit(molecule%oofock,[nocc,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+     call tensor_minit(molecule%oofock,[nocc,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
      !call dec_simple_basis_transform1(nbasis,nocc,molecule%Co,&
      !     & molecule%fock,molecule%oofock)
 
-     call tensor_minit(tmp,[nbasis,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+     call tensor_minit(tmp,[nbasis,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
      call tensor_contract(tmp,"T(alpha,j)=F(alpha,beta)*C(beta,j)",molecule%fock,molecule%Co,force_sync=.true.)
      call tensor_contract(molecule%oofock,"F(i,j)=C(alpha,i)*T(alpha,j)",molecule%Co,tmp,force_sync=.true.)
      call tensor_free(tmp)
 
      ! Virt-virt Fock matrix
-     call tensor_minit(molecule%vvfock,[nvirt,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+     call tensor_minit(molecule%vvfock,[nvirt,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
      !call dec_simple_basis_transform1(nbasis,nvirt,molecule%Cv,&
      !     & molecule%fock,molecule%qqfock)
 
-     call tensor_minit(tmp,[nbasis,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+     call tensor_minit(tmp,[nbasis,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
      call tensor_contract(tmp,"T(alpha,b)=F(alpha,beta)*C(beta,b)",molecule%fock,molecule%Cv,force_sync=.true.)
      call tensor_contract(molecule%vvfock,"F(a,b)=C(alpha,a)*T(alpha,b)",molecule%Cv,tmp,force_sync=.true.)
      call tensor_free(tmp)
@@ -1404,8 +1410,7 @@ contains
        if( matrix_type == mtype_pdmm )then
           mol_block_size = BLOCK_SIZE_PDM
        else
-          !Block size to about 100MB, this is a compile--time constant
-          mol_block_size = int(sqrt((0.1*GB)/dble(realk)))
+          mol_block_size = DECinfo%distribute_blocksize
        endif
 
        !re-evaluate the local memory requirements
