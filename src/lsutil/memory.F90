@@ -2055,9 +2055,6 @@ subroutine mem_init_background_alloc(bytes,MemNotInBackgroundBufferIn)
    IF(present(MemNotInBackgroundBufferIn))THEN
       !Number of elements that should not be allocated on background buffer
       MemNotInBackgroundBuffernElms = INT((MemNotInBackgroundBufferIn/8.0E0_realk)*1E9_realk)
-      IF(infpar%mpimemdebug)THEN
-         call lsquit('.MEMNOTINBACKGROUNDBUFFER requires .DEBUG_MPI_ALLOC ')
-      ENDIF
    ENDIF
 
    if(buf_realk%init)then
