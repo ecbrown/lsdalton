@@ -995,12 +995,12 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,sigma1%p%p,nv)
 
 
-   !if (dbg) then
+   if (dbg) then
       write(DECinfo%output,'(//,a,/)') "linear transformed vector H"
       call ls_output(sigma1%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
       !call print_norm(sigma1%p%p,int(nv*no,kind=8),"sigma1 norm after H:")
       if (dbg2) call tensor_zero(sigma1)
-   !end if
+   end if
 
    if (pl>1) then
       write(tlabel,'(a)') "RI-CC2-LX: H part (last one)"
