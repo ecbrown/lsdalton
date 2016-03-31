@@ -105,24 +105,27 @@
      C++ compiler             | /home/tkjaer/mpich2-install-debug/bin/mpic++
      C++ compiler version     | unknown
      BLAS                     | -Wl,--start-group;/opt/intel/composer_xe_2013_sp1.
-                              | 3.174/mkl/lib/intel64/libmkl_intel_lp64.so;/opt/in
-                              | tel/composer_xe_2013_sp1.3.174/mkl/lib/intel64/lib
-                              | mkl_intel_thread.so;/opt/intel/composer_xe_2013_sp
-                              | 1.3.174/mkl/lib/intel64/libmkl_core.so;/usr/lib64/
-                              | libpthread.so;/usr/lib64/libm.so;-openmp;-Wl,--end
-                              | -group
+                              | 3.174/mkl/lib/intel64/libmkl_scalapack_lp64.so;/op
+                              | t/intel/composer_xe_2013_sp1.3.174/mkl/lib/intel64
+                              | /libmkl_intel_lp64.so;/opt/intel/composer_xe_2013_
+                              | sp1.3.174/mkl/lib/intel64/libmkl_intel_thread.so;/
+                              | opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/intel
+                              | 64/libmkl_core.so;/opt/intel/composer_xe_2013_sp1.
+                              | 3.174/mkl/lib/intel64/libmkl_blacs_intelmpi_lp64.s
+                              | o;/usr/lib64/libpthread.so;/usr/lib64/libm.so;-ope
+                              | nmp;-Wl,--end-group
      LAPACK                   | -Wl,--start-group;/opt/intel/composer_xe_2013_sp1.
                               | 3.174/mkl/lib/intel64/libmkl_lapack95_lp64.a;/opt/
                               | intel/composer_xe_2013_sp1.3.174/mkl/lib/intel64/l
                               | ibmkl_intel_lp64.so;-openmp;-Wl,--end-group
      Static linking           | OFF
-     Last Git revision        | a4f338386ef934b318eca9507b33375c9d084404
-     Git branch               | ThomasK/HotFixFockBlockSize
-     Configuration time       | 2016-03-30 21:07:39.173785
+     Last Git revision        | bcdad22c2c818c3496b5d1aa3f1350e0a4622c3a
+     Git branch               | GordonBell
+     Configuration time       | 2016-03-31 21:53:30.625727
   
 
          Start simulation
-     Date and time (Linux)  : Wed Mar 30 21:12:35 2016
+     Date and time (Linux)  : Thu Mar 31 21:55:05 2016
      Host name              : localhost.localdomain                   
                       
     ---------------------------------------------------
@@ -133,15 +136,15 @@
     STO-3G Aux=cc-pVDZ                      
                                             
                                             
-    Atomtypes=2 Nosymmetry Angstrom                                                                                         
-    Charge=5.0 Atoms=3                                                                                                      
-    B          0.000000      0.0000000    0.0000000                                                                         
-    B          3.000000      0.0000000    1.4500000                                                                         
-    B          6.000000      0.0000000    0.0000000                                                                         
-    Charge=1.0 Atoms=3                                                                                                      
-    H          0.000000      1.4500000    0.0000000                                                                         
-    H          3.000000      0.0000000    0.0000000                                                                         
-    H          6.000000      0.0000000    1.4500000                                                                         
+    Atomtypes=2 Nosymmetry Angstrom                             
+    Charge=5.0 Atoms=3                                          
+    B          0.000000      0.0000000    0.0000000             
+    B          3.000000      0.0000000    1.4500000             
+    B          6.000000      0.0000000    0.0000000             
+    Charge=1.0 Atoms=3                                          
+    H          0.000000      1.4500000    0.0000000             
+    H          3.000000      0.0000000    0.0000000             
+    H          6.000000      0.0000000    1.4500000             
                       
     ---------------------------------------------------
              PRINTING THE LSDALTON.INP FILE 
@@ -158,6 +161,7 @@
     **DEC
     .NOHFENERGY
     .NOAOFOCK
+    .NODENSITY
     .NOT_DISTRIBUTE_FULLINFO
     .RESTART
     .RIMP2
@@ -273,6 +277,8 @@
  
     End of configuration!
  
+    >>>  CPU Time used in *INPUT is   0.01 seconds
+    >>> wall Time used in *INPUT is   0.02 seconds
  
     Matrix type: mtype_dense
  
@@ -290,6 +296,16 @@
     Level 1 atomic calculation on STO-3G Charge   5
     ================================================
   
+    >>>  CPU Time used in OVERLAP is   0.16 seconds
+    >>> wall Time used in OVERLAP is   0.14 seconds
+    >>>  CPU Time used in NucElec is   0.07 seconds
+    >>> wall Time used in NucElec is   0.06 seconds
+    >>>  CPU Time used in Kinetic is   0.04 seconds
+    >>> wall Time used in Kinetic is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.19 seconds
+    >>> wall Time used in reg-Jengine is   0.15 seconds
+    >>>  CPU Time used in st-Kbuild is   0.03 seconds
+    >>> wall Time used in st-Kbuild is   0.03 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
@@ -298,16 +314,27 @@
     Level 1 atomic calculation on STO-3G Charge   1
     ================================================
   
+    >>>  CPU Time used in OVERLAP is   0.09 seconds
+    >>> wall Time used in OVERLAP is   0.08 seconds
+    >>>  CPU Time used in NucElec is   0.12 seconds
+    >>> wall Time used in NucElec is   0.10 seconds
+    >>>  CPU Time used in Kinetic is   0.09 seconds
+    >>> wall Time used in Kinetic is   0.08 seconds
+    >>>  CPU Time used in reg-Jengine is   0.11 seconds
+    >>> wall Time used in reg-Jengine is   0.12 seconds
+    >>>  CPU Time used in st-Kbuild is   0.01 seconds
+    >>> wall Time used in st-Kbuild is   0.01 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
       1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
  
     Matrix type: mtype_dense
+    >>>  CPU Time used in *ATOM is   0.93 seconds
+    >>> wall Time used in *ATOM is   0.84 seconds
  
  Hartree-Fock calculation is skipped!
  
- Basis check ok: Using GC basis consistently
  
 
     -- Full molecular info --
@@ -325,10 +352,17 @@
     FULL: Local memory use type full :  0.36E-05
     FULL: Distribute matrices        :  F
  
+ Allocating space for AO Fock matrix use_bg= F
     Reading Fock matrix from file fock.restart...
  
+ Allocate space for molecule%Co on Master use_bg= F
+ Allocate space for molecule%Cv on Master use_bg= F
+ Allocate space for molecule%oofock on Master use_bg= F
+ Allocate space for molecule%vvfock on Master use_bg= F
     Calculating carmom matrix for DEC calculation...
  Warning: Not storing AO Fock matrix to minimize memory usage - use at own risk!
+    >>>  CPU Time used in DEC: MOL INIT is   0.12 seconds
+    >>> wall Time used in DEC: MOL INIT is   0.12 seconds
     Memory set in input to be:    2.000     GB
  
  
@@ -395,6 +429,8 @@
      
  Reading DEC orbitals from file DECorbitals.restart
     File DECorbitals.restart absent, generating DEC orbitals
+    >>>  CPU Time used in OVERLAP is   0.08 seconds
+    >>> wall Time used in OVERLAP is   0.08 seconds
  ORBITAL:          1
  -------------------------------------
  #AOS   :     5
@@ -521,6 +557,8 @@
  TOTAL LOWDIN :      0.99799
  Central Atom :      2
  
+    >>>  CPU Time used in GenerateOrb is   0.08 seconds
+    >>> wall Time used in GenerateOrb is   0.08 seconds
  
  
     Simple Lowdin-based orbital assignment: Summary
@@ -760,7 +798,7 @@
  
  Writing DEC orbitals to file DECorbitals.restart
     >>>  CPU Time used in DEC INIT is   0.01 seconds
-    >>> wall Time used in DEC INIT is   0.00 seconds
+    >>> wall Time used in DEC INIT is   0.01 seconds
  
  
     ******************************************************************
@@ -798,6 +836,8 @@ DEC restart: Reading        3 fragments
  FRAGINIT: Aux Basis   :     52
  FRAGINIT: Dist AOS/AE :      6.000     6.173
  
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
  -- Initializing standard fragment on atom :            1
  
  FRAGINIT: Initialized fragment :           1
@@ -811,6 +851,8 @@ DEC restart: Reading        3 fragments
  FRAGINIT: Aux Basis   :     38
  FRAGINIT: Dist AOS/AE :      3.332     3.634
  
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
  -- Initializing standard fragment on atom :            3
  
  FRAGINIT: Initialized fragment :           3
@@ -824,6 +866,8 @@ DEC restart: Reading        3 fragments
  FRAGINIT: Aux Basis   :     38
  FRAGINIT: Dist AOS/AE :      3.332     3.332
  
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
  
  
     *** Initiating optimization of atomic fragments ***
@@ -844,6 +888,8 @@ DEC restart: Reading        3 fragments
  FRAGINIT: Aux Basis   :     19
  FRAGINIT: Dist AOS/AE :      0.000     1.450
  
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
  FOP Occ Radius for initial fragment:  3.78
  FOP Virt Radius for initial fragment:  3.78
  -- Initializing standard fragment on atom :            2
@@ -859,6 +905,8 @@ DEC restart: Reading        3 fragments
  FRAGINIT: Aux Basis   :     19
  FRAGINIT: Dist AOS/AE :      0.000     1.450
  
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
  FOP Occ Radius for initial fragment:  3.78
  FOP Virt Radius for initial fragment:  3.78
  -- Initializing standard fragment on atom :            3
@@ -874,6 +922,8 @@ DEC restart: Reading        3 fragments
  FRAGINIT: Aux Basis   :     19
  FRAGINIT: Dist AOS/AE :      0.000     1.450
  
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
     Preparing job list...
  
  
@@ -952,7 +1002,7 @@ DEC restart: Reading        3 fragments
     -- individual estimated errors:
        occupied fragment energy:       0.1251967060E-03
        virtual fragment energy:        0.6002576110E-04
-       Lagrangian fragment energy:     0.1055059566E-03
+       Lagrangian fragment energy:     0.1251967060E-03
  
  
  
@@ -1016,25 +1066,25 @@ DEC restart: Reading        3 fragments
  
  
     Job #occ #vir #bas #aux GrpSiz #tasks   GFLOPS    GGFLOPS    Time(s)      CommT    Load1  Load2
-      1    5    5   17   42      3      0  -1.00       0.00       1.38       0.00      0.674  0.632  STAT
-      2    4    4   12   37      3      0  -1.00       0.00       1.69       0.00      0.588  0.562  STAT
-      3    4    4   12   27      3      0  -1.00       0.00      0.929       0.00      0.691  0.647  STAT
+      1    5    5   17   42      3      0  -1.00       0.00       3.20       0.00      0.659  0.593  STAT
+      2    4    4   12   37      3      0  -1.00       0.00       2.76       0.00      0.641  0.559  STAT
+      3    4    4   12   27      3      0  -1.00       0.00       3.12       0.00      0.630  0.543  STAT
 ------------------------------------- Fragment optimization done -------------------------------------
-      4    6    6   12   38      3      0  -1.00       0.00      0.127       0.00      0.682  0.606  STAT
-      5    6    6   12   38      3      0  -1.00       0.00      0.152       0.00      0.658  0.623  STAT
-      6    6    6   12   38      3      0  -1.00       0.00      0.132       0.00      0.730  0.634  STAT
+      4    6    6   12   38      3      0  -1.00       0.00      0.490       0.00      0.664  0.599  STAT
+      5    6    6   12   38      3      0  -1.00       0.00      0.318       0.00      0.650  0.512  STAT
+      6    6    6   12   38      3      0  -1.00       0.00      0.425       0.00      0.597  0.458  STAT
  -----------------------------------------------------------------------------
  Number of jobs done     =        6
- Time-to-solution (s)    =    0.110E-01
- TOTAL time(s) all nodes =     13.2    
- Global MPI loss (%)     =   -0.399E+05
- Local MPI loss (%)      =    0.142E+05
- Total MPI loss (%)      =   -0.258E+05
+ Time-to-solution (s)    =    0.690E-01
+ TOTAL time(s) all nodes =     30.9    
+ Global MPI loss (%)     =   -0.148E+05
+ Local MPI loss (%)      =    0.534E+04
+ Total MPI loss (%)      =   -0.950E+04
  -----------------------------------------------------------------------------
  
  
-    >>>  CPU Time used in DEC Atomic Frags and Estimates is   0.02 seconds
-    >>> wall Time used in DEC Atomic Frags and Estimates is   0.01 seconds
+    >>>  CPU Time used in DEC Atomic Frags and Estimates is   0.07 seconds
+    >>> wall Time used in DEC Atomic Frags and Estimates is   0.07 seconds
     Preparing job list...
  
  
@@ -1090,6 +1140,8 @@ DEC restart: Reading        3 fragments
      DEC JOB SUMMARY: Total number of jobs  =          2
  
  
+    >>>  CPU Time used in DEC JOBLIST is   0.00 seconds
+    >>> wall Time used in DEC JOBLIST is   0.00 seconds
  
     *** Calculating single and pair interaction energies ***
  
@@ -1102,8 +1154,8 @@ DEC restart: Reading        3 fragments
 Master received job       1 from        1 -- missing #jobs:        1
 Master received job       2 from        1 -- missing #jobs:        0
  WARNING: No pair points to plot!
-    >>>  CPU Time used in DEC PAIR Fragment calc is   0.90 seconds
-    >>> wall Time used in DEC PAIR Fragment calc is   0.69 seconds
+    >>>  CPU Time used in DEC PAIR Fragment calc is   1.24 seconds
+    >>> wall Time used in DEC PAIR Fragment calc is   1.35 seconds
  
  
  *********************************************************************
@@ -1136,15 +1188,15 @@ Master received job       2 from        1 -- missing #jobs:        0
  
  
     Job #occ #vir #bas #aux GrpSiz #tasks   GFLOPS    GGFLOPS    Time(s)      CommT    Load1  Load2
-      1    7    8   17   52      3      0  -1.00       0.00      0.377      0.800E-02  0.546  0.469  STAT
-      2    7    6   18   57      3      0  -1.00       0.00      0.285       0.00      0.653  0.608  STAT
+      1    7    8   17   52      3      0  -1.00       0.00      0.659       0.00      0.717  0.588  STAT
+      2    7    6   18   57      3      0  -1.00       0.00      0.684       0.00      0.604  0.566  STAT
  -----------------------------------------------------------------------------
  Number of jobs done     =        2
- Time-to-solution (s)    =    0.689    
- TOTAL time(s) all nodes =     1.99    
- Global MPI loss (%)     =     3.92    
- Local MPI loss (%)      =     39.2    
- Total MPI loss (%)      =     43.1    
+ Time-to-solution (s)    =     1.35    
+ TOTAL time(s) all nodes =     4.03    
+ Global MPI loss (%)     =    0.519    
+ Local MPI loss (%)      =     33.9    
+ Total MPI loss (%)      =     34.4    
  -----------------------------------------------------------------------------
  
  
@@ -1219,7 +1271,7 @@ Master received job       2 from        1 -- missing #jobs:        0
  
  
     =============================================================================
- Warning: NOFOCKAO keyword is set and HF energy is  set to zero
+ WARNING: Do not calculate HF energy, setting it to zero
  
  
  
@@ -1254,12 +1306,12 @@ Orbitals removed
  
 
     ------------------------------------------------------
-    Total CPU  time used in DEC          :         1.02600     s
-    Total Wall time used in DEC          :        0.758000     s
+    Total CPU  time used in DEC          :         1.41000     s
+    Total Wall time used in DEC          :         1.51700     s
     ------------------------------------------------------
 
  
-    Job finished   : Date: 30/03/2016   Time: 21:12:36
+    Job finished   : Date: 31/03/2016   Time: 21:55:08
  
  
 
@@ -1274,13 +1326,12 @@ Orbitals removed
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-      Allocated memory (TOTAL): 500000000 byte Should be zero, otherwise a leakage is present
-      Allocated memory (MPI):               500000000 byte  - Should be zero - otherwise a leakage is present
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                        500.659 MB
-      Max allocated memory, type(matrix)                  15.552 kB
-      Max allocated memory, real(realk)                  810.912 kB
-      Max allocated memory, MPI                          500.000 MB
+      Max allocated memory, TOTAL                        987.584 kB
+      Max allocated memory, Type(matrix) on Master node   12.960 kB
+      Max allocated memory, real(realk)                  907.248 kB
+      Max allocated memory, MPI                            8.000 Byte
       Max allocated memory, integer                       26.376 kB
       Max allocated memory, logical                        4.720 kB
       Max allocated memory, character                    146.560 kB
@@ -1294,16 +1345,63 @@ Orbitals removed
       Max allocated memory, LSMATRIX                       3.520 kB
       Max allocated memory, OverlapT                      75.264 kB
       Max allocated memory, integrand                     18.144 kB
-      Max allocated memory, integralitem                 615.600 kB
+      Max allocated memory, integralitem                 712.800 kB
       Max allocated memory, IntWork                       57.312 kB
       Max allocated memory, Overlap                       19.520 kB
       Max allocated memory, ODitem                         0.384 kB
       Max allocated memory, LStensor                      14.641 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
  
-    >>>  CPU Time used in LSDALTON is   2.24 seconds
-    >>> wall Time used in LSDALTON is   1.31 seconds
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 1 The Atomic Calculation                     
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L1 mat_trans                6            0.0160            0.0140
+   L1 mat_assign               2            0.0000            0.0000
+   L1 mat_mul                  6            0.0000            0.0000
+   L1 mat_add                  8            0.0000            0.0000
+   L1 mat_daxpy                8            0.0010            0.0000
+   L1 mat_dotproduct           4            0.0000            0.0000
+   L1 mat_sqnorm2             10            0.0010            0.0000
+   L1 mat_zero                 8            0.0000            0.0000
+      ==============================================================
+   L1 TOTAL MAT                             0.0180            0.0140
+      ==============================================================
+   L1     II_get_overlap       2            0.2470            0.2250
+   L1     II_get_kinetic       2            0.1300            0.1260
+   L1   II_get_nucel_mat       2            0.1830            0.1610
+   L1 II_GET_EXCHANGE_MA       2            0.0390            0.0370
+   L1 II_get_coulomb_mat       2            0.3010            0.2700
+      ==============================================================
+   L1 TOTAL INTEGRAL                        0.9000            0.8190
+      ==============================================================
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 3 The Full molecular Calculation             
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L3 mat_set_from_full        2            0.0000            0.0000
+   L3 mat_trans                1            0.0000            0.0010
+   L3 mat_assign               1            0.0000            0.0000
+   L3 mat_mul                 15            0.0000            0.0000
+   L3 mat_add                  1            0.0000            0.0000
+   L3 mat_diag_f               1            0.0000            0.0000
+   L3 mat_create_block         2            0.0010            0.0000
+   L3 mat_retrieve_block       2            0.0000            0.0000
+   L3 mat_scal_dia_vec         1            0.0000            0.0000
+   L3 mat_identity             2            0.0000            0.0000
+      ==============================================================
+   L3 TOTAL MAT                             0.0010            0.0010
+      ==============================================================
+   L3     II_get_overlap       1            0.0770            0.0760
+   L3      II_get_nucpot       1            0.0000            0.0000
+      ==============================================================
+   L3 TOTAL INTEGRAL                        0.1170            0.1610
+      ==============================================================
+    >>>  CPU Time used in LSDALTON is   2.48 seconds
+    >>> wall Time used in LSDALTON is   2.50 seconds
 
     End simulation
-     Date and time (Linux)  : Wed Mar 30 21:12:36 2016
+     Date and time (Linux)  : Thu Mar 31 21:55:08 2016
      Host name              : localhost.localdomain                   

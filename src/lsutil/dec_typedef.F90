@@ -249,6 +249,8 @@ module dec_typedef_module
      real(realk) :: TimeBackup
      !> Do not calculate the HF energy 
      logical :: NOHFenergy
+     !> Do not read or allocate space for Density matrix
+     logical :: NoDensity
 
      
      !> Integral Stuff
@@ -1735,6 +1737,7 @@ CONTAINS
     DECinfo%convert32to64      = .false.
     DECinfo%HFrestart          = .false.
     DECinfo%NOHFenergy         = .false.
+    DECinfo%NoDensity          = .false.
     DECinfo%DECrestart         = .false.
     DECinfo%EnforceRestart     = .false.
     DECinfo%TimeBackup         = 300.0E0_realk   ! backup every 5th minute
