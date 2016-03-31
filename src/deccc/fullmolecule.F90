@@ -334,7 +334,9 @@ contains
     nbasis = molecule%nbasis
 
     ! Fock matrix
+    print*,'tensor_minit molecule%fock'
     call tensor_minit(molecule%fock,[F%nrow,F%ncol],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+    print*,'done tensor_minit molecule%fock'
 
     !FIXME: Avoid the mat_to_full and redistribute it directly as tensor
     call mem_alloc(basis,nbasis,nbasis)
@@ -483,13 +485,15 @@ contains
     type(tensor_Ext_Fhandle) :: fh
 
     loc = .not.molecule%mem_distributed
-    use_bg = DECinfo%EarlyBackgroundBuffer
-    IF(molecule%mem_distributed)use_bg = .FALSE.
+    use_bg = DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
     tdim = [mol_block_size,mol_block_size]
 
     ! Init stuff
     nbasis = molecule%nbasis
-    call tensor_minit(molecule%fock,[nbasis,nbasis],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
+    print*,'allocate molecule%fock on Master use_bg=',use_bg
+    write(DECinfo%output,*) 'Allocating space for AO Fock matrix use_bg=',use_bg
+    call tensor_minit(molecule%fock,[nbasis,nbasis],local=loc, &
+         & Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
     inquire(file='fock.restart',exist=fock_exist)
 
 
@@ -1155,8 +1159,7 @@ contains
     type(tensor_Ext_Fhandle) :: fh
 
     loc = .not.molecule%mem_distributed
-    use_bg = DECinfo%EarlyBackgroundBuffer
-    IF(molecule%mem_distributed)use_bg = .FALSE.
+    use_bg = DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
     tdim = [mol_block_size,mol_block_size]
 
     nbasis = molecule%nbasis
@@ -1170,6 +1173,8 @@ contains
     endif
 
     ! Read occupied block
+    write(DECinfo%output,*)'Allocate space for molecule%Co on Master use_bg=',use_bg
+    print*,'allocate molecule%Co on Master use_bg=',use_bg    
     call tensor_minit(molecule%Co,[nbasis,nocc ],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
 
     ! Init external file handle with 2 64bit integers offset
@@ -1185,6 +1190,8 @@ contains
 
 
     ! Read Virtual Block
+    write(DECinfo%output,*)'Allocate space for molecule%Cv on Master use_bg=',use_bg
+    print*,'allocate molecule%Cv on Master use_bg=',use_bg    
     call tensor_minit(molecule%Cv,[nbasis,nvirt],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
 
     ! Init external file handle with 2 64bit integers + nbasis * nocc * double precision offset
@@ -1249,11 +1256,12 @@ contains
      ord = [1,2]
 
      loc = .not.molecule%mem_distributed
-     use_bg = DECinfo%EarlyBackgroundBuffer
-     IF(molecule%mem_distributed)use_bg = .FALSE.
+     use_bg = DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
      tdim = [mol_block_size,mol_block_size]
 
      ! Occ-occ Fock matrix
+     write(DECinfo%output,*)'Allocate space for molecule%oofock on Master use_bg=',use_bg
+     print*,'allocate molecule%oofock on Master use_bg=',use_bg
      call tensor_minit(molecule%oofock,[nocc,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
      !call dec_simple_basis_transform1(nbasis,nocc,molecule%Co,&
      !     & molecule%fock,molecule%oofock)
@@ -1264,6 +1272,8 @@ contains
      call tensor_free(tmp)
 
      ! Virt-virt Fock matrix
+     write(DECinfo%output,*)'Allocate space for molecule%vvfock on Master use_bg=',use_bg
+     print*,'allocate molecule%vvfock on Master use_bg=',use_bg
      call tensor_minit(molecule%vvfock,[nvirt,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
      !call dec_simple_basis_transform1(nbasis,nvirt,molecule%Cv,&
      !     & molecule%fock,molecule%qqfock)

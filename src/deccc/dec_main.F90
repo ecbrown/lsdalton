@@ -24,6 +24,7 @@ module dec_main_mod
   use configurationType
   use optimlocMOD, only: optimloc
   use TYPEDEF, only: count_ncore
+  use background_buffer_module
 
   !> F12routines
   !use f12_routines_module
