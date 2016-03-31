@@ -14,7 +14,13 @@ use basis_typetype
 use dec_typedef_module
 use OverlapType
 #ifdef VAR_ENABLE_TENSORS
-use tensor_interface_module, only: tensor,tensor_initialize_bg_buf_from_lsdalton_bg_buf, tensor_free_bg_buf
+use tensor_interface_module, only: tensor,&
+     & tensor_initialize_bg_buf_from_lsdalton_bg_buf, &
+#ifdef VAR_MPI
+     & tensor_free_bg_buf, dil_will_malloc_succeed
+#else
+     & tensor_free_bg_buf
+#endif
 #endif
 use lattice_type
 #ifdef VAR_MPI
@@ -2036,15 +2042,85 @@ subroutine debug_mem_stats(lupri)
 
 
 !----- Background buffer handling -----!
-subroutine mem_init_background_alloc(bytes)
+subroutine mem_init_background_alloc(bytes,MemNotInBackgroundBufferIn)
    implicit none
    integer(kind=8), intent(in) :: bytes
+   real(realk),optional :: MemNotInBackgroundBufferIn
    integer(kind=8) :: nelms
+   !input to dil_will_malloc_succeed
+   integer(kind=8):: mem_bytes,pagesize,hugepagesize,max_huge_mem,max_tot_mem 
+   logical :: AllocBg
+   integer(kind=8) :: MemNotInBackgroundBuffernElms
+   MemNotInBackgroundBuffernElms = 0
+   IF(present(MemNotInBackgroundBufferIn))THEN
+      !Number of elements that should not be allocated on background buffer
+      MemNotInBackgroundBuffernElms = INT((MemNotInBackgroundBufferIn/8.0E0_realk)*1E9_realk)
+      IF(infpar%mpimemdebug)THEN
+         call lsquit('.MEMNOTINBACKGROUNDBUFFER requires .DEBUG_MPI_ALLOC ')
+      ENDIF
+   ENDIF
+
    if(buf_realk%init)then
       call lsquit("ERROR(mem_free_background_alloc): background buffer already initialized",-1)
    endif
    nelms = bytes/8_long
 #ifdef VAR_MPI
+
+#ifdef VAR_ENABLE_TENSORS
+   IF(infpar%mpimemdebug)THEN
+      mem_bytes = bytes !bytes to be allocated
+      pagesize = infpar%pagesize !basic page size in bytes 
+      hugepagesize = infpar%hugepagesize !huge page size in bytes 
+      AllocBg = dil_will_malloc_succeed(mem_bytes,pagesize,hugepagesize,&
+           & max_huge_mem,max_tot_mem)
+      IF(AllocBg)THEN
+         !Allocation will succeed
+         print*,'success: dil_will_malloc_succeed failed'
+         print*,'bytes to be allocated                                  :',&
+              & mem_bytes
+         print*,'basic page size in bytes                               :',&
+              & pagesize
+         print*,'huge page size in bytes                                :',&
+              & hugepagesize
+         print*,'maximum available memory (bytes) backed with huge pages:',&
+              & max_huge_mem
+         !            print*,'total maximum available memory (bytes)                 :',&
+         !                 & max_tot_mem     
+         IF(MemNotInBackgroundBuffernElms.GT.0)THEN
+            nelms = nelms - MemNotInBackgroundBuffernElms
+            print*,'Allocate :', nelms*8E-9,' GB'  
+         ENDIF
+      ELSE
+         print*,'Error: dil_will_malloc_succeed failed'
+         print*,'bytes to be allocated                                  :',&
+              & mem_bytes
+         print*,'basic page size in bytes                               :',&
+              & pagesize
+         print*,'huge page size in bytes                                :',&
+              & hugepagesize
+         print*,'maximum available memory (bytes) backed with huge pages:',&
+              & max_huge_mem
+         print*,'total maximum available memory (bytes)                 :',&
+              & max_tot_mem
+         IF(MemNotInBackgroundBuffernElms.GT.0)THEN
+            mem_bytes = max_huge_mem
+         ELSE
+            mem_bytes = max_huge_mem-512*1024*1024 !maximum available memory - 0.5 GB
+         ENDIF
+         AllocBg = dil_will_malloc_succeed(mem_bytes,pagesize,hugepagesize,&
+              & max_huge_mem,max_tot_mem)
+         IF(.NOT.AllocBg)THEN            
+            print*,'allocation will still fail according to dil_will_malloc_succeed'
+         ENDIF
+         nelms = mem_bytes/8_long
+         IF(MemNotInBackgroundBuffernElms.GT.0)THEN
+            nelms = nelms - MemNotInBackgroundBuffernElms
+            print*,'Allocate :', nelms*8E-9,' GB'  
+         ENDIF
+      ENDIF
+   ENDIF
+   print*,'allocate background buffer using nelms=',nelms
+#endif
    call mem_alloc(buf_realk%p,buf_realk%c,nelms)
 #else
    call mem_alloc(buf_realk%p,nelms)

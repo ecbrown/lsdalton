@@ -306,6 +306,12 @@ contains
        case('.EARLYBACKGROUNDBUFFER')
           DECinfo%EarlyBackgroundBuffer  = .true.
 
+       case('.MEMNOTINBACKGROUNDBUFFER')
+          read(input,*) DECinfo%MemNotInBackgroundBuffer
+
+       case('.ALLOCFULLINFOTENSORSONBACKGROUNDBUFFER')
+          DECinfo%AllocFullInfoTensorOnBG = .true.          
+
        case('.USE_SYS_MEM_INFO') 
           DECinfo%use_system_memory_info = .true.
 

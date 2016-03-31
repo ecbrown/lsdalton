@@ -1856,6 +1856,20 @@ SUBROUTINE config_info_input(config,lucmd,readword,word)
         config%INFO_SPARSITY = .true.
      CASE('.DEBUG_MPI_MEM')
         config%mpi_mem_monitor = .true.
+!SPECIAL KEYWORD FOR TITAN
+     CASE('.DEBUG_MPI_ALLOC')        
+#ifdef VAR_MPI
+        infpar%mpimemdebug = .TRUE.
+#endif
+     CASE('.DEBUG_MPI_ALLOCPAGESIZE')
+#ifdef VAR_MPI
+        READ(LUCMD,*) infpar%pagesize !default is 4096 = 4*1024
+#endif
+     CASE('.DEBUG_MPI_ALLOCHUGEPAGESIZE')
+#ifdef VAR_MPI
+        READ(LUCMD,*) infpar%hugepagesize !default is 2M = 2097152 = 2*1024*1024
+#endif
+
      CASE('.DEBUG_ARH_LINTRA')
         config%solver%DEBUG_ARH_LINTRA = .true.
      CASE('.DEBUG_ARH_PRECOND')
@@ -1936,6 +1950,14 @@ SUBROUTINE config_info_input(config,lucmd,readword,word)
         CALL lsQUIT('Illegal keyword in config_info_input.',config%lupri)
      END SELECT
   ENDDO INFOLOOP
+
+#ifdef VAR_MPI
+  IF(infpar%mpimemdebug)THEN
+     call ls_mpibcast(DEBUGMPIALLOC,infpar%master,MPI_COMM_LSDALTON)
+     call ls_mpibcast(infpar%pagesize,infpar%master,MPI_COMM_LSDALTON)
+     call ls_mpibcast(infpar%hugepagesize,infpar%master,MPI_COMM_LSDALTON)
+  ENDIF
+#endif
 END SUBROUTINE config_info_input
 
 
