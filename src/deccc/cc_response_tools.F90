@@ -3450,25 +3450,7 @@ contains
           write(funit) int(nof,kind=long) ! second dimension of vector
 
           call mem_alloc(vector,nvf,nof) ! allocate vector in full dim
-
-          !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!11
-          !! LOFEX HACK PUT SCF VECTOR AND OVERWRITE WITH CC2
-          !if (DECinfo%HACK) then
-          !   funit2=-1
-          !   call lsopen(funit2,"lofex_start_guess.restart",'unknown','unformatted')
-          !   call read_64bit_to_int(funit2,dummy) ! number of vectors written in file
-          !   ! read the first vector information
-          !   call read_64bit_to_int(funit2,dummy) ! index of the state of the vector written
-          !   read(funit2) dumreal ! excitation energy corresponding to vector
-          !   call read_64bit_to_int(funit2,dummy) ! first dimension of vector
-          !   call read_64bit_to_int(funit2,dummy) ! second dimension of vector
-            
-          !   ! It is assume that all vector have the same dimensions
-          !   read(funit2) vector
-          !else
-             vector = 0.0E0_realk
-          !end if
-          !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!11
+          vector = 0.0E0_realk
 
           ! loop over reduced dim
           do io=1,no
