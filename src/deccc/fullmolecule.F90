@@ -101,10 +101,10 @@ contains
     call molecule_get_carmom(molecule,mylsitem)
 
     !> Interatomic distances in atomic units
-    call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
+    call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags,'DistTable')
     call GetDistances(molecule,mylsitem,DECinfo%output) 
 
-    call mem_alloc(molecule%PhantomAtom,molecule%nAtoms)
+    call mem_alloc(molecule%PhantomAtom,molecule%nAtoms,'PhantomAtom')
     call getPhantomAtoms(mylsitem,molecule%PhantomAtom,molecule%nAtoms)
 
     if(DECinfo%F12) then 
@@ -179,10 +179,10 @@ contains
     call molecule_get_carmom(molecule,mylsitem)
 
     !> Interatomic distances in atomic units
-    call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
+    call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags,'DistTable2')
     call GetDistances(molecule,mylsitem,DECinfo%output) 
 
-    call mem_alloc(molecule%PhantomAtom,molecule%nAtoms)
+    call mem_alloc(molecule%PhantomAtom,molecule%nAtoms,'PhantomAtom2')
     call getPhantomAtoms(mylsitem,molecule%PhantomAtom,molecule%nAtoms)
 
     if(DECinfo%F12) then ! overwrite local orbitals and use CABS orbitals
@@ -261,12 +261,12 @@ contains
     DECinfo%fullmolecule_memory = memory_use
 
     !> SubSystem index
-    call mem_alloc(molecule%SubSystemIndex,molecule%natoms)
+    call mem_alloc(molecule%SubSystemIndex,molecule%natoms,'SubSyIn')
     call GetSubSystemIndex(molecule%SubSystemIndex,molecule%natoms,mylsitem,DECinfo%output) 
 
     !> Which model to use for different pair calculations?
     !> At this initialization step - use the input CC model for all pairs
-    call mem_alloc(molecule%ccmodel,molecule%nfrags,molecule%nfrags)
+    call mem_alloc(molecule%ccmodel,molecule%nfrags,molecule%nfrags,'ccmodel')
     molecule%ccmodel = DECinfo%ccmodel
     
      !> FOT level to use for each pair calculation
@@ -334,7 +334,9 @@ contains
     nbasis = molecule%nbasis
 
     ! Fock matrix
+    print*,'tensor_minit molecule%fock'
     call tensor_minit(molecule%fock,[F%nrow,F%ncol],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+    print*,'done tensor_minit molecule%fock'
 
     !FIXME: Avoid the mat_to_full and redistribute it directly as tensor
     call mem_alloc(basis,nbasis,nbasis)
@@ -483,13 +485,15 @@ contains
     type(tensor_Ext_Fhandle) :: fh
 
     loc = .not.molecule%mem_distributed
-    use_bg = DECinfo%EarlyBackgroundBuffer
-    IF(molecule%mem_distributed)use_bg = .FALSE.
+    use_bg = DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
     tdim = [mol_block_size,mol_block_size]
 
     ! Init stuff
     nbasis = molecule%nbasis
-    call tensor_minit(molecule%fock,[nbasis,nbasis],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
+    print*,'allocate molecule%fock on Master use_bg=',use_bg
+    write(DECinfo%output,*) 'Allocating space for AO Fock matrix use_bg=',use_bg
+    call tensor_minit(molecule%fock,[nbasis,nbasis],local=loc, &
+         & Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
     inquire(file='fock.restart',exist=fock_exist)
 
 
@@ -1155,8 +1159,7 @@ contains
     type(tensor_Ext_Fhandle) :: fh
 
     loc = .not.molecule%mem_distributed
-    use_bg = DECinfo%EarlyBackgroundBuffer
-    IF(molecule%mem_distributed)use_bg = .FALSE.
+    use_bg = DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
     tdim = [mol_block_size,mol_block_size]
 
     nbasis = molecule%nbasis
@@ -1170,6 +1173,8 @@ contains
     endif
 
     ! Read occupied block
+    write(DECinfo%output,*)'Allocate space for molecule%Co on Master use_bg=',use_bg
+    print*,'allocate molecule%Co on Master use_bg=',use_bg    
     call tensor_minit(molecule%Co,[nbasis,nocc ],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
 
     ! Init external file handle with 2 64bit integers offset
@@ -1185,6 +1190,8 @@ contains
 
 
     ! Read Virtual Block
+    write(DECinfo%output,*)'Allocate space for molecule%Cv on Master use_bg=',use_bg
+    print*,'allocate molecule%Cv on Master use_bg=',use_bg    
     call tensor_minit(molecule%Cv,[nbasis,nvirt],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
 
     ! Init external file handle with 2 64bit integers + nbasis * nocc * double precision offset
@@ -1249,11 +1256,12 @@ contains
      ord = [1,2]
 
      loc = .not.molecule%mem_distributed
-     use_bg = DECinfo%EarlyBackgroundBuffer
-     IF(molecule%mem_distributed)use_bg = .FALSE.
+     use_bg = DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
      tdim = [mol_block_size,mol_block_size]
 
      ! Occ-occ Fock matrix
+     write(DECinfo%output,*)'Allocate space for molecule%oofock on Master use_bg=',use_bg
+     print*,'allocate molecule%oofock on Master use_bg=',use_bg
      call tensor_minit(molecule%oofock,[nocc,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
      !call dec_simple_basis_transform1(nbasis,nocc,molecule%Co,&
      !     & molecule%fock,molecule%oofock)
@@ -1264,6 +1272,8 @@ contains
      call tensor_free(tmp)
 
      ! Virt-virt Fock matrix
+     write(DECinfo%output,*)'Allocate space for molecule%vvfock on Master use_bg=',use_bg
+     print*,'allocate molecule%vvfock on Master use_bg=',use_bg
      call tensor_minit(molecule%vvfock,[nvirt,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
      !call dec_simple_basis_transform1(nbasis,nvirt,molecule%Cv,&
      !     & molecule%fock,molecule%qqfock)
@@ -1450,58 +1460,59 @@ contains
 #else
     DoMPIIO = .FALSE.
 #endif
-
-    IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
-       filename = ' '
-       filename = 'dens.restart'
-       gcbasis = .TRUE. !Tell sub to read gcbasis from file
-       call mat_init(D,nbasis,nbasis)
-       call mat_scalapack_read_single_mat_from_disk(D,filename,gcbasis)
-    ELSE
-       funit=-1
-       call lsopen(funit,'dens.restart','OLD','UNFORMATTED')
-       ! Allocate real vector to temporarily hold density values
-       call mem_alloc(Dfull,nbasis,nbasis)
-       READ(funit) longdim1,longdim2 !dens.restart always written using kind=8
-       dim1 = int(longdim1)
-       dim2 = int(longdim2)
-       ! Sanity check
-       if( (dim1/=nbasis) .or. (dim2/=nbasis) ) then
-          print *, 'nbasis: ', nbasis
-          print *, 'dim1,dim2', dim1,dim2
-          call lsquit('dec_get_density_matrix_from_file: Error in density dimensions!',-1)
-       end if
-       ! Read density elements
-       read(funit) Dfull
-       read(funit) gcbasis8
-       gcbasis = gcbasis8
-       call lsclose(funit,'KEEP')
-       ! Init density matrix
-       call mat_init(D,nbasis,nbasis)
-       call mat_set_from_full(Dfull,1.0_realk,D)
-       call mem_dealloc(Dfull)
+    IF(.NOT.DECinfo%NoDensity)THEN
+       IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+          filename = ' '
+          filename = 'dens.restart'
+          gcbasis = .TRUE. !Tell sub to read gcbasis from file
+          call mat_init(D,nbasis,nbasis)
+          call mat_scalapack_read_single_mat_from_disk(D,filename,gcbasis)
+       ELSE
+          funit=-1
+          call lsopen(funit,'dens.restart','OLD','UNFORMATTED')
+          ! Allocate real vector to temporarily hold density values
+          call mem_alloc(Dfull,nbasis,nbasis)
+          READ(funit) longdim1,longdim2 !dens.restart always written using kind=8
+          dim1 = int(longdim1)
+          dim2 = int(longdim2)
+          ! Sanity check
+          if( (dim1/=nbasis) .or. (dim2/=nbasis) ) then
+             print *, 'nbasis: ', nbasis
+             print *, 'dim1,dim2', dim1,dim2
+             call lsquit('dec_get_density_matrix_from_file: Error in density dimensions!',-1)
+          end if
+          ! Read density elements
+          read(funit) Dfull
+          read(funit) gcbasis8
+          gcbasis = gcbasis8
+          call lsclose(funit,'KEEP')
+          ! Init density matrix
+          call mat_init(D,nbasis,nbasis)
+          call mat_set_from_full(Dfull,1.0_realk,D)
+          call mem_dealloc(Dfull)
+       ENDIF
+    
+       ! Basis set Sanity check
+       if (gcbasis .and. .not. DECinfo%GCBASIS) then
+          WRITE(DECinfo%output,*) 'Your dens.restart was constructed using the grand-canonical (GC) basis,'
+          WRITE(DECinfo%output,*) 'while your LSDALTON.INP uses the standard input basis. '
+          WRITE(DECinfo%output,*) 'The GC basis is default unless you use a dunnings basis set,'
+          WRITE(DECinfo%output,*) 'or you specify .NOGCBASIS under *GENERAL'
+          call lsquit('Calculation in standard basis, dens.restart in GC basis!',DECinfo%output)
+       else if (DECinfo%GCBASIS .and. .not. gcbasis) then
+          WRITE(DECinfo%output,*) 'Your dens.restart was constructed using the standard input basis, while your'
+          WRITE(DECinfo%output,*) 'LSDALTON.INP uses the grand-canonical (GC) basis.'
+          WRITE(DECinfo%output,*) 'The GC basis is default unless you use a dunnings basis set,'
+          WRITE(DECinfo%output,*) 'or you specify .NOGCBASIS under *GENERAL'
+          call lsquit('Calculation in GC basis, dens.restart in standard input basis!',DECinfo%output)
+       else if (DECinfo%GCBASIS .and. gcbasis) then
+          WRITE(DECinfo%output,*) 'Basis check ok: Using GC basis consistently'
+       else if (.not. DECinfo%GCBASIS .and. .not. gcbasis) then
+          WRITE(DECinfo%output,*) 'Basis check ok: Using standard basis consistently'
+       else
+          call lsquit('Basis check is messed up!!',DECinfo%output)
+       endif
     ENDIF
-
-    ! Basis set Sanity check
-    if (gcbasis .and. .not. DECinfo%GCBASIS) then
-        WRITE(DECinfo%output,*) 'Your dens.restart was constructed using the grand-canonical (GC) basis,'
-        WRITE(DECinfo%output,*) 'while your LSDALTON.INP uses the standard input basis. '
-        WRITE(DECinfo%output,*) 'The GC basis is default unless you use a dunnings basis set,'
-        WRITE(DECinfo%output,*) 'or you specify .NOGCBASIS under *GENERAL'
-        call lsquit('Calculation in standard basis, dens.restart in GC basis!',DECinfo%output)
-     else if (DECinfo%GCBASIS .and. .not. gcbasis) then
-        WRITE(DECinfo%output,*) 'Your dens.restart was constructed using the standard input basis, while your'
-        WRITE(DECinfo%output,*) 'LSDALTON.INP uses the grand-canonical (GC) basis.'
-        WRITE(DECinfo%output,*) 'The GC basis is default unless you use a dunnings basis set,'
-        WRITE(DECinfo%output,*) 'or you specify .NOGCBASIS under *GENERAL'
-        call lsquit('Calculation in GC basis, dens.restart in standard input basis!',DECinfo%output)
-     else if (DECinfo%GCBASIS .and. gcbasis) then
-        WRITE(DECinfo%output,*) 'Basis check ok: Using GC basis consistently'
-     else if (.not. DECinfo%GCBASIS .and. .not. gcbasis) then
-        WRITE(DECinfo%output,*) 'Basis check ok: Using standard basis consistently'
-     else
-        call lsquit('Basis check is messed up!!',DECinfo%output)
-     endif
 
   end subroutine dec_get_density_matrix_from_file
 

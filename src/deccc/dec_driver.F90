@@ -610,7 +610,12 @@ contains
     end if
 
     ! HF energy
-    Ehf = get_HF_energy_fullmolecule(MyMolecule,Mylsitem,D) 
+    IF(DECinfo%NOHFenergy)THEN
+       Ehf = 0.0_realk
+       write(DECinfo%output,*) 'WARNING: Do not calculate HF energy, setting it to zero'
+    ELSE
+       Ehf = get_HF_energy_fullmolecule(MyMolecule,Mylsitem,D) 
+    ENDIF
     Edft =0.0_realk
     !DFT energy
     if(DECinfo%DFTreference) then

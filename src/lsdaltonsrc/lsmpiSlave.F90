@@ -131,7 +131,7 @@ subroutine lsmpi_slave(comm)
    integer(kind=ls_mpik) :: ierr
    integer :: job
    logical :: stay_in_slaveroutine
-   real(realk) bg_memory
+   real(realk) bg_memory,MemNotInBackgroundBuffer
    integer(kind=long) :: bytes_to_alloc
 
    stay_in_slaveroutine = .true.
@@ -282,12 +282,17 @@ subroutine lsmpi_slave(comm)
          call ls_mpibcast(MAX_SIZE_ONE_SIDED,infpar%master,comm)
       case(EARLYBACKGROUNDBUFFER);         
          call ls_mpibcast(bg_memory,infpar%master,comm)
+         call ls_mpibcast(MemNotInBackgroundBuffer,infpar%master,comm)
          bytes_to_alloc = int(bg_memory*1.0E+9_realk,kind=8)
-         call mem_init_background_alloc(bytes_to_alloc)
+         call mem_init_background_alloc(bytes_to_alloc,MemNotInBackgroundBuffer)
       case(INIT_BG_BUF);
          call mem_init_background_alloc_slave(comm)
       case(FREE_BG_BUF);
          call mem_free_background_alloc_slave(comm)
+      case(DEBUGMPIALLOC);
+         infpar%mpimemdebug = .TRUE.
+         call ls_mpibcast(infpar%pagesize,infpar%master,comm)
+         call ls_mpibcast(infpar%hugepagesize,infpar%master,comm)
 
          !##########################################
          !########  QUIT THE SLAVEROUTINE ##########

@@ -740,7 +740,7 @@ contains
     !> Full molecule structure (MO coeffecients, Fock matrix etc.)
     !> Intent(in) for main master, intent(out) for local masters
     type(fullmolecule),intent(inout) :: MyMolecule
-    logical :: gm,assohjccAO
+    logical :: gm,assohjccAO,use_bg
     integer(kind=ls_mpik) :: master
     integer :: natoms2, dummy
     integer :: Co_addr(infpar%nodtot)
@@ -750,6 +750,7 @@ contains
     integer :: vvfock_addr(infpar%nodtot)
 
     master = 0
+    use_bg = DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
 
     IF(infpar%mynum==0)THEN ! Global master
        gm=.true.
@@ -805,13 +806,13 @@ contains
           call mem_alloc(MyMolecule%atom_cabsstart,MyMolecule%natoms)
        ENDIF
        if(.not.MyMolecule%mem_distributed)then
-          call tensor_init(MyMolecule%Co,[MyMolecule%nbasis,MyMolecule%nocc])
-          call tensor_init(MyMolecule%Cv,[MyMolecule%nbasis,MyMolecule%nvirt])
+          call tensor_init(MyMolecule%Co,[MyMolecule%nbasis,MyMolecule%nocc],bg=use_bg)
+          call tensor_init(MyMolecule%Cv,[MyMolecule%nbasis,MyMolecule%nvirt],bg=use_bg)
           if(.not. DECinfo%noaofock) then
-             call tensor_init(MyMolecule%fock,[MyMolecule%nbasis,MyMolecule%nbasis])
+             call tensor_init(MyMolecule%fock,[MyMolecule%nbasis,MyMolecule%nbasis],bg=use_bg)
           end if
-          call tensor_init(MyMolecule%oofock,[MyMolecule%nocc,MyMolecule%nocc])
-          call tensor_init(MyMolecule%vvfock,[MyMolecule%nvirt,MyMolecule%nvirt])
+          call tensor_init(MyMolecule%oofock,[MyMolecule%nocc,MyMolecule%nocc],bg=use_bg)
+          call tensor_init(MyMolecule%vvfock,[MyMolecule%nvirt,MyMolecule%nvirt],bg=use_bg)
        endif
 
        call mem_alloc(MyMolecule%carmomocc,3,MyMolecule%nocc)
@@ -2545,6 +2546,7 @@ contains
     call ls_mpi_buffer(DECitem%gcbasis,Master)
     call ls_mpi_buffer(DECitem%HFrestart,Master)
     call ls_mpi_buffer(DECitem%NOHFenergy,Master)
+    call ls_mpi_buffer(DECitem%NoDensity,Master)
     call ls_mpi_buffer(DECitem%DECrestart,Master)
     call ls_mpi_buffer(DECitem%EnforceRestart,Master)
     call ls_mpi_buffer(DECitem%TimeBackup,Master)
@@ -2554,6 +2556,8 @@ contains
     call ls_mpi_buffer(DECitem%fullmolecule_memory,Master)    
     call ls_mpi_buffer(DECitem%bg_memory,Master)
     call ls_mpi_buffer(DECitem%EarlyBackgroundBuffer,Master)
+    call ls_mpi_buffer(DECitem%AllocFullInfoTensorOnBG,Master)
+    call ls_mpi_buffer(DECitem%MemNotInBackgroundBuffer,Master)
     call ls_mpi_buffer(DECitem%array4OnFile,Master)
     call ls_mpi_buffer(DECitem%array4OnFile_specified,Master)
     call ls_mpi_buffer(DECitem%SinglesPolari,Master)

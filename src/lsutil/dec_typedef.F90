@@ -249,6 +249,8 @@ module dec_typedef_module
      real(realk) :: TimeBackup
      !> Do not calculate the HF energy 
      logical :: NOHFenergy
+     !> Do not read or allocate space for Density matrix
+     logical :: NoDensity
 
      
      !> Integral Stuff
@@ -272,6 +274,10 @@ module dec_typedef_module
      real(realk) :: bg_memory
      !> allocate the Background Buffer as the (almost) very first thing
      logical     :: EarlyBackgroundBuffer 
+     !> allocate the full info tensors (co,cv,oofock,vvfock,fock) on BG?
+     logical     :: AllocFullInfoTensorOnBG
+     !> GB NOT to allocate in background buffer 
+     real(realk) :: MemNotInBackgroundBuffer 
 
      ! Memory use for full molecule structure
      real(realk) :: fullmolecule_memory
@@ -1716,6 +1722,8 @@ CONTAINS
     DECinfo%use_system_memory_info = .false.
     DECinfo%bg_memory              = -2.0E0_realk
     DECinfo%EarlyBackgroundBuffer  = .false.
+    DECinfo%AllocFullInfoTensorOnBG = .false.
+    DECinfo%MemNotInBackgroundBuffer = 0.0E0_realk
 
     ! -- Type of calculation
     DECinfo%full_molecular_cc  = .false. ! full molecular cc
@@ -1729,6 +1737,7 @@ CONTAINS
     DECinfo%convert32to64      = .false.
     DECinfo%HFrestart          = .false.
     DECinfo%NOHFenergy         = .false.
+    DECinfo%NoDensity          = .false.
     DECinfo%DECrestart         = .false.
     DECinfo%EnforceRestart     = .false.
     DECinfo%TimeBackup         = 300.0E0_realk   ! backup every 5th minute

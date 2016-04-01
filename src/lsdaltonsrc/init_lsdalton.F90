@@ -75,8 +75,11 @@ SUBROUTINE init_lsdalton_and_get_lsitem(lupri,luerr,nbast,ls,config)
    IF(DECinfo%EarlyBackgroundBuffer)THEN
       IF(.NOT.DECinfo%use_bg_buffer)call lsquit('Input inconsistency',-1)
 #ifdef VAR_MPI
-      !Slaves allocates the Background Buffer     
-      call MPIBackGroundBufferAllocate(DECinfo%bg_memory)
+      print*,'Allocate BackGround Buffer using DECinfo%bg_memory',&
+           & DECinfo%bg_memory,' and DECinfo%MemNotInBackgroundBuffer',&
+           & DECinfo%MemNotInBackgroundBuffer
+      call MPIBackGroundBufferAllocate(DECinfo%bg_memory,&
+           & DECinfo%MemNotInBackgroundBuffer)
 #endif
    ENDIF
      
@@ -125,17 +128,22 @@ end SUBROUTINE init_lsdalton_and_get_lsitem
 !> \brief allocate the background buffer on the slaves (and master) 
 !> \author Thomas Kjaergaard
 !> \date 2016
-subroutine MPIBackGroundBufferAllocate(bg_memory)
+subroutine MPIBackGroundBufferAllocate(bg_memory,MemNotInBackgroundBuffer)
 implicit none
-real(realk) :: bg_memory
+real(realk),intent(in) :: bg_memory,MemNotInBackgroundBuffer
 integer(kind=8) :: bytes
 !Wakeupslave
 call ls_mpibcast(EARLYBACKGROUNDBUFFER,infpar%master,infpar%lg_comm)
 call ls_mpibcast(bg_memory,infpar%master,infpar%lg_comm)
+call ls_mpibcast(MemNotInBackgroundBuffer,infpar%master,infpar%lg_comm)
 !bytes_to_alloc = int(bg_memory*1.0E+9_realk,kind=8)
-!Master uses background buffer to store Fock matrices and MO coef. etc
-bytes = int((bg_memory/2)*1.0E+9_realk,kind=8)
-call mem_init_background_alloc(bytes)
+IF(DECinfo%AllocFullInfoTensorOnBG)THEN   
+   !Master uses background buffer to store AO Fock matrix
+   bytes=int((bg_memory)*1.0E+9_realk,kind=8)
+ELSE
+   bytes=8 !Master do not use Background buffer
+ENDIF  
+call mem_init_background_alloc(bytes,MemNotInBackgroundBuffer)
 end subroutine MPIBackGroundBufferAllocate
 #endif
 

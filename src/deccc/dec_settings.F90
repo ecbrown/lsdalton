@@ -277,6 +277,10 @@ contains
           !> Do not calculate HF energy
           DECinfo%NOHFenergy=.true.           
 
+       case('.NODENSITY') 
+          !> Do not calculate HF energy
+          DECinfo%NoDensity=.true.           
+
        case('.ENFORCERESTART') 
           !> Enforce restart
           DECinfo%HFrestart=.true.           
@@ -305,6 +309,12 @@ contains
 
        case('.EARLYBACKGROUNDBUFFER')
           DECinfo%EarlyBackgroundBuffer  = .true.
+
+       case('.MEMNOTINBACKGROUNDBUFFER')
+          read(input,*) DECinfo%MemNotInBackgroundBuffer
+
+       case('.ALLOCFULLINFOTENSORSONBACKGROUNDBUFFER')
+          DECinfo%AllocFullInfoTensorOnBG = .true.          
 
        case('.USE_SYS_MEM_INFO') 
           DECinfo%use_system_memory_info = .true.
@@ -992,6 +1002,18 @@ contains
     ! -----------------------
     if( DECinfo%HFrestart .and. .not. access_stream )then
        call lsquit("ERROR(check_dec_input): .HFRESTART requires .ACCESS_STREAM in **GENERAL when doing HF",DECinfo%output)
+    endif
+
+    if( DECinfo%NoDensity )THEN
+       IF(.NOT.(DECinfo%HFrestart.or.DECinfo%DECrestart))then
+          call lsquit(".NODENSITY requires .RESTART or .HFRESTART",DECinfo%output)
+       ENDIF
+       IF(DECinfo%F12)then
+          call lsquit(".F12 does not work with .NODENSITY",DECinfo%output)
+       ENDIF
+       IF(DECinfo%gradient)then
+          call lsquit(".GRADIENT does not work with .NODENSITY",DECinfo%output)
+       ENDIF
     endif
 
     ! pair estimates check
