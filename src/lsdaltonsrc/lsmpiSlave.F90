@@ -225,6 +225,8 @@ subroutine lsmpi_slave(comm)
          call ls_mpibcast(force_crash,infpar%master,comm)
       case(SIMPLE_MP2_PAR);
          call get_simple_parallel_mp2_residual_slave
+      case(CCSD_MULT_PAR)
+         call get_ccsd_multipliers_parallel_slave()
 #endif
       case(GROUPINIT);
          call init_mpi_groups_slave
@@ -291,8 +293,6 @@ subroutine lsmpi_slave(comm)
          infpar%mpimemdebug = .TRUE.
          call ls_mpibcast(infpar%pagesize,infpar%master,comm)
          call ls_mpibcast(infpar%hugepagesize,infpar%master,comm)
-      case(CCSD_MULT_PAR)
-         call get_ccsd_multipliers_parallel_slave
 
          !##########################################
          !########  QUIT THE SLAVEROUTINE ##########
