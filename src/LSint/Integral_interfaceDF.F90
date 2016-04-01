@@ -1925,44 +1925,27 @@ Real(realk),pointer :: Ffull(:,:,:)
 Real(realk)         :: TSTART,TEND
 Character(80)       :: Filename
 logical :: inc_scheme,do_inc
-integer :: nmat,nrow,ncol
+integer :: nrow,ncol
 integer :: i,j,natoms
 real(realk) :: tmp_sum
 Real(realk),pointer   :: eigValphaBeta(:), copy_alpBeta(:,:)
 Real(realk)         :: minEigv,maxEigv,conditionNum
 
-IF (matrix_type .EQ. mtype_unres_dense)THEN
-  IF (SETTING%SCHEME%FMM) call lsquit('Not allowed combination in II_get_regular_df_coulomb_mat. FMM and unrestricted',-1)
-  nmat = 2*ndmat
-  nrow = D(1)%nrow
-  ncol = D(1)%ncol
-  IF ((F(1)%nrow.NE.nrow).OR.(F(1)%ncol.NE.ncol)) CALL LSQUIT('Error in II_get_regular_df_coulomb_mat F/D',-1)
-  call mem_alloc(DfullRHS,nrow,ncol,nmat)
-  call mem_alloc(Ffull,nrow,ncol,nmat)
-  DO Idmat=1,ndmat
-    CALL DCOPY(nrow*ncol,D(idmat)%elms,1,DfullRHS(:,:,2*idmat-1),1)
-    CALL DCOPY(nrow*ncol,D(idmat)%elmsb,1,DfullRHS(:,:,2*idmat),1)
-  ENDDO
-ELSE
-  nmat = ndmat
-ENDIF
-
-!call LSHEADER(lupri,'II_get_regular_df_coulomb_mat')
-call LSTIMER('START ',TSTART,TEND,LUPRI)
-!set threshold 
-
+SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
 nbast = D(1)%nrow
 
+!FMM not working for unrestricted case
+IF ((matrix_type .EQ. mtype_unres_dense).AND.SETTING%SCHEME%FMM) &
+  & call lsquit('Not allowed combination in II_get_regular_df_coulomb_mat. FMM and unrestricted',-1)
 
-do Idmat=1,nmat
+do Idmat=1,ndmat
    ndmattmp = 1
-   SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
    call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
    IF(nbast.NE.nbasis)THEN
       call lsquit('ERROR in dimensions in II_get_regular_df_coulomb_mat',-1)
    ENDIF
-   !(alpha|rho)
-  
+
+   !Calculates the electronic and nuclear multipole moments
    IF(SETTING%SCHEME%FMM)THEN
       CALL ls_attachDmatToSetting(D(idmat:idmat),ndmattmp,setting,'LHS',1,2,.TRUE.,lupri)
       CALL ls_attachDmatToSetting(D(idmat:idmat),ndmattmp,setting,'RHS',3,4,.TRUE.,lupri)
@@ -1972,16 +1955,16 @@ do Idmat=1,nmat
       CALL ls_freeDmatFromSetting(setting)
    ENDIF
 
-   IF (matrix_type .EQ. mtype_unres_dense)THEN
-     CALL ls_attachDmatToSetting(DfullRHS(:,:,idmat:idmat),nrow,ncol,ndmattmp,setting,'RHS',3,4,lupri)
-   ELSE
-     CALL ls_attachDmatToSetting(D(idmat:idmat),ndmattmp,setting,'RHS',3,4,.TRUE.,lupri)
-   ENDIF
+   CALL ls_attachDmatToSetting(D(idmat:idmat),1,setting,'RHS',3,4,.TRUE.,lupri)
+
+   !(alpha|rho) - for FMM this is only the non-classical contribution
    call mat_init(galpha,naux,ndmattmp)
    call initIntegralOutputDims(setting%Output,naux,1,1,1,ndmattmp)
    call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,CoulombOperator,RegularSpec,&
         &          ContractedInttype,SETTING,LUPRI,LUERR)
    CALL retrieve_Output(lupri,setting,galpha,.FALSE.)
+
+   !Addes the classical contribution
    IF(SETTING%SCHEME%FMM)THEN
       IF (ndmattmp.GT.1) CALL LSQUIT('not testet',-1)
       call ls_jengineClassicalMAT(galpha,AODFdefault,AOempty,AORdefault,AORdefault,&
@@ -1990,6 +1973,7 @@ do Idmat=1,nmat
 
    CALL ls_freeDmatFromSetting(setting)
    call LSTIMER('GALPHA',TSTART,TEND,LUPRI)
+
    !(alpha|beta)
    call mat_init(alphabeta,naux,naux)
    call io_get_filename(Filename,'ALBE',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
@@ -2025,23 +2009,20 @@ do Idmat=1,nmat
    call mat_free(galpha)
 
    
-!  Hack - turn off for unrestricted case (which cannot handle non-square matrices)
-   IF (matrix_type .NE. mtype_unres_dense)THEN
-      ! **** Write calpha to file in matrix format for storage (used for gradients)
-      write(Filename,'(A8,I3)') 'LSCALPHA',idmat
-      IF (.NOT.io_file_exist(Filename,SETTING%IO)) THEN
-         call io_add_filename(SETTING%IO,Filename,LUPRI)
-      ELSE
-         IF(setting%scheme%incremental) THEN
-            call mat_init(calpha_old,naux,1)
-            call io_read_mat(calpha_old,Filename,Setting%IO,lupri,luerr)
-            call mat_daxpy(1E0_realk,calpha_old,calpha)
-            call mat_free(calpha_old)
-         ENDIF
+   ! **** Write calpha to file in matrix format for storage (used for gradients)
+   write(Filename,'(A8,I3)') 'LSCALPHA',idmat
+   IF (.NOT.io_file_exist(Filename,SETTING%IO)) THEN
+      call io_add_filename(SETTING%IO,Filename,LUPRI)
+   ELSE
+      IF(setting%scheme%incremental) THEN
+         call mat_init(calpha_old,naux,1)
+         call io_read_mat(calpha_old,Filename,Setting%IO,lupri,luerr)
+         call mat_daxpy(1E0_realk,calpha_old,calpha)
+         call mat_free(calpha_old)
       ENDIF
-      call io_write_mat(calpha,Filename,Setting%IO,lupri,luerr)
-      ! **** End write
    ENDIF
+   call io_write_mat(calpha,Filename,Setting%IO,lupri,luerr)
+   ! **** End write
    
    call LSTIMER('LINSOL',TSTART,TEND,LUPRI)
    !Jfit_ab = (ab|rho_fit)
@@ -2057,11 +2038,7 @@ do Idmat=1,nmat
    call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,1)
    call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,&
         &          SETTING,LUPRI,LUERR)
-   IF (matrix_type .EQ. mtype_unres_dense)THEN
-     CALL retrieve_Output(lupri,setting,Ffull(:,:,idmat),setting%IntegralTransformGC)
-   ELSE
-     CALL retrieve_Output(lupri,setting,F(idmat),setting%IntegralTransformGC)
-   ENDIF
+   CALL retrieve_Output(lupri,setting,F(idmat),setting%IntegralTransformGC)
    IF(SETTING%SCHEME%FMM)THEN
       IF (ndmat.GT.1) CALL LSQUIT('not testet',-1)
       call ls_jengineClassicalMAT(F(1),AORdefault,AORdefault,AODFdefault,AOempty,&
@@ -2070,15 +2047,6 @@ do Idmat=1,nmat
    CALL ls_freeDmatFromSetting(setting)
    call mat_free(calpha)
 ENDDO
-
-IF (matrix_type .EQ. mtype_unres_dense)THEN
-  DO Idmat=1,ndmat
-    CALL DCOPY(nrow*ncol,Ffull(:,:,2*idmat-1),1,F(idmat)%elms, 1)
-    CALL DCOPY(nrow*ncol,Ffull(:,:,2*idmat  ),1,F(idmat)%elmsb,1)
-  ENDDO
-  call mem_dealloc(DfullRHS)
-  call mem_dealloc(Ffull)
-ENDIF
 
 call LSTIMER('FIT-J ',TSTART,TEND,LUPRI)
 END SUBROUTINE II_get_regular_df_coulomb_mat
