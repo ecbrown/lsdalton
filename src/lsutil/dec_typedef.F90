@@ -321,7 +321,7 @@ module dec_typedef_module
      !> prevent canonicalization in the ccsolver
      logical :: CCSDpreventcanonical
      !> chose left-transformations to be carried out
-     logical :: CCSDmultipliers
+     logical :: CCmultipliers
      !> use debug multiplier residual
      logical :: simple_multipler_residual
      !> use pnos in dec
@@ -1779,7 +1779,7 @@ CONTAINS
     DECinfo%CCSDpreventcanonical    = .false.
     DECinfo%CCSD_NO_DEBUG_COMM      = .true.
     DECinfo%spawn_comm_proc         = .false.
-    DECinfo%CCSDmultipliers         = .false.
+    DECinfo%CCmultipliers         = .false.
     DECinfo%simple_multipler_residual = .true.
     DECinfo%use_pnos             = .false.
     DECinfo%pno_S_on_the_fly     = .false.

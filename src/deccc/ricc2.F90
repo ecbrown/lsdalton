@@ -29,6 +29,7 @@ module ricc2_module
    use lstiming
    use files
    use dec_fragment_utils
+   use cc_tools_module
 
    ! temporary modules
    use matrix_module, only: matrix
@@ -39,7 +40,8 @@ module ricc2_module
 
    private
 
-   public :: get_ricc2_residual, get_ricc2_right_transfo, get_riccs_transfo, get_ricc2_left_transfo
+   public :: get_ricc2_residual, get_ricc2_right_transfo, get_riccs_transfo
+   public :: get_ricc2_left_transfo, get_RHS_ricc2_multipliers
 
 contains
 
@@ -1030,6 +1032,229 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
 end subroutine get_ricc2_left_transfo
 
 
+!> \brief:  Get right hand side for ricc2 ground state multipliers
+!           This code is based on J. Chem. Phys. 117. 6939 (2002)
+!> \author: Pablo Baudin
+!> \date:   Mar. 2016
+subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,lsit)
+   
+   implicit none
+
+   integer, intent(in) :: no, nv, nb
+   type(tensor), intent(inout) :: t1
+   type(tensor), intent(in)    :: fock
+   type(tensor), intent(inout) :: RHS
+   type(tensor), intent(in) :: Co_i, Cv_i, yo_i, xv_i
+   type(lsitem), intent(inout) :: lsit
+
+   !> Local variables
+   !  ---------------
+   !
+   !> 3-center integral array
+   real(realk), pointer :: Bxa(:), Boo(:), Bvo(:), Bov(:), VPQ(:)
+   integer :: nx, nm, nbx
+
+   ! Other stuff
+   type(tensor) :: Yinter, Uo, Uv
+   type(tensor) :: Co, Cv, yo, xv, dummy2
+   real(realk), pointer :: eocc(:), evir(:), foo(:,:), fvv(:,:)
+   real(realk), pointer :: t1tmp(:,:), dummy1(:,:)
+   real(realk), pointer :: interQ(:), w1(:), w2(:)
+   integer :: w1size, w2size
+   integer :: i,j,a,b,ii,jj,aa
+   integer :: bd, bdim, bend, bsta, ibat, nbat, bmax
+   real(realk) :: div
+   logical :: dbg, dbg2, create_VPQ
+   real(realk) :: factor, free_mem, mem
+
+   ! Timings
+   real(realk) :: dtw, ttot
+   character(80) :: tlabel
+   integer :: funit
+
+
+   nx = lsit%input%molecule%nbastAUX
+   nm = no + nv
+   nbx = nx
+
+   ! move to (pseudo)-canonical basis
+   ! -------------------------------- 
+   call tensor_minit(Uo,[no,no])
+   call tensor_minit(Uv,[nv,nv])
+   ! create transformation matrices and get the basis
+   call tensor_minit(Co,[nb,no])
+   call tensor_minit(Cv,[nb,nv])
+
+   call mem_alloc(eocc,no)
+   call mem_alloc(evir,nv)
+
+   ! get the fock matrix blocks
+   call mem_alloc(foo,no,no)
+   call mem_alloc(fvv,nv,nv)
+   call dec_simple_basis_transform1(nb,no,Co_i%p%p,fock%p%p,foo)
+   call dec_simple_basis_transform1(nb,nv,Cv_i%p%p,fock%p%p,fvv)
+
+   call get_canonical_integral_transformation_matrices(no,nv,nb,foo,fvv,Co_i%p%p,Cv_i%p%p, &
+      & Co%p%p,Cv%p%p,Uo%p%p,Uv%p%p,eocc,evir)
+
+   call mem_dealloc(foo)
+   call mem_dealloc(fvv)
+
+   ! transformed quantities to new basis
+   ! -----------------------------------
+   call tensor_init(xv,[nb,nv])
+   call tensor_init(yo,[nb,no])
+   call tensor_contract(xv,'A(Ma) = B(Mb) * C(ba)',xv_i,Uv)
+   call tensor_contract(yo,'A(Mi) = B(Mj) * C(ji)',yo_i,Uo)
+
+   call tensor_transform_basis([Uo,Uv],2,[t1], [[2,1]],[[1,1]], 2, 1)
+
+
+   ! get Boo, Bov and Bvo integrals
+   ! ------------------------------
+   call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
+      & .false.,lsit,.false.)
+
+
+   call get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,.true.)
+   call tensor_init(Yinter,[nv,no,nx])
+   call tensor_zero(Yinter)
+   call mem_alloc(interQ,nx,'RI-CC2-LX: interQ')
+   call mem_alloc(w1,w1size,'RI-CC2-LX work array 1')
+   call mem_alloc(w2,w2size,'RI-CC2-LX work array 2')
+   interQ = 0.0e0_realk
+   w1 = 0.0e0_realk
+   w2 = 0.0e0_realk
+
+
+   ! Get t1-fock matrix contribution F_ia
+   ! ------------------------------------
+   ! t1tmp[i,a] <= t1[a,i] (reordering)
+   call mem_alloc(t1tmp,no,nv)
+   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
+   call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,RHS%p%p,w1,w2)
+   call mem_dealloc(t1tmp)
+
+
+
+   ! get Yinter[Q;ci] = sum_dl heta[ci;dl] Bvo[Q;dl]^T
+   ! -------------------------------------------------
+   ! FIXME: remove this dummy arrays
+   call mem_alloc(dummy1,no,nv)
+   call get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,dummy1,eocc,evir,dummy2,w1,w2, &
+      & job=6,Bov=Bov,Yinter=Yinter)
+   call mem_dealloc(dummy1)
+
+
+   ! contract Yinter with three-center integrals to get GH contribution to RHS
+   ! =========================================================================
+
+   ! Get batch size for beta index
+   ! -----------------------------
+   !
+   ! working arrays are already allocated:
+   w1size = size(w1)
+   w2size = size(w2)
+   bmax = min(w1size/(nx*no), w2size/(nx*no), nb)
+    
+   ! It is assumed that you can allocate 3*(nx*bdim*nv) + bdim*nb + 2*nx*nx in memory
+   call get_currently_available_memory(free_mem)
+   factor = 0.8_realk
+   bdim = 1
+   mem = (3*nx*bdim*nv + bdim*nb + 2*nx*nx)*8.0e-9_realk ! in GB
+    
+   if (mem >= factor*free_mem) then
+      write(DECinfo%output,*) "Available memory: ",factor*free_mem," GB"
+      write(DECinfo%output,*) "Required memory : ",mem," GB"
+      call lsquit("Not enough memory in get_J_and_G_contributions",DECinfo%output)
+   end if
+   
+   do while (mem < factor*free_mem)
+      bdim = bdim + 1
+      mem = (3*nx*bdim*nv + bdim*nb + 2*nx*nx)*8.0e-9_realk ! in GB
+      if (bdim >= bmax) exit
+   end do
+
+   nbat=(nb-1)/bdim + 1 ! number of batches
+   bd = bdim ! batch dimension
+   bsta = 1  ! starting index in full space
+
+   create_VPQ = .true.  ! on first call we calculate VPQ and get it back
+   call mem_alloc(VPQ,nx*nx)
+   if (DECinfo%pl>0) print *, "RI-CC2: beta loop bdim, nbat",bdim,nbat
+
+
+   ! Batch over basis set index beta
+   ! -------------------------------
+   batch_beta: do ibat=1,nbat
+
+      if (ibat==nbat) bd = nb - bdim*(nbat-1) ! dimension of last batch
+      bend = bsta + bd - 1
+
+      ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
+      call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[1,3,2],0.0e0_realk,w1)
+      !
+      ! w2[Q,i;beta] <= w1[Q,i;a] xv[beta;a]^T
+      call dgemm('n','t',nx*no,bd,nv,1.0E0_realk,w1,nx*no,xv%p%p(bsta),nb,0.0E0_realk,w2,nx*no)
+      !
+      ! w1[Q,beta,i] <= w2[Q,i,beta] (reordering)
+      call array_reorder_3d(1.0e0_realk,w2,nx,no,bd,[1,3,2],0.0e0_realk,w1)
+      !
+      ! Get Bxa[Q,beta,a] (the canonical order is [Q,a,beta]; allocated inside)
+      call get_Bxa_integral(nv,nb,nx,bd,bsta,Cv%p%p,create_VPQ,VPQ,Bxa,lsit)
+      !
+      ! RHS[a;i] <= RHS[a;i] + Bxa[Q,beta;a]^T w1[Q,beta;i]
+      call dgemm('t','n',nv,no,nx*bd,1.0E0_realk,Bxa,nx*bd,w1,nx*bd,1.0E0_realk,RHS%p%p,nv)
+
+      call mem_dealloc(Bxa)
+
+      bsta = bsta + bd
+   end do batch_beta
+
+   call mem_dealloc(VPQ)
+
+
+   ! Get H contribution
+   ! ------------------
+   !
+   ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
+   call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   !
+   ! w2[Q,~k,i] <= Boo[Q,i,~k] (reordering)
+   call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
+   !
+   ! sigma1[a;i] <= sigma1[a;i] - w1[~a;Q,k] w2[Q,~k,i]
+   call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,RHS%p%p,nv)
+
+
+
+   ! convert RHS back to original basis
+   ! ----------------------------------
+   call tensor_transform_basis([Uo,Uv],2,[t1], [[2,1]], [[2,2]], 2, 1)
+   call tensor_transform_basis([Uo,Uv],2,[RHS], [[2,1]], [[2,2]], 2, 1)
+
+
+   ! free everything
+   ! ---------------
+   call mem_dealloc(Boo)
+   call mem_dealloc(Bov)
+   call mem_dealloc(Bvo)
+   call mem_dealloc(eocc)
+   call mem_dealloc(evir)
+   call mem_dealloc(interQ)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+
+   call tensor_free(yo)
+   call tensor_free(xv)
+   call tensor_free(Co)
+   call tensor_free(Cv)
+   call tensor_free(Uo)
+   call tensor_free(Uv)
+   call tensor_free(Yinter)
+
+end subroutine get_RHS_ricc2_multipliers
+
 
 !> \brief  Get RI-CCS linear transformed vector.
 !          1. Calculate or read 3-center integrals (Distributed)
@@ -1989,26 +2214,38 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
 
       ! Calculate relevant integrals depending on job
       ! ---------------------------------------------
-      if (job==4) then
+      select case (job)
+      case(1,2,3)
+         ! Get T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
+         !
+         ! w1[a,I;b,j] <= Bvo[Q;a,I]^T Bvo[Q;b,j]
+         call dgemm('t','n',nv*bd,nv*no,nbx,1.0e0_realk,Bvo(bsta),nbx,Bvo,nbx,0.0e0_realk,w1,nv*bd)
+
+      case(4)
          ! Calculate B1-transformed integrals for B2 vector (right-transfo)
          pos1 = 1+(bsta-1)*nx*nv
          call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bbar1(pos1),nx,Bvo,nx,0.0e0_realk,w1,nv*bd)
          call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bbar2(pos1),nx,Bvo,nx,1.0e0_realk,w1,nv*bd)
          call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(pos1),nx,Bbar1,nx,1.0e0_realk,w1,nv*bd)
          call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(pos1),nx,Bbar2,nx,1.0e0_realk,w1,nv*bd)
-      else if (job==5) then
+
+      case(5)
          ! Calculate B1-transformed integrals for B2 vector (left-transfo)
          call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bbar1(bsta),nx,Bov,nx,0.0e0_realk,w1,bd*nv)
          call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bbar2(bsta),nx,Bov,nx,1.0e0_realk,w1,bd*nv)
          call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(bsta),nx,Bbar1,nx,1.0e0_realk,w1,bd*nv)
          call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(bsta),nx,Bbar2,nx,1.0e0_realk,w1,bd*nv)
-      else
-         ! Get T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
+
+      case(6)
+         ! Get integral g_iajb = sum_Q B^Q_ia B^Q_jb for ground state multipliers
          pos1 = 1+(bsta-1)*nbx*nv
          !
-         ! w1[a,I;b,j] <= Bvo[Q;a,I]^T Bvo[Q;b,j]
-         call dgemm('t','n',nv*bd,nv*no,nbx,1.0e0_realk,Bvo(pos1),nbx,Bvo,nbx,0.0e0_realk,w1,nv*bd)
-      end if
+         ! w1[I,a;j,b] <= Bvo[Q;I,a]^T Bvo[Q;j,b]
+         call dgemm('t','n',bd*nv,no*nv,nbx,1.0e0_realk,Bov(pos1),nbx,Bov,nbx,0.0e0_realk,w1,bd*nv)
+
+      case default
+         call lsquit("get_Yinter_and_I_contribution: wrong job input",DECinfo%output)
+      end select
 
 
       extra = 0.0e0_realk
@@ -2025,15 +2262,24 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
                   ! Fock matrix contributions for left-transformation
                   ! -------------------------------------------------
                   pos1 = i + bsta - 1
-                  if (job==5) then
+
+                  select case(job)
+                  case(1,2,3,4)
+                     ii = a + (i-1)*nv + (b-1)*nv*bd + (j-1)*nv*bd*nv
+                     jj = b + (i-1)*nv + (a-1)*nv*bd + (j-1)*nv*bd*nv
+
+                  case(5)
                      extra = 2.0E0_realk*b1(pos1,a)*fov(j,b) - b1(pos1,b)*fov(j,a) &
                          & + 2.0E0_realk*b1(j,b)*fov(pos1,a) - b1(j,a)*fov(pos1,b)
                      ii = i + (a-1)*bd + (j-1)*bd*nv + (b-1)*bd*nv*no 
                      jj = i + (b-1)*bd + (j-1)*bd*nv + (a-1)*bd*nv*no 
-                  else
-                     ii = a + (i-1)*nv + (b-1)*nv*bd + (j-1)*nv*bd*nv
-                     jj = b + (i-1)*nv + (a-1)*nv*bd + (j-1)*nv*bd*nv
-                  end if
+
+                  case(6)
+                     ii = i + (a-1)*bd + (j-1)*bd*nv + (b-1)*bd*nv*no 
+                     jj = i + (b-1)*bd + (j-1)*bd*nv + (a-1)*bd*nv*no 
+
+                  end select
+
                   kk = a + (i-1)*nv + (b-1)*nv*bd + (j-1)*nv*bd*nv
                   div = eocc(pos1) - evir(a) + eocc(j) - evir(b) + exc
 
@@ -2063,7 +2309,16 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
 
       ! Calculate Y-intermediates and store on disk
       ! -------------------------------------------
-      if (job==5) then
+      select case(job)
+      case(1,2,4)
+         ! w1[b,j,P] <= Bov[P,j,b] (reordering)
+         call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[3,2,1],0.0e0_realk,w1)
+         !
+         ! Yinter[P;a,I] <= w1[b,j;P]^T w2[a,I:b,j]^T
+         pos1=1+(bsta-1)*nx*nv
+         call dgemm('t','t',nx,nv*bd,nv*no,1.0E0_realk,w1,nv*no,w2,nv*bd,0.0E0_realk,Yinter%p%p(pos1),nx)
+
+      case(5,6)
          ! w1[b,j,P] <= Bvo[P,b,j] (reordering)
          call array_reorder_3d(1.0e0_realk,Bvo,nx,nv,no,[2,3,1],0.0e0_realk,w1)
          !
@@ -2075,15 +2330,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
          bsta = bsta + bd ! starting index for next iteration
          cycle BatchI
 
-      else if ((job/=3).and.(job/=5)) then
-         ! w1[b,j,P] <= Bov[P,j,b] (reordering)
-         call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[3,2,1],0.0e0_realk,w1)
-         !
-         ! Yinter[P;a,I] <= w1[b,j;P]^T w2[a,I:b,j]^T
-         pos1=1+(bsta-1)*nx*nv
-         call dgemm('t','t',nx,nv*bd,nv*no,1.0E0_realk,w1,nv*no,w2,nv*bd,0.0E0_realk,Yinter%p%p(pos1),nx)
-      end if
-
+      end select
 
 
       ! Calculate I contribution

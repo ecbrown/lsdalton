@@ -342,7 +342,7 @@ contains
        ! *******************************************************
        ! Here all output indices in t1,t2, and VOVO are AOS indices.
        ! calculate also MP2 density integrals
-       if(DECinfo%first_order.or.DECinfo%CCSDmultipliers) then  
+       if(DECinfo%first_order.or.DECinfo%CCmultipliers) then  
           call fragment_ccsolver(MyFragment,t1,t2,VOVO,m1=m1,m2=m2)
           !extract the indices here for later use in CCSD first order properties
           !note: the t2occp and t2virtp are the t2 without further addmixture of t1!

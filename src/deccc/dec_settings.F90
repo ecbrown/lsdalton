@@ -607,7 +607,7 @@ contains
        ! *******************************
        case('.CCSDDYNAMIC_LOAD');         DECinfo%dyn_load             = .true.   ! use dynamic load in ccsd, this is mpi one-sided and not recommended on all systems
        case('.CCSDNODYNAMIC_LOAD');       DECinfo%dyn_load             = .false.  ! prevent dynamic load
-       case('.CCSDMULTIPLIERS');          DECinfo%CCSDmultipliers      = .true.      ! solve the ccsd jacobian left equations in order to get the ccsd multipliers 
+       case('.CCMULTIPLIERS');            DECinfo%CCmultipliers        = .true.   ! solve the ccsd jacobian left equations in order to get the cc multipliers 
        case('.DEBUG_MULTIPLIERS_DIRECT'); DECinfo%simple_multipler_residual = .false. ! ?
        case('.NO_MO_CCSD');               DECinfo%NO_MO_CCSD           = .true.  ! Do not use the MO-direct ccsd residual schemes
        case('.CCSDEXPL');                 DECinfo%ccsd_expl            = .true.  ! ?
@@ -1311,10 +1311,10 @@ contains
                & partitioning scheme is used!',DECinfo%output)
        end if
 
-       !Make sure, that if first order is specified, we calculate the CCSD
+       !Make sure, that if first order is specified, we calculate the CC
        !multipliers
        if( DECinfo%ccmodel == MODEL_CCSD)then
-          DECinfo%CCSDmultipliers = .true.
+          DECinfo%CCmultipliers = .true.
        endif
 
     end if MP2gradientCalculation

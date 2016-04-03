@@ -257,7 +257,7 @@ contains
     else
 
 
-       if(DECinfo%CCSDmultipliers)then
+       if(DECinfo%CCmultipliers)then
           call ccsolver_energy_multipliers(DECinfo%ccmodel,MyMolecule%Co%p%p,MyMolecule%Cv%p%p,&
              & MyMolecule%fock%p%p, nbasis,nocc,nvirt,mylsitem, &
              & print_level,fragment_job,MyMolecule%oofock%p%p,MyMolecule%vvfock%p%p,ecorr)
