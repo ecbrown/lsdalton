@@ -1034,6 +1034,11 @@ end subroutine get_ricc2_left_transfo
 
 !> \brief:  Get right hand side for ricc2 ground state multipliers
 !           This code is based on J. Chem. Phys. 117. 6939 (2002)
+!
+! RHS = - eta1^eff = - { 2 F_ia + sum_cdk eta2[ck;di] g[ck;da] - sum_ckl eta2[ck;al] g[ck;il] }
+!
+! eta2 = 2 { 2 g[ia;jb] - g[ib;ja] } / {e_i - e_a + e_j - e_b}
+!           
 !> \author: Pablo Baudin
 !> \date:   Mar. 2016
 subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,lsit)
@@ -1119,7 +1124,6 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
    call get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,.true.)
    call tensor_init(Yinter,[nv,no,nx])
    call tensor_zero(Yinter)
-   call mem_alloc(interQ,nx,'RI-CC2-LX: interQ')
    call mem_alloc(w1,w1size,'RI-CC2-LX work array 1')
    call mem_alloc(w2,w2size,'RI-CC2-LX work array 2')
    interQ = 0.0e0_realk
@@ -1130,14 +1134,20 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
    ! Get t1-fock matrix contribution F_ia
    ! ------------------------------------
    ! t1tmp[i,a] <= t1[a,i] (reordering)
-   call mem_alloc(t1tmp,no,nv)
+   call mem_alloc(interQ,nx,'RI-CC2-RHS: interQ')
+   call mem_alloc(t1tmp,no,nv,'RI-CC2-RHS: t1tmp')
    call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
    call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,RHS%p%p,w1,w2)
+   call mem_dealloc(interQ)
    call mem_dealloc(t1tmp)
 
+   ! scale RHS to get -2*F_ia
+   call tensor_scale(RHS,-2.0E0_realk)
 
 
-   ! get Yinter[Q;ci] = sum_dl heta[ci;dl] Bvo[Q;dl]^T
+
+
+   ! get Yinter[Q;ci] = sum_dl eta[ci;dl] Bvo[Q;dl]^T
    ! -------------------------------------------------
    ! FIXME: remove this dummy arrays
    call mem_alloc(dummy1,no,nv)
@@ -1203,8 +1213,8 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
       ! Get Bxa[Q,beta,a] (the canonical order is [Q,a,beta]; allocated inside)
       call get_Bxa_integral(nv,nb,nx,bd,bsta,Cv%p%p,create_VPQ,VPQ,Bxa,lsit)
       !
-      ! RHS[a;i] <= RHS[a;i] + Bxa[Q,beta;a]^T w1[Q,beta;i]
-      call dgemm('t','n',nv,no,nx*bd,1.0E0_realk,Bxa,nx*bd,w1,nx*bd,1.0E0_realk,RHS%p%p,nv)
+      ! RHS[a;i] <= RHS[a;i] - Bxa[Q,beta;a]^T w1[Q,beta;i]
+      call dgemm('t','n',nv,no,nx*bd,-1.0E0_realk,Bxa,nx*bd,w1,nx*bd,1.0E0_realk,RHS%p%p,nv)
 
       call mem_dealloc(Bxa)
 
@@ -1223,8 +1233,8 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
    ! w2[Q,~k,i] <= Boo[Q,i,~k] (reordering)
    call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
    !
-   ! sigma1[a;i] <= sigma1[a;i] - w1[~a;Q,k] w2[Q,~k,i]
-   call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,RHS%p%p,nv)
+   ! sigma1[a;i] <= sigma1[a;i] + w1[~a;Q,k] w2[Q,~k,i]
+   call dgemm('n','n',nv,no,nx*no,1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,RHS%p%p,nv)
 
 
 
@@ -1241,7 +1251,6 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
    call mem_dealloc(Bvo)
    call mem_dealloc(eocc)
    call mem_dealloc(evir)
-   call mem_dealloc(interQ)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
 
@@ -2114,6 +2123,7 @@ end subroutine get_sigmaI_left
 !   job=3: called from linear response to get I.1 part (from t2)
 !   job=4: called from linear response to get I.2 part (from b2) and Yinter
 !   job=5: Same as 4 but for left transformation (I part is done outside)
+!   job=6: Calculate Yinter for ground state multiplier's RHS
 !
 ! When called for left-transformation with job=1,3, fov contains trial vector 
 ! and is contracted with doubles GS amplitudes to form Cinter in vector array
@@ -2158,7 +2168,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
 
    !> local variables
    !  ---------------
-   real(realk) :: exc, ec1, ec2, div, extra
+   real(realk) :: exc, ec1, ec2, div, extra, factor
    integer :: i,j,a,b,ii,jj,kk, bd, p
    integer :: nbat, ibat, bsta, bend, pos1, pos2
    integer :: funit
@@ -2249,6 +2259,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
 
 
       extra = 0.0e0_realk
+      factor = 1.0e0_realk
       ! Get doubles amplitudes or excitation vector (in w2)
       ! ---------------------------------------------------
       !
@@ -2275,6 +2286,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
                      jj = i + (b-1)*bd + (j-1)*bd*nv + (a-1)*bd*nv*no 
 
                   case(6)
+                     factor = 2.0e0_realk
                      ii = i + (a-1)*bd + (j-1)*bd*nv + (b-1)*bd*nv*no 
                      jj = i + (b-1)*bd + (j-1)*bd*nv + (a-1)*bd*nv*no 
 
@@ -2286,7 +2298,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
 
                   ! Main doubles vector
                   ! -------------------
-                  w2(kk) = (2.0E0_realk*w1(ii) - w1(jj) + extra)/div
+                  w2(kk) = factor*(2.0E0_realk*w1(ii) - w1(jj) + extra)/div
 
 
                   ! Correlation energy (very expensive)
