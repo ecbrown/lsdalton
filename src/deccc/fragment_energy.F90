@@ -575,19 +575,19 @@ contains
        if(DECinfo%ccmodel == MODEL_CCSD)then
          if(pair) then
            ! Pair fragment
-           call pair_calculate_CCSDgradient_driver&
-                             &(Fragment1,Fragment2,MyFragment,t2occp,t2virtp,m2occ,m2virt,m1,&
-                                       &VOOO,VOVV,VOVOocc,VOVOvirt,grad)
-           call tensor_free(m2occ)
-           call tensor_free(m2virt) 
+           !call pair_calculate_CCSDgradient_driver&
+           !                  &(Fragment1,Fragment2,MyFragment,t2occp,t2virtp,m2occ,m2virt,m1,&
+           !                            &VOOO,VOVV,VOVOocc,VOVOvirt,grad)
+           !call tensor_free(m2occ)
+           !call tensor_free(m2virt) 
            
          else
            ! Atomic fragment
-           call single_calculate_CCSDgradient_driver&
-                             &(MyFragment,t2occp,t2virtp,m2occ,m2virt,m1,&
-                                       &VOOO,VOVV,VOVOocc,VOVOvirt,grad)
-           call tensor_free(m2occ)
-           call tensor_free(m2virt)
+           !call single_calculate_CCSDgradient_driver&
+           !                  &(MyFragment,t2occp,t2virtp,m2occ,m2virt,m1,&
+           !                            &VOOO,VOVV,VOVOocc,VOVOvirt,grad)
+           !call tensor_free(m2occ)
+           !call tensor_free(m2virt)
          endif
        endif
        if(DECinfo%ccmodel == MODEL_MP2.OR.DECinfo%ccmodel == MODEL_RIMP2)then
@@ -4308,6 +4308,7 @@ end subroutine AddF12CcouplingCorrection
 
 
   !> Purpose: For a given model, get the corresponding lagrangian fragment energy
+  !           return occupied energy if lagrangian is not available
   !> Author:  Pablo Baudin
   !> Date:    April 2015
   function get_lag_energy_fragopt(energies,ccmodel) result(Elag)
@@ -4324,13 +4325,13 @@ end subroutine AddF12CcouplingCorrection
     select case(ccmodel)
     case(MODEL_MP2)
        ! MP2
-       Elag = energies(FRAGMODEL_OCCMP2)
+       Elag = energies(FRAGMODEL_LAGMP2)
     case(MODEL_CC2)
        ! CC2
        Elag = energies(FRAGMODEL_OCCCC2)
     case(MODEL_RPA)
        ! RPA
-       Elag = energies(FRAGMODEL_OCCRPA)
+       Elag = energies(FRAGMODEL_LAGRPA)
     case(MODEL_SOSEX)
        ! RPA
        Elag = energies(FRAGMODEL_OCCSOS)
@@ -4342,10 +4343,10 @@ end subroutine AddF12CcouplingCorrection
        Elag = energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_OCCpT)
     case(MODEL_RIMP2)
        ! RI-MP2
-       Elag = energies(FRAGMODEL_OCCRIMP2)
+       Elag = energies(FRAGMODEL_LAGRIMP2)
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
-       Elag = energies(FRAGMODEL_OCCLSTHCRIMP2)
+       Elag = energies(FRAGMODEL_LAGLSTHCRIMP2)
     case(MODEL_LAOMP2)
        print*,'Laplace Transformed AO MP2 only implemented for *CC '
        call lsquit('Laplace Transformed AO MP2 only implemented for *CC ',-1)

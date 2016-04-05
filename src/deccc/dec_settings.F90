@@ -282,6 +282,10 @@ contains
           !> Do not calculate HF energy
           DECinfo%NOHFenergy=.true.           
 
+       case('.NODENSITY') 
+          !> Do not calculate HF energy
+          DECinfo%NoDensity=.true.           
+
        case('.ENFORCERESTART') 
           !> Enforce restart
           DECinfo%HFrestart=.true.           
@@ -307,6 +311,15 @@ contains
 
        case('.BG_MEMORY') 
           read(input,*) DECinfo%bg_memory           
+
+       case('.EARLYBACKGROUNDBUFFER')
+          DECinfo%EarlyBackgroundBuffer  = .true.
+
+       case('.MEMNOTINBACKGROUNDBUFFER')
+          read(input,*) DECinfo%MemNotInBackgroundBuffer
+
+       case('.ALLOCFULLINFOTENSORSONBACKGROUNDBUFFER')
+          DECinfo%AllocFullInfoTensorOnBG = .true.          
 
        case('.USE_SYS_MEM_INFO') 
           DECinfo%use_system_memory_info = .true.
@@ -417,6 +430,8 @@ contains
        case('.NOT_DISTRIBUTE_FULLINFO')
           DECinfo%force_distribution      = .true.
           DECinfo%distribute_fullmolecule = .false.
+       case('.DISTRIBUTE_BLOCKSIZE')
+          read(input,*) DECinfo%distribute_blocksize 
 
 
        !KEYWORDS RELATED TO FRAGMENT SPACES
@@ -609,6 +624,7 @@ contains
        case('.CCSDNODYNAMIC_LOAD');       DECinfo%dyn_load             = .false.  ! prevent dynamic load
        case('.CCMULTIPLIERS');            DECinfo%CCmultipliers        = .true.   ! solve the ccsd jacobian left equations in order to get the cc multipliers 
        case('.DEBUG_MULTIPLIERS_DIRECT'); DECinfo%simple_multipler_residual = .false. ! ?
+       case('.DEBUG_MULTIPLIERS_SIMPLE'); DECinfo%simple_multipler_residual = .true. ! ?
        case('.NO_MO_CCSD');               DECinfo%NO_MO_CCSD           = .true.  ! Do not use the MO-direct ccsd residual schemes
        case('.CCSDEXPL');                 DECinfo%ccsd_expl            = .true.  ! ?
        case('.CCSDFORCE_SCHEME');         DECinfo%force_scheme         = .true.  ! Force a specific scheme in ccsd [1-5]
@@ -1002,6 +1018,18 @@ contains
     ! -----------------------
     if( DECinfo%HFrestart .and. .not. access_stream )then
        call lsquit("ERROR(check_dec_input): .HFRESTART requires .ACCESS_STREAM in **GENERAL when doing HF",DECinfo%output)
+    endif
+
+    if( DECinfo%NoDensity )THEN
+       IF(.NOT.(DECinfo%HFrestart.or.DECinfo%DECrestart))then
+          call lsquit(".NODENSITY requires .RESTART or .HFRESTART",DECinfo%output)
+       ENDIF
+       IF(DECinfo%F12)then
+          call lsquit(".F12 does not work with .NODENSITY",DECinfo%output)
+       ENDIF
+       IF(DECinfo%gradient)then
+          call lsquit(".GRADIENT does not work with .NODENSITY",DECinfo%output)
+       ENDIF
     endif
 
     ! pair estimates check
@@ -1519,6 +1547,19 @@ contains
          call lsquit('RICCS model requires .NEXCIT under *CCRESPONSE',DECinfo%output)
       end if
     end if
+
+    IF(DECinfo%EarlyBackgroundBuffer)THEN
+       IF(.NOT.DECinfo%use_bg_buffer)THEN
+          call lsquit('EARLYBACKGROUNDBUFFER requires .BACKGROUND_BUFFER',-1)
+       ENDIF
+       IF(.NOT.(DECinfo%HFrestart.OR.DECinfo%DECrestart))THEN
+          !EARLYBACKGROUNDBUFFER requires .RESTART or .HFRESTART
+          !Otherwise you run the HF calculation with a background buffer 
+          !allocated, but not used
+          !atleast not used until the **DEC or **CC part
+          call lsquit('EARLYBACKGROUNDBUFFER requires .RESTART or .HFRESTART',-1)
+       ENDIF
+    ENDIF
 
   end subroutine check_dec_input
 

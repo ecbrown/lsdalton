@@ -1,0 +1,1027 @@
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton 1.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+     Who compiled             | simensr
+     Host                     | 1x-193-157-199-33.uio.no
+     System                   | Darwin-14.3.0
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | OFF
+     MPI                      | OFF
+     Fortran compiler         | /usr/local/bin/gfortran
+     Fortran compiler version | GNU Fortran (GCC) 5.0.0 20141012 (experimental)
+     C compiler               | /usr/local/bin/gcc
+     C compiler version       | gcc (GCC) 5.0.0 20141012 (experimental)
+     C++ compiler             | /usr/local/bin/g++
+     C++ compiler version     | g++ (GCC) 5.0.0 20141012 (experimental)
+     BLAS                     | /usr/lib/libblas.dylib
+     LAPACK                   | /usr/lib/liblapack.dylib
+     Static linking           | OFF
+     Last Git revision        | bba3dd988b3c9f574f78ca7e5748a27182aec84e
+     Git branch               | master
+     Configuration time       | 2016-04-01 10:06:16.966109
+  
+    The Functional chosen is a GGA type functional
+    The Functional chosen contains an exact exchange contribution
+    with the weight:  2.00000000E-01
+
+         Start simulation
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    BASIS                                   
+    6-31G Aux=df-def2 ADMM=3-21G            
+    MB08-165 structure number 005, taken fro
+    http://www.thch.uni-bonn.de/tc/index.php
+    Atomtypes=8                                                                                                             
+    Charge=4.0 Atoms=1                                                                                                      
+    be      0.46390333200823     -0.86176722707795      -1.26680795417119                                                   
+    Charge=1.0 Atoms=1                                                                                                      
+    h      -0.77201018573507     3.98159281752211      5.33181556318676                                                     
+    Charge=7.0 Atoms=1                                                                                                      
+    n      0.38495326403307     -1.37274162810391      1.54052965630575                                                     
+    Charge=1.0 Atoms=1                                                                                                      
+    h      0.75758599598831     -3.06479107775634      2.36481452399450                                                     
+    Charge=1.0 Atoms=1                                                                                                      
+    h      0.62419224445311     3.78759060717877      5.14309125956155                                                      
+    Charge=17.0 Atoms=1                                                                                                     
+    cl      0.56117274968585     -0.24445529163193      -4.66823594462250                                                   
+    Charge=1.0 Atoms=1                                                                                                      
+    h      -0.05096464770494     -0.07084409448719      2.88155021302387                                                    
+    Charge=1.0 Atoms=1                                                                                                      
+    h      -1.96883275272858     -2.15458410564359      -11.32675731727876                                                  
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **GENERAL
+    .TIME
+    **INTEGRALS
+    .DENSFIT
+    .ADMM2
+    .ADMM-FUNC
+    KT3X
+    **WAVE FUNCTIONS
+    .DFT
+    B3LYP
+    *DFT INPUT
+    .GRID1
+    *DENSOPT
+    .VanLenthe
+    .RH
+    .DIIS
+    TIGHT
+    .START
+    ATOMS
+    *END OF INPUT
+ 
+ 
+                      
+    Atoms and basis sets
+      Total number of atoms        :      8
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 be     4.000 6-31G                     22        9 [10s4p|3s2p]                                 
+          2 h      1.000 6-31G                      4        2 [4s|2s]                                      
+          3 n      7.000 6-31G                     22        9 [10s4p|3s2p]                                 
+          4 h      1.000 6-31G                      4        2 [4s|2s]                                      
+          5 h      1.000 6-31G                      4        2 [4s|2s]                                      
+          6 cl    17.000 6-31G                     46       13 [16s10p|4s3p]                                
+          7 h      1.000 6-31G                      4        2 [4s|2s]                                      
+          8 h      1.000 6-31G                      4        2 [4s|2s]                                      
+    ---------------------------------------------------------------------
+    total         33                              110       41
+    ---------------------------------------------------------------------
+                      
+                      
+    Atoms and basis sets
+      Total number of atoms        :      8
+      THE  AUXILIARY is on R =   2
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 be     4.000 df-def2                   65       51 [10s7p4d2f|7s5p3d2f]                         
+          2 h      1.000 df-def2                   20       18 [4s2p2d|2s2p2d]                              
+          3 n      7.000 df-def2                   97       77 [14s10p6d2f1g|10s8p4d2f1g]                   
+          4 h      1.000 df-def2                   20       18 [4s2p2d|2s2p2d]                              
+          5 h      1.000 df-def2                   20       18 [4s2p2d|2s2p2d]                              
+          6 cl    17.000 df-def2                  139      128 [16s12p10d4f1g|13s11p9d4f1g]                 
+          7 h      1.000 df-def2                   20       18 [4s2p2d|2s2p2d]                              
+          8 h      1.000 df-def2                   20       18 [4s2p2d|2s2p2d]                              
+    ---------------------------------------------------------------------
+    total         33                              401      346
+    ---------------------------------------------------------------------
+                      
+                      
+    Atoms and basis sets
+      Total number of atoms        :      8
+      THE  ADMM      is on R =   7
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 be     4.000 3-21G                     15        9 [6s3p|3s2p]                                  
+          2 h      1.000 3-21G                      3        2 [3s|2s]                                      
+          3 n      7.000 3-21G                     15        9 [6s3p|3s2p]                                  
+          4 h      1.000 3-21G                      3        2 [3s|2s]                                      
+          5 h      1.000 3-21G                      3        2 [3s|2s]                                      
+          6 cl    17.000 3-21G                     27       13 [9s6p|4s3p]                                  
+          7 h      1.000 3-21G                      3        2 [3s|2s]                                      
+          8 h      1.000 3-21G                      3        2 [3s|2s]                                      
+    ---------------------------------------------------------------------
+    total         33                               72       41
+    ---------------------------------------------------------------------
+                      
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       41
+      Auxiliary basisfunctions           :      346
+      ADMM basisfunctions                :       41
+      Primitive Regular basisfunctions   :      110
+      Primitive Auxiliary basisfunctions :      401
+      Primitive ADMM basisfunctions      :       72
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is a Single core calculation. (no OpenMP)
+    This is a serial calculation (no MPI)
+    The Functional chosen is a GGA type functional
+    The Functional chosen contains a exact exchange contribution
+    with the weight:  2.00000000E-01
+     
+    The Exchange-Correlation Grid specifications:
+    Radial Quadrature : Treutler-Ahlrichs M4-T2 scheme
+                        (J. Chem. Phys. (1995) 102, 346).
+                        Implies also that the angular integration quality becomes Z-dependant
+    Space partitioning: Becke partitioning scheme with atomic size correction
+                        J. Chem. Phys. (1988) vol 88 page 2547
+                        Combined with a blockwise handling of grid points
+                        J. Chem. Phys. (2004) vol 121, page 2915.
+                        Useful for large molecules.
+
+    We use grid pruning according to Mol. Phys. (1993) vol 78 page 997
+
+     DFT LSint Radial integration threshold:   0.1000D-04
+     DFT LSint integration order range     :   [  5:  17]
+     Hardness of the partioning function   :   3
+     DFT LSint screening thresholds        :   0.10D-08   0.20D-09   0.20D-11
+     Threshold for number of electrons     :   0.10D-02
+     The Exact Exchange Factor             : 0.2000D+00
+
+    Density subspace min. method    : DIIS                    
+    Density optimization            : Diagonalization                    
+     with Van Lenthe fixed level shifts      
+
+    Maximum size of Fock/density queue in averaging:    7
+
+    WARNING WARNING WARNING spin check commented out!!! /Stinne
+
+
+    --------------------------
+    <Unrestricted calculation>
+    --------------------------
+    ALPHA spin occupancy =    16
+    BETA  spin occupancy =    17
+
+ 
+    Matrix type: mtype_unres_dense
+
+    Convergence threshold for gradient        :   0.10E-03
+     
+    We perform the calculation in the Grand Canonical basis
+    (see PCCP 2009, 11, 5805-5813)
+    To use the standard input basis use .NOGCBASIS
+ 
+    Since the input basis set is a segmented contracted basis we
+    perform the integral evaluation in the more efficient
+    standard input basis and then transform to the Grand 
+    Canonical basis, which is general contracted.
+    You can force the integral evaluation in Grand 
+    Canonical basis by using the keyword
+    .NOGCINTEGRALTRANSFORM
+     
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
+    The SCF Convergence Criteria is applied to the gradnorm in AO basis
+
+    End of configuration!
+
+    >>>  CPU Time used in *INPUT is   0.01 seconds
+    >>> wall Time used in *INPUT is   0.03 seconds
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on 6-31G Charge   4
+    ================================================
+  
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.01 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    This is an OpenMP Gridgeneration calculation using  1 threads.
+    Total Number of grid points:        1826
+    >>>  CPU Time used in Boxify is   0.00 seconds
+    >>> wall Time used in Boxify is   0.00 seconds
+
+    Max allocated memory, Grid                  156.645 kB
+
+    >>>  CPU Time used in gridgeneration2 is   0.00 seconds
+    >>> wall Time used in gridgeneration2 is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1    -14.4489504371    0.00000000000    0.00      0.00000    0.00    0.0000000    5.514E-01 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.01 seconds
+      2    -14.6536256686   -0.20467523148    0.00      0.00000    0.00    0.0000000    3.136E-02 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.01 seconds
+      3    -14.6540300574   -0.00040438881   -1.00      0.00000    0.00    0.0000000    1.207E-03 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.01 seconds
+      4    -14.6540307883   -0.00000073084   -1.00      0.00000    0.00    0.0000000    3.342E-05 ###
+
+    Level 1 atomic calculation on 6-31G Charge   1
+    ================================================
+  
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    This is an OpenMP Gridgeneration calculation using  1 threads.
+    Total Number of grid points:         808
+    >>>  CPU Time used in Boxify is   0.00 seconds
+    >>> wall Time used in Boxify is   0.00 seconds
+
+    Max allocated memory, Grid                   96.355 kB
+
+    >>>  CPU Time used in gridgeneration2 is   0.00 seconds
+    >>> wall Time used in gridgeneration2 is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.00 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.00 seconds
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1     -0.4388686833    0.00000000000    0.00      0.00000    0.00    0.0000000    8.352E-02 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.00 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.00 seconds
+      2     -0.4403039204   -0.00143523709    0.00      0.00000    0.00    0.0000000    6.992E-03 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.00 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.00 seconds
+      3     -0.4403141064   -0.00001018598   -1.00      0.00000    0.00    0.0000000    3.227E-05 ###
+
+    Level 1 atomic calculation on 6-31G Charge   7
+    ================================================
+  
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    This is an OpenMP Gridgeneration calculation using  1 threads.
+    Total Number of grid points:        1826
+    >>>  CPU Time used in Boxify is   0.00 seconds
+    >>> wall Time used in Boxify is   0.00 seconds
+
+    Max allocated memory, Grid                  156.645 kB
+
+    >>>  CPU Time used in gridgeneration2 is   0.00 seconds
+    >>> wall Time used in gridgeneration2 is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.01 seconds
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1    -52.6557318403    0.00000000000    0.00      0.00000    0.00    0.0000000    2.901E+00 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.01 seconds
+      2    -53.6759556961   -1.02022385573    0.00      0.00000    0.00    0.0000000    2.523E+00 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.01 seconds
+      3    -54.3566352930   -0.68067959696   -1.00      0.00000    0.00    0.0000000    1.998E-01 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.01 seconds
+      4    -54.3606514836   -0.00401619058   -1.00      0.00000    0.00    0.0000000    1.295E-03 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.01 seconds
+      5    -54.3606516718   -0.00000018818   -1.00      0.00000    0.00    0.0000000    6.538E-04 ###
+
+    Level 1 atomic calculation on 6-31G Charge  17
+    ================================================
+  
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in st-Kbuild is   0.01 seconds
+    >>> wall Time used in st-Kbuild is   0.01 seconds
+    This is an OpenMP Gridgeneration calculation using  1 threads.
+    Total Number of grid points:        2028
+    >>>  CPU Time used in Boxify is   0.00 seconds
+    >>> wall Time used in Boxify is   0.00 seconds
+
+    Max allocated memory, Grid                  169.270 kB
+
+    >>>  CPU Time used in gridgeneration2 is   0.00 seconds
+    >>> wall Time used in gridgeneration2 is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.01 seconds
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1   -457.9439674782    0.00000000000    0.00      0.00000    0.00    0.0000000    2.562E+00 ###
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in st-Kbuild is   0.01 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.01 seconds
+      2   -459.3394093384   -1.39544186014    0.00      0.00000    0.00    0.0000000    2.478E+00 ###
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.01 seconds
+      3   -460.0210044798   -0.68159514140   -1.00      0.00000    0.00    0.0000000    1.333E-01 ###
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.01 seconds
+      4   -460.0227338461   -0.00172936630   -1.00      0.00000    0.00    0.0000000    1.526E-02 ###
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.01 seconds
+      5   -460.0227624407   -0.00002859460   -1.00      0.00000    0.00    0.0000000    5.523E-04 ###
+ 
+    Matrix type: mtype_unres_dense
+    >>>  CPU Time used in *ATOM is   0.24 seconds
+    >>> wall Time used in *ATOM is   0.27 seconds
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>>  CPU Time used in II_precalc_ScreenMat is   0.06 seconds
+    >>> wall Time used in II_precalc_ScreenMat is   0.06 seconds
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in *S is   0.00 seconds
+    >>> wall Time used in *S is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.01 seconds
+    >>> wall Time used in NucElec is   0.01 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in *H1 is   0.01 seconds
+    >>> wall Time used in *H1 is   0.01 seconds
+
+    First density: Atoms in molecule guess
+
+    >>>  CPU Time used in GALPHA is   0.32 seconds
+    >>> wall Time used in GALPHA is   0.38 seconds
+    >>>  CPU Time used in ALBE is   0.02 seconds
+    >>> wall Time used in ALBE is   0.02 seconds
+    >>>  CPU Time used in LINSOL is   0.00 seconds
+    >>> wall Time used in LINSOL is   0.00 seconds
+    >>>  CPU Time used in FIT-J is   0.02 seconds
+    >>> wall Time used in FIT-J is   0.02 seconds
+    >>>  CPU Time used in dfJ-Jengine is   0.05 seconds
+    >>> wall Time used in dfJ-Jengine is   0.05 seconds
+ The Coulomb energy contribution    308.86037266592643     
+    >>>  CPU Time used in AUX-IN is   0.01 seconds
+    >>> wall Time used in AUX-IN is   0.01 seconds
+    >>>  CPU Time used in CS08_INPUT-Mole is   0.02 seconds
+    >>> wall Time used in CS08_INPUT-Mole is   0.02 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.14 seconds
+    >>>  CPU Time used in AUX-EX is   0.13 seconds
+    >>> wall Time used in AUX-EX is   0.14 seconds
+    The Functional chosen is a GGA type functional
+    This is an OpenMP Gridgeneration calculation using  1 threads.
+    Total Number of grid points:        9720
+    >>>  CPU Time used in Boxify is   0.00 seconds
+    >>> wall Time used in Boxify is   0.00 seconds
+
+    Max allocated memory, Grid                  823.449 kB
+
+    >>>  CPU Time used in gridgeneration2 is   0.01 seconds
+    >>> wall Time used in gridgeneration2 is   0.01 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.09 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.09 seconds
+    The Functional chosen is a GGA type functional
+    >>>  CPU Time used in ADMM is   0.23 seconds
+    >>> wall Time used in ADMM is   0.24 seconds
+ ADMM exchange energy contribution:    65.855825334830044     
+ ADMM EdXC:    8.4975767152002586     
+ ADMM exchange energy contribution:   -7.6256169075666094     
+    This is an OpenMP Gridgeneration calculation using  1 threads.
+    Total Number of grid points:        9720
+    >>>  CPU Time used in Boxify is   0.00 seconds
+    >>> wall Time used in Boxify is   0.00 seconds
+
+    Max allocated memory, Grid                  823.449 kB
+
+    >>>  CPU Time used in gridgeneration2 is   0.01 seconds
+    >>> wall Time used in gridgeneration2 is   0.01 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.13 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.13 seconds
+    Iteration 0 energy:     -532.521503683066
+ 
+    >>>  CPU Time used in *START is   0.42 seconds
+    >>> wall Time used in *START is   0.42 seconds
+ FALLBACK: open shell currently works only with cholesky decomposition
+ - Ask Dr. Jansik to fix it for Lowdin!
+    Preparing to do cholesky decomposition...
+    >>>  CPU Time used in CHOLDC is   0.00 seconds
+    >>> wall Time used in CHOLDC is   0.00 seconds
+  
+ smallest accepted overlap:  0.97499999999999998     
+ maximum accepted ratio in dorth:   2.9999999999999999E-002
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+    >>>  CPU Time used in INIT SCF is   0.00 seconds
+    >>> wall Time used in INIT SCF is   0.00 seconds
+    >>>  CPU Time used in GALPHA is   0.76 seconds
+    >>> wall Time used in GALPHA is   0.81 seconds
+    >>>  CPU Time used in ALBE is   0.00 seconds
+    >>> wall Time used in ALBE is   0.00 seconds
+    >>>  CPU Time used in LINSOL is   0.00 seconds
+    >>> wall Time used in LINSOL is   0.00 seconds
+    >>>  CPU Time used in FIT-J is   0.02 seconds
+    >>> wall Time used in FIT-J is   0.02 seconds
+    >>>  CPU Time used in dfJ-Jengine is   0.04 seconds
+    >>> wall Time used in dfJ-Jengine is   0.04 seconds
+ The Coulomb energy contribution    316.47848880074093     
+    >>>  CPU Time used in AUX-IN is   0.00 seconds
+    >>> wall Time used in AUX-IN is   0.00 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.12 seconds
+    >>> wall Time used in LINK-Kbuild is   0.12 seconds
+    >>>  CPU Time used in AUX-EX is   0.12 seconds
+    >>> wall Time used in AUX-EX is   0.12 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.09 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.09 seconds
+    >>>  CPU Time used in ADMM is   0.21 seconds
+    >>> wall Time used in ADMM is   0.21 seconds
+ ADMM exchange energy contribution:    65.676742892884548     
+ ADMM EdXC:    8.6793368845075065     
+ ADMM exchange energy contribution:   -7.8046993495121342     
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>>  CPU Time used in FCK_FO is   0.40 seconds
+    >>> wall Time used in FCK_FO is   0.40 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1   -532.3959089128    0.00000000000    0.00      0.00000    0.00    0.0000000    4.358E+00 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ diag%cfg_lshift:           5
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.40 seconds
+    >>> wall Time used in SCF iteration is   0.40 seconds
+    >>>  CPU Time used in GALPHA is   1.15 seconds
+    >>> wall Time used in GALPHA is   1.21 seconds
+    >>>  CPU Time used in ALBE is   0.00 seconds
+    >>> wall Time used in ALBE is   0.00 seconds
+    >>>  CPU Time used in LINSOL is   0.00 seconds
+    >>> wall Time used in LINSOL is   0.00 seconds
+    >>>  CPU Time used in FIT-J is   0.02 seconds
+    >>> wall Time used in FIT-J is   0.02 seconds
+    >>>  CPU Time used in dfJ-Jengine is   0.04 seconds
+    >>> wall Time used in dfJ-Jengine is   0.04 seconds
+ The Coulomb energy contribution    307.32092136882500     
+    >>>  CPU Time used in AUX-IN is   0.00 seconds
+    >>> wall Time used in AUX-IN is   0.00 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
+    >>> wall Time used in LINK-Kbuild is   0.11 seconds
+    >>>  CPU Time used in AUX-EX is   0.11 seconds
+    >>> wall Time used in AUX-EX is   0.11 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.08 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.08 seconds
+    >>>  CPU Time used in ADMM is   0.19 seconds
+    >>> wall Time used in ADMM is   0.19 seconds
+ ADMM exchange energy contribution:    65.879893535604353     
+ ADMM EdXC:    8.4759703746882007     
+ ADMM exchange energy contribution:   -7.6015487067925278     
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>>  CPU Time used in FCK_FO is   0.38 seconds
+    >>> wall Time used in FCK_FO is   0.38 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      2   -532.0952013698    0.30070754306    0.00      0.00000    0.00    0.0000000    7.309E+00 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ diag%cfg_lshift:           5
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.38 seconds
+    >>> wall Time used in SCF iteration is   0.38 seconds
+    >>>  CPU Time used in GALPHA is   1.53 seconds
+    >>> wall Time used in GALPHA is   1.59 seconds
+    >>>  CPU Time used in ALBE is   0.00 seconds
+    >>> wall Time used in ALBE is   0.00 seconds
+    >>>  CPU Time used in LINSOL is   0.00 seconds
+    >>> wall Time used in LINSOL is   0.00 seconds
+    >>>  CPU Time used in FIT-J is   0.02 seconds
+    >>> wall Time used in FIT-J is   0.02 seconds
+    >>>  CPU Time used in dfJ-Jengine is   0.04 seconds
+    >>> wall Time used in dfJ-Jengine is   0.04 seconds
+ The Coulomb energy contribution    312.03934331696837     
+    >>>  CPU Time used in AUX-IN is   0.00 seconds
+    >>> wall Time used in AUX-IN is   0.00 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.12 seconds
+    >>> wall Time used in LINK-Kbuild is   0.12 seconds
+    >>>  CPU Time used in AUX-EX is   0.12 seconds
+    >>> wall Time used in AUX-EX is   0.12 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.08 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.08 seconds
+    >>>  CPU Time used in ADMM is   0.20 seconds
+    >>> wall Time used in ADMM is   0.20 seconds
+ ADMM exchange energy contribution:    65.764187884080187     
+ ADMM EdXC:    8.5909781623222532     
+ ADMM exchange energy contribution:   -7.7172543583162678     
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>>  CPU Time used in FCK_FO is   0.38 seconds
+    >>> wall Time used in FCK_FO is   0.38 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      3   -532.5475763680   -0.45237499818   -1.00      0.00000    0.00    0.0000000    4.616E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ diag%cfg_lshift:           5
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.39 seconds
+    >>> wall Time used in SCF iteration is   0.38 seconds
+    >>>  CPU Time used in GALPHA is   1.92 seconds
+    >>> wall Time used in GALPHA is   1.98 seconds
+    >>>  CPU Time used in ALBE is   0.00 seconds
+    >>> wall Time used in ALBE is   0.00 seconds
+    >>>  CPU Time used in LINSOL is   0.00 seconds
+    >>> wall Time used in LINSOL is   0.00 seconds
+    >>>  CPU Time used in FIT-J is   0.02 seconds
+    >>> wall Time used in FIT-J is   0.02 seconds
+    >>>  CPU Time used in dfJ-Jengine is   0.05 seconds
+    >>> wall Time used in dfJ-Jengine is   0.05 seconds
+ The Coulomb energy contribution    312.74662463215697     
+    >>>  CPU Time used in AUX-IN is   0.00 seconds
+    >>> wall Time used in AUX-IN is   0.00 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
+    >>> wall Time used in LINK-Kbuild is   0.11 seconds
+    >>>  CPU Time used in AUX-EX is   0.11 seconds
+    >>> wall Time used in AUX-EX is   0.11 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.08 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.08 seconds
+    >>>  CPU Time used in ADMM is   0.19 seconds
+    >>> wall Time used in ADMM is   0.19 seconds
+ ADMM exchange energy contribution:    65.756722566636938     
+ ADMM EdXC:    8.5987995030973607     
+ ADMM exchange energy contribution:   -7.7247196757597294     
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>>  CPU Time used in FCK_FO is   0.38 seconds
+    >>> wall Time used in FCK_FO is   0.38 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      4   -532.5500408819   -0.00246451393   -1.00      0.00000    0.00    0.0000000    1.709E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ diag%cfg_lshift:           5
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.38 seconds
+    >>> wall Time used in SCF iteration is   0.38 seconds
+    >>>  CPU Time used in GALPHA is   2.30 seconds
+    >>> wall Time used in GALPHA is   2.36 seconds
+    >>>  CPU Time used in ALBE is   0.00 seconds
+    >>> wall Time used in ALBE is   0.00 seconds
+    >>>  CPU Time used in LINSOL is   0.00 seconds
+    >>> wall Time used in LINSOL is   0.00 seconds
+    >>>  CPU Time used in FIT-J is   0.02 seconds
+    >>> wall Time used in FIT-J is   0.02 seconds
+    >>>  CPU Time used in dfJ-Jengine is   0.04 seconds
+    >>> wall Time used in dfJ-Jengine is   0.04 seconds
+ The Coulomb energy contribution    312.43475403832417     
+    >>>  CPU Time used in AUX-IN is   0.00 seconds
+    >>> wall Time used in AUX-IN is   0.00 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.12 seconds
+    >>> wall Time used in LINK-Kbuild is   0.12 seconds
+    >>>  CPU Time used in AUX-EX is   0.12 seconds
+    >>> wall Time used in AUX-EX is   0.12 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.08 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.08 seconds
+    >>>  CPU Time used in ADMM is   0.20 seconds
+    >>> wall Time used in ADMM is   0.20 seconds
+ ADMM exchange energy contribution:    65.761737232200034     
+ ADMM EdXC:    8.5938112787747905     
+ ADMM exchange energy contribution:   -7.7197050101964351     
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>>  CPU Time used in FCK_FO is   0.39 seconds
+    >>> wall Time used in FCK_FO is   0.39 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      5   -532.5504691149   -0.00042823301   -1.00      0.00000    0.00    0.0000000    1.618E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ diag%cfg_lshift:           5
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.39 seconds
+    >>> wall Time used in SCF iteration is   0.39 seconds
+    >>>  CPU Time used in GALPHA is   2.69 seconds
+    >>> wall Time used in GALPHA is   2.74 seconds
+    >>>  CPU Time used in ALBE is   0.00 seconds
+    >>> wall Time used in ALBE is   0.00 seconds
+    >>>  CPU Time used in LINSOL is   0.00 seconds
+    >>> wall Time used in LINSOL is   0.00 seconds
+    >>>  CPU Time used in FIT-J is   0.02 seconds
+    >>> wall Time used in FIT-J is   0.02 seconds
+    >>>  CPU Time used in dfJ-Jengine is   0.04 seconds
+    >>> wall Time used in dfJ-Jengine is   0.04 seconds
+ The Coulomb energy contribution    312.44147728316500     
+    >>>  CPU Time used in AUX-IN is   0.00 seconds
+    >>> wall Time used in AUX-IN is   0.00 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
+    >>> wall Time used in LINK-Kbuild is   0.11 seconds
+    >>>  CPU Time used in AUX-EX is   0.11 seconds
+    >>> wall Time used in AUX-EX is   0.11 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.08 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.08 seconds
+    >>>  CPU Time used in ADMM is   0.20 seconds
+    >>> wall Time used in ADMM is   0.19 seconds
+ ADMM exchange energy contribution:    65.761481466464915     
+ ADMM EdXC:    8.5940397557094297     
+ ADMM exchange energy contribution:   -7.7199607759316677     
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>>  CPU Time used in FCK_FO is   0.38 seconds
+    >>> wall Time used in FCK_FO is   0.38 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      6   -532.5504745976   -0.00000548267   -1.00      0.00000    0.00    0.0000000    4.304E-03 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ diag%cfg_lshift:           5
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.38 seconds
+    >>> wall Time used in SCF iteration is   0.38 seconds
+    >>>  CPU Time used in GALPHA is   3.06 seconds
+    >>> wall Time used in GALPHA is   3.12 seconds
+    >>>  CPU Time used in ALBE is   0.00 seconds
+    >>> wall Time used in ALBE is   0.00 seconds
+    >>>  CPU Time used in LINSOL is   0.00 seconds
+    >>> wall Time used in LINSOL is   0.00 seconds
+    >>>  CPU Time used in FIT-J is   0.02 seconds
+    >>> wall Time used in FIT-J is   0.02 seconds
+    >>>  CPU Time used in dfJ-Jengine is   0.04 seconds
+    >>> wall Time used in dfJ-Jengine is   0.04 seconds
+ The Coulomb energy contribution    312.44236535531400     
+    >>>  CPU Time used in AUX-IN is   0.00 seconds
+    >>> wall Time used in AUX-IN is   0.00 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.12 seconds
+    >>> wall Time used in LINK-Kbuild is   0.12 seconds
+    >>>  CPU Time used in AUX-EX is   0.12 seconds
+    >>> wall Time used in AUX-EX is   0.12 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.08 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.08 seconds
+    >>>  CPU Time used in ADMM is   0.20 seconds
+    >>> wall Time used in ADMM is   0.20 seconds
+ ADMM exchange energy contribution:    65.761470244764297     
+ ADMM EdXC:    8.5940571212168546     
+ ADMM exchange energy contribution:   -7.7199719976324559     
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>>  CPU Time used in FCK_FO is   0.39 seconds
+    >>> wall Time used in FCK_FO is   0.39 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      7   -532.5504748232   -0.00000022565   -1.00      0.00000    0.00    0.0000000    7.851E-04 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ diag%cfg_lshift:           5
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.39 seconds
+    >>> wall Time used in SCF iteration is   0.39 seconds
+    >>>  CPU Time used in GALPHA is   3.45 seconds
+    >>> wall Time used in GALPHA is   3.51 seconds
+    >>>  CPU Time used in ALBE is   0.00 seconds
+    >>> wall Time used in ALBE is   0.00 seconds
+    >>>  CPU Time used in LINSOL is   0.00 seconds
+    >>> wall Time used in LINSOL is   0.00 seconds
+    >>>  CPU Time used in FIT-J is   0.02 seconds
+    >>> wall Time used in FIT-J is   0.02 seconds
+    >>>  CPU Time used in dfJ-Jengine is   0.05 seconds
+    >>> wall Time used in dfJ-Jengine is   0.05 seconds
+ The Coulomb energy contribution    312.44285014900112     
+    >>>  CPU Time used in AUX-IN is   0.00 seconds
+    >>> wall Time used in AUX-IN is   0.00 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
+    >>> wall Time used in LINK-Kbuild is   0.11 seconds
+    >>>  CPU Time used in AUX-EX is   0.11 seconds
+    >>> wall Time used in AUX-EX is   0.11 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.08 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.08 seconds
+    >>>  CPU Time used in ADMM is   0.20 seconds
+    >>> wall Time used in ADMM is   0.20 seconds
+ ADMM exchange energy contribution:    65.761457117601338     
+ ADMM EdXC:    8.5940698068869992     
+ ADMM exchange energy contribution:   -7.7199851247954712     
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.14 seconds
+    >>>  CPU Time used in FCK_FO is   0.39 seconds
+    >>> wall Time used in FCK_FO is   0.39 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      8   -532.5504748289   -0.00000000567   -1.00      0.00000    0.00    0.0000000    3.985E-05 ###
+    SCF converged in      8 iterations
+    >>>  CPU Time used in SCF iterations is   3.08 seconds
+    >>> wall Time used in SCF iterations is   3.08 seconds
+
+    Total no. of matmuls in SCF optimization:        231
+
+    Number of occupied alpha orbitals:      16
+    Number of occupied beta orbitals:       17
+
+    Number of virtual alpha orbitals:      25
+    Number of virtual beta orbitals:       24
+
+    Number of occupied alpha orbital energies to be found:       1
+    Number of occupied beta orbital energies to be found:        1
+
+    Number of virtual alpha orbital energies to be found:       1
+    Number of virtual beta orbital energies to be found:        1
+
+
+Calculation of alpha occupied orbital energies converged in    14 iterations!
+
+Calculation of beta occupied orbital energies converged in    16 iterations!
+
+Calculation of alpha virtual orbital energies converged in     8 iterations!
+
+Calculation of beta virtual orbital energies converged in     9 iterations!
+
+    E(LUMO), alpha:                         -0.027741 au
+   -E(HOMO), alpha:                         -0.255499 au
+   -------------------------------------
+    "Alpha" HOMO-LUMO Gap (iteratively):     0.227758 au
+
+
+    E(LUMO), beta:                           0.015551 au
+   -E(HOMO), beta:                          -0.255488 au
+   -------------------------------------
+    "Beta" HOMO-LUMO Gap (iteratively):      0.271040 au
+
+
+    E(LUMO):                                -0.027741 au
+   -E(HOMO):                                -0.255488 au
+   -------------------------------------
+    "Overall" HOMO-LUMO Gap (iteratively):   0.227747 au
+
+    >>>  CPU Time used in HL GAP is   0.36 seconds
+    >>> wall Time used in HL GAP is   0.36 seconds
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2    0.30070754306    0.0000    0.0000    0.0000000
+      3   -0.45237499818   -1.0000    0.0000    0.0000000
+      4   -0.00246451393   -1.0000    0.0000    0.0000000
+      5   -0.00042823301   -1.0000    0.0000    0.0000000
+      6   -0.00000548267   -1.0000    0.0000    0.0000000
+      7   -0.00000022565   -1.0000    0.0000    0.0000000
+      8   -0.00000000567   -1.0000    0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 AO Gradient norm
+    ======================================================================
+        1          -532.39590891283705786918      0.435846239215650D+01
+        2          -532.09520136977607762674      0.730852587538060D+01
+        3          -532.54757636795579855971      0.461622205305494D+00
+        4          -532.55004088188820787764      0.170941822146000D+00
+        5          -532.55046911489353078650      0.161792451497013D-01
+        6          -532.55047459756838179601      0.430370866619083D-02
+        7          -532.55047482321617735579      0.785135903719810D-03
+        8          -532.55047482888267040835      0.398479620317593D-04
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final DFT energy:                     -532.550474828883
+          Nuclear repulsion:                      73.481442242397
+          Electronic energy:                    -606.031917071279
+
+    Total no. of matmuls used:                       239
+    Total no. of Fock/KS matrix evaluations:           9
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                         14.624 MB
+      Max allocated memory, type(matrix)                   4.816 MB
+      Max allocated memory, real(realk)                   14.390 MB
+      Max allocated memory, integer                      119.926 kB
+      Max allocated memory, logical                        1.952 kB
+      Max allocated memory, character                      7.296 kB
+      Max allocated memory, AOBATCH                      347.136 kB
+      Max allocated memory, ODBATCH                       31.416 kB
+      Max allocated memory, LSAOTENSOR                    38.912 kB
+      Max allocated memory, SLSAOTENSOR                   50.048 kB
+      Max allocated memory, ATOMTYPEITEM                 612.224 kB
+      Max allocated memory, ATOMITEM                       4.608 kB
+      Max allocated memory, LSMATRIX                      45.024 kB
+      Max allocated memory, OverlapT                     477.120 kB
+      Max allocated memory, linkshell                      8.144 kB
+      Max allocated memory, integrand                    258.048 kB
+      Max allocated memory, integralitem                  13.271 MB
+      Max allocated memory, IntWork                       97.864 kB
+      Max allocated memory, Overlap                        3.359 MB
+      Max allocated memory, ODitem                        22.848 kB
+      Max allocated memory, LStensor                       1.051 MB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+
+    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    This is a non MPI calculation so naturally no memory is allocated on slaves!
+    >>>  CPU Time used in LSDALTON is   4.17 seconds
+    >>> wall Time used in LSDALTON is   4.23 seconds
+
+    End simulation

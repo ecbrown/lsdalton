@@ -915,6 +915,7 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
 #ifdef VAR_ICHOR
   use IchorSaveGabMod
 #endif
+  use infpar_module
   use lsmpi_typeParam,only: NullifyMPIbuffers
   implicit none
   logical, intent(inout)     :: OnMaster
@@ -941,6 +942,7 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
 
   call init_globalmemvar  !initialize the global memory counters
   call NullifyMPIbuffers  !initialize the MPI buffers
+  call init_infpar
   call set_matrix_default !initialize global matrix counters
   call init_rsp_util      !initialize response util module
   call lstmem_init

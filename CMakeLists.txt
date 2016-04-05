@@ -47,6 +47,7 @@ option(ENABLE_CODE_COVERAGE  "Enable code coverage"                             
 option(ENABLE_MPI            "Enable MPI parallelization"                       OFF)
 option(USE_MPIF_H            "Use mpif.h for MPI binding"                       OFF)
 option(ENABLE_OMP            "Enable OpenMP parallelization"                    OFF)
+option(ENABLE_LSLIB          "Enable liblsdalton for external linking"          OFF)
 option(ENABLE_STATIC_LINKING "Enable static libraries linking"                  OFF)
 option(ENABLE_GEN1INT        "Enable Gen1Int library"                           OFF)
 option(ENABLE_PELIB          "Enable Polarizable Embedding (PE) library"        ON)

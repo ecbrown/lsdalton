@@ -55,7 +55,9 @@ module decmpi_module
        & mpi_dec_fullinfo_master_to_slaves_precursor,&
        & wake_slaves_for_simple_mo,&
        & get_slaves_to_simple_par_mp2_res,&
-       & check_job, mpi_communicate_MyFragment_f12
+       & get_slaves_ccsd_multipliers_parallel,&
+       & check_job, &
+       & mpi_communicate_MyFragment_f12
 #else
 public :: check_job
 #endif
@@ -738,7 +740,7 @@ contains
     !> Full molecule structure (MO coeffecients, Fock matrix etc.)
     !> Intent(in) for main master, intent(out) for local masters
     type(fullmolecule),intent(inout) :: MyMolecule
-    logical :: gm,assohjccAO
+    logical :: gm,assohjccAO,use_bg
     integer(kind=ls_mpik) :: master
     integer :: natoms2, dummy
     integer :: Co_addr(infpar%nodtot)
@@ -748,6 +750,7 @@ contains
     integer :: vvfock_addr(infpar%nodtot)
 
     master = 0
+    use_bg = DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
 
     IF(infpar%mynum==0)THEN ! Global master
        gm=.true.
@@ -803,13 +806,13 @@ contains
           call mem_alloc(MyMolecule%atom_cabsstart,MyMolecule%natoms)
        ENDIF
        if(.not.MyMolecule%mem_distributed)then
-          call tensor_init(MyMolecule%Co,[MyMolecule%nbasis,MyMolecule%nocc])
-          call tensor_init(MyMolecule%Cv,[MyMolecule%nbasis,MyMolecule%nvirt])
+          call tensor_init(MyMolecule%Co,[MyMolecule%nbasis,MyMolecule%nocc],bg=use_bg)
+          call tensor_init(MyMolecule%Cv,[MyMolecule%nbasis,MyMolecule%nvirt],bg=use_bg)
           if(.not. DECinfo%noaofock) then
-             call tensor_init(MyMolecule%fock,[MyMolecule%nbasis,MyMolecule%nbasis])
+             call tensor_init(MyMolecule%fock,[MyMolecule%nbasis,MyMolecule%nbasis],bg=use_bg)
           end if
-          call tensor_init(MyMolecule%oofock,[MyMolecule%nocc,MyMolecule%nocc])
-          call tensor_init(MyMolecule%vvfock,[MyMolecule%nvirt,MyMolecule%nvirt])
+          call tensor_init(MyMolecule%oofock,[MyMolecule%nocc,MyMolecule%nocc],bg=use_bg)
+          call tensor_init(MyMolecule%vvfock,[MyMolecule%nvirt,MyMolecule%nvirt],bg=use_bg)
        endif
 
        call mem_alloc(MyMolecule%carmomocc,3,MyMolecule%nocc)
@@ -2549,6 +2552,7 @@ contains
     call ls_mpi_buffer(DECitem%gcbasis,Master)
     call ls_mpi_buffer(DECitem%HFrestart,Master)
     call ls_mpi_buffer(DECitem%NOHFenergy,Master)
+    call ls_mpi_buffer(DECitem%NoDensity,Master)
     call ls_mpi_buffer(DECitem%DECrestart,Master)
     call ls_mpi_buffer(DECitem%EnforceRestart,Master)
     call ls_mpi_buffer(DECitem%TimeBackup,Master)
@@ -2557,6 +2561,9 @@ contains
     call ls_mpi_buffer(DECitem%memory_defined,Master)
     call ls_mpi_buffer(DECitem%fullmolecule_memory,Master)    
     call ls_mpi_buffer(DECitem%bg_memory,Master)
+    call ls_mpi_buffer(DECitem%EarlyBackgroundBuffer,Master)
+    call ls_mpi_buffer(DECitem%AllocFullInfoTensorOnBG,Master)
+    call ls_mpi_buffer(DECitem%MemNotInBackgroundBuffer,Master)
     call ls_mpi_buffer(DECitem%array4OnFile,Master)
     call ls_mpi_buffer(DECitem%array4OnFile_specified,Master)
     call ls_mpi_buffer(DECitem%SinglesPolari,Master)
@@ -2677,6 +2684,7 @@ contains
     call ls_mpi_buffer(DECitem%print_small_calc,Master)
     call ls_mpi_buffer(DECitem%skipfull,Master)
     call ls_mpi_buffer(DECitem%distribute_fullmolecule,Master)
+    call ls_mpi_buffer(DECitem%distribute_blocksize,Master)
     call ls_mpi_buffer(DECitem%force_distribution,Master)
     call ls_mpi_buffer(DECitem%output,Master)
     call ls_mpi_buffer(DECitem%AbsorbHatoms,Master)
@@ -3025,6 +3033,58 @@ contains
      call tensor_buffer_finalize()
 
   end subroutine get_slaves_to_simple_par_mp2_res
+
+  !> Communicate data for ccsd residual to the slaves
+  !>
+  !> Author:  Dmytro Bykov
+  !> Date:    January 2016
+  subroutine get_slaves_ccsd_multipliers_parallel(rho1,rho2,govov,&
+                                           &t1,t2,m1,m2,&
+                                           &xo,yo,xv,yv,&
+                                           &fo,iter,&
+                                           & no,nv,nb,&
+                                           & MyLsItem)
+     implicit none
+
+     type(tensor),intent(inout) :: rho1,rho2
+     type(tensor),intent(inout) :: govov
+     type(tensor),intent(inout) :: t1,t2,m1,m2
+     type(tensor),intent(inout) :: xo,yo,xv,yv
+     type(tensor),intent(inout) :: fo
+     type(lsitem)               :: MyLsItem
+     
+     logical :: master
+     integer :: iter,no,nv,nb
+
+     master = (infpar%lg_mynum == infpar%master)
+
+     if(master) call ls_mpibcast(CCSD_MULT_PAR,infpar%master,infpar%lg_comm)
+
+
+     call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+     call ls_mpi_buffer(no,infpar%master)
+     call ls_mpi_buffer(nv,infpar%master)
+     call ls_mpi_buffer(nb,infpar%master)
+     call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
+     call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+
+     call tensor_buffer(iter, comm=infpar%lg_comm, root=infpar%master)
+     call tensor_switch_access(rho1)
+     call tensor_switch_access(rho2)
+     call tensor_switch_access(govov)
+     call tensor_switch_access(t1)
+     call tensor_switch_access(t2)
+     call tensor_switch_access(m1)
+     call tensor_switch_access(m2)
+     call tensor_switch_access(xo)
+     call tensor_switch_access(yo)
+     call tensor_switch_access(xv)
+     call tensor_switch_access(yv)
+     call tensor_switch_access(fo)
+     call tensor_buffer_finalize()
+
+
+   end subroutine get_slaves_ccsd_multipliers_parallel
 
 #endif
 

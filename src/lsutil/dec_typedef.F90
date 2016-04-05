@@ -258,6 +258,8 @@ module dec_typedef_module
      real(realk) :: TimeBackup
      !> Do not calculate the HF energy 
      logical :: NOHFenergy
+     !> Do not read or allocate space for Density matrix
+     logical :: NoDensity
 
      
      !> Integral Stuff
@@ -279,6 +281,12 @@ module dec_typedef_module
      logical :: use_system_memory_info
      !> Memory available for Background buffer in DEC calculation
      real(realk) :: bg_memory
+     !> allocate the Background Buffer as the (almost) very first thing
+     logical     :: EarlyBackgroundBuffer 
+     !> allocate the full info tensors (co,cv,oofock,vvfock,fock) on BG?
+     logical     :: AllocFullInfoTensorOnBG
+     !> GB NOT to allocate in background buffer 
+     real(realk) :: MemNotInBackgroundBuffer 
 
      ! Memory use for full molecule structure
      real(realk) :: fullmolecule_memory
@@ -505,6 +513,9 @@ module dec_typedef_module
      integer(kind=ls_mpik) :: MPIgroupsize
      !> set whether to distribute the data in the full molecule structure
      logical :: distribute_fullmolecule,force_distribution
+     !> BlockSize to be used to distribute the data in the full molecule struct
+     integer :: distribute_blocksize
+
 
      !> Integral batching
      !> *****************
@@ -1724,6 +1735,9 @@ CONTAINS
     DECinfo%memory_defined         = .false.
     DECinfo%use_system_memory_info = .false.
     DECinfo%bg_memory              = -2.0E0_realk
+    DECinfo%EarlyBackgroundBuffer  = .false.
+    DECinfo%AllocFullInfoTensorOnBG = .false.
+    DECinfo%MemNotInBackgroundBuffer = 0.0E0_realk
 
     ! -- Type of calculation
     DECinfo%full_molecular_cc  = .false. ! full molecular cc
@@ -1737,6 +1751,7 @@ CONTAINS
     DECinfo%convert32to64      = .false.
     DECinfo%HFrestart          = .false.
     DECinfo%NOHFenergy         = .false.
+    DECinfo%NoDensity          = .false.
     DECinfo%DECrestart         = .false.
     DECinfo%EnforceRestart     = .false.
     DECinfo%TimeBackup         = 300.0E0_realk   ! backup every 5th minute
@@ -1748,8 +1763,12 @@ CONTAINS
 
 
     ! -- Debug modes
+    DECinfo%force_distribution      = .true.
     DECinfo%distribute_fullmolecule = .false.
-    DECinfo%force_distribution      = .false.
+    !Block size set to about 100MB 
+!    DECinfo%distribute_blocksize    = int(sqrt((0.1*GB)/dble(realk)))
+    !Block size set to about 134MB, but dividable by 2,4,8,..1024,2048 
+    DECinfo%distribute_blocksize    = 4096
     DECinfo%CRASHCALC               = .false.
     DECinfo%CRASHESTI               = .false.
     DECinfo%cc_driver_debug         = .false.
@@ -1779,8 +1798,8 @@ CONTAINS
     DECinfo%CCSDpreventcanonical    = .false.
     DECinfo%CCSD_NO_DEBUG_COMM      = .true.
     DECinfo%spawn_comm_proc         = .false.
-    DECinfo%CCmultipliers         = .false.
-    DECinfo%simple_multipler_residual = .true.
+    DECinfo%CCmultipliers           = .false.
+    DECinfo%simple_multipler_residual = .false.
     DECinfo%use_pnos             = .false.
     DECinfo%pno_S_on_the_fly     = .false.
     DECinfo%noPNOtrafo           = .false.

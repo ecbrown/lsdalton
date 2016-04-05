@@ -231,7 +231,7 @@ contains
     ! (T) contribution to fragment energies for occupied (:,:,1), and virtual (:,:,2) schemes 
     !> (:,:,3): Occupied E[4] contribution;  (:,:,4): Virtual E[4] contribution
     !> (:,:,5): Occupied E[5] contribution;  (:,:,6): Virtual E[5] contribution
-    logical :: calcAF,ForcePrintTime
+    logical :: calcAF,ForcePrintTime,found
     integer(kind=ls_mpik) :: master,IERR,comm,sender
     real(realk) :: Edft,dE_est2,dE_est3,Eskip_est
 #ifdef VAR_MPI
@@ -281,6 +281,21 @@ contains
     else
        esti = .false.
     end if
+
+    ! Special case: There are no pairs because pair distance threshold 
+    !               is very small --> no pair estimates!
+    found=.false.
+    PairCheck: do j=1,MyMolecule%nfrags
+       do i=1,MyMolecule%nfrags
+          if(MyMolecule%distancetable(i,j) < DECinfo%pair_distance_threshold) then
+             if(dofrag(i) .and. dofrag(j)) then
+                found=.true.
+                exit PairCheck
+             end if
+          end if
+       end do
+    end do PairCheck
+    if(.not. found) esti=.false.
 
     ! Special treatment of singles amplitudes
     ! ***************************************
@@ -595,7 +610,12 @@ contains
     end if
 
     ! HF energy
-    Ehf = get_HF_energy_fullmolecule(MyMolecule,Mylsitem,D) 
+    IF(DECinfo%NOHFenergy)THEN
+       Ehf = 0.0_realk
+       write(DECinfo%output,*) 'WARNING: Do not calculate HF energy, setting it to zero'
+    ELSE
+       Ehf = get_HF_energy_fullmolecule(MyMolecule,Mylsitem,D) 
+    ENDIF
     Edft =0.0_realk
     !DFT energy
     if(DECinfo%DFTreference) then
