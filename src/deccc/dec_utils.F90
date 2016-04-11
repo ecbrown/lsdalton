@@ -4487,14 +4487,14 @@ end function max_batch_dimension
        call print_energy("DEC energy + skipped pairs",Ehf+Ectmp+Eskip_est,lupri)
        write(lupri,*)
        call print_energy('Estimated DEC err basic',dE_est2,lupri)
-       write(lupri,'(1X,a)') 'Estimated DEC err basic is: 2 * N * FOT'
-       write(lupri,'(1X,a)') 'where N is the number of atomic fragments'
+       write(lupri,'(5X,a)') 'Estimated DEC err basic is: 2 * N * FOT'
+       write(lupri,'(5X,a)') 'where N is the number of atomic fragments'
        write(lupri,*)
        if(.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart))then
           call print_energy('Estimated DEC err scheme',dE_est1,lupri)
-          write(lupri,'(1X,a)') 'Estimated DEC err scheme is the maximum difference between'
-          write(lupri,'(1X,a)') 'energies calculated using occupied, virtual, and Lagrangian schemes'
-          write(lupri,'(1X,a)') '[see Eq. (10) in Chem. Chem. Phys. 14, 15706 (2012)]'
+          write(lupri,'(5X,a)') 'Estimated DEC err scheme is the maximum difference between'
+          write(lupri,'(5X,a)') 'energies calculated using occupied, virtual, and Lagrangian schemes'
+          write(lupri,'(5X,a)') '[see Eq. (10) in Chem. Chem. Phys. 14, 15706 (2012)]'
        end if
     end if
     write(lupri,*)
