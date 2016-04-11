@@ -4307,7 +4307,7 @@ end function max_batch_dimension
   end subroutine orthogonalize_MOs
 
   !> \brief Print energy summary for CC calculation to both standard output and LSDALTON.OUT.
-  subroutine print_total_energy_summary(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,dE_est3, &
+  subroutine print_total_energy_summary(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2, &
         & Eskip_est,E_AFOC,doSOS)
     implicit none
     !> HF energy
@@ -4317,7 +4317,10 @@ end function max_batch_dimension
     !> F12 singles correction
     real(realk),intent(in) :: EF12sing
     !> Estimated intrinsic DEC energy error
-    real(realk),intent(in) :: dE_est1,dE_est2,dE_est3
+    !> 1: Maximum difference between correlation energies calculated using
+    !>    occupied, virtual, and Lagrangian schemes
+    !> 2: 2 * "Number of atomic fragments" * FOT
+    real(realk),intent(in) :: dE_est1,dE_est2
     !> Estimated energy contribution from skipped pairs
     real(realk),intent(in) :: Eskip_est
     !> Atomic Fragment Optimization Correction
@@ -4327,11 +4330,11 @@ end function max_batch_dimension
 
     lupri=6
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & dE_est3,Eskip_est,E_AFOC,lupri,doSOS=doSOS)
+         & Eskip_est,E_AFOC,lupri,doSOS=doSOS)
 
     lupri=DECinfo%output
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & dE_est3,Eskip_est,E_AFOC,lupri,doSOS=doSOS)
+         & Eskip_est,E_AFOC,lupri,doSOS=doSOS)
 
 
   end subroutine print_total_energy_summary
@@ -4341,7 +4344,7 @@ end function max_batch_dimension
   !> \author Kasper Kristensen
   !> \date April 2013
   subroutine print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,&
-       & dE_est1,dE_est2,dE_est3,Eskip_est,E_AFOC,lupri,doSOS)
+       & dE_est1,dE_est2,Eskip_est,E_AFOC,lupri,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4350,7 +4353,10 @@ end function max_batch_dimension
     !> F12 singles correction
     real(realk),intent(in) :: EF12sing
     !> Estimated intrinsic DEC energy error
-    real(realk),intent(in) :: dE_est1,dE_est2,dE_est3
+    !> 1: Maximum difference between correlation energies calculated using
+    !>    occupied, virtual, and Lagrangian schemes
+    !> 2: 2 * "Number of atomic fragments" * FOT
+    real(realk),intent(in) :: dE_est1,dE_est2
     !> Estimated energy contribution from skipped pairs
     real(realk),intent(in) :: Eskip_est
     !> Atomic Fragment Optimization Correction
@@ -4362,7 +4368,7 @@ end function max_batch_dimension
     logical :: SOS
     !> Total correlation energy including all corrections (e.g. F12)
     real(realk) :: Ectmp
-    
+
     if(DECinfo%F12singles) then
        Ectmp = Ecorr + EF12sing
     else
@@ -4480,11 +4486,16 @@ end function max_batch_dimension
        call print_energy("Estimated energy from skipped pairs",Eskip_est,lupri)
        call print_energy("DEC energy + skipped pairs",Ehf+Ectmp+Eskip_est,lupri)
        write(lupri,*)
+       call print_energy('Estimated DEC err basic',dE_est2,lupri)
+       write(lupri,'(5X,a)') 'Estimated DEC err basic is: 2 * N * FOT'
+       write(lupri,'(5X,a)') 'where N is the number of atomic fragments'
+       write(lupri,*)
        if(.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart))then
-          call print_energy('Estimated DEC err 1',dE_est1,lupri)
-       endif
-       call print_energy('Estimated DEC err 2',dE_est2,lupri)
-       call print_energy('Estimated DEC err 3',dE_est3,lupri)
+          call print_energy('Estimated DEC err scheme',dE_est1,lupri)
+          write(lupri,'(5X,a)') 'Estimated DEC err scheme is the maximum difference between'
+          write(lupri,'(5X,a)') 'energies calculated using occupied, virtual, and Lagrangian schemes'
+          write(lupri,'(5X,a)') '[see Eq. (10) in Chem. Chem. Phys. 14, 15706 (2012)]'
+       end if
     end if
     write(lupri,*)
     write(lupri,*)
@@ -5668,10 +5679,10 @@ end function max_batch_dimension
   !> \brief Estimate (absolute) energy error in DEC calculation.
   !> \author Kasper Kristensen
   !> \date October 2013
-  subroutine get_estimated_energy_error(nfrags,energies,dE_est1,dE_est2,doSOS)
+  subroutine get_estimated_energy_error(nfrags_actual,energies,dE_est1,dE_est2,doSOS)
     implicit none
-    !> Number of fragments in molecule
-    integer,intent(in) :: nfrags
+    !> Number of actual fragments in molecule
+    integer,intent(in) :: nfrags_actual
     !> SUM of fragment energies for all models (see FRAGMODEL_* in dec_typedef.F90)
     real(realk),intent(in) :: energies(ndecenergies)
     !> Estimated (absolute) energy error
@@ -5733,7 +5744,7 @@ end function max_batch_dimension
        call lsquit('get_estimated_energy_error: Model needs implementation!',-1)
     end select
 
-    dE_est2 = 2.0E0_realk * nfrags * DECinfo%FOT
+    dE_est2 = 2.0E0_realk * nfrags_actual * DECinfo%FOT
 
   end subroutine get_estimated_energy_error
 

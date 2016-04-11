@@ -2155,12 +2155,14 @@ contains
     real(realk) :: globalloss, tottime_ideal, slavetime, localuse
     integer :: i, minidx, maxidx,N, gpuminidx, gpumaxidx
     logical :: Fragoptjobs
+    character(len=7) :: stat_string
 
     if(jobs%njobs<1) then
        write(DECinfo%output,*) 'MPI fragment statistics: No jobs to print!'
        return
     end if
 
+    stat_string(1:5) = "STAT_"
 
     write(DECinfo%output,*)
     write(DECinfo%output,*)
@@ -2236,17 +2238,34 @@ contains
        slavetime = slavetime + jobs%workt(i) + jobs%commt(i)
 
        if (Fragoptjobs .and. .not. jobs%dofragopt(i)) then
-           write(DECinfo%output,&
-              &'("------------------------------------- Fragment optimization done -------------------------------------")')
-           Fragoptjobs = .false.
+          write(DECinfo%output,&
+               &'("------------------------------------- Fragment optimization done -------------------------------------")')
+          Fragoptjobs = .false.
        endif
 
-          write(DECinfo%output,'(i7,4i5,2i7,4g11.3,2F7.3,2X,a)')  & 
-               &i, jobs%nocc(i), jobs%nvirt(i), jobs%nbasis(i),jobs%nauxbasis(i),&
-               & jobs%nslaves(i), jobs%ntasks(i), Gflops, gpuGflops, jobs%LMtime(i), &
-               & jobs%comm_gl_master_time(i), &
-               &(jobs%workt(i)+jobs%commt(i))/(jobs%LMtime(i)*jobs%nslaves(i)), &
-               &(jobs%workt(i))/(jobs%LMtime(i)*jobs%nslaves(i)), 'STAT'
+       ! Set status string for easy grepping
+       ! -----------------------------------
+       if(jobs%dofragopt(i)) then
+          ! Fragment optimization
+          stat_string(6:7) = "FO"
+       elseif(jobs%atom2(i)==0) then
+          ! Atomic fragment - but not fragment optimization
+          stat_string(6:7) = "AF"
+       elseif(jobs%esti(i)) then
+          ! Pair estimate
+          stat_string(6:7) = "PE"
+       else
+          ! Pair fragment
+          stat_string(6:7) = "PF"
+       end if
+
+
+       write(DECinfo%output,'(i7,4i5,2i7,4g11.3,2F7.3,2X,a)')  & 
+            &i, jobs%nocc(i), jobs%nvirt(i), jobs%nbasis(i),jobs%nauxbasis(i),&
+            & jobs%nslaves(i), jobs%ntasks(i), Gflops, gpuGflops, jobs%LMtime(i), &
+            & jobs%comm_gl_master_time(i), &
+            &(jobs%workt(i)+jobs%commt(i))/(jobs%LMtime(i)*jobs%nslaves(i)), &
+            &(jobs%workt(i))/(jobs%LMtime(i)*jobs%nslaves(i)), stat_string
 
        ! Accumulated Gflops per sec
        tmp = Gflops/jobs%LMtime(i)
@@ -2323,13 +2342,13 @@ contains
        write(DECinfo%output,'(1X,a,g12.3)') 'TOTAL (CPU+GPU) Gflops/s   = ', (totflops+totgpuflops)/mastertime
        write(DECinfo%output,'(1X,a,g12.3)') 'AVERAGE (CPU+GPU) Gflops/s per MPI process= ', gpuavflop+avflop
 #endif
-    write(DECinfo%output,'(1X,a,g12.3)') 'Global MPI loss (%)     = ', globalloss
+       write(DECinfo%output,'(1X,a,g12.3)') 'Global MPI loss (%)     = ', globalloss
        !if(.not. any(jobs%dofragopt) ) then
-          ! Only print local loss when it is actually implemented
-          write(DECinfo%output,'(1X,a,g12.3)') 'Local MPI loss (%)      = ', localloss
-          write(DECinfo%output,'(1X,a,g12.3)') 'Total MPI loss (%)      = ', localloss+globalloss
+       ! Only print local loss when it is actually implemented
+       write(DECinfo%output,'(1X,a,g12.3)') 'Local MPI loss (%)      = ', localloss
+       write(DECinfo%output,'(1X,a,g12.3)') 'Total MPI loss (%)      = ', localloss+globalloss
        !end if
-    write(DECinfo%output,*) '-----------------------------------------------------------------------------'
+       write(DECinfo%output,*) '-----------------------------------------------------------------------------'
 
     end if
     write(DECinfo%output,*)
