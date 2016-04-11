@@ -53,7 +53,6 @@ module ccsd_left_trans
   !>            fo              - ao fock matrix
   !>            xo,yo,xv,yv     - transformation matricies 
   !>            no,nv,nb        - dimentions 
-  !>            iter            - current iteration 
   !>            MyLsItem        - integral info stuff
   !> ON OUTPUT
   !>            rho1,rho2       - residuals 
@@ -67,7 +66,6 @@ module ccsd_left_trans
                                       & fo,&           !AO Fock matrix 
                                       & xo,yo,xv,yv,&  !transformation matricies
                                       & no,nv,nb,&     !number of occ, virt, basis
-                                      & iter,&
                                       & MyLsItem)
 
     implicit none
@@ -81,7 +79,6 @@ module ccsd_left_trans
     type(tensor),intent(inout)    :: fo
     integer,intent(in)            :: no,nv,nb
     type(lsitem),intent(inout)    :: MyLsItem
-    integer,intent(in)            :: iter 
 
     !OUTPUT
     !******
@@ -126,6 +123,7 @@ module ccsd_left_trans
 #endif
 
     !GET SLAVES
+    me=0
 #ifdef VAR_MPI
     me   = infpar%lg_mynum
     nnod = infpar%lg_nodtot
@@ -134,7 +132,7 @@ module ccsd_left_trans
       call get_slaves_ccsd_multipliers_parallel(rho1,rho2,govov,&
                                            &t1,t2,m1,m2,&
                                            &xo,yo,xv,yv,&
-                                           &fo,iter,&
+                                           &fo,&
                                            & no,nv,nb,&
                                            & MyLsItem)
     endif 
@@ -912,7 +910,6 @@ use decmpi_module
     type(tensor)    :: fo
     integer         :: no,nv,nb
     type(lsitem)    :: MyLsItem
-    integer         :: iter 
     type(tensor)    :: rho1,rho2
 
 
@@ -920,7 +917,7 @@ use decmpi_module
    call get_slaves_ccsd_multipliers_parallel(rho1,rho2,govov,&
                                         &t1,t2,m1,m2,&
                                         &xo,yo,xv,yv,&
-                                        &fo,iter,&
+                                        &fo,&
                                         &no,nv,nb,&
                                         &MyLsItem)
 #endif
@@ -931,7 +928,6 @@ use decmpi_module
                                       & fo,&           !AO Fock matrix 
                                       & xo,yo,xv,yv,&  !transformation matricies
                                       & no,nv,nb,&     !number of occ, virt, basis
-                                      & iter,&
                                       & MyLsItem)
 end subroutine get_ccsd_multipliers_parallel_slave
 

@@ -50,7 +50,7 @@ contains
    !of occupied orbitals no, the number of virtual orbitals nv and the number of
    !basis functions nb, MyLsItem is required to calculate the Fock matrix in
    !here
-   subroutine get_ccsd_multipliers_simple(rho1,rho2,t1f,t2f,m1,m2,fo,xo,yo,xv,yv,no,nv,nb,MyLsItem,JacobianLT,gao_ex)
+   subroutine get_ccsd_multipliers_simple(rho1,rho2,t1f,t2f,m1,m2,fo,xo,yo,xv,yv,no,nv,nb,MyLsItem,gao_ex)
      implicit none
 
      type(lsitem), intent(inout) :: MyLsItem
@@ -58,10 +58,6 @@ contains
      real(realk),intent(inout) :: rho1(nv,no),rho2(nv,no,nv,no)
      real(realk),intent(inout) :: t1f(nv,no),t2f(nv,no,nv,no),m1(nv,no),m2(nv,no,nv,no),fo(nb,nb)
      real(realk),intent(in)    :: xo(nb,no),yo(nb,no),xv(nb,nv),yv(nb,nv)
-     !> Calculate Jacobian left transformation.
-     !> This implies that the RHS is not added at the end
-     !> If JacobianLT is not present it is effectively set to false
-     logical,intent(in),optional :: JacobianLT
      type(array4),intent(inout),optional:: gao_ex
      real(realk), pointer      :: w1(:), w2(:), w3(:), w4(:)
      real(realk), pointer      :: Lovov(:),Lvoov(:), Lovoo(:)
@@ -74,19 +70,12 @@ contains
      integer                   :: i,a,j,b,ctr
      real(realk)               :: norm,nrmt2,nrmm2
      type(array4)              :: gao
-     logical :: JacLT
 
      if(present(gao_ex))then
         gao = gao_ex
      else
         call get_full_eri(mylsitem,nb,gao)
      endif
-
-     if(present(JacobianLT)) then
-        JacLT = JacobianLT
-     else
-        JacLT=.false.
-     end if
 
      b2   = nb*nb
      v2   = nv*nv
@@ -785,12 +774,6 @@ contains
         call print_norm(rho2,int(o2v2,kind=8),msg)
      endif
 
-     !ADD RIGHT HAND SIDES  (not for Jacobian left transformation)
-     !if(.not. JacLT) then
-     !   call array_reorder_4d(2.0E0_realk,Lovov,no,nv,no,nv,[2,1,4,3],1.0E0_realk,rho2)
-     !   call mat_transpose(no,nv,2.0E0_realk,ovf,1.0E0_realk,rho1)
-     !end if
-
      if( DECinfo%PL > 2) then
         write(*,*)"rho + RHS"
         call print_norm(rho1,int(no*nv,kind=8),"R1+RHS")
@@ -897,38 +880,55 @@ contains
       nocc   = tensor_get_dims_idx(Co,2)
       nvirt  = tensor_get_dims_idx(Cv,2)
 
-      r1p => tensor_get_data_ptr(rho1)
-      r2p => tensor_get_data_ptr(rho2)
-      t1p => tensor_get_data_ptr(t1)
-      t2p => tensor_get_data_ptr(t2)
-      L1p => tensor_get_data_ptr(L1)
-      L2p => tensor_get_data_ptr(L2)
-      t1f => tensor_get_data_ptr(t1fock)
-      xop => tensor_get_data_ptr(xo)
-      yop => tensor_get_data_ptr(yo)
-      xvp => tensor_get_data_ptr(xv)
-      yvp => tensor_get_data_ptr(yv)
+      if(DECinfo%simple_multipler_residual) then
 
-      r1p2(1:nvirt,1:nocc)                => r1p
-      r2p4(1:nvirt,1:nocc,1:nvirt,1:nocc) => r2p
-      t1p2(1:nvirt,1:nocc)                => t1p
-      t2p4(1:nvirt,1:nocc,1:nvirt,1:nocc) => t2p
-      L1p2(1:nvirt,1:nocc)                => L1p
-      L2p4(1:nvirt,1:nocc,1:nvirt,1:nocc) => L2p
-      t1f2(1:nbasis,1:nbasis) => t1f
-      xop2(1:nbasis,1:nocc)   => xop
-      yop2(1:nbasis,1:nocc)   => yop
-      xvp2(1:nbasis,1:nvirt)  => xvp
-      yvp2(1:nbasis,1:nvirt)  => yvp
+         r1p => tensor_get_data_ptr(rho1)
+         r2p => tensor_get_data_ptr(rho2)
+         t1p => tensor_get_data_ptr(t1)
+         t2p => tensor_get_data_ptr(t2)
+         L1p => tensor_get_data_ptr(L1)
+         L2p => tensor_get_data_ptr(L2)
+         t1f => tensor_get_data_ptr(t1fock)
+         xop => tensor_get_data_ptr(xo)
+         yop => tensor_get_data_ptr(yo)
+         xvp => tensor_get_data_ptr(xv)
+         yvp => tensor_get_data_ptr(yv)
 
-      ! Calculate left-hand transformation for Jacobian
-      call get_ccsd_multipliers_simple(r1p2,r2p4,t1p2,t2p4,&
-           & L1p2,L2p4,t1f2,xop2,yop2,xvp2,yvp2,nocc,nvirt,nbasis,MyLsItem,JacobianLT=.true.)
+         r1p2(1:nvirt,1:nocc)                => r1p
+         r2p4(1:nvirt,1:nocc,1:nvirt,1:nocc) => r2p
+         t1p2(1:nvirt,1:nocc)                => t1p
+         t2p4(1:nvirt,1:nocc,1:nvirt,1:nocc) => t2p
+         L1p2(1:nvirt,1:nocc)                => L1p
+         L2p4(1:nvirt,1:nocc,1:nvirt,1:nocc) => L2p
+         t1f2(1:nbasis,1:nbasis) => t1f
+         xop2(1:nbasis,1:nocc)   => xop
+         yop2(1:nbasis,1:nocc)   => yop
+         xvp2(1:nbasis,1:nvirt)  => xvp
+         yvp2(1:nbasis,1:nvirt)  => yvp
+
+         ! Calculate left-hand transformation for Jacobian using noddy implementation
+         call get_ccsd_multipliers_simple(r1p2,r2p4,t1p2,t2p4,&
+              & L1p2,L2p4,t1f2,xop2,yop2,xvp2,yvp2,nocc,nvirt,nbasis,MyLsItem)
+
+      else
+
+         ! Calculate left-hand transformation for Jacobian using MPI parallel implementation
+         ! (also works when compiled without MPI)
+         stop 'cc_jacobian_lhtr: Provide govov!!!'
+!         call get_ccsd_multipliers_parallel(rho1,rho2, & govov, t1,t2,L1,L2,t1fock, &
+!              & xo,yo,xv,yv, nocc,nvirt,nbasis, MyLsItem)
+      end if
+
+
 
       ! Add contribution to get LW1 model
       if(DECinfo%ccModel==MODEL_MP2 .and. DECinfo%ccresp%LW1) then
-         call add_lw1_contribution(nbasis,mylsitem,xo,&
-              & yv,t2,L1,L2,rho1,rho2,.false.)
+         if(.not. DECinfo%simple_multipler_residual) then
+            call lsquit('LW1 contribution only implemented for debug version of CCSD left trans',-1)
+         else
+            call add_lw1_contribution(nbasis,mylsitem,xo,&
+                 & yv,t2,L1,L2,rho1,rho2,.false.)
+         end if
       end if
 
     end subroutine cc_jacobian_lhtr
@@ -1889,7 +1889,7 @@ contains
 
 
     !> \brief Noddy code implementation of Davidson eigenvalue solver (J. Comp. Phys. 17, 87 (1975))
-    !> for Jacobian right-hand side eigenvalue problem to get CCSD and CC2 excitation energies.
+    !> for Jacobian eigenvalue problem to get CCSD and CC2 excitation energies.
     !> \author Kasper Kristensen, Pablo Baudin
     !> \date June 2015
     subroutine cc_response_solver(ccmodel,nb,no,nv,fAO,Co_l,Cv_l,mylsitem,t1,t2,frag,mol)

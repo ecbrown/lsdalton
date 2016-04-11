@@ -1692,7 +1692,7 @@ CONTAINS
     DECinfo%ccresp%nexcit = 1
     DECinfo%ccresp%LHTR = .false.
     DECinfo%ccresp%Thres = 1.0e-4
-    DECinfo%ccresp%MaxSubspace = 10000
+    DECinfo%ccresp%MaxSubspace = 200
     DECinfo%ccresp%MaxIter = 200
     DECinfo%ccresp%macroThr = 1.0e-4
     DECinfo%ccresp%macro_maxit = 15

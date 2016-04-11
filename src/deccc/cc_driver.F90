@@ -3901,7 +3901,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
 
             call get_ccsd_multipliers_parallel(omega1(use_i),o2,iajb,m1&
                 &,m2,t1(use_i),tl2,t1fock,xo,yo,xv,yv&
-                &,no,nv,nb,iter,MyLsItem)
+                &,no,nv,nb,MyLsItem)
 
             !DEBUG
             !print *, "Debug print o2_aibj: "
