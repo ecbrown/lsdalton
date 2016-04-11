@@ -34,6 +34,7 @@ module cc_response_tools_module
   use dec_tools_module
   use crop_tools_module
   use ricc2_module
+  use ccsd_left_trans
 
   public get_ccsd_multipliers_simple, cc_response_solver
   private
@@ -840,7 +841,7 @@ contains
     !> \author Kasper Kristensen
     !> \date June 2015
     subroutine cc_jacobian_lhtr(mylsitem,Co,Cv,xo,xv,yo,yv,t1fock,&
-         & t1,t2,L1,L2,rho1,rho2)
+         & t1,t2,iajb,L1,L2,rho1,rho2)
       implicit none
       !> LS item structure
       type(lsitem), intent(inout) :: MyLsItem      
@@ -856,6 +857,8 @@ contains
       !> Singles and doubles amplitudes  (in practice these are intent(in))
       !> (in practice intent(in))
       type(tensor),intent(inout) :: t1,t2
+      !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
+      type(tensor),intent(inout) :: iajb
       !> Singles (L1) and doubles (L2) components of trial vector
       !> (in practice intent(in))
       type(tensor),intent(inout) :: L1,L2
@@ -914,9 +917,8 @@ contains
 
          ! Calculate left-hand transformation for Jacobian using MPI parallel implementation
          ! (also works when compiled without MPI)
-         stop 'cc_jacobian_lhtr: Provide govov!!!'
-!         call get_ccsd_multipliers_parallel(rho1,rho2, & govov, t1,t2,L1,L2,t1fock, &
-!              & xo,yo,xv,yv, nocc,nvirt,nbasis, MyLsItem)
+         call get_ccsd_multipliers_parallel(rho1,rho2, iajb, t1,t2,L1,L2,t1fock, &
+              & xo,yo,xv,yv, nocc,nvirt,nbasis, MyLsItem)
       end if
 
 
@@ -1892,7 +1894,7 @@ contains
     !> for Jacobian eigenvalue problem to get CCSD and CC2 excitation energies.
     !> \author Kasper Kristensen, Pablo Baudin
     !> \date June 2015
-    subroutine cc_response_solver(ccmodel,nb,no,nv,fAO,Co_l,Cv_l,mylsitem,t1,t2,frag,mol)
+    subroutine cc_response_solver(ccmodel,nb,no,nv,fAO,Co_l,Cv_l,mylsitem,t1,t2,iajb,frag,mol)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -1908,6 +1910,8 @@ contains
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
       type(tensor),intent(inout) :: t1,t2
+      !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
+      type(tensor),intent(inout) :: iajb
       !> DEC/LoFEx fragment
       type(decfrag), intent(in), optional :: frag
       !> Full molecule info
@@ -2073,12 +2077,12 @@ contains
       ! -----------
       if (non_linear) then
          call non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
-            & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival, &
+            & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,eival, &
             & ccmodel,mylsitem,use_doubles,singleex,pl)
         
       else
          call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,Co,Cv,xv,yo, &
-            & eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival,ccmodel,mylsitem, &
+            & eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,eival,ccmodel,mylsitem, &
             & use_doubles,singleex,pl+1,iter,non_linear=non_linear,singlescomp=singlescomp)
         
       end if
@@ -2190,7 +2194,7 @@ contains
     !> \author Pablo Baudin
     !> \date   Nov. 2015
     subroutine non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
-            & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival, &
+            & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,eival, &
             & ccmodel,mylsitem,use_doubles,singleex,pl)
 
       implicit none
@@ -2216,6 +2220,8 @@ contains
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
       type(tensor),intent(inout) :: t1,t2
+      !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
+      type(tensor),intent(inout) :: iajb
       !> Singles and doubles trial and optimized vectors
       type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
       type(tensor),intent(inout) :: bopt1(nexc), bopt2
@@ -2279,7 +2285,7 @@ contains
             ! Solve eigenvalue problem for given freq
             ! ---------------------------------------
             call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
-               & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival, &
+               & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,eival, &
                & ccmodel,mylsitem,use_doubles,singleex,pl,microiter,non_linear=.true.,Refx=Refx)
 
             ! check convergence
@@ -2329,7 +2335,7 @@ contains
     ! except that we may solve for more than one eigenvalue at the same time.
     ! Also the convergence check is different and simply based on the residual.
     subroutine standard_davidson_ccsolver(nb,no,nv,maxnumeival,k,M,Co,Cv,xv,yo,eocc,evir, &
-          & t1fock,t1,t2,b1,b2,bopt1,bopt2,eival,ccmodel,mylsitem,use_doubles,singleex,pl, &
+          & t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,eival,ccmodel,mylsitem,use_doubles,singleex,pl, &
           & iter,non_linear,singlescomp,refX)
 
        implicit none
@@ -2355,6 +2361,8 @@ contains
        !> Singles and doubles amplitudes
        !> (effectively intent(in) but need to be intent(inout) for practical purposes)
        type(tensor),intent(inout) :: t1,t2
+       !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
+       type(tensor),intent(inout) :: iajb
        !> Singles and doubles trial and optimized vectors
        type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
        type(tensor),intent(inout) :: bopt1(k), bopt2
@@ -2505,7 +2513,7 @@ contains
                 select case (ccmodel)
                 case (MODEL_CCSD)
                    call cc_jacobian_lhtr(mylsitem,Co,Cv,Co,xv,yo,Cv,t1fock,&
-                      & t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
+                      & t1,t2,iajb,b1(i),b2(i),Ab1(i),Ab2(i))
                 case (MODEL_RICC2)
                    call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),Co%p%p,Cv%p%p, &
                       & xv%p%p,yo%p%p,refX,mylsitem,first=(iter==1),t1fock=t1fock)

@@ -302,7 +302,8 @@ contains
 
       ! for CCS model only response calculation is needed:
       if(ccmodel == MODEL_RICCS) then
-         call cc_response_solver(ccmodel,nb,no,nv,fock,Co,Cv,myls,t2f,t2f,frag=frag,mol=mol)
+         ! (here VOVO is a dummy argument so no need to reorder)
+         call cc_response_solver(ccmodel,nb,no,nv,fock,Co,Cv,myls,t2f,t2f,VOVO,frag=frag,mol=mol)
          return
       end if
 
@@ -356,7 +357,11 @@ contains
 
       ! Calculate CC eigenvalues if requested
       if(DECinfo%CCexci) then
-         call cc_response_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,frag=frag,mol=mol)
+         ! Reorder (a,i,b,j) --> (i,a,j,b)
+         call tensor_reorder(VOVO,[2,1,4,3])
+         call cc_response_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,VOVO,frag=frag,mol=mol)
+         ! Reorder back: (i,a,j,b) --> (a,i,b,j)
+         call tensor_reorder(VOVO,[2,1,4,3])
       end if
 
       !call tensor_minit(vovo,[nv,no,nv,no],tdim=[vs,os,vs,os],Ttype=TT_TiledDistributedTensor)
