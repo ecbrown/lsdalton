@@ -5723,13 +5723,13 @@ contains
 
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,'(4X,A)') '******************************************************************'
+    write(DECinfo%output,'(4X,A)') '*****************************************************************************'
     if(DECinfo%DECCO) then
-       write(DECinfo%output,'(4X,A)') '  OCCUPIED ORBITAL FRAGMENTS SORTED ACCORDING TO ESTIMATED SIZES  '
+       write(DECinfo%output,'(4X,A)') '  OCCUPIED ORBITAL FRAGMENTS TO BE DONE SORTED ACCORDING TO ESTIMATED SIZES  '
     else
-       write(DECinfo%output,'(4X,A)') '       ATOMIC FRAGMENTS SORTED ACCORDING TO ESTIMATED SIZES       '
+       write(DECinfo%output,'(4X,A)') '       ATOMIC FRAGMENTS TO BE DONE SORTED ACCORDING TO ESTIMATED SIZES       '
     end if
-    write(DECinfo%output,'(4X,A)') '******************************************************************'
+    write(DECinfo%output,'(4X,A)') '*****************************************************************************'
     write(DECinfo%output,*)
     if(DECinfo%DECCO) then
        write(DECinfo%output,'(5X,a)') 'JobNumber    OrbitalIndex   NeighbourOrbitals'
@@ -6016,7 +6016,7 @@ contains
     type(joblist),intent(inout) :: jobs
     integer :: maxocc,maxvirt,occdim,virtdim,basisdim,nfrags, minocc,minvirt,minbasis
     integer:: maxbasis, nbasis,atom,idx,i,j,myatom,nsingle,npair,njobs,nred,m,k
-    integer :: minauxbasis,auxbasisdim,maxauxbasis,nauxbasis,nauxAlloc
+    integer :: minauxbasis,auxbasisdim,maxauxbasis,nauxbasis,nauxAlloc,nsingle_actual
     real(realk) :: avocc,avvirt,tcpu,twall,avbasis,avauxbasis
     real(realk) :: avRmaxAOS, avRmaxAE, maxRmaxAOS, maxRmaxAE, minRmaxAOS, minRmaxAE
     real(realk) :: avDmaxAOS, avDmaxAE, maxDmaxAOS, maxDmaxAE, minDmaxAOS, minDmaxAE
@@ -6027,8 +6027,6 @@ contains
     integer,pointer :: auxbasissize(:)
     call LSTIMER('START',tcpu,twall,DECinfo%output)
 
-    write(DECinfo%output,'(4X,A)') 'Preparing job list...'
-    write(DECinfo%output,*)
     nbasis = MyMolecule%nbasis
     nauxbasis = MyMolecule%nauxbasis
     nauxAlloc = nauxbasis
@@ -6247,41 +6245,45 @@ contains
     call mem_alloc(fragtrack,natoms)
     call integer_inv_sort_with_tracking(fragsize, fragtrack, natoms)
 
-    write(DECinfo%output,*)
-    write(DECinfo%output,*)
-    write(DECinfo%output,'(4X,a)') '***************************************************************&
-         &****************'
-    if(DECinfo%DECCO) then
-       write(DECinfo%output,'(4X,A)') '        Occ Orbital fragments listed according to total size'
-    else
-       write(DECinfo%output,'(4X,A)') '             Atomic fragments listed according to total size'
-    end if
-    write(DECinfo%output,'(4X,a)') '***************************************************************&
-         &****************'
+    ! Do not print for estimated fragments
+    Esti1: if(.not. esti) then
+       write(DECinfo%output,*)
+       write(DECinfo%output,*)
+       write(DECinfo%output,'(4X,a)') '***************************************************************&
+            &****************'
+       if(DECinfo%DECCO) then
+          write(DECinfo%output,'(4X,A)') '        Occ Orbital fragments listed according to total size'
+       else
+          write(DECinfo%output,'(4X,A)') '             Atomic fragments listed according to total size'
+       end if
+       write(DECinfo%output,'(4X,a)') '***************************************************************&
+            &****************'
 
-    if(DECinfo%PL <= 1) then
-       write(DECinfo%output,'(4X,A)') '   Index  #Occ  #Virt   #Bas  #Aux       Rmax(AOS/AE)      Dmax(AOS/AE)      '
-    endif
+       if(DECinfo%PL <= 1) then
+          write(DECinfo%output,'(4X,A)') '   Index  #Occ  #Virt   #Bas  #Aux       Rmax(AOS/AE)      Dmax(AOS/AE)      '
+       endif
+
+    end if Esti1
 
     do i=1,natoms
        myatom = fragtrack(i)
 
-       PrintFragInfo: if(which_fragments(myatom)) then
+       PrintFragInfo: if(which_fragments(myatom) .and. (.not. esti)) then
 
           if(DECinfo%PL>1)then
              write(DECinfo%output,*)
-!             write(DECinfo%output,*) '   Index  #Occ  #Virt   #Bas  Rmax(AOS/AE)      Dmax(AOS/AE)      '
+             !             write(DECinfo%output,*) '   Index  #Occ  #Virt   #Bas  Rmax(AOS/AE)      Dmax(AOS/AE)      '
              write(DECinfo%output,'(4X,A)') '   Index  #Occ  #Virt   #Bas  #Aux  Rmax(AOS/AE)      Dmax(AOS/AE)      '
           endif
-!          write(DECinfo%output,'(1X,i6,1X,i6,1X,i6,1X,i6,3X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3,10X,"FRAG_SIZE")') &
-!               & myatom, &
-!               & occsize(myatom), &
-!               & virtsize(myatom), &
-!               & basissize(myatom), &
-!               & AtomicFragments(myatom)%RmaxAOS*bohr_to_angstrom, &
-!               & AtomicFragments(myatom)%RmaxAE*bohr_to_angstrom, &
-!               & AtomicFragments(myatom)%DmaxAOS*bohr_to_angstrom, &
-!               & AtomicFragments(myatom)%DmaxAE*bohr_to_angstrom
+          !          write(DECinfo%output,'(1X,i6,1X,i6,1X,i6,1X,i6,3X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3,10X,"FRAG_SIZE")') &
+          !               & myatom, &
+          !               & occsize(myatom), &
+          !               & virtsize(myatom), &
+          !               & basissize(myatom), &
+          !               & AtomicFragments(myatom)%RmaxAOS*bohr_to_angstrom, &
+          !               & AtomicFragments(myatom)%RmaxAE*bohr_to_angstrom, &
+          !               & AtomicFragments(myatom)%DmaxAOS*bohr_to_angstrom, &
+          !               & AtomicFragments(myatom)%DmaxAE*bohr_to_angstrom
           write(DECinfo%output,'(5X,i6,1X,i6,1X,i6,1X,i6,1X,i6,3X,g10.3,"/",g10.3,1X,g10.3,"/",g10.3,5X,"FRAG_SIZE")') &
                & myatom, &
                & occsize(myatom), &
@@ -6311,30 +6313,34 @@ contains
        end if PrintFragInfo
 
     end do
-    write(DECinfo%output,*)
 
-    write(DECinfo%output,'(4X,a,i8,7X,"/",g15.5,"/",i8)')&
-         &'FRAGANALYSIS: Max/Ave/Min occ         : ', maxocc,avocc,minocc
-    write(DECinfo%output,'(4X,a,i8,7X,"/",g15.5,"/",i8)')&
-         &'FRAGANALYSIS: Max/Ave/Min virt        : ', maxvirt,avvirt,minvirt
-    write(DECinfo%output,'(4X,a,i8,7X,"/",g15.5,"/",i8)')&
-         &'FRAGANALYSIS: Max/Ave/Min basis       : ', maxbasis,avbasis,minbasis
-    write(DECinfo%output,'(4X,a,i8,7X,"/",g15.5,"/",i8)')&
-         &'FRAGANALYSIS: Max/Ave/Min aux basis   : ', maxauxbasis,avauxbasis,minauxbasis
-    write(DECinfo%output,'(4X,a,g15.5,"/",g15.5,"/",g15.5)')&
-         &'FRAGANALYSIS: Max/Ave/Min Radius AOS  : ',&
-         &maxRmaxAOS*bohr_to_angstrom,avRmaxAOS*bohr_to_angstrom,minRmaxAOS*bohr_to_angstrom
-    write(DECinfo%output,'(4X,a,g15.5,"/",g15.5,"/",g15.5)')&
-         &'FRAGANALYSIS: Max/Ave/Min Radius AE   : ', &
-         &maxRmaxAE*bohr_to_angstrom,avRmaxAE*bohr_to_angstrom,minRmaxAE*bohr_to_angstrom
-    write(DECinfo%output,'(4X,a,g15.5,"/",g15.5,"/",g15.5)')&
-         &'FRAGANALYSIS: Max/Ave/Min Diameter AOS: ',&
-         &maxDmaxAOS*bohr_to_angstrom,avDmaxAOS*bohr_to_angstrom,minDmaxAOS*bohr_to_angstrom
-    write(DECinfo%output,'(4X,a,g15.5,"/",g15.5,"/",g15.5)')&
-         &'FRAGANALYSIS: Max/Ave/Min Diameter AE : ', &
-         &maxDmaxAE*bohr_to_angstrom,avDmaxAE*bohr_to_angstrom,minDmaxAE*bohr_to_angstrom
-    write(DECinfo%output,*)
+    ! Do not print for estimated fragments
+    Esti2: if(.not. esti) then
+       write(DECinfo%output,*)
 
+       write(DECinfo%output,'(4X,a,i8,7X,"/",g15.5,"/",i8)')&
+            &'FRAGANALYSIS: Max/Ave/Min occ         : ', maxocc,avocc,minocc
+       write(DECinfo%output,'(4X,a,i8,7X,"/",g15.5,"/",i8)')&
+            &'FRAGANALYSIS: Max/Ave/Min virt        : ', maxvirt,avvirt,minvirt
+       write(DECinfo%output,'(4X,a,i8,7X,"/",g15.5,"/",i8)')&
+            &'FRAGANALYSIS: Max/Ave/Min basis       : ', maxbasis,avbasis,minbasis
+       write(DECinfo%output,'(4X,a,i8,7X,"/",g15.5,"/",i8)')&
+            &'FRAGANALYSIS: Max/Ave/Min aux basis   : ', maxauxbasis,avauxbasis,minauxbasis
+       write(DECinfo%output,'(4X,a,g15.5,"/",g15.5,"/",g15.5)')&
+            &'FRAGANALYSIS: Max/Ave/Min Radius AOS  : ',&
+            &maxRmaxAOS*bohr_to_angstrom,avRmaxAOS*bohr_to_angstrom,minRmaxAOS*bohr_to_angstrom
+       write(DECinfo%output,'(4X,a,g15.5,"/",g15.5,"/",g15.5)')&
+            &'FRAGANALYSIS: Max/Ave/Min Radius AE   : ', &
+            &maxRmaxAE*bohr_to_angstrom,avRmaxAE*bohr_to_angstrom,minRmaxAE*bohr_to_angstrom
+       write(DECinfo%output,'(4X,a,g15.5,"/",g15.5,"/",g15.5)')&
+            &'FRAGANALYSIS: Max/Ave/Min Diameter AOS: ',&
+            &maxDmaxAOS*bohr_to_angstrom,avDmaxAOS*bohr_to_angstrom,minDmaxAOS*bohr_to_angstrom
+       write(DECinfo%output,'(4X,a,g15.5,"/",g15.5,"/",g15.5)')&
+            &'FRAGANALYSIS: Max/Ave/Min Diameter AE : ', &
+            &maxDmaxAE*bohr_to_angstrom,avDmaxAE*bohr_to_angstrom,minDmaxAE*bohr_to_angstrom
+       write(DECinfo%output,*)
+
+    end if Esti2
 
     ! Number of pair fragments
     npair=0
@@ -6375,25 +6381,24 @@ contains
           call set_dec_joblist(MyMolecule,calcAF,natoms,nocc,nvirt,nbasis,nauxbasis,nauxalloc,occAOS,virtAOS,&
                & FragBasis,FragAuxBasis,which_fragments, mymolecule%DistanceTable, esti,jobs,nred)
        end if
-        
+
        write(DECinfo%output,*)
        write(DECinfo%output,*)
-       write(DECinfo%output,'(4X,A)') '*****************************************************'
+       write(DECinfo%output,'(4X,A)')    '*****************************************************'
        if(esti) then
-          write(DECinfo%output,'(4X,A)') '*      DEC ESTIMATED FRAGMENT JOB LIST              *'
+          write(DECinfo%output,'(4X,A)') '*    DEC ESTIMATED FRAGMENT LIST: JOBS TO BE DONE   *'
        else
-          write(DECinfo%output,'(4X,A)') '*               DEC FRAGMENT JOB LIST               *'
+          write(DECinfo%output,'(4X,A)') '*        DEC FRAGMENT LIST: JOBS TO BE DONE         *'
        end if
-       write(DECinfo%output,'(4X,A)') '*****************************************************'
-       write(DECinfo%output,'(4X,A,I10)') 'Number of jobs =', njobs
+       write(DECinfo%output,'(4X,A)')    '*****************************************************'
        write(DECinfo%output,*)
        if(DECinfo%DECCO) then
           write(DECinfo%output,'(5x,a)') 'JobIndex         Jobsize         Occ EOS orbitals    #occ    #virt   #basis  #auxbasis'
        else
           write(DECinfo%output,'(5x,a)') 'JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis'
        end if
-        
-        
+
+
        do i=1,njobs
           if(jobs%atom1(i)==jobs%atom2(i)) then ! single
              write(DECinfo%output,'(5X,i8,1X,i15,7X,i8,11X,i6,3X,i6,3X,i6,3X,i6)') &
@@ -6405,11 +6410,27 @@ contains
        end do
        write(DECinfo%output,*)
        write(DECinfo%output,*)
-        
+
        ! Summary print out
-       write(DECinfo%output,'(5X,a,i10)') 'DEC JOB SUMMARY: Number of single jobs = ', nsingle
+       ! -----------------
+       ! Number of single jobs that will actually be done
+       if(calcAF) then
+          ! We calculate atomic fragments
+          nsingle_actual = nsingle
+       else
+          ! We do not calculate atomic fragments
+          nsingle_actual = 0
+       end if
+       ! Special case: For pair estimates we calculate also atomic fragments,
+       !               unless DECinfo%OnlyPairEstimate is set
+       if(esti .and. (.not. DECinfo%OnlyPairEstimate)) then
+          nsingle_actual = nsingle
+       end if
+
+
+       write(DECinfo%output,'(5X,a,i10)') 'DEC JOB SUMMARY: Number of single jobs = ', nsingle_actual
        write(DECinfo%output,'(5X,a,i10)') 'DEC JOB SUMMARY: Number of pair jobs   = ', npair
-       write(DECinfo%output,'(5X,a,i10)') 'DEC JOB SUMMARY: Total number of jobs  = ', njobs
+       write(DECinfo%output,'(5X,a,i10)') 'DEC JOB SUMMARY: Total number of jobs  = ', nsingle_actual+npair
        write(DECinfo%output,*)
        write(DECinfo%output,*)
     end if
