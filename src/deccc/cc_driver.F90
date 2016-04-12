@@ -335,22 +335,22 @@ contains
 
       if(DECinfo%CCmultipliers)then
 
-         call tensor_minit(t1f_replicated,[nv,no],Ttype=TT_DenseReplicatedTensor)
-         call tensor_cp_data(t1f,t1f_replicated)
-         select case(ccmodel)
+         select case(solver_ccmodel)
          case(MODEL_CCSD)
+            call tensor_minit(t1f_replicated,[nv,no],Ttype=TT_DenseReplicatedTensor)
+            call tensor_cp_data(t1f,t1f_replicated)
             call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
                & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p4=m2f, p6=t1f_replicated, &
                & p8=t2f, frag=frag )
+            call tensor_free(t1f_replicated)
 
          case(MODEL_RICC2)
             call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
-               & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p6=t1f_replicated, frag=frag )
+               & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p6=t1f, frag=frag )
 
          case default
             call lsquit("ccsolver_job: unknown ccmodel for multipliers",DECinfo%output)
          end select
-         call tensor_free(t1f_replicated)
 
       endif
 
@@ -3244,6 +3244,17 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    ! remove rest of the singles amplitudes and residuals
 
    iter_idx = get_iter_idx(last_iter)
+
+   !if (JOB==SOLVE_MULTIPLIERS) then
+   !   write(DECinfo%output,*) "actual singles amplitudes"
+   !   call ls_output(p6%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+   !end if
+     
+   !write(DECinfo%output,*) "t1 optimized"
+   !call ls_output(t1(iter_idx)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+     
+   !write(DECinfo%output,*) "RHS singles"
+   !call ls_output(RHS(1)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
 
    ! Save final double amplitudes (to file if saferun)
    if (use_doubles) then

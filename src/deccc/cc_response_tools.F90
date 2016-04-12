@@ -1924,7 +1924,7 @@ contains
 
       integer :: p,i,j,iter,pl,maxnumeival
       type(tensor), pointer :: b1(:), b2(:), bopt1(:)
-      type(tensor) :: bopt2,xo,xv,yo,yv,t1fock,Co,Cv,Uo,Uv
+      type(tensor) :: bopt2,xv,yo,t1fock,Co,Cv,Uo,Uv
       real(realk) :: overlap,sc,bnorm
       real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:),dummy(:)
       logical,pointer :: conv(:),singleex(:)
@@ -2006,11 +2006,7 @@ contains
       call mem_dealloc(fvv)
 
       ! T1 transformed quantities
-      call get_T1_transformed_for_eigenvalue_solver(nb,no,nv,mylsitem,Co%p%p,Cv%p%p,fAO,t1,xo,xv,yo,yv,t1fock)
-
-      !FIXME: Co = xo and Cv = yv so we get read of xo and yv now
-      call tensor_free(xo)
-      call tensor_free(yv)
+      call get_T1_transformed_for_eigenvalue_solver(nb,no,nv,mylsitem,Co%p%p,Cv%p%p,fAO,t1,xv,yo,t1fock)
 
 
 
@@ -3719,7 +3715,7 @@ contains
     !> \author Kasper Kristensen
     !> \date June 2015
     subroutine get_T1_transformed_for_eigenvalue_solver(nbasis,nocc,nvirt,mylsitem,Co,Cv,fAO,t1,&
-         & xo,xv,yo,yv,t1fock)
+         & xv,yo,t1fock)
       implicit none
       !> Number of atomic/occupied/virtual orbitals
       integer,intent(in) :: nbasis,nocc,nvirt
@@ -3733,16 +3729,14 @@ contains
       !> Singles amplitudes  (in practice this is intent(in))
       type(tensor),intent(inout) :: t1
       !> Particle (x) and hole (y) matrices for occ and virt spaces (INITIALIZED HERE!)
-      type(tensor),intent(inout) :: xo,xv,yo,yv
+      type(tensor),intent(inout) :: xv,yo
       !> T1 transformed Fock matrix in AO basis (INITIALIZED HERE!)
       type(tensor),intent(inout) :: t1fock
       type(tensor) :: fAO_tensor,Co_tensor,Cv_tensor
 
       ! Init tensors for hole and particle transformation coefficients + T1-transformed Fock
-      call tensor_minit(xo,[nbasis,nocc])
       call tensor_minit(xv,[nbasis,nvirt])
       call tensor_minit(yo,[nbasis,nocc])
-      call tensor_minit(yv,[nbasis,nvirt])
       call tensor_minit(t1fock,[nbasis,nbasis])
 
       ! Dirty workaround due to input in get_t1_matrices
