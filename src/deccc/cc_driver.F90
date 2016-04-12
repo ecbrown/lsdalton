@@ -358,14 +358,22 @@ contains
 
       ! Calculate CC eigenvalues if requested
       if(DECinfo%CCexci) then
-         ! Reorder (a,i,b,j) --> (i,a,j,b)
-         call tensor_minit(iajb, [no,nv,no,nv])
-         call tensor_cp_data(VOVO, iajb, order = [2,1,4,3])
-         call tensor_free(VOVO)
-         call cc_response_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,VOVO,frag=frag,mol=mol)
-         call tensor_minit(VOVO, [nv,no,nv,no])
-         call tensor_cp_data(iajb, VOVO, order = [2,1,4,3])
-         call tensor_free(iajb)
+
+         ! CCSD requires (ia|jb) integrals as input 
+         ! but for RICC2 "iajb" is just a dummy input argument.
+
+         if(ccmodel == MODEL_CCSD) then
+            ! Reorder (a,i,b,j) --> (i,a,j,b)
+            call tensor_minit(iajb, [no,nv,no,nv])
+            call tensor_cp_data(VOVO, iajb, order = [2,1,4,3])
+            call tensor_free(VOVO)
+         end if
+         call cc_response_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,iajb,frag=frag,mol=mol)
+         if(ccmodel == MODEL_CCSD) then
+            call tensor_minit(VOVO, [nv,no,nv,no])
+            call tensor_cp_data(iajb, VOVO, order = [2,1,4,3])
+            call tensor_free(iajb)
+         end if
       end if
 
       !call tensor_minit(vovo,[nv,no,nv,no],tdim=[vs,os,vs,os],Ttype=TT_TiledDistributedTensor)
