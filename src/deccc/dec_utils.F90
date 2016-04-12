@@ -135,8 +135,8 @@ public :: dec_time_evaluate_efficiency_frag, &
      & print_atomic_fragment_energies_mod, collect_MO_coeff_in_one_matrix_from_real, &
      & collect_MO_coeff_in_one_matrix, partition_MO_coeff_into_two_matrices, &
      & transform_scf_rsp_eigenvecs, read_masterwalltimerestart, &
-     & write_masterwalltimerestart, transform_ccs_rsp_eigenvecs, &
-     & get_ntos_from_cc_rsp_vectors
+     & write_masterwalltimerestart, transform_cc_rsp_eigenvecs, &
+     & get_ntos_from_cc_rsp_vectors, transform_previous_roots
 
 contains
 !> \brief Get maximum batch dimension encountered in integral program.
@@ -6484,12 +6484,12 @@ end function max_batch_dimension
   !> \brief:  Genereate NTOs by SVD of the CCS excitation vector
   !> \author: Pablo Baudin
   !> \date:   Mar. 2016
-  subroutine get_ntos_from_cc_rsp_vectors(iexc,nc,no,nv,nb,nsv,sv,omega,S,NTO,lsit)
+  subroutine get_ntos_from_cc_rsp_vectors(iter,iexc,nc,no,nv,nb,nsv,sv,omega,S,NTO,lsit)
 
      implicit none
 
      !> dimensions
-     integer, intent(in) :: iexc, nc, no, nv, nb
+     integer, intent(in) :: iter,iexc, nc, no, nv, nb
      !> number of singular values
      integer, intent(inout) :: nsv
      !> singular values on output
@@ -6510,7 +6510,7 @@ end function max_batch_dimension
      integer :: INFO, lwork
      integer, pointer :: iwork(:)
 
-     character(len=30) :: filename
+     character(len=40) :: filename
      logical :: file_exists
 
 
@@ -6522,7 +6522,13 @@ end function max_batch_dimension
      call mat_read_from_disk(funit,CMO,.true.)
      call lsclose(funit,'KEEP')
 
-     filename = "ccs_rsp_eigenvecs.restart"
+     if (iter==1) then
+        ! read ccs vector containing all desired roots
+        filename = "ccs_rsp_eigenvecs_ao.restart"
+     else
+        ! read last cc vector containing only the last root
+        filename = "cc_rsp_eigenvecs_ao.restart"
+     end if
      inquire(file=filename,exist=file_exists)
      if (file_exists) then
 
@@ -6533,11 +6539,11 @@ end function max_batch_dimension
         call mat_init(eivec,nb,nb)
 
         call read_64bit_to_int(funit,k)
-        if (k<iexc) call lsquit("transform_ccs_rsp_eigenvecs: file dimension&
+        if (k<iexc.and.(iter==1)) call lsquit("transform_cc_rsp_eigenvecs: file dimension&
           & don't match",DECinfo%output)
 
-        do i=1,iexc
-           call read_64bit_to_int(funit,k)
+        do i=1,min(k,iexc)
+           call read_64bit_to_int(funit,q)
            read(funit) omega ! excitation energy corresponding to vector
            call mat_read_from_disk(funit,eivec,.true.)
         end do
@@ -6560,7 +6566,7 @@ end function max_batch_dimension
         call mat_free(tempm1)
 
      else
-        call lsquit("LOFEX: requires ccs_rsp_eigenvecs.restart file to be on disk from CCS",DECinfo%output)
+        call lsquit("LOFEX: requires ccs_rsp_eigenvecs_ao.restart file to be on disk from CCS",DECinfo%output)
      end if
 
 
@@ -6632,10 +6638,10 @@ end function max_batch_dimension
   end subroutine get_ntos_from_cc_rsp_vectors
 
 
-  !> \brief:  Transform CCS eigenvectors to mixed orbital space used in lofex
+  !> \brief:  Transform CC eigenvectors to mixed orbital space used in lofex
   !> \author: Pablo Baudin
   !> \date:   Mar. 2016
-  subroutine transform_ccs_rsp_eigenvecs(nb,no,nv,S,C,ix)
+  subroutine transform_cc_rsp_eigenvecs(nb,no,nv,S,C,ix,iter)
 
      implicit none
 
@@ -6644,15 +6650,22 @@ end function max_batch_dimension
      !> overlap, and MO coefficient matrices
      type(matrix), intent(in) :: S, C
      !> excitation of interest
-     integer, intent(in) :: ix
+     integer, intent(in) :: ix, iter
 
      type(matrix) :: tempm1, tempm2, eivec
      real(realk) :: eival
      integer :: funit, i, a, k, p, q
      logical :: file_exists
-     character(25) :: filename
+     character(40) :: filename
 
-     filename = "ccs_rsp_eigenvecs.restart"
+
+     if (iter==1) then
+        ! read ccs vector containing all desired roots
+        filename = "ccs_rsp_eigenvecs_ao.restart"
+     else
+        ! read last cc vector containing only the last root
+        filename = "cc_rsp_eigenvecs_ao.restart"
+     end if
      inquire(file=filename,exist=file_exists)
      if (file_exists) then
 
@@ -6663,10 +6676,10 @@ end function max_batch_dimension
         call mat_init(eivec,nb,nb)
 
         call read_64bit_to_int(funit,k)
-        if (k<ix) call lsquit("transform_ccs_rsp_eigenvecs: file dimension&
+        if (k<ix.and.(iter==1)) call lsquit("transform_cc_rsp_eigenvecs: file dimension&
           & don't match",DECinfo%output)
 
-        do i=1,ix
+        do i=1,min(k,ix)
            call read_64bit_to_int(funit,k)
            read(funit) eival ! excitation energy corresponding to vector
            call mat_read_from_disk(funit,eivec,.true.)
@@ -6717,7 +6730,85 @@ end function max_batch_dimension
      end if
 
 
-  end subroutine transform_ccs_rsp_eigenvecs
+  end subroutine transform_cc_rsp_eigenvecs
+
+  subroutine transform_previous_roots(nb,no,nv,S,C,nroots_on_disk)
+
+     implicit none
+
+     !> number of orbitals
+     integer, intent(in) :: nb,no,nv
+     !> overlap, and MO coefficient matrices
+     type(matrix), intent(in) :: S, C
+     !> number of roots on disk
+     integer, intent(in) :: nroots_on_disk
+
+     type(matrix) :: tempm1, tempm2, eivec
+     integer :: fu_ao, fu_mo, i, a, k, p, q
+     logical :: file_exists
+     character(40) :: fn_ao, fn_mo
+
+
+     ! read previous vectors
+     fn_ao = "lofex_opt_roots_ao.restart"
+     fn_mo = "lofex_opt_roots_mo.restart"
+     inquire(file=fn_ao,exist=file_exists)
+     if (file_exists) then
+
+        ! open files
+        fu_ao = -1
+        fu_mo = -1
+        call lsopen(fu_ao,fn_ao,'old','unformatted')
+        call lsopen(fu_mo,fn_mo,'unknown','unformatted')
+        rewind(fu_ao)
+        rewind(fu_mo)
+
+        call mat_init(eivec,nb,nb)
+        call mat_init(tempm1,nb,nb)
+        call mat_init(tempm2,nv,no)
+
+        ! write to MO files the current number of roots
+        write(fu_mo) int(nroots_on_disk,kind=long)
+
+
+        ! loop over roots on disk
+        ! =======================
+        do k=1,nroots_on_disk
+
+           ! read AO root
+           call mat_read_from_disk(fu_ao,eivec,.true.)
+
+           ! convert root to MO basis
+           ! ========================
+           !
+           ! X_mo = C^T S X_ao S C
+           call special_AO_to_MO(S,C,eivec,tempm1,.false.)
+
+           ! Get transition density matrix
+           do i=1,no
+              do a=1,nv
+                 q = a + no
+                 tempm2%elms(a + (i-1)*nv) = tempm1%elms(q + (i-1)*nb)
+              end do
+           end do
+
+           ! Write vector to MO file
+           call mat_write_to_disk(fu_mo,tempm2)
+           
+        end do
+
+        call lsclose(fu_ao,'KEEP')
+        call lsclose(fu_mo,'KEEP')
+        call mat_free(eivec)
+        call mat_free(tempm1)
+        call mat_free(tempm2)
+
+     else
+        call lsquit("LOFEX: requires lofex_opt_roots_ao.restart file to be on disk",DECinfo%output)
+     end if
+
+  end subroutine transform_previous_roots
+
 
   !> \brief:  Transform TDSCF eigenvectors to mixed orbital space used in lofex
   !> \author: Pablo Baudin
@@ -6737,7 +6828,7 @@ end function max_batch_dimension
      real(realk) :: norm, xvec, yvec, eival
      integer :: funit, i, a, k, p, q
      logical :: file_exists
-     character(25) :: filename
+     character(40) :: filename
 
      filename = "rsp_eigenvecs"
      inquire(file=filename,exist=file_exists)

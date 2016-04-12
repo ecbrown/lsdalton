@@ -157,6 +157,12 @@ module dec_typedef_module
      logical :: use_ccs
      !> Plot NTOs generated from CCS
      logical :: plot_ccs_ntos
+     !> write optimized singles excitation vector in AO basis
+     logical :: save_ao_vectors
+     !> number of macroiteration in lofex
+     integer :: nmacroit
+     !> should we track the roots in the Davidson subspace based on starting guess
+     logical :: track_roots
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -1720,6 +1726,9 @@ CONTAINS
     DECinfo%lofex%list_step = 5.0_realk
     DECinfo%lofex%use_ccs = .false.
     DECinfo%lofex%plot_ccs_ntos = .false.
+    DECinfo%lofex%save_ao_vectors = .false.
+    DECinfo%lofex%nmacroit = 1
+    DECinfo%lofex%track_roots = .true.
 
 
     DECinfo%doDEC                  = .false.
