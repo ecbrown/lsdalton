@@ -841,7 +841,7 @@ contains
     !> \author Kasper Kristensen
     !> \date June 2015
     subroutine cc_jacobian_lhtr(mylsitem,Co,Cv,xo,xv,yo,yv,t1fock,&
-         & t1,t2,iajb,L1,L2,rho1,rho2)
+         & t1,t2,iajb,L1,L2,rho1,rho2,iter)
       implicit none
       !> LS item structure
       type(lsitem), intent(inout) :: MyLsItem      
@@ -865,6 +865,8 @@ contains
       !> Output: Singles (rho1) and doubles (rho2) components of Jacobian transformation
       !> on trial vector (L1,L2).
       type(tensor),intent(inout) :: rho1,rho2
+      !> Current iteration
+      integer,intent(in) :: iter
       integer :: nbasis,nocc,nvirt
       real(realk), pointer :: r1p(:), r2p(:), t1p(:), t2p(:), L1p(:), L2p(:), t1f(:),  xop(:), yop(:), xvp(:), yvp(:)
       real(realk), pointer :: r1p2(:,:)
@@ -914,13 +916,13 @@ contains
               & L1p2,L2p4,t1f2,xop2,yop2,xvp2,yvp2,nocc,nvirt,nbasis,MyLsItem)
 
       else
-
+         
          ! Calculate left-hand transformation for Jacobian using MPI parallel implementation
          ! (also works when compiled without MPI)
          call get_ccsd_multipliers_parallel(rho1,rho2, iajb, t1,t2,L1,L2,t1fock, &
-              & xo,yo,xv,yv, nocc,nvirt,nbasis, MyLsItem)
-      end if
+              & xo,yo,xv,yv, nocc,nvirt,nbasis,iter, MyLsItem)
 
+      end if
 
 
       ! Add contribution to get LW1 model
@@ -2004,6 +2006,8 @@ contains
          ! Transform amplitudes to canonical basis
          call tensor_transform_basis([Uo,Uv],2,[t1], [[2,1]],[[1,1]], 2, 1)
          if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]],[[1,1,1,1]], 4, 1)
+         if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[iajb], [[1,2,1,2]],[[1,1,1,1]], 4, 1)
+
       end if
 
       call mem_dealloc(foo)
@@ -2130,6 +2134,7 @@ contains
       if (.not.DECinfo%use_canonical) then
          call tensor_transform_basis([Uo,Uv],2,[t1], [[2,1]], [[2,2]], 2, 1)
          if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]], [[2,2,2,2]], 4, 1)
+         if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[iajb], [[1,2,1,2]], [[2,2,2,2]], 4, 1)
 
          if (DECinfo%ccresp%save_vectors) then
             do i=1,nexc
@@ -2513,7 +2518,7 @@ contains
                 select case (ccmodel)
                 case (MODEL_CCSD)
                    call cc_jacobian_lhtr(mylsitem,Co,Cv,Co,xv,yo,Cv,t1fock,&
-                      & t1,t2,iajb,b1(i),b2(i),Ab1(i),Ab2(i))
+                      & t1,t2,iajb,b1(i),b2(i),Ab1(i),Ab2(i),iter)
                 case (MODEL_RICC2)
                    call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),Co%p%p,Cv%p%p, &
                       & xv%p%p,yo%p%p,refX,mylsitem,first=(iter==1),t1fock=t1fock)
