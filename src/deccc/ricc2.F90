@@ -1089,6 +1089,8 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
    ! create transformation matrices and get the basis
    call tensor_minit(Co,[nb,no])
    call tensor_minit(Cv,[nb,nv])
+   call tensor_init(xv,[nb,nv])
+   call tensor_init(yo,[nb,no])
 
    call mem_alloc(eocc,no)
    call mem_alloc(evir,nv)
@@ -1099,26 +1101,54 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
    call dec_simple_basis_transform1(nb,no,Co_i%p%p,fock%p%p,foo)
    call dec_simple_basis_transform1(nb,nv,Cv_i%p%p,fock%p%p,fvv)
 
-   call get_canonical_integral_transformation_matrices(no,nv,nb,foo,fvv,Co_i%p%p,Cv_i%p%p, &
-      & Co%p%p,Cv%p%p,Uo%p%p,Uv%p%p,eocc,evir)
+   !if (DECinfo%use_canonical) then
+   !   call tensor_cp_data( Co_i, Co )
+   !   call tensor_cp_data( Cv_i, Cv )
+   !   call tensor_cp_data( yo_i, yo )
+   !   call tensor_cp_data( xv_i, xv )
+   !   do i=1,no
+   !      eocc(i) = foo(i,i)
+   !   end do
+   !   do i=1,nv
+   !      evir(i) = fvv(i,i)
+   !   end do
+   !else
+      call get_canonical_integral_transformation_matrices(no,nv,nb,foo,fvv,Co_i%p%p,Cv_i%p%p, &
+         & Co%p%p,Cv%p%p,Uo%p%p,Uv%p%p,eocc,evir)
+
+      ! transformed quantities to new basis
+      ! -----------------------------------
+      !call tensor_contract(xv,'A(Ma) = B(Mb) * C(ba)',xv_i,Uv)
+      !call tensor_contract(yo,'A(Mi) = B(Mj) * C(ji)',yo_i,Uo)
+      call tensor_transform_basis([Uo,Uv],2,[t1], [[2,1]],[[1,1]], 2, 1)
+
+      ! T1 transformed quantities
+      call tensor_cp_data(Cv,xv)
+      call tensor_contract(xv,'xv(Ma)+=alpha*Co(Mi)t1(ai)',Co,t1,alpha=-1.0E0_realk)
+
+      call tensor_cp_data(Co,yo)
+      call tensor_contract(yo,'yo(Mi)+=Cv(Ma)t1(ai)',Cv,t1)
+
+
+   !end if
+   !write(DECinfo%output,*) " occ ener"
+   !do i=1, no
+   !   write(DECinfo%output,*) i, eocc(i)
+   !end do
+   !write(DECinfo%output,*) " vir ener"
+   !do i=1, nv
+   !   write(DECinfo%output,*) i, evir(i)
+   !end do
 
    call mem_dealloc(foo)
    call mem_dealloc(fvv)
-
-   ! transformed quantities to new basis
-   ! -----------------------------------
-   call tensor_init(xv,[nb,nv])
-   call tensor_init(yo,[nb,no])
-   call tensor_contract(xv,'A(Ma) = B(Mb) * C(ba)',xv_i,Uv)
-   call tensor_contract(yo,'A(Mi) = B(Mj) * C(ji)',yo_i,Uo)
-
-   call tensor_transform_basis([Uo,Uv],2,[t1], [[2,1]],[[1,1]], 2, 1)
 
 
    ! get Boo, Bov and Bvo integrals
    ! ------------------------------
    call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
-      & .false.,lsit,.false.)
+      & .true.,lsit,.false.)
+   !call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co%p%p,xv%p%p,yo%p%p,Cv%p%p,lsit)
 
 
    call get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,.true.)
@@ -1126,6 +1156,7 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
    call tensor_zero(Yinter)
    call mem_alloc(w1,w1size,'RI-CC2-LX work array 1')
    call mem_alloc(w2,w2size,'RI-CC2-LX work array 2')
+   call mem_alloc(interQ,nx,'RI-CC2-RHS: interQ')
    interQ = 0.0e0_realk
    w1 = 0.0e0_realk
    w2 = 0.0e0_realk
@@ -1133,13 +1164,15 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
 
    ! Get t1-fock matrix contribution F_ia
    ! ------------------------------------
-   ! t1tmp[i,a] <= t1[a,i] (reordering)
-   call mem_alloc(interQ,nx,'RI-CC2-RHS: interQ')
-   call mem_alloc(t1tmp,no,nv,'RI-CC2-RHS: t1tmp')
-   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
-   call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,RHS%p%p,w1,w2)
+   call tensor_zero(RHS)
+   call get_sigmaI_left(nx,nb,no,nv,t1,interQ,Bov,RHS,w1,w2)
+      write(DECinfo%output,'(//,a,/)') "T1-trans fock mat"
+      call ls_output(RHS%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
+      write(DECinfo%output,'(//,a,/)') "trans mat particle virt"
+      call ls_output(xv%p%p, 1, nb, 1, nv,nb,nv,1, DECinfo%output)
+      write(DECinfo%output,'(//,a,/)') "trans mat hole occ"
+      call ls_output(yo%p%p, 1, nb, 1, no,nb,no,1, DECinfo%output)
    call mem_dealloc(interQ)
-   call mem_dealloc(t1tmp)
 
    ! scale RHS to get -2*F_ia
    call tensor_scale(RHS,-2.0E0_realk)
@@ -1240,8 +1273,10 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
 
    ! convert RHS back to original basis
    ! ----------------------------------
-   call tensor_transform_basis([Uo,Uv],2,[t1], [[2,1]], [[2,2]], 2, 1)
-   call tensor_transform_basis([Uo,Uv],2,[RHS], [[2,1]], [[2,2]], 2, 1)
+   !if (.not. DECinfo%use_canonical) then
+      call tensor_transform_basis([Uo,Uv],2,[t1],  [[2,1]], [[2,2]], 2, 1)
+      call tensor_transform_basis([Uo,Uv],2,[RHS], [[2,1]], [[2,2]], 2, 1)
+   !end if
 
 
    ! free everything
@@ -2227,9 +2262,10 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
       select case (job)
       case(1,2,3)
          ! Get T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
+         pos1 = 1+(bsta-1)*nbx*nv
          !
          ! w1[a,I;b,j] <= Bvo[Q;a,I]^T Bvo[Q;b,j]
-         call dgemm('t','n',nv*bd,nv*no,nbx,1.0e0_realk,Bvo(bsta),nbx,Bvo,nbx,0.0e0_realk,w1,nv*bd)
+         call dgemm('t','n',nv*bd,nv*no,nbx,1.0e0_realk,Bvo(pos1),nbx,Bvo,nbx,0.0e0_realk,w1,nv*bd)
 
       case(4)
          ! Calculate B1-transformed integrals for B2 vector (right-transfo)
@@ -2248,10 +2284,9 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
 
       case(6)
          ! Get integral g_iajb = sum_Q B^Q_ia B^Q_jb for ground state multipliers
-         pos1 = 1+(bsta-1)*nbx*nv
          !
          ! w1[I,a;j,b] <= Bvo[Q;I,a]^T Bvo[Q;j,b]
-         call dgemm('t','n',bd*nv,no*nv,nbx,1.0e0_realk,Bov(pos1),nbx,Bov,nbx,0.0e0_realk,w1,bd*nv)
+         call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(bsta),nx,Bov,nbx,0.0e0_realk,w1,bd*nv)
 
       case default
          call lsquit("get_Yinter_and_I_contribution: wrong job input",DECinfo%output)
