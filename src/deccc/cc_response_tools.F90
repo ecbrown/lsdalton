@@ -1937,8 +1937,6 @@ contains
       integer :: p,i,j,iter,pl,maxnumeival
       type(tensor), pointer :: b1(:), b2(:), bopt1(:), b1_prev(:)
       type(tensor) :: bopt2,xv,yo,t1fock,Co,Cv,Uo,Uv,t1
-      type(tensor), pointer :: b1(:), b2(:), bopt1(:), b1_prev(:)
-      type(tensor) :: bopt2,xv,yo,t1fock,Co,Cv,Uo,Uv
       real(realk) :: overlap,sc,bnorm
       real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:),dummy(:)
       logical,pointer :: conv(:),singleex(:)
