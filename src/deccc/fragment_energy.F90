@@ -4710,7 +4710,7 @@ end subroutine AddF12CcouplingCorrection
               & vir_list,OccOrbitals,virOrbitals,mymolecule,fragment)
         case(6)
            ! include all NTOs with positive (non-zero) singular value 
-           occ_list = .true.
+           occ_list(1+nfco:nocc) = .true.
            vir_list(1:nocc) = .true.
            ! or quit
            if (iter==3) exit xos_opt_loop

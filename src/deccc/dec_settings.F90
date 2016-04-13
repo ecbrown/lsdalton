@@ -992,6 +992,11 @@ contains
            DECinfo%lofex%use_ccs = .true.
         case('.PLOT_CCS_NTOS') 
            DECinfo%lofex%plot_ccs_ntos = .true.
+        case('.NMACROIT')
+           read(input,*) DECinfo%lofex%nmacroit
+        case('.NOT_TRACK_ROOTS')
+           DECinfo%lofex%track_roots = .false.
+
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
@@ -1233,6 +1238,14 @@ contains
       ! Avoid distribution of full molecule quantities
       DECinfo%force_distribution      = .true.
       DECinfo%distribute_fullmolecule = .false.
+
+      if (DECinfo%lofex%nmacroit>1) DECinfo%lofex%save_ao_vectors = .true.
+      if (DECinfo%lofex%nmacroit<1) then
+         call lsquit('*LOFEX requires .NMACROIT > 0 !!',DECinfo%output)
+      end if
+
+      if (.not.DECinfo%lofex%track_roots) DECinfo%lofex%save_ao_vectors = .true.
+
     end if LoFEx
 
 
@@ -1660,6 +1673,8 @@ contains
     write(lupri,*) 'lofex%list_step',  DECinfo%lofex%list_step
     write(lupri,*) 'lofex%use_ccs',  DECinfo%lofex%use_ccs
     write(lupri,*) 'lofex%plot_ccs_ntos',  DECinfo%lofex%plot_ccs_ntos
+    write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit
+    write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%track_roots
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO

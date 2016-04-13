@@ -510,10 +510,10 @@ contains
      ! Local variables
      type(fullmolecule) :: molecule
      type(Matrix) :: NTLMO
-     real(realk) :: dummy_ener
+     real(realk) :: dummy_ener, global_thres
      real(realk), pointer :: exc_array(:,:), ove_array(:), hack_array(:)
-     integer :: iexc, nexc, nc, no, nv, nx, nb, funit
-     logical :: use_ccs, do_ccs, save_info, read_hf_files, restart
+     integer :: iexc, nexc, nc, no, nv, nx, nb, funit, imacro, nroots_on_disk
+     logical :: use_ccs, save_info, read_hf_files, restart
 
 
      nb = get_num_basis_functions(lsit)
@@ -523,6 +523,7 @@ contains
      read_hf_files = DECinfo%HFrestart .or. DECinfo%DECrestart
      ! Should we try to read everything?
      restart = DECinfo%DECrestart
+     nroots_on_disk = 0
 
 
      ! Get CCS excitation energies and vectors (put on disk)
@@ -551,56 +552,82 @@ contains
      exci: do iexc=1,nexc
 
 
-        ! Generate mixed orbital space from NTOs and LMOs
-        ! -----------------------------------------------
-        call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,S,NTLMO, &
-           & restart,use_ccs,exc_array(iexc,1),lsit,config)
-
-  
-        ! MO Fock matrix and MO coef in molecule structure
-        call molecule_generate_basis(molecule,NTLMO%elms)
-        call molecule_mo_fock(molecule)
-
-        ! Get absolute overlap matrix for space selection
-        call molecule_init_abs_overlap(molecule,lsit)
-
-        ! Get carthesian moments
-        call molecule_get_carmom(molecule,lsit)
-
-        ! Interatomic distances in atomic units
-        call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
-        call GetDistances(molecule,lsit,DECinfo%output) 
-
-        if (use_ccs) then
-           ! Read CCS eigenvectors and transform to local basis for starting guess
-           call transform_ccs_rsp_eigenvecs(nb,no,nv,S,NTLMO,iexc)
-        else
-           ! Read TDHF eigenvectors and transform to local basis for starting guess
-           call transform_scf_rsp_eigenvecs(nb,no,nv,D,S,NTLMO,iexc)
-        end if
-        exc_array(iexc,1) = DECinfo%lofex%exci
-
-
-        !==============================================================================!
-        !                         MAIN LOFEX CALL: XOS OPTIMIZATION                    !
-        !==============================================================================!
+        ! Loop over lofex macro iterations
+        ! --------------------------------
         !
-        !> Select excitation orbital space (XOS)
-        !> Calculate CC amplitudes 
-        !> Diagonalize Jaconbian => get excitation energy
-        !> Increase size of XOS
-        !> Repeat until self-consistent excitation energy
-        DECinfo%ccresp%nexcit = iexc
-        call dec_main_prog(lsit,config,molecule,D,dummy_ener)
-        
+        ! In each iterations NTOs are calculated from the last
+        ! converged singles excitation vector. In the first 
+        ! iteration, that corresponds to the CCS/TDHF vector.
+        !
+        lofex_macro: do imacro=1,DECinfo%lofex%nmacroit
 
-        ! Store optimized excitation energy and overlap with guess for state n
-        exc_array(iexc,2) = DECinfo%lofex%exci
-        ove_array(iexc) = DECinfo%lofex%overlap
+           write(DECinfo%output,*) "=================================================================="
+           write(DECinfo%output,*) "   LOFEX: Starting MACRO-ITERATION ",imacro," for state ", iexc
+           write(DECinfo%output,*) "=================================================================="
+
+           ! Generate mixed orbital space from NTOs and LMOs
+           ! -----------------------------------------------
+           call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,S,NTLMO, &
+              & restart,use_ccs,exc_array(iexc,1),lsit,config,imacro)
 
 
-        ! Deallocate state specific information
-        call molecule_finalize(molecule,.true.,free_lofex=.false.)
+           ! MO Fock matrix and MO coef in molecule structure
+           call molecule_generate_basis(molecule,NTLMO%elms)
+           call molecule_mo_fock(molecule)
+
+           ! Get absolute overlap matrix for space selection
+           call molecule_init_abs_overlap(molecule,lsit)
+
+           ! Get carthesian moments
+           call molecule_get_carmom(molecule,lsit)
+
+           ! Interatomic distances in atomic units
+           call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
+           call GetDistances(molecule,lsit,DECinfo%output) 
+
+           if (((imacro>1).and.DECinfo%lofex%save_ao_vectors).or.use_ccs) then
+              ! Read CC eigenvectors and transform to local basis for starting guess
+              call transform_cc_rsp_eigenvecs(nb,no,nv,S,NTLMO,iexc,imacro)
+           else
+              ! Read TDHF eigenvectors and transform to local basis for starting guess
+              call transform_scf_rsp_eigenvecs(nb,no,nv,D,S,NTLMO,iexc)
+           end if
+           exc_array(iexc,1) = DECinfo%lofex%exci
+
+           if (nroots_on_disk>0) then
+              ! transform previous opt vectors in AO basis to new mixed NTLMO basis
+              call transform_previous_roots(nb,no,nv,S,NTLMO,nroots_on_disk)
+           end if
+
+           !==============================================================================!
+           !                         MAIN LOFEX CALL: XOS OPTIMIZATION                    !
+           !==============================================================================!
+           !
+           !> Select excitation orbital space (XOS)
+           !> Calculate CC amplitudes 
+           !> Diagonalize Jaconbian => get excitation energy
+           !> Increase size of XOS
+           !> Repeat until self-consistent excitation energy
+           DECinfo%ccresp%nexcit = iexc
+           call dec_main_prog(lsit,config,molecule,D,dummy_ener)
+
+
+           ! Store optimized excitation energy and overlap with guess for state n
+           exc_array(iexc,2) = DECinfo%lofex%exci
+           ove_array(iexc) = DECinfo%lofex%overlap
+
+
+           ! Deallocate state specific information
+           call molecule_finalize(molecule,.true.,free_lofex=.false.)
+
+        end do lofex_macro
+
+        if (.not.DECinfo%lofex%track_roots) then
+           ! Append cc_rsp_eigenvecs_ao.restart to lofex_opt_roots_ao.restart
+           ! and increase counter DECinfo%lofex%nroots_on_disk
+           call append_new_root_to_file(iexc==1,nb,nroots_on_disk)
+        end if
+
 
      end do exci
 
@@ -658,6 +685,8 @@ contains
      type(DECsettings) :: DECinfo_copy
      type(matrix) :: CMO
 
+     do_ccs = .true.
+
      ! Check wether a CCS calculation is required
      ! ------------------------------------------
      if (restart) then
@@ -678,6 +707,7 @@ contains
         DECinfo%NO_MO_CCSD  = .true.
         DECinfo%ccmodel = MODEL_RICCS
         DECinfo%ccresp%save_vectors = .false.
+        DECinfo%lofex%save_ao_vectors = .true.
 
         ! by setting use canonical we enforce the use of canonical orbitals
         ! which should ALWAYS corresponds to the one on file (cmo_orbitals.u)
@@ -710,7 +740,7 @@ contains
   !> \author: Pablo Baudin
   !> \date:   Feb. 2016
   subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,S,NTLMO, &
-        & restart,use_ccs,omega,lsit,config)
+        & restart,use_ccs,omega,lsit,config,iter)
 
      implicit none
 
@@ -730,22 +760,34 @@ contains
      type(lsitem), intent(inout) :: lsit
      !> General configuration settings
      type(configItem), intent(inout) :: config
+     !> lofex macro iterations counter
+     integer, intent(in) :: iter
 
      ! Local variables
      type(Matrix) :: tmp
      real(realk) :: norm
      real(realk), pointer :: sv(:)
      integer :: i, nsv, nolmo, nvlmo, funit, output
-     logical :: exists, read_lofex
+     logical :: exists, read_lofex, try_restart
      character(len=30) :: filename
 
+     output = DECinfo%output
+     read_lofex = .false.
+     try_restart = .true.
+
+     ! if this routine is called with iter > 1 then
+     ! we need to read a correlated vector (e.g.) CC2
+     ! to generate the mixed orbital space (NTO/LMO)
+     ! ----------------------------------------------
+     if (iter>1) then
+        call get_ntos_from_cc_rsp_vectors(iter,iexc,nc,no,nv,nb,nsv,sv,omega,S,NTLMO,lsit)
+        try_restart = .false. ! do not try to read previous spaces
+     end if
 
 
      ! try to read space from file
      ! ---------------------------
-     output = DECinfo%output
-     read_lofex = .false.
-     if (restart) then
+     if (restart.and.try_restart) then
         funit = -1
         write(filename,'(a,i3.3,a)') 'lofex',iexc,'_orbitals.restart'
         inquire(file=filename,exist=exists)
@@ -764,12 +806,12 @@ contains
      if (.not. read_lofex) then
       
       
-        if (use_ccs) then
+        if (use_ccs.and.(iter==1)) then
            ! Generate NTOs from CCS response vector
            ! --------------------------------------
-           call get_ntos_from_cc_rsp_vectors(iexc,nc,no,nv,nb,nsv,sv,omega,S,NTLMO,lsit)
+           call get_ntos_from_cc_rsp_vectors(iter,iexc,nc,no,nv,nb,nsv,sv,omega,S,NTLMO,lsit)
 
-        else
+        else if (iter==1) then
            ! Read natural transition orbitals (NTO) from disk.
            ! -------------------------------------------------
            funit = -1
@@ -886,4 +928,65 @@ contains
 
   end subroutine final_print_lofex
 
+
+  subroutine append_new_root_to_file(first_state,nb,nroots_on_disk)
+
+     implicit none
+
+     logical, intent(in) :: first_state
+     integer, intent(in) :: nb
+     integer, intent(inout) :: nroots_on_disk
+
+     type(matrix) :: eivec
+     real(realk) :: eival
+     integer :: funit, i, a, k, p, q
+     logical :: file_exists
+     character(40) :: filename
+
+
+     ! read last cc vector containing only the last root
+     filename = "cc_rsp_eigenvecs_ao.restart"
+     inquire(file=filename,exist=file_exists)
+     if (file_exists) then
+
+        ! Read AO eigenvectors from disk
+        funit = -1
+        call lsopen(funit,filename,'old','unformatted')
+        rewind(funit)
+        call mat_init(eivec,nb,nb)
+
+        call read_64bit_to_int(funit,k)
+        if (k>1) call lsquit("append_new_root_to_file: file dimension&
+           & don't match",DECinfo%output)
+
+        call read_64bit_to_int(funit,k)
+        read(funit) eival ! excitation energy corresponding to vector
+        call mat_read_from_disk(funit,eivec,.true.)
+        call lsclose(funit,'KEEP') 
+
+        ! append optimized vector to file
+        filename = "lofex_opt_roots_ao.restart"
+        funit = -1
+        inquire(file=filename,exist=file_exists)
+        if(first_state) then
+           nroots_on_disk = 0
+           call lsopen(funit,filename,'REPLACE','UNFORMATTED')
+        else if (file_exists) then
+           call lsopen(funit,filename,'OLD','UNFORMATTED',POSIN='APPEND')
+        else
+           call lsquit("append_new_root_to_file: inconsistency 1")
+        end if
+
+        call mat_write_to_disk(funit,eivec)
+        call lsclose(funit,'KEEP') 
+        call mat_free(eivec)
+
+        ! update counter of roots on disk
+        nroots_on_disk = nroots_on_disk + 1
+
+     else
+        call lsquit("append_new_root_to_file: inconsistency 2")
+     end if
+
+  end subroutine append_new_root_to_file
 end module dec_main_mod

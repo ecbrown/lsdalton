@@ -1935,8 +1935,10 @@ contains
       real(realk), pointer :: singlescomp(:)
 
       integer :: p,i,j,iter,pl,maxnumeival
-      type(tensor), pointer :: b1(:), b2(:), bopt1(:)
+      type(tensor), pointer :: b1(:), b2(:), bopt1(:), b1_prev(:)
       type(tensor) :: bopt2,xv,yo,t1fock,Co,Cv,Uo,Uv,t1
+      type(tensor), pointer :: b1(:), b2(:), bopt1(:), b1_prev(:)
+      type(tensor) :: bopt2,xv,yo,t1fock,Co,Cv,Uo,Uv
       real(realk) :: overlap,sc,bnorm
       real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:),dummy(:)
       logical,pointer :: conv(:),singleex(:)
@@ -2127,16 +2129,23 @@ contains
       end if
 
 
+      ! LOFEX ONLY: read previous optimized excitation vectors
+      ! ------------------------------------------------------
+      if (DECinfo%do_lofex.and.(.not.DECinfo%lofex%track_roots)) then
+         call lofex_read_previous_roots(no,nv,nb,b1_prev,Uo,Uv,frag)
+      end if
+
+
       ! Call solver
       ! -----------
       if (non_linear) then
          call non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
-            & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,eival, &
-            & ccmodel,mylsitem,use_doubles,singleex,pl)
+            & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
+            & eival,ccmodel,mylsitem,use_doubles,singleex,pl)
         
       else
          call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,Co,Cv,xv,yo, &
-            & eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,eival,ccmodel,mylsitem, &
+            & eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,eival,ccmodel,mylsitem, &
             & use_doubles,singleex,pl+1,iter,non_linear=non_linear,singlescomp=singlescomp)
         
       end if
@@ -2159,6 +2168,14 @@ contains
          overlap = dabs(tensor_ddot(bopt1(1),b1(1)))
          DECinfo%lofex%overlap = overlap*overlap
 
+         if (.not.DECinfo%lofex%track_roots) then
+            ! free b1_prev
+            do i=1,size(b1_prev)
+               call tensor_free(b1_prev(i))
+            end do
+            call mem_dealloc(b1_prev)
+         end if
+
       else
 
          ! final print of excitation energies
@@ -2173,9 +2190,9 @@ contains
       end if
 
 
-      if (ccmodel==MODEL_RICCS.and.DECinfo%lofex%use_ccs) then
-         ! write CCS vector in AO basis for LoFEx
-         call lofex_write_ccs_vector(bopt1(1:nexc),nexc,eival(1:nexc),nb,Co,Cv)
+      if (DECinfo%lofex%save_ao_vectors) then
+         ! write CC vector in AO basis for LoFEx
+         call lofex_write_cc_vector_ao(bopt1(1:nexc),nexc,ccmodel,eival(1:nexc),nb,Co,Cv)
       end if
 
 
@@ -2250,8 +2267,8 @@ contains
     !> \author Pablo Baudin
     !> \date   Nov. 2015
     subroutine non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
-            & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,eival, &
-            & ccmodel,mylsitem,use_doubles,singleex,pl)
+            & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
+            & eival,ccmodel,mylsitem,use_doubles,singleex,pl)
 
       implicit none
 
@@ -2281,6 +2298,7 @@ contains
       !> Singles and doubles trial and optimized vectors
       type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
       type(tensor),intent(inout) :: bopt1(nexc), bopt2
+      type(tensor),intent(inout) :: b1_prev(:)
       !> Guess (in) and optimized (out) excitation energies
       real(realk), intent(inout) :: eival(subdim)
       !> coupled cluster model
@@ -2341,8 +2359,9 @@ contains
             ! Solve eigenvalue problem for given freq
             ! ---------------------------------------
             call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
-               & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,eival, &
-               & ccmodel,mylsitem,use_doubles,singleex,pl,microiter,non_linear=.true.,Refx=Refx)
+               & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
+               & eival,ccmodel,mylsitem,use_doubles,singleex,pl,microiter, &
+               & non_linear=.true.,Refx=Refx)
 
             ! check convergence
             ! -----------------
@@ -2391,8 +2410,8 @@ contains
     ! except that we may solve for more than one eigenvalue at the same time.
     ! Also the convergence check is different and simply based on the residual.
     subroutine standard_davidson_ccsolver(nb,no,nv,maxnumeival,k,M,Co,Cv,xv,yo,eocc,evir, &
-          & t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,eival,ccmodel,mylsitem,use_doubles,singleex,pl, &
-          & iter,non_linear,singlescomp,refX)
+          & t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,eival,ccmodel,mylsitem,use_doubles, &
+          & singleex,pl,iter,non_linear,singlescomp,refX)
 
        implicit none
 
@@ -2422,6 +2441,8 @@ contains
        !> Singles and doubles trial and optimized vectors
        type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
        type(tensor),intent(inout) :: bopt1(k), bopt2
+       !> (lofex only), optimized excitation vector from previous iterations
+       type(tensor), intent(in) :: b1_prev(:)
        !> Guess (in) and optimized (out) excitation energies
        real(realk), intent(inout) :: eival(M)
        !> coupled cluster model
@@ -2448,7 +2469,7 @@ contains
        real(realk), pointer :: res(:),lambdaREAL(:), lambdaIMAG(:)
        type(tensor), pointer :: Ab1(:),Ab2(:)
        type(tensor) :: q1,zeta1,q2,zeta2,btmp
-       integer :: Mold,p,i,j,oldtarg, newtarg, idx
+       integer :: Mold,p,i,j,oldtarg, newtarg, idx, nprev
        logical, pointer :: conv(:)
        logical :: allconv
        integer(tensor_standard_int) :: type1,type2
@@ -2471,9 +2492,29 @@ contains
       vs = tensor_get_tdim_idx(t2,1)
 
 
+       if (DECinfo%do_lofex) then
+          if (DECinfo%lofex%track_roots) then
+             ! keep track of which vector is the target vector in trial space
+             newtarg = 1
+             oldtarg = newtarg
+          else
+             nprev = size(b1_prev) ! might be zero
+          end if
+       end if
+
+
        ! Sanity check: Orthonormalize trial vectors
        ! ------------------------------------------
        do i=1,M
+
+          if (DECinfo%do_lofex.and.(.not.DECinfo%lofex%track_roots)) then
+             ! for trial vector i, remove component from previous opt roots
+             do j=1,nprev
+                bTzeta = -tensor_ddot(b1(i),b1_prev(j))
+                call tensor_add(b1(i),bTzeta,b1_prev(j))
+             end do
+          end if
+
           ! Normalize b(i)
           if (use_doubles) then
              bnorm = SD_dotproduct(b1(i),b2(i))
@@ -2493,12 +2534,9 @@ contains
              call tensor_add(b1(j),bTzeta,b1(i))
              if (use_doubles) call tensor_add(b2(j),bTzeta,b2(i))
           end do
+
        end do
        
-       ! keep track of which vector is the target vector in trial space
-       newtarg = 1
-       oldtarg = newtarg
-
 
        ! Allocate space for residual-related stuff
        ! -----------------------------------------
@@ -2707,7 +2745,7 @@ contains
 
           ! Calculate singles optimal eigenvectors 
           ! --------------------------------------
-          if (DECinfo%do_lofex) then
+          if (DECinfo%do_lofex.and.DECinfo%lofex%track_roots) then
              overlap = 0.0e0_realk
              boptlofex: do p=1,M
 
@@ -2765,7 +2803,7 @@ contains
              ! the target eigenvalue (newtarg). But index p is still used 
              ! for quantities of dimension k (i.e. one for lofex)
              idx = p
-             if (DECinfo%do_lofex) idx = newtarg
+             if (DECinfo%do_lofex.and.DECinfo%lofex%track_roots) idx = newtarg
 
 
              ! Residual q:
@@ -2869,7 +2907,9 @@ contains
                 call tensor_add(b2(M),1.0_realk,zeta2)
              end if
 
-             ortho2: do j=1,100 !DECinfo%ccresp%MaxIter
+
+             ! Make sure that new direction M is orthonormal to trial space
+             ortho2: do j=1,100
                 do i=1,M-1
                    ! b(i)^T zeta  (just a number when b(i) and zeta are considered as vectors)
                    bTzeta = -tensor_ddot(b1(i),b1(M))
@@ -2879,6 +2919,13 @@ contains
                    if (use_doubles) call tensor_add(b2(M),bTzeta,b2(i))
                 end do
 
+                if (DECinfo%do_lofex.and.(.not.DECinfo%lofex%track_roots)) then
+                   ! project out previous roots
+                   do i=1,nprev
+                      bTzeta = -tensor_ddot(b1_prev(i),b1(M))
+                      call tensor_add(b1(M),bTzeta,b1_prev(i))
+                   end do
+                end if
 
                 ! Normalize b(M)
                 if (use_doubles) then
@@ -3248,7 +3295,7 @@ contains
        integer :: io, fullio, iv, fulliv
        integer :: funit
        logical :: file_exists
-       character(25) :: filename
+       character(40) :: filename
 
        read_file = .false.
 
@@ -3441,15 +3488,109 @@ contains
     end subroutine singles_startguess_from_files
 
 
-    !> \brief:  Write singles excitation vectors to disk
+    !> \brief:  Read optimized lofex singles excitation vectors from
+    !           previous (lower) roots/states, later used to project 
+    !           out from the excitation space for the next roots
     !> \author: Pablo Baudin
-    !> \date:   Mar. 2016
-    subroutine lofex_write_ccs_vector(b1,M,eival,nb,Co,Cv)
+    !> \date:   Apr. 2016
+    subroutine lofex_read_previous_roots(no,nv,nb,b1_prev,Uo,Uv,frag)
 
        implicit none
 
-       !> Number of converged vector
-       integer,intent(in) :: M
+       !> Number of occupied/virtual orbitals in molecule
+       integer,intent(in) :: no,nv,nb
+       !> tensor containing previous excitation vectors
+       type(tensor), pointer, intent(inout) :: b1_prev(:)
+       !> transformation matrices from local to canonical basis
+       type(tensor), intent(in) :: Uo, Uv
+       !> DEC/LoFEx fragment
+       type(decfrag), intent(in) :: frag
+
+       real(realk), pointer :: vector(:,:)
+       integer :: dim1, dim2, io, fullio, iv, fulliv, nprev, i
+       integer :: funit
+       logical :: file_exists
+       character(40) :: filename
+
+
+       ! read previous vectors
+       filename = "lofex_opt_roots_mo.restart"
+       inquire(file=filename,exist=file_exists)
+       if (file_exists) then
+
+          funit = -1
+          call lsopen(funit,filename,'unknown','unformatted')
+          rewind(funit)
+
+          call read_64bit_to_int(funit,nprev) ! number of vectors written in file
+          call mem_alloc(b1_prev,nprev)
+
+          ! read vector dimensions
+          call read_64bit_to_int(funit,dim1) ! first dimension of vector
+          call read_64bit_to_int(funit,dim2) ! second dimension of vector
+
+          ! It is assume that all vector have the same dimensions
+          call mem_alloc(vector,dim1,dim2)
+          call tensor_init(b1_prev(1),[nv,no])
+          call tensor_zero(b1_prev(1))
+          read(funit) vector
+
+          ! project vector down to fragment basis
+          do io=1,no
+             fullio = frag%occAOSidx(io)
+             do iv=1,nv
+                fulliv = frag%virtAOSidx(iv)
+                call tensor_set_elm(b1_prev(1),[iv,io], vector(fulliv,fullio))
+             end do
+          end do
+          if (.not.DECinfo%use_canonical) then
+             call tensor_transform_basis([Uo,Uv],2,[b1_prev(1)], [[2,1]],[[1,1]], 2, 1)
+          end if
+
+          ! read other vectors
+          do i=2,nprev
+             ! read vector dimensions
+             call read_64bit_to_int(funit,dim1) ! first dimension of vector
+             call read_64bit_to_int(funit,dim2) ! second dimension of vector
+             call tensor_init(b1_prev(i),[nv,no])
+             call tensor_zero(b1_prev(i))
+
+             read(funit) vector
+
+             ! project vector down to fragment basis
+             do io=1,no
+                fullio = frag%occAOSidx(io)
+                do iv=1,nv
+                   fulliv = frag%virtAOSidx(iv)
+                   call tensor_set_elm(b1_prev(i),[iv,io], vector(fulliv,fullio))
+                end do
+             end do
+             if (.not.DECinfo%use_canonical) then
+                call tensor_transform_basis([Uo,Uv],2,[b1_prev(i)], [[2,1]],[[1,1]], 2, 1)
+             end if
+          end do
+
+          call mem_dealloc(vector)
+          call lsclose(funit,'KEEP')
+
+       else
+          ! if the file is not on disk that means its the lowest root
+          ! and nothing has to be projected out of the space
+          call mem_alloc(b1_prev,0) ! allocate empty array
+       end if
+
+    end subroutine lofex_read_previous_roots
+
+
+    !> \brief:  Write singles excitation vectors to disk
+    !> \author: Pablo Baudin
+    !> \date:   Mar. 2016
+    subroutine lofex_write_cc_vector_ao(b1,M,ccmodel,eival,nb,Co,Cv)
+
+       implicit none
+
+       !> Number of converged vector and ccmodel
+       integer,intent(in) :: M, ccmodel
        !> Singles components of start vectors
        type(tensor),intent(inout) :: b1(M)
        !> Eigenvalues for start vectors
@@ -3461,11 +3602,15 @@ contains
 
        real(realk), pointer :: vector(:,:)
        integer :: funit, ivec, nv, no
-       character(25) :: filename
+       character(40) :: filename
 
 
        funit = -1
-       filename = "ccs_rsp_eigenvecs.restart"
+       if (ccmodel==MODEL_RICCS) then
+          filename = "ccs_rsp_eigenvecs_ao.restart"
+       else
+          filename = "cc_rsp_eigenvecs_ao.restart"
+       end if
        call lsopen(funit,filename,'unknown','unformatted')
        rewind(funit)
 
@@ -3489,7 +3634,7 @@ contains
 
        call lsclose(funit,'KEEP')
 
-    end subroutine lofex_write_ccs_vector
+    end subroutine lofex_write_cc_vector_ao
     
 
     !> \brief:  Write singles excitation vectors to disk
