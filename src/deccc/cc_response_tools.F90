@@ -2215,12 +2215,14 @@ contains
       do i=1,nexc
          call tensor_free(bopt1(i))
       end do
+
       do i=1,subdim
          call tensor_free(b1(i))
          if (use_doubles) then
             call tensor_free(b2(i))
          end if
       end do
+
       call mem_dealloc(bopt1)
       call mem_dealloc(b1)
 
@@ -2234,7 +2236,6 @@ contains
       call tensor_free(t1fock)
       call tensor_free(Co)
       call tensor_free(Cv)
-      call tensor_free(t1)
       if ((.not. DECinfo%use_singles).or.(ccmodel==MODEL_RICCS)) then
          call tensor_free(t1)
       end if
@@ -2572,7 +2573,6 @@ contains
        ! ***************************************************************************************
        ! *                                MAIN SOLVER ITERATIONS                               *
        ! ***************************************************************************************
-
        if (pl>0) then
           write(DECinfo%output,'(//,X,a)') 'JAC ********************************************************'
           write(DECinfo%output,'(1X,a)') 'JAC        Information for Jacobian eigenvalue solver       '

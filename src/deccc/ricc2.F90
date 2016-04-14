@@ -2339,13 +2339,13 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
                   ! Correlation energy (very expensive)
                   ! -----------------------------------
                   if (job==2) then
-                     !do p=1,nx
-                     !   pos1 = p + (i+bsta-2)*nx + (a-1)*nx*no
-                     !   pos2 = p + (j-1)*nx + (b-1)*nx*no
-                     !   ec1 = ec1 + (2.0E0_realk*t1(i+bsta-1,a)*t1(j,b) - &
-                     !      & t1(i+bsta-1,b)*t1(j,a))*Bov(pos1)*Bov(pos2)
-                     !   ec2 = ec2 + w2(ii)*Bov(pos1)*Bov(pos2)
-                     !end do
+                     do p=1,nx
+                        pos1 = p + (i+bsta-2)*nx + (a-1)*nx*no
+                        pos2 = p + (j-1)*nx + (b-1)*nx*no
+                        ec1 = ec1 + (2.0E0_realk*t1(i+bsta-1,a)*t1(j,b) - &
+                           & t1(i+bsta-1,b)*t1(j,a))*Bov(pos1)*Bov(pos2)
+                        ec2 = ec2 + w2(ii)*Bov(pos1)*Bov(pos2)
+                     end do
                   end if
 
                end do
