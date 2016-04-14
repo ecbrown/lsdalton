@@ -2476,13 +2476,14 @@ contains
        character(80) :: tlabel
 
        ! Tensor info for singles and doubles
-       type1=tensor_get_type(t1)
-       if(use_doubles) type2=tensor_get_type(t2)
        bg = mem_is_background_buf_init()
        local = set_default_local_argument()
-       os = tensor_get_tdim_idx(t2,4)
-       vs = tensor_get_tdim_idx(t2,1)
-
+       type1=tensor_get_type(t1)
+       if(use_doubles) then 
+          type2=tensor_get_type(t2)
+          os = tensor_get_tdim_idx(t2,4)
+          vs = tensor_get_tdim_idx(t2,1)
+       end if
 
        if (DECinfo%do_lofex) then
           if (DECinfo%lofex%track_roots) then
@@ -2965,6 +2966,7 @@ contains
           end if
 
        end do SolverLoop
+
 
        if(.not. allconv) then
           call lsquit('Jacobian eigenvalue solver did not converge!',-1)
