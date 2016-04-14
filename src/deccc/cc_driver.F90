@@ -288,7 +288,6 @@ contains
       type(tensor), intent(inout) :: vovo,t1f,t2f
       type(tensor), intent(inout), optional :: m1f,m2f
       type(decfrag), intent(inout), optional :: frag
-      type(tensor) :: iajb
       !> Full molecule info
       type(fullmolecule), intent(in), optional :: mol
       logical :: fj
@@ -296,8 +295,6 @@ contains
       type(tensor) :: mp2_amp, t1f_replicated
       type(array4) :: t2a4,VOVOa4, m2a4, mp2a4
       type(array2) :: t1a2, m1a2
-      integer(tensor_standard_int) :: VOVO_Ttype,t2_Ttype
-      logical :: local,bg
       nnod = 1
 #ifdef VAR_MPI
       nnod = infpar%lg_nodtot
@@ -331,7 +328,6 @@ contains
       else
          solver_job = SOLVE_AMPLITUDES
       endif
-
       call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
          & vovo,lrt1,loc,solver_job, p2=t1f, p4=t2f, p8=mp2_amp, frag=frag )
 
@@ -360,28 +356,7 @@ contains
 
       ! Calculate CC eigenvalues if requested
       if(DECinfo%CCexci) then
-
-         ! CCSD requires (ia|jb) integrals as input 
-         ! but for RICC2 "iajb" is just a dummy input argument.
-         if(ccmodel == MODEL_CCSD) then            
-            t2_Ttype = tensor_get_type(t2f)
-            VOVO_Ttype=tensor_get_type(VOVO)
-            bg = mem_is_background_buf_init()
-            local   = .true.
-#ifdef VAR_MPI
-    local = (infpar%lg_nodtot==1)
-#endif
-            call tensor_minit(iajb, [no,nv,no,nv], local=local, Ttype=t2_Ttype, tdim=[os,vs,os,vs], bg=bg )
-            ! Reorder (a,i,b,j) --> (i,a,j,b)
-            call tensor_cp_data(VOVO, iajb, order = [2,1,4,3])
-            call tensor_free(VOVO)
-         end if
-         call cc_response_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,iajb,frag=frag,mol=mol)
-         if(ccmodel == MODEL_CCSD) then
-            call tensor_minit(VOVO, [nv,no,nv,no],Ttype=VOVO_Ttype)
-            call tensor_cp_data(iajb, VOVO, order = [2,1,4,3])
-            call tensor_free(iajb)
-         end if
+         call cc_response_solver(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,VOVO,frag=frag,mol=mol)
       end if
 
       !call tensor_minit(vovo,[nv,no,nv,no],tdim=[vs,os,vs,os],Ttype=TT_TiledDistributedTensor)

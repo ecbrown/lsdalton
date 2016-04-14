@@ -1902,7 +1902,7 @@ contains
     !> for Jacobian eigenvalue problem to get CCSD and CC2 excitation energies.
     !> \author Kasper Kristensen, Pablo Baudin
     !> \date June 2015
-    subroutine cc_response_solver(ccmodel,nb,no,nv,fAO,Co_l,Cv_l,mylsitem,t1orig,t2,iajb,frag,mol)
+    subroutine cc_response_solver(ccmodel,nb,no,nv,fAO,Co_l,Cv_l,mylsitem,t1orig,t2,aibj,frag,mol)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -1918,8 +1918,8 @@ contains
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
       type(tensor),intent(inout) :: t1orig,t2
-      !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
-      type(tensor),intent(inout) :: iajb
+      !> Two-electron integrals (ai|bj) stored as (a,i,b,j) (NO T1-transformation!)
+      type(tensor),intent(inout) :: aibj
       !> DEC/LoFEx fragment
       type(decfrag), intent(in), optional :: frag
       !> Full molecule info
@@ -1936,13 +1936,13 @@ contains
 
       integer :: p,i,j,iter,pl,maxnumeival
       type(tensor), pointer :: b1(:), b2(:), bopt1(:), b1_prev(:)
-      type(tensor) :: bopt2,xv,yo,t1fock,Co,Cv,Uo,Uv,t1
+      type(tensor) :: bopt2,xv,yo,t1fock,Co,Cv,Uo,Uv,t1,iajb
       real(realk) :: overlap,sc,bnorm
       real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:),dummy(:)
       logical,pointer :: conv(:),singleex(:)
       logical :: allconv, use_singles, use_doubles
       logical :: read_file, non_linear
-      integer(tensor_standard_int) :: type1,type2
+      integer(tensor_standard_int) :: type1,type2,aibj_type
       logical :: local,bg
       integer :: os,vs
       ! For timings
@@ -1952,31 +1952,12 @@ contains
       ! Start clock for initialization
       call time_start_phase(PHASE_INIT,twall=ttot)
 
-      ! Convert input t1 to desired tensor type
-      call tensor_minit(t1,[nv,no],Ttype=TT_DenseReplicatedTensor)      
-      call tensor_cp_data(t1orig,t1)
-#ifdef VAR_MPI
-   if(.not. local) then
-      call tensor_sync_replicated(t1) 
-   end if
-#endif
-
-      
-      ! Tensor types to use for singles and doubles
-      type1=tensor_get_type(t1)
-      type2=tensor_get_type(t2)
+      ! Background buffering and local argument
       bg = mem_is_background_buf_init()
-      local   = .true.
-#ifdef VAR_MPI
-      local = (infpar%lg_nodtot==1)
-#endif
-      os = tensor_get_tdim_idx(t2,4)
-      vs = tensor_get_tdim_idx(t2,1)
-
-      ! print level
-      pl = DECinfo%PL
+      local = set_default_local_argument()
 
       ! MODIFY FOR NEW MODEL
+      ! Use singles/doubles?
       select case (ccmodel)
       case(MODEL_RICCS)
          non_linear = .false.
@@ -1988,14 +1969,43 @@ contains
          non_linear = .false.
          use_doubles = .true.
       end select
-
       use_singles = DECinfo%use_singles
-      !FIXME: If the model does not use singles, we simply initialize the singles
-      ! are and set the singles to zero
+
+      ! Convert input t1 to desired tensor type
+      ! ---------------------------------------
+      call tensor_minit(t1,[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='t1_rsp')
       if ((.not. use_singles).or.(ccmodel==MODEL_RICCS)) then
-         call tensor_minit(t1,[nv,no],Ttype=type1)
+         !FIXME: If the model does not use singles, we simply initialize the singles
+         ! are and set the singles to zero
          call tensor_zero(t1)
+      else
+         ! Copy data to have t1 in the desired tensor format
+         call tensor_cp_data(t1orig,t1)
       end if
+      call tensor_sync_replicated_wrap(local,t1) 
+
+      ! Tensor types to use for singles and doubles
+      type1=tensor_get_type(t1)
+      if(use_doubles) then
+         type2=tensor_get_type(t2)
+         os = tensor_get_tdim_idx(t2,4)
+         vs = tensor_get_tdim_idx(t2,1)
+      end if
+
+      ! Convert input integrals to desired type: (a,i,b,j) --> (i,a,j,b)
+      ! ----------------------------------------------------------------
+      if(use_doubles) then
+         aibj_type = tensor_get_type(aibj)
+         call tensor_minit(iajb, [no,nv,no,nv], local=local, Ttype=type2, tdim=[os,vs,os,vs], bg=bg )
+         ! Reorder (a,i,b,j) --> (i,a,j,b)
+         call tensor_cp_data(aibj, iajb, order = [2,1,4,3])
+         call tensor_free(aibj)   ! avoid storing the same data twice (reset at the end)
+      end if
+
+
+      ! print level
+      pl = DECinfo%PL
+
 
       ! Sanity checks
       ! -------------
@@ -2014,8 +2024,8 @@ contains
       call dec_simple_basis_transform1(nb,nv,Cv_l,fAO,fvv)
       call mem_alloc(eocc,no)
       call mem_alloc(evir,nv)
-      call tensor_minit(Co,[nb,no],Ttype=type1)
-      call tensor_minit(Cv,[nb,nv],Ttype=type1)
+      call tensor_minit(Co,[nb,no],local=local,Ttype=type1,bg=bg,label='Co_rsp')
+      call tensor_minit(Cv,[nb,nv],local=local,Ttype=type1,bg=bg,label='Cv_rsp')
 
       if (DECinfo%use_canonical) then
          call tensor_convert( Co_l, Co )
@@ -2028,29 +2038,21 @@ contains
          end do
       else
 
-         call tensor_minit( Uo,   [no,no], local=local, Ttype=TT_DenseReplicatedTensor, label='ccrsp_Uo' )
-         call tensor_minit( Uv,   [nv,nv], local=local, Ttype=TT_DenseReplicatedTensor, label='ccrsp_Uv' )
+         call tensor_minit( Uo,[no,no],local=local,Ttype=type1,bg=bg,label='Uo_rsp')
+         call tensor_minit( Uv,[nv,nv],local=local,Ttype=type1,bg=bg,label='Uo_rsp')
          call get_canonical_integral_transformation_matrices(no,nv,nb,foo,fvv,Co_l,Cv_l, &
-            & Co%p%p,Cv%p%p,Uo%p%p,Uv%p%p,eocc,evir)
+              & Co%p%p,Cv%p%p,Uo%p%p,Uv%p%p,eocc,evir)
 
-#ifdef VAR_MPI
-   if(.not. local) then
-      ! Sync transformation matrices
-      call tensor_sync_replicated(Uo) 
-      call tensor_sync_replicated(Uv)
-      call tensor_sync_replicated(Co) 
-      call tensor_sync_replicated(Cv)
-   end if
-#endif
+         ! Sync transformation matrices
+         call tensor_sync_replicated_wrap(local,Uo) 
+         call tensor_sync_replicated_wrap(local,Uv)
+         call tensor_sync_replicated_wrap(local,Co) 
+         call tensor_sync_replicated_wrap(local,Cv)
 
-      ! Transform amplitudes to canonical basis
-      call tensor_transform_basis([Uo,Uv],2,[t1], [[2,1]],[[1,1]], 2, 1)
-      if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]],[[1,1,1,1]], 4, 1)
-#ifdef VAR_MPI
-   if(.not. local) then
-      call tensor_sync_replicated(t1) 
-   end if
-#endif
+         ! Transform amplitudes to canonical basis
+         call tensor_transform_basis([Uo,Uv],2,[t1], [[2,1]],[[1,1]], 2, 1)
+         if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]],[[1,1,1,1]], 4, 1)
+         call tensor_sync_replicated_wrap(local,t1) 
 
          if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[iajb], [[1,2,1,2]],[[1,1,1,1]], 4, 1)
 
@@ -2061,15 +2063,10 @@ contains
 
       ! T1 transformed quantities
       call get_T1_transformed_for_eigenvalue_solver(nb,no,nv,mylsitem,Co%p%p,Cv%p%p,fAO,t1,xv,yo,t1fock)
-#ifdef VAR_MPI
-   if(.not. local) then
       ! Sync T1-transformed  matrices
-      call tensor_sync_replicated(xv)
-      call tensor_sync_replicated(yo) 
-      call tensor_sync_replicated(t1fock)
-   end if
-#endif
-
+      call tensor_sync_replicated_wrap(local,xv)
+      call tensor_sync_replicated_wrap(local,yo) 
+      call tensor_sync_replicated_wrap(local,t1fock)
 
 
       !********************************************************************************
@@ -2084,7 +2081,7 @@ contains
       ! ------------------------------------------------
       call mem_alloc(bopt1,nexc) ! keep all singles bopt for restart
       do i=1,nexc
-         call tensor_minit(bopt1(i),[nv,no],Ttype=type1)
+         call tensor_minit(bopt1(i),[nv,no],local=local,Ttype=type1,bg=bg,label='bopt1_rsp')
          call tensor_zero(bopt1(i))
       end do
       call mem_alloc(b1,maxnumeival)
@@ -2093,7 +2090,7 @@ contains
          call mem_alloc(b2,maxnumeival)
       end if
       do i=1,subdim
-         call tensor_minit(b1(i),[nv,no],Ttype=type1)
+         call tensor_minit(b1(i),[nv,no],local=local,Ttype=type1,bg=bg,label='b1i_rsp')
          call tensor_zero(b1(i))
          if (use_doubles) then
             call tensor_minit(b2(i),[nv,no,nv,no],local=local, Ttype=type2, tdim=[vs,os,vs,os], bg=bg)
@@ -2112,12 +2109,12 @@ contains
       ! --------------------------------------------
       if (use_doubles) then
          call cc_response_solver_startguess(nb,mylsitem,Co,xv,yo,Cv,subdim,no,nv,eocc,evir, &
-            & b1(1:subdim),b2(1:subdim),eival,singleex,use_doubles)
+              & b1(1:subdim),b2(1:subdim),eival,singleex,use_doubles)
       else
          ! Starting guess from files not implemented for doubles
          singleex = .true.
          call singles_startguess_from_files(subdim,no,nv,nb,b1(1:subdim),eival,Uo,Uv,Co,Cv, &
-            & read_file,frag=frag)
+              & read_file,frag=frag)
          if (.not.read_file) then
             call singles_startguess_orbs(nb,subdim,no,nv,eocc,evir,b1(1:subdim),eival)
          end if
@@ -2138,14 +2135,14 @@ contains
       ! -----------
       if (non_linear) then
          call non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
-            & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
-            & eival,ccmodel,mylsitem,use_doubles,singleex,pl)
-        
+              & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
+              & eival,ccmodel,mylsitem,use_doubles,singleex,pl)
+
       else
          call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,Co,Cv,xv,yo, &
-            & eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,eival,ccmodel,mylsitem, &
-            & use_doubles,singleex,pl+1,iter,non_linear=non_linear,singlescomp=singlescomp)
-        
+              & eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,eival,ccmodel,mylsitem, &
+              & use_doubles,singleex,pl+1,iter,non_linear=non_linear,singlescomp=singlescomp)
+
       end if
 
 
@@ -2155,7 +2152,7 @@ contains
          DECinfo%lofex%exci = eival(1)
          call mem_alloc(dummy,nexc)
          call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),dummy,Uo,Uv,Co,Cv, &
-            & read_file,job=1,frag=frag)
+              & read_file,job=1,frag=frag)
          call mem_dealloc(dummy)
 
          ! normalize read vector
@@ -2247,6 +2244,9 @@ contains
       if (use_doubles) then
          call mem_dealloc(b2)
          call tensor_free(bopt2)
+         call tensor_minit(aibj, [nv,no,nv,no],Ttype=aibj_type)
+         call tensor_cp_data(iajb, aibj, order = [2,1,4,3])
+         call tensor_free(iajb)
       end if
 
       if (pl>1) then
@@ -2482,10 +2482,7 @@ contains
        type1=tensor_get_type(t1)
        type2=tensor_get_type(t2)
       bg = mem_is_background_buf_init()
-      local   = .true.
-#ifdef VAR_MPI
-      local = (infpar%lg_nodtot==1)
-#endif
+      local = set_default_local_argument()
       os = tensor_get_tdim_idx(t2,4)
       vs = tensor_get_tdim_idx(t2,1)
 
@@ -2538,9 +2535,9 @@ contains
 
        ! Allocate space for residual-related stuff
        ! -----------------------------------------
-       call tensor_minit(btmp,[nv,no],Ttype=type1)
-       call tensor_minit(q1,[nv,no],Ttype=type1)
-       call tensor_minit(zeta1,[nv,no],Ttype=type1)
+       call tensor_minit(btmp,[nv,no],local=local,Ttype=type1,bg=bg,label='btmp_rsp')
+       call tensor_minit(q1,[nv,no],local=local,Ttype=type1,bg=bg,label='q1_rsp')
+       call tensor_minit(zeta1,[nv,no],local=local,Ttype=type1,bg=bg,label='zeta1_rsp')
        if (use_doubles) then
           call tensor_minit(q2,[nv,no,nv,no],local=local, Ttype=type2, tdim=[vs,os,vs,os], bg=bg)
           call tensor_minit(zeta2,[nv,no,nv,no],local=local, Ttype=type2, tdim=[vs,os,vs,os], bg=bg )
@@ -2555,7 +2552,7 @@ contains
           call mem_alloc(Ab2,maxnumeival)
        end if
        do i=1,M
-          call tensor_minit(Ab1(i),[nv,no],Ttype=type1)
+          call tensor_minit(Ab1(i),[nv,no],local=local,Ttype=type1,bg=bg,label='Ab1i_rsp')
           call tensor_zero(Ab1(i))
           if (use_doubles) then
              call tensor_minit(Ab2(i),[nv,no,nv,no],local=local, Ttype=type2, tdim=[vs,os,vs,os], bg=bg)
@@ -2616,15 +2613,15 @@ contains
           ! -------------------------------
           ! MODIFY FOR NEW MODEL
           do i=Mold+1,M
+#ifdef VAR_MPI
+   if(.not. local) then
+      call tensor_sync_replicated_wrap(local,b1(i)) 
+      call tensor_sync_replicated_wrap(local,Ab1(i)) 
+   end if
+#endif
              if(DECinfo%ccresp%Lhtr) then
                 select case (ccmodel)
                 case (MODEL_CCSD)
-#ifdef VAR_MPI
-   if(.not. local) then
-      call tensor_sync_replicated(b1(i)) 
-      call tensor_sync_replicated(Ab1(i)) 
-   end if
-#endif
                    call cc_jacobian_lhtr(mylsitem,Co,Cv,Co,xv,yo,Cv,t1fock,&
                       & t1,t2,iajb,b1(i),b2(i),Ab1(i),Ab2(i),iter)
                 case (MODEL_RICC2)
@@ -2894,7 +2891,7 @@ contains
              !
              ! b(M) = [ 1 - sum_{i=1}^{M-1} b(i) b(i)^T ] zeta
              !
-             call tensor_minit(b1(M),[nv,no],Ttype=type1)
+             call tensor_minit(b1(M),[nv,no],local=local,Ttype=type1,bg=bg,label='b1M_rsp')
              call tensor_zero(b1(M))
              ! b(M) = zeta
              call tensor_add(b1(M),1.0_realk,zeta1)
@@ -2947,7 +2944,7 @@ contains
              end if
 
              ! Form Ab(M)
-             call tensor_minit(Ab1(M),[nv,no],Ttype=type1)
+             call tensor_minit(Ab1(M),[nv,no],local=local,Ttype=type1,bg=bg,label='Ab1M_rsp')
              call tensor_zero(Ab1(M))
              if (use_doubles)then
                 call tensor_minit(Ab2(M),[nv,no,nv,no],local=local, Ttype=type2, tdim=[vs,os,vs,os], bg=bg)
@@ -3968,18 +3965,22 @@ contains
       type(tensor),intent(inout) :: t1fock
       type(tensor) :: fAO_tensor,Co_tensor,Cv_tensor
       integer(tensor_standard_int) :: type1
+      logical :: local,bg
 
+      ! Basic settings
       type1=tensor_get_type(t1)
+      local=set_default_local_argument()
+      bg = mem_is_background_buf_init()
 
       ! Init tensors for hole and particle transformation coefficients + T1-transformed Fock
-      call tensor_minit(xv,[nbasis,nvirt],Ttype=type1)
-      call tensor_minit(yo,[nbasis,nocc],Ttype=type1)
-      call tensor_minit(t1fock,[nbasis,nbasis],Ttype=type1)
+      call tensor_minit(xv,[nbasis,nvirt],local=local,Ttype=type1,bg=bg,label='xv_rsp')
+      call tensor_minit(yo,[nbasis,nocc],local=local,Ttype=type1,bg=bg,label='yo_rsp')
+      call tensor_minit(t1fock,[nbasis,nbasis],local=local,Ttype=type1,bg=bg,label='t1fock_rsp')
 
       ! Dirty workaround due to input in get_t1_matrices
-      call tensor_minit(fAO_tensor,[nbasis,nbasis],Ttype=type1)
-      call tensor_minit(Co_tensor,[nbasis,nocc],Ttype=type1)
-      call tensor_minit(Cv_tensor,[nbasis,nvirt],Ttype=type1)
+      call tensor_minit(fAO_tensor,[nbasis,nbasis],local=local,Ttype=type1,bg=bg,label='fao_rsp')
+      call tensor_minit(Co_tensor,[nbasis,nocc],local=local,Ttype=type1,bg=bg,label='Cot1_rsp')
+      call tensor_minit(Cv_tensor,[nbasis,nvirt],local=local,Ttype=type1,bg=bg,label='Cvt1_rsp')
       call tensor_convert(fAO,fAO_tensor)
       call tensor_convert(Co,Co_tensor)
       call tensor_convert(Cv,Cv_tensor)
