@@ -303,7 +303,7 @@ contains
       ! for CCS model only response calculation is needed:
       if(ccmodel == MODEL_RICCS) then
          ! (here VOVO is a dummy argument so no need to reorder)
-         call cc_response_solver(ccmodel,nb,no,nv,fock,Co,Cv,myls,t2f,t2f,VOVO,frag=frag,mol=mol)
+         call cc_response_solver(ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,VOVO,frag=frag,mol=mol)
          return
       end if
 

@@ -1971,6 +1971,7 @@ contains
       end select
       use_singles = DECinfo%use_singles
 
+
       ! Convert input t1 to desired tensor type
       ! ---------------------------------------
       call tensor_minit(t1,[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='t1_rsp')
@@ -2236,9 +2237,7 @@ contains
       call tensor_free(t1fock)
       call tensor_free(Co)
       call tensor_free(Cv)
-      if ((.not. DECinfo%use_singles).or.(ccmodel==MODEL_RICCS)) then
-         call tensor_free(t1)
-      end if
+      call tensor_free(t1)
       if (use_doubles) then
          call mem_dealloc(b2)
          call tensor_free(bopt2)
