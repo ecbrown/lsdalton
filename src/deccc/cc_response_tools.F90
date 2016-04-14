@@ -2183,6 +2183,7 @@ contains
          end select
       end if
 
+
       if (DECinfo%lofex%save_ao_vectors) then
          ! write CC vector in AO basis for LoFEx
          call lofex_write_cc_vector_ao(bopt1(1:nexc),nexc,ccmodel,eival(1:nexc),nb,Co,Cv)
@@ -2241,7 +2242,8 @@ contains
       if (use_doubles) then
          call mem_dealloc(b2)
          call tensor_free(bopt2)
-         call tensor_minit(aibj, [nv,no,nv,no],Ttype=aibj_type)
+         ! Reinitialize (ai|bj) integrals in (a,i,b,j) order
+         call tensor_minit(aibj, [nv,no,nv,no], local=local, Ttype=aibj_type,tdim=[vs,os,vs,os],bg=bg)
          call tensor_cp_data(iajb, aibj, order = [2,1,4,3])
          call tensor_free(iajb)
       end if
