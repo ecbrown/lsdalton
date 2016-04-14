@@ -1986,11 +1986,13 @@ contains
 
       ! Tensor types to use for singles and doubles
       type1=tensor_get_type(t1)
+
       if(use_doubles) then
          type2=tensor_get_type(t2)
          os = tensor_get_tdim_idx(t2,4)
          vs = tensor_get_tdim_idx(t2,1)
       end if
+
 
       ! Convert input integrals to desired type: (a,i,b,j) --> (i,a,j,b)
       ! ----------------------------------------------------------------
@@ -2013,7 +2015,6 @@ contains
          call lsquit('Second-order singles approximation not implemented for &
               & Jacobian left-hand transformation!',-1)
       end if
-
 
 
       ! Move to pseudo-canonical basis and get orbital energies
@@ -2057,7 +2058,6 @@ contains
          if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[iajb], [[1,2,1,2]],[[1,1,1,1]], 4, 1)
 
       end if
-
       call mem_dealloc(foo)
       call mem_dealloc(fvv)
 
@@ -2137,12 +2137,10 @@ contains
          call non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
               & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
               & eival,ccmodel,mylsitem,use_doubles,singleex,pl)
-
       else
          call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,Co,Cv,xv,yo, &
               & eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,eival,ccmodel,mylsitem, &
               & use_doubles,singleex,pl+1,iter,non_linear=non_linear,singlescomp=singlescomp)
-
       end if
 
 
@@ -2183,7 +2181,6 @@ contains
             call print_cc_excit(ccmodel,nexc,eival(1:nexc),singlescomp=singlescomp(1:nexc))
          end select
       end if
-
 
       if (DECinfo%lofex%save_ao_vectors) then
          ! write CC vector in AO basis for LoFEx
@@ -2478,13 +2475,13 @@ contains
        real(realk) :: dtw, ttot
        character(80) :: tlabel
 
-       ! Tensor types to use for singles and doubles
+       ! Tensor info for singles and doubles
        type1=tensor_get_type(t1)
-       type2=tensor_get_type(t2)
-      bg = mem_is_background_buf_init()
-      local = set_default_local_argument()
-      os = tensor_get_tdim_idx(t2,4)
-      vs = tensor_get_tdim_idx(t2,1)
+       if(use_doubles) type2=tensor_get_type(t2)
+       bg = mem_is_background_buf_init()
+       local = set_default_local_argument()
+       os = tensor_get_tdim_idx(t2,4)
+       vs = tensor_get_tdim_idx(t2,1)
 
 
        if (DECinfo%do_lofex) then
