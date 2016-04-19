@@ -12,6 +12,8 @@ use files
   use molecule_type
   use molecule_typetype
   use lattice_type
+  use wannier_types, only: wannier_config
+  use wannier_utils, only: wannier_read_lattice_vectors
   use lattice_vectors
   use basis_typetype
   use memory_handling
@@ -46,7 +48,7 @@ contains
 !>
 SUBROUTINE READ_MOLFILE_AND_BUILD_MOLECULE(LUPRI,MOLECULE,&
      & BASISSETLIBRARY,doprint,iprint,DoSpherical,basis,&
-     & latt_config,ATOMBASIS)
+     & latt_config,wconf,ATOMBASIS)
 implicit none
 INTEGER,intent(in)               :: LUPRI,iprint
 TYPE(MOLECULEINFO),intent(inout) :: MOLECULE
@@ -54,9 +56,10 @@ LOGICAL,intent(inout) :: ATOMBASIS,BASIS(nBasisBasParam),DoSpherical
 LOGICAL,intent(in) :: doprint
 TYPE(BASISSETLIBRARYITEM),intent(inout) :: BASISSETLIBRARY(nBasisBasParam)
 TYPE(lvec_list_t),INTENT(INOUT) :: latt_config
+TYPE(wannier_config), intent(inout) :: wconf
 !
 integer            :: LUINFO
-logical            :: PRINTATOMCOORD,file_exist,Angstrom,Symmetry,dopbc
+logical            :: PRINTATOMCOORD,file_exist,Angstrom,Symmetry,dopbc,get_wc
 logical            :: Subsystems
 CHARACTER(len=80)  :: BASISSET(nBasisBasParam)
 integer            :: MolecularCharge,Atomtypes,Totalnatoms,I,IPOS
@@ -121,7 +124,7 @@ CALL READ_COMMENTS(LUPRI,LUINFO,.FALSE.)
 
 CALL READ_LINE4(LUPRI,LUINFO,Atomtypes,DoSpherical,MolecularCharge&
      &,Angstrom,Symmetry,doprint,&
-     &latt_config%setup_pbclatt,Subsystems)
+     &latt_config%setup_pbclatt,Subsystems,wconf%setup_bravais_lattice)
 
 Molecule%charge = MolecularCharge
 
@@ -139,7 +142,7 @@ DOPBC=.FALSE.
 
 CALL READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
      &ATOMBASIS,BASIS,Angstrom,MOLECULE,&
-     &PRINTATOMCOORD,doprint,latt_config,Subsystems)
+     &PRINTATOMCOORD,doprint,latt_config,Subsystems,wconf)
 
 CALL DETERMINE_NELECTRONS(Molecule,Molecule%charge,Molecule%nelectrons)
 
@@ -569,7 +572,8 @@ END SUBROUTINE READ_COMMENTS
 !> \param symmetry if we should use symmetry - obsolete 
 !> \param doprint if we should print this to output files
 SUBROUTINE READ_LINE4(LUPRI,LUINFO,Atomtypes,DoSpherical,MolecularCharge&
-                     &,Angstrom,Symmetry,doprint,setup_pbclatt,SubSystems)
+                     &,Angstrom,Symmetry,doprint,setup_pbclatt,SubSystems&
+							&,setup_bravais_lattice)
 ! Read in the fourth molecule.inp line using the new (and old) input scheme
 implicit none
 INTEGER          :: IPOS,IPOS2,Atomtypes,MolecularCharge,IPSO
@@ -583,6 +587,7 @@ CHARACTER(len=1) :: KASYM(3,3),CRT
 INTEGER          :: LUPRI
 CHARACTER(len=3) :: pbc_check
 LOGICAL,INTENT(INOUT) :: setup_pbclatt
+LOGICAL,INTENT(INOUT) :: setup_bravais_lattice
 
 READ (LUINFO, '(a120)') LINE120
 call TestLength(LINE120,120,LINE,80)
@@ -705,6 +710,16 @@ call TestLength(LINE120,120,LINE,80)
     IF (IPOS .NE. 0) THEN
       setup_pbclatt=.TRUE.
     ENDIF
+	 
+	 ! wannier code, bravais lattice
+	 IPOS = INDEX(LINE,'periodic')
+    IF (IPOS .NE. 0) THEN
+      setup_bravais_lattice=.TRUE.
+    ENDIF
+    IPOS = INDEX(LINE,'PERIODIC')
+    IF (IPOS .NE. 0) THEN
+      setup_bravais_lattice=.TRUE.
+    ENDIF
 
   ELSE
 !*******************************************************************
@@ -808,11 +823,12 @@ END SUBROUTINE READ_LINE4
 !>
 SUBROUTINE READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
      &ATOMBASIS,BASIS,Angstrom,MOLECULE,PRINTATOMCOORD,doprint,&
-     &latt_config,Subsystems)
+     &latt_config,Subsystems,wconf)
   implicit none
   TYPE(MOLECULEINFO) :: MOLECULE
   TYPE(BASISSETLIBRARYITEM) :: BASISSETLIBRARY(nBasisBasParam)
   TYPE(lvec_list_t)  :: latt_config
+  TYPE(wannier_config)	:: wconf
   INTEGER            :: Atomtypes,LUINFO,IPOS,atomnumber
   INTEGER            :: I,J,natoms
   CHARACTER(len=4)   :: StringFormat
@@ -1056,6 +1072,14 @@ ENDDO
      CALL LSHEADER(LUPRI,'Cartesian Coordinates Linsca (au)')
      CALL PRINT_GEOMETRY(MOLECULE,LUPRI)
   ENDIF
+
+	IF (wconf%setup_bravais_lattice) THEN
+		CALL wannier_read_lattice_vectors( &
+			& LUINFO, wconf%blat, angstrom, LUPRI)
+		IF (latt_config%setup_pbclatt) THEN
+	  		CALL LSQUIT( 'error: both periodic and pbc set on line 4 in molecule file.', -1)
+	endiF
+	ENDIF
 
   IF(latt_config%setup_pbclatt) THEN
      !READ lattice vectors

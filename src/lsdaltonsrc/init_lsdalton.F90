@@ -19,10 +19,14 @@ module init_lsdalton_mod
   use IIDFTD, only: II_DFT_DISP
   use matrix_operations, only: mat_no_of_matmuls, mat_pass_info, no_of_matmuls
   use lsmpi_type, only: lsmpi_finalize, lsmpi_print
-  use memory_handling, only: Print_Memory_info
+  use memory_handling, only: Print_Memory_info,mem_init_background_alloc
 #ifdef VAR_ENABLE_TENSORS
   use tensor_interface_module, only:lspdm_free_global_buffer
 #endif
+  use infpar_module
+  use lsparameters,only: EARLYBACKGROUNDBUFFER
+  use lsmpi_Bcast,only: ls_mpibcast
+  use DEC_typedef_module, only: DECinfo
   private
   public :: open_lsdalton_files,init_lsdalton_and_get_lsitem, &
        & get_lsitem_from_input,finalize_lsdalton_driver_and_free
@@ -67,6 +71,18 @@ SUBROUTINE init_lsdalton_and_get_lsitem(lupri,luerr,nbast,ls,config)
    ! Read input and change default configurations, if requested
    call config_read_input(config,lupri,luerr)
    CALL Print_Memory_info(lupri,'at (almost) the Beginning of LSDALTON')
+
+   IF(DECinfo%EarlyBackgroundBuffer)THEN
+      IF(.NOT.DECinfo%use_bg_buffer)call lsquit('Input inconsistency',-1)
+#ifdef VAR_MPI
+      print*,'Allocate BackGround Buffer using DECinfo%bg_memory',&
+           & DECinfo%bg_memory,' and DECinfo%MemNotInBackgroundBuffer',&
+           & DECinfo%MemNotInBackgroundBuffer
+      call MPIBackGroundBufferAllocate(DECinfo%bg_memory,&
+           & DECinfo%MemNotInBackgroundBuffer)
+#endif
+   ENDIF
+     
    ls%input%dalton = config%integral
 
    doDFT = config%opt%calctype.EQ.config%opt%dftcalc
@@ -106,6 +122,31 @@ SUBROUTINE init_lsdalton_and_get_lsitem(lupri,luerr,nbast,ls,config)
    call Test_if_64bit_integer_required(nbast,nbast)
 
 end SUBROUTINE init_lsdalton_and_get_lsitem
+
+#ifdef VAR_MPI
+
+!> \brief allocate the background buffer on the slaves (and master) 
+!> \author Thomas Kjaergaard
+!> \date 2016
+subroutine MPIBackGroundBufferAllocate(bg_memory,MemNotInBackgroundBuffer)
+implicit none
+real(realk),intent(in) :: bg_memory,MemNotInBackgroundBuffer
+integer(kind=8) :: bytes
+!Wakeupslave
+call ls_mpibcast(EARLYBACKGROUNDBUFFER,infpar%master,infpar%lg_comm)
+call ls_mpibcast(bg_memory,infpar%master,infpar%lg_comm)
+call ls_mpibcast(MemNotInBackgroundBuffer,infpar%master,infpar%lg_comm)
+!bytes_to_alloc = int(bg_memory*1.0E+9_realk,kind=8)
+IF(DECinfo%AllocFullInfoTensorOnBG)THEN   
+   !Master uses background buffer to store AO Fock matrix
+   bytes=int((bg_memory)*1.0E+9_realk,kind=8)
+ELSE
+   bytes=8 !Master do not use Background buffer
+ENDIF  
+call mem_init_background_alloc(bytes,MemNotInBackgroundBuffer)
+end subroutine MPIBackGroundBufferAllocate
+#endif
+
 !> \author Patrick Ettenhuber
 !> \brief free all the structures that could only be initialized after the
 !configuration was read. The other structures are initialized and freed outside

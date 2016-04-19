@@ -119,8 +119,6 @@ subroutine dec_lsmpi_slave(comm)
          call lsmpi_default_mpi_group
       case(PDMA4SLV);
          call pdm_tensor_slave
-      case(PDMA4SLV_void);
-         call pdm_tensor_slave_tens_void
       case(INITSLAVETIME);
          call init_slave_timers_slave(comm)
       case(GETSLAVETIME);
@@ -130,6 +128,9 @@ subroutine dec_lsmpi_slave(comm)
          call mem_init_background_alloc_slave(comm)
       case(FREE_BG_BUF);
          call mem_free_background_alloc_slave(comm)
+
+      case(CCSD_MULT_PAR)
+         call get_ccsd_multipliers_parallel_slave
 
 #ifdef VAR_SCALAPACK
       case(GRIDINIT);

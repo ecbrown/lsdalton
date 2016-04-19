@@ -18,7 +18,9 @@ use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk
 use matrix_operations_aux, only: mat_to_full2, mat_set_from_full2,mat_density_from_orbs
 use files
 use memory_handling
-
+#ifdef VAR_MPI
+use infpar_module
+#endif
 real(realk),parameter  :: matsymthresh = 1.0E-10_realk
 
 public :: verifymatrices
@@ -1572,11 +1574,15 @@ contains
   subroutine save_fock_matrix_to_file(F)
     implicit none
     type(matrix) :: F
-    logical :: file_exist,OnMaster
+    logical :: file_exist,OnMaster,DoMPIIO
     integer :: funit
     character(len=30) :: filename
     funit=-1
-
+#ifdef VAR_MPI
+  DoMPIIO = infpar%ScalapackMPIIO
+#else
+  DoMPIIO = .FALSE.
+#endif
     ! Delete existing file if it exists
     inquire(file="fock.restart",exist=file_exist)
     funit=-1
@@ -1585,7 +1591,7 @@ contains
        call lsclose(funit,'DELETE')
     end if
 
-    IF(mat_is_scalapack_type())THEN
+    IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
        filename = ' '
        filename = 'fock.restart'
        call mat_scalapack_write_single_mat_to_disk(F,filename)
@@ -1633,12 +1639,15 @@ contains
   subroutine save_overlap_matrix_to_file(S)
     implicit none
     type(matrix) :: S
-    logical :: file_exist,OnMaster
+    logical :: file_exist,OnMaster,DoMPIIO
     integer :: funit
     character(len=30) :: filename
-
+#ifdef VAR_MPI
+    DoMPIIO = infpar%ScalapackMPIIO
+#else
+    DoMPIIO = .FALSE.
+#endif
     funit=-1
-
     ! Delete existing file if it exists
     inquire(file="overlap.restart",exist=file_exist)
     funit=-1
@@ -1647,7 +1656,7 @@ contains
        call lsclose(funit,'DELETE')
     end if
 
-    IF(mat_is_scalapack_type())THEN
+    IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
        filename = ' '
        filename = 'overlap.restart'
        call mat_scalapack_write_single_mat_to_disk(S,filename)

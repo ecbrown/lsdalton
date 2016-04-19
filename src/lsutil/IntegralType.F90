@@ -78,6 +78,8 @@ Real(realk)   :: OD_THRESHOLD
 !Multipole Based integral estimate (MBIE) screening
 LOGICAL       :: MBIE_SCREEN 
 LOGICAL       :: MBIE_INT
+!Distance-dependent Schwarz-based integral estimate screening 
+LOGICAL       :: QQR_SCREEN 
 !Screen integrals by their non-classical extent
 LOGICAL       :: NonClassical_SCREEN 
 Real(realk)   :: MM_SCREENTHR != 1E-10_realk
@@ -223,6 +225,7 @@ WRITE(IUNIT,'(3X,A,L2)')   'OD_SCREEN            = ',INT_INPUT%OD_SCREEN
 WRITE(IUNIT,'(3X,A,F15.5)')'OD_THRESHOLD         = ',INT_INPUT%OD_THRESHOLD
 WRITE(IUNIT,'(3X,A,L2)')   'MBIE_SCREEN          = ',INT_INPUT%MBIE_SCREEN 
 WRITE(IUNIT,'(3X,A,L2)')   'MBIE_INT             = ',INT_INPUT%MBIE_INT
+WRITE(IUNIT,'(3X,A,L2)')   'QQR_SCREEN           = ',INT_INPUT%QQR_SCREEN 
 WRITE(IUNIT,'(3X,A,L2)')   'NonClassical_SCREEN  = ',INT_INPUT%NonClassical_SCREEN 
 WRITE(IUNIT,'(3X,A,F15.5)')'MM_SCREENTHR         = ',INT_INPUT%MM_SCREENTHR
 WRITE(IUNIT,'(3X,A,I5)')   'MM_TLMAX             = ',INT_INPUT%MM_TLMAX    

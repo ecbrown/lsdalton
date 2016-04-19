@@ -17,6 +17,7 @@ module cc_response_tools_module
   use matrix_module
   use lsparameters
   use memory_handling
+  use files
 #ifdef VAR_MPI
   use lsmpi_type
   use lsmpi_OneSided
@@ -33,8 +34,7 @@ module cc_response_tools_module
   use crop_tools_module
   use ricc2_module
 
-  public get_ccsd_multipliers_simple, ccsd_eigenvalue_solver, &
-     & non_linear_davisdon_solver, print_cc_excit
+  public get_ccsd_multipliers_simple, cc_response_solver
   private
 
 contains
@@ -53,10 +53,10 @@ contains
      implicit none
 
      type(lsitem), intent(inout) :: MyLsItem
-     real(realk),intent(inout) :: rho1(:,:),rho2(:,:,:,:)
-     real(realk),intent(inout) :: t1f(:,:),t2f(:,:,:,:),m1(:,:),m2(:,:,:,:),fo(:,:)
-     real(realk),intent(in)    :: xo(:,:),yo(:,:),xv(:,:),yv(:,:)
      integer, intent(in)       :: no,nv,nb
+     real(realk),intent(inout) :: rho1(nv,no),rho2(nv,no,nv,no)
+     real(realk),intent(inout) :: t1f(nv,no),t2f(nv,no,nv,no),m1(nv,no),m2(nv,no,nv,no),fo(nb,nb)
+     real(realk),intent(in)    :: xo(nb,no),yo(nb,no),xv(nb,nv),yv(nb,nv)
      !> Calculate Jacobian left transformation.
      !> This implies that the RHS is not added at the end
      !> If JacobianLT is not present it is effectively set to false
@@ -220,6 +220,7 @@ contains
 
      !Transform inactive Fock matrix into the different mo subspaces
      ! -> Foo
+
      call dgemm('t','n',no,nb,nb,1.0E0_realk,xo,nb,fo,nb,0.0E0_realk,w1,no)
      call dgemm('n','n',no,no,nb,1.0E0_realk,w1,no,yo,nb,0.0E0_realk,oof,no)
      ! -> Fov
@@ -285,6 +286,10 @@ contains
      !rho1 += w2(i a)^T
 
      call mat_transpose(no,nv,1.0E0_realk,w2,1.0E0_realk,rho1)
+     if( DECinfo%PL > 2) then
+        write(msg,*)"rho1 after (LT21I)"
+        call print_norm(rho1,int(ov,kind=8),msg)
+     endif
 
      !rho c - 1
      !-----
@@ -780,10 +785,10 @@ contains
      endif
 
      !ADD RIGHT HAND SIDES  (not for Jacobian left transformation)
-     if(.not. JacLT) then
-        call array_reorder_4d(2.0E0_realk,Lovov,no,nv,no,nv,[2,1,4,3],1.0E0_realk,rho2)
-        call mat_transpose(no,nv,2.0E0_realk,ovf,1.0E0_realk,rho1)
-     end if
+     !if(.not. JacLT) then
+     !   call array_reorder_4d(2.0E0_realk,Lovov,no,nv,no,nv,[2,1,4,3],1.0E0_realk,rho2)
+     !   call mat_transpose(no,nv,2.0E0_realk,ovf,1.0E0_realk,rho1)
+     !end if
 
      if( DECinfo%PL > 2) then
         write(*,*)"rho + RHS"
@@ -845,791 +850,6 @@ contains
       enddo
 
     end function symmetrized_packed_1norm
-    subroutine get_ccsd_lhtr_integral_driven(ccmodel,deltafock,omega2,t2,fock,govov,no,nv,&
-          ppfock,qqfock,pqfock,qpfock,xo,xv,yo,yv,nb,MyLsItem, omega1,iter,local,rest)
-       implicit none
-
-       !> CC model
-       integer,intent(in) :: ccmodel
-       !> Number of basis functions
-       integer,intent(in) :: nb
-       !> Number of occupied orbitals
-       integer,intent(in) :: no
-       !> Number of virtual orbitals
-       integer,intent(in) :: nv
-
-       ! derived types needed for the calculation
-       !> Long-range correction to Fock matrix
-       real(realk),intent(in)    :: deltafock(nb*nb)
-       !> the zeroed doubles residual vector on input, on output this contains the
-       !full doubles residual
-       !real(realk),intent(inout) :: omega2(nv*nv*no*no)
-       type(tensor),intent(inout) :: omega2
-       !> the current guess amplitudes
-       !real(realk),pointer,intent(in) ::t2(:)
-       type(tensor),intent(inout) :: t2
-       !> on output this contains the occupied-occupied block of the t1-fock matrix
-       real(realk),intent(inout) :: ppfock(no*no)
-       !> on output this contains the virtual-virtual block of the t1-fock matrix
-       real(realk),intent(inout) :: qqfock(nv*nv)
-       !> on output this contains the occupied-virtual block of the t1-fock matrix
-       real(realk),intent(inout) :: pqfock(no*nv)
-       !> on output this contains the virtual-occupied block of the t1-fock matrix
-       real(realk),intent(inout) :: qpfock(nv*no)
-       !> the ao-fock-matrix
-       real(realk),intent(inout) :: fock(nb*nb)
-       !> zeroed on input, on output this contains the singles residual
-       real(realk),intent(inout) :: omega1(no*nv)
-       !> on input this contains the transformation matrices for t1-transformed
-       !integrals
-       real(realk),pointer :: xo(:),xv(:),yo(:),yv(:)
-
-       !> LS item with information needed for integrals
-       type(lsitem), intent(inout) :: MyLsItem
-
-       !govov is passed from the dec ccsd driver and is returned,
-       !only it is used in another shape here in the subroutine
-       !real(realk), dimension(nvirt*nocc*nvirt*nocc) :: govov
-       ! for the master iter is the iteration, mdimg = 0
-       ! for the slaves iter contains maximum allowed dim alpha
-       ! and mdimg maximum allowed dim gamma
-       integer,intent(in) :: iter
-       !real(realk),intent(inout) :: govov(nv*no*nv*no)
-       type(tensor),intent(inout) :: govov
-       logical, intent(in) :: local
-       !logical that specifies whether the amplitudes were read
-       logical, optional, intent(inout) :: rest
-
-       ! elementary types needed for the calculation
-       type(mpi_realk)      :: gvvoo,gvoov,w0,w1,w2,w3,uigcj
-       real(realk), pointer :: Had(:), t2_d(:,:,:,:), Gbi(:)
-       type(c_ptr) :: Hadc,t2_dc, Gbic
-       integer(kind=ls_mpik) :: Hadw,t2_dw,Gbiw,gvvoow,gvoovw
-       type(tensor) :: tpl, tmi
-
-       integer(kind=8) :: w0size,w1size,w2size,w3size,neloc
-
-       ! Variables for mpi
-       logical :: master,lg_master,parent
-       integer :: fintel,nintel,fe,ne
-       integer(kind=ls_mpik) :: nnod
-       real(realk) :: startt, stopp
-       integer(kind=ls_mpik) :: ierr
-
-       integer :: sio4_mode, sio4_dims(4),sio4_tdim(4) 
-       type(tensor) :: u2, sio4
-       type(tensor) :: gvoova,gvvooa
-       !special arrays for scheme=1
-       type(tensor) :: t2jabi,u2kcjb
-       integer,pointer       :: tasks(:)
-       type(c_ptr)           :: tasksc
-       integer(kind=ls_mpik) :: tasksw,taskslw
-       integer(kind=ls_mpik) :: lg_me,lg_nnod
-       integer(kind=8)       :: len81,len82
-       integer(kind=4)       :: len41,len42
-       integer               :: lenI1,lenI2
-       integer,parameter :: inflen=5
-       real(realk)       :: inf(inflen)
-       logical :: lock_outside
-
-       ! CHECKING and MEASURING variables
-       integer(kind=long) :: maxsize64,dummy64
-       integer :: myload,nelms,n4
-       real(realk) :: tcpu, twall,tcpu1,twall1,tcpu2,twall2, deb1,deb2,ActuallyUsed
-       real(realk) :: MemFree,MemFree2,MemFree3,MemFree4
-       real(realk) :: tcpu_end,twall_end,time_a, time_c, time_d,time_singles
-       real(realk) :: time_doubles,timewall_start,wait_time,max_wait_time,min_wait_time,ave_wait_time
-       integer     :: scheme
-       integer(kind=8) :: els2add
-       logical :: memfound
-
-       ! variables used for BATCH construction and INTEGRAL calculation
-       integer :: alphaB,gammaB,dimAlpha,dimGamma
-       integer :: dim1,dim2,dim3,K,MinAObatch
-       integer :: GammaStart, GammaEnd, AlphaStart, AlphaEnd
-       integer :: iorb,nthreads,idx,residual_nr
-       type(DecAObatchinfo),pointer :: AOGammabatchinfo(:)
-       type(DecAObatchinfo),pointer :: AOAlphabatchinfo(:)
-       integer :: iAO,nAObatches,AOGammaStart,AOGammaEnd,AOAlphaStart,AOAlphaEnd,iprint
-       logical :: MoTrans, NoSymmetry,SameMol
-       Character(80)        :: FilenameCS,FilenamePS
-       Character(80),pointer:: BatchfilenamesCS(:,:)
-       Character(80),pointer:: BatchfilenamesPS(:,:)
-       logical :: FoundInMem,doscreen
-       integer, pointer :: orb2batchAlpha(:), batchsizeAlpha(:), batchindexAlpha(:)
-       integer, pointer :: orb2batchGamma(:), batchsizeGamma(:), batchindexGamma(:)
-       TYPE(DECscreenITEM)    :: DecScreen
-       integer, pointer :: batchdimAlpha(:), batchdimGamma(:)     
-       type(batchtoorb), pointer :: batch2orbAlpha(:)
-       type(batchtoorb), pointer :: batch2orbGamma(:)
-       Character            :: INTSPEC(5)
-       logical :: fullRHS
-       integer :: MaxAllowedDimAlpha,MaxActualDimAlpha,nbatchesAlpha
-       integer :: MaxAllowedDimGamma,MaxActualDimGamma,nbatchesGamma
-
-       integer :: a,b,i,j,l,m,n,c,d,fa,fg,la,lg,worksize
-       integer :: nb2,nb3,nv2,no2,b2v,o2v,v2o,no3,vs,os
-       integer(kind=8) :: nb4,o2v2,no4,buf_size
-       integer :: tlen,tred,nor,nvr,goffs,aoffs
-       integer :: prev_alphaB,mpi_buf,ccmodel_copy
-       logical :: jobtodo,first_round,dynamic_load,restart,print_debug
-       !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-       !TEST AND DEVELOPMENT VARIABLES!!!!!
-       real(realk) :: op_start,op_stop, dt_last_phase
-       real(realk) :: time_init,    time_init_work,    time_init_comm, time_cndonly
-       real(realk) :: time_intloop, time_intloop_work, time_intloop_comm, time_intloop_idle, time_intloop_int
-       real(realk) :: time_intloop_B1work, time_intloop_B1comm, time_intloop_stop
-       real(realk) :: time_fock_mat,commtime,time_reduction2,time_Bonly
-       real(realk) :: time_Bcnd,time_Bcnd_work,time_Bcnd_comm, time_Bcnd_idle
-       real(realk) :: time_cnd,time_cnd_work,time_cnd_comm,time_get_ao_fock, time_get_mo_fock
-       real(realk) :: time_Esing,time_Esing_work,time_Esing_comm, time_Esing_idle
-       real(realk) :: unlock_time, waiting_time, flushing_time
-       real(realk) :: phase_counters_int_dir(nphases)
-       integer :: testmode(4)
-       integer(kind=long) :: xyz,zyx1,zyx2,mem_allocated,HeapMemoryUsage
-       logical :: debug
-       character(tensor_MSG_LEN) :: msg
-       !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-       !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-#ifdef VAR_OMP
-       integer, external :: OMP_GET_THREAD_NUM, OMP_GET_MAX_THREADS
-#endif
-       character(4) :: def_atype
-       integer, parameter :: bs = 1
-       !init timing variables
-       call time_start_phase(PHASE_WORK, twall = twall)
-       call DetectHeapMemoryInit()
-       time_init_work       = 0.0E0_realk
-       time_init_comm       = 0.0E0_realk
-       time_intloop_work    = 0.0E0_realk
-       time_intloop_comm    = 0.0E0_realk
-       time_intloop_int     = 0.0E0_realk
-       time_intloop_B1work  = 0.0E0_realk
-       time_intloop_B1comm  = 0.0E0_realk
-       time_intloop_idle    = 0.0E0_realk
-       time_cnd_work        = 0.0E0_realk
-       time_cnd_comm        = 0.0E0_realk
-       time_Bcnd_work       = 0.0E0_realk
-       time_Bcnd_comm       = 0.0E0_realk
-       time_Esing_work      = 0.0E0_realk
-       time_Esing_comm      = 0.0E0_realk
-       commtime             = 0.0E0_realk
-       unlock_time          = 0.0E0_realk 
-       waiting_time         = 0.0E0_realk
-       flushing_time        = 0.0E0_realk
-
-
-       ! Set default values for the path throug the routine
-       ! **************************************************
-       restart                  = .false.
-       if(present(rest))restart = rest
-       scheme                   = 0
-       dynamic_load             = DECinfo%dyn_load
-       startt                   = 0.0E0_realk
-       stopp                    = 0.0E0_realk
-       print_debug              = (DECinfo%PL>3)
-       debug                    = .false.
-
-       ! Set some shorthand notations
-       ! ****************************
-       nb2                      = nb*nb
-       nb3                      = nb2*nb
-       nb4                      = int((i8*nb3)*nb,kind=long)
-       nv2                      = nv*nv
-       no2                      = no*no
-       no3                      = no2*no
-       no4                      = int((i8*no3)*no,kind=long)
-       b2v                      = nb2*nv
-       o2v                      = no2*nv
-       v2o                      = nv2*no
-       o2v2                     = int((i8*nv2)*no2,kind=long)
-       nor                      = no*(no+1)/2
-       nvr                      = nv*(nv+1)/2
-       vs                       = tensor_get_tdim_idx(t2,1)
-       os                       = tensor_get_tdim_idx(t2,3)
-       
-       ! Memory info
-       ! ***********
-       call get_currently_available_memory(MemFree)
-
-       ! Set integral info
-       ! *****************
-       INTSPEC(1)               = 'R' !R = Regular Basis set on the 1th center 
-       INTSPEC(2)               = 'R' !R = Regular Basis set on the 2th center 
-       INTSPEC(3)               = 'R' !R = Regular Basis set on the 3th center 
-       INTSPEC(4)               = 'R' !R = Regular Basis set on the 4th center 
-       INTSPEC(5)               = 'C' !C = Coulomb operator
-       IF(DECinfo%useIchor)THEN
-          iprint = 0           !print level for Ichor Integral code
-          MoTrans = .FALSE.    !Do not transform to MO basis! 
-          NoSymmetry = .FALSE. !Use Permutational Symmetry! 
-          SameMol = .TRUE.     !Same molecule on all centers of the 4 center 2 electron integral
-          !Determine the full number of AO batches - not to be confused with the batches of AOs
-          !Required by the MAIN_ICHORERI_DRIVER unless all four dimensions are batched 
-          iAO = 1
-          call determine_Ichor_nAObatches(mylsitem%setting,iAO,'R',nAObatches,DECinfo%output)
-       ELSE
-          doscreen = MyLsItem%setting%scheme%cs_screen.OR.MyLsItem%setting%scheme%ps_screen
-       ENDIF
-
-       ! Set MPI related info
-       ! ********************
-       master                   = .true.
-       lg_master                = .true.
-       parent                   = .true.
-       lg_me                    = int(0,kind=ls_mpik)
-       lg_nnod                  = 1
-
-
-       if(master.and.print_debug)then
-          call print_norm(xo,int(nb*no,kind=8)," NORM(xo)    :")
-          call print_norm(xv,int(nb*nv,kind=8)," NORM(xv)    :")
-          call print_norm(yo,int(nb*no,kind=8)," NORM(yo)    :")
-          call print_norm(yv,int(nb*nv,kind=8)," NORM(yv)    :")
-       endif
-
-       ! Initialize stuff
-       IF(DECinfo%useIchor)THEN
-          nullify(AOGammabatchinfo)
-          nullify(AOalphabatchinfo)    
-       ELSE
-          nullify(orb2batchAlpha)
-          nullify(batchdimAlpha)
-          nullify(batchsizeAlpha)
-          nullify(batch2orbAlpha)
-          nullify(batchindexAlpha)
-          nullify(orb2batchGamma)
-          nullify(batchdimGamma)
-          nullify(batchsizeGamma)
-          nullify(batch2orbGamma)
-          nullify(batchindexGamma)
-       ENDIF
-       nullify(Had)
-       nullify(Gbi)
-!#ifdef VAR_MPI
-!       nullify(tasks)
-!#endif
-
-       if(master) then
-          !==================================================
-          !                  Batch construction             !
-          !==================================================
-
-          ! Get free memory and determine maximum batch sizes
-          ! -------------------------------------------------
-          IF(DECinfo%useIchor)THEN
-             !Determine the minimum allowed AObatch size MinAObatch
-             !In case of pure Helium atoms in cc-pVDZ ((4s,1p) -> [2s,1p]) MinAObatch = 3 (Px,Py,Pz)
-             !In case of pure Carbon atoms in cc-pVDZ ((9s,4p,1d) -> [3s,2p,1d]) MinAObatch = 6 (the 2*(Px,Py,Pz))
-             !In case of pure Carbon atoms in 6-31G   ((10s,4p) -> [3s,2p]) MinAObatch = 3 (Px,Py,Pz) 
-             !'R'  !Specifies that it is the Regular AO basis that should be batched
-             iAO = 4 !the center that the batching should occur on (they are all the same in this case)  
-             call determine_MinimumAllowedAObatchSize(MyLsItem%setting,iAO,'R',MinAObatch)
-          ELSE
-             call determine_maxBatchOrbitalsize(DECinfo%output,MyLsItem%setting,MinAObatch,'R')
-          ENDIF
-          ! INSERT AUTOMATIC BATCH DETERMINATION
-          MaxAllowedDimGamma = DECinfo%ccsdGbatch
-          MaxAllowedDimAlpha = DECinfo%ccsdAbatch
-
-
-       endif
-
-
-       call tensor_zero(omega2)
-
-
-       ! ************************************************
-       ! * Determine batch information for Gamma batch  *
-       ! ************************************************
-       IF(DECinfo%useIchor)THEN
-          iAO = 4 !Gamma is the 4. Center of the 4 center two electron coulomb integral
-          !Determine how many batches of AOS based on the MaxAllowedDimGamma, the requested
-          !size of the AO batches. iAO is the center that the batching should occur on. 
-          !'R'  !Specifies that it is the Regular AO basis that should be batched 
-          call determine_Ichor_nbatchesofAOS(mylsitem%setting,iAO,'R',MaxAllowedDimGamma,&
-               & nbatchesGamma,DECinfo%output)
-          call mem_alloc(AOGammabatchinfo,nbatchesGamma)
-          !Construct the batches of AOS based on the MaxAllowedDimGamma, the requested
-          !size of the AO batches - MaxAllowedDimGamma must be unchanged since the call 
-          !to determine_Ichor_nbatchesofAOS
-          !MaxActualDimGamma is an output parameter indicating How big the biggest batch was, 
-          !So MaxActualDimGamma must be less og equal to MaxAllowedDimGamma
-          call determine_Ichor_batchesofAOS(mylsitem%setting,iAO,'R',MaxAllowedDimGamma,&
-               & nbatchesGamma,AOGammabatchinfo,MaxActualDimGamma,DECinfo%output)
-       ELSE
-          ! Orbital to batch information
-          ! ----------------------------
-          call mem_alloc(orb2batchGamma,nb)
-          call build_batchesofAOS(DECinfo%output,mylsitem%setting,MaxAllowedDimGamma,&
-               & nb,MaxActualDimGamma,batchsizeGamma,batchdimGamma,batchindexGamma,&
-               &nbatchesGamma,orb2BatchGamma,'R')
-       ENDIF
-       if(master.and.DECinfo%PL>1)write(DECinfo%output,*) 'BATCH: Number of Gamma batches   = ', nbatchesGamma,&
-          & 'with maximum size',MaxActualDimGamma
-
-       IF(.NOT.DECinfo%useIchor)THEN
-          ! Translate batchindex to orbital index
-          ! -------------------------------------
-          call mem_alloc(batch2orbGamma,nbatchesGamma)
-          do idx=1,nbatchesGamma
-             call mem_alloc(batch2orbGamma(idx)%orbindex,batchdimGamma(idx))
-             batch2orbGamma(idx)%orbindex = 0
-             batch2orbGamma(idx)%norbindex = 0
-          end do
-          do iorb=1,nb
-             idx = orb2batchGamma(iorb)
-             batch2orbGamma(idx)%norbindex = batch2orbGamma(idx)%norbindex+1
-             K = batch2orbGamma(idx)%norbindex
-             batch2orbGamma(idx)%orbindex(K) = iorb
-          end do
-       ENDIF
-       ! ************************************************
-       ! * Determine batch information for Alpha batch  *
-       ! ************************************************
-
-       IF(DECinfo%useIchor)THEN
-          iAO = 3 !Alpha is the 3. Center of the 4 center two electron coulomb integral
-          !Determine how many batches of AOS based on the MaxAllowedDimAlpha, the requested
-          !size of the AO batches. iAO is the center that the batching should occur on. 
-          !'R'  !Specifies that it is the Regular AO basis that should be batched 
-          call determine_Ichor_nbatchesofAOS(mylsitem%setting,iAO,'R',MaxAllowedDimAlpha,&
-               & nbatchesAlpha,DECinfo%output)
-          call mem_alloc(AOAlphabatchinfo,nbatchesAlpha)
-          !Construct the batches of AOS based on the MaxAllowedDimAlpha, the requested
-          !size of the AO batches - MaxAllowedDimAlpha must be unchanged since the call 
-          !to determine_Ichor_nbatchesofAOS
-          !MaxActualDimAlpha is an output parameter indicating How big the biggest batch was, 
-          !So MaxActualDimAlpha must be less og equal to MaxAllowedDimAlpha
-          call determine_Ichor_batchesofAOS(mylsitem%setting,iAO,'R',MaxAllowedDimAlpha,&
-               & nbatchesAlpha,AOAlphabatchinfo,MaxActualDimAlpha,DECinfo%output)
-       ELSE
-          ! Orbital to batch information
-          ! ----------------------------
-          call mem_alloc(orb2batchAlpha,nb)
-          call build_batchesofAOS(DECinfo%output,mylsitem%setting,MaxAllowedDimAlpha,&
-               & nb,MaxActualDimAlpha,batchsizeAlpha,batchdimAlpha,batchindexAlpha,nbatchesAlpha,orb2BatchAlpha,'R')
-       ENDIF
-
-       if(master.and.DECinfo%PL>1)write(DECinfo%output,*) 'BATCH: Number of Alpha batches   = ', nbatchesAlpha&
-          &, 'with maximum size',MaxActualDimAlpha
-
-       IF(.NOT.DECinfo%useIchor)THEN
-          ! Translate batchindex to orbital index
-          ! -------------------------------------
-          call mem_alloc(batch2orbAlpha,nbatchesAlpha)
-          do idx=1,nbatchesAlpha
-             call mem_alloc(batch2orbAlpha(idx)%orbindex,batchdimAlpha(idx) )
-             batch2orbAlpha(idx)%orbindex = 0
-             batch2orbAlpha(idx)%norbindex = 0
-          end do
-          do iorb=1,nb
-             idx = orb2batchAlpha(iorb)
-             batch2orbAlpha(idx)%norbindex = batch2orbAlpha(idx)%norbindex+1
-             K = batch2orbAlpha(idx)%norbindex
-             batch2orbAlpha(idx)%orbindex(K) = iorb
-          end do
-       ENDIF
-
-       ! ************************************************
-       ! *  Allocate matrices used in the batched loop  *
-       ! ************************************************
-
-       ! Use the dense amplitudes
-       ! ------------------------
-
-       !get the t+ and t- for the Kobayshi-like B2 term
-       call tensor_ainit(tpl,[nor,nvr],2,atype=def_atype)                                                
-       call tensor_ainit(tmi,[nor,nvr],2,atype=def_atype)
-
-
-       !if I am the working process, then
-       call get_tpl_and_tmi(t2,tpl,tmi)
-
-       if(master.and.print_debug)then
-          call print_norm(tpl," NORM(tpl)   :")
-          call print_norm(tmi," NORM(tmi)    :")
-       endif
-
-
-       !get u2 in pdm or local
-       call tensor_ainit(u2, [nv,nv,no,no], 4, local=local, atype='LDAR' )
-       !calculate u matrix: t[c d i j] -> t[d c i j], 2t[d c i j] - t[d c j i] = u [d c i j]
-       call array_reorder_4d(  2.0E0_realk, t2%elm1,nv,nv,no,no,[2,1,3,4],0.0E0_realk,u2%elm1)
-       call array_reorder_4d( -1.0E0_realk, t2%elm1,nv,nv,no,no,[2,1,4,3],1.0E0_realk,u2%elm1)
-
-       if(print_debug) call print_norm(u2," NORM(u2)    :",print_=(lg_me==0))
-
-        
-       call tensor_ainit(sio4, [no,no,nor], 3, local=local, atype='LDAR' )
-       call tensor_zero(sio4)
-
-       !allocate working arrays --> adapt this to memory requirements
-       call mem_alloc(w0,i8*nb**4)
-       call mem_alloc(w1,i8*nb**4)
-       call mem_alloc(w2,i8*nb**4)
-       call mem_alloc(w3,i8*nb**4)
-
-       IF(DECinfo%useIchor)THEN
-          !Calculate Screening integrals 
-          SameMOL = .TRUE. !Specifies same molecule on all centers 
-          call SCREEN_ICHORERI_DRIVER(DECinfo%output,iprint,mylsitem%setting,INTSPEC,SameMOL)
-       ELSE
-          ! This subroutine builds the full screening matrix.
-          call II_precalc_DECScreenMat(DECscreen,DECinfo%output,6,mylsitem%setting,&
-               & nbatchesAlpha,nbatchesGamma,INTSPEC,DECinfo%IntegralThreshold)
-          IF(mylsitem%setting%scheme%cs_screen .OR. mylsitem%setting%scheme%ps_screen)THEN
-             call II_getBatchOrbitalScreen(DecScreen,mylsitem%setting,&
-                  & nb,nbatchesAlpha,nbatchesGamma,&
-                  & batchsizeAlpha,batchsizeGamma,batchindexAlpha,batchindexGamma,&
-                  & batchdimAlpha,batchdimGamma,INTSPEC,DECinfo%output,DECinfo%output)
-             call II_getBatchOrbitalScreenK(DecScreen,mylsitem%setting,&
-                  & nb,nbatchesAlpha,nbatchesGamma,batchsizeAlpha,batchsizeGamma,&
-                  & batchindexAlpha,batchindexGamma,&
-                  & batchdimAlpha,batchdimGamma,INTSPEC,DECinfo%output,DECinfo%output)
-          ENDIF
-          !setup LHS screening - the full AO basis is used so we can use the
-          !                      full matrices:        FilenameCS and FilenamePS
-          !Note that it is faster to calculate the integrals in the form
-          !(dimAlpha,dimGamma,nbasis,nbasis) so the full AO basis is used on the RHS
-          !but the integrals is stored and returned in (nbasis,nbasis,dimAlpha,dimGamma)
-       ENDIF
-
-#ifdef VAR_OMP
-       nthreads=OMP_GET_MAX_THREADS()
-       if(master.and.DECinfo%PL>2)write(DECinfo%output,*)&
-          & 'Starting CCSD residuals - OMP. Number of threads: ', OMP_GET_MAX_THREADS()
-#else
-       nthreads=1
-       if(master.and.DECinfo%PL>2)write(DECinfo%output,*) &
-          &'Starting CCSD integral/amplitudes - NO OMP!'
-#endif
-
-
-!#ifdef VAR_MPI
-!       if(.not.dynamic_load)then
-!
-!          ! Calculate the batches for a good load balance
-!          lenI2 = nbatchesAlpha*nbatchesGamma
-!          !call mem_alloc( tasks, tasksc, lenI2 )
-!          call mem_alloc( tasks, lenI2 )
-!
-!          myload = 0
-!          tasks  = 0
-!
-!          IF(DECinfo%useIchor)THEN
-!             call mem_alloc(batchdimAlpha,nbatchesAlpha)
-!             do idx=1,nbatchesAlpha
-!                batchdimAlpha(idx) = AOAlphabatchinfo(idx)%dim 
-!             enddo
-!             call mem_alloc(batch2orbAlpha,nbatchesAlpha)
-!             do idx=1,nbatchesAlpha
-!                call mem_alloc(batch2orbAlpha(idx)%orbindex,1)
-!                batch2orbAlpha(idx)%orbindex(1) = AOAlphabatchinfo(idx)%orbstart
-!                batch2orbAlpha(idx)%norbindex = 1
-!             end do
-!             call mem_alloc(batchdimGamma,nbatchesGamma)
-!             do idx=1,nbatchesGamma
-!                batchdimGamma(idx) = AOGammabatchinfo(idx)%dim 
-!             enddo
-!             call mem_alloc(batch2orbGamma,nbatchesGamma)
-!             do idx=1,nbatchesGamma
-!                call mem_alloc(batch2orbGamma(idx)%orbindex,1)
-!                batch2orbGamma(idx)%orbindex(1) = AOGammabatchinfo(idx)%orbstart
-!                batch2orbGamma(idx)%norbindex = 1
-!             end do
-!             call distribute_mpi_jobs(tasks,nbatchesAlpha,nbatchesGamma,&
-!                  & batchdimAlpha,batchdimGamma,myload,lg_nnod,lg_me,scheme,&
-!                  & no,nv,nb,batch2orbAlpha,batch2orbGamma)
-!             call mem_dealloc(batchdimAlpha)
-!             call mem_dealloc(batchdimGamma)
-!             do idx=1,nbatchesAlpha
-!                call mem_dealloc(batch2orbAlpha(idx)%orbindex)
-!             end do
-!             call mem_dealloc(batch2orbAlpha)
-!             do idx=1,nbatchesGamma
-!                call mem_dealloc(batch2orbGamma(idx)%orbindex)
-!             end do
-!             call mem_dealloc(batch2orbGamma)
-!          ELSE
-!             call distribute_mpi_jobs(tasks,nbatchesAlpha,nbatchesGamma,batchdimAlpha,&
-!                  &batchdimGamma,myload,lg_nnod,lg_me,scheme,no,nv,nb,batch2orbAlpha,&
-!                  &batch2orbGamma)
-!          ENDIF
-!       else
-!
-!          lenI2 = nbatchesGamma
-!
-!          call mem_alloc( tasks, tasksc, lenI2 ) 
-!
-!          tasks = 0
-!          if(lg_me == 0) tasks(1) = lg_nnod
-!
-!          call lsmpi_win_create(tasks,tasksw,nbatchesGamma,infpar%lg_comm)
-!#ifdef VAR_HAVE_MPI3
-!          call lsmpi_win_lock_all(tasksw,ass=mode)
-!#endif
-!
-!       endif
-!
-!       
-!       if(master.and.DECinfo%PL>2)then
-!          write(*,'("CCSD time in lsmpi_win_unlock phase A",g10.3)') time_lsmpi_win_unlock - unlock_time
-!          write(*,'("CCSD time in lsmpi_wait       phase A",g10.3)') time_lsmpi_wait       - waiting_time
-!          write(*,'("CCSD time in lsmpi_win_flush  phase A",g10.3)') time_lsmpi_win_flush  - flushing_time
-!       endif
-!       unlock_time   = time_lsmpi_win_unlock 
-!       waiting_time  = time_lsmpi_wait
-!       flushing_time = time_lsmpi_win_flush
-!#endif
-
-       myload = 0
-
-       fullRHS=(nbatchesGamma.EQ.1).AND.(nbatchesAlpha.EQ.1)
-
-       !**********************************
-       ! Begin the loop over gamma batches
-       !**********************************
-
-       first_round=.false.
-       if(dynamic_load)first_round=.true.
-
-       BatchGamma: do gammaB = 1,nbatchesGamma  ! AO batches
-          IF(DECinfo%useIchor)THEN
-             dimGamma     = AOGammabatchinfo(gammaB)%dim      ! Dimension of gamma batch
-             GammaStart   = AOGammabatchinfo(gammaB)%orbstart ! First orbital index in gamma batch
-             GammaEnd     = AOGammabatchinfo(gammaB)%orbEnd   ! Last orbital index in gamma batch
-             AOGammaStart = AOGammabatchinfo(gammaB)%AOstart  ! First AO batch index in gamma batch
-             AOGammaEnd   = AOGammabatchinfo(gammaB)%AOEnd    ! Last AO batch index in gamma batch
-          ELSE
-             dimGamma     = batchdimGamma(gammaB)                         ! Dimension of gamma batch
-             GammaStart   = batch2orbGamma(gammaB)%orbindex(1)            ! First index in gamma batch
-             GammaEnd     = batch2orbGamma(gammaB)%orbindex(dimGamma)     ! Last index in gamma batch
-          ENDIF
-          !short hand notation
-          fg         = GammaStart
-          lg         = dimGamma
-
-
-          alphaB=0
-             
-
-          !**********************************
-          ! Begin the loop over alpha batches
-          !**********************************
-
-
-          BatchAlpha: do while(alphaB<=nbatchesAlpha) ! AO batches
-
-             !check if the current job is to be done by current node
-             !call check_job(scheme,first_round,dynamic_load,alphaB,gammaB,nbatchesAlpha,&
-             !   &nbatchesGamma,tasks,tasksw,print_debug)
-
-             !break the loop if alpha become too large, necessary to account for all
-             !of the mpi and non mpi schemes, this is accounted for, because static,
-             !and dynamic load balancing are enabled
-             if(alphaB>nbatchesAlpha) exit
-             
-             IF(DECinfo%useIchor)THEN
-                dimAlpha = AOAlphabatchinfo(alphaB)%dim         ! Dimension of alpha batch
-                AlphaStart = AOAlphabatchinfo(alphaB)%orbstart  ! First orbital index in alpha batch
-                AlphaEnd = AOAlphabatchinfo(alphaB)%orbEnd      ! Last orbital index in alpha batch
-                AOAlphaStart = AOAlphabatchinfo(alphaB)%AOstart ! First AO batch index in alpha batch
-                AOAlphaEnd = AOAlphabatchinfo(alphaB)%AOEnd     ! Last AO batch index in alpha batch
-             ELSE
-                dimAlpha   = batchdimAlpha(alphaB)                              ! Dimension of alpha batch
-                AlphaStart = batch2orbAlpha(alphaB)%orbindex(1)                 ! First index in alpha batch
-                AlphaEnd   = batch2orbAlpha(alphaB)%orbindex(dimAlpha)          ! Last index in alpha batch
-             ENDIF
-
-             !short hand notation
-             fa         = AlphaStart
-             la         = dimAlpha
-             myload     = myload + la * lg
-
-
-             !setup RHS screening - here we only have a set of AO basisfunctions
-             !                      so we use the batchscreening matrices.
-             !                      like BatchfilenamesCS(alphaB,gammaB)
-             !Note that it is faster to calculate the integrals in the form
-             !(dimAlpha,dimGamma,nbasis,nbasis) so the subset of the AO basis is used on the LHS
-             !but the integrals is stored and returned in (nbasis,nbasis,dimAlpha,dimGamma)
-!             call time_start_phase(PHASE_WORK, at = time_intloop_work)
-!             IF(DECinfo%useIchor)THEN
-!                dim1 = nb*nb*dimAlpha*dimGamma   ! dimension for integral array
-!                call MAIN_ICHORERI_DRIVER(DECinfo%output,iprint,Mylsitem%setting,nb,nb,dimAlpha,dimGamma,&
-!                     & w1%d,INTSPEC,FULLRHS,1,nAObatches,1,nAObatches,AOAlphaStart,AOAlphaEnd,&
-!                     & AOGammaStart,AOGammaEnd,MoTrans,nb,nb,dimAlpha,dimGamma,NoSymmetry,DECinfo%IntegralThreshold)
-!             ELSE
-!                IF(doscreen) Mylsitem%setting%LST_GAB_LHS => DECSCREEN%masterGabLHS
-!                IF(doscreen) mylsitem%setting%LST_GAB_RHS => DECSCREEN%batchGab(alphaB,gammaB)%p
-!                ! Get (beta delta | alphaB gammaB) integrals using (beta,delta,alphaB,gammaB) ordering
-!                ! ************************************************************************************
-!                dim1 = nb*nb*dimAlpha*dimGamma   ! dimension for integral array
-!                ! Store integral in tmp1(1:dim1) array in (beta,delta,alphaB,gammaB) order
-!                call LSTIMER('START',tcpu1,twall1,DECinfo%output)
-!                !Mylsitem%setting%scheme%intprint=6
-!                call II_GET_DECPACKED4CENTER_J_ERI(DECinfo%output,DECinfo%output, Mylsitem%setting, w1%d,batchindexAlpha(alphaB),&
-!                     &batchindexGamma(gammaB),&
-!                     &batchsizeAlpha(alphaB),batchsizeGamma(gammaB),nb,nb,dimAlpha,dimGamma,fullRHS,INTSPEC,DECinfo%IntegralThreshold)
-!                !Mylsitem%setting%scheme%intprint=0
-!             ENDIF
-             call LSTIMER('START',tcpu2,twall2,DECinfo%output)
-
-             !GET EXCHANGE DISTRIBUTION TYPE ERI
-             call time_start_phase(PHASE_WORK, at = time_intloop_work)
-             IF(DECinfo%useIchor)THEN
-                !Build (batchA,full,batchC,full)
-                call MAIN_ICHORERI_DRIVER(DECinfo%output,iprint,Mylsitem%setting,dimAlpha,nb,dimGamma,nb,&
-                     & w1%d,INTSPEC,FULLRHS,AOAlphaStart,AOAlphaEnd,1,nAObatches,AOGammaStart,AOGammaEnd,&
-                     & 1,nAObatches,MoTrans,dimAlpha,nb,dimGamma,nb,NoSymmetry,DECinfo%IntegralThreshold)
-             ELSE
-                IF(doscreen)Mylsitem%setting%LST_GAB_LHS => DECSCREEN%batchGabKLHS(alphaB)%p
-                IF(doscreen)Mylsitem%setting%LST_GAB_RHS => DECSCREEN%batchGabKRHS(gammaB)%p
-                
-                call II_GET_DECPACKED4CENTER_K_ERI(DECinfo%output,DECinfo%output, &
-                     & Mylsitem%setting,w1%d,batchindexAlpha(alphaB),batchindexGamma(gammaB),&
-                     & batchsizeAlpha(alphaB),batchsizeGamma(gammaB),dimAlpha,nb,dimGamma,nb,&
-                     & INTSPEC,fullRHS,DECinfo%IntegralThreshold)
-             ENDIF
-#ifdef VAR_MPI
-             call lsmpi_poke()
-#endif
-
-
-             if( Ccmodel > MODEL_CC2 )then
-                if(fa<=fg+lg-1)then
-                   !CHECK WHETHER THE TERM HAS TO BE DONE AT ALL, i.e. when the first
-                   !element in the alpha batch has a smaller index as the last element in
-                   !the gamma batch, chose the trafolength as minimum of alpha batch-length
-                   !and the difference between first element of alpha batch and last element
-                   !of gamma batch
-                   call get_a22_and_prepb22_terms_ex(w0%d,w1%d,w2%d,w3%d,tpl,tmi,no,nv,nb,fa,fg,la,lg,&
-                      &xo,yo,xv,yv,omega2,sio4,scheme,[w0%n,w1%n,w2%n,w3%n],lock_outside,&
-                      &time_intloop_B1work, time_intloop_B1comm, scal=0.5E0_realk  )
-
-
-                   !start a new timing phase after these terms
-                   call time_start_phase(PHASE_WORK)
-
-                endif
-             endif
-
-
-
-          end do BatchAlpha
-       end do BatchGamma
-
-
-       ! Free integral stuff
-       ! *******************
-       IF(DECinfo%useIchor)THEN
-          call FREE_SCREEN_ICHORERI()
-          call mem_dealloc(AOGammabatchinfo)
-          call mem_dealloc(AOAlphabatchinfo)
-       ELSE
-          nullify(Mylsitem%setting%LST_GAB_LHS)
-          nullify(Mylsitem%setting%LST_GAB_RHS)
-          call free_decscreen(DECSCREEN)
-          
-          ! Free gamma stuff
-          call mem_dealloc(orb2batchGamma)
-          call mem_dealloc(batchdimGamma)
-          call mem_dealloc(batchsizeGamma)
-          call mem_dealloc(batchindexGamma)
-          do idx=1,nbatchesGamma
-             call mem_dealloc(batch2orbGamma(idx)%orbindex)
-             batch2orbGamma(idx)%orbindex => null()
-          end do
-          call mem_dealloc(batch2orbGamma)
-          
-          ! Free alpha stuff
-          call mem_dealloc(orb2batchAlpha)
-          call mem_dealloc(batchdimAlpha)
-          call mem_dealloc(batchsizeAlpha)
-          call mem_dealloc(batchindexAlpha)
-          do idx=1,nbatchesAlpha
-             call mem_dealloc(batch2orbAlpha(idx)%orbindex)
-             batch2orbAlpha(idx)%orbindex => null()
-          end do
-          call mem_dealloc(batch2orbAlpha)
-       ENDIF
-
-       !FREE STUFF DEPENDING ON WHAT YOU NEED
-
-!       !CALC T_1 transformed density matrix
-!       call dgemm('n','t',nb,nb,no,1.0E0_realk,yo,nb,xo,nb,0.0E0_realk,w0%d,nb)
-!
-!       !GET 2electron part of inactive T_1 fock matrix
-!       call II_get_fock_mat_full(DECinfo%output,DECinfo%output,MyLsItem%setting,nb,w0%d,.false.,w2%d)
-!
-!       !Get 1 electron part of ...
-!       call ii_get_h1_mixed_full(DECinfo%output,DECinfo%output,MyLsItem%setting,&
-!          & w0%d,nb,nb,AORdefault,AORdefault)
-!
-!       ! Add one- and two-electron contributions to Fock matrix -> maybe  we can get rid of this
-!       call daxpy(nb2,1.0E0_realk,w0%d,1,w2%d,1)
-!
-!       !Free the density matrix
-!       call mem_dealloc(w0)
-!
-!       ! KK: Add long-range Fock correction
-!       call daxpy(nb2,1.0E0_realk,deltafock,1,w2%d,1)
-!
-!       call time_start_phase(PHASE_WORK, ttot = time_get_ao_fock, twall = time_get_mo_fock)
-!
-!       if(print_debug)then
-!          call print_norm(deltafock,int((i8*nb)*nb,kind=8), " NORM(deltafock):")
-!          call print_norm(w2%d,int((i8*nb)*nb,kind=8)," NORM(iFock)    :")
-!       endif
-!
-!
-!
-!       !Transform inactive Fock matrix into the different mo subspaces
-!       if (Ccmodel>MODEL_CC2) then
-!          ! -> Foo
-!          call dgemm('t','n',no,nb,nb,1.0E0_realk,xo,nb,w2%d,nb,0.0E0_realk,w1%d,no)
-!          call dgemm('n','n',no,no,nb,1.0E0_realk,w1%d,no,yo,nb,0.0E0_realk,ppfock,no)
-!          ! -> Fov
-!          call dgemm('n','n',no,nv,nb,1.0E0_realk,w1%d,no,yv,nb,0.0E0_realk,pqfock,no)
-!          ! -> Fvo
-!          call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv,nb,w2%d,nb,0.0E0_realk,w1%d,nv)
-!          call dgemm('n','n',nv,no,nb,1.0E0_realk,w1%d,nv,yo,nb,0.0E0_realk,qpfock,nv)
-!          ! -> Fvv
-!          call dgemm('n','n',nv,nv,nb,1.0E0_realk,w1%d,nv,yv,nb,0.0E0_realk,qqfock,nv)
-!       else
-!          ! -> Foo
-!          call dgemm('t','n',no,nb,nb,1.0E0_realk,xo,nb,fock,nb,0.0E0_realk,w1%d,no)
-!          call dgemm('n','n',no,no,nb,1.0E0_realk,w1%d,no,yo,nb,0.0E0_realk,ppfock,no)
-!          ! -> Fov
-!          call dgemm('t','n',no,nb,nb,1.0E0_realk,xo,nb,w2%d,nb,0.0E0_realk,w1%d,no)
-!          call dgemm('n','n',no,nv,nb,1.0E0_realk,w1%d,no,yv,nb,0.0E0_realk,pqfock,no)
-!          ! -> Fvo
-!          call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv,nb,w2%d,nb,0.0E0_realk,w1%d,nv)
-!          call dgemm('n','n',nv,no,nb,1.0E0_realk,w1%d,nv,yo,nb,0.0E0_realk,qpfock,nv)
-!          ! -> Fvv
-!          call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv,nb,fock,nb,0.0E0_realk,w1%d,nv)
-!          call dgemm('n','n',nv,nv,nb,1.0E0_realk,w1%d,nv,yv,nb,0.0E0_realk,qqfock,nv)
-!       endif
-
-
-
-!       if(print_debug)then
-!          call print_norm(ppfock,int((i8*no)*no,kind=8)," NORM(ppfock)   :")
-!          call print_norm(pqfock,int((i8*no)*nv,kind=8)," NORM(pqfock)   :")
-!          call print_norm(qpfock,int((i8*no)*nv,kind=8)," NORM(qpfock)   :")
-!          call print_norm(qqfock,int((i8*nv)*nv,kind=8)," NORM(qqfock)   :")
-!       endif
-
-!       !Free the AO fock matrix
-!       call mem_dealloc(w2)
-
-!       if(master.and.DECinfo%PL>1) then
-!          call DetectHeapMemory(mem_allocated,HeapMemoryUsage,&
-!               & 'get_ccsd_residual_integral_driven',DECinfo%output)
-!          WRITE(DECinfo%output,'(A,f9.3,A)')'Expected Memory Used ',ActuallyUsed,' GB'
-!       endif
-    end subroutine get_ccsd_lhtr_integral_driven
 
 
     !> \brief Wrapper to calculate Calculate CCSD Jacobian left-hand transformation.
@@ -1659,16 +879,50 @@ contains
       !> on trial vector (L1,L2).
       type(tensor),intent(inout) :: rho1,rho2
       integer :: nbasis,nocc,nvirt
+      real(realk), pointer :: r1p(:), r2p(:), t1p(:), t2p(:), L1p(:), L2p(:), t1f(:),  xop(:), yop(:), xvp(:), yvp(:)
+      real(realk), pointer :: r1p2(:,:)
+      real(realk), pointer :: r2p4(:,:,:,:)
+      real(realk), pointer :: t1p2(:,:)
+      real(realk), pointer :: t2p4(:,:,:,:)
+      real(realk), pointer :: L1p2(:,:)
+      real(realk), pointer :: L2p4(:,:,:,:)
+      real(realk), pointer :: t1f2(:,:)
+      real(realk), pointer :: xop2(:,:)
+      real(realk), pointer :: yop2(:,:)
+      real(realk), pointer :: xvp2(:,:)
+      real(realk), pointer :: yvp2(:,:)
 
-      nbasis = Co%dims(1)
-      nocc = Co%dims(2)
-      nvirt = Cv%dims(2)
+      nbasis = tensor_get_dims_idx(Co,1)
+      nocc   = tensor_get_dims_idx(Co,2)
+      nvirt  = tensor_get_dims_idx(Cv,2)
+
+      r1p => tensor_get_data_ptr(rho1)
+      r2p => tensor_get_data_ptr(rho2)
+      t1p => tensor_get_data_ptr(t1)
+      t2p => tensor_get_data_ptr(t2)
+      L1p => tensor_get_data_ptr(L1)
+      L2p => tensor_get_data_ptr(L2)
+      t1f => tensor_get_data_ptr(t1fock)
+      xop => tensor_get_data_ptr(xo)
+      yop => tensor_get_data_ptr(yo)
+      xvp => tensor_get_data_ptr(xv)
+      yvp => tensor_get_data_ptr(yv)
+
+      r1p2(1:nvirt,1:nocc)                => r1p
+      r2p4(1:nvirt,1:nocc,1:nvirt,1:nocc) => r2p
+      t1p2(1:nvirt,1:nocc)                => t1p
+      t2p4(1:nvirt,1:nocc,1:nvirt,1:nocc) => t2p
+      L1p2(1:nvirt,1:nocc)                => L1p
+      L2p4(1:nvirt,1:nocc,1:nvirt,1:nocc) => L2p
+      t1f2(1:nbasis,1:nbasis) => t1f
+      xop2(1:nbasis,1:nocc)   => xop
+      yop2(1:nbasis,1:nocc)   => yop
+      xvp2(1:nbasis,1:nvirt)  => xvp
+      yvp2(1:nbasis,1:nvirt)  => yvp
 
       ! Calculate left-hand transformation for Jacobian
-      call get_ccsd_multipliers_simple(rho1%elm2,rho2%elm4,t1%elm2,t2%elm4,&
-           & L1%elm2,L2%elm4,&
-           & t1fock%elm2,xo%elm2,yo%elm2,xv%elm2,yv%elm2,&
-           & nocc,nvirt,nbasis,MyLsItem,JacobianLT=.true.)
+      call get_ccsd_multipliers_simple(r1p2,r2p4,t1p2,t2p4,&
+           & L1p2,L2p4,t1f2,xop2,yop2,xvp2,yvp2,nocc,nvirt,nbasis,MyLsItem,JacobianLT=.true.)
 
       ! Add contribution to get LW1 model
       if(DECinfo%ccModel==MODEL_MP2 .and. DECinfo%ccresp%LW1) then
@@ -1700,14 +954,14 @@ contains
       integer :: nbasis,nocc,nvirt,whattodo
 
       ! Dimensions
-      nbasis = xo%dims(1)
-      nocc = xo%dims(2)
-      nvirt = xv%dims(2)
+      nbasis = tensor_get_dims_idx(xo,1)
+      nocc   = tensor_get_dims_idx(xo,2)
+      nvirt  = tensor_get_dims_idx(xv,2)
 
-      call tensor_minit(rho11,[nvirt,nocc],2)
-      call tensor_minit(rho12,[nvirt,nocc,nvirt,nocc],4)
-      call tensor_minit(rho21,[nvirt,nocc],2)
-      call tensor_minit(rho22,[nvirt,nocc,nvirt,nocc],4)
+      call tensor_init(rho11,[nvirt,nocc])
+      call tensor_init(rho12,[nvirt,nocc,nvirt,nocc])
+      call tensor_init(rho21,[nvirt,nocc])
+      call tensor_init(rho22,[nvirt,nocc,nvirt,nocc])
 
 
       ! Calculate 1^rho components for Jacobian RHS transformation,
@@ -1775,14 +1029,14 @@ contains
       real(realk) :: uA,uB,Lldkc,fac
       real(realk),pointer :: tmp(:,:,:,:),tmp2(:,:,:,:),rho2CDE(:,:,:,:),tmpvv(:,:),tmpoo(:,:)
       logical :: somethingwrong,includeterm
-      real(realk),pointer :: A2(:,:,:,:), B2(:,:,:,:)
+      real(realk),pointer :: A2(:,:,:,:), B2(:,:,:,:), h1(:), h2(:)
       type(tensor) :: ttmp
 
 
       ! Dimensions
-      nbasis = xo%dims(1)
-      nocc = xo%dims(2)
-      nvirt = xv%dims(2)
+      nbasis = tensor_get_dims_idx(xo,1)
+      nocc   = tensor_get_dims_idx(xo,2)
+      nvirt  = tensor_get_dims_idx(xv,2)
 
       ! Sanity check 1
       if(whattodo/=1 .and. whattodo/=2 .and. whattodo/=3) then
@@ -1792,20 +1046,20 @@ contains
 
       ! Sanity check 2: Dimensions
       somethingwrong=.false.
-      if(t2%dims(1)/=nvirt .or. t2%dims(3)/=nvirt) somethingwrong=.true.
-      if(t2%dims(2)/=nocc .or. t2%dims(4)/=nocc) somethingwrong=.true.
-      if(R2%dims(1)/=nvirt .or. R2%dims(3)/=nvirt) somethingwrong=.true.
-      if(R2%dims(2)/=nocc .or. R2%dims(4)/=nocc) somethingwrong=.true.
-      if(rho2%dims(1)/=nvirt .or. rho2%dims(3)/=nvirt) somethingwrong=.true.
-      if(rho2%dims(2)/=nocc .or. rho2%dims(4)/=nocc) somethingwrong=.true.
-      if(R1%dims(1)/=nvirt .or. R1%dims(2)/=nocc) somethingwrong=.true.
-      if(rho1%dims(1)/=nvirt .or. rho1%dims(2)/=nocc) somethingwrong=.true.
+      if(tensor_get_dims_idx(t2,1)/=nvirt .or. tensor_get_dims_idx(t2,3)/=nvirt) somethingwrong=.true.
+      if(tensor_get_dims_idx(t2,2)/=nocc .or.  tensor_get_dims_idx(t2,4)/=nocc) somethingwrong=.true.
+      if(tensor_get_dims_idx(R2,1)/=nvirt .or. tensor_get_dims_idx(R2,3)/=nvirt) somethingwrong=.true.
+      if(tensor_get_dims_idx(R2,2)/=nocc .or.  tensor_get_dims_idx(R2,4)/=nocc) somethingwrong=.true.
+      if(tensor_get_dims_idx(rho2,1)/=nvirt .or. tensor_get_dims_idx(rho2,3)/=nvirt) somethingwrong=.true.
+      if(tensor_get_dims_idx(rho2,2)/=nocc .or.  tensor_get_dims_idx(rho2,4)/=nocc) somethingwrong=.true.
+      if(tensor_get_dims_idx(R1,1)/=nvirt .or.   tensor_get_dims_idx(R1,2)/=nocc) somethingwrong=.true.
+      if(tensor_get_dims_idx(rho1,1)/=nvirt .or. tensor_get_dims_idx(rho1,2)/=nocc) somethingwrong=.true.
       if(somethingwrong) then
-         print *, 't2   ', t2%dims
-         print *, 'R2   ', R2%dims
-         print *, 'rho2 ', rho2%dims
-         print *, 'rho1 ', rho1%dims
-         print *, 'R1   ', R1%dims
+         print *, 't2   ', tensor_get_dims(t2)
+         print *, 'R2   ', tensor_get_dims(R2)
+         print *, 'rho2 ', tensor_get_dims(rho2)
+         print *, 'rho1 ', tensor_get_dims(rho1)
+         print *, 'R1   ', tensor_get_dims(R1)
          call lsquit('jacobian_rhtr_workhorse: Dimension error!',-1)
       end if
 
@@ -1831,8 +1085,9 @@ contains
       ! whattodo = 1: Doubles array is t2
       ! whattodo = 2: Doubles array is R2
       ! whattodo = 3: Doubles array is t2
-      if(whattodo==1 .or. whattodo==3) A2 => t2%elm4
-      if(whattodo==2) A2 => R2%elm4
+      if(whattodo==1 .or. whattodo==3) h1  => tensor_get_data_ptr(t2)
+      if(whattodo==2)                  h1  => tensor_get_data_ptr(R2)
+      A2(1:nvirt,1:nocc,1:nvirt,1:nocc) => h1
 
       do i=1,nocc
          do a=1,nvirt
@@ -1842,7 +1097,7 @@ contains
                do d=1,nvirt
                   do k=1,nocc
                      uA = 2.0_realk*A2(c,k,d,i) - A2(c,i,d,k)
-                     rho1%elm2(a,i) = rho1%elm2(a,i) + uA*gvvov%val(a,d,k,c)
+                     call tensor_upd_elm(rho1,[a,i],uA*gvvov%val(a,d,k,c))
                   end do
                end do
             end do
@@ -1851,8 +1106,8 @@ contains
             do c=1,nvirt
                do k=1,nocc
                   do l=1,nocc
-                     uA = 2.0_realk*A2(a,k,c,l) - A2(a,l,c,k)
-                     rho1%elm2(a,i) = rho1%elm2(a,i) - uA*gooov%val(k,i,l,c)
+                     uA = -(2.0_realk*A2(a,k,c,l) - A2(a,l,c,k))
+                     call tensor_upd_elm(rho1,[a,i],uA*gooov%val(k,i,l,c))
                   end do
                end do
             end do
@@ -1861,7 +1116,7 @@ contains
             do c=1,nvirt
                do k=1,nocc
                   uA = 2.0_realk*A2(a,i,c,k) - A2(a,k,c,i)
-                  rho1%elm2(a,i) = rho1%elm2(a,i) + uA*fov%val(k,c)
+                  call tensor_upd_elm(rho1,[a,i],uA*fov%val(k,c))
                end do
             end do
 
@@ -1874,7 +1129,7 @@ contains
          ! (Eq. 37 in JCP 105, 6921 (1996))
          do i=1,nocc
             do a=1,nvirt
-               rho1%elm2(a,i) = rho1%elm2(a,i) + fvo%val(a,i)
+               call tensor_upd_elm(rho1,[a,i],fvo%val(a,i))
             end do
          end do
       end if
@@ -1888,12 +1143,14 @@ contains
       ! whattodo = 2: Doubles arrays A2 and B2 are R2 and t2, respectively
       ! whattodo = 3: Doubles arrays A2 and B2 are both t2
       if(whattodo==1 .or. whattodo==3) then
-         A2 => t2%elm4
-         B2 => t2%elm4
+         h1 => tensor_get_data_ptr(t2)
+         h2 => tensor_get_data_ptr(t2)
       else
-         A2 => R2%elm4
-         B2 => t2%elm4
+         h1 => tensor_get_data_ptr(R2)
+         h2 => tensor_get_data_ptr(t2)
       end if
+      A2(1:nvirt,1:nocc,1:nvirt,1:nocc) => h1
+      B2(1:nvirt,1:nocc,1:nvirt,1:nocc) => h2
 
 
       ! A2 (F and B)
@@ -1903,17 +1160,18 @@ contains
       if(whattodo/=2) then
          ! Not include zero-order term for 2^rho doubles component 
          ! (Eq. 38 in JCP 105, 6921 (1996))
-         do i=1,nocc
-            do a=1,nvirt
-               do j=1,nocc
-                  do b=1,nvirt
+         call tensor_convert(gvovo%val,rho2)
+         !do i=1,nocc
+         !   do a=1,nvirt
+         !      do j=1,nocc
+         !         do b=1,nvirt
 
-                     rho2%elm4(a,i,b,j) = gvovo%val(a,i,b,j)
+         !            rho2%elm4(a,i,b,j) = gvovo%val(a,i,b,j)
 
-                  end do
-               end do
-            end do
-         end do
+         !         end do
+         !      end do
+         !   end do
+         !end do
       end if
 
       ! For whattodo=1 combined with second-order singles approximation,
@@ -1945,8 +1203,7 @@ contains
 
                         do c=1,nvirt
                            do d=1,nvirt
-                              rho2%elm4(a,i,b,j) = rho2%elm4(a,i,b,j) + &
-                                   & A2(c,i,d,j)*gvvvv%val(a,c,b,d)
+                              call tensor_upd_elm(rho2,[a,i,b,j],A2(c,i,d,j)*gvvvv%val(a,c,b,d))
                            end do
                         end do
 
@@ -1984,7 +1241,7 @@ contains
                         ! sum_{kl} A2(a,k,b,l) g(k,i,l,j)
                         do a=1,nvirt
                            do b=1,nvirt
-                              rho2%elm4(a,i,b,j) = rho2%elm4(a,i,b,j) + A2(a,k,b,l)*tmp(k,i,l,j) 
+                              call tensor_upd_elm(rho2,[a,i,b,j],A2(a,k,b,l)*tmp(k,i,l,j))
                            end do
                         end do
 
@@ -2016,7 +1273,7 @@ contains
                            ! rho2(a,i,b,j) += sum_{kl} B2(a,k,b,l) tmp(k,i,l,j)
                            do a=1,nvirt
                               do b=1,nvirt
-                                 rho2%elm4(a,i,b,j) = rho2%elm4(a,i,b,j) + B2(a,k,b,l)*tmp(k,i,l,j) 
+                                 call tensor_upd_elm(rho2,[a,i,b,j],B2(a,k,b,l)*tmp(k,i,l,j))
                               end do
                            end do
 
@@ -2276,7 +1533,7 @@ contains
             do b=1,nvirt
                do i=1,nocc
                   do a=1,nvirt
-                     rho2%elm4(a,i,b,j) = rho2%elm4(a,i,b,j) + rho2CDE(a,i,b,j) + rho2CDE(b,j,a,i)
+                     call tensor_upd_elm(rho2,[a,i,b,j],rho2CDE(a,i,b,j) + rho2CDE(b,j,a,i))
                   end do
                end do
             end do
@@ -2349,9 +1606,9 @@ contains
       real(realk) :: s
 
       ! Dimensions
-      nbasis = xo_tensor%dims(1)
-      nocc = xo_tensor%dims(2)
-      nvirt = xv_tensor%dims(2)
+      nbasis = tensor_get_dims_idx(xo_tensor,1)
+      nocc   = tensor_get_dims_idx(xo_tensor,2)
+      nvirt  = tensor_get_dims_idx(xv_tensor,2)
       bo(1) = nbasis; bo(2) = nocc
       bv(1) = nbasis; bv(2) = nvirt
       bb(1) = nbasis; bb(2)=nbasis
@@ -2361,11 +1618,11 @@ contains
       vv(1)=nvirt; vv(2)=nvirt
 
       ! Transformation matrices in array2 format
-      xo = array2_init(bo,xo_tensor%elm2)
-      xv = array2_init(bv,xv_tensor%elm2)
-      yo = array2_init(bo,yo_tensor%elm2)
-      yv = array2_init(bv,yv_tensor%elm2)
-      R1 = array2_init(vo,R1_tensor%elm2)
+      xo = array2_init_data(bo,xo_tensor%p%p)
+      xv = array2_init_data(bv,xv_tensor%p%p)
+      yo = array2_init_data(bo,yo_tensor%p%p)
+      yv = array2_init_data(bv,yv_tensor%p%p)
+      R1 = array2_init_data(vo,R1_tensor%p%p)
 
       ! Calculate full AO integrals
       call get_full_eri(mylsitem,nbasis,gao)
@@ -2394,6 +1651,7 @@ contains
          call two_electron_trial_T1_integrals(gao,xo,yo,xv,yv,xoR,yoR,xvR,yvR,goovv)
          call two_electron_trial_T1_integrals(gao,xv,yo,xo,yv,xvR,yoR,xoR,yvR,gvoov)
          call two_electron_trial_T1_integrals(gao,xv,yo,xo,yo,xvR,yoR,xoR,yoR,gvooo)
+
 
       else ! T1-transformed integrals
 
@@ -2561,6 +1819,7 @@ contains
       g3 = get_gmo_simple(gao,z1,z2,z3R,z4)
       g4 = get_gmo_simple(gao,z1,z2,z3,z4R)
 
+
       ! Add up contributions to construct final two-electron integrals
       g = array4_init([z1%dims(2),z2%dims(2),z3%dims(2),z4%dims(2)])
       do l=1,z4%dims(2)
@@ -2627,125 +1886,12 @@ contains
 
     end subroutine one_electron_trial_T1_integrals
 
-   
-    !> \brief  Wrapper to Davidson solver for non linear eigenvalue problems
-    !> \author Pablo Baudin
-    !> \date   Nov. 2015
-    subroutine non_linear_davisdon_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem, &
-          & t1,t2,nexc,final_eival)
-
-      implicit none
-
-      !> coupled cluster model
-      integer, intent(in) :: ccmodel
-      !> Number of atomic/occupied/virtual orbitals
-      integer,intent(in) :: nb,no,nv
-      !> Fock matrix in AO basis
-      real(realk),intent(in) :: fAO(nb,nb)
-      !> LS item structure
-      type(lsitem), intent(inout) :: MyLsItem
-      !> Occupied and virtual MO coefficients
-      !> (in practice these are intent(in))
-      real(realk),intent(inout) :: Co(nb,no),Cv(nb,nv)
-      !> Singles and doubles amplitudes
-      !> (effectively intent(in) but need to be intent(inout) for practical purposes)
-      type(tensor),intent(inout) :: t1,t2
-      !> nexcitation energies
-      integer, intent(in) :: nexc
-      !> excitation energies
-      real(realk), intent(inout) :: final_eival(nexc)
-
-      real(realk), pointer :: eival(:)
-      real(realk) :: freqold, freqnew,dif
-      integer :: i, iexc, macroiter
-      logical :: converged
-
-
-
-      ! Starting guess eigenvalue is set to zero
-      ! -----------------------------------------
-      call mem_alloc(eival,nexc)
-      do i=1,nexc
-         eival(i) = 0.0E0_realk
-      end do
-      converged = .false.
-
-
-      ! Print header
-      ! ------------
-      write(DECinfo%output,'(//,x,a)') '----------------------------'
-      write(DECinfo%output,'(x,a)')   '  Coupled-cluster Jacobian  '
-      write(DECinfo%output,'(x,a)')   '----------------------------'
-      write(DECinfo%output,'(/,x,a,e10.3)') 'Self-consistency threshold = ',DECinfo%ccresp%macroThr
-      write(DECinfo%output,'(x,a,f11.8)')   'Trial frequency (a.u.)     = ',eival(1)
-      write(DECinfo%output,'(/,x,a)') '### Starting Davidson Macro-iterations'
-      write(DECinfo%output,'(x,a)')   '### ----------------------------------'
-      write(DECinfo%output,'(x,a)')   '###'
-      write(DECinfo%output,'(x,a)')   '### State no.   Macro-iteration    delta(freq.)     freq. (a.u.)'
-      print '(/,x,a)', '### Starting Davidson Macro-iterations'
-      print '(x,a)',   '### ----------------------------------'
-      print '(x,a)',   '###'
-      print '(x,a)',   '### State no.   Macro-iteration    delta(freq.)     freq. (a.u.)'
-
-
-      ! Loop over excitation energies
-      ! -----------------------------
-      do iexc=1,nexc
-
-         write(DECinfo%output,'(x,a)') '### ------------------------------------------------------------'
-         print '(x,a)', '### ------------------------------------------------------------'
-
-         ! Macroiteration loops until self-consistency
-         ! -------------------------------------------
-         do macroiter=1,DECinfo%ccresp%macro_maxit
-
-            freqold = eival(iexc)
-
-
-            ! Solve eigenvalue problem for given freq
-            ! ---------------------------------------
-            call ccsd_eigenvalue_solver(ccmodel,nb,no,nv,fAO,Co,Cv,mylsitem,t1,t2,iexc,eival)
-
-
-            ! check convergence
-            ! -----------------
-            dif = abs(freqold-eival(iexc))
-            if (dif < DECinfo%ccresp%macrothr) then
-               converged = .true.
-               write(DECinfo%output,'(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)') &
-                  & '###',iexc,macroiter,dif,eival(iexc)
-               print '(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)', &
-                  & '###',iexc,macroiter,dif,eival(iexc)
-               exit
-            else
-               write(DECinfo%output,'(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)') &
-                  & '###',iexc,macroiter,dif,eival(iexc)
-               print '(x,a,3x,i3,12x,i3,10x,e13.6,5x,f11.8)', &
-                  & '###',iexc,macroiter,dif,eival(iexc)
-            end if
-
-         end do
-
-         ! Check convergence
-         ! -----------------
-         if (.not. converged) then
-            call lsquit("non_linear_davidson_solver did not converged!",DECinfo%output)
-         end if
-
-         final_eival(iexc) = eival(iexc)
-      end do
-
-      call mem_dealloc(eival)
-
-
-    end subroutine non_linear_davisdon_solver
-
 
     !> \brief Noddy code implementation of Davidson eigenvalue solver (J. Comp. Phys. 17, 87 (1975))
-    !> for Jacobian right-hand side eigenvalue problem to get CCSD excitation energies.
-    !> \author Kasper Kristensen
+    !> for Jacobian right-hand side eigenvalue problem to get CCSD and CC2 excitation energies.
+    !> \author Kasper Kristensen, Pablo Baudin
     !> \date June 2015
-    subroutine ccsd_eigenvalue_solver(ccmodel,nb,no,nv,fAO,Co_l,Cv_l,mylsitem,t1,t2,k,eival,singlescomp)
+    subroutine cc_response_solver(ccmodel,nb,no,nv,fAO,Co_l,Cv_l,mylsitem,t1,t2,frag)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -2761,129 +1907,84 @@ contains
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
       type(tensor),intent(inout) :: t1,t2
-      !> nexcitation energies
-      integer, intent(in) :: k
-      !> excitation energies
-      real(realk), intent(inout) :: eival(k)
-      !> part of singles in excitation vector
-      real(realk), intent(inout), optional :: singlescomp(k)
+      !> DEC/LoFEx fragment
+      type(decfrag), intent(in), optional :: frag
 
-      real(realk),pointer :: lambdaREAL(:),Arbig(:,:),alphaR(:,:),alphaL(:,:),Ar(:,:),alpha(:,:)
-      integer :: Mold,M,p,i,j,iter,pl
-      integer(kind=long) :: maxnumeival,O,V
-      type(tensor),pointer :: b1(:), b2(:),Ab1(:),Ab2(:)
-      type(tensor) :: q1,zeta1,q2,zeta2,bopt1,bopt2
-      type(tensor) :: xo,xv,yo,yv,t1fock,Co,Cv,Uo,Uv
-      real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc,refX
-      real(realk),pointer :: res(:),lambdaIMAG(:)
+      !> number of excitation energies required
+      integer :: nexc
+      !> Initial dimension of subspace
+      integer :: subdim
+      !> excitation energies
+      real(realk), pointer :: eival(:)
+      !> part of singles in excitation vector
+      real(realk), pointer :: singlescomp(:)
+
+      integer :: p,i,j,iter,pl,targid,maxnumeival
+      type(tensor), pointer :: b1(:), b2(:), bopt1(:)
+      type(tensor) :: bopt2,xo,xv,yo,yv,t1fock,Co,Cv,Uo,Uv
+      real(realk) :: refX,overlap,sc,bnorm
       real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:)
       logical,pointer :: conv(:),singleex(:)
       logical :: allconv, use_singles, use_doubles
+      logical :: read_file, non_linear
 
       ! For timings
       real(realk) :: dtw, ttot
       character(80) :: tlabel
-      integer :: mem
       
       ! Start clock for initialization
       call time_start_phase(PHASE_INIT,twall=ttot)
 
-      ! keep track of alloc mem
-      mem = 0
+      ! print level
+      pl = DECinfo%PL
 
-      ! Sanity check
+      ! Model dependent initialization
+      select case (ccmodel)
+      case(MODEL_RICC2)
+         non_linear = .true.
+         use_doubles = .false.
+      case default
+         non_linear = .false.
+         use_doubles = .true.
+      end select
+
+      use_singles = DECinfo%use_singles
+      !FIXME: If the model does not use singles, we simply initialize the singles
+      ! are and set the singles to zero
+      if(.not. use_singles) then
+         call tensor_minit(t1,[nv,no])
+         call tensor_zero(t1)
+      end if
+
+      ! Sanity checks
+      ! -------------
       if(DECinfo%ccresp%SinglesEW1 .and. DECinfo%ccresp%Lhtr) then
          call lsquit('Second-order singles approximation not implemented for &
               & Jacobian left-hand transformation!',-1)
       end if
 
-      ! Notation and implementation is exactly like p. 91 of J. Comp. Phys. 17, 87 (1975), 
-      ! except that we may solve for more than one eigenvalue at the same time.
-      ! Also the convergence check is different and simply based on the residual.
 
 
-      ! print level
-      pl = DECinfo%PL
-
-      select case (ccmodel)
-      case(MODEL_RICC2)
-         use_doubles = .false.
-         refX = eival(k)
-      case default
-         use_doubles = .true.
-         pl = pl + 1
-         refX = 0.0e0_realk
-      end select
-
-      use_singles = DECinfo%use_singles
-
-      ! Size of zero-order orthonormal subspace M (M must be equal to or larger than k)
-      M = DECinfo%ccresp%InitialSubspace
-      if(M==0) then
-         ! M was not set by input, set it equal to the number of requested excitation energies
-         M=k
-      else
-         ! M set by input, only modify it if it is too small
-         if(M < k) then
-            write(DECinfo%output,*) 'WARNING! Initial Jacobian subspace set to',M
-            write(DECinfo%output,*) 'WARNING! This is smaller than the number of excitation energies',k
-            write(DECinfo%output,*) 'WARNING! I overrule input and set initial Jacobian subspace to',k
-            M=k
-         end if
-      end if
-
-
-      ! Sanity check: Requested number of initial eigenvalues/start vectors is not
-      ! larger than the maximum possible number of singles+doubles excitations.
-      O = int(no,kind=8)
-      V = int(nv,kind=8)
-      if (use_doubles) then
-         ! Different unique exciations (i/=j and a/=b):
-         ! Singles: t_i^a  --> O*V
-         ! Doubles: t_ii^aa --> O*V
-         !          t_ij^aa --> O*(O-1)*V / 2
-         !          t_ii^ab --> O*V*(V-1) / 2
-         !          t_ij^ab --> O*(O-1)*V*(V-1) / 2
-         !          
-         ! Division by 2 is due to symmetry: t_ij^ab = t_ji^ba
-         ! 
-         maxnumeival = O*V + O*V + O*(O-1)*V/2 + O*V*(V-1)/2 + O*(O-1)*V*(V-1)/2
-      else
-         ! Different unique exciations (i/=j and a/=b):
-         ! Singles: t_i^a  --> O*V
-         maxnumeival = O*V
-      end if
-
-      if( int(M,kind=8) > maxnumeival) then
-         print *, 'Number of startvectors ', M
-         print *, 'Max number of eigenvalues ',maxnumeival
-         call lsquit('ccsd_eigenvalue_solver: Number of requested &
-              & start vectors is too large!',-1)
-      end if
-
-
-      ! ********************************************************************************
-      !                         INITIALIZATION BEFORE SOLVER LOOP                      !
-      ! ********************************************************************************
-
-      ! Occ-occ and virt-virt Fock matrix blocks
+      ! Move to pseudo-canonical basis and get orbital energies
+      ! -------------------------------------------------------
       call mem_alloc(foo,no,no)
       call mem_alloc(fvv,nv,nv)
       call dec_simple_basis_transform1(nb,no,Co_l,fAO,foo)
       call dec_simple_basis_transform1(nb,nv,Cv_l,fAO,fvv)
       call mem_alloc(eocc,no)
       call mem_alloc(evir,nv)
-      call tensor_minit(Co,[nb,no],2)
-      call tensor_minit(Cv,[nb,nv],2)
+      call tensor_minit(Co,[nb,no])
+      call tensor_minit(Cv,[nb,nv])
+
       if (.not.DECinfo%use_canonical) then
-         call tensor_minit(Uo,[no,no],2)
-         call tensor_minit(Uv,[nv,nv],2)
+         call tensor_minit(Uo,[no,no])
+         call tensor_minit(Uv,[nv,nv])
          call get_canonical_integral_transformation_matrices(no,nv,nb,foo,fvv,Co_l,Cv_l, &
-            & Co%elm2,Cv%elm2,Uo%elm2,Uv%elm2,eocc,evir)
+            & Co%p%p,Cv%p%p,Uo%p%p,Uv%p%p,eocc,evir)
 
          ! Transform amplitudes to canonical basis
-         call local_can_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=t1%elm1)
-         if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]], [[1,1,1,1]], 4, 1)
+         call tensor_transform_basis([Uo,Uv],2,[t1], [[2,1]],[[1,1]], 2, 1)
+         if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]],[[1,1,1,1]], 4, 1)
       else
          call tensor_convert( Co_l, Co )
          call tensor_convert( Cv_l, Cv )
@@ -2894,522 +1995,153 @@ contains
             evir(i) = fvv(i,i)
          end do
       end if
+
       call mem_dealloc(foo)
       call mem_dealloc(fvv)
-      mem = mem + O + V
-
-      ! Quick workaround. If the model does not use singles, we simply initialize the singles
-      ! are and set the singles to zero
-      if(.not. use_singles) then
-         call tensor_minit(t1,[nv,no],2)
-         call tensor_zero(t1)
-      end if
-      mem = mem + V*O
 
       ! T1 transformed quantities
-      call get_T1_transformed_for_eigenvalue_solver(nb,no,nv,mylsitem,Co%elm2,Cv%elm2,fAO,t1,&
-         & xo,xv,yo,yv,t1fock)
+      call get_T1_transformed_for_eigenvalue_solver(nb,no,nv,mylsitem,Co%p%p,Cv%p%p,fAO,t1,xo,xv,yo,yv,t1fock)
+
+      !FIXME: Co = xo and Cv = yv so we get read of xo and yv now
+      call tensor_free(xo)
+      call tensor_free(yv)
 
 
-      ! Allocate space for residual-related stuff
-      ! -----------------------------------------
-      call tensor_minit(q1,[nv,no],2)
-      call tensor_minit(zeta1,[nv,no],2)
-      call tensor_minit(bopt1,[nv,no],2)
+
+      !********************************************************************************
+      !                        INITIALIZATION BEFORE SOLVER LOOP                      !
+      !********************************************************************************
+
+      ! Set dimensions needed for the davidson solver
+      ! ---------------------------------------------
+      call set_cc_davidson_solver_dims(nexc,subdim,no,nv,maxnumeival,use_doubles)
+
+      ! allocate trial vectors and optimized vector here
+      ! ------------------------------------------------
+      call mem_alloc(bopt1,nexc) ! keep all singles bopt for restart
+      do i=1,nexc
+         call tensor_minit(bopt1(i),[nv,no])
+         call tensor_zero(bopt1(i))
+      end do
+      call mem_alloc(b1,maxnumeival)
       if (use_doubles) then
-         call tensor_minit(q2,[nv,no,nv,no],4)
-         call tensor_minit(zeta2,[nv,no,nv,no],4)
-         call tensor_minit(bopt2,[nv,no,nv,no],4)
+         call tensor_minit(bopt2,[nv,no,nv,no])
+         call mem_alloc(b2,maxnumeival)
       end if
-      call mem_alloc(res,k)
-      call mem_alloc(conv,k)
-      call mem_alloc(singleex,M)
-      mem = mem + 3*V*O + 3*V*V*O*O + 2*k + M
-      conv=.false.
-      allconv=.false.
+      do i=1,subdim
+         call tensor_minit(b1(i),[nv,no])
+         call tensor_zero(b1(i))
+         if (use_doubles) then
+            call tensor_minit(b2(i),[nv,no,nv,no])
+            call tensor_zero(b2(i))
+         end if
+      end do
 
+      ! set eival arrays to include all trial frequencies
+      call mem_alloc(eival,subdim)
+      call mem_alloc(singleex,subdim)
+      call mem_alloc(singlescomp,nexc)
+      eival = 0.0e0_realk
 
-      if (pl>1) then
-         tlabel = "JAC-TIME: Init + T1-transformation"
-         call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
-      end if
 
       ! Get start vectors and associated eigenvalues
       ! --------------------------------------------
-      call mem_alloc(b1,DECinfo%ccresp%MaxSubspace)
-      call mem_alloc(Ab1,DECinfo%ccresp%MaxSubspace)
       if (use_doubles) then
-         call mem_alloc(b2,DECinfo%ccresp%MaxSubspace)
-         call mem_alloc(Ab2,DECinfo%ccresp%MaxSubspace)
-      end if
-      do i=1,M
-         call tensor_minit(b1(i),[nv,no],2)
-         call tensor_minit(Ab1(i),[nv,no],2)
-         if (use_doubles) then
-            call tensor_minit(b2(i),[nv,no,nv,no],4)
-            call tensor_minit(Ab2(i),[nv,no,nv,no],4)
-            call tensor_zero(b2(i))
-            call tensor_zero(Ab2(i))
-         end if
-      end do
-      call mem_alloc(lambdaREAL,M)
-
-
-      if (use_doubles) then
-         mem = mem + DECinfo%ccresp%MaxSubspace*(2*V*O + 2*V*V*O*O) + M
-         call ccsd_eigenvalue_solver_startguess(nb,mylsitem,xo,xv,yo,yv,M,no,nv,eocc,evir, &
-            & b1(1:M),b2(1:M),lambdaREAL,singleex,use_doubles)
+         call cc_response_solver_startguess(nb,mylsitem,Co,xv,yo,Cv,subdim,no,nv,eocc,evir, &
+            & b1(1:subdim),b2(1:subdim),eival,singleex,use_doubles)
       else
-         mem = mem + DECinfo%ccresp%MaxSubspace*2*V*O + M
+         ! Starting guess from files not implemented for doubles
          singleex = .true.
-         call eigenvalue_startguess_singles(nb,mylsitem,M,no,nv,eocc,evir,b1(1:M),lambdaREAL)
-      end if
-      select case(ccmodel)
-      case(MODEL_RICC2)
-         lambdaREAL(1:k) = eival(1:k) ! from input
-      case default
-         eival(1:k) = lambdaREAL(1:k)
-      end select
-
-      if (pl>1) then
-         tlabel = "JAC-TIME: Get starting guess"
-         call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+         call singles_startguess_from_files(subdim,no,nv,nb,b1(1:subdim),eival,Uo,Uv,Co,Cv, &
+            & read_file,frag)
+         if (.not.read_file) then
+            call singles_startguess_orbs(nb,subdim,no,nv,eocc,evir,b1(1:subdim),eival)
+         end if
       end if
 
-      ! Form Jacobian right-hand transformations A b on initial M trial vectors b
-      ! -------------------------------------------------------------------------
-      do i=1,M
-         if(DECinfo%ccresp%Lhtr) then
-            select case (ccmodel)
-            case (MODEL_CCSD)
-               call cc_jacobian_lhtr(mylsitem,Co,Cv,xo,xv,yo,yv,t1fock,&
-                  & t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
-            case default
-               print *, "ERROR(eigenvalue solver): Left hand transformation not&
-                  & implemented for input cc model",DECinfo%cc_models(ccmodel)
-               call lsquit("eigenvalue solver: Left hand transformation not&
-                  & implemented for input cc model",DECinfo%output)
-            end select
+      ! target state is always the first state (only used with lofex)
+      targid = 1
+
+      ! Call solver
+      ! -----------
+      if (non_linear) then
+         call non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
+            & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival, &
+            & ccmodel,mylsitem,use_doubles,singleex,pl,targid,refX)
+        
+         ! final print of excitation energies
+         ! ----------------------------------
+         if (DECinfo%do_lofex) then
+            DECinfo%lofex%exci = eival(1)
          else
-            select case (ccmodel)
-            case (MODEL_CCSD,MODEL_MP2)
-               call cc_jacobian_rhtr(mylsitem,xo,xv,yo,yv,t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
-            case (MODEL_RICC2)
-               call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),xo%elm2,yv%elm2, &
-                  & xv%elm2,yo%elm2,refX,mylsitem,first=.true.,t1fock=t1fock)
-            case default
-               print *, "ERROR(eigenvalue solver): right hand transformation not&
-                  & implemented for input cc model",DECinfo%cc_models(ccmodel)
-               call lsquit("eigenvalue solver: right hand transformation not&
-                  & implemented for input cc model",DECinfo%output)
-            end select
+            call print_cc_excit(ccmodel,nexc,eival(1:nexc))
          end if
-      end do
-
-      if (pl>1) then
-         tlabel = "JAC-TIME: Get first linear-transformation"
-         call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-      end if
-
-      ! Form Jacobian in reduced space
-      ! -------------------------------
-      ! Note: Arbig always contains the components of the Jacobian constructed at the given time,
-      !       and it is allocated such that there is room for more elements.
-      !       Ar below will contain the same elements but with the current dimensions.
-
-      call mem_alloc(Arbig,DECinfo%ccresp%MaxSubspace,DECinfo%ccresp%MaxSubspace)
-      mem = mem + DECinfo%ccresp%MaxSubspace*DECinfo%ccresp%MaxSubspace
-      Arbig=0.0_realk
-      do j=1,M
-         do i=1,M
-            ! Note that b(i) and Ab(i) both have structures (singles, doubles).
-            ! The reduced matrix is the dotproduct <b(i),Ab(j)>,
-            ! and it therefore becomes a sum of dot products of the singles
-            ! and doubles components
-            if(DECinfo%ccresp%Lhtr) then
-               ! For left-hand transformation, Ab is really b^T A where
-               ! b^T is a row vector and A is a matrix. We therefore effectively
-               ! get entry (j,i) of the reduced Jacobian when we calculate b(i) "dot" Ab(j) which is
-               ! really equal to {b^T A}(j) b(i).
-               ! (***)
-               Arbig(j,i) = tensor_ddot(b1(i),Ab1(j))
-               if (use_doubles) Arbig(j,i) = Arbig(j,i) + tensor_ddot(b2(i),Ab2(j))
-            else
-               Arbig(i,j) = tensor_ddot(b1(i),Ab1(j))
-               if (use_doubles) Arbig(i,j) = Arbig(i,j) + tensor_ddot(b2(i),Ab2(j))
-            end if
-         end do
-      end do
-
-
-
-      ! ***************************************************************************************
-      ! *                                MAIN SOLVER ITERATIONS                               *
-      ! ***************************************************************************************
-
-      if (pl>0) then
-         write(DECinfo%output,'(//,X,a)') 'JAC ********************************************************'
-         write(DECinfo%output,'(1X,a)') 'JAC        Information for Jacobian eigenvalue solver       '
-         write(DECinfo%output,'(1X,a)') 'JAC        ------------------------------------------       '
-         write(DECinfo%output,'(1X,a)') 'JAC '
-         write(DECinfo%output,*) 'JAC Number of eigenvalues      ',k
-         write(DECinfo%output,*) 'JAC Initial subspace dimension ',M
-         write(DECinfo%output,*) 'JAC Maximum subspace dimension ',maxnumeival
-         write(DECinfo%output,'(1X,a)') 'JAC '
-         write(DECinfo%output,'(1X,a)') 'JAC Start guess for eigenvalues'
-         write(DECinfo%output,'(1X,a)') 'JAC ---------------------------'
-         do i=1,k
-            if(singleex(i)) then
-               write(DECinfo%output,'(1X,a,i7,g20.10,1X,a)') 'JAC ',i,lambdaREAL(i), '  (singles ex.)'
-            else
-               write(DECinfo%output,'(1X,a,i7,g20.10,1X,a)') 'JAC ',i,lambdaREAL(i), '  (doubles ex.)'
-            end if
-         end do
-         write(DECinfo%output,'(1X,a)') 'JAC '
-         write(DECinfo%output,'(1X,a)') 'JAC ********************************************************'
-         write(DECinfo%output,'(1X,a)') 'JAC'
-         write(DECinfo%output,'(1X,a)') 'JAC Jacobian eigenvalue solver'
-         write(DECinfo%output,'(1X,a)') 'JAC'
-         write(DECinfo%output,'(1X,a)') 'JAC Which   Subspace     Eigenvalue           Residual       Conv?  '
-
-      end if
-      if (use_doubles) singlescomp = 0.0_realk
-      call mem_dealloc(lambdaREAL)
-
-      if (pl>1) then
-         tlabel = "JAC-TIME: Get first Jacobian matrix"
-         call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+      else
+         call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,Co,Cv,xv,yo, &
+            & eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival,ccmodel,mylsitem, &
+            & use_doubles,singleex,pl+1,iter,targid,singlescomp=singlescomp,Refx=refx)
+        
+         ! final print of excitation energies
+         ! ----------------------------------
+         if (DECinfo%do_lofex) then
+            DECinfo%lofex%exci = eival(1)
+         else
+            call print_cc_excit(ccmodel,nexc,eival(1:nexc),singlescomp=singlescomp(1:nexc))
+         end if
       end if
 
 
-      SolverLoop: do iter=1,DECinfo%ccresp%MaxIter
+      ! compute overlap of optimized vector with CIS/TDHF vector for lofex
+      if (DECinfo%do_lofex) then
+         call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),eival,Uo,Uv,Co,Cv, &
+            & read_file,frag)
 
-         ! Copy elements of reduced Jacobian into array having the proper dimensions
-         ! -------------------------------------------------------------------------
-         call mem_alloc(Ar,M,M)
-         do j=1,M
-            do i=1,M
-               Ar(i,j) = Arbig(i,j)
-            end do
-         end do
+         ! normalize read vector
+         call print_norm(b1(1),nrm=bnorm,returnsquared=.false.)
+         sc = 1.0_realk/bnorm
+         call tensor_scale(b1(1),sc)
 
-
-         ! Diagonalize reduced matrix Ar
-         ! -----------------------------
-         ! A alphaR = lambda alphaR
-         ! alphaL A = alphaL lambda
-         ! lambda is a diagonal matrix with eigenvalues on the diagonal
-         ! 
-         ! Note: We only consider real part of lambda! Imaginary part is simply removed
-         ! but a warning is issued if the imaginary part is sizable.
-         call mem_alloc(alphaR,M,M)
-         call mem_alloc(alphaL,M,M)
-         call mem_alloc(lambdaREAL,M)
-         call mem_alloc(lambdaIMAG,M)
-         call solve_nonsymmetric_eigenvalue_problem_unitoverlap(M,Ar,lambdaREAL,&
-              & lambdaIMAG,alphaR,alphaL)
-         eival(1:k) = lambdaREAL(1:k)
-         call mem_dealloc(Ar)
-
-         ! Any imaginary eigenvalue component? Print a warning if this is the case.
-         call ccsd_eigenvalue_check(k,M,lambdaREAL,lambdaIMAG)
-
-
-         ! NOTE: In general, for the Jacobian A we have:
-         !
-         ! A R = lambda A R 
-         ! L A = lambda L A
-         !
-         ! where A is a matrix, R/L is the right/left column/row eigenvector for eigenvalue lambda. 
-         ! For left/right eigenvectors, we need to work with left/right eigenvalues.
-         call mem_alloc(alpha,M,M)
-         do j=1,M
-            do i=1,M
-               if(DECinfo%ccresp%Lhtr) then
-                  alpha(i,j) = alphaL(i,j)
-               else
-                  alpha(i,j) = alphaR(i,j)
-               end if
-            end do
-         end do
-         call mem_dealloc(alphaR)
-         call mem_dealloc(alphaL)
-
-
-         ! Save current subspace dimension
-         Mold = M
-
-         if (pl>1) then
-            write(tlabel,'(a,i3)') "JAC-TIME: Solve reduce eigenvalue problem | it:",iter
-            call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-         end if
-
-         ! Residual, preconditioning and new trial vectors
-         ! -----------------------------------------------
-         ! Note. Here we check for k residuals (p=1,k), while in J. Comp. Phys. 17, 87 (1975)
-         ! only the k'th eigenvalue is considered.
-         ExcitationEnergyLoop: do p=1,k
-
-
-            ! Current optimal eigenvector bopt for eigenvalue p:
-            ! ''''''''''''''''''''''''''''''''''''''''''''''''''
-            ! bopt = sum_i^M alpha(i,p) b(i) 
-            ! 
-            ! Residual q:
-            ! '''''''''''
-            ! q = A bopt - eival bopt
-            ! 
-            ! Residual contains two components: singles (q1) and doubles (q2)
-            ! 
-            call tensor_zero(q1)
-            call tensor_zero(bopt1)
-            if (use_doubles) then
-               call tensor_zero(q2)
-               call tensor_zero(bopt2)
-            end if
-
-            ! TODO: call dgemms instead
-            do i=1,Mold
-               ! Update A bopt part
-               call tensor_add(q1,alpha(i,p),Ab1(i))
-               if (use_doubles) call tensor_add(q2,alpha(i,p),Ab2(i))
-
-               ! Calculate bopt
-               call tensor_add(bopt1,alpha(i,p),b1(i))
-               if (use_doubles) call tensor_add(bopt2,alpha(i,p),b2(i))
-            end do
-
-
-            ! Residual: A bopt - eival bopt  
-            ! q = q + fac * bopt
-            fac = - lambdaREAL(p)
-            call tensor_add(q1,fac,bopt1)
-            if (use_doubles) then
-               call tensor_add(q2,fac,bopt2)
-
-               ! Singles component of optimal vector: |bopt1| / |bopt|
-               call print_norm(bopt1,nrm=tmp1,returnsquared=.true.)
-               tmp2 = SD_dotproduct(bopt1,bopt2)
-               singlescomp(p) = (sqrt(tmp1) / sqrt(tmp2) )*100.0_realk
-            end if
-
-            ! Residual norm
-            if (use_doubles) then
-               res(p) = SD_dotproduct(q1,q2)
-               res(p) = sqrt(res(p))
-            else
-               call print_norm(q1,nrm=res(p),returnsquared=.false.)
-            end if
-
-            ! Check for convergence
-            conv(p) = (res(p)<DECinfo%ccresp%Thres) 
-            if (pl>0) then
-               write(DECinfo%output,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
-                  & 'JAC',p,M,lambdaREAL(p),res(p),conv(p)
-            end if
-
-            if(conv(p)) then
-               ! Do not include new vectors for eigenvalue p if it is already converged
-               cycle ExcitationEnergyLoop
-            else
-               ! Update M
-               M=M+1
-            end if
-
-            ! Sanity check for dimensions
-            if(M > DECinfo%ccresp%MaxSubspace) then
-               call lsquit('ccsd_eigenvalue_solver: M is too large! Not possible to extend subspace!',-1)
-            end if
-
-            ! Preconditioning
-            if(DECinfo%ccresp%Precond) then
-               call precondition_jacobian_residual(no,nv,eocc,evir,lambdaREAL(p), &
-                  & q1,q2,zeta1,zeta2,use_doubles)
-            else
-               ! Simply copy elements
-               zeta1%elm2 = q1%elm2
-               if (use_doubles) zeta2%elm4 = q2%elm4
-            end if
-
-            ! Component of precondioned residual orthogonal to current trial vectors:
-            !
-            ! b(M) = [ 1 - sum_{i=1}^{M-1} b(i) b(i)^T ] zeta
-            !
-            call tensor_minit(b1(M),[nv,no],2)
-            call tensor_zero(b1(M))
-            ! b(M) = zeta
-            call tensor_add(b1(M),1.0_realk,zeta1)
-            if (use_doubles) then
-               call tensor_minit(b2(M),[nv,no,nv,no],4)
-               call tensor_zero(b2(M))
-               ! b(M) = zeta
-               call tensor_add(b2(M),1.0_realk,zeta2)
-            end if
-
-            do i=1,M-1
-               ! b(i)^T zeta  (just a number when b(i) and zeta are considered as vectors)
-               bTzeta = -tensor_ddot(b1(i),zeta1)
-               if (use_doubles) bTzeta = bTzeta - tensor_ddot(b2(i),zeta2)
-               ! b(M) += - b(i) { b(i)^T zeta }
-               call tensor_add(b1(M),bTzeta,b1(i))
-               if (use_doubles) call tensor_add(b2(M),bTzeta,b2(i))
-            end do
-
-            ! Normalize b(M)
-            if (use_doubles) then
-               bnorm = SD_dotproduct(b1(M),b2(M))
-               bnorm = sqrt(bnorm)
-            else
-               call print_norm(b1(M),nrm=bnorm,returnsquared=.false.)
-            end if
-            if(bnorm < 0.1_realk*DECinfo%ccresp%Thres) then
-               ! Retreat! The norm of the new b vector is an order of magnitude smaller
-               ! than the desired convergence threshold, and we choose not to include the new b vector.
-               ! The components spanned by the new b vector were 
-               ! probably included by the b vector of one of the other excitation energies.
-               ! Reset M and deallocate b1 and b2 again.
-               call tensor_free(b1(M))
-               if (use_doubles) call tensor_free(b2(M))
-               M = M-1
-               if (pl>0) then
-                  write(DECinfo%output,'(1X,a,2i7)') &
-                     & 'WARNING: Zero norm after projection for exci/iter', p,iter
-                  cycle ExcitationEnergyLoop
-               end if
-            end if
-
-            sc = 1.0_realk/bnorm
-            call tensor_scale(b1(M),sc)
-            if (use_doubles) call tensor_scale(b2(M),sc)
-
-            if (pl>1) then
-               write(tlabel,'(a,i3,a,i3)') "JAC-TIME: residual part | it:",iter," | exc:",p
-               call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-            end if
-
-            ! Form Ab(M)
-            call tensor_minit(Ab1(M),[nv,no],2)
-            if (use_doubles) call tensor_minit(Ab2(M),[nv,no,nv,no],4)
-
-            if(DECinfo%ccresp%Lhtr) then
-               select case (ccmodel)
-               case (MODEL_CCSD)
-                  call cc_jacobian_lhtr(mylsitem,Co,Cv,xo,xv,yo,yv,t1fock,&
-                     & t1,t2,b1(M),b2(M),Ab1(M),Ab2(M))
-               case default
-                  print *, "ERROR(eigenvalue solver): Left hand transformation not&
-                     & implemented for input cc model",DECinfo%cc_models(ccmodel)
-                  call lsquit("eigenvalue solver: Left hand transformation not&
-                     & implemented for input cc model",DECinfo%output)
-               end select
-            else
-               select case (ccmodel)
-               case (MODEL_CCSD,MODEL_MP2)
-                  call cc_jacobian_rhtr(mylsitem,xo,xv,yo,yv,t1,t2,b1(M),b2(M),Ab1(M),Ab2(M))
-               case (MODEL_RICC2)
-                  call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(M),t1,b1(M), &
-                     & xo%elm2,yv%elm2,xv%elm2,yo%elm2,refX,mylsitem,first=.false.)
-               case default
-                  print *, "ERROR(eigenvalue solver): right hand transformation not&
-                     & implemented for input cc model",DECinfo%cc_models(ccmodel)
-                  call lsquit("eigenvalue solver: right hand transformation not&
-                     & implemented for input cc model",DECinfo%output)
-               end select
-            end if
-
-            if (pl>1) then
-               write(tlabel,'(a,i3,a,i3)') "JAC-TIME: linear-trans. | it:",iter," | exc:",p
-               call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-            end if
-
-         end do ExcitationEnergyLoop
-
-         ! Free stuff
-         call mem_dealloc(alpha)
-         call mem_dealloc(lambdaREAL)
-         call mem_dealloc(lambdaIMAG)
-
-         ! Are all eigenvalues converged?
-         allconv = all(conv)
-         if(allconv) then
-            exit SolverLoop
-         end if
-
-         ! Calculate new blocks of reduced Jacobian matrix A with new M. A is:
-         !
-         !      |   A(1:Mold ,   1:Mold)       A(1:Mold ,   Mold+1:M)    |
-         ! A =  |   A(Mold+1:M , 1:Mold)       A(Mold+1:M , Mold+1:M)    |
-         ! 
-         ! A(1:Mold , 1:Mold) has already been calculated, while the other blocks are
-         ! calculated here.
-         ! 
-         ! Difference between right- and left transformations, see comment (***) above!
-         do i=1,M
-            do j=Mold+1,M
-               if(DECinfo%ccresp%Lhtr) then
-                  Arbig(j,i) = tensor_ddot(b1(i),Ab1(j))
-                  if (use_doubles) Arbig(j,i) = Arbig(j,i) + tensor_ddot(b2(i),Ab2(j))
-                  if(i/=j) then
-                     Arbig(i,j) = tensor_ddot(b1(j),Ab1(i))
-                     if (use_doubles) Arbig(i,j) = Arbig(i,j) + tensor_ddot(b2(j),Ab2(i))
-                  end if
-               else
-                  Arbig(i,j) = tensor_ddot(b1(i),Ab1(j)) 
-                  if (use_doubles) Arbig(i,j) = Arbig(i,j) + tensor_ddot(b2(i),Ab2(j))
-                  if(i/=j) then
-                     Arbig(j,i) = tensor_ddot(b1(j),Ab1(i))
-                     if (use_doubles) Arbig(j,i) = Arbig(j,i) + tensor_ddot(b2(j),Ab2(i))
-                  end if
-               end if
-            end do
-         end do
-
-         if (pl>1) then
-            write(tlabel,'(a,i3)') "JAC-TIME: get update Jacobian | it:",iter
-            call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-         end if
-
-      end do SolverLoop
-
-      if(.not. allconv) then
-         call lsquit('Jacobian eigenvalue solver did not converge!',-1)
+         overlap = dabs(tensor_ddot(bopt1(1),b1(1)))
+         DECinfo%lofex%overlap = overlap*overlap
       end if
 
 
       ! Transform amplitudes back to local basis
       ! ----------------------------------------
       if (.not.DECinfo%use_canonical) then
-         call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=t1%elm1)
+         call tensor_transform_basis([Uo,Uv],2,[t1], [[2,1]], [[2,2]], 2, 1)
          if (use_doubles) call tensor_transform_basis([Uo,Uv],2,[t2], [[2,1,2,1]], [[2,2,2,2]], 4, 1)
+
+         !do i=1,nexc
+         !   call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=bopt1(i)%elm1)
+         !end do
          call tensor_free(Uo)
          call tensor_free(Uv)
       end if
 
+      ! write singles eigenvectors to disk 
+      ! ----------------------------------
+      !call cc_write_singles_vector(bopt1(1:nexc),nexc,eival(1:nexc))
 
-      do i=1,M
+      do i=1,nexc
+         call tensor_free(bopt1(i))
+      end do
+      do i=1,subdim
          call tensor_free(b1(i))
-         call tensor_free(Ab1(i))
          if (use_doubles) then
             call tensor_free(b2(i))
-            call tensor_free(Ab2(i))
          end if
       end do
+      call mem_dealloc(bopt1)
       call mem_dealloc(b1)
-      call mem_dealloc(Ab1)
 
+      call mem_dealloc(eival)
       call mem_dealloc(eocc)
       call mem_dealloc(evir)
       call mem_dealloc(singleex)
-      call mem_dealloc(res)
-      call mem_dealloc(conv)
-      call mem_dealloc(Arbig)
-      call tensor_free(zeta1)
-      call tensor_free(q1)
-      call tensor_free(bopt1)
-      call tensor_free(xo)
+      call mem_dealloc(singlescomp)
       call tensor_free(xv)
       call tensor_free(yo)
-      call tensor_free(yv)
       call tensor_free(t1fock)
       call tensor_free(Co)
       call tensor_free(Cv)
@@ -3418,9 +2150,6 @@ contains
       end if
       if (use_doubles) then
          call mem_dealloc(b2)
-         call mem_dealloc(Ab2)
-         call tensor_free(zeta2)
-         call tensor_free(q2)
          call tensor_free(bopt2)
       end if
 
@@ -3433,13 +2162,784 @@ contains
          call time_start_phase(PHASE_INIT,ttot=ttot,labelttot=tlabel)
       end if
 
-    end subroutine ccsd_eigenvalue_solver
+    end subroutine cc_response_solver
+
+   
+    !> \brief  Wrapper to Davidson solver for non linear eigenvalue problems
+    !> \author Pablo Baudin
+    !> \date   Nov. 2015
+    subroutine non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
+            & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival, &
+            & ccmodel,mylsitem,use_doubles,singleex,pl,targid,refX)
+
+      implicit none
+
+      !> Number of atomic/occupied/virtual orbitals
+      integer,intent(in) :: nb,no,nv
+      !> Max size of subspace
+      integer, intent(in) :: maxnumeival
+      !> Number of requested excitation energies
+      integer, intent(in) :: nexc
+      !> Size of davidson subspace
+      integer, intent(inout) :: subdim
+      !> (pseudo)-canonical MO coefficients
+      !> (in practice these are intent(in))
+      type(tensor), intent(inout) :: Co,Cv
+      !> (pseudo)-canonical T1-transformed MO coefficients
+      !> (in practice these are intent(in))
+      type(tensor), intent(inout) :: yo,xv
+      !> (pseudo)-canonical orbital energies
+      real(realk), intent(in) :: eocc(no), evir(nv)
+      !> T1-transformed AO fock matrix
+      type(tensor), intent(in) :: t1fock
+      !> Singles and doubles amplitudes
+      !> (effectively intent(in) but need to be intent(inout) for practical purposes)
+      type(tensor),intent(inout) :: t1,t2
+      !> Singles and doubles trial and optimized vectors
+      type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
+      type(tensor),intent(inout) :: bopt1(nexc), bopt2
+      !> Guess (in) and optimized (out) excitation energies
+      real(realk), intent(inout) :: eival(subdim)
+      !> coupled cluster model
+      integer, intent(in) :: ccmodel
+      !> LS item structure
+      type(lsitem), intent(inout) :: MyLsItem
+      !> Does ccmodel use doubles?
+      logical, intent(in) :: use_doubles
+      !> part of singles in excitation vector
+      logical, intent(in) :: singleex(subdim)
+      !> print level
+      integer, intent(in) :: pl
+      !> index for target excited state in trial space
+      integer, intent(inout) :: targid
+      !> Reference excitation energy for effective Jacobian only
+      real(realk), intent(inout) :: RefX
+
+      real(realk), pointer :: final_eival(:)
+      real(realk) :: dif, sc, bnorm
+      integer :: i, iexc, macroiter, microiter
+      logical :: converged
 
 
+      call mem_alloc(final_eival,nexc)
+      final_eival = 0.0e0_realk
+
+      ! make sure that lofex starting eigenvalue is either
+      ! the TDSCF one or the one from previous lofex iter
+      if (DECinfo%do_lofex) eival(targid) = DECinfo%lofex%exci
+
+      if (subdim/=nexc) call lsquit("non-linear Davidson solver require init subspace&
+         & to have dimension nexcit",DECinfo%output)
+
+      ! Print header
+      ! ------------
+      write(DECinfo%output,'(//,x,a)') '----------------------------'
+      write(DECinfo%output,'(x,a)')   '  Coupled-cluster Jacobian  '
+      write(DECinfo%output,'(x,a)')   '----------------------------'
+      write(DECinfo%output,'(/,x,a,e10.3)') 'Self-consistency threshold = ',DECinfo%ccresp%macroThr
+      write(DECinfo%output,'(/,x,a)') '### Starting Davidson Macro-iterations'
+      write(DECinfo%output,'(x,a)')   '### ----------------------------------'
+      write(DECinfo%output,'(x,a)')   '###'
+      write(DECinfo%output,'(x,a)')   '### State no.  Macro-it   # Micro-it  delta(freq.)     freq. (a.u.)'
+      print '(/,x,a)', '### Starting Davidson Macro-iterations'
+      print '(x,a)',   '### ----------------------------------'
+      print '(x,a)',   '###'
+      print '(x,a)',   '### State no.  Macro-it   # Micro-it  delta(freq.)     freq. (a.u.)'
+
+
+      ! Loop over excitation energies
+      ! -----------------------------
+      do iexc=1,nexc
+
+         write(DECinfo%output,'(x,a)') '### ---------------------------------------------------------------'
+         print '(x,a)', '### ---------------------------------------------------------------'
+
+
+         ! Macroiteration loops until self-consistency
+         ! -------------------------------------------
+         do macroiter=1,DECinfo%ccresp%macro_maxit
+
+
+            Refx = eival(iexc)
+            targid = iexc
+
+            ! Solve eigenvalue problem for given freq
+            ! ---------------------------------------
+            call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
+               & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,b1,b2,bopt1,bopt2,eival, &
+               & ccmodel,mylsitem,use_doubles,singleex,pl,microiter,targid,Refx=Refx)
+
+            ! check convergence
+            ! -----------------
+            dif = abs(Refx-eival(iexc))
+            write(DECinfo%output,'(x,a,3x,i3,8x,i3,10x,i3,4x,e13.6,5x,f11.8)') &
+               & '###',targid,macroiter,microiter,dif,eival(iexc)
+            print '(x,a,3x,i3,8x,i3,10x,i3,4x,e13.6,5x,f11.8)', &
+               & '###',targid,macroiter,microiter,dif,eival(iexc)
+            if (dif < DECinfo%ccresp%macrothr) then
+               converged = .true.
+               exit
+            end if
+
+            ! copy optimized vector to trial space
+            ! ------------------------------------
+            do i=nexc+1,subdim
+               call tensor_free(b1(i))
+               if (use_doubles) call tensor_free(b2(i))
+            end do
+            do i=1,nexc
+               call tensor_cp_data(bopt1(i),b1(i))
+            end do
+            subdim = nexc
+
+
+         end do
+
+         ! Check convergence
+         ! -----------------
+         if (.not. converged) then
+            call lsquit("non_linear_davidson_solver did not converged!",DECinfo%output)
+         end if
+
+         final_eival(iexc) = eival(iexc)
+      end do
+
+      ! copy back converged eigenvalues to eival
+      eival(1:nexc) = final_eival
+      call mem_dealloc(final_eival)
+
+
+    end subroutine non_linear_davidson_ccsolver
+
+
+    ! Notation and implementation is exactly like p. 91 of J. Comp. Phys. 17, 87 (1975), 
+    ! except that we may solve for more than one eigenvalue at the same time.
+    ! Also the convergence check is different and simply based on the residual.
+    subroutine standard_davidson_ccsolver(nb,no,nv,maxnumeival,k,M,Co,Cv,xv,yo,eocc,evir, &
+          & t1fock,t1,t2,b1,b2,bopt1,bopt2,eival,ccmodel,mylsitem,use_doubles,singleex,pl, &
+          & iter,targid,singlescomp,refX)
+
+       implicit none
+
+       !> Number of atomic/occupied/virtual orbitals
+       integer,intent(in) :: nb,no,nv
+       !> Max size of subspace
+       integer, intent(in) :: maxnumeival
+       !> Number of requested excitation energies
+       integer, intent(in) :: k
+       !> Size of davidson subspace
+       integer, intent(inout) :: M
+       !> (pseudo)-canonical MO coefficients
+       !> (in practice these are intent(in))
+       type(tensor), intent(inout) :: Co,Cv
+       !> (pseudo)-canonical T1-transformed MO coefficients
+       !> (in practice these are intent(in))
+       type(tensor), intent(inout) :: yo,xv
+       !> (pseudo)-canonical orbital energies
+       real(realk), intent(in) :: eocc(no), evir(nv)
+       !> T1-transformed AO fock matrix
+       type(tensor), intent(in) :: t1fock
+       !> Singles and doubles amplitudes
+       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
+       type(tensor),intent(inout) :: t1,t2
+       !> Singles and doubles trial and optimized vectors
+       type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
+       type(tensor),intent(inout) :: bopt1(k), bopt2
+       !> Guess (in) and optimized (out) excitation energies
+       real(realk), intent(inout) :: eival(M)
+       !> coupled cluster model
+       integer, intent(in) :: ccmodel
+       !> LS item structure
+       type(lsitem), intent(inout) :: MyLsItem
+       !> Does ccmodel use doubles?
+       logical, intent(in) :: use_doubles
+       !> part of singles in excitation vector
+       logical, intent(in) :: singleex(M)
+       !> print level
+       integer, intent(in) :: pl
+       !> number of davidson iteration (out)
+       integer, intent(inout) :: iter
+       !> index of target excited state (LoFEx only)
+       integer, intent(inout) :: targid
+       !> part of singles in excitation vector
+       real(realk), intent(inout), optional :: singlescomp(k)
+       !> Reference excitation energy for effective Jacobian only
+       real(realk), intent(in), optional :: RefX
+
+       real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc,overlap,overtmp
+       real(realk), pointer :: Arbig(:,:),alphaR(:,:),alphaL(:,:),Ar(:,:),alpha(:,:)
+       real(realk), pointer :: res(:),lambdaREAL(:), lambdaIMAG(:)
+       type(tensor), pointer :: Ab1(:),Ab2(:)
+       type(tensor) :: q1,zeta1,q2,zeta2,btmp
+       integer :: Mold,p,i,j,oldtarg, idx
+       logical, pointer :: conv(:)
+       logical :: allconv
+
+       ! For timings
+       real(realk) :: dtw, ttot
+       character(80) :: tlabel
+
+
+       ! Sanity check: Orthonormalize trial vectors
+       ! ------------------------------------------
+       do i=1,M
+          ! Normalize b(i)
+          if (use_doubles) then
+             bnorm = SD_dotproduct(b1(i),b2(i))
+             bnorm = sqrt(bnorm)
+          else
+             call print_norm(b1(i),nrm=bnorm,returnsquared=.false.)
+          end if
+
+          sc = 1.0_realk/bnorm
+          call tensor_scale(b1(i),sc)
+          if (use_doubles) call tensor_scale(b2(i),sc)
+
+          do j=i+1,M
+             ! remove component in b(i) direction
+             bTzeta = -tensor_ddot(b1(j),b1(i))
+             if (use_doubles) bTzeta = bTzeta - tensor_ddot(b2(j),b2(i))
+             call tensor_add(b1(j),bTzeta,b1(i))
+             if (use_doubles) call tensor_add(b2(j),bTzeta,b2(i))
+          end do
+       end do
+       
+       ! keep track of which vector is the target vector in trial space
+       oldtarg = targid
+
+
+       ! Allocate space for residual-related stuff
+       ! -----------------------------------------
+       call tensor_minit(btmp,[nv,no])
+       call tensor_minit(q1,[nv,no])
+       call tensor_minit(zeta1,[nv,no])
+       if (use_doubles) then
+          call tensor_minit(q2,[nv,no,nv,no])
+          call tensor_minit(zeta2,[nv,no,nv,no])
+       end if
+       call mem_alloc(res,k)
+       call mem_alloc(conv,k)
+       conv=.false.
+       allconv=.false.
+
+       call mem_alloc(Ab1,maxnumeival)
+       if (use_doubles) then
+          call mem_alloc(Ab2,maxnumeival)
+       end if
+       do i=1,M
+          call tensor_minit(Ab1(i),[nv,no])
+          if (use_doubles) then
+             call tensor_minit(Ab2(i),[nv,no,nv,no])
+             call tensor_zero(Ab2(i))
+          end if
+       end do
+
+       ! Set real part of reduced eigenvalue problem to guessed eigenvalues
+       call mem_alloc(lambdaREAL,M)
+       lambdaREAL = eival
+       call mem_alloc(Arbig,maxnumeival,maxnumeival)
+
+       if (pl>1) then
+          tlabel = "JAC-TIME: Initialization"
+          call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
+       end if
+
+
+       ! ***************************************************************************************
+       ! *                                MAIN SOLVER ITERATIONS                               *
+       ! ***************************************************************************************
+
+       if (pl>0) then
+          write(DECinfo%output,'(//,X,a)') 'JAC ********************************************************'
+          write(DECinfo%output,'(1X,a)') 'JAC        Information for Jacobian eigenvalue solver       '
+          write(DECinfo%output,'(1X,a)') 'JAC        ------------------------------------------       '
+          write(DECinfo%output,'(1X,a)') 'JAC '
+          write(DECinfo%output,*) 'JAC Number of eigenvalues      ',k
+          write(DECinfo%output,*) 'JAC Initial subspace dimension ',M
+          write(DECinfo%output,*) 'JAC Maximum subspace dimension ',maxnumeival
+          write(DECinfo%output,'(1X,a)') 'JAC '
+          write(DECinfo%output,'(1X,a)') 'JAC Start guess for eigenvalues'
+          write(DECinfo%output,'(1X,a)') 'JAC ---------------------------'
+          do i=1,k
+             if(singleex(i)) then
+                write(DECinfo%output,'(1X,a,i7,g20.10,1X,a)') 'JAC ',i,lambdaREAL(i), '  (singles ex.)'
+             else
+                write(DECinfo%output,'(1X,a,i7,g20.10,1X,a)') 'JAC ',i,lambdaREAL(i), '  (doubles ex.)'
+             end if
+          end do
+          write(DECinfo%output,'(1X,a)') 'JAC '
+          write(DECinfo%output,'(1X,a)') 'JAC ********************************************************'
+          write(DECinfo%output,'(1X,a)') 'JAC'
+          write(DECinfo%output,'(1X,a)') 'JAC Jacobian eigenvalue solver'
+          write(DECinfo%output,'(1X,a)') 'JAC'
+          write(DECinfo%output,'(1X,a)') 'JAC Which   Subspace     Eigenvalue           Residual       Conv?  '
+
+       end if
+       if (use_doubles) singlescomp = 0.0_realk
+       call mem_dealloc(lambdaREAL)
+
+
+       Mold=0
+       SolverLoop: do iter=1,DECinfo%ccresp%MaxIter
+
+          ! Get linear transformed vectors:
+          ! -------------------------------
+          do i=Mold+1,M
+             if(DECinfo%ccresp%Lhtr) then
+                select case (ccmodel)
+                case (MODEL_CCSD)
+                   call cc_jacobian_lhtr(mylsitem,Co,Cv,Co,xv,yo,Cv,t1fock,&
+                      & t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
+                case default
+                   print *, "ERROR(eigenvalue solver): Left hand transformation not&
+                      & implemented for input cc model",DECinfo%cc_models(ccmodel)
+                   call lsquit("eigenvalue solver: Left hand transformation not&
+                      & implemented for input cc model",DECinfo%output)
+                end select
+             else
+                select case (ccmodel)
+                case (MODEL_CCSD,MODEL_MP2)
+                   call cc_jacobian_rhtr(mylsitem,Co,xv,yo,Cv,t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
+                case (MODEL_RICC2)
+                   call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),Co%p%p,Cv%p%p, &
+                      & xv%p%p,yo%p%p,refX,mylsitem,first=(iter==1),t1fock=t1fock)
+                case default
+                   print *, "ERROR(eigenvalue solver): right hand transformation not&
+                      & implemented for input cc model",DECinfo%cc_models(ccmodel)
+                   call lsquit("eigenvalue solver: right hand transformation not&
+                      & implemented for input cc model",DECinfo%output)
+                end select
+             end if
+
+
+             !print *,i,"b1",tensor_norm(b1(i))
+             !print *,i,"b2",tensor_norm(b2(i))
+             !print *,i,"Ab1",tensor_norm(Ab1(i))
+             !print *,i,"Ab2",tensor_norm(Ab2(i))
+
+          end do
+
+          !print *,"t1",tensor_norm(t1)
+          !print *,"t2",tensor_norm(t2)
+          !print *,"Co",tensor_norm(Co)
+          !print *,"Cv",tensor_norm(Cv)
+          !print *,"xv",tensor_norm(xv)
+          !print *,"yo",tensor_norm(yo)
+          !print *,"yo",tensor_norm(yo)
+
+          ! Constructed reduced Jacobian
+          ! ----------------------------
+          Arbig=0.0_realk
+          do j=1,M
+             do i=1,M
+                ! Note that b(i) and Ab(i) both have structures (singles, doubles).
+                ! The reduced matrix is the dotproduct <b(i),Ab(j)>,
+                ! and it therefore becomes a sum of dot products of the singles
+                ! and doubles components
+                if(DECinfo%ccresp%Lhtr) then
+                   ! For left-hand transformation, Ab is really b^T A where
+                   ! b^T is a row vector and A is a matrix. We therefore effectively
+                   ! get entry (j,i) of the reduced Jacobian when we calculate b(i) "dot" Ab(j) which is
+                   ! really equal to {b^T A}(j) b(i).
+                   ! (***)
+                   Arbig(j,i) = tensor_ddot(b1(i),Ab1(j))
+                   if (use_doubles) Arbig(j,i) = Arbig(j,i) + tensor_ddot(b2(i),Ab2(j))
+                else
+                   Arbig(i,j) = tensor_ddot(b1(i),Ab1(j))
+                   if (use_doubles) Arbig(i,j) = Arbig(i,j) + tensor_ddot(b2(i),Ab2(j))
+                end if
+             end do
+          end do
+
+
+          ! Copy elements of reduced Jacobian into array having the proper dimensions
+          ! -------------------------------------------------------------------------
+          call mem_alloc(Ar,M,M)
+          do j=1,M
+             do i=1,M
+                Ar(i,j) = Arbig(i,j)
+             end do
+          end do
+
+
+          ! Diagonalize reduced matrix Ar
+          ! -----------------------------
+          ! A alphaR = lambda alphaR
+          ! alphaL A = alphaL lambda
+          ! lambda is a diagonal matrix with eigenvalues on the diagonal
+          ! 
+          ! Note: We only consider real part of lambda! Imaginary part is simply removed
+          ! but a warning is issued if the imaginary part is sizable.
+          call mem_alloc(alphaR,M,M)
+          call mem_alloc(alphaL,M,M)
+          call mem_alloc(lambdaREAL,M)
+          call mem_alloc(lambdaIMAG,M)
+          call solve_nonsymmetric_eigenvalue_problem_unitoverlap(M,Ar,lambdaREAL,&
+             & lambdaIMAG,alphaR,alphaL)
+          call mem_dealloc(Ar)
+
+          ! Any imaginary eigenvalue component? Print a warning if this is the case.
+          call cc_eigenvalue_check(k,M,lambdaREAL,lambdaIMAG)
+
+
+          ! NOTE: In general, for the Jacobian A we have:
+          !
+          ! A R = lambda A R 
+          ! L A = lambda L A
+          !
+          ! where A is a matrix, R/L is the right/left column/row eigenvector for eigenvalue lambda. 
+          ! For left/right eigenvectors, we need to work with left/right eigenvalues.
+          call mem_alloc(alpha,M,M)
+          do j=1,M
+             do i=1,M
+                if(DECinfo%ccresp%Lhtr) then
+                   alpha(i,j) = alphaL(i,j)
+                else
+                   alpha(i,j) = alphaR(i,j)
+                end if
+             end do
+          end do
+          call mem_dealloc(alphaR)
+          call mem_dealloc(alphaL)
+
+
+          ! Save current subspace dimension
+          Mold = M
+
+          if (pl>1) then
+             write(tlabel,'(a,i3)') "JAC-TIME: Solve reduce eigenvalue problem | it:",iter
+             call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+          end if
+
+
+          ! Calculate singles optimal eigenvectors 
+          ! --------------------------------------
+          if (DECinfo%do_lofex) then
+             overlap = 0.0e0_realk
+             boptlofex: do p=1,M
+
+                ! only one bopt1 should be allocated with lofex
+                call tensor_zero(btmp)
+                ! bopt = sum_i^M alpha(i,p) b(i) 
+                do i=1,Mold
+                   call tensor_add(btmp,alpha(i,p),b1(i))
+                end do
+
+                ! calculate overlap with target vector to check for root flipping
+                ! Normalize bopt1
+                call print_norm(btmp,nrm=bnorm,returnsquared=.false.)
+                sc = 1.0_realk/bnorm
+                call tensor_scale(btmp,sc)
+                overtmp = dabs(tensor_ddot(btmp,b1(oldtarg)))
+                overtmp = overtmp*overtmp
+
+                if (overtmp > overlap) then
+                   overlap = overtmp
+                   targid = p
+                   call tensor_cp_data(btmp,bopt1(1))
+                end if
+             end do boptlofex
+
+             ! check for root flipping
+             if (targid/=oldtarg) then
+                print *, "Root flipping in davidson solver, new/old&
+                   & target state",targid,oldtarg
+             end if
+          else
+             bopt: do p=1,k
+
+                call tensor_zero(bopt1(p))
+                ! bopt = sum_i^M alpha(i,p) b(i) 
+                do i=1,Mold
+                   call tensor_add(bopt1(p),alpha(i,p),b1(i))
+                end do
+
+             end do bopt
+          end if
+
+
+
+
+          ! Residual, preconditioning and new trial vectors
+          ! -----------------------------------------------
+          ! Note. Here we check for k residuals (p=1,k), while in J. Comp. Phys. 17, 87 (1975)
+          ! only the k'th eigenvalue is considered.
+          ExcitationEnergyLoop: do p=1,k
+
+
+             ! for lofex compute residual and new directions only for
+             ! the target eigenvalue (targid). But index p is still used 
+             ! for quantities of dimension k (i.e. one for lofex)
+             idx = p
+             if (DECinfo%do_lofex) idx = targid
+
+
+             ! Residual q:
+             ! '''''''''''
+             ! q = A bopt - eival bopt
+             ! 
+             ! Residual contains two components: singles (q1) and doubles (q2)
+             ! 
+             call tensor_zero(q1)
+             if (use_doubles) then
+                call tensor_zero(q2)
+                call tensor_zero(bopt2)
+             end if
+
+             do i=1,Mold
+                ! Update A bopt part
+                call tensor_add(q1,alpha(i,idx),Ab1(i))
+                if (use_doubles) then 
+                   call tensor_add(q2,alpha(i,idx),Ab2(i))
+                   call tensor_add(bopt2,alpha(i,idx),b2(i))
+                end if
+             end do
+
+
+             ! Residual: A bopt - eival bopt  
+             ! q = q + fac * bopt
+             fac = - lambdaREAL(idx)
+             call tensor_add(q1,fac,bopt1(p))
+             if (use_doubles) then
+                call tensor_add(q2,fac,bopt2)
+
+                ! Singles component of optimal vector: |bopt1| / |bopt|
+                !call print_norm(bopt1(p),nrm=tmp1,returnsquared=.true.)
+                tmp1 = tensor_norm(bopt1(p))**2
+                tmp2 = SD_dotproduct(bopt1(p),bopt2)
+                singlescomp(p) = (sqrt(tmp1) / sqrt(tmp2) )*100.0_realk
+             end if
+
+             ! Residual norm
+             if (use_doubles) then
+                res(p) = SD_dotproduct(q1,q2)
+                res(p) = sqrt(res(p))
+             else
+                !call print_norm(q1,nrm=res(p),returnsquared=.false.)
+                res(p) = tensor_norm(q1)
+             end if
+
+
+             ! Check for convergence
+             conv(p) = (res(p)<DECinfo%ccresp%Thres) 
+             if (pl>0) then
+                write(DECinfo%output,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
+                   & 'JAC',idx,M,lambdaREAL(idx),res(p),conv(p)
+             end if
+             eival(p) = lambdaREAL(idx)
+
+             if(conv(p)) then
+                ! Do not include new vectors for eigenvalue p if it is already converged
+                cycle ExcitationEnergyLoop
+             else
+                ! Update M
+                M=M+1
+                !FIXME: implement restart with optimal vectors
+                if (M>maxnumeival) call lsquit("cc_eigenvalue_solver:: Jacobian dim &
+                   &dimension is too large",DECinfo%output)
+             end if
+
+             ! Sanity check for dimensions
+             if(M > maxnumeival) then
+                call lsquit('cc_eigenvalue_solver: M is too large! Not possible to &
+                &extend subspace!',DECinfo%output)
+             end if
+
+             ! Preconditioning
+             if(DECinfo%ccresp%Precond) then
+                call precondition_jacobian_residual(no,nv,eocc,evir,lambdaREAL(idx), &
+                   & q1,q2,zeta1,zeta2,use_doubles)
+             else
+                ! Simply copy elements
+                call tensor_cp_data(q1,zeta1)
+                if (use_doubles) call tensor_cp_data(q2,zeta2)
+             end if
+
+
+             ! Component of precondioned residual orthogonal to current trial vectors:
+             !
+             ! b(M) = [ 1 - sum_{i=1}^{M-1} b(i) b(i)^T ] zeta
+             !
+             call tensor_minit(b1(M),[nv,no])
+             call tensor_zero(b1(M))
+             ! b(M) = zeta
+             call tensor_add(b1(M),1.0_realk,zeta1)
+             if (use_doubles) then
+                call tensor_minit(b2(M),[nv,no,nv,no])
+                call tensor_zero(b2(M))
+                ! b(M) = zeta
+                call tensor_add(b2(M),1.0_realk,zeta2)
+             end if
+
+             ortho2: do j=1,100 !DECinfo%ccresp%MaxIter
+                do i=1,M-1
+                   ! b(i)^T zeta  (just a number when b(i) and zeta are considered as vectors)
+                   bTzeta = -tensor_ddot(b1(i),b1(M))
+                   if (use_doubles) bTzeta = bTzeta - tensor_ddot(b2(i),b2(M))
+                   ! b(M) += - b(i) { b(i)^T zeta }
+                   call tensor_add(b1(M),bTzeta,b1(i))
+                   if (use_doubles) call tensor_add(b2(M),bTzeta,b2(i))
+                end do
+
+
+                ! Normalize b(M)
+                if (use_doubles) then
+                   bnorm = sqrt(SD_dotproduct(b1(M),b2(M)))
+                else
+                   !call print_norm(b1(M),nrm=bnorm,returnsquared=.false.)
+                   bnorm = tensor_norm(b1(M))
+                end if
+
+                sc = 1.0_realk/bnorm
+                call tensor_scale(b1(M),sc)
+                if (use_doubles) call tensor_scale(b2(M),sc)
+
+                if (bnorm>1.0e-1_realk) exit ortho2
+             end do ortho2
+
+
+             if (pl>1) then
+                write(tlabel,'(a,i3,a,i3)') "JAC-TIME: residual part | it:",iter," | exc:",idx
+                call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+             end if
+
+             ! Form Ab(M)
+             call tensor_minit(Ab1(M),[nv,no])
+             call tensor_zero(Ab1(M))
+             if (use_doubles)then
+                call tensor_minit(Ab2(M),[nv,no,nv,no])
+                call tensor_zero(Ab2(M))
+             endif
+
+
+          end do ExcitationEnergyLoop
+
+          ! Free stuff
+          call mem_dealloc(alpha)
+          call mem_dealloc(lambdaREAL)
+          call mem_dealloc(lambdaIMAG)
+
+
+          ! Are all eigenvalues converged?
+          allconv = all(conv)
+
+          if(allconv) then
+             exit SolverLoop
+          end if
+
+       end do SolverLoop
+
+       if(.not. allconv) then
+          call lsquit('Jacobian eigenvalue solver did not converge!',-1)
+       end if
+
+
+       ! deallocate stuff
+       ! ----------------
+       call mem_dealloc(Arbig)
+       call tensor_free(btmp)
+       call tensor_free(q1)
+       call tensor_free(zeta1)
+       if (use_doubles) then
+          call tensor_free(q2)
+          call tensor_free(zeta2)
+       end if
+       call mem_dealloc(res)
+       call mem_dealloc(conv)
+
+       do i=1,M
+          call tensor_free(Ab1(i))
+          if (use_doubles) then
+             call tensor_free(Ab2(i))
+          end if
+       end do
+       call mem_dealloc(Ab1)
+       if (use_doubles) then
+          call mem_dealloc(Ab2)
+       end if
+
+    end subroutine standard_davidson_ccsolver
+
+
+    !> \brief: Get dimension for Davidson solver:
+    !  k = Number of target excitation energies
+    !  M = Initial dimension of subspace
+    !  maxnumeival = Maximu dimension of subspace (min of theoretical and computational value)
+    !
+    !> \Author: Pablo Baudin
+    !> \Date:   Jan. 2016
+    subroutine set_cc_davidson_solver_dims(k,M,no,nv,maxnumeival,use_doubles)
+
+       implicit none
+       integer, intent(inout) :: k,M
+       integer, intent(in) :: no,nv
+       integer,intent(inout) :: maxnumeival
+       logical, intent(in) :: use_doubles
+       integer(kind=long) :: O,V,maxn
+
+       if (DECinfo%do_lofex) then
+          ! lofex targets only one eigenvalue at a time
+          k = 1
+          M = k
+       else
+          k = DECinfo%ccresp%nexcit
+          ! Size of zero-order orthonormal subspace M (M must be equal to or larger than k)
+          M = DECinfo%ccresp%InitialSubspace
+       end if
+
+       if(M==0) then
+          ! M was not set by input, set it equal to the number of requested excitation energies
+          M=DECinfo%ccresp%nexcit
+       else
+          ! M set by input, only modify it if it is too small
+          if(M < k) then
+             write(DECinfo%output,*) 'WARNING! Initial Jacobian subspace set to',M
+             M=DECinfo%ccresp%nexcit
+             write(DECinfo%output,*) 'WARNING! This is smaller than the number of excitation energies',M
+             write(DECinfo%output,*) 'WARNING! I overrule input and set initial Jacobian subspace to',M
+          end if
+       end if
+
+       ! Sanity check: Requested number of initial eigenvalues/start vectors is not
+       ! larger than the maximum possible number of singles+doubles excitations.
+       O = int(no,kind=long)
+       V = int(nv,kind=long)
+       if (use_doubles) then
+          ! Different unique exciations (i/=j and a/=b):
+          ! Singles: t_i^a  --> O*V
+          ! Doubles: t_ii^aa --> O*V
+          !          t_ij^aa --> O*(O-1)*V / 2
+          !          t_ii^ab --> O*V*(V-1) / 2
+          !          t_ij^ab --> O*(O-1)*V*(V-1) / 2
+          !          
+          ! Division by 2 is due to symmetry: t_ij^ab = t_ji^ba
+          ! 
+          maxn = O*V + O*V + O*(O-1)*V/2 + O*V*(V-1)/2 + O*(O-1)*V*(V-1)/2
+       else
+          ! Different unique exciations (i/=j and a/=b):
+          ! Singles: t_i^a  --> O*V
+          maxn = O*V
+       end if
+
+       maxnumeival = min(int(maxn,kind=4),DECinfo%ccresp%MaxSubspace)
+
+       if( M > maxnumeival) then
+          print *, 'Number of startvectors ', M
+          print *, 'Max number of eigenvalues ',maxnumeival
+          call lsquit('cc_eigenvalue_solver: Number of requested &
+             & start vectors is too large!',-1)
+       end if
+
+    end subroutine set_cc_davidson_solver_dims
+
+
+    !> \Brief: Print cc excitation energies
+    !> \Author: Pablo Baudin
+    !> \Date:  Jan. 2016
     subroutine print_cc_excit(ccmodel,nexc,eival,singlescomp)
 
        implicit none
-       integer, intent(in) :: nexc, ccmodel
+       integer, intent(in) :: ccmodel, nexc
        real(realk), intent(in) :: eival(nexc)
        real(realk), intent(in), optional :: singlescomp(nexc)
 
@@ -3496,7 +2996,7 @@ contains
                print *, 'a,i,A,lambda',a,i,Aelm,lambda
                call lsquit('singles: unstable Jacobian residual',-1) 
             end if
-            zeta1%elm2(a,i) = ( 1.0_realk/(lambda-Aelm) ) * q1%elm2(a,i)
+            call tensor_set_elm(zeta1,[a,i],tensor_get_elm(q1,[a,i])/(lambda-Aelm))
          end do
       end do
 
@@ -3511,7 +3011,7 @@ contains
                         print *, 'a,i,b,j,A,lambda',a,i,b,j,Aelm,lambda
                         call lsquit('doubles: unstable Jacobian residual',-1) 
                      end if
-                     zeta2%elm4(a,i,b,j) = ( 1.0_realk/(lambda-Aelm) ) * q2%elm4(a,i,b,j)
+                     call tensor_set_elm(zeta2,[a,i,b,j],tensor_get_elm(q2,[a,i,b,j])/(lambda-Aelm))
                   end do
                end do
             end do
@@ -3526,12 +3026,11 @@ contains
     !> \date   Nov. 2015
     !
     !> We simply take the lowest M orbital energies differences in singles space. 
-    subroutine eigenvalue_startguess_singles(nb,mylsitem,M,no,nv,eocc,evir,b1,eival)
+    subroutine singles_startguess_orbs(nb,M,no,nv,eocc,evir,b1,eival)
 
       implicit none
 
       integer,intent(in) :: nb
-      type(lsitem) :: mylsitem
       !> Number of start vectors requested
       integer,intent(in) :: M
       !> Number of occupied/virtual orbitals in molecule
@@ -3559,7 +3058,7 @@ contains
          do a=1,nv
 
             ! Zero-order excitation energy (orbital difference)
-            ex = evir(a) - eocc(i) ! + 2.0_realk*gvoov%val(a,i,i,a) - gvvoo%val(a,a,i,i)
+            ex = evir(a) - eocc(i) 
 
             ! Is excitation energy lower than current maximum eigenvalue?
             if(ex < maxeival) then
@@ -3608,19 +3107,204 @@ contains
          eival(i) = mineivalS
 
          ! Singles vector - 1 in position of eigenvalue, zero elsewhere
-         ! Doubles vector - zero 
-         b1(i)%elm2(s1(idxS),s2(idxS)) = 1.0_realk
+         call tensor_set_elm(b1(i),[s1(idxS),s2(idxS)], 1.0E0_realk )
 
       end do
 
-    end subroutine eigenvalue_startguess_singles
+    end subroutine singles_startguess_orbs
 
+
+    !> \brief:  Read starting guess from previous iterations or lower models
+    !> \author: Pablo Baudin
+    !> \date:   Jan. 2016
+    subroutine singles_startguess_from_files(M,no,nv,nb,b1,eival,Uo,Uv,Co,Cv,read_file,frag)
+
+       implicit none
+
+       !> Number of start vectors requested
+       integer,intent(in) :: M
+       !> Number of occupied/virtual orbitals in molecule
+       integer,intent(in) :: no,nv, nb
+       !> Singles components of start vectors
+       type(tensor),intent(inout) :: b1(M)
+       !> Eigenvalues for start vectors
+       real(realk),intent(inout) :: eival(M)
+       !> transformation matrices from local to canonical basis
+       type(tensor), intent(in) :: Uo, Uv
+       !> transformation matrices from atomic to canonical basis
+       type(tensor), intent(in) :: Co, Cv
+       !> Was information correctly read from file?
+       logical, intent(inout) :: read_file
+       !> DEC/LoFEx fragment
+       type(decfrag), intent(in), optional :: frag
+
+       real(realk), pointer :: e_read(:), x_read(:,:,:)
+       integer :: nexc, dim1, dim2, i, k, nread
+       integer :: io, fullio, iv, fulliv
+       integer :: funit
+       logical :: file_exists
+       character(25) :: filename
+
+       read_file = .false.
+
+       ! for lofex, M=1 but we need to read a number of vectors
+       ! corresponding to the target state in the whole space
+       ! which is given by DECinfo%ccresp%nexcit.
+       if (DECinfo%do_lofex) then
+          nread = DECinfo%ccresp%nexcit
+       else 
+          nread = M
+       end if
+
+       ! read vector from previous iterations CC2 vector:
+       ! ------------------------------------------------
+       filename = "exc_vec_cc2.restart"
+       inquire(file=filename,exist=file_exists)
+       if (file_exists) then
+
+          funit = -1
+          call lsopen(funit,filename,'unknown','unformatted')
+          rewind(funit)
+          ! Read information from file
+          read(funit) nexc, dim1, dim2
+          read_file = .true.
+          write(DECinfo%output,*) "Read CC2 start guess"
+
+          if ((dim1/=nv).or.(dim2/=no).or.(nexc<nread)) then
+             if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
+                &Reading CC2 starting guess failed, dimensions don't match"
+             read_file = .false.
+             call lsclose(funit,'KEEP')
+          end if
+       end if
+
+       ! Read converged vectors from TDHF if present and if CC2 vectors not read:
+       ! ------------------------------------------------------------------------
+       filename = "exc_vec_tdscf.restart"
+       inquire(file=filename,exist=file_exists)
+       if (file_exists.and.(.not.read_file)) then
+        
+          funit = -1
+          call lsopen(funit,filename,'unknown','unformatted')
+          rewind(funit)
+          ! Read information from file
+          read(funit) nexc, dim1, dim2
+          read_file = .true.
+          write(DECinfo%output,*) "Read TDSCF start guess"
+        
+          !if ((dim1/=nv).or.(dim2/=no).or.(nexc<nread)) then
+          if (nexc<nread) then
+             if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
+                &Reading TDSCF starting guess failed, dimensions don't match"
+             read_file = .false.
+             call lsclose(funit,'KEEP')
+          end if
+       end if
+
+
+       ! if one of the file was succesful then read vector 
+       ! and transform to canonical basis
+       ! -------------------------------------------------
+       if (read_file) then
+          call mem_alloc(e_read,nexc)
+          call mem_alloc(x_read,nexc,dim1,dim2)
+          read(funit) e_read
+          do i=1,nread
+             read(funit) x_read(i,:,:)
+          end do
+          call lsclose(funit,'KEEP')
+
+          ! keep only relevant information:
+          if (DECinfo%do_lofex.and.present(frag)) then
+             eival(1) = e_read(nread)
+             do io=1,no
+                fullio = frag%occAOSidx(io)
+                do iv=1,nv
+                   fulliv = frag%virtAOSidx(iv)
+                   call tensor_set_elm(b1(1),[iv,io], x_read(nread,fulliv,fullio))
+                end do
+             end do
+
+             if (.not.DECinfo%use_canonical) then
+                ! convert vector to canonical basis PETT: TODO: REPLACE THESE BY
+                ! tensor_transform_basis as it has been done in other parts of
+                ! this file !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+                ! Same further down!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+                ! On a more general note: TRY TO AVOID EXPLICIT REFERENCES TO
+                ! TENSOR CLASS MEMERS COMPLETELY AND USE FUNCTIONS INSTEAD!!!!
+                ! ADDENDUM: CLASS FUNCTIONS ARE ALSO FINE !!!!!!!!!!!!!!!!!!!!
+                call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,vo=b1(1)%p%p)
+             end if
+          else
+             do i=1,M
+                eival(i) = e_read(i)
+
+                ! FIXME: DO NOT USE IMPLICIT DATA COPYING MECHANISMS LIKE THIS:
+                !b1(i)%elm2 = x_read(i,:,:), IT WILL!!!!! BITE YOU. ALSO THE
+                !FOLLOWING MAY MERELY BE REGARDED AS A STUPID WORKAROUND TO
+                !AVOID %elm2. 
+                call tensor_convert(x_read(i,:,:),b1(i))
+
+                if (.not.DECinfo%use_canonical) then
+                   ! convert vector to canonical basis
+                   call local_can_trans(no,nv,nb,Uo%p%p,Uv%p%p,vo=b1(i)%p%p)
+                end if
+             end do
+          end if
+
+          call mem_dealloc(e_read)
+          call mem_dealloc(x_read)
+       else
+          if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
+             &Reading starting guess failed, no known file available"
+       end if
+
+    end subroutine singles_startguess_from_files
+
+
+    !> \brief:  Write singles excitation vectors to disk
+    !> \author: Pablo Baudin
+    !> \date:   Jan. 2016
+    subroutine cc_write_singles_vector(b1,M,eival)
+
+       implicit none
+
+       !> Number of converged vector
+       integer,intent(in) :: M
+       !> Singles components of start vectors
+       type(tensor),intent(inout) :: b1(M)
+       !> Eigenvalues for start vectors
+       real(realk),intent(inout) :: eival(M)
+
+       integer :: funit, i
+       character(25) :: filename
+
+       funit = -1
+
+       ! CC2 vector (from previous iterations):
+       filename = "exc_vec_cc2.restart"
+       call lsopen(funit,filename,'unknown','unformatted')
+       rewind(funit)
+
+       ! Write information to file
+       ! WHY NOT TENSOR I/O? TRY TO SEE HOW RESTARTING IS DONE IN CCSD!
+       write(funit) M, tensor_get_dims(b1(1))
+       write(funit) eival
+       do i=1,M
+          ! FIXME: REPLACE THIS BY AN EXPLICIT LOOP, LARGE ARRAYS MAY CAUSE
+          ! PROBLEMS
+          write(funit) b1(i)%p%p
+       end do
+       call lsclose(funit,'KEEP')
+
+    end subroutine cc_write_singles_vector
+    
 
     !> \brief Calculate start vector and associated eigenvalues for CCSD eigenvalue solver.
     !> We simply take the lowest M orbital energies differences in singles and doubles spaces. Correction - also add dominating two-electron integrals.
     !> \author Kasper Kristensen
     !> \date June 2015
-    subroutine ccsd_eigenvalue_solver_startguess(nb,mylsitem,xo_tensor,xv_tensor, &
+    subroutine cc_response_solver_startguess(nb,mylsitem,xo_tensor,xv_tensor, &
           & yo_tensor,yv_tensor,M,no,nv,eocc,evir,b1,b2,eival,singleex,use_doubles)
       implicit none
       integer,intent(in) :: nb
@@ -3649,10 +3333,10 @@ contains
 
       singleex=.true.
 
-      xo = array2_init([nb,no],xo_tensor%elm2)
-      xv = array2_init([nb,nv],xv_tensor%elm2)
-      yo = array2_init([nb,no],yo_tensor%elm2)
-      yv = array2_init([nb,nv],yv_tensor%elm2)
+      !xo = array2_init([nb,no],xo_tensor%elm2)
+      !xv = array2_init([nb,nv],xv_tensor%elm2)
+      !yo = array2_init([nb,no],yo_tensor%elm2)
+      !yv = array2_init([nb,nv],yv_tensor%elm2)
 
 
 
@@ -3775,7 +3459,7 @@ contains
 
                ! Singles vector - 1 in position of eigenvalue, zero elsewhere
                ! Doubles vector - zero 
-               b1(i)%elm2(s1(idxS),s2(idxS)) = 1.0_realk
+               call tensor_set_elm(b1(i),[s1(idxS),s2(idxS)], 1.0_realk)
 
             else ! the doubles eigenvalue is the lowest
 
@@ -3791,10 +3475,10 @@ contains
                ! we need to set X_bjai = X_aibj = 1/sqrt(2)
                ! unless a=b and i=j
                if(d1(idxD)==d3(idxD) .and. d2(idxD)==d4(idxD)) then
-                  b2(i)%elm4(d1(idxD),d2(idxD),d3(idxD),d4(idxD)) = 1.0_realk
+                  call tensor_set_elm(b2(i),[d1(idxD),d2(idxD),d3(idxD),d4(idxD)], 1.0_realk)
                else
-                  b2(i)%elm4(d1(idxD),d2(idxD),d3(idxD),d4(idxD)) = 1.0_realk/sqrt(2.0_realk)
-                  b2(i)%elm4(d3(idxD),d4(idxD),d1(idxD),d2(idxD)) = 1.0_realk/sqrt(2.0_realk)
+                  call tensor_set_elm(b2(i),[d1(idxD),d2(idxD),d3(idxD),d4(idxD)], 1.0_realk/sqrt(2.0_realk))
+                  call tensor_set_elm(b2(i),[d3(idxD),d4(idxD),d1(idxD),d2(idxD)], 1.0_realk/sqrt(2.0_realk))
                end if
 
             end if
@@ -3803,21 +3487,21 @@ contains
          end do
       end if doubles
 
-      call array2_free(xo)
-      call array2_free(xv)
-      call array2_free(yo)
-      call array2_free(yv)
+      !call array2_free(xo)
+      !call array2_free(xv)
+      !call array2_free(yo)
+      !call array2_free(yv)
       !call array4_free(gvoov)
       !call array4_free(gvvoo)
 
-    end subroutine ccsd_eigenvalue_solver_startguess
+    end subroutine cc_response_solver_startguess
 
 
     !> The "reality" of CCSD eigenvalues and print warnings if any eigenvalue contains a significant
     !> imaginary component.
     !> \author Kasper Kristensen
     !> \date June 2015
-    subroutine ccsd_eigenvalue_check(k,M,lambdaREAL,lambdaIMAG)
+    subroutine cc_eigenvalue_check(k,M,lambdaREAL,lambdaIMAG)
       implicit none
       !> Number of target excitation energies
       integer,intent(in) :: k
@@ -3844,20 +3528,20 @@ contains
       ! Eigenvalues also present in subspace but which are not a target of calculation
       do i=k+1,M
          if( abs(lambdaIMAG(i))>eivalthr) then
-            !write(DECinfo%output,*) 'WARNING! Eigenvalue in subspace contains imaginary component!'
-            !write(DECinfo%output,*) 'WARNING! However, this is not a target eigenvalue'
-            !write(DECinfo%output,*) 'WARNING! so it is probably not a problem...'
-            !write(DECinfo%output,'(1X,a,i7)') 'Eigenvalue number:     ',i
-            !write(DECinfo%output,'(1X,a,2g20.10)') 'Real/imag components:  ',&
-            !     & lambdaREAL(i),lambdaIMAG(i)
+            write(DECinfo%output,*) 'WARNING! Eigenvalue in subspace contains imaginary component!'
+            write(DECinfo%output,*) 'WARNING! However, this is not a target eigenvalue'
+            write(DECinfo%output,*) 'WARNING! so it is probably not a problem...'
+            write(DECinfo%output,'(1X,a,i7)') 'Eigenvalue number:     ',i
+            write(DECinfo%output,'(1X,a,2g20.10)') 'Real/imag components:  ',&
+                 & lambdaREAL(i),lambdaIMAG(i)
          end if
       end do
 
-    end subroutine ccsd_eigenvalue_check
+    end subroutine cc_eigenvalue_check
 
 
     !> \brief Wrapper to calculate the necessary T1-transformed quantity used for
-    !> CCSD Jacobian eigenvalue problem.
+    !> CC Jacobian eigenvalue problem.
     !> Note: The tensors are also initialized here!
     !> \author Kasper Kristensen
     !> \date June 2015
@@ -3882,22 +3566,22 @@ contains
       type(tensor) :: fAO_tensor,Co_tensor,Cv_tensor
 
       ! Init tensors for hole and particle transformation coefficients + T1-transformed Fock
-      call tensor_minit(xo,[nbasis,nocc],2)
-      call tensor_minit(xv,[nbasis,nvirt],2)
-      call tensor_minit(yo,[nbasis,nocc],2)
-      call tensor_minit(yv,[nbasis,nvirt],2)
-      call tensor_minit(t1fock,[nbasis,nbasis],2)
+      call tensor_minit(xo,[nbasis,nocc])
+      call tensor_minit(xv,[nbasis,nvirt])
+      call tensor_minit(yo,[nbasis,nocc])
+      call tensor_minit(yv,[nbasis,nvirt])
+      call tensor_minit(t1fock,[nbasis,nbasis])
 
       ! Dirty workaround due to input in get_t1_matrices
-      call tensor_minit(fAO_tensor,[nbasis,nbasis],2)
-      call tensor_minit(Co_tensor,[nbasis,nocc],2)
-      call tensor_minit(Cv_tensor,[nbasis,nvirt],2)
+      call tensor_minit(fAO_tensor,[nbasis,nbasis])
+      call tensor_minit(Co_tensor,[nbasis,nocc])
+      call tensor_minit(Cv_tensor,[nbasis,nvirt])
       call tensor_convert(fAO,fAO_tensor)
       call tensor_convert(Co,Co_tensor)
       call tensor_convert(Cv,Cv_tensor)
 
       ! Calculate T1-transformed Fock matrix
-      call get_t1_matrices(MyLsitem,t1,Co_tensor,Cv_tensor,xo,yo,xv,yv,fAO_tensor,t1fock,.false.)
+      call get_t1_matrices(MyLsitem,t1,Co_tensor,Cv_tensor,yo,xv,fAO_tensor,t1fock,.false.)
 
       call tensor_free(fAO_tensor)
       call tensor_free(Co_tensor)
@@ -3959,12 +3643,14 @@ contains
       end if
 
       ! Dimensions
-      nvirt = t2%dims(1)
-      nocc = t2%dims(2)
+      nvirt = tensor_get_dims_idx(t2,1)
+      nocc  = tensor_get_dims_idx(t2,2)
 
       ! Calculate necessary MO integrals
-      Co = array2_init([nbasis,nocc],Co_tensor%elm2)
-      Cv = array2_init([nbasis,nvirt],Cv_tensor%elm2)
+      Co = array2_init_data([nbasis,nocc],Co_tensor%p%p)
+      Cv = array2_init_data([nbasis,nvirt],Cv_tensor%p%p)
+      ! PETT NOTE: DO YOU KNOW THAT THERE IS A PARALLEL DISTRIBUTED FUNCTION
+      ! WHICH CAN CALCULATE THESE INTEGRALS? NO NEED FOR ARRAY2 OR ARRAY4
       call get_full_eri(mylsitem,nbasis,gao)
       gooov = get_gmo_simple(gao,Co,Co,Co,Cv)
       gvvov = get_gmo_simple(gao,Cv,Cv,Co,Cv)
@@ -3986,7 +3672,7 @@ contains
                do l=1,nocc
                   Lljkc = 2.0_realk*gooov%val(l,j,k,c) - gooov%val(k,j,l,c)
                   do b=1,nvirt
-                     Q(b,j) = Q(b,j) + t2%elm4(c,k,b,l) * Lljkc
+                     Q(b,j) = Q(b,j) + tensor_get_elm(t2,[c,k,b,l]) * Lljkc
                   end do
                end do
             end do
@@ -4002,7 +3688,7 @@ contains
                do b=1,nvirt
                   Lbdkc = 2.0_realk*gvvov%val(b,d,k,c) - gvvov%val(b,c,k,d)
                   do j=1,nocc
-                     Y(j,b) = Y(j,b) + t2%elm4(c,k,d,j) * Lbdkc
+                     Y(j,b) = Y(j,b) + tensor_get_elm(t2,[c,k,d,j]) * Lbdkc
                   end do
                end do
             end do
@@ -4016,7 +3702,7 @@ contains
          call mem_alloc(deltaNS,nvirt,nocc,nvirt,nocc)
          do a=1,nvirt
             do i=1,nocc
-               Rai = V1%elm2(a,i)
+               Rai = tensor_get_elm(V1,[a,i])
                do b=1,nvirt
                   do j=1,nocc
                      deltaNS(b,j,a,i) = Rai * ( -Q(b,j) + Y(j,b) )
@@ -4031,7 +3717,8 @@ contains
             do b=1,nvirt
                do i=1,nocc
                   do a=1,nvirt
-                     rho2%elm4(a,i,b,j) = rho2%elm4(a,i,b,j) + deltaNS(a,i,b,j) + deltaNS(b,j,a,i) 
+                     call tensor_upd_elm(rho2,[a,i,b,j],  deltaNS(a,i,b,j) + deltaNS(b,j,a,i))
+                     !rho2%elm4(a,i,b,j) = rho2%elm4(a,i,b,j) + deltaNS(a,i,b,j) + deltaNS(b,j,a,i) 
                   end do
                end do
             end do
@@ -4045,8 +3732,8 @@ contains
             do a=1,nvirt
                do j=1,nocc
                   do b=1,nvirt
-                     rho1%elm2(a,i) = rho1%elm2(a,i) &
-                          & + ( Y(j,b) - Q(b,j) ) * V2%elm4(b,j,a,i)
+                     call tensor_upd_elm(rho1,[a,i], ( Y(j,b) - Q(b,j) ) * tensor_get_elm(V2,[b,j,a,i]))
+                     !rho1%elm2(a,i) = rho1%elm2(a,i)  + ( Y(j,b) - Q(b,j) ) * tensor_get_elm(V2,[b,j,a,i])
                   end do
                end do
             end do

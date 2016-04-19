@@ -266,6 +266,7 @@ MODULE matrix_operations
                 print*,'call ls_mpibcast with infpar%ScalapackGroupSize',infpar%ScalapackGroupSize
                 call ls_mpibcast(infpar%ScalapackGroupSize,infpar%master,MPI_COMM_LSDALTON)
                 call ls_mpibcast(infpar%ScalapackFORCEMEMDIST,infpar%master,MPI_COMM_LSDALTON)
+                call ls_mpibcast(infpar%ScalapackFORCEMEMDISTnbast,infpar%master,MPI_COMM_LSDALTON)
                 print*,'master done bcast'
                 IF(infpar%ScalapackGroupSize.NE.infpar%nodtot)THEN
                    IF(scalapack_mpi_set)THEN
@@ -322,6 +323,8 @@ MODULE matrix_operations
                 call ls_mpibcast(infpar%ScalapackGroupSize,infpar%master,&
                      & MPI_COMM_LSDALTON)
                 call ls_mpibcast(infpar%ScalapackFORCEMEMDIST,infpar%master,&
+                     & MPI_COMM_LSDALTON)
+                call ls_mpibcast(infpar%ScalapackFORCEMEMDISTnbast,infpar%master,&
                      & MPI_COMM_LSDALTON)
                 infpar%inputblocksize = infpar%ScalapackGroupSize
                 IF(infpar%ScalapackGroupSize.NE.infpar%nodtot)THEN
@@ -888,30 +891,60 @@ MODULE matrix_operations
       SUBROUTINE mat_print(a, i_row1, i_rown, j_col1, j_coln, lu)
          implicit none
          TYPE(Matrix),intent(in) :: a
-         integer, intent(in)     :: i_row1, i_rown, j_col1, j_coln, lu 
+         integer, intent(in) :: lu
+         integer, intent(in),optional     :: i_row1, i_rown, j_col1, j_coln
+         
+         integer :: i,j,n,m
          REAL(REALK), ALLOCATABLE :: afull(:,:)
          real(realk)              :: sparsity
-         if (i_row1 < 1 .or. j_col1 < 1 .or. a%nrow < i_rown .or. a%ncol < j_coln) then
-           CALL LSQUIT( 'subsection out of bounds in mat_print',-1)
+         
+         if (.not.present(i_row1)) then
+            i=1
+         else
+            i=i_row1
          endif
+
+         if (.not.present(i_rown)) then
+            n=a%nrow
+         else
+            n=i_rown
+         endif
+
+         if (.not.present(j_col1)) then
+            j=1 
+         else
+            j=j_col1
+         endif
+         
+         if (.not.present(j_coln)) then
+            m=a%ncol
+         else
+            m=j_coln
+         endif
+         
+         if (i < 1 .or. j < 1 .or. a%nrow < n .or. a%ncol < m) then
+            CALL LSQUIT( 'subsection out of bounds in mat_print',-1)
+         endif
+         
          if (info_memory) write(mat_lu,*) 'Before mat_print: mem_allocated_global =', mem_allocated_global
+         
          select case(matrix_type)
          case(mtype_dense)
-             call mat_dense_print(a, i_row1, i_rown, j_col1, j_coln, lu)
+            call mat_dense_print(a, i, n, j, m, lu)
 #ifdef VAR_ENABLE_TENSORS
          case(mtype_pdmm)
-            call mat_pdmm_print(a, i_row1, i_rown, j_col1, j_coln, lu)
+            call mat_pdmm_print(a, i, n, j, m, lu)
 #endif
          case(mtype_scalapack)
 #ifdef VAR_SCALAPACK
             print*,'FALLBACK scalapack print'
             ALLOCATE (afull(a%nrow,a%ncol))
             call mat_scalapack_to_full(a, 1E0_realk,afull)
-            CALL LS_OUTPUT(afull, i_row1, i_rown, j_col1, j_coln,A%nrow,A%ncol,1, lu)
+            CALL LS_OUTPUT(afull, i, n, j, m,A%nrow,A%ncol,1, lu)
             DEALLOCATE(afull)
 #endif
          case(mtype_unres_dense)
-             call mat_unres_dense_print(a, i_row1, i_rown, j_col1, j_coln, lu)
+             call mat_unres_dense_print(a, i, n, j, m, lu)
          case(mtype_csr)
              call mat_csr_print(a, lu)
          case default
@@ -2142,6 +2175,7 @@ MODULE matrix_operations
       type(Matrix) :: B,Bsec
       real(realk),pointer :: Afull(:,:),Bsecfull(:,:)
       integer :: fullrow,fullcol
+      call time_mat_operations1
       fullrow = to_row - from_row + 1
       fullcol = to_col - from_col + 1
       !Check if Asec is inside A
@@ -2184,6 +2218,7 @@ MODULE matrix_operations
       case default
          call lsquit("mat_section not implemented for this type of matrix",-1)
       end select
+      call time_mat_operations2(JOB_mat_section)
     END SUBROUTINE mat_section
    
 !> \brief Inserts (overwrites) a matrix-section into at matrix (like mat_section but opposite)
@@ -2205,6 +2240,7 @@ type(matrix), intent(inout) :: A
 !
 integer :: fullrow,fullcol
 real(realk),pointer :: Asecfull(:,:)
+call time_mat_operations1
 !Check if Asec is inside A
 if (to_row > A%nrow .or. from_row < 1 .or. from_col < 1 .or. A%ncol < to_col) then
    print*,'from_row',from_row,' to_row',to_row
@@ -2246,6 +2282,7 @@ case(mtype_pdmm)
 case default
   call lsquit("mat_insert_section not implemented for this type of matrix",-1)
 end select
+call time_mat_operations2(JOB_mat_section)
 
 end subroutine mat_insert_section
  
@@ -2835,7 +2872,6 @@ end subroutine set_lowertriangular_zero
          !if (INFO_TIME_MAT) CALL LSTIMER('READ  ',mat_TSTR,mat_TEN,mat_lu)
          if (info_memory) write(mat_lu,*) 'After mat_read_from_disk: mem_allocated_global =', mem_allocated_global
          call time_mat_operations2(JOB_mat_read_from_disk)
-
       end subroutine mat_read_from_disk
 
 !> \brief Read some logical auxiliary information from a type(matrix) on disk.
@@ -2887,7 +2923,7 @@ end subroutine set_lowertriangular_zero
 !> \date 2015
 !> \param A The type(matrix) input
 !> \param diag vector to hold the diagonal
-    subroutine mat_add_to_diagonal (diag,A)
+    subroutine mat_add_to_diagonal(diag,A)
       implicit none
       type(Matrix), intent(inout) :: A
       real(realk), intent(in) :: diag(A%nrow)
@@ -2898,7 +2934,7 @@ end subroutine set_lowertriangular_zero
       case(mtype_scalapack)
            call mat_scalapack_add_to_diagonal(diag,A)
       case default
-            call lsquit("mat_extract_diagonal not implemented for this type of matrix",-1)
+            call lsquit("mat_add_to_diagonal not implemented for this type of matrix",-1)
       end select
 
     end subroutine mat_add_to_diagonal

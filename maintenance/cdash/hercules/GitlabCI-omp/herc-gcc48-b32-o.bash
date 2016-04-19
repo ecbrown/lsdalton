@@ -7,11 +7,11 @@ export LSDALTON_DEVELOPER=1
 #
 wrk=$1
 lib=lsdalton_$bname
-git submodule update --init --recursive
+git submodule update --force --init --recursive
 #
 if [ ! -d $bname ]
 then
-   ./setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DENABLE_RSP=OFF -DENABLE_XCFUN=OFF -DBUILDNAME="$bname" $bname
+   ./setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DENABLE_RSP=OFF -DENABLE_XCFUN=OFF -DENABLE_PCMSOLVER=OFF -DBUILDNAME="$bname" $bname
 fi
 if [ ! -d $DALTON_TMPDIR ]
 then

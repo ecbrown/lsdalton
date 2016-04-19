@@ -34,6 +34,7 @@ module matrix_operations_pdmm
 #ifdef VAR_ENABLE_TENSORS
   use lsparameters
   use memory_handling
+  use background_buffer_module
   use matrix_module,only: matrix
 !  use LSmatrix_type
   use precision
@@ -42,9 +43,9 @@ module matrix_operations_pdmm
 !  use lsmpi_type NOT USED (used by the subroutines outside module)
 !  use lsmpi_param NOT USED (used by the subroutines outside module)
 #endif
-  use tensor_interface_module,only:tensor,tensor_minit, tensor_free,&
+  use tensor_interface_module,only:tensor,tensor_init,tensor_minit,tensor_free,&
      &tensor_convert,tensor_cp_data,tensor_contract,tensor_hmul,tensor_add,&
-     &tensor_ddot,tensor_scale,tensor_zero, print_norm
+     &tensor_ddot,tensor_scale,tensor_zero, print_norm, TT_TiledDistributedTensor
 
   !> Pointer to a type(tensor). Necessary if we want arrays of derived types!
   type MatrixPDMp
@@ -140,7 +141,8 @@ contains
 #else
     call lsquit('PDMM requires MPI',-1)
 #endif
-    call tensor_minit(pdmm_Marray(ID)%p,[nrow,ncol],mode,tdims=[BLOCK_SIZE_PDM,BLOCK_SIZE_PDM],atype="TDAR",fo=offsetpdmm)
+    call tensor_minit(pdmm_Marray(ID)%p,[nrow,ncol],tdim=[BLOCK_SIZE_PDM,BLOCK_SIZE_PDM],&
+       &Ttype=TT_TiledDistributedTensor,fo=offsetpdmm)
 
   end subroutine mat_pdmm_init
 
@@ -500,10 +502,16 @@ contains
     real(realk) :: alpha,beta
     type(matrix),intent(in) :: A,B
     type(matrix),intent(inout) :: C
+    type(tensor) :: tmp
+    integer :: nrow, ncol
 
-    call tensor_hmul(alpha,pdmm_Marray(A%PDMID)%p,pdmm_Marray(B%PDMID)%p,&
-         & beta,pdmm_Marray(C%PDMID)%p)
+    ! Initialize tmp like A
+    call tensor_init(tmp,pdmm_Marray(A%PDMID)%p)!,bg=mem_is_background_buf_init())
+
+    call tensor_hmul(alpha,tmp,pdmm_Marray(B%PDMID)%p)
     
+    call tensor_add(pdmm_Marray(C%PDMID)%p,alpha,tmp,a=beta)
+
 !    INTEGER                  :: i
 !    real(realk),pointer :: Afull(:),Bfull(:),Cfull(:)    
 !    call mem_alloc(Afull,A%nrow*A%ncol)

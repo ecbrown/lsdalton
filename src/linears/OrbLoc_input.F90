@@ -55,6 +55,8 @@ implicit none
            config%davidOrbLoc%orbspread=.true.
            config%davidOrbLoc%linesearch=.true.
            READ(input,*) config%decomp%cfg_mlo_m(1), config%decomp%cfg_mlo_m(2)
+           config%davidOrbLoc%m(1) = config%decomp%cfg_mlo_m(1) 
+           config%davidOrbLoc%m(2) = config%decomp%cfg_mlo_m(2) 
        case('.PFM')
            config%decomp%cfg_mlo = .true.
            config%davidOrbLoc%PFM = .true.

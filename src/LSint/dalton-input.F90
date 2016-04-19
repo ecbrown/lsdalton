@@ -13,6 +13,8 @@ use typedef, only: typedef_init_setting, getNbasis, PRINT_MOLECULEINFO,&
      & daltoninput_set_default
 use dec_typedef_module
 use lattice_type, only: lvec_list_t
+use wannier_types, only: wannier_config
+use wannier_settings, only: wanniertypes_set_default 
 use lattice_vectors, only: pbc_setup_default
 use basis_type, only: copy_basissetinfo, free_basissetinfo,&
      & freeBrakebasinfo,initBrakebasinfo,&
@@ -149,7 +151,6 @@ logical              :: dodft
 logical              :: doDEC
 !> should we print to output file
 LOGICAL              :: doprint
-TYPE(lvec_list_t)    :: latt_config
 !
 TYPE(BASISSETLIBRARYITEM) :: LIBRARY(nBasisBasParam)
 integer              :: LUCME,IDUMMY,I
@@ -160,6 +161,8 @@ real(realk)          :: TIME_AUXBUILD_BASIS,TIME_READ_MOL,TSTART
 Integer              :: numAtoms, numNodes
 integer,pointer :: atoms(:)
 logical              :: lopen
+TYPE(lvec_list_t)    :: latt_config
+TYPE(wannier_config)    :: wconf
 LUCME=-1
 !CAREFUL
 
@@ -197,9 +200,11 @@ IF(intinp%DALTON%TIMINGS) CALL LSTIMER('READ DALTONFILE',TIM1,TIM2,LUPRI)
 !*
 !*************************************************
 call pbc_setup_default(latt_config)
+  call wanniertypes_set_default(wconf)
+
 CALL READ_MOLFILE_AND_BUILD_MOLECULE(LUPRI,intinp%MOLECULE,LIBRARY,doprint,&
      & intinp%dalton%molprint,intinp%dalton%DoSpherical,intinp%dalton%basis,&
-     & latt_config,intinp%dalton%atombasis)
+     & latt_config,wconf,intinp%dalton%atombasis)
 IF(.NOT.intinp%dalton%DoSpherical)THEN
    !use Cartesian Ecoefficients for Cartesian basis functions. 
    intinp%DALTON%HermiteEcoeff = .FALSE.
@@ -275,14 +280,14 @@ ENDDO
 IF (doprint) THEN
    WRITE(lupri,'(4X,A)')'PRINT MOLECULE AND BASIS IN FULL INPUT'
    CALL PRINT_MOLECULEINFO(LUPRI,intinp%MOLECULE,intinp%BASIS,intinp%DALTON%MOLPRINT)
-   do i=1,nBasisBasParam
-      IF(intinp%BASIS%WBASIS(I))THEN
-         CALL PRINT_MOLECULE_AND_BASIS(LUPRI,intinp%MOLECULE,intinp%BASIS%BINFO(I))
-      ENDIF
-   enddo
-ELSE
-   call PRINT_BASIC_INFO(LUPRI,intinp%MOLECULE,intinp%BASIS)
 ENDIF
+
+do i=1,nBasisBasParam
+   IF(intinp%BASIS%WBASIS(I))THEN
+      CALL PRINT_MOLECULE_AND_BASIS(LUPRI,intinp%MOLECULE,intinp%BASIS%BINFO(I))
+   ENDIF
+enddo
+call PRINT_BASIC_INFO(LUPRI,intinp%MOLECULE,intinp%BASIS)
 
 intinp%DO_DFT = dodft
 !CALL TSTAMP(' ',LUPRI)
@@ -382,7 +387,7 @@ integer            :: lupri
 integer            :: LUINFO,IDUMMY,I,J,IPOS,IPOS2
 logical            :: file_exist,Angstrom,Symmetry,dopbc
 logical            :: BASIS,ATOMDF,AUXBASIS
-CHARACTER(len=80)  :: WORD
+CHARACTER(len=120)  :: WORD
 integer            :: Atomtypes,natoms,Molecularcharge,ios
 integer,ALLOCATABLE:: BasisSetCharge(:) !Charge of each type 
 real(realk)        :: Q
@@ -406,13 +411,13 @@ ENDIF
 
 rewind(LUINFO)
 DO
-   READ (LUINFO, '(A80)') WORD
+   READ (LUINFO, '(A120)') WORD
    IF (WORD(1:1) == '!' .or. WORD(1:1) == '#') CYCLE
    SELECT CASE(WORD)
    CASE('BASIS') 
       WRITE(LUPRI,'(4X,A40)') WORD 
       DO
-         READ (LUINFO, '(A80)') WORD
+         READ (LUINFO, '(A120)') WORD
          IF (WORD(1:1) == '!' .or. WORD(1:1) == '#') CYCLE
          WRITE(LUPRI,'(4X,A40)') WORD 
          EXIT
@@ -420,24 +425,24 @@ DO
    CASE DEFAULT
       WRITE(LUPRI,'(4X,A40)') WORD     
    END SELECT
-   READ (LUINFO, '(A80)') WORD
+   READ (LUINFO, '(A120)') WORD
    WRITE(LUPRI,'(4X,A40)') WORD     
-   READ (LUINFO, '(A80)') WORD
+   READ (LUINFO, '(A120)') WORD
    WRITE(LUPRI,'(4X,A40)') WORD     
    EXIT
 ENDDO
 
-READ (LUINFO, '(a80)') WORD
+READ (LUINFO, '(a120)') WORD
 ! Number of different atom types
 IPOS = INDEX(WORD,'Ato')
 IF (IPOS .NE. 0) THEN
-   IPOS2 = INDEX(WORD(IPOS:80),'=')
+   IPOS2 = INDEX(WORD(IPOS:120),'=')
    IF (IPOS2 .EQ. 0 .OR. (IPOS2 .GT. 10)) THEN
       WRITE (LUPRI,'(4X,A50)') 'Incorrect input for # atomtypes'
       WRITE (LUPRI,'(4X,A50)') 'Format is "Atomtypes=?"'
       CALL LSQUIT('Incorrect input for # atomtypes',lupri)
    ELSE
-      READ (WORD((IPOS+IPOS2):80),*) Atomtypes
+      READ (WORD((IPOS+IPOS2):120),*) Atomtypes
    ENDIF
 
    IF (Atomtypes.EQ. 0) THEN
@@ -467,11 +472,11 @@ ELSE
    ENDIF
 ENDIF
 
-   WRITE(LUPRI,'(4X,A60)') WORD
+   WRITE(LUPRI,'(4X,A120)') WORD
    
    DO I=1,Atomtypes
       
-      READ (LUINFO, '(a80)') WORD
+      READ (LUINFO, '(a120)') WORD
       IPOS = INDEX(WORD,'Ato')
       IF (IPOS .NE. 0) THEN
          IPOS2 = INDEX(WORD(IPOS:),'=')
@@ -491,10 +496,10 @@ ENDIF
             CALL LSQUIT('Error in determining the number of atoms',lupri)
          ENDIF
       ENDIF
-      WRITE(LUPRI,'(4X,A60)')  WORD
+      WRITE(LUPRI,'(4X,A120)')  WORD
       DO J=1,nAtoms
-         READ (LUINFO, '(a80)') WORD
-         WRITE(LUPRI,'(4X,A60)') WORD
+         READ (LUINFO, '(a120)') WORD
+         WRITE(LUPRI,'(4X,A120)') WORD
       ENDDO
    ENDDO
    
@@ -520,7 +525,7 @@ integer            :: LUPRI
 !> the printlevel integer, determining how much output should be generated
 integer            :: IPRINT
 !
-integer            :: IAO,I
+integer            :: IAO,I,iB
 CHARACTER(len=9)   :: BASISLABEL
 integer,pointer :: FullAtomList(:)
 
@@ -575,12 +580,20 @@ IF(IPRINT .GT. 0)THEN
    enddo
 ENDIF
 
+do iB=nBasisBasParam,1,-1
+   IF(lsfull%INPUT%BASIS%WBASIS(IB))THEN
+      CALL DETERMINE_NBAST(FRAGMENT%INPUT%MOLECULE,FRAGMENT%INPUT%BASIS%BINFO(iB),&
+           & FRAGMENT%input%dalton%DoSpherical,.FALSE.)
+   ENDIF
+enddo
+
 CALL typedef_init_setting(FRAGMENT%setting)
 CALL typedef_set_default_setting(FRAGMENT%SETTING,FRAGMENT%INPUT)
 IF(FRAGMENT%SETTING%IntegralTransformGC)THEN
    CALL LSQUIT('IntegralTransformGC true in build_AtomSpecfragmentlsitem',-1)
 ENDIF
 FRAGMENT%SETTING%IntegralTransformGC =.FALSE.
+
 
 ! Set setting communicator to be local group communicator
 #ifdef VAR_MPI
@@ -592,6 +605,9 @@ fragment%setting%comm = 0
 fragment%setting%node = 0
 fragment%setting%numnodes = 1
 #endif
+!This is by far the most secure way to ensure that the proper 
+!screening matrices are used throughout
+fragment%setting%scheme%reCalcGab = .TRUE.
 END SUBROUTINE build_AtomSpecfragmentlsitem
 
 !> \brief build a lsitem as a fragment of a full lsitem, used in DEC
@@ -704,6 +720,9 @@ fragmentlsitem%setting%node = 0
 fragmentlsitem%setting%numnodes = 1
 #endif
 
+!This is by far the most secure way to ensure that the proper 
+!screening matrices are used throughout
+fragmentlsitem%setting%scheme%reCalcGab = .TRUE.
 END SUBROUTINE build_ccfragmentlsitem
 
 SUBROUTINE BuildNewBasInfoStructure(LSFULL,FRAGMENTLSITEM,fragment,&

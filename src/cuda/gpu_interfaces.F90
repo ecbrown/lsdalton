@@ -87,6 +87,18 @@ module gpu_interfaces
       integer (C_INT), value :: n, incx, incy
     end function cublasDcopy_v2
 
+    !> Purpose: cublasDscal_v2
+    !> Author:  Thomas Kjaergaard
+    !> Date:    Jan 2016
+    integer (C_INT) function cublasDscal_v2(handle,n,alpha,Y,incy) bind(C,name="cublasDscal_v2")
+      use iso_c_binding
+      implicit none
+      type (C_PTR), value :: handle
+      type (C_PTR), value :: y
+      integer (C_INT), value :: n, incy
+      real (C_DOUBLE) :: alpha
+    end function cublasDscal_v2
+
     ! cublasDdot_v2
     integer (C_INT) function cublasDdot_v2(handle,n,A,incA,B,incB,res) bind(C,name="cublasDdot_v2")
       use iso_c_binding
@@ -432,6 +444,61 @@ contains
        call dcopy(n,x,incx,y,incy)
 #endif
   end subroutine ls_dcopy_acc
+
+  !> Purpose: gpu wrapper to DSCAL
+  !> Author:  Thomas Kjaergaard
+  !> Date:    Jan 2016
+  subroutine ls_dscal_acc(n,alpha,y,incy,acc_handle,cublas_handle)    
+    use precision
+    use iso_c_binding
+#ifdef VAR_OPENACC
+    use openacc
+#endif
+    implicit none
+    integer, intent(in) :: n,incy
+    real(realk), intent(in) :: alpha
+    real(realk), intent(inout), target :: y(n)
+#ifdef VAR_OPENACC
+    integer(kind=acc_handle_kind), intent(in) :: acc_handle
+#else
+    integer, intent(in) :: acc_handle
+#endif
+    type(c_ptr), intent(in) :: cublas_handle ! NOTE: To use cublas, make sure you've called cublasCreate_v2 beforehand!!!
+    integer*4 :: stat
+    logical :: async
+    real(realk) :: FLOPonGPU
+
+#ifdef VAR_OPENACC
+       async = .false.
+       if (acc_handle .ne. acc_async_sync) async = .true.
+
+#if defined(VAR_CRAY) && !defined(VAR_CUBLAS)
+
+       if (async) then
+!$acc host_data use_device(y)
+          call dscal_acc_openacc_async(acc_handle,n,alpha,y,incy)
+!$acc end host_data
+       else
+!$acc host_data use_device(y)
+          call dscal_acc(n,alpha,y,incy)
+!$acc end host_data
+       endif
+
+#elif defined(VAR_CUBLAS)
+
+!$acc host_data use_device(y)
+       stat = cublasDscal_v2(cublas_handle,int(n,kind=4),alpha,c_loc(y),int(incy,kind=4))
+!$acc end host_data
+
+#endif
+       !Add FLOPS to FLOP accounting
+       FLOPonGPU = 2*n
+       call AddFLOP_FLOPonGPUaccouting(FLOPonGPU)
+#else
+       ! call ordinary cpu dgemm
+       call dscal(n,alpha,y,incy)
+#endif
+  end subroutine ls_dscal_acc
 
   subroutine ls_ddot_acc(n,a,inca,b,incb,res,acc_handle,cublas_handle)
 

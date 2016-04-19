@@ -32,7 +32,7 @@ module scfloop_module
   use arh_debugging!, only: debug_diag_full_hessian
   use infpar_module
   private 
-  public :: scfloop, scf_afterplay
+  public :: scfloop, scf_afterplay, scf_init, scf_shutdown, get_fock
 CONTAINS
 !> \brief Contains the main SCF loop for LSDALTON
 !> \author T. Kjaergaard, S. Reine
@@ -58,7 +58,7 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
    real(realk)                     :: gradnrm, hessian_eigenval, ehomo, elumo
    integer                         :: iteration, matmul1, matmul2, matmultot
    integer                         :: number_atoms, queuesize,nnz,denslun,ndmat
-   integer                         :: ndmat2
+   integer                         :: istart,ndmat2
    REAL                            :: tstart, tend, t0, MFLOPS, norm
    logical                         :: energy_converged
    logical     :: file_exists 
@@ -77,7 +77,9 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
    OnMaster=.true.
    NotLastSCFLevel = config%integral%LOW_ACCURACY_START
    gradalloc = .FALSE.
+
    CALL LSTIMER('START',TSTR,TEN,config%LUPRI)
+   
    !INITIALISE SCF CYCLE THINGS 
    nbast = H1%nrow
    acceptratio = config%av%cfg_settings(config%av%CFG_set_type)%min_density_overlap
@@ -120,13 +122,14 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
    ENDIF
    config%solver%OAO_gradnrm_exist=.false. ! reset
    gradnrm = 10000.0E0_realk
-      
+   
 !
 ! SCF iterations
 !
    DO iteration = 1, config%opt%cfg_max_linscf_iterations
       CALL LSTIMER('START ',t1,t2,config%lupri)
-!     Incremental scheme set for the density-fitting gradient contribution. /SR 2010-10-19
+      !Incremental scheme set for the density-fitting gradient contribution. 
+      !/SR 2010-10-19
       incremental = config%opt%cfg_incremental .AND. iteration.NE. 1
       call II_setIncremental(ls%setting%scheme,incremental)
       !WRITE(config%LUPRI,'("** Get Fock matrix number ",i3)') iteration
@@ -137,6 +140,19 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
          cs00 = ls%setting%scheme%DFT%CS00
          ls%setting%scheme%DFT%CS00 = .FALSE.
          CALL get_fock(config, fifoqueue, queue, iteration,D,H1,F,ndmat,E,ls)         
+         !debug wannier
+         !if (F(1)%nrow >=7) then
+         !   write (*,*) 'Fmat section'
+         !   call mat_print(F(1),F(1)%nrow/2-2,F(1)%nrow/2+4,F(1)%nrow/2-2,F(1)%nrow/2+4,6)
+         !   write (*,*) 'H1mat'
+         !   call mat_print(H1,H1%nrow/2-2,H1%nrow/2+4,H1%nrow/2-2,H1%nrow/2+4,6)
+         !else
+         !   write (*,*) 'Fmat'
+         !   call mat_print(F(1),1,F(1)%nrow,1,F(1)%ncol,6)
+         !   write (*,*) 'H1mat'
+         !   call mat_print(H1,1,H1%nrow,1,H1%ncol,6)
+         !endif
+         !debug wannier
          ls%setting%scheme%DALINK = dalink     !Turn DaLink back on, if requested:
          ls%setting%scheme%DFT%CS00 = CS00
       else
@@ -151,58 +167,6 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
                call lsquit('Crash SCF calculation due to keyword .CRASHCALC',config%lupri)
             ENDIF
          endif
- !        ! START DEBUG: PATRICK
- !         call mat_init(Dtest,D(1)%nrow,D(1)%ncol)
- !         call mat_assign(Dtest,D(1))
-
- !        h=1E-5_realk
- !         dalink = ls%setting%scheme%DALINK
- !         ls%setting%scheme%DALINK = .false.
- !         cs00 = ls%setting%scheme%DFT%CS00
- !         ls%setting%scheme%DFT%CS00 = .FALSE.
- !         D(1)%elms(1)= D(1)%elms(1)-h
- !      WRITE(config%LUPRI,*) "** DEBUG ADMM - PRINT DENSITY MAT for D(1,1)min"
- !        call mat_print(D(1),1,D(1)%nrow,1,D(1)%ncol,config%lupri)
- !         CALL get_fock(config, fifoqueue, queue, iteration,D,H1,F,ndmat,E,ls)         
- !         call mat_assign(D(1),Dtest)
- !         ls%setting%scheme%DALINK = dalink     !Turn DaLink back on, if requested:
- !         ls%setting%scheme%DFT%CS00 = CS00
- !      write(config%lupri,*) "** DEBUG ADMM - PRINT ENERGY for D(1,1)min"
- !      write(config%lupri,*) "Emin", E(1)
- !      WRITE(config%LUPRI,*) "** DEBUG ADMM - PRINT FOCK MAT for D(1,1)min"
- !        call mat_print(F(1),1,F(1)%nrow,1,F(1)%ncol,config%lupri)
-
-
- !         dalink = ls%setting%scheme%DALINK
- !         ls%setting%scheme%DALINK = .false.
- !         cs00 = ls%setting%scheme%DFT%CS00
- !         ls%setting%scheme%DFT%CS00 = .FALSE.
- !         D(1)%elms(1)= D(1)%elms(1)+1E0_realk*h
- !         CALL get_fock(config, fifoqueue, queue, iteration,D,H1,F,ndmat,E,ls)         
- !         call mat_assign(D(1),Dtest)
- !         ls%setting%scheme%DALINK = dalink     !Turn DaLink back on, if requested:
- !         ls%setting%scheme%DFT%CS00 = CS00
- !      write(config%lupri,*) "** DEBUG ADMM - PRINT ENERGY for D(1,1)max"
- !      write(config%lupri,*) "Emax",E(1)
- !      WRITE(config%LUPRI,*) "** DEBUG ADMM - PRINT DENSITY MAT for D(1,1)max"
- !        call mat_print(D(1),1,D(1)%nrow,1,D(1)%ncol,config%lupri)
- !      WRITE(config%LUPRI,*) "** DEBUG ADMM - PRINT FOCK MAT for D(1,1)max"
- !        call mat_print(F(1),1,F(1)%nrow,1,F(1)%ncol,config%lupri)
-
- !  ! back to original density
- !         CALL get_fock(config, fifoqueue, queue, iteration,D,H1,F,ndmat,E,ls)
-
- !      write(config%lupri,*) "** DEBUG ADMM - PRINT ENERGY for D0"
- !      write(config%lupri,*) "Eexact",E(1)
- !      WRITE(config%LUPRI,*) "** DEBUG ADMM - PRINT DENSITY MAT for D0"
- !        call mat_print(D(1),1,D(1)%nrow,1,D(1)%ncol,config%lupri)
- !      WRITE(config%LUPRI,*) "** DEBUG ADMM - PRINT FOCK MAT for D0"
- !        call mat_print(F(1),1,F(1)%nrow,1,F(1)%ncol,config%lupri)
-
- !         call mat_free(Dtest)
- ! call lsquit('Stop SCF after first iteration for DEBUGGING ADMM',-1)
- !        ! END  DEBUG: PATRICK
-
          CALL get_fock(config, fifoqueue, queue, iteration,D,H1,F,ndmat,E,ls)
       endif
       CALL LSTIMER('FCK_FO ',TIMSTR,TIMEND,config%LUPRI)
@@ -276,7 +240,9 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
          ENDIF
       ENDIF
    END DO
+
    CALL LSTIMER('SCF iterations',TSTR,TEN,config%LUPRI,ForcePrint)
+
    IF(gradalloc)THEN
       call mat_free(grad)
    ENDIF
@@ -287,6 +253,7 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
 
    config%solver%set_do_2nd_order = .false.
    call mat_no_of_matmuls(matmultot)
+
    write(config%lupri,*)
    WRITE(config%LUPRI,'(4X,A,I10)') "Total no. of matmuls in SCF optimization: ",matmultot
    call scf_afterplay(config,H1,S,D(1),E(1),F(1))
@@ -295,14 +262,12 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
       config%solver%set_do_2nd_order = config%solver%cfg_do_2nd_order
    endif
 !
-! FREE SCF OPTIMIZATION STUFF (USEUALLY DONE AFTER SCF_AFTERPLAY)
-!
-  config%solver%OAO_gradnrm_exist=.false. ! reset
+   ! FREE SCF OPTIMIZATION STUFF (USUALLY DONE AFTER SCF_AFTERPLAY)
+   config%solver%OAO_gradnrm_exist=.false. ! reset
  
   call DOPT_get_density_SHUTDOWN(config%diag)
   if (config%opt%cfg_density_method == config%opt%cfg_f2d_arh) then
      call modfifo_free(fifoqueue)
-  !endif
   else
      call queue_free(config%av,queue)
   endif
@@ -319,12 +284,117 @@ nullify(config%davidSCF%arh)
 nullify(config%davidSCF%decomp)
 !should this not be deallocated?
 nullify(config%davidSCF%fifoqueue)
-
+!   call scf_shutdown(config,fifoqueue,queue)
+   
 IF(config%GIMIC)THEN
    call DumpMatrixToDiskGIMIC(ls,D(1),'CAODENS')
 ENDIF
 
 END SUBROUTINE scfloop
+
+!> \brief Initialisation of the SCF loop
+subroutine scf_init(H1,F,D,S,E,gradnrm,ls,config,fifoqueue,queue,istart,&
+     & tstr,ten,timstr,timend)
+  implicit none
+  type(matrix),intent(in)         :: H1
+  type(matrix),intent(inout)      :: D(1), F(1), S
+  type(configItem),intent(inout)  :: config
+  type(lsitem)                    :: ls
+  real(realk)                     :: E(1)
+  real(realk)                     :: tstr,ten,timstr,timend
+  TYPE(util_HistoryStore)         :: queue
+  TYPE(modFIFO),target            :: fifoqueue
+  integer                         :: istart
+
+  integer      :: nbast,nnz,ndmat2,iteration,matmul1,matmul2,ndmat
+  integer      :: queuesize
+  logical      :: gradalloc,dalink,cs00,incremental
+  real(realk)  :: acceptratio, limitratio,gradnrm,gradnrm2,E2(2)
+  type(matrix) :: D2(2),F2(2),grad,grad2,tmpgrad
+
+  ndmat = 1
+  !OnMaster=.true.
+  !NotLastSCFLevel = config%integral%LOW_ACCURACY_START
+  gradalloc = .FALSE.
+
+  CALL LSTIMER('START',TSTR,TEN,config%LUPRI)
+
+  !INITIALISE SCF CYCLE THINGS 
+  nbast = H1%nrow
+  acceptratio = config%av%cfg_settings(config%av%CFG_set_type)%min_density_overlap
+  limitratio = config%av%cfg_settings(config%av%CFG_set_type)%max_dorth_ratio
+  call DOPT_get_density_init(nbast,acceptratio,limitratio,config%diag)
+  !call direct_dens_init
+  if (config%opt%cfg_density_method == config%opt%cfg_f2d_arh) then
+     queuesize = config%av%cfg_settings(config%av%cfg_set_type)%max_history_size
+     !FIXME: this queue cannot be put on disk, get_from_modFIFO_disk won't work! 
+     call modfifo_init(fifoqueue,queuesize,nbast,nbast,.false.)
+  else
+     call queue_init(config%av,queue)
+  endif
+   !if (DEBUG_DCHANGE) call debug_dchange_init
+
+  call scf_stats_init(config%opt)
+  IF(config%INFO_SPARSITY)THEN
+     call mat_report_sparsity(S,'S    ',nnz,config%lupri)
+     call mat_report_sparsity(D(1),'AO D ',nnz,config%lupri)
+  ENDIF
+     ! call mat_report_sparsity(F,'AO F ',nnz,config%lupri) not build yet
+  write(config%lupri,'(4X,A,ES16.8)')'Relative convergence threshold for solver:', config%solver%cfg_micro_thresh
+  WRITE(config%lupri,'(4X,A,ES16.8)')'SCF Convergence criteria for gradient norm:',config%opt%set_convergence_threshold
+   
+  CALL LSTIMER('INIT SCF',TSTR,TEN,config%LUPRI)
+
+  ! attach pointers for RedSpaceItem to make use of davidson solver possible
+  if (.not. config%solver%set_arhterms) then
+     write(config%lupri,*) ' ARH PART OF LINEAR TRANSFORMATIONS IS TURNED OFF '
+  end if
+  nullify(config%davidSCF%fifoqueue)
+  config%davidSCF%arh => config%solver
+  config%davidSCF%decomp => config%decomp
+  config%davidSCF%fifoqueue => fifoqueue
+  config%davidSCF%lupri = config%lupri
+  config%davidSCF%stepsize=config%davidSCF%max_stepsize
+  config%davidSCF%arh_linesearch=config%davidSCF%arh_inp_linesearch
+  config%davidSCF%arh_extravec=config%davidSCF%arh_inp_extravec
+
+  IF(config%opt%cfg_saveF0andD0)THEN
+     call ks_init_linesearch_fock(nbast)
+  ENDIF
+  config%solver%OAO_gradnrm_exist=.false. ! reset
+  gradnrm = 10000.0E0_realk
+
+end subroutine scf_init
+
+
+!> \brief Free SCF optimization stuff
+!>
+!> \param config Contains all info about configuration/settings for SCF calculation
+!> \param fifoqueue Contains Fock/KS and density matrices from previous SCF iterations (if ARH)
+!> \param queue Contains Fock/KS and density matrices from previous SCF iterations (if DIIS)
+subroutine scf_shutdown(config,fifoqueue,queue)
+  implicit none
+  type(configItem),intent(inout)         :: config
+  type(modFIFO), intent(inout)           :: fifoqueue
+  type(util_HistoryStore), intent(inout) :: queue
+  
+  config%solver%OAO_gradnrm_exist=.false. ! reset
+ 
+  call DOPT_get_density_SHUTDOWN(config%diag)
+  if (config%opt%cfg_density_method == config%opt%cfg_f2d_arh) then
+     call modfifo_free(fifoqueue)
+  else
+     call queue_free(config%av,queue)
+  endif
+  call scf_stats_shutdown
+
+nullify(config%davidSCF%arh)
+nullify(config%davidSCF%decomp)
+!should this not be deallocated?
+nullify(config%davidSCF%fifoqueue)
+
+end subroutine scf_shutdown
+
 
 !> \brief Dump the Density matrix to disk
 !> \author Thomas Kjaergaard
@@ -399,13 +469,16 @@ subroutine get_fock(config,fifoqueue,queue,iteration,D,H1,F,ndmat,Etotal,ls)
    real(realk), INTENT(OUT)               :: Etotal(ndmat)
    !> Contains settings for integral code
    type(lsitem),intent(inout)             :: ls
+
    type(matrix)                :: wrk
    integer :: queue_lu, ndim
    logical, external :: do_dft
    integer :: previous
    real(realk) :: r  ! ratio for quadraticity of trust region
+
    ls%setting%scheme%DFT%CS00eHOMO = config%diag%eHOMO
    ndim = F(1)%nrow
+
    if (config%diag%cfg_no_confs_checked_in_rh) then 
       if (config%opt%cfg_queue_on_disk) then
          !Possibility to dump queue to disk while contruction Fock matrix for saving memory

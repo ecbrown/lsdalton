@@ -24,7 +24,7 @@ module optimlocMOD
   use ARHmodule
 
 private
-public :: optimloc
+public :: optimloc,wannier_localization_drv
 CONTAINS
   subroutine optimloc(CMO,nocc,m,ls,CFG)
     implicit none
@@ -51,6 +51,7 @@ CONTAINS
 
     !Compute OrbLoc%SU needed for localization
     if (CFG%PM) then
+       if (nbas/=nMO) call lsquit("nbas /= nMO not supported yet for Pepek Mezey",ls%lupri)
        call mat_init(CFG%PM_input%SU,nbas,nbas)
        call get_correct_S(CFG,ls,nbas)
        CFG%PM_input%CMO => CMO
@@ -66,7 +67,7 @@ CONTAINS
 
 
     if (CFG%orbspread)  call orbspread_propint(CFG%orbspread_inp,ls)
-    if (CFG%PFM)   call kurt_initAO(CFG%PFM_input,ls,cmo%ncol)
+    if (CFG%PFM)   call kurt_initAO(CFG%PFM_input,ls,nbas)
 
 
     write(ls%lupri,'(4X,a)') '  %LOC%  '
@@ -75,11 +76,13 @@ CONTAINS
     CFG%PFM_input%m=m(1)
     CFG%offset = 1
     call localization(CMO,m(1),ncore,nbas,ls,CFG,.true.)
+
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     write(ls%lupri,'(4X,a,i5,a)') '  %LOC% *******  LOCALIZE ',nval,' VALENCE ORBITALS ******'
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     CFG%offset = ncore+1
     call localization(CMO,m(1),nval,nbas,ls,CFG,.false.)
+
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     write(ls%lupri,'(4X,a,i5,a)') '  %LOC% *******  LOCALIZE ',nvirt,' VIRTUAL ORBITALS ******'
     write(ls%lupri,'(4X,a)') '  %LOC%  '
@@ -115,6 +118,34 @@ CONTAINS
 
   end subroutine optimloc
 
+  subroutine wannier_localization_drv(CMO,m,CFG,lupri)
+    implicit none
+    
+    type(RedSpaceItem)    :: CFG
+    type(Matrix), target  :: CMO
+    integer               :: lupri
+    integer, intent(in)   :: m
+    integer               :: nMO
+    real(realk)           :: TIMSTR,TIMEND
+    logical :: ForcePrint
+
+    ForcePrint =  .TRUE.
+    CALL LSTIMER('START ',TIMSTR,TIMEND,lupri)
+
+    !initializations
+    nMO = CMO%ncol     ! make it possible to have nMO/=nbas for SNOOP
+    CFG%lupri = lupri
+
+    if (nMO > 1) then
+       call loc_wannier(CFG,CMO,m,nMO)
+    else
+       write(lupri,'(a)') ' Number of orbitals too small to localize (0 or 1)'
+    endif
+
+
+    CALL LSTIMER('Orbital Localization',TIMSTR,TIMEND,lupri,ForcePrint)
+
+  end subroutine wannier_localization_drv
 !>  calls localization with appropriate dimension and check for problems
 !> \author Ida-Marie Hoeyvik
 !> \date 2014

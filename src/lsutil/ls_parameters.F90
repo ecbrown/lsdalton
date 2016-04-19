@@ -95,7 +95,6 @@ MODULE lsparameters
   integer,parameter :: QUITMOREJOBS                 = 27
   integer,parameter :: QUITNOMOREJOBS               = 28
   integer,parameter :: LSMPITEST                    = 29
-  integer,parameter :: PDMA4SLV_void                = 30
   integer,parameter :: PDMA4SLV                     = 31
   integer,parameter :: LSMPI_IIDFTKSME              = 32
   integer,parameter :: CCSDPTSLAVE_INFO             = 33
@@ -139,7 +138,9 @@ MODULE lsparameters
   integer,parameter :: SET_FORCE_CRASH              = 71
   integer,parameter :: LAOMP2FULL                   = 72
   integer,parameter :: RIMP2INAMPAR                 = 73
-
+  integer,parameter :: EARLYBACKGROUNDBUFFER        = 74
+  integer,parameter :: CCSD_MULT_PAR                = 75
+  integer,parameter :: DEBUGMPIALLOC                = 76
 ! s
   integer,parameter :: SymFromTriangularPostprocess=1
   integer,parameter :: SymmetricPostprocess=2

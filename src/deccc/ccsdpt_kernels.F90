@@ -267,8 +267,8 @@ contains
 
 #endif
 
-    total_num_tiles_1 = vvvo%ntiles
-    total_num_tiles_2 = ccsd_doubles%ntiles
+    total_num_tiles_1 = tensor_get_nti(vvvo)
+    total_num_tiles_2 = tensor_get_nti(ccsd_doubles)
     if (total_num_tiles_1 .ne. total_num_tiles_2) call lsquit('total_num_tiles_1 .ne. total_num_tiles_2 (ijk)',DECinfo%output) 
     total_num_tiles = total_num_tiles_1
     dim_ts = int(nocc / tile_size)
@@ -377,9 +377,9 @@ contains
           i_pos = (i_tile-1)*tile_size+1
           j_pos = (j_tile-1)*tile_size+1
 
-          call get_tile_dim(nelms,vvvo,i_tile)
+          nelms = tensor_get_actd(vvvo,i_tile)
           tile_size_tmp_i = int(nelms/nvirt**3)
-          call get_tile_dim(nelms,vvvo,j_tile)
+          nelms = tensor_get_actd(vvvo,j_tile)
           tile_size_tmp_j = int(nelms/nvirt**3)
 
           if((DECinfo%PL .gt. 2) .and. (ij_comp .gt. 0)) &
@@ -433,12 +433,12 @@ contains
    
           else
    
-             if(vvvo%lock_set(i_tile)) call tensor_unlock_win(vvvo,i_tile)
-             if(vvvo%lock_set(j_tile)) call tensor_unlock_win(vvvo,j_tile)
-             if(ccsd_doubles%lock_set(i_tile)) call tensor_unlock_win(ccsd_doubles,i_tile)
-             if(ccsd_doubles%lock_set(j_tile)) call tensor_unlock_win(ccsd_doubles,j_tile)
-             if(vvoo%lock_set(ij)) call tensor_unlock_win(vvoo,ij)
-             if(vvoo%lock_set(ji)) call tensor_unlock_win(vvoo,ji)
+             if(tensor_get_win_locked(vvvo,i_tile)) call tensor_unlock_win(vvvo,i_tile)
+             if(tensor_get_win_locked(vvvo,j_tile)) call tensor_unlock_win(vvvo,j_tile)
+             if(tensor_get_win_locked(ccsd_doubles,i_tile)) call tensor_unlock_win(ccsd_doubles,i_tile)
+             if(tensor_get_win_locked(ccsd_doubles,j_tile)) call tensor_unlock_win(ccsd_doubles,j_tile)
+             if(tensor_get_win_locked(vvoo,ij)) call tensor_unlock_win(vvoo,ij)
+             if(tensor_get_win_locked(vvoo,ji)) call tensor_unlock_win(vvoo,ji)
    
           endif
 #endif
@@ -453,7 +453,7 @@ contains
 
              k_pos = (k_tile-1)*tile_size+1
 
-             call get_tile_dim(nelms,vvvo,k_tile)
+             nelms = tensor_get_actd(vvvo,k_tile)
              tile_size_tmp_k = int(nelms/((i8*nvirt)*(i8*nvirt**2)))
 
              !FIND k in buffer
@@ -504,12 +504,12 @@ contains
  
              else
   
-                if(vvvo%lock_set(k_tile)) call tensor_unlock_win(vvvo,k_tile)
-                if(ccsd_doubles%lock_set(k_tile)) call tensor_unlock_win(ccsd_doubles,k_tile)   
-                if(vvoo%lock_set(ik)) call tensor_unlock_win(vvoo,ik)
-                if(vvoo%lock_set(ki)) call tensor_unlock_win(vvoo,ki)
-                if(vvoo%lock_set(jk)) call tensor_unlock_win(vvoo,jk)
-                if(vvoo%lock_set(kj)) call tensor_unlock_win(vvoo,kj)
+                if(tensor_get_win_locked(vvvo,k_tile)) call tensor_unlock_win(vvvo,k_tile)
+                if(tensor_get_win_locked(ccsd_doubles,k_tile)) call tensor_unlock_win(ccsd_doubles,k_tile)   
+                if(tensor_get_win_locked(vvoo,ik)) call tensor_unlock_win(vvoo,ik)
+                if(tensor_get_win_locked(vvoo,ki)) call tensor_unlock_win(vvoo,ki)
+                if(tensor_get_win_locked(vvoo,jk)) call tensor_unlock_win(vvoo,jk)
+                if(tensor_get_win_locked(vvoo,kj)) call tensor_unlock_win(vvoo,kj)
 
              endif
 #endif
@@ -1779,8 +1779,8 @@ contains
 
 #endif
 
-    total_num_tiles_1 = vovv%ntiles
-    total_num_tiles_2 = ccsd_doubles%ntiles
+    total_num_tiles_1 = tensor_get_nti(vovv)
+    total_num_tiles_2 = tensor_get_nti(ccsd_doubles)
     if (total_num_tiles_1 .ne. total_num_tiles_2) call lsquit('total_num_tiles_1 .ne. total_num_tiles_2 (abc)',DECinfo%output) 
     total_num_tiles = total_num_tiles_1
     dim_ts = int(nvirt / tile_size)
@@ -1840,9 +1840,9 @@ contains
           a_pos = (a_tile-1)*tile_size+1
           b_pos = (b_tile-1)*tile_size+1
 
-          call get_tile_dim(nelms,vovv,a_tile)
+          nelms = tensor_get_actd(vovv,a_tile)
           tile_size_tmp_a = int(nelms/(nocc*nvirt**2))
-          call get_tile_dim(nelms,vovv,b_tile)
+          nelms = tensor_get_actd(vovv,b_tile)
           tile_size_tmp_b = int(nelms/(nocc*nvirt**2))
 
           !FIND a and b in buffer
@@ -1892,12 +1892,12 @@ contains
    
           else
    
-             if(vovv%lock_set(a_tile)) call tensor_unlock_win(vovv,a_tile)
-             if(vovv%lock_set(b_tile)) call tensor_unlock_win(vovv,b_tile)
-             if(ccsd_doubles%lock_set(a_tile)) call tensor_unlock_win(ccsd_doubles,a_tile)
-             if(ccsd_doubles%lock_set(b_tile)) call tensor_unlock_win(ccsd_doubles,b_tile)
-             if(oovv%lock_set(ab)) call tensor_unlock_win(oovv,ab)
-             if(oovv%lock_set(ba)) call tensor_unlock_win(oovv,ba)
+             if(tensor_get_win_locked(vovv,a_tile)) call tensor_unlock_win(vovv,a_tile)
+             if(tensor_get_win_locked(vovv,b_tile)) call tensor_unlock_win(vovv,b_tile)
+             if(tensor_get_win_locked(ccsd_doubles,a_tile)) call tensor_unlock_win(ccsd_doubles,a_tile)
+             if(tensor_get_win_locked(ccsd_doubles,b_tile)) call tensor_unlock_win(ccsd_doubles,b_tile)
+             if(tensor_get_win_locked(oovv,ab)) call tensor_unlock_win(oovv,ab)
+             if(tensor_get_win_locked(oovv,ba)) call tensor_unlock_win(oovv,ba)
    
           endif
 #endif
@@ -1915,7 +1915,7 @@ contains
 
              c_pos = (c_tile-1)*tile_size+1
 
-             call get_tile_dim(nelms,vovv,c_tile)
+             nelms = tensor_get_actd(vovv,c_tile)
              tile_size_tmp_c = int(nelms/(nocc*nvirt**2))
 
              !FIND c in buffer
@@ -1966,12 +1966,12 @@ contains
  
              else
   
-                if(vovv%lock_set(c_tile)) call tensor_unlock_win(vovv,c_tile)
-                if(ccsd_doubles%lock_set(c_tile)) call tensor_unlock_win(ccsd_doubles,c_tile)   
-                if(oovv%lock_set(ac)) call tensor_unlock_win(oovv,ac)
-                if(oovv%lock_set(ca)) call tensor_unlock_win(oovv,ca)
-                if(oovv%lock_set(bc)) call tensor_unlock_win(oovv,bc)
-                if(oovv%lock_set(cb)) call tensor_unlock_win(oovv,cb)
+                if(tensor_get_win_locked(vovv,c_tile)) call tensor_unlock_win(vovv,c_tile)
+                if(tensor_get_win_locked(ccsd_doubles,c_tile)) call tensor_unlock_win(ccsd_doubles,c_tile)   
+                if(tensor_get_win_locked(oovv,ac)) call tensor_unlock_win(oovv,ac)
+                if(tensor_get_win_locked(oovv,ca)) call tensor_unlock_win(oovv,ca)
+                if(tensor_get_win_locked(oovv,bc)) call tensor_unlock_win(oovv,bc)
+                if(tensor_get_win_locked(oovv,cb)) call tensor_unlock_win(oovv,cb)
 
              endif
 #endif
@@ -2719,13 +2719,13 @@ contains
 
 #endif
 
-!!$acc enter data create(trip_tmp,trip_ampl)&
-!!$acc& copyin(eivalocc,ccsdpt_singles,e4) if(full_no_frags)
-!!
-!!$acc enter data create(trip_tmp,trip_ampl)&
-!!$acc& copyin(eivalocc,ccsdpt_singles) if(.not. full_no_frags)
+!$acc enter data create(trip_tmp,trip_ampl,tmp_res_e5)&
+!$acc& copyin(eivalocc,t1_ptr,e4,e5) if(full_no_frags)
 !
-!!$acc wait
+!$acc enter data create(trip_tmp,trip_ampl)&
+!$acc& copyin(eivalocc,ccsdpt_singles) if(.not. full_no_frags)
+
+!$acc wait
 
     do a = 2,nvirt ! a == b == c == 1 gives zero contribution
 
@@ -2736,10 +2736,7 @@ contains
                        & oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
                        & ccsd_doubles,ooov,vovv,oovv,async_id,num_ids,1)
 
-!!$acc enter data copyin(ccsd_doubles(:,:,:,a),&
-!!$acc& ooov(:,:,:,a)) async(async_id(1))
-!
-!!$acc enter data copyin(ccsdpt_doubles(:,:,:,a)) async(async_id(3)) if(.not. full_no_frags)
+!$acc enter data copyin(ccsdpt_doubles(:,:,:,a)) async(async_id(3)) if(.not. full_no_frags)
 
        do b=1,a
 
@@ -2750,14 +2747,7 @@ contains
                           & oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
                           & ccsd_doubles,ooov,vovv,oovv,async_id,num_ids,2)
 
-!!$acc enter data copyin(ccsd_doubles(:,:,:,b),&
-!!$acc& ooov(:,:,:,b),&
-!!$acc& vovv(:,:,a,b),vovv(:,:,b,a)) async(async_id(1))
-!
-!!$acc enter data copyin(oovv(:,:,a,b),oovv(:,:,b,a)) async(async_id(3)) if(full_no_frags)
-!!
-!!$acc enter data copyin(oovv(:,:,a,b),oovv(:,:,b,a),&
-!!$acc& ccsdpt_doubles(:,:,:,b)) async(async_id(3)) if(.not. full_no_frags)
+!$acc enter data copyin(ccsdpt_doubles(:,:,:,b)) async(async_id(3)) if((.not. full_no_frags) .and. (a .gt. b))
 
           do c=1,b
 
@@ -2775,38 +2765,19 @@ contains
                 ! a == b > c
                 tuple_type = 1
 
-!!$acc enter data copyin(ccsd_doubles(:,:,:,c),&
-!!$acc& ooov(:,:,:,c),&
-!!$acc& vovv(:,:,a,c),vovv(:,:,c,a)) async(async_id(1))
-!
-!!$acc enter data copyin(oovv(:,:,a,c),oovv(:,:,c,a)) async(async_id(3)) if(full_no_frags)
-!!
-!!$acc enter data copyin(oovv(:,:,a,c),oovv(:,:,c,a),&
-!!$acc& ccsdpt_doubles(:,:,:,c)) async(async_id(3)) if(.not. full_no_frags)
+!$acc enter data copyin(ccsdpt_doubles(:,:,:,c)) async(async_id(3)) if(.not. full_no_frags)
 
              else if ((a .gt. b) .and. (b .eq. c)) then
 
                 ! a > b == c
                 tuple_type = 2
 
-!!$acc enter data copyin(vovv(:,:,b,c)) async(async_id(1))
-!
-!!$acc enter data copyin(oovv(:,:,b,c)) async(async_id(3))
-
              else
 
                 ! a > b > c 
                 tuple_type = 3
 
-!!$acc enter data copyin(ccsd_doubles(:,:,:,c),&
-!!$acc& ooov(:,:,:,c),&
-!!$acc& vovv(:,:,a,c),vovv(:,:,c,a),vovv(:,:,b,c),vovv(:,:,c,b)) async(async_id(1))
-!
-!!$acc enter data copyin(oovv(:,:,a,c),oovv(:,:,c,a),oovv(:,:,b,c),oovv(:,:,c,b)) &
-!!$acc& async(async_id(3)) if(full_no_frags)
-!!
-!!$acc enter data copyin(oovv(:,:,a,c),oovv(:,:,c,a),oovv(:,:,b,c),oovv(:,:,c,b),&
-!!$acc& ccsdpt_doubles(:,:,:,c)) async(async_id(3)) if(.not. full_no_frags)
+!$acc enter data copyin(ccsdpt_doubles(:,:,:,c)) async(async_id(3)) if(.not. full_no_frags)
 
              end if
 
@@ -2822,36 +2793,36 @@ contains
 
              case(1)
 
-!!$acc wait(async_id(1),async_id(5)) async(async_id(4))
+!$acc wait(async_id(1),async_id(5)) async(async_id(4))
 
                 call trip_generator_abc_case1(a,c,nocc,nvirt,ccsd_a,ccsd_c,&
                                         & ooov_a,ooov_c,vovv_ab,vovv_ac,vovv_ca,&
                                         & trip_tmp,trip_ampl,async_id,num_ids,cublas_handle)
 
-!!$acc wait(async_id(4)) async(async_id(1))
-!!$acc exit data delete(ccsd_doubles(:,:,:,c),&
-!!$acc& ooov(:,:,:,c),&
-!!$acc& vovv(:,:,a,c),vovv(:,:,c,a)) async(async_id(1)) if(full_no_frags)
-!!
-!!$acc exit data delete(ccsd_doubles(:,:,:,c)) async(async_id(1)) if(.not. full_no_frags)
+!$acc wait(async_id(4)) async(async_id(1))
+!$acc exit data delete(ccsd_c,&
+!$acc& ooov_c,&
+!$acc& vovv_ac,vovv_ca) async(async_id(1)) if(full_no_frags)
+!
+!$acc exit data delete(ccsd_c) async(async_id(1)) if(.not. full_no_frags)
 
                 if (full_no_frags) then
 
-!!$acc wait(async_id(3),async_id(4)) async(async_id(5))
+!$acc wait(async_id(3),async_id(4)) async(async_id(5))
 
                    call ccsdpt_energy_full_abc_case1(a,a,c,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,trip_tmp,&
                                          & oovv_ab,oovv_ac,oovv_ca,&
                                          & e4,e5,tmp_res_e5,t1_ptr(:,a),t1_ptr(:,c),&
                                          & async_id,num_ids,cublas_handle)
 
-!!$acc wait(async_id(5)) async(async_id(3))
-!!$acc exit data delete(oovv(:,:,a,c),oovv(:,:,c,a)) async(async_id(3))
+!$acc wait(async_id(5)) async(async_id(3))
+!$acc exit data delete(oovv_ac,oovv_ca) async(async_id(3))
 
                 else
 
                    call trip_denom_abc(a,a,c,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
 
-!!$acc wait(async_id(3),async_id(4)) async(async_id(5))
+!$acc wait(async_id(3),async_id(4)) async(async_id(5))
 
                    call ccsdpt_driver_abc_case1(a,c,nocc,nvirt,&
                                         & oovv_ab,oovv_ac,oovv_ca,&
@@ -2861,19 +2832,19 @@ contains
                                         & pt_2(:,:,:,a),pt_2(:,:,:,c),&
                                         & trip_tmp,trip_ampl,async_id,num_ids,cublas_handle)
 
-!!$acc wait(async_id(5)) async(async_id(1))
-!!$acc exit data delete(ooov(:,:,:,c),&
-!!$acc& vovv(:,:,a,c),vovv(:,:,c,a)) async(async_id(1))
+!$acc wait(async_id(5)) async(async_id(1))
+!$acc exit data delete(ooov_c,&
+!$acc& vovv_ac,vovv_ca) async(async_id(1))
 !
-!!$acc wait(async_id(5)) async(async_id(3))
-!!$acc exit data delete(oovv(:,:,a,c),oovv(:,:,c,a))&
-!!$acc& copyout(ccsdpt_doubles(:,:,:,c)) async(async_id(3))
+!$acc wait(async_id(5)) async(async_id(3))
+!$acc exit data delete(oovv_ac,oovv_ca)&
+!$acc& copyout(ccsdpt_doubles(:,:,:,c)) async(async_id(3))
 
                 endif
 
              case(2)
 
-!!$acc wait(async_id(1),async_id(5)) async(async_id(4))
+!$acc wait(async_id(1),async_id(5)) async(async_id(4))
 
                 call trip_generator_abc_case2(a,b,nocc,nvirt,ccsd_a,ccsd_b,&
                                         & ooov_a,ooov_b,vovv_ab,vovv_ba,vovv_bc,&
@@ -2881,24 +2852,24 @@ contains
 
                 if (full_no_frags) then
 
-!!$acc wait(async_id(4)) async(async_id(1))
-!!$acc exit data delete(vovv(:,:,b,c)) async(async_id(1))
+!$acc wait(async_id(4)) async(async_id(1))
+!$acc exit data delete(vovv_bc) async(async_id(1))
 !
-!!$acc wait(async_id(3),async_id(4)) async(async_id(5))
+!$acc wait(async_id(3),async_id(4)) async(async_id(5))
 
                    call ccsdpt_energy_full_abc_case2(a,b,b,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,trip_tmp,&
                                          & oovv_ab,oovv_ba,oovv_bc,&
                                          & e4,e5,tmp_res_e5,t1_ptr(:,a),t1_ptr(:,b),&
                                          & async_id,num_ids,cublas_handle)
 
-!!$acc wait(async_id(5)) async(async_id(3))
-!!$acc exit data delete(oovv(:,:,b,c)) async(async_id(3))
+!$acc wait(async_id(5)) async(async_id(3))
+!$acc exit data delete(oovv_bc) async(async_id(3))
 
                 else
 
                    call trip_denom_abc(a,b,b,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
 
-!!$acc wait(async_id(3),async_id(4)) async(async_id(5))
+!$acc wait(async_id(3),async_id(4)) async(async_id(5))
 
                    call ccsdpt_driver_abc_case2(a,b,nocc,nvirt,&
                                         & oovv_ab,oovv_ba,oovv_bc,&
@@ -2908,47 +2879,47 @@ contains
                                         & pt_2(:,:,:,a),pt_2(:,:,:,b),&
                                         & trip_tmp,trip_ampl,async_id,num_ids,cublas_handle)
 
-!!$acc wait(async_id(5)) async(async_id(1))
-!!$acc exit data delete(vovv(:,:,b,c)) async(async_id(1))
+!$acc wait(async_id(5)) async(async_id(1))
+!$acc exit data delete(vovv_bc) async(async_id(1))
 !
-!!$acc wait(async_id(5)) async(async_id(3))
-!!$acc exit data delete(oovv(:,:,b,c)) async(async_id(3))
+!$acc wait(async_id(5)) async(async_id(3))
+!$acc exit data delete(oovv_bc) async(async_id(3))
 
                 endif
 
              case(3)
 
-!!$acc wait(async_id(1),async_id(5)) async(async_id(4))
+!$acc wait(async_id(1),async_id(5)) async(async_id(4))
 
                 call trip_generator_abc_case3(a,b,c,nocc,nvirt,ccsd_a,ccsd_b,ccsd_c,&
                                         & ooov_a,ooov_b,ooov_c,&
                                         & vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb,&
                                         & trip_tmp,trip_ampl,async_id,num_ids,cublas_handle)
 
-!!$acc wait(async_id(4)) async(async_id(1))
-!!$acc exit data delete(ccsd_doubles(:,:,:,c),&
-!!$acc& ooov(:,:,:,c),&
-!!$acc& vovv(:,:,a,c),vovv(:,:,c,a),vovv(:,:,b,c),vovv(:,:,c,b)) async(async_id(1)) if(full_no_frags)
-!!
-!!$acc exit data delete(ccsd_doubles(:,:,:,c)) async(async_id(1)) if(.not. full_no_frags)
+!$acc wait(async_id(4)) async(async_id(1))
+!$acc exit data delete(ccsd_c,&
+!$acc& ooov_c,&
+!$acc& vovv_ac,vovv_ca,vovv_bc,vovv_cb) async(async_id(1)) if(full_no_frags)
+!
+!$acc exit data delete(ccsd_c) async(async_id(1)) if(.not. full_no_frags)
 
                 if (full_no_frags) then
 
-!!$acc wait(async_id(3),async_id(4)) async(async_id(5))
+!$acc wait(async_id(3),async_id(4)) async(async_id(5))
 
                    call ccsdpt_energy_full_abc_case3(a,b,c,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,trip_tmp,&
                                          & oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
                                          & e4,e5,tmp_res_e5,t1_ptr(:,a),t1_ptr(:,b),t1_ptr(:,c),&
                                          & async_id,num_ids,cublas_handle)
 
-!!$acc wait(async_id(5)) async(async_id(3))
-!!$acc exit data delete(oovv(:,:,a,c),oovv(:,:,c,a),oovv(:,:,b,c),oovv(:,:,c,b)) async(async_id(3))
+!$acc wait(async_id(5)) async(async_id(3))
+!$acc exit data delete(oovv_ac,oovv_ca,oovv_bc,oovv_cb) async(async_id(3))
 
                 else
 
                    call trip_denom_abc(a,b,c,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
 
-!!$acc wait(async_id(3),async_id(4)) async(async_id(5))
+!$acc wait(async_id(3),async_id(4)) async(async_id(5))
 
                    call ccsdpt_driver_abc_case3(a,b,c,nocc,nvirt,&
                                         & oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
@@ -2958,13 +2929,13 @@ contains
                                         & pt_2(:,:,:,a),pt_2(:,:,:,b),pt_2(:,:,:,c),&
                                         & trip_tmp,trip_ampl,async_id,num_ids,cublas_handle)
 
-!!$acc wait(async_id(5)) async(async_id(1))
-!!$acc exit data delete(ooov(:,:,:,c),&
-!!$acc& vovv(:,:,a,c),vovv(:,:,c,a),vovv(:,:,b,c),vovv(:,:,c,b)) async(async_id(1))
+!$acc wait(async_id(5)) async(async_id(1))
+!$acc exit data delete(ooov_c,&
+!$acc& vovv_ac,vovv_ca,vovv_bc,vovv_cb) async(async_id(1))
 !
-!!$acc wait(async_id(5)) async(async_id(3))
-!!$acc exit data delete(oovv(:,:,a,c),oovv(:,:,c,a),oovv(:,:,b,c),oovv(:,:,c,b))&
-!!$acc& copyout(ccsdpt_doubles(:,:,:,c)) async(async_id(3))
+!$acc wait(async_id(5)) async(async_id(3))
+!$acc exit data delete(oovv_ac,oovv_ca,oovv_bc,oovv_cb)&
+!$acc& copyout(ccsdpt_doubles(:,:,:,c)) async(async_id(3))
 
                 endif
 
@@ -2976,41 +2947,41 @@ contains
 
              if (full_no_frags) then
 
-!!$acc wait(async_id(4)) async(async_id(1))
-!!$acc exit data delete(vovv(:,:,a,b)) async(async_id(1))
+!$acc wait(async_id(4)) async(async_id(1))
+!$acc exit data delete(vovv_ab) async(async_id(1))
 
              else
 
-!!$acc wait(async_id(5)) async(async_id(1))
-!!$acc exit data delete(vovv(:,:,a,b)) async(async_id(1))
+!$acc wait(async_id(5)) async(async_id(1))
+!$acc exit data delete(vovv_ab) async(async_id(1))
 
              endif
 
-!!$acc wait(async_id(5)) async(async_id(3))
-!!$acc exit data delete(oovv(:,:,a,b)) async(async_id(3))
+!$acc wait(async_id(5)) async(async_id(3))
+!$acc exit data delete(oovv_ab) async(async_id(3))
 
           else ! a .gt. b
 
              if (full_no_frags) then
 
-!!$acc wait(async_id(4)) async(async_id(1))
-!!$acc exit data delete(ccsd_doubles(:,:,:,b),&
-!!$acc& ooov(:,:,:,b),&
-!!$acc& vovv(:,:,a,b),vovv(:,:,b,a)) async(async_id(1))
+!$acc wait(async_id(4)) async(async_id(1))
+!$acc exit data delete(ccsd_b,&
+!$acc& ooov_b,&
+!$acc& vovv_ab,vovv_ba) async(async_id(1))
 !
-!!$acc wait(async_id(5)) async(async_id(3))
-!!$acc exit data delete(oovv(:,:,a,b),oovv(:,:,b,a)) async(async_id(3))
+!$acc wait(async_id(5)) async(async_id(3))
+!$acc exit data delete(oovv_ab,oovv_ba) async(async_id(3))
 
              else
 
-!!$acc wait(async_id(4),async_id(5)) async(async_id(1))
-!!$acc exit data delete(ccsd_doubles(:,:,:,b),&
-!!$acc& ooov(:,:,:,b),&
-!!$acc& vovv(:,:,a,b),vovv(:,:,b,a)) async(async_id(1))
+!$acc wait(async_id(4),async_id(5)) async(async_id(1))
+!$acc exit data delete(ccsd_b,&
+!$acc& ooov_b,&
+!$acc& vovv_ab,vovv_ba) async(async_id(1))
 !
-!!$acc wait(async_id(5)) async(async_id(3))
-!!$acc exit data delete(oovv(:,:,a,b),oovv(:,:,b,a))&
-!!$acc& copyout(ccsdpt_doubles(:,:,:,b)) async(async_id(3))
+!$acc wait(async_id(5)) async(async_id(3))
+!$acc exit data delete(oovv_ab,oovv_ba)&
+!$acc& copyout(ccsdpt_doubles(:,:,:,b)) async(async_id(3))
 
              endif
 
@@ -3020,32 +2991,30 @@ contains
  
        if (full_no_frags) then
 
-!!$acc wait(async_id(4)) async(async_id(1))
-!!$acc exit data delete(ccsd_doubles(:,:,:,a),&
-!!$acc& ooov(:,:,:,a)) async(async_id(1))
+!$acc wait(async_id(4)) async(async_id(1))
+!$acc exit data delete(ccsd_a,&
+!$acc& ooov_a) async(async_id(1))
 
        else
 
-!!$acc wait(async_id(4),async_id(5)) async(async_id(1))
-!!$acc exit data delete(ccsd_doubles(:,:,:,a),&
-!!$acc& ooov(:,:,:,a)) async(async_id(1))
+!$acc wait(async_id(4),async_id(5)) async(async_id(1))
+!$acc exit data delete(ccsd_a,&
+!$acc& ooov_a) async(async_id(1))
 !
-!!$acc wait(async_id(5)) async(async_id(3))
-!!$acc exit data copyout(ccsdpt_doubles(:,:,:,a)) async(async_id(3))
+!$acc wait(async_id(5)) async(async_id(3))
+!$acc exit data copyout(ccsdpt_doubles(:,:,:,a)) async(async_id(3))
 
        endif
 
     end do 
 
-!!$acc wait
+!$acc wait
+
+!$acc exit data delete(trip_tmp,trip_ampl,eivalocc,tmp_res_e5,t1_ptr)&
+!$acc& copyout(e4,e5) if(full_no_frags)
 !
-!!$acc exit data delete(trip_tmp,trip_ampl,eivalocc)&
-!!$acc& copyout(ccsdpt_singles,e4) if(full_no_frags)
-!!
-!!$acc exit data delete(trip_tmp,trip_ampl,eivalocc)&
-!!$acc& copyout(ccsdpt_singles) if(.not. full_no_frags)
-!
-!!$acc wait
+!$acc exit data delete(trip_tmp,trip_ampl,eivalocc)&
+!$acc& copyout(ccsdpt_singles) if(.not. full_no_frags)
 
 #ifdef VAR_CUBLAS
 

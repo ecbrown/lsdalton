@@ -14,7 +14,13 @@ use basis_typetype
 use dec_typedef_module
 use OverlapType
 #ifdef VAR_ENABLE_TENSORS
-use tensor_interface_module, only: tensor,tensor_initialize_bg_buf_from_lsdalton_bg_buf, tensor_free_bg_buf
+use tensor_interface_module, only: tensor,&
+     & tensor_initialize_bg_buf_from_lsdalton_bg_buf, &
+#ifdef VAR_MPI
+     & tensor_free_bg_buf, dil_will_malloc_succeed
+#else
+     & tensor_free_bg_buf
+#endif
 #endif
 use lattice_type
 #ifdef VAR_MPI
@@ -2036,17 +2042,82 @@ subroutine debug_mem_stats(lupri)
 
 
 !----- Background buffer handling -----!
-subroutine mem_init_background_alloc(bytes)
+subroutine mem_init_background_alloc(bytes,MemNotInBackgroundBufferIn)
    implicit none
    integer(kind=8), intent(in) :: bytes
+   real(realk),optional :: MemNotInBackgroundBufferIn
    integer(kind=8) :: nelms
+   !input to dil_will_malloc_succeed
+   integer(kind=8):: mem_bytes,pagesize,hugepagesize,max_huge_mem,max_tot_mem 
+   logical :: AllocBg
+   integer(kind=8) :: MemNotInBackgroundBuffernElms
+   MemNotInBackgroundBuffernElms = 0
+   IF(present(MemNotInBackgroundBufferIn))THEN
+      !Number of elements that should not be allocated on background buffer
+      MemNotInBackgroundBuffernElms = INT((MemNotInBackgroundBufferIn/8.0E0_realk)*1E9_realk)
+   ENDIF
 
    if(buf_realk%init)then
       call lsquit("ERROR(mem_free_background_alloc): background buffer already initialized",-1)
    endif
-
    nelms = bytes/8_long
 #ifdef VAR_MPI
+
+#ifdef VAR_ENABLE_TENSORS
+   IF(infpar%mpimemdebug)THEN
+      mem_bytes = bytes !bytes to be allocated
+      pagesize = infpar%pagesize !basic page size in bytes 
+      hugepagesize = infpar%hugepagesize !huge page size in bytes 
+      AllocBg = dil_will_malloc_succeed(mem_bytes,pagesize,hugepagesize,&
+           & max_huge_mem,max_tot_mem)
+      IF(AllocBg)THEN
+         !Allocation will succeed
+         print*,'success: dil_will_malloc_succeed failed'
+         print*,'bytes to be allocated                                  :',&
+              & mem_bytes
+         print*,'basic page size in bytes                               :',&
+              & pagesize
+         print*,'huge page size in bytes                                :',&
+              & hugepagesize
+         print*,'maximum available memory (bytes) backed with huge pages:',&
+              & max_huge_mem
+         !            print*,'total maximum available memory (bytes)                 :',&
+         !                 & max_tot_mem     
+         IF(MemNotInBackgroundBuffernElms.GT.0)THEN
+            nelms = nelms - MemNotInBackgroundBuffernElms
+            print*,'Allocate :', nelms*8E-9,' GB'  
+         ENDIF
+      ELSE
+         print*,'Error: dil_will_malloc_succeed failed'
+         print*,'bytes to be allocated                                  :',&
+              & mem_bytes
+         print*,'basic page size in bytes                               :',&
+              & pagesize
+         print*,'huge page size in bytes                                :',&
+              & hugepagesize
+         print*,'maximum available memory (bytes) backed with huge pages:',&
+              & max_huge_mem
+         print*,'total maximum available memory (bytes)                 :',&
+              & max_tot_mem
+         IF(MemNotInBackgroundBuffernElms.GT.0)THEN
+            mem_bytes = max_huge_mem
+         ELSE
+            mem_bytes = max_huge_mem-512*1024*1024 !maximum available memory - 0.5 GB
+         ENDIF
+         AllocBg = dil_will_malloc_succeed(mem_bytes,pagesize,hugepagesize,&
+              & max_huge_mem,max_tot_mem)
+         IF(.NOT.AllocBg)THEN            
+            print*,'allocation will still fail according to dil_will_malloc_succeed'
+         ENDIF
+         nelms = mem_bytes/8_long
+         IF(MemNotInBackgroundBuffernElms.GT.0)THEN
+            nelms = nelms - MemNotInBackgroundBuffernElms
+            print*,'Allocate :', nelms*8E-9,' GB'  
+         ENDIF
+      ENDIF
+   ENDIF
+   print*,'allocate background buffer using nelms=',nelms
+#endif
    call mem_alloc(buf_realk%p,buf_realk%c,nelms)
 #else
    call mem_alloc(buf_realk%p,nelms)
@@ -2673,12 +2744,24 @@ SUBROUTINE real_allocate_1dim(A,n,StringID)
    integer(kind=4),intent(in)  :: n
    REAL(REALK),pointer :: A(:)
    character(*), INTENT(IN), OPTIONAL :: StringID
-   integer :: IERR
+   integer :: IERR,nS
    integer (kind=long) :: nsize
    !$OMP CRITICAL
    nullify(A)
    ALLOCATE(A(n),STAT = IERR)
    !$OMP END CRITICAL
+#ifdef VAR_SCALAPACK
+   IF(infpar%ScalapackForceMemDist)THEN
+      nS = infpar%ScalapackForceMemDistnbast
+      IF(nS.GT.0)THEN
+         IF(n.EQ.nS*nS)THEN
+            print*,'nS = ',nS,'nS*nS=',nS*nS,'  n=',n
+            call LsTraceBack('Real 1Dim Correspond to FULL MATRIX')
+!            call lsquit('infpar%ScalapackForceMemDist: Real 1Dim => FULL MATRIX',-1)
+         ENDIF
+      ENDIF
+   ENDIF
+#endif
    nsize = size(A,KIND=long)*mem_realsize
    IF (IERR.NE. 0) THEN
       write(*,*) 'Error in real_allocate_1dim',IERR,n
@@ -2718,16 +2801,26 @@ SUBROUTINE real_allocate_1dim_int64(A,n,StringID)
    integer(kind=long),intent(in)  :: n
    REAL(REALK),pointer :: A(:)
    character(*), INTENT(IN), OPTIONAL :: StringID
-   integer :: IERR
+   integer :: IERR,nS
    integer (kind=long) :: nsize
    real(realk) :: MemAvail
 #ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
    logical :: memfound
 #endif
-
    nullify(A)
    ALLOCATE(A(n),STAT = IERR)
-
+#ifdef VAR_SCALAPACK
+   IF(infpar%ScalapackForceMemDist)THEN
+      nS = infpar%ScalapackForceMemDistnbast
+      IF(nS.GT.0)THEN
+         IF(n.EQ.nS*nS)THEN
+            print*,'nS = ',nS,'nS*nS=',nS*nS,'  n=',n
+            call LsTraceBack('Real 1Dim Correspond to FULL MATRIX')
+!            call lsquit('infpar%ScalapackForceMemDist: Real 1Dim => FULL MATRIX',-1)
+         ENDIF
+      ENDIF
+   ENDIF
+#endif
    nsize = size(A,KIND=long)*mem_realsize
 
    IF (IERR.NE. 0) THEN
@@ -2754,10 +2847,20 @@ SUBROUTINE real_allocate_2dim(A,n1,n2,StringID)
    integer,intent(in)  :: n1, n2
    REAL(REALK),pointer :: A(:,:)
    character(*), INTENT(IN), OPTIONAL :: StringID
-   integer :: IERR
+   integer :: IERR,nS
    integer (kind=long) :: nsize
    nullify(A)
    ALLOCATE(A(n1,n2),STAT = IERR)
+#ifdef VAR_SCALAPACK
+   IF(infpar%ScalapackForceMemDist)THEN
+      nS = infpar%ScalapackForceMemDistnbast
+      IF(n1.EQ.nS.AND.n2.EQ.nS)THEN
+         print*,'nS = ',nS,'nS*nS=',nS*nS,'  n1=',n1,'n2=',n2
+         call LsTraceBack('Real 1Dim Correspond to FULL MATRIX')
+!         call lsquit('infpar%ScalapackForceMemDist: Real 1Dim => FULL MATRIX',-1)
+      ENDIF
+   ENDIF
+#endif
    nsize = size(A,KIND=long)*mem_realsize
    IF (IERR.NE. 0) THEN
       write(*,*) 'Error in real_allocate_2dim',IERR,n1,n2
@@ -2799,11 +2902,22 @@ SUBROUTINE real_allocate_2dim_zero(A,n1,n2,First,Second,StringID)
    integer,intent(in)  :: n1, n2
    REAL(REALK),pointer :: A(:,:)
    character(*), INTENT(IN), OPTIONAL :: StringID
-   integer :: IERR
+   integer :: IERR,nS
    integer (kind=long) :: nsize
    Logical :: First, Second
    !
    nullify(A)
+#ifdef VAR_SCALAPACK
+   IF(infpar%ScalapackForceMemDist)THEN
+      nS = infpar%ScalapackForceMemDistnbast
+      IF(n1.EQ.nS.AND.n2.EQ.nS)THEN
+         print*,'nS = ',nS,'nS*nS=',nS*nS,'  n1=',n1,'n2=',n2
+         call LsTraceBack('Real 1Dim Correspond to FULL MATRIX')
+!         call lsquit('infpar%ScalapackForceMemDist: Real 1Dim => FULL MATRIX',-1)
+      ENDIF
+   ENDIF
+#endif
+
    ! Both need zeroth element
    If (First .AND. Second) then
       ALLOCATE(A(0:n1,0:n2),STAT = IERR)

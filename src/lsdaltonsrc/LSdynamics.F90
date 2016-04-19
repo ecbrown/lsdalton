@@ -19,7 +19,7 @@ use configurationType, only: configitem
 use matrix_module, only: matrix
 use typedefType, only: lsitem
 use ks_settings, only: ks_init_incremental_fock, ks_free_incremental_fock
-use files, only: lsopen,lsclose
+use files, only: lsopen,lsclose,access_stream
 use lstiming, only: lstimer
 use lsdalton_rsp_mod, only: lsdalton_response
 use temperature, only: maxwell_sampling, andersen_thermostat, NHC_Hamiltonian, &
@@ -45,6 +45,7 @@ Integer :: lupri, luerr
 Integer :: NAtoms,err,i,j
 Logical :: Collision  ! Indicates whether a collision has happened
 Logical :: Finished   ! Indicates whether integration should be stopped
+logical :: saveaccess_stream
 Real(realk) :: Coll_Freq
 Real(realk) :: CPUTime,WallTime
 ! Bath collision frequency
@@ -62,7 +63,12 @@ traj%CurrPotential = E(1)
 ! Energy and phase space information will be written to a separate file
 ! called DALTON.PHS. This file can be used to restart trajectory calculations
 config%dynamics%Phase = -1
+!The DALTON.PHS file is written and read using Old format crap so 
+!it does not work with access_stream. 
+saveaccess_stream = access_stream
+access_stream = .FALSE.
 Call LSOpen(config%dynamics%Phase,'DALTON.PHS','NEW','FORMATTED')
+access_stream = saveaccess_stream
 Call Prepare_Integration(NAtoms,ls,config,traj,config%dynamics,D(1)%nrow,lupri) 
 !
 ! Get first gradient

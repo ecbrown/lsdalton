@@ -255,29 +255,32 @@ module crop_tools_module
       integer :: nocc,nvirt
       real(realk) :: ecorr,ecorr_s,ecorr_d
       integer :: a,i,b,j
+      real(realk), pointer :: t2s(:), gms(:), t1s(:)
+      real(realk), pointer :: t2q(:,:,:,:), gmq(:,:,:,:), t1d(:,:)
 
       ecorr = 0.0E0_realk
       ecorr_s = 0.0E0_realk
       ecorr_d = 0.0E0_realk
 
-      if(t2%itype==TT_DENSE.and.gmo%itype==TT_DENSE.and.(t1%itype==TT_DENSE.or.t1%itype==TT_REPLICATED))then
+      if(tensor_is_Dense(t2).and.tensor_is_Dense(gmo).and.tensor_is_Dense(t1))then
 
-!!#ifdef VAR_PGI
          nocc  = tensor_get_dims_idx(gmo,1)
          nvirt = tensor_get_dims_idx(gmo,2)
-!#else
-!         nocc  = gmo%get_dims_idx(1)
-!         nvirt = gmo%get_dims_idx(2)
-!#endif
+
+         t2s => tensor_get_data_ptr(t2)
+         gms => tensor_get_data_ptr(gmo)
+         t1s => tensor_get_data_ptr(t1)
+
+         t2q(1:nvirt,1:nvirt,1:nocc,1:nocc) => t2s
+         gmq(1:nocc,1:nvirt,1:nocc,1:nvirt) => gms
+         t1d(1:nvirt,1:nocc)                => t1s
 
          do j=1,nocc
             do b=1,nvirt
                do i=1,nocc
                   do a=1,nvirt
-                     ecorr_d = ecorr_d + t2%elm4(a,b,i,j)* &
-                        (2.0E0_realk*gmo%elm4(i,a,j,b)-gmo%elm4(i,b,j,a))
-                     ecorr_s = ecorr_s + ( t1%elm2(a,i)*t1%elm2(b,j) ) * &
-                        (2.0E0_realk*gmo%elm4(i,a,j,b)-gmo%elm4(i,b,j,a))
+                     ecorr_d = ecorr_d + t2q(a,b,i,j)          * (2.0E0_realk*gmq(i,a,j,b)-gmq(i,b,j,a))
+                     ecorr_s = ecorr_s + ( t1d(a,i)*t1d(b,j) ) * (2.0E0_realk*gmq(i,a,j,b)-gmq(i,b,j,a))
                   end do
                end do
             end do
@@ -290,14 +293,9 @@ module crop_tools_module
 
          ecorr = ecorr_s + ecorr_d
 
-      else if(t2%itype==TT_TILED_DIST.and.gmo%itype==TT_TILED_DIST)then
+      else if(tensor_is_TiledDistributed(t2).and.tensor_is_TiledDistributed(gmo))then
 
-         t1%itype = TT_REPLICATED
-#ifdef VAR_MPI
-         call tensor_sync_replicated(t1)
-#endif
          ecorr    = get_cc_energy_parallel(t2,gmo,t1)
-         t1%itype = TT_DENSE
 
       endif
 
@@ -312,26 +310,30 @@ module crop_tools_module
       integer :: nocc,nvirt
       real(realk) :: ecorr,ecorr_d
       integer :: a,i,b,j
+      real(realk), pointer :: t2s(:), gms(:)
+      real(realk), pointer :: t2q(:,:,:,:), gmq(:,:,:,:)
 
       ecorr = 0.0E0_realk
       ecorr_d = 0.0E0_realk
 
-      if(t2%itype==TT_DENSE.and.gmo%itype==TT_DENSE)then
-!#ifdef VAR_PGI
+      if(tensor_is_Dense(t2).and.tensor_is_Dense(gmo))then
+
          nocc  = tensor_get_dims_idx(gmo,1)
          nvirt = tensor_get_dims_idx(gmo,2)
-!#else
-!         nocc  = gmo%get_dims_idx(1)
-!         nvirt = gmo%get_dims_idx(2)
-!#endif
+
+         t2s => tensor_get_data_ptr(t2)
+         gms => tensor_get_data_ptr(gmo)
+
+         t2q(1:nvirt,1:nvirt,1:nocc,1:nocc) => t2s
+         gmq(1:nocc,1:nvirt,1:nocc,1:nvirt) => gms
+
          !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) PRIVATE(i,a,j,b) SHARED(nocc,&
-         !$OMP nvirt,t2,gmo) REDUCTION(+:ecorr_d)
+         !$OMP nvirt,t2q,gmq) REDUCTION(+:ecorr_d)
          do j=1,nocc
             do b=1,nvirt
                do i=1,nocc
                   do a=1,nvirt
-                     ecorr_d = ecorr_d + t2%elm4(a,b,i,j)* &
-                        (2.0E0_realk*gmo%elm4(i,a,j,b)-gmo%elm4(i,b,j,a))
+                     ecorr_d = ecorr_d + t2q(a,b,i,j) * (2.0E0_realk*gmq(i,a,j,b)-gmq(i,b,j,a))
                   end do
                end do
             end do
@@ -340,7 +342,7 @@ module crop_tools_module
 
          ecorr = ecorr_d
 
-      else if(t2%itype==TT_TILED_DIST.and.gmo%itype==TT_TILED_DIST)then
+      else if(tensor_is_TiledDistributed(t2).and.tensor_is_TiledDistributed(gmo))then
 
          ecorr=get_cc_energy_parallel(t2,gmo)
 
@@ -608,7 +610,7 @@ module crop_tools_module
          else
             write(DECinfo%output,'(a,i4,a)')  'Equation not solved in ', &
                & DECinfo%ccMaxIter, ' iterations!'
-            call lsquit('CC equation not solved!',DECinfo%output)
+            !call lsquit('CC equation not solved!',DECinfo%output)
          end if
          write(DECinfo%output,'(a,g10.3,a)') 'CCSOL: Total cpu time    = ',tec-tsc,' s'
          write(DECinfo%output,'(a,g10.3,a)') 'CCSOL: Total wall time   = ',tew-tsw,' s'
@@ -798,7 +800,7 @@ module crop_tools_module
       endif
 
       if(present(bo))then
-         tmp(1:nb*no) = bo
+         call dcopy(nb*no,bo,1,tmp,1)
          ! tmp(alpha,i) U(i,I)   -> Co(alpha,I)
          call dgemm('n','n',nb,no,no,1.0E0_realk,tmp,nb,Uocc,no,0.0E0_realk,bo,nb)
       endif

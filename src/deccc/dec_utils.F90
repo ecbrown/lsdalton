@@ -132,7 +132,9 @@ public :: dec_time_evaluate_efficiency_frag, &
      & get_fragenergy_restart_filename, get_fragenergy_restart_filename_backup,&
      & get_num_of_pair_fragments, SD_dotproduct, max_batch_dimension, &
      & print_atomic_fragment_energies_mod, collect_MO_coeff_in_one_matrix_from_real, &
-     & collect_MO_coeff_in_one_matrix, partition_MO_coeff_into_two_matrices
+     & collect_MO_coeff_in_one_matrix, partition_MO_coeff_into_two_matrices, &
+     & transform_rsp_eigenvecs, read_masterwalltimerestart, &
+     & write_masterwalltimerestart
 
 contains
 !> \brief Get maximum batch dimension encountered in integral program.
@@ -2722,10 +2724,19 @@ end function max_batch_dimension
     !> get E_DFT
     type(matrix) :: F,h
     real(realk)  :: exchangeFactor,enuc,edft(1)
-    real(realk), pointer :: fock(:,:)
+    real(realk), pointer :: fock(:)
 
     if(DECinfo%noaofock) then
        write(DECinfo%output,*) 'Warning: NOFOCKAO keyword is set and HF energy is &
+            & set to zero'
+       Ehf = 0.0_realk
+       return
+    end if
+
+    if(DECinfo%NOHFenergy) then
+       !This is so that a Fully memory distributed scheme can be used
+       !alternatively you would need to make a tensor_gather which gathers into scalapack format
+       write(DECinfo%output,*) 'Warning: NOHFENERGY keyword is set and HF energy is &
             & set to zero'
        Ehf = 0.0_realk
        return
@@ -2760,11 +2771,11 @@ end function max_batch_dimension
 
        if( MyMolecule%mem_distributed )then
 #ifdef VAR_MPI
-          call mem_alloc(fock,MyMolecule%nbasis,MyMolecule%nbasis,'HFE:fock')
-          call tensor_gather(1.0E0_realk,MyMolecule%fock,0.0E0_realk,fock,MyMolecule%nbasis**2*i8)
+          call mem_alloc(fock,MyMolecule%nbasis*MyMolecule%nbasis,'HFE:fock')
+          call tensor_gather(MyMolecule%fock,fock)
 #endif
        else
-          fock => MyMolecule%fock%elm2
+          fock => tensor_get_data_ptr(MyMolecule%fock)
        endif
 
        call mat_set_from_full(fock, 1E0_realk, F)
@@ -3053,7 +3064,7 @@ end function max_batch_dimension
     !> Fragment info (only t1-related information will be modified here)
     type(decfrag), intent(inout) :: MyFragment
     !> Singles amplitudes to be stored (stored as virtual,occupied)
-    real(realk),intent(in) :: t1(:,:)
+    real(realk),intent(in) :: t1(MyFragment%nvirtAOS,MyFragment%noccAOS)
     integer :: nocc,nvirt,i,a,ix,ax
 
     ! Init dimensions
@@ -3427,16 +3438,21 @@ end function max_batch_dimension
     !> File unit number to write to (of course assumes that file is open)
     integer,intent(in) :: funit
     logical(8) :: jobsdone64(jobs%njobs),dofragopt64(jobs%njobs),esti64(jobs%njobs)
-
+    integer :: i
 
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
     ! IMPORTANT: ALWAYS WRITE AND READ INTEGERS AND LOGICALS WITH 64BIT!
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-
-    jobsdone64  = jobs%jobsdone
-    dofragopt64 = jobs%dofragopt
-    esti64      = jobs%esti
+    do i=1,jobs%njobs
+       jobsdone64(i)  = jobs%jobsdone(i)
+    enddo
+    do i=1,jobs%njobs
+       dofragopt64(i) = jobs%dofragopt(i)
+    enddo
+    do i=1,jobs%njobs
+       esti64(i)    = jobs%esti(i)
+    enddo
 
     write(funit) int(jobs%njobs,kind=8)
     write(funit) int(jobs%atom1,kind=8)
@@ -3532,7 +3548,8 @@ end function max_batch_dimension
     integer,intent(in) :: njobs
     !> Job list
     type(joblist),intent(inout) ::  jobs
-
+    !
+    integer :: i
     ! Number of jobs
     jobs%njobs = njobs
 
@@ -3544,13 +3561,25 @@ end function max_batch_dimension
        call mem_alloc(jobs%jobsdone,njobs)
        call mem_alloc(jobs%dofragopt,njobs)
        call mem_alloc(jobs%esti,njobs)
-       jobs%atom1     = 0
-       jobs%atom2     = 0
-       jobs%jobsize   = 0
-       jobs%jobsdone  = .false. ! no jobs are done
-       jobs%dofragopt = .false. 
-       jobs%esti      = .false.
-        
+       do i=1,njobs
+          jobs%atom1(i)  = 0
+       enddo
+       do i=1,njobs
+          jobs%atom2(i)   = 0
+       enddo
+       do i=1,njobs
+          jobs%jobsize(i) = 0
+       enddo
+       do i=1,njobs
+          jobs%jobsdone(i) = .false. ! no jobs are done
+       enddo
+       do i=1,njobs
+          jobs%dofragopt(i) = .false. 
+       enddo
+       do i=1,njobs
+          jobs%esti(i)    = .false.
+       enddo
+
        ! MPI fragment statistics
        call mem_alloc(jobs%nslaves,njobs)
        call mem_alloc(jobs%nocc,njobs)
@@ -3565,19 +3594,65 @@ end function max_batch_dimension
        call mem_alloc(jobs%idlet,njobs)
        call mem_alloc(jobs%gpu_flops,njobs)
        call mem_alloc(jobs%comm_gl_master_time,njobs)
-       jobs%nslaves   = 0
-       jobs%nocc      = 0
-       jobs%nvirt     = 0
-       jobs%nbasis    = 0
-       jobs%nauxbasis = 0
-       jobs%ntasks    = 0
-       jobs%flops     = 0.0E0_realk
-       jobs%LMtime    = 0.0E0_realk
-       jobs%commt     = 0.0E0_realk
-       jobs%workt     = 0.0E0_realk
-       jobs%idlet     = 0.0E0_realk
-       jobs%gpu_flops = 0.0E0_realk
-       jobs%comm_gl_master_time = 0.0E0_realk
+       do i=1,njobs
+          jobs%nslaves(i) = 0
+       enddo
+       do i=1,njobs
+          jobs%nocc(i)    = 0
+       enddo
+       do i=1,njobs
+          jobs%nvirt(i)   = 0
+       enddo
+       do i=1,njobs
+          jobs%nbasis(i)  = 0
+       enddo
+       do i=1,njobs
+          jobs%nauxbasis(i) = 0
+       enddo
+       do i=1,njobs
+          jobs%ntasks(i) = 0
+       enddo
+       do i=1,njobs
+          jobs%flops(i)   = 0.0E0_realk
+       enddo
+       do i=1,njobs
+          jobs%LMtime(i)  = 0.0E0_realk
+       enddo
+       do i=1,njobs
+          jobs%commt(i) = 0.0E0_realk
+       enddo
+       do i=1,njobs
+          jobs%workt(i)  = 0.0E0_realk
+       enddo
+       do i=1,njobs
+          jobs%idlet(i)  = 0.0E0_realk
+       enddo
+       do i=1,njobs
+          jobs%gpu_flops(i) = 0.0E0_realk
+       enddo
+       do i=1,njobs
+          jobs%comm_gl_master_time(i) = 0.0E0_realk
+       enddo
+    else
+       nullify(jobs%atom1)
+       nullify(jobs%atom2)
+       nullify(jobs%jobsize)
+       nullify(jobs%jobsdone)
+       nullify(jobs%dofragopt)
+       nullify(jobs%esti)
+       nullify(jobs%nslaves)
+       nullify(jobs%nocc)
+       nullify(jobs%nvirt)
+       nullify(jobs%nbasis)
+       nullify(jobs%nauxbasis)
+       nullify(jobs%ntasks)
+       nullify(jobs%flops)
+       nullify(jobs%LMtime)
+       nullify(jobs%commt)
+       nullify(jobs%workt)
+       nullify(jobs%idlet)
+       nullify(jobs%gpu_flops)
+       nullify(jobs%comm_gl_master_time)
     end if
 
   end subroutine init_joblist
@@ -4232,7 +4307,7 @@ end function max_batch_dimension
   end subroutine orthogonalize_MOs
 
   !> \brief Print energy summary for CC calculation to both standard output and LSDALTON.OUT.
-  subroutine print_total_energy_summary(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,dE_est3, &
+  subroutine print_total_energy_summary(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2, &
         & Eskip_est,E_AFOC,doSOS)
     implicit none
     !> HF energy
@@ -4242,7 +4317,10 @@ end function max_batch_dimension
     !> F12 singles correction
     real(realk),intent(in) :: EF12sing
     !> Estimated intrinsic DEC energy error
-    real(realk),intent(in) :: dE_est1,dE_est2,dE_est3
+    !> 1: Maximum difference between correlation energies calculated using
+    !>    occupied, virtual, and Lagrangian schemes
+    !> 2: 2 * "Number of atomic fragments" * FOT
+    real(realk),intent(in) :: dE_est1,dE_est2
     !> Estimated energy contribution from skipped pairs
     real(realk),intent(in) :: Eskip_est
     !> Atomic Fragment Optimization Correction
@@ -4252,11 +4330,11 @@ end function max_batch_dimension
 
     lupri=6
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & dE_est3,Eskip_est,E_AFOC,lupri,doSOS=doSOS)
+         & Eskip_est,E_AFOC,lupri,doSOS=doSOS)
 
     lupri=DECinfo%output
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & dE_est3,Eskip_est,E_AFOC,lupri,doSOS=doSOS)
+         & Eskip_est,E_AFOC,lupri,doSOS=doSOS)
 
 
   end subroutine print_total_energy_summary
@@ -4266,7 +4344,7 @@ end function max_batch_dimension
   !> \author Kasper Kristensen
   !> \date April 2013
   subroutine print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,&
-       & dE_est1,dE_est2,dE_est3,Eskip_est,E_AFOC,lupri,doSOS)
+       & dE_est1,dE_est2,Eskip_est,E_AFOC,lupri,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4275,7 +4353,10 @@ end function max_batch_dimension
     !> F12 singles correction
     real(realk),intent(in) :: EF12sing
     !> Estimated intrinsic DEC energy error
-    real(realk),intent(in) :: dE_est1,dE_est2,dE_est3
+    !> 1: Maximum difference between correlation energies calculated using
+    !>    occupied, virtual, and Lagrangian schemes
+    !> 2: 2 * "Number of atomic fragments" * FOT
+    real(realk),intent(in) :: dE_est1,dE_est2
     !> Estimated energy contribution from skipped pairs
     real(realk),intent(in) :: Eskip_est
     !> Atomic Fragment Optimization Correction
@@ -4287,7 +4368,7 @@ end function max_batch_dimension
     logical :: SOS
     !> Total correlation energy including all corrections (e.g. F12)
     real(realk) :: Ectmp
-    
+
     if(DECinfo%F12singles) then
        Ectmp = Ecorr + EF12sing
     else
@@ -4405,11 +4486,16 @@ end function max_batch_dimension
        call print_energy("Estimated energy from skipped pairs",Eskip_est,lupri)
        call print_energy("DEC energy + skipped pairs",Ehf+Ectmp+Eskip_est,lupri)
        write(lupri,*)
+       call print_energy('Estimated DEC err basic',dE_est2,lupri)
+       write(lupri,'(5X,a)') 'Estimated DEC err basic is: 2 * N * FOT'
+       write(lupri,'(5X,a)') 'where N is the number of atomic fragments'
+       write(lupri,*)
        if(.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart))then
-          call print_energy('Estimated DEC err 1',dE_est1,lupri)
-       endif
-       call print_energy('Estimated DEC err 2',dE_est2,lupri)
-       call print_energy('Estimated DEC err 3',dE_est3,lupri)
+          call print_energy('Estimated DEC err scheme',dE_est1,lupri)
+          write(lupri,'(5X,a)') 'Estimated DEC err scheme is the maximum difference between'
+          write(lupri,'(5X,a)') 'energies calculated using occupied, virtual, and Lagrangian schemes'
+          write(lupri,'(5X,a)') '[see Eq. (10) in Chem. Chem. Phys. 14, 15706 (2012)]'
+       end if
     end if
     write(lupri,*)
     write(lupri,*)
@@ -5593,10 +5679,10 @@ end function max_batch_dimension
   !> \brief Estimate (absolute) energy error in DEC calculation.
   !> \author Kasper Kristensen
   !> \date October 2013
-  subroutine get_estimated_energy_error(nfrags,energies,dE_est1,dE_est2,doSOS)
+  subroutine get_estimated_energy_error(nfrags_actual,energies,dE_est1,dE_est2,doSOS)
     implicit none
-    !> Number of fragments in molecule
-    integer,intent(in) :: nfrags
+    !> Number of actual fragments in molecule
+    integer,intent(in) :: nfrags_actual
     !> SUM of fragment energies for all models (see FRAGMODEL_* in dec_typedef.F90)
     real(realk),intent(in) :: energies(ndecenergies)
     !> Estimated (absolute) energy error
@@ -5658,7 +5744,7 @@ end function max_batch_dimension
        call lsquit('get_estimated_energy_error: Model needs implementation!',-1)
     end select
 
-    dE_est2 = 2.0E0_realk * nfrags * DECinfo%FOT
+    dE_est2 = 2.0E0_realk * nfrags_actual * DECinfo%FOT
 
   end subroutine get_estimated_energy_error
 
@@ -5896,9 +5982,10 @@ end function max_batch_dimension
      !> Singles amplitudes t1(a,i)
      type(tensor),intent(in) :: t1
      !> Doubles amplitudes t2(a,i,b,j)
-     type(tensor),intent(in) :: t2
+     type(tensor),intent(inout) :: t2
      !> Combined single+double amplitudes
      type(tensor),intent(inout) :: u
+     type(tensor) :: tmp
      integer :: i,j,a,b,nocc,nvirt
 
      logical :: bg
@@ -5906,75 +5993,50 @@ end function max_batch_dimension
      bg = mem_is_background_buf_init()
 
      ! Number of occupied/virtual orbitals assuming index ordering given above
-!#ifdef VAR_PGI
      nocc  = tensor_get_dims_idx(t2,2)
      nvirt = tensor_get_dims_idx(t2,1)
-!#else
-!     nocc  = t2%get_dims_idx(2)
-!     nvirt = t2%get_dims_idx(1)
-!#endif
 
-     select case(t2%itype)
-     case(TT_DENSE,TT_REPLICATED)
+     call tensor_init(u,t2,bg=bg )
 
-        ! Init combined amplitudes
-!#ifdef VAR_PGI
-        call tensor_init(u,tensor_get_dims(t2),4,bg=bg)
-!#else
-!        call tensor_init(u,t2%get_dims(),4,bg=bg)
-!#endif
+     if( DECinfo%use_singles )then
 
-        if(DECinfo%use_singles)then
+        ! Make a copy of the T1 amplitudes
+        call tensor_init(tmp,t1,bg=bg)
 
-           do j=1,nocc
-              do b=1,nvirt
-                 do i=1,nocc
-                    do a=1,nvirt
-                       u%elm4(a,i,b,j) = t2%elm4(a,i,b,j) + t1%elm2(a,i)*t1%elm2(b,j)
-                    end do
-                 end do
-              end do
-           end do
+        ! Make an outer product
+        call tensor_contract(u,"tau(aibj) += t11(ai)*t12(bj)",t1,tmp)
 
-        else
+        call tensor_free(tmp)
+     endif
 
-#ifdef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
-           call assign_in_subblocks(u%elm1,'=',t2%elm1,t2%nelms)
-#else
-           !$OMP WORKSHARE
-           u%elm1 = t2%elm1
-           !$OMP END WORKSHARE
-#endif
-
-        endif
-     case( TT_TILED_DIST )
+     !if( tensor_is_Dense(u)) then
 
 
-!#ifdef VAR_PGI
-        call tensor_init(u, tensor_get_dims(t2), int(tensor_get_mode(t2)), tensor_type = t2%itype,&
-           &pdm = t2%access_type, tdims = int(tensor_get_tdim(t2)), fo = int(t2%offset), bg=bg )
-!#else
-!        call tensor_init(u, t2%get_dims(), int(t2%get_mode()), tensor_type = t2%itype,&
-!           &pdm = t2%access_type, tdims = int(t2%get_tdim()), fo = int(t2%offset), bg=bg )
-!#endif
+     !   if(DECinfo%use_singles)then
 
-        if(DECinfo%use_singles)then
+     !      do j=1,nocc
+     !         do b=1,nvirt
+     !            do i=1,nocc
+     !               do a=1,nvirt
+     !                  !u%elm4(a,i,b,j) = t2%elm4(a,i,b,j) + t1%elm2(a,i)*t1%elm2(b,j)
+     !                  call tensor_set_elm( u,[a,i,b,j], tensor_get_elm(t2,[a,i,b,j]) + &
+     !                     &tensor_get_elm(t1,[a,i])*tensor_get_elm(t1,[b,j]) ) 
+     !               end do
+     !            end do
+     !         end do
+     !      end do
 
-          !This was put outside of this test, it did not make sense
-          !as t1 may not have been initialized.
-          if(t1%itype /= TT_DENSE .and. t1%itype /= TT_REPLICATED)then
-            call lsquit("ERROR(get_combined_SingleDouble_amplitudes_newarr): only dense and replicated t1 implemented",-1)
-          endif
+     !   endif
+     !else if( tensor_is_TiledDistributed(t2) )then
 
-          call lspdm_get_combined_SingleDouble_amplitudes( t1, t2, u )
-        else
-           !this is just copying t2 to u
-           call tensor_add( u, 1.0E0_realk, t2, a = 0.0E0_realk)
-        endif
 
-     case default
-        call lsquit("ERROR(get_combined_SingleDouble_amplitudes_newarr) no PDM version implemented yet",-1)
-     end select
+     !   if(DECinfo%use_singles)then
+     !     !call lspdm_get_combined_SingleDouble_amplitudes( t1, t2, u )
+     !   endif
+
+     !else
+     !   call lsquit("ERROR(get_combined_SingleDouble_amplitudes_newarr) no PDM version implemented yet",-1)
+     !end if
 
 
   end subroutine get_combined_SingleDouble_amplitudes_newarr
@@ -6046,7 +6108,6 @@ end function max_batch_dimension
        call lsquit('remove_core_orbitals_from_last_index: Only works for frozen core approx!',-1)
     end if
 
-!#ifdef VAR_PGI
     ! Sanity check 2: Correct dimensions
     if(tensor_get_dims_idx(A,4) /= MyFragment%nocctot) then
        print *, 'Array dim, #occ orbitals', tensor_get_dims_idx(A,4), MyFragment%nocctot
@@ -6057,30 +6118,21 @@ end function max_batch_dimension
     dims(1) = tensor_get_dims_idx(A,1)
     dims(2) = tensor_get_dims_idx(A,2)
     dims(3) = tensor_get_dims_idx(A,3)
-!#else
-!    ! Sanity check 2: Correct dimensions
-!    if(A%get_dims_idx(4) /= MyFragment%nocctot) then
-!       print *, 'Array dim, #occ orbitals', A%get_dims_idx(4), MyFragment%nocctot
-!       call lsquit('remove_core_orbitals_from_last_index: Dimension mismatch!',-1)
-!    end if
-!
-!    ! Init with new dimensions - same as before, except for last index which is only valence indices
-!    dims(1) = A%get_dims_idx(1)
-!    dims(2) = A%get_dims_idx(2)
-!    dims(3) = A%get_dims_idx(3)
-!#endif
     dims(4) = MyFragment%noccAOS
 
-    if( A%itype == TT_DENSE )then
-       call tensor_init(B, dims,4) 
+    if( tensor_is_Dense(A) )then
+
+       call tensor_init(B, dims, Ttype=tensor_get_type(A), tdim=tensor_get_tdim(A), Atype=tensor_get_access_type(A))
 
        ! Copy elements from A to B, but only valence for last index
-!#ifdef VAR_PGI
-       do l=1,tensor_get_dims_idx(B,4)
-!#else
-!       do l=1,B%get_dims_idx(4)
-!#endif
-           B%elm4(:,:,:,l) = A%elm4(:,:,:,l+MyFragment%ncore)
+       do l=1,dims(4)
+          do k=1,dims(3)
+          do j=1,dims(2)
+          do i=1,dims(1)
+            call tensor_set_elm(B,[i,j,k,l],tensor_get_elm(A,[i,j,k,l+MyFragment%ncore]))
+          end do
+          end do
+          end do
        end do
     else
        call lsquit("ERROR(remove_core_orbitals_from_last_index_newarr)NO PDM VERSION",-1)
@@ -6308,9 +6360,7 @@ end function max_batch_dimension
     type(tensor),intent(in) :: b1,b2
     real(realk) :: ddot1, ddot2 
 
-    call print_norm(b1,nrm=ddot1,returnsquared=.true.)
-    call print_norm(b2,nrm=ddot2,returnsquared=.true.)
-    SD_ddot = ddot1+ddot2
+    SD_ddot = tensor_norm(b1)**2+tensor_norm(b2)**2
 
   end function SD_dotproduct
 
@@ -6425,7 +6475,237 @@ end function max_batch_dimension
 
   end subroutine partition_MO_coeff_into_two_matrices
 
+  !> \brief:  Transform TDSCF eigenvectors to mixed orbital space used in lofex
+  !> \author: Pablo Baudin
+  !> \date:   Jan 2016
+  subroutine transform_rsp_eigenvecs(nb,no,nv,D,S,C,ix,exc)
+
+     implicit none
+
+     !> number of orbitals
+     integer, intent(in) :: nb,no,nv
+     !> AO density, overlap, and MO coefficient matrices
+     type(matrix), intent(in) :: D, S, C
+     !> excitation of interest
+     integer, intent(in) :: ix
+     !> TDHF excitation
+     real(realk), intent(inout) :: exc
+
+     real(realk), pointer :: eival(:)
+     type(matrix), pointer :: eivec(:)
+     type(matrix) :: tempm1, tempm2
+
+     real(realk) :: norm, xvec, yvec
+     integer :: funit, i, a, k, p, q
+     logical :: file_exists
+     character(25) :: filename
+
+     filename = "rsp_eigenvecs"
+     inquire(file=filename,exist=file_exists)
+     if (file_exists) then
+
+        call mem_alloc(eival,ix)
+        call mem_alloc(eivec,ix)
+
+        ! Read AO eigenvectors from disk
+        call lsopen(funit,filename,'unknown','unformatted')
+        rewind(funit)
+        do i=1,ix ! from rsp_eigenvecs
+           read(funit) k, eival(i)
+           call mat_init(eivec(i),nb,nb)
+           call mat_read_from_disk(funit,eivec(i),.true.)
+        enddo
+        call lsclose(funit,'KEEP') 
+
+        ! write MO vector to disk
+        ! ***********************
+        funit = -1
+        filename = "exc_vec_tdscf.restart"
+        call lsopen(funit,filename,'unknown','unformatted')
+        rewind(funit)
+        write(funit) ix, nv, no
+        write(funit) eival
+
+        ! save eigenvalue for starting guess
+        DECinfo%lofex%exci = eival(ix)
+
+        ! transform vectors to local basis
+        call mat_init(tempm1,nb,nb)
+        call mat_init(tempm2,nv,no)
+        do k=1,ix
+           call rm_redundancies_vector('N',D,S,eivec(k))
+
+           ! X_mo = C^T S X_ao S C
+           ! ********************* 
+           call special_AO_to_MO(S,C,eivec(k),tempm1,.false.)
+           call mat_free(eivec(k))
+
+           ! Get transition density matrix
+           ! *****************************
+           do i=1,no
+              do a=1,nv
+                 q = a + no
+                 xvec = tempm1%elms(i + (q-1)*nb)
+                 yvec = tempm1%elms(q + (i-1)*nb)
+                 norm = (xvec + yvec)/dabs(xvec + yvec)
+                 tempm2%elms(a + (i-1)*nv) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
+              end do
+           end do
+
+           ! Write vector to file
+           write(funit) tempm2%elms
+
+        end do
+        call lsclose(funit,'KEEP')
+        call mat_free(tempm1)
+        call mat_free(tempm2)
+
+        exc=eival(ix)
+        call mem_dealloc(eival)
+        call mem_dealloc(eivec)
+
+     else
+        call lsquit("LOFEX: requires rsp_eigenvecs file to be on disk from TDHF",DECinfo%output)
+     end if
 
 
+  end subroutine transform_rsp_eigenvecs
+
+  ! This is a copy of util_scriptPx from rsp_utilities 
+  ! to avoid dependency problems
+  !*******************
+  !** Projecting PXQ^T + QXP^T
+  !*******************************
+  !If trans = T or t scriptPT is made:
+  !scriptP^T(X) = P^T X Q + Q^T X P in orbitalbase
+  !If trans = N or n scriptP is made:
+  !scriptP(X) = P X Q^T + Q X P^T in orbitalbase
+  subroutine rm_redundancies_vector(trans,D,S,X)
+     implicit none
+     character, intent(in) :: trans
+     type(Matrix), intent(in) :: D,S
+     type(Matrix), intent(inout) :: x
+     double precision :: norm
+     type(Matrix) :: P, Q, scr1,scr2,scr3
+
+     call mat_init(P,d%nrow,D%ncol)
+     call mat_init(Q,D%nrow,D%ncol)
+     call mat_init(scr1,D%nrow,D%ncol)
+     call mat_init(scr2,D%nrow,D%ncol)
+     call mat_init(scr3,D%nrow,D%ncol)
+     call mat_mul(D,S,'n','n',1E0_realk,0E0_realk,P)    
+     call mat_add_identity(1.0E0_realk,-1.0E0_realk,P,Q)  !Q = I-P
+     if (trans == 'T' .or. trans == 't') then
+        !** scr2 = P^TXQ
+        call mat_mul(P,x,'t','n',1E0_realk,0E0_realk,scr1)
+        call mat_mul(scr1,Q,'n','n',1E0_realk,0E0_realk,scr2)
+        !** scr3 = Q^TXP
+        call mat_mul(Q,X,'t','n',1E0_realk,0E0_realk,scr1)
+        call mat_mul(scr1,P,'n','n',1E0_realk,0E0_realk,scr3)
+        !** X = P^TXQ + Q^TXP
+        call mat_add(1E0_realk,scr2,1E0_realk,scr3,X)
+     elseif (trans == 'N' .or. trans == 'n') then
+        !** scr2 = PXQ^T
+        call mat_mul(P,x,'n','n',1E0_realk,0E0_realk,scr1)
+        call mat_mul(scr1,Q,'n','t',1E0_realk,0E0_realk,scr2)
+        !** scr3 = QXP^T
+        call mat_mul(Q,X,'n','n',1E0_realk,0E0_realk,scr1)
+        call mat_mul(scr1,P,'n','t',1E0_realk,0E0_realk,scr3)
+        !** X = PXQ^T + QXP^T
+        call mat_add(1E0_realk,scr2,1E0_realk,scr3,X)
+     else
+        WRITE(6,*) 'unknown transformation in rm_redundancies_vector',trans
+        STOP 'unknown transformation in rm_redundancies_vector'
+     endif
+     call mat_free(P)
+     call mat_free(Q)
+     call mat_free(scr1)
+     call mat_free(scr2)
+     call mat_free(scr3)
+
+  end subroutine rm_redundancies_vector
+
+  ! This is a copy of util_AO_to_MO from rsp_utilities 
+  ! to avoid dependency problems
+  subroutine special_AO_to_MO(S,C,X_ao,X_mo,cov)
+     ! if covariant
+     !Transform from the AO covariant basis to the MO basis
+     !X_mo = C^T X_ao C
+     ! else contravariant
+     !Transform from the AO contravariant basis to the MO basis
+     !X_mo = C^T S X_ao S C
+     implicit none
+     logical :: cov
+     type(Matrix), intent(in) :: S,X_ao,C
+     type(Matrix), intent(inout) :: X_mo  !output
+     type(Matrix) :: X,SC
+     integer :: ndim
+
+     call mat_init(X,S%nrow,S%ncol)
+     call mat_init(SC,S%nrow,S%ncol)
+     ndim = S%nrow
+     if (cov) then
+        call mat_assign(SC,C)
+     else
+        call mat_mul(S,C,'n','n',1E0_realk,0E0_realk,SC)
+     endif
+     call mat_mul(X_ao,SC,'n','n',1E0_realk,0E0_realk,X)
+     call mat_mul(SC,X,'t','n',1E0_realk,0E0_realk,X_mo)
+
+     call mat_free(X)
+     call mat_free(SC)
+
+  end subroutine special_AO_to_MO
+
+  !> \brief Write the master wall time to restart file
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2016
+  subroutine write_masterwalltimeRestart(StringID,masterwalltime)
+    implicit none
+    real(realk),intent(in) :: masterwalltime
+    character(len=8),intent(in) :: StringID
+    !
+    character(len=26) :: filename
+    logical :: file_exist
+    integer :: funit
+    IF(StringID.EQ.'AFOPESTI')THEN
+       filename = 'MasterTimeafopesti.restart'
+    elseif(StringID.EQ.'PAIRFRAG')THEN
+       filename = 'MasterTimepairfrag.restart'
+    end if
+    funit = -1
+    call lsopen(funit,filename,'UNKNOWN','UNFORMATTED')
+    rewind(funit)
+    WRITE(funit) masterwalltime 
+    call lsclose(funit,'KEEP')
+  end subroutine write_masterwalltimeRestart
+
+  !> \brief Read the master wall time from restart file
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2016
+  subroutine read_masterwalltimeRestart(StringID,masterwalltime)
+    implicit none
+    real(realk),intent(inout) :: masterwalltime
+    character(len=8),intent(in) :: StringID
+    !
+    character(len=26) :: filename
+    logical :: file_exist
+    integer :: funit
+    masterwalltime = 0.0E0_realk
+    IF(StringID.EQ.'AFOPESTI')THEN
+       filename = 'MasterTimeafopesti.restart'
+    elseif(StringID.EQ.'PAIRFRAG')THEN
+       filename = 'MasterTimepairfrag.restart'
+    end if
+    file_exist = .FALSE.
+    inquire(file=FileName,exist=file_exist)
+    IF(file_exist)THEN
+       funit = -1
+       call lsopen(funit,filename,'OLD','UNFORMATTED')
+       rewind(funit)
+       READ(funit) masterwalltime 
+       call lsclose(funit,'KEEP')
+    ENDIF
+  end subroutine read_masterwalltimeRestart
 
 end module dec_fragment_utils
