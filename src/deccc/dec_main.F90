@@ -513,7 +513,7 @@ contains
      real(realk) :: dummy_ener, global_thres
      real(realk), pointer :: exc_array(:,:), ove_array(:), hack_array(:)
      integer :: iexc, nexc, nc, no, nv, nx, nb, funit, imacro, nroots_on_disk
-     logical :: use_ccs, save_info, read_hf_files, restart
+     logical :: use_ccs, save_info, read_hf_files, restart, exists
 
 
      nb = get_num_basis_functions(lsit)
@@ -532,6 +532,16 @@ contains
         call lofex_ccs_starting_guess(nb,restart,read_hf_files,F,D,lsit,config)
      end if
 
+     if (.not.DECinfo%lofex%track_roots) then
+        ! delete MO file to avoid restart issues
+        funit = -1
+        filename = "cc_rsp_eigenvecs_mo.restart"
+        inquire(file=filename,exist=exists)
+        if (exists) then
+           call lsopen(funit,filename,'unknown','unformatted')
+           call lsclose(funit,'DELETE')
+        end if
+     end if
 
      ! Initialization
      ! --------------
@@ -562,7 +572,7 @@ contains
         lofex_macro: do imacro=1,DECinfo%lofex%nmacroit
 
            write(DECinfo%output,*) "=================================================================="
-           write(DECinfo%output,*) "   LOFEX: Starting MACRO-ITERATION ",imacro," for state ", iexc
+           write(DECinfo%output,'(a,i3,a,i3)') "   LOFEX: Starting MACRO-ITERATION ",imacro," for state ", iexc
            write(DECinfo%output,*) "=================================================================="
 
            ! Generate mixed orbital space from NTOs and LMOs
@@ -624,7 +634,7 @@ contains
 
         if (.not.DECinfo%lofex%track_roots) then
            ! Append cc_rsp_eigenvecs_ao.restart to lofex_opt_roots_ao.restart
-           ! and increase counter DECinfo%lofex%nroots_on_disk
+           ! and increase  nroots_on_disk
            call append_new_root_to_file(iexc==1,nb,nroots_on_disk)
         end if
 
@@ -820,6 +830,7 @@ contains
            if (exists) then
               call lsopen(funit,filename,'old','unformatted')
               call read_64bit_to_int(funit,nsv)
+              !nsv = min(no-nc,nv)
               call mem_alloc(sv,nsv)
               read(funit) sv
               call mat_read_from_disk(funit,NTLMO)
@@ -971,6 +982,7 @@ contains
         if(first_state) then
            nroots_on_disk = 0
            call lsopen(funit,filename,'REPLACE','UNFORMATTED')
+           rewind(funit)
         else if (file_exists) then
            call lsopen(funit,filename,'OLD','UNFORMATTED',POSIN='APPEND')
         else
@@ -987,6 +999,12 @@ contains
      else
         call lsquit("append_new_root_to_file: inconsistency 2")
      end if
+
+     ! delete MO file to avoid restart issues
+     funit = -1
+     filename = "cc_rsp_eigenvecs_mo.restart"
+     call lsopen(funit,filename,'unknown','unformatted')
+     call lsclose(funit,'DELETE')
 
   end subroutine append_new_root_to_file
 end module dec_main_mod

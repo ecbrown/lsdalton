@@ -1937,7 +1937,7 @@ contains
       integer :: p,i,j,iter,pl,maxnumeival
       type(tensor), pointer :: b1(:), b2(:), bopt1(:), b1_prev(:)
       type(tensor) :: bopt2,xv,yo,t1fock,Co,Cv,Uo,Uv,t1,iajb
-      real(realk) :: overlap,sc,bnorm
+      real(realk) :: overlap,sc
       real(realk),pointer :: foo(:,:),fvv(:,:),eocc(:),evir(:),dummy(:)
       logical,pointer :: conv(:),singleex(:)
       logical :: allconv, use_singles, use_doubles
@@ -2155,8 +2155,7 @@ contains
          call mem_dealloc(dummy)
 
          ! normalize read vector
-         call print_norm(b1(1),nrm=bnorm,returnsquared=.false.)
-         sc = 1.0_realk/bnorm
+         sc = 1.0_realk/tensor_norm(b1(1))
          call tensor_scale(b1(1),sc)
 
          overlap = dabs(tensor_ddot(bopt1(1),b1(1)))
@@ -2186,7 +2185,7 @@ contains
 
       if (DECinfo%lofex%save_ao_vectors) then
          ! write CC vector in AO basis for LoFEx
-         call lofex_write_cc_vector_ao(bopt1(1:nexc),nexc,ccmodel,eival(1:nexc),nb,Co,Cv)
+         call lofex_write_cc_vector_ao(bopt1(1:nexc),nexc,ccmodel,eival(1:nexc),nb,Co,Cv,frag,mol)
       end if
 
 
@@ -2310,7 +2309,7 @@ contains
       integer, intent(in) :: pl
 
       real(realk), pointer :: final_eival(:)
-      real(realk) :: dif, sc, bnorm, RefX
+      real(realk) :: dif, RefX
       integer :: i, iexc, macroiter, microiter
       logical :: converged
 
@@ -2515,7 +2514,7 @@ contains
              bnorm = SD_dotproduct(b1(i),b2(i))
              bnorm = sqrt(bnorm)
           else
-             call print_norm(b1(i),nrm=bnorm,returnsquared=.false.)
+             bnorm = tensor_norm(b1(i))
           end if
 
           sc = 1.0_realk/bnorm
@@ -2728,6 +2727,9 @@ contains
           call mem_dealloc(alphaL)
 
 
+          ! Subspace didn't increase probably because linear dependencies
+          ! (quiting)
+          if (Mold==M) exit SolverLoop
           ! Save current subspace dimension
           Mold = M
 
@@ -2752,8 +2754,7 @@ contains
 
                 ! calculate overlap with target vector to check for root flipping
                 ! Normalize bopt1
-                call print_norm(btmp,nrm=bnorm,returnsquared=.false.)
-                sc = 1.0_realk/bnorm
+                sc = 1.0_realk/tensor_norm(btmp)
                 call tensor_scale(btmp,sc)
                 overtmp = dabs(tensor_ddot(btmp,b1(1)))
                 overtmp = overtmp*overtmp
@@ -2830,10 +2831,17 @@ contains
                 call tensor_add(q2,fac,bopt2)
 
                 ! Singles component of optimal vector: |bopt1| / |bopt|
-                !call print_norm(bopt1(p),nrm=tmp1,returnsquared=.true.)
                 tmp1 = tensor_norm(bopt1(p))**2
                 tmp2 = SD_dotproduct(bopt1(p),bopt2)
                 singlescomp(p) = (sqrt(tmp1) / sqrt(tmp2) )*100.0_realk
+             end if
+
+             if (DECinfo%do_lofex.and.(.not.DECinfo%lofex%track_roots)) then
+                ! project out previous roots from residual
+                do i=1,nprev
+                   bTzeta = -tensor_ddot(b1_prev(i),q1)
+                   call tensor_add(q1,bTzeta,b1_prev(i))
+                end do
              end if
 
              ! Residual norm
@@ -2841,14 +2849,13 @@ contains
                 res(p) = SD_dotproduct(q1,q2)
                 res(p) = sqrt(res(p))
              else
-                !call print_norm(q1,nrm=res(p),returnsquared=.false.)
                 res(p) = tensor_norm(q1)
              end if
 
 
              ! Check for convergence
              thres = DECinfo%ccresp%Thres
-             !if (non_linear) thres = max(thres,abs(RefX-lambdaREAL(idx)))
+             if (non_linear) thres = max(thres,abs(RefX-lambdaREAL(idx)))
              conv(p) = (res(p)<thres) 
              if (pl>0) then
                 write(*,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
@@ -2925,7 +2932,6 @@ contains
                 if (use_doubles) then
                    bnorm = sqrt(SD_dotproduct(b1(M),b2(M)))
                 else
-                   !call print_norm(b1(M),nrm=bnorm,returnsquared=.false.)
                    bnorm = tensor_norm(b1(M))
                 end if
 
@@ -2935,6 +2941,20 @@ contains
 
                 if (bnorm>1.0e-1_realk) exit ortho2
              end do ortho2
+
+             ! check that orthonormalization converged
+             ! and remove direction if not
+             if (bnorm<1.0e-1_realk) then
+                ! FIXME: restart from optimal vector if this happen
+                write(DECinfo%output,*) "WARNING: new direction is basically &
+                   &noise and will not be considered"
+                print *, "WARNING: new direction is basically &
+                   &noise and will not be considered"
+                call tensor_free(b1(M))
+                if (use_doubles) call tensor_free(b2(M))
+                M = M-1
+                cycle ExcitationEnergyLoop
+             end if
 
 
              if (pl>1) then
@@ -3580,7 +3600,7 @@ contains
     !> \brief:  Write singles excitation vectors to disk
     !> \author: Pablo Baudin
     !> \date:   Mar. 2016
-    subroutine lofex_write_cc_vector_ao(b1,M,ccmodel,eival,nb,Co,Cv)
+    subroutine lofex_write_cc_vector_ao(b1,M,ccmodel,eival,nb,Co,Cv,frag,mol)
 
        implicit none
 
@@ -3594,9 +3614,13 @@ contains
        integer,intent(in) :: nb
        !> transformation matrices from pseudo-canonical space to AO
        type(tensor),intent(in) :: Co, Cv
+       !> DEC/LoFEx fragment
+       type(decfrag), intent(in), optional :: frag
+       !> Full molecule info
+       type(fullmolecule), intent(in), optional :: mol
 
-       real(realk), pointer :: vector(:,:)
-       integer :: funit, ivec, nv, no
+       real(realk), pointer :: vector(:,:), tmp(:,:)
+       integer :: funit, ivec, nv, no, nbf, i1, i2, fulli1, fulli2
        character(40) :: filename
 
 
@@ -3611,21 +3635,62 @@ contains
 
        nv = tensor_get_dims_idx(b1(1),1)
        no = tensor_get_dims_idx(b1(1),2)
-       call mem_alloc(vector,nb,nb)
 
-       ! write all vectors
-       write(funit) int(M,kind=long) ! number of vectors written
+       ! Write information to file
+       if (DECinfo%do_lofex) then
+          if (.not.present(frag)) call lsquit("cc_write_singles_vector: &
+             &inconsistent input with LoFEx 1",DECinfo%output)
+          if (.not.present(mol)) call lsquit("cc_write_singles_vector: &
+             &inconsistent input with LoFEx 2",DECinfo%output)
 
-       do ivec=1,M
-          write(funit) int(ivec,kind=long) ! state correponding to vector
-          write(funit) eival(ivec) ! excitation energy corresponding to vector
-          write(funit) int(nb,kind=long) ! first dimension of vector
-          write(funit) int(nb,kind=long) ! second dimension of vector
+          nbf = mol%nbasis
 
-          call dec_diff_basis_transform2(nb,nv,no,Cv%p%p,Co%p%p,b1(ivec)%p%p,vector)
-          write(funit) vector ! vector itself
-       end do
-       call mem_dealloc(vector) 
+          ! write only first vector
+          write(funit) int(1,kind=long) ! number of vectors written
+          write(funit) int(DECinfo%ccresp%nexcit,kind=long) ! state correponding to vector
+          write(funit) eival(1) ! excitation energy corresponding to vector
+          write(funit) int(nbf,kind=long) ! first dimension of vector
+          write(funit) int(nbf,kind=long) ! second dimension of vector
+
+          ! allocate vector in frag dim and transform to AO basis
+          call mem_alloc(vector,nb,nb) 
+          call dec_diff_basis_transform2(nb,nv,no,Cv%p%p,Co%p%p,b1(1)%p%p,vector)
+          ! vector written to disk needs to have full dimenssions
+          call mem_alloc(tmp,nbf,nbf) 
+          tmp = 0.0_realk
+
+          ! loop over reduced dim
+          do i2=1,nb
+             fulli2 = frag%basis_idx(i2)
+             do i1=1,nb
+                fulli1 = frag%basis_idx(i1)
+                ! Set quantity in full vector
+                tmp(fulli1,fulli2) = vector(i1,i2)
+             end do
+          end do
+
+          write(funit) tmp ! write vector to disk
+          call mem_dealloc(tmp) 
+          call mem_dealloc(vector) 
+          
+       else
+          call mem_alloc(vector,nb,nb)
+
+          ! write all vectors
+          write(funit) int(M,kind=long) ! number of vectors written
+
+          do ivec=1,M
+             write(funit) int(ivec,kind=long) ! state correponding to vector
+             write(funit) eival(ivec) ! excitation energy corresponding to vector
+             write(funit) int(nb,kind=long) ! first dimension of vector
+             write(funit) int(nb,kind=long) ! second dimension of vector
+
+             call dec_diff_basis_transform2(nb,nv,no,Cv%p%p,Co%p%p,b1(ivec)%p%p,vector)
+             write(funit) vector ! vector itself
+          end do
+          call mem_dealloc(vector) 
+
+       end if
 
        call lsclose(funit,'KEEP')
 

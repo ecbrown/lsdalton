@@ -4680,9 +4680,23 @@ end subroutine AddF12CcouplingCorrection
      if (full_mol) then
         write(output,'(/x,a)') "LOFEX: full orbital space has been included"
         write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
+        ! reset list threshold to original value
+        DECinfo%lofex%list_thres = save_list_thres
+
         call mem_dealloc(occ_list)
         call mem_dealloc(vir_list)
         call mem_dealloc(track_ntos)
+        call mem_dealloc(priority_list)
+
+        ! delete amplitude and vector file to avoid confusion for next states
+        funit = -1
+        filename = "t1_lofex.restart"
+        call lsopen(funit,filename,'unknown','unformatted')
+        call lsclose(funit,'DELETE')
+        funit = -1
+        filename = "cc_rsp_eigenvecs.restart"
+        call lsopen(funit,filename,'unknown','unformatted')
+        call lsclose(funit,'DELETE')
         return
      else
         write(output,'(/x,a,i4)') "LOFEX: excitation energy NOT converged yet:",iter
