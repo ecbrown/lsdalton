@@ -58,8 +58,8 @@ use memory_handling, only: mem_alloc,mem_dealloc
 use dft_typetype
 use dft_memory_handling
 use plt_driver_module
-#ifdef VAR_MPI
 use infpar_module
+#ifdef VAR_MPI
 use lsmpi_mod
 use lsmpi_bcast
 use lsmpi_type
@@ -77,6 +77,7 @@ use pcm_config, only: pcmtype, pcm_configure, pcm_input
 #endif
 use LSparameters
 use iidftksmwork, only: dft_dogga_dometa
+use wannier_settings, only: wanniertypes_set_default, wannier_read_dalton_input
 use basis_typetype
 private
 public :: config_set_default_config, config_read_input, config_shutdown,&
@@ -165,6 +166,9 @@ implicit none
   config%GPUMAXMEM = 2.0E0_realk
   config%noDecEnergy = .false.
   call prof_set_default_config(config%prof)
+  ! setup wannier
+  call wanniertypes_set_default(config%wannier)
+  ! pbc2 setup
   call pbc_setup_default(config%latt_config)
   ! PLT info
   call pltinfo_set_default_config(config%Plt)
@@ -179,11 +183,9 @@ implicit none
   config%papitest      = .false.
 #ifdef VAR_MPI
   infpar%inputBLOCKSIZE = 0
-  print*,'config_set_default_config:',infpar%inputBLOCKSIZE
 #endif
   config%mat_mem_monitor = .FALSE.
   config%INFO_SPARSITY = .FALSE.
-  print*,'config%INFO_SPARSITY',config%INFO_SPARSITY
   config%GIMIC = .FALSE.
 end subroutine config_set_default_config
 
@@ -214,7 +216,7 @@ implicit none
    !read the MOLECULE.INP and set input
    call read_molfile_and_build_molecule(lupri,config%molecule,config%LIB,&
         & .FALSE.,0,config%integral%DoSpherical,config%integral%basis,&
-        & config%latt_config,config%integral%atombasis)
+        & config%latt_config,config%wannier,config%integral%atombasis)
    config%integral%nelectrons = config%molecule%nelectrons 
    config%integral%molcharge = INT(config%molecule%charge)
    !read the LSDALTON.INP and set input
@@ -709,6 +711,14 @@ DO
       CALL LS_dynamics_input(config%dynamics,readword,word,&
            & lucmd,lupri,config%molecule%NAtoms)
    ENDIF
+
+!
+! Wannier orbitals input sections
+!
+	IF (WORD(1:9)=='**WANNIER') THEN
+		config%wannier%do_wannier_scf = .true.
+		call wannier_read_dalton_input(config%wannier, word, lucmd, lupri)
+	ENDIF
 !
 
 !
@@ -822,6 +832,7 @@ DO
            CALL lsQUIT('Illegal keyword in **PBC.',lupri)
         END SELECT
      ENDIF
+
      IF (WORD == '*END OF INPUT') THEN
         READWORD=.FALSE.
         DONE=.TRUE.
@@ -1065,9 +1076,10 @@ subroutine DEC_meaningful_input(config)
         if (.not. DECinfo%full_molecular_cc) DECinfo%print_frags = .true.
      endif
 
-     ! CCSD does not work for SCALAPACK, Hubi please fix!
-     if(matrix_type==mtype_scalapack .and. (DECinfo%ccmodel/=MODEL_MP2) ) then
-        call lsquit('Error in input: Coupled-cluster beyond MP2 is not implemented for .SCALAPACK!',-1)
+     ! CCSD does not work for SCALAPACK, Hubi please fix!     
+     if(matrix_type==mtype_scalapack .and. &
+          & .NOT.(DECinfo%ccmodel.EQ.MODEL_MP2.OR.DECinfo%ccmodel.EQ.MODEL_RIMP2))then
+        call lsquit('Error in input: Coupled-cluster beyond MP2,RIMP2 is not implemented for .SCALAPACK!',-1)
      end if
      ! CCSD does not work for CSR, Thomas/Hubi please fix - make not matrix type
      ! subroutines
@@ -1080,18 +1092,18 @@ subroutine DEC_meaningful_input(config)
         CALL lsquit('MP2 RI input inconsitensy: add fitting basis set',config%lupri)
      endif
      ! DEC and response do not go together right now...
-     ! Except with LCCX which requires NTOs from **RESPONS
-     if(config%response%tasks%doResponse .and. (.not. DECinfo%lccx)) then
+     ! Except with LoFEx which requires NTOs from **RESPONS
+     if(config%response%tasks%doResponse .and. (.not. DECinfo%do_lofex)) then
         call lsquit('Error in input: **DEC or **CC cannot be used together with **RESPONS!',-1)
      end if
 
      ! Check local cc excitation energy input
-     if (DECinfo%LCCX) then
+     if (DECinfo%do_Lofex) then
         if (.not. config%response%tasks%getNTOs) then
-           call lsquit("LCCX requires .NTO under **RESPONSE",config%lupri)
+           call lsquit("*LOFEX requires .NTO under **RESPONSE",config%lupri)
         end if
         if (config%decomp%cfg_rsp_nexcit /= DECinfo%ccresp%nexcit) then
-           call lsquit("LCCX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
+           call lsquit("*LOFEX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
               & config%lupri)
         end if
      end if
@@ -1556,6 +1568,7 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
            INTEGRAL%PS_SCREEN = .FALSE. 
            INTEGRAL%OD_SCREEN = .FALSE.
            INTEGRAL%MBIE_SCREEN = .FALSE.
+           INTEGRAL%QQR_SCREEN = .FALSE.
            INTEGRAL%PARI_SCREEN = .FALSE. 
         CASE ('.THRESH')
            READ(LUCMD,*) INTEGRAL%THRESHOLD
@@ -1578,6 +1591,7 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
         CASE ('.NO PS');  INTEGRAL%PS_SCREEN = .FALSE. 
         CASE ('.NO PARISCREEN');  INTEGRAL%PARI_SCREEN = .FALSE. 
         CASE ('.MBIE');  INTEGRAL%MBIE_SCREEN = .TRUE. 
+        CASE ('.QQR');  INTEGRAL%QQR_SCREEN = .TRUE. 
         CASE ('.ADMM'); !Defaults to ADMM2 with B88 exchange
            IF (INTEGRAL%ADMM_EXCHANGE) THEN
              CALL LSQUIT('Illegal input under **INTEGRAL. Only one choice of ADMM basis.',lupri)
@@ -1846,6 +1860,20 @@ SUBROUTINE config_info_input(config,lucmd,readword,word)
         config%INFO_SPARSITY = .true.
      CASE('.DEBUG_MPI_MEM')
         config%mpi_mem_monitor = .true.
+!SPECIAL KEYWORD FOR TITAN
+     CASE('.DEBUG_MPI_ALLOC')        
+#ifdef VAR_MPI
+        infpar%mpimemdebug = .TRUE.
+#endif
+     CASE('.DEBUG_MPI_ALLOCPAGESIZE')
+#ifdef VAR_MPI
+        READ(LUCMD,*) infpar%pagesize !default is 4096 = 4*1024
+#endif
+     CASE('.DEBUG_MPI_ALLOCHUGEPAGESIZE')
+#ifdef VAR_MPI
+        READ(LUCMD,*) infpar%hugepagesize !default is 2M = 2097152 = 2*1024*1024
+#endif
+
      CASE('.DEBUG_ARH_LINTRA')
         config%solver%DEBUG_ARH_LINTRA = .true.
      CASE('.DEBUG_ARH_PRECOND')
@@ -1926,6 +1954,14 @@ SUBROUTINE config_info_input(config,lucmd,readword,word)
         CALL lsQUIT('Illegal keyword in config_info_input.',config%lupri)
      END SELECT
   ENDDO INFOLOOP
+
+#ifdef VAR_MPI
+  IF(infpar%mpimemdebug)THEN
+     call ls_mpibcast(DEBUGMPIALLOC,infpar%master,MPI_COMM_LSDALTON)
+     call ls_mpibcast(infpar%pagesize,infpar%master,MPI_COMM_LSDALTON)
+     call ls_mpibcast(infpar%hugepagesize,infpar%master,MPI_COMM_LSDALTON)
+  ENDIF
+#endif
 END SUBROUTINE config_info_input
 
 
@@ -3902,9 +3938,9 @@ config%av%ediis_history_size = config%av%diis_history_size
          WRITE(config%LUPRI,'(/A)') &
               &     'You have specified .F12 in the dalton input but not supplied a CABS basis set' 
          WRITE(config%LUPRI,'(/A)') &
-              &     'We recommend OBS:   cc-pV(X)Z-F12  Aux:aug-cc-pwCV(X)Z-RI CABS:cc-pV(X)Z-F12_OPTRI    X=D,T,Q'
+              &     'We recommend OBS:   cc-pV(X)Z-F12  Aux:aug-cc-pwCV(X+1)Z-RI CABS:cc-pV(X)Z-F12_OPTRI    X=D,T,Q'
          WRITE(config%LUPRI,'(/A)') &
-              &     'or           OBS: aug-cc-pV(X)Z-F12  Aux:aug-cc-pwCV(X)Z-RI   CABS:aug-cc-pV(X)Z_OPTRI   '
+              &     'or           OBS: aug-cc-pV(X)Z-F12  Aux:aug-cc-pwCV(X+1)Z-RI   CABS:aug-cc-pV(X)Z_OPTRI   '
          CALL lsQUIT('F12 input inconsitensy: add CABS basis set',config%lupri)
       endif
       WRITE(config%LUPRI,'(A,F7.1)')'The F12 Geminal exponent for the Regular Basis = ',&
@@ -3948,6 +3984,12 @@ config%av%ediis_history_size = config%av%diis_history_size
       ls%input%dalton%DASCREEN_THRLOG = 3
       ls%setting%scheme%DASCREEN_THRLOG = 3
    endif
+
+   if(config%integral%QQR_SCREEN .AND. .NOT.config%integral%CS_SCREEN)THEN
+      WRITE(config%lupri,'(4X,A)')'QQR requires Cauchy-Schwarz screening integrals'
+      CALL lsQUIT('QQR requires Cauchy-Schwarz screening integrals',config%lupri)
+   endif
+
 
    if((.NOT.config%integral%LINK).AND.(.NOT.config%integral%JENGINE))THEN
       WRITE(config%LUPRI,*)
@@ -4255,6 +4297,19 @@ endif
          ENDIF
 #else
          call lsquit('.MEMDIST require more than 1 MPI node',-1)
+#endif
+#ifdef VAR_MPI
+         IF(infpar%ScalapackFORCEMEMDIST)THEN
+            infpar%ScalapackFORCEMEMDISTnbast = nbast
+            print*,'infpar%ScalapackFORCEMEMDISTnbast',&
+                 & infpar%ScalapackFORCEMEMDISTnbast
+         ENDIF
+#endif
+      ELSE
+#ifdef VAR_MPI
+         IF(infpar%ScalapackFORCEMEMDIST)THEN
+            call lsquit('.SCALAPACKFORCEMEMDIST requires .MEMDIST under **INTEGRALS',-1)
+         ENDIF
 #endif
       ENDIF
    else

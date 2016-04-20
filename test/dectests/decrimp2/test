@@ -18,8 +18,19 @@ f.add(string = 'Correlation energy',
 f.add(string = 'Total RIMP2 energy',
       rel_tolerance = 1.0e-3)
 
+#Testing AFOC feature
 f.add(string = ' AFOC',
       rel_tolerance = 1.0e-3)
+#Testing the AuxRed keyword
+#This only works for serial run giving:
+# PCS: Number of aux basis functions    : 142
+# PCS: Number of aux basis functions    : 142
+# PCS: Number of aux basis functions    : 142
+# PCS: Number of aux basis functions    : 132
+# PCS: Number of aux basis functions    : 125
+# PCS: Number of aux basis functions    : 141
+#f.add(string = 'PCS: Number of aux basis functions',
+#      rel_tolerance = 1.0e-3)
 
 f.add(from_string = 'RI-MP2 occupied single energies',
       to_string   = 'RI-MP2 Lagrangian correlation energy',

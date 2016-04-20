@@ -13,6 +13,7 @@ use typedef
 use loc_types
 use matrix_module, only: matrix
 use matrix_operations 
+use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk
 use matrix_operations_aux
 use kurtosis
 use davidson_settings
@@ -22,9 +23,121 @@ use integralInterfaceMod
 use decompMod !orbspread_data
 use orbspread_utilMod
 use matrix_util, only: matrix_exponential
-
+use infpar_module
 contains
 
+!> \brief testing 
+!> \author Ida-Marie Hoeyvik
+  subroutine loc_wannier(CFG,CMO,m,norb)
+    implicit none
+    type(RedSpaceItem)           :: CFG
+    type(Matrix) , intent(inout ):: CMO
+    type(Matrix)                 :: expX 
+    integer      , intent(in)    :: m,norb
+    type(Matrix), target  ::  X, P, G
+    integer ::  i,imx,idamax,iter_number
+    real(realk) :: nrmG, oVal,old_oVal
+    real(realk) :: nrm_thresh,stepsize
+    real(realk),pointer :: tmp(:)
+    integer :: lun
+    logical :: onmaster
+
+        !initializations 
+    OnMaster=.true.
+    call mat_init(X,norb,norb)
+    call mat_init(G,norb,norb)
+    call mat_init(P,norb,norb)
+    call mat_init(expX,X%nrow,X%ncol);    call mat_zero(expX)
+
+
+!    call orbspread_init(CFG%orbspread_inp,m,norb)
+    call mat_identity(X)
+    call orbspread_update_mo_basis(CFG%orbspread_inp,X)
+    call orbspread_gradx(G,norb,CFG%orbspread_inp)
+    !check for symmetry minimum, make random rotation
+    ! in case such a minimum is detected
+    nrmG = sqrt(mat_sqnorm2(G))
+    if (nrmG.lt. 1.0E-8_realk) then
+       write(CFG%lupri,'(a,ES10.2)') '  %LOC% False minimum detected. Gradient norm = ', nrmG 
+       call mat_assign(X,G)
+       call normalize(X) 
+       call mat_trans(X,G)
+       call mat_daxpy(-1.0_realk,G,X)
+       call normalize(X)
+       call mat_scal(0.01_realk,X)
+       call updatecmo(cmo,X) 
+       call matrix_exponential(X,expX,1E-12_realk)
+       call orbspread_update_mo_basis(CFG%orbspread_inp,expX)
+       call orbspread_gradx(G,norb,CFG%orbspread_inp)
+       write(CFG%lupri,'(a,ES10.2)') '  %LOC% Norm after random rotation = ', sqrt(mat_sqnorm2(G)) 
+    endif
+
+    call orbspread_value(oVal,CFG%orbspread_inp)
+
+    call orbspread_precond_matrix2(CFG%orbspread_inp,P,norb)
+    CFG%orbspread_inp%P => P
+    CFG%P=> P
+
+    stepsize = CFG%stepsize
+    CFG%mu = 0.0_realk
+    stepsize=0.0_realk
+    CFG%it = 1
+    do i=1,CFG%max_macroit
+       iter_number= i
+       CFG%old_mu = CFG%mu
+       old_oVal = oVal
+       imx  =  idamax(norb,CFG%orbspread_inp%spread2,1)
+       nrmG = sqrt(mat_sqnorm2(G))/real(norb)
+       write (CFG%lupri,'(A,I4,A,f6.2,A,ES8.1,A,ES8.1,A,I2,A,f5.2,A,f5.2)') &
+            &'  %LOC%',i,' sigma_2 =',sqrt(CFG%orbspread_inp%spread2(imx)),&
+            &  ' mu = ',CFG%mu,' grd = ', nrmG, ' it = ',CFG%it, ' TR = ',CFG%stepsize,' step =', stepsize
+
+
+       if( nrmG.le. CFG%macro_thresh .and. i.gt.1) then
+          write(CFG%lupri,'(a)') '  %LOC%  ********* Orbital localization converged ************'
+          exit
+       end if
+
+       call davidson_solver(CFG,G,X)
+
+       ! global and local thresholds defined in CFG settings
+       if (dabs(CFG%mu)> 1.0_realk) CFG%conv_thresh=CFG%global_conv_thresh
+       if (dabs(CFG%mu)< 1.0_realk)  CFG%conv_thresh=CFG%local_conv_thresh
+
+       call updatecmo(cmo,X)
+       call matrix_exponential(X,expX,1E-12_realk)
+       call orbspread_update_mo_basis(CFG%orbspread_inp,expX)
+       call orbspread_value(oVal,CFG%orbspread_inp)
+
+       if (oVal-old_oVal > -1E-10_realk) then
+          write(CFG%lupri,'(a)') '  %LOC% Step not accepted. Go back'
+          !transform back (Uinv = exp(-X))
+          call mat_scal(-1.0_realk,X)
+          call matrix_exponential(X,expX,1E-12_realk)
+          call orbspread_update(CFG%orbspread_inp,expX)
+          call orbspread_value(oVal,CFG%orbspread_inp)
+          CFG%Stepsize = CFG%Stepsize/2.0_realk
+       else
+          CFG%Stepsize = min(CFG%Stepsize*1.5_realk,CFG%max_stepsize) 
+       endif
+
+       if (CFG%stepsize < 0.001_realk) then
+          call lsquit('%LOC% Cannot converge micro iterations. ', CFG%lupri)
+       endif
+       !new gradient
+       call orbspread_gradx(G,norb,CFG%orbspread_inp)
+       call orbspread_precond_matrix2(CFG%orbspread_inp,P,norb)
+    
+
+    enddo
+   
+
+    call mat_free(X)
+    call mat_free(G)
+    call mat_free(P)
+    call mat_free(expX)
+
+  end subroutine loc_wannier 
 !> \brief Routine that drives macro iterations for localizing orbitals using FM
 !> \author Ida-Marie Hoeyvik
   subroutine PFM_localize_davidson(CFG,CMOall,m,ls,norb)
@@ -43,7 +156,14 @@ contains
     real(realk),pointer :: max_orbspreads(:)  
     real(realk), pointer :: tmp(:)
     integer :: lun, counter
-    logical :: OnMaster
+    logical :: onmaster,DoMPIIO
+    character(len=30) :: filename
+
+#ifdef VAR_MPI
+    DoMPIIO = infpar%ScalapackMPIIO
+#else
+    DoMPIIO = .FALSE.
+#endif
 
     !initializations 
     OnMaster=.true.
@@ -51,13 +171,9 @@ contains
     counter=0
     
     ! Extract coefficients to be localized
-    call mem_alloc(tmp,nbas*norb)
     call mat_init(CMO,nbas,norb)
-    ! extract matrix from CMOall(1,offset)
-    call mat_retrieve_block(CMOall,tmp,nbas,norb,1,CFG%offset)
-    call mat_set_from_full(tmp,1.0_realk,CMO)
-    call mem_dealloc(tmp)
-
+    ! extract matrix from CMOall(1:nbas,offset:offset+norb-1)
+    call mat_section(CMOall,1,nbas,CFG%offset,CFG%offset+norb-1,CMO)
 
     call mem_alloc(max_orbspreads,CFG%max_macroit)
     call mat_init(X,norb,norb)
@@ -172,14 +288,17 @@ contains
        !make restart file
        counter = counter + 1
        if (counter == CFG%orbital_save_interval) then
-          call mem_alloc(tmp,nbas*norb)
-          call mat_to_full(CMO,1.0_realk,tmp)
-          call mat_create_block(CMOall,tmp,nbas,norb,1,CFG%offset)
-          call mem_dealloc(tmp)
-          lun = -1
-          call lsopen(lun,'localized_orbitals.restart','unknown','UNFORMATTED')
-          call mat_write_to_disk(lun,CMOall,OnMaster)
-          call LSclose(LUN,'KEEP')
+          call mat_insert_section(CMO,1,nbas,CFG%offset,CFG%offset+norb-1,CMOall)
+          IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+             filename = ' '
+             filename = 'localized_orbitals.restart'
+             call mat_scalapack_write_single_mat_to_disk(CMOall,filename)
+          ELSE
+             lun = -1
+             call lsopen(lun,'localized_orbitals.restart','unknown','UNFORMATTED')
+             call mat_write_to_disk(lun,CMOall,OnMaster)
+             call LSclose(LUN,'KEEP')
+          ENDIF
           write(CFG%lupri,'(4X,a)') '  %LOC% temporary orbitals written to localized_orbitals.restart'
           counter = 0
        endif
@@ -205,11 +324,8 @@ contains
 
     
     !Put localized block into full CMO matrix
-    call mem_alloc(tmp,nbas*norb)
-    call mat_to_full(CMO,1.0_realk,tmp)
+    call mat_insert_section(CMO,1,nbas,CFG%offset,CFG%offset+norb-1,CMOall)
     call mat_free(CMO)
-    call mat_create_block(CMOall,tmp,nbas,norb,1,CFG%offset)
-    call mem_dealloc(tmp)
 
 
     call mem_dealloc(max_orbspreads)
@@ -238,21 +354,25 @@ contains
     real(realk),pointer :: max_orbspreads(:),old_nrmG(:)  
     real(realk),pointer :: tmp(:)
     integer :: lun, counter,nbas,counter2
-    logical :: onmaster
+    logical :: onmaster,DoMPIIO
+    character(len=30) :: filename
 
-        !initializations 
+#ifdef VAR_MPI
+    DoMPIIO = infpar%ScalapackMPIIO
+#else
+    DoMPIIO = .FALSE.
+#endif
+
+    !initializations 
     OnMaster=.true.
     nbas=CMOall%nrow
     counter=0
     counter2=0
     ! Extract coefficients to be localized
-    call mem_alloc(tmp,nbas*norb)
     call mat_init(CMO,nbas,norb)
-    ! extract matrix from CMOall(1,offset)
-    call mat_retrieve_block(CMOall,tmp,nbas,norb,1,CFG%offset)
-    call mat_set_from_full(tmp,1.0_realk,CMO)
-    call mem_dealloc(tmp)
-
+    ! extract matrix from CMOall(1,offset)    
+    !CMO(1:nbas,1:norb)=CMOall(1:nbas,CFG%offset:CFG%offset+norb-1)
+    call mat_section(CMOall,1,nbas,CFG%offset,CFG%offset+norb-1,CMO)
 
     call mem_alloc(max_orbspreads,CFG%max_macroit)
     call mem_alloc(old_nrmG,CFG%max_macroit)
@@ -260,7 +380,6 @@ contains
     call mat_init(G,norb,norb)
     call mat_init(P,norb,norb)
     call mat_init(CMOsav,CMO%nrow,CMO%ncol)
-
 
     call orbspread_init(CFG%orbspread_inp,m,norb)
     call orbspread_update(CFG%orbspread_inp,CMO)
@@ -284,11 +403,10 @@ contains
 
     call orbspread_value(oVal,CFG%orbspread_inp)
 
-
     call orbspread_precond_matrix2(CFG%orbspread_inp,P,norb)
     CFG%orbspread_inp%P => P
     CFG%P=> P
-
+    
     stepsize = CFG%stepsize
     CFG%mu = 0.0_realk
     stepsize=0.0_realk
@@ -298,7 +416,8 @@ contains
        CFG%old_mu = CFG%mu
        old_oVal = oVal
        imx  =  idamax(norb,CFG%orbspread_inp%spread2,1)
-       nrmG = sqrt(mat_sqnorm2(G))/real(norb);old_nrmG(i)=nrmG
+       nrmG = sqrt(mat_sqnorm2(G))/real(norb)
+       old_nrmG(i) = nrmG
        max_orbspreads(i)=sqrt(CFG%orbspread_inp%spread2(imx))
        write (ls%lupri,'(4X,A,I4,A,f6.2,A,ES8.1,A,ES8.1,A,I2,A,f5.2,A,f5.2)') &
             &'  %LOC%',i,' sigma_2 =',max_orbspreads(i),&
@@ -384,14 +503,18 @@ contains
        !make restart file
        counter = counter + 1
        if (counter == CFG%orbital_save_interval) then
-          call mem_alloc(tmp,nbas*norb)
-          call mat_to_full(CMO,1.0_realk,tmp)
-          call mat_create_block(CMOall,tmp,nbas,norb,1,CFG%offset)
-          call mem_dealloc(tmp)
-          lun = -1
-          call lsopen(lun,'localized_orbitals.restart','unknown','UNFORMATTED')
-          call mat_write_to_disk(lun,CMOall,OnMaster)
-          call LSclose(LUN,'KEEP')
+          call mat_insert_section(CMO,1,nbas,CFG%offset,CFG%offset+norb-1,CMOall)
+          
+          IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+             filename = ' '
+             filename = 'localized_orbitals.restart'
+             call mat_scalapack_write_single_mat_to_disk(CMOall,filename)
+          ELSE
+             lun = -1
+             call lsopen(lun,'localized_orbitals.restart','unknown','UNFORMATTED')
+             call mat_write_to_disk(lun,CMOall,OnMaster)
+             call LSclose(LUN,'KEEP')
+          ENDIF
           counter = 0
           write(CFG%lupri,'(4X,a)') '  %LOC% temporary orbitals written to localized_orbitals.restart'
        endif
@@ -415,12 +538,8 @@ contains
     endif
    
     !Put localized block into full CMO matrix
-    call mem_alloc(tmp,nbas*norb)
-    call mat_to_full(CMO,1.0_realk,tmp)
+    call mat_insert_section(CMO,1,nbas,CFG%offset,CFG%offset+norb-1,CMOall)
     call mat_free(CMO)
-    call mat_create_block(CMOall,tmp,nbas,norb,1,CFG%offset)
-    call mem_dealloc(tmp)
-
 
     call mem_dealloc(max_orbspreads)
     call mem_dealloc(old_nrmG)

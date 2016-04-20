@@ -273,6 +273,14 @@ contains
           DECinfo%HFrestart=.true.           
           DECinfo%DECrestart=.false.           
 
+       case('.NOHFENERGY') 
+          !> Do not calculate HF energy
+          DECinfo%NOHFenergy=.true.           
+
+       case('.NODENSITY') 
+          !> Do not calculate HF energy
+          DECinfo%NoDensity=.true.           
+
        case('.ENFORCERESTART') 
           !> Enforce restart
           DECinfo%HFrestart=.true.           
@@ -298,6 +306,15 @@ contains
 
        case('.BG_MEMORY') 
           read(input,*) DECinfo%bg_memory           
+
+       case('.EARLYBACKGROUNDBUFFER')
+          DECinfo%EarlyBackgroundBuffer  = .true.
+
+       case('.MEMNOTINBACKGROUNDBUFFER')
+          read(input,*) DECinfo%MemNotInBackgroundBuffer
+
+       case('.ALLOCFULLINFOTENSORSONBACKGROUNDBUFFER')
+          DECinfo%AllocFullInfoTensorOnBG = .true.          
 
        case('.USE_SYS_MEM_INFO') 
           DECinfo%use_system_memory_info = .true.
@@ -337,6 +354,11 @@ contains
        ! -------------------------
        case('*CCRESPONSE')
           call read_cc_response_input(word,input,readword)
+
+       ! Read LoFEx keywords
+       ! -------------------
+       case('*LOFEX')
+          call read_lofex_input(word,input,readword)
 
 
 
@@ -403,6 +425,8 @@ contains
        case('.NOT_DISTRIBUTE_FULLINFO')
           DECinfo%force_distribution      = .true.
           DECinfo%distribute_fullmolecule = .false.
+       case('.DISTRIBUTE_BLOCKSIZE')
+          read(input,*) DECinfo%distribute_blocksize 
 
 
        !KEYWORDS RELATED TO FRAGMENT SPACES
@@ -529,9 +553,15 @@ contains
        case('.RIMP2_DATARATIO')
           read(input,*) DECinfo%RIMP2_GPUDataRatio  
        case('.RIMP2_CHOL')
-          DECinfo%RIMP2_lowdin        = .false.
+          DECinfo%RIMP2_Lowdin        = .false.
        case('.RIMP2_LAPLACE')
           DECinfo%RIMP2_Laplace       = .true.
+       case('.RIMP2_FORCELAPLACE')
+          DECinfo%RIMP2_ForceLaplace  = .true.
+       case('.RIMP2_MINIMAX')
+          DECinfo%MinimaxLaplace      = .true.
+       case('.RIMP2_NLAPLACE')
+          read(input,*) DECinfo%RIMP2_nLaplace
        case('.RIMP2_NOOMP')
           DECinfo%RIMP2_deactivateopenmp = .true.
 
@@ -589,6 +619,7 @@ contains
        case('.CCSDNODYNAMIC_LOAD');       DECinfo%dyn_load             = .false.  ! prevent dynamic load
        case('.CCSDMULTIPLIERS');          DECinfo%CCSDmultipliers      = .true.      ! solve the ccsd jacobian left equations in order to get the ccsd multipliers 
        case('.DEBUG_MULTIPLIERS_DIRECT'); DECinfo%simple_multipler_residual = .false. ! ?
+       case('.DEBUG_MULTIPLIERS_SIMPLE'); DECinfo%simple_multipler_residual = .true. ! ?
        case('.NO_MO_CCSD');               DECinfo%NO_MO_CCSD           = .true.  ! Do not use the MO-direct ccsd residual schemes
        case('.CCSDEXPL');                 DECinfo%ccsd_expl            = .true.  ! ?
        case('.CCSDFORCE_SCHEME');         DECinfo%force_scheme         = .true.  ! Force a specific scheme in ccsd [1-5]
@@ -808,6 +839,9 @@ contains
   END SUBROUTINE config_dec_input
 
 
+  !> \brief: Read *CCRESPONSE part of LSDALTON.INP file and set type accordingly
+  !> \author: Pablo Baudin
+  !> \date: Jan. 2016
   subroutine read_cc_response_input(word,input,readword)
 
      implicit none
@@ -832,6 +866,11 @@ contains
            readword=.false.
            exit
         endif
+
+        if(word(1:1) == '*') then
+           backspace(input)
+           exit
+        end if
 
         if(word(1:13) == '*END OF INPUT') then
            backspace(input)
@@ -876,25 +915,76 @@ contains
         case('.MACRO_MAXIT')
            read(input,*) DECinfo%ccresp%macro_maxit
 
-        case('.LCCX')
-           DECinfo%lccx = .true.
-           DECinfo%use_abs_overlap = .true.
-           DECinfo%decco = .true.
-        case('.LCCX_THR')
-           read(input,*) DECinfo%ccresp%lccx_thr
-        case('.LCCX_MAXIT')
-           read(input,*) DECinfo%ccresp%lccx_maxit
-        case('.LCCX_NAVAT')
-           read(input,*) DECinfo%ccresp%lccx_navat
-
         case default
-           write(DECinfo%output,*) "Undefined keyword in **CCRESPONSE input: ",word
-           call lsquit("Undefined keyword in **CCRESPONSE input",DECinfo%output)
+           write(DECinfo%output,*) "Undefined keyword in *CCRESPONSE input: ",word
+           call lsquit("Undefined keyword in *CCRESPONSE input",DECinfo%output)
         end select
 
      end do
 
   end subroutine read_cc_response_input
+
+
+  !> \brief: Read *LOFEX part of LSDALTON.INP file and set type accordingly
+  !> \author: Pablo Baudin
+  !> \date: Feb. 2016
+  subroutine read_lofex_input(word,input,readword)
+
+     implicit none
+     !> Word read from input
+     character(len=80),intent(inout) :: word
+     !> Logical unit number for LSDALTON.INP
+     integer, intent(in) :: input
+     !> Logical for keeping track of when to read
+     logical, intent(inout) :: readword
+     character(len=80) :: myword
+
+     ! If we are here it's because a LoFEx 
+     ! calcualtion will be run
+     DECinfo%do_lofex = .true.
+     DECinfo%decco = .true. ! decco is needed by lofex
+
+     do ! loop over input keywords
+
+        if(readword) then
+           read(input, '(a80)') word
+           call capitalize_string(word)
+           readword=.true.
+        endif
+
+        if ((word(1:1) .eq. '!') .or. (word(1:1) .eq. '#')) cycle
+
+        if(word(1:2) .eq. '**') then
+           readword=.false.
+           exit
+        endif
+
+        if(word(1:13) == '*END OF INPUT') then
+           backspace(input)
+           exit
+        end if
+
+        select case(word)
+        case('.THRES')
+           read(input,*) DECinfo%lofex%thres
+        case('.MAXIT')
+           read(input,*) DECinfo%lofex%maxit
+        case('.NAVAT')
+           read(input,*) DECinfo%lofex%navat
+        case('.HACK')
+           DECinfo%lofex%hack = .true.
+        case('.LIST')
+           read(input,*) myword
+           call find_lofex_list_from_input(myword,DECinfo%lofex%list)
+
+        case default
+           write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
+           call lsquit("Undefined keyword in *LOFEX input",DECinfo%output)
+        end select
+
+     end do
+
+  end subroutine read_lofex_input
 
 
   !> \brief Check that DEC input is consistent with what is currently implemented
@@ -912,6 +1002,18 @@ contains
     ! -----------------------
     if( DECinfo%HFrestart .and. .not. access_stream )then
        call lsquit("ERROR(check_dec_input): .HFRESTART requires .ACCESS_STREAM in **GENERAL when doing HF",DECinfo%output)
+    endif
+
+    if( DECinfo%NoDensity )THEN
+       IF(.NOT.(DECinfo%HFrestart.or.DECinfo%DECrestart))then
+          call lsquit(".NODENSITY requires .RESTART or .HFRESTART",DECinfo%output)
+       ENDIF
+       IF(DECinfo%F12)then
+          call lsquit(".F12 does not work with .NODENSITY",DECinfo%output)
+       ENDIF
+       IF(DECinfo%gradient)then
+          call lsquit(".GRADIENT does not work with .NODENSITY",DECinfo%output)
+       ENDIF
     endif
 
     ! pair estimates check
@@ -1065,10 +1167,10 @@ contains
     end if
 
 
-    ! Check consistency of CCresponse input when used without lccx
-    CCresponse: if (DECinfo%CCexci .and. .not. (DECinfo%lccx)) then
+    ! Check consistency of CCresponse input when used without LoFEx
+    CCresponse: if (DECinfo%CCexci .and. .not. (DECinfo%do_lofex)) then
        IF(.not. DECinfo%full_molecular_cc) then
-          call lsquit('CC response is not implemented for DEC! Use **CC instead of **DEC.',-1)
+          call lsquit('To combine **DEC and *CCRESPONSE use *LOFEX as well',-1)
        end IF
        ! P_EOM_MBPT2 only for right transformation
        if(DECinfo%ccresp%P_EOM_MBPT2 .and. DECinfo%ccresp%LHTR) then
@@ -1077,27 +1179,31 @@ contains
     end if CCresponse
 
 
-    ! Check consistency of lccx input
-    LCCX: if (DECinfo%lccx) then
+    ! Check consistency of lofex input
+    LoFEx: if (DECinfo%do_lofex) then
       if (DECinfo%full_molecular_cc) then
-         call lsquit('.LCCX requires **DEC, not **CC',DECinfo%output)
+         call lsquit('*LOFEX requires **DEC, not **CC',DECinfo%output)
       end if
       if (.not. DECinfo%CCexci) then
-         call lsquit('.LCCX requires .NEXCIT under *CCRESPONSE',DECinfo%output)
+         call lsquit('*LOFEX requires .NEXCIT under *CCRESPONSE',DECinfo%output)
       end if
       if (DECinfo%F12) then
-         call lsquit('.LCCX and F12 are not compatible ',DECinfo%output)
+         call lsquit('*LOFEX and F12 are not compatible ',DECinfo%output)
       end if
       if (DECinfo%use_canonical) then
-         call lsquit('.LCCX requires local orbitals (remove .CANONICAL) ',DECinfo%output)
+         call lsquit('*LOFEX requires local orbitals (remove .CANONICAL) ',DECinfo%output)
+      end if
+      if (DECinfo%ccmodel /= MODEL_RICC2) then
+         call lsquit('*LOFEX only implemented for RICC2 model',DECinfo%output)
       end if
 
+      ! check if absolute orbitals is required based on the requested list
+      DECinfo%use_abs_overlap=((DECinfo%lofex%list==1))
+
       ! Avoid distribution of full molecule quantities
-      print *, "WARNING: Deactivate explicitly distribution of full matrices with LCCX"
       DECinfo%force_distribution      = .true.
       DECinfo%distribute_fullmolecule = .false.
-
-    end if LCCX
+    end if LoFEx
 
 
     ! DEC orbital-based - currently limited to occupied partitioning scheme
@@ -1228,6 +1334,26 @@ contains
     if(.not. DECinfo%CCthrSpecified .and. (.not. DECinfo%full_molecular_cc) ) then
        DECinfo%ccConvergenceThreshold=0.01E0_realk*DECinfo%FOT
     end if
+
+    if(DECinfo%RIMP2_Laplace) then
+       if(DECinfo%RIMP2_nLaplace.LT.0) then
+          !number of laplace points not chosen 
+          IF(DECinfo%FOT.GE.0.9999999999E-3_realk)THEN
+             !FOT = 1.000000E-3 or higher 
+             DECinfo%RIMP2_nLaplace = 3
+          ELSEIF(DECinfo%FOT.GE.0.9999999999E-4_realk)THEN
+             !DEFAULT 
+             !FOT = 1.000000E-4 to 9.999E-4
+             DECinfo%RIMP2_nLaplace = 5
+          ELSEIF(DECinfo%FOT.GE.0.9999999999E-5_realk)THEN
+             !FOT = 1.000000E-5 to 9.999E-5
+             DECinfo%RIMP2_nLaplace = 8
+          ELSE
+             !FOT = below 1.0000E-5
+             DECinfo%RIMP2_nLaplace = 10
+          ENDIF
+       endif
+    endif
 
     ! Never use gradient and density at the same time (density is a subset of gradient)
     if(DECinfo%density .and. DECinfo%gradient) then
@@ -1369,10 +1495,27 @@ contains
 
     ! RICC2 
     if (DECinfo%ccmodel==MODEL_RICC2) then
-       if(.not.DECinfo%full_molecular_cc .and. .not. DECinfo%lccx) then
-          call lsquit('RICC2 doesnot work with DEC (unless you use .LCCX)!',-1)
+       if (.not.DECinfo%full_molecular_cc .and. .not. DECinfo%do_lofex) then
+          call lsquit('RICC2 doesnot work with DEC (unless you use *LOFEX)!',-1)
+       end if
+       if (DECinfo%CCSDpreventcanonical) then
+          call lsquit('RICC2 requires (pseudo)-canonical orbitals remove&
+             & .CCSDPREVENTCANONICAL',-1)
        end if
     end if
+
+    IF(DECinfo%EarlyBackgroundBuffer)THEN
+       IF(.NOT.DECinfo%use_bg_buffer)THEN
+          call lsquit('EARLYBACKGROUNDBUFFER requires .BACKGROUND_BUFFER',-1)
+       ENDIF
+       IF(.NOT.(DECinfo%HFrestart.OR.DECinfo%DECrestart))THEN
+          !EARLYBACKGROUNDBUFFER requires .RESTART or .HFRESTART
+          !Otherwise you run the HF calculation with a background buffer 
+          !allocated, but not used
+          !atleast not used until the **DEC or **CC part
+          call lsquit('EARLYBACKGROUNDBUFFER requires .RESTART or .HFRESTART',-1)
+       ENDIF
+    ENDIF
 
   end subroutine check_dec_input
 
@@ -1449,26 +1592,25 @@ contains
     write(lupri,*) 'SNOOPdecfrag ', DECinfo%SNOOPdecfrag
 
     write(lupri,*) 'CCexci ', DECinfo%CCexci
-    write(lupri,*) 'CCrespNexcit ',           DECinfo%ccresp%nexcit
-    write(lupri,*) 'CCrespLHTR ',             DECinfo%ccresp%LHTR
-    write(lupri,*) 'CCrespThres ',            DECinfo%ccresp%Thres
-    write(lupri,*) 'CCrespMaxSubspace ',      DECinfo%ccresp%MaxSubspace
-    write(lupri,*) 'CCrespInitialSubspace ',  DECinfo%ccresp%InitialSubspace
-    write(lupri,*) 'CCrespMaxIter ',          DECinfo%ccresp%MaxIter
-    write(lupri,*) 'CCrespPrecond ',          DECinfo%ccresp%Precond
-    write(lupri,*) 'CCRespSinglesEW1 ',       DECinfo%ccresp%SinglesEW1
-    write(lupri,*) 'CCRespLW1 ',              DECinfo%ccresp%LW1
-    write(lupri,*) 'CCRespP_EOM_MBPT2 ',      DECinfo%ccresp%P_EOM_MBPT2
-    write(lupri,*) 'CCrespMacroThr ',         DECinfo%ccresp%MacroThr
-    write(lupri,*) 'CCrespMacro_maxit ',      DECinfo%ccresp%Macro_maxit
-    write(lupri,*) 'LCCX ',      DECinfo%LCCX 
-    write(lupri,*) 'nNTO_pairs', DECinfo%ccresp%nNTO_pairs
-    write(lupri,*) 'LCCX_nocc',  DECinfo%ccresp%LCCX_nocc
-    write(lupri,*) 'LCCX_nvir',  DECinfo%ccresp%LCCX_nvir
-    write(lupri,*) 'LCCX_exci',  DECinfo%ccresp%LCCX_exci
-    write(lupri,*) 'LCCX_thr',   DECinfo%ccresp%LCCX_thr
-    write(lupri,*) 'LCCX_maxit', DECinfo%ccresp%LCCX_maxit
-    write(lupri,*) 'LCCX_navat', DECinfo%ccresp%LCCX_navat
+    write(lupri,*) 'CCresp%Nexcit ',           DECinfo%ccresp%nexcit
+    write(lupri,*) 'CCresp%LHTR ',             DECinfo%ccresp%LHTR
+    write(lupri,*) 'CCresp%Thres ',            DECinfo%ccresp%Thres
+    write(lupri,*) 'CCresp%MaxSubspace ',      DECinfo%ccresp%MaxSubspace
+    write(lupri,*) 'CCresp%InitialSubspace ',  DECinfo%ccresp%InitialSubspace
+    write(lupri,*) 'CCresp%MaxIter ',          DECinfo%ccresp%MaxIter
+    write(lupri,*) 'CCresp%Precond ',          DECinfo%ccresp%Precond
+    write(lupri,*) 'CCResp%SinglesEW1 ',       DECinfo%ccresp%SinglesEW1
+    write(lupri,*) 'CCResp%LW1 ',              DECinfo%ccresp%LW1
+    write(lupri,*) 'CCResp%P_EOM_MBPT2 ',      DECinfo%ccresp%P_EOM_MBPT2
+    write(lupri,*) 'CCresp%MacroThr ',         DECinfo%ccresp%MacroThr
+    write(lupri,*) 'CCresp%Macro_maxit ',      DECinfo%ccresp%Macro_maxit
+
+    write(lupri,*) 'do_LoFEx',    DECinfo%do_lofex
+    write(lupri,*) 'lofex%thres', DECinfo%lofex%thres
+    write(lupri,*) 'lofex%maxit', DECinfo%lofex%maxit
+    write(lupri,*) 'lofex%navat', DECinfo%lofex%navat
+    write(lupri,*) 'lofex%hack',  DECinfo%lofex%hack
+    write(lupri,*) 'lofex%list',  DECinfo%lofex%list
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO
@@ -1654,6 +1796,33 @@ contains
     end SELECT
 
   end subroutine find_model_number_from_input
+
+  !> \brief Find which orbital list should be used in lofex based on input
+  !> \author Pablo Baudin
+  !> \date Feb. 2016
+  subroutine find_lofex_list_from_input(myword,listnumber)
+    implicit none
+    !> Word read from input
+    character(len=80),intent(in) :: myword
+    !> Model number corresponding to input (see MODEL_* in dec_typedef.F90)
+    integer,intent(inout) :: listnumber
+
+    SELECT CASE(MYWORD)
+
+    case('OVERLAP');     listnumber = 1
+    case('DISTANCE');    listnumber = 2
+    case('LOWDIST');     listnumber = 3
+    case default
+       print *, 'LoFEx list not found: ', myword
+       write(DECinfo%output,*)'LoFEx list not found: ', myword
+       write(DECinfo%output,*)'Supported list are:'
+       write(DECinfo%output,*)'OVERLAP'
+       write(DECinfo%output,*)'DISTANCE'
+       write(DECinfo%output,*)'LOWDIST'
+       call lsquit('Requested LoFEx list not found!',-1)
+    end SELECT
+
+  end subroutine find_lofex_list_from_input
 
 
 end MODULE DEC_settings_mod

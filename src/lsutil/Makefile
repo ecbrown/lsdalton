@@ -84,7 +84,11 @@ F90_OBJS = \
 	response_prop_type.o\
 	response_prop_op.o\
         fundamental.o\
-	papi.o
+	papi.o\
+	wannier_types.o\
+	wannier_utils.o\
+	WannierSettings.o
+
 C_OBJS = crayio.o
 
 

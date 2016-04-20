@@ -302,7 +302,8 @@ DALTON%saveGABtoMem = .TRUE.
 DALTON%PS_SCREEN = .TRUE.
 DALTON%OD_SCREEN = .TRUE.
 
-DALTON%MBIE_SCREEN = .FALSE.!.TRUE. For now it is turned off, until fully testet
+DALTON%MBIE_SCREEN = .FALSE.
+DALTON%QQR_SCREEN = .FALSE.!.TRUE. For now it is turned off, until fully testet
 DALTON%PS_DEBUG = .FALSE.
 DALTON%DEBUGKINETIC = .FALSE.
 !DALTON%FRAGMENT = .TRUE.
@@ -1823,15 +1824,15 @@ logical,intent(in) :: IntegralTransformGC
 !
 TYPE(MATRIX)    :: TMP
 !
-IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
-#ifdef VAR_MPI
-   call lsutil_scalapack_retrieve(singleMAT)
-#endif
-   setting%output%MemDistMatrix = .FALSE.
+IF(setting%Output%memdistResultTensor)then
+   call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
+        & setting%comm,setting%node,setting%numnodes,singleMAT)
 ELSE
-   IF(setting%Output%memdistResultTensor)then
-      call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
-           & setting%comm,setting%node,setting%numnodes,singleMAT)
+   IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
+#ifdef VAR_MPI
+      call lsutil_scalapack_retrieve(singleMAT)
+#endif
+      setting%output%MemDistMatrix = .FALSE.
    ELSE
       call Build_mat_from_lst(lupri,setting%Output%resultTensor,singleMAT)
    ENDIF
@@ -2937,6 +2938,7 @@ scheme%PS_SCREEN             = dalton_inp%PS_SCREEN
 scheme%PS_DEBUG              = dalton_inp%PS_DEBUG
 scheme%OD_SCREEN             = dalton_inp%OD_SCREEN
 scheme%MBIE_SCREEN           = dalton_inp%MBIE_SCREEN
+scheme%QQR_SCREEN            = dalton_inp%QQR_SCREEN
 scheme%FRAGMENT              = dalton_inp%FRAGMENT
 scheme%numAtomsPerFragment   = dalton_inp%numAtomsPerFragment
 scheme%LU_LUINTM             = dalton_inp%LU_LUINTM
@@ -3072,6 +3074,7 @@ WRITE(IUNIT,'(3X,A22,L7)') 'PS_SCREEN             ', scheme%PS_SCREEN
 WRITE(IUNIT,'(3X,A22,L7)') 'PS_DEBUG              ', scheme%PS_DEBUG              
 WRITE(IUNIT,'(3X,A22,L7)') 'OD_SCREEN             ', scheme%OD_SCREEN  
 WRITE(IUNIT,'(3X,A22,L7)') 'MBIE_SCREEN           ', scheme%MBIE_SCREEN
+WRITE(IUNIT,'(3X,A22,L7)') 'QQR_SCREEN            ', scheme%QQR_SCREEN
 WRITE(IUNIT,'(3X,A22,L7)') 'FRAGMENT              ', scheme%FRAGMENT              
 WRITE(IUNIT,'(3X,A22,I16)') 'numAtomsPerFragment   ', scheme%numAtomsPerFragment   
 WRITE(IUNIT,'(3X,A22,I7)') 'LU_LUINTM             ', scheme%LU_LUINTM             
@@ -3660,53 +3663,103 @@ real(realk),intent(in) :: MATIN(n,n)
 real(realk),intent(inout) :: MATOUT(n,n)
 !
 integer :: nOrbsAng(maxAOangmom)
-integer :: Offset(maxAOangmom)
+integer :: Offset(maxAOangmom),iiOrb
 integer :: iOrbindex(n),iOrb,nOrbComp
 integer :: MaxAngmom,R,I,ii,icharge,itype1,iang,norb,jj
+!The D functions in dalton and turbomole comes in different order
+!so does F,G,H,.. 
+integer :: Dalton2Turbo(21,3:6)
+!The D ordering 
+integer :: Dalton2TurboD(6)
+DATA Dalton2TurboD /1,4,6,2,3,5/
+!The F ordering 
+integer :: Dalton2TurboF(10)
+DATA Dalton2TurboF /1,7,10,2,3,4,8,6,9,5/
+!The G ordering 
+integer :: Dalton2TurboG(15)
+DATA Dalton2TurboG /1,11,15,2,3,7,12,10,14,4,6,13,5,8,9/
+!The H ordering 
+integer :: Dalton2TurboH(21)
+DATA Dalton2TurboH /1,16,21,2,3,11,17,15,20,4,6,7,18,10,19,5,12,14,8,9,13/
+
+!D functions to Turbolmole ordering
+do I=1,6
+   Dalton2Turbo(I,3) = Dalton2TurboD(I)
+enddo
+!F functions to Turbolmole ordering
+do I=1,10
+   Dalton2Turbo(I,4) = Dalton2TurboF(I)
+enddo
+!G functions to Turbolmole ordering
+do I=1,15
+   Dalton2Turbo(I,5) = Dalton2TurboG(I)
+enddo
+!H functions to Turbolmole ordering
+do I=1,21
+   Dalton2Turbo(I,6) = Dalton2TurboH(I)
+enddo
 !ASSUMES NO GCBASIS
 
 !print*,'MAT IN'
 !call ls_output(MATIN,1,n,1,n,n,n,1,6)
 
- 
+!R = Label index is the related to how Basis Info is used/saved 
 R = BASIS%BINFO(REGBASPARAM)%Labelindex
-!Determine number of S,P,..
+!Determine number of S orbitals, number of P orbitals, ..
 nOrbsAng = 0 
 IF(R .EQ. 0)THEN
+   !Loop over atoms 
    DO I=1,MOLECULE%Natoms
-      IF(MOLECULE%ATOM(I)%phantom)CYCLE
+      !If the atom is a Phantom atom it has basis functions but no charge
+      IF(MOLECULE%ATOM(I)%phantom)call lsquit('.GIMIC and phantom atoms not tested ',-1)
+      !Charge of atom
       ICHARGE = INT(MOLECULE%ATOM(I)%CHARGE)
+      !Itype is the index in the Basis structure
       ITYPE1 = BASIS%BINFO(REGBASPARAM)%CHARGEINDEX(ICHARGE)
+      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, .. 
       DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
+         !number of orbital shells for the given angular momentum 
          nOrb = BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%SHELL(iAng)%norb
+         !number of orbital coefficients 1 for S, 3 for P, 5/6 for D, ...
          IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
+            !Using spherical harmonic basis functions 1,3,5,...
             nOrbComp = 2*iAng-1
          ELSE
+            !Using cartesian functions 1,3,6,..
             nOrbComp = iAng*(iAng+1)/2
          ENDIF
+         !total number of orbitals for this angular momentum  
          nOrbsAng(iAng) = nOrbsAng(iAng) + nOrb*nOrbComp
       ENDDO
    ENDDO
 ELSE
    DO I=1,MOLECULE%Natoms
-      IF(MOLECULE%ATOM(I)%phantom)CYCLE
+      IF(MOLECULE%ATOM(I)%phantom)call lsquit('.GIMIC and phantom atoms not tested ',-1)
       ITYPE1 = MOLECULE%ATOM(I)%IDtype(RegBasParam)
+      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, .. 
       DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
+         !number of orbital shells for the given angular momentum 
          nOrb = BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%SHELL(iAng)%norb
+         !number of orbital coefficients 1 for S, 3 for P, 5/6 for D, ...
          IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
+            !Using spherical harmonic basis functions 1,3,5,...
             nOrbComp = 2*iAng-1
          ELSE
+            !Using cartesian functions 1,3,6,..
             nOrbComp = iAng*(iAng+1)/2
          ENDIF
+         !total number of orbitals for this angular momentum  
          nOrbsAng(iAng) = nOrbsAng(iAng) + nOrb*nOrbComp
       ENDDO
    ENDDO
 ENDIF
+!Determine maximum angular momentum in the basis set. 
 MaxAngmom=0
 do iAng=1,maxAOangmom
    IF(nOrbsAng(iAng).GT.0)MaxAngmom=iAng
 enddo
-
+!Turbomole wants all S functions first then P functions, etc
+!so here we determine where the P functions starts, where D functions starts, ...
 Offset(1)=0
 do iAng=2,MaxAngmom
    Offset(iAng) = Offset(iAng-1) + nOrbsAng(iAng-1)
@@ -3720,6 +3773,7 @@ IF(R .EQ. 0)THEN
       IF(MOLECULE%ATOM(I)%phantom)CYCLE
       ICHARGE = INT(MOLECULE%ATOM(I)%CHARGE)
       ITYPE1 = BASIS%BINFO(REGBASPARAM)%CHARGEINDEX(ICHARGE)
+      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, .. 
       DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
          IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
             nOrbComp = 2*iAng-1
@@ -3727,10 +3781,28 @@ IF(R .EQ. 0)THEN
             nOrbComp = iAng*(iAng+1)/2
          ENDIF
          nOrb = BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%SHELL(iAng)%norb
-         DO iOrb = 1,nOrb*nOrbComp
-            ii = ii + 1
-            iOrbindex(ii) = Offset(iAng) + nOrbsAng(iAng) + iOrb
-         ENDDO
+         !loop over the orbitals and find the corresponding location in Turbmole ordering
+
+         IF(iAng.LT.3)THEN !S,P functions
+            DO iOrb = 1,nOrb*nOrbComp
+               ii = ii + 1 !ii is the Dalton index, iOrbindex(ii) is the corresponding Turbomole index
+               iOrbindex(ii) = Offset(iAng) + nOrbsAng(iAng) + iOrb
+            ENDDO
+         ELSEIF(iAng.GT.6)THEN 
+           call lsquit('Option not tested, higher than H functions ',-1)
+         ELSEIF(iAng.GE.3)THEN !D or higher functions
+            IF(.NOT.BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
+               DO iiOrb = 1,nOrb
+                  DO iOrb = 1,nOrbComp
+                     !ii is the Dalton index, iOrbindex(ii) is the corresponding Turbomole index
+                     ii = ii + 1 
+                     iOrbindex(ii) =Offset(iAng)+nOrbsAng(iAng)+Dalton2Turbo(iOrb,iAng)+(iiOrb-1)*nOrbComp
+                  ENDDO
+               ENDDO
+            ELSE               
+               call lsquit('Option not tested',-1)
+            ENDIF
+         ENDIF
          nOrbsAng(iAng) = nOrbsAng(iAng) + nOrb*nOrbComp
       ENDDO
    ENDDO
@@ -3738,6 +3810,7 @@ ELSE
    DO I=1,MOLECULE%Natoms
       IF(MOLECULE%ATOM(I)%phantom)CYCLE
       ITYPE1 = MOLECULE%ATOM(I)%IDtype(RegBasParam)
+      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, .. 
       DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
          IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
             nOrbComp = 2*iAng-1
@@ -3745,10 +3818,28 @@ ELSE
             nOrbComp = iAng*(iAng+1)/2
          ENDIF
          nOrb = BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%SHELL(iAng)%norb
-         DO iOrb = 1,nOrb*nOrbComp
-            ii = ii + 1
-            iOrbindex(ii) = Offset(iAng) + nOrbsAng(iAng) + iOrb
-         ENDDO
+         !loop over the orbitals and find the corresponding location in Turbmole ordering
+
+         IF(iAng.LT.3)THEN !S,P functions
+            DO iOrb = 1,nOrb*nOrbComp
+               ii = ii + 1 !ii is the Dalton index, iOrbindex(ii) is the corresponding Turbomole index
+               iOrbindex(ii) = Offset(iAng) + nOrbsAng(iAng) + iOrb
+            ENDDO
+         ELSEIF(iAng.GT.6)THEN 
+           call lsquit('Option not tested, higher than H functions ',-1)
+         ELSEIF(iAng.GE.3)THEN !D or higher functions
+            IF(.NOT.BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
+               DO iiOrb = 1,nOrb
+                  DO iOrb = 1,nOrbComp
+                     !ii is the Dalton index, iOrbindex(ii) is the corresponding Turbomole index
+                     ii = ii + 1 
+                     iOrbindex(ii) =Offset(iAng)+nOrbsAng(iAng)+Dalton2Turbo(iOrb,iAng)+(iiOrb-1)*nOrbComp
+                  ENDDO
+               ENDDO
+            ELSE               
+               call lsquit('Option not tested',-1)
+            ENDIF
+         ENDIF
          nOrbsAng(iAng) = nOrbsAng(iAng) + nOrb*nOrbComp
       ENDDO
    ENDDO

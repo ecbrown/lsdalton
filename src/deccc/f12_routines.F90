@@ -177,18 +177,25 @@ module f12_routines_module
     type(matrix) :: Frc  
     type(matrix) :: Fcr  
 
+    real(realk), pointer :: Co(:), Cv(:)
+
     if( MyMolecule%mem_distributed )then
        call lsquit("ERROR(get_F12_mixed_MO_Matrices_real): this routine does not work&
        & with distributed arrays in the fullmolecule type, yet",-1)
     endif
    
+    ! PETT: THIS IS STUPID, IT WILL ONLY WORK WITH DENSE TENSORS, IT WOULD BE
+    ! BETTER TO ALLOCATE A LOCAL CHUNK AND USE TENSOR_CONVERT
+    Co => tensor_get_data_ptr(MyMolecule%Co)
+    Cv => tensor_get_data_ptr(MyMolecule%Cv)
+
     !> Mixed regular/CABS one-electron and Coulomb matrix (h+J) combination in AO basis
     !> hJir
     call mat_init(HJrc,nbasis,ncabsAO)
     call get_AO_hJ(nbasis,ncabsAO,HJrc,Dmat,MyLsitem,'RCRRC')
     call mat_init(HJir,nocc,ncabsAO)
     call MO_halftransform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'i',HJrc,HJir,1)
+         & Co,Cv,'i',HJrc,HJir,1)
     call mat_free(HJrc)
     call mat_to_full(HJir,1.0E0_realk,HJir_real)
     call mat_free(HJir)
@@ -221,7 +228,7 @@ module f12_routines_module
     call get_AO_Fock(nbasis,ncabsAO,Frc,Dmat,MyLsitem,'RCRRC')
     call mat_init(Fac,nvirt,ncabsAO)
     call MO_halftransform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'a',Frc,Fac,1)    
+         & Co, Cv,'a',Frc,Fac,1)    
     call mat_free(Frc)
     call mat_to_full(Fac,1.0E0_realk,Fac_real)
     call mat_free(Fac)
@@ -242,13 +249,13 @@ module f12_routines_module
 
     call mat_init(Frm,ncabsAO,noccfull)
     call MO_halftransform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'m',Fcr,Frm,2)
+         & Co, Cv,'m',Fcr,Frm,2)
     call mat_to_full(Frm,1.0E0_realk,Frm_real)
     call mat_free(Frm)
     
     call mat_init(Fcp,ncabsAO,nbasis)
     call MO_halftransform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule%Co%elm2, MyMolecule%Cv%elm2,'p',Fcr,Fcp,2)
+         & Co, Cv,'p',Fcr,Fcp,2)
     call mat_to_full(Fcp,1.0E0_realk,Fcp_real)
     call mat_free(Fcp)
     call mat_free(Fcr) 
@@ -428,7 +435,7 @@ module f12_routines_module
 
   end subroutine free_F12_mixed_MO_Matrices_real
 
-  !> Need documentation...
+  !> Needs documentation...
   subroutine MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
        & mymolecule,inputstring,matAO,matMO)
     implicit none
@@ -445,6 +452,26 @@ module f12_routines_module
     character(len=2) :: inputstring
     integer :: i,lupri,offset
     character :: string(2)
+    integer   :: DCo(2), DCv(2)
+    real(realk), pointer :: Co(:),    Cv(:)
+    real(realk), pointer :: Co2(:,:), Cv2(:,:)
+
+    if( MyMolecule%mem_distributed )then
+       call lsquit("ERROR(MO_transform_AOMatrix): this routine does not work&
+       & with distributed arrays in the fullmolecule type, yet",-1)
+    endif
+   
+    ! PETT: THIS IS STUPID, IT WILL ONLY WORK WITH DENSE TENSORS, IT WOULD BE
+    ! BETTER TO ALLOCATE A LOCAL CHUNK AND USE TENSOR_CONVERT
+    Co => tensor_get_data_ptr(MyMolecule%Co)
+    Cv => tensor_get_data_ptr(MyMolecule%Cv)
+
+    DCo = tensor_get_dims(MyMolecule%Co)
+    DCv = tensor_get_dims(MyMolecule%Cv)
+
+    Co2(1:DCo(1),1:DCo(2)) => Co
+    Cv2(1:DCv(1),1:DCv(2)) => Cv
+
     ! Offset:   Frozen core    : ncore
     !           Not frozen core: 0
     offset = noccfull - nocc
@@ -478,15 +505,15 @@ module f12_routines_module
        endif
        call mat_init(CMO(i),ndim1(i),ndim2(i))
        if(string(i).EQ.'i')then !occupied active
-          call dcopy(ndim2(i)*ndim1(i),MyMolecule%Co%elm2(1:nbasis,offset+1:noccfull),1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),Co2(1:nbasis,offset+1:noccfull),1,CMO(i)%elms,1)
        elseif(string(i).EQ.'m')then !all occupied
-          call dcopy(ndim2(i)*ndim1(i),MyMolecule%Co%elm2,1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),Co2,1,CMO(i)%elms,1)
        elseif(string(i).EQ.'p')then !all occupied + virtual
-          call dcopy(noccfull*nbasis,MyMolecule%Co%elm2,1,CMO(i)%elms,1)
-          call dcopy(nvirt*nbasis,MyMolecule%Cv%elm2,1,&
+          call dcopy(noccfull*nbasis,Co2,1,CMO(i)%elms,1)
+          call dcopy(nvirt*nbasis,Cv2,1,&
                & CMO(i)%elms(noccfull*ndim1(i)+1:ndim1(i)*ndim2(i)),1)
        elseif(string(i).EQ.'a')then !virtual
-          call dcopy(ndim2(i)*ndim1(i),MyMolecule%Cv%elm2,1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),Cv2,1,CMO(i)%elms,1)
        elseif(string(i).EQ.'c')then !cabs
           call dcopy(ndim2(i)*ndim1(i),MyMolecule%CMO_cabs,1,CMO(i)%elms,1)
        elseif(string(i).EQ.'r')then !ri - MOs
@@ -1270,19 +1297,19 @@ module f12_routines_module
     enddo 
 
     !> Consistency check   
-    if(transformed_mo%dims(1) .NE. C(1)%n2) then
+    if(tensor_get_dims_idx(transformed_mo,1) .NE. C(1)%n2) then
        print *, "Error: Wrong dim transformed_mo C(1)"
     end if
 
-    if(transformed_mo%dims(2) .NE. C(2)%n2) then
+    if(tensor_get_dims_idx(transformed_mo,2) .NE. C(2)%n2) then
        print *, "Error: Wrong dim transformed_mo C(2)"
     end if
 
-    if(transformed_mo%dims(3) .NE. C(3)%n2) then
+    if(tensor_get_dims_idx(transformed_mo,3) .NE. C(3)%n2) then
        print *, "Error: Wrong dim transformed_mo C(3)"
     end if
 
-    if(transformed_mo%dims(4) .NE. C(4)%n2) then
+    if(tensor_get_dims_idx(transformed_mo,4) .NE. C(4)%n2) then
        print *, "Error: Wrong dim transformed_mo C(4)"
     end if
 
@@ -1347,6 +1374,8 @@ module f12_routines_module
     integer :: MinAlphaBatchSize, MinGammaBatchSize
 
     integer :: MaxdimAlpha, MaxdimGamma
+
+    real(realk), pointer :: tp(:)
 
     ! ****************************************************************
     ! Allocate mem space for a temporary array that will be reordered
@@ -1680,7 +1709,8 @@ module f12_routines_module
     end do BatchGamma
 
     !> Reorder tmp(k,j,l,i) -> tmp(i,j,k,l)
-    call array_reorder_4d(1.0E0_realk,kjli,n32,n22,n42,n12,[4,2,1,3],0.0E0_realk,transformed_mo%elm1)
+    tp => tensor_get_data_ptr(transformed_mo)
+    call array_reorder_4d(1.0E0_realk,kjli,n32,n22,n42,n12,[4,2,1,3],0.0E0_realk,tp)
 
     ! Free and nullify stuff
     ! **********************
@@ -1956,6 +1986,26 @@ module f12_routines_module
     real(realk),pointer :: tmp2(:,:,:,:)
     character :: string(4)
     integer :: i,lupri,offset
+    integer :: DCo(2), DCv(2)
+    real(realk), pointer :: Co(:),    Cv(:)
+    real(realk), pointer :: Co2(:,:), Cv2(:,:)
+
+    if( MyMolecule%mem_distributed )then
+       call lsquit("ERROR(MO_transform_AOMatrix): this routine does not work&
+       & with distributed arrays in the fullmolecule type, yet",-1)
+    endif
+   
+    ! PETT: THIS IS STUPID, IT WILL ONLY WORK WITH DENSE TENSORS, IT WOULD BE
+    ! BETTER TO ALLOCATE A LOCAL CHUNK AND USE TENSOR_CONVERT
+    Co => tensor_get_data_ptr(MyMolecule%Co)
+    Cv => tensor_get_data_ptr(MyMolecule%Cv)
+
+    DCo = tensor_get_dims(MyMolecule%Co)
+    DCv = tensor_get_dims(MyMolecule%Cv)
+
+    Co2(1:DCo(1),1:DCo(2)) => Co
+    Cv2(1:DCv(1),1:DCv(2)) => Cv
+
     ! Offset:   Frozen core    : ncore
     !           Not frozen core: 0
     offset = noccfull - nocc
@@ -1989,14 +2039,14 @@ module f12_routines_module
        endif
        call mat_init(CMO(i),ndim1(i),ndim2(i))
        if(string(i).EQ.'i')then !occupied active
-          call dcopy(ndim2(i)*ndim1(i),MyMolecule%Co%elm2(1:nbasis,offset+1:noccfull),1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),Co2(1:nbasis,offset+1:noccfull),1,CMO(i)%elms,1)
        elseif(string(i).EQ.'m')then !all occupied
-          call dcopy(ndim2(i)*ndim1(i),MyMolecule%Co%elm2,1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),Co2,1,CMO(i)%elms,1)
        elseif(string(i).EQ.'p')then !all occupied + virtual
-          call dcopy(noccfull*nbasis,MyMolecule%Co%elm2,1,CMO(i)%elms,1)
-          call dcopy(nvirt*nbasis,MyMolecule%Cv%elm2,1,CMO(i)%elms(noccfull*nbasis+1),1)
+          call dcopy(noccfull*nbasis,Co2,1,CMO(i)%elms,1)
+          call dcopy(nvirt*nbasis,Cv2,1,CMO(i)%elms(noccfull*nbasis+1),1)
        elseif(string(i).EQ.'a')then !virtual
-          call dcopy(ndim2(i)*ndim1(i),MyMolecule%Cv%elm2,1,CMO(i)%elms,1)
+          call dcopy(ndim2(i)*ndim1(i),Cv2,1,CMO(i)%elms,1)
        elseif(string(i).EQ.'c')then !cabs
           call dcopy(ndim2(i)*ndim1(i),MyMolecule%CMO_cabs,1,CMO(i)%elms,1)
        elseif(string(i).EQ.'r')then !ri - MOs
@@ -2281,6 +2331,26 @@ module f12_routines_module
     logical :: FullMoleculeCalc
     real(realk), pointer :: eival(:),Frcfull(:,:)
     real(realk) :: tcpu,twall
+    integer :: DooF(2), DvvF(2)
+    real(realk), pointer :: oof(:),    vvf(:)
+    real(realk), pointer :: oof2(:,:), vvf2(:,:)
+
+    if( MyMolecule%mem_distributed )then
+       call lsquit("ERROR(MO_transform_AOMatrix): this routine does not work&
+       & with distributed arrays in the fullmolecule type, yet",-1)
+    endif
+   
+    ! PETT: THIS IS STUPID, IT WILL ONLY WORK WITH DENSE TENSORS, IT WOULD BE
+    ! BETTER TO ALLOCATE A LOCAL CHUNK AND USE TENSOR_CONVERT
+    oof => tensor_get_data_ptr(MyMolecule%oofock)
+    vvf => tensor_get_data_ptr(MyMolecule%vvfock)
+
+    Doof = tensor_get_dims(MyMolecule%oofock)
+    Dvvf = tensor_get_dims(MyMolecule%vvfock)
+
+    oof2(1:Doof(1),1:Doof(2)) => oof
+    vvf2(1:Dvvf(1),1:Dvvf(2)) => vvf
+
     FullMoleculeCalc=.TRUE.
     call LSTIMER('START',tcpu,twall,DECinfo%output)
 
@@ -2341,8 +2411,8 @@ module f12_routines_module
     ! Fij and Fab
     call mat_init(Fij,nocc,nocc)
     call mat_init(Fab,nvirt,nvirt)
-    call mat_set_from_full(MyMolecule%oofock%elm2,1.0_realk,Fij)
-    call mat_set_from_full(MyMolecule%vvfock%elm2,1.0_realk,Fab)
+    call mat_set_from_full(oof2,1.0_realk,Fij)
+    call mat_set_from_full(vvf2,1.0_realk,Fab)
 
 
     ! Always use basis where Fij,Fab, and Fcd are diagonal
@@ -3342,12 +3412,31 @@ subroutine ContractTwo4CenterF12IntegralsRI_V5(MyMolecule,offset,nBA,n1,n2,Calph
    integer :: a,b,i,j,alpha,beta,gamma
    real(realk) :: tmpR,tmpG,tmpT,eps
    real(realk) :: EJ,EK
+   integer :: DooF(2), DvvF(2)
+   real(realk), pointer :: oof(:),    vvf(:)
+   real(realk), pointer :: oof2(:,:), vvf2(:,:)
+
+   if( MyMolecule%mem_distributed )then
+      call lsquit("ERROR(MO_transform_AOMatrix): this routine does not work&
+         & with distributed arrays in the fullmolecule type, yet",-1)
+   endif
+
+   ! PETT: THIS IS STUPID, IT WILL ONLY WORK WITH DENSE TENSORS, IT WOULD BE
+   ! BETTER TO ALLOCATE A LOCAL CHUNK AND USE TENSOR_CONVERT
+   oof => tensor_get_data_ptr(MyMolecule%oofock)
+   vvf => tensor_get_data_ptr(MyMolecule%vvfock)
+
+   Doof = tensor_get_dims(MyMolecule%oofock)
+   Dvvf = tensor_get_dims(MyMolecule%vvfock)
+
+   oof2(1:Doof(1),1:Doof(2)) => oof
+   vvf2(1:Dvvf(1),1:Dvvf(2)) => vvf
    
    !Exchange Ripjq*Gjpiq Scaling(N*N*O*O*Naux)
    EJ =  0.0E0_realk
    EK =  0.0E0_realk
    !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(a,b,i,j,alpha,beta,&
-   !$OMP gamma,tmpR,tmpG,tmpT,eps) SHARED(MyMolecule,offset,nBA,n1,n2,NBA2,&
+   !$OMP gamma,tmpR,tmpG,tmpT,eps) SHARED(oof2,vvf2,offset,nBA,n1,n2,NBA2,&
    !$OMP CalphaV,CalphaD,CalphaT,EJK,noccfull) REDUCTION(+:EJ,EK)
    DO j=1,n1 !nocc
       DO b=1,n2 !nvirt
@@ -3365,9 +3454,7 @@ subroutine ContractTwo4CenterF12IntegralsRI_V5(MyMolecule,offset,nBA,n1,n2,Calph
                   DO gamma = 1,NBA2
                      tmpT = tmpT + CalphaT(gamma,i,noccfull+a)*CalphaT(gamma,j,noccfull+b) 
                   ENDDO
-                  eps = MyMolecule%oofock%elm2(I+offset,I+offset) &
-                     & + MyMolecule%oofock%elm2(J+offset,J+offset) &
-                     & - MyMolecule%vvfock%elm2(A,A) - MyMolecule%vvfock%elm2(B,B)
+                  eps = oof2(I+offset,I+offset) + oof2(J+offset,J+offset) - vvf2(A,A) - vvf2(B,B)
                   eps = tmpT/eps
                   EJ = EJ + tmpR*eps
                   EK = EK + tmpG*eps

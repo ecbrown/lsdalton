@@ -1508,7 +1508,7 @@ ENDDO
 END SUBROUTINE kDA_CB
 
 !> \brief Distribute exchange-type integrals for memory distribute matrix
-!> \author \latexonly S. Reine  \endlatexonly
+!> \author \latexonly T. Kjaergaard  \endlatexonly
 !> \date 2011-03-08
 !> \param Kmat contains the result lstensor
 !> \param CDAB matrix containing calculated integrals
@@ -1630,53 +1630,57 @@ DO iPassP=1,P%nPasses
       indBD  =  Dmat%index(atomB,atomD,1,1)
       IF(indBD.NE.0)THEN !Density matrix block is non zero 
          indAC  =  Kmat%index(atomA,atomC,1,1)
-         call determineDimInfoKMDM(Kmat,indAC,nAk,nCk,sAk,sCk,batchA,batchC)
-         kAC => Kmat%LSAO(indAC)%elms
-         call determineDimInfoKMDM(Dmat,indBD,nBd,nDd,sBd,sDd,batchB,batchD)
-         dBD => Dmat%LSAO(indBD)%elms
-         
-         CALL kAC_BD(kAC,dBD,&
-              & nAk,nCk,sAk,sCk,nBd,nDd,sBd,sDd, &
-              & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+         IF(indAC.GT.0)THEN !otherwise this K block is zero (determine by screening)
+            call determineDimInfoKMDM(Kmat,indAC,nAk,nCk,sAk,sCk,batchA,batchC)
+            kAC => Kmat%LSAO(indAC)%elms
+            call determineDimInfoKMDM(Dmat,indBD,nBd,nDd,sBd,sDd,batchB,batchD)
+            dBD => Dmat%LSAO(indBD)%elms
+            
+            CALL kAC_BD(kAC,dBD,nAk,nCk,sAk,sCk,nBd,nDd,sBd,sDd,CDAB,factor,&
+                 & nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+         ENDIF
       ENDIF
       IF (permuteOD) THEN
          indDB  =  Dmat%index(atomD,atomB,1,1)
          IF(indDB.NE.0)THEN !Density matrix block is non zero 
             indCA  =  Kmat%index(atomC,atomA,1,1)
-            call determineDimInfoKMDM(Kmat,indCA,nCk,nAk,sCk,sAk,batchC,batchA)
-            kCA => Kmat%LSAO(indCA)%elms
-            call determineDimInfoKMDM(Dmat,indDB,nDd,nBd,sDd,sBd,batchD,batchB)
-            dDB => Dmat%LSAO(indDB)%elms
+            IF(indCA.GT.0)THEN !otherwise this K block is zero (determine by screening)
+               call determineDimInfoKMDM(Kmat,indCA,nCk,nAk,sCk,sAk,batchC,batchA)
+               kCA => Kmat%LSAO(indCA)%elms
+               call determineDimInfoKMDM(Dmat,indDB,nDd,nBd,sDd,sBd,batchD,batchB)
+               dDB => Dmat%LSAO(indDB)%elms
             
-            CALL kCA_DB(kCA,dDB,&
-                 & nAk,nCk,sAk,sCk,nBd,nDd,sBd,sDd, &
-                 & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+               CALL kCA_DB(kCA,dDB,nAk,nCk,sAk,sCk,nBd,nDd,sBd,sDd,CDAB,factor,&
+                    & nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+            ENDIF
          ENDIF
          IF(permuteAB)THEN
             indDA =  Dmat%index(atomD,atomA,1,1)
             IF(indDA.NE.0)THEN !Density matrix block is non zero 
                indCB  =  Kmat%index(atomC,atomB,1,1)
-               call determineDimInfoKMDM(Kmat,indCB,nCk,nBk,sCk,sBk,batchC,batchB)
-               kCB => Kmat%LSAO(indCB)%elms
-               call determineDimInfoKMDM(Dmat,indDA,nDd,nAd,sDd,sAd,batchD,batchA)
-               dDA => Dmat%LSAO(indDA)%elms
+               IF(indCB.GT.0)THEN !otherwise this K block is zero (determine by screening)
+                  call determineDimInfoKMDM(Kmat,indCB,nCk,nBk,sCk,sBk,batchC,batchB)
+                  kCB => Kmat%LSAO(indCB)%elms
+                  call determineDimInfoKMDM(Dmat,indDA,nDd,nAd,sDd,sAd,batchD,batchA)
+                  dDA => Dmat%LSAO(indDA)%elms
 
-               CALL kCB_DA(kCB,dDA,&
-                    & nBk,nCk,sBK,sCk,nAd,nDd,sAd,sDd, &
-                    & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+                  CALL kCB_DA(kCB,dDA,nBk,nCk,sBK,sCk,nAd,nDd,sAd,sDd,CDAB,factor,&
+                       & nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+               ENDIF
             ENDIF
             IF(permuteCD)THEN
                indCA =  Dmat%index(atomC,atomA,1,1)
                IF(indCA.NE.0)THEN !Density matrix block is non zero 
                   indDB  =  Kmat%index(atomD,atomB,1,1)
-                  call determineDimInfoKMDM(Kmat,indDB,nDk,nBk,sDk,sBk,batchD,batchB)
-                  kDB => Kmat%LSAO(indDB)%elms
-                  call determineDimInfoKMDM(Dmat,indCA,nCd,nAd,sCd,sAd,batchC,batchA)
-                  dCA => Dmat%LSAO(indCA)%elms
-                  
-                  call kDB_CA(kDB,dCA,&
-                       & nBk,nDk,sBk,sDk,nAd,nCd,sAd,sCd,&
-                       & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+                  IF(indDB.GT.0)THEN !otherwise this K block is zero (determine by screening)
+                     call determineDimInfoKMDM(Kmat,indDB,nDk,nBk,sDk,sBk,batchD,batchB)
+                     kDB => Kmat%LSAO(indDB)%elms
+                     call determineDimInfoKMDM(Dmat,indCA,nCd,nAd,sCd,sAd,batchC,batchA)
+                     dCA => Dmat%LSAO(indCA)%elms
+                     
+                     call kDB_CA(kDB,dCA,nBk,nDk,sBk,sDk,nAd,nCd,sAd,sCd,CDAB,factor,&
+                          & nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+                  ENDIF
                ENDIF
             ENDIF
          ENDIF
@@ -1684,14 +1688,15 @@ DO iPassP=1,P%nPasses
             indCB  =  Dmat%index(atomC,atomB,1,1)
             IF(indCB.NE.0)THEN !Density matrix block is non zero 
                indDA  =  Kmat%index(atomD,atomA,1,1)
-               call determineDimInfoKMDM(Kmat,indDA,nDk,nAk,sDk,sAk,batchD,batchA)
-               kDA => Kmat%LSAO(indDA)%elms
-               call determineDimInfoKMDM(Dmat,indCB,nCd,nBd,sCd,sBd,batchC,batchB)
-               dCB => Dmat%LSAO(indCB)%elms
-               
-               CALL kDA_CB(kDA,dCB,&
-                    & nAk,nDk,sAk,sDK,nBd,nCd,sBd,sCd, &
-                    & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+               IF(indDA.GT.0)THEN !otherwise this K block is zero (determine by screening)
+                  call determineDimInfoKMDM(Kmat,indDA,nDk,nAk,sDk,sAk,batchD,batchA)
+                  kDA => Kmat%LSAO(indDA)%elms
+                  call determineDimInfoKMDM(Dmat,indCB,nCd,nBd,sCd,sBd,batchC,batchB)
+                  dCB => Dmat%LSAO(indCB)%elms
+                  
+                  CALL kDA_CB(kDA,dCB,nAk,nDk,sAk,sDK,nBd,nCd,sBd,sCd,CDAB,factor,&
+                       & nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+               ENDIF
             ENDIF
          ENDIF
       ENDIF
@@ -1699,27 +1704,29 @@ DO iPassP=1,P%nPasses
          indAD  =  Dmat%index(atomA,atomD,1,1)
          IF(indAD.NE.0)THEN !Density matrix block is non zero 
             indBC  =  Kmat%index(atomB,atomC,1,1)
-            call determineDimInfoKMDM(Kmat,indBC,nBk,nCk,sBk,sCk,batchB,batchC)
-            kBC => Kmat%LSAO(indBC)%elms
-            call determineDimInfoKMDM(Dmat,indAD,nAd,nDd,sAd,sDd,batchA,batchD)
-            dAD => Dmat%LSAO(indAD)%elms
+            IF(indBC.GT.0)THEN !otherwise this K block is zero (determine by screening)
+               call determineDimInfoKMDM(Kmat,indBC,nBk,nCk,sBk,sCk,batchB,batchC)
+               kBC => Kmat%LSAO(indBC)%elms
+               call determineDimInfoKMDM(Dmat,indAD,nAd,nDd,sAd,sDd,batchA,batchD)
+               dAD => Dmat%LSAO(indAD)%elms
             
-            CALL kBC_AD(kBC,dAD,&
-                 & nBk,nCk,sBK,sCk,nAd,nDd,sAd,sDd, &
-                 & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+               CALL kBC_AD(kBC,dAD,nBk,nCk,sBK,sCk,nAd,nDd,sAd,sDd,CDAB,factor,&
+                    & nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+            ENDIF
          ENDIF
          IF(permuteCD)THEN
             indAC  =  Dmat%index(atomA,atomC,1,1)
             IF(indAC.NE.0)THEN !Density matrix block is non zero 
                indBD  =  Kmat%index(atomB,atomD,1,1)
-               call determineDimInfoKMDM(Kmat,indBD,nBk,nDk,sBk,sDk,batchB,batchD)
-               kBD => Kmat%LSAO(indBD)%elms
-               call determineDimInfoKMDM(Dmat,indAC,nAd,nCd,sAd,sCd,batchA,batchC)
-               dAC => Dmat%LSAO(indAC)%elms
+               IF(indBD.GT.0)THEN !otherwise this K block is zero (determine by screening)
+                  call determineDimInfoKMDM(Kmat,indBD,nBk,nDk,sBk,sDk,batchB,batchD)
+                  kBD => Kmat%LSAO(indBD)%elms
+                  call determineDimInfoKMDM(Dmat,indAC,nAd,nCd,sAd,sCd,batchA,batchC)
+                  dAC => Dmat%LSAO(indAC)%elms
                
-               CALL kBD_AC(kBD,dAC,&
-                    & nBk,nDk,sBK,sDK,nAd,nCd,sAd,sCd, &
-                    & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+                  CALL kBD_AC(kBD,dAC,nBk,nDk,sBK,sDK,nAd,nCd,sAd,sCd,CDAB,factor,&
+                       & nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+               ENDIF
             ENDIF
          ENDIF
       ENDIF
@@ -1727,14 +1734,15 @@ DO iPassP=1,P%nPasses
          indBC  =  Dmat%index(atomB,atomC,1,1)
          IF(indBC.NE.0)THEN !Density matrix block is non zero 
             indAD  =  Kmat%index(atomA,atomD,1,1)
-            call determineDimInfoKMDM(Dmat,indBC,nBd,nCd,sBd,sCd,batchB,batchC)
-            dBC => Dmat%LSAO(indBC)%elms
-            call determineDimInfoKMDM(Kmat,indAD,nAk,nDk,sAk,sDk,batchA,batchD)
-            kAD => Kmat%LSAO(indAD)%elms
-            
-            CALL kAD_BC(kAD,dBC,&
-                 & nAk,nDk,sAk,sDK,nBd,nCd,sBd,sCd, &
-                 & CDAB,factor,nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+            IF(indAD.GT.0)THEN !otherwise this K block is zero (determine by screening)
+               call determineDimInfoKMDM(Dmat,indBC,nBd,nCd,sBd,sCd,batchB,batchC)
+               dBC => Dmat%LSAO(indBC)%elms
+               call determineDimInfoKMDM(Kmat,indAD,nAk,nDk,sAk,sDk,batchA,batchD)
+               kAD => Kmat%LSAO(indAD)%elms
+               
+               CALL kAD_BC(kAD,dBC,nAk,nDk,sAk,sDK,nBd,nCd,sBd,sCd,CDAB,factor,&
+                    & nA,nB,nC,nD,iPass,ideriv,idim5,nPasses,ndim5,ndim5output,ndmat,lupri)
+            ENDIF
          ENDIF
       ENDIF
    ENDDO

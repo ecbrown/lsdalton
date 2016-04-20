@@ -27,6 +27,7 @@ contains
     logical,optional :: DoNotAllocateTmpM
     integer :: i
     logical :: DeAllocTMP
+    
 
     DeAllocTMP = .TRUE.
     IF(present(DoNotAllocateTmpM))THEN
@@ -125,6 +126,7 @@ contains
     integer   :: i
     logical :: AllocTMP
 
+
     ! init R Q and tmpM matrices
     call mat_init(orbspread_input%Q,norb,norb)
     do i=1,3
@@ -154,6 +156,46 @@ contains
 
   end subroutine orbspread_init
 
+  subroutine orbspread_update_mo_basis(orbspread_input,U)
+    implicit none
+    type(orbspread_data), intent(inout) :: orbspread_input
+    type(Matrix), intent(in) :: U !unitary transformation
+
+    type(Matrix) :: tmp
+    integer :: norb,i
+    real(realk), pointer :: tmpv(:)
+
+    norb=U%ncol
+
+    call mat_init(tmp,norb,norb)
+
+    !   R(1:3)
+    do i=1,3
+       call mat_mul(orbspread_input%R(i),U,'n','n',1E0_realk,0E0_realk,tmp)
+       call mat_mul(U,tmp,'t','n',1E0_realk,0E0_realk,orbspread_input%R(i))
+    enddo
+
+    !   Q
+    call mat_mul(orbspread_input%Q,U,'n','n',1E0_realk,0E0_realk,tmp)
+    call mat_mul(U,tmp,'t','n',1E0_realk,0E0_realk,orbspread_input%Q)
+
+    call mat_free(tmp)
+
+    !   spread2
+    call mem_alloc(tmpv,norb)
+
+    call mat_extract_diagonal(orbspread_input%spread2,orbspread_input%Q)
+
+    do i=1,3
+       call mat_extract_diagonal(tmpv,orbspread_input%R(i))
+       tmpv=tmpv**2
+       call daxpy(norb,-1E0_realk,tmpv,1,orbspread_input%spread2,1)
+    enddo
+
+    !write(6,*) sqrt(orbspread_input%spread2)
+    call mem_dealloc(tmpv)
+
+  end subroutine orbspread_update_mo_basis
 
   subroutine orbspread_update(orbspread_input,CMO)
     implicit none
@@ -259,13 +301,11 @@ contains
     real(realk)  :: diagR(norb,3), tmp(norb)
     integer      :: x, m,i
     type(matrix) :: tmpM1
-
+    
     m=inp%m
-
     do x=1, 3
        call mat_extract_diagonal(diagR(:,x),inp%R(x))
     enddo
-
     tmp =  (inp%spread2**(m-1))
     call mat_zero(G)
     call mat_dmul(tmp,inp%Q,'n',-2E0_realk*m,0E0_realk,G)
@@ -300,7 +340,6 @@ contains
     integer :: i,x
     type(matrix) :: tmp,tmp1
     real(realk),pointer :: tmpvec(:)
-
     call mat_zero(P)
     m=inp%m
 

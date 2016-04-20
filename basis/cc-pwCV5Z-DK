@@ -617,8 +617,8 @@ $ H-TYPE FUNCTIONS
     1    1    0
      3.77600000  1.00000000
 a 13
-$ ALUMINIUM     (20s,12p,4d,3f,2g,1h) -> [7s,6p,4d,3f,2g,1h]                     
-$ ALUMINIUM     Tight (4d,3f,2g,1h)                                              
+$ ALUMINUM     (20s,12p,4d,3f,2g,1h) -> [7s,6p,4d,3f,2g,1h]                     
+$ ALUMINUM     Tight (4d,3f,2g,1h)                                              
 $ S-TYPE FUNCTIONS
    20    7    0
   3269000.00000  0.00002790 -0.00000730  0.00000170  0.00000000  0.00000000  0.00000000

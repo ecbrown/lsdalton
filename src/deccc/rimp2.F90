@@ -16,6 +16,7 @@ use lsmpi_module
 #endif
 use basis_typetype
 use precision
+use LaplaceTransformMod
 use lstiming
 use lowdin_module
 use screen_mod
@@ -97,9 +98,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       & goccEOS, toccEOS,gvirtEOS, tvirtEOS, djik,blad)
 
    implicit none
-   !FIXME : Memory Usage RIMP2MEM, 
-   !FIXME : nAux distribution better - for better load balancing - split atoms
-
    !> Atomic fragment (or pair fragment)
    type(decfrag), intent(inout) :: MyFragment
    !> Integrals for occ EOS: (d j|c i) in the order (d,j,c,i) 
@@ -145,21 +143,21 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    real(realk),pointer :: OccContribsFull(:),VirtContribsFull(:),Calpha_debug(:,:,:)
    real(realk),pointer :: occ_tmp(:),virt_tmp(:),ABdecomp(:,:),CDIAGoccALL(:,:)
    real(realk),pointer :: CvirtAOS(:,:),CvirtEOS(:,:),CoccTmp(:,:),CDIAGoccALLcf(:,:)
-   real(realk),pointer :: TauOcc(:,:),TauVirt(:,:)
+   real(realk),pointer :: TauOcc(:,:),TauVirt(:,:),TauOccU(:),TauVirtU(:)
    real(realk),pointer :: toccAI(:),toccAiloc(:),toccAlocilocJ(:),toccBdiag(:),toccBloc(:)
    real(realk),pointer :: tvirtAB(:),tvirtAbloc(:)
-   logical :: ABdecompCreate,useGPU
+   logical :: ABdecompCreate,useGPU,useGPU1,useGPU2
    integer,pointer :: IPVT(:)
    integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
    TYPE(MOLECULARORBITALINFO) :: orbitalInfo
    real(realk), pointer   :: work1(:),Etmp2222(:)
-   real(realk)            :: RCOND
+   real(realk)            :: RCOND,Emin,Emax
    integer(kind=ls_mpik)  :: COUNT,TAG,IERR,request,Receiver,sender,J,COUNT2
    real(realk) :: TS,TE,TS2,TE2,TS3,TE3,CPUTIME,WALLTIMESTART,WALLTIMEEND,WTIME
    real(realk) :: tcpu_start,twall_start, tcpu_end,twall_end,MemEstimate
-   real(realk) :: MemStep1,MemStep2,MemStep3,TS4,TE4,MaxMemoryUsageGB
+   real(realk) :: MemStep1,MemStep2,MemStep3,TS4,TE4,MaxMemoryUsageGB,MemGPUreq
    integer ::CurrentWait(2),nAwaitDealloc,iAwaitDealloc,oldAORegular,oldAOdfAux
-   integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch,BJ1,BJ2,IJ1,IJ2
+   integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch,BJ1,BJ2,IJ1,IJ2,l
    integer(kind=long) :: incremChaIn,incremLogIn,incremDPIn,incremIntegerIn
    integer :: noccOut,nvirtOut,MaxOccSize,offsetO,offsetV2,offsetO2
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
@@ -168,19 +166,15 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem
    integer(kind=long) :: nSize,nsize1,nsize2,nsize3,nsize4,nbasisAux8
    integer(kind=long) :: nocc8,nvirt8,noccEOS8,nbasis8,nvirtEOS8,nocctot8
-   integer(kind=long) :: SaveMaxMemoryUsage
+   integer(kind=long) :: SaveMaxMemoryUsage,noccOut8
    character :: intspec(5)
    TYPE(MoleculeInfo),pointer :: molecule1,molecule2,molecule3,molecule4
    !Laplace values
-   integer,parameter :: nLaplace=10
-   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ -0.003431, &
-      & -0.023534, -0.088984, -0.275603, -0.757121, -1.906218, -4.485611, &
-      & -10.008000, -21.491075, -45.877205 /)
-   ! OpenACC cannot for some reason copyin a parameter
-   !  real(realk),parameter,dimension(10) :: LaplaceW = (/ 0.009348, &
-   !       & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
-   !       & 7.810243, 16.172017, 35.929402 /)
-   real(realk),pointer :: LaplaceW(:)   
+   real(realk),pointer :: epsLaplace(:)
+   integer :: nepsLaplace
+   integer :: nLaplace,LaplaceOpt
+   real(realk),pointer :: LaplaceAmp(:)   
+   real(realk),pointer :: LaplaceW(:)  
    ! cublas stuff
    type(c_ptr), target :: handle_cptr
    type(c_ptr) :: cublas_handle
@@ -197,6 +191,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 #endif
    integer(c_size_t) :: total_gpu,free_gpu ! total and free gpu mem in bytes
 #else
+   !NOT VAR_OPENACC
    integer :: async_id
 #endif
 #ifdef VAR_MPI
@@ -243,10 +238,14 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    !  stat = acc_set_cuda_stream(acc_async_sync,cublas_handle)
    handle_cptr = acc_get_cuda_stream(acc_async_sync)
    stat = cublasSetStream_v2 ( cublas_handle, handle_cptr )
-
-
 #endif
 
+#ifdef VAR_OPENACC
+   total_gpu = 0 
+   free_gpu = 0 
+   !determin memory on GPU device in bytes
+   call get_dev_mem(total_gpu,free_gpu)
+#endif
    !==================================================================
    ! Background memory buffering 
    !==================================================================
@@ -321,35 +320,38 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    noccEOS8 = noccEOS
    nbasis8 = nbasis
    nvirtEOS8 = nvirtEOS
-   nocctot8 = nocctot
 
    IF(DECinfo%RIMP2_Laplace)THEN      
-      !IF(MyFragment%PairEsti)THEN
-      !   Reduce number of Laplace Points
-      !ELSE
-      !   nLaplace = DECinfo%RIMP2_nLaplace
-      !ENDIF
+      IF(MyFragment%PairEsti)THEN
+         !Use fewer laplace points for Pair Estimates 
+         nLaplace = MIN(3,DECinfo%RIMP2_nLaplace-2) !default = 3 (FOT=4) 
+      ELSE
+         nLaplace = DECinfo%RIMP2_nLaplace     !default = 5 (FOT=4) 
+      ENDIF
       !In the case that noccEOS*noccEOS*nLaplace > nocc*nocc 
       !the laplace is not an advantage and we deactivate Laplace
       IF(noccEOS*noccEOS*nLaplace .GT. nocc*nocc)THEN
          PerformLaplace = .TRUE.
       ELSE
-         PerformLaplace = .FALSE.
+         IF(DECinfo%RIMP2_ForceLaplace)THEN
+            PerformLaplace = .TRUE.
+         ELSE
+            PerformLaplace = .FALSE.
+            IF(DECinfo%PL>0)THEN
+               WRITE(DECinfo%output,'(4X,A)') &
+                    & 'Deactivating Laplace Transformation'
+            ENDIF
+         ENDIF
       ENDIF
    ELSE
       PerformLaplace = .FALSE.
-   ENDIF
-
-   IF(PerformLaplace)THEN
-      call mem_alloc(LaplaceW,nLaplace,'RIMP2:LaplaceW')
-      LaplaceW = (/ 0.009348, &
-         & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
-         & 7.810243, 16.172017, 35.929402 /)
+      nLaplace=-1
    ENDIF
 
    ! For frozen core energy calculation, we never need core orbitals
    ! (but we do if first order integrals are required)
    if(DECinfo%frozencore .and. (.not. first_order)) nocctot = nocc
+   nocctot8 = nocctot
 
    ! In general, for frozen core AND first order integrals, special care must be taken
    ! No frozen core OR frozen core calculation for just energy uses the same
@@ -413,6 +415,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    DataRatio = DECinfo%RIMP2_GPUDataRatio 
    IF(DECinfo%RIMP2_DoNotUseGPU) UseGPU = .FALSE.
    IF(nGpuFLOPS.LT.DataRatio*nDataTransfer) UseGPU = .FALSE.
+   !Memory Requirements in bytes 
    IF(DECinfo%PL>1)THEN
       WRITE(DECinfo%output,'(4X,A,L1)')'GPU code activated     : ',UseGPU
       WRITE(DECinfo%output,'(4X,A,F20.2)')'Estimated (Giga) GPU FLOPS    : ',nGpuFLOPS*1.0E-9_realk
@@ -448,12 +451,13 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
    IF(.NOT.master)THEN
       IF(DECinfo%MemDebugPrint)THEN
-         nsize=nocc+nvirt+nocc*noccEOS+nvirt*nvirt+nvirt*nvirtEOS+nocc*nocc
+         nsize=nocc8+nvirt8+nocc8*noccEOS8+nvirt8*nvirt8+nvirt8*nvirtEOS8+nocc8*nocc8
+         IF(PerformLaplace)nsize = nsize + nLaplace*nvirt8 + nLaplace*nocc8
          IF(first_order)THEN
-            nsize = nsize + nbasis*nvirt + nbasis*nvirtEOS + nbasis*noccEOS + nbasis*nocctot
+            nsize = nsize + nbasis8*nvirt8 + nbasis8*nvirtEOS8 + nbasis8*noccEOS8 + nbasis8*nocctot8
          ENDIF
          if(fc) then
-            nsize = nsize + nocctot*nocctot+nbasis*nocctot
+            nsize = nsize + nocctot8*nocctot8+nbasis8*nocctot8
          endif
          nsize = nsize + nbasisAux8*nbasisAux8
          !        print*,'SLAVE Before Allocation of EVocc etc. nsize=',nsize
@@ -518,6 +522,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
    noccOut = noccEOS
    if (DECinfo%DECNP) noccOut = nocc
+   noccOut8 = noccOut
    dimocc = [nvirt,noccOut,nvirt,noccOut]   ! Output order
    IF(use_bg_buf)THEN
       !Due to the push pull mechanisme we must deallocate in the 
@@ -529,39 +534,40 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          dimvirt = [nvirtEOS,nocc,nvirtEOS,nvirt]   
          IF(DECinfo%MemDebugPrint)call printBGinfo()
          IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor blad(',dimvirt(1)*dimvirt(2)*dimvirt(3)*dimvirt(4),')'
-         call tensor_ainit(blad,dimvirt,4,bg=.TRUE.)
+         call tensor_ainit(blad,dimvirt,bg=.TRUE.)
          dimvirt = [nvirt,noccEOS,noccEOS,nocctot]   
          IF(DECinfo%MemDebugPrint)call printBGinfo()
          IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor djik(',dimvirt(1)*dimvirt(2)*dimvirt(3)*dimvirt(4),')'
-         call tensor_ainit(djik,dimvirt,4,bg=.TRUE.)
+         call tensor_ainit(djik,dimvirt,bg=.TRUE.)
       endif
       if (.not.DECinfo%DECNP) then
          !deallocated in fragment_energy.F90 line 677 (April 2015)
          dimvirt = [nvirtEOS,nocc,nvirtEOS,nocc]    
          IF(DECinfo%MemDebugPrint)call printBGinfo()
          IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor tvirtEOS(',dimvirt(1)*dimvirt(2)*dimvirt(3)*dimvirt(4),')'
-         call tensor_ainit(tvirtEOS,dimvirt,4,bg=.TRUE.)
+         call tensor_ainit(tvirtEOS,dimvirt,bg=.TRUE.)
          dimvirt = [nvirtEOS,nocc,nvirtEOS,nocctot] 
          IF(DECinfo%MemDebugPrint)call printBGinfo()
          IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor gvirtEOS(',dimvirt(1)*dimvirt(2)*dimvirt(3)*dimvirt(4),')'
-         call tensor_ainit(gvirtEOS,dimvirt,4,bg=.TRUE.)
+         call tensor_ainit(gvirtEOS,dimvirt,bg=.TRUE.)
       end if
       IF(DECinfo%MemDebugPrint)call printBGinfo()
       IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor toccEOS(',dimocc(1)*dimocc(2)*dimocc(3)*dimocc(4),')'
-      call tensor_ainit(toccEOS,dimocc,4,bg=.TRUE.)
+      call tensor_ainit(toccEOS,dimocc,bg=.TRUE.)
       IF(DECinfo%MemDebugPrint)call printBGinfo()
       IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor toccEOS(',dimocc(1)*dimocc(2)*dimocc(3)*dimocc(4),')'
-      call tensor_ainit(goccEOS,dimocc,4,bg=.TRUE.)
+      call tensor_ainit(goccEOS,dimocc,bg=.TRUE.)
    ENDIF
 
    IF(master)THEN
       IF(DECinfo%MemDebugPrint)THEN
-         nsize=nocc+nvirt+nocc*noccEOS+nvirt*nvirt+nvirt*nvirtEOS+nocc*nocc
+         nsize=nocc8+nvirt8+nocc8*noccEOS8+nvirt8*nvirt8+nvirt8*nvirtEOS8+nocc8*nocc8
+         IF(PerformLaplace)nsize = nsize + nLaplace*nvirt8 + nLaplace*nocc8
          IF(first_order)THEN
-            nsize = nsize + nbasis*nvirt + nbasis*nvirtEOS + nbasis*noccEOS + nbasis*nocctot
+            nsize = nsize + nbasis8*nvirt8 + nbasis8*nvirtEOS8 + nbasis8*noccEOS8 + nbasis8*nocctot8
          ENDIF
          if(fc) then
-            nsize = nsize + nocctot*nocctot+nbasis*nocctot
+            nsize = nsize + nocctot8*nocctot8+nbasis8*nocctot8
          endif
          nsize = nsize + nbasisAux8*nbasisAux8
          !        print*,'MASTER Before Allocation of EVocc etc. nsize=',nsize
@@ -649,6 +655,30 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          call get_MP2_integral_transformation_matrices(MyFragment,CDIAGocc, CDIAGvirt, Uocc, Uvirt, &
               & EVocc, EVvirt)
       end if
+
+      IF(PerformLaplace)THEN
+         call mem_alloc(LaplaceW,nLaplace,'RIMP2:LaplaceW')
+         call mem_alloc(LaplaceAmp,nLaplace,'RIMP2:LaplaceAmp')
+         IF(.NOT.DECinfo%minimaxLaplace)THEN
+            nepsLaplace = nocc+nvirt
+            call mem_alloc(epsLaplace,nepsLaplace)
+            DO I=1,nocc
+               epsLaplace(I)=EVocc(I)
+            ENDDO
+            DO I=1,nvirt
+               epsLaplace(nocc+I)=EVvirt(I)
+            ENDDO
+            LaplaceOpt = 2
+            call get_laplace_quadrature_points(nepsLaplace,epsLaplace,&
+                 & nLaplace,nocc,nvirt,LaplaceW,LaplaceAmp,LaplaceOpt)
+            call mem_dealloc(epsLaplace)
+         ELSE
+            Emin = 2.0E0_realk*(EVvirt(1) - EVocc(nocc))
+            Emax = 2.0E0_realk*(MAXVAL(EVvirt) - MINVAL(EVocc))
+            call get_minimax_fixed_laplace_quadrature_points(Emin,Emax,&
+                 & nLaplace,LaplaceW,LaplaceAmp)
+         ENDIF
+      ENDIF
    else
       !allocate space
       CDIAGocc = array2_init([nbasis,nocc])
@@ -658,6 +688,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       if(fc) then
          CDIAGoccTALL = array2_init([nocctot,nbasis])
          UoccALL = array2_init([nocctot,nocctot])
+      endif
+      IF(PerformLaplace)THEN
+         call mem_alloc(LaplaceW,nLaplace,'RIMP2:LaplaceW')
+         call mem_alloc(LaplaceAmp,nLaplace,'RIMP2:LaplaceAmp')
       endif
    endif
    ! *************************************************************
@@ -699,8 +733,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ! Communicate fragment information to slaves
       call mpi_communicate_mp2_int_and_amp(MyFragment,bat,first_order,.true.)
 
-      nsize = nbasis*(nocc+nvirt)+nocc*nocc+nvirt*nvirt+nocc+nvirt+10
-      if(fc) nsize = nsize + nocctot*nbasis + nocctot*nocctot
+      nsize = nbasis8*(nocc8+nvirt8)+nocc8*nocc8+nvirt8*nvirt8+nocc8+nvirt8
+      IF(PerformLaplace) nsize = nsize + 2_long*nLaplace
+      if(fc) nsize = nsize + nocctot8*nbasis8 + nocctot8*nocctot8
       call LSMPI_BUFFER_GET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
       call LSMPI_BUFFER_SET_INCREM(10_long,nsize,10_long,10_long)
 
@@ -711,6 +746,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       call ls_mpi_buffer(Uvirt%val,nvirt,nvirt,infpar%master) 
       call ls_mpi_buffer(EVocc,nocc,infpar%master) 
       call ls_mpi_buffer(EVvirt,nvirt,infpar%master) 
+      IF(PerformLaplace)THEN
+         call ls_mpi_buffer(LaplaceAmp,nLaplace,infpar%master) 
+         call ls_mpi_buffer(LaplaceW,nLaplace,infpar%master) 
+      endif
       if(fc) then
          call ls_mpi_buffer(CDIAGoccTALL%val,nocctot,nbasis,infpar%master) 
          call ls_mpi_buffer(UoccALL%val,nocctot,nocctot,infpar%master) 
@@ -727,6 +766,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       call ls_mpi_buffer(Uvirt%val,nvirt,nvirt,infpar%master) 
       call ls_mpi_buffer(EVocc,nocc,infpar%master) 
       call ls_mpi_buffer(EVvirt,nvirt,infpar%master) 
+      IF(PerformLaplace)THEN
+         call ls_mpi_buffer(LaplaceAmp,nLaplace,infpar%master) 
+         call ls_mpi_buffer(LaplaceW,nLaplace,infpar%master) 
+      endif
       if(fc) then
          call ls_mpi_buffer(CDIAGoccTALL%val,nocctot,nbasis,infpar%master) 
          call ls_mpi_buffer(UoccALL%val,nocctot,nocctot,infpar%master) 
@@ -748,6 +791,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       call BuildTauVirt(TauVirt,nvirt,nLaplace,EVvirt,LaplaceAmp)
       !  tau(i,l) = exp(-epsilon_I*amp_l)   !l is the laplace points
       call BuildTauOcc(TauOcc,nocc,nLaplace,EVOcc,LaplaceAmp)
+      CALL LSTIMER('DECRIMP2: LaplaceQov',TS2,TE2,LUPRI,FORCEPRINT)
    ENDIF
 
    ! Extract occupied EOS indices from rows of Uocc
@@ -885,8 +929,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !Ctmp2(alpha,a,i,l) = TauVirt(A,l)*Ctmp(alpha,A,i,l)*U(A,a)
          !Ctmp(alpha,A,i,l) = TauOcc(I,l)*C(alpha,A,I)*U(I,i)
          !        CALL LSTIMER('START ',TS4,TE4,LUPRI,FORCEPRINT)
-         nsize1 = noccOut*(nvirt*i8)*NBA*nLaplace
-         nsize2 = noccOut*(nvirt*i8)*NBA*nLaplace
+         nsize1 = noccOut8*nvirt8*(NBA*i8)*nLaplace
+         nsize2 = noccOut8*nvirt8*(NBA*i8)*nLaplace
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
             IF(DECinfo%MemDebugPrint)print*,'BG: alloc Ctmp2(',nsize1,')'
@@ -894,35 +938,124 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             IF(DECinfo%MemDebugPrint)call printBGinfo()
             IF(DECinfo%MemDebugPrint)print*,'BG: alloc Ctmp(',nsize2,')'
             call mem_pseudo_alloc(Ctmp,nsize2)
+            call mem_pseudo_alloc(TauVirtU,nvirt8*nvirt8)
+            call mem_pseudo_alloc(TauOccU,nocc8*noccOut*i8)
          ELSE
             IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
             IF(DECinfo%MemDebugPrint)print*,'STD: alloc Ctmp2(',nsize1,')'
             call mem_alloc(Ctmp2,nsize1,'RIMP2:Ctmp2')
             IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
             IF(DECinfo%MemDebugPrint)print*,'STD: alloc Ctmp(',nsize2,')'
-            call mem_alloc(Ctmp,nsize2,'RIMP2:Ctmp')
+            call mem_alloc(Ctmp,nsize2,'RIMP2:Ctmp')            
+            call mem_alloc(TauVirtU,nvirt*nvirt,'TauVirtU1')         
+            call mem_alloc(TauOccU,nocc*noccOut,'TauOccU')                  
          ENDIF
+         !Transformation of Occupied diagonal to EOS
          !Ctmp(alpha,A,i,l) = TauOcc(I,l)*C(alpha,A,I)*U(I,i)
-         !$acc enter data create(Ctmp,Ctmp2) copyin(Calpha) if(UseGPU)
-         if (DECinfo%DECNP) then
-            call BuildCtmpLaplace(Calpha,NBA,nvirt,nocc,noccOut,TauOcc,nLaplace,Ctmp,UoccT,useGPU)
-         else
-            call BuildCtmpLaplace(Calpha,NBA,nvirt,nocc,noccOut,TauOcc,nLaplace,Ctmp,UoccEOST,useGPU)
-         endif
-         !        CALL LSTIMER('RIMP2: Ctmp1o ',TS4,TE4,LUPRI,FORCEPRINT)
-         !Ctmp2(alpha,a,i,l) = TauVirt(A,l)*Ctmp(alpha,A,i,l)*U(A,a)
-         call BuildCtmp2Laplace(Ctmp,NBA,nvirt,nvirt,noccOut,TauVirt,nLaplace,Ctmp2,UvirtT,useGPU)
-         !$acc exit data delete(Ctmp)  if(UseGPU)
-         !        CALL LSTIMER('RIMP2: Ctmp2v ',TS4,TE4,LUPRI,FORCEPRINT)
+         !Followed by transformation of Virtual diagonal to AOS
+         !Ctmp2(alpha,a,i,l) = Ctmp(alpha,A,i,l)*TauVirt(A,l)*UvirtT(A,a)
+
+         !$acc enter data create(Ctmp,Ctmp2,TauVirtU,TauOccU) copyin(Calpha) if(UseGPU)
+         do l=1,nLaplace
+            !Transformation of Occupied diagonal to EOS
+            if (DECinfo%DECNP) then
+               !A. TauOccU(I,i) = TauOcc(I,l)*UoccT(I,i)
+               call BuildTauU(nocc,noccOut,nLaplace,TauOccU,TauOcc,UoccT,l,UseGPU)
+            else
+               !A. TauOccU(I,i) = TauOcc(I,l)*UoccEOST(I,i)
+               call BuildTauU(nocc,noccOut,nLaplace,TauOccU,TauOcc,UoccEOST,l,UseGPU)
+            endif
+            !B. Ctmp(alpha,A,i,l) = Calpha(alpha,A,I)*TauOccU(I,i)
+            offsetO3 = 1 + (l-1)*NBA*nvirt*noccOut
+            offsetO4 = l*NBA*nvirt*noccOut
+            M = NBA*nvirt !rows of Output Matrix
+            N = noccOut   !columns of Output Matrix
+            K = nocc      !summation dimension
+            IF(UseGPU)THEN
+               call LS_DGEMM_ACC('N','N',M,N,K,1.0E0_8,Calpha,M,&
+                    & TauOccU,K,0.0E0_8,Ctmp(offsetO3:offsetO4),M,&
+                    & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                    & async_id,cublas_handle)
+            ELSE
+               call DGEMM('N','N',M,N,K,1.0E0_8,Calpha,M,TauOccU,K,0.0E0_8,Ctmp(offsetO3),M)
+            ENDIF
+            !Transformation of Virtual diagonal to AOS
+            
+            !A. TauVirtU(A,a) = TauVirt(A,l)*UvirtT(A,a)
+            call BuildTauU(nvirt,nvirt,nLaplace,TauVirtU,TauVirt,UvirtT,l,UseGPU)
+            !B. Ctmp2(alpha,a,i,l) = Ctmp(alpha,A,i,l)*TauVirtU(A,a)
+            do I=1,noccOut
+               offsetO = 1 + (I-1)*NBA*nvirt + (l-1)*NBA*nvirt*noccOut
+               offsetO2 = I*NBA*nvirt + (l-1)*NBA*nvirt*noccOut
+               M = NBA           !rows of Output Matrix
+               N = nvirt         !columns of Output Matrix
+               K = nvirt         !summation dimension
+               IF(UseGPU)THEN
+                  call LS_DGEMM_ACC('N','N',M,N,K,1.0E0_8,Ctmp(offsetO:offsetO2),M,TauVirtU,K,&
+                       & 0.0E0_8,Ctmp2(offsetO:offsetO2),M,&
+                       & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                       & async_id,cublas_handle)
+               ELSE
+                  call DGEMM('N','N',M,N,K,1.0E0_8,Ctmp(offsetO),M,TauVirtU,K,0.0E0_8,&
+                       & Ctmp2(offsetO),M)
+               ENDIF
+            enddo
+         enddo
+         !$acc exit data delete(TauVirtU,TauOccU) if(UseGPU)
+         IF(use_bg_buf)THEN
+            call mem_pseudo_dealloc(TauOccU)
+            call mem_pseudo_dealloc(TauVirtU)
+         ELSE
+            call mem_dealloc(TauOccU)         
+            call mem_dealloc(TauVirtU)         
+         ENDIF
+
          IF(.NOT.use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
             IF(DECinfo%MemDebugPrint)print*,'STD: alloc tensor toccEOS(',dimocc(1)*dimocc(2)*dimocc(3)*dimocc(4),')'
-            call tensor_ainit(toccEOS,dimocc,4)
+            call tensor_ainit(toccEOS,dimocc)
          ENDIF
-         !toccEOS(a,i,b,j) = sum_l w_l*Ctmp2(alpha,a,i,l)*Ctmp2(alpha,b,j,l)
-         !$acc enter data create(toccEOS%elm1) if(UseGPU)
-         call BuildTampLaplace(Ctmp2,NBA,nvirt,noccOut,toccEOS%elm1,nLaplace,LaplaceW,UseGpu)
-         !$acc exit data copyout(toccEOS%elm1) delete(Ctmp2) if(UseGPU)
+         !toccEOS(a,i,b,j) = sum_l -w_l*Ctmp2(alpha,a,i,l)*Ctmp2(alpha,b,j,l)
+
+         !$acc enter data create(toccEOS%p%p) if(UseGPU)
+         do l=1,nLaplace               
+            offsetO = 1 + (l-1)*NBA*nvirt*noccOut
+            offsetO2 = l*NBA*nvirt*noccOut
+            if(UseGPU)THEN
+               call ls_dcopy_acc(NBA*nvirt*noccOut,Ctmp2(offsetO:offsetO2),1,Ctmp,&
+                    & 1,async_id,cublas_handle)
+               call ls_dscal_acc(NBA*nvirt*noccOut,-LaplaceW(l),Ctmp,1,async_id,cublas_handle)
+            else
+               call dcopy(NBA*nvirt*noccOut,Ctmp2(offsetO),1,Ctmp,1) 
+               call dscal(NBA*nvirt*noccOut,-LaplaceW(l),Ctmp,1)
+            endif
+            !Ctmp(NBA,ALOC,ILOC)**T*Ctmp(NBA,BLOC,JLOC,l)
+            M = nvirt*noccOut          !rows of Output Matrix
+            N = nvirt*noccOut          !columns of Output Matrix
+            K = NBA                    !summation dimension
+            IF(l.EQ.1)THEN
+               IF(UseGPU)THEN
+                  call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO:offsetO2),&
+                       & K,0.0E0_realk,toccEOS%p%p,M,&
+                       & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                       & async_id,cublas_handle)
+               ELSE
+                  call dgemm('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,0.0E0_realk,&
+                       & toccEOS%p%p,M)
+               ENDIF               
+            ELSE !add to toccEOS
+               IF(UseGPU)THEN
+                  call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO:offsetO2),&
+                       & K,1.0E0_realk,toccEOS%p%p,M,&
+                       & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                       & async_id,cublas_handle)
+               ELSE
+                  call dgemm('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,1.0E0_realk,&
+                       & toccEOS%p%p,M)
+               ENDIF               
+            ENDIF
+         enddo
+         !$acc exit data copyout(toccEOS%p%p) delete(Ctmp,Ctmp2) if(UseGPU)
          !        CALL LSTIMER('RIMP2: TampLaplaceOcc',TS4,TE4,LUPRI,FORCEPRINT)
          IF(use_bg_buf)THEN
             call mem_pseudo_dealloc(Ctmp)
@@ -935,15 +1068,28 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !NON LAPLACE VERSION
 
          !Build toccAI(A,I=nsize1) for given (B,J) 
-         nsize1 = nvirt*nocc
+         nsize1 = nvirt8*nocc8
          !Build ToccAiloc(A,iloc=nsize2) for given (B,J) 
-         nsize2 = MAX(NBA,nvirt*noccOut)
+         nsize2 = MAX(NBA,nvirt8*noccOut8)
          !Build ToccAlocilocJ(aloc,iloc,J=nsize3) for given (B) 
-         nsize3 = nvirt*noccOut*nocc
+         nsize3 = nvirt8*noccOut8*nocc8
          !Build toccBdiag(aloc,iloc,jloc,B=nsize4)
-         nsize4 = nvirt*noccOut*noccOut*nvirt
+         nsize4 = nvirt8*noccOut8*noccOut8*nvirt8
          !Build toccBloc(aloc,iloc,jloc,Bloc=nsize4)
-
+         useGPU1 = useGPU
+#ifdef VAR_OPENACC
+         !GPU memory requirements in bytes (toccAI,toccAiloc,toccAlocilocJ,toccBdiag,Calpha)
+         MemGPUreq = (nsize1+nsize2+nsize3+nsize4+NBA*nvirt*nocc)*8.0E0_realk
+!         print*,'MemGPUreq',MemGPUreq,'nsize1,nsize2,nsize3,nsize4,NBA,nvirt,nocc',&
+!              & nsize1,nsize2,nsize3,nsize4,NBA,nvirt,nocc
+!         print*,'total_gpu',total_gpu
+         IF(MemGPUreq.GT.total_gpu)THEN
+            !I use total_gpu because at this point noone else should be using the 
+            !device, and free_gpu seem unreliable (mem not freed until it is needed)
+            UseGPU1 = .FALSE.
+            WRITE(DECInfo%output,*)'Deactivate GPU for toccBdiag'
+         ENDIF
+#endif
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
             IF(DECinfo%MemDebugPrint)print*,'BG: alloc toccBloc(',nsize4,')'
@@ -978,13 +1124,13 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             call mem_alloc(toccAI,nsize1,'RIMP2:toccAI')
          ENDIF
 
-         IF(UseGPU)THEN
+         IF(UseGPU1)THEN
             !add accumulated FLOPS done in RIMP2_calc_toccAI
             call AddFLOP_FLOPonGPUaccouting(nocc*nvirt*&
                  & (nocc*nvirt*2.0E0_realk+nocc*2.0E0_realk+2.0E0_realk))
          ENDIF
 
-         !$acc enter data create(toccAI,toccAiloc,toccAlocilocJ,toccBdiag) copyin(Calpha) if(UseGPU)
+         !$acc enter data create(toccAI,toccAiloc,toccAlocilocJ,toccBdiag) copyin(Calpha) if(UseGPU1)
          DO BDIAG=1,nvirt
             offsetV = 1 + (BDIAG-1)*nvirt*noccOut*noccOut
             offsetV2 = BDIAG*nvirt*noccOut*noccOut
@@ -996,7 +1142,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                !copies a vector, Calpha(1:NBA,Bdiag,JDIAG), to a tmp toccAlocilocJ(1:NBA).
                BJ1 = 1+(BDIAG-1)*NBA+(JDIAG-1)*NBA*nvirt 
                BJ2 = BJ1-1+NBA
-               if(UseGPU)THEN
+               if(UseGPU1)THEN
                   call ls_dcopy_acc(NBA,Calpha(BJ1:BJ2),1,toccAiloc,1,async_id,cublas_handle)
                else
                   call dcopy(NBA,Calpha(BJ1),1,toccAiloc,1) !toccAiloc used as tmp variables
@@ -1005,7 +1151,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                !Build toccAI(nvirt,nocc) = Calpha(1:NBA,nvirt,nocc)**T*toccAiloc(1:NBA)
                M = NBA           !rows of Matrix
                N = nvirt*nocc    !columns of Matrix
-               if(UseGPU)THEN
+               if(UseGPU1)THEN
                   call ls_dgemv_acc('T',M,N,1.0E0_realk,Calpha,M,toccAiloc,1,0.0E0_realk,toccAI,1,&
                        & M,N,async_id,cublas_handle)
                else
@@ -1013,7 +1159,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                endif
                
                !Build toccAI(nvirt,nocc) = toccAI(ADIAG,IDIAG)/deltaEPS
-               call RIMP2_calc_toccAI(nvirt,nocc,EVocc,EVvirt,toccAI,UseGPU,BDIAG,JDIAG)
+               call RIMP2_calc_toccAI(nvirt,nocc,EVocc,EVvirt,toccAI,UseGPU1,BDIAG,JDIAG)
                
                !Transform first occupied index (ADIAG,IDIAG) => (ADIAG,ILOC)
                M = nvirt     !rows of Output Matrix
@@ -1021,14 +1167,14 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                K = nocc      !summation dimension
                !Build toccAiloc(nvirt,noccOut)
                IF(DECinfo%DECNP)THEN
-                  if(UseGPU)THEN
+                  if(UseGPU1)THEN
                      call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,toccAI,M,UoccT,K,0.0E0_realk,toccAiloc,M,&
                           & int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                   else
                      call dgemm('N','N',M,N,K,1.0E0_realk,toccAI,M,UoccT,K,0.0E0_realk,toccAiloc,M)
                   endif
                ELSE
-                  if(UseGPU)THEN
+                  if(UseGPU1)THEN
                      call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,toccAI,M,UoccEOST,K,0.0E0_realk,toccAiloc,M,&
                           & int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                   else
@@ -1041,7 +1187,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                M = nvirt     !rows of Output Matrix
                N = noccOut   !columns of Output Matrix
                K = nvirt      !summation dimension
-               if(UseGPU)THEN
+               if(UseGPU1)THEN
                   call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtT,K,toccAiloc,K,0.0E0_realk,toccAlocilocJ(offsetO:offsetO2),M,&
                        & int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                else
@@ -1055,14 +1201,14 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             N = noccOut          !columns of Output Matrix
             K = nocc             !summation dimension
             IF(DECinfo%DECNP)THEN
-               if(UseGPU)THEN
+               if(UseGPU1)THEN
                   call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,toccAlocilocJ,M,UoccT,K,0.0E0_realk,toccBdiag(offsetV:offsetV2),M,&
                        & int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)                  
                else
                   call dgemm('N','N',M,N,K,1.0E0_realk,toccAlocilocJ,M,UoccT,K,0.0E0_realk,toccBdiag(offsetV),M)
                endif
             ELSE
-               if(UseGPU)THEN
+               if(UseGPU1)THEN
                   call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,toccAlocilocJ,M,UoccEOST,K,0.0E0_realk,toccBdiag(offsetV:offsetV2),M,&
                        & int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                else
@@ -1070,18 +1216,31 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                endif
             ENDIF
          ENDDO
-         !$acc exit data delete(toccAI,toccAiloc,toccAlocilocJ) if(UseGPU)
+         !$acc exit data delete(toccAI,toccAiloc,toccAlocilocJ) if(UseGPU1)
 
+         useGPU2 = useGPU1
+#ifdef VAR_OPENACC
+         !GPU memory requirements in bytes (toccBdiag,toccBloc,Calpha)
+         MemGPUreq = (2*nsize4+NBA*nvirt*nocc)*8.0E0_realk
+         IF(MemGPUreq.GT.total_gpu)THEN
+!            print*,'MemGPUreq',MemGPUreq
+!            print*,'total_gpu',total_gpu
+            UseGPU2 = .FALSE.
+            WRITE(DECInfo%output,*)'Deactivate GPU for toccBloc'
+         ENDIF
+#endif
+         
          !toccBdiag(a=nvirt,i=noccOut,j=noccOut,B=nvirt) is now complete and we can transform B to bloc
          M = nvirt*noccOut*noccOut    !rows of Output Matrix
          N = nvirt                    !columns of Output Matrix
          K = nvirt                    !summation dimension
-         if(UseGPU)THEN
+         if(UseGPU2)THEN
             !$acc enter data create(toccBloc)
             call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,toccBdiag,M,UvirtT,K,0.0E0_realk,toccBloc,M,&
                  & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
             !$acc exit data delete(toccBdiag) copyout(toccBloc)
-         else
+         else 
+            !$acc exit data copyout(toccBdiag) if(UseGPU1)
             call dgemm('N','N',M,N,K,1.0E0_realk,toccBdiag,M,UvirtT,K,0.0E0_realk,toccBloc,M)
          endif
 
@@ -1113,12 +1272,12 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             call mem_dealloc(toccBdiag)
          ENDIF
 
-         !reorder toccBloc(nvirt,noccOut,noccOut,nvirt) into toccEOS%elm1(nvirt,noccOut,nvirt,noccOut)
+         !reorder toccBloc(nvirt,noccOut,noccOut,nvirt) into toccEOS%p%p(nvirt,noccOut,nvirt,noccOut)
          !Pure OpenMP no GPU 
          dimVOOV = [nvirt,noccOut,noccOut,nvirt]   
-         IF(.NOT.use_bg_buf)call tensor_ainit(toccEOS,dimocc,4)
+         IF(.NOT.use_bg_buf)call tensor_ainit(toccEOS,dimocc)
          !ScaTeLib subroutine. OpenMP parallel. 
-         call manual_1243_reordering_dp(dimVOOV,1.0E0_realk,toccBloc,0.0E0_realk,toccEOS%elm1)
+         call manual_1243_reordering_dp(dimVOOV,1.0E0_realk,toccBloc,0.0E0_realk,toccEOS%p%p)
 
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
@@ -1132,9 +1291,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ENDIF
       !     CALL LSTIMER('RIMP2: toccEOS',TS3,TE3,LUPRI,FORCEPRINT)
    ELSE
-      IF(.NOT.use_bg_buf)call tensor_ainit(toccEOS,dimocc,4)
-      nsize = nvirt*noccOut*nvirt*noccOut
-      call ls_dzero8(toccEOS%elm1,nsize)
+      IF(.NOT.use_bg_buf)call tensor_ainit(toccEOS,dimocc)
+      nsize = nvirt8*noccOut8*nvirt8*noccOut8
+      call ls_dzero8(toccEOS%p%p,nsize)
    ENDIF
    !  CALL LSTIMER('DECRIMP2: tocc          ',TS2,TE2,LUPRI,FORCEPRINT)
 
@@ -1166,6 +1325,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                IF(DECinfo%MemDebugPrint)call printBGinfo()
                IF(DECinfo%MemDebugPrint)print*,'BG: alloc Ctmp(',nsize2,')'
                call mem_pseudo_alloc(Ctmp,nsize2)
+               call mem_pseudo_alloc(TauVirtU,nvirt8*nvirtOut*i8)         
+               call mem_pseudo_alloc(TauOccU,nocc8*nocc8)                  
             ELSE
                IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
                IF(DECinfo%MemDebugPrint)print*,'STD: alloc Ctmp2(',nsize1,')'
@@ -1173,24 +1334,108 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
                IF(DECinfo%MemDebugPrint)print*,'STD: alloc Ctmp(',nsize2,')'
                call mem_alloc(Ctmp,nsize2,'RIMP2:CtmpC')
+               call mem_alloc(TauVirtU,nvirt*nvirtOut,'TauVirtU2')         
+               call mem_alloc(TauOccU,nocc*nocc,'TauOccU')                  
             ENDIF
-            !Ctmp(alpha,a,I,l) = TauVirt(A,l)*C(alpha,A,I)*U(A,a)
-            !$acc enter data create(Ctmp,Ctmp2) if(UseGPU)
-            if (DECinfo%DECNP) then
-               call BuildCtmpVLaplace(Calpha,NBA,nvirt,nocc,nvirtOut,TauVirt,nLaplace,Ctmp,UvirtT,UseGPU)
-            else
-               call BuildCtmpVLaplace(Calpha,NBA,nvirt,nocc,nvirtOut,TauVirt,nLaplace,Ctmp,UvirtEOST,UseGPU)
-            endif
-            !           CALL LSTIMER('RIMP2: Ctmp1v ',TS4,TE4,LUPRI,FORCEPRINT)
-            !Ctmp2(alpha,a,i,l) = TauOcc(I,l)*Ctmp(alpha,a,I,l)*U(I,i)
-            call BuildCtmpVLaplace2(Ctmp,NBA,nvirtOut,nocc,TauOcc,nLaplace,Ctmp2,UoccT,UseGPU)
-            !$acc exit data delete(Ctmp) if(UseGPU)
-            !           CALL LSTIMER('RIMP2: Ctmp2o ',TS4,TE4,LUPRI,FORCEPRINT)
-            !toccEOS(a,i,b,j) = sum_l w_l*Ctmp2(alpha,a,i,l)*Ctmp2(alpha,b,j,l)
-            IF(.NOT.use_bg_buf)call tensor_ainit(tvirtEOS,dimvirt,4)
-            !$acc enter data create(tvirtEOS%elm1) if(UseGPU)
-            call BuildTampLaplace(Ctmp2,NBA,nvirtOut,nocc,tvirtEOS%elm1,nLaplace,LaplaceW,UseGPU)
-            !$acc exit data copyout(tvirtEOS%elm1) delete(Ctmp2) if(UseGPU)
+            !$acc enter data create(Ctmp,Ctmp2,TauVirtU,TauOccU) if(UseGPU)
+            do l=1,nLaplace               
+               if (DECinfo%DECNP) then
+                  !A. TauVirtU(A,a) = TauVirt(A,l)*UvirtEOST(A,a)
+                  call BuildTauU(nvirt,nvirtOut,nLaplace,TauVirtU,TauVirt,UvirtT,l,UseGPU)
+               else
+                  !A. TauVirtU(A,a) = TauVirt(A,l)*UvirtEOST(A,a)
+                  call BuildTauU(nvirt,nvirtOut,nLaplace,TauVirtU,TauVirt,UvirtEOST,l,UseGPU)
+               endif
+               !B. Ctmp(alpha,a,I,l) = Calpha(alpha,A,I)*TauVirtU(A,a)
+               do I=1,nocc
+                  offsetO = 1 + (I-1)*NBA*nvirt
+                  offsetO2 = I*NBA*nvirt
+                  offsetO3 = 1 + (I-1)*NBA*nvirtOut + (l-1)*NBA*nvirtOut*nocc
+                  offsetO4 = I*NBA*nvirtOut + (l-1)*NBA*nvirtOut*nocc
+                  M = NBA        !rows of Output Matrix
+                  N = nvirtOut   !columns of Output Matrix
+                  K = nvirt      !summation dimension
+                  IF(UseGPU)THEN
+                     call LS_DGEMM_ACC('N','N',M,N,K,1.0E0_8,Calpha(offsetO:offsetO2),M,&
+                          & TauVirtU,K,0.0E0_8,Ctmp(offsetO3:offsetO4),M,&
+                          & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                          & async_id,cublas_handle)
+                  ELSE
+                     call DGEMM('N','N',M,N,K,1.0E0_8,Calpha(offsetO),M,TauVirtU,K,0.0E0_8,&
+                          & Ctmp(offsetO3),M)
+                  ENDIF
+               enddo
+               !A. TauOccU(I,i) = TauOcc(I,l)*UoccT(I,i)
+               call BuildTauU(nocc,nocc,nLaplace,TauOccU,TauOcc,UoccT,l,UseGPU)
+               !B. Ctmp2(alpha,a,i,l) = Ctmp(alpha,a,I,l)*TauOccU(I,i)
+               offsetO = 1 + (l-1)*NBA*nvirtOut*nocc
+               offsetO2 = l*NBA*nvirtOut*nocc
+               M = NBA*nvirtOut  !rows of Output Matrix
+               N = nocc          !columns of Output Matrix
+               K = nocc          !summation dimension
+               IF(UseGPU)THEN
+                  call LS_DGEMM_ACC('N','N',M,N,K,1.0E0_8,Ctmp(offsetO:offsetO2),M,TauOccU,K,&
+                       & 0.0E0_8,Ctmp2(offsetO:offsetO2),M,&
+                       & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                       & async_id,cublas_handle)
+               ELSE
+                  call DGEMM('N','N',M,N,K,1.0E0_8,Ctmp(offsetO),M,TauOccU,K,0.0E0_8,&
+                       & Ctmp2(offsetO),M)
+               ENDIF
+            enddo
+            !$acc exit data delete(TauVirtU,TauOccU) if(UseGPU)
+            IF(use_bg_buf)THEN
+               call mem_pseudo_dealloc(TauOccU)                  
+               call mem_pseudo_dealloc(TauVirtU)         
+            ELSE
+               call mem_dealloc(TauOccU)         
+               call mem_dealloc(TauVirtU)         
+            ENDIF
+
+            IF(.NOT.use_bg_buf)call tensor_ainit(tvirtEOS,dimvirt)
+
+            !tvirtEOS(a,i,b,j) = sum_l w_l*Ctmp2(alpha,a,i,l)*Ctmp2(alpha,b,j,l)
+            !$acc enter data create(tvirtEOS%p%p) if(UseGPU)
+            do l=1,nLaplace               
+               offsetO = 1 + (l-1)*NBA*nvirtOut*nocc
+               offsetO2 = l*NBA*nvirtOut*nocc
+               if(UseGPU)THEN
+                  call ls_dcopy_acc(NBA*nvirtOut*nocc,Ctmp2(offsetO:offsetO2),1,Ctmp,&
+                       & 1,async_id,cublas_handle)
+                  call ls_dscal_acc(NBA*nvirtOut*nocc,-LaplaceW(l),Ctmp,&
+                       & 1,async_id,cublas_handle)
+               else
+                  call dcopy(NBA*nvirtOut*nocc,Ctmp2(offsetO),1,Ctmp,1) 
+                  call dscal(NBA*nvirtOut*nocc,-LaplaceW(l),Ctmp,1)
+               endif
+               !Ctmp(NBA,ALOC,ILOC)**T*Ctmp2(NBA,BLOC,JLOC,l)
+               M = nvirtOut*nocc          !rows of Output Matrix
+               N = nvirtOut*nocc          !columns of Output Matrix
+               K = NBA                    !summation dimension
+               IF(l.EQ.1)THEN
+                  IF(UseGPU)THEN
+                     call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO:offsetO2),&
+                          & K,0.0E0_realk,tvirtEOS%p%p,M,&
+                          & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                          & async_id,cublas_handle)
+                  ELSE
+                     call dgemm('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,0.0E0_realk,&
+                          & tvirtEOS%p%p,M)
+                  ENDIF
+               ELSE !add to toccEOS
+                  IF(UseGPU)THEN
+                     call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO:offsetO2),&
+                          & K,1.0E0_realk,tvirtEOS%p%p,M,&
+                          & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                          & async_id,cublas_handle)
+                  ELSE
+                     call dgemm('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,1.0E0_realk,&
+                          & tvirtEOS%p%p,M)
+                  ENDIF
+               ENDIF
+            enddo
+            !$acc exit data copyout(tvirtEOS%p%p) delete(Ctmp,Ctmp2) if(UseGPU)
+!            ENDIF
             !           CALL LSTIMER('RIMP2: TampLaplaceVirt',TS4,TE4,LUPRI,FORCEPRINT)
             IF(use_bg_buf)THEN
                call mem_pseudo_dealloc(Ctmp)
@@ -1211,6 +1456,17 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             !Build tvirt3(nvirtOut,nvirtOut,nocc,nocc)
             nsize4 = nvirtOut*nvirtOut*nocc*nocc
             !Build tvirt4(nvirtOut,nvirtOut,nocc,nocc)
+            useGPU1 = useGPU
+#ifdef VAR_OPENACC
+            !GPU memory requirements in bytes (tvirtAB,tvirtAbloc,tvirt2,tvirt3,Calpha)
+            MemGPUreq = (nsize1+nsize2+nsize3+nsize4+NBA*nvirt*nocc)*8.0E0_realk
+!            print*,'MemGPUreq',MemGPUreq
+!            print*,'total_gpu',total_gpu
+            IF(MemGPUreq.GT.total_gpu)THEN
+               UseGPU1 = .FALSE.
+               WRITE(DECInfo%output,*)'Deactivate GPU for tvirt3'
+            ENDIF
+#endif
             
             IF(use_bg_buf)THEN
                IF(DECinfo%MemDebugPrint)call printBGinfo()
@@ -1246,12 +1502,12 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                call mem_alloc(tvirtAB,nsize1,'RIMP2:tvirtAB')
             ENDIF
 
-            IF(UseGPU)THEN
+            IF(UseGPU1)THEN
                !add accumulated FLOPS done in RIMP2_calc_tvirtAB
                call AddFLOP_FLOPonGPUaccouting(nocc*nocc*& 
                     & (nvirt*nvirt*2.0E0_realk+nvirt*2.0E0_realk+2.0E0_realk)) 
             ENDIF
-            !$acc enter data create(tvirtAB,tvirtAbloc,tvirt2,tvirt3) if(UseGPU)
+            !$acc enter data create(tvirtAB,tvirtAbloc,tvirt2,tvirt3) if(UseGPU1)
             DO JDIAG=1,nocc
                offsetO3 = 1 + (JDIAG-1)*nvirtOut*nvirtOut*nocc
                offsetO4 = JDIAG*nvirtOut*nvirtOut*nocc
@@ -1262,7 +1518,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                   !copies a vector, Calpha(1:NBA*nvirt,JDIAG), to a tmp tvirtAbloc(1:NBA*nvirt).
                   IJ1 = 1+(JDIAG-1)*NBA*nvirt
                   IJ2 = JDIAG*NBA*nvirt
-                  if(UseGPU)THEN
+                  if(UseGPU1)THEN
                      call ls_dcopy_acc(NBA*nvirt,Calpha(IJ1:IJ2),1,tvirtAbloc,1,async_id,cublas_handle)
                   else
                      call dcopy(NBA*nvirt,calpha(IJ1),1,tvirtAbloc,1)                  
@@ -1274,7 +1530,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                   K = NBA                    !summation dimension
                   IJ1 = 1+(IDIAG-1)*NBA*nvirt
                   IJ2 = IDIAG*NBA*nvirt
-                  IF(UseGPU)THEN
+                  IF(UseGPU1)THEN
                      call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha(IJ1:IJ2),K,tvirtAbloc,K,0.0E0_realk,tvirtAB,M,&
                           & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                   ELSE
@@ -1282,21 +1538,21 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                   ENDIF
                   
                   !Build tvirtAB(nvirt,nvirt) = tvirtAB(nvirt,nvirt)/deltaEPS
-                  call RIMP2_calc_tvirtAB(nvirt,nocc,EVocc,EVvirt,tvirtAB,UseGPU,IDIAG,JDIAG)
+                  call RIMP2_calc_tvirtAB(nvirt,nocc,EVocc,EVvirt,tvirtAB,UseGPU1,IDIAG,JDIAG)
 
                   !Transform first Virtual index (ADIAG,BDIAG) => (ADIAG,BLOC)
                   M = nvirt                  !rows of Output Matrix
                   N = nvirtOut               !columns of Output Matrix
                   K = nvirt                  !summation dimension
                   IF(DECinfo%DECNP)THEN
-                     IF(UseGPU)THEN
+                     IF(UseGPU1)THEN
                         call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,tvirtAB,M,UvirtT,K,0.0E0_realk,tvirtAbloc,M,&
                              & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                      ELSE
                         call dgemm('N','N',M,N,K,1.0E0_realk,tvirtAB,M,UvirtT,K,0.0E0_realk,tvirtAbloc,M)
                      ENDIF
                   ELSE
-                     IF(UseGPU)THEN
+                     IF(UseGPU1)THEN
                         call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,tvirtAB,M,UvirtEOST,K,0.0E0_realk,tvirtAbloc,M,&
                              & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                      ELSE
@@ -1309,14 +1565,14 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                   N = nvirtOut               !columns of Output Matrix
                   K = nvirt                  !summation dimension
                   IF(DECinfo%DECNP)THEN
-                     IF(UseGPU)THEN
+                     IF(UseGPU1)THEN
                       call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtT,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO:offsetO2),M,&
                            & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                      ELSE
                       call dgemm('T','N',M,N,K,1.0E0_realk,UvirtT,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO),M)
                      ENDIF
                   ELSE
-                     IF(UseGPU)THEN
+                     IF(UseGPU1)THEN
                       call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtEOST,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO:offsetO2),M,&
                            & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                      ELSE
@@ -1329,7 +1585,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                M = nvirtOut*nvirtOut       !rows of Output Matrix
                N = nocc                    !columns of Output Matrix
                K = nocc                    !summation dimension
-               if(UseGPU)then
+               if(UseGPU1)then
                   call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,tvirt2,M,UoccT,K,0.0E0_realk,tvirt3(offsetO3:offsetO4),M,&
                        & int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                else
@@ -1338,16 +1594,29 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             ENDDO
             !$acc exit data delete(tvirtAB,tvirtAbloc,tvirt2) if(UseGPU)
 
+            useGPU2 = useGPU1
+#ifdef VAR_OPENACC
+            !GPU memory requirements in bytes (toccBdiag,toccBloc,Calpha)
+            MemGPUreq = (2*nsize4+NBA*nvirt*nocc)*8.0E0_realk
+!            print*,'MemGPUreq',MemGPUreq
+!            print*,'total_gpu',total_gpu
+            IF(MemGPUreq.GT.total_gpu)THEN
+               UseGPU2 = .FALSE.
+               WRITE(DECInfo%output,*)'Deactivate GPU for tvirt4'
+            ENDIF
+#endif
+
             !Done building tvirt3(ALOC,BLOC,ILOC,JDIAG) transform to (ALOC,BLOC,ILOC,JLOC)            
             M = nvirtOut*nvirtOut*nocc  !rows of Output Matrix
             N = nocc                    !columns of Output Matrix
             K = nocc                    !summation dimension
-            if(UseGPU)then
+            if(UseGPU2)then
                !$acc enter data create(tvirt4)
                call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,tvirt3,M,UoccT,K,0.0E0_realk,tvirt4,M,&
                     & int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                !$acc exit data delete(tvirt3) copyout(tvirt4)
             else
+               !$acc exit data copyout(tvirt2) if(UseGPU1)
                call dgemm('N','N',M,N,K,1.0E0_realk,tvirt3,M,UoccT,K,0.0E0_realk,tvirt4,M)
             endif
 
@@ -1381,9 +1650,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
             !Reorder tvirt4(ALOC,BLOC,ILOC,JLOC) to tvirtEOS(ALOC,ILOC,BLOC,JLOC)
             dimVVOO = [nvirtOut,nvirtOut,nocc,nocc]   
-            IF(.NOT.use_bg_buf)call tensor_ainit(tvirtEOS,dimvirt,4)
+            IF(.NOT.use_bg_buf)call tensor_ainit(tvirtEOS,dimvirt)
             !ScaTeLib subroutine. OpenMP parallel. 
-            call manual_1324_reordering_dp(dimVVOO,1.0E0_realk,tvirt4,0.0E0_realk,tvirtEOS%elm1)
+            call manual_1324_reordering_dp(dimVVOO,1.0E0_realk,tvirt4,0.0E0_realk,tvirtEOS%p%p)
             
             IF(use_bg_buf)THEN
                IF(DECinfo%MemDebugPrint)call printBGinfo()
@@ -1398,10 +1667,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !        CALL LSTIMER('RIMP2: tvirtEOS',TS3,TE3,LUPRI,FORCEPRINT)
       ELSE
          IF(.NOT.use_bg_buf)Then
-            call tensor_ainit(tvirtEOS,dimvirt,4)
+            call tensor_ainit(tvirtEOS,dimvirt)
          ENDIF
          nSize = nvirtOut*nocc*nvirtOut*nocc
-         call ls_dzero8(tvirtEOS%elm1,nSize)
+         call ls_dzero8(tvirtEOS%p%p,nSize)
       ENDIF
    end if not_DECNP_1
 
@@ -1427,6 +1696,17 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha3(',nsize,')'
          call mem_alloc(Calpha3,nsize,'RIMP2:Calha3')
       ENDIF
+
+      useGPU1 = useGPU
+#ifdef VAR_OPENACC
+      !GPU memory requirements in bytes (Calpha2,Calpha3,Calpha)
+      MemGPUreq = (2*nsize+NBA*nvirt*nocc)*8.0E0_realk
+      IF(MemGPUreq.GT.total_gpu)THEN
+         UseGPU1 = .FALSE.
+         WRITE(DECInfo%output,*)'Deactivate GPU for goccEOS'
+      ENDIF
+#endif
+
       ! Transform Calpha(ALPHA,a,i) to local occupied index and local Virt
       ! Transform index delta to local occupied index 
       !(alphaAux;A,Jloc) = (alphaAux;A,J)*U(J,Jloc)     UoccEOST(iDIAG,iLOC)
@@ -1435,14 +1715,14 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       K = nocc             !summation dimension
       !$acc enter data create(Calpha2,Calpha3) if(UseGPU)
       IF(DECinfo%DECNP)THEN
-         IF(UseGPU)THEN
+         IF(UseGPU1)THEN
             call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,Calpha,M,UoccT,K,0.0E0_realk,Calpha2,M,&
                  & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
          ELSE
             call dgemm('N','N',M,N,K,1.0E0_realk,Calpha,M,UoccT,K,0.0E0_realk,Calpha2,M)
          ENDIF
       ELSE
-         IF(UseGPU)THEN
+         IF(UseGPU1)THEN
             call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,Calpha,M,UoccEOST,K,0.0E0_realk,Calpha2,M,&
                  & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
          ELSE
@@ -1450,28 +1730,42 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ENDIF
       ENDIF
       !Virtual transformation
-      call RIMP2_TransAlpha1(nvirt,noccOut,nba,UvirtT,Calpha2,Calpha3,useGPU)
-      IF(.NOT.use_bg_buf) call tensor_ainit(goccEOS,dimocc,4)
+      !call RIMP2_TransAlpha1(nvirt,noccOut,nba,UvirtT,Calpha2,Calpha3,useGPU1)
+      DO I=1,noccOut
+         offsetO = 1+(I-1)*NBA*nvirt
+         offsetO2 = I*NBA*nvirt
+         M = NBA        !rows of Output Matrix
+         N = nvirt      !columns of Output Matrix
+         K = nvirt      !summation dimension
+         !AlphaCD3(ALPHAAUX,BLOC,JLOC) = AlphaCD2(ALPHAAUX,BDIAG,JLOC)*UvirtT(BDIAG,BLOC)
+         IF(UseGPU1)THEN
+            call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha2(offsetO:offsetO2),M,UvirtT,K,0.0E0_8,Calpha3(offsetO:offsetO2),M,&
+                 & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+         ELSE
+            call DGEMM('N','N',M,N,K,1.0E0_8,Calpha2(offsetO),M,UvirtT,K,0.0E0_8,Calpha3(offsetO),M)
+         ENDIF
+      ENDDO
+      IF(.NOT.use_bg_buf) call tensor_ainit(goccEOS,dimocc)
 
-      if(UseGPU)THEN
+      if(UseGPU1)THEN
          call ls_dcopy_acc(NBA*nvirt*noccOut,Calpha3,1,Calpha2,1,async_id,cublas_handle)
       else
          call dcopy(NBA*nvirt*noccOut,Calpha3,1,Calpha2,1) 
       endif
       
-      !Memory on device during this dgemm: Calpha(NBA,nvirt,nocc)+goccEOS%elm1(nvirt*noccOut,nvirt*noccOut)
+      !Memory on device during this dgemm: Calpha(NBA,nvirt,nocc)+goccEOS%p%p(nvirt*noccOut,nvirt*noccOut)
       !                                   +Calpha3(NBA,nvirt,noccOut)+Calpha2(NBA,nvirt,noccOut)
       !Calpha(NBA,ALOC,ILOC)**T*Calpha(NBA,BLOC,JLOC)
       M = nvirt*noccOut          !rows of Output Matrix
       N = nvirt*noccOut          !columns of Output Matrix
       K = NBA                    !summation dimension
-      IF(UseGPU)THEN
-         !$acc enter data create(goccEOS%elm1)
-         call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha3,K,Calpha2,K,0.0E0_realk,goccEOS%elm1,M,&
+      IF(UseGPU1)THEN
+         !$acc enter data create(goccEOS%p%p)
+         call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha3,K,Calpha2,K,0.0E0_realk,goccEOS%p%p,M,&
               & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
-         !$acc exit data copyout(goccEOS%elm1) delete(Calpha3,Calpha2)
+         !$acc exit data copyout(goccEOS%p%p) delete(Calpha3,Calpha2)
       ELSE
-         call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,Calpha2,K,0.0E0_realk,goccEOS%elm1,M)
+         call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,Calpha2,K,0.0E0_realk,goccEOS%p%p,M)
       ENDIF
 
       IF(use_bg_buf)THEN
@@ -1491,9 +1785,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ENDIF
       !     CALL LSTIMER('RIMP2: goccEOS',TS3,TE3,LUPRI,FORCEPRINT)
    ELSE
-      IF(.NOT.use_bg_buf)call tensor_ainit(goccEOS,dimocc,4)
+      IF(.NOT.use_bg_buf)call tensor_ainit(goccEOS,dimocc)
       nSize = nvirt*noccOut*nvirt*noccOut
-      call ls_dzero8(goccEOS%elm1,nsize)
+      call ls_dzero8(goccEOS%p%p,nsize)
    ENDIF
 
    !=====================================================================================
@@ -1521,11 +1815,59 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             call mem_alloc(Calpha2,nsize2,'RIMP2:Calha2B')
          ENDIF
 
-         !$acc enter data create(Calpha2) if(UseGPU)
-         IF(DECinfo%DECNP)THEN
-            call RIMP2_TransAlpha2(nocctot,nvirt,nvirtOut,nba,UvirtT,Calpha,Calpha2,useGPU)
+         useGPU1 = useGPU
+#ifdef VAR_OPENACC
+         !GPU memory requirements in bytes (Calpha2,Calpha3,Calpha)
+         IF(fc)THEN
+            nsize4 = nba*nvirtOut*nocctot
+            MemGPUreq = (nsize+nsize2+nsize4+NBA*nvirt*nocc)*8.0E0_realk
          ELSE
-            call RIMP2_TransAlpha2(nocctot,nvirt,nvirtOut,nba,UvirtEOST,Calpha,Calpha2,useGPU)
+            MemGPUreq = (nsize+nsize2+NBA*nvirt*nocc)*8.0E0_realk
+         ENDIF
+         IF(MemGPUreq.GT.total_gpu)THEN
+            UseGPU1 = .FALSE.
+            WRITE(DECInfo%output,*)'Deactivate GPU for gvirtEOS'
+         ENDIF
+#endif
+
+         !$acc enter data create(Calpha2) if(UseGPU1)
+         IF(DECinfo%DECNP)THEN
+            !call RIMP2_TransAlpha2(nocctot,nvirt,nvirtOut,nba,UvirtT,Calpha,Calpha2,useGPU1)
+            DO I=1,noccOut
+               offsetO = 1+(I-1)*NBA*nvirt
+               offsetO2 = I*NBA*nvirt
+               offsetO3 = 1+(I-1)*NBA*nvirtOut
+               offsetO4 = I*NBA*nvirtOut
+               M = NBA        !rows of Output Matrix
+               N = nvirtOut   !columns of Output Matrix
+               K = nvirt      !summation dimension
+               !Calpha2(NBA,nvirtOut,nocctot) = Calpha(NBA,nvirt,nocctot)*UvirtT(nvirt,nvirtOut)
+               IF(UseGPU1)THEN
+                  call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha(offsetO:offsetO2),M,UvirtT,K,0.0E0_8,Calpha2(offsetO3:offsetO4),M,&
+                       & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+               ELSE
+                  call DGEMM('N','N',M,N,K,1.0E0_8,Calpha(offsetO),M,UvirtT,K,0.0E0_8,Calpha2(offsetO3),M)
+               ENDIF
+            ENDDO
+         ELSE
+            !call RIMP2_TransAlpha2(nocctot,nvirt,nvirtOut,nba,UvirtEOST,Calpha,Calpha2,useGPU1)
+            DO I=1,nocctot
+               offsetO = 1+(I-1)*NBA*nvirt
+               offsetO2 = I*NBA*nvirt
+               offsetO3 = 1+(I-1)*NBA*nvirtOut
+               offsetO4 = I*NBA*nvirtOut
+               M = NBA        !rows of Output Matrix
+               N = nvirtOut   !columns of Output Matrix
+               K = nvirt      !summation dimension
+               !Calpha2(NBA,nvirtOut,nocctot) = Calpha(NBA,nvirt,nocctot)*UvirtT(nvirt,nvirtOut)
+               IF(UseGPU1)THEN
+                  call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha(offsetO:offsetO2),M,UvirtEOST,K,0.0E0_8,&
+                       & Calpha2(offsetO3:offsetO4),M,&
+                       & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+               ELSE
+                  call DGEMM('N','N',M,N,K,1.0E0_8,Calpha(offsetO),M,UvirtEOST,K,0.0E0_8,Calpha2(offsetO3),M)
+               ENDIF
+            ENDDO
          ENDIF
 
          IF(.NOT.first_order)THEN
@@ -1547,17 +1889,17 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             !Look at the MP2 code for discussion on frozen core and first_order_integrals
             !and the order of core and valence in nocctot
             
-            !$acc enter data create(Calpha4)  if(UseGPU)
-            call PlaceCoreOrbFirst(Calpha2,NBA,nvirtOut,nocctot,ncore,nocc,Calpha4,UseGPU)
+            !$acc enter data create(Calpha4)  if(UseGPU1)
+            call PlaceCoreOrbFirst(Calpha2,NBA,nvirtOut,nocctot,ncore,nocc,Calpha4,UseGPU1)
             IF(.NOT.first_order)THEN
-               !$acc exit data delete(Calpha2) if(UseGPU)
+               !$acc exit data delete(Calpha2) if(UseGPU1)
             ENDIF
             ! Transform index delta to local occupied index 
             !(alphaAux;gamma,Jloc) = (alphaAux;gamma,J)*U(J,Jloc)    
             M = nba*nvirtOut     !rows of Output Matrix
             N = nocctot          !columns of Output Matrix
             K = nocctot          !summation dimension
-            IF(UseGPU)THEN
+            IF(UseGPU1)THEN
                !$acc enter data create(Calpha3) 
                call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,Calpha4,M,UoccallT,K,0.0E0_realk,Calpha3,M,&
                     & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
@@ -1581,7 +1923,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             M = nba*nvirtOut     !rows of Output Matrix
             N = nocc             !columns of Output Matrix
             K = nocc             !summation dimension
-            IF(UseGPU)THEN
+            IF(UseGPU1)THEN
                !$acc enter data create(Calpha3)
                call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,Calpha2,M,UoccT,K,0.0E0_realk,Calpha3,M,&
                     & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
@@ -1591,12 +1933,12 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             ENDIF
          ENDIF
 
-         IF(.NOT.use_bg_buf)call tensor_ainit(gvirtEOS,dimvirt,4)
+         IF(.NOT.use_bg_buf)call tensor_ainit(gvirtEOS,dimvirt)
 
          !Copy valence part to Calpha2(NBA,nvirtOut,nocc) = Calpha3(NBA,nvirtOut,ncore+1:nocctot) 
          IJ1 = 1+offset*NBA*nvirtOut
          IJ2 = NBA*nvirtOut*nocctot
-         if(UseGPU)THEN
+         if(UseGPU1)THEN
             !$acc enter data create(Calpha2)
             call ls_dcopy_acc(NBA*nvirtOut*nocc,Calpha3(IJ1:IJ2),1,Calpha2,1,async_id,cublas_handle)
          else
@@ -1607,13 +1949,13 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          M = nvirtOut*nocc          !rows of Output Matrix
          N = nvirtOut*nocctot       !columns of Output Matrix
          K = NBA                    !summation dimension
-         IF(UseGPU)THEN
-            !$acc enter data create(gvirtEOS%elm1) 
-            call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha2,K,Calpha3,K,0.0E0_realk,gvirtEOS%elm1,M,&
+         IF(UseGPU1)THEN
+            !$acc enter data create(gvirtEOS%p%p) 
+            call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha2,K,Calpha3,K,0.0E0_realk,gvirtEOS%p%p,M,&
                  & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
-            !$acc exit data copyout(gvirtEOS%elm1) delete(Calpha3,Calpha2)
+            !$acc exit data copyout(gvirtEOS%p%p) delete(Calpha3,Calpha2)
          ELSE
-            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2,K,Calpha3,K,0.0E0_realk,gvirtEOS%elm1,M)
+            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2,K,Calpha3,K,0.0E0_realk,gvirtEOS%p%p,M)
          ENDIF
 
          IF(use_bg_buf)THEN
@@ -1644,9 +1986,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ENDIF   
          !        CALL LSTIMER('RIMP2: gvirtEOS',TS3,TE3,LUPRI,FORCEPRINT)
       ELSE
-         IF(.NOT.use_bg_buf)call tensor_ainit(gvirtEOS,dimvirt,4)
+         IF(.NOT.use_bg_buf)call tensor_ainit(gvirtEOS,dimvirt)
          nSize = nvirtOut*nocc*nvirtOut*nocctot
-         call ls_dzero8(gvirtEOS%elm1,nsize)
+         call ls_dzero8(gvirtEOS%p%p,nsize)
       ENDIF
    else ! DECNP: dealloc stuff
       if (.not.first_order) then
@@ -1677,16 +2019,16 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       call time_start_phase( PHASE_COMM )
       CALL LSTIMER('RIMP2: Load imbalance',TS2,TE2,LUPRI,FORCEPRINT)
       ! occupied part
-      nSize = nvirt*noccEOS*nvirt*noccEOS
-      call lsmpi_reduction(toccEOS%elm1,nsize,infpar%master,infpar%lg_comm)
-      nSize = nvirt*noccEOS*nvirt*noccEOS
-      call lsmpi_reduction(goccEOS%elm1,nSize,infpar%master,infpar%lg_comm)
+      nSize = nvirt8*noccEOS8*nvirt8*noccEOS8
+      call lsmpi_reduction(toccEOS%p%p,nsize,infpar%master,infpar%lg_comm)
+      nSize = nvirt8*noccEOS8*nvirt8*noccEOS8
+      call lsmpi_reduction(goccEOS%p%p,nSize,infpar%master,infpar%lg_comm)
       ! virtual part
       if (.not. DECinfo%DECNP) then
-         nSize = nvirtEOS*nocc*nvirtEOS*nocc
-         call lsmpi_reduction(tvirtEOS%elm1,nSize,infpar%master,infpar%lg_comm)
-         nSize = nvirtEOS*nocc*nvirtEOS*nocctot
-         call lsmpi_reduction(gvirtEOS%elm1,nsize,infpar%master,infpar%lg_comm)
+         nSize = nvirtEOS8*nocc8*nvirtEOS8*nocc8
+         call lsmpi_reduction(tvirtEOS%p%p,nSize,infpar%master,infpar%lg_comm)
+         nSize = nvirtEOS8*nocc8*nvirtEOS8*nocctot8
+         call lsmpi_reduction(gvirtEOS%p%p,nsize,infpar%master,infpar%lg_comm)
       end if
       call time_start_phase(PHASE_WORK)
       if (.not. Master) then
@@ -1716,8 +2058,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       !=====================================================================================
       dimvirt = [nvirt,noccEOS,noccEOS,nocctot]   ! Output order
       IF(NBA.GT.0)THEN
-         nsize2 = nba*MAX(nvirt*noccEOS,nocctot*nocctot)
-         nsize3 = nba*MAX(nvirt*noccEOS,nocc*nocctot)
+         nsize2 = nba*MAX(nvirt8*noccEOS8,nocctot8*nocctot8)
+         nsize3 = nba*MAX(nvirt8*noccEOS8,nocc8*nocctot8)
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
             IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha2(',nsize2,')'
@@ -1747,7 +2089,21 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             call dgemm('N','N',M,N,K,1.0E0_realk,Calpha,M,UoccEOST,K,0.0E0_realk,Calpha2,M)
          endif
             !(alphaAux,nvirtAOS,noccEOS) = (alphaAux;nvirt,noccEOS)*UvirtT(nvirt,nvirtAOS)
-         call RIMP2_TransAlpha2(noccEOS,nvirt,nvirt,nba,UvirtT,Calpha2,Calpha3,useGPU)
+!         call RIMP2_TransAlpha2(noccEOS,nvirt,nvirt,nba,UvirtT,Calpha2,Calpha3,useGPU)
+         DO I=1,noccEOS
+            offsetO = 1+(I-1)*NBA*nvirt
+            offsetO2 = I*NBA*nvirt
+            M = NBA        !rows of Output Matrix
+            N = nvirt      !columns of Output Matrix
+            K = nvirt      !summation dimension
+            !Calpha3(NBA,nvirtOut,noccEOS) = Calpha2(NBA,nvirt,noccEOS)*UvirtT(nvirt,nvirtAOS)
+            IF(UseGPU)THEN
+               call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha2(offsetO:offsetO2),M,UvirtT,K,0.0E0_8,Calpha3(offsetO:offsetO2),M,&
+                    & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+            ELSE
+               call DGEMM('N','N',M,N,K,1.0E0_8,Calpha2(offsetO),M,UvirtT,K,0.0E0_8,Calpha3(offsetO),M)
+            ENDIF
+         ENDDO
          !$acc exit data delete(Calpha2) if(useGPU)
          !       CALL LSTIMER('START ',TS2,TE2,LUPRI)
          intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
@@ -1761,18 +2117,18 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !        CALL LSTIMER('DECRIMP2: CalphaOO',TS2,TE2,LUPRI,FORCEPRINT)
          IF(nCoccTmp.NE.nocctot)call lsquit('Error in djik dim4',-1)
          !  djikEOS(nvirtAOS,noccEOS,noccEOS,noccAOS)
-         IF(.NOT.use_bg_buf)call tensor_ainit(djik,dimvirt,4)
+         IF(.NOT.use_bg_buf)call tensor_ainit(djik,dimvirt)
 
          M = nvirt*noccEOS        !rows of Output Matrix
          N = noccEOS*nocctot      !columns of Output Matrix
          K = NBA                  !summation dimension
          if(UseGPU)then            
-            !$acc enter data create(djik%elm1) copyin(CalphaOcc)
-            call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha3,M,CalphaOcc,K,0.0E0_realk,djik%elm1,M,&
+            !$acc enter data create(djik%p%p) copyin(CalphaOcc)
+            call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha3,M,CalphaOcc,K,0.0E0_realk,djik%p%p,M,&
                  & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
-            !$acc exit data delete(Calpha3,CalphaOcc) copyout(djik%elm1)
+            !$acc exit data delete(Calpha3,CalphaOcc) copyout(djik%p%p)
          else
-            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaOcc,K,0.0E0_realk,djik%elm1,M)
+            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaOcc,K,0.0E0_realk,djik%p%p,M)
          endif
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
@@ -1797,9 +2153,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ENDIF
          !        CALL LSTIMER('RIMP2: djik',TS3,TE3,LUPRI,FORCEPRINT)
       ELSE
-         IF(.NOT.use_bg_buf)call tensor_ainit(djik,dimvirt,4)
+         IF(.NOT.use_bg_buf)call tensor_ainit(djik,dimvirt)
          nSize = nvirt*noccEOS*noccEOS*nocctot
-         call ls_dzero8(djik%elm1,nsize)
+         call ls_dzero8(djik%p%p,nsize)
       ENDIF
 
       !=====================================================================================
@@ -1841,7 +2197,23 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ELSE
             call dgemm('N','N',M,N,K,1.0E0_realk,Calpha,M,UoccT,K,0.0E0_realk,Calpha2,M)
          ENDIF
-         call RIMP2_TransAlpha2(nocc,nvirt,nvirtEOS,nba,UvirtEOST,Calpha2,Calpha3,useGPU)   
+         !call RIMP2_TransAlpha2(nocc,nvirt,nvirtEOS,nba,UvirtEOST,Calpha2,Calpha3,useGPU)   
+         DO I=1,nocc
+            offsetO  = 1+(I-1)*NBA*nvirt
+            offsetO2 = I*NBA*nvirt
+            offsetO3 = 1+(I-1)*NBA*nvirtEOS
+            offsetO4 = I*NBA*nvirtEOS
+            M = NBA        !rows of Output Matrix
+            N = nvirtEOS   !columns of Output Matrix
+            K = nvirt      !summation dimension
+            !Calpha3(NBA,nvirtEOS,nocc) = Calpha2(NBA,nvirt,nocc)*UvirtEOST(nvirt,nvirtEOS)
+            IF(UseGPU)THEN
+              call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha2(offsetO:offsetO2),M,UvirtEOST,K,0.0E0_8,Calpha3(offsetO3:offsetO4),M,&
+                   & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+            ELSE
+               call DGEMM('N','N',M,N,K,1.0E0_8,Calpha2(offsetO),M,UvirtEOST,K,0.0E0_8,Calpha3(offsetO3),M)
+            ENDIF
+         ENDDO
          !$acc exit data delete(Calpha2,Calpha) if(UseGPU)
          !        CALL LSTIMER('START ',TS2,TE2,LUPRI)
          intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
@@ -1854,19 +2226,19 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             & mynum,numnodes,CalphaVV,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf)
          !        CALL LSTIMER('DECRIMP2: CalphaVV',TS2,TE2,LUPRI,FORCEPRINT)
          !generate blad(nvirtEOS,noccAOS,nvirtEOS,nvirtAOS)
-         IF(.NOT.use_bg_buf)call tensor_ainit(blad,dimvirt,4)
-         !$acc enter data create(blad%elm1) copyin(CalphaVV)  if(UseGPU)
+         IF(.NOT.use_bg_buf)call tensor_ainit(blad,dimvirt)
+         !$acc enter data create(blad%p%p) copyin(CalphaVV)  if(UseGPU)
 
          M = nvirtEOS*nocc        !rows of Output Matrix
          N = nvirtEOS*nvirt       !columns of Output Matrix
          K = NBA                  !summation dimension
          if(UseGPU)then            
-            !$acc enter data create(djik%elm1) copyin(CalphaOcc)
-            call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha3,M,CalphaVV,K,0.0E0_realk,blad%elm1,M,&
+            !$acc enter data create(djik%p%p) copyin(CalphaOcc)
+            call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha3,M,CalphaVV,K,0.0E0_realk,blad%p%p,M,&
                  & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
-            !$acc exit data delete(Calpha3,CalphaVV) copyout(blad%elm1)
+            !$acc exit data delete(Calpha3,CalphaVV) copyout(blad%p%p)
          else
-            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaVV,K,0.0E0_realk,blad%elm1,M)
+            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaVV,K,0.0E0_realk,blad%p%p,M)
          endif
          IF(use_bg_buf)THEN
             IF(DECinfo%MemDebugPrint)call printBGinfo()
@@ -1897,9 +2269,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ENDIF
          !        CALL LSTIMER('RIMP2: blad',TS3,TE3,LUPRI,FORCEPRINT)
       ELSE
-         IF(.NOT.use_bg_buf)call tensor_ainit(blad,dimvirt,4)
+         IF(.NOT.use_bg_buf)call tensor_ainit(blad,dimvirt)
          nSize = nvirtEOS*nocc*nvirtEOS*nvirt
-         call ls_dzero8(blad%elm1,nsize)
+         call ls_dzero8(blad%p%p,nsize)
       ENDIF
 
       !=====================================================================================
@@ -1912,9 +2284,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          call lsmpi_barrier(infpar%lg_comm)
          call time_start_phase( PHASE_COMM )
          nSize = nvirt*noccEOS*noccEOS*nocctot
-         call lsmpi_reduction(djik%elm1,nsize,infpar%master,infpar%lg_comm)
+         call lsmpi_reduction(djik%p%p,nsize,infpar%master,infpar%lg_comm)
          nSize = nvirtEOS*nocc*nvirtEOS*nvirt
-         call lsmpi_reduction(blad%elm1,nsize,infpar%master,infpar%lg_comm)
+         call lsmpi_reduction(blad%p%p,nsize,infpar%master,infpar%lg_comm)
          call time_start_phase( PHASE_WORK )
          if (.not. Master) then
             call tensor_free(djik)
@@ -2055,7 +2427,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    IF(ChangedDefault)THEN
       call set_default_AOs(oldAORegular,oldAOdfAux) !revert Changes
    ENDIF
-   IF(PerformLaplace) call mem_dealloc(LaplaceW)
+   IF(PerformLaplace)THEN
+      call mem_dealloc(LaplaceW)
+      call mem_dealloc(LaplaceAmp)
+   ENDIF
    IF(DECinfo%MemDebugPrint)THEN
       WRITE(DECinfo%output,*)'RIMP2meminfo: Memory After RIMP2 '
       IF(use_bg_buf)THEN
@@ -2102,7 +2477,7 @@ subroutine BuildTauVirt(Tvirt,nvirt,nLaplace,EpsVirt,LaplaceAmp)
    !$OMP A) SHARED(nvirt,nLaplace,EpsVirt,LaplaceAmp,Tvirt)
    do L=1,nLaplace
       do A=1,nvirt
-         Tvirt(A,L) = exp(EpsVirt(A)*LaplaceAmp(L))
+         Tvirt(A,L) = exp(-EpsVirt(A)*LaplaceAmp(L))
       enddo
    enddo
    !$OMP END PARALLEL DO
@@ -2129,7 +2504,7 @@ subroutine BuildTauOcc(Tocc,nocc,nLaplace,EpsOcc,LaplaceAmp)
    !$OMP I) SHARED(nocc,nLaplace,EpsOcc,LaplaceAmp,Tocc)
    do L=1,nLaplace
       do I=1,nocc
-         Tocc(I,L) = exp(-EpsOcc(I)*LaplaceAmp(L))
+         Tocc(I,L) = exp(EpsOcc(I)*LaplaceAmp(L))
       enddo
    enddo
    !$OMP END PARALLEL DO
@@ -2578,187 +2953,54 @@ subroutine RIMP2_calc_toccB2(nvirt,noccEOS,tocc,UvirtT,toccEOS)
    !$OMP END PARALLEL DO
 end subroutine RIMP2_calc_toccB2
 
-!> Purpose: Partly transform virtual doubles amplitudes. wrapper
-!> Author:  Thomas Kjaergaard
-!> Date:    Jan 2016
-subroutine RIMP2_TransAlpha1(nvirt,noccEOS,nba,UvirtT,AlphaCD4,AlphaCD5,useGPU)
-   implicit none
-   integer,intent(in) :: nvirt,noccEOS,nba
-   real(realk),intent(in) :: UvirtT(nvirt,nvirt),AlphaCD4(nba,nvirt,noccEOS) 
-   real(realk),intent(inout) :: AlphaCD5(nba,nvirt,noccEOS)
-   logical,intent(in) :: useGPU
-   IF(useGPU)THEN
-      call RIMP2_TransAlpha1GPU(nvirt,noccEOS,nba,UvirtT,AlphaCD4,AlphaCD5)
-   ELSE
-      call RIMP2_TransAlpha1CPU(nvirt,noccEOS,nba,UvirtT,AlphaCD4,AlphaCD5)
-   ENDIF
-end subroutine RIMP2_TransAlpha1
-
-!> Purpose: Partly transform virtual doubles amplitudes. GPU version
-!> Author:  Thomas Kjaergaard
-!> Date:    Jan 2016
-subroutine RIMP2_TransAlpha1GPU(nvirt,noccEOS,nba,UvirtT,AlphaCD4,AlphaCD5)
-   implicit none
-   integer,intent(in) :: nvirt,noccEOS,nba
-   real(realk),intent(in) :: UvirtT(nvirt,nvirt),AlphaCD4(nba,nvirt,noccEOS) 
-   real(realk),intent(inout) :: AlphaCD5(nba,nvirt,noccEOS)
-   !local variables
-   integer :: BLOC,JLOC,BDIAG,ALPHAAUX
-   real(realk) :: TMP,gpuflops
+!TauVirtU(A,a) = TauVirt(A,l)*UvirtEOST(A,a)
+subroutine BuildTauU(nvirt,nvirtOut,nLaplace,TauVirtU,TauVirt,UvirtEOST,l,UseGPU)
+implicit none
+integer,intent(in)        :: nvirt,nvirtOut,nLaplace,l
+real(realk),intent(in)    :: TauVirt(nvirt,nLaplace),UvirtEOST(nvirt,nvirtOut)
+real(realk),intent(inout) :: TauVirtU(nvirt,nvirtOut)
+logical,intent(in)        :: UseGPU
+!
+integer :: ADIAG,ALOC
+real(realk) :: gpuflops
+IF(UseGPU)THEN
 #ifdef VAR_OPENACC
-   !$ACC PARALLEL LOOP COLLAPSE(3) &
-   !$ACC PRIVATE(BLOC,JLOC,BDIAG,ALPHAAUX,TMP) &
-   !$ACC COPYIN(nvirt,noccEOS,NBA) &
-   !$acc present(AlphaCD4,AlphaCD5,UvirtT) 
+   !$ACC PARALLEL LOOP &
+   !$ACC PRIVATE(ALOC,ADIAG) &
+   !$acc firstprivate(nvirt,nvirtOut) &
+   !$acc present(TauVirtU,TauVirt,UvirtEOST) 
 #else
-   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) &
-   !$OMP PRIVATE(BLOC,JLOC,BDIAG,ALPHAAUX,TMP) &
-   !$OMP SHARED(nvirt,noccEOS,nba,UvirtT,AlphaCD4,AlphaCD5)
+   !$OMP PARALLEL DO DEFAULT(none) &
+   !$OMP PRIVATE(ALOC,ADIAG) SHARED(nvirt,nvirtOut,TauVirtU,TauVirt,UvirtEOST,l)
 #endif
-   do JLOC = 1,noccEOS
-      do BLOC = 1,nvirt
-         do ALPHAAUX = 1,nba
-            TMP = 0.0E0_realk
-#ifdef VAR_OPENACC
-            !$ACC loop seq
-#endif 
-            do BDIAG = 1,nvirt
-               TMP = TMP + UvirtT(BDIAG,BLOC)*AlphaCD4(ALPHAAUX,BDIAG,JLOC)
-            enddo
-            AlphaCD5(ALPHAAUX,BLOC,JLOC) = TMP
-         enddo
-      enddo
-   enddo
+   DO ALOC = 1,nvirtOut
+      DO ADIAG = 1,nvirt
+         TauVirtU(ADIAG,ALOC) = TauVirt(ADIAG,l)*UvirtEOST(ADIAG,ALOC)
+      ENDDO
+   ENDDO
 #ifdef VAR_OPENACC
    !$ACC END PARALLEL LOOP
-   gpuflops = NBA*nvirt*noccEOS*2.0E0_realk*nvirt
+   gpuflops = nvirt*nvirtOut
    call AddFLOP_FLOPonGPUaccouting(gpuflops)
 #else
    !$OMP END PARALLEL DO
 #endif
-end subroutine RIMP2_TransAlpha1GPU
-
-!> Purpose: Partly transform virtual doubles amplitudes. CPU version
-!> Author:  Thomas Kjaergaard
-!> Date:    Jan 2016
-subroutine RIMP2_TransAlpha1CPU(nvirt,noccEOS,nba,UvirtT,AlphaCD4,AlphaCD5)
-   implicit none
-   integer,intent(in) :: nvirt,noccEOS,nba
-   real(realk),intent(in) :: UvirtT(nvirt,nvirt),AlphaCD4(nba,nvirt,noccEOS) 
-   real(realk),intent(inout) :: AlphaCD5(nba,nvirt,noccEOS)
-   !local variables
-   integer :: BLOC,JLOC,BDIAG,ALPHAAUX
-   real(realk) :: TMP,gpuflops
-   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) &
-   !$OMP PRIVATE(BLOC,JLOC,BDIAG,ALPHAAUX,TMP) &
-   !$OMP SHARED(nvirt,noccEOS,nba,UvirtT,AlphaCD4,AlphaCD5)
-   do JLOC = 1,noccEOS
-      do BLOC = 1,nvirt
-         do ALPHAAUX = 1,nba
-            TMP = 0.0E0_realk
-            do BDIAG = 1,nvirt
-               TMP = TMP + UvirtT(BDIAG,BLOC)*AlphaCD4(ALPHAAUX,BDIAG,JLOC)
-            enddo
-            AlphaCD5(ALPHAAUX,BLOC,JLOC) = TMP
-         enddo
-      enddo
-   enddo
+ELSE
+   !$OMP PARALLEL DO DEFAULT(none) &
+   !$OMP PRIVATE(ALOC,ADIAG) SHARED(nvirt,nvirtOut,TauVirtU,TauVirt,UvirtEOST,l)
+   DO ALOC = 1,nvirtOut
+      DO ADIAG = 1,nvirt
+         TauVirtU(ADIAG,ALOC) = TauVirt(ADIAG,l)*UvirtEOST(ADIAG,ALOC)
+      ENDDO
+   ENDDO
    !$OMP END PARALLEL DO
-end subroutine RIMP2_TransAlpha1CPU
-
-!AlphaCD5(NBA,n3,n2) = UvirtEOST(n1,n3)*AlphaCD4(NBA,n1,n2)
-!> Purpose: Partly transform doubles amplitudes. wrapper
-!> Author:  Thomas Kjaergaard
-!> Date:    Jan 2016
-subroutine RIMP2_TransAlpha2(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5,useGPU)
-   implicit none
-   integer,intent(in) :: nba,n1,n2,n3
-   real(realk),intent(in) :: UvirtEOST(n1,n3)
-   real(realk),intent(in) :: AlphaCD4(NBA,n1,n2)
-   real(realk),intent(inout) :: AlphaCD5(NBA,n3,n2)
-   logical,intent(in) :: useGPU
-   IF(useGPU)THEN
-      call RIMP2_TransAlpha2GPU(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
-   ELSE
-      call RIMP2_TransAlpha2CPU(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
-   ENDIF
-end subroutine RIMP2_TransAlpha2
-
-!> Purpose: Partly transform doubles amplitudes. GPU version
-!> Author:  Thomas Kjaergaard
-!> Date:    Jan 2016
-subroutine RIMP2_TransAlpha2GPU(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
-   implicit none
-   integer,intent(in) :: nba,n1,n2,n3
-   real(realk),intent(in) :: UvirtEOST(n1,n3)
-   real(realk),intent(in) :: AlphaCD4(NBA,n1,n2)
-   real(realk),intent(inout) :: AlphaCD5(NBA,n3,n2)
-   !
-   integer :: JLOC,BLOC,ALPHAAUX,BDIAG
-   real(realk) :: TMP,gpuflops
-#ifdef VAR_OPENACC
-   !$ACC PARALLEL LOOP COLLAPSE(3) &
-   !$ACC PRIVATE(BLOC,JLOC,BDIAG,ALPHAAUX,TMP) &
-   !$acc firstprivate(n1,n2,n3,NBA) &
-   !$acc present(AlphaCD4,AlphaCD5,UvirtEOST) 
-#else
-   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) &
-   !$OMP PRIVATE(BLOC,JLOC,BDIAG,ALPHAAUX,TMP) &
-   !$OMP SHARED(n1,n2,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
-#endif
-   do JLOC = 1,n2
-      do BLOC = 1,n3
-         do ALPHAAUX = 1,nba
-            TMP = 0.0E0_realk
-#ifdef VAR_OPENACC
-            !$ACC loop seq
-#endif 
-            do BDIAG = 1,n1
-               TMP = TMP + UvirtEOST(BDIAG,BLOC)*AlphaCD4(ALPHAAUX,BDIAG,JLOC)
-            enddo
-            AlphaCD5(ALPHAAUX,BLOC,JLOC) = TMP
-         enddo
-      enddo
-   enddo
-#ifdef VAR_OPENACC
-   !$ACC END PARALLEL LOOP
-   gpuflops = 2.0E0_realk*NBA*n1*n2*n3
-   call AddFLOP_FLOPonGPUaccouting(gpuflops)
-#else
-   !$OMP END PARALLEL DO
-#endif
-end subroutine RIMP2_TransAlpha2GPU
-
-!> Purpose: Partly transform doubles amplitudes. CPU version
-!> Author:  Thomas Kjaergaard
-!> Date:    Jan 2016
-subroutine RIMP2_TransAlpha2CPU(n2,n1,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
-   implicit none
-   integer,intent(in) :: nba,n1,n2,n3
-   real(realk),intent(in) :: UvirtEOST(n1,n3)
-   real(realk),intent(in) :: AlphaCD4(NBA,n1,n2)
-   real(realk),intent(inout) :: AlphaCD5(NBA,n3,n2)
-   !
-   integer :: JLOC,BLOC,ALPHAAUX,BDIAG
-   real(realk) :: TMP
-   !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) &
-   !$OMP PRIVATE(BLOC,JLOC,BDIAG,ALPHAAUX,TMP) &
-   !$OMP SHARED(n1,n2,n3,nba,UvirtEOST,AlphaCD4,AlphaCD5)
-   do JLOC = 1,n2
-      do BLOC = 1,n3
-         do ALPHAAUX = 1,nba
-            TMP = 0.0E0_realk
-            do BDIAG = 1,n1
-               TMP = TMP + UvirtEOST(BDIAG,BLOC)*AlphaCD4(ALPHAAUX,BDIAG,JLOC)
-            enddo
-            AlphaCD5(ALPHAAUX,BLOC,JLOC) = TMP
-         enddo
-      enddo
-   enddo
-   !$OMP END PARALLEL DO
-end subroutine RIMP2_TransAlpha2CPU
+ENDIF
+end subroutine BuildTauU
 
 !Ctmp2(alpha,a,i,l) = TauOcc(I,l)*Ctmp(alpha,a,I,l)*U(I,i)
+!for l 
+! Tmp(I,i) = TauOcc(I)*U(I,i)                     l offset
+! Ctmp2(alpha,a,i) = Ctmp(alpha,a,I)*Tmp(I,i)   l offset
 subroutine BuildCtmpVLaplace2(Ctmp,NBA,nvirtEOS,nocc,TauOcc,nLaplace,Ctmp2,UoccT,UseGPU)        
    implicit none
    integer,intent(in) ::  NBA,nvirtEOS,nocc,nLaplace
@@ -3324,16 +3566,6 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    integer(kind=long) :: nocc8,nvirt8,noccEOS8,nbasis8,nvirtEOS8,nocctot8
    character :: intspec(5)
    TYPE(MoleculeInfo),pointer :: molecule1,molecule2,molecule3,molecule4
-   !Laplace values
-   integer,parameter :: nLaplace=10
-   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ -0.003431, &
-      & -0.023534, -0.088984, -0.275603, -0.757121, -1.906218, -4.485611, &
-      & -10.008000, -21.491075, -45.877205 /)
-   ! OpenACC cannot for some reason copyin a parameter
-   !  real(realk),parameter,dimension(10) :: LaplaceW = (/ 0.009348, &
-   !       & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
-   !       & 7.810243, 16.172017, 35.929402 /)
-   real(realk),pointer :: LaplaceW(:)   
    ! cublas stuff
    type(c_ptr) :: cublas_handle
    integer*4 :: stat
@@ -3352,11 +3584,12 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    !> async handle
 #ifdef VAR_OPENACC
    integer(kind=acc_handle_kind) :: async_id
+   integer(c_size_t) :: total_gpu,free_gpu ! total and free gpu mem in bytes
 #ifdef VAR_PGF90
    integer*4, external :: acc_set_cuda_stream
 #endif
-   integer(c_size_t) :: total_gpu,free_gpu ! total and free gpu mem in bytes
 #else
+   !NOT VAR_OPENACC
    integer :: async_id
 #endif
 #ifdef VAR_MPI
@@ -3364,12 +3597,12 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    CHARACTER*(MPI_MAX_PROCESSOR_NAME) ::  HNAME
    TAG = 1319
 #endif  
+
 #ifdef VAR_MPI
    wakeslaves = infpar%lg_nodtot.GT.1
 #else
    wakeslaves = .false.
 #endif
-
 
    !#ifdef VAR_OPENACC
    !  async_id = acc_async_sync
@@ -3384,13 +3617,6 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    !  stat = cudaSetDevice(int(0,kind=4))
    !  print*,'cudaSetDevice(0) gives stat=',stat
    !#endif
-
-   !  IF(PerformLaplace)THEN
-   !     call mem_alloc(LaplaceW,nLaplace,'RIMP2Cc:LaplaceW')
-   !     LaplaceW = (/ 0.009348, &
-   !          & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
-   !          & 7.810243, 16.172017, 35.929402 /)
-   !  ENDIF
 
 #ifdef VAR_TIME
    ForcePrint = .TRUE.
@@ -3517,20 +3743,12 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       nsize = nsize + nbasisAux8*nbasisAux8
    ENDIF
    IF(use_bg_buf)THEN
-      !        IF(PerformLaplace)THEN
-      !           call mem_pseudo_alloc(TauVirt,nvirt8,nLaplace*i8)
-      !           call mem_pseudo_alloc(TauOcc,nocc8,nLaplace*i8)
-      !        ENDIF
       call mem_pseudo_alloc(EVocc,nocc8)
       call mem_pseudo_alloc(EVvirt,nvirt8)
       call mem_pseudo_alloc(UoccEOST,nocc8,noccEOS8) 
       call mem_pseudo_alloc(UvirtT,nvirt8,nvirt8) 
       call mem_pseudo_alloc(ABdecomp,nbasisAux8,nbasisAux8)
    ELSE     
-      !        IF(PerformLaplace)THEN
-      !           call mem_alloc(TauVirt,nvirt,nLaplace,'RIMP2Cc:TauVirt')
-      !           call mem_alloc(TauOcc,nocc,nLaplace,'RIMP2Cc:TauOcc')
-      !        ENDIF
       call mem_alloc(EVocc,nocc,'RIMP2Cc:EVocc')
       call mem_alloc(EVvirt,nvirt,'RIMP2Cc:EVvirt')
       call mem_alloc(UoccEOST,nocc,noccEOS,'RIMP2Cc:UoccEOST') 
@@ -3556,14 +3774,6 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    endif
 
    !CDiagoccALL
-
-   !  IF(PerformLaplace)THEN
-   !     !  tau(a,l) = exp(epsilon_A*amp_l)   !l is the laplace points
-   !     call BuildTauVirt(TauVirt,nvirt,nLaplace,EVvirt,LaplaceAmp)
-   !     !  tau(i,l) = exp(-epsilon_I*amp_l)   !l is the laplace points
-   !     call BuildTauOcc(TauOcc,nocc,nLaplace,EVOcc,LaplaceAmp)
-   !  ENDIF
-
    IF(use_bg_buf)THEN
       call mem_pseudo_alloc(CFtmp,ncabsAO*i8,nvirt*i8)
       call mem_pseudo_alloc(Fca_diag,ncabsMO*i8,nvirt*i8)
@@ -3740,7 +3950,6 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    CALL LSTIMER('DECRIMP2F12Ccoup: TransMats ',TS2,TE2,LUPRI,FORCEPRINT)
 
    !!$acc enter data copyin(EVocc,EVvirt,UoccEOST,UvirtEOST,UoccT,UvirtT)
-   !!$acc enter data copyin(TauOcc,TauVirt,LaplaceW) if(PerformLaplace)
 
    !Build Galpha2(nAux,nocc,nvirt) = GalphaCabs(nAUx,nocc,ncabsMO)*Fca(ncabsMO,nvirt)
    !in the diagonal basis 
@@ -3920,18 +4129,10 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       call mem_pseudo_dealloc(UoccEOST) 
       call mem_pseudo_dealloc(EVvirt)
       call mem_pseudo_dealloc(EVocc)
-      !     IF(PerformLaplace)THEN
-      !        call mem_pseudo_dealloc(TauOcc)
-      !        call mem_pseudo_dealloc(TauVirt)
-      !     ENDIF
    ELSE
       call mem_dealloc(CiajbEOS)
       call mem_dealloc(TCiajbEOS)
       call mem_dealloc(ABdecomp) 
-      !     IF(PerformLaplace)THEN
-      !        call mem_dealloc(TauVirt)
-      !        call mem_dealloc(TauOcc)
-      !     ENDIF
       call mem_dealloc(EVocc)
       call mem_dealloc(EVvirt)
       call mem_dealloc(UoccEOST) 
@@ -4208,6 +4409,7 @@ subroutine PerformAuxReduction(MyFragment)
    real(realk),pointer :: ABdecomp(:,:),CDIAGoccALL(:,:)
    real(realk),pointer :: CvirtAOS(:,:),CvirtEOS(:,:),CoccTmp(:,:),CDIAGoccALLcf(:,:)
    real(realk),pointer :: TauOcc(:,:),TauVirt(:,:),Walphabeta(:)
+   real(realk),pointer :: TauOccU(:),TauVirtU(:)
    logical :: ABdecompCreate
    integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
    integer(kind=ls_mpik)  :: COUNT,IERR,request,Receiver,sender,J,COUNT2
@@ -4222,29 +4424,61 @@ subroutine PerformAuxReduction(MyFragment)
    logical :: use_bg_buf,useGPU
    logical,pointer :: WhichAux(:)
    integer(kind=ls_mpik)  :: request5,request6
-   real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem
+   real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem,Emin,Emax
    integer(kind=long) :: nSize,nsize1,nsize2,nsize3,nbasisAux8
    integer(kind=long) :: nocc8,nvirt8,noccEOS8,nbasis8,nvirtEOS8,nocctot8
    integer(kind=long) :: SaveMaxMemoryUsage
    character :: intspec(5)
    TYPE(MoleculeInfo),pointer :: molecule1,molecule2,molecule3,molecule4
-   integer :: nImportantAux
+   integer :: nImportantAux,offsetO2,offsetO3,offsetO4,l
    integer,pointer :: EalphaIndex(:)
    !Laplace values
-   integer,parameter :: nLaplace=10
+   integer,parameter :: nLaplace=4
    real(realk),pointer :: Ealpha(:)
-   real(realk),parameter,dimension(10) :: LaplaceAmp = (/ -0.003431, &
-      & -0.023534, -0.088984, -0.275603, -0.757121, -1.906218, -4.485611, &
-      & -10.008000, -21.491075, -45.877205 /)
-   ! OpenACC cannot for some reason copyin a parameter
-   !  real(realk),parameter,dimension(10) :: LaplaceW = (/ 0.009348, &
-   !       & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
-   !       & 7.810243, 16.172017, 35.929402 /)
-   real(realk),pointer :: LaplaceW(:)   
+   real(realk),pointer :: LaplaceAmp(:)   
+   real(realk),pointer :: LaplaceW(:)  
+   ! cublas stuff
+   type(c_ptr), target :: handle_cptr
+   type(c_ptr) :: cublas_handle
+   integer*4 :: stat
+   !> async handle
+#ifdef VAR_OPENACC
+   integer(kind=acc_handle_kind) :: async_id
+   real(realk) :: nDataTransfer,nGpuFLOPS,DataRatio
+#ifdef VAR_PGI
+   type(c_ptr), external         :: acc_get_cuda_stream
+#endif
+#ifdef VAR_PGF90
+   integer*4, external :: acc_set_cuda_stream
+#endif
+   integer(c_size_t) :: total_gpu,free_gpu ! total and free gpu mem in bytes
+#else
+   !NOT VAR_OPENACC
+   integer :: async_id
+#endif
    call time_start_phase(PHASE_WORK)
 
-   ! If MPI is not used, consider the single node to be "master"
+#ifdef VAR_OPENACC
+   async_id = acc_async_sync
+   useGPU=.TRUE.
+#else
+   async_id = 0
    useGPU=.FALSE.
+#endif
+#ifdef VAR_CUBLAS
+   ! initialize the CUBLAS context
+   stat = cublasCreate_v2(cublas_handle)
+   handle_cptr = acc_get_cuda_stream(acc_async_sync)
+   stat = cublasSetStream_v2 ( cublas_handle, handle_cptr )
+#endif
+#ifdef VAR_OPENACC
+   total_gpu = 0 
+   free_gpu = 0 
+   !determin memory on GPU device in bytes
+   call get_dev_mem(total_gpu,free_gpu)
+#endif
+
+   ! If MPI is not used, consider the single node to be "master"
    master=.true.
 #ifdef VAR_MPI
    master= (infpar%lg_mynum == infpar%master)
@@ -4260,11 +4494,6 @@ subroutine PerformAuxReduction(MyFragment)
 #ifdef VAR_MPI
    IF(DECinfo%use_bg_buffer) use_bg_buf = mem_is_background_buf_init()
 #endif
-
-   call mem_alloc(LaplaceW,nLaplace,'AuxRed:LaplaceW')
-   LaplaceW = (/ 0.009348, &
-        & 0.035196, 0.107559, 0.293035, 0.729094, 1.690608, 3.709278, &
-        & 7.810243, 16.172017, 35.929402 /)
 
    LUPRI = DECinfo%output
 
@@ -4306,11 +4535,35 @@ subroutine PerformAuxReduction(MyFragment)
       call lsquit('AuxRed: Warning no Aux basis have been chosen for RIMP2',-1)
    ENDIF
 
+#ifdef VAR_OPENACC
+   !Deactivate GPU if # FLOP on GPU is smaller than data transfer time
+!   nDataTransfer = nocctot8*nvirt8*nbasisAux8/numnodes + &
+!        & noccEOS8*noccEOS8*nvirt8*nvirt8
+!   IF(PerformLaplace)THEN
+!      nGpuFLOPS = 2.0E0_realk*(noccEOS8*nocc8*nvirt8*nbasisAux8/numnodes +&
+!           &      noccEOS8*nvirt8*nvirt8*nbasisAux8/numnodes+&
+!           &      noccEOS8*noccEOS8*nvirt8*nvirt8*nbasisAux8/numnodes)
+!   ENDIF
+!   DataRatio = DECinfo%RIMP2_GPUDataRatio 
+   IF(DECinfo%RIMP2_DoNotUseGPU) UseGPU = .FALSE.
+!   IF(nGpuFLOPS.LT.DataRatio*nDataTransfer) UseGPU = .FALSE.
+!   !Memory Requirements in bytes 
+   IF(DECinfo%PL>1)THEN
+      WRITE(DECinfo%output,'(4X,A,L1)')'AuxRed:GPU code activated     : ',UseGPU
+!      WRITE(DECinfo%output,'(4X,A,F20.2)')'AuxRed:Estimated (Giga) GPU FLOPS    : ',nGpuFLOPS*1.0E-9_realk
+!      WRITE(DECinfo%output,'(4X,A,F20.2,A)')'AuxRed:Estimated Data Transfer: ',nDataTransfer*8.0E-9_realk,' GB'
+!      WRITE(DECinfo%output,'(4X,A,F20.8)')'AuxRed:Ratio                  : ',nGpuFLOPS/nDataTransfer
+   ENDIF
+#endif
+
+
    IF(use_bg_buf)THEN
       call mem_pseudo_alloc(TauVirt,nvirt8,nLaplace*i8)
       call mem_pseudo_alloc(TauOcc,nocc8,nLaplace*i8)
       call mem_pseudo_alloc(EVocc,nocc8)
       call mem_pseudo_alloc(EVvirt,nvirt8)
+      call mem_pseudo_alloc(LaplaceAmp,i8*nLaplace)
+      call mem_pseudo_alloc(LaplaceW,i8*nLaplace)
       call mem_pseudo_alloc(UoccEOST,nocc8,noccEOS8) 
       call mem_pseudo_alloc(UvirtT,nvirt8,nvirt8) 
       call mem_pseudo_alloc(UvirtEOST,nvirt8,nvirtEOS8)
@@ -4321,6 +4574,8 @@ subroutine PerformAuxReduction(MyFragment)
       call mem_alloc(TauOcc,nocc,nLaplace,'AuxRed:TauOcc')
       call mem_alloc(EVocc,nocc,'AuxRed:EVocc')
       call mem_alloc(EVvirt,nvirt,'AuxRed:EVvirt')
+      call mem_alloc(LaplaceAmp,nLaplace,'AuxRed:LaplaceAmp')
+      call mem_alloc(LaplaceW,nLaplace,'AuxRed:LaplaceW')
       call mem_alloc(UoccEOST,nocc,noccEOS,'AuxRed:UoccEOST') 
       call mem_alloc(UvirtT,nvirt,nvirt,'AuxRed:UvirtT') 
       call mem_alloc(UvirtEOST,nvirt,nvirtEOS,'AuxRed:UvirtEOST') 
@@ -4347,6 +4602,28 @@ subroutine PerformAuxReduction(MyFragment)
       CDIAGvirt = array2_init([nbasis,nvirt])
       Uocc = array2_init([nocc,nocc])
       Uvirt = array2_init([nvirt,nvirt])
+   endif
+
+   if(master) then
+      !   IF(.NOT.DECinfo%minimaxLaplace)THEN
+      !      nepsLaplace = nocc+nvirt
+      !      call mem_alloc(epsLaplace,nepsLaplace)
+      !      DO I=1,nocc
+      !         epsLaplace(I)=EVocc(I)
+      !      ENDDO
+      !      DO I=1,nvirt
+      !         epsLaplace(nocc+I)=EVvirt(I)
+      !      ENDDO
+      !      LaplaceOpt = 2
+      !      call get_laplace_quadrature_points(nepsLaplace,epsLaplace,&
+      !           & nLaplace,nocc,nvirt,LaplaceW,LaplaceAmp,LaplaceOpt)
+      !      call mem_dealloc(epsLaplace)
+      !   ELSE
+      Emin = 2.0E0_realk*(EVvirt(1) - EVocc(nocc))
+      Emax = 2.0E0_realk*(MAXVAL(EVvirt) - MINVAL(EVocc))
+      call get_minimax_fixed_laplace_quadrature_points(Emin,Emax,&
+           & nLaplace,LaplaceW,LaplaceAmp)
+      !   ENDIF
    endif
 
    ! *************************************************************
@@ -4388,7 +4665,7 @@ subroutine PerformAuxReduction(MyFragment)
       ! Communicate fragment information to slaves
       call mpi_communicate_MyFragment(MyFragment)
 
-      nsize8 = nbasis*(nocc*i8+nvirt*i8)+nocc*nocc*i8+nvirt*nvirt*i8+nocc+nvirt+10_long
+      nsize8 = nbasis*(nocc*i8+nvirt*i8)+nocc*nocc*i8+nvirt*nvirt*i8+nocc+nvirt+2*nLaplace
       call LSMPI_BUFFER_GET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
       call LSMPI_BUFFER_SET_INCREM(10_long,nsize8,10_long,10_long)
       call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
@@ -4398,6 +4675,8 @@ subroutine PerformAuxReduction(MyFragment)
       call ls_mpi_buffer(Uvirt%val,nvirt,nvirt,infpar%master) 
       call ls_mpi_buffer(EVocc,nocc,infpar%master) 
       call ls_mpi_buffer(EVvirt,nvirt,infpar%master) 
+      call ls_mpi_buffer(LaplaceAmp,nLaplace,infpar%master) 
+      call ls_mpi_buffer(LaplaceW,nLaplace,infpar%master) 
       call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
       call LSMPI_BUFFER_SET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
       call time_start_phase( PHASE_WORK )
@@ -4410,6 +4689,8 @@ subroutine PerformAuxReduction(MyFragment)
       call ls_mpi_buffer(Uvirt%val,nvirt,nvirt,infpar%master) 
       call ls_mpi_buffer(EVocc,nocc,infpar%master) 
       call ls_mpi_buffer(EVvirt,nvirt,infpar%master) 
+      call ls_mpi_buffer(LaplaceAmp,nLaplace,infpar%master) 
+      call ls_mpi_buffer(LaplaceW,nLaplace,infpar%master) 
       call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
       call time_start_phase( PHASE_WORK )
    endif StartUpSlaves
@@ -4421,6 +4702,7 @@ subroutine PerformAuxReduction(MyFragment)
    wakeslave = .false.
    CollaborateWithSlaves = .false.
 #endif
+
    !  tau(a,l) = exp(epsilon_A*amp_l)   !l is the laplace points
    call BuildTauVirt(TauVirt,nvirt,nLaplace,EVvirt,LaplaceAmp)
    !  tau(i,l) = exp(-epsilon_I*amp_l)   !l is the laplace points
@@ -4450,6 +4732,8 @@ subroutine PerformAuxReduction(MyFragment)
    N = nocc      !columns of Input Matrix
    call mat_transpose(M,N,1.0E0_realk,Uocc%val,0.0E0_realk,UoccT)
    call array2_free(Uocc)
+
+   !$acc enter data copyin(TauOcc,TauVirt,UoccEOST,UvirtT,UoccT,UvirtEOST) if(UseGPU) 
 
    ABdecompCreate = .TRUE.
 
@@ -4484,17 +4768,63 @@ subroutine PerformAuxReduction(MyFragment)
          IF(use_bg_buf)THEN
             call mem_pseudo_alloc(Ctmp2,nsize2)
             call mem_pseudo_alloc(Ctmp,nsize2)
+            call mem_pseudo_alloc(TauVirtU,nvirt8*nvirt8)
+            call mem_pseudo_alloc(TauOccU,nocc8*noccOut*i8)
          ELSE
             call mem_alloc(Ctmp2,nsize2,'AuxRed:Ctmp')
             call mem_alloc(Ctmp,nsize2,'AuxRed:Ctmp')
+            call mem_alloc(TauVirtU,nvirt*nvirt,'TauVirtU1')         
+            call mem_alloc(TauOccU,nocc*noccOut,'TauOccU')                  
          ENDIF
-         !Ctmp(alpha,A,i,l) = TauOcc(I,l)*C(alpha,A,I)*U(I,i)
-         call BuildCtmpLaplace(Calpha,NBA,nvirt,nocc,noccOut,TauOcc,nLaplace,Ctmp,UoccEOST,useGPU)
-         !Ctmp2(alpha,a,i,l) = TauVirt(A,l)*Ctmp(alpha,A,i,l)*U(A,a)
-         call BuildCtmp2Laplace(Ctmp,NBA,nvirt,nvirt,noccOut,TauVirt,nLaplace,Ctmp2,UvirtT,useGPU)
+         !$acc enter data create(Ctmp,Ctmp2,TauVirtU,TauOccU) copyin(Calpha) if(UseGPU)
+         do l=1,nLaplace
+            !Transformation of Occupied diagonal to EOS
+            !A. TauOccU(I,i) = TauOcc(I,l)*UoccEOST(I,i)
+            call BuildTauU(nocc,noccOut,nLaplace,TauOccU,TauOcc,UoccEOST,l,UseGPU)
+            !B. Ctmp(alpha,A,i,l) = Calpha(alpha,A,I)*TauOccU(I,i)
+            offsetO3 = 1 + (l-1)*NBA*nvirt*noccOut
+            offsetO4 = l*NBA*nvirt*noccOut
+            M = NBA*nvirt !rows of Output Matrix
+            N = noccOut   !columns of Output Matrix
+            K = nocc      !summation dimension
+            IF(UseGPU)THEN
+               call LS_DGEMM_ACC('N','N',M,N,K,1.0E0_8,Calpha,M,&
+                    & TauOccU,K,0.0E0_8,Ctmp(offsetO3:offsetO4),M,&
+                    & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                    & async_id,cublas_handle)
+            ELSE
+               call DGEMM('N','N',M,N,K,1.0E0_8,Calpha,M,TauOccU,K,0.0E0_8,Ctmp(offsetO3),M)
+            ENDIF
+            !Transformation of Virtual diagonal to AOS
+            
+            !A. TauVirtU(A,a) = TauVirt(A,l)*UvirtT(A,a)
+            call BuildTauU(nvirt,nvirt,nLaplace,TauVirtU,TauVirt,UvirtT,l,UseGPU)
+            !B. Ctmp2(alpha,a,i,l) = Ctmp(alpha,A,i,l)*TauVirtU(A,a)
+            do I=1,noccOut
+               offsetO = 1 + (I-1)*NBA*nvirt + (l-1)*NBA*nvirt*noccOut
+               offsetO2 = I*NBA*nvirt + (l-1)*NBA*nvirt*noccOut
+               M = NBA           !rows of Output Matrix
+               N = nvirt         !columns of Output Matrix
+               K = nvirt         !summation dimension
+               IF(UseGPU)THEN
+                  call LS_DGEMM_ACC('N','N',M,N,K,1.0E0_8,Ctmp(offsetO:offsetO2),M,TauVirtU,K,&
+                       & 0.0E0_8,Ctmp2(offsetO:offsetO2),M,&
+                       & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                       & async_id,cublas_handle)
+               ELSE
+                  call DGEMM('N','N',M,N,K,1.0E0_8,Ctmp(offsetO),M,TauVirtU,K,0.0E0_8,&
+                       & Ctmp2(offsetO),M)
+               ENDIF
+            enddo
+         enddo
+         !$acc exit data delete(TauVirtU,TauOccU,Ctmp) if(UseGPU)
          IF(use_bg_buf)THEN
+            call mem_pseudo_dealloc(TauOccU)
+            call mem_pseudo_dealloc(TauVirtU)
             call mem_pseudo_dealloc(Ctmp)
          ELSE
+            call mem_dealloc(TauOccU)         
+            call mem_dealloc(TauVirtU)         
             call mem_dealloc(Ctmp)
          ENDIF
          
@@ -4512,8 +4842,29 @@ subroutine PerformAuxReduction(MyFragment)
          M = nba*nvirt  !rows of Output Matrix
          N = noccOut          !columns of Output Matrix
          K = nocc             !summation dimension
-         call dgemm('N','N',M,N,K,1.0E0_realk,Calpha,M,UoccEOST,K,0.0E0_realk,Calpha2,M)
-         call RIMP2_TransAlpha1(nvirt,noccOut,nba,UvirtT,Calpha2,Calpha3,useGPU)
+         IF(UseGPU)THEN
+            !$acc enter data create(Calpha2,Calpha3)
+            call LS_DGEMM_ACC('N','N',M,N,K,1.0E0_8,Calpha,M,UoccEOST,K,0.0E0_8,Calpha2,M,&
+                 & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+         ELSE
+            call dgemm('N','N',M,N,K,1.0E0_realk,Calpha,M,UoccEOST,K,0.0E0_realk,Calpha2,M)
+         ENDIF
+
+         DO I=1,noccOut
+            offsetO = 1+(I-1)*NBA*nvirt
+            offsetO2 = I*NBA*nvirt
+            M = NBA        !rows of Output Matrix
+            N = nvirt      !columns of Output Matrix
+            K = nvirt      !summation dimension
+            !Calpha3(ALPHAAUX,BLOC,JLOC) = Calpha2(ALPHAAUX,BDIAG,JLOC)*UvirtT(BDIAG,BLOC)
+            IF(UseGPU)THEN
+               call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha2(offsetO:offsetO2),M,UvirtT,K,0.0E0_8,Calpha3(offsetO:offsetO2),M,&
+                    & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+            ELSE
+               call DGEMM('N','N',M,N,K,1.0E0_8,Calpha2(offsetO),M,UvirtT,K,0.0E0_8,Calpha3(offsetO),M)
+            ENDIF
+         ENDDO
+         !$acc exit data delete(Calpha2) if(UseGPU)
          
          IF(use_bg_buf)THEN
             call mem_pseudo_dealloc(Calpha2)
@@ -4524,9 +4875,11 @@ subroutine PerformAuxReduction(MyFragment)
          !Construct W(alpha,beta,l) = Ctmp2(alpha,a,i,l)*Calpha3(beta,a,i)
          nsize = nbasisAux*nbasisAux*nLaplace
          call mem_alloc(Walphabeta,nsize,'AuxRed:W1')
+         !Warning for MPI this is not a simple DGEMM loop because Ctmp2 and Calpha3 only holds part of nbasisAux
          call ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut,&
-              & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf)
-         
+              & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf,&
+              & UseGPU,async_id,cublas_handle)
+         !$acc exit data delete(Calpha3,Ctmp2) if(UseGPU)
          IF(use_bg_buf)THEN
             call mem_pseudo_dealloc(Calpha3)
             call mem_pseudo_dealloc(Ctmp2)
@@ -4546,7 +4899,7 @@ subroutine PerformAuxReduction(MyFragment)
          !all Reduce (or reduction and then only by master)
          
          IF(master)THEN
-            !Construct E(alpha,beta) = W(alpha,beta,l)*W(alpha,beta,l)
+            !Construct E(alpha,beta) = W(alpha,beta,l)*W(alpha,beta,l)*w_l(l)
             !use ABdecomp as tmp variables for E(alpha,beta)
             nsize = nbasisAux*nbasisAux
             call ls_dzero8(ABdecomp,nsize)
@@ -4563,19 +4916,66 @@ subroutine PerformAuxReduction(MyFragment)
          IF(use_bg_buf)THEN
             call mem_pseudo_alloc(Ctmp2,nsize1)
             call mem_pseudo_alloc(Ctmp,nsize2)
+            call mem_pseudo_alloc(TauVirtU,nvirt8*nvirtOut)         
+            call mem_pseudo_alloc(TauOccU,nocc8*nocc8)                  
          ELSE
             call mem_alloc(Ctmp2,nsize1,'AuxRed:Ctmp2D')
             call mem_alloc(Ctmp,nsize2,'AuxRed:CtmpD')
+            call mem_alloc(TauVirtU,nvirt*nvirtOut,'AuxRed:TauVirtU')         
+            call mem_alloc(TauOccU,nocc*nocc,'AuxRed:TauOccU')                  
          ENDIF
-         !Ctmp(alpha,a,I,l) = TauVirt(A,l)*C(alpha,A,I)*U(A,a)
-         call BuildCtmpVLaplace(Calpha,NBA,nvirt,nocc,nvirtOut,TauVirt,nLaplace,Ctmp,UvirtEOST,UseGPU)
+         !Ctmp(alpha,a,I,l) = TauVirt(A,l)*Calpha(alpha,A,I)*UvirtEOST(A,a)
          !Ctmp2(alpha,a,i,l) = TauOcc(I,l)*Ctmp(alpha,a,I,l)*U(I,i)
-         call BuildCtmpVLaplace2(Ctmp,NBA,nvirtOut,nocc,TauOcc,nLaplace,Ctmp2,UoccT,UseGPU)
+         !$acc enter data create(Ctmp,Ctmp2,TauVirtU,TauOccU) if(UseGPU)
+         do l=1,nLaplace
+            !A. TauVirtU(A,a) = TauVirt(A,l)*UvirtEOST(A,a)
+            call BuildTauU(nvirt,nvirtOut,nLaplace,TauVirtU,TauVirt,UvirtEOST,l,UseGPU)
+            !B. Ctmp(alpha,a,I,l) = Calpha(alpha,A,I)*TauVirtU(A,a)
+            do I=1,nocc
+               offsetO = 1 + (I-1)*NBA*nvirt
+               offsetO2 = I*NBA*nvirt
+               offsetO3 = 1 + (I-1)*NBA*nvirtOut + (l-1)*NBA*nvirtOut*nocc
+               offsetO4 = I*NBA*nvirtOut + (l-1)*NBA*nvirtOut*nocc
+               M = NBA        !rows of Output Matrix
+               N = nvirtOut   !columns of Output Matrix
+               K = nvirt      !summation dimension
+               IF(UseGPU)THEN
+                  call LS_DGEMM_ACC('N','N',M,N,K,1.0E0_8,Calpha(offsetO:offsetO2),M,&
+                       & TauVirtU,K,0.0E0_8,Ctmp(offsetO3:offsetO4),M,&
+                       & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                       & async_id,cublas_handle)
+               ELSE
+                  call DGEMM('N','N',M,N,K,1.0E0_8,Calpha(offsetO),M,TauVirtU,K,0.0E0_8,Ctmp(offsetO3),M)
+               ENDIF
+            enddo
+            !A. TauOccU(I,i) = TauOcc(I,l)*UoccT(I,i)
+            call BuildTauU(nocc,nocc,nLaplace,TauOccU,TauOcc,UoccT,l,UseGPU)
+            !B. Ctmp2(alpha,a,i,l) = Ctmp(alpha,a,I,l)*TauOccU(I,i)
+            offsetO = 1 + (l-1)*NBA*nvirtOut*nocc
+            offsetO2 = l*NBA*nvirtOut*nocc
+            M = NBA*nvirtOut  !rows of Output Matrix
+            N = nocc          !columns of Output Matrix
+            K = nocc          !summation dimension
+            IF(UseGPU)THEN
+               call LS_DGEMM_ACC('N','N',M,N,K,1.0E0_8,Ctmp(offsetO:offsetO2),M,&
+                    & TauOccU,K,0.0E0_8,Ctmp2(offsetO:offsetO2),M,&
+                    & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                    & async_id,cublas_handle)
+            ELSE
+               call DGEMM('N','N',M,N,K,1.0E0_8,Ctmp(offsetO),M,TauOccU,K,0.0E0_8,Ctmp2(offsetO),M)
+            ENDIF
+         enddo
+         !$acc exit data delete(Ctmp,TauVirtU,TauOccU) if(UseGPU)
          IF(use_bg_buf)THEN
+            call mem_pseudo_dealloc(TauOccU)                  
+            call mem_pseudo_dealloc(TauVirtU)         
             call mem_pseudo_dealloc(Ctmp)
          ELSE
+            call mem_dealloc(TauOccU)         
+            call mem_dealloc(TauVirtU)         
             call mem_dealloc(Ctmp)
          ENDIF
+
          nsize = nba*nvirtOut*nocc
          IF(use_bg_buf)THEN
             call mem_pseudo_alloc(Calpha3,nsize)
@@ -4589,9 +4989,34 @@ subroutine PerformAuxReduction(MyFragment)
          M = nba*nvirt        !rows of Output Matrix
          N = nocc             !columns of Output Matrix
          K = nocc             !summation dimension
-         call dgemm('N','N',M,N,K,1.0E0_realk,Calpha,M,UoccT,K,0.0E0_realk,Calpha2,M)
-         call RIMP2_TransAlpha2(nocc,nvirt,nvirtOut,nba,UvirtEOST,Calpha2,Calpha3,useGPU)
-         
+         IF(UseGPU)THEN
+            !$acc enter data create(Calpha2,Calpha3) if(UseGPU)
+            call LS_DGEMM_ACC('N','N',M,N,K,1.0E0_8,Calpha,M,UoccT,K,0.0E0_8,Calpha2,M,&
+                 & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                 & async_id,cublas_handle)
+            !$acc exit data delete(Calpha) if(UseGPU)
+         ELSE
+            call dgemm('N','N',M,N,K,1.0E0_realk,Calpha,M,UoccT,K,0.0E0_realk,Calpha2,M)
+         ENDIF
+         DO I=1,nocc
+            offsetO = 1+(I-1)*NBA*nvirt
+            offsetO2 = I*NBA*nvirt
+            offsetO3 = 1+(I-1)*NBA*nvirtOut
+            offsetO4 = I*NBA*nvirtOut
+            M = NBA        !rows of Output Matrix
+            N = nvirtOut   !columns of Output Matrix
+            K = nvirt      !summation dimension
+            !Calpha3(NBA,nvirtOut,nocctot) = Calpha2(NBA,nvirt,nocctot)*UvirtEOST(nvirt,nvirtOut)
+            IF(UseGPU)THEN
+               call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha2(offsetO:offsetO2),M,UvirtEOST,&
+                    & K,0.0E0_8,Calpha3(offsetO3:offsetO4),M,&
+                    & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+            ELSE
+               call DGEMM('N','N',M,N,K,1.0E0_8,Calpha2(offsetO),M,UvirtEOST,K,0.0E0_8,Calpha3(offsetO3),M)
+            ENDIF
+         ENDDO
+         !$acc exit data delete(Calpha2) if(UseGPU)
+
          IF(use_bg_buf)THEN
             call mem_pseudo_dealloc(Calpha2)
          ELSE
@@ -4599,10 +5024,13 @@ subroutine PerformAuxReduction(MyFragment)
          ENDIF
          
          !Construct W(alpha,beta,l) = Ctmp2(alpha,a,i,l)*Calpha3(beta,a,i)
-         nsize = nbasisAux*nbasisAux*nLaplace
+         !nsize = nbasisAux*nbasisAux*nLaplace
+         !Warning for MPI this is not a simple DGEMM loop because Ctmp2 and Calpha3 
+         !only holds part of nbasisAux
          call ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirtOut,nocc,&
-              & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf)
-         
+              & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf,&
+              & UseGPU,async_id,cublas_handle)         
+         !$acc exit data delete(Calpha3,Ctmp2) if(UseGPU)
          IF(use_bg_buf)THEN
             call mem_pseudo_dealloc(Calpha3)
             call mem_pseudo_dealloc(Ctmp2)
@@ -4670,6 +5098,8 @@ subroutine PerformAuxReduction(MyFragment)
       call mem_dealloc(Walphabeta)
    ENDIF
 
+   !$acc exit data delete(TauOcc,TauVirt,UoccEOST,UvirtT,UoccT,UvirtEOST) if(UseGPU) 
+
    IF(use_bg_buf)THEN
       call mem_pseudo_dealloc(Calpha)
       call mem_pseudo_dealloc(ABdecomp) 
@@ -4677,6 +5107,8 @@ subroutine PerformAuxReduction(MyFragment)
       call mem_pseudo_dealloc(UvirtEOST)
       call mem_pseudo_dealloc(UvirtT) 
       call mem_pseudo_dealloc(UoccEOST) 
+      call mem_pseudo_dealloc(LaplaceW)
+      call mem_pseudo_dealloc(LaplaceAmp)
       call mem_pseudo_dealloc(EVvirt)
       call mem_pseudo_dealloc(EVocc)
       call mem_pseudo_dealloc(TauOcc)
@@ -4688,25 +5120,59 @@ subroutine PerformAuxReduction(MyFragment)
       call mem_dealloc(TauOcc)
       call mem_dealloc(EVocc)
       call mem_dealloc(EVvirt)
+      call mem_dealloc(LaplaceAmp)
+      call mem_dealloc(LaplaceW)
       call mem_dealloc(UoccEOST) 
       call mem_dealloc(UvirtT) 
       call mem_dealloc(UvirtEOST)
       call mem_dealloc(UoccT) 
    ENDIF
 
-   call mem_dealloc(LaplaceW)
    call LSTIMER('AuxReduction ',TS,TE,DECinfo%output)
 
 end subroutine PerformAuxReduction
 
+!> \brief Construct the W(alpha,beta) matrix used in the Auxiliary Reduction procedure
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut,&
-     & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf)
+     & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf,UseGPU,&
+     & async_id,cublas_handle)
   implicit none
-  integer,intent(in) :: nbasisAux,nLaplace,nvirt,noccOut,mynum,numnodes,NBA
-  logical,intent(in) :: CollaborateWithSlaves,use_bg_buf
+  !> number of auxiliary basis functions
+  integer,intent(in) :: nbasisAux
+  !> number of laplace quadrature points 
+  integer,intent(in) :: nLaplace
+  !> number of virtual orbitals
+  integer,intent(in) :: nvirt
+  !> number of occupied orbitals
+  integer,intent(in) :: noccOut
+  !> rank of MPI process
+  integer,intent(in) :: mynum
+  !> number of nodes 
+  integer,intent(in) :: numnodes
+  !> number of auxiliary basis functions assigned to this node
+  integer,intent(in) :: NBA
+  !> Should the master collaborate with slaves?
+  logical,intent(in) :: CollaborateWithSlaves
+  !> Should the background buffer be used?
+  logical,intent(in) :: use_bg_buf
+  !> The modified fitting coefficients (include laplace transform)
   real(realk),intent(in) :: Ctmp2(NBA*nvirt*noccOut*nLaplace)
+  !> The standard fitting coefficients 
   real(realk),intent(in) :: Calpha3(NBA*nvirt*noccOut)
+  !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: Walphabeta(nbasisAux*nbasisAux*nLaplace)
+  !> Use the GPU ? 
+  logical,intent(in) :: UseGPU
+  !> cublas handle for use with GPU
+  type(c_ptr),intent(in) :: cublas_handle
+  !> async id for use with GPU
+#ifdef VAR_OPENACC
+  integer(kind=acc_handle_kind),intent(in) :: async_id
+#else
+  integer,intent(in) :: async_id
+#endif
   !local variables
   integer :: nAuxMPI(numnodes),AuxMPIstartMy,iAuxMPIextraMy
   integer :: AuxMPIstartMPI,iAuxMPIextraMPI,inode,nbuf1
@@ -4740,7 +5206,7 @@ subroutine ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut
               call mem_alloc(Wtmp,nsizeW,'AuxRed:Wtmp')
            ENDIF
            call ConstructWalphabetaAuxRedOwn(Wtmp,NBA,nLaplace,&
-                & nvirt,noccOut,Ctmp2,Calpha3)
+                & nvirt,noccOut,Ctmp2,Calpha3,UseGPU,async_id,cublas_handle)
            call PlugWtmpIntoWfullOwn(Wtmp,NBA,nLaplace,Walphabeta,&
                 & nbasisAux,AuxMPIstartMy,iAuxMPIextraMy)
            IF(use_bg_buf)THEN
@@ -4766,8 +5232,10 @@ subroutine ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut
            call ls_mpibcast(Cmpi,nsize,node,infpar%lg_comm)
            call time_start_phase( PHASE_WORK )
 #endif
+           !$acc enter data copyin(Cmpi) if(UseGPU) 
            call ConstructWalphabetaAuxRedMPI(Wtmp,NBA,nLaplace,&
-                & nvirt,noccOut,Ctmp2,Cmpi,nbuf1)
+                & nvirt,noccOut,Ctmp2,Cmpi,nbuf1,UseGPU,async_id,cublas_handle)
+           !$acc exit data delete(Cmpi) if(UseGPU) 
            call BuildnAuxMPIUsedRIinfo(nbasisAux,numnodes,inode-1,&
                 & AuxMPIstartMPI,iAuxMPIextraMPI)
            call PlugWtmpIntoWfullMPI(Wtmp,NBA,nbuf1,nLaplace,Walphabeta,nbasisAux,&
@@ -4783,10 +5251,13 @@ subroutine ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut
      ENDDO
   ELSE
      call ConstructWalphabetaAuxRedOwn(Walphabeta,nbasisAux,nLaplace,&
-          & nvirt,noccOut,Ctmp2,Calpha3)
+          & nvirt,noccOut,Ctmp2,Calpha3,UseGPU,async_id,cublas_handle)
   ENDIF
 end subroutine ConstructWalphabetaAuxRed
 
+!> \brief Add partial MPI W(alpha,beta) block to full W(alpha,beta) (own block)
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine PlugWtmpIntoWfullOwn(Wtmp,NBA,nLaplace,Walphabeta,nbasisAux,AuxMPIstartMy,iAuxMPIextraMy)
 implicit none
 integer,intent(in) :: NBA,nLaplace,nbasisAux,AuxMPIstartMy,iAuxMPIextraMy
@@ -4838,6 +5309,9 @@ ELSE
 ENDIF
 end subroutine PlugWtmpIntoWfullOwn
 
+!> \brief Add partial MPI W(alpha,beta) block to full W(alpha,beta)
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine PlugWtmpIntoWfullMPI(Wtmp,NBA,NBAmpi,nLaplace,Walphabeta,nbasisAux,&
      & AuxMPIstartMy,iAuxMPIextraMy,AuxMPIstartMPI,iAuxMPIextraMPI)
 implicit none
@@ -4937,64 +5411,125 @@ ELSE
 ENDIF
 end subroutine PlugWtmpIntoWfullMPI
 
+!> \brief Construct the W(alpha,beta) matrix used in the Auxiliary Reduction procedure (no MPI) 
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine ConstructWalphabetaAuxRedOwn(Wtmp,NBA,nLaplace,nvirt,nocc,&
-     & Ctmp2,Calpha3)
+     & Ctmp2,Calpha3,UseGPU,async_id,cublas_handle)
   implicit none
-  integer,intent(in) :: NBA,nLaplace,nvirt,nocc
+  !> number of auxiliary basis functions assigned to this node
+  integer,intent(in) :: NBA
+  !> number of laplace quadrature points 
+  integer,intent(in) :: nLaplace
+  !> number of virtual orbitals
+  integer,intent(in) :: nvirt
+  !> number of occupied orbitals
+  integer,intent(in) :: nocc
+  !> The modified fitting coefficients (include laplace transform)
   real(realk),intent(in) :: Ctmp2(NBA*nvirt*nocc*nLaplace)
+  !> The standard fitting coefficients 
   real(realk),intent(in) :: Calpha3(NBA*nvirt*nocc)
+  !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: Wtmp(NBA*NBA*nLaplace)
+  !> Use the GPU ? 
+  logical,intent(in)     :: UseGPU
+  !> cublas handle for use with GPU
+  type(c_ptr),intent(in) :: cublas_handle
+  !> async id for use with GPU
+#ifdef VAR_OPENACC
+  integer(kind=acc_handle_kind),intent(in) :: async_id
+#else
+  integer,intent(in) :: async_id
+#endif
 !debug
 !  real(realk),intent(in) :: Ctmp2(NBA,nvirt*nocc,nLaplace)
 !  real(realk),intent(in) :: Calpha3(NBA,nvirt*nocc)
 !  real(realk),intent(inout) :: Wtmp(NBA,NBA,nLaplace)
   !local variables
-  integer :: i,o,m,n,k,off1,off2,j,l
+  integer :: i,o,m,n,k,off1,off2,j,l,off1B,off2B
   real(realk) :: tmp,tmp2
+  !$acc enter data create(Wtmp) if(UseGPU) 
   do i=1,nLaplace
      off1 = 1+(i-1)*NBA*nvirt*nocc
+     off1B = i*NBA*nvirt*nocc
      off2 = 1+(i-1)*NBA*NBA
+     off2B = i*NBA*NBA
      M =  NBA        !rows of Output Matrix
      N =  NBA        !columns of Output Matrix
      K =  nvirt*nocc !summation dimension
-     !W(alpha,beta,i) = Ctmp2(alpha,nvirt*nocc,l)*Calpha3(nvirt*nocc,beta)^T
-     call dgemm('N','T',M,N,K,1.0E0_realk,Ctmp2(off1),N,Calpha3,N,0.0E0_realk,Wtmp(off2),M)
+     IF(UseGPU)THEN
+        call LS_DGEMM_ACC('N','T',M,N,K,1.0E0_8,Ctmp2(off1:off1B),M,&
+             & Calpha3,N,0.0E0_8,Wtmp(off2:off2B),M,&
+             & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+             & async_id,cublas_handle)
+     ELSE
+        !W(alpha,beta,i) = Ctmp2(alpha,nvirt*nocc,l)*Calpha3(nvirt*nocc,beta)^T
+        call dgemm('N','T',M,N,K,1.0E0_realk,Ctmp2(off1),M,Calpha3,N,0.0E0_realk,Wtmp(off2),M)
+     ENDIF
   enddo  
-!debug
-!  do l=1,nLaplace
-!     do j=1,NBA
-!        do i=1,NBA
-!           Wtmp(i,j,l) = 0.0E0_realk
-!           do k=1,nvirt*nocc
-!              Wtmp(i,j,l) = Wtmp(i,j,l) + Ctmp2(i,k,l)*Calpha3(j,k)
-!           enddo
-!        enddo
-!     enddo
-!  enddo
+  !$acc exit data copyout(Wtmp) if(UseGPU) 
 
 end subroutine ConstructWalphabetaAuxRedOwn
 
+!> \brief Construct the W(alpha,beta) matrix used in the Auxiliary Reduction procedure (MPI) 
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine ConstructWalphabetaAuxRedMPI(Wtmp,NBA,nLaplace,nvirt,nocc,&
-     & Ctmp2,Cmpi,NBAmpi)
+     & Ctmp2,Cmpi,NBAmpi,UseGPU,async_id,cublas_handle)
   implicit none
-  integer,intent(in) :: NBA,nLaplace,nvirt,nocc,NBAmpi
+  !> number of auxiliary basis functions assigned to this node
+  integer,intent(in) :: NBA
+  !> number of laplace quadrature points 
+  integer,intent(in) :: nLaplace
+  !> number of virtual orbitals
+  integer,intent(in) :: nvirt
+  !> number of occupied orbitals
+  integer,intent(in) :: nocc
+  !> number of auxiliary basis functions recieved from another rank
+  integer,intent(in) :: NBAmpi
+  !> The modified fitting coefficients (include laplace transform)
   real(realk),intent(in) :: Ctmp2(NBA*nvirt*nocc*nLaplace)
+  !> The standard fitting coefficients recieved from another rank
   real(realk),intent(in) :: Cmpi(NBAmpi*nvirt*nocc)
+  !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: Wtmp(NBA*NBAmpi*nLaplace)
+  !> Use the GPU ? 
+  logical,intent(in)     :: UseGPU
+  !> cublas handle for use with GPU
+  type(c_ptr),intent(in) :: cublas_handle
+  !> async id for use with GPU
+#ifdef VAR_OPENACC
+  integer(kind=acc_handle_kind),intent(in) :: async_id
+#else
+  integer,intent(in) :: async_id
+#endif
   !local variables
-  integer :: i,o,m,n,k,off1,off2,j,l
+  integer :: i,o,m,n,k,off1,off2,j,l,off1B,off2B
+  !$acc enter data create(Wtmp) if(UseGPU) 
   do i=1,nLaplace
      off1 = 1+(i-1)*NBA*nvirt*nocc
+     off1B = i*NBA*nvirt*nocc
      off2 = 1+(i-1)*NBA*NBAmpi
+     off2B = i*NBA*NBAmpi
      M =  NBA        !rows of Output Matrix
      N =  NBAmpi     !columns of Output Matrix
      K =  nvirt*nocc !summation dimension
-     !W(alpha,beta,i) = Ctmp2(alpha,nvirt*nocc,l)*Cmpi(nvirt*nocc,beta)^T
-     call dgemm('N','T',M,N,K,1.0E0_realk,Ctmp2(off1),M,Cmpi,N,0.0E0_realk,Wtmp(off2),M)
+     IF(UseGPU)THEN
+        call LS_DGEMM_ACC('N','T',M,N,K,1.0E0_8,Ctmp2(off1:off1B),M,&
+             & Cmpi,N,0.0E0_8,Wtmp(off2:off2B),M,&
+             & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+             & async_id,cublas_handle)
+     ELSE
+        !W(alpha,beta,i) = Ctmp2(alpha,nvirt*nocc,l)*Cmpi(nvirt*nocc,beta)^T
+        call dgemm('N','T',M,N,K,1.0E0_realk,Ctmp2(off1),M,Cmpi,N,0.0E0_realk,Wtmp(off2),M)
+     ENDIF
   enddo  
+  !$acc exit data copyout(Wtmp) if(UseGPU) 
 end subroutine ConstructWalphabetaAuxRedMPI
 
-!E(alpha,beta) = W(alpha,beta,l)*W(alpha,beta,l)
+!> \brief E(alpha,beta) = sum_l W(alpha,beta,l)*W(alpha,beta,l)*weight(l)
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine ConstructEalphabetaAuxRed(Ealphabeta,Walphabeta,NBA,nLaplace,LaplaceW)
   implicit none
   integer,intent(in) :: NBA,nLaplace
@@ -5012,6 +5547,9 @@ subroutine ConstructEalphabetaAuxRed(Ealphabeta,Walphabeta,NBA,nLaplace,LaplaceW
   !$OMP END PARALLEL DO
 end subroutine ConstructEalphabetaAuxRed
 
+!> \brief E(beta) = sum_alpha E(alpha,beta)
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine ConstructEalphaAuxRed(Ealpha,Ealphabeta,nbasisAux)
   implicit none
   integer,intent(in) :: nbasisAux
@@ -5031,6 +5569,9 @@ subroutine ConstructEalphaAuxRed(Ealpha,Ealphabeta,nbasisAux)
   !$OMP END PARALLEL DO
 end subroutine ConstructEalphaAuxRed
 
+!> \brief Find important auxiliary functions
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine FindnImportantAux(EalphaIndex,Ealphabeta,nbasisAux,nImportantAux)
   implicit none
   integer,intent(in) :: nbasisAux
@@ -5061,6 +5602,9 @@ subroutine FindnImportantAux(EalphaIndex,Ealphabeta,nbasisAux,nImportantAux)
   nImportantAux = nbasisAux-j
 end subroutine FindnImportantAux
 
+!> \brief Ensure that a full shell of basis functions(think px,py,pz) is kept if 1 function in shell is kept(like py).
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine AddAuxToCompleteShells(ls,auxbasis_idx,nImportantAux,EalphaIndex,nbasisAux)
   implicit none
   TYPE(LSITEM)       :: LS

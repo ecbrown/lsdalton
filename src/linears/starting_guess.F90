@@ -48,14 +48,21 @@ subroutine get_initial_dens(H1,S,D,ls,config)
    type(lsitem) :: ls
    !> Contains all info about configuration/settings for SCF calculation
    type(ConfigItem) :: config
+
    type(Matrix) :: C
    real(realk) :: trace, Nelectrons
    integer :: restart_lun, idum, ldum, i, j
-   logical :: restart_from_dens, restart_from_cmo, purify_failed, gcbasis,dens_exsist,cmo_exsist, start_from_guess, restart_l2
-   logical lcv_exsist,lcv_on_file,OnMaster,DoMPIIO
+   logical :: restart_from_dens, restart_from_cmo, purify_failed, gcbasis
+   logical :: dens_exsist,cmo_exsist, start_from_guess, restart_l2
+   logical lcv_exsist,lcv_on_file,OnMaster, DoMPIIO
    real(realk),parameter :: THRNEL = 1E-3_realk
    character(len=30) :: filename
    data lcv_on_file /.false./
+#ifdef VAR_MPI
+   DoMPIIO = infpar%ScalapackMPIIO
+#else
+   DoMPIIO = .FALSE.
+#endif
    config%decomp%S => S !For ATOMS to work
    restart_from_dens = .false.
    restart_from_cmo = .false.
@@ -65,6 +72,7 @@ subroutine get_initial_dens(H1,S,D,ls,config)
   !IF (cfg_start_guess(1:5).eq.'FILE') THEN
    INQUIRE(file='dens.restart',EXIST=dens_exsist) 
    INQUIRE(file='cmo.restart',EXIST=cmo_exsist)
+
    restart_from_dens = dens_exsist.AND.config%diag%cfg_restart
    restart_from_cmo  = cmo_exsist.AND.config%diag%cfg_restart
    restart_l2        = config%diag%cfg_redo_l2.and.restart_from_dens    
@@ -99,32 +107,27 @@ subroutine get_initial_dens(H1,S,D,ls,config)
    !if(cfg_rsp_run_grad) & 
    !           & restart_from_dens = cfg_rsp_grad_drestart.and.restart_from_dens
    if (restart_from_dens) then
-#ifdef VAR_MPI
-      DoMPIIO = infpar%ScalapackMPIIO
-#else
-      DoMPIIO = .FALSE.
-#endif
       IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
          filename = ' '
          filename = 'dens.restart'
          GcBasis = .TRUE. !Tell sub to read gcbasis from file
          call mat_scalapack_read_single_mat_from_disk(D(1),filename,gcbasis)
       ELSE
-         restart_lun = -1  !initialization
-         call lsopen(restart_lun,'dens.restart','OLD','UNFORMATTED')
-         rewind restart_lun
-         call mat_read_from_disk(restart_lun,D(1),OnMaster)
-         call mat_read_info_from_disk(restart_lun,gcbasis)
-         call lsclose(restart_lun,'KEEP')
+     restart_lun = -1  !initialization
+     call lsopen(restart_lun,'dens.restart','OLD','UNFORMATTED')
+     rewind restart_lun
+     call mat_read_from_disk(restart_lun,D(1),OnMaster)
+     call mat_read_info_from_disk(restart_lun,gcbasis)
+     call lsclose(restart_lun,'KEEP')
       ENDIF
-      IF (.NOT.(config%optinfo%optimize.AND.(config%optinfo%ItrNmr.GT. 0))) THEN
+     IF (.NOT.(config%optinfo%optimize.AND.(config%optinfo%ItrNmr.GT. 0))) THEN
        WRITE(config%lupri,*)
        WRITE(config%lupri,*) '*** RESTART FROM DENSITY ON DISK - READ FROM dens.restart  ***'
        WRITE(config%lupri,*)
        WRITE(*,*)
        WRITE(*,*) '*** RESTART FROM DENSITY ON DISK - READ FROM dens.restart  ***'
        WRITE(*,*)
-      ENDIF
+     ENDIF
 
      if (lcv_exsist) then
         ! Print header
@@ -143,11 +146,19 @@ subroutine get_initial_dens(H1,S,D,ls,config)
         config%decomp%lcv_basis = .true.
  
         ! Load the file, check if that is plain L2 basis or localized LCV basis
+        IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+           filename = ' '
+           filename = 'lcv_basis.restart'
+           lcv_on_file = .TRUE. !Tell sub to read gcbasis from file
+           call mat_scalapack_read_single_mat_from_disk(config%decomp%lcv_Cmo,&
+                & filename,lcv_on_file)
+        ELSE
         restart_lun = -1;
         call lsopen(restart_lun,'lcv_basis.restart','unknown','UNFORMATTED')
         call mat_read_from_disk(restart_lun,config%decomp%lcv_Cmo,OnMaster)
         call mat_read_info_from_disk(restart_lun,lcv_on_file)
         call lsclose(restart_lun,'KEEP')
+     endif
      endif
 
      ! Quit in case orbitals on file are not localized lcv basis and we are
@@ -222,11 +233,18 @@ subroutine get_initial_dens(H1,S,D,ls,config)
         endif !cfg_dd_purify_failed
      endif !purify
    elseif (restart_from_cmo) then
+     call mat_init(C,D(1)%nrow,D(1)%ncol)
+     IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+        filename = ' '
+        filename = 'cmo.restart'
+        GcBasis = .FALSE. !Tell sub to not read extra logical on file
+        call mat_scalapack_read_single_mat_from_disk(C,filename,gcbasis)
+     ELSE
      restart_lun = -1  !initialization
      call lsopen(restart_lun,'cmo.restart','OLD','UNFORMATTED')
      rewind restart_lun
-     call mat_init(C,D(1)%nrow,D(1)%ncol)
      call mat_read_from_disk(restart_lun,C,OnMaster)
+     ENDIF
      call mat_density_from_orbs(C,D(1),config%decomp%nocc,config%decomp%nocca,config%decomp%noccb)
      call mat_free(C)
      call lsclose(restart_lun,'KEEP')
@@ -295,7 +313,7 @@ end subroutine get_initial_dens
     endif
     write(config%lupri,*)
     if (config%opt%cfg_start_guess=='H1DIAG') then
-       write(*,*) 'Optimize first density for H1 operator'
+       !write(*,*) 'Optimize first density for H1 operator'
        write(config%lupri,'(4X,A)') 'Optimize first density for H1 operator'
        write(config%lupri,*)
        call starting_guess_h1(config,H1,D(1),S)
@@ -323,7 +341,7 @@ end subroutine get_initial_dens
        call lsquit('starting_guess_lincomb removed',-1)
 !       call starting_guess_lincomb(D(1),config%opt)
     else
-       write(*,*) 'Optimize first density for H1 operator'
+       !write(*,*) 'Optimize first density for H1 operator'
        write(config%lupri,'(4X,A)') 'Optimize first density for H1 operator'
        write(config%lupri,*)
        call starting_guess_h1(config,H1,D(1),S)
