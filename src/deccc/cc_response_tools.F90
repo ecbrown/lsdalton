@@ -2488,7 +2488,7 @@ contains
        end if
 
        ! meaninful vector should have norm higher than check_norm
-       check_norm = 1.0e-8 
+       check_norm = 1.0e-3
        nprev = 0
 
        if (DECinfo%do_lofex) then
@@ -2835,11 +2835,12 @@ contains
                 call tensor_add(q2,fac,bopt2)
 
                 ! Singles component of optimal vector: |bopt1| / |bopt|
-                tmp1 = tensor_norm(bopt1(p))**2
+                tmp1 = tensor_norm(bopt1(p))**2.0_realk
                 tmp2 = SD_dotproduct(bopt1(p),bopt2)
                 singlescomp(p) = (sqrt(tmp1) / sqrt(tmp2) )*100.0_realk
              end if
 
+             ! project out previous roots from residual
              call lofex_project_out_previous_roots(nprev,b1_prev,q1,check_norm)
 
              ! Residual norm
@@ -2931,12 +2932,12 @@ contains
                 call tensor_scale(b1(M),sc)
                 if (use_doubles) call tensor_scale(b2(M),sc)
 
-                if (bnorm>1.0e-1_realk) exit ortho2
+                if (bnorm>check_norm) exit ortho2
              end do ortho2
 
              ! check that orthonormalization converged
              ! and remove direction if not
-             if (bnorm<1.0e-1_realk) then
+             if (bnorm<check_norm) then
                 ! FIXME: restart from optimal vector if this happen
                 write(DECinfo%output,*) "WARNING: new direction is basically &
                    &noise and will not be considered"
@@ -3046,8 +3047,8 @@ contains
                  ! the previous vector are not usually orthonormal in the
                  ! current space, so we divide by the overlap matrix (div)
                  div = tensor_ddot(B(i),B(j))
-                 if (dsqrt(dabs(div))<check_norm) cycle inner_loop ! avoid dividing by zero
-         
+                 if (sqrt(dabs(div))<check_norm) cycle inner_loop ! avoid dividing by zero
+
                  factor = -coef/div
                  call tensor_add(V, factor, B(i))
               end do inner_loop
