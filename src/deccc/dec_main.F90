@@ -514,6 +514,7 @@ contains
      real(realk), pointer :: exc_array(:,:), ove_array(:), hack_array(:)
      integer :: iexc, nexc, nc, no, nv, nx, nb, funit, imacro, nroots_on_disk
      logical :: use_ccs, save_info, read_hf_files, restart, exists
+     character(30) :: filename
 
 
      nb = get_num_basis_functions(lsit)

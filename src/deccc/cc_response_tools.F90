@@ -2460,12 +2460,13 @@ contains
        !> Reference excitation energy for effective Jacobian only
        real(realk), intent(in), optional :: RefX
 
-       real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc,overlap,overtmp, thres
+       real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc
+       real(realk) :: overlap,overtmp, thres, check_norm
        real(realk), pointer :: Arbig(:,:),alphaR(:,:),alphaL(:,:),Ar(:,:),alpha(:,:)
        real(realk), pointer :: res(:),lambdaREAL(:), lambdaIMAG(:)
        type(tensor), pointer :: Ab1(:),Ab2(:)
        type(tensor) :: q1,zeta1,q2,zeta2,btmp
-       integer :: Mold,p,i,j,oldtarg, newtarg, idx, nprev
+       integer :: Mold,p,i,j,ii,oldtarg, newtarg, idx, nprev
        logical, pointer :: conv(:)
        logical :: allconv
        integer(tensor_standard_int) :: type1,type2
@@ -2486,6 +2487,10 @@ contains
           vs = tensor_get_tdim_idx(t2,1)
        end if
 
+       ! meaninful vector should have norm higher than check_norm
+       check_norm = 1.0e-8 
+       nprev = 0
+
        if (DECinfo%do_lofex) then
           if (DECinfo%lofex%track_roots) then
              ! keep track of which vector is the target vector in trial space
@@ -2501,13 +2506,7 @@ contains
        ! ------------------------------------------
        do i=1,M
 
-          if (DECinfo%do_lofex.and.(.not.DECinfo%lofex%track_roots)) then
-             ! for trial vector i, remove component from previous opt roots
-             do j=1,nprev
-                bTzeta = -tensor_ddot(b1(i),b1_prev(j))
-                call tensor_add(b1(i),bTzeta,b1_prev(j))
-             end do
-          end if
+          call lofex_project_out_previous_roots(nprev,b1_prev,b1(i),check_norm)
 
           ! Normalize b(i)
           if (use_doubles) then
@@ -2515,6 +2514,11 @@ contains
              bnorm = sqrt(bnorm)
           else
              bnorm = tensor_norm(b1(i))
+          end if
+
+          if (bnorm<check_norm) then
+             ! FIXME: we should do something if it happen
+             write(DECinfo%output,*) "WARNING: norm of starting guess vector is too small",i
           end if
 
           sc = 1.0_realk/bnorm
@@ -2836,13 +2840,7 @@ contains
                 singlescomp(p) = (sqrt(tmp1) / sqrt(tmp2) )*100.0_realk
              end if
 
-             if (DECinfo%do_lofex.and.(.not.DECinfo%lofex%track_roots)) then
-                ! project out previous roots from residual
-                do i=1,nprev
-                   bTzeta = -tensor_ddot(b1_prev(i),q1)
-                   call tensor_add(q1,bTzeta,b1_prev(i))
-                end do
-             end if
+             call lofex_project_out_previous_roots(nprev,b1_prev,q1,check_norm)
 
              ! Residual norm
              if (use_doubles) then
@@ -2920,13 +2918,7 @@ contains
                    if (use_doubles) call tensor_add(b2(M),bTzeta,b2(i))
                 end do
 
-                if (DECinfo%do_lofex.and.(.not.DECinfo%lofex%track_roots)) then
-                   ! project out previous roots
-                   do i=1,nprev
-                      bTzeta = -tensor_ddot(b1_prev(i),b1(M))
-                      call tensor_add(b1(M),bTzeta,b1_prev(i))
-                   end do
-                end if
+                call lofex_project_out_previous_roots(nprev,b1_prev,b1(M),check_norm)
 
                 ! Normalize b(M)
                 if (use_doubles) then
@@ -3019,6 +3011,50 @@ contains
        end if
 
     end subroutine standard_davidson_ccsolver
+
+
+    !> \brief:  Project out n vectors B(i) from a given vector V
+    !        
+    !           V := V - sum_ij B(i) S_ij^-1 B(j)^T V
+    !           S_ij = B(i)^T B(j)  ! denoted div
+    !           B(j)^T V            ! denoted coef
+    !
+    !> \author: Pablo Baudin
+    !> \date:   Apr. 2016
+    subroutine lofex_project_out_previous_roots(n,B,V,check_norm)
+
+        implicit none
+         
+        !> number of vectors in B
+        integer, intent(in) :: n
+        !> set of vectors to project out
+        type(tensor), intent(in) :: B(n)
+        !> vector to be orthogonalized
+        type(tensor), intent(inout) :: V
+        !> criterion for significant norm value
+        real(realk), intent(in) :: check_norm
+         
+        real(realk) :: div, coef, factor
+        integer :: i,j
+         
+        if (DECinfo%do_lofex.and.(.not.DECinfo%lofex%track_roots)) then
+         
+           do j=1,n
+              coef = tensor_ddot(B(j),V)
+              inner_loop: do i=1,n
+         
+                 ! the previous vector are not usually orthonormal in the
+                 ! current space, so we divide by the overlap matrix (div)
+                 div = tensor_ddot(B(i),B(j))
+                 if (dsqrt(dabs(div))<check_norm) cycle inner_loop ! avoid dividing by zero
+         
+                 factor = -coef/div
+                 call tensor_add(V, factor, B(i))
+              end do inner_loop
+           end do
+        end if
+
+    end subroutine lofex_project_out_previous_roots
 
 
     !> \brief: Get dimension for Davidson solver:
