@@ -2463,11 +2463,11 @@ contains
        real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc
        real(realk) :: overlap,overtmp, thres, check_norm
        real(realk), pointer :: Arbig(:,:),alphaR(:,:),alphaL(:,:),Ar(:,:),alpha(:,:)
-       real(realk), pointer :: res(:),lambdaREAL(:), lambdaIMAG(:)
+       real(realk), pointer :: res(:),lambdaREAL(:), lambdaIMAG(:), Sinv(:,:)
        type(tensor), pointer :: Ab1(:),Ab2(:)
        type(tensor) :: q1,zeta1,q2,zeta2,btmp
        integer :: Mold,p,i,j,ii,oldtarg, newtarg, idx, nprev
-       logical, pointer :: conv(:)
+       logical, pointer :: conv(:), incl(:)
        logical :: allconv
        integer(tensor_standard_int) :: type1,type2
        logical :: local,bg
@@ -2498,6 +2498,8 @@ contains
              oldtarg = newtarg
           else
              nprev = size(b1_prev) ! might be zero
+             ! get inverse of the overlap matrix between previous vectors
+             call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv,check_norm)
           end if
        end if
 
@@ -2506,7 +2508,7 @@ contains
        ! ------------------------------------------
        do i=1,M
 
-          call lofex_project_out_previous_roots(nprev,b1_prev,b1(i),check_norm)
+          call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(i),check_norm)
 
           ! Normalize b(i)
           if (use_doubles) then
@@ -2841,7 +2843,7 @@ contains
              end if
 
              ! project out previous roots from residual
-             call lofex_project_out_previous_roots(nprev,b1_prev,q1,check_norm)
+             call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,q1,check_norm)
 
              ! Residual norm
              if (use_doubles) then
@@ -2919,7 +2921,7 @@ contains
                    if (use_doubles) call tensor_add(b2(M),bTzeta,b2(i))
                 end do
 
-                call lofex_project_out_previous_roots(nprev,b1_prev,b1(M),check_norm)
+                call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(M),check_norm)
 
                 ! Normalize b(M)
                 if (use_doubles) then
@@ -3011,6 +3013,11 @@ contains
           call mem_dealloc(Ab2)
        end if
 
+       if (DECinfo%do_lofex.and.(.not.DECinfo%lofex%track_roots).and.(nprev>0)) then
+          call mem_dealloc(Sinv)
+          call mem_dealloc(incl)
+       end if
+
     end subroutine standard_davidson_ccsolver
 
 
@@ -3022,40 +3029,105 @@ contains
     !
     !> \author: Pablo Baudin
     !> \date:   Apr. 2016
-    subroutine lofex_project_out_previous_roots(n,B,V,check_norm)
+    subroutine lofex_project_out_previous_roots(n,incl,B,Sinv,V,check_norm)
 
         implicit none
          
         !> number of vectors in B
         integer, intent(in) :: n
+        !> which vector to consider
+        logical, intent(in) :: incl(n)
         !> set of vectors to project out
         type(tensor), intent(in) :: B(n)
+        !> Invert of overlap matrix of previous roots
+        real(realk), intent(in) :: Sinv(:,:)
         !> vector to be orthogonalized
         type(tensor), intent(inout) :: V
         !> criterion for significant norm value
         real(realk), intent(in) :: check_norm
          
         real(realk) :: div, coef, factor
-        integer :: i,j
+        integer :: i,j, ii, jj
          
         if (DECinfo%do_lofex.and.(.not.DECinfo%lofex%track_roots)) then
          
+           jj = 0
            do j=1,n
+              if (.not.incl(j)) cycle
+              jj = jj + 1
               coef = tensor_ddot(B(j),V)
-              inner_loop: do i=1,n
+
+              ii = 0
+              do i=1,n
+                 if (.not.incl(i)) cycle
+                 ii = ii + 1
          
                  ! the previous vector are not usually orthonormal in the
-                 ! current space, so we divide by the overlap matrix (div)
-                 div = tensor_ddot(B(i),B(j))
-                 if (sqrt(dabs(div))<check_norm) cycle inner_loop ! avoid dividing by zero
-
-                 factor = -coef/div
+                 ! current space, so we use the inverse of the overlap matrix 
+                 factor = -coef*Sinv(ii,jj)
                  call tensor_add(V, factor, B(i))
-              end do inner_loop
+              end do
            end do
+
         end if
 
     end subroutine lofex_project_out_previous_roots
+
+
+    subroutine lofex_build_inv_overlap_matrix(n,incl,B,Sinv,check_norm)
+
+        implicit none
+         
+        !> number of vectors in B
+        integer, intent(in) :: n
+        !> which vector to consider
+        logical, pointer, intent(inout) :: incl(:)
+        !> set of previous vectors
+        type(tensor), intent(in) :: B(n)
+        !> Invert of overlap matrix of previous roots
+        real(realk), pointer, intent(inout) :: Sinv(:,:)
+        !> criterion for significant norm value
+        real(realk), intent(in) :: check_norm
+         
+        real(realk), pointer :: S(:,:)
+        integer :: i,j, ii,jj,Neff
+
+        if (n<1) return
+
+        ! find vectors with significant contribution in current space
+        call mem_alloc(incl,n)
+        incl = .false.
+        Neff = 0
+        do i=1,n
+           if (tensor_norm(B(i))>check_norm) incl(i) = .true.
+           Neff = Neff + 1
+        end do
+
+        call  mem_alloc(S,Neff,Neff)
+        S = 0.0e0_realk
+
+        ! get overlap matrix
+        jj = 0
+        do j=1,n
+           if (.not.incl(j)) cycle
+           jj = jj + 1
+
+           ii = 0
+           do i=1,n
+              if (.not.incl(i)) cycle
+              ii = ii + 1
+
+              S(ii,jj) = tensor_ddot(B(i),B(j))
+
+           end do
+        end do
+
+        ! invert matrix
+        call  mem_alloc(Sinv,Neff,Neff)
+        call invert_matrix(S,Sinv,Neff)
+        call mem_dealloc(S)
+
+    end subroutine lofex_build_inv_overlap_matrix
 
 
     !> \brief: Get dimension for Davidson solver:
