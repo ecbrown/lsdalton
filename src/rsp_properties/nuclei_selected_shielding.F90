@@ -68,7 +68,7 @@ subroutine NMRshieldresponse_RSTNS(ls,molcfg,F,D,S,NMRinput)
   real(realk),pointer          ::expval(:,:)
   real(realk),pointer          ::NucSpecNMSTtotal(:,:),Prodtotal(:,:),eivalkF(:)
   real(realk)                  :: Factor
-  real(realk)                  :: TS,TE
+  real(realk)                  :: TS,TE,TS2,TE2
   integer                      :: natoms,icoor,jcoor,lupri,nbast,luerr,k
   Character(len=4),allocatable :: atomName(:)
 !  type(Matrix)     :: NDX(3),Sx(3),tempm1,GbJ(3), GbK(3),GbDX(3)
@@ -203,16 +203,19 @@ subroutine NMRshieldresponse_RSTNS(ls,molcfg,F,D,S,NMRinput)
 
   ! Generate G(DX):  The 2-e contribution to sigma vector in RSP
   ! G(DX) = J(DX) + K(DX)
+  !call di_GET_GbDs(lupri,luerr,TmpB,TmpA,3,molcfg%setting)  ! G(D0^B)
   IF(molcfg%setting%scheme%densfit.AND.NMRinput%CalcDFJcont)THEN 
-     call di_GET_GbDs(lupri,luerr,TmpB,TmpA,3,molcfg%setting)  ! G(D0^B)
+     CALL LSTIMER('START ',TS2,TE2,LUPRI)
+     call II_get_coulomb_mat(LUPRI,LUERR,molcfg%SETTING,TmpB,TmpA,3)
+     CALL LSTIMER('CalcDFJcont',TS2,TE2,LUPRI)
   ELSE
+     !otherwise Only do the K part since the DX is anti Symmetric and J(DX)=0
      call mat_zero(TmpA(1))
      call mat_zero(TmpA(2))
      call mat_zero(TmpA(3))
-     !Only do the K part since the DX is anti Symmetric and J(DX)=0
-     Dsym = .TRUE. !Dsym means SYM or ANTISYM 
-     call II_get_exchange_mat(LUPRI,LUERR,molcfg%SETTING,TmpB,3,Dsym,TmpA)
   ENDIF
+  Dsym = .TRUE. !Dsym means SYM or ANTISYM 
+  call II_get_exchange_mat(LUPRI,LUERR,molcfg%SETTING,TmpB,3,Dsym,TmpA)
 
   !TmpA is now GbDX = G(D0^B)
   do icoor=1,3      
@@ -223,13 +226,18 @@ subroutine NMRshieldresponse_RSTNS(ls,molcfg,F,D,S,NMRinput)
   enddo
 
   IF(molcfg%setting%do_dft)THEN
-     call II_get_xc_linrsp(lupri,luerr,molcfg%setting,nbast,TmpB,D(1),TmpA,3) 
-     !TmpA is now GbDXc = Gxc(D0^B)
-     do icoor=1,3      
-        !Contribution: G^bDOS (DFT XC) - SD0G^b (DFT XC)
-        call mat_mul(TmpA(icoor),tempm1,'n','n',1E0_realk,1E0_realk,ProdA(icoor)) 
-        call mat_mul(tempm1,TmpA(icoor),'t','n',-1E0_realk,1E0_realk,ProdA(icoor)) 
-     enddo
+     !This term is zero by symmetry.
+     !We only use exchange correlation functionals that depend on 
+     !the density \rho and the gradient of the density, so Gxc is symmetric
+     !with respect to the transposition of D0^b but D0^b is anti symmetric 
+     !This term Gxc(D0^B) is zero as D0^B is antisymmetric
+     !call II_get_xc_linrsp(lupri,luerr,molcfg%setting,nbast,TmpB,D(1),TmpA,3) 
+     !!TmpA is now GbDXc = Gxc(D0^B)
+     !do icoor=1,3      
+     !   !Contribution: G^bDOS (DFT XC) - SD0G^b (DFT XC)
+     !   call mat_mul(TmpA(icoor),tempm1,'n','n',1E0_realk,1E0_realk,ProdA(icoor)) 
+     !   call mat_mul(tempm1,TmpA(icoor),'t','n',-1E0_realk,1E0_realk,ProdA(icoor)) 
+     !enddo
      call II_get_xc_magderiv_kohnsham_mat(LUPRI,LUERR,molcfg%SETTING,nbast,D(1),TmpA)
      !TmpA is now GbXc
      do icoor=1,3      
