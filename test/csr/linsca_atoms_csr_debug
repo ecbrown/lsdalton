@@ -46,6 +46,8 @@ He    0.0000000000   0.0000000000   3.9218840000
 cat > linsca_atoms_csr_debug.dal <<'%EOF%'
 **GENERAL
 .CSR
+.ZERO
+1.d-8
 **WAVE FUNCTIONS
 .HF
 *DENSOPT

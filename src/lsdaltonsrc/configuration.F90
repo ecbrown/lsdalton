@@ -270,7 +270,7 @@ character(len=1024):: Func
 character(len=2)   :: PROMPT
 LOGICAL            :: DONE,file_exists,READWORD,LSDALTON,STARTGUESS,WAVE,exchangescale
 !LINSCA variables:
-real(realk)        :: shift, min_density_overlap, maxratio, zero
+real(realk)        :: shift, min_density_overlap, maxratio
 integer            :: nvec, i
 Real(realk)        :: hfweight 
 
@@ -595,8 +595,6 @@ DO
                                  config%av%CFG_averaging = config%av%CFG_AVG_van_lenthe
                                  config%diag%CFG_lshift = diag_lshift_vanlenthe
                                  config%av%CFG_lshift = diag_lshift_vanlenthe
-            CASE('.ZERO');       READ(LUCMD,*) zero
-                                 call mat_zero_cutoff(zero)
             CASE('.LOW ACCURACY START'); config%integral%LOW_ACCURACY_START=.TRUE.
             CASE DEFAULT
                WRITE(config%LUPRI,*) ' Keyword ',WORD,' not recognized in read_dalton_input'
@@ -1261,6 +1259,7 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
   INTEGER,intent(in) :: LUCMD !Logical unit number for the daltoninput
   INTEGER,intent(in) :: LUPRI !Logical unit number for the daltonoutput file
 !
+  real(realk)        :: zero
   INTEGER            :: IDUMMY
   character(len=2)   :: PROMPT
   DO   
@@ -1312,6 +1311,8 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
         CASE('.SUBSYSTEMDENSITY')
            config%SubSystemDensity = .true.
         CASE('.CSR');        config%opt%cfg_prefer_CSR = .true.
+        CASE('.ZERO');       READ(LUCMD,*) zero
+           call mat_zero_cutoff(zero)
         CASE('.SCALAPACK');  config%opt%cfg_prefer_SCALAPACK = .true.
         CASE('.PDMM')
 #if defined(VAR_ENABLE_TENSORS) && defined(VAR_MPI)

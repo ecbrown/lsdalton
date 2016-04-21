@@ -78,8 +78,6 @@ integer mat_csr_cleanup_(double *val, integer *col, integer *row, integer *dim, 
   integer *c1, *c2, *r1, *r2;
   integer nc, ncnew, rr, ic, ir, n;
   size_t realloc_size;
-  double *new_val;
-  integer *new_col;
 
   if (*nnz == 0){
     return 0;
@@ -104,9 +102,7 @@ integer mat_csr_cleanup_(double *val, integer *col, integer *row, integer *dim, 
 	  *d1 = *d2;
 	  *c1 = *c2;
 	}
-	/* printf("before: %e, addr: %p\n",*d1,d1); */
 	d1++;
-	/* printf("after: %e, addr: %p\n",*d1,d1); */
 	d2++;
 	c1++;
 	c2++;
@@ -124,19 +120,7 @@ integer mat_csr_cleanup_(double *val, integer *col, integer *row, integer *dim, 
      realloc(3): if size is equal to zero, and ptr is not 
      NULL, then the  call is equivalent  to  free(ptr)
   */
-  realloc_size = *nnz * sizeof(double);
-  new_val = (double *) realloc(val, realloc_size);
-  realloc_size = *nnz * sizeof(integer);
-  new_col = (integer *) realloc(col, realloc_size);
-  if (*nnz == 0){
-    val = new_val;
-    col = new_col;
-    return 0;
-  }
-  assert((new_val != NULL) && (new_col != NULL));
-  /*realloc(3): If the area pointed to was moved, a free(ptr) is done.*/
-  val = new_val;
-  col = new_col;  
+
   return 0;
 }
 

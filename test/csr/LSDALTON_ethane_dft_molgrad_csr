@@ -53,6 +53,8 @@ H6     -2.1888617992     -1.9457507963     0.0000000000
 cat > LSDALTON_ethane_dft_molgrad_csr.dal <<'%EOF%'
 **GENERAL
 .CSR
+.ZERO
+1.d-9
 **WAVE FUNCTIONS
 .DFT
 B3LYP
