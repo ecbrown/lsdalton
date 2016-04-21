@@ -1448,8 +1448,8 @@ subroutine mat_read_from_disk2(iunit,A)
 !           call mat_unres_dense_zero_cutoff(cutoff)
         case(mtype_csr)
              call mat_csr_inquire_cutoff(cutoff)
-        case default
-            call lsquit("mat_zero_cutoff not implemented for this type of matrix",-1)
+!        case default
+!            call lsquit("mat_zero_cutoff not implemented for this type of matrix",-1)
       end select
 
       return
@@ -1705,8 +1705,8 @@ end subroutine mat_dhmul
 !           call mat_unres_dense_zero_cutoff(zero)
         case(mtype_csr)
              call mat_csr_zero_cutoff(zero)
-        case default
-            call lsquit("mat_zero_cutoff not implemented for this type of matrix",-1)
+!        case default
+!            call lsquit("mat_zero_cutoff not implemented for this type of matrix",-1)
       end select
 
       return
