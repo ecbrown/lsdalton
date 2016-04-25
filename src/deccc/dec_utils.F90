@@ -6727,7 +6727,7 @@ end function max_batch_dimension
         DECinfo%lofex%exci=eival
 
      else
-        call lsquit("LOFEX: requires ccs_rsp_eigenvecs.restart file to be&
+        call lsquit("LOFEX: requires cc(s)_rsp_eigenvecs_ao.restart file to be&
            & on disk from CCS 2",DECinfo%output)
      end if
 

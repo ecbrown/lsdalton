@@ -2491,6 +2491,7 @@ contains
        check_norm = 1.0e-3
        nprev = 0
 
+
        if (DECinfo%do_lofex) then
           if (DECinfo%lofex%track_roots) then
              ! keep track of which vector is the target vector in trial space
@@ -2508,7 +2509,9 @@ contains
        ! ------------------------------------------
        do i=1,M
 
-          call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(i),check_norm)
+          if (nprev>0) then
+             call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(i),check_norm)
+          end if
 
           ! Normalize b(i)
           if (use_doubles) then
@@ -2617,12 +2620,9 @@ contains
           ! -------------------------------
           ! MODIFY FOR NEW MODEL
           do i=Mold+1,M
-#ifdef VAR_MPI
-   if(.not. local) then
-      call tensor_sync_replicated_wrap(local,b1(i)) 
-      call tensor_sync_replicated_wrap(local,Ab1(i)) 
-   end if
-#endif
+             call tensor_sync_replicated_wrap(local,b1(i)) 
+             call tensor_sync_replicated_wrap(local,Ab1(i)) 
+
              if(DECinfo%ccresp%Lhtr) then
                 select case (ccmodel)
                 case (MODEL_CCSD)
@@ -2843,7 +2843,9 @@ contains
              end if
 
              ! project out previous roots from residual
-             call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,q1,check_norm)
+             if (nprev>0) then
+                call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,q1,check_norm)
+             end if
 
              ! Residual norm
              if (use_doubles) then
@@ -2921,7 +2923,9 @@ contains
                    if (use_doubles) call tensor_add(b2(M),bTzeta,b2(i))
                 end do
 
-                call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(M),check_norm)
+                if (nprev>0) then
+                   call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(M),check_norm)
+                end if
 
                 ! Normalize b(M)
                 if (use_doubles) then
@@ -3048,28 +3052,24 @@ contains
          
         real(realk) :: div, coef, factor
         integer :: i,j, ii, jj
-         
-        if (DECinfo%do_lofex.and.(.not.DECinfo%lofex%track_roots)) then
-         
-           jj = 0
-           do j=1,n
-              if (.not.incl(j)) cycle
-              jj = jj + 1
-              coef = tensor_ddot(B(j),V)
 
-              ii = 0
-              do i=1,n
-                 if (.not.incl(i)) cycle
-                 ii = ii + 1
-         
-                 ! the previous vector are not usually orthonormal in the
-                 ! current space, so we use the inverse of the overlap matrix 
-                 factor = -coef*Sinv(ii,jj)
-                 call tensor_add(V, factor, B(i))
-              end do
+        jj = 0
+        do j=1,n
+           if (.not.incl(j)) cycle
+           jj = jj + 1
+           coef = tensor_ddot(B(j),V)
+
+           ii = 0
+           do i=1,n
+              if (.not.incl(i)) cycle
+              ii = ii + 1
+
+              ! the previous vector are not usually orthonormal in the
+              ! current space, so we use the inverse of the overlap matrix 
+              factor = -coef*Sinv(ii,jj)
+              call tensor_add(V, factor, B(i))
            end do
-
-        end if
+        end do
 
     end subroutine lofex_project_out_previous_roots
 
@@ -3385,7 +3385,7 @@ contains
 
     !> \brief:  Read starting guess from previous iterations or lower models
     !           job is optional and lofex specific:
-    !           job = 0 read only from cc file (cc_rsp_eigenvecs.restart)
+    !           job = 0 read only from cc file (cc_rsp_eigenvecs_mo.restart)
     !           job = 1 read only from lofex file (lofex_start_guess.restart)
     !                   The lofex file contains optimized vector from CCS or TDHF
     !
@@ -3442,7 +3442,7 @@ contains
           if (present(job)) then
              select case(job)
              case(0)
-                filename = "cc_rsp_eigenvecs.restart"
+                filename = "cc_rsp_eigenvecs_mo.restart"
                 inquire(file=filename,exist=file_exists)
 
                 if (.not.file_exists) then
@@ -3463,7 +3463,7 @@ contains
                 call lsquit("singles_startguess_from_files: LoFEx, wrong job input",DECinfo%output)
              end select
           else
-             filename = "cc_rsp_eigenvecs.restart"
+             filename = "cc_rsp_eigenvecs_mo.restart"
              inquire(file=filename,exist=file_exists)
 
              if (.not.file_exists) then
@@ -3478,9 +3478,9 @@ contains
              end if
           end if
        else
-          ! Just try to read cc_rsp_eigenvecs.restart
+          ! Just try to read cc_rsp_eigenvecs_mo.restart
           ! -----------------------------------------
-          filename = "cc_rsp_eigenvecs.restart"
+          filename = "cc_rsp_eigenvecs_mo.restart"
           inquire(file=filename,exist=file_exists)
 
           if (.not.file_exists) then
@@ -3734,6 +3734,9 @@ contains
 
 
        funit = -1
+       ! The CCS file needs to have a different name not to be overwritten
+       ! in the first lofex iteration as it is needed to generate the 
+       ! orbital space (NTLMO) and starting vector for each new state.
        if (ccmodel==MODEL_RICCS) then
           filename = "ccs_rsp_eigenvecs_ao.restart"
        else
@@ -3832,7 +3835,7 @@ contains
 
        funit = -1
 
-       filename = "cc_rsp_eigenvecs.restart"
+       filename = "cc_rsp_eigenvecs_mo.restart"
        call lsopen(funit,filename,'unknown','unformatted')
        rewind(funit)
 

@@ -536,7 +536,7 @@ contains
      if (.not.DECinfo%lofex%track_roots) then
         ! delete MO file to avoid restart issues
         funit = -1
-        filename = "cc_rsp_eigenvecs_mo.restart"
+        filename = "lofex_opt_roots_mo.restart"
         inquire(file=filename,exist=exists)
         if (exists) then
            call lsopen(funit,filename,'unknown','unformatted')
@@ -703,7 +703,7 @@ contains
      if (restart) then
         do_ccs = .false.
         ! Having this file is enough not to redo the ccs calculation
-        write(filename,'(a,i3.3,a)') 'ccs_rsp_eigenvecs.restart'
+        write(filename,'(a,i3.3,a)') 'ccs_rsp_eigenvecs_ao.restart'
         inquire(file=filename,exist=exists)
         if (.not.exists) do_ccs = .true.
      end if
@@ -1003,7 +1003,7 @@ contains
 
      ! delete MO file to avoid restart issues
      funit = -1
-     filename = "cc_rsp_eigenvecs_mo.restart"
+     filename = "lofex_opt_roots_mo.restart"
      call lsopen(funit,filename,'unknown','unformatted')
      call lsclose(funit,'DELETE')
 

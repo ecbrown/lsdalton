@@ -4694,7 +4694,7 @@ end subroutine AddF12CcouplingCorrection
         call lsopen(funit,filename,'unknown','unformatted')
         call lsclose(funit,'DELETE')
         funit = -1
-        filename = "cc_rsp_eigenvecs.restart"
+        filename = "cc_rsp_eigenvecs_mo.restart"
         call lsopen(funit,filename,'unknown','unformatted')
         call lsclose(funit,'DELETE')
         return
@@ -4817,7 +4817,7 @@ end subroutine AddF12CcouplingCorrection
      call lsopen(funit,filename,'unknown','unformatted')
      call lsclose(funit,'DELETE')
      funit = -1
-     filename = "cc_rsp_eigenvecs.restart"
+     filename = "cc_rsp_eigenvecs_mo.restart"
      call lsopen(funit,filename,'unknown','unformatted')
      call lsclose(funit,'DELETE')
 
