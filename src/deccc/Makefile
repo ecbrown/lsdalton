@@ -51,7 +51,8 @@ F90_OBJS = dec_settings.o \
 	snoop_main.o\
 	snoop_tools.o\
 	ricc2.o\
-	dec_main.o
+	dec_main.o\
+	lofex_tools.o
 
 
 
