@@ -514,6 +514,7 @@ contains
      real(realk), pointer :: exc_array(:,:), ove_array(:), hack_array(:)
      integer :: iexc, nexc, nc, no, nv, nx, nb, funit, imacro, nroots_on_disk
      logical :: use_ccs, save_info, read_hf_files, restart, exists
+     logical, pointer :: conv(:)
      character(30) :: filename
 
 
@@ -556,6 +557,8 @@ contains
 
      call mem_alloc(exc_array,nexc,2)
      call mem_alloc(ove_array,nexc)
+     call mem_alloc(conv,nexc)
+     conv = .false.
      call mat_init(NTLMO,nb,nx)
 
      ! Loop over required excitation energies
@@ -632,6 +635,8 @@ contains
            call molecule_finalize(molecule,.true.,free_lofex=.false.)
 
         end do lofex_macro
+        ! did the lofex optimization converged for the current state
+        conv(iexc) = DECinfo%lofex%conv
 
         if (.not.DECinfo%lofex%track_roots) then
            ! Append cc_rsp_eigenvecs_ao.restart to lofex_opt_roots_ao.restart
@@ -645,9 +650,10 @@ contains
 
      ! print final lofex information
      ! -----------------------------
-     call final_print_lofex(exc_array,ove_array,nexc,use_ccs)
+     call final_print_lofex(exc_array,ove_array,nexc,use_ccs,conv)
      call mem_dealloc(ove_array)
      call mem_dealloc(exc_array)
+     call mem_dealloc(conv)
 
 
      ! Restore input matrices
@@ -895,11 +901,11 @@ contains
   !> \brief: final print of lofex information
   !> \author: Pablo Baudin
   !> \date: Feb. 2016
-  subroutine final_print_lofex(exc,ove,nexc,use_ccs)
+  subroutine final_print_lofex(exc,ove,nexc,use_ccs,conv)
      implicit none
      integer, intent(in) :: nexc
      real(realk), intent(in) :: exc(nexc,2), ove(nexc)
-     logical, intent(in) :: use_ccs
+     logical, intent(in) :: use_ccs, conv(nexc)
      integer :: n
 
      write(DECinfo%output,*)
@@ -932,6 +938,7 @@ contains
      write(DECinfo%output,'(6x,a)') '******************************************************************************'
      write(DECinfo%output,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1       Overlap w. guess   '
      do n=1,nexc
+        if (.not.conv(n)) cycle
         write(DECinfo%output,'(8x,i7,4X,4g15.7)') n,exc(n,2),exc(n,2)*hartree_to_eV,exc(n,2)*hartree_to_cm1,ove(n)
      end do
      write(DECinfo%output,*)

@@ -2145,7 +2145,7 @@ contains
       end if
 
 
-      ! compute overlap of optimized vector with CIS/TDHF vector for lofex
+      ! compute overlap of optimized vector with CCS/TDHF vector for lofex
       if (DECinfo%do_lofex) then
          ! Set reference excitation energy (or optimized for next iter)
          DECinfo%lofex%exci = eival(1)

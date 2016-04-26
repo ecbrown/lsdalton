@@ -163,6 +163,8 @@ module dec_typedef_module
      integer :: nmacroit
      !> should we track the roots in the Davidson subspace based on starting guess
      logical :: track_roots
+     !> did lofex optimization converged
+     logical :: conv
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -1729,6 +1731,7 @@ CONTAINS
     DECinfo%lofex%save_ao_vectors = .false.
     DECinfo%lofex%nmacroit = 1
     DECinfo%lofex%track_roots = .true.
+    DECinfo%lofex%conv = .false.
 
 
     DECinfo%doDEC                  = .false.
