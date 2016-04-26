@@ -246,7 +246,7 @@ subroutine excitation_energy_driver(molcfg,F,D,S,ls,config)
   call rsp_solver(molcfg,D(1),S,F(1),lineq_x,nexci,GDB,eival,xsol)
 
 !  lueigvec = -1
-!  CALL GPOPEN(lueigvec,'rsp_eigenvecs','unknown','SEQUENTIAL','UNFORMATTED',i,j)
+!  CALL GPOPEN(lueigvec,'scf_rsp_eigenvecs_ao.restart','unknown','SEQUENTIAL','UNFORMATTED',i,j)
 !  do i = 1, nexci
 !     write(lueigvec) i, EIVAL(i)
 !     call mat_write_to_disk(lueigvec,xsol(i))

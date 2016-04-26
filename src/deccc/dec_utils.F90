@@ -6832,7 +6832,7 @@ end function max_batch_dimension
      logical :: file_exists
      character(40) :: filename
 
-     filename = "rsp_eigenvecs"
+     filename = "scf_rsp_eigenvecs_ao.restart"
      inquire(file=filename,exist=file_exists)
      if (file_exists) then
 
@@ -6842,7 +6842,7 @@ end function max_batch_dimension
         funit = -1
         call lsopen(funit,filename,'old','unformatted')
         rewind(funit)
-        do i=1,ix ! from rsp_eigenvecs
+        do i=1,ix ! from scf_rsp_eigenvecs_ao.restart
            call read_64bit_to_int(funit,k)
            read(funit) eival
            call mat_read_from_disk(funit,eivec,.true.)
@@ -6895,7 +6895,7 @@ end function max_batch_dimension
         DECinfo%lofex%exci=eival
 
      else
-        call lsquit("LOFEX: requires rsp_eigenvecs file to be on disk from TDHF",DECinfo%output)
+        call lsquit("LOFEX: requires scf_rsp_eigenvecs_ao.restart file to be on disk from TDHF",DECinfo%output)
      end if
 
 
