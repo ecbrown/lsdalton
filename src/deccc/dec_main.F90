@@ -92,6 +92,10 @@ contains
     ! Delete molecule structure
     call molecule_finalize(molecule,.true.)
 
+    ! Deallocate BackGround Buffer
+    IF(mem_is_background_buf_init())THEN
+       call mem_free_background_alloc()
+    ENDIF
 
   end subroutine dec_main_prog_input
 

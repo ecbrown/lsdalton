@@ -266,7 +266,7 @@ contains
      !> FOT level to use for each pair calculation
      !>  0: Use input FOT
      !>  n>0: Use AOS information from fragment%REDfrags(n)
-    call mem_alloc(molecule%PairFOTlevel,molecule%nfrags,molecule%nfrags)
+    call mem_alloc(molecule%PairFOTlevel,molecule%nfrags,molecule%nfrags,'PairFotTab')
     molecule%PairFOTlevel=0
 
 
@@ -482,7 +482,7 @@ contains
     type(tensor_Ext_Fhandle) :: fh
 
     loc = .not.molecule%mem_distributed
-    use_bg = DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
+    use_bg = .FALSE.!DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
     tdim = [mol_block_size,mol_block_size]
 
     ! Init stuff
@@ -1155,7 +1155,7 @@ contains
     type(tensor_Ext_Fhandle) :: fh
 
     loc = .not.molecule%mem_distributed
-    use_bg = DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
+    use_bg = .FALSE.!DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
     tdim = [mol_block_size,mol_block_size]
 
     nbasis = molecule%nbasis
@@ -1252,7 +1252,7 @@ contains
      ord = [1,2]
 
      loc = .not.molecule%mem_distributed
-     use_bg = DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
+     use_bg = .FALSE.!DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
      tdim = [mol_block_size,mol_block_size]
 
      ! Occ-occ Fock matrix

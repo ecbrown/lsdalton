@@ -2084,7 +2084,7 @@ subroutine mem_init_background_alloc(bytes,MemNotInBackgroundBufferIn)
          !            print*,'total maximum available memory (bytes)                 :',&
          !                 & max_tot_mem     
          IF(MemNotInBackgroundBuffernElms.GT.0)THEN
-            nelms = nelms - MemNotInBackgroundBuffernElms
+            nelms = MAX(8,nelms - MemNotInBackgroundBuffernElms)
             print*,'Allocate :', nelms*8E-9,' GB'  
          ENDIF
       ELSE

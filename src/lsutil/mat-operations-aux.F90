@@ -1437,22 +1437,8 @@ subroutine mat_read_from_disk2(iunit,A)
       implicit none
       real(realk), intent(out) :: cutoff
 
-      select case(matrix_type)
-!       case(mtype_symm_dense)
-!           call mat_symm_dense_zero_cutoff(cutoff)
-!       case(mtype_dense)
-!           call mat_dense_zero_cutoff(cutoff)
-!       case(mtype_unres_symm_dense_cholseky)
-!           call mat_unres_symm_dense_zero_cutoff(cutoff)
-!       case(mtype_unres_dense_zero_cutoff)
-!           call mat_unres_dense_zero_cutoff(cutoff)
-        case(mtype_csr)
-             call mat_csr_inquire_cutoff(cutoff)
-        case default
-            call lsquit("mat_zero_cutoff not implemented for this type of matrix",-1)
-      end select
+      call mat_csr_inquire_cutoff(cutoff)
 
-      return
     end subroutine mat_inquire_cutoff
 #endif
 
@@ -1694,22 +1680,8 @@ end subroutine mat_dhmul
       implicit none
       real(realk), intent(in) :: zero
 
-      select case(matrix_type)
-!       case(mtype_symm_dense)
-!           call mat_symm_dense_zero_cutoff(zero)
-!       case(mtype_dense)
-!           call mat_dense_zero_cutoff(zero)
-!       case(mtype_unres_symm_dense_cholseky)
-!           call mat_unres_symm_dense_zero_cutoff(zero)
-!       case(mtype_unres_dense_zero_cutoff)
-!           call mat_unres_dense_zero_cutoff(zero)
-        case(mtype_csr)
-             call mat_csr_zero_cutoff(zero)
-        case default
-            call lsquit("mat_zero_cutoff not implemented for this type of matrix",-1)
-      end select
+      call mat_csr_zero_cutoff(zero)
 
-      return
     end subroutine mat_zero_cutoff
 #endif
 

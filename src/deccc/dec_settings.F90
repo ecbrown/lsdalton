@@ -316,6 +316,7 @@ contains
           DECinfo%EarlyBackgroundBuffer  = .true.
 
        case('.MEMNOTINBACKGROUNDBUFFER')
+          !memory in GB
           read(input,*) DECinfo%MemNotInBackgroundBuffer
 
        case('.ALLOCFULLINFOTENSORSONBACKGROUNDBUFFER')
@@ -564,6 +565,12 @@ contains
        case('.RIMP2_FORCELAPLACE')
           DECinfo%RIMP2_ForceLaplace  = .true.
        case('.RIMP2_MINIMAX')
+          !The Minimax quadrature algorithm was courteously provided by 
+          !Seiichiro Ten-no. This algorithm was published in 
+          !"Minimax approximation for the decomposition of energy denominators in 
+          !Laplace transformed Møller–Plesset perturbation theories" 
+          !J.Chem.Phys., 129, 044112 (2008)
+          !Author of the Minimax quadrature algorithm: Akio Takatsuka (2007)   
           DECinfo%MinimaxLaplace      = .true.
        case('.RIMP2_NLAPLACE')
           read(input,*) DECinfo%RIMP2_nLaplace
