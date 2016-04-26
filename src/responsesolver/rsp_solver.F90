@@ -539,7 +539,8 @@ contains
 
     IF(UseExcitationVecs)THEN
        if (fileexists) then
-          WRITE(molcfg%lupri,'(A,i5,A)')'Use the ',molcfg%solver%rsp_eigenvecs,' excitation vectors from the scf_rsp_eigenvecs_ao.restart file.'
+          WRITE(molcfg%lupri,'(A,i5,A)')'Use the ',molcfg%solver%rsp_eigenvecs, &
+             &' excitation vectors from the scf_rsp_eigenvecs_ao.restart file.'
           WRITE(molcfg%lupri,'(A,i5,A)')'ngd = ',ngd
           OnMaster = .TRUE.
           lurestart = -1
@@ -648,7 +649,8 @@ contains
                &     'File "scf_rsp_eigenvecs_ao.restart" does not exist! Must be present with .RESTART'
           CALL LSQUIT('File "scf_rsp_eigenvecs_ao.restart" does not exist!',molcfg%lupri)
        endif
-       WRITE(molcfg%lupri,'(A,i5,A)')'Restart from ',molcfg%solver%rsp_restart_nexci,' vectors from the scf_rsp_eigenvecs_ao.restart file.'
+       WRITE(molcfg%lupri,'(A,i5,A)')'Restart from ',molcfg%solver%rsp_restart_nexci, &
+          & ' vectors from the scf_rsp_eigenvecs_ao.restart file.'
        lurestart = -1
        CALL LSOPEN(lurestart,'scf_rsp_eigenvecs_ao.restart','old','UNFORMATTED')
        rewind(lurestart)

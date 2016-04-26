@@ -1105,22 +1105,6 @@ subroutine DEC_meaningful_input(config)
                  & calculation will be ignored by LoFEx" 
            end if
         else 
-           if (.not. config%response%tasks%getNTOs) then
-              write(DECinfo%output,*) "   "
-              write(DECinfo%output,*) "Using LoFEx requires information from CCS or TDHF." 
-              write(DECinfo%output,*) "   e.g. to use TDHF:" 
-              write(DECinfo%output,*) "   "
-              write(DECinfo%output,*) "   **RESPONS" 
-              write(DECinfo%output,*) "   .NEXCIT" 
-              write(DECinfo%output,*) "   2" 
-              write(DECinfo%output,*) "   *NTO" 
-              write(DECinfo%output,*) "   "
-              write(DECinfo%output,*) "   e.g. to use CCS:" 
-              write(DECinfo%output,*) "   "
-              write(DECinfo%output,*) "   *LOFEX (under **DEC)" 
-              write(DECinfo%output,*) "   .USE_CCS" 
-              call lsquit("*LOFEX requires .NTO under **RESPONSE",config%lupri)
-           end if
            if (config%decomp%cfg_rsp_nexcit /= DECinfo%ccresp%nexcit) then
               call lsquit("*LOFEX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
                  & config%lupri)
@@ -2325,8 +2309,8 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                 exit
              end if
              select case(word)
-             case('.NOSAVE')
-                config%response%NTOinput%nosave = .true.
+             case('.STORE')
+                config%response%NTOinput%store = .true.
              case('.PRINT')
                 read(LUCMD,*) config%response%NTOinput%PL
              case('.PLT')

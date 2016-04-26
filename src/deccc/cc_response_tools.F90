@@ -3829,7 +3829,7 @@ contains
 
        real(realk), pointer :: vector(:,:)
        integer :: funit, ivec, io, iv, nof, nvf, fulliv, fullio, nv, no
-       character(25) :: filename
+       character(40) :: filename
        !integer :: funit2, dummy
        !real(realk) :: dumreal
 

@@ -155,8 +155,8 @@ module dec_typedef_module
      real(realk) :: list_step
      !> Use CCS information to generate NTOs (default is to use TDHF)
      logical :: use_ccs
-     !> Plot NTOs generated from CCS
-     logical :: plot_ccs_ntos
+     !> Plot NTOs generated
+     logical :: plot_ntos
      !> write optimized singles excitation vector in AO basis
      logical :: save_ao_vectors
      !> number of macroiteration in lofex
@@ -1727,7 +1727,7 @@ CONTAINS
     DECinfo%lofex%list_thres = 10.0_realk
     DECinfo%lofex%list_step = 5.0_realk
     DECinfo%lofex%use_ccs = .false.
-    DECinfo%lofex%plot_ccs_ntos = .false.
+    DECinfo%lofex%plot_ntos = .true.
     DECinfo%lofex%save_ao_vectors = .false.
     DECinfo%lofex%nmacroit = 1
     DECinfo%lofex%track_roots = .true.

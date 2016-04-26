@@ -326,12 +326,11 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
    integer :: INFO, lwork
    integer, pointer :: iwork(:)
 
-   logical :: save_to_disk, plot
+   logical :: plot
    character(len=30) :: filename
 
    lupri = config%lupri
    luerr = config%luerr
-   save_to_disk = (.not. config%response%NTOinput%nosave)
    thres = 100*config%response%NTOinput%thres
    plot = config%response%NTOinput%plt
    PL = config%response%NTOinput%PL
@@ -407,7 +406,7 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
       !print*,'mat_sqnorm(Vocc) =',mat_sqnorm2(Vocc)
 
       if (INFO<0) then
-         print *, "SVD Illlegal value for argument ",-i," for excitation",n
+         print *, "SVD Illlegal value for argument ",-INFO," for excitation",n
          call lsquit("ERROR(get_natural_transition_orbitals): SVD Illlegal value",-1)
       else if (INFO>0) then
          print *, "SVD did not converge for excitation",n
@@ -454,7 +453,7 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
 
       ! write NTOs and singular values to disk 
       ! **************************************
-      if (save_to_disk) then
+      if (config%response%NTOinput%store) then
          funit = -1
          write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
          call lsopen(funit,filename,'unknown','unformatted')

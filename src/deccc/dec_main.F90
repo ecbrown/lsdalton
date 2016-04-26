@@ -581,7 +581,7 @@ contains
 
            ! Generate mixed orbital space from NTOs and LMOs
            ! -----------------------------------------------
-           call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,S,NTLMO, &
+           call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,D,S,NTLMO, &
               & restart,use_ccs,exc_array(iexc,1),lsit,config,imacro)
 
 
@@ -599,13 +599,7 @@ contains
            call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
            call GetDistances(molecule,lsit,DECinfo%output) 
 
-           if (((imacro>1).and.DECinfo%lofex%save_ao_vectors).or.use_ccs) then
-              ! Read CC eigenvectors and transform to local basis for starting guess
-              call transform_cc_rsp_eigenvecs(nb,no,nv,S,NTLMO,iexc,imacro)
-           else
-              ! Read TDHF eigenvectors and transform to local basis for starting guess
-              call transform_scf_rsp_eigenvecs(nb,no,nv,D,S,NTLMO,iexc)
-           end if
+           call lofex_get_starting_guess(nb,no,nv,D,S,NTLMO,iexc,use_ccs,imacro)
            exc_array(iexc,1) = DECinfo%lofex%exci
 
            if (nroots_on_disk>0) then
@@ -756,7 +750,7 @@ contains
   !
   !> \author: Pablo Baudin
   !> \date:   Feb. 2016
-  subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,S,NTLMO, &
+  subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,D,S,NTLMO, &
         & restart,use_ccs,omega,lsit,config,iter)
 
      implicit none
@@ -765,8 +759,10 @@ contains
      integer, intent(in) :: iexc
      !> number of core, occupied, virtual and atomic orbitals
      integer, intent(in) :: nc,no,nv,nx,nb
-     !> mixed orbital space matrix
-     type(Matrix) :: S, NTLMO
+     !> density and overlap matrices
+     type(matrix), intent(in) :: D,S
+     !> Mixed orbital space coef
+     type(matrix), intent(inout) :: NTLMO
      !> Try to read files from disk
      logical, intent(in) :: restart
      !> Use vector to get NTOs
@@ -782,29 +778,17 @@ contains
 
      ! Local variables
      type(Matrix) :: tmp
-     real(realk) :: norm
+     real(realk) :: norm, dummy
      real(realk), pointer :: sv(:)
      integer :: i, nsv, nolmo, nvlmo, funit, output
-     logical :: exists, read_lofex, try_restart
+     logical :: exists
      character(len=30) :: filename
 
      output = DECinfo%output
-     read_lofex = .false.
-     try_restart = .true.
-
-     ! if this routine is called with iter > 1 then
-     ! we need to read a correlated vector (e.g.) CC2
-     ! to generate the mixed orbital space (NTO/LMO)
-     ! ----------------------------------------------
-     if (iter>1) then
-        call get_ntos_from_cc_rsp_vectors(iter,iexc,nc,no,nv,nb,nsv,sv,omega,S,NTLMO,lsit)
-        try_restart = .false. ! do not try to read previous spaces
-     end if
-
 
      ! try to read space from file
      ! ---------------------------
-     if (restart.and.try_restart) then
+     if (restart.and.(iter==1)) then
         funit = -1
         write(filename,'(a,i3.3,a)') 'lofex',iexc,'_orbitals.restart'
         inquire(file=filename,exist=exists)
@@ -812,88 +796,65 @@ contains
            call lsopen(funit,filename,'old','unformatted')
            call mat_read_from_disk(funit,NTLMO)
            call lsclose(funit,'KEEP')
-           read_lofex = .true.
            print *, filename," succesfuly read from disk"
+           return
         end if
      end if
       
       
      ! if hybrid NTO/LMO space not read from file then build it
-     ! --------------------------------------------------------
-     if (.not. read_lofex) then
-      
-      
-        if (use_ccs.and.(iter==1)) then
-           ! Generate NTOs from CCS response vector
-           ! --------------------------------------
-           call get_ntos_from_cc_rsp_vectors(iter,iexc,nc,no,nv,nb,nsv,sv,omega,S,NTLMO,lsit)
+     ! ========================================================
+     !
+     ! Generate NTOs from CC/CCS/TDSCF response vector
+     ! -----------------------------------------------
+     call lofex_get_ntos(nb,nc,no,nv,nsv,sv,omega,D,S,NTLMO,iexc,use_ccs,iter,lsit)
 
-        else if (iter==1) then
-           ! Read natural transition orbitals (NTO) from disk.
-           ! -------------------------------------------------
-           funit = -1
-           write(filename,'(a,i3.3,a)') 'nto',iexc,'_orbitals.restart'
-           inquire(file=filename,exist=exists)
-           if (exists) then
-              call lsopen(funit,filename,'old','unformatted')
-              call read_64bit_to_int(funit,nsv)
-              !nsv = min(no-nc,nv)
-              call mem_alloc(sv,nsv)
-              read(funit) sv
-              call mat_read_from_disk(funit,NTLMO)
-              call lsclose(funit,'KEEP')
-           else
-              call lsquit("LoFEx requires NTOs to be on disk!",output)
-           end if
-        end if
-      
-      
-        ! Keep only dominant pair of NTOs
-        ! -------------------------------
-        norm = 0.0e0_realk
-        do i=1,nsv
-           norm = norm + sv(i)*sv(i)
-        end do
-        i = 1
-        write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
-           & 100*sv(i)*sv(i)/norm,"%" 
-        call mem_dealloc(sv)
-      
-      
-        ! Localize all but dominant pair of  NTOs.
-        ! ----------------------------------------
-        nolmo = no - i
-        nvlmo = nv - i 
-      
-        ! TODO: avoid using %elms with mat type
-        call mat_init(tmp,nb,nolmo+nvlmo)
-        ! copy frozen core orbital (nothing to do with frozen core approx)
-        tmp%elms(1:nb*nc) = NTLMO%elms(1:nb*nc)
-        ! copy valence orbitals minus occupied NTOs
-        tmp%elms(1+nb*nc:nb*nolmo) = NTLMO%elms(1+nb*(nc+i):nb*no)
-        ! copy virtual orbitals minus virtual NTOs
-        tmp%elms(1+nb*nolmo:nb*(nolmo+nvlmo)) = NTLMO%elms(1+nb*(no+i):nb*nx)
-      
-        if (DECinfo%lofex%list/=6) then
-           call optimloc(tmp,nolmo,config%decomp%cfg_mlo_m,lsit,config%davidOrbLoc)
-        end if
-      
-        ! copy back localized part to NTLMO matrix which now is a mixed NTO/localized space
-        NTLMO%elms(1:nb*nc) = tmp%elms(1:nb*nc)
-        NTLMO%elms(1+nb*(nc+i):nb*no) = tmp%elms(1+nb*nc:nb*nolmo)
-        NTLMO%elms(1+nb*(no+i):nb*nx) = tmp%elms(1+nb*nolmo:nb*(nolmo+nvlmo))
-        call mat_free(tmp)
-      
-      
-        ! write hybrid NTO/LMO coef to file
-        ! ---------------------------------
-        funit = -1
-        write(filename,'(a,i3.3,a)') 'lofex',iexc,'_orbitals.restart'
-        call lsopen(funit,filename,'unknown','unformatted')
-        call mat_write_to_disk(funit,NTLMO)
-        call lsclose(funit,'KEEP')
 
+     ! Keep only dominant pair of NTOs
+     ! -------------------------------
+     norm = 0.0e0_realk
+     do i=1,nsv
+        norm = norm + sv(i)*sv(i)
+     end do
+     i = 1
+     write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
+        & 100*sv(i)*sv(i)/norm,"%" 
+     call mem_dealloc(sv)
+
+
+     ! Localize all but dominant pair of  NTOs.
+     ! ----------------------------------------
+     nolmo = no - i
+     nvlmo = nv - i 
+
+     ! TODO: avoid using %elms with mat type
+     call mat_init(tmp,nb,nolmo+nvlmo)
+     ! copy frozen core orbital (nothing to do with frozen core approx)
+     tmp%elms(1:nb*nc) = NTLMO%elms(1:nb*nc)
+     ! copy valence orbitals minus occupied NTOs
+     tmp%elms(1+nb*nc:nb*nolmo) = NTLMO%elms(1+nb*(nc+i):nb*no)
+     ! copy virtual orbitals minus virtual NTOs
+     tmp%elms(1+nb*nolmo:nb*(nolmo+nvlmo)) = NTLMO%elms(1+nb*(no+i):nb*nx)
+
+     if (DECinfo%lofex%list/=6) then
+        call optimloc(tmp,nolmo,config%decomp%cfg_mlo_m,lsit,config%davidOrbLoc)
      end if
+
+     ! copy back localized part to NTLMO matrix which now is a mixed NTO/localized space
+     NTLMO%elms(1:nb*nc) = tmp%elms(1:nb*nc)
+     NTLMO%elms(1+nb*(nc+i):nb*no) = tmp%elms(1+nb*nc:nb*nolmo)
+     NTLMO%elms(1+nb*(no+i):nb*nx) = tmp%elms(1+nb*nolmo:nb*(nolmo+nvlmo))
+     call mat_free(tmp)
+
+
+     ! write hybrid NTO/LMO coef to file
+     ! ---------------------------------
+     funit = -1
+     write(filename,'(a,i3.3,a)') 'lofex',iexc,'_orbitals.restart'
+     call lsopen(funit,filename,'unknown','unformatted')
+     call mat_write_to_disk(funit,NTLMO)
+     call lsclose(funit,'KEEP')
+
 
   end subroutine lofex_generate_mixed_orbital_space
 

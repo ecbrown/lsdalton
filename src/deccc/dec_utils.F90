@@ -18,6 +18,7 @@ module dec_fragment_utils
   !       & stats_mem, get_avaiLable_memory
   use matrix_module!, only:matrix
   use matrix_operations
+  use matrix_operations_aux
 #ifdef VAR_ENABLE_TENSORS
   use tensor_interface_module
 #endif
@@ -134,9 +135,8 @@ public :: dec_time_evaluate_efficiency_frag, &
      & get_num_of_pair_fragments, SD_dotproduct, max_batch_dimension, &
      & print_atomic_fragment_energies_mod, collect_MO_coeff_in_one_matrix_from_real, &
      & collect_MO_coeff_in_one_matrix, partition_MO_coeff_into_two_matrices, &
-     & transform_scf_rsp_eigenvecs, read_masterwalltimerestart, &
-     & write_masterwalltimerestart, transform_cc_rsp_eigenvecs, &
-     & get_ntos_from_cc_rsp_vectors, transform_previous_roots
+     & read_masterwalltimerestart, write_masterwalltimerestart, &
+     & transform_previous_roots, lofex_get_starting_guess, lofex_get_ntos
 
 contains
 !> \brief Get maximum batch dimension encountered in integral program.
@@ -6481,54 +6481,51 @@ end function max_batch_dimension
 
   end subroutine partition_MO_coeff_into_two_matrices
 
-  !> \brief:  Genereate NTOs by SVD of the CCS excitation vector
+
+  !> \brief:  Read TDSCF or CC excitation vectors from disk in AO basis and
+  !           transform to MO basis. Only the vector corresponding to transition 
+  !           "ix" is read and transformed.
+  !
   !> \author: Pablo Baudin
-  !> \date:   Mar. 2016
-  subroutine get_ntos_from_cc_rsp_vectors(iter,iexc,nc,no,nv,nb,nsv,sv,omega,S,NTO,lsit)
+  !> \date:   Apr. 2016
+  subroutine lofex_get_MO_excitation_vector(nb,no,nv,D,S,C,ix,job,vector,energy)
 
      implicit none
 
-     !> dimensions
-     integer, intent(in) :: iter,iexc, nc, no, nv, nb
-     !> number of singular values
-     integer, intent(inout) :: nsv
-     !> singular values on output
-     real(realk), pointer :: sv(:)
-     !> CCS excitation energy (output)
-     real(realk), intent(inout) :: omega
-     !> Matrix containing NTOs on output and overlap matrix
-     type(matrix), intent(inout) :: NTO, S
-     !> Integral settings
-     type(lsitem), intent(inout) :: lsit
+     !> number of orbitals
+     integer, intent(in) :: nb,no,nv
+     !> AO density, overlap, and MO coefficient matrices
+     type(matrix), intent(in) :: D, S, C
+     !> transition of interest
+     integer, intent(in) :: ix
+     !> which file should be read
+     integer, intent(in) :: job
+     !> output matrix containing excitation vector in MO basis
+     type(matrix), intent(inout) :: vector
+     !> excitation energy
+     real(realk), intent(inout) :: energy
 
-     ! Local variables
-     real(realk), pointer :: optwrk(:), vector(:,:), Uocc(:,:), Vvir(:,:)
-     type(matrix) :: tempm1, eivec, CMO
-     type(pltinfo) :: myplt
-
-     integer :: nval, i, a, k, q, funit
-     integer :: INFO, lwork
-     integer, pointer :: iwork(:)
-
-     character(len=40) :: filename
+     type(matrix) :: tmp1, tmp2
+     real(realk) :: val, xvec, yvec
+     integer :: i, a, k, p, q, funit, ncol
      logical :: file_exists
+     character(40) :: filename
 
-
-     nval = no-nc
-     call mem_alloc(vector,nval,nv)
-     call mat_init(CMO,nb,nb)
-     funit = -1
-     call lsopen(funit,'cmo_orbitals.u','old','unformatted')
-     call mat_read_from_disk(funit,CMO,.true.)
-     call lsclose(funit,'KEEP')
-
-     if (iter==1) then
-        ! read ccs vector containing all desired roots
+     select case(job)
+     case(1)
         filename = "ccs_rsp_eigenvecs_ao.restart"
-     else
-        ! read last cc vector containing only the last root
+     case(2)
+        filename = "scf_rsp_eigenvecs_ao.restart"
+     case(3)
         filename = "cc_rsp_eigenvecs_ao.restart"
-     end if
+     case default
+        call lsquit("lofex_get_MO_excitation_vector: inconsistent input",DECinfo%output)
+     end select
+
+
+     ! Read excitation vector
+     ! ----------------------
+     call mat_init(tmp1,nb,nb)
      inquire(file=filename,exist=file_exists)
      if (file_exists) then
 
@@ -6536,39 +6533,198 @@ end function max_batch_dimension
         funit = -1
         call lsopen(funit,filename,'old','unformatted')
         rewind(funit)
-        call mat_init(eivec,nb,nb)
 
-        call read_64bit_to_int(funit,k)
-        if (k<iexc.and.(iter==1)) call lsquit("transform_cc_rsp_eigenvecs: file dimension&
-          & don't match",DECinfo%output)
+        ! read total number of vectors on file
+        ! (only available in cc files)
+        if (job==2) then
+           k=ix
+        else
+           call read_64bit_to_int(funit,k)
+        end if
+        if (k<ix.and.(job<3)) call lsquit("lofex_get_MO_excitation_vector: & 
+           & file dimension don't match",DECinfo%output)
 
-        do i=1,min(k,iexc)
-           call read_64bit_to_int(funit,q)
-           read(funit) omega ! excitation energy corresponding to vector
-           call mat_read_from_disk(funit,eivec,.true.)
+        ! loop until the vector corresponding to ix is read 
+        ! (in the correlated file there is only one vector)
+        do i=1,min(k,ix)
+           call read_64bit_to_int(funit,q) ! dummy
+           read(funit) energy ! excitation energy corresponding to vector
+           call mat_read_from_disk(funit,tmp1,.true.)
         end do
         call lsclose(funit,'KEEP') 
 
-        ! X_mo = C^T S X_ao S C
-        ! ********************* 
-        call mat_init(tempm1,nb,nb)
-        call special_AO_to_MO(S,CMO,eivec,tempm1,.false.)
-        call mat_free(eivec)
-
-        ! Get transition density matrix
-        ! *****************************
-        do i=1,nval
-           do a=1,nv
-              q = a + no + nb*nc
-              vector(i,a) = tempm1%elms(q + (i-1)*nb)
-           end do
-        end do
-        call mat_free(tempm1)
-
      else
-        call lsquit("LOFEX: requires ccs_rsp_eigenvecs_ao.restart file&
-           & to be on disk from CCS 1",DECinfo%output)
+        call lsquit("LOFEX: requires "//filename//" file to be on disk",DECinfo%output)
      end if
+
+
+     ! X_mo = C^T S X_ao S C
+     ! ---------------------
+     if (job==2) call rm_redundancies_vector('N',D,S,tmp1)
+     call mat_init(tmp2,nb,nb)
+     call special_AO_to_MO(S,C,tmp1,tmp2,.false.)
+     call mat_free(tmp1)
+
+
+     ! Get transition density matrix in MO basis
+     ! -----------------------------------------
+     ncol =  vector%ncol ! might be occupied or valence orbitals
+     do i=1,ncol
+        do a=1,nv
+
+           p = a + no 
+           q = (no-ncol) + i
+
+           if (job==2) then
+              ! for SCF we need to take into account the dexcitation part of the vector
+              call mat_get_elm(tmp2,p,q,xvec)
+              call mat_get_elm(tmp2,q,p,yvec)
+              val = (xvec + yvec)/dabs(xvec + yvec) * &
+                 & dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
+              call mat_create_elm(a,i,val,vector)
+           else
+              call mat_get_elm(tmp2,p,q,val)
+              call mat_create_elm(a,i,val,vector)
+           end if
+
+        end do
+     end do
+     call mat_free(tmp2)
+
+  end subroutine lofex_get_MO_excitation_vector
+
+
+  !> \brief:  Generate lofex_start_guess.restart containing excitation
+  !           vector in MO (mixed space) basis for starting guess.
+  !
+  !> \author: Pablo Baudin
+  !> \date:   Apr. 2016
+  subroutine lofex_get_starting_guess(nb,no,nv,D,S,C,ix,use_ccs,iter)
+
+     implicit none
+
+     !> number of orbitals
+     integer, intent(in) :: nb,no,nv
+     !> AO density, overlap, and MO coefficient matrices
+     type(matrix), intent(in) :: D, S, C
+     !> transition of interest
+     integer, intent(in) :: ix
+     !> using CCS or TDSCF info
+     logical, intent(in) :: use_ccs 
+     !> counter for lofex macro iterations
+     integer, intent(in) :: iter
+
+     type(matrix) :: vector
+     real(realk) :: energy
+     integer :: job, funit
+     character(40) :: filename
+
+     ! define which vector should be read
+     ! ----------------------------------
+     if (iter==1) then
+        if (use_ccs) then
+           job=1 ! read ccs vector
+           filename = "ccs_rsp_eigenvecs_ao.restart"
+        else
+           job=2 ! read tdscf vector
+           filename = "scf_rsp_eigenvecs_ao.restart"
+        end if
+     else
+        job=3 ! read cc correlated vector
+        filename = "cc_rsp_eigenvecs_ao.restart"
+     end if
+
+     call mat_init(vector,nv,no) 
+     call lofex_get_MO_excitation_vector(nb,no,nv,D,S,C,ix,job,vector,energy)
+
+     ! write MO vector to disk
+     ! -----------------------
+     funit = -1
+     filename = "lofex_start_guess.restart"
+     call lsopen(funit,filename,'unknown','unformatted')
+     rewind(funit)
+     write(funit) int(1,kind=long) ! only write one vector
+     write(funit) int(ix,kind=long) ! State corresponding to vector
+     write(funit) energy ! excitation energy 
+     call mat_write_to_disk(funit,vector)
+     call lsclose(funit,'KEEP')
+
+     call mat_free(vector)
+
+     ! Set first guess for lofex excitation energy
+     DECinfo%lofex%exci=energy
+
+  end subroutine lofex_get_starting_guess
+
+
+  !> \brief:  Genereate NTOs by SVD of transition density matrix from file
+  !> \author: Pablo Baudin
+  !> \date:   Mar. 2016
+  subroutine lofex_get_ntos(nb,nc,no,nv,nsv,sv,energy,D,S,NTO,ix,use_ccs,iter,lsit)
+
+     implicit none
+
+     !> dimensions
+     integer, intent(in) :: nb,nc,no,nv
+     !> number of singular values
+     integer, intent(inout) :: nsv
+     !> singular values on output
+     real(realk), pointer, intent(inout) :: sv(:)
+     !> excitation energy on ouput
+     real(realk), intent(inout) :: energy
+     !> density and overlap matrices
+     type(matrix), intent(in) :: D,S
+     !> Matrix containing NTOs on output
+     type(matrix), intent(inout) :: NTO
+     !> target excitation energy
+     integer, intent(in) :: ix
+     !> using CCS or TDSCF info
+     logical, intent(in) :: use_ccs
+     !> lofex macro iteration counter
+     integer, intent(in) :: iter
+     !> Integral settings
+     type(lsitem), intent(inout) :: lsit
+
+     ! Local variables
+     real(realk), pointer :: optwrk(:), Uocc(:,:), Vvir(:,:)
+     type(matrix) :: tempm1, eivec, CMO, vector, newvec
+     type(pltinfo) :: myplt
+
+     integer :: nval, i, a, k, q, funit
+     integer :: INFO, lwork, job
+     integer, pointer :: iwork(:)
+
+     character(len=40) :: filename
+     logical :: file_exists
+
+
+
+     ! define which vector should be read
+     ! ----------------------------------
+     if (iter==1) then
+        if (use_ccs) then
+           job=1 ! read ccs vector
+           filename = "ccs_rsp_eigenvecs_ao.restart"
+        else
+           job=2 ! read tdscf vector
+           filename = "scf_rsp_eigenvecs_ao.restart"
+        end if
+     else
+        job=3 ! read cc correlated vector
+        filename = "cc_rsp_eigenvecs_ao.restart"
+     end if
+
+
+     ! get MO excitation vector from disk
+     ! ----------------------------------
+     nval = no-nc
+     call mat_init(vector,nv,nval) 
+     call mat_init(CMO,nb,nb)
+     funit = -1
+     call lsopen(funit,'cmo_orbitals.u','old','unformatted')
+     call mat_read_from_disk(funit,CMO,.true.)
+     call lsclose(funit,'KEEP')
+     call lofex_get_MO_excitation_vector(nb,no,nv,D,S,CMO,ix,job,vector,energy)
 
 
      ! Get NTOs by SVD of response vector
@@ -6578,19 +6734,20 @@ end function max_batch_dimension
      call mem_alloc(Vvir,nv,nv)
      nsv= min(nval,nv)
      call mem_alloc(sv,nsv)
-     call dgesvd('A','A',nval,nv,vector,nval,SV,Uocc,nval,Vvir,nv,optwrk,-1,INFO)
+     call dgesvd('A','A',nv,nval,vector%elms,nv,SV,Vvir,nv,Uocc,nval,optwrk,-1,INFO)
      lwork = optwrk(1)
      call mem_dealloc(optwrk)
      call mem_alloc(optwrk,lwork)
-     call dgesvd('A','A',nval,nv,vector,nval,SV,Uocc,nval,Vvir,nv,optwrk,lwork,INFO)
+     call dgesvd('A','A',nv,nval,vector%elms,nv,SV,Vvir,nv,Uocc,nval,optwrk,lwork,INFO)
      call mem_dealloc(optwrk)
-     call mem_dealloc(vector)
+     call mat_free(vector)
 
+       
      if (INFO<0) then
-        print *, "SVD Illegal value for argument ",-i," for excitation",iexc
+        print *, "SVD Illegal value for argument ",-INFO," for excitation",ix
         call lsquit("ERROR(get_natural_transition_orbitals): SVD Illlegal value",-1)
      else if (INFO>0) then
-        print *, "SVD did not converge for excitation",iexc
+        print *, "SVD did not converge for excitation",ix
         call lsquit("ERROR(get_natural_transition_orbitals): SVD did not converge",-1)
      end if
 
@@ -6619,120 +6776,25 @@ end function max_batch_dimension
 
      ! Plot dominant pair of NTOs
      ! --------------------------
-     if (DECinfo%lofex%plot_ccs_ntos) then
+     if (DECinfo%lofex%plot_ntos) then
         call pltinfo_set_default_config(MyPlt)
         myplt%frmt = 'ORB'
         ! create occupied NTO file
         a = nc + 1
-        write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_occ',a,'_exc',iexc,'.plt'
+        write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_occ',a,'_exc',ix,'.plt'
         myplt%iorb = a
         call construct_plt_file_driver(MyPlt,NTO,lsit)
 
         ! create virtual NTO file
         a = no + 1
-        write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_vir',a,'_exc',iexc,'.plt'
+        write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_vir',a,'_exc',ix,'.plt'
         myplt%iorb = a
         call construct_plt_file_driver(MyPlt,NTO,lsit)
      end if
 
 
-  end subroutine get_ntos_from_cc_rsp_vectors
+  end subroutine lofex_get_ntos
 
-
-  !> \brief:  Transform CC eigenvectors to mixed orbital space used in lofex
-  !> \author: Pablo Baudin
-  !> \date:   Mar. 2016
-  subroutine transform_cc_rsp_eigenvecs(nb,no,nv,S,C,ix,iter)
-
-     implicit none
-
-     !> number of orbitals
-     integer, intent(in) :: nb,no,nv
-     !> overlap, and MO coefficient matrices
-     type(matrix), intent(in) :: S, C
-     !> excitation of interest
-     integer, intent(in) :: ix, iter
-
-     type(matrix) :: tempm1, tempm2, eivec
-     real(realk) :: eival
-     integer :: funit, i, a, k, p, q
-     logical :: file_exists
-     character(40) :: filename
-
-
-     if (iter==1) then
-        ! read ccs vector containing all desired roots
-        filename = "ccs_rsp_eigenvecs_ao.restart"
-     else
-        ! read last cc vector containing only the last root
-        filename = "cc_rsp_eigenvecs_ao.restart"
-     end if
-     inquire(file=filename,exist=file_exists)
-     if (file_exists) then
-
-        ! Read AO eigenvectors from disk
-        funit = -1
-        call lsopen(funit,filename,'old','unformatted')
-        rewind(funit)
-        call mat_init(eivec,nb,nb)
-
-        call read_64bit_to_int(funit,k)
-        if (k<ix.and.(iter==1)) call lsquit("transform_cc_rsp_eigenvecs: file dimension&
-          & don't match",DECinfo%output)
-
-        do i=1,min(k,ix)
-           call read_64bit_to_int(funit,k)
-           read(funit) eival ! excitation energy corresponding to vector
-           call mat_read_from_disk(funit,eivec,.true.)
-        end do
-        call lsclose(funit,'KEEP') 
-
-
-        ! write MO vector to disk
-        ! ***********************
-        funit = -1
-        filename = "lofex_start_guess.restart"
-        call lsopen(funit,filename,'unknown','unformatted')
-        rewind(funit)
-        write(funit) int(1,kind=long) ! only write one vector
-        write(funit) int(ix,kind=long) ! State corresponding to vector
-        write(funit) eival ! excitation energy
-        write(funit) int(nv,kind=long) ! first dim of vector
-        write(funit) int(no,kind=long) ! second dim of vector
-
-        ! X_mo = C^T S X_ao S C
-        ! ********************* 
-        call mat_init(tempm1,nb,nb)
-        call special_AO_to_MO(S,C,eivec,tempm1,.false.)
-        call mat_free(eivec)
-
-        ! Get transition density matrix
-        ! *****************************
-        call mat_init(tempm2,nv,no)
-        do i=1,no
-           do a=1,nv
-              q = a + no
-              tempm2%elms(a + (i-1)*nv) = tempm1%elms(q + (i-1)*nb)
-           end do
-        end do
-
-        ! Write vector to file
-        write(funit) tempm2%elms
-
-        call lsclose(funit,'KEEP')
-        call mat_free(tempm1)
-        call mat_free(tempm2)
-
-        ! Set first guess for lofex excitation energy
-        DECinfo%lofex%exci=eival
-
-     else
-        call lsquit("LOFEX: requires cc(s)_rsp_eigenvecs_ao.restart file to be&
-           & on disk from CCS 2",DECinfo%output)
-     end if
-
-
-  end subroutine transform_cc_rsp_eigenvecs
 
   subroutine transform_previous_roots(nb,no,nv,S,C,nroots_on_disk)
 
@@ -6811,95 +6873,6 @@ end function max_batch_dimension
 
   end subroutine transform_previous_roots
 
-
-  !> \brief:  Transform TDSCF eigenvectors to mixed orbital space used in lofex
-  !> \author: Pablo Baudin
-  !> \date:   Jan 2016
-  subroutine transform_scf_rsp_eigenvecs(nb,no,nv,D,S,C,ix)
-
-     implicit none
-
-     !> number of orbitals
-     integer, intent(in) :: nb,no,nv
-     !> AO density, overlap, and MO coefficient matrices
-     type(matrix), intent(in) :: D, S, C
-     !> excitation of interest
-     integer, intent(in) :: ix
-
-     type(matrix) :: tempm1, tempm2, eivec
-     real(realk) :: norm, xvec, yvec, eival
-     integer :: funit, i, a, k, p, q
-     logical :: file_exists
-     character(40) :: filename
-
-     filename = "scf_rsp_eigenvecs_ao.restart"
-     inquire(file=filename,exist=file_exists)
-     if (file_exists) then
-
-        call mat_init(eivec,nb,nb)
-
-        ! Read AO eigenvectors from disk
-        funit = -1
-        call lsopen(funit,filename,'old','unformatted')
-        rewind(funit)
-        do i=1,ix ! from scf_rsp_eigenvecs_ao.restart
-           call read_64bit_to_int(funit,k)
-           read(funit) eival
-           call mat_read_from_disk(funit,eivec,.true.)
-        end do
-        call lsclose(funit,'KEEP') 
-
-
-        ! write MO vector to disk
-        ! ***********************
-        funit = -1
-        filename = "lofex_start_guess.restart"
-        call lsopen(funit,filename,'unknown','unformatted')
-        rewind(funit)
-        write(funit) int(1,kind=long) ! only write one vector
-        write(funit) int(ix,kind=long) ! State corresponding to vector
-        write(funit) eival ! excitation energy
-        write(funit) int(nv,kind=long) ! first dim of vector
-        write(funit) int(no,kind=long) ! second dim of vector
-
-        ! transform vectors to local basis
-        call rm_redundancies_vector('N',D,S,eivec)
-
-        ! X_mo = C^T S X_ao S C
-        ! ********************* 
-        call mat_init(tempm1,nb,nb)
-        call special_AO_to_MO(S,C,eivec,tempm1,.false.)
-        call mat_free(eivec)
-
-        ! Get transition density matrix
-        ! *****************************
-        call mat_init(tempm2,nv,no)
-        do i=1,no
-           do a=1,nv
-              q = a + no
-              xvec = tempm1%elms(i + (q-1)*nb)
-              yvec = tempm1%elms(q + (i-1)*nb)
-              norm = (xvec + yvec)/dabs(xvec + yvec)
-              tempm2%elms(a + (i-1)*nv) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
-           end do
-        end do
-
-        ! Write vector to file
-        write(funit) tempm2%elms
-
-        call lsclose(funit,'KEEP')
-        call mat_free(tempm1)
-        call mat_free(tempm2)
-
-        ! Set first guess for lofex excitation energy
-        DECinfo%lofex%exci=eival
-
-     else
-        call lsquit("LOFEX: requires scf_rsp_eigenvecs_ao.restart file to be on disk from TDHF",DECinfo%output)
-     end if
-
-
-  end subroutine transform_scf_rsp_eigenvecs
 
   ! This is a copy of util_scriptPx from rsp_utilities 
   ! to avoid dependency problems

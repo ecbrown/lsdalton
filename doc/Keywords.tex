@@ -1866,9 +1866,9 @@ Our implementation follows the equations derived in Ref. \cite{NTOpaper2}
 where in addition we keep the core orbitals frozen in order to avoid
 mixing between the core and valence orbitals.
 \begin{description}
-\item[\Key{NOSAVE}] \verb| | \newline
-   Prevents from saving NTO coefficient matrices to disk (under \texttt{
-   ntoXXX\_orbitals.restart} for the  \texttt{XXX}-th  excited state.)
+\item[\Key{STORE}] \verb| | \newline
+   Generate the \texttt{ntoXXX\_orbitals.restart} file(s) containing the MO coefficients 
+   corresponding to the NTOs of excitation number \texttt{XXX}.
 \item[\Key{PLT}] \verb| | \newline
    Generates grid files to plot the NTOs with the highest singular values.
    All NTOs with a relative weight (Singular value) higher than 1\% will be

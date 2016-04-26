@@ -990,8 +990,8 @@ contains
            read(input,*) DECinfo%lofex%list_step
         case('.USE_CCS') 
            DECinfo%lofex%use_ccs = .true.
-        case('.PLOT_CCS_NTOS') 
-           DECinfo%lofex%plot_ccs_ntos = .true.
+        case('.NO_PLOT_NTOS') 
+           DECinfo%lofex%plot_ntos = .false.
         case('.NMACROIT')
            read(input,*) DECinfo%lofex%nmacroit
         case('.NOT_TRACK_ROOTS')
@@ -1672,7 +1672,7 @@ contains
     write(lupri,*) 'lofex%list_thres',  DECinfo%lofex%list_thres
     write(lupri,*) 'lofex%list_step',  DECinfo%lofex%list_step
     write(lupri,*) 'lofex%use_ccs',  DECinfo%lofex%use_ccs
-    write(lupri,*) 'lofex%plot_ccs_ntos',  DECinfo%lofex%plot_ccs_ntos
+    write(lupri,*) 'lofex%plot_ntos',  DECinfo%lofex%plot_ntos
     write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit
     write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%track_roots
 

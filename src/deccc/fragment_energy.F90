@@ -4516,7 +4516,7 @@ end subroutine AddF12CcouplingCorrection
      type(decfrag) :: fragment
      logical :: full_mol
      integer :: funit
-     character(25) :: filename
+     character(40) :: filename
 
      !==================================
      ! STRUCTURE OF MIXED ORBITAL SPACE
