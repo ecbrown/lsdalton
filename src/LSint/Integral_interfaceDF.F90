@@ -2540,7 +2540,8 @@ real(realk),pointer   :: gX1alpha(:,:),cX2alpha(:,:,:)
 real(realk),pointer   :: calpha(:,:,:)
 INTEGER               :: ideriv,i,ndmat,nderiv,nAux,natoms,nbasis,Oper
 logical               :: Coulomb
-real(realk)           :: maxCoor,MagneticThreshold,StandardThreshold
+real(realk)           :: maxCoor,MagneticThreshold,StandardThreshold,TSTART,TEND
+CALL LSTIMER('START',TSTART,TEND,LUPRI)
 ! Important to note that using GIAOs for the fitting functions will violate gauge invariance 
 ! since for a given FF there is naturally no complex conjugate 
 ! (\mu \nu| P^(B) ) = (\mu \nu| 1/r_12 (R_{PO} x r_{2})| P) 
@@ -2656,6 +2657,7 @@ do ideriv=1,3
    call mat_scal(0.5E0_realk,Jx(Ideriv))
 !   call mat_print(Jx(ideriv),1,Jx(ideriv)%nrow,1,Jx(ideriv)%ncol,lupri)
 enddo
+CALL LSTIMER('magderivJDF',TSTART,TEND,LUPRI)
 end SUBROUTINE II_get_df_magderivJ
 
 SUBROUTINE II_get_RI_AlphaCD_3CenterInt(LUPRI,LUERR,FullAlphaCD,SETTING,&
