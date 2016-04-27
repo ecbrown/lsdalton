@@ -636,7 +636,11 @@ contains
            ! Deallocate state specific information
            call molecule_finalize(molecule,.true.,free_lofex=.false.)
 
+           ! if state converged then quit macro iterations
+           if (DECinfo%lofex%conv) exit lofex_macro
+
         end do lofex_macro
+
         ! did the lofex optimization converged for the current state
         conv(iexc) = DECinfo%lofex%conv
 
