@@ -1939,6 +1939,7 @@ IF ((matrix_type .EQ. mtype_unres_dense).AND.SETTING%SCHEME%FMM) &
   & call lsquit('Not allowed combination in II_get_regular_df_coulomb_mat. FMM and unrestricted',-1)
 
 do Idmat=1,ndmat
+   call LSTIMER('START',TSTART,TEND,LUPRI)
    ndmattmp = 1
    call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
    IF(nbast.NE.nbasis)THEN

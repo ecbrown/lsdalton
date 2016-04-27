@@ -137,12 +137,12 @@ call ls_mpibcast(EARLYBACKGROUNDBUFFER,infpar%master,infpar%lg_comm)
 call ls_mpibcast(bg_memory,infpar%master,infpar%lg_comm)
 call ls_mpibcast(MemNotInBackgroundBuffer,infpar%master,infpar%lg_comm)
 !bytes_to_alloc = int(bg_memory*1.0E+9_realk,kind=8)
-IF(DECinfo%AllocFullInfoTensorOnBG)THEN   
-   !Master uses background buffer to store AO Fock matrix
-   bytes=int((bg_memory)*1.0E+9_realk,kind=8)
-ELSE
+!IF(DECinfo%AllocFullInfoTensorOnBG)THEN   
+!   !Master uses background buffer to store AO Fock matrix
+!   bytes=int((bg_memory)*1.0E+9_realk,kind=8)
+!ELSE
    bytes=8 !Master do not use Background buffer
-ENDIF  
+!ENDIF  
 call mem_init_background_alloc(bytes,MemNotInBackgroundBuffer)
 end subroutine MPIBackGroundBufferAllocate
 #endif
