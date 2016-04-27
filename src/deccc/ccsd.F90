@@ -100,26 +100,40 @@ module ccsd_module
 contains
 
 
-
-function precondition_doubles_newarr(omega2,ppfock,qqfock,loc,bg) result(prec)
+!> divide the input (omega2) tensor by the fock matrix element differences (and
+!a frequency if given) where the input tensor has the order vvoo or vovo as
+!secified by the order argument. prec is allocated inside!
+subroutine precondition_doubles_newarr(prec,omega2,ppfock,qqfock,loc,order,freq,bg)
 
    implicit none
+   ! input tensor
    type(tensor), intent(in) :: omega2
+   ! occ occ fock and virt virt fock matrices
    type(tensor), intent(inout) :: ppfock, qqfock
+   !> is are we only using one node
    logical, intent(in) :: loc
+   !> order specification 'vvoo' or 'vovo' are the only allowed values
+   character(4), intent(in) :: order
+   !> optional frequency input for preconditioning
+   real(realk), intent(in), optional :: freq
+   !> allocate tensor prec on background buffer
    logical, intent(in), optional :: bg
-   type(tensor) :: prec
+
+   !> the preconditioned tensor
+   type(tensor), intent(inout) :: prec
+
+   !> internal variables
    integer, dimension(4) :: dims
    integer :: a,i,b,j, no, nv
    real(realk) :: time_prec
-   real(realk), pointer :: h(:), p(:,:,:,:), r(:,:,:,:), o(:,:), v(:,:)
+   real(realk), pointer :: h(:), ho(:), hv(:), p(:,:,:,:), r(:,:,:,:), o(:,:), v(:,:)
 
    call time_start_phase(PHASE_WORK, twall = time_prec)
-   if(tensor_get_mode(omega2)/=4.or.tensor_get_mode(ppfock)/=2.or.tensor_get_mode(qqfock)/=2)then
-      call lsquit("ERROR(precondition_doubles_newarr):wrong number of modes&
-         & for this operation",DECinfo%output)
+   if(tensor_get_mode(omega2)/=4)then
+      call lsquit("ERROR(precondition_doubles_newarr): wrong mode of omega2",DECinfo%output)
    endif
 
+   ! This works for both vvoo and vovo but not any other disitribution
    dims = tensor_get_dims(omega2)
    nv = dims(1)
    no = dims(4)
@@ -130,40 +144,192 @@ function precondition_doubles_newarr(omega2,ppfock,qqfock,loc,bg) result(prec)
          call lsquit("ERROR(precondition_doubles_newarr): if loc, all tensors must be dense",DECinfo%output)
       endif
 
-      call tensor_init(prec,dims,bg=bg)
+      if(.not. tensor_is_initialized(prec)) call tensor_init(prec,dims,bg=bg)
 
       ! Get the pointers to the chunks of data in the tensors
-      h => tensor_get_data_ptr(omega2)
-      r(1:nv,1:nv,1:no,1:no) => h
-      h => tensor_get_data_ptr(prec)
-      p(1:nv,1:nv,1:no,1:no) => h
-      h => tensor_get_data_ptr(ppfock)
-      o(1:no,1:no) => h
-      h => tensor_get_data_ptr(qqfock)
-      v(1:nv,1:nv) => h
+      ho => tensor_get_data_ptr(ppfock)
+      hv => tensor_get_data_ptr(qqfock)
+      select case(order)
+      case('vvoo')
+         h => tensor_get_data_ptr(omega2)
+         r(1:nv,1:nv,1:no,1:no) => h
+         h => tensor_get_data_ptr(prec)
+         p(1:nv,1:nv,1:no,1:no) => h
+
+         if(tensor_get_mode(ppfock) == 2.and.tensor_get_mode(qqfock)==2)then
+
+            o(1:no,1:no) => ho
+            v(1:nv,1:nv) => hv
 
 
-      !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,r,o,v) &
-      !$OMP PRIVATE(i,j,a,b) SCHEDULE(STATIC)
-      do j=1,no
-         do i=1,no
-            do b=1,nv
-               do a=1,nv
+            if(present(freq))then
+               !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,r,o,v,freq) &
+               !$OMP PRIVATE(i,j,a,b) SCHEDULE(STATIC)
+               do j=1,no
+                  do i=1,no
+                     do b=1,nv
+                        do a=1,nv
 
-                  p(a,b,i,j) = r(a,b,i,j) /  ( o(i,i) - v(a,a) +  o(j,j) - v(b,b) )
+                           p(a,b,i,j) = r(a,b,i,j) /  ( o(i,i) - v(a,a) +  o(j,j) - v(b,b) + freq)
 
+                        end do
+                     end do
+                  end do
                end do
-            end do
-         end do
-      end do
-      !$OMP END PARALLEL DO
+               !$OMP END PARALLEL DO
+            else
+               !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,r,o,v) &
+               !$OMP PRIVATE(i,j,a,b) SCHEDULE(STATIC)
+               do j=1,no
+                  do i=1,no
+                     do b=1,nv
+                        do a=1,nv
+
+                           p(a,b,i,j) = r(a,b,i,j) /  ( o(i,i) - v(a,a) +  o(j,j) - v(b,b) )
+
+                        end do
+                     end do
+                  end do
+               end do
+               !$OMP END PARALLEL DO
+            endif
+
+         else if(tensor_get_mode(ppfock) == 1.and.tensor_get_mode(qqfock)==1)then
+
+            if(present(freq))then
+               !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,r,ho,hv,freq) &
+               !$OMP PRIVATE(i,j,a,b) SCHEDULE(STATIC)
+               do j=1,no
+                  do i=1,no
+                     do b=1,nv
+                        do a=1,nv
+
+                           p(a,b,i,j) = r(a,b,i,j) /  ( ho(i) - hv(a) +  ho(j) - hv(b) + freq)
+
+                        end do
+                     end do
+                  end do
+               end do
+               !$OMP END PARALLEL DO
+            else
+               !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,r,ho,hv) &
+               !$OMP PRIVATE(i,j,a,b) SCHEDULE(STATIC)
+               do j=1,no
+                  do i=1,no
+                     do b=1,nv
+                        do a=1,nv
+
+                           p(a,b,i,j) = r(a,b,i,j) /  ( ho(i) - hv(a) +  ho(j) - hv(b) )
+
+                        end do
+                     end do
+                  end do
+               end do
+               !$OMP END PARALLEL DO
+            endif
+
+         else
+            call lsquit("ERROR(precondition_doubles_newarr):wrong number of modes&
+               & in pp or qqfock vvoo",DECinfo%output)
+
+         endif
+      case('vovo')
+         h => tensor_get_data_ptr(omega2)
+         r(1:nv,1:no,1:nv,1:no) => h
+         h => tensor_get_data_ptr(prec)
+         p(1:nv,1:no,1:nv,1:no) => h
+
+         if(tensor_get_mode(ppfock) == 2.and.tensor_get_mode(qqfock)==2)then
+
+            o(1:no,1:no) => ho
+            v(1:nv,1:nv) => hv
+
+
+            if(present(freq))then
+               !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,r,o,v,freq) &
+               !$OMP PRIVATE(i,j,a,b) SCHEDULE(STATIC)
+               do j=1,no
+                  do b=1,nv
+                     do i=1,no
+                        do a=1,nv
+
+                           p(a,i,b,j) = r(a,i,b,j) /  ( o(i,i) - v(a,a) +  o(j,j) - v(b,b) + freq)
+
+                        end do
+                     end do
+                  end do
+               end do
+               !$OMP END PARALLEL DO
+            else
+               !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,r,o,v) &
+               !$OMP PRIVATE(i,j,a,b) SCHEDULE(STATIC)
+               do j=1,no
+                  do b=1,nv
+                     do i=1,no
+                        do a=1,nv
+
+                           p(a,i,b,j) = r(a,i,b,j) /  ( o(i,i) - v(a,a) +  o(j,j) - v(b,b) )
+
+                        end do
+                     end do
+                  end do
+               end do
+               !$OMP END PARALLEL DO
+            endif
+
+         else if(tensor_get_mode(ppfock) == 1.and.tensor_get_mode(qqfock)==1)then
+
+            if(present(freq))then
+               !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,r,ho,hv,freq) &
+               !$OMP PRIVATE(i,j,a,b) SCHEDULE(STATIC)
+               do j=1,no
+                  do b=1,nv
+                     do i=1,no
+                        do a=1,nv
+
+                           p(a,i,b,j) = r(a,i,b,j) /  ( ho(i) - hv(a) +  ho(j) - hv(b) + freq)
+
+                        end do
+                     end do
+                  end do
+               end do
+               !$OMP END PARALLEL DO
+            else
+               !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,r,ho,hv) &
+               !$OMP PRIVATE(i,j,a,b) SCHEDULE(STATIC)
+               do j=1,no
+                  do b=1,nv
+                     do i=1,no
+                        do a=1,nv
+
+                           p(a,i,b,j) = r(a,i,b,j) /  ( ho(i) - hv(a) +  ho(j) - hv(b) )
+
+                        end do
+                     end do
+                  end do
+               end do
+               !$OMP END PARALLEL DO
+            endif
+
+         else
+            call lsquit("ERROR(precondition_doubles_newarr):wrong number of modes&
+               & in pp or qqfock vovo",DECinfo%output)
+
+         endif
+      case default
+         call lsquit("ERROR(precondition_doubles_newarr): wrong order indentifier",DECinfo%output)
+      end select
+
 
    else
       !make sure all data is in the correct for this routine, that is omega2 is
       !TT_TiledDistributedTensor and ppfock%addr_p_arr and qqfock%addr_p_arr are associated
-      call tensor_minit(prec,dims,Ttype=TT_TiledDistributedTensor,tdim=tensor_get_tdim(omega2),&
-         &fo=tensor_get_offset(omega2),bg=bg)
-      call precondition_doubles_parallel(omega2,ppfock,qqfock,prec)
+      if(.not. tensor_is_initialized(prec))then
+         call tensor_minit(prec,dims,Ttype=TT_TiledDistributedTensor,tdim=tensor_get_tdim(omega2),&
+            &fo=tensor_get_offset(omega2),bg=bg)
+      endif
+
+      call precondition_doubles_parallel(omega2,ppfock,qqfock,prec,order,freq=freq)
 
    endif
 
@@ -173,18 +339,18 @@ function precondition_doubles_newarr(omega2,ppfock,qqfock,loc,bg) result(prec)
    else
       call time_start_phase(PHASE_WORK)
    endif
-end function precondition_doubles_newarr
+end subroutine precondition_doubles_newarr
 
 
 !> \brief Preconditioning of doubles residual interface
 !> \author Kasper Kristensen
 !> \date October 2010
-function precondition_doubles_oldarr(omega2,ppfock,qqfock) result(prec)
+subroutine precondition_doubles_oldarr(prec,omega2,ppfock,qqfock)
 
    implicit none
    type(array4), intent(in) :: omega2
    type(array2), intent(in) :: ppfock, qqfock
-   type(array4) :: prec
+   type(array4), intent(inout) :: prec
 
    if(DECinfo%array4OnFile) then ! omega2 is written from file
       prec = precondition_doubles_file(omega2,ppfock,qqfock)
@@ -192,7 +358,7 @@ function precondition_doubles_oldarr(omega2,ppfock,qqfock) result(prec)
       prec = precondition_doubles_memory(omega2,ppfock,qqfock)
    end if
 
-end function precondition_doubles_oldarr
+end subroutine precondition_doubles_oldarr
 
 
 
