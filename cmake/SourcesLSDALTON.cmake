@@ -277,6 +277,7 @@ set(DEC_SOURCES
     src/deccc/decmpiSlave.F90
     src/deccc/ricc2.F90
     src/deccc/lofex_tools.F90
+    src/deccc/cc_response_solver.F90
     )
 set(GEOOPT_SOURCES
     src/geomopt/LSopt-input.F90

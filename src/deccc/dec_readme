@@ -103,10 +103,11 @@ Level 7
 cc_driver, cc_debug_routines
 
 Level 6
-rpa,snoop_tools,cc_response_tools
+rpa, snoop_tools, cc_response_solver
 
 Level 5
-pno_ccsd, ccsd, dec_atom, ccsdpt, mp2_gradient, f12_integrals, rif12_integrals
+pno_ccsd, ccsd, dec_atom, ccsdpt, mp2_gradient, f12_integrals, 
+rif12_integrals, cc_response_tools
 
 Level 4
 full_mp3, ricc2
