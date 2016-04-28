@@ -2109,23 +2109,25 @@ contains
       eival = 0.0e0_realk
 
 
-      ! Get start vectors and associated eigenvalues
+      ! Try reading singles starting guess from file
       ! --------------------------------------------
-      if (use_doubles) then
-         call cc_response_solver_startguess(nb,mylsitem,Co,xv,yo,Cv,subdim,no,nv,eocc,evir, &
-              & b1(1:subdim),b2(1:subdim),eival,singleex,use_doubles)
-      else
-         ! Starting guess from files not implemented for doubles
-         singleex = .true.
-         call singles_startguess_from_files(subdim,no,nv,nb,b1(1:subdim),eival,Uo,Uv,Co,Cv, &
-              & read_file,frag=frag)
-         if (.not.read_file) then
+      call singles_startguess_from_files(subdim,no,nv,nb,b1(1:subdim),eival,Uo,Uv,Co,Cv, &
+         & read_file,frag=frag)
+      singleex = read_file
+
+      ! If nothing was read then start from orbital energy diff.
+      ! --------------------------------------------------------
+      if (.not. read_file) then
+         if (use_doubles) then
+            call cc_response_solver_startguess(nb,mylsitem,Co,xv,yo,Cv,subdim,no,nv,eocc,evir, &
+               & b1(1:subdim),b2(1:subdim),eival,singleex,use_doubles)
+         else
             call singles_startguess_orbs(nb,subdim,no,nv,eocc,evir,b1(1:subdim),eival)
          end if
-         ! For lofex we use last excitation as starting guess
-         ! except for first iter where CCS/TDHF energy is used
-         if (DECinfo%do_lofex) eival(1) = DECinfo%lofex%exci
       end if
+      ! For lofex we use last excitation as starting guess
+      ! except for first iter where CCS/TDHF energy is used
+      if (DECinfo%do_lofex) eival(1) = DECinfo%lofex%exci
 
 
       ! LOFEX ONLY: read previous optimized excitation vectors
