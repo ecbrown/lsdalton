@@ -77,6 +77,12 @@ contains
     
     !> F12
     !call molecule_init_f12(molecule,mylsitem,D)
+    
+    ! try to read starting guess for excitation vector from TDSCF
+    if (DECinfo%full_molecular_cc.and.DECinfo%CCexci) then
+       call cc_response_get_tdscf_start_guess(D,C,molecule,mylsitem)
+    end if
+
 
     ! Fock, overlap, and MO coefficient matrices are now stored
     ! in Molecule, and there is no reason to store them twice.
@@ -674,6 +680,9 @@ contains
 
 
   !> \brief:  Perform CCS calculation if needed by lofex
+  !           This routine cannot be moved to lofex_tools.F90
+  !           for dependency reasons (it calls dec_main_prog_xxxx)
+  !
   !> \author: Pablo Baudin
   !> \date:   Mar. 2016
   subroutine lofex_ccs_starting_guess(nb,restart,read_hf_files,F,D,lsit,config)

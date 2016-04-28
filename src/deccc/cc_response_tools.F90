@@ -41,7 +41,7 @@ module cc_response_tools_module
   use ricc2_module
   use ccsd_left_trans
 
-  public get_ccsd_multipliers_simple, cc_response_solver
+  public :: get_ccsd_multipliers_simple, cc_response_solver
   private
 
 contains
@@ -3620,6 +3620,8 @@ contains
           read_file = .true.
 
        end if 
+
+       if (read_file) print *, "JAC: Starting guess from: ",filename
 
        call lsclose(funit,'KEEP')
 

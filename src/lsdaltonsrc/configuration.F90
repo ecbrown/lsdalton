@@ -1090,7 +1090,7 @@ subroutine DEC_meaningful_input(config)
      endif
      ! DEC and response do not go together right now...
      ! Except with LoFEx which requires NTOs from **RESPONS
-     if(config%response%tasks%doResponse .and. (.not. DECinfo%do_lofex)) then
+     if(config%response%tasks%doResponse .and. (.not. DECinfo%CCexci)) then
         call lsquit('Error in input: **DEC or **CC cannot be used together with **RESPONSE!',-1)
      end if
 

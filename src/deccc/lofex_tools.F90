@@ -5,6 +5,7 @@
 module lofex_tools
 
    use fundamental
+   use lsparameters
    use precision
    use typedeftype
    use dec_typedef_module
@@ -18,11 +19,13 @@ module lofex_tools
    use plt_driver_module
    use optimlocMOD, only: optimloc
    use tensor_interface_module
+   use IntegralInterfaceMOD
 
    ! DEC DEPENDENCIES (within deccc directory) 
    ! *****************************************
    use dec_fragment_utils
 
+   public :: cc_response_get_tdscf_start_guess
    public :: lofex_get_starting_guess
    public :: lofex_transform_previous_roots
    public :: lofex_generate_mixed_orbital_space
@@ -35,6 +38,76 @@ module lofex_tools
    private
 
 contains
+
+   !> \brief:  Read TDSCF excitation vectors from disk in AO basis,
+   !           transform to MO basis and put on disk for starting guess.
+   !
+   !> \author: Pablo Baudin
+   !> \date:   Apr. 2016
+   subroutine cc_response_get_tdscf_start_guess(D,C,mol,lsit)
+
+      implicit none
+
+      !> HF density matrix 
+      type(matrix),intent(in) :: D
+      !> MO coefficients 
+      type(matrix),intent(in) :: C
+      !> full molecule info
+      type(fullmolecule), intent(in) :: mol
+      !> LS item info
+      type(lsitem), intent(inout) :: lsit
+
+      ! local variables
+      type(matrix) :: S, vector
+      real(realk) :: energy
+      integer :: nb, no, nv, nexc, funit, ix
+      logical :: file_exists
+      character(40) :: filename
+
+      ! check that scf_rsp_eigenvecs_ao.restart file is on disk
+      ! -------------------------------------------------------
+      inquire(file="scf_rsp_eigenvecs_ao.restart",exist=file_exists)
+      if (.not.file_exists) return
+
+
+      ! get dimensions
+      nb = mol%nbasis
+      no = mol%nocc
+      nv = mol%nvirt
+
+      ! get AO overlap
+      call mat_init(S,nb,nb)
+      call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%setting,&
+         & S%elms,nb,nb,AORdefault,AORdefault)
+
+      nexc = DECinfo%ccresp%nexcit
+
+
+      ! write MO vectors to disk
+      ! ------------------------
+      funit = -1
+      filename = "cc_rsp_eigenvecs_mo.restart"
+      call lsopen(funit,filename,'unknown','unformatted')
+      rewind(funit)
+      write(funit) int(nexc,kind=long) ! number of vectors
+      call mat_init(vector,nv,no) 
+
+      ! loop over roots
+      do ix=1,nexc
+
+         ! get MO vector from AO vector on disk
+         call lofex_get_MO_excitation_vector(nb,no,nv,D,S,C,ix,2,vector,energy)
+         write(funit) int(ix,kind=long) ! State corresponding to vector
+         write(funit) energy ! excitation energy 
+         call mat_write_to_disk(funit,vector)
+      end do
+      call lsclose(funit,'KEEP')
+
+      call mat_free(vector)
+      call mat_free(S)
+
+   end subroutine cc_response_get_tdscf_start_guess
+
 
    !> \brief:  Read TDSCF or CC excitation vectors from disk in AO basis and
    !           transform to MO basis. Only the vector corresponding to transition 
