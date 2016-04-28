@@ -240,8 +240,8 @@ contains
       type(lsitem), intent(inout) :: lsit
 
       ! Local variables
-      real(realk), pointer :: optwrk(:), Uocc(:,:), Vvir(:,:)
-      type(matrix) :: tempm1, eivec, CMO, vector, newvec
+      real(realk), pointer :: optwrk(:), Uocc(:,:), Uvir(:,:)
+      type(matrix) :: tempm1, eivec, CMO, vector
       type(pltinfo) :: myplt
 
       integer :: nval, i, a, k, q, funit
@@ -285,14 +285,14 @@ contains
       ! ----------------------------------
       call mem_alloc(optwrk,1)
       call mem_alloc(Uocc,nval,nval)
-      call mem_alloc(Vvir,nv,nv)
+      call mem_alloc(Uvir,nv,nv)
       nsv= min(nval,nv)
       call mem_alloc(sv,nsv)
-      call dgesvd('A','A',nv,nval,vector%elms,nv,SV,Vvir,nv,Uocc,nval,optwrk,-1,INFO)
+      call dgesvd('A','A',nv,nval,vector%elms,nv,SV,Uvir,nv,Uocc,nval,optwrk,-1,INFO)
       lwork = optwrk(1)
       call mem_dealloc(optwrk)
       call mem_alloc(optwrk,lwork)
-      call dgesvd('A','A',nv,nval,vector%elms,nv,SV,Vvir,nv,Uocc,nval,optwrk,lwork,INFO)
+      call dgesvd('A','A',nv,nval,vector%elms,nv,SV,Uvir,nv,Uocc,nval,optwrk,lwork,INFO)
       call mem_dealloc(optwrk)
       call mat_free(vector)
 
@@ -311,20 +311,21 @@ contains
       ! The core part is canonical
       NTO%elms(1:nc*nb) = CMO%elms(1:nc*nb)
 
-      ! The valence part: sum_i C_[alpha,i] U_[j,i]
+      ! Uocc is in fact Uocc^T !!!
+      ! The valence part: sum_i CMO_[alpha,i] Uocc_[j,i]
       i = 1 + nb*nc
       a = nb*no
-      call dgemm('n','n',nb,nval,nval,1.0E0_realk,CMO%elms(i:a),nb, &
+      call dgemm('n','t',nb,nval,nval,1.0E0_realk,CMO%elms(i:a),nb, &
          & Uocc,nval,0.0E0_realk,NTO%elms(i:a),nb)
 
-      ! The virtual part: sum_a C_[alpha,a] V_[a,b]
+      ! The virtual part: sum_a CMO_[alpha,a] Uvir_[a,b]
       i = 1 + nb*no
       a = nb*(no+nv)
-      call dgemm('n','t',nb,nv,nv,1.0E0_realk,CMO%elms(i:a),nb, &
-         & Vvir,nv,0.0E0_realk,NTO%elms(i:a),nb)
+      call dgemm('n','n',nb,nv,nv,1.0E0_realk,CMO%elms(i:a),nb, &
+         & Uvir,nv,0.0E0_realk,NTO%elms(i:a),nb)
 
       call mem_dealloc(Uocc)
-      call mem_dealloc(Vvir)
+      call mem_dealloc(Uvir)
       call mat_free(CMO)
 
 
