@@ -50,6 +50,8 @@ O                  7.134485    0.659897   -3.942496
 cat > LSDALTON_INCREM_csr.dal <<'%EOF%'
 **GENERAL
 .CSR
+.ZERO
+1.d-10
 **INTEGRALS
 .RUNMM
 .THRESH

@@ -6,9 +6,6 @@
 
 module dec_main_mod
 
-#define version 0
-#define subversion 2
-
   use fundamental
   use precision
   use lstiming!,only: lstimer
@@ -24,6 +21,7 @@ module dec_main_mod
   use configurationType
   use optimlocMOD, only: optimloc
   use TYPEDEF, only: count_ncore
+  use background_buffer_module
 
   !> F12routines
   !use f12_routines_module
@@ -96,6 +94,10 @@ contains
     ! Delete molecule structure
     call molecule_finalize(molecule,.true.)
 
+    ! Deallocate BackGround Buffer
+    IF(mem_is_background_buf_init())THEN
+       call mem_free_background_alloc()
+    ENDIF
 
   end subroutine dec_main_prog_input
 
@@ -144,7 +146,13 @@ contains
      
     ! Delete molecule structure and density
     call molecule_finalize(molecule,.true.)
-    call mat_free(D)
+    IF(.NOT.DECinfo%NoDensity)THEN
+       call mat_free(D)
+    ENDIF
+    ! Deallocate BackGround Buffer
+    IF(mem_is_background_buf_init())THEN
+       call mem_free_background_alloc()
+    ENDIF
 
   end subroutine dec_main_prog_file
 
@@ -166,7 +174,6 @@ contains
     type(matrix),intent(in) :: D
     !> Energy (maybe HF energy as input, CC energy as output) 
     real(realk),intent(inout) :: E
-    character(len=10) :: program_version
     character(len=50) :: MyHostname
     integer, dimension(8) :: values
     real(realk) :: tcpu1, twall1, tcpu2, twall2, EHF,Ecorr,Eerr,ES2
@@ -178,19 +185,19 @@ contains
     ! Set DEC memory
     call get_memory_for_dec_calculation()
 
-    if(.not. DECinfo%full_molecular_cc) then
-       write(program_version,'("v:",i2,".",i2.2)') version,subversion
        ! =============================================================
        ! Main program 
        ! =============================================================
        write(DECinfo%output,*) 
        write(DECinfo%output,*)
        write(DECinfo%output,'(4X,a)') '============================================================================='
-       write(DECinfo%output,'(4X,a,a)') &
-            '             -- Divide, Expand & Consolidate Coupled-Cluster -- ',program_version
+       if(DECinfo%full_molecular_cc) then
+          write(DECinfo%output,'(4X,a)') '     -- Full molecular Coupled-Cluster calculation -- '
+       else
+          write(DECinfo%output,'(4X,a)') '     -- Divide, Expand & Consolidate Coupled-Cluster calculation -- '
+       end if
        write(DECinfo%output,'(4X,a)') '============================================================================='
        write(DECinfo%output,*)
-    end if
 
     if(DECinfo%use_canonical) then
        write(DECinfo%output,'(4X,A)') 'Using canonical orbitals as requested in input!'
@@ -238,12 +245,10 @@ contains
     
     if(DECinfo%full_molecular_cc) then
        ! -- Call full molecular CC
-       write(DECinfo%output,'(/,4X,a,/)') 'Full molecular calculation is carried out...'
        call full_driver(molecule,mylsitem,D,EHF,Ecorr)
        ! --
     else
        ! -- Initialize DEC driver for energy calculation
-       write(DECinfo%output,'(/,4X,a,/)') 'DEC calculation is carried out...'
        call DEC_wrapper(molecule,mylsitem,D,EHF,Ecorr,molgrad,Eerr)
        ! --
     end if

@@ -5649,6 +5649,7 @@ Dascreen_thrlog = setting%scheme%dascreen_thrlog
 setting%scheme%dascreen_thrlog = setting%scheme%lsdascreen_thrlog
 
 IF (SETTING%SCHEME%DENSFIT) THEN
+   call LSTIMER('START',TS,TE,LUPRI)
    Oper = CoulombOperator
    IF(SETTING%SCHEME%OVERLAP_DF_J) Oper = OverlapOperator
    IF(present(InOperator))THEN

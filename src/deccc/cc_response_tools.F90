@@ -18,7 +18,9 @@ module cc_response_tools_module
   use lsparameters
   use memory_handling
   use files
+  use ccsd_module, only: precondition_doubles
 #ifdef VAR_MPI
+  use infpar_module
   use lsmpi_type
   use lsmpi_OneSided
 #endif
@@ -2987,7 +2989,14 @@ contains
       logical, intent(in) :: use_doubles
       integer :: i,j,a,b
       real(realk) :: Aelm
+      type(tensor) :: oof, vvf
 
+      logical :: local
+
+      local = .true.
+#ifdef VAR_MPI
+      local = (infpar%lg_nodtot==1)
+#endif
       ! Singles preconditioning
       do i=1,nocc
          do a=1,nvirt
@@ -3002,20 +3011,24 @@ contains
 
       if (use_doubles) then
          ! Doubles preconditioning
-         do j=1,nocc
-            do b=1,nvirt
-               do i=1,nocc
-                  do a=1,nvirt
-                     Aelm = evir(a) + evir(b) - eocc(i) - eocc(j)
-                     if(abs(Aelm-lambda)<1.0e-10) then 
-                        print *, 'a,i,b,j,A,lambda',a,i,b,j,Aelm,lambda
-                        call lsquit('doubles: unstable Jacobian residual',-1) 
-                     end if
-                     call tensor_set_elm(zeta2,[a,i,b,j],tensor_get_elm(q2,[a,i,b,j])/(lambda-Aelm))
-                  end do
-               end do
-            end do
-         end do
+         call tensor_assoc(oof,eocc,[nocc],label='jac oof'); call tensor_assoc(vvf,evir,[nvirt],label='jac vvf')
+         call precondition_doubles(zeta2,q2,oof,vvf,local,'vovo',freq=lambda)
+         call tensor_deassoc(oof); call tensor_deassoc(vvf)
+
+         !do j=1,nocc
+         !   do b=1,nvirt
+         !      do i=1,nocc
+         !         do a=1,nvirt
+         !            Aelm = evir(a) + evir(b) - eocc(i) - eocc(j)
+         !            if(abs(Aelm-lambda)<1.0e-10) then 
+         !               print *, 'a,i,b,j,A,lambda',a,i,b,j,Aelm,lambda
+         !               call lsquit('doubles: unstable Jacobian residual',-1) 
+         !            end if
+         !            call tensor_set_elm(zeta2,[a,i,b,j],tensor_get_elm(q2,[a,i,b,j])/(lambda-Aelm))
+         !         end do
+         !      end do
+         !   end do
+         !end do
       end if
 
     end subroutine precondition_jacobian_residual

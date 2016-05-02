@@ -35,19 +35,26 @@ type infpar_struct
 
   !> Are there more local jobs?
   logical :: lg_morejobs
+  logical :: mpimemdebug
+  integer(kind=8) :: pagesize
+  integer(kind=8) :: hugepagesize
 end type infpar_struct
 
 type(infpar_struct) :: infpar
 !> specifies if mpi_init should be called in lsmpi_init
 logical, save :: call_mpi_init = .true.
 private
-public :: call_mpi_init,infpar,infpar_struct
+public :: call_mpi_init,infpar,infpar_struct, init_infpar
 
 #endif
 contains
 
-!Added to avoid "has no symbols" linking warning
-subroutine infpar_module_void()
-end subroutine infpar_module_void
+subroutine init_infpar()
+#ifdef VAR_MPI
+  infpar%pagesize = 4096 !basic page size in bytes (default is 4K)
+  infpar%hugepagesize = 2097152 !huge page size in bytes (defaults to 2M)
+  infpar%mpimemdebug = .FALSE.
+#endif
+end subroutine init_infpar
 
 end module infpar_module
