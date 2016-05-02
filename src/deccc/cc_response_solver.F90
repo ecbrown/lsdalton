@@ -254,7 +254,6 @@ contains
       call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
 
       ! get orbital energies
-      ! --------------------
       call mem_alloc(eocc,no)
       call mem_alloc(evir,nv)
       do ii = 1, no; eocc(ii) = tensor_get_elm(foo,[ii,ii]); enddo
@@ -318,7 +317,7 @@ contains
 
       ! set eival arrays to include all trial frequencies
       call mem_alloc(eival,subdim)
-      call mem_alloc(singleex,subdim)
+      call mem_alloc(singleex,subdim) ! Not used anymore
       call mem_alloc(singlescomp,nexc)
       eival = 0.0e0_realk
 
@@ -356,17 +355,19 @@ contains
       if (non_linear) then
          call non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
             & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
-            & eival,ccmodel,mylsitem,use_doubles,singleex,pl)
+            & eival,ccmodel,mylsitem,use_doubles,pl)
       else
          call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,Co,Cv,xv,yo, &
             & eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,eival,ccmodel,mylsitem, &
-            & use_doubles,singleex,pl+1,iter,non_linear=non_linear,singlescomp=singlescomp)
+            & use_doubles,pl+1,iter,non_linear=non_linear,singlescomp=singlescomp)
       end if
 
 
-      ! compute overlap of optimized vector with CCS/TDHF vector for lofex
+      ! LOFEX ONLY (finalization)
+      ! -------------------------
       if (DECinfo%do_lofex) then
-         ! Set reference excitation energy (or optimized for next iter)
+         ! compute overlap of optimized vector with CCS/TDHF vector for lofex
+         ! and set reference excitation energy (or optimized for next iter)
          DECinfo%lofex%exci = eival(1)
          call mem_alloc(dummy,nexc)
          call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),dummy,Uo,Uv,Co,Cv, &
@@ -423,26 +424,30 @@ contains
       call tensor_free(Uv)
 
 
+      ! write singles eigenvectors to disk for restart
+      ! ----------------------------------------------
       if (DECinfo%ccresp%save_vectors) then
-         ! write singles eigenvectors to disk 
-         ! ----------------------------------
          call cc_write_singles_vector(bopt1(1:nexc),nexc,eival(1:nexc),frag,mol)
       end if
 
 
+      ! Free info
+      ! ---------
       do i=1,nexc
          call tensor_free(bopt1(i))
       end do
-
       do i=1,subdim
          call tensor_free(b1(i))
          if (use_doubles) then
             call tensor_free(b2(i))
          end if
       end do
-
-      call mem_dealloc(bopt1)
       call mem_dealloc(b1)
+      call mem_dealloc(bopt1)
+      if (use_doubles) then
+         call mem_dealloc(b2)
+         call tensor_free(bopt2)
+      end if
 
       call mem_dealloc(eival)
       call mem_dealloc(eocc)
@@ -454,10 +459,6 @@ contains
       call tensor_free(t1fock)
       call tensor_free(Co)
       call tensor_free(Cv)
-      if (use_doubles) then
-         call mem_dealloc(b2)
-         call tensor_free(bopt2)
-      end if
 
       if (pl>1) then
          tlabel = "JAC-TIME: Finalization"
@@ -476,7 +477,7 @@ contains
    !> \date   Nov. 2015
    subroutine non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
          & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
-         & eival,ccmodel,mylsitem,use_doubles,singleex,pl)
+         & eival,ccmodel,mylsitem,use_doubles,pl)
 
       implicit none
 
@@ -515,8 +516,6 @@ contains
       type(lsitem), intent(inout) :: MyLsItem
       !> Does ccmodel use doubles?
       logical, intent(in) :: use_doubles
-      !> part of singles in excitation vector
-      logical, intent(in) :: singleex(subdim)
       !> print level
       integer, intent(in) :: pl
 
@@ -568,8 +567,7 @@ contains
             ! ---------------------------------------
             call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
                & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
-               & eival,ccmodel,mylsitem,use_doubles,singleex,pl,microiter, &
-               & non_linear=.true.,Refx=Refx)
+               & eival,ccmodel,mylsitem,use_doubles,pl,microiter,non_linear=.true.,Refx=Refx)
 
             ! check convergence
             ! -----------------
@@ -617,9 +615,9 @@ contains
    ! Notation and implementation is exactly like p. 91 of J. Comp. Phys. 17, 87 (1975), 
    ! except that we may solve for more than one eigenvalue at the same time.
    ! Also the convergence check is different and simply based on the residual.
-   subroutine standard_davidson_ccsolver(nb,no,nv,maxnumeival,k,M,Co,Cv,xv,yo,eocc,evir, &
+   subroutine standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,M,Co,Cv,xv,yo,eocc,evir, &
          & t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,eival,ccmodel,mylsitem,use_doubles, &
-         & singleex,pl,iter,non_linear,singlescomp,refX)
+         & pl,iter,non_linear,singlescomp,refX)
 
       implicit none
 
@@ -628,7 +626,7 @@ contains
       !> Max size of subspace
       integer, intent(in) :: maxnumeival
       !> Number of requested excitation energies
-      integer, intent(in) :: k
+      integer, intent(in) :: nexc
       !> Size of davidson subspace
       integer, intent(inout) :: M
       !> (pseudo)-canonical MO coefficients
@@ -648,7 +646,7 @@ contains
       type(tensor),intent(inout) :: iajb
       !> Singles and doubles trial and optimized vectors
       type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
-      type(tensor),intent(inout) :: bopt1(k), bopt2
+      type(tensor),intent(inout) :: bopt1(nexc), bopt2
       !> (lofex only), optimized excitation vector from previous iterations
       type(tensor), intent(in) :: b1_prev(:)
       !> Guess (in) and optimized (out) excitation energies
@@ -659,8 +657,6 @@ contains
       type(lsitem), intent(inout) :: MyLsItem
       !> Does ccmodel use doubles?
       logical, intent(in) :: use_doubles
-      !> part of singles in excitation vector
-      logical, intent(in) :: singleex(M)
       !> print level
       integer, intent(in) :: pl
       !> number of davidson iteration (out)
@@ -668,7 +664,7 @@ contains
       !> non linear eigenvalue problem?
       logical, intent(in) :: non_linear
       !> part of singles in excitation vector
-      real(realk), intent(inout), optional :: singlescomp(k)
+      real(realk), intent(inout), optional :: singlescomp(nexc)
       !> Reference excitation energy for effective Jacobian only
       real(realk), intent(in), optional :: RefX
 
@@ -762,8 +758,8 @@ contains
          call tensor_minit(q2,[nv,no,nv,no],local=local, Ttype=type2, tdim=[vs,os,vs,os], bg=bg)
          call tensor_minit(zeta2,[nv,no,nv,no],local=local, Ttype=type2, tdim=[vs,os,vs,os], bg=bg )
       end if
-      call mem_alloc(res,k)
-      call mem_alloc(conv,k)
+      call mem_alloc(res,nexc)
+      call mem_alloc(conv,nexc)
       conv=.false.
       allconv=.false.
 
@@ -799,18 +795,14 @@ contains
          write(DECinfo%output,'(1X,a)') 'JAC        Information for Jacobian eigenvalue solver       '
          write(DECinfo%output,'(1X,a)') 'JAC        ------------------------------------------       '
          write(DECinfo%output,'(1X,a)') 'JAC '
-         write(DECinfo%output,*) 'JAC Number of eigenvalues      ',k
+         write(DECinfo%output,*) 'JAC Number of eigenvalues      ',nexc
          write(DECinfo%output,*) 'JAC Initial subspace dimension ',M
          write(DECinfo%output,*) 'JAC Maximum subspace dimension ',maxnumeival
          write(DECinfo%output,'(1X,a)') 'JAC '
          write(DECinfo%output,'(1X,a)') 'JAC Start guess for eigenvalues'
          write(DECinfo%output,'(1X,a)') 'JAC ---------------------------'
-         do i=1,k
-            if(singleex(i)) then
-               write(DECinfo%output,'(1X,a,i7,g20.10,1X,a)') 'JAC ',i,lambdaREAL(i), '  (singles ex.)'
-            else
-               write(DECinfo%output,'(1X,a,i7,g20.10,1X,a)') 'JAC ',i,lambdaREAL(i), '  (doubles ex.)'
-            end if
+         do i=1,nexc
+            write(DECinfo%output,'(1X,a,i7,g20.10)') 'JAC ',i,lambdaREAL(i)
          end do
          write(DECinfo%output,'(1X,a)') 'JAC '
          write(DECinfo%output,'(1X,a)') 'JAC ********************************************************'
@@ -921,7 +913,7 @@ contains
          call mem_dealloc(Ar)
 
          ! Any imaginary eigenvalue component? Print a warning if this is the case.
-         call cc_eigenvalue_check(k,M,lambdaREAL,lambdaIMAG)
+         call cc_eigenvalue_check(nexc,M,lambdaREAL,lambdaIMAG)
 
 
          ! NOTE: In general, for the Jacobian A we have:
@@ -945,8 +937,7 @@ contains
          call mem_dealloc(alphaL)
 
 
-         ! Subspace didn't increase probably because linear dependencies
-         ! (quiting)
+         ! Subspace didn't increase probably because of linear dependencies
          if (Mold==M) exit SolverLoop
          ! Save current subspace dimension
          Mold = M
@@ -991,7 +982,7 @@ contains
                oldtarg = newtarg
             end if
          else
-            bopt: do p=1,k
+            bopt: do p=1,nexc
 
                call tensor_zero(bopt1(p))
                ! bopt = sum_i^M alpha(i,p) b(i) 
@@ -1007,14 +998,14 @@ contains
 
          ! Residual, preconditioning and new trial vectors
          ! -----------------------------------------------
-         ! Note. Here we check for k residuals (p=1,k), while in J. Comp. Phys. 17, 87 (1975)
-         ! only the k'th eigenvalue is considered.
-         ExcitationEnergyLoop: do p=1,k
+         ! Note. Here we check for nexc residuals (p=1,nexc), while in J. Comp. Phys. 17, 87 (1975)
+         ! only the nexc'th eigenvalue is considered.
+         ExcitationEnergyLoop: do p=1,nexc
 
 
             ! for lofex compute residual and new directions only for
             ! the target eigenvalue (newtarg). But index p is still used 
-            ! for quantities of dimension k (i.e. one for lofex)
+            ! for quantities of dimension nexc (i.e. one for lofex)
             idx = p
             if (DECinfo%do_lofex.and.DECinfo%lofex%track_roots) idx = newtarg
 
@@ -1086,15 +1077,13 @@ contains
             else
                ! Update M
                M=M+1
-               !FIXME: implement restart with optimal vectors
-               if (M>maxnumeival) call lsquit("cc_eigenvalue_solver:: Jacobian dim &
-                  &dimension is too large",DECinfo%output)
             end if
 
             ! Sanity check for dimensions
-            if(M > maxnumeival) then
-               call lsquit('cc_eigenvalue_solver: M is too large! Not possible to &
-               &extend subspace!',DECinfo%output)
+            if (M > maxnumeival) then
+               ! restart Davidson from last optimal vectors 
+               M=M-1
+               exit ExcitationEnergyLoop
             end if
 
             ! Preconditioning
