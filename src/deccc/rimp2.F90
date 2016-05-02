@@ -4849,7 +4849,9 @@ subroutine PerformAuxReduction(MyFragment)
          ELSE
             call dgemm('N','N',M,N,K,1.0E0_realk,Calpha,M,UoccEOST,K,0.0E0_realk,Calpha2,M)
          ENDIF
-
+         IF(DECinfo%OnlyOccPart)THEN
+            !$acc exit data delete(Calpha) if(UseGPU)
+         ENDIF
          DO I=1,noccOut
             offsetO = 1+(I-1)*NBA*nvirt
             offsetO2 = I*NBA*nvirt
@@ -4926,7 +4928,13 @@ subroutine PerformAuxReduction(MyFragment)
          ENDIF
          !Ctmp(alpha,a,I,l) = TauVirt(A,l)*Calpha(alpha,A,I)*UvirtEOST(A,a)
          !Ctmp2(alpha,a,i,l) = TauOcc(I,l)*Ctmp(alpha,a,I,l)*U(I,i)
-         !$acc enter data create(Ctmp,Ctmp2,TauVirtU,TauOccU) if(UseGPU)
+         IF(DECinfo%OnlyVirtPart)THEN 
+            !also copy Calpha
+            !$acc enter data create(Ctmp,Ctmp2,TauVirtU,TauOccU) copyin(Calpha) if(UseGPU)
+         ELSE
+            !Calpha was copied as part of the Occ partitioning 
+            !$acc enter data create(Ctmp,Ctmp2,TauVirtU,TauOccU) if(UseGPU)
+         ENDIF
          do l=1,nLaplace
             !A. TauVirtU(A,a) = TauVirt(A,l)*UvirtEOST(A,a)
             call BuildTauU(nvirt,nvirtOut,nLaplace,TauVirtU,TauVirt,UvirtEOST,l,UseGPU)
