@@ -74,21 +74,17 @@ contains
     ! Get informations about full molecule
     ! ************************************
     call molecule_init_from_inputs(Molecule,mylsitem,F,C,D)
-    
-    !> F12
-    !call molecule_init_f12(molecule,mylsitem,D)
-    
-    ! try to read starting guess for excitation vector from TDSCF
-    if (DECinfo%full_molecular_cc.and.DECinfo%CCexci) then
-       call cc_response_get_tdscf_start_guess(D,C,molecule,mylsitem)
-    end if
-
 
     ! Fock, overlap, and MO coefficient matrices are now stored
     ! in Molecule, and there is no reason to store them twice.
     ! So we delete them now and reset them at the end.
     call mat_free(F)
     call mat_free(C)
+
+    ! try to read starting guess for excitation vector from TDSCF
+    if (DECinfo%full_molecular_cc.and.DECinfo%CCexci) then
+       call cc_response_get_tdscf_start_guess(D,molecule,mylsitem)
+    end if
     
     call dec_main_prog(MyLsitem,config,molecule,D,E)
 
@@ -144,6 +140,11 @@ contains
  
     !> F12
     !call molecule_init_f12(molecule,mylsitem,D)
+
+    ! try to read starting guess for excitation vector from TDSCF
+    if (DECinfo%full_molecular_cc.and.DECinfo%CCexci) then
+       call cc_response_get_tdscf_start_guess(D,molecule,mylsitem)
+    end if
        
     ! Main DEC program
     call dec_main_prog(MyLsitem,config,molecule,D,E)

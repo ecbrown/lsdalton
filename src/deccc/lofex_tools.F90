@@ -44,22 +44,21 @@ contains
    !
    !> \author: Pablo Baudin
    !> \date:   Apr. 2016
-   subroutine cc_response_get_tdscf_start_guess(D,C,mol,lsit)
+   subroutine cc_response_get_tdscf_start_guess(D,mol,lsit)
 
       implicit none
 
       !> HF density matrix 
       type(matrix),intent(in) :: D
-      !> MO coefficients 
-      type(matrix),intent(in) :: C
       !> full molecule info
-      type(fullmolecule), intent(in) :: mol
+      type(fullmolecule), intent(inout) :: mol
       !> LS item info
       type(lsitem), intent(inout) :: lsit
 
       ! local variables
-      type(matrix) :: S, vector
+      type(matrix) :: S, C, vector
       real(realk) :: energy
+      real(realk), pointer :: tmp(:,:)
       integer :: nb, no, nv, nexc, funit, ix
       logical :: file_exists
       character(40) :: filename
@@ -79,6 +78,14 @@ contains
       call mat_init(S,nb,nb)
       call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%setting,&
          & S%elms,nb,nb,AORdefault,AORdefault)
+
+      ! get Orbital coefficients
+      call mat_init(C,nb,nb)
+      call mem_alloc(tmp,nb,nb)
+      call tensor_convert(mol%Co, tmp(1:nb,1:no) )
+      call tensor_convert(mol%Cv, tmp(1:nb,no+1:no+nv) )
+      call mat_set_from_full(tmp,1.0_realk,C)
+      call mem_dealloc(tmp)
 
       nexc = DECinfo%ccresp%nexcit
 
@@ -104,6 +111,7 @@ contains
       call lsclose(funit,'KEEP')
 
       call mat_free(vector)
+      call mat_free(C)
       call mat_free(S)
 
    end subroutine cc_response_get_tdscf_start_guess
