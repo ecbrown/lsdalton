@@ -706,7 +706,7 @@ contains
      type(configItem), intent(inout) :: config
 
      integer :: funit
-     character(25) :: filename
+     character(40) :: filename
      real(realk) :: dummy
      logical :: do_ccs, exists
      type(DECsettings) :: DECinfo_copy
@@ -755,6 +755,15 @@ contains
 
         ! reset data
         DECinfo = DECinfo_copy
+
+        ! delete MO file to avoid restart issues
+        funit = -1
+        filename = "cc_rsp_eigenvecs_mo.restart"
+        inquire(file=filename,exist=exists)
+        if (exists) then
+           call lsopen(funit,filename,'unknown','unformatted')
+           call lsclose(funit,'DELETE')
+        end if
      end if
 
   end subroutine lofex_ccs_starting_guess
