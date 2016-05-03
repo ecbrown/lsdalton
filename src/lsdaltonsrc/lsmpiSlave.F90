@@ -189,6 +189,8 @@ subroutine lsmpi_slave(comm)
          call MP2_integrals_and_amplitudes_workhorse_slave
       case(RIMP2INAMP);
          call RIMP2_integrals_and_amplitudes_slave
+      case(SOSRIMP2ENERGY);
+         call SOSRIMP2_energy_slave
       case(RIMP2INAMPAR);
          call PerformAuxReduction_slave
       case(LSTHCRIMP2INAMP);

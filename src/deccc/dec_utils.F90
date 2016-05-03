@@ -4308,7 +4308,7 @@ end function max_batch_dimension
 
   !> \brief Print energy summary for CC calculation to both standard output and LSDALTON.OUT.
   subroutine print_total_energy_summary(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2, &
-        & Eskip_est,E_AFOC,doSOS)
+        & Eskip_est,E_AFOC,Ecos,Ecss,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4325,16 +4325,21 @@ end function max_batch_dimension
     real(realk),intent(in) :: Eskip_est
     !> Atomic Fragment Optimization Correction
     real(realk),intent(in) :: E_AFOC
+    !> Energy of the component with opposite-spin 
+    real(realk),intent(in) :: Ecos
+    !> Energy of the component with same-spin 
+    real(realk),intent(in) :: Ecss
+    !> SOS cont
     logical,intent(in),optional :: doSOS
     integer :: lupri
 
     lupri=6
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & Eskip_est,E_AFOC,lupri,doSOS=doSOS)
+         & Eskip_est,E_AFOC,Ecos,Ecss,lupri,doSOS=doSOS)
 
     lupri=DECinfo%output
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & Eskip_est,E_AFOC,lupri,doSOS=doSOS)
+         & Eskip_est,E_AFOC,Ecos,Ecss,lupri,doSOS=doSOS)
 
 
   end subroutine print_total_energy_summary
@@ -4344,7 +4349,7 @@ end function max_batch_dimension
   !> \author Kasper Kristensen
   !> \date April 2013
   subroutine print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,&
-       & dE_est1,dE_est2,Eskip_est,E_AFOC,lupri,doSOS)
+       & dE_est1,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,lupri,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4361,14 +4366,19 @@ end function max_batch_dimension
     real(realk),intent(in) :: Eskip_est
     !> Atomic Fragment Optimization Correction
     real(realk),intent(in) :: E_AFOC
+    !> Energy of the component with opposite-spin 
+    real(realk),intent(in) :: Ecos
+    !> Energy of the component with same-spin 
+    real(realk),intent(in) :: Ecss
     !> Logical unit number to print to
     integer,intent(in) :: lupri
     !> SOS cont
     logical,intent(in),optional :: doSOS
     logical :: SOS
     !> Total correlation energy including all corrections (e.g. F12)
-    real(realk) :: Ectmp
-
+    real(realk) :: Ectmp,Esos,Escs
+    character(len=10) :: myword
+    
     if(DECinfo%F12singles) then
        Ectmp = Ecorr + EF12sing
     else
@@ -4427,7 +4437,8 @@ end function max_batch_dimension
        else          
           call print_energy('Total RIMP2 energy', Ehf+Ectmp,lupri)
        endif
-
+    case(MODEL_SOSRIMP2)
+       call print_energy('Total SOS-RIMP2 energy', Ehf+Ectmp,lupri)
     case(MODEL_LSTHCRIMP2)
        call print_energy('Total LS-THC-RIMP2 energy', Ehf+Ectmp,lupri)
 
@@ -4501,9 +4512,74 @@ end function max_batch_dimension
     write(lupri,*)
     call ls_flshfo(lupri)
 
+    if(DECinfo%ScaledOppositeSpin.OR.DECinfo%SpinComponentsScaled)then
+       if(.NOT.DECinfo%F12) then
+          if(DECinfo%ScaledOppositeSpin)THEN
+             call model_string_from_MODEL(DECinfo%ccmodel,myword)
+             write(lupri,'(5X,A)') 'The scaled opposite spin SOS energies: '
+             Esos = DECinfo%SOS_COS*Ecos
+             call print_energy('SOS Correlation energy',Esos,lupri)
+             call print_energy('Total SOS-RIMP2 energy', Ehf+Esos,lupri)
+             write(lupri,*)
+             write(lupri,*)
+             call ls_flshfo(lupri)
+          endif
+          IF(DECinfo%SpinComponentsScaled) then       
+             call model_string_from_MODEL(DECinfo%ccmodel,myword)
+             write(lupri,'(5X,A)') 'The spin component scaled SCS energies: '
+             Escs = DECinfo%SCS_COS*Ecos + DECinfo%SCS_CSS*Ecss
+             call print_energy('SCS Correlation energy',Escs,lupri)
+             call print_energy('Total SCS-RIMP2 energy', Ehf+Escs,lupri)
+             write(lupri,*)
+             write(lupri,*)
+             call ls_flshfo(lupri)
+          ENDIF
+       endif
+    endif
 
   end subroutine print_total_energy_summary_lupri
 
+  subroutine model_string_from_MODEL(modelnumber,myword)
+    implicit none    
+    !> FragModel number
+    integer,intent(inout) :: modelnumber
+    !> string ID 
+    character(len=10),intent(inout) :: myword
+
+    !MODIFY FOR NEW MODEL
+    SELECT CASE(modelnumber)
+    CASE(MODEL_NONE)
+       myword = '          '
+    CASE(MODEL_MP2)
+       myword = 'MP2       '
+    CASE(MODEL_CC2)
+       myword = 'CC2       '
+    CASE(MODEL_CCSD)
+       myword = 'CCSD      '
+    CASE(MODEL_CCSDpT)
+       myword = 'CCSDpT    '
+    CASE(MODEL_RPA)
+       myword = 'RPA       '
+    CASE(MODEL_RIMP2)
+       myword = 'RIMP2     '
+    CASE(MODEL_SOSRIMP2)
+       myword = 'SOSRIMP2  '
+    CASE(MODEL_SOSEX)
+       myword = 'SOSEX     '
+    CASE(MODEL_LSTHCRIMP2)
+       myword = 'LSTHCRIMP2'
+    CASE(MODEL_MP3)
+       myword = 'MP3       '
+    CASE(MODEL_LAOMP2)
+       myword = 'LAOMP2    '
+    CASE(MODEL_RICC2)
+       myword = 'RICC2     '
+    case default
+       print *, 'Model not found: ', modelnumber
+       call lsquit('Requested model not found!',-1)
+    end SELECT
+
+  end subroutine model_string_from_MODEL
 
   subroutine print_energy(text,energy,lupri)
      implicit none
@@ -4894,6 +4970,29 @@ end function max_batch_dimension
        write(DECinfo%output,*)
 
     case(MODEL_RIMP2)
+       if(DECinfo%ScaledOppositeSpin.OR.DECinfo%SpinComponentsScaled)THEN
+          if(.not.DECinfo%onlyvirtpart) then  
+             call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_COS),dofrag,&
+                  & 'Opposite Spin (Coulomb type) occupied single energies','AF_SOS_RI_MP2_OCC')
+          endif
+          if((.not.DECinfo%onlyvirtpart).and.print_pair) then  
+             call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_COS),dofrag,&
+                  & DistanceTable, 'Opposite Spin (Coulomb type) occupied pair energies',&
+                  & 'PF_SOS_RI_MP2_OCC')
+          endif
+       endif
+       if(DECinfo%SpinComponentsScaled)THEN
+          if(.not.DECinfo%onlyvirtpart) then  
+             call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CSS),dofrag,&
+                  & 'Same Spin (Exchange type) occupied single energies','AF_SOS_RI_MP2_OCC')
+          endif
+          if((.not.DECinfo%onlyvirtpart).and.print_pair) then  
+             call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CSS),dofrag,&
+                  & DistanceTable, 'Same Spin (Exchange type) occupied pair energies',&
+                  & 'PF_SOS_RI_MP2_OCC')
+          endif
+       endif
+
        if(.not.DECinfo%onlyvirtpart) then  
           call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_OCCRIMP2),dofrag,&
                & 'RI-MP2 occupied single energies','AF_RI_MP2_OCC')
@@ -4933,6 +5032,45 @@ end function max_batch_dimension
           write(DECinfo%output,'(4X,a,a,a,g20.10)') &
                &'RI-MP2 Lagrangian ',CorrEnergyString(1:iCorrLen),' : ', energies(FRAGMODEL_LAGRIMP2)
        end if
+       write(DECinfo%output,*)
+       if(DECinfo%ScaledOppositeSpin.OR.DECinfo%SpinComponentsScaled)THEN
+          if(.not.DECinfo%onlyvirtpart) then  
+             write(DECinfo%output,'(4X,A,A,A,g20.10)') &
+                  & 'Opposite Spin     ',CorrEnergyString(1:iCorrLen),' : ',energies(FRAGMODEL_COS)
+          endif
+       endif
+       if(DECinfo%SpinComponentsScaled)THEN
+          if(.not.DECinfo%onlyvirtpart) then  
+             write(DECinfo%output,'(4X,A,A,A,g20.10)') &
+                  & 'Same Spin         ',CorrEnergyString(1:iCorrLen),' : ',energies(FRAGMODEL_CSS)
+          endif
+       endif
+    case(MODEL_SOSRIMP2)
+       if(.not.DECinfo%onlyvirtpart) then  
+          call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_OCCSOSRIMP2),dofrag,&
+               & 'SOS-RI-MP2 occupied single energies','AF_SOSRI_MP2_OCC')
+       endif
+       if(.not. DECinfo%onlyoccpart) then  
+          call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_VIRTSOSRIMP2),dofrag,&
+               & 'SOS-RI-MP2 virtual single energies','AF_SOSRI_MP2_VIR')
+       endif
+       if((.not.DECinfo%onlyvirtpart).and.print_pair) then  
+          call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_OCCSOSRIMP2),dofrag,&
+               & DistanceTable, 'SOS-RI-MP2 occupied pair energies','PF_SOSRI_MP2_OCC')
+       endif
+       if((.not. DECinfo%onlyoccpart).and.print_pair) then  
+          call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_VIRTSOSRIMP2),dofrag,&
+               & DistanceTable, 'SOS-RI-MP2 virtual pair energies','PF_SOSRI_MP2_VIR')          
+       endif
+       write(DECinfo%output,*)
+       if(.not.DECinfo%onlyvirtpart) then  
+          write(DECinfo%output,'(4X,A,A,A,g20.10)') &
+               & 'SOS-RI-MP2 occupied ',CorrEnergyString(1:iCorrLen),' : ',energies(FRAGMODEL_OCCSOSRIMP2)
+       endif
+       if(.not.DECinfo%onlyoccpart) then
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') &
+               & 'SOS-RI-MP2 virtual ',CorrEnergyString(1:iCorrLen),' : ', energies(FRAGMODEL_VIRTSOSRIMP2)
+       endif
        write(DECinfo%output,*)
 
     case(MODEL_LSTHCRIMP2)
@@ -5609,6 +5747,8 @@ end function max_batch_dimension
 
     case(MODEL_RIMP2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_OCCRIMP2)
+    case(MODEL_SOSRIMP2)
+       FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_OCCSOSRIMP2)
     case(MODEL_LSTHCRIMP2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_OCCLSTHCRIMP2)
     case(MODEL_LAOMP2)
@@ -5662,7 +5802,9 @@ end function max_batch_dimension
 
     case(MODEL_RIMP2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_VIRTRIMP2)
-
+       
+    case(MODEL_SOSRIMP2)
+       FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_VIRTSOSRIMP2)
     case(MODEL_LSTHCRIMP2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_VIRTLSTHCRIMP2)
 
@@ -5729,6 +5871,9 @@ end function max_batch_dimension
        ! Energy error = difference between occ and virt energies
        dE_est1 = max(energies(FRAGMODEL_LAGRIMP2),energies(FRAGMODEL_OCCRIMP2),energies(FRAGMODEL_VIRTRIMP2)) &
             & - min(energies(FRAGMODEL_LAGRIMP2),energies(FRAGMODEL_OCCRIMP2),energies(FRAGMODEL_VIRTRIMP2))
+
+    case(MODEL_SOSRIMP2)
+       dE_est1 = abs(energies(FRAGMODEL_OCCSOSRIMP2) - energies(FRAGMODEL_VIRTSOSRIMP2))
 
     case(MODEL_LSTHCRIMP2)
        ! Energy error = difference between occ and virt energies

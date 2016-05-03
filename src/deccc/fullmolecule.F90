@@ -729,7 +729,7 @@ contains
        ! Set MO orbitals
        ! ****************
        if( Molecule%mem_distributed )then
-          call mem_alloc(Cop,nbasis*nvirt)
+          call mem_alloc(Cop,nbasis*nocc)
           call tensor_convert(Molecule%Co,Cop)
           call mem_alloc(Cvp,nbasis*nvirt)
           call tensor_convert(Molecule%Cv,Cvp)
