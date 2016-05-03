@@ -1,0 +1,25 @@
+Molecules Ranging from 168 to 787 atoms
+
+consist of 
+1. A subset of the molecules in J. Phys.: Condens. Matter 24, 072202 (2012).
+1D1E_lactam_model1.mol          76+18+122+27        243
+1EDW_rhodoploop.mol             29+142+35+192+1     399
+1FDF_rhodopsin.mol              34+138+33+209+2     416
+1LVZ_nuclbind_model1.mol        16+57+18+94         185
+1MZI_viral_model1.mol           17+76+22+110        225
+1N9U_angiotensin_model1.mol     17+62+14+89         182
+1RVS_transthyretin_model1.mol   11+57+17+87         172
+1SP7_minicoll_model1.mol        31+110+29+176+6     352
+1XT7_daptomycin.mol             72+26+102+17        217
+2FR9_conotox_model1.mol         19+68+18+85+4       194
+2JSI_obestatin_model1.mol       22+61+18+97         198
+
+2. subset of the molecules in J. Chem. Phys. 139, 134101 (2013)
+crambin.mol                     55+317+202+64+6     644
+vancomycine.mol                 66+75+2+24+9        176
+
+3. ?????
+insulinmonomerDZ.mol            257+65+77+6+382     787
+titin.mol                       3+37+36+124+192     392
+valinomycin.mol                 54+90+6+18          168
+
