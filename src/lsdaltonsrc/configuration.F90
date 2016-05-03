@@ -1152,7 +1152,8 @@ subroutine DEC_meaningful_input(config)
      OrbLocCheck: if( (.not. config%decomp%cfg_mlo) .or. (.not. config%decomp%cfg_lcv) &
           &  .or. (.not. config%decomp%cfg_lcm) ) then
         !Either .LCM or .PSM/.PFM/... keyword was not used 
-        IF(DECinfo%use_canonical.or.DECinfo%do_lofex)THEN
+        !IF(DECinfo%use_canonical.or.DECinfo%do_lofex)THEN
+        IF(DECinfo%use_canonical)THEN
            !No reason to Localize when Using canonical Orbitals or lofex
         else
            ! Turn on LCM scheme
