@@ -2493,7 +2493,7 @@ contains
        end if
 
        ! meaninful vector should have norm higher than check_norm
-       check_norm = 1.0e-3
+       check_norm = 1.0e-1
        nprev = 0
 
 
@@ -3104,8 +3104,10 @@ contains
         incl = .false.
         Neff = 0
         do i=1,n
-           if (tensor_norm(B(i))>check_norm) incl(i) = .true.
-           Neff = Neff + 1
+           if (tensor_norm(B(i))>check_norm) then 
+              incl(i) = .true.
+              Neff = Neff + 1
+           end if
         end do
 
         call  mem_alloc(S,Neff,Neff)
