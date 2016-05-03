@@ -1,7 +1,7 @@
 BASIS
 cc-pVDZ Aux=Ahlrichs-Coulomb-Fit
 From a reduced TITIN box optimized at AM1 level. 
-No Water.
+No Water. Cite THE JOURNAL OF CHEMICAL PHYSICS 133, 044102 2010
 Atomtypes=5 Angstrom
 Charge=16.0 Atoms=3
 S                  8.40737949    2.60299581    2.52413739
