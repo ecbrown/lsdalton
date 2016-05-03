@@ -1152,7 +1152,9 @@ subroutine DEC_meaningful_input(config)
      OrbLocCheck: if( (.not. config%decomp%cfg_mlo) .or. (.not. config%decomp%cfg_lcv) &
           &  .or. (.not. config%decomp%cfg_lcm) ) then
         !Either .LCM or .PSM/.PFM/... keyword was not used 
-        IF(.NOT.DECinfo%use_canonical)THEN
+        IF(DECinfo%use_canonical.or.DECinfo%do_lofex)THEN
+           !No reason to Localize when Using canonical Orbitals or lofex
+        else
            ! Turn on LCM scheme
            IF(.NOT.config%decomp%cfg_lcv)THEN
               WRITE(config%lupri,'(4X,A)')'Warning **DEC and **CC enforces the use of the .LCM keyword'
@@ -1174,8 +1176,6 @@ subroutine DEC_meaningful_input(config)
               !orbital localization already turned on by keywords.
               !Use user specified input!
            ENDIF
-        else
-           !No reason to Localize when Using canonical Orbitals
         endif
         ! For the release we only include DEC-MP2, DEC-RI-MP2 ???
 !        NotAcceptedModel = DECinfo%ccmodel/=MODEL_MP2 .AND. DECinfo%ccmodel/=MODEL_RIMP2

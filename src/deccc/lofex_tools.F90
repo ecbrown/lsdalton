@@ -59,7 +59,7 @@ contains
       type(matrix) :: S, C, vector
       real(realk) :: energy
       real(realk), pointer :: tmp(:,:)
-      integer :: nb, no, nv, nexc, funit, ix
+      integer :: nb, no, nv, nexc, funit, ix, job
       logical :: file_exists
       character(40) :: filename
 
@@ -67,6 +67,7 @@ contains
       ! -------------------------------------------------------
       inquire(file="scf_rsp_eigenvecs_ao.restart",exist=file_exists)
       if (.not.file_exists) return
+      job = 2
 
 
       ! get dimensions
@@ -103,7 +104,7 @@ contains
       do ix=1,nexc
 
          ! get MO vector from AO vector on disk
-         call lofex_get_MO_excitation_vector(nb,no,nv,D,S,C,ix,2,vector,energy)
+         call lofex_get_MO_excitation_vector(nb,no,nv,D,S,C,ix,job,vector,energy)
          write(funit) int(ix,kind=long) ! State corresponding to vector
          write(funit) energy ! excitation energy 
          call mat_write_to_disk(funit,vector)

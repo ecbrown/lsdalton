@@ -504,7 +504,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         endif
 
         !localize orbitals
-        if (config%decomp%cfg_mlo .and. (.not.DECinfo%do_lofex) .and. (.not. config%wannier%do_wannier_scf))  then
+        if (config%decomp%cfg_mlo .and. (.not. config%wannier%do_wannier_scf))  then
            CALL Print_Memory_info(lupri,'before ORBITAL LOCALIZATION')
            write(ls%lupri,'(4X,a)')'  %LOC%   '
            write(ls%lupri,'(4X,a)')'  %LOC%   ********************************************'
@@ -518,7 +518,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            CALL Print_Memory_info(lupri,'after ORBITAL LOCALIZATION')
         endif
 
-        if ((config%decomp%cfg_lcm .or. config%decomp%cfg_mlo) .and. (.not.DECinfo%do_lofex)) then
+        if ((config%decomp%cfg_lcm .or. config%decomp%cfg_mlo)) then
            !write lcm to file
            IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
               filename = ' '
