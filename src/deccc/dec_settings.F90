@@ -1224,7 +1224,7 @@ contains
          call lsquit('*LOFEX requires local orbitals (remove .CANONICAL) ',DECinfo%output)
       end if
       select case(DECinfo%ccmodel)
-      case(MODEL_RICC2)
+      case(MODEL_RICC2,MODEL_CCSD)
          !everything is fine
       case(MODEL_RICCS)
          ! print warning for developer choice only
