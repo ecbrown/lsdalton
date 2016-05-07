@@ -27,6 +27,7 @@ MODULE IntegralInterfaceModuleDF
   use integraloutput_type
   use mat3d_mod
   use mat2d_mod
+  use matrix_util, only: mat_get_isym
 !  use,intrinsic :: iso_c_binding,only:c_f_pointer, c_loc,C_PTR
   use ThermiteIntTransform_module
   public :: II_get_df_coulomb_mat,II_get_df_J_gradient, &
@@ -2538,10 +2539,12 @@ type(matrix)          :: Dmat_AO(1)
 real(realk),pointer   :: g1alpha(:,:)
 real(realk),pointer   :: gX1alpha(:,:),cX2alpha(:,:,:)
 real(realk),pointer   :: calpha(:,:,:)
-INTEGER               :: ideriv,i,ndmat,nderiv,nAux,natoms,nbasis,Oper
+INTEGER               :: ideriv,i,ndmat,nderiv,nAux,natoms,nbasis,Oper,isym
 logical               :: Coulomb
-real(realk)           :: maxCoor,MagneticThreshold,StandardThreshold,TSTART,TEND
+real(realk)           :: maxCoor,MagneticThreshold,StandardThreshold
+real(realk)           :: TSTART,TEND,TSTART2,TEND2
 CALL LSTIMER('START',TSTART,TEND,LUPRI)
+CALL LSTIMER('START',TSTART2,TEND2,LUPRI)
 ! Important to note that using GIAOs for the fitting functions will violate gauge invariance 
 ! since for a given FF there is naturally no complex conjugate 
 ! (\mu \nu| P^(B) ) = (\mu \nu| 1/r_12 (R_{PO} x r_{2})| P) 
@@ -2559,8 +2562,6 @@ ELSE
    CALL mat_assign(Dmat_AO(1),Dmat(1))   
 ENDIF
 do ideriv=1,3
-   call mat_init(TmpJx(ideriv),nbast,nbast)
-   call mat_zero(TmpJx(ideriv))
    call mat_zero(Jx(ideriv))
 enddo
 IF(SETTING%SCHEME%FMM)CALL LSQUIT('FMM and df_magderivJ not working',-1)
@@ -2581,6 +2582,7 @@ call mem_alloc(calpha,naux,1,1)
 call mem_alloc(gX1alpha,naux,3)
 call mem_alloc(cX2alpha,naux,1,3)
 
+CALL LSTIMER('magderivJDF INIT:',TSTART2,TEND2,LUPRI)
 !===================================================
 !Step 1.
 !((ab)^b|rho_fit)  = ((ab)^b|alpha) C^alpha 
@@ -2594,8 +2596,10 @@ call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,oper,RegularSpec,Contr
      &          SETTING,LUPRI,LUERR)
 CALL retrieve_Output(lupri,setting,g1alpha,.FALSE.)
 CALL ls_freeDmatFromSetting(setting)
+CALL LSTIMER('magderivJDF g1alpha:',TSTART2,TEND2,LUPRI)
 !|rho_fit) = (alpha|beta)^-1 (beta|rho)
 call linsolv_df(calpha,g1alpha,AODFdefault,oper,naux,ndmat,SETTING,LUPRI,LUERR)
+CALL LSTIMER('magderivJDF rhofit:',TSTART2,TEND2,LUPRI)
 
 !J^b_ab = ((ab)^b|rho_fit)
 CALL ls_attachDmatToSetting(calpha,naux,1,ndmat,setting,'RHS',3,4,lupri)
@@ -2605,6 +2609,7 @@ call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,Magder
      & ContractedInttype,SETTING,LUPRI,LUERR)
 CALL retrieve_Output(lupri,setting,Jx,.FALSE.)
 CALL ls_freeDmatFromSetting(setting)
+CALL LSTIMER('magderivJDF JBab:',TSTART2,TEND2,LUPRI)
 
 !===================================================
 !Step 4. Zero if Symmetric Density matrix 
@@ -2613,35 +2618,48 @@ CALL ls_freeDmatFromSetting(setting)
 !Where G_beta = (beta|alpha)^-1 (alpha|(cd)^b)D_cd 
 !===================================================
 !gX1alpha = (alpha|(cd)^b)D_cd 
-CALL ls_attachDmatToSetting(Dmat_AO,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
-call initIntegralOutputDims(setting%Output,naux,1,1,1,nderiv)
-SETTING%SCHEME%intTHRESHOLD=MagneticThreshold
-!call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,oper,MagderivRspec,ContractedInttype,&
-!     &          SETTING,LUPRI,LUERR)
-call ls_get_coulomb_mat(AODFdefault,AOempty,AORdefault,AORdefault,&
-     &CoulombOperator,MagderivRSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-CALL retrieve_Output(lupri,setting,gX1alpha,.FALSE.)
-CALL ls_freeDmatFromSetting(setting)
+ISYM = mat_get_isym(Dmat_AO(1))
 
-!cX2alpha = (alpha|beta)^-1 (beta|(cd)^b)D_cd 
-call linsolv_df(cX2alpha,gX1alpha,AODFdefault,oper,naux,nderiv,SETTING,LUPRI,LUERR)
+IF(ISYM.NE.1)THEN 
+   !ISYM=1 means the the matrix Dmat_AO is symmetric
+   !The magderiv on the RHS is zero for symmetric matrix
+   !sum_AB (XY|(AB)^B) D_AB = 0  
+   !which means the contribution to J^b_ab is zero 
+ 
+   !For Asymmetric or nonsymmetric matrix Dmat_AO
+   CALL ls_attachDmatToSetting(Dmat_AO,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
+   call initIntegralOutputDims(setting%Output,naux,1,1,1,nderiv)
+   SETTING%SCHEME%intTHRESHOLD=MagneticThreshold
+   call ls_get_coulomb_mat(AODFdefault,AOempty,AORdefault,AORdefault,&
+        &CoulombOperator,MagderivRSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+   CALL retrieve_Output(lupri,setting,gX1alpha,.FALSE.)
+   CALL ls_freeDmatFromSetting(setting)   
+   CALL LSTIMER('magderivJDF gX1alpha:',TSTART2,TEND2,LUPRI)
+   
+   !cX2alpha = (alpha|beta)^-1 (beta|(cd)^b)D_cd 
+   call linsolv_df(cX2alpha,gX1alpha,AODFdefault,oper,naux,nderiv,SETTING,LUPRI,LUERR)
+   CALL LSTIMER('magderivJDF cX2alpha:',TSTART2,TEND2,LUPRI)
 
-!J^b_ab =+ (ab|alpah) cX2alpha =  (ab|alpha) (alpha|beta)^-1 (beta|(cd)^b)D_cd 
-CALL ls_attachDmatToSetting(cX2alpha,nAux,1,nderiv,setting,'RHS',3,4,lupri)
-call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,nderiv)
-SETTING%SCHEME%intTHRESHOLD=StandardThreshold
-call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,&
-     & ContractedInttype,SETTING,LUPRI,LUERR)
-CALL retrieve_Output(lupri,setting,TmpJx,.FALSE.)
-do ideriv=1,nderiv
-   call mat_daxpy(1E0_realk,TmpJx(ideriv),Jx(ideriv))
-enddo
-CALL ls_freeDmatFromSetting(setting)
+   !J^b_ab =+ (ab|alpah) cX2alpha =  (ab|alpha) (alpha|beta)^-1 (beta|(cd)^b)D_cd 
+   CALL ls_attachDmatToSetting(cX2alpha,nAux,1,nderiv,setting,'RHS',3,4,lupri)
+   call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,nderiv)
+   SETTING%SCHEME%intTHRESHOLD=StandardThreshold
+   call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,&
+        & ContractedInttype,SETTING,LUPRI,LUERR)
+   do ideriv=1,3
+      call mat_init(TmpJx(ideriv),nbast,nbast)
+      call mat_zero(TmpJx(ideriv))
+   enddo
+   CALL retrieve_Output(lupri,setting,TmpJx,.FALSE.)
+   do ideriv=1,nderiv
+      call mat_daxpy(1E0_realk,TmpJx(ideriv),Jx(ideriv))
+      call mat_free(TmpJx(ideriv))
+   enddo
+   CALL ls_freeDmatFromSetting(setting)
+   CALL LSTIMER('magderivJDF JBab2:',TSTART2,TEND2,LUPRI)
+ENDIF
 
 CALL mat_free(Dmat_AO(1))
-do ideriv=1,nderiv
-   call mat_free(TmpJx(ideriv))
-enddo
 call mem_dealloc(g1alpha)
 call mem_dealloc(calpha)
 call mem_dealloc(gX1alpha)
@@ -2658,6 +2676,7 @@ do ideriv=1,3
 !   call mat_print(Jx(ideriv),1,Jx(ideriv)%nrow,1,Jx(ideriv)%ncol,lupri)
 enddo
 CALL LSTIMER('magderivJDF',TSTART,TEND,LUPRI)
+
 end SUBROUTINE II_get_df_magderivJ
 
 SUBROUTINE II_get_RI_AlphaCD_3CenterInt(LUPRI,LUERR,FullAlphaCD,SETTING,&
