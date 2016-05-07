@@ -48,7 +48,8 @@ module ri_util_module
 
   private
   public :: Build_CalphaMO2,BuildnAuxMPIUsedRI,BuildnAuxMPIUsedRIinfo,&
-       & Build_RobustERImatU, Build_RIMP2grad, BuilDUmatTmpRIF12
+       & Build_RobustERImatU, Build_RIMP2grad, BuilDUmatTmpRIF12,&
+       & Build_3CenterERI, Get_InverseCholeskyFactor
 
 contains
 !This should be called by master and slaves, and be aware Calpha is allocated inside and shared among nodes! 
@@ -2832,6 +2833,432 @@ subroutine BuilDUmatTmpRIF12(Umat,nAux,UmatTmp,NBA,NBA2,AuxMPIstartMy,iAuxMPIext
      ENDIF
   ENDIF
 end subroutine BuilDUmatTmpRIF12
+
+!> \brief Builds the MO transformed 3 center integral (Paux| a i)
+!> This is a non MPI code so that is can be called by slaves and master independently
+!> It builds the integral (Paux| a i) 
+!> \author T. Kjaergaard
+!> \date 2016
+subroutine Build_3CenterERI(myLSitem,nbasisAux,nMO1,nMO2,LUPRI,&
+     & CMO1,nbasis1,CMO2,nbasis2,BatchAlphaCD,intspec,use_bg_buf,maxelm)
+  implicit none
+  !> The LSitem that contains info about Basis, Molecule, etc. 
+  type(lsitem), intent(inout) :: mylsitem
+  !> The 2. dimensions of the transformation matrices CMO1(nbasis1,nMO1)
+  integer,intent(in) :: nMO1
+  !> The 2. dimensions of the transformation matrices CMO2(nbasis2,nMO2)
+  integer,intent(in) :: nMO2
+  !> The dimension of the auxiliary basis (center 1)
+  integer,intent(in) :: nbasisAux
+  !> The logical unit number for printing 
+  integer,intent(in) :: LUPRI
+  !> The 1. dimension of the transformation matrices CMO1(nbasis1,nMO1)
+  integer,intent(in) :: nbasis1
+  !> The 1. dimension of the transformation matrices CMO2(nbasis2,nMO2)
+  integer,intent(in) :: nbasis2
+  !> The transformation matrices
+  real(realk),intent(in) :: CMO1(nbasis1,nMO1),CMO2(nbasis2,nMO2)
+  !> The output integral array BatchAlphaCD(nbasisAux,nbasis1,nbasis2)
+  real(realk),intent(inout) :: BatchAlphaCD(nbasisAux,nMO1,nMO2)
+  !> AO int spec usually ('D','R','R','C') = (Aux,nbasis,nbasis) using Coulomb operator for operator
+  character,intent(in) :: intspec(4) 
+  !> Use background buffer ? 
+  logical :: use_bg_buf
+  !> Maximum number of double precision elements allowed to allocate
+  integer(kind=8),intent(in) :: maxelm
+
+  ! local variables
+  integer :: MaxActualDimAlpha,MinAOAlphabatchSize
+  integer :: MaxActualDimMu,MinAOMubatchSize
+  integer :: MaxActualDimNu,MinAONubatchSize
+  integer :: MaxAllowedDimAlpha,MaxAllowedDimMU,MaxAllowedDimNU
+  integer :: alpha,alphaB,muB,nuB,iCenter
+  integer :: nbatchesAlpha,nbatchesMu,nbatchesNu
+  integer :: MuStart,Nustart,AlphaStart
+  integer :: MuEnd,NuEnd,AlphaEnd,dimAlpha,dimMu,dimNu
+  type(batchtoorb), pointer :: batch2orbAlpha(:),batch2orbMu(:),batch2orbNu(:)
+  integer, pointer :: orb2batchAlpha(:), batchsizeAlpha(:), batchindexAlpha(:)
+  integer, pointer :: orb2batchMu(:), batchsizeMu(:), batchindexMu(:)
+  integer, pointer :: orb2batchNu(:), batchsizeNu(:), batchindexNu(:)
+  integer, pointer :: batchdimAlpha(:),batchdimMu(:),batchdimNu(:)
+  logical :: doscreen,FullRHS,NoBatching,FullAux,doscreenBatch,doscreenBatchAux
+  TYPE(DECscreenITEM)   :: DecScreenRHS
+  TYPE(DECscreenITEM)   :: DecScreenLHS
+  Character  :: ScreenintSpec(5)
+  integer(kind=8) :: dim1,dim2,dim3,IL
+  integer :: I,off1,off2,M,N,K,idx,batchEmpty(1)
+  real(realk),pointer :: tmpArray(:),tmpArrayMO1(:),tmpArrayMO2(:),CMO1muSpec(:)
+  !Determine max allowed values based on Maxelm
+  BatchAlphaCD = 0.0E0_realk
+
+  IF(Maxelm.GT.nbasisAux*nbasis1*nbasis2)THEN
+     MaxAllowedDimAlpha = nbasisAux
+     MaxAllowedDimMU = nbasis1
+     MaxAllowedDimNU = nbasis2
+     FullRHS = .TRUE.
+     NoBatching = .TRUE.
+     FullAux = .TRUE.
+  ELSE
+     NoBatching = .FALSE.
+     FullAux = .FALSE.
+     !Determine minimum allowed values 
+     call determine_maxBatchOrbitalsize(DECinfo%output,mylsitem%Setting,MinAOAlphabatchSize,intspec(1))
+     IF(Maxelm.GT.MinAOAlphabatchSize*nbasis1*nbasis2)THEN
+        !we batch the Alpha loop
+        MaxAllowedDimMU = nbasis1
+        MaxAllowedDimNU = nbasis2        
+        MaxAllowedDimAlpha = Maxelm/(nbasis1*nbasis2)
+        FullRHS = .TRUE.
+     ELSE
+        FullRHS = .FALSE.
+        call determine_maxBatchOrbitalsize(DECinfo%output,mylsitem%Setting,MinAOMubatchSize,intspec(2))
+        IF(Maxelm.GT.MinAOAlphabatchSize*MinAOMubatchSize*nbasis2)THEN
+           !we batch the Alpha loop And Mu loop
+           MaxAllowedDimMU = Maxelm/(MinAOAlphabatchSize*nbasis2)
+           MaxAllowedDimNU = nbasis2    
+           MaxAllowedDimAlpha = MinAOAlphabatchSize
+        ELSE
+           call lsquit('Not enough memory or implement batch of 3 indices',-1)
+        ENDIF
+     ENDIF
+  ENDIF
+
+  iCenter = 1
+  call SetBatchInfo(batch2orbAlpha,orb2batchAlpha,batchsizeAlpha,batchindexAlpha,batchdimAlpha,&
+       & iCenter,intspec(1),MaxAllowedDimAlpha,nbasisAux,MaxActualDimAlpha,nbatchesAlpha,mylsitem%setting)
+  iCenter = 3
+  call SetBatchInfo(batch2orbMu,orb2batchMu,batchsizeMu,batchindexMu,batchdimMu,&
+       & iCenter,intspec(2),MaxAllowedDimMu,nbasis1,MaxActualDimMu,nbatchesMu,mylsitem%setting)
+  iCenter = 4
+  call SetBatchInfo(batch2orbNu,orb2batchNu,batchsizeNu,batchindexNu,batchdimNu,&
+       & iCenter,intspec(3),MaxAllowedDimNu,nbasis2,MaxActualDimNu,nbatchesNu,mylsitem%setting)
+
+!  print*,'Aux: MaxAllowedDimAlpha',MaxAllowedDimAlpha,'nbatchesAlpha',nbatchesAlpha
+!  print*,'AO3: MaxAllowedDimMu',MaxAllowedDimMu,'nbatchesMu',nbatchesMu
+!  print*,'AO4: MaxAllowedDimNu',MaxAllowedDimNu,'nbatchesNu',nbatchesNu
+
+  doscreen = Mylsitem%Setting%scheme%cs_screen .or. Mylsitem%Setting%scheme%ps_screen
+  ScreenINTSPEC(1)=intspec(1)
+  ScreenINTSPEC(2)='E' !Empty
+  ScreenINTSPEC(3)=intspec(1)
+  ScreenINTSPEC(4)='E' !Empty
+  ScreenINTSPEC(5)=intspec(4)
+  !Makes DecScreenLHS%masterGabLHS (ALPHA 0|ALPHA 0), DecScreenLHS%masterGabRHS (ALPHA 0|ALPHA 0)
+  !and allocate DecScreenLHS%batchGab(nbatchesAlpha,1)
+  call II_precalc_DECScreenMat(DecScreenLHS,DECinfo%output,DECinfo%output,mylsitem%setting,&
+       & nbatchesAlpha,1,ScreenINTSPEC,DECinfo%IntegralThreshold)
+  
+  ScreenINTSPEC(1)=intspec(2)
+  ScreenINTSPEC(2)=intspec(3)
+  ScreenINTSPEC(3)=intspec(2)
+  ScreenINTSPEC(4)=intspec(3)
+  ScreenINTSPEC(5)=intspec(4)
+  !Makes DecScreenRHS%masterGabLHS (CD|CD) and DecScreenRHS%masterGabRHS (CD|CD)
+  !and allocate DecScreenRHS%batchGab(nbatchesMu,nbatchesNu)
+  call II_precalc_DECScreenMat(DecScreenRHS,DECinfo%output,DECinfo%output,mylsitem%setting,&
+       & nbatchesMu,nbatchesNu,ScreenINTSPEC,DECinfo%IntegralThreshold)
+
+  ScreenINTSPEC(1)=intspec(1)
+  ScreenINTSPEC(2)='E' !Empty
+  ScreenINTSPEC(3)=intspec(2)
+  ScreenINTSPEC(4)=intspec(3)
+  ScreenINTSPEC(5)=intspec(4)
+
+  doscreenBatch = .FALSE.        
+  doscreenBatchAux = .FALSE.        
+  nullify(mylsitem%setting%LST_GAB_LHS)
+  nullify(mylsitem%setting%LST_GAB_RHS)
+  IF(doscreen)then
+     !Makes RHS
+     !WARNING ASSUMES intspec(2)=intspec(3)
+     IF(ScreenINTSPEC(3).NE.ScreenINTSPEC(4))call lsquit('Error intspec batchscreenin ri_util',-1)
+     call II_getBatchOrbitalScreen(DecScreenRHS,mylsitem%setting,&
+          & nbasis1,nbatchesMu,nbatchesNu,&
+          & batchsizeMu,batchsizeNu,batchindexMu,batchindexNu,&
+          & batchdimMu,batchdimNu,ScreenINTSPEC,DECinfo%output,DECinfo%output,2)
+     IF(FullRHS)THEN
+        mylsitem%setting%LST_GAB_RHS => DECSCREENRHS%masterGabRHS
+     ELSE
+        doscreenBatch = .TRUE.        
+     ENDIF
+
+     !Makes LHS
+     batchEmpty(1)=1
+     call II_getBatchOrbitalScreen(DecScreenLHS,mylsitem%setting,&
+          & nbasisAux,nbatchesAlpha,1,batchsizeAlpha,batchEmpty,&
+          & batchindexAlpha,batchEmpty,batchdimAlpha,batchEmpty,&
+          & ScreenINTSPEC,DECinfo%output,DECinfo%output,1)
+     IF(FullAux)THEN
+        mylsitem%setting%LST_GAB_LHS => DECSCREENLHS%masterGabLHS
+     ELSE
+        doscreenBatchAux = .TRUE.        
+     ENDIF
+  endif
+
+  IF(NoBatching)THEN
+     IF(nbatchesAlpha.NE.1)call lsquit('Build_3CenterERI error1',-1)
+     IF(nbatchesMu.NE.1)call lsquit('Build_3CenterERI error2',-1)
+     IF(nbatchesNu.NE.1)call lsquit('Build_3CenterERI error3',-1)
+  ENDIF
+  
+  dim1 = i8*MaxActualDimAlpha*MaxActualDimMu*MaxActualDimNu ! dimension for integral array
+  dim2 = i8*MaxActualDimAlpha*MaxActualDimMu*nMO2           ! dimension for half transformed array
+  dim3 = i8*MaxActualDimAlpha*nMO1*nMO2                     ! dimension for fully transformed array
+  IF(use_bg_buf)THEN
+     call mem_pseudo_alloc(tmpArray,dim1)
+     call mem_pseudo_alloc(tmpArrayMO1,dim2)
+     call mem_pseudo_alloc(tmpArrayMO2,dim3)
+  ELSE
+     call mem_alloc(tmpArray,dim1,'B3CERI:tmpA')
+     call mem_alloc(tmpArrayMO1,dim2,'B3CERI:tmpAM1')
+     call mem_alloc(tmpArrayMO2,dim3,'B3CERI:tmpAM2')
+  ENDIF
+  BatchAlpha: do alphaB = 1,nbatchesAlpha  ! AO batches
+     dimAlpha = batchdimAlpha(alphaB)                       ! Dimension of alpha batch
+     AlphaStart = batch2orbAlpha(alphaB)%orbindex(1)        ! First index in alpha batch
+     AlphaEnd = batch2orbAlpha(alphaB)%orbindex(dimAlpha)   ! Last index in alpha batch
+     !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(IL) SHARED(tmpArrayMO2,dimAlpha,nMO1,nMO2)
+     do IL=1,dimAlpha*i8*nMO1*nMO2
+        tmpArrayMO2(IL) = 0.0E0_realk
+     enddo
+     !$OMP END PARALLEL DO
+
+     IF(doscreenBatchAux) mylsitem%setting%LST_GAB_LHS => DECSCREENLHS%batchGab(alphaB,1)%p
+
+     BatchMu: do muB = 1,nbatchesMu  ! AO batches
+        dimMu = batchdimMu(muB)                          ! Dimension of mu batch
+        MuStart = batch2orbMu(muB)%orbindex(1)           ! First index in mu batch
+        MuEnd = batch2orbMu(muB)%orbindex(dimMu)         ! Last index in mu batch
+        
+        IF(dimMu.NE.nbasis1)THEN    
+           IF(use_bg_buf)THEN
+              call mem_pseudo_alloc(CMO1muSpec,dimMu*nMO1*i8)
+           ELSE
+              call mem_alloc(CMO1muSpec,dimMu*nMO1,'CMO1SpecTK')
+           ENDIF
+!           print*,'buildMatSubBlock  '
+           call buildMatSubBlock(CMO1muSpec,dimMu,nMO1,CMO1,nbasis1,MuStart,MuEnd)
+!           print*,'CMO1muSpec'
+!           call ls_output(CMO1muSpec,1,dimMu,1,nMO1,dimMu,nMO1,1,6)
+        ENDIF
+
+        BatchNu: do nuB = 1,nbatchesNu  ! AO batches
+           dimNu = batchdimNu(nuB)                             ! Dimension of nu batch
+           NuStart = batch2orbNu(nuB)%orbindex(1)              ! First index in nu batch
+           NuEnd = batch2orbNu(nuB)%orbindex(dimNu)            ! Last index in nu batch
+        
+           IF(doscreenBatch) mylsitem%setting%LST_GAB_RHS => DECSCREENRHS%batchGab(muB,nuB)%p
+           
+           call II_GET_3CenterInt(DECinfo%output,DECinfo%output,mylsitem%SETTING,&
+                & dimAlpha,dimMu,dimNu,tmpArray,batchindexAlpha(alphaB),&
+                & batchindexMu(muB),batchindexNu(nuB),batchsizeAlpha(alphaB),&
+                & batchsizeMu(muB),batchsizeNu(nuB),&
+                & fullRHS,intSpec,DECinfo%IntegralThreshold,FullAux)
+
+!           print*,'done II_GET_3CenterInt'
+
+           !tmpArrayMO1(dimAlpha,dimMu,nMO2) = tmpArray(dimAlpha,dimMu,dimNu)*CMO2(dimNu,nMO2)
+           M = dimAlpha*dimMu  !rows of Output Matrix
+           N = nMO2            !columns of Output Matrix
+           K = nbasis2         !summation dimension
+           call dgemm('N','N',M,N,K,1.0E0_realk,tmpArray,M,CMO2,K,0.0E0_realk,tmpArrayMO1,M)
+ 
+!           print*,'done DGEMM1 II_GET_3CenterInt'
+
+           !tmpArrayMO2(dimAlpha,nMO1,nMO2) = tmpArrayMO1(dimAlpha,dimMu,nMO2)*CMO1(dimMu,nMO1)
+           IF(dimMu.EQ.nbasis1)THEN    
+              DO I=1,nMO2
+                 off1 = 1+(I-1)*dimAlpha*nbasis1
+                 off2 = 1+(I-1)*dimAlpha*nMO1
+                 M = dimAlpha  !rows of Output Matrix
+                 N = nMO1      !columns of Output Matrix
+                 K = nbasis1   !summation dimension
+                 call dgemm('N','N',M,N,K,1.0E0_realk,tmpArrayMO1(off1),M,CMO1,&
+                      & K,0.0E0_realk,tmpArrayMO2(off2),M)
+              ENDDO
+           ELSE
+              !tmpArrayMO2(dimAlpha,nMO1,nMO2) = tmpArrayMO1(dimAlpha,dimMu,nMO2)*CMO1(MuStart:MuEnd,nMO1)
+              DO I=1,nMO2
+                 off1 = 1+(I-1)*dimAlpha*dimMu
+                 off2 = 1+(I-1)*dimAlpha*nMO1
+                 M = dimAlpha  !rows of Output Matrix
+                 N = nMO1      !columns of Output Matrix
+                 K = dimMu     !summation dimension
+                 call dgemm('N','N',M,N,K,1.0E0_realk,tmpArrayMO1(off1),M,CMO1MuSpec,&
+                      & K,1.0E0_realk,tmpArrayMO2(off2),M)
+              ENDDO
+           ENDIF
+!           print*,'done DGEMM2 II_GET_3CenterInt'
+        ENDDO BatchNu
+        IF(dimMu.NE.nbasis1)THEN    
+           IF(use_bg_buf)THEN
+              call mem_pseudo_dealloc(CMO1muSpec)
+           ELSE
+              call mem_dealloc(CMO1muSpec)
+           ENDIF
+        ENDIF
+     ENDDO BatchMu
+!     print*,'BatchAlphaCD    alphaB=',alphaB
+!     call ls_output(tmpArrayMO2,1,MaxActualDimAlpha,1,4,MaxActualDimAlpha,4,1,6)
+
+     !Add tmpArrayMO2 to array
+!     print*,'done X1 II_GET_3CenterInt'
+     call AddSub3CenterERI(nbasisAux,nMO1,nMO2,BatchAlphaCD,&
+          & tmpArrayMO2,DimAlpha,AlphaStart,AlphaEnd)
+!     print*,'done X2 II_GET_3CenterInt'
+
+!     print*,'BatchAlphaCD    alphaB=',alphaB
+!     call ls_output(BatchAlphaCD,1,nbasisAux,1,4,nbasisAux,4,1,6)
+
+
+  ENDDO BatchAlpha
+  IF(use_bg_buf)THEN
+     !order mattes!
+     call mem_pseudo_dealloc(tmpArrayMO2)
+     call mem_pseudo_dealloc(tmpArrayMO1)
+     call mem_pseudo_dealloc(tmpArray)
+  ELSE
+     call mem_dealloc(tmpArrayMO2)
+     call mem_dealloc(tmpArrayMO1)
+     call mem_dealloc(tmpArray)
+  ENDIF
+  nullify(mylsitem%setting%LST_GAB_LHS)
+  nullify(mylsitem%setting%LST_GAB_RHS)
+  call free_decscreen(DECSCREENLHS)
+  call free_decscreen(DECSCREENRHS)
+
+  call mem_dealloc(orb2batchAlpha)
+  call mem_dealloc(batchdimAlpha)
+  call mem_dealloc(batchsizeAlpha)
+  call mem_dealloc(batchindexAlpha)
+  do idx=1,nbatchesAlpha
+     call mem_dealloc(batch2orbAlpha(idx)%orbindex)
+  end do
+  call mem_dealloc(batch2orbAlpha)
+
+  call mem_dealloc(orb2batchMu)
+  call mem_dealloc(batchdimMu)
+  call mem_dealloc(batchsizeMu)
+  call mem_dealloc(batchindexMu)
+  do idx=1,nbatchesMu
+     call mem_dealloc(batch2orbMu(idx)%orbindex)
+  end do
+  call mem_dealloc(batch2orbMu)
+
+  call mem_dealloc(orb2batchNu)
+  call mem_dealloc(batchdimNu)
+  call mem_dealloc(batchsizeNu)
+  call mem_dealloc(batchindexNu)
+  do idx=1,nbatchesNu
+     call mem_dealloc(batch2orbNu(idx)%orbindex)
+  end do
+  call mem_dealloc(batch2orbNu)
+
+!  print*,'done Build_3CenterERI'
+end subroutine Build_3CenterERI
+
+!> \brief build subblock of MO coef matrix
+!> \author Thomas Kjaergaard
+!> \date March 2016
+subroutine buildMatSubBlock(CMO1muSpec,dimMu,nMO1,CMO1,nbasis1,MuStart,MuEnd)
+  implicit none
+  integer,intent(in) :: dimMu,nMO1,nbasis1,MuStart,MuEnd
+  real(realk),intent(inout) :: CMO1muSpec(dimMu,nMO1)
+  real(realk),intent(in)    :: CMO1(nbasis1,nMO1)
+  !local variables
+  integer :: J,I,AB,A
+  do I=1,nMO1
+     AB = 0 
+     do A=MuStart,MuEnd
+        AB = AB + 1
+        CMO1muSpec(AB,I) = CMO1(A,I)
+     end do
+  enddo
+end subroutine buildMatSubBlock
+
+!> \brief add tmparray to output array
+!> \author Thomas Kjaergaard
+!> \date March 2016
+subroutine AddSub3CenterERI(nbasisAux,nMO1,nMO2,BatchAlphaCD,&
+     & tmpArrayMO2,dimAlpha,AlphaStart,AlphaEnd)
+  implicit none
+  integer,intent(in) :: nbasisAux,nMO1,nMO2,dimAlpha,AlphaStart,AlphaEnd
+  !> The output integral array BatchAlphaCD(nbasisAux,nbasis1,nbasis2)
+  real(realk),intent(inout) :: BatchAlphaCD(nbasisAux,nMO1,nMO2)
+  real(realk),intent(in)    :: tmpArrayMO2(dimAlpha,nMO1,nMO2)  
+  !local variables
+  integer :: J,I,AB,A
+  do J=1,nMO2
+     do I=1,nMO1
+        AB = 0 
+        do A=AlphaStart,AlphaEnd
+           AB = AB + 1
+           BatchAlphaCD(A,I,J) = tmpArrayMO2(AB,I,J)
+        end do
+     enddo
+  enddo
+end subroutine AddSub3CenterERI
+
+!> \brief Get batching information
+!> \author Thomas Kjaergaard
+!> \date March 2016
+subroutine SetBatchInfo(batch2orb,orb2batch,batchsize,batchindex,batchdim,&
+     & iAO,AObasisString,MaxAllowedDim,nbasis,MaxActualDim,nbatches,setting)
+  implicit none
+  !> Batch to orbital information
+  type(batchtoorb), pointer :: batch2orb(:)
+  !> Center of integral (1,2,3, or 4)
+  integer,intent(in) :: iAO
+  !> Character to specify AO ('R' for Regular basis, 'D' for auxiliary, or 'C' for CABS)
+  character,intent(in) :: AObasisString
+  !> orbital to batch index 
+  integer, pointer :: orb2batch(:)
+  !> batch size
+  integer, pointer :: batchsize(:)
+  !> batch index
+  integer, pointer :: batchindex(:)
+  !> Dimension of batches
+  integer, pointer :: batchdim(:)
+  !> Maximumallowed size of batch
+  integer :: MaxAllowedDim
+  !> full basis dimension
+  integer :: nbasis
+  !> The largest actual batch
+  integer :: MaxActualDim
+  !> The number of batches
+  integer :: nbatches  
+  !> Integrals settings
+  type(lssetting), intent(inout) :: setting
+  !local
+  integer :: iorb,idx,k
+  nullify(orb2batch)
+  nullify(batch2orb)
+  nullify(batchdim)
+  nullify(batchsize)
+  nullify(batchindex)
+
+  ! Orbital to batch information
+  ! ----------------------------
+  call mem_alloc(orb2batch,nbasis)
+  !batchsize,batchdim,batchindex allocated inside
+  call build_batchesofAOS(DECinfo%output,setting,MaxAllowedDim,nbasis,&
+       & MaxActualDim,batchsize,batchdim,batchindex,nbatches,orb2Batch,AObasisString)
+  ! Batch to orbital information
+  ! ----------------------------
+  call mem_alloc(batch2orb,nbatches)
+  do idx=1,nbatches
+     call mem_alloc(batch2orb(idx)%orbindex,batchdim(idx) )
+     batch2orb(idx)%orbindex = 0
+     batch2orb(idx)%norbindex = 0
+  end do
+  do iorb=1,nbasis
+     idx = orb2batch(iorb)
+     batch2orb(idx)%norbindex = batch2orb(idx)%norbindex+1
+     K = batch2orb(idx)%norbindex
+     batch2orb(idx)%orbindex(K) = iorb
+  end do
+  
+end subroutine SetBatchInfo
 
 end module ri_util_module
 

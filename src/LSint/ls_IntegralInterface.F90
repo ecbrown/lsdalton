@@ -730,7 +730,6 @@ ENDIF
 ! Specifies if integrals are limited to one ore more AO-batches
 batchOnly = (setting%batchindex(1).NE. 0).OR.(setting%batchindex(2).NE. 0) &
      &      .OR.(setting%batchindex(3).NE. 0).OR.(setting%batchindex(4).NE. 0)
-
 ! Screen only when calculationg three- and four-center integrals
 ! Currently turned off when calculating integrals only for a specific batch
 doscreen = ((((Oper.EQ.CoulombOperator).OR.(Oper.EQ.NucleiOperator)).OR.((Oper.EQ.NucpotOperator).OR.(Oper.EQ.ErfcOperator)))&
@@ -3185,7 +3184,7 @@ attach_to_input=.true.
 ! see if screening matrix have been attached to setting
 ! if that is the case, we point the inputGab to the settingGab
 IF(LHS)THEN
-   IF(associated(setting%LST_GAB_LHS))THEN
+   IF(associated(setting%LST_GAB_LHS))THEN      
       input%LST_GAB_LHS => setting%LST_GAB_LHS
       IF(Input%PS_SCREEN)Input%PS_MAXELM_LHS = setting%PS_MAXELM_LHS 
       IF(Input%CS_SCREEN)Input%CS_MAXELM_LHS = setting%CS_MAXELM_LHS 
