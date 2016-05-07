@@ -1113,6 +1113,9 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
       write(DECinfo%output,'(1X,a)') '*                      Full dRPA calculation is done !                      *'
    else if (ccmodel == MODEL_SOSEX ) then
       write(DECinfo%output,'(1X,a)') '*                      Full SOSEX calculation is done !                     *'
+   else if (ccmodel == MODEL_SOSRIMP2 ) then
+      write(DECinfo%output,'(1X,a)') '*                      Full SOS-RIMP2 calculation is done !                 *'
+      call lsquit("ERROR SOS-RIMP2 not implemented",-1)
    else
       call lsquit("ERROR(ccsolver_justenergy)model not recognized",-1)
    endif
@@ -2531,7 +2534,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       trafo_p4_out = .true.
       RHSdoubles_idx = 1
 
-   case( MODEL_RIMP2,MODEL_LSTHCRIMP2, MODEL_LAOMP2 )
+   case( MODEL_RIMP2,MODEL_LSTHCRIMP2, MODEL_LAOMP2, MODEL_SOSRIMP2 )
 
       call lsquit("ERROR(ccsolver_par): RI-MP2 is not implemented iteratively",-1)
 
@@ -3015,7 +3018,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
             ! or insert a call to get_cc_energy if your model uses the standard CC energy expression.
 
             EnergyForCCmodel: select case(CCmodel)
-            case( MODEL_MP2, MODEL_RIMP2, MODEL_LSTHCRIMP2, MODEL_LAOMP2 )
+            case( MODEL_MP2, MODEL_RIMP2, MODEL_LSTHCRIMP2, MODEL_LAOMP2, MODEL_SOSRIMP2 )
 
                ccenergy = get_mp2_energy(t2(iter_idx),iajb)
 
@@ -3089,7 +3092,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
                end if
                if(use_doubles) then
 
-                  omega2_prec = precondition_doubles(omega2_opt,oof,vvf,local)
+                  call precondition_doubles(omega2_prec,omega2_opt,oof,vvf,local,'vvoo')
 
                   call tensor_cp_data(t2_opt,t2(next))
                   call tensor_add(t2(next),1.0E0_realk,omega2_prec, force_sync=.true.)
@@ -3780,7 +3783,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
          call lsquit("ERROR(ccsolver_get_residual): job not implemented for MP2",-1)
       end select
 
-   case( MODEL_RIMP2,MODEL_LSTHCRIMP2, MODEL_LAOMP2)
+   case( MODEL_RIMP2,MODEL_LSTHCRIMP2, MODEL_LAOMP2, MODEL_SOSRIMP2)
 
       call lsquit('ERROR(get_residual): RI-MP2 has no residual - non iterative',-1)
 
@@ -3945,7 +3948,7 @@ subroutine ccsolver_calculate_crop_matrix(B,nSS,omega2,omega1,ppfock_prec,qqfock
          do j=1,i
             ! just doubles
             if( prec ) then
-               omega2_prec = precondition_doubles(omega2(j),ppfock_prec,qqfock_prec,local,bg=bg)
+               call precondition_doubles(omega2_prec,omega2(j),ppfock_prec,qqfock_prec,local,'vvoo',bg=bg)
                B(i,j) = tensor_ddot( omega2(i), omega2_prec )
                call tensor_free( omega2_prec )
             else
@@ -3954,7 +3957,7 @@ subroutine ccsolver_calculate_crop_matrix(B,nSS,omega2,omega1,ppfock_prec,qqfock
             B(j,i) = B(i,j)
          end do
       end do
-   case( MODEL_RIMP2,MODEL_LSTHCRIMP2,MODEL_LAOMP2 ) 
+   case( MODEL_RIMP2,MODEL_LSTHCRIMP2,MODEL_LAOMP2,MODEL_SOSRIMP2 ) 
       call lsquit('RIMP2 not implemented in ccsolver_calculate_crop_matrix',-1)
    case( MODEL_CC2, MODEL_CCSD ) 
 
@@ -3962,7 +3965,7 @@ subroutine ccsolver_calculate_crop_matrix(B,nSS,omega2,omega1,ppfock_prec,qqfock
          do j=1,i
             if( prec ) then
                omega1_prec = precondition_singles( omega1(j), ppfock_prec, qqfock_prec )
-               omega2_prec = precondition_doubles( omega2(j), ppfock_prec, qqfock_prec, local, bg=bg )
+               call precondition_doubles(omega2_prec, omega2(j), ppfock_prec, qqfock_prec, local, 'vvoo', bg=bg )
                B(i,j) =          tensor_ddot( omega1(i), omega1_prec ) 
                B(i,j) = B(i,j) + tensor_ddot( omega2(i), omega2_prec )
 

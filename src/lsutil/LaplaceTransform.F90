@@ -914,14 +914,12 @@ contains
 
   !> \brief wrapper routine to Remez, JCP 129, 044112 (2008)]
   !> 
-  !> The Remez (Minimax quardature) algorithm was courteously provided by 
+  !> The Remez (Minimax quadrature) algorithm was courteously provided by 
   !> Seiichiro Ten-no. This algorithm was published in 
-  !> The Minimax quardature was introduced into Laplace transformed   *
-  !> electronic structure by Takatsuka, Ten-no, and Hackbush.         *
   !> "Minimax approximation for the decomposition of energy denominators in 
   !> Laplace transformed Møller–Plesset perturbation theories" 
   !> J.Chem.Phys., 129, 044112 (2008)
-  !> Author of the Minimax quardature algorithm: Akio Takatsuka (2007)     
+  !> Author of the Minimax quadrature algorithm: Akio Takatsuka (2007)     
   !> 
   !> This wrapper yield optimal quadrature points for a given Fixed number 
   !> of quadrature points

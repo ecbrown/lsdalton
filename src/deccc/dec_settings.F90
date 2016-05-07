@@ -185,6 +185,12 @@ contains
           DECinfo%use_singles = .false.  
           DECinfo%NO_MO_CCSD  = .true.
           doRI = .TRUE. !we need an Aux basis 
+       case('.SOSRIMP2') 
+          call find_model_number_from_input(word, DECinfo%ccModel)
+          DECinfo%use_singles = .false.   !Not used
+          DECinfo%NO_MO_CCSD  = .true.    !Not used
+          doRI = .TRUE. !we need an Aux basis 
+          DECinfo%RIMP2_Laplace = .true. !We need laplace transform
 !       case('.LAOMP2') 
           !Keyword to calculate the Laplace Transfomed AO based MP2 energy
 !          call find_model_number_from_input(word, DECinfo%ccModel)
@@ -277,6 +283,10 @@ contains
           !> Do not calculate HF energy
           DECinfo%NOHFenergy=.true.           
 
+       case('.NODENSITY') 
+          !> Do not calculate HF energy
+          DECinfo%NoDensity=.true.           
+
        case('.ENFORCERESTART') 
           !> Enforce restart
           DECinfo%HFrestart=.true.           
@@ -305,6 +315,13 @@ contains
 
        case('.EARLYBACKGROUNDBUFFER')
           DECinfo%EarlyBackgroundBuffer  = .true.
+
+       case('.MEMNOTINBACKGROUNDBUFFER')
+          !memory in GB
+          read(input,*) DECinfo%MemNotInBackgroundBuffer
+
+       case('.ALLOCFULLINFOTENSORSONBACKGROUNDBUFFER')
+          DECinfo%AllocFullInfoTensorOnBG = .true.          
 
        case('.USE_SYS_MEM_INFO') 
           DECinfo%use_system_memory_info = .true.
@@ -415,6 +432,8 @@ contains
        case('.NOT_DISTRIBUTE_FULLINFO')
           DECinfo%force_distribution      = .true.
           DECinfo%distribute_fullmolecule = .false.
+       case('.DISTRIBUTE_BLOCKSIZE')
+          read(input,*) DECinfo%distribute_blocksize 
 
 
        !KEYWORDS RELATED TO FRAGMENT SPACES
@@ -433,7 +452,6 @@ contains
           ! Orbital list used in the expanion: (see define_frag_expansion for details)
           read(input,*) DECinfo%Frag_Exp_Scheme
           DECinfo%use_abs_overlap = (DECinfo%Frag_Exp_Scheme==3)
-
        case('.FRAG_REDOCC_SCHEME')
           ! Occupied orbital list used in the expanion: (see define_frag_reduction for details)
           read(input,*) DECinfo%Frag_RedOcc_Scheme
@@ -547,11 +565,32 @@ contains
        case('.RIMP2_FORCELAPLACE')
           DECinfo%RIMP2_ForceLaplace  = .true.
        case('.RIMP2_MINIMAX')
+          !Use the Minimax quardature algorithm which was courteously provided 
+          !by Seiichiro Ten-no. This algorithm was published in 
+          !"Minimax approximation for the decomposition of energy denominators 
+          !in Laplace transformed Møller–Plesset perturbation theories" 
+          !> J.Chem.Phys., 129, 044112 (2008)
+          !> Author of the Minimax quardature algorithm: Akio Takatsuka (2007)
           DECinfo%MinimaxLaplace      = .true.
        case('.RIMP2_NLAPLACE')
           read(input,*) DECinfo%RIMP2_nLaplace
        case('.RIMP2_NOOMP')
           DECinfo%RIMP2_deactivateopenmp = .true.
+       case('.SOS')
+          !Add printout of scaled opposite spin (SOS) energy
+          DECinfo%ScaledOppositeSpin = .TRUE.
+       case('.SCS') 
+          !Add printout of spin component scaled (SCS) energy
+          DECinfo%SpinComponentsScaled = .TRUE.
+       case('.SOS_COS') 
+          !scaling factor for opposite-spin component in SOS (Coulomb term)
+          READ(input,*) DECinfo%SOS_COS
+       case('.SCS_COS') 
+          !scaling factor for opposite-spin component in SCS (Coulomb term)
+          READ(input,*) DECinfo%SCS_COS
+       case('.SCS_CSS') 
+          !scaling factor for same-spin component in SCS (Exchange term)
+          READ(input,*) DECinfo%SCS_CSS          
 
        !KEYWORDS FOR INTEGRAL INFO
        !**************************
@@ -992,6 +1031,18 @@ contains
        call lsquit("ERROR(check_dec_input): .HFRESTART requires .ACCESS_STREAM in **GENERAL when doing HF",DECinfo%output)
     endif
 
+    if( DECinfo%NoDensity )THEN
+       IF(.NOT.(DECinfo%HFrestart.or.DECinfo%DECrestart))then
+          call lsquit(".NODENSITY requires .RESTART or .HFRESTART",DECinfo%output)
+       ENDIF
+       IF(DECinfo%F12)then
+          call lsquit(".F12 does not work with .NODENSITY",DECinfo%output)
+       ENDIF
+       IF(DECinfo%gradient)then
+          call lsquit(".GRADIENT does not work with .NODENSITY",DECinfo%output)
+       ENDIF
+    endif
+
     ! pair estimates check
     if (DECinfo%OnlyPairEstimate .and. (.not.DECinfo%PairEstimate)) then
        call lsquit("Keyword conflict: .NOTPAIRESTIMATE and .ONLYPAIRESTIMATE",DECinfo%output)
@@ -1018,6 +1069,8 @@ contains
           call lsquit("SOSEX model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_LSTHCRIMP2)
           call lsquit("LS-THC-RI-MP2 model is not compatible with DECNP yet",DECinfo%output)
+       case (MODEL_SOSRIMP2)
+          call lsquit("SOS-RI-MP2 model is not compatible with DECNP yet",DECinfo%output)
        end select
 
        if (DECinfo%first_order) then
@@ -1480,6 +1533,13 @@ contains
        end if
     end if
 
+    IF(DECinfo%DecEnergyOnly)THEN
+       IF(.NOT.DECinfo%ScaledOppositeSpin)THEN
+          !write(lupri,'(4X,A)') 'Warning keyword .DECENERGYONLY '    
+          call lsquit('keyword .DECENERGYONLY currently only works with .SOS',-1)
+       ENDIF
+    ENDIF
+
     IF(DECinfo%EarlyBackgroundBuffer)THEN
        IF(.NOT.DECinfo%use_bg_buffer)THEN
           call lsquit('EARLYBACKGROUNDBUFFER requires .BACKGROUND_BUFFER',-1)
@@ -1751,6 +1811,7 @@ contains
     case('.RPA');     modelnumber = MODEL_RPA
     case('.SOSEX');   modelnumber = MODEL_SOSEX
     case('.RIMP2');   modelnumber = MODEL_RIMP2
+    case('.SOSRIMP2');   modelnumber = MODEL_SOSRIMP2
     case('.LSTHCRIMP2'); modelnumber = MODEL_LSTHCRIMP2
     case('.MP3');     modelnumber = MODEL_MP3
     case default

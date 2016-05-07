@@ -225,7 +225,7 @@ contains
     type(fullmp2grad) :: fullgrad
     integer :: jobdone,newjob, nworkers, jobidx
     integer(kind=ls_mpik) :: groupsize
-    integer :: MPIdatatype,MyAtom,nfrags
+    integer :: MPIdatatype,MyAtom,nfrags_pot,nfrags_actual
     type(joblist) :: jobs
     real(realk) :: tcpu,twall,oldpaircut,newpaircut,tcpu1,tcpu2,twall1,twall2,mastertime,mastertime0
     ! (T) contribution to fragment energies for occupied (:,:,1), and virtual (:,:,2) schemes 
@@ -233,17 +233,17 @@ contains
     !> (:,:,5): Occupied E[5] contribution;  (:,:,6): Virtual E[5] contribution
     logical :: calcAF,ForcePrintTime,found
     integer(kind=ls_mpik) :: master,IERR,comm,sender
-    real(realk) :: Edft,dE_est2,dE_est3,Eskip_est
+    real(realk) :: Edft,dE_est2,Eskip_est,Ecos,Ecss
 #ifdef VAR_MPI
     INTEGER(kind=ls_mpik) :: MPISTATUS(MPI_STATUS_SIZE), DUMMYSTAT(MPI_STATUS_SIZE)
 #endif
     Eskip_est = 0.0E0_realk
-    dE_est3 = 0.0E0_realk
     master=0
     ForcePrintTime = .TRUE.
 
-    ! Number of potential fragments
-    nfrags = MyMolecule%nfrags
+    ! Number of potential single fragments 
+    ! (the actual number of single fragments might be smaller, see nfrags_actual)
+    nfrags_pot = MyMolecule%nfrags
 
 
     call LSTIMER('START',tcpu,twall,DECinfo%output)
@@ -257,17 +257,19 @@ contains
     redo=.false.
     nbasis = MyMolecule%nbasis
     if(.not. AFset) then
-       do i=1,nfrags
+       do i=1,nfrags_pot
           call atomic_fragment_nullify(AtomicFragments(i))
        end do
     end if
 
-    call mem_alloc(FragEnergies,nfrags,nfrags,ndecenergies)
+    call mem_alloc(FragEnergies,nfrags_pot,nfrags_pot,ndecenergies)
     FragEnergies=0E0_realk
 
     ! Which fragments should we consider
-    call which_fragments_to_consider(MyMolecule%ncore,nocc,nvirt,nfrags,&
+    call which_fragments_to_consider(MyMolecule%ncore,nocc,nvirt,nfrags_pot,&
          & OccOrbitals,virtOrbitals,dofrag,MyMolecule%PhantomAtom)
+    ! Number of fragments to actually calculate 
+    nfrags_actual=count(dofrag)
 
     if(DECinfo%StressTest)then
        call StressTest_mod_dofrag(MyMolecule%natoms,nocc,nvirt,MyMolecule%ncore,&
@@ -352,13 +354,13 @@ contains
     ! ********************************************************
     call fragopt_and_estimated_frags(nOcc,nvirt,OccOrbitals,virtOrbitals, &
          & MyMolecule,mylsitem,dofrag,esti,AtomicFragments,FragEnergies, &
-         & AFset,dE_est3,Eskip_est)
+         & AFset,Eskip_est)
 
     ! Send CC models and pair FOTs to use for all pairs based on estimates
     if(esti) then
 #ifdef VAR_MPI
-       call ls_mpibcast(MyMolecule%ccmodel,nfrags,nfrags,master,MPI_COMM_LSDALTON)
-       call ls_mpibcast(MyMolecule%pairfotlevel,nfrags,nfrags,master,MPI_COMM_LSDALTON)
+       call ls_mpibcast(MyMolecule%ccmodel,nfrags_pot,nfrags_pot,master,MPI_COMM_LSDALTON)
+       call ls_mpibcast(MyMolecule%pairfotlevel,nfrags_pot,nfrags_pot,master,MPI_COMM_LSDALTON)
 #endif
     end if
 
@@ -373,7 +375,7 @@ contains
 
     ! Save fragment energies and set model for atomic fragments appropriately
     IsAfSet: if(.not. AFset) then
-       do i=1,nfrags
+       do i=1,nfrags_pot
           if( dofrag(i) ) then
              do j=1,ndecenergies
                 FragEnergies(i,i,j) = AtomicFragments(i)%energies(j)
@@ -395,7 +397,7 @@ contains
     !Atomic Fragment Optimization Correction (AFOC) 
     IF(DECinfo%AFOC)THEN
        E_AFOC = 0.0E0_realk
-       do i=1,nfrags
+       do i=1,nfrags_pot
           if( dofrag(i) ) then
              E_AFOC = E_AFOC + AtomicFragments(i)%E_AFOC
           endif
@@ -423,7 +425,7 @@ contains
     !This is a hack
     if(DECinfo%onlyPairEstimate) calcAF = .false.
 
-    call create_dec_joblist_driver(calcAF,MyMolecule,mylsitem,nfrags,nocc,nvirt,&
+    call create_dec_joblist_driver(calcAF,MyMolecule,mylsitem,nfrags_pot,nocc,nvirt,&
          &OccOrbitals,virtOrbitals,AtomicFragments,dofrag,.false.,jobs)
 
     !Crash calculation on purpose to test restart option
@@ -451,7 +453,7 @@ contains
 #ifdef VAR_MPI
 
     ! Communicate atomic fragments to slaves
-    call mpi_bcast_many_fragments(nfrags,dofrag,AtomicFragments,MPI_COMM_LSDALTON)
+    call mpi_bcast_many_fragments(nfrags_pot,dofrag,AtomicFragments,MPI_COMM_LSDALTON)
 
 #endif
     call LSTIMER('DEC JOBLIST',tcpu,twall,DECinfo%output)
@@ -514,10 +516,10 @@ contains
        if(DECinfo%DECrestart) then
           if(DECinfo%first_order) then ! density or gradient
              write(DECinfo%output,'(4X,A)') 'Restarting pair fragments - energy and first order prop...'
-             call read_gradient_and_energies_for_restart(nfrags,FragEnergies,jobs,fullgrad)
+             call read_gradient_and_energies_for_restart(nfrags_pot,FragEnergies,jobs,fullgrad)
           else
              write(DECinfo%output,'(4X,A)') 'Restarting pair fragments - energy...'
-             call read_fragment_energies_for_restart_driver(nfrags,FragEnergies,jobs,esti)
+             call read_fragment_energies_for_restart_driver(nfrags_pot,FragEnergies,jobs,esti)
           end if
        end if
        if(DECinfo%only_n_frag_jobs > 1)then
@@ -529,7 +531,7 @@ contains
           enddo
        endif
        CALL FLUSH(DECinfo%output)
-       call fragment_jobs(nocc,nvirt,nfrags,MyMolecule,mylsitem,&
+       call fragment_jobs(nocc,nvirt,nfrags_pot,MyMolecule,mylsitem,&
             & OccOrbitals,virtOrbitals,jobs,AtomicFragments,&
             & FragEnergies,esti,mastertime,fullgrad=fullgrad,t1old=t1old,t1new=t1new)
 
@@ -556,11 +558,11 @@ contains
     ! *************************************************************
     if (.not. DECinfo%no_pairs) then 
        IF(DECinfo%onlyVirtPart)THEN
-          call get_virtfragenergies(nfrags,DECinfo%ccmodel,FragEnergies,FragEnergiesOcc)
+          call get_virtfragenergies(nfrags_pot,DECinfo%ccmodel,FragEnergies,FragEnergiesOcc)
        ELSE
-          call get_occfragenergies(nfrags,DECinfo%ccmodel,FragEnergies,FragEnergiesOcc)
+          call get_occfragenergies(nfrags_pot,DECinfo%ccmodel,FragEnergies,FragEnergiesOcc)
        ENDIF
-       call plot_pair_energies(nfrags,DECinfo%pair_distance_threshold,FragEnergiesOcc,&
+       call plot_pair_energies(nfrags_pot,DECinfo%pair_distance_threshold,FragEnergiesOcc,&
             & MyMolecule,dofrag)
     end if
 
@@ -587,17 +589,27 @@ contains
     call mem_alloc(energies,ndecenergies)
     ! Total correlation energy 
     do j=1,ndecenergies
-       call add_dec_energies(nfrags,FragEnergies(:,:,j),dofrag,energies(j))
+       call add_dec_energies(nfrags_pot,FragEnergies(:,:,j),dofrag,energies(j))
     end do
 
     ! Print all fragment energies
-    call print_all_fragment_energies(nfrags,FragEnergies,dofrag,mymolecule%DistanceTable,energies)
+    call print_all_fragment_energies(nfrags_pot,FragEnergies,dofrag,mymolecule%DistanceTable,energies)
 
     call mem_dealloc(FragEnergies)
     !Obtain The Correlation Energy from the list energies
     call ObtainModelEnergyFromEnergies(DECinfo%ccmodel,energies,Ecorr)
     if(DECinfo%ccmodel == MODEL_RPA) then
        call ObtainModelEnergyFromEnergies(DECinfo%ccmodel,energies,Esos,.true.)
+    endif
+    if(DECinfo%ScaledOppositeSpin.OR.DECinfo%SpinComponentsScaled) then       
+       Ecos = energies(FRAGMODEL_COS)
+    else
+       Ecos=0.0E0_realk
+    endif
+    if(DECinfo%SpinComponentsScaled) then       
+       Ecss = energies(FRAGMODEL_CSS)
+    else
+       Ecss=0.0E0_realk
     endif
     ! If singles polarization was considered, we need to
     ! ensure that the fullmolecule structure contains the standard
@@ -610,7 +622,12 @@ contains
     end if
 
     ! HF energy
-    Ehf = get_HF_energy_fullmolecule(MyMolecule,Mylsitem,D) 
+    IF(DECinfo%NOHFenergy)THEN
+       Ehf = 0.0_realk
+       write(DECinfo%output,*) 'WARNING: Do not calculate HF energy, setting it to zero'
+    ELSE
+       Ehf = get_HF_energy_fullmolecule(MyMolecule,Mylsitem,D) 
+    ENDIF
     Edft =0.0_realk
     !DFT energy
     if(DECinfo%DFTreference) then
@@ -645,9 +662,9 @@ contains
     call free_joblist(jobs)
 
     ! Estimate energy error
-    call get_estimated_energy_error(nfrags,energies,dE_est1,dE_est2)
+    call get_estimated_energy_error(nfrags_actual,energies,dE_est1,dE_est2)
     if(DECinfo%ccmodel == MODEL_RPA) then
-       call get_estimated_energy_error(nfrags,energies,Eerrs,dE_est2,.true.)
+       call get_estimated_energy_error(nfrags_actual,energies,Eerrs,dE_est2,.true.)
     endif
     call mem_dealloc(energies)
 
@@ -664,10 +681,10 @@ contains
 
     ! Print short summary
     call print_total_energy_summary(EHF,Edft,Ecorr,MyMolecule%EF12singles,&
-         & dE_est1,dE_est2,dE_est3,Eskip_est,E_AFOC)
+         & dE_est1,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss)
     if(DECinfo%ccmodel==MODEL_RPA)then
        call print_total_energy_summary(EHF,Edft,Esos,MyMolecule%EF12singles,&
-            &  Eerrs,dE_est2,dE_est3,Eskip_est,E_AFOC,doSOS=.true.)
+            &  Eerrs,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,doSOS=.true.)
     endif
     call LSTIMER('DEC FINAL',tcpu,twall,DECinfo%output,ForcePrintTime)
 
@@ -705,6 +722,16 @@ contains
        ENDIF
        if(DECinfo%F12) then
           Ecorr = Ecorr + energies(FRAGMODEL_RIMP2f12)
+       endif
+    case(MODEL_SOSRIMP2)
+       ! SOS-RI-MP2, use occ energy
+       IF(DECinfo%onlyVirtPart)THEN
+          Ecorr = energies(FRAGMODEL_VIRTSOSRIMP2)
+       ELSE
+          Ecorr = energies(FRAGMODEL_OCCSOSRIMP2)
+       ENDIF
+       if(DECinfo%F12) then
+          call lsquit('F12 correction to DEC-SOS-RIMP2 not implemented',-1)  
        endif
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2, use occ energy
@@ -814,6 +841,8 @@ subroutine print_dec_info()
    write(LU,'(4X,a,A5)')    'Memory Distribute Full info                         =           ',&
         & LogicString(Log2It(DECinfo%distribute_fullmolecule))
 
+   write(LU,'(4X,A,A5)')    'Atomic Fragment Optimization Correction (AFOC)      =           ',&
+        & LogicString(Log2It(DECinfo%AFOC))
 
    !Oribtal Assignment 
    write(LU,'(4X,A)') ' '
@@ -854,6 +883,27 @@ subroutine print_dec_info()
           & LogicString(Log2It(DECinfo%NAF))
      write(LU,'(4X,a,A5)') 'Use Laplace Transform                               =           ',&
           & LogicString(Log2It(DECinfo%RIMP2_Laplace))
+     IF(DECinfo%RIMP2_Laplace)THEN        
+        write(LU,'(4X,a,i5)') 'Number of Laplace quadrature points                 =           ',&
+             & DECinfo%RIMP2_nLaplace
+        write(LU,'(4X,a,A5)') 'Use Minimax algorithm (JCP 129, 044112(2008))       =           ',&
+             & LogicString(Log2It(DECinfo%MinimaxLaplace))
+     ENDIF
+     write(LU,'(4X,a,A5)') 'Calculate Scaled opposite spin (SOS) RIMP2          =           ',&
+          & LogicString(Log2It(DECinfo%ScaledOppositeSpin))
+     IF(DECinfo%ScaledOppositeSpin)THEN
+        write(lu,'(4X,A,F15.2)') 'SOS scaling factor for the opposite-spin component  = ',&
+             & DECinfo%SOS_COS
+     ENDIF
+     write(LU,'(4X,a,A5)') 'Calculate Spin components scaled (SCS) RIMP2        =           ',&
+          & LogicString(Log2It(DECinfo%SpinComponentsScaled))
+     IF(DECinfo%SpinComponentsScaled)THEN
+        write(lu,'(4X,A,F15.2)') 'SCS scaling factor for the opposite-spin component  = ',&
+             & DECinfo%SCS_COS
+        write(lu,'(4X,A,F15.2)') 'SCS scaling factor for the same-spin component      = ',&
+             & DECinfo%SCS_CSS
+     ENDIF
+
   ENDIF
 
   ! print cc parameters
@@ -1409,7 +1459,7 @@ subroutine print_dec_info()
   !> \date November 2013
   subroutine fragopt_and_estimated_frags(nOcc,nvirt,OccOrbitals,virtOrbitals, &
        & MyMolecule,mylsitem,dofrag,esti,AtomicFragments,FragEnergies, &
-       & AFset,dE_est3,Eskip_est)
+       & AFset,Eskip_est)
 
     implicit none
     !> Full molecule info (CC model for each pair fragment resulting from estimate analysis is stored 
@@ -1438,12 +1488,12 @@ subroutine print_dec_info()
     !> or do they need to be optimized (false)
     !> NOTE: If AFset=false, nothing (except some MPI communication) is effectively done here.
     logical,intent(in) :: AFset
-    !> error energy estimate based on information from the fragment optimization
-    real(realk), intent(out) :: dE_est3, Eskip_est
+    !> errors form skipped pairs
+    real(realk), intent(inout) :: Eskip_est
     real(realk),pointer :: FragEnergiesPart(:,:)
     type(decfrag),pointer :: EstAtomicFragments(:)
     logical :: DoBasis,calcAF
-    real(realk) :: init_radius,tcpu1,twall1,tcpu2,twall2,Epair_est,deltaE_p,EcorrAF
+    real(realk) :: init_radius,tcpu1,twall1,tcpu2,twall2,Epair_est,EcorrAF
     real(realk) :: mastertime,mastertime0
     integer :: nfrags,i,j,k
     type(joblist) :: jobs,fragoptjobs,estijobs
@@ -1558,9 +1608,6 @@ subroutine print_dec_info()
     end if UseEstimatedFragments
 
 
-    call evaluate_AtomicFragment_energy_error(AtomicFragments,nfrags,deltaE_p)
-
-
     if(esti) then
        ! Get estimated pair fragment energies for occupied partitioning scheme
        call mem_alloc(FragEnergiesPart,nfrags,nfrags)
@@ -1598,6 +1645,15 @@ subroutine print_dec_info()
              write(DECinfo%output,'(4X,a,g20.10)') 'Atomic Fragment energy Contribution                    : ', EcorrAF
              write(DECinfo%output,'(4X,a,g20.10)') 'RI-MP2 energy (using Atomic Fragments + pair estimates): ', &
                   & EcorrAF+Epair_est+Eskip_est
+          case(MODEL_SOSRIMP2)
+             EcorrAF = 0.0E0_realk
+             do i=1,nfrags
+                EcorrAF = EcorrAF + AtomicFragments(i)%energies(FRAGMODEL_OCCSOSRIMP2)
+             enddo
+             write(DECinfo%output,'(4X,A)') 'A quick and dirty SOS-RI-MP2 energy using the pair estimates'
+             write(DECinfo%output,'(4X,a,g20.10)') 'Atomic Fragment energy Contribution                    : ', EcorrAF
+             write(DECinfo%output,'(4X,a,g20.10)') 'SOS-RI-MP2 energy(using Atomic Fragments+pair estimate): ', &
+                  & EcorrAF+Epair_est+Eskip_est
           case default
              !Do nothing
           end SELECT
@@ -1606,9 +1662,6 @@ subroutine print_dec_info()
     else 
        Eskip_est = 0.0E0_realk
     end if
-
-    !Get the estimated total error of the calculation
-    dE_est3 = deltaE_p + Eskip_est
 
     ! Zero all pair fragment energies to make sure that there are no leftovers from estimated pairs.
     do k=1,ndecenergies
@@ -1644,89 +1697,6 @@ subroutine print_dec_info()
 
   end subroutine fragopt_and_estimated_frags
 
-  !> \author Patrick Ettenhuber
-  !> extracting the approximate error made in a fragment calculation. we may use
-  !this as a complementary measure to estimate the error made in a DEC
-  !calculation
-  subroutine evaluate_AtomicFragment_energy_error(AtomicFragments,nfrags,deltaE_p)
-     implicit none
-     integer, intent(in) :: nfrags
-     type(decfrag), intent(in) :: AtomicFragments(nfrags)
-     real(realk), intent(inout) :: deltaE_p
-     integer :: frag, maxis
-     real(realk) :: dE_occ, dE_vir, dE_Lag
-
-     if(.not.DECinfo%InclFullMolecule .and. .not. DECinfo%simulate_full)then
-        dE_occ = 0.0E0_realk
-        dE_vir = 0.0E0_realk
-        dE_Lag = 0.0E0_realk
-
-
-        !Note, that %*_exp always contains the fragment energies of the expanded
-        !fragment on the level of theory performed in the fragment reduction.
-        !Therefore we may always get the difference here
-        do frag=1,nfrags
-           dE_occ = dE_occ + abs( AtomicFragments(frag)%Eocc_err )
-           dE_vir = dE_vir + abs( AtomicFragments(frag)%Evir_err )
-           dE_Lag = dE_Lag + abs( AtomicFragments(frag)%Elag_err )
-        enddo
-
-        maxis = 0
-        if(DECinfo%OnlyOccPart)then
-           maxis = 1
-        else if(DECinfo%OnlyVirtPart)then
-           maxis = 2
-        else
-           if(abs(dE_occ) > abs(dE_vir))then
-              if( abs(dE_occ) > abs(dE_Lag))then
-                 !occ > (virt and lag)
-                 maxis = 1
-              else
-                 !lag > occ > virt
-                 maxis = 3
-              endif
-           else
-              if( abs(dE_vir) > abs(dE_Lag))then
-                 !virt > (occ and lag)
-                 maxis = 2
-              else
-                 !lag > virt > occ
-                 maxis = 3
-              endif
-           endif
-        endif
-
-
-        deltaE_p =  0.0E0_realk
-        select case(maxis)
-        case(1)
-           deltaE_p =  dE_occ
-        case(2)
-           deltaE_p =  dE_vir
-        case(3)
-           deltaE_p =  dE_Lag
-        end select
-
-        write(DECinfo%output,*)
-        write(DECinfo%output,'(4X,a)') '******************************************************************'
-        write(DECinfo%output,'(4X,a)') '*                SUMMARY ATOMIC FRAGMENT ERROR                   *'
-        write(DECinfo%output,'(4X,a)') '******************************************************************'
-        write(DECinfo%output,*)
-        write(DECinfo%output,'(4X,a,i10)')    'Total number of fragments:                                      ', nfrags
-        write(DECinfo%output,*)
-        write(DECinfo%output,'(4X,a,g20.10)') 'Estimated contribution beyond the fragment energy contribution: ',deltaE_p
-        if(DECinfo%PL>0)then
-           write(DECinfo%output,*)
-           write(DECinfo%output,'(4X,a,g20.10)') '-- individual estimated errors:'
-           write(DECinfo%output,'(4X,a,g20.10)') '   occupied fragment energy:   ',dE_occ
-           write(DECinfo%output,'(4X,a,g20.10)') '   virtual fragment energy:    ',dE_vir
-           write(DECinfo%output,'(4X,a,g20.10)') '   Lagrangian fragment energy: ',dE_Lag
-        endif
-        write(DECinfo%output,*)
-     else
-        deltaE_p=0.0E0_realk
-     endif
-  end subroutine evaluate_AtomicFragment_energy_error
 
 end module dec_driver_module
 

@@ -58,6 +58,11 @@ subroutine get_initial_dens(H1,S,D,ls,config)
    real(realk),parameter :: THRNEL = 1E-3_realk
    character(len=30) :: filename
    data lcv_on_file /.false./
+#ifdef VAR_MPI
+   DoMPIIO = infpar%ScalapackMPIIO
+#else
+   DoMPIIO = .FALSE.
+#endif
    config%decomp%S => S !For ATOMS to work
    restart_from_dens = .false.
    restart_from_cmo = .false.
@@ -102,11 +107,6 @@ subroutine get_initial_dens(H1,S,D,ls,config)
    !if(cfg_rsp_run_grad) & 
    !           & restart_from_dens = cfg_rsp_grad_drestart.and.restart_from_dens
    if (restart_from_dens) then
-#ifdef VAR_MPI
-      DoMPIIO = infpar%ScalapackMPIIO
-#else
-      DoMPIIO = .FALSE.
-#endif
       IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
          filename = ' '
          filename = 'dens.restart'
