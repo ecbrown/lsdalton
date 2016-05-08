@@ -143,7 +143,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    Integer :: iAtomA,nBastLocA,startRegA,endRegA,nAuxA,startAuxA,endAuxA,lupri
    integer :: MynAtomsMPI,startA2,StartA,B,I,startB2,iAtomB,StartB,node,myOriginalRank
    Integer :: OriginalRanknbasisAuxMPI,NBA,dimocc(4),dimvirt(4),dimVOOV(4),dimVVOO(4)
-   integer :: offsetO3,offsetO4
+   integer :: offsetO3,offsetO4,MetricOper
    real(realk) :: time_i,time_c,time_w,MemoryEstimateGB
    real(realk),pointer :: OccContribsFull(:),VirtContribsFull(:),Calpha_debug(:,:,:)
    real(realk),pointer :: occ_tmp(:),virt_tmp(:),ABdecomp(:,:),CDIAGoccALL(:,:)
@@ -151,7 +151,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    real(realk),pointer :: TauOcc(:,:),TauVirt(:,:)
    real(realk),pointer :: toccAI(:),toccAiloc(:),toccAlocilocJ(:),toccBdiag(:),toccBloc(:)
    real(realk),pointer :: tvirtAB(:),tvirtAbloc(:),Walphabeta(:),Ealpha(:)
-   real(realk),pointer :: WalphabetaP(:),WalphabetaQ(:)
+   real(realk),pointer :: WalphabetaP(:),WalphabetaQ(:),AlphaCDInt(:)
    logical :: ABdecompCreate,useGPU,useGPU1,useGPU2,CtmpTmpArray
    integer,pointer :: IPVT(:)
    integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
@@ -164,7 +164,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    real(realk) :: MemStep1,MemStep2,MemStep3,TS4,TE4,MaxMemoryUsageGB,MemGPUreq
    integer ::CurrentWait(2),nAwaitDealloc,iAwaitDealloc,oldAORegular,oldAOdfAux
    integer :: MaxVirtSize,nTiles,offsetV,offset,MinAuxBatch,BJ1,BJ2,IJ1,IJ2,l,PairW
-   integer(kind=long) :: incremChaIn,incremLogIn,incremDPIn,incremIntegerIn
+   integer(kind=long) :: incremChaIn,incremLogIn,incremDPIn,incremIntegerIn,maxelements
    integer :: noccOut,nvirtOut,MaxOccSize,offsetO,offsetV2,offsetO2
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
    logical :: use_bg_buf,PerformLaplace
@@ -909,10 +909,39 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       intspec(2) = 'R' !Regular AO basis function on center 3
       intspec(3) = 'R' !Regular AO basis function on center 4
       intspec(4) = 'C' !Coulomb Operator
-      intspec(5) = 'C' !Coulomb Operator     
-      call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
-         & FORCEPRINT,CollaborateWithSlaves,CDIAGvirt%val,nvirt,CDIAGocc%val,nocc,&
-         & mynum,numnodes,Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf)
+      intspec(5) = 'C' !Coulomb Operator 
+
+      IF(.FALSE.)THEN
+         !Special Version Using Build_3CenterERI 
+         nsize = nbasisAux*nvirt*nocc
+         IF(use_bg_buf)THEN
+            call mem_pseudo_alloc(Calpha,nsize)
+         ELSE
+            call mem_alloc(Calpha,nsize)
+         ENDIF
+         call mem_alloc(AlphaCDInt,nbasisAux*nvirt*i8*nocc)
+         !maximum elements of elements that can be allocated in Build_3CenterERI
+         maxelements = (nbasisAux/10)*i8*(nbasis/4)*nbasis*2_long
+         call Build_3CenterERI(MyFragment%myLSitem,nbasisAux,nvirt,nocc,&
+              & DECinfo%output,CDIAGvirt%val,nbasis,CDIAGocc%val,nbasis,&
+              & AlphaCDInt,intspec(1:4),use_bg_buf,maxelements)
+         call GetOperatorFromCharacter(MetricOper,intspec(5),MyFragment%mylsitem%Setting)
+         call II_get_RI_AlphaBeta_2centerInt(DECinfo%output,DECinfo%output,&
+              & ABdecomp,MyFragment%mylsitem%setting,nbasisAux,MetricOper)
+         !Cholesky decomposition
+         call Get_InverseCholeskyFactor(nbasisAux,ABdecomp,lupri)
+         !apply (A|B)^(-1/2) or equivalent
+         M =  nbasisAux       !rows of Output Matrix
+         N =  nvirt*nocc      !columns of Output Matrix
+         K =  nbasisAux       !summation dimension
+         call dgemm('N','N',M,N,K,1.0E0_realk,ABdecomp,M,AlphaCDInt,K,0.0E0_realk,Calpha,M)
+         call mem_dealloc(AlphaCDInt)
+         NBA = nbasisAux
+      ELSE
+         call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
+              & FORCEPRINT,CollaborateWithSlaves,CDIAGvirt%val,nvirt,CDIAGocc%val,nocc,&
+              & mynum,numnodes,Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf)
+      ENDIF
       call array2_free(CDIAGocc)
    ENDIF
 
