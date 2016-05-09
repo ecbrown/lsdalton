@@ -1223,6 +1223,10 @@ contains
       if (DECinfo%use_canonical) then
          call lsquit('*LOFEX requires local orbitals (remove .CANONICAL) ',DECinfo%output)
       end if
+      if(matrix_type/=mtype_dense) then
+         call lsquit('LOFEX is only implemented for dense matrices!',-1)
+      end if
+
       select case(DECinfo%ccmodel)
       case(MODEL_RICC2,MODEL_CCSD)
          !everything is fine
