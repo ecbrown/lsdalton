@@ -2716,21 +2716,7 @@ contains
     type(decfrag), intent(inout) :: fragment
     integer :: j,idx
 
-    ! lsitem
-#ifdef VAR_MPI
-    ! Quick fix such that lsitem is never constructed for global master
-    ! as this will destroy the overall MPI framework.
-    if(infpar%mynum/=infpar%master) then
-       IF(DECinfo%AtomicExtent)THEN
-          call build_AtomSpecfragmentlsitem(mylsitem,fragment%mylsitem,&
-               & fragment%atoms_idx,fragment%natoms,DECinfo%output,DECinfo%output)
-       ELSE
-          call build_ccfragmentlsitem(mylsitem,fragment%mylsitem,fragment,&
-               & MyMolecule%nbasis,MyMolecule%nauxbasis,MyMolecule%nCabsAO,&
-               & DECinfo%output,0)
-       ENDIF
-    endif
-#else
+    ! Construct lsitem for fragment
     IF(DECinfo%AtomicExtent)THEN
        call build_AtomSpecfragmentlsitem(mylsitem,fragment%mylsitem,&
             & fragment%atoms_idx,fragment%natoms,DECinfo%output,DECinfo%output)
@@ -2739,7 +2725,7 @@ contains
             & MyMolecule%nbasis,MyMolecule%nauxbasis,MyMolecule%nCabsAO,&
             & DECinfo%output,0)
     ENDIF
-#endif
+
 
     ! Basis info
     call atomic_fragment_basis(fragment,mylsitem,MyMolecule)
