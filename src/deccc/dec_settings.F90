@@ -313,6 +313,10 @@ contains
        case('.BG_MEMORY') 
           read(input,*) DECinfo%bg_memory           
 
+       case('.GPU_MEMORY') 
+          !GPU device memory in GB.  
+          read(input,*) DECinfo%gpu_memory           
+
        case('.EARLYBACKGROUNDBUFFER')
           DECinfo%EarlyBackgroundBuffer  = .true.
 
