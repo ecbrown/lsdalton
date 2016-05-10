@@ -277,6 +277,8 @@ module dec_typedef_module
      logical :: use_system_memory_info
      !> Memory available for Background buffer in DEC calculation
      real(realk) :: bg_memory
+     !> Memory available on device 
+     real(realk) :: gpu_memory
      !> allocate the Background Buffer as the (almost) very first thing
      logical     :: EarlyBackgroundBuffer 
      !> allocate the full info tensors (co,cv,oofock,vvfock,fock) on BG?
@@ -1739,6 +1741,7 @@ CONTAINS
     DECinfo%memory_defined         = .false.
     DECinfo%use_system_memory_info = .false.
     DECinfo%bg_memory              = -2.0E0_realk
+    DECinfo%gpu_memory             = -2.0E0_realk
     DECinfo%EarlyBackgroundBuffer  = .false.
     DECinfo%AllocFullInfoTensorOnBG = .false.
     DECinfo%MemNotInBackgroundBuffer = 0.0E0_realk

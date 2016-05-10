@@ -247,10 +247,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 #endif
 
 #ifdef VAR_OPENACC
-   total_gpu = 0 
-   free_gpu = 0 
-   !determin memory on GPU device in bytes
-   call get_dev_mem(total_gpu,free_gpu)
+   call get_device_mem(total_gpu,free_gpu)
 #endif
    !==================================================================
    ! Background memory buffering 
@@ -1288,10 +1285,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             nsize1 = nvirtOut*(nocc*i8)*NBA*nLaplace
             IF(use_bg_buf)THEN
                call mem_pseudo_alloc(Ctmp2,nsize1)
-               call mem_pseudo_alloc(Ctmp,nsize2)
+               call mem_pseudo_alloc(Ctmp,nsize1)
             ELSE
                call mem_alloc(Ctmp2,nsize1,'RIMP2:Ctmp2D')
-               call mem_alloc(Ctmp,nsize2,'RIMP2:CtmpC')
+               call mem_alloc(Ctmp,nsize1,'RIMP2:CtmpC')
             ENDIF
             !Ctmp2(alpha,a,i,l) = TauOcc(I,l)*TauVirt(A,l)*Calpha(alpha,A,I)*UvirtEOST(A,a)*U(I,i)
             CtmpTmpArray = .TRUE.  !Use Ctmp as tmp array and keep on GPU
@@ -2564,12 +2561,11 @@ subroutine SOSRIMP2_energy(MyFragment)
    stat = cublasSetStream_v2 ( cublas_handle, handle_cptr )
 #endif
 
-#ifdef VAR_OPENACC
-   total_gpu = 0 
-   free_gpu = 0 
    !determin memory on GPU device in bytes
-   call get_dev_mem(total_gpu,free_gpu)
+#ifdef VAR_OPENACC
+   call get_device_mem(total_gpu,free_gpu)
 #endif
+
    !==================================================================
    ! Background memory buffering 
    !==================================================================
@@ -5149,11 +5145,9 @@ subroutine PerformAuxReduction(MyFragment)
    handle_cptr = acc_get_cuda_stream(acc_async_sync)
    stat = cublasSetStream_v2 ( cublas_handle, handle_cptr )
 #endif
+
 #ifdef VAR_OPENACC
-   total_gpu = 0 
-   free_gpu = 0 
-   !determin memory on GPU device in bytes
-   call get_dev_mem(total_gpu,free_gpu)
+   call get_device_mem(total_gpu,free_gpu)
 #endif
 
    ! If MPI is not used, consider the single node to be "master"
@@ -7302,6 +7296,31 @@ subroutine AddAuxToCompleteShells(ls,auxbasis_idx,nImportantAux,EalphaIndex,nbas
   enddo
 
 end subroutine AddAuxToCompleteShells
+
+subroutine get_device_mem(total_gpu,free_gpu)
+#ifdef VAR_OPENACC
+  integer(c_size_t) :: total_gpu,free_gpu ! total and free gpu mem in bytes
+#else
+  integer :: total_gpu,free_gpu
+#endif
+
+  IF(DECinfo%gpu_memory.GT.0.0E0_realk)THEN
+     !GPU device memory (in GB) set using .GPU_MEMORY keyword
+     total_gpu = DECinfo%gpu_memory*1.0E9_realk
+     free_gpu = total_gpu 
+     print*,'from input total_gpu',total_gpu
+  ELSE
+#ifdef VAR_OPENACC
+     total_gpu = 0 
+     free_gpu = 0 
+     !determin memory on GPU device in bytes
+     call get_dev_mem(total_gpu,free_gpu)
+     print*,'total_gpu',total_gpu
+#else
+     call lsquit('Use .GPU_MEMORY to specify device mem',-1)
+#endif
+  ENDIF
+end subroutine get_device_mem
 
 end module rimp2_module
 
