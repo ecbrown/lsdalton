@@ -7297,6 +7297,9 @@ subroutine AddAuxToCompleteShells(ls,auxbasis_idx,nImportantAux,EalphaIndex,nbas
 
 end subroutine AddAuxToCompleteShells
 
+!> \brief get device memory - wrapper to get_dev_mem
+!> \author Thomas Kjaergaard
+!> \date 2016
 subroutine get_device_mem(total_gpu,free_gpu)
 #ifdef VAR_OPENACC
   integer(c_size_t) :: total_gpu,free_gpu ! total and free gpu mem in bytes
