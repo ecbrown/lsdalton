@@ -4711,11 +4711,6 @@ end subroutine AddF12CcouplingCorrection
            exit xos_opt_loop
         end if
 
-        ! check overlap matrix with guess. If the value is to small it means
-        ! the orbital space is not adapted anymore and we recalculate NTOs from
-        ! the last state.
-        if (DECinfo%lofex%overlap<0.5_realk) exit xos_opt_loop
-
 
         ! Get new XOS and initialize fragment
         ! -----------------------------------
@@ -4794,6 +4789,16 @@ end subroutine AddF12CcouplingCorrection
               oldx = DECinfo%lofex%exci
            end if
         end if
+
+        ! check overlap matrix with guess. If the value is to small it means
+        ! the orbital space is not adapted anymore and we recalculate NTOs from
+        ! the last state.
+        if (DECinfo%lofex%overlap<0.5_realk) then 
+           DECinfo%lofex%conv = .false.
+           DECinfo%lofex%norb = iter
+           exit xos_opt_loop
+        end if
+
 
      end do xos_opt_loop
 

@@ -582,6 +582,7 @@ contains
         ! converged singles excitation vector. In the first 
         ! iteration, that corresponds to the CCS/TDHF vector.
         !
+        DECinfo%lofex%norb = 1
         lofex_macro: do imacro=1,DECinfo%lofex%nmacroit
 
            write(DECinfo%output,*) "=================================================================="
@@ -645,7 +646,7 @@ contains
         ! did the lofex optimization converged for the current state
         conv(iexc) = DECinfo%lofex%conv
 
-        if (.not.DECinfo%lofex%track_roots) then
+        if ((.not.DECinfo%lofex%track_roots).and.conv(iexc)) then
            ! Append cc_rsp_eigenvecs_ao.restart to lofex_opt_roots_ao.restart
            ! and increase  nroots_on_disk
            call lofex_append_new_root_to_file(iexc==1,nb,nroots_on_disk)
