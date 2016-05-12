@@ -20,6 +20,14 @@ module lofex_tools
    use optimlocMOD, only: optimloc
    use tensor_interface_module
    use IntegralInterfaceMOD
+#ifdef VAR_MPI
+  use infpar_module
+  use lsmpi_param
+  use lsparameters
+  use lsmpi_Bcast
+  use decmpi_module
+#endif
+
 
    ! DEC DEPENDENCIES (within deccc directory) 
    ! *****************************************
@@ -34,6 +42,7 @@ module lofex_tools
    public :: lofex_set_orbital_space1
    public :: lofex_set_orbital_space2
    public :: lofex_write_singles_amplitudes
+   public :: lofex_driver_mpi
 
    private
 
@@ -1060,6 +1069,30 @@ contains
 
    end subroutine special_AO_to_MO
 
+
+  !> \brief Send relevant information to slaves for LoFEx calculations
+  !> \author Kasper Kristensen
+  !> \date May 2016
+   subroutine lofex_driver_mpi()
+     implicit none
+     integer(kind=ls_mpik)  :: master
+     master = 0
+
+#ifdef VAR_MPI
+
+     if(infpar%mynum==master) then ! wake up slaves
+        call ls_mpibcast(LOFEXDRIVER,master,MPI_COMM_LSDALTON)
+     end if
+
+     ! Send DEC input information to slaves
+     ! ------------------------------------
+     ! Just in case, initialize to default values first
+     call dec_set_default_config(0)
+     call mpibcast_dec_settings(DECinfo,MPI_COMM_LSDALTON)
+
+#endif
+
+   end subroutine lofex_driver_mpi
 
 end module lofex_tools
 

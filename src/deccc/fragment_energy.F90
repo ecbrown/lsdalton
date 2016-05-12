@@ -16,6 +16,10 @@ module fragment_energy_module
   use files
 #ifdef VAR_MPI
   use infpar_module
+  use lsmpi_param
+  use lsparameters
+  use lsmpi_Bcast
+  use decmpi_module
 #endif
 
   ! DEC DEPENDENCIES (within deccc directory)
@@ -44,7 +48,7 @@ module fragment_energy_module
 
 public :: optimize_atomic_fragment, pair_driver_singles, atomic_driver, &
         & pair_driver, atomic_driver_advanced, plot_pair_energies, &
-        & lofex_fragment_driver
+        & lofex_fragment_driver,lofex_fragment_driver_mpi
 private
 
 contains
@@ -4519,6 +4523,7 @@ end subroutine AddF12CcouplingCorrection
      integer :: funit
      character(40) :: filename
 
+
      !==================================
      ! STRUCTURE OF MIXED ORBITAL SPACE
      !
@@ -4817,5 +4822,6 @@ end subroutine AddF12CcouplingCorrection
      call lsclose(funit,'DELETE')
 
   end subroutine lofex_fragment_driver
+
 
 end module fragment_energy_module

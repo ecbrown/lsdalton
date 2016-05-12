@@ -526,6 +526,10 @@ contains
      logical, pointer :: conv(:)
      character(30) :: filename
 
+     ! Send relevant information to slaves for MPI
+#ifdef VAR_MPI
+     call lofex_driver_mpi()
+#endif 
 
      nb = get_num_basis_functions(lsit)
      use_ccs = DECinfo%lofex%use_ccs

@@ -118,6 +118,7 @@ subroutine lsmpi_slave(comm)
    use integralinterfaceMod
 #ifdef VAR_DEC
    use dec_driver_slave_module
+   use lofex_tools
 #endif
 #ifdef VAR_ENABLE_TENSORS
    use tensor_interface_module
@@ -295,6 +296,8 @@ subroutine lsmpi_slave(comm)
          infpar%mpimemdebug = .TRUE.
          call ls_mpibcast(infpar%pagesize,infpar%master,comm)
          call ls_mpibcast(infpar%hugepagesize,infpar%master,comm)
+      case(LOFEXDRIVER);
+         call lofex_driver_mpi()
 
          !##########################################
          !########  QUIT THE SLAVEROUTINE ##########
