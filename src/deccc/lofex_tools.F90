@@ -1087,7 +1087,9 @@ contains
      ! Send DEC input information to slaves
      ! ------------------------------------
      ! Just in case, initialize to default values first
-     call dec_set_default_config(0)
+     if(infpar%mynum/=master) then 
+        call dec_set_default_config(0)
+     end if
      call mpibcast_dec_settings(DECinfo,MPI_COMM_LSDALTON)
 
 #endif
