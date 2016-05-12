@@ -60,44 +60,41 @@ contains
     ! Sanity check for ghost functions - only use occ partitioning scheme
     call orbital_check_phantom(MyMolecule)    
 
+    ! Try to read orbitals from file
+    readfailed =.true.
+    if((DECinfo%DECrestart.or.DECinfo%HFrestart).and.(.not.DECinfo%do_lofex)) then
+       call read_DECorbitals_from_file(nocc,nvirt,OccOrbitals,UnoccOrbitals,readfailed)
+    end if
 
-    WHATTODO: if(DECinfo%simulate_full) then
+    if (readfailed) then
+       WHATTODO: if(DECinfo%simulate_full) then
 
-       ! Simulate a full calculation by assigning all orbitals to atoms number 1,2,...,N
-       ! where N = DECinfo%simulate_natoms.
-       write(DECinfo%output,*) 'THIS IS A SIMULATED FULL MOLECULAR CALCULATION!'
-       call adjust_orbitals_for_full_simulation(nocc,nvirt,MyMolecule%nbasis,&
-            &OccOrbitals,UnoccOrbitals,natoms,DECinfo%simulate_natoms)
+          ! Simulate a full calculation by assigning all orbitals to atoms number 1,2,...,N
+          ! where N = DECinfo%simulate_natoms.
+          write(DECinfo%output,*) 'THIS IS A SIMULATED FULL MOLECULAR CALCULATION!'
+          call adjust_orbitals_for_full_simulation(nocc,nvirt,MyMolecule%nbasis,&
+             & OccOrbitals,UnoccOrbitals,natoms,DECinfo%simulate_natoms)
 
-    elseif(DECinfo%DECCO) then
-       ! Orbital-based DEC
-       call GenerateOrbitals_DECCO(nocc,nvirt,natoms, &
-            & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
-       return
+       elseif(DECinfo%DECCO) then
 
-    else
+          ! Orbital-based DEC
+          call GenerateOrbitals_DECCO(nocc,nvirt,natoms, &
+             & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
+          return
 
-       ! Atom-based
-       OrbitalGeneration: if(DECinfo%DECrestart.or.DECinfo%HFrestart) then ! Read DEC orbitals form file
-          call read_DECorbitals_from_file(nocc,nvirt,OccOrbitals,UnoccOrbitals,readfailed)
+       else
 
-          if (readfailed) then
-             write(DECinfo%output,'(4X,A)') 'File DECorbitals.restart absent, generating DEC orbitals'
-             call GenerateOrbitals_simple(nocc,nvirt,natoms, &
-                  & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
-          else
-             write(DECinfo%output,'(4X,A)') 'DEC orbitals read from file (DECorbitals.restart)'
-          end if
-       else ! Generate DEC orbitals
-
+          ! Atom-based
           write(DECinfo%output,'(4X,A)') 'Generating DEC orbitals using simple Lowdin charge analysis'
-
           call GenerateOrbitals_simple(nocc,nvirt,natoms, &
-               & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
+             & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
 
-       end if OrbitalGeneration
+       end if WHATTODO
 
-    end if WHATTODO
+    else if (DECinfo%DECCO) then
+       return
+    end if
+
 
     ! Set secondary atom for orbitals
     if(.not. DECinfo%simulate_full) then
