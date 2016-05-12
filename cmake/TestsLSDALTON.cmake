@@ -444,7 +444,7 @@ endif()
       add_lsdalton_test(LSint/LSDALTON_UHF_excit             "linsca")
       add_lsdalton_test(LSint/LSDALTON_UHF_excit2            "linsca")
       add_lsdalton_test(LSint/LSDALTON_UHF_excit_radical     "linsca")
-      add_lsdalton_test(LSresponse/LSresponse_DFT_excit_beta "linsca;lsresponse")
+      add_lsdalton_runtest(LSresponse/LSresponse_DFT_excit_beta "linsca;lsresponse")
       add_lsdalton_test(LSresponse/LSresponse_HF_gamma_SVD   "linsca;lsresponse")
    endif()
 
