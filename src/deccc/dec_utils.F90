@@ -1995,13 +1995,7 @@ end function max_batch_dimension
     end if
 
     ! delete dalton input
-#ifdef VAR_MPI
-    ! Quick fix such that lsitem is never handled for global master                                
-    ! as this will destroy the overall MPI framework.
-    if(infpar%mynum/=infpar%master) call ls_free(fragment%mylsitem)
-#else
     call ls_free(fragment%mylsitem)
-#endif
 
     ! Internal control of whether basis info is set or not
     fragment%BasisInfoIsSet=.false.
