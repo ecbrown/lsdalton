@@ -669,7 +669,7 @@ contains
 
 
      ! Restore input matrices
-     if (restart) then
+     if(read_hf_files) then
         call mat_free(D)
      else
         if(DECinfo%noaofock) then
