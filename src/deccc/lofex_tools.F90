@@ -772,14 +772,15 @@ contains
       logical, intent(inout) :: occ_list(nocc), vir_list(nvir)
 
       !> local variables
-      integer :: nincl, norb_in_xos, j, k, output
+      integer :: nincl, norb_in_xos, j, k, output, add
 
 
       ! increase size of XOS
       ! --------------------
       output = DECinfo%output
       nincl = 0
-      norb_in_xos = count(occ_list) + count(vir_list) + ceiling(real(norb*DECinfo%lofex%navat)/nato)
+      add = ceiling(real(norb*DECinfo%lofex%navat*DECinfo%lofex%norb)/nato)
+      norb_in_xos = count(occ_list) + count(vir_list) + add
       if (DECinfo%lofex%list==4) then
 
          do j=1,norb
@@ -828,7 +829,10 @@ contains
    end subroutine lofex_set_orbital_space1
 
 
-
+   !> \brief:  Expand lofex fragment based on the atomic orbital extend of the
+   !           previous fragment
+   !> \author: Pablo Baudin
+   !> \dare:   Feb. 2016
    subroutine lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
          & vir_list,OccOrbitals,virOrbitals,mymolecule,fragment)
 
