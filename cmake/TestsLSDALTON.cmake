@@ -308,7 +308,7 @@ if(ENABLE_RSP)
   add_lsdalton_test(LSresponse/LSresponse_mcd_calc                 "linsca;lsresponse")
   add_lsdalton_test(LSresponse/LSresponse_excit_cs00               "linsca;lsresponse")
   add_restart_test(LSresponse/LSresponse_excit_restart             "linsca;lsresponse;restart")
-  add_lsdalton_test(geomopt/Excited_state_opt                      "linsca;lsresponse")
+  add_lsdalton_runtest(geomopt/Excited_state_opt                   "linsca;lsresponse")
 
   if(ENABLE_XCFUN)
     add_lsdalton_runtest(LSresponse/LSresponse_xcfun_lda_molgrad "linsca;xcfun;lsresponse;ContinuousIntegration")
