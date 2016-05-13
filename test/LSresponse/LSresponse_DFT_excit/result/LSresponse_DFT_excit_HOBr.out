@@ -1,0 +1,1031 @@
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton 1.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+     Who compiled             | pbaudin
+     Host                     | fe2
+     System                   | Linux-2.6.32-504.16.2.el6.x86_64
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | ON
+     MPI                      | OFF
+     Fortran compiler         | /com/intel/composer_xe_2013_sp1.2.144/bin/intel64/
+                              | ifort
+     Fortran compiler version | ifort (IFORT) 14.0.2 20140120
+     C compiler               | /com/intel/composer_xe_2013_sp1.2.144/bin/intel64/
+                              | icc
+     C compiler version       | icc (ICC) 14.0.2 20140120
+     C++ compiler             | /com/intel/composer_xe_2013_sp1.2.144/bin/intel64/
+                              | icpc
+     C++ compiler version     | icpc (ICC) 14.0.2 20140120
+     BLAS                     | -Wl,--start-group;/com/intel/composer_xe_2013_sp1.
+                              | 2.144/mkl/lib/intel64/libmkl_intel_ilp64.so;/com/i
+                              | ntel/composer_xe_2013_sp1.2.144/mkl/lib/intel64/li
+                              | bmkl_intel_thread.so;/com/intel/composer_xe_2013_s
+                              | p1.2.144/mkl/lib/intel64/libmkl_core.so;/usr/lib64
+                              | /libpthread.so;/usr/lib64/libm.so;-openmp;-Wl,--en
+                              | d-group
+     LAPACK                   | -Wl,--start-group;/com/intel/composer_xe_2013_sp1.
+                              | 2.144/mkl/lib/intel64/libmkl_lapack95_ilp64.a;/com
+                              | /intel/composer_xe_2013_sp1.2.144/mkl/lib/intel64/
+                              | libmkl_intel_ilp64.so;-openmp;-Wl,--end-group
+     Static linking           | OFF
+     Last Git revision        | fd2ae77d6e553b97912a02cb967bdb8e72e55753
+     Git branch               | master
+     Configuration time       | 2016-05-12 15:44:40.007310
+  
+    The Functional chosen is a GGA type functional
+    The Functional chosen contains an exact exchange contribution
+    with the weight:  2.00000000E-01
+
+         Start simulation
+     Date and time (Linux)  : Thu May 12 21:46:20 2016
+     Host name              : fe2                                     
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    BASIS                                   
+    3-21G                                   
+                                            
+    ----------------------------------------
+    Atomtypes=3 Angstrom Nosymmetry                                                                                         
+    Charge=35.0 Atoms=1                                                                                                     
+    Br     -0.02242158860000      0.00000000000000     -0.38229962460000                                                    
+    Charge=8.0 Atoms=1                                                                                                      
+    O     -0.01773770330000      0.00000000000000      1.46339055550000                                                     
+    Charge=1.0 Atoms=1                                                                                                      
+    H      0.92665722890000      0.00000000000000      1.67336241620000                                                     
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **WAVE FUNCTIONS
+    .DFT
+    B3LYP
+    *DENSOPT
+    .RH
+    .DIIS
+    .CONVTHR
+    3.0d-6
+    .DISK
+    .DISKSOLVER
+    .NORESTART
+    **RESPONS
+    .NEXCIT
+    6
+    *SOLVER
+    .AOPREC
+    .AOSTART
+    .QUIET
+    .NSTART
+    6
+    .CONVTHR
+    1.0d-4
+    *END OF INPUT
+ 
+ 
+                      
+    Atoms and basis sets
+      Total number of atoms        :      3
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 Br    35.000 3-21G                     54       22 [12s9p3d|5s4p1d]                             
+          2 O      8.000 3-21G                     15        9 [6s3p|3s2p]                                  
+          3 H      1.000 3-21G                      3        2 [3s|2s]                                      
+    ---------------------------------------------------------------------
+    total         44                               72       33
+    ---------------------------------------------------------------------
+                      
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       33
+      Primitive Regular basisfunctions   :       72
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is an OpenMP calculation using  16 threads.
+    This is a serial calculation (no MPI)
+    The Functional chosen is a GGA type functional
+    The Functional chosen contains a exact exchange contribution
+    with the weight:  2.00000000E-01
+     
+    The Exchange-Correlation Grid specifications:
+    Radial Quadrature : Treutler-Ahlrichs M4-T2 scheme
+                        (J. Chem. Phys. (1995) 102, 346).
+                        Implies also that the angular integration quality becomes Z-dependant
+    Space partitioning: Stratmann-Scuseria-Frisch partitioning scheme
+                        Chem. Phys. Lett. (1996) vol. 213 page 257,
+                        Combined with a blockwise handling of grid points
+                        J. Chem. Phys. (2004) vol 121, page 2915.
+                        Useful for large molecules.
+ 
+    We use grid pruning according to Mol. Phys. (1993) vol 78 page 997
+ 
+     DFT LSint Radial integration threshold:   0.5012D-13
+     DFT LSint integration order range     :   [  5:  35]
+     Hardness of the partioning function   :   3
+     DFT LSint screening thresholds        :   0.10D-08   0.20D-09   0.20D-11
+     Threshold for number of electrons     :   0.10D-02
+     The Exact Exchange Factor             : 0.2000D+00
+ 
+    Density subspace min. method    : DIIS                    
+    Density optimization            : Diagonalization                    
+ 
+    Maximum size of Fock/density queue in averaging:    7
+ 
+    Convergence threshold for gradient        :   0.30E-05
+ 
+    Increasing max. no. of Hessian iterations to     50
+     
+    We perform the calculation in the Grand Canonical basis
+    (see PCCP 2009, 11, 5805-5813)
+    To use the standard input basis use .NOGCBASIS
+ 
+    Since the input basis set is a segmented contracted basis we
+    perform the integral evaluation in the more efficient
+    standard input basis and then transform to the Grand 
+    Canonical basis, which is general contracted.
+    You can force the integral evaluation in Grand 
+    Canonical basis by using the keyword
+    .NOGCINTEGRALTRANSFORM
+     
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
+ 
+    Dump previous F, D matrices to disk while constructing new F
+    - memory saving, but time consuming!
+ 
+    ARH solver: Keep trial and sigma vectors on disk instead of in core
+    - memory saving, but time consuming!
+    The SCF Convergence Criteria is applied to the gradnorm in AO basis
+ 
+    End of configuration!
+ 
+ Using 64-bit integers!
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+ 
+    Level 1 atomic calculation on 3-21G Charge  35
+    ================================================
+  
+    This is an OpenMP Gridgeneration calculation using 16 threads.
+    Total Number of grid points:       15252
+ 
+    Max allocated memory, Grid                    1.577 MB
+ 
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1  -2557.9719718378    0.00000000000    0.00      0.00000    0.00    0.0000000    3.100E+00 ###
+      2  -2560.9257800365   -2.95380819873    0.00      0.00000    0.00    0.0000000    2.114E+00 ###
+      3  -2561.5754898862   -0.64970984969   -1.00      0.00000    0.00    0.0000000    1.320E-01 ###
+      4  -2561.5782016243   -0.00271173803   -1.00      0.00000    0.00    0.0000000    2.093E-03 ###
+      5  -2561.5782022794   -0.00000065515   -1.00      0.00000    0.00    0.0000000    1.379E-04 ###
+ 
+    Level 1 atomic calculation on 3-21G Charge   8
+    ================================================
+  
+    This is an OpenMP Gridgeneration calculation using 16 threads.
+    Total Number of grid points:       14368
+ 
+    Max allocated memory, Grid                    1.516 MB
+ 
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1    -70.0119502629    0.00000000000    0.00      0.00000    0.00    0.0000000    7.590E+00 ###
+      2    -73.1931430793   -3.18119281635    0.00      0.00000    0.00    0.0000000    5.067E+00 ###
+      3    -74.4673129882   -1.27416990890   -1.00      0.00000    0.00    0.0000000    4.111E-01 ###
+      4    -74.4744784151   -0.00716542696   -1.00      0.00000    0.00    0.0000000    9.722E-03 ###
+      5    -74.4744826311   -0.00000421596   -1.00      0.00000    0.00    0.0000000    1.090E-03 ###
+      6    -74.4744826806   -0.00000004955   -1.00      0.00000    0.00    0.0000000    9.145E-05 ###
+ 
+    Level 1 atomic calculation on 3-21G Charge   1
+    ================================================
+  
+    This is an OpenMP Gridgeneration calculation using 16 threads.
+    Total Number of grid points:       10026
+ 
+    Max allocated memory, Grid                    1.213 MB
+ 
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1     -0.4346854736    0.00000000000    0.00      0.00000    0.00    0.0000000    8.296E-02 ###
+      2     -0.4359224029   -0.00123692931    0.00      0.00000    0.00    0.0000000    5.520E-03 ###
+      3     -0.4359279332   -0.00000553036   -1.00      0.00000    0.00    0.0000000    2.332E-05 ###
+ 
+    Matrix type: mtype_dense
+ 
+    First density: Atoms in molecule guess
+ 
+    This is an OpenMP Gridgeneration calculation using 16 threads.
+    Total Number of grid points:       39646
+ 
+    Max allocated memory, Grid                    4.308 MB
+ 
+    Iteration 0 energy:    -2637.097337395249
+ 
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  3.00000000E-06
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1  -2636.9185671884    0.00000000000    0.00      0.00000    0.00    0.0000000    1.492E+00 ###
+      2  -2636.8266231867    0.09194400170    0.00      0.00000    0.00    0.0000000    2.556E+00 ###
+      3  -2636.9609078479   -0.13428466120   -1.00      0.00000    0.00    0.0000000    1.520E-01 ###
+      4  -2636.9615755841   -0.00066773622   -1.00      0.00000    0.00    0.0000000    3.200E-02 ###
+      5  -2636.9616137296   -0.00003814557   -1.00      0.00000    0.00    0.0000000    3.207E-03 ###
+      6  -2636.9616140435   -0.00000031390   -1.00      0.00000    0.00    0.0000000    2.255E-04 ###
+      7  -2636.9616140457   -0.00000000214   -1.00      0.00000    0.00    0.0000000    1.739E-05 ###
+      8  -2636.9616140457   -0.00000000002   -1.00      0.00000    0.00    0.0000000    8.041E-06 ###
+      9  -2636.9616140457   -0.00000000000   -1.00      0.00000    0.00    0.0000000    2.758E-07 ###
+    SCF converged in      9 iterations
+    >>>  CPU Time used in SCF iterations is   6.42 seconds
+    >>> wall Time used in SCF iterations is   0.42 seconds
+ 
+    Total no. of matmuls in SCF optimization:        168
+ Postponing calculation of HOMO-LUMO gap to response part...
+ 
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2    0.09194400170    0.0000    0.0000    0.0000000
+      3   -0.13428466120   -1.0000    0.0000    0.0000000
+      4   -0.00066773622   -1.0000    0.0000    0.0000000
+      5   -0.00003814557   -1.0000    0.0000    0.0000000
+      6   -0.00000031390   -1.0000    0.0000    0.0000000
+      7   -0.00000000214   -1.0000    0.0000    0.0000000
+      8   -0.00000000002   -1.0000    0.0000    0.0000000
+      9   -0.00000000000   -1.0000    0.0000    0.0000000
+ 
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 AO Gradient norm
+    ======================================================================
+        1         -2636.91856718836015716079      0.149169100954654D+01
+        2         -2636.82662318665734346723      0.255564511590934D+01
+        3         -2636.96090784785246796673      0.151963164851025D+00
+        4         -2636.96157558407276155776      0.319973253676647D-01
+        5         -2636.96161372964388647233      0.320723550142200D-02
+        6         -2636.96161404354734258959      0.225515340893043D-03
+        7         -2636.96161404568420039141      0.173884926916642D-04
+        8         -2636.96161404570420927485      0.804120232446202D-05
+        9         -2636.96161404570602826425      0.275818743703100D-06
+ 
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+ 
+ 
+          Final DFT energy:                    -2636.961614045706
+          Nuclear repulsion:                      92.834378023737
+          Electronic energy:                   -2729.795992069443
+ 
+
+
+
+ <<< EXCITATION ENERGIES AND TRANSITION MOMENT CALCULATION (LSTDHF) >>>
+
+
+ 
+    Number of occupied orbitals:      22
+    Number of virtual orbitals:       11
+ 
+    Number of occupied orbital energies to be found:       6
+    Number of virtual orbital energies to be found:        6
+ 
+ 
+    Calculation of HOMO-LUMO gap
+    ============================
+ 
+    Calculation of occupied orbital energies converged in     4 iterations!
+ 
+    Calculation of virtual orbital energies converged in     2 iterations!
+ 
+     E(LUMO):                        -0.061106 au
+    -E(HOMO):                        -0.245395 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     0.184289 au
+ 
+ 
+Calculating initial guess(es) for excitation energies from orb. energies
+========================================================================
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+ Response convergence threshold is  1.000000000000000E-004
+          Preconditioning: Error of red space iteration  1:    0.8723971121E-01
+          Preconditioning: Error of red space iteration  2:    0.2441578801E-01
+          Preconditioning: Error of red space iteration  3:    0.2495575743E-01
+          Preconditioning: Error of red space iteration  4:    0.5195681492E-02
+          Preconditioning: Error of red space iteration  5:    0.2445344929E-02
+          Preconditioning: Error of red space iteration  6:    0.1037069696E-02
+          Preconditioning: Error of red space iteration  7:    0.5524594165E-03
+     Preconditioning: Linear equations converged in  7 iterations!
+          Preconditioning: Error of red space iteration  1:    0.2856442389E+00
+          Preconditioning: Error of red space iteration  2:    0.8049004089E-01
+          Preconditioning: Error of red space iteration  3:    0.7630753841E-01
+          Preconditioning: Error of red space iteration  4:    0.2713380490E-01
+          Preconditioning: Error of red space iteration  5:    0.2298374926E-01
+          Preconditioning: Error of red space iteration  6:    0.9376666004E-02
+          Preconditioning: Error of red space iteration  7:    0.4720545625E-02
+          Preconditioning: Error of red space iteration  8:    0.2192833723E-02
+          Preconditioning: Error of red space iteration  9:    0.8886711979E-03
+     Preconditioning: Linear equations converged in  9 iterations!
+          Preconditioning: Error of red space iteration  1:    0.6418244223E-01
+          Preconditioning: Error of red space iteration  2:    0.3023706524E-01
+          Preconditioning: Error of red space iteration  3:    0.3587143010E-01
+          Preconditioning: Error of red space iteration  4:    0.1467665908E-01
+          Preconditioning: Error of red space iteration  5:    0.1894471403E-01
+          Preconditioning: Error of red space iteration  6:    0.2692930571E-01
+          Preconditioning: Error of red space iteration  7:    0.1907749600E+00
+          Preconditioning: Error of red space iteration  8:    0.1685761396E-01
+          Preconditioning: Error of red space iteration  9:    0.5107597724E-02
+          Preconditioning: Error of red space iteration 10:    0.2279630329E-02
+          Preconditioning: Error of red space iteration 11:    0.2685934448E-02
+          Preconditioning: Error of red space iteration 12:    0.1299210246E-01
+          Preconditioning: Error of red space iteration 13:    0.3469261838E-02
+          Preconditioning: Error of red space iteration 14:    0.2010312291E-02
+          Preconditioning: Error of red space iteration 15:    0.2172486172E-02
+          Preconditioning: Error of red space iteration 16:    0.1661789459E-02
+          Preconditioning: Error of red space iteration 17:    0.1145825312E-02
+          Preconditioning: Error of red space iteration 18:    0.3976536184E-03
+     Preconditioning: Linear equations converged in 18 iterations!
+          Preconditioning: Error of red space iteration  1:    0.2048007562E+00
+          Preconditioning: Error of red space iteration  2:    0.7350405503E-01
+          Preconditioning: Error of red space iteration  3:    0.1290150927E+00
+          Preconditioning: Error of red space iteration  4:    0.1355576220E+00
+          Preconditioning: Error of red space iteration  5:    0.4189198495E+00
+          Preconditioning: Error of red space iteration  6:    0.3391059428E+00
+          Preconditioning: Error of red space iteration  7:    0.1105978997E+00
+          Preconditioning: Error of red space iteration  8:    0.6122113110E-01
+          Preconditioning: Error of red space iteration  9:    0.4714094622E-01
+          Preconditioning: Error of red space iteration 10:    0.7901898596E-01
+          Preconditioning: Error of red space iteration 11:    0.5678106729E+00
+          Preconditioning: Error of red space iteration 12:    0.1020644991E+00
+          Preconditioning: Error of red space iteration 13:    0.6103812412E-01
+          Preconditioning: Error of red space iteration 14:    0.3870264284E-01
+          Preconditioning: Error of red space iteration 15:    0.2060429096E-01
+          Preconditioning: Error of red space iteration 16:    0.1213540094E-01
+          Preconditioning: Error of red space iteration 17:    0.5324663286E-02
+          Preconditioning: Error of red space iteration 18:    0.2638895608E-02
+          Preconditioning: Error of red space iteration 19:    0.1511738453E-02
+ Warning: Max. no of iterations reached, exiting
+          Preconditioning: Error of red space iteration  1:    0.1773456475E+00
+          Preconditioning: Error of red space iteration  2:    0.1429249640E+00
+          Preconditioning: Error of red space iteration  3:    0.1287752318E+00
+          Preconditioning: Error of red space iteration  4:    0.5995293704E-01
+          Preconditioning: Error of red space iteration  5:    0.2477030416E-01
+          Preconditioning: Error of red space iteration  6:    0.2436209371E-01
+          Preconditioning: Error of red space iteration  7:    0.2312286846E-01
+          Preconditioning: Error of red space iteration  8:    0.2852667103E-01
+          Preconditioning: Error of red space iteration  9:    0.4533191134E-01
+          Preconditioning: Error of red space iteration 10:    0.1236812280E-01
+          Preconditioning: Error of red space iteration 11:    0.1268994977E-01
+          Preconditioning: Error of red space iteration 12:    0.7076873137E-02
+          Preconditioning: Error of red space iteration 13:    0.1222558950E-01
+          Preconditioning: Error of red space iteration 14:    0.1953341343E-01
+          Preconditioning: Error of red space iteration 15:    0.9188945070E-02
+          Preconditioning: Error of red space iteration 16:    0.3980266340E-02
+          Preconditioning: Error of red space iteration 17:    0.3195365097E-02
+          Preconditioning: Error of red space iteration 18:    0.1921518179E-02
+          Preconditioning: Error of red space iteration 19:    0.2013622233E-02
+ Warning: Max. no of iterations reached, exiting
+          Preconditioning: Error of red space iteration  1:    0.8752000816E+00
+          Preconditioning: Error of red space iteration  2:    0.6746797135E+00
+          Preconditioning: Error of red space iteration  3:    0.1632108739E+01
+          Preconditioning: Error of red space iteration  4:    0.9780220477E+00
+          Preconditioning: Error of red space iteration  5:    0.6577411007E+00
+          Preconditioning: Error of red space iteration  6:    0.4944340732E+00
+          Preconditioning: Error of red space iteration  7:    0.3624492402E+00
+          Preconditioning: Error of red space iteration  8:    0.2761227620E+00
+          Preconditioning: Error of red space iteration  9:    0.5660422132E+00
+          Preconditioning: Error of red space iteration 10:    0.8038244518E+00
+          Preconditioning: Error of red space iteration 11:    0.9636921495E+00
+          Preconditioning: Error of red space iteration 12:    0.3567987247E+01
+          Preconditioning: Error of red space iteration 13:    0.7821483201E+00
+          Preconditioning: Error of red space iteration 14:    0.7058083079E+00
+          Preconditioning: Error of red space iteration 15:    0.4194530624E+00
+          Preconditioning: Error of red space iteration 16:    0.4573157574E+00
+          Preconditioning: Error of red space iteration 17:    0.2772672908E+01
+          Preconditioning: Error of red space iteration 18:    0.4840102260E+00
+          Preconditioning: Error of red space iteration 19:    0.9825315830E+00
+ Warning: Max. no of iterations reached, exiting
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+          Preconditioning: Error of red space iteration  1:    0.2914558977E-01
+          Preconditioning: Error of red space iteration  2:    0.5078598275E-02
+          Preconditioning: Error of red space iteration  3:    0.7987900110E-02
+          Preconditioning: Error of red space iteration  4:    0.6233931752E-03
+          Preconditioning: Error of red space iteration  5:    0.4250475839E-03
+          Preconditioning: Error of red space iteration  6:    0.2865572704E-03
+          Preconditioning: Error of red space iteration  7:    0.1576632533E-03
+          Preconditioning: Error of red space iteration  8:    0.1811336972E-04
+     Preconditioning: Linear equations converged in  8 iterations!
+          Preconditioning: Error of red space iteration  1:    0.9795185870E-01
+          Preconditioning: Error of red space iteration  2:    0.1328573673E-01
+          Preconditioning: Error of red space iteration  3:    0.8948469239E-02
+          Preconditioning: Error of red space iteration  4:    0.4167617823E-02
+          Preconditioning: Error of red space iteration  5:    0.2581966379E-02
+          Preconditioning: Error of red space iteration  6:    0.1486547047E-02
+          Preconditioning: Error of red space iteration  7:    0.8307991518E-03
+          Preconditioning: Error of red space iteration  8:    0.3589383142E-03
+     Preconditioning: Linear equations converged in  8 iterations!
+          Preconditioning: Error of red space iteration  1:    0.2497697444E+00
+          Preconditioning: Error of red space iteration  2:    0.8814424963E-01
+          Preconditioning: Error of red space iteration  3:    0.2044200895E+00
+          Preconditioning: Error of red space iteration  4:    0.5846481992E-01
+          Preconditioning: Error of red space iteration  5:    0.4891342529E-01
+          Preconditioning: Error of red space iteration  6:    0.6807425494E-01
+          Preconditioning: Error of red space iteration  7:    0.6598898690E-01
+          Preconditioning: Error of red space iteration  8:    0.1919789676E-01
+          Preconditioning: Error of red space iteration  9:    0.6254544368E-02
+          Preconditioning: Error of red space iteration 10:    0.2862777499E-02
+          Preconditioning: Error of red space iteration 11:    0.1027536680E-02
+     Preconditioning: Linear equations converged in 11 iterations!
+          Preconditioning: Error of red space iteration  1:    0.7409755519E-01
+          Preconditioning: Error of red space iteration  2:    0.2960933235E-01
+          Preconditioning: Error of red space iteration  3:    0.7552696445E-01
+          Preconditioning: Error of red space iteration  4:    0.3646329172E-01
+          Preconditioning: Error of red space iteration  5:    0.3962903275E-01
+          Preconditioning: Error of red space iteration  6:    0.7499524514E-01
+          Preconditioning: Error of red space iteration  7:    0.4121267880E+00
+          Preconditioning: Error of red space iteration  8:    0.4026298135E-01
+          Preconditioning: Error of red space iteration  9:    0.1452562090E-01
+          Preconditioning: Error of red space iteration 10:    0.7256626961E-02
+          Preconditioning: Error of red space iteration 11:    0.3467563129E-02
+          Preconditioning: Error of red space iteration 12:    0.6811238157E-02
+          Preconditioning: Error of red space iteration 13:    0.8687494087E-02
+          Preconditioning: Error of red space iteration 14:    0.2309203295E-02
+          Preconditioning: Error of red space iteration 15:    0.1833809463E-02
+          Preconditioning: Error of red space iteration 16:    0.2366950727E-02
+          Preconditioning: Error of red space iteration 17:    0.2066379865E-02
+          Preconditioning: Error of red space iteration 18:    0.1338268619E-02
+          Preconditioning: Error of red space iteration 19:    0.4793718220E-03
+     Preconditioning: Linear equations converged in 19 iterations!
+          Preconditioning: Error of red space iteration  1:    0.7796630047E+00
+          Preconditioning: Error of red space iteration  2:    0.1154408381E+00
+          Preconditioning: Error of red space iteration  3:    0.1342390113E+00
+          Preconditioning: Error of red space iteration  4:    0.1203526457E+00
+          Preconditioning: Error of red space iteration  5:    0.9248009604E-01
+          Preconditioning: Error of red space iteration  6:    0.6116479381E-01
+          Preconditioning: Error of red space iteration  7:    0.8408078724E-01
+          Preconditioning: Error of red space iteration  8:    0.1973587738E+00
+          Preconditioning: Error of red space iteration  9:    0.4407289420E+01
+          Preconditioning: Error of red space iteration 10:    0.2178398404E+00
+          Preconditioning: Error of red space iteration 11:    0.1910981775E+00
+          Preconditioning: Error of red space iteration 12:    0.1330371100E+00
+          Preconditioning: Error of red space iteration 13:    0.4769161984E+00
+          Preconditioning: Error of red space iteration 14:    0.3612268893E+00
+          Preconditioning: Error of red space iteration 15:    0.1079215696E+00
+          Preconditioning: Error of red space iteration 16:    0.6533845660E-01
+          Preconditioning: Error of red space iteration 17:    0.2868733008E-01
+          Preconditioning: Error of red space iteration 18:    0.1796612142E-01
+          Preconditioning: Error of red space iteration 19:    0.1258559261E-01
+ Warning: Max. no of iterations reached, exiting
+          Preconditioning: Error of red space iteration  1:    0.2867706248E+00
+          Preconditioning: Error of red space iteration  2:    0.3058633614E-01
+          Preconditioning: Error of red space iteration  3:    0.3032352664E-01
+          Preconditioning: Error of red space iteration  4:    0.2634146780E-01
+          Preconditioning: Error of red space iteration  5:    0.4420173399E-01
+          Preconditioning: Error of red space iteration  6:    0.7408478905E-01
+          Preconditioning: Error of red space iteration  7:    0.2597149748E+01
+          Preconditioning: Error of red space iteration  8:    0.8571198360E-01
+          Preconditioning: Error of red space iteration  9:    0.3255141762E-01
+          Preconditioning: Error of red space iteration 10:    0.2896388244E-01
+          Preconditioning: Error of red space iteration 11:    0.4513863864E-01
+          Preconditioning: Error of red space iteration 12:    0.4798045832E-01
+          Preconditioning: Error of red space iteration 13:    0.3955797821E+00
+          Preconditioning: Error of red space iteration 14:    0.3410748380E-01
+          Preconditioning: Error of red space iteration 15:    0.1998977598E-01
+          Preconditioning: Error of red space iteration 16:    0.8732990189E-02
+          Preconditioning: Error of red space iteration 17:    0.4107697094E-02
+          Preconditioning: Error of red space iteration 18:    0.2720533838E-02
+          Preconditioning: Error of red space iteration 19:    0.9749174293E-03
+ Warning: Max. no of iterations reached, exiting
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+          Preconditioning: Error of red space iteration  1:    0.8113793231E-03
+          Preconditioning: Error of red space iteration  2:    0.6695062973E-04
+          Preconditioning: Error of red space iteration  3:    0.7523018048E-04
+          Preconditioning: Error of red space iteration  4:    0.9702202951E-04
+          Preconditioning: Error of red space iteration  5:    0.2220991761E-04
+          Preconditioning: Error of red space iteration  6:    0.2040831096E-04
+          Preconditioning: Error of red space iteration  7:    0.1952676111E-04
+          Preconditioning: Error of red space iteration  8:    0.1814868242E-04
+          Preconditioning: Error of red space iteration  9:    0.1693954719E-04
+          Preconditioning: Error of red space iteration 10:    0.1741628575E-04
+          Preconditioning: Error of red space iteration 11:    0.1648988788E-04
+          Preconditioning: Error of red space iteration 12:    0.1423213060E-04
+          Preconditioning: Error of red space iteration 13:    0.1441901240E-04
+          Preconditioning: Error of red space iteration 14:    0.1714347808E-04
+          Preconditioning: Error of red space iteration 15:    0.1804318728E-04
+          Preconditioning: Error of red space iteration 16:    0.1756033888E-04
+          Preconditioning: Error of red space iteration 17:    0.1448501694E-04
+          Preconditioning: Error of red space iteration 18:    0.1098839421E-04
+          Preconditioning: Error of red space iteration 19:    0.1028339644E-04
+ Warning: Max. no of iterations reached, exiting
+          Preconditioning: Error of red space iteration  1:    0.1178726046E-01
+          Preconditioning: Error of red space iteration  2:    0.8255656085E-03
+          Preconditioning: Error of red space iteration  3:    0.7034427117E-03
+          Preconditioning: Error of red space iteration  4:    0.1885654965E-03
+          Preconditioning: Error of red space iteration  5:    0.1361726033E-03
+          Preconditioning: Error of red space iteration  6:    0.4485294595E-04
+          Preconditioning: Error of red space iteration  7:    0.3724241576E-04
+          Preconditioning: Error of red space iteration  8:    0.3995363232E-04
+          Preconditioning: Error of red space iteration  9:    0.4214204458E-04
+          Preconditioning: Error of red space iteration 10:    0.4319582385E-04
+          Preconditioning: Error of red space iteration 11:    0.4038782066E-04
+          Preconditioning: Error of red space iteration 12:    0.4079598149E-04
+          Preconditioning: Error of red space iteration 13:    0.3819003498E-04
+          Preconditioning: Error of red space iteration 14:    0.3591152185E-04
+          Preconditioning: Error of red space iteration 15:    0.3299197632E-04
+          Preconditioning: Error of red space iteration 16:    0.3344314384E-04
+          Preconditioning: Error of red space iteration 17:    0.3560679241E-04
+          Preconditioning: Error of red space iteration 18:    0.3927580156E-04
+          Preconditioning: Error of red space iteration 19:    0.4012604135E-04
+ Warning: Max. no of iterations reached, exiting
+          Preconditioning: Error of red space iteration  1:    0.4437979743E-01
+          Preconditioning: Error of red space iteration  2:    0.3617065011E-02
+          Preconditioning: Error of red space iteration  3:    0.4612850291E-02
+          Preconditioning: Error of red space iteration  4:    0.7623696582E-03
+          Preconditioning: Error of red space iteration  5:    0.1233946835E-02
+          Preconditioning: Error of red space iteration  6:    0.2951973934E-03
+          Preconditioning: Error of red space iteration  7:    0.1958217413E-03
+          Preconditioning: Error of red space iteration  8:    0.1197821717E-03
+     Preconditioning: Linear equations converged in  8 iterations!
+          Preconditioning: Error of red space iteration  1:    0.2033342082E-01
+          Preconditioning: Error of red space iteration  2:    0.6845519436E-02
+          Preconditioning: Error of red space iteration  3:    0.3460164077E-02
+          Preconditioning: Error of red space iteration  4:    0.1613442650E-02
+          Preconditioning: Error of red space iteration  5:    0.1333533588E-02
+          Preconditioning: Error of red space iteration  6:    0.7089610514E-03
+          Preconditioning: Error of red space iteration  7:    0.3457579722E-03
+          Preconditioning: Error of red space iteration  8:    0.4612197878E-03
+          Preconditioning: Error of red space iteration  9:    0.2627732422E-02
+          Preconditioning: Error of red space iteration 10:    0.4634008688E-03
+          Preconditioning: Error of red space iteration 11:    0.1999935407E-03
+          Preconditioning: Error of red space iteration 12:    0.2261790738E-03
+          Preconditioning: Error of red space iteration 13:    0.1423633763E-02
+          Preconditioning: Error of red space iteration 14:    0.1053293187E-02
+          Preconditioning: Error of red space iteration 15:    0.2757609170E-03
+          Preconditioning: Error of red space iteration 16:    0.1181842234E-03
+     Preconditioning: Linear equations converged in 16 iterations!
+          Preconditioning: Error of red space iteration  1:    0.2058629422E+00
+          Preconditioning: Error of red space iteration  2:    0.2424401369E-01
+          Preconditioning: Error of red space iteration  3:    0.1734716255E-01
+          Preconditioning: Error of red space iteration  4:    0.5863747245E-02
+          Preconditioning: Error of red space iteration  5:    0.7137085115E-02
+          Preconditioning: Error of red space iteration  6:    0.2174837287E-02
+          Preconditioning: Error of red space iteration  7:    0.2898195339E-02
+          Preconditioning: Error of red space iteration  8:    0.1601028157E-02
+          Preconditioning: Error of red space iteration  9:    0.3554501798E-02
+          Preconditioning: Error of red space iteration 10:    0.5756248852E-01
+          Preconditioning: Error of red space iteration 11:    0.3701523479E-02
+          Preconditioning: Error of red space iteration 12:    0.1074254701E-02
+          Preconditioning: Error of red space iteration 13:    0.1279675226E-02
+          Preconditioning: Error of red space iteration 14:    0.5262239024E-03
+          Preconditioning: Error of red space iteration 15:    0.1122914225E-02
+          Preconditioning: Error of red space iteration 16:    0.1120713574E-02
+          Preconditioning: Error of red space iteration 17:    0.1039966127E-02
+          Preconditioning: Error of red space iteration 18:    0.7563284206E-03
+          Preconditioning: Error of red space iteration 19:    0.4658775331E-03
+ Warning: Max. no of iterations reached, exiting
+          Preconditioning: Error of red space iteration  1:    0.3137094077E-01
+          Preconditioning: Error of red space iteration  2:    0.3771335212E-02
+          Preconditioning: Error of red space iteration  3:    0.6001173010E-02
+          Preconditioning: Error of red space iteration  4:    0.2655577137E-02
+          Preconditioning: Error of red space iteration  5:    0.2253311900E-02
+          Preconditioning: Error of red space iteration  6:    0.8690329231E-03
+          Preconditioning: Error of red space iteration  7:    0.2958027923E-03
+          Preconditioning: Error of red space iteration  8:    0.2125342260E-03
+          Preconditioning: Error of red space iteration  9:    0.1012513524E-03
+          Preconditioning: Error of red space iteration 10:    0.1522008374E-03
+          Preconditioning: Error of red space iteration 11:    0.3000626543E-03
+          Preconditioning: Error of red space iteration 12:    0.5463210202E-03
+          Preconditioning: Error of red space iteration 13:    0.1264520574E-03
+          Preconditioning: Error of red space iteration 14:    0.1123958124E-03
+          Preconditioning: Error of red space iteration 15:    0.7589771069E-04
+          Preconditioning: Error of red space iteration 16:    0.1057928996E-03
+          Preconditioning: Error of red space iteration 17:    0.1112551747E-02
+          Preconditioning: Error of red space iteration 18:    0.1494978873E-03
+          Preconditioning: Error of red space iteration 19:    0.5794414752E-04
+ Warning: Max. no of iterations reached, exiting
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+          Preconditioning: Error of red space iteration  1:    0.1201037254E-02
+          Preconditioning: Error of red space iteration  2:    0.7082223572E-04
+          Preconditioning: Error of red space iteration  3:    0.6204730375E-04
+          Preconditioning: Error of red space iteration  4:    0.6574856353E-04
+          Preconditioning: Error of red space iteration  5:    0.3350091457E-04
+          Preconditioning: Error of red space iteration  6:    0.1535526248E-04
+          Preconditioning: Error of red space iteration  7:    0.9676571477E-05
+          Preconditioning: Error of red space iteration  8:    0.8034280153E-05
+          Preconditioning: Error of red space iteration  9:    0.7089375882E-05
+          Preconditioning: Error of red space iteration 10:    0.6948775052E-05
+          Preconditioning: Error of red space iteration 11:    0.6172244462E-05
+          Preconditioning: Error of red space iteration 12:    0.5951114158E-05
+          Preconditioning: Error of red space iteration 13:    0.5436450471E-05
+          Preconditioning: Error of red space iteration 14:    0.5229151284E-05
+          Preconditioning: Error of red space iteration 15:    0.5379466069E-05
+          Preconditioning: Error of red space iteration 16:    0.5735258864E-05
+          Preconditioning: Error of red space iteration 17:    0.5062592048E-05
+          Preconditioning: Error of red space iteration 18:    0.4755445780E-05
+          Preconditioning: Error of red space iteration 19:    0.4542860912E-05
+ Warning: Max. no of iterations reached, exiting
+          Preconditioning: Error of red space iteration  1:    0.1031930911E-02
+          Preconditioning: Error of red space iteration  2:    0.1853072731E-03
+          Preconditioning: Error of red space iteration  3:    0.9318911588E-04
+          Preconditioning: Error of red space iteration  4:    0.8599274831E-04
+          Preconditioning: Error of red space iteration  5:    0.4871792992E-04
+          Preconditioning: Error of red space iteration  6:    0.1571186713E-04
+          Preconditioning: Error of red space iteration  7:    0.8963438396E-05
+          Preconditioning: Error of red space iteration  8:    0.4727745034E-05
+          Preconditioning: Error of red space iteration  9:    0.5368863393E-05
+          Preconditioning: Error of red space iteration 10:    0.4662500527E-05
+          Preconditioning: Error of red space iteration 11:    0.5449314770E-05
+          Preconditioning: Error of red space iteration 12:    0.5947723450E-05
+          Preconditioning: Error of red space iteration 13:    0.1233685763E-04
+          Preconditioning: Error of red space iteration 14:    0.1829871980E-04
+          Preconditioning: Error of red space iteration 15:    0.1017723707E-04
+          Preconditioning: Error of red space iteration 16:    0.9560348738E-05
+          Preconditioning: Error of red space iteration 17:    0.6957296896E-05
+          Preconditioning: Error of red space iteration 18:    0.6666552354E-05
+          Preconditioning: Error of red space iteration 19:    0.5477623580E-05
+ Warning: Max. no of iterations reached, exiting
+          Preconditioning: Error of red space iteration  1:    0.1580255005E-01
+          Preconditioning: Error of red space iteration  2:    0.1439213303E-02
+          Preconditioning: Error of red space iteration  3:    0.1394574070E-02
+          Preconditioning: Error of red space iteration  4:    0.5910340104E-03
+          Preconditioning: Error of red space iteration  5:    0.4016056117E-03
+          Preconditioning: Error of red space iteration  6:    0.2290901464E-03
+          Preconditioning: Error of red space iteration  7:    0.1181504446E-03
+          Preconditioning: Error of red space iteration  8:    0.1007812022E-03
+          Preconditioning: Error of red space iteration  9:    0.8341050428E-04
+          Preconditioning: Error of red space iteration 10:    0.7340536819E-04
+          Preconditioning: Error of red space iteration 11:    0.6005275012E-04
+          Preconditioning: Error of red space iteration 12:    0.9418485217E-04
+          Preconditioning: Error of red space iteration 13:    0.9998695141E-03
+          Preconditioning: Error of red space iteration 14:    0.7104157348E-04
+          Preconditioning: Error of red space iteration 15:    0.4527780272E-04
+          Preconditioning: Error of red space iteration 16:    0.4107734562E-04
+          Preconditioning: Error of red space iteration 17:    0.5141342194E-04
+          Preconditioning: Error of red space iteration 18:    0.7309973771E-04
+          Preconditioning: Error of red space iteration 19:    0.3090732259E-04
+     Preconditioning: Linear equations converged in 19 iterations!
+          Preconditioning: Error of red space iteration  1:    0.1098188099E-02
+          Preconditioning: Error of red space iteration  2:    0.1206828737E-03
+          Preconditioning: Error of red space iteration  3:    0.8252231405E-04
+          Preconditioning: Error of red space iteration  4:    0.2576453720E-04
+          Preconditioning: Error of red space iteration  5:    0.1494280424E-04
+          Preconditioning: Error of red space iteration  6:    0.1847454360E-04
+          Preconditioning: Error of red space iteration  7:    0.2822893063E-04
+          Preconditioning: Error of red space iteration  8:    0.5845750413E-04
+          Preconditioning: Error of red space iteration  9:    0.2268650305E-04
+          Preconditioning: Error of red space iteration 10:    0.2034282130E-04
+          Preconditioning: Error of red space iteration 11:    0.1727188079E-04
+          Preconditioning: Error of red space iteration 12:    0.1546801439E-04
+          Preconditioning: Error of red space iteration 13:    0.1398906390E-04
+          Preconditioning: Error of red space iteration 14:    0.1144670042E-04
+          Preconditioning: Error of red space iteration 15:    0.8251822300E-05
+          Preconditioning: Error of red space iteration 16:    0.6451261200E-05
+          Preconditioning: Error of red space iteration 17:    0.6108472141E-05
+          Preconditioning: Error of red space iteration 18:    0.5621132804E-05
+          Preconditioning: Error of red space iteration 19:    0.6625122792E-05
+ Warning: Max. no of iterations reached, exiting
+          Preconditioning: Error of red space iteration  1:    0.7534099315E-02
+          Preconditioning: Error of red space iteration  2:    0.5845178285E-03
+          Preconditioning: Error of red space iteration  3:    0.9093354067E-03
+          Preconditioning: Error of red space iteration  4:    0.3768676448E-03
+          Preconditioning: Error of red space iteration  5:    0.2699017506E-03
+          Preconditioning: Error of red space iteration  6:    0.1771384370E-03
+          Preconditioning: Error of red space iteration  7:    0.8972186493E-04
+          Preconditioning: Error of red space iteration  8:    0.9462403398E-04
+          Preconditioning: Error of red space iteration  9:    0.6962632891E-04
+          Preconditioning: Error of red space iteration 10:    0.5284806354E-04
+          Preconditioning: Error of red space iteration 11:    0.6386669336E-04
+          Preconditioning: Error of red space iteration 12:    0.8230774810E-04
+          Preconditioning: Error of red space iteration 13:    0.8393402997E-03
+          Preconditioning: Error of red space iteration 14:    0.8545135210E-04
+          Preconditioning: Error of red space iteration 15:    0.3812615641E-04
+          Preconditioning: Error of red space iteration 16:    0.4502940741E-04
+          Preconditioning: Error of red space iteration 17:    0.6035994107E-04
+          Preconditioning: Error of red space iteration 18:    0.9084738408E-04
+          Preconditioning: Error of red space iteration 19:    0.2168858122E-03
+ Warning: Max. no of iterations reached, exiting
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+          Preconditioning: Error of red space iteration  1:    0.5703455141E-03
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                      4 of reduced residual is   1.086404170911914E-005
+          Preconditioning: Error of red space iteration  2:    0.9970838131E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                      5 of reduced residual is  -2.728613432789697E-005
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                      6 of reduced residual is  -3.075448644680016E-006
+          Preconditioning: Error of red space iteration  3:    0.4403950412E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                      7 of reduced residual is  -1.641930662311220E-005
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                      8 of reduced residual is  -7.517505515836104E-007
+          Preconditioning: Error of red space iteration  4:    0.4504470753E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                      9 of reduced residual is   2.314340725493226E-006
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     10 of reduced residual is   6.577652902427378E-006
+          Preconditioning: Error of red space iteration  5:    0.4862253270E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     11 of reduced residual is  -8.539901191867134E-006
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     12 of reduced residual is   3.620707272406259E-006
+          Preconditioning: Error of red space iteration  6:    0.4879148350E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     13 of reduced residual is   7.415696195892902E-006
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     14 of reduced residual is   2.072843849604860E-006
+          Preconditioning: Error of red space iteration  7:    0.4986022668E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     15 of reduced residual is   4.580244294908685E-006
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     16 of reduced residual is   5.134176893995447E-006
+          Preconditioning: Error of red space iteration  8:    0.5237285399E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     17 of reduced residual is  -6.910527944785605E-006
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     18 of reduced residual is   9.109910562914582E-007
+          Preconditioning: Error of red space iteration  9:    0.5400673067E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     19 of reduced residual is  -2.416820529164041E-006
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     20 of reduced residual is   6.657347267055911E-007
+          Preconditioning: Error of red space iteration 10:    0.5389441746E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     21 of reduced residual is  -2.873008931061662E-006
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     22 of reduced residual is  -6.516813223926711E-007
+          Preconditioning: Error of red space iteration 11:    0.5303810949E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     23 of reduced residual is   5.197851934341704E-006
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     24 of reduced residual is  -4.640881031078702E-006
+          Preconditioning: Error of red space iteration 12:    0.7492546857E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     25 of reduced residual is   3.656517159456451E-006
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     26 of reduced residual is   3.972123507335413E-006
+          Preconditioning: Error of red space iteration 13:    0.5268445768E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     27 of reduced residual is  -1.405914776314496E-006
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     28 of reduced residual is  -1.909554417131564E-006
+          Preconditioning: Error of red space iteration 14:    0.5239552494E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     29 of reduced residual is  -5.152926253483745E-006
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     30 of reduced residual is  -1.909195213373522E-006
+          Preconditioning: Error of red space iteration 15:    0.5421477909E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     31 of reduced residual is   2.973831165491153E-006
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     32 of reduced residual is   4.744885960022304E-007
+          Preconditioning: Error of red space iteration 16:    0.5417074306E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     33 of reduced residual is  -1.256208444181843E-006
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     34 of reduced residual is   2.223295471119766E-007
+          Preconditioning: Error of red space iteration 17:    0.5437207346E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     35 of reduced residual is   1.192568075401723E-006
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     36 of reduced residual is  -3.154962079520632E-007
+          Preconditioning: Error of red space iteration 18:    0.5421655371E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     37 of reduced residual is  -6.023252769551818E-007
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     38 of reduced residual is  -3.019781107231146E-007
+          Preconditioning: Error of red space iteration 19:    0.5351794791E-04
+ WARNING: Remaining elms of reduced residual should be zero
+ but element                     39 of reduced residual is   6.876432229487052E-007
+ Warning: Max. no of iterations reached, exiting
+          Preconditioning: Error of red space iteration  1:    0.6120780002E-03
+          Preconditioning: Error of red space iteration  2:    0.1077496347E-03
+          Preconditioning: Error of red space iteration  3:    0.5570822668E-04
+          Preconditioning: Error of red space iteration  4:    0.4711645636E-04
+          Preconditioning: Error of red space iteration  5:    0.4335350759E-04
+          Preconditioning: Error of red space iteration  6:    0.3940574295E-04
+          Preconditioning: Error of red space iteration  7:    0.3882093820E-04
+          Preconditioning: Error of red space iteration  8:    0.3940160584E-04
+          Preconditioning: Error of red space iteration  9:    0.4004951561E-04
+          Preconditioning: Error of red space iteration 10:    0.4016745406E-04
+          Preconditioning: Error of red space iteration 11:    0.6120059606E-04
+          Preconditioning: Error of red space iteration 12:    0.1402398809E-03
+          Preconditioning: Error of red space iteration 13:    0.3809028586E-04
+          Preconditioning: Error of red space iteration 14:    0.3744647330E-04
+          Preconditioning: Error of red space iteration 15:    0.3679558322E-04
+          Preconditioning: Error of red space iteration 16:    0.3772167182E-04
+          Preconditioning: Error of red space iteration 17:    0.3788125667E-04
+          Preconditioning: Error of red space iteration 18:    0.3806604222E-04
+          Preconditioning: Error of red space iteration 19:    0.4327456294E-04
+ Warning: Max. no of iterations reached, exiting
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+
+ *** THE REQUESTED              6 SOLUTION VECTORS CONVERGED
+ Write                      6  excitation vectors to disk
+ 
+ The following excitation energies are used for the response calculation:
+ 
+                     1  0.125254386670195     
+                     2  0.170490874657817     
+                     3  0.233119602567887     
+                     4  0.306012453401556     
+                     5  0.306381879198861     
+                     6  0.354075059953496     
+ Starting linear response function calculation for: << EL  ; EXCI>>
+ 
+ Starting linear response function calculation for: << EL  ; EXCI>>
+ 
+ Starting linear response function calculation for: << EL  ; EXCI>>
+ 
+ Starting linear response function calculation for: << EL  ; EXCI>>
+ 
+ Starting linear response function calculation for: << EL  ; EXCI>>
+ 
+ Starting linear response function calculation for: << EL  ; EXCI>>
+ 
+ 
+ 
+ 
+ 
+  ******************************************************************************
+  *                   ONE-PHOTON ABSORPTION RESULTS (in a.u.)                  *
+  ******************************************************************************
+ 
+ 
+ 
+      Excitation              Transition Dipole Moments               Oscillator
+       Energies            x               y               z           Strengths
+ ===============================================================================
+      0.12525439     -0.00000002     -0.09329209     -0.00000003      0.00072676
+      0.17049087     -0.09681253      0.00000005     -0.14970879      0.00361275
+      0.23311960      0.00000001     -0.19098070      0.00000001      0.00566848
+      0.30601245      0.19853646      0.00000038     -0.79071488      0.13559345
+      0.30638188      0.00000004      0.06844606      0.00000003      0.00095690
+      0.35407506      0.20050378     -0.00000242      0.18583234      0.01764130
+ 
+ 
+ 
+ 
+  End of excitation energy calculation
+    >>>  CPU Time used in LSDALTON RSP is  45.23 seconds
+    >>> wall Time used in LSDALTON RSP is   2.94 seconds
+ *****************************************************
+ **     CPU-TIME USED IN LSDALTON RESPONSE:    45.2331240000000         **
+ *****************************************************
+    Total no. of matmuls used:                      5451
+    Total no. of Fock/KS matrix evaluations:          10
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                        311.895 MB
+      Max allocated memory, type(matrix)                 928.632 kB
+      Max allocated memory, real(realk)                  311.584 MB
+      Max allocated memory, integer                        1.063 MB
+      Max allocated memory, logical                      279.544 kB
+      Max allocated memory, character                      2.736 kB
+      Max allocated memory, AOBATCH                       95.040 kB
+      Max allocated memory, ODBATCH                       15.360 kB
+      Max allocated memory, LSAOTENSOR                     8.640 kB
+      Max allocated memory, SLSAOTENSOR                    8.400 kB
+      Max allocated memory, ATOMTYPEITEM                 350.160 kB
+      Max allocated memory, ATOMITEM                       3.072 kB
+      Max allocated memory, LSMATRIX                      18.040 kB
+      Max allocated memory, OverlapT                       6.590 MB
+      Max allocated memory, linkshell                      5.752 kB
+      Max allocated memory, integrand                      1.032 MB
+      Max allocated memory, integralitem                 154.829 MB
+      Max allocated memory, IntWork                        3.233 MB
+      Max allocated memory, Overlap                      147.191 MB
+      Max allocated memory, ODitem                        10.752 kB
+      Max allocated memory, LStensor                     234.442 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+ 
+    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    This is a non MPI calculation so naturally no memory is allocated on slaves!
+    >>>  CPU Time used in LSDALTON is  57.93 seconds
+    >>> wall Time used in LSDALTON is   3.80 seconds
+
+    End simulation
+     Date and time (Linux)  : Thu May 12 21:46:24 2016
+     Host name              : fe2                                     

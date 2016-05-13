@@ -13,8 +13,13 @@ module fragment_energy_module
   use rpa_module
   use tensor_interface_module
   use background_buffer_module
+  use files
 #ifdef VAR_MPI
   use infpar_module
+  use lsmpi_param
+  use lsparameters
+  use lsmpi_Bcast
+  use decmpi_module
 #endif
 
   ! DEC DEPENDENCIES (within deccc directory)
@@ -39,10 +44,11 @@ module fragment_energy_module
   use ccsdpt_module, only:ccsdpt_driver,ccsdpt_energy_e5_frag,&
          & ccsdpt_energy_e5_pair, ccsdpt_decnp_e5_frag
   use dec_tools_module, only: GetSortedList
+  use lofex_tools
 
 public :: optimize_atomic_fragment, pair_driver_singles, atomic_driver, &
         & pair_driver, atomic_driver_advanced, plot_pair_energies, &
-        & lofex_fragment_driver
+        & lofex_fragment_driver,lofex_fragment_driver_mpi
 private
 
 contains
@@ -350,7 +356,7 @@ contains
        ! *******************************************************
        ! Here all output indices in t1,t2, and VOVO are AOS indices.
        ! calculate also MP2 density integrals
-       if(DECinfo%first_order.or.DECinfo%CCSDmultipliers) then  
+       if(DECinfo%first_order.or.DECinfo%CCmultipliers) then  
           call fragment_ccsolver(MyFragment,t1,t2,VOVO,m1=m1,m2=m2)
           !extract the indices here for later use in CCSD first order properties
           !note: the t2occp and t2virtp are the t2 without further addmixture of t1!
@@ -4552,11 +4558,14 @@ end subroutine AddF12CcouplingCorrection
   end subroutine put_fragment_energy_contribs
 
 
-  !> \brief driver for local coupled cluster excitation energies (LoFEx)
-  !> \author Pablo Baudin
-  !> \date Oct. 2015
-  subroutine lofex_fragment_driver(mymolecule,mylsitem, &
-        & OccOrbitals,virOrbitals)
+  !> \brief:  Driver for local coupled cluster excitation energies (LoFEx)
+  !           Here is were the magic happens. The XOS is initialized
+  !           and optimized until self-consistency of the excitation 
+  !           energy under consideration.
+  !         
+  !> \author: Pablo Baudin
+  !> \date:   Oct. 2015
+  subroutine lofex_fragment_driver(mymolecule,mylsitem,OccOrbitals,virOrbitals)
 
      implicit none
 
@@ -4570,19 +4579,25 @@ end subroutine AddF12CcouplingCorrection
      type(decorbital), intent(inout) :: VirOrbitals(:)
 
      !> local variables
-     integer :: ncor, nfco, nval, nocc, nvir, norb, nnto, central_site
-     integer :: i, j, k, nincl, nto_oidx, nto_vidx
+     real(realk) :: oldx, save_list_thres
+     real(realk), pointer :: priority_list(:)
+     integer :: nato, ncor, nfco, nval, nocc, nvir, norb, nnto, central_site
+     integer :: i, j, k, nincl, nto_oidx, nto_vidx, output, iter, norb_in_xos
      !> Orbital lists
-     integer, pointer :: track_ntos(:), track_nto_occ(:), track_nto_vir(:)
+     integer, pointer :: track_ntos(:)
      !> Logical vectors telling which orbitals to include in the fragment
      logical, pointer :: occ_list(:), vir_list(:)
      !> CC amplitudes and integrals
      type(tensor) :: t1, t2, vovo
      !> Main LoFEx fragment
      type(decfrag) :: fragment
+     logical :: full_mol
+     integer :: funit
+     character(40) :: filename
 
-     !========================
-     ! ORBITAL STRUCTURE:
+
+     !==================================
+     ! STRUCTURE OF MIXED ORBITAL SPACE
      !
      ! Local core orbitals
      ! :
@@ -4592,42 +4607,35 @@ end subroutine AddF12CcouplingCorrection
      ! Virtual NTOs
      ! Local virtual orbtials
      ! :
-     !========================
+     !==================================
+
 
      ! Initialization
-     ! **************
+     ! --------------
+     nato = mymolecule%natoms
      nval = mymolecule%nval
      nvir = mymolecule%nvirt
      norb = mymolecule%nMO
-     nnto = DECinfo%lofex%nNTO_pairs
      ncor = mymolecule%ncore
      nocc = ncor + nval
      nfco = 0
      if (DECinfo%frozencore) nfco = ncor
+     output = DECinfo%output
+     save_list_thres = DECinfo%lofex%list_thres
 
+     call mem_alloc(track_ntos,norb,'lofex_fragment_driver: track_ntos')
+     call mem_alloc(priority_list,norb,'lofex_fragment_driver: priority_list')
      call mem_alloc(occ_list,nocc,'lofex_fragment_driver: occ_list')
      call mem_alloc(vir_list,nvir,'lofex_fragment_driver: vir_list')
+     priority_list = 0.0E0_realk
      occ_list(:) = .false.
      vir_list(:) = .false.
 
-     call mem_alloc(track_nto_occ,nocc,'lofex_fragment_driver: track_nto_occ')
-     call mem_alloc(track_nto_vir,nvir,'lofex_fragment_driver: track_nto_vir')
-     call mem_alloc(track_ntos,norb,'lofex_fragment_driver: track_ntos')
 
-     ! Build list of orbitals to include in fragment
-     ! *********************************************
+     ! Initialized excitation orbitals space (XOS)
+     ! -------------------------------------------
 
-     ! Sanity check: we need at least one pair of NTOs (occ and vir)
-     !               and the number of NTOs needs to be lower min(nval,nvir)
-     if ((nnto < 1) .or. (nnto > min(nval,nvir))) then
-        write(DECinfo%output,*) "ERROR(lofex_fragment_driver): wrong number of NTOs" 
-        write(DECinfo%output,*) " # NTOs = ",nnto 
-        write(DECinfo%output,*) " # Occ = ",nval
-        write(DECinfo%output,*) " # Virt = ",nvir
-        call lsquit("ERROR(lofex_fragment_driver): wrong number of NTOs",DECinfo%output)
-     end if
-
-     ! Set central site to be the one where the first occupied NTO is assigned.
+     ! Set central site to be the one where the occupied NTO is assigned.
      central_site = OccOrbitals(ncor+1)%centralatom
 
      ! By definition we include the EOS orbitals (except frozen core)
@@ -4646,166 +4654,173 @@ end subroutine AddF12CcouplingCorrection
      end do
 
      ! All NTOs also need to be included
-     do i=1,nnto
-        occ_list(ncor+i) = .true.
-        vir_list(i) = .true.
-     end do
+     nto_oidx = ncor + 1
+     nto_vidx = nocc + 1
+     occ_list(nto_oidx) = .true.
+     vir_list(1) = .true.
 
 
-     if (nnto>1) then
-        call lsquit("This version is not made for multiple nto pairs",DECinfo%output)
-     end if
-     ! Loop over NTO pairs
-     do i=1,nnto
+     ! Get priority list of all orbitals
+     ! ---------------------------------
+
+     select case(DECinfo%lofex%list)
+     case(1)
+        ! get combined (occupied and virtual) overlap list
+        call get_lofex_overlap_list(MyMolecule,nto_oidx,nto_vidx,track_ntos)
+
+     case(2)
+        ! get combined (occupied and virtual) distance list
+        call get_lofex_dist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos)
+
+     case(3)
+        ! get combined (occupied and virtual) distance list
+        ! weighted with lowdin charges
+        call get_lofex_lowdist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos,mylsitem)
+
+     case(4)
+        ! get combined (occupied and virtual) distance list
+        ! weighted with lowdin charges (get actual list not just the track list)
+        call get_lofex_lowdist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos, &
+           & mylsitem,list=priority_list)
+
+     case(5,6)
+        ! do nothing here, we are not relying on a list but on the atomic extent
+
+     case default
+        call lsquit("ERROR(lofex_fragment_driver): lofex_list not defined",output)
+     end select
+
+
+     !==========================================================!
+     !                      XOS OPTIMIZATION                    !
+     !==========================================================!
+     !
+     ! Loop until self-consistent excitation energy
+     ! --------------------------------------------
+     !
+     ! is the XOS converged ? either by including the full molecule
+     ! or by investigating the excitation energy difference.
+     DECinfo%lofex%conv = .false.
+     xos_opt_loop: do iter=1,DECinfo%lofex%maxit
+
+
+        ! Get new XOS and initialize fragment
+        ! -----------------------------------
         select case(DECinfo%lofex%list)
-        case(1)
-           ! include orbitals based on combined overlap list
-
-           ! get list of orbital ordered based on absolute overlap
-           nto_oidx = ncor + i
-           nto_vidx = nocc + i
-           call get_lofex_overlap_list(MyMolecule,nto_oidx,nto_vidx,track_ntos)
-
-           ! include most relevant orbitals.
-           nincl = 0
-           do j=1,norb
-              k=track_ntos(j)
-              if (k <= nfco) then
-                 cycle ! do not include frozen core
-              else if (k<=nocc) then
-                 occ_list(k) = .true.
-                 nincl = nincl + 1
-              else
-                 vir_list(k-nocc) = .true.
-                 nincl = nincl + 1
-              end if
-              if (nincl >= DECinfo%lofex%norb) exit
-           end do
-
-        !case(2)
-        !   ! include orbitals based on different overlap lists
-          
-        !   ! get list of orbital ordered based on absolute overlap
-        !   nto_oidx = ncor + i
-        !   nto_vidx = nocc + i
-        !   call get_abs_overlap_pair_lists(MyMolecule,nto_oidx,nto_vidx, &
-        !   & track_nto_occ,track_nto_vir)
-          
-        !   ! include most relevant orbitals.
-        !   nincl = 0
-        !   do j=1,nocc
-        !      k=track_nto_occ(j)
-        !      if (k <= nfco) then
-        !         cycle ! do not include frozen core
-        !      else 
-        !         occ_list(k) = .true.
-        !         nincl = nincl + 1
-        !      end if
-        !      if (nincl >= DECinfo%lofex%nocc) exit
-        !   end do
-        !   nincl = 0
-        !   do j=1,nvir
-        !      k=track_nto_vir(j)
-        !      vir_list(k) = .true.
-        !      nincl = nincl + 1
-        !      if (nincl >= DECinfo%lofex%nvir) exit
-        !   end do
-
-        case(2)
-           ! include orbitals based on combined distance list
-           nto_oidx = ncor + i
-           nto_vidx = nocc + i
-           call get_lofex_dist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos)
-
-           ! include most relevant orbitals.
-           nincl = 0
-           do j=1,norb
-              k=track_ntos(j)
-              if (k <= nfco) then
-                 cycle ! do not include frozen core
-              else if (k<=nocc) then
-                 occ_list(k) = .true.
-                 nincl = nincl + 1
-              else
-                 vir_list(k-nocc) = .true.
-                 nincl = nincl + 1
-              end if
-              if (nincl >= DECinfo%lofex%norb) exit
-           end do
-
-        case(3)
-           ! include orbitals based on combined lowdin-distance list
-
-           ! get list of orbital ordered based on absolute overlap
-           nto_oidx = ncor + i
-           nto_vidx = nocc + i
-           call get_lofex_lowdist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos,mylsitem)
-
-           ! include most relevant orbitals.
-           nincl = 0
-           do j=1,norb
-              k=track_ntos(j)
-              if (k <= nfco) then
-                 cycle ! do not include frozen core
-              else if (k<=nocc) then
-                 occ_list(k) = .true.
-                 nincl = nincl + 1
-              else
-                 vir_list(k-nocc) = .true.
-                 nincl = nincl + 1
-              end if
-              if (nincl >= DECinfo%lofex%norb) exit
-           end do
-
+        case(5)
+           call lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
+              & vir_list,OccOrbitals,virOrbitals,mymolecule)
+        case(6)
+           ! include all NTOs with positive (non-zero) singular value 
+           occ_list(1+nfco:nocc) = .true.
+           vir_list(1:nocc) = .true.
+           ! or quit
+           if (iter==3) exit xos_opt_loop
         case default
-           call lsquit("ERROR(lofex_fragment_driver): lofex_list not&
-           & defined",DECinfo%output)
-
+           call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,track_ntos, &
+              & priority_list,occ_list,vir_list)
         end select
-     end do
 
-     ! Sanity check: All NTOs need to be included.
-     do i=1,nnto
-        write(DECinfo%output,'(x,a,2i4)') "LOFEX: occ NTO and central atom", &
-           & i+ncor,OccOrbitals(ncor+i)%centralatom
-        write(DECinfo%output,'(x,a,2i4)') "LOFEX: vir NTO and central atom", &
-           & i+nocc,VirOrbitals(i)%centralatom
-        if (.not.(occ_list(ncor+i) .and. vir_list(i))) then
-           call lsquit("ERROR(lofex_fragment_driver): one or several&
-              & NTOs are not included in fragment",DECinfo%output)
+
+        ! Initialize fragment
+        ! -------------------
+        call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
+           & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
+         
+         
+        ! Print some information
+        ! ----------------------
+        full_mol = ((count(occ_list) + count(vir_list)) >= (nvir + nocc - nfco) )
+        write(output,'(/x,a,i4,a)') "LOFEX: fragment nocc: ", fragment%noccAOS
+        write(output,'(x,a,i4,a)')  "LOFEX: fragment nvir: ", fragment%nvirtAOS
+        write(output,'(x,a,i4,a)')  "LOFEX: fragment nbas: ", fragment%nbasis
+        write(output,'(x,a,i4,a/)') "LOFEX: fragment naux: ", fragment%nauxbasis
+        if (full_mol) then
+           write(output,'(/x,a)') "WARNING: LoFEx fragment include full molecule!!"
         end if
-     end do
+      
+
+        ! Solve amplitudes and eigenvalue equation for fragment
+        ! -----------------------------------------------------
+        call fragment_ccsolver(fragment,t1,t2,VOVO,mol=mymolecule)
+        if (DECinfo%ccresp%save_vectors .and. DECinfo%ccmodel/=MODEL_RICCS) then
+           call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
+        end if
+         
+         
+        ! Free stuff
+        ! ----------
+        call atomic_fragment_free(fragment)
+        select case(DECinfo%ccmodel)
+        case(MODEL_RICCS)
+           ! nothing to free
+        case(MODEL_RICC2)
+           call tensor_free(t1)
+        case default
+           call tensor_free(t1)
+           call tensor_free(t2)
+           call tensor_free(VOVO)
+        end select
 
 
-     ! Build fragment
-     ! **************
-     call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
-        & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
+        ! check convergence
+        ! -----------------
+        if (iter>1) then
+           if (abs(oldx-DECinfo%lofex%exci)< DECinfo%lofex%thres) then
+              write(output,'(/x,a,i4)') "LOFEX: excitation energy converged in iter:",iter
+              write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
+              write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-DECinfo%lofex%exci)
+              DECinfo%lofex%conv = .true.
+              exit xos_opt_loop
+           else
+              write(output,'(/x,a,i4)')  "LOFEX: excitation energy NOT converged yet:",iter
+              write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
+              write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-DECinfo%lofex%exci)
+              oldx = DECinfo%lofex%exci
+           end if
+        else
+           write(output,'(/x,a,i4)') "LOFEX: excitation energy NOT converged yet:",iter
+           write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
+           oldx = DECinfo%lofex%exci
+        end if
 
-     write(DECinfo%output,'(x,a,i4,a)')  "LOFEX: fragment nocc: ", fragment%noccAOS
-     write(DECinfo%output,'(x,a,i4,a)')  "LOFEX: fragment nvir: ", fragment%nvirtAOS
-     write(DECinfo%output,'(x,a,i4,a)')  "LOFEX: fragment nbas: ", fragment%nbasis
-     write(DECinfo%output,'(x,a,i4,a/)') "LOFEX: fragment naux: ", fragment%nauxbasis
+        ! check if the full molecule was included
+        ! ---------------------------------------
+        if (full_mol) then
+           write(output,'(x,a)') "LOFEX: full orbital space has been included (quiting)"
+           DECinfo%lofex%conv = .true.
+           exit xos_opt_loop
+        end if
+
+        ! check overlap matrix with guess. If the value is to small it means
+        ! the orbital space is not adapted anymore and we recalculate NTOs from
+        ! the last state.
+        if (DECinfo%lofex%overlap<0.5_realk) then 
+           DECinfo%lofex%conv = .false.
+           DECinfo%lofex%norb = iter
+           exit xos_opt_loop
+        end if
+
+     end do xos_opt_loop
 
 
-     ! Solve amplitudes and eigenvalue equation for fragment
-     ! *****************************************************
-     call fragment_ccsolver(fragment,t1,t2,VOVO)
+     ! reset list threshold to original value
+     DECinfo%lofex%list_thres = save_list_thres
 
-
-     ! Free stuff
-     ! **********
-     call tensor_free(t1)
-     if (DECinfo%ccmodel/=MODEL_RICC2) then
-        call tensor_free(t2)
-        call tensor_free(VOVO)
-     end if
      call mem_dealloc(occ_list)
      call mem_dealloc(vir_list)
-     call mem_dealloc(track_nto_occ)
-     call mem_dealloc(track_nto_vir)
      call mem_dealloc(track_ntos)
-     call atomic_fragment_free(fragment)
+     call mem_dealloc(priority_list)
+
+     ! delete amplitude and vector file to avoid confusion for next states
+     funit = -1
+     filename = "t1_lofex.restart"
+     call lsopen(funit,filename,'unknown','unformatted')
+     call lsclose(funit,'DELETE')
+     funit = -1
+     filename = "cc_rsp_eigenvecs_mo.restart"
+     call lsopen(funit,filename,'unknown','unformatted')
+     call lsclose(funit,'DELETE')
 
   end subroutine lofex_fragment_driver
 

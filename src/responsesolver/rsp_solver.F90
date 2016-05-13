@@ -340,11 +340,11 @@ contains
           enddo
           IF(.NOT.LINEQ_x)then
              lurestart = -1
-             CALL LSOPEN(lurestart,'rsp_eigenvecs','unknown','UNFORMATTED')
+             CALL LSOPEN(lurestart,'scf_rsp_eigenvecs_ao.restart','unknown','UNFORMATTED')
              rewind(lurestart)             
              WRITE(molcfg%lupri,*)'Write ',n_gd_or_exci,' excitation vectors to disk'
              do i = 1,n_gd_or_exci
-                write(lurestart) i, eival(i)
+                write(lurestart) int(i,kind=long), eival(i)
                 OnMaster=.TRUE.
                 call mat_write_to_disk(lurestart,eivecs(i),OnMaster)
              enddo
@@ -467,10 +467,11 @@ contains
     real(realk) :: norm,eivaldummy
     integer :: ndim,nb_prev,ibx,i,lurestart,k,nextra,ibx2
     logical :: fileexists,OnMaster,UseExcitationVecs
+    integer(kind=long) :: klong
     UseExcitationVecs = molcfg%solver%UseExcitationVecs
     ndim = S%nrow
     IF(UseExcitationVecs)THEN
-       INQUIRE(file='rsp_eigenvecs',EXIST=fileexists)
+       INQUIRE(file='scf_rsp_eigenvecs_ao.restart',EXIST=fileexists)
        if (fileexists) then
           nextra = molcfg%solver%rsp_eigenvecs
        else
@@ -538,14 +539,15 @@ contains
 
     IF(UseExcitationVecs)THEN
        if (fileexists) then
-          WRITE(molcfg%lupri,'(A,i5,A)')'Use the ',molcfg%solver%rsp_eigenvecs,' excitation vectors from the rsp_eigenvecs file.'
+          WRITE(molcfg%lupri,'(A,i5,A)')'Use the ',molcfg%solver%rsp_eigenvecs, &
+             &' excitation vectors from the scf_rsp_eigenvecs_ao.restart file.'
           WRITE(molcfg%lupri,'(A,i5,A)')'ngd = ',ngd
           OnMaster = .TRUE.
           lurestart = -1
-          CALL LSOPEN(lurestart,'rsp_eigenvecs','old','UNFORMATTED')
+          CALL LSOPEN(lurestart,'scf_rsp_eigenvecs_ao.restart','old','UNFORMATTED')
           rewind(lurestart)
           do i = 1, molcfg%solver%rsp_eigenvecs
-             read(lurestart) k, eivaldummy
+             read(lurestart) klong, eivaldummy
              call mat_init(Bvec_tmp(Nb_new+i),ndim,ndim)
              call mat_read_from_disk(lurestart,Bvec_tmp(Nb_new+i),OnMaster)
           enddo
@@ -638,18 +640,19 @@ contains
        call get_1st_rsp_trials(molcfg,howmany,Bvec_tmp)
     endif
 !
-! Stinne May 2008: Possibility to restart exci calculation from file rsp_eigenvecs!
+! Stinne May 2008: Possibility to restart exci calculation from file scf_rsp_eigenvecs_ao.restart!
 !
     if (molcfg%solver%rsp_restart_exci) then
-       INQUIRE(file='rsp_eigenvecs',EXIST=fileexists)
+       INQUIRE(file='scf_rsp_eigenvecs_ao.restart',EXIST=fileexists)
        if (.not. fileexists) then
           WRITE(molcfg%LUPRI,'(/A)') &
-               &     'File "rsp_eigenvecs" does not exist! Must be present with .RESTART'
-          CALL LSQUIT('File "rsp_eigenvecs" does not exist!',molcfg%lupri)
+               &     'File "scf_rsp_eigenvecs_ao.restart" does not exist! Must be present with .RESTART'
+          CALL LSQUIT('File "scf_rsp_eigenvecs_ao.restart" does not exist!',molcfg%lupri)
        endif
-       WRITE(molcfg%lupri,'(A,i5,A)')'Restart from ',molcfg%solver%rsp_restart_nexci,' vectors from the rsp_eigenvecs file.'
+       WRITE(molcfg%lupri,'(A,i5,A)')'Restart from ',molcfg%solver%rsp_restart_nexci, &
+          & ' vectors from the scf_rsp_eigenvecs_ao.restart file.'
        lurestart = -1
-       CALL LSOPEN(lurestart,'rsp_eigenvecs','old','UNFORMATTED')
+       CALL LSOPEN(lurestart,'scf_rsp_eigenvecs_ao.restart','old','UNFORMATTED')
        rewind(lurestart)
        do i = 1, molcfg%solver%rsp_restart_nexci
           read(lurestart) k, eival
@@ -657,7 +660,7 @@ contains
        enddo
        print*,'REMOVE solutions to disk for restart molcfg%solver%rsp_restart_exci'
        call LSCLOSE(lurestart,'DELETE') !Delete so it doesn't conflict with creation of
-    endif                               !new "rsp_eigenvecs" after the calculation is done
+    endif                               !new "scf_rsp_eigenvecs_ao.restart" after the calculation is done
 !
 ! orthogonalize and remove linear dependent vectors
 ! Nb_new is updated inside orthonormalize
@@ -2029,7 +2032,7 @@ contains
     ! and add to previous -w_i S[2]*X(I) vector
     ! 
     !    lurestart = -1 
-    !    CALL LSOPEN(lurestart,'rsp_eigenvecs','unknown','UNFORMATTED')
+    !    CALL LSOPEN(lurestart,'scf_rsp_eigenvecs_ao.restart','unknown','UNFORMATTED')
     !    rewind(lurestart)
     do ibx = 1,ngd
        !get the frequency

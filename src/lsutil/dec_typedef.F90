@@ -33,7 +33,7 @@ module dec_typedef_module
   ! Overall CC model: MODIFY FOR NEW MODEL!
   ! ---------------------------------------
   !> how many real models in total are there, disregard MODEL_NONE
-  integer,parameter :: ndecmodels   = 12
+  integer,parameter :: ndecmodels   = 13
   !> Number of different fragment energies
   integer,parameter :: MODEL_NONE       = 0
   integer,parameter :: MODEL_MP2        = 1
@@ -46,8 +46,9 @@ module dec_typedef_module
   integer,parameter :: MODEL_LSTHCRIMP2 = 8
   integer,parameter :: MODEL_MP3        = 9   
   integer,parameter :: MODEL_LAOMP2     = 10
-  integer,parameter :: MODEL_RICC2      = 11
-  integer,parameter :: MODEL_SOSRIMP2   = 12
+  integer,parameter :: MODEL_RICCS      = 11
+  integer,parameter :: MODEL_RICC2      = 12
+  integer,parameter :: MODEL_SOSRIMP2   = 13
 
   ! Number of possible FOTs to consider in geometry optimization
   integer,parameter :: nFOTs=8
@@ -63,6 +64,7 @@ module dec_typedef_module
 
   !> Number of different fragment energies
   integer, parameter :: ndecenergies = 33
+
   !> Numbers for storing of fragment energies in the decfrag%energies array
   integer,parameter :: FRAGMODEL_LAGMP2   = 1   ! MP2 Lagrangian partitioning scheme
   integer,parameter :: FRAGMODEL_OCCMP2   = 2   ! MP2 occupied partitioning scheme
@@ -129,6 +131,8 @@ module dec_typedef_module
      logical :: LW1
      !> Use P-EOM-MBPT2 model for excitation energies (Chem Phys Lett 248, 189 (1996))
      logical :: P_EOM_MBPT2
+     !> print optimized eigenvectors 
+     logical :: save_vectors
   end type ccresponse
 
   type lofextype
@@ -153,6 +157,21 @@ module dec_typedef_module
      logical :: hack
      !> Kind of priority list to be used for inclusion of orbitals
      integer :: list
+     !> parameters to select orbitals to put in the MOS
+     real(realk) :: list_thres
+     real(realk) :: list_step
+     !> Use CCS information to generate NTOs (default is to use TDHF)
+     logical :: use_ccs
+     !> Plot NTOs generated
+     logical :: plot_ntos
+     !> write optimized singles excitation vector in AO basis
+     logical :: save_ao_vectors
+     !> number of macroiteration in lofex
+     integer :: nmacroit
+     !> should we track the roots in the Davidson subspace based on starting guess
+     logical :: track_roots
+     !> did lofex optimization converged
+     logical :: conv
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -327,7 +346,7 @@ module dec_typedef_module
      !> prevent canonicalization in the ccsolver
      logical :: CCSDpreventcanonical
      !> chose left-transformations to be carried out
-     logical :: CCSDmultipliers
+     logical :: CCmultipliers
      !> use debug multiplier residual
      logical :: simple_multipler_residual
      !> use pnos in dec
@@ -1640,7 +1659,7 @@ module dec_typedef_module
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&
      & MODEL_SOSEX,MODEL_LSTHCRIMP2,MODEL_MP3,MODEL_LAOMP2,&
-     & MODEL_RICC2,FRAGMODEL_OCCRICC2,&
+     & MODEL_RICCS,MODEL_RICC2,&
      & nFOTs,MAX_ORB_MOCCSD,ndecenergies,FRAGMODEL_LAGMP2,&
      & FRAGMODEL_OCCMP2,FRAGMODEL_VIRTMP2,FRAGMODEL_LAGRPA,&
      & FRAGMODEL_OCCRPA,FRAGMODEL_VIRTRPA,FRAGMODEL_OCCCC2,&
@@ -1703,7 +1722,7 @@ CONTAINS
     DECinfo%ccresp%nexcit = 1
     DECinfo%ccresp%LHTR = .false.
     DECinfo%ccresp%Thres = 1.0e-4
-    DECinfo%ccresp%MaxSubspace = 10000
+    DECinfo%ccresp%MaxSubspace = 200
     DECinfo%ccresp%MaxIter = 200
     DECinfo%ccresp%macroThr = 1.0e-4
     DECinfo%ccresp%macro_maxit = 15
@@ -1712,6 +1731,7 @@ CONTAINS
     DECinfo%ccresp%SinglesEW1 = .false.
     DECinfo%ccresp%LW1 = .false.
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
+    DECinfo%ccresp%save_vectors = .false.
 
     ! local CC response (lofex)
     DECinfo%do_lofex = .false.
@@ -1726,6 +1746,14 @@ CONTAINS
     DECinfo%lofex%navat = 10
     DECinfo%lofex%hack = .false.
     DECinfo%lofex%list = 3 ! lowdist
+    DECinfo%lofex%list_thres = 10.0_realk
+    DECinfo%lofex%list_step = 5.0_realk
+    DECinfo%lofex%use_ccs = .false.
+    DECinfo%lofex%plot_ntos = .true.
+    DECinfo%lofex%save_ao_vectors = .false.
+    DECinfo%lofex%nmacroit = 1
+    DECinfo%lofex%track_roots = .true.
+    DECinfo%lofex%conv = .false.
 
 
     DECinfo%doDEC                  = .false.
@@ -1805,7 +1833,7 @@ CONTAINS
     DECinfo%CCSDpreventcanonical    = .false.
     DECinfo%CCSD_NO_DEBUG_COMM      = .true.
     DECinfo%spawn_comm_proc         = .false.
-    DECinfo%CCSDmultipliers         = .false.
+    DECinfo%CCmultipliers           = .false.
     DECinfo%simple_multipler_residual = .false.
     DECinfo%use_pnos             = .false.
     DECinfo%pno_S_on_the_fly     = .false.
@@ -2027,6 +2055,7 @@ CONTAINS
     ! MODIFY FOR NEW MODEL
     DECitem%cc_models(MODEL_MP2)        = 'MP2     '
     DECitem%cc_models(MODEL_CC2)        = 'CC2     '
+    DECitem%cc_models(MODEL_RICCS)      = 'RICCS   '
     DECitem%cc_models(MODEL_RICC2)      = 'RICC2   '
     DECitem%cc_models(MODEL_CCSD)       = 'CCSD    '
     DECitem%cc_models(MODEL_CCSDpT)     = 'CCSD(T) '

@@ -21,8 +21,8 @@ module response_wrapper_type_module
   end type NMRinputitem
 
   type NTOinputitem
-     !> do not save NTO coefficient matrix
-     logical :: nosave
+     !> store NTO coefficient matrix on disk
+     logical :: store
      !> generate plot file for most important NTOs based on thres
      logical :: plt
      !> Print level in NTO generation default is one

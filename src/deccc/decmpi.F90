@@ -2499,6 +2499,7 @@ contains
 
   end subroutine mpi_communicate_moccsd_data
 
+
   !> \brief Copy DEC setting structure to buffer (master)
   !> or read from buffer (slave)
   !> \author Kasper Kristensen
@@ -2535,6 +2536,7 @@ contains
     call ls_mpi_buffer(DECitem%ccresp%SinglesEW1,Master)
     call ls_mpi_buffer(DECitem%ccresp%LW1,Master)
     call ls_mpi_buffer(DECitem%ccresp%P_EOM_MBPT2,Master)
+    call ls_mpi_buffer(DECitem%ccresp%save_vectors,Master)
 
     ! Lofex
     call ls_mpi_buffer(DECitem%do_lofex,Master)
@@ -2548,6 +2550,14 @@ contains
     call ls_mpi_buffer(DECitem%lofex%nvir,Master)
     call ls_mpi_buffer(DECitem%lofex%hack,Master)
     call ls_mpi_buffer(DECitem%lofex%list,Master)
+    call ls_mpi_buffer(DECitem%lofex%list_thres,Master)
+    call ls_mpi_buffer(DECitem%lofex%list_step,Master)
+    call ls_mpi_buffer(DECitem%lofex%use_ccs,Master)
+    call ls_mpi_buffer(DECitem%lofex%plot_ntos,Master)
+    call ls_mpi_buffer(DECitem%lofex%save_ao_vectors,Master)
+    call ls_mpi_buffer(DECitem%lofex%nmacroit,Master)
+    call ls_mpi_buffer(DECitem%lofex%track_roots,Master)
+    call ls_mpi_buffer(DECitem%lofex%conv,Master)
 
     call ls_mpi_buffer(DECitem%doDEC,Master)
     call ls_mpi_buffer(DECitem%DECCO,Master)
@@ -2617,7 +2627,7 @@ contains
     call ls_mpi_buffer(DECitem%PNOoverlapthr,Master)
     call ls_mpi_buffer(DECitem%PNOtriangular,Master)
     call ls_mpi_buffer(DECitem%pno_S_on_the_fly,Master)
-    call ls_mpi_buffer(DECitem%CCSDmultipliers,Master)
+    call ls_mpi_buffer(DECitem%CCmultipliers,Master)
     call ls_mpi_buffer(DECitem%simple_multipler_residual,Master)
     call ls_mpi_buffer(DECitem%CRASHCALC,Master)
     call ls_mpi_buffer(DECitem%CRASHESTI,Master)
@@ -3209,6 +3219,7 @@ contains
      call lsmpi_poke()
 
   end subroutine check_job
+
 
 end module decmpi_module
 

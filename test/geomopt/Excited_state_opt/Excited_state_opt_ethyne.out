@@ -1,0 +1,704 @@
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton 1.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+     Who compiled             | pbaudin
+     Host                     | fe2
+     System                   | Linux-2.6.32-504.16.2.el6.x86_64
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | ON
+     MPI                      | OFF
+     Fortran compiler         | /com/intel/composer_xe_2013_sp1.2.144/bin/intel64/
+                              | ifort
+     Fortran compiler version | unknown
+     C compiler               | /com/intel/composer_xe_2013_sp1.2.144/bin/intel64/
+                              | icc
+     C compiler version       | unknown
+     C++ compiler             | /com/intel/composer_xe_2013_sp1.2.144/bin/intel64/
+                              | icpc
+     C++ compiler version     | unknown
+     BLAS                     | /com/intel/composer_xe_2013_sp1.2.144/mkl/lib/inte
+                              | l64/libmkl_intel_ilp64.so;/com/intel/composer_xe_2
+                              | 013_sp1.2.144/mkl/lib/intel64/libmkl_intel_thread.
+                              | so;/com/intel/composer_xe_2013_sp1.2.144/mkl/lib/i
+                              | ntel64/libmkl_core.so;/usr/lib64/libpthread.so;/us
+                              | r/lib64/libm.so
+     LAPACK                   | /com/intel/composer_xe_2013_sp1.2.144/mkl/lib/inte
+                              | l64/libmkl_lapack95_ilp64.a;/com/intel/composer_xe
+                              | _2013_sp1.2.144/mkl/lib/intel64/libmkl_intel_ilp64
+                              | .so
+     Static linking           | OFF
+     Last Git revision        | 507a32ae181c0ddfbeb7c58632c432ad2525e0f6
+     Git branch               | pablo/lofex
+     Configuration time       | 2016-05-12 16:49:10.997267
+  
+ Default 1st order method will be used: BFGS update.
+ Optimization will be performed in redundant internal coordinates.
+ Model Hessian will be used as initial Hessian.
+ The model Hessian    parameters of Roland Lindh will be used.
+ 
+ Current Hessian will not be written out to DALTON.HES.
+
+ 
+ Trust region method will be used to control step (default).
+ 
+
+ Baker's convergence criteria will be used.
+
+
+ New thresholding scheme for geometry convergence will be used
+ -------------------------------------------------------------
+ Root-mean-square gradient threshold set to    :      1.00D-04
+ Maximum gradient element threshold set to     :      5.00D-04
+ Root-mean-square step threshold set to        :      3.00D-04
+ Maximum step element threshold set to         :      1.50D-03
+
+         Start simulation
+     Date and time (Linux)  : Thu May 12 20:43:40 2016
+     Host name              : fe2                                     
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    BASIS                                   
+    6-31G                                   
+    Ethyne                                  
+                                            
+    Atomtypes=2 Charge=0 Nosymmetry                                                                                         
+    Charge=1.0 Atoms=2                                                                                                      
+    H     -3.2824010848     0.0000000000      0.0000000000                                                                  
+    H      3.2824010848     0.0000000000      0.0000000000                                                                  
+    Charge=6.0 Atoms=2                                                                                                      
+    C     -1.2753317599     0.0000000000      0.0000000000                                                                  
+    C      1.2753317599     0.0000000000      0.0000000000                                                                  
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **OPTIMI
+    .BAKER
+    .LOOSE
+    .NOHOPE
+    **WAVE FUNCTIONS
+    .DFT
+    B3LYP
+    #*DFT INPUT
+    #.FINE
+    *DENSOPT
+    .ARH
+    .CONVTHR
+    1.0D-5
+    **INFO
+    .DEBUG_MPI_MEM
+    **RESPONSE
+    .NEXCIT
+    1
+    *ESGRAD
+    .EXSTATES
+    1
+    1
+    *SOLVER
+    .CONVTHR
+    1.0D-5
+    *END OF INPUT
+ 
+ 
+                      
+    Atoms and basis sets
+      Total number of atoms        :      4
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 H      1.000 6-31G                      4        2 [4s|2s]                                      
+          2 H      1.000 6-31G                      4        2 [4s|2s]                                      
+          3 C      6.000 6-31G                     22        9 [10s4p|3s2p]                                 
+          4 C      6.000 6-31G                     22        9 [10s4p|3s2p]                                 
+    ---------------------------------------------------------------------
+    total         14                               52       22
+    ---------------------------------------------------------------------
+                      
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       22
+      Primitive Regular basisfunctions   :       52
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is an OpenMP calculation using  16 threads.
+    This is a serial calculation (no MPI)
+ 
+     This is a DFT calculation of type: B3LYP
+ Weighted mixed functional:
+                       VWN:    0.19000
+                       LYP:    0.81000
+                     Becke:    0.72000
+                    Slater:    0.80000
+     
+    The Exchange-Correlation Grid specifications:
+    Radial Quadrature : Treutler-Ahlrichs M4-T2 scheme
+                        (J. Chem. Phys. (1995) 102, 346).
+                        Implies also that the angular integration quality becomes Z-dependant
+    Space partitioning: Stratmann-Scuseria-Frisch partitioning scheme
+                        Chem. Phys. Lett. (1996) vol. 213 page 257,
+                        Combined with a blockwise handling of grid points
+                        J. Chem. Phys. (2004) vol 121, page 2915.
+                        Useful for large molecules.
+ 
+    We use grid pruning according to Mol. Phys. (1993) vol 78 page 997
+ 
+     DFT LSint Radial integration threshold:   0.5012D-13
+     DFT LSint integration order range     :   [  5:  35]
+     Hardness of the partioning function   :   3
+     DFT LSint screening thresholds        :   0.10D-08   0.20D-09   0.20D-11
+     Threshold for number of electrons     :   0.10D-02
+     The Exact Exchange Factor             : 0.2000D+00
+
+    You have requested Augmented Roothaan-Hall optimization
+    => explicit averaging is turned off!
+ 
+    Expand trust radius if ratio is larger than:            0.75
+    Contract trust radius if ratio is smaller than:         0.25
+    On expansion, trust radius is expanded by a factor      1.20
+    On contraction, trust radius is contracted by a factor  0.70
+ 
+    Maximum size of subspace in ARH linear equations:       2
+ 
+    Density subspace min. method    : None                    
+    Density optimization            : Augmented RH optimization          
+ 
+    Maximum size of Fock/density queue in averaging:    7
+ 
+    Convergence threshold for gradient        :   0.10E-04
+     
+    We perform the calculation in the Grand Canonical basis
+    (see PCCP 2009, 11, 5805-5813)
+    To use the standard input basis use .NOGCBASIS
+ 
+    Since the input basis set is a segmented contracted basis we
+    perform the integral evaluation in the more efficient
+    standard input basis and then transform to the Grand 
+    Canonical basis, which is general contracted.
+    You can force the integral evaluation in Grand 
+    Canonical basis by using the keyword
+    .NOGCINTEGRALTRANSFORM
+     
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
+    config%doESGopt=.TRUE.
+    The SCF Convergence Criteria is applied to the gradnorm in OAO basis
+ 
+    End of configuration!
+ 
+ Using 64-bit integers!
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+ 
+    Level 1 atomic calculation on 6-31G Charge   1
+    ================================================
+  
+    This is an OpenMP Gridgeneration calculation using 16 threads.
+    Total Number of grid points:       10026
+ 
+    Max allocated memory, Grid                    1.213 MB
+ 
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.4388706798    0.00000000000    0.00      0.00000    0.00    8.352E-02 ###
+      2     -0.4403059199   -0.00143524011    0.00      0.00000    0.00    6.997E-03 ###
+      3     -0.4403161188   -0.00001019892   -1.00      0.00000    0.00    3.229E-05 ###
+ 
+    Level 1 atomic calculation on 6-31G Charge   6
+    ================================================
+  
+    This is an OpenMP Gridgeneration calculation using 16 threads.
+    Total Number of grid points:       14524
+ 
+    Max allocated memory, Grid                    1.526 MB
+ 
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -36.6677647452    0.00000000000    0.00      0.00000    0.00    1.769E+00 ###
+      2    -37.4893579477   -0.82159320255    0.00      0.00000    0.00    1.044E+00 ###
+      3    -37.7109127010   -0.22155475330   -1.00      0.00000    0.00    2.494E-02 ###
+      4    -37.7110510693   -0.00013836827   -1.00      0.00000    0.00    2.851E-03 ###
+      5    -37.7110525325   -0.00000146318   -1.00      0.00000    0.00    1.421E-04 ###
+ 
+    Matrix type: mtype_dense
+ 
+    First density: Atoms in molecule guess
+ 
+    This is an OpenMP Gridgeneration calculation using 16 threads.
+    Total Number of grid points:       49100
+ 
+    Max allocated memory, Grid                    5.436 MB
+ 
+    Iteration 0 energy:      -77.314940297158
+ 
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  1.00000000E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -77.2030652982    0.00000000000    0.00      0.00000    0.00    2.068E-01 ###
+      2    -77.2133384986   -0.01027320038    0.00      0.00000    0.00    1.678E-01 ###
+      3    -77.2309046187   -0.01756612008    0.00      0.00000    0.00    3.049E-03 ###
+      4    -77.2309127302   -0.00000811157    0.00      0.00000    0.00    2.965E-04 ###
+      5    -77.2309127916   -0.00000006131    0.00      0.00000    0.00    1.998E-05 ###
+      6    -77.2309127918   -0.00000000028    0.00      0.00000    0.00    1.359E-06 ###
+    SCF converged in      6 iterations
+    >>>  CPU Time used in SCF iterations is   2.13 seconds
+    >>> wall Time used in SCF iterations is   0.14 seconds
+ 
+    Total no. of matmuls in SCF optimization:        521
+ Postponing calculation of HOMO-LUMO gap to response part...
+ 
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01027320038    0.0000    0.0000    0.0000000
+      3   -0.01756612008    0.0000    0.0000    0.0000000
+      4   -0.00000811157    0.0000    0.0000    0.0000000
+      5   -0.00000006131    0.0000    0.0000    0.0000000
+      6   -0.00000000028    0.0000    0.0000    0.0000000
+ 
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -77.20306529820472007941      0.206812043070935D+00
+        2           -77.21333849858929454513      0.167824542394019D+00
+        3           -77.23090461867208489366      0.304929805920885D-02
+        4           -77.23091273024157032978      0.296459590902719D-03
+        5           -77.23091279155200084006      0.199808534831811D-04
+        6           -77.23091279183176993683      0.135936163921137D-05
+ 
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+ 
+ 
+          Final DFT energy:                      -77.230912791832
+          Nuclear repulsion:                      22.878056762538
+          Electronic energy:                    -100.108969554369
+ 
+
+
+
+ <<< EXCITATION ENERGIES AND TRANSITION MOMENT CALCULATION (LSTDHF) >>>
+
+
+ Use MO orbital energy differences to find  first guess for eigenvectors/values
+  ** RSP_SOLVER MICROITERATION NUMBER                     1
+ Response convergence threshold is  1.000000000000000E-005
+Residual norm for vector   1 is:   0.395852E-01    and eigenvalue =   0.20686476   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                     2
+Residual norm for vector   1 is:   0.343109E-01    and eigenvalue =   0.20604289   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                     3
+Residual norm for vector   1 is:   0.397477E-01    and eigenvalue =   0.20335025   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                     4
+Residual norm for vector   1 is:   0.341649E-01    and eigenvalue =   0.20097090   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                     5
+Residual norm for vector   1 is:   0.171981E-01    and eigenvalue =   0.20025635   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                     6
+Residual norm for vector   1 is:   0.321323E-02    and eigenvalue =   0.20009725   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                     7
+Residual norm for vector   1 is:   0.556044E-03    and eigenvalue =   0.20009267   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                     8
+Residual norm for vector   1 is:   0.217567E-03    and eigenvalue =   0.20009256   It =   8 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                     9
+Residual norm for vector   1 is:   0.486496E-04    and eigenvalue =   0.20009254   It =   9 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                    10
+Residual norm for vector   1 is:   0.187386E-04    and eigenvalue =   0.20009254   It =  10 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                    11
+Residual norm for vector   1 is:   0.113462E-04    and eigenvalue =   0.20009254   It =  11 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                    12
+Residual norm for vector   1 is:   0.306660E-05    and eigenvalue =   0.20009254   It =  12 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+ Write                      1  excitation vectors to disk
+ 
+ The following excitation energies are used for the response calculation:
+ 
+                     1  0.200092539766489     
+The     1 excited state vertical excitation energies
+      0.20009254a.u.
+We choose state number   1
+    Ground state SCF Energy:    -7.723091279E+01
+    Excitation Energy      :     2.000925398E-01
+ ===============================================
+    Exicted state Energy   :    -7.703082025E+01
+ ===============================================
+
+
+                     Coulomb contribution to gradient
+                     --------------------------------
+
+   H        2.8505504991            0.0000000000            0.0000000000
+   H       -2.8505504991            0.0000000000            0.0000000000
+   C       10.2496495604           -0.0000000000           -0.0000000000
+   C      -10.2496495604           -0.0000000000           -0.0000000000
+
+
+                    exchange contribution to gradient
+                    ---------------------------------
+
+   H       -0.0709992488           -0.0000000000           -0.0000000000
+   H        0.0709992488           -0.0000000000           -0.0000000000
+   C       -0.1530551516            0.0000000000            0.0000000000
+   C        0.1530551516            0.0000000000            0.0000000000
+ Starting quadratic response function calculation for: << GEO ; EXCI, EXCI>>
+ 
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                     1
+ omega in build_reduc..   0.000000000000000E+000
+ Response convergence threshold is  1.000000000000000E-005
+Residual norm for vector   1 is:   0.106757E-01    and frequency =     0.000000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                     2
+ omega in build_reduc..   0.000000000000000E+000
+Residual norm for vector   1 is:   0.827455E-03    and frequency =     0.000000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                     3
+ omega in build_reduc..   0.000000000000000E+000
+Residual norm for vector   1 is:   0.605028E-04    and frequency =     0.000000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER                     4
+ omega in build_reduc..   0.000000000000000E+000
+Residual norm for vector   1 is:   0.198653E-05    and frequency =     0.000000   It =   4 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+
+
+                     Coulomb contribution to gradient
+                     --------------------------------
+
+   H       -0.0166433358           -0.0000000000           -0.0000000000
+   H        0.0166433358           -0.0000000000           -0.0000000000
+   C        2.0056026190            0.0000000000            0.0000000000
+   C       -2.0056026190            0.0000000000            0.0000000000
+
+
+                    exchange contribution to gradient
+                    ---------------------------------
+
+   H        0.0006718739           -0.0000000000           -0.0000000000
+   H       -0.0006718739           -0.0000000000            0.0000000000
+   C       -0.0404843487           -0.0000000000           -0.0000000000
+   C        0.0404843487            0.0000000000            0.0000000000
+
+
+                     Coulomb contribution to gradient
+                     --------------------------------
+
+   H        0.0000000000            0.0000000000           -0.0000000000
+   H       -0.0000000000            0.0000000000           -0.0000000000
+   C       -0.0000000000           -0.0000000000            0.0000000000
+   C        0.0000000000            0.0000000000           -0.0000000000
+
+
+                    exchange contribution to gradient
+                    ---------------------------------
+
+   H       -0.0000000000            0.0000000000            0.0000000000
+   H        0.0000000000            0.0000000000            0.0000000000
+   C       -0.0059275181           -0.0000000000           -0.0000000000
+   C        0.0059275181           -0.0000000000           -0.0000000000
+ 
+ 
+ 
+ 
+  ***********************************************************************************
+  *                     EXCITED STATE GRADIENT RESULTS (in a.u.)                    *
+  ***********************************************************************************
+ 
+ 
+ 
+  State No.   Exc. Energy
+  =======================
+      1       0.20009254    
+ 
+  Atom                 x                 y                 z
+   H              0.21633196E-02   -0.60951694E-14   -0.67813891E-14
+   H             -0.21633196E-02   -0.59805278E-14   -0.69917404E-14
+   C             -0.45974629E-02    0.10388945E-13    0.12152868E-13
+   C              0.45974629E-02    0.14303932E-13    0.77852252E-14
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+
+                       Optimization Control Center
+                       ---------------------------
+
+
+
+                            Next geometry (au)
+                            ------------------
+
+   Total number of coordinates: 12
+   Written in atomic units    
+ 
+   1   H        x     -3.2848682551
+   2            y      0.0000000000
+   3            z      0.0000000000
+ 
+   4   H        x      3.2848682551
+   5            y      0.0000000000
+   6            z      0.0000000000
+ 
+   7   C        x     -1.2736652470
+   8            y      0.0000000000
+   9            z      0.0000000000
+ 
+  10   C        x      1.2736652470
+  11            y     -0.0000000000
+  12            z     -0.0000000000
+
+
+                         Optimization information
+                         ------------------------
+
+ Iteration number               :       0
+ End of optimization            :       F 
+ Energy at this geometry is     :     -77.030820
+ Norm of gradient               :       0.007186
+ Norm of step                   :       0.006824
+ Updated trust radius           :       0.500000
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+ 
+    Level 1 atomic calculation on 6-31G Charge   1
+    ================================================
+  
+    This is an OpenMP Gridgeneration calculation using 16 threads.
+    Total Number of grid points:       10026
+ 
+    Max allocated memory, Grid                    1.213 MB
+ 
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.4388706798    0.00000000000    0.00      0.00000    0.00    8.352E-02 ###
+      2     -0.4403059199   -0.00143524011    0.00      0.00000    0.00    6.997E-03 ###
+      3     -0.4403161188   -0.00001019892   -1.00      0.00000    0.00    3.229E-05 ###
+ 
+    Level 1 atomic calculation on 6-31G Charge   6
+    ================================================
+  
+    This is an OpenMP Gridgeneration calculation using 16 threads.
+    Total Number of grid points:       14524
+ 
+    Max allocated memory, Grid                    1.526 MB
+ 
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -36.6677647452    0.00000000000    0.00      0.00000    0.00    1.769E+00 ###
+      2    -37.4893579477   -0.82159320255    0.00      0.00000    0.00    1.044E+00 ###
+      3    -37.7109127010   -0.22155475330   -1.00      0.00000    0.00    2.494E-02 ###
+      4    -37.7110510693   -0.00013836827   -1.00      0.00000    0.00    2.851E-03 ###
+      5    -37.7110525325   -0.00000146318   -1.00      0.00000    0.00    1.421E-04 ###
+ 
+    Matrix type: mtype_dense
+ 
+    First density: Atoms in molecule guess
+ 
+    This is an OpenMP Gridgeneration calculation using 16 threads.
+    Total Number of grid points:       49100
+ 
+    Max allocated memory, Grid                    5.350 MB
+ 
+    Iteration 0 energy:      -77.315630425664
+ 
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  1.00000000E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -77.2035748767    0.00000000000    0.00      0.00000    0.00    2.075E-01 ###
+      2    -77.2138209275   -0.01024605085    0.00      0.00000    0.00    1.688E-01 ###
+      3    -77.2316035941   -0.01778266655    0.00      0.00000    0.00    3.081E-03 ###
+      4    -77.2316118791   -0.00000828501    0.00      0.00000    0.00    3.000E-04 ###
+      5    -77.2316119417   -0.00000006267    0.00      0.00000    0.00    2.026E-05 ###
+      6    -77.2316119420   -0.00000000029    0.00      0.00000    0.00    1.363E-06 ###
+    SCF converged in      6 iterations
+    >>>  CPU Time used in SCF iterations is   2.09 seconds
+    >>> wall Time used in SCF iterations is   0.14 seconds
+ 
+    Total no. of matmuls in SCF optimization:       1884
+ Postponing calculation of HOMO-LUMO gap to response part...
+ 
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01024605085    0.0000    0.0000    0.0000000
+      3   -0.01778266655    0.0000    0.0000    0.0000000
+      4   -0.00000828501    0.0000    0.0000    0.0000000
+      5   -0.00000006267    0.0000    0.0000    0.0000000
+      6   -0.00000000029    0.0000    0.0000    0.0000000
+ 
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -77.20357487665638984708      0.207498622232075D+00
+        2           -77.21382092751001380293      0.168812957068307D+00
+        3           -77.23160359406203667731      0.308067386179597D-02
+        4           -77.23161187907260227803      0.299958732838113D-03
+        5           -77.23161194173877674984      0.202603064717520D-04
+        6           -77.23161194202556600885      0.136321021747723D-05
+ 
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+ 
+ 
+          Final DFT energy:                      -77.231611942026
+          Nuclear repulsion:                      22.883658649594
+          Electronic energy:                    -100.115270591620
+ 

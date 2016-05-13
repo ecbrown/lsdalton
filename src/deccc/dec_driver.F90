@@ -113,8 +113,7 @@ contains
 
     if (DECinfo%do_lofex) then
        ! *************************************************
-       ! Build molecular fragment and solve amplitude
-       ! and eigenvalue equations
+       ! Optimize XOS and return excitation energy
        ! *************************************************
        call lofex_fragment_driver(mymolecule,mylsitem, &
           & OccOrbitals,virtOrbitals)
