@@ -338,7 +338,7 @@ contains
 
          select case(solver_ccmodel)
          case(MODEL_CCSD)
-            call tensor_minit(t1f_replicated,[nv,no],Ttype=TT_DenseReplicatedTensor)
+            call tensor_minit(t1f_replicated,[nv,no],local=(nnod==1),Ttype=TT_DenseReplicatedTensor)
             call tensor_cp_data(t1f,t1f_replicated)
             call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
                & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p4=m2f, p6=t1f_replicated, &
