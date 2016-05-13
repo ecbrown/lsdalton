@@ -48,6 +48,7 @@ module dec_typedef_module
   integer,parameter :: MODEL_LAOMP2     = 10
   integer,parameter :: MODEL_RICCS      = 11
   integer,parameter :: MODEL_RICC2      = 12
+  integer,parameter :: MODEL_SOSRIMP2   = 13
 
   ! Number of possible FOTs to consider in geometry optimization
   integer,parameter :: nFOTs=8
@@ -62,7 +63,8 @@ module dec_typedef_module
   ! Parameters defining the fragment energies are given here.
 
   !> Number of different fragment energies
-  integer, parameter :: ndecenergies = 28
+  integer, parameter :: ndecenergies = 33
+
   !> Numbers for storing of fragment energies in the decfrag%energies array
   integer,parameter :: FRAGMODEL_LAGMP2   = 1   ! MP2 Lagrangian partitioning scheme
   integer,parameter :: FRAGMODEL_OCCMP2   = 2   ! MP2 occupied partitioning scheme
@@ -92,6 +94,11 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_VIRTLSTHCRIMP2 = 26 ! LS-THC-RI-MP2 virtual partitioning scheme
   integer,parameter :: FRAGMODEL_RIMP2f12  = 27 ! RI-MP2F12 energy correction
   integer,parameter :: FRAGMODEL_RICCSDF12 = 28 ! RI-CCSD(2)F12 energy correction
+  integer,parameter :: FRAGMODEL_OCCRICC2  = 29 ! RI-CC2 occupied partitioning scheme
+  integer,parameter :: FRAGMODEL_COS       = 30 ! opposite-spin component energy contribution
+  integer,parameter :: FRAGMODEL_CSS       = 31 ! same-spin component energy contribution
+  integer,parameter :: FRAGMODEL_OCCSOSRIMP2 = 32 !SOS-RI-MP2 occupied partitioning scheme
+  integer,parameter :: FRAGMODEL_VIRTSOSRIMP2 = 33 !SOS-RI-MP2 occupied partitioning scheme
 
   type ccresponse
      !> Number of Jacobian eigenvalues to determine
@@ -289,6 +296,8 @@ module dec_typedef_module
      logical :: use_system_memory_info
      !> Memory available for Background buffer in DEC calculation
      real(realk) :: bg_memory
+     !> Memory available on device 
+     real(realk) :: gpu_memory
      !> allocate the Background Buffer as the (almost) very first thing
      logical     :: EarlyBackgroundBuffer 
      !> allocate the full info tensors (co,cv,oofock,vvfock,fock) on BG?
@@ -512,6 +521,18 @@ module dec_typedef_module
      logical :: RIMP2_deactivateopenmp
      !> MPI group is split if #nodes > O*V/RIMPIsplit
      integer :: RIMPIsplit
+     !> Do not construct the amplitudes and integrals explicitly 
+     logical :: DecEnergyOnly
+     !> Calculate and print the Scaled Opposite Spin (SOS) energy
+     logical :: ScaledOppositeSpin
+     !> Calculate and print the Spin Components Scaled (SCS) energy
+     logical :: SpinComponentsScaled
+     !> Scaled opposite spin (SOS) scaling factor
+     real(realk) :: SOS_COS
+     !> Spin component scaled (SCS) scaling factor for opposite-spin 
+     real(realk) :: SCS_COS
+     !> Spin component scaled (SCS) scaling factor for same-spin 
+     real(realk) :: SCS_CSS     
 
      !> MPI settings
      !> ************
@@ -1634,7 +1655,7 @@ module dec_typedef_module
 !     integer,pointer :: CabsbasisList(:)
   end type AOspeclistItem
 
-
+!MODIFY FOR NEW MODEL (add FRAGMODEL to public list)
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&
      & MODEL_SOSEX,MODEL_LSTHCRIMP2,MODEL_MP3,MODEL_LAOMP2,&
@@ -1649,7 +1670,8 @@ public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & FRAGMODEL_OCCRIMP2,FRAGMODEL_VIRTRIMP2,FRAGMODEL_OCCSOS,&
      & FRAGMODEL_VIRTSOS,FRAGMODEL_LAGLSTHCRIMP2,FRAGMODEL_OCCLSTHCRIMP2,&
      & FRAGMODEL_VIRTLSTHCRIMP2,FRAGMODEL_RIMP2f12,&
-     & FRAGMODEL_RICCSDf12,&
+     & FRAGMODEL_RICCSDf12, FRAGMODEL_COS, FRAGMODEL_CSS, &
+     & MODEL_SOSRIMP2, FRAGMODEL_OCCSOSRIMP2,FRAGMODEL_VIRTSOSRIMP2, &
      & DECsettings,array2,array3,array4,decorbital,&
      & ri,fullmolecule,decfrag,FullMP2grad,mp2dens,mp2grad,&
      & mp2_batch_construction,mypointer,&
@@ -1747,6 +1769,7 @@ CONTAINS
     DECinfo%memory_defined         = .false.
     DECinfo%use_system_memory_info = .false.
     DECinfo%bg_memory              = -2.0E0_realk
+    DECinfo%gpu_memory             = -2.0E0_realk
     DECinfo%EarlyBackgroundBuffer  = .false.
     DECinfo%AllocFullInfoTensorOnBG = .false.
     DECinfo%MemNotInBackgroundBuffer = 0.0E0_realk
@@ -1955,7 +1978,12 @@ CONTAINS
     DECinfo%RIMP2_nLaplace           = -1
     DECinfo%MinimaxLaplace           = .false.
     DECinfo%RIMP2_deactivateopenmp   = .false.
-
+    DECinfo%DecEnergyOnly            = .false.
+    DECinfo%ScaledOppositeSpin       = .false.
+    DECinfo%SpinComponentsScaled     = .false.
+    DECinfo%SOS_COS                  = 1.30E0_realk
+    DECinfo%SCS_COS                  = 1.20E0_realk
+    DECinfo%SCS_CSS                  = 1.0E0_realk/3.0E0_realk
     DECinfo%DFTreference             = .false.
     DECinfo%ccConvergenceThreshold   = 1e-9_realk
     DECinfo%CCthrSpecified           = .false.
@@ -2037,6 +2065,7 @@ CONTAINS
     DECitem%cc_models(MODEL_LSTHCRIMP2) = 'THCRIMP2'
     DECitem%cc_models(MODEL_MP3)        = 'MP3'
     DECitem%cc_models(MODEL_LAOMP2)     = 'LAOMP2  '
+    DECitem%cc_models(MODEL_SOSRIMP2)   = 'SOSRIMP2'
   end subroutine dec_set_model_names
 
 end module dec_typedef_module

@@ -144,6 +144,7 @@ MODULE lsparameters
   integer,parameter :: COMM_RICCS_TRANSFO           = 77
   integer,parameter :: COMM_RICC2_RESIDUAL          = 78
   integer,parameter :: LOFEXDRIVER                  = 79
+  integer,parameter :: SOSRIMP2ENERGY               = 80
 ! s
   integer,parameter :: SymFromTriangularPostprocess=1
   integer,parameter :: SymmetricPostprocess=2

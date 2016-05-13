@@ -232,7 +232,7 @@ contains
     !> (:,:,5): Occupied E[5] contribution;  (:,:,6): Virtual E[5] contribution
     logical :: calcAF,ForcePrintTime,found
     integer(kind=ls_mpik) :: master,IERR,comm,sender
-    real(realk) :: Edft,dE_est2,Eskip_est
+    real(realk) :: Edft,dE_est2,Eskip_est,Ecos,Ecss
 #ifdef VAR_MPI
     INTEGER(kind=ls_mpik) :: MPISTATUS(MPI_STATUS_SIZE), DUMMYSTAT(MPI_STATUS_SIZE)
 #endif
@@ -600,6 +600,16 @@ contains
     if(DECinfo%ccmodel == MODEL_RPA) then
        call ObtainModelEnergyFromEnergies(DECinfo%ccmodel,energies,Esos,.true.)
     endif
+    if(DECinfo%ScaledOppositeSpin.OR.DECinfo%SpinComponentsScaled) then       
+       Ecos = energies(FRAGMODEL_COS)
+    else
+       Ecos=0.0E0_realk
+    endif
+    if(DECinfo%SpinComponentsScaled) then       
+       Ecss = energies(FRAGMODEL_CSS)
+    else
+       Ecss=0.0E0_realk
+    endif
     ! If singles polarization was considered, we need to
     ! ensure that the fullmolecule structure contains the standard
     ! (NOT T1 transformed) Fock matrix at output
@@ -670,10 +680,10 @@ contains
 
     ! Print short summary
     call print_total_energy_summary(EHF,Edft,Ecorr,MyMolecule%EF12singles,&
-         & dE_est1,dE_est2,Eskip_est,E_AFOC)
+         & dE_est1,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss)
     if(DECinfo%ccmodel==MODEL_RPA)then
        call print_total_energy_summary(EHF,Edft,Esos,MyMolecule%EF12singles,&
-            &  Eerrs,dE_est2,Eskip_est,E_AFOC,doSOS=.true.)
+            &  Eerrs,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,doSOS=.true.)
     endif
     call LSTIMER('DEC FINAL',tcpu,twall,DECinfo%output,ForcePrintTime)
 
@@ -711,6 +721,16 @@ contains
        ENDIF
        if(DECinfo%F12) then
           Ecorr = Ecorr + energies(FRAGMODEL_RIMP2f12)
+       endif
+    case(MODEL_SOSRIMP2)
+       ! SOS-RI-MP2, use occ energy
+       IF(DECinfo%onlyVirtPart)THEN
+          Ecorr = energies(FRAGMODEL_VIRTSOSRIMP2)
+       ELSE
+          Ecorr = energies(FRAGMODEL_OCCSOSRIMP2)
+       ENDIF
+       if(DECinfo%F12) then
+          call lsquit('F12 correction to DEC-SOS-RIMP2 not implemented',-1)  
        endif
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2, use occ energy
@@ -820,6 +840,8 @@ subroutine print_dec_info()
    write(LU,'(4X,a,A5)')    'Memory Distribute Full info                         =           ',&
         & LogicString(Log2It(DECinfo%distribute_fullmolecule))
 
+   write(LU,'(4X,A,A5)')    'Atomic Fragment Optimization Correction (AFOC)      =           ',&
+        & LogicString(Log2It(DECinfo%AFOC))
 
    !Oribtal Assignment 
    write(LU,'(4X,A)') ' '
@@ -860,6 +882,27 @@ subroutine print_dec_info()
           & LogicString(Log2It(DECinfo%NAF))
      write(LU,'(4X,a,A5)') 'Use Laplace Transform                               =           ',&
           & LogicString(Log2It(DECinfo%RIMP2_Laplace))
+     IF(DECinfo%RIMP2_Laplace)THEN        
+        write(LU,'(4X,a,i5)') 'Number of Laplace quadrature points                 =           ',&
+             & DECinfo%RIMP2_nLaplace
+        write(LU,'(4X,a,A5)') 'Use Minimax algorithm (JCP 129, 044112(2008))       =           ',&
+             & LogicString(Log2It(DECinfo%MinimaxLaplace))
+     ENDIF
+     write(LU,'(4X,a,A5)') 'Calculate Scaled opposite spin (SOS) RIMP2          =           ',&
+          & LogicString(Log2It(DECinfo%ScaledOppositeSpin))
+     IF(DECinfo%ScaledOppositeSpin)THEN
+        write(lu,'(4X,A,F15.2)') 'SOS scaling factor for the opposite-spin component  = ',&
+             & DECinfo%SOS_COS
+     ENDIF
+     write(LU,'(4X,a,A5)') 'Calculate Spin components scaled (SCS) RIMP2        =           ',&
+          & LogicString(Log2It(DECinfo%SpinComponentsScaled))
+     IF(DECinfo%SpinComponentsScaled)THEN
+        write(lu,'(4X,A,F15.2)') 'SCS scaling factor for the opposite-spin component  = ',&
+             & DECinfo%SCS_COS
+        write(lu,'(4X,A,F15.2)') 'SCS scaling factor for the same-spin component      = ',&
+             & DECinfo%SCS_CSS
+     ENDIF
+
   ENDIF
 
   ! print cc parameters
@@ -1600,6 +1643,15 @@ subroutine print_dec_info()
              write(DECinfo%output,'(4X,A)') 'A quick and dirty RI-MP2 energy using the pair estimates'
              write(DECinfo%output,'(4X,a,g20.10)') 'Atomic Fragment energy Contribution                    : ', EcorrAF
              write(DECinfo%output,'(4X,a,g20.10)') 'RI-MP2 energy (using Atomic Fragments + pair estimates): ', &
+                  & EcorrAF+Epair_est+Eskip_est
+          case(MODEL_SOSRIMP2)
+             EcorrAF = 0.0E0_realk
+             do i=1,nfrags
+                EcorrAF = EcorrAF + AtomicFragments(i)%energies(FRAGMODEL_OCCSOSRIMP2)
+             enddo
+             write(DECinfo%output,'(4X,A)') 'A quick and dirty SOS-RI-MP2 energy using the pair estimates'
+             write(DECinfo%output,'(4X,a,g20.10)') 'Atomic Fragment energy Contribution                    : ', EcorrAF
+             write(DECinfo%output,'(4X,a,g20.10)') 'SOS-RI-MP2 energy(using Atomic Fragments+pair estimate): ', &
                   & EcorrAF+Epair_est+Eskip_est
           case default
              !Do nothing
