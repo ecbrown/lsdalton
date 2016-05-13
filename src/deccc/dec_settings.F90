@@ -1010,8 +1010,6 @@ contains
            read(input,*) DECinfo%lofex%maxit
         case('.NAVAT')
            read(input,*) DECinfo%lofex%navat
-        case('.HACK')
-           DECinfo%lofex%hack = .true.
         case('.LIST')
            read(input,*) myword
            call find_lofex_list_from_input(myword,DECinfo%lofex%list)
@@ -1711,7 +1709,6 @@ contains
     write(lupri,*) 'lofex%thres', DECinfo%lofex%thres
     write(lupri,*) 'lofex%maxit', DECinfo%lofex%maxit
     write(lupri,*) 'lofex%navat', DECinfo%lofex%navat
-    write(lupri,*) 'lofex%hack',  DECinfo%lofex%hack
     write(lupri,*) 'lofex%list',  DECinfo%lofex%list
     write(lupri,*) 'lofex%list_thres',  DECinfo%lofex%list_thres
     write(lupri,*) 'lofex%list_step',  DECinfo%lofex%list_step

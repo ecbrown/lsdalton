@@ -834,7 +834,7 @@ contains
    !> \author: Pablo Baudin
    !> \dare:   Feb. 2016
    subroutine lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
-         & vir_list,OccOrbitals,virOrbitals,mymolecule,fragment)
+         & vir_list,OccOrbitals,virOrbitals,mymolecule)
 
       implicit none
 
@@ -848,8 +848,6 @@ contains
       type(decorbital), intent(in) :: VirOrbitals(nvir)
       !> Full molecule info
       type(fullmolecule), intent(in) :: MyMolecule
-      !> Main LoFEx fragment
-      type(decfrag), intent(inout) :: fragment
 
       !> local variables
       integer :: nincl, norb_in_xos, i, j, k, ncount, idx, check

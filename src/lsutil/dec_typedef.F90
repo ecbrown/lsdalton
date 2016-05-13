@@ -33,7 +33,7 @@ module dec_typedef_module
   ! Overall CC model: MODIFY FOR NEW MODEL!
   ! ---------------------------------------
   !> how many real models in total are there, disregard MODEL_NONE
-  integer,parameter :: ndecmodels   = 12
+  integer,parameter :: ndecmodels   = 13
   !> Number of different fragment energies
   integer,parameter :: MODEL_NONE       = 0
   integer,parameter :: MODEL_MP2        = 1

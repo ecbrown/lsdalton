@@ -4580,7 +4580,7 @@ end subroutine AddF12CcouplingCorrection
 
      !> local variables
      real(realk) :: oldx, save_list_thres
-     real(realk), pointer :: hack_array(:), priority_list(:)
+     real(realk), pointer :: priority_list(:)
      integer :: nato, ncor, nfco, nval, nocc, nvir, norb, nnto, central_site
      integer :: i, j, k, nincl, nto_oidx, nto_vidx, output, iter, norb_in_xos
      !> Orbital lists
@@ -4695,98 +4695,13 @@ end subroutine AddF12CcouplingCorrection
      !                      XOS OPTIMIZATION                    !
      !==========================================================!
      !
-     ! The XOS is increased based on the priority list of 
-     ! orbitals until the excitation energy is converged
-     !
-     ! Get first XOS and corresponding excitation energy
-     iter=1
-     select case(DECinfo%lofex%list)
-     case(5)
-        call lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
-           & vir_list,OccOrbitals,virOrbitals,mymolecule,fragment)
-     case(6)
-        ! include very minimal orbital space
-     case default
-        call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,track_ntos, &
-           & priority_list,occ_list,vir_list)
-     end select
-
-
-     ! Initialize fragment
-     ! -------------------
-     call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
-        & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
-      
-      
-     ! Print some information
-     ! ----------------------
-     full_mol = ((count(occ_list) + count(vir_list)) >= (nvir + nocc - nfco) )
-     if (full_mol) then
-        write(output,'(/x,a)') "WARNING: LoFEx fragment include full molecule!!"
-     end if
-     write(output,'(/x,a,i4,a)') "LOFEX: fragment nocc: ", fragment%noccAOS
-     write(output,'(x,a,i4,a)')  "LOFEX: fragment nvir: ", fragment%nvirtAOS
-     write(output,'(x,a,i4,a)')  "LOFEX: fragment nbas: ", fragment%nbasis
-     write(output,'(x,a,i4,a/)') "LOFEX: fragment naux: ", fragment%nauxbasis
-
-
-     ! Solve amplitudes and eigenvalue equation for fragment
-     ! -----------------------------------------------------
-     call fragment_ccsolver(fragment,t1,t2,VOVO,mol=mymolecule)
-     if (DECinfo%ccresp%save_vectors .and. DECinfo%ccmodel/=MODEL_RICCS) then
-        call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
-     end if
-
-
-     ! Free stuff
-     ! ----------
-     call atomic_fragment_free(fragment)
-     select case(DECinfo%ccmodel)
-     case(MODEL_RICCS)
-        ! nothing to free
-     case(MODEL_RICC2)
-        call tensor_free(t1)
-     case default
-        call tensor_free(t1)
-        call tensor_free(t2)
-        call tensor_free(VOVO)
-     end select
-
-
-     ! Prints and check if the full orbital space was included
-     ! -------------------------------------------------------
-     if (full_mol) then
-        write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
-        ! quit later inside loop to avoid duplicate code
-     else
-        write(output,'(/x,a,i4)') "LOFEX: excitation energy NOT converged yet:",iter
-        write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
-     end if
-
-     if (DECinfo%lofex%hack) then
-        call mem_alloc(hack_array,DECinfo%lofex%maxit)
-        hack_array(iter) = DECinfo%lofex%exci
-     end if
-
-
      ! Loop until self-consistent excitation energy
      ! --------------------------------------------
-     ! save current excitation energy
-     oldx = DECinfo%lofex%exci
-
+     !
      ! is the XOS converged ? either by including the full molecule
      ! or by investigating the excitation energy difference.
      DECinfo%lofex%conv = .false.
-     xos_opt_loop: do iter=2,DECinfo%lofex%maxit
-
-
-        ! check if the full molecule is included
-        ! --------------------------------------
-        if (full_mol) then
-           write(output,'(x,a)') "LOFEX: full orbital space has been included (quiting)"
-           DECinfo%lofex%conv = .true.
-           exit xos_opt_loop
-        end if
+     xos_opt_loop: do iter=1,DECinfo%lofex%maxit
 
 
         ! Get new XOS and initialize fragment
@@ -4794,7 +4709,7 @@ end subroutine AddF12CcouplingCorrection
         select case(DECinfo%lofex%list)
         case(5)
            call lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
-              & vir_list,OccOrbitals,virOrbitals,mymolecule,fragment)
+              & vir_list,OccOrbitals,virOrbitals,mymolecule)
         case(6)
            ! include all NTOs with positive (non-zero) singular value 
            occ_list(1+nfco:nocc) = .true.
@@ -4816,13 +4731,13 @@ end subroutine AddF12CcouplingCorrection
         ! Print some information
         ! ----------------------
         full_mol = ((count(occ_list) + count(vir_list)) >= (nvir + nocc - nfco) )
-        if (full_mol) then
-           write(output,'(/x,a)') "WARNING: LoFEx fragment include full molecule!!"
-        end if
         write(output,'(/x,a,i4,a)') "LOFEX: fragment nocc: ", fragment%noccAOS
         write(output,'(x,a,i4,a)')  "LOFEX: fragment nvir: ", fragment%nvirtAOS
         write(output,'(x,a,i4,a)')  "LOFEX: fragment nbas: ", fragment%nbasis
         write(output,'(x,a,i4,a/)') "LOFEX: fragment naux: ", fragment%nauxbasis
+        if (full_mol) then
+           write(output,'(/x,a)') "WARNING: LoFEx fragment include full molecule!!"
+        end if
       
 
         ! Solve amplitudes and eigenvalue equation for fragment
@@ -4850,9 +4765,7 @@ end subroutine AddF12CcouplingCorrection
 
         ! check convergence
         ! -----------------
-        if (DECinfo%lofex%hack) then
-           hack_array(iter) = DECinfo%lofex%exci
-        else
+        if (iter>1) then
            if (abs(oldx-DECinfo%lofex%exci)< DECinfo%lofex%thres) then
               write(output,'(/x,a,i4)') "LOFEX: excitation energy converged in iter:",iter
               write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
@@ -4860,11 +4773,23 @@ end subroutine AddF12CcouplingCorrection
               DECinfo%lofex%conv = .true.
               exit xos_opt_loop
            else
-              write(output,'(/x,a,i4)') "LOFEX: excitation energy NOT converged yet:",iter
+              write(output,'(/x,a,i4)')  "LOFEX: excitation energy NOT converged yet:",iter
               write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
               write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-DECinfo%lofex%exci)
               oldx = DECinfo%lofex%exci
            end if
+        else
+           write(output,'(/x,a,i4)') "LOFEX: excitation energy NOT converged yet:",iter
+           write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
+           oldx = DECinfo%lofex%exci
+        end if
+
+        ! check if the full molecule was included
+        ! ---------------------------------------
+        if (full_mol) then
+           write(output,'(x,a)') "LOFEX: full orbital space has been included (quiting)"
+           DECinfo%lofex%conv = .true.
+           exit xos_opt_loop
         end if
 
         ! check overlap matrix with guess. If the value is to small it means
@@ -4875,7 +4800,6 @@ end subroutine AddF12CcouplingCorrection
            DECinfo%lofex%norb = iter
            exit xos_opt_loop
         end if
-
 
      end do xos_opt_loop
 
