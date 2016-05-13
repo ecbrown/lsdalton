@@ -180,9 +180,9 @@ contains
        ! E = E + ls%setting%EDISP
 
 
-       If (config%doDEC.AND.(.NOT.config%noDecEnergy)) then
-          !
-          ! get canonical orbitals
+       !
+       ! get canonical orbitals
+       if (config%doDEC.or.config%decomp%cfg_lcm) then
           allocate(eival(nbast))
           call mat_diag_f(F(1),S,eival,C)
           deallocate(eival)
@@ -191,15 +191,17 @@ contains
           CALL LSOPEN(lun,'cmo_orbitals.u','unknown','UNFORMATTED')
           call mat_write_to_disk(lun,C,.true.)
           call LSclose(LUN,'KEEP')
+       end if
 
-          ! We check whether it is a dec-calculation with local orbitals
-          !lcm basis
-          if (config%decomp%cfg_lcm) then
-             call leastchange_lcm(config%decomp,C,config%decomp%nocc,ls)
-          endif
-          if (config%decomp%cfg_mlo) call optimloc(C,config%decomp%nocc, &
-             & config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
+       ! We check whether it is a dec-calculation with local orbitals
+       !lcm basis
+       if (config%decomp%cfg_lcm) then
+          call leastchange_lcm(config%decomp,C,config%decomp%nocc,ls)
+       endif
+       if (config%decomp%cfg_mlo) call optimloc(C,config%decomp%nocc, &
+       & config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
 
+       If (config%doDEC.AND.(.NOT.config%noDecEnergy)) then
 #ifdef VAR_DEC
           ! Get dec energy
           call get_total_CCenergy_from_inputs(ls,F(1),D(1),C,E(1),Eerr)
