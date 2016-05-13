@@ -251,8 +251,14 @@ contains
           end do
        end do
 
-       Ecorr = ccsolver_justenergy(DECinfo%ccmodel,MyMolecule,nbasis,nocc,nvirt,&
-          & mylsitem,print_level,fragment_job,Co_fc=Co_fc,ppfock_fc=ppfock_fc)
+       if(DECinfo%CCmultipliers)then
+          call ccsolver_energy_multipliers(DECinfo%ccmodel,Co_fc,MyMolecule%Cv%p%p,&
+             & MyMolecule%fock%p%p, nbasis,nocc,nvirt,mylsitem, &
+             & print_level,fragment_job,ppfock_fc,MyMolecule%vvfock%p%p,ecorr)
+       else
+          Ecorr = ccsolver_justenergy(DECinfo%ccmodel,MyMolecule,nbasis,nocc,nvirt,&
+             & mylsitem,print_level,fragment_job,Co_fc=Co_fc,ppfock_fc=ppfock_fc)
+       endif
 
        call mem_dealloc(ppfock_fc)
        call mem_dealloc(Co_fc)
