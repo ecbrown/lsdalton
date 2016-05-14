@@ -2524,6 +2524,7 @@ contains
 
     ! cc response
     call ls_mpi_buffer(DECitem%CCexci,Master)
+    call ls_mpi_buffer(DECitem%ccresp%spectrum,Master)
     call ls_mpi_buffer(DECitem%ccresp%nexcit,Master)
     call ls_mpi_buffer(DECitem%ccresp%LHTR,Master)
     call ls_mpi_buffer(DECitem%ccresp%Thres,Master)

@@ -103,6 +103,9 @@ module dec_typedef_module
   type ccresponse
      !> Number of Jacobian eigenvalues to determine
      integer :: nexcit
+     !> Compute electronic spectrum (excitation energies,
+     ! transition moments and oscillator strength)
+     logical :: spectrum
      !> Use Jacobian left-transformations when determining CC eigenvalues 
      !> (false by default such that we use right-transformations)
      logical :: LHTR
@@ -1719,6 +1722,7 @@ CONTAINS
 
     ! CC response
     DECinfo%CCexci = .false.
+    DECinfo%ccresp%spectrum = .false.
     DECinfo%ccresp%nexcit = 1
     DECinfo%ccresp%LHTR = .false.
     DECinfo%ccresp%Thres = 1.0e-4

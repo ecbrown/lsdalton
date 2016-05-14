@@ -1166,12 +1166,12 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
    ! ------------------------------------
    call tensor_zero(RHS)
    call get_sigmaI_left(nx,nb,no,nv,t1,interQ,Bov,RHS,w1,w2)
-      write(DECinfo%output,'(//,a,/)') "T1-trans fock mat"
-      call ls_output(RHS%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
-      write(DECinfo%output,'(//,a,/)') "trans mat particle virt"
-      call ls_output(xv%p%p, 1, nb, 1, nv,nb,nv,1, DECinfo%output)
-      write(DECinfo%output,'(//,a,/)') "trans mat hole occ"
-      call ls_output(yo%p%p, 1, nb, 1, no,nb,no,1, DECinfo%output)
+   !   write(DECinfo%output,'(//,a,/)') "T1-trans fock mat"
+   !   call ls_output(RHS%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
+   !   write(DECinfo%output,'(//,a,/)') "trans mat particle virt"
+   !   call ls_output(xv%p%p, 1, nb, 1, nv,nb,nv,1, DECinfo%output)
+   !   write(DECinfo%output,'(//,a,/)') "trans mat hole occ"
+   !   call ls_output(yo%p%p, 1, nb, 1, no,nb,no,1, DECinfo%output)
    call mem_dealloc(interQ)
 
    ! scale RHS to get -2*F_ia

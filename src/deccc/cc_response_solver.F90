@@ -121,8 +121,8 @@ contains
       call tensor_minit(Co_l, [nb,no], local=local, Ttype=type1, bg=bg, label='FortWrapperCo_rsp' )
       call tensor_minit(Cv_l, [nb,nv], local=local, Ttype=type1, bg=bg, label='FortWrapperCv_rsp' )
 
-      call tensor_convert(Co_f,  Co_l)
-      call tensor_convert(Cv_f,  Cv_l)
+      call tensor_convert(Co_f, Co_l)
+      call tensor_convert(Cv_f, Cv_l)
 
       call tensor_assoc(fock,fAO,[nb,nb],label='FortWrapperFock_rsp')
 
@@ -1466,10 +1466,8 @@ contains
 
       logical :: local
 
-      local = .true.
-#ifdef VAR_MPI
-      local = (infpar%lg_nodtot==1)
-#endif
+      local = set_default_local_argument()
+
       ! Singles preconditioning
       do i=1,nocc
          do a=1,nvirt

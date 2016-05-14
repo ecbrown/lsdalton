@@ -50,12 +50,13 @@ use orbital_operations
 use rpa_module
 use cc_tools_module
 use ricc2_module
+use dec_tools_module
 
 
 
 public :: ccsolver, ccsolver_fort_interface,fragment_ccsolver, ccsolver_justenergy,&
    & mp2_solver, SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO, SOLVE_MULTIPLIERS,&
-   & ccsolver_energy_multipliers, save_current_guess
+   & ccsolver_energy_multipliers, save_current_guess, get_cc_spectrum
 private
 
 ! File names for cc_restart
@@ -278,6 +279,7 @@ contains
   
    end subroutine one_el_unrel_dens  
 
+   !> \brief: calculate ground state amplitudes or/and ground state multipliers or/and excitation energies
    subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,e,vovo,lrt1,loc,t1f,t2f,m1f,m2f,frag,mol)
       implicit none
       integer, intent(in) :: ccmodel, nb,no,nv, ccPr
@@ -366,7 +368,122 @@ contains
 
    end subroutine ccsolver_job
 
-!> \brief get ccsd(t) corrections for full molecule.
+   !> \brief: get CC electronic spectrum:
+   !     1. Solve ground state amplitudes and multipliers equations (correlation energy)
+   !     2. Solve right and left Jacobian eigenvalue equations (exciation energies)
+   !     3. Solve transition moments multiplier equation (oscillator strength)
+   !
+   !> \author: Pablo Baudin
+   !> \date:   May 2016
+   subroutine get_cc_spectrum(nb,no,nv,mol,lsit,ecorr,co_fc,foo_fc)
+      implicit none
+      !> dimensions (no = valence orbitals with frozen core)
+      integer, intent(in) :: nb, no, nv
+      !> full molecule information
+      type(fullmolecule), intent(inout) :: mol
+      !> LS item information
+      type(lsitem), intent(inout) :: lsit
+      !> correlation energy
+      real(realk), intent(inout) :: ecorr 
+      !> Occupied MO coefficients  for fragment/full molecule (only used for Frozen core)
+      real(realk), intent(in), optional, target :: co_fc(nb,no)
+      !> Occ-occ block of Fock matrix in MO basis (only used for frozen core)
+      real(realk), intent(in), optional, target :: foo_fc(no,no)
+
+      !> local variable
+      integer :: nfc, pl
+      real(realk), pointer :: Co(:,:), Cv(:,:), foo(:,:),  fvv(:,:), fock(:,:), h(:)
+      type(tensor) :: vovo ! non t1-transformed integral (ia|jb) oredered as [a,i,b,j]
+
+      ! For RI-CC2 all doubles quantities are computed on-the-fly (just need singles)
+      type(tensor) :: t1b ! singles ground state multipliers
+      type(tensor) :: t2 ! doubles ground state amplitudes (not initialized with RICC2)
+      type(tensor) :: t1 ! singles ground state amplitudes
+      type(tensor) :: r1 ! singles right-hand-side excitation amplitudes
+      type(tensor) :: l1 ! singles left-hand-side excitation amplitudes
+      type(tensor) :: M1 ! singles transition moments multipliers
+      logical :: local
+      
+      local = set_default_local_argument()
+
+
+      ! Temporary quit
+      ! --------------
+      if (DECinfo%ccmodel/=MODEL_RICC2) call lsquit("get_cc_spectrum: MODIFY FOR NEW MODEL!",DECinfo%output)
+
+      ! print level
+      ! -----------
+      pl = DECinfo%PL + 2
+
+      ! Set up for frozen core
+      ! ----------------------
+      if (DECinfo%frozencore) then
+         nfc = mol%ncore
+         if(.not. present(co_fc)) then
+            call lsquit('get_cc_spectrum: Occ MOs not present for frozencore!',DECinfo%output)
+         end if
+         if(.not. present(foo_fc)) then
+            call lsquit('get_cc_spectrum: Occ-occ Fock matrix not present for frozencore!',DECinfo%output)
+         end if
+         Co  => Co_fc
+         foo => foo_fc
+      else
+         nfc = 0
+         h => tensor_get_data_ptr(mol%Co)
+         Co(1:nb,1:no) => h
+         h => tensor_get_data_ptr(mol%oofock)
+         foo(1:no,1:no) => h
+      end if
+      h => tensor_get_data_ptr(mol%Cv)
+      Cv(1:nb,1:nv) => h
+      h => tensor_get_data_ptr(mol%fock)
+      fock(1:nb,1:nb) => h
+      h => tensor_get_data_ptr(mol%vvfock)
+      fvv(1:nv,1:nv) => h
+
+
+      ! Get ground state amplitudes
+      ! ---------------------------
+      call ccsolver_fort_interface(DECinfo%ccmodel,Co,Cv,fock,nb,no,nv,lsit,pl,ecorr,&
+         & vovo,.false.,local,SOLVE_AMPLITUDES,p2=t1)
+
+      ! Get ground state multipliers
+      ! ----------------------------
+      call ccsolver_fort_interface(DECinfo%ccmodel,Co,Cv,fock,nb,no,nv,lsit,pl,ecorr,&
+         & vovo,.false.,local,SOLVE_MULTIPLIERS,p2=t1b,p6=t1)
+
+      ! Get right excitation amplitudes
+      ! -------------------------------
+      DECinfo%ccresp%LHTR = .false.
+      call cc_response_solver_wrapper(DECinfo%ccmodel,nb,no,nv,fock,Co,Cv,lsit,t1,t2,vovo)
+
+      ! Get left excitation amplitudes
+      ! ------------------------------
+      DECinfo%ccresp%LHTR = .true.
+      call cc_response_solver_wrapper(DECinfo%ccmodel,nb,no,nv,fock,Co,Cv,lsit,t1,t2,vovo)
+
+      ! Get transition moments multipliers
+      ! ----------------------------------
+      ! call ccsolver_fort_interface(DECinfo%ccmodel,Co,Cv,fock,nb,no,nv,lsit,pl,ecorr,&
+      ! & vovo,.false.,local,SOLVE_MULTIPLIERS,p2=t1b,p6=t1)
+
+      ! Get oscillator strength
+      ! -----------------------
+      call get_ricc2_oscillator_strength()
+
+      ! free stuff
+      ! ----------
+      call tensor_free(t1)
+      call tensor_free(t1b)
+
+      write(DECinfo%output,*) 
+      write(DECinfo%output,*) "RICC2 SPECTRUM: this is a success!!"
+
+
+   end subroutine get_cc_spectrum
+
+
+!> \brief get CC ground state energy
 !> \author Janus Juul Eriksen, modified by Patrick Ettenhuber and TK
 !> \date February 2013
 function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&

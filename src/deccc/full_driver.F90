@@ -213,7 +213,7 @@ contains
     type(lsitem), intent(inout) :: mylsitem
     !> Correlation energy
     real(realk),intent(inout) :: Ecorr
-    integer :: nocc,nvirt,nbasis,print_level,i,j
+    integer :: nocc,nvirt,nbasis,print_level,i,j,job
     logical :: fragment_job
     real(realk),pointer :: ppfock_fc(:,:), Co_fc(:,:)
 
@@ -222,6 +222,12 @@ contains
     endif
 
     Ecorr = 0.0E0_realk
+    
+    ! What job to do?
+    ! ---------------
+    job = 0 ! only energies (ground state and evt. transitions)
+    if (DECinfo%CCmultipliers) job=1 ! optimize g.s. amplitudes and multipliers
+    if (DECinfo%ccresp%spectrum) job=2 ! Get electronic spectrum
 
     if(DECinfo%FrozenCore) then
        nocc = MyMolecule%nval
@@ -251,14 +257,22 @@ contains
           end do
        end do
 
-       if(DECinfo%CCmultipliers)then
+       select case(job)
+       case(0) ! only energies (ground state and evt. transitions)
+          Ecorr = ccsolver_justenergy(DECinfo%ccmodel,MyMolecule,nbasis,nocc,nvirt,&
+             & mylsitem,print_level,fragment_job,Co_fc=Co_fc,ppfock_fc=ppfock_fc)
+
+       case(1) ! optimize g.s. amplitudes and multipliers
           call ccsolver_energy_multipliers(DECinfo%ccmodel,Co_fc,MyMolecule%Cv%p%p,&
              & MyMolecule%fock%p%p, nbasis,nocc,nvirt,mylsitem, &
              & print_level,fragment_job,ppfock_fc,MyMolecule%vvfock%p%p,ecorr)
-       else
-          Ecorr = ccsolver_justenergy(DECinfo%ccmodel,MyMolecule,nbasis,nocc,nvirt,&
-             & mylsitem,print_level,fragment_job,Co_fc=Co_fc,ppfock_fc=ppfock_fc)
-       endif
+
+       case(2) ! Get electronic spectrum
+          call get_cc_spectrum(nbasis,nocc,nvirt,MyMolecule,mylsitem,ecorr,Co_fc=Co_fc,foo_fc=ppfock_fc)
+
+       case default
+          call lsquit("full_cc_dispatch: unknown job",DECinfo%output)
+       end select
 
        call mem_dealloc(ppfock_fc)
        call mem_dealloc(Co_fc)
@@ -266,14 +280,23 @@ contains
     else
 
 
-       if(DECinfo%CCmultipliers)then
+       select case(job)
+       case(0) ! only energies (ground state and evt. transitions)
+          Ecorr = ccsolver_justenergy(DECinfo%ccmodel,MyMolecule,nbasis,nocc,nvirt,&
+             & mylsitem,print_level,fragment_job)
+
+       case(1) ! optimize g.s. amplitudes and multipliers
           call ccsolver_energy_multipliers(DECinfo%ccmodel,MyMolecule%Co%p%p,MyMolecule%Cv%p%p,&
              & MyMolecule%fock%p%p, nbasis,nocc,nvirt,mylsitem, &
              & print_level,fragment_job,MyMolecule%oofock%p%p,MyMolecule%vvfock%p%p,ecorr)
-       else
-          Ecorr = ccsolver_justenergy(DECinfo%ccmodel,MyMolecule,nbasis,nocc,nvirt,&
-             & mylsitem,print_level,fragment_job)
-       endif
+
+       case(2) ! Get electronic spectrum
+          call get_cc_spectrum(nbasis,nocc,nvirt,MyMolecule,mylsitem,ecorr)
+
+       case default
+          call lsquit("full_cc_dispatch: unknown job",DECinfo%output)
+       end select
+
     end if
 
   end subroutine full_cc_dispatch

@@ -918,6 +918,9 @@ contains
            DECinfo%CCexci = .true.
            read(input,*) DECinfo%ccresp%nexcit
 
+        case('.SPECTRUM')
+           DECinfo%ccresp%spectrum = .true.
+
         case('.USE_LEFT_TRANSFO')
            DECinfo%ccresp%LHTR = .true.
 
@@ -1221,14 +1224,19 @@ contains
     end if
 
 
-    ! Check consistency of CCresponse input when used without LoFEx
-    CCresponse: if (DECinfo%CCexci .and. .not. (DECinfo%do_lofex)) then
-       IF(.not. DECinfo%full_molecular_cc) then
-          call lsquit('To combine **DEC and *CCRESPONSE use *LOFEX as well',-1)
-       end IF
-       ! P_EOM_MBPT2 only for right transformation
-       if(DECinfo%ccresp%P_EOM_MBPT2 .and. DECinfo%ccresp%LHTR) then
-          call lsquit('P_EOM_MBPT2 only for Jacobian right transformation!',-1)
+    ! Check consistency of CCresponse input
+    CCresponse: if (DECinfo%CCexci) then
+       if (.not.DECinfo%do_lofex) then
+          IF(.not. DECinfo%full_molecular_cc) then
+             call lsquit('To combine **DEC and *CCRESPONSE use *LOFEX as well',-1)
+          end IF
+          ! P_EOM_MBPT2 only for right transformation
+          if(DECinfo%ccresp%P_EOM_MBPT2 .and. DECinfo%ccresp%LHTR) then
+             call lsquit('P_EOM_MBPT2 only for Jacobian right transformation!',-1)
+          end if
+       end if
+       if (DECinfo%ccresp%spectrum.and.DECinfo%ccmodel/=MODEL_RICC2) then
+          call lsquit('Spectrum feature only implemented with RICC2 model',DECinfo%output) 
        end if
     end if CCresponse
 
@@ -1692,6 +1700,7 @@ contains
 
     write(lupri,*) 'CCexci ', DECinfo%CCexci
     write(lupri,*) 'CCresp%Nexcit ',           DECinfo%ccresp%nexcit
+    write(lupri,*) 'CCresp%spectrum ',         DECinfo%ccresp%spectrum
     write(lupri,*) 'CCresp%LHTR ',             DECinfo%ccresp%LHTR
     write(lupri,*) 'CCresp%Thres ',            DECinfo%ccresp%Thres
     write(lupri,*) 'CCresp%MaxSubspace ',      DECinfo%ccresp%MaxSubspace
