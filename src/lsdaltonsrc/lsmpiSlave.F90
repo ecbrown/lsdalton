@@ -236,6 +236,8 @@ subroutine lsmpi_slave(comm)
          call main_fragment_driver_slave
       case(CCSD_MULT_PAR)
          call get_ccsd_multipliers_parallel_slave()
+      case(LOFEXDRIVER);
+         call lofex_driver_mpi()
 #endif
       case(GROUPINIT);
          call init_mpi_groups_slave
@@ -298,8 +300,6 @@ subroutine lsmpi_slave(comm)
          infpar%mpimemdebug = .TRUE.
          call ls_mpibcast(infpar%pagesize,infpar%master,comm)
          call ls_mpibcast(infpar%hugepagesize,infpar%master,comm)
-      case(LOFEXDRIVER);
-         call lofex_driver_mpi()
 
          !##########################################
          !########  QUIT THE SLAVEROUTINE ##########
