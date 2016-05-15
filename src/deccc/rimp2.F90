@@ -923,8 +923,16 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
               & DECinfo%output,CDIAGvirt%val,nbasis,CDIAGocc%val,nbasis,&
               & AlphaCDInt,intspec(1:4),use_bg_buf,maxelements)
          call GetOperatorFromCharacter(MetricOper,intspec(5),MyFragment%mylsitem%Setting)
-         call II_get_RI_AlphaBeta_2centerInt(DECinfo%output,DECinfo%output,&
-              & ABdecomp,MyFragment%mylsitem%setting,nbasisAux,MetricOper)
+!         IF(master)THEN
+            call II_get_RI_AlphaBeta_2centerInt(DECinfo%output,DECinfo%output,&
+                 & ABdecomp,MyFragment%mylsitem%setting,nbasisAux,MetricOper)
+!         ELSE
+!            call ls_mpibcast(dummyjob,infpar%master,infpar%lg_comm)
+!            IF(dummyjob.NE.LSGETINT)THEN
+!               call lsquit('MPI error in II_get_RI_AlphaBeta_2CenterInt',-1)
+!            ENDIF
+!            call lsmpi_getIntegrals_Slave(infpar%lg_comm)
+!         ENDIF
          !Cholesky decomposition
          call Get_InverseCholeskyFactor(nbasisAux,ABdecomp,lupri)
          !apply (A|B)^(-1/2) or equivalent
