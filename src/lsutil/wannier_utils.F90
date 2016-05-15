@@ -121,9 +121,9 @@ contains
        else
           read (templine(ipos+ipos2:80),*) &
                & lvec(1), lvec(2), lvec(3), activedim
-          if (activedim == 'inactive') then 
+          if (activedim(1:8) == 'inactive') then 
              periodic =  .false.
-          else if (activedim == 'active') then
+          else if (activedim(1:6) == 'active') then
              periodic =  .true.
           else
              inputerror = .true.
