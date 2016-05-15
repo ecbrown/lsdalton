@@ -325,6 +325,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
            call Get_InverseCholeskyFactor(nbasisAux,AlphaBetaDecomp,lupri)
         ENDIF
 !        CALL LSTIMER('DF_Calpha:AlphaBetaDecomp',TS4,TE4,LUPRI,ForcePrint)
+#ifdef VAR_MPI
      ELSE
         !Slaves call the lsmpi_getIntegrals_Slave to participate in the 
         !construction of the (alpha|beta)
@@ -335,6 +336,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
         ENDIF
         call time_start_phase(PHASE_WORK)
         call lsmpi_getIntegrals_Slave(infpar%lg_comm)
+#endif
      ENDIF
 #ifdef VAR_MPI
      call time_start_phase( PHASE_IDLE )
@@ -1287,6 +1289,7 @@ subroutine Build_RobustERImatU(myLSitem,master,nbasisAux,&
      call dgemm('N','T',N,N,N,1.0E0_realk,Umat,N,AlphaBetaDecomp,N,0.0E0_realk,TMP,N)
      call dgemm('N','N',N,N,N,1.0E0_realk,AlphaBetaDecomp,N,TMP,N,0.0E0_realk,Umat,N)
      call mem_dealloc(TMP)
+#ifdef VAR_MPI
   ELSE
      !Slaves call the lsmpi_getIntegrals_Slave to participate in the 
      !construction of the (alpha|beta)
@@ -1297,6 +1300,7 @@ subroutine Build_RobustERImatU(myLSitem,master,nbasisAux,&
      ENDIF
      call lsmpi_getIntegrals_Slave(infpar%lg_comm)
      call time_start_phase(PHASE_WORK)
+#endif
   ENDIF
 #ifdef VAR_MPI
   call time_start_phase( PHASE_IDLE )
@@ -1960,6 +1964,7 @@ subroutine Build_CalphaMO(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
            call mem_dealloc(AlphaBeta)
         ENDIF
 !        CALL LSTIMER('AlphaBetamSq ',TS3,TE3,LUPRI,FORCEPRINT)
+#ifdef VAR_MPI
      ELSE
         !Slaves call the lsmpi_getIntegrals_Slave to participate in the 
         !construction of the (alpha|beta)
@@ -1970,6 +1975,7 @@ subroutine Build_CalphaMO(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
         ENDIF
         call lsmpi_getIntegrals_Slave(infpar%lg_comm)
         call time_start_phase(PHASE_WORK)
+#endif
      ENDIF
 #ifdef VAR_MPI
      call time_start_phase( PHASE_IDLE )
