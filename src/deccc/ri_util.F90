@@ -111,7 +111,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   integer :: nthreads,PerformReduction,Oper,nAuxMPI(numnodes),MaxnAuxMPI,I
   integer :: J,offset,offset2,inode,nbuf1,nbuf2,nbuf3,dim1,MinAuxBatch,ndimMax2
   integer :: GindexToLocal(nbasisAux),nbasisAuxMPI3(numnodes),NREDLOC,NRED
-  integer :: MetricOper,AuxDimUsedInAOcode
+  integer :: MetricOper,AuxDimUsedInAOcode,dummyjob
   real(realk) :: epsilon,MaxMemoryUsageGB,MemoryEstimateGB
   logical :: noOMP,use_bg_buf,noOMPsave
 #ifdef VAR_OMP
@@ -292,6 +292,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
            mylsitem%SETTING%MOLECULE(4)%p => mylsitem%INPUT%AUXMOLECULE
         ENDIF
 !        CALL LSTIMER('START ',TS4,TE4,LUPRI,ForcePrint)
+        !master calls II_get_RI_AlphaBeta_2centerInt (slaves call lsmpi_getIntegrals_Slave)
         IF(DECinfo%RIMP2_lowdin)THEN
            call II_get_RI_AlphaBeta_2centerInt(DECinfo%output,DECinfo%output,&
                 & AlphaBeta,mylsitem%setting,nbasisAux,MetricOper)
@@ -324,6 +325,18 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
            call Get_InverseCholeskyFactor(nbasisAux,AlphaBetaDecomp,lupri)
         ENDIF
 !        CALL LSTIMER('DF_Calpha:AlphaBetaDecomp',TS4,TE4,LUPRI,ForcePrint)
+#ifdef VAR_MPI
+     ELSE
+        !Slaves call the lsmpi_getIntegrals_Slave to participate in the 
+        !construction of the (alpha|beta)
+        call time_start_phase(PHASE_IDLE)
+        call ls_mpibcast(dummyjob,infpar%master,infpar%lg_comm)
+        IF(dummyjob.NE.LSGETINT)THEN
+           call lsquit('MPI error in II_get_RI_AlphaBeta_2CenterInt',-1)
+        ENDIF
+        call time_start_phase(PHASE_WORK)
+        call lsmpi_getIntegrals_Slave(infpar%lg_comm)
+#endif
      ENDIF
 #ifdef VAR_MPI
      call time_start_phase( PHASE_IDLE )
@@ -1240,7 +1253,7 @@ subroutine Build_RobustERImatU(myLSitem,master,nbasisAux,&
   TYPE(MoleculeInfo),pointer      :: molecule1,molecule2,molecule3,molecule4
   integer(kind=long)    :: nSize,n8
   integer(kind=ls_mpik) :: node 
-  integer :: M,N,K,MetricOper
+  integer :: M,N,K,MetricOper,dummyjob
   integer :: J,offset
   CALL LSTIMER('START ',TS,TE,LUPRI,ForcePrint)
 !  print*,'Build_RobustERImatU intspec=',intspec
@@ -1261,6 +1274,7 @@ subroutine Build_RobustERImatU(myLSitem,master,nbasisAux,&
         mylsitem%SETTING%MOLECULE(4)%p => mylsitem%INPUT%AUXMOLECULE
      ENDIF
 !     CALL LSTIMER('START ',TS4,TE4,LUPRI,ForcePrint)
+     !Master calls II_get_RI_AlphaBeta_2centerInt while slaves call lsmpi_getIntegrals_Slave
      call II_get_RI_AlphaBeta_2centerInt(DECinfo%output,DECinfo%output,&
           & Umat,mylsitem%setting,nbasisAux,MetricOper)
 !     CALL LSTIMER('DF_Calpha:AlphaBeta',TS4,TE4,LUPRI,ForcePrint)
@@ -1275,6 +1289,18 @@ subroutine Build_RobustERImatU(myLSitem,master,nbasisAux,&
      call dgemm('N','T',N,N,N,1.0E0_realk,Umat,N,AlphaBetaDecomp,N,0.0E0_realk,TMP,N)
      call dgemm('N','N',N,N,N,1.0E0_realk,AlphaBetaDecomp,N,TMP,N,0.0E0_realk,Umat,N)
      call mem_dealloc(TMP)
+#ifdef VAR_MPI
+  ELSE
+     !Slaves call the lsmpi_getIntegrals_Slave to participate in the 
+     !construction of the (alpha|beta)
+     call time_start_phase(PHASE_IDLE)
+     call ls_mpibcast(dummyjob,infpar%master,infpar%lg_comm)
+     IF(dummyjob.NE.LSGETINT)THEN
+        call lsquit('MPI error in II_get_RI_AlphaBeta_2CenterInt',-1)
+     ENDIF
+     call lsmpi_getIntegrals_Slave(infpar%lg_comm)
+     call time_start_phase(PHASE_WORK)
+#endif
   ENDIF
 #ifdef VAR_MPI
   call time_start_phase( PHASE_IDLE )
@@ -1784,10 +1810,10 @@ subroutine Build_CalphaMO(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
   real(realk) :: TS3,TE3,MemInGBCollected,SizeCalpha
   TYPE(MoleculeInfo),pointer      :: molecule1,molecule2,molecule3,molecule4
   integer(kind=long)    :: maxsize,nSize,n8
-  integer(kind=ls_mpik) :: node 
+  integer(kind=ls_mpik) :: node
   integer :: CurrentWait(2),nAwaitDealloc,iAwaitDealloc,MynAtomsMPI
   integer :: myOriginalRank,OriginalRanknbasisAuxMPI,M,N,K,I,offset,offset2
-  integer :: ndimMax,rimp2_nodtot,nP
+  integer :: ndimMax,rimp2_nodtot,nP,dummyjob
   integer :: nbuf1,nbuf2,nbuf3,inode,J
   logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,MessageRecieved
   logical :: PerformReduction,RIMPSubGroupCreated,UseSubGroupCommunicator
@@ -1938,6 +1964,18 @@ subroutine Build_CalphaMO(myLSitem,master,nbasis,nbasisAux,LUPRI,FORCEPRINT,&
            call mem_dealloc(AlphaBeta)
         ENDIF
 !        CALL LSTIMER('AlphaBetamSq ',TS3,TE3,LUPRI,FORCEPRINT)
+#ifdef VAR_MPI
+     ELSE
+        !Slaves call the lsmpi_getIntegrals_Slave to participate in the 
+        !construction of the (alpha|beta)
+        call time_start_phase(PHASE_IDLE)
+        call ls_mpibcast(dummyjob,infpar%master,infpar%lg_comm)
+        IF(dummyjob.NE.LSGETINT)THEN
+           call lsquit('MPI error in II_get_RI_AlphaBeta_2CenterInt',-1)
+        ENDIF
+        call lsmpi_getIntegrals_Slave(infpar%lg_comm)
+        call time_start_phase(PHASE_WORK)
+#endif
      ENDIF
 #ifdef VAR_MPI
      call time_start_phase( PHASE_IDLE )

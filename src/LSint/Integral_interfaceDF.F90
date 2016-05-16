@@ -3560,14 +3560,9 @@ SUBROUTINE II_get_RI_AlphaBeta_2CenterInt(LUPRI,LUERR,AlphaBeta,SETTING,nbasisAu
   SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%K_THR
   !(alpha|cd)
   !call typedef_setMolecules(setting,molecule,1,2,3,4)
+
   call initIntegralOutputDims(setting%output,nbastaux,1,nbastaux,1,1)
-  !MPI is used inside this routine 
-  !but since this is called by both master and slaves
-  !the master should not wake up the slaves
-  doMPI = SETTING%SCHEME%doMPI
-  SETTING%SCHEME%doMPI = .FALSE.
-  MasterWakeSlaves = SETTING%SCHEME%MasterWakeSlaves
-  SETTING%SCHEME%MasterWakeSlaves = .FALSE.
+
   IF(present(InOper))THEN
      Oper = InOper
   ELSE
@@ -3575,15 +3570,13 @@ SUBROUTINE II_get_RI_AlphaBeta_2CenterInt(LUPRI,LUERR,AlphaBeta,SETTING,nbasisAu
   ENDIF
   call setF12Operator(Oper,Setting) 
   PS_SCREEN = setting%scheme%PS_SCREEN
-  setting%scheme%PS_SCREEN = .FALSE.
   CS_SCREEN = setting%scheme%CS_SCREEN
+  setting%scheme%PS_SCREEN = .FALSE.
   setting%scheme%CS_SCREEN = .FALSE.
   call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,&
        & Oper,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
   setting%scheme%PS_SCREEN = PS_SCREEN
-  setting%scheme%CS_SCREEN = CS_SCREEN
-  SETTING%SCHEME%doMPI = doMPI
-  SETTING%SCHEME%MasterWakeSlaves = MasterWakeSlaves
+  setting%scheme%CS_SCREEN = CS_SCREEN  
   call retrieve_Output(lupri,setting,AlphaBeta,.FALSE.)
   call LSTIMER('AlphaBeta',TSTART,TEND,LUPRI)
 END SUBROUTINE II_get_RI_AlphaBeta_2CenterInt
