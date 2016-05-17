@@ -28,6 +28,9 @@ module ricc2_module
    use reorder_frontend_module
    use lstiming
    use files
+   use IntegralInterfaceMOD
+
+   ! local to deccc directory
    use dec_fragment_utils
    use cc_tools_module
 
@@ -42,6 +45,7 @@ module ricc2_module
 
    public :: get_ricc2_residual, get_ricc2_right_transfo, get_riccs_transfo
    public :: get_ricc2_left_transfo, get_RHS_ricc2_multipliers
+   public :: get_ricc2_oscillator_strength
 
 contains
 
@@ -1586,6 +1590,106 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
    end if
 
 end subroutine get_riccs_transfo
+
+!> \brief  Calculate transition moments and oscilator strength.
+!> \author Pablo Baudin
+!> \date   May 2016
+subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,Co,Cv,lsit)
+
+   implicit none
+
+   !> Number of basis functions
+   integer, intent(in) :: nb
+   !> Number of occupied orbitals
+   integer, intent(in) :: no
+   !> Number of virtual orbitals
+   integer, intent(in) :: nv
+   !> Number of transition requested
+   integer, intent(in) :: nexc
+   !> the singles amplitudes
+   type(tensor), intent(inout) :: t1, l1(nexc)
+   !> canonical MO coefficients
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   !> local variables
+   real(realk), pointer :: diplen(:,:,:)
+   real(realk), pointer :: dens(:,:)
+   real(realk), pointer :: rmom(:,:), lmom(:,:), strength(:)
+   integer :: i,j,iexc, output
+   real(realk), external :: ddot
+
+   output = DECinfo%output
+   call mem_alloc(dens,nb,nb)
+   call mem_alloc(rmom,nexc,3)
+   call mem_alloc(lmom,nexc,3)
+   call mem_alloc(strength,nexc)
+   call mem_alloc(diplen,nb,nb,3)
+   diplen = 0.0_realk
+   rmom = 0.0_realk
+   lmom = 0.0_realk
+   dens = 0.0_realk
+   do i=1,nb
+      do j=1,nb
+         dens(i,j) = 1.0_realk
+      end do
+   end do
+
+
+   ! get dipole length integrals
+   ! ---------------------------
+   call ii_get_integral_full(output,6,lsit%setting,diplen,nb,3,'DIPLEN ')
+
+
+   ! loop over each transition
+   ! -------------------------
+   exc_loop: do iexc=1,nexc
+
+      ! get eta density matrix from right eigenvectors
+      ! ----------------------------------------------
+
+      ! get xi density matrix from transition moments multipliers
+      ! ---------------------------------------------------------
+
+      ! get left transition moments
+      ! ---------------------------
+      !do i=1,3
+      !   lmom(iexc,i) = ddot(nb*nb,dens,1,diplen(:,:,i),1)
+      !end do
+
+      ! get xi density matrix from left eigenvectors
+      ! --------------------------------------------
+      !call get_ricc2_xi_density_matrix(dens_xi_l,t1,l1(iexc))
+
+      ! get right transition moments
+      ! ----------------------------
+      do i=1,3
+         rmom(iexc,i) = ddot(nb*nb,dens,1,diplen(:,:,i),1)
+      end do
+
+      ! get oscillator strength
+      ! -----------------------
+      lmom = rmom !temp
+      strength(iexc) = ddot(3,rmom(iexc,:),1,lmom(iexc,:),1)
+
+   end do exc_loop
+
+   write(output,'(//2X,A)') '            Transition Dipole Moments               Oscillator'
+   write(output,'(2X,A)') '         x               y               z           Strengths'
+   write(output,'(2X,A)') '    ============================================================='
+   do i=1,nexc
+      write(output,'(2x,4f16.8)') rmom(i,1:3), strength(i)
+   end do
+   write(output,'(2X/)') 
+
+   call mem_dealloc(rmom)
+   call mem_dealloc(lmom)
+   call mem_dealloc(strength)
+   call mem_dealloc(diplen)
+   call mem_dealloc(dens)
+
+end subroutine get_ricc2_oscillator_strength
 
 
 !> \brief  Wrapper to three center integral routine for ricc2 integrals

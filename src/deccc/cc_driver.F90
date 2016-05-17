@@ -408,7 +408,7 @@ contains
       real(realk), intent(in), optional, target :: foo_fc(no,no)
 
       !> local variable
-      integer :: nfc, pl, i
+      integer :: nfc, pl, i, nexc
       real(realk), pointer :: Co(:,:), Cv(:,:), foo(:,:),  fvv(:,:), fock(:,:), h(:)
       type(tensor) :: vovo ! non t1-transformed integral (ia|jb) oredered as [a,i,b,j]
 
@@ -485,21 +485,20 @@ contains
 
       ! Get oscillator strength
       ! -----------------------
-      !call get_ricc2_oscillator_strength()
+      nexc = DECinfo%ccresp%nexcit
+      if (DECinfo%do_lofex) nexc = 1
+      call get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,Co,Cv,lsit)
 
       ! free stuff
       ! ----------
       call tensor_free(t1)
       call tensor_free(t1b)
-      do i=1,DECinfo%ccresp%nexcit
+      do i=1,nexc
          call tensor_free(r1(i))
          call tensor_free(l1(i))
       end do
       call mem_dealloc(r1)
       call mem_dealloc(l1)
-
-      write(DECinfo%output,*) 
-      write(DECinfo%output,*) "RICC2 SPECTRUM: this is a success!!"
 
 
    end subroutine get_cc_spectrum
