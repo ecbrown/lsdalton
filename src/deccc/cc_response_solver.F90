@@ -36,7 +36,7 @@ contains
    !> \brief:  Interface to cc_response_solver for fortran arrays
    !> \author: Pablo Baudin
    !> \date:   Apr. 2016
-   subroutine cc_response_solver_wrapper(ccmodel,nb,no,nv,fAO,Co_f,Cv_f,mylsitem,t1orig,t2,aibj,frag,mol)
+   subroutine cc_response_solver_wrapper(ccmodel,nb,no,nv,fAO,Co_f,Cv_f,mylsitem,t1,t2,aibj,frag,mol)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -51,16 +51,16 @@ contains
       real(realk),intent(inout) :: Co_f(nb,no),Cv_f(nb,nv)
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
-      type(tensor),intent(inout) :: t1orig,t2
+      type(tensor),intent(inout),optional :: t1,t2
       !> Two-electron integrals (ai|bj) stored as (a,i,b,j) (NO T1-transformation!)
-      type(tensor),intent(inout) :: aibj
+      type(tensor),intent(inout),optional :: aibj
       !> DEC/LoFEx fragment
       type(decfrag), intent(in), optional :: frag
       !> Full molecule info
       type(fullmolecule), intent(in), optional :: mol
 
-      type(tensor) :: t1, iajb, fock, Co_l, Cv_l
-      logical :: use_singles, use_doubles, non_linear, local, bg
+      type(tensor) :: iajb, fock, Co_l, Cv_l
+      logical :: use_t1, use_doubles, local, bg
       integer :: os, vs
       integer(tensor_standard_int) :: type1,type2,aibj_type
 
@@ -69,36 +69,38 @@ contains
       local = set_default_local_argument()
 
       ! MODIFY FOR NEW MODEL
-      ! Use singles/doubles?
       select case (ccmodel)
-      case(MODEL_RICCS)
-         non_linear = .false.
-         use_doubles = .false.
-      case(MODEL_RICC2)
-         non_linear = .true.
-         use_doubles = .false.
-      case default
-         non_linear = .false.
+      case(MODEL_MP2)
          use_doubles = .true.
+         use_t1 = .false.
+         !if (.not.present(b2)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+         if (.not.present(t2)) call lsquit("cc_response_solver: wrong input 2",DECinfo%output)
+      case(MODEL_RICCS)
+         use_doubles = .false.
+         use_t1 = .false.
+         !if (.not.present(b1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+      case(MODEL_RICC2)
+         use_doubles = .false.
+         use_t1 = .true.
+         !if (.not.present(b1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+         if (.not.present(t1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+      case(MODEL_CCSD)
+         use_doubles = .true.
+         use_t1 = .true.
+         !if (.not.present(b1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+         if (.not.present(t1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+         !if (.not.present(b2)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+         if (.not.present(t2)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+         if (.not.present(aibj)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+      case default
+         call lsquit("cc_response_solver: unknown model",DECInfo%output)
       end select
-      use_singles = DECinfo%use_singles
 
-
-      ! Convert input t1 to desired tensor type
-      ! ---------------------------------------
-      call tensor_minit(t1,[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='t1_rsp')
-      if ((.not. use_singles).or.(ccmodel==MODEL_RICCS)) then
-         !FIXME: If the model does not use singles, we simply initialize the singles
-         ! are and set the singles to zero
-         call tensor_zero(t1)
-      else
-         ! Copy data to have t1 in the desired tensor format
-         call tensor_cp_data(t1orig,t1)
-      end if
-      call tensor_sync_replicated_wrap(local,t1) 
 
       ! Tensor types to use for singles and doubles
-      type1=tensor_get_type(t1)
+      if (use_t1) then
+         type1=tensor_get_type(t1)
+      end if
 
       if(use_doubles) then
          type2=tensor_get_type(t2)
@@ -127,12 +129,11 @@ contains
       call tensor_assoc(fock,fAO,[nb,nb],label='FortWrapperFock_rsp')
 
       ! call real solver
-      call cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,t1,t2,iajb,frag,mol)
+      call cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,t1=t1,t2=t2,iajb=iajb,frag=frag,mol=mol)
 
       call tensor_deassoc(fock)
       call tensor_free(Cv_l)
       call tensor_free(Co_l)
-      call tensor_free(t1)
       if (use_doubles) then
          ! Reinitialize (ai|bj) integrals in (a,i,b,j) order
          call tensor_minit(aibj, [nv,no,nv,no], local=local, Ttype=aibj_type,tdim=[vs,os,vs,os],bg=bg)
@@ -162,9 +163,9 @@ contains
       type(tensor), intent(in) :: Co_l, Cv_l
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
-      type(tensor),intent(inout) :: t1, t2
+      type(tensor),intent(inout), optional :: t1, t2
       !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation!)
-      type(tensor),intent(inout) :: iajb
+      type(tensor),intent(inout), optional :: iajb
       !> DEC/LoFEx fragment
       type(decfrag), intent(in), optional :: frag
       !> Full molecule info
@@ -187,7 +188,7 @@ contains
       real(realk) :: overlap, sc
 
       logical, pointer :: conv(:), singleex(:)
-      logical :: allconv, use_singles, use_doubles
+      logical :: allconv, use_singles, use_doubles, use_t1
       logical :: read_file, non_linear, local, bg
 
       integer :: p,i,j,ii,aa,iter,pl,maxnumeival, os, vs
@@ -205,22 +206,30 @@ contains
       local = set_default_local_argument()
 
       ! MODIFY FOR NEW MODEL
-      ! Use singles/doubles?
       select case (ccmodel)
+      case(MODEL_MP2)
+         non_linear = .false.
+         use_doubles = .true.
+         use_t1 = .false.
       case(MODEL_RICCS)
          non_linear = .false.
          use_doubles = .false.
+         use_t1 = .false.
       case(MODEL_RICC2)
          non_linear = .true.
          use_doubles = .false.
-      case default
+         use_t1 = .true.
+      case(MODEL_CCSD)
          non_linear = .false.
          use_doubles = .true.
+         use_t1 = .true.
+      case default
+         call lsquit("cc_response_solver: unknown model 2",DECInfo%output)
       end select
       use_singles = DECinfo%use_singles
 
       ! Tensor types to use for singles and doubles
-      type1=tensor_get_type(t1)
+      if (use_t1) type1=tensor_get_type(t1)
       if(use_doubles) then
          type2=tensor_get_type(t2)
          os = tensor_get_tdim_idx(t2,4)
@@ -270,20 +279,22 @@ contains
       call tensor_sync_replicated_wrap(local,Cv)
 
       ! Transform input quantities to pseudo canonical basis
-      call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
-      call tensor_sync_replicated_wrap(local,t1) 
       if (use_doubles) call ccsolver_trafo_basis(Uo,Uv,t2,.true.)
       if (use_doubles) call ccsolver_trafo_basis3(Uo,Uv,iajb,.true.)
 
       ! T1 transformed quantities
-      call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_rsp')
-      call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_rsp')
-      call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_rsp')
-      call get_t1_matrices(mylsitem,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
-      ! Sync T1-transformed  matrices
-      call tensor_sync_replicated_wrap(local,xv)
-      call tensor_sync_replicated_wrap(local,yo) 
-      call tensor_sync_replicated_wrap(local,t1fock)
+      if (use_t1) then
+         call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
+         call tensor_sync_replicated_wrap(local,t1) 
+         call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_rsp')
+         call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_rsp')
+         call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_rsp')
+         call get_t1_matrices(mylsitem,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
+         ! Sync T1-transformed  matrices
+         call tensor_sync_replicated_wrap(local,xv)
+         call tensor_sync_replicated_wrap(local,yo) 
+         call tensor_sync_replicated_wrap(local,t1fock)
+      end if
 
 
       !********************************************************************************
@@ -292,7 +303,7 @@ contains
 
       ! Set dimensions needed for the davidson solver
       ! ---------------------------------------------
-      call set_cc_davidson_solver_dims(nexc,subdim,no,nv,maxnumeival,use_doubles)
+      call set_cc_davidson_solver_dims(nexc,subdim,no,nv,maxnumeival,use_singles,use_doubles)
 
       ! allocate trial vectors and optimized vector here
       ! ------------------------------------------------
@@ -411,7 +422,7 @@ contains
 
       ! Transform amplitudes back to local basis
       ! ----------------------------------------
-      call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
+      if (use_t1) call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
       if (use_doubles) call ccsolver_trafo_basis(Uo,Uv,t2,.false.)
       if (use_doubles) call ccsolver_trafo_basis3(Uo,Uv,iajb,.false.)
 
@@ -454,11 +465,13 @@ contains
       call mem_dealloc(evir)
       call mem_dealloc(singleex)
       call mem_dealloc(singlescomp)
-      call tensor_free(xv)
-      call tensor_free(yo)
-      call tensor_free(t1fock)
       call tensor_free(Co)
       call tensor_free(Cv)
+      if (use_t1) then
+         call tensor_free(xv)
+         call tensor_free(yo)
+         call tensor_free(t1fock)
+      end if
 
       if (pl>1) then
          tlabel = "JAC-TIME: Finalization"
@@ -688,7 +701,7 @@ contains
       ! Tensor info for singles and doubles
       bg = mem_is_background_buf_init()
       local = set_default_local_argument()
-      type1=tensor_get_type(t1)
+      type1=TT_DenseReplicatedTensor
       if(use_doubles) then 
          type2=tensor_get_type(t2)
          os = tensor_get_tdim_idx(t2,4)
@@ -846,8 +859,10 @@ contains
                end select
             else
                select case (ccmodel)
-               case (MODEL_CCSD,MODEL_MP2)
-                  call cc_jacobian_rhtr(mylsitem,Co,xv,yo,Cv,t1,t2,b1(i),b2(i),Ab1(i),Ab2(i))
+               case (MODEL_CCSD)
+                  call cc_jacobian_rhtr(mylsitem,Co,xv,yo,Cv,t2,b1(i),b2(i),Ab1(i),Ab2(i))
+               case (MODEL_MP2)
+                  call cc_jacobian_rhtr(mylsitem,Co,Cv,Co,Cv,t2,b1(i),b2(i),Ab1(i),Ab2(i))
                case (MODEL_RICC2)
                   call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),Co%p%p,Cv%p%p, &
                      & xv%p%p,yo%p%p,refX,mylsitem,first=(iter==1),t1fock=t1fock)
@@ -1343,13 +1358,13 @@ contains
    !
    !> \Author: Pablo Baudin
    !> \Date:   Jan. 2016
-   subroutine set_cc_davidson_solver_dims(k,M,no,nv,maxnumeival,use_doubles)
+   subroutine set_cc_davidson_solver_dims(k,M,no,nv,maxnumeival,use_singles,use_doubles)
 
       implicit none
       integer, intent(inout) :: k,M
       integer, intent(in) :: no,nv
       integer,intent(inout) :: maxnumeival
-      logical, intent(in) :: use_doubles
+      logical, intent(in) :: use_doubles, use_singles
       integer(kind=long) :: O,V,maxn
 
       if (DECinfo%do_lofex) then
@@ -1379,9 +1394,9 @@ contains
       ! larger than the maximum possible number of singles+doubles excitations.
       O = int(no,kind=long)
       V = int(nv,kind=long)
+      maxn = 0
       if (use_doubles) then
          ! Different unique exciations (i/=j and a/=b):
-         ! Singles: t_i^a  --> O*V
          ! Doubles: t_ii^aa --> O*V
          !          t_ij^aa --> O*(O-1)*V / 2
          !          t_ii^ab --> O*V*(V-1) / 2
@@ -1389,11 +1404,12 @@ contains
          !          
          ! Division by 2 is due to symmetry: t_ij^ab = t_ji^ba
          ! 
-         maxn = O*V + O*V + O*(O-1)*V/2 + O*V*(V-1)/2 + O*(O-1)*V*(V-1)/2
-      else
+         maxn = maxn + O*V + O*(O-1)*V/2 + O*V*(V-1)/2 + O*(O-1)*V*(V-1)/2
+      end if
+      if (use_singles) then
          ! Different unique exciations (i/=j and a/=b):
          ! Singles: t_i^a  --> O*V
-         maxn = O*V
+         maxn = maxn + O*V
       end if
 
       maxnumeival = min(int(maxn,kind=4),DECinfo%ccresp%MaxSubspace)
@@ -2035,8 +2051,6 @@ contains
       real(realk), pointer :: vector(:,:)
       integer :: funit, ivec, io, iv, nof, nvf, fulliv, fullio, nv, no
       character(40) :: filename
-      !integer :: funit2, dummy
-      !real(realk) :: dumreal
 
       funit = -1
 

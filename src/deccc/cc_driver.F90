@@ -295,7 +295,7 @@ contains
       type(fullmolecule), intent(in), optional :: mol
       logical :: fj
       integer :: os,vs, solver_job, solver_ccmodel,nnod,nexc
-      type(tensor) :: mp2_amp, t1f_replicated
+      type(tensor) :: mp2_amp
       type(array4) :: t2a4,VOVOa4, m2a4, mp2a4
       type(array2) :: t1a2, m1a2
       nnod = 1
@@ -306,7 +306,7 @@ contains
       ! for CCS model only response calculation is needed:
       if(ccmodel == MODEL_RICCS) then
          ! (here VOVO is a dummy argument so no need to reorder)
-         call cc_response_solver_wrapper(ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,VOVO,frag=frag,mol=mol)
+         call cc_response_solver_wrapper(ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,frag=frag,mol=mol)
          return
       end if
 
@@ -340,12 +340,9 @@ contains
 
          select case(solver_ccmodel)
          case(MODEL_CCSD)
-            call tensor_minit(t1f_replicated,[nv,no],local=(nnod==1),Ttype=TT_DenseReplicatedTensor)
-            call tensor_cp_data(t1f,t1f_replicated)
             call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
-               & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p4=m2f, p6=t1f_replicated, &
+               & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p4=m2f, p6=t1f, &
                & p8=t2f, frag=frag )
-            call tensor_free(t1f_replicated)
 
          case(MODEL_RICC2)
             call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
@@ -469,7 +466,7 @@ contains
 
       ! Get oscillator strength
       ! -----------------------
-      call get_ricc2_oscillator_strength()
+      !call get_ricc2_oscillator_strength()
 
       ! free stuff
       ! ----------
@@ -3435,10 +3432,11 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
    if(use_singles) then
       if(.not.longrange_singles) then 
-         call tensor_minit(p2,[nv,no], bg=bg_was_init)
+         call tensor_minit(p2,[nv,no],local=local,Ttype=atype,bg=bg_was_init,label='p2_ccsolver')
       end if
       call tensor_cp_data(tmp3, p2 )
       call tensor_free(tmp3)
+      call tensor_sync_replicated_wrap(local,p2) 
    endif
 
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
