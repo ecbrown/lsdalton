@@ -36,7 +36,7 @@ contains
    !> \brief:  Interface to cc_response_solver for fortran arrays
    !> \author: Pablo Baudin
    !> \date:   Apr. 2016
-   subroutine cc_response_solver_wrapper(ccmodel,nb,no,nv,fAO,Co_f,Cv_f,mylsitem,t1,t2,aibj,frag,mol)
+   subroutine cc_response_solver_wrapper(ccmodel,nb,no,nv,fAO,Co_f,Cv_f,mylsitem,bopt1,bopt2,t1,t2,aibj,frag,mol)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -49,6 +49,8 @@ contains
       !> Occupied and virtual MO coefficients
       !> (in practice these are intent(in))
       real(realk),intent(inout) :: Co_f(nb,no),Cv_f(nb,nv)
+      !> optimized excitation vectors in output
+      type(tensor),intent(inout),pointer,optional :: bopt1(:), bopt2(:)
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
       type(tensor),intent(inout),optional :: t1,t2
@@ -73,23 +75,23 @@ contains
       case(MODEL_MP2)
          use_doubles = .true.
          use_t1 = .false.
-         !if (.not.present(b2)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+         if (.not.present(bopt2)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
          if (.not.present(t2)) call lsquit("cc_response_solver: wrong input 2",DECinfo%output)
       case(MODEL_RICCS)
          use_doubles = .false.
          use_t1 = .false.
-         !if (.not.present(b1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+         if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
       case(MODEL_RICC2)
          use_doubles = .false.
          use_t1 = .true.
-         !if (.not.present(b1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+         if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
          if (.not.present(t1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
       case(MODEL_CCSD)
          use_doubles = .true.
          use_t1 = .true.
-         !if (.not.present(b1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+         if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
          if (.not.present(t1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
-         !if (.not.present(b2)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+         if (.not.present(bopt2)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
          if (.not.present(t2)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
          if (.not.present(aibj)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
       case default
@@ -129,7 +131,8 @@ contains
       call tensor_assoc(fock,fAO,[nb,nb],label='FortWrapperFock_rsp')
 
       ! call real solver
-      call cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,t1=t1,t2=t2,iajb=iajb,frag=frag,mol=mol)
+      call cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,bopt1=bopt1,bopt2=bopt2,&
+         & t1=t1,t2=t2,iajb=iajb,frag=frag,mol=mol)
 
       call tensor_deassoc(fock)
       call tensor_free(Cv_l)
@@ -148,7 +151,7 @@ contains
    !> for CC Jacobian eigenvalue problem to get excitation energies.
    !> \author Kasper Kristensen, Pablo Baudin
    !> \date June 2015
-   subroutine cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,t1,t2,iajb,frag,mol)
+   subroutine cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,bopt1,bopt2,t1,t2,iajb,frag,mol)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -161,6 +164,8 @@ contains
       !> Occupied and virtual MO coefficients
       !> (in practice these are intent(in))
       type(tensor), intent(in) :: Co_l, Cv_l
+      !> optimized excitation vectors in output
+      type(tensor),intent(inout), pointer, optional :: bopt1(:), bopt2(:)
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
       type(tensor),intent(inout), optional :: t1, t2
@@ -180,8 +185,8 @@ contains
       !> part of singles in excitation vector
       real(realk), pointer :: singlescomp(:)
 
-      type(tensor), pointer :: b1(:), b2(:), bopt1(:), b1_prev(:)
-      type(tensor) :: xv, yo, Co, Cv, Uo, Uv, bopt2
+      type(tensor), pointer :: b1(:), b2(:), b1_prev(:)
+      type(tensor) :: xv, yo, Co, Cv, Uo, Uv
       type(tensor) :: t1fock, foo, fvv, fov, fvo
 
       real(realk), pointer :: eocc(:),evir(:),dummy(:)
@@ -305,18 +310,20 @@ contains
       ! ---------------------------------------------
       call set_cc_davidson_solver_dims(nexc,subdim,no,nv,maxnumeival,use_singles,use_doubles)
 
-      ! allocate trial vectors and optimized vector here
+      ! allocate trial vectors and optimized vectors here
       ! ------------------------------------------------
-      call mem_alloc(bopt1,nexc) ! keep all singles bopt for restart
+      call mem_alloc(bopt1,nexc) 
+      if (use_doubles) call mem_alloc(bopt2,nexc) 
       do i=1,nexc
          call tensor_minit(bopt1(i),[nv,no],local=local,Ttype=type1,bg=bg,label='bopt1_rsp')
          call tensor_zero(bopt1(i))
+         if (use_doubles) then
+            call tensor_minit(bopt2(i),[nv,no,nv,no],local=local, Ttype=type2, tdim=[vs,os,vs,os], bg=bg )
+            call tensor_zero(bopt2(i))
+         end if
       end do
       call mem_alloc(b1,maxnumeival)
-      if (use_doubles) then
-         call tensor_minit(bopt2,[nv,no,nv,no],local=local, Ttype=type2, tdim=[vs,os,vs,os], bg=bg )
-         call mem_alloc(b2,maxnumeival)
-      end if
+      if (use_doubles) call mem_alloc(b2,maxnumeival)
       do i=1,subdim
          call tensor_minit(b1(i),[nv,no],local=local,Ttype=type1,bg=bg,label='b1_rsp')
          call tensor_zero(b1(i))
@@ -365,12 +372,12 @@ contains
       ! -----------
       if (non_linear) then
          call non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
-            & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
-            & eival,ccmodel,mylsitem,use_doubles,pl)
+            & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles, &
+            & pl,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
       else
          call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,Co,Cv,xv,yo, &
-            & eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,eival,ccmodel,mylsitem, &
-            & use_doubles,pl+1,iter,non_linear=non_linear,singlescomp=singlescomp)
+            & eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles,pl+1,iter,non_linear,t1,t2,iajb, &
+            & b1,b2,bopt1,bopt2,b1_prev,singlescomp)
       end if
 
 
@@ -444,9 +451,6 @@ contains
 
       ! Free info
       ! ---------
-      do i=1,nexc
-         call tensor_free(bopt1(i))
-      end do
       do i=1,subdim
          call tensor_free(b1(i))
          if (use_doubles) then
@@ -454,11 +458,7 @@ contains
          end if
       end do
       call mem_dealloc(b1)
-      call mem_dealloc(bopt1)
-      if (use_doubles) then
-         call mem_dealloc(b2)
-         call tensor_free(bopt2)
-      end if
+      if (use_doubles) call mem_dealloc(b2)
 
       call mem_dealloc(eival)
       call mem_dealloc(eocc)
@@ -489,8 +489,8 @@ contains
    !> \author Pablo Baudin
    !> \date   Nov. 2015
    subroutine non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
-         & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
-         & eival,ccmodel,mylsitem,use_doubles,pl)
+         & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles,pl, &
+         & t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
 
       implicit none
 
@@ -512,15 +512,6 @@ contains
       real(realk), intent(in) :: eocc(no), evir(nv)
       !> T1-transformed AO fock matrix
       type(tensor), intent(in) :: t1fock
-      !> Singles and doubles amplitudes
-      !> (effectively intent(in) but need to be intent(inout) for practical purposes)
-      type(tensor),intent(inout) :: t1,t2
-      !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
-      type(tensor),intent(inout) :: iajb
-      !> Singles and doubles trial and optimized vectors
-      type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
-      type(tensor),intent(inout) :: bopt1(nexc), bopt2
-      type(tensor),intent(inout) :: b1_prev(:)
       !> Guess (in) and optimized (out) excitation energies
       real(realk), intent(inout) :: eival(subdim)
       !> coupled cluster model
@@ -531,6 +522,15 @@ contains
       logical, intent(in) :: use_doubles
       !> print level
       integer, intent(in) :: pl
+      !> Singles and doubles amplitudes
+      !> (effectively intent(in) but need to be intent(inout) for practical purposes)
+      type(tensor),intent(inout), optional :: t1,t2
+      !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
+      type(tensor),intent(inout), optional :: iajb
+      !> Singles and doubles trial and optimized vectors
+      type(tensor),intent(inout), optional :: b1(:), b2(:)
+      type(tensor),intent(inout), optional :: bopt1(:), bopt2(:)
+      type(tensor),intent(inout), optional :: b1_prev(:)
 
       real(realk), pointer :: final_eival(:)
       real(realk) :: dif, RefX
@@ -579,8 +579,8 @@ contains
             ! Solve eigenvalue problem for given freq
             ! ---------------------------------------
             call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
-               & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
-               & eival,ccmodel,mylsitem,use_doubles,pl,microiter,non_linear=.true.,Refx=Refx)
+               & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles,pl,microiter, &
+               & .true.,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,Refx=Refx)
 
             ! check convergence
             ! -----------------
@@ -629,8 +629,8 @@ contains
    ! except that we may solve for more than one eigenvalue at the same time.
    ! Also the convergence check is different and simply based on the residual.
    subroutine standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,M,Co,Cv,xv,yo,eocc,evir, &
-         & t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,eival,ccmodel,mylsitem,use_doubles, &
-         & pl,iter,non_linear,singlescomp,refX)
+         & t1fock,eival,ccmodel,mylsitem,use_doubles,pl,iter,non_linear, &
+         & t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,singlescomp,refX)
 
       implicit none
 
@@ -652,16 +652,6 @@ contains
       real(realk), intent(in) :: eocc(no), evir(nv)
       !> T1-transformed AO fock matrix
       type(tensor), intent(in) :: t1fock
-      !> Singles and doubles amplitudes
-      !> (effectively intent(in) but need to be intent(inout) for practical purposes)
-      type(tensor),intent(inout) :: t1,t2
-      !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
-      type(tensor),intent(inout) :: iajb
-      !> Singles and doubles trial and optimized vectors
-      type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
-      type(tensor),intent(inout) :: bopt1(nexc), bopt2
-      !> (lofex only), optimized excitation vector from previous iterations
-      type(tensor), intent(in) :: b1_prev(:)
       !> Guess (in) and optimized (out) excitation energies
       real(realk), intent(inout) :: eival(M)
       !> coupled cluster model
@@ -676,6 +666,16 @@ contains
       integer, intent(inout) :: iter
       !> non linear eigenvalue problem?
       logical, intent(in) :: non_linear
+      !> Singles and doubles amplitudes
+      !> (effectively intent(in) but need to be intent(inout) for practical purposes)
+      type(tensor),intent(inout), optional :: t1,t2
+      !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
+      type(tensor),intent(inout), optional :: iajb
+      !> Singles and doubles trial and optimized vectors
+      type(tensor),intent(inout), optional :: b1(:), b2(:)
+      type(tensor),intent(inout), optional :: bopt1(:), bopt2(:)
+      !> (lofex only), optimized excitation vector from previous iterations
+      type(tensor), intent(in) , optional :: b1_prev(:)
       !> part of singles in excitation vector
       real(realk), intent(inout), optional :: singlescomp(nexc)
       !> Reference excitation energy for effective Jacobian only
@@ -999,13 +999,25 @@ contains
                   & target state",newtarg,oldtarg
                oldtarg = newtarg
             end if
+
+            if (use_doubles) then
+               do p=1,nexc
+                  call tensor_zero(bopt2(p))
+                  ! bopt = sum_i^M alpha(i,p) b(i) 
+                  do i=1,Mold
+                     call tensor_add(bopt2(p),alpha(i,p),b2(i))
+                  end do
+               end do
+            end if
          else
             bopt: do p=1,nexc
 
                call tensor_zero(bopt1(p))
+               if (use_doubles) call tensor_zero(bopt2(p))
                ! bopt = sum_i^M alpha(i,p) b(i) 
                do i=1,Mold
                   call tensor_add(bopt1(p),alpha(i,p),b1(i))
+                  if (use_doubles) call tensor_add(bopt2(p),alpha(i,p),b2(i))
                end do
 
             end do bopt
@@ -1035,18 +1047,12 @@ contains
             ! Residual contains two components: singles (q1) and doubles (q2)
             ! 
             call tensor_zero(q1)
-            if (use_doubles) then
-               call tensor_zero(q2)
-               call tensor_zero(bopt2)
-            end if
+            if (use_doubles) call tensor_zero(q2)
 
             do i=1,Mold
                ! Update A bopt part
                call tensor_add(q1,alpha(i,idx),Ab1(i))
-               if (use_doubles) then 
-                  call tensor_add(q2,alpha(i,idx),Ab2(i))
-                  call tensor_add(bopt2,alpha(i,idx),b2(i))
-               end if
+               if (use_doubles) call tensor_add(q2,alpha(i,idx),Ab2(i))
             end do
 
 
@@ -1055,11 +1061,11 @@ contains
             fac = - lambdaREAL(idx)
             call tensor_add(q1,fac,bopt1(p))
             if (use_doubles) then
-               call tensor_add(q2,fac,bopt2)
+               call tensor_add(q2,fac,bopt2(p))
 
                ! Singles component of optimal vector: |bopt1| / |bopt|
                tmp1 = tensor_norm(bopt1(p))**2.0_realk
-               tmp2 = SD_dotproduct(bopt1(p),bopt2)
+               tmp2 = SD_dotproduct(bopt1(p),bopt2(p))
                singlescomp(p) = (sqrt(tmp1) / sqrt(tmp2) )*100.0_realk
             end if
 

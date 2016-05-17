@@ -294,7 +294,8 @@ contains
       !> Full molecule info
       type(fullmolecule), intent(in), optional :: mol
       logical :: fj
-      integer :: os,vs, solver_job, solver_ccmodel,nnod,nexc
+      integer :: os,vs, solver_job, solver_ccmodel,nnod,i
+      type(tensor), pointer :: bopt1(:), bopt2(:)
       type(tensor) :: mp2_amp
       type(array4) :: t2a4,VOVOa4, m2a4, mp2a4
       type(array2) :: t1a2, m1a2
@@ -306,7 +307,14 @@ contains
       ! for CCS model only response calculation is needed:
       if(ccmodel == MODEL_RICCS) then
          ! (here VOVO is a dummy argument so no need to reorder)
-         call cc_response_solver_wrapper(ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,frag=frag,mol=mol)
+         call cc_response_solver_wrapper(ccmodel,nb,no,nv,fock,Co,Cv,myls, &
+            & bopt1=bopt1,t1=t1f,frag=frag,mol=mol)
+         if (associated(bopt1)) then
+            do i=1,size(bopt1)
+               call tensor_free(bopt1(i))
+            end do
+            call mem_dealloc(bopt1)
+         end if
          return
       end if
 
@@ -356,12 +364,24 @@ contains
 
       ! Calculate CC eigenvalues if requested
       if(DECinfo%CCexci) then
-         call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,VOVO,frag=frag,mol=mol)
+         call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls, &
+            & bopt1=bopt1,bopt2=bopt2,t1=t1f,t2=t2f,aibj=VOVO,frag=frag,mol=mol)
       end if
 
-      !call tensor_minit(vovo,[nv,no,nv,no],tdim=[vs,os,vs,os],Ttype=TT_TiledDistributedTensor)
-      !call tensor_cp_data(iajb,vovo,order=[2,1,4,3])
-      !call tensor_free(vovo)
+
+      ! free
+      if (associated(bopt1)) then
+         do i=1,size(bopt1)
+            call tensor_free(bopt1(i))
+         end do
+         call mem_dealloc(bopt1)
+      end if
+      if (associated(bopt2)) then
+         do i=1,size(bopt2)
+            call tensor_free(bopt2(i))
+         end do
+         call mem_dealloc(bopt2)
+      end if
 
    end subroutine ccsolver_job
 
@@ -388,17 +408,16 @@ contains
       real(realk), intent(in), optional, target :: foo_fc(no,no)
 
       !> local variable
-      integer :: nfc, pl
+      integer :: nfc, pl, i
       real(realk), pointer :: Co(:,:), Cv(:,:), foo(:,:),  fvv(:,:), fock(:,:), h(:)
       type(tensor) :: vovo ! non t1-transformed integral (ia|jb) oredered as [a,i,b,j]
 
       ! For RI-CC2 all doubles quantities are computed on-the-fly (just need singles)
       type(tensor) :: t1b ! singles ground state multipliers
-      type(tensor) :: t2 ! doubles ground state amplitudes (not initialized with RICC2)
       type(tensor) :: t1 ! singles ground state amplitudes
-      type(tensor) :: r1 ! singles right-hand-side excitation amplitudes
-      type(tensor) :: l1 ! singles left-hand-side excitation amplitudes
-      type(tensor) :: M1 ! singles transition moments multipliers
+      type(tensor), pointer :: r1(:) ! singles right-hand-side excitation amplitudes
+      type(tensor), pointer :: l1(:) ! singles left-hand-side excitation amplitudes
+      type(tensor), pointer :: M1(:) ! singles transition moments multipliers
       logical :: local
       
       local = set_default_local_argument()
@@ -452,12 +471,12 @@ contains
       ! Get right excitation amplitudes
       ! -------------------------------
       DECinfo%ccresp%LHTR = .false.
-      call cc_response_solver_wrapper(DECinfo%ccmodel,nb,no,nv,fock,Co,Cv,lsit,t1,t2,vovo)
+      call cc_response_solver_wrapper(DECinfo%ccmodel,nb,no,nv,fock,Co,Cv,lsit,t1=t1,bopt1=r1)
 
       ! Get left excitation amplitudes
       ! ------------------------------
       DECinfo%ccresp%LHTR = .true.
-      call cc_response_solver_wrapper(DECinfo%ccmodel,nb,no,nv,fock,Co,Cv,lsit,t1,t2,vovo)
+      call cc_response_solver_wrapper(DECinfo%ccmodel,nb,no,nv,fock,Co,Cv,lsit,t1=t1,bopt1=l1)
 
       ! Get transition moments multipliers
       ! ----------------------------------
@@ -472,6 +491,12 @@ contains
       ! ----------
       call tensor_free(t1)
       call tensor_free(t1b)
+      do i=1,DECinfo%ccresp%nexcit
+         call tensor_free(r1(i))
+         call tensor_free(l1(i))
+      end do
+      call mem_dealloc(r1)
+      call mem_dealloc(l1)
 
       write(DECinfo%output,*) 
       write(DECinfo%output,*) "RICC2 SPECTRUM: this is a success!!"
