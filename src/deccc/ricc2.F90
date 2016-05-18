@@ -1630,7 +1630,7 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
    real(realk), pointer :: diplen_ao(:,:,:), diplen_mo(:,:,:)
    real(realk), pointer :: dens(:,:), CMO(:,:)
    real(realk), pointer :: rmom(:,:), lmom(:,:), strength(:)
-   integer :: i,j,ii,aa, iexc, output, nMO
+   integer :: i,j,ii,aa, iexc, output, nm
    real(realk), external :: ddot
 
    ! Background buffering and local argument
@@ -1667,15 +1667,17 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
 
    ! get dipole length integrals in MO-basis
    ! ---------------------------------------
-   nMO = no + nv
+   nm = no + nv
    call mem_alloc(diplen_ao,nb,nb,3)
-   call mem_alloc(diplen_mo,nMO,nMO,3)
-   call mem_alloc(CMO,nb,nMO)
+   call mem_alloc(diplen_mo,nm,nm,3)
+   diplen_ao = 0.0e0_realk
+   diplen_mo = 0.0e0_realk
+   call mem_alloc(CMO,nb,nm)
    call tensor_convert(Co,CMO(:,1:no))
-   call tensor_convert(Cv,CMO(:,no+1:nMO))
+   call tensor_convert(Cv,CMO(:,no+1:nm))
    call ii_get_integral_full(output,6,lsit%setting,diplen_ao,nb,3,'DIPLEN ')
    do i=1,3
-      call dec_simple_basis_transform1(nb,nMO,CMO,diplen_ao(:,:,i),diplen_mo(:,:,i))
+      call dec_simple_basis_transform1(nb,nm,CMO,diplen_ao(:,:,i),diplen_mo(:,:,i))
    end do
    call mem_dealloc(CMO)
    call mem_dealloc(diplen_ao)
@@ -1719,12 +1721,12 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
 
       ! get xi density matrix from left eigenvectors
       ! --------------------------------------------
-      call get_ricc2_xi_density_matrix(nb,no,nv,dens,t1,l1(iexc),Co,Cv,xv,yo,eocc,evir,excit(iexc),lsit)
+      call get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,l1(iexc),Co,Cv,xv,yo,eocc,evir,excit(iexc),lsit)
 
       ! get right transition moments
       ! ----------------------------
       do i=1,3
-         rmom(iexc,i) = ddot(nb*nb,dens,1,diplen_mo(:,:,i),1)
+         rmom(iexc,i) = ddot(nm*nm,dens,1,diplen_mo(:,:,i),1)
       end do
 
       ! get oscillator strength
@@ -1734,13 +1736,13 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
 
    end do exc_loop
 
-   write(output,'(//2X,A)') '            Transition Dipole Moments               Oscillator'
-   write(output,'(2X,A)') '         x               y               z           Strengths'
-   write(output,'(2X,A)') '    ============================================================='
-   do i=1,nexc
-      write(output,'(2x,4f16.8)') rmom(i,1:3), strength(i)
+   write(output,'(////6X,A)') 'Excitation              Transition Dipole Moments               Oscillator'
+   write(output,'(6X,A)') ' Energies            x               y               z           Strengths'
+   write(output,'(6X,A)') '=========================================================================='
+   do iexc=1,nexc
+      write(output,'(5f16.8)') excit(iexc), rmom(iexc,1:3), strength(iexc)
    end do
-   write(output,'(2X/)') 
+   write(output,*) 
 
 
    ! transform back to original basis and free
@@ -1770,14 +1772,14 @@ end subroutine get_ricc2_oscillator_strength
 !          [denoted with xi super-script in J. Chem. Phys. 117. 6939 (2002)]
 !> \Author Pablo Baudin
 !> \Date   May 2016
-subroutine get_ricc2_xi_density_matrix(nb,no,nv,dens,t1,b1,Co,Cv,xv,yo,eocc,evir,excit,lsit)
+subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo,eocc,evir,excit,lsit)
 
    implicit none
 
    !> orbital dimensions
-   integer, intent(in) :: nb, no, nv
+   integer, intent(in) :: nb, no, nv, nm
    !> one-particle (xi) density matrix
-   real(realk), intent(inout) :: dens(nb,nb)
+   real(realk), intent(inout) :: dens(nm,nm)
    !> singles amplitudes 
    type(tensor), intent(in) :: t1, b1
    !> orbital coef. matrices
@@ -1789,35 +1791,158 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,dens,t1,b1,Co,Cv,xv,yo,eocc,evir
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
 
-   !! Get b1 transformation matrices
-   !! ------------------------------
-   !call get_b1_transformation_matrices_left(nb,no,nv,b1,xv,yo,xbo,ybv)
-     
-   !! Get three center integrals in MO basis 
-   !! --------------------------------------
-   !call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,.true.,lsit,.false.)
-     
-   !call get_b1_ricc2_integrals_left(nx,nb,nm,no,nv,Bbar1,Bbar2,Cv,ybv,Co,xbo,lsit)
-     
-   !! get t1 transformed fock matrix
-   !! ------------------------------
-   !call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov,w1,w2)
-     
-   !! get ground states doubles amplitudes
-   !! ------------------------------------
-   !call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,evir, &
-   !   & w1,w2,job=1,t1,twocme=.false.)
-     
-   !! get left excitation doubles amplitudes
-   !! --------------------------------------
-   !call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,evir, &
-   !   & w1,w2,job=5,t1,b1,Bov,Bbar2,Bbar1,excit)
+   !> local variables
+   real(realk), pointer :: xbo(:,:), ybv(:,:)
+   real(realk), pointer :: Boo(:), Bvo(:), Bov(:), Bbar1(:), Bbar2(:)
+   real(realk), pointer :: t1tmp(:,:), b1tmp(:,:), tfov(:,:), interQ(:)
+   real(realk), pointer :: w1(:), w2(:), t2(:), b2(:)
+   integer :: nx, nbx
+   integer :: bdim, nbat, bd, bsta, ibat
 
-   ! get density matrix
-   ! -----------------
+   nx = lsit%input%molecule%nbastAUX
+   nbx = nx
+   dens = 0.0e0_realk
 
+   ! Get b1 transformation matrices
+   ! ------------------------------
+   call mem_alloc(xbo,nb,no,'RI-CC2-dens-xi xbo')
+   call mem_alloc(ybv,nb,nv,'RI-CC2-dens-xi ybv')
+   call get_b1_transformation_matrices_left(nb,no,nv,b1,xv%p%p,yo%p%p,xbo,ybv)
+     
+   ! Get three center integrals in MO basis 
+   ! --------------------------------------
+   call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co%p%p,Cv%p%p, &
+      & xv%p%p,yo%p%p,.true.,lsit,.false.)
+   call mem_dealloc(Boo)
+     
+   call get_b1_ricc2_integrals_left(nx,nb,nm,no,nv,Bbar1,Bbar2,Cv%p%p,ybv,Co%p%p,xbo,lsit)
+   call mem_dealloc(xbo)
+   call mem_dealloc(ybv)
+     
+   ! get t1 transformed fock matrix
+   ! ------------------------------
+   call mem_alloc(t1tmp,no,nv,'RI-CC2-dens-xi: t1tmp')
+   call mem_alloc(b1tmp,no,nv,'RI-CC2-dens-xi: b1tmp')
+   call mem_alloc(tfov,no,nv,'RI-CC2-dens-xi tfov')
+   call mem_alloc(interQ,nx,'RI-CC2-dens-xi: interQ')
+   call mem_alloc(w1,nv*no*nv*no)
+   call mem_alloc(w2,nv*no*nv*no)
+
+   ! b1tmp[i,a] <= b1[a,i] (reordering)
+   call array_reorder_2d(1.0e0_realk,b1%p%p,nv,no,[2,1],0.0e0_realk,b1tmp)
+   ! t1tmp[i,a] <= t1[a,i] (reordering)
+   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
+   call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov,w1,w2)
+
+   call mem_dealloc(w2)
+   call mem_dealloc(interQ)
+    
+
+   call mem_alloc(t2,nv*no*nv*no)
+   call mem_alloc(b2,nv*no*nv*no)
+
+   ! Batch over occupied index I
+   ! ===========================
+   bdim = no
+   nbat=(no-1)/bdim + 1 ! number of batches
+   bd = bdim ! batch dimension
+   bsta = 1  ! starting index in full space
+   BatchI: do ibat=1,nbat
+
+      if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimenstion of last batch
+
+      ! get ground states doubles amplitudes
+      ! ------------------------------------
+      call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,tfov,eocc,evir, &
+         & w1,t2,job=1,t1=t1tmp,twocme=.false.)
+
+      ! get left excitation doubles amplitudes
+      ! --------------------------------------
+      call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,tfov,eocc,evir, &
+         & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar2=Bbar2,Bbar1=Bbar1,excit=excit)
+
+      ! get density matrix
+      ! -----------------
+      call workhorse_ricc2_xi_density_matrix_dbg(no,nv,nm,dens,b1tmp,t2,b2)
+
+   end do BatchI
+
+
+   ! free stuff
+   ! ----------
+   call mem_dealloc(t2)
+   call mem_dealloc(b2)
+   call mem_dealloc(b1tmp)
+   call mem_dealloc(t1tmp)
+   call mem_dealloc(w1)
+   call mem_dealloc(tfov)
+   call mem_dealloc(Bov)
+   call mem_dealloc(Bvo)
+   call mem_dealloc(Bbar1)
+   call mem_dealloc(Bbar2)
 
 end subroutine get_ricc2_xi_density_matrix
+
+subroutine workhorse_ricc2_xi_density_matrix_dbg(no,nv,nm,dens,b1,t2,b2)
+   implicit none
+   integer, intent(in) :: no, nv, nm
+   real(realk), intent(inout) :: dens(nm,nm)
+   real(realk), intent(in) :: b1(no,nv)
+   real(realk), intent(in) :: t2(nv*no*nv*no), b2(nv*no*nv*no)
+
+   integer :: k,c,b,a,i,j,ii,jj
+
+   ! oo part
+   do k=1,no
+      do b=1,nv
+         do i=1,no
+            do j=1,no
+               do a=1,nv
+                  ii = a + (j-1)*nv + (b-1)*nv*no + (k-1)*nv*no*nv
+                  jj = a + (i-1)*nv + (b-1)*nv*no + (k-1)*nv*no*nv
+                  dens(i,j) = dens(i,j) - b2(ii)*t2(jj)
+               end do
+            end do
+         end do
+      end do
+   end do
+
+   ! ov part
+   do k=1,no
+      do c=1,nv
+         do i=1,no
+            do a=1,nv
+               ii = a + (i-1)*nv + (c-1)*nv*no + (k-1)*nv*no*nv
+               jj = a + (k-1)*nv + (c-1)*nv*no + (i-1)*nv*no*nv
+               dens(i,no+a) = dens(i,no+a) + b1(k,c)*(2.0e0_realk*t2(ii) - t2(jj))
+            end do
+         end do
+      end do
+   end do
+
+   ! vo part
+   do i=1,no
+      do a=1,nv
+         dens(a,i) = b1(i,a)
+      end do
+   end do
+
+   ! vv part
+   do j=1,no
+      do c=1,nv
+         do i=1,no
+            do b=1,nv
+               do a=1,nv
+                  ii = a + (i-1)*nv + (c-1)*nv*no + (j-1)*nv*no*nv
+                  jj = b + (i-1)*nv + (c-1)*nv*no + (j-1)*nv*no*nv
+                  dens(a,b) = dens(i,j) + b2(ii)*t2(jj)
+               end do
+            end do
+         end do
+      end do
+   end do
+
+end subroutine workhorse_ricc2_xi_density_matrix_dbg
 
 
 !> \brief  Wrapper to three center integral routine for ricc2 integrals
