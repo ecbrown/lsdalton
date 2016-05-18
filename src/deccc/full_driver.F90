@@ -268,7 +268,7 @@ contains
              & print_level,fragment_job,ppfock_fc,MyMolecule%vvfock%p%p,ecorr)
 
        case(2) ! Get electronic spectrum
-          call get_cc_spectrum(nbasis,nocc,nvirt,MyMolecule,mylsitem,ecorr,Co_fc=Co_fc,foo_fc=ppfock_fc)
+          call get_cc_spectrum(nbasis,nocc,nvirt,MyMolecule,mylsitem,ecorr,Co_fc=Co_fc)
 
        case default
           call lsquit("full_cc_dispatch: unknown job",DECinfo%output)

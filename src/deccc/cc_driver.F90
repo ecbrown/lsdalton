@@ -295,6 +295,7 @@ contains
       type(fullmolecule), intent(in), optional :: mol
       logical :: fj
       integer :: os,vs, solver_job, solver_ccmodel,nnod,i
+      real(realk), pointer :: excit(:)
       type(tensor), pointer :: bopt1(:), bopt2(:)
       type(tensor) :: mp2_amp
       type(array4) :: t2a4,VOVOa4, m2a4, mp2a4
@@ -307,7 +308,7 @@ contains
       ! for CCS model only response calculation is needed:
       if(ccmodel == MODEL_RICCS) then
          ! (here VOVO is a dummy argument so no need to reorder)
-         call cc_response_solver_wrapper(ccmodel,nb,no,nv,fock,Co,Cv,myls, &
+         call cc_response_solver_wrapper(ccmodel,nb,no,nv,fock,Co,Cv,myls,excit, &
             & bopt1=bopt1,t1=t1f,frag=frag,mol=mol)
          if (associated(bopt1)) then
             do i=1,size(bopt1)
@@ -364,7 +365,7 @@ contains
 
       ! Calculate CC eigenvalues if requested
       if(DECinfo%CCexci) then
-         call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls, &
+         call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,excit, &
             & bopt1=bopt1,bopt2=bopt2,t1=t1f,t2=t2f,aibj=VOVO,frag=frag,mol=mol)
       end if
 
@@ -382,6 +383,7 @@ contains
          end do
          call mem_dealloc(bopt2)
       end if
+      call mem_dealloc(excit)
 
    end subroutine ccsolver_job
 
@@ -392,7 +394,7 @@ contains
    !
    !> \author: Pablo Baudin
    !> \date:   May 2016
-   subroutine get_cc_spectrum(nb,no,nv,mol,lsit,ecorr,co_fc,foo_fc)
+   subroutine get_cc_spectrum(nb,no,nv,mol,lsit,ecorr,Co_fc)
       implicit none
       !> dimensions (no = valence orbitals with frozen core)
       integer, intent(in) :: nb, no, nv
@@ -403,23 +405,25 @@ contains
       !> correlation energy
       real(realk), intent(inout) :: ecorr 
       !> Occupied MO coefficients  for fragment/full molecule (only used for Frozen core)
-      real(realk), intent(in), optional, target :: co_fc(nb,no)
-      !> Occ-occ block of Fock matrix in MO basis (only used for frozen core)
-      real(realk), intent(in), optional, target :: foo_fc(no,no)
+      real(realk), intent(in), optional, target :: Co_fc(nb,no)
 
       !> local variable
-      integer :: nfc, pl, i, nexc
-      real(realk), pointer :: Co(:,:), Cv(:,:), foo(:,:),  fvv(:,:), fock(:,:), h(:)
+      integer :: pl, i, nexc
+      real(realk), pointer :: excit(:)
       type(tensor) :: vovo ! non t1-transformed integral (ia|jb) oredered as [a,i,b,j]
+      type(tensor) :: Co
 
       ! For RI-CC2 all doubles quantities are computed on-the-fly (just need singles)
       type(tensor) :: t1b ! singles ground state multipliers
       type(tensor) :: t1 ! singles ground state amplitudes
+      type(tensor) :: t1fock, yo, xv ! T1-transformed quantities
+      type(tensor), pointer :: RHS(:) ! right-hand-side for CROP/DIIS solver
       type(tensor), pointer :: r1(:) ! singles right-hand-side excitation amplitudes
       type(tensor), pointer :: l1(:) ! singles left-hand-side excitation amplitudes
       type(tensor), pointer :: M1(:) ! singles transition moments multipliers
-      logical :: local
+      logical :: local, bg
       
+      bg = mem_is_background_buf_init()
       local = set_default_local_argument()
 
 
@@ -433,50 +437,50 @@ contains
 
       ! Set up for frozen core
       ! ----------------------
+      call tensor_minit(Co,[nb,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='spectrum_Co' )
       if (DECinfo%frozencore) then
-         nfc = mol%ncore
-         if(.not. present(co_fc)) then
+         if(.not. present(Co_fc)) then
             call lsquit('get_cc_spectrum: Occ MOs not present for frozencore!',DECinfo%output)
          end if
-         if(.not. present(foo_fc)) then
-            call lsquit('get_cc_spectrum: Occ-occ Fock matrix not present for frozencore!',DECinfo%output)
-         end if
-         Co  => Co_fc
-         foo => foo_fc
+         call tensor_convert(Co_fc,Co)
       else
-         nfc = 0
-         h => tensor_get_data_ptr(mol%Co)
-         Co(1:nb,1:no) => h
-         h => tensor_get_data_ptr(mol%oofock)
-         foo(1:no,1:no) => h
+         call tensor_cp_data(mol%Co,Co)
       end if
-      h => tensor_get_data_ptr(mol%Cv)
-      Cv(1:nb,1:nv) => h
-      h => tensor_get_data_ptr(mol%fock)
-      fock(1:nb,1:nb) => h
-      h => tensor_get_data_ptr(mol%vvfock)
-      fvv(1:nv,1:nv) => h
 
 
       ! Get ground state amplitudes
       ! ---------------------------
-      call ccsolver_fort_interface(DECinfo%ccmodel,Co,Cv,fock,nb,no,nv,lsit,pl,ecorr,&
-         & vovo,.false.,local,SOLVE_AMPLITUDES,p2=t1)
+      call get_RHS_for_model_and_job(SOLVE_AMPLITUDES,DECinfo%ccmodel,RHS,mol%fock,Co,mol%Cv,lsit,local)
+      call ccsolver(DECinfo%ccmodel,Co,mol%Cv,mol%fock,lsit,pl,ecorr,RHS,VOVO,.false.,local, &
+         & SOLVE_AMPLITUDES,p2=t1)
 
       ! Get ground state multipliers
       ! ----------------------------
-      call ccsolver_fort_interface(DECinfo%ccmodel,Co,Cv,fock,nb,no,nv,lsit,pl,ecorr,&
-         & vovo,.false.,local,SOLVE_MULTIPLIERS,p2=t1b,p6=t1)
+      call tensor_init(t1fock,[nb,nb],bg=bg)
+      call tensor_init(yo,[nb,no],bg=bg)
+      call tensor_init(xv,[nb,nv],bg=bg)
+      call get_t1_matrices(lsit,t1,Co,mol%Cv,yo,xv,mol%fock,t1fock,.false.)
+      ! call the RHS with the t1 transformed fock matrix instead
+      call get_RHS_for_model_and_job(SOLVE_MULTIPLIERS,DECinfo%ccmodel,RHS,mol%fock,Co,mol%Cv, &
+         & lsit,local,t1fock,yo,xv,t1)
+      call tensor_free(xv)
+      call tensor_free(yo)
+      call tensor_free(t1fock)
+      call ccsolver(DECinfo%ccmodel,Co,mol%Cv,mol%fock,lsit,pl,ecorr,RHS,VOVO,.false.,local, &
+         & SOLVE_MULTIPLIERS,p2=t1b,p6=t1)
 
       ! Get right excitation amplitudes
       ! -------------------------------
       DECinfo%ccresp%LHTR = .false.
-      call cc_response_solver_wrapper(DECinfo%ccmodel,nb,no,nv,fock,Co,Cv,lsit,t1=t1,bopt1=r1)
+      call cc_response_solver(DECinfo%ccmodel,nb,no,nv,mol%fock,Co,mol%Cv,lsit,excit, &
+         & t1=t1,bopt1=r1)
+      call mem_dealloc(excit) ! dealloc excitation energies that are recalculated in next call
 
       ! Get left excitation amplitudes
       ! ------------------------------
       DECinfo%ccresp%LHTR = .true.
-      call cc_response_solver_wrapper(DECinfo%ccmodel,nb,no,nv,fock,Co,Cv,lsit,t1=t1,bopt1=l1)
+      call cc_response_solver(DECinfo%ccmodel,nb,no,nv,mol%fock,Co,mol%Cv,lsit,excit,&
+         & t1=t1,bopt1=l1)
 
       ! Get transition moments multipliers
       ! ----------------------------------
@@ -487,10 +491,11 @@ contains
       ! -----------------------
       nexc = DECinfo%ccresp%nexcit
       if (DECinfo%do_lofex) nexc = 1
-      call get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,Co,Cv,lsit)
+      call get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,mol%fock,Co,mol%Cv,lsit)
 
       ! free stuff
       ! ----------
+      call tensor_free(Co)
       call tensor_free(t1)
       call tensor_free(t1b)
       do i=1,nexc
@@ -499,6 +504,7 @@ contains
       end do
       call mem_dealloc(r1)
       call mem_dealloc(l1)
+      call mem_dealloc(excit)
 
 
    end subroutine get_cc_spectrum

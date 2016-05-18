@@ -28,7 +28,7 @@ module cc_response_solver_module
    use cc_tools_module
    use crop_tools_module
 
-   public :: cc_response_solver_wrapper
+   public :: cc_response_solver_wrapper, cc_response_solver
    private
 
 contains
@@ -36,7 +36,8 @@ contains
    !> \brief:  Interface to cc_response_solver for fortran arrays
    !> \author: Pablo Baudin
    !> \date:   Apr. 2016
-   subroutine cc_response_solver_wrapper(ccmodel,nb,no,nv,fAO,Co_f,Cv_f,mylsitem,bopt1,bopt2,t1,t2,aibj,frag,mol)
+   subroutine cc_response_solver_wrapper(ccmodel,nb,no,nv,fAO,Co_f,Cv_f,mylsitem, &
+         & excit,bopt1,bopt2,t1,t2,aibj,frag,mol)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -44,11 +45,13 @@ contains
       integer,intent(in) :: nb,no,nv
       !> Fock matrix in AO basis
       real(realk),intent(in) :: fAO(nb,nb)
-      !> LS item structure
-      type(lsitem), intent(inout) :: MyLsItem
       !> Occupied and virtual MO coefficients
       !> (in practice these are intent(in))
       real(realk),intent(inout) :: Co_f(nb,no),Cv_f(nb,nv)
+      !> LS item structure
+      type(lsitem), intent(inout) :: MyLsItem
+      !> converged excitation energies (output)
+      real(realk), intent(inout), pointer :: excit(:)
       !> optimized excitation vectors in output
       type(tensor),intent(inout),pointer,optional :: bopt1(:), bopt2(:)
       !> Singles and doubles amplitudes
@@ -131,7 +134,7 @@ contains
       call tensor_assoc(fock,fAO,[nb,nb],label='FortWrapperFock_rsp')
 
       ! call real solver
-      call cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,bopt1=bopt1,bopt2=bopt2,&
+      call cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,excit,bopt1=bopt1,bopt2=bopt2,&
          & t1=t1,t2=t2,iajb=iajb,frag=frag,mol=mol)
 
       call tensor_deassoc(fock)
@@ -151,7 +154,8 @@ contains
    !> for CC Jacobian eigenvalue problem to get excitation energies.
    !> \author Kasper Kristensen, Pablo Baudin
    !> \date June 2015
-   subroutine cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,bopt1,bopt2,t1,t2,iajb,frag,mol)
+   subroutine cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,excit, &
+         & bopt1,bopt2,t1,t2,iajb,frag,mol)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -159,11 +163,13 @@ contains
       integer,intent(in) :: nb,no,nv
       !> Fock matrix in AO basis
       type(tensor), intent(in) :: fock
-      !> LS item structure
-      type(lsitem), intent(inout) :: MyLsItem
       !> Occupied and virtual MO coefficients
       !> (in practice these are intent(in))
       type(tensor), intent(in) :: Co_l, Cv_l
+      !> LS item structure
+      type(lsitem), intent(inout) :: MyLsItem
+      !> converged excitation energies (output)
+      real(realk), intent(inout), pointer :: excit(:)
       !> optimized excitation vectors in output
       type(tensor),intent(inout), pointer, optional :: bopt1(:), bopt2(:)
       !> Singles and doubles amplitudes
@@ -379,6 +385,10 @@ contains
             & eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles,pl+1,iter,non_linear,t1,t2,iajb, &
             & b1,b2,bopt1,bopt2,b1_prev,singlescomp)
       end if
+      ! copy converged excitation energies to output array
+      call mem_alloc(excit,nexc)
+      excit = eival(1:nexc)
+
 
 
       ! LOFEX ONLY (finalization)
@@ -386,7 +396,7 @@ contains
       if (DECinfo%do_lofex) then
          ! compute overlap of optimized vector with CCS/TDHF vector for lofex
          ! and set reference excitation energy (or optimized for next iter)
-         DECinfo%lofex%exci = eival(1)
+         DECinfo%lofex%exci = excit(1)
          call mem_alloc(dummy,nexc)
          call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),dummy,Uo,Uv,Co,Cv, &
             & read_file,job=1,frag=frag)
@@ -414,16 +424,16 @@ contains
          ! MODIFY FOR NEW MODEL
          select case(ccmodel)
          case(MODEL_RICCS,MODEL_RICC2)
-            call print_cc_excit(ccmodel,nexc,eival(1:nexc))
+            call print_cc_excit(ccmodel,nexc,excit)
          case default
-            call print_cc_excit(ccmodel,nexc,eival(1:nexc),singlescomp=singlescomp(1:nexc))
+            call print_cc_excit(ccmodel,nexc,excit,singlescomp=singlescomp(1:nexc))
          end select
       end if
 
 
       if (DECinfo%lofex%save_ao_vectors) then
          ! write CC vector in AO basis for LoFEx
-         call lofex_write_cc_vector_ao(bopt1(1:nexc),nexc,ccmodel,eival(1:nexc),nb,Co,Cv,frag,mol)
+         call lofex_write_cc_vector_ao(bopt1(1:nexc),nexc,ccmodel,excit,nb,Co,Cv,frag,mol)
       end if
 
 
@@ -433,11 +443,10 @@ contains
       if (use_doubles) call ccsolver_trafo_basis(Uo,Uv,t2,.false.)
       if (use_doubles) call ccsolver_trafo_basis3(Uo,Uv,iajb,.false.)
 
-      if (DECinfo%ccresp%save_vectors) then
-         do i=1,nexc
-            call ccsolver_trafo_basis(Uo,Uv,bopt1(i),.false.)
-         end do
-      end if
+      do i=1,nexc
+         call ccsolver_trafo_basis(Uo,Uv,bopt1(i),.false.)
+         if (use_doubles) call ccsolver_trafo_basis(Uo,Uv,bopt2(i),.false.)
+      end do
       call tensor_free(Uo)
       call tensor_free(Uv)
 
@@ -445,7 +454,7 @@ contains
       ! write singles eigenvectors to disk for restart
       ! ----------------------------------------------
       if (DECinfo%ccresp%save_vectors) then
-         call cc_write_singles_vector(bopt1(1:nexc),nexc,eival(1:nexc),frag,mol)
+         call cc_write_singles_vector(bopt1(1:nexc),nexc,excit,frag,mol)
       end if
 
 

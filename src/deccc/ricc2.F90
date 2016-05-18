@@ -29,10 +29,13 @@ module ricc2_module
    use lstiming
    use files
    use IntegralInterfaceMOD
+   use background_buffer_module
 
    ! local to deccc directory
    use dec_fragment_utils
    use cc_tools_module
+   use dec_tools_module
+   use crop_tools_module
 
    ! temporary modules
    use matrix_module, only: matrix
@@ -1071,7 +1074,7 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
    real(realk), pointer :: interQ(:), w1(:), w2(:)
    integer :: w1size, w2size
    integer :: i,j,a,b,ii,jj,aa
-   integer :: bd, bdim, bend, bsta, ibat, nbat, bmax
+   integer :: bd, bdim, bsta, ibat, nbat, bmax
    real(realk) :: div
    logical :: dbg, dbg2, create_VPQ
    real(realk) :: factor, free_mem, mem
@@ -1236,7 +1239,6 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
    batch_beta: do ibat=1,nbat
 
       if (ibat==nbat) bd = nb - bdim*(nbat-1) ! dimension of last batch
-      bend = bsta + bd - 1
 
       ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
       call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[1,3,2],0.0e0_realk,w1)
@@ -1591,10 +1593,11 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
 
 end subroutine get_riccs_transfo
 
+
 !> \brief  Calculate transition moments and oscilator strength.
 !> \author Pablo Baudin
 !> \date   May 2016
-subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,Co,Cv,lsit)
+subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_l,lsit)
 
    implicit none
 
@@ -1608,38 +1611,94 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,Co,Cv,lsit)
    integer, intent(in) :: nexc
    !> the singles amplitudes
    type(tensor), intent(inout) :: t1, l1(nexc)
+   !> excitation energies
+   real(realk), intent(in) :: excit(nexc)
+   !> Fock matrix in AO basis
+   type(tensor), intent(in) :: fock
    !> canonical MO coefficients
-   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+   type(tensor), intent(in) :: Co_l, Cv_l
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
 
    !> local variables
-   real(realk), pointer :: diplen(:,:,:)
-   real(realk), pointer :: dens(:,:)
+   type(tensor) :: xv, yo, Co, Cv, Uo, Uv
+   type(tensor) :: t1fock, foo, fvv, fov, fvo
+   real(realk), pointer :: eocc(:), evir(:)
+   logical :: local, bg
+   integer(tensor_standard_int) :: type1
+
+   real(realk), pointer :: diplen_ao(:,:,:), diplen_mo(:,:,:)
+   real(realk), pointer :: dens(:,:), CMO(:,:)
    real(realk), pointer :: rmom(:,:), lmom(:,:), strength(:)
-   integer :: i,j,iexc, output
+   integer :: i,j,ii,aa, iexc, output, nMO
    real(realk), external :: ddot
 
+   ! Background buffering and local argument
+   bg = mem_is_background_buf_init()
+   local = set_default_local_argument()
    output = DECinfo%output
+
+   ! Move to pseudo-canonical basis and get orbital energies
+   ! -------------------------------------------------------
+   type1=tensor_get_type(t1)
+   call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='osc_Uo' )
+   call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='osc_Uv' )
+   ! create transformation matrices and get the basis
+   call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='osc_Co' )
+   call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='osc_Cv' )
+   ! get the fock matrix blocks
+   call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='osc_foo' )
+   call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='osc_fvv' )
+   call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='osc_fvo' )
+   call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='osc_fov' )
+
+   call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
+
+   ! get orbital energies
+   call mem_alloc(eocc,no)
+   call mem_alloc(evir,nv)
+   do ii = 1, no; eocc(ii) = tensor_get_elm(foo,[ii,ii]); enddo
+   do aa = 1, nv; evir(aa) = tensor_get_elm(fvv,[aa,aa]); enddo
+   call tensor_free(foo)
+   call tensor_free(fvv)
+   call tensor_free(fov)
+   call tensor_free(fvo)
+
+
+   ! get dipole length integrals in MO-basis
+   ! ---------------------------------------
+   nMO = no + nv
+   call mem_alloc(diplen_ao,nb,nb,3)
+   call mem_alloc(diplen_mo,nMO,nMO,3)
+   call mem_alloc(CMO,nb,nMO)
+   call tensor_convert(Co,CMO(:,1:no))
+   call tensor_convert(Cv,CMO(:,no+1:nMO))
+   call ii_get_integral_full(output,6,lsit%setting,diplen_ao,nb,3,'DIPLEN ')
+   do i=1,3
+      call dec_simple_basis_transform1(nb,nMO,CMO,diplen_ao(:,:,i),diplen_mo(:,:,i))
+   end do
+   call mem_dealloc(CMO)
+   call mem_dealloc(diplen_ao)
+
    call mem_alloc(dens,nb,nb)
    call mem_alloc(rmom,nexc,3)
    call mem_alloc(lmom,nexc,3)
    call mem_alloc(strength,nexc)
-   call mem_alloc(diplen,nb,nb,3)
-   diplen = 0.0_realk
    rmom = 0.0_realk
    lmom = 0.0_realk
    dens = 0.0_realk
-   do i=1,nb
-      do j=1,nb
-         dens(i,j) = 1.0_realk
-      end do
+
+   ! get T1-transformed quantities
+   ! -----------------------------
+   call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
+   do iexc=1,nexc
+      call ccsolver_trafo_basis(Uo,Uv,l1(iexc),.true.)
    end do
-
-
-   ! get dipole length integrals
-   ! ---------------------------
-   call ii_get_integral_full(output,6,lsit%setting,diplen,nb,3,'DIPLEN ')
+   call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_osc')
+   call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_osc')
+   call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_osc')
+   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
+   call tensor_free(t1fock) ! not needed here
 
 
    ! loop over each transition
@@ -1660,12 +1719,12 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,Co,Cv,lsit)
 
       ! get xi density matrix from left eigenvectors
       ! --------------------------------------------
-      !call get_ricc2_xi_density_matrix(dens_xi_l,t1,l1(iexc))
+      call get_ricc2_xi_density_matrix(nb,no,nv,dens,t1,l1(iexc),Co,Cv,xv,yo,eocc,evir,excit(iexc),lsit)
 
       ! get right transition moments
       ! ----------------------------
       do i=1,3
-         rmom(iexc,i) = ddot(nb*nb,dens,1,diplen(:,:,i),1)
+         rmom(iexc,i) = ddot(nb*nb,dens,1,diplen_mo(:,:,i),1)
       end do
 
       ! get oscillator strength
@@ -1683,13 +1742,82 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,Co,Cv,lsit)
    end do
    write(output,'(2X/)') 
 
+
+   ! transform back to original basis and free
+   ! -----------------------------------------
+   call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
+   do iexc=1,nexc
+      call ccsolver_trafo_basis(Uo,Uv,l1(iexc),.false.)
+   end do
+   call mem_dealloc(eocc)
+   call mem_dealloc(evir)
+   call tensor_free(Uo)
+   call tensor_free(Uv)
+   call tensor_free(Co)
+   call tensor_free(Cv)
+   call tensor_free(xv)
+   call tensor_free(yo)
    call mem_dealloc(rmom)
    call mem_dealloc(lmom)
    call mem_dealloc(strength)
-   call mem_dealloc(diplen)
+   call mem_dealloc(diplen_mo)
    call mem_dealloc(dens)
 
 end subroutine get_ricc2_oscillator_strength
+
+
+!> \brief  Calculate one-particle ricc2 density matrices for first order properties
+!          [denoted with xi super-script in J. Chem. Phys. 117. 6939 (2002)]
+!> \Author Pablo Baudin
+!> \Date   May 2016
+subroutine get_ricc2_xi_density_matrix(nb,no,nv,dens,t1,b1,Co,Cv,xv,yo,eocc,evir,excit,lsit)
+
+   implicit none
+
+   !> orbital dimensions
+   integer, intent(in) :: nb, no, nv
+   !> one-particle (xi) density matrix
+   real(realk), intent(inout) :: dens(nb,nb)
+   !> singles amplitudes 
+   type(tensor), intent(in) :: t1, b1
+   !> orbital coef. matrices
+   type(tensor), intent(in) :: xv, yo, Co, Cv
+   !> orbital energies
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   !> current excitation energy
+   real(realk), intent(in) :: excit
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   !! Get b1 transformation matrices
+   !! ------------------------------
+   !call get_b1_transformation_matrices_left(nb,no,nv,b1,xv,yo,xbo,ybv)
+     
+   !! Get three center integrals in MO basis 
+   !! --------------------------------------
+   !call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,.true.,lsit,.false.)
+     
+   !call get_b1_ricc2_integrals_left(nx,nb,nm,no,nv,Bbar1,Bbar2,Cv,ybv,Co,xbo,lsit)
+     
+   !! get t1 transformed fock matrix
+   !! ------------------------------
+   !call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov,w1,w2)
+     
+   !! get ground states doubles amplitudes
+   !! ------------------------------------
+   !call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,evir, &
+   !   & w1,w2,job=1,t1,twocme=.false.)
+     
+   !! get left excitation doubles amplitudes
+   !! --------------------------------------
+   !call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,evir, &
+   !   & w1,w2,job=5,t1,b1,Bov,Bbar2,Bbar1,excit)
+
+   ! get density matrix
+   ! -----------------
+
+
+end subroutine get_ricc2_xi_density_matrix
 
 
 !> \brief  Wrapper to three center integral routine for ricc2 integrals
@@ -2307,9 +2435,9 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
 
    !> local variables
    !  ---------------
-   real(realk) :: exc, ec1, ec2, div, extra, factor
+   real(realk) :: div, extra, factor
    integer :: i,j,a,b,ii,jj,kk, bd, p
-   integer :: nbat, ibat, bsta, bend, pos1, pos2
+   integer :: nbat, ibat, bsta, pos1, pos2
    integer :: funit
    logical :: master
    character(25) :: filen
@@ -2319,11 +2447,6 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
 #ifdef VAR_MPI
    master = (infpar%lg_mynum == infpar%master)
 #endif
-   ec1 = 0.0E0_realk
-   ec2 = 0.0E0_realk
-   exc = 0.0E0_realk
-   if (present(excit)) exc = excit
-
 
    ! Sanity checks
    ! -------------
@@ -2356,106 +2479,15 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
    nbat=(no-1)/bdim + 1 ! number of batches
    bd = bdim ! batch dimension
    bsta = 1  ! starting index in full space
+   if (job==2) ecorr = 0.0e0_realk
    BatchI: do ibat=1,nbat
 
       if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimenstion of last batch
-      bend = bsta + bd - 1
 
       ! Calculate relevant integrals depending on job
       ! ---------------------------------------------
-      select case (job)
-      case(1,2,3)
-         ! Get T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
-         pos1 = 1+(bsta-1)*nbx*nv
-         !
-         ! w1[a,I;b,j] <= Bvo[Q;a,I]^T Bvo[Q;b,j]
-         call dgemm('t','n',nv*bd,nv*no,nbx,1.0e0_realk,Bvo(pos1),nbx,Bvo,nbx,0.0e0_realk,w1,nv*bd)
-
-      case(4)
-         ! Calculate B1-transformed integrals for B2 vector (right-transfo)
-         pos1 = 1+(bsta-1)*nx*nv
-         call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bbar1(pos1),nx,Bvo,nx,0.0e0_realk,w1,nv*bd)
-         call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bbar2(pos1),nx,Bvo,nx,1.0e0_realk,w1,nv*bd)
-         call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(pos1),nx,Bbar1,nx,1.0e0_realk,w1,nv*bd)
-         call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(pos1),nx,Bbar2,nx,1.0e0_realk,w1,nv*bd)
-
-      case(5)
-         ! Calculate B1-transformed integrals for B2 vector (left-transfo)
-         call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bbar1(bsta),nx,Bov,nx,0.0e0_realk,w1,bd*nv)
-         call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bbar2(bsta),nx,Bov,nx,1.0e0_realk,w1,bd*nv)
-         call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(bsta),nx,Bbar1,nx,1.0e0_realk,w1,bd*nv)
-         call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(bsta),nx,Bbar2,nx,1.0e0_realk,w1,bd*nv)
-
-      case(6)
-         ! Get integral g_iajb = sum_Q B^Q_ia B^Q_jb for ground state multipliers
-         !
-         ! w1[I,a;j,b] <= Bvo[Q;I,a]^T Bvo[Q;j,b]
-         call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(bsta),nx,Bov,nbx,0.0e0_realk,w1,bd*nv)
-
-      case default
-         call lsquit("get_Yinter_and_I_contribution: wrong job input",DECinfo%output)
-      end select
-
-
-      extra = 0.0e0_realk
-      factor = 1.0e0_realk
-      ! Get doubles amplitudes or excitation vector (in w2)
-      ! ---------------------------------------------------
-      !
-      ! w2[a,I,b,j] <= (2 w1[a,I,b,j] - w1[a,j,b,I])/(eo[I] - ev[a] + eo[j] - ev[b] + (exc))
-      do j=1,no
-         do b=1,nv
-            do i=1,bd
-               do a=1,nv
-
-
-                  ! Fock matrix contributions for left-transformation
-                  ! -------------------------------------------------
-                  pos1 = i + bsta - 1
-
-                  select case(job)
-                  case(1,2,3,4)
-                     ii = a + (i-1)*nv + (b-1)*nv*bd + (j-1)*nv*bd*nv
-                     jj = b + (i-1)*nv + (a-1)*nv*bd + (j-1)*nv*bd*nv
-
-                  case(5)
-                     extra = 2.0E0_realk*b1(pos1,a)*fov(j,b) - b1(pos1,b)*fov(j,a) &
-                         & + 2.0E0_realk*b1(j,b)*fov(pos1,a) - b1(j,a)*fov(pos1,b)
-                     ii = i + (a-1)*bd + (j-1)*bd*nv + (b-1)*bd*nv*no 
-                     jj = i + (b-1)*bd + (j-1)*bd*nv + (a-1)*bd*nv*no 
-
-                  case(6)
-                     factor = 2.0e0_realk
-                     ii = i + (a-1)*bd + (j-1)*bd*nv + (b-1)*bd*nv*no 
-                     jj = i + (b-1)*bd + (j-1)*bd*nv + (a-1)*bd*nv*no 
-
-                  end select
-
-                  kk = a + (i-1)*nv + (b-1)*nv*bd + (j-1)*nv*bd*nv
-                  div = eocc(pos1) - evir(a) + eocc(j) - evir(b) + exc
-
-
-                  ! Main doubles vector
-                  ! -------------------
-                  w2(kk) = factor*(2.0E0_realk*w1(ii) - w1(jj) + extra)/div
-
-
-                  ! Correlation energy (very expensive)
-                  ! -----------------------------------
-                  if (job==2) then
-                     do p=1,nx
-                        pos1 = p + (i+bsta-2)*nx + (a-1)*nx*no
-                        pos2 = p + (j-1)*nx + (b-1)*nx*no
-                        ec1 = ec1 + (2.0E0_realk*t1(i+bsta-1,a)*t1(j,b) - &
-                           & t1(i+bsta-1,b)*t1(j,a))*Bov(pos1)*Bov(pos2)
-                        ec2 = ec2 + w2(ii)*Bov(pos1)*Bov(pos2)
-                     end do
-                  end if
-
-               end do
-            end do
-         end do
-      end do
+      call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,evir, &
+         & w1,w2,job,ecorr,t1,b1,Bov,Bbar2,Bbar1,excit)
 
 
       ! Calculate Y-intermediates and store on disk
@@ -2503,14 +2535,188 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
          call time_start_phase(PHASE_COMM)
          call lsmpi_reduction(Yinter%p%p,nx*nv*no,infpar%master,infpar%lg_comm)
          call lsmpi_reduction(vector%p%p,nv*no,infpar%master,infpar%lg_comm)
-         if (job==2) call lsmpi_reduction(ec2,infpar%master,infpar%lg_comm)
+         if (job==2) call lsmpi_reduction(ecorr,infpar%master,infpar%lg_comm)
          call time_start_phase(PHASE_WORK)
       end if
 #endif
 
-   if (master.and.(job==2)) ecorr = ec1 + ec2
 
 end subroutine get_Yinter_and_I_contribution
+
+
+!> \brief  Calculate RI-CC2 doubles amplitudes (not necessarily ground state)
+!> \author Pablo Baudin
+!> \date   May 2016
+
+! possibilities:
+! --------------
+!   job=1: called from residual to get Yintermediates I part 
+!   job=2: like job=1 plus correlation energy
+!   job=3: called from linear response to get I.1 part (from t2)
+!   job=4: called from linear response to get I.2 part (from b2) and Yinter
+!   job=5: Same as 4 but for left transformation (I part is done outside)
+!   job=6: Calculate Yinter for ground state multiplier's RHS
+!
+! When called for left-transformation with job=1,3, fov contains trial vector 
+! and is contracted with doubles GS amplitudes to form Cinter in vector array
+!
+! Memory requirment for working arrays:
+!   w1size = max(nv*bdim*nv*no, nv*no*nx, no*nv)
+!   w2size = max(nv*bdim*nv*no)
+subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,evir, &
+      & w1,w2,job,ecorr,t1,b1,Bov,Bbar2,Bbar1,excit,twocme)
+
+   implicit none
+
+   !> orbital dimentions
+   integer, intent(in) :: nx, nb, no, nv, nbx, bd, bsta
+   !> 3-center MO integral (virtual, occupied)
+   real(realk), intent(in) :: Bvo(nbx*nv*no)
+   !> T1/B1 transformed fock matrix
+   real(realk), intent(in) :: fov(no,nv)
+   !> orbital energies
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   !> working array for integrals
+   real(realk), intent(inout) :: w1(:) 
+   !> working array, return doubles amplitudes
+   real(realk), intent(inout) :: w2(:)
+   !> what kind of job is it (see above):
+   integer, intent(in) :: job
+
+   !> correlation energy
+   real(realk), intent(inout), optional :: ecorr
+   !> singles amplitudes (ground state)
+   real(realk), intent(in), optional :: t1(no,nv)
+   !> singles amplitudes (transition)
+   real(realk), intent(in), optional :: b1(no,nv)
+   !> 3-center MO integral (virtual, occupied)
+   real(realk), intent(in), optional :: Bov(nx*no*nv)
+   real(realk), intent(in), optional :: Bbar1(nx*nv*no)
+   real(realk), intent(in), optional :: Bbar2(nx*nv*no)
+   !> guess excitation energy
+   real(realk), intent(in), optional :: excit
+   !> calculate 2*coulomb - exchange contributions
+   logical, intent(in), optional :: twocme
+
+   !> local variables
+   !  ---------------
+   real(realk) :: exc, ec1, ec2, div, extra, factor
+   integer :: i,j,a,b,ii,jj,kk, p
+   integer :: nbat, ibat, pos1, pos2
+   integer :: funit
+   logical :: master, do_twocme
+   character(25) :: filen
+
+   ec1 = 0.0E0_realk
+   ec2 = 0.0E0_realk
+   exc = 0.0E0_realk
+   if (present(excit)) exc = excit
+
+   select case (job)
+   case(1,2,3)
+      ! Get T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
+      pos1 = 1+(bsta-1)*nbx*nv
+      !
+      ! w1[a,I;b,j] <= Bvo[Q;a,I]^T Bvo[Q;b,j]
+      call dgemm('t','n',nv*bd,nv*no,nbx,1.0e0_realk,Bvo(pos1),nbx,Bvo,nbx,0.0e0_realk,w1,nv*bd)
+
+   case(4)
+      ! Calculate B1-transformed integrals for B2 vector (right-transfo)
+      pos1 = 1+(bsta-1)*nx*nv
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bbar1(pos1),nx,Bvo,nx,0.0e0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bbar2(pos1),nx,Bvo,nx,1.0e0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(pos1),nx,Bbar1,nx,1.0e0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(pos1),nx,Bbar2,nx,1.0e0_realk,w1,nv*bd)
+
+   case(5)
+      ! Calculate B1-transformed integrals for B2 vector (left-transfo)
+      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bbar1(bsta),nx,Bov,nx,0.0e0_realk,w1,bd*nv)
+      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bbar2(bsta),nx,Bov,nx,1.0e0_realk,w1,bd*nv)
+      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(bsta),nx,Bbar1,nx,1.0e0_realk,w1,bd*nv)
+      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(bsta),nx,Bbar2,nx,1.0e0_realk,w1,bd*nv)
+
+   case(6)
+      ! Get integral g_iajb = sum_Q B^Q_ia B^Q_jb for ground state multipliers
+      !
+      ! w1[I,a;j,b] <= Bvo[Q;I,a]^T Bvo[Q;j,b]
+      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(bsta),nx,Bov,nbx,0.0e0_realk,w1,bd*nv)
+
+   case default
+      call lsquit("get_batched_doubles_amplitudes: wrong job input",DECinfo%output)
+   end select
+
+
+   ! calculate 2*coulomb - exchange contribution by default
+   do_twocme = .true.
+   if (present(twocme)) do_twocme = twocme
+
+   extra = 0.0e0_realk
+   factor = 1.0e0_realk
+   ! Get doubles amplitudes or excitation vector (in w2)
+   ! ---------------------------------------------------
+   !
+   ! w2[a,I,b,j] <= (2 w1[a,I,b,j] - w1[a,j,b,I])/(eo[I] - ev[a] + eo[j] - ev[b] + (exc))
+   do j=1,no
+      do b=1,nv
+         do i=1,bd
+            do a=1,nv
+
+
+               ! Fock matrix contributions for left-transformation
+               ! -------------------------------------------------
+               pos1 = i + bsta - 1
+
+               select case(job)
+               case(1,2,3,4)
+                  ii = a + (i-1)*nv + (b-1)*nv*bd + (j-1)*nv*bd*nv
+                  jj = b + (i-1)*nv + (a-1)*nv*bd + (j-1)*nv*bd*nv
+
+               case(5)
+                  extra = 2.0E0_realk*b1(pos1,a)*fov(j,b) - b1(pos1,b)*fov(j,a) &
+                     & + 2.0E0_realk*b1(j,b)*fov(pos1,a) - b1(j,a)*fov(pos1,b)
+                  ii = i + (a-1)*bd + (j-1)*bd*nv + (b-1)*bd*nv*no 
+                  jj = i + (b-1)*bd + (j-1)*bd*nv + (a-1)*bd*nv*no 
+
+               case(6)
+                  factor = 2.0e0_realk
+                  ii = i + (a-1)*bd + (j-1)*bd*nv + (b-1)*bd*nv*no 
+                  jj = i + (b-1)*bd + (j-1)*bd*nv + (a-1)*bd*nv*no 
+
+               end select
+
+               kk = a + (i-1)*nv + (b-1)*nv*bd + (j-1)*nv*bd*nv
+               div = eocc(pos1) - evir(a) + eocc(j) - evir(b) + exc
+
+
+               ! Main doubles vector
+               ! -------------------
+               if (do_twocme) then
+                  w2(kk) = factor*(2.0E0_realk*w1(ii) - w1(jj) + extra)/div
+               else
+                  w2(kk) = factor*(w1(ii) + extra)/div
+               end if
+
+
+               ! Correlation energy (very expensive)
+               ! -----------------------------------
+               if (job==2) then
+                  do p=1,nx
+                     pos1 = p + (i+bsta-2)*nx + (a-1)*nx*no
+                     pos2 = p + (j-1)*nx + (b-1)*nx*no
+                     ec1 = ec1 + (2.0E0_realk*t1(i+bsta-1,a)*t1(j,b) - &
+                        & t1(i+bsta-1,b)*t1(j,a))*Bov(pos1)*Bov(pos2)
+                     ec2 = ec2 + w2(ii)*Bov(pos1)*Bov(pos2)
+                  end do
+               end if
+
+            end do
+         end do
+      end do
+   end do
+
+   if (job==2) ecorr = ecorr + ec1 + ec2
+
+end subroutine get_batched_doubles_amplitudes
 
 
 !> \brief  Calculate J and G contributions to RI-CC2 residual/linear trans. vector
@@ -2553,7 +2759,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
 
    logical :: create_VPQ
    real(realk), pointer :: VPQ(:), Bxa(:)
-   integer :: nbat, bsta, bend, ibat, bd, pos, bdim
+   integer :: nbat, bsta, ibat, bd, pos, bdim
    integer :: bmax, w1size, w2size
    real(realk) :: factor, free_mem, mem
 
@@ -2598,7 +2804,6 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
    batch_beta: do ibat=1,nbat
 
       if (ibat==nbat) bd = nb - bdim*(nbat-1) ! dimension of last batch
-      bend = bsta + bd - 1
 
       ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
       call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[1,3,2],0.0e0_realk,w1)
