@@ -367,23 +367,22 @@ contains
       if(DECinfo%CCexci) then
          call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,excit, &
             & bopt1=bopt1,bopt2=bopt2,t1=t1f,t2=t2f,aibj=VOVO,frag=frag,mol=mol)
-      end if
 
-
-      ! free
-      if (associated(bopt1)) then
-         do i=1,size(bopt1)
-            call tensor_free(bopt1(i))
-         end do
-         call mem_dealloc(bopt1)
+         ! free
+         if (associated(bopt1)) then
+            do i=1,size(bopt1)
+               call tensor_free(bopt1(i))
+            end do
+            call mem_dealloc(bopt1)
+         end if
+         if (associated(bopt2)) then
+            do i=1,size(bopt2)
+               call tensor_free(bopt2(i))
+            end do
+            call mem_dealloc(bopt2)
+         end if
+         call mem_dealloc(excit)
       end if
-      if (associated(bopt2)) then
-         do i=1,size(bopt2)
-            call tensor_free(bopt2(i))
-         end do
-         call mem_dealloc(bopt2)
-      end if
-      call mem_dealloc(excit)
 
    end subroutine ccsolver_job
 
