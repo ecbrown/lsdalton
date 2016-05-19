@@ -316,6 +316,7 @@ contains
             end do
             call mem_dealloc(bopt1)
          end if
+         call mem_dealloc(excit)
          return
       end if
 

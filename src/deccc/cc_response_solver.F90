@@ -447,8 +447,6 @@ contains
          call ccsolver_trafo_basis(Uo,Uv,bopt1(i),.false.)
          if (use_doubles) call ccsolver_trafo_basis(Uo,Uv,bopt2(i),.false.)
       end do
-      call tensor_free(Uo)
-      call tensor_free(Uv)
 
 
       ! write singles eigenvectors to disk for restart
@@ -476,6 +474,8 @@ contains
       call mem_dealloc(singlescomp)
       call tensor_free(Co)
       call tensor_free(Cv)
+      call tensor_free(Uo)
+      call tensor_free(Uv)
       if (use_t1) then
          call tensor_free(xv)
          call tensor_free(yo)
@@ -1831,6 +1831,7 @@ contains
                   &Reading starting guess vectors failed, dimensions don't match"
                read_file = .false.
                call lsclose(funit,'KEEP')
+               call mem_dealloc(vector)
                return
             end if 
 
