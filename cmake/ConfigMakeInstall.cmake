@@ -8,7 +8,12 @@ install(
     )
 
 if(NOT ENABLE_CHEMSHELL)
-    foreach(_executable lsdalton.x lslib_tester.x)
+    set(Executables lsdalton.x)
+    if (ENABLE_LSLIB)
+        set(Executables ${Executables} lslib_tester.x)
+    endif()
+
+    foreach(_executable ${Executables})
         install(
             TARGETS ${_executable}
             DESTINATION ${INSTALL_DIRECTORY}

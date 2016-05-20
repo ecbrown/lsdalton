@@ -27,6 +27,7 @@ use files
   use MemoryLeakToolMod
   use BUILDAOBATCH
   use lstiming
+  use tensor_interface_module, only: tensor, tensor_convert
 
   !  DEC DEPENDENCIES (within deccc directory)   
   !  *****************************************
@@ -143,7 +144,7 @@ contains
     logical :: MemoryReduced,AlphaCDAlloced,AlphaCD_Deallocate
     logical(kind=ls_mpik) :: TransferCompleted
     logical :: NotMatSet,file_exists,PerformCalc,TensorTiling3C
-    real(realk),pointer :: Amat(:,:),Bmat(:,:)
+    real(realk),pointer :: Amat(:,:),Bmat(:,:),oofock(:,:),vvfock(:,:)
     character :: intspec(5)
     PerformCalc = .TRUE.
     if(MyMolecule%mem_distributed)then
@@ -290,10 +291,10 @@ contains
        intspec(4) = 'C' !Coulomb Operator
        intspec(5) = 'C' !Coulomb Operator
        call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
-            & FORCEPRINT,wakeslaves,MyMolecule%Cv%elm2,nvirt,&
-            & MyMolecule%Co%elm2(:,offset+1:offset+nocc),nocc,mynum,numnodes,&
-            & Calpha,NBA,ABdecomp,ABdecompCreate,intspec,.FALSE.,&
-            & TensorTiling3C)
+            & FORCEPRINT,wakeslaves,MyMolecule%Cv%p%p,nvirt,&
+            !& MyMolecule%Co%elm2(:,offset+1:offset+nocc),nocc,mynum,numnodes,&
+            & MyMolecule%Co%p%p(1+offset*nbasis:(offset+nocc-1)*nbasis),nocc,mynum,numnodes,&
+            & Calpha,NBA,ABdecomp,ABdecompCreate,intspec,.FALSE.,TensorTiling3C)
        !    PRINT*,'Build_CalphaMO2  nbasis,nAux,nvirt,nocc,NBA',NBA
        !    WRITE(6,*)'Final Calph2(NBA=',NBA,',nvirt=',nvirt,',nocc=',nocc,')'
        !    WRITE(6,*)'Print Subset Final Calph2(NBA=',NBA,',1:4)  MYNUM',MYNUM
@@ -302,65 +303,116 @@ contains
        
        call mem_alloc(EpsOcc,nocc)
        call mem_leaktool_alloc(EpsOcc,LT_Eps)
+       call mem_alloc(oofock,noccfull,noccfull)
+       call tensor_convert(MyMolecule%oofock,oofock)
        !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
-       !$OMP SHARED(nocc,MyMolecule,EpsOcc,offset)
+       !$OMP SHARED(nocc,oofock,EpsOcc,offset)
        do I=1,nocc
-          EpsOcc(I) = MyMolecule%oofock%elm2(I+offset,I+offset)
+          EpsOcc(I) = oofock(I+offset,I+offset)
        enddo
        !$OMP END PARALLEL DO
+       call mem_dealloc(oofock)
        call mem_alloc(EpsVirt,nvirt)
        call mem_leaktool_alloc(EpsVirt,LT_Eps)
+       call mem_alloc(vvfock,nvirt,nvirt)
+       call tensor_convert(MyMolecule%vvfock,vvfock)
        !$OMP PARALLEL DO DEFAULT(none) PRIVATE(A) &
-       !$OMP SHARED(nvirt,MyMolecule,EpsVirt)
+       !$OMP SHARED(nvirt,vvfock,EpsVirt)
        do A=1,nvirt
-          EpsVirt(A) = MyMolecule%vvfock%elm2(A,A)
+          EpsVirt(A) = vvfock(A,A)
        enddo
        !$OMP END PARALLEL DO
+       call mem_dealloc(vvfock)
        
        IF(Wakeslaves)THEN
 #ifdef VAR_MPI
           NotMatSet = .TRUE.
           call mem_alloc(Amat,nvirt,nvirt)
           call mem_alloc(Bmat,nvirt,nvirt)
-          do J=noccJstart,nocc
-             do I=1,nocc
-                epsIJ = EpsOcc(I) + EpsOcc(J)
-                IF(NBA.GT.0)THEN 
-                   !A(nvirt,nvirt)
-                   CALL CalcAmat(nocc,nvirt,NBA,Calpha,Amat,I,J)
-                   CALL CalcBmat(nvirt,EpsIJ,EpsVirt,Amat,Bmat)
-                ELSE
-                   IF(NotMatSet)THEN
-                      NotMatSet = .FALSE.
-                      call ls_dzero(Amat,nvirt*nvirt) 
-                      call ls_dzero(Bmat,nvirt*nvirt) 
+          IF(DECinfo%ccmodel.EQ.MODEL_SOSRIMP2)THEN
+             ! SOS-RI-MP2
+             do J=noccJstart,nocc
+                do I=1,nocc
+                   epsIJ = EpsOcc(I) + EpsOcc(J)
+                   IF(NBA.GT.0)THEN 
+                      !A(nvirt,nvirt) = g(A,I,B,J) for given I,J
+                      CALL CalcAmat(nocc,nvirt,NBA,Calpha,Amat,I,J)
+                      !B(nvirt,nvirt) = 2*A(nvirt,nvirt)/(epsilon_aibj)
+                      CALL CalcBmatSOS(nvirt,EpsIJ,EpsVirt,Amat,Bmat)
+                   ELSE
+                      IF(NotMatSet)THEN
+                         NotMatSet = .FALSE.
+                         call ls_dzero(Amat,nvirt*nvirt) 
+                         call ls_dzero(Bmat,nvirt*nvirt) 
+                      ENDIF
                    ENDIF
-                ENDIF
-                !The barrier is mostly here to detect the time spent 
-                !waiting vs the time spent in communication. 
-                CALL LS_GETTIM(CPU1,WALL1)
-                call lsmpi_barrier(comm)
-                CALL LS_GETTIM(CPU2,WALL2)
-                CPU_MPIWAIT = CPU_MPIWAIT + (CPU2-CPU1)
-                WALL_MPIWAIT = WALL_MPIWAIT + (WALL2-WALL1)
-                !Reduce A,B
-                call lsmpi_reduction(Amat,nvirt,nvirt,infpar%master,comm)
-                call lsmpi_reduction(Bmat,nvirt,nvirt,infpar%master,comm)
-                CALL LS_GETTIM(CPU1,WALL1)
-                CPU_MPICOMM = CPU_MPICOMM + (CPU1-CPU2)
-                WALL_MPICOMM = WALL_MPICOMM + (WALL1-WALL2)             
-                IF(master)THEN
-                   call MP2_EnergyContribution(nvirt,Amat,Bmat,rimp2_energy)
-                ENDIF
+                   !The barrier is mostly here to detect the time spent 
+                   !waiting vs the time spent in communication. 
+                   CALL LS_GETTIM(CPU1,WALL1)
+                   call lsmpi_barrier(comm)
+                   CALL LS_GETTIM(CPU2,WALL2)
+                   CPU_MPIWAIT = CPU_MPIWAIT + (CPU2-CPU1)
+                   WALL_MPIWAIT = WALL_MPIWAIT + (WALL2-WALL1)
+                   !Reduce A,B
+                   call lsmpi_reduction(Amat,nvirt,nvirt,infpar%master,comm)
+                   call lsmpi_reduction(Bmat,nvirt,nvirt,infpar%master,comm)
+                   CALL LS_GETTIM(CPU1,WALL1)
+                   CPU_MPICOMM = CPU_MPICOMM + (CPU1-CPU2)
+                   WALL_MPICOMM = WALL_MPICOMM + (WALL1-WALL2)             
+                   IF(master)THEN
+                      call SOSMP2_EnergyContribution(nvirt,Amat,Bmat,rimp2_energy)
+                   ENDIF
+                enddo
+                !Write Restart File 
+                restart_lun = -1  !initialization
+                call lsopen(restart_lun,'FULLRIMP2.restart','UNKNOWN','FORMATTED')
+                rewind restart_lun
+                write(restart_lun,'(I9)') J
+                write(restart_lun,'(F28.16)') rimp2_energy
+                call lsclose(restart_lun,'KEEP')
              enddo
-             !Write Restart File 
-             restart_lun = -1  !initialization
-             call lsopen(restart_lun,'FULLRIMP2.restart','UNKNOWN','FORMATTED')
-             rewind restart_lun
-             write(restart_lun,'(I9)') J
-             write(restart_lun,'(F28.16)') rimp2_energy
-             call lsclose(restart_lun,'KEEP')
-          enddo
+          ELSE
+             !Default RI-MP2
+             do J=noccJstart,nocc
+                do I=1,nocc
+                   epsIJ = EpsOcc(I) + EpsOcc(J)
+                   IF(NBA.GT.0)THEN 
+                      !A(nvirt,nvirt)
+                      CALL CalcAmat(nocc,nvirt,NBA,Calpha,Amat,I,J)
+                      CALL CalcBmat(nvirt,EpsIJ,EpsVirt,Amat,Bmat)
+                   ELSE
+                      IF(NotMatSet)THEN
+                         NotMatSet = .FALSE.
+                         call ls_dzero(Amat,nvirt*nvirt) 
+                         call ls_dzero(Bmat,nvirt*nvirt) 
+                      ENDIF
+                   ENDIF
+                   !The barrier is mostly here to detect the time spent 
+                   !waiting vs the time spent in communication. 
+                   CALL LS_GETTIM(CPU1,WALL1)
+                   call lsmpi_barrier(comm)
+                   CALL LS_GETTIM(CPU2,WALL2)
+                   CPU_MPIWAIT = CPU_MPIWAIT + (CPU2-CPU1)
+                   WALL_MPIWAIT = WALL_MPIWAIT + (WALL2-WALL1)
+                   !Reduce A,B
+                   call lsmpi_reduction(Amat,nvirt,nvirt,infpar%master,comm)
+                   call lsmpi_reduction(Bmat,nvirt,nvirt,infpar%master,comm)
+                   CALL LS_GETTIM(CPU1,WALL1)
+                   CPU_MPICOMM = CPU_MPICOMM + (CPU1-CPU2)
+                   WALL_MPICOMM = WALL_MPICOMM + (WALL1-WALL2)             
+                   IF(master)THEN
+                      call MP2_EnergyContribution(nvirt,Amat,Bmat,rimp2_energy)
+                   ENDIF
+                enddo
+                !Write Restart File 
+                restart_lun = -1  !initialization
+                call lsopen(restart_lun,'FULLRIMP2.restart','UNKNOWN','FORMATTED')
+                rewind restart_lun
+                write(restart_lun,'(I9)') J
+                write(restart_lun,'(F28.16)') rimp2_energy
+                call lsclose(restart_lun,'KEEP')
+             enddo
+          ENDIF
           call mem_dealloc(Amat)
           call mem_dealloc(Bmat)
           !       call mem_dealloc(nbasisauxMPI)
@@ -372,9 +424,18 @@ contains
           ENDIF
 #endif
        ELSE
-          !Energy = sum_{AIBJ} (AI|BJ)_N*[ 2(AI|BJ)_N - (BI|AJ)_N ]/(epsI+epsJ-epsA-epsB)
-          call RIMP2_CalcOwnEnergyContribution(nocc,nvirt,EpsOcc,EpsVirt,&
-               & NBA,Calpha,rimp2_energy)
+          IF(DECinfo%ccmodel.EQ.MODEL_SOSRIMP2)THEN
+             !SOS-RI-MP2
+             !Energy = sum_{AIBJ} (AI|BJ)_N*[ 2(AI|BJ)_N]/(epsI+epsJ-epsA-epsB)
+             call SOSRIMP2_CalcOwnEnergyContribution(nocc,nvirt,EpsOcc,EpsVirt,&
+                  & NBA,Calpha,rimp2_energy)
+
+          ELSE
+             !RI-MP2
+             !Energy = sum_{AIBJ} (AI|BJ)_N*[ 2(AI|BJ)_N - (BI|AJ)_N ]/(epsI+epsJ-epsA-epsB)
+             call RIMP2_CalcOwnEnergyContribution(nocc,nvirt,EpsOcc,EpsVirt,&
+                  & NBA,Calpha,rimp2_energy)
+          ENDIF
           call mem_dealloc(Calpha)              
        ENDIF
        CALL LSTIMER('RIMP2: EnergyCont ',TS2,TE2,LUPRI,FORCEPRINT)
@@ -443,6 +504,24 @@ contains
     !$OMP END PARALLEL DO
   end subroutine CalcBmat
 
+  subroutine CalcBmatSoS(nvirt,EpsIJ,EpsVirt,Amat,Bmat)
+    implicit none
+    integer,intent(in) :: nvirt
+    real(realk),intent(in) :: EpsIJ,Amat(nvirt,nvirt),EpsVirt(nvirt)
+    real(realk),intent(inout) :: Bmat(nvirt,nvirt)
+    !
+    integer :: A,B
+    !permutational symmetry ?
+    !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(NONE) &
+    !$OMP PRIVATE(B,A) SHARED(nvirt,Amat,Bmat,epsIJ,EpsVirt)
+    do B=1,nvirt        
+     do A=1,nvirt
+      Bmat(A,B) =2.0E0_realk*Amat(A,B)/(epsIJ-EpsVirt(A)-EpsVirt(B))
+     enddo
+    enddo
+    !$OMP END PARALLEL DO
+  end subroutine CalcBmatSoS
+
   !FIXME USE A DOT - is that faster?
   subroutine MP2_EnergyContribution(nvirt,Amat,Bmat,rimp2_energy)
     implicit none
@@ -462,6 +541,26 @@ contains
     !$OMP END PARALLEL DO
     rimp2_energy = rimp2_energy + TMP
   end subroutine MP2_EnergyContribution
+
+  !FIXME USE A DOT - is that faster?
+  subroutine SOSMP2_EnergyContribution(nvirt,Amat,Bmat,rimp2_energy)
+    implicit none
+    integer,intent(in) :: nvirt
+    real(realk),intent(in) :: Amat(nvirt*nvirt),Bmat(nvirt*nvirt)
+    real(realk),intent(inout) :: rimp2_energy
+    !
+    integer :: A
+    real(realk) :: TMP
+
+    TMP = 0.0E0_realk
+    !$OMP PARALLEL DO DEFAULT(NONE) &
+    !$OMP PRIVATE(A) REDUCTION(+:TMP) SHARED(nvirt,Amat,Bmat)
+    DO A=1,nvirt*nvirt
+       TMP = TMP + Amat(A)*Bmat(A)      
+    ENDDO
+    !$OMP END PARALLEL DO
+    rimp2_energy = rimp2_energy + DECinfo%SOS_COS*TMP
+  end subroutine SOSMP2_EnergyContribution
 
 ! Calculate canonical MP2 energy
 subroutine RIMP2_CalcOwnEnergyContribution(nocc,nvirt,EpsOcc,EpsVirt,NBA,Calpha,rimp2_energy)
@@ -490,6 +589,8 @@ subroutine RIMP2_CalcOwnEnergyContribution(nocc,nvirt,EpsOcc,EpsVirt,NBA,Calpha,
            gmoAIBJ = gmoAIBJ + Calpha(ALPHA,B,J)*Calpha(ALPHA,B,J)
         ENDDO
         !Energy = sum_{AIBJ} (AI|BJ)*[ 2(AI|BJ) - (BI|AJ) ]/(epsI + epsJ - epsA - epsB)
+        !Energy = sum_{AIBJ} (BJ|BJ)*[ 2(BJ|BJ) - (BJ|BJ) ]/(epsJ + epsJ - epsB - epsB)
+        !Energy = sum_{AIBJ} (BJ|BJ)*[ (BJ|BJ)]/(epsJ + epsJ - epsB - epsB)
         Tmp = Tmp + gmoAIBJ*gmoAIBJ/eps
         !==================================================================
         ! I=J AND A>B
@@ -502,6 +603,10 @@ subroutine RIMP2_CalcOwnEnergyContribution(nocc,nvirt,EpsOcc,EpsVirt,NBA,Calpha,
               gmoAIBJ = gmoAIBJ + Calpha(ALPHA,A,J)*Calpha(ALPHA,B,J)
            ENDDO
            !Energy = sum_{AIBJ} (AI|BJ)*[ 2(AI|BJ) - (BI|AJ) ]/(epsI + epsJ - epsA - epsB)
+           !Energy = sum_{AIBJ} (AJ|BJ)*[ 2(AJ|BJ) - (BJ|AJ) ]/(epsJ + epsJ - epsA - epsB)
+           !Energy = sum_{IBJ,A>B} { (AJ|BJ)*[ 2(AJ|BJ) - (BJ|AJ) ]  + (BJ|AJ)*[ 2(BJ|AJ) - (AJ|BJ) }/(epsJ + epsJ - epsA - epsB)
+           !Energy = sum_{IBJ,A>B} { (AJ|BJ)*[ 2(AJ|BJ) - (AJ|BJ) ]  + (AJ|BJ)*[ 2(AJ|BJ) - (AJ|BJ) }/(epsJ + epsJ - epsA - epsB)
+           !Energy = sum_{IBJ,A>B} { 2*(AJ|BJ)*[ (AJ|BJ) ] }/(epsJ + epsJ - epsA - epsB)
            Tmp = Tmp + 2.0E0_realk*gmoAIBJ*gmoAIBJ/eps
         end do
         do I=J+1,nocc
@@ -516,6 +621,9 @@ subroutine RIMP2_CalcOwnEnergyContribution(nocc,nvirt,EpsOcc,EpsVirt,NBA,Calpha,
               gmoAIBJ = gmoAIBJ + Calpha(ALPHA,B,I)*Calpha(ALPHA,B,J)
            ENDDO
            !Energy = sum_{AIBJ} (AI|BJ)*[ 2(AI|BJ) - (BI|AJ) ]/(epsI + epsJ - epsA - epsB)
+           !Energy = sum_{AIBJ} (BI|BJ)*[ 2(BI|BJ) - (BI|BJ) ]/(epsI + epsJ - epsB - epsB)
+           !Energy = sum_{ABJ,I>J} {(BI|BJ)*[ 2(BI|BJ) - (BI|BJ) ]+(BI|BJ)*[ 2(BI|BJ) - (BI|BJ) ]}/(epsI + epsJ - epsB - epsB)
+           !Energy = sum_{ABJ,I>J} {2*(BI|BJ)*[ (BI|BJ) ] }/(epsI + epsJ - epsB - epsB)
            Tmp = Tmp + 2.0E0_realk*gmoAIBJ*gmoAIBJ/eps
            !==================================================================
            ! I>J AND A>B
@@ -532,6 +640,36 @@ subroutine RIMP2_CalcOwnEnergyContribution(nocc,nvirt,EpsOcc,EpsVirt,NBA,Calpha,
                  gmoBIAJ = gmoBIAJ + Calpha(ALPHA,B,I)*Calpha(ALPHA,A,J)
               ENDDO
               !Energy = sum_{AIBJ} (AI|BJ)*[ 2(AI|BJ) - (BI|AJ) ]/(epsI + epsJ - epsA - epsB)
+              !Energy = sum_{ABJ,I>J} { (AI|BJ)*[ 2(AI|BJ) - (BI|AJ) ]/(epsI + epsJ - epsA - epsB) + (AJ|BI)*[ 2(AJ|BI) - (BJ|AI) ]/(epsI + epsJ - epsA - epsB)
+
+              !Energy = sum_{BJ,I>J,A>B} { 
+              !   (AI|BJ)*[ 2(AI|BJ) - (BI|AJ) ]
+              ! + (AJ|BI)*[ 2(AJ|BI) - (BJ|AI) ]
+              ! + (BI|AJ)*[ 2(BI|AJ) - (AI|BJ) ]
+              ! + (BJ|AI)*[ 2(BJ|AI) - (AJ|BI) ]
+              !}/(epsI + epsJ - epsA - epsB) 
+
+              !Energy = sum_{BJ,I>J,A>B} { 
+              !   (AI|BJ)*[ 2(AI|BJ) - (BI|AJ) ]
+              ! + (AJ|BI)*[ 2(AJ|BI) - (BJ|AI) ]
+              ! + (AJ|BI)*[ 2(AJ|BI) - (BJ|AI) ]
+              ! + (AI|BJ)*[ 2(AI|BJ) - (BI|AJ) ]
+              !}/(epsI + epsJ - epsA - epsB) 
+
+              !Energy = sum_{BJ,I>J,A>B} { 
+              ! 2*(AI|BJ)*[ 2(AI|BJ) - (BI|AJ) ]
+              ! 2*(AJ|BI)*[ 2(AJ|BI) - (BJ|AI) ]
+              !}/(epsI + epsJ - epsA - epsB) 
+
+              !Energy = sum_{BJ,I>J,A>B} { 
+              ! 2*(AI|BJ)*[ 2(AI|BJ) - (BI|AJ) ]
+              ! 2*(AJ|BI)*[ 2(AJ|BI) - (BJ|AI) ]
+              !}/(epsI + epsJ - epsA - epsB) 
+
+              !Energy = sum_{BJ,I>J,A>B} { 
+              ! 4*(AI|BJ)*(AI|BJ) - 4*(AI|BJ)*(BI|AJ) + 4*(AJ|BI)*(AJ|BI) 
+              !}/(epsI + epsJ - epsA - epsB) 
+
 !              Tmp = Tmp + 2.0E0_realk*gmoAIBJ*(2E0_realk*gmoAIBJ-gmoBIAJ)/eps
 !              Tmp = Tmp + 2.0E0_realk*gmoBIAJ*(2E0_realk*gmoBIAJ-gmoAIBJ)/eps
               Tmp = Tmp + 4.0E0_realk*(gmoAIBJ*gmoAIBJ-gmoAIBJ*gmoBIAJ+gmoBIAJ*gmoBIAJ)/eps
@@ -542,6 +680,117 @@ subroutine RIMP2_CalcOwnEnergyContribution(nocc,nvirt,EpsOcc,EpsVirt,NBA,Calpha,
   !$OMP END PARALLEL DO
   rimp2_energy = rimp2_energy + Tmp
 end subroutine RIMP2_CalcOwnEnergyContribution
+
+! Calculate canonical MP2 energy
+subroutine SOSRIMP2_CalcOwnEnergyContribution(nocc,nvirt,EpsOcc,EpsVirt,NBA,Calpha,rimp2_energy)
+  implicit none
+  integer,intent(in) :: nocc,nvirt,NBA
+  real(realk),intent(in) :: EpsOcc(nocc),EpsVirt(nvirt)
+  real(realk),intent(in) :: Calpha(NBA,nvirt,nocc)
+  real(realk),intent(inout) :: rimp2_energy
+  !
+  integer :: J,B,A,I,ALPHA
+  real(realk) :: eps,gmoAIBJ,gmoBIAJ,TMP,epsIJB
+  Tmp = 0.0E0_realk
+  !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(NONE) &
+  !$OMP PRIVATE(J,B,A,I,eps,gmoAIBJ,gmoBIAJ,epsIJB,ALPHA) REDUCTION(+:TMP) &
+  !$OMP SHARED(nocc,nvirt,EpsOcc,EpsVirt,NBA,Calpha)
+  do J=1,nocc
+     do B=1,nvirt        
+        epsIJB = EpsOcc(J) + EpsOcc(J) - EpsVirt(B)
+        !==================================================================
+        ! I=J AND A=B
+        !==================================================================
+        ! Difference in orbital energies: eps(I) + eps(J) - eps(A) - eps(B)
+        eps = epsIJB - EpsVirt(B)
+        gmoAIBJ = 0.0E0_realk
+        DO ALPHA = 1,NBA
+           gmoAIBJ = gmoAIBJ + Calpha(ALPHA,B,J)*Calpha(ALPHA,B,J)
+        ENDDO
+        !Energy = sum_{AIBJ} (AI|BJ)*[ 2(AI|BJ)  ]/(epsI + epsJ - epsA - epsB)
+        !Energy = sum_{AIBJ} (AI|AI)*[ 2(AI|AI) ]/(epsI + epsI - epsA - epsA)
+        Tmp = Tmp + 2.0E0_realk*gmoAIBJ*gmoAIBJ/eps
+        !==================================================================
+        ! I=J AND A>B
+        !==================================================================
+        do A=B+1,nvirt
+           ! Difference in orbital energies: eps(I) + eps(J) - eps(A) - eps(B)
+           eps = epsIJB - EpsVirt(A)
+           gmoAIBJ = 0.0E0_realk
+           DO ALPHA = 1,NBA
+              gmoAIBJ = gmoAIBJ + Calpha(ALPHA,A,J)*Calpha(ALPHA,B,J)
+           ENDDO
+           !Energy = sum_{AIBJ} (AI|BJ)*[ 2(AI|BJ)  ]/(epsI + epsJ - epsA - epsB)
+           !Energy = sum_{AIBJ} (AJ|BJ)*[ 2(AJ|BJ)  ]/(epsJ + epsJ - epsA - epsB)
+           !Energy = sum_{IBJ,A>B} { (AJ|BJ)*[ 2(AJ|BJ) ]  + (BJ|AJ)*[ 2(BJ|AJ) }/(epsJ + epsJ - epsA - epsB)
+           !Energy = sum_{IBJ,A>B} { (AJ|BJ)*[ 2(AJ|BJ) ]  + (AJ|BJ)*[ 2(AJ|BJ) }/(epsJ + epsJ - epsA - epsB)
+           !Energy = sum_{IBJ,A>B} { 4*(AJ|BJ)*[ (AJ|BJ) ] }/(epsJ + epsJ - epsA - epsB)
+           Tmp = Tmp + 4.0E0_realk*gmoAIBJ*gmoAIBJ/eps
+        end do
+        do I=J+1,nocc
+           epsIJB = EpsOcc(I) + EpsOcc(J) - EpsVirt(B)
+           !==================================================================
+           ! I>J AND A=B
+           !==================================================================
+           ! Difference in orbital energies: eps(I) + eps(J) - eps(A) - eps(B)
+           eps = epsIJB - EpsVirt(B)
+           gmoAIBJ = 0.0E0_realk
+           DO ALPHA = 1,NBA
+              gmoAIBJ = gmoAIBJ + Calpha(ALPHA,B,I)*Calpha(ALPHA,B,J)
+           ENDDO
+           !Energy = sum_{AIBJ} (AI|BJ)*[ 2(AI|BJ)  ]/(epsI + epsJ - epsA - epsB)
+           !Energy = sum_{AIBJ} (BI|BJ)*[ 2(BI|BJ)  ]/(epsI + epsJ - epsB - epsB)
+           !Energy = sum_{ABJ,I>J} {(BI|BJ)*[ 2(BI|BJ) ]+(BI|BJ)*[ 2(BI|BJ) ]}/(epsI + epsJ - epsB - epsB)
+           !Energy = sum_{ABJ,I>J} {4*(BI|BJ)*[ (BI|BJ) ] }/(epsI + epsJ - epsB - epsB)
+           Tmp = Tmp + 4.0E0_realk*gmoAIBJ*gmoAIBJ/eps
+           !==================================================================
+           ! I>J AND A>B
+           !==================================================================
+           do A=B+1,nvirt
+              ! Difference in orbital energies: eps(I) + eps(J) - eps(A) -eps(B)
+              eps = epsIJB - EpsVirt(A)
+              gmoAIBJ = 0.0E0_realk
+              DO ALPHA = 1,NBA
+                 gmoAIBJ = gmoAIBJ + Calpha(ALPHA,A,I)*Calpha(ALPHA,B,J)
+              ENDDO
+              gmoBIAJ = 0.0E0_realk                   
+              DO ALPHA = 1,NBA
+                 gmoBIAJ = gmoBIAJ + Calpha(ALPHA,B,I)*Calpha(ALPHA,A,J)
+              ENDDO
+              !Energy = sum_{AIBJ} (AI|BJ)*[ 2(AI|BJ) ]/(epsI + epsJ - epsA - epsB)
+              !Energy = sum_{ABJ,I>J} { (AI|BJ)*[ 2(AI|BJ) ]/(epsI + epsJ - epsA - epsB) + (AJ|BI)*[ 2(AJ|BI)  ]/(epsI + epsJ - epsA - epsB)
+
+              !Energy = sum_{BJ,I>J,A>B} { 
+              !   (AI|BJ)*[ 2(AI|BJ) ]
+              ! + (AJ|BI)*[ 2(AJ|BI) ]
+              ! + (BI|AJ)*[ 2(BI|AJ) ]
+              ! + (BJ|AI)*[ 2(BJ|AI) ]
+              !}/(epsI + epsJ - epsA - epsB) 
+
+              !Energy = sum_{BJ,I>J,A>B} { 
+              !   (AI|BJ)*[ 2(AI|BJ) ]
+              ! + (AJ|BI)*[ 2(AJ|BI) ]
+              ! + (AJ|BI)*[ 2(AJ|BI) ]
+              ! + (AI|BJ)*[ 2(AI|BJ) ]
+              !}/(epsI + epsJ - epsA - epsB) 
+
+              !Energy = sum_{BJ,I>J,A>B} { 
+              ! 2*(AI|BJ)*[ 2(AI|BJ) ]
+              ! 2*(AJ|BI)*[ 2(AJ|BI) ]
+              !}/(epsI + epsJ - epsA - epsB) 
+
+              !Energy = sum_{BJ,I>J,A>B} { 
+              ! 4*(AI|BJ)*(AI|BJ) + 4*(AJ|BI)*(AJ|BI) 
+              !}/(epsI + epsJ - epsA - epsB) 
+
+              Tmp = Tmp + 4.0E0_realk*(gmoAIBJ*gmoAIBJ+gmoBIAJ*gmoBIAJ)/eps
+           end do
+        end do
+     end do
+  end do
+  !$OMP END PARALLEL DO
+  rimp2_energy = rimp2_energy + DECinfo%SOS_COS*Tmp
+end subroutine SOSRIMP2_CalcOwnEnergyContribution
 
 ! Calculate canonical MP2 energy
 !Energy = sum_{AIBJ} (AI|BJ)_K*[ 2(AI|BJ)_N - (BI|AJ)_N ]/(epsI+epsJ-epsA-epsB)
@@ -641,23 +890,6 @@ subroutine RIMP2_CalcEnergyContribution(nocc,nvirt,EpsOcc,EpsVirt,NBA,&
   !$OMP END PARALLEL DO
   rimp2_energy = rimp2_energy + Tmp
 end subroutine RIMP2_CalcEnergyContribution
-
-subroutine CalcAmat2(nOccBatchDimI,nOccBatchDimJ,nvirt,tmp7,Amat,I,J)
-  implicit none
-  integer,intent(in) :: nOccBatchDimI,nOccBatchDimJ,nvirt,I,J
-  real(realk),intent(in) :: tmp7(nvirt,nOccBatchDimI,nvirt,nOccBatchDimJ)
-  real(realk),intent(inout) :: Amat(nvirt,nvirt)
-  !local variables
-  integer :: A,B
-  !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(NONE) &
-  !$OMP PRIVATE(B,A) SHARED(nvirt,tmp7,Amat,I,J)
-  do B=1,nvirt
-     do A=1,nvirt
-        Amat(A,B) = tmp7(A,I,B,J) 
-     enddo
-  enddo
-  !$OMP END PARALLEL DO
-end subroutine CalcAmat2
 
 end module fullrimp2
 

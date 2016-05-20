@@ -33,7 +33,7 @@ module dec_typedef_module
   ! Overall CC model: MODIFY FOR NEW MODEL!
   ! ---------------------------------------
   !> how many real models in total are there, disregard MODEL_NONE
-  integer,parameter :: ndecmodels   = 11
+  integer,parameter :: ndecmodels   = 13
   !> Number of different fragment energies
   integer,parameter :: MODEL_NONE       = 0
   integer,parameter :: MODEL_MP2        = 1
@@ -46,7 +46,9 @@ module dec_typedef_module
   integer,parameter :: MODEL_LSTHCRIMP2 = 8
   integer,parameter :: MODEL_MP3        = 9   
   integer,parameter :: MODEL_LAOMP2     = 10
-  integer,parameter :: MODEL_RICC2      = 11
+  integer,parameter :: MODEL_RICCS      = 11
+  integer,parameter :: MODEL_RICC2      = 12
+  integer,parameter :: MODEL_SOSRIMP2   = 13
 
   ! Number of possible FOTs to consider in geometry optimization
   integer,parameter :: nFOTs=8
@@ -61,7 +63,8 @@ module dec_typedef_module
   ! Parameters defining the fragment energies are given here.
 
   !> Number of different fragment energies
-  integer, parameter :: ndecenergies = 29
+  integer, parameter :: ndecenergies = 33
+
   !> Numbers for storing of fragment energies in the decfrag%energies array
   integer,parameter :: FRAGMODEL_LAGMP2   = 1   ! MP2 Lagrangian partitioning scheme
   integer,parameter :: FRAGMODEL_OCCMP2   = 2   ! MP2 occupied partitioning scheme
@@ -92,6 +95,10 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_RIMP2f12  = 27 ! RI-MP2F12 energy correction
   integer,parameter :: FRAGMODEL_RICCSDF12 = 28 ! RI-CCSD(2)F12 energy correction
   integer,parameter :: FRAGMODEL_OCCRICC2  = 29 ! RI-CC2 occupied partitioning scheme
+  integer,parameter :: FRAGMODEL_COS       = 30 ! opposite-spin component energy contribution
+  integer,parameter :: FRAGMODEL_CSS       = 31 ! same-spin component energy contribution
+  integer,parameter :: FRAGMODEL_OCCSOSRIMP2 = 32 !SOS-RI-MP2 occupied partitioning scheme
+  integer,parameter :: FRAGMODEL_VIRTSOSRIMP2 = 33 !SOS-RI-MP2 occupied partitioning scheme
 
   type ccresponse
      !> Number of Jacobian eigenvalues to determine
@@ -124,6 +131,8 @@ module dec_typedef_module
      logical :: LW1
      !> Use P-EOM-MBPT2 model for excitation energies (Chem Phys Lett 248, 189 (1996))
      logical :: P_EOM_MBPT2
+     !> print optimized eigenvectors 
+     logical :: save_vectors
   end type ccresponse
 
   type lofextype
@@ -148,6 +157,21 @@ module dec_typedef_module
      logical :: hack
      !> Kind of priority list to be used for inclusion of orbitals
      integer :: list
+     !> parameters to select orbitals to put in the MOS
+     real(realk) :: list_thres
+     real(realk) :: list_step
+     !> Use CCS information to generate NTOs (default is to use TDHF)
+     logical :: use_ccs
+     !> Plot NTOs generated
+     logical :: plot_ntos
+     !> write optimized singles excitation vector in AO basis
+     logical :: save_ao_vectors
+     !> number of macroiteration in lofex
+     integer :: nmacroit
+     !> should we track the roots in the Davidson subspace based on starting guess
+     logical :: track_roots
+     !> did lofex optimization converged
+     logical :: conv
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -249,6 +273,8 @@ module dec_typedef_module
      real(realk) :: TimeBackup
      !> Do not calculate the HF energy 
      logical :: NOHFenergy
+     !> Do not read or allocate space for Density matrix
+     logical :: NoDensity
 
      
      !> Integral Stuff
@@ -270,6 +296,14 @@ module dec_typedef_module
      logical :: use_system_memory_info
      !> Memory available for Background buffer in DEC calculation
      real(realk) :: bg_memory
+     !> Memory available on device 
+     real(realk) :: gpu_memory
+     !> allocate the Background Buffer as the (almost) very first thing
+     logical     :: EarlyBackgroundBuffer 
+     !> allocate the full info tensors (co,cv,oofock,vvfock,fock) on BG?
+     logical     :: AllocFullInfoTensorOnBG
+     !> GB NOT to allocate in background buffer 
+     real(realk) :: MemNotInBackgroundBuffer 
 
      ! Memory use for full molecule structure
      real(realk) :: fullmolecule_memory
@@ -312,7 +346,7 @@ module dec_typedef_module
      !> prevent canonicalization in the ccsolver
      logical :: CCSDpreventcanonical
      !> chose left-transformations to be carried out
-     logical :: CCSDmultipliers
+     logical :: CCmultipliers
      !> use debug multiplier residual
      logical :: simple_multipler_residual
      !> use pnos in dec
@@ -479,10 +513,28 @@ module dec_typedef_module
      logical :: RIMP2_lowdin
      !> Use laplace transform in RIMP2 code
      logical :: RIMP2_Laplace
+     !> Deactivate the switch that deactives Laplace transform
+     logical :: RIMP2_ForceLaplace
+     !> Number of Laplace Points
+     integer :: RIMP2_nLaplace
+     !> Use Tenno's minimax laplace points
+     logical :: MinimaxLaplace
      !> Deactivate OpenMP in RI_UTIL
      logical :: RIMP2_deactivateopenmp
      !> MPI group is split if #nodes > O*V/RIMPIsplit
      integer :: RIMPIsplit
+     !> Do not construct the amplitudes and integrals explicitly 
+     logical :: DecEnergyOnly
+     !> Calculate and print the Scaled Opposite Spin (SOS) energy
+     logical :: ScaledOppositeSpin
+     !> Calculate and print the Spin Components Scaled (SCS) energy
+     logical :: SpinComponentsScaled
+     !> Scaled opposite spin (SOS) scaling factor
+     real(realk) :: SOS_COS
+     !> Spin component scaled (SCS) scaling factor for opposite-spin 
+     real(realk) :: SCS_COS
+     !> Spin component scaled (SCS) scaling factor for same-spin 
+     real(realk) :: SCS_CSS     
 
      !> MPI settings
      !> ************
@@ -492,6 +544,9 @@ module dec_typedef_module
      integer(kind=ls_mpik) :: MPIgroupsize
      !> set whether to distribute the data in the full molecule structure
      logical :: distribute_fullmolecule,force_distribution
+     !> BlockSize to be used to distribute the data in the full molecule struct
+     integer :: distribute_blocksize
+
 
      !> Integral batching
      !> *****************
@@ -1602,11 +1657,11 @@ module dec_typedef_module
 !     integer,pointer :: CabsbasisList(:)
   end type AOspeclistItem
 
-
+!MODIFY FOR NEW MODEL (add FRAGMODEL to public list)
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&
      & MODEL_SOSEX,MODEL_LSTHCRIMP2,MODEL_MP3,MODEL_LAOMP2,&
-     & MODEL_RICC2,FRAGMODEL_OCCRICC2,&
+     & MODEL_RICCS,MODEL_RICC2,&
      & nFOTs,MAX_ORB_MOCCSD,ndecenergies,FRAGMODEL_LAGMP2,&
      & FRAGMODEL_OCCMP2,FRAGMODEL_VIRTMP2,FRAGMODEL_LAGRPA,&
      & FRAGMODEL_OCCRPA,FRAGMODEL_VIRTRPA,FRAGMODEL_OCCCC2,&
@@ -1617,7 +1672,8 @@ public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & FRAGMODEL_OCCRIMP2,FRAGMODEL_VIRTRIMP2,FRAGMODEL_OCCSOS,&
      & FRAGMODEL_VIRTSOS,FRAGMODEL_LAGLSTHCRIMP2,FRAGMODEL_OCCLSTHCRIMP2,&
      & FRAGMODEL_VIRTLSTHCRIMP2,FRAGMODEL_RIMP2f12,&
-     & FRAGMODEL_RICCSDf12,&
+     & FRAGMODEL_RICCSDf12, FRAGMODEL_COS, FRAGMODEL_CSS, &
+     & MODEL_SOSRIMP2, FRAGMODEL_OCCSOSRIMP2,FRAGMODEL_VIRTSOSRIMP2, &
      & DECsettings,array2,array3,array4,decorbital,&
      & ri,fullmolecule,decfrag,FullMP2grad,mp2dens,mp2grad,&
      & mp2_batch_construction,mypointer,&
@@ -1668,7 +1724,7 @@ CONTAINS
     DECinfo%ccresp%nexcit = 1
     DECinfo%ccresp%LHTR = .false.
     DECinfo%ccresp%Thres = 1.0e-4
-    DECinfo%ccresp%MaxSubspace = 10000
+    DECinfo%ccresp%MaxSubspace = 200
     DECinfo%ccresp%MaxIter = 200
     DECinfo%ccresp%macroThr = 1.0e-4
     DECinfo%ccresp%macro_maxit = 15
@@ -1677,6 +1733,7 @@ CONTAINS
     DECinfo%ccresp%SinglesEW1 = .false.
     DECinfo%ccresp%LW1 = .false.
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
+    DECinfo%ccresp%save_vectors = .false.
 
     ! local CC response (lofex)
     DECinfo%do_lofex = .false.
@@ -1691,6 +1748,14 @@ CONTAINS
     DECinfo%lofex%navat = 10
     DECinfo%lofex%hack = .false.
     DECinfo%lofex%list = 3 ! lowdist
+    DECinfo%lofex%list_thres = 10.0_realk
+    DECinfo%lofex%list_step = 5.0_realk
+    DECinfo%lofex%use_ccs = .false.
+    DECinfo%lofex%plot_ntos = .true.
+    DECinfo%lofex%save_ao_vectors = .false.
+    DECinfo%lofex%nmacroit = 1
+    DECinfo%lofex%track_roots = .true.
+    DECinfo%lofex%conv = .false.
 
 
     DECinfo%doDEC                  = .false.
@@ -1706,6 +1771,10 @@ CONTAINS
     DECinfo%memory_defined         = .false.
     DECinfo%use_system_memory_info = .false.
     DECinfo%bg_memory              = -2.0E0_realk
+    DECinfo%gpu_memory             = -2.0E0_realk
+    DECinfo%EarlyBackgroundBuffer  = .false.
+    DECinfo%AllocFullInfoTensorOnBG = .false.
+    DECinfo%MemNotInBackgroundBuffer = 0.0E0_realk
 
     ! -- Type of calculation
     DECinfo%full_molecular_cc  = .false. ! full molecular cc
@@ -1719,6 +1788,7 @@ CONTAINS
     DECinfo%convert32to64      = .false.
     DECinfo%HFrestart          = .false.
     DECinfo%NOHFenergy         = .false.
+    DECinfo%NoDensity          = .false.
     DECinfo%DECrestart         = .false.
     DECinfo%EnforceRestart     = .false.
     DECinfo%TimeBackup         = 300.0E0_realk   ! backup every 5th minute
@@ -1730,8 +1800,12 @@ CONTAINS
 
 
     ! -- Debug modes
+    DECinfo%force_distribution      = .true.
     DECinfo%distribute_fullmolecule = .false.
-    DECinfo%force_distribution      = .false.
+    !Block size set to about 100MB 
+!    DECinfo%distribute_blocksize    = int(sqrt((0.1*GB)/dble(realk)))
+    !Block size set to about 134MB, but dividable by 2,4,8,..1024,2048 
+    DECinfo%distribute_blocksize    = 4096
     DECinfo%CRASHCALC               = .false.
     DECinfo%CRASHESTI               = .false.
     DECinfo%cc_driver_debug         = .false.
@@ -1761,8 +1835,8 @@ CONTAINS
     DECinfo%CCSDpreventcanonical    = .false.
     DECinfo%CCSD_NO_DEBUG_COMM      = .true.
     DECinfo%spawn_comm_proc         = .false.
-    DECinfo%CCSDmultipliers         = .false.
-    DECinfo%simple_multipler_residual = .true.
+    DECinfo%CCmultipliers           = .false.
+    DECinfo%simple_multipler_residual = .false.
     DECinfo%use_pnos             = .false.
     DECinfo%pno_S_on_the_fly     = .false.
     DECinfo%noPNOtrafo           = .false.
@@ -1902,8 +1976,16 @@ CONTAINS
     DECinfo%RIMP2_GPUDataRatio       = 200_long
     DECinfo%RIMP2_lowdin             = .true.
     DECinfo%RIMP2_Laplace            = .false.
+    DECinfo%RIMP2_ForceLaplace       = .false.
+    DECinfo%RIMP2_nLaplace           = -1
+    DECinfo%MinimaxLaplace           = .false.
     DECinfo%RIMP2_deactivateopenmp   = .false.
-
+    DECinfo%DecEnergyOnly            = .false.
+    DECinfo%ScaledOppositeSpin       = .false.
+    DECinfo%SpinComponentsScaled     = .false.
+    DECinfo%SOS_COS                  = 1.30E0_realk
+    DECinfo%SCS_COS                  = 1.20E0_realk
+    DECinfo%SCS_CSS                  = 1.0E0_realk/3.0E0_realk
     DECinfo%DFTreference             = .false.
     DECinfo%ccConvergenceThreshold   = 1e-9_realk
     DECinfo%CCthrSpecified           = .false.
@@ -1975,6 +2057,7 @@ CONTAINS
     ! MODIFY FOR NEW MODEL
     DECitem%cc_models(MODEL_MP2)        = 'MP2     '
     DECitem%cc_models(MODEL_CC2)        = 'CC2     '
+    DECitem%cc_models(MODEL_RICCS)      = 'RICCS   '
     DECitem%cc_models(MODEL_RICC2)      = 'RICC2   '
     DECitem%cc_models(MODEL_CCSD)       = 'CCSD    '
     DECitem%cc_models(MODEL_CCSDpT)     = 'CCSD(T) '
@@ -1984,6 +2067,7 @@ CONTAINS
     DECitem%cc_models(MODEL_LSTHCRIMP2) = 'THCRIMP2'
     DECitem%cc_models(MODEL_MP3)        = 'MP3'
     DECitem%cc_models(MODEL_LAOMP2)     = 'LAOMP2  '
+    DECitem%cc_models(MODEL_SOSRIMP2)   = 'SOSRIMP2'
   end subroutine dec_set_model_names
 
 end module dec_typedef_module

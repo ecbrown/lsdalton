@@ -77,9 +77,11 @@ contains
     ! Set output unit number to 0 for slaves
     DECinfo%output=0
 
-    ! Allocate BackGround Buffer
-    call BackGroundBufferAllocate()
-
+    IF(.NOT.DECinfo%EarlyBackgroundBuffer)THEN
+       ! Allocate BackGround Buffer 
+       !(if EarlyBackgroundBuffer=.true. it is already allocated) 
+       call BackGroundBufferAllocate()
+    ENDIF
     ! GET FULL MOLECULAR INFO FROM MASTER
     ! ***********************************
 
@@ -368,7 +370,7 @@ contains
     real(realk) :: tot_work_time, tot_comm_time, tot_idle_time
     real(realk) :: test_work_time, test_comm_time, test_idle_time, test_master, testtime
     real(realk) :: t1cpuacc, t2cpuacc, t1wallacc, t2wallacc, mwork, midle, mcomm
-    real(realk) :: flops,gpu_flops
+    real(realk) :: flops,gpu_flops,localload1,localload2
     real(realk), pointer :: slave_times(:)
     integer(kind=ls_mpik) :: master
     logical :: dividegroup
@@ -379,14 +381,14 @@ contains
 
     call LSTIMER('START',t1cpuacc,t1wallacc,DECinfo%output)
 
-    if(any(jobs%esti)) then
-       if(.not. present(EstAtomicFragments)) then
-          call lsquit('fragment_slaves: Estimated pair fragments requested, but estimated & 
-               & atomic fragments are not present!',-1)
+    if(jobs%njobs.GT.0)THEN
+       if(any(jobs%esti)) then
+          if(.not. present(EstAtomicFragments)) then
+             call lsquit('fragment_slaves: Estimated pair fragments requested, but estimated & 
+                  & atomic fragments are not present!',-1)
+          end if
        end if
-    end if
-
-
+    endif
 
     ! ********************************************************************
     ! *                        FRAGMENT CALCULATIONS                     *
@@ -694,8 +696,13 @@ contains
           singlejob%dofragopt(1) = jobs%dofragopt(job)
           singlejob%ntasks(1)    = ntasks
 
-          print '(X,a,i5,a,i8,g14.6)', 'Slave ', infpar%mynum, ' is done with  job/time ', &
-               & job, singlejob%LMtime(1)
+          print '(X,a,i5,a,i8,g14.6,i4)', 'Slave ', infpar%mynum, ' is done with  job/time/slotsize ', &
+               & job, singlejob%LMtime(1), singlejob%nslaves(1)
+          if(DECinfo%PL>0)then
+             localload1 = (singlejob%workt(1)+singlejob%commt(1))/(singlejob%LMtime(1)*singlejob%nslaves(1))
+             localload2 = (singlejob%workt(1))/(singlejob%LMtime(1)*singlejob%nslaves(1))
+             print '(X,a,2F7.3)', 'Local Load1/Load2 ', localload1,localload2
+          endif
 
           call mem_dealloc(slave_times)
           slave_times => null() 
@@ -782,7 +789,7 @@ subroutine get_number_of_integral_tasks_for_mpi(MyFragment,ntasks)
   integer :: MaxActualDimGamma,nbatchesGamma
   integer, pointer :: orb2batchAlpha(:), batchdimAlpha(:), batchsizeAlpha(:), batchindexAlpha(:)
   integer, pointer :: orb2batchGamma(:), batchdimGamma(:), batchsizeGamma(:), batchindexGamma(:)
-  logical :: mpi_split
+  logical :: mpi_split,ccsdtasks
   real(realk) :: memoryneeded
 
   ! Initialize stuff (just dummy arguments here)
@@ -796,6 +803,7 @@ subroutine get_number_of_integral_tasks_for_mpi(MyFragment,ntasks)
   nullify(batchindexGamma)
 
   ntasks = 0
+  ccsdtasks = .TRUE.
 
   !MODIFY FOR NEW MODEL
 
@@ -804,8 +812,13 @@ subroutine get_number_of_integral_tasks_for_mpi(MyFragment,ntasks)
      call get_optimal_batch_sizes_for_mp2_integrals(MyFragment,DECinfo%first_order,bat,.false.,.false.,memoryneeded)
   elseif(MyFragment%ccmodel==MODEL_RIMP2) then ! RIMP2
      !do nothing ntasks is not used anyway
+     ccsdtasks = .FALSE.
+  elseif(MyFragment%ccmodel==MODEL_SOSRIMP2) then ! SOS-RIMP2
+     !do nothing ntasks is not used anyway
+     ccsdtasks = .FALSE.
   elseif(MyFragment%ccmodel==MODEL_LSTHCRIMP2) then ! LS-THC-RIMP2
      !do nothing
+     ccsdtasks = .FALSE.
   else  ! CC2 or CCSD
      mpi_split = .true.
      call wrapper_get_ccsd_batch_sizes(MyFragment,bat,mpi_split,ntasks)
@@ -814,7 +827,7 @@ subroutine get_number_of_integral_tasks_for_mpi(MyFragment,ntasks)
      if (ntasks>0) return
   end if
 
-  if (.not. MyFragment%ccmodel==MODEL_RIMP2) then
+  if (ccsdtasks) then
      ! Get number of gamma batches
      call mem_alloc(orb2batchGamma,MyFragment%nbasis)
      call build_batchesofAOS(DECinfo%output,MyFragment%mylsitem%setting,bat%MaxAllowedDimGamma,&

@@ -98,17 +98,17 @@ module ccsd_gradient_module
  
     !DEBUG
     print *, "Debug print m2_aibj: "
-    do a=1,m2occ%nelms 
-      if (ABS(m2occ%elm1(a))>0.00000001)then 
-        write (*,'(i5,F12.8)') a, m2occ%elm1(a)
+    do a=1,tensor_get_nelms(m2occ)
+      if (ABS(m2occ%p%p(a))>0.00000001)then 
+        write (*,'(i5,F12.8)') a, m2occ%p%p(a)
       endif
     end do 
 
     !DEBUG
     print *, "Debug print t2_aibj: "
-    do a=1,t2occ%nelms
-      if (ABS(t2occ%elm1(a))>0.00000001)then
-        write (*,'(i5,F12.8)') a, t2occ%elm1(a)
+    do a=1,tensor_get_nelms(t2occ)
+      if (ABS(t2occ%p%p(a))>0.00000001)then
+        write (*,'(i5,F12.8)') a, t2occ%p%p(a)
       endif
     end do
 
@@ -205,15 +205,15 @@ module ccsd_gradient_module
 
     ! Sanity check 2: Array dimensions
     !*********************************
-    if(nvAOS /= t2occ%dims(3)) something_wrong=.true.
-    if(noEOS /= t2occ%dims(4)) something_wrong=.true.
-    if(nvEOS /= t2virt%dims(3)) something_wrong=.true.
-    if(noAOS /= t2virt%dims(4)) something_wrong=.true.
+    if(nvAOS /= tensor_get_dims_idx(t2occ ,3)) something_wrong=.true.
+    if(noEOS /= tensor_get_dims_idx(t2occ ,4)) something_wrong=.true.
+    if(nvEOS /= tensor_get_dims_idx(t2virt,3)) something_wrong=.true.
+    if(noAOS /= tensor_get_dims_idx(t2virt,4)) something_wrong=.true.
     if(something_wrong) then
        write(DECinfo%output,*) 'EOS: nocc, nvirt', noEOS, nvEOS
        write(DECinfo%output,*) 'AOS: nocc, nvirt', noAOS, nvAOS
-       write(DECinfo%output,*) 't2occ dims     ', t2occ%dims
-       write(DECinfo%output,*) 't2virt dims    ', t2virt%dims
+       write(DECinfo%output,*) 't2occ dims     ', tensor_get_dims(t2occ)
+       write(DECinfo%output,*) 't2virt dims    ', tensor_get_dims(t2virt)
        call lsquit('single_dab_dij_formation: &
             & Something wrong with amplitude and Theta dimensions!',DECinfo%output)
     end if
@@ -231,8 +231,8 @@ module ccsd_gradient_module
     temp2 = array4_init([nvAOS,noEOS,noEOS,nvAOS])
 
     !sort amps(ckbl) -> cklb
-    call array_reorder_4d(1.0E0_realk,m2occ%elm4,nvAOS,noEOS,nvAOS,noEOS,[1,2,4,3],0.0E0_realk,temp1%val)
-    call array_reorder_4d(1.0E0_realk,t2occ%elm4,nvAOS,noEOS,nvAOS,noEOS,[1,2,4,3],0.0E0_realk,temp2%val)
+    call array_reorder_4d(1.0E0_realk,m2occ%p%p,nvAOS,noEOS,nvAOS,noEOS,[1,2,4,3],0.0E0_realk,temp1%val)
+    call array_reorder_4d(1.0E0_realk,t2occ%p%p,nvAOS,noEOS,nvAOS,noEOS,[1,2,4,3],0.0E0_realk,temp2%val)
 
     !form virt-virt dens. block 
     call array4_contract3(temp2,temp1,dab)
@@ -262,8 +262,8 @@ module ccsd_gradient_module
     !containers for amps/mults vovo shape
     temp1 = array4_init([nvEOS,noAOS,nvEOS,noAOS])
     temp2 = array4_init([nvEOS,noAOS,nvEOS,noAOS])
-    call array_reorder_4d(1.0E0_realk,m2virt%elm4,nvEOS,noAOS,nvEOS,noAOS,[1,2,3,4],0.0E0_realk,temp1%val)
-    call array_reorder_4d(1.0E0_realk,t2virt%elm4,nvEOS,noAOS,nvEOS,noAOS,[1,2,3,4],0.0E0_realk,temp2%val)
+    call array_reorder_4d(1.0E0_realk,m2virt%p%p,nvEOS,noAOS,nvEOS,noAOS,[1,2,3,4],0.0E0_realk,temp1%val)
+    call array_reorder_4d(1.0E0_realk,t2virt%p%p,nvEOS,noAOS,nvEOS,noAOS,[1,2,3,4],0.0E0_realk,temp2%val)
 
     !form X intermediate
     Xij = array2_init([noAOS,noAOS])
@@ -384,15 +384,15 @@ module ccsd_gradient_module
 
     ! Sanity check 2: Array dimensions
     !*********************************
-    if(nvAOS /= t2occ%dims(3)) something_wrong=.true.
-    if(noEOS /= t2occ%dims(4)) something_wrong=.true.
-    if(nvEOS /= t2virt%dims(3)) something_wrong=.true.
-    if(noAOS /= t2virt%dims(4)) something_wrong=.true.
+    if(nvAOS /= tensor_get_dims_idx(t2occ ,3)) something_wrong=.true.
+    if(noEOS /= tensor_get_dims_idx(t2occ ,4)) something_wrong=.true.
+    if(nvEOS /= tensor_get_dims_idx(t2virt,3)) something_wrong=.true.
+    if(noAOS /= tensor_get_dims_idx(t2virt,4)) something_wrong=.true.
     if(something_wrong) then
        write(DECinfo%output,*) 'EOS: nocc, nvirt', noEOS, nvEOS
        write(DECinfo%output,*) 'AOS: nocc, nvirt', noAOS, nvAOS
-       write(DECinfo%output,*) 't2occ dims     ', t2occ%dims
-       write(DECinfo%output,*) 't2virt dims    ', t2virt%dims
+       write(DECinfo%output,*) 't2occ dims     ', tensor_get_dims(t2occ)
+       write(DECinfo%output,*) 't2virt dims    ', tensor_get_dims(t2virt)
        call lsquit('single_dai_dia_formation: &
             & Something wrong with amplitude and Theta dimensions!',DECinfo%output)
     end if
@@ -414,7 +414,7 @@ module ccsd_gradient_module
           iMOL=MyFragment%occEOSidx(iEOS) 
           aMOL=MyFragment%virtEOSidx(aEOS) 
 
-          grad%dens%Phivo(aAOS,iAOS) = m1%elm2(aAOS,iAOS)
+          grad%dens%Phivo(aAOS,iAOS) = tensor_get_elm(m1,[aAOS,iAOS])
 
        end do
     end do
@@ -449,9 +449,9 @@ module ccsd_gradient_module
             
            do bAOS=1,nvAOS
 
-              grad%dens%Phiov(iAOS,aAOS) = grad%dens%Phiov(iAOS,aAOS) + m1%elm2(bAOS,jAOS)*&
-                                    &(2E0_realk*t2occ%elm4(aAOS,iEOS,bAOS,jEOS)&
-                                    & - t2occ%elm4(bAOS,iEOS,aAOS,jEOS))
+              grad%dens%Phiov(iAOS,aAOS) = grad%dens%Phiov(iAOS,aAOS) + tensor_get_elm(m1,[bAOS,jAOS])*&
+                                    &(2E0_realk*tensor_get_elm(t2occ,[aAOS,iEOS,bAOS,jEOS])&
+                                    & - tensor_get_elm(t2occ,[bAOS,iEOS,aAOS,jEOS]))
  
            end do
          end do
@@ -632,15 +632,15 @@ module ccsd_gradient_module
 
     ! Sanity check 2: Array dimensions
     !*********************************
-    if(nvAOS /= t2occ%dims(3)) something_wrong=.true.
-    if(noEOS /= t2occ%dims(4)) something_wrong=.true.
-    if(nvEOS /= t2virt%dims(3)) something_wrong=.true.
-    if(noAOS /= t2virt%dims(4)) something_wrong=.true.
+    if(nvAOS /= tensor_get_dims_idx(t2occ ,3)) something_wrong=.true.
+    if(noEOS /= tensor_get_dims_idx(t2occ ,4)) something_wrong=.true.
+    if(nvEOS /= tensor_get_dims_idx(t2virt,3)) something_wrong=.true.
+    if(noAOS /= tensor_get_dims_idx(t2virt,4)) something_wrong=.true.
     if(something_wrong) then
        write(DECinfo%output,*) 'EOS: nocc, nvirt', noEOS, nvEOS
        write(DECinfo%output,*) 'AOS: nocc, nvirt', noAOS, nvAOS
-       write(DECinfo%output,*) 't2occ dims     ', t2occ%dims
-       write(DECinfo%output,*) 't2virt dims    ', t2virt%dims
+       write(DECinfo%output,*) 't2occ dims     ', tensor_get_dims(t2occ)
+       write(DECinfo%output,*) 't2virt dims    ', tensor_get_dims(t2virt)
        call lsquit('pair_dab_dij_formation: &
             & Something wrong with amplitude dimensions!',DECinfo%output)
     end if
@@ -663,7 +663,7 @@ module ccsd_gradient_module
             do c=1,nvAOS
               do b=1,nvAOS
                 do a=1,nvAOS
-                  dab%val(b,a) = dab%val(b,a) + t2occ%elm4(c,k,b,l)*m2occ%elm4(c,k,a,l)
+                  dab%val(b,a) = dab%val(b,a) + tensor_get_elm(t2occ,[c,k,b,l])*tensor_get_elm(m2occ,[c,k,a,l])
                 end do
               end do
             end do
@@ -712,7 +712,7 @@ module ccsd_gradient_module
             do i=1,noAOS
               do j=1,noAOS
 
-                Xij%val(i,j) = Xij%val(i,j) + t2virt%elm4(c,k,d,i)*m2virt%elm4(c,k,d,j)
+                Xij%val(i,j) = Xij%val(i,j) + tensor_get_elm(t2virt,[c,k,d,i])*tensor_get_elm(m2virt,[c,k,d,j])
 
               end do
             end do
@@ -855,15 +855,15 @@ module ccsd_gradient_module
 
     ! Sanity check 2: Array dimensions
     !*********************************
-    if(nvAOS /= t2occ%dims(3)) something_wrong=.true.
-    if(noEOS /= t2occ%dims(4)) something_wrong=.true.
-    if(nvEOS /= t2virt%dims(3)) something_wrong=.true.
-    if(noAOS /= t2virt%dims(4)) something_wrong=.true.
+    if(nvAOS /= tensor_get_dims_idx(t2occ ,3)) something_wrong=.true.
+    if(noEOS /= tensor_get_dims_idx(t2occ ,4)) something_wrong=.true.
+    if(nvEOS /= tensor_get_dims_idx(t2virt,3)) something_wrong=.true.
+    if(noAOS /= tensor_get_dims_idx(t2virt,4)) something_wrong=.true.
     if(something_wrong) then
        write(DECinfo%output,*) 'EOS: nocc, nvirt', noEOS, nvEOS
        write(DECinfo%output,*) 'AOS: nocc, nvirt', noAOS, nvAOS
-       write(DECinfo%output,*) 't2occ dims     ', t2occ%dims
-       write(DECinfo%output,*) 't2virt dims    ', t2virt%dims
+       write(DECinfo%output,*) 't2occ dims     ', tensor_get_dims(t2occ)
+       write(DECinfo%output,*) 't2virt dims    ', tensor_get_dims(t2virt)
        call lsquit('pair_dai_dia_formation: &
             & Something wrong with amplitude dimensions!',DECinfo%output)
     end if
@@ -891,7 +891,7 @@ module ccsd_gradient_module
           aMOL=PairFragment%virtEOSidx(aEOS) 
 
           !dai%val(aMOL,iMOL) = m1%elm2(aAOS,iAOS)
-          grad%dens%Phivo(aAOS,iAOS) = m1%elm2(aAOS,iAOS)
+          grad%dens%Phivo(aAOS,iAOS) = tensor_get_elm(m1,[aAOS,iAOS])
 
         end if
 
@@ -934,9 +934,9 @@ module ccsd_gradient_module
                 ! see which_pairs_occ_virt
                 if(dopair_occ(iEOS,jEOS)) then 
           
-                grad%dens%Phiov(iAOS,aAOS) = grad%dens%Phiov(iAOS,aAOS)  + m1%elm2(bAOS,jAOS)*&
-                                    &(2E0_realk*t2occ%elm4(aAOS,iEOS,bAOS,jEOS)&
-                                    & - t2occ%elm4(bAOS,iEOS,aAOS,jEOS))
+                grad%dens%Phiov(iAOS,aAOS) = grad%dens%Phiov(iAOS,aAOS)  + tensor_get_elm(m1,[bAOS,jAOS])*&
+                                    &(2E0_realk*tensor_get_elm(t2occ,[aAOS,iEOS,bAOS,jEOS])&
+                                    & - tensor_get_elm(t2occ,[bAOS,iEOS,aAOS,jEOS]))
 
                 end if
              end do
@@ -1130,111 +1130,111 @@ module ccsd_gradient_module
      !DEBUG: hard-coded multipliers
 !
 !        do a=1,m1_arr%nelms 
-!            m1_arr%elm1(a)=0.0
+!            m1_arr%p%p(a)=0.0
 !        end do
 !
 !        do a=1,m2_arr%nelms 
-!            m2_arr%elm1(a)=0.0
+!            m2_arr%p%p(a)=0.0
 !        end do
 !
-!        m1_arr%elm1(1)= 0.00120460
-!        m1_arr%elm1(4)= 0.00081651
-!        m1_arr%elm1(5)= 0.05956286
-!        m1_arr%elm1(8)=-0.00181810
+!        m1_arr%p%p(1)= 0.00120460
+!        m1_arr%p%p(4)= 0.00081651
+!        m1_arr%p%p(5)= 0.05956286
+!        m1_arr%p%p(8)=-0.00181810
 !
-!       m2_arr%elm1(1)= -0.00616018
-!       m2_arr%elm1(4)=  0.00408643
- !      m2_arr%elm1(5)= -0.00132998
- !      m2_arr%elm1(8)= -0.01766175
- !      m2_arr%elm1(10)= -0.00332510
- !      m2_arr%elm1(14)= -0.00583353
- !      m2_arr%elm1(19)= -0.00332510
- !      m2_arr%elm1(23)= -0.00583353
- !      m2_arr%elm1(25)=  0.00408643
- !      m2_arr%elm1(28)= -0.00453717
- !      m2_arr%elm1(29)=  0.00189826
- !      m2_arr%elm1(32)= -0.00730401
- !      m2_arr%elm1(33)= -0.00132998
- !      m2_arr%elm1(36)=  0.00189826
- !      m2_arr%elm1(37)= -0.04139758
- !      m2_arr%elm1(40)= -0.08471432
- !      m2_arr%elm1(42)= -0.00583353
- !      m2_arr%elm1(46)= -0.07998981
- !      m2_arr%elm1(51)= -0.00583353
- !      m2_arr%elm1(55)= -0.07998981
- !      m2_arr%elm1(57)= -0.01766175
- !      m2_arr%elm1(60)= -0.00730401
- !      m2_arr%elm1(61)= -0.08471432
- !      m2_arr%elm1(64)= -0.19593169
+!       m2_arr%p%p(1)= -0.00616018
+!       m2_arr%p%p(4)=  0.00408643
+ !      m2_arr%p%p(5)= -0.00132998
+ !      m2_arr%p%p(8)= -0.01766175
+ !      m2_arr%p%p(10)= -0.00332510
+ !      m2_arr%p%p(14)= -0.00583353
+ !      m2_arr%p%p(19)= -0.00332510
+ !      m2_arr%p%p(23)= -0.00583353
+ !      m2_arr%p%p(25)=  0.00408643
+ !      m2_arr%p%p(28)= -0.00453717
+ !      m2_arr%p%p(29)=  0.00189826
+ !      m2_arr%p%p(32)= -0.00730401
+ !      m2_arr%p%p(33)= -0.00132998
+ !      m2_arr%p%p(36)=  0.00189826
+ !      m2_arr%p%p(37)= -0.04139758
+ !      m2_arr%p%p(40)= -0.08471432
+ !      m2_arr%p%p(42)= -0.00583353
+ !      m2_arr%p%p(46)= -0.07998981
+ !      m2_arr%p%p(51)= -0.00583353
+ !      m2_arr%p%p(55)= -0.07998981
+ !      m2_arr%p%p(57)= -0.01766175
+ !      m2_arr%p%p(60)= -0.00730401
+ !      m2_arr%p%p(61)= -0.08471432
+ !      m2_arr%p%p(64)= -0.19593169
  !
  !       do a=1,t1_arr%nelms 
- !           t1_arr%elm1(a)=0.0
+ !           t1_arr%p%p(a)=0.0
  !       end do
  !
  !       do a=1,t2_arr%nelms 
- !           t2_arr%elm1(a)=0.0
+ !           t2_arr%p%p(a)=0.0
  !       end do
  !
- !t1_arr%elm1(1)=0.00079127
- !t1_arr%elm1(4)=0.00032443
- !t1_arr%elm1(5)=0.03098741
- !t1_arr%elm1(8)=0.00050793
+ !t1_arr%p%p(1)=0.00079127
+ !t1_arr%p%p(4)=0.00032443
+ !t1_arr%p%p(5)=0.03098741
+ !t1_arr%p%p(8)=0.00050793
  !
- !t2_arr%elm1( 1)=-0.00306775  375     1 -0.00306775
- !t2_arr%elm1( 3)=-0.00166009  376     4 -0.00205805
- !t2_arr%elm1( 6)=-0.00166009  377     5 -0.00069422
- !t2_arr%elm1( 7)= 0.00205805  378     8  0.00568419
- !t2_arr%elm1(10)=-0.00229763  379    10 -0.00166009
- !t2_arr%elm1(11)=-0.00069422  380    14 -0.00296272
- !t2_arr%elm1(14)=-0.00236328  381    19 -0.00166009
- !t2_arr%elm1(15)=-0.02206757  382    23 -0.00296272
- !t2_arr%elm1(17)=-0.00296272  383    25 -0.00205805
- !t2_arr%elm1(21)=-0.04078488  384    28 -0.00229763
- !t2_arr%elm1(24)=-0.00296272  385    29  0.00236328
- !t2_arr%elm1(28)=-0.04078488  386    32 -0.00370535
- !t2_arr%elm1(29)=-0.00568418  387    33 -0.00069422
- !t2_arr%elm1(32)=-0.00370535  388    36  0.00236328
- !t2_arr%elm1(33)=-0.04318715  389    37 -0.02206754
- !t2_arr%elm1(36)=-0.09988663  390    40  0.04318712
- !t2_arr%elm1(37)=-0.00306775  391    42 -0.00296272
- !t2_arr%elm1(39)=-0.00166009  392    46 -0.04078487
- !t2_arr%elm1(42)=-0.00166009  393    51 -0.00296272
- !t2_arr%elm1(43)= 0.00205805  394    55 -0.04078487
- !t2_arr%elm1(46)=-0.00229763  395    57  0.00568419
- !t2_arr%elm1(47)=-0.00069422  396    60 -0.00370535
- !t2_arr%elm1(50)= 0.00095763  397    61  0.04318712
- !t2_arr%elm1(51)=-0.02206757  398    64 -0.09988664
- !t2_arr%elm1(53)=-0.00296272
- !t2_arr%elm1(57)=-0.04078488
- !t2_arr%elm1(60)=-0.00296272
- !t2_arr%elm1(64)=-0.04078488
+ !t2_arr%p%p( 1)=-0.00306775  375     1 -0.00306775
+ !t2_arr%p%p( 3)=-0.00166009  376     4 -0.00205805
+ !t2_arr%p%p( 6)=-0.00166009  377     5 -0.00069422
+ !t2_arr%p%p( 7)= 0.00205805  378     8  0.00568419
+ !t2_arr%p%p(10)=-0.00229763  379    10 -0.00166009
+ !t2_arr%p%p(11)=-0.00069422  380    14 -0.00296272
+ !t2_arr%p%p(14)=-0.00236328  381    19 -0.00166009
+ !t2_arr%p%p(15)=-0.02206757  382    23 -0.00296272
+ !t2_arr%p%p(17)=-0.00296272  383    25 -0.00205805
+ !t2_arr%p%p(21)=-0.04078488  384    28 -0.00229763
+ !t2_arr%p%p(24)=-0.00296272  385    29  0.00236328
+ !t2_arr%p%p(28)=-0.04078488  386    32 -0.00370535
+ !t2_arr%p%p(29)=-0.00568418  387    33 -0.00069422
+ !t2_arr%p%p(32)=-0.00370535  388    36  0.00236328
+ !t2_arr%p%p(33)=-0.04318715  389    37 -0.02206754
+ !t2_arr%p%p(36)=-0.09988663  390    40  0.04318712
+ !t2_arr%p%p(37)=-0.00306775  391    42 -0.00296272
+ !t2_arr%p%p(39)=-0.00166009  392    46 -0.04078487
+ !t2_arr%p%p(42)=-0.00166009  393    51 -0.00296272
+ !t2_arr%p%p(43)= 0.00205805  394    55 -0.04078487
+ !t2_arr%p%p(46)=-0.00229763  395    57  0.00568419
+ !t2_arr%p%p(47)=-0.00069422  396    60 -0.00370535
+ !t2_arr%p%p(50)= 0.00095763  397    61  0.04318712
+ !t2_arr%p%p(51)=-0.02206757  398    64 -0.09988664
+ !t2_arr%p%p(53)=-0.00296272
+ !t2_arr%p%p(57)=-0.04078488
+ !t2_arr%p%p(60)=-0.00296272
+ !t2_arr%p%p(64)=-0.04078488
 
 
 !        print *, "Debug print m1_ai: "
 !        do a=1,m1_arr%nelms 
-!          if (ABS(m1_arr%elm1(a))>0.00000001)then
-!            write (*,'(i5,F12.8)') a, m1_arr%elm1(a)
+!          if (ABS(m1_arr%p%p(a))>0.00000001)then
+!            write (*,'(i5,F12.8)') a, m1_arr%p%p(a)
 !          endif
 !        end do
 !
 !        print *, "Debug print m2_aibj: "
 !        do a=1,m2_arr%nelms 
-!          if (ABS(m2_arr%elm1(a))>0.00000001)then 
-!            write (*,'(i5,F12.8)') a, m2_arr%elm1(a)
+!          if (ABS(m2_arr%p%p(a))>0.00000001)then 
+!            write (*,'(i5,F12.8)') a, m2_arr%p%p(a)
 !          endif
 !        end do
 !        
 !        print *, "Debug print t1_aibj: "
 !        do a=1,t1_arr%nelms 
-!          if (ABS(t1_arr%elm1(a))>0.00000001)then 
-!            write (*,'(i5,F12.8)') a, t1_arr%elm1(a)
+!          if (ABS(t1_arr%p%p(a))>0.00000001)then 
+!            write (*,'(i5,F12.8)') a, t1_arr%p%p(a)
 !          endif
 !        end do
 !
 !        print *, "Debug print t2_aibj: "
 !        do a=1,t2_arr%nelms 
-!          if (ABS(t2_arr%elm1(a))>0.00000001)then 
-!            write (*,'(i5,F12.8)') a, t2_arr%elm1(a)
+!          if (ABS(t2_arr%p%p(a))>0.00000001)then 
+!            write (*,'(i5,F12.8)') a, t2_arr%p%p(a)
 !          endif
 !        end do
 
@@ -1264,7 +1264,7 @@ module ccsd_gradient_module
      !D^sd_ai = z^a_i
      do a=no+1,nb
         do i=1,no
-            Dsd%val(a,i) = m1_arr%elm2(a-no,i)
+            Dsd%val(a,i) = tensor_get_elm(m1_arr,[a-no,i])
         end do
      end do
 
@@ -1284,8 +1284,8 @@ module ccsd_gradient_module
      temp2 = array4_init([nv,no,no,nv])
 
      !sort amps(ckbl) -> bckl
-     call array_reorder_4d(1.0E0_realk,m2_arr%elm4,nv,no,nv,no,[1,2,4,3],0.0E0_realk,temp1%val)
-     call array_reorder_4d(1.0E0_realk,t2_arr%elm4,nv,no,nv,no,[1,2,4,3],0.0E0_realk,temp2%val)
+     call array_reorder_4d(1.0E0_realk,m2_arr%p%p,nv,no,nv,no,[1,2,4,3],0.0E0_realk,temp1%val)
+     call array_reorder_4d(1.0E0_realk,t2_arr%p%p,nv,no,nv,no,[1,2,4,3],0.0E0_realk,temp2%val)
 
      !form Y_ba intermediate
      Yba = array2_init([nv,nv])
@@ -1320,8 +1320,8 @@ module ccsd_gradient_module
      !container for amps vovo shape
      temp1 = array4_init([nv,no,nv,no])
      temp2 = array4_init([nv,no,nv,no])
-     call array_reorder_4d(1.0E0_realk,m2_arr%elm4,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp1%val)
-     call array_reorder_4d(1.0E0_realk,t2_arr%elm4,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp2%val)
+     call array_reorder_4d(1.0E0_realk,m2_arr%p%p,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp1%val)
+     call array_reorder_4d(1.0E0_realk,t2_arr%p%p,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp2%val)
 
      !form X intermediate
      Xij = array2_init([no,no])
@@ -1358,12 +1358,12 @@ module ccsd_gradient_module
      tbar = array4_init([nv,no,nv,no])
 
      !Construct the tbar intermediate
-     do j=1,t2_arr%dims(4)
-       do b=1,t2_arr%dims(3)
-          do i=1,t2_arr%dims(2)
-             do a=1,t2_arr%dims(1)
-                tbar%val(a,i,b,j) = tbar%val(a,i,b,j) + 2.0*t2_arr%elm4(a,i,b,j)&
-                                     & - t2_arr%elm4(b,i,a,j)
+     do j=1,tensor_get_dims_idx(t2_arr,4)
+       do b=1,tensor_get_dims_idx(t2_arr,3)
+          do i=1,tensor_get_dims_idx(t2_arr,2)
+             do a=1,tensor_get_dims_idx(t2_arr,1)
+                tbar%val(a,i,b,j) = tbar%val(a,i,b,j) + 2.0*tensor_get_elm(t2_arr,[a,i,b,j])&
+                                     & - tensor_get_elm(t2_arr,[b,i,a,j])
              end do
           end do
        end do
@@ -1373,7 +1373,7 @@ module ccsd_gradient_module
      Eai = array2_init([nv,no])
 
      !container for amps
-     temp = array2_init([nv,no],m1_arr%elm2)
+     temp = array2_init_data([nv,no],m1_arr%p%p)
      call array4_contract_array2(tbar,temp,Eai)
      call array2_free(temp)
 
@@ -1445,8 +1445,9 @@ module ccsd_gradient_module
     temp3 = array4_init([no,no,no,no])
  
     !sort amps(cjdn) -> cdjn
-    call array_reorder_4d(1.0E0_realk,m2_arr%elm4,nv,no,nv,no,[1,3,2,4],0.0E0_realk,temp1%val)
-    call array_reorder_4d(1.0E0_realk,t2_arr%elm4,nv,no,nv,no,[1,3,2,4],0.0E0_realk,temp2%val)
+    ! PETT: please use tensor_convert for this
+    call array_reorder_4d(1.0E0_realk,m2_arr%p%p,nv,no,nv,no,[1,3,2,4],0.0E0_realk,temp1%val)
+    call array_reorder_4d(1.0E0_realk,t2_arr%p%p,nv,no,nv,no,[1,3,2,4],0.0E0_realk,temp2%val)
  
     !form Mbar intermediate
     ! Mbar_ijmn = Sum_cd z^cd_jn * t^cd_im
@@ -1550,7 +1551,7 @@ module ccsd_gradient_module
      temp1 = array4_init([no,no,nv,no])
  
      !temp1 = Sum_c z^c_j * tbar^ac_ki
-     temp = array2_init([nv,no],m1_arr%elm2)
+     temp = array2_init_data([nv,no],m1_arr%p%p)
      call array4_contract1(tbar,temp,temp1,.true.)
  
      !clean up!
@@ -1615,8 +1616,9 @@ module ccsd_gradient_module
      ! use containers for amps vovo shape
      temp1 = array4_init([nv,no,nv,no])
      temp2 = array4_init([nv,no,nv,no])
-     call array_reorder_4d(1.0E0_realk,m2_arr%elm4,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp1%val)
-     call array_reorder_4d(1.0E0_realk,t2_arr%elm4,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp2%val)
+     ! PETT: please use tensor_convert for this
+     call array_reorder_4d(1.0E0_realk,m2_arr%p%p,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp1%val)
+     call array_reorder_4d(1.0E0_realk,t2_arr%p%p,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp2%val)
  
      !form M1bar intermediate
      ! M1bar_ajbi = Sum_ck z^ca_kj * t^cb_ki
@@ -1630,8 +1632,9 @@ module ccsd_gradient_module
      !sort amps(cjak) -> ckaj
      temp1 = array4_init([no,nv,no,nv])
      temp2 = array4_init([no,nv,no,nv])
-     call array_reorder_4d(1.0E0_realk,m2_arr%elm4,nv,no,nv,no,[1,4,2,3],0.0E0_realk,temp1%val)
-     call array_reorder_4d(1.0E0_realk,t2_arr%elm4,nv,no,nv,no,[1,4,2,3],0.0E0_realk,temp2%val)
+     ! PETT: please use tensor_convert for this
+     call array_reorder_4d(1.0E0_realk,m2_arr%p%p,nv,no,nv,no,[1,4,2,3],0.0E0_realk,temp1%val)
+     call array_reorder_4d(1.0E0_realk,t2_arr%p%p,nv,no,nv,no,[1,4,2,3],0.0E0_realk,temp2%val)
  
      !form M2bar intermediate
      ! M2bar_jaib = Sum_ck z^ca_jk * t^cb_ik
@@ -1709,7 +1712,7 @@ module ccsd_gradient_module
      !temporary containers
      temp1 = array4_init([nv,no,nv,no])
      M1bar = array4_init([nv,no,nv,no])
-     call array_reorder_4d(1.0E0_realk,m2_arr%elm4,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp1%val)
+     call array_reorder_4d(1.0E0_realk,m2_arr%p%p,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp1%val)
      call array4_contract2(tbar,temp1,M1bar)
      !Sum_ck tbar^cb_kj * M1bar_aick
      temp2 = array4_init([nv,no,nv,no])
@@ -1733,7 +1736,7 @@ module ccsd_gradient_module
      !call array_reorder_4d(1.0E0_realk,Mbar%val,no,no,no,no,[4,3,1,2],0.0E0_realk,temp1%val)
      !call array_reorder_4d(1.0E0_realk,Mbar%val,no,no,no,no,[4,3,2,1],0.0E0_realk,temp1%val)
 
-     call array_reorder_4d(1.0E0_realk,t2_arr%elm4,nv,no,nv,no,[4,2,1,3],0.0E0_realk,temp2%val)
+     call array_reorder_4d(1.0E0_realk,t2_arr%p%p,nv,no,nv,no,[4,2,1,3],0.0E0_realk,temp2%val)
      call array4_contract2(temp2,temp1,M2bar)
 
      !temp container
@@ -1769,12 +1772,12 @@ module ccsd_gradient_module
      temp1 = array4_init([nv,no,nv,no])
      temp2 = array4_init([nv,no,nv,no])
      !t(cmek) -> temp2(emck)
-     call array_reorder_4d(1.0E0_realk,m2_arr%elm4,nv,no,nv,no,[3,2,1,4],0.0E0_realk,temp2%val)
+     call array_reorder_4d(1.0E0_realk,m2_arr%p%p,nv,no,nv,no,[3,2,1,4],0.0E0_realk,temp2%val)
      !Sum_em tbar^eb_mi * temp2^ec_mk
      call array4_contract2(tbar,temp2,temp1)
      !Sum_ck t^ca_kj * temp1_bick
      temp2 = array4_init([nv,no,nv,no])
-     call array_reorder_4d(1.0E0_realk,t2_arr%elm4,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp2%val)
+     call array_reorder_4d(1.0E0_realk,t2_arr%p%p,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp2%val)
      temp3 = array4_init([nv,no,nv,no])
      call array_reorder_4d(1.0E0_realk,temp1%val,nv,no,nv,no,[3,4,1,2],0.0E0_realk,temp3%val)
      M3bar = array4_init([nv,no,nv,no])
@@ -1784,16 +1787,16 @@ module ccsd_gradient_module
      temp1 = array4_init([nv,no,nv,no])
      temp2 = array4_init([nv,no,nv,no])
      temp3 = array4_init([nv,no,nv,no])
-     call array_reorder_4d(1.0E0_realk,m2_arr%elm4,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp3%val)
+     call array_reorder_4d(1.0E0_realk,m2_arr%p%p,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp3%val)
      !t(ckem) -> t(emck)
-     call array_reorder_4d(1.0E0_realk,t2_arr%elm4,nv,no,nv,no,[3,4,1,2],0.0E0_realk,temp2%val)
+     call array_reorder_4d(1.0E0_realk,t2_arr%p%p,nv,no,nv,no,[3,4,1,2],0.0E0_realk,temp2%val)
      !Sum_em t^eb_mi * t^ec_mk
      call array4_contract2(temp3,temp2,temp1)
      !Sum_ck t^ac_kj * temp1_bick
      temp3 = array4_init([nv,no,nv,no])
      call array_reorder_4d(1.0E0_realk,temp1%val,nv,no,nv,no,[3,4,1,2],0.0E0_realk,temp3%val)
      temp2 = array4_init([nv,no,nv,no])
-     call array_reorder_4d(1.0E0_realk,t2_arr%elm4,nv,no,nv,no,[3,2,1,4],0.0E0_realk,temp2%val)
+     call array_reorder_4d(1.0E0_realk,t2_arr%p%p,nv,no,nv,no,[3,2,1,4],0.0E0_realk,temp2%val)
      M4bar = array4_init([nv,no,nv,no])
      call array4_contract2(temp2,temp3,M4bar)
 
@@ -1802,16 +1805,16 @@ module ccsd_gradient_module
      temp2 = array4_init([nv,no,nv,no])
      temp3 = array4_init([nv,no,nv,no])
      !t^eb_im (eibm) -> (embi)
-     call array_reorder_4d(1.0E0_realk,m2_arr%elm4,nv,no,nv,no,[1,4,3,2],0.0E0_realk,temp3%val)
+     call array_reorder_4d(1.0E0_realk,m2_arr%p%p,nv,no,nv,no,[1,4,3,2],0.0E0_realk,temp3%val)
      !t^ce_mk (cmek) -> (emck)
-     call array_reorder_4d(1.0E0_realk,t2_arr%elm4,nv,no,nv,no,[3,2,1,4],0.0E0_realk,temp2%val)
+     call array_reorder_4d(1.0E0_realk,t2_arr%p%p,nv,no,nv,no,[3,2,1,4],0.0E0_realk,temp2%val)
      !Sum_em t^eb_im * t^ce_mk
      call array4_contract2(temp3,temp2,temp1)
      !Sum_ck t^ac_kj * temp1_bick
      temp3 = array4_init([nv,no,nv,no])
      call array_reorder_4d(1.0E0_realk,temp1%val,nv,no,nv,no,[3,4,1,2],0.0E0_realk,temp3%val)
      temp2 = array4_init([nv,no,nv,no])
-     call array_reorder_4d(1.0E0_realk,t2_arr%elm4,nv,no,nv,no,[3,2,1,4],0.0E0_realk,temp2%val)
+     call array_reorder_4d(1.0E0_realk,t2_arr%p%p,nv,no,nv,no,[3,2,1,4],0.0E0_realk,temp2%val)
      M5bar = array4_init([nv,no,nv,no])
      call array4_contract2(temp2,temp3,M5bar)
 
@@ -1987,7 +1990,7 @@ module ccsd_gradient_module
          do a=no+1,nb
            do b=no+1,nb
 
-             d2el%val(a,i,b,j) = d2el%val(a,i,b,j) + m2_arr%elm4(a-no,i,b-no,j)
+             d2el%val(a,i,b,j) = d2el%val(a,i,b,j) + tensor_get_elm(m2_arr,[a-no,i,b-no,j])
 
            end do
          end do
@@ -2025,12 +2028,12 @@ module ccsd_gradient_module
            do a=no+1,nb
  
              if(i==j)then
-               d2el%val(a,i,j,k) = d2el%val(a,i,j,k) - m1_arr%elm2(a-no,k)
+               d2el%val(a,i,j,k) = d2el%val(a,i,j,k) - tensor_get_elm(m1_arr,[a-no,k])
 !               d2el%val(i,j,a,k) = d2el%val(i,j,a,k) - m1_arr%elm2(a-no,k)
              endif
  
              if(j==k)then
-               d2el%val(a,i,j,k) = d2el%val(a,i,j,k) + 2.0*m1_arr%elm2(a-no,i)
+               d2el%val(a,i,j,k) = d2el%val(a,i,j,k) + 2.0*tensor_get_elm(m1_arr,[a-no,i])
 !               d2el%val(i,j,a,k) = d2el%val(i,j,a,k) - m1_arr%elm2(a-no,i)
              endif
  
@@ -2069,7 +2072,7 @@ module ccsd_gradient_module
      !Sum_dk z^ad_ik * tbar^db_kj
      !temporary containers
      temp1 = array4_init([nv,no,nv,no])
-     call array_reorder_4d(1.0E0_realk,m2_arr%elm4,nv,no,nv,no,[3,4,1,2],0.0E0_realk,temp1%val)
+     call array_reorder_4d(1.0E0_realk,m2_arr%p%p,nv,no,nv,no,[3,4,1,2],0.0E0_realk,temp1%val)
      temp2 = array4_init([nv,no,nv,no])
      call array4_contract2(temp1,tbar,temp2)
  
@@ -2122,7 +2125,7 @@ module ccsd_gradient_module
      !d^sd_abic = Sum_m z^a_m * tbar^bc_mi
  
      !container for amps vooo shape
-     temp  = array2_init([nv,no],m1_arr%elm2)
+     temp  = array2_init_data([nv,no],m1_arr%p%p)
      call array2_transpose(temp)
      temp1 = array4_init([no,nv,nv,no])
      temp2 = array4_init([nv,nv,nv,no])
@@ -2181,8 +2184,8 @@ module ccsd_gradient_module
      temp1 = array4_init([no,no,nv,nv])
      temp2 = array4_init([no,no,nv,nv])
      temp3 = array4_init([nv,nv,nv,nv])
-     call array_reorder_4d(1.0E0_realk,m2_arr%elm4,nv,no,nv,no,[4,2,3,1],0.0E0_realk,temp1%val)
-     call array_reorder_4d(1.0E0_realk,t2_arr%elm4,nv,no,nv,no,[4,2,3,1],0.0E0_realk,temp2%val)
+     call array_reorder_4d(1.0E0_realk,m2_arr%p%p,nv,no,nv,no,[4,2,3,1],0.0E0_realk,temp1%val)
+     call array_reorder_4d(1.0E0_realk,t2_arr%p%p,nv,no,nv,no,[4,2,3,1],0.0E0_realk,temp2%val)
      call array4_contract2(temp1,temp2,temp3)
  
      !clean up!
@@ -2337,7 +2340,7 @@ module ccsd_gradient_module
      print *, "Debug print t1_trans: "
      call print_matrix(t1_trans)
 
-     t1_trans = array2_init([nv,no],m1_arr%elm2)
+     t1_trans = array2_init_data([nv,no],m1_arr%p%p)
 
      !DEBUG
      print *, "Debug print t1_trans: "
@@ -3281,8 +3284,8 @@ module ccsd_gradient_module
           do t=1,no
             do j=1,no
             
-                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) - t1_arr%elm2(a-no,j)*hoo%val(t,i)*Dsd%val(t,j)
-                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) + t1_arr%elm2(a-no,j)*hoo%val(j,t)*Dsd%val(i,t)
+                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) - tensor_get_elm(t1_arr,[a-no,j])*hoo%val(t,i)*Dsd%val(t,j)
+                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) + tensor_get_elm(t1_arr,[a-no,j])*hoo%val(j,t)*Dsd%val(i,t)
                 
             end do
           end do
@@ -3295,8 +3298,8 @@ module ccsd_gradient_module
           do t=no+1,nb
             do j=1,no
             
-                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) - t1_arr%elm2(a-no,j)*hvo%val(t-no,i)*Dsd%val(t,j)
-                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) + t1_arr%elm2(a-no,j)*hov%val(j,t-no)*Dsd%val(i,t)
+                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) - tensor_get_elm(t1_arr,[a-no,j])*hvo%val(t-no,i)*Dsd%val(t,j)
+                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) + tensor_get_elm(t1_arr,[a-no,j])*hov%val(j,t-no)*Dsd%val(i,t)
                 
             end do
           end do
@@ -3308,8 +3311,8 @@ module ccsd_gradient_module
           do t=1,no
             do b=no+1,nb
  
-                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) + t1_arr%elm2(b-no,i)*hov%val(t,b-no)*Dsd%val(t,a)
-                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) - t1_arr%elm2(b-no,i)*hvo%val(a-no,t)*Dsd%val(b,t)
+                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) + tensor_get_elm(t1_arr,[b-no,i])*hov%val(t,b-no)*Dsd%val(t,a)
+                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) - tensor_get_elm(t1_arr,[b-no,i])*hvo%val(a-no,t)*Dsd%val(b,t)
  
             end do
           end do
@@ -3322,8 +3325,8 @@ module ccsd_gradient_module
           do t=no+1,nb
             do b=no+1,nb
  
-                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) + t1_arr%elm2(b-no,i)*hvv%val(t-no,b-no)*Dsd%val(t,a)
-                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) - t1_arr%elm2(b-no,i)*hvv%val(a-no,t-no)*Dsd%val(b,t)
+                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) + tensor_get_elm(t1_arr,[b-no,i])*hvv%val(t-no,b-no)*Dsd%val(t,a)
+                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) - tensor_get_elm(t1_arr,[b-no,i])*hvv%val(a-no,t-no)*Dsd%val(b,t)
  
             end do
           end do
@@ -3342,10 +3345,10 @@ module ccsd_gradient_module
             do b=no+1,nb
               do j=1,no
  
-                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) + t1_arr%elm2(a-no,j)*t1_arr%elm2(b-no,i)&
+                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) + tensor_get_elm(t1_arr,[a-no,j])*tensor_get_elm(t1_arr,[b-no,i])&
                                                       &*hov%val(t,b-no)*Dsd%val(t,j)
  
-                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) - t1_arr%elm2(a-no,j)*t1_arr%elm2(b-no,i)&
+                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) - tensor_get_elm(t1_arr,[a-no,j])*tensor_get_elm(t1_arr,[b-no,i])&
                                                       &*hoo%val(j,t)*Dsd%val(b,t)
  
               end do
@@ -3360,10 +3363,10 @@ module ccsd_gradient_module
             do b=no+1,nb
               do j=1,no
  
-                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) + t1_arr%elm2(a-no,j)*t1_arr%elm2(b-no,i)&
+                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) + tensor_get_elm(t1_arr,[a-no,j])*tensor_get_elm(t1_arr,[b-no,i])&
                                                       &*hvv%val(t-no,b-no)*Dsd%val(t,j)
  
-                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) - t1_arr%elm2(a-no,j)*t1_arr%elm2(b-no,i)&
+                eta_arr%val(a-no,i) = eta_arr%val(a-no,i) - tensor_get_elm(t1_arr,[a-no,j])*tensor_get_elm(t1_arr,[b-no,i])&
                                                       &*hov%val(j,t-no)*Dsd%val(b,t)
  
               end do
@@ -3493,10 +3496,10 @@ module ccsd_gradient_module
 
 print *, "I AM HERE 1 "
     ! Init stuff
-    noccEOS = t2occ%dims(2) ! number of occupied EOS orbitals
-    noccAOS = t2virt%dims(2) ! number of occupied AOS orbitals
-    nvirtEOS = t2virt%dims(1) ! number of virtual EOS orbitals
-    nvirtAOS = t2occ%dims(1) ! number of virtual AOS orbitals
+    noccEOS  = tensor_get_dims_idx(t2occ ,2) ! number of occupied EOS orbitals
+    noccAOS  = tensor_get_dims_idx(t2virt,2) ! number of occupied AOS orbitals
+    nvirtEOS = tensor_get_dims_idx(t2virt,1) ! number of virtual EOS orbitals
+    nvirtAOS = tensor_get_dims_idx(t2occ ,1) ! number of virtual AOS orbitals
     ! number of occupied core+valence orbitals (only different from noccAOS for frozen approx)         
 !    nocctot = VOOO%dims(4)
  
@@ -3560,7 +3563,7 @@ call init_threadmemvar()
              do b=1,nvirtAOS
                 do c=1,nvirtAOS
                    do a=1,nvirtAOS
-                      Y_tmp(a,b) = Y_tmp(a,b) + t2occ%elm4(c,j,a,i)*ThetaOCC%elm4(c,j,b,i)
+                      Y_tmp(a,b) = Y_tmp(a,b) + tensor_get_elm(t2occ,[c,j,a,i])*tensor_get_elm(ThetaOCC,[c,j,b,i])
                    end do
                 end do
              end do
@@ -3791,10 +3794,10 @@ call mem_TurnOffThread_Memory()
     call LSTIMER('START',tcpu,twall,DECinfo%output)
 
     ! Init stuff
-    noccEOS = t2occ%dims(2) ! number of occupied EOS orbitals
-    noccAOS = t2virt%dims(2) ! number of occupied AOS orbitals
-    nvirtEOS = t2virt%dims(1) ! number of virtual EOS orbitals
-    nvirtAOS = t2occ%dims(1) ! number of virtual AOS orbitals
+    noccEOS  = tensor_get_dims_idx(t2occ ,2) ! number of occupied EOS orbitals
+    noccAOS  = tensor_get_dims_idx(t2virt,2) ! number of occupied AOS orbitals
+    nvirtEOS = tensor_get_dims_idx(t2virt,1) ! number of virtual EOS orbitals
+    nvirtAOS = tensor_get_dims_idx(t2occ ,1) ! number of virtual AOS orbitals
     ! number of occupied core+valence orbitals (only different from noccAOS for frozen approx)
 !    nocctot = VOOO%dims(4)   
     ! Just in case, zero matrices in dens structure
@@ -3853,8 +3856,8 @@ call mem_TurnOffThread_Memory()
     temp2 = array4_init([nvirtAOS,noccEOS,noccEOS,nvirtAOS])
 
     !sort amps(ckbl) -> bckl
-    call array_reorder_4d(1.0E0_realk,t2occ%elm4,nvirtAOS,noccEOS,nvirtAOS,noccEOS,[1,2,4,3],0.0E0_realk,temp1%val)
-    call array_reorder_4d(1.0E0_realk,ThetaOCC%elm4,nvirtAOS,noccEOS,nvirtAOS,noccEOS,[1,2,4,3],0.0E0_realk,temp2%val)
+    call array_reorder_4d(1.0E0_realk,t2occ%p%p,nvirtAOS,noccEOS,nvirtAOS,noccEOS,[1,2,4,3],0.0E0_realk,temp1%val)
+    call array_reorder_4d(1.0E0_realk,ThetaOCC%p%p,nvirtAOS,noccEOS,nvirtAOS,noccEOS,[1,2,4,3],0.0E0_realk,temp2%val)
 
     call array4_contract3(temp1,temp2,Y)
 !    call array4_contract3(t2occ,ThetaOCC,Y)
@@ -3976,7 +3979,7 @@ subroutine get_CCSDgradient_main(MyMolecule,mylsitem,DHF,mp2gradient,fullgrad)
   logical :: full_equation
   real(realk), dimension(3) :: HFdipole, MP2dipole
   real(realk) :: tcpu,twall, tcpu1,tcpu2, twall1,twall2, TrSrho
-  real(realk),pointer :: basis(:,:)
+  real(realk),pointer :: basis(:,:), Co(:),Cv(:)
   type(matrix) :: Phi
   type(matrix) :: Cocc,Cvirt
   integer i,j,k
@@ -4001,8 +4004,12 @@ print*, "ready to calculate the dipole moment"
   ! **********************************
   call mat_init(Cocc,nbasis,nocc)
   call mat_init(Cvirt,nbasis,nvirt)
-  call mat_set_from_full(MyMolecule%Co%elm2(1:nbasis,1:nocc), 1E0_realk, Cocc)
-  call mat_set_from_full(MyMolecule%Cv%elm2(1:nbasis,1:nvirt), 1E0_realk, Cvirt)
+
+  Co => tensor_get_data_ptr(MyMolecule%Co)
+  Cv => tensor_get_data_ptr(MyMolecule%Cv)
+
+  call mat_set_from_full(Co, 1E0_realk, Cocc)
+  call mat_set_from_full(Cv, 1E0_realk, Cvirt)
 
   DMP2AO = array2_init([nbasis,nbasis])
 
@@ -4032,27 +4039,27 @@ print*, "ready to calculate the dipole moment"
   call print_matrix_real(dij%val,nocc,nocc)
 
   call dec_simple_basis_transform2(nbasis,nocc,&
-       & MyMolecule%Co%elm2,dij%val,dijao%val) 
+       & Co,dij%val,dijao%val) 
 
   call dec_simple_basis_transform2(nbasis,nvirt,&
-       & MyMolecule%Cv%elm2,dab%val,dabao%val) 
+       & Cv,dab%val,dabao%val) 
   
   write(*, *) ''
   write(*, *) 'Co basis'
   k=1
   do i=1,nocc
     do j=1,nbasis
-      write(*,'(f16.10)',advance='no') MyMolecule%Co%elm2(j,i)
+      write(*,'(f16.10)',advance='no') tensor_get_elm(MyMolecule%Co,[j,i])
       k=k+1
     end do
     write(*, *) ''
   end do
 
-  call dec_diff_basis_transform2(nbasis,nocc,nvirt,MyMolecule%Co%elm2,&
-       & MyMolecule%Cv%elm2,dia%val,diaao%val) 
+  call dec_diff_basis_transform2(nbasis,nocc,nvirt,Co,&
+       & Cv,dia%val,diaao%val) 
 
-  call dec_diff_basis_transform2(nbasis,nvirt,nocc,MyMolecule%Cv%elm2,&
-       & MyMolecule%Co%elm2,dai%val,daiao%val) 
+  call dec_diff_basis_transform2(nbasis,nvirt,nocc,Cv,&
+       & Co,dai%val,daiao%val) 
 
   DMP2AO = dijao+diaao+daiao+dabao
 

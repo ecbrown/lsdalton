@@ -1,0 +1,16 @@
+BASIS
+cc-pVTZ
+10 He molecules placed on a string
+STRUCTURE IS NOT OPTIMIZED. cc-pVDZ basis 
+Atomtypes=1 Nosymmetry
+Charge=2. Atoms=10
+H   0.0    0.0    0.0 
+H   0.0   10.0    0.0 
+H   0.0   20.0    0.0 
+H   0.0   30.0    0.0 
+H   0.0   40.0    0.0 
+H   0.0   50.0    0.0 
+H   0.0   70.0    0.0 
+H   0.0   90.0    0.0 
+H   0.0  190.0    0.0 
+H   0.0  200.0    0.0 

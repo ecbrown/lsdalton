@@ -13,7 +13,7 @@ module matrix_operations_csr
 ! HACK
   use matrix_operations_dense
 ! HACK
-  real(realk), save :: zeroCSR = 1e-20_realk
+  real(realk), save :: zeroCSR = 1e-16_realk
 !  integer, save :: nnzdiff
 ! this parameter is used in the integral program (lstensor_operations.f90) and 
 ! should always be equal to the tol parameter in mat_csr_cleanup (matop_csr_aux.c)
@@ -449,7 +449,7 @@ contains
   end subroutine mat_csr_daxpy
 
   subroutine mat_csr_mul(a,b, transa, transb, alpha, beta, c)
-    !C = op(A) * B
+    !C = beta * C + alpha * op(A) * B
     implicit none
     TYPE(Matrix),intent(in)    :: a,b 
     character, intent(in)      :: transa, transb
@@ -469,8 +469,8 @@ contains
     integer :: info
     !dummy variables for first call to csrmultcsr
     REAL(realk) :: ddummy
-    integer :: idummy 
-    
+    integer :: idummy,ns1,ns2,ns3
+    integer(kind=long) :: nsize
     idummy = 0
     ddummy = 0E0_realk
     request = 1
@@ -536,15 +536,8 @@ contains
 
 !RA: assert(info!=0)
     !print *, "Will clean result matrix, nnz is ", c%nnz
-    call mat_csr_cleanup(c%val, c%col, c%row, n, c%nnz, zeroCSR)
-    !nnzdiff = nnzdiff + c%nnz-nnz
-    !RA ugly hack: for the internal memory management, 
-    !register how many elements were removed from the 
-    !col and val arrays during the cleanup phase
-!    call mem_deallocated_mem_integer((nnz-c%nnz)*mem_intsize)
-!    call mem_deallocated_mem_real((nnz-c%nnz)*mem_realsize)
+    call mat_csr_cleanup2(c)
     !print *, "Done cleaning result matrix in matrix mult, nnz is now", c%nnz, ", result matrix:"
-    ! RA: free b_temp hack
     call mat_csr_free(b_temp)
 #endif
   end subroutine mat_csr_mul
@@ -783,20 +776,12 @@ contains
     implicit none
     type(Matrix) :: A
     real(realk)  :: sparsity
-#ifdef VAR_CSR
-    integer      :: nnz
-    
+#ifdef VAR_CSR    
     if (A%nnz == 0) then
        ! matrix not associated
        sparsity = 0.0E0_realk
     else
-       nnz = a%nnz
-       call mat_csr_cleanup(A%val, A%col, A%row, A%nrow, A%nnz, zeroCSR)
-       !if (nnz /= a%nnz) then
-       !   call mem_deallocated_mem_integer((nnz-a%nnz)*mem_intsize)
-       !   call mem_deallocated_mem_real((nnz-a%nnz)*mem_realsize)
-       !endif
-
+       call mat_csr_cleanup2(A)
        sparsity = A%nnz/(A%ncol*A%nrow)
     endif
 #endif
@@ -961,7 +946,7 @@ contains
        a%row(i) = 1
     enddo
     a%nnz = 0
-    !call mat_csr_cleanup(a%val, a%col, a%row, a%nrow, a%nnz, zeroCSR)
+    !call mat_csr_cleanup2(a)
 #endif
   end subroutine mat_csr_zero
 
@@ -980,5 +965,44 @@ contains
     real(realk), intent(in) :: cutoff
     zeroCSR = cutoff
   end subroutine mat_csr_zero_cutoff
+
+  subroutine mat_csr_cleanup2(C)
+    implicit none
+    TYPE(Matrix),intent(inout) :: C 
+    !
+    integer :: i2,i,ns1,ns2,ns3
+    integer(kind=8) :: nsize
+    IF(C%nnz.NE.0)THEN
+       i2 = 0 
+       do i=1,C%nnz
+          if(ABS(C%val(i)) .GT. zeroCSR)then
+             !place in new
+             i2 = i2 + 1
+          endif
+       enddo
+       IF(i2.LT.C%nnz)THEN
+          !We can remove some elements 
+          ns1 = size(C%val)
+          ns2 = size(C%col)
+          call mat_csr_cleanup(C%val, C%col, C%row, C%nrow, C%nnz,zeroCSR)
+          
+          IF(C%nnz.EQ.0)THEN
+             !all elements was removed so free mem. 
+             nsize = mem_realsize*size(C%val,kind=long)+&
+                  & mem_intsize*size(C%col,kind=long)
+             deallocate(C%val) 
+             deallocate(C%col) 
+             call mem_deallocated_mem_type_matrix(nsize)
+             NULLIFY(C%val)
+             NULLIFY(C%col)
+          ELSE
+             !remove mem from memory accounting. 
+             nsize=mem_realsize*(ns1-size(C%val))+mem_intsize*(ns2-size(C%col))
+             !         memory of Crow not affected          
+             call mem_deallocated_mem_type_matrix(nsize)
+          ENDIF
+       ENDIF
+    ENDIF
+  end subroutine mat_csr_cleanup2
 
 end module matrix_operations_csr

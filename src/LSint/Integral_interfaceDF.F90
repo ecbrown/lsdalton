@@ -1925,44 +1925,28 @@ Real(realk),pointer :: Ffull(:,:,:)
 Real(realk)         :: TSTART,TEND
 Character(80)       :: Filename
 logical :: inc_scheme,do_inc
-integer :: nmat,nrow,ncol
+integer :: nrow,ncol
 integer :: i,j,natoms
 real(realk) :: tmp_sum
 Real(realk),pointer   :: eigValphaBeta(:), copy_alpBeta(:,:)
 Real(realk)         :: minEigv,maxEigv,conditionNum
 
-IF (matrix_type .EQ. mtype_unres_dense)THEN
-  IF (SETTING%SCHEME%FMM) call lsquit('Not allowed combination in II_get_regular_df_coulomb_mat. FMM and unrestricted',-1)
-  nmat = 2*ndmat
-  nrow = D(1)%nrow
-  ncol = D(1)%ncol
-  IF ((F(1)%nrow.NE.nrow).OR.(F(1)%ncol.NE.ncol)) CALL LSQUIT('Error in II_get_regular_df_coulomb_mat F/D',-1)
-  call mem_alloc(DfullRHS,nrow,ncol,nmat)
-  call mem_alloc(Ffull,nrow,ncol,nmat)
-  DO Idmat=1,ndmat
-    CALL DCOPY(nrow*ncol,D(idmat)%elms,1,DfullRHS(:,:,2*idmat-1),1)
-    CALL DCOPY(nrow*ncol,D(idmat)%elmsb,1,DfullRHS(:,:,2*idmat),1)
-  ENDDO
-ELSE
-  nmat = ndmat
-ENDIF
-
-!call LSHEADER(lupri,'II_get_regular_df_coulomb_mat')
-call LSTIMER('START ',TSTART,TEND,LUPRI)
-!set threshold 
-
+SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
 nbast = D(1)%nrow
 
+!FMM not working for unrestricted case
+IF ((matrix_type .EQ. mtype_unres_dense).AND.SETTING%SCHEME%FMM) &
+  & call lsquit('Not allowed combination in II_get_regular_df_coulomb_mat. FMM and unrestricted',-1)
 
-do Idmat=1,nmat
+do Idmat=1,ndmat
+   call LSTIMER('START',TSTART,TEND,LUPRI)
    ndmattmp = 1
-   SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
    call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
    IF(nbast.NE.nbasis)THEN
       call lsquit('ERROR in dimensions in II_get_regular_df_coulomb_mat',-1)
    ENDIF
-   !(alpha|rho)
-  
+
+   !Calculates the electronic and nuclear multipole moments
    IF(SETTING%SCHEME%FMM)THEN
       CALL ls_attachDmatToSetting(D(idmat:idmat),ndmattmp,setting,'LHS',1,2,.TRUE.,lupri)
       CALL ls_attachDmatToSetting(D(idmat:idmat),ndmattmp,setting,'RHS',3,4,.TRUE.,lupri)
@@ -1972,16 +1956,16 @@ do Idmat=1,nmat
       CALL ls_freeDmatFromSetting(setting)
    ENDIF
 
-   IF (matrix_type .EQ. mtype_unres_dense)THEN
-     CALL ls_attachDmatToSetting(DfullRHS(:,:,idmat:idmat),nrow,ncol,ndmattmp,setting,'RHS',3,4,lupri)
-   ELSE
-     CALL ls_attachDmatToSetting(D(idmat:idmat),ndmattmp,setting,'RHS',3,4,.TRUE.,lupri)
-   ENDIF
+   CALL ls_attachDmatToSetting(D(idmat:idmat),1,setting,'RHS',3,4,.TRUE.,lupri)
+
+   !(alpha|rho) - for FMM this is only the non-classical contribution
    call mat_init(galpha,naux,ndmattmp)
    call initIntegralOutputDims(setting%Output,naux,1,1,1,ndmattmp)
    call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,CoulombOperator,RegularSpec,&
         &          ContractedInttype,SETTING,LUPRI,LUERR)
    CALL retrieve_Output(lupri,setting,galpha,.FALSE.)
+
+   !Addes the classical contribution
    IF(SETTING%SCHEME%FMM)THEN
       IF (ndmattmp.GT.1) CALL LSQUIT('not testet',-1)
       call ls_jengineClassicalMAT(galpha,AODFdefault,AOempty,AORdefault,AORdefault,&
@@ -1990,6 +1974,7 @@ do Idmat=1,nmat
 
    CALL ls_freeDmatFromSetting(setting)
    call LSTIMER('GALPHA',TSTART,TEND,LUPRI)
+
    !(alpha|beta)
    call mat_init(alphabeta,naux,naux)
    call io_get_filename(Filename,'ALBE',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
@@ -2025,23 +2010,20 @@ do Idmat=1,nmat
    call mat_free(galpha)
 
    
-!  Hack - turn off for unrestricted case (which cannot handle non-square matrices)
-   IF (matrix_type .NE. mtype_unres_dense)THEN
-      ! **** Write calpha to file in matrix format for storage (used for gradients)
-      write(Filename,'(A8,I3)') 'LSCALPHA',idmat
-      IF (.NOT.io_file_exist(Filename,SETTING%IO)) THEN
-         call io_add_filename(SETTING%IO,Filename,LUPRI)
-      ELSE
-         IF(setting%scheme%incremental) THEN
-            call mat_init(calpha_old,naux,1)
-            call io_read_mat(calpha_old,Filename,Setting%IO,lupri,luerr)
-            call mat_daxpy(1E0_realk,calpha_old,calpha)
-            call mat_free(calpha_old)
-         ENDIF
+   ! **** Write calpha to file in matrix format for storage (used for gradients)
+   write(Filename,'(A8,I3)') 'LSCALPHA',idmat
+   IF (.NOT.io_file_exist(Filename,SETTING%IO)) THEN
+      call io_add_filename(SETTING%IO,Filename,LUPRI)
+   ELSE
+      IF(setting%scheme%incremental) THEN
+         call mat_init(calpha_old,naux,1)
+         call io_read_mat(calpha_old,Filename,Setting%IO,lupri,luerr)
+         call mat_daxpy(1E0_realk,calpha_old,calpha)
+         call mat_free(calpha_old)
       ENDIF
-      call io_write_mat(calpha,Filename,Setting%IO,lupri,luerr)
-      ! **** End write
    ENDIF
+   call io_write_mat(calpha,Filename,Setting%IO,lupri,luerr)
+   ! **** End write
    
    call LSTIMER('LINSOL',TSTART,TEND,LUPRI)
    !Jfit_ab = (ab|rho_fit)
@@ -2057,11 +2039,7 @@ do Idmat=1,nmat
    call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,1)
    call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,&
         &          SETTING,LUPRI,LUERR)
-   IF (matrix_type .EQ. mtype_unres_dense)THEN
-     CALL retrieve_Output(lupri,setting,Ffull(:,:,idmat),setting%IntegralTransformGC)
-   ELSE
-     CALL retrieve_Output(lupri,setting,F(idmat),setting%IntegralTransformGC)
-   ENDIF
+   CALL retrieve_Output(lupri,setting,F(idmat),setting%IntegralTransformGC)
    IF(SETTING%SCHEME%FMM)THEN
       IF (ndmat.GT.1) CALL LSQUIT('not testet',-1)
       call ls_jengineClassicalMAT(F(1),AORdefault,AORdefault,AODFdefault,AOempty,&
@@ -2070,15 +2048,6 @@ do Idmat=1,nmat
    CALL ls_freeDmatFromSetting(setting)
    call mat_free(calpha)
 ENDDO
-
-IF (matrix_type .EQ. mtype_unres_dense)THEN
-  DO Idmat=1,ndmat
-    CALL DCOPY(nrow*ncol,Ffull(:,:,2*idmat-1),1,F(idmat)%elms, 1)
-    CALL DCOPY(nrow*ncol,Ffull(:,:,2*idmat  ),1,F(idmat)%elmsb,1)
-  ENDDO
-  call mem_dealloc(DfullRHS)
-  call mem_dealloc(Ffull)
-ENDIF
 
 call LSTIMER('FIT-J ',TSTART,TEND,LUPRI)
 END SUBROUTINE II_get_regular_df_coulomb_mat
@@ -3154,13 +3123,13 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
      !the AO integrals are transformed to
      !MO basis with accumulation in setting%output%Result3D
 
-     w1size = dim1*nMO1*nMO2
+     w1size = dim1*(nMO1*i8)*nMO2
      IF(DECPRINTLEVEL.GT.2.OR.MemDebugPrint)THEN
         WRITE(LUPRI,'(A,F13.5,A)')&
              & '3 center RI: Allocating MO (alpha|AI)',dim1*nMO1*nMO2*8E-9_realk,' GB'
      ENDIF
      IF(use_bg_buf)THEN        
-        IF(MemDebugPrint)print*,'w1size=',dim1,'*',nMO1,'*',nMO2,'=',dim1*nMO1*nMO2
+        IF(MemDebugPrint)print*,'w1size=',dim1,'*',nMO1,'*',nMO2,'=',dim1*(nMO1*i8)*nMO2
         IF(MemDebugPrint)print*,'BG: Before a FullAlphaCD of size=',w1size
         IF(MemDebugPrint)call printBGinfo()
         call mem_pseudo_alloc(FullAlphaCD, w1size)
@@ -3176,7 +3145,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
           & '3 center RI: Allocating 5dim Buffer',MaxN*n1*n2*8E-9_realk,&
           & ' GB for each thread = ',MaxN*n1*n2*nthreads*8E-9_realk,' GB'
      IF(use_bg_buf)THEN
-        w0size = MaxN*n1*n2*nthreads
+        w0size = MaxN*(n1*i8*n2)*nthreads
         IF(MemDebugPrint)print*,'BG: w0=',MaxN,'*',n1,'*',n2,'*',nthreads,'=',MaxN*n1*n2*nthreads
         IF(MemDebugPrint)print*,'BG: Before w0 of size=',w0size
         IF(MemDebugPrint)call printBGinfo()
@@ -3192,7 +3161,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
         IF(MemDebugPrint)call stats_globalmem(6)
         call mem_alloc(setting%output%ResultMat,MaxN,1,n1,n2,nthreads,'IIDF3C:ResultMat')
      ENDIF
-     n8 = MaxN*n1*n2*nthreads
+     n8 = MaxN*(n1*i8*n2)*nthreads
      call ls_dzero8(setting%output%ResultMat,n8) !due to screening 
      IF(DECPRINTLEVEL.GT.2.OR.MemDebugPrint)WRITE(LUPRI,'(A,F13.5,A)')&
           & '3 center RI: Allocating TmpArray of ',MaxN*n1*nMO2*8E-9_realk,' GB'
@@ -3219,10 +3188,10 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
      DoThermiteIntTransform = .FALSE.
      call initIntegralOutputDims(setting%Output,1,1,1,1,1)
      call mem_alloc(setting%output%ResultMat,1,1,1,1,1,'IIDF3C:ResultMat2')
-     n8 = dim1*n1*n2
+     n8 = dim1*(n1*i8)*n2
      IF(DECPRINTLEVEL.GT.2.OR.MemDebugPrint)WRITE(LUPRI,'(A,F13.5,A)')&
           & '3 center RI: Allocating AO (alpha|CD)',dim1*n1*n2*8E-9_realk,' GB'
-     w1size = dim1*n1*n2
+     w1size = dim1*(n1*i8)*n2
      IF(use_bg_buf)THEN
         IF(MemDebugPrint)print*,'w1size=',dim1,'*',n1,'*',n2,'=',w1size
         IF(MemDebugPrint)print*,'BG: Before b FullAlphaCD of size=',w1size
@@ -3286,7 +3255,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
         K = n2        !summation dimension
         IF(DECPRINTLEVEL.GT.2.OR.MemDebugPrint)WRITE(LUPRI,'(A,F13.5,A)')&
              & '3 center RI: Allocating Full TmpArray ',M*N*8E-9_realk,' GB'
-        n8 = M*N
+        n8 = M*i8*N
         IF(use_bg_buf)THEN
            IF(MemDebugPrint)print*,'BG: Before TmpAlphaCD of size=',n8
            IF(MemDebugPrint)call printBGinfo()
@@ -3300,7 +3269,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
 
 !        print*,'II_get_RI_AlphaCD_3CenterIntFullOnAll:    FullAlphaCD(1:nA,1:4) HALF'
 !        call ls_output(TmpAlphaCD,1,dim1,1,4,dim1,n1*nMO2,1,6)
-        w1size = dim1*nMO1*nMO2
+        w1size = dim1*(nMO1*i8)*nMO2
         IF(use_bg_buf)THEN
            !do nothing
         ELSE
@@ -3591,14 +3560,9 @@ SUBROUTINE II_get_RI_AlphaBeta_2CenterInt(LUPRI,LUERR,AlphaBeta,SETTING,nbasisAu
   SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%K_THR
   !(alpha|cd)
   !call typedef_setMolecules(setting,molecule,1,2,3,4)
+
   call initIntegralOutputDims(setting%output,nbastaux,1,nbastaux,1,1)
-  !MPI is used inside this routine 
-  !but since this is called by both master and slaves
-  !the master should not wake up the slaves
-  doMPI = SETTING%SCHEME%doMPI
-  SETTING%SCHEME%doMPI = .FALSE.
-  MasterWakeSlaves = SETTING%SCHEME%MasterWakeSlaves
-  SETTING%SCHEME%MasterWakeSlaves = .FALSE.
+
   IF(present(InOper))THEN
      Oper = InOper
   ELSE
@@ -3606,15 +3570,13 @@ SUBROUTINE II_get_RI_AlphaBeta_2CenterInt(LUPRI,LUERR,AlphaBeta,SETTING,nbasisAu
   ENDIF
   call setF12Operator(Oper,Setting) 
   PS_SCREEN = setting%scheme%PS_SCREEN
-  setting%scheme%PS_SCREEN = .FALSE.
   CS_SCREEN = setting%scheme%CS_SCREEN
+  setting%scheme%PS_SCREEN = .FALSE.
   setting%scheme%CS_SCREEN = .FALSE.
   call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,&
        & Oper,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
   setting%scheme%PS_SCREEN = PS_SCREEN
-  setting%scheme%CS_SCREEN = CS_SCREEN
-  SETTING%SCHEME%doMPI = doMPI
-  SETTING%SCHEME%MasterWakeSlaves = MasterWakeSlaves
+  setting%scheme%CS_SCREEN = CS_SCREEN  
   call retrieve_Output(lupri,setting,AlphaBeta,.FALSE.)
   call LSTIMER('AlphaBeta',TSTART,TEND,LUPRI)
 END SUBROUTINE II_get_RI_AlphaBeta_2CenterInt

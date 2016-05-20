@@ -13,7 +13,7 @@ TRILEVEL
 **CC
 !.CCDEBUG
 .CCSD
-.CCSDmultipliers
+.CCmultipliers
 .ccThr
 1e-9
 .Memory

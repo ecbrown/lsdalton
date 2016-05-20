@@ -46,7 +46,7 @@ module full_molecule
        & molecule_init_from_inputs,molecule_init_basics,&
        & molecule_copy_FC_matrices,molecule_copyback_FC_matrices,&
        & getPhantomAtoms,molecule_get_fock,&
-       & dec_get_canonical_orbitals,molecule_get_reference_state,&
+       & molecule_get_reference_state,&
        & molecule_init_abs_overlap,molecule_get_carmom,&
        & molecule_finalize,molecule_get_atomic_sizes,&
        & molecule_generate_basis,molecule_mo_fock,&
@@ -91,9 +91,6 @@ contains
 
     call molecule_mo_fock(molecule)
 
-    if(DECinfo%use_canonical) then ! overwrite local orbitals and use canonical orbitals
-       call dec_get_canonical_orbitals(molecule,mylsitem)
-    end if
 #ifdef VAR_MPI
     if (molecule%mem_distributed) call tensor_barrier(call_slaves=.true.)
 #endif
@@ -101,10 +98,10 @@ contains
     call molecule_get_carmom(molecule,mylsitem)
 
     !> Interatomic distances in atomic units
-    call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
+    call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags,'DistTable')
     call GetDistances(molecule,mylsitem,DECinfo%output) 
 
-    call mem_alloc(molecule%PhantomAtom,molecule%nAtoms)
+    call mem_alloc(molecule%PhantomAtom,molecule%nAtoms,'PhantomAtom')
     call getPhantomAtoms(mylsitem,molecule%PhantomAtom,molecule%nAtoms)
 
     if(DECinfo%F12) then 
@@ -115,7 +112,7 @@ contains
        !> F12 Fock matrices in MO basis
        call molecule_mo_f12(molecule,mylsitem,D)
     end if
-
+   
     
     ! Do not store AO Fock matrix if requested
     if(DECinfo%noaofock) then
@@ -161,6 +158,11 @@ contains
     ! Copy Fock and MO overlap matrices to molecule structure
     call molecule_copy_FC_matrices(molecule,F,C)
 
+    if (DECinfo%use_canonical) then
+       ! read canonical orbitals from file instead
+       call molecule_generate_basis_file(molecule)
+    end if
+
     ! Get absolute overlap matrix for space selection
     call molecule_init_abs_overlap(molecule,mylsitem)
 
@@ -170,19 +172,13 @@ contains
     if (molecule%mem_distributed) call tensor_barrier(call_slaves=.true.)
 #endif
 
- 
-    if(DECinfo%use_canonical) then
-       ! overwrite local orbitals and use canonical orbitals
-       call dec_get_canonical_orbitals(molecule,mylsitem)
-    end if
-     
     call molecule_get_carmom(molecule,mylsitem)
 
     !> Interatomic distances in atomic units
-    call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
+    call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags,'DistTable2')
     call GetDistances(molecule,mylsitem,DECinfo%output) 
 
-    call mem_alloc(molecule%PhantomAtom,molecule%nAtoms)
+    call mem_alloc(molecule%PhantomAtom,molecule%nAtoms,'PhantomAtom2')
     call getPhantomAtoms(mylsitem,molecule%PhantomAtom,molecule%nAtoms)
 
     if(DECinfo%F12) then ! overwrite local orbitals and use CABS orbitals
@@ -261,18 +257,18 @@ contains
     DECinfo%fullmolecule_memory = memory_use
 
     !> SubSystem index
-    call mem_alloc(molecule%SubSystemIndex,molecule%natoms)
+    call mem_alloc(molecule%SubSystemIndex,molecule%natoms,'SubSyIn')
     call GetSubSystemIndex(molecule%SubSystemIndex,molecule%natoms,mylsitem,DECinfo%output) 
 
     !> Which model to use for different pair calculations?
     !> At this initialization step - use the input CC model for all pairs
-    call mem_alloc(molecule%ccmodel,molecule%nfrags,molecule%nfrags)
+    call mem_alloc(molecule%ccmodel,molecule%nfrags,molecule%nfrags,'ccmodel')
     molecule%ccmodel = DECinfo%ccmodel
     
      !> FOT level to use for each pair calculation
      !>  0: Use input FOT
      !>  n>0: Use AOS information from fragment%REDfrags(n)
-    call mem_alloc(molecule%PairFOTlevel,molecule%nfrags,molecule%nfrags)
+    call mem_alloc(molecule%PairFOTlevel,molecule%nfrags,molecule%nfrags,'PairFotTab')
     molecule%PairFOTlevel=0
 
 
@@ -324,22 +320,24 @@ contains
     type(matrix),intent(in) :: F
     !> MO coefficients
     type(matrix),intent(in) :: C
-    real(realk),pointer :: basis(:,:)
+    real(realk),pointer :: basis(:,:), h(:)
     logical :: loc
-    integer :: tdim(2)
+    integer :: tdim(2), nbasis
 
     loc = .not.molecule%mem_distributed
     tdim = [mol_block_size,mol_block_size]
 
-    !FIXME: Avoid the mat_to_full and distribute it directly as tensor
-    ! Fock matrix
-    call tensor_minit(molecule%fock,[F%nrow,F%ncol],2, local=loc, atype="TDPD",tdims=tdim)
-    call mat_to_full(F, 1.0_realk, molecule%fock%elm2)
-    if(.not.loc)then
-       call tensor_mv_dense2tiled(molecule%fock,.true.,dealloc_local=.true.)
-    endif
+    nbasis = molecule%nbasis
 
-    ! MO coefficient matrix
+    ! Fock matrix
+    call tensor_minit(molecule%fock,[F%nrow,F%ncol],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+
+    !FIXME: Avoid the mat_to_full and redistribute it directly as tensor
+    call mem_alloc(basis,nbasis,nbasis)
+    call mat_to_full(F, 1.0_realk,basis)
+    call tensor_convert(basis,molecule%fock)
+    call mem_dealloc(basis)
+
     call mem_alloc(basis,C%nrow,C%ncol)
     call mat_to_full(C, 1.0_realk, basis)
     call molecule_generate_basis(molecule,basis)
@@ -363,53 +361,27 @@ contains
     type(matrix),intent(inout) :: F
     !> MO coefficients
     type(matrix),intent(inout) :: C
-    integer :: nbasis,i
+    integer :: nbasis,i, nocc, nvirt
     real(realk),pointer :: tmp(:,:)
 
     nbasis = molecule%nbasis
+    nocc   = molecule%nocc
+    nvirt  = molecule%nvirt
     call mat_init(C,nbasis,nbasis)
     if(DECinfo%noaofock) then
        ! We need to read Fock file first because it 
        ! is not stored in full molecule structure.
        call molecule_get_fock(molecule,mylsitem)
     end if
-    if( Molecule%mem_distributed )then
-       call tensor_cp_tiled2dense(Molecule%fock,.false.)
-    endif
-
-    call mat_init(F,nbasis,nbasis)
-    call mat_set_from_full(Molecule%fock%elm2,1.0_realk,F)
 
     call mem_alloc(tmp,nbasis,nbasis)
-#ifdef VAR_MPI
-    if( Molecule%mem_distributed )then
-       call tensor_deallocate_dense(Molecule%fock)
-       call tensor_cp_tiled2dense(Molecule%Co,.false.)
-    endif
-#endif
 
-    ! Put occ orbitals into tmp
-    do i=1,Molecule%nocc
-       tmp(1:nbasis,i) = Molecule%Co%elm2(1:nbasis,i)
-    end do
+    call tensor_convert(Molecule%fock,tmp)
+    call mat_init(F,nbasis,nbasis)
+    call mat_set_from_full(tmp,1.0_realk,F)
 
-#ifdef VAR_MPI
-    if( Molecule%mem_distributed )then
-       call tensor_deallocate_dense(Molecule%Co)
-       call tensor_cp_tiled2dense(Molecule%Cv,.false.)
-    endif
-#endif
-
-    ! Put virt orbitals into tmp
-    do i=1,Molecule%nvirt
-       tmp(1:nbasis,i+Molecule%nocc) = Molecule%Cv%elm2(1:nbasis,i)
-    end do
-
-#ifdef VAR_MPI
-    if( Molecule%mem_distributed )then
-       call tensor_deallocate_dense(Molecule%Cv)
-    endif
-#endif
+    call tensor_convert(Molecule%Co,tmp(1:nbasis,1:nocc))
+    call tensor_convert(Molecule%Cv,tmp(1:nbasis,nocc+1:nocc+nvirt))
     
     ! All orbitals into C
     call mat_set_from_full(tmp,1.0_realk,C)
@@ -502,16 +474,20 @@ contains
     type(lsitem), intent(inout) :: mylsitem
 
     integer :: nbasis
-    logical :: fock_exist, loc
+    logical :: fock_exist, loc,use_bg
     integer :: tdim(2), errc
     type(tensor_Ext_Fhandle) :: fh
 
     loc = .not.molecule%mem_distributed
+    use_bg = .FALSE.!DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
     tdim = [mol_block_size,mol_block_size]
 
     ! Init stuff
     nbasis = molecule%nbasis
-    call tensor_minit(molecule%fock,[nbasis,nbasis],2, local=loc, atype="TDAR",tdims=tdim)
+    print*,'allocate molecule%fock on Master use_bg=',use_bg
+    write(DECinfo%output,*) 'Allocating space for AO Fock matrix use_bg=',use_bg
+    call tensor_minit(molecule%fock,[nbasis,nbasis],local=loc, &
+         & Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
     inquire(file='fock.restart',exist=fock_exist)
 
 
@@ -523,7 +499,7 @@ contains
        call tensor_Ext_Fhandle_init(fh,trim('fock.restart'),8*2,label="AO Fock")
 
        ! Read Fock matrix from file
-       write(DECinfo%output,*) 'Reading Fock matrix from file fock.restart...'
+       write(DECinfo%output,'(4X,A)') 'Reading Fock matrix from file fock.restart...'
        write(DECinfo%output,*)
 
        ! Read file into the tensor format
@@ -540,84 +516,6 @@ contains
     end if
 
   end subroutine molecule_get_fock
-
-  !> \brief Set orbitals used in DEC to canonical orbitals (only for testing).
-  !> Assumes that Fock matrix is stored in molecule%fock when this subroutine is called.
-  !> After this call molecule%Co and molecule%Cv will contain the occupied and virtual MO
-  !> coefficients, respectively, while molecule%ppfock and molecule%qqfock will be the occ-occ
-  !> and virt-virt blocks of the diagonal canonical MO Fock matrix.
-  !> \author Kasper Kristensen
-  !> \date September 2011
-  subroutine dec_get_canonical_orbitals(molecule,mylsitem)
-
-    implicit none
-    !> Full molecule info
-    type(fullmolecule), intent(inout) :: molecule
-    !> LS item info
-    type(lsitem), intent(inout) :: mylsitem
-    integer :: nbasis,i,nocc,nvirt
-    real(realk), pointer :: eival(:), C(:,:), S(:,:)
-
-    ! KK quick fix: Do NOT call this subroutine when nMO/=nbasis,
-    !               this is the case for SNOOP subsystems. 
-    !               A proper fix is needed here, on my todo-list... 
-    if(molecule%nMO/=molecule%nbasis) then
-       write(DECinfo%output,*) 'WARNING: Quitting dec_get_canonical_orbitals because nMO/=nbasis!'
-       write(DECinfo%output,*) 'WARNING: Proper solution is required!'
-       return
-    end if
-
-    if(DECinfo%noaofock) then
-       call lsquit('ERROR(dec_get_canonical_orbitals): You cannot use canonical orbitals &
-          &in combination with .NOAOFOCK keyword!',-1)
-    end if
-    if( molecule%mem_distributed )then
-       call lsquit('ERROR(dec_get_canonical_orbitals): You cannot use canonical orbitals &
-          &when the matrices in the molecule structure are distributed',-1)
-    endif
-
-    nbasis = molecule%nbasis
-    nocc = molecule%nocc
-    nvirt = molecule%nvirt
-
-    ! AO overlap
-    call mem_alloc(S,nbasis,nbasis)
-    call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,MyLsitem%SETTING,&
-         & S,nbasis,nbasis,AORdefault,AORdefault)
-
-    ! Canonical MO coefficients
-    call mem_alloc(C,nbasis,nbasis)
-
-    ! Orbital energies
-    call mem_alloc(eival,nbasis)
-
-    ! Diagonalize Fock matrix
-    call solve_eigenvalue_problem(nbasis,molecule%fock%elm2,S,eival,C)
-
-    ! Set MO coefficients
-    call tensor_convert(C(:,1:nocc), Molecule%Co)
-    call tensor_convert(C(:,nocc+1:nbasis), Molecule%Cv)
-
-    ! Set Fock matrix in canonical MO basis 
-    call tensor_zero(Molecule%oofock)
-    call tensor_zero(Molecule%vvfock)
-    do i=1,nocc
-       molecule%oofock%elm2(i,i) = eival(i)
-    end do
-    do i=1,nvirt
-       molecule%vvfock%elm2(i,i) = eival(i+nocc)
-    end do
-
-    write(DECinfo%output,*) 'Orbital energies:'
-    do i=1,nbasis
-       write(DECinfo%output,*) i, eival(i)
-    end do
-
-    call mem_dealloc(C)
-    call mem_dealloc(eival)
-    call mem_dealloc(S)
-
-  end subroutine dec_get_canonical_orbitals
 
 
   !> \brief Get information about HF solution (fock and orbitals)
@@ -668,11 +566,11 @@ contains
 
        DOI = .FALSE. !Do differentail overlap integral 
        call II_get_AbsoluteValue_overlap(DECinfo%output,6,Mylsitem%SETTING,molecule%nbasis,&
-          &molecule%nocc,molecule%nvirt,molecule%Co%elm2,molecule%Cv%elm2,molecule%ov_abs_overlap,DOI)
+          &molecule%nocc,molecule%nvirt,molecule%Co%p%p,molecule%Cv%p%p,molecule%ov_abs_overlap,DOI)
        call II_get_AbsoluteValue_overlap(DECinfo%output,6,Mylsitem%SETTING,molecule%nbasis,&
-          &molecule%nocc,molecule%nocc,molecule%Co%elm2,molecule%Co%elm2,molecule%oo_abs_overlap,DOI)
+          &molecule%nocc,molecule%nocc,molecule%Co%p%p,molecule%Co%p%p,molecule%oo_abs_overlap,DOI)
        call II_get_AbsoluteValue_overlap(DECinfo%output,6,Mylsitem%SETTING,molecule%nbasis,&
-          &molecule%nvirt,molecule%nvirt,molecule%Cv%elm2,molecule%Cv%elm2,molecule%vv_abs_overlap,DOI)
+          &molecule%nvirt,molecule%nvirt,molecule%Cv%p%p,molecule%Cv%p%p,molecule%vv_abs_overlap,DOI)
 
     endif
 
@@ -688,9 +586,11 @@ contains
     !> LSitem
     type(lsitem), intent(inout) :: mylsitem
     type(matrix) :: XYZmat(4),Cocc,Cvirt,Xocc,Xvirt
-    integer :: nbasis,nocc,nvirt,natoms,nmat,nderiv,XYZ,I
+    integer :: nbasis,nocc,nvirt,natoms,nmat,nderiv,XYZ,I,funit,dim1,dim2
     real(realk) :: CenterX,CenterY,CenterZ
-
+    real(realk), pointer :: Cop(:),Cvp(:)
+    integer(kind=8) :: longdim1,longdim2
+    logical :: carmom_exist
 
     ! Init stuff
     nbasis = molecule%nbasis
@@ -698,18 +598,37 @@ contains
     nvirt = molecule%nvirt
     natoms = molecule%natoms
 
-!    inquire(file='carmommatrix',exist=carmom_exist)
     ! Read or construct carmom matrices
     ! ********************************
-!    if(carmom_exist) then
-!       call lsquit('not implemented',-1)
-       ! Read overlap matrix from file
-!       write(DECinfo%output,*) 'Reading carmom matrices from file carmommatrix...'
-!       write(DECinfo%output,*)
-!       call dec_read_mat_tensor_from_file('carmommatrix',nbasis,nbasis,molecule%carmom,3)
-!    else
+
+    IF((DECinfo%HFrestart.OR.DECinfo%DECrestart).and.(.not.DECinfo%do_lofex))THEN
+       inquire(file='carmom.restart',exist=carmom_exist)
+    ELSE
+       carmom_exist = .FALSE.
+    ENDIF
+    if(carmom_exist) then
+       write(DECinfo%output,'(4X,A)') 'Reading carmom matrices from file carmom.restart'
+       ! Read carmom matrix from file
+       call mem_alloc(molecule%carmomocc,3,nocc)
+       call mem_alloc(molecule%carmomvirt,3,nvirt)
+       
+       funit=-1
+       call lsopen(funit,'carmom.restart','OLD','UNFORMATTED')
+       READ(funit) longdim1,longdim2 !carmom.restart always written using kind=8
+       dim1 = int(longdim1)
+       dim2 = int(longdim2)
+       ! Sanity check
+       if( (dim1/=nocc) .or. (dim2/=nvirt) ) then
+          print *, 'nocc/nvirt: ', nocc, nvirt
+          print *, 'dim1,dim2', dim1,dim2
+          call lsquit('molecule_get_carmom: Error in dimensions!',-1)
+       end if
+       ! Read density elements
+       read(funit) molecule%carmomocc
+       read(funit) molecule%carmomvirt
+       call lsclose(funit,'KEEP')
+    else
        ! Calculate carmom matrix from scratch
-       write(DECinfo%output,'(4X,A)') 'Calculating carmom matrix for DEC calculation...'
        call mat_init(XYZmat(1),nbasis,nbasis) !overlap matrix
        call mat_init(XYZmat(2),nbasis,nbasis) !X matrix
        call mat_init(XYZmat(3),nbasis,nbasis) !Y matrix
@@ -728,25 +647,31 @@ contains
        ! Set MO orbitals
        ! ****************
        if( Molecule%mem_distributed )then
-          call tensor_cp_tiled2dense(Molecule%Co,.false.)
-          call tensor_cp_tiled2dense(Molecule%Cv,.false.)
+          call mem_alloc(Cop,nbasis*nocc)
+          call tensor_convert(Molecule%Co,Cop)
+          call mem_alloc(Cvp,nbasis*nvirt)
+          call tensor_convert(Molecule%Cv,Cvp)
+       else
+          Cop => tensor_get_data_ptr(Molecule%Co)
+          Cvp => tensor_get_data_ptr(Molecule%Cv)
        endif
 
        call mat_init(Cocc,nbasis,nocc)
        call mat_init(Cvirt,nbasis,nvirt)
 
+       call mat_set_from_full(Cop,1E0_realk,Cocc)
+       call mat_set_from_full(Cvp,1E0_realk,Cvirt)
+
+       if( Molecule%mem_distributed )then
+          call mem_dealloc(Cop)
+          call mem_dealloc(Cvp)
+       else
+          Cop => null()
+          Cvp => null()
+       endif
+
        call mat_init(Xocc,nocc,nocc)
        call mat_init(Xvirt,nvirt,nvirt)
-
-       call mat_set_from_full(Molecule%Co%elm2(1:nbasis,1:nocc), 1E0_realk,Cocc)
-       call mat_set_from_full(Molecule%Cv%elm2(1:nbasis,1:nvirt), 1E0_realk,Cvirt)
-
-#ifdef VAR_MPI
-       if( Molecule%mem_distributed )then
-          call tensor_deallocate_dense(Molecule%Co)
-          call tensor_deallocate_dense(Molecule%Cv)
-       endif
-#endif
 
        call mem_alloc(molecule%carmomocc,3,nocc)
        call mem_alloc(molecule%carmomvirt,3,nvirt)
@@ -771,9 +696,22 @@ contains
        call mat_free(Xocc)
        call mat_free(Xvirt)
        
-       call mem_alloc(molecule%AtomCenters,3,nAtoms)
-       call getAtomicCenters(mylsitem%setting,molecule%AtomCenters,nAtoms)
+       !Write File Carmom.restart 
+       funit=-1
+       call lsopen(funit,'carmom.restart','UNKNOWN','UNFORMATTED')
+       longdim1 = nocc
+       longdim2 = nvirt
+       !carmom.restart always written using kind=8
+       WRITE(funit) longdim1,longdim2 
+       ! write density elements
+       write(funit) molecule%carmomocc
+       write(funit) molecule%carmomvirt
+       call lsclose(funit,'KEEP')
+    endif
 
+    call mem_alloc(molecule%AtomCenters,3,nAtoms)
+    call getAtomicCenters(mylsitem%setting,molecule%AtomCenters,nAtoms)
+       
   end subroutine molecule_get_carmom
 
 
@@ -798,23 +736,23 @@ contains
        free_tensors = .true.
     endif
     
-    ! Delete transformation matrices for general basis
-    if(molecule%Co%initialized.and.free_tensors) then
-       call tensor_free(molecule%Co)
-    end if
-
-    if(molecule%Cv%initialized.and.free_tensors) then
-       call tensor_free(molecule%Cv)
+    ! Delete transformation matrices for general basis (Order matters)
+    ! VVFock
+    if(tensor_is_initialized(molecule%vvfock).and.free_tensors) then
+       call tensor_free(molecule%vvfock)
     end if
 
     ! OOFock
-    if(molecule%oofock%initialized.and.free_tensors) then
+    if(tensor_is_initialized(molecule%oofock).and.free_tensors) then
        call tensor_free(molecule%oofock)
     end if
 
-    ! VVFock
-    if(molecule%vvfock%initialized.and.free_tensors) then
-       call tensor_free(molecule%vvfock)
+    if(tensor_is_initialized(molecule%Cv).and.free_tensors) then
+       call tensor_free(molecule%Cv)
+    end if
+
+    if(tensor_is_initialized(molecule%Co).and.free_tensors) then
+       call tensor_free(molecule%Co)
     end if
 
     !Deallocate CABS MO
@@ -898,7 +836,7 @@ contains
     ! avoid deleting stuff between iterations in lofex
     if (lofex_all) then
        ! Delete AO fock matrix
-       if(molecule%fock%initialized.and.free_tensors) then
+       if(tensor_is_initialized(molecule%fock).and.free_tensors) then
           call tensor_free(molecule%fock)
        end if
 
@@ -1130,26 +1068,38 @@ contains
     type(fullmolecule), intent(inout) :: molecule
     integer :: nbasis,nocc,nvirt,i,j,k
     integer :: tdim(2)
-    logical :: loc
+    logical :: loc,use_bg
     integer :: offset, errc
     character(14) :: fname
     type(tensor_Ext_Fhandle) :: fh
 
+    if (molecule%nMO/= molecule%nbasis) then
+       write(DECinfo%output,*) 'WARNING: Quitting molecule_generate_basis_file because nMO/=nbasis!'
+       write(DECinfo%output,*) 'WARNING: Proper solution is required!'
+       return
+    else
+       if (tensor_is_initialized(molecule%Co)) call tensor_free(molecule%Co)
+       if (tensor_is_initialized(molecule%Cv)) call tensor_free(molecule%Cv)
+    end if
+
     loc = .not.molecule%mem_distributed
+    use_bg = .FALSE.!DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
     tdim = [mol_block_size,mol_block_size]
 
     nbasis = molecule%nbasis
     nocc = molecule%nocc
     nvirt = molecule%nvirt
 
-    if(DECinfo%use_canonical)then
+    if(DECinfo%use_canonical) then
        fname = 'cmo_orbitals.u'
     else
        fname = 'lcm_orbitals.u'
     endif
 
     ! Read occupied block
-    call tensor_minit(molecule%Co,[nbasis,nocc ],2, local=loc, atype="TDAR",tdims=tdim)
+    write(DECinfo%output,*)'Allocate space for molecule%Co on Master use_bg=',use_bg
+    print*,'allocate molecule%Co on Master use_bg=',use_bg    
+    call tensor_minit(molecule%Co,[nbasis,nocc ],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
 
     ! Init external file handle with 2 64bit integers offset
     call tensor_Ext_Fhandle_init(fh,fname, 8*2, label = fname(1:12)//" occ")
@@ -1164,7 +1114,9 @@ contains
 
 
     ! Read Virtual Block
-    call tensor_minit(molecule%Cv,[nbasis,nvirt],2, local=loc, atype="TDAR",tdims=tdim)
+    write(DECinfo%output,*)'Allocate space for molecule%Cv on Master use_bg=',use_bg
+    print*,'allocate molecule%Cv on Master use_bg=',use_bg    
+    call tensor_minit(molecule%Cv,[nbasis,nvirt],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
 
     ! Init external file handle with 2 64bit integers + nbasis * nocc * double precision offset
     call tensor_Ext_Fhandle_init(fh,fname, 8*2+nocc*nbasis*8, label = fname(1:12)//" vir")
@@ -1193,40 +1145,20 @@ contains
     if( molecule%mem_distributed )then
        print *,"WARNING(molecule_generate_basis): going to full, this is not scalable"
     endif
+
     loc = .not.molecule%mem_distributed
     tdim = [mol_block_size,mol_block_size]
 
     nbasis = molecule%nbasis
-    nocc = molecule%nocc
-    nvirt = molecule%nvirt
-    call tensor_minit(molecule%Co,[nbasis,nocc ],2, local=loc, atype="TDPD",tdims=tdim)
+    nocc   = molecule%nocc
+    nvirt  = molecule%nvirt
 
-    ! assign
-    !molecule%Co = C(1:nbasis,1:nocc)
-    !molecule%Cv = C(1:nbasis,nocc+1:nbasis)
-    do j = 1,nocc
-       do i = 1,nbasis
-          molecule%Co%elm2(i,j) = C(i,j)
-       enddo
-    enddo
-
-    if(.not.loc)then
-       call tensor_mv_dense2tiled(molecule%Co,.true.,dealloc_local=.true.)
-    endif
+    call tensor_minit(molecule%Co,[nbasis,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+    call tensor_convert(C(1:nbasis,1:nocc),molecule%Co)
 
 
-    call tensor_minit(molecule%Cv,[nbasis,nvirt],2, local=loc, atype="TDPD",tdims=tdim)
-    k=nocc+1
-    do j=1,nvirt
-       do i=1,nbasis
-          molecule%Cv%elm2(i,j) = C(i,k)
-       enddo
-       k=k+1
-    enddo
-
-    if(.not.loc)then
-       call tensor_mv_dense2tiled(molecule%Cv,.true.,dealloc_local=.true.)
-    endif
+    call tensor_minit(molecule%Cv,[nbasis,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+    call tensor_convert(C(1:nbasis,nocc+1:nocc+nvirt),molecule%Cv)
 
   end subroutine molecule_generate_basis
 
@@ -1237,7 +1169,7 @@ contains
      implicit none
      type(fullmolecule), intent(inout) :: molecule
      integer :: nocc, nvirt,nbasis
-     logical :: loc
+     logical :: loc,use_bg
      integer :: tdim(2),ord(2)
      type(tensor) :: tmp
 
@@ -1248,25 +1180,25 @@ contains
      ord = [1,2]
 
      loc = .not.molecule%mem_distributed
+     use_bg = .FALSE.!DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
      tdim = [mol_block_size,mol_block_size]
 
      ! Occ-occ Fock matrix
-     call tensor_minit(molecule%oofock,[nocc,nocc],2, local=loc, atype="TDAR",tdims=tdim)
+     call tensor_minit(molecule%oofock,[nocc,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
      !call dec_simple_basis_transform1(nbasis,nocc,molecule%Co,&
      !     & molecule%fock,molecule%oofock)
 
-     call tensor_minit(tmp, [nbasis,nocc], 2, local=loc, atype='TDAR',tdims=tdim  )
+     call tensor_minit(tmp,[nbasis,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
      call tensor_contract(tmp,"T(alpha,j)=F(alpha,beta)*C(beta,j)",molecule%fock,molecule%Co,force_sync=.true.)
      call tensor_contract(molecule%oofock,"F(i,j)=C(alpha,i)*T(alpha,j)",molecule%Co,tmp,force_sync=.true.)
      call tensor_free(tmp)
 
-
      ! Virt-virt Fock matrix
-     call tensor_minit(molecule%vvfock,[nvirt,nvirt],2, local=loc, atype="TDAR",tdims=tdim)
+     call tensor_minit(molecule%vvfock,[nvirt,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
      !call dec_simple_basis_transform1(nbasis,nvirt,molecule%Cv,&
      !     & molecule%fock,molecule%qqfock)
 
-     call tensor_minit(tmp, [nbasis,nvirt], 2, local=loc, atype='TDAR',tdims=tdim  )
+     call tensor_minit(tmp,[nbasis,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
      call tensor_contract(tmp,"T(alpha,b)=F(alpha,beta)*C(beta,b)",molecule%fock,molecule%Cv,force_sync=.true.)
      call tensor_contract(molecule%vvfock,"F(a,b)=C(alpha,a)*T(alpha,b)",molecule%Cv,tmp,force_sync=.true.)
      call tensor_free(tmp)
@@ -1326,8 +1258,8 @@ contains
      MyMolecule%nCabsAO = ncabsAO
 
      ! KK - quick and ugly fix to get number of CABS MOs for full molecule
-     call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,MyMolecule%Co%elm2,&
-          & MyMolecule%Cv%elm2,CMO_std)
+     call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,MyMolecule%Co%p%p,&
+          & MyMolecule%Cv%p%p,CMO_std)
      call build_CABS_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_cabs,FullMoleculeCalc)
      MyMolecule%nCabsMO = CMO_cabs%ncol
      call mem_alloc(MyMolecule%CMO_cabs,CMO_cabs%nrow,CMO_cabs%ncol)
@@ -1408,8 +1340,7 @@ contains
        if( matrix_type == mtype_pdmm )then
           mol_block_size = BLOCK_SIZE_PDM
        else
-          !Block size to about 100MB, this is a compile--time constant
-          mol_block_size = int(sqrt((0.1*GB)/dble(realk)))
+          mol_block_size = DECinfo%distribute_blocksize
        endif
 
        !re-evaluate the local memory requirements
@@ -1449,58 +1380,59 @@ contains
 #else
     DoMPIIO = .FALSE.
 #endif
-
-    IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
-       filename = ' '
-       filename = 'dens.restart'
-       gcbasis = .TRUE. !Tell sub to read gcbasis from file
-       call mat_init(D,nbasis,nbasis)
-       call mat_scalapack_read_single_mat_from_disk(D,filename,gcbasis)
-    ELSE
-       funit=-1
-       call lsopen(funit,'dens.restart','OLD','UNFORMATTED')
-       ! Allocate real vector to temporarily hold density values
-       call mem_alloc(Dfull,nbasis,nbasis)
-       READ(funit) longdim1,longdim2 !dens.restart always written using kind=8
-       dim1 = int(longdim1)
-       dim2 = int(longdim2)
-       ! Sanity check
-       if( (dim1/=nbasis) .or. (dim2/=nbasis) ) then
-          print *, 'nbasis: ', nbasis
-          print *, 'dim1,dim2', dim1,dim2
-          call lsquit('dec_get_density_matrix_from_file: Error in density dimensions!',-1)
-       end if
-       ! Read density elements
-       read(funit) Dfull
-       read(funit) gcbasis8
-       gcbasis = gcbasis8
-       call lsclose(funit,'KEEP')
-       ! Init density matrix
-       call mat_init(D,nbasis,nbasis)
-       call mat_set_from_full(Dfull,1.0_realk,D)
-       call mem_dealloc(Dfull)
+    IF(.NOT.DECinfo%NoDensity)THEN
+       IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+          filename = ' '
+          filename = 'dens.restart'
+          gcbasis = .TRUE. !Tell sub to read gcbasis from file
+          call mat_init(D,nbasis,nbasis)
+          call mat_scalapack_read_single_mat_from_disk(D,filename,gcbasis)
+       ELSE
+          funit=-1
+          call lsopen(funit,'dens.restart','OLD','UNFORMATTED')
+          ! Allocate real vector to temporarily hold density values
+          call mem_alloc(Dfull,nbasis,nbasis)
+          READ(funit) longdim1,longdim2 !dens.restart always written using kind=8
+          dim1 = int(longdim1)
+          dim2 = int(longdim2)
+          ! Sanity check
+          if( (dim1/=nbasis) .or. (dim2/=nbasis) ) then
+             print *, 'nbasis: ', nbasis
+             print *, 'dim1,dim2', dim1,dim2
+             call lsquit('dec_get_density_matrix_from_file: Error in density dimensions!',-1)
+          end if
+          ! Read density elements
+          read(funit) Dfull
+          read(funit) gcbasis8
+          gcbasis = gcbasis8
+          call lsclose(funit,'KEEP')
+          ! Init density matrix
+          call mat_init(D,nbasis,nbasis)
+          call mat_set_from_full(Dfull,1.0_realk,D)
+          call mem_dealloc(Dfull)
+       ENDIF
+    
+       ! Basis set Sanity check
+       if (gcbasis .and. .not. DECinfo%GCBASIS) then
+          WRITE(DECinfo%output,*) 'Your dens.restart was constructed using the grand-canonical (GC) basis,'
+          WRITE(DECinfo%output,*) 'while your LSDALTON.INP uses the standard input basis. '
+          WRITE(DECinfo%output,*) 'The GC basis is default unless you use a dunnings basis set,'
+          WRITE(DECinfo%output,*) 'or you specify .NOGCBASIS under *GENERAL'
+          call lsquit('Calculation in standard basis, dens.restart in GC basis!',DECinfo%output)
+       else if (DECinfo%GCBASIS .and. .not. gcbasis) then
+          WRITE(DECinfo%output,*) 'Your dens.restart was constructed using the standard input basis, while your'
+          WRITE(DECinfo%output,*) 'LSDALTON.INP uses the grand-canonical (GC) basis.'
+          WRITE(DECinfo%output,*) 'The GC basis is default unless you use a dunnings basis set,'
+          WRITE(DECinfo%output,*) 'or you specify .NOGCBASIS under *GENERAL'
+          call lsquit('Calculation in GC basis, dens.restart in standard input basis!',DECinfo%output)
+       else if (DECinfo%GCBASIS .and. gcbasis) then
+          WRITE(DECinfo%output,*) 'Basis check ok: Using GC basis consistently'
+       else if (.not. DECinfo%GCBASIS .and. .not. gcbasis) then
+          WRITE(DECinfo%output,*) 'Basis check ok: Using standard basis consistently'
+       else
+          call lsquit('Basis check is messed up!!',DECinfo%output)
+       endif
     ENDIF
-
-    ! Basis set Sanity check
-    if (gcbasis .and. .not. DECinfo%GCBASIS) then
-        WRITE(DECinfo%output,*) 'Your dens.restart was constructed using the grand-canonical (GC) basis,'
-        WRITE(DECinfo%output,*) 'while your LSDALTON.INP uses the standard input basis. '
-        WRITE(DECinfo%output,*) 'The GC basis is default unless you use a dunnings basis set,'
-        WRITE(DECinfo%output,*) 'or you specify .NOGCBASIS under *GENERAL'
-        call lsquit('Calculation in standard basis, dens.restart in GC basis!',DECinfo%output)
-     else if (DECinfo%GCBASIS .and. .not. gcbasis) then
-        WRITE(DECinfo%output,*) 'Your dens.restart was constructed using the standard input basis, while your'
-        WRITE(DECinfo%output,*) 'LSDALTON.INP uses the grand-canonical (GC) basis.'
-        WRITE(DECinfo%output,*) 'The GC basis is default unless you use a dunnings basis set,'
-        WRITE(DECinfo%output,*) 'or you specify .NOGCBASIS under *GENERAL'
-        call lsquit('Calculation in GC basis, dens.restart in standard input basis!',DECinfo%output)
-     else if (DECinfo%GCBASIS .and. gcbasis) then
-        WRITE(DECinfo%output,*) 'Basis check ok: Using GC basis consistently'
-     else if (.not. DECinfo%GCBASIS .and. .not. gcbasis) then
-        WRITE(DECinfo%output,*) 'Basis check ok: Using standard basis consistently'
-     else
-        call lsquit('Basis check is messed up!!',DECinfo%output)
-     endif
 
   end subroutine dec_get_density_matrix_from_file
 
@@ -1561,6 +1493,10 @@ contains
 !!$
 !!$  end subroutine molecule_get_interaction_matrices
 
+
+  !> \brief:  LoFEx specific initialization of molecule structure
+  !> \author: Pablo Baudin
+  !> \date:   Feb. 2016
   subroutine lofex_init_molecule(molecule,ls,restart,D,F)
      
      implicit none
@@ -1575,6 +1511,7 @@ contains
 
      logical :: loc
      integer :: tdim(2)
+     real(realk), pointer :: tmp(:,:)
 
      ! Init basic info (molecular dimensions etc.)
      call molecule_init_basics(molecule,ls)       
@@ -1591,12 +1528,19 @@ contains
         tdim = [mol_block_size,mol_block_size]
 
         !FIXME: Avoid the mat_to_full and distribute it directly as tensor
-        call tensor_minit(molecule%fock,[F%nrow,F%ncol],2, local=loc, atype="TDPD",tdims=tdim)
-        call mat_to_full(F, 1.0_realk, molecule%fock%elm2)
-        if(.not.loc)then
-           call tensor_mv_dense2tiled(molecule%fock,.true.,dealloc_local=.true.)
+        call tensor_minit(molecule%fock,[F%nrow,F%ncol],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+
+        if(tensor_is_TiledDistributed(molecule%fock))then
+           call mem_alloc(tmp,F%nrow,F%ncol)
+           call mat_to_full(F, 1.0_realk, tmp)
+           call tensor_convert(tmp,molecule%fock)
+           call mem_dealloc(tmp)
+        else
+           call mat_to_full(F, 1.0_realk, molecule%fock%p%p)
         endif
+
         call mat_free(F)
+
      end if
      
      call mem_alloc(molecule%PhantomAtom,molecule%nAtoms)

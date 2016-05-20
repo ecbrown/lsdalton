@@ -263,6 +263,15 @@ add_library(
 target_link_libraries(pbclib lsintlib)
 
 add_library(
+    wannierlib
+	 ${WANNIER_FORTRAN_SOURCES}
+    )
+
+target_link_libraries(wannierlib lsintlib)
+target_link_libraries(wannierlib linearslib)
+
+
+add_library(
     ddynamlib
     ${DDYNAM_SOURCES}
     )
@@ -412,6 +421,7 @@ add_library(
     )
 
 target_link_libraries(lsdaltonmain pbclib)
+target_link_libraries(lsdaltonmain wannierlib)
 target_link_libraries(lsdaltonmain geooptlib)
 target_link_libraries(lsdaltonmain linearslib)
 if(ENABLE_DEC)
@@ -477,21 +487,25 @@ if(NOT ENABLE_CHEMSHELL)
         ${LINK_FLAGS}
         )
 
-    add_executable(
-        lslib_tester.x
-        ${LSLIB_SOURCES}
-        ${LINK_FLAGS}
-        )
+    if(ENABLE_LSLIB)
+        add_executable(
+            lslib_tester.x
+            ${LSLIB_SOURCES}
+            ${LINK_FLAGS}
+            )
 
-    # we always want to compile lslib_tester.x along with lsdalton.x
-    add_dependencies(lsdalton.x lslib_tester.x)
+        # we always want to compile lslib_tester.x along with lsdalton.x
+        add_dependencies(lsdalton.x lslib_tester.x)
+    endif()
 
     if(MPI_FOUND)
         # Simen's magic fix for Mac/GNU/OpenMPI
         if(${CMAKE_SYSTEM_NAME} STREQUAL "Darwin")
             if(CMAKE_Fortran_COMPILER_ID MATCHES GNU)
                 SET_TARGET_PROPERTIES(lsdalton.x     PROPERTIES LINK_FLAGS "-Wl,-commons,use_dylibs")
-                SET_TARGET_PROPERTIES(lslib_tester.x PROPERTIES LINK_FLAGS "-Wl,-commons,use_dylibs")
+                if(ENABLE_LSLIB)
+                    SET_TARGET_PROPERTIES(lslib_tester.x PROPERTIES LINK_FLAGS "-Wl,-commons,use_dylibs")
+                endif()
             endif()
         endif()
     endif()
@@ -504,58 +518,52 @@ MERGE_STATIC_LIBS(
     lsintlib
     )
 
-set(LIBS_TO_MERGE
-    lsutillib_precision
-    cuda_gpu_interfaces
-    matrixmlib
-    lsutillib_common1
-    lsutillib_common2
-    lsutillib_common3
-    lsutillib_common4
-    lsutillib_common5
-    lsutillib_common6
-    lsutillib_common7
-    lsutillib_common8
-    matrixolib
-    matrixulib
-    pdpacklib
-    lsutiltypelib_common
-    lsutillib
-    fmmlib
-    dftfunclib
-    lsint
-    pbclib
-    ddynamlib
-)
-
-if(ENABLE_DEC)
-  set(LIBS_TO_MERGE ${LIBS_TO_MERGE} declib)
-endif()
-
-set(LIBS_TO_MERGE ${LIBS_TO_MERGE}
-    solverutillib
-    rspsolverlib
-    linearslib
-    geooptlib
-    xcfun_interface
-    lsdaltonmain
-    )
-if(ENABLE_PCMSOLVER)
-	set(LIBS_TO_MERGE ${LIBS_TO_MERGE} lspcm)
+set(LSDALTON_LIBS)
+set(LSDALTON_LIBS ${LSDALTON_LIBS} rsp_propertieslib)
+if(ENABLE_OPENRSP)
+    set(LSDALTON_LIBS ${LSDALTON_LIBS} ls_openrsp_wrapper)
 endif()
 if(ENABLE_QCMATRIX)
-    set(LIBS_TO_MERGE ${LIBS_TO_MERGE} ls_qcmatrix_wrapper)
+    set(LSDALTON_LIBS ${LSDALTON_LIBS} ls_qcmatrix_wrapper)
 endif()
-if(ENABLE_OPENRSP)
-    set(LIBS_TO_MERGE ${LIBS_TO_MERGE} ls_openrsp_wrapper)
+if(ENABLE_PCMSOLVER)
+	set(LSDALTON_LIBS ${LSDALTON_LIBS} lspcm)
 endif()
-
-set(LIBS_TO_MERGE ${LIBS_TO_MERGE} rsp_propertieslib)
-
-MERGE_STATIC_LIBS(
-    lsdalton
-    ${LIBS_TO_MERGE}
+set(LSDALTON_LIBS ${LSDALTON_LIBS}
+    lsdaltonmain
+    xcfun_interface
+    geooptlib
+    linearslib
+    rspsolverlib
+    solverutillib
     )
+if(ENABLE_DEC)
+  set(LSDALTON_LIBS ${LSDALTON_LIBS} declib)
+endif()
+set(LSDALTON_LIBS ${LSDALTON_LIBS}
+    pbclib
+    ddynamlib
+    lsint
+    dftfunclib
+    fmmlib
+    lsutillib
+    lsutiltypelib_common
+    pdpacklib
+    matrixulib
+    matrixolib
+    lsutillib_common8
+    lsutillib_common7
+    lsutillib_common6
+    lsutillib_common5
+    lsutillib_common4
+    lsutillib_common3
+    lsutillib_common2
+    lsutillib_common1
+    matrixmlib
+    cuda_gpu_interfaces
+    lsutillib_precision
+)
+
 
 #DO NOT ALWAYS USE stdc++ SINCE THIS IS ONLY!!!! THE GNU STDC++ LIB
 if(CMAKE_Fortran_COMPILER_ID MATCHES Cray)
@@ -564,25 +572,36 @@ else()
    set(USE_GNU_STDCXX_LIB "stdc++")
 endif()
 
-target_link_libraries(
-    lsdalton
-    ${EXTERNAL_LIBS}
-    ${LSDALTON_EXTERNAL_LIBS}
-    ${USE_GNU_STDCXX_LIB}
-    )
-
-if(NOT ENABLE_CHEMSHELL)
+if(NOT ENABLE_CHEMSHELL) #Do not build executable when building chemshell
+    #Generates the main LSDALTON executable lsdalton.x
     target_link_libraries(
         lsdalton.x
-        lsdalton
+        ${LSDALTON_LIBS}
+        ${EXTERNAL_LIBS}
+        ${LSDALTON_EXTERNAL_LIBS}
+        ${USE_GNU_STDCXX_LIB}
         ${PCMSOLVER_LIBS}
         )
 
-    target_link_libraries(
-        lslib_tester.x
-        lsdalton
-        ${PCMSOLVER_LIBS}
-        )
+    #Build the LSLIB tester lslib_tester.x
+    if(ENABLE_LSLIB)
+        MERGE_STATIC_LIBS(
+            lsdalton
+            ${LSDALTON_LIBS}
+            )
+        target_link_libraries(
+            lsdalton
+            ${EXTERNAL_LIBS}
+            ${LSDALTON_EXTERNAL_LIBS}
+            ${USE_GNU_STDCXX_LIB}
+            )
+        target_link_libraries(
+            lslib_tester.x
+            lsdalton
+            ${PCMSOLVER_LIBS}
+            )
+        add_dependencies(lsdalton CheckLSDALTON)
+    endif()
 endif()
 
 # check the LSDALTON source with a python script
@@ -597,4 +616,4 @@ add_custom_target(
    ALL DEPENDS ${PROJECT_BINARY_DIR}/check-source
 )
 
-add_dependencies(lsdalton CheckLSDALTON)
+add_dependencies(lsdalton.x CheckLSDALTON)

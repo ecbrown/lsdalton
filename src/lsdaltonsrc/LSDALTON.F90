@@ -49,7 +49,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use matrix_operations, only: set_matrix_default,max_no_of_matrices, no_of_matrices, &
        & no_of_matmuls, mat_init, mat_free, mat_assign,mat_scal, &
        & mat_mul, mat_no_of_matmuls, mat_write_to_disk, mat_read_from_disk, mat_diag_f,&
-       & mat_TrAB, mat_print, mat_tr, mat_is_scalapack_type
+       & mat_TrAB, mat_zero, mat_print, mat_tr, mat_is_scalapack_type
   use matrix_operations_scalapack,only: mat_scalapack_write_single_mat_to_disk,&
        & mat_scalapack_read_single_mat_from_disk
   use configuration, only: config_shutdown, config_free
@@ -57,7 +57,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use lsdalton_fock_module, only: lsint_fock_data
   use init_lsdalton_mod, only: open_lsdalton_files,init_lsdalton_and_get_lsitem,finalize_lsdalton_driver_and_free
   use initial_guess, only: get_initial_dens
-  use scfloop_module, only: scfloop, scf_afterplay
+  use scfloop_module, only: scfloop, scf_afterplay,scf_init,scf_shutdown
   use lstiming, only: lstimer, init_timers, print_timers
   use ks_settings, only: ks_init_incremental_fock, ks_free_incremental_fock
   use decompMod, only: decomp_init, decomp_shutdown, decomposition, get_oao_transformed_matrices
@@ -115,6 +115,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use pcm_utils, only: init_molecule
   use pcm_config, only: pcm_initialize, pcm_finalize
 #endif
+  use wannier_main, only: wannier_driver, wannier_get_startguess
   implicit none
   logical, intent(in) :: OnMaster
   logical, intent(inout):: meminfo_slaves
@@ -132,6 +133,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   logical             :: do_decomp
   real(realk), allocatable :: eival(:)
   real(realk),pointer :: GGem(:,:,:,:,:)
+  type(matrix) :: mattmp,mattmp2
   integer     :: lusoeo,funit
   logical     :: soeosaveexist, HFdone,scfpurify,skipHFpart,DOI,DoMPIIO,gcbasisTmp
   type(matrix) :: Dmo, tmp
@@ -143,6 +145,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
   type(LowAccuracyStartType)  :: LAStype
   real(realk) :: ts_pcm, te_pcm
+  integer :: i
 
 #if VAR_LSDEBUG
   print *,       "THIS IS A DEBUG BUILD"
@@ -423,6 +426,23 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               WRITE(config%lupri,*)'fock.restart exist and that it is the final Fock/Kohn-Sham matrix'
               WRITE(config%lupri,*)'of the converged density matrix in dens.restart. Use at own risk.'
               call read_fock_matrix_from_file(F(1))
+       
+              ! a priori wannier calculation
+           else if (config%wannier%do_wannier_scf) then
+              call wannier_get_startguess(H1,F,D,S,E,ls,config)
+              call mat_init(Cmo,nbast,nbast)
+              call mat_zero(Cmo)
+              allocate(eival(nbast))
+              call mat_diag_f(F(1),S,eival,Cmo)
+              deallocate(eival)
+              !do i=1,nbast
+              !   Cmo%elms((i-1)*nbast+i)=1.0_realk
+              !enddo
+              
+              call wannier_driver(Cmo,ls%input, ls%setting, config%wannier, &
+                   & config%davidOrbLoc, config%decomp%nocc, nbast, lupri, luerr)
+              call mat_free(Cmo)
+              
            else !default
               call scfloop(H1,F,D,S,E,ls,config)
            endif
@@ -484,7 +504,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         endif
 
         !localize orbitals
-        if (config%decomp%cfg_mlo .and. (.not.DECinfo%do_lofex)) then
+        if (config%decomp%cfg_mlo .and. (.not. config%wannier%do_wannier_scf) .and. (.not.DECinfo%do_lofex))  then
            CALL Print_Memory_info(lupri,'before ORBITAL LOCALIZATION')
            write(ls%lupri,'(4X,a)')'  %LOC%   '
            write(ls%lupri,'(4X,a)')'  %LOC%   ********************************************'
@@ -523,23 +543,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            ! set basis to CMO
            call mat_assign(config%decomp%U_inv,Cmo)
            call mat_mul(config%decomp%U_inv,S,'t','n',1E0_realk,0E0_realk,config%decomp%U)
-        endif
-
-        ! Vladimir Rybkin: We free CMO unless we do a dec geometry optimization
-        ! or run dynamics
-        If (.not. (config%optinfo%optimize .or. config%dynamics%do_dynamics)) then
-           ! Single point DEC calculation using current HF files
-           DECcalculation: IF(DECinfo%doDEC .and. (.not. DECinfo%do_lofex)) then
-#ifdef VAR_DEC
-              call dec_main_prog_input(ls,config,F(1),D(1),CMO,E(1))
-#else
-              call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
-#endif
-           endif DECcalculation
-           ! free Cmo
-           IF(config%decomp%cfg_lcm .or. config%decomp%cfg_mlo.or.DECinfo%doDEC) then
-              call mat_free(Cmo)
-           ENDIF
         endif
         !
         !  Debug integrals
@@ -591,13 +594,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
      ENDIF
 #endif
 
-        if (config%InteractionEnergy) then
-           CALL InteractionEnergy(E,config,H1,F,D,S,CMO,ls)
-        endif
-        if(ls%input%dalton%ADMMBASISFILE)then
-           call ADMMbasisOptSub(E,config,H1,F,D,S,CMO,ls)
-        endif
-
         !PROPERTIES SECTION
 
         if (config%opt%cfg_density_method == config%opt%cfg_f2d_direct_dens .or. &
@@ -605,6 +601,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
              & config%decomp%cfg_check_converged_solution .or. config%decomp%cfg_rsp_nexcit > 0) then
            call get_oao_transformed_matrices(config%decomp,F(1),D(1))
         endif
+
 
         IF(config%response%tasks%doDipole.OR.config%response%tasks%doResponse)THEN
            CALL Print_Memory_info(lupri,'before lsdalton_response')
@@ -619,16 +616,38 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 #endif
            ENDIF
 
-           ! Calculate excitation energies using local approximations:
-           if (DECinfo%do_lofex) then
+           CALL Print_Memory_info(lupri,'after lsdalton_response')
+        ENDIF
+
+
+        ! Vladimir Rybkin: We free CMO unless we do a dec geometry optimization
+        ! or run dynamics
+        If (.not. (config%optinfo%optimize .or. config%dynamics%do_dynamics)) then
+           ! Single point DEC calculation using current HF files
+           DECcalculation: IF(DECinfo%doDEC) then
 #ifdef VAR_DEC
-              call lofex_driver(ls,config,.false.,D(1),F(1),S)
+              if (DECinfo%do_lofex) then
+                 call lofex_driver(ls,config,F(1),D(1),S)
+              else
+                 call dec_main_prog_input(ls,config,F(1),D(1),CMO,E(1))
+              end if
 #else
               call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif
-           end if
-           CALL Print_Memory_info(lupri,'after lsdalton_response')
-        ENDIF
+           endif DECcalculation
+           ! free Cmo
+           IF(config%decomp%cfg_lcm .or. config%decomp%cfg_mlo.or.DECinfo%doDEC) then
+              call mat_free(Cmo)
+           ENDIF
+        endif
+
+        if (config%InteractionEnergy) then
+           CALL InteractionEnergy(E,config,H1,F,D,S,CMO,ls)
+        endif
+        if(ls%input%dalton%ADMMBASISFILE)then
+           call ADMMbasisOptSub(E,config,H1,F,D,S,CMO,ls)
+        endif
+
 
         call config_shutdown(config)
 
@@ -734,7 +753,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
      endif do_pbc
   end if SkipHF
 
-
   ! Read in already optimized HF orbitals, and localize
   OnlyLoc:  if (config%davidOrbLoc%OnlyLocalize) then
            CALL Print_Memory_info(lupri,'before LOCALIZING ORBITALS L3')
@@ -789,7 +807,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            call mat_init(S,nbast,nbast)
            CALL II_get_overlap(lupri,luerr,ls%setting,S)
         end if
-        call lofex_driver(ls,config,.true.,D(1),F(1),S)
+        call lofex_driver(ls,config,F(1),D(1),S)
         if(.not. HFDone) call mat_free(S)
      else
         call dec_main_prog_file(ls,config)
@@ -893,6 +911,7 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
 #ifdef VAR_ICHOR
   use IchorSaveGabMod
 #endif
+  use infpar_module
   use lsmpi_typeParam,only: NullifyMPIbuffers
   implicit none
   logical, intent(inout)     :: OnMaster
@@ -919,6 +938,7 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
 
   call init_globalmemvar  !initialize the global memory counters
   call NullifyMPIbuffers  !initialize the MPI buffers
+  call init_infpar
   call set_matrix_default !initialize global matrix counters
   call init_rsp_util      !initialize response util module
   call lstmem_init

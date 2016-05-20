@@ -32,35 +32,42 @@ CONTAINS
 
   subroutine Init_GPU_devices()
     implicit none
+    logical :: doprint
+    doprint=.FALSE.
+#ifdef VAR_LSDEBUG
+    doprint=.TRUE.
+#endif
 #ifdef VAR_OPENACC
     lsdalton_acc_device_type = acc_get_device_type()
-    print*,'acc_get_device_type = ',lsdalton_acc_device_type
-    print*,'================================'
+    IF(doprint)print*,'acc_get_device_type = ',lsdalton_acc_device_type
+    IF(doprint)print*,'================================'
     !4 device types are always supported
-    print*,'ACC_DEVICE_NONE     = ',ACC_DEVICE_NONE
-    print*,'ACC_DEVICE_DEFAULT  = ',ACC_DEVICE_DEFAULT
-    print*,'ACC_DEVICE_HOST     = ',ACC_DEVICE_HOST
-    print*,'ACC_DEVICE_NOT_HOST = ',ACC_DEVICE_NOT_HOST
+    IF(doprint)print*,'ACC_DEVICE_NONE     = ',ACC_DEVICE_NONE
+    IF(doprint)print*,'ACC_DEVICE_DEFAULT  = ',ACC_DEVICE_DEFAULT
+    IF(doprint)print*,'ACC_DEVICE_HOST     = ',ACC_DEVICE_HOST
+    IF(doprint)print*,'ACC_DEVICE_NOT_HOST = ',ACC_DEVICE_NOT_HOST
 #ifdef VAR_PGF90
     !PGF90 supports
-    print*,'ACC_DEVICE_NVIDIA   = ',ACC_DEVICE_NVIDIA
+    IF(doprint)print*,'ACC_DEVICE_NVIDIA   = ',ACC_DEVICE_NVIDIA
 #endif
-    print*,'================================'
+    IF(doprint)print*,'================================'
 
 #ifdef VAR_PGF90
-    IF(lsdalton_acc_device_type.EQ.ACC_DEVICE_NVIDIA)print*,'ACC_DEVICE_NVIDIA have been selected'
+    IF(lsdalton_acc_device_type.EQ.ACC_DEVICE_NVIDIA)THEN
+       IF(doprint)print*,'ACC_DEVICE_NVIDIA have been selected'
+    ENDIF
 #endif
     IF(lsdalton_acc_device_type.EQ.ACC_DEVICE_NONE)THEN
-       print*,'ACC_DEVICE_NONE have been selected'
-       print*,'please use the command'
-       print*,'export ACC_DEVICE=NVIDIA'
-       print*,'to chose the NVIDIA graphics card or '
-       print*,'export ACC_DEVICE=HOST'
-       print*,'to chose to run the GPU kernel on the CPU'
+       IF(doprint)print*,'ACC_DEVICE_NONE have been selected'
+       IF(doprint)print*,'please use the command'
+       IF(doprint)print*,'export ACC_DEVICE=NVIDIA'
+       IF(doprint)print*,'to chose the NVIDIA graphics card or '
+       IF(doprint)print*,'export ACC_DEVICE=HOST'
+       IF(doprint)print*,'to chose to run the GPU kernel on the CPU'
     ENDIF
     lsdalton_max_acc_device_num = acc_get_num_devices(lsdalton_acc_device_type)
-    print*,'There are ',lsdalton_max_acc_device_num,'devices'
-    print*,'The Program only support 1 device at present'
+    IF(doprint)print*,'There are ',lsdalton_max_acc_device_num,'devices'
+    IF(doprint)print*,'The Program only support 1 device at present'
 !    lsdalton_acc_device_num = 0
 !    IF(lsdalton_max_acc_device_num.GT.1)THEN
 !       print*,'You can change the number of devices by'

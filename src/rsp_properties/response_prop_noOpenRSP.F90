@@ -246,7 +246,7 @@ subroutine excitation_energy_driver(molcfg,F,D,S,ls,config)
   call rsp_solver(molcfg,D(1),S,F(1),lineq_x,nexci,GDB,eival,xsol)
 
 !  lueigvec = -1
-!  CALL GPOPEN(lueigvec,'rsp_eigenvecs','unknown','SEQUENTIAL','UNFORMATTED',i,j)
+!  CALL GPOPEN(lueigvec,'scf_rsp_eigenvecs_ao.restart','unknown','SEQUENTIAL','UNFORMATTED',i,j)
 !  do i = 1, nexci
 !     write(lueigvec) i, EIVAL(i)
 !     call mat_write_to_disk(lueigvec,xsol(i))
@@ -321,17 +321,16 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
    real(realk), pointer :: optwrk(:), sv(:)
 
    integer :: nexci,nocc,nvir,ndim,ncor,nval,nsv
-   integer :: lupri,luerr,lun
+   integer :: lupri,luerr,funit
    integer :: p,q,a,i,n,PL,nplt
    integer :: INFO, lwork
    integer, pointer :: iwork(:)
 
-   logical :: save_to_disk, plot
+   logical :: plot
    character(len=30) :: filename
 
    lupri = config%lupri
    luerr = config%luerr
-   save_to_disk = (.not. config%response%NTOinput%nosave)
    thres = 100*config%response%NTOinput%thres
    plot = config%response%NTOinput%plt
    PL = config%response%NTOinput%PL
@@ -407,7 +406,7 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
       !print*,'mat_sqnorm(Vocc) =',mat_sqnorm2(Vocc)
 
       if (INFO<0) then
-         print *, "SVD Illlegal value for argument ",-i," for excitation",n
+         print *, "SVD Illlegal value for argument ",-INFO," for excitation",n
          call lsquit("ERROR(get_natural_transition_orbitals): SVD Illlegal value",-1)
       else if (INFO>0) then
          print *, "SVD did not converge for excitation",n
@@ -454,13 +453,13 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
 
       ! write NTOs and singular values to disk 
       ! **************************************
-      if (save_to_disk) then
-         lun = -1
+      if (config%response%NTOinput%store) then
+         funit = -1
          write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
-         call lsopen(lun,filename,'unknown','unformatted')
-         write(lun) sv
-         call mat_write_to_disk(lun,NTO)
-         call lsclose(lun,'KEEP')
+         call lsopen(funit,filename,'unknown','unformatted')
+         write(funit) int(nsv,kind=long), sv
+         call mat_write_to_disk(funit,NTO)
+         call lsclose(funit,'KEEP')
          if (PL>=1) write(lupri,'(/,x,a,i5,2a,/)') 'NTO: NTOs of state ',n,' writen to disk: ',filename
       end if
 
