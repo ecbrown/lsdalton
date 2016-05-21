@@ -1628,7 +1628,7 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
    integer(tensor_standard_int) :: type1
 
    real(realk), pointer :: diplen_ao(:,:,:), diplen_mo(:,:,:)
-   real(realk), pointer :: dens(:,:), CMO(:,:)
+   real(realk), pointer :: dens(:,:), w1(:)
    real(realk), pointer :: rmom(:,:), lmom(:,:), strength(:)
    integer :: i,j,ii,aa, iexc, output, nm
    real(realk), external :: ddot
@@ -1665,31 +1665,6 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
    call tensor_free(fvo)
 
 
-   ! get dipole length integrals in MO-basis
-   ! ---------------------------------------
-   nm = no + nv
-   call mem_alloc(diplen_ao,nb,nb,3)
-   call mem_alloc(diplen_mo,nm,nm,3)
-   diplen_ao = 0.0e0_realk
-   diplen_mo = 0.0e0_realk
-   call mem_alloc(CMO,nb,nm)
-   call tensor_convert(Co,CMO(:,1:no))
-   call tensor_convert(Cv,CMO(:,no+1:nm))
-   call ii_get_integral_full(output,6,lsit%setting,diplen_ao,nb,3,'DIPLEN ')
-   do i=1,3
-      call dec_simple_basis_transform1(nb,nm,CMO,diplen_ao(:,:,i),diplen_mo(:,:,i))
-   end do
-   call mem_dealloc(CMO)
-   call mem_dealloc(diplen_ao)
-
-   call mem_alloc(dens,nb,nb)
-   call mem_alloc(rmom,nexc,3)
-   call mem_alloc(lmom,nexc,3)
-   call mem_alloc(strength,nexc)
-   rmom = 0.0_realk
-   lmom = 0.0_realk
-   dens = 0.0_realk
-
    ! get T1-transformed quantities
    ! -----------------------------
    call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
@@ -1702,6 +1677,48 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
    call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
    call tensor_free(t1fock) ! not needed here
 
+
+   ! get dipole length integrals in MO-basis
+   ! ---------------------------------------
+   nm = no + nv
+   call mem_alloc(diplen_ao,nb,nb,3)
+   call mem_alloc(diplen_mo,nm,nm,3)
+   call mem_alloc(w1,nb*nb)
+   diplen_ao = 0.0e0_realk
+   diplen_mo = 0.0e0_realk
+   call ii_get_integral_full(output,6,lsit%setting,diplen_ao,nb,3,'DIPLEN ')
+   do i=1,3
+      ! transform to T1-transformed MO basis
+      !
+      ! oo part
+      call dgemm('t','n',no,nb,nb,1.0E0_realk,Co%p%p,nb,diplen_ao(:,:,i),nb,0.0E0_realk,w1,no)
+      call dgemm('n','n',no,no,nb,1.0E0_realk,w1,no,yo%p%p,nb,0.0E0_realk,diplen_mo(1:no,1:no,i),no)
+      !
+      ! ov part
+      call dgemm('t','n',no,nb,nb,1.0E0_realk,Co%p%p,nb,diplen_ao(:,:,i),nb,0.0E0_realk,w1,no)
+      call dgemm('n','n',no,nv,nb,1.0E0_realk,w1,no,Cv%p%p,nb,0.0E0_realk,diplen_mo(1:no,no+1:nm,i),no)
+      !
+      ! vo part
+      call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv%p%p,nb,diplen_ao(:,:,i),nb,0.0E0_realk,w1,nv)
+      call dgemm('n','n',nv,no,nb,1.0E0_realk,w1,nv,yo%p%p,nb,0.0E0_realk,diplen_mo(no+1:nm,1:no,i),nv)
+      !
+      ! vv part 
+      call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv%p%p,nb,diplen_ao(:,:,i),nb,0.0E0_realk,w1,nv)
+      call dgemm('n','n',nv,nv,nb,1.0E0_realk,w1,nv,Cv%p%p,nb,0.0E0_realk,diplen_mo(no+1:nm,no+1:nm,i),nv)
+   end do
+   call mem_dealloc(diplen_ao)
+   call mem_dealloc(w1)
+
+   call mem_alloc(dens,nm,nm)
+   call mem_alloc(rmom,nexc,3)
+   call mem_alloc(lmom,nexc,3)
+   call mem_alloc(strength,nexc)
+   rmom = 0.0_realk
+   lmom = 0.0_realk
+   dens = 0.0_realk
+
+      write(DECinfo%output,*) " vector t1 amp", iexc
+      call ls_output(t1%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
 
    ! loop over each transition
    ! -------------------------
@@ -1723,9 +1740,22 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
       ! --------------------------------------------
       call get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,l1(iexc),Co,Cv,xv,yo,eocc,evir,excit(iexc),lsit)
 
+      write(DECinfo%output,*) " dens mat", iexc
+      call ls_output(dens,1,nm,1,nm,nm,nm,1,DECinfo%output)
+
+      write(DECinfo%output,*) " vector mat", iexc
+      call ls_output(l1(iexc)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+
       ! get right transition moments
       ! ----------------------------
       do i=1,3
+         write(DECinfo%output,*) " diplen", i
+         call ls_output(diplen_mo(:,:,i),1,nm,1,nm,nm,nm,1,DECinfo%output)
+         print *, "rmom oo = ",i,iexc, ddot(no*no,dens(1:no,1:no),1,diplen_mo(1:no,1:no,i),1)
+         print *, "rmom ov = ",i,iexc, ddot(no*nv,dens(1:no,1+no:nm),1,diplen_mo(1:no,1+no:nm,i),1)
+         print *, "rmom vo = ",i,iexc, ddot(nv*no,dens(1+no:nm,1:no),1,diplen_mo(1+no:nm,1:no,i),1)
+         print *, "rmom vv = ",i,iexc, ddot(nv*nv,dens(1+no:nm,1+no:nm),1,diplen_mo(1+no:nm,1+no:nm,i),1)
+         print *, "total =",ddot(nm*nm,dens,1,diplen_mo(:,:,i),1)
          rmom(iexc,i) = ddot(nm*nm,dens,1,diplen_mo(:,:,i),1)
       end do
 
@@ -1825,8 +1855,8 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo,eocc,e
    call mem_alloc(b1tmp,no,nv,'RI-CC2-dens-xi: b1tmp')
    call mem_alloc(tfov,no,nv,'RI-CC2-dens-xi tfov')
    call mem_alloc(interQ,nx,'RI-CC2-dens-xi: interQ')
-   call mem_alloc(w1,nv*no*nv*no)
-   call mem_alloc(w2,nv*no*nv*no)
+   call mem_alloc(w1,max(nv*no*nv*no,nx*no*no))
+   call mem_alloc(w2,max(nv*no*nv*no,nx*no*no))
 
    ! b1tmp[i,a] <= b1[a,i] (reordering)
    call array_reorder_2d(1.0e0_realk,b1%p%p,nv,no,[2,1],0.0e0_realk,b1tmp)
@@ -1861,8 +1891,14 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo,eocc,e
       call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,tfov,eocc,evir, &
          & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar2=Bbar2,Bbar1=Bbar1,excit=excit)
 
+      write(DECinfo%output,*) " t2 in dens"
+      call ls_output(t2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+
+      write(DECinfo%output,*) " b2 in dens"
+      call ls_output(b2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+
       ! get density matrix
-      ! -----------------
+      ! ------------------
       call workhorse_ricc2_xi_density_matrix_dbg(no,nv,nm,dens,b1tmp,t2,b2)
 
    end do BatchI
@@ -1901,6 +1937,7 @@ subroutine workhorse_ricc2_xi_density_matrix_dbg(no,nv,nm,dens,b1,t2,b2)
                   ii = a + (j-1)*nv + (b-1)*nv*no + (k-1)*nv*no*nv
                   jj = a + (i-1)*nv + (b-1)*nv*no + (k-1)*nv*no*nv
                   dens(i,j) = dens(i,j) - b2(ii)*t2(jj)
+                  !dens(i,j) = dens(i,j) - 2.0e0_realk*b2(ii)*t2(jj)
                end do
             end do
          end do
@@ -1914,7 +1951,11 @@ subroutine workhorse_ricc2_xi_density_matrix_dbg(no,nv,nm,dens,b1,t2,b2)
             do a=1,nv
                ii = a + (i-1)*nv + (c-1)*nv*no + (k-1)*nv*no*nv
                jj = a + (k-1)*nv + (c-1)*nv*no + (i-1)*nv*no*nv
-               dens(i,no+a) = dens(i,no+a) + b1(k,c)*(2.0e0_realk*t2(ii) - t2(jj))
+               if ((i==k).and.(c==a)) then
+                  dens(i,no+a) = dens(i,no+a) + 2.0e0_realk*b1(k,c)*(2.0e0_realk*t2(ii) - t2(jj))
+               else
+                 dens(i,no+a) = dens(i,no+a) + b1(k,c)*(2.0e0_realk*t2(ii) - t2(jj))
+               end if
             end do
          end do
       end do
@@ -1923,7 +1964,7 @@ subroutine workhorse_ricc2_xi_density_matrix_dbg(no,nv,nm,dens,b1,t2,b2)
    ! vo part
    do i=1,no
       do a=1,nv
-         dens(a,i) = b1(i,a)
+         dens(no+a,i) = b1(i,a)
       end do
    end do
 
@@ -1935,7 +1976,8 @@ subroutine workhorse_ricc2_xi_density_matrix_dbg(no,nv,nm,dens,b1,t2,b2)
                do a=1,nv
                   ii = a + (i-1)*nv + (c-1)*nv*no + (j-1)*nv*no*nv
                   jj = b + (i-1)*nv + (c-1)*nv*no + (j-1)*nv*no*nv
-                  dens(a,b) = dens(i,j) + b2(ii)*t2(jj)
+                  dens(no+a,no+b) = dens(no+a,no+b) + b2(ii)*t2(jj)
+                  !dens(no+a,no+b) = dens(no+a,no+b) + 2.0e0_realk*b2(ii)*t2(jj)
                end do
             end do
          end do
@@ -2614,6 +2656,15 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
       call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,evir, &
          & w1,w2,job,ecorr,t1,b1,Bov,Bbar2,Bbar1,excit)
 
+      if (job==2) then
+         write(DECinfo%output,*) " t2 in Yinter"
+         call ls_output(w2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+      end if
+      if (job==5) then
+         write(DECinfo%output,*) " b2 in Yinter"
+         call ls_output(w2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+      end if
+
 
       ! Calculate Y-intermediates and store on disk
       ! -------------------------------------------
@@ -2818,7 +2869,12 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,e
                if (do_twocme) then
                   w2(kk) = factor*(2.0E0_realk*w1(ii) - w1(jj) + extra)/div
                else
-                  w2(kk) = factor*(w1(ii) + extra)/div
+                  ! scale diagonal
+                  if ((i==j).and.(a==b)) then
+                     w2(kk) = 0.5e0_realk*factor*(w1(ii) + extra)/div
+                  else
+                      w2(kk) = factor*(w1(ii) + extra)/div
+                  end if
                end if
 
 
