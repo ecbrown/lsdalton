@@ -96,6 +96,8 @@ contains
     ! noccfull: Always equal to total number of occ orbitals
     noccfull = MyMolecule%nocc
 
+    call tensor_init(Taibj,[nvirt,nocc,nvirt,nocc])
+    call tensor_init(Tai,[nvirt,nocc])
 
     ! For SNOOP we might want to skip correlated calculation
     DoCorrelatedCalculation: if(DECinfo%SNOOPjustHF) then
@@ -115,9 +117,6 @@ contains
           elseif(DECinfo%ccModel==MODEL_RIMP2) then
              call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)
              Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_ri_f12 the MP2 energy
-
-             call tensor_init(Taibj,[nvirt,nocc,nvirt,nocc],4)
-             call tensor_init(Tai,[nvirt,nocc],4)
 
              call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12,Taibj,Tai)
 
@@ -142,9 +141,6 @@ contains
           elseif(DECinfo%CCModel==MODEL_CCSD) then
 
              if(DECinfo%RIF12) then
-
-                call tensor_init(Taibj,[nvirt,nocc,nvirt,nocc],4)
-                call tensor_init(Tai,[nvirt,nocc],4)
 
                 Ecorr_ccsd = 0.0E0_realk !FIXME: Calc CCSD energy and set to CCSD energy
                 Ecorr_riccsdf12 = 0.0E0_realk
@@ -199,8 +195,6 @@ contains
                 write(*,'(1X,a,f20.10)')               'CCSD-RIF12 CORRECTION TO ENERGY = ', Ecorr 
                 write(DECinfo%output,'(1X,a,f20.10)')  'CCSD-RIF12 CORRECTION TO ENERGY = ', Ecorr
 
-                call tensor_free(Taibj)
-                call tensor_free(Tai)
 
              else
                 call full_get_ccsdf12_energy(MyMolecule,MyLsitem,D,Ecorr)
@@ -256,6 +250,8 @@ contains
 
     end if DoCorrelatedCalculation
 
+    call tensor_free(Taibj)
+    call tensor_free(Tai)
 
   end subroutine full_driver
 
