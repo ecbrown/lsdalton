@@ -136,11 +136,16 @@ contains
              write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
              print *,"END of RIMP2F12"
 
-             call tensor_free(Taibj)
-             call tensor_free(Tai)
+             !call tensor_free(Taibj)
+             !call tensor_free(Tai)
 
           elseif(DECinfo%CCModel==MODEL_CCSD) then
+
              if(DECinfo%RIF12) then
+
+                call tensor_init(Taibj,[nvirt,nocc,nvirt,nocc],4)
+                call tensor_init(Tai,[nvirt,nocc],4)
+
                 Ecorr_ccsd = 0.0E0_realk !FIXME: Calc CCSD energy and set to CCSD energy
                 Ecorr_riccsdf12 = 0.0E0_realk
 
@@ -1990,13 +1995,13 @@ contains
     ECCSD_F12 = ECCSD + EF12
    
     write(*,'(1X,a)') '---------------------------------------------------------------------'  
-    write(*,'(1X,a,f20.10)') 'TOYCODE: CCSD CORRECTION TO ENERGY      =         ', ECCSD
-    write(*,'(1X,a,f20.10)') 'TOYCODE: CCSD-F12 CORRECTION TO ENERGY  =         ', EF12
-    write(*,'(1X,a,f20.10)') 'TOYCODE: CCSD-F12 CORRELATION ENERGY    =         ', ECCSD_F12
+    write(*,'(1X,a,f20.10)') 'TOYCODE: CCSD CORRECTION TO ENERGY          = ', ECCSD
+    write(*,'(1X,a,f20.10)') 'TOYCODE: CCSD(2)_/F12 CORRECTION TO ENERGY  = ', EF12
+    write(*,'(1X,a,f20.10)') 'TOYCODE: CCSD(2)_/F12 CORRELATION ENERGY    = ', ECCSD_F12
     write(*,'(1X,a)') '---------------------------------------------------------------------'  
-    write(*,'(1X,a,f20.10)') 'TOYCODE: CCSD-F12 SINGLES CORRECTION TO ENERGY  = ', ES2
-    write(*,'(1X,a,f20.10)') 'TOYCODE: FULL F12 CORRECTION TO ENERGY          = ', EF12 + ES2
-    write(*,'(1X,a,f20.10)') 'TOYCODE: FULL CCSD-F12 CORRECTION TO ENERGY     = ', ECCSD_F12 + ES2
+    write(*,'(1X,a,f20.10)') 'TOYCODE: F12 SINGLES CORRECTION TO ENERGY   = ', ES2
+   !write(*,'(1X,a,f20.10)') 'TOYCODE: FULL F12 CORRECTION TO ENERGY      = ', EF12 + ES2
+    write(*,'(1X,a,f20.10)') 'TOYCODE: FULL CCSD-F12 CORRECTION TO ENERGY = ', ECCSD_F12 + ES2
    
     !> Input to DEC
     !write(DECinfo%output,*) 'TOYCODE: CCSD CORRECTION TO ENERGY      = ', ECCSD

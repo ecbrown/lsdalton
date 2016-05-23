@@ -101,8 +101,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
    !> MP2-F12 correlation energy
    real(realk),intent(inout) :: f12_energy
    !> Amplitudes
-   type(tensor) :: Tai
-   type(tensor) :: Taibj
+   type(tensor),intent(in) :: Tai
+   type(tensor),intent(in) :: Taibj
 
    !real(realk),intent(in),optional :: ccsd_Taibj(:,:,:,:)
    !real(realk),intent(in),optional :: ccsd_Tai(:,:)
@@ -1151,7 +1151,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,Taibj,Tai)
    
    !==========================================================
    !=                                                        =
-   != C1C2:     Caibj = (Gcibj*Fac + Gcjai*Fcb)*Taibj          =
+   != C1C2:     Caibj = (Gcibj*Fac + Gcjai*Fcb)*Taibj        =
    !=                                                        = 
    !========================================================== 
 
@@ -1229,11 +1229,11 @@ if(.NOT. DECinfo%RIF12) then
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(C1C2,RI) = ', EC1C2
 #endif
 
-endif
-
    IF(associated(CalphaR))THEN
       call mem_dealloc(CalphaR)
    ENDIF
+
+endif !if(.NOT. DECinfo%RIF12) then
    
    !==========================================================
    !=                                                        =
@@ -1400,6 +1400,8 @@ endif
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B4,RI) = ', EB4
 #endif
 
+   print *, "Done with B4"
+
    call LSTIMER('FULLRIMP2 F12:B4',TS2,TE2,DECinfo%output,ForcePrint)
 
    !==============================================================
@@ -1440,7 +1442,9 @@ endif
    WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B5,RI) = ',EB5
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B5,RI) = ', EB5
 #endif
-   
+  
+   print *, "Done with B5"
+
    call LSTIMER('FULLRIMP2 F12:B5',TS2,TE2,DECinfo%output,ForcePrint)
 
    !==============================================================
@@ -1483,6 +1487,8 @@ endif
    WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(B6,RI) = ', EB6
 #endif
    
+   print *, "Done with B6"
+
    call LSTIMER('FULLRIMP2 F12:B6',TS2,TE2,DECinfo%output,ForcePrint)
    
    !==============================================================
@@ -1635,6 +1641,7 @@ endif
     E_21 = EV1 + EV2 + EV3 + EV4
     E_22 = EX1 + EX2 + EX3 + EX4 
     E_23 = EB1 + EB2 + EB3 + EB4 + EB5 + EB6 + EB7 + EB8 + EB9
+
 
     if(DECinfo%RIF12) then
 

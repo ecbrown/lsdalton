@@ -89,30 +89,28 @@
      for further information.
   
   
-   This is an MPI run using       3 processes.
- 
-     Who compiled             | tkjaer
-     Host                     | localhost.localdomain
-     System                   | Linux-3.16.6-200.fc20.x86_64
+     Who compiled             | yang
+     Host                     | yangs-mbp.st.client.au.dk
+     System                   | Darwin-15.2.0
      CMake generator          | Unix Makefiles
      Processor                | x86_64
      64-bit integers          | OFF
-     MPI                      | ON
-     Fortran compiler         | /usr/lib64/mpich/bin/mpif90
-     Fortran compiler version | GNU Fortran (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
-     C compiler               | /usr/lib64/mpich/bin/mpicc
-     C compiler version       | cc (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
-     C++ compiler             | /usr/lib64/mpich/bin/mpic++
+     MPI                      | OFF
+     Fortran compiler         | /usr/local/bin/gfortran-5
+     Fortran compiler version | unknown
+     C compiler               | /usr/local/bin/gcc-5
+     C compiler version       | unknown
+     C++ compiler             | /usr/local/bin/g++-5
      C++ compiler version     | unknown
+     BLAS                     | /usr/lib/libblas.dylib
+     LAPACK                   | /usr/lib/liblapack.dylib
      Static linking           | OFF
-     Last Git revision        | 649395e80342a2a8696454c20daa8bdabc289ce5
-     Git branch               | ThomasK/PrintOut
-     Configuration time       | 2015-12-20 15:12:23.375977
+     Last Git revision        | f1000354130b9c1925d6cb67be371d8111f1cfc8
+     Git branch               | Yang/new_riccsdf12
+     Configuration time       | 2016-05-23 11:21:46.832626
   
 
          Start simulation
-     Date and time (Linux)  : Sun Dec 20 17:33:16 2015
-     Host name              : localhost.localdomain                   
                       
     ---------------------------------------------------
              PRINTING THE MOLECULE.INP FILE 
@@ -122,12 +120,12 @@
     6-31G Aux=cc-pVDZ CABS=aug-cc-pVDZ      
                                             
                                             
-    Atomtypes=2 Charge=0 Nosymmetry Angstrom                    
-    Charge=8.0 Atoms=1                                          
-    O    0.0000     0.0000  0.1173                              
-    Charge=1.0 Atoms=2                                          
-    H    0.0000     0.7572  -0.4692                             
-    H    0.0000     -0.7572 -0.4692                             
+    Atomtypes=2 Charge=0 Nosymmetry Angstrom                                                                                
+    Charge=8.0 Atoms=1                                                                                                      
+    O    0.0000     0.0000  0.1173                                                                                          
+    Charge=1.0 Atoms=2                                                                                                      
+    H    0.0000     0.7572  -0.4692                                                                                         
+    H    0.0000     -0.7572 -0.4692                                                                                         
                       
     ---------------------------------------------------
              PRINTING THE LSDALTON.INP FILE 
@@ -152,6 +150,48 @@
  
  
                       
+    Atoms and basis sets
+      Total number of atoms        :      3
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 O      8.000 6-31G                     22        9 [10s4p|3s2p]                                 
+          2 H      1.000 6-31G                      4        2 [4s|2s]                                      
+          3 H      1.000 6-31G                      4        2 [4s|2s]                                      
+    ---------------------------------------------------------------------
+    total         10                               30       13
+    ---------------------------------------------------------------------
+                      
+                      
+    Atoms and basis sets
+      Total number of atoms        :      3
+      THE  AUXILIARY is on R =   2
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 O      8.000 cc-pVDZ                   26       14 [9s4p1d|3s2p1d]                              
+          2 H      1.000 cc-pVDZ                    7        5 [4s1p|2s1p]                                  
+          3 H      1.000 cc-pVDZ                    7        5 [4s1p|2s1p]                                  
+    ---------------------------------------------------------------------
+    total         10                               40       24
+    ---------------------------------------------------------------------
+                      
+                      
+    Atoms and basis sets
+      Total number of atoms        :      3
+      THE  CABS      is on R =   3
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 O      8.000 aug-cc-pVDZ               35       23 [10s5p2d|4s3p2d]                             
+          2 H      1.000 aug-cc-pVDZ               11        9 [5s2p|3s2p]                                  
+          3 H      1.000 aug-cc-pVDZ               11        9 [5s2p|3s2p]                                  
+    ---------------------------------------------------------------------
+    total         10                               57       41
+    ---------------------------------------------------------------------
+                      
+                      
     Basic Molecule/Basis information
     --------------------------------------------------------------------
       Molecular Charge                   :    0.0000
@@ -165,8 +205,8 @@
                       
     Configuration:
     ==============
-    This is an OpenMP calculation using   4 threads.
-    This is an MPI calculation using   3 processes
+    This is a Single core calculation. (no OpenMP)
+    This is a serial calculation (no MPI)
 
     You have requested Augmented Roothaan-Hall optimization
     => explicit averaging is turned off!
@@ -233,8 +273,8 @@ The F12 Geminal exponent for the Regular Basis =     1.0
       4    -74.3465584420   -0.00007339005    0.00      0.00000   -0.00    6.521E-04 ###
       5    -74.3465584849   -0.00000004285    0.00      0.00000   -0.00    3.720E-05 ###
     SCF converged in      5 iterations
-    >>>  CPU Time used in SCF iterations is   1.66 seconds
-    >>> wall Time used in SCF iterations is   1.06 seconds
+    >>>  CPU Time used in SCF iterations is   0.12 seconds
+    >>> wall Time used in SCF iterations is   0.12 seconds
 
     Total no. of matmuls in SCF optimization:        336
 
@@ -271,11 +311,11 @@ The F12 Geminal exponent for the Regular Basis =     1.0
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -74.34128879076878604337      0.125748821876808D+00
-        2           -74.34614864934385991546      0.199073603435798D-01
-        3           -74.34648505198400414429      0.772895290997387D-02
-        4           -74.34655844203159347217      0.652145122235939D-03
-        5           -74.34655848487710727568      0.372006253665781D-04
+        1           -74.34128879076878604337      0.125748821876795D+00
+        2           -74.34614864934387412632      0.199073603435801D-01
+        3           -74.34648505198396151172      0.772895290998175D-02
+        4           -74.34655844203156505046      0.652145122212380D-03
+        5           -74.34655848487706464311      0.372006253702090D-04
 
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
@@ -319,7 +359,7 @@ The F12 Geminal exponent for the Regular Basis =     1.0
       %LOC%  
       %LOC% *******  LOCALIZE     2 VIRTUAL ORBITALS ******
       %LOC%  
-      %LOC% False minimum detected. Gradient norm =   3.88E-15
+      %LOC% False minimum detected. Gradient norm =   5.31E-14
       %LOC% Norm after random rotation =   3.71E-02
       %LOC%   1 sigma_2 =  1.47 mu =  0.0E+00 grd =  1.9E-02 it =  1 TR =  0.50 step = 0.00
       %LOC%   2 sigma_2 =  1.31 mu = -3.7E+01 grd =  4.2E+00 it =  2 TR =  0.50 step = 2.00
@@ -333,7 +373,7 @@ The F12 Geminal exponent for the Regular Basis =     1.0
       %LOC%  * function is below the threshold, and we exit      *
       %LOC%  * the localization procedure.                       *
       %LOC%  *                                                   *
-      %LOC%  *  Minimal Hessiag diagonal : -0.00
+      %LOC%  *  Minimal Hessiag diagonal :  0.00
       %LOC%  *****************************************************
       %LOC% 
 
@@ -345,8 +385,8 @@ The F12 Geminal exponent for the Regular Basis =     1.0
 
 
       %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
-      %LOC%   Max. sigma_2 and orb.number:    1.08    4
-      %LOC%   Max. sigma_4 and orb.number:    1.28    5
+      %LOC%   Max. sigma_2 and orb.number:    1.08    5
+      %LOC%   Max. sigma_4 and orb.number:    1.28    4
       %LOC%   Min. sigma_2 and orb.number:    0.88    3
       %LOC%   Min. sigma_4 and orb.number:    1.06    2
 
@@ -357,8 +397,8 @@ The F12 Geminal exponent for the Regular Basis =     1.0
       %LOC%   Min. sigma_2 and orb.number:    1.27    7
       %LOC%   Min. sigma_4 and orb.number:    1.46    6
 
-    >>>  CPU Time used in Orbital Localization is   3.19 seconds
-    >>> wall Time used in Orbital Localization is   2.31 seconds
+    >>>  CPU Time used in Orbital Localization is   0.30 seconds
+    >>> wall Time used in Orbital Localization is   0.30 seconds
     Warning: You use trilevel without a GCbasis. This is not
              recommended and you may be doing something wrong
 
@@ -386,10 +426,10 @@ Newton equations converged in  4 iterations!
       8    -75.9839744722   -0.00000002963    0.00      0.00000   -0.00    2.424E-05 ###
       9    -75.9839744726   -0.00000000041    0.00      0.00000   -0.00    3.223E-06 ###
     SCF converged in      9 iterations
-    >>>  CPU Time used in SCF iterations is   4.86 seconds
-    >>> wall Time used in SCF iterations is   3.37 seconds
+    >>>  CPU Time used in SCF iterations is   0.26 seconds
+    >>> wall Time used in SCF iterations is   0.27 seconds
 
-    Total no. of matmuls in SCF optimization:       1699
+    Total no. of matmuls in SCF optimization:       1711
 
     Number of occupied orbitals:       5
     Number of virtual orbitals:        8
@@ -428,15 +468,15 @@ Newton equations converged in  4 iterations!
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -74.34655848487710727568      0.149716949978597D+01
-        2           -75.75455284116132759209      0.591243531737240D+00
-        3           -75.97019497156300360530      0.175400883028044D+00
-        4           -75.98321139730300899373      0.364625841192340D-01
-        5           -75.98393599554738386814      0.768411439839917D-02
-        6           -75.98397343997156383466      0.885827195872037D-03
-        7           -75.98397444260849908915      0.180588539206984D-03
-        8           -75.98397447223689482598      0.242412541511867D-04
-        9           -75.98397447264501636255      0.322259512409391D-05
+        1           -74.34655848487706464311      0.149716949978596D+01
+        2           -75.75455284116132759209      0.591243531737241D+00
+        3           -75.97019497156284728590      0.175400883028035D+00
+        4           -75.98321139730292372860      0.364625841192351D-01
+        5           -75.98393599554729860301      0.768411439839966D-02
+        6           -75.98397343997145014782      0.885827195871243D-03
+        7           -75.98397444260831434804      0.180588539217740D-03
+        8           -75.98397447223688061513      0.242412541492572D-04
+        9           -75.98397447264495951913      0.322259511662929D-05
 
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
@@ -511,9 +551,8 @@ Newton equations converged in  4 iterations!
       %LOC%   Min. sigma_2 and orb.number:    1.57    6
       %LOC%   Min. sigma_4 and orb.number:    1.98    6
 
-    >>>  CPU Time used in Orbital Localization is   2.40 seconds
-    >>> wall Time used in Orbital Localization is   1.56 seconds
-  
+    >>>  CPU Time used in Orbital Localization is   0.44 seconds
+    >>> wall Time used in Orbital Localization is   0.44 seconds
       %LOC%
       %LOC% Localized orbitals written to lcm_orbitals.u
       %LOC%
@@ -534,30 +573,32 @@ Newton equations converged in  4 iterations!
     FULL: Local memory use type full :  0.32E-05
     FULL: Distribute matrices        : F
 
-    Calculating carmom matrix for DEC calculation...
  CABS basis test is successful
     Memory set in input to be:    2.000     GB
+
+
+    =============================================================================
+         -- Full molecular Coupled-Cluster calculation -- 
+    =============================================================================
+
 
  Starting F12 singles correction solver
  --------------------------------------
  ###  Iteration     Residual norm         F12 Singles energy
  ###      1          1.266749365            0.00000000000    
- ###      2         0.3566826510E-01      -0.544797988454E-01
+ ###      2         0.3566826510E-01      -0.544797988455E-01
  ###      3         0.1908839138E-01      -0.560256340894E-01
- ###      4         0.1589412465E-02      -0.563698339287E-01
+ ###      4         0.1589412465E-02      -0.563698339288E-01
  ###      5         0.5715755843E-03      -0.563782839750E-01
- ###      6         0.1211875344E-03      -0.563791974665E-01
- ###      7         0.4596485589E-04      -0.563792714090E-01
- ###      8         0.1014118304E-04      -0.563792785776E-01
- ###      9         0.3112576968E-05      -0.563792793400E-01
- ###     10         0.5858930079E-06      -0.563792793776E-01
- ###     11         0.2099483502E-06      -0.563792793805E-01
- ###     12         0.1841862344E-07      -0.563792793807E-01
+ ###      6         0.1211875344E-03      -0.563791974666E-01
+ ###      7         0.4596485589E-04      -0.563792714091E-01
+ ###      8         0.1014118304E-04      -0.563792785777E-01
+ ###      9         0.3112576944E-05      -0.563792793400E-01
+ ###     10         0.5858929906E-06      -0.563792793777E-01
+ ###     11         0.2099484591E-06      -0.563792793805E-01
+ ###     12         0.1841866486E-07      -0.563792793808E-01
 F12 Singles equations solved in   12 iterations!
-F12 Singles energy correction:    -0.563792793807E-01
-
-    Full molecular calculation is carried out...
-
+F12 Singles energy correction:    -0.563792793808E-01
 
  ================================================ 
               Full molecular driver               
@@ -567,7 +608,7 @@ F12 Singles energy correction:    -0.563792793807E-01
  ### Starting CC iterations
  ### ----------------------
  ###  Iteration     Residual norm          CC energy
- Using MO-CCSD local scheme
+ Using MO-CCSD: non-MPI scheme
  ###      1         0.856520614E-01       -0.128850925    
  ###      2         0.313580813E-01       -0.131108132    
  ###      3         0.618886782E-02       -0.134961696    
@@ -579,11 +620,11 @@ F12 Singles energy correction:    -0.563792793807E-01
  ###      9         0.196428077E-05       -0.135379516    
  ###     10         0.389122592E-06       -0.135379487    
  ###     11         0.937852599E-07       -0.135379498    
- ###     12         0.228950508E-07       -0.135379501    
- ###     13         0.637444450E-08       -0.135379502    
- ###     14         0.200622920E-08       -0.135379502    
- ###     15         0.472489331E-09       -0.135379502    
- CCSOL: MAIN LOOP      :  18.6    s
+ ###     12         0.228950509E-07       -0.135379501    
+ ###     13         0.637444466E-08       -0.135379502    
+ ###     14         0.200622909E-08       -0.135379502    
+ ###     15         0.472488735E-09       -0.135379502    
+ CCSOL: MAIN LOOP      :  4.51    s
 
 
 -------------------------------
@@ -591,17 +632,17 @@ F12 Singles energy correction:    -0.563792793807E-01
 -------------------------------
 
 Hooray! CC equation is solved!
-CCSOL: Total cpu time    =   12.0     s
-CCSOL: Total wall time   =   6.03     s
+CCSOL: Total cpu time    =  0.544     s
+CCSOL: Total wall time   =  0.577     s
 Singles amplitudes norm  =  0.1897290E-01
 Doubles amplitudes norm  =  0.1957095    
 Total amplitudes norm    =  0.1966270    
 Corr. energy             =     -0.1353795022
 Number of CC iterations  =   15
- TOYCODE: CCSD CORRELATION ENERGY =  -0.13537950224189935     
- TOYCODE: CCSD CORRECTION TO ENERGY      =  -0.13537950224189935     
- TOYCODE: CCSD-F12 CORRECTION TO ENERGY  =  -0.32151716552796439     
- TOYCODE: CCSD-F12 CORRELATION ENERGY    =  -0.45689666776986371     
+
+    FULL CCSD CORRECTION TO ENERGY:                     -0.1353795022
+    FULL CCSD(2)_/F12 CORRECTION TO CCSD ENERGY:        -0.3215171655
+    FULL CCSD(2)_/F12 CORRELATION ENERGY:               -0.4568966678
 
 
 
@@ -611,7 +652,7 @@ Number of CC iterations  =   15
     ******************************************************************************
 
      E: Hartree-Fock energy                            :      -75.9839744726
-     E: Correlation energy                             :       -0.5132759472
+     E: Correlation energy                             :       -0.5132759471
      E: F12 singles                                    :       -0.0563792794
      E: Total CCSD-F12 energy                          :      -76.4972504198
 
@@ -626,13 +667,13 @@ Number of CC iterations  =   15
 
 
     ------------------------------------------------------
-    Total CPU  time used in CC           :         41.9990     s
-    Total Wall time used in CC           :         18.3490     s
+    Total CPU  time used in CC           :         7.69161     s
+    Total Wall time used in CC           :         7.74100     s
     ------------------------------------------------------
 
 
-    Hostname       : localhost.localdomain                             
-    Job finished   : Date: 20/12/2015   Time: 17:33:46
+    Hostname       : yangs-mbp.st.client.au.dk                         
+    Job finished   : Date: 23/05/2016   Time: 11:22:09
 
 
 
@@ -642,42 +683,41 @@ Number of CC iterations  =   15
 
 
 
-    Total no. of matmuls used:                      2663
+    Total no. of matmuls used:                      2681
     Total no. of Fock/KS matrix evaluations:          15
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                         37.953 MB
+      Max allocated memory, TOTAL                          9.930 MB
       Max allocated memory, type(matrix)                 354.304 kB
-      Max allocated memory, real(realk)                   37.618 MB
-      Max allocated memory, integer                      335.407 kB
-      Max allocated memory, logical                        5.248 kB
-      Max allocated memory, character                    146.560 kB
-      Max allocated memory, AOBATCH                       55.808 kB
-      Max allocated memory, BATCHTOORB                     0.392 kB
-      Max allocated memory, ARRAY                        276.864 kB
-      Max allocated memory, TRACEBACK                      0.120 kB
+      Max allocated memory, real(realk)                    9.433 MB
+      Max allocated memory, integer                      103.508 kB
+      Max allocated memory, logical                        1.312 kB
+      Max allocated memory, character                     10.064 kB
+      Max allocated memory, AOBATCH                       62.976 kB
+      Max allocated memory, BATCHTOORB                     0.112 kB
+      Max allocated memory, ARRAY                          5.040 kB
       Max allocated memory, ODBATCH                       46.640 kB
-      Max allocated memory, LSAOTENSOR                    28.080 kB
-      Max allocated memory, SLSAOTENSOR                   41.952 kB
+      Max allocated memory, LSAOTENSOR                    13.680 kB
+      Max allocated memory, SLSAOTENSOR                   35.328 kB
       Max allocated memory, ATOMTYPEITEM                 306.112 kB
-      Max allocated memory, ATOMITEM                       1.792 kB
-      Max allocated memory, LSMATRIX                       8.344 kB
-      Max allocated memory, OverlapT                       2.199 MB
+      Max allocated memory, ATOMITEM                       1.536 kB
+      Max allocated memory, LSMATRIX                       9.632 kB
+      Max allocated memory, OverlapT                     627.072 kB
       Max allocated memory, linkshell                      4.068 kB
-      Max allocated memory, integrand                      2.322 MB
-      Max allocated memory, integralitem                   4.147 MB
-      Max allocated memory, IntWork                      488.736 kB
-      Max allocated memory, Overlap                       30.216 MB
+      Max allocated memory, integrand                    716.800 kB
+      Max allocated memory, integralitem                   7.840 MB
+      Max allocated memory, IntWork                      161.608 kB
+      Max allocated memory, Overlap                        7.554 MB
       Max allocated memory, ODitem                        33.920 kB
-      Max allocated memory, LStensor                     113.573 kB
+      Max allocated memory, LStensor                      67.633 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
 
-    >>>  CPU Time used in LSDALTON is  1 minute   2 seconds
-    >>> wall Time used in LSDALTON is  30.46 seconds
+    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    This is a non MPI calculation so naturally no memory is allocated on slaves!
+    >>>  CPU Time used in LSDALTON is  11.02 seconds
+    >>> wall Time used in LSDALTON is  11.16 seconds
 
     End simulation
-     Date and time (Linux)  : Sun Dec 20 17:33:46 2015
-     Host name              : localhost.localdomain                   
