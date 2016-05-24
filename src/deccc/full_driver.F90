@@ -19,8 +19,6 @@ module full
   use matrix_operations
   use memory_handling
   use MemoryLeakToolMod
-
-  use tensor_basic_module
   use tensor_interface_module
 
   !  DEC DEPENDENCIES (within deccc directory)   
@@ -72,7 +70,6 @@ contains
     type(tensor) :: Taibj
     real(realk) :: Eerr,Edft
     real(realk) :: Ecorr_rimp2, Ecorr_rimp2f12, Ecorr_ccsd, Ecorr_riccsdf12, Ttmp, Gtmp
-    logical :: Success
     integer :: no, nv
     real(realk), pointer :: t2p(:,:,:,:),t1p(:,:),h(:)
     write(DECinfo%output,'(/,a)') ' ================================================ '
@@ -84,20 +81,17 @@ contains
 #endif
 
     !FROZENCORE 
-    if(DECinfo%FrozenCore) then
-       nocc = MyMolecule%nval
-    else
-       nocc = MyMolecule%nocc
-    end if
+    !if(DECinfo%FrozenCore) then
+    !   nocc = MyMolecule%nval
+    !else
+    !   nocc = MyMolecule%nocc
+    !end if
 
-    nvirt = MyMolecule%nvirt
-    nbasis = MyMolecule%nbasis
+    !nvirt = MyMolecule%nvirt
+    !nbasis = MyMolecule%nbasis
 
     ! noccfull: Always equal to total number of occ orbitals
-    noccfull = MyMolecule%nocc
-
-    call tensor_init(Taibj,[nvirt,nocc,nvirt,nocc])
-    call tensor_init(Tai,[nvirt,nocc])
+    ! noccfull = MyMolecule%nocc
 
     ! For SNOOP we might want to skip correlated calculation
     DoCorrelatedCalculation: if(DECinfo%SNOOPjustHF) then
@@ -117,9 +111,7 @@ contains
           elseif(DECinfo%ccModel==MODEL_RIMP2) then
              call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)
              Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_ri_f12 the MP2 energy
-
-             call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12,Taibj,Tai)
-
+             call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12)
              Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
              write(DECinfo%output,'(/,a)') ' ================================================ '
              write(DECinfo%output,'(a)')   '                 Energy Summary                   '
@@ -135,16 +127,11 @@ contains
              write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
              print *,"END of RIMP2F12"
 
-             !call tensor_free(Taibj)
-             !call tensor_free(Tai)
-
           elseif(DECinfo%CCModel==MODEL_CCSD) then
 
              if(DECinfo%RIF12) then
-
                 Ecorr_ccsd = 0.0E0_realk !FIXME: Calc CCSD energy and set to CCSD energy
                 Ecorr_riccsdf12 = 0.0E0_realk
-
                 call full_get_ccsd_singles_and_doubles(MyMolecule,MyLsitem,Tai,Taibj)
 !                ! Get all AO integrals in regular basis
 !                call mem_alloc(gAO,nbasis,nbasis,nbasis,nbasis)
@@ -180,7 +167,7 @@ contains
 !                t2p(1:nv,1:no,1:nv,1:no) => h
 !                h => tensor_get_data_ptr(Tai)
 !                t1p(1:nv,1:no) => h
-                call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12,Taibj,Tai)
+                !call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12,Taibj,Tai)
                 Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
                 write(DECinfo%output,'(/,a)') ' ================================================ '
                 write(DECinfo%output,'(a)')   '                 Energy Summary                   '
@@ -188,13 +175,15 @@ contains
                 write(*,'(/,a)') ' ================================================ '
                 write(*,'(a)')   '                 Energy Summary                   '
                 write(*,'(a,/)') ' ================================================ '
-                write(*,'(1X,a,f20.10)')               'CCSD CORRECTION TO ENERGY =     ', Ecorr_ccsd
-                write(DECinfo%output,'(1X,a,f20.10)')  'CCSD CORRECTION TO ENERGY =     ', Ecorr_ccsd
+                write(*,'(1X,a,f20.10)')               'CCSD CORRECTION TO ENERGY =       ', Ecorr_ccsd
+                write(DECinfo%output,'(1X,a,f20.10)')  'CCSD CORRECTION TO ENERGY =       ', Ecorr_ccsd
                 write(*,'(1X,a,f20.10)')               'RIF12 CORRECTION TO ENERGY =      ', Ecorr_riccsdf12
                 write(DECinfo%output,'(1X,a,f20.10)')  'RIF12 CORRECTION TO ENERGY =      ', Ecorr_riccsdf12
                 write(*,'(1X,a,f20.10)')               'CCSD-RIF12 CORRECTION TO ENERGY = ', Ecorr 
                 write(DECinfo%output,'(1X,a,f20.10)')  'CCSD-RIF12 CORRECTION TO ENERGY = ', Ecorr
 
+                call tensor_free(Taibj)
+                call tensor_free(Tai)
 
              else
                 call full_get_ccsdf12_energy(MyMolecule,MyLsitem,D,Ecorr)
@@ -240,18 +229,15 @@ contains
        Ehf = get_HF_energy_fullmolecule(MyMolecule,Mylsitem,D)
        !DFT energy
        if(DECinfo%DFTreference) then
-         Edft = get_dft_energy_fullmolecule(MyMolecule,Mylsitem,D) 
+          Edft = get_dft_energy_fullmolecule(MyMolecule,Mylsitem,D) 
        endif
 
        ! Print summary, set the error estimates to zero
        call print_total_energy_summary(EHF,Edft,Ecorr,MyMolecule%EF12singles,&
-            & 0.0E0_realk,0.0E0_realk,0.0E0_realk,0.0E0_realk,0.0E0_realk,&
-            & 0.0E0_realk)
+       & 0.0E0_realk,0.0E0_realk,0.0E0_realk,0.0E0_realk,0.0E0_realk,&
+       & 0.0E0_realk)
 
     end if DoCorrelatedCalculation
-
-    call tensor_free(Taibj)
-    call tensor_free(Tai)
 
   end subroutine full_driver
 
@@ -1322,8 +1308,10 @@ contains
     real(realk),pointer :: AIBJ(:,:,:,:)
     real(realk) :: ECCSD,Ef12,Ttmp,Gtmp,E21,E22,E21_debug,E_mp2f12_geminal,ECijab
     integer :: ncabs,ncabsAO,nocc,nvirt,nbasis,noccfull,i,j,a,b
+
     type(tensor) :: Tai
     type(tensor) :: Taibj
+
     real(realk),pointer :: Ripjq(:,:,:,:)
     real(realk),pointer :: Fijkl(:,:,:,:)
     real(realk),pointer :: Tijkl(:,:,:,:)
@@ -1479,7 +1467,7 @@ contains
     nvirt = MyMolecule%nvirt
     nbasis = MyMolecule%nbasis
     noccfull = MyMolecule%nocc !Important 
-
+    
     call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMoleculeCalc)
     ! Get full CCSD singles (Tai) and doubles (Taibj) amplitudes
     call full_get_ccsd_singles_and_doubles(MyMolecule,MyLsitem,Tai,Taibj)
@@ -2011,6 +1999,7 @@ contains
     
     call tensor_free(Taibj)
     call tensor_free(Tai)
+
     call free_4Center_F12_integrals(&
          & Ripjq,Fijkl,Tijkl,Rimjc,Dijkl,Tirjk,Tijkr,Gipjq,Gimjc,Girjs,Girjm,&
          & Grimj,Gipja,Gpiaj,Gicjm,Gcimj,Gcirj,Gciaj,Giajc)
