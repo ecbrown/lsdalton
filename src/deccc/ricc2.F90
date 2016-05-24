@@ -2009,7 +2009,7 @@ subroutine dec_get_ricc2_doubles(nb,no,nv,iajb,t2,eocc,evir,Co,Cv,xv,yo,lsit)
 
    !> local variables
    real(realk), pointer :: Boo(:), Bvo(:), Bov(:)
-   real(realk), pointer :: w1(:), w2(:)
+   real(realk), pointer :: w1(:,:,:,:), w2(:,:,:,:)
    integer :: nx, nbx, nm, i ,a, j, b, ii
 
    nx = lsit%input%molecule%nbastAUX
@@ -2022,8 +2022,8 @@ subroutine dec_get_ricc2_doubles(nb,no,nv,iajb,t2,eocc,evir,Co,Cv,xv,yo,lsit)
    call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co%p%p,Cv%p%p, &
       & xv%p%p,yo%p%p,.true.,lsit,.true.)
    call mem_dealloc(Boo)
-   call mem_alloc(w1,nv*no*nv*no)
-   call mem_alloc(w2,nv*no*nv*no)
+   call mem_alloc(w1,nv,no,nv,no)
+   call mem_alloc(w2,nv,no,nv,no)
      
    ! Get full T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
    !
@@ -2039,14 +2039,13 @@ subroutine dec_get_ricc2_doubles(nb,no,nv,iajb,t2,eocc,evir,Co,Cv,xv,yo,lsit)
       do b=1,nv
          do i=1,no
             do a=1,nv
-
-               ii = a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv
-               w2(ii) = w1(ii)/(eocc(i) - evir(a) + eocc(j) - evir(b))
-
+               w2(a,i,b,j) = w1(a,i,b,j)/(eocc(i) - evir(a) + eocc(j) - evir(b))
             end do
          end do
       end do
    end do
+   call mem_dealloc(w1)
+   call mem_alloc(w1,no,nv,no,nv)
 
    ! Get full integral g_iajb = sum_Q B^Q_ia B^Q_jb
    !
@@ -2058,7 +2057,7 @@ subroutine dec_get_ricc2_doubles(nb,no,nv,iajb,t2,eocc,evir,Co,Cv,xv,yo,lsit)
 
    ! convert to tensors
    ! ------------------
-   call tensor_convert(w1,iajb)
+   call tensor_convert(w1,iajb,[2,1,4,3])
    call tensor_convert(w2,t2)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
@@ -2736,14 +2735,14 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
       call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,evir, &
          & w1,w2,job,ecorr,t1,b1,Bov,Bbar2,Bbar1,excit)
 
-      if (job==2) then
-         write(DECinfo%output,*) " t2 in Yinter"
-         call ls_output(w2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
-      end if
-      if (job==5) then
-         write(DECinfo%output,*) " b2 in Yinter"
-         call ls_output(w2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
-      end if
+      !if (job==2) then
+      !   write(DECinfo%output,*) " t2 in Yinter"
+      !   call ls_output(w2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+      !end if
+      !if (job==5) then
+      !   write(DECinfo%output,*) " b2 in Yinter"
+      !   call ls_output(w2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+      !end if
 
 
       ! Calculate Y-intermediates and store on disk

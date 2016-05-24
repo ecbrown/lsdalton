@@ -2667,6 +2667,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    saferun          = .not.DECinfo%CCSDnosaferun
    prec             = .true.
    prec_not1        = .false.
+   decricc2         = .false.
 
    nnodes      = 1
 #ifdef VAR_MPI
@@ -2738,6 +2739,8 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       atype = TT_DenseReplicatedTensor
       trafo_p2_out = .true.
       RHSsingles_idx = 1
+      decricc2 = .not.DECinfo%full_molecular_cc
+      if (decricc2) trafo_p4_out = .true.
 
    case(MODEL_RPA,MODEL_SOSEX)
 
@@ -3376,7 +3379,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    end if
 
    iter_idx = get_iter_idx(last_iter)
-   decricc2 = (ccmodel == MODEL_RICC2).and.(.not.DECinfo%full_molecular_cc)
    ! For DEC get RICC2 doubles explicitly
    if (decricc2) then
       ! integrals
@@ -3481,7 +3483,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    !transform back to original basis!
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-   if(use_doubles) then
+   if(use_doubles.or.decricc2) then
       call ccsolver_trafo_basis(Uo,Uv,VOVO,.false.)
    end if
    
