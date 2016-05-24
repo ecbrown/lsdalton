@@ -2739,7 +2739,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       atype = TT_DenseReplicatedTensor
       trafo_p2_out = .true.
       RHSsingles_idx = 1
-      decricc2 = .not.DECinfo%full_molecular_cc
+      decricc2 = (.not.DECinfo%full_molecular_cc).and.(.not.DECinfo%do_lofex)
       if (decricc2) trafo_p4_out = .true.
 
    case(MODEL_RPA,MODEL_SOSEX)
