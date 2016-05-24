@@ -481,6 +481,7 @@ endif()
 
       if(ENABLE_MPI)
       else(ENABLE_MPI)
+         add_lsdalton_runtest(dectests/decricc2              "linsca;dec")
          add_lsdalton_runtest(dectests/lofex_tdhf_ricc2      "linsca;dec;ccresp")
          add_lsdalton_runtest(dectests/lofex_riccs_ricc2     "linsca;dec;ccresp")
          add_lsdalton_runtest(dectests/ricc2_exci_right      "linsca;dec;fulldec;ccresp")
