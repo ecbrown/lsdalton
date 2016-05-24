@@ -4719,6 +4719,34 @@ end function max_batch_dimension
        end if
        write(DECinfo%output,*)
 
+    case(MODEL_RICC2)
+       if(.not.DECinfo%onlyvirtpart) then  
+          call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_OCCRICC2),dofrag,&
+               & 'RI-CC2 occupied single energies','AF_RICC2_OCC')
+       endif
+       if(.not.DECinfo%onlyoccpart) then
+          call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_VIRTRICC2),dofrag,&
+               & 'RI-CC2 virtual single energies','AF_RICC2_VIR')
+       end if
+
+       if((.not.DECinfo%onlyvirtpart).and.print_pair) then  
+          call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_OCCRICC2),dofrag,&
+               & DistanceTable, 'RI-CC2 occupied pair energies','PF_RICC2_OCC')
+       endif
+       if((.not.DECinfo%onlyoccpart).and.print_pair) then
+          call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_VIRTRICC2),dofrag,&
+               & DistanceTable, 'RI-CC2 virtual pair energies','PF_RICC2_VIR')
+       end if
+
+       write(DECinfo%output,*)
+       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'RI-CC2 occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+            & energies(FRAGMODEL_OCCRICC2)
+       if(.not.DECinfo%onlyoccpart) then
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'RI-CC2 virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+               & energies(FRAGMODEL_VIRTRICC2)
+       end if
+       write(DECinfo%output,*)
+
     case(MODEL_SOSEX)
 
        if(.not.DECinfo%onlyvirtpart) then  
@@ -5299,6 +5327,31 @@ end function max_batch_dimension
              & CorrEnergyString(1:iCorrLen),' : ',ccenergies(cc_sol_o)
           write(DECinfo%output,*)
 
+       else if( DECinfo%ccmodel == MODEL_RICC2 )then
+          if (.not.DECinfo%OnlyVirtPart) then
+             call print_atomic_fragment_energies(nfrags,FragEnergies(:,:,cc_sol_o),dofrag,&
+                & 'RI-CC2 occupied single energies','AF_RICC2_OCC')
+          end if
+          if (.not.DECinfo%OnlyOccPart) then
+             call print_atomic_fragment_energies(nfrags,FragEnergies(:,:,cc_sol_v),dofrag,&
+                & 'RI-CC2 virtual single energies','AF_RICC2_VIR')
+          end if
+          if (.not.DECinfo%OnlyVirtPart .and. print_pair) then
+             call print_pair_fragment_energies(nfrags,FragEnergies(:,:,cc_sol_o),&
+                & dofrag,Distancetable, 'RI-CC2 occupied pair energies','PF_RICC2_OCC')
+          end if
+          if (.not.DECinfo%OnlyOccPart .and. print_pair) then
+             call print_pair_fragment_energies(nfrags,FragEnergies(:,:,cc_sol_v),&
+                & dofrag,Distancetable, 'RI-CC2 virtual pair energies','PF_RICC2_VIR')
+          end if
+
+          write(DECinfo%output,*)
+          write(DECinfo%output,*)
+          write(DECinfo%output,*)
+          write(DECinfo%output,'(4X,A,A,A,g20.10)') 'RI-CC2 ', &
+             & CorrEnergyString(1:iCorrLen),' : ',ccenergies(cc_sol_o)
+          write(DECinfo%output,*)
+
        else if( DECinfo%ccmodel == MODEL_CC2 )then
           if (.not.DECinfo%OnlyVirtPart) then
              call print_atomic_fragment_energies(nfrags,FragEnergies(:,:,cc_sol_o),dofrag,&
@@ -5723,6 +5776,9 @@ end function max_batch_dimension
     case(MODEL_MP2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_OCCMP2)
 
+    case(MODEL_RICC2)
+       FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_OCCRICC2)
+
     case(MODEL_CC2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_OCCCC2)
 
@@ -5777,6 +5833,9 @@ end function max_batch_dimension
     select case(ccmodel)
     case(MODEL_MP2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_VIRTMP2)
+
+    case(MODEL_RICC2)
+       FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_VIRTRICC2)
 
     case(MODEL_CC2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_VIRTCC2)
@@ -5838,6 +5897,10 @@ end function max_batch_dimension
        ! Energy error = max difference between occ,virt, and Lag energies
        dE_est1 = max(energies(FRAGMODEL_LAGMP2),energies(FRAGMODEL_OCCMP2),energies(FRAGMODEL_VIRTMP2)) &
             & - min(energies(FRAGMODEL_LAGMP2),energies(FRAGMODEL_OCCMP2),energies(FRAGMODEL_VIRTMP2))
+
+    case(MODEL_RICC2)
+       ! Energy error = difference between occ and virt energies
+       dE_est1 = abs(energies(FRAGMODEL_OCCRICC2) - energies(FRAGMODEL_VIRTRICC2))
 
     case(MODEL_CC2)
        ! Energy error = difference between occ and virt energies

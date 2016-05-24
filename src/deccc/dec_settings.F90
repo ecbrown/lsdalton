@@ -1581,9 +1581,6 @@ contains
 
     ! RICC2
     if (DECinfo%ccmodel==MODEL_RICC2) then
-       if (.not.DECinfo%full_molecular_cc .and. .not. DECinfo%do_lofex) then
-          call lsquit('RICC2 doesnot work with DEC (unless you use *LOFEX)!',-1)
-       end if
        if (DECinfo%CCSDpreventcanonical) then
           call lsquit('RICC2 requires (pseudo)-canonical orbitals remove&
              & .CCSDPREVENTCANONICAL',-1)

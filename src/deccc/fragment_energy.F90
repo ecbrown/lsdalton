@@ -348,7 +348,7 @@ contains
        print*,'Laplace Transformed AO MP2 only implemented for *CC '
        call lsquit('Laplace Transformed AO MP2 only implemented for *CC ',-1)
 
-    case(MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_SOSEX) ! higher order CC (-like)
+    case(MODEL_RICC2,MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_SOSEX) ! higher order CC (-like)
 
        call dec_fragment_time_init(times_ccsd)
 
@@ -636,7 +636,7 @@ contains
        end if
     ENDIF !CalculateEnergy
     !
-    !MODIFY FOR NEW METHOD
+    !MODIFY FOR NEW MODEL
     DecTimeEvalCCSD=.TRUE.
     IF(MyFragment%ccmodel .EQ. MODEL_MP2)DecTimeEvalCCSD=.FALSE.
     IF(MyFragment%ccmodel .EQ. MODEL_RIMP2)DecTimeEvalCCSD=.FALSE.
@@ -4285,6 +4285,9 @@ end subroutine AddF12CcouplingCorrection
        else
           Eocc = energies(FRAGMODEL_OCCMP2)
        endif
+    case(MODEL_RICC2)
+       ! RICC2
+       Eocc = energies(FRAGMODEL_OCCRICC2)
     case(MODEL_CC2)
        ! CC2
        Eocc = energies(FRAGMODEL_OCCCC2)
@@ -4342,6 +4345,9 @@ end subroutine AddF12CcouplingCorrection
     case(MODEL_MP2)
        ! MP2
        Evirt = energies(FRAGMODEL_VIRTMP2)
+    case(MODEL_RICC2)
+       ! RICC2
+       Evirt = energies(FRAGMODEL_VIRTRICC2)
     case(MODEL_CC2)
        ! CC2
        Evirt = energies(FRAGMODEL_VIRTCC2)
@@ -4396,6 +4402,9 @@ end subroutine AddF12CcouplingCorrection
     case(MODEL_MP2)
        ! MP2
        Elag = energies(FRAGMODEL_LAGMP2)
+    case(MODEL_RICC2)
+       ! RICC2
+       Elag = energies(FRAGMODEL_OCCRICC2)
     case(MODEL_CC2)
        ! CC2
        Elag = energies(FRAGMODEL_OCCCC2)
@@ -4511,6 +4520,10 @@ end subroutine AddF12CcouplingCorrection
        ! MP2
        energies(FRAGMODEL_OCCMP2) = Eocc   ! occupied
        energies(FRAGMODEL_VIRTMP2) = Evirt   ! virtual
+    case(MODEL_RICC2)
+       ! RICC2
+       energies(FRAGMODEL_OCCRICC2) = Eocc   ! occupied
+       energies(FRAGMODEL_VIRTRICC2) = Evirt   ! virtual
     case(MODEL_CC2)
        ! CC2
        energies(FRAGMODEL_OCCCC2) = Eocc   ! occupied

@@ -760,6 +760,13 @@ contains
       ELSE
         Ecorr = energies(FRAGMODEL_OCCSOS)
       ENDIF
+    case(MODEL_RICC2)
+       ! RICC2, use occ energy
+       IF(DECinfo%onlyVirtPart)THEN
+          Ecorr = energies(FRAGMODEL_VIRTRICC2)
+       ELSE
+          Ecorr = energies(FRAGMODEL_OCCRICC2)
+       ENDIF
     case(MODEL_CC2)
        ! CC2, use occ energy
        IF(DECinfo%onlyVirtPart)THEN

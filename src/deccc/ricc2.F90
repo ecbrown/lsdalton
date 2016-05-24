@@ -48,7 +48,7 @@ module ricc2_module
 
    public :: get_ricc2_residual, get_ricc2_right_transfo, get_riccs_transfo
    public :: get_ricc2_left_transfo, get_RHS_ricc2_multipliers
-   public :: get_ricc2_oscillator_strength
+   public :: get_ricc2_oscillator_strength, dec_get_ricc2_doubles
 
 contains
 
@@ -1985,6 +1985,86 @@ subroutine workhorse_ricc2_xi_density_matrix_dbg(no,nv,nm,dens,b1,t2,b2)
    end do
 
 end subroutine workhorse_ricc2_xi_density_matrix_dbg
+
+
+!> \brief  Calculate doubles amplitudes and energy integrals for DEC-RI-CC2 model
+!> \Author Pablo Baudin
+!> \Date   May 2016
+subroutine dec_get_ricc2_doubles(nb,no,nv,iajb,t2,eocc,evir,Co,Cv,xv,yo,lsit)
+
+   implicit none
+
+   !> orbital dimensions
+   integer, intent(in) :: nb, no, nv
+   !> energy integrals (non T1-transformed)
+   type(tensor), intent(inout) :: iajb
+   !> doubles amplitudes
+   type(tensor), intent(inout) :: t2
+   !> orbital energies
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   !> orbital coef. matrices
+   type(tensor), intent(in) :: xv, yo, Co, Cv
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   !> local variables
+   real(realk), pointer :: Boo(:), Bvo(:), Bov(:)
+   real(realk), pointer :: w1(:), w2(:)
+   integer :: nx, nbx, nm, i ,a, j, b, ii
+
+   nx = lsit%input%molecule%nbastAUX
+   nbx = nx
+   nm = no + nv
+
+
+   ! Get three center integrals in MO basis 
+   ! --------------------------------------
+   call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co%p%p,Cv%p%p, &
+      & xv%p%p,yo%p%p,.true.,lsit,.true.)
+   call mem_dealloc(Boo)
+   call mem_alloc(w1,nv*no*nv*no)
+   call mem_alloc(w2,nv*no*nv*no)
+     
+   ! Get full T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
+   !
+   ! w1[a,i;b,j] <= Bvo[Q;a,i]^T Bvo[Q;b,j]
+   call dgemm('t','n',nv*no,nv*no,nbx,1.0e0_realk,Bvo,nbx,Bvo,nbx,0.0e0_realk,w1,nv*no)
+
+
+   ! Get doubles amplitudes
+   ! ----------------------
+   !
+   ! w2[a,i,b,j] <= w1[a,i,b,j]/(eo[i] - ev[a] + eo[j] - ev[b])
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+
+               ii = a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv
+               w2(ii) = w1(ii)/(eocc(i) - evir(a) + eocc(j) - evir(b))
+
+            end do
+         end do
+      end do
+   end do
+
+   ! Get full integral g_iajb = sum_Q B^Q_ia B^Q_jb
+   !
+   ! w1[i,a;j,b] <= Bov[Q;i,a]^T Bov[Q;j,b]
+   call dgemm('t','n',no*nv,no*nv,nbx,1.0e0_realk,Bov,nbx,Bov,nbx,0.0e0_realk,w1,no*nv)
+   call mem_dealloc(Bov)
+   call mem_dealloc(Bvo)
+
+
+   ! convert to tensors
+   ! ------------------
+   call tensor_convert(w1,iajb)
+   call tensor_convert(w2,t2)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+
+
+end subroutine dec_get_ricc2_doubles
 
 
 !> \brief  Wrapper to three center integral routine for ricc2 integrals

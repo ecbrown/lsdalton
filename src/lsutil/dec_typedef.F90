@@ -63,7 +63,7 @@ module dec_typedef_module
   ! Parameters defining the fragment energies are given here.
 
   !> Number of different fragment energies
-  integer, parameter :: ndecenergies = 33
+  integer, parameter :: ndecenergies = 34
 
   !> Numbers for storing of fragment energies in the decfrag%energies array
   integer,parameter :: FRAGMODEL_LAGMP2   = 1   ! MP2 Lagrangian partitioning scheme
@@ -95,10 +95,11 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_RIMP2f12  = 27 ! RI-MP2F12 energy correction
   integer,parameter :: FRAGMODEL_RICCSDF12 = 28 ! RI-CCSD(2)F12 energy correction
   integer,parameter :: FRAGMODEL_OCCRICC2  = 29 ! RI-CC2 occupied partitioning scheme
-  integer,parameter :: FRAGMODEL_COS       = 30 ! opposite-spin component energy contribution
-  integer,parameter :: FRAGMODEL_CSS       = 31 ! same-spin component energy contribution
-  integer,parameter :: FRAGMODEL_OCCSOSRIMP2 = 32 !SOS-RI-MP2 occupied partitioning scheme
-  integer,parameter :: FRAGMODEL_VIRTSOSRIMP2 = 33 !SOS-RI-MP2 occupied partitioning scheme
+  integer,parameter :: FRAGMODEL_VIRTRICC2 = 30 ! RI-CC2 occupied partitioning scheme
+  integer,parameter :: FRAGMODEL_COS       = 31 ! opposite-spin component energy contribution
+  integer,parameter :: FRAGMODEL_CSS       = 32 ! same-spin component energy contribution
+  integer,parameter :: FRAGMODEL_OCCSOSRIMP2 = 33 !SOS-RI-MP2 occupied partitioning scheme
+  integer,parameter :: FRAGMODEL_VIRTSOSRIMP2 = 34 !SOS-RI-MP2 occupied partitioning scheme
 
   type ccresponse
      !> Number of Jacobian eigenvalues to determine
@@ -1662,7 +1663,7 @@ module dec_typedef_module
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&
      & MODEL_SOSEX,MODEL_LSTHCRIMP2,MODEL_MP3,MODEL_LAOMP2,&
-     & MODEL_RICCS,MODEL_RICC2,&
+     & MODEL_RICCS,MODEL_RICC2,FRAGMODEL_OCCRICC2,FRAGMODEL_VIRTRICC2,&
      & nFOTs,MAX_ORB_MOCCSD,ndecenergies,FRAGMODEL_LAGMP2,&
      & FRAGMODEL_OCCMP2,FRAGMODEL_VIRTMP2,FRAGMODEL_LAGRPA,&
      & FRAGMODEL_OCCRPA,FRAGMODEL_VIRTRPA,FRAGMODEL_OCCCC2,&

@@ -2586,7 +2586,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    logical                :: trafo_p6_in, trafo_p6_out
    logical                :: trafo_p7_in, trafo_p7_out
    logical                :: trafo_p8_in, trafo_p8_out
-   logical                :: prec, prec_not1, prec_in_b
+   logical                :: prec, prec_not1, prec_in_b, decricc2
    integer(4)             :: atype,m2_orig_atype
    character              :: intspec(5)
    integer :: RHSdoubles_idx, RHSsingles_idx
@@ -3375,6 +3375,17 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       call tensor_free(iajb)
    end if
 
+   iter_idx = get_iter_idx(last_iter)
+   decricc2 = (ccmodel == MODEL_RICC2).and.(.not.DECinfo%full_molecular_cc)
+   ! For DEC get RICC2 doubles explicitly
+   if (decricc2) then
+      ! integrals
+      call tensor_minit(tmp2, [nv,no,nv,no], local=local, tdim=[vs,os,vs,os],Ttype=TT_TiledDistributedTensor )
+      ! doubles amplitudes
+      call tensor_minit(tmp1, [nv,no,nv,no], local=local, tdim=[vs,os,vs,os],Ttype=TT_TiledDistributedTensor )
+      call dec_get_ricc2_doubles(nb,no,nv,tmp2,tmp1,focc,fvirt,Co,Cv,xv,yo,mylsitem)
+   end if
+
    ! remove preconditioning matrices
    call tensor_free(oof)
    call tensor_free(vvf)
@@ -3387,11 +3398,10 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       call mem_dealloc( fvirt )
    end if
 
+
    if( use_singles) call tensor_free(t1fock)
 
    ! remove rest of the singles amplitudes and residuals
-
-   iter_idx = get_iter_idx(last_iter)
 
    !if (JOB==SOLVE_MULTIPLIERS) then
    !   write(DECinfo%output,*) "actual singles amplitudes"
@@ -3450,12 +3460,10 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    call ccdriver_dealloc_workspace(saferun,local,bg_was_init)
 
    !initialize and copy data to output arrays
-   if(use_doubles)then
+   if(use_doubles.or.decricc2)then
       call tensor_init(VOVO,tmp2, bg = bg_was_init)
       call tensor_free(tmp2)
-   endif
 
-   if(use_doubles) then
       call tensor_init( p4, tmp1, bg = bg_was_init )
       call tensor_free(tmp1)
    end if
