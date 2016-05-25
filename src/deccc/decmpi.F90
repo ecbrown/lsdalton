@@ -2797,6 +2797,8 @@ contains
     call ls_mpi_buffer(DECitem%THCRADIALGRID,Master)
     call ls_mpi_buffer(DECitem%THCZdependenMaxAng,Master)
     call ls_mpi_buffer(DECitem%THCPARTITIONING,Master)
+    call ls_mpi_buffer(DECitem%lindep,Master)
+    call ls_mpi_buffer(DECitem%lindepthr,Master)
 
   end subroutine mpicopy_dec_settings
 

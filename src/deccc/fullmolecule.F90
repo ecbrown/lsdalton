@@ -91,6 +91,12 @@ contains
 
     call molecule_mo_fock(molecule)
 
+    ! Project out linear dependencies from MOs
+    if(DECinfo%lindep) then
+       call remove_linear_dependencies(mylsitem,molecule)
+    end if
+
+
 #ifdef VAR_MPI
     if (molecule%mem_distributed) call tensor_barrier(call_slaves=.true.)
 #endif
@@ -162,6 +168,12 @@ contains
        ! read canonical orbitals from file instead
        call molecule_generate_basis_file(molecule)
     end if
+
+    ! Project out linear dependencies from MOs
+    if(DECinfo%lindep) then
+       call remove_linear_dependencies(mylsitem,molecule)
+    end if
+
 
     ! Get absolute overlap matrix for space selection
     call molecule_init_abs_overlap(molecule,mylsitem)
@@ -340,6 +352,7 @@ contains
 
     call mem_alloc(basis,C%nrow,C%ncol)
     call mat_to_full(C, 1.0_realk, basis)
+
     call molecule_generate_basis(molecule,basis)
     call mem_dealloc(basis)
 
@@ -1073,8 +1086,8 @@ contains
     character(14) :: fname
     type(tensor_Ext_Fhandle) :: fh
 
-    if (molecule%nMO/= molecule%nbasis) then
-       write(DECinfo%output,*) 'WARNING: Quitting molecule_generate_basis_file because nMO/=nbasis!'
+    if (molecule%snoopmonomer) then
+       write(DECinfo%output,*) 'WARNING: Quitting molecule_generate_basis_file for SNOOP monomer!'
        write(DECinfo%output,*) 'WARNING: Proper solution is required!'
        return
     else
@@ -1554,5 +1567,173 @@ contains
      end if
 
   end subroutine lofex_init_molecule
+
+
+  !> Remove linear dependencies by projecting MOs:
+  !> 1. Diagonalize AO overlap: X = U^T S U
+  !>    where S is AO overlap, X is diagonal matrix, and U is a unitary matrix.
+  !>    All these quantities have dimension N=nbasis.
+  !> 2. Define submatrix of X containing only those M eigenvalues above the
+  !>    DECinfo%lindepthr threshold:
+  !>    X(N,N) --> X(M,M)
+  !>    where M <= N.
+  !>    Similarly, the associated U matrix is determined by keeping the corresponding
+  !>    M columns of the original U matrix:
+  !>    U(N,N) --> U(N,M)         
+  !>    U^T is thus of dimension (M,N)
+  !>    The basis defined by the new U is called the diagonalized AO (DAO) basis.
+  !> 3. Solve SCF equation in the DAO basis (all of dimension M):
+  !>    F_dao C_dao = X C_dao epsilon_dao
+  !> 4. C_dao represents transformation from DAO basis to MO basis,
+  !>    both of which are of dimension M.
+  !>    We can generate new MO coeffiecients from standard AO basis (dimension N)
+  !>    to new MO basis (dimension M) by replacing the current MOs C according to:
+  !>    C(N,N) --> C(N,M) = U(N,M) C_dao(M,M)
+  !>    where the dimension have been emphasized.
+  !> \author Kasper Kristensen
+  subroutine remove_linear_dependencies(mylsitem,molecule)
+    !> LS integral info
+    type(lsitem), intent(inout) :: mylsitem
+    !> Full molecular information
+    type(fullmolecule), intent(inout) :: molecule
+    integer :: M,N,i,j,nocc,nvirt
+    ! Dimensions are given to at the end of name to clarify
+    real(realk),pointer :: SNN(:,:), XN(:), UNN(:,:),XMM(:,:) 
+    real(realk),pointer :: UNM(:,:),FMM(:,:),CMM(:,:),epsM(:),CNM(:,:)
+    logical,pointer :: include_orb(:)
+    integer :: tdim(2)
+    logical :: loc
+
+
+    ! 1. Diagonalize AO overlap
+    ! *************************
+    N = molecule%nbasis
+
+    ! Calculate AO overlap S
+    call mem_alloc(SNN,N,N)
+    call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,MyLsitem%SETTING,&
+         & SNN,N,N,AORdefault,AORdefault)
+
+    ! Diagonalize S
+    call mem_alloc(XN,N)  ! Only storing diagonal elements of XN
+    call mem_alloc(UNN,N,N)
+    call solve_eigenvalue_problem_unitoverlap(N,SNN,XN,UNN)
+    call mem_dealloc(SNN)
+
+
+    ! 2. Find orbitals with eigenvalue above threshold and get X(M,M) and U(N,M): DAO basis
+    ! *************************************************************************************
+    call mem_alloc(include_orb,N)
+    
+    ! Which DAOs have eigenvalues above threshold?
+    include_orb=.true.
+    do i=1,N
+       if(XN(i) < DECinfo%lindepthr) then
+          include_orb(i) = .false.
+       end if
+    end do
+    ! Number of linearly independent orbitals
+    M = count(include_orb)
+
+    write(DECinfo%output,*) 'LINEAR DEP. CHECK: M/N', M,N
+
+    ! Only continue if the number of linearly independent orbitals
+    ! is different from the number of basis functions
+    ! - else we just deallocate the necessary stuff and exit
+    DoSomething: if( M /= N ) then
+
+       ! Set X(M,M) matrix
+       call mem_alloc(XMM,M,M)
+       do j=1,M
+          do i=1,M
+             XMM(i,j)=0.0_realk
+          end do
+       end do
+       j=0
+       do i=1,N
+          if(include_orb(i)) then
+             j=j+1
+             XMM(j,j) = XN(i)
+          end if
+       end do
+       call mem_dealloc(XN)
+
+       ! Set U(N,M) matrix
+       call mem_alloc(UNM,N,M)
+       j=0
+       do i=1,N
+          if(include_orb(i)) then
+             j=j+1
+             UNM(:,j) = UNN(:,i)
+          end if
+       end do
+       call mem_dealloc(UNN)
+       call mem_dealloc(include_orb) 
+
+
+       ! 3. Solve SCF equation in DAO basis
+       ! **********************************
+       call mem_alloc(FMM,M,M)
+       call mem_alloc(CMM,M,M)
+       call mem_alloc(epsM,M)
+       
+       ! FMM = U^T FNN U
+       call dec_simple_basis_transform1(N,M,UNM,molecule%fock%p%p,FMM)
+
+       ! FMM CMM = XMM CMM epsM
+       call solve_eigenvalue_problem(M,FMM,XMM,epsM,CMM)
+       call mem_dealloc(FMM)
+       call mem_dealloc(epsM)
+       call mem_dealloc(XMM)
+
+
+       ! Update some dimensions
+       ! **********************
+
+       ! Update number of MOs in molecule structure
+       molecule%nMO = M
+
+       ! Number of occupied orbitals (unchanged)
+       nocc = molecule%nocc
+
+       ! Number of virtual orbitals: Number of MOs - number of occupied orbitals
+       nvirt = M - nocc 
+       molecule%nvirt = nvirt
+
+
+       ! 4. Transform MO coefficients in DAO basis to AO basis
+       ! ******************************************************
+
+       ! C(N,M) = U(N,M) C_dao(M,M)
+       call mem_alloc(CNM,N,M)
+       call dec_simple_dgemm(N,M,M,UNM,CMM,CNM,'N','N')
+       call mem_dealloc(UNM)
+       call mem_dealloc(CMM)
+
+       ! Put MOs into molecule structure
+
+       loc = .not.molecule%mem_distributed
+       tdim = [mol_block_size,mol_block_size]
+
+       ! Occ
+       call tensor_free(molecule%Co)
+       call tensor_minit(molecule%Co,[N,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+       call tensor_convert(CNM(1:N,1:nocc),molecule%Co)
+
+       ! Virt
+       call tensor_free(molecule%Cv)
+       call tensor_minit(molecule%Cv,[N,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+       call tensor_convert(CNM(1:nbasis,nocc+1:nocc+nvirt),molecule%Cv)
+       call mem_dealloc(CNM)      
+
+    else
+       call mem_dealloc(XN)
+       call mem_dealloc(UNN)
+       call mem_dealloc(include_orb) 
+    end if DoSomething
+
+
+  end subroutine remove_linear_dependencies
+
 
 end module full_molecule
