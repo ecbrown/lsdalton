@@ -143,7 +143,7 @@ contains
     real(realk) :: CPU_MPIWAIT,WALL_MPIWAIT,MemInGBCollected,epsIJ
     logical :: MemoryReduced,AlphaCDAlloced,AlphaCD_Deallocate
     logical(kind=ls_mpik) :: TransferCompleted
-    logical :: NotMatSet,file_exists,PerformCalc
+    logical :: NotMatSet,file_exists,PerformCalc,TensorTiling3C
     real(realk),pointer :: Amat(:,:),Bmat(:,:),oofock(:,:),vvfock(:,:)
     character :: intspec(5)
     PerformCalc = .TRUE.
@@ -164,6 +164,7 @@ contains
     WALL_MPICOMM = 0.0E0_realk
     CPU_MPIWAIT = 0.0E0_realk
     WALL_MPIWAIT = 0.0E0_realk
+    TensorTiling3C = .FALSE.
     !use Memory leak tool
     MaxMemAllocated = 0
     MemAllocated = 0
@@ -293,7 +294,7 @@ contains
             & FORCEPRINT,wakeslaves,MyMolecule%Cv%p%p,nvirt,&
             !& MyMolecule%Co%elm2(:,offset+1:offset+nocc),nocc,mynum,numnodes,&
             & MyMolecule%Co%p%p(1+offset*nbasis:(offset+nocc-1)*nbasis),nocc,mynum,numnodes,&
-            & Calpha,NBA,ABdecomp,ABdecompCreate,intspec,.FALSE.)
+            & Calpha,NBA,ABdecomp,ABdecompCreate,intspec,.FALSE.,TensorTiling3C)
        !    PRINT*,'Build_CalphaMO2  nbasis,nAux,nvirt,nocc,NBA',NBA
        !    WRITE(6,*)'Final Calph2(NBA=',NBA,',nvirt=',nvirt,',nocc=',nocc,')'
        !    WRITE(6,*)'Print Subset Final Calph2(NBA=',NBA,',1:4)  MYNUM',MYNUM

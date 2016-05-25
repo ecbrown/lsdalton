@@ -55,7 +55,8 @@ contains
 !This should be called by master and slaves, and be aware Calpha is allocated inside and shared among nodes! 
 subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCEPRINT,&
      & CollaborateWithSlaves,Cvirt,nvirt,Cocc,nocc,mynum,numnodes,Calpha,&
-     & NBA,AlphaBetaDecomp,AlphaBetaDecompCreate,intspec,use_bg_bufInput)
+     & NBA,AlphaBetaDecomp,AlphaBetaDecompCreate,intspec,use_bg_buf,&
+     & TensorTiling3C)
   implicit none
 !> The LSitem that contains info about Basis, Molecule, etc. 
   type(lsitem), intent(inout) :: mylsitem
@@ -94,7 +95,9 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
 !> AO int spec usually ('D','R','R','C','C') = (Aux,nbasis,nbasis) using Coulomb operator for Decomp and Int
   character,intent(in) :: intspec(5) 
 !> Use background buffer ? 
-  logical,optional :: use_bg_bufInput
+  logical,intent(in) :: use_bg_buf
+!> Use Patricks Tensor tiling for C(tile(alpha),nvirt,nocc)? Default=FALSE
+  logical,intent(in) :: TensorTiling3C
   ! local variables
   integer,pointer :: IndexToGlobal(:,:)
   real(realk),pointer :: AlphaBeta(:,:)
@@ -113,7 +116,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   integer :: GindexToLocal(nbasisAux),nbasisAuxMPI3(numnodes),NREDLOC,NRED
   integer :: MetricOper,AuxDimUsedInAOcode,dummyjob
   real(realk) :: epsilon,MaxMemoryUsageGB,MemoryEstimateGB
-  logical :: noOMP,use_bg_buf,noOMPsave
+  logical :: noOMP,noOMPsave
 #ifdef VAR_OMP
   integer, external :: OMP_GET_MAX_THREADS
 #endif
@@ -122,8 +125,6 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   noOMP = mylsitem%setting%scheme%noOMP  
   nbasisAux8 = nbasisAux   
   epsilon = DECinfo%NAFthreshold 
-  use_bg_buf = .FALSE.
-  IF(present(use_bg_bufInput)) use_bg_buf = use_bg_bufInput
   IF(use_bg_buf.AND.DECinfo%NAF)call lsquit('bg_buf and NAF combi not tested',-1)
   IF(DECinfo%PL.GT.2)THEN
    IF(DECinfo%NAF)THEN
@@ -381,14 +382,28 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   ENDIF
 
   IF(CollaborateWithSlaves.OR.DECinfo%RIMP2ForcePDMCalpha)then 
-     call BuildnAuxMPIUsedRI(nbasisAux,numnodes,nbasisAuxMPI2)
-     ndimMax1 = nbasisAux/numnodes
-     MynbasisAuxMPI2 = nbasisAuxMPI2(mynum+1)
-     IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-     IF(DECinfo%MemDebugPrint)print*,'STD: alloc TMPAlphaBetaDecomp(',MynbasisAuxMPI2*nbasisAux,')'
-     call mem_alloc(TMPAlphaBetaDecomp,MynbasisAuxMPI2,nbasisAux,'RIUTIL:TMPAlphaBetaDecomp')
-     call buildTMPAlphaBetaDecomp(TMPAlphaBetaDecomp,AlphaBetaDecomp,&
-          & MynbasisAuxMPI2,nbasisAux,mynum,ndimMax1,numnodes)
+     IF(TensorTiling3C)THEN
+        !Master get remainder 
+        nbasisAuxMPI2(1) = nbasisAux/numnodes + MOD(nbasisAux,numnodes)
+        do I=2,numnodes
+           nbasisAuxMPI2(I) = nbasisAux/numnodes
+        enddo
+        MynbasisAuxMPI2 = nbasisAuxMPI2(mynum+1)
+        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
+        IF(DECinfo%MemDebugPrint)print*,'STD: alloc TMPAlphaBetaDecomp(',MynbasisAuxMPI2*nbasisAux,')'
+        call mem_alloc(TMPAlphaBetaDecomp,MynbasisAuxMPI2,nbasisAux,'RIUTIL:TMPAlphaBetaDecomp')
+        call buildTMPAlphaBetaDecompTT(TMPAlphaBetaDecomp,AlphaBetaDecomp,&
+             & MynbasisAuxMPI2,nbasisAux,mynum,numnodes)
+     ELSE
+        call BuildnAuxMPIUsedRI(nbasisAux,numnodes,nbasisAuxMPI2)
+        ndimMax1 = nbasisAux/numnodes
+        MynbasisAuxMPI2 = nbasisAuxMPI2(mynum+1)
+        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
+        IF(DECinfo%MemDebugPrint)print*,'STD: alloc TMPAlphaBetaDecomp(',MynbasisAuxMPI2*nbasisAux,')'
+        call mem_alloc(TMPAlphaBetaDecomp,MynbasisAuxMPI2,nbasisAux,'RIUTIL:TMPAlphaBetaDecomp')
+        call buildTMPAlphaBetaDecomp(TMPAlphaBetaDecomp,AlphaBetaDecomp,&
+             & MynbasisAuxMPI2,nbasisAux,mynum,ndimMax1,numnodes)
+     ENDIF
      NBA = MynbasisAuxMPI2
 
      IF(use_bg_buf)THEN
@@ -1421,6 +1436,40 @@ ELSE
    !$OMP END PARALLEL DO
 ENDIF
 end subroutine buildTMPAlphaBetaDecomp
+
+subroutine buildTMPAlphaBetaDecompTT(TMPAlphaBetaDecomp,AlphaBetaDecomp,&
+     & MynbasisAuxMPI2,nbasisAux,mynum,numnodes)
+implicit none
+integer,intent(in) :: MynbasisAuxMPI2,nbasisAux,mynum,numnodes
+real(realk),intent(in) :: AlphaBetaDecomp(nbasisAux,nbasisAux)
+real(realk),intent(inout) :: TMPAlphaBetaDecomp(MynbasisAuxMPI2,nbasisAux)
+!local variables
+integer :: offset,offset2,I,J,ndimMax1,ndim
+ndimMax1 = nbasisAux/numnodes
+offset = mynum*ndimMax1
+!$OMP PARALLEL DO DEFAULT(none) PRIVATE(I,J) SHARED(nbasisAux,ndimMax1,&
+!$OMP TMPAlphaBetaDecomp,AlphaBetaDecomp,offset)
+do I=1,nbasisAux
+   do J=1,ndimMax1
+      TMPAlphaBetaDecomp(J,I) = AlphaBetaDecomp(offset+J,I)
+   enddo
+enddo
+!$OMP END PARALLEL DO
+IF(mynum.EQ.0)THEN !master have additional
+   offset = numnodes*ndimMax1
+   ndim = MOD(nbasisAux,numnodes)
+   IF(ndim.GT.0)THEN
+      !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I,J) SHARED(nbasisAux,ndim,&
+      !$OMP TMPAlphaBetaDecomp,AlphaBetaDecomp,offset)
+      do I=1,nbasisAux
+         do J=1,ndim
+            TMPAlphaBetaDecomp(J,I) = AlphaBetaDecomp(offset+J,I)
+         enddo
+      enddo
+      !$OMP END PARALLEL DO
+   ENDIF
+ENDIF
+end subroutine buildTMPAlphaBetaDecompTT
 
 subroutine buildNBARTMP(NBARTMP,NBAR,NREDLOC,NRED,nbasisAux,mynum,ndimMax,numnodes)
   implicit none

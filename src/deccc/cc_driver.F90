@@ -2445,7 +2445,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    logical                :: prec, prec_not1, prec_in_b
    integer(4)             :: atype,m2_orig_atype
    character              :: intspec(5)
-   integer :: RHSdoubles_idx, RHSsingles_idx
+   integer :: RHSdoubles_idx, RHSsingles_idx,ierr
    integer, pointer :: order(:)
 
    call time_start_phase(PHASE_WORK, twall = ttotstart_wall, tcpu = ttotstart_cpu )
@@ -2523,6 +2523,8 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    saferun          = .not.DECinfo%CCSDnosaferun
    prec             = .true.
    prec_not1        = .false.
+
+  
 
    nnodes      = 1
 #ifdef VAR_MPI

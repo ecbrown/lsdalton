@@ -4452,7 +4452,11 @@ end function max_batch_dimension
 
     case(MODEL_CCSD)
        if (DECinfo%F12) then
-          call print_energy('Total CCSD-F12 energy', Ehf+Ectmp,lupri)
+          if(DECinfo%RIF12) then
+               call print_energy('Total CCSD-RIF12 energy', Ehf+Ectmp,lupri)
+          else
+               call print_energy('Total CCSD-F12 energy', Ehf+Ectmp,lupri)
+           endif
        else          
           call print_energy('Total CCSD energy', Ehf+Ectmp,lupri)
        endif
@@ -5135,12 +5139,11 @@ end function max_batch_dimension
              & DistanceTable, 'RIMP2f12 occupied pair energies','PF_MP2F12f12_OCC')
           
           write(DECinfo%output,*)   
-          write(DECinfo%output,'(4X,a,f20.10)') 'RIMP2 CORRECTION TO ENERGY:    ', energies(FRAGMODEL_OCCRIMP2)  
-          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO MP2 ENERGY:  ', energies(FRAGMODEL_RIMP2f12)
+          write(DECinfo%output,'(4X,a,f20.10)') 'RIMP2 CORRECTION TO ENERGY:   ', energies(FRAGMODEL_OCCRIMP2)  
+          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO MP2 ENERGY: ', energies(FRAGMODEL_RIMP2f12)
           write(DECinfo%output,'(4X,a,f20.10)') 'RIMP2-F12 CORRECTION ENERGY:  ', &
              & energies(FRAGMODEL_OCCRIMP2) + energies(FRAGMODEL_RIMP2f12)
           write(DECinfo%output,*)       
-
 
        case(MODEL_MP2)
           call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_MP2f12),dofrag,&
@@ -5149,23 +5152,43 @@ end function max_batch_dimension
              & DistanceTable, 'MP2f12 occupied pair energies','PF_MP2F12f12_OCC')
          
           write(DECinfo%output,*)   
-          write(DECinfo%output,'(4X,a,f20.10)') 'MP2 CORRECTION TO ENERGY:      ', energies(FRAGMODEL_OCCMP2)  
-          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO MP2 ENERGY:  ', energies(FRAGMODEL_MP2f12)
-          write(DECinfo%output,'(4X,a,f20.10)') 'MP2-F12 CORRELATION ENERGY:    ', &
+          write(DECinfo%output,'(4X,a,f20.10)') 'MP2 CORRECTION TO ENERGY:     ', energies(FRAGMODEL_OCCMP2)  
+          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO MP2 ENERGY: ', energies(FRAGMODEL_MP2f12)
+          write(DECinfo%output,'(4X,a,f20.10)') 'MP2-F12 CORRELATION ENERGY:   ', &
              & energies(FRAGMODEL_OCCMP2) + energies(FRAGMODEL_MP2f12)
           write(DECinfo%output,*)       
 
        case(MODEL_CCSD)
-          call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CCSDf12),dofrag,&
+
+          if(DECinfo%RIF12) then 
+
+             call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_RICCSDf12),dofrag,&
+             & 'RICCSDF12 occupied single energies','AF_RICCSDf12_OCC')
+             if (print_pair) call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_RICCSDf12),dofrag,&
+             & DistanceTable, 'RICCSDf12 occupied pair energies','PF_RICCSDf12_OCC')
+
+             write(DECinfo%output,*)   
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRECTION TO ENERGY:                 ', energies(FRAGMODEL_OCCCCSD)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC RI CCSD(2)_/F12 CORRECTION TO CCSD ENERGY: ', energies(FRAGMODEL_RICCSDF12)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC RI CCSD(2)_/F12 CORRELATION ENERGY:         ', &
+             & energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_RICCSDF12)
+             write(DECinfo%output,*)       
+
+
+          else
+
+             call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CCSDf12),dofrag,&
              & 'CCSDF12 occupied single energies','AF_CCSDf12_OCC')
-          if (print_pair) call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CCSDf12),dofrag,&
+             if (print_pair) call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CCSDf12),dofrag,&
              & DistanceTable, 'CCSDf12 occupied pair energies','PF_CCSDf12_OCC')
 
-          write(DECinfo%output,*)   
-          write(DECinfo%output,'(4X,a,f20.10)') 'CCSD CORRECTION TO ENERGY:     ', energies(FRAGMODEL_OCCCCSD)
-          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO CCSD ENERGY: ', energies(FRAGMODEL_CCSDf12)
-          write(DECinfo%output,'(4X,a,f20.10)') 'CCSD-F12 CORRELATION ENERGY:   ', &
+             write(DECinfo%output,*)   
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRECTION TO ENERGY:            ', energies(FRAGMODEL_OCCCCSD)
+             write(DECinfo%output,'(4X,a,f20.10)') 'CCSD(2)_/F12 CORRECTION TO CCSD ENERGY:   ', energies(FRAGMODEL_CCSDf12)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD(2)_/F12 CORRELATION ENERGY:      ', &
              & energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_CCSDf12)
+
+         endif
 
        end select
 
