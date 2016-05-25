@@ -1592,6 +1592,9 @@ contains
   !>    where the dimension have been emphasized.
   !> \author Kasper Kristensen
   subroutine remove_linear_dependencies(mylsitem,molecule)
+
+    implicit none
+
     !> LS integral info
     type(lsitem), intent(inout) :: mylsitem
     !> Full molecular information
@@ -1723,7 +1726,7 @@ contains
        ! Virt
        call tensor_free(molecule%Cv)
        call tensor_minit(molecule%Cv,[N,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
-       call tensor_convert(CNM(1:nbasis,nocc+1:nocc+nvirt),molecule%Cv)
+       call tensor_convert(CNM(1:N,nocc+1:nocc+nvirt),molecule%Cv)
        call mem_dealloc(CNM)      
 
     else

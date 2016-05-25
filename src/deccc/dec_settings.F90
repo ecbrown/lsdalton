@@ -1631,9 +1631,6 @@ contains
     ENDIF
 
     if(DECinfo%lindep) then
-       if(DECinfo%hfrestart) then
-          call lsquit('Removal of linear dependencies not yet implemented for HF restart!',-1)
-       end if
        ! Only for dense matrices for now
        if(matrix_type/=mtype_dense) then
           call lsquit('Removing linear dep. is only implemented for dense matrices!',-1)
