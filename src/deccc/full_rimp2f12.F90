@@ -45,10 +45,7 @@ use f12_routines_module,only: &
      & ContractTwo4CenterF12IntegralsRI_C1aC2a,&
      & ContractOne4CenterF12IntegralsRI_V1b,&
      & ContractTwo4CenterF12IntegralsRI_V2b,&
-     & ContractOne4CenterF12IntegralsRI_V1c,&
-     & ContractTwo4CenterF12IntegralsRI_V2c,&
      & ContractTwo4CenterF12IntegralsRI_V3bV4b,&
-     & ContractTwo4CenterF12IntegralsRI_V3cV4c,&
      & ContractTwo4CenterF12IntegralsRI_V2X2,&
      & get_F12_mixed_MO_Matrices, free_f12_mixed_mo_matrices,&
      & MO_transform_AOMatrix
@@ -112,7 +109,6 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
    real(realk) :: EV1,EV2,EV3,EV4,EC1C2,EX1,EX2,EX3,EX4
    real(realk) :: EV1a,EV2a,EV3a,EV4a,ECijab
    real(realk) :: EV1b,EV2b,EV3b,EV4b
-   real(realk) :: EV1c,EV2c,EV3c,EV4c
    real(realk) :: EV1d,EV2d,EV3d,EV4d
    real(realk) :: EB1,EB2,EB3,EB4,EB5,EB6,EB7,EB8,EB9
    real(realk) :: EV1tmp,EV2tmp,EV3tmp,EV4tmp,EC1C2tmp,EX1tmp,EX2tmp,EX3tmp,EX4tmp

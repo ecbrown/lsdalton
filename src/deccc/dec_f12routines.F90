@@ -44,9 +44,6 @@ module decf12_routines_module
        & ContractOne4CenterF12IntegralsRIV1b_dec, &
        & ContractTwo4CenterF12IntegralsRIV2b_dec, &
        & ContractTwo4CenterF12IntegralsRIV3bV4b_dec, &
-       & ContractOne4CenterF12IntegralsRIV1c_dec, &
-       & ContractTwo4CenterF12IntegralsRIV2c_dec, &
-       & ContractTwo4CenterF12IntegralsRIV3cV4c_dec, &
        & ContractOne4CenterF12IntegralsRIV1a_dec
   private
 
@@ -56,8 +53,11 @@ contains
 !===           Subroutines for DEC-RIMP2-F12            ===
 !==========================================================
 
-
-!Perform on GPU 
+!> \brief Calculate the single/pair fragment energy contribution for one of the V-terms denoted EV1
+!> See Eqs. (41) and (42) in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractOne4CenterF12IntegralsRIV1_dec(nBA,n,Calpha,EKJ,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,n
@@ -95,6 +95,11 @@ subroutine ContractOne4CenterF12IntegralsRIV1_dec(nBA,n,Calpha,EKJ,dopair_occ_in
    EKJ = -1.0E0_realk*((5.0E0_realk*0.25E0_realk)*EJ-EK*0.25E0_realk)
 end subroutine ContractOne4CenterF12IntegralsRIV1_dec
 
+!> \brief Calculate the single/pair fragment energy contribution for one of the X-terms denoted EX1
+!> See Eqs. (A16) and (A20) in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractOne4CenterF12IntegralsRIX1_dec(nBA,n,Calpha,CalphaT,EKJ,dopair_occ_in)
    implicit none                                                                                                             
    integer,intent(in)        :: nBA,n                                                                                        
@@ -143,6 +148,11 @@ subroutine ContractOne4CenterF12IntegralsRIX1_dec(nBA,n,Calpha,CalphaT,EKJ,dopai
    EKJ = -1.0E0_realk*(7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK)
 end subroutine ContractOne4CenterF12IntegralsRIX1_dec
 
+!> \brief Calculate the single/pair fragment energy contribution for one of the B-terms denoted EB1
+!> See Eqs. (A36) and (A37) in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractOne4CenterF12IntegralsRobustRIB1_dec(nBA,ncore,n,nocvAOS,Rtilde,CalphaR,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,n,nocvAOS,ncore
@@ -183,6 +193,11 @@ subroutine ContractOne4CenterF12IntegralsRobustRIB1_dec(nBA,ncore,n,nocvAOS,Rtil
    EJK = 1.0E0_realk/32.0E0_realk*TMP
 end subroutine ContractOne4CenterF12IntegralsRobustRIB1_dec
 
+!> \brief Calculate the single/pair fragment energy contribution for two of the B-terms denoted EB2 and EB3
+!> See Eqs. (A38) and (A39) for EB2 and Eqs. (A40) and (A41) for EB3 in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractOne4CenterF12IntegralsRIB23_dec(nBA,n1,n2,CalphaR,CalphaG,hJir,EJK2,EJK3,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,n1,n2
@@ -239,6 +254,11 @@ subroutine ContractOne4CenterF12IntegralsRIB23_dec(nBA,n1,n2,CalphaR,CalphaG,hJi
    !EJK3 = 7.0E0_realk/32.0E0_realk*EJ3 + 1.0E0_realk/32.0E0_realk*EK3 
 end subroutine ContractOne4CenterF12IntegralsRIB23_dec
 
+!> \brief Calculate the single/pair fragment energy contribution for one of the V-terms denoted EV2
+!> See Eqs. (43) and (44) in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIV2_dec(nBA,nBA2,n1,n2,CalphaR,CalphaG,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,nBA2,n1,n2
@@ -292,6 +312,11 @@ subroutine ContractTwo4CenterF12IntegralsRIV2_dec(nBA,nBA2,n1,n2,CalphaR,CalphaG
    EJK = 5.0E0_realk/4.0E0_realk*EJ - 1.0E0_realk/4.0E0_realk*EK 
 end subroutine ContractTwo4CenterF12IntegralsRIV2_dec
 
+!> \brief Calculate the single/pair fragment energy contribution for one of the X-terms denoted EX2
+!> See Eqs. (A17) and (A21) in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIX2_dec(nBA,nBA2,n1,n2,CalphaC,CalphaG,EJK,dopair_occ_in)
  implicit none
    integer,intent(in)        :: nBA,nBA2,n1,n2
@@ -347,6 +372,11 @@ subroutine ContractTwo4CenterF12IntegralsRIX2_dec(nBA,nBA2,n1,n2,CalphaC,CalphaG
    EJK = 7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK 
 end subroutine ContractTwo4CenterF12IntegralsRIX2_dec
 
+!> \brief Calculate the single/pair fragment energy contribution for one of the X-terms denoted EX2 for MPI version
+!> See Eqs. (A17) and (A21) in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIX2_decMPI(nBA,nBA2,n1,n2,CalphaCMPI,CalphaC,CalphaG,EJK,dopair_occ_in)
  implicit none
    integer,intent(in)        :: nBA,nBA2,n1,n2
@@ -403,6 +433,11 @@ subroutine ContractTwo4CenterF12IntegralsRIX2_decMPI(nBA,nBA2,n1,n2,CalphaCMPI,C
    EJK = 7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK 
 end subroutine ContractTwo4CenterF12IntegralsRIX2_decMPI
 
+!> \brief Calculate the single/pair fragment energy contribution for two of the X-terms denoted EV3 and EV4
+!> See Eqs. (45) and (46) for EV3 and Eqs. (47) and (48) for EV4 in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIV34_dec(nBA,NBA2,n1,n2,n3,nocv,&                                         
       & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,EJK3,EJK4,dopair_occ_in)                                            
    implicit none                                                                                                    
@@ -458,6 +493,11 @@ subroutine ContractTwo4CenterF12IntegralsRIV34_dec(nBA,NBA2,n1,n2,n3,nocv,&
    EJK4 = EJK3!ED + 2.5E0_realk*EJ4-0.5E0_realk*EK4
 end subroutine ContractTwo4CenterF12IntegralsRIV34_dec
 
+!> \brief Calculate the single/pair fragment energy contribution for two of the C-terms denoted EC1 and EC2
+!> See Eqs. (A6) and (A9) for EC1 and Eqs. (A7) and (A10) for EC2 in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIC1C2_dec(nBA,n1,n2,CalphaV,CalphaD,Taibj,EJK,dopair_occ_in)
    implicit none 
    integer,intent(in)        :: nBA,n1,n2
@@ -522,6 +562,11 @@ subroutine ContractTwo4CenterF12IntegralsRIC1C2_dec(nBA,n1,n2,CalphaV,CalphaD,Ta
    EJK = -5.0E0_realk/4.0E0_realk*EJ + 1.0E0_realk/4.0E0_realk*EK 
 end subroutine ContractTwo4CenterF12IntegralsRIC1C2_dec
 
+!> \brief Calculate the single/pair fragment energy contribution for two of the X-terms denoted EX3 and EX4
+!> See Eqs. (A18) and (A22) for EX3 and Eqs. (A19) and (A23) for EX4 in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIX34_dec(nBA,n1,n2,n3,&
       & CalphaGcabs,CalphaC,CalphaG,CalphaP,EJK3,EJK4,dopair_occ_in)
    implicit none
@@ -586,6 +631,12 @@ subroutine ContractTwo4CenterF12IntegralsRIX34_dec(nBA,n1,n2,n3,&
    EJK4 = EJK3
 end subroutine ContractTwo4CenterF12IntegralsRIX34_dec
 
+!> \brief Calculate the single/pair fragment energy contribution for two of the X-terms denoted EX3 and EX4
+!> for the MPI version
+!> See Eqs. (A18) and (A22) for EX3 and Eqs. (A19) and (A23) for EX4 in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIX34MPI_dec(nBA,n1,n2,n3,&
       & CalphaGcabsMPI,CalphaCMPI,NBA2,CalphaGcabs,CalphaC,CalphaG,CalphaP,EJK3,EJK4,dopair_occ_in)
    implicit none
@@ -647,6 +698,11 @@ subroutine ContractTwo4CenterF12IntegralsRIX34MPI_dec(nBA,n1,n2,n3,&
    EJK4 = EJK3
 end subroutine ContractTwo4CenterF12IntegralsRIX34MPI_dec
 
+!> \brief Calculate the single/pair fragment energy contribution for one of the B-terms denoted EB4
+!> See Eqs. (A42) and (A43) in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIB4_dec(nBA,n1,n2,CalphaG,CalphaD,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,n1,n2
@@ -699,6 +755,11 @@ subroutine ContractTwo4CenterF12IntegralsRIB4_dec(nBA,n1,n2,CalphaG,CalphaD,EJK,
    EJK = 7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK 
 end subroutine ContractTwo4CenterF12IntegralsRIB4_dec                
 
+!> \brief Calculate the single/pair fragment energy contribution for one of the B-terms denoted EB5
+!> See Eqs. (A44) and (A45) in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIB5_dec(nBA,n1,n2,n3,nocv,CalphaGcabs,CalphaG,CalphaD,EJK,dopair_occ_in)
    implicit none                                                                                                             
    integer,intent(in)        :: nBA,n1,n2,n3,nocv                                                                          
@@ -752,6 +813,11 @@ subroutine ContractTwo4CenterF12IntegralsRIB5_dec(nBA,n1,n2,n3,nocv,CalphaGcabs,
    EJK = -1.0E0_realk*(7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK) 
 end subroutine ContractTwo4CenterF12IntegralsRIB5_dec                
 
+!> \brief Calculate the single/pair fragment energy contribution for one of the B-terms denoted EB6
+!> See Eqs. (A46) and (A47) in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIB6_dec(nBA,n1,n2,n3,noccAOS,CalphaG,CalphaD,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,n1,n2,n3,noccAOS
@@ -804,6 +870,11 @@ subroutine ContractTwo4CenterF12IntegralsRIB6_dec(nBA,n1,n2,n3,noccAOS,CalphaG,C
    EJK = -1.0E0_realk*(7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK)
 end subroutine ContractTwo4CenterF12IntegralsRIB6_dec
 
+!> \brief Calculate the single/pair fragment energy contribution for one of the B-terms denoted EB7
+!> See Eqs. (A48) and (A49) in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIB7_dec(nBA,n1,n2,n3,CalphaR,CalphaG,CalphaD,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,n1,n2,n3
@@ -857,6 +928,11 @@ subroutine ContractTwo4CenterF12IntegralsRIB7_dec(nBA,n1,n2,n3,CalphaR,CalphaG,C
    EJK = 7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK
 end subroutine ContractTwo4CenterF12IntegralsRIB7_dec
 
+!> \brief Calculate the single/pair fragment energy contribution for one of the B-terms denoted EB8
+!> See Eqs. (A50) and (A51) in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIB8_dec(nBA,n1,n2,nocv,noccAOStot,CalphaR,CalphaG,CalphaD,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,n1,n2,nocv,noccAOStot
@@ -914,6 +990,11 @@ subroutine ContractTwo4CenterF12IntegralsRIB8_dec(nBA,n1,n2,nocv,noccAOStot,Calp
    EJK = -2.0E0_realk*(7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK)
 end subroutine ContractTwo4CenterF12IntegralsRIB8_dec
 
+!> \brief Calculate the single/pair fragment energy contribution for one of the B-terms denoted EB9
+!> See Eqs. (A52) and (A53) in the DEC-RIMP2-F12 paper 
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIB9_dec(nBA,n1,n2,n3,noccAOS,CalphaG,CalphaD,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,n1,n2,n3,noccAOS
@@ -970,15 +1051,17 @@ subroutine ContractTwo4CenterF12IntegralsRIB9_dec(nBA,n1,n2,n3,noccAOS,CalphaG,C
    EJK = -2.0E0_realk*(7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK)
 end subroutine ContractTwo4CenterF12IntegralsRIB9_dec
 
-
 !==============================================================
 !=                                                            =
 !=             Implementation of CCSD(2)_R12                  =
 !=                                                            =
 !==============================================================
 
-
-!Perform on GPU 
+!> \brief Calculate the energy contribution for one of the V_A-terms denoted EV1A
+!> See Eq. (25) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractOne4CenterF12IntegralsRIV1a_dec(nBA,nocc,nvirt,nocv,noccfull,Calpha,Taibj,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,nocc,nvirt,nocv,noccfull
@@ -1023,9 +1106,13 @@ subroutine ContractOne4CenterF12IntegralsRIV1a_dec(nBA,nocc,nvirt,nocv,noccfull,
    ENDDO
    !$OMP END PARALLEL DO
   EJK = -1.25E0_realk*EJ+0.25E0_realk*EK
-
 end subroutine ContractOne4CenterF12IntegralsRIV1a_dec
 
+!> \brief Calculate the energy contribution for one of the V_a-terms denoted EV2A
+!> See Eq. (26) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIV2a_dec(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull, &
                                          & CalphaR,CalphaG,Taibj,EJK,dopair_occ_in)
    
@@ -1084,9 +1171,13 @@ subroutine ContractTwo4CenterF12IntegralsRIV2a_dec(nBA,nBA2,offset,nocc,nvirt,no
    ENDDO
    !$OMP END PARALLEL DO
    EJK = 1.25E0_realk*EJ - 0.25E0_realk*EK 
-
 end subroutine ContractTwo4CenterF12IntegralsRIV2a_dec
 
+!> \brief Calculate the energy contribution for two of the V_a-terms denoted EV3A and EV4A 
+!> See Eqs. (26) and (28) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec(nBA,nBA2,nocc,nvirt,nocv,noccfull,ncabsMO,&
       & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Taibj,EJK3,EJK4,dopair_occ_in)
    implicit none
@@ -1146,9 +1237,14 @@ subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec(nBA,nBA2,nocc,nvirt,nocv,n
    !$OMP END PARALLEL DO
    EJK3 = 1.25E0_realk*EJ3-0.25E0_realk*EK3
    EJK4 = EJK3
-   end subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec
+end subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec
 
-   subroutine ContractTwo4CenterF12IntegralsRIC1aC2a_dec(nBA,nocc,nvirt,nocv,noccfull &
+!> \brief Calculate the energy contribution for two of the C-terms denoted EC1 and EC2
+!> See Eqs. (A1)-(A2) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
+subroutine ContractTwo4CenterF12IntegralsRIC1aC2a_dec(nBA,nocc,nvirt,nocv,noccfull &
                 & ,CalphaC,CalphaD,Taibj,EJK,dopair_occ_in)
 
    implicit none
@@ -1193,10 +1289,14 @@ subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec(nBA,nBA2,nocc,nvirt,nocv,n
    ENDDO
    !$OMP END PARALLEL DO
    EJK = -1.25E0_realk*EJ + 0.25E0_realk*EK
+end subroutine ContractTwo4CenterF12IntegralsRIC1aC2a_dec
 
-   end subroutine ContractTwo4CenterF12IntegralsRIC1aC2a_dec
-
-   subroutine ContractOne4CenterF12IntegralsRIV1b_dec(nBA,offset,nocc,nvirt,nocv,noccfull,Calpha,Tai,EJK,dopair_occ_in)
+!> \brief Calculate the energy contribution for one of the V_B-terms denoted EV1B 
+!> See Eq. (A11) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
+subroutine ContractOne4CenterF12IntegralsRIV1b_dec(nBA,offset,nocc,nvirt,nocv,noccfull,Calpha,Tai,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,nocc,nvirt,nocv,noccfull,offset
    real(realk),intent(in)    :: Calpha(nBA,nocc,nocv)
@@ -1236,8 +1336,13 @@ subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec(nBA,nBA2,nocc,nvirt,nocv,n
    ENDDO
    !$OMP END PARALLEL DO
    EJK = -1.25E0_realk*EJ+0.25E0_realk*EK
-   end subroutine ContractOne4CenterF12IntegralsRIV1b_dec
+end subroutine ContractOne4CenterF12IntegralsRIV1b_dec
 
+!> \brief Calculate the energy contribution for one of the V_B-terms denoted EV2B
+!> See Eq. (A12) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIV2b_dec(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,CalphaR,CalphaG,Tai,EJK,dopair_occ_in)
 
    integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull,offset
@@ -1298,9 +1403,13 @@ subroutine ContractTwo4CenterF12IntegralsRIV2b_dec(nBA,nBA2,offset,nocc,nvirt,no
    ENDDO
    !$OMP END PARALLEL DO
    EJK = 1.25E0_realk*EJ - 0.25E0_realk*EK
-
 end subroutine ContractTwo4CenterF12IntegralsRIV2b_dec
 
+!> \brief Calculate the energy contribution for two of the V_B-terms denoted EV3B and EV4B
+!> See Eqs. (A13)-(A14) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
 subroutine ContractTwo4CenterF12IntegralsRIV3bV4b_dec(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
       & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Tai,EJK3,EJK4,dopair_occ_in)
    implicit none
@@ -1374,187 +1483,178 @@ subroutine ContractTwo4CenterF12IntegralsRIV3bV4b_dec(nBA,nBA2,offset,nocc,nvirt
    EJK4 = 1.25E0_realk*EJ4-0.25E0_realk*EK4
 end subroutine ContractTwo4CenterF12IntegralsRIV3bV4b_dec
 
-subroutine ContractOne4CenterF12IntegralsRIV1c_dec(nBA,offset,nocc,nvirt,nocv,noccfull,Calpha,Tai,EJK,dopair_occ_in)
-   implicit none
-   integer,intent(in)        :: nBA,nocc,nvirt,nocv,noccfull,offset
-   real(realk),intent(in)    :: Calpha(nBA,nocc,nocv)
-   real(realk),intent(in)    :: Tai(nvirt,nocc)
-   real(realk),intent(inout) :: EJK
-   !local variables
-   real(realk) :: EJ,EK,tmpEJ,tmpEK
-   integer :: I,ALPHA,J,A,B
-
-   !Dopair
-   logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
-   logical :: dopair_occ(nocc,nocc)
-   if(present(dopair_occ_in)) then
-      dopair_occ = dopair_occ_in
-   else
-      dopair_occ = .TRUE.
-   endif   
-   EK = 0.0E0_realk
-   EJ = 0.0E0_realk
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(I,J,&
-   !$OMP ALPHA,tmpEJ,tmpEK) SHARED(Tai,Calpha,nocc,nvirt,noccfull,& 
-   !$OMP nba,offset,dopair_occ) REDUCTION(+:EK,EJ)
-   DO I=1,nocc
-      DO A=1,nvirt
-         tmpEJ = 0.0E0_realk
-         tmpEK = 0.0E0_realk
-         DO J=1,nocc
-            if(dopair_occ(I,J)) then          
-               DO ALPHA = 1, NBA
-                  tmpEJ = tmpEJ + Calpha(ALPHA,J,J+offset)*Calpha(ALPHA,I,A+noccfull)
-                  tmpEK = tmpEK + Calpha(ALPHA,I,J+offset)*Calpha(ALPHA,J,A+noccfull)
-               ENDDO
-            ENDIF
-         ENDDO
-         EJ = EJ + tmpEJ*Tai(A,I)
-         EK = EK + tmpEK*Tai(A,I)
-      ENDDO
-   ENDDO
-   !$OMP END PARALLEL DO
-   EJK = -1.25E0_realk*EJ+0.25E0_realk*EK
-end subroutine ContractOne4CenterF12IntegralsRIV1c_dec
-
-subroutine ContractTwo4CenterF12IntegralsRIV2c_dec(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,& 
-                        & CalphaR,CalphaG,Tai,EJK, dopair_occ_in)
-
-   integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull,offset
-   real(realk),intent(in)    :: CalphaR(nBA,nocv,nocv)
-   real(realk),intent(in)    :: CalphaG(nBA2,nocc,nocv)
-   real(realk),intent(in)    :: Tai(nvirt,nocc)
-
-   real(realk),intent(inout) :: EJK
-   real(realk)               :: EJ,EK,tmpEJ,tmpEK
-   !local variables
-   integer :: q,p,i,j,alpha,beta,a,b
-   real(realk) :: tmpR1, tmpR2, tmpG
-   !Dopair
-   logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
-   logical :: dopair_occ(nocc,nocc)
-   if(present(dopair_occ_in)) then
-      dopair_occ = dopair_occ_in
-   else
-      dopair_occ = .TRUE.
-   endif   
-   EJ =  0.0E0_realk
-   EK =  0.0E0_realk
-   EJK = 0.0E0_realk
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(i,j,p,q,a,alpha,beta,&
-   !$OMP tmpR1,tmpR2,tmpG,tmpEJ,tmpEK) SHARED(Tai,CalphaR,CalphaG,nvirt,nocc,&
-   !$OMP nocv,nba,nba2,noccfull,offset,dopair_occ) REDUCTION(+:EJ,EK)
-   DO a=1,nvirt
-      DO i=1,nocc
-         tmpEJ = 0.0E0_realk
-         tmpEK = 0.0E0_realk
-         DO j=1,nocc
-            if(dopair_occ(I,J)) then          
-               DO q=1,nocv
-                  DO p=1,nocv
-                     tmpR1 = 0.0E0_realk
-                     tmpR2 = 0.0E0_realk
-                     DO alpha = 1,NBA
-                        tmpR1 = tmpR1 + CalphaR(alpha,j+offset,q)*CalphaR(alpha,a+noccfull,p)
-                        tmpR2 = tmpR2 + CalphaR(alpha,j+offset,p)*CalphaR(alpha,a+noccfull,q)
-                     ENDDO
-                     tmpG = 0.0E0_realk
-                     DO beta = 1,NBA2
-                        tmpG = tmpG + CalphaG(beta,i,p)*CalphaG(beta,j,q)
-                     ENDDO
-                     tmpEJ = tmpEJ + tmpR1*tmpG
-                     tmpEK = tmpEK + tmpR2*tmpG
-                  ENDDO
-               ENDDO
-            ENDIF
-         ENDDO
-         EJ = EJ + tmpEJ*Tai(a,i)
-         EK = EK + tmpEK*Tai(a,i)
-      ENDDO
-   ENDDO
-   !$OMP END PARALLEL DO
-   EJK = 1.25E0_realk*EJ - 0.25E0_realk*EK
-
-end subroutine ContractTwo4CenterF12IntegralsRIV2c_dec
-
-subroutine ContractTwo4CenterF12IntegralsRIV3cV4c_dec(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
-      & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Tai,EJK3,EJK4,dopair_occ_in)
-   implicit none
-   integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull,ncabsMO,offset
-   real(realk),intent(in)    :: CalphaRcabs(nBA2,nocv,ncabsMO)
-   real(realk),intent(in)    :: CalphaGcabs(nBA,nocc,ncabsMO)
-   real(realk),intent(in)    :: CalphaR(nBA2,nocv,nocv)
-   real(realk),intent(in)    :: CalphaG(nBA,nocc,nocv)
-   real(realk),intent(in)    :: Tai(nvirt,nocc)
-   real(realk),intent(inout) :: EJK3,EJK4
-   !local variables
-   integer     :: m,c,i,j,a,alpha,beta
-   real(realk) :: tmpR3,tmpG13,tmpG23
-   real(realk) :: tmpR4
-   real(realk) :: tmpEJ3, tmpEJ4, tmpEK3, tmpEK4
-   real(realk) :: EK3, EK4, EJ3, EJ4
-   !Dopair
-   logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
-   logical :: dopair_occ(nocc,nocc)
-   if(present(dopair_occ_in)) then
-      dopair_occ = dopair_occ_in
-   else
-      dopair_occ = .TRUE.
-   endif   
-   !Exchange Ripjq*Gjpiq Scaling(N*N*O*O*Naux)
-   EJ3 =  0.0E0_realk
-   EK3 =  0.0E0_realk
-   EJ4 =  0.0E0_realk
-   EK4 =  0.0E0_realk
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,m,c,i,j,alpha,beta,tmpEJ3,tmpEK3,&
-   !$OMP tmpR3,tmpR4,tmpG13,tmpG23,tmpEJ4,tmpEK4) SHARED(nBA,nocc,nvirt,ncabsMO,CalphaRcabs,NBA2,&
-   !$OMP CalphaGcabs,CalphaR,CalphaG,noccfull,offset,Tai,dopair_occ) REDUCTION(+:EJ3,EK3,EJ4,EK4)
-   DO a=1,nvirt
-      DO i=1,nocc
-         tmpEJ3 = 0.0E0_realk
-         tmpEK3 = 0.0E0_realk
-         tmpEJ4 = 0.0E0_realk
-         tmpEK4 = 0.0E0_realk
-
-         DO j=1,nocc
-            if(dopair_occ(I,J)) then          
-               DO c=1,ncabsMO
-                  DO m=1,noccfull
-                     tmpR3 = 0.0E0_realk
-                     tmpR4 = 0.0E0_realk
-                     DO alpha = 1,NBA2
-                        tmpR3 = tmpR3 + CalphaR(alpha,a+noccfull,m)*CalphaRcabs(alpha,j+offset,c)
-                        tmpR4 = tmpR4 + CalphaR(alpha,j+offset,m)*CalphaRcabs(alpha,a+noccfull,c)
-                     ENDDO
-                     tmpG13 = 0.0E0_realk
-                     tmpG23 = 0.0E0_realk
-                     DO beta = 1,NBA
-                        tmpG13 = tmpG13 + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
-                        tmpG23 = tmpG23 + CalphaG(beta,j,m)*CalphaGcabs(beta,i,c)
-                     ENDDO
-                     tmpEJ3 = tmpEJ3 + tmpR3*tmpG13
-                     tmpEK3 = tmpEK3 + tmpR4*tmpG13
-                     tmpEJ4 = tmpEJ4 + tmpR4*tmpG23
-                     tmpEK4 = tmpEK4 + tmpR3*tmpG23
-                  ENDDO
-               ENDDO
-            ENDIF
-         ENDDO
-
-         EJ3 = EJ3 + tmpEJ3*Tai(a,i)
-         EK3 = EK3 + tmpEK3*Tai(a,i)
-         EJ4 = EJ4 + tmpEJ4*Tai(a,i)
-         EK4 = EK4 + tmpEK4*Tai(a,i)
-      ENDDO
-   ENDDO
-   !$OMP END PARALLEL DO
-   EJK3 = 1.25E0_realk*EJ3-0.25E0_realk*EK3
-   EJK4 = 1.25E0_realk*EJ4-0.25E0_realk*EK4
-
-end subroutine ContractTwo4CenterF12IntegralsRIV3cV4c_dec
-
-
-
-
+!subroutine ContractOne4CenterF12IntegralsRIV1c_dec(nBA,offset,nocc,nvirt,nocv,noccfull,Calpha,Tai,EJK,dopair_occ_in)
+!   implicit none
+!   integer,intent(in)        :: nBA,nocc,nvirt,nocv,noccfull,offset
+!   real(realk),intent(in)    :: Calpha(nBA,nocc,nocv)
+!   real(realk),intent(in)    :: Tai(nvirt,nocc)
+!   real(realk),intent(inout) :: EJK
+!   !local variables
+!   real(realk) :: EJ,EK,tmpEJ,tmpEK
+!   integer :: I,ALPHA,J,A,B
+!
+!   !Dopair
+!   logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
+!   logical :: dopair_occ(nocc,nocc)
+!   if(present(dopair_occ_in)) then
+!      dopair_occ = dopair_occ_in
+!   else
+!      dopair_occ = .TRUE.
+!   endif   
+!   EK = 0.0E0_realk
+!   EJ = 0.0E0_realk
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(I,J,&
+!   !$OMP ALPHA,tmpEJ,tmpEK) SHARED(Tai,Calpha,nocc,nvirt,noccfull,& 
+!   !$OMP nba,offset,dopair_occ) REDUCTION(+:EK,EJ)
+!   DO I=1,nocc
+!      DO A=1,nvirt
+!         tmpEJ = 0.0E0_realk
+!         tmpEK = 0.0E0_realk
+!         DO J=1,nocc
+!            if(dopair_occ(I,J)) then          
+!               DO ALPHA = 1, NBA
+!                  tmpEJ = tmpEJ + Calpha(ALPHA,J,J+offset)*Calpha(ALPHA,I,A+noccfull)
+!                  tmpEK = tmpEK + Calpha(ALPHA,I,J+offset)*Calpha(ALPHA,J,A+noccfull)
+!               ENDDO
+!            ENDIF
+!         ENDDO
+!         EJ = EJ + tmpEJ*Tai(A,I)
+!         EK = EK + tmpEK*Tai(A,I)
+!      ENDDO
+!   ENDDO
+!   !$OMP END PARALLEL DO
+!   EJK = -1.25E0_realk*EJ+0.25E0_realk*EK
+!end subroutine ContractOne4CenterF12IntegralsRIV1c_dec
+!subroutine ContractTwo4CenterF12IntegralsRIV2c_dec(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,& 
+!                        & CalphaR,CalphaG,Tai,EJK, dopair_occ_in)
+!
+!   integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull,offset
+!   real(realk),intent(in)    :: CalphaR(nBA,nocv,nocv)
+!   real(realk),intent(in)    :: CalphaG(nBA2,nocc,nocv)
+!   real(realk),intent(in)    :: Tai(nvirt,nocc)
+!
+!   real(realk),intent(inout) :: EJK
+!   real(realk)               :: EJ,EK,tmpEJ,tmpEK
+!   !local variables
+!   integer :: q,p,i,j,alpha,beta,a,b
+!   real(realk) :: tmpR1, tmpR2, tmpG
+!   !Dopair
+!   logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
+!   logical :: dopair_occ(nocc,nocc)
+!   if(present(dopair_occ_in)) then
+!      dopair_occ = dopair_occ_in
+!   else
+!      dopair_occ = .TRUE.
+!   endif   
+!   EJ =  0.0E0_realk
+!   EK =  0.0E0_realk
+!   EJK = 0.0E0_realk
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(i,j,p,q,a,alpha,beta,&
+!   !$OMP tmpR1,tmpR2,tmpG,tmpEJ,tmpEK) SHARED(Tai,CalphaR,CalphaG,nvirt,nocc,&
+!   !$OMP nocv,nba,nba2,noccfull,offset,dopair_occ) REDUCTION(+:EJ,EK)
+!   DO a=1,nvirt
+!      DO i=1,nocc
+!         tmpEJ = 0.0E0_realk
+!         tmpEK = 0.0E0_realk
+!         DO j=1,nocc
+!            if(dopair_occ(I,J)) then          
+!               DO q=1,nocv
+!                  DO p=1,nocv
+!                     tmpR1 = 0.0E0_realk
+!                     tmpR2 = 0.0E0_realk
+!                     DO alpha = 1,NBA
+!                        tmpR1 = tmpR1 + CalphaR(alpha,j+offset,q)*CalphaR(alpha,a+noccfull,p)
+!                        tmpR2 = tmpR2 + CalphaR(alpha,j+offset,p)*CalphaR(alpha,a+noccfull,q)
+!                     ENDDO
+!                     tmpG = 0.0E0_realk
+!                     DO beta = 1,NBA2
+!                        tmpG = tmpG + CalphaG(beta,i,p)*CalphaG(beta,j,q)
+!                     ENDDO
+!                     tmpEJ = tmpEJ + tmpR1*tmpG
+!                     tmpEK = tmpEK + tmpR2*tmpG
+!                  ENDDO
+!               ENDDO
+!            ENDIF
+!         ENDDO
+!         EJ = EJ + tmpEJ*Tai(a,i)
+!         EK = EK + tmpEK*Tai(a,i)
+!      ENDDO
+!   ENDDO
+!   !$OMP END PARALLEL DO
+!   EJK = 1.25E0_realk*EJ - 0.25E0_realk*EK
+!
+!end subroutine ContractTwo4CenterF12IntegralsRIV2c_dec
+!subroutine ContractTwo4CenterF12IntegralsRIV3cV4c_dec(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
+!      & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Tai,EJK3,EJK4,dopair_occ_in)
+!   implicit none
+!   integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull,ncabsMO,offset
+!   real(realk),intent(in)    :: CalphaRcabs(nBA2,nocv,ncabsMO)
+!   real(realk),intent(in)    :: CalphaGcabs(nBA,nocc,ncabsMO)
+!   real(realk),intent(in)    :: CalphaR(nBA2,nocv,nocv)
+!   real(realk),intent(in)    :: CalphaG(nBA,nocc,nocv)
+!   real(realk),intent(in)    :: Tai(nvirt,nocc)
+!   real(realk),intent(inout) :: EJK3,EJK4
+!   !local variables
+!   integer     :: m,c,i,j,a,alpha,beta
+!   real(realk) :: tmpR3,tmpG13,tmpG23
+!   real(realk) :: tmpR4
+!   real(realk) :: tmpEJ3, tmpEJ4, tmpEK3, tmpEK4
+!   real(realk) :: EK3, EK4, EJ3, EJ4
+!   !Dopair
+!   logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
+!   logical :: dopair_occ(nocc,nocc)
+!   if(present(dopair_occ_in)) then
+!      dopair_occ = dopair_occ_in
+!   else
+!      dopair_occ = .TRUE.
+!   endif   
+!   !Exchange Ripjq*Gjpiq Scaling(N*N*O*O*Naux)
+!   EJ3 =  0.0E0_realk
+!   EK3 =  0.0E0_realk
+!   EJ4 =  0.0E0_realk
+!   EK4 =  0.0E0_realk
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,m,c,i,j,alpha,beta,tmpEJ3,tmpEK3,&
+!   !$OMP tmpR3,tmpR4,tmpG13,tmpG23,tmpEJ4,tmpEK4) SHARED(nBA,nocc,nvirt,ncabsMO,CalphaRcabs,NBA2,&
+!   !$OMP CalphaGcabs,CalphaR,CalphaG,noccfull,offset,Tai,dopair_occ) REDUCTION(+:EJ3,EK3,EJ4,EK4)
+!   DO a=1,nvirt
+!      DO i=1,nocc
+!         tmpEJ3 = 0.0E0_realk
+!         tmpEK3 = 0.0E0_realk
+!         tmpEJ4 = 0.0E0_realk
+!         tmpEK4 = 0.0E0_realk
+!         DO j=1,nocc
+!            if(dopair_occ(I,J)) then          
+!               DO c=1,ncabsMO
+!                  DO m=1,noccfull
+!                     tmpR3 = 0.0E0_realk
+!                     tmpR4 = 0.0E0_realk
+!                     DO alpha = 1,NBA2
+!                        tmpR3 = tmpR3 + CalphaR(alpha,a+noccfull,m)*CalphaRcabs(alpha,j+offset,c)
+!                        tmpR4 = tmpR4 + CalphaR(alpha,j+offset,m)*CalphaRcabs(alpha,a+noccfull,c)
+!                     ENDDO
+!                     tmpG13 = 0.0E0_realk
+!                     tmpG23 = 0.0E0_realk
+!                     DO beta = 1,NBA
+!                        tmpG13 = tmpG13 + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
+!                        tmpG23 = tmpG23 + CalphaG(beta,j,m)*CalphaGcabs(beta,i,c)
+!                     ENDDO
+!                     tmpEJ3 = tmpEJ3 + tmpR3*tmpG13
+!                     tmpEK3 = tmpEK3 + tmpR4*tmpG13
+!                     tmpEJ4 = tmpEJ4 + tmpR4*tmpG23
+!                     tmpEK4 = tmpEK4 + tmpR3*tmpG23
+!                  ENDDO
+!               ENDDO
+!            ENDIF
+!         ENDDO
+!         EJ3 = EJ3 + tmpEJ3*Tai(a,i)
+!         EK3 = EK3 + tmpEK3*Tai(a,i)
+!         EJ4 = EJ4 + tmpEJ4*Tai(a,i)
+!         EK4 = EK4 + tmpEK4*Tai(a,i)
+!      ENDDO
+!   ENDDO
+!   !$OMP END PARALLEL DO
+!   EJK3 = 1.25E0_realk*EJ3-0.25E0_realk*EK3
+!   EJK4 = 1.25E0_realk*EJ4-0.25E0_realk*EK4
+!end subroutine ContractTwo4CenterF12IntegralsRIV3cV4c_dec
 
 end module decf12_routines_module

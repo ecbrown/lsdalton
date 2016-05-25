@@ -383,57 +383,7 @@ contains
              &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2occp,tensor_virtEOS=t2virtp)
        else
 
-!!$          if(DECinfo%Hack) then
-!!$             funit = -1
-!!$             call lsopen(funit,'hackdimension.out','old','unformatted')
-!!$             read(funit) ncorefull, nvalfull, nvirtfull 
-!!$
-!!$             call lsclose(funit,'KEEP')
-!!$
-!!$             call tensor_init(t1full,[nvirtfull,nvalfull],2)
-!!$             call tensor_init(t2full,[nvirtfull,nvirtfull,nvalfull,nvalfull],4)
-!!$             call tensor_init(VOVOfull,[nvirtfull,nvalfull,nvirtfull,nvalfull],4)
-!!$
-!!$             ierr = tensor_read(t1full,fname='t1f.tns')
-!!$             ierr = tensor_read(t2full,fname='t2f.tns')
-!!$             ierr = tensor_read(VOVOfull,fname='VOVO.tns')
-!!$
-!!$             call tensor_init(t1,[MyFragment%nvirtAOS,MyFragment%noccAOS],2)
-!!$             call tensor_init(t2,[MyFragment%nvirtAOS,MyFragment%noccAOS,MyFragment%nvirtAOS,MyFragment%noccAOS],4)
-!!$             call tensor_init(VOVO,[MyFragment%nvirtAOS,MyFragment%noccAOS,MyFragment%nvirtAOS,MyFragment%noccAOS],4)
-!!$
-!!$             do ix=1,MyFragment%noccAOS
-!!$                i = MyFragment%occAOSidx(ix) - ncorefull
-!!$                do ax=1,MyFragment%nvirtAOS
-!!$                   a = MyFragment%virtAOSidx(ax)
-!!$                   t1%elm2(ax,ix) = t1full%elm2(a,i)
-!!$                enddo
-!!$             enddo
-!!$
-!!$             do ix=1,MyFragment%noccAOS
-!!$                i = MyFragment%occAOSidx(ix) - ncorefull
-!!$                do jx=1,MyFragment%noccAOS
-!!$                   j = MyFragment%occAOSidx(jx) - ncorefull
-!!$                   do ax=1,MyFragment%nvirtAOS
-!!$                      a = MyFragment%virtAOSidx(ax)
-!!$                      do bx=1,MyFragment%nvirtAOS         
-!!$                         b = MyFragment%virtAOSidx(bx)
-!!$                         t2%elm4(ax,ix,bx,jx) = t2full%elm4(a,b,i,j)
-!!$
-!!$                         VOVO%elm4(ax,ix,bx,jx) = VOVOfull%elm4(a,i,b,j)
-!!$
-!!$                      enddo
-!!$                   enddo
-!!$                enddo
-!!$             enddo
-!!$
-!!$             call tensor_free(t1full)
-!!$             call tensor_free(t2full)
-!!$             call tensor_free(VOVOfull)
-!!$
-!!$          else
              call fragment_ccsolver(MyFragment,t1,t2,VOVO)
-!!$          endif
 
           if (get_mp2) then
              call mp2_solver(MyFragment,VOVO,t2MP2,.true.)
@@ -470,19 +420,6 @@ contains
           call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
              &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2_occEOS)
 
-!          if(DECinfo%RIF12) then
-!
-!             if(pair) then
-!                if(MyFragment%isopt) then
-!                   call get_rif12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel,&
-!                   Fragment1, Fragment2)  
-!                end if
-!             else
-!                ! Calculate F12 only for optimized fragment or if it has been requested by input
-!                if(MyFragment%isopt .or. DECinfo%F12fragopt) then
-!                   call get_rif12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel)  
-!                end if
-
           ! PETT: Is the dimensionality here correct? especially the singles?
           h => tensor_get_data_ptr(t2_occEOS)
           t2p(1:nvA,1:noE,1:nvA,1:noE) => h
@@ -495,17 +432,6 @@ contains
              end if
 
           else
-!             if(pair) then
-!                if(MyFragment%isopt) then
-!                   call get_f12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel, &
-!                   & Fragment1, Fragment2)  
-!                end if
-!             else
-!                print *, "Single Fragment Calculation"
-!                ! Calculate F12 only for optimized fragment or if it has been requested by input
-!                if(MyFragment%isopt .or. DECinfo%F12fragopt) then
-!                   call get_f12_fragment_energy(MyFragment, t2_occEOS%elm4, t1%elm2, MyFragment%ccmodel)  
-!                end if
              ! Calculate F12 only for optimized fragment or if it has been requested by input
              if(MyFragment%isopt .or. DECinfo%F12fragopt) then
                 call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  

@@ -1854,6 +1854,18 @@ contains
    EV3b=lsmpibufferRIF12(28)
    EV4b=lsmpibufferRIF12(29)
    
+
+   EVa = EV1a + EV2a + EV3a + EV4a
+   EVb = EV1b + EV2b + EV3b + EV4b
+   EVc = EVb 
+
+   E_CCSDF12 = EVa + EVb + EVc + EC1a2a
+
+    E_21 = EV1 + EV2 + EV3 + EV4 
+    E_22 = EX1 + EX2 + EX3 + EX4 
+    E_23 = EB1 + EB2 + EB3 + EB4 + EB5 + EB6 + EB7 + EB8 + EB9
+    E_MP2F12_geminal = E_21+E_22+E_23
+
    !WARNING THE C coupling term E_21C E(CC,RI) is handled outside this routine. 
 !   E_21C=lsmpibufferRIF12(20)
 

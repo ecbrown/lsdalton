@@ -2520,11 +2520,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
    !Set defaults
    restart          = .false.
-   if(DECinfo%Hack) then
-      saferun          = .true.
-   else
-      saferun          = .not.DECinfo%CCSDnosaferun
-   endif
+   saferun          = .not.DECinfo%CCSDnosaferun
    prec             = .true.
    prec_not1        = .false.
 
@@ -3337,13 +3333,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    if(use_doubles) then
       call ccsolver_trafo_basis(Uo,Uv,VOVO,.false.)
    end if
-!   if(DECinfo%Hack) then
-!      ierr = tensor_write(VOVO,label='VOVO')
-!   endif
-!   if(use_singles)then
-!      !call can_local_trans(no,nv,nb,Uo%elm2,Uv%elm2,vo=p2%elm1)
-!      call tensor_transform_basis([Uo,Uv], 2, [p2], [[2,1]], [[2,2]], 2, 1,bg=bg_was_init)
-!   endif
    
    ! Free the RHS, if the original RHS is to be restored, this is the place!
    do ii=1,size(RHS); call tensor_free(RHS(ii)); enddo

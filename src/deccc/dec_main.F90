@@ -248,17 +248,6 @@ contains
        call check_Occupied_SubSystemLocality(molecule,MyLsitem)
     endif
 
-
-    !if Hack call
-    !if(DECinfo%Hack) then
-    !   write(DECinfo%output,'(/,4X,a,/)') 'Hack Full molecular calculation is carried out...'
-    !   call full_driver(molecule,mylsitem,D,EHF,Ecorr)
-    !   funit = -1
-    !   call lsopen(funit,'hackdimension.out','replace','unformatted')
-    !    write(funit) molecule%ncore, molecule%nval, molecule%nvirt
-    !    call lsclose(funit,'KEEP')
-    !endif
-
     if(DECinfo%full_molecular_cc) then
        ! -- Call full molecular CC
        call full_driver(molecule,mylsitem,D,EHF,Ecorr)
