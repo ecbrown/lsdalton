@@ -863,6 +863,12 @@ contains
        case('.THC_NOZDEPENDENTMAXANG'); DECinfo%THCZdependenMaxAng=.FALSE.
        case('.THC_PARTITIONING'); read(input,*) DECinfo%THCPARTITIONING
 
+          ! Keywords related to handling possible linear dependencies
+          ! *********************************************************
+       case('.REMOVE_LINDEP'); DECinfo%lindep=.true.
+       case('.LINDEPTHR'); read(input,*) DECinfo%lindepthr
+          
+
        CASE DEFAULT
           WRITE (output,'(/,3A,/)') ' Keyword "',WORD,&
                & '" not recognized in config_dec_input'
@@ -1621,6 +1627,13 @@ contains
        ENDIF
     ENDIF
 
+    if(DECinfo%lindep) then
+       ! Only for dense matrices for now
+       if(matrix_type/=mtype_dense) then
+          call lsquit('Removing linear dep. is only implemented for dense matrices!',-1)
+       end if
+    end if
+
   end subroutine check_dec_input
 
   !> \brief Check that CC input is consistent with calc requirements
@@ -1830,6 +1843,8 @@ contains
     write(lupri,*) 'ncalc ', DECitem%ncalc
     write(lupri,*) 'EerrFactor ', DECitem%EerrFactor
     write(lupri,*) 'EerrOLD ', DECitem%EerrOLD
+    write(lupri,*) 'lindep ', DECitem%lindep
+    write(lupri,*) 'lindepthr ', DECitem%lindepthr
 
   end subroutine DEC_settings_print
 
