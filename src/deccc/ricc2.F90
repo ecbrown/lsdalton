@@ -1738,12 +1738,12 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
 
       ! get xi density matrix from left eigenvectors
       ! --------------------------------------------
-      call get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,l1(iexc),Co,Cv,xv,yo,eocc,evir,excit(iexc),lsit)
+      call get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,l1(iexc),Co,Cv,xv,yo,eocc,evir,excit(iexc),lsit)
 
       write(DECinfo%output,*) " dens mat", iexc
       call ls_output(dens,1,nm,1,nm,nm,nm,1,DECinfo%output)
 
-      write(DECinfo%output,*) " vector mat", iexc
+      write(DECinfo%output,*) " bopt1", iexc
       call ls_output(l1(iexc)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
 
       ! get right transition moments
@@ -1802,14 +1802,14 @@ end subroutine get_ricc2_oscillator_strength
 !          [denoted with xi super-script in J. Chem. Phys. 117. 6939 (2002)]
 !> \Author Pablo Baudin
 !> \Date   May 2016
-subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo,eocc,evir,excit,lsit)
+subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv,yo,eocc,evir,excit,lsit)
 
    implicit none
 
    !> orbital dimensions
    integer, intent(in) :: nb, no, nv, nm
    !> one-particle (xi) density matrix
-   real(realk), intent(inout) :: dens(nm,nm)
+   real(realk), intent(inout) :: dens(nm,nm), diplen_mo(nm,nm,3)
    !> singles amplitudes 
    type(tensor), intent(in) :: t1, b1
    !> orbital coef. matrices
@@ -1826,7 +1826,9 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo,eocc,e
    real(realk), pointer :: Boo(:), Bvo(:), Bov(:), Bbar1(:), Bbar2(:)
    real(realk), pointer :: t1tmp(:,:), b1tmp(:,:), tfov(:,:), interQ(:)
    real(realk), pointer :: w1(:), w2(:), t2(:), b2(:)
-   integer :: nx, nbx
+   real(realk) :: fac, norm
+   real(realk), external :: ddot
+   integer :: nx, nbx, i,a,j,b
    integer :: bdim, nbat, bd, bsta, ibat
 
    nx = lsit%input%molecule%nbastAUX
@@ -1891,14 +1893,36 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo,eocc,e
       call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,tfov,eocc,evir, &
          & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar2=Bbar2,Bbar1=Bbar1,excit=excit)
 
-      write(DECinfo%output,*) " t2 in dens"
-      call ls_output(t2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
-
+      ! normalize excitation vector
+      ! should be normalized as L^T R = 1
+      norm = 0.0e0_realk
+      do i=1,no
+         do j=1,no
+            do a=1,nv
+               do b=1,nv
+                  if ((i==j).and.(a==b)) then
+                     norm = norm + b2(a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv) &
+                        & *b2(a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv)
+                  else
+                     norm = norm + 0.5_realk*b2(a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv) &
+                        & *b2(a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv)
+                  end if
+               end do
+            end do
+         end do
+      end do
+      fac = 1.0e0_realk/( dsqrt(ddot(nv*no,b1tmp,1,b1tmp,1) + norm) )
+      b1tmp = fac*b1tmp
+      b2 = fac*b2
+      call tensor_scale(b1,fac)
+      write(DECinfo%output,*) " b1 in dens"
+      call ls_output(b1%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
       write(DECinfo%output,*) " b2 in dens"
       call ls_output(b2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
 
       ! get density matrix
       ! ------------------
+      call workhorse_ricc2_xi_matrix_dbg(no,nv,nm,diplen_mo,b1,t2,b2)
       call workhorse_ricc2_xi_density_matrix_dbg(no,nv,nm,dens,b1tmp,t2,b2)
 
    end do BatchI
@@ -1951,11 +1975,11 @@ subroutine workhorse_ricc2_xi_density_matrix_dbg(no,nv,nm,dens,b1,t2,b2)
             do a=1,nv
                ii = a + (i-1)*nv + (c-1)*nv*no + (k-1)*nv*no*nv
                jj = a + (k-1)*nv + (c-1)*nv*no + (i-1)*nv*no*nv
-               if ((i==k).and.(c==a)) then
-                  dens(i,no+a) = dens(i,no+a) + 2.0e0_realk*b1(k,c)*(2.0e0_realk*t2(ii) - t2(jj))
-               else
-                 dens(i,no+a) = dens(i,no+a) + b1(k,c)*(2.0e0_realk*t2(ii) - t2(jj))
-               end if
+               !if ((i==k).and.(c==a)) then
+               !   dens(i,no+a) = dens(i,no+a) + 2.0e0_realk*b1(k,c)*(2.0e0_realk*t2(ii) - t2(jj))
+               !else
+                  dens(i,no+a) = dens(i,no+a) + b1(k,c)*(2.0e0_realk*t2(ii) - t2(jj))
+               !end if
             end do
          end do
       end do
@@ -1985,6 +2009,106 @@ subroutine workhorse_ricc2_xi_density_matrix_dbg(no,nv,nm,dens,b1,t2,b2)
    end do
 
 end subroutine workhorse_ricc2_xi_density_matrix_dbg
+
+
+subroutine workhorse_ricc2_xi_matrix_dbg(no,nv,nm,diplen_mo,b1,t2,b2)
+   implicit none
+   integer, intent(in) :: no, nv, nm
+   real(realk), intent(inout) :: diplen_mo(nm,nm,3)
+   type(tensor),intent(in) :: b1
+   real(realk), intent(in) :: t2(nv*no*nv*no), b2(nv*no*nv*no)
+
+   real(realk), pointer :: x1(:,:), x2(:,:,:,:)
+   real(realk) :: mom, fac
+
+   integer :: k,c,b,a,i,j,ii,jj,p
+   real(realk), external :: ddot
+
+   call mem_alloc(x1,nv,no)
+   call mem_alloc(x2,nv,no,nv,no)
+   do p=1,3
+
+      x1 = 0.0_realk
+      x2 = 0.0_realk
+      ! x_ai = V_ai + sum_ck V_kc (2*t[ai,ck] - t[ak,ci])
+      do i=1,no
+         do a=1,nv
+            x1(a,i) = x1(a,i) + diplen_mo(no+a,i,p)
+         end do
+      end do
+
+      do i=1,no
+         do a=1,nv
+            do c=1,nv
+               do k=1,no
+                  ii = c + (k-1)*nv + (a-1)*nv*no + (i-1)*nv*no*nv
+                  jj = c + (i-1)*nv + (a-1)*nv*no + (k-1)*nv*no*nv
+                  x1(a,i) = x1(a,i) + diplen_mo(k,no+c,p)*(2.0e0_realk*t2(ii) - t2(jj))
+               end do
+            end do
+         end do
+      end do
+
+      ! print singles part
+      write(decinfo%output,*) " Singles xi matrix", p
+      call ls_output(x1,1,nv,1,no,nv,no,1,DECinfo%output)
+
+      ! contract with singles left vector
+      mom = ddot(nv*no,b1%p%p,1,x1,1)
+      write(DECinfo%output,*) " RIGHT MOMENT singles : ", p, ddot(nv*no,b1%p%p,1,x1,1)
+
+      ! x_aibj = sum_c V_ac t[ac,ij] - sum_k V_ik t[ai,bk] 
+      do i=1,no
+         do j=1,no
+            do a=1,nv
+               do b=1,nv
+                  do c=1,nv
+                     fac = 0.5e0_realk
+                     if ((a==b).and.(i==j)) fac=1.e0_realk
+
+                     ii = c + (i-1)*nv + (a-1)*nv*no + (j-1)*nv*no*nv
+                     x2(a,i,b,j) = x2(a,i,b,j) + fac*diplen_mo(no+b,no+c,p)*t2(ii)
+                     ii = c + (j-1)*nv + (b-1)*nv*no + (i-1)*nv*no*nv
+                     x2(a,i,b,j) = x2(a,i,b,j) + fac*diplen_mo(no+a,no+c,p)*t2(ii)
+                  end do
+               end do
+            end do
+         end do
+      end do
+
+      do i=1,no
+         do j=1,no
+            do a=1,nv
+               do b=1,nv
+                  do k=1,no
+                     fac = 0.5e0_realk
+                     if ((a==b).and.(i==j)) fac=1.0e0_realk
+
+                     ii = b + (k-1)*nv + (a-1)*nv*no + (j-1)*nv*no*nv
+                     x2(a,i,b,j) = x2(a,i,b,j) - fac*diplen_mo(k,j,p)*t2(ii)
+                     ii = a + (k-1)*nv + (b-1)*nv*no + (i-1)*nv*no*nv
+                     x2(a,i,b,j) = x2(a,i,b,j) - fac*diplen_mo(k,i,p)*t2(ii)
+                  end do
+               end do
+            end do
+         end do
+      end do
+
+      ! print doubles part
+      write(decinfo%output,*) " Doubles xi matrix", p
+      call ls_output(x2,1,nv*no,1,no*nv,nv*no,no*nv,1,DECinfo%output)
+
+      ! contract with doubles left vector
+      mom = mom + ddot(nv*no*nv*no,b2,1,x2,1)
+
+      write(DECinfo%output,*) " RIGHT MOMENT doubles : ", p, ddot(nv*no*nv*no,b2,1,x2,1)
+      write(DECinfo%output,*) " RIGHT MOMENT : ", p, mom
+
+   end do
+   call mem_dealloc(x1)
+   call mem_dealloc(x2)
+
+end subroutine workhorse_ricc2_xi_matrix_dbg
 
 
 !> \brief  Calculate doubles amplitudes and energy integrals for DEC-RI-CC2 model
@@ -2739,10 +2863,10 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
       !   write(DECinfo%output,*) " t2 in Yinter"
       !   call ls_output(w2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
       !end if
-      !if (job==5) then
-      !   write(DECinfo%output,*) " b2 in Yinter"
-      !   call ls_output(w2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
-      !end if
+      if ((job==5).or.(job==4)) then
+         write(DECinfo%output,*) " b2 in Yinter",job
+         call ls_output(w2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+      end if
 
 
       ! Calculate Y-intermediates and store on disk
@@ -2949,11 +3073,11 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,e
                   w2(kk) = factor*(2.0E0_realk*w1(ii) - w1(jj) + extra)/div
                else
                   ! scale diagonal
-                  if ((i==j).and.(a==b)) then
-                     w2(kk) = 0.5e0_realk*factor*(w1(ii) + extra)/div
-                  else
+                  !if ((i==j).and.(a==b)) then
+                  !   w2(kk) = 0.5e0_realk*factor*(w1(ii) + extra)/div
+                  !else
                       w2(kk) = factor*(w1(ii) + extra)/div
-                  end if
+                  !end if
                end if
 
 
