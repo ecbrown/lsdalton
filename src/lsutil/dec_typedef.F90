@@ -765,6 +765,16 @@ module dec_typedef_module
      integer     :: THCRADIALGRID
      logical     :: THCZdependenMaxAng
      integer     :: THCPARTITIONING
+
+
+
+     ! Handling possible linear-dependices
+     ! ***********************************
+     !> Try to project out linear dependencies (will be made default when it's tested)
+     logical :: lindep
+     !> If an eigenvalue of the AO overlap matrix is below this threshold, the orbital is removed
+     real(realk) :: lindepthr
+     
   end type DECSETTINGS
 
 
@@ -2049,6 +2059,9 @@ CONTAINS
     DECinfo%THCRADIALGRID = 3
     DECinfo%THCZdependenMaxAng = .TRUE.
     DECinfo%THCPARTITIONING = 1 !(1=SSF, 2=Becke, 3=Becke-original)
+    
+    DECinfo%lindep=.false.
+    DECinfo%lindepthr=1.0e-6_realk
 
   end subroutine dec_set_default_config
 
