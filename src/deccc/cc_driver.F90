@@ -3417,6 +3417,9 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    !call ls_output(RHS(1)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
 
    ! Save final double amplitudes (to file if saferun)
+   write(DECInfo%output,*) "DBG: Singles amplitude"
+   call ls_output(t1(iter_idx)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+
    if (use_doubles) then
       call tensor_minit( tmp1, [nv,no,nv,no], local=local, tdim = [vs,os,vs,os], Ttype=TT_TiledDistributedTensor )
       call tensor_cp_data(t2(iter_idx), tmp1, order = [1,3,2,4] )

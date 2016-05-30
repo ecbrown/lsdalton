@@ -1048,7 +1048,7 @@ end subroutine get_ricc2_left_transfo
 !           
 !> \author: Pablo Baudin
 !> \date:   Mar. 2016
-subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,lsit)
+subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,yo_l,xv_l,lsit)
    
    implicit none
 
@@ -1056,7 +1056,7 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
    type(tensor), intent(inout) :: t1
    type(tensor), intent(in)    :: fock
    type(tensor), intent(inout) :: RHS
-   type(tensor), intent(in) :: Co_i, Cv_i, yo_i, xv_i
+   type(tensor), intent(in) :: Co_l, Cv_l, yo_l, xv_l
    type(lsitem), intent(inout) :: lsit
 
    !> Local variables
@@ -1069,15 +1069,17 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
    ! Other stuff
    type(tensor) :: Yinter, Uo, Uv
    type(tensor) :: Co, Cv, yo, xv, dummy2
-   real(realk), pointer :: eocc(:), evir(:), foo(:,:), fvv(:,:)
+   type(tensor) :: foo, fov, fvo, fvv, t1fock
+   real(realk), pointer :: eocc(:), evir(:)
    real(realk), pointer :: t1tmp(:,:), dummy1(:,:)
    real(realk), pointer :: interQ(:), w1(:), w2(:)
    integer :: w1size, w2size
    integer :: i,j,a,b,ii,jj,aa
    integer :: bd, bdim, bsta, ibat, nbat, bmax
    real(realk) :: div
-   logical :: dbg, dbg2, create_VPQ
+   logical :: dbg, dbg2, create_VPQ, bg, local
    real(realk) :: factor, free_mem, mem
+   integer(tensor_standard_int) :: type1
 
    ! Timings
    real(realk) :: dtw, ttot
@@ -1089,66 +1091,46 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
    nm = no + nv
    nbx = nx
 
-   ! move to (pseudo)-canonical basis
-   ! -------------------------------- 
-   call tensor_minit(Uo,[no,no])
-   call tensor_minit(Uv,[nv,nv])
-   ! create transformation matrices and get the basis
-   call tensor_minit(Co,[nb,no])
-   call tensor_minit(Cv,[nb,nv])
-   call tensor_init(xv,[nb,nv])
-   call tensor_init(yo,[nb,no])
+   ! Background buffering and local argument
+   bg = mem_is_background_buf_init()
+   local = set_default_local_argument()
 
+   ! Move to pseudo-canonical basis and get orbital energies
+   ! -------------------------------------------------------
+   type1=tensor_get_type(t1)
+   call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='mult_Uo' )
+   call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='mult_Uv' )
+   ! create transformation matrices and get the basis
+   call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='mult_Co' )
+   call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='mult_Cv' )
+   ! get the fock matrix blocks
+   call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='mult_foo' )
+   call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='mult_fvv' )
+   call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='mult_fvo' )
+   call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='mult_fov' )
+
+   call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
+
+   ! get orbital energies
    call mem_alloc(eocc,no)
    call mem_alloc(evir,nv)
-
-   ! get the fock matrix blocks
-   call mem_alloc(foo,no,no)
-   call mem_alloc(fvv,nv,nv)
-   call dec_simple_basis_transform1(nb,no,Co_i%p%p,fock%p%p,foo)
-   call dec_simple_basis_transform1(nb,nv,Cv_i%p%p,fock%p%p,fvv)
-
-   !if (DECinfo%use_canonical) then
-   !   call tensor_cp_data( Co_i, Co )
-   !   call tensor_cp_data( Cv_i, Cv )
-   !   call tensor_cp_data( yo_i, yo )
-   !   call tensor_cp_data( xv_i, xv )
-   !   do i=1,no
-   !      eocc(i) = foo(i,i)
-   !   end do
-   !   do i=1,nv
-   !      evir(i) = fvv(i,i)
-   !   end do
-   !else
-      call get_canonical_integral_transformation_matrices(no,nv,nb,foo,fvv,Co_i%p%p,Cv_i%p%p, &
-         & Co%p%p,Cv%p%p,Uo%p%p,Uv%p%p,eocc,evir)
-
-      ! transformed quantities to new basis
-      ! -----------------------------------
-      !call tensor_contract(xv,'A(Ma) = B(Mb) * C(ba)',xv_i,Uv)
-      !call tensor_contract(yo,'A(Mi) = B(Mj) * C(ji)',yo_i,Uo)
-      call tensor_transform_basis([Uo,Uv],2,[t1], [[2,1]],[[1,1]], 2, 1)
-
-      ! T1 transformed quantities
-      call tensor_cp_data(Cv,xv)
-      call tensor_contract(xv,'xv(Ma)+=alpha*Co(Mi)t1(ai)',Co,t1,alpha=-1.0E0_realk)
-
-      call tensor_cp_data(Co,yo)
-      call tensor_contract(yo,'yo(Mi)+=Cv(Ma)t1(ai)',Cv,t1)
+   do ii = 1, no; eocc(ii) = tensor_get_elm(foo,[ii,ii]); enddo
+   do aa = 1, nv; evir(aa) = tensor_get_elm(fvv,[aa,aa]); enddo
+   call tensor_free(foo)
+   call tensor_free(fvv)
+   call tensor_free(fov)
+   call tensor_free(fvo)
 
 
-   !end if
-   !write(DECinfo%output,*) " occ ener"
-   !do i=1, no
-   !   write(DECinfo%output,*) i, eocc(i)
-   !end do
-   !write(DECinfo%output,*) " vir ener"
-   !do i=1, nv
-   !   write(DECinfo%output,*) i, evir(i)
-   !end do
+   ! get T1-transformed quantities
+   ! -----------------------------
+   call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
+   call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_mult')
+   call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_mult')
+   call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_mult')
+   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
+   call tensor_free(t1fock) ! not needed here
 
-   call mem_dealloc(foo)
-   call mem_dealloc(fvv)
 
 
    ! get Boo, Bov and Bvo integrals
@@ -1279,10 +1261,8 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_i,Cv_i,yo_i,xv_i,ls
 
    ! convert RHS back to original basis
    ! ----------------------------------
-   !if (.not. DECinfo%use_canonical) then
-      call tensor_transform_basis([Uo,Uv],2,[t1],  [[2,1]], [[2,2]], 2, 1)
-      call tensor_transform_basis([Uo,Uv],2,[RHS], [[2,1]], [[2,2]], 2, 1)
-   !end if
+   call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
+   call ccsolver_trafo_basis(Uo,Uv,RHS,.false.)
 
 
    ! free everything
