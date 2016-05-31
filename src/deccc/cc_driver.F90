@@ -55,16 +55,23 @@ use dec_tools_module
 
 
 public :: ccsolver, ccsolver_fort_interface,fragment_ccsolver, ccsolver_justenergy,&
-   & mp2_solver, SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO, SOLVE_MULTIPLIERS,&
-   & ccsolver_energy_multipliers, save_current_guess, get_cc_spectrum
+   & mp2_solver, ccsolver_energy_multipliers, save_current_guess, get_cc_spectrum
+
+public :: SOLVE_AMPLITUDES
+public :: SOLVE_AMPLITUDES_PNO
+public :: SOLVE_GS_MULTIPLIERS
+public :: SOLVE_EX_MULTIPLIERS
+
 private
 
 ! File names for cc_restart
-character(3), dimension(3,2,2), parameter  :: cc_F_lab = reshape( &
+character(3), dimension(3,2,3), parameter  :: cc_F_lab = reshape( &
    &(/'t11','t12','t1f',&
    &  't21','t22','t2f',&
    &  'm11','m12','m1f',&
-   &  'm21','m22','m2f'/), shape(cc_F_lab)) 
+   &  'm21','m22','m2f',&
+   &  'x11','x12','x1f',&
+   &  'x21','x22','x2f'/), shape(cc_F_lab)) 
 character(14), parameter :: cc_fn = "cc_nfo.restart"
 integer, parameter       :: cc_fu = 9984
 integer, parameter       :: singles = 1
@@ -351,12 +358,12 @@ contains
          select case(solver_ccmodel)
          case(MODEL_CCSD)
             call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
-               & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p4=m2f, p6=t1f, &
+               & vovo,lrt1,loc,SOLVE_GS_MULTIPLIERS, p2=m1f, p4=m2f, p6=t1f, &
                & p8=t2f, frag=frag )
 
          case(MODEL_RICC2)
             call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
-               & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p6=t1f, frag=frag )
+               & vovo,lrt1,loc,SOLVE_GS_MULTIPLIERS, p2=m1f, p6=t1f, frag=frag )
 
          case default
             call lsquit("ccsolver_job: unknown ccmodel for multipliers",DECinfo%output)
@@ -461,13 +468,13 @@ contains
       call tensor_init(xv,[nb,nv],bg=bg)
       call get_t1_matrices(lsit,t1,Co,mol%Cv,yo,xv,mol%fock,t1fock,.false.)
       ! call the RHS with the t1 transformed fock matrix instead
-      call get_RHS_for_model_and_job(SOLVE_MULTIPLIERS,DECinfo%ccmodel,RHS,mol%fock,Co,mol%Cv, &
+      call get_RHS_for_model_and_job(SOLVE_GS_MULTIPLIERS,DECinfo%ccmodel,RHS,mol%fock,Co,mol%Cv, &
          & lsit,local,t1fock,yo,xv,t1)
       call tensor_free(xv)
       call tensor_free(yo)
       call tensor_free(t1fock)
       call ccsolver(DECinfo%ccmodel,Co,mol%Cv,mol%fock,lsit,pl,ecorr,RHS,VOVO,.false.,local, &
-         & SOLVE_MULTIPLIERS,p2=t1b,p6=t1)
+         & SOLVE_GS_MULTIPLIERS,p2=t1b,p6=t1)
 
       ! Get right excitation amplitudes
       ! -------------------------------
@@ -484,8 +491,19 @@ contains
 
       ! Get transition moments multipliers
       ! ----------------------------------
-      ! call ccsolver_fort_interface(DECinfo%ccmodel,Co,Cv,fock,nb,no,nv,lsit,pl,ecorr,&
-      ! & vovo,.false.,local,SOLVE_MULTIPLIERS,p2=t1b,p6=t1)
+      call tensor_init(t1fock,[nb,nb],bg=bg)
+      call tensor_init(yo,[nb,no],bg=bg)
+      call tensor_init(xv,[nb,nv],bg=bg)
+      call get_t1_matrices(lsit,t1,Co,mol%Cv,yo,xv,mol%fock,t1fock,.false.)
+      ! call the RHS with the t1 transformed fock matrix instead
+      call get_RHS_for_model_and_job(SOLVE_EX_MULTIPLIERS,DECinfo%ccmodel,RHS,mol%fock,Co,mol%Cv, &
+         & lsit,local,t1fock,yo,xv,t1)
+      call tensor_free(xv)
+      call tensor_free(yo)
+      call tensor_free(t1fock)
+      call lsquit("RHS for transition multipliers done!",DECinfo%output)
+      !call ccsolver(DECinfo%ccmodel,Co,mol%Cv,mol%fock,lsit,pl,ecorr,RHS,VOVO,.false.,local, &
+      !   & SOLVE_EX_MULTIPLIERS,p2=t1b,p6=t1)
 
       ! Get oscillator strength
       ! -----------------------
@@ -2189,9 +2207,9 @@ end subroutine mp2_solver_mol
 !               fragment is present it is a fragment job
 ! longrange_singles : the longrange singles correction for the fock matrix on input
 ! local       : boolean which steers whether everything should be treated locally
-! JOB         : job is either SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO or
-!               SOLVE_MULTIPLIERS. Different input is expected with each of
-!               these for the parameters p1...
+! JOB         : job is either SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO,
+!               SOLVE_GS_MULTIPLIERS or SOLVE_EX_MULTIPLIERS. Different input is 
+!               expected with each of these for the parameters p1...
 !
 ! INPUT AND/OR OUTPUT:
 ! VOVO        : mo-integral WITHOUT T1 trafo on output
@@ -2267,7 +2285,7 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       ! construct the RHS for simple models
       call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local)
 
-   case(SOLVE_MULTIPLIERS)
+   case(SOLVE_GS_MULTIPLIERS,SOLVE_EX_MULTIPLIERS)
 
       ! check if everying is present
       if(.not.present(p6))then
@@ -2310,7 +2328,7 @@ end subroutine ccsolver_fort_interface
 !> \brief calculate the right hand sides of the equations to be solved in the
 !         ccsolver. MODIFY FOR NEW MODEL!
 ! Input:
-!      - job: is either SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO or SOLVE_MULTIPLIERS
+!      - job: is either SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO SOLVE_GS_MULTIPLIERS or SOLVE_EX_MULTIPLIERS
 !      - ccmodel: Is the requested model
 !      - fock: the ao fock matrix
 !      - Co: the occupied orbital coeffs
@@ -2412,7 +2430,7 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t
 
       end select
 
-   case(SOLVE_MULTIPLIERS)
+   case(SOLVE_GS_MULTIPLIERS)
 
       !MODIFY FOR NEW MODEL, make sure the model is supported in the solver!
       select case(ccmodel)
@@ -2450,7 +2468,23 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t
 
       case default
          call lsquit("ERROR(get_RHS_for_model_and_job): model not supported in&
-         & the ccsolver. Implement the residual and then add the model here!",6)
+         & the ccsolver. Implement the left-transfo and then add the model here! (1)",6)
+      end select
+
+   case(SOLVE_EX_MULTIPLIERS)
+
+      !MODIFY FOR NEW MODEL, make sure the model is supported in the solver!
+      select case(ccmodel)
+      case(MODEL_RICC2)
+
+         ! get right hand side for ground state ricc2 multipliers
+         call mem_alloc(RHS,1)
+         call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_ricc2_mult2')
+         !call get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS(1),Co,Cv,mylsitem)
+
+      case default
+         call lsquit("ERROR(get_RHS_for_model_and_job): model not supported in&
+         & the ccsolver. Implement the left-transfo and then add the model here! (2)",6)
       end select
 
    case default
@@ -2478,9 +2512,10 @@ end subroutine get_RHS_for_model_and_job
 ! RHS_i       : The input right hand sides for the coupled set of equations
 !               to solve
 ! local       : boolean which steers whether everything should be treated locally
-! JOB         : job is either SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO or
-!               SOLVE_MULTIPLIERS. Different input is expected with each of
-!               these for the parameters p1...
+! JOB         : job is either SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO
+!               SOLVE_GS_MULTIPLIERS or SOLVE_EX_MULTIPLIERS. Different input is 
+!               expected with each of these for the parameters p1...
+! excit       : excitation energy required for transition multipliers
 !
 ! INPUT AND/OR OUTPUT:
 ! VOVO        : mo-integral WITHOUT T1 trafo on output, if allocated it is
@@ -2494,7 +2529,7 @@ end subroutine get_RHS_for_model_and_job
 !> \author Patrick Ettenhuber (heavily adapted version from Marcin)
 subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       & mylsitem,ccPrintLevel,ccenergy,RHS_i,VOVO,longrange_singles,local,JOB, &
-      & frag,p1,p2,p3,p4,p5,p6,p7,p8)
+      & frag,p1,p2,p3,p4,p5,p6,p7,p8,excit)
 
    implicit none
 
@@ -2528,6 +2563,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    !final parameters 
    type(tensor), intent(inout), optional     :: p1,p2,p3,p4
    type(decfrag), intent(inout), optional    :: frag
+   real(realk), intent(in), optional         :: excit
 
    !> Do an MO-based CCSD calculation?
    logical :: mo_ccsd
@@ -2783,7 +2819,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       trafo_p8_in  = .true.
       trafo_p8_out = .true.
 
-   case(SOLVE_MULTIPLIERS)
+   case(SOLVE_GS_MULTIPLIERS)
 
       use_pnos        = .false.
       get_multipliers = .true.
@@ -2801,6 +2837,34 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       if(use_singles)then
          if(.not.present(p6)) then
             call lsquit('ccsolver: When solving for the multipliers, make sure the&
+               & singles amplitudes are given in p6',DECinfo%output)
+         end if
+         trafo_p6_in  = .true.
+         trafo_p6_out = .true.
+      endif
+
+   case(SOLVE_EX_MULTIPLIERS)
+
+      use_pnos        = .false.
+      get_multipliers = .true.
+      prec_in_b       = .true.
+      if (.not.present(excit)) then
+         call lsquit('ccsolver: When solving for the ex multipliers, make sure the&
+            & excitation energy excit is input to the ccsolver',DECinfo%output)
+      end if
+
+      if(use_doubles)then
+         if(.not.present(p8)) then
+            call lsquit('ccsolver: When solving for the ex multipliers, make sure the&
+               & doubles amplitudes are given in p8',DECinfo%output)
+         end if
+         trafo_p8_in  = .true.
+         trafo_p8_out = .true.
+      end if
+
+      if(use_singles)then
+         if(.not.present(p6)) then
+            call lsquit('ccsolver: When solving for the ex multipliers, make sure the&
                & singles amplitudes are given in p6',DECinfo%output)
          end if
          trafo_p6_in  = .true.
@@ -2940,7 +3004,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
    ! Get the T1 transformation outside of the iterations when the multipliers
    ! are to be obtained since the singles amplitudes do not change anymore
-   if( JOB==SOLVE_MULTIPLIERS .and. use_singles )then
+   if( get_multipliers .and. use_singles )then
       call get_t1_matrices(MyLsitem,p6,Co,Cv,yo,xv,fock,t1fock,.true.)
    endif
 
@@ -3023,7 +3087,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    ! Print Job Header
    ! ----------------
    Call print_ccjob_header(ccmodel,ccPrintLevel,fragment_job,&
-      &(JOB==SOLVE_MULTIPLIERS),nb,no,nv,DECinfo%ccMaxDIIS,restart,restart_from_converged,old_iter)
+      & JOB,nb,no,nv,DECinfo%ccMaxDIIS,restart,restart_from_converged,old_iter)
 
 
    If_not_converged: if(.not.restart_from_converged)then
@@ -3072,7 +3136,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
             select case( JOB )
             case( SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO)
                call get_t1_matrices(MyLsitem,t1(iter_idx),Co,Cv,yo,xv,fock,t1fock,.true.)
-            case( SOLVE_MULTIPLIERS )
+            case( SOLVE_GS_MULTIPLIERS, SOLVE_EX_MULTIPLIERS )
                ! Do nothing, the t1fock matrix and the yo and xv have been initialized
             end select
          !else
@@ -3335,7 +3399,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_iter, &
             &labelttot= 'CCIT: ITERATION       :', output = DECinfo%output) 
 
-         call print_ccjob_iterinfo(iter+old_iter,two_norm_total,ccenergy,(JOB==SOLVE_MULTIPLIERS),fragment_job)
+         call print_ccjob_iterinfo(iter+old_iter,two_norm_total,ccenergy,get_multipliers,fragment_job)
 
          last_iter = iter
          if(break_iterations) exit
@@ -3353,7 +3417,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
    else
 
-      call print_ccjob_iterinfo(old_iter,two_norm_total,ccenergy,(JOB==SOLVE_MULTIPLIERS),fragment_job)
+      call print_ccjob_iterinfo(old_iter,two_norm_total,ccenergy,get_multipliers,fragment_job)
 
       break_iterations = .true.; last_iter        = 1
 
@@ -3403,7 +3467,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
    ! remove rest of the singles amplitudes and residuals
 
-   if (JOB==SOLVE_MULTIPLIERS) then
+   if (JOB==SOLVE_GS_MULTIPLIERS) then
       write(DECinfo%output,*) "actual singles amplitudes"
       call ls_output(p6%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
    end if
@@ -3453,7 +3517,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    if (use_doubles) t2fnorm2 = tensor_norm(tmp1)**2
    if (use_singles) t1fnorm2 = tensor_norm(tmp3)**2
 
-   call print_ccjob_summary(break_iterations,(JOB==SOLVE_MULTIPLIERS),fragment_job,&
+   call print_ccjob_summary(break_iterations,get_multipliers,fragment_job,&
       &last_iter+old_iter,use_singles,use_doubles,ccenergy,ttotend_wall,&
       &ttotstart_wall,ttotend_cpu,ttotstart_cpu,t1fnorm2,t2fnorm2,nm1=t1fnorm2,nm2=t2fnorm2)
    
@@ -3636,7 +3700,7 @@ end function get_iter_idx
 subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
       & ppfock_prec,qqfock_prec,xo,xv,yo,yv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up, &
       & MOinfo,mo_ccsd,pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,eocc,evir, &
-      & frag,m1,m2,ec)
+      & frag,m1,m2,ec,excit)
 
    implicit none
 
@@ -3686,8 +3750,11 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
    type(tensor), intent(inout), optional :: m1,m2
    !> correlation energy (from RI-CC2 residual routine)
    real(realk), intent(out), optional :: ec
+   !> excitation energy for transition multipliers
+   real(realk), intent(in), optional :: excit
 
    integer :: use_i
+   real(realk) :: exc
    !FIXME: remove these by implementing a massively parallel version of the
    !multipliers residual
    type(tensor) :: o2,tl2,ml4, ppfock, qqfock,pqfock,qpfock
@@ -3727,7 +3794,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             & pno_cv,pno_s,nspaces, iter,local,use_pnos,restart,frag=frag)
 
 
-      case( SOLVE_MULTIPLIERS )
+      case( SOLVE_GS_MULTIPLIERS )
          if (ccmodel == MODEL_CC2)then
             call lsquit("ERROR(ccsolver_get_residual): CC2 multipliers not implemented",-1)
          endif
@@ -3839,10 +3906,21 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
          call get_ricc2_residual(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),xo%p%p,yv%p%p, &
             & xv%p%p,yo%p%p,MyLsItem,(iter==1),ec)
 
-      case(SOLVE_MULTIPLIERS)
+      case(SOLVE_GS_MULTIPLIERS)
          ! here m1 are the optimized singles amplitudes while t1 are the multipliers
          call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i),m1,t1(use_i), &
             & xo%p%p,yv%p%p,xv%p%p,yo%p%p,0.0e0_realk,mylsitem,(iter==1),t1fock)
+
+      case(SOLVE_EX_MULTIPLIERS)
+         ! need minus the excitation energy
+         exc = -excit
+
+         ! here m1 are the optimized singles amplitudes while t1 are the multipliers
+         call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i),m1,t1(use_i), &
+            & xo%p%p,yv%p%p,xv%p%p,yo%p%p,exc,mylsitem,(iter==1),t1fock)
+
+         ! add excit*M1 to the residual (the RHS is added later)
+         call tensor_add(omega1(use_i),excit,t1(use_i))
 
       case default
          call lsquit("ERROR(ccsolver_get_residual): job not implemented for RICC2",-1)
@@ -4174,7 +4252,7 @@ subroutine get_guess_vectors_singles(ccmodel,job,prec,Uo,Uv,oof,vvf,RHS,t1, &
    case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO)
       job_id = 1
       get_multipliers = .false.
-   case(SOLVE_MULTIPLIERS)
+   case(SOLVE_GS_MULTIPLIERS, SOLVE_EX_MULTIPLIERS)
       job_id = 2
       get_multipliers = .true.
    end select
@@ -4351,15 +4429,15 @@ subroutine get_guess_vectors_doubles(ccmodel,JOB,prec,Uo,Uv,oof,vvf,RHS,t2, &
    integer      :: cc_i1, cc_i2, errc, job_id
    real(realk)  :: cc_n1, cc_e1, cc_n2, cc_e2
    character(3) :: lab
-   logical      :: fn_exists, get_multipliers
+   logical      :: fn_exists
 
    select case(job)
    case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO)
       job_id = 1
-      get_multipliers = .false.
-   case(SOLVE_MULTIPLIERS)
+   case(SOLVE_GS_MULTIPLIERS)
       job_id = 2
-      get_multipliers = .true.
+   case(SOLVE_EX_MULTIPLIERS)
+      job_id = 3
    end select
 
    call check_restart_files(2,job_id,iter_start,norm,energy,lab,restart)
@@ -4489,8 +4567,10 @@ subroutine save_current_guess(sdt,iter,res_norm,energy,Uo,Uv,T,final_,job)
    select case(job)
    case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO)
       job_id = 1
-   case(SOLVE_MULTIPLIERS)
+   case(SOLVE_GS_MULTIPLIERS)
       job_id = 2
+   case(SOLVE_EX_MULTIPLIERS)
+      job_id = 3
    end select
 
    ! save

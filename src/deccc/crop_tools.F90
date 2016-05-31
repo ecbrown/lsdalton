@@ -31,7 +31,8 @@ module crop_tools_module
 
    integer,parameter :: SOLVE_AMPLITUDES      = 1
    integer,parameter :: SOLVE_AMPLITUDES_PNO  = 2
-   integer,parameter :: SOLVE_MULTIPLIERS     = 3
+   integer,parameter :: SOLVE_GS_MULTIPLIERS  = 3
+   integer,parameter :: SOLVE_EX_MULTIPLIERS  = 4
 
    private
    
@@ -41,7 +42,8 @@ module crop_tools_module
         & print_ccjob_summary, can_local_trans, local_can_trans,&
         & successive_wxyz_trafo, successive_xyxy_trafo,&
         & SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO,&
-        & SOLVE_MULTIPLIERS, get_mp2_energy, get_cc_energy, &
+        & SOLVE_GS_MULTIPLIERS, SOLVE_EX_MULTIPLIERS, &
+        & get_mp2_energy, get_cc_energy, &
         & ccsolver_trafo_basis, ccsolver_trafo_basis2, &
         & ccsolver_trafo_basis3, ccsolver_get_basis
    
@@ -401,23 +403,28 @@ module crop_tools_module
    !> \param nbasis Number of basis functions
    !> \param nocc Number of occupied orbitals
    !> \param nvirt Number of unoccupied orbitals
-   subroutine print_ccjob_header(ccmodel,ccPrintLevel,fj,multiplier_job,&
+   subroutine print_ccjob_header(ccmodel,ccPrintLevel,fj,job,&
          &nbasis,nocc,nvirt,maxsub,restart,converged,old_iter)
       implicit none
-      integer, intent(in) :: ccmodel,ccPrintLevel,nbasis,nocc,nvirt,maxsub,old_iter
-      logical, intent(in) :: fj,multiplier_job,restart,converged
+      integer, intent(in) :: ccmodel,ccPrintLevel,nbasis,nocc,nvirt,maxsub,old_iter,job
+      logical, intent(in) :: fj,restart,converged
 
       if(ccPrintLevel > 0) then
          if(.not.fj) then
-            if(multiplier_job)then
-               write(DECinfo%output,'(/,a)') '-------------------------------'
-               write(DECinfo%output,'(a)')   '  Coupled-cluster multipliers  '
-               write(DECinfo%output,'(a,/)') '-------------------------------'
-            else
+            select case(JOB)
+            case(SOLVE_GS_MULTIPLIERS)
+               write(DECinfo%output,'(/,a)') '--------------------------------------------'
+               write(DECinfo%output,'(a)')   '  Coupled-cluster ground state multipliers  '
+               write(DECinfo%output,'(a,/)') '--------------------------------------------'
+            case(SOLVE_EX_MULTIPLIERS)
+               write(DECinfo%output,'(/,a)') '------------------------------------------'
+               write(DECinfo%output,'(a)')   '  Coupled-cluster transition multipliers  '
+               write(DECinfo%output,'(a,/)') '------------------------------------------'
+            case default
                write(DECinfo%output,'(/,a)') '--------------------------'
                write(DECinfo%output,'(a)')   '  Coupled-cluster energy  '
                write(DECinfo%output,'(a,/)') '--------------------------'
-            endif
+            end select
             if(DECinfo%CCDhack)then
                write(DECinfo%output,'(a,a)')      'Wave function    = ','CCD'
             else
@@ -475,7 +482,18 @@ module crop_tools_module
       end if
 
       if(.not.fj.or.DECinfo%PL>1)then
-         if(.not.multiplier_job)then
+         select case(JOB)
+         case(SOLVE_GS_MULTIPLIERS, SOLVE_EX_MULTIPLIERS)
+            print *
+            print *, '### Starting  Lagrangian iterations'
+            print *, '### -------------------------------'
+            print '(1X,a)',  '###  Iteration     Residual norm'
+
+            write(DECinfo%output,*)
+            write(DECinfo%output,*) '### Starting Lagrangian iterations'
+            write(DECinfo%output,*) '### ------------------------------'
+            write(DECinfo%output,'(1X,a)')  '###  Iteration     Residual norm'
+         case default
             if(restart)then
                if( converged )then
                   print *
@@ -512,17 +530,7 @@ module crop_tools_module
             endif
             print '(1X,a)',  '###  Iteration     Residual norm          CC energy'
             write(DECinfo%output,'(1X,a)')  '###  Iteration     Residual norm          CC energy'
-         else
-            print *
-            print *, '### Starting  Lagrangian iterations'
-            print *, '### -------------------------------'
-            print '(1X,a)',  '###  Iteration     Residual norm'
-
-            write(DECinfo%output,*)
-            write(DECinfo%output,*) '### Starting Lagrangian iterations'
-            write(DECinfo%output,*) '### ------------------------------'
-            write(DECinfo%output,'(1X,a)')  '###  Iteration     Residual norm'
-         endif
+         end select
       endif
 
    end subroutine print_ccjob_header
