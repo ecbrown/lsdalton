@@ -34,10 +34,104 @@ module ricc2_noddy_module
    use array2_simple_operations
    use array4_simple_operations
 
-   public
+   private 
+
+   public :: workhorse_ricc2_xi_density_matrix_dbg
+   public :: workhorse_ricc2_xi_matrix_dbg
+   public :: ricc2_dbg_check_integrals
+   public :: ricc2_dbg_check_integrals_left
+   public :: get_GH_contribution_left_dbg
+   public :: get_RHS_ricc2_multipliers_dbg
 
 contains
 
+
+subroutine get_RHS_ricc2_multipliers_dbg(nb,no,nv,eocc,evir,Co,Cv,xv,yo,RHS,lsit)
+
+   integer, intent(in) :: nb, no, nv
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+   real(realk), intent(in) :: Yo(nb,no), Xv(nb,nv)
+   real(realk), intent(inout) :: RHS(nv,no)
+   type(lsitem), intent(inout) :: lsit 
+
+   type(array2) :: aCo, aCv, aXv, aYo
+   type(array4) :: gao, govov, gvovv, gvooo
+   real(realk), pointer :: eta(:,:,:,:)
+   real(realk) :: fac
+   integer :: i,a,j,b,c,k,l,d
+
+   call get_full_eri(lsit,nb,gao)
+
+
+   aCo = array2_init([nb,no],Co)
+   aYo = array2_init([nb,no],yo)
+   aCv = array2_init([nb,nv],Cv)
+   aXv = array2_init([nb,nv],xv)
+
+   ! get (ov|ov) integrals (non T1-transformed)
+   govov = array4_init([no,nv,no,nv])
+   govov = get_gmo_simple(gao,aco,acv,aco,acv)
+   !govov = get_gmo_simple(gao,ayo,axv,ayo,axv) ! wrong
+
+   ! get (vo|vv) integrals
+   gvovv = array4_init([nv,no,nv,nv])
+   gvovv = get_gmo_simple(gao,axv,ayo,axv,acv)
+   !gvovv = get_gmo_simple(gao,acv,aco,acv,axv) ! wrong
+
+   ! get (vo|oo) integrals
+   gvooo = array4_init([nv,no,no,no])
+   gvooo = get_gmo_simple(gao,axv,ayo,aco,ayo)
+   !gvooo = get_gmo_simple(gao,acv,aco,ayo,aco) ! wrong
+
+   ! get eta matrix
+   call mem_alloc(eta,nv,no,nv,no)
+   eta = 0.0e0_realk
+   do i=1,no
+      do a=1,nv
+         do j=1,no
+            do b=1,nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b)
+               eta(a,i,b,j) = eta(a,i,b,j) + ( 4.0_realk*govov%val(i,a,j,b) &
+                  & - 2.0_realk*govov%val(i,b,j,a) )/div
+            end do
+         end do
+      end do
+   end do
+
+   ! contract eta with integrals
+   fac = 1.0_realk
+   do i=1,no
+      do a=1,nv
+         do c=1,nv
+            do d=1,nv
+               do k=1,no
+                  RHS(a,i) = RHS(a,i) - fac*eta(c,k,d,i)*gvovv%val(c,k,d,a) 
+               end do
+            end do
+         end do
+      end do
+   end do
+
+   do i=1,no
+      do a=1,nv
+         do c=1,nv
+            do l=1,no
+               do k=1,no
+                  RHS(a,i) = RHS(a,i) + fac*eta(c,k,a,l)*gvooo%val(c,k,i,l) 
+               end do
+            end do
+         end do
+      end do
+   end do
+
+   call mem_dealloc(eta)
+   call array4_free(govov)
+   call array4_free(gvovv)
+   call array4_free(gvooo)
+   call array4_free(gao)
+
+end subroutine get_RHS_ricc2_multipliers_dbg
 
 subroutine workhorse_ricc2_xi_density_matrix_dbg(no,nv,nm,dens,b1,t2,b2)
    implicit none

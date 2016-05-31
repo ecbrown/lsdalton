@@ -2976,8 +2976,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
       endif
    end if
-   if(JOB == SOLVE_MULTIPLIERS )then
-   endif
 
    call mem_alloc( B, DECinfo%ccMaxDIIS, DECinfo%ccMaxDIIS )
    call mem_alloc( c, DECinfo%ccMaxDIIS                    )
@@ -3405,21 +3403,18 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
    ! remove rest of the singles amplitudes and residuals
 
-   !if (JOB==SOLVE_MULTIPLIERS) then
-   !   write(DECinfo%output,*) "actual singles amplitudes"
-   !   call ls_output(p6%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-   !end if
-     
-   !write(DECinfo%output,*) "t1 optimized"
-   !call ls_output(t1(iter_idx)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-     
-   !write(DECinfo%output,*) "RHS singles"
-   !call ls_output(RHS(1)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+   if (JOB==SOLVE_MULTIPLIERS) then
+      write(DECinfo%output,*) "actual singles amplitudes"
+      call ls_output(p6%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+   end if
+    
+   write(DECinfo%output,*) "t1 optimized"
+   call ls_output(t1(iter_idx)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+    
+   write(DECinfo%output,*) "RHS singles"
+   call ls_output(RHS(1)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
 
    ! Save final double amplitudes (to file if saferun)
-   write(DECInfo%output,*) "DBG: Singles amplitude"
-   call ls_output(t1(iter_idx)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-
    if (use_doubles) then
       call tensor_minit( tmp1, [nv,no,nv,no], local=local, tdim = [vs,os,vs,os], Ttype=TT_TiledDistributedTensor )
       call tensor_cp_data(t2(iter_idx), tmp1, order = [1,3,2,4] )

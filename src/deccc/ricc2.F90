@@ -1063,10 +1063,10 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,yo_l,xv_l,ls
 
    ! Other stuff
    type(tensor) :: Yinter, Uo, Uv
-   type(tensor) :: Co, Cv, yo, xv, dummy2
+   type(tensor) :: Co, Cv, yo, xv, dummy1, dummy2
    type(tensor) :: foo, fov, fvo, fvv, t1fock
    real(realk), pointer :: eocc(:), evir(:)
-   real(realk), pointer :: t1tmp(:,:), dummy1(:,:)
+   real(realk), pointer :: t1tmp(:,:)
    real(realk), pointer :: interQ(:), w1(:), w2(:)
    integer :: w1size, w2size
    integer :: i,j,a,b,ii,jj,aa
@@ -1148,8 +1148,8 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,yo_l,xv_l,ls
 
    ! Get t1-fock matrix contribution F_ia
    ! ------------------------------------
-   call tensor_zero(RHS)
-   call get_sigmaI_left(nx,nb,no,nv,t1,interQ,Bov,RHS,w1,w2)
+   call tensor_init(dummy1,[no,nv])
+   call get_sigmaI_left(nx,nb,no,nv,t1,interQ,Bov,dummy1,w1,w2)
    !   write(DECinfo%output,'(//,a,/)') "T1-trans fock mat"
    !   call ls_output(RHS%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
    !   write(DECinfo%output,'(//,a,/)') "trans mat particle virt"
@@ -1159,98 +1159,110 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,yo_l,xv_l,ls
    call mem_dealloc(interQ)
 
    ! scale RHS to get -2*F_ia
+   call tensor_cp_data(dummy1,RHS,[2,1])
    call tensor_scale(RHS,-2.0E0_realk)
 
+   write(DECinfo%output,'(//,a,/)') "RHS debug 1"
+   call ls_output(RHS%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
+
+   if (DECinfo%HACK) then
+
+      call get_RHS_ricc2_multipliers_dbg(nb,no,nv,eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p,RHS%p%p,lsit)
+
+      write(DECinfo%output,'(//,a,/)') "RHS debug 2"
+      call ls_output(RHS%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
+   else
 
 
-
-   ! get Yinter[Q;ci] = sum_dl eta[ci;dl] Bvo[Q;dl]^T
-   ! -------------------------------------------------
-   ! FIXME: remove this dummy arrays
-   call mem_alloc(dummy1,no,nv)
-   call get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,dummy1,eocc,evir,dummy2,w1,w2, &
-      & job=6,Bov=Bov,Yinter=Yinter)
-   call mem_dealloc(dummy1)
+      ! get Yinter[Q;ci] = sum_dl eta[ci;dl] Bvo[Q;dl]^T
+      ! -------------------------------------------------
+      call get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,dummy1%p%p,eocc,evir,dummy2,w1,w2, &
+         & job=6,Bov=Bov,Yinter=Yinter)
+      call tensor_free(dummy1)
 
 
-   ! contract Yinter with three-center integrals to get GH contribution to RHS
-   ! =========================================================================
+      ! contract Yinter with three-center integrals to get GH contribution to RHS
+      ! =========================================================================
 
-   ! Get batch size for beta index
-   ! -----------------------------
-   !
-   ! working arrays are already allocated:
-   w1size = size(w1)
-   w2size = size(w2)
-   bmax = min(w1size/(nx*no), w2size/(nx*no), nb)
-    
-   ! It is assumed that you can allocate 3*(nx*bdim*nv) + bdim*nb + 2*nx*nx in memory
-   call get_currently_available_memory(free_mem)
-   factor = 0.8_realk
-   bdim = 1
-   mem = (3*nx*bdim*nv + bdim*nb + 2*nx*nx)*8.0e-9_realk ! in GB
-    
-   if (mem >= factor*free_mem) then
-      write(DECinfo%output,*) "Available memory: ",factor*free_mem," GB"
-      write(DECinfo%output,*) "Required memory : ",mem," GB"
-      call lsquit("Not enough memory in get_J_and_G_contributions",DECinfo%output)
-   end if
-   
-   do while (mem < factor*free_mem)
-      bdim = bdim + 1
+      ! Get batch size for beta index
+      ! -----------------------------
+      !
+      ! working arrays are already allocated:
+      w1size = size(w1)
+      w2size = size(w2)
+      bmax = min(w1size/(nx*no), w2size/(nx*no), nb)
+
+      ! It is assumed that you can allocate 3*(nx*bdim*nv) + bdim*nb + 2*nx*nx in memory
+      call get_currently_available_memory(free_mem)
+      factor = 0.8_realk
+      bdim = 1
       mem = (3*nx*bdim*nv + bdim*nb + 2*nx*nx)*8.0e-9_realk ! in GB
-      if (bdim >= bmax) exit
-   end do
 
-   nbat=(nb-1)/bdim + 1 ! number of batches
-   bd = bdim ! batch dimension
-   bsta = 1  ! starting index in full space
+      if (mem >= factor*free_mem) then
+         write(DECinfo%output,*) "Available memory: ",factor*free_mem," GB"
+         write(DECinfo%output,*) "Required memory : ",mem," GB"
+         call lsquit("Not enough memory in get_J_and_G_contributions",DECinfo%output)
+      end if
 
-   create_VPQ = .true.  ! on first call we calculate VPQ and get it back
-   call mem_alloc(VPQ,nx*nx)
-   if (DECinfo%pl>0) print *, "RI-CC2: beta loop bdim, nbat",bdim,nbat
+      do while (mem < factor*free_mem)
+         bdim = bdim + 1
+         mem = (3*nx*bdim*nv + bdim*nb + 2*nx*nx)*8.0e-9_realk ! in GB
+         if (bdim >= bmax) exit
+      end do
+
+      nbat=(nb-1)/bdim + 1 ! number of batches
+      bd = bdim ! batch dimension
+      bsta = 1  ! starting index in full space
+
+      create_VPQ = .true.  ! on first call we calculate VPQ and get it back
+      call mem_alloc(VPQ,nx*nx)
+      if (DECinfo%pl>0) print *, "RI-CC2: beta loop bdim, nbat",bdim,nbat
 
 
-   ! Batch over basis set index beta
-   ! -------------------------------
-   batch_beta: do ibat=1,nbat
+      ! Batch over basis set index beta
+      ! -------------------------------
+      batch_beta: do ibat=1,nbat
 
-      if (ibat==nbat) bd = nb - bdim*(nbat-1) ! dimension of last batch
+         if (ibat==nbat) bd = nb - bdim*(nbat-1) ! dimension of last batch
 
-      ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
-      call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[1,3,2],0.0e0_realk,w1)
+         ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
+         call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[1,3,2],0.0e0_realk,w1)
+         !
+         ! w2[Q,i;beta] <= w1[Q,i;a] xv[beta;a]^T
+         call dgemm('n','t',nx*no,bd,nv,1.0E0_realk,w1,nx*no,xv%p%p(bsta),nb,0.0E0_realk,w2,nx*no)
+         !
+         ! w1[Q,beta,i] <= w2[Q,i,beta] (reordering)
+         call array_reorder_3d(1.0e0_realk,w2,nx,no,bd,[1,3,2],0.0e0_realk,w1)
+         !
+         ! Get Bxa[Q,beta,a] (the canonical order is [Q,a,beta]; allocated inside)
+         call get_Bxa_integral(nv,nb,nx,bd,bsta,Cv%p%p,create_VPQ,VPQ,Bxa,lsit)
+         !
+         ! RHS[a;i] <= RHS[a;i] - Bxa[Q,beta;a]^T w1[Q,beta;i]
+         call dgemm('t','n',nv,no,nx*bd,-1.0E0_realk,Bxa,nx*bd,w1,nx*bd,1.0E0_realk,RHS%p%p,nv)
+
+         call mem_dealloc(Bxa)
+
+         bsta = bsta + bd
+      end do batch_beta
+
+      call mem_dealloc(VPQ)
+
+
+      ! Get H contribution
+      ! ------------------
       !
-      ! w2[Q,i;beta] <= w1[Q,i;a] xv[beta;a]^T
-      call dgemm('n','t',nx*no,bd,nv,1.0E0_realk,w1,nx*no,xv%p%p(bsta),nb,0.0E0_realk,w2,nx*no)
+      ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
+      call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
       !
-      ! w1[Q,beta,i] <= w2[Q,i,beta] (reordering)
-      call array_reorder_3d(1.0e0_realk,w2,nx,no,bd,[1,3,2],0.0e0_realk,w1)
+      ! w2[Q,~k,i] <= Boo[Q,i,~k] (reordering)
+      call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
       !
-      ! Get Bxa[Q,beta,a] (the canonical order is [Q,a,beta]; allocated inside)
-      call get_Bxa_integral(nv,nb,nx,bd,bsta,Cv%p%p,create_VPQ,VPQ,Bxa,lsit)
-      !
-      ! RHS[a;i] <= RHS[a;i] - Bxa[Q,beta;a]^T w1[Q,beta;i]
-      call dgemm('t','n',nv,no,nx*bd,-1.0E0_realk,Bxa,nx*bd,w1,nx*bd,1.0E0_realk,RHS%p%p,nv)
+      ! sigma1[a;i] <= sigma1[a;i] + w1[~a;Q,k] w2[Q,~k,i]
+      call dgemm('n','n',nv,no,nx*no,1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,RHS%p%p,nv)
 
-      call mem_dealloc(Bxa)
-
-      bsta = bsta + bd
-   end do batch_beta
-
-   call mem_dealloc(VPQ)
-
-
-   ! Get H contribution
-   ! ------------------
-   !
-   ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
-   !
-   ! w2[Q,~k,i] <= Boo[Q,i,~k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
-   !
-   ! sigma1[a;i] <= sigma1[a;i] + w1[~a;Q,k] w2[Q,~k,i]
-   call dgemm('n','n',nv,no,nx*no,1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,RHS%p%p,nv)
+      write(DECinfo%output,'(//,a,/)') "RHS debug 3"
+      call ls_output(RHS%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
+   end if
 
 
 
