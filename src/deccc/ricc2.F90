@@ -1043,7 +1043,7 @@ end subroutine get_ricc2_left_transfo
 !           
 !> \author: Pablo Baudin
 !> \date:   Mar. 2016
-subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,yo_l,xv_l,lsit)
+subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    
    implicit none
 
@@ -1051,7 +1051,7 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,yo_l,xv_l,ls
    type(tensor), intent(inout) :: t1
    type(tensor), intent(in)    :: fock
    type(tensor), intent(inout) :: RHS
-   type(tensor), intent(in) :: Co_l, Cv_l, yo_l, xv_l
+   type(tensor), intent(in) :: Co_l, Cv_l
    type(lsitem), intent(inout) :: lsit
 
    !> Local variables
@@ -1171,6 +1171,7 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,yo_l,xv_l,ls
 
       write(DECinfo%output,'(//,a,/)') "RHS debug 2"
       call ls_output(RHS%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
+      call tensor_free(dummy1)
    else
 
 

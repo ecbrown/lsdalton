@@ -2446,7 +2446,7 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t
          ! get right hand side for ground state ricc2 multipliers
          call mem_alloc(RHS,1)
          call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_ricc2_mult')
-         call get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS(1),Co,Cv,yo,xv,mylsitem)
+         call get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS(1),Co,Cv,mylsitem)
 
       case default
          call lsquit("ERROR(get_RHS_for_model_and_job): model not supported in&

@@ -126,6 +126,10 @@ subroutine get_RHS_ricc2_multipliers_dbg(nb,no,nv,eocc,evir,Co,Cv,xv,yo,RHS,lsit
    end do
 
    call mem_dealloc(eta)
+   call array2_free(aco)
+   call array2_free(acv)
+   call array2_free(axv)
+   call array2_free(ayo)
    call array4_free(govov)
    call array4_free(gvovv)
    call array4_free(gvooo)
