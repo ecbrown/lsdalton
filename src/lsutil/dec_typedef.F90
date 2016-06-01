@@ -433,6 +433,8 @@ module dec_typedef_module
 
      !> F12 settings
      !> ************
+     !> Use RIF12 correction
+     logical :: RIF12
      !> Use F12 correction
      logical :: F12
      !> Do F12 also for fragment optimization

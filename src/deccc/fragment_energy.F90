@@ -174,12 +174,17 @@ contains
     !> ccsdpt arrays
     type(tensor) :: ccsdpt_t2, ccsdpt_t2occ, ccsdpt_t2virt
     type(tensor) :: m2,m2occ,m2virt
+    type(tensor) :: t1full, t2full, VOVOfull
+     integer :: funit,ncorefull,nvalfull,nvirtfull,ierr
 
     real(realk) :: tcpu, twall,debugenergy,EnergyF12Ccoupling,TS2,TE2
     ! timings are allocated and deallocated behind the curtains
     real(realk),pointer :: times_ccsd(:), times_pt(:), h(:), t2p(:,:,:,:), t1p(:,:)
     logical :: print_frags,abc,pair,get_mp2, use_bg,CalculateEnergy,DecTimeEvalCCSD
     integer :: a,b,i,j,k,l, ccmodel, nvA,noA,nvE,noE
+
+    integer :: ax, bx,ix, jx
+
 !    FORCEPRINT = .TRUE.
     CALL LSTIMER('START',TS2,TE2,DECinfo%output)!FORCEPRINT)
 
@@ -304,11 +309,23 @@ contains
              IF(DECinfo%F12Ccoupling.AND.(MyFragment%isopt.or.DECinfo%F12fragopt))THEN
                 !Only calculate F12 C (C*C) coupling if requested and for optimized fragment 
                 call RIMP2F12_Ccoupling_Energy(MyFragment,EnergyF12Ccoupling, Fragment1, Fragment2)
+
+                if(DECinfo%F12debug) then
+                   WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(pf,CCoupling) = ',EnergyF12Ccoupling
+                   WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(pf,CCoupling) = ',EnergyF12Ccoupling
+                endif
+
              end if
           else
              IF(DECinfo%F12Ccoupling.AND.(MyFragment%isopt.or.DECinfo%F12fragopt))THEN
                 !Only calculate F12 C (C*C) coupling if requested and for optimized fragment 
                 call RIMP2F12_Ccoupling_Energy(MyFragment,EnergyF12Ccoupling)
+
+                if(DECinfo%F12debug) then
+                   WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(sf,CCoupling) = ',EnergyF12Ccoupling
+                   WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(sf,CCoupling) = ',EnergyF12Ccoupling
+                endif
+
              end if
           end if
 
@@ -365,7 +382,9 @@ contains
           call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
              &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2occp,tensor_virtEOS=t2virtp)
        else
-          call fragment_ccsolver(MyFragment,t1,t2,VOVO)
+
+             call fragment_ccsolver(MyFragment,t1,t2,VOVO)
+
           if (get_mp2) then
              call mp2_solver(MyFragment,VOVO,t2MP2,.true.)
           end if
@@ -394,6 +413,7 @@ contains
        end if
 
        ! CCSD-F12 Code
+
        CCSDF12: if(DECinfo%F12) then
 
 
@@ -410,23 +430,24 @@ contains
              if(MyFragment%isopt) then
                 call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
              end if
+
           else
              ! Calculate F12 only for optimized fragment or if it has been requested by input
              if(MyFragment%isopt .or. DECinfo%F12fragopt) then
                 call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
              end if
-          end if
+
+          endif
 
           call tensor_free(t2_occEOS)
 
-       endif CCSDF12
+       end if CCSDF12
 
        ! Calculate combined single+doubles amplitudes
        ! ********************************************
        ! u(a,i,b,j) = t2(a,i,b,j) + t1(a,i)*t1(b,j)          
        call get_combined_SingleDouble_amplitudes(t1,t2,u)
-
-
+     
        if (DECinfo%DECNP) then
           ! Extract EOS indices for amplitudes and integrals
           ! ************************************************
@@ -437,15 +458,17 @@ contains
              &MyFragment%idxo,MyFragment%idxu,VOVOocc,VOVOvirt,decnp=.true.)
 
        else
+
+       
           ! Extract EOS indices for amplitudes and integrals
           ! ************************************************
           ! Note, t2occ and t2virt also contain singles contributions
           call tensor_extract_eos_indices(u,MyFragment%noccEOS,MyFragment%nvirtEOS,&
              &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2occ,tensor_virtEOS=t2virt)
+          
           call tensor_extract_eos_indices(VOVO,MyFragment%noccEOS,MyFragment%nvirtEOS,&
-             &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=VOVOocc, &
+             & MyFragment%idxo,MyFragment%idxu,tensor_occEOS=VOVOocc, &
              & tensor_virtEOS=VOVOvirt)
-
           ! Extract also EOS indices from MP2 amplitudes:
           if (get_mp2) then
              call tensor_extract_eos_indices(t2MP2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
@@ -454,7 +477,6 @@ contains
           end if
            
        end if
-
        ! free stuff
        ! **********
        call tensor_free(u)

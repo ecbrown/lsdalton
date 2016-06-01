@@ -1359,13 +1359,13 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
    integer :: nx, nm, nbx
    integer :: funit
    logical :: file_exists
-   logical :: create_VPQ
+   logical :: create_VPQ,TENSORTILING3C
    character(25) :: filename
    character :: intspec(5)
    type(array2) :: l1,l2
    type(array4) :: gao, gmo1, gmo2
 
-
+   TENSORTILING3C = .FALSE.
    call time_start_phase(PHASE_INIT,twall=ttot)
 
    ! DBG 
@@ -1442,7 +1442,7 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
       call mat_identity(identity)
       call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
          & slaves,identity%elms,nb,identity%elms,nb,myrank,nnodes,Bint,nbx,VPQ, &
-         & create_VPQ,intspec,.false.)
+         & create_VPQ,intspec,.false.,TENSORTILING3C)
       call mat_free(identity)
       call mem_dealloc(VPQ)
 
@@ -1634,7 +1634,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
    integer :: funit
    logical :: file_exists
    logical :: create_VPQ
-   logical :: master, slaves
+   logical :: master, slaves, TENSORTILING3C
    character(25) :: filename
    character :: intspec(5)
 
@@ -1651,7 +1651,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
    master = (myrank == infpar%master)
    slaves = (nnodes>1)
 #endif
-
+   TENSORTILING3C=.TRUE.
 
    ! Set 3-center integrals specifications
    ! -------------------------------------
@@ -1669,7 +1669,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
    ! ----------------
    call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
       & slaves,xv,nv,yo,no,myrank,nnodes,Bvo,nbx,VPQ, &
-      & create_VPQ,intspec,.false.)
+      & create_VPQ,intspec,.false.,TENSORTILING3C)
    create_VPQ = .false. ! VPQ has been calculated
 
 
@@ -1680,7 +1680,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
       ! --------------------------------------
       call build_CalphaMO2(lsit,.true.,nb,nb,nx,DECinfo%output,.false., &
          & .false.,yo,no,co,no,myrank,nnodes,Boo,nbatchx,VPQ, &
-         & create_VPQ,intspec,.false.)
+         & create_VPQ,intspec,.false.,TENSORTILING3C)
    else
       ! for left transformation (reversed)
 
@@ -1688,7 +1688,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
       ! -----------------------------------------
       call build_CalphaMO2(lsit,.true.,nb,nb,nx,DECinfo%output,.false., &
          & .false.,Co,no,yo,no,myrank,nnodes,Boo,nbatchx,VPQ, &
-         & create_VPQ,intspec,.false.)
+         & create_VPQ,intspec,.false.,TENSORTILING3C)
    end if
 
 
@@ -1704,7 +1704,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
       ! calculate integral
       call build_CalphaMO2(lsit,.true.,nb,nb,nx,DECinfo%output,.false., &
          & .false.,Co,no,Cv,nv,myrank,nnodes,Bov,nbatchx,VPQ, &
-         & create_VPQ,intspec,.false.)
+         & create_VPQ,intspec,.false.,TENSORTILING3C)
 
       ! store on disk
       call lsopen(funit,filename,'unknown','unformatted')
@@ -1769,10 +1769,10 @@ subroutine get_b1_ricc2_integrals_right(nx,nb,nm,no,nv,Bbar1,Bbar2,xv,xbv,yo,ybo
    integer :: nbatchx
    integer :: i,ii,jj
    logical :: create_VPQ
-   logical :: master
+   logical :: master,TENSORTILING3C
    character :: intspec(5)
 
-
+   TENSORTILING3C=.FALSE.
    ! Set MPI related info
    ! --------------------
    myrank = 0
@@ -1799,12 +1799,12 @@ subroutine get_b1_ricc2_integrals_right(nx,nb,nm,no,nv,Bbar1,Bbar2,xv,xbv,yo,ybo
 
    call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
       & .false.,xv,nv,ybo,no,myrank,nnodes,Bbar2,nbatchx,VPQ, &
-      & create_VPQ,intspec,.false.)
+      & create_VPQ,intspec,.false.,TENSORTILING3C)
 
    create_VPQ = .false.
    call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
       & .false.,xbv,nv,yo,no,myrank,nnodes,Bbar1,nbatchx,VPQ, &
-      & create_VPQ,intspec,.false.)
+      & create_VPQ,intspec,.false.,TENSORTILING3C)
 
    call mem_dealloc(VPQ)
 
@@ -1850,10 +1850,10 @@ subroutine get_b1_ricc2_integrals_left(nx,nb,nm,no,nv,Bbar1,Bbar2,Cv,ybv,Co,xbo,
    integer :: nbatchx
    integer :: i,ii,jj
    logical :: create_VPQ
-   logical :: master
+   logical :: master,TENSORTILING3C
    character :: intspec(5)
 
-
+   TENSORTILING3C=.FALSE.
    ! Set MPI related info
    ! --------------------
    myrank = 0
@@ -1880,12 +1880,12 @@ subroutine get_b1_ricc2_integrals_left(nx,nb,nm,no,nv,Bbar1,Bbar2,Cv,ybv,Co,xbo,
 
    call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
       & .false.,xbo,no,Cv,nv,myrank,nnodes,Bbar1,nbatchx,VPQ, &
-      & create_VPQ,intspec,.false.)
+      & create_VPQ,intspec,.false.,TENSORTILING3C)
 
    create_VPQ = .false.
    call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
       & .false.,Co,no,ybv,nv,myrank,nnodes,Bbar2,nbatchx,VPQ, &
-      & create_VPQ,intspec,.false.)
+      & create_VPQ,intspec,.false.,TENSORTILING3C)
 
    call mem_dealloc(VPQ)
 
@@ -2567,10 +2567,10 @@ subroutine get_Bxa_integral(nv,nb,nx,bdim,bsta,xv,create_VPQ,VPQ,Bxa,lsit)
    real(realk), pointer :: identity(:,:)
    integer :: myrank, nnodes
    integer :: nbatchx, i, j
-   logical :: master, slaves
+   logical :: master, slaves,TENSORTILING3C
    character :: intspec(5)
 
-
+   TENSORTILING3C=.TRUE.
    ! Set MPI related info
    ! --------------------
    myrank = 0
@@ -2609,7 +2609,7 @@ subroutine get_Bxa_integral(nv,nb,nx,bdim,bsta,xv,create_VPQ,VPQ,Bxa,lsit)
 
    call build_CalphaMO2(lsit,.true.,nb,nb,nx,DECinfo%output,.false., &
       & .false.,identity,bdim,xv,nv,myrank,nnodes,Bxa,nbatchx,VPQ, &
-      & create_VPQ,intspec,.false.)
+      & create_VPQ,intspec,.false.,TENSORTILING3C)
 
    call mem_dealloc(identity)
 
