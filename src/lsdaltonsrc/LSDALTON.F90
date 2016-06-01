@@ -35,7 +35,6 @@ SUBROUTINE LSDALTON
 
 END SUBROUTINE LSDALTON
 
-
 !> \brief Driver for stand-alone f90 linear scaling SCF.
 !> \author \latexonly T. Kj{\ae}rgaard, S. Reine  \endlatexonly
 !> \date 2008-10-26
@@ -145,7 +144,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
   type(LowAccuracyStartType)  :: LAStype
   real(realk) :: ts_pcm, te_pcm
-  integer :: i
+  integer :: i,j,k
 
 #if VAR_LSDEBUG
   print *,       "THIS IS A DEBUG BUILD"
@@ -432,7 +431,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               call wannier_get_startguess(H1,F,D,S,E,ls,config)
               call mat_init(Cmo,nbast,nbast)
               call mat_zero(Cmo)
-              allocate(eival(nbast))
+              allocate(eival(nbast*2)) !DIMA: unrestricted! 
               call mat_diag_f(F(1),S,eival,Cmo)
               deallocate(eival)
               !do i=1,nbast
@@ -475,7 +474,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         IF(config%decomp%cfg_lcm .or. config%decomp%cfg_mlo.or.DECinfo%doDEC) then
            ! get orbitals
            call mat_init(Cmo,nbast,nbast)
-           allocate(eival(nbast))
+           allocate(eival(nbast*2)) !DIMA: unrestricted! 
            call mat_diag_f(F(1),S,eival,Cmo)
            deallocate(eival)
 
@@ -496,6 +495,18 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               call TestAbsVal(LUPRI,LUERR,ls,nbast,CMO,S,D(1))
            ENDIF
         endif
+
+!DIMA: DEBUG PRINT
+! write(*, *) '' 
+! write(*, *) 'F MO SCF tensor B'
+! k=1
+! do i=1,F(1)%nrow
+!   do j=1,F(1)%ncol
+!     write(*,'(f16.10)',advance='no') F(1)%elmsb(k)
+!     k=k+1 
+!   end do
+!   write(*, *) '' 
+! end do
 
         !lcm basis: localize orbitals
         if (config%decomp%cfg_lcm)THEN
@@ -629,6 +640,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               if (DECinfo%do_lofex) then
                  call lofex_driver(ls,config,F(1),D(1),S)
               else
+print*,"DIMA: dec main input?"
                  call dec_main_prog_input(ls,config,F(1),D(1),CMO,E(1))
               end if
 #else
@@ -810,6 +822,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         call lofex_driver(ls,config,F(1),D(1),S)
         if(.not. HFDone) call mat_free(S)
      else
+print*,"DIMA: dec main file?"
         call dec_main_prog_file(ls,config)
      end if
 #else

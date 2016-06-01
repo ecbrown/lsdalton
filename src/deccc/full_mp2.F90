@@ -44,9 +44,15 @@ use files
   use mp2_module
   !  use orbital_operations
   use full_molecule
+  use configurationType
+  use ccintegrals
+  use ccsd_module, only: precondition_doubles
+  use crop_tools_module
+  use decmpi_module
 
   public :: full_canonical_mp2, &
-       & full_canonical_mpmp2, canonical_mpmp2_memreq_test
+       & full_canonical_mpmp2, canonical_mpmp2_memreq_test,&
+       & full_canon_unrest_mp2
   private
 
 contains
@@ -1619,12 +1625,14 @@ contains
   !> \brief Calculate canonical MP2 energy for full molecular system
   !> \author Thomas Kjaergaard
   !> \date October 2014
-  subroutine full_canonical_mp2(MyMolecule,MyLsitem,mp2_energy)
+  subroutine full_canonical_mp2(MyMolecule,MyLsitem,config,mp2_energy)
     implicit none
     !> Full molecule info
     type(fullmolecule), intent(inout) :: MyMolecule
     !> Lsitem structure
     type(lsitem), intent(inout) :: mylsitem
+    !> Config info
+    type(configItem),intent(inout)  :: config
     !> Canonical MP2 correlation energy
     real(realk),intent(inout) :: mp2_energy    
     !
@@ -2502,6 +2510,188 @@ contains
     write(lupri,*) ' '
   end subroutine full_canonical_mp2
 
+  !> \brief Calculate canonical UNRESTRICTED MP2 energy for full molecular system
+  !> \author Dmytro Bykov
+  !> \date May 2016
+  subroutine full_canon_unrest_mp2(MyMolecule,& !Fragment info
+                                      &MyLsitem,&   !Integral info
+                                      &config,&     !General  info
+                                      &mp2_energy)  !OUTPUT: MP2 energy
+    implicit none
+ 
+    !INPUT declarations
+    !******************
+    type(fullmolecule),  intent(inout) :: MyMolecule
+    type(lsitem),        intent(inout) :: mylsitem
+    type(configItem),    intent(inout) :: config
+ 
+    !OUTPUT
+    !******
+    real(realk),         intent(inout) :: mp2_energy
+ 
+    !LOCAL INTERMEDIATES
+    !*******************
+    type(tensor)                       :: gvovoa,gvovob,gvovoab
+    type(tensor)                       :: lvovoa,lvovob
+    type(tensor)                       :: t2a,t2b,t2ab
+    real(realk)                        :: mp2_energya,mp2_energyb
+ 
+    !Service variables
+    integer                            :: i,j,k,a,b,os,vs,bs
+    integer                            :: nocca,noccb,nvirta,nvirtb,nbasis
+    logical                            :: DebugPrint=.true.
+    logical                            :: master,local,bg,collective
+    integer(kind=ls_mpik)              :: me,nnod,mode
+    character                          :: intspec(5)
+    real(realk)                        :: Aelm
+ 
+    !INITIALIZE LOCAL INTERMEDIATES
+    !******************************
+    intspec = ['R','R','R','R','C']
+    local   = .true.
+    collective = .true.
+    vs = tensor_get_tdim_idx(MyMolecule%Co ,2)
+    os = tensor_get_tdim_idx(MyMolecule%Cob,2)
+    bs = vs
+ 
+    nbasis  = MyMolecule%nbasis
+    nocca   = MyMolecule%nocca
+    nvirta  = nbasis-nocca
+    noccb   = MyMolecule%noccb
+    nvirtb  = nbasis-noccb
+ 
+#ifdef VAR_MPI
+    local = infpar%lg_nodtot==1
+#endif
+
+    !GET SLAVES
+    me=0
+#ifdef VAR_MPI
+    !call DEC_lsmpi_slave(infpar%lg_comm)
+    me   = infpar%lg_mynum
+    !call DEC_lsmpi_slave(me)
+    nnod = infpar%lg_nodtot
+    mode = MPI_MODE_NOCHECK
+    if(.not.local.and.me == infpar%master)then
+print*,"am I calling slaves?"
+     call get_slaves_full_canon_unrest_mp2(MyMolecule,& !Fragment info
+                                              &MyLsitem,&   !Integral info
+                                              &config,&     !General  info
+                                              &mp2_energy)  !OUTPUT: MP2 energy
+    endif
+#endif
+
+    !Get classes of the MO integrals
+    !*******************************
+print*,"va,oa,vb,ob", nvirta,nocca,nvirtb,noccb
+print*,"vs,os", vs,os
+print*,"infpar%lg_mynum", infpar%lg_mynum
+print*,"infpar%mynum", infpar%mynum
+print*, "before any calculation"
+    !pure ALPHA part VOVO
+    !call tensor_ainit(gvovoa, [nvirta,nocca,nvirta,nocca],&
+    !                & local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,vs,os] )
+    call tensor_ainit(gvovoa, [nvirta,nocca,nvirta,nocca],&
+                    & local=local, Ttype=TT_TiledDistributedTensor )
+print*, "initialize integral calculation"
+    call tensor_zero(gvovoa)
+print*, "zero integral calculation"
+    call get_mo_integral_par(gvovoa,MyMolecule%Cv,MyMolecule%Co,MyMolecule%Cv,MyMolecule%Co,mylsitem,intspec,local)
+print*, "first integral calculation"
+
+    !pure BETA  part VOVO
+    call tensor_ainit(gvovob, [nvirtb,noccb,nvirtb,noccb],&
+                    & local=local, Ttype=TT_TiledDistributedTensor )
+    call tensor_zero(gvovob)
+    call get_mo_integral_par(gvovob,MyMolecule%Cvb,MyMolecule%Cob,MyMolecule%Cvb,MyMolecule%Cob,mylsitem,intspec,local)
+ 
+    !ALPHA/BETA part
+    call tensor_ainit(gvovoab, [nvirta,nocca,nvirtb,noccb],&
+                    & local=local, Ttype=TT_TiledDistributedTensor )
+    call tensor_zero(gvovoab)
+    call get_mo_integral_par(gvovoab,MyMolecule%Cv,MyMolecule%Co,MyMolecule%Cvb,MyMolecule%Cob,mylsitem,intspec,local)
+ 
+    if(DebugPrint)then
+      call print_norm(gvovoa, "gvovoa  norm:", print_=.true.)
+      call print_norm(gvovob, "gvovob  norm:", print_=.true.)
+      call print_norm(gvovoab,"gvovoab norm:", print_=.true.)
+    endif
+ 
+    !Antisymmetrization of the MO integrals
+    !**************************************
+    !pure ALPHA part VOVO
+    call tensor_ainit(lvovoa, [nvirta,nocca,nvirta,nocca],&
+                    & local=local, Ttype=TT_TiledDistributedTensor )
+    call tensor_add(lvovoa, 1.0E0_realk,gvovoa, a = 0.0E0_realk)
+    call tensor_add(lvovoa,-1.0E0_realk,gvovoa,order=[3,2,1,4])
+ 
+    !pure BETA  part OVOV
+    call tensor_ainit(lvovob, [nvirtb,noccb,nvirtb,noccb],&
+                    & local=local, Ttype=TT_TiledDistributedTensor )
+    call tensor_add(lvovob, 1.0E0_realk,gvovob, a = 0.0E0_realk)
+    call tensor_add(lvovob,-1.0E0_realk,gvovob,order=[3,2,1,4])
+ 
+    if(DebugPrint)then
+      call print_norm(lvovoa, "antisymmetrized lvovoa norm:", print_=.true.)
+      call print_norm(lvovob, "antisymmetrized lvovob norm:", print_=.true.)
+    endif
+ 
+    !Construct Unrestricted MP2 amplitudes
+    !*************************************
+    !pure ALPHA part OVOV
+    call tensor_ainit(t2a, [nvirta,nocca,nvirta,nocca],&
+                    & local=local, Ttype=TT_TiledDistributedTensor )
+    call precondition_doubles(t2a,lvovoa,MyMolecule%oofock,MyMolecule%vvfock,local,'vovo')
+    call tensor_free(lvovoa)
+ 
+    !pure BETA  part OVOV
+    call tensor_ainit(t2b, [nvirtb,noccb,nvirtb,noccb],&
+                    & local=local, Ttype=TT_TiledDistributedTensor )
+    call precondition_doubles(t2b,lvovob,MyMolecule%oofockb,MyMolecule%vvfockb,local,'vovo')
+    call tensor_free(lvovob)
+
+    !ALPHA/BETA part
+    call tensor_ainit(t2ab, [nvirta,nocca,nvirtb,noccb],&
+                    & local=local, Ttype=TT_TiledDistributedTensor )
+    !call precondition_doubles(t2ab,gvovoab,MyMolecule%oofock,MyMolecule%vvfock,local,'vovo',unrest)
+
+    !FIXME: DIMA - very unefficiently (ScaTeLib must be updated)
+    do j=1,noccb
+       do b=1,nvirtb
+          do i=1,nocca
+             do a=1,nvirta
+                Aelm = tensor_get_elm(MyMolecule%vvfock, [a,a])&
+                   & + tensor_get_elm(MyMolecule%vvfockb,[b,b])&
+                   & - tensor_get_elm(MyMolecule%oofock, [i,i])&
+                   & - tensor_get_elm(MyMolecule%oofockb,[j,j])
+                call tensor_set_elm(t2ab,[a,i,b,j],tensor_get_elm(gvovoab,[a,i,b,j])/Aelm)
+             end do
+          end do
+       end do
+    end do
+ 
+    if(DebugPrint)then
+      call print_norm(t2a, "t2a  norm:", print_=.true.)
+      call print_norm(t2b, "t2b  norm:", print_=.true.)
+      call print_norm(t2ab,"t2ab norm:", print_=.true.)
+    endif
+ 
+    !Construct energy contribution
+    !*****************************
+    mp2_energya = get_mp2_energy(t2a,gvovoa,  pref=0.5E0_realk)
+print*, "alpha contribution to the energy done"
+    mp2_energyb = get_mp2_energy(t2b,gvovob,  pref=0.5E0_realk)
+    mp2_energy  = get_mp2_energy(t2ab,gvovoab,pref=-1.0E0_realk)
+    mp2_energy  = mp2_energy + mp2_energya + mp2_energyb
+ 
+    if(DebugPrint)then
+      print*, "MP2 alpha energy: ", mp2_energya
+      print*, "MP2 beta  energy: ", mp2_energyb
+      print*, "MP2 energy: ", mp2_energy
+    endif
+STOP 1
+  end subroutine full_canon_unrest_mp2
+
   subroutine get_optimal_batch_sizes_for_canonical_mp2(MinAObatch,nbasis,nocc,nvirt,&
        & MaxAllowedDimAlpha,MaxAllowedDimGamma,nOccBatchDimI,nOccBatchDimJ,numnodes,lupri)
     implicit none
@@ -2899,6 +3089,41 @@ contains
 end module fullmp2
 
 #ifdef VAR_MPI
+
+!> ----------------------------------------------------------------
+!> \brief The slave routine to calculate full canonical 
+!>        unrestricted MP2
+!> \author Dmytro Bykov
+!> \start date   MAY 2016
+!> ----------------------------------------------------------------
+subroutine full_canon_unrest_mp2_slave()
+use dec_typedef_module 
+use TYPEDEFTYPE
+use configurationType
+use precision
+use fullmp2
+use decmpi_module
+
+  implicit none
+
+  type(fullmolecule) :: MyMolecule
+  type(lsitem)       :: mylsitem
+  type(configItem)   :: config
+  real(realk)        :: mp2_energy
+
+#ifdef VAR_MPI
+    call get_slaves_full_canon_unrest_mp2(MyMolecule,& !Fragment info
+                                              &MyLsitem,&   !Integral info
+                                              &config,&     !General  info
+                                              &mp2_energy)  !OUTPUT: MP2 energy
+#endif
+  call full_canon_unrest_mp2(MyMolecule,& !Fragment info
+                             &MyLsitem,&   !Integral info
+                             &config,&     !General  info
+                             &mp2_energy)  !OUTPUT: MP2 energy
+
+end subroutine full_canon_unrest_mp2_slave
+
 subroutine full_canonical_mp2_slave
   use fullmp2,only: full_canonical_mp2,full_canonical_mpmp2
   use infpar_module !infpar
@@ -2912,6 +3137,7 @@ subroutine full_canonical_mp2_slave
   use DALTONINFO, only: ls_free
 !  use typedef
   use dec_typedef_module!,only : fullmolecule,DECinfo
+  use configurationType
   ! DEC DEPENDENCIES (within deccc directory)   
   ! *****************************************
 !  use dec_fragment_utils
@@ -2924,6 +3150,8 @@ subroutine full_canonical_mp2_slave
   !> Canonical MP2 correlation energy
   real(realk) :: mp2_energy    
   logical :: Success
+  !> Config info
+  type(configItem) :: config
   
   ! Init MPI buffer
   ! ***************
@@ -2946,7 +3174,7 @@ subroutine full_canonical_mp2_slave
   IF(DECinfo%MPMP2)THEN
      call full_canonical_mpmp2(MyMolecule,MyLsitem,mp2_energy)
   ELSE
-     call full_canonical_mp2(MyMolecule,MyLsitem,mp2_energy)
+     call full_canonical_mp2(MyMolecule,MyLsitem,config,mp2_energy)
   ENDIF
   call ls_free(MyLsitem)
   call molecule_finalize(MyMolecule,.false.)
