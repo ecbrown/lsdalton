@@ -427,7 +427,7 @@ contains
       type(tensor), pointer :: RHS(:) ! right-hand-side for CROP/DIIS solver
       type(tensor), pointer :: r1(:) ! singles right-hand-side excitation amplitudes
       type(tensor), pointer :: l1(:) ! singles left-hand-side excitation amplitudes
-      type(tensor), pointer :: M1(:) ! singles transition moments multipliers
+      type(tensor), pointer :: m1(:) ! singles transition moments multipliers
       logical :: local, bg
       
       bg = mem_is_background_buf_init()
@@ -491,24 +491,26 @@ contains
 
       ! Get transition moments multipliers
       ! ----------------------------------
-      call tensor_init(t1fock,[nb,nb],bg=bg)
-      call tensor_init(yo,[nb,no],bg=bg)
-      call tensor_init(xv,[nb,nv],bg=bg)
-      call get_t1_matrices(lsit,t1,Co,mol%Cv,yo,xv,mol%fock,t1fock,.false.)
-      ! call the RHS with the t1 transformed fock matrix instead
-      call get_RHS_for_model_and_job(SOLVE_EX_MULTIPLIERS,DECinfo%ccmodel,RHS,mol%fock,Co,mol%Cv, &
-         & lsit,local,t1fock,yo,xv,t1)
-      call tensor_free(xv)
-      call tensor_free(yo)
-      call tensor_free(t1fock)
-      call lsquit("RHS for transition multipliers done!",DECinfo%output)
-      !call ccsolver(DECinfo%ccmodel,Co,mol%Cv,mol%fock,lsit,pl,ecorr,RHS,VOVO,.false.,local, &
-      !   & SOLVE_EX_MULTIPLIERS,p2=t1b,p6=t1)
+      nexc = DECinfo%ccresp%nexcit
+      if (DECinfo%do_lofex) nexc = 1
+      call mem_alloc(m1,nexc)
+      do i=1,nexc
+         call tensor_init(t1fock,[nb,nb],bg=bg)
+         call tensor_init(yo,[nb,no],bg=bg)
+         call tensor_init(xv,[nb,nv],bg=bg)
+         call get_t1_matrices(lsit,t1,Co,mol%Cv,yo,xv,mol%fock,t1fock,.false.)
+         ! call the RHS with the t1 transformed fock matrix instead
+         call get_RHS_for_model_and_job(SOLVE_EX_MULTIPLIERS,DECinfo%ccmodel,RHS,mol%fock,Co,mol%Cv, &
+            & lsit,local,t1fock,yo,xv,t1,t1b,r1(i),excit(i))
+         call tensor_free(xv)
+         call tensor_free(yo)
+         call tensor_free(t1fock)
+         call ccsolver(DECinfo%ccmodel,Co,mol%Cv,mol%fock,lsit,pl,ecorr,RHS,VOVO,.false.,local, &
+            & SOLVE_EX_MULTIPLIERS,p2=m1(i),p6=t1,excit=excit(i))
+      end do
 
       ! Get oscillator strength
       ! -----------------------
-      nexc = DECinfo%ccresp%nexcit
-      if (DECinfo%do_lofex) nexc = 1
       call get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,mol%fock,Co,mol%Cv,lsit)
 
       ! free stuff
@@ -519,9 +521,11 @@ contains
       do i=1,nexc
          call tensor_free(r1(i))
          call tensor_free(l1(i))
+         call tensor_free(m1(i))
       end do
       call mem_dealloc(r1)
       call mem_dealloc(l1)
+      call mem_dealloc(m1)
       call mem_dealloc(excit)
 
 
@@ -2341,10 +2345,14 @@ end subroutine ccsolver_fort_interface
 !      - yo: t1-transformed MO coefficients (hole)
 !      - xv: t1-transformed MO coefficients (particle)
 !      - t1: optimized singles amplitudes
+!      - tbar1: optimized singles ground state multipliers
+!      - r1: optimized singles right excitation vector
+!      - excit: optimized excitation energy
 !
 ! Output:
 !      - RHS: will contain the appropriate right hand side on output
-subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t1fock,yo,xv,t1)
+subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, &
+      & t1fock,yo,xv,t1,tbar1,r1,excit)
    implicit none
    integer, intent(in) :: job, ccmodel
    type(tensor), pointer, intent(inout) :: RHS(:)
@@ -2354,7 +2362,8 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t
    logical, intent(in) :: local
    type(tensor), intent(in), optional :: t1fock
    type(tensor), intent(in), optional :: yo, xv
-   type(tensor), intent(inout), optional :: t1
+   type(tensor), intent(inout), optional :: t1, tbar1, r1
+   real(realk), intent(in), optional :: excit
 
    integer      :: nv, no, nb
    integer      :: vs,os
@@ -2464,7 +2473,7 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t
          ! get right hand side for ground state ricc2 multipliers
          call mem_alloc(RHS,1)
          call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_ricc2_mult')
-         call get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS(1),Co,Cv,mylsitem)
+         call get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS(1),Co,Cv,mylsitem)
 
       case default
          call lsquit("ERROR(get_RHS_for_model_and_job): model not supported in&
@@ -2480,7 +2489,7 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t
          ! get right hand side for ground state ricc2 multipliers
          call mem_alloc(RHS,1)
          call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_ricc2_mult2')
-         !call get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS(1),Co,Cv,mylsitem)
+         call get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS(1),Co,Cv,excit,mylsitem)
 
       case default
          call lsquit("ERROR(get_RHS_for_model_and_job): model not supported in&
@@ -3150,7 +3159,8 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          !-----------------------------------------------------------------------------
          call ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv, &
             & oof,vvf,Co,xv,yo,Cv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up,MOinfo,mo_ccsd, &
-            & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,focc,fvirt,frag=frag,m1=p6,m2=p8,ec=ccenergy)
+            & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,focc,fvirt,frag=frag,m1=p6, &
+            & m2=p8,ec=ccenergy,excit=excit)
 
          if(use_singles) call tensor_add(omega1(iter_idx),-1.0E0_realk,RHS(RHSsingles_idx))
          if(use_doubles) call tensor_add(omega2(iter_idx),-1.0E0_realk,RHS(RHSdoubles_idx))

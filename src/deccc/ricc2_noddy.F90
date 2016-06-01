@@ -42,12 +42,605 @@ module ricc2_noddy_module
    public :: ricc2_dbg_check_integrals_left
    public :: get_GH_contribution_left_dbg
    public :: get_RHS_ricc2_multipliers_dbg
+   public :: get_trans_mult_RHS_dbg_0 
+   public :: get_trans_mult_RHS_dbg_GH
+   public :: get_trans_mult_RHS_dbg_IJX
 
 contains
 
 
+! Calculate contribution m0 to ricc2 transition moment multipliers RHS
+! Pablo Baudin
+! May 2016
+subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
+      & ybaro,tbar1,r1,m1,excit,lsit)
+
+   implicit none
+   integer, intent(in) :: nb, no, nv
+   real(realk), intent(in) :: eocc(no), evir(nv), fock(nb,nb)
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+   real(realk), intent(in) :: Yo(nb,no), Xv(nb,nv)
+   real(realk), intent(in) :: Ybaro(nb,no), Xbarv(nb,nv)
+   real(realk), intent(in) :: tbar1(nv,no), r1(nv,no)
+   real(realk), intent(inout) :: m1(nv,no)
+   real(realk), intent(in) :: excit
+   type(lsitem), intent(inout) :: lsit 
+
+   type(array2) :: aCo, aCv, aXv, aYo, axbarv, aybaro
+   type(array4) :: gao, govov, gvovv, gvooo, gbar_vovo, atmp
+   real(realk), pointer :: fbar_oo(:,:), fbar_vv(:,:), r2(:,:,:,:)
+   real(realk) :: div
+   integer :: i,a,j,b,c,k,l,d,p,q
+
+   call get_full_eri(lsit,nb,gao)
+
+   aCo = array2_init([nb,no],Co)
+   aYo = array2_init([nb,no],yo)
+   aCv = array2_init([nb,nv],Cv)
+   aXv = array2_init([nb,nv],xv)
+
+   ! get (vo|oo) integrals
+   gvooo = get_gmo_simple(gao,axv,ayo,aco,ayo)
+   ! get (vo|vv) integrals
+   gvovv = get_gmo_simple(gao,axv,ayo,axv,acv)
+   print *, "dbg 1"
+
+   ! get fock matrices
+   ! -----------------
+   call mem_alloc(fbar_vv,nv,nv)
+   call mem_alloc(fbar_oo,no,no)
+   ! vv part
+   do a=1,nv
+      do b=1,nv
+         do c=1,nv
+            do k=1,no
+               fbar_vv(a,b) = fbar_vv(a,b) + ( 2.0_realk*gvovv%val(c,k,a,b) - gvovv%val(a,k,c,b) )*r1(c,k)
+            end do
+         end do
+      end do
+   end do
+   do p=1,nb
+      do q=1,nb
+         do a=1,nv
+            do b=1,nv
+               fbar_vv(a,b) = fbar_vv(a,b) + xbarv(p,a)*fock(p,q)*cv(q,b) !TODO: check: might be zero
+            end do
+         end do
+      end do
+   end do
+
+   ! oo part
+   do i=1,no
+      do j=1,no
+         do c=1,nv
+            do k=1,no
+               fbar_oo(i,j) = fbar_oo(i,j) + ( 2.0_realk*gvooo%val(c,k,i,j) - gvooo%val(c,j,i,k) )*r1(c,k)
+            end do
+         end do
+      end do
+   end do
+   do p=1,nb
+      do q=1,nb
+         do i=1,no
+            do j=1,no
+               fbar_oo(i,j) = fbar_oo(i,j) + co(p,i)*fock(p,q)*ybaro(q,j) !TODO: check: might be zero
+            end do
+         end do
+      end do
+   end do
+
+   ! get doubles right excitation vector
+   ! -----------------------------------
+   !
+   ! get (vo|vo) barred integrals
+   axbarv = array2_init([nb,nv],xbarv)
+   aybaro = array2_init([nb,no],ybaro)
+   gbar_vovo = get_gmo_simple(gao,axbarv,ayo,axv,ayo)
+   atmp = get_gmo_simple(gao,axv,aybaro,axv,ayo)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,axv,ayo,axbarv,ayo)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,axv,ayo,axv,aybaro)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   print *, "dbg 2"
+
+   call mem_alloc(r2,nv,no,nv,no)
+   do i=1,no
+      do a=1,nv
+         do j=1,no
+            do b=1,nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b) + excit
+               r2(a,i,b,j) = gbar_vovo%val(a,i,b,j)/div
+            end do
+         end do
+      end do
+   end do
+
+
+   ! get (ov|ov) non T1-transformed integral
+   govov = get_gmo_simple(gao,aco,acv,aco,acv)
+   print *, "dbg 3"
+
+   ! contract integral with r2 and add to fock matrices (E intermediates)
+   do a=1,nv
+      do b=1,nv
+         do d=1,nv
+            do k=1,no
+               do l=1,no
+                  fbar_vv(a,b) = fbar_vv(a,b) - r2(a,k,d,l)*govov%val(l,d,k,b) 
+               end do
+            end do
+         end do
+      end do
+   end do
+
+   do i=1,no
+      do j=1,no
+         do c=1,nv
+            do d=1,nv
+               do k=1,no
+                  fbar_oo(j,i) = fbar_oo(j,i) + r2(c,i,d,k)*govov%val(k,d,j,c)
+               end do
+            end do
+         end do
+      end do
+   end do
+
+   ! contract E intermediate with singles multipliers
+   do a=1,nv
+      do i=1,no
+         do d=1,nv
+            m1(a,i) = m1(a,i) + fbar_vv(d,a)*tbar1(d,i)
+         end do
+      end do
+   end do
+   do a=1,nv
+      do i=1,no
+         do l=1,no
+            m1(a,i) = m1(a,i) - fbar_oo(i,l)*tbar1(a,l)
+         end do
+      end do
+   end do
+
+   call array4_free(govov)
+
+   call mem_dealloc(r2)
+   call array4_free(gbar_vovo)
+
+   call array2_free(axbarv)
+   call array2_free(aybaro)
+
+   call mem_dealloc(fbar_oo)
+   call mem_dealloc(fbar_vv)
+
+   call array4_free(gvovv)
+   call array4_free(gvooo)
+
+   call array2_free(aco)
+   call array2_free(acv)
+   call array2_free(axv)
+   call array2_free(ayo)
+
+   call array4_free(gao)
+
+end subroutine get_trans_mult_RHS_dbg_0
+
+
+! Calculate contribution mG and mH to ricc2 transition moment multipliers RHS
+! Pablo Baudin
+! May 2016
+subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,ybaro,xmodo,ymodv, &
+      & tbar1,t1,r1,m1,excit,lsit)
+
+   implicit none
+   integer, intent(in) :: nb, no, nv
+   real(realk), intent(in) :: eocc(no), evir(nv), fock(nb,nb)
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+   real(realk), intent(in) :: Yo(nb,no), Xv(nb,nv) ! transformed with t1
+   real(realk), intent(in) :: Ybaro(nb,no), Xbarv(nb,nv) ! transformed with r1
+   real(realk), intent(in) :: Ymodv(nb,nv), Xmodo(nb,no) ! transformed with tbar1
+   real(realk), intent(in) :: tbar1(nv,no), t1(nv,no), r1(nv,no)
+   real(realk), intent(inout) :: m1(nv,no)
+   real(realk), intent(in) :: excit
+   type(lsitem), intent(inout) :: lsit 
+
+   type(array2) :: aCo, aCv, aXv, aYo, axbarv, aybaro, axmodo, aymodv
+   type(array4) :: govov, govvv, govoo, gvovo, govvo
+   type(array4) :: gao, gbar_vovv, gbar_vooo, gmod_ovov, atmp
+   real(realk), pointer :: tbar2(:,:,:,:), tfov(:,:), gtil_vovo(:,:,:,:), tfvo(:,:), f2(:,:,:,:)
+   real(realk) :: div, tmp
+   integer :: i,a,j,b,c,k,l,d,p,q
+
+
+   call get_full_eri(lsit,nb,gao)
+
+   aCo = array2_init([nb,no],Co)
+   aYo = array2_init([nb,no],yo)
+   aCv = array2_init([nb,nv],Cv)
+   aXv = array2_init([nb,nv],xv)
+
+   ! calculate eta~ matrix
+   ! ---------------------
+   ! get (ov|ov) integrals (non T1-transformed)
+   govov = get_gmo_simple(gao,aco,acv,aco,acv)
+   call mem_alloc(tbar2,nv,no,nv,no)
+   tbar2 = 0.0e0_realk
+   do i=1,no
+      do a=1,nv
+         do j=1,no
+            do b=1,nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b)
+               tbar2(a,i,b,j) = tbar2(a,i,b,j) + ( 4.0_realk*govov%val(i,a,j,b) &
+                  & - 2.0_realk*govov%val(i,b,j,a) )/div
+            end do
+         end do
+      end do
+   end do
+   print *, "dbg 4"
+
+   ! calculate doubles ground state multipliers
+   ! ------------------------------------------
+   ! get (ov|ov) weird (mod for modified with multipliers) integrals
+   axmodo = array2_init([nb,no],xmodo)
+   aymodv = array2_init([nb,nv],ymodv)
+   gmod_ovov = get_gmo_simple(gao,axmodo,acv,aco,acv)
+   atmp = get_gmo_simple(gao,aco,aymodv,aco,acv)
+   call array4_add_to(gmod_ovov, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,aco,acv,axmodo,acv)
+   call array4_add_to(gmod_ovov, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,aco,acv,aco,aymodv)
+   call array4_add_to(gmod_ovov, 1.0_realk, atmp)
+   call array4_free(atmp)
+
+   print *, "dbg 5"
+   ! get t1-transformed fock matrix
+   call mem_alloc(tfov,no,nv)
+   tfov = 0.0_realk
+   do i=1,no
+      do j=1,no
+         do a=1,nv
+            do b=1,nv
+               tfov(i,a) = tfov(i,a) + (2.0_realk*govov%val(i,a,j,b) - govov%val(i,b,j,a))*t1(b,j)
+            end do
+         end do
+      end do
+   end do
+   
+   do i=1,no
+      do j=1,no
+         do a=1,nv
+            do b=1,nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b)
+               tmp = 2.0_realk*gmod_ovov%val(i,a,j,b) - gmod_ovov%val(i,b,j,a) &
+                  & + 2.0_realk*tbar1(a,i)*tfov(j,b) - tbar1(b,i)*tfov(j,a) &
+                  & + 2.0_realk*tbar1(b,j)*tfov(i,a) - tbar1(a,j)*tfov(i,b) 
+               tbar2(a,i,b,j) = tbar2(a,i,b,j) + tmp/div
+            end do
+         end do
+      end do
+   end do
+
+   
+   ! get (vo|vv) barred integrals
+   axbarv = array2_init([nb,nv],xbarv)
+   aybaro = array2_init([nb,no],ybaro)
+   gbar_vovv = get_gmo_simple(gao,axbarv,ayo,axv,acv)
+   atmp = get_gmo_simple(gao,axv,aybaro,axv,acv)
+   call array4_add_to(gbar_vovv, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,axv,aybaro,axv,acv)
+   call array4_add_to(gbar_vovv, 1.0_realk, atmp)
+   call array4_free(atmp)
+   print *, "dbg 6"
+   ! get (vo|oo) barred integrals
+   gbar_vooo = get_gmo_simple(gao,axbarv,ayo,aco,ayo)
+   atmp = get_gmo_simple(gao,axv,aybaro,aco,ayo)
+   call array4_add_to(gbar_vooo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,axv,ayo,aco,aybaro)
+   call array4_add_to(gbar_vooo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   print *, "dbg 7"
+
+   ! contract integrals with doubles ground state multipliers
+   do i=1,no
+      do a=1,nv
+         do c=1,nv
+            do d=1,nv
+               do l=1,no
+                  ! G.2 contribution
+                  m1(a,i) = m1(a,i) + tbar2(c,i,d,l)*gbar_vovv%val(d,l,c,a)
+               end do
+            end do
+         end do
+      end do
+   end do
+
+   do i=1,no
+      do a=1,nv
+         do d=1,nv
+            do l=1,no
+               do k=1,no
+                  ! H.2 contribution
+                  m1(a,i) = m1(a,i) - tbar2(a,k,d,l)*gbar_vooo%val(d,l,i,k)
+               end do
+            end do
+         end do
+      end do
+   end do
+
+   ! get F doubles matrix
+   ! --------------------
+
+   ! get (vo|vo) wide tilde integrals (^^ crazy shit)
+   call mem_alloc(gtil_vovo,nv,no,nv,no)
+   gtil_vovo = 0.0_realk
+
+   govvo = get_gmo_simple(gao,aco,acv,axv,ayo)
+   do i=1,no
+      do j=1,no
+         do a=1,nv
+            do b=1,nv
+               do k=1,no
+                  do c=1,nv
+                     tmp = tbar1(c,i)*r1(c,k)*govvo%val(k,a,b,j) + tbar1(a,k)*r1(c,k)*govvo%val(i,c,b,j) &
+                        & + r1(c,j)*r1(c,k)*govvo%val(k,b,a,i) + tbar1(b,k)*r1(c,k)*govvo%val(j,c,a,i)
+                     gtil_vovo(a,i,b,j) = gtil_vovo(a,i,b,j) - tmp
+                  end do
+               end do
+            end do
+         end do
+      end do
+   end do
+
+   ! get tbar transformed fock matrix
+   call mem_alloc(tfvo,nv,no)
+   gvovo = get_gmo_simple(gao,axv,ayo,axv,ayo)
+   do a=1,nv
+      do i=1,no
+         do c=1,nv
+            do k=1,no
+               tfvo(a,i) = tfvo(a,i) + ( 2.0_realk*gvovo%val(c,k,a,i) - gvovo%val(a,k,c,i) )*r1(c,k) &
+                  & + (evir(a) - eocc(i))*r1(a,i)
+            end do
+         end do
+      end do
+   end do
+
+   call mem_alloc(f2,nv,no,nv,no)
+   do i=1,no
+      do j=1,no
+         do a=1,nv
+            do b=1,nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b) - excit
+               tmp = 2.0_realk*gtil_vovo(a,i,b,j) - gtil_vovo(a,j,b,i) &
+                  & + 2.0_realk*tbar1(a,i)*tfvo(b,j) - tbar1(b,i)*tfvo(a,j) &
+                  & + 2.0_realk*tbar1(b,j)*tfvo(a,i) - tbar1(a,j)*tfvo(b,i) 
+               f2(a,i,b,j) = f2(a,i,b,j) + tmp/div
+            end do
+         end do
+      end do
+   end do
+
+   ! contract f2 with integrals
+   ! --------------------------
+   ! get (ov|vv) integrals
+   govvv = get_gmo_simple(gao,aco,acv,axv,acv)
+   ! get (ov|oo) integrals
+   govoo = get_gmo_simple(gao,aco,acv,aco,ayo)
+   print *, "dbg 8"
+
+   ! contract integrals with doubles ground state multipliers
+   do i=1,no
+      do a=1,nv
+         do c=1,nv
+            do d=1,nv
+               do l=1,no
+                  ! G.1 contribution
+                  m1(a,i) = m1(a,i) + f2(c,i,d,l)*govvv%val(l,d,c,a)
+               end do
+            end do
+         end do
+      end do
+   end do
+
+   do i=1,no
+      do a=1,nv
+         do d=1,nv
+            do l=1,no
+               do k=1,no
+                  ! H.1 contribution
+                  m1(a,i) = m1(a,i) - f2(a,k,d,l)*govoo%val(l,d,i,k)
+               end do
+            end do
+         end do
+      end do
+   end do
+
+
+   call mem_dealloc(tbar2)
+   call mem_dealloc(tfov)
+   call mem_dealloc(tfvo)
+   call mem_dealloc(gtil_vovo)
+   call mem_dealloc(f2)
+
+   call array4_free(gao)
+   call array4_free(govvv)
+   call array4_free(govoo)
+   call array4_free(govov)
+   call array4_free(govvo)
+   call array4_free(gvovo)
+   call array4_free(gmod_ovov)
+   call array4_free(gbar_vovv)
+   call array4_free(gbar_vooo)
+
+   call array2_free(aco)
+   call array2_free(ayo)
+   call array2_free(acv)
+   call array2_free(axv)
+   call array2_free(aybaro)
+   call array2_free(axbarv)
+   call array2_free(aymodv)
+   call array2_free(axmodo)
+
+
+end subroutine get_trans_mult_RHS_dbg_GH
+
+
+! Calculate contribution mI, mJ and mX to ricc2 transition moment multipliers RHS
+! Pablo Baudin
+! May 2016
+subroutine get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co,Cv,xv,yo,xbarv,ybaro, &
+      & tbar1,r1,m1,excit,lsit)
+
+   implicit none
+   integer, intent(in) :: nb, no, nv
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+   real(realk), intent(in) :: Yo(nb,no), Xv(nb,nv) ! transformed with t1
+   real(realk), intent(in) :: Ybaro(nb,no), Xbarv(nb,nv) ! transformed with r1
+   real(realk), intent(in) :: tbar1(nv,no), r1(nv,no)
+   real(realk), intent(inout) :: m1(nv,no)
+   real(realk), intent(in) :: excit
+   type(lsitem), intent(inout) :: lsit 
+
+   type(array2) :: aCo, aCv, aXv, aYo, axbarv, aybaro
+   type(array4) :: govov, atmp
+   type(array4) :: gao, gbar_vovo, gbar_voov, gbar_vvoo
+   real(realk), pointer :: r2(:,:,:,:), Cint(:,:)
+   real(realk) :: div, tmp
+   integer :: i,a,j,b,c,k,l,d,p,q
+
+
+   call get_full_eri(lsit,nb,gao)
+
+   aCo = array2_init([nb,no],Co)
+   aYo = array2_init([nb,no],yo)
+   aCv = array2_init([nb,nv],Cv)
+   aXv = array2_init([nb,nv],xv)
+
+   ! get doubles right excitation vector
+   ! -----------------------------------
+   !
+   ! get (vo|vo) barred integrals
+   axbarv = array2_init([nb,nv],xbarv)
+   aybaro = array2_init([nb,no],ybaro)
+   gbar_vovo = get_gmo_simple(gao,axbarv,ayo,axv,ayo)
+   atmp = get_gmo_simple(gao,axv,aybaro,axv,ayo)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,axv,ayo,axbarv,ayo)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,axv,ayo,axv,aybaro)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+
+   call mem_alloc(r2,nv,no,nv,no)
+   do i=1,no
+      do a=1,nv
+         do j=1,no
+            do b=1,nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b) + excit
+               r2(a,i,b,j) = gbar_vovo%val(a,i,b,j)/div
+            end do
+         end do
+      end do
+   end do
+
+   ! contract with singles multipliers
+   call mem_alloc(cint,nv,no)
+   cint = 0.0_realk
+   do c=1,nv
+      do k=1,no
+         do d=1,nv
+            do l=1,no
+               Cint(c,k) = Cint(c,k) + r2(c,k,d,l)*tbar1(d,l)
+            end do
+         end do
+      end do
+   end do
+
+   ! contract Cint with integrals and get I contributions
+   ! ----------------------------------------------------
+   !
+   ! get (ov|ov) integrals (non T1-transformed)
+   govov = get_gmo_simple(gao,aco,acv,aco,acv)
+   do i=1,no
+      do k=1,no
+         do a=1,nv
+            do c=1,nv
+               m1(a,i) = m1(a,i) + (2.0_realk*govov%val(k,c,i,a) - govov%val(k,a,i,c))*Cint(c,k)
+            end do
+         end do
+      end do
+   end do
+
+   ! get J contributions
+   ! -------------------
+   ! 
+   ! get (vo|ov) and (vv|oo) barred integrals
+   gbar_voov = get_gmo_simple(gao,axbarv,ayo,aco,acv)
+   atmp = get_gmo_simple(gao,axv,aybaro,aco,acv)
+   call array4_add_to(gbar_voov, 1.0_realk, atmp)
+   call array4_free(atmp)
+   !
+   gbar_vvoo = get_gmo_simple(gao,axbarv,acv,aco,ayo)
+   atmp = get_gmo_simple(gao,axv,acv,aco,aybaro)
+   call array4_add_to(gbar_vvoo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   !
+   ! contract with singles multipliers
+   do i=1,no
+      do k=1,no
+         do a=1,nv
+            do c=1,nv
+               m1(a,i) = m1(a,i) + (2.0_realk*gbar_voov%val(c,k,i,a) - gbar_vvoo%val(c,a,i,k))*tbar1(c,k)
+            end do
+         end do
+      end do
+   end do
+
+   ! get X contributions
+   ! -------------------
+   do i=1,no
+      do j=1,no
+         do a=1,nv
+            do b=1,nv
+               m1(a,i) = m1(a,i) + (2.0_realk*govov%val(i,a,j,b) - govov%val(i,b,j,a))*r1(b,j)
+            end do
+         end do
+      end do
+   end do
+
+   call array4_free(gao)
+   call array4_free(govov)
+   call array4_free(gbar_voov)
+   call array4_free(gbar_vvoo)
+   call array4_free(gbar_vovo)
+
+   call array2_free(aco)
+   call array2_free(ayo)
+   call array2_free(acv)
+   call array2_free(axv)
+   call array2_free(aybaro)
+   call array2_free(axbarv)
+
+   call mem_dealloc(r2)
+   call mem_dealloc(Cint)
+
+
+end subroutine get_trans_mult_RHS_dbg_IJX
+
+
 subroutine get_RHS_ricc2_multipliers_dbg(nb,no,nv,eocc,evir,Co,Cv,xv,yo,RHS,lsit)
 
+   implicit none
    integer, intent(in) :: nb, no, nv
    real(realk), intent(in) :: eocc(no), evir(nv)
    real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
@@ -58,7 +651,7 @@ subroutine get_RHS_ricc2_multipliers_dbg(nb,no,nv,eocc,evir,Co,Cv,xv,yo,RHS,lsit
    type(array2) :: aCo, aCv, aXv, aYo
    type(array4) :: gao, govov, gvovv, gvooo
    real(realk), pointer :: eta(:,:,:,:)
-   real(realk) :: fac
+   real(realk) :: fac, div
    integer :: i,a,j,b,c,k,l,d
 
    call get_full_eri(lsit,nb,gao)
@@ -70,17 +663,14 @@ subroutine get_RHS_ricc2_multipliers_dbg(nb,no,nv,eocc,evir,Co,Cv,xv,yo,RHS,lsit
    aXv = array2_init([nb,nv],xv)
 
    ! get (ov|ov) integrals (non T1-transformed)
-   govov = array4_init([no,nv,no,nv])
    govov = get_gmo_simple(gao,aco,acv,aco,acv)
    !govov = get_gmo_simple(gao,ayo,axv,ayo,axv) ! wrong
 
    ! get (vo|vv) integrals
-   gvovv = array4_init([nv,no,nv,nv])
    gvovv = get_gmo_simple(gao,axv,ayo,axv,acv)
    !gvovv = get_gmo_simple(gao,acv,aco,acv,axv) ! wrong
 
    ! get (vo|oo) integrals
-   gvooo = array4_init([nv,no,no,no])
    gvooo = get_gmo_simple(gao,axv,ayo,aco,ayo)
    !gvooo = get_gmo_simple(gao,acv,aco,ayo,aco) ! wrong
 
@@ -334,7 +924,6 @@ subroutine ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
    r2 = array2_init([nb,no],yo)
 
    gri = array4_init([no,no,no,no])
-   gmo = array4_init([no,no,no,no])
    gmo = get_gmo_simple(gao,l1,l2,r1,r2)
 
    call dgemm('t','n',no*no,no*no,nx,1.0E0_realk,Boo,nx,Boo,nx,0.0E0_realk,gri%val,no*no)
@@ -380,7 +969,6 @@ subroutine ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
    r2 = array2_init([nb,nv],Cv)
 
    gri = array4_init([no,nv,no,nv])
-   gmo = array4_init([no,nv,no,nv])
    gmo = get_gmo_simple(gao,l1,l2,r1,r2)
 
    call dgemm('t','n',no*nv,no*nv,nx,1.0E0_realk,Bov,nx,Bov,nx,0.0E0_realk,gri%val,no*nv)
@@ -427,7 +1015,6 @@ subroutine ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
    r2 = array2_init([nb,no],yo)
 
    gri = array4_init([nv,no,nv,no])
-   gmo = array4_init([nv,no,nv,no])
    gmo = get_gmo_simple(gao,l1,l2,r1,r2)
 
    call dgemm('t','n',no*nv,no*nv,nx,1.0E0_realk,Bvo,nx,Bvo,nx,0.0E0_realk,gri%val,no*nv)
@@ -499,7 +1086,6 @@ subroutine ricc2_dbg_check_integrals_left(nx,nb,no,nv,Bbar1,Bbar2,Bov,Co,Cv,xbo,
    r2 = array2_init([nb,nv],Cv)
 
    gri = array4_init([no,nv,no,nv])
-   gmo = array4_init([no,nv,no,nv])
    gmo = get_gmo_simple(gao,l1,l2,r1,r2)
 
    call dgemm('t','n',no*nv,no*nv,nx,1.0E0_realk,Bbar1,nx,Bov,nx,0.0E0_realk,gri%val,no*nv)
@@ -545,7 +1131,6 @@ subroutine ricc2_dbg_check_integrals_left(nx,nb,no,nv,Bbar1,Bbar2,Bov,Co,Cv,xbo,
    r2 = array2_init([nb,nv],Cv)
 
    gri = array4_init([no,nv,no,nv])
-   gmo = array4_init([no,nv,no,nv])
    gmo = get_gmo_simple(gao,l1,l2,r1,r2)
 
    call dgemm('t','n',no*nv,no*nv,nx,1.0E0_realk,Bbar2,nx,Bov,nx,0.0E0_realk,gri%val,no*nv)
@@ -586,7 +1171,6 @@ subroutine ricc2_dbg_check_integrals_left(nx,nb,no,nv,Bbar1,Bbar2,Bov,Co,Cv,xbo,
    ! check integral complete
    ! ------------------------
    gri = array4_init([no,nv,no,nv])
-   gmo = array4_init([no,nv,no,nv])
 
    l1 = array2_init([nb,no],xbo)
    l2 = array2_init([nb,nv],Cv)

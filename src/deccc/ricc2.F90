@@ -44,7 +44,8 @@ module ricc2_module
    private
 
    public :: get_ricc2_residual, get_ricc2_right_transfo, get_riccs_transfo
-   public :: get_ricc2_left_transfo, get_RHS_ricc2_multipliers
+   public :: get_ricc2_left_transfo, get_RHS_ricc2_gs_multipliers
+   public :: get_RHS_ricc2_ex_multipliers
    public :: get_ricc2_oscillator_strength, dec_get_ricc2_doubles
 
 contains
@@ -1043,7 +1044,7 @@ end subroutine get_ricc2_left_transfo
 !           
 !> \author: Pablo Baudin
 !> \date:   Mar. 2016
-subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
+subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    
    implicit none
 
@@ -1291,7 +1292,150 @@ subroutine get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    call tensor_free(Uv)
    call tensor_free(Yinter)
 
-end subroutine get_RHS_ricc2_multipliers
+end subroutine get_RHS_ricc2_gs_multipliers
+
+
+!> \brief:  Get right hand side for ricc2 transition multipliers
+!           This code is based on J. Chem. Phys. 117. 6939 (2002)
+!
+!> \author: Pablo Baudin
+!> \date:   Jun. 2016
+subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,excit,lsit)
+   
+   implicit none
+
+   integer, intent(in) :: no, nv, nb
+   type(tensor), intent(inout) :: t1, tbar1, r1
+   type(tensor), intent(in)    :: fock
+   type(tensor), intent(inout) :: RHS
+   type(tensor), intent(in) :: Co_l, Cv_l
+   real(realk), intent(in) :: excit
+   type(lsitem), intent(inout) :: lsit
+
+   !> Local variables
+   !  ---------------
+   !
+   !> 3-center integral array
+   real(realk), pointer :: Bxa(:), Boo(:), Bvo(:), Bov(:), VPQ(:)
+   integer :: nx, nm, nbx
+
+   ! Other stuff
+   type(tensor) :: Yinter, Uo, Uv
+   type(tensor) :: Co, Cv, yo, xv, dummy1, dummy2
+   type(tensor) :: foo, fov, fvo, fvv, t1fock
+   real(realk), pointer :: eocc(:), evir(:)
+   real(realk), pointer :: t1tmp(:,:)
+   real(realk), pointer :: xbarv(:,:), ybaro(:,:)
+   real(realk), pointer :: xmodo(:,:), ymodv(:,:)
+   integer :: w1size, w2size
+   integer :: i,j,a,b,ii,jj,aa
+   integer :: bd, bdim, bsta, ibat, nbat, bmax
+   real(realk) :: div
+   logical :: dbg, dbg2, create_VPQ, bg, local
+   real(realk) :: factor, free_mem, mem
+   integer(tensor_standard_int) :: type1
+
+   ! Timings
+   real(realk) :: dtw, ttot
+   character(80) :: tlabel
+   integer :: funit
+
+
+   nx = lsit%input%molecule%nbastAUX
+   nm = no + nv
+   nbx = nx
+
+   ! Background buffering and local argument
+   bg = mem_is_background_buf_init()
+   local = set_default_local_argument()
+
+   ! Move to pseudo-canonical basis and get orbital energies
+   ! -------------------------------------------------------
+   type1=tensor_get_type(t1)
+   call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='mult_Uo' )
+   call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='mult_Uv' )
+   ! create transformation matrices and get the basis
+   call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='mult_Co' )
+   call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='mult_Cv' )
+   ! get the fock matrix blocks
+   call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='mult_foo' )
+   call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='mult_fvv' )
+   call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='mult_fvo' )
+   call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='mult_fov' )
+
+   call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
+
+   ! get orbital energies
+   call mem_alloc(eocc,no)
+   call mem_alloc(evir,nv)
+   do ii = 1, no; eocc(ii) = tensor_get_elm(foo,[ii,ii]); enddo
+   do aa = 1, nv; evir(aa) = tensor_get_elm(fvv,[aa,aa]); enddo
+   call tensor_free(foo)
+   call tensor_free(fvv)
+   call tensor_free(fov)
+   call tensor_free(fvo)
+
+
+   ! get T1-transformed quantities
+   ! -----------------------------
+   call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
+   call ccsolver_trafo_basis(Uo,Uv,tbar1,.true.)
+   call ccsolver_trafo_basis(Uo,Uv,r1,.true.)
+
+   call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_mult')
+   call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_mult')
+   call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_mult')
+   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
+   call tensor_free(t1fock) ! not needed here
+
+   ! get transformation matrices
+   ! ---------------------------
+   call mem_alloc(xbarv,nb,nv)
+   call mem_alloc(ybaro,nb,no)
+   call get_b1_transformation_matrices_right(nb,no,nv,r1,Co%p%p,Cv%p%p,xbarv,ybaro)
+   call mem_alloc(xmodo,nb,no)
+   call mem_alloc(ymodv,nb,nv)
+   call get_b1_transformation_matrices_left(nb,no,nv,tbar1,xv%p%p,yo%p%p,xmodo,ymodv)
+
+   ! get all contributions from noddy code
+   ! -------------------------------------
+   call tensor_zero(RHS)
+   call get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock%p%p,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
+      & xbarv,ybaro,tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
+
+   call get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock%p%p,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
+      & xbarv,ybaro,xmodo,ymodv,tbar1%p%p,t1%p%p,r1%p%p,RHS%p%p,excit,lsit)
+
+   call get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
+      & xbarv,ybaro,tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
+
+   call tensor_scale(RHS,-1.0_realk)
+
+   ! convert RHS back to original basis
+   ! ----------------------------------
+   call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
+   call ccsolver_trafo_basis(Uo,Uv,tbar1,.false.)
+   call ccsolver_trafo_basis(Uo,Uv,r1,.false.)
+   call ccsolver_trafo_basis(Uo,Uv,RHS,.false.)
+
+
+   ! free everything
+   ! ---------------
+   call mem_dealloc(eocc)
+   call mem_dealloc(evir)
+   call mem_dealloc(xbarv)
+   call mem_dealloc(ybaro)
+   call mem_dealloc(xmodo)
+   call mem_dealloc(ymodv)
+
+   call tensor_free(yo)
+   call tensor_free(xv)
+   call tensor_free(Co)
+   call tensor_free(Cv)
+   call tensor_free(Uo)
+   call tensor_free(Uv)
+
+end subroutine get_RHS_ricc2_ex_multipliers
 
 
 !> \brief  Get RI-CCS linear transformed vector.
