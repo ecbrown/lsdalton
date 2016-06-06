@@ -324,47 +324,12 @@ add_dependencies(linearslib ls-openrsp)
 add_dependencies(linearslib ls-matrix-defop)
 endif()
 
-if(ENABLE_REAL_SP)
-   set(CCSDPT_SINGLE_PREC_SOURCE
-       ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_kernels_sp.F90
-       ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_full_sp.F90
-       ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_dec_sp.F90
-       )
-endif()
-
-if(ENABLE_REAL_SP)
-   get_directory_property(LIST_OF_DEFINITIONS DIRECTORY ${CMAKE_SOURCE_DIR} COMPILE_DEFINITIONS)
-   if(${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_kernels.F90 IS_NEWER_THAN ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_kernels_sp.F90 OR
-     ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_full.F90 IS_NEWER_THAN ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_full_sp.F90 OR
-     ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_dec.F90 IS_NEWER_THAN ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_dec_sp.F90)
-     add_custom_command(
-     OUTPUT
-     ${CCSDPT_SINGLE_PREC_SOURCE}
-     COMMAND
-     bash ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_sp.sh CMAKE_BUILD=${CMAKE_SOURCE_DIR}/src/deccc ${LIST_OF_DEFINITIONS}
-     DEPENDS
-     ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_kernels.F90
-     ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_full.F90
-     ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_dec.F90
-     ${CMAKE_SOURCE_DIR}/src/deccc/ccsdpt_sp.sh
-     )
-   endif()
-   unset(LIST_OF_DEFINITIONS)
-endif()
 
 if(ENABLE_DEC)
-  if(ENABLE_REAL_SP)
-    add_library(
-      declib
-      ${CCSDPT_SINGLE_PREC_SOURCE}
-      ${DEC_SOURCES}
-      )
-  else()
-    add_library(
-      declib
-      ${DEC_SOURCES}
-      )
-  endif()
+  add_library(
+    declib
+    ${DEC_SOURCES}
+    )
 
   target_link_libraries(declib lsutiltypelib_common)
   target_link_libraries(declib lsutillib_common1)
