@@ -416,7 +416,7 @@ contains
 
       !> local variable
       integer :: pl, i, nexc
-      real(realk), pointer :: excit(:)
+      real(realk), pointer :: excit(:), rmom(:,:), lmom(:,:)
       type(tensor) :: vovo ! non t1-transformed integral (ia|jb) oredered as [a,i,b,j]
       type(tensor) :: Co
 
@@ -489,10 +489,25 @@ contains
       call cc_response_solver(DECinfo%ccmodel,nb,no,nv,mol%fock,Co,mol%Cv,lsit,excit,&
          & t1=t1,bopt1=l1)
 
-      ! Get transition moments multipliers
-      ! ----------------------------------
+      ! normalize vector (L1,L2)*(R1,R2) = 1
+      ! ------------------------------------
       nexc = DECinfo%ccresp%nexcit
       if (DECinfo%do_lofex) nexc = 1
+      call ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,mol%fock,Co,mol%Cv,lsit)
+
+      write(DECinfo%output,*) " gs amplitudes"
+      call ls_output(t1%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+      write(DECinfo%output,*) " gs multipliers"
+      call ls_output(t1b%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+      do i=1,nexc
+         write(DECinfo%output,*) " right vector",i
+         call ls_output(r1(i)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+         write(DECinfo%output,*) " left vector",i
+         call ls_output(l1(i)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+      end do
+
+      ! Get transition moments multipliers
+      ! ----------------------------------
       call mem_alloc(m1,nexc)
       do i=1,nexc
          call tensor_init(t1fock,[nb,nb],bg=bg)
@@ -502,6 +517,8 @@ contains
          ! call the RHS with the t1 transformed fock matrix instead
          call get_RHS_for_model_and_job(SOLVE_EX_MULTIPLIERS,DECinfo%ccmodel,RHS,mol%fock,Co,mol%Cv, &
             & lsit,local,t1fock,yo,xv,t1,t1b,r1(i),excit(i))
+         write(DECinfo%output,*) "RHS trans mult"
+         call ls_output(RHS(1)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
          call tensor_free(xv)
          call tensor_free(yo)
          call tensor_free(t1fock)
@@ -509,12 +526,20 @@ contains
             & SOLVE_EX_MULTIPLIERS,p2=m1(i),p6=t1,excit=excit(i))
       end do
 
-      ! Get oscillator strength
-      ! -----------------------
-      call get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,mol%fock,Co,mol%Cv,lsit)
+      ! Get transition dipole moments
+      ! -----------------------------
+      call mem_alloc(rmom,nexc,3) ! right moments
+      call mem_alloc(lmom,nexc,3) ! left moments
+      call get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,t1b,r1,l1,m1,excit, &
+         & mol%fock,Co,mol%Cv,rmom,lmom,lsit)
+
+      call print_spectrum_info(DECinfo%ccmodel,nexc,excit,rmom,lmom)
+
 
       ! free stuff
       ! ----------
+      call mem_dealloc(rmom)
+      call mem_dealloc(lmom)
       call tensor_free(Co)
       call tensor_free(t1)
       call tensor_free(t1b)
@@ -3484,6 +3509,10 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
     
    write(DECinfo%output,*) "t1 optimized"
    call ls_output(t1(iter_idx)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+   if (use_doubles) then
+      write(DECinfo%output,*) "t2 optimized"
+      call ls_output(t2(iter_idx)%p%p,1,nv*no,1,no*nv,nv*no,no*nv,1,DECinfo%output)
+   end if
     
    write(DECinfo%output,*) "RHS singles"
    call ls_output(RHS(1)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)

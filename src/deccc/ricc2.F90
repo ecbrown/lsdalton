@@ -45,11 +45,252 @@ module ricc2_module
 
    public :: get_ricc2_residual, get_ricc2_right_transfo, get_riccs_transfo
    public :: get_ricc2_left_transfo, get_RHS_ricc2_gs_multipliers
-   public :: get_RHS_ricc2_ex_multipliers
-   public :: get_ricc2_oscillator_strength, dec_get_ricc2_doubles
+   public :: get_RHS_ricc2_ex_multipliers, get_ricc2_transition_dipole_moments
+   public :: dec_get_ricc2_doubles, ricc2_normalize_excitation_vectors
 
 contains
 
+
+!> \brief  Normalize right and left excitation vector: (L1,L2)*(R1,R2) = 1
+!> \author Pablo Baudin
+!> \date   Jun. 2016
+subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,Co_l,Cv_l,lsit)
+
+   implicit none
+
+   !> orbital dimensions and number of states
+   integer, intent(in) :: nb, no, nv, nexc
+   !> singles ground states, right and left excitation amplitudes
+   type(tensor), intent(inout) :: t1, r1(nexc), l1(nexc)
+   !> excitation energies
+   real(realk), intent(in) :: excit(nexc)
+   !> ao fock matrix
+   type(tensor), intent(in)    :: fock
+   !> transformation matrices to local basis
+   type(tensor), intent(in) :: Co_l, Cv_l
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   !> Local variables
+   !  ---------------
+   !
+   !> 3-center integral array
+   real(realk), pointer :: Boo(:), Bvo(:), Bov(:), r2(:), l2(:)
+   real(realk), pointer :: Bbar1(:), Bbar2(:), Bmod1(:), Bmod2(:)
+   integer :: nx, nm, nbx
+
+   ! Other stuff
+   type(tensor) :: Uo, Uv, Co, Cv, yo, xv
+   type(tensor) :: dummy1, dummy2
+   type(tensor) :: foo, fov, fvo, fvv, t1fock
+   real(realk), pointer :: ybo(:,:), xbv(:,:), xbo(:,:), ybv(:,:)
+   real(realk), pointer :: eocc(:), evir(:), tfov(:,:)
+   real(realk), pointer :: t1tmp(:,:), r1tmp(:,:), l1tmp(:,:)
+   real(realk), pointer :: interQ(:), w1(:), w2(:)
+   integer :: w1size, w2size
+   integer :: i,j,a,b,ii,jj,aa, iexc
+   integer :: bd, bdim, bsta, ibat, nbat, bmax
+   real(realk) :: div
+   logical :: dbg, dbg2, create_VPQ, bg, local
+   real(realk) :: facr, facl, nrm1, nrm2, nrm3, nrm4, free_mem, mem
+   integer(tensor_standard_int) :: type1
+
+   ! Timings
+   real(realk) :: dtw, ttot
+   character(80) :: tlabel
+   integer :: funit
+   real(realk), external :: ddot
+
+
+   nx = lsit%input%molecule%nbastAUX
+   nm = no + nv
+   nbx = nx
+
+   ! Background buffering and local argument
+   bg = mem_is_background_buf_init()
+   local = set_default_local_argument()
+
+   ! Move to pseudo-canonical basis and get orbital energies
+   ! -------------------------------------------------------
+   type1=tensor_get_type(t1)
+   call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='mult_Uo' )
+   call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='mult_Uv' )
+   ! create transformation matrices and get the basis
+   call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='mult_Co' )
+   call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='mult_Cv' )
+   ! get the fock matrix blocks
+   call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='mult_foo' )
+   call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='mult_fvv' )
+   call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='mult_fvo' )
+   call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='mult_fov' )
+
+   call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
+
+   ! get orbital energies
+   call mem_alloc(eocc,no)
+   call mem_alloc(evir,nv)
+   do ii = 1, no; eocc(ii) = tensor_get_elm(foo,[ii,ii]); enddo
+   do aa = 1, nv; evir(aa) = tensor_get_elm(fvv,[aa,aa]); enddo
+   call tensor_free(foo)
+   call tensor_free(fvv)
+   call tensor_free(fov)
+   call tensor_free(fvo)
+
+
+   ! get T1-transformed quantities
+   ! -----------------------------
+   call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
+   do i=1,nexc
+      call ccsolver_trafo_basis(Uo,Uv,r1(i),.true.)
+      call ccsolver_trafo_basis(Uo,Uv,l1(i),.true.)
+   end do
+   call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_mult')
+   call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_mult')
+   call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_mult')
+   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
+   call tensor_free(t1fock) ! not needed here
+
+
+   ! t1tmp[i,a] <= t1[a,i] (reordering)
+   call mem_alloc(t1tmp,no,nv)
+   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
+   call mem_alloc(r1tmp,no,nv)
+   call mem_alloc(l1tmp,no,nv)
+
+
+   ! get Boo, Bov and Bvo integrals
+   ! ------------------------------
+   call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
+      & .true.,lsit,.false.)
+   call mem_dealloc(Boo)
+
+   call get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,.true.)
+   call mem_alloc(w1,w1size,'RI-CC2-LX work array 1')
+   call mem_alloc(w2,w2size,'RI-CC2-LX work array 2')
+   call mem_alloc(interQ,nx,'RI-CC2-RHS: interQ')
+   call mem_alloc(r2,nv*no*nv*no)
+   call mem_alloc(l2,nv*no*nv*no)
+   call mem_alloc(xbv,nb,nv)
+   call mem_alloc(ybv,nb,nv)
+   call mem_alloc(xbo,nb,no)
+   call mem_alloc(ybo,nb,no)
+   call mem_alloc(tfov,no,nv)
+   interQ = 0.0e0_realk
+   w1 = 0.0e0_realk
+   w2 = 0.0e0_realk
+   r2 = 0.0e0_realk
+   l2 = 0.0e0_realk
+
+   ! LOOP OVER FREQUENCIES
+   ! =====================
+   freq_loop: do iexc=1,nexc
+
+      ! r1tmp[i,a] <= r1[a,i] (reordering)
+      call array_reorder_2d(1.0e0_realk,r1(iexc)%p%p,nv,no,[2,1],0.0e0_realk,r1tmp)
+
+      ! l1tmp[i,a] <= l1[a,i] (reordering)
+      call array_reorder_2d(1.0e0_realk,l1(iexc)%p%p,nv,no,[2,1],0.0e0_realk,l1tmp)
+
+      ! Get b1 transformation matrices
+      ! ------------------------------
+      call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc),Co%p%p,Cv%p%p,xbv,ybo)
+      call get_b1_transformation_matrices_left(nb,no,nv,l1(iexc),xv%p%p,yo%p%p,xbo,ybv)
+
+
+      call get_b1_ricc2_integrals_right(nx,nb,nm,no,nv,Bbar1,Bbar2,xv%p%p,xbv,yo%p%p,ybo,lsit)
+      call get_b1_ricc2_integrals_left(nx,nb,nm,no,nv,Bmod1,Bmod2,Cv%p%p,ybv,Co%p%p,xbo,lsit)
+
+
+      call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov,w1,w2)
+
+      ! Batch over occupied index I
+      ! ===========================
+      bdim = no
+      nbat=(no-1)/bdim + 1 ! number of batches
+      bd = bdim ! batch dimension
+      bsta = 1  ! starting index in full space
+      BatchI: do ibat=1,nbat
+
+         if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
+
+         ! get right excitation doubles amplitudes
+         ! --------------------------------------
+         call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,tfov,eocc,evir, &
+            & w1,r2,job=4,Bbar2=Bbar2,Bbar1=Bbar1,excit=excit(iexc),twocme=.false.)
+
+         ! get left excitation doubles amplitudes
+         ! --------------------------------------
+         call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,tfov,eocc,evir, &
+            & w1,l2,job=5,t1=t1tmp,b1=l1tmp,Bov=Bov,Bbar2=Bmod2,Bbar1=Bmod1,excit=excit(iexc))
+
+
+         ! normalize excitation vectors
+         ! ----------------------------
+         nrm1 = ddot(nv*no,r1tmp,1,l1tmp,1) 
+         nrm2 = 0.5_realk*ddot(nv*no*nv*no,r2,1,l2,1)
+         nrm3 = ddot(nv*no,r1tmp,1,r1tmp,1)
+         nrm4 = 0.5_realk*ddot(nv*no*nv*no,r2,1,r2,1)
+
+         ! scaling for right vectors to satisfy:  R^T R = 1
+         facr = 1.0e0_realk/( dsqrt(nrm3 + nrm4) ) 
+         call tensor_scale(r1(iexc), facr)
+         r2 = facr*r2
+
+         facl = 1.0e0_realk/( facr*(nrm1 + nrm2) )
+         call tensor_scale(l1(iexc), facl)
+         l2 = facl*l2
+
+
+         ! print new norm
+         print *, "DBG norm LR = ",tensor_ddot(l1(iexc),r1(iexc)) + 0.5_realk*ddot(nv*no*nv*no,r2,1,l2,1)
+         print *, "DBG norm RR = ",tensor_ddot(r1(iexc),r1(iexc)) + 0.5_realk*ddot(nv*no*nv*no,r2,1,r2,1)
+
+      end do BatchI
+
+   end do freq_loop
+
+
+   ! transform quantities back to the local basis
+   ! --------------------------------------------
+   call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
+   do i=1,nexc
+      call ccsolver_trafo_basis(Uo,Uv,r1(i),.false.)
+      call ccsolver_trafo_basis(Uo,Uv,l1(i),.false.)
+   end do
+
+   ! free everything
+   ! ---------------
+   call mem_dealloc(t1tmp)
+   call mem_dealloc(r1tmp)
+   call mem_dealloc(l1tmp)
+   call mem_dealloc(Bov)
+   call mem_dealloc(Bvo)
+   call mem_dealloc(Bbar1)
+   call mem_dealloc(Bbar2)
+   call mem_dealloc(Bmod1)
+   call mem_dealloc(Bmod2)
+   call mem_dealloc(eocc)
+   call mem_dealloc(evir)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(r2)
+   call mem_dealloc(l2)
+   call mem_dealloc(interQ)
+   call mem_dealloc(ybo)
+   call mem_dealloc(xbv)
+   call mem_dealloc(ybv)
+   call mem_dealloc(xbo)
+   call mem_dealloc(tfov)
+
+   call tensor_free(yo)
+   call tensor_free(xv)
+   call tensor_free(Co)
+   call tensor_free(Cv)
+   call tensor_free(Uo)
+   call tensor_free(Uv)
+
+   
+end subroutine ricc2_normalize_excitation_vectors
 
 !> \brief  Get RI-CC2 residual based on J. Chem. Phys., 113, 5154, (2000)
 !> \author Pablo Baudin
@@ -1149,8 +1390,8 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
 
    ! Get t1-fock matrix contribution F_ia
    ! ------------------------------------
-   call tensor_init(dummy1,[no,nv])
-   call get_sigmaI_left(nx,nb,no,nv,t1,interQ,Bov,dummy1,w1,w2)
+   call tensor_zero(RHS)
+   call get_sigmaI_left(nx,nb,no,nv,t1,interQ,Bov,RHS,w1,w2)
    !   write(DECinfo%output,'(//,a,/)') "T1-trans fock mat"
    !   call ls_output(RHS%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
    !   write(DECinfo%output,'(//,a,/)') "trans mat particle virt"
@@ -1160,7 +1401,6 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    call mem_dealloc(interQ)
 
    ! scale RHS to get -2*F_ia
-   call tensor_cp_data(dummy1,RHS,[2,1])
    call tensor_scale(RHS,-2.0E0_realk)
 
    write(DECinfo%output,'(//,a,/)') "RHS debug 1"
@@ -1172,12 +1412,12 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
 
       write(DECinfo%output,'(//,a,/)') "RHS debug 2"
       call ls_output(RHS%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
-      call tensor_free(dummy1)
    else
 
 
       ! get Yinter[Q;ci] = sum_dl eta[ci;dl] Bvo[Q;dl]^T
       ! -------------------------------------------------
+      call tensor_init(dummy1,[no,nv])
       call get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,dummy1%p%p,eocc,evir,dummy2,w1,w2, &
          & job=6,Bov=Bov,Yinter=Yinter)
       call tensor_free(dummy1)
@@ -1405,7 +1645,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
 
    call get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock%p%p,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
       & xbarv,ybaro,xmodo,ymodv,tbar1%p%p,t1%p%p,r1%p%p,RHS%p%p,excit,lsit)
-
+     
    call get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
       & xbarv,ybaro,tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
 
@@ -1726,10 +1966,11 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
 end subroutine get_riccs_transfo
 
 
-!> \brief  Calculate transition moments and oscilator strength.
+!> \brief  Calculate RI-CC2 transition dipole moments
 !> \author Pablo Baudin
 !> \date   May 2016
-subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_l,lsit)
+subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,excit, &
+      & fock,Co_l,Cv_l,rmom,lmom,lsit)
 
    implicit none
 
@@ -1741,14 +1982,16 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
    integer, intent(in) :: nv
    !> Number of transition requested
    integer, intent(in) :: nexc
-   !> the singles amplitudes
-   type(tensor), intent(inout) :: t1, l1(nexc)
+   !> the singles quantities
+   type(tensor), intent(inout) :: t1, tbar1
+   type(tensor), intent(inout) :: r1(nexc), l1(nexc), m1(nexc)
    !> excitation energies
    real(realk), intent(in) :: excit(nexc)
    !> Fock matrix in AO basis
    type(tensor), intent(in) :: fock
    !> canonical MO coefficients
    type(tensor), intent(in) :: Co_l, Cv_l
+   real(realk), intent(inout) :: rmom(nexc,3), lmom(nexc,3)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
 
@@ -1761,7 +2004,6 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
 
    real(realk), pointer :: diplen_ao(:,:,:), diplen_mo(:,:,:)
    real(realk), pointer :: dens(:,:), w1(:)
-   real(realk), pointer :: rmom(:,:), lmom(:,:), strength(:)
    integer :: i,j,ii,aa, iexc, output, nm
    real(realk), external :: ddot
 
@@ -1800,15 +2042,37 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
    ! get T1-transformed quantities
    ! -----------------------------
    call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
+   call ccsolver_trafo_basis(Uo,Uv,tbar1,.true.)
    do iexc=1,nexc
+      call ccsolver_trafo_basis(Uo,Uv,r1(iexc),.true.)
       call ccsolver_trafo_basis(Uo,Uv,l1(iexc),.true.)
+      call ccsolver_trafo_basis(Uo,Uv,m1(iexc),.true.)
    end do
+
+      ! hack
+      !m1(1)%p%p(1) = -0.20926117_realk
+      !m1(1)%p%p(2) = 0.0_realk
+      !m1(1)%p%p(3) = 0.08755508_realk
+
    call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_osc')
    call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_osc')
    call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_osc')
    call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
    call tensor_free(t1fock) ! not needed here
 
+
+   write(DECinfo%output,*) " gs amplitudes"
+   call ls_output(t1%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+   write(DECinfo%output,*) " gs multipliers"
+   call ls_output(tbar1%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+   do iexc=1,nexc
+      write(DECinfo%output,*) " right vector",iexc
+      call ls_output(r1(iexc)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+      write(DECinfo%output,*) " left vector",iexc
+      call ls_output(l1(iexc)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+      write(DECinfo%output,*) " transition multipliers",iexc
+      call ls_output(m1(iexc)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+   end do
 
    ! get dipole length integrals in MO-basis
    ! ---------------------------------------
@@ -1842,31 +2106,29 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
    call mem_dealloc(w1)
 
    call mem_alloc(dens,nm,nm)
-   call mem_alloc(rmom,nexc,3)
-   call mem_alloc(lmom,nexc,3)
-   call mem_alloc(strength,nexc)
    rmom = 0.0_realk
    lmom = 0.0_realk
    dens = 0.0_realk
-
-      write(DECinfo%output,*) " vector t1 amp", iexc
-      call ls_output(t1%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
 
    ! loop over each transition
    ! -------------------------
    exc_loop: do iexc=1,nexc
 
-      ! get eta density matrix from right eigenvectors
-      ! ----------------------------------------------
-
       ! get xi density matrix from transition moments multipliers
       ! ---------------------------------------------------------
+      call get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,m1(iexc),Co,Cv,xv,yo, &
+         & eocc,evir,excit(iexc),lsit,tbar1,r1(iexc),.true.)
+
+      ! add eta density matrix from right eigenvectors
+      ! ----------------------------------------------
+      call get_ricc2_eta_density_matrix_dbg(nb,no,nv,nm,dens,t1%p%p,tbar1%p%p,r1(iexc)%p%p, &
+         & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,eocc,evir,excit(iexc),lsit)
 
       ! get left transition moments
       ! ---------------------------
-      !do i=1,3
-      !   lmom(iexc,i) = ddot(nb*nb,dens,1,diplen(:,:,i),1)
-      !end do
+      do i=1,3
+         lmom(iexc,i) = ddot(nm*nm,dens,1,diplen_mo(:,:,i),1)
+      end do
 
       ! get xi density matrix from left eigenvectors
       ! --------------------------------------------
@@ -1875,44 +2137,31 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
       write(DECinfo%output,*) " dens mat", iexc
       call ls_output(dens,1,nm,1,nm,nm,nm,1,DECinfo%output)
 
-      write(DECinfo%output,*) " bopt1", iexc
-      call ls_output(l1(iexc)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-
       ! get right transition moments
       ! ----------------------------
       do i=1,3
-         write(DECinfo%output,*) " diplen", i
-         call ls_output(diplen_mo(:,:,i),1,nm,1,nm,nm,nm,1,DECinfo%output)
-         print *, "rmom oo = ",i,iexc, ddot(no*no,dens(1:no,1:no),1,diplen_mo(1:no,1:no,i),1)
-         print *, "rmom ov = ",i,iexc, ddot(no*nv,dens(1:no,1+no:nm),1,diplen_mo(1:no,1+no:nm,i),1)
-         print *, "rmom vo = ",i,iexc, ddot(nv*no,dens(1+no:nm,1:no),1,diplen_mo(1+no:nm,1:no,i),1)
-         print *, "rmom vv = ",i,iexc, ddot(nv*nv,dens(1+no:nm,1+no:nm),1,diplen_mo(1+no:nm,1+no:nm,i),1)
-         print *, "total =",ddot(nm*nm,dens,1,diplen_mo(:,:,i),1)
+         !write(DECinfo%output,*) " diplen", i
+         !call ls_output(diplen_mo(:,:,i),1,nm,1,nm,nm,nm,1,DECinfo%output)
          rmom(iexc,i) = ddot(nm*nm,dens,1,diplen_mo(:,:,i),1)
       end do
 
-      ! get oscillator strength
-      ! -----------------------
-      lmom = rmom !temp
-      strength(iexc) = ddot(3,rmom(iexc,:),1,lmom(iexc,:),1)
-
    end do exc_loop
 
-   write(output,'(////6X,A)') 'Excitation              Transition Dipole Moments               Oscillator'
-   write(output,'(6X,A)') ' Energies            x               y               z           Strengths'
-   write(output,'(6X,A)') '=========================================================================='
-   do iexc=1,nexc
-      write(output,'(5f16.8)') excit(iexc), rmom(iexc,1:3), strength(iexc)
-   end do
-   write(output,*) 
 
 
    ! transform back to original basis and free
    ! -----------------------------------------
    call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
+   call ccsolver_trafo_basis(Uo,Uv,tbar1,.false.)
    do iexc=1,nexc
+      call ccsolver_trafo_basis(Uo,Uv,r1(iexc),.false.)
       call ccsolver_trafo_basis(Uo,Uv,l1(iexc),.false.)
+      call ccsolver_trafo_basis(Uo,Uv,m1(iexc),.false.)
    end do
+
+
+   ! free stuff
+   ! ----------
    call mem_dealloc(eocc)
    call mem_dealloc(evir)
    call tensor_free(Uo)
@@ -1921,20 +2170,18 @@ subroutine get_ricc2_oscillator_strength(nb,no,nv,nexc,t1,l1,excit,fock,Co_l,Cv_
    call tensor_free(Cv)
    call tensor_free(xv)
    call tensor_free(yo)
-   call mem_dealloc(rmom)
-   call mem_dealloc(lmom)
-   call mem_dealloc(strength)
    call mem_dealloc(diplen_mo)
    call mem_dealloc(dens)
 
-end subroutine get_ricc2_oscillator_strength
+end subroutine get_ricc2_transition_dipole_moments
 
 
 !> \brief  Calculate one-particle ricc2 density matrices for first order properties
 !          [denoted with xi super-script in J. Chem. Phys. 117. 6939 (2002)]
 !> \Author Pablo Baudin
 !> \Date   May 2016
-subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv,yo,eocc,evir,excit,lsit)
+subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv,yo, &
+      & eocc,evir,excit,lsit,tbar1,r1,from_mult)
 
    implicit none
 
@@ -1942,7 +2189,7 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv
    integer, intent(in) :: nb, no, nv, nm
    !> one-particle (xi) density matrix
    real(realk), intent(inout) :: dens(nm,nm), diplen_mo(nm,nm,3)
-   !> singles amplitudes 
+   !> singles amplitudes (b1 is either the left vector or the transition multipliers)
    type(tensor), intent(in) :: t1, b1
    !> orbital coef. matrices
    type(tensor), intent(in) :: xv, yo, Co, Cv
@@ -1952,6 +2199,10 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv
    real(realk), intent(in) :: excit
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
+   !> multipliers and right vectors required for transition multipliers
+   type(tensor), intent(in), optional :: tbar1, r1
+   !> called with b1 = transition multipliers
+   logical, intent(in), optional :: from_mult
 
    !> local variables
    real(realk), pointer :: xbo(:,:), ybv(:,:)
@@ -1962,10 +2213,13 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv
    real(realk), external :: ddot
    integer :: nx, nbx, i,a,j,b
    integer :: bdim, nbat, bd, bsta, ibat
+   logical :: fm
 
    nx = lsit%input%molecule%nbastAUX
    nbx = nx
    dens = 0.0e0_realk
+   fm = .false.
+   if (present(from_mult)) fm = from_mult
 
    ! Get b1 transformation matrices
    ! ------------------------------
@@ -2020,33 +2274,23 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv
       call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,tfov,eocc,evir, &
          & w1,t2,job=1,t1=t1tmp,twocme=.false.)
 
-      ! get left excitation doubles amplitudes
-      ! --------------------------------------
-      call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,tfov,eocc,evir, &
-         & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar2=Bbar2,Bbar1=Bbar1,excit=excit)
+      if (fm) then
+         ! get doubles transition multipliers
+         ! ----------------------------------
+         call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,tfov,eocc,evir, &
+            & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar2=Bbar2,Bbar1=Bbar1,excit=-excit)
+       
+         ! add f2 matrix
+         ! -------------
+         !call get_f2_matrix_dbg(nb,no,nv,eocc,evir,co%p%p,cv%p%p,yo%p%p,xv%p%p,tbar1%p%p,r1%p%p,b2,excit,lsit)
+         call get_f2_matrix_dbg_bis(nb,no,nv,eocc,evir,co%p%p,cv%p%p,yo%p%p,xv%p%p,tbar1%p%p,r1%p%p,b2,excit,lsit)
+      else 
+         ! get left excitation doubles amplitudes
+         ! --------------------------------------
+         call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,tfov,eocc,evir, &
+            & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar2=Bbar2,Bbar1=Bbar1,excit=excit)
+      end if
 
-      ! normalize excitation vector
-      ! should be normalized as L^T R = 1
-      norm = 0.0e0_realk
-      do i=1,no
-         do j=1,no
-            do a=1,nv
-               do b=1,nv
-                  if ((i==j).and.(a==b)) then
-                     norm = norm + b2(a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv) &
-                        & *b2(a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv)
-                  else
-                     norm = norm + 0.5_realk*b2(a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv) &
-                        & *b2(a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv)
-                  end if
-               end do
-            end do
-         end do
-      end do
-      fac = 1.0e0_realk/( dsqrt(ddot(nv*no,b1tmp,1,b1tmp,1) + norm) )
-      b1tmp = fac*b1tmp
-      b2 = fac*b2
-      call tensor_scale(b1,fac)
       write(DECinfo%output,*) " b1 in dens"
       call ls_output(b1%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
       write(DECinfo%output,*) " b2 in dens"
@@ -2774,7 +3018,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
    integer :: i,j,a,b,ii,jj,kk, bd, p
    integer :: nbat, ibat, bsta, pos1, pos2
    integer :: funit
-   logical :: master
+   logical :: master, twocme
    character(25) :: filen
 
 
@@ -2822,16 +3066,16 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
       ! Calculate relevant integrals depending on job
       ! ---------------------------------------------
       call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,evir, &
-         & w1,w2,job,ecorr,t1,b1,Bov,Bbar2,Bbar1,excit)
+         & w1,w2,job,ecorr,t1,b1,Bov,Bbar2,Bbar1,excit,twocme)
 
       !if (job==2) then
       !   write(DECinfo%output,*) " t2 in Yinter"
       !   call ls_output(w2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
       !end if
-      if ((job==5).or.(job==4)) then
-         write(DECinfo%output,*) " b2 in Yinter",job
-         call ls_output(w2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
-      end if
+      !if ((job==5).or.(job==4)) then
+      !   write(DECinfo%output,*) " b2 in Yinter",job
+      !   call ls_output(w2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+      !end if
 
 
       ! Calculate Y-intermediates and store on disk
