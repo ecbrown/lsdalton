@@ -2339,6 +2339,11 @@ contains
     FileName = "DECorbitals.restart"
     funit=-1
     inquire(file=FileName,exist=file_exists)
+    ! Special case for SNOOP: Never read file, it can screw up everything
+    if(DECinfo%snoop) then
+       file_exists = .false.
+    end if
+
 
     if (file_exists) then
        call lsopen(funit,FileName,'OLD','UNFORMATTED')

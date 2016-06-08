@@ -152,8 +152,10 @@ contains
 
        case('.SNOOPRESTART')
           DECinfo%SNOOPrestart=.true.
-          ! Turn off HF restart which will generally not work in combination with SNOOP restart
-          DECinfo%HFrestart=.false.
+          ! Turn on also HF restart
+          ! For SNOOP, this will only read true HF info (fock matrix, density, MOs)
+          ! but NOT DECinfo, such as carmom.restart and DEC orbitals.
+          DECinfo%HFrestart=.true.
 
        case('.SNOOPONESUB')
           read(input,*) DECinfo%SNOOPonesub
@@ -1176,12 +1178,6 @@ contains
           if(.not. developer) then
              call lsquit('SNOOP and DEC are not compatible yet!',-1)
           end if
-       end if
-
-       if(DECinfo%HFrestart) then
-          write(DECinfo%output,*) 'WARNING: SNOOP and HF RESTART are incompatible!'
-          write(DECinfo%output,*) '--> I turn off HF RESTART!'
-          DECinfo%HFrestart=.false.
        end if
 
        ! For DEC, we currently include all pairs for SNOOP

@@ -59,6 +59,14 @@ contains
     !> Density matrix for full system
     type(matrix),intent(in) :: D
     real(realk),pointer :: S(:,:)
+    logical :: hfrestart_save,decrestart_save
+
+    ! Turn off any reading of DEC info associated with HF and DEC restart as this
+    ! will destroy SNOOP restarting options!
+    hfrestart_save = DECinfo%HFrestart
+    decrestart_save = DECinfo%DECrestart
+    DECinfo%HFrestart=.false.
+    DECinfo%DECrestart=.false.
 
     ! Overlap matrix
     call mem_alloc(S,MyMoleculeFULL%nbasis,MyMoleculeFULL%nbasis)
@@ -68,6 +76,10 @@ contains
     call snoop_workhorse(Lsfull,config,MyMoleculeFULL,D,S)
 
     call mem_dealloc(S)
+
+    ! Reset HF and DEC restart options
+    DECinfo%HFrestart = hfrestart_save
+    DECinfo%DECrestart = decrestart_save
 
   end subroutine snoop_driver
 
@@ -150,6 +162,12 @@ contains
 
        else
 
+          ! Calculate F12 singles contribution
+          if(DECinfo%F12 .and. DECinfo%F12singles) then
+             call F12singles_driver(MyMoleculeFULL,lsfull,D)
+          end if
+
+
           ! Perform full calculations
           if(DECinfo%full_molecular_cc) then
              ! Full calculation
@@ -163,9 +181,9 @@ contains
                   & EHFfull,Ecorrfull,dummy,Eerr,FragEnergiesOcc,AFfull,.false.)
           end if
 
-          ! F12 singles contribution
+
+          ! Add F12 singles correction to HF energy
           if(DECinfo%F12 .and. DECinfo%F12singles) then
-             ! Add F12 singles correction to HF energy
              EHFfull = EHFfull + MyMoleculeFULL%EF12singles
           endif
 
@@ -235,7 +253,7 @@ contains
        call atoms_start_snoop_wrapper(config,lsiso,Cocciso(this),Cvirtiso(this))
 
        ! Old (and much worse) one-electron start guess
-!       call starting_orbitals_from_h1_split(lsiso,Cocciso(this),Cvirtiso(this))
+       !       call starting_orbitals_from_h1_split(lsiso,Cocciso(this),Cvirtiso(this))
 
        ! SCF optimization for isolated subsystem "this"
        call mat_init(FAOiso,nbasisiso,nbasisiso)
