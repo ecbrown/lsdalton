@@ -3592,6 +3592,7 @@ subroutine DumpMatrixToDiskGIMIC(ls,D,Filename)
         WRITE(dens_lun,*) 2.0E0_realk*CAODENS(i,j)
      enddo
   enddo
+  WRITE(dens_lun,*) "" 
   call lsclose(dens_lun,'KEEP')
   call mem_dealloc(CAODENS)
 end subroutine DumpMatrixToDiskGIMIC
@@ -3671,10 +3672,12 @@ integer :: MaxAngmom,R,I,ii,icharge,itype1,iang,norb,jj
 integer :: Dalton2Turbo(21,3:6)
 !The D ordering 
 integer :: Dalton2TurboD(6)
-DATA Dalton2TurboD /1,4,6,2,3,5/
+DATA Dalton2TurboD /1,4,5,2,6,3/
 !The F ordering 
 integer :: Dalton2TurboF(10)
-DATA Dalton2TurboF /1,7,10,2,3,4,8,6,9,5/
+DATA Dalton2TurboF /1,4,5,6,10,8,2,7,9,3/
+
+!Fixed/correct order upto F
 !The G ordering 
 integer :: Dalton2TurboG(15)
 DATA Dalton2TurboG /1,11,15,2,3,7,12,10,14,4,6,13,5,8,9/
