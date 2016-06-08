@@ -136,9 +136,12 @@ contains
        file_exist=.false.
     end if
 
-    RestartFull: if(file_exist) then
+    RestartFull: if(file_exist) then ! do nothing
+
        write(DECinfo%output,*) 'SNOOP: Read full molecular energies from file!'
+
     else
+
        ! Restart file did not exist, we calculate full HF and corr energies from scratch
 
        OneSub1: if(onesub .and. DECinfo%SNOOPonesub/=0) then
@@ -160,21 +163,19 @@ contains
                   & EHFfull,Ecorrfull,dummy,Eerr,FragEnergiesOcc,AFfull,.false.)
           end if
 
+          ! F12 singles contribution
+          if(DECinfo%F12 .and. DECinfo%F12singles) then
+             ! Add F12 singles correction to HF energy
+             EHFfull = EHFfull + MyMoleculeFULL%EF12singles
+          endif
+
+          ! Make restart file for full molecular energies
+          this=0
+          call snoop_write_restart_file(this,EHFfull,Ecorrfull)
+
        end if OneSub1
 
     end if RestartFull
-
-
-    ! F12 singles contribution
-    if(DECinfo%F12 .and. DECinfo%F12singles) then
-       ! Add F12 singles correction to HF energy
-       EHFfull = EHFfull + MyMoleculeFULL%EF12singles
-    endif
-
-
-    ! Make restart file for full molecular energies
-    this=0
-    call snoop_write_restart_file(this,EHFfull,Ecorrfull)
 
 
     ! Notation
