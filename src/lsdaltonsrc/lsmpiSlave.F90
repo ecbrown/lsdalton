@@ -118,6 +118,7 @@ subroutine lsmpi_slave(comm)
    use integralinterfaceMod
 #ifdef VAR_DEC
    use dec_driver_slave_module
+   use lofex_tools
 #endif
 #ifdef VAR_ENABLE_TENSORS
    use tensor_interface_module
@@ -189,6 +190,8 @@ subroutine lsmpi_slave(comm)
          call MP2_integrals_and_amplitudes_workhorse_slave
       case(RIMP2INAMP);
          call RIMP2_integrals_and_amplitudes_slave
+      case(SOSRIMP2ENERGY);
+         call SOSRIMP2_energy_slave
       case(RIMP2INAMPAR);
          call PerformAuxReduction_slave
       case(LSTHCRIMP2INAMP);
@@ -225,16 +228,20 @@ subroutine lsmpi_slave(comm)
          call ls_mpibcast(force_crash,infpar%master,comm)
       case(SIMPLE_MP2_PAR);
          call get_simple_parallel_mp2_residual_slave
+      case(COMM_RICCS_TRANSFO);
+         call slaves_get_riccs_transfo
+      case(COMM_RICC2_RESIDUAL);
+         call slaves_get_ricc2_residual
+      case(DECDRIVER);
+         call main_fragment_driver_slave
       case(CCSD_MULT_PAR)
          call get_ccsd_multipliers_parallel_slave()
+      case(LOFEXDRIVER);
+         call lofex_driver_mpi()
 #endif
       case(GROUPINIT);
          call init_mpi_groups_slave
          ! DEC driver - main loop
-#ifdef VAR_DEC
-      case(DECDRIVER);
-         call main_fragment_driver_slave
-#endif
       case(DEFAULTGROUPS);
          call lsmpi_default_mpi_group
 #ifdef VAR_SCALAPACK

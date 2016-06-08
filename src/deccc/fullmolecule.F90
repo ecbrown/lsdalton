@@ -46,7 +46,7 @@ module full_molecule
        & molecule_init_from_inputs,molecule_init_basics,&
        & molecule_copy_FC_matrices,molecule_copyback_FC_matrices,&
        & getPhantomAtoms,molecule_get_fock,&
-       & dec_get_canonical_orbitals,molecule_get_reference_state,&
+       & molecule_get_reference_state,&
        & molecule_init_abs_overlap,molecule_get_carmom,&
        & molecule_finalize,molecule_get_atomic_sizes,&
        & molecule_generate_basis,molecule_mo_fock,&
@@ -91,9 +91,6 @@ contains
 
     call molecule_mo_fock(molecule)
 
-    if(DECinfo%use_canonical) then ! overwrite local orbitals and use canonical orbitals
-       call dec_get_canonical_orbitals(molecule,mylsitem)
-    end if
 #ifdef VAR_MPI
     if (molecule%mem_distributed) call tensor_barrier(call_slaves=.true.)
 #endif
@@ -161,6 +158,11 @@ contains
     ! Copy Fock and MO overlap matrices to molecule structure
     call molecule_copy_FC_matrices(molecule,F,C)
 
+    if (DECinfo%use_canonical) then
+       ! read canonical orbitals from file instead
+       call molecule_generate_basis_file(molecule)
+    end if
+
     ! Get absolute overlap matrix for space selection
     call molecule_init_abs_overlap(molecule,mylsitem)
 
@@ -170,12 +172,6 @@ contains
     if (molecule%mem_distributed) call tensor_barrier(call_slaves=.true.)
 #endif
 
- 
-    if(DECinfo%use_canonical) then
-       ! overwrite local orbitals and use canonical orbitals
-       call dec_get_canonical_orbitals(molecule,mylsitem)
-    end if
-     
     call molecule_get_carmom(molecule,mylsitem)
 
     !> Interatomic distances in atomic units
@@ -521,84 +517,6 @@ contains
 
   end subroutine molecule_get_fock
 
-  !> \brief Set orbitals used in DEC to canonical orbitals (only for testing).
-  !> Assumes that Fock matrix is stored in molecule%fock when this subroutine is called.
-  !> After this call molecule%Co and molecule%Cv will contain the occupied and virtual MO
-  !> coefficients, respectively, while molecule%ppfock and molecule%qqfock will be the occ-occ
-  !> and virt-virt blocks of the diagonal canonical MO Fock matrix.
-  !> \author Kasper Kristensen
-  !> \date September 2011
-  subroutine dec_get_canonical_orbitals(molecule,mylsitem)
-
-    implicit none
-    !> Full molecule info
-    type(fullmolecule), intent(inout) :: molecule
-    !> LS item info
-    type(lsitem), intent(inout) :: mylsitem
-    integer :: nbasis,i,nocc,nvirt
-    real(realk), pointer :: eival(:), C(:,:), S(:,:)
-
-    ! KK quick fix: Do NOT call this subroutine when nMO/=nbasis,
-    !               this is the case for SNOOP subsystems. 
-    !               A proper fix is needed here, on my todo-list... 
-    if(molecule%nMO/=molecule%nbasis) then
-       write(DECinfo%output,*) 'WARNING: Quitting dec_get_canonical_orbitals because nMO/=nbasis!'
-       write(DECinfo%output,*) 'WARNING: Proper solution is required!'
-       return
-    end if
-
-    if(DECinfo%noaofock) then
-       call lsquit('ERROR(dec_get_canonical_orbitals): You cannot use canonical orbitals &
-          &in combination with .NOAOFOCK keyword!',-1)
-    end if
-    if( molecule%mem_distributed )then
-       call lsquit('ERROR(dec_get_canonical_orbitals): You cannot use canonical orbitals &
-          &when the matrices in the molecule structure are distributed',-1)
-    endif
-
-    nbasis = molecule%nbasis
-    nocc = molecule%nocc
-    nvirt = molecule%nvirt
-
-    ! AO overlap
-    call mem_alloc(S,nbasis,nbasis)
-    call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,MyLsitem%SETTING,&
-         & S,nbasis,nbasis,AORdefault,AORdefault)
-
-    ! Canonical MO coefficients
-    call mem_alloc(C,nbasis,nbasis)
-
-    ! Orbital energies
-    call mem_alloc(eival,nbasis)
-
-    ! Diagonalize Fock matrix
-    call solve_eigenvalue_problem(nbasis,molecule%fock%p%p,S,eival,C)
-
-    ! Set MO coefficients
-    call tensor_convert(C(:,1:nocc), Molecule%Co)
-    call tensor_convert(C(:,nocc+1:nocc+nvirt), Molecule%Cv)
-
-    ! Set Fock matrix in canonical MO basis 
-    call tensor_zero(Molecule%oofock)
-    call tensor_zero(Molecule%vvfock)
-    do i=1,nocc
-       call tensor_set_elm(molecule%oofock,[i,i],eival(i))
-    end do
-    do i=1,nvirt
-       call tensor_set_elm(molecule%vvfock,[i,i],eival(i+nocc))
-    end do
-
-    write(DECinfo%output,*) 'Orbital energies:'
-    do i=1,nbasis
-       write(DECinfo%output,*) i, eival(i)
-    end do
-
-    call mem_dealloc(C)
-    call mem_dealloc(eival)
-    call mem_dealloc(S)
-
-  end subroutine dec_get_canonical_orbitals
-
 
   !> \brief Get information about HF solution (fock and orbitals)
   !> \param molecule Full molecule info
@@ -683,7 +601,7 @@ contains
     ! Read or construct carmom matrices
     ! ********************************
 
-    IF(DECinfo%HFrestart.OR.DECinfo%DECrestart)THEN
+    IF((DECinfo%HFrestart.OR.DECinfo%DECrestart).and.(.not.DECinfo%do_lofex))THEN
        inquire(file='carmom.restart',exist=carmom_exist)
     ELSE
        carmom_exist = .FALSE.
@@ -729,7 +647,7 @@ contains
        ! Set MO orbitals
        ! ****************
        if( Molecule%mem_distributed )then
-          call mem_alloc(Cop,nbasis*nvirt)
+          call mem_alloc(Cop,nbasis*nocc)
           call tensor_convert(Molecule%Co,Cop)
           call mem_alloc(Cvp,nbasis*nvirt)
           call tensor_convert(Molecule%Cv,Cvp)
@@ -1155,6 +1073,15 @@ contains
     character(14) :: fname
     type(tensor_Ext_Fhandle) :: fh
 
+    if (molecule%nMO/= molecule%nbasis) then
+       write(DECinfo%output,*) 'WARNING: Quitting molecule_generate_basis_file because nMO/=nbasis!'
+       write(DECinfo%output,*) 'WARNING: Proper solution is required!'
+       return
+    else
+       if (tensor_is_initialized(molecule%Co)) call tensor_free(molecule%Co)
+       if (tensor_is_initialized(molecule%Cv)) call tensor_free(molecule%Cv)
+    end if
+
     loc = .not.molecule%mem_distributed
     use_bg = .FALSE.!DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
     tdim = [mol_block_size,mol_block_size]
@@ -1163,7 +1090,7 @@ contains
     nocc = molecule%nocc
     nvirt = molecule%nvirt
 
-    if(DECinfo%use_canonical)then
+    if(DECinfo%use_canonical) then
        fname = 'cmo_orbitals.u'
     else
        fname = 'lcm_orbitals.u'
@@ -1566,6 +1493,10 @@ contains
 !!$
 !!$  end subroutine molecule_get_interaction_matrices
 
+
+  !> \brief:  LoFEx specific initialization of molecule structure
+  !> \author: Pablo Baudin
+  !> \date:   Feb. 2016
   subroutine lofex_init_molecule(molecule,ls,restart,D,F)
      
      implicit none

@@ -6,7 +6,7 @@ MODULE IntegralInterfaceDEC
        & retrieve_screen_output
   use ls_Integral_Interface, only: ls_setDefaultFragments, ls_getIntegrals1, setaobatch
   use integraloutput_typetype, only: INTEGRALOUTPUT
-  use integraloutput_type, only: initintegraloutputdims
+  use integraloutput_type, only: initintegraloutputdims,nullifyintegraloutput
   use lstensor_operationsmod, only: lstensor_nullify,build_batchgab,&
        & build_batchgabk
   use lstensor_typetype, only: lstensor
@@ -20,22 +20,28 @@ MODULE IntegralInterfaceDEC
   use ao_type, only: free_aoitem, freebatchorbitalinfo, initbatchorbitalinfo, &
        & setbatchorbitalinfo
   use BUILDAOBATCH, only: BUILD_SHELLBATCH_AO,determinebatchindexandsize,&
-       & determinenaobatches
+       & determinenaobatches, build_empty_ao
   use lstiming
   use memory_handling,only: mem_alloc, mem_dealloc
-  use basis_typetype, only: BASISSETINFO,RegBasParam,CABBasParam
+  use basis_typetype, only: BASISSETINFO,RegBasParam,CABBasParam,AuxBasParam
   use IchorErimoduleHost
+  use ThermiteIntTransform_module
   use GCtransMod, only: gcao2ao_transform_matrixd2, ao2gcao_transform_matrixf
   PUBLIC:: II_precalc_DECScreenMat,II_getBatchOrbitalScreen,&
        & II_getBatchOrbitalScreen2,II_getBatchOrbitalScreenK,&
        & II_getBatchOrbitalScreen2K,II_GET_DECPACKED4CENTER_J_ERI,&
        & II_GET_DECPACKED4CENTER_K_ERI, II_GET_DECBATCHPACKED,&
        & II_get_eri_integralblock, II_get_eri_integralblock_inquire,&
-       & II_GET_DECPACKED4CENTER_J_ERI2
+       & II_GET_DECPACKED4CENTER_J_ERI2,&
+       & II_GET_3CenterInt
   PRIVATE
 CONTAINS
 
-!> \brief Calculates and stores the screening integrals
+!> \brief Calculates and stores the screening integrals in DECScreenitem
+!>
+!> based on intspec (AB|CD) it builds DECscreen%masterGabRHS and 
+!> DECscreen%masterGabLHS
+!> 
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param lupri Default print unit
@@ -115,6 +121,12 @@ IF(SETTING%SCHEME%CS_SCREEN.OR.SETTING%SCHEME%PS_SCREEN)THEN
       ELSE IF (intSpec(i).EQ.'C') THEN
          !   The CABS AO-type basis
          ao(i) = AOdfCABS
+      ELSE IF (intSpec(i).EQ.'D') THEN
+         !   The DF AO-type basis
+         ao(i) = AODFdefault
+      ELSE IF (intSpec(i).EQ.'E') THEN
+         !   The DF AO-type basis
+         ao(i) = AOempty
       ELSE
          call lsquit('Error in specification of ao1 in II_precalc_DECScreenMat',-1)
       ENDIF
@@ -141,7 +153,6 @@ IF(SETTING%SCHEME%CS_SCREEN.OR.SETTING%SCHEME%PS_SCREEN)THEN
    CALL ls_getIntegrals1(AO(3),AO(4),AO(3),AO(4),&
         &Oper,RegularSpec,ContractedInttype,0,SETTING,LUPRI,LUERR)
    CALL retrieve_screen_Output(lupri,setting,GAB,IntegralTransformGC)   
-   CALL init_DECscreen_batch(ndimA,ndimG,DecSCREEN)
    !LHS
    call null_decscreen_and_associate_MasterGab_LHS(GAB,DecSCREEN)
    !BYPASS MPI in ls_getIntegrals because MPI is done on dec level.
@@ -155,6 +166,8 @@ IF(SETTING%SCHEME%CS_SCREEN.OR.SETTING%SCHEME%PS_SCREEN)THEN
 
    setting%sameBas = OLDsameBAS
    call mem_dealloc(OLDsameBAS) 
+
+   CALL init_DECscreen_batch(ndimA,ndimG,DecSCREEN)
 ELSE
    call nullify_decscreen(DecSCREEN)
 ENDIF
@@ -173,7 +186,7 @@ END SUBROUTINE II_precalc_DECScreenMat
 !> \param luerr Default error print unit
 SUBROUTINE II_getBatchOrbitalScreen(DecScreen,Setting,nBast,nbatches1,nbatches2,&
      & batchsize1,batchsize2,batchindex1,batchindex2,batchdim1,batchdim2,&
-     & INTSPEC,lupri,luerr)
+     & INTSPEC,lupri,luerr,SideIn)
 implicit none
 TYPE(DECscreenITEM),intent(INOUT)    :: DecScreen
 TYPE(LSSETTING) :: Setting !,intent(INOUT)
@@ -183,10 +196,12 @@ Integer,intent(IN)         :: batchdim1(nBatches1),batchdim2(nBatches2)
 Integer,intent(IN)         :: batchsize1(nBatches1),batchsize2(nBatches2)
 Integer,intent(IN)         :: batchindex1(nBatches1),batchindex2(nBatches2)
 Character,intent(IN)       :: intSpec(5)
+integer,optional           :: SideIn
 !
 TYPE(AOITEM)           :: AObuild3,AObuild4
-Integer                :: nDim(4),AO(4),i
-
+Integer                :: nDim(4),AO(4),i,Side
+Side=2
+IF(present(SideIn))Side=SideIn
 DO i=1,4
    IF (intSpec(i).EQ.'R') THEN
       !   The regular AO-basis
@@ -194,148 +209,185 @@ DO i=1,4
    ELSE IF (intSpec(i).EQ.'C') THEN
       !   The CABS AO-type basis
       ao(i) = AOdfCABS
+   ELSE IF (intSpec(i).EQ.'D') THEN
+      !   The DF AO-type basis
+      ao(i) = AODFdefault
+   ELSE IF (intSpec(i).EQ.'E') THEN
+      !   an empty AO-type basis
+      ao(i) = AOEmpty
    ELSE
       call lsquit('Error in specification of ao1 in II_precalc_DECScreenMat',-1)
    ENDIF
 ENDDO
-CALL setAObatch(AObuild3,0,1,nDim(3),AO(3),Contractedinttype,Setting%scheme,&
-     & Setting%fragment(1)%p,setting%basis(1)%p,lupri,luerr)
-CALL setAObatch(AObuild4,0,1,nDim(4),AO(4),Contractedinttype,Setting%scheme,&
-     & Setting%fragment(2)%p,setting%basis(2)%p,lupri,luerr)
+IF(Side.EQ.2)THEN
+   !RHS
+   CALL setAObatch(AObuild3,0,1,nDim(3),AO(3),Contractedinttype,Setting%scheme,&
+        & Setting%fragment(3)%p,setting%basis(3)%p,lupri,luerr)
+   CALL setAObatch(AObuild4,0,1,nDim(4),AO(4),Contractedinttype,Setting%scheme,&
+        & Setting%fragment(4)%p,setting%basis(4)%p,lupri,luerr)   
+ELSE
+   !LHS
+   CALL setAObatch(AObuild3,0,1,nDim(1),AO(1),Contractedinttype,Setting%scheme,&
+        & Setting%fragment(1)%p,setting%basis(1)%p,lupri,luerr)
+   CALL setAObatch(AObuild4,0,1,nDim(2),AO(2),Contractedinttype,Setting%scheme,&
+        & Setting%fragment(2)%p,setting%basis(2)%p,lupri,luerr)   
+ENDIF
 CALL II_getBatchOrbitalScreen2(DECscreen,setting,AObuild3,AObuild4,nBatches1,&
      & nBatches2,batchsize1,batchsize2,batchindex1,batchindex2,batchdim1,&
-     & batchdim2,AO,lupri,luerr)
+     & batchdim2,AO,lupri,luerr,side)
 CALL free_aoitem(lupri,AObuild3)
 CALL free_aoitem(lupri,AObuild4)
 END SUBROUTINE II_getBatchOrbitalScreen
 
 subroutine II_getBatchOrbitalScreen2(DECscreen,setting,AOfull1,AOfull2,&
      & nBatches1,nBatches2,batchsize1,batchsize2,batchindex1,batchindex2,&
-     & batchdim1,batchdim2,AO,lupri,luerr)
-implicit none
-TYPE(DECscreenITEM),intent(INOUT):: DecScreen
-TYPE(LSSETTING),intent(INOUT)    :: Setting
-TYPE(AOITEM),intent(IN)          :: AOfull1,AOfull2
-Integer,intent(IN)               :: lupri,nBatches1,nBatches2,luerr
-Integer,intent(IN)               :: batchdim1(nBatches1),batchdim2(nBatches2)
-Integer,intent(IN)               :: batchsize1(nBatches1),batchsize2(nBatches2)
-Integer,intent(IN)               :: batchindex1(nBatches1),batchindex2(nBatches2)
-Integer,intent(in)               :: AO(4)
-!
-TYPE(AOITEM)            :: AObatch1,AObatch2
-integer :: dim1,dim2,jBatch,iBatch,I,AObatchdim1,AObatchdim2,jbat2,ibat2
-integer :: AOT1batch2,AOT1batch1,jBatch1,iBatch1,jbat,ibat,nAObatches
-character(len=9) :: Jlabel,Ilabel
-logical :: FoundInMem,FoundOnDisk,uncont,intnrm,AddBasis1,AddBasis2
-type(lstensor),pointer :: MasterGAB
-type(lstensor),pointer :: GAB
-TYPE(BASISSETINFO),pointer :: AObasis1,AObasis2,AObasis3,AObasis4
-IF(ASSOCIATED(DECSCREEN%masterGabRHS))THEN
-   MasterGAB => DECSCREEN%masterGabRHS
-   uncont = .FALSE.
-   intnrm = .FALSE.
-   IF(.NOT.ASSOCIATED(DECSCREEN%batchGab))CALL LSQUIT('DECSCREEN%batchGab not associated',-1)
-   AOT1batch2 = 0
-   AddBasis1 = .FALSE.
+     & batchdim1,batchdim2,AO,lupri,luerr,side)
+  implicit none
+  TYPE(DECscreenITEM),intent(INOUT):: DecScreen
+  TYPE(LSSETTING),intent(INOUT)    :: Setting
+  TYPE(AOITEM),intent(IN)          :: AOfull1,AOfull2
+  Integer,intent(IN)               :: lupri,nBatches1,nBatches2,luerr,side
+  Integer,intent(IN)               :: batchdim1(nBatches1),batchdim2(nBatches2)
+  Integer,intent(IN)               :: batchsize1(nBatches1),batchsize2(nBatches2)
+  Integer,intent(IN)               :: batchindex1(nBatches1),batchindex2(nBatches2)
+  Integer,intent(in)               :: AO(4)
+  !
+  TYPE(AOITEM)            :: AObatch1,AObatch2
+  integer :: dim1,dim2,jBatch,iBatch,I,AObatchdim1,AObatchdim2,jbat2,ibat2
+  integer :: AOT1batch2,AOT1batch1,jBatch1,iBatch1,jbat,ibat,nAObatches,L1,L2
+  character(len=9) :: Jlabel,Ilabel
+  logical :: FoundInMem,FoundOnDisk,uncont,intnrm,AddBasis1,AddBasis2,EmptyA0,doCalc
+  type(lstensor),pointer :: MasterGAB
+  type(lstensor),pointer :: GAB
+  TYPE(BASISSETINFO),pointer :: AObasis1,AObasis2,AObasis3,AObasis4
+  IF(Side.EQ.2)THEN
+     !RHS
+     doCalc = ASSOCIATED(DECSCREEN%masterGabRHS)
+     MasterGAB => DECSCREEN%masterGabRHS
+     L1 = 3
+     L2 = 4
+  ELSE
+     !LHS
+     doCalc = ASSOCIATED(DECSCREEN%masterGabLHS)
+     MasterGAB => DECSCREEN%masterGabLHS
+     L1 = 1
+     L2 = 2
+  ENDIF
+  IF(doCalc)THEN
+     EmptyA0 = .FALSE.
+     uncont = .FALSE.
+     intnrm = .FALSE.
+     IF(.NOT.ASSOCIATED(DECSCREEN%batchGab))CALL LSQUIT('DECSCREEN%batchGab not associated',-1)
+     AOT1batch2 = 0
+     AddBasis1 = .FALSE.
+     SELECT CASE(AO(L1))
+     CASE (AORegular)
+        AObasis1 => setting%basis(L1)%p%BINFO(RegBasParam)
+     CASE(AOdfAux)
+        AObasis1 => setting%basis(L1)%p%BINFO(AuxBasParam)
+     CASE (AOdfCABS)
+        AObasis1 => setting%basis(L1)%p%BINFO(RegBasParam)
+        AObasis2 => setting%basis(L1)%p%BINFO(CABBasParam)
+        AddBasis1 = .TRUE.
+     CASE (AOdfCABO) !CABS only 
+        AObasis1 => setting%basis(L1)%p%BINFO(CABBasParam)
+     CASE DEFAULT
+        print*,'case: ',AO(L1)
+        WRITE(luerr,*) 'case: ',AO(L1)
+        CALL LSQuit('Programming error: Not a case in II_getBatchOrbitalScreen2A!',lupri)
+     END SELECT
 
-   SELECT CASE(AO(3))
-   CASE (AORegular)
-      AObasis1 => setting%basis(3)%p%BINFO(RegBasParam)
-   CASE (AOdfCABS)
-      AObasis1 => setting%basis(3)%p%BINFO(RegBasParam)
-      AObasis2 => setting%basis(3)%p%BINFO(CABBasParam)
-      AddBasis1 = .TRUE.
-   CASE (AOdfCABO) !CABS only 
-      AObasis1 => setting%basis(3)%p%BINFO(CABBasParam)
-   CASE DEFAULT
-      print*,'case: ',AO(3)
-      WRITE(luerr,*) 'case: ',AO(3)
-      CALL LSQuit('Programming error: Not a case in II_getBatchOrbitalScreen2A!',lupri)
-   END SELECT
-   
-   AddBasis2 = .FALSE.
-   SELECT CASE(AO(4))
-   CASE (AORegular)
-      AObasis3 => setting%basis(4)%p%BINFO(RegBasParam)
-   CASE (AOdfCABS)
-      AObasis3 => setting%basis(4)%p%BINFO(RegBasParam)
-      AObasis4 => setting%basis(4)%p%BINFO(CABBasParam)
-      AddBasis2 = .TRUE.
-   CASE (AOdfCABO) !CABS only
-      AObasis3 => setting%basis(4)%p%BINFO(CABBasParam)
-   CASE DEFAULT
-      print*,'case: ',AO(4)
-      WRITE(luerr,*) 'case: ',AO(4)
-      CALL LSQuit('Programming error: Not a case in II_getBatchOrbitalScreen2B!',lupri)
-   END SELECT
-   
-   DO jBatch1=1,nBatches2
-      dim2 = batchdim2(jBatch1)
-      jbat = batchindex2(jBatch1)
-      
-      IF(AddBasis2)THEN
-         Call determinenAObatches(nAObatches,LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
-              & Setting%molecule(4)%p,aobasis3,uncont,intnrm)
-         IF(jbat.LE.nAObatches)THEN         
-            call BUILD_SHELLBATCH_AO(LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
-                 & Setting%molecule(4)%p,aobasis3,AObatch2,&
-                 & uncont,intnrm,jBat,AObatchdim2,batchsize2(jBatch1))
-         ELSE
-            jBat2=jbat-nAObatches
-            call BUILD_SHELLBATCH_AO(LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
-                 & Setting%molecule(4)%p,aobasis4,AObatch2,&
-                 & uncont,intnrm,jBat2,AObatchdim2,batchsize2(jBatch1))
-         ENDIF
-      ELSE
-         call BUILD_SHELLBATCH_AO(LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
-              & Setting%molecule(4)%p,aobasis3,AObatch2,&
-              & uncont,intnrm,jBat,AObatchdim2,batchsize2(jBatch1))
-      ENDIF
-      IF(AObatchdim2.NE.dim2)CALL LSQUIT(' typedef_getBatchOrbitalScreen2 mismatch A',-1)
-      IF(batchsize2(jBatch1).NE.AObatch2%nbatches)CALL LSQUIT(' typedef_getBatchOrbitalScreen2 mismatch B',-1)
+     AddBasis2 = .FALSE.
+     SELECT CASE(AO(L2))
+     CASE (AORegular)
+        AObasis3 => setting%basis(L2)%p%BINFO(RegBasParam)
+     CASE(AOdfAux)
+        AObasis3 => setting%basis(L2)%p%BINFO(AuxBasParam)
+     CASE (AOdfCABS)
+        AObasis3 => setting%basis(L2)%p%BINFO(RegBasParam)
+        AObasis4 => setting%basis(L2)%p%BINFO(CABBasParam)
+        AddBasis2 = .TRUE.
+     CASE (AOdfCABO) !CABS only
+        AObasis3 => setting%basis(L2)%p%BINFO(CABBasParam)
+     CASE (AOEmpty) !empty
+        EmptyA0 = .TRUE.
+        IF(nBatches2.NE.1)call lsquit('Programming error: EmptyAO II_getBatchOrbitalScreen2C')
+     CASE DEFAULT
+        print*,'case: ',AO(L2)
+        WRITE(luerr,*) 'case: ',AO(L2)
+        CALL LSQuit('Programming error: Not a case in II_getBatchOrbitalScreen2B!',lupri)
+     END SELECT
 
-      
-      AOT1batch1 = 0
-      DO iBatch1=1,nBatches1
-         dim1 = batchdim1(iBatch1)      
-         ibat = batchindex1(iBatch1)
+     DO jBatch1=1,nBatches2
+        dim2 = batchdim2(jBatch1)
+        jbat = batchindex2(jBatch1)
+        IF(EmptyA0)THEN
+           !Build Empty AO
+           CALL BUILD_EMPTY_AO(AObatch2,LUPRI)
+        ELSE
 
-         IF(AddBasis1)THEN
-            Call determinenAObatches(nAObatches,LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
-                 & Setting%molecule(4)%p,aobasis1,uncont,intnrm)
-            IF(ibat.LE.nAObatches)THEN         
-               call BUILD_SHELLBATCH_AO(LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
-                    & Setting%molecule(4)%p,aobasis1,AObatch1,&
-                    & uncont,intnrm,iBat,AObatchdim1,batchsize1(iBatch1))
-            ELSE
-               iBat2=iBat-nAObatches
-               call BUILD_SHELLBATCH_AO(LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
-                    & Setting%molecule(3)%p,aobasis2,AObatch1,&
-                    & uncont,intnrm,iBat2,AObatchdim1,batchsize1(iBatch1))
-            ENDIF
-         ELSE
-            call BUILD_SHELLBATCH_AO(LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
-                 & Setting%molecule(4)%p,aobasis1,AObatch1,&
-                 & uncont,intnrm,iBat,AObatchdim1,batchsize1(iBatch1))
-         ENDIF
-         IF(AObatchdim1.NE.dim1)CALL LSQUIT(' typedef_getBatchOrbitalScreen mismatch A2',-1)
-         IF(batchsize1(iBatch1).NE.AObatch1%nbatches)CALL LSQUIT(' typedef_getBatchOrbitalScreen mismatch B2',-1)
-         
-         nullify(DECSCREEN%batchGab(iBatch1,jBatch1)%p)         
-         allocate(DECSCREEN%batchGab(iBatch1,jBatch1)%p)         
-         call build_BatchGab(AOfull1,AOfull2,AObatch1,AObatch2,iBatch1,jBatch1,AOT1batch1,AOT1batch2,dim1,dim2,&
-              & MasterGAB,DECSCREEN%batchGab(iBatch1,jBatch1)%p)
-         CALL free_aoitem(lupri,AObatch1)
-         AOT1batch1 = AOT1batch1 + batchsize1(iBatch1)
-      ENDDO
-      CALL free_aoitem(lupri,AObatch2)
-      AOT1batch2 = AOT1batch2 + batchsize2(jBatch1)
-   ENDDO
-ELSE
-   IF(SETTING%SCHEME%CS_SCREEN.OR.SETTING%SCHEME%PS_SCREEN)THEN
-      call lsquit('error in typedef_getBatchOrbitalScreen ',lupri)
-   ENDIF
-ENDIF
+           IF(AddBasis2)THEN
+              Call determinenAObatches(nAObatches,LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
+                   & Setting%molecule(L2)%p,aobasis3,uncont,intnrm)
+              IF(jbat.LE.nAObatches)THEN         
+                 call BUILD_SHELLBATCH_AO(LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
+                      & Setting%molecule(L2)%p,aobasis3,AObatch2,&
+                      & uncont,intnrm,jBat,AObatchdim2,batchsize2(jBatch1))
+              ELSE
+                 jBat2=jbat-nAObatches
+                 call BUILD_SHELLBATCH_AO(LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
+                      & Setting%molecule(L2)%p,aobasis4,AObatch2,&
+                      & uncont,intnrm,jBat2,AObatchdim2,batchsize2(jBatch1))
+              ENDIF
+           ELSE
+              call BUILD_SHELLBATCH_AO(LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
+                   & Setting%molecule(L2)%p,aobasis3,AObatch2,&
+                   & uncont,intnrm,jBat,AObatchdim2,batchsize2(jBatch1))
+           ENDIF
+           IF(AObatchdim2.NE.dim2)CALL LSQUIT(' typedef_getBatchOrbitalScreen2 mismatch A',-1)
+           IF(batchsize2(jBatch1).NE.AObatch2%nbatches)CALL LSQUIT(' typedef_getBatchOrbitalScreen2 mismatch B',-1)
+        ENDIF
+
+        AOT1batch1 = 0
+        DO iBatch1=1,nBatches1
+           dim1 = batchdim1(iBatch1)      
+           ibat = batchindex1(iBatch1)
+
+           IF(AddBasis1)THEN
+              Call determinenAObatches(nAObatches,LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
+                   & Setting%molecule(L1)%p,aobasis1,uncont,intnrm)
+              IF(ibat.LE.nAObatches)THEN         
+                 call BUILD_SHELLBATCH_AO(LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
+                      & Setting%molecule(L1)%p,aobasis1,AObatch1,&
+                      & uncont,intnrm,iBat,AObatchdim1,batchsize1(iBatch1))
+              ELSE
+                 iBat2=iBat-nAObatches
+                 call BUILD_SHELLBATCH_AO(LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
+                      & Setting%molecule(L1)%p,aobasis2,AObatch1,&
+                      & uncont,intnrm,iBat2,AObatchdim1,batchsize1(iBatch1))
+              ENDIF
+           ELSE
+              call BUILD_SHELLBATCH_AO(LUPRI,SETTING%SCHEME,SETTING%SCHEME%AOPRINT,&
+                   & Setting%molecule(L1)%p,aobasis1,AObatch1,&
+                   & uncont,intnrm,iBat,AObatchdim1,batchsize1(iBatch1))
+           ENDIF
+           IF(AObatchdim1.NE.dim1)CALL LSQUIT(' typedef_getBatchOrbitalScreen mismatch A2',-1)
+           IF(batchsize1(iBatch1).NE.AObatch1%nbatches)CALL LSQUIT(' typedef_getBatchOrbitalScreen mismatch B2',-1)
+           nullify(DECSCREEN%batchGab(iBatch1,jBatch1)%p)         
+           allocate(DECSCREEN%batchGab(iBatch1,jBatch1)%p)         
+           call build_BatchGab(AOfull1,AOfull2,AObatch1,AObatch2,iBatch1,jBatch1,AOT1batch1,AOT1batch2,dim1,dim2,&
+                & MasterGAB,DECSCREEN%batchGab(iBatch1,jBatch1)%p)
+           CALL free_aoitem(lupri,AObatch1)
+           AOT1batch1 = AOT1batch1 + batchsize1(iBatch1)
+        ENDDO
+        CALL free_aoitem(lupri,AObatch2)
+        AOT1batch2 = AOT1batch2 + batchsize2(jBatch1)
+     ENDDO
+  ELSE
+     IF(SETTING%SCHEME%CS_SCREEN.OR.SETTING%SCHEME%PS_SCREEN)THEN
+        call lsquit('error in typedef_getBatchOrbitalScreen ',lupri)
+     ENDIF
+  ENDIF
 
 end subroutine II_getBatchOrbitalScreen2
 
@@ -1463,5 +1515,234 @@ END SUBROUTINE II_GET_ERI_INTEGRALBLOCK
 !!$        call lsquit('Error in specification of operator in InitGaussianGeminal',-1)
 !!$     ENDIF
 !!$end subroutine InitGaussianGeminal
+
+!> \brief Calculates the 3 center integral
+!> \author T. Kjaergaard
+!> \date 2016
+!> \param lupri Default print unit
+!> \param luerr Default error print unit
+!> \param setting Integral evalualtion settings
+!> \param nbastAuxA the 1. dimension of BatchAlphaCD
+!> \param nbastC the 2. dimension of BatchAlphaCD
+!> \param nbastD the 3. dimension of BatchAlphaCD
+!> \param BatchAlphaCD the output (nBastAuxA,nbastC,nbastD)
+!> \param batchA batch index  
+!> \param batchC batch index 
+!> \param batchD batch index 
+!> \param batchA batch size
+!> \param batchC batch size 
+!> \param batchD batch size 
+!> \param fullRHS if batchC and batchD is the full molecule dimension
+!> \param intSpec Specified first the 3 AOs and then the operator ('RRRC' give the standard 3 center AO ERIs)
+!> \param screening threshold
+SUBROUTINE II_GET_3CenterInt(LUPRI,LUERR,SETTING,nbastAuxA,nbastC,nbastD,&
+     & BatchAlphaCD,batchA,batchC,batchD,batchsizeA,batchsizeC,batchSizeD,&
+     & fullRHS,intSpec,intThreshold,FullAux)
+IMPLICIT NONE
+TYPE(LSSETTING),intent(inout) :: SETTING
+INTEGER,intent(in)            :: LUPRI,LUERR,nbastAuxA,nbastC,nbastD,batchA
+INTEGER,intent(in)            :: batchsizeA,batchsizeC,batchSizeD,batchC,batchD
+REAL(REALK),target            :: BatchAlphaCD(nbastAuxA,nbastC,nbastD)
+logical,intent(in)            :: FullRhs,FullAux
+Character,intent(IN)          :: intSpec(4)
+REAL(REALK),intent(IN)        :: intTHRESHOLD
+!
+integer               :: I,J,nAO,iA,iB,iC,iD
+type(matrixp)         :: intmat(1)
+logical               :: ps_screensave,saveRecalcGab,cs_screensave,SavedoMPI
+logical,pointer       :: OLDsameMOLE(:,:),OLDsameBAS(:,:)
+real(realk)         :: coeff(6),exponent(6),tmp,GGem,slater
+real(realk)         :: coeff2(21),sumexponent(21),prodexponent(21)
+integer             :: iunit,k,l,IJ,nGaussian,nG2,oper,ao(4)
+type(lstensor),pointer :: tmpP
+call time_II_operations1()
+IF (intSpec(4).NE.'C') THEN
+   nGaussian = 6
+   nG2 = nGaussian*(nGaussian+1)/2
+   GGem = 0E0_realk
+   slater = setting%basis(1)%p%BINFO(RegBasParam)%GeminalScalingFactor
+   call stgfit(slater,nGaussian,exponent,coeff)
+   IJ=0
+   DO I=1,nGaussian
+      DO J=1,I
+         IJ = IJ + 1
+         coeff2(IJ) = 2E0_realk * coeff(I) * coeff(J)
+         prodexponent(IJ) = exponent(I) * exponent(J)
+         sumexponent(IJ) = exponent(I) + exponent(J)
+      ENDDO
+      coeff2(IJ) = 0.5E0_realk*coeff2(IJ)
+   ENDDO
+ENDIF
+
+! ***** SELECT OPERATOR TYPE *****
+IF (intSpec(4).EQ.'C') THEN
+   ! Regular Coulomb operator 1/r12
+   oper = CoulombOperator
+ELSE IF (intSpec(4).eq.'E') then
+   ! Long-Range Erf operator erf(mu r_12)/r_12
+   oper = ErfOperator
+ELSE IF (intSpec(4).EQ.'G') THEN
+   ! The Gaussian geminal operator g
+   oper = GGemOperator
+   call set_GGem(Setting%GGem,coeff,exponent,nGaussian)
+ELSE IF (intSpec(4).EQ.'F') THEN
+   ! The Gaussian geminal divided by the Coulomb operator g/r12
+   oper = GGemCouOperator
+   call set_GGem(Setting%GGem,coeff,exponent,nGaussian)
+ELSE IF (intSpec(4).EQ.'D') THEN
+   ! The double commutator [[T,g],g]
+   oper = GGemGrdOperator
+   call set_GGem(Setting%GGem,coeff2,sumexponent,prodexponent,nG2)
+ELSE IF (intSpec(4).EQ.'2') THEN
+   ! The Gaussian geminal operator squared g^2
+   oper = GGemQuaOperator
+   call set_GGem(Setting%GGem,coeff2,sumexponent,prodexponent,nG2)
+ELSE
+   call lsquit('Error in specification of operator in InitGaussianGeminal',-1)
+ENDIF
+
+! ***** SELECT AO TYPES *****
+i=1
+IF (intSpec(i).EQ.'R') THEN
+   !   The regular AO-basis
+   ao(i) = AORegular
+ELSE IF (intSpec(i).EQ.'C') THEN
+   !   The CABS AO-type basis
+   ao(i) = AOdfCABS
+ELSE IF (intSpec(i).EQ.'D') THEN
+   !   The DF AO-type basis
+   ao(i) = AODFdefault
+ELSE IF (intSpec(i).EQ.'E') THEN
+   !   an empty AO-type basis
+   ao(i) = AOEmpty
+ELSE
+   print*,'intSpec(',i,') = ' ,intSpec(i)
+   call lsquit('Error in specification of ao1 in II_GET_3CenterInt',-1)
+ENDIF
+ao(2) = AOempty !Empty AO 
+DO i=3,4
+  IF (intSpec(i-1).EQ.'R') THEN
+!   The regular AO-basis
+    ao(i) = AORegular
+  ELSE IF (intSpec(i-1).EQ.'C') THEN
+!   The CABS AO-type basis
+    ao(i) = AOdfCABS
+ ELSE IF (intSpec(i).EQ.'D') THEN
+    !   The DF AO-type basis
+    ao(i) = AODFdefault
+ ELSE IF (intSpec(i).EQ.'E') THEN
+    !   an empty AO-type basis
+    ao(i) = AOEmpty
+  ELSE
+     print*,'intSpec(',i,') = ' ,intSpec(i)
+     call lsquit('Error in specification of ao3/4 in II_GET_3CenterInt',-1)
+  ENDIF
+ENDDO
+
+call mem_alloc(OLDsameBAS,setting%nAO,setting%nAO)
+OLDsameBAS = setting%sameBAS
+DO I=1,4
+  DO J=1,4
+    setting%sameBas(I,J) = setting%sameBas(I,J) .AND. ao(I).EQ.ao(J)
+  ENDDO
+ENDDO
+
+SETTING%SCHEME%intTHRESHOLD=intTHRESHOLD
+
+nAO = setting%nAO
+call mem_alloc(OLDsameMOLE,nAO,nAO)
+OLDsameMOLE = setting%sameMol
+
+IF(.NOT.FullAux)THEN
+   setting%batchindex(1)=batchA
+   setting%batchSize(1)=batchsizeA
+   setting%batchdim(1)=nbastAuxA
+   DO I=1,2
+      DO J=3,4
+         setting%sameMol(I,J)=.FALSE.
+         setting%sameMol(J,I)=.FALSE.
+      ENDDO
+   ENDDO
+ENDIF
+
+IF(.NOT.FULLRHS)THEN
+   setting%batchindex(3)=batchC
+   setting%batchindex(4)=batchD
+   setting%batchSize(3)=batchSizeC
+   setting%batchSize(4)=batchSizeD
+   setting%batchdim(3)=nbastC
+   setting%batchdim(4)=nbastD
+   setting%sameMol(3,4)=.FALSE.
+   setting%sameMol(4,3)=.FALSE.
+   DO I=1,2
+      DO J=3,4
+         setting%sameMol(I,J)=.FALSE.
+         setting%sameMol(J,I)=.FALSE.
+      ENDDO
+   ENDDO
+ENDIF
+
+saveRecalcGab = setting%scheme%recalcGab
+setting%scheme%recalcGab = .TRUE.
+!Output
+SETTING%SCHEME%intTHRESHOLD=intTHRESHOLD
+call nullifyIntegralOutput(setting%output)
+call initIntegralOutputDims(setting%output,nbastAuxA,1,nbastC,nbastD,1)
+!setting%output%decpacked = .TRUE.
+setting%output%FullAlphaCD = .TRUE.
+setting%Output%ndim3D(1) = nbastAuxA
+setting%Output%ndim3D(2) = nbastC
+setting%Output%ndim3D(3) = nbastD
+setting%Output%ndim3D(4) = nbastAuxA
+! Set to zero
+DO K=1,nbastD
+   DO J=1,nbastC
+      DO I=1,nbastAuxA
+         BatchAlphaCD(I,J,K) = 0.0E0_realk
+      ENDDO
+   ENDDO
+ENDDO
+setting%output%Result3D => BatchAlphaCD
+
+!Transform to MO inside =  FALSE
+call nullThermiteIntTransform()
+DoThermiteIntTransform = .FALSE. !From ThermiteIntTransform_module
+SavedoMPI = setting%scheme%doMPI
+setting%scheme%doMPI = .FALSE.
+CALL ls_setDefaultFragments(setting)
+CALL ls_getIntegrals1(ao(1),ao(2),ao(3),ao(4),oper,RegularSpec,ContractedInttype,0,SETTING,LUPRI,LUERR)
+setting%scheme%doMPI = SavedoMPI
+IF(associated(setting%output%postprocess))THEN
+   call mem_dealloc(setting%output%postprocess)
+ENDIF
+setting%output%DECPACKED = .FALSE.
+setting%output%FullAlphaCD = .FALSE.
+!back to normal
+setting%scheme%recalcGab = saveRecalcGab
+
+IF(.NOT.FullAux)THEN
+   setting%batchindex(1)=0
+   setting%batchSize(1)=1
+   setting%batchdim(1)=0
+ENDIF
+
+IF(.NOT.FULLRHS)THEN
+   setting%batchindex(3)=0
+   setting%batchindex(4)=0
+   setting%batchSize(3)=1
+   setting%batchSize(4)=1
+   setting%batchdim(3)=0
+   setting%batchdim(4)=0
+   setting%sameFrag=.TRUE.
+ENDIF
+
+setting%sameMol = OLDsameMOLE
+call mem_dealloc(OLDsameMOLE) 
+
+setting%sameBas = OLDsameBAS
+call mem_dealloc(OLDsameBAS) 
+
+!call time_II_operations2(II_GET_3CENTERINT)
+END SUBROUTINE II_GET_3CENTERINT
 
 END MODULE IntegralInterfaceDEC

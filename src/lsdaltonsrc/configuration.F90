@@ -577,7 +577,16 @@ DO
                                  config%decomp%cfg_hessian_nvec = 1
             CASE('.STAB MAXIT'); READ(LUCMD,*) config%decomp%cfg_check_maxit
             CASE('.START');      READ(LUCMD,*) config%opt%cfg_start_guess 
-                                 STARTGUESS = .TRUE.
+               STARTGUESS = .TRUE.
+               if (config%opt%cfg_start_guess=='H1DIAG'.OR.&
+                    & config%opt%cfg_start_guess=='ATOMS'.OR.&
+                    & config%opt%cfg_start_guess=='TRILEVEL') then
+                  !correct keyword starting
+               else
+                  WRITE(config%LUPRI,*) 'Unknown Keyword in starting guess.'
+                  WRITE(config%LUPRI,*) 'Choose: H1DIAG,ATOMS or TRILEVEL'
+                  CALL lsQUIT('Unknown Keyword in starting guess',config%lupri)
+               endif
             CASE('.DENSELEVEL2');
                !Use Dense Matrix type in level 2 of Trilevel
                config%opt%DENSELEVEL2=.TRUE.
@@ -1090,18 +1099,23 @@ subroutine DEC_meaningful_input(config)
      endif
      ! DEC and response do not go together right now...
      ! Except with LoFEx which requires NTOs from **RESPONS
-     if(config%response%tasks%doResponse .and. (.not. DECinfo%do_lofex)) then
-        call lsquit('Error in input: **DEC or **CC cannot be used together with **RESPONS!',-1)
+     if(config%response%tasks%doResponse .and. (.not. DECinfo%CCexci)) then
+        call lsquit('Error in input: **DEC or **CC cannot be used together with **RESPONSE!',-1)
      end if
 
-     ! Check local cc excitation energy input
+     ! Check consistency of lofex input
      if (DECinfo%do_Lofex) then
-        if (.not. config%response%tasks%getNTOs) then
-           call lsquit("*LOFEX requires .NTO under **RESPONSE",config%lupri)
-        end if
-        if (config%decomp%cfg_rsp_nexcit /= DECinfo%ccresp%nexcit) then
-           call lsquit("*LOFEX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
-              & config%lupri)
+        if (DECinfo%lofex%use_ccs) then
+           if (config%response%tasks%doResponse) then
+              write(DECinfo%output,*) "   "
+              write(DECinfo%output,*) "WARNING: Because of .USE_CCS keyword, the SCF response&
+                 & calculation will be ignored by LoFEx" 
+           end if
+        else 
+           if (config%decomp%cfg_rsp_nexcit /= DECinfo%ccresp%nexcit) then
+              call lsquit("*LOFEX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
+                 & config%lupri)
+           end if
         end if
      end if
 
@@ -1147,7 +1161,10 @@ subroutine DEC_meaningful_input(config)
      OrbLocCheck: if( (.not. config%decomp%cfg_mlo) .or. (.not. config%decomp%cfg_lcv) &
           &  .or. (.not. config%decomp%cfg_lcm) ) then
         !Either .LCM or .PSM/.PFM/... keyword was not used 
-        IF(.NOT.DECinfo%use_canonical)THEN
+        !IF(DECinfo%use_canonical.or.DECinfo%do_lofex)THEN
+        IF(DECinfo%use_canonical)THEN
+           !No reason to Localize when Using canonical Orbitals or lofex
+        else
            ! Turn on LCM scheme
            IF(.NOT.config%decomp%cfg_lcv)THEN
               WRITE(config%lupri,'(4X,A)')'Warning **DEC and **CC enforces the use of the .LCM keyword'
@@ -1169,8 +1186,6 @@ subroutine DEC_meaningful_input(config)
               !orbital localization already turned on by keywords.
               !Use user specified input!
            ENDIF
-        else
-           !No reason to Localize when Using canonical Orbitals
         endif
         ! For the release we only include DEC-MP2, DEC-RI-MP2 ???
 !        NotAcceptedModel = DECinfo%ccmodel/=MODEL_MP2 .AND. DECinfo%ccmodel/=MODEL_RIMP2
@@ -2305,8 +2320,8 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                 exit
              end if
              select case(word)
-             case('.NOSAVE')
-                config%response%NTOinput%nosave = .true.
+             case('.STORE')
+                config%response%NTOinput%store = .true.
              case('.PRINT')
                 read(LUCMD,*) config%response%NTOinput%PL
              case('.PLT')

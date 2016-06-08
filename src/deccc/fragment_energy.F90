@@ -13,8 +13,13 @@ module fragment_energy_module
   use rpa_module
   use tensor_interface_module
   use background_buffer_module
+  use files
 #ifdef VAR_MPI
   use infpar_module
+  use lsmpi_param
+  use lsparameters
+  use lsmpi_Bcast
+  use decmpi_module
 #endif
 
   ! DEC DEPENDENCIES (within deccc directory)
@@ -39,10 +44,11 @@ module fragment_energy_module
   use ccsdpt_module, only:ccsdpt_driver,ccsdpt_energy_e5_frag,&
          & ccsdpt_energy_e5_pair, ccsdpt_decnp_e5_frag
   use dec_tools_module, only: GetSortedList
+  use lofex_tools
 
 public :: optimize_atomic_fragment, pair_driver_singles, atomic_driver, &
         & pair_driver, atomic_driver_advanced, plot_pair_energies, &
-        & lofex_fragment_driver
+        & lofex_fragment_driver,lofex_fragment_driver_mpi
 private
 
 contains
@@ -168,12 +174,17 @@ contains
     !> ccsdpt arrays
     type(tensor) :: ccsdpt_t2, ccsdpt_t2occ, ccsdpt_t2virt
     type(tensor) :: m2,m2occ,m2virt
+    type(tensor) :: t1full, t2full, VOVOfull
+     integer :: funit,ncorefull,nvalfull,nvirtfull,ierr
 
     real(realk) :: tcpu, twall,debugenergy,EnergyF12Ccoupling,TS2,TE2
     ! timings are allocated and deallocated behind the curtains
     real(realk),pointer :: times_ccsd(:), times_pt(:), h(:), t2p(:,:,:,:), t1p(:,:)
-    logical :: print_frags,abc,pair,get_mp2, use_bg
+    logical :: print_frags,abc,pair,get_mp2, use_bg,CalculateEnergy,DecTimeEvalCCSD
     integer :: a,b,i,j,k,l, ccmodel, nvA,noA,nvE,noE
+
+    integer :: ax, bx,ix, jx
+
 !    FORCEPRINT = .TRUE.
     CALL LSTIMER('START',TS2,TE2,DECinfo%output)!FORCEPRINT)
 
@@ -298,11 +309,23 @@ contains
              IF(DECinfo%F12Ccoupling.AND.(MyFragment%isopt.or.DECinfo%F12fragopt))THEN
                 !Only calculate F12 C (C*C) coupling if requested and for optimized fragment 
                 call RIMP2F12_Ccoupling_Energy(MyFragment,EnergyF12Ccoupling, Fragment1, Fragment2)
+
+                if(DECinfo%F12debug) then
+                   WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(pf,CCoupling) = ',EnergyF12Ccoupling
+                   WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(pf,CCoupling) = ',EnergyF12Ccoupling
+                endif
+
              end if
           else
              IF(DECinfo%F12Ccoupling.AND.(MyFragment%isopt.or.DECinfo%F12fragopt))THEN
                 !Only calculate F12 C (C*C) coupling if requested and for optimized fragment 
                 call RIMP2F12_Ccoupling_Energy(MyFragment,EnergyF12Ccoupling)
+
+                if(DECinfo%F12debug) then
+                   WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(sf,CCoupling) = ',EnergyF12Ccoupling
+                   WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(sf,CCoupling) = ',EnergyF12Ccoupling
+                endif
+
              end if
           end if
 
@@ -325,6 +348,15 @@ contains
           end if
        end if RIMP2F12
 
+    case(MODEL_SOSRIMP2) ! RIMP2 calculation
+
+       if(pair) then
+          call BuildRIMP2DoPair(Fragment1,Fragment2,MyFragment)
+       endif
+
+       ! calculate also RIMP2 integrals
+       call SOSRIMP2_energy(MyFragment)
+
     case(MODEL_LSTHCRIMP2) ! LSTHCRIMP2 calculation
 
        call lsquit('LSTHCRIMP2_integrals_and_amplitudes not implemented',-1)
@@ -341,7 +373,7 @@ contains
        ! *******************************************************
        ! Here all output indices in t1,t2, and VOVO are AOS indices.
        ! calculate also MP2 density integrals
-       if(DECinfo%first_order.or.DECinfo%CCSDmultipliers) then  
+       if(DECinfo%first_order.or.DECinfo%CCmultipliers) then  
           call fragment_ccsolver(MyFragment,t1,t2,VOVO,m1=m1,m2=m2)
           !extract the indices here for later use in CCSD first order properties
           !note: the t2occp and t2virtp are the t2 without further addmixture of t1!
@@ -350,7 +382,9 @@ contains
           call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
              &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2occp,tensor_virtEOS=t2virtp)
        else
-          call fragment_ccsolver(MyFragment,t1,t2,VOVO)
+
+             call fragment_ccsolver(MyFragment,t1,t2,VOVO)
+
           if (get_mp2) then
              call mp2_solver(MyFragment,VOVO,t2MP2,.true.)
           end if
@@ -379,6 +413,7 @@ contains
        end if
 
        ! CCSD-F12 Code
+
        CCSDF12: if(DECinfo%F12) then
 
 
@@ -395,23 +430,24 @@ contains
              if(MyFragment%isopt) then
                 call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
              end if
+
           else
              ! Calculate F12 only for optimized fragment or if it has been requested by input
              if(MyFragment%isopt .or. DECinfo%F12fragopt) then
                 call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
              end if
-          end if
+
+          endif
 
           call tensor_free(t2_occEOS)
 
-       endif CCSDF12
+       end if CCSDF12
 
        ! Calculate combined single+doubles amplitudes
        ! ********************************************
        ! u(a,i,b,j) = t2(a,i,b,j) + t1(a,i)*t1(b,j)          
        call get_combined_SingleDouble_amplitudes(t1,t2,u)
-
-
+     
        if (DECinfo%DECNP) then
           ! Extract EOS indices for amplitudes and integrals
           ! ************************************************
@@ -422,15 +458,17 @@ contains
              &MyFragment%idxo,MyFragment%idxu,VOVOocc,VOVOvirt,decnp=.true.)
 
        else
+
+       
           ! Extract EOS indices for amplitudes and integrals
           ! ************************************************
           ! Note, t2occ and t2virt also contain singles contributions
           call tensor_extract_eos_indices(u,MyFragment%noccEOS,MyFragment%nvirtEOS,&
              &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2occ,tensor_virtEOS=t2virt)
+          
           call tensor_extract_eos_indices(VOVO,MyFragment%noccEOS,MyFragment%nvirtEOS,&
-             &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=VOVOocc, &
+             & MyFragment%idxo,MyFragment%idxu,tensor_occEOS=VOVOocc, &
              & tensor_virtEOS=VOVOvirt)
-
           ! Extract also EOS indices from MP2 amplitudes:
           if (get_mp2) then
              call tensor_extract_eos_indices(t2MP2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
@@ -439,7 +477,6 @@ contains
           end if
            
        end if
-
        ! free stuff
        ! **********
        call tensor_free(u)
@@ -456,97 +493,111 @@ contains
 
     end select WhichCCmodel
 
+    !Deactivate the calculation of energy from amplitudes and integrals
+    !if the energy have already been calculated
+    CalculateEnergy = .TRUE.
+    IF(MyFragment%ccmodel.EQ.MODEL_SOSRIMP2)CalculateEnergy = .FALSE.
+    IF(DECinfo%DECenergyOnly)CalculateEnergy = .FALSE.
 
-    ! Calcuate atomic or pair fragment energy
-    ! ***************************************
 
-    ! MODIFY FOR NEW MODEL!
-    ! Two possible situations:
-    ! (1) Your new model fits into the standard CC energy expression (this includes MP2). 
-    !     Things should work out of the box by calling get_atomic_fragment_energy or
-    !     get_pair_fragment_energy below.
-    ! (2) Your model does NOT fit into the standard CC energy expression.
-    !     In this case you need to make new atomic/pair fragment energy subroutines and call it from
-    !     here instead of calling get_atomic_fragment_energy and get_pair_fragment_energy.
-    !
-    ! For frozen core and first order properties we need to remove core indices from VOVOvirt, 
-    ! since they, "rather incoveniently", are required for the gradient but not for the energy
-    if(DECinfo%frozencore .and. DECinfo%first_order .and. (.not. DECinfo%unrelaxed)) then
-     
-       call remove_core_orbitals_from_last_index(MyFragment,VOVOvirt,VOVOvirtTMP)
-       if(pair) then
-          ! Pair fragment
-          call get_pair_fragment_energy(VOVOocc,VOVOvirtTMP,t2occ,t2virt,&
-               & Fragment1, Fragment2, MyFragment)
+    IF(CalculateEnergy)THEN
+       !In case of DECinfo%DECenergyOnly = .TRUE. then 
+       !the energy have been calculated already whithout the explicit 
+       !construction of the integrals and amplitudes so this energy
+       !evaluation is bypassed
+
+
+       ! Calcuate atomic or pair fragment energy
+       ! ***************************************
+       
+       ! MODIFY FOR NEW MODEL!
+       ! Two possible situations:
+       ! (1) Your new model fits into the standard CC energy expression (this includes MP2). 
+       !     Things should work out of the box by calling get_atomic_fragment_energy or
+       !     get_pair_fragment_energy below.
+       ! (2) Your model does NOT fit into the standard CC energy expression.
+       !     In this case you need to make new atomic/pair fragment energy subroutines and call it from
+       !     here instead of calling get_atomic_fragment_energy and get_pair_fragment_energy.
+       !
+       ! For frozen core and first order properties we need to remove core indices from VOVOvirt, 
+       ! since they, "rather incoveniently", are required for the gradient but not for the energy
+       if(DECinfo%frozencore .and. DECinfo%first_order .and. (.not. DECinfo%unrelaxed)) then
+          
+          call remove_core_orbitals_from_last_index(MyFragment,VOVOvirt,VOVOvirtTMP)
+          if(pair) then
+             ! Pair fragment
+             call get_pair_fragment_energy(VOVOocc,VOVOvirtTMP,t2occ,t2virt,&
+                  & Fragment1, Fragment2, MyFragment)
              
-          !For sosex contribution, as the residual
-          !is the same for sosex and drpa
-          !the energies can be calculated in one step
-          if(MyFragment%ccmodel == MODEL_RPA) then
-            call get_pair_fragment_energy(VOVOocc,VOVOvirtTMP,t2occ,t2virt,&
-              & Fragment1, Fragment2, MyFragment,.true.)
-          endif
-       else
-          ! Atomic fragment
-          if (get_mp2) then
-             ccmodel = MyFragment%ccmodel
-             MyFragment%ccmodel = MODEL_MP2
-             call get_atomic_fragment_energy(VOVOocc,VOVOvirt,t2MP2o,t2MP2v,MyFragment)
-             call tensor_free(t2MP2o)
-             call tensor_free(t2MP2v)
-             MyFragment%ccmodel = ccmodel
+             !For sosex contribution, as the residual
+             !is the same for sosex and drpa
+             !the energies can be calculated in one step
+             if(MyFragment%ccmodel == MODEL_RPA) then
+                call get_pair_fragment_energy(VOVOocc,VOVOvirtTMP,t2occ,t2virt,&
+                     & Fragment1, Fragment2, MyFragment,.true.)
+             endif
+          else
+             ! Atomic fragment
+             if (get_mp2) then
+                ccmodel = MyFragment%ccmodel
+                MyFragment%ccmodel = MODEL_MP2
+                call get_atomic_fragment_energy(VOVOocc,VOVOvirt,t2MP2o,t2MP2v,MyFragment)
+                call tensor_free(t2MP2o)
+                call tensor_free(t2MP2v)
+                MyFragment%ccmodel = ccmodel
+             end if
+             call get_atomic_fragment_energy(VOVOocc,VOVOvirtTMP,t2occ,t2virt,MyFragment)
+             !For sosex contribution, as the residual
+             !is the same for sosex and drpa
+             !the energies can be calculated in one step
+             if(MyFragment%ccmodel == MODEL_RPA) then
+                call get_atomic_fragment_energy(VOVOocc,VOVOvirtTMP,t2occ,&
+                     & t2virt,MyFragment,doSOS=.true.)
+             endif
           end if
-          call get_atomic_fragment_energy(VOVOocc,VOVOvirtTMP,t2occ,t2virt,MyFragment)
-          !For sosex contribution, as the residual
-          !is the same for sosex and drpa
-          !the energies can be calculated in one step
-          if(MyFragment%ccmodel == MODEL_RPA) then
-            call get_atomic_fragment_energy(VOVOocc,VOVOvirtTMP,t2occ,&
-               & t2virt,MyFragment,doSOS=.true.)
-          endif
-       end if
-       call tensor_free(VOVOvirtTMP)
-     
-    else if (DECinfo%DECNP) then
-
-       ! Pair and fragment energy contributions are calculated together
-       ! **************************************************************
-       call  get_decnp_fragment_energy(MyFragment,VOVOocc,VOVOvirt,t2occ,t2virt)
-
-    else ! use VOVOvirt as it is -- MOST COMMON CASE
-     
-       if(pair) then
-          ! Pair fragment
-          call get_pair_fragment_energy(VOVOocc,VOVOvirt,t2occ,t2virt,&
-               & Fragment1, Fragment2, MyFragment)
-          !For sosex contribution, as the residual
-          !is the same for sosex and drpa
-          !the energies can be calculated in one step
-          if(MyFragment%ccmodel == MODEL_RPA) then
+          call tensor_free(VOVOvirtTMP)
+          
+       else if (DECinfo%DECNP) then
+          
+          ! Pair and fragment energy contributions are calculated together
+          ! **************************************************************
+          call  get_decnp_fragment_energy(MyFragment,VOVOocc,VOVOvirt,t2occ,t2virt)
+          
+       else ! use VOVOvirt as it is -- MOST COMMON CASE
+          
+          if(pair) then
+             ! Pair fragment
              call get_pair_fragment_energy(VOVOocc,VOVOvirt,t2occ,t2virt,&
-               & Fragment1, Fragment2, MyFragment,.true.)
-          endif
-       else
-          ! Atomic fragment
-          if (get_mp2) then
-             ccmodel = MyFragment%ccmodel
-             MyFragment%ccmodel = MODEL_MP2
-             call get_atomic_fragment_energy(VOVOocc,VOVOvirt,t2MP2o,t2MP2v,MyFragment)
-             call tensor_free(t2MP2o)
-             call tensor_free(t2MP2v)
-             MyFragment%ccmodel = ccmodel
+                  & Fragment1, Fragment2, MyFragment)
+             !For sosex contribution, as the residual
+             !is the same for sosex and drpa
+             !the energies can be calculated in one step
+             if(MyFragment%ccmodel == MODEL_RPA) then
+                call get_pair_fragment_energy(VOVOocc,VOVOvirt,t2occ,t2virt,&
+                     & Fragment1, Fragment2, MyFragment,.true.)
+             endif
+          else
+             ! Atomic fragment
+             if (get_mp2) then
+                ccmodel = MyFragment%ccmodel
+                MyFragment%ccmodel = MODEL_MP2
+                call get_atomic_fragment_energy(VOVOocc,VOVOvirt,t2MP2o,t2MP2v,MyFragment)
+                call tensor_free(t2MP2o)
+                call tensor_free(t2MP2v)
+                MyFragment%ccmodel = ccmodel
+             end if
+             call get_atomic_fragment_energy(VOVOocc,VOVOvirt,t2occ,t2virt,MyFragment)
+             !For sosex contribution, as the residual
+             !is the same for sosex and drpa
+             !the energies can be calculated in one step
+             if(MyFragment%ccmodel == MODEL_RPA) then
+                call get_atomic_fragment_energy(VOVOocc,VOVOvirt,&
+                     & t2occ,t2virt,MyFragment,doSOS=.true.)
+             endif
           end if
-          call get_atomic_fragment_energy(VOVOocc,VOVOvirt,t2occ,t2virt,MyFragment)
-          !For sosex contribution, as the residual
-          !is the same for sosex and drpa
-          !the energies can be calculated in one step
-          if(MyFragment%ccmodel == MODEL_RPA) then
-             call get_atomic_fragment_energy(VOVOocc,VOVOvirt,&
-                & t2occ,t2virt,MyFragment,doSOS=.true.)
-          endif
+          
        end if
-     
-    end if
+    ENDIF
 
     IF(DECinfo%F12Ccoupling)THEN
        Call AddF12CcouplingCorrection(MyFragment,EnergyF12Ccoupling)
@@ -557,76 +608,84 @@ contains
        WRITE(DECinfo%output,*) "Memstats before F12 fragment_energy calculation"  
        call stats_globalmem(DECinfo%output)
     end if
-
-
-    ! MODIFY FOR NEW CORRECTION!
-    ! If you implement a new correction (e.g. F12) please insert call to subroutine either here
-    ! or above below the respective models.
-    ! The energy correction should be stored in myfragment%energies(?),
-    ! see dec_readme file and FRAGMODEL_* definitions in dec_typedef.F90.
-
-
-    call LSTIMER('SINGLE L.ENERGY',tcpu,twall,DECinfo%output)
-
-    ! First order properties
-    ! **********************
-    if(DECinfo%first_order) then
-       if(DECinfo%ccmodel == MODEL_CCSD)then
-         if(pair) then
-           ! Pair fragment
-           !call pair_calculate_CCSDgradient_driver&
-           !                  &(Fragment1,Fragment2,MyFragment,t2occp,t2virtp,m2occ,m2virt,m1,&
-           !                            &VOOO,VOVV,VOVOocc,VOVOvirt,grad)
-           !call tensor_free(m2occ)
-           !call tensor_free(m2virt) 
-           
-         else
-           ! Atomic fragment
-           !call single_calculate_CCSDgradient_driver&
-           !                  &(MyFragment,t2occp,t2virtp,m2occ,m2virt,m1,&
-           !                            &VOOO,VOVV,VOVOocc,VOVOvirt,grad)
-           !call tensor_free(m2occ)
-           !call tensor_free(m2virt)
-         endif
-       endif
-       if(DECinfo%ccmodel == MODEL_MP2.OR.DECinfo%ccmodel == MODEL_RIMP2)then
-          if(pair) then
-             ! Pair fragment
-             call pair_calculate_mp2gradient_driver(Fragment1,Fragment2,MyFragment,&
-                  & t2occ,t2virt,VOOO,VOVV,VOVOocc,VOVOvirt,grad)
-          else
-             ! Atomic fragment
-             call single_calculate_mp2gradient_driver(MyFragment,t2occ,t2virt,VOOO,&
-                  & VOVV,VOVOocc,VOVOvirt,grad)
+       
+    IF(CalculateEnergy)THEN
+       ! MODIFY FOR NEW CORRECTION!
+       ! If you implement a new correction (e.g. F12) please insert call to subroutine either here
+       ! or above below the respective models.
+       ! The energy correction should be stored in myfragment%energies(?),
+       ! see dec_readme file and FRAGMODEL_* definitions in dec_typedef.F90.
+       
+       
+       call LSTIMER('SINGLE L.ENERGY',tcpu,twall,DECinfo%output)
+       
+       ! First order properties
+       ! **********************
+       if(DECinfo%first_order) then
+          if(DECinfo%ccmodel == MODEL_CCSD)then
+             if(pair) then
+                ! Pair fragment
+                !call pair_calculate_CCSDgradient_driver&
+                !                  &(Fragment1,Fragment2,MyFragment,t2occp,t2virtp,m2occ,m2virt,m1,&
+                !                            &VOOO,VOVV,VOVOocc,VOVOvirt,grad)
+                !call tensor_free(m2occ)
+                !call tensor_free(m2virt) 
+                
+             else
+                ! Atomic fragment
+                !call single_calculate_CCSDgradient_driver&
+                !                  &(MyFragment,t2occp,t2virtp,m2occ,m2virt,m1,&
+                !                            &VOOO,VOVV,VOVOocc,VOVOvirt,grad)
+                !call tensor_free(m2occ)
+                !call tensor_free(m2virt)
+             endif
+          endif
+          if(DECinfo%ccmodel == MODEL_MP2.OR.DECinfo%ccmodel == MODEL_RIMP2)then
+             if(pair) then
+                ! Pair fragment
+                call pair_calculate_mp2gradient_driver(Fragment1,Fragment2,MyFragment,&
+                     & t2occ,t2virt,VOOO,VOVV,VOVOocc,VOVOvirt,grad)
+             else
+                ! Atomic fragment
+                call single_calculate_mp2gradient_driver(MyFragment,t2occ,t2virt,VOOO,&
+                     & VOVV,VOVOocc,VOVOvirt,grad)
+             endif
+!             if(.not. DECinfo%unrelaxed) then
+!                call tensor_free(VOOO)
+!                call tensor_free(VOVV)
+!             end if
           end if
-!          if(.not. DECinfo%unrelaxed) then
-!             call tensor_free(VOOO)
-!             call tensor_free(VOVV)
-!          end if
        end if
-    end if
+    ENDIF !CalculateEnergy
     !
-    if(MyFragment%ccmodel /= MODEL_MP2.AND.MyFragment%ccmodel /= MODEL_RIMP2)then
+    !MODIFY FOR NEW METHOD
+    DecTimeEvalCCSD=.TRUE.
+    IF(MyFragment%ccmodel .EQ. MODEL_MP2)DecTimeEvalCCSD=.FALSE.
+    IF(MyFragment%ccmodel .EQ. MODEL_RIMP2)DecTimeEvalCCSD=.FALSE.
+    IF(MyFragment%ccmodel .EQ. MODEL_SOSRIMP2)DecTimeEvalCCSD=.FALSE.
+    if(DecTimeEvalCCSD)then
        call dec_time_evaluate_efficiency_frag(MyFragment,times_ccsd,MODEL_CCSD,'CCSD part')
     endif
     if(MyFragment%ccmodel == MODEL_CCSDpT)then
        call dec_time_evaluate_efficiency_frag(MyFragment,times_pt,MODEL_CCSDpT,'(T)  part')
     endif
+    
+    IF(CalculateEnergy)THEN
+       ! Free remaining arrays
+       call tensor_free(VOVOocc)
+       call tensor_free(t2occ)
+       call tensor_free(VOVOvirt)
+       call tensor_free(t2virt)
 
-    ! Free remaining arrays
-    call tensor_free(VOVOocc)
-    call tensor_free(t2occ)
-    call tensor_free(VOVOvirt)
-    call tensor_free(t2virt)
-
-    if(DECinfo%first_order) then
-       if(DECinfo%ccmodel == MODEL_MP2.OR.DECinfo%ccmodel == MODEL_RIMP2)then
-          if(.not. DECinfo%unrelaxed) then
-             call tensor_free(VOOO)
-             call tensor_free(VOVV)
+       if(DECinfo%first_order) then
+          if(DECinfo%ccmodel == MODEL_MP2.OR.DECinfo%ccmodel == MODEL_RIMP2)then
+             if(.not. DECinfo%unrelaxed) then
+                call tensor_free(VOOO)
+                call tensor_free(VOVV)
+             end if
           end if
        end if
-    end if
+    ENDIF
 
     !print *,"s1",VOVOocc%initialized,associated(VOVOocc%elm1)
     !print *,"s2",VOVOvirt%initialized,associated(VOVOvirt%elm1)
@@ -778,7 +837,7 @@ end subroutine AddF12CcouplingCorrection
 
     real(realk) :: tcpu1, twall1, tcpu2,twall2, tcpu,twall
     real(realk) :: Eocc,lag_occ,Evirt,lag_virt,tmp,multaibj
-    real(realk) :: prefac_coul,prefac_k
+    real(realk) :: prefac_coul,prefac_k,EoccCOS,EoccCSS,tmpJ,tmpK
     real(realk),pointer :: occ_tmp(:),virt_tmp(:)
     real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:), h(:)
     logical ::  something_wrong,SOS,PerformLag! ,doOccPart, doVirtPart
@@ -827,6 +886,8 @@ end subroutine AddF12CcouplingCorrection
     lag_occ  = 0E0_realk
     Evirt    = 0E0_realk
     lag_virt = 0E0_realk
+    EoccCOS  = 0E0_realk !opposite-spin component energy contribution
+    EoccCSS  = 0E0_realk !same-spin component energy contribution
     SOS = .false.
     if(present(doSOS)) SOS = doSOS
 
@@ -926,9 +987,9 @@ end subroutine AddF12CcouplingCorrection
     f => MyFragment%qqfock
 
     call mem_TurnONThread_Memory()
-    !$OMP PARALLEL DEFAULT(none) PRIVATE(multaibj,tmp,j,b,i,a,c,virt_tmp) &
+    !$OMP PARALLEL DEFAULT(none) PRIVATE(multaibj,tmp,tmpJ,tmpK,j,b,i,a,c,virt_tmp) &
     !$OMP SHARED(t,g,f,nvirtAOS,noccEOS,prefac_coul,prefac_k,myfragment, &
-    !$OMP PerformLag) REDUCTION(+:Eocc,lag_occ)
+    !$OMP PerformLag) REDUCTION(+:Eocc,lag_occ,EoccCOS,EoccCSS)
     call init_threadmemvar()
 
     ! Contributions from each individual virtual orbital
@@ -946,10 +1007,13 @@ end subroutine AddF12CcouplingCorrection
                 ! --------------
 
                 ! Energy contribution for orbitals (j,b,i,a)
-                tmp = t(a,i,b,j)*(prefac_coul*g(a,i,b,j) -prefac_k*g(b,i,a,j))
+                tmpJ =  t(a,i,b,j)*prefac_coul*g(a,i,b,j)
+                tmpK = -t(a,i,b,j)*prefac_k*g(b,i,a,j)
+                tmp = tmpJ + tmpK
                 ! Update total atomic fragment energy contribution 1
                 Eocc = Eocc + tmp
-
+                EoccCOS = EoccCOS + tmpJ
+                EoccCSS = EoccCSS + tmpK
                 ! Update contribution from orbital a
                 virt_tmp(a) = virt_tmp(a) + abs(tmp)
                 ! Update contribution from orbital b (only if different from a to avoid double counting)
@@ -1104,6 +1168,8 @@ end subroutine AddF12CcouplingCorrection
     elseif(MyFragment%ccmodel==MODEL_RIMP2) then
        MyFragment%energies(FRAGMODEL_LAGRIMP2) = Eocc + lag_occ + Evirt + lag_virt
     end if
+    MyFragment%energies(FRAGMODEL_COS) = EoccCOS
+    MyFragment%energies(FRAGMODEL_CSS) = EoccCSS
 
     ! Put occupied (Eocc) and virtual (Evirt) scheme energies into fragment energies array
     call put_fragment_energy_contribs_wrapper(Eocc,Evirt,MyFragment,SOS)
@@ -1284,11 +1350,10 @@ end subroutine AddF12CcouplingCorrection
              do a=1,nvirtAOS
 
                 ! Energy contribution for orbitals (j,b,i,a)
-                tmp = 2.0E0_realk*t(a,i,b,j)*(prefac_coul*g(a,i,b,j) - prefac_k*g(b,i,a,j))
-
+                tmp = 2.0E0_realk*t(a,i,b,j)*(prefac_coul*g(a,i,b,j)-prefac_k*g(b,i,a,j))
                 ! Update total atomic fragment energy contribution 1
                 Eocc = Eocc + tmp
-
+   
                 ! Update contribution from orbital a
                 virt_tmp(a) = virt_tmp(a) + abs(tmp)
                 ! Update contribution from orbital b (only if different from a to avoid double counting)
@@ -1387,7 +1452,6 @@ end subroutine AddF12CcouplingCorrection
 
   end subroutine get_single_fragment_pT4_energy
 
-
   !> Purpose: Contract amplitudes and integrals to calculate DECNP fragment 
   !           occupied and virtual energy:
   !
@@ -1413,7 +1477,7 @@ end subroutine AddF12CcouplingCorrection
      real(realk), pointer :: t(:,:,:,:), g(:,:,:,:), h(:)
 
      real(realk) :: tcpu1, twall1, tcpu2,twall2, tcpu,twall
-     real(realk) :: Eocc, Evirt
+     real(realk) :: Eocc, Evirt,EoccCOS,EoccCSS,tmpJ,tmpK
      real(realk) :: prefac_coul, prefac_k, tmp
      logical ::  something_wrong, dopT
      integer :: noccEOS, nvirtEOS, noccAOS, nvirtAOS
@@ -1447,6 +1511,8 @@ end subroutine AddF12CcouplingCorrection
      nvirtAOS = MyFragment%nvirtAOS
      Eocc     = 0E0_realk
      Evirt    = 0E0_realk
+     EoccCOS  = 0E0_realk
+     EoccCSS  = 0E0_realk
 
      ! Just in case, zero individual orbital contributions for fragment
      MyFragment%OccContribs=0E0_realk
@@ -1538,9 +1604,9 @@ end subroutine AddF12CcouplingCorrection
      g(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccAOS) => h
 
      call mem_TurnONThread_Memory()
-     !$OMP PARALLEL DEFAULT(none) PRIVATE(tmp,j,b,i,a,virt_tmp) &
+     !$OMP PARALLEL DEFAULT(none) PRIVATE(tmp,tmpJ,tmpK,j,b,i,a,virt_tmp) &
      !$OMP SHARED(t,g,noccAOS,nvirtAOS,noccEOS,prefac_coul,prefac_k,myfragment) &
-     !$OMP REDUCTION(+:Eocc)
+     !$OMP REDUCTION(+:Eocc,EoccCOS,EoccCSS)
      call init_threadmemvar()
      ! Contributions from each individual virtual orbital
      call mem_alloc(virt_tmp,nvirtAOS,'DECNPFE:virt_tmp')
@@ -1559,11 +1625,15 @@ end subroutine AddF12CcouplingCorrection
                  ! --------------
       
                  ! Energy contribution for orbitals (j,b,i,a)
-                 tmp = t(a,i,b,j)*(prefac_coul*g(a,i,b,j) -prefac_k*g(b,i,a,j))
+                 tmpJ = t(a,i,b,j)*prefac_coul*g(a,i,b,j)
+                 tmpK = -t(a,i,b,j)*prefac_k*g(b,i,a,j)
+                 tmp = tmpJ + tmpK 
       
                  ! Update total atomic fragment energy contribution 1
                  Eocc = Eocc + tmp
-      
+                 EoccCOS = EoccCOS + tmpJ
+                 EoccCSS = EoccCSS + tmpK
+
                  ! Update contribution from orbital a
                  virt_tmp(a) = virt_tmp(a) + tmp
                  ! Update contribution from orbital b (only if different from a to avoid double counting)
@@ -1663,6 +1733,8 @@ end subroutine AddF12CcouplingCorrection
         call put_fragment_energy_contribs_wrapper(Eocc,Evirt,MyFragment)
      end if
 
+     MyFragment%energies(FRAGMODEL_COS) = EoccCOS
+     MyFragment%energies(FRAGMODEL_CSS) = EoccCSS
 
      ! Print out contributions
      ! ***********************
@@ -1808,7 +1880,7 @@ end subroutine AddF12CcouplingCorrection
 
      real(realk) :: tcpu,twall,tcpu1,tcpu2,twall1,twall2
      real(realk) :: pairdist,tmp,multaibj,prefac_coul,prefac_k
-     real(realk) :: Eocc,lag_occ,Evirt,lag_virt
+     real(realk) :: Eocc,lag_occ,Evirt,lag_virt,EoccCOS,EoccCSS,tmpJ,tmpK
      real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:),Amat(:,:), h(:)
      logical,pointer :: dopair_occ(:,:), dopair_virt(:,:)
      logical :: something_wrong, do_non_pdm,SOS,PerformLag
@@ -1851,6 +1923,8 @@ end subroutine AddF12CcouplingCorrection
      noccAOS  = PairFragment%noccAOS
      nvirtAOS = PairFragment%nvirtAOS
      Eocc     = 0E0_realk
+     EoccCOS  = 0E0_realk
+     EoccCSS  = 0E0_realk
      lag_occ  = 0E0_realk
      Evirt    = 0E0_realk
      lag_virt = 0E0_realk
@@ -1977,9 +2051,9 @@ end subroutine AddF12CcouplingCorrection
            f => PairFragment%qqfock
 
            call mem_TurnONThread_Memory()
-           !$OMP PARALLEL DEFAULT(none) PRIVATE(multaibj,tmp,j,b,i,a,c,Amat) &
+           !$OMP PARALLEL DEFAULT(none) PRIVATE(multaibj,tmp,tmpJ,tmpK,j,b,i,a,c,Amat) &
            !$OMP SHARED(t,g,f,nvirtAOS,noccEOS,prefac_coul,prefac_k,pairfragment, &
-           !$OMP PerformLag,dopair_occ) REDUCTION(+:Eocc,lag_occ)
+           !$OMP PerformLag,dopair_occ) REDUCTION(+:Eocc,EoccCOS,EoccCSS,lag_occ)
            call init_threadmemvar()
            call mem_alloc(Amat,nvirtAOS,nvirtAOS,'GPFE:Amat')
 
@@ -1995,11 +2069,17 @@ end subroutine AddF12CcouplingCorrection
                           end do
                        end do
                        ! Update pair interaction energy contribution 1
+                       tmpJ = 0.0E0_realk
+                       tmpK = 0.0E0_realk
                        do b=1,nvirtAOS
                           do a=1,nvirtAOS
-                             Eocc = Eocc + t(a,i,b,j)*(prefac_coul*Amat(a,b)-prefac_k*Amat(b,a))
+                             tmpJ = tmpJ + t(a,i,b,j)*Amat(a,b)
+                             tmpK = tmpK + t(a,i,b,j)*Amat(b,a)
                           enddo
                        enddo
+                       Eocc = Eocc + prefac_coul*tmpJ - prefac_k*tmpK
+                       EoccCOS = EoccCOS + prefac_coul*tmpJ
+                       EoccCSS = EoccCSS - prefac_k*tmpK
                        ! Multiplier (multiplied by one half)
                        do b=1,nvirtAOS
                           do a=1,nvirtAOS
@@ -2033,11 +2113,17 @@ end subroutine AddF12CcouplingCorrection
                           end do
                        end do
                        ! Update pair interaction energy contribution 1
+                       tmpJ = 0.0E0_realk
+                       tmpK = 0.0E0_realk
                        do b=1,nvirtAOS
                           do a=1,nvirtAOS
-                             Eocc = Eocc + t(a,i,b,j)*(prefac_coul*Amat(a,b)-prefac_k*Amat(b,a))
+                             tmpJ = tmpJ + t(a,i,b,j)*Amat(a,b)
+                             tmpK = tmpK + t(a,i,b,j)*Amat(b,a)
                           enddo
                        enddo
+                       Eocc = Eocc + prefac_coul*tmpJ - prefac_k*tmpK
+                       EoccCOS = EoccCOS + prefac_coul*tmpJ
+                       EoccCSS = EoccCSS - prefac_k*tmpK
                     end if
                  end do
               end do
@@ -2133,7 +2219,8 @@ end subroutine AddF12CcouplingCorrection
      elseif(PairFragment%ccmodel==MODEL_RIMP2) then
         PairFragment%energies(FRAGMODEL_LAGRIMP2) = Eocc + lag_occ + Evirt + lag_virt
      end if
-
+     PairFragment%energies(FRAGMODEL_COS) = EoccCOS
+     PairFragment%energies(FRAGMODEL_CSS) = EoccCSS
      ! Put occupied (Eocc) and virtual (Evirt) scheme energies into fragment energies array
      call put_fragment_energy_contribs_wrapper(Eocc,Evirt,PairFragment,SOS)
      call mem_dealloc(dopair_occ)
@@ -4242,6 +4329,9 @@ end subroutine AddF12CcouplingCorrection
        else
           Eocc = energies(FRAGMODEL_OCCRIMP2)
        endif
+    case(MODEL_SOSRIMP2)
+       ! SOS-RI-MP2
+       Eocc = energies(FRAGMODEL_OCCSOSRIMP2)
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
        Eocc = energies(FRAGMODEL_OCCLSTHCRIMP2)
@@ -4292,6 +4382,9 @@ end subroutine AddF12CcouplingCorrection
     case(MODEL_RIMP2)
        ! RI-MP2
        Evirt = energies(FRAGMODEL_VIRTRIMP2)
+    case(MODEL_SOSRIMP2)
+       ! SOS-RI-MP2
+       Evirt = energies(FRAGMODEL_VIRTSOSRIMP2)
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
        Evirt = energies(FRAGMODEL_VIRTLSTHCRIMP2)
@@ -4343,6 +4436,9 @@ end subroutine AddF12CcouplingCorrection
     case(MODEL_RIMP2)
        ! RI-MP2
        Elag = energies(FRAGMODEL_LAGRIMP2)
+    case(MODEL_SOSRIMP2)
+       ! SOS-RI-MP2
+       Elag = energies(FRAGMODEL_OCCSOSRIMP2)
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
        Elag = energies(FRAGMODEL_LAGLSTHCRIMP2)
@@ -4466,6 +4562,10 @@ end subroutine AddF12CcouplingCorrection
        ! RI-MP2
        energies(FRAGMODEL_OCCRIMP2) = Eocc     ! occupied
        energies(FRAGMODEL_VIRTRIMP2) = Evirt   ! virtual
+    case(MODEL_SOSRIMP2)
+       ! SOS-RI-MP2
+       energies(FRAGMODEL_OCCSOSRIMP2) = Eocc     ! occupied
+       energies(FRAGMODEL_VIRTSOSRIMP2) = Evirt   ! virtual
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
        energies(FRAGMODEL_OCCLSTHCRIMP2) = Eocc     ! occupied
@@ -4480,11 +4580,14 @@ end subroutine AddF12CcouplingCorrection
   end subroutine put_fragment_energy_contribs
 
 
-  !> \brief driver for local coupled cluster excitation energies (LoFEx)
-  !> \author Pablo Baudin
-  !> \date Oct. 2015
-  subroutine lofex_fragment_driver(mymolecule,mylsitem, &
-        & OccOrbitals,virOrbitals)
+  !> \brief:  Driver for local coupled cluster excitation energies (LoFEx)
+  !           Here is were the magic happens. The XOS is initialized
+  !           and optimized until self-consistency of the excitation 
+  !           energy under consideration.
+  !         
+  !> \author: Pablo Baudin
+  !> \date:   Oct. 2015
+  subroutine lofex_fragment_driver(mymolecule,mylsitem,OccOrbitals,virOrbitals)
 
      implicit none
 
@@ -4498,19 +4601,25 @@ end subroutine AddF12CcouplingCorrection
      type(decorbital), intent(inout) :: VirOrbitals(:)
 
      !> local variables
-     integer :: ncor, nfco, nval, nocc, nvir, norb, nnto, central_site
-     integer :: i, j, k, nincl, nto_oidx, nto_vidx
+     real(realk) :: oldx, save_list_thres
+     real(realk), pointer :: priority_list(:)
+     integer :: nato, ncor, nfco, nval, nocc, nvir, norb, nnto, central_site
+     integer :: i, j, k, nincl, nto_oidx, nto_vidx, output, iter, norb_in_xos
      !> Orbital lists
-     integer, pointer :: track_ntos(:), track_nto_occ(:), track_nto_vir(:)
+     integer, pointer :: track_ntos(:)
      !> Logical vectors telling which orbitals to include in the fragment
      logical, pointer :: occ_list(:), vir_list(:)
      !> CC amplitudes and integrals
      type(tensor) :: t1, t2, vovo
      !> Main LoFEx fragment
      type(decfrag) :: fragment
+     logical :: full_mol
+     integer :: funit
+     character(40) :: filename
 
-     !========================
-     ! ORBITAL STRUCTURE:
+
+     !==================================
+     ! STRUCTURE OF MIXED ORBITAL SPACE
      !
      ! Local core orbitals
      ! :
@@ -4520,42 +4629,35 @@ end subroutine AddF12CcouplingCorrection
      ! Virtual NTOs
      ! Local virtual orbtials
      ! :
-     !========================
+     !==================================
+
 
      ! Initialization
-     ! **************
+     ! --------------
+     nato = mymolecule%natoms
      nval = mymolecule%nval
      nvir = mymolecule%nvirt
      norb = mymolecule%nMO
-     nnto = DECinfo%lofex%nNTO_pairs
      ncor = mymolecule%ncore
      nocc = ncor + nval
      nfco = 0
      if (DECinfo%frozencore) nfco = ncor
+     output = DECinfo%output
+     save_list_thres = DECinfo%lofex%list_thres
 
+     call mem_alloc(track_ntos,norb,'lofex_fragment_driver: track_ntos')
+     call mem_alloc(priority_list,norb,'lofex_fragment_driver: priority_list')
      call mem_alloc(occ_list,nocc,'lofex_fragment_driver: occ_list')
      call mem_alloc(vir_list,nvir,'lofex_fragment_driver: vir_list')
+     priority_list = 0.0E0_realk
      occ_list(:) = .false.
      vir_list(:) = .false.
 
-     call mem_alloc(track_nto_occ,nocc,'lofex_fragment_driver: track_nto_occ')
-     call mem_alloc(track_nto_vir,nvir,'lofex_fragment_driver: track_nto_vir')
-     call mem_alloc(track_ntos,norb,'lofex_fragment_driver: track_ntos')
 
-     ! Build list of orbitals to include in fragment
-     ! *********************************************
+     ! Initialized excitation orbitals space (XOS)
+     ! -------------------------------------------
 
-     ! Sanity check: we need at least one pair of NTOs (occ and vir)
-     !               and the number of NTOs needs to be lower min(nval,nvir)
-     if ((nnto < 1) .or. (nnto > min(nval,nvir))) then
-        write(DECinfo%output,*) "ERROR(lofex_fragment_driver): wrong number of NTOs" 
-        write(DECinfo%output,*) " # NTOs = ",nnto 
-        write(DECinfo%output,*) " # Occ = ",nval
-        write(DECinfo%output,*) " # Virt = ",nvir
-        call lsquit("ERROR(lofex_fragment_driver): wrong number of NTOs",DECinfo%output)
-     end if
-
-     ! Set central site to be the one where the first occupied NTO is assigned.
+     ! Set central site to be the one where the occupied NTO is assigned.
      central_site = OccOrbitals(ncor+1)%centralatom
 
      ! By definition we include the EOS orbitals (except frozen core)
@@ -4574,166 +4676,173 @@ end subroutine AddF12CcouplingCorrection
      end do
 
      ! All NTOs also need to be included
-     do i=1,nnto
-        occ_list(ncor+i) = .true.
-        vir_list(i) = .true.
-     end do
+     nto_oidx = ncor + 1
+     nto_vidx = nocc + 1
+     occ_list(nto_oidx) = .true.
+     vir_list(1) = .true.
 
 
-     if (nnto>1) then
-        call lsquit("This version is not made for multiple nto pairs",DECinfo%output)
-     end if
-     ! Loop over NTO pairs
-     do i=1,nnto
+     ! Get priority list of all orbitals
+     ! ---------------------------------
+
+     select case(DECinfo%lofex%list)
+     case(1)
+        ! get combined (occupied and virtual) overlap list
+        call get_lofex_overlap_list(MyMolecule,nto_oidx,nto_vidx,track_ntos)
+
+     case(2)
+        ! get combined (occupied and virtual) distance list
+        call get_lofex_dist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos)
+
+     case(3)
+        ! get combined (occupied and virtual) distance list
+        ! weighted with lowdin charges
+        call get_lofex_lowdist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos,mylsitem)
+
+     case(4)
+        ! get combined (occupied and virtual) distance list
+        ! weighted with lowdin charges (get actual list not just the track list)
+        call get_lofex_lowdist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos, &
+           & mylsitem,list=priority_list)
+
+     case(5,6)
+        ! do nothing here, we are not relying on a list but on the atomic extent
+
+     case default
+        call lsquit("ERROR(lofex_fragment_driver): lofex_list not defined",output)
+     end select
+
+
+     !==========================================================!
+     !                      XOS OPTIMIZATION                    !
+     !==========================================================!
+     !
+     ! Loop until self-consistent excitation energy
+     ! --------------------------------------------
+     !
+     ! is the XOS converged ? either by including the full molecule
+     ! or by investigating the excitation energy difference.
+     DECinfo%lofex%conv = .false.
+     xos_opt_loop: do iter=1,DECinfo%lofex%maxit
+
+
+        ! Get new XOS and initialize fragment
+        ! -----------------------------------
         select case(DECinfo%lofex%list)
-        case(1)
-           ! include orbitals based on combined overlap list
-
-           ! get list of orbital ordered based on absolute overlap
-           nto_oidx = ncor + i
-           nto_vidx = nocc + i
-           call get_lofex_overlap_list(MyMolecule,nto_oidx,nto_vidx,track_ntos)
-
-           ! include most relevant orbitals.
-           nincl = 0
-           do j=1,norb
-              k=track_ntos(j)
-              if (k <= nfco) then
-                 cycle ! do not include frozen core
-              else if (k<=nocc) then
-                 occ_list(k) = .true.
-                 nincl = nincl + 1
-              else
-                 vir_list(k-nocc) = .true.
-                 nincl = nincl + 1
-              end if
-              if (nincl >= DECinfo%lofex%norb) exit
-           end do
-
-        !case(2)
-        !   ! include orbitals based on different overlap lists
-          
-        !   ! get list of orbital ordered based on absolute overlap
-        !   nto_oidx = ncor + i
-        !   nto_vidx = nocc + i
-        !   call get_abs_overlap_pair_lists(MyMolecule,nto_oidx,nto_vidx, &
-        !   & track_nto_occ,track_nto_vir)
-          
-        !   ! include most relevant orbitals.
-        !   nincl = 0
-        !   do j=1,nocc
-        !      k=track_nto_occ(j)
-        !      if (k <= nfco) then
-        !         cycle ! do not include frozen core
-        !      else 
-        !         occ_list(k) = .true.
-        !         nincl = nincl + 1
-        !      end if
-        !      if (nincl >= DECinfo%lofex%nocc) exit
-        !   end do
-        !   nincl = 0
-        !   do j=1,nvir
-        !      k=track_nto_vir(j)
-        !      vir_list(k) = .true.
-        !      nincl = nincl + 1
-        !      if (nincl >= DECinfo%lofex%nvir) exit
-        !   end do
-
-        case(2)
-           ! include orbitals based on combined distance list
-           nto_oidx = ncor + i
-           nto_vidx = nocc + i
-           call get_lofex_dist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos)
-
-           ! include most relevant orbitals.
-           nincl = 0
-           do j=1,norb
-              k=track_ntos(j)
-              if (k <= nfco) then
-                 cycle ! do not include frozen core
-              else if (k<=nocc) then
-                 occ_list(k) = .true.
-                 nincl = nincl + 1
-              else
-                 vir_list(k-nocc) = .true.
-                 nincl = nincl + 1
-              end if
-              if (nincl >= DECinfo%lofex%norb) exit
-           end do
-
-        case(3)
-           ! include orbitals based on combined lowdin-distance list
-
-           ! get list of orbital ordered based on absolute overlap
-           nto_oidx = ncor + i
-           nto_vidx = nocc + i
-           call get_lofex_lowdist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos,mylsitem)
-
-           ! include most relevant orbitals.
-           nincl = 0
-           do j=1,norb
-              k=track_ntos(j)
-              if (k <= nfco) then
-                 cycle ! do not include frozen core
-              else if (k<=nocc) then
-                 occ_list(k) = .true.
-                 nincl = nincl + 1
-              else
-                 vir_list(k-nocc) = .true.
-                 nincl = nincl + 1
-              end if
-              if (nincl >= DECinfo%lofex%norb) exit
-           end do
-
+        case(5)
+           call lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
+              & vir_list,OccOrbitals,virOrbitals,mymolecule)
+        case(6)
+           ! include all NTOs with positive (non-zero) singular value 
+           occ_list(1+nfco:nocc) = .true.
+           vir_list(1:nocc) = .true.
+           ! or quit
+           if (iter==3) exit xos_opt_loop
         case default
-           call lsquit("ERROR(lofex_fragment_driver): lofex_list not&
-           & defined",DECinfo%output)
-
+           call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,track_ntos, &
+              & priority_list,occ_list,vir_list)
         end select
-     end do
 
-     ! Sanity check: All NTOs need to be included.
-     do i=1,nnto
-        write(DECinfo%output,'(x,a,2i4)') "LOFEX: occ NTO and central atom", &
-           & i+ncor,OccOrbitals(ncor+i)%centralatom
-        write(DECinfo%output,'(x,a,2i4)') "LOFEX: vir NTO and central atom", &
-           & i+nocc,VirOrbitals(i)%centralatom
-        if (.not.(occ_list(ncor+i) .and. vir_list(i))) then
-           call lsquit("ERROR(lofex_fragment_driver): one or several&
-              & NTOs are not included in fragment",DECinfo%output)
+
+        ! Initialize fragment
+        ! -------------------
+        call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
+           & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
+         
+         
+        ! Print some information
+        ! ----------------------
+        full_mol = ((count(occ_list) + count(vir_list)) >= (nvir + nocc - nfco) )
+        write(output,'(/x,a,i4,a)') "LOFEX: fragment nocc: ", fragment%noccAOS
+        write(output,'(x,a,i4,a)')  "LOFEX: fragment nvir: ", fragment%nvirtAOS
+        write(output,'(x,a,i4,a)')  "LOFEX: fragment nbas: ", fragment%nbasis
+        write(output,'(x,a,i4,a/)') "LOFEX: fragment naux: ", fragment%nauxbasis
+        if (full_mol) then
+           write(output,'(/x,a)') "WARNING: LoFEx fragment include full molecule!!"
         end if
-     end do
+      
+
+        ! Solve amplitudes and eigenvalue equation for fragment
+        ! -----------------------------------------------------
+        call fragment_ccsolver(fragment,t1,t2,VOVO,mol=mymolecule)
+        if (DECinfo%ccresp%save_vectors .and. DECinfo%ccmodel/=MODEL_RICCS) then
+           call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
+        end if
+         
+         
+        ! Free stuff
+        ! ----------
+        call atomic_fragment_free(fragment)
+        select case(DECinfo%ccmodel)
+        case(MODEL_RICCS)
+           ! nothing to free
+        case(MODEL_RICC2)
+           call tensor_free(t1)
+        case default
+           call tensor_free(t1)
+           call tensor_free(t2)
+           call tensor_free(VOVO)
+        end select
 
 
-     ! Build fragment
-     ! **************
-     call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
-        & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
+        ! check convergence
+        ! -----------------
+        if (iter>1) then
+           if (abs(oldx-DECinfo%lofex%exci)< DECinfo%lofex%thres) then
+              write(output,'(/x,a,i4)') "LOFEX: excitation energy converged in iter:",iter
+              write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
+              write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-DECinfo%lofex%exci)
+              DECinfo%lofex%conv = .true.
+              exit xos_opt_loop
+           else
+              write(output,'(/x,a,i4)')  "LOFEX: excitation energy NOT converged yet:",iter
+              write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
+              write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-DECinfo%lofex%exci)
+              oldx = DECinfo%lofex%exci
+           end if
+        else
+           write(output,'(/x,a,i4)') "LOFEX: excitation energy NOT converged yet:",iter
+           write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
+           oldx = DECinfo%lofex%exci
+        end if
 
-     write(DECinfo%output,'(x,a,i4,a)')  "LOFEX: fragment nocc: ", fragment%noccAOS
-     write(DECinfo%output,'(x,a,i4,a)')  "LOFEX: fragment nvir: ", fragment%nvirtAOS
-     write(DECinfo%output,'(x,a,i4,a)')  "LOFEX: fragment nbas: ", fragment%nbasis
-     write(DECinfo%output,'(x,a,i4,a/)') "LOFEX: fragment naux: ", fragment%nauxbasis
+        ! check if the full molecule was included
+        ! ---------------------------------------
+        if (full_mol) then
+           write(output,'(x,a)') "LOFEX: full orbital space has been included (quiting)"
+           DECinfo%lofex%conv = .true.
+           exit xos_opt_loop
+        end if
+
+        ! check overlap matrix with guess. If the value is to small it means
+        ! the orbital space is not adapted anymore and we recalculate NTOs from
+        ! the last state.
+        if (DECinfo%lofex%overlap<0.5_realk) then 
+           DECinfo%lofex%conv = .false.
+           DECinfo%lofex%norb = iter
+           exit xos_opt_loop
+        end if
+
+     end do xos_opt_loop
 
 
-     ! Solve amplitudes and eigenvalue equation for fragment
-     ! *****************************************************
-     call fragment_ccsolver(fragment,t1,t2,VOVO)
+     ! reset list threshold to original value
+     DECinfo%lofex%list_thres = save_list_thres
 
-
-     ! Free stuff
-     ! **********
-     call tensor_free(t1)
-     if (DECinfo%ccmodel/=MODEL_RICC2) then
-        call tensor_free(t2)
-        call tensor_free(VOVO)
-     end if
      call mem_dealloc(occ_list)
      call mem_dealloc(vir_list)
-     call mem_dealloc(track_nto_occ)
-     call mem_dealloc(track_nto_vir)
      call mem_dealloc(track_ntos)
-     call atomic_fragment_free(fragment)
+     call mem_dealloc(priority_list)
+
+     ! delete amplitude and vector file to avoid confusion for next states
+     funit = -1
+     filename = "t1_lofex.restart"
+     call lsopen(funit,filename,'unknown','unformatted')
+     call lsclose(funit,'DELETE')
+     funit = -1
+     filename = "cc_rsp_eigenvecs_mo.restart"
+     call lsopen(funit,filename,'unknown','unformatted')
+     call lsclose(funit,'DELETE')
 
   end subroutine lofex_fragment_driver
 

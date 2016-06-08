@@ -14,12 +14,13 @@ f.add(string = 'Final HF energy',
 f.add(string = 'Nuclear repulsion',
       rel_tolerance = 1.0e-8)
 
+#FOT of 1.0d-4 so cannot expect better than that
 f.add(from_string = 'CCSD occupied single energies',
       to_string   = 'CCSD virtual    correlation energy',
-      abs_tolerance = 1.0e-6)
+      abs_tolerance = 2.0e-4)
 
 f.add(string = 'Correlation energy',
-      rel_tolerance = 5.0e-4)
+      abs_tolerance = 5.0e-4)
 
 # to ignore sign set                      ignore_sign = True   
 # to ignore numbers below 1.0e-4 set      ignore_below = 1.0e-4
