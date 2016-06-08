@@ -620,8 +620,6 @@ contains
        ccsd_i => ccsd_pdm_i(start_ccsd_i+1:end_ccsd_i)
        vvvo_i => vvvo_pdm_i(start_vvvo_i+1:end_vvvo_i)
 
-!$acc enter data copyin(ccsd_i,vvvo_i) async(async_id(1))
-
     case(2)
 
        start_ccsd_j = int(i8*j_count*(i8*nocc)*(i8*nvirt**2),kind=8)
@@ -638,18 +636,12 @@ contains
           ovoo_ij => ovoo(:,:,i,j)
           vvoo_ij => vvoo_pdm_ij(start_ij+1:end_ij)
 
-!$acc enter data copyin(ovoo_ij) async(async_id(1))
-!$acc enter data copyin(vvoo_ij) async(async_id(3))
-
        else if (j .lt. i) then
 
           ccsd_j => ccsd_pdm_j(start_ccsd_j+1:end_ccsd_j)
           vvvo_j => vvvo_pdm_j(start_vvvo_j+1:end_vvvo_j)
           ovoo_ij => ovoo(:,:,i,j); ovoo_ji => ovoo(:,:,j,i)
           vvoo_ij => vvoo_pdm_ij(start_ij+1:end_ij); vvoo_ji => vvoo_pdm_ji(start_ji+1:end_ji)
-
-!$acc enter data copyin(ccsd_j,vvvo_j,ovoo_ij,ovoo_ji) async(async_id(1))
-!$acc enter data copyin(vvoo_ij,vvoo_ji) async(async_id(3))
 
        endif
 
@@ -675,16 +667,10 @@ contains
           ovoo_ik => ovoo(:,:,i,k); ovoo_ki => ovoo(:,:,k,i)
           vvoo_ik => vvoo_pdm_ik(start_ik+1:end_ik); vvoo_ki => vvoo_pdm_ki(start_ki+1:end_ki)
 
-!$acc enter data copyin(ccsd_k,vvvo_k,ovoo_ik,ovoo_ki) async(async_id(1))
-!$acc enter data copyin(vvoo_ik,vvoo_ki) async(async_id(3))
-
        else if ((i .gt. j) .and. (j .eq. k)) then
 
           ovoo_jk => ovoo(:,:,j,k)
           vvoo_jk => vvoo_pdm_jk(start_jk+1:end_jk)
-
-!$acc enter data copyin(ovoo_jk) async(async_id(1))
-!$acc enter data copyin(vvoo_jk) async(async_id(3))
 
        else if ((i .gt. j) .and. (j .gt. k)) then
 
@@ -694,9 +680,6 @@ contains
           ovoo_jk => ovoo(:,:,j,k); ovoo_kj => ovoo(:,:,k,j)
           vvoo_ik => vvoo_pdm_ik(start_ik+1:end_ik); vvoo_ki => vvoo_pdm_ki(start_ki+1:end_ki)
           vvoo_jk => vvoo_pdm_jk(start_jk+1:end_jk); vvoo_kj => vvoo_pdm_kj(start_kj+1:end_kj)
-
-!$acc enter data copyin(ccsd_k,vvvo_k,ovoo_ik,ovoo_ki,ovoo_jk,ovoo_kj) async(async_id(1))
-!$acc enter data copyin(vvoo_ik,vvoo_ki,vvoo_jk,vvoo_kj) async(async_id(3))
 
        end if
 
@@ -737,8 +720,6 @@ contains
        ccsd_i => ccsd_doubles(:,:,:,i)
        vvvo_i => vvvo(:,:,:,i)
 
-!$acc enter data copyin(ccsd_i,vvvo_i) async(async_id(1))
-
     case(2)
 
        if (j .eq. i) then
@@ -746,18 +727,12 @@ contains
           ovoo_ij => ovoo(:,:,i,j)
           vvoo_ij => vvoo(:,:,i,j)
 
-!$acc enter data copyin(ovoo_ij) async(async_id(1))
-!$acc enter data copyin(vvoo_ij) async(async_id(3))
-
        else if (j .lt. i) then
 
           ccsd_j => ccsd_doubles(:,:,:,j)
           vvvo_j => vvvo(:,:,:,j)
           ovoo_ij => ovoo(:,:,i,j); ovoo_ji => ovoo(:,:,j,i)
           vvoo_ij => vvoo(:,:,i,j); vvoo_ji => vvoo(:,:,j,i)
-
-!$acc enter data copyin(ccsd_j,vvvo_j,ovoo_ij,ovoo_ji) async(async_id(1))
-!$acc enter data copyin(vvoo_ij,vvoo_ji) async(async_id(3))
 
        end if
 
@@ -770,16 +745,10 @@ contains
           ovoo_ik => ovoo(:,:,i,k); ovoo_ki => ovoo(:,:,k,i)
           vvoo_ik => vvoo(:,:,i,k); vvoo_ki => vvoo(:,:,k,i)
 
-!$acc enter data copyin(ccsd_k,vvvo_k,ovoo_ik,ovoo_ki) async(async_id(1))
-!$acc enter data copyin(vvoo_ik,vvoo_ki) async(async_id(3))
-
        else if ((i .gt. j) .and. (j .eq. k)) then
 
           ovoo_jk => ovoo(:,:,j,k)
           vvoo_jk => vvoo(:,:,j,k)
-
-!$acc enter data copyin(ovoo_jk) async(async_id(1))
-!$acc enter data copyin(vvoo_jk) async(async_id(3))
 
        else if ((i .gt. j) .and. (j .gt. k)) then
 
@@ -789,9 +758,6 @@ contains
           ovoo_jk => ovoo(:,:,j,k); ovoo_kj => ovoo(:,:,k,j)
           vvoo_ik => vvoo(:,:,i,k); vvoo_ki => vvoo(:,:,k,i)
           vvoo_jk => vvoo(:,:,j,k); vvoo_kj => vvoo(:,:,k,j)
-
-!$acc enter data copyin(ccsd_k,vvvo_k,ovoo_ik,ovoo_ki,ovoo_jk,ovoo_kj) async(async_id(1))
-!$acc enter data copyin(vvoo_ik,vvoo_ki,vvoo_jk,vvoo_kj) async(async_id(3))
 
        end if
 
@@ -840,8 +806,6 @@ contains
        ccsd_a => ccsd_pdm_a(start_ccsd_a+1:end_ccsd_a)
        ooov_a => ooov(:,:,:,a)
 
-!$acc enter data copyin(ccsd_a,ooov_a) async(async_id(1))
-
     case(2)
 
        start_ccsd_b = int(i8*b_count*(i8*nvirt)*(i8*nocc**2),kind=8)
@@ -860,9 +824,6 @@ contains
           vovv_ab => vovv_pdm_b(start_vovv_ab+1:end_vovv_ab)
           oovv_ab => oovv_pdm_ab(start_oovv_ab+1:end_oovv_ab)
 
-!$acc enter data copyin(vovv_ab) async(async_id(1))
-!$acc enter data copyin(oovv_ab) async(async_id(3))
-
        else if (b .lt. a) then
 
           ccsd_b => ccsd_pdm_b(start_ccsd_b+1:end_ccsd_b)
@@ -871,9 +832,6 @@ contains
           vovv_ba => vovv_pdm_a(start_vovv_ba+1:end_vovv_ba)
           oovv_ab => oovv_pdm_ab(start_oovv_ab+1:end_oovv_ab)
           oovv_ba => oovv_pdm_ba(start_oovv_ba+1:end_oovv_ba)
-
-!$acc enter data copyin(ccsd_b,ooov_b,vovv_ab,vovv_ba) async(async_id(1))
-!$acc enter data copyin(oovv_ab,oovv_ba) async(async_id(3))
 
        endif
 
@@ -907,17 +865,11 @@ contains
           oovv_ac => oovv_pdm_ac(start_oovv_ac+1:end_oovv_ac)
           oovv_ca => oovv_pdm_ca(start_oovv_ca+1:end_oovv_ca)
 
-!$acc enter data copyin(ccsd_c,ooov_c,vovv_ac,vovv_ca) async(async_id(1))
-!$acc enter data copyin(oovv_ac,oovv_ca) async(async_id(3))
- 
        else if ((a .gt. b) .and. (b .eq. c)) then
  
           vovv_bc => vovv_pdm_c(start_vovv_bc+1:end_vovv_bc)
           oovv_bc => oovv_pdm_bc(start_oovv_bc+1:end_oovv_bc)
  
-!$acc enter data copyin(vovv_bc) async(async_id(1))
-!$acc enter data copyin(oovv_bc) async(async_id(3))
-
        else if ((a .gt. b) .and. (b .gt. c)) then
    
           ccsd_c => ccsd_pdm_c(start_ccsd_c+1:end_ccsd_c)
@@ -931,9 +883,6 @@ contains
           oovv_bc => oovv_pdm_bc(start_oovv_bc+1:end_oovv_bc)
           oovv_cb => oovv_pdm_cb(start_oovv_cb+1:end_oovv_cb)
 
-!$acc enter data copyin(ccsd_c,ooov_c,vovv_ac,vovv_ca,vovv_bc,vovv_cb) async(async_id(1))
-!$acc enter data copyin(oovv_ac,oovv_ca,oovv_bc,oovv_cb) async(async_id(3))
-   
        end if
 
     end select
@@ -973,8 +922,6 @@ contains
        ccsd_a => ccsd_doubles(:,:,:,a)
        ooov_a => ooov(:,:,:,a)
 
-!$acc enter data copyin(ccsd_a,ooov_a) async(async_id(1))
-
     case(2)
 
        if (b .eq. a) then
@@ -982,9 +929,6 @@ contains
           vovv_ab => vovv(:,:,a,b)
           oovv_ab => oovv(:,:,a,b)
   
-!$acc enter data copyin(vovv_ab) async(async_id(1))
-!$acc enter data copyin(oovv_ab) async(async_id(3))
-
        else if (b .lt. a) then
   
           ccsd_b => ccsd_doubles(:,:,:,b)
@@ -992,9 +936,6 @@ contains
           vovv_ab => vovv(:,:,a,b); vovv_ba => vovv(:,:,b,a)
           oovv_ab => oovv(:,:,a,b); oovv_ba => oovv(:,:,b,a)
   
-!$acc enter data copyin(ccsd_b,ooov_b,vovv_ab,vovv_ba) async(async_id(1))
-!$acc enter data copyin(oovv_ab,oovv_ba) async(async_id(3))
-
        endif
 
     case(3)
@@ -1006,17 +947,11 @@ contains
           vovv_ac => vovv(:,:,a,c); vovv_ca => vovv(:,:,c,a)
           oovv_ac => oovv(:,:,a,c); oovv_ca => oovv(:,:,c,a)
  
-!$acc enter data copyin(ccsd_c,ooov_c,vovv_ac,vovv_ca) async(async_id(1))
-!$acc enter data copyin(oovv_ac,oovv_ca) async(async_id(3))
-
        else if ((a .gt. b) .and. (b .eq. c)) then
  
           vovv_bc => vovv(:,:,b,c)
           oovv_bc => oovv(:,:,b,c)
  
-!$acc enter data copyin(vovv_bc) async(async_id(1))
-!$acc enter data copyin(oovv_bc) async(async_id(3))
-
        else if ((a .gt. b) .and. (b .gt. c)) then
  
           ccsd_c => ccsd_doubles(:,:,:,c)
@@ -1026,9 +961,6 @@ contains
           oovv_ac => oovv(:,:,a,c); oovv_ca => oovv(:,:,c,a)
           oovv_bc => oovv(:,:,b,c); oovv_cb => oovv(:,:,c,b)
  
-!$acc enter data copyin(ccsd_c,ooov_c,vovv_ac,vovv_ca,vovv_bc,vovv_cb) async(async_id(1))
-!$acc enter data copyin(oovv_ac,oovv_ca,oovv_bc,oovv_cb) async(async_id(3))
-
        end if
 
     end select
@@ -1081,8 +1013,6 @@ contains
        ccsd_i = real(ccsd_pdm_i(start_ccsd_i+1:end_ccsd_i),kind=4)
        vvvo_i = real(vvvo_pdm_i(start_vvvo_i+1:end_vvvo_i),kind=4)
 
-!$acc enter data copyin(ccsd_i,vvvo_i) async(async_id(1))
-
     case(2)
 
        start_ccsd_j = int(i8*j_count*(i8*nocc)*(i8*nvirt**2),kind=8)
@@ -1099,18 +1029,12 @@ contains
           ovoo_ij = real(ovoo(:,:,i,j),kind=4)
           vvoo_ij = real(vvoo_pdm_ij(start_ij+1:end_ij),kind=4)
 
-!$acc enter data copyin(ovoo_ij) async(async_id(1))
-!$acc enter data copyin(vvoo_ij) async(async_id(3))
-
        else if (j .lt. i) then
 
           ccsd_j = real(ccsd_pdm_j(start_ccsd_j+1:end_ccsd_j),kind=4)
           vvvo_j = real(vvvo_pdm_j(start_vvvo_j+1:end_vvvo_j),kind=4)
           ovoo_ij = real(ovoo(:,:,i,j),kind=4); ovoo_ji = real(ovoo(:,:,j,i),kind=4)
           vvoo_ij = real(vvoo_pdm_ij(start_ij+1:end_ij),kind=4); vvoo_ji = real(vvoo_pdm_ji(start_ji+1:end_ji),kind=4)
-
-!$acc enter data copyin(ccsd_j,vvvo_j,ovoo_ij,ovoo_ji) async(async_id(1))
-!$acc enter data copyin(vvoo_ij,vvoo_ji) async(async_id(3))
 
        endif
 
@@ -1136,16 +1060,10 @@ contains
           ovoo_ik = real(ovoo(:,:,i,k),kind=4); ovoo_ki = real(ovoo(:,:,k,i),kind=4)
           vvoo_ik=real(vvoo_pdm_ik(start_ik+1:end_ik),kind=4); vvoo_ki=real(vvoo_pdm_ki(start_ki+1:end_ki),kind=4)
 
-!$acc enter data copyin(ccsd_k,vvvo_k,ovoo_ik,ovoo_ki) async(async_id(1))
-!$acc enter data copyin(vvoo_ik,vvoo_ki) async(async_id(3))
-
        else if ((i .gt. j) .and. (j .eq. k)) then
 
           ovoo_jk = real(ovoo(:,:,j,k),kind=4)
           vvoo_jk = real(vvoo_pdm_jk(start_jk+1:end_jk),kind=4)
-
-!$acc enter data copyin(ovoo_jk) async(async_id(1))
-!$acc enter data copyin(vvoo_jk) async(async_id(3))
 
        else if ((i .gt. j) .and. (j .gt. k)) then
 
@@ -1155,9 +1073,6 @@ contains
           ovoo_jk = real(ovoo(:,:,j,k),kind=4); ovoo_kj = real(ovoo(:,:,k,j),kind=4)
           vvoo_ik=real(vvoo_pdm_ik(start_ik+1:end_ik),kind=4); vvoo_ki=real(vvoo_pdm_ki(start_ki+1:end_ki),kind=4)
           vvoo_jk=real(vvoo_pdm_jk(start_jk+1:end_jk),kind=4); vvoo_kj=real(vvoo_pdm_kj(start_kj+1:end_kj),kind=4)
-
-!$acc enter data copyin(ccsd_k,vvvo_k,ovoo_ik,ovoo_ki,ovoo_jk,ovoo_kj) async(async_id(1))
-!$acc enter data copyin(vvoo_ik,vvoo_ki,vvoo_jk,vvoo_kj) async(async_id(3))
 
        end if
 
@@ -1200,8 +1115,6 @@ contains
        ccsd_i = real(ccsd_doubles(:,:,:,i),kind=4)
        vvvo_i = real(vvvo(:,:,:,i),kind=4)
 
-!$acc enter data copyin(ccsd_i,vvvo_i) async(async_id(1))
-
     case(2)
 
        if (j .eq. i) then
@@ -1209,18 +1122,12 @@ contains
           ovoo_ij = real(ovoo(:,:,i,j),kind=4)
           vvoo_ij = real(vvoo(:,:,i,j),kind=4)
 
-!$acc enter data copyin(ovoo_ij) async(async_id(1))
-!$acc enter data copyin(vvoo_ij) async(async_id(3))
-
        else if (j .lt. i) then
 
           ccsd_j = real(ccsd_doubles(:,:,:,j),kind=4)
           vvvo_j = real(vvvo(:,:,:,j),kind=4)
           ovoo_ij = real(ovoo(:,:,i,j),kind=4); ovoo_ji = real(ovoo(:,:,j,i),kind=4)
           vvoo_ij = real(vvoo(:,:,i,j),kind=4); vvoo_ji = real(vvoo(:,:,j,i),kind=4)
-
-!$acc enter data copyin(ccsd_j,vvvo_j,ovoo_ij,ovoo_ji) async(async_id(1))
-!$acc enter data copyin(vvoo_ij,vvoo_ji) async(async_id(3))
 
        end if
 
@@ -1233,16 +1140,10 @@ contains
           ovoo_ik = real(ovoo(:,:,i,k),kind=4); ovoo_ki = real(ovoo(:,:,k,i),kind=4)
           vvoo_ik = real(vvoo(:,:,i,k),kind=4); vvoo_ki = real(vvoo(:,:,k,i),kind=4)
 
-!$acc enter data copyin(ccsd_k,vvvo_k,ovoo_ik,ovoo_ki) async(async_id(1))
-!$acc enter data copyin(vvoo_ik,vvoo_ki) async(async_id(3))
-
        else if ((i .gt. j) .and. (j .eq. k)) then
 
           ovoo_jk = real(ovoo(:,:,j,k),kind=4)
           vvoo_jk = real(vvoo(:,:,j,k),kind=4)
-
-!$acc enter data copyin(ovoo_jk) async(async_id(1))
-!$acc enter data copyin(vvoo_jk) async(async_id(3))
 
        else if ((i .gt. j) .and. (j .gt. k)) then
 
@@ -1252,9 +1153,6 @@ contains
           ovoo_jk = real(ovoo(:,:,j,k),kind=4); ovoo_kj = real(ovoo(:,:,k,j),kind=4)
           vvoo_ik = real(vvoo(:,:,i,k),kind=4); vvoo_ki = real(vvoo(:,:,k,i),kind=4)
           vvoo_jk = real(vvoo(:,:,j,k),kind=4); vvoo_kj = real(vvoo(:,:,k,j),kind=4)
-
-!$acc enter data copyin(ccsd_k,vvvo_k,ovoo_ik,ovoo_ki,ovoo_jk,ovoo_kj) async(async_id(1))
-!$acc enter data copyin(vvoo_ik,vvoo_ki,vvoo_jk,vvoo_kj) async(async_id(3))
 
        end if
 
@@ -1305,8 +1203,6 @@ contains
        ccsd_a = real(ccsd_pdm_a(start_ccsd_a+1:end_ccsd_a),kind=4)
        ooov_a = real(ooov(:,:,:,a),kind=4)
 
-!$acc enter data copyin(ccsd_a,ooov_a) async(async_id(1))
-
     case(2)
 
        start_ccsd_b = int(i8*b_count*(i8*nvirt)*(i8*nocc**2),kind=8)
@@ -1325,9 +1221,6 @@ contains
           vovv_ab = real(vovv_pdm_b(start_vovv_ab+1:end_vovv_ab),kind=4)
           oovv_ab = real(oovv_pdm_ab(start_oovv_ab+1:end_oovv_ab),kind=4)
 
-!$acc enter data copyin(vovv_ab) async(async_id(1))
-!$acc enter data copyin(oovv_ab) async(async_id(3))
-
        else if (b .lt. a) then
 
           ccsd_b = real(ccsd_pdm_b(start_ccsd_b+1:end_ccsd_b),kind=4)
@@ -1336,9 +1229,6 @@ contains
           vovv_ba = real(vovv_pdm_a(start_vovv_ba+1:end_vovv_ba),kind=4)
           oovv_ab = real(oovv_pdm_ab(start_oovv_ab+1:end_oovv_ab),kind=4)
           oovv_ba = real(oovv_pdm_ba(start_oovv_ba+1:end_oovv_ba),kind=4)
-
-!$acc enter data copyin(ccsd_b,ooov_b,vovv_ab,vovv_ba) async(async_id(1))
-!$acc enter data copyin(oovv_ab,oovv_ba) async(async_id(3))
 
        endif
 
@@ -1372,17 +1262,11 @@ contains
           oovv_ac = real(oovv_pdm_ac(start_oovv_ac+1:end_oovv_ac),kind=4)
           oovv_ca = real(oovv_pdm_ca(start_oovv_ca+1:end_oovv_ca),kind=4)
  
-!$acc enter data copyin(ccsd_c,ooov_c,vovv_ac,vovv_ca) async(async_id(1))
-!$acc enter data copyin(oovv_ac,oovv_ca) async(async_id(3))
-
        else if ((a .gt. b) .and. (b .eq. c)) then
  
           vovv_bc = real(vovv_pdm_c(start_vovv_bc+1:end_vovv_bc),kind=4)
           oovv_bc = real(oovv_pdm_bc(start_oovv_bc+1:end_oovv_bc),kind=4)
  
-!$acc enter data copyin(vovv_bc) async(async_id(1))
-!$acc enter data copyin(oovv_bc) async(async_id(3))
-
        else if ((a .gt. b) .and. (b .gt. c)) then  
  
           ccsd_c = real(ccsd_pdm_c(start_ccsd_c+1:end_ccsd_c),kind=4)
@@ -1396,9 +1280,6 @@ contains
           oovv_bc = real(oovv_pdm_bc(start_oovv_bc+1:end_oovv_bc),kind=4)
           oovv_cb = real(oovv_pdm_cb(start_oovv_cb+1:end_oovv_cb),kind=4)
    
-!$acc enter data copyin(ccsd_c,ooov_c,vovv_ac,vovv_ca,vovv_bc,vovv_cb) async(async_id(1))
-!$acc enter data copyin(oovv_ac,oovv_ca,oovv_bc,oovv_cb) async(async_id(3))
-
        end if
 
     end select
@@ -1440,8 +1321,6 @@ contains
         ccsd_a = real(ccsd_doubles(:,:,:,a),kind=4)
         ooov_a = real(ooov(:,:,:,a),kind=4)
 
-!$acc enter data copyin(ccsd_a,ooov_a) async(async_id(1))
-
     case(2)
 
        if (b .eq. a) then
@@ -1449,18 +1328,12 @@ contains
           vovv_ab = real(vovv(:,:,a,b),kind=4)
           oovv_ab = real(oovv(:,:,a,b),kind=4)
 
-!$acc enter data copyin(vovv_ab) async(async_id(1))
-!$acc enter data copyin(oovv_ab) async(async_id(3))
-
        else if (b .lt. a) then
 
           ccsd_b = real(ccsd_doubles(:,:,:,b),kind=4)
           ooov_b = real(ooov(:,:,:,b),kind=4)
           vovv_ab = real(vovv(:,:,a,b),kind=4); vovv_ba = real(vovv(:,:,b,a),kind=4)
           oovv_ab = real(oovv(:,:,a,b),kind=4); oovv_ba = real(oovv(:,:,b,a),kind=4)
-
-!$acc enter data copyin(ccsd_b,ooov_b,vovv_ab,vovv_ba) async(async_id(1))
-!$acc enter data copyin(oovv_ab,oovv_ba) async(async_id(3))
 
        endif
 
@@ -1473,16 +1346,10 @@ contains
           vovv_ac = real(vovv(:,:,a,c),kind=4); vovv_ca = real(vovv(:,:,c,a),kind=4)
           oovv_ac = real(oovv(:,:,a,c),kind=4); oovv_ca = real(oovv(:,:,c,a),kind=4)
 
-!$acc enter data copyin(ccsd_c,ooov_c,vovv_ac,vovv_ca) async(async_id(1))
-!$acc enter data copyin(oovv_ac,oovv_ca) async(async_id(3))
-
        else if ((a .gt. b) .and. (b .eq. c)) then
 
           vovv_bc = real(vovv(:,:,b,c),kind=4)
           oovv_bc = real(oovv(:,:,b,c),kind=4)
-
-!$acc enter data copyin(vovv_bc) async(async_id(1))
-!$acc enter data copyin(oovv_bc) async(async_id(3))
 
        else if ((a .gt. b) .and. (b .gt. c)) then
 
@@ -1492,9 +1359,6 @@ contains
           vovv_bc = real(vovv(:,:,b,c),kind=4); vovv_cb = real(vovv(:,:,c,b),kind=4)
           oovv_ac = real(oovv(:,:,a,c),kind=4); oovv_ca = real(oovv(:,:,c,a),kind=4)
           oovv_bc = real(oovv(:,:,b,c),kind=4); oovv_cb = real(oovv(:,:,c,b),kind=4)
-
-!$acc enter data copyin(ccsd_c,ooov_c,vovv_ac,vovv_ca,vovv_bc,vovv_cb) async(async_id(1))
-!$acc enter data copyin(oovv_ac,oovv_ca,oovv_bc,oovv_cb) async(async_id(3))
 
        end if
 
