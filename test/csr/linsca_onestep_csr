@@ -52,6 +52,8 @@ Cl   -1.303842   -0.036443   -0.048756
 cat > linsca_onestep_csr.dal <<'%EOF%'
 **GENERAL
 .CSR
+.ZERO
+1.d-10
 **WAVE FUNCTIONS
 .DFT
 B3LYP

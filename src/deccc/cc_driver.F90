@@ -3089,7 +3089,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
                end if
                if(use_doubles) then
 
-                  omega2_prec = precondition_doubles(omega2_opt,oof,vvf,local)
+                  call precondition_doubles(omega2_prec,omega2_opt,oof,vvf,local,'vvoo')
 
                   call tensor_cp_data(t2_opt,t2(next))
                   call tensor_add(t2(next),1.0E0_realk,omega2_prec, force_sync=.true.)
@@ -3945,7 +3945,7 @@ subroutine ccsolver_calculate_crop_matrix(B,nSS,omega2,omega1,ppfock_prec,qqfock
          do j=1,i
             ! just doubles
             if( prec ) then
-               omega2_prec = precondition_doubles(omega2(j),ppfock_prec,qqfock_prec,local,bg=bg)
+               call precondition_doubles(omega2_prec,omega2(j),ppfock_prec,qqfock_prec,local,'vvoo',bg=bg)
                B(i,j) = tensor_ddot( omega2(i), omega2_prec )
                call tensor_free( omega2_prec )
             else
@@ -3962,7 +3962,7 @@ subroutine ccsolver_calculate_crop_matrix(B,nSS,omega2,omega1,ppfock_prec,qqfock
          do j=1,i
             if( prec ) then
                omega1_prec = precondition_singles( omega1(j), ppfock_prec, qqfock_prec )
-               omega2_prec = precondition_doubles( omega2(j), ppfock_prec, qqfock_prec, local, bg=bg )
+               call precondition_doubles(omega2_prec, omega2(j), ppfock_prec, qqfock_prec, local, 'vvoo', bg=bg )
                B(i,j) =          tensor_ddot( omega1(i), omega1_prec ) 
                B(i,j) = B(i,j) + tensor_ddot( omega2(i), omega2_prec )
 

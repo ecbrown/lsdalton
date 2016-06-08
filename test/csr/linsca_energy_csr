@@ -47,6 +47,8 @@ H      0.55168  -0.77340   0.00000
 cat > linsca_energy_csr.dal <<'%EOF%'
 **GENERAL
 .CSR
+.ZERO
+1.d-9
 **WAVE FUNCTIONS
 .HF
 *DENSOPT
