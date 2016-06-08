@@ -152,8 +152,8 @@ contains
 
        case('.SNOOPRESTART')
           DECinfo%SNOOPrestart=.true.
-          ! Also restart HF for full molecule by default when using SNOOP restart
-          DECinfo%HFrestart=.true.
+          ! Turn off HF restart which will generally not work in combination with SNOOP restart
+          DECinfo%HFrestart=.false.
 
        case('.SNOOPONESUB')
           read(input,*) DECinfo%SNOOPonesub
@@ -1176,6 +1176,12 @@ contains
           if(.not. developer) then
              call lsquit('SNOOP and DEC are not compatible yet!',-1)
           end if
+       end if
+
+       if(DECinfo%HFrestart) then
+          write(DECinfo%output,*) 'WARNING: SNOOP and HF RESTART are incompatible!'
+          write(DECinfo%output,*) '--> I turn off HF RESTART!'
+          DECinfo%HFrestart=.false.
        end if
 
        ! For DEC, we currently include all pairs for SNOOP
