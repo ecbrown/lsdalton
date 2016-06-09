@@ -541,12 +541,15 @@ contains
       type(tensor),intent(inout), optional :: bopt1(:), bopt2(:)
       type(tensor),intent(inout), optional :: b1_prev(:)
 
+      type(tensor), pointer :: bopt1tmp(:)
       real(realk), pointer :: final_eival(:)
       real(realk) :: dif, RefX
       integer :: i, iexc, macroiter, microiter
       logical :: converged
 
 
+      ! temporary tensor to save the optimized vectors
+      call mem_alloc(bopt1tmp,nexc)
       call mem_alloc(final_eival,nexc)
       final_eival = 0.0e0_realk
 
@@ -624,11 +627,18 @@ contains
          end if
 
          final_eival(iexc) = eival(iexc)
+         call tensor_minit(bopt1tmp(iexc),[nv,no],label='bopt1tmp')
+         call tensor_cp_data(bopt1(iexc),bopt1tmp(iexc))
       end do
 
-      ! copy back converged eigenvalues to eival
+      ! copy back converged eigenvalues and eigenvectors
       eival(1:nexc) = final_eival
       call mem_dealloc(final_eival)
+      do iexc=1,nexc
+         call tensor_cp_data(bopt1tmp(iexc),bopt1(nexc))
+         call tensor_free(bopt1tmp(iexc))
+      end do
+      call mem_dealloc(bopt1tmp)
 
 
    end subroutine non_linear_davidson_ccsolver

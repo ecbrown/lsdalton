@@ -1226,6 +1226,7 @@ subroutine workhorse_ricc2_xi_matrix_dbg(no,nv,nm,diplen_mo,b1,t2,b2)
 
       x1 = 0.0_realk
       x2 = 0.0_realk
+      fac =1.0_realk
       ! x_ai = V_ai + sum_ck V_kc (2*t[ai,ck] - t[ak,ci])
       do i=1,no
          do a=1,nv
@@ -1246,8 +1247,8 @@ subroutine workhorse_ricc2_xi_matrix_dbg(no,nv,nm,diplen_mo,b1,t2,b2)
       end do
 
       ! print singles part
-      write(decinfo%output,*) " Singles xi matrix", p
-      call ls_output(x1,1,nv,1,no,nv,no,1,DECinfo%output)
+      !write(decinfo%output,*) " Singles xi matrix", p
+      !call ls_output(x1,1,nv,1,no,nv,no,1,DECinfo%output)
 
       ! contract with singles left vector
       mom = ddot(nv*no,b1%p%p,1,x1,1)
@@ -1259,8 +1260,8 @@ subroutine workhorse_ricc2_xi_matrix_dbg(no,nv,nm,diplen_mo,b1,t2,b2)
             do a=1,nv
                do b=1,nv
                   do c=1,nv
-                     fac = 0.5e0_realk
-                     if ((a==b).and.(i==j)) fac=1.e0_realk
+                     !fac = 0.5e0_realk
+                     !if ((a==b).and.(i==j)) fac=1.e0_realk
 
                      ii = c + (i-1)*nv + (a-1)*nv*no + (j-1)*nv*no*nv
                      x2(a,i,b,j) = x2(a,i,b,j) + fac*diplen_mo(no+b,no+c,p)*t2(ii)
@@ -1277,8 +1278,8 @@ subroutine workhorse_ricc2_xi_matrix_dbg(no,nv,nm,diplen_mo,b1,t2,b2)
             do a=1,nv
                do b=1,nv
                   do k=1,no
-                     fac = 0.5e0_realk
-                     if ((a==b).and.(i==j)) fac=1.0e0_realk
+                     !fac = 0.5e0_realk
+                     !if ((a==b).and.(i==j)) fac=1.0e0_realk
 
                      ii = b + (k-1)*nv + (a-1)*nv*no + (j-1)*nv*no*nv
                      x2(a,i,b,j) = x2(a,i,b,j) - fac*diplen_mo(k,j,p)*t2(ii)
@@ -1291,8 +1292,8 @@ subroutine workhorse_ricc2_xi_matrix_dbg(no,nv,nm,diplen_mo,b1,t2,b2)
       end do
 
       ! print doubles part
-      write(decinfo%output,*) " Doubles xi matrix", p
-      call ls_output(x2,1,nv*no,1,no*nv,nv*no,no*nv,1,DECinfo%output)
+      !write(decinfo%output,*) " Doubles xi matrix", p
+      !call ls_output(x2,1,nv*no,1,no*nv,nv*no,no*nv,1,DECinfo%output)
 
       ! contract with doubles left vector
       mom = mom + ddot(nv*no*nv*no,b2,1,x2,1)

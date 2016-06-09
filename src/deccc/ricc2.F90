@@ -247,6 +247,12 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
 
       end do BatchI
 
+      ! deallocate transformed integrals
+      ! --------------------------------
+      call mem_dealloc(Bbar1)
+      call mem_dealloc(Bbar2)
+      call mem_dealloc(Bmod1)
+      call mem_dealloc(Bmod2)
    end do freq_loop
 
 
@@ -265,10 +271,6 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
    call mem_dealloc(l1tmp)
    call mem_dealloc(Bov)
    call mem_dealloc(Bvo)
-   call mem_dealloc(Bbar1)
-   call mem_dealloc(Bbar2)
-   call mem_dealloc(Bmod1)
-   call mem_dealloc(Bmod2)
    call mem_dealloc(eocc)
    call mem_dealloc(evir)
    call mem_dealloc(w1)
@@ -2291,10 +2293,10 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv
             & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar2=Bbar2,Bbar1=Bbar1,excit=excit)
       end if
 
-      write(DECinfo%output,*) " b1 in dens"
-      call ls_output(b1%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-      write(DECinfo%output,*) " b2 in dens"
-      call ls_output(b2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+      !write(DECinfo%output,*) " b1 in dens"
+      !call ls_output(b1%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+      !write(DECinfo%output,*) " b2 in dens"
+      !call ls_output(b2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
 
       ! get density matrix
       ! ------------------

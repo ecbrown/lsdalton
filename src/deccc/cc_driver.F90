@@ -495,16 +495,6 @@ contains
       if (DECinfo%do_lofex) nexc = 1
       call ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,mol%fock,Co,mol%Cv,lsit)
 
-      write(DECinfo%output,*) " gs amplitudes"
-      call ls_output(t1%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-      write(DECinfo%output,*) " gs multipliers"
-      call ls_output(t1b%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-      do i=1,nexc
-         write(DECinfo%output,*) " right vector",i
-         call ls_output(r1(i)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-         write(DECinfo%output,*) " left vector",i
-         call ls_output(l1(i)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-      end do
 
       ! Get transition moments multipliers
       ! ----------------------------------
