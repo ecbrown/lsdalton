@@ -1390,6 +1390,8 @@ subroutine mat_read_from_disk2(iunit,A)
          CALL mat_dense_report_sparsity(A,sparsity)
       CASE(mtype_csr)
          CALL mat_csr_report_sparsity(A,sparsity)
+      case(mtype_scalapack)
+         CALL mat_scalapack_report_sparsity(A,sparsity)
       CASE default
          return
       END SELECT
