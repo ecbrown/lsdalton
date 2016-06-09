@@ -191,6 +191,16 @@ contains
     ! Set DEC memory
     call get_memory_for_dec_calculation()
 
+    ! Perform SNOOP calculation and skip DEC calculation
+    ! (at some point SNOOP and DEC might be merged)
+    if(DECinfo%SNOOP) then
+       write(DECinfo%output,'(4X,A)') '***********************************************************'
+       write(DECinfo%output,'(4X,A)') '      Performing SNOOP interaction energy calculation...'
+       write(DECinfo%output,'(4X,A)') '***********************************************************'
+       call snoop_driver(mylsitem,config,Molecule,D)
+       return
+    end if
+
        ! =============================================================
        ! Main program 
        ! =============================================================
@@ -222,17 +232,6 @@ contains
     if(DECinfo%F12 .and. DECinfo%NaturalLinearScalingF12Terms ) then
        call NaturalLinearScalingF12Terms(Molecule,MyLsitem,D)
     endif
-
-
-    ! Perform SNOOP calculation and skip DEC calculation
-    ! (at some point SNOOP and DEC might be merged)
-    if(DECinfo%SNOOP) then
-       write(DECinfo%output,'(4X,A)') '***********************************************************'
-       write(DECinfo%output,'(4X,A)') '      Performing SNOOP interaction energy calculation...'
-       write(DECinfo%output,'(4X,A)') '***********************************************************'
-       call snoop_driver(mylsitem,config,Molecule,D)
-       return
-    end if
 
    ! Sanity check: LCM orbitals span the same space as canonical orbitals 
     if(DECinfo%check_lcm_orbitals) then

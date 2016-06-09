@@ -152,7 +152,9 @@ contains
 
        case('.SNOOPRESTART')
           DECinfo%SNOOPrestart=.true.
-          ! Also restart HF for full molecule by default when using SNOOP restart
+          ! Turn on also HF restart
+          ! For SNOOP, this will only read true HF info (fock matrix, density, MOs)
+          ! but NOT DECinfo, such as carmom.restart and DEC orbitals.
           DECinfo%HFrestart=.true.
 
        case('.SNOOPONESUB')

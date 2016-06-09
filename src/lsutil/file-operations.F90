@@ -278,11 +278,10 @@ implicit none
         CALL lsQUIT('ios must be present when error=9004',-1)
      endif
    else if (error == 9005) then
-      WRITE (6,'(//A/A/A/A,I5/A,I5/2A//A)') &
+      WRITE (6,'(//A/A/A/A,I5/2A//A)') &
      &   '--> ERROR (LSOPEN) TRYING TO OPEN A NON-EXISTING OLD FILE', &
      &   '--> A FILE HAS BEEN SPECIFIED TO BE OLD, BUT THE TABLE', &
      &   '--> ENTRY INDICATES THAT IT DOES NOT EXIST', &
-     &   '--> IOSTAT ERROR CODE RETURNED ',IOS,&
      &   '--> Offending UNIT number: ',LUNIT, &
      &   '--> Name of offending file (if any): ',filename(1:FILELEN), &
      &   '### Please report the problem to dalton-admin@kjemi.uio.no'
@@ -299,21 +298,18 @@ implicit none
       !CALL QTRACE(6)
       CALL lsQUIT('ERROR (LSOPEN) TRYING TO OPEN AN EXISTING FILE AS NEW',-1)
    else if (error == 9007) then
-      print*,'IOSTAT ERROR CODE RETURNED ',IOS
       print*,'--> Offending UNIT number: ',LUNIT
       print*,'--> Name of offending file (if any): ',filename(1:FILELEN)
-      WRITE (6,'(//A/A/A/A,I5/A,I5/2A//A)') &
+      WRITE (6,'(//A/A/A/A,I5/2A//A)') &
      &   '--> ERROR (LSOPEN) TRYING TO OPEN A NON-EXISTING OLD FILE', &
      &   '--> A FILE HAS BEEN SPECIFIED TO BE OLD,', &
      &   '--> BUT THE FILE DOES NOT EXIST', &
-     &   '--> IOSTAT ERROR CODE RETURNED ',IOS,&
      &   '--> Offending UNIT number: ',LUNIT, &
      &   '--> Name of offending file (if any): ',filename(1:FILELEN), &
      &   '### Please report the problem to dalton-admin@kjemi.uio.no'
      print*,'--> ERROR (LSOPEN) TRYING TO OPEN A NON-EXISTING OLD FILE', &
      &   '--> A FILE HAS BEEN SPECIFIED TO BE OLD,', &
      &   '--> BUT THE FILE DOES NOT EXIST', &
-     &   '--> IOSTAT ERROR CODE RETURNED ',IOS,&
      &   '--> Offending UNIT number: ',LUNIT, &
      &   '--> Name of offending file (if any): ',filename(1:FILELEN), &
      &   '### Please report the problem to dalton-admin@kjemi.uio.no'
