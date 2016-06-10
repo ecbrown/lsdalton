@@ -1601,7 +1601,7 @@ contains
 
     ! Set file name
     call SNOOP_get_filename(sub,FileName)
-    
+
     ! Does restart file exist?
     inquire(file=FileName,exist=file_exist)
 
@@ -1615,6 +1615,14 @@ contains
     read(funit) EHF
     read(funit) Ecorr
     call lsclose(funit,'KEEP')
+
+    if(sub==0) then
+       write(DECinfo%output,'(1X,a)') 'SNOOP: Reading restart file for full system '
+    else
+       write(DECinfo%output,'(1X,a,i8)') 'SNOOP: Reading restart file for subsystem ',sub
+    end if
+    write(DECinfo%output,'(1X,a,g20.12)') 'SNOOP: HF   energy read from file: ', EHF
+    write(DECinfo%output,'(1X,a,g20.12)') 'SNOOP: Corr energy read from file: ', Ecorr
 
   end subroutine snoop_read_restart_file
 

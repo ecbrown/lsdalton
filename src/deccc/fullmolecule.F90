@@ -705,6 +705,11 @@ contains
     ELSE
        carmom_exist = .FALSE.
     ENDIF
+    ! Special case for SNOOP: Never read file, it can screw up everything
+    if(DECinfo%snoop) then
+       carmom_exist = .false.
+    end if
+
     if(carmom_exist) then
        write(DECinfo%output,'(4X,A)') 'Reading carmom matrices from file carmom.restart'
        ! Read carmom matrix from file
