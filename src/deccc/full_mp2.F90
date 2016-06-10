@@ -46,7 +46,7 @@ use files
   use full_molecule
   use configurationType
   use ccintegrals
-  use ccsd_module, only: precondition_doubles
+  use ccsd_module, only: precondition_doubles,precondition_doubles_unrest
   use crop_tools_module
   use decmpi_module
   use lsmpi_ReductionMod
@@ -2641,7 +2641,7 @@ contains
     !ALPHA/BETA part
     call tensor_ainit(t2ab, [nvirta,nocca,nvirtb,noccb],&
                     & local=local, Ttype=TT_TiledDistributedTensor )
-    call precondition_doubles(t2ab,gvovoab,MyMolecule%oofock,MyMolecule%vvfock,&
+    call precondition_doubles_unrest(t2ab,gvovoab,MyMolecule%oofock,MyMolecule%vvfock,&
                                                 &MyMolecule%oofockb,MyMolecule%vvfockb,local)
 
     if(DebugPrint)then

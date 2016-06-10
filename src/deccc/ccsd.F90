@@ -70,7 +70,7 @@ module ccsd_module
          & precondition_singles, precondition_doubles,get_aot1fock, get_fock_matrix_for_dec, &
          & gett1transformation, fullmolecular_get_aot1fock,calculate_E2_and_permute, &
          & get_max_batch_sizes,mo_work_dist, get_mo_ccsd_residual, &
-         & wrapper_get_ccsd_batch_sizes, &
+         & wrapper_get_ccsd_batch_sizes, precondition_doubles_unrest, &
          & RN_RESIDUAL_INT_DRIVEN, RN_YET_ANOTHER_RES, get_min_mem_req
     private
 
@@ -91,8 +91,7 @@ module ccsd_module
 
     interface precondition_doubles
        module procedure precondition_doubles_newarr,&
-          &precondition_doubles_oldarr,&
-          &precondition_doubles_unrest
+          &precondition_doubles_oldarr
     end interface precondition_doubles
     
     INTEGER, PARAMETER :: RN_RESIDUAL_INT_DRIVEN = 1

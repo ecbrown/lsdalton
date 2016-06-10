@@ -496,18 +496,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            ENDIF
         endif
 
-!DIMA: DEBUG PRINT
-! write(*, *) '' 
-! write(*, *) 'F MO SCF tensor B'
-! k=1
-! do i=1,F(1)%nrow
-!   do j=1,F(1)%ncol
-!     write(*,'(f16.10)',advance='no') F(1)%elmsb(k)
-!     k=k+1 
-!   end do
-!   write(*, *) '' 
-! end do
-
         !lcm basis: localize orbitals
         if (config%decomp%cfg_lcm)THEN
            call leastchange_lcm(config%decomp,Cmo,config%decomp%nocc,ls)
