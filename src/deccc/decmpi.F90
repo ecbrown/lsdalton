@@ -747,14 +747,14 @@ contains
     integer :: natoms2, dummy
     integer :: Co_addr(infpar%nodtot)
     integer :: Cv_addr(infpar%nodtot)
-    integer :: Cob_addr(infpar%nodtot)
-    integer :: Cvb_addr(infpar%nodtot)
+      integer :: Cob_addr(infpar%nodtot)
+      integer :: Cvb_addr(infpar%nodtot)
     integer :: fock_addr(infpar%nodtot)
     integer :: oofock_addr(infpar%nodtot)
     integer :: vvfock_addr(infpar%nodtot)
-    integer :: fockb_addr(infpar%nodtot)
-    integer :: oofockb_addr(infpar%nodtot)
-    integer :: vvfockb_addr(infpar%nodtot)
+      integer :: fockb_addr(infpar%nodtot)
+      integer :: oofockb_addr(infpar%nodtot)
+      integer :: vvfockb_addr(infpar%nodtot)
 
     master = 0
     use_bg = DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
@@ -774,8 +774,10 @@ contains
     call ls_mpibcast(MyMolecule%nMO,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%nauxbasis,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%nocc,master,MPI_COMM_LSDALTON)
-    call ls_mpibcast(MyMolecule%nocca,master,MPI_COMM_LSDALTON)
-    call ls_mpibcast(MyMolecule%noccb,master,MPI_COMM_LSDALTON)
+    if(DECinfo%UNREST)then
+      call ls_mpibcast(MyMolecule%nocca,master,MPI_COMM_LSDALTON)
+      call ls_mpibcast(MyMolecule%noccb,master,MPI_COMM_LSDALTON)
+    endif
     call ls_mpibcast(MyMolecule%ncore,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%nval,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%nvirt,master,MPI_COMM_LSDALTON)
@@ -817,17 +819,23 @@ contains
        if(.not.MyMolecule%mem_distributed)then
           call tensor_init(MyMolecule%Co,[MyMolecule%nbasis,MyMolecule%nocc],bg=use_bg)
           call tensor_init(MyMolecule%Cv,[MyMolecule%nbasis,MyMolecule%nvirt],bg=use_bg)
-          call tensor_init(MyMolecule%Cob,[MyMolecule%nbasis,MyMolecule%noccb],bg=use_bg)
-          call tensor_init(MyMolecule%Cvb,[MyMolecule%nbasis,MyMolecule%nbasis-MyMolecule%noccb],bg=use_bg)
+          if(DECinfo%UNREST) then
+            call tensor_init(MyMolecule%Cob,[MyMolecule%nbasis,MyMolecule%noccb],bg=use_bg)
+            call tensor_init(MyMolecule%Cvb,[MyMolecule%nbasis,MyMolecule%nbasis-MyMolecule%noccb],bg=use_bg)
+          endif
           if(.not. DECinfo%noaofock) then
              call tensor_init(MyMolecule%fock,[MyMolecule%nbasis,MyMolecule%nbasis],bg=use_bg)
-             call tensor_init(MyMolecule%fockb,[MyMolecule%nbasis,MyMolecule%nbasis],bg=use_bg)
+             if(DECinfo%UNREST) then
+               call tensor_init(MyMolecule%fockb,[MyMolecule%nbasis,MyMolecule%nbasis],bg=use_bg)
+             endif
           end if
           call tensor_init(MyMolecule%oofock,[MyMolecule%nocc,MyMolecule%nocc],bg=use_bg)
           call tensor_init(MyMolecule%vvfock,[MyMolecule%nvirt,MyMolecule%nvirt],bg=use_bg)
-          call tensor_init(MyMolecule%oofockb,[MyMolecule%noccb,MyMolecule%noccb],bg=use_bg)
-          call tensor_init(MyMolecule%vvfockb,[MyMolecule%nbasis-MyMolecule%noccb,&
+          if(DECinfo%UNREST) then
+            call tensor_init(MyMolecule%oofockb,[MyMolecule%noccb,MyMolecule%noccb],bg=use_bg)
+            call tensor_init(MyMolecule%vvfockb,[MyMolecule%nbasis-MyMolecule%noccb,&
                                               &MyMolecule%nbasis-MyMolecule%noccb],bg=use_bg)
+          endif
        endif
 
        !DIMA: no carmom in unrest so far
@@ -891,31 +899,43 @@ contains
        !master get adresses
        call tensor_identify(MyMolecule%Co)
        call tensor_identify(MyMolecule%Cv)
-       call tensor_identify(MyMolecule%Cob)
-       call tensor_identify(MyMolecule%Cvb)
+       if(DECinfo%UNREST) then
+         call tensor_identify(MyMolecule%Cob)
+         call tensor_identify(MyMolecule%Cvb)
+       endif
        if(.not. DECinfo%noaofock) then
           call tensor_identify(MyMolecule%fock)
-          call tensor_identify(MyMolecule%fockb)
+          if(DECinfo%UNREST) then
+            call tensor_identify(MyMolecule%fockb)
+          endif
        endif
        call tensor_identify(MyMolecule%oofock)
        call tensor_identify(MyMolecule%vvfock)
-       call tensor_identify(MyMolecule%oofockb)
-       call tensor_identify(MyMolecule%vvfockb)
+       if(DECinfo%UNREST) then
+         call tensor_identify(MyMolecule%oofockb)
+         call tensor_identify(MyMolecule%vvfockb)
+       endif
 
     else
 
        call tensor_bcast_data(MyMolecule%Co)
        call tensor_bcast_data(MyMolecule%Cv)
-       call tensor_bcast_data(MyMolecule%Cob)
-       call tensor_bcast_data(MyMolecule%Cvb)
+       if(DECinfo%UNREST) then
+         call tensor_bcast_data(MyMolecule%Cob)
+         call tensor_bcast_data(MyMolecule%Cvb)
+       endif
        if(.not. DECinfo%noaofock) then
           call tensor_bcast_data(MyMolecule%fock)
-          call tensor_bcast_data(MyMolecule%fockb)
+          if(DECinfo%UNREST) then
+            call tensor_bcast_data(MyMolecule%fockb)
+          endif
        endif
        call tensor_bcast_data(MyMolecule%oofock)
        call tensor_bcast_data(MyMolecule%vvfock)
-       call tensor_bcast_data(MyMolecule%oofockb)
-       call tensor_bcast_data(MyMolecule%vvfockb)
+       if(DECinfo%UNREST) then
+         call tensor_bcast_data(MyMolecule%oofockb)
+         call tensor_bcast_data(MyMolecule%vvfockb)
+       endif
 
     endif
     call tensor_buffer_finalize()
