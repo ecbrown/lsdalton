@@ -399,9 +399,6 @@ module crop_tools_module
 
       else if(tensor_is_TiledDistributed(t2).and.tensor_is_TiledDistributed(gmo))then
 
-         print*,"gmo", tensor_get_dims(gmo)
-         print*,"t2",  tensor_get_dims(t2)
-
          ecorr=get_cc_energy_parallel(t2,gmo,pref=pref)
 
       endif
