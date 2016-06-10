@@ -2673,7 +2673,7 @@ end function max_batch_dimension
     type(lsitem), intent(inout) :: MyLsitem
     type(matrix) :: h
     real(realk) :: Enuc,hD, FD, fac
-    integer :: nbasis
+    integer :: nbasis,i,j,k
 
 
     ! One electron matrix
@@ -2693,7 +2693,11 @@ end function max_batch_dimension
 
     ! Since F=h+G(D) one "h" is already included and the HF energy is found from:
     ! Ehf = Tr(hD) + Tr(FD) + Enuc
-    Ehf = hd + FD + Enuc
+    if(DECinfo%unrest)then
+      Ehf = hd/2E0_realk + FD/2E0_realk + Enuc
+    else
+      Ehf = hd + FD + Enuc
+    endif
 
   end function get_HF_energy
 
@@ -2709,7 +2713,7 @@ end function max_batch_dimension
     !> HF energy
     real(realk) :: Ehf
     !> Full molecule structure
-    type(fullmolecule),intent(in) :: MyMolecule
+    type(fullmolecule),intent(inout) :: MyMolecule
     !> LSDALTON INFO
     type(lsitem), intent(inout) :: MyLsitem
     !> HF Density matrix
@@ -2737,8 +2741,6 @@ end function max_batch_dimension
 
     ! Init Fock matrix in matrix form
     call mat_init(F,MyMolecule%nbasis,MyMolecule%nbasis)
-
-
 
     if(DECinfo%DFTreference) then
       !Needs the fock matrix from the KS density
@@ -2768,7 +2770,7 @@ end function max_batch_dimension
           call tensor_gather(MyMolecule%fock,fock)
 #endif
        else
-          fock => tensor_get_data_ptr(MyMolecule%fock)
+          fock  => tensor_get_data_ptr(MyMolecule%fock)
        endif
 
        call mat_set_from_full(fock, 1E0_realk, F)
@@ -2777,6 +2779,11 @@ end function max_batch_dimension
           call mem_dealloc( fock )
        endif
 
+    endif
+
+    if(DECinfo%unrest)then
+      call tensor_convert(MyMolecule%fock,F%elms)
+      call tensor_convert(MyMolecule%fockb,F%elmsb)
     endif
 
     ! Get HF energy

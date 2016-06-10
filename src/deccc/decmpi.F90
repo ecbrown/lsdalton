@@ -885,7 +885,6 @@ contains
 
     ! Real pointers
     ! -------------
-print *, "before real pointers" 
     call tensor_buffer(dummy,comm=MPI_COMM_LSDALTON,root=master)
     if(MyMolecule%mem_distributed)then
 
@@ -920,14 +919,12 @@ print *, "before real pointers"
 
     endif
     call tensor_buffer_finalize()
-print *, "after real pointers" 
     if(.not.DECinfo%UNREST) then
       call ls_mpibcast(MyMolecule%carmomocc,3,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
       call ls_mpibcast(MyMolecule%carmomvirt,3,MyMolecule%nvirt,master,MPI_COMM_LSDALTON)
       call ls_mpibcast(MyMolecule%AtomCenters,3,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
       call ls_mpibcast(MyMolecule%PhantomAtom,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
     endif
-print *, "after carmom pointers" 
     IF(DECinfo%F12)THEN
           IF(assohjccAO)THEN
              call ls_mpibcast(MyMolecule%hJccAO,MyMolecule%nCabsAO,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
@@ -3113,26 +3110,14 @@ print *, "after carmom pointers"
 
      if(master) call ls_mpibcast(FULL_CANONICAL_UNREST_MP2,infpar%master,infpar%lg_comm)
 
-print *, "bcast info 1"
-print *, "my num", infpar%lg_mynum
-
-if(infpar%lg_mynum==2)then
- print *, "im number 2"
-endif
-
      call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
-print *, "bcast info 2"
      call ls_mpi_buffer(mp2_energy,infpar%master)
-print *, "bcast info 3"
      call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
-print *, "bcast info 4"
      call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
 
-print *, "bcast info 5"
      ! Full molecule bcasting
      ! **********************
      call mpi_bcast_fullmolecule(MyMolecule)
-print *, "bcast info 6"
 
   end subroutine get_slaves_full_canon_unrest_mp2
 

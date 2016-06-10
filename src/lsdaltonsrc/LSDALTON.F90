@@ -640,7 +640,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               if (DECinfo%do_lofex) then
                  call lofex_driver(ls,config,F(1),D(1),S)
               else
-print*,"DIMA: dec main input?"
                  call dec_main_prog_input(ls,config,F(1),D(1),CMO,E(1))
               end if
 #else

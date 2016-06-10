@@ -213,12 +213,8 @@ contains
                 !simple conventional MP2 calculation only works for canonical orbitals
                 !no amplitudes stored. MP2B requires (nb,nb,nb) can be fully distributed
                 IF(DECinfo%MPMP2)THEN
-!DIMA:
-print*, "is it full canonical MP MP2?"
                    call full_canonical_mpmp2(MyMolecule,MyLsitem,Ecorr)
                 ELSE
-!DIMA:
-print*, "is it full canonical MP2?"
                   if(DECInfo%UNREST)then
                     call full_canon_unrest_mp2(MyMolecule,MyLsitem,config,Ecorr)
                   else

@@ -160,198 +160,40 @@ contains
      ! Init basic info (molecular dimensions etc.)
     call molecule_init_basics(molecule,mylsitem,config,nMO=nMO)
 
-  write(*, *) ''
-  write(*, *) 'DIMA: F A before'
-  k=1
-  do i=1,F%ncol
-    do j=1,F%nrow
-      write(*,'(f16.10)',advance='no') F%elms(k)
-      k=k+1
-    end do
-    write(*, *) ''
-  end do
-
-  if(config%decomp%cfg_unres)then
-  write(*, *) ''
-  write(*, *) 'DIMA: F B before'
-  k=1
-  do i=1,F%ncol
-    do j=1,F%nrow
-      write(*,'(f16.10)',advance='no') F%elmsb(k)
-      k=k+1
-    end do
-    write(*, *) ''
-  end do
-  endif
-
-print*, "DIMA: molecule init basics passed"
-
     ! Copy Fock and MO overlap matrices to molecule structure
     call molecule_copy_FC_matrices(molecule,config,F,C)
 
-print*, "DIMA: molecule copy FC matrices passed"
-
-  if(config%decomp%cfg_unres)then
-  write(*, *) ''
-  write(*, *) 'FOCK tensor A'
-  k=1
-  do i=1,nMO
-    do j=1,nMO
-      write(*,'(f16.10)',advance='no') tensor_get_elm(molecule%fock,[j,i])
-      k=k+1
-    end do
-    write(*, *) ''
-  end do
-  endif
-  if(config%decomp%cfg_unres)then
-  write(*, *) ''
-  write(*, *) 'FOCK tensor B'
-  k=1
-  do i=1,nMO
-    do j=1,nMO
-      write(*,'(f16.10)',advance='no') tensor_get_elm(molecule%fockb,[j,i])
-      k=k+1
-    end do
-    write(*, *) ''
-  end do
-  endif
-
-  if(config%decomp%cfg_unres)then
-  write(*, *) ''
-  write(*, *) 'Co tensor A 1'
-  k=1
-  do i=1,molecule%nocca
-    do j=1,nMO
-      write(*,'(f16.10)',advance='no') tensor_get_elm(molecule%Co,[j,i])
-      k=k+1
-    end do
-    write(*, *) ''
-  end do
-  endif
-  if(config%decomp%cfg_unres)then
-  write(*, *) ''
-  write(*, *) 'Co tensor B 1'
-  k=1
-  do i=1,molecule%noccb
-    do j=1,nMO
-      write(*,'(f16.10)',advance='no') tensor_get_elm(molecule%Cob,[j,i])
-      k=k+1
-    end do
-    write(*, *) ''
-  end do
-  endif
-
     if (DECinfo%use_canonical) then
-print*, "used canonical???"
        !FIXME: DIMA must be changed?
        ! read canonical orbitals from file instead
        call molecule_generate_basis_file(molecule,config)
     end if
 
-!  if(config%decomp%cfg_unres)then
-  write(*, *) ''
-  write(*, *) 'Co tensor A'
-  k=1
-  do i=1,molecule%nocc
-    do j=1,nMO
-      write(*,'(f16.10)',advance='no') tensor_get_elm(molecule%Co,[j,i])
-      k=k+1
-    end do
-    write(*, *) ''
-  end do
-!  endif
-  if(config%decomp%cfg_unres)then
-  write(*, *) ''
-  write(*, *) 'Co tensor B'
-  k=1
-  do i=1,molecule%noccb
-    do j=1,nMO
-      write(*,'(f16.10)',advance='no') tensor_get_elm(molecule%Cob,[j,i])
-      k=k+1
-    end do
-    write(*, *) ''
-  end do
-  endif
-
-print*, "molecule generate basis file passed"
-
     ! Get absolute overlap matrix for space selection
     !FIXME: DIMA only alpha part is here
     call molecule_init_abs_overlap(molecule,mylsitem)
-print*, "molecule init abs overlap"
 
     ! Fock matrix in MO basis
     call molecule_mo_fock(molecule,config)
 
-  write(*, *) ''
-  write(*, *) 'F oo MO tensor A'
-  k=1
-  do i=1,molecule%nocc
-    do j=1,molecule%nocc
-      write(*,'(f16.10)',advance='no') tensor_get_elm(molecule%oofock,[j,i])
-      k=k+1
-    end do
-    write(*, *) ''
-  end do
-  if(config%decomp%cfg_unres)then
-  write(*, *) ''
-  write(*, *) 'F oo MO tensor B'
-  k=1
-  do i=1,molecule%noccb
-    do j=1,molecule%noccb
-      write(*,'(f16.10)',advance='no') tensor_get_elm(molecule%oofockb,[j,i])
-      k=k+1
-    end do
-    write(*, *) ''
-  end do
-  endif
-
-  write(*, *) ''
-  write(*, *) 'F vv MO tensor A'
-  k=1
-  do i=1,molecule%nbasis-molecule%nocca
-    do j=1,molecule%nbasis-molecule%nocca
-      write(*,'(f16.10)',advance='no') tensor_get_elm(molecule%vvfock,[j,i])
-      k=k+1
-    end do
-    write(*, *) ''
-  end do
-  if(config%decomp%cfg_unres)then
-  write(*, *) ''
-  write(*, *) 'F vv MO tensor B'
-  k=1
-  do i=1,molecule%nbasis-molecule%noccb
-    do j=1,molecule%nbasis-molecule%noccb
-      write(*,'(f16.10)',advance='no') tensor_get_elm(molecule%vvfockb,[j,i])
-      k=k+1
-    end do
-    write(*, *) ''
-  end do
-  endif
-
 #ifdef VAR_MPI
     if (molecule%mem_distributed) call tensor_barrier(call_slaves=.true.)
 #endif
-    !FIXME: DIMA no idea what is carmom- I am switching off for unrest!
-!print *, molecule%nocc, molecule%nvirt
+    !FIXME: DIMA I am switching off for unrest!
     if(.not.config%decomp%cfg_unres)then
       call molecule_get_carmom(molecule,mylsitem)
     endif
-print*, "molecule get carmom passed"
 
     !> Interatomic distances in atomic units
     call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags,'DistTable2')
     call GetDistances(molecule,mylsitem,DECinfo%output) 
-print*, "molecule get distances passed"
 
     call mem_alloc(molecule%PhantomAtom,molecule%nAtoms,'PhantomAtom2')
     call getPhantomAtoms(mylsitem,molecule%PhantomAtom,molecule%nAtoms)
-print*, "molecule get phantom atoms passed"
 
     if(DECinfo%F12) then ! overwrite local orbitals and use CABS orbitals
        !> F12 Fock matrices in MO basis
        call molecule_mo_f12(molecule,mylsitem,D)
-print*, "molecule mo f12 passed"
     end if
 
     ! Do not store AO Fock matrix if requested
@@ -521,7 +363,6 @@ print*, "molecule mo f12 passed"
     if(config%decomp%cfg_unres)then
       call tensor_minit(molecule%fockb,[F%nrow,F%ncol],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
     endif
-print*, "DIMA: tensor minit in molecule copy FC  passed"
 
     !FIXME: Avoid the mat_to_full and redistribute it directly as tensor
     if(config%decomp%cfg_unres)then
@@ -535,7 +376,6 @@ print*, "DIMA: tensor minit in molecule copy FC  passed"
       call tensor_convert(basis(1:F%nrow,1:F%ncol),molecule%fock)
     endif 
     call mem_dealloc(basis)
-print*, "DIMA: F convert in molecule copy FC  passed"
 
       call mem_alloc(basis,C%nrow*2,C%ncol*2)
     if(config%decomp%cfg_unres)then
@@ -546,7 +386,6 @@ print*, "DIMA: F convert in molecule copy FC  passed"
       call molecule_generate_basis(molecule,config,basis)
     endif 
     call mem_dealloc(basis)
-print*, "DIMA: C convert in molecule copy FC  passed"
 
   end subroutine molecule_copy_FC_matrices
 
@@ -566,32 +405,55 @@ print*, "DIMA: C convert in molecule copy FC  passed"
     type(matrix),intent(inout) :: F
     !> MO coefficients
     type(matrix),intent(inout) :: C
-    integer :: nbasis,i, nocc, nvirt
+    integer :: nbasis,i, nocc, nvirt,noccb,nvirtb
     real(realk),pointer :: tmp(:,:)
 
     nbasis = molecule%nbasis
     nocc   = molecule%nocc
     nvirt  = molecule%nvirt
+    if(DECinfo%unrest)then
+      noccb   = molecule%noccb
+      nvirtb  = molecule%nbasis-molecule%noccb
+    endif
+
     call mat_init(C,nbasis,nbasis)
+
     if(DECinfo%noaofock) then
        ! We need to read Fock file first because it 
        ! is not stored in full molecule structure.
        call molecule_get_fock(molecule,mylsitem)
     end if
 
-    call mem_alloc(tmp,nbasis,nbasis)
+    if(DECinfo%unrest)then
+      call mem_alloc(tmp,2*nbasis,2*nbasis)
+    else
+      call mem_alloc(tmp,nbasis,nbasis)
+    endif
 
-    call tensor_convert(Molecule%fock,tmp)
-    call mat_init(F,nbasis,nbasis)
-    call mat_set_from_full(tmp,1.0_realk,F)
-
-    call tensor_convert(Molecule%Co,tmp(1:nbasis,1:nocc))
-    call tensor_convert(Molecule%Cv,tmp(1:nbasis,nocc+1:nocc+nvirt))
-    
-    ! All orbitals into C
-    call mat_set_from_full(tmp,1.0_realk,C)
-    call mem_dealloc(tmp)
-
+    if(DECinfo%unrest)then
+      call mat_init(F,nbasis,nbasis)
+      call tensor_convert(Molecule%fock,F%elms)
+      call tensor_convert(Molecule%fockb,F%elmsb)
+     
+      call tensor_convert(Molecule%Co,tmp(1:nbasis,1:nocc))
+      call tensor_convert(Molecule%Cv,tmp(1:nbasis,nocc+1:nbasis))
+      call tensor_convert(Molecule%Cob,tmp(nbasis+1:2*nbasis,nbasis+1:nbasis+noccb))
+      call tensor_convert(Molecule%Cvb,tmp(nbasis+1:2*nbasis,nbasis+noccb+1:2*nbasis))
+      ! All orbitals into C
+      call mat_set_from_full(tmp,1.0_realk,C)
+      call mem_dealloc(tmp)
+    else
+      call tensor_convert(Molecule%fock,tmp)
+      call mat_init(F,nbasis,nbasis)
+      call mat_set_from_full(tmp,1.0_realk,F)
+     
+      call tensor_convert(Molecule%Co,tmp(1:nbasis,1:nocc))
+      call tensor_convert(Molecule%Cv,tmp(1:nbasis,nocc+1:nocc+nvirt))
+      
+      ! All orbitals into C
+      call mat_set_from_full(tmp,1.0_realk,C)
+      call mem_dealloc(tmp)
+    endif
 
   end subroutine molecule_copyback_FC_matrices
 
@@ -691,28 +553,58 @@ print*, "DIMA: C convert in molecule copy FC  passed"
     nbasis = molecule%nbasis
     print*,'allocate molecule%fock on Master use_bg=',use_bg
     write(DECinfo%output,*) 'Allocating space for AO Fock matrix use_bg=',use_bg
-    call tensor_minit(molecule%fock,[nbasis,nbasis],local=loc, &
-         & Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
+    if(DECinfo%unrest)then
+      call tensor_minit(molecule%fock,[nbasis,nbasis],local=loc, &
+           & Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
+      call tensor_minit(molecule%fockb,[nbasis,nbasis],local=loc, &
+           & Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
+    else
+      call tensor_minit(molecule%fock,[nbasis,nbasis],local=loc, &
+           & Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
+    endif
+
     inquire(file='fock.restart',exist=fock_exist)
 
 
     ! Read or construct fock matrix
     ! *****************************
     if(fock_exist) then
+      
+      if(DECinfo%unrest)then
 
-       ! Init external file handle with 2 64bit integers offset
-       call tensor_Ext_Fhandle_init(fh,trim('fock.restart'),8*2,label="AO Fock")
+        ! Init external file handle with 2 64bit integers offset
+        call tensor_Ext_Fhandle_init(fh,trim('fock.restart'),8*2,label="AO Fock")
+        ! Read Fock matrix from file
+        write(DECinfo%output,'(4X,A)') 'Reading Fock matrix from file fock.restart...'
+        write(DECinfo%output,*)
+        ! Read file into the tensor format
+        errc = tensor_read(molecule%fock,ext_file=fh)
+        if(errc /= 0) call lsquit("ERROR(molecule_get_fock): reading fock matrix failed",DECinfo%output)
+        call tensor_Ext_Fhandle_free(fh)
 
-       ! Read Fock matrix from file
-       write(DECinfo%output,'(4X,A)') 'Reading Fock matrix from file fock.restart...'
-       write(DECinfo%output,*)
+        ! Init external file handle with 2+nbasis*nocca 64bit integers offset
+        call tensor_Ext_Fhandle_init(fh,trim('fock.restart'),8*2+8*nbasis*nbasis,label="AO Fock")
+        ! Read Fock matrix from file
+        write(DECinfo%output,'(4X,A)') 'Reading Fock (beta) matrix from file fock.restart...'
+        write(DECinfo%output,*)
+        ! Read file into the tensor format
+        errc = tensor_read(molecule%fockb,ext_file=fh)
+        if(errc /= 0) call lsquit("ERROR(molecule_get_fock): reading fock matrix failed",DECinfo%output)
+        call tensor_Ext_Fhandle_free(fh)
 
-       ! Read file into the tensor format
-       errc = tensor_read(molecule%fock,ext_file=fh)
+      else
 
-       if(errc /= 0) call lsquit("ERROR(molecule_get_fock): reading fock matrix failed",DECinfo%output)
+        ! Init external file handle with 2 64bit integers offset
+        call tensor_Ext_Fhandle_init(fh,trim('fock.restart'),8*2,label="AO Fock")
+        ! Read Fock matrix from file
+        write(DECinfo%output,'(4X,A)') 'Reading Fock matrix from file fock.restart...'
+        write(DECinfo%output,*)
+        ! Read file into the tensor format
+        errc = tensor_read(molecule%fock,ext_file=fh)
+        if(errc /= 0) call lsquit("ERROR(molecule_get_fock): reading fock matrix failed",DECinfo%output)
+        call tensor_Ext_Fhandle_free(fh)
 
-       call tensor_Ext_Fhandle_free(fh)
+      endif
 
     else
 
@@ -947,19 +839,31 @@ print*, "DIMA: C convert in molecule copy FC  passed"
     ! VVFock
     if(tensor_is_initialized(molecule%vvfock).and.free_tensors) then
        call tensor_free(molecule%vvfock)
+       if(DECinfo%unrest)then
+         call tensor_free(molecule%vvfockb)
+       endif
     end if
-
+ 
     ! OOFock
     if(tensor_is_initialized(molecule%oofock).and.free_tensors) then
        call tensor_free(molecule%oofock)
+       if(DECinfo%unrest)then
+         call tensor_free(molecule%oofockb)
+       endif
     end if
-
+ 
     if(tensor_is_initialized(molecule%Cv).and.free_tensors) then
        call tensor_free(molecule%Cv)
+       if(DECinfo%unrest)then
+         call tensor_free(molecule%Cvb)
+       endif
     end if
 
     if(tensor_is_initialized(molecule%Co).and.free_tensors) then
        call tensor_free(molecule%Co)
+       if(DECinfo%unrest)then
+         call tensor_free(molecule%Cob)
+       endif
     end if
 
     !Deallocate CABS MO
@@ -971,7 +875,7 @@ print*, "DIMA: C convert in molecule copy FC  passed"
     if(associated(molecule%CMO_ri)) then
        call mem_dealloc(molecule%CMO_ri)
     end if
-
+ 
     ! Delete F12-Fock and K and hJir info
     if(associated(molecule%hJccAO)) then
        call mem_dealloc(molecule%hJccAO)
@@ -979,35 +883,35 @@ print*, "DIMA: C convert in molecule copy FC  passed"
     if(associated(molecule%KccAO)) then
        call mem_dealloc(molecule%KccAO)
     end if
-
+ 
     if(associated(molecule%Fij)) then
        call mem_dealloc(molecule%Fij)
     end if
-
+ 
     if(associated(molecule%hJir)) then
        call mem_dealloc(molecule%hJir)
     end if
-
+ 
     if(associated(molecule%Krs)) then
        call mem_dealloc(molecule%Krs)
     end if
-
+ 
     if(associated(molecule%Frs)) then
        call mem_dealloc(molecule%Frs)
     end if
-
+ 
     if(associated(molecule%Fac)) then
        call mem_dealloc(molecule%Fac)
     end if
-
+ 
     if(associated(molecule%Frm)) then
        call mem_dealloc(molecule%Frm)
     end if
-
+ 
     if(associated(molecule%Fcp)) then
        call mem_dealloc(molecule%Fcp)
     end if
-
+ 
 !!$    if(associated(molecule%Fcd)) then
 !!$       call mem_dealloc(molecule%Fcd)
 !!$    end if
@@ -1045,41 +949,44 @@ print*, "DIMA: C convert in molecule copy FC  passed"
        ! Delete AO fock matrix
        if(tensor_is_initialized(molecule%fock).and.free_tensors) then
           call tensor_free(molecule%fock)
+         if(DECinfo%unrest)then
+           call tensor_free(molecule%fockb)
+         endif
        end if
-
+ 
        if(associated(molecule%PhantomAtom)) then
           call mem_dealloc(molecule%PhantomAtom)
        end if
-
+ 
        if(associated(molecule%SubSystemIndex)) then
           call mem_dealloc(molecule%SubSystemIndex)
        end if
-
+ 
        if(associated(molecule%ccmodel)) then
           call mem_dealloc(molecule%ccmodel)
        end if
-
+ 
        if(associated(molecule%PairFOTlevel)) then
           call mem_dealloc(molecule%PairFOTlevel)
        end if
-
+ 
        ! Delete atomic info
        if(associated(molecule%atom_size)) then
           call mem_dealloc(molecule%atom_size)
        end if
-
+ 
        if(associated(molecule%atom_start)) then
           call mem_dealloc(molecule%atom_start)
        end if
-
+ 
        if(associated(molecule%atom_end)) then
           call mem_dealloc(molecule%atom_end)
        end if
-
+ 
        if(associated(molecule%bas_start)) then
           call mem_dealloc(molecule%bas_start)
        end if
-
+ 
        if(associated(molecule%bas_end)) then
           call mem_dealloc(molecule%bas_end)
        end if
@@ -1323,7 +1230,6 @@ print*, "DIMA: C convert in molecule copy FC  passed"
 
     ! Read occupied block
     write(DECinfo%output,*)'Allocate space for molecule%Co on Master use_bg=',use_bg
-    print*,'allocate molecule%Co on Master use_bg=',use_bg    
     if(config%decomp%cfg_unres)then
       call tensor_minit(molecule%Co,[nbasis,nocca ],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
       call tensor_minit(molecule%Cob,[nbasis,noccb ],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
@@ -1355,7 +1261,6 @@ print*, "DIMA: C convert in molecule copy FC  passed"
 
     ! Read Virtual Block
     write(DECinfo%output,*)'Allocate space for molecule%Cv on Master use_bg=',use_bg
-    print*,'allocate molecule%Cv on Master use_bg=',use_bg    
     if(config%decomp%cfg_unres)then
       call tensor_minit(molecule%Cv,[nbasis,nvirta],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
       call tensor_minit(molecule%Cvb,[nbasis,nvirtb],local=loc, Ttype=TT_TiledDistributedTensor,tdim=tdim,bg=use_bg)
@@ -1421,22 +1326,17 @@ print*, "DIMA: C convert in molecule copy FC  passed"
     endif
 
     if(config%decomp%cfg_unres)then
-      print *, "I am here1"
       call tensor_minit(molecule%Co,[nbasis,nocca],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
       call tensor_convert(C(1:nbasis,1:nocca),molecule%Co)
 
-      print *, "I am here1"
       call tensor_minit(molecule%Cv,[nbasis,nvirta],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
       call tensor_convert(C(1:nbasis,nocca+1:nocca+nvirta),molecule%Cv)
 
-      print *, "I am here1"
       call tensor_minit(molecule%Cob,[nbasis,noccb],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
       call tensor_convert(C(nbasis+1:nbasis*2,nbasis+1:nbasis+noccb),molecule%Cob)
 
-      print *, "I am here1"
       call tensor_minit(molecule%Cvb,[nbasis,nvirtb],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
       call tensor_convert(C(nbasis+1:nbasis*2,nbasis+noccb+1:nbasis+noccb+nvirtb),molecule%Cvb)
-      print *, "I am here1"
     else 
       call tensor_minit(molecule%Co,[nbasis,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
       call tensor_convert(C(1:nbasis,1:nocc),molecule%Co)

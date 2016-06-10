@@ -71,39 +71,9 @@ contains
 
     print *, 'Hartree-Fock info comes directly from HF calculation...'
 
-    print *, config%decomp%nocca 
-    print *, config%decomp%noccb 
-    print *, config%decomp%cfg_unres 
-
     ! Get informations about full molecule
     ! ************************************
     call molecule_init_from_inputs(Molecule,mylsitem,config,F,C,D)
-
-    print *, 'I have got molecule init from inputs'
-
-  write(*, *) ''
-  write(*, *) 'DIMA: D A'
-  k=1
-  do i=1,D%ncol
-    do j=1,D%nrow
-      write(*,'(f16.10)',advance='no') D%elms(k)
-      k=k+1
-    end do
-    write(*, *) ''
-  end do
-
-  if(config%decomp%cfg_unres)then
-  write(*, *) ''
-  write(*, *) 'DIMA: D B'
-  k=1
-  do i=1,D%ncol
-    do j=1,D%nrow
-      write(*,'(f16.10)',advance='no') D%elmsb(k)
-      k=k+1
-    end do
-    write(*, *) ''
-  end do
-  endif
 
     ! Fock, overlap, and MO coefficient matrices are now stored
     ! in Molecule, and there is no reason to store them twice.
@@ -119,11 +89,9 @@ contains
     call dec_main_prog(MyLsitem,config,molecule,D,E)
 
     ! Restore input matrices
-    !FIXME:DIMA unrest must be here
     call molecule_copyback_FC_matrices(mylsitem,Molecule,F,C)
-
+    
     ! Delete molecule structure
-    !FIXME:DIMA unrest must be here
     call molecule_finalize(molecule,.true.)
 
     ! Deallocate BackGround Buffer
@@ -282,11 +250,9 @@ contains
 
     if(DECinfo%full_molecular_cc) then
        ! -- Call full molecular CC
-print*, "DIMA: am I full or dec???"
        call full_driver(molecule,mylsitem,config,D,EHF,Ecorr)
        ! --
     else
-print*, "DIMA: dec???"
        ! -- Initialize DEC driver for energy calculation
        call DEC_wrapper(molecule,mylsitem,D,EHF,Ecorr,molgrad,Eerr)
        ! --

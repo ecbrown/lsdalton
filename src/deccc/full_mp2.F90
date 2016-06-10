@@ -49,6 +49,7 @@ use files
   use ccsd_module, only: precondition_doubles
   use crop_tools_module
   use decmpi_module
+  use lsmpi_ReductionMod
 
   public :: full_canonical_mp2, &
        & full_canonical_mpmp2, canonical_mpmp2_memreq_test,&
@@ -2539,7 +2540,7 @@ contains
     !Service variables
     integer                            :: i,j,k,a,b,os,vs,bs
     integer                            :: nocca,noccb,nvirta,nvirtb,nbasis
-    logical                            :: DebugPrint=.true.
+    logical                            :: DebugPrint=.false.
     logical                            :: master,local,bg,collective
     integer(kind=ls_mpik)              :: me,nnod,mode
     character                          :: intspec(5)
@@ -2567,13 +2568,10 @@ contains
     !GET SLAVES
     me=0
 #ifdef VAR_MPI
-    !call DEC_lsmpi_slave(infpar%lg_comm)
     me   = infpar%lg_mynum
-    !call DEC_lsmpi_slave(me)
     nnod = infpar%lg_nodtot
     mode = MPI_MODE_NOCHECK
     if(.not.local.and.me == infpar%master)then
-print*,"am I calling slaves?"
      call get_slaves_full_canon_unrest_mp2(MyMolecule,& !Fragment info
                                               &MyLsitem,&   !Integral info
                                               &config,&     !General  info
@@ -2583,21 +2581,11 @@ print*,"am I calling slaves?"
 
     !Get classes of the MO integrals
     !*******************************
-print*,"va,oa,vb,ob", nvirta,nocca,nvirtb,noccb
-print*,"vs,os", vs,os
-print*,"infpar%lg_mynum", infpar%lg_mynum
-print*,"infpar%mynum", infpar%mynum
-print*, "before any calculation"
     !pure ALPHA part VOVO
-    !call tensor_ainit(gvovoa, [nvirta,nocca,nvirta,nocca],&
-    !                & local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,vs,os] )
     call tensor_ainit(gvovoa, [nvirta,nocca,nvirta,nocca],&
                     & local=local, Ttype=TT_TiledDistributedTensor )
-print*, "initialize integral calculation"
     call tensor_zero(gvovoa)
-print*, "zero integral calculation"
     call get_mo_integral_par(gvovoa,MyMolecule%Cv,MyMolecule%Co,MyMolecule%Cv,MyMolecule%Co,mylsitem,intspec,local)
-print*, "first integral calculation"
 
     !pure BETA  part VOVO
     call tensor_ainit(gvovob, [nvirtb,noccb,nvirtb,noccb],&
@@ -2653,23 +2641,9 @@ print*, "first integral calculation"
     !ALPHA/BETA part
     call tensor_ainit(t2ab, [nvirta,nocca,nvirtb,noccb],&
                     & local=local, Ttype=TT_TiledDistributedTensor )
-    !call precondition_doubles(t2ab,gvovoab,MyMolecule%oofock,MyMolecule%vvfock,local,'vovo',unrest)
+    call precondition_doubles(t2ab,gvovoab,MyMolecule%oofock,MyMolecule%vvfock,&
+                                                &MyMolecule%oofockb,MyMolecule%vvfockb,local)
 
-    !FIXME: DIMA - very unefficiently (ScaTeLib must be updated)
-    do j=1,noccb
-       do b=1,nvirtb
-          do i=1,nocca
-             do a=1,nvirta
-                Aelm = tensor_get_elm(MyMolecule%vvfock, [a,a])&
-                   & + tensor_get_elm(MyMolecule%vvfockb,[b,b])&
-                   & - tensor_get_elm(MyMolecule%oofock, [i,i])&
-                   & - tensor_get_elm(MyMolecule%oofockb,[j,j])
-                call tensor_set_elm(t2ab,[a,i,b,j],tensor_get_elm(gvovoab,[a,i,b,j])/Aelm)
-             end do
-          end do
-       end do
-    end do
- 
     if(DebugPrint)then
       call print_norm(t2a, "t2a  norm:", print_=.true.)
       call print_norm(t2b, "t2b  norm:", print_=.true.)
@@ -2678,18 +2652,46 @@ print*, "first integral calculation"
  
     !Construct energy contribution
     !*****************************
+    mp2_energy  = 0.0
+    mp2_energya = 0.0
+    mp2_energyb = 0.0
+
     mp2_energya = get_mp2_energy(t2a,gvovoa,  pref=0.5E0_realk)
-print*, "alpha contribution to the energy done"
     mp2_energyb = get_mp2_energy(t2b,gvovob,  pref=0.5E0_realk)
     mp2_energy  = get_mp2_energy(t2ab,gvovoab,pref=-1.0E0_realk)
+
     mp2_energy  = mp2_energy + mp2_energya + mp2_energyb
- 
+
+
     if(DebugPrint)then
       print*, "MP2 alpha energy: ", mp2_energya
       print*, "MP2 beta  energy: ", mp2_energyb
-      print*, "MP2 energy: ", mp2_energy
+      print*, "MP2 energy: ",       mp2_energy
     endif
-STOP 1
+
+    !Deallocations 
+    !********************
+    call tensor_free(gvovoa)
+    call tensor_free(gvovob)
+    call tensor_free(gvovoab)
+    call tensor_free(t2a)
+    call tensor_free(t2b)
+    call tensor_free(t2ab)
+#ifdef VAR_MPI
+    if(.not.local.and.me .ne. infpar%master)then
+      call tensor_free(MyMolecule%Co)
+      call tensor_free(MyMolecule%Cv)
+      call tensor_free(MyMolecule%Cob)
+      call tensor_free(MyMolecule%Cvb)
+      call tensor_free(MyMolecule%fock)
+      call tensor_free(MyMolecule%fockb)
+      call tensor_free(MyMolecule%oofock)
+      call tensor_free(MyMolecule%vvfock)
+      call tensor_free(MyMolecule%oofockb)
+      call tensor_free(MyMolecule%vvfockb)
+    endif    
+#endif
+
   end subroutine full_canon_unrest_mp2
 
   subroutine get_optimal_batch_sizes_for_canonical_mp2(MinAObatch,nbasis,nocc,nvirt,&
