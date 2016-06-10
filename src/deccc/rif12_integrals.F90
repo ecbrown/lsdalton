@@ -1422,7 +1422,11 @@ contains
     E_21 = EV1 + EV2 + EV3 + EV4 
     E_22 = EX1 + EX2 + EX3 + EX4 
     E_23 = EB1 + EB2 + EB3 + EB4 + EB5 + EB6 + EB7 + EB8 + EB9
+
     E_MP2F12_geminal = E_21+E_22+E_23
+
+    
+
 
     !==============================================================
     !=                                                            =
@@ -1953,6 +1957,11 @@ contains
     end if
 
     E_F12 = 0.0E0_realk
+
+    if(DECinfo%iterF12A) then
+       EC1C2 = 0.0E0_realk
+    endif
+
     E_F12 = E_21 + E_22 + E_23 + EC1C2
 
     !> MP2-energy from an MP2-calculation
@@ -1962,13 +1971,13 @@ contains
        write(DECinfo%output,'(1X,a,f20.10)') '----------------------------------------------------------------'
        write(DECinfo%output,'(1X,a,f20.10)') '                  DEC-RI-MP2-F12 CALCULATION                    '
        write(DECinfo%output,'(1X,a,f20.10)') '----------------------------------------------------------------'
-       write(DECinfo%output,'(1X,a,f20.10)') ' RI-MP2 CORRELATION ENERGY (For DEC) =  ', RIMP2_energy
-       write(DECinfo%output,'(1X,a,f20.10)') ' F12 E21 CORRECTION TO ENERGY =         ', E_21
-       write(DECinfo%output,'(1X,a,f20.10)') ' F12 E22 CORRECTION TO ENERGY =         ', E_22
-       write(DECinfo%output,'(1X,a,f20.10)') ' F12 E23 CORRECTION TO ENERGY =         ', E_23
-       write(DECinfo%output,'(1X,a,f20.10)') ' F12 E22+E23 CORRECTION TO ENERGY =     ', E_22+E_23
-       write(DECinfo%output,'(1X,a,f20.10)') ' F12 CORRECTION TO ENERGY =             ', E_F12
-       write(DECinfo%output,'(1X,a,f20.10)') ' MP2-F12 CORRELATION ENERGY (DEC) =     ', RIMP2_energy+E_F12
+       write(DECinfo%output,'(1X,a,f20.10)') ' RI-MP2 CORRELATION ENERGY (For DEC) = ', RIMP2_energy
+       write(DECinfo%output,'(1X,a,f20.10)') ' F12 E21 CORRECTION TO ENERGY =        ', E_21
+       write(DECinfo%output,'(1X,a,f20.10)') ' F12 E22 CORRECTION TO ENERGY =        ', E_22
+       write(DECinfo%output,'(1X,a,f20.10)') ' F12 E23 CORRECTION TO ENERGY =        ', E_23
+       write(DECinfo%output,'(1X,a,f20.10)') ' F12 E22+E23 CORRECTION TO ENERGY =    ', E_22+E_23
+       write(DECinfo%output,'(1X,a,f20.10)') ' F12 CORRECTION TO ENERGY =            ', E_F12
+       write(DECinfo%output,'(1X,a,f20.10)') ' MP2-F12 CORRELATION ENERGY (DEC) =    ', RIMP2_energy+E_F12
     endif
 
     !> Setting the MP2-F12 correction

@@ -431,6 +431,8 @@ module dec_typedef_module
 
      !> F12 settings
      !> ************
+     !> CCSD[F12] model
+     logical :: IterF12A
      !> Use RIF12 correction
      logical :: RIF12
      !> Use F12 correction

@@ -39,7 +39,6 @@ module full_molecule
   use infpar_module 
 #endif
 
-
   integer, save :: mol_block_size = -14938343
 
   public :: mol_block_size,molecule_init_from_files,&

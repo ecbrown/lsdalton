@@ -57,7 +57,8 @@ module decmpi_module
        & get_slaves_to_simple_par_mp2_res,&
        & get_slaves_ccsd_multipliers_parallel,&
        & check_job, &
-       & mpi_communicate_MyFragment_f12
+       & mpi_communicate_MyFragment_f12,&  
+       & mpi_communicate_get_f12_singles_and_doubles
 #else
 public :: check_job
 #endif
@@ -456,6 +457,67 @@ contains
 
     call time_start_phase( PHASE_WORK )
   end subroutine mpi_communicate_MyFragment 
+
+  subroutine mpi_communicate_get_f12_singles_and_doubles(t1,t2,MyFragment)
+    implicit none
+    !> Fragment under consideration
+    type(decfrag),intent(inout) :: MyFragment
+    type(tensor) :: t2
+    type(tensor) :: t1
+    !local variables
+    integer(kind=ls_mpik) :: master
+    integer :: nrow,ncol, dummy
+    logical :: DoBasis
+    DoBasis = .TRUE.
+    call time_start_phase( PHASE_COMM )
+    master = 0
+    ! Init MPI buffer which eventually will contain all fragment info
+    ! ***************************************************************
+    ! MASTER: Prepare for writing to buffer
+    ! SLAVE: Receive buffer
+    call ls_mpiInitBuffer(master,LSMPIBROADCAST,infpar%lg_comm)
+
+    ! Buffer handling
+    ! ***************
+    ! MASTER: Put information info buffer
+    ! SLAVE: Put buffer information into decfrag structure
+    ! Fragment information
+    call mpicopy_fragment(MyFragment,infpar%lg_comm,DoBasis)
+
+    !!!! FIXME Need to be fixed... Can be put inside mpicopy_fragment 
+    if(infpar%lg_mynum .ne. master) then
+       call mem_alloc(MyFragment%Ccabs,MyFragment%ncabsAO,MyFragment%ncabsMO)
+       call mem_alloc(MyFragment%Cri,MyFragment%ncabsAO,MyFragment%ncabsAO)
+       call mem_alloc(MyFragment%Fcp,MyFragment%ncabsMO,MyFragment%nvirtAOS+MyFragment%nocctot)
+       call mem_alloc(MyFragment%hJir,MyFragment%noccEOS,MyFragment%ncabsAO)
+       call mem_alloc(MyFragment%Krs,MyFragment%ncabsAO,MyFragment%ncabsAO)
+       call mem_alloc(MyFragment%Frs,MyFragment%ncabsAO,MyFragment%ncabsAO)
+       call mem_alloc(MyFragment%Frm,MyFragment%ncabsAO,MyFragment%nocctot)
+       call mem_alloc(MyFragment%Fcp,MyFragment%ncabsMO,MyFragment%nvirtAOS+MyFragment%nocctot)
+
+    endif
+    call ls_mpi_buffer(MyFragment%Ccabs,MyFragment%ncabsAO,MyFragment%ncabsMO,master)
+    call ls_mpi_buffer(MyFragment%Cri,MyFragment%ncabsAO,MyFragment%ncabsAO,master)
+    call ls_mpi_buffer(MyFragment%Fcp,MyFragment%ncabsMO,MyFragment%nvirtAOS+MyFragment%nocctot,master)
+    call ls_mpi_buffer(MyFragment%hJir,MyFragment%noccEOS,MyFragment%ncabsAO,master)
+    call ls_mpi_buffer(MyFragment%Krs,MyFragment%ncabsAO,MyFragment%ncabsAO,master)
+    call ls_mpi_buffer(MyFragment%Frs,MyFragment%ncabsAO,MyFragment%ncabsAO,master)
+    call ls_mpi_buffer(MyFragment%Frm,MyFragment%ncabsAO,MyFragment%nocctot,master)
+    call ls_mpi_buffer(MyFragment%Fcp,MyFragment%ncabsMO,MyFragment%nvirtAOS+MyFragment%nocctot,master)
+
+    ! Finalize MPI buffer
+    ! *******************
+    ! MASTER: Send stuff to slaves and deallocate temp. buffers
+    ! SLAVE: Deallocate buffer etc.
+    call ls_mpiFinalizeBuffer(master,LSMPIBROADCAST,infpar%lg_comm)
+
+    dummy = 0
+    call tensor_buffer(dummy,comm=infpar%lg_comm,root=infpar%master)
+    call tensor_switch_access(t1)
+    call tensor_switch_access(t2)
+    call tensor_buffer_finalize()
+    call time_start_phase( PHASE_WORK )
+  end subroutine mpi_communicate_get_f12_singles_and_doubles
 
   subroutine mpi_communicate_MyFragment_f12(MyFragment,Taibj,fragcase,dopair)
     implicit none
@@ -2642,6 +2704,7 @@ contains
     call ls_mpi_buffer(DECitem%use_crop,Master)
 
     call ls_mpi_buffer(DECitem%F12,Master)
+    call ls_mpi_buffer(DECitem%iterF12A,Master)
     call ls_mpi_buffer(DECitem%F12fragopt,Master)
     call ls_mpi_buffer(DECitem%F12DEBUG,Master)
     call ls_mpi_buffer(DECitem%FullcabsAtomicExtent,Master)

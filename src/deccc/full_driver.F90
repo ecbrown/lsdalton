@@ -90,10 +90,10 @@ contains
     !nvirt = MyMolecule%nvirt
     !nbasis = MyMolecule%nbasis
 
-    ! noccfull: Always equal to total number of occ orbitals
-    ! noccfull = MyMolecule%nocc
+    !noccfull: Always equal to total number of occ orbitals
+    !noccfull = MyMolecule%nocc
 
-    ! For SNOOP we might want to skip correlated calculation
+    !For SNOOP we might want to skip correlated calculation
     DoCorrelatedCalculation: if(DECinfo%SNOOPjustHF) then
 
        write(DECinfo%output,*) 'Skipping correlated calculation for SNOOP!'

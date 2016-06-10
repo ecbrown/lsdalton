@@ -245,6 +245,7 @@ set(DEC_SOURCES
     src/deccc/f12_integrals.F90
     src/deccc/rif12_integrals.F90
     src/deccc/dec_f12routines.F90
+    src/deccc/dec_ccsdf12_routines.F90
     src/deccc/f12_routines.F90
     src/deccc/cc_driver.F90
     src/deccc/cc_integrals.F90

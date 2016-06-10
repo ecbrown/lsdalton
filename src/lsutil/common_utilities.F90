@@ -641,7 +641,7 @@ end subroutine ls_dcopy
       endif
 
 
-#if  defined (SYS_AIX) || defined (SYS_LINUX)
+#if  defined (SYS_AIX) || defined (SYS_UNIX)
 !     Write to stderr
       WRITE (0,'(/A/1X,A)') '  --- SEVERE ERROR, PROGRAM WILL BE ABORTED ---',TEXT
 #endif
@@ -686,7 +686,7 @@ end subroutine ls_dcopy
       end if
 #endif
       !TRACEBACK INFO TO SEE WHERE IT CRASHED!!
-#if defined (SYS_LINUX)
+#if defined (SYS_UNIX)
       CALL EXIT(100)
 #else
       STOP 100

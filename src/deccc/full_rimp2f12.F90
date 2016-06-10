@@ -47,7 +47,8 @@ use f12_routines_module,only: &
      & ContractTwo4CenterF12IntegralsRI_V2b,&
      & ContractTwo4CenterF12IntegralsRI_V3bV4b,&
      & ContractTwo4CenterF12IntegralsRI_V2X2,&
-     & get_F12_mixed_MO_Matrices, free_f12_mixed_mo_matrices,&
+     & get_F12_mixed_MO_Matrices,& 
+     & free_f12_mixed_mo_matrices,&
      & MO_transform_AOMatrix
 
 use IntegralInterfaceMOD

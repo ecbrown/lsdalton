@@ -686,6 +686,8 @@ contains
 
        ! KEYWORDS RELATED TO F12
        ! ***********************
+       case('.CCSD[F12]')
+          DECinfo%iterF12A=.TRUE.
        case('.RIF12')
           DECinfo%F12=.TRUE.
           DECinfo%RIF12=.TRUE.
@@ -1768,6 +1770,7 @@ contains
     write(lupri,*) 'use_preconditioner_in_b ', DECitem%use_preconditioner_in_b
     write(lupri,*) 'use_crop ', DECitem%use_crop
     write(lupri,*) 'F12 ', DECitem%F12
+    write(lupri,*) 'CCSD[F12]', Decinfo%IterF12A
     write(lupri,*) 'F12DEBUG ', DECitem%F12DEBUG
     write(lupri,*) 'F12singles ', DECinfo%F12singles
     write(lupri,*) 'F12fragopt ', DECitem%F12fragopt

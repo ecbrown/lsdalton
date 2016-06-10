@@ -51,12 +51,14 @@ use rpa_module
 use cc_tools_module
 use ricc2_module
 
-
+!CCSD[F12] module
+use dec_ccsdf12_routines_module
 
 public :: ccsolver, ccsolver_fort_interface,fragment_ccsolver, ccsolver_justenergy,&
    & mp2_solver, SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO, SOLVE_MULTIPLIERS,&
    & ccsolver_energy_multipliers, save_current_guess
-private
+
+private :: get_Cia_singles, get_Cijab_doubles 
 
 ! File names for cc_restart
 character(3), dimension(3,2,2), parameter  :: cc_F_lab = reshape( &
@@ -72,7 +74,6 @@ integer, parameter       :: doubles = 2
 interface mp2_solver
    module procedure mp2_solver_frag, mp2_solver_mol
 end interface mp2_solver
-
 
 contains
 
@@ -2112,7 +2113,7 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    call tensor_minit(Co, [nb,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
    call tensor_minit(Cv, [nb,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
 
-   call tensor_convert(Co_f,  Co)
+   call tensor_convert(Co_f, Co)
    call tensor_convert(Cv_f,  Cv)
 
    call tensor_assoc(fock,fock_f,[nb,nb],label='FortWrapperFock')
@@ -2121,7 +2122,7 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO)
 
       ! construct the RHS for simple models
-      call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local)
+      call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,frag)
 
    case(SOLVE_MULTIPLIERS)
 
@@ -2141,7 +2142,7 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
       call get_t1_matrices(MyLsitem,p6,Co,Cv,yo,xv,fock,t1fock,.false.)
       ! call the RHS with the t1 transformed fock matrix instead
-      call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t1fock,yo,xv,p6)
+      call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,frag,t1fock,yo,xv,p6)
 
       call tensor_free(xv)
       call tensor_free(yo)
@@ -2182,7 +2183,7 @@ end subroutine ccsolver_fort_interface
 !
 ! Output:
 !      - RHS: will contain the appropriate right hand side on output
-subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t1fock,yo,xv,t1)
+subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,Myfragment,t1fock,yo,xv,t1)
    implicit none
    integer, intent(in) :: job, ccmodel
    type(tensor), pointer, intent(inout) :: RHS(:)
@@ -2193,13 +2194,14 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t
    type(tensor), intent(in), optional :: t1fock
    type(tensor), intent(in), optional :: yo, xv
    type(tensor), intent(inout), optional :: t1
+   type(decfrag),intent(inout), optional :: Myfragment
 
    integer      :: nv, no, nb
    integer      :: vs,os
    integer(kind=ls_mpik) :: nnod
    type(tensor) :: tmp
    logical      :: bg
-   character             :: intspec(5)
+   character    :: intspec(5)
 
    nb = tensor_get_dims_idx(Co,1)
    no = tensor_get_dims_idx(Co,2)
@@ -2244,7 +2246,6 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t
          call get_mo_integral_par(RHS(1), Cv, Co, Cv, Co, mylsitem, intspec, local )
          call tensor_scale(RHS(1),-1.0E0_realk)
 
-
       case(MODEL_CCSD,MODEL_CC2) ! SINGLES AND DOUBLES RESIDUAL
 
          call mem_alloc(RHS,2)
@@ -2255,6 +2256,10 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t
          call tensor_contract(tmp, 'T(Mi) = F(MN)C(Ni)',fock,Co)
          ! This is an expensive but general way to calculate a zero matrix
          call tensor_contract(RHS(1),'RHS(ai) = alpha * C(Ma) T(Mi)',Cv,tmp,alpha=-1.0E0_realk,force_sync=.true.)
+
+#ifdef VAR_MPI
+         if(.NOT.local) call tensor_sync_replicated(RHS(1))
+#endif
          call tensor_free(tmp)
 
          ! The Doubles RHS govov (use symmetry in non-T1 transformed integrals)
@@ -2266,6 +2271,18 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t
 
          ! YANG MODIFY RHS FOR F12 HERE !
 
+         print *, "MODIFY RHS FOR F12 HERE !!!!!!!!"
+         if(DECinfo%IterF12A) then
+            call get_f12_singles_and_doubles(RHS(1),RHS(2),MyFragment)
+
+         print *,"norm2(RHS(1))", tensor_norm(RHS(1))
+         print *,"norm2(RHS(2))", tensor_norm(RHS(2))
+
+#ifdef VAR_MPI
+            if(.NOT.local) call tensor_sync_replicated(RHS(1))
+#endif
+         endif
+         
       end select
 
    case(SOLVE_MULTIPLIERS)
