@@ -635,7 +635,7 @@ contains
       eival(1:nexc) = final_eival
       call mem_dealloc(final_eival)
       do iexc=1,nexc
-         call tensor_cp_data(bopt1tmp(iexc),bopt1(nexc))
+         call tensor_cp_data(bopt1tmp(iexc),bopt1(iexc))
          call tensor_free(bopt1tmp(iexc))
       end do
       call mem_dealloc(bopt1tmp)

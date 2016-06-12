@@ -3020,7 +3020,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
    integer :: i,j,a,b,ii,jj,kk, bd, p
    integer :: nbat, ibat, bsta, pos1, pos2
    integer :: funit
-   logical :: master, twocme
+   logical :: master
    character(25) :: filen
 
 
@@ -3068,7 +3068,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
       ! Calculate relevant integrals depending on job
       ! ---------------------------------------------
       call get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,evir, &
-         & w1,w2,job,ecorr,t1,b1,Bov,Bbar2,Bbar1,excit,twocme)
+         & w1,w2,job,ecorr,t1,b1,Bov,Bbar2,Bbar1,excit)
 
       !if (job==2) then
       !   write(DECinfo%output,*) " t2 in Yinter"
