@@ -352,11 +352,21 @@ contains
     real(realk),pointer :: basis(:,:), h(:)
     logical :: loc
     integer :: tdim(2), nbasis
+    integer :: nocc,nvirt,nocca,noccb,nvirta,nvirtb
 
     loc = .not.molecule%mem_distributed
     tdim = [mol_block_size,mol_block_size]
 
     nbasis = molecule%nbasis
+    nocc   = molecule%nocc
+    nvirt  = molecule%nvirt
+
+    if(config%decomp%cfg_unres)then
+      nocca   = molecule%nocca
+      nvirta  = nbasis-nocca
+      noccb   = molecule%noccb
+      nvirtb  = nbasis-noccb
+    endif
 
     ! Fock matrix
     call tensor_minit(molecule%fock,[F%nrow,F%ncol],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
@@ -377,13 +387,33 @@ contains
     endif 
     call mem_dealloc(basis)
 
-      call mem_alloc(basis,C%nrow*2,C%ncol*2)
     if(config%decomp%cfg_unres)then
+      call mem_alloc(basis,C%nrow*2,C%ncol*2)
       call mat_to_full(C, 1.0_realk, basis)
-      call molecule_generate_basis(molecule,config,basis)
+      !call molecule_generate_basis(molecule,config,basis)
+
+      call tensor_minit(molecule%Co,[nbasis,nocca],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+      call tensor_convert(basis(1:nbasis,1:nocca),molecule%Co)
+
+      call tensor_minit(molecule%Cv,[nbasis,nvirta],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+      call tensor_convert(basis(1:nbasis,nocca+1:nocca+nvirta),molecule%Cv)
+
+      call tensor_minit(molecule%Cob,[nbasis,noccb],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+      call tensor_convert(basis(nbasis+1:nbasis*2,nbasis+1:nbasis+noccb),molecule%Cob)
+
+      call tensor_minit(molecule%Cvb,[nbasis,nvirtb],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+      call tensor_convert(basis(nbasis+1:nbasis*2,nbasis+noccb+1:nbasis+noccb+nvirtb),molecule%Cvb)
+
     else
+      call mem_alloc(basis,C%nrow,C%ncol)
       call mat_to_full(C, 1.0_realk, basis)
-      call molecule_generate_basis(molecule,config,basis)
+      !call molecule_generate_basis(molecule,config,basis)
+
+      call tensor_minit(molecule%Co,[nbasis,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+      call tensor_convert(basis(1:nbasis,1:nocc),molecule%Co)
+
+      call tensor_minit(molecule%Cv,[nbasis,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+      call tensor_convert(basis(1:nbasis,nocc+1:nocc+nvirt),molecule%Cv)
     endif 
     call mem_dealloc(basis)
 
@@ -1307,11 +1337,11 @@ contains
     !> Config info
     type(configItem),intent(inout)  :: config
     !> All MO coefficients (occupied and virtual)
-    real(realk),dimension(molecule%nbasis*2,molecule%nbasis*2),intent(in) :: C
-    integer :: nbasis,nocc,nvirt,i,j,k,nocca,noccb,nvirta,nvirtb
+    real(realk),dimension(molecule%nbasis,molecule%nbasis),intent(in) :: C
+    integer :: nbasis,nocc,nvirt,i,j,k
     integer :: tdim(2)
     logical :: loc
-
+      
     if( molecule%mem_distributed )then
        print *,"WARNING(molecule_generate_basis): going to full, this is not scalable"
     endif
@@ -1323,32 +1353,12 @@ contains
     nocc   = molecule%nocc
     nvirt  = molecule%nvirt
     
-    if(config%decomp%cfg_unres)then
-      nocca   = molecule%nocca
-      nvirta  = nbasis-nocca
-      noccb   = molecule%noccb
-      nvirtb  = nbasis-noccb
-    endif
+    call tensor_minit(molecule%Co,[nbasis,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+    call tensor_convert(C(1:nbasis,1:nocc),molecule%Co)
 
-    if(config%decomp%cfg_unres)then
-      call tensor_minit(molecule%Co,[nbasis,nocca],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
-      call tensor_convert(C(1:nbasis,1:nocca),molecule%Co)
+    call tensor_minit(molecule%Cv,[nbasis,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+    call tensor_convert(C(1:nbasis,nocc+1:nocc+nvirt),molecule%Cv)
 
-      call tensor_minit(molecule%Cv,[nbasis,nvirta],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
-      call tensor_convert(C(1:nbasis,nocca+1:nocca+nvirta),molecule%Cv)
-
-      call tensor_minit(molecule%Cob,[nbasis,noccb],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
-      call tensor_convert(C(nbasis+1:nbasis*2,nbasis+1:nbasis+noccb),molecule%Cob)
-
-      call tensor_minit(molecule%Cvb,[nbasis,nvirtb],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
-      call tensor_convert(C(nbasis+1:nbasis*2,nbasis+noccb+1:nbasis+noccb+nvirtb),molecule%Cvb)
-    else 
-      call tensor_minit(molecule%Co,[nbasis,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
-      call tensor_convert(C(1:nbasis,1:nocc),molecule%Co)
-
-      call tensor_minit(molecule%Cv,[nbasis,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
-      call tensor_convert(C(1:nbasis,nocc+1:nocc+nvirt),molecule%Cv)
-    endif
   end subroutine molecule_generate_basis
 
   !> \brief Get full molecular Fock matrix in MO basis (occupied and virtupied)
