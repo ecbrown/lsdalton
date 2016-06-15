@@ -354,6 +354,12 @@ module crop_tools_module
 
    end function get_mp2_energy_arrnew
 
+   !> \brief Coupled-cluster correlation energy
+   !> \author Dmytro Bykov
+   !> \return Full molecular CC correlation energy
+   !> \param t2 Double amplitudes
+   !> \param gmo Two-electron integrals
+   !> \param pref - prefactor 
    function get_mp2_energy_arrnew_pref(t2,gmo,pref) result(ecorr)
 
       implicit none
