@@ -238,6 +238,8 @@ subroutine lsmpi_slave(comm)
          call get_ccsd_multipliers_parallel_slave()
       case(LOFEXDRIVER);
          call lofex_driver_mpi()
+      case(FULL_CANONICAL_UNREST_MP2)
+         call full_canon_unrest_mp2_slave
 #endif
       case(GROUPINIT);
          call init_mpi_groups_slave

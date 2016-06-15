@@ -1171,6 +1171,22 @@ contains
        end if
     end if
 
+    ! UNREST limitations
+    if(DECinfo%unrest)then
+
+      ! Only for dense matrices for now
+      if(matrix_type/=mtype_unres_dense) then
+         call lsquit('UNRESTRICTED is only implemented for dense matrices!',-1)
+      end if
+
+      if(Decinfo%distribute_fullmolecule)then
+         print*,"WARNING: memory distribution for the molecule type in an UNRESTRICTED&
+            & calculation is currently not implemented -> falling back to standart"
+         Decinfo%distribute_fullmolecule = .false.
+      endif
+
+    endif
+
     ! SNOOP - currently limited in several ways
     if(DECinfo%SNOOP) then
 

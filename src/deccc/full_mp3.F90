@@ -23,6 +23,7 @@ module full_mp3_module
   use array2_simple_operations
   use fullmp2
   use ccintegrals
+  use configurationType
 
   public :: full_canonical_mp3
   private
@@ -34,18 +35,20 @@ contains
   !> and the third-order correction (Eq. 14.4.61 in purple book).
   !> \author Kasper Kristensen
   !> \date August 2015
-  subroutine full_canonical_mp3(MyMolecule,MyLsitem,E3)
+  subroutine full_canonical_mp3(MyMolecule,MyLsitem,config,E3)
     implicit none
     !> Full molecule info
     type(fullmolecule), intent(inout) :: MyMolecule
     !> Lsitem structure
     type(lsitem), intent(inout) :: mylsitem
+    !> Config info
+    type(configItem),intent(inout)  :: config
     !> Canonical MP3 correlation energy (i.e. sum of second and third order energies)
     real(realk),intent(inout) :: E3
     real(realk) :: E2, dE3
 
     ! Second-order energy (MP2 energy)
-    call full_canonical_mp2(MyMolecule,MyLsitem,E2)
+    call full_canonical_mp2(MyMolecule,MyLsitem,config,E2)
 
     ! Third order-correction to energy
     call third_order_energy_correction(MyMolecule,MyLsitem,dE3)

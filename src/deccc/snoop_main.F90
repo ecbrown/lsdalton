@@ -172,7 +172,7 @@ contains
           if(DECinfo%full_molecular_cc) then
              ! Full calculation
              write(DECinfo%output,*) 'SNOOP: Starting full system calculation using full driver'
-             call full_driver(MyMoleculeFULL,lsfull,D,EHFfull,Ecorrfull)
+             call full_driver(MyMoleculeFULL,lsfull,config,D,EHFfull,Ecorrfull)
           else
              ! DEC calculation
              write(DECinfo%output,*) 'SNOOP: Starting full system calculation using DEC driver'
@@ -384,7 +384,7 @@ contains
 
           ! Correlation energy for subsystem
           if(.not. DECinfo%SNOOPjustHF) then
-             call subsystem_correlation_energy(this,MyMoleculeFULL,OccOrbitals,VirtOrbitals,AFfull,&
+             call subsystem_correlation_energy(this,MyMoleculeFULL,config,OccOrbitals,VirtOrbitals,AFfull,&
                   & Coccsnoop,Cvirtsnoop,FAOsnoop,lssnoop,EHFsnoop(this),Ecorrsnoop(this))
           end if
 
@@ -870,7 +870,7 @@ contains
   !> if requested.
   !> \author Kasper Kristensen
   !> \date October 2014
-  subroutine subsystem_correlation_energy(this,MyMoleculeFULL,OccOrbitalsFULL,&
+  subroutine subsystem_correlation_energy(this,MyMoleculeFULL,config,OccOrbitalsFULL,&
        & VirtOrbitalsFULL,AFfull,Cocc,Cvirt,F,lssub,EHF,Ecorr)
     implicit none
 
@@ -890,6 +890,8 @@ contains
     type(matrix),intent(in) :: F
     !> LSitem for subsystem
     type(lsitem), intent(inout) :: lssub
+    !> Config info
+    type(configItem),intent(inout)  :: config
     !> Subsystem HF energy (F12 singles correction is added if requested)
     real(realk),intent(inout) :: EHF
     !> Subsystem correlation energy
@@ -918,7 +920,7 @@ contains
     call collect_MO_coeff_in_one_matrix(Cocc,Cvirt,C)
 
     ! Molecule structure for subsystem
-    call molecule_init_from_inputs(MySubsystem,lssub,F,C,D)
+    call molecule_init_from_inputs(MySubsystem,lssub,config,F,C,D)
     call mat_free(C)
 
     ! F12 singles contribution
@@ -966,7 +968,7 @@ contains
           DECinfo%full_molecular_cc = full_molecular_cc_save 
 
        else
-          call full_driver(MySubsystem,lssub,D,dummyE,Ecorr)
+          call full_driver(MySubsystem,lssub,config,D,dummyE,Ecorr)
        end if
 
     else
