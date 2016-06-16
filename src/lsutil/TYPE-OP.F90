@@ -3680,7 +3680,11 @@ DATA Dalton2TurboF /1,4,5,6,10,8,2,7,9,3/
 !Fixed/correct order upto F
 !The G ordering 
 integer :: Dalton2TurboG(15)
-DATA Dalton2TurboG /1,11,15,2,3,7,12,10,14,4,6,13,5,8,9/
+!DATA Dalton2TurboG /1,11,15,2,3,7,12,10,14,4,6,13,5,8,9/
+
+
+DATA Dalton2TurboG /1,4,5,10,13,11,6,14,15,8,2,7,12,9,3/
+
 !The H ordering 
 integer :: Dalton2TurboH(21)
 DATA Dalton2TurboH /1,16,21,2,3,11,17,15,20,4,6,7,18,10,19,5,12,14,8,9,13/
