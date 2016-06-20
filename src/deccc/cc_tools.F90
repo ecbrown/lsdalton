@@ -2672,6 +2672,8 @@ module cc_tools_module
 #endif
 
       split = full/int(sqrt(float(nnod))+2)
+      ! Output should always be a positive number
+      if(split<1) split=1
 
    end function get_split_scheme_0
 
