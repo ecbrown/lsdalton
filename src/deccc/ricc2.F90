@@ -92,7 +92,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
    integer :: bd, bdim, bsta, ibat, nbat, bmax
    real(realk) :: div
    logical :: dbg, dbg2, create_VPQ, bg, local
-   real(realk) :: facr, facl, nrm1, nrm2, nrm3, nrm4, free_mem, mem
+   real(realk) :: fac, facr, facl, nrm1, nrm2, nrm3, nrm4, free_mem, mem
    integer(tensor_standard_int) :: type1
 
    ! Timings
@@ -224,12 +224,38 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
             & w1,l2,job=5,t1=t1tmp,b1=l1tmp,Bov=Bov,Bbar2=Bmod2,Bbar1=Bmod1,excit=excit(iexc))
 
 
-         ! normalize excitation vectors
-         ! ----------------------------
          nrm1 = ddot(nv*no,r1tmp,1,l1tmp,1) 
-         nrm2 = 0.5_realk*ddot(nv*no*nv*no,r2,1,l2,1)
          nrm3 = ddot(nv*no,r1tmp,1,r1tmp,1)
-         nrm4 = 0.5_realk*ddot(nv*no*nv*no,r2,1,r2,1)
+         if (DECinfo%HACK) then
+            print *, "Alternative normalization with restrictive summation"
+            nrm2 = 0.0_realk
+            nrm4 = 0.0_realk
+            do i=1,no
+               do j=1,no
+                  do a=1,nv
+                     do b=1,nv
+                        ii = a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv
+                        fac = 1.0_realk
+                        !if ((i==j).and.(a==b)) fac = 0.5_realk
+                        if ( (a + (i-1)*nv) >= (b + (j-1)*nv) ) then
+                           nrm2 = nrm2 + fac*r2(ii)*l2(ii)
+                           nrm4 = nrm4 + fac*fac*r2(ii)*r2(ii)
+                        !else
+                        !   nrm2 = nrm2 + 0.5_realk*r2(ii)*l2(ii)
+                        !   nrm4 = nrm4 + 0.5_realk*r2(ii)*r2(ii)
+                        end if
+                     end do
+                  end do
+               end do
+            end do
+         else
+            ! normalize excitation vectors
+            ! ----------------------------
+            nrm2 = 0.5_realk*ddot(nv*no*nv*no,r2,1,l2,1)
+            nrm4 = 0.5_realk*ddot(nv*no*nv*no,r2,1,r2,1)
+            !nrm2 = ddot(nv*no*nv*no,r2,1,l2,1)
+            !nrm4 = ddot(nv*no*nv*no,r2,1,r2,1)
+         end if
 
          ! scaling for right vectors to satisfy:  R^T R = 1
          facr = 1.0e0_realk/( dsqrt(nrm3 + nrm4) ) 
@@ -240,10 +266,17 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
          call tensor_scale(l1(iexc), facl)
          l2 = facl*l2
 
+         write(DECinfo%output,*) " right doubles vector (normalized)"
+         call ls_output(r2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+         write(DECinfo%output,*) " left doubles vector (normalized)"
+         call ls_output(l2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+
 
          ! print new norm
-         print *, "DBG norm LR = ",tensor_ddot(l1(iexc),r1(iexc)) + 0.5_realk*ddot(nv*no*nv*no,r2,1,l2,1)
-         print *, "DBG norm RR = ",tensor_ddot(r1(iexc),r1(iexc)) + 0.5_realk*ddot(nv*no*nv*no,r2,1,r2,1)
+         write(DECinfo%output,*) "Scaling factor right vector = ",facr
+         write(DECinfo%output,*) "Scaling factor left  vector = ",facl
+         write(DECinfo%output,*) "DBG norm LR = ",tensor_ddot(l1(iexc),r1(iexc)) + 0.5_realk*ddot(nv*no*nv*no,r2,1,l2,1)
+         write(DECinfo%output,*) "DBG norm RR = ",tensor_ddot(r1(iexc),r1(iexc)) + 0.5_realk*ddot(nv*no*nv*no,r2,1,r2,1)
 
       end do BatchI
 
@@ -1643,7 +1676,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    ! -------------------------------------
    call tensor_zero(RHS)
    call get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock%p%p,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
-      & xbarv,ybaro,tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
+      & xbarv,ybaro,t1%p%p,tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
 
    call get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock%p%p,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
       & xbarv,ybaro,xmodo,ymodv,tbar1%p%p,t1%p%p,r1%p%p,RHS%p%p,excit,lsit)
@@ -2052,9 +2085,9 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
    end do
 
       ! hack
-      !m1(1)%p%p(1) = -0.20926117_realk
-      !m1(1)%p%p(2) = 0.0_realk
-      !m1(1)%p%p(3) = 0.08755508_realk
+      !m1(1)%p%p(1) = 0.11584629_realk
+      !m1(1)%p%p(2) = 0.02581231_realk
+      !m1(1)%p%p(3) = -0.05866774_realk
 
    call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_osc')
    call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_osc')
@@ -2286,6 +2319,9 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv
          ! -------------
          !call get_f2_matrix_dbg(nb,no,nv,eocc,evir,co%p%p,cv%p%p,yo%p%p,xv%p%p,tbar1%p%p,r1%p%p,b2,excit,lsit)
          call get_f2_matrix_dbg_bis(nb,no,nv,eocc,evir,co%p%p,cv%p%p,yo%p%p,xv%p%p,tbar1%p%p,r1%p%p,b2,excit,lsit)
+
+         write(DECinfo%output,*) " m2 in dens"
+         call ls_output(b2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
       else 
          ! get left excitation doubles amplitudes
          ! --------------------------------------
@@ -2295,8 +2331,6 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv
 
       !write(DECinfo%output,*) " b1 in dens"
       !call ls_output(b1%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-      !write(DECinfo%output,*) " b2 in dens"
-      !call ls_output(b2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
 
       ! get density matrix
       ! ------------------
@@ -3284,10 +3318,10 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,e
                   w2(kk) = factor*(2.0E0_realk*w1(ii) - w1(jj) + extra)/div
                else
                   ! scale diagonal
-                  !if ((i==j).and.(a==b)) then
+                  !if ((i==j).and.(a==b).and.(job==4)) then
                   !   w2(kk) = 0.5e0_realk*factor*(w1(ii) + extra)/div
                   !else
-                      w2(kk) = factor*(w1(ii) + extra)/div
+                     w2(kk) = factor*(w1(ii) + extra)/div
                   !end if
                end if
 

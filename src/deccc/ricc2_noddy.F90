@@ -399,7 +399,8 @@ subroutine get_f2_matrix_dbg_bis(nb,no,nv,eocc,evir,co,cv,yo,xv,tbar1,r1,f2,exci
                  & + 2.0_realk*gtil_ovov(i,a,j,b) - gtil_ovov(i,b,j,a)
                !tmp = tbar1(b,j)*tfov(i,a) + tbar1(a,i)*tfov(j,b) + 2.0_realk*gtil_ovov(i,a,j,b) - gtil_ovov(i,b,j,a)
                ii = a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv
-               f2(ii) = f2(ii) + 0.5_realk*tmp/div
+               !f2(ii) = f2(ii) + 0.5_realk*tmp/div
+               f2(ii) = f2(ii) + tmp/div
             end do
          end do
       end do
@@ -515,7 +516,7 @@ end subroutine get_f2_matrix_dbg
 ! Pablo Baudin
 ! May 2016
 subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
-      & ybaro,tbar1,r1,m1,excit,lsit)
+      & ybaro,t1,tbar1,r1,m1,excit,lsit)
 
    implicit none
    integer, intent(in) :: nb, no, nv
@@ -523,14 +524,14 @@ subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
    real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
    real(realk), intent(in) :: Yo(nb,no), Xv(nb,nv)
    real(realk), intent(in) :: Ybaro(nb,no), Xbarv(nb,nv)
-   real(realk), intent(in) :: tbar1(nv,no), r1(nv,no)
+   real(realk), intent(in) :: t1(nv,no), tbar1(nv,no), r1(nv,no)
    real(realk), intent(inout) :: m1(nv,no)
    real(realk), intent(in) :: excit
    type(lsitem), intent(inout) :: lsit 
 
    type(array2) :: aCo, aCv, aXv, aYo, axbarv, aybaro
    type(array4) :: gao, govov, gvvov, gooov, gbar_vovo, atmp
-   real(realk), pointer :: fbar_oo(:,:), fbar_vv(:,:), r2(:,:,:,:)
+   real(realk), pointer :: fbar_oo(:,:), fbar_vv(:,:), r2(:,:,:,:), tfov(:,:)
    real(realk) :: div
    integer :: i,a,j,b,c,k,l,d,p,q
 
@@ -551,22 +552,44 @@ subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
    gvvov = get_gmo_simple(gao,axv,acv,aco,acv)
    ! get (oo|ov) integrals
    gooov = get_gmo_simple(gao,aco,ayo,aco,acv)
+   ! get (ov|ov) non T1-transformed integral
+   govov = get_gmo_simple(gao,aco,acv,aco,acv)
    print *, "dbg 1"
+
 
    ! get fock matrices
    ! -----------------
    call mem_alloc(fbar_vv,nv,nv)
    call mem_alloc(fbar_oo,no,no)
+   call mem_alloc(tfov,no,nv)
    fbar_vv = 0.0_realk
    fbar_oo = 0.0_realk
+   tfov = 0.0_realk
+   ! t1-transformed fock matrix
+   do i=1,no
+      do a=1,nv
+         do k=1,no
+            do c=1,nv
+               tfov(i,a) = tfov(i,a) + (2.0_realk*govov%val(i,a,k,c) - govov%val(i,c,k,a))*t1(c,k)
+            end do
+         end do
+      end do
+   end do
+
    ! vv part
    do a=1,nv
       do b=1,nv
          do c=1,nv
             do k=1,no
-               !fbar_vv(a,b) = fbar_vv(a,b) + ( 2.0_realk*gvovv%val(c,k,a,b) - gvovv%val(a,k,c,b) )*r1(c,k)
                fbar_vv(a,b) = fbar_vv(a,b) + ( 2.0_realk*gvvov%val(a,b,k,c) - gvvov%val(a,c,k,b) )*r1(c,k)
             end do
+         end do
+      end do
+   end do
+   do a=1,nv
+      do b=1,nv
+         do j=1,no
+            fbar_vv(a,b) = fbar_vv(a,b) - tfov(j,b)*r1(a,j)
          end do
       end do
    end do
@@ -576,9 +599,15 @@ subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
       do j=1,no
          do c=1,nv
             do k=1,no
-               !fbar_oo(i,j) = fbar_oo(i,j) + ( 2.0_realk*gvooo%val(c,k,i,j) - gvooo%val(c,j,i,k) )*r1(c,k)
                fbar_oo(i,j) = fbar_oo(i,j) + ( 2.0_realk*gooov%val(i,j,k,c) - gooov%val(k,j,i,c) )*r1(c,k)
             end do
+         end do
+      end do
+   end do
+   do i=1,no
+      do j=1,no
+         do b=1,nv
+            fbar_oo(i,j) = fbar_oo(i,j) + tfov(i,b)*r1(b,j)
          end do
       end do
    end do
@@ -607,16 +636,16 @@ subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
          do j=1,no
             do b=1,nv
                div = eocc(i) - evir(a) + eocc(j) - evir(b) + excit
-               r2(a,i,b,j) = (2.0_realk*gbar_vovo%val(a,i,b,j) - gbar_vovo%val(a,j,b,i))/div
+               !if ((i==j).and.(a==b)) then
+               !   r2(a,i,b,j) = 0.5_realk*(2.0_realk*gbar_vovo%val(a,i,b,j) - gbar_vovo%val(a,j,b,i))/div
+               !else
+                  r2(a,i,b,j) = (2.0_realk*gbar_vovo%val(a,i,b,j) - gbar_vovo%val(a,j,b,i))/div
+               !end if
             end do
          end do
       end do
    end do
 
-
-   ! get (ov|ov) non T1-transformed integral
-   govov = get_gmo_simple(gao,aco,acv,aco,acv)
-   print *, "dbg 3"
 
    ! contract integral with r2 and add to fock matrices (E intermediates)
    do a=1,nv
@@ -624,6 +653,7 @@ subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
          do d=1,nv
             do k=1,no
                do l=1,no
+                  !fbar_vv(a,b) = fbar_vv(a,b) - 2.0_realk*r2(a,k,d,l)*govov%val(l,d,k,b) 
                   fbar_vv(a,b) = fbar_vv(a,b) - r2(a,k,d,l)*govov%val(l,d,k,b) 
                end do
             end do
@@ -636,6 +666,7 @@ subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
          do c=1,nv
             do d=1,nv
                do k=1,no
+                  !fbar_oo(j,i) = fbar_oo(j,i) + 2.0_realk*r2(c,i,d,k)*govov%val(k,d,j,c)
                   fbar_oo(j,i) = fbar_oo(j,i) + r2(c,i,d,k)*govov%val(k,d,j,c)
                end do
             end do
@@ -669,6 +700,7 @@ subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
 
    call mem_dealloc(fbar_oo)
    call mem_dealloc(fbar_vv)
+   call mem_dealloc(tfov)
 
    call array4_free(gvvov)
    call array4_free(gooov)
@@ -702,7 +734,7 @@ subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,y
    type(lsitem), intent(inout) :: lsit 
 
    type(array2) :: aCo, aCv, aXv, aYo, axbarv, aybaro, axmodo, aymodv
-   type(array4) :: govov, govvv, govoo, gvovo, govvo
+   type(array4) :: govov, govvv, govoo, gvovo, govvo, gvovv, gvooo
    type(array4) :: gao, gbar_vovv, gbar_vooo, gmod_ovov, atmp
    real(realk), pointer :: tbar2(:,:,:,:), tfov(:,:), f2(:)
    real(realk) :: div, tmp
@@ -843,6 +875,10 @@ subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,y
    govvv = get_gmo_simple(gao,aco,acv,axv,acv)
    ! get (ov|oo) integrals
    govoo = get_gmo_simple(gao,aco,acv,aco,ayo)
+   ! get (ov|vv) integrals
+   gvovv = get_gmo_simple(gao,axv,ayo,axv,acv)
+   ! get (ov|oo) integrals
+   gvooo = get_gmo_simple(gao,axv,ayo,aco,ayo)
    print *, "dbg 8"
 
    ! contract integrals with doubles ground state multipliers
@@ -853,7 +889,8 @@ subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,y
                do l=1,no
                   ! G.1 contribution
                   ii = c + (i-1)*nv + (d-1)*nv*no + (l-1)*nv*no*nv
-                  m1(a,i) = m1(a,i) + f2(ii)*govvv%val(l,d,c,a)
+                  !m1(a,i) = m1(a,i) + f2(ii)*govvv%val(l,d,c,a)
+                  m1(a,i) = m1(a,i) + f2(ii)*gvovv%val(d,l,c,a)
                end do
             end do
          end do
@@ -867,7 +904,8 @@ subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,y
                do k=1,no
                   ! H.1 contribution
                   ii = a + (k-1)*nv + (d-1)*nv*no + (l-1)*nv*no*nv
-                  m1(a,i) = m1(a,i) - f2(ii)*govoo%val(l,d,i,k)
+                  !m1(a,i) = m1(a,i) - f2(ii)*govoo%val(l,d,i,k)
+                  m1(a,i) = m1(a,i) - f2(ii)*gvooo%val(d,l,i,k)
                end do
             end do
          end do
@@ -885,6 +923,8 @@ subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,y
    call array4_free(govov)
    call array4_free(govvo)
    call array4_free(gvovo)
+   call array4_free(gvovv)
+   call array4_free(gvooo)
    call array4_free(gmod_ovov)
    call array4_free(gbar_vovv)
    call array4_free(gbar_vooo)
@@ -957,7 +997,11 @@ subroutine get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co,Cv,xv,yo,xbarv,ybaro
          do j=1,no
             do b=1,nv
                div = eocc(i) - evir(a) + eocc(j) - evir(b) + excit
-               r2(a,i,b,j) = (2.0_realk*gbar_vovo%val(a,i,b,j) - gbar_vovo%val(a,j,b,i))/div
+               !if ((i==j).and.(a==b)) then
+               !   r2(a,i,b,j) = 0.5_realk*(2.0_realk*gbar_vovo%val(a,i,b,j) - gbar_vovo%val(a,j,b,i))/div
+               !else
+                  r2(a,i,b,j) = (2.0_realk*gbar_vovo%val(a,i,b,j) - gbar_vovo%val(a,j,b,i))/div
+               !end if
             end do
          end do
       end do
