@@ -65,14 +65,6 @@ contains
        already_called=.true.
     end if
 
-#ifdef VAR_MPI
-    ! Number of workers = Number of nodes minus master itself
-    nworkers = infpar%nodtot -1
-    if(nworkers<1.and..not.fullcalc) then
-       call lsquit('DEC calculations using MPI require at least two MPI processes!',-1)
-    end if
-#endif
-
     ! Just to be sure, we set the default values before
     ! applying input values.
     call dec_set_default_config(output)
@@ -876,6 +868,14 @@ contains
        END SELECT DEC_INPUT_INFO
 
     ENDDO
+
+#ifdef VAR_MPI
+    ! Number of workers = Number of nodes minus master itself
+    nworkers = infpar%nodtot -1
+    if(nworkers<1 .and. (.not.fullcalc) .and. (.not. DECinfo%do_lofex) ) then
+       call lsquit('DEC calculations using MPI require at least two MPI processes!',-1)
+    end if
+#endif
 
   END SUBROUTINE config_dec_input
 
