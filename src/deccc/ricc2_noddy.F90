@@ -254,7 +254,8 @@ subroutine get_ricc2_eta_density_matrix_dbg(nb,no,nv,nm,dens,t1,tbar1,r1, &
       do a=1,nv
          do c=1,nv
             do k=1,no
-               dens(i,no+a) = dens(i,no+a) + tbar1(c,k)*r2(a,i,c,k)
+               !dens(i,no+a) = dens(i,no+a) + tbar1(c,k)*r2(a,i,c,k)
+               dens(i,no+a) = dens(i,no+a) + tbar1(c,k)*(2.0_realk*r2(a,i,c,k) - r2(a,k,c,i))
             end do
          end do
       end do
