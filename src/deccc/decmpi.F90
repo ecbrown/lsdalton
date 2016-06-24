@@ -2780,6 +2780,8 @@ contains
     call ls_mpi_buffer(DECitem%Frag_red2_thr,Master)
     call ls_mpi_buffer(DECitem%Frag_red_occ,Master)
     call ls_mpi_buffer(DECitem%Frag_red_virt,Master)
+    call ls_mpi_buffer(DECitem%NoOccReduction,Master)
+    call ls_mpi_buffer(DECitem%NoVirReduction,Master)
     call ls_mpi_buffer(DECitem%fragopt_exp_model,Master)
     call ls_mpi_buffer(DECitem%fragopt_red_model,Master)
     call ls_mpi_buffer(DECitem%AFOC,Master)
