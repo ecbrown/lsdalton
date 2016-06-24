@@ -3483,7 +3483,22 @@ end subroutine AddF12CcouplingCorrection
      vir_red_conv  = .false.
      reduction_converged = .false.
 
-     ! Check That fragment can be reduced:
+     ! Not reduce occupied space at all
+     if(DECinfo%NoOccReduction) then
+        occ_red_conv=.true.
+        redvir=.true.
+        redocc=.false.
+     end if
+
+     ! Not reduce virtual space at all
+     if(DECinfo%NoVirReduction) then
+        vir_red_conv=.true.
+        redocc=.true.
+        redvir=.false.
+     end if
+
+
+     ! Check that fragment can be reduced:
      if (nv_min==nv_max) then ! virtual space cannot be reduced:
         vir_red_conv = .true.
         redvir       = .false.
@@ -3492,6 +3507,15 @@ end subroutine AddF12CcouplingCorrection
         occ_red_conv = .true.
         redocc       = .false.
      end if
+
+     ! Sanity check if we only need to reduce either occ OR virtual space
+     if(vir_red_conv .and. (.not. occ_red_conv)) then
+        redocc=.true.
+     end if
+     if(occ_red_conv .and. (.not. vir_red_conv)) then
+        redvir=.true.
+     end if
+
      if (comb_list) occ_red_conv = .true.
      if (vir_red_conv.and.occ_red_conv) reduction_converged = .true.
 

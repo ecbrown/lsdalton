@@ -529,6 +529,13 @@ contains
           ! DECinfo%AuxReductionThresh=0.1 the actual threshold used in 
           ! the code is DECinfo%FOT*0.1 = 1e-5 (for FOT=1e-4) 
           read(input,*) DECinfo%AuxReductionThresh
+       case('.NOOCCREDUCTION') 
+          ! Do not reduce occupied space in fragment reduction
+          DECinfo%NoOccReduction=.true.
+       case('.NOVIRREDUCTION') 
+          ! Do not reduce virtual space in fragment reduction
+          DECinfo%NoVirReduction=.true.
+
 
        !KEYWORDS FOR CANONICAL FULL MOLECULAR MP2
        !**************************
@@ -1825,6 +1832,8 @@ contains
     write(lupri,*) 'Frag_Red_Virt ', DECinfo%frag_red_virt
     write(lupri,*) 'fragopt_exp_model ', DECitem%fragopt_exp_model
     write(lupri,*) 'fragopt_red_model ', DECitem%fragopt_red_model
+    write(lupri,*) 'NoOccReduction ', DECinfo%NoOccReduction
+    write(lupri,*) 'NoVirReduction ', DECinfo%NoVirReduction
     write(lupri,*) 'No_Pairs ', DECitem%no_pairs
     write(lupri,*) 'pair_distance_threshold ', DECitem%pair_distance_threshold
     write(lupri,*) 'PairMinDist ', DECitem%PairMinDist
