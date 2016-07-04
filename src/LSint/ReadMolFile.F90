@@ -20,6 +20,8 @@ use files
   private
   integer,parameter :: SmallLine=120
   integer,parameter :: LongLine=140
+  !must match LongLine
+  CHARACTER(LEN=20), PARAMETER :: FORMATLONGLINE = '(A140)'
 
   public :: READ_MOLFILE_AND_BUILD_MOLECULE,Obtain_Totalnatoms, &
        & BUILD_DISTINCT_ATOMS, Geometry_analysis
@@ -201,7 +203,7 @@ rewind(LUINFO)
 BASIS=.FALSE.
 
 DO
-  READ (LUINFO,'(a<LongLine>)') LINELongLine
+  READ (LUINFO,FORMATLONGLINE) LINELongLine
   call TestLength(LINELongLine,LongLine,LINE,SmallLine)
   IF (LINE(1:1) == '!' .or. LINE(1:1) == '#') CYCLE
   EXIT
@@ -232,7 +234,7 @@ ENDIF
 
 IF(BASIS) THEN
    DO
-      READ (LUINFO,'(a<LongLine>)') LINELongLine  !BASISSETLINE
+      READ (LUINFO,FORMATLONGLINE) LINELongLine  !BASISSETLINE
       call TestLength(LINELongLine,LongLine,LINE,SmallLine)
       IF (LINE(1:1) == '!' .or. LINE(1:1) == '#') CYCLE
       EXIT
@@ -245,7 +247,7 @@ Totalnatoms=0
 FOUND=.FALSE.
 DO   
   IF (FOUND) EXIT
-  READ (LUINFO,'(a<LongLine>)') LINELongLine
+  READ (LUINFO,FORMATLONGLINE) LINELongLine
   call TestLength(LINELongLine,LongLine,LINE,SmallLine)
   IPOS = INDEX(LINE,'Atomtypes')
   IF (IPOS .EQ. 0) IPOS = INDEX(LINE,'AtomTypes')
@@ -278,7 +280,7 @@ ENDDO
 numbertypes=1
 DO 
   IF(numbertypes>Atomtypes) EXIT
-  READ (LUINFO,'(a<LongLine>)') LINELongLine
+  READ (LUINFO,FORMATLONGLINE) LINELongLine
   call TestLength(LINELongLine,LongLine,LINE,SmallLine)
   IPOS = INDEX(LINE,'Atoms')
   IF (IPOS .NE. 0) THEN
@@ -293,7 +295,7 @@ DO
     ENDIF
     Totalnatoms=Totalnatoms+nAtoms
     DO J=1,nAtoms
-       READ (LUINFO, '(a<LongLine>)') LINELongLine
+       READ (LUINFO, FORMATLONGLINE) LINELongLine
        call TestLength(LINELongLine,LongLine,LINE,SmallLine)
     ENDDO
   ELSE !OLD INPUT
@@ -306,7 +308,7 @@ DO
      numbertypes=numbertypes+1
      Totalnatoms=Totalnatoms+nAtoms
      DO J=1,nAtoms
-        READ (LUINFO, '(a<LongLine>)') LINELongLine
+        READ (LUINFO, FORMATLONGLINE) LINELongLine
         call TestLength(LINELongLine,LongLine,LINE,SmallLine)
      ENDDO
   ENDIF
@@ -358,7 +360,7 @@ INTEGER            :: LUINFO,IPOS,IPOS2,LUPRI
 
 rewind(LUINFO)
 DO
-  READ (LUINFO,'(a<LongLine>)') WORDLongLine
+  READ (LUINFO,FORMATLONGLINE) WORDLongLine
   call TestLength(WORDLongLine,LongLine,WORD,SmallLine)
   IF(WORD(1:1) == '!' .OR. WORD(1:1) == '#') CYCLE
   EXIT
@@ -416,7 +418,7 @@ DO J=1,nBasisBasParam
       BASISSET(J)(I:I) = ' '
    ENDDO
 ENDDO
-READ (LUINFO, '(a<LongLine>)') WORDLongLine
+READ (LUINFO, FORMATLONGLINE) WORDLongLine
 call TestLength(WORDLongLine,LongLine,WORD,SmallLine)
 
 !the first word is the regular
@@ -599,7 +601,7 @@ CHARACTER(len=3) :: pbc_check
 LOGICAL,INTENT(INOUT) :: setup_pbclatt
 LOGICAL,INTENT(INOUT) :: setup_bravais_lattice
 
-READ (LUINFO, '(a<LongLine>)') LINELongLine
+READ (LUINFO, FORMATLONGLINE) LINELongLine
 call TestLength(LINELongLine,LongLine,LINE,SmallLine)
   ! Number of different atom types
   IPOS = INDEX(LINE,'Ato')
@@ -989,7 +991,7 @@ SUBROUTINE READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
       MOLECULE%ATOM(AtomNumber)%SubSystemIndex = iSubsystemLabels
       !READ_ATOMCOORD 
       
-      READ (LUINFO, '(a<LongLine>)') LINELongLine
+      READ (LUINFO, FORMATLONGLINE) LINELongLine
       call TestLength(LINELongLine,LongLine,LINE,SmallLine)
       
       IPOS = INDEX(LINE,' ')
@@ -1330,7 +1332,7 @@ INTEGER            :: IPOS,IPOS2,IPOS3,ios,I
 CHARACTER(len=5)   :: StringFormat
 call StringInitLongLine(LINELongLine)
 call StringInitSmallLine(TEMPLINE)
-READ (LUINFO, '(A<LONGLINE>)') LINELongLine
+READ (LUINFO, FORMATLONGLINE) LINELongLine
 call TestLength(LINELongLine,LongLine,TEMPLINE,SmallLine)
 OLDFORMAT = .FALSE.
 
