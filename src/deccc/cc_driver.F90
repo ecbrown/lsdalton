@@ -416,7 +416,7 @@ contains
 
       !> local variable
       integer :: pl, i, nexc
-      real(realk), pointer :: excit(:), rmom(:,:), lmom(:,:)
+      real(realk), pointer :: rexcit(:), lexcit(:), rmom(:,:), lmom(:,:)
       type(tensor) :: vovo ! non t1-transformed integral (ia|jb) oredered as [a,i,b,j]
       type(tensor) :: Co
 
@@ -478,22 +478,38 @@ contains
 
       ! Get right excitation amplitudes
       ! -------------------------------
+      nexc = DECinfo%ccresp%nexcit
+      if (DECinfo%do_lofex) nexc = 1
       DECinfo%ccresp%LHTR = .false.
-      call cc_response_solver(DECinfo%ccmodel,nb,no,nv,mol%fock,Co,mol%Cv,lsit,excit, &
+      call cc_response_solver(DECinfo%ccmodel,nb,no,nv,mol%fock,Co,mol%Cv,lsit,rexcit, &
          & t1=t1,bopt1=r1)
-      call mem_dealloc(excit) ! dealloc excitation energies that are recalculated in next call
+
+      ! use right vectors as starting guess for the left vectors
+      call mem_alloc(l1,nexc) 
+      call mem_alloc(lexcit,nexc)
+      lexcit = rexcit
+      do i=1,nexc
+         call tensor_minit(l1(i),[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='l1_spectrum')
+         call tensor_cp_data(r1(i),l1(i))
+      end do
 
       ! Get left excitation amplitudes
       ! ------------------------------
       DECinfo%ccresp%LHTR = .true.
-      call cc_response_solver(DECinfo%ccmodel,nb,no,nv,mol%fock,Co,mol%Cv,lsit,excit,&
-         & t1=t1,bopt1=l1)
+      call cc_response_solver(DECinfo%ccmodel,nb,no,nv,mol%fock,Co,mol%Cv,lsit,lexcit,&
+         & t1=t1,bopt1=l1,start_guess_provided=.true.)
+
+      ! check difference between right and left excitation energies
+      ! -----------------------------------------------------------
+      do i=1, nexc
+         if ( abs(lexcit(i)-rexcit(i)) > DECinfo%ccresp%macroThr ) then
+            call lsquit("CC Spectrum: right and left eigenvalue do not agree!!",DECinfo%output)
+         end if
+      end do
 
       ! normalize vector (L1,L2)*(R1,R2) = 1
       ! ------------------------------------
-      nexc = DECinfo%ccresp%nexcit
-      if (DECinfo%do_lofex) nexc = 1
-      call ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,mol%fock,Co,mol%Cv,lsit)
+      call ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexcit,mol%fock,Co,mol%Cv,lsit)
 
 
       ! Get transition moments multipliers
@@ -506,24 +522,24 @@ contains
          call get_t1_matrices(lsit,t1,Co,mol%Cv,yo,xv,mol%fock,t1fock,.false.)
          ! call the RHS with the t1 transformed fock matrix instead
          call get_RHS_for_model_and_job(SOLVE_EX_MULTIPLIERS,DECinfo%ccmodel,RHS,mol%fock,Co,mol%Cv, &
-            & lsit,local,t1fock,yo,xv,t1,t1b,r1(i),excit(i))
+            & lsit,local,t1fock,yo,xv,t1,t1b,r1(i),rexcit(i))
          write(DECinfo%output,*) "RHS trans mult"
          call ls_output(RHS(1)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
          call tensor_free(xv)
          call tensor_free(yo)
          call tensor_free(t1fock)
          call ccsolver(DECinfo%ccmodel,Co,mol%Cv,mol%fock,lsit,pl,ecorr,RHS,VOVO,.false.,local, &
-            & SOLVE_EX_MULTIPLIERS,p2=m1(i),p6=t1,excit=excit(i))
+            & SOLVE_EX_MULTIPLIERS,p2=m1(i),p6=t1,excit=rexcit(i))
       end do
 
       ! Get transition dipole moments
       ! -----------------------------
       call mem_alloc(rmom,nexc,3) ! right moments
       call mem_alloc(lmom,nexc,3) ! left moments
-      call get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,t1b,r1,l1,m1,excit, &
+      call get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,t1b,r1,l1,m1,rexcit, &
          & mol%fock,Co,mol%Cv,rmom,lmom,lsit)
 
-      call print_spectrum_info(DECinfo%ccmodel,nexc,excit,rmom,lmom)
+      call print_spectrum_info(DECinfo%ccmodel,nexc,rexcit,rmom,lmom)
 
 
       ! free stuff
@@ -541,7 +557,8 @@ contains
       call mem_dealloc(r1)
       call mem_dealloc(l1)
       call mem_dealloc(m1)
-      call mem_dealloc(excit)
+      call mem_dealloc(rexcit)
+      call mem_dealloc(lexcit)
 
 
    end subroutine get_cc_spectrum

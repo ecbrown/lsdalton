@@ -155,7 +155,7 @@ contains
    !> \author Kasper Kristensen, Pablo Baudin
    !> \date June 2015
    subroutine cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,excit, &
-         & bopt1,bopt2,t1,t2,iajb,frag,mol)
+         & bopt1,bopt2,t1,t2,iajb,frag,mol,start_guess_provided)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -181,6 +181,7 @@ contains
       type(decfrag), intent(in), optional :: frag
       !> Full molecule info
       type(fullmolecule), intent(in), optional :: mol
+      logical, intent(in), optional :: start_guess_provided
 
       !> number of excitation energies required
       integer :: nexc
@@ -199,8 +200,8 @@ contains
       real(realk) :: overlap, sc
 
       logical, pointer :: conv(:), singleex(:)
-      logical :: allconv, use_singles, use_doubles, use_t1
-      logical :: read_file, non_linear, local, bg
+      logical :: allconv, use_singles, use_doubles, use_t1, read_guess
+      logical :: read_file, non_linear, local, bg, read_gues
 
       integer :: p,i,j,ii,aa,iter,pl,maxnumeival, os, vs
       integer(tensor_standard_int) :: type1, type2
@@ -249,6 +250,8 @@ contains
 
       ! print level
       pl = DECinfo%PL
+      read_guess = .true.
+      if (present(start_guess_provided)) read_guess = .not. start_guess_provided
 
       ! Sanity checks
       ! -------------
@@ -318,39 +321,61 @@ contains
 
       ! allocate trial vectors and optimized vectors here
       ! ------------------------------------------------
-      call mem_alloc(bopt1,nexc) 
-      if (use_doubles) call mem_alloc(bopt2,nexc) 
-      do i=1,nexc
-         call tensor_minit(bopt1(i),[nv,no],local=local,Ttype=type1,bg=bg,label='bopt1_rsp')
-         call tensor_zero(bopt1(i))
-         if (use_doubles) then
-            call tensor_minit(bopt2(i),[nv,no,nv,no],local=local, Ttype=type2, tdim=[vs,os,vs,os], bg=bg )
-            call tensor_zero(bopt2(i))
-         end if
-      end do
+      if (read_guess) then
+         call mem_alloc(bopt1,nexc) 
+         do i=1,nexc
+            call tensor_minit(bopt1(i),[nv,no],local=local,Ttype=type1,bg=bg,label='bopt1_rsp')
+            call tensor_zero(bopt1(i))
+         end do
+      else
+         do i=1,nexc
+            call ccsolver_trafo_basis(Uo,Uv,bopt1(i),.true.)
+         end do
+      end if
       call mem_alloc(b1,maxnumeival)
-      if (use_doubles) call mem_alloc(b2,maxnumeival)
       do i=1,subdim
          call tensor_minit(b1(i),[nv,no],local=local,Ttype=type1,bg=bg,label='b1_rsp')
          call tensor_zero(b1(i))
-         if (use_doubles) then
+      end do
+
+      if (use_doubles) then
+         call mem_alloc(bopt2,nexc) 
+         do i=1,nexc
+            call tensor_minit(bopt2(i),[nv,no,nv,no],local=local, Ttype=type2, tdim=[vs,os,vs,os], bg=bg )
+            call tensor_zero(bopt2(i))
+         end do
+         call mem_alloc(b2,maxnumeival)
+         do i=1,subdim
             call tensor_minit(b2(i),[nv,no,nv,no],local=local, Ttype=type2, tdim=[vs,os,vs,os], bg=bg)
             call tensor_zero(b2(i))
-         end if
-      end do
+         end do
+      end if
 
       ! set eival arrays to include all trial frequencies
       call mem_alloc(eival,subdim)
+      eival = 0.0e0_realk
+      if (.not.read_guess) then
+         eival(1:nexc) = excit(1:nexc)
+      end if
       call mem_alloc(singleex,subdim) ! Not used anymore
       call mem_alloc(singlescomp,nexc)
-      eival = 0.0e0_realk
 
 
       ! Try reading singles starting guess from file
       ! --------------------------------------------
-      call singles_startguess_from_files(subdim,no,nv,nb,b1(1:subdim),eival,Uo,Uv,Co,Cv, &
-         & read_file,frag=frag)
-      singleex = read_file
+      if (read_guess) then
+         call singles_startguess_from_files(subdim,no,nv,nb,b1(1:subdim),eival,Uo,Uv,Co,Cv, &
+            & read_file,frag=frag)
+         singleex = read_file
+      else
+         ! starting guess provided in input under bopt1
+         ! needs copied to starting guess
+         do i=1,nexc
+            call tensor_cp_data(bopt1(i),b1(i))
+         end do
+         read_file = .true. ! to avoid generating start guess from orb dif
+      end if
+
 
       ! If nothing was read then start from orbital energy diff.
       ! --------------------------------------------------------
@@ -379,14 +404,16 @@ contains
       if (non_linear) then
          call non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
             & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles, &
-            & pl,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
+            & read_guess,pl,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
       else
          call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,Co,Cv,xv,yo, &
             & eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles,pl+1,iter,non_linear,t1,t2,iajb, &
             & b1,b2,bopt1,bopt2,b1_prev,singlescomp)
       end if
       ! copy converged excitation energies to output array
-      call mem_alloc(excit,nexc)
+      if (read_guess) then
+         call mem_alloc(excit,nexc)
+      end if
       excit = eival(1:nexc)
 
 
@@ -498,8 +525,8 @@ contains
    !> \author Pablo Baudin
    !> \date   Nov. 2015
    subroutine non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
-         & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles,pl, &
-         & t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
+         & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles, &
+         & read_guess,pl,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
 
       implicit none
 
@@ -529,6 +556,8 @@ contains
       type(lsitem), intent(inout) :: MyLsItem
       !> Does ccmodel use doubles?
       logical, intent(in) :: use_doubles
+      !> Is the starting guess from file or from right solutions?
+      logical, intent(in) :: read_guess
       !> print level
       integer, intent(in) :: pl
       !> Singles and doubles amplitudes
@@ -549,20 +578,33 @@ contains
 
 
       ! temporary tensor to save the optimized vectors
-      call mem_alloc(bopt1tmp,nexc)
       call mem_alloc(final_eival,nexc)
-      final_eival = 0.0e0_realk
+      call mem_alloc(bopt1tmp,nexc)
+      do i=1,nexc
+         call tensor_minit(bopt1tmp(i),[nv,no],label='bopt1tmp')
+         call tensor_cp_data(bopt1(i),bopt1tmp(i))
+         final_eival(i) = eival(i) 
+      end do
+
 
       if (subdim/=nexc) call lsquit("non-linear Davidson solver require init subspace&
          & to have dimension nexcit",DECinfo%output)
 
       ! Print header
       ! ------------
-      write(DECinfo%output,'(//,x,a)') '----------------------------'
-      write(DECinfo%output,'(x,a)')   '  Coupled-cluster Jacobian  '
-      write(DECinfo%output,'(x,a)')   '----------------------------'
+      write(DECinfo%output,'(//,x,a)') '-------------------------------'
+      write(DECinfo%output,'(x,a)')    ' Non-linear CC Davidson solver '
+      write(DECinfo%output,'(x,a)')    '-------------------------------'
       write(DECinfo%output,'(/,x,a,e10.3)') 'Self-consistency threshold = ',DECinfo%ccresp%macroThr
-      if (DECinfo%do_lofex) write(DECinfo%output,'(x,a,e10.3)')  'Input excitation energy    = ',eival(1)
+      if (DECinfo%ccresp%LHTR) then
+         write(DECinfo%output,'(x,a)') 'Solve for left eigenvectors'
+      else
+         write(DECinfo%output,'(x,a)') 'Solve for right eigenvectors'
+      end if
+      write(DECinfo%output,'(x,a)')  'Input excitation energies:'
+      do i=1,nexc
+         write(DECinfo%output,'(5x,f11.8)')  eival(i)
+      end do
       write(DECinfo%output,'(/,x,a)') '### Starting Davidson Macro-iterations'
       write(DECinfo%output,'(x,a)')   '### ----------------------------------'
       write(DECinfo%output,'(x,a)')   '###'
@@ -627,8 +669,16 @@ contains
          end if
 
          final_eival(iexc) = eival(iexc)
-         call tensor_minit(bopt1tmp(iexc),[nv,no],label='bopt1tmp')
          call tensor_cp_data(bopt1(iexc),bopt1tmp(iexc))
+         
+         ! start guess for next iter
+         ! -------------------------
+         if (.not.read_guess) then
+            do i=1,nexc
+               call tensor_cp_data(bopt1tmp(i),b1(i))
+               eival(i) = final_eival(i)
+            end do
+         end if
       end do
 
       ! copy back converged eigenvalues and eigenvectors
