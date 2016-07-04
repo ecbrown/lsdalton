@@ -18,6 +18,8 @@ use files
   use basis_typetype
   use memory_handling
   private
+  integer,parameter :: SmallLine=120
+  integer,parameter :: LongLine=140
 
   public :: READ_MOLFILE_AND_BUILD_MOLECULE,Obtain_Totalnatoms, &
        & BUILD_DISTINCT_ATOMS, Geometry_analysis
@@ -154,6 +156,13 @@ CALL LSCLOSE(LUINFO,'KEEP')
 
 END SUBROUTINE READ_MOLFILE_AND_BUILD_MOLECULE
 
+subroutine StringInitSmallLine(AUXBASISSET)
+character(len=SmallLine),intent(inout) :: AUXBASISSET
+integer :: I 
+do I=1,SmallLine
+   AUXBASISSET(I:I)=' '
+enddo
+end subroutine StringInitSmallLine
 subroutine StringInit80(AUXBASISSET)
 character(len=80),intent(inout) :: AUXBASISSET
 integer :: I 
@@ -161,13 +170,13 @@ do I=1,80
    AUXBASISSET(I:I)=' '
 enddo
 end subroutine StringInit80
-subroutine StringInit120(AUXBASISSET)
-character(len=120),intent(inout) :: AUXBASISSET
+subroutine StringInitLongLine(AUXBASISSET)
+character(len=LongLine),intent(inout) :: AUXBASISSET
 integer :: I 
-do I=1,120
+do I=1,LongLine
    AUXBASISSET(I:I)=' '
 enddo
-end subroutine StringInit120
+end subroutine StringInitLongLine
 
 !> \brief determine the total number of atoms
 !> \author T. Kjaergaard
@@ -179,8 +188,8 @@ SUBROUTINE Obtain_Totalnatoms(LUPRI,LUINFO,Totalnatoms)
 implicit none
 integer          :: Totalnatoms,ipos,ipos2,natoms,I,J
 integer          :: LUINFO,Atomtypes,numbertypes
-CHARACTER(len=80):: LINE
-CHARACTER(len=120):: LINE120
+CHARACTER(len=SmallLine):: LINE
+CHARACTER(len=LongLine):: LINELongLine
 LOGICAL          :: FOUND,BASIS
 INTEGER          :: LUPRI
 INTEGER          :: MolecularCharge,ios
@@ -192,29 +201,29 @@ rewind(LUINFO)
 BASIS=.FALSE.
 
 DO
-  READ (LUINFO,'(a120)') LINE120
-  call TestLength(LINE120,120,LINE,80)
+  READ (LUINFO,'(a<LongLine>)') LINELongLine
+  call TestLength(LINELongLine,LongLine,LINE,SmallLine)
   IF (LINE(1:1) == '!' .or. LINE(1:1) == '#') CYCLE
   EXIT
 ENDDO
 
 IPOS = INDEX(LINE,'ATOM')
 IF (IPOS .NE. 0) THEN !ATOMBASIS
-  IPOS2 = INDEX(LINE(IPOS:80),'BASIS')
+  IPOS2 = INDEX(LINE(IPOS:SmallLine),'BASIS')
   IF (IPOS2 .EQ. 0 .OR. (IPOS2 .GT. (IPOS+10) )) THEN
      WRITE (LUPRI,'(2X,a10,a70)') ' Keyword ',LINE
-     WRITE (LUPRI,'(2X,a80)') ' not recognized in READ_MOLECULE_FILE.'
-     WRITE (LUPRI,'(2X,a80)') ' maybe it is not implemented yet.'
-     WRITE (LUPRI,'(2X,a80)') ' format is ATOMBASIS'
+     WRITE (LUPRI,'(2X,a)') ' not recognized in READ_MOLECULE_FILE.'
+     WRITE (LUPRI,'(2X,a)') ' maybe it is not implemented yet.'
+     WRITE (LUPRI,'(2X,a)') ' format is ATOMBASIS'
      CALL LSQUIT('Only ATOMBASIS and BASIS is implemented',lupri)
   ENDIF
 ELSE
   IPOS2 = INDEX(LINE,'BASIS')
   IF (IPOS2 .EQ. 0) THEN
      WRITE (LUPRI,'(2X,a10,a70)') ' Keyword ',LINE
-     WRITE (LUPRI,'(2X,a80)') ' not recognized in READ_MOLECULE_FILE.'
-     WRITE (LUPRI,'(2X,a80)') ' maybe it is not implemented yet.'
-     WRITE (LUPRI,'(2X,a80)') ' format is BASIS'
+     WRITE (LUPRI,'(2X,a)') ' not recognized in READ_MOLECULE_FILE.'
+     WRITE (LUPRI,'(2X,a)') ' maybe it is not implemented yet.'
+     WRITE (LUPRI,'(2X,a)') ' format is BASIS'
      CALL LSQUIT('Only ATOMBASIS and BASIS is implemented',lupri)
   ELSE
     BASIS=.TRUE.
@@ -223,8 +232,8 @@ ENDIF
 
 IF(BASIS) THEN
    DO
-      READ (LUINFO,'(a120)') LINE120  !BASISSETLINE
-      call TestLength(LINE120,120,LINE,80)
+      READ (LUINFO,'(a<LongLine>)') LINELongLine  !BASISSETLINE
+      call TestLength(LINELongLine,LongLine,LINE,SmallLine)
       IF (LINE(1:1) == '!' .or. LINE(1:1) == '#') CYCLE
       EXIT
    ENDDO
@@ -236,18 +245,18 @@ Totalnatoms=0
 FOUND=.FALSE.
 DO   
   IF (FOUND) EXIT
-  READ (LUINFO,'(a120)') LINE120
-  call TestLength(LINE120,120,LINE,80)
+  READ (LUINFO,'(a<LongLine>)') LINELongLine
+  call TestLength(LINELongLine,LongLine,LINE,SmallLine)
   IPOS = INDEX(LINE,'Atomtypes')
   IF (IPOS .EQ. 0) IPOS = INDEX(LINE,'AtomTypes')
   IF (IPOS .NE. 0) THEN
-    IPOS2 = INDEX(LINE(IPOS:80),'=')
+    IPOS2 = INDEX(LINE(IPOS:SmallLine),'=')
     IF (IPOS2 .EQ. 0 .OR. (IPOS2 .GT. 10)) THEN
       WRITE (LUPRI,'(2X,A40)') 'Incorrect input for # atomtypes'
       WRITE (LUPRI,'(2X,A40)') 'Format is "Atomtypes=?"'
       CALL LSQUIT('Incorrect input for # atomtypes',lupri)
     ELSE
-      READ (LINE((IPOS+IPOS2):80),*) Atomtypes
+      READ (LINE((IPOS+IPOS2):SmallLine),*) Atomtypes
       FOUND=.TRUE.
     ENDIF
   ELSE !ASSUME OLD INPUT
@@ -269,8 +278,8 @@ ENDDO
 numbertypes=1
 DO 
   IF(numbertypes>Atomtypes) EXIT
-  READ (LUINFO,'(a120)') LINE120
-  call TestLength(LINE120,120,LINE,80)
+  READ (LUINFO,'(a<LongLine>)') LINELongLine
+  call TestLength(LINELongLine,LongLine,LINE,SmallLine)
   IPOS = INDEX(LINE,'Atoms')
   IF (IPOS .NE. 0) THEN
     IPOS2 = INDEX(LINE(IPOS:),'=')
@@ -284,8 +293,8 @@ DO
     ENDIF
     Totalnatoms=Totalnatoms+nAtoms
     DO J=1,nAtoms
-       READ (LUINFO, '(a120)') LINE120
-       call TestLength(LINE120,120,LINE,80)
+       READ (LUINFO, '(a<LongLine>)') LINELongLine
+       call TestLength(LINELongLine,LongLine,LINE,SmallLine)
     ENDDO
   ELSE !OLD INPUT
      READ (LINE,'(BN,F10.0,I5)',IOSTAT=ios) AtomicCharge, nAtoms
@@ -297,8 +306,8 @@ DO
      numbertypes=numbertypes+1
      Totalnatoms=Totalnatoms+nAtoms
      DO J=1,nAtoms
-        READ (LUINFO, '(a120)') LINE120
-        call TestLength(LINE120,120,LINE,80)
+        READ (LUINFO, '(a<LongLine>)') LINELongLine
+        call TestLength(LINELongLine,LongLine,LINE,SmallLine)
      ENDDO
   ENDIF
 ENDDO
@@ -342,15 +351,15 @@ end subroutine TestLength
 !> \param atombasis if the ATOMBASIS is used
 SUBROUTINE READ_LINE1(LUPRI,LUINFO,ATOMBASIS)
 implicit none
-CHARACTER(len=80)  :: WORD
-CHARACTER(len=120)  :: WORD120
+CHARACTER(len=SmallLine)  :: WORD
+CHARACTER(len=LongLine)  :: WORDLongLine
 LOGICAL            :: ATOMBASIS
 INTEGER            :: LUINFO,IPOS,IPOS2,LUPRI
 
 rewind(LUINFO)
 DO
-  READ (LUINFO,'(a120)') WORD120
-  call TestLength(WORD120,120,WORD,80)
+  READ (LUINFO,'(a<LongLine>)') WORDLongLine
+  call TestLength(WORDLongLine,LongLine,WORD,SmallLine)
   IF(WORD(1:1) == '!' .OR. WORD(1:1) == '#') CYCLE
   EXIT
 ENDDO
@@ -359,12 +368,12 @@ ATOMBASIS=.FALSE.
 
 IPOS = INDEX(WORD,'ATOM')
 IF (IPOS .NE. 0) THEN !ATOMBASIS
-  IPOS2 = INDEX(WORD(IPOS:80),'BASIS')
+  IPOS2 = INDEX(WORD(IPOS:SmallLine),'BASIS')
   IF (IPOS2 .EQ. 0 .OR. (IPOS2 .GT. (IPOS+10) )) THEN
      WRITE (LUPRI,'(2X,a10,a70)') ' Keyword ',WORD
-     WRITE (LUPRI,'(2X,a80)') ' not recognized in READ_MOLECULE_FILE.'
-     WRITE (LUPRI,'(2X,a80)') ' maybe it is not implemented yet.'
-     WRITE (LUPRI,'(2X,a80)') ' format is ATOMBASIS'
+     WRITE (LUPRI,'(2X,a)') ' not recognized in READ_MOLECULE_FILE.'
+     WRITE (LUPRI,'(2X,a)') ' maybe it is not implemented yet.'
+     WRITE (LUPRI,'(2X,a)') ' format is ATOMBASIS'
      CALL LSQUIT('Only ATOMBASIS and BASIS is implemented',lupri)
   ELSE
      ATOMBASIS=.TRUE.
@@ -373,9 +382,9 @@ ELSE
   IPOS2 = INDEX(WORD,'BASIS')
   IF (IPOS2 .EQ. 0) THEN
      WRITE (LUPRI,'(2X,a10,a70)') ' Keyword ',WORD
-     WRITE (LUPRI,'(2X,a80)') ' not recognized in READ_MOLECULE_FILE.'
-     WRITE (LUPRI,'(2X,a80)') ' maybe it is not implemented yet.'
-     WRITE (LUPRI,'(2X,a80)') ' format is BASIS'
+     WRITE (LUPRI,'(2X,a)') ' not recognized in READ_MOLECULE_FILE.'
+     WRITE (LUPRI,'(2X,a)') ' maybe it is not implemented yet.'
+     WRITE (LUPRI,'(2X,a)') ' format is BASIS'
      CALL LSQUIT('Only ATOMBASIS and BASIS is implemented',lupri)
   ENDIF
 ENDIF
@@ -393,8 +402,9 @@ END SUBROUTINE READ_LINE1
 !> \param auxbasis if an auxilliary basisset is given
 SUBROUTINE READ_LINE2(LUPRI,LUINFO,IPRINT,BASISSET,BASIS)
 implicit none
-CHARACTER(len=80)  :: WORD,BASISSET(nBasisBasParam)
-CHARACTER(len=120)  :: WORD120
+CHARACTER(len=SmallLine)  :: WORD
+CHARACTER(len=80)  :: BASISSET(nBasisBasParam)
+CHARACTER(len=LongLine) :: WORDLongLine
 INTEGER            :: N,I,K,Itmp,M,L
 LOGICAL            :: NEXT
 LOGICAL,intent(inout) :: BASIS(nBasisBasParam)
@@ -406,14 +416,14 @@ DO J=1,nBasisBasParam
       BASISSET(J)(I:I) = ' '
    ENDDO
 ENDDO
-READ (LUINFO, '(a120)') WORD120
-call TestLength(WORD120,120,WORD,80)
+READ (LUINFO, '(a<LongLine>)') WORDLongLine
+call TestLength(WORDLongLine,LongLine,WORD,SmallLine)
 
 !the first word is the regular
 NEXT = .FALSE.
 N=0
 BASIS(RegBasParam)=.TRUE.
-DO I=1,80
+DO I=1,SmallLine
    IF (WORD(I:I) .NE. ' ' .AND. .NOT. NEXT) THEN
       NEXT=.TRUE.  !INSIDE WORD
       k=i          !Start of word
@@ -434,8 +444,8 @@ IPOS = INDEX(WORD,'Aux')
 IF (IPOS .EQ. 0) IPOS = IPOS2
 IF (IPOS .NE. 0) THEN
    BASIS(AUXBasParam)=.TRUE.
-   IPOS2 = INDEX(WORD(IPOS:80),'=')
-   DO I=IPOS+IPOS2,80
+   IPOS2 = INDEX(WORD(IPOS:SmallLine),'=')
+   DO I=IPOS+IPOS2,SmallLine
       IF(WORD(I:I).EQ.' ')THEN
          IPOS3=I
          EXIT
@@ -451,8 +461,8 @@ IF (IPOS .NE. 0)Call LSQUIT('CABSP have been renamed to CABS',-1)
 IPOS = INDEX(WORD,'CABS')
 IF (IPOS .NE. 0) THEN
    BASIS(CABBasParam)=.TRUE.
-   IPOS2 = INDEX(WORD(IPOS:80),'=')
-   DO I=IPOS+IPOS2,80
+   IPOS2 = INDEX(WORD(IPOS:SmallLine),'=')
+   DO I=IPOS+IPOS2,SmallLine
       IF(WORD(I:I).EQ.' ')THEN
          IPOS3=I
          EXIT
@@ -465,8 +475,8 @@ ENDIF
 IPOS = INDEX(WORD,'JK')
 IF (IPOS .NE. 0) THEN
    BASIS(JKBasParam)=.TRUE.
-   IPOS2 = INDEX(WORD(IPOS:80),'=')
-   DO I=IPOS+IPOS2,80
+   IPOS2 = INDEX(WORD(IPOS:SmallLine),'=')
+   DO I=IPOS+IPOS2,SmallLine
       IF(WORD(I:I).EQ.' ')THEN
          IPOS3=I
          EXIT
@@ -481,8 +491,8 @@ IPOS = INDEX(WORD,'ADMM')
 IF (IPOS .EQ. 0) IPOS = IPOS2
 IF (IPOS .NE. 0) THEN
    BASIS(ADMBasParam)=.TRUE.
-   IPOS2 = INDEX(WORD(IPOS:80),'=')
-   DO I=IPOS+IPOS2,80
+   IPOS2 = INDEX(WORD(IPOS:SmallLine),'=')
+   DO I=IPOS+IPOS2,SmallLine
       IF(WORD(I:I).EQ.' ')THEN
          IPOS3=I
          EXIT
@@ -509,18 +519,18 @@ END SUBROUTINE READ_LINE2
 !> \param N the number of strings in the word
 !> \param word the character string
 SUBROUTINE FIND_N_STRING(LUPRI,N,WORD)
-CHARACTER(len=80)  :: RWORD,WORD
+CHARACTER(len=SmallLine)  :: RWORD,WORD
 INTEGER            :: I,K,L,N,M
 LOGICAL            :: NEXT
 INTEGER            :: LUPRI
 
-DO I=1,80
+DO I=1,SmallLine
   RWORD(I:I) = WORD(I:I)
   WORD(I:I) = ' '
 ENDDO
 M=0
 NEXT=.FALSE.
-DO I=1,80
+DO I=1,SmallLine
   IF (RWORD(I:I) .NE. ' ' .AND. .NOT. NEXT) THEN
     NEXT=.TRUE.  !INSIDE WORD
     K=I          !Start of word
@@ -580,8 +590,8 @@ INTEGER          :: IPOS,IPOS2,Atomtypes,MolecularCharge,IPSO
 Real(realk)      :: Charge
 LOGICAL          :: DoSpherical,Angstrom,Symmetry,doprint,SubSystems
 CHARACTER(len=2) :: SYMTXT,ID3
-CHARACTER(len=80):: LINE 
-CHARACTER(len=120):: LINE120 
+CHARACTER(len=SmallLine):: LINE 
+CHARACTER(len=LongLine):: LINELongLine 
 INTEGER          :: LUINFO,IOS,i,j
 CHARACTER(len=1) :: KASYM(3,3),CRT
 INTEGER          :: LUPRI
@@ -589,18 +599,18 @@ CHARACTER(len=3) :: pbc_check
 LOGICAL,INTENT(INOUT) :: setup_pbclatt
 LOGICAL,INTENT(INOUT) :: setup_bravais_lattice
 
-READ (LUINFO, '(a120)') LINE120
-call TestLength(LINE120,120,LINE,80)
+READ (LUINFO, '(a<LongLine>)') LINELongLine
+call TestLength(LINELongLine,LongLine,LINE,SmallLine)
   ! Number of different atom types
   IPOS = INDEX(LINE,'Ato')
   IF (IPOS .NE. 0) THEN
-    IPOS2 = INDEX(LINE(IPOS:80),'=')
+    IPOS2 = INDEX(LINE(IPOS:SmallLine),'=')
     IF (IPOS2 .EQ. 0 .OR. (IPOS2 .GT. 10)) THEN
       WRITE (LUPRI,'(2X,A40)') 'Incorrect input for # atomtypes'
       WRITE (LUPRI,'(2X,A40)') 'Format is "Atomtypes=?"'
       CALL LSQUIT('Incorrect input for # atomtypes',lupri)
     ELSE
-      READ (LINE((IPOS+IPOS2):80),*) Atomtypes
+      READ (LINE((IPOS+IPOS2):SmallLine),*) Atomtypes
     ENDIF
 
     IF (Atomtypes.EQ. 0) THEN
@@ -634,13 +644,13 @@ call TestLength(LINE120,120,LINE,80)
 !     
     IPOS = INDEX(LINE,'Cha')
     IF (IPOS .NE. 0) THEN
-      IPOS2 = INDEX(LINE(IPOS:80),'=')
+      IPOS2 = INDEX(LINE(IPOS:SmallLine),'=')
       IF ((IPOS2 .EQ. 0) .OR. (IPOS2 .GT. 7)) THEN
         WRITE (LUPRI,'(2X,A40)') 'Incorrect input for molecular charge'
         WRITE (LUPRI,'(2X,A40)') 'Format is "Charge=?"'
         CALL LSQUIT('Incorrect input for molecular charge',lupri)
       ELSE
-        READ (LINE(IPOS+IPOS2:80),*) Charge
+        READ (LINE(IPOS+IPOS2:SmallLine),*) Charge
         MolecularCharge = nint(charge + 1E-8_realk)
         IF (abs(charge - MolecularCharge).GT. 1E-7_realk) THEN
           WRITE(LUPRI,'(2X,A)') 'Only integer charges allowed in current lsdalton version'
@@ -680,7 +690,7 @@ call TestLength(LINE120,120,LINE,80)
 !
 !    IPOS = INDEX(LINE,'Int')
 !    IF (IPOS .NE. 0) THEN
-!      IPOS2 = INDEX(LINE(IPOS:80),'=')
+!      IPOS2 = INDEX(LINE(IPOS:SmallLine),'=')
 !      IF (IPOS2 .EQ. 0 .OR. (IPOS2 .GT. 11)) THEN
 !        WRITE (LUPRI,'(2X,A40)') 'Incorrect input for integral threshold'
 !        WRITE (LUPRI,'(2X,A40)') 'Format is "Integrals=?"'
@@ -835,10 +845,11 @@ SUBROUTINE READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
   LOGICAL            :: ATOMBASIS,BASIS(nBasisBasParam),Angstrom,dopbc,doprint
   LOGICAL            :: Subsystems
   real(realk)        :: AtomicCharge
-  CHARACTER(len=80)  :: LINE,Atomicbasisset(nBasisBasParam)
+  CHARACTER(len=SmallLine)  :: LINE
+  CHARACTER(len=80)  :: Atomicbasisset(nBasisBasParam)
   CHARACTER(len=80)  :: SubsystemLabels(Atomtypes)
   CHARACTER(len=80)  :: SubsystemLabel
-  CHARACTER(len=120) :: LINE120
+  CHARACTER(len=LongLine) :: LINELongLine
   CHARACTER(len=1)   :: CHRXYZ(3)=(/'x','y','z'/)
   INTEGER            :: LUPRI
   INTEGER            :: unique1(nBasisBasParam),unique2,uniqueCharge,IPRINT
@@ -978,8 +989,8 @@ SUBROUTINE READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
       MOLECULE%ATOM(AtomNumber)%SubSystemIndex = iSubsystemLabels
       !READ_ATOMCOORD 
       
-      READ (LUINFO, '(a120)') LINE120
-      call TestLength(LINE120,120,LINE,80)
+      READ (LUINFO, '(a<LongLine>)') LINELongLine
+      call TestLength(LINELongLine,LongLine,LINE,SmallLine)
       
       IPOS = INDEX(LINE,' ')
       IF (IPOS .LT. 2) THEN
@@ -1003,7 +1014,7 @@ SUBROUTINE READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
       READ (LINE,StringFormat) MOLECULE%ATOM(atomnumber)%Name
       
       !Read x,y and z coordinate 
-      READ (LINE(IPOS:80),*) MOLECULE%ATOM(atomnumber)%CENTER(1), &
+      READ (LINE(IPOS:SmallLine),*) MOLECULE%ATOM(atomnumber)%CENTER(1), &
            & MOLECULE%ATOM(atomnumber)%CENTER(2), MOLECULE%ATOM(atomnumber)%CENTER(3)
       
       IF (dopbc) THEN
@@ -1022,7 +1033,7 @@ SUBROUTINE READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
       IPOS = INDEX(LINE,'Isotope=')
       IF (IPOS .NE. 0) THEN
          IPOS = IPOS + 8
-         READ (LINE(IPOS:80),'(I3)') MOLECULE%ATOM(atomnumber)%Isotope
+         READ (LINE(IPOS:SmallLine),'(I3)') MOLECULE%ATOM(atomnumber)%Isotope
       ELSE
          MOLECULE%ATOM(atomnumber)%Isotope = 1
       END IF
@@ -1313,14 +1324,14 @@ CHARACTER(len=80),intent(inout)  :: SubsystemLabel
 LOGICAL,intent(inout) :: ATOMBASIS,BASIS(nBasisBasParam),pointcharge,phantom
 !
 LOGICAL :: OLDFORMAT
-CHARACTER(len=120) :: LINE120
-CHARACTER(len=80)  :: TEMPLINE
+CHARACTER(len=LongLine) :: LINELongLine
+CHARACTER(len=SmallLine)  :: TEMPLINE
 INTEGER            :: IPOS,IPOS2,IPOS3,ios,I
 CHARACTER(len=5)   :: StringFormat
-call StringInit120(LINE120)
-call StringInit80(TEMPLINE)
-READ (LUINFO, '(A120)') LINE120
-call TestLength(LINE120,120,TEMPLINE,80)
+call StringInitLongLine(LINELongLine)
+call StringInitSmallLine(TEMPLINE)
+READ (LUINFO, '(A<LONGLINE>)') LINELongLine
+call TestLength(LINELongLine,LongLine,TEMPLINE,SmallLine)
 OLDFORMAT = .FALSE.
 
 IPOS = INDEX(TEMPLINE,'Cha')
