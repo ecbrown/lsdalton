@@ -21,7 +21,7 @@ use files
   integer,parameter :: SmallLine=120
   integer,parameter :: LongLine=140
   !must match LongLine
-  CHARACTER(LEN=20), PARAMETER :: FORMATLONGLINE = '(A140)'
+  CHARACTER(LEN=6), PARAMETER :: FORMATLONGLINE = '(A140)'
 
   public :: READ_MOLFILE_AND_BUILD_MOLECULE,Obtain_Totalnatoms, &
        & BUILD_DISTINCT_ATOMS, Geometry_analysis
