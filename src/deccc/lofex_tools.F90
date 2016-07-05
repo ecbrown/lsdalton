@@ -53,12 +53,10 @@ contains
    !
    !> \author: Pablo Baudin
    !> \date:   Apr. 2016
-   subroutine cc_response_get_tdscf_start_guess(D,mol,lsit)
+   subroutine cc_response_get_tdscf_start_guess(mol,lsit)
 
       implicit none
 
-      !> HF density matrix 
-      real(realk), intent(in) :: D(:,:)
       !> full molecule info
       type(fullmolecule), intent(inout) :: mol
       !> LS item info
@@ -109,7 +107,7 @@ contains
       do ix=1,nexc
 
          ! get MO vector from AO vector on disk
-         call lofex_get_MO_excitation_vector(nb,nm,no,nv,D,S,C,ix,job,vector,energy)
+         call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
          write(funit) int(ix,kind=long) ! State corresponding to vector
          write(funit) energy ! excitation energy 
          write(funit) int(nv,kind=long), int(no,kind=long)
@@ -130,14 +128,14 @@ contains
    !
    !> \author: Pablo Baudin
    !> \date:   Apr. 2016
-   subroutine lofex_get_MO_excitation_vector(nb,nm,no,nv,D,S,C,ix,job,vector,energy)
+   subroutine lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
 
       implicit none
 
       !> number of orbitals
       integer, intent(in) :: nb,nm,no,nv
-      !> AO density, overlap, and MO coefficient matrices
-      real(realk), intent(in) :: D(nb,nb), S(nb,nb), C(nb,nm)
+      !> overlap, and MO coefficient matrices
+      real(realk), intent(in) :: S(nb,nb), C(nb,nm)
       !> transition of interest
       integer, intent(in) :: ix
       !> which file should be read
@@ -208,7 +206,6 @@ contains
 
       ! X_mo = C^T S X_ao S C
       ! ---------------------
-      !if (job==2) call rm_redundancies_vector('N',D,S,tmp1)
       call mem_alloc(tmp2,nb,nb)
       call contravariant_transfo(nm,nb,S,C,tmp1,tmp2)
       call mem_dealloc(tmp1)
@@ -245,14 +242,14 @@ contains
    !
    !> \author: Pablo Baudin
    !> \date:   Apr. 2016
-   subroutine lofex_get_starting_guess(nb,nm,no,nv,D,S,C,ix,use_ccs,iter)
+   subroutine lofex_get_starting_guess(nb,nm,no,nv,S,C,ix,use_ccs,iter)
 
       implicit none
 
       !> number of orbitals
       integer, intent(in) :: nb,nm,no,nv
-      !> AO density, overlap, and MO coefficient matrices
-      real(realk), intent(in) :: D(nb,nb), S(nb,nb), C(nb,nm)
+      !> overlap, and MO coefficient matrices
+      real(realk), intent(in) :: S(nb,nb), C(nb,nm)
       !> transition of interest
       integer, intent(in) :: ix
       !> using CCS or TDSCF info
@@ -281,7 +278,7 @@ contains
       end if
 
       call mem_alloc(vector,nv,no) 
-      call lofex_get_MO_excitation_vector(nb,nm,no,nv,D,S,C,ix,job,vector,energy)
+      call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
 
       ! write MO vector to disk
       ! -----------------------
@@ -307,7 +304,7 @@ contains
    !> \brief:  Genereate NTOs by SVD of transition density matrix from file
    !> \author: Pablo Baudin
    !> \date:   Mar. 2016
-   subroutine lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,energy,D,S,NTO,ix,use_ccs,iter,lsit)
+   subroutine lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,energy,S,NTO,ix,use_ccs,iter,lsit)
 
       implicit none
 
@@ -319,8 +316,8 @@ contains
       real(realk), pointer, intent(inout) :: sv(:)
       !> excitation energy on ouput
       real(realk), intent(inout) :: energy
-      !> density and overlap matrices
-      real(realk), intent(in) :: D(nb,nb), S(nb,nb)
+      !> overlap matrix
+      real(realk), intent(in) :: S(nb,nb)
       !> Matrix containing NTOs on output
       real(realk), intent(inout) :: NTO(nb,nm)
       !> target excitation energy
@@ -376,7 +373,7 @@ contains
          call lsquit("lofex_get_ntos: read CMOs from disk, dimension mismatch",DECinfo%output)
       end if
       call lsclose(funit,'KEEP')
-      call lofex_get_MO_excitation_vector(nb,nm,no,nv,D,S,CMO,ix,job,vector,energy)
+      call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,CMO,ix,job,vector,energy)
 
 
       ! Get NTOs by SVD of response vector
@@ -414,7 +411,7 @@ contains
       call dec_simple_dgemm(nb,nval,nval,CMO(:,nc+1:no),Uocc,NTO(:,nc+1:no),'n','t')
 
       ! The virtual part: sum_a CMO_[alpha,a] Uvir_[a,b]
-      call dec_simple_dgemm(nb,nv,nv,CMO(:,no+1:nm),Uocc,NTO(:,no+1:nm),'n','n')
+      call dec_simple_dgemm(nb,nv,nv,CMO(:,no+1:nm),Uvir,NTO(:,no+1:nm),'n','n')
 
       call mem_dealloc(Uocc)
       call mem_dealloc(Uvir)
@@ -540,7 +537,7 @@ contains
    !
    !> \author: Pablo Baudin
    !> \date:   Feb. 2016
-   subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,D,S,NTLMO, &
+   subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
          & restart,use_ccs,omega,lsit,config,iter)
 
       implicit none
@@ -549,8 +546,8 @@ contains
       integer, intent(in) :: iexc
       !> number of core, occupied, virtual and atomic orbitals
       integer, intent(in) :: nc,no,nv,nm,nb
-      !> density and overlap matrices
-      real(realk), intent(in) :: D(nb,nb), S(nb,nb)
+      !> overlap matrix
+      real(realk), intent(in) :: S(nb,nb)
       !> Mixed orbital space coef
       real(realk), intent(inout) :: NTLMO(nb,nm)
       !> Try to read files from disk
@@ -602,7 +599,7 @@ contains
       !
       ! Generate NTOs from CC/CCS/TDSCF response vector
       ! -----------------------------------------------
-      call lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,omega,D,S,NTLMO,iexc,use_ccs,iter,lsit)
+      call lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,omega,S,NTLMO,iexc,use_ccs,iter,lsit)
 
 
       ! Keep only dominant pair of NTOs
@@ -1017,61 +1014,6 @@ contains
       call lsclose(funit,'KEEP')
 
    end subroutine lofex_write_singles_amplitudes
-
-
-!   ! This is a copy of util_scriptPx from rsp_utilities 
-!   ! to avoid dependency problems
-!   !*******************
-!   !** Projecting PXQ^T + QXP^T
-!   !*******************************
-!   !If trans = T or t scriptPT is made:
-!   !scriptP^T(X) = P^T X Q + Q^T X P in orbitalbase
-!   !If trans = N or n scriptP is made:
-!   !scriptP(X) = P X Q^T + Q X P^T in orbitalbase
-!   subroutine rm_redundancies_vector(trans,D,S,X)
-!      implicit none
-!      character, intent(in) :: trans
-!      type(Matrix), intent(in) :: D,S
-!      type(Matrix), intent(inout) :: x
-!      double precision :: norm
-!      type(Matrix) :: P, Q, scr1,scr2,scr3
-!
-!      call mat_init(P,d%nrow,D%ncol)
-!      call mat_init(Q,D%nrow,D%ncol)
-!      call mat_init(scr1,D%nrow,D%ncol)
-!      call mat_init(scr2,D%nrow,D%ncol)
-!      call mat_init(scr3,D%nrow,D%ncol)
-!      call mat_mul(D,S,'n','n',1E0_realk,0E0_realk,P)    
-!      call mat_add_identity(1.0E0_realk,-1.0E0_realk,P,Q)  !Q = I-P
-!      if (trans == 'T' .or. trans == 't') then
-!         !** scr2 = P^TXQ
-!         call mat_mul(P,x,'t','n',1E0_realk,0E0_realk,scr1)
-!         call mat_mul(scr1,Q,'n','n',1E0_realk,0E0_realk,scr2)
-!         !** scr3 = Q^TXP
-!         call mat_mul(Q,X,'t','n',1E0_realk,0E0_realk,scr1)
-!         call mat_mul(scr1,P,'n','n',1E0_realk,0E0_realk,scr3)
-!         !** X = P^TXQ + Q^TXP
-!         call mat_add(1E0_realk,scr2,1E0_realk,scr3,X)
-!      elseif (trans == 'N' .or. trans == 'n') then
-!         !** scr2 = PXQ^T
-!         call mat_mul(P,x,'n','n',1E0_realk,0E0_realk,scr1)
-!         call mat_mul(scr1,Q,'n','t',1E0_realk,0E0_realk,scr2)
-!         !** scr3 = QXP^T
-!         call mat_mul(Q,X,'n','n',1E0_realk,0E0_realk,scr1)
-!         call mat_mul(scr1,P,'n','t',1E0_realk,0E0_realk,scr3)
-!         !** X = PXQ^T + QXP^T
-!         call mat_add(1E0_realk,scr2,1E0_realk,scr3,X)
-!      else
-!         WRITE(6,*) 'unknown transformation in rm_redundancies_vector',trans
-!         STOP 'unknown transformation in rm_redundancies_vector'
-!      endif
-!      call mat_free(P)
-!      call mat_free(Q)
-!      call mat_free(scr1)
-!      call mat_free(scr2)
-!      call mat_free(scr3)
-!
-!   end subroutine rm_redundancies_vector
 
 
    !> purpose: Transform from the AO contravariant basis to the MO basis

@@ -626,7 +626,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            DECcalculation: IF(DECinfo%doDEC) then
 #ifdef VAR_DEC
               if (DECinfo%do_lofex) then
-                 call lofex_driver(ls,config,F(1),D(1),S)
+                 call lofex_driver(ls,config,F(1),D(1))
               else
                  call dec_main_prog_input(ls,config,F(1),D(1),CMO,E(1))
               end if
@@ -802,14 +802,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
      CALL Print_Memory_info(lupri,'before dec_main_prog_file')
 #ifdef VAR_DEC
      if (DECinfo%do_lofex) then
-        if(.not. HFDone) then ! construct overlap matrix from scratch
-           call mat_init(S,nbast,nbast)
-           CALL II_get_overlap(lupri,luerr,ls%setting,S)
-        end if
-        call lofex_driver(ls,config,F(1),D(1),S)
-        if(.not. HFDone) call mat_free(S)
+        call lofex_driver(ls,config,F(1),D(1))
      else
-print*,"DIMA: dec main file?"
         call dec_main_prog_file(ls,config)
      end if
 #else
