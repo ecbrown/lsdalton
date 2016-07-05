@@ -3507,23 +3507,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
    if( use_singles) call tensor_free(t1fock)
 
-   ! remove rest of the singles amplitudes and residuals
-
-   if (JOB==SOLVE_GS_MULTIPLIERS) then
-      write(DECinfo%output,*) "actual singles amplitudes"
-      call ls_output(p6%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-   end if
-    
-   write(DECinfo%output,*) "t1 optimized"
-   call ls_output(t1(iter_idx)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-   if (use_doubles) then
-      write(DECinfo%output,*) "t2 optimized"
-      call ls_output(t2(iter_idx)%p%p,1,nv*no,1,no*nv,nv*no,no*nv,1,DECinfo%output)
-   end if
-    
-   write(DECinfo%output,*) "RHS singles"
-   call ls_output(RHS(1)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-
    ! Save final double amplitudes (to file if saferun)
    if (use_doubles) then
       call tensor_minit( tmp1, [nv,no,nv,no], local=local, tdim = [vs,os,vs,os], Ttype=TT_TiledDistributedTensor )
