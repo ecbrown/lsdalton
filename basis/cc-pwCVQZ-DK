@@ -632,8 +632,8 @@ $ G-TYPE FUNCTIONS
      0.46100000  1.00000000  0.00000000
      1.93400000  0.00000000  1.00000000
 a 15
-$ PHOSPHORUS   (16s,11p,3d,2f,1g) -> [6s,5p,3d,2f,1g]                           
-$ PHOSPHORUS   Tight (3s,3p,3d,2f,1g)                                           
+$ PHOSPHOROUS   (16s,11p,3d,2f,1g) -> [6s,5p,3d,2f,1g]                           
+$ PHOSPHOROUS   Tight (3s,3p,3d,2f,1g)                                           
 $ S-TYPE FUNCTIONS
    19    9    0
    615200.00000  0.00014940 -0.00004080  0.00001120  0.00000000  0.00000000  0.00000000

@@ -388,8 +388,8 @@ $ F-TYPE FUNCTIONS
      0.33600000  1.00000000  0.00000000
      1.76300000  0.00000000  1.00000000
 a 15
-$ PHOSPHORUS   (15s,9p,2d,1f) -> [5s,4p,2d,1f]                                  
-$ PHOSPHORUS   Tight (2s,2p,2d,1f)                                              
+$ PHOSPHOROUS   (15s,9p,2d,1f) -> [5s,4p,2d,1f]                                  
+$ PHOSPHOROUS   Tight (2s,2p,2d,1f)                                              
 $ S-TYPE FUNCTIONS
    17    7    0
    312400.00000  0.00005770 -0.00001567  0.00000431  0.00000000  0.00000000  0.00000000
