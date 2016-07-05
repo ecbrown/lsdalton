@@ -617,7 +617,7 @@ contains
 
       ! Loop over excitation energies
       ! -----------------------------
-      do iexc=1,nexc
+      do iexc=nexc,1,-1
 
          write(DECinfo%output,'(x,a)') '### ---------------------------------------------------------------'
          print '(x,a)', '### ---------------------------------------------------------------'
@@ -778,7 +778,7 @@ contains
       end if
 
       ! meaninful vector should have norm higher than check_norm
-      check_norm = 1.0e-1
+      check_norm = 1.0e-6
       nprev = 0
 
 
