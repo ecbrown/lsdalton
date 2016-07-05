@@ -392,8 +392,8 @@ $ D-TYPE FUNCTIONS
     1    1    0  
      0.35000000  1.00000000  
 a 15
-$ PHOSPHORUS   (12s,9p) -> [7s,5p]                               
-$ PHOSPHORUS   (1d)                                            
+$ PHOSPHOROUS   (12s,9p) -> [7s,5p]                               
+$ PHOSPHOROUS   (1d)                                            
 $ S-TYPE FUNCTIONS
    12    7    0
   91049.0495250  0.00025380  0.00000000  0.00000000  0.00000000  0.00000000  0.00000000
