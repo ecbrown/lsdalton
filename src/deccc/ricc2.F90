@@ -51,6 +51,7 @@ module ricc2_module
 contains
 
 
+
 !> \brief  Normalize right and left excitation vector: (L1,L2)*(R1,R2) = 1
 !> \author Pablo Baudin
 !> \date   Jun. 2016
@@ -224,38 +225,12 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
             & w1,l2,job=5,t1=t1tmp,b1=l1tmp,Bov=Bov,Bbar2=Bmod2,Bbar1=Bmod1,excit=excit(iexc))
 
 
+         ! normalize excitation vectors
+         ! ----------------------------
          nrm1 = ddot(nv*no,r1tmp,1,l1tmp,1) 
          nrm3 = ddot(nv*no,r1tmp,1,r1tmp,1)
-         if (DECinfo%HACK) then
-            print *, "Alternative normalization with restrictive summation"
-            nrm2 = 0.0_realk
-            nrm4 = 0.0_realk
-            do i=1,no
-               do j=1,no
-                  do a=1,nv
-                     do b=1,nv
-                        ii = a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv
-                        fac = 1.0_realk
-                        !if ((i==j).and.(a==b)) fac = 0.5_realk
-                        if ( (a + (i-1)*nv) >= (b + (j-1)*nv) ) then
-                           nrm2 = nrm2 + fac*r2(ii)*l2(ii)
-                           nrm4 = nrm4 + fac*fac*r2(ii)*r2(ii)
-                        !else
-                        !   nrm2 = nrm2 + 0.5_realk*r2(ii)*l2(ii)
-                        !   nrm4 = nrm4 + 0.5_realk*r2(ii)*r2(ii)
-                        end if
-                     end do
-                  end do
-               end do
-            end do
-         else
-            ! normalize excitation vectors
-            ! ----------------------------
-            nrm2 = 0.5_realk*ddot(nv*no*nv*no,r2,1,l2,1)
-            nrm4 = 0.5_realk*ddot(nv*no*nv*no,r2,1,r2,1)
-            !nrm2 = ddot(nv*no*nv*no,r2,1,l2,1)
-            !nrm4 = ddot(nv*no*nv*no,r2,1,r2,1)
-         end if
+         nrm2 = 0.5_realk*ddot(nv*no*nv*no,r2,1,l2,1)
+         nrm4 = 0.5_realk*ddot(nv*no*nv*no,r2,1,r2,1)
 
          ! scaling for right vectors to satisfy:  R^T R = 1
          facr = 1.0e0_realk/( dsqrt(nrm3 + nrm4) ) 
@@ -2474,7 +2449,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
    logical, intent(in) :: right
 
    !> Local variables
-   real(realk), pointer :: VPQ(:)
+   real(realk), pointer :: VPQ(:), Calpha(:,:,:)
    integer :: myrank, nnodes
    integer :: nbatchx
    integer :: i,ii,jj
@@ -2511,6 +2486,10 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
    create_VPQ = .true.  ! on first call we calculate VPQ and get it back
    call mem_alloc(VPQ,nx*nx)
 
+
+   !call mem_alloc(Calpha,nx,nv,no)
+   !call get_batch_of_Calpha_MO(nb,nx,nv,no,xv,yo,Calpha,VPQ,create_VPQ,.false.,lsit)
+   !call mem_dealloc(Calpha)
 
    ! Get Bvo[Q,~a,~j]
    ! ----------------

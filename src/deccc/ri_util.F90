@@ -49,7 +49,7 @@ module ri_util_module
   private
   public :: Build_CalphaMO2,BuildnAuxMPIUsedRI,BuildnAuxMPIUsedRIinfo,&
        & Build_RobustERImatU, Build_RIMP2grad, BuilDUmatTmpRIF12,&
-       & Build_3CenterERI, Get_InverseCholeskyFactor
+       & Build_3CenterERI, Get_InverseCholeskyFactor, get_batch_of_Calpha_MO
 
 contains
 !This should be called by master and slaves, and be aware Calpha is allocated inside and shared among nodes! 
@@ -2920,6 +2920,85 @@ subroutine BuilDUmatTmpRIF12(Umat,nAux,UmatTmp,NBA,NBA2,AuxMPIstartMy,iAuxMPIext
      ENDIF
   ENDIF
 end subroutine BuilDUmatTmpRIF12
+
+!> purpose: This routine is a wrapper generate RI fitting coefficients in batches
+!           over the molecular orbital indices (full_aux | batch_MO, batch_MO)
+!           memory required: nx*dim1*dim2 + (nx/10)*(nb/4)*nb*2
+!> author:  Pablo Baudin
+!> date:    Jul. 2016
+subroutine get_batch_of_Calpha_MO(nb,nx,dim1,dim2,trans1,trans2,Calpha,VPQ,create_VPQ,bg,lsit)
+
+   implicit none
+
+   !> number of basis functions and auxiliary basis functions
+   integer, intent(in) :: nb, nx
+   !> MO dimensions
+   integer, intent(in) :: dim1, dim2
+   !> transformation matrices from AO to MO
+   real(realk), intent(in) :: trans1(nb,dim1), trans2(nb,dim2)
+   !> The decompositon matrix (P|Q)^(-1/2)
+   real(realk), intent(inout) :: VPQ(nx*nx)
+   !> should we calculate VPQ
+   logical, intent(in) :: create_VPQ
+   !> fitting coefficients (from RI)
+   real(realk), intent(inout) :: Calpha(nx,dim1,dim2)
+   !> using background buffer?
+   logical, intent(in) :: bg
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   !> local variables
+   integer(kind=long) :: nsize, maxelements
+   integer :: MetricOper, output
+   real(realk), pointer :: Int3C(:)
+   real(realk) :: free_mem, factor, mem
+   character :: intspec(5)
+
+   output = DECinfo%output
+
+   ! Set 3-center integrals specifications
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(4) = 'C' !Coulomb Operator
+   intspec(5) = 'C' !Coulomb Operator
+
+   nsize = int(nx*dim1*dim2,kind=long)
+   if (bg) then
+      call mem_pseudo_alloc(Int3C,nsize)
+   else
+      call mem_alloc(Int3C,nsize)
+   end if
+
+   ! calculate maxelements based on available memory
+   ! -----------------------------------------------
+   call get_currently_available_memory(free_mem)
+   factor = 0.7_realk
+   maxelements = nx*dim1*dim2
+   mem = maxelements*8.0e-9_realk ! in GB
+   do while (mem >= factor*free_mem) 
+      maxelements = maxelements - 1
+      mem = maxelements*8.0e-9_realk ! in GB
+   end do
+
+   call Build_3CenterERI(lsit,nx,dim1,dim2,output,trans1,nb,trans2,nb,&
+      & Int3C,intspec(1:4),bg,maxelements)
+
+   if (create_VPQ) then
+      call GetOperatorFromCharacter(MetricOper,intspec(5),lsit%Setting)
+      call II_get_RI_AlphaBeta_2centerInt(output,output,VPQ,lsit%setting,nx,MetricOper)
+
+      !Cholesky decomposition
+      call Get_InverseCholeskyFactor(nx,VPQ,output)
+   end if
+
+   !apply (A|B)^(-1/2) or equivalent
+   call dgemm('n','n',nx,dim1*dim2,nx,1.0E0_realk,VPQ,nx,Int3C,nx,0.0E0_realk,Calpha,nx)
+
+   call mem_dealloc(Int3C)
+
+end subroutine get_batch_of_Calpha_MO
+
 
 !> \brief Builds the MO transformed 3 center integral (Paux| a i)
 !> This is a non MPI code so that is can be called by slaves and master independently
