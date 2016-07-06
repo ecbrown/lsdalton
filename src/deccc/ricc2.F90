@@ -1614,7 +1614,6 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    real(realk) :: dtw, ttot
    character(80) :: tlabel
    integer :: funit
-<<<<<<< HEAD
 
 
    nx = lsit%input%molecule%nbastAUX
