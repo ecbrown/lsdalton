@@ -76,7 +76,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
    !  ---------------
    !
    !> 3-center integral array
-   real(realk), pointer :: Boo(:), Bvo(:), Bov(:), r2(:), l2(:)
+   real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:), r2(:), l2(:)
    real(realk), pointer :: Bbar1(:), Bbar2(:), Bmod1(:), Bmod2(:)
    integer :: nx, nm, nbx
 
@@ -338,7 +338,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    !  ---------------
    !
    !> 3-center integral array
-   real(realk), pointer :: Boo(:), Bvo(:), Bov(:)
+   real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
    integer :: nx, nm, nbx
 
    ! MPI stuff
@@ -639,7 +639,7 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    !  ---------------
    !
    !> 3-center integral array
-   real(realk), pointer :: Boo(:), Bvo(:), Bov(:)
+   real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
    real(realk), pointer :: Bbar1(:), Bbar2(:)
    integer :: nx, nm, nbx
 
@@ -977,7 +977,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    !  ---------------
    !
    !> 3-center integral array
-   real(realk), pointer :: Boo(:), Bvo(:), Bov(:)
+   real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
    real(realk), pointer :: Bbar1(:), Bbar2(:)
    integer :: nx, nm, nbx
 
@@ -1310,7 +1310,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    !  ---------------
    !
    !> 3-center integral array
-   real(realk), pointer :: Bxa(:), Boo(:), Bvo(:), Bov(:), VPQ(:)
+   real(realk), pointer :: Bxa(:), Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:), VPQ(:)
    integer :: nx, nm, nbx
 
    ! Other stuff
@@ -1566,7 +1566,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    !  ---------------
    !
    !> 3-center integral array
-   real(realk), pointer :: Bxa(:), Boo(:), Bvo(:), Bov(:), VPQ(:)
+   real(realk), pointer :: Bxa(:), Boo(:,:,:), Bov(:,:,:), VPQ(:)
    integer :: nx, nm, nbx
 
    ! Other stuff
@@ -2216,7 +2216,7 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv
 
    !> local variables
    real(realk), pointer :: xbo(:,:), ybv(:,:)
-   real(realk), pointer :: Boo(:), Bvo(:), Bov(:), Bbar1(:), Bbar2(:)
+   real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:), Bbar1(:), Bbar2(:)
    real(realk), pointer :: t1tmp(:,:), b1tmp(:,:), tfov(:,:), interQ(:)
    real(realk), pointer :: w1(:), w2(:), t2(:), b2(:)
    real(realk) :: fac, norm
@@ -2352,7 +2352,7 @@ subroutine dec_get_ricc2_doubles(nb,no,nv,iajb,t2,eocc,evir,Co,Cv,xv,yo,lsit)
    type(lsitem), intent(inout) :: lsit
 
    !> local variables
-   real(realk), pointer :: Boo(:), Bvo(:), Bov(:)
+   real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
    real(realk), pointer :: w1(:,:,:,:), w2(:,:,:,:)
    integer :: nx, nbx, nm, i ,a, j, b, ii
 
@@ -2436,7 +2436,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
    ! Batch dimension of Boo and Bvo on auxiliary set (output)
    integer, intent(inout) :: nbx
    !> three center integrals (allocated inside the routine)
-   real(realk), pointer, intent(inout) :: Boo(:), Bvo(:), Bov(:)
+   real(realk), pointer, intent(inout) :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
    !> transformation matrices for t1-transformed integrals
    real(realk), intent(in) :: xv(nb,nv), yo(nb,no)
    !> canonical MO coefficients
@@ -2486,35 +2486,26 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
    create_VPQ = .true.  ! on first call we calculate VPQ and get it back
    call mem_alloc(VPQ,nx*nx)
 
-
-   !call mem_alloc(Calpha,nx,nv,no)
-   !call get_batch_of_Calpha_MO(nb,nx,nv,no,xv,yo,Calpha,VPQ,create_VPQ,.false.,lsit)
-   !call mem_dealloc(Calpha)
-
    ! Get Bvo[Q,~a,~j]
    ! ----------------
-   call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
-      & slaves,xv,nv,yo,no,myrank,nnodes,Bvo,nbx,VPQ, &
-      & create_VPQ,intspec,.false.,TENSORTILING3C)
+   call mem_alloc(Bvo,nx,nv,no)
+   call get_batch_of_Calpha_MO(nb,nx,nv,no,xv,yo,Bvo,VPQ,create_VPQ,.false.,lsit)
    create_VPQ = .false. ! VPQ has been calculated
+   nbx = nx
 
-
+   call mem_alloc(Boo,nx,no,no)
    if (right) then
       ! for right transformation
 
       ! Get Boo[Q,i,~j] ordered as Boo[Q,~j,i]
       ! --------------------------------------
-      call build_CalphaMO2(lsit,.true.,nb,nb,nx,DECinfo%output,.false., &
-         & .false.,yo,no,co,no,myrank,nnodes,Boo,nbatchx,VPQ, &
-         & create_VPQ,intspec,.false.,TENSORTILING3C)
+      call get_batch_of_Calpha_MO(nb,nx,no,no,yo,co,Boo,VPQ,create_VPQ,.false.,lsit)
    else
       ! for left transformation (reversed)
 
       ! Get Boo[Q,i,~j] in that (canonical) order
       ! -----------------------------------------
-      call build_CalphaMO2(lsit,.true.,nb,nb,nx,DECinfo%output,.false., &
-         & .false.,Co,no,yo,no,myrank,nnodes,Boo,nbatchx,VPQ, &
-         & create_VPQ,intspec,.false.,TENSORTILING3C)
+      call get_batch_of_Calpha_MO(nb,nx,no,no,co,yo,Boo,VPQ,create_VPQ,.false.,lsit)
    end if
 
 
@@ -2528,9 +2519,11 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
    if (first) then 
 
       ! calculate integral
-      call build_CalphaMO2(lsit,.true.,nb,nb,nx,DECinfo%output,.false., &
-         & .false.,Co,no,Cv,nv,myrank,nnodes,Bov,nbatchx,VPQ, &
-         & create_VPQ,intspec,.false.,TENSORTILING3C)
+      call mem_alloc(Bov,nx,no,nv)
+      call get_batch_of_Calpha_MO(nb,nx,no,nv,co,cv,Bov,VPQ,create_VPQ,.false.,lsit)
+      !call build_CalphaMO2(lsit,.true.,nb,nb,nx,DECinfo%output,.false., &
+      !   & .false.,Co,no,Cv,nv,myrank,nnodes,Bov,nbatchx,VPQ, &
+      !   & create_VPQ,intspec,.false.,TENSORTILING3C)
 
       ! store on disk
       call lsopen(funit,filename,'unknown','unformatted')
@@ -2545,7 +2538,7 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
       end if
 
       ! read integral from disk
-      call mem_alloc(Bov,nx*no*nv,'RI-CC2: Bov')
+      call mem_alloc(Bov,nx,no,nv,'RI-CC2: Bov')
       call lsopen(funit,filename,'unknown','unformatted')
       read(funit) Bov
       call lsclose(funit,'KEEP')
@@ -2804,7 +2797,7 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,w1,Eab,Eij,Yinter,
    !> Y intermediates from t2
    type(tensor), intent(in) :: Yinter
    !> Bov 3 center integral
-   real(realk), intent(in) :: Bov(nx*no*nv)
+   real(realk), intent(in) :: Bov(nx,no,nv)
 
    !> local variables
    integer :: funit
@@ -2879,7 +2872,7 @@ subroutine get_x1trans_mo_fock(nx,nb,no,nv,x1,interQ,Bov,fov,w1,w2)
    !> intermediates
    real(realk), intent(inout) :: interQ(nx)
    !> 3-center MO integral (occupied, virtual)
-   real(realk), intent(in) :: Bov(nx*no*nv)
+   real(realk), intent(in) :: Bov(nx,no,nv)
    !> T1/B1 transformed fock matrix
    real(realk), intent(inout) :: fov(no,nv)
    !> working arrays
@@ -2928,7 +2921,7 @@ subroutine get_sigmaI_left(nx,nb,no,nv,Cinter,interQ,Bov,sigma1,w1,w2)
    !> intermediates
    real(realk), intent(inout) :: interQ(nx)
    !> 3-center MO integral (occupied, virtual)
-   real(realk), intent(in) :: Bov(nx*no*nv)
+   real(realk), intent(in) :: Bov(nx,no,nv)
    !> linear-transformed vector
    type(tensor), intent(inout) :: sigma1
    !> working arrays
@@ -3000,7 +2993,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
    !> orbital dimentions
    integer, intent(in) :: nx, nb, no, nv, nbx, bdim
    !> 3-center MO integral (virtual, occupied)
-   real(realk), intent(in) :: Bvo(nbx*nv*no)
+   real(realk), intent(in) :: Bvo(nbx,nv,no)
    !> T1/B1 transformed fock matrix
    real(realk), intent(in) :: fov(no,nv)
    !> orbital energies
@@ -3019,7 +3012,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,nbx,bdim,Bvo,fov,eocc,evir,
    !> singles amplitudes (transition)
    real(realk), intent(in), optional :: b1(no,nv)
    !> 3-center MO integral (virtual, occupied)
-   real(realk), intent(in), optional :: Bov(nx*no*nv)
+   real(realk), intent(in), optional :: Bov(nx,no,nv)
    real(realk), intent(in), optional :: Bbar1(nx*nv*no)
    real(realk), intent(in), optional :: Bbar2(nx*nv*no)
    !> Y intermediates (outputs)
@@ -3174,7 +3167,7 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,e
    !> orbital dimentions
    integer, intent(in) :: nx, nb, no, nv, nbx, bd, bsta
    !> 3-center MO integral (virtual, occupied)
-   real(realk), intent(in) :: Bvo(nbx*nv*no)
+   real(realk), intent(in) :: Bvo(nx,nv,no)
    !> T1/B1 transformed fock matrix
    real(realk), intent(in) :: fov(no,nv)
    !> orbital energies
@@ -3193,7 +3186,7 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,e
    !> singles amplitudes (transition)
    real(realk), intent(in), optional :: b1(no,nv)
    !> 3-center MO integral (virtual, occupied)
-   real(realk), intent(in), optional :: Bov(nx*no*nv)
+   real(realk), intent(in), optional :: Bov(nx,no,nv)
    real(realk), intent(in), optional :: Bbar1(nx*nv*no)
    real(realk), intent(in), optional :: Bbar2(nx*nv*no)
    !> guess excitation energy
@@ -3221,28 +3214,28 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,e
       pos1 = 1+(bsta-1)*nbx*nv
       !
       ! w1[a,I;b,j] <= Bvo[Q;a,I]^T Bvo[Q;b,j]
-      call dgemm('t','n',nv*bd,nv*no,nbx,1.0e0_realk,Bvo(pos1),nbx,Bvo,nbx,0.0e0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nbx,1.0e0_realk,Bvo(1,1,bsta),nbx,Bvo,nbx,0.0e0_realk,w1,nv*bd)
 
    case(4)
       ! Calculate B1-transformed integrals for B2 vector (right-transfo)
       pos1 = 1+(bsta-1)*nx*nv
       call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bbar1(pos1),nx,Bvo,nx,0.0e0_realk,w1,nv*bd)
       call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bbar2(pos1),nx,Bvo,nx,1.0e0_realk,w1,nv*bd)
-      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(pos1),nx,Bbar1,nx,1.0e0_realk,w1,nv*bd)
-      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(pos1),nx,Bbar2,nx,1.0e0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(1,1,bsta),nx,Bbar1,nx,1.0e0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(1,1,bsta),nx,Bbar2,nx,1.0e0_realk,w1,nv*bd)
 
    case(5)
       ! Calculate B1-transformed integrals for B2 vector (left-transfo)
       call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bbar1(bsta),nx,Bov,nx,0.0e0_realk,w1,bd*nv)
       call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bbar2(bsta),nx,Bov,nx,1.0e0_realk,w1,bd*nv)
-      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(bsta),nx,Bbar1,nx,1.0e0_realk,w1,bd*nv)
-      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(bsta),nx,Bbar2,nx,1.0e0_realk,w1,bd*nv)
+      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(1,bsta,1),nx,Bbar1,nx,1.0e0_realk,w1,bd*nv)
+      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(1,bsta,1),nx,Bbar2,nx,1.0e0_realk,w1,bd*nv)
 
    case(6)
       ! Get integral g_iajb = sum_Q B^Q_ia B^Q_jb for ground state multipliers
       !
-      ! w1[I,a;j,b] <= Bvo[Q;I,a]^T Bvo[Q;j,b]
-      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(bsta),nx,Bov,nbx,0.0e0_realk,w1,bd*nv)
+      ! w1[I,a;j,b] <= Bov[Q;I,a]^T Bov[Q;j,b]
+      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(1,bsta,1),nx,Bov,nbx,0.0e0_realk,w1,bd*nv)
 
    case default
       call lsquit("get_batched_doubles_amplitudes: wrong job input",DECinfo%output)
@@ -3312,8 +3305,8 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,e
                      pos1 = p + (i+bsta-2)*nx + (a-1)*nx*no
                      pos2 = p + (j-1)*nx + (b-1)*nx*no
                      ec1 = ec1 + (2.0E0_realk*t1(i+bsta-1,a)*t1(j,b) - &
-                        & t1(i+bsta-1,b)*t1(j,a))*Bov(pos1)*Bov(pos2)
-                     ec2 = ec2 + w2(ii)*Bov(pos1)*Bov(pos2)
+                        & t1(i+bsta-1,b)*t1(j,a))*Bov(p,i+bsta-1,a)*Bov(p,j,b)
+                     ec2 = ec2 + w2(ii)*Bov(p,i+bsta-1,a)*Bov(p,j,b)
                   end do
                end if
 
@@ -3351,7 +3344,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
    !> transformation matrices
    real(realk), intent(in) :: yo(nb,no), Cv(nb,nv), xv(nb,nv)
    !> 3-center MO integrals
-   real(realk), intent(in) :: Boo(nx*no*no)
+   real(realk), intent(in) :: Boo(nx,no,no)
    !> I intermediates (B*x)
    real(realk), intent(in) :: interQ(nx)
    !> Y intermediates

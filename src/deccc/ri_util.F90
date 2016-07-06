@@ -2974,12 +2974,13 @@ subroutine get_batch_of_Calpha_MO(nb,nx,dim1,dim2,trans1,trans2,Calpha,VPQ,creat
    ! -----------------------------------------------
    call get_currently_available_memory(free_mem)
    factor = 0.7_realk
-   maxelements = nx*dim1*dim2
+   maxelements = nx*nb*nb
    mem = maxelements*8.0e-9_realk ! in GB
    do while (mem >= factor*free_mem) 
       maxelements = maxelements - 1
       mem = maxelements*8.0e-9_realk ! in GB
    end do
+
 
    call Build_3CenterERI(lsit,nx,dim1,dim2,output,trans1,nb,trans2,nb,&
       & Int3C,intspec(1:4),bg,maxelements)
