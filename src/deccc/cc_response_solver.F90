@@ -102,10 +102,8 @@ contains
       end select
 
 
-      ! Tensor types to use for singles and doubles
-      if (use_t1) then
-         type1=tensor_get_type(t1)
-      end if
+      ! Tensor type for singles
+      type1=TT_DenseReplicatedTensor
 
       if(use_doubles) then
          type2=tensor_get_type(t2)
@@ -241,7 +239,7 @@ contains
       use_singles = DECinfo%use_singles
 
       ! Tensor types to use for singles and doubles
-      if (use_t1) type1=tensor_get_type(t1)
+      type1=TT_DenseReplicatedTensor
       if(use_doubles) then
          type2=tensor_get_type(t2)
          os = tensor_get_tdim_idx(t2,4)

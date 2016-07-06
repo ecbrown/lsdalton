@@ -67,13 +67,13 @@ contains
     type(fullmolecule) :: Molecule
     !SCF gradient norm
     real(realk) :: gradnorm
+    integer :: i,j,k
 
     print *, 'Hartree-Fock info comes directly from HF calculation...'
 
-
     ! Get informations about full molecule
     ! ************************************
-    call molecule_init_from_inputs(Molecule,mylsitem,F,C,D)
+    call molecule_init_from_inputs(Molecule,mylsitem,config,F,C,D)
 
     ! Fock, overlap, and MO coefficient matrices are now stored
     ! in Molecule, and there is no reason to store them twice.
@@ -90,7 +90,7 @@ contains
 
     ! Restore input matrices
     call molecule_copyback_FC_matrices(mylsitem,Molecule,F,C)
-
+    
     ! Delete molecule structure
     call molecule_finalize(molecule,.true.)
 
@@ -136,7 +136,7 @@ contains
     call dec_get_density_matrix_from_file(Molecule%nbasis,D)
     
     ! Get informations about full molecule by reading from file
-    call molecule_init_from_files(molecule,mylsitem,D)
+    call molecule_init_from_files(molecule,mylsitem,config,D)
  
     !> F12
     !call molecule_init_f12(molecule,mylsitem,D)
@@ -183,12 +183,23 @@ contains
     integer, dimension(8) :: values
     real(realk) :: tcpu1, twall1, tcpu2, twall2, EHF,Ecorr,Eerr,ES2
     real(realk) :: molgrad(3,Molecule%natoms)  
-
+    integer :: funit 
+     
 
     call LSTIMER('START',tcpu1,twall1,DECinfo%output)    
 
     ! Set DEC memory
     call get_memory_for_dec_calculation()
+
+    ! Perform SNOOP calculation and skip DEC calculation
+    ! (at some point SNOOP and DEC might be merged)
+    if(DECinfo%SNOOP) then
+       write(DECinfo%output,'(4X,A)') '***********************************************************'
+       write(DECinfo%output,'(4X,A)') '      Performing SNOOP interaction energy calculation...'
+       write(DECinfo%output,'(4X,A)') '***********************************************************'
+       call snoop_driver(mylsitem,config,Molecule,D)
+       return
+    end if
 
        ! =============================================================
        ! Main program 
@@ -222,18 +233,7 @@ contains
        call NaturalLinearScalingF12Terms(Molecule,MyLsitem,D)
     endif
 
-
-    ! Perform SNOOP calculation and skip DEC calculation
-    ! (at some point SNOOP and DEC might be merged)
-    if(DECinfo%SNOOP) then
-       write(DECinfo%output,'(4X,A)') '***********************************************************'
-       write(DECinfo%output,'(4X,A)') '      Performing SNOOP interaction energy calculation...'
-       write(DECinfo%output,'(4X,A)') '***********************************************************'
-       call snoop_driver(mylsitem,config,Molecule,D)
-       return
-    end if
-
-    ! Sanity check: LCM orbitals span the same space as canonical orbitals 
+   ! Sanity check: LCM orbitals span the same space as canonical orbitals 
     if(DECinfo%check_lcm_orbitals) then
        call check_lcm_against_canonical(molecule,MyLsitem)
        return
@@ -247,10 +247,9 @@ contains
        call check_Occupied_SubSystemLocality(molecule,MyLsitem)
     endif
 
-    
     if(DECinfo%full_molecular_cc) then
        ! -- Call full molecular CC
-       call full_driver(molecule,mylsitem,D,EHF,Ecorr)
+       call full_driver(molecule,mylsitem,config,D,EHF,Ecorr)
        ! --
     else
        ! -- Initialize DEC driver for energy calculation
@@ -313,11 +312,13 @@ contains
   !> Intended to be used for MP2 geometry optimizations.
   !> \author Kasper Kristensen
   !> \date November 2011
-  subroutine get_mp2gradient_and_energy_from_inputs(MyLsitem,F,D,C,natoms,MP2gradient,EMP2,Eerr)
+  subroutine get_mp2gradient_and_energy_from_inputs(MyLsitem,config,F,D,C,natoms,MP2gradient,EMP2,Eerr)
 
     implicit none
     !> LSitem structure
     type(lsitem), intent(inout) :: mylsitem
+    !> Config info
+    type(configItem),intent(inout)  :: config
     !> Fock matrix 
     type(matrix),intent(inout) :: F
     !> HF density matrix 
@@ -351,7 +352,7 @@ contains
 
     ! Get informations about full molecule
     ! ************************************
-    call molecule_init_from_inputs(Molecule,mylsitem,F,C,D)
+    call molecule_init_from_inputs(Molecule,mylsitem,config,F,C,D)
 
     ! No reason to save F and C twice. Delete the ones in matrix format and reset at the end
     call mat_free(F)
@@ -388,11 +389,13 @@ contains
   !> as is done in a "conventional" DEC calculation which uses the dec_main_prog subroutine.
   !> \author Kasper Kristensen
   !> \date November 2011
-  subroutine get_total_CCenergy_from_inputs(MyLsitem,F,D,C,ECC,Eerr)
+  subroutine get_total_CCenergy_from_inputs(MyLsitem,config,F,D,C,ECC,Eerr)
 
     implicit none
     !> LSitem structure
     type(lsitem), intent(inout) :: mylsitem
+    !> Config info
+    type(configItem),intent(inout)  :: config
     !> Fock matrix 
     type(matrix),intent(inout) :: F
     !> HF density matrix 
@@ -424,7 +427,7 @@ contains
 
     ! Get informations about full molecule
     ! ************************************
-    call molecule_init_from_inputs(Molecule,mylsitem,F,C,D)
+    call molecule_init_from_inputs(Molecule,mylsitem,config,F,C,D)
 
     ! No reason to save F and C twice. Delete the ones in matrix format and reset at the end
     call mat_free(F)
@@ -434,7 +437,7 @@ contains
     if(DECinfo%full_molecular_cc) then
        ! -- Call full molecular CC
        write(DECinfo%output,'(/,4X,a,/)') 'Full molecular calculation is carried out ...'
-       call full_driver(molecule,mylsitem,D,EHF,Ecorr)
+       call full_driver(molecule,mylsitem,config,D,EHF,Ecorr)
        ! --
     else
        ! -- Initialize DEC driver for energy calculation
@@ -560,7 +563,7 @@ contains
 
      ! Initialization
      ! --------------
-     call lofex_init_molecule(molecule,lsit,read_hf_files,D,F)
+     call lofex_init_molecule(molecule,config,lsit,read_hf_files,D,F)
 
      nc = molecule%ncore
      no = molecule%nocc
@@ -600,8 +603,8 @@ contains
 
 
            ! MO Fock matrix and MO coef in molecule structure
-           call molecule_generate_basis(molecule,NTLMO%elms)
-           call molecule_mo_fock(molecule)
+           call molecule_generate_basis(molecule,config,NTLMO%elms)
+           call molecule_mo_fock(molecule,config)
 
            ! Get absolute overlap matrix for space selection
            call molecule_init_abs_overlap(molecule,lsit)

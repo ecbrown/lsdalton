@@ -4305,9 +4305,10 @@ contains
        Co => null()
        Cv => null()
 
-       p => tensor_get_data_ptr(MyMolecule%fock)
-       fock(1:nbasis,1:nbasis) => p
-
+       if(.not. DECinfo%noaofock) then
+          p => tensor_get_data_ptr(MyMolecule%fock)
+          fock(1:nbasis,1:nbasis) => p
+       endif
     endif
 
 

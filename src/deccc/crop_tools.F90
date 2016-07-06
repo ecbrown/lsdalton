@@ -27,6 +27,7 @@ module crop_tools_module
    interface get_mp2_energy
       module procedure get_mp2_energy_arrold
       module procedure get_mp2_energy_arrnew
+      module procedure get_mp2_energy_arrnew_pref
    end interface
 
    integer,parameter :: SOLVE_AMPLITUDES      = 1
@@ -355,6 +356,63 @@ module crop_tools_module
 
    end function get_mp2_energy_arrnew
 
+   !> \brief Coupled-cluster correlation energy
+   !> \author Dmytro Bykov
+   !> \return Full molecular CC correlation energy
+   !> \param t2 Double amplitudes
+   !> \param gmo Two-electron integrals
+   !> \param pref - prefactor 
+   function get_mp2_energy_arrnew_pref(t2,gmo,pref) result(ecorr)
+
+      implicit none
+      type(tensor), intent(in) :: t2
+      type(tensor), intent(inout) :: gmo
+      integer :: tdim1,tdim2,tdim3,tdim4
+      real(realk) :: ecorr,ecorr_d,pref
+      integer :: a,i,b,j
+      real(realk), pointer :: t2s(:), gms(:)
+      real(realk), pointer :: t2q(:,:,:,:), gmq(:,:,:,:)
+
+      ecorr = 0.0E0_realk
+      ecorr_d = 0.0E0_realk
+
+      if(tensor_is_Dense(t2).and.tensor_is_Dense(gmo))then
+
+         !amplitudes tensor dimensions
+         tdim1 = tensor_get_dims_idx(t2,1)
+         tdim2 = tensor_get_dims_idx(t2,2)
+         tdim3 = tensor_get_dims_idx(t2,3)
+         tdim4 = tensor_get_dims_idx(t2,4)
+
+         t2s => tensor_get_data_ptr(t2)
+         gms => tensor_get_data_ptr(gmo)
+
+         t2q(1:tdim1,1:tdim2,1:tdim3,1:tdim4) => t2s
+         gmq(1:tdim1,1:tdim2,1:tdim3,1:tdim4) => gms
+
+         !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) PRIVATE(i,a,j,b) SHARED(tdim2,&
+         !$OMP tdim1,tdim4,tdim3,t2q,gmq,pref) REDUCTION(+:ecorr_d)
+         do b=1,tdim1
+            do j=1,tdim2
+               do a=1,tdim3
+                  do i=1,tdim4
+                     ecorr_d = ecorr_d + pref*t2q(b,j,a,i)*gmq(b,j,a,i)
+                  end do
+               end do
+            end do
+         end do
+         !$OMP END PARALLEL DO
+
+         ecorr = ecorr_d
+
+      else if(tensor_is_TiledDistributed(t2).and.tensor_is_TiledDistributed(gmo))then
+
+         ecorr=get_cc_energy_parallel(t2,gmo,pref=pref)
+
+      endif
+
+
+   end function get_mp2_energy_arrnew_pref
    
    !> \brief Get antisymmetrized double amplitudes
    !> \return Array4 structure with antisymmetrized double amplitudes

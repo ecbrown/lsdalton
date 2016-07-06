@@ -616,7 +616,8 @@ contains
     integer                    :: ndim,nb_prev,ibx,i,howmany
 !RESTART variables:
     logical                    :: fileexists,OnMaster
-    integer                    :: j, k, lurestart
+    integer                    :: j, lurestart
+    integer(kind=long)         :: klong
     real(realk)                :: eival
     OnMaster = .TRUE.
     ndim = S%nrow
@@ -655,7 +656,7 @@ contains
        CALL LSOPEN(lurestart,'scf_rsp_eigenvecs_ao.restart','old','UNFORMATTED')
        rewind(lurestart)
        do i = 1, molcfg%solver%rsp_restart_nexci
-          read(lurestart) k, eival
+          read(lurestart) klong, eival
           call mat_read_from_disk(lurestart,Bvec_tmp(i),OnMaster)
        enddo
        print*,'REMOVE solutions to disk for restart molcfg%solver%rsp_restart_exci'

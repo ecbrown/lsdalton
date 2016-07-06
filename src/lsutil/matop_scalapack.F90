@@ -104,6 +104,7 @@ module matrix_operations_scalapack
   integer,parameter  :: Job_section = 59
   integer,parameter  :: Job_dgesvd = 60
   integer,parameter  :: Job_insert_section = 61
+  integer,parameter  :: Job_sparsity = 62
   Type(Grid) :: SLGrid
   
   Type(Matrix) :: darray(500)
@@ -160,7 +161,9 @@ module matrix_operations_scalapack
        & scalapack_nlocal_blocks, scalapack_local_blocks, Job_swaprow, &
        & mat_scalapack_swaprow, Job_dgemm, mat_scalapack_dgemm, Job_section,&
        & mat_scalapack_section,Job_dgesvd,mat_scalapack_dgesvd, Job_insert_section,&
-       & mat_scalapack_insert_section, mat_scalapack_dgesvd_aux
+       & mat_scalapack_insert_section, mat_scalapack_dgesvd_aux, Job_sparsity,&
+       & mat_scalapack_report_sparsity
+
   contains
     SUBROUTINE DARRAY_NULLIFY
       IMPLICIT NONE
@@ -2265,7 +2268,31 @@ module matrix_operations_scalapack
 #endif
    end subroutine mat_scalapack_print_global
 
-  !> \brief See mat_daxpy in mat-operations.f90
+  !> \brief See mat_report_sparsity in mat-operations.f90
+  subroutine mat_scalapack_report_sparsity(A,sparsity)
+     implicit none
+     type(Matrix) :: A
+     real(realk)  :: sparsity
+     !
+#ifdef VAR_SCALAPACK
+     real(realk)  :: nnz
+     INTEGER      :: DESC_A(9)
+     integer      :: i,j
+     CALL PDM_SYNC(Job_sparsity,A)
+     CALL PDM_DSCINIT(DESC_A,A)
+     nnz=0E0_realk
+     do j=1,A%localncol
+        do i=1,A%localnrow
+           if (abs(A%p(i,j)).gt. 1E-9_realk) nnz = nnz+1.0E0_realk
+        enddo
+     enddo
+     CALL lsmpi_reduction(nnz,infpar%master,scalapack_comm)
+     !reduction
+     sparsity = nnz/(A%ncol*A%nrow)
+#endif
+   end subroutine mat_scalapack_report_sparsity
+
+  !> \brief See mat_add in mat-operations.f90
   subroutine mat_scalapack_add(alpha, a, beta, b, c)
      implicit none
      TYPE(Matrix), intent(IN) :: a, b
@@ -3913,7 +3940,7 @@ module matrix_operations_scalapack
    integer :: fullrow,fullcol,insertrow,insertcol,nsize,fulldim1,fulldim2,ieig
    logical :: Communicationnodes(0:infpar%nodtot-1),debug,gcbasis
    real(realk),pointer :: Afullblock(:,:)   
-   real(realk) :: eival,beta,alpha
+   real(realk) :: eival,beta,alpha,nnz
    type(lsmatrix) :: Abuffer(0:0)
    integer,pointer :: address_on_grid(:,:)
    integer :: m,n,k
@@ -3994,6 +4021,15 @@ module matrix_operations_scalapack
       CALL PDM_DSCINIT(DESC_B,B)
       CALL PDLACPY('All',A%nrow,A%ncol,A%p,1,1,DESC_A,&
                      &B%p,1,1,DESC_B)
+   CASE(Job_sparsity)
+      CALL PDM_DSCINIT(DESC_A,A)
+      nnz=0E0_realk
+      do j=1,A%localncol
+         do i=1,A%localnrow
+            if (abs(A%p(i,j)).gt. 1E-9_realk) nnz = nnz+1.0E0_realk
+         enddo
+      enddo
+      CALL lsmpi_reduction(nnz,infpar%master,scalapack_comm)
    CASE(Job_trans)
       CALL PDM_DSCINIT(DESC_A,A)
       CALL PDM_DSCINIT(DESC_B,B)

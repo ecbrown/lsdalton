@@ -782,7 +782,11 @@ contains
           Ecorr = energies(FRAGMODEL_OCCCCSD)
        ENDIF
        if(DECinfo%F12) then
-          Ecorr = Ecorr + energies(FRAGMODEL_CCSDf12)
+          if(DECinfo%RIF12) then
+             Ecorr = Ecorr + energies(FRAGMODEL_RICCSDf12)
+          else
+             Ecorr = Ecorr + energies(FRAGMODEL_CCSDf12)
+          endif
        endif
     case(MODEL_CCSDpT)
        ! CCSD(T), use occ energy - of course include both CCSD and (T) contributions
