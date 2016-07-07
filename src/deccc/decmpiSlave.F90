@@ -133,6 +133,8 @@ subroutine dec_lsmpi_slave(comm)
 
       case(CCSD_MULT_PAR)
          call get_ccsd_multipliers_parallel_slave
+      case(FULL_CANONICAL_UNREST_MP2)
+         call full_canon_unrest_mp2_slave
 
 #ifdef VAR_SCALAPACK
       case(GRIDINIT);

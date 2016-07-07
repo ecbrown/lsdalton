@@ -24,6 +24,13 @@ real(c_double)               :: pcm_energy = 0.0_dp
 ! A counter for the number of SCF iterations
 integer(kind=regint_k), save :: scf_iteration_counter = 1
 
+character(1)  :: mep_tot(7) = (/'T','o','t','M','E','P',char(0)/)
+character(1)  :: asc_tot(7) = (/'T','o','t','A','S','C',char(0)/)
+character(1)  :: mep_nuc(7) = (/'N','u','c','M','E','P',char(0)/)
+character(1)  :: asc_nuc(7) = (/'N','u','c','A','S','C',char(0)/)
+character(1)  :: mep_ele(7) = (/'E','l','e','M','E','P',char(0)/)
+character(1)  :: asc_ele(7) = (/'E','l','e','A','S','C',char(0)/)
+
 contains
 
 !> \brief driver for PCM contributions in SCF
@@ -42,13 +49,10 @@ subroutine pcm_scf_driver(density_matrix, fock_matrix, pol_ene)
    type(matrix),   intent(inout) :: fock_matrix
    real(c_double), intent(inout) :: pol_ene
 
-   character(7) :: mep_name, asc_name
    real(c_double), allocatable :: asc(:)
    real(kind=dp) :: ts_mep, te_mep, ts_pol, te_pol
    real(kind=dp) :: ts_fock, te_fock
 
-   mep_name = 'TotMEP'//c_null_char
-   asc_name = 'TotASC'//c_null_char
    ! Compute MEP and ASC
    call lstimer('START ', ts_mep, te_mep, pcm_global%global_print_unit)
    call compute_mep_asc(density_matrix)
@@ -57,7 +61,7 @@ subroutine pcm_scf_driver(density_matrix, fock_matrix, pol_ene)
    ! pcm_energy is the polarization energy:
    ! U_pol = 0.5 * (U_NN + U_Ne + U_eN + U_ee)
    call lstimer('START ', ts_pol, te_pol, pcm_global%global_print_unit)
-   pol_ene = pcmsolver_compute_polarization_energy(context_, mep_name, asc_name)
+   pol_ene = pcmsolver_compute_polarization_energy(context_, mep_tot, asc_tot)
    call lstimer('PolEne', ts_pol, te_pol, pcm_global%global_print_unit)
 
    ! Now make the value of the polarization energy known throughout the module
@@ -66,7 +70,7 @@ subroutine pcm_scf_driver(density_matrix, fock_matrix, pol_ene)
    call lstimer('START ', ts_fock, te_fock, pcm_global%global_print_unit)
    allocate(asc(pcm_global%nr_points))
    asc = 0.0_dp
-   call pcmsolver_get_surface_function(context_, pcm_global%nr_points, asc, asc_name)
+   call pcmsolver_get_surface_function(context_, pcm_global%nr_points, asc, asc_tot)
    call II_get_ep_ab(pcm_global%global_print_unit, &
                      pcm_global%global_error_unit, &
                      pcm_global%integral_settings, &
@@ -112,13 +116,11 @@ subroutine compute_mep_asc(density_matrix)
    real(c_double), allocatable :: asc(:)
    real(c_double), allocatable :: nuc_pot(:), nuc_pol_chg(:)
    real(c_double), allocatable :: ele_pot(:), ele_pol_chg(:)
-   character(7)                :: potName, chgName
-   character(7)                :: potName1, chgName1, potName2, chgName2
-   integer(kind=regint_k)                     :: i, irrep
-   real(kind=dp) :: ts_meptot, te_meptot, ts_asctot, te_asctot
-   real(kind=dp) :: ts_mepele, te_mepele, ts_ascele, te_ascele
-   real(kind=dp) :: ts_mepnuc, te_mepnuc, ts_ascnuc, te_ascnuc
-   real(kind=dp) :: tot_nuc_chg, tot_ele_chg, tot_chg
+   integer(4) :: i, irrep
+   real(8) :: ts_meptot, te_meptot, ts_asctot, te_asctot
+   real(8) :: ts_mepele, te_mepele, ts_ascele, te_ascele
+   real(8) :: ts_mepnuc, te_mepnuc, ts_ascnuc, te_ascnuc
+   real(8) :: tot_nuc_chg, tot_ele_chg, tot_chg
 
    allocate(mep(pcm_global%nr_points))
    mep = 0.0_dp
@@ -127,8 +129,6 @@ subroutine compute_mep_asc(density_matrix)
    ! The totally symmetric irrep
    irrep = 0
 
-   potName = 'TotMEP'//char(0)
-   chgName = 'TotASC'//char(0)
    SeparateMEPandASC: if (.not.(pcm_cfg%separate)) then
       write(pcm_global%global_print_unit, *) ' * Start calculation of MEP'
       call lstimer('START ', ts_meptot, te_meptot, pcm_global%global_print_unit)
@@ -141,11 +141,11 @@ subroutine compute_mep_asc(density_matrix)
       write(pcm_global%global_print_unit, *) ' * Start calculation of ASC'
       call lstimer('START ', ts_asctot, te_asctot, pcm_global%global_print_unit)
       ! Set a cavity surface function with the MEP
-      call pcmsolver_set_surface_function(context_, pcm_global%nr_points, mep, potName)
+      call pcmsolver_set_surface_function(context_, pcm_global%nr_points, mep, mep_tot)
       ! Compute polarization charges and set the proper surface function
-      call pcmsolver_compute_asc(context_, potName, chgName, irrep)
+      call pcmsolver_compute_asc(context_, mep_tot, asc_tot, irrep)
       ! Get polarization charges @tesserae centers
-      call pcmsolver_get_surface_function(context_, pcm_global%nr_points, asc, chgName)
+      call pcmsolver_get_surface_function(context_, pcm_global%nr_points, asc, asc_tot)
       call lstimer('ASCtot', ts_asctot, te_asctot, pcm_global%global_print_unit)
       write(pcm_global%global_print_unit, *) ' * Done calculation of ASC'
 
@@ -174,8 +174,6 @@ subroutine compute_mep_asc(density_matrix)
       allocate(ele_pol_chg(pcm_global%nr_points))
       ele_pol_chg = 0.0_dp
 
-      potName1 = 'NucMEP'//char(0)
-      chgName1 = 'NucASC'//char(0)
       write(pcm_global%global_print_unit, *) ' * Start calculation of nuclear MEP'
       call lstimer('START ', ts_mepnuc, te_mepnuc, pcm_global%global_print_unit)
       call get_nuclear_mep(int(pcm_global%nr_points), pcm_global%tess_cent, nuc_pot)
@@ -184,14 +182,12 @@ subroutine compute_mep_asc(density_matrix)
 
       write(pcm_global%global_print_unit, *) ' * Start calculation of nuclear ASC'
       call lstimer('START ', ts_ascnuc, te_ascnuc, pcm_global%global_print_unit)
-      call pcmsolver_set_surface_function(context_, pcm_global%nr_points, nuc_pot, potName1)
-      call pcmsolver_compute_asc(context_, potName1, chgName1, irrep)
-      call pcmsolver_get_surface_function(context_, pcm_global%nr_points, nuc_pol_chg, chgName1)
+      call pcmsolver_set_surface_function(context_, pcm_global%nr_points, nuc_pot, mep_nuc)
+      call pcmsolver_compute_asc(context_, mep_nuc, asc_nuc, irrep)
+      call pcmsolver_get_surface_function(context_, pcm_global%nr_points, nuc_pol_chg, asc_nuc)
       call lstimer('ASCnuc', ts_ascnuc, te_ascnuc, pcm_global%global_print_unit)
       write(pcm_global%global_print_unit, *) ' * Done calculation of nuclear ASC'
 
-      potName2 = 'EleMEP'//char(0)
-      chgName2 = 'EleASC'//char(0)
       write(pcm_global%global_print_unit, *) ' * Start calculation of electronic MEP'
       call lstimer('START ', ts_mepele, te_mepele, pcm_global%global_print_unit)
       call get_electronic_mep(int(pcm_global%nr_points), pcm_global%tess_cent, ele_pot, density_matrix, &
@@ -201,9 +197,9 @@ subroutine compute_mep_asc(density_matrix)
 
       write(pcm_global%global_print_unit, *) ' * Start calculation of electronic ASC'
       call lstimer('START ', ts_ascele, te_ascele, pcm_global%global_print_unit)
-      call pcmsolver_set_surface_function(context_, pcm_global%nr_points, ele_pot, potName2)
-      call pcmsolver_compute_asc(context_, potName2, chgName2, irrep)
-      call pcmsolver_get_surface_function(context_, pcm_global%nr_points, ele_pol_chg, chgName2)
+      call pcmsolver_set_surface_function(context_, pcm_global%nr_points, ele_pot, mep_ele)
+      call pcmsolver_compute_asc(context_, mep_ele, asc_ele, irrep)
+      call pcmsolver_get_surface_function(context_, pcm_global%nr_points, ele_pol_chg, asc_ele)
       call lstimer('ASCele', ts_ascele, te_ascele, pcm_global%global_print_unit)
       write(pcm_global%global_print_unit, *) ' * Done calculation of electronic ASC'
 
@@ -226,11 +222,11 @@ subroutine compute_mep_asc(density_matrix)
 
       ! Obtain vector of total MEP
       mep(:) = nuc_pot(:) + ele_pot(:)
-      call pcmsolver_set_surface_function(context_, pcm_global%nr_points, mep, potName)
+      call pcmsolver_set_surface_function(context_, pcm_global%nr_points, mep, mep_tot)
 
       ! Obtain vector of total polarization charges
       asc(:) = nuc_pol_chg(:) + ele_pol_chg(:)
-      call pcmsolver_set_surface_function(context_, pcm_global%nr_points, asc, chgName)
+      call pcmsolver_set_surface_function(context_, pcm_global%nr_points, asc, asc_tot)
 
       ! Write to file MEP and ASC
       call pcm_write_file_separate(int(pcm_global%nr_points), nuc_pot, nuc_pol_chg, ele_pot, ele_pol_chg)

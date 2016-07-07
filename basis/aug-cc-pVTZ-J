@@ -480,8 +480,8 @@ $ F-TYPE FUNCTIONS
     1    1    0
       0.3360000  1.00000000  
 a 15
-$ PHOSPHORUS   (19s,9p,5d,1f) -> [19s,9p,5d,1f]                  
-$ PHOSPHORUS   Diffuse (1s,1p,1d)                             
+$ PHOSPHOROUS   (19s,9p,5d,1f) -> [19s,9p,5d,1f]                  
+$ PHOSPHOROUS   Diffuse (1s,1p,1d)                             
 $ S-TYPE FUNCTIONS
    20   10    0
  620257056.0000  0.4535D-08 -0.1231D-08  0.00000000  0.00000000  0.00000000  0.00000000 

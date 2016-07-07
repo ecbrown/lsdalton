@@ -204,7 +204,7 @@ contains
        If (config%doDEC.AND.(.NOT.config%noDecEnergy)) then
 #ifdef VAR_DEC
           ! Get dec energy
-          call get_total_CCenergy_from_inputs(ls,F(1),D(1),C,E(1),Eerr)
+          call get_total_CCenergy_from_inputs(ls,config,F(1),D(1),C,E(1),Eerr)
 #else
           call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif
@@ -249,7 +249,7 @@ contains
       If (config%doDEC) then
          ! Gradient from DEC (currently only MP2)
 #ifdef VAR_DEC
-         Call get_mp2gradient_and_energy_from_inputs(ls,F,D,C,Natoms,gradient,E,Eerr)
+         Call get_mp2gradient_and_energy_from_inputs(ls,config,F,D,C,Natoms,gradient,E,Eerr)
 #else
           call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif
