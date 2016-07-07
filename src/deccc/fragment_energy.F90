@@ -426,18 +426,37 @@ contains
           h => tensor_get_data_ptr(t1)
           t1p(1:nvA,1:noA) => h
 
-          if(pair) then
-             if(MyFragment%isopt) then
-                call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
+          if(DECinfo%RIF12) then 
+
+             if(pair) then 
+                if(MyFragment%isopt) then 
+                   call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel,& 
+                   Fragment1, Fragment2)   
+                end if 
+             else 
+                ! Calculate F12 only for optimized fragment or if it has been requested by input 
+                if(MyFragment%isopt .or. DECinfo%F12fragopt) then 
+                   call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)   
+                end if 
              end if
 
           else
-             ! Calculate F12 only for optimized fragment or if it has been requested by input
-             if(MyFragment%isopt .or. DECinfo%F12fragopt) then
-                call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
-             end if
 
-          endif
+
+             if(pair) then
+                if(MyFragment%isopt) then
+                   call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
+                end if
+
+             else
+                ! Calculate F12 only for optimized fragment or if it has been requested by input
+                if(MyFragment%isopt .or. DECinfo%F12fragopt) then
+                   call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
+                end if
+
+             endif
+
+          endif !ENDIF RIF12
 
           call tensor_free(t2_occEOS)
 
