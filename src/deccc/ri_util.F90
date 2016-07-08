@@ -49,7 +49,8 @@ module ri_util_module
   private
   public :: Build_CalphaMO2,BuildnAuxMPIUsedRI,BuildnAuxMPIUsedRIinfo,&
        & Build_RobustERImatU, Build_RIMP2grad, BuilDUmatTmpRIF12,&
-       & Build_3CenterERI, Get_InverseCholeskyFactor, get_batch_of_Calpha_MO
+       & Build_3CenterERI, Get_InverseCholeskyFactor, get_batch_of_Calpha_MO, &
+       & SetBatchInfo, II_GET_3CenterInt, get_nShells_in_full
 
 contains
 !This should be called by master and slaves, and be aware Calpha is allocated inside and shared among nodes! 
@@ -3426,6 +3427,50 @@ subroutine SetBatchInfo(batch2orb,orb2batch,batchsize,batchindex,batchdim,&
   end do
   
 end subroutine SetBatchInfo
+
+!> purpose: returns arrays containing one element corresponding to the 
+!           number of shells in the full auxiliary and standard AO basis
+!> author:  Pablo Baudin
+!> date:    Jul. 2016
+subroutine get_nShells_in_full(nbasisAux,nbasis,nShellsAux,nShellsBas,intspec,lsit)
+   implicit none
+
+   integer, intent(in) :: nbasisAux, nbasis
+   integer, pointer, intent(inout) :: nShellsAux(:), nShellsBas(:)
+   character, intent(in) :: intspec(5)
+   type(lsitem), intent(inout) :: lsit
+
+   !> local
+   integer :: MaxActualDimAlpha, MaxActualDimNu, iCenter, nbatchesAlpha,nbatchesNu, idx
+   type(batchtoorb), pointer :: batch2orbAlpha(:), batch2orbNu(:)
+   integer, pointer :: orb2batchAlpha(:), batchindexAlpha(:), batchdimAlpha(:)
+   integer, pointer :: orb2batchNu(:), batchindexNu(:), batchdimNu(:)
+
+   iCenter = 1
+   call SetBatchInfo(batch2orbAlpha,orb2batchAlpha,nShellsAux,batchindexAlpha,batchdimAlpha,&
+      & iCenter,intspec(1),nbasisAux,nbasisAux,MaxActualDimAlpha,nbatchesAlpha,lsit%setting)
+
+   iCenter = 4
+   call SetBatchInfo(batch2orbNu,orb2batchNu,nShellsBas,batchindexNu,batchdimNu,&
+      & iCenter,intspec(3),nbasis,nbasis,MaxActualDimNu,nbatchesNu,lsit%setting)
+
+   call mem_dealloc(orb2batchAlpha)
+   call mem_dealloc(batchdimAlpha)
+   call mem_dealloc(batchindexAlpha)
+   do idx=1,nbatchesAlpha
+      call mem_dealloc(batch2orbAlpha(idx)%orbindex)
+   end do
+   call mem_dealloc(batch2orbAlpha)
+    
+   call mem_dealloc(orb2batchNu)
+   call mem_dealloc(batchdimNu)
+   call mem_dealloc(batchindexNu)
+   do idx=1,nbatchesNu
+      call mem_dealloc(batch2orbNu(idx)%orbindex)
+   end do
+   call mem_dealloc(batch2orbNu)
+
+end subroutine get_nShells_in_full
 
 end module ri_util_module
 
