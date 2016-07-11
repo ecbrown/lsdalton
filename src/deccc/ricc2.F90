@@ -433,6 +433,11 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! -----------------------------------------------
    call get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,.false.)
    if (first) print *,"RI-CC2: bdim, nbatch",bdim, (no-1)/bdim + 1
+   bdim = nb
+   w1size = max(nx*no*no, nv*bdim*nv*no, nv*no*nx, no*nv, nx*no*nv, no*nb, nx*bdim*no)
+   w2size = max(nx*no*no, nv*bdim*nv*no, nx*no*bdim)
+   bdim = no
+   print *, "DBG THIS CODE SHOULD BE FIXED"
    call tensor_init(Yinter,[nv,no,nx])
    call tensor_zero(Yinter)
    call mem_alloc(interQ,nx,'RI-CC2: interQ')
@@ -3388,7 +3393,6 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
    w1size = size(w1)
    w2size = size(w2)
    bmax = min(w1size/(nx*no), w2size/(nx*no), nb)
-   bmax = nb
 
    ! integral calculation requires:  nx*bdim*nb + nx*nx
    ! the final fitting coeff Bxa has dimension:  nx*bdim*nv
@@ -3403,12 +3407,9 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
       call lsquit("Not enough memory in get_J_and_G_contributions",output)
    end if
    
-   print *, "Available memory: ",factor*free_mem," GB"
-   print *, "Required memory : ",mem," GB"
    do while (mem < factor*free_mem)
       bdim = bdim + 1
       mem = (nx*bdim*nv + nx*bdim*nb + nx*nx)*8.0e-9_realk ! in GB
-      print *, "bdim bmax",bdim, bmax
       if (bdim >= bmax) exit
    end do
 
@@ -3437,6 +3438,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
       bdim = batchdim(ibat)                  ! Dimension of beta batch
       bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
       bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
+      print *, "nbat,bsta,bdim",nbat,bsta,bdim
 
       ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
       call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[1,3,2],0.0e0_realk,w1)
@@ -3468,7 +3470,6 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
 
       lsit%setting%scheme%cs_screen = .false.
       lsit%setting%scheme%ps_screen = .false.
-      print *, "shells",nsx(1),nshells(ibat),nsb(1)
       ! get 3 center integral (Q|beta alpha) batched over beta index only
       call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w3,1,batchindex(ibat), &
          & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
@@ -3483,12 +3484,12 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
 
          !Cholesky decomposition
          call Get_InverseCholeskyFactor(nx,VPQ,output)
-         create_VPQ = .false.
+         !create_VPQ = .false.
       end if
 
       ! contract with (P|Q)^(-1/2) 
       call dgemm('n','n',nx,bdim*nv,nx,1.0E0_realk,VPQ,nx,w4,nx,0.0E0_realk,w3,nx)
-      !call get_Bxa_integral(nv,nb,nx,bdim,bsta,xv,create_VPQ,VPQ,Bxa,lsit)
+      call get_Bxa_integral(nv,nb,nx,bdim,bsta,xv,create_VPQ,VPQ,w3,lsit)
       
       ! vector[a;i] <= vector[a;i] + Bxa[Q,beta;a]^T w1[Q,beta;i]
       call dgemm('t','n',nv,no,nx*bdim,1.0E0_realk,w3,nx*bdim,w1,nx*bdim,1.0E0_realk,vector%p%p,nv)
