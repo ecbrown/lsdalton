@@ -50,7 +50,7 @@ module ri_util_module
   public :: Build_CalphaMO2,BuildnAuxMPIUsedRI,BuildnAuxMPIUsedRIinfo,&
        & Build_RobustERImatU, Build_RIMP2grad, BuilDUmatTmpRIF12,&
        & Build_3CenterERI, Get_InverseCholeskyFactor, get_batch_of_Calpha_MO, &
-       & SetBatchInfo, II_GET_3CenterInt, get_nShells_in_full
+       & SetBatchInfo, II_GET_3CenterInt, get_nShells_in_full, lowdin_diag_S_minus_sqrt
 
 contains
 !This should be called by master and slaves, and be aware Calpha is allocated inside and shared among nodes! 
@@ -2951,7 +2951,7 @@ subroutine get_batch_of_Calpha_MO(nb,nx,dim1,dim2,trans1,trans2,Calpha,VPQ,creat
    !> local variables
    integer(kind=long) :: nsize, maxelements
    integer :: MetricOper, output
-   real(realk), pointer :: Int3C(:)
+   real(realk), pointer :: Int3C(:), Int2C(:)
    real(realk) :: free_mem, factor, mem
    character :: intspec(5)
 
@@ -2988,16 +2988,35 @@ subroutine get_batch_of_Calpha_MO(nb,nx,dim1,dim2,trans1,trans2,Calpha,VPQ,creat
 
    if (create_VPQ) then
       call GetOperatorFromCharacter(MetricOper,intspec(5),lsit%Setting)
-      call II_get_RI_AlphaBeta_2centerInt(output,output,VPQ,lsit%setting,nx,MetricOper)
 
-      !Cholesky decomposition
-      call Get_InverseCholeskyFactor(nx,VPQ,output)
+      ! get (A|B)^(-1/2)
+      IF(DECinfo%RIMP2_lowdin)THEN
+         if (bg) then
+            call mem_pseudo_alloc(Int2C,int(nx*nx,kind=long))
+         else
+            call mem_alloc(Int2C,nx*nx)
+         endif
+         call II_get_RI_AlphaBeta_2centerInt(output,output,Int2C,lsit%setting,nx,MetricOper)
+         call lowdin_diag_S_minus_sqrt(nx,Int2C,VPQ,output)
+         if (bg) then
+            call mem_pseudo_dealloc(Int2C)
+         else
+            call mem_dealloc(Int2C)
+         endif
+      else
+         call II_get_RI_AlphaBeta_2centerInt(output,output,VPQ,lsit%setting,nx,MetricOper)
+         call Get_InverseCholeskyFactor(nx,VPQ,output)
+      end if
    end if
 
    !apply (A|B)^(-1/2) or equivalent
    call dgemm('n','n',nx,dim1*dim2,nx,1.0E0_realk,VPQ,nx,Int3C,nx,0.0E0_realk,Calpha,nx)
 
-   call mem_dealloc(Int3C)
+   if (bg) then
+      call mem_pseudo_dealloc(Int3C)
+   else
+      call mem_dealloc(Int3C)
+   end if
 
 end subroutine get_batch_of_Calpha_MO
 

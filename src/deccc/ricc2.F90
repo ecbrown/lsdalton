@@ -2528,9 +2528,6 @@ subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,
       ! calculate integral
       call mem_alloc(Bov,nx,no,nv)
       call get_batch_of_Calpha_MO(nb,nx,no,nv,co,cv,Bov,VPQ,create_VPQ,.false.,lsit)
-      !call build_CalphaMO2(lsit,.true.,nb,nb,nx,DECinfo%output,.false., &
-      !   & .false.,Co,no,Cv,nv,myrank,nnodes,Bov,nbatchx,VPQ, &
-      !   & create_VPQ,intspec,.false.,TENSORTILING3C)
 
       ! store on disk
       call lsopen(funit,filename,'unknown','unformatted')
@@ -3366,7 +3363,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
    type(lsitem), intent(inout) :: lsit
 
    logical :: create_VPQ, fullRHS
-   real(realk), pointer :: VPQ(:), w3(:), w4(:)
+   real(realk), pointer :: VPQ(:), w3(:), w4(:), Int2C(:)
    integer :: nbat, bsta, bend, ibat, pos, bdim
    integer :: bmax, w1size, w2size
    real(realk) :: factor, free_mem, mem
@@ -3438,7 +3435,6 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
       bdim = batchdim(ibat)                  ! Dimension of beta batch
       bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
       bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
-      print *, "nbat,bsta,bdim",nbat,bsta,bdim
 
       ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
       call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[1,3,2],0.0e0_realk,w1)
@@ -3480,16 +3476,22 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
       ! calculate (P|Q)^(-1/2) if needed
       if (create_VPQ) then
          call GetOperatorFromCharacter(MetricOper,intspec(5),lsit%Setting)
-         call II_get_RI_AlphaBeta_2centerInt(output,output,VPQ,lsit%setting,nx,MetricOper)
-
-         !Cholesky decomposition
-         call Get_InverseCholeskyFactor(nx,VPQ,output)
-         !create_VPQ = .false.
+         ! get (A|B)^(-1/2)
+         IF(DECinfo%RIMP2_lowdin)THEN
+            call mem_alloc(Int2C,nx*nx)
+            call II_get_RI_AlphaBeta_2centerInt(output,output,Int2C,lsit%setting,nx,MetricOper)
+            call lowdin_diag_S_minus_sqrt(nx,Int2C,VPQ,output)
+            call mem_dealloc(Int2C)
+         else
+            call II_get_RI_AlphaBeta_2centerInt(output,output,VPQ,lsit%setting,nx,MetricOper)
+            call Get_InverseCholeskyFactor(nx,VPQ,output)
+         end if
+         create_VPQ = .false.
       end if
 
       ! contract with (P|Q)^(-1/2) 
       call dgemm('n','n',nx,bdim*nv,nx,1.0E0_realk,VPQ,nx,w4,nx,0.0E0_realk,w3,nx)
-      call get_Bxa_integral(nv,nb,nx,bdim,bsta,xv,create_VPQ,VPQ,w3,lsit)
+      !call get_Bxa_integral(nv,nb,nx,bdim,bsta,xv,create_VPQ,VPQ,w3,lsit)
       
       ! vector[a;i] <= vector[a;i] + Bxa[Q,beta;a]^T w1[Q,beta;i]
       call dgemm('t','n',nv,no,nx*bdim,1.0E0_realk,w3,nx*bdim,w1,nx*bdim,1.0E0_realk,vector%p%p,nv)
