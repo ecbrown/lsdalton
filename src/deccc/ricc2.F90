@@ -433,11 +433,6 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! -----------------------------------------------
    call get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,.false.)
    if (first) print *,"RI-CC2: bdim, nbatch",bdim, (no-1)/bdim + 1
-   bdim = nb
-   w1size = max(nx*no*no, nv*bdim*nv*no, nv*no*nx, no*nv, nx*no*nv, no*nb, nx*bdim*no)
-   w2size = max(nx*no*no, nv*bdim*nv*no, nx*no*bdim)
-   bdim = no
-   print *, "DBG THIS CODE SHOULD BE FIXED"
    call tensor_init(Yinter,[nv,no,nx])
    call tensor_zero(Yinter)
    call mem_alloc(interQ,nx,'RI-CC2: interQ')
@@ -486,7 +481,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
    ! Get J and G contribution to residual
    ! ------------------------------------
-   call get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,omega1,t1tmp,w1,w2,lsit)
+   call get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,omega1,t1tmp,lsit)
 
    if (prt) then
       write(tlabel,'(a)') "RI-CC2: Gamma-intermediates and JG part"
@@ -878,7 +873,7 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
 
    ! sigma J and G contribution
    ! --------------------------
-   call get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,sigma1,b1tmp,w1,w2,lsit)
+   call get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,sigma1,b1tmp,lsit)
 
    if (dbg) then
       write(DECinfo%output,'(//,a,/)') "linear transformed vector JG"
@@ -1229,7 +1224,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    ! sigma J and G contribution
    ! --------------------------
    !
-   call get_J_and_G_contributions(nx,nb,no,nv,Co,xv,Cv,Boo,interQ,Yinter,sigma1,b1tmp,w1,w2,lsit)
+   call get_J_and_G_contributions(nx,nb,no,nv,Co,xv,Cv,Boo,interQ,Yinter,sigma1,b1tmp,lsit)
 
    if (dbg) then
       write(DECinfo%output,'(//,a,/)') "linear transformed vector JG"
@@ -3334,12 +3329,7 @@ end subroutine get_batched_doubles_amplitudes
 !   yo => Co
 !   Cv => xv
 !   xv => Cv
-!
-! Memory requirment for working arrays:
-!   w1size = max(nx*no*nv, nx*bdim*no)
-!   w2size = nx*no*bdim
-subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
-      & vector,x1,w1,w2,lsit)
+subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vector,x1,lsit)
 
    implicit none
 
@@ -3357,22 +3347,19 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
    type(tensor), intent(inout) :: vector
    !> Singles amplitudes or trial vector
    real(realk), intent(in) :: x1(no,nv)
-   !> working arrays
-   real(realk), intent(inout) :: w1(:), w2(:)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
 
-   logical :: create_VPQ, fullRHS
-   real(realk), pointer :: VPQ(:), w3(:), w4(:), Int2C(:)
-   integer :: nbat, bsta, bend, ibat, pos, bdim
-   integer :: bmax, w1size, w2size
-   real(realk) :: factor, free_mem, mem
+   real(realk), pointer :: Int2C(:), VPQ(:), w1(:), w2(:), Bxa(:)
+   integer(kind=long) :: w1size, w2size
+   logical :: fullRHS
 
    ! integral stuff
    type(batchtoorb), pointer :: batch2orb(:)
    integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
-   integer :: iCenter, MaxActualDim, nbatches, MetricOper, output
+   integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, pos, bdim
    character :: intspec(5)
+
 
    ! Set 3-center integrals specifications
    ! -------------------------------------
@@ -3383,50 +3370,31 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
    intspec(5) = 'C' !Coulomb Operator
 
    output = DECinfo%output
-   ! Get batch size for beta index
-   ! -----------------------------
-   !
-   ! working arrays are already allocated:
-   w1size = size(w1)
-   w2size = size(w2)
-   bmax = min(w1size/(nx*no), w2size/(nx*no), nb)
 
-   ! integral calculation requires:  nx*bdim*nb + nx*nx
-   ! the final fitting coeff Bxa has dimension:  nx*bdim*nv
-   call get_currently_available_memory(free_mem)
-   factor = 0.7_realk 
-   call determine_maxBatchOrbitalsize(output,lsit%Setting,bdim,intspec(2))
-   mem = (2*nx*bdim*nv + nx*bdim*nb + nx*nx)*8.0e-9_realk ! in GB
 
-   if (mem >= factor*free_mem) then
-      write(output,*) "Available memory: ",factor*free_mem," GB"
-      write(output,*) "Required memory : ",mem," GB"
-      call lsquit("Not enough memory in get_J_and_G_contributions",output)
+   ! Calculate (P|Q)^(-1/2)
+   ! ----------------------
+   call mem_alloc(VPQ,nx*nx,"JG cont VPQ")
+   call GetOperatorFromCharacter(oper,intspec(5),lsit%Setting)
+   IF(DECinfo%RIMP2_lowdin)THEN
+      call mem_alloc(Int2C,nx*nx,"JG cont Int2C")
+      call II_get_RI_AlphaBeta_2centerInt(output,output,Int2C,lsit%setting,nx,oper)
+      call lowdin_diag_S_minus_sqrt(nx,Int2C,VPQ,output)
+      call mem_dealloc(Int2C)
+   else
+      call II_get_RI_AlphaBeta_2centerInt(output,output,VPQ,lsit%setting,nx,oper)
+      call Get_InverseCholeskyFactor(nx,VPQ,output)
    end if
-   
-   do while (mem < factor*free_mem)
-      bdim = bdim + 1
-      mem = (nx*bdim*nv + nx*bdim*nb + nx*nx)*8.0e-9_realk ! in GB
-      if (bdim >= bmax) exit
-   end do
 
-   if (bdim >= nb) fullRHS = .true.
 
-   ! get total number of shells in the full  auxiliary and standard basis sets
-   call get_nshells_in_full(nx,nb,nsx,nsb,intspec,lsit)
+   ! Get all necesary batch information and array sizes
+   ! --------------------------------------------------
+   call get_beta_loop_batch_info(nx,no,nv,nb,w1size,w2size,real_max_dim, &
+      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
 
-   iCenter = 3
-   ! here bdim is the maximum allowed batch dimension
-   call SetBatchInfo(batch2orb,orb2batch,nshells,batchindex,batchdim,&
-      & iCenter,intspec(2),bdim,nb,MaxActualDim,nbat,lsit%setting)
-
-   create_VPQ = .true.  ! on first call we calculate VPQ and get it back
-   call mem_alloc(VPQ,nx*nx)
-   if (DECinfo%pl>0) print *, "RI-CC2: beta loop bdim, nbat",MaxActualDim,nbat
-
-   ! new working arrays
-   call mem_alloc(w3,nx*MaxActualDim*nb)
-   call mem_alloc(w4,nx*MaxActualDim*nv)
+   call mem_alloc(w1,w1size,"JG cont w1")
+   call mem_alloc(w2,w2size,"JG cont w2")
+   call mem_alloc(Bxa,int(nx*real_max_dim*nv,kind=long),"JG cont Bxa")
 
 
    ! Batch over basis set index beta
@@ -3436,6 +3404,24 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
       bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
       bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
 
+
+      ! Get Bxa[Q,beta,~a] (the canonical order is [Q,~a,beta])
+      ! -------------------------------------------------------
+      lsit%setting%scheme%cs_screen = .false.
+      lsit%setting%scheme%ps_screen = .false.
+      ! get 3 center integral (Q|beta alpha) batched over beta index only
+      call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w1,1,batchindex(ibat), &
+         & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
+
+      ! transform last index to virtual MO
+      call dgemm('n','n',nx*bdim,nv,nb,1.0E0_realk,w1,nx*bdim,xv,nb,0.0E0_realk,w2,nx*bdim)
+
+      ! contract with (P|Q)^(-1/2) 
+      call dgemm('n','n',nx,bdim*nv,nx,1.0E0_realk,VPQ,nx,w2,nx,0.0E0_realk,Bxa,nx)
+
+      
+      ! Get Lamda[Q,beta,i] intermediate to contract with Bxa[Q,beta,~a]
+      ! ----------------------------------------------------------------
       ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
       call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[1,3,2],0.0e0_realk,w1)
       !
@@ -3445,7 +3431,6 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
       ! w1[i,beta] <= yo[beta,i] (reordering)  !! here beta is full
       call array_reorder_2d(1.0e0_realk,yo,nb,no,[2,1],0.0e0_realk,w1)
       !
-      ! TODO: Maybe DGER should replace DGEMM in next call 
       ! w2[Q;i,beta] <= w2[Q,i,beta] + 2 interQ[Q;1] w1[1;i,beta]
       pos = (bsta-1)*no + 1
       call dgemm('n','n',nx,no*bdim,1,2.0E0_realk,interQ,nx,w1(pos),1,1.0E0_realk,w2,nx)
@@ -3461,46 +3446,18 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
       call array_reorder_3d(1.0e0_realk,w2,nx,no,bdim,[1,3,2],0.0e0_realk,w1)
 
 
-      ! Get Bxa[Q,beta,~a] (the canonical order is [Q,~a,beta])
-      ! -------------------------------------------------------
-
-      lsit%setting%scheme%cs_screen = .false.
-      lsit%setting%scheme%ps_screen = .false.
-      ! get 3 center integral (Q|beta alpha) batched over beta index only
-      call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w3,1,batchindex(ibat), &
-         & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
-
-      ! transform last index to virtual MO
-      call dgemm('n','n',nx*bdim,nv,nb,1.0E0_realk,w3,nx*bdim,xv,nb,0.0E0_realk,w4,nx*bdim)
-
-      ! calculate (P|Q)^(-1/2) if needed
-      if (create_VPQ) then
-         call GetOperatorFromCharacter(MetricOper,intspec(5),lsit%Setting)
-         ! get (A|B)^(-1/2)
-         IF(DECinfo%RIMP2_lowdin)THEN
-            call mem_alloc(Int2C,nx*nx)
-            call II_get_RI_AlphaBeta_2centerInt(output,output,Int2C,lsit%setting,nx,MetricOper)
-            call lowdin_diag_S_minus_sqrt(nx,Int2C,VPQ,output)
-            call mem_dealloc(Int2C)
-         else
-            call II_get_RI_AlphaBeta_2centerInt(output,output,VPQ,lsit%setting,nx,MetricOper)
-            call Get_InverseCholeskyFactor(nx,VPQ,output)
-         end if
-         create_VPQ = .false.
-      end if
-
-      ! contract with (P|Q)^(-1/2) 
-      call dgemm('n','n',nx,bdim*nv,nx,1.0E0_realk,VPQ,nx,w4,nx,0.0E0_realk,w3,nx)
-      !call get_Bxa_integral(nv,nb,nx,bdim,bsta,xv,create_VPQ,VPQ,w3,lsit)
-      
+      ! Get JG contribution to singles vector
+      ! -------------------------------------
       ! vector[a;i] <= vector[a;i] + Bxa[Q,beta;a]^T w1[Q,beta;i]
-      call dgemm('t','n',nv,no,nx*bdim,1.0E0_realk,w3,nx*bdim,w1,nx*bdim,1.0E0_realk,vector%p%p,nv)
+      call dgemm('t','n',nv,no,nx*bdim,1.0E0_realk,Bxa,nx*bdim,w1,nx*bdim,1.0E0_realk,vector%p%p,nv)
 
    end do batch_beta
 
+   ! free working arrays
    call mem_dealloc(VPQ)
-   call mem_dealloc(w3)
-   call mem_dealloc(w4)
+   call mem_dealloc(Bxa)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
 
    ! free integral stuff
    call mem_dealloc(nsx)
@@ -3515,6 +3472,93 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter, &
    call mem_dealloc(batch2orb)
 
 end subroutine get_J_and_G_contributions
+
+
+subroutine get_beta_loop_batch_info(nx,no,nv,nb,w1size,w2size,real_max_dim, &
+      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
+
+   implicit none
+
+   !> orbital dimensions
+   integer, intent(in) :: nx, no, nv, nb
+   !> size of working arrays to be allocated
+   integer(kind=long), intent(inout) :: w1size, w2size
+   !> real maximum batch dimension
+   integer, intent(inout) :: real_max_dim
+   !> Are we batching at all?
+   logical, intent(inout) :: fullRHS
+   !> number of shells in batches or in full Aux/AO dimensions
+   integer, pointer, intent(inout) :: nsx(:), nsb(:), nshells(:)
+   !> batch information
+   integer, intent(inout) :: nbat
+   type(batchtoorb), pointer, intent(inout) :: batch2orb(:)
+   integer, pointer, intent(inout) :: orb2batch(:), batchindex(:), batchdim(:)
+   !> Integral specifications
+   character, intent(in) :: intspec(5)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   integer :: output, est_max_dim, iCenter
+   real(realk) :: factor, free_mem, mem
+
+
+   output = DECinfo%output
+   factor = 0.8_realk 
+   call get_currently_available_memory(free_mem)
+   call determine_maxBatchOrbitalsize(output,lsit%Setting,est_max_dim,intspec(2))
+   call get_beta_loop_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem)
+
+   ! check that memory can be allocated with minimal batch size
+   if (mem >= factor*free_mem) then
+      write(output,*) "Available memory: ",factor*free_mem," GB"
+      write(output,*) "Required memory : ",mem," GB"
+      call lsquit("Not enough memory in get_J_and_G_contributions",output)
+   end if
+   
+   ! increase batch size as much as posible
+   do while (mem < factor*free_mem)
+      est_max_dim = est_max_dim + 1
+      call get_beta_loop_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem)
+
+      ! quit loop if the full dim can be allocated
+      if (est_max_dim >= nb) then
+         fullRHS = .true.
+         exit
+      end if
+   end do
+
+   ! get total number of shells in the full  auxiliary and standard basis sets
+   call get_nshells_in_full(nx,nb,nsx,nsb,intspec,lsit)
+
+   iCenter = 3
+   call SetBatchInfo(batch2orb,orb2batch,nshells,batchindex,batchdim,&
+      & iCenter,intspec(2),est_max_dim,nb,real_max_dim,nbat,lsit%setting)
+
+   if (DECinfo%pl>0) then
+      print *, " RI-CC2: beta loop info:"
+      print *, "    Max. batch dimension   = ",real_max_dim
+      print *, "    Tot. number of batches = ",nbat
+   end if
+
+end subroutine get_beta_loop_batch_info
+
+
+subroutine get_beta_loop_mem(nx,no,nv,nb,bdim,w1size,w2size,mem)
+   implicit none
+
+   integer, intent(in) :: nx,no,nv,nb,bdim
+   integer(kind=long), intent(inout) :: w1size, w2size
+   real(realk), intent(inout) :: mem
+   integer :: imem
+
+   imem = nx*bdim*nv ! Bxa
+   w1size = max(nx*no*nv, no*nb, nx*bdim*no, nx*nb*bdim) ! working array 1
+   w2size = max(nx*no*bdim, nx*bdim*nv) ! working array 2
+   imem = imem + w1size + w2size
+
+   mem = imem*8.0e-9_realk ! in GB
+
+end subroutine get_beta_loop_mem
 
 
 !> \brief:  Calculate 3-center integral Bxa[Q,beta,~a] batched over beta
