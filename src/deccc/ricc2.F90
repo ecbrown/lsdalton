@@ -10,6 +10,7 @@ module ricc2_module
    use dec_typedef_module
    use tensor_type_def_module
    use lsparameters
+   use screen_mod
 
 #ifdef VAR_MPI
    use infpar_module
@@ -29,6 +30,7 @@ module ricc2_module
    use files
    use IntegralInterfaceMOD
    use IntegralInterfaceModuleDF
+   use IntegralInterfaceDEC
    use background_buffer_module
    use BuildAOBatch
 
@@ -1489,7 +1491,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
          call array_reorder_3d(1.0e0_realk,w2,nx,no,bd,[1,3,2],0.0e0_realk,w1)
          !
          ! Get Bxa[Q,beta,a] (the canonical order is [Q,a,beta]; allocated inside)
-         call get_Bxa_integral(nv,nb,nx,bd,bsta,Cv%p%p,create_VPQ,VPQ,Bxa,lsit)
+         !call get_Bxa_integral(nv,nb,nx,bd,bsta,Cv%p%p,create_VPQ,VPQ,Bxa,lsit)
          !
          ! RHS[a;i] <= RHS[a;i] - Bxa[Q,beta;a]^T w1[Q,beta;i]
          call dgemm('t','n',nv,no,nx*bd,-1.0E0_realk,Bxa,nx*bd,w1,nx*bd,1.0E0_realk,RHS%p%p,nv)
@@ -3359,6 +3361,8 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
    integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
    integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, pos, bdim
    character :: intspec(5)
+   type(DECscreenItem) :: screen_rhs
+   logical :: do_screen_batch
 
 
    ! Set 3-center integrals specifications
@@ -3396,6 +3400,9 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
    call mem_alloc(w2,w2size,"JG cont w2")
    call mem_alloc(Bxa,int(nx*real_max_dim*nv,kind=long),"JG cont Bxa")
 
+   call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
+      & intspec,screen_rhs,do_screen_batch,lsit)
+
 
    ! Batch over basis set index beta
    ! -------------------------------
@@ -3403,12 +3410,11 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
       bdim = batchdim(ibat)                  ! Dimension of beta batch
       bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
       bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
+      if (do_screen_batch) lsit%setting%lst_gab_rhs => screen_rhs%batchGab(ibat,1)%p
 
 
       ! Get Bxa[Q,beta,~a] (the canonical order is [Q,~a,beta])
       ! -------------------------------------------------------
-      lsit%setting%scheme%cs_screen = .false.
-      lsit%setting%scheme%ps_screen = .false.
       ! get 3 center integral (Q|beta alpha) batched over beta index only
       call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w1,1,batchindex(ibat), &
          & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
@@ -3452,6 +3458,11 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
       call dgemm('t','n',nv,no,nx*bdim,1.0E0_realk,Bxa,nx*bdim,w1,nx*bdim,1.0E0_realk,vector%p%p,nv)
 
    end do batch_beta
+
+
+   nullify(lsit%setting%lst_gab_lhs)
+   nullify(lsit%setting%lst_gab_rhs)
+   call free_decscreen(screen_rhs)
 
    ! free working arrays
    call mem_dealloc(VPQ)
@@ -3561,87 +3572,73 @@ subroutine get_beta_loop_mem(nx,no,nv,nb,bdim,w1size,w2size,mem)
 end subroutine get_beta_loop_mem
 
 
-!> \brief:  Calculate 3-center integral Bxa[Q,beta,~a] batched over beta
-!> \author: Pablo Baudin
-!> <date:   Mar. 2016
-!
-! FIXME: not very elegant call to integral code with identity matrix
-subroutine get_Bxa_integral(nv,nb,nx,bdim,bsta,xv,create_VPQ,VPQ,Bxa,lsit)
+subroutine setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
+      & intspec,screen_rhs,do_screen_batch,lsit)
 
    implicit none
 
-   !> Number of virtual orbitals
-   integer, intent(in) :: nv
-   !> Number of basis functions
+   !> orbital dimensions
    integer, intent(in) :: nb
-   !> Number of auxiliary basis functions
-   integer, intent(in) :: nx
-   !> batch dimension and first index in full number of basis functions
-   integer, intent(in) :: bdim, bsta
-   !> transformation matrices for t1-transformed integrals
-   real(realk), intent(in) :: xv(nb,nv)
-   !> two center integrals 
-   logical, intent(inout) :: create_VPQ
-   real(realk), intent(inout) :: VPQ(nx*nx)
-   !> three center integrals (allocated inside the routine)
-   real(realk), pointer, intent(inout) :: Bxa(:)
+   !> number of batches
+   integer, intent(in) :: nbat
+   !> Are we batching at all?
+   logical, intent(in) :: fullRHS
+   !> number of shells in batches or in full AO dimension
+   integer, intent(in) :: nsb(1), nshells(nbat)
+   integer, intent(in) :: batchindex(nbat), batchdim(nbat)
+   !> Integral specifications
+   character, intent(in) :: intspec(5)
+   !> screening information
+   type(DECscreenItem), intent(inout) :: screen_rhs
+   logical, intent(inout) :: do_screen_batch
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
 
-   !> Local variables
-   real(realk), pointer :: identity(:,:)
-   integer :: myrank, nnodes
-   integer :: nbatchx, i, j
-   logical :: master, slaves,TENSORTILING3C
-   character :: intspec(5)
+   integer :: output, empty_ind(1), empty_dim(1)
+   character :: screen_intspec(5)
 
-   TENSORTILING3C=.TRUE.
-   ! Set MPI related info
-   ! --------------------
-   myrank = 0
-   nnodes = 1
-   master = .true.
-   slaves = .false. ! is there local slaves
-#ifdef VAR_MPI
-   myrank = infpar%lg_mynum
-   nnodes = infpar%lg_nodtot
-   master = (myrank == infpar%master)
-   slaves = (nnodes>1)
-#endif
+   output = DECinfo%output
 
+   screen_intspec(1)=intspec(1)
+   screen_intspec(2)='E' !Empty
+   screen_intspec(3)=intspec(2)
+   screen_intspec(4)=intspec(3)
+   screen_intspec(5)=intspec(4)
 
-   ! Set 3-center integrals specifications
-   ! -------------------------------------
-   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-   intspec(2) = 'R' !Regular AO basis function on center 3
-   intspec(3) = 'R' !Regular AO basis function on center 4
-   intspec(4) = 'C' !Coulomb Operator
-   intspec(5) = 'C' !Coulomb Operator
+   ! dummy arrays for AO index which is not batched over
+   empty_ind(1) = 1
+   empty_dim(1) = nb
 
+   ! Makes screen_rhs%masterGabLHS (CD|CD) and screen_rhs%masterGabRHS (CD|CD)
+   ! and allocate screen_rhs%batchGab(nbat,1)
+   call II_precalc_DECScreenMat(screen_rhs,output,output,lsit%setting,nbat,1, &
+      & screen_intspec,DECinfo%IntegralThreshold)
 
-   ! Get Bxa[Q,beta,~a] (the canonical order is [Q,~a,beta])
-   ! -------------------------------------------------------
-   call mem_alloc(identity,nb,bdim)
-   do i=1,nb
-      do j=1,bdim
-         if (i==(bsta+j-1)) then 
-            identity(i,j) = 1.0e0_realk
-         else
-            identity(i,j) = 0.0e0_realk
-         end if
-      end do
-   end do
+   do_screen_batch = .false.
+   nullify(lsit%setting%lst_gab_lhs)
+   nullify(lsit%setting%lst_gab_rhs)
 
-   call build_CalphaMO2(lsit,.true.,nb,nb,nx,DECinfo%output,.false., &
-      & .false.,identity,bdim,xv,nv,myrank,nnodes,Bxa,nbatchx,VPQ, &
-      & create_VPQ,intspec,.false.,TENSORTILING3C)
+   ! Makes RHS
+   if (lsit%setting%scheme%cs_screen.or.lsit%setting%scheme%ps_screen) then
+      ! WARNING: we assume intspec(2)==intspec(3)
+      if (screen_intspec(3)/=screen_intspec(4)) then
+         call lsquit("Error intspec batchscreenin ricc2",output)
+      end if
 
-   call mem_dealloc(identity)
+      call II_getBatchOrbitalScreen(screen_rhs,lsit%setting,nb,nbat,1,nshells, &
+         & nsb,batchindex,empty_ind,batchdim,empty_dim,screen_intspec,output,output,2)
 
-   create_VPQ = .false.
+      if (fullRHS) then
+         lsit%setting%lst_gab_rhs => screen_rhs%masterGabRHS
+      else
+         do_screen_batch = .true.        
+      endif
 
+      lsit%setting%lst_gab_lhs => screen_rhs%masterGabLHS
+   endif
 
-end subroutine get_Bxa_integral
+end subroutine setup_screening_for_beta_loop
+
 
 end module ricc2_module
 
