@@ -422,7 +422,10 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! ---------------------------------------
    !It is assumed that you can have 3*(nbasisAux/numnodes,nvirt,nocc) + nbasisAux*nbasisAux  in memory 
    call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,lsit,.true.)
-   !if (dbg) call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
+   call mem_dealloc(Boo)
+   call mem_dealloc(Bvo)
+   call get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,lsit)
+   call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
 
    if (prt) then
       write(tlabel,'(a)') "RI-CC2: Get 3-center intergrals"
@@ -3319,6 +3322,157 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,e
    if (job==2) ecorr = ecorr + ec1 + ec2
 
 end subroutine get_batched_doubles_amplitudes
+
+
+subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,lsit)
+
+   implicit none
+
+   !> orbital dimensions
+   integer, intent(in) :: nx, nb, no, nv
+   !> transformation matrices
+   real(realk), intent(in) :: co(nb,no), yo(nb,no), cv(nb,nv), xv(nb,nv)
+   !> 3-center MO integrals
+   real(realk), pointer, intent(inout) :: Boo(:,:,:), Bvo(:,:,:)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   real(realk), pointer :: Int2C(:), VPQ(:), w1(:), w2(:), xtrans(:)
+   real(realk), pointer :: Bop(:,:,:), temp(:,:,:)
+   integer(kind=long) :: w1size, w2size
+   integer :: nm, i
+
+   ! integral batch stuff
+   type(batchtoorb), pointer :: batch2orb(:)
+   integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
+   integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, pos, bdim
+   character :: intspec(5)
+   type(DECscreenItem) :: screen_rhs
+   logical :: do_screen_batch, fullRHS
+
+
+   ! Set 3-center integrals specifications
+   ! -------------------------------------
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(4) = 'C' !Coulomb Operator
+   intspec(5) = 'C' !Coulomb Operator
+
+   output = DECinfo%output
+
+
+   ! Calculate (P|Q)^(-1/2)
+   ! ----------------------
+   call mem_alloc(VPQ,nx*nx,"RICC2 int VPQ")
+   call GetOperatorFromCharacter(oper,intspec(5),lsit%Setting)
+   IF(DECinfo%RIMP2_lowdin)THEN
+      call mem_alloc(Int2C,nx*nx,"RICC2 int Int2C")
+      call II_get_RI_AlphaBeta_2centerInt(output,output,Int2C,lsit%setting,nx,oper)
+      call lowdin_diag_S_minus_sqrt(nx,Int2C,VPQ,output)
+      call mem_dealloc(Int2C)
+   else
+      call II_get_RI_AlphaBeta_2centerInt(output,output,VPQ,lsit%setting,nx,oper)
+      call Get_InverseCholeskyFactor(nx,VPQ,output)
+   end if
+
+
+   ! Get all necesary batch information and array sizes
+   ! --------------------------------------------------
+   call get_beta_loop_batch_info(nx,no,nv,nb,w1size,w2size,real_max_dim, &
+      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
+
+   nm = no+nv
+   w1size = max(nx*real_max_dim*nb, nx*real_max_dim*no, nx*no*nm)
+   w2size = nx*real_max_dim*no
+   call mem_alloc(w1,w1size,"RICC2 int w1")
+   call mem_alloc(w2,w2size,"RICC2 int w2")
+   call mem_alloc(Bop,nx,no,nm,"RICC2 int Bop")
+   call mem_alloc(xtrans,real_max_dim*nm,"RICC2 int xtrans")
+   Bop = 0.0_realk
+
+   call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
+      & intspec,screen_rhs,do_screen_batch,lsit)
+
+
+   ! Batch over basis set index beta
+   ! -------------------------------
+   batch_beta: do ibat = 1,nbat  
+      bdim = batchdim(ibat)                  ! Dimension of beta batch
+      bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
+      bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
+      if (do_screen_batch) lsit%setting%lst_gab_rhs => screen_rhs%batchGab(ibat,1)%p
+
+      ! build transformation matrix
+      do i=1,no
+         pos = 1 + (i-1)*bdim
+         call dcopy(bdim,co(bsta,i),1,xtrans(pos),1)
+      end do
+      do i=1,nv
+         pos = 1 + (i+no-1)*bdim
+         call dcopy(bdim,xv(bsta,i),1,xtrans(pos),1)
+      end do
+
+      ! get 3 center integral (Q|beta alpha) batched over beta index only
+      call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w1,1,batchindex(ibat), &
+         & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
+
+      ! w2[Q;beta,~i] <= w1[Q;beta,alpha] yo[alpha,i]
+      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,yo,nb,0.0E0_realk,w2,nx*bdim)
+
+      ! w1[P;beta,~i] <= VPQ[P;Q] w2[Q;beta,~i]
+      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w2,nx,0.0E0_realk,w1,nx)
+
+      ! w2[P,~i,beta] <= w1[P,beta,~i] (reordering)
+      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
+      
+      ! Bop[P,~i,~p] <= w2[P,~i,beta] xtrans[beta,~p]
+      call dgemm('n','n',nx*no,nm,bdim,1.0E0_realk,w2,nx*no,xtrans,bdim,1.0E0_realk,Bop,nx*no)
+
+   end do batch_beta
+
+
+   nullify(lsit%setting%lst_gab_lhs)
+   nullify(lsit%setting%lst_gab_rhs)
+   call free_decscreen(screen_rhs)
+
+   ! free working arrays
+   call mem_dealloc(VPQ)
+   call mem_dealloc(xtrans)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+
+   ! free integral stuff
+   call mem_dealloc(nsx)
+   call mem_dealloc(nsb)
+   call mem_dealloc(nshells)
+   call mem_dealloc(orb2batch)
+   call mem_dealloc(batchdim)
+   call mem_dealloc(batchindex)
+   do ibat=1,nbat
+      call mem_dealloc(batch2orb(ibat)%orbindex)
+   end do
+   call mem_dealloc(batch2orb)
+
+
+   ! extract Boo and Bvo integrals from Bop
+   ! --------------------------------------
+   !
+   ! Bop is in the "wrong" order based on T1-transformation 
+   ! i.e. hole and particle indices are reversed.
+   ! Boo should also be in the reverse order on output so we just copy 
+   call mem_alloc(Boo,nx,no,no,"RICC2 int Boo")
+   call dcopy(nx*no*no,Bop,1,Boo,1)
+   !
+   ! Bvo however should be in the correct order on output
+   temp => Bop(:,:,no+1:nv)
+   call mem_alloc(Bvo,nx,nv,no,"RICC2 int Bvo")
+   call array_reorder_3d(1.0e0_realk,temp,nx,no,nv,[1,3,2],0.0e0_realk,Bvo)
+
+   nullify(temp)
+   call mem_dealloc(Bop)
+
+end subroutine get_ricc2_integrals2
 
 
 !> \brief  Calculate J and G contributions to RI-CC2 residual/linear trans. vector
