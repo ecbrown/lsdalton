@@ -421,11 +421,10 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! Get three center integrals in MO B^Q_pi 
    ! ---------------------------------------
    !It is assumed that you can have 3*(nbasisAux/numnodes,nvirt,nocc) + nbasisAux*nbasisAux  in memory 
-   call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,lsit,.true.)
-   call mem_dealloc(Boo)
-   call mem_dealloc(Bvo)
-   call get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,lsit)
-   call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
+   !call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,lsit,.true.)
+   call get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,Bov,lsit)
+   if (dbg) call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
+   nbx = nx
 
    if (prt) then
       write(tlabel,'(a)') "RI-CC2: Get 3-center intergrals"
@@ -3324,7 +3323,7 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,nbx,bd,bsta,Bvo,fov,eocc,e
 end subroutine get_batched_doubles_amplitudes
 
 
-subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,lsit)
+subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,Bov,lsit)
 
    implicit none
 
@@ -3333,11 +3332,11 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,lsit)
    !> transformation matrices
    real(realk), intent(in) :: co(nb,no), yo(nb,no), cv(nb,nv), xv(nb,nv)
    !> 3-center MO integrals
-   real(realk), pointer, intent(inout) :: Boo(:,:,:), Bvo(:,:,:)
+   real(realk), pointer, intent(inout) :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
 
-   real(realk), pointer :: Int2C(:), VPQ(:), w1(:), w2(:), xtrans(:)
+   real(realk), pointer :: Int2C(:), VPQ(:), w1(:), w2(:), w3(:), xtrans(:)
    real(realk), pointer :: Bop(:,:,:), temp(:,:,:)
    integer(kind=long) :: w1size, w2size
    integer :: nm, i
@@ -3379,7 +3378,7 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,lsit)
 
    ! Get all necesary batch information and array sizes
    ! --------------------------------------------------
-   call get_beta_loop_batch_info(nx,no,nv,nb,w1size,w2size,real_max_dim, &
+   call get_beta_loop_batch_info(2,nx,no,nv,nb,w1size,w2size,real_max_dim, &
       & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
 
    nm = no+nv
@@ -3387,13 +3386,16 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,lsit)
    w2size = nx*real_max_dim*no
    call mem_alloc(w1,w1size,"RICC2 int w1")
    call mem_alloc(w2,w2size,"RICC2 int w2")
+   call mem_alloc(w3,nx*real_max_dim*no,"RICC2 int w3")
    call mem_alloc(Bop,nx,no,nm,"RICC2 int Bop")
+   call mem_alloc(Bov,nx,no,nv,"RICC2 int Bov")
    call mem_alloc(xtrans,real_max_dim*nm,"RICC2 int xtrans")
    Bop = 0.0_realk
+   Bov = 0.0_realk
 
    call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
       & intspec,screen_rhs,do_screen_batch,lsit)
-
+   
 
    ! Batch over basis set index beta
    ! -------------------------------
@@ -3420,6 +3422,9 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,lsit)
       ! w2[Q;beta,~i] <= w1[Q;beta,alpha] yo[alpha,i]
       call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,yo,nb,0.0E0_realk,w2,nx*bdim)
 
+      ! w3[Q;beta,i] <= w1[Q;beta,alpha] co[alpha,i]
+      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,co,nb,0.0E0_realk,w3,nx*bdim)
+
       ! w1[P;beta,~i] <= VPQ[P;Q] w2[Q;beta,~i]
       call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w2,nx,0.0E0_realk,w1,nx)
 
@@ -3428,6 +3433,15 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,lsit)
       
       ! Bop[P,~i,~p] <= w2[P,~i,beta] xtrans[beta,~p]
       call dgemm('n','n',nx*no,nm,bdim,1.0E0_realk,w2,nx*no,xtrans,bdim,1.0E0_realk,Bop,nx*no)
+
+      ! w1[P;beta,i] <= VPQ[P;Q] w3[Q;beta,i]
+      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w3,nx,0.0E0_realk,w1,nx)
+       
+      ! w2[P,i,beta] <= w1[P,beta,i] (reordering)
+      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
+      !
+      ! Bov[P,i,a] <= w2[P,i,beta] cv[beta,a]
+      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,cv(bsta,1),nb,1.0E0_realk,Bov,nx*no)
 
    end do batch_beta
 
@@ -3441,6 +3455,7 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,lsit)
    call mem_dealloc(xtrans)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
+   call mem_dealloc(w3)
 
    ! free integral stuff
    call mem_dealloc(nsx)
@@ -3547,7 +3562,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
 
    ! Get all necesary batch information and array sizes
    ! --------------------------------------------------
-   call get_beta_loop_batch_info(nx,no,nv,nb,w1size,w2size,real_max_dim, &
+   call get_beta_loop_batch_info(1,nx,no,nv,nb,w1size,w2size,real_max_dim, &
       & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
 
    call mem_alloc(w1,w1size,"JG cont w1")
@@ -3639,11 +3654,13 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
 end subroutine get_J_and_G_contributions
 
 
-subroutine get_beta_loop_batch_info(nx,no,nv,nb,w1size,w2size,real_max_dim, &
+subroutine get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, &
       & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
 
    implicit none
 
+   !> job index to decide how to calculate the memory requirments
+   integer, intent(in) :: job
    !> orbital dimensions
    integer, intent(in) :: nx, no, nv, nb
    !> size of working arrays to be allocated
@@ -3669,9 +3686,10 @@ subroutine get_beta_loop_batch_info(nx,no,nv,nb,w1size,w2size,real_max_dim, &
 
    output = DECinfo%output
    factor = 0.8_realk 
+   fullRHS = .false.
    call get_currently_available_memory(free_mem)
    call determine_maxBatchOrbitalsize(output,lsit%Setting,est_max_dim,intspec(2))
-   call get_beta_loop_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem)
+   call get_beta_loop_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job)
 
    ! check that memory can be allocated with minimal batch size
    if (mem >= factor*free_mem) then
@@ -3683,7 +3701,7 @@ subroutine get_beta_loop_batch_info(nx,no,nv,nb,w1size,w2size,real_max_dim, &
    ! increase batch size as much as posible
    do while (mem < factor*free_mem)
       est_max_dim = est_max_dim + 1
-      call get_beta_loop_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem)
+      call get_beta_loop_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job)
 
       ! quit loop if the full dim can be allocated
       if (est_max_dim >= nb) then
@@ -3700,26 +3718,43 @@ subroutine get_beta_loop_batch_info(nx,no,nv,nb,w1size,w2size,real_max_dim, &
       & iCenter,intspec(2),est_max_dim,nb,real_max_dim,nbat,lsit%setting)
 
    if (DECinfo%pl>0) then
-      print *, " RI-CC2: beta loop info:"
-      print *, "    Max. batch dimension   = ",real_max_dim
-      print *, "    Tot. number of batches = ",nbat
+      print *, "RI-CC2: beta loop info:"
+      print *, "   Max. batch dimension   = ",real_max_dim
+      print *, "   Tot. number of batches = ",nbat
+      print *, "   Tot. Memory required   = ",mem," GB"
    end if
 
 end subroutine get_beta_loop_batch_info
 
 
-subroutine get_beta_loop_mem(nx,no,nv,nb,bdim,w1size,w2size,mem)
+subroutine get_beta_loop_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
    implicit none
 
-   integer, intent(in) :: nx,no,nv,nb,bdim
+   integer, intent(in) :: job,nx,no,nv,nb,bdim
    integer(kind=long), intent(inout) :: w1size, w2size
    real(realk), intent(inout) :: mem
-   integer :: imem
+   integer :: imem, nm
 
-   imem = nx*bdim*nv ! Bxa
-   w1size = max(nx*no*nv, no*nb, nx*bdim*no, nx*nb*bdim) ! working array 1
-   w2size = max(nx*no*bdim, nx*bdim*nv) ! working array 2
-   imem = imem + w1size + w2size
+   select case(job)
+   case(1)
+      ! called for JG contribution routine
+      imem = nx*bdim*nv ! Bxa
+      w1size = max(nx*no*nv, no*nb, nx*bdim*no, nx*nb*bdim) ! working array 1
+      w2size = max(nx*no*bdim, nx*bdim*nv) ! working array 2
+      imem = imem + w1size + w2size
+   case(2)
+      ! called for Ground state main integrals routine
+      nm = no + nv
+      w1size = max(nx*bdim*nb, nx*bdim*no, nx*no*nm) ! working array 1
+      w2size = nx*bdim*no ! working array 2
+      imem = w1size + w2size
+      imem = imem + nx*bdim*no ! working array 3
+      imem = imem + nx*no*nm + nx*no*nv ! Bop and Bov integrals
+      imem = imem + bdim*nm ! xtrans
+   case default
+      call lsquit("get_beta_loop_mem: unknow job ID",DECinfo%output)
+   end select
+
 
    mem = imem*8.0e-9_realk ! in GB
 
