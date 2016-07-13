@@ -512,7 +512,7 @@ contains
       !> Singles and doubles trial and optimized vectors
       type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
       type(tensor),intent(inout) :: bopt1(nexc), bopt2
-      type(tensor),intent(inout) :: b1_prev(:)
+      type(tensor),intent(inout),pointer :: b1_prev(:)
       !> Guess (in) and optimized (out) excitation energies
       real(realk), intent(inout) :: eival(subdim)
       !> coupled cluster model
@@ -655,7 +655,7 @@ contains
       type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
       type(tensor),intent(inout) :: bopt1(nexc), bopt2
       !> (lofex only), optimized excitation vector from previous iterations
-      type(tensor), intent(in) :: b1_prev(:)
+      type(tensor), intent(in),pointer :: b1_prev(:)
       !> Guess (in) and optimized (out) excitation energies
       real(realk), intent(inout) :: eival(M)
       !> coupled cluster model
@@ -691,6 +691,7 @@ contains
       ! For timings
       real(realk) :: dtw, ttot
       character(80) :: tlabel
+
 
       ! Tensor info for singles and doubles
       bg = mem_is_background_buf_init()
@@ -1291,7 +1292,7 @@ contains
       !> which vector to consider
       logical, pointer, intent(inout) :: incl(:)
       !> set of previous vectors
-      type(tensor), intent(in) :: B(n)
+      type(tensor), intent(in),pointer :: B(:)
       !> Invert of overlap matrix of previous roots
       real(realk), pointer, intent(inout) :: Sinv(:,:)
       !> criterion for significant norm value
