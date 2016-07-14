@@ -90,7 +90,7 @@ CONTAINS
       M = min(nroots*nroots,nocc*nvirt)
       call mem_alloc(omegas,M)
       do i=1,M
-         omegas(i) = 0.0_realk
+         omegas(i) = huge(1.0_realk)
       end do
 
       IF(.NOT.Cmo_final_saved)call lsquit('Cmo_final have not been saved (util_save_MOinfo)',-1)
