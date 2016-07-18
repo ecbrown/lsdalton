@@ -3336,7 +3336,7 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,Bov,lsit)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
 
-   real(realk), pointer :: Int2C(:), VPQ(:), w1(:), w2(:), w3(:), xtrans(:)
+   real(realk), pointer :: VPQ(:), w1(:), w2(:), w3(:), xtrans(:)
    real(realk), pointer :: Bop(:,:,:), temp(:,:,:)
    integer(kind=long) :: w1size, w2size
    integer :: nm, i
@@ -3363,17 +3363,7 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,Bov,lsit)
 
    ! Calculate (P|Q)^(-1/2)
    ! ----------------------
-   call mem_alloc(VPQ,nx*nx,"RICC2 int VPQ")
-   call GetOperatorFromCharacter(oper,intspec(5),lsit%Setting)
-   IF(DECinfo%RIMP2_lowdin)THEN
-      call mem_alloc(Int2C,nx*nx,"RICC2 int Int2C")
-      call II_get_RI_AlphaBeta_2centerInt(output,output,Int2C,lsit%setting,nx,oper)
-      call lowdin_diag_S_minus_sqrt(nx,Int2C,VPQ,output)
-      call mem_dealloc(Int2C)
-   else
-      call II_get_RI_AlphaBeta_2centerInt(output,output,VPQ,lsit%setting,nx,oper)
-      call Get_InverseCholeskyFactor(nx,VPQ,output)
-   end if
+   call ricc2_get_VPQ(nx,VPQ,intspec,lsit)
 
 
    ! Get all necesary batch information and array sizes
@@ -3521,7 +3511,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
 
-   real(realk), pointer :: Int2C(:), VPQ(:), w1(:), w2(:), Bxa(:)
+   real(realk), pointer :: VPQ(:), w1(:), w2(:), Bxa(:)
    integer(kind=long) :: w1size, w2size
    logical :: fullRHS
 
@@ -3547,17 +3537,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
 
    ! Calculate (P|Q)^(-1/2)
    ! ----------------------
-   call mem_alloc(VPQ,nx*nx,"JG cont VPQ")
-   call GetOperatorFromCharacter(oper,intspec(5),lsit%Setting)
-   IF(DECinfo%RIMP2_lowdin)THEN
-      call mem_alloc(Int2C,nx*nx,"JG cont Int2C")
-      call II_get_RI_AlphaBeta_2centerInt(output,output,Int2C,lsit%setting,nx,oper)
-      call lowdin_diag_S_minus_sqrt(nx,Int2C,VPQ,output)
-      call mem_dealloc(Int2C)
-   else
-      call II_get_RI_AlphaBeta_2centerInt(output,output,VPQ,lsit%setting,nx,oper)
-      call Get_InverseCholeskyFactor(nx,VPQ,output)
-   end if
+   call ricc2_get_VPQ(nx,VPQ,intspec,lsit)
 
 
    ! Get all necesary batch information and array sizes
@@ -3876,6 +3856,64 @@ subroutine setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,
    endif
 
 end subroutine setup_screening_for_beta_loop
+
+
+!> purpose: Allocate and calculate VPQ (RI two center ERI)
+!> author:  Pablo Baudin
+!> date:    Jul. 2016
+subroutine ricc2_get_VPQ(nx,VPQ,intspec,lsit)
+   implicit none
+   integer, intent(in) :: nx
+   real(realk), pointer, intent(inout) :: VPQ(:)
+   character, intent(in) :: intspec(5)
+   type(lsitem), intent(inout) :: lsit
+
+   real(realk), pointer :: Int2C(:)
+   integer :: oper, output, dummyjob
+   logical :: master
+
+   output = DECinfo%output 
+   master = .true.
+#ifdef VAR_MPI
+   master = (infpar%lg_mynum == infpar%master)
+#endif
+   
+
+   call mem_alloc(VPQ,nx*nx,"RICC2 VPQ")
+   call GetOperatorFromCharacter(oper,intspec(5),lsit%Setting)
+
+   ! master get VPQ
+   ! --------------
+   if (master) then
+      IF(DECinfo%RIMP2_lowdin)THEN
+         call mem_alloc(Int2C,nx*nx,"RICC2 Int2C")
+         call II_get_RI_AlphaBeta_2centerInt(output,output,Int2C,lsit%setting,nx,oper)
+         call lowdin_diag_S_minus_sqrt(nx,Int2C,VPQ,output)
+         call mem_dealloc(Int2C)
+      else
+         call II_get_RI_AlphaBeta_2centerInt(output,output,VPQ,lsit%setting,nx,oper)
+         call Get_InverseCholeskyFactor(nx,VPQ,output)
+      end if
+
+   ! slaves help master in the construction of VPQ
+   ! ---------------------------------------------
+   else
+#ifdef VAR_MPI
+      call time_start_phase(PHASE_IDLE)
+      call ls_mpibcast(dummyjob,infpar%master,infpar%lg_comm)
+      if (dummyjob /= LSGETINT) then
+         call lsquit('MPI error in ricc2_get_VPQ',output)
+      end if
+      call time_start_phase(PHASE_WORK)
+      call lsmpi_getIntegrals_Slave(infpar%lg_comm)
+#endif
+   end if
+
+   ! broadcast VPQ
+   ! -------------
+   call ls_mpibcast(VPQ,nx*nx,infpar%master,infpar%lg_comm)
+
+end subroutine ricc2_get_VPQ
 
 
 end module ricc2_module
