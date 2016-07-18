@@ -39,6 +39,7 @@ module ricc2_module
    use cc_tools_module
    use dec_tools_module
    use crop_tools_module
+   use ccintegrals
 
    ! temporary modules
    use ricc2_noddy_module
@@ -51,6 +52,7 @@ module ricc2_module
    public :: get_ricc2_left_transfo, get_RHS_ricc2_gs_multipliers
    public :: get_RHS_ricc2_ex_multipliers, get_ricc2_transition_dipole_moments
    public :: dec_get_ricc2_doubles, ricc2_normalize_excitation_vectors
+   public :: get_ccs_transfo
 
 contains
 
@@ -1905,6 +1907,8 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
    ! bfao[mu,nu] = bfao[mu,nu] - sum_{Q,sigma} Bint[Q,sigma,mu]^T w2[Q,sigma,nu]
    call dgemm('t','n',nb,nb,nbx*nb,-1.0E0_realk,Bint,nbx*nb,w2,nbx*nb,1.0E0_realk,bfao,nb)
    
+   write(DECinfo%output,*) "RICCS AO FOCK MATRIX"
+   call ls_output(bfao,1,nb,1,nb,nb,nb,1,DECinfo%output)
 
    ! Calculate MO b1-transformed Fock matrix
    ! ---------------------------------------
@@ -1969,6 +1973,117 @@ subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
    end if
 
 end subroutine get_riccs_transfo
+subroutine get_ccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
+
+   implicit none
+
+   !> Number of basis functions
+   integer, intent(in) :: nb
+   !> Number of occupied orbitals
+   integer, intent(in) :: no
+   !> Number of virtual orbitals
+   integer, intent(in) :: nv
+   !> Orbital energies 
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   !> the linear transformed vector
+   type(tensor), intent(inout) :: sigma1
+   !> the singles trial excitation vector
+   type(tensor), intent(in) :: b1
+   !> canonical MO coefficients 
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+   !> First iteration
+   logical, intent(in) :: first
+
+   !> Local variables
+   !  ---------------
+   real(realk), pointer :: w1(:), w2(:)
+   integer :: a,i
+
+   ! Timings
+   real(realk) :: dtw, ttot
+   character(80) :: tlabel
+   logical :: time
+
+
+   call time_start_phase(PHASE_INIT,twall=ttot)
+
+   ! print timings?
+   time = (DECinfo%PL>0)
+
+   call mem_alloc(w1,nb*nb,"CCS w1")
+   call mem_alloc(w2,nb*nb,"CCS w2")
+
+   ! Get b1-transformed AO density matrix
+   ! ------------------------------------
+   !
+   ! P[lambda,sigma] = sum_{j,b} C[lambda,j] b[b,j] C[sigma,b]
+   !
+   ! w1[lambda,j] <= sum_b C[lambda,b] b[b,j]
+   call dgemm('n','n',nb,no,nv,1.0E0_realk,Cv,nb,b1%p%p,nv,0.0E0_realk,w1,nb)
+   !
+   ! w2[lambda,sigma] <= sum_j w1[lambda,j] C[sigma,j]^T
+   call dgemm('n','t',nb,nb,no,1.0E0_realk,w1,nb,Co,nb,0.0E0_realk,w2,nb)
+
+   if (time) then
+      write(tlabel,'(a)') "CCS: Get density Matrix"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
+
+   ! get AO b1-transformed fock matrix in w1 (w2 contains the density matrix)
+   ! ------------------------------------------------------------------------
+   w1 = 0.0_realk
+   call dec_fock_transformation_fortran_array(nb,w1,w2,lsit,.false.,.false.)
+   !call II_get_Fock_mat(DECinfo%output,DECinfo%output,lsit%setting,w2,.false.,w1,1,.false.)
+   write(DECinfo%output,*) "CCS AO FOCK MATRIX"
+   call ls_output(w1,1,nb,1,nb,nb,nb,1,DECinfo%output)
+   
+   if (time) then
+      write(tlabel,'(a)') "CCS: Get AO b1-Fock Matrix"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
+
+   ! Calculate MO b1-transformed Fock matrix
+   ! ---------------------------------------
+   !
+   ! w2[mu,i] <= sum_nu w1[mu,nu] Co[nu,i]
+   call dgemm('n','n',nb,no,nb,1.0E0_realk,w1,nb,Co,nb,0.0E0_realk,w2,nb)
+   !
+   ! sigma1[a,i] <= sum_mu Cv[mu,a]^T w2[mu,i]
+   call dgemm('t','n',nv,no,nb,1.0E0_realk,Cv,nb,w2,nb,0.0E0_realk,sigma1%p%p,nv)
+
+   if (time) then
+      write(tlabel,'(a)') "CCS: Get MO b1-Fock Matrix"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
+
+
+   ! Final contribution to transformed vector
+   ! ----------------------------------------
+   do a=1,nv
+      do i=1,no
+         call tensor_set_elm(sigma1,[a,i],tensor_get_elm(sigma1,[a,i]) + (evir(a) - eocc(i))*tensor_get_elm(b1,[a,i]))
+      end do
+   end do
+
+
+   if (time) then
+      write(tlabel,'(a)') "CCS: Get last part of vector"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
+
+   ! Finalization
+   ! ------------
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+
+   if (time) then
+      write(tlabel,'(a)') "CCS: Total time in linear transfo"
+      call time_start_phase(PHASE_WORK,ttot=ttot,labelttot=tlabel)
+   end if
+
+end subroutine get_ccs_transfo
 
 
 !> \brief  Calculate RI-CC2 transition dipole moments
@@ -3911,7 +4026,9 @@ subroutine ricc2_get_VPQ(nx,VPQ,intspec,lsit)
 
    ! broadcast VPQ
    ! -------------
+#ifdef VAR_MPI
    call ls_mpibcast(VPQ,nx*nx,infpar%master,infpar%lg_comm)
+#endif
 
 end subroutine ricc2_get_VPQ
 

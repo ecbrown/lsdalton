@@ -916,7 +916,7 @@ contains
                   call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),Co%p%p,Cv%p%p, &
                      & xv%p%p,yo%p%p,refX,mylsitem,first=(iter==1),t1fock=t1fock)
                case (MODEL_RICCS)
-                  call get_riccs_transfo(nb,no,nv,eocc,evir,Ab1(i),b1(i),Co%p%p,Cv%p%p, &
+                  call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i),b1(i),Co%p%p,Cv%p%p, &
                      & mylsitem,first=(iter==1))
                case default
                   print *, "ERROR(eigenvalue solver): Left hand transformation not&
@@ -934,7 +934,7 @@ contains
                   call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),Co%p%p,Cv%p%p, &
                      & xv%p%p,yo%p%p,refX,mylsitem,first=(iter==1),t1fock=t1fock)
                case (MODEL_RICCS)
-                  call get_riccs_transfo(nb,no,nv,eocc,evir,Ab1(i),b1(i),Co%p%p,Cv%p%p, &
+                  call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i),b1(i),Co%p%p,Cv%p%p, &
                      & mylsitem,first=(iter==1))
                case default
                   print *, "ERROR(eigenvalue solver): right hand transformation not&
