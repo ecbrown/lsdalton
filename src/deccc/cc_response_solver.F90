@@ -80,7 +80,7 @@ contains
          use_t1 = .false.
          if (.not.present(bopt2)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
          if (.not.present(t2)) call lsquit("cc_response_solver: wrong input 2",DECinfo%output)
-      case(MODEL_RICCS)
+      case(MODEL_CCS)
          use_doubles = .false.
          use_t1 = .false.
          if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
@@ -221,7 +221,7 @@ contains
          non_linear = .false.
          use_doubles = .true.
          use_t1 = .false.
-      case(MODEL_RICCS)
+      case(MODEL_CCS)
          non_linear = .false.
          use_doubles = .false.
          use_t1 = .false.
@@ -451,7 +451,7 @@ contains
          ! ----------------------------------
          ! MODIFY FOR NEW MODEL
          select case(ccmodel)
-         case(MODEL_RICCS,MODEL_RICC2)
+         case(MODEL_CCS,MODEL_RICC2)
             call print_cc_excit(ccmodel,nexc,excit)
          case default
             call print_cc_excit(ccmodel,nexc,excit,singlescomp=singlescomp(1:nexc))
@@ -920,7 +920,7 @@ contains
                case (MODEL_RICC2)
                   call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),Co%p%p,Cv%p%p, &
                      & xv%p%p,yo%p%p,refX,mylsitem,first=(iter==1),t1fock=t1fock)
-               case (MODEL_RICCS)
+               case (MODEL_CCS)
                   call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i),b1(i),Co%p%p,Cv%p%p, &
                      & mylsitem,first=(iter==1))
                case default
@@ -938,7 +938,7 @@ contains
                case (MODEL_RICC2)
                   call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),Co%p%p,Cv%p%p, &
                      & xv%p%p,yo%p%p,refX,mylsitem,first=(iter==1),t1fock=t1fock)
-               case (MODEL_RICCS)
+               case (MODEL_CCS)
                   call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i),b1(i),Co%p%p,Cv%p%p, &
                      & mylsitem,first=(iter==1))
                case default
@@ -2039,7 +2039,7 @@ contains
       ! The CCS file needs to have a different name not to be overwritten
       ! in the first lofex iteration as it is needed to generate the 
       ! orbital space (NTLMO) and starting vector for each new state.
-      if (ccmodel==MODEL_RICCS) then
+      if (ccmodel==MODEL_CCS) then
          filename = "ccs_rsp_eigenvecs_ao.restart"
       else
          filename = "cc_rsp_eigenvecs_ao.restart"

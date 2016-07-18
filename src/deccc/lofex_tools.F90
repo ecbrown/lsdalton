@@ -661,7 +661,7 @@ contains
       write(DECinfo%output,*)
       write(DECinfo%output,'(6x,a)')   '******************************************************************************'
       if (use_ccs) then
-         write(DECinfo%output,'(6x,a)')   '*                          RICCS excitation energies                         *'
+         write(DECinfo%output,'(6x,a)')   '*                           CCS excitation energies                         *'
       else
          write(DECinfo%output,'(6x,a)')   '*                           TDHF excitation energies                         *'
       end if

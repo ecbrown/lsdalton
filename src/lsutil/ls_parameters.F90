@@ -141,7 +141,7 @@ MODULE lsparameters
   integer,parameter :: EARLYBACKGROUNDBUFFER        = 74
   integer,parameter :: CCSD_MULT_PAR                = 75
   integer,parameter :: DEBUGMPIALLOC                = 76
-  integer,parameter :: COMM_RICCS_TRANSFO           = 77
+  integer,parameter :: COMM_CCS_TRANSFO             = 77
   integer,parameter :: COMM_RICC2_RESIDUAL          = 78
   integer,parameter :: LOFEXDRIVER                  = 79
   integer,parameter :: SOSRIMP2ENERGY               = 80

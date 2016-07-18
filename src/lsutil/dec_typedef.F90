@@ -46,7 +46,7 @@ module dec_typedef_module
   integer,parameter :: MODEL_LSTHCRIMP2 = 8
   integer,parameter :: MODEL_MP3        = 9   
   integer,parameter :: MODEL_LAOMP2     = 10
-  integer,parameter :: MODEL_RICCS      = 11
+  integer,parameter :: MODEL_CCS        = 11
   integer,parameter :: MODEL_RICC2      = 12
   integer,parameter :: MODEL_SOSRIMP2   = 13
 
@@ -1696,7 +1696,7 @@ module dec_typedef_module
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&
      & MODEL_SOSEX,MODEL_LSTHCRIMP2,MODEL_MP3,MODEL_LAOMP2,&
-     & MODEL_RICCS,MODEL_RICC2,FRAGMODEL_OCCRICC2,FRAGMODEL_VIRTRICC2,&
+     & MODEL_CCS,MODEL_RICC2,FRAGMODEL_OCCRICC2,FRAGMODEL_VIRTRICC2,&
      & nFOTs,MAX_ORB_MOCCSD,ndecenergies,FRAGMODEL_LAGMP2,&
      & FRAGMODEL_OCCMP2,FRAGMODEL_VIRTMP2,FRAGMODEL_LAGRPA,&
      & FRAGMODEL_OCCRPA,FRAGMODEL_VIRTRPA,FRAGMODEL_OCCCC2,&
@@ -2098,7 +2098,7 @@ CONTAINS
     ! MODIFY FOR NEW MODEL
     DECitem%cc_models(MODEL_MP2)        = 'MP2     '
     DECitem%cc_models(MODEL_CC2)        = 'CC2     '
-    DECitem%cc_models(MODEL_RICCS)      = 'RICCS   '
+    DECitem%cc_models(MODEL_CCS)        = 'CCS   '
     DECitem%cc_models(MODEL_RICC2)      = 'RICC2   '
     DECitem%cc_models(MODEL_CCSD)       = 'CCSD    '
     DECitem%cc_models(MODEL_CCSDpT)     = 'CCSD(T) '

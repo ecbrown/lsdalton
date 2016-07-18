@@ -1,5 +1,5 @@
 !> @file
-!> RI-CCS and RI-CC2 main routines
+!> CCS and RI-CC2 main routines
 !> \author Pablo Baudin
 
 module ricc2_module
@@ -48,11 +48,10 @@ module ricc2_module
 
    private
 
-   public :: get_ricc2_residual, get_ricc2_right_transfo, get_riccs_transfo
+   public :: get_ricc2_residual, get_ricc2_right_transfo, get_ccs_transfo
    public :: get_ricc2_left_transfo, get_RHS_ricc2_gs_multipliers
    public :: get_RHS_ricc2_ex_multipliers, get_ricc2_transition_dipole_moments
    public :: dec_get_ricc2_doubles, ricc2_normalize_excitation_vectors
-   public :: get_ccs_transfo
 
 contains
 
@@ -1685,294 +1684,6 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
 end subroutine get_RHS_ricc2_ex_multipliers
 
 
-!> \brief  Get RI-CCS linear transformed vector.
-!          1. Calculate or read 3-center integrals (Distributed)
-!          2. Calculate b1-transformed AO density matrix on each node
-!          3. Calculate parital b1-transformed AO fock matrix on each node
-!          4. transformed to MO basis 
-!          5. performed MPI reduction
-!          6. add orbital energy contributions
-!
-!> \author Pablo Baudin
-!> \date   Feb. 2016
-subroutine get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
-
-   implicit none
-
-   !> Number of basis functions
-   integer, intent(in) :: nb
-   !> Number of occupied orbitals
-   integer, intent(in) :: no
-   !> Number of virtual orbitals
-   integer, intent(in) :: nv
-   !> Orbital energies 
-   real(realk), intent(in) :: eocc(no), evir(nv)
-   !> the linear transformed vector
-   type(tensor), intent(inout) :: sigma1
-   !> the singles trial excitation vector
-   type(tensor), intent(in) :: b1
-   !> canonical MO coefficients 
-   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
-   !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: lsit
-   !> First iteration
-   logical, intent(in) :: first
-
-   !> Local variables
-   !  ---------------
-
-   ! MPI stuff
-   logical :: master, slaves
-   integer :: myrank, nnodes
-
-   ! Other stuff
-   real(realk), pointer :: interQ(:), w1(:), w2(:)
-   !> T1 and B1 transformed MO fock matrix
-   real(realk), pointer :: bfov(:,:), bfao(:,:)
-   integer :: w1size, w2size, bdim
-   integer :: i,j,a,b,ii,jj
-   real(realk) :: div, mem
-   logical :: dbg, dbg2, time
-
-   ! Timings
-   real(realk) :: dtw, ttot
-   character(80) :: tlabel
-
-   !> Integral stuff
-   real(realk), pointer :: Bint(:), VPQ(:)
-   type(matrix) :: identity
-   integer :: nx, nm, nbx
-   integer :: funit
-   logical :: file_exists
-   logical :: create_VPQ,TENSORTILING3C
-   character(25) :: filename
-   character :: intspec(5)
-   type(array2) :: l1,l2
-   type(array4) :: gao, gmo1, gmo2
-
-   TENSORTILING3C = .FALSE.
-   call time_start_phase(PHASE_INIT,twall=ttot)
-
-   ! DBG 
-   dbg = .false.
-   dbg2 = .false.
-   nx = lsit%input%molecule%nbastAUX
-   nm = no + nv
-
-   ! print timings?
-   time = (DECinfo%PL>0).and.master
-
-   ! Set MPI related info
-   ! --------------------
-   myrank        = 0
-   nnodes        = 1
-   master        = .true.
-   slaves = .false. ! is there local slaves
-#ifdef VAR_MPI
-   myrank        = infpar%lg_mynum
-   nnodes        = infpar%lg_nodtot
-   master        = (myrank == infpar%master)
-   slaves = (nnodes>1)
-
-
-   ! Waking up Slaves and communicate data
-   ! -------------------------------------
-   call time_start_phase(PHASE_COMM)
-   StartUpSlaves: if (master .and. (nnodes>1)) then
-      call ls_mpibcast(COMM_RICCS_TRANSFO,infpar%master,infpar%lg_comm)
-      call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
-      call ls_mpi_buffer(nb,infpar%master)
-      call ls_mpi_buffer(no,infpar%master)
-      call ls_mpi_buffer(nv,infpar%master)
-      call ls_mpi_buffer(first,infpar%master)
-      call ls_mpi_buffer(eocc,no,infpar%master)
-      call ls_mpi_buffer(evir,nv,infpar%master)
-      call ls_mpi_buffer(co,nb,no,infpar%master)
-      call ls_mpi_buffer(cv,nb,nv,infpar%master)
-      call mpicopy_lsitem(lsit,infpar%lg_comm)
-      call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
-
-      call ls_mpibcast(b1%p%p,i8*nv*no,infpar%master,infpar%lg_comm)
-   endif StartUpSlaves
-#endif
-
-
-   ! Get three center integrals
-   ! --------------------------
-   if (time) then
-      write(tlabel,'(a)') "RI-CCS: Initialization + MPI comm"
-      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-   else
-      call time_start_phase(PHASE_WORK)
-   end if
-
-
-   ! Generate three-center AO integrals
-   ! ----------------------------------
-   funit = -1
-   write(filename,'(a,i3.3,a)') "riccs_Bint_",myrank,".restart"
-   if (first) then 
-      ! calculate integral
-
-      ! Set 3-center integrals specifications
-      intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-      intspec(2) = 'R' !Regular AO basis function on center 3
-      intspec(3) = 'R' !Regular AO basis function on center 4
-      intspec(4) = 'C' !Coulomb Operator
-      intspec(5) = 'C' !Coulomb Operator
-
-      create_VPQ = .true.  ! on first call we calculate VPQ and get it back
-      call mem_alloc(VPQ,nx*nx)
-      call mat_init(identity,nb,nb)
-      call mat_identity(identity)
-      call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
-         & slaves,identity%elms,nb,identity%elms,nb,myrank,nnodes,Bint,nbx,VPQ, &
-         & create_VPQ,intspec,.false.,TENSORTILING3C)
-      call mat_free(identity)
-      call mem_dealloc(VPQ)
-
-      ! store on disk
-      call lsopen(funit,filename,'unknown','unformatted')
-      write(funit) nbx, nb, nb
-      write(funit) Bint
-      call lsclose(funit,'KEEP')
-   else
-     
-      ! sanity check
-      inquire(file=filename,exist=file_exists)
-      if (.not.file_exists) then
-         call lsquit("get_riccs_integrals: file riccs_Bint_xxx.restart missing",DECinfo%output)
-      end if
-    
-      ! read integral from disk
-      call lsopen(funit,filename,'unknown','unformatted')
-      read(funit) nbx, ii, jj
-      if ((ii/=nb).or.(jj/=nb)) call lsquit("get_riccs_integrals: wrong file",DECinfo%output)
-      call mem_alloc(Bint,nbx*nb*nb)
-      read(funit) Bint
-      call lsclose(funit,'KEEP')
-   end if
-
-   if (time) then
-      write(tlabel,'(a)') "RI-CCS: Get integrals"
-      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-   end if
-
-   ! Allocate working arrays and find out batch size
-   ! -----------------------------------------------
-   w1size = max(no*nb*i8, nb*nbx*nb*i8)
-   w2size = max(nb*nb*i8, nbx*nb*nb*i8)
-   call mem_alloc(interQ,nbx,'RI-CCS: interQ')
-   call mem_alloc(bfao,nb,nb,'RI-CCS: bfao')
-   call mem_alloc(w1,w1size,'RI-CCS: work array 1')
-   call mem_alloc(w2,w2size,'RI-CCS: work array 2')
-   interQ = 0.0e0_realk
-   bfao = 0.0e0_realk
-   w1 = 0.0e0_realk
-   w2 = 0.0e0_realk
-
-
-   ! Get b1-transformed AO density matrix
-   ! ------------------------------------
-   !
-   ! P[lambda,sigma] = sum_{j,b} C[lambda,j] b[b,j] C[sigma,b]
-   !
-   ! w1[j,sigma] <= sum_b b[b,j]^T C[sigma,b]^T
-   call dgemm('t','t',no,nb,nv,1.0E0_realk,b1%p%p,nv,Cv,nb,0.0E0_realk,w1,no)
-   !
-   ! w2[lambda,sigma] <= sum_j C[lambda,j] w1[j,sigma]
-   call dgemm('n','n',nb,nb,no,1.0E0_realk,Co,nb,w1,no,0.0E0_realk,w2,nb)
-
-
-   ! Calculate Coulomb part of AO b1-transformed Fock matrix
-   ! -------------------------------------------------------
-   !
-   ! interQ[Q] <= sum_{lambda,sigma} Bint[Q,lambda,sigma] w2[lambda,sigma]
-   call dgemv('n',nbx,nb*nb,1.0E0_realk,Bint,nbx,w2,1,0.0E0_realk,interQ,1)
-   !
-   ! bfao[mu,nu] <= 2.0 sum_Q Bint[Q,mu,nu]^T interQ[Q]
-   !
-   call dgemv('t',nbx,nb*nb,2.0E0_realk,Bint,nbx,interQ,1,0.0E0_realk,bfao,1)
-
-
-   ! Calculate exchange part of AO b1-transformed Fock matrix
-   ! --------------------------------------------------------
-   !
-   ! w1[sigma,Q,nu] = sum_lambda P[lambda,sigma]^T Bint[Q,nu,lambda]^T
-   call dgemm('t','t',nb,nbx*nb,nb,1.0E0_realk,w2,nb,Bint,nbx*nb,0.0E0_realk,w1,nb)
-   !
-   ! w2[Q,sigma,nu] <= w1[sigma,Q,nu] (reordering)
-   call array_reorder_3d(1.0e0_realk,w1,nb,nbx,nb,[2,1,3],0.0e0_realk,w2)
-   !
-   ! bfao[mu,nu] = bfao[mu,nu] - sum_{Q,sigma} Bint[Q,sigma,mu]^T w2[Q,sigma,nu]
-   call dgemm('t','n',nb,nb,nbx*nb,-1.0E0_realk,Bint,nbx*nb,w2,nbx*nb,1.0E0_realk,bfao,nb)
-   
-   write(DECinfo%output,*) "RICCS AO FOCK MATRIX"
-   call ls_output(bfao,1,nb,1,nb,nb,nb,1,DECinfo%output)
-
-   ! Calculate MO b1-transformed Fock matrix
-   ! ---------------------------------------
-   !
-   ! w1[mu,i] <= sum_nu bfao[mu,nu] Co[nu,i]
-   call dgemm('n','n',nb,no,nb,1.0E0_realk,bfao,nb,Co,nb,0.0E0_realk,w1,nb)
-   !
-   ! sigma1[a,i] <= sum_mu Cv[mu,a]^T w1[mu,i]
-   call dgemm('t','n',nv,no,nb,1.0E0_realk,Cv,nb,w1,nb,0.0E0_realk,sigma1%p%p,nv)
-
-   if (time) then
-      write(tlabel,'(a)') "RI-CCS: Get b1-Fock Matrix"
-      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-   end if
-
-   ! Perform reduction if required and send slaves home
-   ! --------------------------------------------------
-#ifdef VAR_MPI
-   if (nbx<nx) then
-      call time_start_phase(PHASE_COMM)
-      call lsmpi_reduction(sigma1%p%p,nv*no,infpar%master,infpar%lg_comm)
-      call time_start_phase(PHASE_WORK)
-   end if
-
-   if (.not. master) then
-      call mem_dealloc(interQ)
-      call mem_dealloc(w1)
-      call mem_dealloc(w2)
-      call mem_dealloc(bfao)
-      call mem_dealloc(Bint)
-      return
-   end if
-#endif
-
-   ! Final contribution to transformed vector
-   ! ----------------------------------------
-   do a=1,nv
-      do i=1,no
-         call tensor_set_elm(sigma1,[a,i],tensor_get_elm(sigma1,[a,i]) + (evir(a) - eocc(i))*tensor_get_elm(b1,[a,i]))
-      end do
-   end do
-
-
-   if (time) then
-      write(tlabel,'(a)') "RI-CCS: Get last part of vector"
-      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-   end if
-
-   ! Finalization
-   ! ------------
-   call mem_dealloc(interQ)
-   call mem_dealloc(w1)
-   call mem_dealloc(w2)
-   call mem_dealloc(bfao)
-
-   ! integral stuff
-   call mem_dealloc(Bint)
-
-   if (time) then
-      write(tlabel,'(a)') "RI-CCS: Total time in residual"
-      call time_start_phase(PHASE_WORK,ttot=ttot,labelttot=tlabel)
-   end if
-
-end subroutine get_riccs_transfo
 subroutine get_ccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
 
    implicit none
@@ -4037,10 +3748,10 @@ end module ricc2_module
 
 
 #ifdef VAR_MPI
-!> Purpose: Waking up slaves for get_riccs_transfo routine
+!> Purpose: Waking up slaves for get_ccs_transfo routine
 !> Author:  Pablo Baudin
 !> Date:    Feb. 2016
-subroutine slaves_get_riccs_transfo()
+subroutine slaves_get_ccs_transfo()
    use precision
    use ricc2_module
    use dec_typedef_module
@@ -4105,7 +3816,7 @@ subroutine slaves_get_riccs_transfo()
    call tensor_zero(sigma1)
 
    ! call main routine
-   call get_riccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
+   call get_ccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
 
    ! deallocate slave stuff:
    call tensor_free(b1)
@@ -4116,7 +3827,7 @@ subroutine slaves_get_riccs_transfo()
    call mem_dealloc(cv)
    call ls_free(lsit)
 
-end subroutine slaves_get_riccs_transfo
+end subroutine slaves_get_ccs_transfo
 
 
 subroutine slaves_get_ricc2_residual()

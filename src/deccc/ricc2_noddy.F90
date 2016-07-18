@@ -1,5 +1,5 @@
 !> @file
-!> RI-CCS and RI-CC2 debug/noddy routines
+!> RI-CC2 debug/noddy routines
 !> \author Pablo Baudin
 
 module ricc2_noddy_module

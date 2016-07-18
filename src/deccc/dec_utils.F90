@@ -4454,8 +4454,8 @@ end function max_batch_dimension
     case(MODEL_RICC2)
        call print_energy('Total RI-CC2 energy', Ehf+Ectmp,lupri)
 
-    case(MODEL_RICCS)
-       call print_energy('Total RI-CCS energy', Ehf+Ectmp,lupri)
+    case(MODEL_CCS)
+       call print_energy('Total CCS energy', Ehf+Ectmp,lupri)
 
     case(MODEL_CCSD)
        if (DECinfo%F12) then

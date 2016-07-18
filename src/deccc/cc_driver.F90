@@ -313,7 +313,7 @@ contains
 #endif
 
       ! for CCS model only response calculation is needed:
-      if(ccmodel == MODEL_RICCS) then
+      if(ccmodel == MODEL_CCS) then
          ! (here VOVO is a dummy argument so no need to reorder)
          call cc_response_solver_wrapper(ccmodel,nb,no,nv,fock,Co,Cv,myls,excit, &
             & bopt1=bopt1,t1=t1f,frag=frag,mol=mol)
@@ -1318,8 +1318,8 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
       write(DECinfo%output,'(1X,a)') '*                      Full CCSD calculation is done !                      *'
    else if (ccmodel == MODEL_CC2 ) then
       write(DECinfo%output,'(1X,a)') '*                      Full CC2 calculation is done !                       *'
-   else if (ccmodel == MODEL_RICCS ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full RI-CCS calculation is done !                    *'
+   else if (ccmodel == MODEL_CCS ) then
+      write(DECinfo%output,'(1X,a)') '*                      Full CCS calculation is done !                       *'
    else if (ccmodel == MODEL_RICC2 ) then
       write(DECinfo%output,'(1X,a)') '*                      Full RI-CC2 calculation is done !                    *'
    else if (ccmodel == MODEL_MP2 ) then
