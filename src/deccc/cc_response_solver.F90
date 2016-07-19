@@ -530,8 +530,8 @@ contains
    !> \author Pablo Baudin
    !> \date   Nov. 2015
    subroutine non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,nprev, &
-            & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles,pl, &
-            & read_guess,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
+         & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles,pl, &
+         & read_guess,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
 
       implicit none
 
@@ -573,9 +573,9 @@ contains
       !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
       type(tensor),intent(inout), optional :: iajb
       !> Singles and doubles trial and optimized vectors
-      type(tensor),intent(inout), optional :: b1(maxnumeival), b2(:)
-      type(tensor),intent(inout), optional :: bopt1(nexc), bopt2(:)
-      type(tensor),intent(inout),pointer, optional :: b1_prev(:)
+      type(tensor),intent(inout), optional :: b1(:), b2(:)
+      type(tensor),intent(inout), optional :: bopt1(:), bopt2(:)
+      type(tensor),intent(in), pointer, optional :: b1_prev(:)
 
       type(tensor), pointer :: bopt1tmp(:)
       real(realk), pointer :: final_eival(:)
@@ -750,10 +750,10 @@ contains
       !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
       type(tensor),intent(inout), optional :: iajb
       !> Singles and doubles trial and optimized vectors
-      type(tensor),intent(inout), optional :: b1(maxnumeival), b2(:)
-      type(tensor),intent(inout), optional :: bopt1(nexc), bopt2(:)
+      type(tensor),intent(inout), optional :: b1(:), b2(:)
+      type(tensor),intent(inout), optional :: bopt1(:), bopt2(:)
       !> (lofex only), optimized excitation vector from previous iterations
-      type(tensor), intent(in),pointer, optional :: b1_prev(:)
+      type(tensor), intent(in), pointer, optional :: b1_prev(:)
       !> part of singles in excitation vector
       real(realk), intent(inout), optional :: singlescomp(nexc)
       !> Reference excitation energy for effective Jacobian only
@@ -1384,7 +1384,7 @@ contains
       !> which vector to consider
       logical, pointer, intent(inout) :: incl(:)
       !> set of previous vectors
-      type(tensor), intent(in),pointer :: B(:)
+      type(tensor), intent(in) :: B(:)
       !> Invert of overlap matrix of previous roots
       real(realk), pointer, intent(inout) :: Sinv(:,:)
       !> criterion for significant norm value
