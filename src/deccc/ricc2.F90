@@ -355,7 +355,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    real(realk), pointer :: interQ(:), w1(:), w2(:), t1tmp(:,:), fov(:,:)
    integer :: w1size, w2size, bdim
    integer :: i,j,a,b,ii,jj
-   real(realk) :: div, mem
+   real(realk) :: div, free_mem
 
    ! Timings
    real(realk) :: dtw, ttot
@@ -369,6 +369,9 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    dbg = .false.
    nx = lsit%input%molecule%nbastAUX
    nm = no + nv
+
+   call get_currently_available_memory(free_mem)
+   write(DECinfo%output,*) "INFO: free memory in get_ricc2_residual = ",free_mem," GB"
 
    ! Set MPI related info
    ! --------------------
@@ -3501,9 +3504,10 @@ subroutine get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, 
 
    ! check that memory can be allocated with minimal batch size
    if (mem >= factor*free_mem) then
+      write(output,*) "Job type (loop) : ",job
       write(output,*) "Available memory: ",factor*free_mem," GB"
       write(output,*) "Required memory : ",mem," GB"
-      call lsquit("Not enough memory in get_J_and_G_contributions",output)
+      call lsquit("Not enough memory in RICC2 beta loop",output)
    end if
    
    ! increase batch size as much as posible
