@@ -3052,12 +3052,16 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
    do_twocme = .true.
    if (present(twocme)) do_twocme = twocme
 
-   extra = 0.0e0_realk
-   factor = 1.0e0_realk
    ! Get doubles amplitudes or excitation vector (in w2)
    ! ---------------------------------------------------
    !
    ! w2[a,I,b,j] <= (2 w1[a,I,b,j] - w1[a,j,b,I])/(eo[I] - ev[a] + eo[j] - ev[b] + (exc))
+   !$OMP PARALLEL DEFAULT(NONE) PRIVATE(i,a,j,b,ii,jj,kk,div,pos1,extra,factor) &
+   !$OMP SHARED(no,nv,bd,bsta,job,b1,fov,eocc,evir,exc,do_twocme,w1,w2,w3,t1) &
+   !$OMP REDUCTION(+:ec1,ec2)
+   extra = 0.0e0_realk
+   factor = 1.0e0_realk
+   !$OMP DO COLLAPSE(3)
    do j=1,no
       do b=1,nv
          do i=1,bd
@@ -3116,6 +3120,8 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
          end do
       end do
    end do
+   !$OMP END DO
+   !$OMP END PARALLEL
 
    if (job==2) then
       ecorr = ecorr + ec1 + ec2
@@ -3752,7 +3758,7 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
    case(5)
       ! Integral routine for right transformation
       w1size = max(nx*bdim*nb, nx*bdim*no, nx*no*nv) ! working array 1
-      w2size = nx*ndim*no ! working array 2
+      w2size = nx*bdim*no ! working array 2
       imem = w1size + w2size
       imem = imem + nx*bdim*no ! working array 3
       imem = imem + nx*no*nv + nx*no*nv ! Bbar1 and Bbar2 integrals
