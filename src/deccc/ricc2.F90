@@ -1412,13 +1412,13 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    write(DECinfo%output,'(//,a,/)') "RHS debug 1"
    call ls_output(RHS%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
 
-   if (DECinfo%HACK) then
-
-      call get_RHS_ricc2_multipliers_dbg(nb,no,nv,eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p,RHS%p%p,lsit)
-
-      write(DECinfo%output,'(//,a,/)') "RHS debug 2"
-      call ls_output(RHS%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
-   else
+   !if (DECinfo%HACK) then
+     
+   !   call get_RHS_ricc2_multipliers_dbg(nb,no,nv,eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p,RHS%p%p,lsit)
+     
+   !   write(DECinfo%output,'(//,a,/)') "RHS debug 2"
+   !   call ls_output(RHS%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
+   !else
 
 
       ! get Yinter[Q;ci] = sum_dl eta[ci;dl] Bvo[Q;dl]^T
@@ -1510,7 +1510,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
 
       write(DECinfo%output,'(//,a,/)') "RHS debug 3"
       call ls_output(RHS%p%p, 1, nv, 1, no,nv,no,1, DECinfo%output)
-   end if
+   !end if
 
 
 
@@ -3067,8 +3067,10 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
    ! get non-T1 transformed integrals if correlation energy is required
    if (job==2) then
       call mem_alloc(w3,int(bd*nv*no*nv,kind=long),"RICC2 doubles w3")
-      ! w1[I,a;j,b] <= Bov[Q;I,a]^T Bov[Q;j,b]
-      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(1,bsta,1),nx,Bov,nx,0.0e0_realk,w3,bd*nv)
+      call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[1,3,2],0.0e0_realk,w2)
+      ! w3[a,I;j,b] <= w2[Q;a,I]^T Bov[Q;j,b]
+      pos1 = 1 + (bsta-1)*nx*nv
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0e0_realk,w2(pos1),nx,Bov,nx,0.0e0_realk,w3,nv*bd)
    end if
 
 
@@ -3131,9 +3133,9 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
                ! Correlation energy (very expensive)
                ! -----------------------------------
                if (job==2) then
-                  pos1 = i + (a-1)*bd + (j-1)*bd*nv + (b-1)*bd*nv*no
+                  pos1 = a + (i-1)*nv + (j-1)*bd*nv + (b-1)*bd*nv*no
                   ec1 = ec1 + (2.0E0_realk*t1(i+bsta-1,a)*t1(j,b) - t1(i+bsta-1,b)*t1(j,a))*w3(pos1)
-                  ec2 = ec2 + w2(ii)*w3(pos1)
+                  ec2 = ec2 + w2(kk)*w3(pos1)
                end if
 
             end do
@@ -3545,8 +3547,11 @@ subroutine get_ricc2_Yinter_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,job)
    bdim = 1
 
    call get_currently_available_memory(free_mem)
-   call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,3)
-   if (job==2) mem = mem + bdim*nv*no*nv*8.0e-9_realk
+   if (job==2) then
+      call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,4)
+   else
+      call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,3)
+   end if
 
    if (mem >= factor*free_mem) then
       write(DECinfo%output,*) "Available memory: ",factor*free_mem," GB"
@@ -3556,8 +3561,11 @@ subroutine get_ricc2_Yinter_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,job)
    
    do while (mem < factor*free_mem)
       bdim = bdim + 1
-      call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,3)
-      if (job==2) mem = mem + bdim*nv*no*nv*8.0e-9_realk
+      if (job==2) then
+         call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,4)
+      else
+         call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,3)
+      end if
       if (bdim >= no) exit
    end do
 
@@ -3574,7 +3582,8 @@ end subroutine get_ricc2_Yinter_batch_dim
 !           of a given part of the ricc2 code and the corresponding working arrays dimensions
 !           job = 1: JG contribution routine
 !           job = 2: Main (ground state) integral routine
-!           job = 3: generation of doubles routine (most expensive loops)
+!           job = 3: generation of doubles routine (most expensive loops) No corr energy
+!           job = 4: generation of doubles routine (most expensive loops) With corr energy
 !
 !> Author:  Pablo Baudin
 !> Date:    Jul. 2016
@@ -3603,10 +3612,18 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
       imem = imem + nx*no*nm + nx*no*nv ! Bop and Bov integrals
       imem = imem + bdim*nm ! xtrans
    case(3)
-      ! generation of doubles routine (most expensive loops)
+      ! generation of doubles routine (most expensive loops) 
+      ! NO calculation of correlation energy
       w1size = max(nx*no*nv, no*nv, nv*bdim*no*nv)
       w2size = nv*bdim*no*nv
       imem = w1size + w2size
+   case(4)
+      ! generation of doubles routine (most expensive loops) 
+      ! WITH calculation of correlation energy
+      w1size = max(nx*no*nv, no*nv, nv*bdim*no*nv)
+      w2size = max(nv*bdim*no*nv, nx*no*nv)
+      imem = w1size + w2size
+      imem = imem + bdim*nv*no*nv ! working array 3
    case default
       call lsquit("get_ricc2_mem: unknow job ID",DECinfo%output)
    end select
