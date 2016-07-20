@@ -48,264 +48,136 @@ module ricc2_module
 
    private
 
-   public :: get_ricc2_residual, get_ricc2_right_transfo, get_ccs_transfo
-   public :: get_ricc2_left_transfo, get_RHS_ricc2_gs_multipliers
-   public :: get_RHS_ricc2_ex_multipliers, get_ricc2_transition_dipole_moments
-   public :: dec_get_ricc2_doubles, ricc2_normalize_excitation_vectors
+   public :: get_ccs_transfo
+   public :: get_ricc2_residual
+   public :: get_ricc2_right_transfo
+   public :: get_ricc2_left_transfo
+   public :: get_RHS_ricc2_gs_multipliers
+   public :: get_RHS_ricc2_ex_multipliers
+   public :: get_ricc2_transition_dipole_moments
+   public :: dec_get_ricc2_doubles
+   public :: ricc2_normalize_excitation_vectors
 
 contains
 
 
+!========================= PUBLIC ROUTINES ============================
 
-!> \brief  Normalize right and left excitation vector: (L1,L2)*(R1,R2) = 1
-!> \author Pablo Baudin
-!> \date   Jun. 2016
-subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,Co_l,Cv_l,lsit)
+!> Purpose: Calculate CCS linear transformed vector assuming canonical orbitals
+!> Author:  Pablo Baudin
+!> Date:    Jul. 2016
+subroutine get_ccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
 
    implicit none
 
-   !> orbital dimensions and number of states
-   integer, intent(in) :: nb, no, nv, nexc
-   !> singles ground states, right and left excitation amplitudes
-   type(tensor), intent(inout) :: t1, r1(nexc), l1(nexc)
-   !> excitation energies
-   real(realk), intent(in) :: excit(nexc)
-   !> ao fock matrix
-   type(tensor), intent(in)    :: fock
-   !> transformation matrices to local basis
-   type(tensor), intent(in) :: Co_l, Cv_l
+   !> Number of basis functions
+   integer, intent(in) :: nb
+   !> Number of occupied orbitals
+   integer, intent(in) :: no
+   !> Number of virtual orbitals
+   integer, intent(in) :: nv
+   !> Orbital energies 
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   !> the linear transformed vector
+   type(tensor), intent(inout) :: sigma1
+   !> the singles trial excitation vector
+   type(tensor), intent(in) :: b1
+   !> canonical MO coefficients 
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
+   !> First iteration
+   logical, intent(in) :: first
 
    !> Local variables
    !  ---------------
-   !
-   !> 3-center integral array
-   real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:), r2(:), l2(:)
-   real(realk), pointer :: Bbar1(:), Bbar2(:), Bmod1(:), Bmod2(:)
-   integer :: nx, nm, nbx
-
-   ! Other stuff
-   type(tensor) :: Uo, Uv, Co, Cv, yo, xv
-   type(tensor) :: dummy1, dummy2
-   type(tensor) :: foo, fov, fvo, fvv, t1fock
-   real(realk), pointer :: ybo(:,:), xbv(:,:), xbo(:,:), ybv(:,:)
-   real(realk), pointer :: eocc(:), evir(:), tfov(:,:)
-   real(realk), pointer :: t1tmp(:,:), r1tmp(:,:), l1tmp(:,:)
-   real(realk), pointer :: interQ(:), w1(:), w2(:)
-   integer :: w1size, w2size
-   integer :: i,j,a,b,ii,jj,aa, iexc
-   integer :: bd, bdim, bsta, ibat, nbat, bmax
-   real(realk) :: div
-   logical :: dbg, dbg2, create_VPQ, bg, local
-   real(realk) :: fac, facr, facl, nrm1, nrm2, nrm3, nrm4, free_mem, mem
-   integer(tensor_standard_int) :: type1
+   real(realk), pointer :: w1(:), w2(:)
+   integer :: a,i
 
    ! Timings
    real(realk) :: dtw, ttot
    character(80) :: tlabel
-   integer :: funit
-   real(realk), external :: ddot
+   logical :: time
 
 
-   nx = lsit%input%molecule%nbastAUX
-   nm = no + nv
-   nbx = nx
+   call time_start_phase(PHASE_INIT,twall=ttot)
 
-   ! Background buffering and local argument
-   bg = mem_is_background_buf_init()
-   local = set_default_local_argument()
+   ! print timings?
+   time = (DECinfo%PL>0)
 
-   ! Move to pseudo-canonical basis and get orbital energies
-   ! -------------------------------------------------------
-   type1=tensor_get_type(t1)
-   call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='mult_Uo' )
-   call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='mult_Uv' )
-   ! create transformation matrices and get the basis
-   call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='mult_Co' )
-   call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='mult_Cv' )
-   ! get the fock matrix blocks
-   call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='mult_foo' )
-   call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='mult_fvv' )
-   call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='mult_fvo' )
-   call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='mult_fov' )
+   call mem_alloc(w1,nb*nb,"CCS w1")
+   call mem_alloc(w2,nb*nb,"CCS w2")
 
-   call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
+   ! Get b1-transformed AO density matrix
+   ! ------------------------------------
+   !
+   ! P[lambda,sigma] = sum_{j,b} C[lambda,j] b[b,j] C[sigma,b]
+   !
+   ! w1[lambda,j] <= sum_b C[lambda,b] b[b,j]
+   call dgemm('n','n',nb,no,nv,1.0E0_realk,Cv,nb,b1%p%p,nv,0.0E0_realk,w1,nb)
+   !
+   ! w2[lambda,sigma] <= sum_j w1[lambda,j] C[sigma,j]^T
+   call dgemm('n','t',nb,nb,no,1.0E0_realk,w1,nb,Co,nb,0.0E0_realk,w2,nb)
 
-   ! get orbital energies
-   call mem_alloc(eocc,no)
-   call mem_alloc(evir,nv)
-   do ii = 1, no; eocc(ii) = tensor_get_elm(foo,[ii,ii]); enddo
-   do aa = 1, nv; evir(aa) = tensor_get_elm(fvv,[aa,aa]); enddo
-   call tensor_free(foo)
-   call tensor_free(fvv)
-   call tensor_free(fov)
-   call tensor_free(fvo)
+   if (time) then
+      write(tlabel,'(a)') "CCS: Get density Matrix"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
+   ! get AO b1-transformed fock matrix in w1 (w2 contains the density matrix)
+   ! ------------------------------------------------------------------------
+   w1 = 0.0_realk
+   call dec_fock_transformation_fortran_array(nb,w1,w2,lsit,.false.,.false.)
+   !call II_get_Fock_mat(DECinfo%output,DECinfo%output,lsit%setting,w2,.false.,w1,1,.false.)
+   write(DECinfo%output,*) "CCS AO FOCK MATRIX"
+   call ls_output(w1,1,nb,1,nb,nb,nb,1,DECinfo%output)
+   
+   if (time) then
+      write(tlabel,'(a)') "CCS: Get AO b1-Fock Matrix"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
-   ! get T1-transformed quantities
-   ! -----------------------------
-   call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
-   do i=1,nexc
-      call ccsolver_trafo_basis(Uo,Uv,r1(i),.true.)
-      call ccsolver_trafo_basis(Uo,Uv,l1(i),.true.)
-   end do
-   call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_mult')
-   call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_mult')
-   call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_mult')
-   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
-   call tensor_free(t1fock) ! not needed here
+   ! Calculate MO b1-transformed Fock matrix
+   ! ---------------------------------------
+   !
+   ! w2[mu,i] <= sum_nu w1[mu,nu] Co[nu,i]
+   call dgemm('n','n',nb,no,nb,1.0E0_realk,w1,nb,Co,nb,0.0E0_realk,w2,nb)
+   !
+   ! sigma1[a,i] <= sum_mu Cv[mu,a]^T w2[mu,i]
+   call dgemm('t','n',nv,no,nb,1.0E0_realk,Cv,nb,w2,nb,0.0E0_realk,sigma1%p%p,nv)
 
-
-   ! t1tmp[i,a] <= t1[a,i] (reordering)
-   call mem_alloc(t1tmp,no,nv)
-   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
-   call mem_alloc(r1tmp,no,nv)
-   call mem_alloc(l1tmp,no,nv)
+   if (time) then
+      write(tlabel,'(a)') "CCS: Get MO b1-Fock Matrix"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
 
 
-   ! get Boo, Bov and Bvo integrals
-   ! ------------------------------
-   call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
-      & .true.,lsit,.false.)
-   call mem_dealloc(Boo)
-
-   call get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,.true.)
-   call mem_alloc(w1,w1size,'RI-CC2-LX work array 1')
-   call mem_alloc(w2,w2size,'RI-CC2-LX work array 2')
-   call mem_alloc(interQ,nx,'RI-CC2-RHS: interQ')
-   call mem_alloc(r2,nv*no*nv*no)
-   call mem_alloc(l2,nv*no*nv*no)
-   call mem_alloc(xbv,nb,nv)
-   call mem_alloc(ybv,nb,nv)
-   call mem_alloc(xbo,nb,no)
-   call mem_alloc(ybo,nb,no)
-   call mem_alloc(tfov,no,nv)
-   interQ = 0.0e0_realk
-   w1 = 0.0e0_realk
-   w2 = 0.0e0_realk
-   r2 = 0.0e0_realk
-   l2 = 0.0e0_realk
-
-   ! LOOP OVER FREQUENCIES
-   ! =====================
-   freq_loop: do iexc=1,nexc
-
-      ! r1tmp[i,a] <= r1[a,i] (reordering)
-      call array_reorder_2d(1.0e0_realk,r1(iexc)%p%p,nv,no,[2,1],0.0e0_realk,r1tmp)
-
-      ! l1tmp[i,a] <= l1[a,i] (reordering)
-      call array_reorder_2d(1.0e0_realk,l1(iexc)%p%p,nv,no,[2,1],0.0e0_realk,l1tmp)
-
-      ! Get b1 transformation matrices
-      ! ------------------------------
-      call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc),Co%p%p,Cv%p%p,xbv,ybo)
-      call get_b1_transformation_matrices_left(nb,no,nv,l1(iexc),xv%p%p,yo%p%p,xbo,ybv)
-
-
-      call get_b1_ricc2_integrals_right(nx,nb,nm,no,nv,Bbar1,Bbar2,xv%p%p,xbv,yo%p%p,ybo,lsit)
-      call get_b1_ricc2_integrals_left(nx,nb,nm,no,nv,Bmod1,Bmod2,Cv%p%p,ybv,Co%p%p,xbo,lsit)
-
-
-      call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov)
-
-      ! Batch over occupied index I
-      ! ===========================
-      bdim = no
-      nbat=(no-1)/bdim + 1 ! number of batches
-      bd = bdim ! batch dimension
-      bsta = 1  ! starting index in full space
-      BatchI: do ibat=1,nbat
-
-         if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
-
-         ! get right excitation doubles amplitudes
-         ! --------------------------------------
-         call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
-            & w1,r2,job=4,Bbar1_vo=Bbar1,Bbar2_vo=Bbar2,excit=excit(iexc),twocme=.false.)
-
-         ! get left excitation doubles amplitudes
-         ! --------------------------------------
-         call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
-            & w1,l2,job=5,t1=t1tmp,b1=l1tmp,Bov=Bov,Bbar1_ov=Bmod1,Bbar2_ov=Bmod2,excit=excit(iexc))
-
-
-         ! normalize excitation vectors
-         ! ----------------------------
-         nrm1 = ddot(nv*no,r1tmp,1,l1tmp,1) 
-         nrm3 = ddot(nv*no,r1tmp,1,r1tmp,1)
-         nrm2 = 0.5_realk*ddot(nv*no*nv*no,r2,1,l2,1)
-         nrm4 = 0.5_realk*ddot(nv*no*nv*no,r2,1,r2,1)
-
-         ! scaling for right vectors to satisfy:  R^T R = 1
-         facr = 1.0e0_realk/( dsqrt(nrm3 + nrm4) ) 
-         call tensor_scale(r1(iexc), facr)
-         r2 = facr*r2
-
-         facl = 1.0e0_realk/( facr*(nrm1 + nrm2) )
-         call tensor_scale(l1(iexc), facl)
-         l2 = facl*l2
-
-         write(DECinfo%output,*) " right doubles vector (normalized)"
-         call ls_output(r2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
-         write(DECinfo%output,*) " left doubles vector (normalized)"
-         call ls_output(l2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
-
-
-         ! print new norm
-         write(DECinfo%output,*) "Scaling factor right vector = ",facr
-         write(DECinfo%output,*) "Scaling factor left  vector = ",facl
-         write(DECinfo%output,*) "DBG norm LR = ",tensor_ddot(l1(iexc),r1(iexc)) + 0.5_realk*ddot(nv*no*nv*no,r2,1,l2,1)
-         write(DECinfo%output,*) "DBG norm RR = ",tensor_ddot(r1(iexc),r1(iexc)) + 0.5_realk*ddot(nv*no*nv*no,r2,1,r2,1)
-
-      end do BatchI
-
-      ! deallocate transformed integrals
-      ! --------------------------------
-      call mem_dealloc(Bbar1)
-      call mem_dealloc(Bbar2)
-      call mem_dealloc(Bmod1)
-      call mem_dealloc(Bmod2)
-   end do freq_loop
-
-
-   ! transform quantities back to the local basis
-   ! --------------------------------------------
-   call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
-   do i=1,nexc
-      call ccsolver_trafo_basis(Uo,Uv,r1(i),.false.)
-      call ccsolver_trafo_basis(Uo,Uv,l1(i),.false.)
+   ! Final contribution to transformed vector
+   ! ----------------------------------------
+   do a=1,nv
+      do i=1,no
+         call tensor_set_elm(sigma1,[a,i],tensor_get_elm(sigma1,[a,i]) + (evir(a) - eocc(i))*tensor_get_elm(b1,[a,i]))
+      end do
    end do
 
-   ! free everything
-   ! ---------------
-   call mem_dealloc(t1tmp)
-   call mem_dealloc(r1tmp)
-   call mem_dealloc(l1tmp)
-   call mem_dealloc(Bov)
-   call mem_dealloc(Bvo)
-   call mem_dealloc(eocc)
-   call mem_dealloc(evir)
+
+   if (time) then
+      write(tlabel,'(a)') "CCS: Get last part of vector"
+      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
+   end if
+
+   ! Finalization
+   ! ------------
    call mem_dealloc(w1)
    call mem_dealloc(w2)
-   call mem_dealloc(r2)
-   call mem_dealloc(l2)
-   call mem_dealloc(interQ)
-   call mem_dealloc(ybo)
-   call mem_dealloc(xbv)
-   call mem_dealloc(ybv)
-   call mem_dealloc(xbo)
-   call mem_dealloc(tfov)
 
-   call tensor_free(yo)
-   call tensor_free(xv)
-   call tensor_free(Co)
-   call tensor_free(Cv)
-   call tensor_free(Uo)
-   call tensor_free(Uv)
+   if (time) then
+      write(tlabel,'(a)') "CCS: Total time in linear transfo"
+      call time_start_phase(PHASE_WORK,ttot=ttot,labelttot=tlabel)
+   end if
 
-   
-end subroutine ricc2_normalize_excitation_vectors
+end subroutine get_ccs_transfo
+
 
 !> \brief  Get RI-CC2 residual based on J. Chem. Phys., 113, 5154, (2000)
 !> \author Pablo Baudin
@@ -534,66 +406,6 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    end if
 
 end subroutine get_ricc2_residual
-
-
-!> \brief  Get working array size and batch dimension for RI-CC2 residual
-!> \author Pablo Baudin
-!> \date   Dec. 2015
-!
-! All integral arrays and transformation matrices are assumed to be
-! already allocated.
-subroutine get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,rsp)
-   implicit none
-   integer, intent(in) :: nx, nb, no, nv
-   integer, intent(inout) :: w1size, w2size, bdim
-   logical, intent(in) :: rsp
-   real(realk) :: mem, free_mem, factor
-
-   factor = 0.8_realk
-   bdim = 1
-
-   call get_currently_available_memory(free_mem)
-   call get_ricc2_mem2(nx,nb,no,nv,bdim,w1size,w2size,mem,rsp)
-
-   if (mem >= factor*free_mem) then
-      write(DECinfo%output,*) "Available memory: ",factor*free_mem," GB"
-      write(DECinfo%output,*) "Required memory : ",mem," GB"
-      if (rsp) then
-         call lsquit("get_ricc2_batch_dim: Not enough memory in RHTR",DECinfo%output)
-      else
-         call lsquit("get_ricc2_batch_dim: Not enough memory in residual",DECinfo%output)
-      end if
-   end if
-   
-   do while (mem < factor*free_mem)
-      bdim = bdim + 1
-      call get_ricc2_mem2(nx,nb,no,nv,bdim,w1size,w2size,mem,rsp)
-      if (bdim >= no) exit
-   end do
-
-end subroutine get_ricc2_batch_dim
-subroutine get_ricc2_mem2(nx,nb,no,nv,bdim,w1size,w2size,mem,rsp)
-   implicit none
-   integer, intent(in) :: nx,nb,no,nv,bdim
-   integer, intent(inout) :: w1size, w2size
-   real(realk), intent(inout) :: mem
-   logical, intent(in) :: rsp
-
-   integer :: nbites
-
-   w1size = max(nx*no*no, nv*bdim*nv*no, nv*no*nx, no*nv, nx*no*nv, no*nb, nx*bdim*no)
-   if (rsp) w1size = max(w1size, nb*nv, nv*nx*no, nb*no, no*nx*nv)
-   w2size = max(nx*no*no, nv*bdim*nv*no, nx*no*bdim)
-
-   ! Y intermediates, interQ, fov + arrays
-   nbites = nv*no*nx + nx + no*nv + w1size + w2size
-
-   ! for response: bfov, Eab, Eij
-   if (rsp) nbites = nbites + no*nv + nv*nv + no*no
-
-   mem = nbites*8.0e-9_realk
-
-end subroutine get_ricc2_mem2
 
 
 !> \brief  Get RI-CC2 Right hand linear transformed vector.
@@ -1600,119 +1412,6 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
 end subroutine get_RHS_ricc2_ex_multipliers
 
 
-subroutine get_ccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
-
-   implicit none
-
-   !> Number of basis functions
-   integer, intent(in) :: nb
-   !> Number of occupied orbitals
-   integer, intent(in) :: no
-   !> Number of virtual orbitals
-   integer, intent(in) :: nv
-   !> Orbital energies 
-   real(realk), intent(in) :: eocc(no), evir(nv)
-   !> the linear transformed vector
-   type(tensor), intent(inout) :: sigma1
-   !> the singles trial excitation vector
-   type(tensor), intent(in) :: b1
-   !> canonical MO coefficients 
-   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
-   !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: lsit
-   !> First iteration
-   logical, intent(in) :: first
-
-   !> Local variables
-   !  ---------------
-   real(realk), pointer :: w1(:), w2(:)
-   integer :: a,i
-
-   ! Timings
-   real(realk) :: dtw, ttot
-   character(80) :: tlabel
-   logical :: time
-
-
-   call time_start_phase(PHASE_INIT,twall=ttot)
-
-   ! print timings?
-   time = (DECinfo%PL>0)
-
-   call mem_alloc(w1,nb*nb,"CCS w1")
-   call mem_alloc(w2,nb*nb,"CCS w2")
-
-   ! Get b1-transformed AO density matrix
-   ! ------------------------------------
-   !
-   ! P[lambda,sigma] = sum_{j,b} C[lambda,j] b[b,j] C[sigma,b]
-   !
-   ! w1[lambda,j] <= sum_b C[lambda,b] b[b,j]
-   call dgemm('n','n',nb,no,nv,1.0E0_realk,Cv,nb,b1%p%p,nv,0.0E0_realk,w1,nb)
-   !
-   ! w2[lambda,sigma] <= sum_j w1[lambda,j] C[sigma,j]^T
-   call dgemm('n','t',nb,nb,no,1.0E0_realk,w1,nb,Co,nb,0.0E0_realk,w2,nb)
-
-   if (time) then
-      write(tlabel,'(a)') "CCS: Get density Matrix"
-      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-   end if
-
-   ! get AO b1-transformed fock matrix in w1 (w2 contains the density matrix)
-   ! ------------------------------------------------------------------------
-   w1 = 0.0_realk
-   call dec_fock_transformation_fortran_array(nb,w1,w2,lsit,.false.,.false.)
-   !call II_get_Fock_mat(DECinfo%output,DECinfo%output,lsit%setting,w2,.false.,w1,1,.false.)
-   write(DECinfo%output,*) "CCS AO FOCK MATRIX"
-   call ls_output(w1,1,nb,1,nb,nb,nb,1,DECinfo%output)
-   
-   if (time) then
-      write(tlabel,'(a)') "CCS: Get AO b1-Fock Matrix"
-      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-   end if
-
-   ! Calculate MO b1-transformed Fock matrix
-   ! ---------------------------------------
-   !
-   ! w2[mu,i] <= sum_nu w1[mu,nu] Co[nu,i]
-   call dgemm('n','n',nb,no,nb,1.0E0_realk,w1,nb,Co,nb,0.0E0_realk,w2,nb)
-   !
-   ! sigma1[a,i] <= sum_mu Cv[mu,a]^T w2[mu,i]
-   call dgemm('t','n',nv,no,nb,1.0E0_realk,Cv,nb,w2,nb,0.0E0_realk,sigma1%p%p,nv)
-
-   if (time) then
-      write(tlabel,'(a)') "CCS: Get MO b1-Fock Matrix"
-      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-   end if
-
-
-   ! Final contribution to transformed vector
-   ! ----------------------------------------
-   do a=1,nv
-      do i=1,no
-         call tensor_set_elm(sigma1,[a,i],tensor_get_elm(sigma1,[a,i]) + (evir(a) - eocc(i))*tensor_get_elm(b1,[a,i]))
-      end do
-   end do
-
-
-   if (time) then
-      write(tlabel,'(a)') "CCS: Get last part of vector"
-      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-   end if
-
-   ! Finalization
-   ! ------------
-   call mem_dealloc(w1)
-   call mem_dealloc(w2)
-
-   if (time) then
-      write(tlabel,'(a)') "CCS: Total time in linear transfo"
-      call time_start_phase(PHASE_WORK,ttot=ttot,labelttot=tlabel)
-   end if
-
-end subroutine get_ccs_transfo
-
-
 !> \brief  Calculate RI-CC2 transition dipole moments
 !> \author Pablo Baudin
 !> \date   May 2016
@@ -1923,151 +1622,6 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
 end subroutine get_ricc2_transition_dipole_moments
 
 
-!> \brief  Calculate one-particle ricc2 density matrices for first order properties
-!          [denoted with xi super-script in J. Chem. Phys. 117. 6939 (2002)]
-!> \Author Pablo Baudin
-!> \Date   May 2016
-subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv,yo, &
-      & eocc,evir,excit,lsit,tbar1,r1,from_mult)
-
-   implicit none
-
-   !> orbital dimensions
-   integer, intent(in) :: nb, no, nv, nm
-   !> one-particle (xi) density matrix
-   real(realk), intent(inout) :: dens(nm,nm), diplen_mo(nm,nm,3)
-   !> singles amplitudes (b1 is either the left vector or the transition multipliers)
-   type(tensor), intent(in) :: t1, b1
-   !> orbital coef. matrices
-   type(tensor), intent(in) :: xv, yo, Co, Cv
-   !> orbital energies
-   real(realk), intent(in) :: eocc(no), evir(nv)
-   !> current excitation energy
-   real(realk), intent(in) :: excit
-   !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: lsit
-   !> multipliers and right vectors required for transition multipliers
-   type(tensor), intent(in), optional :: tbar1, r1
-   !> called with b1 = transition multipliers
-   logical, intent(in), optional :: from_mult
-
-   !> local variables
-   real(realk), pointer :: xbo(:,:), ybv(:,:)
-   real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:), Bbar1(:), Bbar2(:)
-   real(realk), pointer :: t1tmp(:,:), b1tmp(:,:), tfov(:,:), interQ(:)
-   real(realk), pointer :: w1(:), w2(:), t2(:), b2(:)
-   real(realk) :: fac, norm
-   real(realk), external :: ddot
-   integer :: nx, nbx, i,a,j,b
-   integer :: bdim, nbat, bd, bsta, ibat
-   logical :: fm
-
-   nx = lsit%input%molecule%nbastAUX
-   nbx = nx
-   dens = 0.0e0_realk
-   fm = .false.
-   if (present(from_mult)) fm = from_mult
-
-   ! Get b1 transformation matrices
-   ! ------------------------------
-   call mem_alloc(xbo,nb,no,'RI-CC2-dens-xi xbo')
-   call mem_alloc(ybv,nb,nv,'RI-CC2-dens-xi ybv')
-   call get_b1_transformation_matrices_left(nb,no,nv,b1,xv%p%p,yo%p%p,xbo,ybv)
-     
-   ! Get three center integrals in MO basis 
-   ! --------------------------------------
-   call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co%p%p,Cv%p%p, &
-      & xv%p%p,yo%p%p,.true.,lsit,.false.)
-   call mem_dealloc(Boo)
-     
-   call get_b1_ricc2_integrals_left(nx,nb,nm,no,nv,Bbar1,Bbar2,Cv%p%p,ybv,Co%p%p,xbo,lsit)
-   call mem_dealloc(xbo)
-   call mem_dealloc(ybv)
-     
-   ! get t1 transformed fock matrix
-   ! ------------------------------
-   call mem_alloc(t1tmp,no,nv,'RI-CC2-dens-xi: t1tmp')
-   call mem_alloc(b1tmp,no,nv,'RI-CC2-dens-xi: b1tmp')
-   call mem_alloc(tfov,no,nv,'RI-CC2-dens-xi tfov')
-   call mem_alloc(interQ,nx,'RI-CC2-dens-xi: interQ')
-   call mem_alloc(w1,max(nv*no*nv*no,nx*no*no))
-   call mem_alloc(w2,max(nv*no*nv*no,nx*no*no))
-
-   ! b1tmp[i,a] <= b1[a,i] (reordering)
-   call array_reorder_2d(1.0e0_realk,b1%p%p,nv,no,[2,1],0.0e0_realk,b1tmp)
-   ! t1tmp[i,a] <= t1[a,i] (reordering)
-   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
-   call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov)
-
-   call mem_dealloc(w2)
-   call mem_dealloc(interQ)
-    
-
-   call mem_alloc(t2,nv*no*nv*no)
-   call mem_alloc(b2,nv*no*nv*no)
-
-   ! Batch over occupied index I
-   ! ===========================
-   bdim = no
-   nbat=(no-1)/bdim + 1 ! number of batches
-   bd = bdim ! batch dimension
-   bsta = 1  ! starting index in full space
-   BatchI: do ibat=1,nbat
-
-      if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimenstion of last batch
-
-      ! get ground states doubles amplitudes
-      ! ------------------------------------
-      call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
-         & w1,t2,job=1,t1=t1tmp,twocme=.false.)
-
-      if (fm) then
-         ! get doubles transition multipliers
-         ! ----------------------------------
-         call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
-            & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2,excit=-excit)
-       
-         ! add f2 matrix
-         ! -------------
-         !call get_f2_matrix_dbg(nb,no,nv,eocc,evir,co%p%p,cv%p%p,yo%p%p,xv%p%p,tbar1%p%p,r1%p%p,b2,excit,lsit)
-         call get_f2_matrix_dbg_bis(nb,no,nv,eocc,evir,co%p%p,cv%p%p,yo%p%p,xv%p%p,tbar1%p%p,r1%p%p,b2,excit,lsit)
-
-         write(DECinfo%output,*) " m2 in dens"
-         call ls_output(b2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
-      else 
-         ! get left excitation doubles amplitudes
-         ! --------------------------------------
-         call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
-            & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2,excit=excit)
-      end if
-
-      !write(DECinfo%output,*) " b1 in dens"
-      !call ls_output(b1%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-
-      ! get density matrix
-      ! ------------------
-      call workhorse_ricc2_xi_matrix_dbg(no,nv,nm,diplen_mo,b1,t2,b2)
-      call workhorse_ricc2_xi_density_matrix_dbg(no,nv,nm,dens,b1tmp,t2,b2)
-
-   end do BatchI
-
-
-   ! free stuff
-   ! ----------
-   call mem_dealloc(t2)
-   call mem_dealloc(b2)
-   call mem_dealloc(b1tmp)
-   call mem_dealloc(t1tmp)
-   call mem_dealloc(w1)
-   call mem_dealloc(tfov)
-   call mem_dealloc(Bov)
-   call mem_dealloc(Bvo)
-   call mem_dealloc(Bbar1)
-   call mem_dealloc(Bbar2)
-
-end subroutine get_ricc2_xi_density_matrix
-
-
 !> \brief  Calculate doubles amplitudes and energy integrals for DEC-RI-CC2 model
 !> \Author Pablo Baudin
 !> \Date   May 2016
@@ -2146,6 +1700,259 @@ subroutine dec_get_ricc2_doubles(nb,no,nv,iajb,t2,eocc,evir,Co,Cv,xv,yo,lsit)
 
 end subroutine dec_get_ricc2_doubles
 
+
+!> \brief  Normalize right and left excitation vector: (L1,L2)*(R1,R2) = 1
+!> \author Pablo Baudin
+!> \date   Jun. 2016
+subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,Co_l,Cv_l,lsit)
+
+   implicit none
+
+   !> orbital dimensions and number of states
+   integer, intent(in) :: nb, no, nv, nexc
+   !> singles ground states, right and left excitation amplitudes
+   type(tensor), intent(inout) :: t1, r1(nexc), l1(nexc)
+   !> excitation energies
+   real(realk), intent(in) :: excit(nexc)
+   !> ao fock matrix
+   type(tensor), intent(in)    :: fock
+   !> transformation matrices to local basis
+   type(tensor), intent(in) :: Co_l, Cv_l
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   !> Local variables
+   !  ---------------
+   !
+   !> 3-center integral array
+   real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:), r2(:), l2(:)
+   real(realk), pointer :: Bbar1(:), Bbar2(:), Bmod1(:), Bmod2(:)
+   integer :: nx, nm, nbx
+
+   ! Other stuff
+   type(tensor) :: Uo, Uv, Co, Cv, yo, xv
+   type(tensor) :: dummy1, dummy2
+   type(tensor) :: foo, fov, fvo, fvv, t1fock
+   real(realk), pointer :: ybo(:,:), xbv(:,:), xbo(:,:), ybv(:,:)
+   real(realk), pointer :: eocc(:), evir(:), tfov(:,:)
+   real(realk), pointer :: t1tmp(:,:), r1tmp(:,:), l1tmp(:,:)
+   real(realk), pointer :: interQ(:), w1(:), w2(:)
+   integer :: w1size, w2size
+   integer :: i,j,a,b,ii,jj,aa, iexc
+   integer :: bd, bdim, bsta, ibat, nbat, bmax
+   real(realk) :: div
+   logical :: dbg, dbg2, create_VPQ, bg, local
+   real(realk) :: fac, facr, facl, nrm1, nrm2, nrm3, nrm4, free_mem, mem
+   integer(tensor_standard_int) :: type1
+
+   ! Timings
+   real(realk) :: dtw, ttot
+   character(80) :: tlabel
+   integer :: funit
+   real(realk), external :: ddot
+
+
+   nx = lsit%input%molecule%nbastAUX
+   nm = no + nv
+   nbx = nx
+
+   ! Background buffering and local argument
+   bg = mem_is_background_buf_init()
+   local = set_default_local_argument()
+
+   ! Move to pseudo-canonical basis and get orbital energies
+   ! -------------------------------------------------------
+   type1=tensor_get_type(t1)
+   call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='mult_Uo' )
+   call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='mult_Uv' )
+   ! create transformation matrices and get the basis
+   call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='mult_Co' )
+   call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='mult_Cv' )
+   ! get the fock matrix blocks
+   call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='mult_foo' )
+   call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='mult_fvv' )
+   call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='mult_fvo' )
+   call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='mult_fov' )
+
+   call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
+
+   ! get orbital energies
+   call mem_alloc(eocc,no)
+   call mem_alloc(evir,nv)
+   do ii = 1, no; eocc(ii) = tensor_get_elm(foo,[ii,ii]); enddo
+   do aa = 1, nv; evir(aa) = tensor_get_elm(fvv,[aa,aa]); enddo
+   call tensor_free(foo)
+   call tensor_free(fvv)
+   call tensor_free(fov)
+   call tensor_free(fvo)
+
+
+   ! get T1-transformed quantities
+   ! -----------------------------
+   call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
+   do i=1,nexc
+      call ccsolver_trafo_basis(Uo,Uv,r1(i),.true.)
+      call ccsolver_trafo_basis(Uo,Uv,l1(i),.true.)
+   end do
+   call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_mult')
+   call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_mult')
+   call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_mult')
+   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
+   call tensor_free(t1fock) ! not needed here
+
+
+   ! t1tmp[i,a] <= t1[a,i] (reordering)
+   call mem_alloc(t1tmp,no,nv)
+   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
+   call mem_alloc(r1tmp,no,nv)
+   call mem_alloc(l1tmp,no,nv)
+
+
+   ! get Boo, Bov and Bvo integrals
+   ! ------------------------------
+   call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
+      & .true.,lsit,.false.)
+   call mem_dealloc(Boo)
+
+   call get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,.true.)
+   call mem_alloc(w1,w1size,'RI-CC2-LX work array 1')
+   call mem_alloc(w2,w2size,'RI-CC2-LX work array 2')
+   call mem_alloc(interQ,nx,'RI-CC2-RHS: interQ')
+   call mem_alloc(r2,nv*no*nv*no)
+   call mem_alloc(l2,nv*no*nv*no)
+   call mem_alloc(xbv,nb,nv)
+   call mem_alloc(ybv,nb,nv)
+   call mem_alloc(xbo,nb,no)
+   call mem_alloc(ybo,nb,no)
+   call mem_alloc(tfov,no,nv)
+   interQ = 0.0e0_realk
+   w1 = 0.0e0_realk
+   w2 = 0.0e0_realk
+   r2 = 0.0e0_realk
+   l2 = 0.0e0_realk
+
+   ! LOOP OVER FREQUENCIES
+   ! =====================
+   freq_loop: do iexc=1,nexc
+
+      ! r1tmp[i,a] <= r1[a,i] (reordering)
+      call array_reorder_2d(1.0e0_realk,r1(iexc)%p%p,nv,no,[2,1],0.0e0_realk,r1tmp)
+
+      ! l1tmp[i,a] <= l1[a,i] (reordering)
+      call array_reorder_2d(1.0e0_realk,l1(iexc)%p%p,nv,no,[2,1],0.0e0_realk,l1tmp)
+
+      ! Get b1 transformation matrices
+      ! ------------------------------
+      call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc),Co%p%p,Cv%p%p,xbv,ybo)
+      call get_b1_transformation_matrices_left(nb,no,nv,l1(iexc),xv%p%p,yo%p%p,xbo,ybv)
+
+
+      call get_b1_ricc2_integrals_right(nx,nb,nm,no,nv,Bbar1,Bbar2,xv%p%p,xbv,yo%p%p,ybo,lsit)
+      call get_b1_ricc2_integrals_left(nx,nb,nm,no,nv,Bmod1,Bmod2,Cv%p%p,ybv,Co%p%p,xbo,lsit)
+
+
+      call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov)
+
+      ! Batch over occupied index I
+      ! ===========================
+      bdim = no
+      nbat=(no-1)/bdim + 1 ! number of batches
+      bd = bdim ! batch dimension
+      bsta = 1  ! starting index in full space
+      BatchI: do ibat=1,nbat
+
+         if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
+
+         ! get right excitation doubles amplitudes
+         ! --------------------------------------
+         call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
+            & w1,r2,job=4,Bbar1_vo=Bbar1,Bbar2_vo=Bbar2,excit=excit(iexc),twocme=.false.)
+
+         ! get left excitation doubles amplitudes
+         ! --------------------------------------
+         call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
+            & w1,l2,job=5,t1=t1tmp,b1=l1tmp,Bov=Bov,Bbar1_ov=Bmod1,Bbar2_ov=Bmod2,excit=excit(iexc))
+
+
+         ! normalize excitation vectors
+         ! ----------------------------
+         nrm1 = ddot(nv*no,r1tmp,1,l1tmp,1) 
+         nrm3 = ddot(nv*no,r1tmp,1,r1tmp,1)
+         nrm2 = 0.5_realk*ddot(nv*no*nv*no,r2,1,l2,1)
+         nrm4 = 0.5_realk*ddot(nv*no*nv*no,r2,1,r2,1)
+
+         ! scaling for right vectors to satisfy:  R^T R = 1
+         facr = 1.0e0_realk/( dsqrt(nrm3 + nrm4) ) 
+         call tensor_scale(r1(iexc), facr)
+         r2 = facr*r2
+
+         facl = 1.0e0_realk/( facr*(nrm1 + nrm2) )
+         call tensor_scale(l1(iexc), facl)
+         l2 = facl*l2
+
+         write(DECinfo%output,*) " right doubles vector (normalized)"
+         call ls_output(r2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+         write(DECinfo%output,*) " left doubles vector (normalized)"
+         call ls_output(l2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+
+
+         ! print new norm
+         write(DECinfo%output,*) "Scaling factor right vector = ",facr
+         write(DECinfo%output,*) "Scaling factor left  vector = ",facl
+         write(DECinfo%output,*) "DBG norm LR = ",tensor_ddot(l1(iexc),r1(iexc)) + 0.5_realk*ddot(nv*no*nv*no,r2,1,l2,1)
+         write(DECinfo%output,*) "DBG norm RR = ",tensor_ddot(r1(iexc),r1(iexc)) + 0.5_realk*ddot(nv*no*nv*no,r2,1,r2,1)
+
+      end do BatchI
+
+      ! deallocate transformed integrals
+      ! --------------------------------
+      call mem_dealloc(Bbar1)
+      call mem_dealloc(Bbar2)
+      call mem_dealloc(Bmod1)
+      call mem_dealloc(Bmod2)
+   end do freq_loop
+
+
+   ! transform quantities back to the local basis
+   ! --------------------------------------------
+   call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
+   do i=1,nexc
+      call ccsolver_trafo_basis(Uo,Uv,r1(i),.false.)
+      call ccsolver_trafo_basis(Uo,Uv,l1(i),.false.)
+   end do
+
+   ! free everything
+   ! ---------------
+   call mem_dealloc(t1tmp)
+   call mem_dealloc(r1tmp)
+   call mem_dealloc(l1tmp)
+   call mem_dealloc(Bov)
+   call mem_dealloc(Bvo)
+   call mem_dealloc(eocc)
+   call mem_dealloc(evir)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(r2)
+   call mem_dealloc(l2)
+   call mem_dealloc(interQ)
+   call mem_dealloc(ybo)
+   call mem_dealloc(xbv)
+   call mem_dealloc(ybv)
+   call mem_dealloc(xbo)
+   call mem_dealloc(tfov)
+
+   call tensor_free(yo)
+   call tensor_free(xv)
+   call tensor_free(Co)
+   call tensor_free(Cv)
+   call tensor_free(Uo)
+   call tensor_free(Uv)
+
+   
+end subroutine ricc2_normalize_excitation_vectors
+
+
+!========================= PRIVATE ROUTINES ============================
 
 !> \brief  Wrapper to three center integral routine for ricc2 integrals
 !> \author Pablo Baudin
@@ -2445,6 +2252,584 @@ subroutine get_b1_ricc2_integrals_left(nx,nb,nm,no,nv,Bbar1,Bbar2,Cv,ybv,Co,xbo,
 end subroutine get_b1_ricc2_integrals_left
 
 
+subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,Bov,right,lsit)
+
+   implicit none
+
+   !> orbital dimensions
+   integer, intent(in) :: nx, nb, no, nv
+   !> transformation matrices
+   real(realk), intent(in) :: co(nb,no), yo(nb,no), cv(nb,nv), xv(nb,nv)
+   !> 3-center MO integrals
+   real(realk), pointer, intent(inout) :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
+   !> called for left or right transfo (important for Boo order)
+   logical, intent(in) :: right
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   real(realk), pointer :: VPQ(:), w1(:), w2(:), w3(:), xtrans(:)
+   real(realk), pointer :: Bop(:,:,:), temp(:,:,:)
+   integer(kind=long) :: w1size, w2size
+   integer :: nm, i
+
+   ! integral batch stuff
+   type(batchtoorb), pointer :: batch2orb(:)
+   integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
+   integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, pos, bdim
+   character :: intspec(5)
+   type(DECscreenItem) :: screen_rhs
+   logical :: do_screen_batch, fullRHS
+
+
+   ! Set 3-center integrals specifications
+   ! -------------------------------------
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(4) = 'C' !Coulomb Operator
+   intspec(5) = 'C' !Coulomb Operator
+
+   output = DECinfo%output
+
+
+   ! Calculate (P|Q)^(-1/2)
+   ! ----------------------
+   call ricc2_get_VPQ(nx,VPQ,intspec,lsit)
+
+
+   ! Get all necesary batch information and array sizes
+   ! --------------------------------------------------
+   call get_beta_loop_batch_info(2,nx,no,nv,nb,w1size,w2size,real_max_dim, &
+      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
+
+   nm = no+nv
+   w1size = max(nx*real_max_dim*nb, nx*real_max_dim*no, nx*no*nm)
+   w2size = nx*real_max_dim*no
+   call mem_alloc(w1,w1size,"RICC2 int w1")
+   call mem_alloc(w2,w2size,"RICC2 int w2")
+   call mem_alloc(w3,nx*real_max_dim*no,"RICC2 int w3")
+   call mem_alloc(Bop,nx,no,nm,"RICC2 int Bop")
+   call mem_alloc(Bov,nx,no,nv,"RICC2 int Bov")
+   call mem_alloc(xtrans,real_max_dim*nm,"RICC2 int xtrans")
+   Bop = 0.0_realk
+   Bov = 0.0_realk
+
+   call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
+      & intspec,screen_rhs,do_screen_batch,lsit)
+   
+
+   ! Batch over basis set index beta
+   ! -------------------------------
+   batch_beta: do ibat = 1,nbat  
+      bdim = batchdim(ibat)                  ! Dimension of beta batch
+      bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
+      bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
+      if (do_screen_batch) lsit%setting%lst_gab_rhs => screen_rhs%batchGab(ibat,1)%p
+
+      ! build transformation matrix
+      do i=1,no
+         pos = 1 + (i-1)*bdim
+         call dcopy(bdim,co(bsta,i),1,xtrans(pos),1)
+      end do
+      do i=1,nv
+         pos = 1 + (i+no-1)*bdim
+         call dcopy(bdim,xv(bsta,i),1,xtrans(pos),1)
+      end do
+
+      ! get 3 center integral (Q|beta alpha) batched over beta index only
+      call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w1,1,batchindex(ibat), &
+         & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
+
+      ! w2[Q;beta,~i] <= w1[Q;beta,alpha] yo[alpha,i]
+      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,yo,nb,0.0E0_realk,w2,nx*bdim)
+
+      ! w3[Q;beta,i] <= w1[Q;beta,alpha] co[alpha,i]
+      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,co,nb,0.0E0_realk,w3,nx*bdim)
+
+      ! w1[P;beta,~i] <= VPQ[P;Q] w2[Q;beta,~i]
+      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w2,nx,0.0E0_realk,w1,nx)
+
+      ! w2[P,~i,beta] <= w1[P,beta,~i] (reordering)
+      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
+      
+      ! Bop[P,~i,~p] <= w2[P,~i,beta] xtrans[beta,~p]
+      call dgemm('n','n',nx*no,nm,bdim,1.0E0_realk,w2,nx*no,xtrans,bdim,1.0E0_realk,Bop,nx*no)
+
+      ! w1[P;beta,i] <= VPQ[P;Q] w3[Q;beta,i]
+      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w3,nx,0.0E0_realk,w1,nx)
+       
+      ! w2[P,i,beta] <= w1[P,beta,i] (reordering)
+      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
+      !
+      ! Bov[P,i,a] <= w2[P,i,beta] cv[beta,a]
+      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,cv(bsta,1),nb,1.0E0_realk,Bov,nx*no)
+
+   end do batch_beta
+
+
+   nullify(lsit%setting%lst_gab_lhs)
+   nullify(lsit%setting%lst_gab_rhs)
+   call free_decscreen(screen_rhs)
+
+   ! free working arrays
+   call mem_dealloc(VPQ)
+   call mem_dealloc(xtrans)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(w3)
+
+   ! free integral stuff
+   call mem_dealloc(nsx)
+   call mem_dealloc(nsb)
+   call mem_dealloc(nshells)
+   call mem_dealloc(orb2batch)
+   call mem_dealloc(batchdim)
+   call mem_dealloc(batchindex)
+   do ibat=1,nbat
+      call mem_dealloc(batch2orb(ibat)%orbindex)
+   end do
+   call mem_dealloc(batch2orb)
+
+
+   ! extract Boo and Bvo integrals from Bop
+   ! --------------------------------------
+   !
+   ! Bop is in the "wrong" order based on T1-transformation 
+   ! i.e. hole and particle indices are reversed.
+   call mem_alloc(Boo,nx,no,no,"RICC2 int Boo")
+   if (right) then
+      ! for right transfo Boo should also be in the reverse order on output
+      call dcopy(nx*no*no,Bop,1,Boo,1)
+   else
+      ! for left transfo Boo should be in the "correct" order on output
+      temp => Bop(:,:,1:no)
+      call array_reorder_3d(1.0e0_realk,temp,nx,no,no,[1,3,2],0.0e0_realk,Boo)
+      nullify(temp)
+   end if
+   
+   ! Bvo however should be in the "correct" order on output (always)
+   temp => Bop(:,:,no+1:nv)
+   call mem_alloc(Bvo,nx,nv,no,"RICC2 int Bvo")
+   call array_reorder_3d(1.0e0_realk,temp,nx,no,nv,[1,3,2],0.0e0_realk,Bvo)
+
+   nullify(temp)
+   call mem_dealloc(Bop)
+
+end subroutine get_ricc2_integrals2
+
+
+subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,lsit)
+
+   implicit none
+
+   !> orbital dimensions
+   integer, intent(in) :: nx, nb, no, nv
+   !> transformation matrices
+   real(realk), intent(in) :: yo(nb,no), ybo(nb,no), xv(nb,nv), xbv(nb,nv)
+   !> 3-center MO integrals
+   real(realk), pointer, intent(inout) :: Bbar1(:,:,:), Bbar2(:,:,:)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   real(realk), pointer :: VPQ(:), w1(:), w2(:), w3(:), xv_bat(:)
+   integer(kind=long) :: w1size, w2size
+
+   ! integral batch stuff
+   type(batchtoorb), pointer :: batch2orb(:)
+   integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
+   integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, pos, bdim, i
+   character :: intspec(5)
+   type(DECscreenItem) :: screen_rhs
+   logical :: do_screen_batch, fullRHS
+
+
+   ! Set 3-center integrals specifications
+   ! -------------------------------------
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(4) = 'C' !Coulomb Operator
+   intspec(5) = 'C' !Coulomb Operator
+
+   output = DECinfo%output
+
+
+   ! Calculate (P|Q)^(-1/2)
+   ! ----------------------
+   call ricc2_get_VPQ(nx,VPQ,intspec,lsit)
+
+
+   ! Get all necesary batch information and array sizes
+   ! --------------------------------------------------
+   call get_beta_loop_batch_info(5,nx,no,nv,nb,w1size,w2size,real_max_dim, &
+      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
+
+   w1size = max(nx*real_max_dim*nb, nx*real_max_dim*no, nx*no*nv)
+   w2size = nx*real_max_dim*no
+   call mem_alloc(w1,w1size,"RICC2 right int w1")
+   call mem_alloc(w2,w2size,"RICC2 right int w2")
+   call mem_alloc(w3,nx*real_max_dim*no,"RICC2 right int w3")
+
+   call mem_alloc(Bbar1,nx,nv,no,"RICC2 right int Bbar1")
+   call mem_alloc(Bbar2,nx,nv,no,"RICC2 right int Bbar2")
+   call mem_alloc(xv_bat,real_max_dim*nv,"RICC2 right int xv_bat")
+   Bbar1 = 0.0_realk
+   Bbar2 = 0.0_realk
+
+   call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
+      & intspec,screen_rhs,do_screen_batch,lsit)
+   
+
+   ! Batch over basis set index beta
+   ! -------------------------------
+   batch_beta: do ibat = 1,nbat  
+      bdim = batchdim(ibat)                  ! Dimension of beta batch
+      bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
+      bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
+      if (do_screen_batch) lsit%setting%lst_gab_rhs => screen_rhs%batchGab(ibat,1)%p
+
+      ! build transformation matrix
+      do i=1,nv
+         pos = 1 + (i-1)*bdim
+         call dcopy(bdim,xbv(bsta,i),1,xv_bat(pos),1)
+      end do
+
+      ! get 3 center integral (Q|beta alpha) batched over beta index only
+      call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w1,1,batchindex(ibat), &
+         & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
+
+      ! w2[Q;beta,i] <= w1[Q;beta,alpha] yo[alpha,i]
+      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,yo,nb,0.0E0_realk,w2,nx*bdim)
+
+      ! w3[Q;beta,~i] <= w1[Q;beta,alpha] ybo[alpha,~i]
+      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,ybo,nb,0.0E0_realk,w3,nx*bdim)
+
+      ! w1[P;beta,i] <= VPQ[P;Q] w2[Q;beta,i]
+      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w2,nx,0.0E0_realk,w1,nx)
+
+      ! w2[P,i,beta] <= w1[P,beta,i] (reordering)
+      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
+      
+      ! w1[P,i,~a] <= w2[P,i,beta] xbv[beta,~a]
+      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,xv_bat,bdim,0.0E0_realk,w1,nx*no)
+
+      ! Bbar1[P,~a,i] += w1[P,i,~a] (reordering)
+      call array_reorder_3d(1.0e0_realk,w1,nx,no,nv,[1,3,2],1.0e0_realk,Bbar1)
+
+      ! build transformation matrix
+      do i=1,nv
+         pos = 1 + (i-1)*bdim
+         call dcopy(bdim,xv(bsta,i),1,xv_bat(pos),1)
+      end do
+
+      ! w1[P;beta,~i] <= VPQ[P;Q] w3[Q;beta,~i]
+      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w3,nx,0.0E0_realk,w1,nx)
+
+      ! w2[P,~i,beta] <= w1[P,beta,~i] (reordering)
+      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
+      
+      ! w1[P,~i,a] <= w2[P,~i,beta] xv[beta,a]
+      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,xv_bat,bdim,0.0E0_realk,w1,nx*no)
+
+      ! Bbar2[P,a,~i] += w1[P,~i,a] (reordering)
+      call array_reorder_3d(1.0e0_realk,w1,nx,no,nv,[1,3,2],1.0e0_realk,Bbar2)
+
+   end do batch_beta
+
+
+   nullify(lsit%setting%lst_gab_lhs)
+   nullify(lsit%setting%lst_gab_rhs)
+   call free_decscreen(screen_rhs)
+
+   ! free working arrays
+   call mem_dealloc(VPQ)
+   call mem_dealloc(xv_bat)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(w3)
+
+   ! free integral stuff
+   call mem_dealloc(nsx)
+   call mem_dealloc(nsb)
+   call mem_dealloc(nshells)
+   call mem_dealloc(orb2batch)
+   call mem_dealloc(batchdim)
+   call mem_dealloc(batchindex)
+   do ibat=1,nbat
+      call mem_dealloc(batch2orb(ibat)%orbindex)
+   end do
+   call mem_dealloc(batch2orb)
+
+
+end subroutine get_b1_ricc2_integrals_right2
+subroutine get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,lsit)
+
+   implicit none
+
+   !> orbital dimensions
+   integer, intent(in) :: nx, nb, no, nv
+   !> transformation matrices
+   real(realk), intent(in) :: xbo(nb,no), cv(nb,nv), co(nb,no), ybv(nb,nv)
+   !> 3-center MO integrals
+   real(realk), pointer, intent(inout) :: Bbar1(:,:,:), Bbar2(:,:,:)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   real(realk), pointer :: VPQ(:), w1(:), w2(:), w3(:), yv_bat(:)
+   integer(kind=long) :: w1size, w2size
+
+   ! integral batch stuff
+   type(batchtoorb), pointer :: batch2orb(:)
+   integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
+   integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, pos, bdim, i
+   character :: intspec(5)
+   type(DECscreenItem) :: screen_rhs
+   logical :: do_screen_batch, fullRHS
+
+
+   ! Set 3-center integrals specifications
+   ! -------------------------------------
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(4) = 'C' !Coulomb Operator
+   intspec(5) = 'C' !Coulomb Operator
+
+   output = DECinfo%output
+
+
+   ! Calculate (P|Q)^(-1/2)
+   ! ----------------------
+   call ricc2_get_VPQ(nx,VPQ,intspec,lsit)
+
+
+   ! Get all necesary batch information and array sizes
+   ! --------------------------------------------------
+   call get_beta_loop_batch_info(5,nx,no,nv,nb,w1size,w2size,real_max_dim, &
+      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
+
+   w1size = max(nx*real_max_dim*nb, nx*real_max_dim*no, nx*no*nv)
+   w2size = nx*real_max_dim*no
+   call mem_alloc(w1,w1size,"RICC2 left int w1")
+   call mem_alloc(w2,w2size,"RICC2 left int w2")
+   call mem_alloc(w3,nx*real_max_dim*no,"RICC2 left int w3")
+
+   call mem_alloc(Bbar1,nx,no,nv,"RICC2 left int Bbar1")
+   call mem_alloc(Bbar2,nx,no,nv,"RICC2 left int Bbar2")
+   call mem_alloc(yv_bat,real_max_dim*nv,"RICC2 left int yv_bat")
+   Bbar1 = 0.0_realk
+   Bbar2 = 0.0_realk
+
+   call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
+      & intspec,screen_rhs,do_screen_batch,lsit)
+   
+
+   ! Batch over basis set index beta
+   ! -------------------------------
+   batch_beta: do ibat = 1,nbat  
+      bdim = batchdim(ibat)                  ! Dimension of beta batch
+      bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
+      bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
+      if (do_screen_batch) lsit%setting%lst_gab_rhs => screen_rhs%batchGab(ibat,1)%p
+
+      ! build transformation matrix
+      do i=1,nv
+         pos = 1 + (i-1)*bdim
+         call dcopy(bdim,cv(bsta,i),1,yv_bat(pos),1)
+      end do
+
+      ! get 3 center integral (Q|beta alpha) batched over beta index only
+      call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w1,1,batchindex(ibat), &
+         & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
+
+      ! w2[Q;beta,~i] <= w1[Q;beta,alpha] xbo[alpha,~i]
+      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,xbo,nb,0.0E0_realk,w2,nx*bdim)
+
+      ! w3[Q;beta,i] <= w1[Q;beta,alpha] co[alpha,i]
+      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,co,nb,0.0E0_realk,w3,nx*bdim)
+
+      ! w1[P;beta,~i] <= VPQ[P;Q] w2[Q;beta,~i]
+      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w2,nx,0.0E0_realk,w1,nx)
+
+      ! w2[P,~i,beta] <= w1[P,beta,~i] (reordering)
+      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
+      
+      ! Bbar1[P,i~,a] <= w2[P,~i,beta] cv[beta,a]
+      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,yv_bat,bdim,1.0E0_realk,Bbar1,nx*no)
+
+      ! build transformation matrix
+      do i=1,nv
+         pos = 1 + (i-1)*bdim
+         call dcopy(bdim,ybv(bsta,i),1,yv_bat(pos),1)
+      end do
+
+      ! w1[P;beta,i] <= VPQ[P;Q] w3[Q;beta,i]
+      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w3,nx,0.0E0_realk,w1,nx)
+
+      ! w2[P,i,beta] <= w1[P,beta,i] (reordering)
+      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
+      
+      ! Bbar2[P,i,~a] <= w2[P,i,beta] ybv[beta,~a]
+      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,yv_bat,bdim,1.0E0_realk,Bbar2,nx*no)
+
+   end do batch_beta
+
+
+   nullify(lsit%setting%lst_gab_lhs)
+   nullify(lsit%setting%lst_gab_rhs)
+   call free_decscreen(screen_rhs)
+
+   ! free working arrays
+   call mem_dealloc(VPQ)
+   call mem_dealloc(yv_bat)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(w3)
+
+   ! free integral stuff
+   call mem_dealloc(nsx)
+   call mem_dealloc(nsb)
+   call mem_dealloc(nshells)
+   call mem_dealloc(orb2batch)
+   call mem_dealloc(batchdim)
+   call mem_dealloc(batchindex)
+   do ibat=1,nbat
+      call mem_dealloc(batch2orb(ibat)%orbindex)
+   end do
+   call mem_dealloc(batch2orb)
+
+
+end subroutine get_b1_ricc2_integrals_left2
+
+
+!> purpose: Allocate and calculate VPQ (RI two center ERI)
+!> author:  Pablo Baudin
+!> date:    Jul. 2016
+subroutine ricc2_get_VPQ(nx,VPQ,intspec,lsit)
+   implicit none
+   integer, intent(in) :: nx
+   real(realk), pointer, intent(inout) :: VPQ(:)
+   character, intent(in) :: intspec(5)
+   type(lsitem), intent(inout) :: lsit
+
+   real(realk), pointer :: Int2C(:)
+   integer :: oper, output, dummyjob
+   logical :: master
+
+   output = DECinfo%output 
+   master = .true.
+#ifdef VAR_MPI
+   master = (infpar%lg_mynum == infpar%master)
+#endif
+   
+
+   call mem_alloc(VPQ,nx*nx,"RICC2 VPQ")
+   call GetOperatorFromCharacter(oper,intspec(5),lsit%Setting)
+
+   ! master get VPQ
+   ! --------------
+   if (master) then
+      IF(DECinfo%RIMP2_lowdin)THEN
+         call mem_alloc(Int2C,nx*nx,"RICC2 Int2C")
+         call II_get_RI_AlphaBeta_2centerInt(output,output,Int2C,lsit%setting,nx,oper)
+         call lowdin_diag_S_minus_sqrt(nx,Int2C,VPQ,output)
+         call mem_dealloc(Int2C)
+      else
+         call II_get_RI_AlphaBeta_2centerInt(output,output,VPQ,lsit%setting,nx,oper)
+         call Get_InverseCholeskyFactor(nx,VPQ,output)
+      end if
+
+   ! slaves help master in the construction of VPQ
+   ! ---------------------------------------------
+   else
+#ifdef VAR_MPI
+      call time_start_phase(PHASE_IDLE)
+      call ls_mpibcast(dummyjob,infpar%master,infpar%lg_comm)
+      if (dummyjob /= LSGETINT) then
+         call lsquit('MPI error in ricc2_get_VPQ',output)
+      end if
+      call time_start_phase(PHASE_WORK)
+      call lsmpi_getIntegrals_Slave(infpar%lg_comm)
+#endif
+   end if
+
+   ! broadcast VPQ
+   ! -------------
+#ifdef VAR_MPI
+   call ls_mpibcast(VPQ,nx*nx,infpar%master,infpar%lg_comm)
+#endif
+
+end subroutine ricc2_get_VPQ
+
+
+subroutine setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
+      & intspec,screen_rhs,do_screen_batch,lsit)
+
+   implicit none
+
+   !> orbital dimensions
+   integer, intent(in) :: nb
+   !> number of batches
+   integer, intent(in) :: nbat
+   !> Are we batching at all?
+   logical, intent(in) :: fullRHS
+   !> number of shells in batches or in full AO dimension
+   integer, intent(in) :: nsb(1), nshells(nbat)
+   integer, intent(in) :: batchindex(nbat), batchdim(nbat)
+   !> Integral specifications
+   character, intent(in) :: intspec(5)
+   !> screening information
+   type(DECscreenItem), intent(inout) :: screen_rhs
+   logical, intent(inout) :: do_screen_batch
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   integer :: output, empty_ind(1), empty_dim(1)
+   character :: screen_intspec(5)
+
+   output = DECinfo%output
+
+   screen_intspec(1)=intspec(1)
+   screen_intspec(2)='E' !Empty
+   screen_intspec(3)=intspec(2)
+   screen_intspec(4)=intspec(3)
+   screen_intspec(5)=intspec(4)
+
+   ! dummy arrays for AO index which is not batched over
+   empty_ind(1) = 1
+   empty_dim(1) = nb
+
+   ! Makes screen_rhs%masterGabLHS (CD|CD) and screen_rhs%masterGabRHS (CD|CD)
+   ! and allocate screen_rhs%batchGab(nbat,1)
+   call II_precalc_DECScreenMat(screen_rhs,output,output,lsit%setting,nbat,1, &
+      & screen_intspec,DECinfo%IntegralThreshold)
+
+   do_screen_batch = .false.
+   nullify(lsit%setting%lst_gab_lhs)
+   nullify(lsit%setting%lst_gab_rhs)
+
+   ! Makes RHS
+   if (lsit%setting%scheme%cs_screen.or.lsit%setting%scheme%ps_screen) then
+      ! WARNING: we assume intspec(2)==intspec(3)
+      if (screen_intspec(3)/=screen_intspec(4)) then
+         call lsquit("Error intspec batchscreenin ricc2",output)
+      end if
+
+      call II_getBatchOrbitalScreen(screen_rhs,lsit%setting,nb,nbat,1,nshells, &
+         & nsb,batchindex,empty_ind,batchdim,empty_dim,screen_intspec,output,output,2)
+
+      if (fullRHS) then
+         lsit%setting%lst_gab_rhs => screen_rhs%masterGabRHS
+      else
+         do_screen_batch = .true.        
+      endif
+
+      lsit%setting%lst_gab_lhs => screen_rhs%masterGabLHS
+   endif
+
+end subroutine setup_screening_for_beta_loop
+
+
 !> \brief  Calculate b1 transformation matrices for right transformation
 !> \author Pablo Baudin
 !> \date   Nov. 2015
@@ -2498,8 +2883,7 @@ subroutine get_b1_transformation_matrices_left(nb,no,nv,b1,xv,yo,xbo,ybv)
    ! ybv[alpha;a] <= - yo[alpha;i] b1[a;i]^T
    call dgemm('n','t',nb,nv,no,-1.0E0_realk,yo,nb,b1%p%p,nv,0.0E0_realk,ybv,nb)
 
- end subroutine get_b1_transformation_matrices_left
-
+end subroutine get_b1_transformation_matrices_left
 
 
 !> \brief  Calculate E-intermediate for left vectors in RICC2 linear response.
@@ -3101,456 +3485,6 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
 end subroutine get_batched_doubles_amplitudes
 
 
-subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Boo,Bvo,Bov,right,lsit)
-
-   implicit none
-
-   !> orbital dimensions
-   integer, intent(in) :: nx, nb, no, nv
-   !> transformation matrices
-   real(realk), intent(in) :: co(nb,no), yo(nb,no), cv(nb,nv), xv(nb,nv)
-   !> 3-center MO integrals
-   real(realk), pointer, intent(inout) :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
-   !> called for left or right transfo (important for Boo order)
-   logical, intent(in) :: right
-   !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: lsit
-
-   real(realk), pointer :: VPQ(:), w1(:), w2(:), w3(:), xtrans(:)
-   real(realk), pointer :: Bop(:,:,:), temp(:,:,:)
-   integer(kind=long) :: w1size, w2size
-   integer :: nm, i
-
-   ! integral batch stuff
-   type(batchtoorb), pointer :: batch2orb(:)
-   integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
-   integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, pos, bdim
-   character :: intspec(5)
-   type(DECscreenItem) :: screen_rhs
-   logical :: do_screen_batch, fullRHS
-
-
-   ! Set 3-center integrals specifications
-   ! -------------------------------------
-   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-   intspec(2) = 'R' !Regular AO basis function on center 3
-   intspec(3) = 'R' !Regular AO basis function on center 4
-   intspec(4) = 'C' !Coulomb Operator
-   intspec(5) = 'C' !Coulomb Operator
-
-   output = DECinfo%output
-
-
-   ! Calculate (P|Q)^(-1/2)
-   ! ----------------------
-   call ricc2_get_VPQ(nx,VPQ,intspec,lsit)
-
-
-   ! Get all necesary batch information and array sizes
-   ! --------------------------------------------------
-   call get_beta_loop_batch_info(2,nx,no,nv,nb,w1size,w2size,real_max_dim, &
-      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
-
-   nm = no+nv
-   w1size = max(nx*real_max_dim*nb, nx*real_max_dim*no, nx*no*nm)
-   w2size = nx*real_max_dim*no
-   call mem_alloc(w1,w1size,"RICC2 int w1")
-   call mem_alloc(w2,w2size,"RICC2 int w2")
-   call mem_alloc(w3,nx*real_max_dim*no,"RICC2 int w3")
-   call mem_alloc(Bop,nx,no,nm,"RICC2 int Bop")
-   call mem_alloc(Bov,nx,no,nv,"RICC2 int Bov")
-   call mem_alloc(xtrans,real_max_dim*nm,"RICC2 int xtrans")
-   Bop = 0.0_realk
-   Bov = 0.0_realk
-
-   call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
-      & intspec,screen_rhs,do_screen_batch,lsit)
-   
-
-   ! Batch over basis set index beta
-   ! -------------------------------
-   batch_beta: do ibat = 1,nbat  
-      bdim = batchdim(ibat)                  ! Dimension of beta batch
-      bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
-      bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
-      if (do_screen_batch) lsit%setting%lst_gab_rhs => screen_rhs%batchGab(ibat,1)%p
-
-      ! build transformation matrix
-      do i=1,no
-         pos = 1 + (i-1)*bdim
-         call dcopy(bdim,co(bsta,i),1,xtrans(pos),1)
-      end do
-      do i=1,nv
-         pos = 1 + (i+no-1)*bdim
-         call dcopy(bdim,xv(bsta,i),1,xtrans(pos),1)
-      end do
-
-      ! get 3 center integral (Q|beta alpha) batched over beta index only
-      call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w1,1,batchindex(ibat), &
-         & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
-
-      ! w2[Q;beta,~i] <= w1[Q;beta,alpha] yo[alpha,i]
-      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,yo,nb,0.0E0_realk,w2,nx*bdim)
-
-      ! w3[Q;beta,i] <= w1[Q;beta,alpha] co[alpha,i]
-      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,co,nb,0.0E0_realk,w3,nx*bdim)
-
-      ! w1[P;beta,~i] <= VPQ[P;Q] w2[Q;beta,~i]
-      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w2,nx,0.0E0_realk,w1,nx)
-
-      ! w2[P,~i,beta] <= w1[P,beta,~i] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
-      
-      ! Bop[P,~i,~p] <= w2[P,~i,beta] xtrans[beta,~p]
-      call dgemm('n','n',nx*no,nm,bdim,1.0E0_realk,w2,nx*no,xtrans,bdim,1.0E0_realk,Bop,nx*no)
-
-      ! w1[P;beta,i] <= VPQ[P;Q] w3[Q;beta,i]
-      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w3,nx,0.0E0_realk,w1,nx)
-       
-      ! w2[P,i,beta] <= w1[P,beta,i] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
-      !
-      ! Bov[P,i,a] <= w2[P,i,beta] cv[beta,a]
-      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,cv(bsta,1),nb,1.0E0_realk,Bov,nx*no)
-
-   end do batch_beta
-
-
-   nullify(lsit%setting%lst_gab_lhs)
-   nullify(lsit%setting%lst_gab_rhs)
-   call free_decscreen(screen_rhs)
-
-   ! free working arrays
-   call mem_dealloc(VPQ)
-   call mem_dealloc(xtrans)
-   call mem_dealloc(w1)
-   call mem_dealloc(w2)
-   call mem_dealloc(w3)
-
-   ! free integral stuff
-   call mem_dealloc(nsx)
-   call mem_dealloc(nsb)
-   call mem_dealloc(nshells)
-   call mem_dealloc(orb2batch)
-   call mem_dealloc(batchdim)
-   call mem_dealloc(batchindex)
-   do ibat=1,nbat
-      call mem_dealloc(batch2orb(ibat)%orbindex)
-   end do
-   call mem_dealloc(batch2orb)
-
-
-   ! extract Boo and Bvo integrals from Bop
-   ! --------------------------------------
-   !
-   ! Bop is in the "wrong" order based on T1-transformation 
-   ! i.e. hole and particle indices are reversed.
-   call mem_alloc(Boo,nx,no,no,"RICC2 int Boo")
-   if (right) then
-      ! for right transfo Boo should also be in the reverse order on output
-      call dcopy(nx*no*no,Bop,1,Boo,1)
-   else
-      ! for left transfo Boo should be in the "correct" order on output
-      temp => Bop(:,:,1:no)
-      call array_reorder_3d(1.0e0_realk,temp,nx,no,no,[1,3,2],0.0e0_realk,Boo)
-      nullify(temp)
-   end if
-   
-   ! Bvo however should be in the "correct" order on output (always)
-   temp => Bop(:,:,no+1:nv)
-   call mem_alloc(Bvo,nx,nv,no,"RICC2 int Bvo")
-   call array_reorder_3d(1.0e0_realk,temp,nx,no,nv,[1,3,2],0.0e0_realk,Bvo)
-
-   nullify(temp)
-   call mem_dealloc(Bop)
-
-end subroutine get_ricc2_integrals2
-
-
-subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,lsit)
-
-   implicit none
-
-   !> orbital dimensions
-   integer, intent(in) :: nx, nb, no, nv
-   !> transformation matrices
-   real(realk), intent(in) :: yo(nb,no), ybo(nb,no), xv(nb,nv), xbv(nb,nv)
-   !> 3-center MO integrals
-   real(realk), pointer, intent(inout) :: Bbar1(:,:,:), Bbar2(:,:,:)
-   !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: lsit
-
-   real(realk), pointer :: VPQ(:), w1(:), w2(:), w3(:), xv_bat(:)
-   integer(kind=long) :: w1size, w2size
-
-   ! integral batch stuff
-   type(batchtoorb), pointer :: batch2orb(:)
-   integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
-   integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, pos, bdim, i
-   character :: intspec(5)
-   type(DECscreenItem) :: screen_rhs
-   logical :: do_screen_batch, fullRHS
-
-
-   ! Set 3-center integrals specifications
-   ! -------------------------------------
-   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-   intspec(2) = 'R' !Regular AO basis function on center 3
-   intspec(3) = 'R' !Regular AO basis function on center 4
-   intspec(4) = 'C' !Coulomb Operator
-   intspec(5) = 'C' !Coulomb Operator
-
-   output = DECinfo%output
-
-
-   ! Calculate (P|Q)^(-1/2)
-   ! ----------------------
-   call ricc2_get_VPQ(nx,VPQ,intspec,lsit)
-
-
-   ! Get all necesary batch information and array sizes
-   ! --------------------------------------------------
-   call get_beta_loop_batch_info(5,nx,no,nv,nb,w1size,w2size,real_max_dim, &
-      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
-
-   w1size = max(nx*real_max_dim*nb, nx*real_max_dim*no, nx*no*nv)
-   w2size = nx*real_max_dim*no
-   call mem_alloc(w1,w1size,"RICC2 right int w1")
-   call mem_alloc(w2,w2size,"RICC2 right int w2")
-   call mem_alloc(w3,nx*real_max_dim*no,"RICC2 right int w3")
-
-   call mem_alloc(Bbar1,nx,nv,no,"RICC2 right int Bbar1")
-   call mem_alloc(Bbar2,nx,nv,no,"RICC2 right int Bbar2")
-   call mem_alloc(xv_bat,real_max_dim*nv,"RICC2 right int xv_bat")
-   Bbar1 = 0.0_realk
-   Bbar2 = 0.0_realk
-
-   call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
-      & intspec,screen_rhs,do_screen_batch,lsit)
-   
-
-   ! Batch over basis set index beta
-   ! -------------------------------
-   batch_beta: do ibat = 1,nbat  
-      bdim = batchdim(ibat)                  ! Dimension of beta batch
-      bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
-      bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
-      if (do_screen_batch) lsit%setting%lst_gab_rhs => screen_rhs%batchGab(ibat,1)%p
-
-      ! build transformation matrix
-      do i=1,nv
-         pos = 1 + (i-1)*bdim
-         call dcopy(bdim,xbv(bsta,i),1,xv_bat(pos),1)
-      end do
-
-      ! get 3 center integral (Q|beta alpha) batched over beta index only
-      call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w1,1,batchindex(ibat), &
-         & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
-
-      ! w2[Q;beta,i] <= w1[Q;beta,alpha] yo[alpha,i]
-      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,yo,nb,0.0E0_realk,w2,nx*bdim)
-
-      ! w3[Q;beta,~i] <= w1[Q;beta,alpha] ybo[alpha,~i]
-      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,ybo,nb,0.0E0_realk,w3,nx*bdim)
-
-      ! w1[P;beta,i] <= VPQ[P;Q] w2[Q;beta,i]
-      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w2,nx,0.0E0_realk,w1,nx)
-
-      ! w2[P,i,beta] <= w1[P,beta,i] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
-      
-      ! w1[P,i,~a] <= w2[P,i,beta] xbv[beta,~a]
-      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,xv_bat,bdim,0.0E0_realk,w1,nx*no)
-
-      ! Bbar1[P,~a,i] += w1[P,i,~a] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,no,nv,[1,3,2],1.0e0_realk,Bbar1)
-
-      ! build transformation matrix
-      do i=1,nv
-         pos = 1 + (i-1)*bdim
-         call dcopy(bdim,xv(bsta,i),1,xv_bat(pos),1)
-      end do
-
-      ! w1[P;beta,~i] <= VPQ[P;Q] w3[Q;beta,~i]
-      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w3,nx,0.0E0_realk,w1,nx)
-
-      ! w2[P,~i,beta] <= w1[P,beta,~i] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
-      
-      ! w1[P,~i,a] <= w2[P,~i,beta] xv[beta,a]
-      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,xv_bat,bdim,0.0E0_realk,w1,nx*no)
-
-      ! Bbar2[P,a,~i] += w1[P,~i,a] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,no,nv,[1,3,2],1.0e0_realk,Bbar2)
-
-   end do batch_beta
-
-
-   nullify(lsit%setting%lst_gab_lhs)
-   nullify(lsit%setting%lst_gab_rhs)
-   call free_decscreen(screen_rhs)
-
-   ! free working arrays
-   call mem_dealloc(VPQ)
-   call mem_dealloc(xv_bat)
-   call mem_dealloc(w1)
-   call mem_dealloc(w2)
-   call mem_dealloc(w3)
-
-   ! free integral stuff
-   call mem_dealloc(nsx)
-   call mem_dealloc(nsb)
-   call mem_dealloc(nshells)
-   call mem_dealloc(orb2batch)
-   call mem_dealloc(batchdim)
-   call mem_dealloc(batchindex)
-   do ibat=1,nbat
-      call mem_dealloc(batch2orb(ibat)%orbindex)
-   end do
-   call mem_dealloc(batch2orb)
-
-
-end subroutine get_b1_ricc2_integrals_right2
-subroutine get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,lsit)
-
-   implicit none
-
-   !> orbital dimensions
-   integer, intent(in) :: nx, nb, no, nv
-   !> transformation matrices
-   real(realk), intent(in) :: xbo(nb,no), cv(nb,nv), co(nb,no), ybv(nb,nv)
-   !> 3-center MO integrals
-   real(realk), pointer, intent(inout) :: Bbar1(:,:,:), Bbar2(:,:,:)
-   !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: lsit
-
-   real(realk), pointer :: VPQ(:), w1(:), w2(:), w3(:), yv_bat(:)
-   integer(kind=long) :: w1size, w2size
-
-   ! integral batch stuff
-   type(batchtoorb), pointer :: batch2orb(:)
-   integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
-   integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, pos, bdim, i
-   character :: intspec(5)
-   type(DECscreenItem) :: screen_rhs
-   logical :: do_screen_batch, fullRHS
-
-
-   ! Set 3-center integrals specifications
-   ! -------------------------------------
-   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-   intspec(2) = 'R' !Regular AO basis function on center 3
-   intspec(3) = 'R' !Regular AO basis function on center 4
-   intspec(4) = 'C' !Coulomb Operator
-   intspec(5) = 'C' !Coulomb Operator
-
-   output = DECinfo%output
-
-
-   ! Calculate (P|Q)^(-1/2)
-   ! ----------------------
-   call ricc2_get_VPQ(nx,VPQ,intspec,lsit)
-
-
-   ! Get all necesary batch information and array sizes
-   ! --------------------------------------------------
-   call get_beta_loop_batch_info(5,nx,no,nv,nb,w1size,w2size,real_max_dim, &
-      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
-
-   w1size = max(nx*real_max_dim*nb, nx*real_max_dim*no, nx*no*nv)
-   w2size = nx*real_max_dim*no
-   call mem_alloc(w1,w1size,"RICC2 left int w1")
-   call mem_alloc(w2,w2size,"RICC2 left int w2")
-   call mem_alloc(w3,nx*real_max_dim*no,"RICC2 left int w3")
-
-   call mem_alloc(Bbar1,nx,no,nv,"RICC2 left int Bbar1")
-   call mem_alloc(Bbar2,nx,no,nv,"RICC2 left int Bbar2")
-   call mem_alloc(yv_bat,real_max_dim*nv,"RICC2 left int yv_bat")
-   Bbar1 = 0.0_realk
-   Bbar2 = 0.0_realk
-
-   call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
-      & intspec,screen_rhs,do_screen_batch,lsit)
-   
-
-   ! Batch over basis set index beta
-   ! -------------------------------
-   batch_beta: do ibat = 1,nbat  
-      bdim = batchdim(ibat)                  ! Dimension of beta batch
-      bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
-      bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
-      if (do_screen_batch) lsit%setting%lst_gab_rhs => screen_rhs%batchGab(ibat,1)%p
-
-      ! build transformation matrix
-      do i=1,nv
-         pos = 1 + (i-1)*bdim
-         call dcopy(bdim,cv(bsta,i),1,yv_bat(pos),1)
-      end do
-
-      ! get 3 center integral (Q|beta alpha) batched over beta index only
-      call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w1,1,batchindex(ibat), &
-         & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
-
-      ! w2[Q;beta,~i] <= w1[Q;beta,alpha] xbo[alpha,~i]
-      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,xbo,nb,0.0E0_realk,w2,nx*bdim)
-
-      ! w3[Q;beta,i] <= w1[Q;beta,alpha] co[alpha,i]
-      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,co,nb,0.0E0_realk,w3,nx*bdim)
-
-      ! w1[P;beta,~i] <= VPQ[P;Q] w2[Q;beta,~i]
-      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w2,nx,0.0E0_realk,w1,nx)
-
-      ! w2[P,~i,beta] <= w1[P,beta,~i] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
-      
-      ! Bbar1[P,i~,a] <= w2[P,~i,beta] cv[beta,a]
-      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,yv_bat,bdim,1.0E0_realk,Bbar1,nx*no)
-
-      ! build transformation matrix
-      do i=1,nv
-         pos = 1 + (i-1)*bdim
-         call dcopy(bdim,ybv(bsta,i),1,yv_bat(pos),1)
-      end do
-
-      ! w1[P;beta,i] <= VPQ[P;Q] w3[Q;beta,i]
-      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w3,nx,0.0E0_realk,w1,nx)
-
-      ! w2[P,i,beta] <= w1[P,beta,i] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
-      
-      ! Bbar2[P,i,~a] <= w2[P,i,beta] ybv[beta,~a]
-      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,yv_bat,bdim,1.0E0_realk,Bbar2,nx*no)
-
-   end do batch_beta
-
-
-   nullify(lsit%setting%lst_gab_lhs)
-   nullify(lsit%setting%lst_gab_rhs)
-   call free_decscreen(screen_rhs)
-
-   ! free working arrays
-   call mem_dealloc(VPQ)
-   call mem_dealloc(yv_bat)
-   call mem_dealloc(w1)
-   call mem_dealloc(w2)
-   call mem_dealloc(w3)
-
-   ! free integral stuff
-   call mem_dealloc(nsx)
-   call mem_dealloc(nsb)
-   call mem_dealloc(nshells)
-   call mem_dealloc(orb2batch)
-   call mem_dealloc(batchdim)
-   call mem_dealloc(batchindex)
-   do ibat=1,nbat
-      call mem_dealloc(batch2orb(ibat)%orbindex)
-   end do
-   call mem_dealloc(batch2orb)
-
-
-end subroutine get_b1_ricc2_integrals_left2
-
-
 !> \brief  Calculate J and G contributions to RI-CC2 residual/linear trans. vector
 !> \author Pablo Baudin
 !> \date   Nov. 2015
@@ -3887,136 +3821,215 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
 end subroutine get_ricc2_mem
 
 
-subroutine setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
-      & intspec,screen_rhs,do_screen_batch,lsit)
+!> \brief  Get working array size and batch dimension for RI-CC2 residual
+!> \author Pablo Baudin
+!> \date   Dec. 2015
+!
+! All integral arrays and transformation matrices are assumed to be
+! already allocated.
+subroutine get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,rsp)
+   implicit none
+   integer, intent(in) :: nx, nb, no, nv
+   integer, intent(inout) :: w1size, w2size, bdim
+   logical, intent(in) :: rsp
+   real(realk) :: mem, free_mem, factor
+
+   factor = 0.8_realk
+   bdim = 1
+
+   call get_currently_available_memory(free_mem)
+   call get_ricc2_mem2(nx,nb,no,nv,bdim,w1size,w2size,mem,rsp)
+
+   if (mem >= factor*free_mem) then
+      write(DECinfo%output,*) "Available memory: ",factor*free_mem," GB"
+      write(DECinfo%output,*) "Required memory : ",mem," GB"
+      if (rsp) then
+         call lsquit("get_ricc2_batch_dim: Not enough memory in RHTR",DECinfo%output)
+      else
+         call lsquit("get_ricc2_batch_dim: Not enough memory in residual",DECinfo%output)
+      end if
+   end if
+   
+   do while (mem < factor*free_mem)
+      bdim = bdim + 1
+      call get_ricc2_mem2(nx,nb,no,nv,bdim,w1size,w2size,mem,rsp)
+      if (bdim >= no) exit
+   end do
+
+end subroutine get_ricc2_batch_dim
+subroutine get_ricc2_mem2(nx,nb,no,nv,bdim,w1size,w2size,mem,rsp)
+   implicit none
+   integer, intent(in) :: nx,nb,no,nv,bdim
+   integer, intent(inout) :: w1size, w2size
+   real(realk), intent(inout) :: mem
+   logical, intent(in) :: rsp
+
+   integer :: nbites
+
+   w1size = max(nx*no*no, nv*bdim*nv*no, nv*no*nx, no*nv, nx*no*nv, no*nb, nx*bdim*no)
+   if (rsp) w1size = max(w1size, nb*nv, nv*nx*no, nb*no, no*nx*nv)
+   w2size = max(nx*no*no, nv*bdim*nv*no, nx*no*bdim)
+
+   ! Y intermediates, interQ, fov + arrays
+   nbites = nv*no*nx + nx + no*nv + w1size + w2size
+
+   ! for response: bfov, Eab, Eij
+   if (rsp) nbites = nbites + no*nv + nv*nv + no*no
+
+   mem = nbites*8.0e-9_realk
+
+end subroutine get_ricc2_mem2
+
+!> \brief  Calculate one-particle ricc2 density matrices for first order properties
+!          [denoted with xi super-script in J. Chem. Phys. 117. 6939 (2002)]
+!> \Author Pablo Baudin
+!> \Date   May 2016
+subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv,yo, &
+      & eocc,evir,excit,lsit,tbar1,r1,from_mult)
 
    implicit none
 
    !> orbital dimensions
-   integer, intent(in) :: nb
-   !> number of batches
-   integer, intent(in) :: nbat
-   !> Are we batching at all?
-   logical, intent(in) :: fullRHS
-   !> number of shells in batches or in full AO dimension
-   integer, intent(in) :: nsb(1), nshells(nbat)
-   integer, intent(in) :: batchindex(nbat), batchdim(nbat)
-   !> Integral specifications
-   character, intent(in) :: intspec(5)
-   !> screening information
-   type(DECscreenItem), intent(inout) :: screen_rhs
-   logical, intent(inout) :: do_screen_batch
+   integer, intent(in) :: nb, no, nv, nm
+   !> one-particle (xi) density matrix
+   real(realk), intent(inout) :: dens(nm,nm), diplen_mo(nm,nm,3)
+   !> singles amplitudes (b1 is either the left vector or the transition multipliers)
+   type(tensor), intent(in) :: t1, b1
+   !> orbital coef. matrices
+   type(tensor), intent(in) :: xv, yo, Co, Cv
+   !> orbital energies
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   !> current excitation energy
+   real(realk), intent(in) :: excit
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
+   !> multipliers and right vectors required for transition multipliers
+   type(tensor), intent(in), optional :: tbar1, r1
+   !> called with b1 = transition multipliers
+   logical, intent(in), optional :: from_mult
 
-   integer :: output, empty_ind(1), empty_dim(1)
-   character :: screen_intspec(5)
+   !> local variables
+   real(realk), pointer :: xbo(:,:), ybv(:,:)
+   real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:), Bbar1(:), Bbar2(:)
+   real(realk), pointer :: t1tmp(:,:), b1tmp(:,:), tfov(:,:), interQ(:)
+   real(realk), pointer :: w1(:), w2(:), t2(:), b2(:)
+   real(realk) :: fac, norm
+   real(realk), external :: ddot
+   integer :: nx, nbx, i,a,j,b
+   integer :: bdim, nbat, bd, bsta, ibat
+   logical :: fm
 
-   output = DECinfo%output
+   nx = lsit%input%molecule%nbastAUX
+   nbx = nx
+   dens = 0.0e0_realk
+   fm = .false.
+   if (present(from_mult)) fm = from_mult
 
-   screen_intspec(1)=intspec(1)
-   screen_intspec(2)='E' !Empty
-   screen_intspec(3)=intspec(2)
-   screen_intspec(4)=intspec(3)
-   screen_intspec(5)=intspec(4)
+   ! Get b1 transformation matrices
+   ! ------------------------------
+   call mem_alloc(xbo,nb,no,'RI-CC2-dens-xi xbo')
+   call mem_alloc(ybv,nb,nv,'RI-CC2-dens-xi ybv')
+   call get_b1_transformation_matrices_left(nb,no,nv,b1,xv%p%p,yo%p%p,xbo,ybv)
+     
+   ! Get three center integrals in MO basis 
+   ! --------------------------------------
+   call get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co%p%p,Cv%p%p, &
+      & xv%p%p,yo%p%p,.true.,lsit,.false.)
+   call mem_dealloc(Boo)
+     
+   call get_b1_ricc2_integrals_left(nx,nb,nm,no,nv,Bbar1,Bbar2,Cv%p%p,ybv,Co%p%p,xbo,lsit)
+   call mem_dealloc(xbo)
+   call mem_dealloc(ybv)
+     
+   ! get t1 transformed fock matrix
+   ! ------------------------------
+   call mem_alloc(t1tmp,no,nv,'RI-CC2-dens-xi: t1tmp')
+   call mem_alloc(b1tmp,no,nv,'RI-CC2-dens-xi: b1tmp')
+   call mem_alloc(tfov,no,nv,'RI-CC2-dens-xi tfov')
+   call mem_alloc(interQ,nx,'RI-CC2-dens-xi: interQ')
+   call mem_alloc(w1,max(nv*no*nv*no,nx*no*no))
+   call mem_alloc(w2,max(nv*no*nv*no,nx*no*no))
 
-   ! dummy arrays for AO index which is not batched over
-   empty_ind(1) = 1
-   empty_dim(1) = nb
+   ! b1tmp[i,a] <= b1[a,i] (reordering)
+   call array_reorder_2d(1.0e0_realk,b1%p%p,nv,no,[2,1],0.0e0_realk,b1tmp)
+   ! t1tmp[i,a] <= t1[a,i] (reordering)
+   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
+   call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov)
 
-   ! Makes screen_rhs%masterGabLHS (CD|CD) and screen_rhs%masterGabRHS (CD|CD)
-   ! and allocate screen_rhs%batchGab(nbat,1)
-   call II_precalc_DECScreenMat(screen_rhs,output,output,lsit%setting,nbat,1, &
-      & screen_intspec,DECinfo%IntegralThreshold)
+   call mem_dealloc(w2)
+   call mem_dealloc(interQ)
+    
 
-   do_screen_batch = .false.
-   nullify(lsit%setting%lst_gab_lhs)
-   nullify(lsit%setting%lst_gab_rhs)
+   call mem_alloc(t2,nv*no*nv*no)
+   call mem_alloc(b2,nv*no*nv*no)
 
-   ! Makes RHS
-   if (lsit%setting%scheme%cs_screen.or.lsit%setting%scheme%ps_screen) then
-      ! WARNING: we assume intspec(2)==intspec(3)
-      if (screen_intspec(3)/=screen_intspec(4)) then
-         call lsquit("Error intspec batchscreenin ricc2",output)
+   ! Batch over occupied index I
+   ! ===========================
+   bdim = no
+   nbat=(no-1)/bdim + 1 ! number of batches
+   bd = bdim ! batch dimension
+   bsta = 1  ! starting index in full space
+   BatchI: do ibat=1,nbat
+
+      if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimenstion of last batch
+
+      ! get ground states doubles amplitudes
+      ! ------------------------------------
+      call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
+         & w1,t2,job=1,t1=t1tmp,twocme=.false.)
+
+      if (fm) then
+         ! get doubles transition multipliers
+         ! ----------------------------------
+         call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
+            & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2,excit=-excit)
+       
+         ! add f2 matrix
+         ! -------------
+         !call get_f2_matrix_dbg(nb,no,nv,eocc,evir,co%p%p,cv%p%p,yo%p%p,xv%p%p,tbar1%p%p,r1%p%p,b2,excit,lsit)
+         call get_f2_matrix_dbg_bis(nb,no,nv,eocc,evir,co%p%p,cv%p%p,yo%p%p,xv%p%p,tbar1%p%p,r1%p%p,b2,excit,lsit)
+
+         write(DECinfo%output,*) " m2 in dens"
+         call ls_output(b2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+      else 
+         ! get left excitation doubles amplitudes
+         ! --------------------------------------
+         call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
+            & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2,excit=excit)
       end if
 
-      call II_getBatchOrbitalScreen(screen_rhs,lsit%setting,nb,nbat,1,nshells, &
-         & nsb,batchindex,empty_ind,batchdim,empty_dim,screen_intspec,output,output,2)
+      !write(DECinfo%output,*) " b1 in dens"
+      !call ls_output(b1%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
 
-      if (fullRHS) then
-         lsit%setting%lst_gab_rhs => screen_rhs%masterGabRHS
-      else
-         do_screen_batch = .true.        
-      endif
+      ! get density matrix
+      ! ------------------
+      call workhorse_ricc2_xi_matrix_dbg(no,nv,nm,diplen_mo,b1,t2,b2)
+      call workhorse_ricc2_xi_density_matrix_dbg(no,nv,nm,dens,b1tmp,t2,b2)
 
-      lsit%setting%lst_gab_lhs => screen_rhs%masterGabLHS
-   endif
-
-end subroutine setup_screening_for_beta_loop
+   end do BatchI
 
 
-!> purpose: Allocate and calculate VPQ (RI two center ERI)
-!> author:  Pablo Baudin
-!> date:    Jul. 2016
-subroutine ricc2_get_VPQ(nx,VPQ,intspec,lsit)
-   implicit none
-   integer, intent(in) :: nx
-   real(realk), pointer, intent(inout) :: VPQ(:)
-   character, intent(in) :: intspec(5)
-   type(lsitem), intent(inout) :: lsit
+   ! free stuff
+   ! ----------
+   call mem_dealloc(t2)
+   call mem_dealloc(b2)
+   call mem_dealloc(b1tmp)
+   call mem_dealloc(t1tmp)
+   call mem_dealloc(w1)
+   call mem_dealloc(tfov)
+   call mem_dealloc(Bov)
+   call mem_dealloc(Bvo)
+   call mem_dealloc(Bbar1)
+   call mem_dealloc(Bbar2)
 
-   real(realk), pointer :: Int2C(:)
-   integer :: oper, output, dummyjob
-   logical :: master
+end subroutine get_ricc2_xi_density_matrix
 
-   output = DECinfo%output 
-   master = .true.
-#ifdef VAR_MPI
-   master = (infpar%lg_mynum == infpar%master)
-#endif
-   
-
-   call mem_alloc(VPQ,nx*nx,"RICC2 VPQ")
-   call GetOperatorFromCharacter(oper,intspec(5),lsit%Setting)
-
-   ! master get VPQ
-   ! --------------
-   if (master) then
-      IF(DECinfo%RIMP2_lowdin)THEN
-         call mem_alloc(Int2C,nx*nx,"RICC2 Int2C")
-         call II_get_RI_AlphaBeta_2centerInt(output,output,Int2C,lsit%setting,nx,oper)
-         call lowdin_diag_S_minus_sqrt(nx,Int2C,VPQ,output)
-         call mem_dealloc(Int2C)
-      else
-         call II_get_RI_AlphaBeta_2centerInt(output,output,VPQ,lsit%setting,nx,oper)
-         call Get_InverseCholeskyFactor(nx,VPQ,output)
-      end if
-
-   ! slaves help master in the construction of VPQ
-   ! ---------------------------------------------
-   else
-#ifdef VAR_MPI
-      call time_start_phase(PHASE_IDLE)
-      call ls_mpibcast(dummyjob,infpar%master,infpar%lg_comm)
-      if (dummyjob /= LSGETINT) then
-         call lsquit('MPI error in ricc2_get_VPQ',output)
-      end if
-      call time_start_phase(PHASE_WORK)
-      call lsmpi_getIntegrals_Slave(infpar%lg_comm)
-#endif
-   end if
-
-   ! broadcast VPQ
-   ! -------------
-#ifdef VAR_MPI
-   call ls_mpibcast(VPQ,nx*nx,infpar%master,infpar%lg_comm)
-#endif
-
-end subroutine ricc2_get_VPQ
 
 
 end module ricc2_module
 
+
+!========================= MPI ROUTINES ============================
 
 #ifdef VAR_MPI
 !> Purpose: Waking up slaves for get_ccs_transfo routine
