@@ -222,12 +222,12 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
          ! get right excitation doubles amplitudes
          ! --------------------------------------
          call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
-            & w1,r2,job=4,Bbar2=Bbar2,Bbar1=Bbar1,excit=excit(iexc),twocme=.false.)
+            & w1,r2,job=4,Bbar1_vo=Bbar1,Bbar2_vo=Bbar2,excit=excit(iexc),twocme=.false.)
 
          ! get left excitation doubles amplitudes
          ! --------------------------------------
          call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
-            & w1,l2,job=5,t1=t1tmp,b1=l1tmp,Bov=Bov,Bbar2=Bmod2,Bbar1=Bmod1,excit=excit(iexc))
+            & w1,l2,job=5,t1=t1tmp,b1=l1tmp,Bov=Bov,Bbar1_ov=Bmod1,Bbar2_ov=Bmod2,excit=excit(iexc))
 
 
          ! normalize excitation vectors
@@ -804,7 +804,7 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    ! Get Yinter and sigma I.2 contribution
    ! -------------------------------------
    call get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,tfov,eocc,evir,sigma1, &
-      & job=4,Bov=Bov,Bbar2=Bbar2,Bbar1=Bbar1,Yinter=Yinter,excit=excit)
+      & job=4,Bov=Bov,Bbar1_vo=Bbar1,Bbar2_vo=Bbar2,Yinter=Yinter,excit=excit)
    call mem_dealloc(Bvo)
    call mem_dealloc(Bov)
    call mem_dealloc(Bbar1)
@@ -1113,7 +1113,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    ! Get Yinter from doubles part of trial vector
    ! --------------------------------------------
    call get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,tfov,eocc,evir,sigma1, &
-      & job=5,b1=b1tmp,Bov=Bov,Bbar2=Bbar2,Bbar1=Bbar1,Yinter=Yinter,excit=excit)
+      & job=5,b1=b1tmp,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2,Yinter=Yinter,excit=excit)
 
 
    ! Get interQ for JG part before releasing Bvo integral
@@ -2025,7 +2025,7 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv
          ! get doubles transition multipliers
          ! ----------------------------------
          call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
-            & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar2=Bbar2,Bbar1=Bbar1,excit=-excit)
+            & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2,excit=-excit)
        
          ! add f2 matrix
          ! -------------
@@ -2038,7 +2038,7 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv
          ! get left excitation doubles amplitudes
          ! --------------------------------------
          call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
-            & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar2=Bbar2,Bbar1=Bbar1,excit=excit)
+            & w1,b2,job=5,t1=t1tmp,b1=b1tmp,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2,excit=excit)
       end if
 
       !write(DECinfo%output,*) " b1 in dens"
@@ -2735,7 +2735,7 @@ end subroutine get_sigmaI_left
 !   w1size = max(nv*bdim*nv*no, nv*no*nx, no*nv)
 !   w2size = max(nv*bdim*nv*no)
 subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
-      & job,ecorr,t1,b1,Bov,Bbar2,Bbar1,Yinter,excit)
+      & job,ecorr,t1,b1,Bov,Bbar1_vo,Bbar2_vo,Bbar1_ov,Bbar2_ov,Yinter,excit)
 
    implicit none
 
@@ -2760,8 +2760,11 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
    real(realk), intent(in), optional :: b1(no,nv)
    !> 3-center MO integral (virtual, occupied)
    real(realk), intent(in), optional :: Bov(nx,no,nv)
-   real(realk), intent(in), optional :: Bbar1(nx*nv*no)
-   real(realk), intent(in), optional :: Bbar2(nx*nv*no)
+   real(realk), intent(in), optional :: Bbar1_vo(nx,nv,no)
+   real(realk), intent(in), optional :: Bbar2_vo(nx,nv,no)
+   real(realk), intent(in), optional :: Bbar1_ov(nx,no,nv)
+   real(realk), intent(in), optional :: Bbar2_ov(nx,no,nv)
+   !> guess excitation energy
    !> Y intermediates (outputs)
    type(tensor), intent(inout), optional :: Yinter
    !> guess excitation energy
@@ -2816,6 +2819,9 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
    call mem_alloc(w1,w1size,"RICC2 Yinter w1")
    call mem_alloc(w2,w2size,"RICC2 Yinter w2")
 
+   if (DECinfo%HACK) then
+      bdim = 1
+   end if
    ! Batch over occupied index I
    ! ---------------------------
    nbat=(no-1)/bdim + 1 ! number of batches
@@ -2829,7 +2835,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,Bvo,fov,eocc,evir,vector, &
       ! Calculate relevant integrals depending on job
       ! ---------------------------------------------
       call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir, &
-         & w1,w2,job,ecorr,t1,b1,Bov,Bbar2,Bbar1,excit)
+         & w1,w2,job,ecorr,t1,b1,Bov,Bbar1_vo,Bbar2_vo,Bbar1_ov,Bbar2_ov,excit)
 
 
       ! Calculate Y-intermediates and store on disk
@@ -2908,7 +2914,7 @@ end subroutine get_Yinter_and_I_contribution
 !   w1size = max(nv*bdim*nv*no, nv*no*nx, no*nv)
 !   w2size = max(nv*bdim*nv*no)
 subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir, &
-      & w1,w2,job,ecorr,t1,b1,Bov,Bbar2,Bbar1,excit,twocme)
+      & w1,w2,job,ecorr,t1,b1,Bov,Bbar1_vo,Bbar2_vo,Bbar1_ov,Bbar2_ov,excit,twocme)
 
    implicit none
 
@@ -2934,9 +2940,11 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
    !> singles amplitudes (transition)
    real(realk), intent(in), optional :: b1(no,nv)
    !> 3-center MO integral (virtual, occupied)
-   real(realk), intent(in), optional :: Bov(nx,no,nv)
-   real(realk), intent(in), optional :: Bbar1(nx*nv*no)
-   real(realk), intent(in), optional :: Bbar2(nx*nv*no)
+   real(realk), intent(in), optional, target :: Bov(nx,no,nv)
+   real(realk), intent(in), optional, target :: Bbar1_vo(nx,nv,no)
+   real(realk), intent(in), optional, target :: Bbar2_vo(nx,nv,no)
+   real(realk), intent(in), optional, target :: Bbar1_ov(nx,no,nv)
+   real(realk), intent(in), optional, target :: Bbar2_ov(nx,no,nv)
    !> guess excitation energy
    real(realk), intent(in), optional :: excit
    !> calculate 2*coulomb - exchange contributions
@@ -2944,7 +2952,7 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
 
    !> local variables
    !  ---------------
-   real(realk), pointer :: w3(:)
+   real(realk), pointer :: w3(:), temp(:,:,:)
    real(realk) :: exc, ec1, ec2, div, extra, factor
    integer :: i,j,a,b,ii,jj,kk, p
    integer :: nbat, ibat, pos1, pos2
@@ -2959,31 +2967,42 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
    select case (job)
    case(1,2,3)
       ! Get T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
-      pos1 = 1+(bsta-1)*nx*nv
-      !
       ! w1[a,I;b,j] <= Bvo[Q;a,I]^T Bvo[Q;b,j]
       call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(1,1,bsta),nx,Bvo,nx,0.0e0_realk,w1,nv*bd)
 
    case(4)
       ! Calculate B1-transformed integrals for B2 vector (right-transfo)
-      pos1 = 1+(bsta-1)*nx*nv
-      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bbar1(pos1),nx,Bvo,nx,0.0e0_realk,w1,nv*bd)
-      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bbar2(pos1),nx,Bvo,nx,1.0e0_realk,w1,nv*bd)
-      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(1,1,bsta),nx,Bbar1,nx,1.0e0_realk,w1,nv*bd)
-      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(1,1,bsta),nx,Bbar2,nx,1.0e0_realk,w1,nv*bd)
+      ! w1[a,I;b,j]
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bbar1_vo(1,1,bsta),nx,Bvo,nx,0.0e0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bbar2_vo(1,1,bsta),nx,Bvo,nx,1.0e0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(1,1,bsta),nx,Bbar1_vo,nx,1.0e0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(1,1,bsta),nx,Bbar2_vo,nx,1.0e0_realk,w1,nv*bd)
 
    case(5)
       ! Calculate B1-transformed integrals for B2 vector (left-transfo)
-      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bbar1(bsta),nx,Bov,nx,0.0e0_realk,w1,bd*nv)
-      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bbar2(bsta),nx,Bov,nx,1.0e0_realk,w1,bd*nv)
-      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(1,bsta,1),nx,Bbar1,nx,1.0e0_realk,w1,bd*nv)
-      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(1,bsta,1),nx,Bbar2,nx,1.0e0_realk,w1,bd*nv)
+      ! w1[a,I;j,b]
+      temp => Bbar1_ov(:,bsta:bsta+bd-1,:)
+      call array_reorder_3d(1.0e0_realk,temp,nx,bd,nv,[1,3,2],0.0e0_realk,w2)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0e0_realk,w2,nx,Bov,nx,0.0e0_realk,w1,nv*bd)
+      nullify(temp)
+      temp => Bbar2_ov(:,bsta:bsta+bd-1,:)
+      call array_reorder_3d(1.0e0_realk,temp,nx,bd,nv,[1,3,2],0.0e0_realk,w2)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0e0_realk,w2,nx,Bov,nx,1.0e0_realk,w1,nv*bd)
+      nullify(temp)
+
+      temp => Bov(:,bsta:bsta+bd-1,:)
+      call array_reorder_3d(1.0e0_realk,temp,nx,bd,nv,[1,3,2],0.0e0_realk,w2)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0e0_realk,w2,nx,Bbar1_ov,nx,1.0e0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0e0_realk,w2,nx,Bbar2_ov,nx,1.0e0_realk,w1,nv*bd)
+      nullify(temp)
 
    case(6)
       ! Get integral g_iajb = sum_Q B^Q_ia B^Q_jb for ground state multipliers
       !
-      ! w1[I,a;j,b] <= Bov[Q;I,a]^T Bov[Q;j,b]
-      call dgemm('t','n',bd*nv,no*nv,nx,1.0e0_realk,Bov(1,bsta,1),nx,Bov,nx,0.0e0_realk,w1,bd*nv)
+      temp => Bov(:,bsta:bsta+bd-1,:)
+      call array_reorder_3d(1.0e0_realk,temp,nx,bd,nv,[1,3,2],0.0e0_realk,w2)
+      ! w1[a,I;j,b] <= Bov[Q;a,I]^T Bov[Q;j,b]
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0e0_realk,w2,nx,Bov,nx,0.0e0_realk,w1,nv*bd)
 
    case default
       call lsquit("get_batched_doubles_amplitudes: wrong job input",DECinfo%output)
@@ -2992,10 +3011,10 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
    ! get non-T1 transformed integrals if correlation energy is required
    if (job==2) then
       call mem_alloc(w3,int(bd*nv*no*nv,kind=long),"RICC2 doubles w3")
-      call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[1,3,2],0.0e0_realk,w2)
+      temp => Bov(:,bsta:bsta+bd-1,:)
+      call array_reorder_3d(1.0e0_realk,temp,nx,bd,nv,[1,3,2],0.0e0_realk,w2)
       ! w3[a,I;j,b] <= w2[Q;a,I]^T Bov[Q;j,b]
-      pos1 = 1 + (bsta-1)*nx*nv
-      call dgemm('t','n',nv*bd,no*nv,nx,1.0e0_realk,w2(pos1),nx,Bov,nx,0.0e0_realk,w3,nv*bd)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0e0_realk,w2,nx,Bov,nx,0.0e0_realk,w3,nv*bd)
    end if
 
 
@@ -3031,13 +3050,13 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
                case(5)
                   extra = 2.0E0_realk*b1(pos1,a)*fov(j,b) - b1(pos1,b)*fov(j,a) &
                      & + 2.0E0_realk*b1(j,b)*fov(pos1,a) - b1(j,a)*fov(pos1,b)
-                  ii = i + (a-1)*bd + (j-1)*bd*nv + (b-1)*bd*nv*no 
-                  jj = i + (b-1)*bd + (j-1)*bd*nv + (a-1)*bd*nv*no 
+                  ii = a + (i-1)*nv + (j-1)*bd*nv + (b-1)*bd*nv*no
+                  jj = b + (i-1)*nv + (j-1)*bd*nv + (a-1)*bd*nv*no
 
                case(6)
                   factor = 2.0e0_realk
-                  ii = i + (a-1)*bd + (j-1)*bd*nv + (b-1)*bd*nv*no 
-                  jj = i + (b-1)*bd + (j-1)*bd*nv + (a-1)*bd*nv*no 
+                  ii = a + (i-1)*nv + (j-1)*bd*nv + (b-1)*bd*nv*no
+                  jj = b + (i-1)*nv + (j-1)*bd*nv + (a-1)*bd*nv*no
 
                end select
 
@@ -3842,13 +3861,13 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
       ! generation of doubles routine (most expensive loops) 
       ! NO calculation of correlation energy
       w1size = max(nx*no*nv, no*nv, nv*bdim*no*nv)
-      w2size = nv*bdim*no*nv
+      w2size = max(nv*bdim*no*nv, nx*bdim*nv)
       imem = w1size + w2size
    case(4)
       ! generation of doubles routine (most expensive loops) 
       ! WITH calculation of correlation energy
       w1size = max(nx*no*nv, no*nv, nv*bdim*no*nv)
-      w2size = max(nv*bdim*no*nv, nx*no*nv)
+      w2size = max(nv*bdim*no*nv, nx*bdim*nv)
       imem = w1size + w2size
       imem = imem + bdim*nv*no*nv ! working array 3
    case(5)
