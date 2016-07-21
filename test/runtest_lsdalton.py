@@ -34,7 +34,7 @@ class TestRun(runtest.TestRun):
         runtest.TestRun.__init__(self, _file, argv)
         self.return_code = 0
 
-    def run(self, inp_files, mol_files=[], other_files=[], f=None, args='', accepted_errors=[]):
+    def run(self, inp_files, mol_files=[], f=None, other_files=[], args='', accepted_errors=[]):
 
         launch_script = os.path.normpath(os.path.join(self.binary_dir, 'lsdalton'))
         if self.skip_run:
