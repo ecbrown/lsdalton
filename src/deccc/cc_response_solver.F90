@@ -97,8 +97,8 @@ contains
       end if
       call tensor_sync_replicated_wrap(local,t1) 
 
-      ! Tensor types to use for singles and doubles
-      type1=tensor_get_type(t1)
+      ! Tensor type for singles
+      type1=TT_DenseReplicatedTensor
 
       if(use_doubles) then
          type2=tensor_get_type(t2)
@@ -220,7 +220,7 @@ contains
       use_singles = DECinfo%use_singles
 
       ! Tensor types to use for singles and doubles
-      type1=tensor_get_type(t1)
+      type1=TT_DenseReplicatedTensor
       if(use_doubles) then
          type2=tensor_get_type(t2)
          os = tensor_get_tdim_idx(t2,4)
@@ -688,7 +688,7 @@ contains
       ! Tensor info for singles and doubles
       bg = mem_is_background_buf_init()
       local = set_default_local_argument()
-      type1=tensor_get_type(t1)
+      type1=TT_DenseReplicatedTensor
       if(use_doubles) then 
          type2=tensor_get_type(t2)
          os = tensor_get_tdim_idx(t2,4)

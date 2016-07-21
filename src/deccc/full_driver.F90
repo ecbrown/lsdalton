@@ -40,6 +40,7 @@ module full
   use full_mp3_module
   use full_f12contractions
   use fulllaomp2, only: full_canonical_laomp2
+  use configurationType
 
   public  :: full_driver,full_cc_dispatch,full_canonical_mp2_f12,&
        & full_get_ccsdf12_energy,full_get_ccsd_singles_and_doubles
@@ -49,13 +50,15 @@ module full
 contains
 
   !> \brief Main part for full molecular coupled-cluster calculations.
-  subroutine full_driver(MyMolecule,mylsitem,D,EHF,Ecorr)
+  subroutine full_driver(MyMolecule,mylsitem,config,D,EHF,Ecorr)
 
     implicit none
     !> Full molecule structure
     type(fullmolecule), intent(inout) :: MyMolecule
     !> LS item info
     type(lsitem), intent(inout) :: mylsitem
+    !> Config info
+    type(configItem),intent(inout)  :: config
     !> HF density matrix
     type(matrix),intent(in) :: D
     !> HF Energy 
@@ -200,7 +203,7 @@ contains
        elseif(DECinfo%ccModel==MODEL_LSTHCRIMP2)then
           call lsquit('full_canonical_ls_thc_rimp2 not implemented',-1)
        elseif(DECinfo%ccmodel==MODEL_MP3) then
-          call full_canonical_mp3(MyMolecule,MyLsitem,Ecorr)
+          call full_canonical_mp3(MyMolecule,MyLsitem,config,Ecorr)
        else
           if(DECinfo%ccModel==MODEL_MP2) then
              if(DECinfo%use_canonical .and. (.not. DECinfo%CCexci) ) then
@@ -212,7 +215,11 @@ contains
                 IF(DECinfo%MPMP2)THEN
                    call full_canonical_mpmp2(MyMolecule,MyLsitem,Ecorr)
                 ELSE
-                   call full_canonical_mp2(MyMolecule,MyLsitem,Ecorr)
+                  if(DECInfo%UNREST)then
+                    call full_canon_unrest_mp2(MyMolecule,MyLsitem,config,Ecorr)
+                  else
+                    call full_canonical_mp2(MyMolecule,MyLsitem,config,Ecorr)
+                  endif
                 ENDIF
              else
                 !Call routine which calculates individual fragment 

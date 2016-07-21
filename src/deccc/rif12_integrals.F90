@@ -1808,18 +1808,14 @@ contains
        call mem_dealloc(CalphaRcabsMO)
        call mem_dealloc(CalphaGcabsMO)
 
-       EVa = EV1a + EV2a + EV3a + EV4a
-       EVb = EV1b + EV2b + EV3b + EV4b
-       EVc = EVb 
-
-       E_CCSDF12 = EVa + EVb + EVc + EC1a2a
-
-       !> Setting the CCSD(2)_F12 correction
-       Myfragment%energies(FRAGMODEL_RICCSDF12) = E_MP2F12_geminal + E_CCSDF12
-    
        call LSTIMER('START DEC-RICCSD(2)_/F12: ',TS,TE,DECinfo%output,ForcePrint)
 
-    endif
+    endif !RIF12
+
+
+
+
+
 
 #ifdef VAR_MPI
    nbuf1 = 30
@@ -1990,7 +1986,20 @@ contains
     ENDIF
 
     if(DECinfo%RIF12) then
+
+       EVa = EV1a + EV2a + EV3a + EV4a
+       EVb = EV1b + EV2b + EV3b + EV4b
+       EVc = EVb 
+
+       E_CCSDF12 = EVa + EVb + EVc + EC1a2a
+
+       !> Setting the CCSD(2)_F12 correction
+       Myfragment%energies(FRAGMODEL_RICCSDF12) = E_MP2F12_geminal + E_CCSDF12
+
+       print *, " ----------------------------- E_MP2F12_geminal E_CCSDF12 ------------------------", E_MP2F12_geminal,E_CCSDF12
+
        if(DECinfo%F12debug .AND. master) then
+
           print *, '----------------------------------------'
           print *, ' E21 DEC-CCSD Viajb-terms (DEBUG)       '
           print *, '----------------------------------------'

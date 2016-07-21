@@ -2527,7 +2527,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    logical                :: trafo_p7_in, trafo_p7_out
    logical                :: trafo_p8_in, trafo_p8_out
    logical                :: prec, prec_not1, prec_in_b
-   integer(4)             :: atype,m2_orig_atype
+   integer(4)             :: atype,m2_orig_atype,atypeTMP
    character              :: intspec(5)
    integer :: RHSdoubles_idx, RHSsingles_idx,ierr
    integer, pointer :: order(:)
@@ -2844,15 +2844,15 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       select case(tensor_get_mode(RHS_i(ii)))
       case(2)
          order = [1,2]
-         atype = TT_DenseReplicatedTensor
+         atypeTMP = TT_DenseReplicatedTensor
       case(4)
          order = [1,3,2,4]
-         atype = TT_TiledDistributedTensor
+         atypeTMP = TT_TiledDistributedTensor
       case(6)
          order = [1,5,4,2,3,6]
-         atype = TT_TiledDistributedTensor
+         atypeTMP = TT_TiledDistributedTensor
       end select
-      call tensor_init(RHS(ii),RHS_i(ii), Ttype=atype, local=local, order=order )
+      call tensor_init(RHS(ii),RHS_i(ii), Ttype=atypeTMP, local=local, order=order )
 
       call mem_dealloc(order)
       call tensor_free(RHS_i(ii))

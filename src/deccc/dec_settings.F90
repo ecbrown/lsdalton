@@ -65,14 +65,6 @@ contains
        already_called=.true.
     end if
 
-#ifdef VAR_MPI
-    ! Number of workers = Number of nodes minus master itself
-    nworkers = infpar%nodtot -1
-    if(nworkers<1.and..not.fullcalc) then
-       call lsquit('DEC calculations using MPI require at least two MPI processes!',-1)
-    end if
-#endif
-
     ! Just to be sure, we set the default values before
     ! applying input values.
     call dec_set_default_config(output)
@@ -152,7 +144,9 @@ contains
 
        case('.SNOOPRESTART')
           DECinfo%SNOOPrestart=.true.
-          ! Also restart HF for full molecule by default when using SNOOP restart
+          ! Turn on also HF restart
+          ! For SNOOP, this will only read true HF info (fock matrix, density, MOs)
+          ! but NOT DECinfo, such as carmom.restart and DEC orbitals.
           DECinfo%HFrestart=.true.
 
        case('.SNOOPONESUB')
@@ -535,6 +529,13 @@ contains
           ! DECinfo%AuxReductionThresh=0.1 the actual threshold used in 
           ! the code is DECinfo%FOT*0.1 = 1e-5 (for FOT=1e-4) 
           read(input,*) DECinfo%AuxReductionThresh
+       case('.NOOCCREDUCTION') 
+          ! Do not reduce occupied space in fragment reduction
+          DECinfo%NoOccReduction=.true.
+       case('.NOVIRREDUCTION') 
+          ! Do not reduce virtual space in fragment reduction
+          DECinfo%NoVirReduction=.true.
+
 
        !KEYWORDS FOR CANONICAL FULL MOLECULAR MP2
        !**************************
@@ -877,6 +878,14 @@ contains
 
     ENDDO
 
+#ifdef VAR_MPI
+    ! Number of workers = Number of nodes minus master itself
+    nworkers = infpar%nodtot -1
+    if(nworkers<1 .and. (.not.fullcalc) .and. (.not. DECinfo%do_lofex) ) then
+       call lsquit('DEC calculations using MPI require at least two MPI processes!',-1)
+    end if
+#endif
+
   END SUBROUTINE config_dec_input
 
 
@@ -1170,6 +1179,22 @@ contains
           call lsquit('Reduced pairs not implemented for PNOs!',-1)
        end if
     end if
+
+    ! UNREST limitations
+    if(DECinfo%unrest)then
+
+      ! Only for dense matrices for now
+      if(matrix_type/=mtype_unres_dense) then
+         call lsquit('UNRESTRICTED is only implemented for dense matrices!',-1)
+      end if
+
+      if(Decinfo%distribute_fullmolecule)then
+         print*,"WARNING: memory distribution for the molecule type in an UNRESTRICTED&
+            & calculation is currently not implemented -> falling back to standart"
+         Decinfo%distribute_fullmolecule = .false.
+      endif
+
+    endif
 
     ! SNOOP - currently limited in several ways
     if(DECinfo%SNOOP) then
@@ -1810,6 +1835,8 @@ contains
     write(lupri,*) 'Frag_Red_Virt ', DECinfo%frag_red_virt
     write(lupri,*) 'fragopt_exp_model ', DECitem%fragopt_exp_model
     write(lupri,*) 'fragopt_red_model ', DECitem%fragopt_red_model
+    write(lupri,*) 'NoOccReduction ', DECinfo%NoOccReduction
+    write(lupri,*) 'NoVirReduction ', DECinfo%NoVirReduction
     write(lupri,*) 'No_Pairs ', DECitem%no_pairs
     write(lupri,*) 'pair_distance_threshold ', DECitem%pair_distance_threshold
     write(lupri,*) 'PairMinDist ', DECitem%PairMinDist

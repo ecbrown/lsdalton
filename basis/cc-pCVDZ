@@ -327,8 +327,8 @@ $ D-TYPE FUNCTIONS
      0.27500000  1.00000000  0.00000000
      5.80600000  0.00000000  1.00000000
 a 15
-$ PHOSPHORUS   (12s,8p,1d) -> [4s,3p,1d]                                        
-$ PHOSPHORUS   Tight (1s,1p,1d)                                                 
+$ PHOSPHOROUS   (12s,8p,1d) -> [4s,3p,1d]                                        
+$ PHOSPHOROUS   Tight (1s,1p,1d)                                                 
 $ S-TYPE FUNCTIONS
    13    5    0
     94840.00000  0.00025551 -0.00006969  0.00001912  0.00000000  0.00000000

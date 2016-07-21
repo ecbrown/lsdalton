@@ -258,6 +258,8 @@ module dec_typedef_module
      logical :: DECCO
      !> DEC-CC orbital-based (DECNP)
      logical :: DECNP
+     !> Unrestricted DEC
+     logical :: UNREST
 
 
 
@@ -679,6 +681,10 @@ module dec_typedef_module
      integer,pointer :: frag_job_nr(:)
      !> Use hack to specify only pair fragment jobs
      logical         :: only_pair_frag_jobs
+     !> Not reduce occupied space in fragment reduction
+     logical :: NoOccReduction
+     !> Not reduce virtual space in fragment reduction
+     logical :: NoVirReduction
 
 
      !> Pair fragments
@@ -886,6 +892,10 @@ module dec_typedef_module
      integer :: nauxbasis
      !> Number of occupied orbitals (core + valence)
      integer :: nocc
+     !> Number of alpha occupied orbitals (core + valence)
+     integer :: nocca
+     !> Number of beta occupied orbitals (core + valence)
+     integer :: noccb
      !> Number of core orbitals
      integer :: ncore
      !> Number of valence orbitals (nocc-ncore)
@@ -929,6 +939,10 @@ module dec_typedef_module
      type(tensor) :: Co
      !> Virtual MO coefficients (mu,a)
      type(tensor) :: Cv
+     !> Occupied BETA MO coefficients (mu,i)
+     type(tensor) :: Cob
+     !> Virtual BETA MO coefficients (mu,a)
+     type(tensor) :: Cvb
      !> CABS MO coefficients (mu,x)
      !     real(realk), pointer :: Ccabs(:,:) => null()
      !> RI MO coefficients 
@@ -940,6 +954,13 @@ module dec_typedef_module
      type(tensor) :: oofock
      !> Virt-virt block of Fock matrix in MO basis
      type(tensor) :: vvfock
+     !DIMA: Beta part 
+     !> Fock matrix (AO basis)
+     type(tensor) :: fockb
+     !> Occ-occ block of Fock matrix in MO basis
+     type(tensor) :: oofockb
+     !> Virt-virt block of Fock matrix in MO basis
+     type(tensor) :: vvfockb
 #endif
 
      !> Abs overlap information
@@ -1893,6 +1914,8 @@ CONTAINS
     DECinfo%only_n_frag_jobs       =  0
     DECinfo%frag_job_nr            => null()
     DECinfo%only_pair_frag_jobs    =  .false.
+    DECinfo%NoOccReduction         =  .false.
+    DECinfo%NoVirReduction         =  .false.
     ! for CC models beyond MP2 (e.g. CCSD), option to use MP2 optimized fragments
     DECinfo%fragopt_exp_model      = MODEL_MP2  ! Use MP2 fragments for expansion procedure by default
     DECinfo%fragopt_red_model      = MODEL_MP2  ! Use MP2 fragments for reduction procedure by default

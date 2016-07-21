@@ -460,18 +460,37 @@ contains
           h => tensor_get_data_ptr(t1)
           t1p(1:nvA,1:noA) => h
 
-          if(pair) then
-             if(MyFragment%isopt) then
-                call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
+          if(DECinfo%RIF12) then 
+
+             if(pair) then 
+                if(MyFragment%isopt) then 
+                   call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel,& 
+                   Fragment1, Fragment2)   
+                end if 
+             else 
+                ! Calculate F12 only for optimized fragment or if it has been requested by input 
+                if(MyFragment%isopt .or. DECinfo%F12fragopt) then 
+                   call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)   
+                end if 
              end if
 
           else
-             ! Calculate F12 only for optimized fragment or if it has been requested by input
-             if(MyFragment%isopt .or. DECinfo%F12fragopt) then
-                call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
-             end if
 
-          endif
+
+             if(pair) then
+                if(MyFragment%isopt) then
+                   call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
+                end if
+
+             else
+                ! Calculate F12 only for optimized fragment or if it has been requested by input
+                if(MyFragment%isopt .or. DECinfo%F12fragopt) then
+                   call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
+                end if
+
+             endif
+
+          endif !ENDIF RIF12
 
           call tensor_free(t2_occEOS)
 
@@ -3517,7 +3536,22 @@ end subroutine AddF12CcouplingCorrection
      vir_red_conv  = .false.
      reduction_converged = .false.
 
-     ! Check That fragment can be reduced:
+     ! Not reduce occupied space at all
+     if(DECinfo%NoOccReduction) then
+        occ_red_conv=.true.
+        redvir=.true.
+        redocc=.false.
+     end if
+
+     ! Not reduce virtual space at all
+     if(DECinfo%NoVirReduction) then
+        vir_red_conv=.true.
+        redocc=.true.
+        redvir=.false.
+     end if
+
+
+     ! Check that fragment can be reduced:
      if (nv_min==nv_max) then ! virtual space cannot be reduced:
         vir_red_conv = .true.
         redvir       = .false.
@@ -3526,6 +3560,15 @@ end subroutine AddF12CcouplingCorrection
         occ_red_conv = .true.
         redocc       = .false.
      end if
+
+     ! Sanity check if we only need to reduce either occ OR virtual space
+     if(vir_red_conv .and. (.not. occ_red_conv)) then
+        redocc=.true.
+     end if
+     if(occ_red_conv .and. (.not. vir_red_conv)) then
+        redvir=.true.
+     end if
+
      if (comb_list) occ_red_conv = .true.
      if (vir_red_conv.and.occ_red_conv) reduction_converged = .true.
 

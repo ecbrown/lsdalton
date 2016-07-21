@@ -145,7 +145,8 @@ MODULE lsparameters
   integer,parameter :: COMM_RICC2_RESIDUAL          = 78
   integer,parameter :: LOFEXDRIVER                  = 79
   integer,parameter :: SOSRIMP2ENERGY               = 80
-  integer,parameter :: DECCCSDF12RHS                = 81
+  integer,parameter :: FULL_CANONICAL_UNREST_MP2    = 81
+  integer,parameter :: DECCCSDF12RHS                = 82
 ! s
   integer,parameter :: SymFromTriangularPostprocess=1
   integer,parameter :: SymmetricPostprocess=2
