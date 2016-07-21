@@ -1425,9 +1425,6 @@ contains
 
     E_MP2F12_geminal = E_21+E_22+E_23
 
-    
-
-
     !==============================================================
     !=                                                            =
     != Implementation of CCSD(2)_R12                              =
@@ -1636,6 +1633,8 @@ contains
    lsmpibufferRIF12(23)=EV3a      !we need to perform a MPI reduction at the end 
    lsmpibufferRIF12(24)=EV4a      !we need to perform a MPI reduction at the end 
 #else
+
+      print *, "noccEOS nvirtAOS ncabsMO noccfull", noccEOS,nvirtAOS,ncabsMO, noccAOStot
       call ContractTwo4CenterF12IntegralsRIV3aV4a_dec(NBA,NBA,noccEOS,nvirtAOS,nocvAOS,noccAOStot,ncabsMO,&
       & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Taibj,EV3a,EV4a,dopair_occ)
       f12_energy = f12_energy  + EV3a + EV4a

@@ -1576,6 +1576,23 @@ contains
     call mem_alloc(Viajb,nocc,nvirt,nocc,nvirt) 
     call ccsdf12_Viajb(Viajb,Rapbq,Gipjq,Fiajb,Rambc,Gimjc,nocc,noccfull,nbasis,ncabs,nvirt)
 
+    !> Print for debug purposes
+       
+    do a=1, nvirt
+       do i=1, nocc
+          do b=1, nvirt
+             do j=1, nocc
+                if(abs(Viajb(i,a,j,b))>1E-010) then
+                   tmp = (3.0E0_realk/8.0E0_realk)*Viajb(i,a,j,b) & 
+                   & + (1.0E0_realk/8.0E0_realk)*Viajb(j,a,i,b)                   
+                   print *, "Viajb(i,a,j,b)", a, i, b, j, tmp 
+                endif                                                                            
+             enddo                                                                               
+          enddo                                                                                  
+       enddo                                                                                     
+    enddo 
+
+
     if(DECinfo%F12DEBUG) then
        call mem_alloc(Viajb_term1,nocc,nvirt,nocc,nvirt) 
        call mem_alloc(Viajb_term2,nocc,nvirt,nocc,nvirt) 

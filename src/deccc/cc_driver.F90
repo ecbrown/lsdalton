@@ -2098,6 +2098,9 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    type(tensor), intent(inout), optional     :: p1,p2,p3,p4
    type(decfrag), intent(inout), optional    :: frag
 
+   integer :: i,j,a,b
+   real(realk), pointer :: t2p(:,:,:,:),t1p(:,:),h(:)
+
    type(tensor) :: Co, Cv, fock, t1fock, yo, xv
    logical :: bg
    character             :: intspec(5)
@@ -2155,6 +2158,39 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    call ccsolver(ccmodel,Co,Cv,fock,mylsitem,ccPrintLevel,ccenergy,RHS,VOVO,longrange_singles,local,JOB, &
       & frag=frag,p1=p1,p2=p2,p3=p3,p4=p4,p5=p5,p6=p6,p7=p7,p8=p8)
 
+   !YANG2
+
+   !h => tensor_get_data_ptr(RHS(2))
+   !t2p(1:nv,1:no,1:nv,1:no) => h
+
+   !h => tensor_get_data_ptr(RHS(1))
+   !t1p(1:nv,1:no) => h
+
+
+  ! print *, "-----------AFTER THE CCSOLVER------------------"
+
+   !do a=1, nv
+   !   do i=1, no
+   !      if(abs(tensor_get_elm(p1))>1E-10)then
+   !         print *, "t1p(a,i)", a, i, t1p(a,i)
+   !      endif
+   !   enddo
+   !enddo
+
+  ! print *, "-----------AFTER THE CCSOLVER-------------------"
+
+  ! do a=1, nv
+  !    do i=1, no
+  !       do b=1, nv
+  !          do j=1, no
+  !             if(abs(t2p(a,i,b,j))>1E-10) then
+  !                print *, "t2p(a,i,b,j)", a, i, b, j, t2p(a,i,b,j)
+  !             endif
+  !          enddo
+  !       enddo
+  !    enddo
+  ! enddo
+
    call tensor_deassoc(fock)
    call tensor_free(Cv)
    call tensor_free(Co)
@@ -2196,7 +2232,9 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,M
    type(tensor), intent(inout), optional :: t1
    type(decfrag),intent(inout), optional :: Myfragment
 
-   integer      :: nv, no, nb
+   real(realk), pointer :: t2p(:,:,:,:),t1p(:,:),h(:)
+
+   integer      :: nv, no, nb,a,i,b,j
    integer      :: vs,os
    integer(kind=ls_mpik) :: nnod
    type(tensor) :: tmp
@@ -2270,6 +2308,30 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,M
          call tensor_scale(RHS(2),-1.0E0_realk)
 
          ! YANG MODIFY RHS FOR F12 HERE !
+
+         h => tensor_get_data_ptr(RHS(2))
+         t2p(1:nv,1:no,1:nv,1:no) => h
+
+         h => tensor_get_data_ptr(RHS(1))
+         t1p(1:nv,1:no) => h
+
+         do a=1, nv
+            do i=1, no
+         !      print *, "Omega(a,i)", a, i, t1p(a,i)
+            enddo
+         enddo
+
+         do a=1, nv
+            do i=1, no
+               do b=1, nv
+                  do j=1, no
+                     if(abs(t2p(a,i,b,j))>1E-11) then
+          !              print *, "Omega(a,i,b,j)", a, i, b, j, t2p(a,i,b,j)
+                     endif
+                  enddo
+               enddo
+            enddo
+         enddo
 
          print *, "MODIFY RHS FOR F12 HERE !!!!!!!!"
          if(DECinfo%IterF12A) then
@@ -2422,6 +2484,11 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    type(tensor), pointer :: RHS(:)
    type(tensor), pointer :: t2(:),omega2(:)
    type(tensor), pointer :: t1(:),omega1(:)
+
+   !Hack
+   real(realk), pointer :: t1p(:,:),t2p(:,:,:,:)
+   integer a,bi
+
    type(tensor) :: omega1_opt, t1_opt, omega1_prec
    type(tensor) :: omega2_opt, t2_opt, omega2_prec, u
    type(tensor) :: yo,xv,h1,m2int
@@ -2946,7 +3013,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
             select case( JOB )
             case( SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO)
                call get_t1_matrices(MyLsitem,t1(iter_idx),Co,Cv,yo,xv,fock,t1fock,.true.)
-            case( SOLVE_MULTIPLIERS )
+            case(SOLVE_MULTIPLIERS)
                ! Do nothing, the t1fock matrix and the yo and xv have been initialized
             end select
          !else
@@ -3018,7 +3085,37 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          end do
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_mixing, &
-            &labelttot= 'CCIT: MIXING          :', output = DECinfo%output, twall = time_norm ) 
+            &labelttot= 'CCIT: MIXING          :', output = DECinfo%output, twall = time_norm )
+
+
+           print *,"NSS", NSS
+
+            h => tensor_get_data_ptr(t1(nSS))
+            t1p(1:nv,1:no) => h
+
+   h => tensor_get_data_ptr(t2(nSS))
+   t2p(1:nv,1:no,1:nv,1:no) => h
+
+            do a=1, nv
+               do i=1, no
+                  if(abs(t1p(a,i))>1E-10)then
+          !           print *, "t1p(a,i) ...................................", a, i, t1p(a,i)
+                  endif
+               enddo
+            enddo
+
+   do a=1, nv
+      do i=1, no
+         do bi=1, nv
+            do j=1, no
+               if(abs(t2p(a,i,bi,j))>1E-10) then
+           !       print *, "t2p(a,i,b,j)", a, i, bi, j, t2p(a,i,bi,j)
+               endif
+            enddo
+         enddo
+      enddo
+   enddo
+
 
          ! Check for the convergence
          ! -------------------------
@@ -3058,16 +3155,13 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          if(iter == DECinfo%ccMaxIter .or. test_norm < DECinfo%ccConvergenceThreshold) &
             break_iterations=.true.
 
-
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_norm, &
             &labelttot= 'CCIT: GET NORMS       :', output = DECinfo%output, twall = time_energy ) 
-
 
          if( JOB == SOLVE_AMPLITUDES.or.JOB == SOLVE_AMPLITUDES_PNO )then
 
             ! calculate the correlation energy and fragment energy
             ! ----------------------------------------------------
-
 
             ! MODIFY FOR NEW MODEL
             ! If you implement a new model, please insert call to energy routine here,
@@ -3109,10 +3203,8 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
          endif
 
-
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_energy, &
             &labelttot= 'CCIT: GET ENERGY      :', output = DECinfo%output, twall = time_copy_opt) 
-
 
          ! if crop, put the optimal in place of trial (not for diis)
          ! ---------------------------------------------------------
@@ -3130,7 +3222,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_copy_opt, &
             &labelttot= 'CCIT: COPY OPTIMALS   :', output = DECinfo%output, twall = time_new_guess ) 
-
 
          ! generate next trial vector if this is not the last iteration
          ! ------------------------------------------------------------
@@ -3177,7 +3268,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
             end if
          end if
 
-
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_new_guess, &
             &labelttot= 'CCIT: NEW GUESS VEC.  :', output = DECinfo%output ) 
 
@@ -3189,7 +3279,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          if(use_singles) then
             call tensor_free(t1_opt); call tensor_free(omega1_opt)
          end if
-
 
          ! Checkpoint the calculation
          ! --------------------------
@@ -3229,14 +3318,13 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
       call print_ccjob_iterinfo(old_iter,two_norm_total,ccenergy,(JOB==SOLVE_MULTIPLIERS),fragment_job)
 
-      break_iterations = .true.; last_iter        = 1
+      break_iterations = .true.; last_iter = 1
 
    endif If_not_converged
 
 
    call time_start_phase( PHASE_work, at = time_work, ttot = time_main, labelttot = 'CCSOL: MAIN LOOP      :', &
       & output = DECinfo%output, twall = time_finalize )
-
 
    ! Free memory and save final amplitudes
    ! *************************************
@@ -3391,7 +3479,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       &labelttot = 'CCSOL: FINALIZATION   :', output = DECinfo%output )
 
 end subroutine ccsolver
-
 
 subroutine ccdriver_set_tensor_segments_and_alloc_workspace(MyLsitem,nb,no,nv,os,vs,local,saferun,&
      & use_singles,JOB,ccmodel,bg_was_init)
