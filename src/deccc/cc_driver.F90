@@ -523,8 +523,9 @@ contains
          ! call the RHS with the t1 transformed fock matrix instead
          call get_RHS_for_model_and_job(SOLVE_EX_MULTIPLIERS,DECinfo%ccmodel,RHS,mol%fock,Co,mol%Cv, &
             & lsit,local,t1fock,yo,xv,t1,t1b,r1(i),rexcit(i))
-         write(DECinfo%output,*) "RHS trans mult"
-         call ls_output(RHS(1)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
+         print *, "dbg 1"
+         !write(DECinfo%output,*) "RHS trans mult"
+         !call ls_output(RHS(1)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
          call tensor_free(xv)
          call tensor_free(yo)
          call tensor_free(t1fock)
@@ -532,14 +533,17 @@ contains
             & SOLVE_EX_MULTIPLIERS,p2=m1(i),p6=t1,excit=rexcit(i))
       end do
 
+      print *, "dbg 2"
       ! Get transition dipole moments
       ! -----------------------------
       call mem_alloc(rmom,nexc,3) ! right moments
       call mem_alloc(lmom,nexc,3) ! left moments
       call get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,t1b,r1,l1,m1,rexcit, &
          & mol%fock,Co,mol%Cv,rmom,lmom,lsit)
+      print *, "dbg 3"
 
       call print_spectrum_info(DECinfo%ccmodel,nexc,rexcit,rmom,lmom)
+      print *, "dbg 4"
 
 
       ! free stuff

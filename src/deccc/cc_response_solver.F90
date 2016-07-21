@@ -211,10 +211,6 @@ contains
       ! Start clock for initialization
       call time_start_phase(PHASE_INIT,twall=ttot)
 
-      ! Nullify optional ouput pointers
-      if(present(bopt1)) nullify(bopt1)
-      if(present(bopt2)) nullify(bopt2)
-
       ! Background buffering and local argument
       bg = mem_is_background_buf_init()
       local = set_default_local_argument()
@@ -254,6 +250,12 @@ contains
       pl = DECinfo%PL
       read_guess = .true.
       if (present(start_guess_provided)) read_guess = .not. start_guess_provided
+
+      if (read_guess) then
+         ! Nullify optional ouput pointers
+         if(present(bopt1)) nullify(bopt1)
+         if(present(bopt2)) nullify(bopt2)
+      end if
 
       ! Sanity checks
       ! -------------
