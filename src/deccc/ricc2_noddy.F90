@@ -555,7 +555,6 @@ subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
    gooov = get_gmo_simple(gao,aco,ayo,aco,acv)
    ! get (ov|ov) non T1-transformed integral
    govov = get_gmo_simple(gao,aco,acv,aco,acv)
-   print *, "dbg 1"
 
 
    ! get fock matrices
@@ -594,6 +593,8 @@ subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
          end do
       end do
    end do
+   !write(DECinfo%output,*) "RHS tfov correct"
+   !call ls_output(tfov,1,no,1,nv,no,nv,1,DECinfo%output)
 
    ! oo part
    do i=1,no
@@ -613,6 +614,11 @@ subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
       end do
    end do
 
+   !write(DECinfo%output,*) "RHS fbar_vv correct"
+   !call ls_output(fbar_vv,1,nv,1,nv,nv,nv,1,DECinfo%output)
+   !write(DECinfo%output,*) "RHS fbar_oo correct"
+   !call ls_output(fbar_oo,1,no,1,no,no,no,1,DECinfo%output)
+
    ! get doubles right excitation vector (2C - E)
    ! --------------------------------------------
    !
@@ -629,7 +635,6 @@ subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
    atmp = get_gmo_simple(gao,axv,ayo,axv,aybaro)
    call array4_add_to(gbar_vovo, 1.0_realk, atmp)
    call array4_free(atmp)
-   print *, "dbg 2"
 
    call mem_alloc(r2,nv,no,nv,no)
    do i=1,no
@@ -674,6 +679,14 @@ subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
          end do
       end do
    end do
+   write(DECinfo%output,*) "RHS Eab correct"
+   call ls_output(fbar_vv,1,nv,1,nv,nv,nv,1,DECinfo%output)
+   write(DECinfo%output,*) "RHS Eij correct"
+   call ls_output(fbar_oo,1,no,1,no,no,no,1,DECinfo%output)
+   !write(DECinfo%output,*) "R2 array correct"
+   !call ls_output(r2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+   !write(DECinfo%output,*) "Bar integral correct"
+   !call ls_output(gbar_vovo%val,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
 
    ! contract E intermediate with singles multipliers
    do a=1,nv
@@ -766,7 +779,6 @@ subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,y
          end do
       end do
    end do
-   print *, "dbg 4"
 
    ! calculate doubles ground state multipliers
    ! ------------------------------------------
@@ -784,7 +796,6 @@ subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,y
    call array4_add_to(gmod_ovov, 1.0_realk, atmp)
    call array4_free(atmp)
 
-   print *, "dbg 5"
    ! get t1-transformed fock matrix
    call mem_alloc(tfov,no,nv)
    tfov = 0.0_realk
@@ -823,7 +834,6 @@ subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,y
    atmp = get_gmo_simple(gao,axv,ayo,axbarv,acv)
    call array4_add_to(gbar_vovv, 1.0_realk, atmp)
    call array4_free(atmp)
-   print *, "dbg 6"
    ! get (vo|oo) barred integrals
    gbar_vooo = get_gmo_simple(gao,axbarv,ayo,aco,ayo)
    atmp = get_gmo_simple(gao,axv,aybaro,aco,ayo)
@@ -832,7 +842,6 @@ subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,y
    atmp = get_gmo_simple(gao,axv,ayo,aco,aybaro)
    call array4_add_to(gbar_vooo, 1.0_realk, atmp)
    call array4_free(atmp)
-   print *, "dbg 7"
 
    ! contract integrals with doubles ground state multipliers
    do i=1,no
@@ -880,7 +889,6 @@ subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,y
    gvovv = get_gmo_simple(gao,axv,ayo,axv,acv)
    ! get (ov|oo) integrals
    gvooo = get_gmo_simple(gao,axv,ayo,aco,ayo)
-   print *, "dbg 8"
 
    ! contract integrals with doubles ground state multipliers
    do i=1,no
@@ -1026,15 +1034,15 @@ subroutine get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co,Cv,xv,yo,xbarv,ybaro
    !
    ! get (ov|ov) integrals (non T1-transformed)
    govov = get_gmo_simple(gao,aco,acv,aco,acv)
-   do i=1,no
-      do k=1,no
-         do a=1,nv
-            do c=1,nv
-               m1(a,i) = m1(a,i) + (2.0_realk*govov%val(k,c,i,a) - govov%val(k,a,i,c))*Cint(c,k)
-            end do
-         end do
-      end do
-   end do
+   !do i=1,no
+   !   do k=1,no
+   !      do a=1,nv
+   !         do c=1,nv
+   !            m1(a,i) = m1(a,i) + (2.0_realk*govov%val(k,c,i,a) - govov%val(k,a,i,c))*Cint(c,k)
+   !         end do
+   !      end do
+   !   end do
+   !end do
 
    ! get J contributions
    ! -------------------

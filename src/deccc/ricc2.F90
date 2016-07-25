@@ -215,7 +215,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    !  ---------------
    !
    !> 3-center integral array
-   real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
+   real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:), Yinter(:,:,:)
    integer :: nx, nm
 
    ! MPI stuff
@@ -223,7 +223,6 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    integer :: myrank, nnodes
 
    ! Other stuff
-   type(tensor) :: Yinter
    real(realk), pointer :: interQ(:), w1(:), w2(:), t1tmp(:,:), fov(:,:)
    integer :: w1size, w2size, bdim
    integer :: i,j,a,b,ii,jj
@@ -323,8 +322,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
    ! Get Yinter and omega I contribution
    ! -----------------------------------
-   call tensor_init(Yinter,[nv,no,nx])
-   call tensor_zero(Yinter)
+   call mem_alloc(Yinter,nx,nv,no,"RI-CC2: Yinter")
    if (DECinfo%do_lofex) then
       ! not interested in energy: call with job=1
       call get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job=1,vector=omega1%p%p, &
@@ -365,7 +363,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    call mem_alloc(w2,nx*no*no,"ricc2 resid. w2")
    !
    ! w1[~a,Q,k] <= Yinter[Q,~a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[2,1,3],0.0e0_realk,w1)
    !
    ! w2[Q,k,~i] <= Boo[Q,~i,k] (reordering)
    call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
@@ -389,8 +387,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
    ! Finalization
    ! ------------
-   call tensor_free(Yinter)
-
+   call mem_dealloc(Yinter)
    call mem_dealloc(interQ)
    call mem_dealloc(t1tmp)
    call mem_dealloc(w1)
@@ -459,8 +456,7 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    integer :: myrank, nnodes
 
    ! Other stuff
-   type(tensor) :: Yinter
-   real(realk), pointer :: interQ(:), w1(:), w2(:)
+   real(realk), pointer :: interQ(:), w1(:), w2(:), Yinter(:,:,:)
    !> T1 and B1 transformed MO fock matrix
    real(realk), pointer :: tfov(:,:), bfov(:,:)
    real(realk), pointer :: t1tmp(:,:), b1tmp(:,:)
@@ -572,11 +568,10 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
 
    ! Get sigma I.1 contribution and E-intermediates
    ! ----------------------------------------------
-   call tensor_init(Yinter,[nv,no,nx])
-   call tensor_zero(Yinter)
    call tensor_zero(sigma1)
    call mem_alloc(Eab,nv,nv,'RI-CC2-RX Eab')
    call mem_alloc(Eij,no,no,'RI-CC2-RX Eij')
+   call mem_alloc(Yinter,nx,nv,no,'RI-CC2-RX Yinter')
    ! Only time in this routine where Yinter is used to store t[ai;bj] B[Q;jb]
    call get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job=1,vector=sigma1%p%p, &
       & fov=bfov,Bvo=Bvo,Bov=Bov,Yinter=Yinter)
@@ -662,17 +657,17 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    call mem_alloc(w2,nx*no*no,"RI-CC2-RX w2")
    ! 
    ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[2,1,3],0.0e0_realk,w1)
 
    ! w2[Q,k,~i] <= Boo[Q,~i,k] (reordering)
    call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
    !
    ! sigma1[a;i] <= sigma1[a;i] - w1[~a;Q,k] w2[Q,k,~i]
    call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,sigma1%p%p,nv)
-   call tensor_free(Yinter)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
    call mem_dealloc(Boo)
+   call mem_dealloc(Yinter)
 
 
    if (dbg) then
@@ -745,8 +740,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    integer :: myrank, nnodes
 
    ! Other stuff
-   type(tensor) :: Yinter, Cinter
-   real(realk), pointer :: interQ(:), w1(:), w2(:)
+   real(realk), pointer :: interQ(:), w1(:), w2(:), Yinter(:,:,:), Cinter(:,:)
    !> T1 and B1 transformed MO fock matrix
    real(realk), pointer :: tfov(:,:)
    real(realk), pointer :: t1tmp(:,:), b1tmp(:,:)
@@ -866,14 +860,13 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
 
    ! Get sigma I.1 contribution and E-intermediates
    ! ----------------------------------------------
-   call tensor_init(Yinter,[nv,no,nx])
-   call tensor_init(Cinter,[nv,no])
-   call tensor_zero(Yinter)
-   call tensor_zero(Cinter)
+   call mem_alloc(Yinter,nx,nv,no,'RI-CC2-LX Yinter')
+   call mem_alloc(Cinter,nv,no,'RI-CC2-LX Cinter')
+   Cinter = 0.0_realk
    call mem_alloc(Eab,nv,nv,'RI-CC2-LX Eab')
    call mem_alloc(Eij,no,no,'RI-CC2-LX Eij')
    ! Only time in this routine where Yinter is used to store t[ai;bj] B[Q;jb]
-   call get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job=1,vector=Cinter%p%p, &
+   call get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job=1,vector=Cinter, &
       & fov=b1tmp,Bvo=Bvo,Bov=Bov,Yinter=Yinter)
 
    call get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,Eab,Eij,Yinter,Bov)
@@ -882,7 +875,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    ! Get sigma I contribution
    ! ------------------------
    call get_sigmaI_left(nx,nb,no,nv,Cinter,interQ,Bov,sigma1)
-   call tensor_free(Cinter)
+   call mem_dealloc(Cinter)
 
 
    if (pl>1) then
@@ -977,17 +970,17 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    call mem_alloc(w2,nx*no*no,"RI-CC2-LX w2")
    !
    ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[2,1,3],0.0e0_realk,w1)
    !
    ! w2[Q,~k,i] <= Boo[Q,i,~k] (reordering)
    call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
    !
    ! sigma1[a;i] <= sigma1[a;i] - w1[~a;Q,k] w2[Q,~k,i]
    call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,sigma1%p%p,nv)
-   call tensor_free(Yinter)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
    call mem_dealloc(Boo)
+   call mem_dealloc(Yinter)
 
 
    if (dbg) then
@@ -1032,12 +1025,11 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
 
    !> Local variables
    !  ---------------
-   type(tensor) :: Yinter, Uo, Uv, Co, Cv, yo, xv
+   type(tensor) :: Uo, Uv, Co, Cv, yo, xv
    type(tensor) :: foo, fov, fvo, fvv, t1fock
    real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
    real(realk), pointer :: eocc(:), evir(:)
-   real(realk), pointer :: t1tmp(:,:)
-   real(realk), pointer :: interQ(:), w1(:), w2(:)
+   real(realk), pointer :: interQ(:), w1(:), w2(:), Yinter(:,:,:)
    integer :: ii,aa, nx
    integer(tensor_standard_int) :: type1
    logical :: bg, local
@@ -1093,7 +1085,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    ! Get t1-fock matrix contribution F_ia
    ! ------------------------------------
    call mem_alloc(interQ,nx,'ricc2 RHS gs mult interQ')
-   call get_sigmaI_left(nx,nb,no,nv,t1,interQ,Bov,RHS)
+   call get_sigmaI_left(nx,nb,no,nv,t1%p%p,interQ,Bov,RHS)
    call mem_dealloc(interQ)
 
    ! scale RHS to get -2*F_ia
@@ -1102,8 +1094,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
 
    ! get Yinter[Q;ci] = sum_dl eta[ci;dl] Bvo[Q;dl]^T
    ! -------------------------------------------------
-   call tensor_init(Yinter,[nv,no,nx])
-   call tensor_zero(Yinter)
+   call mem_alloc(Yinter,nx,nv,no,'ricc2 RHS gs mult Yinter')
    call get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job=6,Bvo=Bvo,Bov=Bov,Yinter=Yinter)
    call mem_dealloc(Bov)
    call mem_dealloc(Bvo)
@@ -1123,7 +1114,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    call mem_alloc(w2,nx*no*no,"ricc2 RHS gs mult w2")
    !
    ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[2,1,3],0.0e0_realk,w1)
    !
    ! w2[Q,~k,i] <= Boo[Q,i,~k] (reordering)
    call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
@@ -1132,8 +1123,8 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    call dgemm('n','n',nv,no,nx*no,1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,RHS%p%p,nv)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
-   call tensor_free(Yinter)
    call mem_dealloc(Boo)
+   call mem_dealloc(Yinter)
 
 
    ! convert RHS back to original basis
@@ -1173,60 +1164,49 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
 
    !> Local variables
    !  ---------------
-   !
-   !> 3-center integral array
-   real(realk), pointer :: Bxa(:), Boo(:,:,:), Bov(:,:,:), VPQ(:)
-   integer :: nx, nm, nbx
-
-   ! Other stuff
-   type(tensor) :: Yinter, Uo, Uv
-   type(tensor) :: Co, Cv, yo, xv, dummy1, dummy2
+   type(tensor) :: Uo, Uv, Co, Cv, yo, xv
    type(tensor) :: foo, fov, fvo, fvv, t1fock
+
    real(realk), pointer :: eocc(:), evir(:)
-   real(realk), pointer :: t1tmp(:,:)
-   real(realk), pointer :: xbarv(:,:), ybaro(:,:)
-   real(realk), pointer :: xmodo(:,:), ymodv(:,:)
-   integer :: w1size, w2size
-   integer :: i,j,a,b,ii,jj,aa
-   integer :: bd, bdim, bsta, ibat, nbat, bmax
-   real(realk) :: div
-   logical :: dbg, dbg2, create_VPQ, bg, local
-   real(realk) :: factor, free_mem, mem
+   real(realk), pointer :: t1tmp(:,:), tb1tmp(:,:), r1tmp(:,:)
+   real(realk), pointer :: xbv(:,:), ybo(:,:)
+   real(realk), pointer :: xbo(:,:), ybv(:,:)
+   real(realk), pointer :: Yinter(:,:,:), Cinter(:,:)
+   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:)
+   real(realk), pointer :: Bbar1_vo(:,:,:), Bbar2_vo(:,:,:)
+   real(realk), pointer :: Eab(:,:), Eij(:,:), interQ(:)
+   !real(realk), pointer :: tfov(:,:), rfov(:,:)
+   real(realk), pointer :: r1fock(:,:), dens(:,:)
+
+   integer :: nx, aa, ii
    integer(tensor_standard_int) :: type1
+   logical :: bg, local
 
-   ! Timings
-   real(realk) :: dtw, ttot
-   character(80) :: tlabel
-   integer :: funit
-
-
-   nx = lsit%input%molecule%nbastAUX
-   nm = no + nv
-   nbx = nx
 
    ! Background buffering and local argument
    bg = mem_is_background_buf_init()
    local = set_default_local_argument()
+   nx = lsit%input%molecule%nbastAUX
 
    ! Move to pseudo-canonical basis and get orbital energies
    ! -------------------------------------------------------
    type1=tensor_get_type(t1)
-   call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='mult_Uo' )
-   call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='mult_Uv' )
+   call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='ex_mult_Uo' )
+   call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='ex_mult_Uv' )
    ! create transformation matrices and get the basis
-   call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='mult_Co' )
-   call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='mult_Cv' )
+   call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='ex_mult_Co' )
+   call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='ex_mult_Cv' )
    ! get the fock matrix blocks
-   call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='mult_foo' )
-   call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='mult_fvv' )
-   call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='mult_fvo' )
-   call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='mult_fov' )
+   call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='ex_mult_foo' )
+   call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='ex_mult_fvv' )
+   call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='ex_mult_fvo' )
+   call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='ex_mult_fov' )
 
    call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
 
    ! get orbital energies
-   call mem_alloc(eocc,no)
-   call mem_alloc(evir,nv)
+   call mem_alloc(eocc,no,"ricc2 RHS ex mult eocc")
+   call mem_alloc(evir,nv,"ricc2 RHS ex mult evir")
    do ii = 1, no; eocc(ii) = tensor_get_elm(foo,[ii,ii]); enddo
    do aa = 1, nv; evir(aa) = tensor_get_elm(fvv,[aa,aa]); enddo
    call tensor_free(foo)
@@ -1241,40 +1221,102 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call ccsolver_trafo_basis(Uo,Uv,tbar1,.true.)
    call ccsolver_trafo_basis(Uo,Uv,r1,.true.)
 
-   call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_mult')
-   call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_mult')
-   call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_mult')
+   call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_ex_mult')
+   call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_ex_mult')
+   call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_ex_mult')
    call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
-   call tensor_free(t1fock) ! not needed here
 
    ! get transformation matrices
    ! ---------------------------
-   call mem_alloc(xbarv,nb,nv)
-   call mem_alloc(ybaro,nb,no)
-   call get_b1_transformation_matrices_right(nb,no,nv,r1,Co%p%p,Cv%p%p,xbarv,ybaro)
-   call mem_alloc(xmodo,nb,no)
-   call mem_alloc(ymodv,nb,nv)
-   call get_b1_transformation_matrices_left(nb,no,nv,tbar1,xv%p%p,yo%p%p,xmodo,ymodv)
+   call mem_alloc(xbv,nb,nv,"ricc2 RHS ex mult xbv")
+   call mem_alloc(ybo,nb,no,"ricc2 RHS ex mult ybo")
+   call get_b1_transformation_matrices_right(nb,no,nv,r1,Co%p%p,Cv%p%p,xbv,ybo)
+   call mem_alloc(xbo,nb,no,"ricc2 RHS ex mult xbo")
+   call mem_alloc(ybv,nb,nv,"ricc2 RHS ex mult ybv")
+   call get_b1_transformation_matrices_left(nb,no,nv,tbar1,xv%p%p,yo%p%p,xbo,ybv)
 
-   ! get all contributions from noddy code
-   ! -------------------------------------
+
+   ! get 3 center integrals required to build right doubles vector
+   ! -------------------------------------------------------------
+   call get_ricc2_integrals2(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+   call get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+
+
+   ! get Yinter built from right doubles vector and Cinter
+   ! -----------------------------------------------------
+   call mem_alloc(Yinter,nx,nv,no,"ricc2 RHS ex mult Yinter")
+   call mem_alloc(Cinter,nv,no,"ricc2 RHS ex mult Cinter")
+   Cinter = 0.0_realk
+
+   ! tb1tmp[i,a] <= t1[a,i] (reordering)
+   call mem_alloc(tb1tmp,no,nv,'ricc2 RHS ex mult tb1tmp')
+   call array_reorder_2d(1.0e0_realk,tbar1%p%p,nv,no,[2,1],0.0e0_realk,tb1tmp)
+
+   call get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job=4,excit=excit,vector=Cinter, &
+      & fov=tb1tmp,Bvo=Bvo,Bov=Bov,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,Yinter=Yinter)
+   call mem_dealloc(tb1tmp)
+
+
+   ! Get Eab and Eij barred intermediates
+   ! ------------------------------------
+   ! get r1-transformed fock matrix
+   call mem_alloc(r1fock,nb,nb,"ricc2 RHS ex mult r1fock")
+   call mem_alloc(dens,nb,nb,"ricc2 RHS ex mult dens")
+
+   ! dens[alpha,beta] = sum_i ybo[alpha,i] co[beta,i]^T
+   call dgemm('n','t',nb,nb,no,1.0E0_realk,ybo,nb,co%p%p,nb,0.0E0_realk,dens,nb)
+   call dec_fock_transformation_fortran_array(nb,r1fock,dens,lsit,.false.,.false.)
+   call mem_dealloc(dens)
+
+   call mem_alloc(Eab,nv,nv,"ricc2 RHS ex mult Eab")
+   call mem_alloc(Eij,no,no,"ricc2 RHS ex mult Eij")
+   call get_Ebar_intermediates(nx,nb,no,nv,t1fock%p%p,r1fock,co%p%p,cv%p%p, &
+      & yo%p%p,xv%p%p,ybo,xbv,Eab,Eij,Yinter,Bov)
+   call tensor_free(t1fock)
+   call mem_dealloc(r1fock)
+   call mem_dealloc(Yinter)
+   call mem_dealloc(Bvo)
+   call mem_dealloc(Bbar1_vo)
+   call mem_dealloc(Bbar2_vo)
+
+
+   ! Get RHS I contribution
+   ! ----------------------
    call tensor_zero(RHS)
-   call get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock%p%p,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
-      & xbarv,ybaro,t1%p%p,tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
+   call mem_alloc(interQ,nx,"ricc2 RHS ex mult interQ")
+   call get_sigmaI_left(nx,nb,no,nv,Cinter,interQ,Bov,RHS)
+   call mem_dealloc(interQ)
+   call mem_dealloc(Cinter)
+   call mem_dealloc(Bov)
 
+
+   ! Get 0 contribution to linear transformed vector
+   ! -----------------------------------------------
+   ! RHS[a;i] <= RHS[a;i] + Eab[b;a]^T tbar1[b;i]
+   call dgemm('t','n',nv,no,nv,1.0E0_realk,Eab,nv,tbar1%p%p,nv,1.0E0_realk,RHS%p%p,nv)
+   !
+   ! RHS[a;i] <= RHS[a;i] - tbar1[a;j] Eij[i;j]^T
+   call dgemm('n','t',nv,no,no,-1.0E0_realk,tbar1%p%p,nv,Eij,no,1.0E0_realk,RHS%p%p,nv)
+   call mem_dealloc(Eab)
+   call mem_dealloc(Eij)
+
+
+   !  ====================== DEBUG ==========================
    call get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock%p%p,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
-      & xbarv,ybaro,xmodo,ymodv,tbar1%p%p,t1%p%p,r1%p%p,RHS%p%p,excit,lsit)
-     
-   call get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
-      & xbarv,ybaro,tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
+      & xbv,ybo,xbo,ybv,tbar1%p%p,t1%p%p,r1%p%p,RHS%p%p,excit,lsit)
 
-   call tensor_scale(RHS,-1.0_realk)
+   call get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
+      & xbv,ybo,tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
+   !  ====================== DEBUG ==========================
+
+
 
    ! convert RHS back to original basis
    ! ----------------------------------
    call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
    call ccsolver_trafo_basis(Uo,Uv,tbar1,.false.)
    call ccsolver_trafo_basis(Uo,Uv,r1,.false.)
+   call tensor_scale(RHS,-1.0_realk)
    call ccsolver_trafo_basis(Uo,Uv,RHS,.false.)
 
 
@@ -1282,10 +1324,10 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    ! ---------------
    call mem_dealloc(eocc)
    call mem_dealloc(evir)
-   call mem_dealloc(xbarv)
-   call mem_dealloc(ybaro)
-   call mem_dealloc(xmodo)
-   call mem_dealloc(ymodv)
+   call mem_dealloc(xbv)
+   call mem_dealloc(ybo)
+   call mem_dealloc(xbo)
+   call mem_dealloc(ybv)
 
    call tensor_free(yo)
    call tensor_free(xv)
@@ -2781,15 +2823,16 @@ subroutine get_b1_transformation_matrices_left(nb,no,nv,b1,xv,yo,xbo,ybv)
 end subroutine get_b1_transformation_matrices_left
 
 
-!> \brief  Calculate E-intermediate for left vectors in RICC2 linear response.
+!> \brief  Calculate E-intermediate for linear transformed vectors in RICC2.
 !> \author Pablo Baudin
 !> \date   Nov. 2015
 !
 ! E_ab = ~F_ab - sum_{Q,k} Y[Q,a,i] B[Q,i,b]
-! E_ij = ~F_ij - sum_{Q,a} B[Q,i,a] Y[Q,a,j]
-!
-! Where the Y and B intermediates are expected to be on disk.
-!
+! E_ij = ~F_ij + sum_{Q,a} Y[Q,a,i] B[Q,j,a]
+! 
+!~F is a t1-transformed fock matrix
+! Y is a contraction of doubles amplitudes with 3 center integrals
+! B is a 2 center integral
 subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,Eab,Eij,Yinter,Bov)
 
    implicit none
@@ -2805,20 +2848,16 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,Eab,Eij,Yinter,Bov
    !> E intermediates
    real(realk), intent(inout) :: Eab(nv,nv), Eij(no,no)
    !> Y intermediates from t2
-   type(tensor), intent(in) :: Yinter
+   real(realk), intent(in) :: Yinter(nx,nv,no)
    !> Bov 3 center integral
    real(realk), intent(in) :: Bov(nx,no,nv)
 
    !> local variables
    real(realk), pointer :: w1(:)
-   integer :: funit, w1size
-   character(25) :: filen
+   integer :: w1size
 
-   funit = -1
-   filen = "ricc2_Eint.restart"
    w1size = max(nb*nv, nv*nx*no, nb*no, no*nx*nv)
    call mem_alloc(w1,w1size,"ricc2 Eint w1")
-
 
    ! Get T1-transformed fock matrix ~F_ab
    ! ------------------------------------
@@ -2834,7 +2873,7 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,Eab,Eij,Yinter,Bov
    ! -----------------------------
    !
    ! w1[a,Q,k] <= Y[Q,a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[2,1,3],0.0e0_realk,w1)
    !
    ! Eab[a;b] <= Eab[a;b] - w1[a;Q,k] B[Q,k;b]
    call dgemm('n','n',nv,nv,nx*no,-1.0E0_realk,w1,nv,Bov,nx*no,1.0E0_realk,Eab,nv)
@@ -2855,17 +2894,93 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,Eab,Eij,Yinter,Bov
    ! w1[j,Q,c] <= B[Q,j,c] (reordering)
    call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[2,1,3],0.0e0_realk,w1)
    !
-   ! Eij[i;j] <= Y[Q,c;i]^T w1[j;Q,c]^T
-   call dgemm('t','t',no,no,nx*nv,1.0E0_realk,Yinter%p%p,nx*nv,w1,no,1.0E0_realk,Eij,no)
+   ! Eij[i;j] <= Eij[i;j] + Y[Q,c;i]^T w1[j;Q,c]^T
+   call dgemm('t','t',no,no,nx*nv,1.0E0_realk,Yinter,nx*nv,w1,no,1.0E0_realk,Eij,no)
 
-
-   call lsopen(funit,filen,'unknown','unformatted')
-   write(funit) Eab
-   write(funit) Eij
-   call lsclose(funit,'KEEP')
    call mem_dealloc(w1)
 
 end subroutine get_E_intermediates
+
+!> \brief  Calculate Ebar-intermediate needed for the RHS of the transition mult.
+!> \author Pablo Baudin
+!> \date   Jul. 2016
+!
+! E_ab = ~F_ab - sum_{Q,k} Y[Q,a,i] B[Q,i,b]
+! E_ij = ~F_ij + sum_{Q,a} B[Q,i,a] Y[Q,a,j]
+!
+subroutine get_Ebar_intermediates(nx,nb,no,nv,t1fock,r1fock,co,cv,yo,xv,ybo,xbv,Eab,Eij,Yinter,Bov)
+
+   implicit none
+
+   !> orbital dimentions
+   integer, intent(in) :: nx, nb, no, nv 
+   !> transformed AO fock matrices
+   real(realk), intent(in) :: t1fock(nb,nb), r1fock(nb,nb)
+   !> transformation matrices
+   real(realk), intent(in) :: co(nb,no), cv(nb,nv)
+   real(realk), intent(in) :: yo(nb,no), xv(nb,nv)
+   real(realk), intent(in) :: ybo(nb,no), xbv(nb,nv)
+   !> Ebar intermediates
+   real(realk), intent(inout) :: Eab(nv,nv), Eij(no,no)
+   !> Y intermediates from t2
+   real(realk), intent(in) :: Yinter(nx,nv,no)
+   !> Bov 3 center integral
+   real(realk), intent(in) :: Bov(nx,no,nv)
+
+   !> local variables
+   real(realk), pointer :: w1(:)
+   integer :: w1size
+
+   w1size = max(nv*nb, nb*no, nx*nv*no)
+   call mem_alloc(w1,w1size,"ricc2 Ebar int w1")
+
+   ! Get transformed fock matrix ~F_ab
+   ! ------------------------------------
+   !
+   ! w1[a,beta] = sum_alpha xbv[alpha,a]^T t1fock[alpha,beta]
+   call dgemm('t','n',nv,nb,nb,1.0E0_realk,xbv,nb,t1fock,nb,0.0E0_realk,w1,nv)
+   !
+   ! w1[a,beta] += sum_alpha xv[alpha,a]^T r1fock[alpha,beta]
+   call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv,nb,r1fock,nb,1.0E0_realk,w1,nv)
+   !
+   ! Eab[a;b] = sum_beta w1[a,beta] cv[beta,b]
+   call dgemm('n','n',nv,nv,nb,1.0E0_realk,w1,nv,cv,nb,0.0E0_realk,Eab,nv)
+
+
+   ! Get rest of Eab contributions
+   ! -----------------------------
+   !
+   ! w1[a,Q,k] <= Y[Q,a,k] (reordering)
+   call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   !
+   ! Eab[a;b] <= Eab[a;b] - w1[a;Q,k] B[Q,k;b]
+   call dgemm('n','n',nv,nv,nx*no,-1.0E0_realk,w1,nv,Bov,nx*no,1.0E0_realk,Eab,nv)
+
+   ! Get transformed fock matrix ~F_ij
+   ! ------------------------------------
+   !
+   ! w1[alpha,j] = sum_beta t1fock[alpha,beta] ybo[beta,j]
+   call dgemm('n','n',nb,no,nb,1.0E0_realk,t1fock,nb,ybo,nb,0.0E0_realk,w1,nb)
+   !
+   ! w1[alpha,j] += sum_beta r1fock[alpha,beta] yo[beta,j]
+   call dgemm('n','n',nb,no,nb,1.0E0_realk,r1fock,nb,yo,nb,1.0E0_realk,w1,nb)
+   !
+   ! Eab[i;j] = sum_alpha co[alpha,i]^T w1[alpha,j] 
+   call dgemm('t','n',no,no,nb,1.0E0_realk,co,nb,w1,nb,0.0E0_realk,Eij,no)
+
+
+   ! Get rest of Eij contributions
+   ! -----------------------------
+   !
+   ! w1[i,Q,c] <= B[Q,i,c] (reordering)
+   call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[2,1,3],0.0e0_realk,w1)
+   !
+   ! Eij[i;j] <= sum_{Q,c} w1[i;Q,c] Y[Q,c;j]
+   call dgemm('n','n',no,no,nx*nv,1.0E0_realk,w1,no,Yinter,nx*nv,1.0E0_realk,Eij,no)
+
+   call mem_dealloc(w1)
+
+end subroutine get_Ebar_intermediates
 
 
 !> \brief  Calculate t1 or b1 transformed MO fock matrix
@@ -2937,7 +3052,7 @@ subroutine get_sigmaI_left(nx,nb,no,nv,Cinter,interQ,Bov,sigma1)
    !> orbital dimentions
    integer, intent(in) :: nx, nb, no, nv 
    !> C intermediate (t2 contracted with b1)
-   type(tensor), intent(in) :: Cinter
+   real(realk), intent(in) :: Cinter(nv,no)
    !> intermediates
    real(realk), intent(inout) :: interQ(nx)
    !> 3-center MO integral (occupied, virtual)
@@ -2958,7 +3073,7 @@ subroutine get_sigmaI_left(nx,nb,no,nv,Cinter,interQ,Bov,sigma1)
    ! ---------------------------------------------
    !
    ! w1[k,c] <= Cinter[c,k]
-   call array_reorder_2d(1.0e0_realk,Cinter%p%p,nv,no,[2,1],0.0e0_realk,w1)
+   call array_reorder_2d(1.0e0_realk,Cinter,nv,no,[2,1],0.0e0_realk,w1)
    !
    ! interQ[Q] <= Bov[Q,k,c] w1[k,c]
    call dgemv('n',nx,no*nv,1.0E0_realk,Bov,nx,w1,1,0.0E0_realk,interQ,1)
@@ -2968,7 +3083,7 @@ subroutine get_sigmaI_left(nx,nb,no,nv,Cinter,interQ,Bov,sigma1)
    ! -----------------------------------------------
    !
    ! w1[Q,i;j] <=  Bov[Q,i;b] C[b;j]
-   call dgemm('n','n',nx*no,no,nv,1.0e0_realk,Bov,nx*no,Cinter%p%p,nv,0.0e0_realk,w1,nx*no)
+   call dgemm('n','n',nx*no,no,nv,1.0e0_realk,Bov,nx*no,Cinter,nv,0.0e0_realk,w1,nx*no)
    !
    ! w2[Q,j,i] <= w1[Q,i,j] (reordering)
    call array_reorder_3d(1.0e0_realk,w1,nx,no,no,[1,3,2],0.0e0_realk,w2)
@@ -3004,15 +3119,14 @@ end subroutine get_sigmaI_left
 !   job=2: like job=1 plus correlation energy
 !   job=3: called from linear response to get I.1 part (from t2)
 !   job=4: called from linear response to get I.2 part (from b2) and Yinter
+!          also used in RHS trans. multipliers to get Yinter and Cinter
 !   job=5: Same as 4 but for left transformation (I part is done outside)
 !   job=6: Calculate Yinter for ground state multiplier's RHS
 !
 ! When called for left-transformation with job=1,3, fov contains trial vector 
-! and is contracted with doubles GS amplitudes to form Cinter in vector array
+! and is contracted with doubles GS amplitudes to form Cinter in vector array.
+! This is also done for job=4 when called for trans. mult. 
 !
-! Memory requirment for working arrays:
-!   w1size = max(nv*bdim*nv*no, nv*no*nx, no*nv)
-!   w2size = max(nv*bdim*nv*no)
 subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, &
       & vector,t1,b1,fov,Bvo,Bov,Bbar1_vo,Bbar2_vo,Bbar1_ov,Bbar2_ov,Yinter)
 
@@ -3045,7 +3159,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, 
    real(realk), intent(in), optional :: Bbar1_ov(nx,no,nv)
    real(realk), intent(in), optional :: Bbar2_ov(nx,no,nv)
    !> Y intermediates (outputs)
-   type(tensor), intent(inout), optional :: Yinter
+   real(realk), intent(inout), optional :: Yinter(nx,nv,no)
 
    !> local variables
    !  ---------------
@@ -3054,40 +3168,27 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, 
    integer(kind=long) :: w1size, w2size
    integer :: i,j,a,b,ii,jj,kk, bd, p
    integer :: nbat, ibat, bsta, pos1, pos2, bdim
-   integer :: funit
-   logical :: master
-   character(25) :: filen
+   logical :: do_Yinter, do_Icont
 
 
-   master = .true.
-#ifdef VAR_MPI
-   master = (infpar%lg_mynum == infpar%master)
-#endif
-
-   ! Sanity checks
-   ! -------------
-   if (master.and.(job==2)) then
-      if (.not.present(ecorr)) then ! variable for energy contribution must be present
-         call lsquit("RICC2 get_Yinter_and_I_contribution: inconsistent input 1",DECinfo%output)
-      end if
-   end if
-
-   if ((job==4) .and. (.not.present(excit))) then ! the trial excitation energy must be present
-      call lsquit("RICC2 get_Yinter_and_I_contribution: inconsistent input 3.1",DECinfo%output)
-   end if
-
-   if ((job==5) .and. (.not.present(excit))) then ! the trial excitation energy must be present
-      call lsquit("RICC2 get_Yinter_and_I_contribution: inconsistent input 3.2",DECinfo%output)
-   end if
-
-   if (job/=3) then
-      if (.not.present(Yinter)) then ! the Yintermediates array must be present
-         call lsquit("RICC2 get_Yinter_and_I_contribution: inconsistent input 4",DECinfo%output)
-      end if
-      if (.not.present(Bov)) then ! the Bov array must be present
-         call lsquit("RICC2 get_Yinter_and_I_contribution: inconsistent input 5",DECinfo%output)
-      end if
-   end if
+   ! define what to do depending on job ID
+   ! -------------------------------------
+   select case(job)
+   case(1,2,4)
+      ! calculate both Yinter and I contribution
+      do_Yinter = .true.
+      do_Icont = .true.
+   case(5,6)
+      ! only calculate Yinter
+      do_Yinter = .true.
+      do_Icont = .false.
+   case(3)
+      ! only calculate I contribution
+      do_Yinter = .false.
+      do_Icont = .true.
+   case default
+      call lsquit("get_Yinter_and_I_contribution: job type unknown",DECinfo%output)
+   end select
 
 
    ! Determine batch size based on available memory
@@ -3096,9 +3197,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, 
    call mem_alloc(w1,w1size,"RICC2 Yinter w1")
    call mem_alloc(w2,w2size,"RICC2 Yinter w2")
 
-   if (DECinfo%HACK) then
-      bdim = 1
-   end if
+
    ! Batch over occupied index I
    ! ---------------------------
    nbat=(no-1)/bdim + 1 ! number of batches
@@ -3115,56 +3214,39 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, 
          & w1,w2,job,ecorr,t1,b1,Bov,Bbar1_vo,Bbar2_vo,Bbar1_ov,Bbar2_ov,excit)
 
 
-      ! Calculate Y-intermediates and store on disk
-      ! -------------------------------------------
-      select case(job)
-      case(1,2,4)
-         ! w1[b,j,P] <= Bov[P,j,b] (reordering)
-         call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[3,2,1],0.0e0_realk,w1)
-         !
+      ! Calculate Y-intermediates if required
+      ! -------------------------------------
+      if (do_Yinter) then
+         select case(job)
+         case(1,2,4)
+            ! w1[b,j,P] <= Bov[P,j,b] (reordering)
+            call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[3,2,1],0.0e0_realk,w1)
+         case(5,6)
+            ! w1[b,j,P] <= Bvo[P,b,j] (reordering)
+            call array_reorder_3d(1.0e0_realk,Bvo,nx,nv,no,[2,3,1],0.0e0_realk,w1)
+         end select
+
          ! Yinter[P;a,I] <= w1[b,j;P]^T w2[a,I:b,j]^T
-         pos1=1+(bsta-1)*nx*nv
-         call dgemm('t','t',nx,nv*bd,nv*no,1.0E0_realk,w1,nv*no,w2,nv*bd,0.0E0_realk,Yinter%p%p(pos1),nx)
-
-      case(5,6)
-         ! w1[b,j,P] <= Bvo[P,b,j] (reordering)
-         call array_reorder_3d(1.0e0_realk,Bvo,nx,nv,no,[2,3,1],0.0e0_realk,w1)
-         !
-         ! Yinter[P;a,I] <= w1[b,j;P]^T w2[a,I:b,j]^T
-         pos1=1+(bsta-1)*nx*nv
-         call dgemm('t','t',nx,nv*bd,nv*no,1.0E0_realk,w1,nv*no,w2,nv*bd,0.0E0_realk,Yinter%p%p(pos1),nx)
-
-         ! for left-transforamation, the I contribution is calculated outside
-         bsta = bsta + bd ! starting index for next iteration
-         cycle BatchI
-
-      end select
+         call dgemm('t','t',nx,nv*bd,nv*no,1.0E0_realk,w1,nv*no,w2,nv*bd,0.0E0_realk,Yinter(1,1,bsta),nx)
+      end if
 
 
-      ! Calculate I contribution
-      ! ------------------------
-      !
-      ! w1[b,j] <= fov[j,b] (reordering)
-      call array_reorder_2d(1.0e0_realk,fov,no,nv,[2,1],0.0e0_realk,w1)
+      
+      ! Calculate I contribution if required
+      ! ------------------------------------
+      if (do_Icont) then
+         ! w1[b,j] <= fov[j,b] (reordering)
+         call array_reorder_2d(1.0e0_realk,fov,no,nv,[2,1],0.0e0_realk,w1)
 
-      ! vector[a,I] <= vector[a,I] + w2[a,I;b,j] w1[b,j]
-      call dgemv('n',nv*bd,nv*no,1.0E0_realk,w2,nv*bd,w1,1,1.0E0_realk,vector(1,bsta),1)
+         ! vector[a,I] <= vector[a,I] + w2[a,I;b,j] w1[b,j]
+         call dgemv('n',nv*bd,nv*no,1.0E0_realk,w2,nv*bd,w1,1,1.0E0_realk,vector(1,bsta),1)
+      end if
 
       bsta = bsta + bd ! starting index for next iteration
    end do BatchI
 
    call mem_dealloc(w1)
    call mem_dealloc(w2)
-
-#ifdef VAR_MPI
-      if (nx<nx) then
-         call time_start_phase(PHASE_COMM)
-         call lsmpi_reduction(Yinter%p%p,nx*nv*no,infpar%master,infpar%lg_comm)
-         call lsmpi_reduction(vector,nv*no,infpar%master,infpar%lg_comm)
-         if (job==2) call lsmpi_reduction(ecorr,infpar%master,infpar%lg_comm)
-         call time_start_phase(PHASE_WORK)
-      end if
-#endif
 
 
 end subroutine get_Yinter_and_I_contribution
@@ -3400,7 +3482,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
    !> I intermediates (B*x)
    real(realk), intent(in) :: interQ(nx)
    !> Y intermediates
-   type(tensor), intent(inout) :: Yinter
+   real(realk), intent(inout) :: Yinter(nx,nv,no)
    !> residual or linear transformed vector depending on job
    type(tensor), intent(inout) :: vector
    !> Singles amplitudes or trial vector
@@ -3475,7 +3557,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
       ! Get Lamda[Q,beta,i] intermediate to contract with Bxa[Q,beta,~a]
       ! ----------------------------------------------------------------
       ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
-      call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[1,3,2],0.0e0_realk,w1)
+      call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[1,3,2],0.0e0_realk,w1)
       !
       ! w2[Q,i;beta] <= w1[Q,i;a] Cv[beta;a]^T
       call dgemm('n','t',nx*no,bdim,nv,1.0E0_realk,w1,nx*no,Cv(bsta,1),nb,0.0E0_realk,w2,nx*no)
@@ -3543,7 +3625,7 @@ subroutine get_G_term_RHS_gs_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit)
    !> transformation matrices
    real(realk), intent(in) :: cv(nb,nv), xv(nb,nv)
    !> Y intermediates
-   type(tensor), intent(inout) :: Yinter
+   real(realk), intent(inout) :: Yinter(nx,nv,no)
    !> residual or linear transformed vector depending on job
    type(tensor), intent(inout) :: vector
    !> LS item with information needed for integrals
@@ -3616,7 +3698,7 @@ subroutine get_G_term_RHS_gs_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit)
       ! Get Lamda[Q,beta,i] intermediate to contract with Bxa[Q,beta,~a]
       ! ----------------------------------------------------------------
       ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
-      call array_reorder_3d(1.0e0_realk,Yinter%p%p,nx,nv,no,[1,3,2],0.0e0_realk,w1)
+      call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[1,3,2],0.0e0_realk,w1)
       !
       ! w2[Q,i;beta] <= w1[Q,i;a] xv[beta;a]^T
       call dgemm('n','t',nx*no,bdim,nv,1.0E0_realk,w1,nx*no,xv(bsta,1),nb,0.0E0_realk,w2,nx*no)
