@@ -971,7 +971,7 @@ subroutine get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co,Cv,xv,yo,xbarv,ybaro
    type(array2) :: aCo, aCv, aXv, aYo, axbarv, aybaro
    type(array4) :: govov, atmp
    type(array4) :: gao, gbar_vovo, gbar_voov, gbar_vvoo
-   real(realk), pointer :: r2(:,:,:,:), Cint(:,:)
+   real(realk), pointer :: r2(:,:,:,:), Cint(:,:), rfov(:,:)
    real(realk) :: div, tmp
    integer :: i,a,j,b,c,k,l,d,p,q
 
@@ -1071,15 +1071,19 @@ subroutine get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co,Cv,xv,yo,xbarv,ybaro
 
    ! get X contributions
    ! -------------------
+   call mem_alloc(rfov,no,nv)
+   rfov = 0.0_realk
    do i=1,no
       do j=1,no
          do a=1,nv
             do b=1,nv
-               m1(a,i) = m1(a,i) + 2.0_realk*(2.0_realk*govov%val(i,a,j,b) - govov%val(i,b,j,a))*r1(b,j)
+               !m1(a,i) = m1(a,i) + 2.0_realk*(2.0_realk*govov%val(i,a,j,b) - govov%val(i,b,j,a))*r1(b,j)
+               rfov(i,a) = rfov(i,a) + (2.0_realk*govov%val(i,a,j,b) - govov%val(i,b,j,a))*r1(b,j)
             end do
          end do
       end do
    end do
+   call mem_dealloc(rfov)
 
    call array4_free(gao)
    call array4_free(govov)

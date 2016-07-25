@@ -1165,7 +1165,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    !> Local variables
    !  ---------------
    type(tensor) :: Uo, Uv, Co, Cv, yo, xv
-   type(tensor) :: foo, fov, fvo, fvv, t1fock
+   type(tensor) :: foo, fov, fvo, fvv, t1fock, rfov
 
    real(realk), pointer :: eocc(:), evir(:)
    real(realk), pointer :: t1tmp(:,:), tb1tmp(:,:), r1tmp(:,:)
@@ -1175,7 +1175,6 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:)
    real(realk), pointer :: Bbar1_vo(:,:,:), Bbar2_vo(:,:,:)
    real(realk), pointer :: Eab(:,:), Eij(:,:), interQ(:)
-   !real(realk), pointer :: tfov(:,:), rfov(:,:)
    real(realk), pointer :: r1fock(:,:), dens(:,:)
 
    integer :: nx, aa, ii
@@ -1280,14 +1279,23 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call mem_dealloc(Bbar2_vo)
 
 
-   ! Get RHS I contribution
-   ! ----------------------
+   ! Get RHS I contributions
+   ! -----------------------
    call tensor_zero(RHS)
    call mem_alloc(interQ,nx,"ricc2 RHS ex mult interQ")
    call get_sigmaI_left(nx,nb,no,nv,Cinter,interQ,Bov,RHS)
-   call mem_dealloc(interQ)
    call mem_dealloc(Cinter)
+   !
+   ! r1tmp[i,a] <= r1[a,i] (reordering)
+   call mem_alloc(r1tmp,no,nv,'ricc2 RHS ex mult r1tmp')
+   call array_reorder_2d(1.0e0_realk,r1%p%p,nv,no,[2,1],0.0e0_realk,r1tmp)
+   call tensor_init(rfov,[no,nv])
+   call get_x1trans_mo_fock(nx,nb,no,nv,r1tmp,interQ,Bov,rfov%p%p)
+   call mem_dealloc(r1tmp)
+   call mem_dealloc(interQ)
    call mem_dealloc(Bov)
+   call tensor_add(RHS,2.0_realk,rfov,a=1.0_realk,order=[2,1])
+   call tensor_free(rfov)
 
 
    ! Get 0 contribution to linear transformed vector
@@ -3007,7 +3015,11 @@ subroutine get_x1trans_mo_fock(nx,nb,no,nv,x1,interQ,Bov,fov)
 
    !> working arrays
    real(realk), pointer :: w1(:), w2(:)
+   real(realk) :: fac, coul, exch
 
+   fac = 1.0_realk
+   coul = 2.0_realk*fac
+   exch = -fac
 
    ! Get intermediate inter^Q = sum_kc B^Q_kc t_kc
    ! ---------------------------------------------
@@ -3032,7 +3044,7 @@ subroutine get_x1trans_mo_fock(nx,nb,no,nv,x1,interQ,Bov,fov)
    call dgemm('n','n',no,nv,nx*no,1.0e0_realk,w2,no,Bov,nx*no,0.0e0_realk,fov,no)
    !
    ! fov[i,a] <= 2 Bov[Q;i,a]^T interQ[Q] - fov[i,a]
-   call dgemv('t',nx,no*nv,2.0E0_realk,Bov,nx,interQ,1,-1.0E0_realk,fov,1)
+   call dgemv('t',nx,no*nv,coul,Bov,nx,interQ,1,exch,fov,1)
    !
    call mem_dealloc(w1)
    call mem_dealloc(w2)
