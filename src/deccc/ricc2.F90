@@ -1104,7 +1104,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
 
    ! Get G contribution to RHS
    ! -------------------------
-   call get_G_term_RHS_mult(nx,nb,no,nv,cv%p%p,xv%p%p,Yinter,RHS,lsit)
+   call get_G_term_RHS_mult(nx,nb,no,nv,cv%p%p,xv%p%p,Yinter,RHS%p%p,lsit)
 
 
    ! Get H contribution
@@ -1349,7 +1349,8 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
 
    ! Get G term from F tensor
    ! ------------------------
-   call get_G_term_RHS_mult(nx,nb,no,nv,cv%p%p,xv%p%p,Yinter,RHS,lsit)
+   call get_G_term_RHS_mult(nx,nb,no,nv,cv%p%p,xv%p%p,Yinter,RHS%p%p,lsit,1.0_realk)
+
 
    ! Get H term from F tensor
    ! ------------------------
@@ -1363,8 +1364,8 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    ! w2[Q,~k,i] <= Boo[Q,i,~k] (reordering)
    call array_reorder_3d(1.0_realk,Boo,nx,no,no,[1,3,2],0.0_realk,w2)
    !
-   ! RHS[a;i] <= RHS[a;i] + w1[~a;Q,k] w2[Q,~k,i]
-   call dgemm('n','n',nv,no,nx*no,1.0_realk,w1,nv,w2,nx*no,1.0_realk,RHS%p%p,nv)
+   ! RHS[a;i] <= RHS[a;i] - w1[~a;Q,k] w2[Q,~k,i]
+   call dgemm('n','n',nv,no,nx*no,-1.0_realk,w1,nv,w2,nx*no,1.0_realk,RHS%p%p,nv)
    call mem_dealloc(Yinter)
    call mem_dealloc(Boo)
    call mem_dealloc(w1)
@@ -3689,7 +3690,7 @@ end subroutine get_J_and_G_contributions
 !> \brief  Calculate G-like contribution to RI-CC2 RHS for multipliers
 !> \author Pablo Baudin
 !> \date   Nov. 2015
-subroutine get_G_term_RHS_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit)
+subroutine get_G_term_RHS_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit,factor)
 
    implicit none
 
@@ -3700,11 +3701,14 @@ subroutine get_G_term_RHS_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit)
    !> Y intermediates
    real(realk), intent(inout) :: Yinter(nx,nv,no)
    !> residual or linear transformed vector depending on job
-   type(tensor), intent(inout) :: vector
+   real(realk), intent(inout) :: vector(nv,no)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
+   !> factor times G term
+   real(realk), intent(in), optional :: factor
 
    real(realk), pointer :: VPQ(:), w1(:), w2(:), Bxa(:)
+   real(realk) :: fac
    integer(kind=long) :: w1size, w2size
    logical :: fullRHS
 
@@ -3726,6 +3730,8 @@ subroutine get_G_term_RHS_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit)
    intspec(5) = 'C' !Coulomb Operator
 
    output = DECinfo%output
+   fac = -1.0_realk
+   if (present(factor)) fac = factor
 
 
    ! Calculate (P|Q)^(-1/2)
@@ -3783,7 +3789,7 @@ subroutine get_G_term_RHS_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit)
       ! Get G contribution to RHS
       ! -------------------------
       ! vector[a;i] <= vector[a;i] - Bxa[Q,beta;a]^T w1[Q,beta;i]
-      call dgemm('t','n',nv,no,nx*bdim,-1.0_realk,Bxa,nx*bdim,w1,nx*bdim,1.0_realk,vector%p%p,nv)
+      call dgemm('t','n',nv,no,nx*bdim,fac,Bxa,nx*bdim,w1,nx*bdim,1.0_realk,vector,nv)
 
    end do batch_beta
 
