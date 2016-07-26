@@ -346,7 +346,7 @@ subroutine get_f2_matrix_dbg_bis(nb,no,nv,eocc,evir,co,cv,yo,xv,tbar1,r1,f2,exci
    type(array2) :: aCo, aCv, aXv, aYo, axbarv, aybaro, axmodo, aymodv
    type(array4) :: govov, govvv, govoo, gvovo, govvo
    type(array4) :: gao, gbar_vovv, gbar_vooo, gmod_ovov, atmp
-   real(realk), pointer :: gtil_ovov(:,:,:,:), tfov(:,:)
+   real(realk), pointer :: gtil_ovov(:,:,:,:), rfov(:,:)
    real(realk) :: div, tmp
    integer :: i,a,j,b,c,k,l,d,p,q, ii
 
@@ -378,13 +378,13 @@ subroutine get_f2_matrix_dbg_bis(nb,no,nv,eocc,evir,co,cv,yo,xv,tbar1,r1,f2,exci
    end do
 
    ! get tbar transformed fock matrix
-   call mem_alloc(tfov,no,nv)
-   tfov = 0.0_realk
+   call mem_alloc(rfov,no,nv)
+   rfov = 0.0_realk
    do a=1,nv
       do i=1,no
          do c=1,nv
             do k=1,no
-               tfov(i,a) = tfov(i,a) + ( 2.0_realk*govov%val(k,c,i,a) - govov%val(k,a,i,c) )*r1(c,k)
+               rfov(i,a) = rfov(i,a) + ( 2.0_realk*govov%val(k,c,i,a) - govov%val(k,a,i,c) )*r1(c,k)
             end do
          end do
       end do
@@ -395,10 +395,10 @@ subroutine get_f2_matrix_dbg_bis(nb,no,nv,eocc,evir,co,cv,yo,xv,tbar1,r1,f2,exci
          do a=1,nv
             do b=1,nv
                div = eocc(i) - evir(a) + eocc(j) - evir(b) - excit
-               tmp = 2.0_realk*tbar1(a,i)*tfov(j,b) - tbar1(a,j)*tfov(i,b) &
-                 & + 2.0_realk*tbar1(b,j)*tfov(i,a) - tbar1(b,i)*tfov(j,a) &
+               tmp = 2.0_realk*tbar1(a,i)*rfov(j,b) - tbar1(a,j)*rfov(i,b) &
+                 & + 2.0_realk*tbar1(b,j)*rfov(i,a) - tbar1(b,i)*rfov(j,a) &
                  & + 2.0_realk*gtil_ovov(i,a,j,b) - gtil_ovov(i,b,j,a)
-               !tmp = tbar1(b,j)*tfov(i,a) + tbar1(a,i)*tfov(j,b) + 2.0_realk*gtil_ovov(i,a,j,b) - gtil_ovov(i,b,j,a)
+               !tmp = tbar1(b,j)*rfov(i,a) + tbar1(a,i)*rfov(j,b) + 2.0_realk*gtil_ovov(i,a,j,b) - gtil_ovov(i,b,j,a)
                ii = a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv
                !f2(ii) = f2(ii) + 0.5_realk*tmp/div
                f2(ii) = f2(ii) + tmp/div
@@ -407,7 +407,7 @@ subroutine get_f2_matrix_dbg_bis(nb,no,nv,eocc,evir,co,cv,yo,xv,tbar1,r1,f2,exci
       end do
    end do
 
-   call mem_dealloc(tfov)
+   call mem_dealloc(rfov)
    call mem_dealloc(gtil_ovov)
    call array4_free(govov)
 
@@ -877,6 +877,7 @@ subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,y
    call array4_free(gao)
    !call get_f2_matrix_dbg(nb,no,nv,eocc,evir,co,cv,yo,xv,tbar1,r1,f2,excit,lsit)
    call get_f2_matrix_dbg_bis(nb,no,nv,eocc,evir,co,cv,yo,xv,tbar1,r1,f2,excit,lsit)
+   f2 = 0.0_realk
    call get_full_eri(lsit,nb,gao)
 
    ! contract f2 with integrals
@@ -1034,15 +1035,15 @@ subroutine get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co,Cv,xv,yo,xbarv,ybaro
    !
    ! get (ov|ov) integrals (non T1-transformed)
    govov = get_gmo_simple(gao,aco,acv,aco,acv)
-   !do i=1,no
-   !   do k=1,no
-   !      do a=1,nv
-   !         do c=1,nv
-   !            m1(a,i) = m1(a,i) + (2.0_realk*govov%val(k,c,i,a) - govov%val(k,a,i,c))*Cint(c,k)
-   !         end do
-   !      end do
-   !   end do
-   !end do
+   do i=1,no
+      do k=1,no
+         do a=1,nv
+            do c=1,nv
+               !m1(a,i) = m1(a,i) + (2.0_realk*govov%val(k,c,i,a) - govov%val(k,a,i,c))*Cint(c,k)
+            end do
+         end do
+      end do
+   end do
 
    ! get J contributions
    ! -------------------
@@ -1077,7 +1078,7 @@ subroutine get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co,Cv,xv,yo,xbarv,ybaro
       do j=1,no
          do a=1,nv
             do b=1,nv
-               !m1(a,i) = m1(a,i) + 2.0_realk*(2.0_realk*govov%val(i,a,j,b) - govov%val(i,b,j,a))*r1(b,j)
+               m1(a,i) = m1(a,i) + 2.0_realk*(2.0_realk*govov%val(i,a,j,b) - govov%val(i,b,j,a))*r1(b,j)
                rfov(i,a) = rfov(i,a) + (2.0_realk*govov%val(i,a,j,b) - govov%val(i,b,j,a))*r1(b,j)
             end do
          end do

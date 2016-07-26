@@ -114,10 +114,10 @@ subroutine get_ccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
    ! P[lambda,sigma] = sum_{j,b} C[lambda,j] b[b,j] C[sigma,b]
    !
    ! w1[lambda,j] <= sum_b C[lambda,b] b[b,j]
-   call dgemm('n','n',nb,no,nv,1.0E0_realk,Cv,nb,b1%p%p,nv,0.0E0_realk,w1,nb)
+   call dgemm('n','n',nb,no,nv,1.0_realk,Cv,nb,b1%p%p,nv,0.0_realk,w1,nb)
    !
    ! w2[lambda,sigma] <= sum_j w1[lambda,j] C[sigma,j]^T
-   call dgemm('n','t',nb,nb,no,1.0E0_realk,w1,nb,Co,nb,0.0E0_realk,w2,nb)
+   call dgemm('n','t',nb,nb,no,1.0_realk,w1,nb,Co,nb,0.0_realk,w2,nb)
 
    if (time) then
       write(tlabel,'(a)') "CCS: Get density Matrix"
@@ -141,10 +141,10 @@ subroutine get_ccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
    ! ---------------------------------------
    !
    ! w2[mu,i] <= sum_nu w1[mu,nu] Co[nu,i]
-   call dgemm('n','n',nb,no,nb,1.0E0_realk,w1,nb,Co,nb,0.0E0_realk,w2,nb)
+   call dgemm('n','n',nb,no,nb,1.0_realk,w1,nb,Co,nb,0.0_realk,w2,nb)
    !
    ! sigma1[a,i] <= sum_mu Cv[mu,a]^T w2[mu,i]
-   call dgemm('t','n',nv,no,nb,1.0E0_realk,Cv,nb,w2,nb,0.0E0_realk,sigma1%p%p,nv)
+   call dgemm('t','n',nv,no,nb,1.0_realk,Cv,nb,w2,nb,0.0_realk,sigma1%p%p,nv)
 
    if (time) then
       write(tlabel,'(a)') "CCS: Get MO b1-Fock Matrix"
@@ -287,7 +287,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! t1tmp[i,a] <= t1[a,i] (reordering)
    ! ----------------------------------
    call mem_alloc(t1tmp,no,nv,'RI-CC2: t1tmp')
-   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
+   call array_reorder_2d(1.0_realk,t1%p%p,nv,no,[2,1],0.0_realk,t1tmp)
 
    if (prt) then
       write(tlabel,'(a)') "RI-CC2: Initialization"
@@ -310,8 +310,8 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    ! --------------------------------------
    call mem_alloc(interQ,nx,'RI-CC2: interQ')
    call mem_alloc(fov,no,nv,'RI-CC2: fov')
-   interQ = 0.0e0_realk
-   fov = 0.0e0_realk
+   interQ = 0.0_realk
+   fov = 0.0_realk
    call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,fov)
 
    if (prt) then
@@ -363,13 +363,13 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
    call mem_alloc(w2,nx*no*no,"ricc2 resid. w2")
    !
    ! w1[~a,Q,k] <= Yinter[Q,~a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0_realk,Yinter,nx,nv,no,[2,1,3],0.0_realk,w1)
    !
    ! w2[Q,k,~i] <= Boo[Q,~i,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
+   call array_reorder_3d(1.0_realk,Boo,nx,no,no,[1,3,2],0.0_realk,w2)
    !
    ! Omega1[a;i] <= Omega1[a;i] - w1[~a;Q,k] w2[Q,k,~i]
-   call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,Omega1%p%p,nv)
+   call dgemm('n','n',nv,no,nx*no,-1.0_realk,w1,nv,w2,nx*no,1.0_realk,Omega1%p%p,nv)
 
    do a=1,nv
       do i=1,no
@@ -494,10 +494,10 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    call mem_alloc(ybo,nb,no,'RI-CC2-RX ybo')
 
    ! t1tmp[i,a] <= t1[a,i] (reordering)
-   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
+   call array_reorder_2d(1.0_realk,t1%p%p,nv,no,[2,1],0.0_realk,t1tmp)
 
    ! b1tmp[i,a] <= b1[a,i] (reordering)
-   call array_reorder_2d(1.0e0_realk,b1%p%p,nv,no,[2,1],0.0e0_realk,b1tmp)
+   call array_reorder_2d(1.0_realk,b1%p%p,nv,no,[2,1],0.0_realk,b1tmp)
    
 
 
@@ -590,10 +590,10 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    ! -----------------------------------------------
    !
    ! sigma1[a;i] <= Eab[a;b] b[b;i]
-   call dgemm('n','n',nv,no,nv,1.0E0_realk,Eab,nv,b1%p%p,nv,1.0E0_realk,sigma1%p%p,nv)
+   call dgemm('n','n',nv,no,nv,1.0_realk,Eab,nv,b1%p%p,nv,1.0_realk,sigma1%p%p,nv)
    !
    ! sigma1[a;i] <= - b[a;j] Eij[j;i] + sigma1[a;i]
-   call dgemm('n','n',nv,no,no,-1.0E0_realk,b1%p%p,nv,Eij,no,1.0E0_realk,sigma1%p%p,nv)
+   call dgemm('n','n',nv,no,no,-1.0_realk,b1%p%p,nv,Eij,no,1.0_realk,sigma1%p%p,nv)
    call mem_dealloc(Eab)
    call mem_dealloc(Eij)
 
@@ -657,13 +657,13 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
    call mem_alloc(w2,nx*no*no,"RI-CC2-RX w2")
    ! 
    ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0_realk,Yinter,nx,nv,no,[2,1,3],0.0_realk,w1)
 
    ! w2[Q,k,~i] <= Boo[Q,~i,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
+   call array_reorder_3d(1.0_realk,Boo,nx,no,no,[1,3,2],0.0_realk,w2)
    !
    ! sigma1[a;i] <= sigma1[a;i] - w1[~a;Q,k] w2[Q,k,~i]
-   call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,sigma1%p%p,nv)
+   call dgemm('n','n',nv,no,nx*no,-1.0_realk,w1,nv,w2,nx*no,1.0_realk,sigma1%p%p,nv)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
    call mem_dealloc(Boo)
@@ -791,10 +791,10 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    call mem_alloc(ybv,nb,nv,'RI-CC2-LX ybv')
 
    ! t1tmp[i,a] <= t1[a,i] (reordering)
-   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
+   call array_reorder_2d(1.0_realk,t1%p%p,nv,no,[2,1],0.0_realk,t1tmp)
 
    ! b1tmp[i,a] <= b1[a,i] (reordering)
-   call array_reorder_2d(1.0e0_realk,b1%p%p,nv,no,[2,1],0.0e0_realk,b1tmp)
+   call array_reorder_2d(1.0_realk,b1%p%p,nv,no,[2,1],0.0_realk,b1tmp)
 
 
 
@@ -896,10 +896,10 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    ! -----------------------------------------------
    !
    ! sigma1[a;i] <= sigma1[a;i] + Eab[b;a]^T b[b;i]
-   call dgemm('t','n',nv,no,nv,1.0E0_realk,Eab,nv,b1%p%p,nv,1.0E0_realk,sigma1%p%p,nv)
+   call dgemm('t','n',nv,no,nv,1.0_realk,Eab,nv,b1%p%p,nv,1.0_realk,sigma1%p%p,nv)
    !
    ! sigma1[a;i] <= sigma1[a;i] - b[a;j] Eij[i;j]^T
-   call dgemm('n','t',nv,no,no,-1.0E0_realk,b1%p%p,nv,Eij,no,1.0E0_realk,sigma1%p%p,nv)
+   call dgemm('n','t',nv,no,no,-1.0_realk,b1%p%p,nv,Eij,no,1.0_realk,sigma1%p%p,nv)
    call mem_dealloc(Eab)
    call mem_dealloc(Eij)
 
@@ -923,7 +923,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
 
    ! Get interQ for JG part before releasing Bvo integral
    ! interQ[Q] <= Bvo[Q,c,k] b1[c,k]
-   call dgemv('n',nx,nv*no,1.0E0_realk,Bvo,nx,b1%p%p,1,0.0E0_realk,interQ,1)
+   call dgemv('n',nx,nv*no,1.0_realk,Bvo,nx,b1%p%p,1,0.0_realk,interQ,1)
    call mem_dealloc(Bvo)
    call mem_dealloc(Bov)
    call mem_dealloc(Bbar1)
@@ -970,13 +970,13 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    call mem_alloc(w2,nx*no*no,"RI-CC2-LX w2")
    !
    ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0_realk,Yinter,nx,nv,no,[2,1,3],0.0_realk,w1)
    !
    ! w2[Q,~k,i] <= Boo[Q,i,~k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
+   call array_reorder_3d(1.0_realk,Boo,nx,no,no,[1,3,2],0.0_realk,w2)
    !
    ! sigma1[a;i] <= sigma1[a;i] - w1[~a;Q,k] w2[Q,~k,i]
-   call dgemm('n','n',nv,no,nx*no,-1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,sigma1%p%p,nv)
+   call dgemm('n','n',nv,no,nx*no,-1.0_realk,w1,nv,w2,nx*no,1.0_realk,sigma1%p%p,nv)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
    call mem_dealloc(Boo)
@@ -1089,7 +1089,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    call mem_dealloc(interQ)
 
    ! scale RHS to get -2*F_ia
-   call tensor_scale(RHS,-2.0E0_realk)
+   call tensor_scale(RHS,-2.0_realk)
 
 
    ! get Yinter[Q;ci] = sum_dl eta[ci;dl] Bvo[Q;dl]^T
@@ -1104,7 +1104,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
 
    ! Get G contribution to RHS
    ! -------------------------
-   call get_G_term_RHS_gs_mult(nx,nb,no,nv,cv%p%p,xv%p%p,Yinter,RHS,lsit)
+   call get_G_term_RHS_mult(nx,nb,no,nv,cv%p%p,xv%p%p,Yinter,RHS,lsit)
 
 
    ! Get H contribution
@@ -1114,13 +1114,13 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    call mem_alloc(w2,nx*no*no,"ricc2 RHS gs mult w2")
    !
    ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0_realk,Yinter,nx,nv,no,[2,1,3],0.0_realk,w1)
    !
    ! w2[Q,~k,i] <= Boo[Q,i,~k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Boo,nx,no,no,[1,3,2],0.0e0_realk,w2)
+   call array_reorder_3d(1.0_realk,Boo,nx,no,no,[1,3,2],0.0_realk,w2)
    !
-   ! sigma1[a;i] <= sigma1[a;i] + w1[~a;Q,k] w2[Q,~k,i]
-   call dgemm('n','n',nv,no,nx*no,1.0E0_realk,w1,nv,w2,nx*no,1.0E0_realk,RHS%p%p,nv)
+   ! RHS[a;i] <= RHS[a;i] + w1[~a;Q,k] w2[Q,~k,i]
+   call dgemm('n','n',nv,no,nx*no,1.0_realk,w1,nv,w2,nx*no,1.0_realk,RHS%p%p,nv)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
    call mem_dealloc(Boo)
@@ -1172,12 +1172,14 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    real(realk), pointer :: xbv(:,:), ybo(:,:)
    real(realk), pointer :: xbo(:,:), ybv(:,:)
    real(realk), pointer :: Yinter(:,:,:), Cinter(:,:)
-   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:)
+   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:), Boo(:,:,:)
    real(realk), pointer :: Bbar1_vo(:,:,:), Bbar2_vo(:,:,:)
+   real(realk), pointer :: Bbar1_ov(:,:,:), Bbar2_ov(:,:,:)
    real(realk), pointer :: Eab(:,:), Eij(:,:), interQ(:)
-   real(realk), pointer :: r1fock(:,:), dens(:,:)
+   real(realk), pointer :: r1fock(:,:), dens(:,:), tfov(:,:)
+   real(realk), pointer :: w1(:), w2(:), trans(:)
 
-   integer :: nx, aa, ii
+   integer :: nx, aa, ii, trsize
    integer(tensor_standard_int) :: type1
    logical :: bg, local
 
@@ -1237,7 +1239,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
 
    ! get 3 center integrals required to build right doubles vector
    ! -------------------------------------------------------------
-   call get_ricc2_integrals2(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+   call get_ricc2_integrals2(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,Boo,right=.false.)
    call get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
 
 
@@ -1247,13 +1249,12 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call mem_alloc(Cinter,nv,no,"ricc2 RHS ex mult Cinter")
    Cinter = 0.0_realk
 
-   ! tb1tmp[i,a] <= t1[a,i] (reordering)
+   ! tb1tmp[i,a] <= tbar1[a,i] (reordering)
    call mem_alloc(tb1tmp,no,nv,'ricc2 RHS ex mult tb1tmp')
-   call array_reorder_2d(1.0e0_realk,tbar1%p%p,nv,no,[2,1],0.0e0_realk,tb1tmp)
+   call array_reorder_2d(1.0_realk,tbar1%p%p,nv,no,[2,1],0.0_realk,tb1tmp)
 
    call get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job=4,excit=excit,vector=Cinter, &
       & fov=tb1tmp,Bvo=Bvo,Bov=Bov,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,Yinter=Yinter)
-   call mem_dealloc(tb1tmp)
 
 
    ! Get Eab and Eij barred intermediates
@@ -1263,7 +1264,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call mem_alloc(dens,nb,nb,"ricc2 RHS ex mult dens")
 
    ! dens[alpha,beta] = sum_i ybo[alpha,i] co[beta,i]^T
-   call dgemm('n','t',nb,nb,no,1.0E0_realk,ybo,nb,co%p%p,nb,0.0E0_realk,dens,nb)
+   call dgemm('n','t',nb,nb,no,1.0_realk,ybo,nb,co%p%p,nb,0.0_realk,dens,nb)
    call dec_fock_transformation_fortran_array(nb,r1fock,dens,lsit,.false.,.false.)
    call mem_dealloc(dens)
 
@@ -1273,12 +1274,10 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
       & yo%p%p,xv%p%p,ybo,xbv,Eab,Eij,Yinter,Bov)
    call tensor_free(t1fock)
    call mem_dealloc(r1fock)
-   call mem_dealloc(Yinter)
-   call mem_dealloc(Bvo)
    call mem_dealloc(Bbar1_vo)
    call mem_dealloc(Bbar2_vo)
 
-
+   
    ! Get RHS I contributions
    ! -----------------------
    call tensor_zero(RHS)
@@ -1288,25 +1287,88 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    !
    ! r1tmp[i,a] <= r1[a,i] (reordering)
    call mem_alloc(r1tmp,no,nv,'ricc2 RHS ex mult r1tmp')
-   call array_reorder_2d(1.0e0_realk,r1%p%p,nv,no,[2,1],0.0e0_realk,r1tmp)
+   call array_reorder_2d(1.0_realk,r1%p%p,nv,no,[2,1],0.0_realk,r1tmp)
    call tensor_init(rfov,[no,nv])
    call get_x1trans_mo_fock(nx,nb,no,nv,r1tmp,interQ,Bov,rfov%p%p)
    call mem_dealloc(r1tmp)
    call mem_dealloc(interQ)
-   call mem_dealloc(Bov)
-   call tensor_add(RHS,2.0_realk,rfov,a=1.0_realk,order=[2,1])
-   call tensor_free(rfov)
+   !call tensor_add(RHS,2.0_realk,rfov,a=1.0_realk,order=[2,1])
 
 
    ! Get 0 contribution to linear transformed vector
    ! -----------------------------------------------
    ! RHS[a;i] <= RHS[a;i] + Eab[b;a]^T tbar1[b;i]
-   call dgemm('t','n',nv,no,nv,1.0E0_realk,Eab,nv,tbar1%p%p,nv,1.0E0_realk,RHS%p%p,nv)
+   call dgemm('t','n',nv,no,nv,1.0_realk,Eab,nv,tbar1%p%p,nv,1.0_realk,RHS%p%p,nv)
    !
    ! RHS[a;i] <= RHS[a;i] - tbar1[a;j] Eij[i;j]^T
-   call dgemm('n','t',nv,no,no,-1.0E0_realk,tbar1%p%p,nv,Eij,no,1.0E0_realk,RHS%p%p,nv)
+   call dgemm('n','t',nv,no,no,-1.0_realk,tbar1%p%p,nv,Eij,no,1.0_realk,RHS%p%p,nv)
    call mem_dealloc(Eab)
    call mem_dealloc(Eij)
+
+
+   ! Get Yinter from F tensor
+   ! ------------------------
+   ! get integrals needed to calculate F tensor
+   trsize = max(no*no, nv*nv)
+   call mem_alloc(trans,trsize,"ricc2 RHS ex mult trans")
+   call mem_alloc(w1,nx*no*nv,"ricc2 RHS ex mult w1 1")
+   call mem_alloc(w2,nx*no*nx,"ricc2 RHS ex mult w2 1")
+   !
+   ! trans[i,j] = tbar1[a;i]^T r1[a;j]
+   call dgemm('t','n',no,no,nv,1.0_realk,tbar1%p%p,nv,r1%p%p,nv,0.0_realk,trans,no)
+   !
+   ! w1[j,P,a] <= Bov[P,j,a] (reordering)
+   call array_reorder_3d(1.0_realk,Bov,nx,no,nv,[2,1,3],0.0_realk,w1)
+   !
+   ! w2[i;P,a] = trans[i;j] w1[j;P,a]
+   call dgemm('n','n',no,nx*nv,no,1.0_realk,trans,no,w1,no,0.0_realk,w2,no)
+   call mem_dealloc(w1)
+   call mem_alloc(Bbar1_ov,nx,no,nv,"ricc2 RHS ex mult Bbar1_ov")
+   !
+   ! Bbar1_ov[P,i,a] <= -w2[i,P,a] (reordering)
+   call array_reorder_3d(-1.0_realk,w2,no,nx,nv,[2,1,3],0.0_realk,Bbar1_ov)
+   call mem_dealloc(w2)
+   !
+   ! trans[a,b] = tbar1[a,i] r1[b,i]^T
+   call dgemm('n','t',nv,nv,no,1.0_realk,tbar1%p%p,nv,r1%p%p,nv,0.0_realk,trans,nv)
+   call mem_alloc(Bbar2_ov,nx,no,nv,"ricc2 RHS ex mult Bbar2_ov")
+   !
+   ! Bbar2_ov[P,i,a] = -Bov[P,i;b] trans[b;a]^T
+   call dgemm('n','t',nx*no,nv,nv,-1.0_realk,Bov,nx*no,trans,nv,0.0_realk,Bbar2_ov,nx*no)
+   call mem_dealloc(trans)
+   
+   call get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job=5,excit=-excit, &
+      & b1=tb1tmp,fov=rfov%p%p,Bvo=Bvo,Bov=Bov,Bbar1_ov=Bbar1_ov, &
+      & Bbar2_ov=Bbar2_ov,Yinter=Yinter)
+   call mem_dealloc(tb1tmp)
+   call tensor_free(rfov)
+   call mem_dealloc(Bvo)
+   call mem_dealloc(Bov)
+   call mem_dealloc(Bbar1_ov)
+   call mem_dealloc(Bbar2_ov)
+
+   ! Get G term from F tensor
+   ! ------------------------
+   call get_G_term_RHS_mult(nx,nb,no,nv,cv%p%p,xv%p%p,Yinter,RHS,lsit)
+
+   ! Get H term from F tensor
+   ! ------------------------
+   !
+   call mem_alloc(w1,nx*nv*no,"ricc2 RHS ex mult w1 2")
+   call mem_alloc(w2,nx*no*no,"ricc2 RHS ex mult w2 2")
+   !
+   ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
+   call array_reorder_3d(1.0_realk,Yinter,nx,nv,no,[2,1,3],0.0_realk,w1)
+   !
+   ! w2[Q,~k,i] <= Boo[Q,i,~k] (reordering)
+   call array_reorder_3d(1.0_realk,Boo,nx,no,no,[1,3,2],0.0_realk,w2)
+   !
+   ! RHS[a;i] <= RHS[a;i] + w1[~a;Q,k] w2[Q,~k,i]
+   call dgemm('n','n',nv,no,nx*no,1.0_realk,w1,nv,w2,nx*no,1.0_realk,RHS%p%p,nv)
+   call mem_dealloc(Yinter)
+   call mem_dealloc(Boo)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
 
 
    !  ====================== DEBUG ==========================
@@ -1316,7 +1378,6 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
       & xbv,ybo,tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
    !  ====================== DEBUG ==========================
-
 
 
    ! convert RHS back to original basis
@@ -1461,27 +1522,27 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
    call mem_alloc(diplen_ao,nb,nb,3)
    call mem_alloc(diplen_mo,nm,nm,3)
    call mem_alloc(w1,nb*nb)
-   diplen_ao = 0.0e0_realk
-   diplen_mo = 0.0e0_realk
+   diplen_ao = 0.0_realk
+   diplen_mo = 0.0_realk
    call ii_get_integral_full(output,6,lsit%setting,diplen_ao,nb,3,'DIPLEN ')
    do i=1,3
       ! transform to T1-transformed MO basis
       !
       ! oo part
-      call dgemm('t','n',no,nb,nb,1.0E0_realk,Co%p%p,nb,diplen_ao(:,:,i),nb,0.0E0_realk,w1,no)
-      call dgemm('n','n',no,no,nb,1.0E0_realk,w1,no,yo%p%p,nb,0.0E0_realk,diplen_mo(1:no,1:no,i),no)
+      call dgemm('t','n',no,nb,nb,1.0_realk,Co%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,no)
+      call dgemm('n','n',no,no,nb,1.0_realk,w1,no,yo%p%p,nb,0.0_realk,diplen_mo(1:no,1:no,i),no)
       !
       ! ov part
-      call dgemm('t','n',no,nb,nb,1.0E0_realk,Co%p%p,nb,diplen_ao(:,:,i),nb,0.0E0_realk,w1,no)
-      call dgemm('n','n',no,nv,nb,1.0E0_realk,w1,no,Cv%p%p,nb,0.0E0_realk,diplen_mo(1:no,no+1:nm,i),no)
+      call dgemm('t','n',no,nb,nb,1.0_realk,Co%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,no)
+      call dgemm('n','n',no,nv,nb,1.0_realk,w1,no,Cv%p%p,nb,0.0_realk,diplen_mo(1:no,no+1:nm,i),no)
       !
       ! vo part
-      call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv%p%p,nb,diplen_ao(:,:,i),nb,0.0E0_realk,w1,nv)
-      call dgemm('n','n',nv,no,nb,1.0E0_realk,w1,nv,yo%p%p,nb,0.0E0_realk,diplen_mo(no+1:nm,1:no,i),nv)
+      call dgemm('t','n',nv,nb,nb,1.0_realk,xv%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,nv)
+      call dgemm('n','n',nv,no,nb,1.0_realk,w1,nv,yo%p%p,nb,0.0_realk,diplen_mo(no+1:nm,1:no,i),nv)
       !
       ! vv part 
-      call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv%p%p,nb,diplen_ao(:,:,i),nb,0.0E0_realk,w1,nv)
-      call dgemm('n','n',nv,nv,nb,1.0E0_realk,w1,nv,Cv%p%p,nb,0.0E0_realk,diplen_mo(no+1:nm,no+1:nm,i),nv)
+      call dgemm('t','n',nv,nb,nb,1.0_realk,xv%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,nv)
+      call dgemm('n','n',nv,nv,nb,1.0_realk,w1,nv,Cv%p%p,nb,0.0_realk,diplen_mo(no+1:nm,no+1:nm,i),nv)
    end do
    call mem_dealloc(diplen_ao)
    call mem_dealloc(w1)
@@ -1593,7 +1654,7 @@ subroutine dec_get_ricc2_doubles(nb,no,nv,iajb,t2,eocc,evir,Co,Cv,xv,yo,lsit)
    ! Get full T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
    !
    ! w1[a,i;b,j] <= Bvo[Q;a,i]^T Bvo[Q;b,j]
-   call dgemm('t','n',nv*no,nv*no,nx,1.0e0_realk,Bvo,nx,Bvo,nx,0.0e0_realk,w1,nv*no)
+   call dgemm('t','n',nv*no,nv*no,nx,1.0_realk,Bvo,nx,Bvo,nx,0.0_realk,w1,nv*no)
 
 
    ! Get doubles amplitudes
@@ -1618,7 +1679,7 @@ subroutine dec_get_ricc2_doubles(nb,no,nv,iajb,t2,eocc,evir,Co,Cv,xv,yo,lsit)
    ! Get full integral g_iajb = sum_Q B^Q_ia B^Q_jb
    !
    ! w1[i,a;j,b] <= Bov[Q;i,a]^T Bov[Q;j,b]
-   call dgemm('t','n',no*nv,no*nv,nx,1.0e0_realk,Bov,nx,Bov,nx,0.0e0_realk,w1,no*nv)
+   call dgemm('t','n',no*nv,no*nv,nx,1.0_realk,Bov,nx,Bov,nx,0.0_realk,w1,no*nv)
    call mem_dealloc(Bov)
    call mem_dealloc(Bvo)
 
@@ -1734,7 +1795,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
 
    ! t1tmp[i,a] <= t1[a,i] (reordering)
    call mem_alloc(t1tmp,no,nv,"ricc2 normal t1tmp")
-   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
+   call array_reorder_2d(1.0_realk,t1%p%p,nv,no,[2,1],0.0_realk,t1tmp)
    call mem_alloc(r1tmp,no,nv,"ricc2 normal r1tmp")
    call mem_alloc(l1tmp,no,nv,"ricc2 normal l1tmp")
 
@@ -1756,10 +1817,10 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
    freq_loop: do iexc=1,nexc
 
       ! r1tmp[i,a] <= r1[a,i] (reordering)
-      call array_reorder_2d(1.0e0_realk,r1(iexc)%p%p,nv,no,[2,1],0.0e0_realk,r1tmp)
+      call array_reorder_2d(1.0_realk,r1(iexc)%p%p,nv,no,[2,1],0.0_realk,r1tmp)
 
       ! l1tmp[i,a] <= l1[a,i] (reordering)
-      call array_reorder_2d(1.0e0_realk,l1(iexc)%p%p,nv,no,[2,1],0.0e0_realk,l1tmp)
+      call array_reorder_2d(1.0_realk,l1(iexc)%p%p,nv,no,[2,1],0.0_realk,l1tmp)
 
       ! Get b1 transformation matrices
       ! ------------------------------
@@ -1813,11 +1874,11 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
          nrm4 = 0.5_realk*ddot(nv*no*nv*no,r2,1,r2,1)
 
          ! scaling for right vectors to satisfy:  R^T R = 1
-         facr = 1.0e0_realk/( dsqrt(nrm3 + nrm4) ) 
+         facr = 1.0_realk/( dsqrt(nrm3 + nrm4) ) 
          call tensor_scale(r1(iexc), facr)
          r2 = facr*r2
 
-         facl = 1.0e0_realk/( facr*(nrm1 + nrm2) )
+         facl = 1.0_realk/( facr*(nrm1 + nrm2) )
          call tensor_scale(l1(iexc), facl)
          l2 = facl*l2
 
@@ -2276,36 +2337,36 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo,right)
          & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
 
       ! w2[Q;beta,~i] <= w1[Q;beta,alpha] yo[alpha,i]
-      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,yo,nb,0.0E0_realk,w2,nx*bdim)
+      call dgemm('n','n',nx*bdim,no,nb,1.0_realk,w1,nx*bdim,yo,nb,0.0_realk,w2,nx*bdim)
 
       ! w3[Q;beta,i] <= w1[Q;beta,alpha] co[alpha,i]
-      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,co,nb,0.0E0_realk,w3,nx*bdim)
+      call dgemm('n','n',nx*bdim,no,nb,1.0_realk,w1,nx*bdim,co,nb,0.0_realk,w3,nx*bdim)
 
       ! w1[P;beta,~i] <= VPQ[P;Q] w2[Q;beta,~i]
-      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w2,nx,0.0E0_realk,w1,nx)
+      call dgemm('n','n',nx,bdim*no,nx,1.0_realk,VPQ,nx,w2,nx,0.0_realk,w1,nx)
 
       ! w2[P,~i,beta] <= w1[P,beta,~i] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
+      call array_reorder_3d(1.0_realk,w1,nx,bdim,no,[1,3,2],0.0_realk,w2)
       
       if (do_boo) then
          ! Bop[P,~i,~p] <= w2[P,~i,beta] xtrans[beta,~p]
-         call dgemm('n','n',nx*no,nm,bdim,1.0E0_realk,w2,nx*no,xtrans,bdim,1.0E0_realk,Bop,nx*no)
+         call dgemm('n','n',nx*no,nm,bdim,1.0_realk,w2,nx*no,xtrans,bdim,1.0_realk,Bop,nx*no)
       else
          ! w1[P,~i,~a] <= w2[P,~i,beta] xv[beta,~a]
-         call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,xv(bsta,1),nb,0.0E0_realk,w1,nx*no)
+         call dgemm('n','n',nx*no,nv,bdim,1.0_realk,w2,nx*no,xv(bsta,1),nb,0.0_realk,w1,nx*no)
 
          ! Bvo[P,~a,~i] <= w1[P,~i,~a] (reordering)
-         call array_reorder_3d(1.0e0_realk,w1,nx,no,nv,[1,3,2],1.0e0_realk,Bvo)
+         call array_reorder_3d(1.0_realk,w1,nx,no,nv,[1,3,2],1.0_realk,Bvo)
       end if
 
       ! w1[P;beta,i] <= VPQ[P;Q] w3[Q;beta,i]
-      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w3,nx,0.0E0_realk,w1,nx)
+      call dgemm('n','n',nx,bdim*no,nx,1.0_realk,VPQ,nx,w3,nx,0.0_realk,w1,nx)
        
       ! w2[P,i,beta] <= w1[P,beta,i] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
+      call array_reorder_3d(1.0_realk,w1,nx,bdim,no,[1,3,2],0.0_realk,w2)
       !
       ! Bov[P,i,a] <= w2[P,i,beta] cv[beta,a]
-      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,cv(bsta,1),nb,1.0E0_realk,Bov,nx*no)
+      call dgemm('n','n',nx*no,nv,bdim,1.0_realk,w2,nx*no,cv(bsta,1),nb,1.0_realk,Bov,nx*no)
 
    end do batch_beta
 
@@ -2347,14 +2408,14 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo,right)
       else
          ! for left transfo Boo should be in the "correct" order on output
          temp => Bop(:,:,1:no)
-         call array_reorder_3d(1.0e0_realk,temp,nx,no,no,[1,3,2],0.0e0_realk,Boo)
+         call array_reorder_3d(1.0_realk,temp,nx,no,no,[1,3,2],0.0_realk,Boo)
          nullify(temp)
       end if
 
       ! Bvo however should be in the "correct" order on output (always)
       temp => Bop(:,:,no+1:nv)
       call mem_alloc(Bvo,nx,nv,no,"RICC2 int Bvo")
-      call array_reorder_3d(1.0e0_realk,temp,nx,no,nv,[1,3,2],0.0e0_realk,Bvo)
+      call array_reorder_3d(1.0_realk,temp,nx,no,nv,[1,3,2],0.0_realk,Bvo)
 
       nullify(temp)
       call mem_dealloc(Bop)
@@ -2444,22 +2505,22 @@ subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,l
          & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
 
       ! w2[Q;beta,i] <= w1[Q;beta,alpha] yo[alpha,i]
-      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,yo,nb,0.0E0_realk,w2,nx*bdim)
+      call dgemm('n','n',nx*bdim,no,nb,1.0_realk,w1,nx*bdim,yo,nb,0.0_realk,w2,nx*bdim)
 
       ! w3[Q;beta,~i] <= w1[Q;beta,alpha] ybo[alpha,~i]
-      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,ybo,nb,0.0E0_realk,w3,nx*bdim)
+      call dgemm('n','n',nx*bdim,no,nb,1.0_realk,w1,nx*bdim,ybo,nb,0.0_realk,w3,nx*bdim)
 
       ! w1[P;beta,i] <= VPQ[P;Q] w2[Q;beta,i]
-      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w2,nx,0.0E0_realk,w1,nx)
+      call dgemm('n','n',nx,bdim*no,nx,1.0_realk,VPQ,nx,w2,nx,0.0_realk,w1,nx)
 
       ! w2[P,i,beta] <= w1[P,beta,i] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
+      call array_reorder_3d(1.0_realk,w1,nx,bdim,no,[1,3,2],0.0_realk,w2)
       
       ! w1[P,i,~a] <= w2[P,i,beta] xbv[beta,~a]
-      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,xv_bat,bdim,0.0E0_realk,w1,nx*no)
+      call dgemm('n','n',nx*no,nv,bdim,1.0_realk,w2,nx*no,xv_bat,bdim,0.0_realk,w1,nx*no)
 
       ! Bbar1[P,~a,i] += w1[P,i,~a] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,no,nv,[1,3,2],1.0e0_realk,Bbar1)
+      call array_reorder_3d(1.0_realk,w1,nx,no,nv,[1,3,2],1.0_realk,Bbar1)
 
       ! build transformation matrix
       do i=1,nv
@@ -2468,16 +2529,16 @@ subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,l
       end do
 
       ! w1[P;beta,~i] <= VPQ[P;Q] w3[Q;beta,~i]
-      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w3,nx,0.0E0_realk,w1,nx)
+      call dgemm('n','n',nx,bdim*no,nx,1.0_realk,VPQ,nx,w3,nx,0.0_realk,w1,nx)
 
       ! w2[P,~i,beta] <= w1[P,beta,~i] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
+      call array_reorder_3d(1.0_realk,w1,nx,bdim,no,[1,3,2],0.0_realk,w2)
       
       ! w1[P,~i,a] <= w2[P,~i,beta] xv[beta,a]
-      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,xv_bat,bdim,0.0E0_realk,w1,nx*no)
+      call dgemm('n','n',nx*no,nv,bdim,1.0_realk,w2,nx*no,xv_bat,bdim,0.0_realk,w1,nx*no)
 
       ! Bbar2[P,a,~i] += w1[P,~i,a] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,no,nv,[1,3,2],1.0e0_realk,Bbar2)
+      call array_reorder_3d(1.0_realk,w1,nx,no,nv,[1,3,2],1.0_realk,Bbar2)
 
    end do batch_beta
 
@@ -2588,19 +2649,19 @@ subroutine get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,ls
          & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
 
       ! w2[Q;beta,~i] <= w1[Q;beta,alpha] xbo[alpha,~i]
-      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,xbo,nb,0.0E0_realk,w2,nx*bdim)
+      call dgemm('n','n',nx*bdim,no,nb,1.0_realk,w1,nx*bdim,xbo,nb,0.0_realk,w2,nx*bdim)
 
       ! w3[Q;beta,i] <= w1[Q;beta,alpha] co[alpha,i]
-      call dgemm('n','n',nx*bdim,no,nb,1.0E0_realk,w1,nx*bdim,co,nb,0.0E0_realk,w3,nx*bdim)
+      call dgemm('n','n',nx*bdim,no,nb,1.0_realk,w1,nx*bdim,co,nb,0.0_realk,w3,nx*bdim)
 
       ! w1[P;beta,~i] <= VPQ[P;Q] w2[Q;beta,~i]
-      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w2,nx,0.0E0_realk,w1,nx)
+      call dgemm('n','n',nx,bdim*no,nx,1.0_realk,VPQ,nx,w2,nx,0.0_realk,w1,nx)
 
       ! w2[P,~i,beta] <= w1[P,beta,~i] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
+      call array_reorder_3d(1.0_realk,w1,nx,bdim,no,[1,3,2],0.0_realk,w2)
       
       ! Bbar1[P,i~,a] <= w2[P,~i,beta] cv[beta,a]
-      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,yv_bat,bdim,1.0E0_realk,Bbar1,nx*no)
+      call dgemm('n','n',nx*no,nv,bdim,1.0_realk,w2,nx*no,yv_bat,bdim,1.0_realk,Bbar1,nx*no)
 
       ! build transformation matrix
       do i=1,nv
@@ -2609,13 +2670,13 @@ subroutine get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,ls
       end do
 
       ! w1[P;beta,i] <= VPQ[P;Q] w3[Q;beta,i]
-      call dgemm('n','n',nx,bdim*no,nx,1.0E0_realk,VPQ,nx,w3,nx,0.0E0_realk,w1,nx)
+      call dgemm('n','n',nx,bdim*no,nx,1.0_realk,VPQ,nx,w3,nx,0.0_realk,w1,nx)
 
       ! w2[P,i,beta] <= w1[P,beta,i] (reordering)
-      call array_reorder_3d(1.0e0_realk,w1,nx,bdim,no,[1,3,2],0.0e0_realk,w2)
+      call array_reorder_3d(1.0_realk,w1,nx,bdim,no,[1,3,2],0.0_realk,w2)
       
       ! Bbar2[P,i,~a] <= w2[P,i,beta] ybv[beta,~a]
-      call dgemm('n','n',nx*no,nv,bdim,1.0E0_realk,w2,nx*no,yv_bat,bdim,1.0E0_realk,Bbar2,nx*no)
+      call dgemm('n','n',nx*no,nv,bdim,1.0_realk,w2,nx*no,yv_bat,bdim,1.0_realk,Bbar2,nx*no)
 
    end do batch_beta
 
@@ -2795,10 +2856,10 @@ subroutine get_b1_transformation_matrices_right(nb,no,nv,b1,Co,Cv,xbv,ybo)
    real(realk), intent(out) :: xbv(nb,nv), ybo(nb,no)
 
    ! xbv[alpha;a] <= - Co[alpha;i] b1[a;i]^T
-   call dgemm('n','t',nb,nv,no,-1.0E0_realk,Co,nb,b1%p%p,nv,0.0E0_realk,xbv,nb)
+   call dgemm('n','t',nb,nv,no,-1.0_realk,Co,nb,b1%p%p,nv,0.0_realk,xbv,nb)
 
    ! ybo[alpha;i] <=   Cv[alpha;a] b1[a;i]
-   call dgemm('n','n',nb,no,nv,1.0E0_realk,Cv,nb,b1%p%p,nv,0.0E0_realk,ybo,nb)
+   call dgemm('n','n',nb,no,nv,1.0_realk,Cv,nb,b1%p%p,nv,0.0_realk,ybo,nb)
 
 end subroutine get_b1_transformation_matrices_right
 
@@ -2823,10 +2884,10 @@ subroutine get_b1_transformation_matrices_left(nb,no,nv,b1,xv,yo,xbo,ybv)
    real(realk), intent(out) :: xbo(nb,no), ybv(nb,nv)
 
    ! xbo[alpha;i] <= xv[alpha;a] b1[a;i]
-   call dgemm('n','n',nb,no,nv,1.0E0_realk,xv,nb,b1%p%p,nv,0.0E0_realk,xbo,nb)
+   call dgemm('n','n',nb,no,nv,1.0_realk,xv,nb,b1%p%p,nv,0.0_realk,xbo,nb)
 
    ! ybv[alpha;a] <= - yo[alpha;i] b1[a;i]^T
-   call dgemm('n','t',nb,nv,no,-1.0E0_realk,yo,nb,b1%p%p,nv,0.0E0_realk,ybv,nb)
+   call dgemm('n','t',nb,nv,no,-1.0_realk,yo,nb,b1%p%p,nv,0.0_realk,ybv,nb)
 
 end subroutine get_b1_transformation_matrices_left
 
@@ -2871,39 +2932,39 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,Eab,Eij,Yinter,Bov
    ! ------------------------------------
    !
    ! w1[alpha;b] <= t1fock[alpha;beta] Cv[beta;b]
-   call dgemm('n','n',nb,nv,nb,1.0E0_realk,t1fock%p%p,nb,Cv,nb,0.0E0_realk,w1,nb)
+   call dgemm('n','n',nb,nv,nb,1.0_realk,t1fock%p%p,nb,Cv,nb,0.0_realk,w1,nb)
    !
    ! Eab[a;b] <= xv[alpha;a]^T w1[alpha;b]
-   call dgemm('t','n',nv,nv,nb,1.0E0_realk,xv,nb,w1,nb,0.0E0_realk,Eab,nv)
+   call dgemm('t','n',nv,nv,nb,1.0_realk,xv,nb,w1,nb,0.0_realk,Eab,nv)
 
 
    ! Get rest of Eab contributions
    ! -----------------------------
    !
    ! w1[a,Q,k] <= Y[Q,a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0_realk,Yinter,nx,nv,no,[2,1,3],0.0_realk,w1)
    !
    ! Eab[a;b] <= Eab[a;b] - w1[a;Q,k] B[Q,k;b]
-   call dgemm('n','n',nv,nv,nx*no,-1.0E0_realk,w1,nv,Bov,nx*no,1.0E0_realk,Eab,nv)
+   call dgemm('n','n',nv,nv,nx*no,-1.0_realk,w1,nv,Bov,nx*no,1.0_realk,Eab,nv)
 
    ! Get T1-transformed fock matrix ~F_ij
    ! ------------------------------------
    !
    ! w1[alpha;j] <= t1fock[alpha;beta] yo[beta;j]
-   call dgemm('n','n',nb,no,nb,1.0E0_realk,t1fock%p%p,nb,yo,nb,0.0E0_realk,w1,nb)
+   call dgemm('n','n',nb,no,nb,1.0_realk,t1fock%p%p,nb,yo,nb,0.0_realk,w1,nb)
    !
    ! Eij[i;j] <= Co[alpha;i]^T w1[alpha;j]
-   call dgemm('t','n',no,no,nb,1.0E0_realk,Co,nb,w1,nb,0.0E0_realk,Eij,no)
+   call dgemm('t','n',no,no,nb,1.0_realk,Co,nb,w1,nb,0.0_realk,Eij,no)
 
 
    ! Get rest of Eij contributions
    ! -----------------------------
    !
    ! w1[j,Q,c] <= B[Q,j,c] (reordering)
-   call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0_realk,Bov,nx,no,nv,[2,1,3],0.0_realk,w1)
    !
    ! Eij[i;j] <= Eij[i;j] + Y[Q,c;i]^T w1[j;Q,c]^T
-   call dgemm('t','t',no,no,nx*nv,1.0E0_realk,Yinter,nx*nv,w1,no,1.0E0_realk,Eij,no)
+   call dgemm('t','t',no,no,nx*nv,1.0_realk,Yinter,nx*nv,w1,no,1.0_realk,Eij,no)
 
    call mem_dealloc(w1)
 
@@ -2946,45 +3007,45 @@ subroutine get_Ebar_intermediates(nx,nb,no,nv,t1fock,r1fock,co,cv,yo,xv,ybo,xbv,
    ! ------------------------------------
    !
    ! w1[a,beta] = sum_alpha xbv[alpha,a]^T t1fock[alpha,beta]
-   call dgemm('t','n',nv,nb,nb,1.0E0_realk,xbv,nb,t1fock,nb,0.0E0_realk,w1,nv)
+   call dgemm('t','n',nv,nb,nb,1.0_realk,xbv,nb,t1fock,nb,0.0_realk,w1,nv)
    !
    ! w1[a,beta] += sum_alpha xv[alpha,a]^T r1fock[alpha,beta]
-   call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv,nb,r1fock,nb,1.0E0_realk,w1,nv)
+   call dgemm('t','n',nv,nb,nb,1.0_realk,xv,nb,r1fock,nb,1.0_realk,w1,nv)
    !
    ! Eab[a;b] = sum_beta w1[a,beta] cv[beta,b]
-   call dgemm('n','n',nv,nv,nb,1.0E0_realk,w1,nv,cv,nb,0.0E0_realk,Eab,nv)
+   call dgemm('n','n',nv,nv,nb,1.0_realk,w1,nv,cv,nb,0.0_realk,Eab,nv)
 
 
    ! Get rest of Eab contributions
    ! -----------------------------
    !
    ! w1[a,Q,k] <= Y[Q,a,k] (reordering)
-   call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0_realk,Yinter,nx,nv,no,[2,1,3],0.0_realk,w1)
    !
    ! Eab[a;b] <= Eab[a;b] - w1[a;Q,k] B[Q,k;b]
-   call dgemm('n','n',nv,nv,nx*no,-1.0E0_realk,w1,nv,Bov,nx*no,1.0E0_realk,Eab,nv)
+   call dgemm('n','n',nv,nv,nx*no,-1.0_realk,w1,nv,Bov,nx*no,1.0_realk,Eab,nv)
 
    ! Get transformed fock matrix ~F_ij
    ! ------------------------------------
    !
    ! w1[alpha,j] = sum_beta t1fock[alpha,beta] ybo[beta,j]
-   call dgemm('n','n',nb,no,nb,1.0E0_realk,t1fock,nb,ybo,nb,0.0E0_realk,w1,nb)
+   call dgemm('n','n',nb,no,nb,1.0_realk,t1fock,nb,ybo,nb,0.0_realk,w1,nb)
    !
    ! w1[alpha,j] += sum_beta r1fock[alpha,beta] yo[beta,j]
-   call dgemm('n','n',nb,no,nb,1.0E0_realk,r1fock,nb,yo,nb,1.0E0_realk,w1,nb)
+   call dgemm('n','n',nb,no,nb,1.0_realk,r1fock,nb,yo,nb,1.0_realk,w1,nb)
    !
    ! Eab[i;j] = sum_alpha co[alpha,i]^T w1[alpha,j] 
-   call dgemm('t','n',no,no,nb,1.0E0_realk,co,nb,w1,nb,0.0E0_realk,Eij,no)
+   call dgemm('t','n',no,no,nb,1.0_realk,co,nb,w1,nb,0.0_realk,Eij,no)
 
 
    ! Get rest of Eij contributions
    ! -----------------------------
    !
    ! w1[i,Q,c] <= B[Q,i,c] (reordering)
-   call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[2,1,3],0.0e0_realk,w1)
+   call array_reorder_3d(1.0_realk,Bov,nx,no,nv,[2,1,3],0.0_realk,w1)
    !
    ! Eij[i;j] <= sum_{Q,c} w1[i;Q,c] Y[Q,c;j]
-   call dgemm('n','n',no,no,nx*nv,1.0E0_realk,w1,no,Yinter,nx*nv,1.0E0_realk,Eij,no)
+   call dgemm('n','n',no,no,nx*nv,1.0_realk,w1,no,Yinter,nx*nv,1.0_realk,Eij,no)
 
    call mem_dealloc(w1)
 
@@ -3025,7 +3086,7 @@ subroutine get_x1trans_mo_fock(nx,nb,no,nv,x1,interQ,Bov,fov)
    ! ---------------------------------------------
    !
    ! interQ[Q] <= Bov[Q,k,c] t[k,c]
-   call dgemv('n',nx,no*nv,1.0E0_realk,Bov,nx,x1,1,0.0E0_realk,interQ,1)
+   call dgemv('n',nx,no*nv,1.0_realk,Bov,nx,x1,1,0.0_realk,interQ,1)
 
 
    ! Get x1-transformed MO fock matrix F_ia
@@ -3035,13 +3096,13 @@ subroutine get_x1trans_mo_fock(nx,nb,no,nv,x1,interQ,Bov,fov)
    call mem_alloc(w2,nx*no*no,"x1trans_mo_fock w2")
    !
    ! w1[Q,i;j] <=  Bov[Q,i;b] x1[j;b]^T
-   call dgemm('n','t',nx*no,no,nv,1.0e0_realk,Bov,nx*no,x1,no,0.0e0_realk,w1,nx*no)
+   call dgemm('n','t',nx*no,no,nv,1.0_realk,Bov,nx*no,x1,no,0.0_realk,w1,nx*no)
    !
    ! w2[i,Q,j] <= w1[Q,i,j] (reordering)
-   call array_reorder_3d(1.0e0_realk,w1,nx,no,no,[2,1,3],0.0e0_realk,w2)
+   call array_reorder_3d(1.0_realk,w1,nx,no,no,[2,1,3],0.0_realk,w2)
    !
    ! fov[i,a] <= w2[i;Q,j] Bov[Q,j;a]
-   call dgemm('n','n',no,nv,nx*no,1.0e0_realk,w2,no,Bov,nx*no,0.0e0_realk,fov,no)
+   call dgemm('n','n',no,nv,nx*no,1.0_realk,w2,no,Bov,nx*no,0.0_realk,fov,no)
    !
    ! fov[i,a] <= 2 Bov[Q;i,a]^T interQ[Q] - fov[i,a]
    call dgemv('t',nx,no*nv,coul,Bov,nx,interQ,1,exch,fov,1)
@@ -3085,29 +3146,29 @@ subroutine get_sigmaI_left(nx,nb,no,nv,Cinter,interQ,Bov,sigma1)
    ! ---------------------------------------------
    !
    ! w1[k,c] <= Cinter[c,k]
-   call array_reorder_2d(1.0e0_realk,Cinter,nv,no,[2,1],0.0e0_realk,w1)
+   call array_reorder_2d(1.0_realk,Cinter,nv,no,[2,1],0.0_realk,w1)
    !
    ! interQ[Q] <= Bov[Q,k,c] w1[k,c]
-   call dgemv('n',nx,no*nv,1.0E0_realk,Bov,nx,w1,1,0.0E0_realk,interQ,1)
+   call dgemv('n',nx,no*nv,1.0_realk,Bov,nx,w1,1,0.0_realk,interQ,1)
 
 
    ! Get linear-transformed contribution (Fock like)
    ! -----------------------------------------------
    !
    ! w1[Q,i;j] <=  Bov[Q,i;b] C[b;j]
-   call dgemm('n','n',nx*no,no,nv,1.0e0_realk,Bov,nx*no,Cinter,nv,0.0e0_realk,w1,nx*no)
+   call dgemm('n','n',nx*no,no,nv,1.0_realk,Bov,nx*no,Cinter,nv,0.0_realk,w1,nx*no)
    !
    ! w2[Q,j,i] <= w1[Q,i,j] (reordering)
-   call array_reorder_3d(1.0e0_realk,w1,nx,no,no,[1,3,2],0.0e0_realk,w2)
+   call array_reorder_3d(1.0_realk,w1,nx,no,no,[1,3,2],0.0_realk,w2)
    !
    ! sigma1[a,i] <= Bov[Q,j;a]^T w2[Q,j;i]
-   call dgemm('t','n',nv,no,nx*no,1.0e0_realk,Bov,nx*no,w2,nx*no,0.0e0_realk,sigma1%p%p,nv)
+   call dgemm('t','n',nv,no,nx*no,1.0_realk,Bov,nx*no,w2,nx*no,0.0_realk,sigma1%p%p,nv)
    !
    ! w1[a,i,Q] <= Bov[Q,i,a] (reordering)
-   call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[3,2,1],0.0e0_realk,w1)
+   call array_reorder_3d(1.0_realk,Bov,nx,no,nv,[3,2,1],0.0_realk,w1)
    !
    ! sigma1[a,i] <= 2 w1[a,i;Q] interQ[Q] - sigma1[a,i]
-   call dgemv('n',nv*no,nx,2.0E0_realk,w1,nv*no,interQ,1,-1.0E0_realk,sigma1%p%p,1)
+   call dgemv('n',nv*no,nx,2.0_realk,w1,nv*no,interQ,1,-1.0_realk,sigma1%p%p,1)
 
    call mem_dealloc(w1)
    call mem_dealloc(w2)
@@ -3215,7 +3276,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, 
    nbat=(no-1)/bdim + 1 ! number of batches
    bd = bdim ! batch dimension
    bsta = 1  ! starting index in full space
-   if (job==2) ecorr = 0.0e0_realk
+   if (job==2) ecorr = 0.0_realk
    BatchI: do ibat=1,nbat
 
       if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimenstion of last batch
@@ -3232,14 +3293,14 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, 
          select case(job)
          case(1,2,4)
             ! w1[b,j,P] <= Bov[P,j,b] (reordering)
-            call array_reorder_3d(1.0e0_realk,Bov,nx,no,nv,[3,2,1],0.0e0_realk,w1)
+            call array_reorder_3d(1.0_realk,Bov,nx,no,nv,[3,2,1],0.0_realk,w1)
          case(5,6)
             ! w1[b,j,P] <= Bvo[P,b,j] (reordering)
-            call array_reorder_3d(1.0e0_realk,Bvo,nx,nv,no,[2,3,1],0.0e0_realk,w1)
+            call array_reorder_3d(1.0_realk,Bvo,nx,nv,no,[2,3,1],0.0_realk,w1)
          end select
 
          ! Yinter[P;a,I] <= w1[b,j;P]^T w2[a,I:b,j]^T
-         call dgemm('t','t',nx,nv*bd,nv*no,1.0E0_realk,w1,nv*no,w2,nv*bd,0.0E0_realk,Yinter(1,1,bsta),nx)
+         call dgemm('t','t',nx,nv*bd,nv*no,1.0_realk,w1,nv*no,w2,nv*bd,0.0_realk,Yinter(1,1,bsta),nx)
       end if
 
 
@@ -3248,10 +3309,10 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, 
       ! ------------------------------------
       if (do_Icont) then
          ! w1[b,j] <= fov[j,b] (reordering)
-         call array_reorder_2d(1.0e0_realk,fov,no,nv,[2,1],0.0e0_realk,w1)
+         call array_reorder_2d(1.0_realk,fov,no,nv,[2,1],0.0_realk,w1)
 
          ! vector[a,I] <= vector[a,I] + w2[a,I;b,j] w1[b,j]
-         call dgemv('n',nv*bd,nv*no,1.0E0_realk,w2,nv*bd,w1,1,1.0E0_realk,vector(1,bsta),1)
+         call dgemv('n',nv*bd,nv*no,1.0_realk,w2,nv*bd,w1,1,1.0_realk,vector(1,bsta),1)
       end if
 
       bsta = bsta + bd ! starting index for next iteration
@@ -3329,50 +3390,50 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
    integer :: funit
    logical :: master, do_twocme
 
-   ec1 = 0.0E0_realk
-   ec2 = 0.0E0_realk
-   exc = 0.0E0_realk
+   ec1 = 0.0_realk
+   ec2 = 0.0_realk
+   exc = 0.0_realk
    if (present(excit)) exc = excit
 
    select case (job)
    case(1,2,3)
       ! Get T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
       ! w1[a,I;b,j] <= Bvo[Q;a,I]^T Bvo[Q;b,j]
-      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(1,1,bsta),nx,Bvo,nx,0.0e0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bvo(1,1,bsta),nx,Bvo,nx,0.0_realk,w1,nv*bd)
 
    case(4)
       ! Calculate B1-transformed integrals for B2 vector (right-transfo)
       ! w1[a,I;b,j]
-      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bbar1_vo(1,1,bsta),nx,Bvo,nx,0.0e0_realk,w1,nv*bd)
-      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bbar2_vo(1,1,bsta),nx,Bvo,nx,1.0e0_realk,w1,nv*bd)
-      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(1,1,bsta),nx,Bbar1_vo,nx,1.0e0_realk,w1,nv*bd)
-      call dgemm('t','n',nv*bd,nv*no,nx,1.0e0_realk,Bvo(1,1,bsta),nx,Bbar2_vo,nx,1.0e0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bbar1_vo(1,1,bsta),nx,Bvo,nx,0.0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bbar2_vo(1,1,bsta),nx,Bvo,nx,1.0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bvo(1,1,bsta),nx,Bbar1_vo,nx,1.0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bvo(1,1,bsta),nx,Bbar2_vo,nx,1.0_realk,w1,nv*bd)
 
    case(5)
       ! Calculate B1-transformed integrals for B2 vector (left-transfo)
       ! w1[a,I;j,b]
       temp => Bbar1_ov(:,bsta:bsta+bd-1,:)
-      call array_reorder_3d(1.0e0_realk,temp,nx,bd,nv,[1,3,2],0.0e0_realk,w2)
-      call dgemm('t','n',nv*bd,no*nv,nx,1.0e0_realk,w2,nx,Bov,nx,0.0e0_realk,w1,nv*bd)
+      call array_reorder_3d(1.0_realk,temp,nx,bd,nv,[1,3,2],0.0_realk,w2)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0_realk,w2,nx,Bov,nx,0.0_realk,w1,nv*bd)
       nullify(temp)
       temp => Bbar2_ov(:,bsta:bsta+bd-1,:)
-      call array_reorder_3d(1.0e0_realk,temp,nx,bd,nv,[1,3,2],0.0e0_realk,w2)
-      call dgemm('t','n',nv*bd,no*nv,nx,1.0e0_realk,w2,nx,Bov,nx,1.0e0_realk,w1,nv*bd)
+      call array_reorder_3d(1.0_realk,temp,nx,bd,nv,[1,3,2],0.0_realk,w2)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0_realk,w2,nx,Bov,nx,1.0_realk,w1,nv*bd)
       nullify(temp)
 
       temp => Bov(:,bsta:bsta+bd-1,:)
-      call array_reorder_3d(1.0e0_realk,temp,nx,bd,nv,[1,3,2],0.0e0_realk,w2)
-      call dgemm('t','n',nv*bd,no*nv,nx,1.0e0_realk,w2,nx,Bbar1_ov,nx,1.0e0_realk,w1,nv*bd)
-      call dgemm('t','n',nv*bd,no*nv,nx,1.0e0_realk,w2,nx,Bbar2_ov,nx,1.0e0_realk,w1,nv*bd)
+      call array_reorder_3d(1.0_realk,temp,nx,bd,nv,[1,3,2],0.0_realk,w2)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0_realk,w2,nx,Bbar1_ov,nx,1.0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0_realk,w2,nx,Bbar2_ov,nx,1.0_realk,w1,nv*bd)
       nullify(temp)
 
    case(6)
       ! Get integral g_iajb = sum_Q B^Q_ia B^Q_jb for ground state multipliers
       !
       temp => Bov(:,bsta:bsta+bd-1,:)
-      call array_reorder_3d(1.0e0_realk,temp,nx,bd,nv,[1,3,2],0.0e0_realk,w2)
+      call array_reorder_3d(1.0_realk,temp,nx,bd,nv,[1,3,2],0.0_realk,w2)
       ! w1[a,I;j,b] <= Bov[Q;a,I]^T Bov[Q;j,b]
-      call dgemm('t','n',nv*bd,no*nv,nx,1.0e0_realk,w2,nx,Bov,nx,0.0e0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0_realk,w2,nx,Bov,nx,0.0_realk,w1,nv*bd)
 
    case default
       call lsquit("get_batched_doubles_amplitudes: wrong job input",DECinfo%output)
@@ -3382,9 +3443,9 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
    if (job==2) then
       call mem_alloc(w3,int(bd*nv*no*nv,kind=long),"RICC2 doubles w3")
       temp => Bov(:,bsta:bsta+bd-1,:)
-      call array_reorder_3d(1.0e0_realk,temp,nx,bd,nv,[1,3,2],0.0e0_realk,w2)
+      call array_reorder_3d(1.0_realk,temp,nx,bd,nv,[1,3,2],0.0_realk,w2)
       ! w3[a,I;j,b] <= w2[Q;a,I]^T Bov[Q;j,b]
-      call dgemm('t','n',nv*bd,no*nv,nx,1.0e0_realk,w2,nx,Bov,nx,0.0e0_realk,w3,nv*bd)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0_realk,w2,nx,Bov,nx,0.0_realk,w3,nv*bd)
    end if
 
 
@@ -3399,8 +3460,8 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
    !$OMP PARALLEL DEFAULT(NONE) PRIVATE(i,a,j,b,ii,jj,kk,div,pos1,extra,factor) &
    !$OMP SHARED(no,nv,bd,bsta,job,b1,fov,eocc,evir,exc,do_twocme,w1,w2,w3,t1) &
    !$OMP REDUCTION(+:ec1,ec2)
-   extra = 0.0e0_realk
-   factor = 1.0e0_realk
+   extra = 0.0_realk
+   factor = 1.0_realk
    !$OMP DO COLLAPSE(3)
    do j=1,no
       do b=1,nv
@@ -3418,13 +3479,13 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
                   jj = b + (i-1)*nv + (a-1)*nv*bd + (j-1)*nv*bd*nv
 
                case(5)
-                  extra = 2.0E0_realk*b1(pos1,a)*fov(j,b) - b1(pos1,b)*fov(j,a) &
-                     & + 2.0E0_realk*b1(j,b)*fov(pos1,a) - b1(j,a)*fov(pos1,b)
+                  extra = 2.0_realk*b1(pos1,a)*fov(j,b) - b1(pos1,b)*fov(j,a) &
+                     & + 2.0_realk*b1(j,b)*fov(pos1,a) - b1(j,a)*fov(pos1,b)
                   ii = a + (i-1)*nv + (j-1)*bd*nv + (b-1)*bd*nv*no
                   jj = b + (i-1)*nv + (j-1)*bd*nv + (a-1)*bd*nv*no
 
                case(6)
-                  factor = 2.0e0_realk
+                  factor = 2.0_realk
                   ii = a + (i-1)*nv + (j-1)*bd*nv + (b-1)*bd*nv*no
                   jj = b + (i-1)*nv + (j-1)*bd*nv + (a-1)*bd*nv*no
 
@@ -3437,11 +3498,11 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
                ! Main doubles vector
                ! -------------------
                if (do_twocme) then
-                  w2(kk) = factor*(2.0E0_realk*w1(ii) - w1(jj) + extra)/div
+                  w2(kk) = factor*(2.0_realk*w1(ii) - w1(jj) + extra)/div
                else
                   ! scale diagonal
                   !if ((i==j).and.(a==b).and.(job==4)) then
-                  !   w2(kk) = 0.5e0_realk*factor*(w1(ii) + extra)/div
+                  !   w2(kk) = 0.5_realk*factor*(w1(ii) + extra)/div
                   !else
                      w2(kk) = factor*(w1(ii) + extra)/div
                   !end if
@@ -3452,7 +3513,7 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
                ! -----------------------------------
                if (job==2) then
                   pos1 = a + (i-1)*nv + (j-1)*bd*nv + (b-1)*bd*nv*no
-                  ec1 = ec1 + (2.0E0_realk*t1(i+bsta-1,a)*t1(j,b) - t1(i+bsta-1,b)*t1(j,a))*w3(pos1)
+                  ec1 = ec1 + (2.0_realk*t1(i+bsta-1,a)*t1(j,b) - t1(i+bsta-1,b)*t1(j,a))*w3(pos1)
                   ec2 = ec2 + w2(kk)*w3(pos1)
                end if
 
@@ -3560,42 +3621,42 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
          & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
 
       ! transform last index to virtual MO
-      call dgemm('n','n',nx*bdim,nv,nb,1.0E0_realk,w1,nx*bdim,xv,nb,0.0E0_realk,w2,nx*bdim)
+      call dgemm('n','n',nx*bdim,nv,nb,1.0_realk,w1,nx*bdim,xv,nb,0.0_realk,w2,nx*bdim)
 
       ! contract with (P|Q)^(-1/2) 
-      call dgemm('n','n',nx,bdim*nv,nx,1.0E0_realk,VPQ,nx,w2,nx,0.0E0_realk,Bxa,nx)
+      call dgemm('n','n',nx,bdim*nv,nx,1.0_realk,VPQ,nx,w2,nx,0.0_realk,Bxa,nx)
 
       
       ! Get Lamda[Q,beta,i] intermediate to contract with Bxa[Q,beta,~a]
       ! ----------------------------------------------------------------
       ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
-      call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[1,3,2],0.0e0_realk,w1)
+      call array_reorder_3d(1.0_realk,Yinter,nx,nv,no,[1,3,2],0.0_realk,w1)
       !
       ! w2[Q,i;beta] <= w1[Q,i;a] Cv[beta;a]^T
-      call dgemm('n','t',nx*no,bdim,nv,1.0E0_realk,w1,nx*no,Cv(bsta,1),nb,0.0E0_realk,w2,nx*no)
+      call dgemm('n','t',nx*no,bdim,nv,1.0_realk,w1,nx*no,Cv(bsta,1),nb,0.0_realk,w2,nx*no)
       !
       ! w1[i,beta] <= yo[beta,i] (reordering)  !! here beta is full
-      call array_reorder_2d(1.0e0_realk,yo,nb,no,[2,1],0.0e0_realk,w1)
+      call array_reorder_2d(1.0_realk,yo,nb,no,[2,1],0.0_realk,w1)
       !
       ! w2[Q;i,beta] <= w2[Q,i,beta] + 2 interQ[Q;1] w1[1;i,beta]
       pos = (bsta-1)*no + 1
-      call dgemm('n','n',nx,no*bdim,1,2.0E0_realk,interQ,nx,w1(pos),1,1.0E0_realk,w2,nx)
+      call dgemm('n','n',nx,no*bdim,1,2.0_realk,interQ,nx,w1(pos),1,1.0_realk,w2,nx)
       !
       ! w1[Q,i;c] <= Boo[Q,~i;k] t1[k;c] (right-transfor)
       ! w1[Q,i;c] <= Boo[Q,i;~k] t1[k;c] (left-transfor)
-      call dgemm('n','n',nx*no,nv,no,1.0E0_realk,Boo,nx*no,x1,no,0.0E0_realk,w1,nx*no)
+      call dgemm('n','n',nx*no,nv,no,1.0_realk,Boo,nx*no,x1,no,0.0_realk,w1,nx*no)
       !
       ! w2[Q,i;beta] <= w2[Q,i;beta] - w1[Q,i;c] Cv[beta;c]^T 
-      call dgemm('n','t',nx*no,bdim,nv,-1.0E0_realk,w1,nx*no,Cv(bsta,1),nb,1.0E0_realk,w2,nx*no)
+      call dgemm('n','t',nx*no,bdim,nv,-1.0_realk,w1,nx*no,Cv(bsta,1),nb,1.0_realk,w2,nx*no)
       !
       ! w1[Q,beta,i] <= w2[Q,i,beta] (reordering)
-      call array_reorder_3d(1.0e0_realk,w2,nx,no,bdim,[1,3,2],0.0e0_realk,w1)
+      call array_reorder_3d(1.0_realk,w2,nx,no,bdim,[1,3,2],0.0_realk,w1)
 
 
       ! Get JG contribution to singles vector
       ! -------------------------------------
       ! vector[a;i] <= vector[a;i] + Bxa[Q,beta;a]^T w1[Q,beta;i]
-      call dgemm('t','n',nv,no,nx*bdim,1.0E0_realk,Bxa,nx*bdim,w1,nx*bdim,1.0E0_realk,vector%p%p,nv)
+      call dgemm('t','n',nv,no,nx*bdim,1.0_realk,Bxa,nx*bdim,w1,nx*bdim,1.0_realk,vector%p%p,nv)
 
    end do batch_beta
 
@@ -3625,10 +3686,10 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
 end subroutine get_J_and_G_contributions
 
 
-!> \brief  Calculate G-like contribution to RI-CC2 RHS for ground state multipliers
+!> \brief  Calculate G-like contribution to RI-CC2 RHS for multipliers
 !> \author Pablo Baudin
 !> \date   Nov. 2015
-subroutine get_G_term_RHS_gs_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit)
+subroutine get_G_term_RHS_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit)
 
    implicit none
 
@@ -3701,28 +3762,28 @@ subroutine get_G_term_RHS_gs_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit)
          & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
 
       ! transform last index to virtual MO
-      call dgemm('n','n',nx*bdim,nv,nb,1.0E0_realk,w1,nx*bdim,cv,nb,0.0E0_realk,w2,nx*bdim)
+      call dgemm('n','n',nx*bdim,nv,nb,1.0_realk,w1,nx*bdim,cv,nb,0.0_realk,w2,nx*bdim)
 
       ! contract with (P|Q)^(-1/2) 
-      call dgemm('n','n',nx,bdim*nv,nx,1.0E0_realk,VPQ,nx,w2,nx,0.0E0_realk,Bxa,nx)
+      call dgemm('n','n',nx,bdim*nv,nx,1.0_realk,VPQ,nx,w2,nx,0.0_realk,Bxa,nx)
 
       
       ! Get Lamda[Q,beta,i] intermediate to contract with Bxa[Q,beta,~a]
       ! ----------------------------------------------------------------
       ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
-      call array_reorder_3d(1.0e0_realk,Yinter,nx,nv,no,[1,3,2],0.0e0_realk,w1)
+      call array_reorder_3d(1.0_realk,Yinter,nx,nv,no,[1,3,2],0.0_realk,w1)
       !
       ! w2[Q,i;beta] <= w1[Q,i;a] xv[beta;a]^T
-      call dgemm('n','t',nx*no,bdim,nv,1.0E0_realk,w1,nx*no,xv(bsta,1),nb,0.0E0_realk,w2,nx*no)
+      call dgemm('n','t',nx*no,bdim,nv,1.0_realk,w1,nx*no,xv(bsta,1),nb,0.0_realk,w2,nx*no)
       !
       ! w1[Q,beta,i] <= w2[Q,i,beta] (reordering)
-      call array_reorder_3d(1.0e0_realk,w2,nx,no,bdim,[1,3,2],0.0e0_realk,w1)
+      call array_reorder_3d(1.0_realk,w2,nx,no,bdim,[1,3,2],0.0_realk,w1)
 
 
       ! Get G contribution to RHS
       ! -------------------------
       ! vector[a;i] <= vector[a;i] - Bxa[Q,beta;a]^T w1[Q,beta;i]
-      call dgemm('t','n',nv,no,nx*bdim,-1.0E0_realk,Bxa,nx*bdim,w1,nx*bdim,1.0E0_realk,vector%p%p,nv)
+      call dgemm('t','n',nv,no,nx*bdim,-1.0_realk,Bxa,nx*bdim,w1,nx*bdim,1.0_realk,vector%p%p,nv)
 
    end do batch_beta
 
@@ -3749,7 +3810,7 @@ subroutine get_G_term_RHS_gs_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit)
    end do
    call mem_dealloc(batch2orb)
 
-end subroutine get_G_term_RHS_gs_mult
+end subroutine get_G_term_RHS_mult
 
 
 subroutine get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, &
@@ -4058,7 +4119,7 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv
 
    nx = lsit%input%molecule%nbastAUX
    nbx = nx
-   dens = 0.0e0_realk
+   dens = 0.0_realk
    fm = .false.
    if (present(from_mult)) fm = from_mult
 
@@ -4085,9 +4146,9 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,diplen_mo,t1,b1,Co,Cv,xv
    call mem_alloc(w1,max(nv*no*nv*no,nx*no*no))
 
    ! b1tmp[i,a] <= b1[a,i] (reordering)
-   call array_reorder_2d(1.0e0_realk,b1%p%p,nv,no,[2,1],0.0e0_realk,b1tmp)
+   call array_reorder_2d(1.0_realk,b1%p%p,nv,no,[2,1],0.0_realk,b1tmp)
    ! t1tmp[i,a] <= t1[a,i] (reordering)
-   call array_reorder_2d(1.0e0_realk,t1%p%p,nv,no,[2,1],0.0e0_realk,t1tmp)
+   call array_reorder_2d(1.0_realk,t1%p%p,nv,no,[2,1],0.0_realk,t1tmp)
    call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov)
    call mem_dealloc(interQ)
     
