@@ -822,6 +822,8 @@ subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,y
          end do
       end do
    end do
+   write(DECinfo%output,*) "tbar2 correct"
+   call ls_output(tbar2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
 
    
    ! get (vo|vv) barred integrals
@@ -1084,6 +1086,8 @@ subroutine get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co,Cv,xv,yo,xbarv,ybaro
          end do
       end do
    end do
+   !write(decinfo%output,*) "rfov correct"
+   !call ls_output(rfov,1,no,1,nv,no,nv,1,DECinfo%output)
    call mem_dealloc(rfov)
 
    call array4_free(gao)

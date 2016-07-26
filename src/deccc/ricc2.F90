@@ -1171,10 +1171,11 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    real(realk), pointer :: t1tmp(:,:), tb1tmp(:,:), r1tmp(:,:)
    real(realk), pointer :: xbv(:,:), ybo(:,:)
    real(realk), pointer :: xbo(:,:), ybv(:,:)
-   real(realk), pointer :: Yinter(:,:,:), Cinter(:,:)
+   real(realk), pointer :: Yinter(:,:,:), Yinter2(:,:,:), Cinter(:,:)
    real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:), Boo(:,:,:)
    real(realk), pointer :: Bbar1_vo(:,:,:), Bbar2_vo(:,:,:)
    real(realk), pointer :: Bbar1_ov(:,:,:), Bbar2_ov(:,:,:)
+   real(realk), pointer :: Bbar2_oo(:,:,:), Bbarred(:,:,:)
    real(realk), pointer :: Eab(:,:), Eij(:,:), interQ(:)
    real(realk), pointer :: r1fock(:,:), dens(:,:), tfov(:,:)
    real(realk), pointer :: w1(:), w2(:), trans(:)
@@ -1240,7 +1241,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    ! get 3 center integrals required to build right doubles vector
    ! -------------------------------------------------------------
    call get_ricc2_integrals2(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,Boo,right=.false.)
-   call get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+   call get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit,Bbar2_oo,co%p%p)
 
 
    ! get Yinter built from right doubles vector and Cinter
@@ -1274,8 +1275,6 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
       & yo%p%p,xv%p%p,ybo,xbv,Eab,Eij,Yinter,Bov)
    call tensor_free(t1fock)
    call mem_dealloc(r1fock)
-   call mem_dealloc(Bbar1_vo)
-   call mem_dealloc(Bbar2_vo)
 
    
    ! Get RHS I contributions
@@ -1291,7 +1290,13 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call tensor_init(rfov,[no,nv])
    call get_x1trans_mo_fock(nx,nb,no,nv,r1tmp,interQ,Bov,rfov%p%p)
    call mem_dealloc(r1tmp)
-   call mem_dealloc(interQ)
+   do ii=1,no
+      do aa=1,nv
+         !RHS%p%p(aa + (ii-1)*nv) = RHS%p%p(aa + (ii-1)*nv) + 2.0_realk*rfov%p%p(ii + (aa-1)*no)
+      end do
+   end do
+   !write(decinfo%output,*) "rfov wrong"
+   !call ls_output(rfov%p%p,1,no,1,nv,no,nv,1,DECinfo%output)
    !call tensor_add(RHS,2.0_realk,rfov,a=1.0_realk,order=[2,1])
 
 
@@ -1340,10 +1345,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job=5,excit=-excit, &
       & b1=tb1tmp,fov=rfov%p%p,Bvo=Bvo,Bov=Bov,Bbar1_ov=Bbar1_ov, &
       & Bbar2_ov=Bbar2_ov,Yinter=Yinter)
-   call mem_dealloc(tb1tmp)
    call tensor_free(rfov)
-   call mem_dealloc(Bvo)
-   call mem_dealloc(Bov)
    call mem_dealloc(Bbar1_ov)
    call mem_dealloc(Bbar2_ov)
 
@@ -1354,7 +1356,6 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
 
    ! Get H term from F tensor
    ! ------------------------
-   !
    call mem_alloc(w1,nx*nv*no,"ricc2 RHS ex mult w1 2")
    call mem_alloc(w2,nx*no*no,"ricc2 RHS ex mult w2 2")
    !
@@ -1366,10 +1367,78 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    !
    ! RHS[a;i] <= RHS[a;i] - w1[~a;Q,k] w2[Q,~k,i]
    call dgemm('n','n',nv,no,nx*no,-1.0_realk,w1,nv,w2,nx*no,1.0_realk,RHS%p%p,nv)
-   call mem_dealloc(Yinter)
-   call mem_dealloc(Boo)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
+
+
+   ! Get Yinter from doubles grounds state multipliers tbar2
+   ! -------------------------------------------------------
+   ! t1tmp[i,a] <= t1[a,i] (reordering)
+   call mem_alloc(t1tmp,no,nv,'ricc2 RHS ex mult t1tmp')
+   call array_reorder_2d(1.0_realk,t1%p%p,nv,no,[2,1],0.0_realk,t1tmp)
+   call mem_alloc(tfov,no,nv,'ricc2 RHS ex mult tfov')
+   call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov)
+   call mem_dealloc(t1tmp)
+
+   call get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1_ov,xbo,cv%p%p,Bbar2_ov,co%p%p,ybv,lsit)
+   call mem_alloc(Yinter2,nx,nv,no,'ricc2 RHS ex mult Yinter2')
+   call mem_alloc(Bbarred,nx,nv,no,'ricc2 RHS ex mult Bbarred')
+   call dcopy(nx*nv*no,Bbar1_vo,1,Bbarred,1)
+   call daxpy(nx*nv*no,1.0_realk,Bbar2_vo,1,Bbarred,1)
+
+   call get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job=7,b1=tb1tmp,fov=tfov, &
+      & Bvo=Bvo,Bov=Bov,Bbarred=Bbarred,Bbar1_ov=Bbar1_ov,Bbar2_ov=Bbar2_ov, &
+      & Yinter=Yinter,Yinter2=Yinter2)
+
+   call mem_dealloc(tfov)
+   call mem_dealloc(Bvo)
+   call mem_dealloc(Bov)
+   call mem_dealloc(Bbar1_ov)
+   call mem_dealloc(Bbar2_ov)
+   call mem_dealloc(Bbarred)
+   
+   ! interQ[Q] <= Bbar2_vo[Q,c,k] tbar1[c,k]
+   call dgemv('n',nx,nv*no,1.0_realk,Bbar2_vo,nx,tbar1%p%p,1,0.0_realk,interQ,1)
+   !call get_J_and_G_contributions(nx,nb,no,nv,co%p%p,xv%p%p,cv%p%p,Bbar2_oo,interQ,Yinter,RHS,tb1tmp,lsit)
+
+   ! interQ[Q] <= Bbar1_vo[Q,c,k] tbar1[c,k]
+   call dgemv('n',nx,nv*no,1.0_realk,Bbar1_vo,nx,tbar1%p%p,1,0.0_realk,interQ,1)
+   !call get_J_and_G_contributions(nx,nb,no,nv,co%p%p,xbv,cv%p%p,Boo,interQ,Yinter2,RHS,tb1tmp,lsit)
+
+   call mem_dealloc(Bbar1_vo)
+   call mem_dealloc(Bbar2_vo)
+   call mem_dealloc(tb1tmp)
+   call mem_dealloc(interQ)
+
+
+   ! Get H terms from tbar2
+   ! ---------------------
+   call mem_alloc(w1,nx*nv*no,"ricc2 RHS ex mult w1 3")
+   call mem_alloc(w2,nx*no*no,"ricc2 RHS ex mult w2 3")
+   !
+   ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
+   call array_reorder_3d(1.0_realk,Yinter,nx,nv,no,[2,1,3],0.0_realk,w1)
+   !
+   ! w2[Q,~k,i] <= Boo[Q,i,~k] (reordering)
+   call array_reorder_3d(1.0_realk,Boo,nx,no,no,[1,3,2],0.0_realk,w2)
+   !
+   ! RHS[a;i] <= RHS[a;i] - w1[~a;Q,k] w2[Q,~k,i]
+   !call dgemm('n','n',nv,no,nx*no,-1.0_realk,w1,nv,w2,nx*no,1.0_realk,RHS%p%p,nv)
+   !
+   ! w1[a,Q,k] <= Yinter2[Q,a,k] (reordering)
+   call array_reorder_3d(1.0_realk,Yinter2,nx,nv,no,[2,1,3],0.0_realk,w1)
+   !
+   ! w2[Q,~k,i] <= Bbar2_oo[Q,i,~k] (reordering)
+   call array_reorder_3d(1.0_realk,Bbar2_oo,nx,no,no,[1,3,2],0.0_realk,w2)
+   !
+   ! RHS[a;i] <= RHS[a;i] - w1[~a;Q,k] w2[Q,~k,i]
+   !call dgemm('n','n',nv,no,nx*no,-1.0_realk,w1,nv,w2,nx*no,1.0_realk,RHS%p%p,nv)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(Boo)
+   call mem_dealloc(Bbar2_oo)
+   call mem_dealloc(Yinter)
+   call mem_dealloc(Yinter2)
 
 
    !  ====================== DEBUG ==========================
@@ -2305,7 +2374,7 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo,right)
       call mem_alloc(Bop,nx,no,nm,"RICC2 int Bop")
       Bop = 0.0_realk
    else
-      call mem_alloc(Bvo,nx,nv,no,"RICC3 int Bvo")
+      call mem_alloc(Bvo,nx,nv,no,"RICC2 int Bvo")
       Bvo = 0.0_realk
    end if
 
@@ -2397,7 +2466,6 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo,right)
 
    ! extract Boo and Bvo integrals from Bop
    ! --------------------------------------
-   !
    if (do_boo) then
       call mem_dealloc(xtrans)
       ! Bop is in the "wrong" order based on T1-transformation 
@@ -2415,7 +2483,7 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo,right)
 
       ! Bvo however should be in the "correct" order on output (always)
       temp => Bop(:,:,no+1:nv)
-      call mem_alloc(Bvo,nx,nv,no,"RICC2 int Bvo")
+      call mem_alloc(Bvo,nx,nv,no,"RICC2 int Bvo 2") 
       call array_reorder_3d(1.0_realk,temp,nx,no,nv,[1,3,2],0.0_realk,Bvo)
 
       nullify(temp)
@@ -2425,7 +2493,7 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo,right)
 end subroutine get_ricc2_integrals2
 
 
-subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,lsit)
+subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,lsit,Boo,co)
 
    implicit none
 
@@ -2437,17 +2505,22 @@ subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,l
    real(realk), pointer, intent(inout) :: Bbar1(:,:,:), Bbar2(:,:,:)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
+   !> 3-center MO integrals occ-occ
+   real(realk), pointer, intent(inout), optional :: Boo(:,:,:)
+   !> transformation matrix
+   real(realk), intent(inout), optional :: co(nb,no)
 
-   real(realk), pointer :: VPQ(:), w1(:), w2(:), w3(:), xv_bat(:)
+   real(realk), pointer :: VPQ(:), w1(:), w2(:), w3(:)
+   real(realk), pointer :: xtrans(:), Bop(:,:,:), temp(:,:,:)
    integer(kind=long) :: w1size, w2size
 
    ! integral batch stuff
    type(batchtoorb), pointer :: batch2orb(:)
    integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
-   integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, pos, bdim, i
+   integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, pos, bdim, i, nm
    character :: intspec(5)
    type(DECscreenItem) :: screen_rhs
-   logical :: do_screen_batch, fullRHS
+   logical :: do_screen_batch, fullRHS, do_boo
 
 
    ! Set 3-center integrals specifications
@@ -2460,6 +2533,9 @@ subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,l
 
    output = DECinfo%output
 
+   ! should we calculate Boo integral?
+   do_boo = .false.
+   if (present(Boo)) do_boo = .true.
 
    ! Calculate (P|Q)^(-1/2)
    ! ----------------------
@@ -2471,17 +2547,23 @@ subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,l
    call get_beta_loop_batch_info(5,nx,no,nv,nb,w1size,w2size,real_max_dim, &
       & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
 
-   w1size = max(nx*real_max_dim*nb, nx*real_max_dim*no, nx*no*nv)
+   nm = no+nv
+   w1size = max(nx*real_max_dim*nb, nx*real_max_dim*no, nx*no*nm)
    w2size = nx*real_max_dim*no
    call mem_alloc(w1,w1size,"RICC2 right int w1")
    call mem_alloc(w2,w2size,"RICC2 right int w2")
    call mem_alloc(w3,nx*real_max_dim*no,"RICC2 right int w3")
 
    call mem_alloc(Bbar1,nx,nv,no,"RICC2 right int Bbar1")
-   call mem_alloc(Bbar2,nx,nv,no,"RICC2 right int Bbar2")
-   call mem_alloc(xv_bat,real_max_dim*nv,"RICC2 right int xv_bat")
    Bbar1 = 0.0_realk
-   Bbar2 = 0.0_realk
+   if (do_boo) then
+      call mem_alloc(xtrans,real_max_dim*nm,"RICC2 right int xtrans")
+      call mem_alloc(Bop,nx,no,nm,"RICC2 right int Bop")
+      Bop = 0.0_realk
+   else
+      call mem_alloc(Bbar2,nx,nv,no,"RICC2 right int Bbar2")
+      Bbar2 = 0.0_realk
+   end if
 
    call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
       & intspec,screen_rhs,do_screen_batch,lsit)
@@ -2494,12 +2576,6 @@ subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,l
       bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
       bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
       if (do_screen_batch) lsit%setting%lst_gab_rhs => screen_rhs%batchGab(ibat,1)%p
-
-      ! build transformation matrix
-      do i=1,nv
-         pos = 1 + (i-1)*bdim
-         call dcopy(bdim,xbv(bsta,i),1,xv_bat(pos),1)
-      end do
 
       ! get 3 center integral (Q|beta alpha) batched over beta index only
       call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w1,1,batchindex(ibat), &
@@ -2516,18 +2592,25 @@ subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,l
 
       ! w2[P,i,beta] <= w1[P,beta,i] (reordering)
       call array_reorder_3d(1.0_realk,w1,nx,bdim,no,[1,3,2],0.0_realk,w2)
-      
+
       ! w1[P,i,~a] <= w2[P,i,beta] xbv[beta,~a]
-      call dgemm('n','n',nx*no,nv,bdim,1.0_realk,w2,nx*no,xv_bat,bdim,0.0_realk,w1,nx*no)
+      call dgemm('n','n',nx*no,nv,bdim,1.0_realk,w2,nx*no,xbv(bsta,1),nb,0.0_realk,w1,nx*no)
 
       ! Bbar1[P,~a,i] += w1[P,i,~a] (reordering)
       call array_reorder_3d(1.0_realk,w1,nx,no,nv,[1,3,2],1.0_realk,Bbar1)
 
-      ! build transformation matrix
-      do i=1,nv
-         pos = 1 + (i-1)*bdim
-         call dcopy(bdim,xv(bsta,i),1,xv_bat(pos),1)
-      end do
+
+      if (do_boo) then
+         ! build transformation matrix
+         do i=1,no
+            pos = 1 + (i-1)*bdim
+            call dcopy(bdim,co(bsta,i),1,xtrans(pos),1)
+         end do
+         do i=1,nv
+            pos = 1 + (i+no-1)*bdim
+            call dcopy(bdim,xv(bsta,i),1,xtrans(pos),1)
+         end do
+      end if
 
       ! w1[P;beta,~i] <= VPQ[P;Q] w3[Q;beta,~i]
       call dgemm('n','n',nx,bdim*no,nx,1.0_realk,VPQ,nx,w3,nx,0.0_realk,w1,nx)
@@ -2535,11 +2618,16 @@ subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,l
       ! w2[P,~i,beta] <= w1[P,beta,~i] (reordering)
       call array_reorder_3d(1.0_realk,w1,nx,bdim,no,[1,3,2],0.0_realk,w2)
       
-      ! w1[P,~i,a] <= w2[P,~i,beta] xv[beta,a]
-      call dgemm('n','n',nx*no,nv,bdim,1.0_realk,w2,nx*no,xv_bat,bdim,0.0_realk,w1,nx*no)
+      if (do_boo) then
+         ! Bop[P,~i,~p] <= w2[P,~i,beta] xtrans[beta,~p]
+         call dgemm('n','n',nx*no,nm,bdim,1.0_realk,w2,nx*no,xtrans,bdim,1.0_realk,Bop,nx*no)
+      else
+         ! w1[P,~i,a] <= w2[P,~i,beta] xv[beta,a]
+         call dgemm('n','n',nx*no,nv,bdim,1.0_realk,w2,nx*no,xv(bsta,1),nb,0.0_realk,w1,nx*no)
 
-      ! Bbar2[P,a,~i] += w1[P,~i,a] (reordering)
-      call array_reorder_3d(1.0_realk,w1,nx,no,nv,[1,3,2],1.0_realk,Bbar2)
+         ! Bbar2[P,a,~i] += w1[P,~i,a] (reordering)
+         call array_reorder_3d(1.0_realk,w1,nx,no,nv,[1,3,2],1.0_realk,Bbar2)
+      end if
 
    end do batch_beta
 
@@ -2550,7 +2638,6 @@ subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,l
 
    ! free working arrays
    call mem_dealloc(VPQ)
-   call mem_dealloc(xv_bat)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
    call mem_dealloc(w3)
@@ -2568,7 +2655,34 @@ subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,l
    call mem_dealloc(batch2orb)
 
 
+   ! extract Boo and Bvo integrals from Bop
+   ! --------------------------------------
+   if (do_boo) then
+      call mem_dealloc(xtrans)
+      ! Bop is in the "wrong" order based on T1-transformation 
+      ! i.e. hole and particle indices are reversed.
+      call mem_alloc(Boo,nx,no,no,"RICC2 int Boo")
+      !if (reverse) then
+      !   ! for right transfo Boo should also be in the reverse order on output
+      !   call dcopy(nx*no*no,Bop,1,Boo,1)
+      !else
+         ! for left transfo Boo should be in the "correct" order on output
+         temp => Bop(:,:,1:no)
+         call array_reorder_3d(1.0_realk,temp,nx,no,no,[1,3,2],0.0_realk,Boo)
+         nullify(temp)
+      !end if
+
+      ! Bvo however should be in the "correct" order on output (always)
+      temp => Bop(:,:,no+1:nv)
+      call mem_alloc(Bbar2,nx,nv,no,"RICC2 int Bbar2 2")
+      call array_reorder_3d(1.0_realk,temp,nx,no,nv,[1,3,2],0.0_realk,Bbar2)
+
+      nullify(temp)
+      call mem_dealloc(Bop)
+   end if
+
 end subroutine get_b1_ricc2_integrals_right2
+
 subroutine get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,lsit)
 
    implicit none
@@ -3196,13 +3310,14 @@ end subroutine get_sigmaI_left
 !          also used in RHS trans. multipliers to get Yinter and Cinter
 !   job=5: Same as 4 but for left transformation (I part is done outside)
 !   job=6: Calculate Yinter for ground state multiplier's RHS
+!   job=7: Calculate Yinter and Yinter2 from tbar2 for trans. mult. RHS
 !
 ! When called for left-transformation with job=1,3, fov contains trial vector 
 ! and is contracted with doubles GS amplitudes to form Cinter in vector array.
 ! This is also done for job=4 when called for trans. mult. 
 !
 subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, &
-      & vector,t1,b1,fov,Bvo,Bov,Bbar1_vo,Bbar2_vo,Bbar1_ov,Bbar2_ov,Yinter)
+      & vector,t1,b1,fov,Bvo,Bov,Bbarred,Bbar1_vo,Bbar2_vo,Bbar1_ov,Bbar2_ov,Yinter,Yinter2)
 
    implicit none
 
@@ -3228,12 +3343,14 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, 
    !> 3-center MO integral 
    real(realk), intent(in), optional :: Bvo(nx,nv,no)
    real(realk), intent(in), optional :: Bov(nx,no,nv)
+   real(realk), intent(in), optional :: Bbarred(nx,nv,no)
    real(realk), intent(in), optional :: Bbar1_vo(nx,nv,no)
    real(realk), intent(in), optional :: Bbar2_vo(nx,nv,no)
    real(realk), intent(in), optional :: Bbar1_ov(nx,no,nv)
    real(realk), intent(in), optional :: Bbar2_ov(nx,no,nv)
    !> Y intermediates (outputs)
    real(realk), intent(inout), optional :: Yinter(nx,nv,no)
+   real(realk), intent(inout), optional :: Yinter2(nx,nv,no)
 
    !> local variables
    !  ---------------
@@ -3252,7 +3369,7 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, 
       ! calculate both Yinter and I contribution
       do_Yinter = .true.
       do_Icont = .true.
-   case(5,6)
+   case(5,6,7)
       ! only calculate Yinter
       do_Yinter = .true.
       do_Icont = .false.
@@ -3295,15 +3412,25 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, 
          case(1,2,4)
             ! w1[b,j,P] <= Bov[P,j,b] (reordering)
             call array_reorder_3d(1.0_realk,Bov,nx,no,nv,[3,2,1],0.0_realk,w1)
-         case(5,6)
+         case(5,6,7)
             ! w1[b,j,P] <= Bvo[P,b,j] (reordering)
             call array_reorder_3d(1.0_realk,Bvo,nx,nv,no,[2,3,1],0.0_realk,w1)
          end select
 
          ! Yinter[P;a,I] <= w1[b,j;P]^T w2[a,I:b,j]^T
          call dgemm('t','t',nx,nv*bd,nv*no,1.0_realk,w1,nv*no,w2,nv*bd,0.0_realk,Yinter(1,1,bsta),nx)
-      end if
 
+         if (job==7) then
+            ! Get Yinter2
+            !
+            ! w1[b,j,P] <= Bbarred[P,b,j] (reordering)
+            call array_reorder_3d(1.0_realk,Bbarred,nx,nv,no,[2,3,1],0.0_realk,w1)
+            !
+            ! Yinter2[P;a,I] <= w1[b,j;P]^T w2[a,I:b,j]^T
+            call dgemm('t','t',nx,nv*bd,nv*no,1.0_realk,w1,nv*no,w2,nv*bd,0.0_realk,Yinter2(1,1,bsta),nx)
+         end if
+
+      end if
 
       
       ! Calculate I contribution if required
@@ -3385,7 +3512,7 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
    !> local variables
    !  ---------------
    real(realk), pointer :: w3(:), temp(:,:,:)
-   real(realk) :: exc, ec1, ec2, div, extra, factor
+   real(realk) :: exc, ec1, ec2, div, extra
    integer :: i,j,a,b,ii,jj,kk, p
    integer :: nbat, ibat, pos1, pos2
    integer :: funit
@@ -3430,11 +3557,38 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
 
    case(6)
       ! Get integral g_iajb = sum_Q B^Q_ia B^Q_jb for ground state multipliers
-      !
+      ! the factor two in front of the eta tensor is absorbed here
       temp => Bov(:,bsta:bsta+bd-1,:)
       call array_reorder_3d(1.0_realk,temp,nx,bd,nv,[1,3,2],0.0_realk,w2)
       ! w1[a,I;j,b] <= Bov[Q;a,I]^T Bov[Q;j,b]
+      call dgemm('t','n',nv*bd,no*nv,nx,2.0_realk,w2,nx,Bov,nx,0.0_realk,w1,nv*bd)
+
+   case(7)
+      ! Calculate full tbar2, this is a combination of case 5 and 6
+      !
+      ! Calculate B1-transformed integrals for B2 vector (left-transfo)
+      ! w1[a,I;j,b]
+      temp => Bbar1_ov(:,bsta:bsta+bd-1,:)
+      call array_reorder_3d(1.0_realk,temp,nx,bd,nv,[1,3,2],0.0_realk,w2)
       call dgemm('t','n',nv*bd,no*nv,nx,1.0_realk,w2,nx,Bov,nx,0.0_realk,w1,nv*bd)
+      nullify(temp)
+      temp => Bbar2_ov(:,bsta:bsta+bd-1,:)
+      call array_reorder_3d(1.0_realk,temp,nx,bd,nv,[1,3,2],0.0_realk,w2)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0_realk,w2,nx,Bov,nx,1.0_realk,w1,nv*bd)
+      nullify(temp)
+
+      temp => Bov(:,bsta:bsta+bd-1,:)
+      call array_reorder_3d(1.0_realk,temp,nx,bd,nv,[1,3,2],0.0_realk,w2)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0_realk,w2,nx,Bbar1_ov,nx,1.0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0_realk,w2,nx,Bbar2_ov,nx,1.0_realk,w1,nv*bd)
+      nullify(temp)
+
+      ! Get integral g_iajb = sum_Q B^Q_ia B^Q_jb for ground state multipliers
+      ! the factor two in front of the eta tensor is absorbed here
+      temp => Bov(:,bsta:bsta+bd-1,:)
+      call array_reorder_3d(1.0_realk,temp,nx,bd,nv,[1,3,2],0.0_realk,w2)
+      ! w1[a,I;j,b] <= Bov[Q;a,I]^T Bov[Q;j,b]
+      call dgemm('t','n',nv*bd,no*nv,nx,2.0_realk,w2,nx,Bov,nx,1.0_realk,w1,nv*bd)
 
    case default
       call lsquit("get_batched_doubles_amplitudes: wrong job input",DECinfo%output)
@@ -3458,11 +3612,10 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
    ! ---------------------------------------------------
    !
    ! w2[a,I,b,j] <= (2 w1[a,I,b,j] - w1[a,j,b,I])/(eo[I] - ev[a] + eo[j] - ev[b] + (exc))
-   !$OMP PARALLEL DEFAULT(NONE) PRIVATE(i,a,j,b,ii,jj,kk,div,pos1,extra,factor) &
+   !$OMP PARALLEL DEFAULT(NONE) PRIVATE(i,a,j,b,ii,jj,kk,div,pos1,extra) &
    !$OMP SHARED(no,nv,bd,bsta,job,b1,fov,eocc,evir,exc,do_twocme,w1,w2,w3,t1) &
    !$OMP REDUCTION(+:ec1,ec2)
    extra = 0.0_realk
-   factor = 1.0_realk
    !$OMP DO COLLAPSE(3)
    do j=1,no
       do b=1,nv
@@ -3479,14 +3632,13 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
                   ii = a + (i-1)*nv + (b-1)*nv*bd + (j-1)*nv*bd*nv
                   jj = b + (i-1)*nv + (a-1)*nv*bd + (j-1)*nv*bd*nv
 
-               case(5)
+               case(5,7)
                   extra = 2.0_realk*b1(pos1,a)*fov(j,b) - b1(pos1,b)*fov(j,a) &
                      & + 2.0_realk*b1(j,b)*fov(pos1,a) - b1(j,a)*fov(pos1,b)
                   ii = a + (i-1)*nv + (j-1)*bd*nv + (b-1)*bd*nv*no
                   jj = b + (i-1)*nv + (j-1)*bd*nv + (a-1)*bd*nv*no
 
                case(6)
-                  factor = 2.0_realk
                   ii = a + (i-1)*nv + (j-1)*bd*nv + (b-1)*bd*nv*no
                   jj = b + (i-1)*nv + (j-1)*bd*nv + (a-1)*bd*nv*no
 
@@ -3499,13 +3651,13 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
                ! Main doubles vector
                ! -------------------
                if (do_twocme) then
-                  w2(kk) = factor*(2.0_realk*w1(ii) - w1(jj) + extra)/div
+                  w2(kk) = (2.0_realk*w1(ii) - w1(jj) + extra)/div
                else
                   ! scale diagonal
                   !if ((i==j).and.(a==b).and.(job==4)) then
-                  !   w2(kk) = 0.5_realk*factor*(w1(ii) + extra)/div
+                  !   w2(kk) = 0.5_realk*(w1(ii) + extra)/div
                   !else
-                     w2(kk) = factor*(w1(ii) + extra)/div
+                     w2(kk) = (w1(ii) + extra)/div
                   !end if
                end if
 
@@ -3530,6 +3682,11 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
       call mem_dealloc(w3)
    end if
 
+   if (job==7) then
+      write(DECinfo%output,*) "tbar2 wrong"
+      call ls_output(w2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+   end if
+
 end subroutine get_batched_doubles_amplitudes
 
 
@@ -3537,11 +3694,11 @@ end subroutine get_batched_doubles_amplitudes
 !> \author Pablo Baudin
 !> \date   Nov. 2015
 !
-! For left transformation this routine is called with:
+! For left transformation this routine is called with (also used for trans. mult RHS):
 !   interQ = sum_ck b[c,k] Bvo[Q,~c,~k]
 !   Boo T1-transformation is reversed
 !   yo => Co
-!   Cv => xv
+!   Cv => xv (xbv for trans. mult RHS)
 !   xv => Cv
 subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vector,x1,lsit)
 
