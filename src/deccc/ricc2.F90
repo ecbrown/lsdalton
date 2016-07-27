@@ -1610,13 +1610,13 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
 
       ! add eta density matrix from right eigenvectors
       ! ----------------------------------------------
-      !if (DECinfo%HACK) then
+      if (DECinfo%HACK) then
          call get_ricc2_eta_density_matrix_dbg(nb,no,nv,nm,dens,t1%p%p,tbar1%p%p,r1(iexc)%p%p, &
             & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,eocc,evir,excit(iexc),lsit)
-      !else
-      !   call get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1(iexc),Co,Cv,xv,yo, &
-      !      & eocc,evir,excit(iexc),lsit)
-      !end if
+      else
+         call get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1(iexc),Co,Cv,xv,yo, &
+            & eocc,evir,excit(iexc),lsit)
+      end if
 
       ! get left transition moments
       ! ---------------------------
@@ -4415,179 +4415,185 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
 end subroutine get_ricc2_xi_density_matrix
 
 
-!!> \brief  Calculate one-particle ricc2 density matrices for first order properties
-!!          [denoted with eta super-script in J. Chem. Phys. 117. 6939 (2002)]
-!!> \Author Pablo Baudin
-!!> \Date   Jul. 2016
-!subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo, &
-!         & eocc,evir,excit,lsit)
-!
-!   implicit none
-!
-!   !> orbital dimensions
-!   integer, intent(in) :: nb, no, nv, nm
-!   !> one-particle (xi) density matrix
-!   real(realk), intent(inout) :: dens(nm,nm)
-!   !> singles: ground state amplitudes and multipliers and transition amplitudes
-!   type(tensor), intent(in) :: t1, tbar1, r1
-!   !> orbital coef. matrices
-!   type(tensor), intent(in) :: xv, yo, Co, Cv
-!   !> orbital energies
-!   real(realk), intent(in) :: eocc(no), evir(nv)
-!   !> current excitation energy
-!   real(realk), intent(in) :: excit
-!   !> LS item with information needed for integrals
-!   type(lsitem), intent(inout) :: lsit
-!
-!   !> local variables
-!   real(realk), pointer :: xbo(:,:), ybv(:,:)
-!   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:)
-!   real(realk), pointer :: Bbar1(:,:,:), Bbar2(:,:,:)
-!   real(realk), pointer :: Bbar1F(:,:,:), Bbar2F(:,:,:)
-!   real(realk), pointer :: t1tmp(:,:), b1tmp(:,:), r1tmp(:,:), tb1tmp(:,:)
-!   real(realk), pointer :: tfov(:,:), rfov(:,:), interQ(:)
-!   real(realk), pointer :: w1(:), w2(:), r2(:), b2(:), trans(:)
-!
-!   integer :: nx, i, a, pos, trsize
-!   integer :: bdim, nbat, bd, bsta, ibat
-!   logical :: fm
-!
-!   nx = lsit%input%molecule%nbastAUX
-!   dens = 0.0_realk
-!   fm = .false.
-!   if (present(from_mult)) fm = from_mult
-!
-!   ! Get b1 transformation matrices
-!   ! ------------------------------
-!   call mem_alloc(xbo,nb,no,'RI-CC2-dens-xi xbo')
-!   call mem_alloc(ybv,nb,nv,'RI-CC2-dens-xi ybv')
-!   call get_b1_transformation_matrices_left(nb,no,nv,b1,xv%p%p,yo%p%p,xbo,ybv)
-!     
-!   ! Get three center integrals in MO basis 
-!   ! --------------------------------------
-!   call get_ricc2_integrals2(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
-!     
-!   call get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1,xbo,cv%p%p,Bbar2,co%p%p,ybv,lsit)
-!   call mem_dealloc(xbo)
-!   call mem_dealloc(ybv)
-!
-!     
-!   ! get t1 transformed fock matrix
-!   ! ------------------------------
-!   call mem_alloc(t1tmp,no,nv,'RI-CC2-dens-xi: t1tmp')
-!   call mem_alloc(b1tmp,no,nv,'RI-CC2-dens-xi: b1tmp')
-!   call mem_alloc(tfov,no,nv,'RI-CC2-dens-xi tfov')
-!   call mem_alloc(interQ,nx,'RI-CC2-dens-xi: interQ')
-!   call mem_alloc(w1,max(nv*no*nv*no,nx*no*no))
-!   call mem_alloc(w2,nv*no*nv*no)
-!
-!   ! b1tmp[i,a] <= b1[a,i] (reordering)
-!   call array_reorder_2d(1.0_realk,b1%p%p,nv,no,[2,1],0.0_realk,b1tmp)
-!   ! t1tmp[i,a] <= t1[a,i] (reordering)
-!   call array_reorder_2d(1.0_realk,t1%p%p,nv,no,[2,1],0.0_realk,t1tmp)
-!   call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov)
-!   call mem_dealloc(interQ)
-!    
-!
-!   call mem_alloc(r2,max(nv*no*nv*no,nx*nv*no))
-!   call mem_alloc(b2,max(nv*no*nv*no,nx*nv*no))
-!
-!   ! Batch over occupied index I
-!   ! ===========================
-!   bdim = no
-!   nbat=(no-1)/bdim + 1 ! number of batches
-!   bd = bdim ! batch dimension
-!   bsta = 1  ! starting index in full space
-!   BatchI: do ibat=1,nbat
-!
-!      if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimenstion of last batch
-!
-!      if (fm) then
-!         ! get doubles transition multipliers
-!         ! ----------------------------------
-!         call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=b2, &
-!            & excit=-excit,b1=b1tmp,fov=tfov,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2)
-!
-!         ! add f2 matrix
-!         ! -------------
-!         ! Use r2 as intermediate
-!         call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=r2, &
-!            & excit=-excit,b1=tb1tmp,fov=rfov,Bov=Bov,Bbar1_ov=Bbar1F,Bbar2_ov=Bbar2F)
-!
-!         ! add f2 (in r2) to b2
-!         call daxpy(nv*no*nv*no,1.0_realk,r2,1,b2,1)
-!
-!      else 
-!         ! get left excitation doubles amplitudes
-!         ! --------------------------------------
-!         call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=b2, &
-!            & excit=excit,b1=b1tmp,fov=tfov,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2)
-!
-!      end if
-!
-!      ! get right doubles vector
-!      ! ------------------------
-!      call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
-!         & excit=excit,Bvo=Bvo,Bbar1_vo=Bbar1,Bbar2_vo=Bbar2,twocme=.false.)
-!
-!      !! get ground states doubles amplitudes
-!      !! ------------------------------------
-!      !call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=1,w1=w1,w2=t2, &
-!      !   & Bvo=Bvo,twocme=.false.)
-!
-!      ! get occ-occ part 
-!      ! ----------------
-!      call array_reorder_4d(1.0_realk,r2,nv,no,nv,no,[2,1,3,4],0.0_realk,w1)
-!      call array_reorder_4d(1.0_realk,b2,nv,no,nv,no,[2,1,3,4],0.0_realk,w2)
-!      !
-!      ! dens[i,j] = - w1[i;a,b,k] w2[j;a,b,k]^T
-!      call dgemm('n','t',no,no,nv*nv*no,-1.0_realk,w1,no,w2,no,0.0_realk,dens,nm)
-!
-!      ! get vir-vir part
-!      ! ----------------
-!      ! dens[a,b] = b2[a;i,c,j] r2[b;i,c,j]^T
-!      call dgemm('n','t',nv,nv,no*nv*no,1.0_realk,b2,nv,r2,nv,0.0_realk,dens(no+1,no+1),nm)
-!
-!      ! get occ-vir and vir-occ parts
-!      ! -----------------------------
-!      ! get 2C-E for r2
-!      call dcopy(nv*no*nv*no,r2,1,w1,1)
-!      call array_reorder_4d(-1.0_realk,r2,nv,no,nv,no,[3,2,1,4],2.0_realk,w1)
-!      !
-!      ! w2[a,i] = w1[a,i;c,k] b1[c,k]
-!      call dgemv('n',nv*no,nv*no,1.0_realk,w1,nv*no,b1%p%p,1,0.0_realk,w2,1)
-!      !
-!      do i=1,no
-!         do a=1,nv
-!            pos = a + (i-1)*nv
-!            dens(i,no+a) = w2(pos)
-!            dens(no+a,i) = 0.0_realk
-!         end do
-!      end do
-!
-!   end do BatchI
-!
-!   ! free stuff
-!   ! ----------
-!   if (fm) then
-!      call mem_dealloc(tb1tmp)
-!      call mem_dealloc(rfov)
-!      call mem_dealloc(Bbar1F)
-!      call mem_dealloc(Bbar2F)
-!   end if
-!   call mem_dealloc(r2)
-!   call mem_dealloc(b2)
-!   call mem_dealloc(b1tmp)
-!   call mem_dealloc(t1tmp)
-!   call mem_dealloc(w1)
-!   call mem_dealloc(w2)
-!   call mem_dealloc(tfov)
-!   call mem_dealloc(Bov)
-!   call mem_dealloc(Bvo)
-!   call mem_dealloc(Bbar1)
-!   call mem_dealloc(Bbar2)
-!
-!end subroutine get_ricc2_eta_density_matrix
+!> \brief  Calculate one-particle ricc2 density matrices for first order properties
+!          [denoted with eta super-script in J. Chem. Phys. 117. 6939 (2002)]
+!> \Author Pablo Baudin
+!> \Date   Jul. 2016
+subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo, &
+         & eocc,evir,excit,lsit)
+
+   implicit none
+
+   !> orbital dimensions
+   integer, intent(in) :: nb, no, nv, nm
+   !> one-particle (xi) density matrix
+   real(realk), intent(inout) :: dens(nm,nm)
+   !> singles: ground state amplitudes and multipliers and transition amplitudes
+   type(tensor), intent(in) :: t1, tbar1, r1
+   !> orbital coef. matrices
+   type(tensor), intent(in) :: xv, yo, Co, Cv
+   !> orbital energies
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   !> current excitation energy
+   real(realk), intent(in) :: excit
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   !> local variables
+   real(realk), pointer :: xbo(:,:), ybv(:,:)
+   real(realk), pointer :: xbv(:,:), ybo(:,:)
+   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:)
+   real(realk), pointer :: Bbar1_vo(:,:,:), Bbar2_vo(:,:,:)
+   real(realk), pointer :: Bbar1_ov(:,:,:), Bbar2_ov(:,:,:)
+
+   real(realk), pointer :: t1tmp(:,:), tb1tmp(:,:)
+   real(realk), pointer :: tfov(:,:), interQ(:)
+   real(realk), pointer :: w1(:), w2(:), w3(:), r2(:), t2(:), tb2(:)
+
+   integer :: nx, i, a, pos
+   integer :: bdim, nbat, bd, bsta, ibat
+
+   nx = lsit%input%molecule%nbastAUX
+   dens = 0.0_realk
+
+   ! Get r1 and tbar1 transformation matrices
+   ! ----------------------------------------
+   call mem_alloc(xbv,nb,nv,'RI-CC2-dens-xi xbv')
+   call mem_alloc(ybo,nb,no,'RI-CC2-dens-xi ybo')
+   call get_b1_transformation_matrices_right(nb,no,nv,r1,co%p%p,cv%p%p,xbv,ybo)
+
+   call mem_alloc(xbo,nb,no,'RI-CC2-dens-xi xbo')
+   call mem_alloc(ybv,nb,nv,'RI-CC2-dens-xi ybv')
+   call get_b1_transformation_matrices_left(nb,no,nv,tbar1,xv%p%p,yo%p%p,xbo,ybv)
+     
+   ! Get three center integrals in MO basis 
+   ! --------------------------------------
+   call get_ricc2_integrals2(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+     
+   call get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+   call get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1_ov,xbo,cv%p%p,Bbar2_ov,co%p%p,ybv,lsit)
+   call mem_dealloc(xbo)
+   call mem_dealloc(ybv)
+   call mem_dealloc(xbv)
+   call mem_dealloc(ybo)
+
+     
+   ! get t1 transformed fock matrix
+   ! ------------------------------
+   call mem_alloc(t1tmp,no,nv,'RI-CC2-dens-xi: t1tmp')
+   call mem_alloc(tb1tmp,no,nv,'RI-CC2-dens-xi: b1tmp')
+   call mem_alloc(tfov,no,nv,'RI-CC2-dens-xi tfov')
+   call mem_alloc(interQ,nx,'RI-CC2-dens-xi: interQ')
+   call mem_alloc(w1,max(nv*no*nv*no,nx*no*no))
+   call mem_alloc(w2,nv*no*nv*no)
+   call mem_alloc(w3,no*no)
+
+   ! tb1tmp[i,a] <= tbar1[a,i] (reordering)
+   call array_reorder_2d(1.0_realk,tbar1%p%p,nv,no,[2,1],0.0_realk,tb1tmp)
+   ! t1tmp[i,a] <= t1[a,i] (reordering)
+   call array_reorder_2d(1.0_realk,t1%p%p,nv,no,[2,1],0.0_realk,t1tmp)
+   call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov)
+   call mem_dealloc(interQ)
+   call mem_dealloc(t1tmp)
+    
+   call mem_alloc(r2,nv*no*nv*no)
+   call mem_alloc(t2,nv*no*nv*no)
+   call mem_alloc(tb2,max(nv*no*nv*no,nx*nv*no))
+
+   ! Batch over occupied index I
+   ! ===========================
+   bdim = no
+   nbat=(no-1)/bdim + 1 ! number of batches
+   bd = bdim ! batch dimension
+   bsta = 1  ! starting index in full space
+   BatchI: do ibat=1,nbat
+
+      if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimenstion of last batch
+
+      ! get ground state doubles multipliers
+      ! ------------------------------------
+      call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=7,w1=w1,w2=tb2, &
+         & b1=tb1tmp,fov=tfov,Bov=Bov,Bbar1_ov=Bbar1_ov,Bbar2_ov=Bbar2_ov)
+
+      ! get right doubles vector
+      ! ------------------------
+      call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
+         & excit=excit,Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
+
+      ! get ground states doubles amplitudes
+      ! ------------------------------------
+      call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=1,w1=w1,w2=t2, &
+         & Bvo=Bvo,twocme=.false.)
+
+      ! get density matrix
+      ! ------------------
+      call array_reorder_4d(1.0_realk,r2,nv,no,nv,no,[2,1,3,4],0.0_realk,w1)
+      call array_reorder_4d(1.0_realk,tb2,nv,no,nv,no,[2,1,3,4],0.0_realk,w2)
+      !
+      ! dens[i,j] = - w1[i;a,b,k] w2[j;a,b,k]^T
+      call dgemm('n','t',no,no,nv*nv*no,-1.0_realk,w1,no,w2,no,0.0_realk,dens,nm)
+      !
+      call array_reorder_4d(1.0_realk,t2,nv,no,nv,no,[2,1,3,4],0.0_realk,w1)
+      !
+      ! w3[i,j] = - w1[i;a,b,k] w2[j;a,b,k]^T
+      call dgemm('n','t',no,no,nv*nv*no,-1.0_realk,w1,no,w2,no,0.0_realk,w3,no)
+      ! 
+      ! dens[i,a] = w3[i,j] r1[a,j]^T
+      call dgemm('n','t',no,nv,no,1.0_realk,w3,no,r1%p%p,nv,0.0_realk,dens(1,no+1),nm)
+
+      ! dens[a,b] = tb2[a;i,c,j] r2[b;i,c,j]^T
+      call dgemm('n','t',nv,nv,no*nv*no,1.0_realk,tb2,nv,r2,nv,0.0_realk,dens(no+1,no+1),nm)
+
+      ! get 2C-E for r2
+      call dcopy(nv*no*nv*no,r2,1,w1,1)
+      call array_reorder_4d(-1.0_realk,r2,nv,no,nv,no,[3,2,1,4],2.0_realk,w1)
+      !
+      ! w2[a,i] = w1[a,i;c,k] tbar1[c,k]
+      call dgemv('n',nv*no,nv*no,1.0_realk,w1,nv*no,tbar1%p%p,1,0.0_realk,w2,1)
+      !
+      do i=1,no
+         do a=1,nv
+            pos = a + (i-1)*nv
+            dens(i,no+a) = dens(i,no+a) + w2(pos) + 2.0_realk*r1%p%p(pos)
+            dens(no+a,i) = 0.0_realk
+         end do
+      end do
+      !
+      ! w1[b,a] = tb2[b;k,c,j] t2[a;k,c,j]^T
+      call dgemm('n','t',nv,nv,no*nv*no,1.0_realk,tb2,nv,t2,nv,0.0_realk,w1,nv)
+      !
+      ! dens[i,a] -= r1[b,i] w1[b,a] 
+      call dgemm('t','n',no,nv,nv,-1.0_realk,r1%p%p,nv,w1,nv,1.0_realk,dens(1,no+1),nm)
+
+   end do BatchI
+
+   ! last parts of density matrix
+   ! ----------------------------
+   !
+   ! dens[i,j] -= r1[a,i]^T tbar1[a,j]
+   call dgemm('t','n',no,no,nv,-1.0_realk,r1%p%p,nv,tbar1%p%p,nv,1.0_realk,dens,nm)
+   !
+   ! dens[a,b] += tbar1[a,i] r1[b,i]^T
+   call dgemm('n','t',nv,nv,no,1.0_realk,tbar1%p%p,nv,r1%p%p,nv,1.0_realk,dens(no+1,no+1),nm)
+
+   ! free stuff
+   ! ----------
+   call mem_dealloc(tfov)
+   call mem_dealloc(tb1tmp)
+   call mem_dealloc(r2)
+   call mem_dealloc(t2)
+   call mem_dealloc(tb2)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(w3)
+   call mem_dealloc(Bov)
+   call mem_dealloc(Bvo)
+   call mem_dealloc(Bbar1_vo)
+   call mem_dealloc(Bbar2_vo)
+   call mem_dealloc(Bbar1_ov)
+   call mem_dealloc(Bbar2_ov)
+
+end subroutine get_ricc2_eta_density_matrix
 
 end module ricc2_module
 
