@@ -319,11 +319,11 @@ contains
 
     ! now follows the main loop, which is collapsed.
 
-!$acc data create(trip_tmp,trip_ampl,tmp_res_e5) &
-!$acc& copyin(eivalvirt,t1_ptr) copy(e4,e5) if(full_no_frags)
-!
-!$acc data create(trip_tmp,trip_ampl) &
-!$acc& copyin(eivalvirt) copy(ccsdpt_singles) if(.not. full_no_frags)
+!$acc enter data create(trip_tmp,trip_ampl) copyin(eivalvirt)
+
+!$acc enter data create(tmp_res_e5) copyin(t1_ptr,e4,e5) if(full_no_frags)
+
+!$acc enter data copyin(pt_1) if(.not. full_no_frags)
 
     ijrun_par: do while (ij_count <= ij_max_count)
 
@@ -603,12 +603,12 @@ contains
 
                       k_count = k_count+1
 
-!$acc data pcopyin(ccsd_i,ccsd_j,ccsd_k,&
+!$acc enter data pcopyin(ccsd_i,ccsd_j,ccsd_k,&
 !$acc& vvvo_i,vvvo_j,vvvo_k,&
 !$acc& ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj,&
 !$acc& vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj)
-!
-!$acc data pcopy(ccsdpt_doubles(:,:,:,i),ccsdpt_doubles(:,:,:,j),ccsdpt_doubles(:,:,:,k)) if(.not. full_no_frags)
+
+!$acc enter data pcopyin(pt_2(:,:,:,i),pt_2(:,:,:,j),pt_2(:,:,:,k)) if(.not. full_no_frags)
 
                       ! generate tuple(s)
                       TypeOfTuple_par_ijk: select case(tuple_type)
@@ -648,7 +648,14 @@ contains
                             call time_start_phase(PHASE_WORK, ttot = time_driv )
                             time_driv_tot = time_driv_tot + time_driv
 
+!$acc exit data copyout(pt_2(:,:,:,i),pt_2(:,:,:,k))
+
                          endif
+
+!$acc exit data delete(ccsd_i,ccsd_k,&
+!$acc& vvvo_i,vvvo_k,&
+!$acc& ovoo_ij,ovoo_ik,ovoo_ki,&
+!$acc& vvoo_ij,vvoo_ik,vvoo_ki)
 
                       case(2)
 
@@ -685,7 +692,14 @@ contains
                             call time_start_phase(PHASE_WORK, ttot = time_driv )
                             time_driv_tot = time_driv_tot + time_driv
 
+!$acc exit data copyout(pt_2(:,:,:,i),pt_2(:,:,:,j))
+
                          endif
+
+!$acc exit data delete(ccsd_i,ccsd_j,&
+!$acc& vvvo_i,vvvo_j,&
+!$acc& ovoo_ij,ovoo_ji,ovoo_jk,&
+!$acc& vvoo_ij,vvoo_ji,vvoo_jk)
 
                       case(3)
 
@@ -724,14 +738,18 @@ contains
                             call time_start_phase(PHASE_WORK, ttot = time_driv )
                             time_driv_tot = time_driv_tot + time_driv
 
+!$acc exit data copyout(pt_2(:,:,:,i),pt_2(:,:,:,j),pt_2(:,:,:,k))
+
                          endif
+
+!$acc exit data delete(ccsd_i,ccsd_j,ccsd_k,&
+!$acc& vvvo_i,vvvo_j,vvvo_k,&
+!$acc& ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj,&
+!$acc& vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj)
 
                       end select TypeOfTuple_par_ijk
 
                       if (k_count .eq. tile_size_tmp_k) k_count = 0
-
-!$acc end data
-!$acc end data
 
                    end do ! end k loop 
 
@@ -758,13 +776,16 @@ contains
 
     enddo ijrun_par
 
+!$acc exit data delete(tmp_res_e5,t1_ptr) copyout(e4,e5) if(full_no_frags)
+
+!$acc exit data copyout(pt_1) if(.not. full_no_frags)
+
+!$acc exit data delete(trip_tmp,trip_ampl,eivalvirt)
+
     ! release ij_array
     call mem_dealloc(ij_array)
 
     call time_start_phase(PHASE_WORK)
-
-!$acc end data
-!$acc end data
 
     !measure idle time after loop
     call time_start_phase(PHASE_IDLE)
@@ -1089,11 +1110,11 @@ contains
 
 #endif
 
-!$acc data create(trip_tmp,trip_ampl,tmp_res_e5) &
-!$acc& copyin(eivalvirt,t1_ptr) copy(e4,e5) if(full_no_frags)
-!
-!$acc data create(trip_tmp,trip_ampl) &
-!$acc& copyin(eivalvirt) copy(ccsdpt_singles) if(.not. full_no_frags)
+!$acc enter data create(trip_tmp,trip_ampl) copyin(eivalvirt)
+
+!$acc enter data create(tmp_res_e5) copyin(t1_ptr,e4,e5) if(full_no_frags)
+
+!$acc enter data copyin(pt_1) if(.not. full_no_frags)
 
  irun_ser: do i=2,nocc ! i == j == k == 1 gives zero contribution
 
@@ -1145,12 +1166,12 @@ contains
 
                     end if
 
-!$acc data pcopyin(ccsd_i,ccsd_j,ccsd_k,&
+!$acc enter data pcopyin(ccsd_i,ccsd_j,ccsd_k,&
 !$acc& vvvo_i,vvvo_j,vvvo_k,&
 !$acc& ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj,&
 !$acc& vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj)
-!
-!$acc data pcopy(ccsdpt_doubles(:,:,:,i),ccsdpt_doubles(:,:,:,j),ccsdpt_doubles(:,:,:,k)) if(.not. full_no_frags)
+
+!$acc enter data pcopyin(pt_2(:,:,:,i),pt_2(:,:,:,j),pt_2(:,:,:,k)) if(.not. full_no_frags)
 
                     ! generate tuple(s)
                     TypeOfTuple_ser_ijk: select case(tuple_type)
@@ -1180,7 +1201,14 @@ contains
                                                & pt_2(:,:,:,i),pt_2(:,:,:,k),&
                                                & trip_tmp,trip_ampl,async_id,num_ids,cublas_handle)
 
+!$acc exit data copyout(pt_2(:,:,:,i),pt_2(:,:,:,k))
+
                        endif
+
+!$acc exit data delete(ccsd_i,ccsd_k,&
+!$acc& vvvo_i,vvvo_k,&
+!$acc& ovoo_ij,ovoo_ik,ovoo_ki,&
+!$acc& vvoo_ij,vvoo_ik,vvoo_ki)
 
                     case(2)
 
@@ -1207,7 +1235,14 @@ contains
                                                & pt_2(:,:,:,i),pt_2(:,:,:,j),&
                                                & trip_tmp,trip_ampl,async_id,num_ids,cublas_handle)
 
+!$acc exit data copyout(pt_2(:,:,:,i),pt_2(:,:,:,j))
+
                        endif
+
+!$acc exit data delete(ccsd_i,ccsd_j,&
+!$acc& vvvo_i,vvvo_j,&
+!$acc& ovoo_ij,ovoo_ji,ovoo_jk,&
+!$acc& vvoo_ij,vvoo_ji,vvoo_jk)
 
                     case(3)
 
@@ -1236,12 +1271,16 @@ contains
                                                & pt_2(:,:,:,i),pt_2(:,:,:,j),pt_2(:,:,:,k),&
                                                & trip_tmp,trip_ampl,async_id,num_ids,cublas_handle)
 
+!$acc exit data copyout(pt_2(:,:,:,i),pt_2(:,:,:,j),pt_2(:,:,:,k))
+
                        endif
 
-                    end select TypeOfTuple_ser_ijk
+!$acc exit data delete(ccsd_i,ccsd_j,ccsd_k,&
+!$acc& vvvo_i,vvvo_j,vvvo_k,&
+!$acc& ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj,&
+!$acc& vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj)
 
-!$acc end data
-!$acc end data
+                    end select TypeOfTuple_ser_ijk
 
                  end do krun_ser
 
@@ -1249,8 +1288,11 @@ contains
 
            end do irun_ser
 
-!$acc end data
-!$acc end data
+!$acc exit data delete(tmp_res_e5,t1_ptr) copyout(e4,e5) if(full_no_frags)
+
+!$acc exit data copyout(pt_1) if(.not. full_no_frags)
+
+!$acc exit data delete(trip_tmp,trip_ampl,eivalvirt)
 
 #ifdef VAR_CUBLAS
 
@@ -1524,11 +1566,11 @@ contains
 
     ! now follows the main loop, which is collapsed like for the ijk scheme (cf. ijk_loop_par)
 
-!$acc data create(trip_tmp,trip_ampl,tmp_res_e5) &
-!$acc& copyin(eivalvirt,t1_ptr) copy(e4,e5) if(full_no_frags)
-!
-!$acc data create(trip_tmp,trip_ampl) &
-!$acc& copyin(eivalvirt) copy(ccsdpt_singles) if(.not. full_no_frags)
+!$acc enter data create(trip_tmp,trip_ampl) copyin(eivalocc)
+
+!$acc enter data create(tmp_res_e5) copyin(t1_ptr,e4,e5) if(full_no_frags)
+
+!$acc enter data copyin(pt_1) if(.not. full_no_frags)
 
  abrun_par: do ab_count = 1,b_size + 1
 
@@ -1782,12 +1824,12 @@ contains
 
                       c_count = c_count+1
 
-!$acc data pcopyin(ccsd_a,ccsd_b,ccsd_c,&
+!$acc enter data pcopyin(ccsd_a,ccsd_b,ccsd_c,&
 !$acc& ooov_a,ooov_b,ooov_c,&
-!$acc& vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb,&
-!$acc& oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb)
-!
-!$acc data pcopy(ccsdpt_doubles(:,:,:,a),ccsdpt_doubles(:,:,:,b),ccsdpt_doubles(:,:,:,c)) if(.not. full_no_frags)
+!$acc& oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
+!$acc& vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb)
+
+!$acc enter data pcopyin(pt_2(:,:,:,a),pt_2(:,:,:,b),pt_2(:,:,:,c)) if(.not. full_no_frags)
 
                       ! generate tuple(s)
                       TypeOfTuple_par_abc: select case(tuple_type)
@@ -1827,7 +1869,14 @@ contains
                             call time_start_phase(PHASE_WORK, ttot = time_driv )
                             time_driv_tot = time_driv_tot + time_driv
 
+!$acc exit data copyout(pt_2(:,:,:,a),pt_2(:,:,:,c))
+
                          endif
+
+!$acc exit data delete(ccsd_a,ccsd_c,&
+!$acc& ooov_a,ooov_c,&
+!$acc& oovv_ab,oovv_ac,oovv_ca,&
+!$acc& vovv_ab,vovv_ac,vovv_ca)
 
                       case(2)
 
@@ -1864,7 +1913,14 @@ contains
                             call time_start_phase(PHASE_WORK, ttot = time_driv )
                             time_driv_tot = time_driv_tot + time_driv
 
+!$acc exit data copyout(pt_2(:,:,:,a),pt_2(:,:,:,b))
+
                          endif
+
+!$acc exit data delete(ccsd_a,ccsd_b,&
+!$acc& ooov_a,ooov_b,&
+!$acc& oovv_ab,oovv_ba,oovv_bc,&
+!$acc& vovv_ab,vovv_ba,vovv_bc)
 
                       case(3)
 
@@ -1902,14 +1958,18 @@ contains
                             call time_start_phase(PHASE_WORK, ttot = time_driv )
                             time_driv_tot = time_driv_tot + time_driv
 
+!$acc exit data copyout(pt_2(:,:,:,a),pt_2(:,:,:,b),pt_2(:,:,:,c))
+
                          endif
+
+!$acc exit data delete(ccsd_a,ccsd_b,ccsd_c,&
+!$acc& ooov_a,ooov_b,ooov_c,&
+!$acc& oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
+!$acc& vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb)
 
                       end select TypeOfTuple_par_abc
 
                       if (c_count .eq. tile_size_tmp_c) c_count = 0
-
-!$acc end data
-!$acc end data
 
                    end do ! end c loop 
 
@@ -1936,10 +1996,13 @@ contains
 
        enddo abrun_par
 
-    call time_start_phase(PHASE_WORK)
+!$acc exit data delete(tmp_res_e5,t1_ptr) copyout(e4,e5) if(full_no_frags)
 
-!$acc end data
-!$acc end data
+!$acc exit data copyout(pt_1) if(.not. full_no_frags)
+
+!$acc exit data delete(trip_tmp,trip_ampl,eivalocc)
+
+    call time_start_phase(PHASE_WORK)
 
     if (alloc_in_dummy) then
        call tensor_unlock_wins(vovv,all_nodes=.true.)
@@ -2247,11 +2310,11 @@ contains
 
 #endif
 
-!$acc data create(trip_tmp,trip_ampl,tmp_res_e5) &
-!$acc& copyin(eivalvirt,t1_ptr) copy(e4,e5) if(full_no_frags)
-!
-!$acc data create(trip_tmp,trip_ampl) &
-!$acc& copyin(eivalvirt) copy(ccsdpt_singles) if(.not. full_no_frags)
+!$acc enter data create(trip_tmp,trip_ampl) copyin(eivalocc)
+
+!$acc enter data create(tmp_res_e5) copyin(t1_ptr,e4,e5) if(full_no_frags)
+
+!$acc enter data copyin(pt_1) if(.not. full_no_frags)
 
     do a = 2,nvirt ! a == b == c == 1 gives zero contribution
 
@@ -2306,12 +2369,12 @@ contains
                              & oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
                              & ccsd_doubles,ooov,vovv,oovv,async_id,num_ids,3)
 
-!$acc data pcopyin(ccsd_a,ccsd_b,ccsd_c,&
+!$acc enter data pcopyin(ccsd_a,ccsd_b,ccsd_c,&
 !$acc& ooov_a,ooov_b,ooov_c,&
-!$acc& vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb,&
-!$acc& oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb)
-!
-!$acc data pcopy(ccsdpt_doubles(:,:,:,a),ccsdpt_doubles(:,:,:,b),ccsdpt_doubles(:,:,:,c)) if(.not. full_no_frags)
+!$acc& oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
+!$acc& vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb)
+
+!$acc enter data pcopyin(pt_2(:,:,:,a),pt_2(:,:,:,b),pt_2(:,:,:,c)) if(.not. full_no_frags)
 
              ! generate tuple(s)
              TypeOfTuple_ser_abc: select case(tuple_type)
@@ -2341,7 +2404,14 @@ contains
                                         & pt_2(:,:,:,a),pt_2(:,:,:,c),&
                                         & trip_tmp,trip_ampl,async_id,num_ids,cublas_handle)
 
+!$acc exit data copyout(pt_2(:,:,:,a),pt_2(:,:,:,c))
+
                 endif
+
+!$acc exit data delete(ccsd_a,ccsd_c,&
+!$acc& ooov_a,ooov_c,&
+!$acc& oovv_ab,oovv_ac,oovv_ca,&
+!$acc& vovv_ab,vovv_ac,vovv_ca)
 
              case(2)
 
@@ -2368,7 +2438,14 @@ contains
                                         & pt_2(:,:,:,a),pt_2(:,:,:,b),&
                                         & trip_tmp,trip_ampl,async_id,num_ids,cublas_handle)
 
+!$acc exit data copyout(pt_2(:,:,:,a),pt_2(:,:,:,b))
+
                 endif
+
+!$acc exit data delete(ccsd_a,ccsd_b,&
+!$acc& ooov_a,ooov_b,&
+!$acc& oovv_ab,oovv_ba,oovv_bc,&
+!$acc& vovv_ab,vovv_ba,vovv_bc)
 
              case(3)
 
@@ -2396,12 +2473,16 @@ contains
                                         & pt_2(:,:,:,a),pt_2(:,:,:,b),pt_2(:,:,:,c),&
                                         & trip_tmp,trip_ampl,async_id,num_ids,cublas_handle)
 
+!$acc exit data copyout(pt_2(:,:,:,a),pt_2(:,:,:,b),pt_2(:,:,:,c))
+
                 endif
 
-             end select TypeOfTuple_ser_abc
+!$acc exit data delete(ccsd_a,ccsd_b,ccsd_c,&
+!$acc& ooov_a,ooov_b,ooov_c,&
+!$acc& oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
+!$acc& vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb)
 
-!$acc end data
-!$acc end data
+             end select TypeOfTuple_ser_abc
 
           end do
 
@@ -2409,8 +2490,11 @@ contains
  
     end do 
 
-!$acc end data
-!$acc end data
+!$acc exit data delete(tmp_res_e5,t1_ptr) copyout(e4,e5) if(full_no_frags)
+
+!$acc exit data copyout(pt_1) if(.not. full_no_frags)
+
+!$acc exit data delete(trip_tmp,trip_ampl,eivalocc)
 
 #ifdef VAR_CUBLAS
 
