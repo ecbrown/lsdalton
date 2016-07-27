@@ -679,10 +679,10 @@ subroutine get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv, &
          end do
       end do
    end do
-   write(DECinfo%output,*) "RHS Eab correct"
-   call ls_output(fbar_vv,1,nv,1,nv,nv,nv,1,DECinfo%output)
-   write(DECinfo%output,*) "RHS Eij correct"
-   call ls_output(fbar_oo,1,no,1,no,no,no,1,DECinfo%output)
+   !write(DECinfo%output,*) "RHS Eab correct"
+   !call ls_output(fbar_vv,1,nv,1,nv,nv,nv,1,DECinfo%output)
+   !write(DECinfo%output,*) "RHS Eij correct"
+   !call ls_output(fbar_oo,1,no,1,no,no,no,1,DECinfo%output)
    !write(DECinfo%output,*) "R2 array correct"
    !call ls_output(r2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
    !write(DECinfo%output,*) "Bar integral correct"
@@ -822,8 +822,8 @@ subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,y
          end do
       end do
    end do
-   write(DECinfo%output,*) "tbar2 correct"
-   call ls_output(tbar2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+   !write(DECinfo%output,*) "tbar2 correct"
+   !call ls_output(tbar2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
 
    
    ! get (vo|vv) barred integrals
@@ -879,7 +879,6 @@ subroutine get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock,Co,Cv,xv,yo,xbarv,y
    call array4_free(gao)
    !call get_f2_matrix_dbg(nb,no,nv,eocc,evir,co,cv,yo,xv,tbar1,r1,f2,excit,lsit)
    call get_f2_matrix_dbg_bis(nb,no,nv,eocc,evir,co,cv,yo,xv,tbar1,r1,f2,excit,lsit)
-   f2 = 0.0_realk
    call get_full_eri(lsit,nb,gao)
 
    ! contract f2 with integrals
@@ -1041,7 +1040,7 @@ subroutine get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co,Cv,xv,yo,xbarv,ybaro
       do k=1,no
          do a=1,nv
             do c=1,nv
-               !m1(a,i) = m1(a,i) + (2.0_realk*govov%val(k,c,i,a) - govov%val(k,a,i,c))*Cint(c,k)
+               m1(a,i) = m1(a,i) + (2.0_realk*govov%val(k,c,i,a) - govov%val(k,a,i,c))*Cint(c,k)
             end do
          end do
       end do

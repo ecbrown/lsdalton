@@ -1238,6 +1238,17 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call get_b1_transformation_matrices_left(nb,no,nv,tbar1,xv%p%p,yo%p%p,xbo,ybv)
 
 
+if (DECinfo%HACK) then
+   !DEBUG VERSION
+   call get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock%p%p,Co%p%p,Cv%p%p,xv%p%p,yo%p%p,xbv, &
+      & ybo,t1%p%p,tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
+   call get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock%p%p,Co%p%p,Cv%p%p,xv%p%p,yo%p%p,xbv,ybo,xbo,ybv, &
+      & tbar1%p%p,t1%p%p,r1%p%p,RHS%p%p,excit,lsit)
+   call get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p,xbv,ybo, &
+      & tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
+   call tensor_free(t1fock)
+   !DEBUG VERSION
+else
    ! get 3 center integrals required to build right doubles vector
    ! -------------------------------------------------------------
    call get_ricc2_integrals2(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,Boo,right=.false.)
@@ -1439,16 +1450,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call mem_dealloc(Bbar2_oo)
    call mem_dealloc(Yinter)
    call mem_dealloc(Yinter2)
-
-
-   !  ====================== DEBUG ==========================
-   !call get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock%p%p,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
-   !   & xbv,ybo,xbo,ybv,tbar1%p%p,t1%p%p,r1%p%p,RHS%p%p,excit,lsit)
-
-   !call get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
-   !   & xbv,ybo,tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
-   !  ====================== DEBUG ==========================
-
+end if
 
    ! convert RHS back to original basis
    ! ----------------------------------
@@ -3680,11 +3682,6 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
    if (job==2) then
       ecorr = ecorr + ec1 + ec2
       call mem_dealloc(w3)
-   end if
-
-   if (job==7) then
-      write(DECinfo%output,*) "tbar2 wrong"
-      call ls_output(w2,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
    end if
 
 end subroutine get_batched_doubles_amplitudes
