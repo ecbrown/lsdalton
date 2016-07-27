@@ -1297,7 +1297,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    end do
    !write(decinfo%output,*) "rfov wrong"
    !call ls_output(rfov%p%p,1,no,1,nv,no,nv,1,DECinfo%output)
-   !call tensor_add(RHS,2.0_realk,rfov,a=1.0_realk,order=[2,1])
+   call tensor_add(RHS,2.0_realk,rfov,a=1.0_realk,order=[2,1])
 
 
    ! Get 0 contribution to linear transformed vector
@@ -1399,11 +1399,11 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    
    ! interQ[Q] <= Bbar2_vo[Q,c,k] tbar1[c,k]
    call dgemv('n',nx,nv*no,1.0_realk,Bbar2_vo,nx,tbar1%p%p,1,0.0_realk,interQ,1)
-   !call get_J_and_G_contributions(nx,nb,no,nv,co%p%p,xv%p%p,cv%p%p,Bbar2_oo,interQ,Yinter,RHS,tb1tmp,lsit)
+   call get_J_and_G_contributions(nx,nb,no,nv,co%p%p,xv%p%p,cv%p%p,Bbar2_oo,interQ,Yinter2,RHS,tb1tmp,lsit)
 
    ! interQ[Q] <= Bbar1_vo[Q,c,k] tbar1[c,k]
    call dgemv('n',nx,nv*no,1.0_realk,Bbar1_vo,nx,tbar1%p%p,1,0.0_realk,interQ,1)
-   !call get_J_and_G_contributions(nx,nb,no,nv,co%p%p,xbv,cv%p%p,Boo,interQ,Yinter2,RHS,tb1tmp,lsit)
+   call get_J_and_G_contributions(nx,nb,no,nv,co%p%p,xbv,cv%p%p,Boo,interQ,Yinter,RHS,tb1tmp,lsit)
 
    call mem_dealloc(Bbar1_vo)
    call mem_dealloc(Bbar2_vo)
@@ -1416,23 +1416,23 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call mem_alloc(w1,nx*nv*no,"ricc2 RHS ex mult w1 3")
    call mem_alloc(w2,nx*no*no,"ricc2 RHS ex mult w2 3")
    !
-   ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
-   call array_reorder_3d(1.0_realk,Yinter,nx,nv,no,[2,1,3],0.0_realk,w1)
+   ! w1[a,Q,k] <= Yinter2[Q,a,k] (reordering)
+   call array_reorder_3d(1.0_realk,Yinter2,nx,nv,no,[2,1,3],0.0_realk,w1)
    !
    ! w2[Q,~k,i] <= Boo[Q,i,~k] (reordering)
    call array_reorder_3d(1.0_realk,Boo,nx,no,no,[1,3,2],0.0_realk,w2)
    !
    ! RHS[a;i] <= RHS[a;i] - w1[~a;Q,k] w2[Q,~k,i]
-   !call dgemm('n','n',nv,no,nx*no,-1.0_realk,w1,nv,w2,nx*no,1.0_realk,RHS%p%p,nv)
+   call dgemm('n','n',nv,no,nx*no,-1.0_realk,w1,nv,w2,nx*no,1.0_realk,RHS%p%p,nv)
    !
-   ! w1[a,Q,k] <= Yinter2[Q,a,k] (reordering)
-   call array_reorder_3d(1.0_realk,Yinter2,nx,nv,no,[2,1,3],0.0_realk,w1)
+   ! w1[a,Q,k] <= Yinter[Q,a,k] (reordering)
+   call array_reorder_3d(1.0_realk,Yinter,nx,nv,no,[2,1,3],0.0_realk,w1)
    !
    ! w2[Q,~k,i] <= Bbar2_oo[Q,i,~k] (reordering)
    call array_reorder_3d(1.0_realk,Bbar2_oo,nx,no,no,[1,3,2],0.0_realk,w2)
    !
    ! RHS[a;i] <= RHS[a;i] - w1[~a;Q,k] w2[Q,~k,i]
-   !call dgemm('n','n',nv,no,nx*no,-1.0_realk,w1,nv,w2,nx*no,1.0_realk,RHS%p%p,nv)
+   call dgemm('n','n',nv,no,nx*no,-1.0_realk,w1,nv,w2,nx*no,1.0_realk,RHS%p%p,nv)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
    call mem_dealloc(Boo)
@@ -1442,11 +1442,11 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
 
 
    !  ====================== DEBUG ==========================
-   call get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock%p%p,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
-      & xbv,ybo,xbo,ybv,tbar1%p%p,t1%p%p,r1%p%p,RHS%p%p,excit,lsit)
+   !call get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock%p%p,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
+   !   & xbv,ybo,xbo,ybv,tbar1%p%p,t1%p%p,r1%p%p,RHS%p%p,excit,lsit)
 
-   call get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
-      & xbv,ybo,tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
+   !call get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p, &
+   !   & xbv,ybo,tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
    !  ====================== DEBUG ==========================
 
 
