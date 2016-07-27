@@ -1898,19 +1898,16 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
 
          ! get right excitation doubles amplitudes
          ! --------------------------------------
-         call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
-            & w1,r2,job=4,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,excit=excit(iexc),twocme=.false.)
+         call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
+            & excit=excit(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
 
          ! get left excitation doubles amplitudes
          ! --------------------------------------
-         call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
-            & w1,l2,job=5,t1=t1tmp,b1=l1tmp,Bov=Bov,Bbar1_ov=Bbar1_ov, &
-            & Bbar2_ov=Bbar2_ov,excit=excit(iexc))
-
+         call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=l2, &
+            & excit=excit(iexc),b1=l1tmp,fov=tfov,Bov=Bov,Bbar1_ov=Bbar1_ov,Bbar2_ov=Bbar2_ov)
 
          ! normalize excitation vectors
          ! ----------------------------
-         !
          ! The half factor on the doubles part is there to be consistent
          ! with the response equations in which the doubles R2 are also
          ! contracted with a factor half
@@ -3377,8 +3374,8 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, 
 
       ! Calculate relevant integrals depending on job
       ! ---------------------------------------------
-      call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir, &
-         & w1,w2,job,ecorr,t1,b1,Bov,Bbar1_vo,Bbar2_vo,Bbar1_ov,Bbar2_ov,excit)
+      call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, &
+         & ecorr,excit,t1,b1,fov,Bvo,Bbar1_vo,Bbar2_vo,Bov,Bbar1_ov,Bbar2_ov)
 
 
       ! Calculate Y-intermediates if required
@@ -3429,59 +3426,45 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, 
 end subroutine get_Yinter_and_I_contribution
 
 
-!> \brief  Calculate RI-CC2 doubles amplitudes (not necessarily ground state)
+!> \brief  General routine for the calculation of RI-CC2 doubles vectors in batches.
+!          See get_Yinter_and_I_contribution routine for a job ID description.
+!
 !> \author Pablo Baudin
 !> \date   May 2016
-
-! possibilities:
-! --------------
-!   job=1: called from residual to get Yintermediates I part 
-!   job=2: like job=1 plus correlation energy
-!   job=3: called from linear response to get I.1 part (from t2)
-!   job=4: called from linear response to get I.2 part (from b2) and Yinter
-!   job=5: Same as 4 but for left transformation (I part is done outside)
-!   job=6: Calculate Yinter for ground state multiplier's RHS
-!
-! When called for left-transformation with job=1,3, fov contains trial vector 
-! and is contracted with doubles GS amplitudes to form Cinter in vector array
-!
-! Memory requirment for working arrays:
-!   w1size = max(nv*bdim*nv*no, nv*no*nx, no*nv)
-!   w2size = max(nv*bdim*nv*no)
-subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir, &
-      & w1,w2,job,ecorr,t1,b1,Bov,Bbar1_vo,Bbar2_vo,Bbar1_ov,Bbar2_ov,excit,twocme)
+subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, &
+      & ecorr,excit,t1,b1,fov,Bvo,Bbar1_vo,Bbar2_vo,Bov,Bbar1_ov,Bbar2_ov,twocme)
 
    implicit none
 
    !> orbital dimentions
    integer, intent(in) :: nx, nb, no, nv, bd, bsta
-   !> 3-center MO integral (virtual, occupied)
-   real(realk), intent(in) :: Bvo(nx,nv,no)
-   !> T1/B1 transformed fock matrix
-   real(realk), intent(in) :: fov(no,nv)
    !> orbital energies
    real(realk), intent(in) :: eocc(no), evir(nv)
+   !> Job ID, which type of doubles to compute
+   integer, intent(in) :: job
    !> working array for integrals
    real(realk), intent(inout) :: w1(:) 
    !> working array, return doubles amplitudes
    real(realk), intent(inout) :: w2(:)
-   !> what kind of job is it (see above):
-   integer, intent(in) :: job
 
    !> correlation energy
    real(realk), intent(inout), optional :: ecorr
-   !> singles amplitudes (ground state)
-   real(realk), intent(in), optional :: t1(no,nv)
-   !> singles amplitudes (transition)
-   real(realk), intent(in), optional :: b1(no,nv)
-   !> 3-center MO integral (virtual, occupied)
-   real(realk), intent(in), optional, target :: Bov(nx,no,nv)
-   real(realk), intent(in), optional, target :: Bbar1_vo(nx,nv,no)
-   real(realk), intent(in), optional, target :: Bbar2_vo(nx,nv,no)
-   real(realk), intent(in), optional, target :: Bbar1_ov(nx,no,nv)
-   real(realk), intent(in), optional, target :: Bbar2_ov(nx,no,nv)
    !> guess excitation energy
    real(realk), intent(in), optional :: excit
+   !> singles amplitudes (ground state)
+   real(realk), intent(in), optional :: t1(no,nv)
+   !> singles amplitudes (transition) or multipliers
+   real(realk), intent(in), optional :: b1(no,nv)
+   !> transformed fock-like matrix
+   real(realk), intent(in), optional :: fov(no,nv)
+   !> 3-center MO integrals vir-occ
+   real(realk), intent(in), optional :: Bvo(nx,nv,no)
+   real(realk), intent(in), optional :: Bbar1_vo(nx,nv,no)
+   real(realk), intent(in), optional :: Bbar2_vo(nx,nv,no)
+   !> 3-center MO integrals occ-vir
+   real(realk), intent(in), optional, target :: Bov(nx,no,nv)
+   real(realk), intent(in), optional, target :: Bbar1_ov(nx,no,nv)
+   real(realk), intent(in), optional, target :: Bbar2_ov(nx,no,nv)
    !> calculate 2*coulomb - exchange contributions
    logical, intent(in), optional :: twocme
 
@@ -3570,7 +3553,7 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
       call dgemm('t','n',nv*bd,no*nv,nx,2.0_realk,w2,nx,Bov,nx,1.0_realk,w1,nv*bd)
 
    case default
-      call lsquit("get_batched_doubles_amplitudes: wrong job input",DECinfo%output)
+      call lsquit("get_batched_doubles_vectors: unkown job input",DECinfo%output)
    end select
 
    ! get non-T1 transformed integrals if correlation energy is required
@@ -3656,7 +3639,7 @@ subroutine get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,fov,eocc,evir,
       call mem_dealloc(w3)
    end if
 
-end subroutine get_batched_doubles_amplitudes
+end subroutine get_batched_doubles_vectors
 
 
 !> \brief  Calculate J and G contributions to RI-CC2 residual/linear trans. vector
@@ -4210,6 +4193,7 @@ subroutine get_ricc2_mem2(nx,nb,no,nv,bdim,w1size,w2size,mem,rsp)
 
 end subroutine get_ricc2_mem2
 
+
 !> \brief  Calculate one-particle ricc2 density matrices for first order properties
 !          [denoted with xi super-script in J. Chem. Phys. 117. 6939 (2002)]
 !> \Author Pablo Baudin
@@ -4332,6 +4316,7 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
    call array_reorder_2d(1.0_realk,t1%p%p,nv,no,[2,1],0.0_realk,t1tmp)
    call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov)
    call mem_dealloc(interQ)
+   call mem_dealloc(t1tmp)
     
 
    call mem_alloc(t2,max(nv*no*nv*no,nx*nv*no))
@@ -4350,14 +4335,14 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
       if (fm) then
          ! get doubles transition multipliers
          ! ----------------------------------
-         call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
-            & w1,b2,job=5,b1=b1tmp,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2,excit=-excit)
+         call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=b2, &
+            & excit=-excit,b1=b1tmp,fov=tfov,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2)
 
          ! add f2 matrix
          ! -------------
          ! Use t2 as intermediate
-         call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,rfov,eocc,evir, &
-            & w1,t2,job=5,b1=tb1tmp,Bov=Bov,Bbar1_ov=Bbar1F,Bbar2_ov=Bbar2F,excit=-excit)
+         call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=t2, &
+            & excit=-excit,b1=tb1tmp,fov=rfov,Bov=Bov,Bbar1_ov=Bbar1F,Bbar2_ov=Bbar2F)
 
          ! add f2 (in t2) to b2
          call daxpy(nv*no*nv*no,1.0_realk,t2,1,b2,1)
@@ -4365,14 +4350,15 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
       else 
          ! get left excitation doubles amplitudes
          ! --------------------------------------
-         call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
-            & w1,b2,job=5,b1=b1tmp,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2,excit=excit)
+         call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=b2, &
+            & excit=excit,b1=b1tmp,fov=tfov,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2)
+
       end if
 
       ! get ground states doubles amplitudes
       ! ------------------------------------
-      call get_batched_doubles_amplitudes(nx,nb,no,nv,bd,bsta,Bvo,tfov,eocc,evir, &
-         & w1,t2,job=1,t1=t1tmp,twocme=.false.)
+      call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=1,w1=w1,w2=t2, &
+         & Bvo=Bvo,twocme=.false.)
 
 
       ! get occ-occ part 
@@ -4418,7 +4404,6 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
    call mem_dealloc(t2)
    call mem_dealloc(b2)
    call mem_dealloc(b1tmp)
-   call mem_dealloc(t1tmp)
    call mem_dealloc(w1)
    call mem_dealloc(w2)
    call mem_dealloc(tfov)
@@ -4428,6 +4413,181 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
    call mem_dealloc(Bbar2)
 
 end subroutine get_ricc2_xi_density_matrix
+
+
+!!> \brief  Calculate one-particle ricc2 density matrices for first order properties
+!!          [denoted with eta super-script in J. Chem. Phys. 117. 6939 (2002)]
+!!> \Author Pablo Baudin
+!!> \Date   Jul. 2016
+!subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo, &
+!         & eocc,evir,excit,lsit)
+!
+!   implicit none
+!
+!   !> orbital dimensions
+!   integer, intent(in) :: nb, no, nv, nm
+!   !> one-particle (xi) density matrix
+!   real(realk), intent(inout) :: dens(nm,nm)
+!   !> singles: ground state amplitudes and multipliers and transition amplitudes
+!   type(tensor), intent(in) :: t1, tbar1, r1
+!   !> orbital coef. matrices
+!   type(tensor), intent(in) :: xv, yo, Co, Cv
+!   !> orbital energies
+!   real(realk), intent(in) :: eocc(no), evir(nv)
+!   !> current excitation energy
+!   real(realk), intent(in) :: excit
+!   !> LS item with information needed for integrals
+!   type(lsitem), intent(inout) :: lsit
+!
+!   !> local variables
+!   real(realk), pointer :: xbo(:,:), ybv(:,:)
+!   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:)
+!   real(realk), pointer :: Bbar1(:,:,:), Bbar2(:,:,:)
+!   real(realk), pointer :: Bbar1F(:,:,:), Bbar2F(:,:,:)
+!   real(realk), pointer :: t1tmp(:,:), b1tmp(:,:), r1tmp(:,:), tb1tmp(:,:)
+!   real(realk), pointer :: tfov(:,:), rfov(:,:), interQ(:)
+!   real(realk), pointer :: w1(:), w2(:), r2(:), b2(:), trans(:)
+!
+!   integer :: nx, i, a, pos, trsize
+!   integer :: bdim, nbat, bd, bsta, ibat
+!   logical :: fm
+!
+!   nx = lsit%input%molecule%nbastAUX
+!   dens = 0.0_realk
+!   fm = .false.
+!   if (present(from_mult)) fm = from_mult
+!
+!   ! Get b1 transformation matrices
+!   ! ------------------------------
+!   call mem_alloc(xbo,nb,no,'RI-CC2-dens-xi xbo')
+!   call mem_alloc(ybv,nb,nv,'RI-CC2-dens-xi ybv')
+!   call get_b1_transformation_matrices_left(nb,no,nv,b1,xv%p%p,yo%p%p,xbo,ybv)
+!     
+!   ! Get three center integrals in MO basis 
+!   ! --------------------------------------
+!   call get_ricc2_integrals2(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+!     
+!   call get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1,xbo,cv%p%p,Bbar2,co%p%p,ybv,lsit)
+!   call mem_dealloc(xbo)
+!   call mem_dealloc(ybv)
+!
+!     
+!   ! get t1 transformed fock matrix
+!   ! ------------------------------
+!   call mem_alloc(t1tmp,no,nv,'RI-CC2-dens-xi: t1tmp')
+!   call mem_alloc(b1tmp,no,nv,'RI-CC2-dens-xi: b1tmp')
+!   call mem_alloc(tfov,no,nv,'RI-CC2-dens-xi tfov')
+!   call mem_alloc(interQ,nx,'RI-CC2-dens-xi: interQ')
+!   call mem_alloc(w1,max(nv*no*nv*no,nx*no*no))
+!   call mem_alloc(w2,nv*no*nv*no)
+!
+!   ! b1tmp[i,a] <= b1[a,i] (reordering)
+!   call array_reorder_2d(1.0_realk,b1%p%p,nv,no,[2,1],0.0_realk,b1tmp)
+!   ! t1tmp[i,a] <= t1[a,i] (reordering)
+!   call array_reorder_2d(1.0_realk,t1%p%p,nv,no,[2,1],0.0_realk,t1tmp)
+!   call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov)
+!   call mem_dealloc(interQ)
+!    
+!
+!   call mem_alloc(r2,max(nv*no*nv*no,nx*nv*no))
+!   call mem_alloc(b2,max(nv*no*nv*no,nx*nv*no))
+!
+!   ! Batch over occupied index I
+!   ! ===========================
+!   bdim = no
+!   nbat=(no-1)/bdim + 1 ! number of batches
+!   bd = bdim ! batch dimension
+!   bsta = 1  ! starting index in full space
+!   BatchI: do ibat=1,nbat
+!
+!      if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimenstion of last batch
+!
+!      if (fm) then
+!         ! get doubles transition multipliers
+!         ! ----------------------------------
+!         call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=b2, &
+!            & excit=-excit,b1=b1tmp,fov=tfov,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2)
+!
+!         ! add f2 matrix
+!         ! -------------
+!         ! Use r2 as intermediate
+!         call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=r2, &
+!            & excit=-excit,b1=tb1tmp,fov=rfov,Bov=Bov,Bbar1_ov=Bbar1F,Bbar2_ov=Bbar2F)
+!
+!         ! add f2 (in r2) to b2
+!         call daxpy(nv*no*nv*no,1.0_realk,r2,1,b2,1)
+!
+!      else 
+!         ! get left excitation doubles amplitudes
+!         ! --------------------------------------
+!         call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=b2, &
+!            & excit=excit,b1=b1tmp,fov=tfov,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2)
+!
+!      end if
+!
+!      ! get right doubles vector
+!      ! ------------------------
+!      call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
+!         & excit=excit,Bvo=Bvo,Bbar1_vo=Bbar1,Bbar2_vo=Bbar2,twocme=.false.)
+!
+!      !! get ground states doubles amplitudes
+!      !! ------------------------------------
+!      !call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=1,w1=w1,w2=t2, &
+!      !   & Bvo=Bvo,twocme=.false.)
+!
+!      ! get occ-occ part 
+!      ! ----------------
+!      call array_reorder_4d(1.0_realk,r2,nv,no,nv,no,[2,1,3,4],0.0_realk,w1)
+!      call array_reorder_4d(1.0_realk,b2,nv,no,nv,no,[2,1,3,4],0.0_realk,w2)
+!      !
+!      ! dens[i,j] = - w1[i;a,b,k] w2[j;a,b,k]^T
+!      call dgemm('n','t',no,no,nv*nv*no,-1.0_realk,w1,no,w2,no,0.0_realk,dens,nm)
+!
+!      ! get vir-vir part
+!      ! ----------------
+!      ! dens[a,b] = b2[a;i,c,j] r2[b;i,c,j]^T
+!      call dgemm('n','t',nv,nv,no*nv*no,1.0_realk,b2,nv,r2,nv,0.0_realk,dens(no+1,no+1),nm)
+!
+!      ! get occ-vir and vir-occ parts
+!      ! -----------------------------
+!      ! get 2C-E for r2
+!      call dcopy(nv*no*nv*no,r2,1,w1,1)
+!      call array_reorder_4d(-1.0_realk,r2,nv,no,nv,no,[3,2,1,4],2.0_realk,w1)
+!      !
+!      ! w2[a,i] = w1[a,i;c,k] b1[c,k]
+!      call dgemv('n',nv*no,nv*no,1.0_realk,w1,nv*no,b1%p%p,1,0.0_realk,w2,1)
+!      !
+!      do i=1,no
+!         do a=1,nv
+!            pos = a + (i-1)*nv
+!            dens(i,no+a) = w2(pos)
+!            dens(no+a,i) = 0.0_realk
+!         end do
+!      end do
+!
+!   end do BatchI
+!
+!   ! free stuff
+!   ! ----------
+!   if (fm) then
+!      call mem_dealloc(tb1tmp)
+!      call mem_dealloc(rfov)
+!      call mem_dealloc(Bbar1F)
+!      call mem_dealloc(Bbar2F)
+!   end if
+!   call mem_dealloc(r2)
+!   call mem_dealloc(b2)
+!   call mem_dealloc(b1tmp)
+!   call mem_dealloc(t1tmp)
+!   call mem_dealloc(w1)
+!   call mem_dealloc(w2)
+!   call mem_dealloc(tfov)
+!   call mem_dealloc(Bov)
+!   call mem_dealloc(Bvo)
+!   call mem_dealloc(Bbar1)
+!   call mem_dealloc(Bbar2)
+!
+!end subroutine get_ricc2_eta_density_matrix
 
 end module ricc2_module
 
