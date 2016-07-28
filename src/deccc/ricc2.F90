@@ -1,5 +1,11 @@
 !> @file
 !> CCS and RI-CC2 main routines
+!
+! - Ground state residual
+! - Right and left linear transformations
+! - Right-hand-side for ground state and transition multipliers
+! - Transition dipole moments from one-particle density matrices
+!
 !> \author Pablo Baudin
 
 module ricc2_module
@@ -27,7 +33,6 @@ module ricc2_module
    use tensor_interface_module
    use reorder_frontend_module
    use lstiming
-   use files
    use IntegralInterfaceMOD
    use IntegralInterfaceModuleDF
    use IntegralInterfaceDEC
@@ -40,11 +45,6 @@ module ricc2_module
    use dec_tools_module
    use crop_tools_module
    use ccintegrals
-
-   ! temporary modules
-   use ricc2_noddy_module
-   use matrix_module, only: matrix
-   use matrix_operations
 
    private
 
@@ -297,8 +297,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo, &
 
    ! Get three center integrals in MO B^Q_pi 
    ! ---------------------------------------
-   call get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo)
-   if (dbg) call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo)
 
    if (prt) then
       write(tlabel,'(a)') "RI-CC2: Get 3-center intergrals"
@@ -527,10 +526,9 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo)
-   if (dbg2) call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo)
 
-   call get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,lsit)
+   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,lsit)
    call mem_dealloc(xbv)
    call mem_dealloc(ybo)
 
@@ -824,10 +822,9 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo,right=.false.)
-   if (dbg2) call ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo,right=.false.)
 
-   call get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,lsit)
+   call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,lsit)
    call mem_dealloc(xbo)
    call mem_dealloc(ybv)
 
@@ -1079,7 +1076,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
 
    ! get Boo, Bov and Bvo integrals
    ! ------------------------------
-   call get_ricc2_integrals2(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,Boo,right=.false.)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,Boo,right=.false.)
 
 
    ! Get t1-fock matrix contribution F_ia
@@ -1238,21 +1235,10 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call get_b1_transformation_matrices_left(nb,no,nv,tbar1,xv%p%p,yo%p%p,xbo,ybv)
 
 
-!!f (DECinfo%HACK) then
-!!  !DEBUG VERSION
-!!  call get_trans_mult_RHS_dbg_0(nb,no,nv,eocc,evir,fock%p%p,Co%p%p,Cv%p%p,xv%p%p,yo%p%p,xbv, &
-!!     & ybo,t1%p%p,tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
-!!  call get_trans_mult_RHS_dbg_GH(nb,no,nv,eocc,evir,fock%p%p,Co%p%p,Cv%p%p,xv%p%p,yo%p%p,xbv,ybo,xbo,ybv, &
-!!     & tbar1%p%p,t1%p%p,r1%p%p,RHS%p%p,excit,lsit)
-!!  call get_trans_mult_RHS_dbg_IJX(nb,no,nv,eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p,xbv,ybo, &
-!!     & tbar1%p%p,r1%p%p,RHS%p%p,excit,lsit)
-!!  call tensor_free(t1fock)
-!!  !DEBUG VERSION
-!!lse
    ! get 3 center integrals required to build right doubles vector
    ! -------------------------------------------------------------
-   call get_ricc2_integrals2(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,Boo,right=.false.)
-   call get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit,Bbar2_oo,co%p%p)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,Boo,right=.false.)
+   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit,Bbar2_oo,co%p%p)
 
 
    ! get Yinter built from right doubles vector and Cinter
@@ -1384,7 +1370,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov)
    call mem_dealloc(t1tmp)
 
-   call get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1_ov,xbo,cv%p%p,Bbar2_ov,co%p%p,ybv,lsit)
+   call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1_ov,xbo,cv%p%p,Bbar2_ov,co%p%p,ybv,lsit)
    call mem_alloc(Yinter2,nx,nv,no,'ricc2 RHS ex mult Yinter2')
    call mem_alloc(Bbarred,nx,nv,no,'ricc2 RHS ex mult Bbarred')
    call dcopy(nx*nv*no,Bbar1_vo,1,Bbarred,1)
@@ -1443,7 +1429,6 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call mem_dealloc(Bbar2_oo)
    call mem_dealloc(Yinter)
    call mem_dealloc(Yinter2)
-!end if
 
    ! convert RHS back to original basis
    ! ----------------------------------
@@ -1452,7 +1437,6 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call ccsolver_trafo_basis(Uo,Uv,r1,.false.)
    call tensor_scale(RHS,-1.0_realk)
    call ccsolver_trafo_basis(Uo,Uv,RHS,.false.)
-
 
    ! free everything
    ! ---------------
@@ -1473,7 +1457,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
 end subroutine get_RHS_ricc2_ex_multipliers
 
 
-!> \brief  Calculate RI-CC2 transition dipole moments
+!> \brief  Calculate RI-CC2 transition dipole moments from one-particle density matrices
 !> \author Pablo Baudin
 !> \date   May 2016
 subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,excit, &
@@ -1685,7 +1669,7 @@ subroutine dec_get_ricc2_doubles(nb,no,nv,iajb,t2,eocc,evir,Co,Cv,xv,yo,lsit)
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals2(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
    call mem_alloc(w1,nv,no,nv,no,"decricc2 doubles w1")
    call mem_alloc(w2,nv,no,nv,no,"decricc2 doubles w2")
      
@@ -1840,7 +1824,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
 
    ! get Bov and Bvo integrals
    ! -------------------------
-   call get_ricc2_integrals2(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
 
 
    call mem_alloc(xbv,nb,nv,"ricc2 normal xbv")
@@ -1866,8 +1850,8 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
       call get_b1_transformation_matrices_left(nb,no,nv,l1(iexc),xv%p%p,yo%p%p,xbo,ybv)
 
 
-      call get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
-      call get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1_ov,xbo,cv%p%p,Bbar2_ov,co%p%p,ybv,lsit)
+      call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+      call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1_ov,xbo,cv%p%p,Bbar2_ov,co%p%p,ybv,lsit)
 
 
       call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov)
@@ -1916,7 +1900,6 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
          facl = 1.0_realk/( facr*(nrm1 + nrm2) )
          call tensor_scale(l1(iexc), facl)
          l2 = facl*l2
-
 
       end do BatchI
 
@@ -1968,305 +1951,22 @@ end subroutine ricc2_normalize_excitation_vectors
 
 !========================= PRIVATE ROUTINES ============================
 
+
 !> \brief  Wrapper to three center integral routine for ricc2 integrals
 !> \author Pablo Baudin
-!> \date   Nov. 2015
+!> \date   Jul. 2016
 !
 ! Get Bpq quantities by transformation of C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
 ! All Bpq quantities are allocated during this routine and needs to be deallocated
-! outside.
+! outside. The Boo integrals is calculated if it is present in input and the order of
+! the indices (particle-hole) depends on the "right" argument.
 !
-! FIXME: We should calculate C^P_alpha,beta only once and then transform it.
-subroutine get_ricc2_integrals(nx,nb,nm,no,nv,nbx,Boo,Bvo,Bov,Co,Cv,xv,yo,first,lsit,right)
-
-   implicit none
-
-   !> Number of auxiliary basis functions
-   integer, intent(in) :: nx
-   !> Number of basis functions
-   integer, intent(in) :: nb
-   !> Number of molecular orbitals
-   integer, intent(in) :: nm
-   !> Number of occupied orbitals
-   integer, intent(in) :: no
-   !> Number of virtual orbitals
-   integer, intent(in) :: nv
-   ! Batch dimension of Boo and Bvo on auxiliary set (output)
-   integer, intent(inout) :: nbx
-   !> three center integrals (allocated inside the routine)
-   real(realk), pointer, intent(inout) :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
-   !> transformation matrices for t1-transformed integrals
-   real(realk), intent(in) :: xv(nb,nv), yo(nb,no)
-   !> canonical MO coefficients
-   real(realk) :: Co(nb,no), Cv(nb,no)
-   !> First iteration
-   logical, intent(in) :: first
-   !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: lsit
-   !> is it a call for right transformation
-   logical, intent(in) :: right
-
-   !> Local variables
-   real(realk), pointer :: VPQ(:), Calpha(:,:,:)
-   integer :: myrank, nnodes
-   integer :: nbatchx
-   integer :: i,ii,jj
-   integer :: funit
-   logical :: file_exists
-   logical :: create_VPQ
-   logical :: master, slaves, TENSORTILING3C
-   character(25) :: filename
-   character :: intspec(5)
-
-
-   ! Set MPI related info
-   ! --------------------
-   myrank = 0
-   nnodes = 1
-   master = .true.
-   slaves = .false. ! is there local slaves
-#ifdef VAR_MPI
-   myrank = infpar%lg_mynum
-   nnodes = infpar%lg_nodtot
-   master = (myrank == infpar%master)
-   slaves = (nnodes>1)
-#endif
-   TENSORTILING3C=.TRUE.
-
-   ! Set 3-center integrals specifications
-   ! -------------------------------------
-   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-   intspec(2) = 'R' !Regular AO basis function on center 3
-   intspec(3) = 'R' !Regular AO basis function on center 4
-   intspec(4) = 'C' !Coulomb Operator
-   intspec(5) = 'C' !Coulomb Operator
-
-   create_VPQ = .true.  ! on first call we calculate VPQ and get it back
-   call mem_alloc(VPQ,nx*nx)
-
-   ! Get Bvo[Q,~a,~j]
-   ! ----------------
-   call mem_alloc(Bvo,nx,nv,no)
-   call get_batch_of_Calpha_MO(nb,nx,nv,no,xv,yo,Bvo,VPQ,create_VPQ,.false.,lsit)
-   create_VPQ = .false. ! VPQ has been calculated
-   nbx = nx
-
-   call mem_alloc(Boo,nx,no,no)
-   if (right) then
-      ! for right transformation
-
-      ! Get Boo[Q,i,~j] ordered as Boo[Q,~j,i]
-      ! --------------------------------------
-      call get_batch_of_Calpha_MO(nb,nx,no,no,yo,co,Boo,VPQ,create_VPQ,.false.,lsit)
-   else
-      ! for left transformation (reversed)
-
-      ! Get Boo[Q,i,~j] in that (canonical) order
-      ! -----------------------------------------
-      call get_batch_of_Calpha_MO(nb,nx,no,no,co,yo,Boo,VPQ,create_VPQ,.false.,lsit)
-   end if
-
-
-   ! Get Bov[Q,i,a]
-   ! --------------
-   ! 
-   ! This integral is not T1-transformed, therefore it is calculated in
-   ! the first iteration and read from disk afterwards.
-   funit = -1
-   filename = "ricc2_Bint.restart"
-   if (first) then 
-
-      ! calculate integral
-      call mem_alloc(Bov,nx,no,nv)
-      call get_batch_of_Calpha_MO(nb,nx,no,nv,co,cv,Bov,VPQ,create_VPQ,.false.,lsit)
-
-      ! store on disk
-      call lsopen(funit,filename,'unknown','unformatted')
-      write(funit) Bov
-      call lsclose(funit,'KEEP')
-   else
-
-      ! sanity check
-      inquire(file=filename,exist=file_exists)
-      if (.not.file_exists) then
-         call lsquit("get_ricc2_integrals: file ricc2_Bint.restart missing",DECinfo%output)
-      end if
-
-      ! read integral from disk
-      call mem_alloc(Bov,nx,no,nv,'RI-CC2: Bov')
-      call lsopen(funit,filename,'unknown','unformatted')
-      read(funit) Bov
-      call lsclose(funit,'KEEP')
-   end if
-
-   call mem_dealloc(VPQ)
-
-end subroutine get_ricc2_integrals
-
-
-!> \brief  Get 3-center integrals with b1 transformation for right transfo
-!> \author Pablo Baudin
-!> \date   Nov. 2015
-!
-! Bbar1[P;a,i] = xbv[alpha,a]^T C^P_alpha,beta yo[beta,i]
-! Bbar2[P;a,i] = xv[alpha,a]^T C^P_alpha,beta ybo[beta,i]
-! C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
-!
-! All integrals are allocated during this routine and needs to be deallocated
-! outside.
-subroutine get_b1_ricc2_integrals_right(nx,nb,nm,no,nv,Bbar1,Bbar2,xv,xbv,yo,ybo,lsit)
-
-   implicit none
-
-   !> Number of auxiliary basis functions
-   integer, intent(in) :: nx
-   !> Number of basis functions
-   integer, intent(in) :: nb
-   !> Number of molecular orbitals
-   integer, intent(in) :: nm
-   !> Number of occupied orbitals
-   integer, intent(in) :: no
-   !> Number of virtual orbitals
-   integer, intent(in) :: nv
-   !> three center integrals (allocated inside the routine)
-   real(realk), pointer, intent(inout) :: Bbar1(:), Bbar2(:)
-   !> transformation matrices for t1-transformed integrals
-   real(realk), intent(in) :: xv(nb,nv), yo(nb,no)
-   !> transformation matrices for b1-transformed integrals
-   real(realk), intent(in) :: xbv(nb,nv), ybo(nb,no)
-   !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: lsit
-
-   !> Local variables
-   real(realk), pointer :: VPQ(:)
-   integer :: myrank, nnodes
-   integer :: nbatchx
-   integer :: i,ii,jj
-   logical :: create_VPQ
-   logical :: master,TENSORTILING3C
-   character :: intspec(5)
-
-   TENSORTILING3C=.FALSE.
-   ! Set MPI related info
-   ! --------------------
-   myrank = 0
-   nnodes = 1
-   master = .true.
-#ifdef VAR_MPI
-   myrank = infpar%lg_mynum
-   nnodes = infpar%lg_nodtot
-   master = (myrank == infpar%master)
-#endif
-
-
-   ! Set 3-center integrals specifications
-   ! -------------------------------------
-   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-   intspec(2) = 'R' !Regular AO basis function on center 3
-   intspec(3) = 'R' !Regular AO basis function on center 4
-   intspec(4) = 'C' !Coulomb Operator
-   intspec(5) = 'C' !Coulomb Operator
-
-
-   create_VPQ = .true.  ! on first call we calculate VPQ and get it back
-   call mem_alloc(VPQ,nx*nx)
-
-   call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
-      & .false.,xv,nv,ybo,no,myrank,nnodes,Bbar2,nbatchx,VPQ, &
-      & create_VPQ,intspec,.false.,TENSORTILING3C)
-
-   create_VPQ = .false.
-   call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
-      & .false.,xbv,nv,yo,no,myrank,nnodes,Bbar1,nbatchx,VPQ, &
-      & create_VPQ,intspec,.false.,TENSORTILING3C)
-
-   call mem_dealloc(VPQ)
-
-end subroutine get_b1_ricc2_integrals_right
-
-
-!> \brief  Get 3-center integrals with b1 transformation for left transfo
-!> \author Pablo Baudin
-!> \date   Mar. 2016
-!
-! Bbar1[P;i,a] = xbo[alpha,i]^T C^P_alpha,beta Cv[beta,a]
-! Bbar2[P;i,a] = Co[alpha,i]^T C^P_alpha,beta ybv[beta,a]
-! C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
-!
-! All integrals are allocated during this routine and needs to be deallocated
-! outside.
-subroutine get_b1_ricc2_integrals_left(nx,nb,nm,no,nv,Bbar1,Bbar2,Cv,ybv,Co,xbo,lsit)
-
-   implicit none
-
-   !> Number of auxiliary basis functions
-   integer, intent(in) :: nx
-   !> Number of basis functions
-   integer, intent(in) :: nb
-   !> Number of molecular orbitals
-   integer, intent(in) :: nm
-   !> Number of occupied orbitals
-   integer, intent(in) :: no
-   !> Number of virtual orbitals
-   integer, intent(in) :: nv
-   !> three center integrals (allocated inside the routine)
-   real(realk), pointer, intent(inout) :: Bbar1(:), Bbar2(:)
-   !> canonical transformation matrices 
-   real(realk), intent(in) :: Cv(nb,nv), Co(nb,no)
-   !> transformation matrices for b1-transformed integrals (left-transfo)
-   real(realk), intent(in) :: xbo(nb,no), ybv(nb,nv)
-   !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: lsit
-
-   !> Local variables
-   real(realk), pointer :: VPQ(:)
-   integer :: myrank, nnodes
-   integer :: nbatchx
-   integer :: i,ii,jj
-   logical :: create_VPQ
-   logical :: master,TENSORTILING3C
-   character :: intspec(5)
-
-   TENSORTILING3C=.FALSE.
-   ! Set MPI related info
-   ! --------------------
-   myrank = 0
-   nnodes = 1
-   master = .true.
-#ifdef VAR_MPI
-   myrank = infpar%lg_mynum
-   nnodes = infpar%lg_nodtot
-   master = (myrank == infpar%master)
-#endif
-
-
-   ! Set 3-center integrals specifications
-   ! -------------------------------------
-   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-   intspec(2) = 'R' !Regular AO basis function on center 3
-   intspec(3) = 'R' !Regular AO basis function on center 4
-   intspec(4) = 'C' !Coulomb Operator
-   intspec(5) = 'C' !Coulomb Operator
-
-
-   create_VPQ = .true.  ! on first call we calculate VPQ and get it back
-   call mem_alloc(VPQ,nx*nx)
-
-   call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
-      & .false.,xbo,no,Cv,nv,myrank,nnodes,Bbar1,nbatchx,VPQ, &
-      & create_VPQ,intspec,.false.,TENSORTILING3C)
-
-   create_VPQ = .false.
-   call build_CalphaMO2(lsit,master,nb,nb,nx,DECinfo%output,.false., &
-      & .false.,Co,no,ybv,nv,myrank,nnodes,Bbar2,nbatchx,VPQ, &
-      & create_VPQ,intspec,.false.,TENSORTILING3C)
-
-   call mem_dealloc(VPQ)
-
-end subroutine get_b1_ricc2_integrals_left
-
-
-subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo,right)
+! if (right) then
+!    reverse order  => hole-particle
+! else
+!    standard order => particle-hole
+! end if
+subroutine get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo,right)
 
    implicit none
 
@@ -2455,10 +2155,20 @@ subroutine get_ricc2_integrals2(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo,right)
       call mem_dealloc(Bop)
    end if
 
-end subroutine get_ricc2_integrals2
+end subroutine get_ricc2_integrals
 
 
-subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,lsit,Boo,co)
+!> \brief  Get 3-center integrals with b1 transformation for right transfo
+!> \author Pablo Baudin
+!> \date   Jul. 2016
+!
+! Bbar1[P;a,i] = xbv[alpha,a]^T C^P_alpha,beta yo[beta,i]
+! Bbar2[P;a,i] = xv[alpha,a]^T  C^P_alpha,beta ybo[beta,i]
+! Boo[P;i,j]   = co[alpha,i]^T  C^P_alpha,beta ybo[beta,i]
+! C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
+!
+! All integrals are allocated during this routine and needs to be deallocated outside.
+subroutine get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,lsit,Boo,co)
 
    implicit none
 
@@ -2646,9 +2356,19 @@ subroutine get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,l
       call mem_dealloc(Bop)
    end if
 
-end subroutine get_b1_ricc2_integrals_right2
+end subroutine get_b1_ricc2_integrals_right
 
-subroutine get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,lsit)
+
+!> \brief  Get 3-center integrals with b1 transformation for left transfo
+!> \author Pablo Baudin
+!> \date   Mar. 2016
+!
+! Bbar1[P;i,a] = xbo[alpha,i]^T C^P_alpha,beta Cv[beta,a]
+! Bbar2[P;i,a] = Co[alpha,i]^T  C^P_alpha,beta ybv[beta,a]
+! C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
+!
+! All integrals are allocated during this routine and needs to be deallocated outside.
+subroutine get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,lsit)
 
    implicit none
 
@@ -2785,7 +2505,7 @@ subroutine get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,ls
    call mem_dealloc(batch2orb)
 
 
-end subroutine get_b1_ricc2_integrals_left2
+end subroutine get_b1_ricc2_integrals_left
 
 
 !> purpose: Allocate and calculate VPQ (RI two center ERI)
@@ -2848,6 +2568,10 @@ subroutine ricc2_get_VPQ(nx,VPQ,intspec,lsit)
 end subroutine ricc2_get_VPQ
 
 
+!> Purpose: Setup screening information for the calculation of 3 center integrals
+!           when batched over (only) one standard AO basis index
+!> Author:  Pablo Baudin
+!> Date:    Jul. 2016
 subroutine setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
       & intspec,screen_rhs,do_screen_batch,lsit)
 
@@ -3049,6 +2773,7 @@ subroutine get_E_intermediates(nx,nb,no,nv,t1fock,Cv,Co,xv,yo,Eab,Eij,Yinter,Bov
    call mem_dealloc(w1)
 
 end subroutine get_E_intermediates
+
 
 !> \brief  Calculate Ebar-intermediate needed for the RHS of the transition mult.
 !> \author Pablo Baudin
@@ -3920,6 +3645,12 @@ subroutine get_G_term_RHS_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit,factor)
 end subroutine get_G_term_RHS_mult
 
 
+!> Purpose: Get batching information for the calculation of 3 center integrals
+!           when batching over only one standard AO index. Calculate batch size
+!           depending on available and required memory (dependent on job).
+!
+!> Author:  Pablo Baudin
+!> Date:    Jul. 2016
 subroutine get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, &
       & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
 
@@ -3995,6 +3726,13 @@ subroutine get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, 
 end subroutine get_beta_loop_batch_info
 
 
+!> Purpose: Get batching information for the calculation of RI-CC2 doubles
+!           quantities and contraction of those to get Y-intermediates...
+!           Calculate batch size depending on available and required memory 
+!           The required memory depends on the job type.
+!
+!> Author:  Pablo Baudin
+!> Date:    Jul. 2016
 subroutine get_ricc2_Yinter_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,job)
    implicit none
    integer, intent(in) :: nx, no, nv, nb
@@ -4055,6 +3793,7 @@ subroutine get_ricc2_Yinter_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,job)
    end if
 
 end subroutine get_ricc2_Yinter_batch_dim
+
 
 !> Purpose: Depending on job in input, this routine returns the memory requirments
 !           of a given part of the ricc2 code and the corresponding working arrays dimensions
@@ -4126,66 +3865,6 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
 end subroutine get_ricc2_mem
 
 
-!> \brief  Get working array size and batch dimension for RI-CC2 residual
-!> \author Pablo Baudin
-!> \date   Dec. 2015
-!
-! All integral arrays and transformation matrices are assumed to be
-! already allocated.
-subroutine get_ricc2_batch_dim(nx,nb,no,nv,w1size,w2size,bdim,rsp)
-   implicit none
-   integer, intent(in) :: nx, nb, no, nv
-   integer, intent(inout) :: w1size, w2size, bdim
-   logical, intent(in) :: rsp
-   real(realk) :: mem, free_mem, factor
-
-   factor = 0.8_realk
-   bdim = 1
-
-   call get_currently_available_memory(free_mem)
-   call get_ricc2_mem2(nx,nb,no,nv,bdim,w1size,w2size,mem,rsp)
-
-   if (mem >= factor*free_mem) then
-      write(DECinfo%output,*) "Available memory: ",factor*free_mem," GB"
-      write(DECinfo%output,*) "Required memory : ",mem," GB"
-      if (rsp) then
-         call lsquit("get_ricc2_batch_dim: Not enough memory in RHTR",DECinfo%output)
-      else
-         call lsquit("get_ricc2_batch_dim: Not enough memory in residual",DECinfo%output)
-      end if
-   end if
-   
-   do while (mem < factor*free_mem)
-      bdim = bdim + 1
-      call get_ricc2_mem2(nx,nb,no,nv,bdim,w1size,w2size,mem,rsp)
-      if (bdim >= no) exit
-   end do
-
-end subroutine get_ricc2_batch_dim
-subroutine get_ricc2_mem2(nx,nb,no,nv,bdim,w1size,w2size,mem,rsp)
-   implicit none
-   integer, intent(in) :: nx,nb,no,nv,bdim
-   integer, intent(inout) :: w1size, w2size
-   real(realk), intent(inout) :: mem
-   logical, intent(in) :: rsp
-
-   integer :: nbites
-
-   w1size = max(nx*no*no, nv*bdim*nv*no, nv*no*nx, no*nv, nx*no*nv, no*nb, nx*bdim*no)
-   if (rsp) w1size = max(w1size, nb*nv, nv*nx*no, nb*no, no*nx*nv)
-   w2size = max(nx*no*no, nv*bdim*nv*no, nx*no*bdim)
-
-   ! Y intermediates, interQ, fov + arrays
-   nbites = nv*no*nx + nx + no*nv + w1size + w2size
-
-   ! for response: bfov, Eab, Eij
-   if (rsp) nbites = nbites + no*nv + nv*nv + no*no
-
-   mem = nbites*8.0e-9_realk
-
-end subroutine get_ricc2_mem2
-
-
 !> \brief  Calculate one-particle ricc2 density matrices for first order properties
 !          [denoted with xi super-script in J. Chem. Phys. 117. 6939 (2002)]
 !> \Author Pablo Baudin
@@ -4240,9 +3919,9 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
      
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals2(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
      
-   call get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1,xbo,cv%p%p,Bbar2,co%p%p,ybv,lsit)
+   call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1,xbo,cv%p%p,Bbar2,co%p%p,ybv,lsit)
    call mem_dealloc(xbo)
    call mem_dealloc(ybv)
 
@@ -4461,10 +4140,10 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
      
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals2(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
      
-   call get_b1_ricc2_integrals_right2(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
-   call get_b1_ricc2_integrals_left2(nx,nb,no,nv,Bbar1_ov,xbo,cv%p%p,Bbar2_ov,co%p%p,ybv,lsit)
+   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+   call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1_ov,xbo,cv%p%p,Bbar2_ov,co%p%p,ybv,lsit)
    call mem_dealloc(xbo)
    call mem_dealloc(ybv)
    call mem_dealloc(xbv)
@@ -4639,10 +4318,10 @@ subroutine slaves_get_ccs_transfo()
    call ls_mpi_buffer(nv,infpar%master)
    call ls_mpi_buffer(first,infpar%master)
 
-   call mem_alloc(eocc,no)
-   call mem_alloc(evir,nv)
-   call mem_alloc(co,nb,no)
-   call mem_alloc(cv,nb,nv)
+   call mem_alloc(eocc,no,'slave ccs eocc')
+   call mem_alloc(evir,nv,'slave ccs evir')
+   call mem_alloc(co,nb,no,'slave ccs co')
+   call mem_alloc(cv,nb,nv,'slave ccs cv')
 
    call ls_mpi_buffer(eocc,no,infpar%master)
    call ls_mpi_buffer(evir,nv,infpar%master)
@@ -4720,12 +4399,12 @@ subroutine slaves_get_ricc2_residual()
    call ls_mpi_buffer(nv,infpar%master)
    call ls_mpi_buffer(first,infpar%master)
 
-   call mem_alloc(eocc,no)
-   call mem_alloc(evir,nv)
-   call mem_alloc(co,nb,no)
-   call mem_alloc(cv,nb,nv)
-   call mem_alloc(xv,nb,nv)
-   call mem_alloc(yo,nb,no)
+   call mem_alloc(eocc,no,'slave ricc2 eocc')
+   call mem_alloc(evir,nv,'slave ricc2 evir')
+   call mem_alloc(co,nb,no,'slave ricc2 co')
+   call mem_alloc(cv,nb,nv,'slave ricc2 cv')
+   call mem_alloc(xv,nb,nv,'slave ricc2 xv')
+   call mem_alloc(yo,nb,no,'slave ricc2 yo')
 
    call ls_mpi_buffer(eocc,no,infpar%master)
    call ls_mpi_buffer(evir,nv,infpar%master)
