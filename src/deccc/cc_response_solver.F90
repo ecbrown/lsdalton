@@ -413,7 +413,7 @@ contains
       else
          call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,nprev, &
             & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles, &
-            & pl,iter,non_linear,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,singlescomp)
+            & pl+1,iter,non_linear,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,singlescomp)
       end if
       ! copy converged excitation energies to output array
       if (read_guess) then

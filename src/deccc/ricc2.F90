@@ -128,9 +128,6 @@ subroutine get_ccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit,first)
    ! ------------------------------------------------------------------------
    w1 = 0.0_realk
    call dec_fock_transformation_fortran_array(nb,w1,w2,lsit,.false.,.false.)
-   !call II_get_Fock_mat(DECinfo%output,DECinfo%output,lsit%setting,w2,.false.,w1,1,.false.)
-   write(DECinfo%output,*) "CCS AO FOCK MATRIX"
-   call ls_output(w1,1,nb,1,nb,nb,nb,1,DECinfo%output)
    
    if (time) then
       write(tlabel,'(a)') "CCS: Get AO b1-Fock Matrix"
