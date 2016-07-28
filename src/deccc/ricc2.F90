@@ -1611,11 +1611,17 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
       ! add eta density matrix from right eigenvectors
       ! ----------------------------------------------
       if (DECinfo%HACK) then
+         dens = 0.0_realk
          call get_ricc2_eta_density_matrix_dbg(nb,no,nv,nm,dens,t1%p%p,tbar1%p%p,r1(iexc)%p%p, &
             & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,eocc,evir,excit(iexc),lsit)
+         write(DECInfo%output,*) "eta matrix correct"
+         call ls_output(dens,1,nm,1,nm,nm,nm,1,DECinfo%output)
       else
+         dens = 0.0_realk
          call get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1(iexc),Co,Cv,xv,yo, &
             & eocc,evir,excit(iexc),lsit)
+         write(DECInfo%output,*) "eta matrix wrong"
+         call ls_output(dens,1,nm,1,nm,nm,nm,1,DECinfo%output)
       end if
 
       ! get left transition moments
