@@ -2315,30 +2315,9 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,M
          h => tensor_get_data_ptr(RHS(1))
          t1p(1:nv,1:no) => h
 
-         do a=1, nv
-            do i=1, no
-         !      print *, "Omega(a,i)", a, i, t1p(a,i)
-            enddo
-         enddo
-
-         do a=1, nv
-            do i=1, no
-               do b=1, nv
-                  do j=1, no
-                     if(abs(t2p(a,i,b,j))>1E-11) then
-          !              print *, "Omega(a,i,b,j)", a, i, b, j, t2p(a,i,b,j)
-                     endif
-                  enddo
-               enddo
-            enddo
-         enddo
-
          print *, "MODIFY RHS FOR F12 HERE !!!!!!!!"
          if(DECinfo%IterF12A) then
             call get_f12_singles_and_doubles(RHS(1),RHS(2),MyFragment)
-
-         print *,"norm2(RHS(1))", tensor_norm(RHS(1))
-         print *,"norm2(RHS(2))", tensor_norm(RHS(2))
 
 #ifdef VAR_MPI
             if(.NOT.local) call tensor_sync_replicated(RHS(1))

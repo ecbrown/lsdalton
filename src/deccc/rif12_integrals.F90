@@ -1996,7 +1996,7 @@ contains
        !> Setting the CCSD(2)_F12 correction
        Myfragment%energies(FRAGMODEL_RICCSDF12) = E_MP2F12_geminal + E_CCSDF12
 
-       print *, " ----------------------------- E_MP2F12_geminal E_CCSDF12 ------------------------", E_MP2F12_geminal,E_CCSDF12
+       print *, " -------------- E_MP2F12_geminal E_CCSDF12 -------------", E_MP2F12_geminal,E_CCSDF12
 
        if(DECinfo%F12debug .AND. master) then
 

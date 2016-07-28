@@ -415,52 +415,47 @@ contains
 
        ! CCSD-F12 Code
 
-       CCSDF12: if(DECinfo%iterF12A) then
+       CCSDF12: if(DECinfo%F12) then
 
-          call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
+          if(DECinfo%iterF12A) then
+
+             call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
              &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2_occEOS)
 
-          ! PETT: Is the dimensionality here correct? especially the singles?
-          h => tensor_get_data_ptr(t2_occEOS)
-          t2p(1:nvA,1:noE,1:nvA,1:noE) => h
-          h => tensor_get_data_ptr(t1)
-          t1p(1:nvA,1:noA) => h
+             ! PETT: Is the dimensionality here correct? especially the singles?
+             h => tensor_get_data_ptr(t2_occEOS)
+             t2p(1:nvA,1:noE,1:nvA,1:noE) => h
+             h => tensor_get_data_ptr(t1)
+             t1p(1:nvA,1:noA) => h
 
-          print *,"-------------------------"
-          print *,"norm2(t1p)", norm2(t1p)
-          print *,"norm2(t2p)", norm2(t2p)
-          print *,"-------------------------"
+             if(pair) then
+                if(MyFragment%isopt) then
+                   call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel,&
+                   &  Fragment1, Fragment2)
+                   call get_f12A_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel,Fragment1,Fragment2)  
+                end if
 
-          if(pair) then
-             if(MyFragment%isopt) then
-                call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel,&
-                     &  Fragment1, Fragment2)
-                call get_f12A_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel,Fragment1,Fragment2)  
-             end if
+             else
+                ! Calculate F12 only for optimized fragment or if it has been requested by input
+                if(MyFragment%isopt .or. DECinfo%F12fragopt) then
+                   call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)
+                   call get_f12A_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
+                end if
 
-          else
-             ! Calculate F12 only for optimized fragment or if it has been requested by input
-             if(MyFragment%isopt .or. DECinfo%F12fragopt) then
-                call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)
-                call get_f12A_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
-             end if
+             endif !End pair
 
-          endif
+             call tensor_free(t2_occEOS)
 
-          call tensor_free(t2_occEOS)
-
-       elseif(DECinfo%F12) then
-
-          call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
+             call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
              &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2_occEOS)
 
-          ! PETT: Is the dimensionality here correct? especially the singles?
-          h => tensor_get_data_ptr(t2_occEOS)
-          t2p(1:nvA,1:noE,1:nvA,1:noE) => h
-          h => tensor_get_data_ptr(t1)
-          t1p(1:nvA,1:noA) => h
+             ! PETT: Is the dimensionality here correct? especially the singles?
+             h => tensor_get_data_ptr(t2_occEOS)
+             t2p(1:nvA,1:noE,1:nvA,1:noE) => h
+             h => tensor_get_data_ptr(t1)
+             t1p(1:nvA,1:noA) => h
 
-          if(DECinfo%RIF12) then 
+             elseif(DECinfo%RIF12) then 
 
              if(pair) then 
                 if(MyFragment%isopt) then 
@@ -475,7 +470,6 @@ contains
              end if
 
           else
-
 
              if(pair) then
                 if(MyFragment%isopt) then

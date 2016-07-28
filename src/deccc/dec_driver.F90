@@ -775,7 +775,9 @@ contains
           Ecorr = energies(FRAGMODEL_OCCCCSD)
        ENDIF
        if(DECinfo%F12) then
-          if(DECinfo%RIF12) then
+          if(DECinfo%IterF12A) then
+             Ecorr = Ecorr + energies(FRAGMODEL_CCSDf12IterA)
+          elseif(DECinfo%RIF12) then
              Ecorr = Ecorr + energies(FRAGMODEL_RICCSDf12)
           else
              Ecorr = Ecorr + energies(FRAGMODEL_CCSDf12)

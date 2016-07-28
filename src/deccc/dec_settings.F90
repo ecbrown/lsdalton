@@ -689,6 +689,7 @@ contains
        ! ***********************
        case('.CCSD[F12]')
           DECinfo%iterF12A=.TRUE.
+          DECinfo%F12=.true.
        case('.RIF12')
           DECinfo%F12=.TRUE.
           DECinfo%RIF12=.TRUE.

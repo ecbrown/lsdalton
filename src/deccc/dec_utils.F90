@@ -4458,12 +4458,17 @@ end function max_batch_dimension
        call print_energy('Total RI-CCS energy', Ehf+Ectmp,lupri)
 
     case(MODEL_CCSD)
+
        if (DECinfo%F12) then
-          if(DECinfo%RIF12) then
-               call print_energy('Total CCSD-RIF12 energy', Ehf+Ectmp,lupri)
+
+          if(DECinfo%iterF12A) then
+             call print_energy('Total CCSD[F12] energy', Ehf+Ectmp,lupri)
+          elseif(DECinfo%RIF12) then
+             call print_energy('Total CCSD-RIF12 energy', Ehf+Ectmp,lupri)
           else
-               call print_energy('Total CCSD-F12 energy', Ehf+Ectmp,lupri)
-           endif
+             call print_energy('Total CCSD-F12 energy', Ehf+Ectmp,lupri)
+          endif
+
        else          
           call print_energy('Total CCSD energy', Ehf+Ectmp,lupri)
        endif
@@ -5167,7 +5172,21 @@ end function max_batch_dimension
 
        case(MODEL_CCSD)
 
-          if(DECinfo%RIF12) then 
+          if(DECinfo%iterF12A) then 
+
+             call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CCSDf12IterA),dofrag,&
+             & 'CCSDF12IterA occupied single energies','AF_CCSDf12IterA_OCC')
+             if (print_pair) call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CCSDf12IterA),dofrag,&
+             & DistanceTable, 'CCSDf12IterA occupied pair energies','PF_CCSDf12IterA_OCC')
+
+             write(DECinfo%output,*)   
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRECTION TO ENERGY:            ', energies(FRAGMODEL_OCCCCSD)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD[F12] CORRECTION TO CCSD ENERGY:  ', energies(FRAGMODEL_CCSDF12IterA)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD[F12] CORRELATION ENERGY:         ', &
+             & energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_CCSDF12IterA)
+             write(DECinfo%output,*)       
+
+          elseif(DECinfo%RIF12) then 
 
              call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_RICCSDf12),dofrag,&
              & 'RICCSDF12 occupied single energies','AF_RICCSDf12_OCC')
@@ -5196,6 +5215,10 @@ end function max_batch_dimension
              & energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_CCSDf12)
 
          endif
+
+
+
+
 
        end select
 

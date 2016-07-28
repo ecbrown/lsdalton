@@ -63,7 +63,7 @@ module dec_typedef_module
   ! Parameters defining the fragment energies are given here.
 
   !> Number of different fragment energies
-  integer, parameter :: ndecenergies = 33
+  integer, parameter :: ndecenergies = 34
 
   !> Numbers for storing of fragment energies in the decfrag%energies array
   integer,parameter :: FRAGMODEL_LAGMP2   = 1   ! MP2 Lagrangian partitioning scheme
@@ -99,6 +99,7 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_CSS       = 31 ! same-spin component energy contribution
   integer,parameter :: FRAGMODEL_OCCSOSRIMP2 = 32 !SOS-RI-MP2 occupied partitioning scheme
   integer,parameter :: FRAGMODEL_VIRTSOSRIMP2 = 33 !SOS-RI-MP2 occupied partitioning scheme
+  integer,parameter :: FRAGMODEL_CCSDF12iterA = 34 ! RI-CCSD[F12] energy correction
 
   type ccresponse
      !> Number of Jacobian eigenvalues to determine
@@ -1696,7 +1697,7 @@ public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & FRAGMODEL_VIRTSOS,FRAGMODEL_LAGLSTHCRIMP2,FRAGMODEL_OCCLSTHCRIMP2,&
      & FRAGMODEL_VIRTLSTHCRIMP2,FRAGMODEL_RIMP2f12,&
      & FRAGMODEL_RICCSDf12, FRAGMODEL_COS, FRAGMODEL_CSS, &
-     & MODEL_SOSRIMP2, FRAGMODEL_OCCSOSRIMP2,FRAGMODEL_VIRTSOSRIMP2, &
+     & MODEL_SOSRIMP2, FRAGMODEL_OCCSOSRIMP2,FRAGMODEL_VIRTSOSRIMP2,FRAGMODEL_CCSDF12iterA, &
      & DECsettings,array2,array3,array4,decorbital,&
      & ri,fullmolecule,decfrag,FullMP2grad,mp2dens,mp2grad,&
      & mp2_batch_construction,mypointer,&
