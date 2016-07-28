@@ -3448,38 +3448,36 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
       call dgemm('n','n',nx*bdim,nv,nb,1.0_realk,w1,nx*bdim,xv,nb,0.0_realk,Bxa,nx*bdim)
 
 
-      ! Get Lamda[Q,beta,i] intermediate to contract with Bxa[Q,beta,~a]
+      ! Get Lamda[Q,beta,i] intermediate to contract with Bxa[P,beta,~a]
       ! ----------------------------------------------------------------
-      ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
-      call array_reorder_3d(1.0_realk,Yinter,nx,nv,no,[1,3,2],0.0_realk,w1)
       !
-      ! w2[Q,i;beta] <= w1[Q,i;a] Cv[beta;a]^T
-      call dgemm('n','t',nx*no,bdim,nv,1.0_realk,w1,nx*no,Cv(bsta,1),nb,0.0_realk,w2,nx*no)
-      !
-      ! w1[i,beta] <= yo[beta,i] (reordering)  !! here beta is full
+      ! w1[i,beta] = yo[beta,i] (reordering)  !! here beta is full
       call array_reorder_2d(1.0_realk,yo,nb,no,[2,1],0.0_realk,w1)
       !
-      ! w2[Q;i,beta] <= w2[Q,i,beta] + 2 interQ[Q;1] w1[1;i,beta]
+      ! w2[Q;i,beta] = 2 interQ[Q;1] w1[1;i,beta]
       pos = (bsta-1)*no + 1
-      call dgemm('n','n',nx,no*bdim,1,2.0_realk,interQ,nx,w1(pos),1,1.0_realk,w2,nx)
+      call dgemm('n','n',nx,no*bdim,1,2.0_realk,interQ,nx,w1(pos),1,0.0_realk,w2,nx)
       !
-      ! w1[Q,i;c] <= Boo[Q,~i;k] t1[k;c] (right-transfor)
-      ! w1[Q,i;c] <= Boo[Q,i;~k] t1[k;c] (left-transfor)
-      call dgemm('n','n',nx*no,nv,no,1.0_realk,Boo,nx*no,x1,no,0.0_realk,w1,nx*no)
+      ! w1[Q,i;c] = - Boo[Q,~i;k] t1[k;c] (right-transfor)
+      ! w1[Q,i;c] = - Boo[Q,i;~k] t1[k;c] (left-transfor)
+      call dgemm('n','n',nx*no,nv,no,-1.0_realk,Boo,nx*no,x1,no,0.0_realk,w1,nx*no)
       !
-      ! w2[Q,i;beta] <= w2[Q,i;beta] - w1[Q,i;c] Cv[beta;c]^T 
-      call dgemm('n','t',nx*no,bdim,nv,-1.0_realk,w1,nx*no,Cv(bsta,1),nb,1.0_realk,w2,nx*no)
+      ! w1[Q,i,a] += Y[Q,a,i] (reordering)
+      call array_reorder_3d(1.0_realk,Yinter,nx,nv,no,[1,3,2],1.0_realk,w1)
       !
-      ! w1[Q,beta,i] <= w2[Q,i,beta] (reordering)
+      ! w2[Q,i;beta] += w1[Q,i;c] Cv[beta;c]^T 
+      call dgemm('n','t',nx*no,bdim,nv,1.0_realk,w1,nx*no,Cv(bsta,1),nb,1.0_realk,w2,nx*no)
+      !
+      ! w1[Q,beta,i] = w2[Q,i,beta] (reordering)
       call array_reorder_3d(1.0_realk,w2,nx,no,bdim,[1,3,2],0.0_realk,w1)
-
+      !
       ! w2[P,beta,i] = VPQ[P,Q] w1[Q,beta,i]
       call dgemm('n','n',nx,bdim*no,nx,1.0_realk,VPQ,nx,w1,nx,0.0_realk,w2,nx)
 
 
       ! Get JG contribution to singles vector
       ! -------------------------------------
-      ! vector[a;i] <= vector[a;i] + Bxa[P,beta;a]^T w2[P,beta;i]
+      ! vector[a;i] += Bxa[P,beta;a]^T w2[P,beta;i]
       call dgemm('t','n',nv,no,nx*bdim,1.0_realk,Bxa,nx*bdim,w2,nx*bdim,1.0_realk,vector%p%p,nv)
 
    end do batch_beta
