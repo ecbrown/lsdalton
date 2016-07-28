@@ -371,8 +371,8 @@ module dec_typedef_module
      real(realk) :: EOSPNOthr
      !> use triangular counting in th occupied indices
      logical :: PNOtriangular
-     !> Prevent using MO-based algorithm to solve the CCSD equations
-     logical :: NO_MO_CCSD
+     !> using MO-based algorithm to solve the CCSD equations
+     logical :: MO_CCSD
      !> do not update the singles residual
      logical :: CCDhack
      !> Crash Calc Debug keyword - to test restart option
@@ -1885,7 +1885,7 @@ CONTAINS
     DECinfo%PNOoverlapthr        = 1.0E-5_realk
     DECinfo%PNOtriangular        = .true.
     DECinfo%CCDhack              = .false.
-    DECinfo%NO_MO_CCSD           = .false.
+    DECinfo%MO_CCSD              = .false.
     DECinfo%cc_solver_tile_mem   = 1.0E0_realk
 
     ! -- Output options 

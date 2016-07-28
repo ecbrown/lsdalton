@@ -173,27 +173,22 @@ contains
        case('.MP2') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
-          DECinfo%NO_MO_CCSD  = .true.
        case('.RIMP2') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
-          DECinfo%NO_MO_CCSD  = .true.
           doRI = .TRUE. !we need an Aux basis 
        case('.SOSRIMP2') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.   !Not used
-          DECinfo%NO_MO_CCSD  = .true.    !Not used
           doRI = .TRUE. !we need an Aux basis 
           DECinfo%RIMP2_Laplace = .true. !We need laplace transform
 !       case('.LAOMP2') 
           !Keyword to calculate the Laplace Transfomed AO based MP2 energy
 !          call find_model_number_from_input(word, DECinfo%ccModel)
 !          DECinfo%use_singles = .false.  
-!          DECinfo%NO_MO_CCSD  = .true.
        case('.LSTHCRIMP2') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
-          DECinfo%NO_MO_CCSD  = .true.
           doRI = .TRUE. !we need an Aux basis 
        case('.CC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
@@ -201,18 +196,15 @@ contains
        case('.CCS')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
-          DECinfo%NO_MO_CCSD  = .true.
        case('.RICC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
-          DECinfo%NO_MO_CCSD  = .true.
           doRI = .TRUE. !we need an Aux basis 
        case('.CCD') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%CCDhack=.true.
           DECinfo%use_singles=.true. 
           DECinfo%solver_par=.true.
-          DECinfo%NO_MO_CCSD  = .true.
        case('.CCSD')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true.; DECinfo%solver_par=.true.
@@ -230,7 +222,6 @@ contains
        case('.MP3') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
-          DECinfo%NO_MO_CCSD  = .true.
 
        ! CC SOLVER INFO
        ! ==============
@@ -656,7 +647,7 @@ contains
        case('.CCMULTIPLIERS');            DECinfo%CCmultipliers        = .true.   ! solve the ccsd jacobian left equations in order to get the cc multipliers 
        case('.DEBUG_MULTIPLIERS_DIRECT'); DECinfo%simple_multipler_residual = .false. ! ?
        case('.DEBUG_MULTIPLIERS_SIMPLE'); DECinfo%simple_multipler_residual = .true. ! ?
-       case('.NO_MO_CCSD');               DECinfo%NO_MO_CCSD           = .true.  ! Do not use the MO-direct ccsd residual schemes
+       case('.MO_CCSD');                  DECinfo%MO_CCSD              = .true.  ! Use the MO-direct ccsd residual schemes
        case('.CCSDEXPL');                 DECinfo%ccsd_expl            = .true.  ! ?
        case('.CCSDFORCE_SCHEME');         DECinfo%force_scheme         = .true.  ! Force a specific scheme in ccsd [1-5]
                                           read(input,*) DECinfo%en_mem
