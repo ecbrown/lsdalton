@@ -1511,7 +1511,7 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
 
    real(realk), pointer :: diplen_ao(:,:,:), diplen_mo(:,:,:)
    real(realk), pointer :: dens(:,:), w1(:)
-   integer :: i,j,ii,aa, iexc, output, nm
+   integer :: i,ii,aa, iexc, output, nm
    real(realk), external :: ddot
 
    ! Background buffering and local argument
@@ -1536,8 +1536,8 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
    call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
 
    ! get orbital energies
-   call mem_alloc(eocc,no)
-   call mem_alloc(evir,nv)
+   call mem_alloc(eocc,no,'ricc2 trans mom eocc')
+   call mem_alloc(evir,nv,'ricc2 trans mom evir')
    do ii = 1, no; eocc(ii) = tensor_get_elm(foo,[ii,ii]); enddo
    do aa = 1, nv; evir(aa) = tensor_get_elm(fvv,[aa,aa]); enddo
    call tensor_free(foo)
@@ -1566,11 +1566,10 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
    ! get dipole length integrals in MO-basis
    ! ---------------------------------------
    nm = no + nv
-   call mem_alloc(diplen_ao,nb,nb,3)
-   call mem_alloc(diplen_mo,nm,nm,3)
-   call mem_alloc(w1,nb*nb)
+   call mem_alloc(diplen_ao,nb,nb,3,'ricc2 trans mom diplen_ao')
+   call mem_alloc(diplen_mo,nm,nm,3,'ricc2 trans mom diplen_mo')
+   call mem_alloc(w1,nb*nb,'ricc2 trans mom w1')
    diplen_ao = 0.0_realk
-   diplen_mo = 0.0_realk
    call ii_get_integral_full(output,6,lsit%setting,diplen_ao,nb,3,'DIPLEN ')
    do i=1,3
       ! transform to T1-transformed MO basis
@@ -1594,9 +1593,7 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
    call mem_dealloc(diplen_ao)
    call mem_dealloc(w1)
 
-   call mem_alloc(dens,nm,nm)
-   rmom = 0.0_realk
-   lmom = 0.0_realk
+   call mem_alloc(dens,nm,nm,'ricc2 trans mom dens')
    dens = 0.0_realk
 
    ! loop over each transition
@@ -1610,19 +1607,8 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
 
       ! add eta density matrix from right eigenvectors
       ! ----------------------------------------------
-      if (DECinfo%HACK) then
-         dens = 0.0_realk
-         call get_ricc2_eta_density_matrix_dbg(nb,no,nv,nm,dens,t1%p%p,tbar1%p%p,r1(iexc)%p%p, &
-            & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,eocc,evir,excit(iexc),lsit)
-         write(DECInfo%output,*) "eta matrix correct"
-         call ls_output(dens,1,nm,1,nm,nm,nm,1,DECinfo%output)
-      else
-         dens = 0.0_realk
-         call get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1(iexc),Co,Cv,xv,yo, &
-            & eocc,evir,excit(iexc),lsit)
-         write(DECInfo%output,*) "eta matrix wrong"
-         call ls_output(dens,1,nm,1,nm,nm,nm,1,DECinfo%output)
-      end if
+      call get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1(iexc),Co,Cv,xv,yo, &
+         & eocc,evir,excit(iexc),lsit)
 
       ! get left transition moments
       ! ---------------------------
@@ -4313,8 +4299,8 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
    call mem_alloc(b1tmp,no,nv,'RI-CC2-dens-xi: b1tmp')
    call mem_alloc(tfov,no,nv,'RI-CC2-dens-xi tfov')
    call mem_alloc(interQ,nx,'RI-CC2-dens-xi: interQ')
-   call mem_alloc(w1,max(nv*no*nv*no,nx*no*no))
-   call mem_alloc(w2,nv*no*nv*no)
+   call mem_alloc(w1,max(nv*no*nv*no,nx*no*no),'RI-CC2-dens-xi: w1')
+   call mem_alloc(w2,nv*no*nv*no,'RI-CC2-dens-xi: w2')
 
    ! b1tmp[i,a] <= b1[a,i] (reordering)
    call array_reorder_2d(1.0_realk,b1%p%p,nv,no,[2,1],0.0_realk,b1tmp)
@@ -4325,8 +4311,8 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
    call mem_dealloc(t1tmp)
     
 
-   call mem_alloc(t2,max(nv*no*nv*no,nx*nv*no))
-   call mem_alloc(b2,max(nv*no*nv*no,nx*nv*no))
+   call mem_alloc(t2,max(nv*no*nv*no,nx*nv*no),'RI-CC2-dens-xi: t2')
+   call mem_alloc(b2,max(nv*no*nv*no,nx*nv*no),'RI-CC2-dens-xi: b2')
 
    ! Batch over occupied index I
    ! ===========================
@@ -4423,6 +4409,8 @@ end subroutine get_ricc2_xi_density_matrix
 
 !> \brief  Calculate one-particle ricc2 density matrices for first order properties
 !          [denoted with eta super-script in J. Chem. Phys. 117. 6939 (2002)]
+!          Note: The eta matrix is accumulated in the dens array!
+!
 !> \Author Pablo Baudin
 !> \Date   Jul. 2016
 subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo, &
@@ -4460,16 +4448,15 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
    integer :: bdim, nbat, bd, bsta, ibat
 
    nx = lsit%input%molecule%nbastAUX
-   dens = 0.0_realk
 
    ! Get r1 and tbar1 transformation matrices
    ! ----------------------------------------
-   call mem_alloc(xbv,nb,nv,'RI-CC2-dens-xi xbv')
-   call mem_alloc(ybo,nb,no,'RI-CC2-dens-xi ybo')
+   call mem_alloc(xbv,nb,nv,'RI-CC2-dens-eta xbv')
+   call mem_alloc(ybo,nb,no,'RI-CC2-dens-eta ybo')
    call get_b1_transformation_matrices_right(nb,no,nv,r1,co%p%p,cv%p%p,xbv,ybo)
 
-   call mem_alloc(xbo,nb,no,'RI-CC2-dens-xi xbo')
-   call mem_alloc(ybv,nb,nv,'RI-CC2-dens-xi ybv')
+   call mem_alloc(xbo,nb,no,'RI-CC2-dens-eta xbo')
+   call mem_alloc(ybv,nb,nv,'RI-CC2-dens-eta ybv')
    call get_b1_transformation_matrices_left(nb,no,nv,tbar1,xv%p%p,yo%p%p,xbo,ybv)
      
    ! Get three center integrals in MO basis 
@@ -4486,13 +4473,13 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
      
    ! get t1 transformed fock matrix
    ! ------------------------------
-   call mem_alloc(t1tmp,no,nv,'RI-CC2-dens-xi: t1tmp')
-   call mem_alloc(tb1tmp,no,nv,'RI-CC2-dens-xi: b1tmp')
-   call mem_alloc(tfov,no,nv,'RI-CC2-dens-xi tfov')
-   call mem_alloc(interQ,nx,'RI-CC2-dens-xi: interQ')
-   call mem_alloc(w1,max(nv*no*nv*no,nx*no*no))
-   call mem_alloc(w2,nv*no*nv*no)
-   call mem_alloc(w3,no*no)
+   call mem_alloc(t1tmp,no,nv,'RI-CC2-dens-eta: t1tmp')
+   call mem_alloc(tb1tmp,no,nv,'RI-CC2-dens-eta: b1tmp')
+   call mem_alloc(tfov,no,nv,'RI-CC2-dens-eta tfov')
+   call mem_alloc(interQ,nx,'RI-CC2-dens-eta: interQ')
+   call mem_alloc(w1,max(nv*no*nv*no,nx*no*no),'RI-CC2-dens-eta: w1')
+   call mem_alloc(w2,nv*no*nv*no,'RI-CC2-dens-eta: w2')
+   call mem_alloc(w3,no*no,'RI-CC2-dens-eta: w3')
 
    ! tb1tmp[i,a] <= tbar1[a,i] (reordering)
    call array_reorder_2d(1.0_realk,tbar1%p%p,nv,no,[2,1],0.0_realk,tb1tmp)
@@ -4502,9 +4489,9 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
    call mem_dealloc(interQ)
    call mem_dealloc(t1tmp)
     
-   call mem_alloc(r2,nv*no*nv*no)
-   call mem_alloc(t2,nv*no*nv*no)
-   call mem_alloc(tb2,max(nv*no*nv*no,nx*nv*no))
+   call mem_alloc(r2,nv*no*nv*no,'RI-CC2-dens-eta: r2')
+   call mem_alloc(t2,nv*no*nv*no,'RI-CC2-dens-eta: t2')
+   call mem_alloc(tb2,max(nv*no*nv*no,nx*nv*no),'RI-CC2-dens-eta: tb2')
 
    ! Batch over occupied index I
    ! ===========================
@@ -4537,7 +4524,7 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
       call array_reorder_4d(1.0_realk,tb2,nv,no,nv,no,[2,1,3,4],0.0_realk,w2)
       !
       ! dens[i,j] = - w1[i;a,b,k] w2[j;a,b,k]^T
-      call dgemm('n','t',no,no,nv*nv*no,-1.0_realk,w1,no,w2,no,0.0_realk,dens,nm)
+      call dgemm('n','t',no,no,nv*nv*no,-1.0_realk,w1,no,w2,no,1.0_realk,dens,nm)
       !
       call array_reorder_4d(1.0_realk,t2,nv,no,nv,no,[2,1,3,4],0.0_realk,w1)
       !
@@ -4545,10 +4532,10 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
       call dgemm('n','t',no,no,nv*nv*no,-1.0_realk,w1,no,w2,no,0.0_realk,w3,no)
       ! 
       ! dens[i,a] = w3[i,j] r1[a,j]^T
-      call dgemm('n','t',no,nv,no,1.0_realk,w3,no,r1%p%p,nv,0.0_realk,dens(1,no+1),nm)
+      call dgemm('n','t',no,nv,no,1.0_realk,w3,no,r1%p%p,nv,1.0_realk,dens(1,no+1),nm)
 
       ! dens[a,b] = tb2[a;i,c,j] r2[b;i,c,j]^T
-      call dgemm('n','t',nv,nv,no*nv*no,1.0_realk,tb2,nv,r2,nv,0.0_realk,dens(no+1,no+1),nm)
+      call dgemm('n','t',nv,nv,no*nv*no,1.0_realk,tb2,nv,r2,nv,1.0_realk,dens(no+1,no+1),nm)
 
       ! get 2C-E for r2
       call dcopy(nv*no*nv*no,r2,1,w1,1)
@@ -4561,7 +4548,6 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
          do a=1,nv
             pos = a + (i-1)*nv
             dens(i,no+a) = dens(i,no+a) + w2(pos) + 2.0_realk*r1%p%p(pos)
-            dens(no+a,i) = 0.0_realk
          end do
       end do
       !
