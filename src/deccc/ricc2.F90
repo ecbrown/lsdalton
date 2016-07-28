@@ -3445,12 +3445,9 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
          & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
 
       ! transform last index to virtual MO
-      call dgemm('n','n',nx*bdim,nv,nb,1.0_realk,w1,nx*bdim,xv,nb,0.0_realk,w2,nx*bdim)
+      call dgemm('n','n',nx*bdim,nv,nb,1.0_realk,w1,nx*bdim,xv,nb,0.0_realk,Bxa,nx*bdim)
 
-      ! contract with (P|Q)^(-1/2) 
-      call dgemm('n','n',nx,bdim*nv,nx,1.0_realk,VPQ,nx,w2,nx,0.0_realk,Bxa,nx)
 
-      
       ! Get Lamda[Q,beta,i] intermediate to contract with Bxa[Q,beta,~a]
       ! ----------------------------------------------------------------
       ! w1[Q,i,a] <= Y[Q,a,i] (reordering)
@@ -3476,11 +3473,14 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
       ! w1[Q,beta,i] <= w2[Q,i,beta] (reordering)
       call array_reorder_3d(1.0_realk,w2,nx,no,bdim,[1,3,2],0.0_realk,w1)
 
+      ! w2[P,beta,i] = VPQ[P,Q] w1[Q,beta,i]
+      call dgemm('n','n',nx,bdim*no,nx,1.0_realk,VPQ,nx,w1,nx,0.0_realk,w2,nx)
+
 
       ! Get JG contribution to singles vector
       ! -------------------------------------
-      ! vector[a;i] <= vector[a;i] + Bxa[Q,beta;a]^T w1[Q,beta;i]
-      call dgemm('t','n',nv,no,nx*bdim,1.0_realk,Bxa,nx*bdim,w1,nx*bdim,1.0_realk,vector%p%p,nv)
+      ! vector[a;i] <= vector[a;i] + Bxa[P,beta;a]^T w2[P,beta;i]
+      call dgemm('t','n',nv,no,nx*bdim,1.0_realk,Bxa,nx*bdim,w2,nx*bdim,1.0_realk,vector%p%p,nv)
 
    end do batch_beta
 
@@ -3591,10 +3591,7 @@ subroutine get_G_term_RHS_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit,factor)
          & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
 
       ! transform last index to virtual MO
-      call dgemm('n','n',nx*bdim,nv,nb,1.0_realk,w1,nx*bdim,cv,nb,0.0_realk,w2,nx*bdim)
-
-      ! contract with (P|Q)^(-1/2) 
-      call dgemm('n','n',nx,bdim*nv,nx,1.0_realk,VPQ,nx,w2,nx,0.0_realk,Bxa,nx)
+      call dgemm('n','n',nx*bdim,nv,nb,1.0_realk,w1,nx*bdim,cv,nb,0.0_realk,Bxa,nx*bdim)
 
       
       ! Get Lamda[Q,beta,i] intermediate to contract with Bxa[Q,beta,~a]
@@ -3607,12 +3604,15 @@ subroutine get_G_term_RHS_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit,factor)
       !
       ! w1[Q,beta,i] <= w2[Q,i,beta] (reordering)
       call array_reorder_3d(1.0_realk,w2,nx,no,bdim,[1,3,2],0.0_realk,w1)
+      !
+      ! w2[P,beta,i] = VPQ[P,Q] w1[Q,beta,i]
+      call dgemm('n','n',nx,bdim*no,nx,1.0_realk,VPQ,nx,w1,nx,0.0_realk,w2,nx)
 
 
       ! Get G contribution to RHS
       ! -------------------------
       ! vector[a;i] <= vector[a;i] - Bxa[Q,beta;a]^T w1[Q,beta;i]
-      call dgemm('t','n',nv,no,nx*bdim,fac,Bxa,nx*bdim,w1,nx*bdim,1.0_realk,vector,nv)
+      call dgemm('t','n',nv,no,nx*bdim,fac,Bxa,nx*bdim,w2,nx*bdim,1.0_realk,vector,nv)
 
    end do batch_beta
 
@@ -3816,7 +3816,7 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
       ! JG contribution routine
       imem = nx*bdim*nv ! Bxa
       w1size = max(nx*no*nv, no*nb, nx*bdim*no, nx*nb*bdim) ! working array 1
-      w2size = max(nx*no*bdim, nx*bdim*nv) ! working array 2
+      w2size =nx*no*bdim ! working array 2
       imem = imem + w1size + w2size
    case(2)
       ! Main (ground state) integral routine
