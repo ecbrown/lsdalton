@@ -1763,7 +1763,7 @@ CONTAINS
     DECinfo%ccresp%MaxSubspace = 200
     DECinfo%ccresp%MaxIter = 200
     DECinfo%ccresp%macroThr = 1.0e-4
-    DECinfo%ccresp%macro_maxit = 15
+    DECinfo%ccresp%macro_maxit = 20
     DECinfo%ccresp%InitialSubspace = 0
     DECinfo%ccresp%Precond = .true.
     DECinfo%ccresp%SinglesEW1 = .false.

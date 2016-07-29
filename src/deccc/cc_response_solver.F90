@@ -1518,8 +1518,9 @@ contains
       real(realk), intent(in) :: eival(nexc)
       real(realk), intent(in), optional :: singlescomp(nexc)
 
-      integer :: p
+      integer :: p, funit
 
+      ! print to LSDALTON.OUT
       if (present(singlescomp)) then
          write(DECinfo%output,'(//,x,a)')   '******************************************************************************'
          write(DECinfo%output,'(x,a,24x,2a,24x,a)')   '*',DECinfo%cc_models(ccmodel),' excitation energies','*'
@@ -1536,6 +1537,28 @@ contains
          write(DECinfo%output,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1         '
          do p=1,nexc
             write(DECinfo%output,'(8x,i7,4X,3g15.7)') p,eival(p),eival(p)*hartree_to_eV,&
+               & eival(p)*hartree_to_cm1
+         end do
+      end if
+
+      ! print to standard out
+      funit = 6
+      if (present(singlescomp)) then
+         write(funit,'(//,x,a)')   '******************************************************************************'
+         write(funit,'(x,a,24x,2a,24x,a)')   '*',DECinfo%cc_models(ccmodel),' excitation energies','*'
+         write(funit,'(x,a)')   '******************************************************************************'
+         write(funit,'(/,x,a)') '      Exci.    Hartree           eV            cm-1           ||T1|| (%)'
+         do p=1,nexc
+            write(funit,'(2x,i7,4X,3g15.7,F10.2)') p,eival(p),eival(p)*hartree_to_eV,&
+               & eival(p)*hartree_to_cm1, singlescomp(p)
+         end do
+      else
+         write(funit,'(//6x,a)')   '************************************************************'
+         write(funit,'(6x,a,15x,2a,15x,a)') '*',DECinfo%cc_models(ccmodel),' excitation energies','*'
+         write(funit,'(6x,a)')   '************************************************************'
+         write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1         '
+         do p=1,nexc
+            write(funit,'(8x,i7,4X,3g15.7)') p,eival(p),eival(p)*hartree_to_eV,&
                & eival(p)*hartree_to_cm1
          end do
       end if

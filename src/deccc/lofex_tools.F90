@@ -643,8 +643,9 @@ contains
       integer, intent(in) :: nexc
       real(realk), intent(in) :: exc(nexc,2), ove(nexc)
       logical, intent(in) :: use_ccs, conv(nexc)
-      integer :: n
+      integer :: n, funit
 
+      ! print to LSDALTON.OUT
       write(DECinfo%output,*)
       write(DECinfo%output,*)
       write(DECinfo%output,*)
@@ -661,7 +662,7 @@ contains
       write(DECinfo%output,*)
       write(DECinfo%output,'(6x,a)')   '******************************************************************************'
       if (use_ccs) then
-         write(DECinfo%output,'(6x,a)')   '*                           CCS excitation energies                         *'
+         write(DECinfo%output,'(6x,a)')   '*                           CCS excitation energies                          *'
       else
          write(DECinfo%output,'(6x,a)')   '*                           TDHF excitation energies                         *'
       end if
@@ -681,6 +682,44 @@ contains
       write(DECinfo%output,*)
       write(DECinfo%output,*)
       write(DECinfo%output,*)
+
+      ! print to standard out
+      write(funit,*)
+      write(funit,*)
+      write(funit,*)
+      write(funit,*)"                 $$\                $$$$$$$$\ $$$$$$$$\           "
+      write(funit,*)"                 $$ |               $$  _____|$$  _____|          "
+      write(funit,*)"                 $$ |      $$$$$$\  $$ |      $$ |      $$\   $$\ "
+      write(funit,*)"                 $$ |     $$  __$$\ $$$$$\    $$$$$\    \$$\ $$  |"
+      write(funit,*)"                 $$ |     $$ /  $$ |$$  __|   $$  __|    \$$$$  / "
+      write(funit,*)"                 $$ |     $$ |  $$ |$$ |      $$ |       $$  $$<  "
+      write(funit,*)"                 $$$$$$$$\\$$$$$$  |$$ |      $$$$$$$$\ $$  /\$$\ "
+      write(funit,*)"                 \________|\______/ \__|      \________|\__/  \__|"
+      write(funit,*)
+      write(funit,*)
+      write(funit,*)
+      write(funit,'(6x,a)')   '******************************************************************************'
+      if (use_ccs) then
+         write(funit,'(6x,a)')   '*                           CCS excitation energies                          *'
+      else
+         write(funit,'(6x,a)')   '*                           TDHF excitation energies                         *'
+      end if
+      write(funit,'(6x,a)')   '******************************************************************************'
+      write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1'
+      do n=1,nexc
+         write(funit,'(8x,i7,4X,3g15.7)') n,exc(n,1),exc(n,1)*hartree_to_eV,exc(n,1)*hartree_to_cm1
+      end do
+      write(funit,'(//6x,a)') '******************************************************************************'
+      write(funit,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'LoFEx  excitation energies','*'
+      write(funit,'(6x,a)') '******************************************************************************'
+      write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1       Overlap w. guess   '
+      do n=1,nexc
+         if (.not.conv(n)) cycle
+         write(funit,'(8x,i7,4X,4g15.7)') n,exc(n,2),exc(n,2)*hartree_to_eV,exc(n,2)*hartree_to_cm1,ove(n)
+      end do
+      write(funit,*)
+      write(funit,*)
+      write(funit,*)
 
    end subroutine lofex_final_print
 
