@@ -25,12 +25,6 @@ module ccsdpt_tools_module
           & ptr_init_ijk_par,ptr_init_ijk_ser,ptr_init_abc_par,ptr_init_abc_ser,&
           & ptr_final_ijk_par,ptr_final_ijk_ser,ptr_final_abc_par,ptr_final_abc_ser,&
           & ptr_aliasing_ijk_par,ptr_aliasing_ijk_ser,ptr_aliasing_abc_par,ptr_aliasing_abc_ser
-#ifdef VAR_REAL_SP
-  public :: sp_ptr_init_ijk_pt,sp_ptr_init_abc_pt,sp_ptr_final_ijk_pt,sp_ptr_final_abc_pt,&
-          & sp_ptr_init_ijk_par,sp_ptr_init_ijk_ser,sp_ptr_init_abc_par,sp_ptr_init_abc_ser,&
-          & sp_ptr_final_ijk_par,sp_ptr_final_ijk_ser,sp_ptr_final_abc_par,sp_ptr_final_abc_ser,&
-          & sp_ptr_aliasing_ijk_par,sp_ptr_aliasing_ijk_ser,sp_ptr_aliasing_abc_par,sp_ptr_aliasing_abc_ser
-#endif
   public :: preload_tiles_in_bg_buf,create_comp_array_ccsdpt,job_distrib_ccsdpt  
 
   private
@@ -69,46 +63,6 @@ contains
 
   end subroutine ptr_init_abc_pt
 
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_init_ijk_pt(nvirt,nocc,ccsdpt_singles,ccsdpt_doubles,pt_1,pt_2)
-
-    implicit none
-
-    !> pointers
-    integer :: nvirt,nocc
-    real(realk), dimension(nvirt,nocc) :: ccsdpt_singles
-    real(realk), dimension(nvirt,nvirt,nocc,nocc) :: ccsdpt_doubles
-    real(real_sp), pointer, dimension(:,:) :: pt_1
-    real(real_sp), pointer, dimension(:,:,:,:) :: pt_2
-
-    call mem_alloc(pt_1,nvirt,nocc)
-    call mem_alloc(pt_2,nvirt,nvirt,nocc,nocc)
-    pt_1 = real(ccsdpt_singles,kind=4)
-    pt_2 = real(ccsdpt_doubles,kind=4)
-
-  end subroutine sp_ptr_init_ijk_pt
-#endif
-
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_init_abc_pt(nvirt,nocc,ccsdpt_singles,ccsdpt_doubles,pt_1,pt_2)
-
-    implicit none
-
-    !> pointers
-    integer :: nvirt,nocc
-    real(realk), dimension(nocc,nvirt) :: ccsdpt_singles
-    real(realk), dimension(nocc,nocc,nvirt,nvirt) :: ccsdpt_doubles
-    real(real_sp), pointer, dimension(:,:) :: pt_1
-    real(real_sp), pointer, dimension(:,:,:,:) :: pt_2
-
-    call mem_alloc(pt_1,nocc,nvirt)
-    call mem_alloc(pt_2,nocc,nocc,nvirt,nvirt)
-    pt_1 = real(ccsdpt_singles,kind=4)
-    pt_2 = real(ccsdpt_doubles,kind=4)
-
-  end subroutine sp_ptr_init_abc_pt
-#endif
-
   subroutine ptr_final_ijk_pt(nvirt,nocc,ccsdpt_singles,ccsdpt_doubles,pt_1,pt_2)
 
     implicit none
@@ -138,42 +92,6 @@ contains
     ! empty dummy routine
 
   end subroutine ptr_final_abc_pt
-
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_final_ijk_pt(nvirt,nocc,ccsdpt_singles,ccsdpt_doubles,pt_1,pt_2)
-
-    implicit none
-
-    !> pointers
-    integer :: nvirt,nocc
-    real(realk), dimension(nvirt,nocc) :: ccsdpt_singles
-    real(realk), dimension(nvirt,nvirt,nocc,nocc) :: ccsdpt_doubles
-    real(real_sp), pointer, dimension(:,:) :: pt_1
-    real(real_sp), pointer, dimension(:,:,:,:) :: pt_2
-
-    call mem_dealloc(pt_1)
-    call mem_dealloc(pt_2)
-
-  end subroutine sp_ptr_final_ijk_pt
-#endif
-
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_final_abc_pt(nvirt,nocc,ccsdpt_singles,ccsdpt_doubles,pt_1,pt_2)
-
-    implicit none
-
-    !> pointers
-    integer :: nvirt,nocc
-    real(realk), dimension(nocc,nvirt) :: ccsdpt_singles
-    real(realk), dimension(nocc,nocc,nvirt,nvirt) :: ccsdpt_doubles
-    real(real_sp), pointer, dimension(:,:) :: pt_1
-    real(real_sp), pointer, dimension(:,:,:,:) :: pt_2
-
-    call mem_dealloc(pt_1)
-    call mem_dealloc(pt_2)
-
-  end subroutine sp_ptr_final_abc_pt
-#endif
 
 ! #########################
 
@@ -333,248 +251,6 @@ contains
 
   end subroutine ptr_final_abc_ser
 
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_init_ijk_par(nvirt,nocc,ccsd_i,ccsd_j,ccsd_k,vvvo_i,vvvo_j,vvvo_k,&
-                   & vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj,&
-                   & ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj,t1,t1_ptr)
-
-    implicit none
-
-    !> pointers
-    integer :: nvirt,nocc
-    real(real_sp), pointer, dimension(:) :: ccsd_i,ccsd_j,ccsd_k
-    real(real_sp), pointer, dimension(:) :: vvvo_i,vvvo_j,vvvo_k
-    real(real_sp), pointer, dimension(:) :: vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj
-    real(real_sp), pointer, dimension(:,:) :: ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj
-    real(realk), dimension(nvirt,nocc), target, optional :: t1
-    real(real_sp), pointer, dimension(:,:), optional :: t1_ptr
-
-    if ((present(t1) .and. (.not. present(t1_ptr))) .or. &
-          & ((.not. present(t1)) .and. present(t1_ptr))) call lsquit("missing args in sp_ptr_init_ijk_par",-1)
-
-    call mem_alloc(t1_ptr,nvirt,nocc)
-    t1_ptr = real(t1,kind=4)
-    call mem_alloc(ccsd_i,(i8*nocc)*(i8*nvirt**2))
-    call mem_alloc(ccsd_j,(i8*nocc)*(i8*nvirt**2))
-    call mem_alloc(ccsd_k,(i8*nocc)*(i8*nvirt**2))
-    call mem_alloc(vvvo_i,(i8*nvirt)*(i8*nvirt**2))
-    call mem_alloc(vvvo_j,(i8*nvirt)*(i8*nvirt**2))
-    call mem_alloc(vvvo_k,(i8*nvirt)*(i8*nvirt**2))
-    call mem_alloc(vvoo_ij,i8*nvirt**2);call mem_alloc(vvoo_ik,i8*nvirt**2);call mem_alloc(vvoo_ji,i8*nvirt**2)
-    call mem_alloc(vvoo_jk,i8*nvirt**2);call mem_alloc(vvoo_ki,i8*nvirt**2);call mem_alloc(vvoo_kj,i8*nvirt**2)
-    call mem_alloc(ovoo_ij,nocc,nvirt);call mem_alloc(ovoo_ik,nocc,nvirt);call mem_alloc(ovoo_ji,nocc,nvirt)
-    call mem_alloc(ovoo_jk,nocc,nvirt);call mem_alloc(ovoo_ki,nocc,nvirt);call mem_alloc(ovoo_kj,nocc,nvirt)
-
-  end subroutine sp_ptr_init_ijk_par
-#endif
-
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_init_ijk_ser(nvirt,nocc,ccsd_i,ccsd_j,ccsd_k,vvvo_i,vvvo_j,vvvo_k,&
-                   & vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj,&
-                   & ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj,t1,t1_ptr)
-
-    implicit none
-
-    !> pointers
-    integer :: nvirt,nocc
-    real(real_sp), pointer, dimension(:,:,:) :: ccsd_i,ccsd_j,ccsd_k
-    real(real_sp), pointer, dimension(:,:,:) :: vvvo_i,vvvo_j,vvvo_k
-    real(real_sp), pointer, dimension(:,:) :: vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj
-    real(real_sp), pointer, dimension(:,:) :: ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj
-    real(realk), dimension(nvirt,nocc), target, optional :: t1
-    real(real_sp), pointer, dimension(:,:), optional :: t1_ptr
-
-    if ((present(t1) .and. (.not. present(t1_ptr))) .or. &
-          & ((.not. present(t1)) .and. present(t1_ptr))) call lsquit("missing args in sp_ptr_init_ijk_ser",-1)
-
-    call mem_alloc(t1_ptr,nvirt,nocc)
-    t1_ptr = real(t1,kind=4)
-    call mem_alloc(ccsd_i,nvirt,nvirt,nocc);call mem_alloc(ccsd_j,nvirt,nvirt,nocc);call mem_alloc(ccsd_k,nvirt,nvirt,nocc)
-    call mem_alloc(vvvo_i,nvirt,nvirt,nvirt);call mem_alloc(vvvo_j,nvirt,nvirt,nvirt);call mem_alloc(vvvo_k,nvirt,nvirt,nvirt)
-    call mem_alloc(vvoo_ij,nvirt,nvirt);call mem_alloc(vvoo_ik,nvirt,nvirt);call mem_alloc(vvoo_ji,nvirt,nvirt)
-    call mem_alloc(vvoo_jk,nvirt,nvirt);call mem_alloc(vvoo_ki,nvirt,nvirt);call mem_alloc(vvoo_kj,nvirt,nvirt)
-    call mem_alloc(ovoo_ij,nocc,nvirt);call mem_alloc(ovoo_ik,nocc,nvirt);call mem_alloc(ovoo_ji,nocc,nvirt)
-    call mem_alloc(ovoo_jk,nocc,nvirt);call mem_alloc(ovoo_ki,nocc,nvirt);call mem_alloc(ovoo_kj,nocc,nvirt)
-
-  end subroutine sp_ptr_init_ijk_ser
-#endif
-
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_init_abc_par(nvirt,nocc,ccsd_a,ccsd_b,ccsd_c,ooov_a,ooov_b,ooov_c,&
-                   & oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
-                   & vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb,t1,t1_ptr)
-
-    implicit none
-
-    !> pointers
-    integer :: nvirt,nocc
-    real(real_sp), pointer, dimension(:) :: ccsd_a,ccsd_b,ccsd_c
-    real(real_sp), pointer, dimension(:,:,:) :: ooov_a,ooov_b,ooov_c
-    real(real_sp), pointer, dimension(:) :: oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb
-    real(real_sp), pointer, dimension(:) :: vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb
-    real(realk), dimension(nocc,nvirt), optional :: t1
-    real(real_sp), pointer, dimension(:,:), optional :: t1_ptr
-
-    if ((present(t1) .and. (.not. present(t1_ptr))) .or. &
-          & ((.not. present(t1)) .and. present(t1_ptr))) call lsquit("missing args in sp_ptr_init_abc_par",-1)
-
-    call mem_alloc(t1_ptr,nocc,nvirt)
-    t1_ptr = real(t1,kind=4)
-    call mem_alloc(ccsd_a,(i8*nocc**2)*(i8*nvirt))
-    call mem_alloc(ccsd_b,(i8*nocc**2)*(i8*nvirt))
-    call mem_alloc(ccsd_c,(i8*nocc**2)*(i8*nvirt))
-    call mem_alloc(vovv_ab,i8*nvirt*nocc);call mem_alloc(vovv_ac,i8*nvirt*nocc);call mem_alloc(vovv_ba,i8*nvirt*nocc)
-    call mem_alloc(vovv_bc,i8*nvirt*nocc);call mem_alloc(vovv_ca,i8*nvirt*nocc);call mem_alloc(vovv_cb,i8*nvirt*nocc)
-    call mem_alloc(oovv_ab,i8*nocc**2);call mem_alloc(oovv_ac,i8*nocc**2);call mem_alloc(oovv_ba,i8*nocc**2)
-    call mem_alloc(oovv_bc,i8*nocc**2);call mem_alloc(oovv_ca,i8*nocc**2);call mem_alloc(oovv_cb,i8*nocc**2)
-    call mem_alloc(ooov_a,nocc,nocc,nocc);call mem_alloc(ooov_b,nocc,nocc,nocc);call mem_alloc(ooov_c,nocc,nocc,nocc)
-
-  end subroutine sp_ptr_init_abc_par
-#endif
-
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_init_abc_ser(nvirt,nocc,ccsd_a,ccsd_b,ccsd_c,ooov_a,ooov_b,ooov_c,&
-                   & oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
-                   & vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb,t1,t1_ptr)
-
-    implicit none
-
-    !> pointers
-    integer :: nvirt,nocc
-    real(real_sp), pointer, dimension(:,:,:) :: ccsd_a,ccsd_b,ccsd_c
-    real(real_sp), pointer, dimension(:,:,:) :: ooov_a,ooov_b,ooov_c
-    real(real_sp), pointer, dimension(:,:) :: oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb
-    real(real_sp), pointer, dimension(:,:) :: vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb
-    real(realk), dimension(nocc,nvirt), optional :: t1
-    real(real_sp), pointer, dimension(:,:), optional :: t1_ptr
-
-    if ((present(t1) .and. (.not. present(t1_ptr))) .or. &
-          & ((.not. present(t1)) .and. present(t1_ptr))) call lsquit("missing args in sp_ptr_init_abc_ser",-1)
-
-    call mem_alloc(t1_ptr,nocc,nvirt)
-    t1_ptr = real(t1,kind=4)
-    call mem_alloc(ccsd_a,nocc,nocc,nvirt);call mem_alloc(ccsd_b,nocc,nocc,nvirt);call mem_alloc(ccsd_c,nocc,nocc,nvirt)
-    call mem_alloc(ooov_a,nocc,nocc,nocc);call mem_alloc(ooov_b,nocc,nocc,nocc);call mem_alloc(ooov_c,nocc,nocc,nocc)
-    call mem_alloc(oovv_ab,nocc,nocc);call mem_alloc(oovv_ac,nocc,nocc);call mem_alloc(oovv_ba,nocc,nocc)
-    call mem_alloc(oovv_bc,nocc,nocc);call mem_alloc(oovv_ca,nocc,nocc);call mem_alloc(oovv_cb,nocc,nocc)
-    call mem_alloc(vovv_ab,nvirt,nocc);call mem_alloc(vovv_ac,nvirt,nocc);call mem_alloc(vovv_ba,nvirt,nocc)
-    call mem_alloc(vovv_bc,nvirt,nocc);call mem_alloc(vovv_ca,nvirt,nocc);call mem_alloc(vovv_cb,nvirt,nocc)
-
-  end subroutine sp_ptr_init_abc_ser
-#endif
-
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_final_ijk_par(nvirt,nocc,ccsd_i,ccsd_j,ccsd_k,vvvo_i,vvvo_j,vvvo_k,&
-                   & vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj,&
-                   & ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj,t1_ptr)
-
-    implicit none
-
-    !> pointers
-    integer :: nvirt,nocc
-    real(real_sp), pointer, dimension(:) :: ccsd_i,ccsd_j,ccsd_k
-    real(real_sp), pointer, dimension(:) :: vvvo_i,vvvo_j,vvvo_k
-    real(real_sp), pointer, dimension(:) :: vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj
-    real(real_sp), pointer, dimension(:,:) :: ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj
-    real(real_sp), pointer, dimension(:,:), optional :: t1_ptr
-
-    if (.not. present(t1_ptr)) call lsquit("missing arg in sp_ptr_final_ijk_par",-1)
-
-    call mem_dealloc(t1_ptr)
-    call mem_dealloc(ccsd_i); call mem_dealloc(ccsd_j); call mem_dealloc(ccsd_k)
-    call mem_dealloc(vvvo_i); call mem_dealloc(vvvo_j); call mem_dealloc(vvvo_k)
-    call mem_dealloc(vvoo_ij); call mem_dealloc(vvoo_ik); call mem_dealloc(vvoo_ji)
-    call mem_dealloc(vvoo_jk); call mem_dealloc(vvoo_ki); call mem_dealloc(vvoo_kj)
-    call mem_dealloc(ovoo_ij); call mem_dealloc(ovoo_ik); call mem_dealloc(ovoo_ji)
-    call mem_dealloc(ovoo_jk); call mem_dealloc(ovoo_ki); call mem_dealloc(ovoo_kj)
-
-  end subroutine sp_ptr_final_ijk_par
-#endif
-
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_final_ijk_ser(nvirt,nocc,ccsd_i,ccsd_j,ccsd_k,vvvo_i,vvvo_j,vvvo_k,&
-                   & vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj,&
-                   & ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj,t1_ptr)
-
-    implicit none
-
-    !> pointers
-    integer :: nvirt,nocc
-    real(real_sp), pointer, dimension(:,:,:) :: ccsd_i,ccsd_j,ccsd_k
-    real(real_sp), pointer, dimension(:,:,:) :: vvvo_i,vvvo_j,vvvo_k
-    real(real_sp), pointer, dimension(:,:) :: vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj
-    real(real_sp), pointer, dimension(:,:) :: ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj
-    real(real_sp), pointer, dimension(:,:), optional :: t1_ptr
-
-    if (.not. present(t1_ptr)) call lsquit("missing arg in sp_ptr_final_ijk_ser",-1)
-
-    call mem_dealloc(t1_ptr)
-    call mem_dealloc(ccsd_i); call mem_dealloc(ccsd_j); call mem_dealloc(ccsd_k)
-    call mem_dealloc(vvvo_i); call mem_dealloc(vvvo_j); call mem_dealloc(vvvo_k)
-    call mem_dealloc(vvoo_ij); call mem_dealloc(vvoo_ik); call mem_dealloc(vvoo_ji)
-    call mem_dealloc(vvoo_jk); call mem_dealloc(vvoo_ki); call mem_dealloc(vvoo_kj)
-    call mem_dealloc(ovoo_ij); call mem_dealloc(ovoo_ik); call mem_dealloc(ovoo_ji)
-    call mem_dealloc(ovoo_jk); call mem_dealloc(ovoo_ki); call mem_dealloc(ovoo_kj)
-
-  end subroutine sp_ptr_final_ijk_ser
-#endif
-
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_final_abc_par(nvirt,nocc,ccsd_a,ccsd_b,ccsd_c,ooov_a,ooov_b,ooov_c,&
-                   & oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
-                   & vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb,t1_ptr)
-
-    implicit none
-
-    !> pointers
-    integer :: nvirt,nocc
-    real(real_sp), pointer, dimension(:) :: ccsd_a,ccsd_b,ccsd_c
-    real(real_sp), pointer, dimension(:,:,:) :: ooov_a,ooov_b,ooov_c
-    real(real_sp), pointer, dimension(:) :: oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb
-    real(real_sp), pointer, dimension(:) :: vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb
-    real(real_sp), pointer, dimension(:,:), optional :: t1_ptr
-
-    if (.not. present(t1_ptr)) call lsquit("missing arg in sp_ptr_final_abc_par",-1)
-
-    call mem_dealloc(t1_ptr)
-    call mem_dealloc(ccsd_a); call mem_dealloc(ccsd_b); call mem_dealloc(ccsd_c)
-    call mem_dealloc(ooov_a); call mem_dealloc(ooov_b); call mem_dealloc(ooov_c)
-    call mem_dealloc(vovv_ab); call mem_dealloc(vovv_ac); call mem_dealloc(vovv_ba)
-    call mem_dealloc(vovv_bc); call mem_dealloc(vovv_ca); call mem_dealloc(vovv_cb)
-    call mem_dealloc(oovv_ab); call mem_dealloc(oovv_ac); call mem_dealloc(oovv_ba)
-    call mem_dealloc(oovv_bc); call mem_dealloc(oovv_ca); call mem_dealloc(oovv_cb)
-
-  end subroutine sp_ptr_final_abc_par
-#endif
-
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_final_abc_ser(nvirt,nocc,ccsd_a,ccsd_b,ccsd_c,ooov_a,ooov_b,ooov_c,&
-                   & oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
-                   & vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb,t1_ptr)
-
-    implicit none
-
-    !> pointers
-    integer :: nvirt,nocc
-    real(real_sp), pointer, dimension(:,:,:) :: ccsd_a,ccsd_b,ccsd_c
-    real(real_sp), pointer, dimension(:,:,:) :: ooov_a,ooov_b,ooov_c
-    real(real_sp), pointer, dimension(:,:) :: oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb
-    real(real_sp), pointer, dimension(:,:) :: vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb
-    real(real_sp), pointer, dimension(:,:), optional :: t1_ptr
-
-    if (.not. present(t1_ptr)) call lsquit("missing arg in sp_ptr_final_abc_ser",-1)
-
-    call mem_dealloc(t1_ptr)
-    call mem_dealloc(ccsd_a); call mem_dealloc(ccsd_b); call mem_dealloc(ccsd_c)
-    call mem_dealloc(ooov_a); call mem_dealloc(ooov_b); call mem_dealloc(ooov_c)
-    call mem_dealloc(vovv_ab); call mem_dealloc(vovv_ac); call mem_dealloc(vovv_ba)
-    call mem_dealloc(vovv_bc); call mem_dealloc(vovv_ca); call mem_dealloc(vovv_cb)
-    call mem_dealloc(oovv_ab); call mem_dealloc(oovv_ac); call mem_dealloc(oovv_ba)
-    call mem_dealloc(oovv_bc); call mem_dealloc(oovv_ca); call mem_dealloc(oovv_cb)
-
-  end subroutine sp_ptr_final_abc_ser
-#endif
-
   subroutine ptr_aliasing_ijk_par(nvirt,nocc,i,j,k,i_count,j_count,k_count,ts_i,ts_j,ts_k,&
                    & ccsd_i,ccsd_j,ccsd_k,vvvo_i,vvvo_j,vvvo_k,&
                    & vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj,&
@@ -631,19 +307,10 @@ contains
        end_ij = start_ij + int(i8*nvirt**2,kind=8)
        end_ji = start_ji + int(i8*nvirt**2,kind=8)
 
-       if (j .eq. i) then
-
-          ovoo_ij => ovoo(:,:,i,j)
-          vvoo_ij => vvoo_pdm_ij(start_ij+1:end_ij)
-
-       else if (j .lt. i) then
-
-          ccsd_j => ccsd_pdm_j(start_ccsd_j+1:end_ccsd_j)
-          vvvo_j => vvvo_pdm_j(start_vvvo_j+1:end_vvvo_j)
-          ovoo_ij => ovoo(:,:,i,j); ovoo_ji => ovoo(:,:,j,i)
-          vvoo_ij => vvoo_pdm_ij(start_ij+1:end_ij); vvoo_ji => vvoo_pdm_ji(start_ji+1:end_ji)
-
-       endif
+       ccsd_j => ccsd_pdm_j(start_ccsd_j+1:end_ccsd_j)
+       vvvo_j => vvvo_pdm_j(start_vvvo_j+1:end_vvvo_j)
+       ovoo_ij => ovoo(:,:,i,j); ovoo_ji => ovoo(:,:,j,i)
+       vvoo_ij => vvoo_pdm_ij(start_ij+1:end_ij); vvoo_ji => vvoo_pdm_ji(start_ji+1:end_ji)
 
     case(3)
 
@@ -660,28 +327,12 @@ contains
        end_jk = start_jk + int(i8*nvirt**2,kind=8)
        end_kj = start_kj + int(i8*nvirt**2,kind=8)
  
-       if ((i .eq. j) .and. (j .gt. k)) then
-
-          ccsd_k => ccsd_pdm_k(start_ccsd_k+1:end_ccsd_k)
-          vvvo_k => vvvo_pdm_k(start_vvvo_k+1:end_vvvo_k)
-          ovoo_ik => ovoo(:,:,i,k); ovoo_ki => ovoo(:,:,k,i)
-          vvoo_ik => vvoo_pdm_ik(start_ik+1:end_ik); vvoo_ki => vvoo_pdm_ki(start_ki+1:end_ki)
-
-       else if ((i .gt. j) .and. (j .eq. k)) then
-
-          ovoo_jk => ovoo(:,:,j,k)
-          vvoo_jk => vvoo_pdm_jk(start_jk+1:end_jk)
-
-       else if ((i .gt. j) .and. (j .gt. k)) then
-
-          ccsd_k => ccsd_pdm_k(start_ccsd_k+1:end_ccsd_k)
-          vvvo_k => vvvo_pdm_k(start_vvvo_k+1:end_vvvo_k)
-          ovoo_ik => ovoo(:,:,i,k); ovoo_ki => ovoo(:,:,k,i)
-          ovoo_jk => ovoo(:,:,j,k); ovoo_kj => ovoo(:,:,k,j)
-          vvoo_ik => vvoo_pdm_ik(start_ik+1:end_ik); vvoo_ki => vvoo_pdm_ki(start_ki+1:end_ki)
-          vvoo_jk => vvoo_pdm_jk(start_jk+1:end_jk); vvoo_kj => vvoo_pdm_kj(start_kj+1:end_kj)
-
-       end if
+       ccsd_k => ccsd_pdm_k(start_ccsd_k+1:end_ccsd_k)
+       vvvo_k => vvvo_pdm_k(start_vvvo_k+1:end_vvvo_k)
+       ovoo_ik => ovoo(:,:,i,k); ovoo_ki => ovoo(:,:,k,i)
+       ovoo_jk => ovoo(:,:,j,k); ovoo_kj => ovoo(:,:,k,j)
+       vvoo_ik => vvoo_pdm_ik(start_ik+1:end_ik); vvoo_ki => vvoo_pdm_ki(start_ki+1:end_ki)
+       vvoo_jk => vvoo_pdm_jk(start_jk+1:end_jk); vvoo_kj => vvoo_pdm_kj(start_kj+1:end_kj)
 
     end select
 
@@ -722,44 +373,19 @@ contains
 
     case(2)
 
-       if (j .eq. i) then
-
-          ovoo_ij => ovoo(:,:,i,j)
-          vvoo_ij => vvoo(:,:,i,j)
-
-       else if (j .lt. i) then
-
-          ccsd_j => ccsd_doubles(:,:,:,j)
-          vvvo_j => vvvo(:,:,:,j)
-          ovoo_ij => ovoo(:,:,i,j); ovoo_ji => ovoo(:,:,j,i)
-          vvoo_ij => vvoo(:,:,i,j); vvoo_ji => vvoo(:,:,j,i)
-
-       end if
+       ccsd_j => ccsd_doubles(:,:,:,j)
+       vvvo_j => vvvo(:,:,:,j)
+       ovoo_ij => ovoo(:,:,i,j); ovoo_ji => ovoo(:,:,j,i)
+       vvoo_ij => vvoo(:,:,i,j); vvoo_ji => vvoo(:,:,j,i)
 
     case(3)
 
-       if ((i .eq. j) .and. (j .gt. k)) then
-
-          ccsd_k => ccsd_doubles(:,:,:,k)
-          vvvo_k => vvvo(:,:,:,k)
-          ovoo_ik => ovoo(:,:,i,k); ovoo_ki => ovoo(:,:,k,i)
-          vvoo_ik => vvoo(:,:,i,k); vvoo_ki => vvoo(:,:,k,i)
-
-       else if ((i .gt. j) .and. (j .eq. k)) then
-
-          ovoo_jk => ovoo(:,:,j,k)
-          vvoo_jk => vvoo(:,:,j,k)
-
-       else if ((i .gt. j) .and. (j .gt. k)) then
-
-          ccsd_k => ccsd_doubles(:,:,:,k)
-          vvvo_k => vvvo(:,:,:,k)
-          ovoo_ik => ovoo(:,:,i,k); ovoo_ki => ovoo(:,:,k,i)
-          ovoo_jk => ovoo(:,:,j,k); ovoo_kj => ovoo(:,:,k,j)
-          vvoo_ik => vvoo(:,:,i,k); vvoo_ki => vvoo(:,:,k,i)
-          vvoo_jk => vvoo(:,:,j,k); vvoo_kj => vvoo(:,:,k,j)
-
-       end if
+       ccsd_k => ccsd_doubles(:,:,:,k)
+       vvvo_k => vvvo(:,:,:,k)
+       ovoo_ik => ovoo(:,:,i,k); ovoo_ki => ovoo(:,:,k,i)
+       ovoo_jk => ovoo(:,:,j,k); ovoo_kj => ovoo(:,:,k,j)
+       vvoo_ik => vvoo(:,:,i,k); vvoo_ki => vvoo(:,:,k,i)
+       vvoo_jk => vvoo(:,:,j,k); vvoo_kj => vvoo(:,:,k,j)
 
     end select
 
@@ -819,21 +445,12 @@ contains
        end_oovv_ab = start_oovv_ab + int(i8*nocc**2,kind=8)
        end_oovv_ba = start_oovv_ba + int(i8*nocc**2,kind=8)
 
-       if (b .eq. a) then
-
-          vovv_ab => vovv_pdm_b(start_vovv_ab+1:end_vovv_ab)
-          oovv_ab => oovv_pdm_ab(start_oovv_ab+1:end_oovv_ab)
-
-       else if (b .lt. a) then
-
-          ccsd_b => ccsd_pdm_b(start_ccsd_b+1:end_ccsd_b)
-          ooov_b => ooov(:,:,:,b)
-          vovv_ab => vovv_pdm_b(start_vovv_ab+1:end_vovv_ab)
-          vovv_ba => vovv_pdm_a(start_vovv_ba+1:end_vovv_ba)
-          oovv_ab => oovv_pdm_ab(start_oovv_ab+1:end_oovv_ab)
-          oovv_ba => oovv_pdm_ba(start_oovv_ba+1:end_oovv_ba)
-
-       endif
+       ccsd_b => ccsd_pdm_b(start_ccsd_b+1:end_ccsd_b)
+       ooov_b => ooov(:,:,:,b)
+       vovv_ab => vovv_pdm_b(start_vovv_ab+1:end_vovv_ab)
+       vovv_ba => vovv_pdm_a(start_vovv_ba+1:end_vovv_ba)
+       oovv_ab => oovv_pdm_ab(start_oovv_ab+1:end_oovv_ab)
+       oovv_ba => oovv_pdm_ba(start_oovv_ba+1:end_oovv_ba)
 
     case(3)
 
@@ -856,34 +473,16 @@ contains
        end_oovv_bc = start_oovv_bc + int(i8*nocc**2,kind=8)
        end_oovv_cb = start_oovv_cb + int(i8*nocc**2,kind=8)
 
-       if ((a .eq. b) .and. (b .gt. c)) then
- 
-          ccsd_c => ccsd_pdm_c(start_ccsd_c+1:end_ccsd_c)
-          ooov_c => ooov(:,:,:,c)
-          vovv_ac => vovv_pdm_c(start_vovv_ac+1:end_vovv_ac)
-          vovv_ca => vovv_pdm_a(start_vovv_ca+1:end_vovv_ca)
-          oovv_ac => oovv_pdm_ac(start_oovv_ac+1:end_oovv_ac)
-          oovv_ca => oovv_pdm_ca(start_oovv_ca+1:end_oovv_ca)
-
-       else if ((a .gt. b) .and. (b .eq. c)) then
- 
-          vovv_bc => vovv_pdm_c(start_vovv_bc+1:end_vovv_bc)
-          oovv_bc => oovv_pdm_bc(start_oovv_bc+1:end_oovv_bc)
- 
-       else if ((a .gt. b) .and. (b .gt. c)) then
-   
-          ccsd_c => ccsd_pdm_c(start_ccsd_c+1:end_ccsd_c)
-          ooov_c => ooov(:,:,:,c)
-          vovv_ac => vovv_pdm_c(start_vovv_ac+1:end_vovv_ac)
-          vovv_ca => vovv_pdm_a(start_vovv_ca+1:end_vovv_ca)
-          vovv_bc => vovv_pdm_c(start_vovv_bc+1:end_vovv_bc)
-          vovv_cb => vovv_pdm_b(start_vovv_cb+1:end_vovv_cb)
-          oovv_ac => oovv_pdm_ac(start_oovv_ac+1:end_oovv_ac)
-          oovv_ca => oovv_pdm_ca(start_oovv_ca+1:end_oovv_ca)
-          oovv_bc => oovv_pdm_bc(start_oovv_bc+1:end_oovv_bc)
-          oovv_cb => oovv_pdm_cb(start_oovv_cb+1:end_oovv_cb)
-
-       end if
+       ccsd_c => ccsd_pdm_c(start_ccsd_c+1:end_ccsd_c)
+       ooov_c => ooov(:,:,:,c)
+       vovv_ac => vovv_pdm_c(start_vovv_ac+1:end_vovv_ac)
+       vovv_ca => vovv_pdm_a(start_vovv_ca+1:end_vovv_ca)
+       vovv_bc => vovv_pdm_c(start_vovv_bc+1:end_vovv_bc)
+       vovv_cb => vovv_pdm_b(start_vovv_cb+1:end_vovv_cb)
+       oovv_ac => oovv_pdm_ac(start_oovv_ac+1:end_oovv_ac)
+       oovv_ca => oovv_pdm_ca(start_oovv_ca+1:end_oovv_ca)
+       oovv_bc => oovv_pdm_bc(start_oovv_bc+1:end_oovv_bc)
+       oovv_cb => oovv_pdm_cb(start_oovv_cb+1:end_oovv_cb)
 
     end select
 
@@ -923,449 +522,24 @@ contains
        ooov_a => ooov(:,:,:,a)
 
     case(2)
-
-       if (b .eq. a) then
   
-          vovv_ab => vovv(:,:,a,b)
-          oovv_ab => oovv(:,:,a,b)
+       ccsd_b => ccsd_doubles(:,:,:,b)
+       ooov_b => ooov(:,:,:,b)
+       vovv_ab => vovv(:,:,a,b); vovv_ba => vovv(:,:,b,a)
+       oovv_ab => oovv(:,:,a,b); oovv_ba => oovv(:,:,b,a)
   
-       else if (b .lt. a) then
-  
-          ccsd_b => ccsd_doubles(:,:,:,b)
-          ooov_b => ooov(:,:,:,b)
-          vovv_ab => vovv(:,:,a,b); vovv_ba => vovv(:,:,b,a)
-          oovv_ab => oovv(:,:,a,b); oovv_ba => oovv(:,:,b,a)
-  
-       endif
-
     case(3)
 
-       if ((a .eq. b) .and. (b .gt. c)) then
+       ccsd_c => ccsd_doubles(:,:,:,c)
+       ooov_c => ooov(:,:,:,c)
+       vovv_ac => vovv(:,:,a,c); vovv_ca => vovv(:,:,c,a)
+       vovv_bc => vovv(:,:,b,c); vovv_cb => vovv(:,:,c,b)
+       oovv_ac => oovv(:,:,a,c); oovv_ca => oovv(:,:,c,a)
+       oovv_bc => oovv(:,:,b,c); oovv_cb => oovv(:,:,c,b)
  
-          ccsd_c => ccsd_doubles(:,:,:,c)
-          ooov_c => ooov(:,:,:,c)
-          vovv_ac => vovv(:,:,a,c); vovv_ca => vovv(:,:,c,a)
-          oovv_ac => oovv(:,:,a,c); oovv_ca => oovv(:,:,c,a)
- 
-       else if ((a .gt. b) .and. (b .eq. c)) then
- 
-          vovv_bc => vovv(:,:,b,c)
-          oovv_bc => oovv(:,:,b,c)
- 
-       else if ((a .gt. b) .and. (b .gt. c)) then
- 
-          ccsd_c => ccsd_doubles(:,:,:,c)
-          ooov_c => ooov(:,:,:,c)
-          vovv_ac => vovv(:,:,a,c); vovv_ca => vovv(:,:,c,a)
-          vovv_bc => vovv(:,:,b,c); vovv_cb => vovv(:,:,c,b)
-          oovv_ac => oovv(:,:,a,c); oovv_ca => oovv(:,:,c,a)
-          oovv_bc => oovv(:,:,b,c); oovv_cb => oovv(:,:,c,b)
- 
-       end if
-
     end select
 
   end subroutine ptr_aliasing_abc_ser
-
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_aliasing_ijk_par(nvirt,nocc,i,j,k,i_count,j_count,k_count,ts_i,ts_j,ts_k,&
-                   & ccsd_i,ccsd_j,ccsd_k,vvvo_i,vvvo_j,vvvo_k,&
-                   & vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj,&
-                   & ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj,&
-                   & ccsd_pdm_i,ccsd_pdm_j,ccsd_pdm_k,&
-                   & vvvo_pdm_i,vvvo_pdm_j,vvvo_pdm_k,&
-                   & vvoo_pdm_ij,vvoo_pdm_ik,vvoo_pdm_ji,vvoo_pdm_jk,vvoo_pdm_ki,vvoo_pdm_kj,&
-                   & ovoo,async_id,num_ids,case_num)
-
-    implicit none
-
-    !> pointers
-    integer :: nvirt,nocc,i,j,k,i_count,j_count,k_count,ts_i,ts_j,ts_k
-    real(real_sp), pointer, dimension(:) :: ccsd_i,ccsd_j,ccsd_k
-    real(real_sp), pointer, dimension(:) :: vvvo_i,vvvo_j,vvvo_k
-    real(real_sp), pointer, dimension(:) :: vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj
-    real(real_sp), pointer, dimension(:,:) :: ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj
-    real(realk), pointer, dimension(:) :: ccsd_pdm_i,ccsd_pdm_j,ccsd_pdm_k
-    real(realk), pointer, dimension(:) :: vvvo_pdm_i,vvvo_pdm_j,vvvo_pdm_k
-    real(realk), pointer, dimension(:) :: vvoo_pdm_ij,vvoo_pdm_ik,vvoo_pdm_ji,vvoo_pdm_jk,vvoo_pdm_ki,vvoo_pdm_kj
-    real(realk), dimension(nocc,nvirt,nocc,nocc), target :: ovoo
-    integer :: num_ids
-#ifdef VAR_OPENACC
-    integer(kind=acc_handle_kind) :: async_id(num_ids)
-#else
-    integer :: async_id(num_ids)
-#endif
-    integer :: case_num
-    integer(kind=long) :: start_ccsd_i,start_ccsd_j,start_ccsd_k,end_ccsd_i,end_ccsd_j,end_ccsd_k
-    integer(kind=long) :: start_vvvo_i,start_vvvo_j,start_vvvo_k,end_vvvo_i,end_vvvo_j,end_vvvo_k
-    integer(kind=long) :: start_ij,start_ji,start_ik,start_ki,start_jk,start_kj
-    integer(kind=long) :: end_ij,end_ji,end_ik,end_ki,end_jk,end_kj
-
-    select case(case_num)
-
-    case(1)
-
-       start_ccsd_i = int(i8*i_count*(i8*nocc)*(i8*nvirt**2),kind=8)
-       start_vvvo_i = int(i8*i_count*(i8*nvirt)*(i8*nvirt**2),kind=8)
-       end_ccsd_i = start_ccsd_i + int(i8*nocc*(i8*nvirt**2),kind=8)
-       end_vvvo_i = start_vvvo_i + int(i8*nvirt*(i8*nvirt**2),kind=8)
-
-       ccsd_i = real(ccsd_pdm_i(start_ccsd_i+1:end_ccsd_i),kind=4)
-       vvvo_i = real(vvvo_pdm_i(start_vvvo_i+1:end_vvvo_i),kind=4)
-
-    case(2)
-
-       start_ccsd_j = int(i8*j_count*(i8*nocc)*(i8*nvirt**2),kind=8)
-       start_vvvo_j = int(i8*j_count*(i8*nvirt)*(i8*nvirt**2),kind=8)
-       end_ccsd_j = start_ccsd_j + int(i8*nocc*(i8*nvirt**2),kind=8)
-       end_vvvo_j = start_vvvo_j + int(i8*nvirt*(i8*nvirt**2),kind=8)
-       start_ij = int((i8*((i_count-1)+j_count*ts_i))*(i8*nvirt**2),kind=8)
-       start_ji = int((i8*(j_count+(i_count-1)*ts_j))*(i8*nvirt**2),kind=8)
-       end_ij = start_ij + int(i8*nvirt**2,kind=8)
-       end_ji = start_ji + int(i8*nvirt**2,kind=8)
-
-       if (j .eq. i) then
-
-          ovoo_ij = real(ovoo(:,:,i,j),kind=4)
-          vvoo_ij = real(vvoo_pdm_ij(start_ij+1:end_ij),kind=4)
-
-       else if (j .lt. i) then
-
-          ccsd_j = real(ccsd_pdm_j(start_ccsd_j+1:end_ccsd_j),kind=4)
-          vvvo_j = real(vvvo_pdm_j(start_vvvo_j+1:end_vvvo_j),kind=4)
-          ovoo_ij = real(ovoo(:,:,i,j),kind=4); ovoo_ji = real(ovoo(:,:,j,i),kind=4)
-          vvoo_ij = real(vvoo_pdm_ij(start_ij+1:end_ij),kind=4); vvoo_ji = real(vvoo_pdm_ji(start_ji+1:end_ji),kind=4)
-
-       endif
-
-    case(3)
-
-       start_ccsd_k = int(i8*k_count*(i8*nocc)*(i8*nvirt**2),kind=8)
-       start_vvvo_k = int(i8*k_count*(i8*nvirt)*(i8*nvirt**2),kind=8)
-       end_ccsd_k = start_ccsd_k + int(i8*nocc*(i8*nvirt**2),kind=8)
-       end_vvvo_k = start_vvvo_k + int(i8*nvirt*(i8*nvirt**2),kind=8)
-       start_ik = int((i8*((i_count-1)+k_count*ts_i))*(i8*nvirt**2),kind=8)
-       start_ki = int((i8*(k_count+(i_count-1)*ts_k))*(i8*nvirt**2),kind=8)
-       start_jk = int((i8*((j_count-1)+k_count*ts_j))*(i8*nvirt**2),kind=8)
-       start_kj = int((i8*(k_count+(j_count-1)*ts_k))*(i8*nvirt**2),kind=8)
-       end_ik = start_ik + int(i8*nvirt**2,kind=8)
-       end_ki = start_ki + int(i8*nvirt**2,kind=8)
-       end_jk = start_jk + int(i8*nvirt**2,kind=8)
-       end_kj = start_kj + int(i8*nvirt**2,kind=8)
- 
-       if ((i .eq. j) .and. (j .gt. k)) then
-
-          ccsd_k = real(ccsd_pdm_k(start_ccsd_k+1:end_ccsd_k),kind=4)
-          vvvo_k = real(vvvo_pdm_k(start_vvvo_k+1:end_vvvo_k),kind=4)
-          ovoo_ik = real(ovoo(:,:,i,k),kind=4); ovoo_ki = real(ovoo(:,:,k,i),kind=4)
-          vvoo_ik=real(vvoo_pdm_ik(start_ik+1:end_ik),kind=4); vvoo_ki=real(vvoo_pdm_ki(start_ki+1:end_ki),kind=4)
-
-       else if ((i .gt. j) .and. (j .eq. k)) then
-
-          ovoo_jk = real(ovoo(:,:,j,k),kind=4)
-          vvoo_jk = real(vvoo_pdm_jk(start_jk+1:end_jk),kind=4)
-
-       else if ((i .gt. j) .and. (j .gt. k)) then
-
-          ccsd_k = real(ccsd_pdm_k(start_ccsd_k+1:end_ccsd_k),kind=4)
-          vvvo_k = real(vvvo_pdm_k(start_vvvo_k+1:end_vvvo_k),kind=4)
-          ovoo_ik = real(ovoo(:,:,i,k),kind=4); ovoo_ki = real(ovoo(:,:,k,i),kind=4)
-          ovoo_jk = real(ovoo(:,:,j,k),kind=4); ovoo_kj = real(ovoo(:,:,k,j),kind=4)
-          vvoo_ik=real(vvoo_pdm_ik(start_ik+1:end_ik),kind=4); vvoo_ki=real(vvoo_pdm_ki(start_ki+1:end_ki),kind=4)
-          vvoo_jk=real(vvoo_pdm_jk(start_jk+1:end_jk),kind=4); vvoo_kj=real(vvoo_pdm_kj(start_kj+1:end_kj),kind=4)
-
-       end if
-
-    end select
-
-  end subroutine sp_ptr_aliasing_ijk_par
-#endif
-
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_aliasing_ijk_ser(nvirt,nocc,i,j,k,&
-                   & ccsd_i,ccsd_j,ccsd_k,vvvo_i,vvvo_j,vvvo_k,&
-                   & vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj,&
-                   & ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj,&
-                   & ccsd_doubles,vvvo,vvoo,ovoo,async_id,num_ids,case_num)
-
-    implicit none
-
-    !> pointers
-    integer :: nvirt,nocc,i,j,k
-    real(real_sp), pointer, dimension(:,:,:) :: ccsd_i,ccsd_j,ccsd_k
-    real(real_sp), pointer, dimension(:,:,:) :: vvvo_i,vvvo_j,vvvo_k
-    real(real_sp), pointer, dimension(:,:) :: vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj
-    real(real_sp), pointer, dimension(:,:) :: ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj
-    real(realk), dimension(nvirt,nvirt,nocc,nocc), target :: ccsd_doubles
-    real(realk), dimension(nvirt,nvirt,nvirt,nocc), target :: vvvo
-    real(realk), dimension(nvirt,nvirt,nocc,nocc), target :: vvoo
-    real(realk), dimension(nocc,nvirt,nocc,nocc), target :: ovoo
-    integer :: num_ids
-#ifdef VAR_OPENACC
-    integer(kind=acc_handle_kind) :: async_id(num_ids)
-#else
-    integer :: async_id(num_ids)
-#endif
-    integer :: case_num
-
-    select case(case_num)
-
-    case(1)
-
-       ccsd_i = real(ccsd_doubles(:,:,:,i),kind=4)
-       vvvo_i = real(vvvo(:,:,:,i),kind=4)
-
-    case(2)
-
-       if (j .eq. i) then
-
-          ovoo_ij = real(ovoo(:,:,i,j),kind=4)
-          vvoo_ij = real(vvoo(:,:,i,j),kind=4)
-
-       else if (j .lt. i) then
-
-          ccsd_j = real(ccsd_doubles(:,:,:,j),kind=4)
-          vvvo_j = real(vvvo(:,:,:,j),kind=4)
-          ovoo_ij = real(ovoo(:,:,i,j),kind=4); ovoo_ji = real(ovoo(:,:,j,i),kind=4)
-          vvoo_ij = real(vvoo(:,:,i,j),kind=4); vvoo_ji = real(vvoo(:,:,j,i),kind=4)
-
-       end if
-
-    case(3)
-
-       if ((i .eq. j) .and. (j .gt. k)) then
-
-          ccsd_k = real(ccsd_doubles(:,:,:,k),kind=4)
-          vvvo_k = real(vvvo(:,:,:,k),kind=4)
-          ovoo_ik = real(ovoo(:,:,i,k),kind=4); ovoo_ki = real(ovoo(:,:,k,i),kind=4)
-          vvoo_ik = real(vvoo(:,:,i,k),kind=4); vvoo_ki = real(vvoo(:,:,k,i),kind=4)
-
-       else if ((i .gt. j) .and. (j .eq. k)) then
-
-          ovoo_jk = real(ovoo(:,:,j,k),kind=4)
-          vvoo_jk = real(vvoo(:,:,j,k),kind=4)
-
-       else if ((i .gt. j) .and. (j .gt. k)) then
-
-          ccsd_k = real(ccsd_doubles(:,:,:,k),kind=4)
-          vvvo_k = real(vvvo(:,:,:,k),kind=4)
-          ovoo_ik = real(ovoo(:,:,i,k),kind=4); ovoo_ki = real(ovoo(:,:,k,i),kind=4)
-          ovoo_jk = real(ovoo(:,:,j,k),kind=4); ovoo_kj = real(ovoo(:,:,k,j),kind=4)
-          vvoo_ik = real(vvoo(:,:,i,k),kind=4); vvoo_ki = real(vvoo(:,:,k,i),kind=4)
-          vvoo_jk = real(vvoo(:,:,j,k),kind=4); vvoo_kj = real(vvoo(:,:,k,j),kind=4)
-
-       end if
-
-    end select
-
-  end subroutine sp_ptr_aliasing_ijk_ser
-#endif
-
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_aliasing_abc_par(nvirt,nocc,a,b,c,a_count,b_count,c_count,ts_a,ts_b,ts_c,&
-                     & ccsd_a,ccsd_b,ccsd_c,ooov_a,ooov_b,ooov_c,&
-                     & vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb,&
-                     & oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
-                     & ccsd_pdm_a,ccsd_pdm_b,ccsd_pdm_c,ooov,&
-                     & vovv_pdm_a,vovv_pdm_b,vovv_pdm_c,&
-                     & oovv_pdm_ab,oovv_pdm_ba,oovv_pdm_ac,oovv_pdm_ca,oovv_pdm_bc,oovv_pdm_cb,async_id,num_ids,case_num)
-
-    implicit none
-
-    integer :: nvirt,nocc,a,b,c,a_count,b_count,c_count,ts_a,ts_b,ts_c,case_num
-    real(real_sp), pointer, dimension(:) :: ccsd_a,ccsd_b,ccsd_c
-    real(real_sp), pointer, dimension(:,:,:) :: ooov_a,ooov_b,ooov_c
-    real(real_sp), pointer, dimension(:) :: oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb
-    real(real_sp), pointer, dimension(:) :: vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb
-    real(realk), pointer, dimension(:) :: ccsd_pdm_a,ccsd_pdm_b,ccsd_pdm_c
-    real(realk), dimension(nocc,nocc,nocc,nvirt), target :: ooov
-    real(realk), pointer, dimension(:) :: vovv_pdm_a,vovv_pdm_b,vovv_pdm_c
-    real(realk), pointer, dimension(:) :: oovv_pdm_ab,oovv_pdm_ba,oovv_pdm_ac,oovv_pdm_ca,oovv_pdm_bc,oovv_pdm_cb
-    integer :: num_ids
-#ifdef VAR_OPENACC
-    integer(kind=acc_handle_kind) :: async_id(num_ids)
-#else
-    integer :: async_id(num_ids)
-#endif
-    integer(kind=long) :: start_ccsd_a,start_ccsd_b,start_ccsd_c,end_ccsd_a,end_ccsd_b,end_ccsd_c
-    integer(kind=long) :: start_vovv_ab,start_vovv_ba,start_vovv_ac,start_vovv_ca,start_vovv_bc,start_vovv_cb
-    integer(kind=long) :: start_oovv_ab,start_oovv_ba,start_oovv_ac,start_oovv_ca,start_oovv_bc,start_oovv_cb
-    integer(kind=long) :: end_vovv_ab,end_vovv_ba,end_vovv_ac,end_vovv_ca,end_vovv_bc,end_vovv_cb
-    integer(kind=long) :: end_oovv_ab,end_oovv_ba,end_oovv_ac,end_oovv_ca,end_oovv_bc,end_oovv_cb
-
-    select case(case_num)
-
-    case(1)
-
-       start_ccsd_a = int(i8*a_count*(i8*nvirt)*(i8*nocc**2),kind=8)
-       end_ccsd_a = start_ccsd_a + int(i8*nvirt*(i8*nocc**2),kind=8)
-   
-       ccsd_a = real(ccsd_pdm_a(start_ccsd_a+1:end_ccsd_a),kind=4)
-       ooov_a = real(ooov(:,:,:,a),kind=4)
-
-    case(2)
-
-       start_ccsd_b = int(i8*b_count*(i8*nvirt)*(i8*nocc**2),kind=8)
-       end_ccsd_b = start_ccsd_b + int(i8*nvirt*(i8*nocc**2),kind=8)
-       start_vovv_ab = int((i8*((a-1)+b_count*nvirt))*(i8*nvirt)*(i8*nocc),kind=8)
-       start_vovv_ba = int((i8*((b-1)+(a_count-1)*nvirt))*(i8*nvirt)*(i8*nocc),kind=8)
-       start_oovv_ab = int((i8*((a_count-1)+b_count*ts_a))*(i8*nocc**2),kind=8)
-       start_oovv_ba = int((i8*(b_count+(a_count-1)*ts_b))*(i8*nocc**2),kind=8)
-       end_vovv_ab = start_vovv_ab + int((i8*nvirt)*(i8*nocc),kind=8)
-       end_vovv_ba = start_vovv_ba + int((i8*nvirt)*(i8*nocc),kind=8)
-       end_oovv_ab = start_oovv_ab + int(i8*nocc**2,kind=8)
-       end_oovv_ba = start_oovv_ba + int(i8*nocc**2,kind=8)
-
-       if (b .eq. a) then
-
-          vovv_ab = real(vovv_pdm_b(start_vovv_ab+1:end_vovv_ab),kind=4)
-          oovv_ab = real(oovv_pdm_ab(start_oovv_ab+1:end_oovv_ab),kind=4)
-
-       else if (b .lt. a) then
-
-          ccsd_b = real(ccsd_pdm_b(start_ccsd_b+1:end_ccsd_b),kind=4)
-          ooov_b = real(ooov(:,:,:,b),kind=4)
-          vovv_ab = real(vovv_pdm_b(start_vovv_ab+1:end_vovv_ab),kind=4)
-          vovv_ba = real(vovv_pdm_a(start_vovv_ba+1:end_vovv_ba),kind=4)
-          oovv_ab = real(oovv_pdm_ab(start_oovv_ab+1:end_oovv_ab),kind=4)
-          oovv_ba = real(oovv_pdm_ba(start_oovv_ba+1:end_oovv_ba),kind=4)
-
-       endif
-
-    case(3)
-
-       start_ccsd_c = int(i8*c_count*(i8*nvirt)*(i8*nocc**2),kind=8)
-       end_ccsd_c = start_ccsd_c + int(i8*nvirt*(i8*nocc**2),kind=8)
-       start_vovv_ac = int((i8*((a-1)+c_count*nvirt))*(i8*nvirt)*(i8*nocc),kind=8)
-       start_vovv_ca = int((i8*((c-1)+(a_count-1)*nvirt))*(i8*nvirt)*(i8*nocc),kind=8)
-       start_vovv_bc = int((i8*((b-1)+c_count*nvirt))*(i8*nvirt)*(i8*nocc),kind=8)
-       start_vovv_cb = int((i8*((c-1)+(b_count-1)*nvirt))*(i8*nvirt)*(i8*nocc),kind=8)
-       start_oovv_ac = int((i8*((a_count-1)+c_count*ts_a))*(i8*nocc**2),kind=8)
-       start_oovv_ca = int((i8*(c_count+(a_count-1)*ts_c))*(i8*nocc**2),kind=8)
-       start_oovv_bc = int((i8*((b_count-1)+c_count*ts_b))*(i8*nocc**2),kind=8)
-       start_oovv_cb = int((i8*(c_count+(b_count-1)*ts_c))*(i8*nocc**2),kind=8)
-       end_vovv_ac = start_vovv_ac + int((i8*nvirt)*(i8*nocc),kind=8)
-       end_vovv_ca = start_vovv_ca + int((i8*nvirt)*(i8*nocc),kind=8)
-       end_vovv_bc = start_vovv_bc + int((i8*nvirt)*(i8*nocc),kind=8)
-       end_vovv_cb = start_vovv_cb + int((i8*nvirt)*(i8*nocc),kind=8)
-       end_oovv_ac = start_oovv_ac + int(i8*nocc**2,kind=8)
-       end_oovv_ca = start_oovv_ca + int(i8*nocc**2,kind=8)
-       end_oovv_bc = start_oovv_bc + int(i8*nocc**2,kind=8)
-       end_oovv_cb = start_oovv_cb + int(i8*nocc**2,kind=8)
-
-       if ((a .eq. b) .and. (b .gt. c)) then
- 
-          ccsd_c = real(ccsd_pdm_c(start_ccsd_c+1:end_ccsd_c),kind=4)
-          ooov_c = real(ooov(:,:,:,c),kind=4)
-          vovv_ac = real(vovv_pdm_c(start_vovv_ac+1:end_vovv_ac),kind=4)
-          vovv_ca = real(vovv_pdm_a(start_vovv_ca+1:end_vovv_ca),kind=4)
-          oovv_ac = real(oovv_pdm_ac(start_oovv_ac+1:end_oovv_ac),kind=4)
-          oovv_ca = real(oovv_pdm_ca(start_oovv_ca+1:end_oovv_ca),kind=4)
- 
-       else if ((a .gt. b) .and. (b .eq. c)) then
- 
-          vovv_bc = real(vovv_pdm_c(start_vovv_bc+1:end_vovv_bc),kind=4)
-          oovv_bc = real(oovv_pdm_bc(start_oovv_bc+1:end_oovv_bc),kind=4)
- 
-       else if ((a .gt. b) .and. (b .gt. c)) then  
- 
-          ccsd_c = real(ccsd_pdm_c(start_ccsd_c+1:end_ccsd_c),kind=4)
-          ooov_c = real(ooov(:,:,:,c),kind=4)
-          vovv_ac = real(vovv_pdm_c(start_vovv_ac+1:end_vovv_ac),kind=4)
-          vovv_ca = real(vovv_pdm_a(start_vovv_ca+1:end_vovv_ca),kind=4)
-          vovv_bc = real(vovv_pdm_c(start_vovv_bc+1:end_vovv_bc),kind=4)
-          vovv_cb = real(vovv_pdm_b(start_vovv_cb+1:end_vovv_cb),kind=4)
-          oovv_ac = real(oovv_pdm_ac(start_oovv_ac+1:end_oovv_ac),kind=4)
-          oovv_ca = real(oovv_pdm_ca(start_oovv_ca+1:end_oovv_ca),kind=4)
-          oovv_bc = real(oovv_pdm_bc(start_oovv_bc+1:end_oovv_bc),kind=4)
-          oovv_cb = real(oovv_pdm_cb(start_oovv_cb+1:end_oovv_cb),kind=4)
-   
-       end if
-
-    end select
-
-  end subroutine sp_ptr_aliasing_abc_par
-#endif
-
-#ifdef VAR_REAL_SP
-  subroutine sp_ptr_aliasing_abc_ser(nvirt,nocc,a,b,c,&
-                     & ccsd_a,ccsd_b,ccsd_c,&
-                     & ooov_a,ooov_b,ooov_c,&
-                     & vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb,&
-                     & oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
-                     & ccsd_doubles,ooov,vovv,oovv,async_id,num_ids,case_num)
-
-    implicit none
-
-    integer :: nvirt,nocc,a,b,c
-    real(real_sp), pointer, dimension(:,:,:) :: ccsd_a,ccsd_b,ccsd_c
-    real(real_sp), pointer, dimension(:,:,:) :: ooov_a,ooov_b,ooov_c
-    real(real_sp), pointer, dimension(:,:) :: oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb
-    real(real_sp), pointer, dimension(:,:) :: vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb
-    real(realk), dimension(nocc,nocc,nvirt,nvirt), target, intent(inout) :: ccsd_doubles
-    real(realk), dimension(nocc,nocc,nocc,nvirt), target, intent(inout) :: ooov
-    real(realk), dimension(nvirt,nocc,nvirt,nvirt), target, intent(inout) :: vovv
-    real(realk), dimension(nocc,nocc,nvirt,nvirt), target, intent(inout) :: oovv
-    integer :: num_ids
-#ifdef VAR_OPENACC
-    integer(kind=acc_handle_kind) :: async_id(num_ids)
-#else
-    integer :: async_id(num_ids)
-#endif
-    integer :: case_num
-
-    select case(case_num)
-
-    case(1)
-
-        ccsd_a = real(ccsd_doubles(:,:,:,a),kind=4)
-        ooov_a = real(ooov(:,:,:,a),kind=4)
-
-    case(2)
-
-       if (b .eq. a) then
-
-          vovv_ab = real(vovv(:,:,a,b),kind=4)
-          oovv_ab = real(oovv(:,:,a,b),kind=4)
-
-       else if (b .lt. a) then
-
-          ccsd_b = real(ccsd_doubles(:,:,:,b),kind=4)
-          ooov_b = real(ooov(:,:,:,b),kind=4)
-          vovv_ab = real(vovv(:,:,a,b),kind=4); vovv_ba = real(vovv(:,:,b,a),kind=4)
-          oovv_ab = real(oovv(:,:,a,b),kind=4); oovv_ba = real(oovv(:,:,b,a),kind=4)
-
-       endif
-
-    case(3)
-
-       if ((a .eq. b) .and. (b .gt. c)) then
-
-          ccsd_c = real(ccsd_doubles(:,:,:,c),kind=4)
-          ooov_c = real(ooov(:,:,:,c),kind=4)
-          vovv_ac = real(vovv(:,:,a,c),kind=4); vovv_ca = real(vovv(:,:,c,a),kind=4)
-          oovv_ac = real(oovv(:,:,a,c),kind=4); oovv_ca = real(oovv(:,:,c,a),kind=4)
-
-       else if ((a .gt. b) .and. (b .eq. c)) then
-
-          vovv_bc = real(vovv(:,:,b,c),kind=4)
-          oovv_bc = real(oovv(:,:,b,c),kind=4)
-
-       else if ((a .gt. b) .and. (b .gt. c)) then
-
-          ccsd_c = real(ccsd_doubles(:,:,:,c),kind=4)
-          ooov_c = real(ooov(:,:,:,c),kind=4)
-          vovv_ac = real(vovv(:,:,a,c),kind=4); vovv_ca = real(vovv(:,:,c,a),kind=4)
-          vovv_bc = real(vovv(:,:,b,c),kind=4); vovv_cb = real(vovv(:,:,c,b),kind=4)
-          oovv_ac = real(oovv(:,:,a,c),kind=4); oovv_ca = real(oovv(:,:,c,a),kind=4)
-          oovv_bc = real(oovv(:,:,b,c),kind=4); oovv_cb = real(oovv(:,:,c,b),kind=4)
-
-       end if
-
-    end select
-
-  end subroutine sp_ptr_aliasing_abc_ser
-#endif
 
   subroutine preload_tiles_in_bg_buf(array,jobs,b_size,nvirt,nocc,current_i,current_j,current_k,current_ij_count,nbuffs,needed,&
         &tiles_in_buf,array_pdm_buff,req,scheme,tdim,t1dim,dynamic_load,vovo_array)
