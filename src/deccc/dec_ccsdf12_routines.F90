@@ -54,15 +54,15 @@ contains
 !==========================================================
 !===          Subroutines for DEC-CCSD[F12]             ===
 !==========================================================
-subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragment2)
+subroutine get_f12A_fragment_energy(MyFragment, taibj, tai, case, Fragment1, Fragment2)
     implicit none                                                                  
     
     !> Atomic fragment to be determined (Single or Pair fragment)                  
     type(decfrag), intent(inout) :: MyFragment
     !> t2EOS amplitudes stored in the order T(a,i,b,j)                             
-    real(realk), intent(in), pointer :: t2p(:,:,:,:)                             
+    real(realk), intent(in), pointer :: taibj(:,:,:,:)                             
     !> t1EOS amplitudes stored in the order T(a,i)                                 
-    real(realk), intent(in), pointer :: t1p(:,:)                                   
+    real(realk), intent(in), pointer :: tai(:,:)                                   
     !> Case MODEL
     integer, intent(in) :: case
     !> Fragment 1 in the pair fragment 
@@ -77,27 +77,32 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    logical :: ABdecompCreateC, ABdecompCreateG, ABdecompCreateF
    logical :: FORCEPRINT,use_bg_buf
 
-   real(realk),pointer :: CalphaGii(:)
-   real(realk),pointer :: CalphaGic(:)
-   real(realk),pointer :: CalphaGac(:)
+   !Uia
+   real(realk),pointer :: CalphaGkc(:)
+   real(realk),pointer :: CalphaGka(:)
 
-   real(realk),pointer :: CalphaGia(:)
-   real(realk),pointer :: CalphaGip(:)
+   real(realk),pointer :: CalphaCmn(:)
+   real(realk),pointer :: CalphaCkc(:)
+
+   !Via1
    real(realk),pointer :: CalphaFii(:)
-   real(realk),pointer :: CalphaFia(:) 
+   real(realk),pointer :: CalphaFia(:)
 
-   real(realk),pointer :: CalphaCii(:)
-   real(realk),pointer :: CalphaCia(:)
-   real(realk),pointer :: CalphaCai(:)
-   real(realk),pointer :: CalphaCac(:)  
-   real(realk),pointer :: CalphaCam(:)
-
-   real(realk),pointer :: CalphaCap(:)
+   !Via2
    real(realk),pointer :: CalphaCip(:)
-   real(realk),pointer :: CalphaCic(:)
+   real(realk),pointer :: CalphaCap(:)
+   real(realk),pointer :: CalphaGip(:)
 
-   real(realk),pointer :: CalphaD(:)
-   real(realk),pointer :: CalphaT(:)
+   !Via3 + Via4
+   real(realk),pointer :: CalphaCac(:) 
+   real(realk),pointer :: CalphaGmn(:)
+
+   !Cijab
+   real(realk),pointer :: CalphaDia(:)
+   real(realk),pointer :: CalphaGic(:)
+
+   !Uijab
+   !Nothing
 
    real(realk),pointer :: CoEOS(:,:)
    real(realk),pointer :: CoAOStot(:,:)
@@ -106,11 +111,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
 
    real(realk),pointer :: CMO_CABS(:,:)
 
-   real(realk),pointer :: Fci(:,:) 
    real(realk),pointer :: Fac(:,:) 
 
-   real(realk),pointer :: test(:,:) 
-   real(realk),pointer :: test_t2p(:,:,:,:) 
+   real(realk),pointer :: t2p(:,:,:,:) 
 
    logical, pointer :: dopair_occ(:,:)  
 
@@ -196,7 +199,6 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
   != Step 0: Creating of dopair_occ                                =
   !=================================================================
 
-
    !========================================================
    !  Sanity Check if we do the pair calculation
    !========================================================
@@ -248,8 +250,6 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
   endif
 
 #endif
-
-
 
    !========================================================
    !  Special treatment of Aux
@@ -306,13 +306,6 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
       CMO_Cabs(:,i) = MyFragment%Ccabs(:,i)
    end do
 
-   ! Creating a Fci matrix 
-   call mem_alloc(Fci, ncabsMO, noccEOS)
-   do i=1, noccEOS
-      do c=1, ncabsMO
-         Fci(c,i) = Myfragment%Fcp(c,i)
-      enddo
-   enddo
    ! Creating a Fac matrix 
    call mem_alloc(Fac, nvirtAOS, ncabsMO)
    do a=1, nvirtAOS
@@ -338,6 +331,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    print *, "ncabsMO"          , ncabsMO
    print *, "ncabsAO"          , ncabsAO
 
+   !==============================================================
+   != Singles Uia  term                                          =
+   !==============================================================
    call mem_alloc(ABdecompG,nAux,nAux)
    ABdecompCreateG = .TRUE.
    intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
@@ -346,8 +342,8 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    intspec(4) = 'G' !The Gaussian geminal operator g
    intspec(5) = 'G' !The Gaussian geminal operator g
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_Cabs,ncabsMO, &
-   & mynum,numnodes,CalphaGic,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+   & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CMO_Cabs,ncabsMO, &
+   & mynum,numnodes,CalphaGkc,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
    ABdecompCreateG = .FALSE.
    call mem_dealloc(ABdecompG)
 
@@ -359,14 +355,11 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    intspec(4) = 'G' !The Gaussian geminal operator g
    intspec(5) = 'G' !The Gaussian geminal operator g
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CvAOS,nvirtAOS, &
-   & mynum,numnodes,CalphaGia,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+   & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CvAOS,nvirtAOS, &
+   & mynum,numnodes,CalphaGka,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
    ABdecompCreateG = .FALSE.  
    call mem_dealloc(ABdecompG)
 
-   !==============================================================
-   != Singles Uia  term                                          =
-   !==============================================================
     call mem_alloc(ABdecompC,nAux,nAux)
     ABdecompCreateC = .TRUE.
     intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
@@ -375,8 +368,8 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     intspec(4) = 'C' 
     intspec(5) = 'C' 
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
-       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CoAOStot,noccAOStot,&
-       & mynum,numnodes,CalphaCii,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+       & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CoAOStot,noccAOStot,&
+       & mynum,numnodes,CalphaCmn,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
     ABdecompCreateC = .FALSE.         
     call mem_dealloc(ABdecompC)
 
@@ -384,29 +377,29 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     ABdecompCreateC = .TRUE.
     intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
     intspec(2) = 'R' !Regular AO basis function on center 3
-    intspec(3) = 'C' !CABS    AO basis function on center 4
+    intspec(3) = 'C' !Regular AO basis function on center 4
     intspec(4) = 'C' 
     intspec(5) = 'C' 
-    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_cabs,ncabsMO,&
-       & mynum,numnodes,CalphaCic,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
+       & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CMO_CABS,ncabsMO,&
+       & mynum,numnodes,CalphaCkc,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
     ABdecompCreateC = .FALSE.         
     call mem_dealloc(ABdecompC)
 
-    call get_uia_singles_energy(nBA,noccEOS,nvirtAOS,ncabsMO,CalphaGia,CalphaGic,CalphaCii,CalphaCic,t1p,EUia) 
+    call get_uia_singles_energy(nBA,noccEOS,nvirtAOS,ncabsMO,noccAOStot,offset,&
+    & CalphaGkc,CalphaGka,CalphaCmn,CalphaCkc,tai,EUia,dopair_occ) 
+
     print *,"Energy For Uia singles: ", EUia
 
-    !call mem_dealloc(CalphaGia)
-    !call mem_dealloc(CalphaGic)
-    !call mem_dealloc(CalphaCii)
-    !call mem_dealloc(CalphaCic)
+    !call mem_dealloc(CalphaGkc)
+    !call mem_dealloc(CalphaGka)
+
+    !call mem_dealloc(CalphaCmn)
+    !call mem_dealloc(CalphaCkc)
 
    !==============================================================
    != Singles Via_1c term                                        =
    !==============================================================
-
-    call mem_alloc(test,nvirtAOS,noccEOS)
-    test = 0.0E0_realk
 
     call mem_alloc(ABdecompF,nAux,nAux)
     ABdecompCreateF = .TRUE.
@@ -429,7 +422,7 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     ABdecompCreateF = .FALSE.          
     call mem_dealloc(ABdecompF)
     
-    call get_Via1c_singles_energy(nBA,noccEOS,nvirtAOS,CalphaFia,CalphaFii,t1p,EV1c,test,dopair_occ) 
+    call get_Via1c_singles_energy(nBA,noccEOS,nvirtAOS,CalphaFia,CalphaFii,tai,EV1c,dopair_occ) 
     print *,"Energy For Via1c singles energy: ", EV1c
     
     call mem_dealloc(CalphaFii)
@@ -472,56 +465,16 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     ABdecompCreateG = .FALSE.          
     call mem_dealloc(ABdecompG)
 
-    call get_Via2c_singles_energy(nBA,noccEOS,nvirtAOS,nocvAOS,CalphaCap,CalphaCip,CalphaGip,t1p,EV2c,test,dopair_occ) 
+    call get_Via2c_singles_energy(nBA,noccEOS,nvirtAOS,nocvAOS,CalphaCap,CalphaCip,CalphaGip,tai,EV2c,dopair_occ) 
     print *,"Energy For Via2c singles: ", EV2c
 
-    !call mem_dealloc(CalphaCap)
     call mem_dealloc(CalphaCip)
+    !call mem_dealloc(CalphaCap)
     !call mem_dealloc(CalphaGip)
 
    !==============================================================
-   != Singles Via_3c term                                        =
+   != Singles Via_3c and Via_4c term                             =
    !==============================================================
-   !Note can be optimized by using aldready created Cap
-   call mem_alloc(ABdecompC,nAux,nAux)
-   ABdecompCreateC = .TRUE.
-   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-   intspec(2) = 'R' !Regular AO basis function on center 3
-   intspec(3) = 'R' !Regular AO basis function on center 4
-   intspec(4) = 'C' !The Gaussian geminal operator g
-   intspec(5) = 'C' !The Gaussian geminal operator g
-   call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CoAOStot,noccAOStot, &
-   & mynum,numnodes,CalphaCai,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
-   ABdecompCreateC = .FALSE.          
-   call mem_dealloc(ABdecompC)
-
-   !Note can be optimized by using aldready created Gip
-    call mem_alloc(ABdecompG,nAux,nAux)
-    ABdecompCreateG = .TRUE.
-    intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-    intspec(2) = 'R' !Regular AO basis function on center 3
-    intspec(3) = 'R' !Regular AO basis function on center 4
-    intspec(4) = 'G' !The Gaussian geminal operator g
-    intspec(5) = 'G' !The Gaussian geminal operator g
-    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CoAOStot,noccAOStot, &
-       & mynum,numnodes,CalphaGii,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
-    ABdecompCreateG = .FALSE.          
-    call mem_dealloc(ABdecompG)
-
-    call get_Via3c_singles_energy(nBA,noccEOS,nvirtAOS,ncabsMO,noccAOStot,& 
-               & CalphaCai,CalphaCic,CalphaGii,CalphaGic,t1p,EV3c,test,dopair_occ) 
-    print *,"Energy For Via3c singles: ", EV3c
-
-    !call mem_dealloc(CalphaCai)
-    !call mem_dealloc(CalphaGii)
-    !call mem_dealloc(CalphaCic)
-
-   !==============================================================
-   != Singles Via_4c term                                        =
-   !==============================================================
-   !Note can be optimized by using aldready created Cap
    call mem_alloc(ABdecompC,nAux,nAux)
    ABdecompCreateC = .TRUE.
    intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
@@ -535,73 +488,117 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    ABdecompCreateC = .FALSE.          
    call mem_dealloc(ABdecompC)
 
-   call get_Via4c_singles_energy(nBA,noccEOS,nvirtAOS,ncabsMO,noccAOStot, & 
-                       & CalphaCii,CalphaCac,CalphaGii,CalphaGic,t1p,EV4c,test,dopair_occ) 
-   print *,"Energy For Via4c singles: ", EV4c
+   !Note can be optimized by using aldready created Gip
+    call mem_alloc(ABdecompG,nAux,nAux)
+    ABdecompCreateG = .TRUE.
+    intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+    intspec(2) = 'R' !Regular AO basis function on center 3
+    intspec(3) = 'R' !Regular AO basis function on center 4
+    intspec(4) = 'G' !The Gaussian geminal operator g
+    intspec(5) = 'G' !The Gaussian geminal operator g
+    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
+       & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CoAOStot,noccAOStot, &
+       & mynum,numnodes,CalphaGmn,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+    ABdecompCreateG = .FALSE.          
+    call mem_dealloc(ABdecompG)
 
-    call mem_dealloc(test)
-    !call mem_dealloc(CalphaCii)
+    call get_Via3c4c_singles_energy(nBA,noccEOS,nvirtAOS,ncabsMO,noccAOStot,offset,& 
+               & CalphaCap,CalphaCkc,CalphaCmn,CalphaCac,CalphaGmn,CalphaGkc,tai,EV3c,EV4c,dopair_occ) 
+    print *,"Energy For Via3c singles: ", EV3c
+    print *,"Energy For Via4c singles: ", EV4c
+
+    !call mem_dealloc(CalphaCap)
+    !call mem_dealloc(CalphaCkc)
+    !call mem_dealloc(CalphaCmn)
     !call mem_dealloc(CalphaCac)
-    !call mem_dealloc(CalphaGii)
+
+    !call mem_dealloc(CalphaGmn)
+    !call mem_dealloc(CalphaGkc)
 
     !Debug
-    call mem_alloc(test_t2p,nvirtAOS,noccEOS,nvirtAOS,noccEOS)
-    test_t2p = 0.0E0_realk
+    call mem_alloc(t2p,nvirtAOS,noccEOS,nvirtAOS,noccEOS)
+    t2p = 0.0E0_realk
 
     !==============================================================
     != Doubles Cijab term                                         =
     !==============================================================
     !C(alpha*i,ncabsMO)*F(cabsMO,nvirt)
+
+   call mem_alloc(ABdecompG,nAux,nAux)
+   ABdecompCreateG = .TRUE.
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'C' !CABS AO basis function on center 4
+   intspec(4) = 'G' !The Gaussian geminal operator g
+   intspec(5) = 'G' !The Gaussian geminal operator g
+   call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
+   & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_Cabs,ncabsMO, &
+   & mynum,numnodes,CalphaGic,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+   ABdecompCreateG = .FALSE.
+   call mem_dealloc(ABdecompG)
+
     nsize = nBA*noccEOS*nvirtAOS
-    call mem_alloc(CalphaD,nsize)
+    call mem_alloc(CalphaDia,nsize)
     m = NBA*noccEOS       
     n = nvirtAOS
     k = ncabsMO         
-    call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGic,m,Fac,n,0.0E0_realk,CalphaD,m)
+    call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGic,m,Fac,n,0.0E0_realk,CalphaDia,m)
+    call mem_dealloc(Fac)
+    !call mem_dealloc(CalphaGic)
 
-    call get_Cijab_doubles3(nBA,noccEOS,nvirtAOS,CalphaGia,CalphaD,test_t2p,dopair_occ)
-    call mem_dealloc(CalphaD)
+    call get_Cijab_doubles_energy(nBA,noccEOS,nvirtAOS,noccAOStot,offset,CalphaGka,CalphaDia,t2p,dopair_occ)
+    call mem_dealloc(CalphaDia)
+    !call mem_dealloc(CalphaGka)
 
     !==============================================================
     != Doubles Vijab_1a term                                      =
     !==============================================================
-    call get_Vijab_1a_doubles(nBA,noccEOS,nvirtAOS,CalphaFia,test_t2p,dopair_occ) 
+    call get_Vijab_1a_doubles_energy(nBA,noccEOS,nvirtAOS,CalphaFia,t2p,dopair_occ) 
     call mem_dealloc(CalphaFia)
 
     !==============================================================
     != Doubles Vijab_2a term                                      =
     !==============================================================
-    call get_Vijab_2a_doubles(nBA,noccEOS,nvirtAOS,nocvAOS,CalphaCap,CalphaGip,test_t2p,dopair_occ) 
-    call mem_dealloc(CalphaCap)
+    call get_Vijab_2a_doubles_energy(nBA,noccEOS,nvirtAOS,nocvAOS,CalphaCap,CalphaGip,t2p,dopair_occ) 
+    
+    !call mem_dealloc(CalphaCap)
     call mem_dealloc(CalphaGip)
 
     !==============================================================
     != Doubles Vijab_3a Vijab_4a term                             =
     !==============================================================
-    call get_Vijab_3a4a_doubles(nBA,noccEOS,nvirtAOS,ncabsMO,noccAOStot,& 
-                          & CalphaCai,CalphaCac,CalphaGii,CalphaGic,test_t2p,dopair_occ) 
+    call get_Vijab_3a4a_doubles_energy(nBA,noccEOS,nvirtAOS,ncabsMO,noccAOStot,offset,& 
+    & CalphaCap,CalphaCac,CalphaGmn,CalphaGic,t2p,dopair_occ) 
 
-    !call dscal(nvirt*nocc*nvirt*nocc,0.5e0_realk,t2p,1)
-    !call mem_dealloc(CalphaCai)
+    !call mem_dealloc(CalphaCap)
     !call mem_dealloc(CalphaCac)
-    call mem_dealloc(CalphaGii)
-    !call mem_dealloc(CalphaGic)
+    call mem_dealloc(CalphaGmn)
+    call mem_dealloc(CalphaGic)
+
     !Debug
-    ! test_t2p = 0.0E0_realk
-    
+    ! t2p = 0.0E0_realk
     !==============================================================
     != Doubles Uijab term                                         =
     !==============================================================
-    call get_Uijab_doubles(nBA,noccEOS,nvirtAOS,ncabsMO,noccAOStot,& 
-                          &CalphaCii,CalphaCac,CalphaGic,CalphaGia,CalphaCai,CalphaCic,test_t2p,dopair_occ)
-    
+    call get_Uijab_doubles_energy(nBA,noccEOS,nvirtAOS,ncabsMO,noccAOStot,offset,& 
+              & CalphaGkc,CalphaGka,CalphaCmn,CalphaCac,CalphaCap,CalphaCkc,t2p,dopair_occ)
+
+    call mem_dealloc(CalphaGkc)
+    call mem_dealloc(CalphaGka)
+
+    call mem_dealloc(CalphaCmn)
+    call mem_dealloc(CalphaCac)
+
+    call mem_dealloc(CalphaCap)
+    call mem_dealloc(CalphaCkc)
+
     E_VUC = 0.0E0_realk
     do i=1, noccEOS
        do j=1, noccEOS
           if(dopair_occ(i,j))then
              do a=1, nvirtAOS
                 do b=1, nvirtAOS
-                   E_VUC = E_VUC + (2.0E0_realk*test_t2p(a,i,b,j)-test_t2p(a,j,b,i))*t2p(a,i,b,j)
+                   E_VUC = E_VUC + (2.0E0_realk*t2p(a,i,b,j)-t2p(a,j,b,i))*taibj(a,i,b,j)
                 enddo
              enddo
           endif
@@ -610,7 +607,8 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
      
     E_VUC = -1.0E0_realk*E_VUC !Magic number
     print *, "Final E_VUC Energy:    ", E_VUC  
-    call mem_dealloc(test_t2p)
+
+    call mem_dealloc(t2p)
     
     !==============================================================
     != MP2-F12 energy for F12A                                    =
@@ -645,18 +643,7 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
 
    !Energy
    Myfragment%energies(FRAGMODEL_CCSDF12iterA) = ECCSDF12
-
-    call mem_dealloc(CalphaCii)
-    call mem_dealloc(CalphaCac)
-    call mem_dealloc(CalphaGic)
-    call mem_dealloc(CalphaGia)
-    
-    call mem_dealloc(CalphaCai)
-    call mem_dealloc(CalphaCic)
-    
-    call mem_dealloc(Fci)
-    call mem_dealloc(Fac)
-    
+      
     call mem_dealloc(CoEOS)
     call mem_dealloc(CoAOStot)
     call mem_dealloc(CvAOS)
@@ -664,7 +651,6 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     call mem_dealloc(CMO_Cabs)
     
     call mem_dealloc(dopair_occ)
-
 end subroutine get_f12A_fragment_energy
 !
 ! 
@@ -680,29 +666,32 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
    logical :: ABdecompCreateC, ABdecompCreateG, ABdecompCreateF
    logical :: FORCEPRINT,use_bg_buf
    
-   real(realk),pointer :: CalphaGii(:)
+   !Cia
+   real(realk),pointer :: CalphaGka(:)
    real(realk),pointer :: CalphaGic(:)
-   real(realk),pointer :: CalphaCam(:) 
-   
-   real(realk),pointer :: CalphaGia(:)
-   real(realk),pointer :: CalphaGip(:)
-   real(realk),pointer :: CalphaFii(:)
-   real(realk),pointer :: CalphaFia(:) 
-   
-   real(realk),pointer :: CalphaCii(:)
-   real(realk),pointer :: CalphaCia(:)
-   real(realk),pointer :: CalphaCai(:)
-   real(realk),pointer :: CalphaCac(:)  
-   
-   real(realk),pointer :: CalphaCap(:)
-   real(realk),pointer :: CalphaCip(:)
-   real(realk),pointer :: CalphaCic(:)
-   
-   real(realk),pointer :: CalphaD(:)
    real(realk),pointer :: CalphaDii(:)
-   real(realk),pointer :: CalphaDia(:)
-   real(realk),pointer :: CalphaT(:)
    
+   !Uia
+   real(realk),pointer :: CalphaGkc(:)
+   real(realk),pointer :: CalphaCmn(:)
+   real(realk),pointer :: CalphaCkc(:)
+
+   !Via1
+   real(realk),pointer :: CalphaFii(:)
+   real(realk),pointer :: CalphaFia(:)
+
+   !Via2
+   real(realk),pointer :: CalphaCip(:)
+   real(realk),pointer :: CalphaCap(:)
+   real(realk),pointer :: CalphaGip(:)
+
+   !Via3 + Via4
+   real(realk),pointer :: CalphaCac(:) 
+   real(realk),pointer :: CalphaGmn(:)
+
+   !Cijab
+   real(realk),pointer :: CalphaDia(:)
+
    real(realk),pointer :: CoAOS(:,:)
    real(realk),pointer :: CoAOStot(:,:)
    real(realk),pointer :: CvAOS(:,:)
@@ -712,7 +701,6 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
    
    real(realk),pointer :: Fci(:,:) 
    real(realk),pointer :: Fac(:,:) 
-   real(realk),pointer :: test_t1p(:,:) 
    
    !> Frozen core
    integer :: offset
@@ -757,9 +745,8 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
 #endif
    
    if(.not.tensor_is_Dense(t1)) call lsquit('ERROR get_Cia_singles_and_doubles',-1)
-   
+  
    ! Offset: Used for frozen core
-
    if(DECinfo%frozencore) then
       offset = MyFragment%ncore
    else
@@ -878,6 +865,7 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
    TensorTiling3C = .FALSE.
 #endif
    use_bg_buf = .FALSE.
+
    !==============================================================
    != Singles Cia term                                           =
    !==============================================================
@@ -910,6 +898,7 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
    k =  ncabsMO
    n =  noccAOS
    call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGic,m,Fci,k,0.0E0_realk,CalphaDii,m) 
+   call mem_dealloc(Fci)
 
    call mem_alloc(ABdecompG,nAux,nAux)
    ABdecompCreateG = .TRUE.
@@ -919,20 +908,32 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
    intspec(4) = 'G' !The Gaussian geminal operator g
    intspec(5) = 'G' !The Gaussian geminal operator g
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CvAOS,nvirtAOS, &
-   & mynum,numnodes,CalphaGia,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+   & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CvAOS,nvirtAOS, &
+   & mynum,numnodes,CalphaGka,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
    ABdecompCreateG = .FALSE.  
    call mem_dealloc(ABdecompG)
 
-   call get_cia_singles(nBA,noccAOS,nvirtAOS,CalphaGia,CalphaDii,t1p) 
-   !call get_cia_singles2(nBA,noccAOS,nvirtAOS,ncabsMO,CalphaGia,CalphaGic,Fci,t1p) 
-   !call mem_dealloc(CalphaGia)
+   call get_cia_singles(nBA,noccAOS,nvirtAOS,noccAOStot,offset,CalphaGka,CalphaDii,t1p) 
+   !call mem_dealloc(CalphaGka)
    !call mem_dealloc(CalphaGic)
    call mem_dealloc(CalphaDii)
 
    !==============================================================
    != Singles Uia  term                                          =
    !==============================================================
+   call mem_alloc(ABdecompG,nAux,nAux)
+   ABdecompCreateG = .TRUE.
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'C' !CABS AO basis function on center 4
+   intspec(4) = 'G' !The Gaussian geminal operator g
+   intspec(5) = 'G' !The Gaussian geminal operator g
+   call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
+   & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CMO_Cabs,ncabsMO, &
+   & mynum,numnodes,CalphaGkc,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+   ABdecompCreateG = .FALSE.
+   call mem_dealloc(ABdecompG)
+
     call mem_alloc(ABdecompC,nAux,nAux)
     ABdecompCreateC = .TRUE.
     intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
@@ -941,8 +942,8 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
     intspec(4) = 'C' 
     intspec(5) = 'C' 
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
-       & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CoAOStot,noccAOStot,&
-       & mynum,numnodes,CalphaCii,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+       & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CoAOStot,noccAOStot,&
+       & mynum,numnodes,CalphaCmn,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
     ABdecompCreateC = .FALSE.         
     call mem_dealloc(ABdecompC)
 
@@ -950,29 +951,29 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
     ABdecompCreateC = .TRUE.
     intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
     intspec(2) = 'R' !Regular AO basis function on center 3
-    intspec(3) = 'C' !CABS    AO basis function on center 4
+    intspec(3) = 'C' !Regular AO basis function on center 4
     intspec(4) = 'C' 
     intspec(5) = 'C' 
-    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CMO_cabs,ncabsMO,&
-       & mynum,numnodes,CalphaCic,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
+       & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CMO_CABS,ncabsMO,&
+       & mynum,numnodes,CalphaCkc,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
     ABdecompCreateC = .FALSE.         
     call mem_dealloc(ABdecompC)
 
-    call get_uia_singles(nBA,noccAOS,nvirtAOS,ncabsMO,CalphaGia,CalphaGic,CalphaCii,CalphaCic,t1p) 
-    !call mem_dealloc(CalphaGia)
-    !call mem_dealloc(CalphaGic)
-    !call mem_dealloc(CalphaCii)
-    !call mem_dealloc(CalphaCic)
+    call get_uia_singles(nBA,noccAOS,nvirtAOS,ncabsMO,noccAOStot,offset, &
+                          & CalphaGkc,CalphaGka,CalphaCmn,CalphaCkc,t1p) 
+
+    !call mem_dealloc(CalphaGkc)
+    !call mem_dealloc(CalphaGka)
+    !call mem_dealloc(CalphaCmn)
+    !call mem_dealloc(CalphaCkc)
+
+    !debug
+    !t1p = 0.0E0_realk
+
    !==============================================================
    != Singles Via_1c term                                        =
    !==============================================================
-
-    !Debugging purposes
-    !t1p = 0.0E0_realk
-    !call mem_alloc(test_t1p,nvirt,nocc)
-    !test_t1p = 0.0E0_realk
-
     call mem_alloc(ABdecompF,nAux,nAux)
     ABdecompCreateF = .TRUE.
     intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
@@ -1038,24 +1039,23 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
 
     call get_Via2c_singles(nBA,noccAOS,nvirtAOS,nocvAOS,CalphaCap,CalphaCip,CalphaGip,t1p) 
 
-    !call mem_dealloc(CalphaCap)
     call mem_dealloc(CalphaCip)
+    !call mem_dealloc(CalphaCap)
     !call mem_dealloc(CalphaGip)
 
    !==============================================================
-   != Singles Via_3c term                                        =
+   != Singles Via_3c + Via_4c term                               =
    !==============================================================
-   !Note can be optimized by using aldready created Cap
    call mem_alloc(ABdecompC,nAux,nAux)
    ABdecompCreateC = .TRUE.
    intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
    intspec(2) = 'R' !Regular AO basis function on center 3
-   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(3) = 'C' !Regular AO basis function on center 4
    intspec(4) = 'C' !The Gaussian geminal operator g
    intspec(5) = 'C' !The Gaussian geminal operator g
-   call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CoAOStot,noccAOStot, &
-   & mynum,numnodes,CalphaCai,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+   call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
+   & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CMO_CABS,ncabsMO, &
+   & mynum,numnodes,CalphaCac,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
    ABdecompCreateC = .FALSE.          
    call mem_dealloc(ABdecompC)
 
@@ -1068,140 +1068,106 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
     intspec(4) = 'G' !The Gaussian geminal operator g
     intspec(5) = 'G' !The Gaussian geminal operator g
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CoAOStot,noccAOStot, &
-       & mynum,numnodes,CalphaGii,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+       & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CoAOStot,noccAOStot, &
+       & mynum,numnodes,CalphaGmn,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
     ABdecompCreateG = .FALSE.          
     call mem_dealloc(ABdecompG)
 
+    call get_Via3c4c_singles(nBA,noccAOS,nvirtAOS,ncabsMO,noccAOStot,offset,& 
+               & CalphaCap,CalphaCkc,CalphaCmn,CalphaCac,CalphaGmn,CalphaGkc,t1p) 
 
-   !Note can be optimized by using aldready created Gip
-    call mem_alloc(ABdecompG,nAux,nAux)
-    ABdecompCreateG = .TRUE.
-    intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-    intspec(2) = 'R' !Regular AO basis function on center 3
-    intspec(3) = 'R' !Regular AO basis function on center 4
-    intspec(4) = 'C' !The Gaussian geminal operator g
-    intspec(5) = 'C' !The Gaussian geminal operator g
-    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CoAOStot,noccAOStot, &
-       & mynum,numnodes,CalphaCam,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
-    ABdecompCreateG = .FALSE.          
-    call mem_dealloc(ABdecompG)
+  !  DO a=1,nvirtAOS
+  !     DO i=1,noccAOS
+  !        if(abs(t1p(a,i))>1E-8) then
+  !           print *, "a i Vai(a,i) ",a,i,t1p(a,i)
+  !        endif
+  !     ENDDO
+  !  ENDDO  
 
-
-   !Note can be optimized by using aldready created Gip
-    call mem_alloc(ABdecompG,nAux,nAux)
-    ABdecompCreateG = .TRUE.
-    intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-    intspec(2) = 'R' !Regular AO basis function on center 3
-    intspec(3) = 'C' !Regular AO basis function on center 4
-    intspec(4) = 'C' !The Gaussian geminal operator g
-    intspec(5) = 'C' !The Gaussian geminal operator g
-    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CMO_cabs,ncabsMO, &
-       & mynum,numnodes,CalphaCac,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
-    ABdecompCreateG = .FALSE.          
-    call mem_dealloc(ABdecompG)
-
-    call get_Via3c_singles(nBA,noccAOS,nvirtAOS,ncabsMO,noccAOStot,& 
-    & CalphaCai,CalphaCic,CalphaGii,CalphaGic,CalphaCam,CalphaCac,CalphaCii,t1p) 
-
-    !call mem_dealloc(CalphaCai)
-    !call mem_dealloc(CalphaGii)
-    !call mem_dealloc(CalphaCic)
-
-    !call mem_dealloc(CalphaGam)
-    !call mem_dealloc(CalphaGac)
-
-   !==============================================================
-   != Singles Via_4c term                                        =
-   !==============================================================
- !  !Note can be optimized by using aldready created Cap
- !  call mem_alloc(ABdecompC,nAux,nAux)
- !  ABdecompCreateC = .TRUE.
- !  intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
- !  intspec(2) = 'R' !Regular AO basis function on center 3
- !  intspec(3) = 'C' !Regular AO basis function on center 4
- !  intspec(4) = 'C' !The Gaussian geminal operator g
- !  intspec(5) = 'C' !The Gaussian geminal operator g
- !  call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
- !  & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CMO_CABS,ncabsMO, &
- !  & mynum,numnodes,CalphaCac,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
- !  ABdecompCreateC = .FALSE.          
- !  call mem_dealloc(ABdecompC)
-
-   !CHANGE FOR SINGLES REMEMBER!!!
-
-   call get_Via4c_singles(nBA,noccAOS,nvirtAOS,ncabsMO,noccAOStot,& 
-   & CalphaCii,CalphaCac,CalphaGii,CalphaGic,CalphaCic,CalphaCam,t1p) 
-
-   call mem_dealloc(CalphaCam)
-   !call mem_dealloc(CalphaCic)
-
-   !call mem_dealloc(CalphaCii)
-   !call mem_dealloc(CalphaCac)
-   !call mem_dealloc(CalphaGii)
+    !call mem_dealloc(CalphaCap)
+    !call mem_dealloc(CalphaCkc)
+    !call mem_dealloc(CalphaCmn)
+    !call mem_dealloc(CalphaCac)
+    !call mem_dealloc(CalphaGmn)
+    !call mem_dealloc(CalphaGkc)
 
    !==============================================================
    != Doubles Cijab term                                         =
    !==============================================================
-   !C(alpha*i,ncabsMO)*F(cabsMO,nvirt)
    nsize = nBA*noccAOS*nvirtAOS
    call mem_alloc(CalphaDia,nsize)
    m = NBA*noccAOS       
    k = ncabsMO         
    n = nvirtAOS
    call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGic,m,Fac,n,0.0E0_realk,CalphaDia,m)
+   call mem_dealloc(Fac)
 
-   call get_Cijab_doubles3(nBA,noccAOS,nvirtAOS,CalphaGia,CalphaDia,t2p)
+   call get_Cijab_doubles(nBA,noccAOS,nvirtAOS,noccAOStot,offset,CalphaGka,CalphaDia,t2p)
+
+   !call mem_dealloc(CalphaGka)
    call mem_dealloc(CalphaDia)
+   !call mem_dealloc(CalphaGic)
+
+   !debug
+   !t2p = 0.0E0_realk
 
    !==============================================================
    != Doubles Vijab_1a term                                      =
    !==============================================================
-    call get_Vijab_1a_doubles(nBA,noccAOS,nvirtAOS,CalphaFia,t2p) 
-    call mem_dealloc(CalphaFia)
+   call get_Vijab_1a_doubles(nBA,noccAOS,nvirtAOS,CalphaFia,t2p) 
+   call mem_dealloc(CalphaFia)
 
-    !==============================================================
-    != Doubles Vijab_2a term                                      =
-    !==============================================================
-    call get_Vijab_2a_doubles(nBA,noccAOS,nvirtAOS,nocvAOS,CalphaCap,CalphaGip,t2p) 
+   !==============================================================
+   != Doubles Vijab_2a term                                      =
+   !==============================================================
+   call get_Vijab_2a_doubles(nBA,noccAOS,nvirtAOS,nocvAOS,CalphaCap,CalphaGip,t2p) 
+   
+   !call mem_dealloc(CalphaCap)
+   call mem_dealloc(CalphaGip)
 
-    call mem_dealloc(CalphaCap)
-    call mem_dealloc(CalphaGip)
+   !==============================================================
+   != Doubles Vijab_3a Vijab_4a term                             =
+   !==============================================================
+   call get_Vijab_3a4a_doubles(nBA,noccAOS,nvirtAOS,ncabsMO,noccAOStot,offset,& 
+   & CalphaCap,CalphaCac,CalphaGmn,CalphaGic,t2p) 
 
-    !==============================================================
-    != Doubles Vijab_3a Vijab_4a term                             =
-    !==============================================================
+   !call mem_dealloc(CalphaCap)
+   !call mem_dealloc(CalphaCac)
+   call mem_dealloc(CalphaGmn)
+   call mem_dealloc(CalphaGic)
 
-    call get_Vijab_3a4a_doubles(nBA,noccAOS,nvirtAOS,ncabsMO,noccAOStot,CalphaCai,CalphaCac,CalphaGii,CalphaGic,t2p) 
+  ! do a=1, nvirtAOS
+  !    do i=1, noccAOS
+  !       do b=1, nvirtAOS 
+  !          do j=1, noccAOS
+  !             if(abs(t2p(a,i,b,j))>1E-10) then 
+  !                print *, "Vaibj(a,i,b,j) ", a, i, b, j, t2p(a,i,b,j)                    
+  !             endif
+  !          enddo
+  !       enddo
+  !    enddo
+  ! enddo
+   
+   !==============================================================
+   != Doubles Uijab term                                         =
+   !==============================================================
+   call get_Uijab_doubles(nBA,noccAOS,nvirtAOS,ncabsMO,noccAOStot,offset,& 
+   & CalphaGkc,CalphaGka,CalphaCmn,CalphaCac,CalphaCap,CalphaCkc,t2p)
 
-    !call mem_dealloc(CalphaCai)
-    !call mem_dealloc(CalphaCac)
-    call mem_dealloc(CalphaGii)
-    !call mem_dealloc(CalphaGic)
+   call mem_dealloc(CalphaGkc)
+   call mem_dealloc(CalphaGka)
 
-    !==============================================================
-    != Doubles Uijab term                                         =
-    !==============================================================
-    call get_Uijab_doubles(nBA,noccAOS,nvirtAOS,ncabsMO,noccAOS,CalphaCii,CalphaCac,CalphaGic,CalphaGia,CalphaCai,CalphaCic,t2p)
+   call mem_dealloc(CalphaCmn)
+   call mem_dealloc(CalphaCac)
 
-    call mem_dealloc(CalphaCii)
-    call mem_dealloc(CalphaCac)
-    call mem_dealloc(CalphaGic)
-    call mem_dealloc(CalphaGia)
+   call mem_dealloc(CalphaCap)
+   call mem_dealloc(CalphaCkc)
 
-    call mem_dealloc(CalphaCai)
-    call mem_dealloc(CalphaCic)
-
-    call mem_dealloc(Fci)
-    call mem_dealloc(Fac)
-
-    call mem_dealloc(CoAOS)
-    call mem_dealloc(CoAOStot)
-    call mem_dealloc(CvAOS)
-    call mem_dealloc(Cfull)
-    call mem_dealloc(CMO_Cabs)
+   call mem_dealloc(CoAOS)
+   call mem_dealloc(CoAOStot)
+   call mem_dealloc(CvAOS)
+   call mem_dealloc(Cfull)
+   call mem_dealloc(CMO_Cabs)
 
 #ifdef VAR_MPI
    if(infpar%lg_nodtot>1) then
@@ -1212,86 +1178,23 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
 
 #endif
 
-!STOP 0
-
 end subroutine get_f12_singles_and_doubles
-
-subroutine get_uia_singles_energy(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,CalphaCii,CalphaCic,tai,EJK)
+!
+!
+subroutine get_cia_singles(nBA,nocc,nvirt,noccfull,offset,CalphaGka,CalphaDii,Tai)
+ 
    implicit none
-   integer,intent(in)        :: nBA,nocc,nvirt,ncabs
-   real(realk),intent(in)    :: CalphaGia(nBA,nocc,nvirt)
-   real(realk),intent(in)    :: CalphaGic(nBA,nocc,ncabs)
-
-   real(realk),intent(in)    :: CalphaCii(nBA,nocc,nocc)
-   real(realk),intent(in)    :: CalphaCic(nBA,nocc,ncabs)
-
-   real(realk),intent(in) :: Tai(nvirt,nocc)
-   real(realk) :: tmpJ, tmpK, tmpR, EJ, EK
-   real(realk),intent(inout) :: EJK
-
-   ! local variables
-   integer :: a,b,i,j,k,c,alpha
-   real(realk) :: tmp(nvirt,nocc)
-
-  ! Dopair   ONLY SINGLE FRAGMENT
-  ! logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
-  ! logical :: dopair_occ(nocc,nocc) 
-  ! if(present(dopair_occ_in)) then                                                                                                
-  !    dopair_occ = dopair_occ_in                                                                                                  
-  ! else
-  !    dopair_occ = .TRUE.                                                                                                         
-  ! endif              
-
-   EJK = 0.0E0_realk
-
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,k,c,alpha,&
-   !$OMP tmpJ,tmpK,tmpR) SHARED(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,& 
-   !$OMP CalphaCii,CalphaCic,tmp) 
-   DO i=1,nocc
-      DO a=1,nvirt
-         EJ = 0.0E0_realk
-         EK = 0.0E0_realk
-         DO j=1,nocc
-            DO k=1,nocc
-               DO c=1,ncabs
-                  tmpJ  = 0.0E0_realk
-                  tmpK  = 0.0E0_realk
-                  tmpR  = 0.0E0_realk
-                  DO alpha=1,nBA
-                     tmpR = tmpR + CalphaGic(alpha,k,c)*CalphaGia(alpha,j,a)
-                     tmpJ = tmpJ + CalphaCii(alpha,j,i)*CalphaCic(alpha,k,c)
-                     tmpK = tmpK + CalphaCii(alpha,k,i)*CalphaCic(alpha,j,c)
-                  ENDDO
-                  EJ = EJ + tmpJ*tmpR
-                  EK = EK + tmpK*tmpR
-               ENDDO
-            ENDDO
-         ENDDO
-         tmp(a,i) = -1.0E0_realk*(0.625E0_realk*EJ-0.125E0_realk*EK) 
-      ENDDO
-   ENDDO
-   !$OMP END PARALLEL DO
-
-   DO i=1,nocc
-      DO a=1,nvirt
-         EJK = EJK + 2.0E0_realk*tmp(a,i)*tai(a,i)
-      ENDDO
-   ENDDO
-
-   EJK = (-1.0E0_realk)*EJK !Magic factor
-end subroutine get_uia_singles_energy
-
-
-subroutine get_cia_singles(nBA,nocc,nvirt,CalphaGia,CalphaDii,Tai)
-   implicit none
-   integer,intent(in)        :: nBA,nocc,nvirt
-   real(realk),intent(in)    :: CalphaGia(nBA,nocc,nvirt)
+   integer,intent(in)        :: nBA,nocc,nvirt,noccfull,offset
+   real(realk),intent(in)    :: CalphaGka(nBA,nocc,nvirt)
    real(realk),intent(in)    :: CalphaDii(nBA,nocc,nocc)
    real(realk),intent(inout) :: Tai(nvirt,nocc)
    real(realk) :: tmpJ, tmpK, EK, EJ
    ! local variables
    integer :: a,b,i,j,alpha
    real(realk) :: tmp(nvirt,nocc)
+
+   print *,"noccfull", noccfull
+   print *,"offset", offset
 
    !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,alpha,&
    !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,CalphaGia,CalphaDii,tmp) 
@@ -1303,8 +1206,8 @@ subroutine get_cia_singles(nBA,nocc,nvirt,CalphaGia,CalphaDii,Tai)
             tmpJ = 0.0E0_realk
             tmpK = 0.0E0_realk
             DO alpha = 1, nBA
-               tmpJ = tmpJ + CalphaGia(alpha,i,a)*CalphaDii(alpha,j,j)
-               tmpK = tmpK + CalphaGia(alpha,j,a)*CalphaDii(alpha,i,j)
+               tmpJ = tmpJ + CalphaGka(alpha,i+offset,a)*CalphaDii(alpha,j,j)
+               tmpK = tmpK + CalphaGka(alpha,j+offset,a)*CalphaDii(alpha,i,j)
             ENDDO
             EJ = EJ + tmpJ
             EK = EK + tmpK
@@ -1313,6 +1216,14 @@ subroutine get_cia_singles(nBA,nocc,nvirt,CalphaGia,CalphaDii,Tai)
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
+
+ !  DO a=1,nvirt
+ !     DO i=1,nocc
+ !        if(abs(tmp(a,i))>1E-8) then
+ !           print *, "a i Cai(a,i) ",a,i,tmp(a,i)
+ !        endif
+ !     ENDDO
+ !  ENDDO  
 
 #ifdef VAR_MPI
    if(infpar%lg_nodtot.GT.1) then
@@ -1328,54 +1239,17 @@ subroutine get_cia_singles(nBA,nocc,nvirt,CalphaGia,CalphaDii,Tai)
       call daxpy(nocc*nvirt,1.0E0_realk,tmp,1,tai,1)
 #endif
 end subroutine get_cia_singles
-
-
-subroutine get_cia_singles2(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,Fci,Tai)
+!
+!
+subroutine get_uia_singles(nBA,nocc,nvirt,ncabs,noccfull,offset,& 
+                       & CalphaGkc,CalphaGka,CalphaCmn,CalphaCkc,tai)
    implicit none
-   integer,intent(in)        :: nBA,nocc,nvirt,ncabs
-   real(realk),intent(in)    :: CalphaGia(nBA,nocc,nvirt)
-   real(realk),intent(in)    :: CalphaGic(nBA,nocc,ncabs)
-   real(realk),intent(in)    :: Fci(ncabs,nocc)
-   real(realk),intent(inout) :: Tai(nvirt,nocc)
-   real(realk) :: tmpJ, tmpK, EK, EJ
-   ! local variables
-   integer :: a,b,i,j,c,alpha
-   real(realk) :: tmp(nvirt,nocc)
+   integer,intent(in)        :: nBA,nocc,nvirt,ncabs,noccfull,offset
+   real(realk),intent(in)    :: CalphaGkc(nBA,noccfull,ncabs)
+   real(realk),intent(in)    :: CalphaGka(nBA,noccfull,nvirt)
 
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,alpha,&
-   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,CalphaGia,CalphaDii,tmp) 
-   DO i=1,nocc
-      DO a=1,nvirt
-         EJ = 0.0E0_realk
-         EK = 0.0E0_realk
-         DO j = 1, nocc
-            DO c = 1, ncabs
-               tmpJ = 0.0E0_realk
-               tmpK = 0.0E0_realk
-               DO alpha = 1, nBA
-                  tmpJ = tmpJ + CalphaGia(alpha,i,a)*CalphaGic(alpha,j,c)*Fci(c,j)
-                  tmpK = tmpK + CalphaGia(alpha,j,a)*CalphaGic(alpha,i,c)*Fci(c,j)
-               ENDDO
-               EJ = EJ + tmpJ
-               EK = EK + tmpK
-            ENDDO
-         ENDDO
-         tmp(a,i) = 5.0/8.0*EJ - 1.0/8.0*EK
-      ENDDO
-   ENDDO
-   !$OMP END PARALLEL DO
-   call daxpy(nocc*nvirt,1.0E0_realk,tmp,1,tai,1)
-end subroutine get_cia_singles2
-
-
-subroutine get_uia_singles(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,CalphaCii,CalphaCic,tai)
-   implicit none
-   integer,intent(in)        :: nBA,nocc,nvirt,ncabs
-   real(realk),intent(in)    :: CalphaGia(nBA,nocc,nvirt)
-   real(realk),intent(in)    :: CalphaGic(nBA,nocc,ncabs)
-
-   real(realk),intent(in)    :: CalphaCii(nBA,nocc,nocc)
-   real(realk),intent(in)    :: CalphaCic(nBA,nocc,ncabs)
+   real(realk),intent(in)    :: CalphaCmn(nBA,noccfull,noccfull)
+   real(realk),intent(in)    :: CalphaCkc(nBA,noccfull,ncabs)
 
    real(realk),intent(inout) :: Tai(nvirt,nocc)
    real(realk) :: tmpJ, tmpK, tmpR, EJ, EK
@@ -1391,15 +1265,15 @@ subroutine get_uia_singles(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,CalphaCii,Ca
          EJ = 0.0E0_realk
          EK = 0.0E0_realk
          DO j=1,nocc
-            DO k=1,nocc
+            DO k=1,noccfull
                DO c=1,ncabs
                   tmpJ  = 0.0E0_realk
                   tmpK  = 0.0E0_realk
                   tmpR  = 0.0E0_realk
                   DO alpha=1,nBA
-                     tmpR = tmpR + CalphaGic(alpha,k,c)*CalphaGia(alpha,j,a)
-                     tmpJ = tmpJ + CalphaCii(alpha,j,i)*CalphaCic(alpha,k,c)
-                     tmpK = tmpK + CalphaCii(alpha,k,i)*CalphaCic(alpha,j,c)
+                     tmpR = tmpR + CalphaGkc(alpha,k,c)*CalphaGka(alpha,j+offset,a)
+                     tmpJ = tmpJ + CalphaCmn(alpha,j+offset,i+offset)*CalphaCkc(alpha,k,c)
+                     tmpK = tmpK + CalphaCmn(alpha,k,i+offset)*CalphaCkc(alpha,j+offset,c)
                   ENDDO
                   EJ = EJ + tmpJ*tmpR
                   EK = EK + tmpK*tmpR
@@ -1410,10 +1284,118 @@ subroutine get_uia_singles(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,CalphaCii,Ca
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
+
+  ! DO a=1,nvirt
+  !    DO i=1,nocc
+  !       if(abs(tmp(a,i))>1E-8) then
+  !          print *, "a i Uai(a,i) ",a,i,tmp(a,i)
+  !       endif
+  !    ENDDO
+  ! ENDDO  
+
    call daxpy(nocc*nvirt,1.0E0_realk,tmp,1,tai,1)
 end subroutine get_uia_singles
+!
+!
+subroutine get_uia_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,& 
+             & CalphaGkc,CalphaGka,CalphaCmn,CalphaCkc,tai,EJK,dopair_occ_in)
+   implicit none
+   integer,intent(in)        :: nBA,nocc,nvirt,ncabs,noccfull,offset
+   real(realk),intent(in)    :: CalphaGkc(nBA,noccfull,ncabs)
+   real(realk),intent(in)    :: CalphaGka(nBA,noccfull,nvirt)
 
-subroutine get_vijab_1a_doubles(nba,nocc,nvirt,CalphaFia,taibj,dopair_occ_in)
+   real(realk),intent(in)    :: CalphaCmn(nBA,noccfull,noccfull)
+   real(realk),intent(in)    :: CalphaCkc(nBA,noccfull,ncabs)
+
+   real(realk),intent(in) :: Tai(nvirt,nocc)
+   real(realk) :: tmpJ, tmpK, tmpR, EJ, EK
+   real(realk),intent(inout) :: EJK
+
+   ! local variables
+   integer :: a,b,i,j,k,c,alpha
+   real(realk) :: tmp(nvirt,nocc)
+
+   !Dopair
+   logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
+   logical :: dopair_occ(nocc,nocc)
+   if(present(dopair_occ_in)) then                                                                                               
+      dopair_occ = dopair_occ_in 
+   else
+      dopair_occ = .TRUE.                                                                                                  
+   endif 
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,k,c,alpha,&
+   !$OMP tmpJ,tmpK,tmpR) SHARED(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,& 
+   !$OMP CalphaCii,CalphaCic,tmp) 
+   DO i=1,nocc
+      DO a=1,nvirt
+         EJ = 0.0E0_realk
+         EK = 0.0E0_realk
+         DO j=1,nocc
+            if(dopair_occ(i,j)) then
+               DO k=1,noccfull
+                  DO c=1,ncabs
+                     tmpJ  = 0.0E0_realk
+                     tmpK  = 0.0E0_realk
+                     tmpR  = 0.0E0_realk
+                     DO alpha=1,nBA
+                        tmpR = tmpR + CalphaGkc(alpha,k,c)*CalphaGka(alpha,j+offset,a)
+                        tmpJ = tmpJ + CalphaCmn(alpha,j+offset,i+offset)*CalphaCkc(alpha,k,c)
+                        tmpK = tmpK + CalphaCmn(alpha,k,i+offset)*CalphaCkc(alpha,j+offset,c)
+                     ENDDO
+                     EJ = EJ + tmpJ*tmpR
+                     EK = EK + tmpK*tmpR
+                  ENDDO
+               ENDDO
+            endif
+         ENDDO
+         tmp(a,i) = -1.0E0_realk*(0.625E0_realk*EJ-0.125E0_realk*EK) 
+      ENDDO
+   ENDDO
+   !$OMP END PARALLEL DO
+   EJK = 0.0E0_realk
+   DO i=1,nocc
+      DO a=1,nvirt
+         EJK = EJK + 2.0E0_realk*tmp(a,i)*tai(a,i)
+      ENDDO
+   ENDDO
+
+   EJK = (-1.0E0_realk)*EJK !Magic factor
+end subroutine get_uia_singles_energy
+!
+!
+subroutine get_vijab_1a_doubles(nba,nocc,nvirt,CalphaFia,taibj)
+   implicit none
+   integer,intent(in)        :: nba,nocc,nvirt
+   real(realk),intent(in)    :: CalphaFia(nba,nocc,nvirt)
+   real(realk),intent(inout) :: taibj(nvirt,nocc,nvirt,nocc)
+   real(realk) :: tmpJ, tmpK
+   ! local variables
+   integer :: a,b,i,j,alpha
+   real(realk) :: tmp(nvirt,nocc,nvirt,nocc)
+
+   !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
+   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphad,tmp) 
+   do i=1,nocc
+      do j=1,nocc
+         do a=1,nvirt
+            do b=1,nvirt
+               tmpJ  = 0.0e0_realk
+               tmpK  = 0.0e0_realk
+               do alpha=1,nba
+                  tmpJ = tmpJ + CalphaFia(alpha,i,a)*CalphaFia(alpha,j,b)
+                  tmpK = tmpK + calphaFia(alpha,j,a)*CalphaFia(alpha,i,b)
+               enddo
+               tmp(a,i,b,j) = 3.0E0_realk/8.0E0_realk*tmpJ + 1.0E0_realk/8.0E0_realk*tmpK
+            enddo
+         enddo
+      enddo
+   enddo
+   !$omp end parallel do
+   call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
+end subroutine get_vijab_1a_doubles
+!
+!
+subroutine get_vijab_1a_doubles_energy(nba,nocc,nvirt,CalphaFia,taibj,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nba,nocc,nvirt
    real(realk),intent(in)    :: CalphaFia(nba,nocc,nvirt)
@@ -1453,49 +1435,6 @@ subroutine get_vijab_1a_doubles(nba,nocc,nvirt,CalphaFia,taibj,dopair_occ_in)
    enddo
    !$omp end parallel do
    call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
-end subroutine get_vijab_1a_doubles
-!
-!
-subroutine get_vijab_1a_doubles_energy(nba,nocc,nvirt,CalphaCia,taibj,EJK,t2p)
-   implicit none
-   integer,intent(in)        :: nba,nocc,nvirt
-   real(realk),intent(in)    :: CalphaCia(nba,nocc,nvirt)
-   real(realk),intent(in)    :: taibj(nvirt,nocc,nvirt,nocc)
-   real(realk),intent(inout) :: t2p(nvirt,nocc,nvirt,nocc)
-   real(realk),intent(inout) :: EJK
-   real(realk) :: tmpj, tmpk
-   ! local variables
-   integer :: a,b,i,j,alpha
-   real(realk) :: tmp(nvirt,nocc,nvirt,nocc)
-   !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
-   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphad,tmp) 
-   do a=1,nvirt
-      do i=1,nocc
-         do b=1,nvirt
-            do j=1,nocc
-               tmpJ  = 0.0e0_realk
-               tmpK  = 0.0e0_realk
-               do alpha=1,nba
-                  tmpJ = tmpJ + CalphaCia(alpha,i,a)*CalphaCia(alpha,j,b)
-                  tmpK = tmpK + calphaCia(alpha,j,a)*CalphaCia(alpha,i,b)
-               enddo
-               tmp(a,i,b,j) = 0.375e0_realk*tmpJ + 0.125e0_realk*tmpK
-            enddo
-         enddo
-      enddo
-   enddo
-   !$omp end parallel do
-   call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,t2p,1)
-   EJK = 0.0E0_realk
-   do a=1,nvirt
-      do i=1,nocc
-         do b=1,nvirt
-            do j=1,nocc
-               EJK = EJK + (2.0E0_realk*tmp(a,i,b,j)-tmp(a,j,b,i))*taibj(a,i,b,j)
-            enddo
-         enddo
-       enddo
-   enddo
 end subroutine get_vijab_1a_doubles_energy
 !
 !
@@ -1551,130 +1490,116 @@ subroutine get_vijab_2a_doubles(nba,nocc,nvirt,nocv,CalphaCap,CalphaGip,taibj,do
 end subroutine get_vijab_2a_doubles
 !
 !
-subroutine get_vijab_2a_doubles_energy(nba,nocc,nvirt,nocv,CalphaCap,CalphaGip,taibj,EJK,t2p)
-   implicit none
+subroutine get_vijab_2a_doubles_energy(nba,nocc,nvirt,nocv,CalphaCap,CalphaGip,taibj,dopair_occ_in)
+implicit none
    integer,intent(in)        :: nba,nocc,nvirt,nocv
    real(realk),intent(in)    :: CalphaCap(nba,nvirt,nocv)
    real(realk),intent(in)    :: CalphaGip(nba,nocc,nocv)
-   real(realk),intent(in)    :: taibj(nvirt,nocc,nvirt,nocc)
-   real(realk),intent(inout) :: t2p(nvirt,nocc,nvirt,nocc)
-   real(realk),intent(inout) :: EJK
+   real(realk),intent(inout) :: taibj(nvirt,nocc,nvirt,nocc)
    real(realk) :: tmpj, tmpk, tmpR, EJ, EK
    ! local variables
    integer :: a,b,i,j,p,q,alpha
    real(realk) :: tmp(nvirt,nocc,nvirt,nocc)
 
+   !Dopair
+   logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
+   logical :: dopair_occ(nocc,nocc)
+   if(present(dopair_occ_in)) then                                                                                               
+      dopair_occ = dopair_occ_in 
+   else
+      dopair_occ = .TRUE.                                                                                                  
+   endif 
+
    !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
    !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphad,tmp) 
-   do a=1,nvirt
-      do i=1,nocc
-         do b=1,nvirt
-            do j=1,nocc
-               EJ = 0.0E0_realk
-               EK = 0.0E0_realk
-               do p=1,nocv
-                  do q=1,nocv
-                     tmpJ = 0.0e0_realk
-                     tmpK = 0.0e0_realk
-                     tmpR = 0.0e0_realk
-                     do alpha=1,nba
-                        tmpR = tmpR + CalphaCap(alpha,a,p)*CalphaCap(alpha,b,q)
-                        tmpJ = tmpJ + CalphaGip(alpha,i,p)*CalphaGip(alpha,j,q)
-                        tmpK = tmpK + CalphaGip(alpha,j,p)*CalphaGip(alpha,i,q)
+   do i=1,nocc
+      do j=1,nocc
+         if(dopair_occ(I,J)) then    
+            do a=1,nvirt
+               do b=1,nvirt
+                  EJ = 0.0E0_realk
+                  EK = 0.0E0_realk
+                  do p=1,nocv
+                     do q=1,nocv
+                        tmpJ = 0.0e0_realk
+                        tmpK = 0.0e0_realk
+                        tmpR = 0.0e0_realk
+                        do alpha=1,nba
+                           tmpR = tmpR + CalphaCap(alpha,a,p)*CalphaCap(alpha,b,q)
+                           tmpJ = tmpJ + CalphaGip(alpha,i,p)*CalphaGip(alpha,j,q)
+                           tmpK = tmpK + CalphaGip(alpha,j,p)*CalphaGip(alpha,i,q)
+                        enddo
+                        EJ = EJ + tmpJ*tmpR
+                        EK = EK + tmpK*tmpR
                      enddo
-                     EJ = EJ + tmpJ*tmpR
-                     EK = EK + tmpK*tmpR
                   enddo
+                  tmp(a,i,b,j) = -1.0E0_realk*(3.0E0_realk/8.0E0_realk*EJ + 1.0E0_realk/8.0E0_realk*EK)
                enddo
-              tmp(a,i,b,j) = -1.0E0_realk*(0.375e0_realk*EJ + 0.125e0_realk*EK) 
             enddo
-         enddo
+         endif
       enddo
    enddo
    !$omp end parallel do
-   call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,t2p,1)
-   EJK = 0.0E0_realk
-   do a=1,nvirt
-      do i=1,nocc
-         do b=1,nvirt
-            do j=1,nocc
-               EJK = EJK + (2.0E0_realk*tmp(a,i,b,j)-tmp(a,j,b,i))*taibj(a,i,b,j)
-            enddo
-         enddo
-       enddo
-   enddo
+   call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
 end subroutine get_vijab_2a_doubles_energy
 !
 !
-subroutine get_vijab_3a4a_doubles_energy(nba,nocc,nvirt,ncabs,noccfull,CalphaCai,CalphaCac,CalphaGii,CalphaGic,taibj,EJK,t2p)
+subroutine get_vijab_3a4a_doubles(nba,nocc,nvirt,ncabs,noccfull,offset,& 
+              & CalphaCap,CalphaCac,CalphaGmn,CalphaGic,taibj)
    implicit none
-   integer,intent(in)        :: nba,nocc,nvirt,ncabs,noccfull
-   real(realk),intent(in)    :: CalphaCai(nba,nvirt,noccfull)
+   integer,intent(in)        :: nba,nocc,nvirt,ncabs,noccfull,offset
+   real(realk),intent(in)    :: CalphaCap(nba,nvirt,noccfull)
    real(realk),intent(in)    :: CalphaCac(nba,nvirt,ncabs)
-   real(realk),intent(in)    :: CalphaGii(nba,nocc,noccfull)
+   real(realk),intent(in)    :: CalphaGmn(nba,noccfull,noccfull)
    real(realk),intent(in)    :: CalphaGic(nba,nocc,ncabs)
-   real(realk),intent(in)    :: taibj(nvirt,nocc,nvirt,nocc)
-   real(realk),intent(inout) :: t2p(nvirt,nocc,nvirt,nocc)
-   real(realk),intent(inout) :: EJK
+   real(realk),intent(inout) :: taibj(nvirt,nocc,nvirt,nocc)
+
    real(realk) :: tmpj, tmpk, tmpR1,tmpR2, EJ, EK, tmpG1, tmpG2
    ! local variables
    integer :: a,b,i,j,c,m,alpha,beta
    real(realk) :: tmp(nvirt,nocc,nvirt,nocc)
-   real(realk) :: tmp_aibj(nvirt,nocc,nvirt,nocc)
-   real(realk) :: tmp_ajbi(nvirt,nocc,nvirt,nocc)
 
    !$omp parallel do collapse(2) default(none) private(a,b,i,j,m,c,alpha,&
    !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphaCai,calphaCac,CalphaGii,CalphaGic,tmp) 
-   do a=1,nvirt
-      do i=1,nocc
-         do b=1,nvirt
-            do j=1,nocc
+   do i=1,nocc
+      do j=1,nocc
+         do a=1,nvirt
+            do b=1,nvirt
                EJ = 0.0E0_realk
                EK = 0.0E0_realk
                do m=1,noccfull
                   do c=1,ncabs
                      tmpR1 = 0.0e0_realk
                      tmpR2 = 0.0e0_realk
-                     do beta=1,nba
-                        tmpR1 = tmpR1 + CalphaCai(beta,a,m)*CalphaCac(beta,b,c)
-                        tmpR2 = tmpR2 + CalphaCai(beta,b,m)*CalphaCac(beta,a,c)
-                     enddo
-                     tmpG1 = 0.0e0_realk
+                     tmpG1 = 0.0e0_realk 
                      tmpG2 = 0.0e0_realk
                      do alpha=1,nba
-                        tmpG1 = tmpG1 + CalphaGii(alpha,i,m)*CalphaGic(alpha,j,c) 
-                        tmpG2 = tmpG2 + CalphaGii(alpha,j,m)*CalphaGic(alpha,i,c) 
+                        tmpR1 = tmpR1 + CalphaCap(alpha,a,m)*CalphaCac(alpha,b,c)
+                        tmpR2 = tmpR2 + CalphaCap(alpha,b,m)*CalphaCac(alpha,a,c)
+                        tmpG1 = tmpG1 + CalphaGmn(alpha,i+offset,m)*CalphaGic(alpha,j,c) 
+                        tmpG2 = tmpG2 + CalphaGmn(alpha,j+offset,m)*CalphaGic(alpha,i,c) 
                      enddo
                      EJ = EJ + (tmpR1*tmpG1 + tmpR2*tmpG2)
                      EK = EK + (tmpR1*tmpG2 + tmpR2*tmpG1)
                   enddo
                enddo
-               tmp(a,i,b,j) = -1.E0_realk*(0.375e0_realk*EJ + 0.125e0_realk*EK)
+               tmp(a,i,b,j) = -1.E0_realk*(0.375e0_realk*EJ + 0.125e0_realk*EK) 
             enddo
          enddo
       enddo
    enddo
    !$omp end parallel do
-   call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,t2p,1)
-   EJK = 0.0E0_realk
-   do a=1,nvirt
-      do i=1,nocc
-         do b=1,nvirt
-            do j=1,nocc
-               EJK = EJK + (2.0E0_realk*tmp(a,i,b,j)-tmp(a,j,b,i))*taibj(a,i,b,j)
-            enddo
-         enddo
-      enddo
-   enddo
-end subroutine get_vijab_3a4a_doubles_energy
+   call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
+end subroutine get_vijab_3a4a_doubles
 !
 !
-subroutine get_vijab_3a4a_doubles(nba,nocc,nvirt,ncabs,noccfull,CalphaCai,CalphaCac,CalphaGii,CalphaGic,taibj,dopair_occ_in)
+subroutine get_vijab_3a4a_doubles_energy(nba,nocc,nvirt,ncabs,noccfull,offset,& 
+              & CalphaCap,CalphaCac,CalphaGmn,CalphaGic,taibj,dopair_occ_in)
    implicit none
-   integer,intent(in)        :: nba,nocc,nvirt,ncabs,noccfull
-   real(realk),intent(in)    :: CalphaCai(nba,nvirt,noccfull)
+   integer,intent(in)        :: nba,nocc,nvirt,ncabs,noccfull,offset
+   real(realk),intent(in)    :: CalphaCap(nba,nvirt,noccfull)
    real(realk),intent(in)    :: CalphaCac(nba,nvirt,ncabs)
-   real(realk),intent(in)    :: CalphaGii(nba,nocc,noccfull)
+   real(realk),intent(in)    :: CalphaGmn(nba,noccfull,noccfull)
    real(realk),intent(in)    :: CalphaGic(nba,nocc,ncabs)
    real(realk),intent(inout) :: taibj(nvirt,nocc,nvirt,nocc)
    real(realk) :: tmpj, tmpk, tmpR1,tmpR2, EJ, EK, tmpG1, tmpG2
@@ -1689,7 +1614,6 @@ subroutine get_vijab_3a4a_doubles(nba,nocc,nvirt,ncabs,noccfull,CalphaCai,Calpha
    else
       dopair_occ = .TRUE.                                                                                                  
    endif 
-
    !$omp parallel do collapse(2) default(none) private(a,b,i,j,m,c,alpha,&
    !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphaCai,calphaCac,CalphaGii,CalphaGic,tmp) 
    do i=1,nocc
@@ -1703,22 +1627,19 @@ subroutine get_vijab_3a4a_doubles(nba,nocc,nvirt,ncabs,noccfull,CalphaCai,Calpha
                      do c=1,ncabs
                         tmpR1 = 0.0e0_realk
                         tmpR2 = 0.0e0_realk
-                        do beta=1,nba
-                           tmpR1 = tmpR1 + CalphaCai(beta,a,m)*CalphaCac(beta,b,c)
-                           tmpR2 = tmpR2 + CalphaCai(beta,b,m)*CalphaCac(beta,a,c)
-                        enddo
                         tmpG1 = 0.0e0_realk
                         tmpG2 = 0.0e0_realk
-                        do alpha=1,nba
-                           tmpG1 = tmpG1 + CalphaGii(alpha,i,m)*CalphaGic(alpha,j,c) 
-                           tmpG2 = tmpG2 + CalphaGii(alpha,j,m)*CalphaGic(alpha,i,c) 
+                        do alpha=1, nba
+                           tmpR1 = tmpR1 + CalphaCap(alpha,a,m)*CalphaCac(alpha,b,c)
+                           tmpR2 = tmpR2 + CalphaCap(alpha,b,m)*CalphaCac(alpha,a,c)
+                           tmpG1 = tmpG1 + CalphaGmn(alpha,i+offset,m)*CalphaGic(alpha,j,c) 
+                           tmpG2 = tmpG2 + CalphaGmn(alpha,j+offset,m)*CalphaGic(alpha,i,c) 
                         enddo
                         EJ = EJ + (tmpR1*tmpG1 + tmpR2*tmpG2)
                         EK = EK + (tmpR1*tmpG2 + tmpR2*tmpG1)
                      enddo
                   enddo
-                  tmp(a,i,b,j) = -1.E0_realk*(3.0E0_realk/8.0E0_realk*EJ & 
-                  & + 1.0E0_realk/8.0E0_realk*EK)
+                  tmp(a,i,b,j) = -1.E0_realk*(0.375e0_realk*EJ + 0.125e0_realk*EK) 
                enddo
             enddo
          endif
@@ -1726,7 +1647,7 @@ subroutine get_vijab_3a4a_doubles(nba,nocc,nvirt,ncabs,noccfull,CalphaCai,Calpha
    enddo
    !$omp end parallel do
    call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
-end subroutine get_vijab_3a4a_doubles
+end subroutine get_vijab_3a4a_doubles_energy
 !
 !
 subroutine get_Via1c_singles(nba,nocc,nvirt,calphaFia,calphaFii,tai)
@@ -1765,20 +1686,17 @@ subroutine get_Via1c_singles(nba,nocc,nvirt,calphaFia,calphaFii,tai)
 end subroutine get_Via1c_singles
 !
 !
-subroutine get_via1c_singles_energy(nba,nocc,nvirt,calphaFia,calphaFii,tai,EJK,test,dopair_occ_in)
+subroutine get_via1c_singles_energy(nba,nocc,nvirt,calphaFia,calphaFii,tai,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nba,nocc,nvirt
    real(realk),intent(in)    :: calphaFia(nba,nocc,nvirt)
    real(realk),intent(in)    :: calphaFii(nba,nocc,nocc)
    real(realk),intent(in) :: tai(nvirt,nocc)
-   real(realk),intent(inout) :: test(nvirt,nocc)
    real(realk),intent(inout) :: EJK
    real(realk) :: tmpj,tmpk,EJ,EK
-   
    ! local variables
    integer :: a,b,i,j,k,c,alpha
    real(realk) :: tmp(nvirt,nocc)
-
    !Dopair
    logical,intent(in),optional :: dopair_occ_in(nocc,nocc)                                                                              
    logical :: dopair_occ(nocc,nocc) 
@@ -1809,18 +1727,13 @@ subroutine get_via1c_singles_energy(nba,nocc,nvirt,calphaFia,calphaFii,tai,EJK,t
          tmp(a,i) = 0.625E0_realk*EJ - 0.125E0_realk*EK 
       enddo
    enddo
-
+   !$omp end parallel do
    EJK = 0.0E0_realk
    do i=1,nocc
       do a=1,nvirt
          EJK = EJK + 2.0E0_realk*tmp(a,i)*tai(a,i)
       enddo
    enddo
-   !$omp end parallel do
-
-   call daxpy(nocc*nvirt,1.0e0_realk,tmp,1,test,1)
-   !print *,"tai", norm2(tai)
-   !print *,"tmp", norm2(tmp)
 end subroutine get_via1c_singles_energy
 !
 !
@@ -1863,28 +1776,17 @@ subroutine get_Via2c_singles(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,CalphaGip,t
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
-
-    print *, "---------------------------------"
-
-   ! do a=1,nvirt
-   !    do i=1,nocc
-   !       if(abs(tmp(a,i))>1E-10) then
-   !          print *, "V2c(a,i) ", a, i, tmp(a,i)
-   !       endif
-   !    enddo
-   ! enddo
    call daxpy(nocc*nvirt,1.0e0_realk,tmp,1,Tai,1)
 end subroutine get_Via2c_singles
 !
 !
-subroutine get_Via2c_singles_energy(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,CalphaGip,Tai,EJK,test,dopair_occ_in)
+subroutine get_Via2c_singles_energy(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,CalphaGip,Tai,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,nocc,nvirt,nocv
    real(realk),intent(in)    :: CalphaCap(nBA,nvirt,nocv)
    real(realk),intent(in)    :: CalphaCip(nBA,nocc,nocv)
    real(realk),intent(in)    :: CalphaGip(nBA,nocc,nocv)
    real(realk),intent(in)    :: Tai(nvirt,nocc)
-   real(realk),intent(inout) :: test(nvirt,nocc)
    real(realk),intent(inout) :: EJK
    real(realk) :: tmpJ, tmpK, tmpR, EK,EJ
    ! local variables
@@ -1898,7 +1800,6 @@ subroutine get_Via2c_singles_energy(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,Calp
    else
       dopair_occ = .TRUE.                                                                                                         
    endif  
-
    !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,p,q,alpha,beta,&
    !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,tmpR,& 
    !$OMP CalphaGip,tmp) 
@@ -1928,35 +1829,30 @@ subroutine get_Via2c_singles_energy(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,Calp
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
-
    EJK = 0.0E0_realk
    DO i=1,nocc
       DO a=1,nvirt
          EJK = EJK + 2.0E0_realk*(tmp(a,i)*tai(a,i))
       enddo
    enddo 
-   
-   call daxpy(nocc*nvirt,1.0e0_realk,tmp,1,test,1)
-   !print *,"tai", norm2(tai)
-   !print *,"tmp", norm2(tmp)
 end subroutine get_Via2c_singles_energy
 !
 !
-subroutine get_Via3c_singles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCai, &
- & CalphaCic,CalphaGii,CalphaGic,CalphaCam,CalphaCac,CalphaCii,Tai)
+subroutine get_Via3c4c_singles(nBA,nocc,nvirt,ncabs,noccfull,offset,& 
+                      & CalphaCap,CalphaCkc,CalphaCmn,CalphaCac,CalphaGmn,CalphaGkc,Tai)
    implicit none
-   integer,intent(in)        :: nBA,nocc,nvirt,ncabs,noccfull
-   real(realk),intent(in)    :: CalphaCai(nBA,nvirt,noccfull)
-   real(realk),intent(in)    :: CalphaCic(nBA,nocc,ncabs)
-   real(realk),intent(in)    :: CalphaGii(nBA,nocc,noccfull)
-   real(realk),intent(in)    :: CalphaGic(nBA,nocc,ncabs)
-   real(realk),intent(inout) :: Tai(nvirt,nocc)
+   integer,intent(in)         :: nBA,nocc,nvirt,ncabs,noccfull,offset
+   real(realk),intent(in)     :: CalphaCap(nBA,nvirt,noccfull)
+   real(realk),intent(in)     :: CalphaCkc(nBA,noccfull,ncabs)
 
-   real(realk),intent(in)     :: CalphaCam(nBA,nvirt,noccfull)  
+   real(realk),intent(in)     :: CalphaCmn(nBA,noccfull,noccfull)
    real(realk),intent(in)     :: CalphaCac(nBA,nvirt,ncabs)
-   real(realk),intent(in)     :: CalphaCii(nBA,nocc,noccfull)
 
-   real(realk) :: tmpJ, tmpK, tmpR, EK, EJ
+   real(realk),intent(in)     :: CalphaGmn(nBA,noccfull,noccfull)  
+   real(realk),intent(in)     :: CalphaGkc(nBA,noccfull,ncabs) 
+    
+   real(realk),intent(in)     :: Tai(nvirt,nocc)
+   real(realk) :: tmpJ, tmpK, tmpR3, EK3, EJ3, tmpR4, EK4, EJ4
    ! local variables
    integer :: a,b,i,j,m,c,alpha,beta
    real(realk) :: tmp(nvirt,nocc)
@@ -1966,65 +1862,61 @@ subroutine get_Via3c_singles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCai, &
    !$OMP CalphaGic,tmp) 
    DO i=1,nocc
       DO a=1,nvirt
-         EJ = 0.0E0_realk 
-         EK = 0.0E0_realk
+         EJ3 = 0.0E0_realk 
+         EK3 = 0.0E0_realk
+         EJ4 = 0.0E0_realk 
+         EK4 = 0.0E0_realk
          DO j=1,nocc
             DO m=1,noccfull
                DO c=1,ncabs
+                  tmpR3  = 0.0E0_realk
+                  tmpR4  = 0.0E0_realk
                   tmpJ  = 0.0E0_realk
                   tmpK  = 0.0E0_realk
-                  tmpR  = 0.0E0_realk
                   DO alpha=1,nBA
-                     tmpR = tmpR + CalphaGii(alpha,i,m)*CalphaGic(alpha,j,c)
-                     tmpJ = tmpJ + CalphaCam(alpha,a,m)*CalphaCic(alpha,j,c)
-                     tmpK = tmpK + CalphaCii(alpha,j,m)*CalphaCac(alpha,a,c)
-                     !tmpR = tmpR + CalphaCai(alpha,a,m)*CalphaCic(alpha,j,c)
-                     !tmpJ = tmpJ + CalphaGii(alpha,i,m)*CalphaGic(alpha,j,c)
-                     !tmpK = tmpK + CalphaGii(alpha,j,m)*CalphaGic(alpha,i,c)
+                     tmpR3 = tmpR3 + CalphaCap(alpha,a,m)*CalphaCkc(alpha,j+offset,c)
+                     tmpR4 = tmpR4 + CalphaCmn(alpha,j+offset,m)*CalphaCac(alpha,a,c)
+                     tmpJ = tmpJ + CalphaGmn(alpha,i+offset,m)*CalphaGkc(alpha,j+offset,c)
+                     tmpK = tmpK + CalphaGmn(alpha,j+offset,m)*CalphaGkc(alpha,i+offset,c)
                   ENDDO
-                  EJ = EJ + tmpJ*tmpR
-                  EK = EK + tmpK*tmpR
+                  EJ3 = EJ3 + tmpJ*tmpR3
+                  EK3 = EK3 + tmpK*tmpR3
+
+                  EJ4 = EJ4 + tmpK*tmpR4
+                  EK4 = EK4 + tmpJ*tmpR4
                ENDDO
             ENDDO
          ENDDO
-         tmp(a,i) = -1.0E0_realk*(0.625E0_realk*(EJ) - 0.125E0_realk*(EK))    
+         tmp(a,i) = -1.0E0_realk*(0.625E0_realk*(EJ3) - 0.125E0_realk*(EK3)) &    
+                   &  -1.0E0_realk*(0.625E0_realk*(EJ4) - 0.125E0_realk*(EK4))    
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
-
-   ! print *, "---------------------------------"
-   ! do a=1,nvirt
-   !    do i=1,nocc
-   !        if(abs(tmp(a,i))>1E-10) then
-   !           print *, "V3c(a,i) ", a, i, tmp(a,i)
-   !        endif
-   !    enddo
-   ! enddo
-
-   !print *,"tai", norm2(tai)
-   !print *,"tmp", norm2(tmp)
    call daxpy(nocc*nvirt,1.0e0_realk,tmp,1,tai,1)
-end subroutine get_Via3c_singles
+end subroutine get_Via3c4c_singles
 !
 !
-subroutine get_Via3c_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,& 
-                      & CalphaCai,CalphaCic,CalphaGii,CalphaGic,Tai,EJK,test,dopair_occ_in)
+subroutine get_Via3c4c_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,& 
+                      & CalphaCap,CalphaCkc,CalphaCmn,CalphaCac,CalphaGmn,CalphaGkc,Tai,EJK3,EJK4,dopair_occ_in)
    implicit none
-   integer,intent(in)         :: nBA,nocc,nvirt,ncabs,noccfull
-   real(realk),intent(in)     :: CalphaCai(nBA,nvirt,noccfull)
-   real(realk),intent(in)     :: CalphaCic(nBA,nocc,ncabs)
-   real(realk),intent(in)     :: CalphaGii(nBA,nocc,noccfull)  !
-   real(realk),intent(in)     :: CalphaGic(nBA,nocc,ncabs)     !
-  ! real(realk),intent(in)     :: CalphaGam(nBA,nnvirt,noccfull)  
-  ! real(realk),intent(in)     :: CalphaGac(nBA,nvirt,ncabs)
-   real(realk),intent(in)     :: Tai(nvirt,nocc)
-   real(realk),intent(inout)  :: test(nvirt,nocc)
+   integer,intent(in)         :: nBA,nocc,nvirt,ncabs,noccfull,offset
+   real(realk),intent(in)     :: CalphaCap(nBA,nvirt,noccfull)
+   real(realk),intent(in)     :: CalphaCkc(nBA,noccfull,ncabs)
 
-   real(realk),intent(inout) :: EJK
-   real(realk) :: tmpJ, tmpK, tmpR, EK, EJ
+   real(realk),intent(in)     :: CalphaCmn(nBA,noccfull,noccfull)
+   real(realk),intent(in)     :: CalphaCac(nBA,nvirt,ncabs)
+
+   real(realk),intent(in)     :: CalphaGmn(nBA,noccfull,noccfull)  
+   real(realk),intent(in)     :: CalphaGkc(nBA,noccfull,ncabs) 
+
+   real(realk),intent(in)     :: Tai(nvirt,nocc) 
+    
+   real(realk),intent(inout) :: EJK3,EJK4
+   real(realk) :: tmpJ, tmpK, tmpR3, EK3, EJ3, tmpR4, EK4, EJ4
    ! local variables
    integer :: a,b,i,j,m,c,alpha,beta
-   real(realk) :: tmp(nvirt,nocc)
+   real(realk) :: tmp3(nvirt,nocc)
+   real(realk) :: tmp4(nvirt,nocc)
    !Dopair
    logical,intent(in),optional :: dopair_occ_in(nocc,nocc) 
    logical :: dopair_occ(nocc,nocc) 
@@ -2039,181 +1931,101 @@ subroutine get_Via3c_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,&
    !$OMP CalphaGic,tmp) 
    DO i=1,nocc
       DO a=1,nvirt
-         EJ = 0.0E0_realk 
-         EK = 0.0E0_realk
+         EJ3 = 0.0E0_realk 
+         EK3 = 0.0E0_realk
+         EJ4 = 0.0E0_realk 
+         EK4 = 0.0E0_realk
          DO j=1,nocc
            if(dopair_occ(I,J)) then  
             DO m=1,noccfull
                DO c=1,ncabs
                   tmpJ  = 0.0E0_realk
                   tmpK  = 0.0E0_realk
-                  tmpR  = 0.0E0_realk
+                  tmpR3  = 0.0E0_realk
+                  tmpR4  = 0.0E0_realk
                   DO alpha=1,nBA
-                     tmpR = tmpR + CalphaCai(alpha,a,m)*CalphaCic(alpha,j,c)
-                     tmpJ = tmpJ + CalphaGii(alpha,i,m)*CalphaGic(alpha,j,c)
-                     tmpK = tmpK + CalphaGii(alpha,j,m)*CalphaGic(alpha,i,c)
+                     tmpR3 = tmpR3 + CalphaCap(alpha,a,m)*CalphaCkc(alpha,j+offset,c)
+                     tmpR4 = tmpR4 + CalphaCmn(alpha,j+offset,m)*CalphaCac(alpha,a,c)
+                     tmpJ = tmpJ + CalphaGmn(alpha,i+offset,m)*CalphaGkc(alpha,j+offset,c)
+                     tmpK = tmpK + CalphaGmn(alpha,j+offset,m)*CalphaGkc(alpha,i+offset,c)
                   ENDDO
-                  EJ = EJ + tmpJ*tmpR
-                  EK = EK + tmpK*tmpR
+                  EJ3 = EJ3 + tmpJ*tmpR3
+                  EK3 = EK3 + tmpK*tmpR3
+                  EJ4 = EJ4 + tmpK*tmpR4
+                  EK4 = EK4 + tmpJ*tmpR4
                ENDDO
             ENDDO
            endif
          ENDDO
-         tmp(a,i) = -1.0E0_realk*(0.625E0_realk*(EJ) - 0.125E0_realk*(EK))    
+         tmp3(a,i) = -1.0E0_realk*(0.625E0_realk*(EJ3) - 0.125E0_realk*(EK3))    
+         tmp4(a,i) = -1.0E0_realk*(0.625E0_realk*(EJ4) - 0.125E0_realk*(EK4))    
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
-
-   EJK = 0.0E0_realk
+   EJK3 = 0.0E0_realk
+   EJK4 = 0.0E0_realk
    DO i=1,nocc
       DO a=1,nvirt
-         EJK = EJK + 2.0E0_realk*tmp(a,i)*tai(a,i)
+         EJK3 = EJK3 + 2.0E0_realk*tmp3(a,i)*tai(a,i)
+         EJK4 = EJK4 + 2.0E0_realk*tmp4(a,i)*tai(a,i)
       ENDDO
    ENDDO
-
-
-   call daxpy(nocc*nvirt,1.0e0_realk,tmp,1,test,1)
-
-   !print *,"tai", norm2(tai)
-   !print *,"tmp", norm2(tmp)
-end subroutine get_Via3c_singles_energy
-!
-!
-subroutine get_Via4c_singles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,CalphaGii,CalphaGic,CalphaCic,CalphaCam,Tai)
+   end subroutine get_Via3c4c_singles_energy
+   !
+   !
+   subroutine get_Cijab_doubles(nBA,nocc,nvirt,noccfull,offset,CalphaGka,CalphaDia,taibj)
    implicit none
-   integer,intent(in)        :: nBA,nocc,nvirt,ncabs,noccfull
-   real(realk),intent(in)    :: CalphaCii(nBA,nocc,noccfull)
-   real(realk),intent(in)    :: CalphaCac(nBA,nvirt,ncabs)
-   real(realk),intent(in)    :: CalphaGii(nBA,nocc,noccfull)
-   real(realk),intent(in)    :: CalphaGic(nBA,nocc,ncabs)     !!!
-   real(realk),intent(inout) :: tai(nvirt,nocc)
+   integer,intent(in)        :: nBA,nocc,nvirt,noccfull,offset
+   real(realk),intent(inout) :: taibj(nvirt,nocc,nvirt,nocc) 
+   real(realk),intent(in)    :: CalphaGka(nBA,noccfull,nvirt)
+   real(realk),intent(in)    :: CalphaDia(nBA,nocc,nvirt)
+   !local variables
+   integer :: a,b,i,j,alpha
+   real(realk) :: tmpJ1,tmpJ2,tmpK1,tmpK2
+   real(realk) :: tmp(nvirt,nocc,nvirt,nocc)
 
-   real(realk),intent(in)     :: CalphaCic(nBA,nocc,ncabs)  
-   real(realk),intent(in)     :: CalphaCam(nBA,nvirt,noccfull)  
-
-   real(realk) :: tmpJ, tmpK, tmpR, EJ, EK
-   ! local variables
-   integer :: a,b,i,j,m,c,alpha
-   real(realk) :: tmp(nvirt,nocc)
-
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,m,c,alpha,&
-   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,ncabs,CalphaCii,CalphaCac,CalphaGii,tmpR,& 
-   !$OMP CalphaGic,tmp) 
-   DO i=1,nocc
-      DO a=1,nvirt
-         EJ = 0.0E0_realk
-         EK = 0.0E0_realk
-         DO j=1,nocc
-            DO m=1,noccfull
-               DO c=1,ncabs
-                  tmpJ  = 0.0E0_realk
-                  tmpK  = 0.0E0_realk
-                  tmpR  = 0.0E0_realk
-                  DO alpha=1,nBA
-                     tmpR = tmpR + CalphaGii(alpha,j,m)*CalphaGic(alpha,i,c)
-                     tmpJ = tmpJ + CalphaCii(alpha,j,m)*CalphaCac(alpha,a,c)
-                     tmpK = tmpK + CalphaCam(alpha,a,m)*CalphaCic(alpha,j,c)
-                     !tmpR = tmpR + CalphaCii(alpha,j,m)*CalphaCac(alpha,a,c)
-                     !tmpJ = tmpJ + CalphaGii(alpha,j,m)*CalphaGic(alpha,i,c)
-                     !tmpK = tmpK + CalphaGii(alpha,i,m)*CalphaGic(alpha,j,c)
-                  ENDDO
-                  EJ = EJ + tmpJ*tmpR
-                  EK = EK + tmpK*tmpR
+   DO i=1,nocc !nocc
+      DO j=1,nocc !nocc
+         DO a=1,nvirt !nvirt 
+            DO b=1,nvirt !nvirt
+               tmpJ1 = 0.0E0_realk
+               tmpJ2 = 0.0E0_realk                                                                     
+               tmpK1 = 0.0E0_realk
+               tmpK2 = 0.0E0_realk                                                                     
+               DO alpha = 1,NBA 
+                  tmpJ1 = tmpJ1 + CalphaGka(alpha,i+offset,a)*CalphaDia(alpha,j,b) 
+                  tmpJ2 = tmpJ2 + CalphaGka(alpha,j+offset,b)*CalphaDia(alpha,i,a)
+                  tmpK1 = tmpK1 + CalphaGka(alpha,j+offset,a)*CalphaDia(alpha,i,b)
+                  tmpK2 = tmpK2 + CalphaGka(alpha,i+offset,b)*CalphaDia(alpha,j,a)
                ENDDO
-            ENDDO
-         ENDDO
-         tmp(a,i) = -1.0E0_realk*(0.625E0_realk*(EJ) - 0.125E0_realk*(EK))   
-      ENDDO
+               tmp(a,i,b,j) = 3.0E0_realk/8.0E0_realk*(tmpJ1+tmpJ2) &
+               & + 1.0E0_realk/8.0E0_realk*(tmpK1+tmpK2)
+            ENDDO                                                                                     
+         ENDDO                 
+      ENDDO                                                                                       
    ENDDO
-   !$OMP END PARALLEL DO
+   call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
 
-  ! print *, "---------------------------------"
-  ! do a=1,nvirt
-  !    do i=1,nocc
-  !       if(abs(tmp(a,i))>1E-10) then
-  !          print *, "V4c(a,i) ", a, i, tmp(a,i)
-  !       endif
+  ! do a=1, nvirt
+  !    do i=1, nocc 
+  !       do b=1, nvirt 
+  !          do j=1, nocc
+  !             if(abs(tmp(a,i,b,j))>1E-10) then 
+  !                print *, "Caibj(a,i,b,j) ", a, i, b, j, tmp(a,i,b,j)                    
+  !             endif
+  !          enddo
+  !       enddo
   !    enddo
   ! enddo
 
-   !print *,"tai", norm2(tai)
-   !print *,"tmp", norm2(tmp)
-   call daxpy(nocc*nvirt,1.0e0_realk,tmp,1,tai,1)
-end subroutine get_Via4c_singles
+   end subroutine get_Cijab_doubles
 !
 !
-subroutine get_Via4c_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,& 
-                   & CalphaCii,CalphaCac,CalphaGii,CalphaGic,Tai,EJK,test,dopair_occ_in)
+subroutine get_Cijab_doubles_energy(nBA,nocc,nvirt,noccfull,offset,CalphaGka,CalphaDia,taibj,dopair_occ_in)
    implicit none
-   integer,intent(in)        :: nBA,nocc,nvirt,ncabs,noccfull
-   real(realk),intent(in)    :: CalphaCii(nBA,nocc,noccfull)
-   real(realk),intent(in)    :: CalphaCac(nBA,nvirt,ncabs)
-   real(realk),intent(in)    :: CalphaGii(nBA,nocc,noccfull)
-   real(realk),intent(in)    :: CalphaGic(nBA,nocc,ncabs)
-   real(realk),intent(in)    :: Tai(nvirt,nocc)
-   real(realk),intent(inout)    :: test(nvirt,nocc)
-   real(realk),intent(inout) :: EJK
-   real(realk) :: tmpJ, tmpK, tmpR, EJ, EK
-   ! local variables
-   integer :: a,b,i,j,m,c,alpha
-   real(realk) :: tmp(nvirt,nocc)
-   !Dopair
-   logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
-   logical :: dopair_occ(nocc,nocc) 
-   if(present(dopair_occ_in)) then                                                                                                
-      dopair_occ = dopair_occ_in                                                                                                  
-   else
-      dopair_occ = .TRUE.                                                                                                         
-   endif 
-
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,m,c,alpha,&
-   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,ncabs,CalphaCii,CalphaCac,CalphaGii,tmpR,& 
-   !$OMP CalphaGic,tmp) 
-   DO i=1,nocc
-      DO a=1,nvirt
-         EJ = 0.0E0_realk
-         EK = 0.0E0_realk
-         DO j=1,nocc
-           if(dopair_occ(I,J)) then 
-            DO m=1,noccfull
-               DO c=1,ncabs
-                  tmpJ  = 0.0E0_realk
-                  tmpK  = 0.0E0_realk
-                  tmpR  = 0.0E0_realk
-                  DO alpha=1,nBA
-                     tmpR = tmpR + CalphaCii(alpha,j,m)*CalphaCac(alpha,a,c)
-                     tmpJ = tmpJ + CalphaGii(alpha,j,m)*CalphaGic(alpha,i,c)
-                     tmpK = tmpK + CalphaGii(alpha,i,m)*CalphaGic(alpha,j,c)
-                  ENDDO
-                  EJ = EJ + tmpJ*tmpR
-                  EK = EK + tmpK*tmpR
-               ENDDO
-            ENDDO
-           endif
-         ENDDO
-         tmp(a,i) = -1.0E0_realk*(0.625E0_realk*(EJ) - 0.125E0_realk*(EK))   
-      ENDDO
-   ENDDO
-   !$OMP END PARALLEL DO
-
-   EJK = 0.0E0_realk
-   DO i=1,nocc
-      DO a=1,nvirt
-         EJK = EJK + 2.0E0_realk*tmp(a,i)*tai(a,i)
-      ENDDO
-   ENDDO
-
-   call daxpy(nocc*nvirt,1.0e0_realk,tmp,1,test,1)
-   !print *,"tai", norm2(tai)
-   !print *,"tmp", norm2(tmp)
-end subroutine get_Via4c_singles_energy
-!
-!
-subroutine get_Cijab_doubles3(nBA,nocc,nvirt,CalphaGia,CalphaDia,taibj,dopair_occ_in)
-   implicit none
-   integer,intent(in)        :: nBA,nocc,nvirt
+   integer,intent(in)        :: nBA,nocc,nvirt,noccfull,offset
    real(realk),intent(inout) :: taibj(nvirt,nocc,nvirt,nocc) 
-   real(realk),intent(in)    :: CalphaGia(nBA,nocc,nvirt)
+   real(realk),intent(in)    :: CalphaGka(nBA,noccfull,nvirt)
    real(realk),intent(in)    :: CalphaDia(nBA,nocc,nvirt)
    !local variables
    integer :: a,b,i,j,alpha
@@ -2227,7 +2039,6 @@ subroutine get_Cijab_doubles3(nBA,nocc,nvirt,CalphaGia,CalphaDia,taibj,dopair_oc
    else
       dopair_occ = .TRUE.                                                                                                  
    endif 
-
    DO i=1,nocc !nocc
       DO j=1,nocc !nocc
          if(dopair_occ(i,j)) then
@@ -2238,10 +2049,10 @@ subroutine get_Cijab_doubles3(nBA,nocc,nvirt,CalphaGia,CalphaDia,taibj,dopair_oc
                   tmpK1 = 0.0E0_realk
                   tmpK2 = 0.0E0_realk                                                                     
                   DO alpha = 1,NBA 
-                     tmpJ1 = tmpJ1 + CalphaGia(alpha,i,a)*CalphaDia(alpha,j,b) 
-                     tmpJ2 = tmpJ2 + CalphaGia(alpha,j,b)*CalphaDia(alpha,i,a)
-                     tmpK1 = tmpK1 + CalphaGia(alpha,j,a)*CalphaDia(alpha,i,b)
-                     tmpK2 = tmpK2 + CalphaGia(alpha,i,b)*CalphaDia(alpha,j,a)
+                     tmpJ1 = tmpJ1 + CalphaGka(alpha,i+offset,a)*CalphaDia(alpha,j,b) 
+                     tmpJ2 = tmpJ2 + CalphaGka(alpha,j+offset,b)*CalphaDia(alpha,i,a)
+                     tmpK1 = tmpK1 + CalphaGka(alpha,j+offset,a)*CalphaDia(alpha,i,b)
+                     tmpK2 = tmpK2 + CalphaGka(alpha,i+offset,b)*CalphaDia(alpha,j,a)
                   ENDDO
                   tmp(a,i,b,j) = 3.0E0_realk/8.0E0_realk*(tmpJ1+tmpJ2) &
                   & + 1.0E0_realk/8.0E0_realk*(tmpK1+tmpK2)
@@ -2251,143 +2062,200 @@ subroutine get_Cijab_doubles3(nBA,nocc,nvirt,CalphaGia,CalphaDia,taibj,dopair_oc
       ENDDO                                                                                       
    ENDDO
    call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
-end subroutine get_Cijab_doubles3
+end subroutine get_Cijab_doubles_energy
 !
 !
-subroutine get_Cijab_doubles3_energy(nBA,nocc,nvirt,CalphaV,CalphaD,EJK,taibj,dopair_occ_in)
+subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,offset,& 
+  & CalphaGkc,CalphaGka,CalphaCmn,CalphaCac,CalphaCap,CalphaCkc,taibj)
    implicit none
-   integer,intent(in)        :: nBA,nocc,nvirt
-   real(realk),intent(in)    :: taibj(nvirt,nocc,nvirt,nocc) 
-   real(realk),intent(in)    :: CalphaV(nBA,nocc,nvirt),CalphaD(nBA,nocc,nvirt)
-   real(realk),intent(inout) :: EJK
-   !local variables
-   real(realk)               :: EJ,EK
-   integer :: a,b,i,j,alpha
-   real(realk) :: tmpR,tmpG,tmpT
-   real(realk) :: tmp(nvirt,nocc,nvirt,nocc)
-   !Dopair
-   logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
-   logical :: dopair_occ(nocc,nocc)
-   if(present(dopair_occ_in)) then                                                                                               
-      dopair_occ = dopair_occ_in 
-   else
-      dopair_occ = .TRUE.                                                                                                  
-   endif 
+   integer,intent(in) :: nBA,nocc,nvirt,ncabs,noccfull,offset
 
+   real(realk),intent(in) :: CalphaGkc(nBA,noccfull,ncabs)
+   real(realk),intent(in) :: CalphaGka(nBA,noccfull,nvirt)
 
-   DO i=1,nocc !nocc
-      DO j=1,nocc !nocc
-         if(dopair_occ(I,J)) then
-            DO a=1,nvirt !nvirt 
-               DO b=1,nvirt !nvirt
-                  tmpR = 0.0E0_realk
-                  tmpG = 0.0E0_realk                                                                     
-                  DO alpha = 1,NBA 
-                     tmpR = tmpR + CalphaV(alpha,i,a)*CalphaD(alpha,j,b) + CalphaV(alpha,j,b)*CalphaD(alpha,i,a)
-                     tmpG = tmpG + CalphaV(alpha,j,a)*CalphaD(alpha,i,b) + CalphaV(alpha,i,b)*CalphaD(alpha,j,a)
-                  ENDDO
-                  tmp(a,i,b,j) = 3.0E0_realk/8.0E0_realk*tmpR + 1.0E0_realk/8.0E0_realk*tmpG          
-               ENDDO                                                                                     
-            ENDDO                                                                                      
-         endif
-      ENDDO                                                                                       
-   ENDDO
-
-   EJK = 0.0E0_realk
-   DO i=1,nocc
-      DO j=1,nocc
-         if(dopair_occ(I,J)) then
-         DO a=1,nvirt
-            DO b=1,nvirt
-               EJK = EJK + (2.0E0_realk*tmp(a,i,b,j) - tmp(a,j,b,i))*taibj(a,i,b,j)
-            ENDDO
-         ENDDO
-         endif
-      ENDDO
-   ENDDO
-
-end subroutine get_Cijab_doubles3_energy
-!
-!
-subroutine get_Cijab_doubles(nBA,nAux,nocc,nvirt,CalphaC,CalphaD,RHS)
-   implicit none
-   integer,intent(in)         :: nAux,nBA,nocc,nvirt
-   real(realk),intent(in)     :: CalphaC(nBA,nocc,nvirt)
-   real(realk),intent(in)     :: CalphaD(nBA,nocc,nvirt)
-   type(tensor),intent(inout) :: RHS
-   real(realk) :: tmpJ, tmpK
-   ! local variables
-   integer :: a,b,i,j,alpha
-   real(realk),pointer :: h(:), t2p(:,:,:,:)
-   type(tensor)::CalphaC_tensor
-   type(tensor)::CalphaD_tensor
-   integer :: split(3)
-   real(realk) :: local_normC, local_normD 
-
-   if(tensor_is_Dense(RHS)) then
-      h => tensor_get_data_ptr(RHS)
-      t2p(1:nvirt,1:nocc,1:nvirt,1:nocc) => h
-
-      DO a=1,nvirt
-         DO i=1,nocc
-            DO b=1,nvirt
-               DO j=1,nocc
-                  tmpJ = 0.0E0_realk
-                  tmpK = 0.0E0_realk
-                  DO alpha = 1,nBA
-                     tmpJ = tmpJ + CalphaC(alpha,i,a)*CalphaD(alpha,j,b) + CalphaC(alpha,j,b)*CalphaD(alpha,i,a) 
-                     tmpK = tmpK + CalphaC(alpha,j,a)*CalphaD(alpha,i,b) + CalphaC(alpha,i,b)*CalphaD(alpha,j,a)  
-                  ENDDO
-                  t2p(a,i,b,j) = t2p(a,i,b,j) + 1.25E0_realk*tmpJ - 0.25E0_realk*tmpK
-               ENDDO                                                                                                   
-            ENDDO                                                                                                      
-         ENDDO                                                                                                            
-      ENDDO
-
-   else
-      !Parallel Dist Code
-#ifdef VAR_MPI
-     ! Needed to do the splitting using tensors... Investigate...
-     split(1) = nAux/infpar%lg_nodtot
-     split(2) = tensor_get_tdim_idx(RHS,2)
-     split(3) = tensor_get_tdim_idx(RHS,1)
-
-      call tensor_ainit(CalphaC_tensor,[nAux,nocc,nvirt],tdim=split,Ttype=TT_TiledDistributedTensor)
-      call tensor_ainit(CalphaD_tensor,[nAux,nocc,nvirt],tdim=split,Ttype=TT_TiledDistributedTensor)
-
-      call lsmpi_allreduce(local_normC,infpar%lg_comm)
-      call lsmpi_allreduce(local_normD,infpar%lg_comm)
-
-      call redist_ri_to_tensor(CalphaC,CalphaC_tensor)
-      call redist_ri_to_tensor(CalphaD,CalphaD_tensor)
-
-      call tensor_contract(RHS,"RHS(a,i,b,j) += alpha*C(naux,i,a)*D(naux,j,b)",& 
-                  & CalphaC_tensor,CalphaD_tensor,alpha=1.25E0_realk,force_sync=.FALSE.)
-      call tensor_contract(RHS,"RHS(a,i,b,j) += alpha*C(naux,j,b)*D(naux,i,a)",& 
-                  & CalphaC_tensor,CalphaD_tensor,alpha=1.25E0_realk,force_sync=.FALSE.)
-       
-      call tensor_contract(RHS,"RHS(a,i,b,j) += alpha*C(naux,j,a)*D(naux,i,b)",& 
-                  & CalphaC_tensor,CalphaD_tensor,alpha=-0.25E0_realk,force_sync=.FALSE.)
-      call tensor_contract(RHS,"RHS(a,i,b,j) += alpha*C(naux,i,b)*D(naux,j,a)",& 
-                  & CalphaC_tensor,CalphaD_tensor,alpha=-0.25E0_realk,force_sync=.TRUE.)
-#endif
-
-   endif
-
-end subroutine get_Cijab_doubles
-!
-!
-subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,CalphaGic,CalphaGia,& 
-& CalphaCai,CalphaCic,taibj,dopair_occ_in)
-   implicit none
-   integer,intent(in) :: nBA,nocc,nvirt,ncabs,noccfull
-   real(realk),intent(in) :: CalphaCii(nBA,nocc,noccfull)
+   real(realk),intent(in) :: CalphaCmn(nBA,noccfull,noccfull)
    real(realk),intent(in) :: CalphaCac(nBA,nvirt,ncabs)
-   real(realk),intent(in) :: CalphaGic(nBA,nocc,ncabs)
-   real(realk),intent(in) :: CalphaGia(nBA,nocc,nvirt)
-   
-   real(realk),intent(in) :: CalphaCai(nBA,nvirt,nocc) 
-   real(realk),intent(in) :: CalphaCic(nBA,nocc,ncabs)  
+
+   real(realk),intent(in) :: CalphaCap(nBA,nvirt,noccfull) 
+   real(realk),intent(in) :: CalphaCkc(nBA,nocc,ncabs)  
+
+   real(realk) :: tmpJ, tmpK, tmpR
+   real(realk) :: tmpR3, tmpR4, EJ,EK,EJ3,EK3,EJ4,EK4
+
+   ! local variables
+   integer :: a,b,i,j,c,k,alpha,beta
+
+   real(realk) :: omegaC1(nvirt,nocc,nvirt,nocc)
+   real(realk) :: omegaC(nvirt,nocc,nvirt,nocc)
+   real(realk) :: omegaD(nvirt,nocc,nvirt,nocc)
+
+   !OmegaC
+   real(realk) :: tdr(nocc,ncabs,nocc,nvirt)
+   real(realk) :: gdr(nocc,nocc,nvirt,ncabs)
+
+   !OmegaD
+   real(realk) :: Ldr(nvirt,nocc,nocc,ncabs)
+   real(realk) :: udr(nocc,ncabs,nocc,nvirt)
+
+   real(realk),intent(inout) :: taibj(nvirt,nocc,nvirt,nocc) 
+   real(realk) :: tmp(nvirt,nocc,nvirt,nocc)
+
+   !Test matrix tilde_{r}_{jk}^{cb}
+   do j=1,nocc
+      do c=1, ncabs
+         do b=1,nvirt
+            do k=1,noccfull
+               tmpJ = 0.0E0_realk
+               tmpK = 0.0E0_realk
+               do alpha=1,nba
+                  tmpJ = tmpJ + CalphaGkc(alpha,j+offset,c)*CalphaGka(alpha,k,b)
+                  tmpK = tmpK + CalphaGkc(alpha,k,c)*CalphaGka(alpha,j+offset,b)
+               enddo
+               tdr(j,c,k,b) = 0.375E0_realk*tmpJ + 0.125E0_realk*tmpK
+            enddo
+         enddo
+      enddo
+   enddo
+  
+   print *, "done with tilde_{r}_{jk}^{cb}"
+
+   !Test matrix g_{ki}^{ac}
+   do i=1,nocc
+      do a=1,nvirt
+         do c=1,ncabs
+            do k=1,noccfull
+               tmpJ = 0.0E0_realk
+               do alpha=1,nba
+                  tmpJ = tmpJ + CalphaCmn(alpha,k,i+offset)*CalphaCac(alpha,a,c)
+               enddo
+               gdr(k,i,a,c) = tmpJ
+            enddo
+         enddo
+      enddo
+   enddo
+
+   print *, "done with g_{ki}^{ac}"
+
+   do i=1,nocc
+      do j=1,nocc
+         do a=1,nvirt
+            do b=1,nvirt
+               tmpJ = 0.0E0_realk
+               do c=1, ncabs
+                  do k=1, noccfull
+                     tmpJ = tmpJ + tdr(j,c,k,b)*gdr(k,i,a,c)
+                  enddo 
+               enddo
+               omegaC1(a,i,b,j) = tmpJ
+            enddo
+         enddo
+      enddo
+   enddo
+
+   print *, "done with omegaC1"
+
+   !Omega C
+   do i=1,nocc
+      do j=1,nocc
+         do a=1,nvirt
+            do b=1,nvirt
+               OmegaC(a,i,b,j) = -0.5_realk*omegaC1(a,i,b,j)-1.0E0_realk*omegaC1(a,j,b,i)
+            enddo
+         enddo
+      enddo
+   enddo
+
+   print *, "done with omegaC"
+
+   !Test matrix L_{ak}^{ic}
+   do a=1,nvirt
+      do i=1,nocc
+         do c=1,ncabs
+            do k=1,noccfull
+               tmpJ = 0.0E0_realk
+               tmpK = 0.0E0_realk
+               do alpha=1,nba
+                  tmpJ = tmpJ + CalphaCap(alpha,a,i+offset)*CalphaCkc(alpha,k,c)
+                  tmpK = tmpK + CalphaCac(alpha,a,c)*CalphaCmn(alpha,k,i+offset)
+               enddo
+               Ldr(a,i,k,c) = 2.0E0_realk*tmpJ - 1.0E0_realk*tmpK
+            enddo
+         enddo
+      enddo
+   enddo
+
+   print *, "done with Ldr"
+
+   !Test matrix u_{kc}^{jb}
+   do c=1, ncabs
+      do j=1,nocc
+         do b=1,nvirt
+            do k=1,noccfull
+               udr(k,c,j,b)=2.0E0_realk*tdr(k,c,j,b)-1.0E0_realk*tdr(j,c,k,b)
+            enddo
+         enddo
+      enddo
+   enddo
+
+   print *, "done with udr"
+
+   do i=1,nocc
+      do j=1,nocc
+         do a=1,nvirt
+            do b=1,nvirt
+               tmpJ = 0.0E0_realk
+               do k=1, noccfull
+                  do c=1, ncabs
+                     tmpJ = tmpJ + udr(k,c,j,b)*Ldr(a,i,k,c)
+                  enddo 
+               enddo
+               omegaD(a,i,b,j) = 0.5E0_realk*tmpJ
+            enddo
+         enddo
+      enddo
+   enddo
+
+   print *, "done with OmegaD"
+
+   do i=1,nocc
+      do j=1,nocc
+         do a=1,nvirt
+            do b=1,nvirt
+               tmp(a,i,b,j) = OmegaC(a,i,b,j)+OmegaC(b,j,a,i)+omegaD(a,i,b,j)+omegaD(b,j,a,i)
+            enddo
+         enddo
+      enddo
+   enddo
+   call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
+
+  ! do a=1, nvirt
+  !    do i=1, nocc
+  !       do b=1, nvirt 
+  !          do j=1, nocc
+  !             if(abs(tmp(a,i,b,j))>1E-10) then 
+  !                print *, "Uaibj(a,i,b,j) ", a, i, b, j, tmp(a,i,b,j)                    
+  !             endif
+  !          enddo
+  !       enddo
+  !    enddo
+  ! enddo
+
+end subroutine get_Uijab_doubles
+!
+!
+subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,& 
+  & CalphaGkc,CalphaGka,CalphaCmn,CalphaCac,CalphaCap,CalphaCkc,taibj,dopair_occ_in)
+   implicit none
+   integer,intent(in) :: nBA,nocc,nvirt,ncabs,noccfull,offset
+
+   real(realk),intent(in) :: CalphaGkc(nBA,noccfull,ncabs)
+   real(realk),intent(in) :: CalphaGka(nBA,noccfull,nvirt)
+
+   real(realk),intent(in) :: CalphaCmn(nBA,noccfull,noccfull)
+   real(realk),intent(in) :: CalphaCac(nBA,nvirt,ncabs)
+
+   real(realk),intent(in) :: CalphaCap(nBA,nvirt,noccfull) 
+   real(realk),intent(in) :: CalphaCkc(nBA,nocc,ncabs)  
 
    real(realk) :: tmpJ, tmpK, tmpR
    real(realk) :: tmpR3, tmpR4, EJ,EK,EJ3,EK3,EJ4,EK4
@@ -2399,7 +2267,6 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,C
    real(realk) :: omegaD(nvirt,nocc,nvirt,nocc)
   
    !OmegaC
-   real(realk) :: rdr(nocc,ncabs,nocc,nvirt)
    real(realk) :: tdr(nocc,ncabs,nocc,nvirt)
    real(realk) :: gdr(nocc,nocc,nvirt,ncabs)
 
@@ -2419,48 +2286,31 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,C
       dopair_occ = .TRUE.                                                                                                  
    endif 
 
-   !Test matrix {r}_{kc}^{jb}
-   do k=1,nocc
-      do c=1,ncabs
-         do j=1,nocc
-            do b=1,nvirt
-               tmpJ = 0.0E0_realk
-               tmpK = 0.0E0_realk
-               do alpha=1,nba
-                  tmpK = tmpK + CalphaGic(alpha,k,c)*CalphaGia(alpha,j,b)
-               enddo
-               rdr(k,c,j,b) = 0.625E0_realk*tmpJ + 0.125E0_realk*tmpK
-            enddo
-         enddo
-      enddo
-   enddo
-
-   !Test matrix tilde_{r}_{ik}^{cb}
-   do i=1,nocc
+   !Test matrix tilde_{r}_{jk}^{cb}
+   do j=1,nocc
       do c=1, ncabs
-         do k=1,nocc
-            do b=1,nvirt
+         do b=1,nvirt
+            do k=1,noccfull
                tmpJ = 0.0E0_realk
                tmpK = 0.0E0_realk
                do alpha=1,nba
-                  tmpJ = tmpJ + CalphaGic(alpha,i,c)*CalphaGia(alpha,k,b)
-                  tmpK = tmpK + CalphaGic(alpha,k,c)*CalphaGia(alpha,i,b)
+                  tmpJ = tmpJ + CalphaGkc(alpha,j+offset,c)*CalphaGka(alpha,k,b)
+                  tmpK = tmpK + CalphaGkc(alpha,k,c)*CalphaGka(alpha,j+offset,b)
                enddo
-               tdr(i,c,k,b) = 0.375E0_realk*tmpJ + 0.125E0_realk*tmpK
-               !print *, "i c k b tmpJ tmpK", i,c,k,b, tmpJ, tmpK         
+               tdr(j,c,k,b) = 0.375E0_realk*tmpJ + 0.125E0_realk*tmpK
             enddo
          enddo
       enddo
    enddo
 
    !Test matrix g_{ki}^{ac}
-   do k=1,nocc
       do i=1,nocc
          do a=1,nvirt
             do c=1,ncabs
+               do k=1,noccfull
                tmpJ = 0.0E0_realk
                do alpha=1,nba
-                  tmpJ = tmpJ + CalphaCii(alpha,k,i)*CalphaCac(alpha,a,c)
+                  tmpJ = tmpJ + CalphaCmn(alpha,k,i+offset)*CalphaCac(alpha,a,c)
                enddo
                gdr(k,i,a,c) = tmpJ
             enddo
@@ -2468,22 +2318,25 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,C
       enddo
    enddo
 
-   do a=1,nvirt
-      do i=1,nocc
-         do b=1,nvirt
-            do j=1,nocc
-               tmpJ = 0.0E0_realk
-               do c=1, ncabs
-                  do k=1, nocc
-                     tmpJ = tmpJ + tdr(j,c,k,b)*gdr(k,i,a,c)
-                  enddo 
+   do i=1,nocc
+      do j=1,nocc
+         if(dopair_occ(I,J)) then
+            do a=1,nvirt
+               do b=1,nvirt
+                  tmpJ = 0.0E0_realk
+                  do c=1, ncabs
+                     do k=1, noccfull
+                        tmpJ = tmpJ + tdr(j,c,k,b)*gdr(k,i,a,c)
+                     enddo 
+                  enddo
+                  omegaC1(a,i,b,j) = tmpJ
                enddo
-               omegaC1(a,i,b,j) = tmpJ
             enddo
-         enddo
+         endif
       enddo
    enddo
-
+  
+   !Omega C
    do i=1,nocc
       do j=1,nocc
          if(dopair_occ(I,J)) then    
@@ -2492,20 +2345,20 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,C
                   OmegaC(a,i,b,j) = -0.5_realk*omegaC1(a,i,b,j)-1.0E0_realk*omegaC1(a,j,b,i)
                enddo
             enddo
-          endif
-         enddo
+         endif
       enddo
+   enddo
 
    !Test matrix L_{ak}^{ic}
    do a=1,nvirt
-      do i=1, nocc
-         do k=1,nocc
-            do c=1,ncabs
+      do i=1,nocc
+         do c=1,ncabs
+            do k=1,noccfull
                tmpJ = 0.0E0_realk
                tmpK = 0.0E0_realk
                do alpha=1,nba
-                  tmpJ = tmpJ + CalphaCai(alpha,a,i)*CalphaCic(alpha,k,c)
-                  tmpK = tmpK + CalphaCac(alpha,a,c)*CalphaCii(alpha,k,i)
+                  tmpJ = tmpJ + CalphaCap(alpha,a,i+offset)*CalphaCkc(alpha,k,c)
+                  tmpK = tmpK + CalphaCac(alpha,a,c)*CalphaCmn(alpha,k,i+offset)
                enddo
                Ldr(a,i,k,c) = 2.0E0_realk*tmpJ - 1.0E0_realk*tmpK
             enddo
@@ -2514,10 +2367,10 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,C
    enddo
 
    !Test matrix u_{kc}^{jb}
-   do k=1,nocc
       do c=1, ncabs
          do j=1,nocc
             do b=1,nvirt
+               do k=1,noccfull
                udr(k,c,j,b)=2.0E0_realk*tdr(k,c,j,b)-1.0E0_realk*tdr(j,c,k,b)
             enddo
          enddo
@@ -2530,8 +2383,8 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,C
          do a=1,nvirt
             do b=1,nvirt
                tmpJ = 0.0E0_realk
-               do c=1, ncabs
-                  do k=1, nocc
+               do k=1, noccfull
+                  do c=1, ncabs
                      tmpJ = tmpJ + udr(k,c,j,b)*Ldr(a,i,k,c)
                   enddo 
                enddo
@@ -2553,189 +2406,7 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,C
          endif
       enddo
    enddo
-
    call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
-
-end subroutine get_Uijab_doubles
-!
-!
-subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,CalphaCii,CalphaCac,CalphaGic,CalphaGia,& 
-& CalphaCai,CalphaCic,taibj,EJK,t2p)
-   implicit none
-   integer,intent(in) :: nBA,nocc,nvirt,ncabs
-   real(realk),intent(in) :: CalphaCii(nBA,nocc,nocc)
-   real(realk),intent(in) :: CalphaCac(nBA,nvirt,ncabs)
-   real(realk),intent(in) :: CalphaGic(nBA,nocc,ncabs)
-   real(realk),intent(in) :: CalphaGia(nBA,nocc,nvirt)
-   
-   real(realk),intent(in) :: CalphaCai(nBA,nvirt,nocc) 
-   real(realk),intent(in) :: CalphaCic(nBA,nocc,ncabs)  
-
-   real(realk),intent(in)    :: taibj(nvirt,nocc,nvirt,nocc) 
-   real(realk),intent(inout) :: t2p(nvirt,nocc,nvirt,nocc) 
-   real(realk),intent(inout) :: EJK
-
-   real(realk) :: tmpJ, tmpK, tmpR, EJ,EK,EJ3,EK3,EJ4,EK4
-   real(realk) :: tmpR3, tmpR4
-   ! local variables
-   integer :: a,b,i,j,c,k,alpha,beta
-
-   real(realk) :: omegaC1(nvirt,nocc,nvirt,nocc)
-   real(realk) ::  omegaC(nvirt,nocc,nvirt,nocc)
-   real(realk) ::  omegaD(nvirt,nocc,nvirt,nocc)
-   real(realk) ::     tmp(nvirt,nocc,nvirt,nocc)
-
-   !OmegaC
-   real(realk) :: rdr(nocc,ncabs,nocc,nvirt)
-   real(realk) :: tdr(nocc,ncabs,nocc,nvirt)
-   real(realk) :: gdr(nocc,nocc,nvirt,ncabs)
-
-   !OmegaD
-   real(realk) :: Ldr(nvirt,nocc,nocc,ncabs)
-   real(realk) :: udr(nocc,ncabs,nocc,nvirt)
-
-   !Test matrix {r}_{kc}^{jb}
-   do k=1,nocc
-      do c=1,ncabs
-         do j=1,nocc
-            do b=1,nvirt
-               tmpJ = 0.0E0_realk
-               tmpK = 0.0E0_realk
-               do alpha=1,nba
-                  tmpK = tmpK + CalphaGic(alpha,k,c)*CalphaGia(alpha,j,b)
-               enddo
-               rdr(k,c,j,b) = 0.625E0_realk*tmpJ + 0.125E0_realk*tmpK
-            enddo
-         enddo
-      enddo
-   enddo
-
-   !Test matrix tilde_{r}_{ik}^{cb}
-   do i=1,nocc
-      do c=1, ncabs
-         do k=1,nocc
-            do b=1,nvirt
-               tmpJ = 0.0E0_realk
-               tmpK = 0.0E0_realk
-               do alpha=1,nba
-                  tmpJ = tmpJ + CalphaGic(alpha,i,c)*CalphaGia(alpha,k,b)
-                  tmpK = tmpK + CalphaGic(alpha,k,c)*CalphaGia(alpha,i,b)
-               enddo
-               tdr(i,c,k,b) = 0.375E0_realk*tmpJ + 0.125E0_realk*tmpK
-               !print *, "i c k b tmpJ tmpK", i,c,k,b, tmpJ, tmpK         
-            enddo
-         enddo
-      enddo
-   enddo
-
-   !Test matrix g_{ki}^{ac}
-   do k=1,nocc
-      do i=1,nocc
-         do a=1,nvirt
-            do c=1,ncabs
-               tmpJ = 0.0E0_realk
-               do alpha=1,nba
-                  tmpJ = tmpJ + CalphaCii(alpha,k,i)*CalphaCac(alpha,a,c)
-               enddo
-               gdr(k,i,a,c) = tmpJ
-            enddo
-         enddo
-      enddo
-   enddo
-
-   do a=1,nvirt
-      do i=1,nocc
-         do b=1,nvirt
-            do j=1,nocc
-               tmpJ = 0.0E0_realk
-               do c=1, ncabs
-                  do k=1, nocc
-                     tmpJ = tmpJ + tdr(j,c,k,b)*gdr(k,i,a,c)
-                  enddo 
-               enddo
-               omegaC1(a,i,b,j) = tmpJ
-            enddo
-         enddo
-      enddo
-   enddo
-
-   !Test matrix L_{ak}^{ic}
-   do a=1,nvirt
-      do i=1, nocc
-         do k=1,nocc
-            do c=1,ncabs
-               tmpJ = 0.0E0_realk
-               tmpK = 0.0E0_realk
-               do alpha=1,nba
-                  tmpJ = tmpJ + CalphaCai(alpha,a,i)*CalphaCic(alpha,k,c)
-                  tmpK = tmpK + CalphaCac(alpha,a,c)*CalphaCii(alpha,k,i)
-               enddo
-               Ldr(a,i,k,c) = 2.0E0_realk*tmpJ - 1.0E0_realk*tmpK
-            enddo
-         enddo
-      enddo
-   enddo
-
-   !Test matrix u_{kc}^{jb}
-   do k=1,nocc
-      do c=1, ncabs
-         do j=1,nocc
-            do b=1,nvirt
-               udr(k,c,j,b)=2.0E0_realk*tdr(k,c,j,b)-1.0E0_realk*tdr(j,c,k,b)
-            enddo
-         enddo
-      enddo
-   enddo
-
-   do a=1,nvirt
-      do i=1,nocc
-         do b=1,nvirt
-            do j=1,nocc
-               tmpJ = 0.0E0_realk
-               do c=1, ncabs
-                  do k=1, nocc
-                     tmpJ = tmpJ + udr(k,c,j,b)*Ldr(a,i,k,c)
-                  enddo 
-               enddo
-               omegaD(a,i,b,j) = 0.5E0_realk*tmpJ
-            enddo
-         enddo
-      enddo
-   enddo
-
-   do a=1,nvirt
-      do i=1,nocc
-         do b=1,nvirt
-            do j=1,nocc
-               OmegaC(a,i,b,j) = -0.5E0_realk*omegaC1(a,i,b,j)-1.0E0_realk*omegaC1(a,j,b,i)
-            enddo
-         enddo
-      enddo
-   enddo
-
-   do a=1,nvirt
-      do i=1,nocc
-         do b=1,nvirt
-            do j=1,nocc
-               tmp(a,i,b,j) = (OmegaC(a,i,b,j)+OmegaC(b,j,a,i)+omegaD(a,i,b,j)+omegaD(b,j,a,i))
-            enddo
-         enddo
-      enddo
-   enddo
-
-   call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,t2p,1)
-
-
-   EJK = 0.0E0_realk
-   do a=1,nvirt
-      do i=1,nocc
-         do b=1,nvirt
-            do j=1,nocc
-               EJK = EJK + (2.0E0_realk*tmp(a,i,b,j)-tmp(a,j,b,i))*taibj(a,i,b,j)
-            enddo
-         enddo
-      enddo
-   enddo
 end subroutine get_Uijab_doubles_energy
 !
 !
