@@ -113,8 +113,6 @@ subroutine get_f12A_fragment_energy(MyFragment, taibj, tai, case, Fragment1, Fra
 
    real(realk),pointer :: Fac(:,:) 
 
-   real(realk),pointer :: t2p(:,:,:,:) 
-
    logical, pointer :: dopair_occ(:,:)  
 
 
@@ -516,8 +514,6 @@ subroutine get_f12A_fragment_energy(MyFragment, taibj, tai, case, Fragment1, Fra
     !call mem_dealloc(CalphaGkc)
 
     !Debug
-    call mem_alloc(t2p,nvirtAOS,noccEOS,nvirtAOS,noccEOS)
-    t2p = 0.0E0_realk
 
     !==============================================================
     != Doubles Cijab term                                         =
@@ -546,21 +542,25 @@ subroutine get_f12A_fragment_energy(MyFragment, taibj, tai, case, Fragment1, Fra
     call mem_dealloc(Fac)
     !call mem_dealloc(CalphaGic)
 
-    call get_Cijab_doubles_energy(nBA,noccEOS,nvirtAOS,noccAOStot,offset,CalphaGka,CalphaDia,t2p,dopair_occ)
+    call get_Cijab_doubles_energy(nBA,noccEOS,nvirtAOS,noccAOStot,offset,CalphaGka,CalphaDia,taibj,ECijab,dopair_occ)
+    print *,"Energy For Cijab doubles: ", ECijab 
     call mem_dealloc(CalphaDia)
     !call mem_dealloc(CalphaGka)
 
     !==============================================================
     != Doubles Vijab_1a term                                      =
     !==============================================================
-    call get_Vijab_1a_doubles_energy(nBA,noccEOS,nvirtAOS,CalphaFia,t2p,dopair_occ) 
+    call get_Vijab_1a_doubles_energy(nBA,noccEOS,nvirtAOS,CalphaFia,taibj,EV1a,dopair_occ) 
+    print *,"Energy For EV1a doubles: ", EV1a
+
     call mem_dealloc(CalphaFia)
 
     !==============================================================
     != Doubles Vijab_2a term                                      =
     !==============================================================
-    call get_Vijab_2a_doubles_energy(nBA,noccEOS,nvirtAOS,nocvAOS,CalphaCap,CalphaGip,t2p,dopair_occ) 
-    
+    call get_Vijab_2a_doubles_energy(nBA,noccEOS,nvirtAOS,nocvAOS,CalphaCap,CalphaGip,taibj,EV2a,dopair_occ) 
+    print *,"Energy For EV2a doubles: ", EV2a
+
     !call mem_dealloc(CalphaCap)
     call mem_dealloc(CalphaGip)
 
@@ -568,20 +568,20 @@ subroutine get_f12A_fragment_energy(MyFragment, taibj, tai, case, Fragment1, Fra
     != Doubles Vijab_3a Vijab_4a term                             =
     !==============================================================
     call get_Vijab_3a4a_doubles_energy(nBA,noccEOS,nvirtAOS,ncabsMO,noccAOStot,offset,& 
-    & CalphaCap,CalphaCac,CalphaGmn,CalphaGic,t2p,dopair_occ) 
-
+    & CalphaCap,CalphaCac,CalphaGmn,CalphaGic,taibj,EV3a4a,dopair_occ) 
+    print *,"Energy For EV3a4a doubles: ", EV3a4a 
+    
     !call mem_dealloc(CalphaCap)
     !call mem_dealloc(CalphaCac)
     call mem_dealloc(CalphaGmn)
     call mem_dealloc(CalphaGic)
 
-    !Debug
-    ! t2p = 0.0E0_realk
     !==============================================================
     != Doubles Uijab term                                         =
     !==============================================================
     call get_Uijab_doubles_energy(nBA,noccEOS,nvirtAOS,ncabsMO,noccAOStot,offset,& 
-              & CalphaGkc,CalphaGka,CalphaCmn,CalphaCac,CalphaCap,CalphaCkc,t2p,dopair_occ)
+    & CalphaGkc,CalphaGka,CalphaCmn,CalphaCac,CalphaCap,CalphaCkc,taibj,EUijab,dopair_occ)
+    print *,"Energy For Uijab doubles: ", EUijab
 
     call mem_dealloc(CalphaGkc)
     call mem_dealloc(CalphaGka)
@@ -592,24 +592,10 @@ subroutine get_f12A_fragment_energy(MyFragment, taibj, tai, case, Fragment1, Fra
     call mem_dealloc(CalphaCap)
     call mem_dealloc(CalphaCkc)
 
-    E_VUC = 0.0E0_realk
-    do i=1, noccEOS
-       do j=1, noccEOS
-          if(dopair_occ(i,j))then
-             do a=1, nvirtAOS
-                do b=1, nvirtAOS
-                   E_VUC = E_VUC + (2.0E0_realk*t2p(a,i,b,j)-t2p(a,j,b,i))*taibj(a,i,b,j)
-                enddo
-             enddo
-          endif
-       enddo
-    enddo
-     
-    E_VUC = -1.0E0_realk*E_VUC !Magic number
+    !Magic number
+    E_VUC = -1.0E0_realk*(ECijab + EV1a + EV2a + EV3a4a + EUijab)
     print *, "Final E_VUC Energy:    ", E_VUC  
 
-    call mem_dealloc(t2p)
-    
     !==============================================================
     != MP2-F12 energy for F12A                                    =
     !==============================================================
@@ -1395,11 +1381,12 @@ subroutine get_vijab_1a_doubles(nba,nocc,nvirt,CalphaFia,taibj)
 end subroutine get_vijab_1a_doubles
 !
 !
-subroutine get_vijab_1a_doubles_energy(nba,nocc,nvirt,CalphaFia,taibj,dopair_occ_in)
+subroutine get_vijab_1a_doubles_energy(nba,nocc,nvirt,CalphaFia,taibj,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nba,nocc,nvirt
    real(realk),intent(in)    :: CalphaFia(nba,nocc,nvirt)
-   real(realk),intent(inout) :: taibj(nvirt,nocc,nvirt,nocc)
+   real(realk),intent(in)    :: taibj(nvirt,nocc,nvirt,nocc)
+   real(realk),intent(inout) :: EJK
    real(realk) :: tmpJ, tmpK
    ! local variables
    integer :: a,b,i,j,alpha
@@ -1434,7 +1421,19 @@ subroutine get_vijab_1a_doubles_energy(nba,nocc,nvirt,CalphaFia,taibj,dopair_occ
       enddo
    enddo
    !$omp end parallel do
-   call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
+
+   EJK = 0.0E0_realk
+   DO i=1,nocc
+      DO j=1,nocc
+         if(dopair_occ(I,J)) then
+         DO a=1,nvirt
+            DO b=1,nvirt
+               EJK = EJK + (2.0E0_realk*tmp(a,i,b,j) - tmp(a,j,b,i))*taibj(a,i,b,j)
+            ENDDO
+         ENDDO
+         endif
+      ENDDO
+   ENDDO
 end subroutine get_vijab_1a_doubles_energy
 !
 !
@@ -1490,12 +1489,14 @@ subroutine get_vijab_2a_doubles(nba,nocc,nvirt,nocv,CalphaCap,CalphaGip,taibj,do
 end subroutine get_vijab_2a_doubles
 !
 !
-subroutine get_vijab_2a_doubles_energy(nba,nocc,nvirt,nocv,CalphaCap,CalphaGip,taibj,dopair_occ_in)
+subroutine get_vijab_2a_doubles_energy(nba,nocc,nvirt,nocv,CalphaCap,CalphaGip,taibj,EJK,dopair_occ_in)
 implicit none
    integer,intent(in)        :: nba,nocc,nvirt,nocv
    real(realk),intent(in)    :: CalphaCap(nba,nvirt,nocv)
    real(realk),intent(in)    :: CalphaGip(nba,nocc,nocv)
-   real(realk),intent(inout) :: taibj(nvirt,nocc,nvirt,nocc)
+   real(realk),intent(in)    :: taibj(nvirt,nocc,nvirt,nocc)
+   real(realk),intent(inout) :: EJK  
+ 
    real(realk) :: tmpj, tmpk, tmpR, EJ, EK
    ! local variables
    integer :: a,b,i,j,p,q,alpha
@@ -1533,14 +1534,26 @@ implicit none
                         EK = EK + tmpK*tmpR
                      enddo
                   enddo
-                  tmp(a,i,b,j) = -1.0E0_realk*(3.0E0_realk/8.0E0_realk*EJ + 1.0E0_realk/8.0E0_realk*EK)
+                  tmp(a,i,b,j) = -1.0E0_realk*(0.375e0_realk*EJ + 0.125e0_realk*EK)
                enddo
             enddo
          endif
       enddo
    enddo
    !$omp end parallel do
-   call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
+
+   EJK = 0.0E0_realk
+   DO i=1,nocc
+      DO j=1,nocc
+         if(dopair_occ(I,J)) then
+         DO a=1,nvirt
+            DO b=1,nvirt
+               EJK = EJK + (2.0E0_realk*tmp(a,i,b,j) - tmp(a,j,b,i))*taibj(a,i,b,j)
+            ENDDO
+         ENDDO
+         endif
+      ENDDO
+   ENDDO
 end subroutine get_vijab_2a_doubles_energy
 !
 !
@@ -1594,14 +1607,15 @@ end subroutine get_vijab_3a4a_doubles
 !
 !
 subroutine get_vijab_3a4a_doubles_energy(nba,nocc,nvirt,ncabs,noccfull,offset,& 
-              & CalphaCap,CalphaCac,CalphaGmn,CalphaGic,taibj,dopair_occ_in)
+              & CalphaCap,CalphaCac,CalphaGmn,CalphaGic,taibj,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nba,nocc,nvirt,ncabs,noccfull,offset
    real(realk),intent(in)    :: CalphaCap(nba,nvirt,noccfull)
    real(realk),intent(in)    :: CalphaCac(nba,nvirt,ncabs)
    real(realk),intent(in)    :: CalphaGmn(nba,noccfull,noccfull)
    real(realk),intent(in)    :: CalphaGic(nba,nocc,ncabs)
-   real(realk),intent(inout) :: taibj(nvirt,nocc,nvirt,nocc)
+   real(realk),intent(in)    :: taibj(nvirt,nocc,nvirt,nocc)
+   real(realk),intent(inout) :: EJK
    real(realk) :: tmpj, tmpk, tmpR1,tmpR2, EJ, EK, tmpG1, tmpG2
    ! local variables
    integer :: a,b,i,j,c,m,alpha,beta
@@ -1618,7 +1632,6 @@ subroutine get_vijab_3a4a_doubles_energy(nba,nocc,nvirt,ncabs,noccfull,offset,&
    !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphaCai,calphaCac,CalphaGii,CalphaGic,tmp) 
    do i=1,nocc
       do j=1,nocc
-         if(dopair_occ(I,J)) then    
             do a=1,nvirt
                do b=1,nvirt
                   EJ = 0.0E0_realk
@@ -1642,11 +1655,23 @@ subroutine get_vijab_3a4a_doubles_energy(nba,nocc,nvirt,ncabs,noccfull,offset,&
                   tmp(a,i,b,j) = -1.E0_realk*(0.375e0_realk*EJ + 0.125e0_realk*EK) 
                enddo
             enddo
-         endif
       enddo
    enddo
    !$omp end parallel do
-   call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
+
+   EJK = 0.0E0_realk
+   DO i=1,nocc
+      DO j=1,nocc
+         if(dopair_occ(I,J)) then
+         DO a=1,nvirt
+            DO b=1,nvirt
+               EJK = EJK + (2.0E0_realk*tmp(a,i,b,j) - tmp(a,j,b,i))*taibj(a,i,b,j)
+            ENDDO
+         ENDDO
+         endif
+      ENDDO
+   ENDDO
+
 end subroutine get_vijab_3a4a_doubles_energy
 !
 !
@@ -1951,6 +1976,7 @@ subroutine get_Via3c4c_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,&
                   ENDDO
                   EJ3 = EJ3 + tmpJ*tmpR3
                   EK3 = EK3 + tmpK*tmpR3
+
                   EJ4 = EJ4 + tmpK*tmpR4
                   EK4 = EK4 + tmpJ*tmpR4
                ENDDO
@@ -2021,12 +2047,13 @@ subroutine get_Via3c4c_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,&
    end subroutine get_Cijab_doubles
 !
 !
-subroutine get_Cijab_doubles_energy(nBA,nocc,nvirt,noccfull,offset,CalphaGka,CalphaDia,taibj,dopair_occ_in)
+subroutine get_Cijab_doubles_energy(nBA,nocc,nvirt,noccfull,offset,CalphaGka,CalphaDia,taibj,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,nocc,nvirt,noccfull,offset
-   real(realk),intent(inout) :: taibj(nvirt,nocc,nvirt,nocc) 
+   real(realk),intent(in)    :: taibj(nvirt,nocc,nvirt,nocc) 
    real(realk),intent(in)    :: CalphaGka(nBA,noccfull,nvirt)
    real(realk),intent(in)    :: CalphaDia(nBA,nocc,nvirt)
+   real(realk),intent(inout) :: EJK
    !local variables
    integer :: a,b,i,j,alpha
    real(realk) :: tmpJ1,tmpJ2,tmpK1,tmpK2
@@ -2046,27 +2073,45 @@ subroutine get_Cijab_doubles_energy(nBA,nocc,nvirt,noccfull,offset,CalphaGka,Cal
                DO b=1,nvirt !nvirt
                   tmpJ1 = 0.0E0_realk
                   tmpJ2 = 0.0E0_realk                                                                     
+
                   tmpK1 = 0.0E0_realk
                   tmpK2 = 0.0E0_realk                                                                     
                   DO alpha = 1,NBA 
                      tmpJ1 = tmpJ1 + CalphaGka(alpha,i+offset,a)*CalphaDia(alpha,j,b) 
                      tmpJ2 = tmpJ2 + CalphaGka(alpha,j+offset,b)*CalphaDia(alpha,i,a)
+
                      tmpK1 = tmpK1 + CalphaGka(alpha,j+offset,a)*CalphaDia(alpha,i,b)
                      tmpK2 = tmpK2 + CalphaGka(alpha,i+offset,b)*CalphaDia(alpha,j,a)
                   ENDDO
-                  tmp(a,i,b,j) = 3.0E0_realk/8.0E0_realk*(tmpJ1+tmpJ2) &
-                  & + 1.0E0_realk/8.0E0_realk*(tmpK1+tmpK2)
+                  tmp(a,i,b,j) = 0.375E0_realk*(tmpJ1+tmpJ2)+0.125E0_realk*(tmpK1+tmpK2)
                ENDDO                                                                                     
             ENDDO                 
          endif                                                                     
       ENDDO                                                                                       
    ENDDO
-   call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
+
+   EJK = 0.0E0_realk
+   DO i=1,nocc
+      DO j=1,nocc
+         if(dopair_occ(I,J)) then
+         DO a=1,nvirt
+            DO b=1,nvirt
+               EJK = EJK + (2.0E0_realk*tmp(a,i,b,j) - tmp(a,j,b,i))*taibj(a,i,b,j)
+            ENDDO
+         ENDDO
+         endif
+      ENDDO
+   ENDDO
+
+   !call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1) end subroutine get_Cijab_doubles_energy
+!
+!
 end subroutine get_Cijab_doubles_energy
-!
-!
+
+
 subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,offset,& 
   & CalphaGkc,CalphaGka,CalphaCmn,CalphaCac,CalphaCap,CalphaCkc,taibj)
+
    implicit none
    integer,intent(in) :: nBA,nocc,nvirt,ncabs,noccfull,offset
 
@@ -2101,29 +2146,27 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,offset,&
    real(realk) :: tmp(nvirt,nocc,nvirt,nocc)
 
    !Test matrix tilde_{r}_{jk}^{cb}
-   do j=1,nocc
+   do i=1,nocc
       do c=1, ncabs
-         do b=1,nvirt
-            do k=1,noccfull
+         do k=1,noccfull
+            do b=1,nvirt
                tmpJ = 0.0E0_realk
                tmpK = 0.0E0_realk
                do alpha=1,nba
-                  tmpJ = tmpJ + CalphaGkc(alpha,j+offset,c)*CalphaGka(alpha,k,b)
-                  tmpK = tmpK + CalphaGkc(alpha,k,c)*CalphaGka(alpha,j+offset,b)
+                  tmpJ = tmpJ + CalphaGkc(alpha,i+offset,c)*CalphaGka(alpha,k,b)
+                  tmpK = tmpK + CalphaGkc(alpha,k,c)*CalphaGka(alpha,i+offset,b)
                enddo
-               tdr(j,c,k,b) = 0.375E0_realk*tmpJ + 0.125E0_realk*tmpK
+               tdr(i,c,k,b) = 0.375E0_realk*tmpJ + 0.125E0_realk*tmpK
             enddo
          enddo
       enddo
    enddo
   
-   print *, "done with tilde_{r}_{jk}^{cb}"
-
    !Test matrix g_{ki}^{ac}
-   do i=1,nocc
-      do a=1,nvirt
-         do c=1,ncabs
-            do k=1,noccfull
+   do k=1,noccfull
+      do i=1,nocc
+         do a=1,nvirt
+            do c=1,ncabs
                tmpJ = 0.0E0_realk
                do alpha=1,nba
                   tmpJ = tmpJ + CalphaCmn(alpha,k,i+offset)*CalphaCac(alpha,a,c)
@@ -2134,12 +2177,10 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,offset,&
       enddo
    enddo
 
-   print *, "done with g_{ki}^{ac}"
-
-   do i=1,nocc
-      do j=1,nocc
-         do a=1,nvirt
-            do b=1,nvirt
+   do a=1,nvirt
+      do i=1,nocc
+         do b=1,nvirt
+            do j=1,nocc
                tmpJ = 0.0E0_realk
                do c=1, ncabs
                   do k=1, noccfull
@@ -2152,8 +2193,6 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,offset,&
       enddo
    enddo
 
-   print *, "done with omegaC1"
-
    !Omega C
    do i=1,nocc
       do j=1,nocc
@@ -2164,8 +2203,6 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,offset,&
          enddo
       enddo
    enddo
-
-   print *, "done with omegaC"
 
    !Test matrix L_{ak}^{ic}
    do a=1,nvirt
@@ -2184,20 +2221,16 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,offset,&
       enddo
    enddo
 
-   print *, "done with Ldr"
-
    !Test matrix u_{kc}^{jb}
-   do c=1, ncabs
-      do j=1,nocc
-         do b=1,nvirt
-            do k=1,noccfull
+   do k=1,noccfull
+      do c=1, ncabs
+         do j=1,nocc
+            do b=1,nvirt
                udr(k,c,j,b)=2.0E0_realk*tdr(k,c,j,b)-1.0E0_realk*tdr(j,c,k,b)
             enddo
          enddo
       enddo
    enddo
-
-   print *, "done with udr"
 
    do i=1,nocc
       do j=1,nocc
@@ -2215,8 +2248,6 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,offset,&
       enddo
    enddo
 
-   print *, "done with OmegaD"
-
    do i=1,nocc
       do j=1,nocc
          do a=1,nvirt
@@ -2227,24 +2258,12 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,offset,&
       enddo
    enddo
    call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
-
-  ! do a=1, nvirt
-  !    do i=1, nocc
-  !       do b=1, nvirt 
-  !          do j=1, nocc
-  !             if(abs(tmp(a,i,b,j))>1E-10) then 
-  !                print *, "Uaibj(a,i,b,j) ", a, i, b, j, tmp(a,i,b,j)                    
-  !             endif
-  !          enddo
-  !       enddo
-  !    enddo
-  ! enddo
-
 end subroutine get_Uijab_doubles
 !
 !
 subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,& 
-  & CalphaGkc,CalphaGka,CalphaCmn,CalphaCac,CalphaCap,CalphaCkc,taibj,dopair_occ_in)
+  & CalphaGkc,CalphaGka,CalphaCmn,CalphaCac,CalphaCap,CalphaCkc,taibj,EJK,dopair_occ_in)
+
    implicit none
    integer,intent(in) :: nBA,nocc,nvirt,ncabs,noccfull,offset
 
@@ -2255,7 +2274,8 @@ subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,&
    real(realk),intent(in) :: CalphaCac(nBA,nvirt,ncabs)
 
    real(realk),intent(in) :: CalphaCap(nBA,nvirt,noccfull) 
-   real(realk),intent(in) :: CalphaCkc(nBA,nocc,ncabs)  
+   real(realk),intent(in) :: CalphaCkc(nBA,noccfull,ncabs)  
+   real(realk),intent(inout) :: EJK
 
    real(realk) :: tmpJ, tmpK, tmpR
    real(realk) :: tmpR3, tmpR4, EJ,EK,EJ3,EK3,EJ4,EK4
@@ -2267,15 +2287,15 @@ subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,&
    real(realk) :: omegaD(nvirt,nocc,nvirt,nocc)
   
    !OmegaC
-   real(realk) :: tdr(nocc,ncabs,nocc,nvirt)
-   real(realk) :: gdr(nocc,nocc,nvirt,ncabs)
+   real(realk) :: tdr(nocc,ncabs,noccfull,nvirt) !tdr(j,c,k,b)
+   real(realk) :: gdr(noccfull,nocc,nvirt,ncabs) !gdr(k,i,a,c)
 
    !OmegaD
-   real(realk) :: Ldr(nvirt,nocc,nocc,ncabs)
-   real(realk) :: udr(nocc,ncabs,nocc,nvirt)
+   real(realk) :: Ldr(nvirt,nocc,noccfull,ncabs) !Ldr(a,i,k,c)
+   real(realk) :: udr(noccfull,ncabs,nocc,nvirt) !udr(k,c,j,b)
 
-   real(realk),intent(inout) :: taibj(nvirt,nocc,nvirt,nocc) 
-   real(realk) :: tmp(nvirt,nocc,nvirt,nocc)
+   real(realk),intent(in) :: taibj(nvirt,nocc,nvirt,nocc) 
+   real(realk)            :: tmp(nvirt,nocc,nvirt,nocc)
 
    !Dopair
    logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
@@ -2287,10 +2307,11 @@ subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,&
    endif 
 
    !Test matrix tilde_{r}_{jk}^{cb}
-   do j=1,nocc
-      do c=1, ncabs
-         do b=1,nvirt
-            do k=1,noccfull
+
+   do b=1,nvirt
+      do j=1,nocc
+         do c=1, ncabs
+            do k=1,nocc
                tmpJ = 0.0E0_realk
                tmpK = 0.0E0_realk
                do alpha=1,nba
@@ -2304,10 +2325,10 @@ subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,&
    enddo
 
    !Test matrix g_{ki}^{ac}
-      do i=1,nocc
-         do a=1,nvirt
-            do c=1,ncabs
-               do k=1,noccfull
+   do c=1,ncabs
+      do a=1,nvirt
+         do i=1,nocc
+            do k=1,nocc
                tmpJ = 0.0E0_realk
                do alpha=1,nba
                   tmpJ = tmpJ + CalphaCmn(alpha,k,i+offset)*CalphaCac(alpha,a,c)
@@ -2318,42 +2339,38 @@ subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,&
       enddo
    enddo
 
-   do i=1,nocc
-      do j=1,nocc
-         if(dopair_occ(I,J)) then
+   do j=1,nocc
+      do b=1,nvirt
+         do i=1,nocc
             do a=1,nvirt
-               do b=1,nvirt
-                  tmpJ = 0.0E0_realk
-                  do c=1, ncabs
-                     do k=1, noccfull
-                        tmpJ = tmpJ + tdr(j,c,k,b)*gdr(k,i,a,c)
-                     enddo 
-                  enddo
-                  omegaC1(a,i,b,j) = tmpJ
+               tmpJ = 0.0E0_realk
+               do c=1, ncabs
+                  do k=1, nocc
+                     tmpJ = tmpJ + tdr(j,c,k,b)*gdr(k,i,a,c)
+                  enddo 
                enddo
+               omegaC1(a,i,b,j) = tmpJ
             enddo
-         endif
+         enddo
       enddo
    enddo
   
    !Omega C
-   do i=1,nocc
-      do j=1,nocc
-         if(dopair_occ(I,J)) then    
+   do j=1,nocc
+      do b=1,nvirt
+         do i=1,nocc
             do a=1,nvirt
-               do b=1,nvirt
-                  OmegaC(a,i,b,j) = -0.5_realk*omegaC1(a,i,b,j)-1.0E0_realk*omegaC1(a,j,b,i)
-               enddo
+               OmegaC(a,i,b,j) = -0.5_realk*omegaC1(a,i,b,j)-1.0E0_realk*omegaC1(a,j,b,i)
             enddo
-         endif
+         enddo
       enddo
    enddo
 
    !Test matrix L_{ak}^{ic}
-   do a=1,nvirt
-      do i=1,nocc
+   do i=1,nocc
+      do k=1,nocc
          do c=1,ncabs
-            do k=1,noccfull
+            do a=1,nvirt
                tmpJ = 0.0E0_realk
                tmpK = 0.0E0_realk
                do alpha=1,nba
@@ -2367,46 +2384,54 @@ subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,&
    enddo
 
    !Test matrix u_{kc}^{jb}
-      do c=1, ncabs
-         do j=1,nocc
-            do b=1,nvirt
-               do k=1,noccfull
-               udr(k,c,j,b)=2.0E0_realk*tdr(k,c,j,b)-1.0E0_realk*tdr(j,c,k,b)
+   do b=1,nvirt
+      do j=1,nocc
+         do c=1, ncabs
+            do k=1,nocc
+               udr(k,c,j,b) = 2.0E0_realk*tdr(k,c,j,b) - 1.0E0_realk*tdr(j,c,k,b)
             enddo
          enddo
       enddo
    enddo
 
-   do i=1,nocc
-      do j=1,nocc
-         if(dopair_occ(I,J)) then    
-         do a=1,nvirt
-            do b=1,nvirt
-               tmpJ = 0.0E0_realk
-               do k=1, noccfull
-                  do c=1, ncabs
-                     tmpJ = tmpJ + udr(k,c,j,b)*Ldr(a,i,k,c)
-                  enddo 
-               enddo
-               omegaD(a,i,b,j) = 0.5E0_realk*tmpJ
-            enddo
-         enddo
-         endif
-      enddo
-   enddo
-
-   do i=1,nocc
-      do j=1,nocc
-         if(dopair_occ(I,J)) then    
+   do j=1,nocc
+      do b=1,nvirt
+         do i=1,nocc
             do a=1,nvirt
-               do b=1,nvirt
-                  tmp(a,i,b,j) = OmegaC(a,i,b,j)+OmegaC(b,j,a,i)+omegaD(a,i,b,j)+omegaD(b,j,a,i)
+                  tmpJ = 0.0E0_realk
+                  do c=1, ncabs
+                     do k=1, nocc
+                        tmpJ = tmpJ + udr(k,c,j,b)*Ldr(a,i,k,c)
+                     enddo 
+                  enddo
+                  omegaD(a,i,b,j) = 0.5E0_realk*tmpJ
                enddo
             enddo
-         endif
       enddo
    enddo
-   call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
+
+   do j=1,nocc
+      do b=1,nvirt
+         do i=1,nocc
+            do a=1,nvirt
+               tmp(a,i,b,j) = OmegaC(a,i,b,j)+OmegaC(b,j,a,i)+omegaD(a,i,b,j)+omegaD(b,j,a,i)
+            enddo
+         enddo
+      enddo
+   enddo
+
+   EJK = 0.0E0_realk
+   DO i=1,nocc
+      DO j=1,nocc
+         if(dopair_occ(I,J)) then
+         DO a=1,nvirt
+            DO b=1,nvirt
+               EJK = EJK + (2.0E0_realk*tmp(a,i,b,j) - tmp(a,j,b,i))*taibj(a,i,b,j)
+            ENDDO
+         ENDDO
+         endif
+      ENDDO
+   ENDDO
 end subroutine get_Uijab_doubles_energy
 !
 !
