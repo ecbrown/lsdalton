@@ -603,17 +603,15 @@ contains
 
                       k_count = k_count+1
 
-!$acc enter data pcopyin(ccsd_i,ccsd_j,ccsd_k,&
-!$acc& vvvo_i,vvvo_j,vvvo_k,&
-!$acc& ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj,&
-!$acc& vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj)
-
-!$acc enter data pcopyin(pt_2(:,:,:,i),pt_2(:,:,:,j),pt_2(:,:,:,k)) if(.not. full_no_frags)
-
                       ! generate tuple(s)
                       TypeOfTuple_par_ijk: select case(tuple_type)
 
                       case(1)
+
+!$acc enter data pcopyin(ccsd_i,ccsd_k,&
+!$acc& vvvo_i,vvvo_k,&
+!$acc& ovoo_ij,ovoo_ik,ovoo_ki,&
+!$acc& vvoo_ij,vvoo_ik,vvoo_ki)
 
                          call time_start_phase(PHASE_WORK, twall = time_trip )         
                          call trip_generator_ijk_case1(i,k,nocc,nvirt,ccsd_i,ccsd_k,&
@@ -637,6 +635,8 @@ contains
 
                             call time_start_phase(PHASE_WORK, twall = time_driv )
 
+!$acc enter data pcopyin(pt_2(:,:,:,i),pt_2(:,:,:,k))
+
                             call trip_denom_ijk(i,i,k,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
 
                             call ccsdpt_driver_ijk_case1(i,k,nocc,nvirt,vvoo_ij,vvoo_ik,vvoo_ki,&
@@ -658,6 +658,11 @@ contains
 !$acc& vvoo_ij,vvoo_ik,vvoo_ki)
 
                       case(2)
+
+!$acc enter data pcopyin(ccsd_i,ccsd_j,&
+!$acc& vvvo_i,vvvo_j,&
+!$acc& ovoo_ij,ovoo_ji,ovoo_jk,&
+!$acc& vvoo_ij,vvoo_ji,vvoo_jk)
 
                          call time_start_phase(PHASE_WORK, twall = time_trip )         
                          call trip_generator_ijk_case2(i,j,nocc,nvirt,ccsd_i,ccsd_j,&
@@ -681,6 +686,8 @@ contains
 
                             call time_start_phase(PHASE_WORK, twall = time_driv )
 
+!$acc enter data pcopyin(pt_2(:,:,:,i),pt_2(:,:,:,j))
+
                             call trip_denom_ijk(i,j,j,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
             
                             call ccsdpt_driver_ijk_case2(i,j,nocc,nvirt,vvoo_ij,vvoo_ji,vvoo_jk,&
@@ -702,6 +709,11 @@ contains
 !$acc& vvoo_ij,vvoo_ji,vvoo_jk)
 
                       case(3)
+
+!$acc enter data pcopyin(ccsd_i,ccsd_j,ccsd_k,&
+!$acc& vvvo_i,vvvo_j,vvvo_k,&
+!$acc& ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj,&
+!$acc& vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj)
 
                          call time_start_phase(PHASE_WORK, twall = time_trip )         
                          call trip_generator_ijk_case3(i,j,k,nocc,nvirt,&
@@ -725,6 +737,8 @@ contains
                          else
 
                             call time_start_phase(PHASE_WORK, twall = time_driv ) 
+
+!$acc enter data pcopyin(pt_2(:,:,:,i),pt_2(:,:,:,j),pt_2(:,:,:,k))
 
                             call trip_denom_ijk(i,j,k,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
 
@@ -1166,17 +1180,15 @@ contains
 
                     end if
 
-!$acc enter data pcopyin(ccsd_i,ccsd_j,ccsd_k,&
-!$acc& vvvo_i,vvvo_j,vvvo_k,&
-!$acc& ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj,&
-!$acc& vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj)
-
-!$acc enter data pcopyin(pt_2(:,:,:,i),pt_2(:,:,:,j),pt_2(:,:,:,k)) if(.not. full_no_frags)
-
                     ! generate tuple(s)
                     TypeOfTuple_ser_ijk: select case(tuple_type)
 
                     case(1)
+
+!$acc enter data pcopyin(ccsd_i,ccsd_k,&
+!$acc& vvvo_i,vvvo_k,&
+!$acc& ovoo_ij,ovoo_ik,ovoo_ki,&
+!$acc& vvoo_ij,vvoo_ik,vvoo_ki)
 
                        call trip_generator_ijk_case1(i,k,nocc,nvirt,ccsd_i,ccsd_k,&
                                                & vvvo_i,vvvo_k,&
@@ -1193,6 +1205,8 @@ contains
                        else
 
                           call trip_denom_ijk(i,i,k,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
+
+!$acc enter data pcopyin(pt_2(:,:,:,i),pt_2(:,:,:,k))
 
                           call ccsdpt_driver_ijk_case1(i,k,nocc,nvirt,vvoo_ij,vvoo_ik,vvoo_ki,&
                                                & ovoo_ij,ovoo_ik,ovoo_ki,&
@@ -1212,6 +1226,11 @@ contains
 
                     case(2)
 
+!$acc enter data pcopyin(ccsd_i,ccsd_j,&
+!$acc& vvvo_i,vvvo_j,&
+!$acc& ovoo_ij,ovoo_ji,ovoo_jk,&
+!$acc& vvoo_ij,vvoo_ji,vvoo_jk)
+
                        call trip_generator_ijk_case2(i,j,nocc,nvirt,ccsd_i,ccsd_j,&
                                                & vvvo_i,vvvo_j,&
                                                & ovoo_ij,ovoo_ji,ovoo_jk,&
@@ -1225,6 +1244,8 @@ contains
                                                & async_id,num_ids,cublas_handle)
 
                        else
+
+!$acc enter data pcopyin(pt_2(:,:,:,i),pt_2(:,:,:,j))
 
                           call trip_denom_ijk(i,j,j,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
 
@@ -1246,6 +1267,11 @@ contains
 
                     case(3)
 
+!$acc enter data pcopyin(ccsd_i,ccsd_j,ccsd_k,&
+!$acc& vvvo_i,vvvo_j,vvvo_k,&
+!$acc& ovoo_ij,ovoo_ik,ovoo_ji,ovoo_jk,ovoo_ki,ovoo_kj,&
+!$acc& vvoo_ij,vvoo_ik,vvoo_ji,vvoo_jk,vvoo_ki,vvoo_kj)
+
                        call trip_generator_ijk_case3(i,j,k,nocc,nvirt,&
                                                & ccsd_i,ccsd_j,ccsd_k,&
                                                & vvvo_i,vvvo_j,vvvo_k,&
@@ -1260,6 +1286,8 @@ contains
                                                & async_id,num_ids,cublas_handle)
 
                        else
+
+!$acc enter data pcopyin(pt_2(:,:,:,i),pt_2(:,:,:,j),pt_2(:,:,:,k))
 
                           call trip_denom_ijk(i,j,k,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
 
@@ -1824,17 +1852,15 @@ contains
 
                       c_count = c_count+1
 
-!$acc enter data pcopyin(ccsd_a,ccsd_b,ccsd_c,&
-!$acc& ooov_a,ooov_b,ooov_c,&
-!$acc& oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
-!$acc& vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb)
-
-!$acc enter data pcopyin(pt_2(:,:,:,a),pt_2(:,:,:,b),pt_2(:,:,:,c)) if(.not. full_no_frags)
-
                       ! generate tuple(s)
                       TypeOfTuple_par_abc: select case(tuple_type)
 
                       case(1)
+
+!$acc enter data pcopyin(ccsd_a,ccsd_c,&
+!$acc& ooov_a,ooov_c,&
+!$acc& oovv_ab,oovv_ac,oovv_ca,&
+!$acc& vovv_ab,vovv_ac,vovv_ca)
 
                          call time_start_phase(PHASE_WORK, twall = time_trip )         
                          call trip_generator_abc_case1(a,c,nocc,nvirt,ccsd_a,ccsd_c,&
@@ -1856,6 +1882,8 @@ contains
                          else
 
                             call time_start_phase(PHASE_WORK, twall = time_driv )
+
+!$acc enter data pcopyin(pt_2(:,:,:,a),pt_2(:,:,:,c))
 
                             call trip_denom_abc(a,a,c,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
 
@@ -1880,6 +1908,11 @@ contains
 
                       case(2)
 
+!$acc enter data pcopyin(ccsd_a,ccsd_b,&
+!$acc& ooov_a,ooov_b,&
+!$acc& oovv_ab,oovv_ba,oovv_bc,&
+!$acc& vovv_ab,vovv_ba,vovv_bc)
+
                          call time_start_phase(PHASE_WORK, twall = time_trip )         
                          call trip_generator_abc_case2(a,b,nocc,nvirt,ccsd_a,ccsd_b,&
                                                  & ooov_a,ooov_b,vovv_ab,vovv_ba,vovv_bc,&
@@ -1900,6 +1933,8 @@ contains
                          else
 
                             call time_start_phase(PHASE_WORK, twall = time_driv )
+
+!$acc enter data pcopyin(pt_2(:,:,:,a),pt_2(:,:,:,b))
 
                             call trip_denom_abc(a,b,b,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
             
@@ -1924,6 +1959,11 @@ contains
 
                       case(3)
 
+!$acc enter data pcopyin(ccsd_a,ccsd_b,ccsd_c,&
+!$acc& ooov_a,ooov_b,ooov_c,&
+!$acc& oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
+!$acc& vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb)
+
                          call time_start_phase(PHASE_WORK, twall = time_trip )         
                          call trip_generator_abc_case3(a,b,c,nocc,nvirt,ccsd_a,ccsd_b,ccsd_c,&
                                                  & ooov_a,ooov_b,ooov_c,&
@@ -1945,6 +1985,8 @@ contains
                          else
 
                             call time_start_phase(PHASE_WORK, twall = time_driv ) 
+
+!$acc enter data pcopyin(pt_2(:,:,:,a),pt_2(:,:,:,b),pt_2(:,:,:,c))
 
                             call trip_denom_abc(a,b,c,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
 
@@ -2369,17 +2411,15 @@ contains
                              & oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
                              & ccsd_doubles,ooov,vovv,oovv,async_id,num_ids,3)
 
-!$acc enter data pcopyin(ccsd_a,ccsd_b,ccsd_c,&
-!$acc& ooov_a,ooov_b,ooov_c,&
-!$acc& oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
-!$acc& vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb)
-
-!$acc enter data pcopyin(pt_2(:,:,:,a),pt_2(:,:,:,b),pt_2(:,:,:,c)) if(.not. full_no_frags)
-
              ! generate tuple(s)
              TypeOfTuple_ser_abc: select case(tuple_type)
 
              case(1)
+
+!$acc enter data pcopyin(ccsd_a,ccsd_c,&
+!$acc& ooov_a,ooov_c,&
+!$acc& oovv_ab,oovv_ac,oovv_ca,&
+!$acc& vovv_ab,vovv_ac,vovv_ca)
 
                 call trip_generator_abc_case1(a,c,nocc,nvirt,ccsd_a,ccsd_c,&
                                         & ooov_a,ooov_c,vovv_ab,vovv_ac,vovv_ca,&
@@ -2393,6 +2433,8 @@ contains
                                          & async_id,num_ids,cublas_handle)
 
                 else
+
+!$acc enter data pcopyin(pt_2(:,:,:,a),pt_2(:,:,:,c))
 
                    call trip_denom_abc(a,a,c,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
 
@@ -2415,6 +2457,11 @@ contains
 
              case(2)
 
+!$acc enter data pcopyin(ccsd_a,ccsd_b,&
+!$acc& ooov_a,ooov_b,&
+!$acc& oovv_ab,oovv_ba,oovv_bc,&
+!$acc& vovv_ab,vovv_ba,vovv_bc)
+
                 call trip_generator_abc_case2(a,b,nocc,nvirt,ccsd_a,ccsd_b,&
                                         & ooov_a,ooov_b,vovv_ab,vovv_ba,vovv_bc,&
                                         & trip_tmp,trip_ampl,async_id,num_ids,cublas_handle)
@@ -2427,6 +2474,8 @@ contains
                                          & async_id,num_ids,cublas_handle)
 
                 else
+
+!$acc enter data pcopyin(pt_2(:,:,:,a),pt_2(:,:,:,b))
 
                    call trip_denom_abc(a,b,b,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
 
@@ -2449,6 +2498,11 @@ contains
 
              case(3)
 
+!$acc enter data pcopyin(ccsd_a,ccsd_b,ccsd_c,&
+!$acc& ooov_a,ooov_b,ooov_c,&
+!$acc& oovv_ab,oovv_ac,oovv_ba,oovv_bc,oovv_ca,oovv_cb,&
+!$acc& vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb)
+
                 call trip_generator_abc_case3(a,b,c,nocc,nvirt,ccsd_a,ccsd_b,ccsd_c,&
                                         & ooov_a,ooov_b,ooov_c,&
                                         & vovv_ab,vovv_ac,vovv_ba,vovv_bc,vovv_ca,vovv_cb,&
@@ -2462,6 +2516,8 @@ contains
                                          & async_id,num_ids,cublas_handle)
 
                 else
+
+!$acc enter data pcopyin(pt_2(:,:,:,a),pt_2(:,:,:,b),pt_2(:,:,:,c))
 
                    call trip_denom_abc(a,b,c,nocc,nvirt,eivalocc,eivalvirt,trip_ampl,async_id(4))
 
