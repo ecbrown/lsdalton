@@ -96,7 +96,7 @@ contains
          write(DECinfo%output,'(x,a)') "------------------------------------------------"
          write(DECinfo%output,'(/,x,a)') "State            X               Y               Z             Freq."
          do i=1,nexc
-            write(DECinfo%output,'(i5,6x,4f16.8)') i, rmom(i,1:3), excit(i)
+            write(DECinfo%output,'(i5,2x,4f16.8)') i, rmom(i,1:3), excit(i)
          end do
 
          ! print left transition moments
@@ -105,7 +105,7 @@ contains
          write(DECinfo%output,'(x,a)') "------------------------------------------------"
          write(DECinfo%output,'(/,x,a)') "State            X               Y               Z             Freq."
          do i=1,nexc
-            write(DECinfo%output,'(i5,6x,4f16.8)') i, lmom(i,1:3), excit(i)
+            write(DECinfo%output,'(i5,2x,4f16.8)') i, lmom(i,1:3), excit(i)
          end do
 
          ! print transition strengths
@@ -114,7 +114,7 @@ contains
          write(DECinfo%output,'(x,a)') "--------------------------------------------"
          write(DECinfo%output,'(/,x,a)') "State            X               Y               Z             Freq."
          do i=1,nexc
-            write(DECinfo%output,'(i5,6x,4f16.8)') i, strength(i,1:3), excit(i)
+            write(DECinfo%output,'(i5,2x,4f16.8)') i, strength(i,1:3), excit(i)
          end do
       end if
 
@@ -129,7 +129,7 @@ contains
             osc = osc + strength(i,j)
          end do
          osc = 2.0_realk*excit(i)*osc/3.0_realk
-         write(DECinfo%output,'(i5,6x,4f16.8)') i, osc, excit(i), excit(i)*hartree_to_eV, excit(i)*hartree_to_cm1
+         write(DECinfo%output,'(i5,2x,3f16.8,4x,f12.4)') i, osc, excit(i), excit(i)*hartree_to_eV, excit(i)*hartree_to_cm1
       end do
  
    end subroutine print_spectrum_info

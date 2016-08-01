@@ -1714,7 +1714,15 @@ subroutine dec_get_ricc2_doubles(nb,no,nv,iajb,t2,eocc,evir,Co,Cv,xv,yo,lsit)
 end subroutine dec_get_ricc2_doubles
 
 
-!> \brief  Normalize right and left excitation vector: (L1,L2)*(R1,R2) = 1
+!> \brief  Normalize right and left excitation vector such that:
+! 
+!          sum_{ai} r1[a,i] l1[a,i] + 0.5 sum_{aibj} r2[a,i,b,j] l2[a,i,b,j] = 1
+!          sum_{ai} r1[a,i] r1[a,i] + 0.5 sum_{aibj} r2[a,i,b,j] r2[a,i,b,j] = 1
+!
+!          The half factor on the doubles part is there to be consistent
+!          with the response equations in which the doubles r2 are also
+!          contracted with a factor half.
+!
 !> \author Pablo Baudin
 !> \date   Jun. 2016
 subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,Co_l,Cv_l,lsit)
