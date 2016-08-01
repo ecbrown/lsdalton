@@ -928,6 +928,7 @@ contains
 
         case('.SPECTRUM')
            DECinfo%ccresp%spectrum = .true.
+           DECinfo%CCmultipliers = .true.
 
         case('.USE_LEFT_TRANSFO')
            DECinfo%ccresp%LHTR = .true.

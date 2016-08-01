@@ -272,7 +272,7 @@ contains
     ! ---------------
     job = 0 ! only energies (ground state and evt. transitions)
     if (DECinfo%CCmultipliers) job=1 ! optimize g.s. amplitudes and multipliers
-    if (DECinfo%ccresp%spectrum) job=2 ! Get electronic spectrum
+    if (DECinfo%ccresp%spectrum) job=1 ! Get electronic spectrum
 
     if(DECinfo%FrozenCore) then
        nocc = MyMolecule%nval

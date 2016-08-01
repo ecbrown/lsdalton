@@ -684,6 +684,7 @@ contains
       write(DECinfo%output,*)
 
       ! print to standard out
+      funit = 6
       write(funit,*)
       write(funit,*)
       write(funit,*)

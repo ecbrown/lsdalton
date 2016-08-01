@@ -37,7 +37,7 @@ contains
    !> \author: Pablo Baudin
    !> \date:   Apr. 2016
    subroutine cc_response_solver_wrapper(ccmodel,nb,no,nv,fAO,Co_f,Cv_f,mylsitem, &
-         & excit,bopt1,bopt2,t1,t2,aibj,frag,mol)
+         & nexc,excit,bopt1,bopt2,t1,t2,aibj,frag,mol,start_guess_provided)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -50,6 +50,8 @@ contains
       real(realk),intent(inout) :: Co_f(nb,no),Cv_f(nb,nv)
       !> LS item structure
       type(lsitem), intent(inout) :: MyLsItem
+      !> Number of excitation energies
+      integer,intent(out) :: nexc
       !> converged excitation energies (output)
       real(realk), intent(inout), pointer :: excit(:)
       !> optimized excitation vectors in output
@@ -63,6 +65,7 @@ contains
       type(decfrag), intent(in), optional :: frag
       !> Full molecule info
       type(fullmolecule), intent(in), optional :: mol
+      logical, intent(in), optional :: start_guess_provided
 
       type(tensor) :: iajb, fock, Co_l, Cv_l
       logical :: use_t1, use_doubles, local, bg
@@ -132,8 +135,8 @@ contains
       call tensor_assoc(fock,fAO,[nb,nb],label='FortWrapperFock_rsp')
 
       ! call real solver
-      call cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,excit,bopt1=bopt1,bopt2=bopt2,&
-         & t1=t1,t2=t2,iajb=iajb,frag=frag,mol=mol)
+      call cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,nexc,excit,bopt1=bopt1,bopt2=bopt2,&
+         & t1=t1,t2=t2,iajb=iajb,frag=frag,mol=mol,start_guess_provided=start_guess_provided)
 
       call tensor_deassoc(fock)
       call tensor_free(Cv_l)
@@ -152,7 +155,7 @@ contains
    !> for CC Jacobian eigenvalue problem to get excitation energies.
    !> \author Kasper Kristensen, Pablo Baudin
    !> \date June 2015
-   subroutine cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,excit, &
+   subroutine cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,nexc,excit, &
          & bopt1,bopt2,t1,t2,iajb,frag,mol,start_guess_provided)
       implicit none
       !> coupled cluster model
@@ -166,6 +169,8 @@ contains
       type(tensor), intent(in) :: Co_l, Cv_l
       !> LS item structure
       type(lsitem), intent(inout) :: MyLsItem
+      !> Number of excitation energies
+      integer,intent(out) :: nexc
       !> converged excitation energies (output)
       real(realk), intent(inout), pointer :: excit(:)
       !> optimized excitation vectors in output
@@ -181,8 +186,6 @@ contains
       type(fullmolecule), intent(in), optional :: mol
       logical, intent(in), optional :: start_guess_provided
 
-      !> number of excitation energies required
-      integer :: nexc
       !> Initial dimension of subspace
       integer :: subdim
       !> excitation energies
