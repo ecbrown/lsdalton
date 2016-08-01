@@ -740,6 +740,8 @@ contains
         DECinfo%do_lofex = .false.
         DECinfo%use_singles=.true. 
         DECinfo%ccmodel = MODEL_CCS
+        DECinfo%ccmultipliers = .false.
+        DECinfo%ccresp%spectrum = .false.
         DECinfo%ccresp%save_vectors = .false.
         DECinfo%lofex%save_ao_vectors = .true.
 

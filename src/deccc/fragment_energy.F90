@@ -166,14 +166,14 @@ contains
     type(mp2grad),intent(inout),optional :: grad
     !> Get MP2 info on top of actual CC model:
     logical, intent(in), optional :: add_mp2_opt
-    type(tensor) :: t1, ccsdpt_t1, m1, eta
+    type(tensor) :: t1, ccsdpt_t1, tb1, eta
     !> integrals
     type(tensor) :: VOVO,VOVOocc,VOVOvirt,VOOO,VOVV,VOVOvirtTMP
     !> doubles amplitudes
     type(tensor) :: t2,u,t2occ,t2virt,t2occp,t2virtp,t2MP2,t2MP2o,t2MP2v,t2_occEOS
     !> ccsdpt arrays
     type(tensor) :: ccsdpt_t2, ccsdpt_t2occ, ccsdpt_t2virt
-    type(tensor) :: m2,m2occ,m2virt
+    type(tensor) :: tb2,tb2occ,tb2virt
     type(tensor) :: t1full, t2full, VOVOfull
      integer :: funit,ncorefull,nvalfull,nvirtfull,ierr
 
@@ -374,11 +374,11 @@ contains
        ! Here all output indices in t1,t2, and VOVO are AOS indices.
        ! calculate also MP2 density integrals
        if(DECinfo%first_order.or.DECinfo%CCmultipliers) then  
-          call fragment_ccsolver(MyFragment,t1,t2,VOVO,m1=m1,m2=m2)
+          call fragment_ccsolver(MyFragment,t1,t2,VOVO,tb1=tb1,tb2=tb2)
           !extract the indices here for later use in CCSD first order properties
           !note: the t2occp and t2virtp are the t2 without further addmixture of t1!
-          call tensor_extract_eos_indices(m2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
-             &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=m2occ,tensor_virtEOS=m2virt)
+          call tensor_extract_eos_indices(tb2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
+             &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=tb2occ,tensor_virtEOS=tb2virt)
           call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
              &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2occp,tensor_virtEOS=t2virtp)
        else
@@ -4646,8 +4646,8 @@ end subroutine AddF12CcouplingCorrection
      integer, pointer :: track_ntos(:)
      !> Logical vectors telling which orbitals to include in the fragment
      logical, pointer :: occ_list(:), vir_list(:)
-     !> CC amplitudes and integrals
-     type(tensor) :: t1, t2, vovo
+     !> CC amplitudes, integrals and gs multipliers
+     type(tensor) :: t1, t2, vovo, tb1, tb2
      !> Main LoFEx fragment
      type(decfrag) :: fragment
      logical :: full_mol
@@ -4801,7 +4801,7 @@ end subroutine AddF12CcouplingCorrection
 
         ! Solve amplitudes and eigenvalue equation for fragment
         ! -----------------------------------------------------
-        call fragment_ccsolver(fragment,t1,t2,VOVO,mol=mymolecule)
+        call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mol=mymolecule)
         if (DECinfo%ccresp%save_vectors .and. DECinfo%ccmodel/=MODEL_CCS) then
            call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
         end if
@@ -4815,10 +4815,13 @@ end subroutine AddF12CcouplingCorrection
            ! nothing to free
         case(MODEL_RICC2)
            call tensor_free(t1)
+           if (DECinfo%ccmultipliers) call tensor_free(tb1)
         case default
            call tensor_free(t1)
            call tensor_free(t2)
            call tensor_free(VOVO)
+           if (DECinfo%ccmultipliers) call tensor_free(tb1)
+           if (DECinfo%ccmultipliers) call tensor_free(tb2)
         end select
 
 
