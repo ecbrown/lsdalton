@@ -911,16 +911,10 @@ if(config%solver%do_dft.OR.config%integral%ADMM_EXCHANGE)THEN
       CAMbeta  = trim(adjustl(CAMbeta))
       CAMmu    = trim(adjustl(CAMmu))
       IF (USEXCFUN) THEN
-         !IF (config%integral%DFT%DFTfuncObject().EQ.'CAMB3LYP') THEN
-         write(Func,'(A8)') 'CAMCOMPX'
-         !ELSE
-         !  CALL LSQUIT('Todo: fix admm camcompx for camb3lyp with',-1)
-         !  !Simen fix admm for non default
-         !  write(Func,'(A28,A11,G22.16,A10,G22.16,A13,G22.16)') 'GGAKEY BECKEX=1 BECKECAMX=-1',&
-         !               & ' CAM_ALPHA=',config%integral%CAMalpha,&
-         !               & ' CAM_BETA=',config%integral%CAMbeta,&
-         !               & ' RANGESEP_MU=',config%integral%CAMmu
-         !ENDIF
+         write(Func,'(A28,A11,G22.16,A10,G22.16,A13,G22.16)') 'GGAKEY BECKEX=1 BECKECAMX=-1',&
+                      & ' CAM_ALPHA=',config%integral%CAMalpha,&
+                      & ' CAM_BETA=',config%integral%CAMbeta,&
+                      & ' RANGESEP_MU=',config%integral%CAMmu
       ELSE
          write(Func,'(A15,A18,A6,A18,A4,A18)') 'Camcompx alpha=',CAMalpha,&
            & ' beta=',CAMbeta,' mu=',CAMmu

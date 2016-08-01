@@ -6,6 +6,7 @@ MODULE rsp_util
    use precision
    USE Matrix_operations
    USE Matrix_operations_aux ! mat_mo_precond,mat_new_mo_precond,mat_new_complex_precond,..
+   use memory_handling
    private ! Cmo_final,  Cmo_final_saved, orbE_final
    public :: flushed, init_rsp_util, util_save_MOinfo, util_get_CMO,&
         & get_rsp_trials_from_MO, MO_precond, new_std_MO_precond, &
@@ -28,11 +29,12 @@ CONTAINS
     subroutine util_save_MOinfo(F,S,nocc)
       implicit none 
       type(Matrix), intent(in) :: F,S
-      integer :: i,j,ndim,nocc
+      integer :: i,j,ndim,nocc,N
       Cmo_final_saved = .true.
       ndim=F%nrow
       call mat_init(Cmo_final,ndim,ndim)
-      ALLOCATE(orbE_final(S%nrow*2))!allow for unrestricted
+      N = S%nrow*2
+      call mem_alloc(orbE_final,N)  !allow for unrestricted
       call mat_diag_f(F,S,orbE_final, Cmo_final)
 
       !fixme: uhf case needs more work?
@@ -73,12 +75,27 @@ CONTAINS
       integer, intent(in) :: nroots,nocc
       type(Matrix), intent(inout) :: bvec_ao(nroots)
       type(matrix) :: tmp_mat
-      real(realk) :: omegas(NOCC*(Cmo_final%nrow-NOCC)),x
-      integer :: i,j,a,n,Mindex((Cmo_final%nrow-NOCC)*NOCC,2),xv(2),ndim
-      real(realk), allocatable   :: iniguess_full(:,:) 
+      real(realk) :: x
+      integer :: i,j,a,n,Mindex((Cmo_final%nrow-NOCC)*NOCC,2),xv(2),ndim,nvirt,M
+      real(realk), pointer   :: iniguess_full(:,:) ,omegas(:)
+
+
+      ! The nroots lowest zero-order excitation energies are to be found as orbital
+      ! differences between the nroots highest occupied orbital energies and the
+      ! nroots lowest virtual orbital energies.
+      ! M = nroots*nroots is thus the number of orbital energy differences to check
+      ! in order to determine the nroots lowest orbital energy differences.
+      ! (But M can at most be nocc*nvirt)
+      nvirt=Cmo_final%nrow-nocc
+      M = min(nroots*nroots,nocc*nvirt)
+      call mem_alloc(omegas,M)
+      do i=1,M
+         omegas(i) = huge(1.0_realk)
+      end do
+
       IF(.NOT.Cmo_final_saved)call lsquit('Cmo_final have not been saved (util_save_MOinfo)',-1)
       ndim = Cmo_final%nrow
-      allocate(iniguess_full(ndim,ndim))
+      call mem_alloc(iniguess_full,ndim,ndim)
       IF(NROOTS.GT.(Cmo_final%nrow-NOCC)*NOCC)THEN
        Call lsquit("Error in get_rsp_trials_from_MO: (Cmo_final%nrow-NOCC)*NOCC .LT. NEXCIT",-1)
       ENDIF
@@ -86,8 +103,8 @@ CONTAINS
       n = 0
       !Find the DeltaE_ai orbital energy differences as a first guess of 
       !the size of the excitation-energies 
-      do i = 1,NOCC
-        do a = NOCC+1,ndim
+      do i = nocc,max(nocc-nroots+1,1),-1
+        do a = NOCC+1,min(ndim,nocc+nroots)
           n = n+1
           omegas(n) = orbE_final(a) - orbE_final(i)
           Mindex(n,1) = a
@@ -96,8 +113,12 @@ CONTAINS
       enddo
       !sort them such that the lowest is first
       !SONIA FIXME: use better sorting algorithm
-      do i = 1,n
-        do j = 1,n-1
+      !13/7-2016 KK: Fix - the sorting algorithm itself is unchanged, but I
+      !              have changed "n" to "M" which is MUCH smaller.
+      !              So the previous bottleneck should now effectively
+      !              have been removed.
+      do i = 1,M
+        do j = 1,M-1
           if (omegas(j) > omegas(j+1)) then
             x = omegas(j+1)
             omegas(j+1) = omegas(j)
@@ -129,7 +150,8 @@ CONTAINS
         call mat_mul(tmp_mat,Cmo_final,'n','t',1E0_realk,0E0_realk,Bvec_ao(i))
       enddo
       call mat_free(tmp_mat)
-      deallocate(iniguess_full)
+      call mem_dealloc(iniguess_full)
+      call mem_dealloc(omegas)
 
     end subroutine get_rsp_trials_from_MO
 
@@ -341,7 +363,7 @@ CONTAINS
       implicit none
       IF(.NOT.Cmo_final_saved)call lsquit('Cmo_final have not been saved (util_save_MOinfo)',-1)
       call mat_free(cmo_final)
-      deallocate(orbE_final)
+      call mem_dealloc(orbE_final)
       Cmo_final_saved = .FALSE.
     end subroutine util_free_mostuff
 !*******************
