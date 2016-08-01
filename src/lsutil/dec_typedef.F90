@@ -176,6 +176,8 @@ module dec_typedef_module
      logical :: track_roots
      !> did lofex optimization converged
      logical :: conv
+     !> force the trans. strength calc in each lofex iteration
+     logical :: force_spectrum
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -1773,25 +1775,27 @@ CONTAINS
 
     ! local CC response (lofex)
     DECinfo%do_lofex = .false.
-    DECinfo%lofex%nNTO_pairs = 0
-    DECinfo%lofex%norb = 0
-    DECinfo%lofex%nocc = 0
-    DECinfo%lofex%nvir = 0
-    DECinfo%lofex%exci = 0.0E0_realk
-    DECinfo%lofex%overlap = 0.0E0_realk
     DECinfo%lofex%thres = 7.35E-4_realk ! i.e. 0.02 eV
     DECinfo%lofex%maxit = 15
     DECinfo%lofex%navat = 10
     DECinfo%lofex%hack = .false.
     DECinfo%lofex%list = 3 ! lowdist
-    DECinfo%lofex%list_thres = 10.0_realk
-    DECinfo%lofex%list_step = 5.0_realk
     DECinfo%lofex%use_ccs = .false.
     DECinfo%lofex%plot_ntos = .true.
     DECinfo%lofex%save_ao_vectors = .false.
     DECinfo%lofex%nmacroit = 1
     DECinfo%lofex%track_roots = .true.
+    DECinfo%lofex%force_spectrum = .false.
+
+    DECinfo%lofex%list_thres = 10.0_realk
+    DECinfo%lofex%list_step = 5.0_realk
+    DECinfo%lofex%nNTO_pairs = 0
+    DECinfo%lofex%norb = 0
+    DECinfo%lofex%nocc = 0
+    DECinfo%lofex%nvir = 0
     DECinfo%lofex%conv = .false.
+    DECinfo%lofex%exci = 0.0E0_realk
+    DECinfo%lofex%overlap = 0.0E0_realk
 
 
     DECinfo%doDEC                  = .false.

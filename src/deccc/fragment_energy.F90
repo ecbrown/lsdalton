@@ -4650,7 +4650,7 @@ end subroutine AddF12CcouplingCorrection
      type(tensor) :: t1, t2, vovo, tb1, tb2
      !> Main LoFEx fragment
      type(decfrag) :: fragment
-     logical :: full_mol
+     logical :: full_mol, do_last_spectrum
      integer :: funit
      character(40) :: filename
 
@@ -4689,6 +4689,18 @@ end subroutine AddF12CcouplingCorrection
      priority_list = 0.0E0_realk
      occ_list(:) = .false.
      vir_list(:) = .false.
+
+     do_last_spectrum = .false.
+     if (DECinfo%ccresp%spectrum) then
+        if (DECinfo%lofex%force_spectrum) then
+           ! calculate transition strength in every lofex iteration
+        else
+           ! by default trans. strength are only calculated for the converged fragment
+           do_last_spectrum = .true.
+           DECinfo%ccresp%spectrum = .false.
+        end if
+     end if
+
 
 
      ! Initialized excitation orbitals space (XOS)
@@ -4865,6 +4877,43 @@ end subroutine AddF12CcouplingCorrection
 
      end do xos_opt_loop
 
+
+     ! calculated trans. strength for converged XOS
+     ! --------------------------------------------
+     if (do_last_spectrum) then
+
+        DECinfo%ccresp%spectrum = .true.
+        write(output,'(/x,a)') "LOFEX: calculate trans. strength for converged XOS"
+
+        ! Initialize fragment
+        ! -------------------
+        call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
+           & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
+         
+        ! Solve amplitudes and eigenvalue equation for fragment
+        ! -----------------------------------------------------
+        call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mol=mymolecule)
+        if (DECinfo%ccresp%save_vectors .and. DECinfo%ccmodel/=MODEL_CCS) then
+           call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
+        end if
+         
+        ! Free stuff
+        ! ----------
+        call atomic_fragment_free(fragment)
+        select case(DECinfo%ccmodel)
+        case(MODEL_CCS)
+           ! nothing to free
+        case(MODEL_RICC2)
+           call tensor_free(t1)
+           if (DECinfo%ccmultipliers) call tensor_free(tb1)
+        case default
+           call tensor_free(t1)
+           call tensor_free(t2)
+           call tensor_free(VOVO)
+           if (DECinfo%ccmultipliers) call tensor_free(tb1)
+           if (DECinfo%ccmultipliers) call tensor_free(tb2)
+        end select
+     end if
 
      ! reset list threshold to original value
      DECinfo%lofex%list_thres = save_list_thres

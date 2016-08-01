@@ -1037,6 +1037,8 @@ contains
            read(input,*) DECinfo%lofex%nmacroit
         case('.NOT_TRACK_ROOTS')
            DECinfo%lofex%track_roots = .false.
+        case('.FORCE_SPECTRUM')
+           DECinfo%lofex%force_spectrum = .true.
 
 
         case default
@@ -1754,6 +1756,7 @@ contains
     write(lupri,*) 'lofex%plot_ntos',  DECinfo%lofex%plot_ntos
     write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit
     write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%track_roots
+    write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%force_spectrum
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO
