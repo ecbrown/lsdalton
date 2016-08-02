@@ -2287,12 +2287,12 @@ subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,&
    real(realk) :: omegaD(nvirt,nocc,nvirt,nocc)
   
    !OmegaC
-   real(realk) :: tdr(nocc,ncabs,noccfull,nvirt) !tdr(j,c,k,b)
-   real(realk) :: gdr(noccfull,nocc,nvirt,ncabs) !gdr(k,i,a,c)
+   real(realk) :: tdr(nocc,ncabs,nocc,nvirt) !tdr(j,c,k,b)
+   real(realk) :: gdr(nocc,nocc,nvirt,ncabs) !gdr(k,i,a,c)
 
    !OmegaD
-   real(realk) :: Ldr(nvirt,nocc,noccfull,ncabs) !Ldr(a,i,k,c)
-   real(realk) :: udr(noccfull,ncabs,nocc,nvirt) !udr(k,c,j,b)
+   real(realk) :: Ldr(nvirt,nocc,nocc,ncabs) !Ldr(a,i,k,c)
+   real(realk) :: udr(nocc,ncabs,nocc,nvirt) !udr(k,c,j,b)
 
    real(realk),intent(in) :: taibj(nvirt,nocc,nvirt,nocc) 
    real(realk)            :: tmp(nvirt,nocc,nvirt,nocc)
@@ -2315,8 +2315,8 @@ subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,&
                tmpJ = 0.0E0_realk
                tmpK = 0.0E0_realk
                do alpha=1,nba
-                  tmpJ = tmpJ + CalphaGkc(alpha,j+offset,c)*CalphaGka(alpha,k,b)
-                  tmpK = tmpK + CalphaGkc(alpha,k,c)*CalphaGka(alpha,j+offset,b)
+                  tmpJ = tmpJ + CalphaGkc(alpha,j+offset,c)*CalphaGka(alpha,k+offset,b)
+                  tmpK = tmpK + CalphaGkc(alpha,k+offset,c)*CalphaGka(alpha,j+offset,b)
                enddo
                tdr(j,c,k,b) = 0.375E0_realk*tmpJ + 0.125E0_realk*tmpK
             enddo
@@ -2331,7 +2331,7 @@ subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,&
             do k=1,nocc
                tmpJ = 0.0E0_realk
                do alpha=1,nba
-                  tmpJ = tmpJ + CalphaCmn(alpha,k,i+offset)*CalphaCac(alpha,a,c)
+                  tmpJ = tmpJ + CalphaCmn(alpha,k+offset,i+offset)*CalphaCac(alpha,a,c)
                enddo
                gdr(k,i,a,c) = tmpJ
             enddo
@@ -2374,8 +2374,8 @@ subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,noccfull,offset,&
                tmpJ = 0.0E0_realk
                tmpK = 0.0E0_realk
                do alpha=1,nba
-                  tmpJ = tmpJ + CalphaCap(alpha,a,i+offset)*CalphaCkc(alpha,k,c)
-                  tmpK = tmpK + CalphaCac(alpha,a,c)*CalphaCmn(alpha,k,i+offset)
+                  tmpJ = tmpJ + CalphaCap(alpha,a,i+offset)*CalphaCkc(alpha,k+offset,c)
+                  tmpK = tmpK + CalphaCac(alpha,a,c)*CalphaCmn(alpha,k+offset,i+offset)
                enddo
                Ldr(a,i,k,c) = 2.0E0_realk*tmpJ - 1.0E0_realk*tmpK
             enddo
