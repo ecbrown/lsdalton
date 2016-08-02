@@ -438,7 +438,7 @@ contains
          lofex_data%excit(lofex_data%iexc) = excit(1)
          call mem_alloc(dummy,nexc)
          call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),dummy,Uo,Uv,Co,Cv, &
-            & read_file,job=1,frag=frag)
+            & read_file,job=1,frag=frag,lofex_data=lofex_data)
          call mem_dealloc(dummy)
 
          ! normalize read vector
