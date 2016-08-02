@@ -3272,7 +3272,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !free local part
 #ifdef VAR_MPI
      if(.not.local)then
-        if(scheme==4.or.scheme==3) call tensor_free(govovlocal)
+        if((scheme==4.or.scheme==3).and.(ccmodel > MODEL_CC2)) call tensor_free(govovlocal)
         govov => govovinp
      endif
 #endif
