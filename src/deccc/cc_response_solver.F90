@@ -37,7 +37,7 @@ contains
    !> \author: Pablo Baudin
    !> \date:   Apr. 2016
    subroutine cc_response_solver_wrapper(ccmodel,nb,no,nv,fAO,Co_f,Cv_f,mylsitem, &
-         & nexc,excit,bopt1,bopt2,t1,t2,aibj,frag,mol,start_guess_provided)
+         & nexc,excit,bopt1,bopt2,t1,t2,aibj,frag,mol,start_guess_provided,lofex_data)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -66,6 +66,8 @@ contains
       !> Full molecule info
       type(fullmolecule), intent(in), optional :: mol
       logical, intent(in), optional :: start_guess_provided
+      !> lofex information
+      type(lofex_item), intent(inout), optional :: lofex_data
 
       type(tensor) :: iajb, fock, Co_l, Cv_l
       logical :: use_t1, use_doubles, local, bg
@@ -136,7 +138,7 @@ contains
 
       ! call real solver
       call cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,nexc,excit,bopt1=bopt1,bopt2=bopt2,&
-         & t1=t1,t2=t2,iajb=iajb,frag=frag,mol=mol,start_guess_provided=start_guess_provided)
+         & t1=t1,t2=t2,iajb=iajb,frag=frag,mol=mol,start_guess_provided=start_guess_provided,lofex_data=lofex_data)
 
       call tensor_deassoc(fock)
       call tensor_free(Cv_l)
@@ -156,7 +158,7 @@ contains
    !> \author Kasper Kristensen, Pablo Baudin
    !> \date June 2015
    subroutine cc_response_solver(ccmodel,nb,no,nv,fock,Co_l,Cv_l,mylsitem,nexc,excit, &
-         & bopt1,bopt2,t1,t2,iajb,frag,mol,start_guess_provided)
+         & bopt1,bopt2,t1,t2,iajb,frag,mol,start_guess_provided,lofex_data)
       implicit none
       !> coupled cluster model
       integer, intent(in) :: ccmodel
@@ -185,6 +187,8 @@ contains
       !> Full molecule info
       type(fullmolecule), intent(in), optional :: mol
       logical, intent(in), optional :: start_guess_provided
+      !> lofex information
+      type(lofex_item), intent(inout), optional :: lofex_data
 
       !> Initial dimension of subspace
       integer :: subdim
@@ -372,7 +376,7 @@ contains
       ! --------------------------------------------
       if (read_guess) then
          call singles_startguess_from_files(subdim,no,nv,nb,b1(1:subdim),eival,Uo,Uv,Co,Cv, &
-            & read_file,frag=frag)
+            & read_file,frag=frag,lofex_data=lofex_data)
          singleex = read_file
       else
          ! starting guess provided in input under bopt1
@@ -396,7 +400,7 @@ contains
       end if
       ! For lofex we use last excitation as starting guess
       ! except for first iter where CCS/TDHF energy is used
-      if (DECinfo%do_lofex) eival(1) = DECinfo%lofex%exci
+      if (DECinfo%do_lofex) eival(1) = lofex_data%excit(lofex_data%iexc)
 
 
       ! LOFEX ONLY: read previous optimized excitation vectors
@@ -431,7 +435,7 @@ contains
       if (DECinfo%do_lofex) then
          ! compute overlap of optimized vector with CCS/TDHF vector for lofex
          ! and set reference excitation energy (or optimized for next iter)
-         DECinfo%lofex%exci = excit(1)
+         lofex_data%excit(lofex_data%iexc) = excit(1)
          call mem_alloc(dummy,nexc)
          call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),dummy,Uo,Uv,Co,Cv, &
             & read_file,job=1,frag=frag)
@@ -442,7 +446,7 @@ contains
          call tensor_scale(b1(1),sc)
 
          overlap = dabs(tensor_ddot(bopt1(1),b1(1)))
-         DECinfo%lofex%overlap = overlap*overlap
+         lofex_data%overlap(lofex_data%iexc) = overlap*overlap
 
          if (.not.DECinfo%lofex%track_roots) then
             ! free b1_prev
@@ -470,7 +474,7 @@ contains
 
       if (DECinfo%lofex%save_ao_vectors) then
          ! write CC vector in AO basis for LoFEx
-         call lofex_write_cc_vector_ao(bopt1(1:nexc),nexc,ccmodel,excit,nb,Co,Cv,frag,mol)
+         call lofex_write_cc_vector_ao(bopt1(1:nexc),nexc,ccmodel,excit,nb,Co,Cv,frag,mol,lofex_data)
       end if
 
 
@@ -1466,12 +1470,12 @@ contains
 
       if(M==0) then
          ! M was not set by input, set it equal to the number of requested excitation energies
-         M=DECinfo%ccresp%nexcit
+         M=k
       else
          ! M set by input, only modify it if it is too small
          if(M < k) then
             write(DECinfo%output,*) 'WARNING! Initial Jacobian subspace set to',M
-            M=DECinfo%ccresp%nexcit
+            M=k
             write(DECinfo%output,*) 'WARNING! This is smaller than the number of excitation energies',M
             write(DECinfo%output,*) 'WARNING! I overrule input and set initial Jacobian subspace to',M
          end if
@@ -1732,7 +1736,7 @@ contains
    !
    !> \author: Pablo Baudin
    !> \date:   Jan. 2016
-   subroutine singles_startguess_from_files(M,no,nv,nb,b1,eival,Uo,Uv,Co,Cv,read_file,job,frag)
+   subroutine singles_startguess_from_files(M,no,nv,nb,b1,eival,Uo,Uv,Co,Cv,read_file,job,frag,lofex_data)
 
       implicit none
 
@@ -1754,6 +1758,8 @@ contains
       integer, intent(in), optional :: job
       !> DEC/LoFEx fragment
       type(decfrag), intent(in), optional :: frag
+      !> lofex info
+      type(lofex_item), intent(in), optional :: lofex_data
 
       real(realk), pointer :: vector(:,:)
       integer :: nvector, state, ivec, dim1, dim2, nread
@@ -1766,9 +1772,9 @@ contains
 
       ! for lofex, M=1 but we need to read a number of vectors
       ! corresponding to the target state in the whole space
-      ! which is given by DECinfo%ccresp%nexcit.
+      ! which is given by lofex_data%iexc
       if (DECinfo%do_lofex) then
-         nread = DECinfo%ccresp%nexcit
+         nread = lofex_data%iexc
       else 
          nread = M
       end if
@@ -2043,7 +2049,7 @@ contains
    !> \brief:  Write singles excitation vectors to disk
    !> \author: Pablo Baudin
    !> \date:   Mar. 2016
-   subroutine lofex_write_cc_vector_ao(b1,M,ccmodel,eival,nb,Co,Cv,frag,mol)
+   subroutine lofex_write_cc_vector_ao(b1,M,ccmodel,eival,nb,Co,Cv,frag,mol,lofex_data)
 
       implicit none
 
@@ -2061,6 +2067,8 @@ contains
       type(decfrag), intent(in), optional :: frag
       !> Full molecule info
       type(fullmolecule), intent(in), optional :: mol
+      !> lofex info
+      type(lofex_item), intent(in), optional :: lofex_data
 
       real(realk), pointer :: vector(:,:), tmp(:,:)
       integer :: funit, ivec, nv, no, nbf, i1, i2, fulli1, fulli2
@@ -2088,12 +2096,14 @@ contains
             &inconsistent input with LoFEx 1",DECinfo%output)
          if (.not.present(mol)) call lsquit("cc_write_singles_vector: &
             &inconsistent input with LoFEx 2",DECinfo%output)
+         if (.not.present(lofex_data)) call lsquit("cc_write_singles_vector: &
+            &inconsistent input with LoFEx 3",DECinfo%output)
 
          nbf = mol%nbasis
 
          ! write only first vector
          write(funit) int(1,kind=long) ! number of vectors written
-         write(funit) int(DECinfo%ccresp%nexcit,kind=long) ! state correponding to vector
+         write(funit) int(lofex_data%iexc,kind=long) ! state correponsding to vector
          write(funit) eival(1) ! excitation energy corresponding to vector
          write(funit) int(nbf,kind=long) ! first dimension of vector
          write(funit) int(nbf,kind=long) ! second dimension of vector

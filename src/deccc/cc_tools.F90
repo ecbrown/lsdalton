@@ -62,7 +62,7 @@ contains
    !
    !> \author: Pablo Baudin
    !> \date:   Jun. 2016
-   subroutine print_spectrum_info(ccmodel,nexc,excit,rmom,lmom)
+   subroutine print_spectrum_info(ccmodel,nexc,excit,rmom,lmom,lofex_data)
 
       implicit none
       !> coupled cluster model
@@ -73,6 +73,8 @@ contains
       real(realk), intent(in) :: excit(nexc)
       !> right and left transition dipole moments
       real(realk), intent(in) :: rmom(nexc,3), lmom(nexc,3)
+      !> lofex information
+      type(lofex_item), intent(inout), optional :: lofex_data
 
       real(realk) :: strength(nexc,3), osc
       integer :: i, j
@@ -129,6 +131,7 @@ contains
             osc = osc + strength(i,j)
          end do
          osc = 2.0_realk*excit(i)*osc/3.0_realk
+         if (DECinfo%do_lofex) lofex_data%osc_str(lofex_data%iexc) = osc
          write(DECinfo%output,'(i5,2x,3f16.8,4x,f12.4)') i, osc, excit(i), excit(i)*hartree_to_eV, excit(i)*hartree_to_cm1
       end do
  

@@ -231,7 +231,7 @@ contains
    !
    !> \authors: Patrick Ettenhuber, Pablo Baudin
    subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
-         & vovo,lrt1,loc,t1f,t2f,tb1f,tb2f,frag,mol)
+         & vovo,lrt1,loc,t1f,t2f,tb1f,tb2f,frag,mol,lofex_data)
 
       implicit none
       
@@ -255,6 +255,8 @@ contains
       type(decfrag), intent(inout), optional :: frag
       !> Full molecule info
       type(fullmolecule), intent(in), optional :: mol
+      !> lofex information
+      type(lofex_item), intent(inout), optional :: lofex_data
 
       !> excitation energies, right and left
       real(realk), pointer :: exc(:), lexc(:)
@@ -279,7 +281,7 @@ contains
       ! ------------------------------------------------------------
       if(ccmodel == MODEL_CCS) then
          call cc_response_solver_wrapper(ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,exc,bopt1=x1f, &
-            & frag=frag,mol=mol)
+            & frag=frag,mol=mol,lofex_data=lofex_data)
          do i=1,nexc
             call tensor_free(x1f(i))
          end do
@@ -345,7 +347,7 @@ contains
          case(MODEL_CCSD, MODEL_MP2)
             ! TODO: remove x1f t1f for MP2 model and do not allocate in solver
             call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,exc, &
-               & bopt1=x1f,bopt2=x2f,t1=t1f,t2=t2f,aibj=VOVO,frag=frag,mol=mol)
+               & bopt1=x1f,bopt2=x2f,t1=t1f,t2=t2f,aibj=VOVO,frag=frag,mol=mol,lofex_data=lofex_data)
             do i=1,nexc
                call tensor_free(x1f(i))
                call tensor_free(x2f(i))
@@ -358,7 +360,7 @@ contains
             ! for trans. moments calculation we first calculate the right eigenvectors
             if (.not.DECinfo%ccresp%spectrum) DECinfo%ccresp%LHTR = .false.
             call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,exc, &
-               & bopt1=x1f,t1=t1f,frag=frag,mol=mol)
+               & bopt1=x1f,t1=t1f,frag=frag,mol=mol,lofex_data=lofex_data)
             ! for trans. moments calculation we need to keep the optimized vectors
             if (.not.DECinfo%ccresp%spectrum) then
                do i=1,nexc
@@ -393,7 +395,7 @@ contains
          ! ------------------------------
          DECinfo%ccresp%LHTR = .true.
          call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,lexc, &
-            & bopt1=lx1f,t1=t1f,frag=frag,mol=mol,start_guess_provided=.true.)
+            & bopt1=lx1f,t1=t1f,frag=frag,mol=mol,start_guess_provided=.true.,lofex_data=lofex_data)
 
          ! check difference between right and left excitation energies
          ! -----------------------------------------------------------
@@ -432,7 +434,7 @@ contains
          call get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1f,tb1f,x1f,lx1f,mb1f,exc, &
             & fock_tn,Co_tn,Cv_tn,rmom,lmom,myls)
 
-         call print_spectrum_info(DECinfo%ccmodel,nexc,exc,rmom,lmom)
+         call print_spectrum_info(DECinfo%ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)
 
 
          ! free stuff
@@ -1276,12 +1278,12 @@ end function ccsolver_justenergy
 !> Intended to be used for CC2 and CCSD (and NOT for MP2).
 !> \author Kasper Kristensen, heavily modifed by PE
 !> \date January 2012
-subroutine fragment_ccsolver(MyFragment,t1,t2,VOVO,tb1,tb2,mol)
+subroutine fragment_ccsolver(frag,t1,t2,VOVO,tb1,tb2,mol,lofex_data)
 
    implicit none
 
-   !> Fragment info (only t1 information in MyFragment may be changed here)
-   type(decfrag), intent(inout) :: MyFragment
+   !> Fragment info (only t1 information in frag may be changed here)
+   type(decfrag), intent(inout) :: frag
    !> Singles amplitudes t1(a,i)
    type(tensor),intent(inout) :: t1
    !> Doubles amplitudes t2(a,i,b,j)
@@ -1294,6 +1296,8 @@ subroutine fragment_ccsolver(MyFragment,t1,t2,VOVO,tb1,tb2,mol)
    type(tensor),intent(inout), optional :: tb2
    !> Full molecule info
    type(fullmolecule), intent(in), optional :: mol
+   !> lofex information
+   type(lofex_item), intent(inout), optional :: lofex_data
 
    !INTERNAL PARAMETERS
    type(tensor) :: mp2_amp
@@ -1302,7 +1306,7 @@ subroutine fragment_ccsolver(MyFragment,t1,t2,VOVO,tb1,tb2,mol)
    logical :: local
 
    ! Sanity check: This routine is not intended for MP2 (except for DECNP)
-   if(MyFragment%ccmodel == MODEL_MP2 .and. (.not.DECinfo%DECNP)) then
+   if(frag%ccmodel == MODEL_MP2 .and. (.not.DECinfo%DECNP)) then
       call lsquit('fragment_ccsolver cannot be used for MP2!',&
       & DECinfo%output)
    end if
@@ -1313,25 +1317,25 @@ subroutine fragment_ccsolver(MyFragment,t1,t2,VOVO,tb1,tb2,mol)
 #endif
 
 
-   ! If MyFragment%t1_stored is TRUE, then we reuse the singles amplitudes
+   ! If frag%t1_stored is TRUE, then we reuse the singles amplitudes
    ! from previous fragment calculations to describe long-range
    ! singles effects.
-   ! In this case the fragment t1 amplitudes are stored in MyFragment%t1
-   if(MyFragment%t1_stored) then
-      dims(1) = MyFragment%nvirtAOS
-      dims(2) = MyFragment%noccAOS
+   ! In this case the fragment t1 amplitudes are stored in frag%t1
+   if(frag%t1_stored) then
+      dims(1) = frag%nvirtAOS
+      dims(2) = frag%noccAOS
       call tensor_init(t1,dims)
-      call tensor_convert(MyFragment%t1,t1)
+      call tensor_convert(frag%t1,t1)
    end if
 
-   call ccsolver_job(myfragment%ccmodel,myfragment%Co,myfragment%Cv,myfragment%fock,myfragment%nbasis,myfragment%noccAOS,&
-      & myfragment%nvirtAOS,myfragment%mylsitem,DECinfo%PL,myfragment%ppfock,myfragment%qqfock,ccenergy,&
-      & VOVO,myfragment%t1_stored,local,t1,t2,tb1f=tb1,tb2f=tb2,frag=MyFragment,mol=mol)
+   call ccsolver_job(frag%ccmodel,frag%Co,frag%Cv,frag%fock,frag%nbasis,frag%noccAOS,&
+      & frag%nvirtAOS,frag%mylsitem,DECinfo%PL,frag%ppfock,frag%qqfock,ccenergy,&
+      & VOVO,frag%t1_stored,local,t1,t2,tb1f=tb1,tb2f=tb2,frag=frag,mol=mol,lofex_data=lofex_data)
 
 
    ! Save singles amplitudes in fragment structure
    if(DECinfo%SinglesPolari) then
-      call save_fragment_t1_AOSAOSamplitudes(MyFragment,t1%p%p)
+      call save_fragment_t1_AOSAOSamplitudes(frag,t1%p%p)
    end if
 
 

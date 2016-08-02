@@ -4624,7 +4624,7 @@ end subroutine AddF12CcouplingCorrection
   !         
   !> \author: Pablo Baudin
   !> \date:   Oct. 2015
-  subroutine lofex_fragment_driver(mymolecule,mylsitem,OccOrbitals,virOrbitals)
+  subroutine lofex_fragment_driver(mymolecule,mylsitem,OccOrbitals,virOrbitals,lofex_data)
 
      implicit none
 
@@ -4636,6 +4636,8 @@ end subroutine AddF12CcouplingCorrection
      type(decorbital), intent(inout) :: OccOrbitals(:)
      !> virtual orbitals in DEC format
      type(decorbital), intent(inout) :: VirOrbitals(:)
+     !> lofex information
+     type(lofex_item), intent(inout) :: lofex_data
 
      !> local variables
      real(realk) :: oldx, save_list_thres
@@ -4651,7 +4653,7 @@ end subroutine AddF12CcouplingCorrection
      !> Main LoFEx fragment
      type(decfrag) :: fragment
      logical :: full_mol, do_last_spectrum
-     integer :: funit
+     integer :: funit, iexc
      character(40) :: filename
 
 
@@ -4771,7 +4773,8 @@ end subroutine AddF12CcouplingCorrection
      !
      ! is the XOS converged ? either by including the full molecule
      ! or by investigating the excitation energy difference.
-     DECinfo%lofex%conv = .false.
+     iexc = lofex_data%iexc
+     lofex_data%conv(iexc) = .false.
      xos_opt_loop: do iter=1,DECinfo%lofex%maxit
 
 
@@ -4788,8 +4791,8 @@ end subroutine AddF12CcouplingCorrection
            ! or quit
            if (iter==3) exit xos_opt_loop
         case default
-           call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,track_ntos, &
-              & priority_list,occ_list,vir_list)
+           call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,lofex_data%norb, &
+              & track_ntos,priority_list,occ_list,vir_list)
         end select
 
 
@@ -4813,7 +4816,7 @@ end subroutine AddF12CcouplingCorrection
 
         ! Solve amplitudes and eigenvalue equation for fragment
         ! -----------------------------------------------------
-        call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mol=mymolecule)
+        call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mymolecule,lofex_data)
         if (DECinfo%ccresp%save_vectors .and. DECinfo%ccmodel/=MODEL_CCS) then
            call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
         end if
@@ -4840,38 +4843,41 @@ end subroutine AddF12CcouplingCorrection
         ! check convergence
         ! -----------------
         if (iter>1) then
-           if (abs(oldx-DECinfo%lofex%exci)< DECinfo%lofex%thres) then
+           if (abs(oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
               write(output,'(/x,a,i4)') "LOFEX: excitation energy converged in iter:",iter
-              write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
-              write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-DECinfo%lofex%exci)
-              DECinfo%lofex%conv = .true.
+              write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
+              write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
+              write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-lofex_data%excit(iexc))
+              lofex_data%conv(iexc)= .true.
               exit xos_opt_loop
            else
               write(output,'(/x,a,i4)')  "LOFEX: excitation energy NOT converged yet:",iter
-              write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
-              write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-DECinfo%lofex%exci)
-              oldx = DECinfo%lofex%exci
+              write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
+              write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
+              write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-lofex_data%excit(iexc))
+              oldx = lofex_data%excit(iexc)
            end if
         else
            write(output,'(/x,a,i4)') "LOFEX: excitation energy NOT converged yet:",iter
-           write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",DECinfo%lofex%exci
-           oldx = DECinfo%lofex%exci
+           write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
+           write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
+           oldx = lofex_data%excit(iexc)
         end if
 
         ! check if the full molecule was included
         ! ---------------------------------------
         if (full_mol) then
            write(output,'(x,a)') "LOFEX: full orbital space has been included (quiting)"
-           DECinfo%lofex%conv = .true.
+           lofex_data%conv(iexc)= .true.
            exit xos_opt_loop
         end if
 
         ! check overlap matrix with guess. If the value is to small it means
         ! the orbital space is not adapted anymore and we recalculate NTOs from
         ! the last state.
-        if (DECinfo%lofex%overlap<0.5_realk) then 
-           DECinfo%lofex%conv = .false.
-           DECinfo%lofex%norb = iter
+        if (lofex_data%overlap(iexc)<0.5_realk) then 
+           lofex_data%conv(iexc)= .false.
+           lofex_data%norb= iter
            exit xos_opt_loop
         end if
 
@@ -4880,7 +4886,7 @@ end subroutine AddF12CcouplingCorrection
 
      ! calculated trans. strength for converged XOS
      ! --------------------------------------------
-     if (do_last_spectrum) then
+     if (do_last_spectrum .and. lofex_data%conv(iexc)) then
 
         DECinfo%ccresp%spectrum = .true.
         write(output,'(/x,a)') "LOFEX: calculate trans. strength for converged XOS"

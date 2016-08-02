@@ -33,6 +33,8 @@ module lofex_tools
    ! *****************************************
    use dec_fragment_utils
 
+   public :: setup_lofex_data
+   public :: free_lofex_data
    public :: cc_response_get_tdscf_start_guess
    public :: lofex_get_starting_guess
    public :: lofex_transform_previous_roots
@@ -47,6 +49,55 @@ module lofex_tools
    private
 
 contains
+
+   !> \brief:  Set up the lofex data structure based on DECinfo
+   !> \author: Pablo Baudin
+   !> \date:   Jul. 20167
+   subroutine setup_lofex_data(lofex_data)
+      implicit none
+      type(lofex_item), intent(inout) :: lofex_data
+      integer :: n,i
+
+      lofex_data%nNTO_pairs = 0
+      lofex_data%norb = 1
+      lofex_data%nocc = 0
+      lofex_data%nvir = 0
+
+      n = DECinfo%ccresp%nexcit
+      lofex_data%nexc = n ! total number of excited states to consider
+      lofex_data%iexc = 1 ! index of current state
+      call mem_alloc(lofex_data%conv,n) ! convergence status of all states
+      call mem_alloc(lofex_data%excit,n) ! excitation energy for all states at target level
+      call mem_alloc(lofex_data%exc_guess,n) ! excitation energy for all states at start guess level
+      call mem_alloc(lofex_data%osc_str,n) ! oscillator strength for all states
+      call mem_alloc(lofex_data%overlap,n) ! overlap with start guess for all states
+      do i=1,n
+         lofex_data%conv(i) = .false.
+         lofex_data%excit(i) = 0.0_realk
+         lofex_data%exc_guess(i) = 0.0_realk
+         lofex_data%osc_str(i) = 0.0_realk
+         lofex_data%overlap(i) = 0.0_realk
+      end do
+
+   end subroutine setup_lofex_data
+
+
+   !> \brief:  Free memory in lofex data structure
+   !> \author: Pablo Baudin
+   !> \date:   Jul. 20167
+   subroutine free_lofex_data(lofex_data)
+      implicit none
+      type(lofex_item), intent(inout) :: lofex_data
+      integer :: n,i
+
+      call mem_dealloc(lofex_data%conv) 
+      call mem_dealloc(lofex_data%excit) 
+      call mem_dealloc(lofex_data%exc_guess) 
+      call mem_dealloc(lofex_data%osc_str) 
+      call mem_dealloc(lofex_data%overlap) 
+
+   end subroutine free_lofex_data
+
 
    !> \brief:  Read TDSCF excitation vectors from disk in AO basis,
    !           transform to MO basis and put on disk for starting guess.
@@ -244,7 +295,7 @@ contains
    !
    !> \author: Pablo Baudin
    !> \date:   Apr. 2016
-   subroutine lofex_get_starting_guess(nb,no,nv,D,S,C,ix,use_ccs,iter)
+   subroutine lofex_get_starting_guess(nb,no,nv,D,S,C,use_ccs,iter,lofex_data)
 
       implicit none
 
@@ -252,16 +303,15 @@ contains
       integer, intent(in) :: nb,no,nv
       !> AO density, overlap, and MO coefficient matrices
       type(matrix), intent(in) :: D, S, C
-      !> transition of interest
-      integer, intent(in) :: ix
       !> using CCS or TDSCF info
       logical, intent(in) :: use_ccs 
       !> counter for lofex macro iterations
       integer, intent(in) :: iter
+      !> lofex info
+      type(lofex_item), intent(inout) :: lofex_data
 
       type(matrix) :: vector
-      real(realk) :: energy
-      integer :: job, funit
+      integer :: job, funit, ix
       character(40) :: filename
 
       ! define which vector should be read
@@ -278,9 +328,10 @@ contains
          job=3 ! read cc correlated vector
          filename = "cc_rsp_eigenvecs_ao.restart"
       end if
+      ix = lofex_data%iexc
 
       call mat_init(vector,nv,no) 
-      call lofex_get_MO_excitation_vector(nb,no,nv,D,S,C,ix,job,vector,energy)
+      call lofex_get_MO_excitation_vector(nb,no,nv,D,S,C,ix,job,vector,lofex_data%exc_guess(ix))
 
       ! write MO vector to disk
       ! -----------------------
@@ -290,14 +341,11 @@ contains
       rewind(funit)
       write(funit) int(1,kind=long) ! only write one vector
       write(funit) int(ix,kind=long) ! State corresponding to vector
-      write(funit) energy ! excitation energy 
+      write(funit) lofex_data%exc_guess(ix) ! excitation energy 
       call mat_write_to_disk(funit,vector)
       call lsclose(funit,'KEEP')
 
       call mat_free(vector)
-
-      ! Set first guess for lofex excitation energy
-      DECinfo%lofex%exci=energy
 
    end subroutine lofex_get_starting_guess
 
@@ -638,53 +686,16 @@ contains
    !> \brief: final print of lofex information
    !> \author: Pablo Baudin
    !> \date: Feb. 2016
-   subroutine lofex_final_print(exc,ove,nexc,use_ccs,conv)
+   subroutine lofex_final_print(lofex_data,use_ccs,funit)
       implicit none
-      integer, intent(in) :: nexc
-      real(realk), intent(in) :: exc(nexc,2), ove(nexc)
-      logical, intent(in) :: use_ccs, conv(nexc)
-      integer :: n, funit
+      type(lofex_item), intent(in) :: lofex_data
+      logical, intent(in) :: use_ccs
+      integer, intent(in) :: funit
+
+      real(realk) :: exc
+      integer :: i
 
       ! print to LSDALTON.OUT
-      write(DECinfo%output,*)
-      write(DECinfo%output,*)
-      write(DECinfo%output,*)
-      write(DECinfo%output,*)"                 $$\                $$$$$$$$\ $$$$$$$$\           "
-      write(DECinfo%output,*)"                 $$ |               $$  _____|$$  _____|          "
-      write(DECinfo%output,*)"                 $$ |      $$$$$$\  $$ |      $$ |      $$\   $$\ "
-      write(DECinfo%output,*)"                 $$ |     $$  __$$\ $$$$$\    $$$$$\    \$$\ $$  |"
-      write(DECinfo%output,*)"                 $$ |     $$ /  $$ |$$  __|   $$  __|    \$$$$  / "
-      write(DECinfo%output,*)"                 $$ |     $$ |  $$ |$$ |      $$ |       $$  $$<  "
-      write(DECinfo%output,*)"                 $$$$$$$$\\$$$$$$  |$$ |      $$$$$$$$\ $$  /\$$\ "
-      write(DECinfo%output,*)"                 \________|\______/ \__|      \________|\__/  \__|"
-      write(DECinfo%output,*)
-      write(DECinfo%output,*)
-      write(DECinfo%output,*)
-      write(DECinfo%output,'(6x,a)')   '******************************************************************************'
-      if (use_ccs) then
-         write(DECinfo%output,'(6x,a)')   '*                           CCS excitation energies                          *'
-      else
-         write(DECinfo%output,'(6x,a)')   '*                           TDHF excitation energies                         *'
-      end if
-      write(DECinfo%output,'(6x,a)')   '******************************************************************************'
-      write(DECinfo%output,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1'
-      do n=1,nexc
-         write(DECinfo%output,'(8x,i7,4X,3g15.7)') n,exc(n,1),exc(n,1)*hartree_to_eV,exc(n,1)*hartree_to_cm1
-      end do
-      write(DECinfo%output,'(//6x,a)') '******************************************************************************'
-      write(DECinfo%output,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'LoFEx  excitation energies','*'
-      write(DECinfo%output,'(6x,a)') '******************************************************************************'
-      write(DECinfo%output,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1       Overlap w. guess   '
-      do n=1,nexc
-         if (.not.conv(n)) cycle
-         write(DECinfo%output,'(8x,i7,4X,4g15.7)') n,exc(n,2),exc(n,2)*hartree_to_eV,exc(n,2)*hartree_to_cm1,ove(n)
-      end do
-      write(DECinfo%output,*)
-      write(DECinfo%output,*)
-      write(DECinfo%output,*)
-
-      ! print to standard out
-      funit = 6
       write(funit,*)
       write(funit,*)
       write(funit,*)
@@ -707,16 +718,26 @@ contains
       end if
       write(funit,'(6x,a)')   '******************************************************************************'
       write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1'
-      do n=1,nexc
-         write(funit,'(8x,i7,4X,3g15.7)') n,exc(n,1),exc(n,1)*hartree_to_eV,exc(n,1)*hartree_to_cm1
+      do i=1,lofex_data%nexc
+         exc = lofex_data%exc_guess(i)
+         write(funit,'(8x,i7,4X,3g15.7)') i, exc, exc*hartree_to_eV, exc*hartree_to_cm1
       end do
       write(funit,'(//6x,a)') '******************************************************************************'
       write(funit,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'LoFEx  excitation energies','*'
       write(funit,'(6x,a)') '******************************************************************************'
-      write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1       Overlap w. guess   '
-      do n=1,nexc
-         if (.not.conv(n)) cycle
-         write(funit,'(8x,i7,4X,4g15.7)') n,exc(n,2),exc(n,2)*hartree_to_eV,exc(n,2)*hartree_to_cm1,ove(n)
+      if (DECinfo%ccresp%spectrum) then 
+         write(funit,'(/,6x,a)') '      Exci.    Hartree           eV       Overlap w. guess   Osc. Strength   '
+      else
+         write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1       Overlap w. guess   '
+      end if
+      do i=1,lofex_data%nexc
+         if (.not.lofex_data%conv(i)) cycle
+         exc = lofex_data%excit(i)
+         if (DECinfo%ccresp%spectrum) then 
+            write(funit,'(8x,i7,4X,4g15.7)') i, exc, exc*hartree_to_eV, lofex_data%overlap(i), lofex_data%osc_str(i)
+         else
+            write(funit,'(8x,i7,4X,4g15.7)') i, exc, exc*hartree_to_eV, exc*hartree_to_cm1, lofex_data%overlap(i)
+         end if
       end do
       write(funit,*)
       write(funit,*)
@@ -797,13 +818,15 @@ contains
    !> \brief:  Get XOS for specific iteration and initialize fragment
    !> \author: Pablo Baudin
    !> \date:   Feb. 2016
-   subroutine lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,track_ntos, &
+   subroutine lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,lofex_factor,track_ntos, &
          & priority_list,occ_list,vir_list)
 
       implicit none
 
       !> dimenssions
       integer, intent(in) :: nato, nfco, nocc, nvir, norb
+      !> factor used to defined norb in XOS
+      integer, intent(in) :: lofex_factor
       !> tracking list of orbitals
       integer, intent(in) :: track_ntos(norb)
       !> priority list of orbitals
@@ -819,7 +842,7 @@ contains
       ! --------------------
       output = DECinfo%output
       nincl = 0
-      add = ceiling(real(norb*DECinfo%lofex%navat*DECinfo%lofex%norb)/nato)
+      add = ceiling(real(norb*DECinfo%lofex%navat*lofex_factor)/nato)
       norb_in_xos = count(occ_list) + count(vir_list) + add
       if (DECinfo%lofex%list==4) then
 

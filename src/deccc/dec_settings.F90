@@ -1315,7 +1315,6 @@ contains
       end if
 
       if (.not.DECinfo%lofex%track_roots) DECinfo%lofex%save_ao_vectors = .true.
-
     end if LoFEx
 
 

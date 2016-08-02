@@ -140,25 +140,13 @@ module dec_typedef_module
   end type ccresponse
 
   type lofextype
-     !> Current excitation energy
-     real(realk) :: exci
-     !> Overlap of optimized excitation vector with guess
-     real(realk) :: overlap
      !> self-consistent frequency threshold
      real(realk) :: thres
      !> Maximum number of iteration in fragment optimization
      integer :: maxit
-     !> Number of natural transition orbitals
-     integer :: nNTO_pairs
      !> Number of orbitals added to the MOS in each iteration 
      !  correponds to  navat * (nocc + nvirt) / natoms
      integer :: navat
-     !> Number of orbital to add in fragment (norb = nocc + nvir)
-     integer :: norb
-     integer :: nocc
-     integer :: nvir
-     !> HACK to go to full molecules
-     logical :: hack
      !> Kind of priority list to be used for inclusion of orbitals
      integer :: list
      !> parameters to select orbitals to put in the MOS
@@ -168,16 +156,14 @@ module dec_typedef_module
      logical :: use_ccs
      !> Plot NTOs generated
      logical :: plot_ntos
-     !> write optimized singles excitation vector in AO basis
-     logical :: save_ao_vectors
      !> number of macroiteration in lofex
      integer :: nmacroit
      !> should we track the roots in the Davidson subspace based on starting guess
      logical :: track_roots
-     !> did lofex optimization converged
-     logical :: conv
      !> force the trans. strength calc in each lofex iteration
      logical :: force_spectrum
+     !> Save singles excitation vectors in AO basis
+     logical :: save_ao_vectors
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -1694,6 +1680,20 @@ module dec_typedef_module
 !     integer,pointer :: CabsbasisList(:)
   end type AOspeclistItem
 
+  type lofex_item
+     integer :: nNTO_pairs
+     integer :: norb
+     integer :: nocc
+     integer :: nvir
+     integer :: nexc
+     integer :: iexc
+     logical, pointer :: conv(:)
+     real(realk), pointer :: excit(:)
+     real(realk), pointer :: exc_guess(:)
+     real(realk), pointer :: osc_str(:)
+     real(realk), pointer :: overlap(:)
+  end type lofex_item
+
 !MODIFY FOR NEW MODEL (add FRAGMODEL to public list)
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&
@@ -1716,7 +1716,7 @@ public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & mp2_batch_construction,mypointer,&
      & joblist,traceback,int_batch,batchTOorb,MObatchInfo,DecAObatchinfo,&
      & SPgridbox,DECinfo,PNOSpaceInfo,pno_query_info,&
-     & dec_set_default_config,dec_set_model_names
+     & dec_set_default_config,dec_set_model_names, lofex_item
 private
 
 CONTAINS
@@ -1778,25 +1778,15 @@ CONTAINS
     DECinfo%lofex%thres = 7.35E-4_realk ! i.e. 0.02 eV
     DECinfo%lofex%maxit = 15
     DECinfo%lofex%navat = 10
-    DECinfo%lofex%hack = .false.
     DECinfo%lofex%list = 3 ! lowdist
+    DECinfo%lofex%list_thres = 10.0_realk
+    DECinfo%lofex%list_step = 5.0_realk
     DECinfo%lofex%use_ccs = .false.
     DECinfo%lofex%plot_ntos = .true.
-    DECinfo%lofex%save_ao_vectors = .false.
     DECinfo%lofex%nmacroit = 1
     DECinfo%lofex%track_roots = .true.
     DECinfo%lofex%force_spectrum = .false.
-
-    DECinfo%lofex%list_thres = 10.0_realk
-    DECinfo%lofex%list_step = 5.0_realk
-    DECinfo%lofex%nNTO_pairs = 0
-    DECinfo%lofex%norb = 0
-    DECinfo%lofex%nocc = 0
-    DECinfo%lofex%nvir = 0
-    DECinfo%lofex%conv = .false.
-    DECinfo%lofex%exci = 0.0E0_realk
-    DECinfo%lofex%overlap = 0.0E0_realk
-
+    DECinfo%lofex%save_ao_vectors = .false.
 
     DECinfo%doDEC                  = .false.
 
