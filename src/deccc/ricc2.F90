@@ -1760,8 +1760,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
    real(realk), pointer :: interQ(:), w1(:)
    integer(kind=long) :: w1size, w2size
 
-   integer :: i, aa, ii, iexc
-   integer :: bd, bdim, bsta, ibat, nbat, bmax
+   integer :: aa, ii, iexc, bd, bdim, bsta, ibat, nbat, bmax
    logical :: bg, local
    real(realk) :: facr, facl, nrm1, nrm2, nrm3, nrm4
 
@@ -1809,9 +1808,9 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
    ! get T1-transformed quantities
    ! -----------------------------
    call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
-   do i=1,nexc
-      call ccsolver_trafo_basis(Uo,Uv,r1(i),.true.)
-      call ccsolver_trafo_basis(Uo,Uv,l1(i),.true.)
+   do iexc=1,nexc
+      call ccsolver_trafo_basis(Uo,Uv,r1(iexc),.true.)
+      call ccsolver_trafo_basis(Uo,Uv,l1(iexc),.true.)
    end do
    call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_normal')
    call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_normal')
@@ -1867,9 +1866,9 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
       call mem_alloc(r2,w2size,"ricc2 normal r2")
       call mem_alloc(l2,w2size,"ricc2 normal l2")
       call mem_alloc(w1,w1size,"ricc2 normal w1")
-      w1 = 0.0_realk
-      r2 = 0.0_realk
-      l2 = 0.0_realk
+      nrm2 = 0.0_realk
+      nrm4 = 0.0_realk
+
       nbat=(no-1)/bdim + 1 ! number of batches
       bd = bdim ! batch dimension
       bsta = 1  ! starting index in full space
@@ -1887,26 +1886,30 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
          call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=l2, &
             & excit=excit(iexc),b1=l1tmp,fov=tfov,Bov=Bov,Bbar1_ov=Bbar1_ov,Bbar2_ov=Bbar2_ov)
 
-         ! normalize excitation vectors
-         ! ----------------------------
          ! The half factor on the doubles part is there to be consistent
          ! with the response equations in which the doubles R2 are also
          ! contracted with a factor half
-         nrm1 = ddot(nv*no,r1tmp,1,l1tmp,1) 
-         nrm3 = ddot(nv*no,r1tmp,1,r1tmp,1)
-         nrm2 = 0.5_realk*ddot(nv*no*nv*no,r2,1,l2,1)
-         nrm4 = 0.5_realk*ddot(nv*no*nv*no,r2,1,r2,1)
+         nrm2 = nrm2 + 0.5_realk*ddot(nv*bd*nv*no,r2,1,l2,1)
+         nrm4 = nrm4 + 0.5_realk*ddot(nv*bd*nv*no,r2,1,r2,1)
 
-         ! scaling for right vectors to satisfy:  R^T R = 1
-         facr = 1.0_realk/( dsqrt(nrm3 + nrm4) ) 
-         call tensor_scale(r1(iexc), facr)
-         r2 = facr*r2
-
-         facl = 1.0_realk/( facr*(nrm1 + nrm2) )
-         call tensor_scale(l1(iexc), facl)
-         l2 = facl*l2
+         bsta = bsta + bd ! starting index for next iteration
 
       end do BatchI
+
+
+      ! normalize excitation vectors
+      ! ----------------------------
+      nrm1 = ddot(nv*no,r1tmp,1,l1tmp,1) 
+      nrm3 = ddot(nv*no,r1tmp,1,r1tmp,1)
+      ! scaling for right vectors to satisfy:  R^T R = 1
+      facr = 1.0_realk/( dsqrt(nrm3 + nrm4) ) 
+      call tensor_scale(r1(iexc), facr)
+      r2 = facr*r2
+
+      facl = 1.0_realk/( facr*(nrm1 + nrm2) )
+      call tensor_scale(l1(iexc), facl)
+      l2 = facl*l2
+
 
       ! deallocate transformed integrals
       ! --------------------------------
@@ -1923,9 +1926,9 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
    ! transform quantities back to the local basis
    ! --------------------------------------------
    call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
-   do i=1,nexc
-      call ccsolver_trafo_basis(Uo,Uv,r1(i),.false.)
-      call ccsolver_trafo_basis(Uo,Uv,l1(i),.false.)
+   do iexc=1,nexc
+      call ccsolver_trafo_basis(Uo,Uv,r1(iexc),.false.)
+      call ccsolver_trafo_basis(Uo,Uv,l1(iexc),.false.)
    end do
 
    ! free everything
@@ -2054,7 +2057,7 @@ subroutine get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo,right)
 
    ! Batch over basis set index beta
    ! -------------------------------
-   batch_beta: do ibat = 1,nbat  
+   batch_beta: do ibat=1,nbat  
       bdim = batchdim(ibat)                  ! Dimension of beta batch
       bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
       bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
@@ -2251,7 +2254,7 @@ subroutine get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,ls
 
    ! Batch over basis set index beta
    ! -------------------------------
-   batch_beta: do ibat = 1,nbat  
+   batch_beta: do ibat=1,nbat  
       bdim = batchdim(ibat)                  ! Dimension of beta batch
       bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
       bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
@@ -2437,7 +2440,7 @@ subroutine get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,lsi
 
    ! Batch over basis set index beta
    ! -------------------------------
-   batch_beta: do ibat = 1,nbat  
+   batch_beta: do ibat=1,nbat  
       bdim = batchdim(ibat)                  ! Dimension of beta batch
       bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
       bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
@@ -3439,7 +3442,7 @@ subroutine get_J_and_G_contributions(nx,nb,no,nv,yo,Cv,xv,Boo,interQ,Yinter,vect
 
    ! Batch over basis set index beta
    ! -------------------------------
-   batch_beta: do ibat = 1,nbat  
+   batch_beta: do ibat=1,nbat  
       bdim = batchdim(ibat)                  ! Dimension of beta batch
       bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
       bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
@@ -3583,7 +3586,7 @@ subroutine get_G_term_RHS_mult(nx,nb,no,nv,Cv,xv,Yinter,vector,lsit,factor)
 
    ! Batch over basis set index beta
    ! -------------------------------
-   batch_beta: do ibat = 1,nbat  
+   batch_beta: do ibat=1,nbat  
       bdim = batchdim(ibat)                  ! Dimension of beta batch
       bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
       bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
