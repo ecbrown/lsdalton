@@ -3979,6 +3979,7 @@ subroutine get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,bmax,job)
       print *, "   Max. batch dimension   = ",bdim
       print *, "   Tot. number of batches = ",(bmax-1)/bdim + 1 ! number of batches
       print *, "   Tot. Memory required   = ",mem," GB"
+      print *, "   Job type               = ",job
    end if
 
 end subroutine get_ricc2_doubles_batch_dim
@@ -3994,6 +3995,8 @@ end subroutine get_ricc2_doubles_batch_dim
 !           job = 6: generation of doubles from ricc2_normalize_excitation_vectors
 !                    also used in get_ricc2_xi_density_matrix (occupied loop)
 !           job = 7: generation of doubles from get_ricc2_xi_density_matrix (virtual loop)
+!           job = 8: generation of doubles from get_ricc2_eta_density_matrix (occupied loop)
+!           job = 9: generation of doubles from get_ricc2_eta_density_matrix (virtual loop)
 !
 !> Author:  Pablo Baudin
 !> Date:    Jul. 2016
@@ -4053,6 +4056,16 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
       w1size = bdim*no*no*nv
       w2size = max(bdim*no*no*nv, nx*bdim*no)
       imem = w1size + 3*w2size
+   case(8)
+      ! generation of doubles from get_ricc2_eta_density_matrix (occupied loop)
+      w1size = nv*bdim*no*nv
+      w2size = max(nv*bdim*no*nv, nx*bdim*nv)
+      imem = w1size + 3*w2size
+   case(9)
+      ! generation of doubles from get_ricc2_eta_density_matrix (virtual loop)
+      w1size = bdim*no*no*nv
+      w2size = max(bdim*no*no*nv, nx*bdim*no)
+      imem = w1size + 4*w2size
    case default
       call lsquit("get_ricc2_mem: unknow job ID",DECinfo%output)
    end select
@@ -4384,7 +4397,8 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
    real(realk), pointer :: tfov(:,:), interQ(:)
    real(realk), pointer :: w1(:), w2(:), w3(:), r2(:), t2(:), tb2(:)
 
-   integer :: nx, i, a, pos
+   integer(kind=long) :: w1size, w2size
+   integer :: nx, i, a, pos1, pos2, pos3
    integer :: bdim, nbat, bd, bsta, ibat
 
    nx = lsit%input%molecule%nbastAUX
@@ -4417,9 +4431,6 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
    call mem_alloc(tb1tmp,no,nv,'RI-CC2-dens-eta: b1tmp')
    call mem_alloc(tfov,no,nv,'RI-CC2-dens-eta tfov')
    call mem_alloc(interQ,nx,'RI-CC2-dens-eta: interQ')
-   call mem_alloc(w1,max(nv*no*nv*no,nx*no*no),'RI-CC2-dens-eta: w1')
-   call mem_alloc(w2,nv*no*nv*no,'RI-CC2-dens-eta: w2')
-   call mem_alloc(w3,no*no,'RI-CC2-dens-eta: w3')
 
    ! tb1tmp[i,a] <= tbar1[a,i] (reordering)
    call array_reorder_2d(1.0_realk,tbar1%p%p,nv,no,[2,1],0.0_realk,tb1tmp)
@@ -4429,13 +4440,16 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
    call mem_dealloc(interQ)
    call mem_dealloc(t1tmp)
     
-   call mem_alloc(r2,nv*no*nv*no,'RI-CC2-dens-eta: r2')
-   call mem_alloc(t2,nv*no*nv*no,'RI-CC2-dens-eta: t2')
-   call mem_alloc(tb2,max(nv*no*nv*no,nx*nv*no),'RI-CC2-dens-eta: tb2')
+   ! get optimal batch size
+   call mem_alloc(w2,nv*no,'RI-CC2-dens-eta: w2')
+   call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,8)
+   call mem_alloc(w1,w1size,'RI-CC2-dens-eta: w1')
+   call mem_alloc(r2,w2size,'RI-CC2-dens-eta: r2')
+   call mem_alloc(t2,w2size,'RI-CC2-dens-eta: t2')
+   call mem_alloc(tb2,w2size,'RI-CC2-dens-eta: tb2')
 
    ! Batch over occupied index I
    ! ===========================
-   bdim = no
    nbat=(no-1)/bdim + 1 ! number of batches
    bd = bdim ! batch dimension
    bsta = 1  ! starting index in full space
@@ -4460,44 +4474,93 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
 
       ! get density matrix
       ! ------------------
-      call array_reorder_4d(1.0_realk,r2,nv,no,nv,no,[2,1,3,4],0.0_realk,w1)
-      call array_reorder_4d(1.0_realk,tb2,nv,no,nv,no,[2,1,3,4],0.0_realk,w2)
-      !
-      ! dens[i,j] = - w1[i;a,b,k] w2[j;a,b,k]^T
-      call dgemm('n','t',no,no,nv*nv*no,-1.0_realk,w1,no,w2,no,1.0_realk,dens,nm)
-      !
-      call array_reorder_4d(1.0_realk,t2,nv,no,nv,no,[2,1,3,4],0.0_realk,w1)
-      !
-      ! w3[i,j] = - w1[i;a,b,k] w2[j;a,b,k]^T
-      call dgemm('n','t',no,no,nv*nv*no,-1.0_realk,w1,no,w2,no,0.0_realk,w3,no)
-      ! 
-      ! dens[i,a] = w3[i,j] r1[a,j]^T
-      call dgemm('n','t',no,nv,no,1.0_realk,w3,no,r1%p%p,nv,1.0_realk,dens(1,no+1),nm)
-
-      ! dens[a,b] = tb2[a;i,c,j] r2[b;i,c,j]^T
-      call dgemm('n','t',nv,nv,no*nv*no,1.0_realk,tb2,nv,r2,nv,1.0_realk,dens(no+1,no+1),nm)
+      ! dens[a,b] = tb2[a;I,c,j] r2[b;I,c,j]^T
+      call dgemm('n','t',nv,nv,bd*nv*no,1.0_realk,tb2,nv,r2,nv,1.0_realk,dens(no+1,no+1),nm)
 
       ! get 2C-E for r2
-      call dcopy(nv*no*nv*no,r2,1,w1,1)
-      call array_reorder_4d(-1.0_realk,r2,nv,no,nv,no,[3,2,1,4],2.0_realk,w1)
+      call dcopy(nv*bd*nv*no,r2,1,w1,1)
+      call array_reorder_4d(-1.0_realk,r2,nv,bd,nv,no,[3,2,1,4],2.0_realk,w1)
       !
-      ! w2[a,i] = w1[a,i;c,k] tbar1[c,k]
-      call dgemv('n',nv*no,nv*no,1.0_realk,w1,nv*no,tbar1%p%p,1,0.0_realk,w2,1)
+      ! w2[a,I] = w1[a,I;c,k] tbar1[c,k]
+      call dgemv('n',nv*bd,nv*no,1.0_realk,w1,nv*bd,tbar1%p%p,1,0.0_realk,w2,1)
       !
-      do i=1,no
+      ! dens[I,a] <= w2[a,I] (reordering) + 2 r1[a,I] (reordering)
+      do i=1,bd
          do a=1,nv
-            pos = a + (i-1)*nv
-            dens(i,no+a) = dens(i,no+a) + w2(pos) + 2.0_realk*r1%p%p(pos)
+            pos1 = bsta + i - 1
+            pos2 = a + (i-1)*nv
+            pos3 = a + (pos1-1)*nv
+            dens(pos1,no+a) = dens(pos1,no+a) + w2(pos2) + 2.0_realk*r1%p%p(pos3)
          end do
       end do
       !
-      ! w1[b,a] = tb2[b;k,c,j] t2[a;k,c,j]^T
-      call dgemm('n','t',nv,nv,no*nv*no,1.0_realk,tb2,nv,t2,nv,0.0_realk,w1,nv)
+      ! w1[b,a] = tb2[b;K,c,j] t2[a;K,c,j]^T
+      call dgemm('n','t',nv,nv,bd*nv*no,1.0_realk,tb2,nv,t2,nv,0.0_realk,w1,nv)
       !
       ! dens[i,a] -= r1[b,i] w1[b,a] 
       call dgemm('t','n',no,nv,nv,-1.0_realk,r1%p%p,nv,w1,nv,1.0_realk,dens(1,no+1),nm)
 
+      bsta = bsta + bd ! starting index for next iteration
    end do BatchI
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(r2)
+   call mem_dealloc(t2)
+   call mem_dealloc(tb2)
+
+
+   call mem_alloc(w3,no*no,'RI-CC2-dens-eta: w3')
+   ! get optimal batch size
+   call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,nv,9)
+   call mem_alloc(w1,w1size,'RI-CC2-dens-eta: w1 2')
+   call mem_alloc(w2,w2size,'RI-CC2-dens-eta: w2')
+   call mem_alloc(r2,w2size,'RI-CC2-dens-eta: r2 2')
+   call mem_alloc(t2,w2size,'RI-CC2-dens-eta: t2 2')
+   call mem_alloc(tb2,w2size,'RI-CC2-dens-eta: tb2 2')
+
+   ! Batch over occupied index A
+   ! ===========================
+   nbat=(nv-1)/bdim + 1 ! number of batches
+   bd = bdim ! batch dimension
+   bsta = 1  ! starting index in full space
+   BatchA: do ibat=1,nbat
+
+      if (ibat==nbat) bd = nv - bdim*(nbat-1) ! dimenstion of last batch
+
+      ! get ground state doubles multipliers
+      ! ------------------------------------
+      call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=7,w1=w1,w2=tb2, &
+         & b1=tb1tmp,fov=tfov,Bov=Bov,Bbar1_ov=Bbar1_ov,Bbar2_ov=Bbar2_ov)
+
+      ! get right doubles vector
+      ! ------------------------
+      call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
+         & excit=excit,Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
+
+      ! get ground states doubles amplitudes
+      ! ------------------------------------
+      call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=1,w1=w1,w2=t2, &
+         & Bvo=Bvo,twocme=.false.)
+
+      ! get density matrix
+      ! ------------------
+      call array_reorder_4d(1.0_realk,r2,bd,no,nv,no,[2,1,3,4],0.0_realk,w1)
+      call array_reorder_4d(1.0_realk,tb2,bd,no,nv,no,[2,1,3,4],0.0_realk,w2)
+      !
+      ! dens[i,j] += - w1[i;A,b,k] w2[j;A,b,k]^T
+      call dgemm('n','t',no,no,bd*nv*no,-1.0_realk,w1,no,w2,no,1.0_realk,dens,nm)
+      !
+      call array_reorder_4d(1.0_realk,t2,bd,no,nv,no,[2,1,3,4],0.0_realk,w1)
+      !
+      ! w3[i,j] = - w1[i;A,b,k] w2[j;A,b,k]^T
+      call dgemm('n','t',no,no,bd*nv*no,-1.0_realk,w1,no,w2,no,0.0_realk,w3,no)
+      ! 
+      ! dens[i,a] += w3[i,j] r1[a,j]^T
+      call dgemm('n','t',no,nv,no,1.0_realk,w3,no,r1%p%p,nv,1.0_realk,dens(1,no+1),nm)
+
+      bsta = bsta + bd ! starting index for next iteration
+   end do BatchA
+
 
    ! last parts of density matrix
    ! ----------------------------
