@@ -332,6 +332,7 @@ contains
 
       call mat_init(vector,nv,no) 
       call lofex_get_MO_excitation_vector(nb,no,nv,D,S,C,ix,job,vector,lofex_data%exc_guess(ix))
+      lofex_data%excit(ix) = lofex_data%exc_guess(ix)
 
       ! write MO vector to disk
       ! -----------------------
