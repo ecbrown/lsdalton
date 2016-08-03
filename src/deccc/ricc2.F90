@@ -3347,9 +3347,9 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
                ! Correlation energy (very expensive)
                ! -----------------------------------
                if (job==2) then
-                  pos1 = a + (i-1)*nv + (j-1)*bd*nv + (b-1)*bd*nv*no
-                  ec1 = ec1 + (2.0_realk*t1(i+bsta-1,a)*t1(j,b) - t1(i+bsta-1,b)*t1(j,a))*w3(pos1)
-                  ec2 = ec2 + w2(kk)*w3(pos1)
+                  pos2 = a + (i-1)*nv + (j-1)*bd*nv + (b-1)*bd*nv*no
+                  ec1 = ec1 + (2.0_realk*t1(pos1,a)*t1(j,b) - t1(pos1,b)*t1(j,a))*w3(pos2)
+                  ec2 = ec2 + w2(kk)*w3(pos2)
                end if
 
             end do
@@ -3365,6 +3365,205 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
    end if
 
 end subroutine get_batched_doubles_vectors
+
+
+!> \brief  General routine for the calculation of RI-CC2 doubles vectors in batches.
+!          See get_Yinter_and_I_contribution routine for a job ID description.
+!
+!> \author Pablo Baudin
+!> \date   May 2016
+subroutine get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, &
+      & ecorr,excit,t1,b1,fov,Bvo,Bbar1_vo,Bbar2_vo,Bov,Bbar1_ov,Bbar2_ov,twocme)
+
+   implicit none
+
+   !> orbital dimentions
+   integer, intent(in) :: nx, nb, no, nv, bd, bsta
+   !> orbital energies
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   !> Job ID, which type of doubles to compute
+   integer, intent(in) :: job
+   !> working array for integrals
+   real(realk), intent(inout) :: w1(:) 
+   !> working array, return doubles amplitudes
+   real(realk), intent(inout) :: w2(:)
+
+   !> correlation energy
+   real(realk), intent(inout), optional :: ecorr
+   !> guess excitation energy
+   real(realk), intent(in), optional :: excit
+   !> singles amplitudes (ground state)
+   real(realk), intent(in), optional :: t1(no,nv)
+   !> singles amplitudes (transition) or multipliers
+   real(realk), intent(in), optional :: b1(no,nv)
+   !> transformed fock-like matrix
+   real(realk), intent(in), optional :: fov(no,nv)
+   !> 3-center MO integrals vir-occ
+   real(realk), intent(in), optional, target :: Bvo(nx,nv,no)
+   real(realk), intent(in), optional, target :: Bbar1_vo(nx,nv,no)
+   real(realk), intent(in), optional, target :: Bbar2_vo(nx,nv,no)
+   !> 3-center MO integrals occ-vir
+   real(realk), intent(in), optional :: Bov(nx,no,nv)
+   real(realk), intent(in), optional :: Bbar1_ov(nx,no,nv)
+   real(realk), intent(in), optional :: Bbar2_ov(nx,no,nv)
+   !> calculate 2*coulomb - exchange contributions
+   logical, intent(in), optional :: twocme
+
+   !> local variables
+   !  ---------------
+   real(realk), pointer :: w3(:), temp(:,:,:)
+   real(realk) :: exc, ec1, ec2, div, extra
+   integer :: i,j,a,b,ii,jj,kk, p
+   integer :: nbat, ibat, pos1, pos2
+   integer :: funit
+   logical :: master, do_twocme
+
+   ec1 = 0.0_realk
+   ec2 = 0.0_realk
+   exc = 0.0_realk
+   if (present(excit)) exc = excit
+
+
+   ! Calculate batch of 2 electron integrals depending on job ID
+   ! -----------------------------------------------------------
+   select case (job)
+   case(1,2,3)
+      ! Get T1-transformed integral g_aibj = sum_Q B^Q_ai B^Q_bj
+      temp => Bvo(:,bsta:bsta+bd-1,:)
+      call array_reorder_3d(1.0_realk,temp,nx,bd,no,[1,3,2],0.0_realk,w2)
+      ! w1[i,A;b,j] <= Bvo[Q;A,i]^T Bvo[Q;b,j]
+      call dgemm('t','n',bd*no,nv*no,nx,1.0_realk,w2,nx,Bvo,nx,0.0_realk,w1,bd*no)
+      nullify(temp)
+
+   case(4)
+      ! Calculate B1-transformed integrals for B2 vector (right-transfo)
+      ! w1[i,A;b,j]
+      temp => Bbar1_vo(:,bsta:bsta+bd-1,:)
+      call array_reorder_3d(1.0_realk,temp,nx,bd,no,[1,3,2],0.0_realk,w2)
+      call dgemm('t','n',bd*no,nv*no,nx,1.0_realk,w2,nx,Bvo,nx,0.0_realk,w1,bd*no)
+      nullify(temp)
+      temp => Bbar2_vo(:,bsta:bsta+bd-1,:)
+      call array_reorder_3d(1.0_realk,temp,nx,bd,no,[1,3,2],0.0_realk,w2)
+      call dgemm('t','n',bd*no,nv*no,nx,1.0_realk,w2,nx,Bvo,nx,1.0_realk,w1,bd*no)
+      nullify(temp)
+
+      temp => Bvo(:,bsta:bsta+bd-1,:)
+      call array_reorder_3d(1.0_realk,temp,nx,bd,no,[1,3,2],0.0_realk,w2)
+      call dgemm('t','n',bd*no,nv*no,nx,1.0_realk,w2,nx,Bbar1_vo,nx,1.0_realk,w1,bd*no)
+      call dgemm('t','n',bd*no,nv*no,nx,1.0_realk,w2,nx,Bbar2_vo,nx,1.0_realk,w1,bd*no)
+      nullify(temp)
+
+   case(5)
+      ! Calculate B1-transformed integrals for B2 vector (left-transfo)
+      ! w1[i,A;j,b]
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bbar1_ov(1,1,bsta),nx,Bov,nx,0.0_realk,w1,no*bd)
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bbar2_ov(1,1,bsta),nx,Bov,nx,1.0_realk,w1,no*bd)
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bov(1,1,bsta),nx,Bbar1_ov,nx,1.0_realk,w1,no*bd)
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bov(1,1,bsta),nx,Bbar2_ov,nx,1.0_realk,w1,no*bd)
+
+   case(6)
+      ! Get integral g_iajb = sum_Q B^Q_ia B^Q_jb for ground state multipliers
+      ! the factor two in front of the eta tensor is absorbed here
+      ! w1[i,A;j,b] <= Bov[Q;i,A]^T Bov[Q;j,b]
+      call dgemm('t','n',no*bd,no*nv,nx,2.0_realk,Bov(1,1,bsta),nx,Bov,nx,0.0_realk,w1,no*bd)
+
+   case(7)
+      ! Calculate full tbar2, this is a combination of case 5 and 6
+      !
+      ! Calculate B1-transformed integrals for B2 vector (left-transfo)
+      ! w1[i,A;j,b]
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bbar1_ov(1,1,bsta),nx,Bov,nx,0.0_realk,w1,no*bd)
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bbar2_ov(1,1,bsta),nx,Bov,nx,1.0_realk,w1,no*bd)
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bov(1,1,bsta),nx,Bbar1_ov,nx,1.0_realk,w1,no*bd)
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bov(1,1,bsta),nx,Bbar2_ov,nx,1.0_realk,w1,no*bd)
+
+      call dgemm('t','n',no*bd,no*nv,nx,2.0_realk,Bov(1,1,bsta),nx,Bov,nx,1.0_realk,w1,no*bd)
+
+   case default
+      call lsquit("get_batched_vir_doubles_vectors: unkown job input",DECinfo%output)
+   end select
+
+   ! get non-T1 transformed integrals if correlation energy is required
+   if (job==2) then
+      call mem_alloc(w3,int(bd*nv*no*nv,kind=long),"RICC2 doubles w3")
+      ! w3[i,A;j,b] <= Bov[Q;i,A]^T Bov[Q;j,b]
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bov(1,1,bsta),nx,Bov,nx,0.0_realk,w3,no*bd)
+   end if
+
+   ! calculate 2*coulomb - exchange contribution by default
+   do_twocme = .true.
+   if (present(twocme)) do_twocme = twocme
+
+
+   ! Get doubles amplitudes or excitation vector (in w2)
+   ! ---------------------------------------------------
+   !
+   !$OMP PARALLEL DEFAULT(NONE) PRIVATE(i,a,j,b,ii,jj,kk,div,pos1,extra) &
+   !$OMP SHARED(no,nv,bd,bsta,job,b1,fov,eocc,evir,exc,do_twocme,w1,w2,w3,t1) &
+   !$OMP REDUCTION(+:ec1,ec2)
+   extra = 0.0_realk
+   !$OMP DO COLLAPSE(3)
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,bd
+
+
+               ! Fock matrix contributions for left-transformation
+               ! -------------------------------------------------
+               pos1 = a + bsta - 1
+
+               select case(job)
+               case(1,2,3,4)
+                  ii = i + (a-1)*no + (b-1)*no*bd + (j-1)*no*bd*nv
+                  jj = j + (a-1)*no + (b-1)*no*bd + (i-1)*no*bd*nv
+
+               case(5,7)
+                  extra = 2.0_realk*b1(i,pos1)*fov(j,b) - b1(j,pos1)*fov(i,b) &
+                      & + 2.0_realk*b1(j,b)*fov(i,pos1) - b1(i,b)*fov(j,pos1)
+                  ii = i + (a-1)*no + (j-1)*no*bd + (b-1)*no*bd*no
+                  jj = j + (a-1)*no + (i-1)*no*bd + (b-1)*no*bd*no
+
+               case(6)
+                  ii = i + (a-1)*no + (j-1)*no*bd + (b-1)*no*bd*no
+                  jj = j + (a-1)*no + (i-1)*no*bd + (b-1)*no*bd*no
+
+               end select
+
+               kk = a + (i-1)*bd + (b-1)*bd*no + (j-1)*bd*no*nv
+               div = eocc(i) - evir(pos1) + eocc(j) - evir(b) + exc
+
+
+               ! Main doubles vector
+               ! -------------------
+               if (do_twocme) then
+                  w2(kk) = (2.0_realk*w1(ii) - w1(jj) + extra)/div
+               else
+                  w2(kk) = (w1(ii) + extra)/div
+               end if
+
+
+               ! Correlation energy (very expensive)
+               ! -----------------------------------
+               if (job==2) then
+                  pos2 = i + (a-1)*no + (j-1)*no*bd + (b-1)*no*bd*no
+                  ec1 = ec1 + (2.0_realk*t1(i,pos1)*t1(j,b) - t1(j,pos1)*t1(i,b))*w3(pos2)
+                  ec2 = ec2 + w2(kk)*w3(pos2)
+               end if
+
+            end do
+         end do
+      end do
+   end do
+   !$OMP END DO
+   !$OMP END PARALLEL
+
+   if (job==2) then
+      ecorr = ecorr + ec1 + ec2
+      call mem_dealloc(w3)
+   end if
+
+end subroutine get_batched_vir_doubles_vectors
 
 
 !> \brief  Calculate J and G contributions to RI-CC2 residual/linear trans. vector
@@ -4022,7 +4221,7 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
             & excit=-excit,b1=tb1tmp,fov=rfov,Bov=Bov,Bbar1_ov=Bbar1F,Bbar2_ov=Bbar2F)
 
          ! add f2 (in t2) to b2
-         call daxpy(nv*no*nv*no,1.0_realk,t2,1,b2,1)
+         call daxpy(nv*bd*nv*no,1.0_realk,t2,1,b2,1)
 
       else 
          ! get left excitation doubles amplitudes
@@ -4037,38 +4236,90 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
       call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=1,w1=w1,w2=t2, &
          & Bvo=Bvo,twocme=.false.)
 
-
-      ! get occ-occ part 
-      ! ----------------
-      call array_reorder_4d(1.0_realk,t2,nv,no,nv,no,[2,1,3,4],0.0_realk,w1)
-      call array_reorder_4d(1.0_realk,b2,nv,no,nv,no,[2,1,3,4],0.0_realk,w2)
-      !
-      ! dens[i,j] = - w1[i;a,b,k] w2[j;a,b,k]^T
-      call dgemm('n','t',no,no,nv*nv*no,-1.0_realk,w1,no,w2,no,0.0_realk,dens,nm)
-
       ! get vir-vir part
       ! ----------------
-      ! dens[a,b] = b2[a;i,c,j] t2[b;i,c,j]^T
-      call dgemm('n','t',nv,nv,no*nv*no,1.0_realk,b2,nv,t2,nv,0.0_realk,dens(no+1,no+1),nm)
+      ! dens[a,b] = b2[a;I,c,j] t2[b;I,c,j]^T
+      call dgemm('n','t',nv,nv,bd*nv*no,1.0_realk,b2,nv,t2,nv,1.0_realk,dens(no+1,no+1),nm)
 
       ! get occ-vir and vir-occ parts
       ! -----------------------------
       ! get 2C-E for t2
-      call dcopy(nv*no*nv*no,t2,1,w1,1)
-      call array_reorder_4d(-1.0_realk,t2,nv,no,nv,no,[3,2,1,4],2.0_realk,w1)
+      call dcopy(nv*bd*nv*no,t2,1,w1,1)
+      call array_reorder_4d(-1.0_realk,t2,nv,bd,nv,no,[3,2,1,4],2.0_realk,w1)
       !
-      ! w2[a,i] = w1[a,i;c,k] b1[c,k]
-      call dgemv('n',nv*no,nv*no,1.0_realk,w1,nv*no,b1%p%p,1,0.0_realk,w2,1)
+      ! w2[a,I] = w1[a,I;c,k] b1[c,k]
+      call dgemv('n',nv*bd,nv*no,1.0_realk,w1,nv*bd,b1%p%p,1,0.0_realk,w2,1)
       !
-      do i=1,no
+      ! dens[I,a] <= w2[a,I] (reordering)
+      do i=1,bd
          do a=1,nv
             pos = a + (i-1)*nv
-            dens(i,no+a) = w2(pos)
-            dens(no+a,i) = b1%p%p(pos)
+            dens(bsta+i-1,no+a) = w2(pos)
          end do
       end do
 
+      bsta = bsta + bd ! starting index for next iteration
    end do BatchI
+
+
+   ! Batch over virtual index A
+   ! ==========================
+   bdim = nv
+   nbat=(nv-1)/bdim + 1 ! number of batches
+   bd = bdim ! batch dimension
+   bsta = 1  ! starting index in full space
+   BatchA: do ibat=1,nbat
+
+      if (ibat==nbat) bd = nv - bdim*(nbat-1) ! dimenstion of last batch
+
+      if (fm) then
+         ! get doubles transition multipliers
+         ! ----------------------------------
+         call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=b2, &
+            & excit=-excit,b1=b1tmp,fov=tfov,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2)
+
+         ! add f2 matrix
+         ! -------------
+         ! Use t2 as intermediate
+         call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=t2, &
+            & excit=-excit,b1=tb1tmp,fov=rfov,Bov=Bov,Bbar1_ov=Bbar1F,Bbar2_ov=Bbar2F)
+
+         ! add f2 (in t2) to b2
+         call daxpy(bd*no*nv*no,1.0_realk,t2,1,b2,1)
+
+      else 
+         ! get left excitation doubles amplitudes
+         ! --------------------------------------
+         call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=b2, &
+            & excit=excit,b1=b1tmp,fov=tfov,Bov=Bov,Bbar1_ov=Bbar1,Bbar2_ov=Bbar2)
+
+      end if
+
+      ! get ground states doubles amplitudes
+      ! ------------------------------------
+      call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=1,w1=w1,w2=t2, &
+         & Bvo=Bvo,twocme=.false.)
+
+      ! get occ-occ part 
+      ! ----------------
+      call array_reorder_4d(1.0_realk,t2,bd,no,nv,no,[2,1,3,4],0.0_realk,w1)
+      call array_reorder_4d(1.0_realk,b2,bd,no,nv,no,[2,1,3,4],0.0_realk,w2)
+      !
+      ! dens[i,j] = - w1[i;A,b,k] w2[j;A,b,k]^T
+      call dgemm('n','t',no,no,bd*nv*no,-1.0_realk,w1,no,w2,no,1.0_realk,dens,nm)
+
+      bsta = bsta + bd ! starting index for next iteration
+   end do BatchA
+
+
+   ! get vir-occ part
+   ! ----------------
+   do i=1,no
+      do a=1,nv
+         pos = a + (i-1)*nv
+         dens(no+a,i) = b1%p%p(pos)
+      end do
+   end do
 
    ! free stuff
    ! ----------
