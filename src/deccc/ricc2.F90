@@ -1862,7 +1862,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
 
       ! Batch over occupied index I
       ! ===========================
-      call get_ricc2_Yinter_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,-1)
+      call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,6)
       call mem_alloc(r2,w2size,"ricc2 normal r2")
       call mem_alloc(l2,w2size,"ricc2 normal l2")
       call mem_alloc(w1,w1size,"ricc2 normal w1")
@@ -3082,7 +3082,11 @@ subroutine get_Yinter_and_I_contribution(nx,nb,no,nv,eocc,evir,job,ecorr,excit, 
 
    ! Determine batch size based on available memory
    ! ----------------------------------------------
-   call get_ricc2_Yinter_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,job)
+   if (job==2) then
+      call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,4)
+   else
+      call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,3)
+   end if
    call mem_alloc(w1,w1size,"RICC2 Yinter w1")
    call mem_alloc(w2,w2size,"RICC2 Yinter w2")
 
@@ -3932,60 +3936,40 @@ end subroutine get_beta_loop_batch_info
 
 
 !> Purpose: Get batching information for the calculation of RI-CC2 doubles
-!           quantities and contraction of those to get Y-intermediates...
+!           quantities (and contraction of those to get Y-intermediates...)
 !           Calculate batch size depending on available and required memory 
 !           The required memory depends on the job type.
 !
 !> Author:  Pablo Baudin
 !> Date:    Jul. 2016
-subroutine get_ricc2_Yinter_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,job)
+subroutine get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,bmax,job)
    implicit none
    integer, intent(in) :: nx, no, nv, nb
    integer(kind=long), intent(inout) :: w1size, w2size
    integer, intent(inout) :: bdim
-   integer, intent(in) :: job
+   integer, intent(in) :: bmax, job
    real(realk) :: mem, free_mem, factor
 
    factor = 0.8_realk
    bdim = 1
 
    call get_currently_available_memory(free_mem)
-   select case(job)
-   case(2)
-      ! including memory of correlation energy calculation
-      call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,4)
-   case(-1)
-      ! calls from ricc2_normalize_excitation_vectors
-      call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,6)
-   case default
-      ! default call from Yinter (no energy)
-      call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,3)
-   end select
+   call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
 
    if (mem >= factor*free_mem) then
       write(DECinfo%output,*) "Available memory: ",factor*free_mem," GB"
       write(DECinfo%output,*) "Required memory : ",mem," GB"
       write(DECinfo%output,*) "job type        : ",job
-      call lsquit("get_ricc2_Yinter_batch_dim: Not enough memory in residual",DECinfo%output)
+      call lsquit("get_ricc2_doubles_batch_dim: Not enough memory in residual",DECinfo%output)
    end if
    
    do while (mem < factor*free_mem)
       bdim = bdim + 1
-      select case(job)
-      case(2)
-         ! including memory of correlation energy calculation
-         call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,4)
-      case(-1)
-         ! calls from ricc2_normalize_excitation_vectors
-         call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,6)
-      case default
-         ! default call from Yinter (no energy)
-         call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,3)
-      end select
+      call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
 
       ! quit loop if the full dim can be allocated
-      if (bdim >= no) then
-         bdim = no
+      if (bdim >= bmax) then
+         bdim = bmax
          exit
       end if
    end do
@@ -3993,11 +3977,11 @@ subroutine get_ricc2_Yinter_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,job)
    if (DECinfo%pl>0) then
       print *, "RI-CC2: doubles loop info:"
       print *, "   Max. batch dimension   = ",bdim
-      print *, "   Tot. number of batches = ",(no-1)/bdim + 1 ! number of batches
+      print *, "   Tot. number of batches = ",(bmax-1)/bdim + 1 ! number of batches
       print *, "   Tot. Memory required   = ",mem," GB"
    end if
 
-end subroutine get_ricc2_Yinter_batch_dim
+end subroutine get_ricc2_doubles_batch_dim
 
 
 !> Purpose: Depending on job in input, this routine returns the memory requirments
@@ -4008,6 +3992,8 @@ end subroutine get_ricc2_Yinter_batch_dim
 !           job = 4: generation of doubles routine (most expensive loops) With corr energy
 !           job = 5: Integral routine for right transformation
 !           job = 6: generation of doubles from ricc2_normalize_excitation_vectors
+!                    also used in get_ricc2_xi_density_matrix (occupied loop)
+!           job = 7: generation of doubles from get_ricc2_xi_density_matrix (virtual loop)
 !
 !> Author:  Pablo Baudin
 !> Date:    Jul. 2016
@@ -4058,9 +4044,15 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
       imem = imem + bdim*nv ! xv_bat 
    case(6)
       ! generation of doubles from ricc2_normalize_excitation_vectors
+      ! also used in get_ricc2_xi_density_matrix (occupied loop)
       w1size = nv*bdim*no*nv
       w2size = max(nv*bdim*no*nv, nx*bdim*nv)
       imem = w1size + 2*w2size
+   case(7)
+      ! generation of doubles from get_ricc2_xi_density_matrix (virtual loop)
+      w1size = bdim*no*no*nv
+      w2size = max(bdim*no*no*nv, nx*bdim*no)
+      imem = w1size + 3*w2size
    case default
       call lsquit("get_ricc2_mem: unknow job ID",DECinfo%output)
    end select
@@ -4107,7 +4099,8 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
    real(realk), pointer :: tfov(:,:), rfov(:,:), interQ(:)
    real(realk), pointer :: w1(:), w2(:), t2(:), b2(:), trans(:)
 
-   integer :: nx, i, a, pos, trsize
+   integer(kind=long) :: trsize, w1size, w2size
+   integer :: nx, i, a, pos
    integer :: bdim, nbat, bd, bsta, ibat
    logical :: fm
 
@@ -4121,11 +4114,11 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
    call mem_alloc(xbo,nb,no,'RI-CC2-dens-xi xbo')
    call mem_alloc(ybv,nb,nv,'RI-CC2-dens-xi ybv')
    call get_b1_transformation_matrices_left(nb,no,nv,b1,xv%p%p,yo%p%p,xbo,ybv)
-     
+
    ! Get three center integrals in MO basis 
    ! --------------------------------------
    call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
-     
+
    call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1,xbo,cv%p%p,Bbar2,co%p%p,ybv,lsit)
    call mem_dealloc(xbo)
    call mem_dealloc(ybv)
@@ -4176,15 +4169,13 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
       ! tb1tmp[i,a] <= tbar1[a,i] (reordering)
       call array_reorder_2d(1.0_realk,tbar1%p%p,nv,no,[2,1],0.0_realk,tb1tmp)
    end if
-     
+
    ! get t1 transformed fock matrix
    ! ------------------------------
    call mem_alloc(t1tmp,no,nv,'RI-CC2-dens-xi: t1tmp')
    call mem_alloc(b1tmp,no,nv,'RI-CC2-dens-xi: b1tmp')
    call mem_alloc(tfov,no,nv,'RI-CC2-dens-xi tfov')
    call mem_alloc(interQ,nx,'RI-CC2-dens-xi: interQ')
-   call mem_alloc(w1,max(nv*no*nv*no,nx*no*no),'RI-CC2-dens-xi: w1')
-   call mem_alloc(w2,nv*no*nv*no,'RI-CC2-dens-xi: w2')
 
    ! b1tmp[i,a] <= b1[a,i] (reordering)
    call array_reorder_2d(1.0_realk,b1%p%p,nv,no,[2,1],0.0_realk,b1tmp)
@@ -4193,14 +4184,17 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
    call get_x1trans_mo_fock(nx,nb,no,nv,t1tmp,interQ,Bov,tfov)
    call mem_dealloc(interQ)
    call mem_dealloc(t1tmp)
-    
 
-   call mem_alloc(t2,max(nv*no*nv*no,nx*nv*no),'RI-CC2-dens-xi: t2')
-   call mem_alloc(b2,max(nv*no*nv*no,nx*nv*no),'RI-CC2-dens-xi: b2')
+
+   ! get optimal batch size
+   call mem_alloc(w2,nv*no,'RI-CC2-dens-xi: w2')
+   call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,6)
+   call mem_alloc(w1,w1size,'RI-CC2-dens-xi: w1')
+   call mem_alloc(t2,w2size,'RI-CC2-dens-xi: t2')
+   call mem_alloc(b2,w2size,'RI-CC2-dens-xi: b2')
 
    ! Batch over occupied index I
    ! ===========================
-   bdim = no
    nbat=(no-1)/bdim + 1 ! number of batches
    bd = bdim ! batch dimension
    bsta = 1  ! starting index in full space
@@ -4260,11 +4254,21 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
 
       bsta = bsta + bd ! starting index for next iteration
    end do BatchI
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(t2)
+   call mem_dealloc(b2)
+
+   ! get optimal batch size
+   call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,nv,7)
+   call mem_alloc(w1,w1size,'RI-CC2-dens-xi 2: w1')
+   call mem_alloc(w2,w2size,'RI-CC2-dens-xi 2: w2')
+   call mem_alloc(t2,w2size,'RI-CC2-dens-xi 2: t2')
+   call mem_alloc(b2,w2size,'RI-CC2-dens-xi 2: b2')
 
 
    ! Batch over virtual index A
    ! ==========================
-   bdim = nv
    nbat=(nv-1)/bdim + 1 ! number of batches
    bd = bdim ! batch dimension
    bsta = 1  ! starting index in full space
