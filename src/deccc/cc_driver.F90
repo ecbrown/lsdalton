@@ -3872,21 +3872,21 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
 
       select case(JOB)
       case(SOLVE_AMPLITUDES)
-         call get_ricc2_residual(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),xo%p%p,yv%p%p, &
-            & xv%p%p,yo%p%p,MyLsItem,(iter==1),ec)
+         call get_ricc2_residual(nb,no,nv,eocc,evir,omega1(use_i)%p%p,t1(use_i)%p%p, &
+            & xo%p%p,yv%p%p,xv%p%p,yo%p%p,MyLsItem,ec)
 
       case(SOLVE_GS_MULTIPLIERS)
          ! here m1 are the optimized singles amplitudes while t1 are the multipliers
-         call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i),m1,t1(use_i), &
-            & xo%p%p,yv%p%p,xv%p%p,yo%p%p,0.0e0_realk,mylsitem,(iter==1),t1fock)
+         call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,m1%p%p, &
+            & t1(use_i)%p%p,xo%p%p,yv%p%p,xv%p%p,yo%p%p,0.0_realk,mylsitem,t1fock%p%p)
 
       case(SOLVE_EX_MULTIPLIERS)
          ! need minus the excitation energy
          exc = -excit
 
          ! here m1 are the optimized singles amplitudes while t1 are the multipliers
-         call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i),m1,t1(use_i), &
-            & xo%p%p,yv%p%p,xv%p%p,yo%p%p,exc,mylsitem,(iter==1),t1fock)
+         call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,m1%p%p, &
+            & t1(use_i)%p%p,xo%p%p,yv%p%p,xv%p%p,yo%p%p,exc,mylsitem,t1fock%p%p)
 
          ! add excit*M1 to the residual (the RHS is added later)
          call tensor_add(omega1(use_i),excit,t1(use_i))

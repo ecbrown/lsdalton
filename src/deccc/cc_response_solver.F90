@@ -931,11 +931,10 @@ contains
                   call cc_jacobian_lhtr(mylsitem,Co,Cv,Co,xv,yo,Cv,t1fock,&
                      & t1,t2,iajb,b1(i),b2(i),Ab1(i),Ab2(i),iter)
                case (MODEL_RICC2)
-                  call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),Co%p%p,Cv%p%p, &
-                     & xv%p%p,yo%p%p,refX,mylsitem,first=(iter==1),t1fock=t1fock)
+                  call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,t1%p%p,b1(i)%p%p, &
+                     & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,refX,mylsitem,t1fock%p%p)
                case (MODEL_CCS)
-                  call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i),b1(i),Co%p%p,Cv%p%p, &
-                     & mylsitem,first=(iter==1))
+                  call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,b1(i)%p%p,Co%p%p,Cv%p%p,mylsitem)
                case default
                   print *, "ERROR(eigenvalue solver): Left hand transformation not&
                      & implemented for input cc model",DECinfo%cc_models(ccmodel)
@@ -949,11 +948,10 @@ contains
                case (MODEL_MP2)
                   call cc_jacobian_rhtr(mylsitem,Co,Cv,Co,Cv,t2,b1(i),b2(i),Ab1(i),Ab2(i))
                case (MODEL_RICC2)
-                  call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i),t1,b1(i),Co%p%p,Cv%p%p, &
-                     & xv%p%p,yo%p%p,refX,mylsitem,first=(iter==1),t1fock=t1fock)
+                  call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,t1%p%p,b1(i)%p%p, &
+                     & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,refX,mylsitem,t1fock%p%p)
                case (MODEL_CCS)
-                  call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i),b1(i),Co%p%p,Cv%p%p, &
-                     & mylsitem,first=(iter==1))
+                  call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,b1(i)%p%p,Co%p%p,Cv%p%p,mylsitem)
                case default
                   print *, "ERROR(eigenvalue solver): right hand transformation not&
                      & implemented for input cc model",DECinfo%cc_models(ccmodel)
