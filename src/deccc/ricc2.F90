@@ -17,6 +17,7 @@ module ricc2_module
    use tensor_type_def_module
    use lsparameters
    use screen_mod
+   use fundamental
 
 #ifdef VAR_MPI
    use infpar_module
@@ -1420,7 +1421,7 @@ end subroutine dec_get_ricc2_doubles
 !
 !> \author Pablo Baudin
 !> \date   Jun. 2016
-subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,Co_l,Cv_l,lsit)
+subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,fock,Co_l,Cv_l,lsit)
 
    implicit none
 
@@ -1428,8 +1429,10 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
    integer, intent(in) :: nb, no, nv, nexc
    !> singles ground states, right and left excitation amplitudes
    type(tensor), intent(inout) :: t1, r1(nexc), l1(nexc)
-   !> excitation energies
-   real(realk), intent(in) :: excit(nexc)
+   !> right excitation energies
+   real(realk), intent(in) :: rexc(nexc)
+   !> left excitation energies
+   real(realk), intent(in) :: lexc(nexc)
    !> ao fock matrix
    type(tensor), intent(in)    :: fock
    !> transformation matrices to local basis
@@ -1444,7 +1447,6 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
    real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:), r2(:), l2(:)
    real(realk), pointer :: Bbar1_vo(:,:,:), Bbar2_vo(:,:,:)
    real(realk), pointer :: Bbar1_ov(:,:,:), Bbar2_ov(:,:,:)
-   integer :: nx
 
    ! Other stuff
    type(tensor) :: Uo, Uv, Co, Cv, yo, xv
@@ -1455,9 +1457,10 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
    real(realk), pointer :: interQ(:), w1(:)
    integer(kind=long) :: w1size, w2size
 
-   integer :: aa, ii, iexc, bd, bdim, bsta, ibat, nbat, bmax
+   real(realk) :: facr, facl, nrm1, nrm2, nrm3, nrm4, diff, singles
+   integer :: aa, ii, iexc, bd, bdim, bsta
+   integer :: ibat, nbat, bmax, nx, output
    logical :: bg, local
-   real(realk) :: facr, facl, nrm1, nrm2, nrm3, nrm4
 
    integer(tensor_standard_int) :: type1
    real(realk), external :: ddot
@@ -1466,12 +1469,22 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
    real(realk) :: dtw, ttot
    character(80) :: tlabel
 
-
+   call time_start_phase(PHASE_INIT,twall=ttot)
 
    ! Background buffering and local argument
    bg = mem_is_background_buf_init()
    local = set_default_local_argument()
    nx = lsit%input%molecule%nbastAUX
+   output = DECinfo%output
+
+   ! check difference between right and left excitation energies
+   ! -----------------------------------------------------------
+   do ii=1, nexc
+      diff = abs(lexc(ii)-rexc(ii))
+      if ( diff > DECinfo%ccresp%macroThr ) then
+         call lsquit("CC Spectrum: right and left eigenvalue do not agree!!",DECinfo%output)
+      end if
+   end do
 
    ! Move to pseudo-canonical basis and get orbital energies
    ! -------------------------------------------------------
@@ -1533,9 +1546,18 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
    call mem_alloc(tfov,no,nv,"ricc2 normal tfov")
    call mem_alloc(interQ,nx,"ricc2 normal interQ")
 
+   ! print info
+   ! ----------
+   write(output,'(//,x,a)')  "Normalize vectors such that <L|R> = 1 and <R|R> = 1"
+
+   write(output,'(/,3x,a)') " State      E [eV]      % singles     w. time [min] "
+   write(output,'(3x,a)')   "----------------------------------------------------"
+
    ! LOOP OVER FREQUENCIES
    ! =====================
    freq_loop: do iexc=1,nexc
+
+      call time_start_phase(PHASE_WORK,dt=dtw)
 
       ! r1tmp[i,a] <= r1[a,i] (reordering)
       call array_reorder_2d(1.0_realk,r1(iexc)%p%p,nv,no,[2,1],0.0_realk,r1tmp)
@@ -1574,12 +1596,12 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
          ! get right excitation doubles amplitudes
          ! --------------------------------------
          call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
-            & excit=excit(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
+            & excit=rexc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
 
          ! get left excitation doubles amplitudes
          ! --------------------------------------
          call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=5,w1=w1,w2=l2, &
-            & excit=excit(iexc),b1=l1tmp,fov=tfov,Bov=Bov,Bbar1_ov=Bbar1_ov,Bbar2_ov=Bbar2_ov)
+            & excit=rexc(iexc),b1=l1tmp,fov=tfov,Bov=Bov,Bbar1_ov=Bbar1_ov,Bbar2_ov=Bbar2_ov)
 
          ! The half factor on the doubles part is there to be consistent
          ! with the response equations in which the doubles R2 are also
@@ -1605,6 +1627,11 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
       call tensor_scale(l1(iexc), facl)
       l2 = facl*l2
 
+      ! print info
+      ! ----------
+      singles = 1.0e2_realk*nrm1/(nrm1+nrm2)
+      call time_start_phase(PHASE_WORK,dt=dtw)
+      write(output,'(3x,i4,f14.5,2f14.2)') iexc, rexc(iexc)*hartree_to_eV, singles, dtw/60.0_realk
 
       ! deallocate transformed integrals
       ! --------------------------------
@@ -1648,6 +1675,9 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,excit,fock,
    call tensor_free(Cv)
    call tensor_free(Uo)
    call tensor_free(Uv)
+
+   call time_start_phase(PHASE_WORK,dt=dtw)
+   write(output,'(/,x,a,f14.2,a)') "RICC2: <L|R> normalization: ",dtw/60.0_realk," min."
    
 end subroutine ricc2_normalize_excitation_vectors
 

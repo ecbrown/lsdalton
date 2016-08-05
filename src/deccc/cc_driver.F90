@@ -397,15 +397,6 @@ contains
          call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,lexc, &
             & bopt1=lx1f,t1=t1f,frag=frag,mol=mol,start_guess_provided=.true.,lofex_data=lofex_data)
 
-         ! check difference between right and left excitation energies
-         ! -----------------------------------------------------------
-         do i=1, nexc
-            if ( abs(lexc(i)-exc(i)) > DECinfo%ccresp%macroThr ) then
-               call lsquit("CC Spectrum: right and left eigenvalue do not agree!!",DECinfo%output)
-            end if
-         end do
-         call mem_dealloc(lexc)
-
          ! get tensors
          call tensor_minit(Co_tn, [nb,no], local=loc, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
          call tensor_minit(Cv_tn, [nb,nv], local=loc, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
@@ -415,7 +406,8 @@ contains
 
          ! normalize vector (L1,L2)*(R1,R2) = 1
          ! ------------------------------------
-         call ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1f,x1f,lx1f,exc,fock_tn,Co_tn,Cv_tn,myls)
+         call ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1f,x1f,lx1f,exc,lexc,fock_tn,Co_tn,Cv_tn,myls)
+         call mem_dealloc(lexc)
 
 
          ! Get transition moments multipliers
@@ -1217,36 +1209,10 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
    !MODIFY FOR NEW MODEL
    write(DECinfo%output,*)
    write(DECinfo%output,*)
-   write(DECinfo%output,'(1X,a)') '*****************************************************************************'
-   if(ccmodel == MODEL_CCSDpT )then
-      write(DECinfo%output,'(1X,a)') '*                      Full CCSD(T) calculation is done !                   *'
-   else if (ccmodel == MODEL_CCSD ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full CCSD calculation is done !                      *'
-   else if (ccmodel == MODEL_CC2 ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full CC2 calculation is done !                       *'
-   else if (ccmodel == MODEL_CCS ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full CCS calculation is done !                       *'
-   else if (ccmodel == MODEL_RICC2 ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full RI-CC2 calculation is done !                    *'
-   else if (ccmodel == MODEL_MP2 ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full MP2 calculation is done !                       *'
-   else if (ccmodel == MODEL_RIMP2) then
-      write(DECinfo%output,'(1X,a)') '*                      Full RI-MP2 calculation is done !                    *'
-   else if (ccmodel == MODEL_LAOMP2) then
-      write(DECinfo%output,'(1X,a)') '*           Full Laplace Transfomed AO based MP2 calculation is done !      *'
-   else if (ccmodel == MODEL_LSTHCRIMP2) then
-      write(DECinfo%output,'(1X,a)') '*                      Full LS-THC-RI-MP2 calculation is done !             *'
-   else if (ccmodel == MODEL_RPA ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full dRPA calculation is done !                      *'
-   else if (ccmodel == MODEL_SOSEX ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full SOSEX calculation is done !                     *'
-   else if (ccmodel == MODEL_SOSRIMP2 ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full SOS-RIMP2 calculation is done !                 *'
-      call lsquit("ERROR SOS-RIMP2 not implemented",-1)
-   else
-      call lsquit("ERROR(ccsolver_justenergy)model not recognized",-1)
-   endif
-   write(DECinfo%output,'(1X,a)') '*****************************************************************************'
+   write(DECinfo%output,'(4X,a)') '******************************************************************************'
+   write(DECinfo%output,'(4X,3a)') '*                      Full ',DECinfo%cc_models(ccmodel), &
+      & ' calculation is done !                   *'
+   write(DECinfo%output,'(4X,a)') '******************************************************************************'
    write(DECinfo%output,*)
 
 
