@@ -1,4 +1,3 @@
-     THIS IS A DEBUG BUILD
   
      ******************************************************************    
      **********  LSDalton - An electronic structure program  **********    
@@ -89,30 +88,26 @@
      for further information.
   
   
-   This is an MPI run using       3 processes.
- 
-     Who compiled             | tkjaer
-     Host                     | localhost.localdomain
-     System                   | Linux-3.16.6-200.fc20.x86_64
+     Who compiled             | janus
+     Host                     | titan-ext5
+     System                   | Linux-3.0.101-0.46-default
      CMake generator          | Unix Makefiles
      Processor                | x86_64
      64-bit integers          | OFF
-     MPI                      | ON
-     Fortran compiler         | /usr/lib64/mpich/bin/mpif90
-     Fortran compiler version | GNU Fortran (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
-     C compiler               | /usr/lib64/mpich/bin/mpicc
-     C compiler version       | cc (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
-     C++ compiler             | /usr/lib64/mpich/bin/mpic++
+     MPI                      | OFF
+     Fortran compiler         | /opt/cray/craype/2.4.2/bin/ftn
+     Fortran compiler version | unknown
+     C compiler               | /opt/cray/craype/2.4.2/bin/cc
+     C compiler version       | unknown
+     C++ compiler             | /opt/cray/craype/2.4.2/bin/CC
      C++ compiler version     | unknown
      Static linking           | OFF
-     Last Git revision        | 649395e80342a2a8696454c20daa8bdabc289ce5
-     Git branch               | ThomasK/PrintOut
-     Configuration time       | 2015-12-20 15:12:23.375977
+     Configuration time       | 2016-08-01 03:21:49.205364
   
 
          Start simulation
-     Date and time (Linux)  : Sun Dec 20 17:29:40 2015
-     Host name              : localhost.localdomain                   
+     Date and time (Linux)  : Mon Aug  1 07:18:52 2016
+     Host name              : nid02359                                
                       
     ---------------------------------------------------
              PRINTING THE MOLECULE.INP FILE 
@@ -122,15 +117,15 @@
     3-21G                                   
                                             
                                             
-    Atomtypes=2 Charge=0 Nosymmetry Angstrom                    
-    Charge=6.0 Atoms=2                                          
-    C          0.65790       -0.00446        0.06398            
-    C         -0.65783        0.00446       -0.06385            
-    Charge=1.0 Atoms=4                                          
-    H          1.16103        0.06607        1.02388            
-    H          1.33519       -0.08301       -0.78143            
-    H         -1.33549        0.08301        0.78127            
-    H         -1.16080       -0.06606       -1.02386            
+    Atomtypes=2 Charge=0 Nosymmetry Angstrom                                                                                
+    Charge=6.0 Atoms=2                                                                                                      
+    C          0.65790       -0.00446        0.06398                                                                        
+    C         -0.65783        0.00446       -0.06385                                                                        
+    Charge=1.0 Atoms=4                                                                                                      
+    H          1.16103        0.06607        1.02388                                                                        
+    H          1.33519       -0.08301       -0.78143                                                                        
+    H         -1.33549        0.08301        0.78127                                                                        
+    H         -1.16080       -0.06606       -1.02386                                                                        
                       
     ---------------------------------------------------
              PRINTING THE LSDALTON.INP FILE 
@@ -166,6 +161,23 @@
  
  
                       
+    Atoms and basis sets
+      Total number of atoms        :      6
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 C      6.000 3-21G                     15        9 [6s3p|3s2p]                                  
+          2 C      6.000 3-21G                     15        9 [6s3p|3s2p]                                  
+          3 H      1.000 3-21G                      3        2 [3s|2s]                                      
+          4 H      1.000 3-21G                      3        2 [3s|2s]                                      
+          5 H      1.000 3-21G                      3        2 [3s|2s]                                      
+          6 H      1.000 3-21G                      3        2 [3s|2s]                                      
+    ---------------------------------------------------------------------
+    total         16                               42       26
+    ---------------------------------------------------------------------
+                      
+                      
     Basic Molecule/Basis information
     --------------------------------------------------------------------
       Molecular Charge                   :    0.0000
@@ -175,24 +187,24 @@
                       
     Configuration:
     ==============
-    This is an OpenMP calculation using   4 threads.
-    This is an MPI calculation using   3 processes
+    This is an OpenMP calculation using   8 threads.
+    This is a serial calculation (no MPI)
 
     You have requested Augmented Roothaan-Hall optimization
     => explicit averaging is turned off!
-
+ 
     Expand trust radius if ratio is larger than:            0.75
     Contract trust radius if ratio is smaller than:         0.25
     On expansion, trust radius is expanded by a factor      1.20
     On contraction, trust radius is contracted by a factor  0.70
-
+ 
     Maximum size of subspace in ARH linear equations:       2
-
+ 
     Density subspace min. method    : None                    
     Density optimization            : Augmented RH optimization          
-
+ 
     Maximum size of Fock/density queue in averaging:   10
-
+ 
     Convergence threshold for gradient        :   0.10E-04
      
     We perform the calculation in the Grand Canonical basis
@@ -210,9 +222,9 @@
     The Screening threshold used for One-electron operators:  1.0000E-15
     The SCF Convergence Criteria is applied to the gradnorm in OAO basis
     Warning **DEC and **CC enforces the use of the .LCM keyword
-
+ 
     End of configuration!
-
+ 
  
     Matrix type: mtype_dense
  
@@ -226,7 +238,7 @@
     under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
     or orbital localization.
  
-
+ 
     Level 1 atomic calculation on 3-21G Charge   6
     ================================================
   
@@ -238,7 +250,7 @@
       3    -37.1155940729   -0.08679624687   -1.00      0.00000    0.00    8.330E-02 ###
       4    -37.1162228512   -0.00062877832   -1.00      0.00000    0.00    1.273E-02 ###
       5    -37.1162421212   -0.00001927000   -1.00      0.00000    0.00    2.704E-04 ###
-
+ 
     Level 1 atomic calculation on 3-21G Charge   1
     ================================================
   
@@ -250,9 +262,9 @@
       3     -0.3429945468   -0.00002992637   -1.00      0.00000    0.00    3.649E-05 ###
  
     Matrix type: mtype_dense
-
+ 
     First density: Trilevel procedure 
-
+ 
     Level 2 molecular calculation
     =============================
  
@@ -290,31 +302,31 @@
       4    -77.1948396131   -0.00000349536    0.00      0.00000   -0.00    1.945E-04 ###
       5    -77.1948396542   -0.00000004111    0.00      0.00000   -0.00    1.016E-05 ###
     SCF converged in      5 iterations
-    >>>  CPU Time used in SCF iterations is   1.99 seconds
-    >>> wall Time used in SCF iterations is   0.84 seconds
-
+    >>>  CPU Time used in SCF iterations is   0.97 seconds
+    >>> wall Time used in SCF iterations is   0.97 seconds
+ 
     Total no. of matmuls in SCF optimization:        302
-
+ 
     Number of occupied orbitals:       8
     Number of virtual orbitals:        6
-
+ 
     Number of occupied orbital energies to be found:       1
     Number of virtual orbital energies to be found:        1
-
-
+ 
+ 
     Calculation of HOMO-LUMO gap
     ============================
-
+ 
     Calculation of occupied orbital energies converged in     8 iterations!
-
+ 
     Calculation of virtual orbital energies converged in     6 iterations!
-
+ 
      E(LUMO):                         0.090692 au
     -E(HOMO):                        -0.472815 au
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     0.563508 au
-
-
+ 
+ 
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
@@ -323,30 +335,30 @@
       3   -0.00069652131    0.0000   -0.0000    0.0000000
       4   -0.00000349536    0.0000   -0.0000    0.0000000
       5   -0.00000004111    0.0000   -0.0000    0.0000000
-
+ 
     ======================================================================
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -77.18483269295298043744      0.974849254208612D-01
-        2           -77.19413959639264533052      0.265888155881631D-01
-        3           -77.19483611769886977072      0.181113994063913D-02
-        4           -77.19483961305969899058      0.194476975737755D-03
-        5           -77.19483965416684156935      0.101612331793953D-04
-
+        1           -77.18483269295285253975      0.974849254208608D-01
+        2           -77.19413959639264533052      0.265888155881629D-01
+        3           -77.19483611769889819243      0.181113994064047D-02
+        4           -77.19483961305962793631      0.194476975738684D-03
+        5           -77.19483965416695525619      0.101612331800325D-04
+ 
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
-
-
+ 
+ 
           Final HF energy:                       -77.194839654167
           Nuclear repulsion:                      33.439690236510
-          Electronic energy:                    -110.634529890676
-
+          Electronic energy:                    -110.634529890677
+ 
     Level 2 minimization done! Starting Level 3 minimization...
     Level 3 is the final level of the TRILEVEL algorithm 
     and is the standard calculation using the TRILEVEL starting guess
     obtained from Level 2.
-
+ 
       %LOC%   
       %LOC%   ********************************************
       %LOC%   *       LEVEL 2 ORBITAL LOCALIZATION       *
@@ -365,7 +377,7 @@
       %LOC%  * function is below the threshold, and we exit      *
       %LOC%  * the localization procedure.                       *
       %LOC%  *                                                   *
-      %LOC%  *  Minimal Hessiag diagonal : -0.00
+      %LOC%  *  Minimal Hessiag diagonal :  0.00
       %LOC%  *****************************************************
       %LOC% 
       %LOC%  
@@ -384,7 +396,7 @@
       %LOC%  * function is below the threshold, and we exit      *
       %LOC%  * the localization procedure.                       *
       %LOC%  *                                                   *
-      %LOC%  *  Minimal Hessiag diagonal : -0.00
+      %LOC%  *  Minimal Hessiag diagonal :  0.00
       %LOC%  *****************************************************
       %LOC% 
       %LOC%  
@@ -405,35 +417,35 @@
       %LOC%  *  Minimal Hessiag diagonal :  0.00
       %LOC%  *****************************************************
       %LOC% 
-
+ 
       %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    0.31    2
       %LOC%   Max. sigma_4 and orb.number:    0.43    1
       %LOC%   Min. sigma_2 and orb.number:    0.31    1
       %LOC%   Min. sigma_4 and orb.number:    0.43    2
-
-
+ 
+ 
       %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    1.87    8
       %LOC%   Max. sigma_4 and orb.number:    2.35    8
       %LOC%   Min. sigma_2 and orb.number:    1.80    3
       %LOC%   Min. sigma_4 and orb.number:    2.28    3
-
-
+ 
+ 
       %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    2.13    9
       %LOC%   Max. sigma_4 and orb.number:    2.58    9
       %LOC%   Min. sigma_2 and orb.number:    2.04   11
       %LOC%   Min. sigma_4 and orb.number:    2.51   11
-
-    >>>  CPU Time used in Orbital Localization is   3.68 seconds
-    >>> wall Time used in Orbital Localization is   1.82 seconds
-
+ 
+    >>>  CPU Time used in Orbital Localization is   0.51 seconds
+    >>> wall Time used in Orbital Localization is   0.50 seconds
+ 
     Number of electrons  in molecule =       16
     Number of occ. orb.  in molecule =        8
     Number of virt. orb. in molecule =       18
-
-
+ 
+ 
     Preparing to do S^1/2 decomposition...
   
     Relative convergence threshold for solver:  1.00000000E-02
@@ -449,31 +461,31 @@
       6    -77.6001231414   -0.00000023575    0.00      0.00000   -0.00    6.954E-05 ###
       7    -77.6001231453   -0.00000000387    0.00      0.00000   -0.00    6.614E-06 ###
     SCF converged in      7 iterations
-    >>>  CPU Time used in SCF iterations is   2.52 seconds
-    >>> wall Time used in SCF iterations is   1.11 seconds
-
-    Total no. of matmuls in SCF optimization:       1813
-
+    >>>  CPU Time used in SCF iterations is   0.32 seconds
+    >>> wall Time used in SCF iterations is   0.32 seconds
+ 
+    Total no. of matmuls in SCF optimization:       1825
+ 
     Number of occupied orbitals:       8
     Number of virtual orbitals:       18
-
+ 
     Number of occupied orbital energies to be found:       1
     Number of virtual orbital energies to be found:        1
-
-
+ 
+ 
     Calculation of HOMO-LUMO gap
     ============================
-
+ 
     Calculation of occupied orbital energies converged in     8 iterations!
-
+ 
     Calculation of virtual orbital energies converged in    13 iterations!
-
+ 
      E(LUMO):                         0.184149 au
     -E(HOMO):                        -0.378779 au
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     0.562928 au
-
-
+ 
+ 
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
@@ -484,27 +496,27 @@
       5   -0.00001588560    0.0000   -0.0000    0.0000000
       6   -0.00000023575    0.0000   -0.0000    0.0000000
       7   -0.00000000387    0.0000   -0.0000    0.0000000
-
+ 
     ======================================================================
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -77.19483965416681314764      0.820434506126756D+00
-        2           -77.57683670544297172000      0.204085193334745D+00
-        3           -77.59820789333177515346      0.591381857751027D-01
-        4           -77.60010702004747429328      0.402142888836948D-02
-        5           -77.60012290564743864252      0.522008797293993D-03
-        6           -77.60012314139729028284      0.695423238065085D-04
-        7           -77.60012314526491650213      0.661439261584514D-05
-
+        1           -77.19483965416696946704      0.820434506126764D+00
+        2           -77.57683670544253118351      0.204085193334743D+00
+        3           -77.59820789333160462320      0.591381857750982D-01
+        4           -77.60010702004720428704      0.402142888837390D-02
+        5           -77.60012290564708337115      0.522008797302001D-03
+        6           -77.60012314139770239763      0.695423238148465D-04
+        7           -77.60012314526478860444      0.661439261776232D-05
+ 
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
-
-
+ 
+ 
           Final HF energy:                       -77.600123145265
           Nuclear repulsion:                      33.439690236510
           Electronic energy:                    -111.039813381774
-
+ 
       %LOC%   
       %LOC%   ********************************************
       %LOC%   *       LEVEL 3 ORBITAL LOCALIZATION       *
@@ -523,7 +535,7 @@
       %LOC%  * function is below the threshold, and we exit      *
       %LOC%  * the localization procedure.                       *
       %LOC%  *                                                   *
-      %LOC%  *  Minimal Hessiag diagonal : -0.00
+      %LOC%  *  Minimal Hessiag diagonal :  0.00
       %LOC%  *****************************************************
       %LOC% 
       %LOC%  
@@ -539,7 +551,7 @@
       %LOC%  * function is below the threshold, and we exit      *
       %LOC%  * the localization procedure.                       *
       %LOC%  *                                                   *
-      %LOC%  *  Minimal Hessiag diagonal : -0.00
+      %LOC%  *  Minimal Hessiag diagonal :  0.00
       %LOC%  *****************************************************
       %LOC% 
       %LOC%  
@@ -565,61 +577,58 @@
       %LOC%  *  Minimal Hessiag diagonal :  0.00
       %LOC%  *****************************************************
       %LOC% 
-
+ 
       %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    0.32    2
       %LOC%   Max. sigma_4 and orb.number:    0.46    1
       %LOC%   Min. sigma_2 and orb.number:    0.32    1
       %LOC%   Min. sigma_4 and orb.number:    0.46    2
-
-
+ 
+ 
       %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    1.77    7
       %LOC%   Max. sigma_4 and orb.number:    2.23    7
       %LOC%   Min. sigma_2 and orb.number:    1.56    3
       %LOC%   Min. sigma_4 and orb.number:    2.01    3
-
-
+ 
+ 
       %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    2.18   24
       %LOC%   Max. sigma_4 and orb.number:    2.66   20
       %LOC%   Min. sigma_2 and orb.number:    1.81   13
       %LOC%   Min. sigma_4 and orb.number:    2.31   10
-
-    >>>  CPU Time used in Orbital Localization is   4.83 seconds
-    >>> wall Time used in Orbital Localization is   2.59 seconds
-  
+ 
+    >>>  CPU Time used in Orbital Localization is   1.21 seconds
+    >>> wall Time used in Orbital Localization is   1.21 seconds
       %LOC%
       %LOC% Localized orbitals written to lcm_orbitals.u
       %LOC%
-
+ 
 
     -- Full molecular info --
 
-    FULL: Overall charge of molecule :      0
+    FULL: Overall charge of molecule    :      0
 
-    FULL: Number of electrons        :     16
-    FULL: Number of atoms            :      6
-    FULL: Number of basis func.      :     26
-    FULL: Number of aux. basis func. :      0
-    FULL: Number of core orbitals    :      2
-    FULL: Number of valence orbitals :      6
-    FULL: Number of occ. orbitals    :      8
-    FULL: Number of virt. orbitals   :     18
-    FULL: Local memory use type full :  0.13E-04
-    FULL: Distribute matrices        : F
-
-    Calculating carmom matrix for DEC calculation...
+    FULL: Number of electrons           :     16
+    FULL: Number of atoms               :      6
+    FULL: Number of basis func.         :     26
+    FULL: Number of aux. basis func.    :      0
+    FULL: Number of core orbitals       :      2
+    FULL: Number of valence orbitals    :      6
+    FULL: Number of occ. orbitals       :      8
+    FULL: Number of occ. alpha orbitals :      0
+    FULL: Number of occ. beta  orbitals :      0
+    FULL: Number of virt. orbitals      :     18
+    FULL: Local memory use type full    :  0.13E-04
+    FULL: Distribute matrices           :  F
+ 
     Memory set in input to be:    2.000     GB
-
-
+ 
+ 
     =============================================================================
-                 -- Divide, Expand & Consolidate Coupled-Cluster -- v: 0.02   
+         -- Divide, Expand & Consolidate Coupled-Cluster calculation -- 
     =============================================================================
-
-
-    DEC calculation is carried out...
-
+ 
 
      ================================================ 
                       DEC-CC driver                   
@@ -641,6 +650,7 @@
     Fragment-adapted orbitals                           =           FALSE
     The Integral Screening threshold                    =       0.100E-09
     Memory Distribute Full info                         =           FALSE
+    Atomic Fragment Optimization Correction (AFOC)      =           FALSE
      
     DEC orbitals will be generated using  simple Lowdin charge analysis
     Assignment of Molecular Orbitals to Atoms will be based on Lowdin charge analysis
@@ -653,7 +663,7 @@
     This wave function model can be changed using the .FRAGREDMODEL keyword
     .FRAGREDMODEL
     .CCSD(T) 
-
+ 
 
     --------------------------
       Coupled-cluster input   
@@ -673,15 +683,15 @@
     Use F12 correction           =           FALSE
      
     Generating DEC orbitals using simple Lowdin charge analysis
-
-
+ 
+ 
     Simple Lowdin-based orbital assignment: Summary
     -----------------------------------------------
-
-
+ 
+ 
     ORBITAL DISTRIBUTION INFORMATION
     ********************************
-
+ 
     Atom type   Occ Orbitals   Unocc Orbitals   Occ Secondary  Unocc Secondary
      1    C          4              9              4              9
      2    C          4              9              4              9
@@ -690,26 +700,26 @@
      5    H          0              0              0              0
      6    H          0              0              0              0
     Total:           8             18
-
-
-
+ 
+ 
+ 
     ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)
     **********************************************************************
-
+ 
     Maximum occ orbital extent (#AOs) =     15   -- Orbital index     7
     Maximum virt orbital extent (#AOs) =     18   -- Orbital index     1
     Average occ orbital extent (#AOs)  =      11.5000
     Average virt orbital extent (#AOs) =      11.0000
-
-
+ 
+ 
     >>>  CPU Time used in DEC INIT is   0.00 seconds
     >>> wall Time used in DEC INIT is   0.00 seconds
-
-
-    ******************************************************************
-           ATOMIC FRAGMENTS SORTED ACCORDING TO ESTIMATED SIZES       
-    ******************************************************************
-
+ 
+ 
+    *****************************************************************************
+           ATOMIC FRAGMENTS TO BE DONE SORTED ACCORDING TO ESTIMATED SIZES       
+    *****************************************************************************
+ 
      JobNumber  AtomType  AtomIndex  SizeMeasure
           1       C          1        2028
           2       C          2        2028
@@ -717,148 +727,144 @@
           4       H          4           0
           5       H          5           0
           6       H          6           0
-
-
-
-
+ 
+ 
+ 
+ 
     *** Initiating optimization of atomic fragments ***
-
-
-    Preparing job list...
-
-
-
-    *******************************************************************************
-                 Atomic fragments listed according to total size
-    *******************************************************************************
-       Index  #Occ  #Virt   #Bas  #Aux       Rmax(AOS/AE)      Dmax(AOS/AE)      
-          1      8     18     26      0     1.32    /  2.12       1.32    /  3.10         FRAG_SIZE
-          2      8     18     26      0     1.32    /  2.12       1.32    /  3.10         FRAG_SIZE
-
-    FRAGANALYSIS: Max/Ave/Min occ         :        8       /     8.0000    /       8
-    FRAGANALYSIS: Max/Ave/Min virt        :       18       /     18.000    /      18
-    FRAGANALYSIS: Max/Ave/Min basis       :       26       /     26.000    /      26
-    FRAGANALYSIS: Max/Ave/Min aux basis   :        0       /     0.0000    /       0
-    FRAGANALYSIS: Max/Ave/Min Radius AOS  :      1.3220    /     1.3220    /     1.3220    
-    FRAGANALYSIS: Max/Ave/Min Radius AE   :      2.1203    /     2.1203    /     2.1202    
-    FRAGANALYSIS: Max/Ave/Min Diameter AOS:      1.3220    /     1.3220    /     1.3220    
-    FRAGANALYSIS: Max/Ave/Min Diameter AE :      3.0987    /     3.0987    /     3.0987    
-
-
-
+ 
+ 
+ 
+ 
     *****************************************************
-    *      DEC ESTIMATED FRAGMENT JOB LIST              *
+    *    DEC ESTIMATED FRAGMENT LIST: JOBS TO BE DONE   *
     *****************************************************
-    Number of jobs =         1
-
+ 
      JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis
             1            3744              1       2        8       18       26        0
-
-
+ 
+ 
      DEC JOB SUMMARY: Number of single jobs =          2
      DEC JOB SUMMARY: Number of pair jobs   =          1
-     DEC JOB SUMMARY: Total number of jobs  =          1
+     DEC JOB SUMMARY: Total number of jobs  =          3
+ 
+ 
+ Using MO-CCSD: non-MPI scheme
+ CCSOL: MAIN LOOP      :  6.97    s
+ CCSOL: MAIN LOOP      :  7.03    s
+ Using MO-CCSD: non-MPI scheme
+ CCSOL: MAIN LOOP      :  7.64    s
+ CCSOL: MAIN LOOP      :  7.69    s
+ Using MO-CCSD: non-MPI scheme
+ CCSOL: MAIN LOOP      :  8.35    s
+ CCSOL: MAIN LOOP      :  8.40    s
+ Using MO-CCSD: non-MPI scheme
+ CCSOL: MAIN LOOP      :  9.02    s
+ CCSOL: MAIN LOOP      :  9.07    s
 
+    FOP SUMMARY: Fragment,   1  converged after    0 expansion and    3 reduction steps
 
- *** MPI GROUPSIZE SET TO            2
- MPI Group Information
- Only 1 MPI group of GROUPSIZE:      2
-Master received job       1 from        1 -- missing #jobs:        2
-Master received job       2 from        1 -- missing #jobs:        1
-Master received job       3 from        1 -- missing #jobs:        0
+ Using MO-CCSD: non-MPI scheme
+ CCSOL: MAIN LOOP      :  14.4    s
+ CCSOL: MAIN LOOP      :  14.5    s
+ Using MO-CCSD: non-MPI scheme
+ CCSOL: MAIN LOOP      :  15.1    s
+ CCSOL: MAIN LOOP      :  15.1    s
+ Using MO-CCSD: non-MPI scheme
+ CCSOL: MAIN LOOP      :  15.8    s
+ CCSOL: MAIN LOOP      :  15.8    s
+ Using MO-CCSD: non-MPI scheme
+ CCSOL: MAIN LOOP      :  16.5    s
+ CCSOL: MAIN LOOP      :  16.5    s
 
-    ******************************************************************
-    *                SUMMARY ATOMIC FRAGMENT ERROR                   *
-    ******************************************************************
+    FOP SUMMARY: Fragment,   2  converged after    0 expansion and    3 reduction steps
 
-    Total number of fragments:                                               6
-
-    Estimated contribution beyond the fragment energy contribution:     0.2272752412E-03
-
-
-
+#PAIRDIMS# basis,occ,virt       26       8      18
+ 
+ 
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+ 
+ 85% of available memory (GB)            =  1.70    
+ 
+ Number of atomic basis functions        =      26
+ Number of occupied orbitals AOS/EOS     =       8       8
+ Number of virtual  orbitals AOS/EOS     =      18      18
+ Maximum alpha batch dimension           =       6
+ Maximum gamma batch dimension           =      26
+ Maximum virtual batch dimension         =       2
+ Number of OMP threads                   =       8
+ 
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.128E-02
+ Memory required for tmp array 1 (GB)    = 0.844E-03
+ Memory required for tmp array 2 (GB)    = 0.180E-03
+ Memory required for tmp array 3 (GB)    = 0.260E-03
+ 
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.168E-02
+ Memory required for tmp array 1 (GB)    = 0.184E-04
+ Memory required for tmp array 2 (GB)    = 0.166E-03
+ Memory required for tmp array 3 (GB)    = 0.184E-04
+ Memory required for tmp array 4 (GB)    = 0.553E-04
+ 
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.332E-03
+ Memory required for tmp array 1 (GB)    = 0.166E-03
+ Memory required for tmp array 2 (GB)    = 0.166E-03
+ 
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.168E-02
+ Big Array Memory required       (GB)    = 0.178E-02
+ 
+ BATCH: Number of Gamma batches   =             1
+ BATCH: Number of Alpha batches   =             6
+ BATCH: Number of virtual batches =            9
+ >>>  WALL Time used in MP2 Integral Calculation   0.05 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.05 seconds
+ >>>  WALL Time used in AO to MO transformation   0.01 seconds
+ >>>  CPU Time used in AO to MO transformation   0.01 seconds
+ 
+ 
     ******************************************************************
     *            SUMMARY FOR PAIR ESTIMATE ANALYSIS                  *
     ******************************************************************
-
+ 
     Total number of pairs:                         1
     Number of pairs to calculate:                  1
     Pairs to be skipped from calculation           0
-
+ 
     Pairs to be treated using input FOT            1
-
+ 
     Estimated pair correlation energy:            -0.5140835572E-01
     Estimated contribution from skipped pairs:      0.000000000    
-
-
-
+ 
+ 
+ 
     =================================================================
     Estimated occupied pair energies
     =================================================================
-
+ 
       Frag1  Frag2     Dist(Ang)        Energy
          1       2      1.3220         -0.5140835572E-01    PF_ESTIMATE
-
-
-
-
- *********************************************************************
-  MPI fragment statistics: FRAGMENT OPT. + ESTIM.
- *********************************************************************
-
-
- Printed information
- -------------------
- Job    : Fragment job number
- #occ   : Number of occupied AOS orbitals in fragment
- #vir   : Number of virtual AOS orbitals in fragment
- #bas   : Number of basis functions in fragment
- #aux   : Number of aux basis functions in fragment
- GrpSiz : Number of slaves used for fragment incl. local master (Groupe Size)
- #tasks : Number of integral tasks for fragment (nalpha*ngamma)
- GFLOPS : Accumulated GFLOPS for fragment (local master AND local slaves)
- GGFLOPS: Accumulated GPU GFLOPS for fragment (local master AND local slaves)
- Time(s): Time (in seconds) used by local master (NOT local slaves)
- CommT  : Time (in seconds) used by local master to communicate data to the
-          global master (correspond to job n+1)
- Load   : Load distribution measure (ideally 1.0, smaller in practice)
-       Load1 = (Sum of working and communication times for ALL MPI processes in slot)
-            / (slotsize * [Local master time] )
-       Load2 = (Sum of working times for ALL MPI processes in slot)
-            / (slotsize * [Local master time] )
-
- Note: The Load given below is set to -1 for cases where it is not implemented
-       Similarly, GFLOPS is set to -1 if you have not linked to the PAPI library
-
-
-    Job #occ #vir #bas #aux GrpSiz #tasks   GFLOPS    GGFLOPS    Time(s)      CommT    Load1  Load2
-      1    7   14   26    0      2      0  -1.00       0.00       42.4       0.00      0.972  0.825  STAT
-      2    7   14   26    0      2      0  -1.00       0.00       56.6       0.00      0.980  0.829  STAT
-------------------------------------- Fragment optimization done -------------------------------------
-      3    8   18   26    0      1      1  -1.00       0.00       1.04       0.00      1.000  1.000  STAT
- -----------------------------------------------------------------------------
- Number of jobs done     =        3
- Time-to-solution (s)    =     100.    
- TOTAL time(s) all nodes =     199.    
- Global MPI loss (%)     =    0.522    
- Local MPI loss (%)      =     2.32    
- Total MPI loss (%)      =     2.84    
- -----------------------------------------------------------------------------
-
-
-    >>>  CPU Time used in DEC Atomic Frags and Estimates is  1 minute  40 seconds
-    >>> wall Time used in DEC Atomic Frags and Estimates is  1 minute  40 seconds
-    Preparing job list...
-
-
-
+ 
+ 
+    >>>  CPU Time used in DEC Atomic Frags and Estimates is  10.64 seconds
+    >>> wall Time used in DEC Atomic Frags and Estimates is  10.64 seconds
+ 
+ 
     *******************************************************************************
                  Atomic fragments listed according to total size
     *******************************************************************************
        Index  #Occ  #Virt   #Bas  #Aux       Rmax(AOS/AE)      Dmax(AOS/AE)      
           1      7     14     26      0     1.32    /  2.12       1.32    /  3.10         FRAG_SIZE
           2      7     14     26      0     1.32    /  2.12       1.32    /  3.10         FRAG_SIZE
-
+ 
     FRAGANALYSIS: Max/Ave/Min occ         :        7       /     7.0000    /       7
     FRAGANALYSIS: Max/Ave/Min virt        :       14       /     14.000    /      14
     FRAGANALYSIS: Max/Ave/Min basis       :       26       /     26.000    /      26
@@ -867,408 +873,399 @@ Master received job       3 from        1 -- missing #jobs:        0
     FRAGANALYSIS: Max/Ave/Min Radius AE   :      2.1203    /     2.1203    /     2.1202    
     FRAGANALYSIS: Max/Ave/Min Diameter AOS:      1.3220    /     1.3220    /     1.3220    
     FRAGANALYSIS: Max/Ave/Min Diameter AE :      3.0987    /     3.0987    /     3.0987    
-
-
-
+ 
+ 
+ 
     *****************************************************
-    *               DEC FRAGMENT JOB LIST               *
+    *        DEC FRAGMENT LIST: JOBS TO BE DONE         *
     *****************************************************
-    Number of jobs =         3
-
+ 
      JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis
             1            3744              1       2        8       18       26        0
             2            2548              1                7       14       26        0
             3            2548              2                7       14       26        0
-
-
+ 
+ 
      DEC JOB SUMMARY: Number of single jobs =          2
      DEC JOB SUMMARY: Number of pair jobs   =          1
      DEC JOB SUMMARY: Total number of jobs  =          3
-
-
-
+ 
+ 
+ 
     *** Calculating single and pair interaction energies ***
+ 
+ Using MO-CCSD: non-MPI scheme
+ CCSOL: MAIN LOOP      :  17.6    s
+ 
+ 
+ =*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+         Inside the CCSD(T) driver routine.        
+ *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
+ 
 
- *** MPI GROUPSIZE SET TO            2
- MPI Group Information
- Only 1 MPI group of GROUPSIZE:      2
-Master received job       2 from        2 -- missing #jobs:        2
-Master received job       3 from        2 -- missing #jobs:        1
-Master received job       1 from        1 -- missing #jobs:        0
-    >>>  CPU Time used in DEC Atomic and Pair Fragcalc is  49.26 seconds
-    >>> wall Time used in DEC Atomic and Pair Fragcalc is  49.37 seconds
+-----------------------------
+      CCSD(T) information    
+-----------------------------
 
+Print frag. energies   =    T
+IJK partitioning       =    F
+ABC partitioning       =    T
+Number of ABC buffers  =    2
+Input ABC tile size    =    2
+Single. prec. calc.?   =    F
+Free CPU memory (GB)   =   1.998    
+Are we using GPUs?     =    T
+Asynchronous OpenACC?  =    F
+Number of GPUs         =    1
+Total GPU memory (GB)  =   5.625    
+Free GPU memory (GB)   =   5.521    
+ 
+ 
+ =======================================================================
+                      CCSD(T) INTEGRALS: MEMORY SUMMARY                 
+                              ABC partitioning                          
+ =======================================================================
+ 
+ To be on the safe side we use only 95% of the estimated available memory
+ 
+ 95% of available memory (GB)            =  1.90    
+ 
+ Number of atomic basis functions        =      26
+ Number of occupied orbitals             =       8
+ Number of virtual  orbitals             =      18
+ Maximum alpha batch dimension           =       6
+ Maximum gamma batch dimension           =      26
+ Size of tmp array 1                     =     0.844E-03
+ Size of tmp array 2                     =     0.260E-03
+ Size of tmp array 3                     =     0.799E-04
+ 
+ 
+    >>>  CPU Time used in CCSD(T) INT (ABC) is   0.08 seconds
+    >>> wall Time used in CCSD(T) INT (ABC) is   0.08 seconds
+ 
+ 
+ =*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
+         Done with CCSD(T) integrals        
+ *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+ 
+    >>>  CPU Time used in ABC_LOOP_SER is   3.49 seconds
+    >>> wall Time used in ABC_LOOP_SER is   3.49 seconds
+    >>>  CPU Time used in CCSDPT_DRIVER (TOTAL) is   3.57 seconds
+    >>> wall Time used in CCSDPT_DRIVER (TOTAL) is   3.57 seconds
+ Using MO-CCSD: non-MPI scheme
+ CCSOL: MAIN LOOP      :  21.8    s
+ 
+ 
+ =*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+         Inside the CCSD(T) driver routine.        
+ *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
+ 
 
- *********************************************************************
-  MPI fragment statistics: ALL FRAGMENTS
- *********************************************************************
+-----------------------------
+      CCSD(T) information    
+-----------------------------
 
+Print frag. energies   =    T
+IJK partitioning       =    F
+ABC partitioning       =    T
+Number of ABC buffers  =    2
+Input ABC tile size    =    2
+Single. prec. calc.?   =    F
+Free CPU memory (GB)   =   1.998    
+Are we using GPUs?     =    T
+Asynchronous OpenACC?  =    F
+Number of GPUs         =    1
+Total GPU memory (GB)  =   5.625    
+Free GPU memory (GB)   =   5.506    
+ 
+ 
+ =======================================================================
+                      CCSD(T) INTEGRALS: MEMORY SUMMARY                 
+                              ABC partitioning                          
+ =======================================================================
+ 
+ To be on the safe side we use only 95% of the estimated available memory
+ 
+ 95% of available memory (GB)            =  1.90    
+ 
+ Number of atomic basis functions        =      26
+ Number of occupied orbitals             =       7
+ Number of virtual  orbitals             =      14
+ Maximum alpha batch dimension           =       6
+ Maximum gamma batch dimension           =      26
+ Size of tmp array 1                     =     0.844E-03
+ Size of tmp array 2                     =     0.227E-03
+ Size of tmp array 3                     =     0.612E-04
+ 
+ 
+    >>>  CPU Time used in CCSD(T) INT (ABC) is   0.07 seconds
+    >>> wall Time used in CCSD(T) INT (ABC) is   0.07 seconds
+ 
+ 
+ =*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
+         Done with CCSD(T) integrals        
+ *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+ 
+    >>>  CPU Time used in ABC_LOOP_SER is   1.39 seconds
+    >>> wall Time used in ABC_LOOP_SER is   1.39 seconds
+    >>>  CPU Time used in CCSDPT_DRIVER (TOTAL) is   1.47 seconds
+    >>> wall Time used in CCSDPT_DRIVER (TOTAL) is   1.47 seconds
+ 
+ 
+ **********************************************************************
+ Energy summary for fragment:       1
+ **********************************************************************
+ Single occupied energy =    -0.7871682976E-01
+ Single virtual  energy =    -0.8264839986E-01
+ Single Lagrangian occ term  =      0.000000000    
+ Single Lagrangian virt term =      0.000000000    
+ 
+ 
+ Using MO-CCSD: non-MPI scheme
+ CCSOL: MAIN LOOP      :  23.9    s
+ 
+ 
+ =*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+         Inside the CCSD(T) driver routine.        
+ *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
+ 
 
- Printed information
- -------------------
- Job    : Fragment job number
- #occ   : Number of occupied AOS orbitals in fragment
- #vir   : Number of virtual AOS orbitals in fragment
- #bas   : Number of basis functions in fragment
- #aux   : Number of aux basis functions in fragment
- GrpSiz : Number of slaves used for fragment incl. local master (Groupe Size)
- #tasks : Number of integral tasks for fragment (nalpha*ngamma)
- GFLOPS : Accumulated GFLOPS for fragment (local master AND local slaves)
- GGFLOPS: Accumulated GPU GFLOPS for fragment (local master AND local slaves)
- Time(s): Time (in seconds) used by local master (NOT local slaves)
- CommT  : Time (in seconds) used by local master to communicate data to the
-          global master (correspond to job n+1)
- Load   : Load distribution measure (ideally 1.0, smaller in practice)
-       Load1 = (Sum of working and communication times for ALL MPI processes in slot)
-            / (slotsize * [Local master time] )
-       Load2 = (Sum of working times for ALL MPI processes in slot)
-            / (slotsize * [Local master time] )
+-----------------------------
+      CCSD(T) information    
+-----------------------------
 
- Note: The Load given below is set to -1 for cases where it is not implemented
-       Similarly, GFLOPS is set to -1 if you have not linked to the PAPI library
-
-
-    Job #occ #vir #bas #aux GrpSiz #tasks   GFLOPS    GGFLOPS    Time(s)      CommT    Load1  Load2
-      1    8   18   26    0      1      1  -1.00       0.00       49.4       0.00      1.000  1.000  STAT
-      2    7   14   26    0      1      1  -1.00       0.00       14.0       0.00      1.000  1.000  STAT
-      3    7   14   26    0      1      1  -1.00       0.00       19.3       0.00      1.000  1.000  STAT
- -----------------------------------------------------------------------------
- Number of jobs done     =        3
- Time-to-solution (s)    =     49.4    
- TOTAL time(s) all nodes =     82.7    
- Global MPI loss (%)     =     16.3    
- Local MPI loss (%)      =     0.00    
- Total MPI loss (%)      =     16.3    
- -----------------------------------------------------------------------------
-
-
-
-
+Print frag. energies   =    T
+IJK partitioning       =    F
+ABC partitioning       =    T
+Number of ABC buffers  =    2
+Input ABC tile size    =    2
+Single. prec. calc.?   =    F
+Free CPU memory (GB)   =   1.998    
+Are we using GPUs?     =    T
+Asynchronous OpenACC?  =    F
+Number of GPUs         =    1
+Total GPU memory (GB)  =   5.625    
+Free GPU memory (GB)   =   5.506    
+ 
+ 
+ =======================================================================
+                      CCSD(T) INTEGRALS: MEMORY SUMMARY                 
+                              ABC partitioning                          
+ =======================================================================
+ 
+ To be on the safe side we use only 95% of the estimated available memory
+ 
+ 95% of available memory (GB)            =  1.90    
+ 
+ Number of atomic basis functions        =      26
+ Number of occupied orbitals             =       7
+ Number of virtual  orbitals             =      14
+ Maximum alpha batch dimension           =       6
+ Maximum gamma batch dimension           =      26
+ Size of tmp array 1                     =     0.844E-03
+ Size of tmp array 2                     =     0.227E-03
+ Size of tmp array 3                     =     0.612E-04
+ 
+ 
+    >>>  CPU Time used in CCSD(T) INT (ABC) is   0.08 seconds
+    >>> wall Time used in CCSD(T) INT (ABC) is   0.08 seconds
+ 
+ 
+ =*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
+         Done with CCSD(T) integrals        
+ *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+ 
+    >>>  CPU Time used in ABC_LOOP_SER is   1.39 seconds
+    >>> wall Time used in ABC_LOOP_SER is   1.39 seconds
+    >>>  CPU Time used in CCSDPT_DRIVER (TOTAL) is   1.47 seconds
+    >>> wall Time used in CCSDPT_DRIVER (TOTAL) is   1.47 seconds
+ 
+ 
+ **********************************************************************
+ Energy summary for fragment:       2
+ **********************************************************************
+ Single occupied energy =    -0.7871783855E-01
+ Single virtual  energy =    -0.8264987908E-01
+ Single Lagrangian occ term  =      0.000000000    
+ Single Lagrangian virt term =      0.000000000    
+ 
+ 
+    >>>  CPU Time used in DEC Atomic and Pair Fragcalc is   8.60 seconds
+    >>> wall Time used in DEC Atomic and Pair Fragcalc is   8.60 seconds
+ 
+ 
               ===============================================
               |   Print single and pair fragment energies   |
               ===============================================
-
-
-
+ 
+ 
+ 
     =================================================================
     CCSD occupied single energies
     =================================================================
-
+ 
     Fragment       Energy
          1      -0.7871682976E-01    AF_CCSD_OCC
          2      -0.7871783855E-01    AF_CCSD_OCC
-
-
+ 
+ 
     =================================================================
     CCSD occupied pair energies
     =================================================================
-
+ 
       Frag1  Frag2     Dist(Ang)        Energy
          1       2      1.3220         -0.5259052597E-01    PF_CCSD_OCC
-
-
+ 
+ 
     =================================================================
     (T) occupied single energies
     =================================================================
-
+ 
     Fragment       Energy
          1      -0.1531241588E-02    AF_ParT_OCC_BOTH
          2      -0.1531264041E-02    AF_ParT_OCC_BOTH
-
-
+ 
+ 
     =================================================================
     (T) occupied single energies (fourth order)
     =================================================================
-
+ 
     Fragment       Energy
          1      -0.1619560477E-02    AF_ParT_OCC4
          2      -0.1619590409E-02    AF_ParT_OCC4
-
-
+ 
+ 
     =================================================================
     (T) occupied single energies (fifth order)
     =================================================================
-
+ 
     Fragment       Energy
          1       0.8831888922E-04    AF_ParT_OCC5
          2       0.8832636753E-04    AF_ParT_OCC5
-
-
+ 
+ 
     =================================================================
     (T) occupied pair energies
     =================================================================
-
+ 
       Frag1  Frag2     Dist(Ang)        Energy
          1       2      1.3220         -0.2079273716E-02    PF_ParT_OCC_BOTH
-
-
+ 
+ 
     =================================================================
     (T) occupied pair energies (fourth order)
     =================================================================
-
+ 
       Frag1  Frag2     Dist(Ang)        Energy
          1       2      1.3220         -0.2212347471E-02    PF_ParT_OCC4
-
-
+ 
+ 
     =================================================================
     (T) occupied pair energies (fifth order)
     =================================================================
-
+ 
       Frag1  Frag2     Dist(Ang)        Energy
          1       2      1.3220          0.1330737549E-03    PF_ParT_OCC5
-
-
-
+ 
+ 
+ 
     CCSD occupied correlation energy :    -0.2100251943    
     (T) occupied correlation energy  :    -0.5141779346E-02
     (T) occupied 4th order energy    :    -0.5451498357E-02
     (T) occupied 5th order energy    :     0.3097190116E-03
-
+ 
     Total CCSD(T) occupied correlation energy :    -0.2151669736    
-
-
-
+ 
+ 
+ 
     =============================================================================
-
-
-
-
+ 
+ 
+ 
+ 
     ******************************************************************************
     *                             DEC ENERGY SUMMARY                             *
     ******************************************************************************
-
+ 
      E: Hartree-Fock energy                            :      -77.6001231453
      E: Correlation energy                             :       -0.2151669736
      E: Total CCSD(T) energy                           :      -77.8152901189
      E: Estimated energy from skipped pairs            :        0.0000000000
      E: DEC energy + skipped pairs                     :      -77.8152901189
-
-     E: Estimated DEC err 2                            :        0.0120000000
-     E: Estimated DEC err 3                            :        0.0002272752
-
-
-    >>>  CPU Time used in DEC FINAL is   0.07 seconds
-    >>> wall Time used in DEC FINAL is   0.06 seconds
-
+ 
+     E: Estimated DEC err basic                        :        0.0040000000
+     Estimated DEC err basic is: 2 * N * FOT
+     where N is the number of atomic fragments
+ 
+ 
+ 
+    >>>  CPU Time used in DEC FINAL is   0.01 seconds
+    >>> wall Time used in DEC FINAL is   0.01 seconds
+ 
     CC Memory summary
     -----------------
-     Allocated memory for array4   :   0.000     GB
+     Allocated memory for array4   :  0.6636E-03 GB
      Memory in use for array4      :   0.000     GB
-     Max memory in use for array4  :   0.000     GB
+     Max memory in use for array4  :  0.6636E-03 GB
     ------------------
-
+ 
 
     ------------------------------------------------------
-    Total CPU  time used in DEC          :         149.135     s
-    Total Wall time used in DEC          :         149.483     s
+    Total CPU  time used in DEC          :         19.2549     s
+    Total Wall time used in DEC          :         19.2550     s
     ------------------------------------------------------
 
-
-    Hostname       : localhost.localdomain                             
-    Job finished   : Date: 20/12/2015   Time: 17:32:17
-
-
+ 
+    Job finished   : Date: 01/08/2016   Time: 07:19:17
+ 
+ 
 
     =============================================================================
                               -- end of DEC program --
     =============================================================================
 
-
-
-    Total no. of matmuls used:                      3334
+ 
+ 
+    Total no. of matmuls used:                      3355
     Total no. of Fock/KS matrix evaluations:          13
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                          7.331 MB
-      Max allocated memory, type(matrix)                 200.096 kB
-      Max allocated memory, real(realk)                    7.181 MB
-      Max allocated memory, integer                      149.584 kB
-      Max allocated memory, logical                        4.756 kB
-      Max allocated memory, character                    146.560 kB
-      Max allocated memory, AOBATCH                       24.576 kB
-      Max allocated memory, DECORBITAL                     7.680 kB
-      Max allocated memory, DECFRAG                      226.464 kB
-      Max allocated memory, ODBATCH                        7.920 kB
-      Max allocated memory, LSAOTENSOR                    41.184 kB
-      Max allocated memory, SLSAOTENSOR                   32.016 kB
-      Max allocated memory, ATOMTYPEITEM                 229.584 kB
-      Max allocated memory, ATOMITEM                       4.096 kB
-      Max allocated memory, LSMATRIX                       2.128 kB
-      Max allocated memory, OverlapT                     236.288 kB
+      Max allocated memory, TOTAL                         31.188 MB
+      Max allocated memory, type(matrix)                 231.952 kB
+      Max allocated memory, real(realk)                   31.138 MB
+      Max allocated memory, integer                      299.078 kB
+      Max allocated memory, logical                        2.940 kB
+      Max allocated memory, character                      4.224 kB
+      Max allocated memory, AOBATCH                       26.624 kB
+      Max allocated memory, DECORBITAL                    23.360 kB
+      Max allocated memory, DECFRAG                      336.480 kB
+      Max allocated memory, BATCHTOORB                     1.064 kB
+      Max allocated memory, MYPOINTER                     13.104 kB
+      Max allocated memory, ARRAY                         20.160 kB
+      Max allocated memory, ODBATCH                        6.336 kB
+      Max allocated memory, LSAOTENSOR                    56.448 kB
+      Max allocated memory, SLSAOTENSOR                  104.784 kB
+      Max allocated memory, ATOMTYPEITEM                   1.323 MB
+      Max allocated memory, ATOMITEM                       6.144 kB
+      Max allocated memory, LSMATRIX                      10.944 kB
+      Max allocated memory, OverlapT                       1.191 MB
       Max allocated memory, linkshell                      1.632 kB
-      Max allocated memory, integrand                      1.032 MB
-      Max allocated memory, integralitem                   1.843 MB
-      Max allocated memory, IntWork                      226.464 kB
-      Max allocated memory, Overlap                        3.993 MB
-      Max allocated memory, ODitem                         5.760 kB
-      Max allocated memory, LStensor                      60.175 kB
+      Max allocated memory, integrand                      2.064 MB
+      Max allocated memory, integralitem                  30.870 MB
+      Max allocated memory, IntWork                      477.504 kB
+      Max allocated memory, Overlap                       12.409 MB
+      Max allocated memory, ODitem                         4.608 kB
+      Max allocated memory, LStensor                      35.864 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-
-    The total memory used across all MPI nodes
-      Max allocated memory, TOTAL                         41.621 MB
-    time spent in unlock:        0.0000000000
-    Largest memory allocated on a single MPI slave node (including Master)
-      Max allocated memory, TOTAL                         17.787 MB
-    Largest memory allocated on a single MPI slave node (exclusing Master)
-      Max allocated memory, TOTAL                         17.787 MB
-      Memory statistics for MPI node number         1 
-    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-                      Memory statistics          
-    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-      Allocated MPI memory (TOTAL):                   0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (type(matrix)):            0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (real):                    0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (MPI):                     0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (complex):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (integer):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (logical):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (character):               0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (AOBATCH):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (ODBATCH):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (LSAOTENSOR):              0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (SLSAOTENSOR):             0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (GLOBALLSAOTENSOR):        0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (ATOMTYPEITEM):            0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (ATOMITEM):                0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (LSMATRIX):                0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (DECORBITAL):              0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (DECFRAG):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (overlapType):             0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (BATCHTOORB):              0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (DECAOBATCHINFO):          0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (MYPOINTER):               0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (fragmentAOS):             0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (ARRAY2):                  0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (ARRAY4):                  0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (ARRAY):                   0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (PNOSpaceInfo):            0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (MP2DENS):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (TRACEBACK):               0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (MP2GRAD):                 0 byte  - Should be zero - otherwise a leakage is present
-    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-                      Additional Memory information          
-    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-      Allocated MPI memory (linkshell):               0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (integrand):               0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (integralitem):            0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (IntWork):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (overlap):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (ODitem):                  0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (lstensor):                0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (FMM   ):                  0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (XC    ):                  0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (lvec_data):               0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (lattice_cell):            0 byte  - Should be zero - otherwise a leakage is present
-      Max allocated memory, TOTAL                         17.787 MB
-      Max allocated memory, type(matrix)                   6.800 kB
-      Max allocated memory, real(realk)                   17.776 MB
-      Max allocated memory, integer                      149.584 kB
-      Max allocated memory, logical                        5.776 kB
-      Max allocated memory, character                    148.160 kB
-      Max allocated memory, AOBATCH                       26.624 kB
-      Max allocated memory, DECORBITAL                     6.656 kB
-      Max allocated memory, DECFRAG                      226.464 kB
-      Max allocated memory, BATCHTOORB                     0.392 kB
-      Max allocated memory, MYPOINTER                      2.592 kB
-      Max allocated memory, ARRAY                        276.864 kB
-      Max allocated memory, TRACEBACK                     72.000 Byte
-      Max allocated memory, ODBATCH                        8.800 kB
-      Max allocated memory, LSAOTENSOR                    44.928 kB
-      Max allocated memory, SLSAOTENSOR                   43.056 kB
-      Max allocated memory, ATOMTYPEITEM                   1.378 MB
-      Max allocated memory, ATOMITEM                      11.776 kB
-      Max allocated memory, LSMATRIX                       5.152 kB
-      Max allocated memory, OverlapType                  236.288 kB
-      Max allocated memory, linkshell                      1.632 kB
-      Max allocated memory, integrand                      1.161 MB
-      Max allocated memory, integralitem                  17.640 MB
-      Max allocated memory, Overlap                        6.205 MB
-      Max allocated memory, ODitem                         6.400 kB
-      Max allocated memory, LStensor                     118.080 kB
-    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-
-      Memory statistics for MPI node number         2 
-    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-                      Memory statistics          
-    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-      Allocated MPI memory (TOTAL):                   0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (type(matrix)):            0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (real):                    0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (MPI):                     0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (complex):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (integer):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (logical):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (character):               0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (AOBATCH):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (ODBATCH):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (LSAOTENSOR):              0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (SLSAOTENSOR):             0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (GLOBALLSAOTENSOR):        0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (ATOMTYPEITEM):            0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (ATOMITEM):                0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (LSMATRIX):                0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (DECORBITAL):              0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (DECFRAG):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (overlapType):             0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (BATCHTOORB):              0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (DECAOBATCHINFO):          0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (MYPOINTER):               0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (fragmentAOS):             0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (ARRAY2):                  0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (ARRAY4):                  0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (ARRAY):                   0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (PNOSpaceInfo):            0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (MP2DENS):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (TRACEBACK):               0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (MP2GRAD):                 0 byte  - Should be zero - otherwise a leakage is present
-    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-                      Additional Memory information          
-    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-      Allocated MPI memory (linkshell):               0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (integrand):               0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (integralitem):            0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (IntWork):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (overlap):                 0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (ODitem):                  0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (lstensor):                0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (FMM   ):                  0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (XC    ):                  0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (lvec_data):               0 byte  - Should be zero - otherwise a leakage is present
-      Allocated MPI memory (lattice_cell):            0 byte  - Should be zero - otherwise a leakage is present
-      Max allocated memory, TOTAL                         16.504 MB
-      Max allocated memory, type(matrix)                   6.872 kB
-      Max allocated memory, real(realk)                    9.952 MB
-      Max allocated memory, integer                      149.584 kB
-      Max allocated memory, logical                        5.432 kB
-      Max allocated memory, character                    148.160 kB
-      Max allocated memory, AOBATCH                       26.624 kB
-      Max allocated memory, DECORBITAL                     4.992 kB
-      Max allocated memory, DECFRAG                      226.464 kB
-      Max allocated memory, BATCHTOORB                     0.392 kB
-      Max allocated memory, ARRAY                        276.864 kB
-      Max allocated memory, TRACEBACK                     72.000 Byte
-      Max allocated memory, ODBATCH                        8.800 kB
-      Max allocated memory, LSAOTENSOR                    44.928 kB
-      Max allocated memory, SLSAOTENSOR                   43.056 kB
-      Max allocated memory, ATOMTYPEITEM                   2.296 MB
-      Max allocated memory, ATOMITEM                      16.896 kB
-      Max allocated memory, LSMATRIX                       2.128 kB
-      Max allocated memory, OverlapType                  236.288 kB
-      Max allocated memory, linkshell                      1.632 kB
-      Max allocated memory, integrand                      1.161 MB
-      Max allocated memory, integralitem                   3.940 MB
-      Max allocated memory, Overlap                        6.205 MB
-      Max allocated memory, ODitem                         6.400 kB
-      Max allocated memory, LStensor                      60.175 kB
-    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-
-      Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
-    >>>  CPU Time used in LSDALTON is  2 minutes 44 seconds
-    >>> wall Time used in LSDALTON is  2 minutes 37 seconds
+ 
+    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    This is a non MPI calculation so naturally no memory is allocated on slaves!
+    >>>  CPU Time used in LSDALTON is  25.06 seconds
+    >>> wall Time used in LSDALTON is  25.06 seconds
 
     End simulation
-     Date and time (Linux)  : Sun Dec 20 17:32:17 2015
-     Host name              : localhost.localdomain                   
+     Date and time (Linux)  : Mon Aug  1 07:19:17 2016
+     Host name              : nid02359                                

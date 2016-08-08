@@ -774,8 +774,6 @@ end subroutine AddF12CcouplingCorrection
            &tensor_occEOS=t2occ,tensor_virtEOS=t2virt,decnp=.true.)
         call tensor_extract_eos_indices(ccsdpt_t2,frag%noccEOS,frag%nvirtEOS,frag%idxo,frag%idxu, &
            & tensor_occEOS=ccsdpt_t2occ,tensor_virtEOS=ccsdpt_t2virt,decnp=.true.)
-        ! release ccsd(t) doubles amplitudes
-        call tensor_free(ccsdpt_t2)
 
         call get_decnp_fragment_energy(frag,ccsdpt_t2occ,ccsdpt_t2virt,t2occ,t2virt,.true.)
         call ccsdpt_decnp_e5_frag(frag,t1,ccsdpt_t1)
@@ -785,8 +783,6 @@ end subroutine AddF12CcouplingCorrection
            & tensor_virtEOS=ccsdpt_t2virt)
         call tensor_extract_eos_indices(t2,frag%noccEOS,frag%nvirtEOS,frag%idxo,frag%idxu,tensor_occEOS=t2occ, &
            & tensor_virtEOS=t2virt)
-        ! release ccsd(t) doubles amplitudes
-        call tensor_free(ccsdpt_t2)
 
         call get_pair_fragment_pT4_energy(ccsdpt_t2occ,ccsdpt_t2virt,t2occ,t2virt,&
            & frag1,frag2,frag)
@@ -797,17 +793,16 @@ end subroutine AddF12CcouplingCorrection
            & tensor_virtEOS=ccsdpt_t2virt)
         call tensor_extract_eos_indices(t2,frag%noccEOS,frag%nvirtEOS,frag%idxo,frag%idxu,tensor_occEOS=t2occ, &
            & tensor_virtEOS=t2virt)
-        ! release ccsd(t) doubles amplitudes
-        call tensor_free(ccsdpt_t2)
 
         call get_single_fragment_pT4_energy(ccsdpt_t2occ,ccsdpt_t2virt,t2occ,t2virt,frag)
         call ccsdpt_energy_e5_frag(frag,t1,ccsdpt_t1)
      end if
 
      ! free stuff
-     call tensor_free(ccsdpt_t1)
      call tensor_free(ccsdpt_t2occ)
      call tensor_free(ccsdpt_t2virt)
+     call tensor_free(ccsdpt_t2)
+     call tensor_free(ccsdpt_t1)
      call tensor_free(t2occ)
      call tensor_free(t2virt)
 
