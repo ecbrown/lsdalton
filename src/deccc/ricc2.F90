@@ -96,7 +96,6 @@ subroutine get_ccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit)
    real(realk) :: dtw, ttot
    character(80) :: tlabel
 
-
    call time_start_phase(PHASE_INIT,twall=ttot)
 
    ! print timings?
@@ -1191,6 +1190,12 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
    integer :: i,ii,aa, iexc, output, nm
    real(realk), external :: ddot
 
+   ! Timings
+   real(realk) :: dtw, ttot, dteta, dtxi
+   character(80) :: tlabel
+
+   call time_start_phase(PHASE_WORK,twall=ttot)
+
    ! Background buffering and local argument
    bg = mem_is_background_buf_init()
    local = set_default_local_argument()
@@ -1271,7 +1276,10 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
    call mem_dealloc(w1)
 
    call mem_alloc(dens,nm,nm,'ricc2 trans mom dens')
-   dens = 0.0_realk
+   call ls_dzero(dens,nm*nm)
+   call time_start_phase(PHASE_WORK,dt=dtw)
+   dtxi = 0.0_realk
+   dteta = 0.0_realk
 
    ! loop over each transition
    ! -------------------------
@@ -1281,11 +1289,15 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
       ! ---------------------------------------------------------
       call get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,m1(iexc),Co,Cv,xv,yo, &
          & eocc,evir,excit(iexc),lsit,tbar1,r1(iexc),.true.)
+      call time_start_phase(PHASE_WORK,dt=dtw)
+      dtxi = dtxi + dtw
 
       ! add eta density matrix from right eigenvectors
       ! ----------------------------------------------
       call get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1(iexc),Co,Cv,xv,yo, &
          & eocc,evir,excit(iexc),lsit)
+      call time_start_phase(PHASE_WORK,dt=dtw)
+      dteta = dteta + dtw
 
       ! get left transition moments
       ! ---------------------------
@@ -1297,6 +1309,8 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
       ! --------------------------------------------
       call get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,l1(iexc),Co,Cv,xv,yo, &
          & eocc,evir,excit(iexc),lsit)
+      call time_start_phase(PHASE_WORK,dt=dtw)
+      dtxi = dtxi + dtw
 
       ! get right transition moments
       ! ----------------------------
@@ -1329,6 +1343,13 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
    call tensor_free(yo)
    call mem_dealloc(diplen_mo)
    call mem_dealloc(dens)
+
+   call time_start_phase(PHASE_WORK,ttot=ttot)
+   write(output,'(/,x,a)') "RI-CC2 transition dipole moments module:"
+   write(output,'(x,a)') "----------------------------------------"
+   write(output,'(/,6x,a,f10.2,a)') "xi  density matrix: ",dtxi/60.0_realk," min."
+   write(output,'(6x,a,f10.2,a)')   "eta density matrix: ",dteta/60.0_realk," min."
+   write(output,'(6x,a,f10.2,a)')   "total wall time   : ",ttot/60.0_realk," min."
 
 end subroutine get_ricc2_transition_dipole_moments
 
@@ -1469,7 +1490,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
    real(realk) :: dtw, ttot
    character(80) :: tlabel
 
-   call time_start_phase(PHASE_INIT,twall=ttot)
+   call time_start_phase(PHASE_WORK,twall=ttot)
 
    ! Background buffering and local argument
    bg = mem_is_background_buf_init()
@@ -1676,8 +1697,8 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
    call tensor_free(Uo)
    call tensor_free(Uv)
 
-   call time_start_phase(PHASE_WORK,dt=dtw)
-   write(output,'(/,x,a,f14.2,a)') "RICC2: <L|R> normalization: ",dtw/60.0_realk," min."
+   call time_start_phase(PHASE_WORK,ttot=ttot)
+   write(output,'(/,x,a,f14.2,a)') "RICC2: <L|R> normalization: ",ttot/60.0_realk," min."
    
 end subroutine ricc2_normalize_excitation_vectors
 
