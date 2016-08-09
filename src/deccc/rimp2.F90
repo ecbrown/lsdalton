@@ -2481,7 +2481,7 @@ subroutine SOSRIMP2_energy(MyFragment)
    real(realk),pointer :: toccAI(:),toccAiloc(:),toccAlocilocJ(:),toccBdiag(:),toccBloc(:)
    real(realk),pointer :: tvirtAB(:),tvirtAbloc(:),Walphabeta(:),Ealpha(:)
    real(realk),pointer :: WalphabetaP(:),WalphabetaQ(:)
-   logical :: ABdecompCreate,useGPU,useGPU1,useGPU2,CtmpTmpArray
+   logical :: ABdecompCreate,useGPU,CtmpTmpArray
    integer,pointer :: IPVT(:)
    integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
    TYPE(MOLECULARORBITALINFO) :: orbitalInfo
@@ -2556,21 +2556,8 @@ subroutine SOSRIMP2_energy(MyFragment)
 #endif
 
 #ifdef VAR_CUBLAS
-
    ! initialize the CUBLAS context
    stat = cublasCreate_v2(cublas_handle)
-   print*,'cublasCreate_v2 gives stat=',stat
-!  For some reason this breaks the code - I do not know why.
-!   stat = cudaSetDevice(int(0,kind=4))
-!   print*,'cudaSetDevice(0) gives stat=',stat
-   !print*,'known results are:'
-   !print*,'cudaSuccess',cudaSuccess
-   !print*,'cudaErrorInvalidDevice',cudaErrorInvalidDevice
-   !print*,'cudaErrorDeviceAlreadyInUse ',cudaErrorDeviceAlreadyInUse 
-
-   ! set the cublas handle to match the synchronous openacc handle 
-   !This Breaks the code - I do not know why
-   !  stat = acc_set_cuda_stream(acc_async_sync,cublas_handle)
    handle_cptr = acc_get_cuda_stream(acc_async_sync)
    stat = cublasSetStream_v2 ( cublas_handle, handle_cptr )
 #endif
@@ -2927,7 +2914,6 @@ subroutine SOSRIMP2_energy(MyFragment)
    ENDIF
    ! Ctmp2(alpha,a,i,l) = TauVirt(A,l)*TauOcc(I,l)*C(alpha,A,I)*U(I,i)*U(A,a)
    CtmpTmpArray = .FALSE. 
-   print*,'BuildLTSOSRIMP2OccModifiedFitCoeff',NBA,noccOut,nvirt,nvirt8,nLaplace
    call BuildLTRIMP2OccModifiedFitCoeff(NBA,noccOut,nvirt,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
         & UseGPU,nocc,nocc8,Calpha,TauOcc,UoccT,UoccEOST,TauVirt,UvirtT,async_id,&
         & cublas_handle,CtmpTmpArray)
@@ -2941,13 +2927,11 @@ subroutine SOSRIMP2_energy(MyFragment)
    call BuildRIMP2OccFitCoeff(NBA,noccOut,nvirt,Calpha3,use_bg_buf,&
         & UseGPU,nocc,Calpha,UoccEOST,UvirtT,async_id,cublas_handle)
    
-   print*,'MyFragment%pairfrag',MyFragment%pairfrag
    PairW = 0 !correspond to atomic fragment
    IF(MyFragment%pairfrag)PairW = 1  !Occupied partitioning pair
    call CalcEnergyCos(nLaplace,nvirt,noccOut,Ctmp2,Calpha3,mynum,numnodes,&
         & CollaborateWithSlaves,NBA,use_bg_buf,UseGPU,async_id,cublas_handle,&
         & PairW,EnergySOS,nbasisAux,laplaceW)
-   
    !$acc exit data delete(Calpha3,Ctmp2) if(UseGPU)
    IF(use_bg_buf)THEN
       call mem_pseudo_dealloc(Calpha3)
@@ -2958,7 +2942,6 @@ subroutine SOSRIMP2_energy(MyFragment)
    ENDIF
       
    EnergySOS = -2.0E0_realk*EnergySOS
-   print*,'Occ EnergySOS',EnergySOS
    write(decinfo%output,*)'Occ EnergySOS',EnergySOS
 
    !cos denotes the component of the opposite-spin energy contribution
@@ -2994,7 +2977,6 @@ subroutine SOSRIMP2_energy(MyFragment)
    call BuildRIMP2VirtFitCoeff(NBA,nvirt,nvirtOut,Calpha3,use_bg_buf,&
         & UseGPU,nocc,Calpha,UoccT,UvirtEOST,async_id,cublas_handle)
    
-   print*,'MyFragment%pairfrag',MyFragment%pairfrag
    PairW = 0 !correspond to atomic fragment
    IF(MyFragment%pairfrag)PairW = 2 !Virtual pair
    call CalcEnergyCos(nLaplace,nvirtOut,nocc,Ctmp2,Calpha3,mynum,numnodes,&
@@ -6144,7 +6126,7 @@ subroutine energyJ(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,EnergySOS,laplaceW)
 
 end subroutine energyJ
 
-subroutine CalcEnergyCOSnonmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,EnergyCOS,laplaceW)
+subroutine CalcEnergyCOSnonmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,EnergyCOS,laplaceW,UseGPU)
   implicit none
   !> number of laplace quadrature points 
   integer,intent(in) :: nLaplace
@@ -6162,28 +6144,47 @@ subroutine CalcEnergyCOSnonmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,EnergyCO
   real(realk),intent(in) :: laplaceW(nLaplace)
   !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: EnergyCOS
+  !> should the energy be calculated on the GPU
+  logical,intent(in) :: UseGPU
   !
   integer :: I,l,alpha,beta
   real(realk) :: Wtmp
-
-  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
-  !$OMP Wtmp) SHARED(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
-  !$OMP laplaceW) REDUCTION(+:EnergyCOS)
-  do beta=1,NBA
-     do alpha=1,NBA
-        do l=1,nLaplace           
-           Wtmp = 0.0E0_realk
-           do I=1,nvirt*noccOut
-              Wtmp = Wtmp + Ctmp2(alpha,I,l)*Calpha3(beta,I)
+  IF(UseGPU)THEN
+     !$ACC PARALLEL LOOP COLLAPSE(3) PRIVATE(I,l,alpha,beta,&
+     !$ACC Wtmp) FIRSTPRIVATE(NBA,nLaplace,nvirt,noccOut) present(Ctmp2,&
+     !$ACC Calpha3,laplaceW,EnergyCOS) REDUCTION(+:EnergyCOS) 
+     do beta=1,NBA
+        do alpha=1,NBA
+           do l=1,nLaplace           
+              Wtmp = 0.0E0_realk
+              do I=1,nvirt*noccOut
+                 Wtmp = Wtmp + Ctmp2(alpha,I,l)*Calpha3(beta,I)
+              enddo
+              EnergyCOS = EnergyCOS + Wtmp*Wtmp*laplaceW(l)           
            enddo
-           EnergyCOS = EnergyCOS + Wtmp*Wtmp*laplaceW(l)           
         enddo
      enddo
-  enddo
-  !$OMP END PARALLEL DO
+     !$ACC END PARALLEL LOOP
+  ELSE
+     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
+     !$OMP Wtmp) SHARED(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
+     !$OMP laplaceW) REDUCTION(+:EnergyCOS)
+     do beta=1,NBA
+        do alpha=1,NBA
+           do l=1,nLaplace           
+              Wtmp = 0.0E0_realk
+              do I=1,nvirt*noccOut
+                 Wtmp = Wtmp + Ctmp2(alpha,I,l)*Calpha3(beta,I)
+              enddo
+              EnergyCOS = EnergyCOS + Wtmp*Wtmp*laplaceW(l)           
+           enddo
+        enddo
+     enddo
+     !$OMP END PARALLEL DO
+  ENDIF
 end subroutine CalcEnergyCOSnonmpi
 
-subroutine CalcEnergyCOSnonmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,EnergyCOS,laplaceW)
+subroutine CalcEnergyCOSnonmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,EnergyCOS,laplaceW,UseGPU)
   implicit none
   !> number of laplace quadrature points 
   integer,intent(in) :: nLaplace
@@ -6201,41 +6202,75 @@ subroutine CalcEnergyCOSnonmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,E
   real(realk),intent(in) :: laplaceW(nLaplace)
   !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: EnergyCOS
+  !> should the energy be calculated on the GPU
+  logical,intent(in) :: UseGPU
   !
   integer :: I,l,alpha,beta,A
   real(realk) :: WtmpP,WtmpQ
 
-  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
-  !$OMP WtmpP,WtmpQ) SHARED(NBA,nLaplace,nvirt,noccOut,Ctmp2,&
-  !$OMP Calpha3,laplaceW,RIMP2eosP,RIMP2eosQ) REDUCTION(+:EnergyCOS)
-  do beta=1,NBA
-     do alpha=1,NBA
-        do l=1,nLaplace           
-           WtmpP = 0.0E0_realk
-           do I=1,noccOut
-              IF(RIMP2eosP(I))THEN
-                 do A=1,nvirt
-                    WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
-                 enddo
-              ENDIF
+  IF(UseGPU)THEN
+     !$ACC PARALLEL LOOP COLLAPSE(3) PRIVATE(I,l,alpha,beta,&
+     !$ACC WtmpP,WtmpQ) FIRSTPRIVATE(NBA,nLaplace,nvirt,&
+     !$ACC noccOut) PRESENT(Ctmp2,Calpha3,laplaceW,RIMP2eosP,&
+     !$ACC RIMP2eosQ,EnergyCOS) REDUCTION(+:EnergyCOS)
+     do beta=1,NBA
+        do alpha=1,NBA
+           do l=1,nLaplace           
+              WtmpP = 0.0E0_realk
+              do I=1,noccOut
+                 IF(RIMP2eosP(I))THEN
+                    do A=1,nvirt
+                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              WtmpQ = 0.0E0_realk
+              do I=1,noccOut
+                 IF(RIMP2eosQ(I))THEN
+                    do A=1,nvirt
+                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              !WtmpP*WtmpQ + WtmpQ*WtmpP = 2*WtmpP*WtmpQ
+              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)
            enddo
-           WtmpQ = 0.0E0_realk
-           do I=1,noccOut
-              IF(RIMP2eosQ(I))THEN
-                 do A=1,nvirt
-                    WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
-                 enddo
-              ENDIF
-           enddo
-           !WtmpP*WtmpQ + WtmpQ*WtmpP = 2*WtmpP*WtmpQ
-           EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)
         enddo
      enddo
-  enddo
-  !$OMP END PARALLEL DO
+     !$ACC END PARALLEL LOOP
+  ELSE
+     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
+     !$OMP WtmpP,WtmpQ) SHARED(NBA,nLaplace,nvirt,noccOut,Ctmp2,&
+     !$OMP Calpha3,laplaceW,RIMP2eosP,RIMP2eosQ) REDUCTION(+:EnergyCOS)
+     do beta=1,NBA
+        do alpha=1,NBA
+           do l=1,nLaplace           
+              WtmpP = 0.0E0_realk
+              do I=1,noccOut
+                 IF(RIMP2eosP(I))THEN
+                    do A=1,nvirt
+                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              WtmpQ = 0.0E0_realk
+              do I=1,noccOut
+                 IF(RIMP2eosQ(I))THEN
+                    do A=1,nvirt
+                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              !WtmpP*WtmpQ + WtmpQ*WtmpP = 2*WtmpP*WtmpQ
+              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)
+           enddo
+        enddo
+     enddo
+     !$OMP END PARALLEL DO
+  ENDIF
 end subroutine CalcEnergyCOSnonmpiPairOcc
 
-subroutine CalcEnergyCOSnonmpiPairVirt(NBA,nLaplace,nvirtOut,nocc,Ctmp2,Calpha3,EnergyCOS,laplaceW)
+subroutine CalcEnergyCOSnonmpiPairVirt(NBA,nLaplace,nvirtOut,nocc,Ctmp2,Calpha3,EnergyCOS,laplaceW,UseGPU)
   implicit none
   !> number of laplace quadrature points 
   integer,intent(in) :: nLaplace
@@ -6253,40 +6288,73 @@ subroutine CalcEnergyCOSnonmpiPairVirt(NBA,nLaplace,nvirtOut,nocc,Ctmp2,Calpha3,
   real(realk),intent(in) :: laplaceW(nLaplace)
   !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: EnergyCOS
+  !> should the energy be calculated on the GPU
+  logical,intent(in) :: UseGPU
   !
   integer :: I,l,alpha,beta,A
   real(realk) :: WtmpP,WtmpQ
 
-  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
-  !$OMP WtmpP,WtmpQ) SHARED(NBA,nLaplace,nvirtOut,nocc,Ctmp2,&
-  !$OMP Calpha3,laplaceW,RIMP2eosVirtP,RIMP2eosVirtQ) REDUCTION(+:EnergyCOS)
-  do beta=1,NBA
-     do alpha=1,NBA
-        do l=1,nLaplace           
-           WtmpP = 0.0E0_realk
-           do A=1,nvirtOut
-              IF(RIMP2eosVirtP(A))THEN
-                 do I=1,nocc
-                    WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
-                 enddo
-              ENDIF
+  IF(UseGPU)THEN
+     !$ACC PARALLEL LOOP COLLAPSE(3) PRIVATE(I,l,alpha,beta,&
+     !$ACC WtmpP,WtmpQ) FIRSTPRIVATE(NBA,nLaplace,nvirtOut,&
+     !$ACC nocc) PRESENT(Ctmp2,Calpha3,laplaceW,RIMP2eosVirtP,&
+     !$ACC RIMP2eosVirtQ,EnergyCOS) REDUCTION(+:EnergyCOS)
+     do beta=1,NBA
+        do alpha=1,NBA
+           do l=1,nLaplace           
+              WtmpP = 0.0E0_realk
+              do A=1,nvirtOut
+                 IF(RIMP2eosVirtP(A))THEN
+                    do I=1,nocc
+                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              WtmpQ = 0.0E0_realk
+              do A=1,nvirtOut
+                 IF(RIMP2eosVirtQ(A))THEN
+                    do I=1,nocc
+                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)
            enddo
-           WtmpQ = 0.0E0_realk
-           do A=1,nvirtOut
-              IF(RIMP2eosVirtQ(A))THEN
-                 do I=1,nocc
-                    WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
-                 enddo
-              ENDIF
-           enddo
-           EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)
         enddo
      enddo
-  enddo
-  !$OMP END PARALLEL DO
+     !$ACC END PARALLEL LOOP
+  ELSE     
+     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
+     !$OMP WtmpP,WtmpQ) SHARED(NBA,nLaplace,nvirtOut,nocc,Ctmp2,&
+     !$OMP Calpha3,laplaceW,RIMP2eosVirtP,RIMP2eosVirtQ) REDUCTION(+:EnergyCOS)
+     do beta=1,NBA
+        do alpha=1,NBA
+           do l=1,nLaplace           
+              WtmpP = 0.0E0_realk
+              do A=1,nvirtOut
+                 IF(RIMP2eosVirtP(A))THEN
+                    do I=1,nocc
+                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              WtmpQ = 0.0E0_realk
+              do A=1,nvirtOut
+                 IF(RIMP2eosVirtQ(A))THEN
+                    do I=1,nocc
+                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)
+           enddo
+        enddo
+     enddo
+     !$OMP END PARALLEL DO
+  ENDIF
 end subroutine CalcEnergyCOSnonmpiPairVirt
 
-subroutine CalcEnergyCOSmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,NBAmpi,EnergyCOS,laplaceW)
+subroutine CalcEnergyCOSmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,NBAmpi,EnergyCOS,laplaceW,UseGPU)
   implicit none
   !> number of laplace quadrature points 
   integer,intent(in) :: nLaplace
@@ -6306,28 +6374,48 @@ subroutine CalcEnergyCOSmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,NBAmpi,EnergyC
   real(realk),intent(in) :: laplaceW(nLaplace)
   !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: EnergyCOS
+  !> should the energy be calculated on the GPU
+  logical,intent(in) :: UseGPU
   !
   integer :: I,l,alpha,beta
   real(realk) :: Wtmp
 
-  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
-  !$OMP Wtmp) SHARED(NBA,NBAmpi,nLaplace,nvirt,noccOut,Ctmp2,&
-  !$OMP Cmpi,laplaceW) REDUCTION(+:EnergyCOS)
-  do beta=1,NBAmpi
-     do alpha=1,NBA
-        do l=1,nLaplace           
-           Wtmp = 0.0E0_realk
-           do I=1,nvirt*noccOut
-              Wtmp = Wtmp + Ctmp2(alpha,I,l)*Cmpi(beta,I)
+  IF(UseGPU)THEN
+     !$ACC PARALLEL LOOP COLLAPSE(3) PRIVATE(I,l,alpha,beta,&
+     !$ACC Wtmp) FIRSTPRIVATE(NBA,NBAmpi,nLaplace,nvirt,noccOut) present(Ctmp2,&
+     !$ACC Cmpi,laplaceW,EnergyCOS) REDUCTION(+:EnergyCOS) 
+     do beta=1,NBAmpi
+        do alpha=1,NBA
+           do l=1,nLaplace           
+              Wtmp = 0.0E0_realk
+              do I=1,nvirt*noccOut
+                 Wtmp = Wtmp + Ctmp2(alpha,I,l)*Cmpi(beta,I)
+              enddo
+              EnergyCOS = EnergyCOS + Wtmp*Wtmp*laplaceW(l)           
            enddo
-           EnergyCOS = EnergyCOS + Wtmp*Wtmp*laplaceW(l)           
         enddo
      enddo
-  enddo
-  !$OMP END PARALLEL DO
+     !$ACC END PARALLEL LOOP
+  ELSE
+     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
+     !$OMP Wtmp) SHARED(NBA,NBAmpi,nLaplace,nvirt,noccOut,Ctmp2,&
+     !$OMP Cmpi,laplaceW) REDUCTION(+:EnergyCOS)
+     do beta=1,NBAmpi
+        do alpha=1,NBA
+           do l=1,nLaplace           
+              Wtmp = 0.0E0_realk
+              do I=1,nvirt*noccOut
+                 Wtmp = Wtmp + Ctmp2(alpha,I,l)*Cmpi(beta,I)
+              enddo
+              EnergyCOS = EnergyCOS + Wtmp*Wtmp*laplaceW(l)           
+           enddo
+        enddo
+     enddo
+     !$OMP END PARALLEL DO
+  ENDIF
 end subroutine CalcEnergyCOSmpi
 
-subroutine CalcEnergyCOSmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,NBAmpi,EnergyCOS,laplaceW)
+subroutine CalcEnergyCOSmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,NBAmpi,EnergyCOS,laplaceW,UseGPU)
   implicit none
   !> number of laplace quadrature points 
   integer,intent(in) :: nLaplace
@@ -6347,40 +6435,73 @@ subroutine CalcEnergyCOSmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,NBAmpi,
   real(realk),intent(in) :: laplaceW(nLaplace)
   !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: EnergyCOS
+  !> should the energy be calculated on the GPU
+  logical,intent(in) :: UseGPU
   !
   integer :: I,l,alpha,beta,A
   real(realk) :: WtmpP,WtmpQ
 
-  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
-  !$OMP WtmpP,WtmpQ) SHARED(NBA,NBAmpi,nLaplace,nvirt,noccOut,Ctmp2,&
-  !$OMP Cmpi,laplaceW,RIMP2eosP,RIMP2eosQ) REDUCTION(+:EnergyCOS)
-  do beta=1,NBAmpi
-     do alpha=1,NBA
-        do l=1,nLaplace           
-           WtmpP = 0.0E0_realk
-           do I=1,noccOut
-              IF(RIMP2eosP(I))THEN
-                 do A=1,nvirt
-                    WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
-                 enddo
-              ENDIF
+  IF(UseGPU)THEN
+     !$ACC PARALLEL LOOP COLLAPSE(3) PRIVATE(I,l,alpha,beta,&
+     !$ACC WtmpP,WtmpQ) FIRSTPRIVATE(NBA,NBAmpi,nLaplace,nvirt,&
+     !$ACC noccOut) PRESENT(Ctmp2,Cmpi,laplaceW,RIMP2eosP,&
+     !$ACC RIMP2eosQ,EnergyCOS) REDUCTION(+:EnergyCOS)
+     do beta=1,NBAmpi
+        do alpha=1,NBA
+           do l=1,nLaplace           
+              WtmpP = 0.0E0_realk
+              do I=1,noccOut
+                 IF(RIMP2eosP(I))THEN
+                    do A=1,nvirt
+                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              WtmpQ = 0.0E0_realk
+              do I=1,noccOut
+                 IF(RIMP2eosQ(I))THEN
+                    do A=1,nvirt
+                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)           
            enddo
-           WtmpQ = 0.0E0_realk
-           do I=1,noccOut
-              IF(RIMP2eosQ(I))THEN
-                 do A=1,nvirt
-                    WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
-                 enddo
-              ENDIF
-           enddo
-           EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)           
         enddo
      enddo
-  enddo
-  !$OMP END PARALLEL DO
+     !$ACC END PARALLEL LOOP
+  ELSE
+     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
+     !$OMP WtmpP,WtmpQ) SHARED(NBA,NBAmpi,nLaplace,nvirt,noccOut,Ctmp2,&
+     !$OMP Cmpi,laplaceW,RIMP2eosP,RIMP2eosQ) REDUCTION(+:EnergyCOS)
+     do beta=1,NBAmpi
+        do alpha=1,NBA
+           do l=1,nLaplace           
+              WtmpP = 0.0E0_realk
+              do I=1,noccOut
+                 IF(RIMP2eosP(I))THEN
+                    do A=1,nvirt
+                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              WtmpQ = 0.0E0_realk
+              do I=1,noccOut
+                 IF(RIMP2eosQ(I))THEN
+                    do A=1,nvirt
+                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)           
+           enddo
+        enddo
+     enddo
+     !$OMP END PARALLEL DO
+  ENDIF
 end subroutine CalcEnergyCOSmpiPairOcc
 
-subroutine CalcEnergyCOSmpiPairVirt(NBA,nLaplace,nvirtOut,nocc,Ctmp2,Cmpi,NBAmpi,EnergyCOS,laplaceW)
+subroutine CalcEnergyCOSmpiPairVirt(NBA,nLaplace,nvirtOut,nocc,Ctmp2,Cmpi,NBAmpi,EnergyCOS,laplaceW,UseGPU)
   implicit none
   !> number of laplace quadrature points 
   integer,intent(in) :: nLaplace
@@ -6400,37 +6521,70 @@ subroutine CalcEnergyCOSmpiPairVirt(NBA,nLaplace,nvirtOut,nocc,Ctmp2,Cmpi,NBAmpi
   real(realk),intent(in) :: laplaceW(nLaplace)
   !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: EnergyCOS
+  !> should the energy be calculated on the GPU
+  logical,intent(in) :: UseGPU
   !
   integer :: I,l,alpha,beta,A
   real(realk) :: WtmpP,WtmpQ
 
-  !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
-  !$OMP WtmpP,WtmpQ) SHARED(NBA,NBAmpi,nLaplace,nvirtOut,nocc,Ctmp2,&
-  !$OMP Cmpi,laplaceW,RIMP2eosVirtP,RIMP2eosVirtQ) REDUCTION(+:EnergyCOS)
-  do beta=1,NBAmpi
-     do alpha=1,NBA
-        do l=1,nLaplace           
-           WtmpP = 0.0E0_realk
-           do A=1,nvirtOut
-              IF(RIMP2eosVirtP(A))THEN
-                 do I=1,nocc
-                    WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
-                 enddo
-              ENDIF
+  IF(UseGPU)THEN
+     !$ACC PARALLEL LOOP COLLAPSE(3) PRIVATE(I,l,alpha,beta,&
+     !$ACC WtmpP,WtmpQ) FIRSTPRIVATE(NBA,NBAmpi,nLaplace,nvirtOut,&
+     !$ACC nocc) PRESENT(Ctmp2,Cmpi,laplaceW,RIMP2eosVirtP,&
+     !$ACC RIMP2eosVirtQ,EnergyCOS) REDUCTION(+:EnergyCOS)
+     do beta=1,NBAmpi
+        do alpha=1,NBA
+           do l=1,nLaplace           
+              WtmpP = 0.0E0_realk
+              do A=1,nvirtOut
+                 IF(RIMP2eosVirtP(A))THEN
+                    do I=1,nocc
+                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              WtmpQ = 0.0E0_realk
+              do A=1,nvirtOut
+                 IF(RIMP2eosVirtQ(A))THEN
+                    do I=1,nocc
+                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)           
            enddo
-           WtmpQ = 0.0E0_realk
-           do A=1,nvirtOut
-              IF(RIMP2eosVirtQ(A))THEN
-                 do I=1,nocc
-                    WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
-                 enddo
-              ENDIF
-           enddo
-           EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)           
         enddo
      enddo
-  enddo
-  !$OMP END PARALLEL DO
+     !$ACC END PARALLEL LOOP
+  ELSE
+     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
+     !$OMP WtmpP,WtmpQ) SHARED(NBA,NBAmpi,nLaplace,nvirtOut,nocc,Ctmp2,&
+     !$OMP Cmpi,laplaceW,RIMP2eosVirtP,RIMP2eosVirtQ) REDUCTION(+:EnergyCOS)
+     do beta=1,NBAmpi
+        do alpha=1,NBA
+           do l=1,nLaplace           
+              WtmpP = 0.0E0_realk
+              do A=1,nvirtOut
+                 IF(RIMP2eosVirtP(A))THEN
+                    do I=1,nocc
+                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              WtmpQ = 0.0E0_realk
+              do A=1,nvirtOut
+                 IF(RIMP2eosVirtQ(A))THEN
+                    do I=1,nocc
+                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
+                    enddo
+                 ENDIF
+              enddo
+              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)           
+           enddo
+        enddo
+     enddo
+     !$OMP END PARALLEL DO
+  ENDIF
 end subroutine CalcEnergyCOSmpiPairVirt
 
 !> \brief Construct the W(alpha,beta) matrix used in the Auxiliary Reduction procedure
@@ -6483,6 +6637,13 @@ subroutine CalcEnergyCos(nLaplace,nvirt,noccOut,Ctmp2,Calpha3,mynum,numnodes,&
   real(realk),pointer :: Cmpi(:),Wtmp(:)
   integer(kind=ls_mpik) :: node  
   EnergyCos = 0.0E0_realk
+  IF(PairW.EQ.0)THEN
+     !$acc enter data copyin(EnergyCos) if(UseGPU) 
+  ELSEIF(PairW.EQ.1)THEN
+     !$acc enter data copyin(EnergyCos,RIMP2eosP,RIMP2eosQ) if(UseGPU) 
+  ELSE
+     !$acc enter data copyin(EnergyCos,RIMP2eosVirtP,RIMP2eosVirtQ) if(UseGPU) 
+  ENDIF
   IF(CollaborateWithSlaves)THEN
      call BuildnAuxMPIUsedRI(nbasisAux,numnodes,nAuxMPI)
      DO inode = 1,numnodes
@@ -6499,13 +6660,16 @@ subroutine CalcEnergyCos(nLaplace,nvirt,noccOut,Ctmp2,Calpha3,mynum,numnodes,&
 #endif
            IF(PairW.EQ.0)THEN
               !add to EnergyCOS 
-              call CalcEnergyCOSnonmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,EnergyCOS,laplaceW)
+              call CalcEnergyCOSnonmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
+                   & EnergyCOS,laplaceW,UseGPU)
            ELSEIF(PairW.EQ.1)THEN
               !add to EnergyCOS 
-              call CalcEnergyCOSnonmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,EnergyCOS,laplaceW)
+              call CalcEnergyCOSnonmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
+                   & EnergyCOS,laplaceW,UseGPU)
            ELSE
               !add to EnergyCOS 
-              call CalcEnergyCOSnonmpiPairVirt(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,EnergyCOS,laplaceW)
+              call CalcEnergyCOSnonmpiPairVirt(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
+                   & EnergyCOS,laplaceW,UseGPU)
            ENDIF
         ELSE
            node = inode-1
@@ -6527,15 +6691,15 @@ subroutine CalcEnergyCos(nLaplace,nvirt,noccOut,Ctmp2,Calpha3,mynum,numnodes,&
            IF(PairW.EQ.0)THEN
               !add to EnergyCOS 
               call CalcEnergyCOSmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,&
-                   & nbuf1,EnergyCOS,laplaceW)
+                   & nbuf1,EnergyCOS,laplaceW,UseGPU)
            ELSEIF(PairW.EQ.1)THEN
               !add to EnergyCOS 
               call CalcEnergyCOSmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,&
-                   & nbuf1,EnergyCOS,laplaceW)
+                   & nbuf1,EnergyCOS,laplaceW,UseGPU)
            ELSE
               !add to EnergyCOS 
               call CalcEnergyCOSmpiPairVirt(NBA,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,&
-                   & nbuf1,EnergyCOS,laplaceW)
+                   & nbuf1,EnergyCOS,laplaceW,UseGPU)
            ENDIF
            !$acc exit data delete(Cmpi) if(UseGPU) 
            IF(use_bg_buf)THEN
@@ -6549,25 +6713,30 @@ subroutine CalcEnergyCos(nLaplace,nvirt,noccOut,Ctmp2,Calpha3,mynum,numnodes,&
      IF(PairW.EQ.0)THEN
         !add to EnergyCOS 
         call CalcEnergyCOSnonmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,&
-             & Calpha3,EnergyCOS,laplaceW)
+             & Calpha3,EnergyCOS,laplaceW,UseGPU)
      ELSEIF(PairW.EQ.1)THEN
         !add to EnergyCOS 
         call CalcEnergyCOSnonmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,&
-             & Calpha3,EnergyCOS,laplaceW)
+             & Calpha3,EnergyCOS,laplaceW,UseGPU)
      ELSE
         !add to EnergyCOS 
         call CalcEnergyCOSnonmpiPairVirt(NBA,nLaplace,nvirt,noccOut,Ctmp2,&
-             & Calpha3,EnergyCOS,laplaceW)
+             & Calpha3,EnergyCOS,laplaceW,UseGPU)
      ENDIF
+  ENDIF
+  IF(PairW.EQ.0)THEN
+     !$acc exit data copyout(EnergyCos) if(UseGPU)
+  ELSEIF(PairW.EQ.1)THEN
+     !$acc exit data copyout(EnergyCos) delete(RIMP2eosP,RIMP2eosQ) if(UseGPU)
+  ELSE
+     !$acc exit data copyout(EnergyCos) delete(RIMP2eosVirtP,RIMP2eosVirtQ) if(UseGPU)
   ENDIF
 #ifdef VAR_MPI
   call time_start_phase( PHASE_IDLE )
   call lsmpi_barrier(infpar%lg_comm)
   call time_start_phase( PHASE_COMM )
-  print*,'BEFORE REDUCTION EnergyCos',EnergyCos,'mynum = ',infpar%lg_mynum
   call lsmpi_reduction(EnergyCos,infpar%master,infpar%lg_comm)
   IF(infpar%lg_mynum.EQ.infpar%master)print*,'AFTER REDUCTION EnergyCos',EnergyCos
-
   call time_start_phase( PHASE_WORK )
 #endif
 end subroutine CalcEnergyCos
