@@ -137,6 +137,8 @@ module dec_typedef_module
      logical :: P_EOM_MBPT2
      !> print optimized eigenvectors 
      logical :: save_vectors
+     !> Use DIIS or CROP for (RICC2) excitation energies
+     logical :: use_diis
   end type ccresponse
 
   type lofextype
@@ -1772,6 +1774,7 @@ CONTAINS
     DECinfo%ccresp%LW1 = .false.
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
     DECinfo%ccresp%save_vectors = .false.
+    DECinfo%ccresp%use_diis = .false.
 
     ! local CC response (lofex)
     DECinfo%do_lofex = .false.

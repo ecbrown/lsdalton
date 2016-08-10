@@ -2580,6 +2580,7 @@ contains
     call ls_mpi_buffer(DECitem%ccresp%LW1,Master)
     call ls_mpi_buffer(DECitem%ccresp%P_EOM_MBPT2,Master)
     call ls_mpi_buffer(DECitem%ccresp%save_vectors,Master)
+    call ls_mpi_buffer(DECitem%ccresp%use_diis,Master)
 
     ! Lofex
     call ls_mpi_buffer(DECitem%do_lofex,Master)

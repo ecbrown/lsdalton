@@ -966,6 +966,14 @@ contains
         case('.SAVE_VECTORS')
            DECinfo%ccresp%save_vectors = .true.
 
+        case('.USE_DIIS')
+           DECinfo%ccresp%use_diis = .true.
+           DECinfo%use_crop = .false.
+
+        case('.USE_CROP')
+           DECinfo%ccresp%use_diis = .true.
+           DECinfo%use_crop = .true.
+
         case default
            write(DECinfo%output,*) "Undefined keyword in *CCRESPONSE input: ",word
            call lsquit("Undefined keyword in *CCRESPONSE input",DECinfo%output)

@@ -28,7 +28,7 @@ module cc_response_solver_module
    use cc_tools_module
    use crop_tools_module
 
-   public :: cc_response_solver_wrapper, cc_response_solver
+   public :: cc_response_solver_wrapper, cc_response_solver, print_cc_excit
    private
 
 contains

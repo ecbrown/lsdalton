@@ -34,6 +34,7 @@ module crop_tools_module
    integer,parameter :: SOLVE_AMPLITUDES_PNO  = 2
    integer,parameter :: SOLVE_GS_MULTIPLIERS  = 3
    integer,parameter :: SOLVE_EX_MULTIPLIERS  = 4
+   integer,parameter :: SOLVE_EX_AMPLITUDES   = 5
 
    private
    
@@ -44,6 +45,7 @@ module crop_tools_module
         & successive_wxyz_trafo, successive_xyxy_trafo,&
         & SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO,&
         & SOLVE_GS_MULTIPLIERS, SOLVE_EX_MULTIPLIERS, &
+        & SOLVE_EX_AMPLITUDES, &
         & get_mp2_energy, get_cc_energy, &
         & ccsolver_trafo_basis, ccsolver_trafo_basis2, &
         & ccsolver_trafo_basis3, ccsolver_get_basis
