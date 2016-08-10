@@ -410,6 +410,15 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
       call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,lexc, &
          & bopt1=lx1f,t1=t1f,frag=frag,mol=mol,start_guess_provided=.true.,lofex_data=lofex_data)
 
+      ! Use DIIS algorithm to obtain final vectors
+      if (DECinfo%ccresp%use_diis) then
+         do i=1,nexc
+            call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,ecorr,&
+               & vovo,lrt1,loc,SOLVE_EX_AMPLITUDES,p2=x1f(i),p6=t1f,frag=frag,excit=exc(i))
+         end do
+         call print_cc_excit(solver_ccmodel,nexc,exc)
+      end if
+
       ! get tensors
       call tensor_minit(Co_tn, [nb,no], local=loc, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
       call tensor_minit(Cv_tn, [nb,nv], local=loc, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
