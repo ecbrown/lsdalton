@@ -414,7 +414,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
       if (DECinfo%ccresp%use_diis) then
          do i=1,nexc
             call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,ecorr,&
-               & vovo,lrt1,loc,SOLVE_EX_AMPLITUDES,p2=x1f(i),p6=t1f,frag=frag,excit=exc(i))
+               & vovo,lrt1,loc,SOLVE_EX_AMPLITUDES,p2=lx1f(i),p6=t1f,frag=frag,excit=lexc(i))
          end do
          call print_cc_excit(solver_ccmodel,nexc,exc)
       end if
