@@ -347,7 +347,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
    if(DECinfo%CCexci) then
       ! MODIFY FOR NEW MODEL
       select case(solver_ccmodel)
-      case(MODEL_CCSD, MODEL_MP2)
+      case(MODEL_CCSD, MODEL_MP2, MODEL_CC2)
          ! TODO: remove x1f t1f for MP2 model and do not allocate in solver
          call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,exc, &
             & bopt1=x1f,bopt2=x2f,t1=t1f,t2=t2f,aibj=VOVO,frag=frag,mol=mol,lofex_data=lofex_data)

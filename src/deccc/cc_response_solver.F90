@@ -88,20 +88,20 @@ contains
       case(MODEL_CCS)
          use_doubles = .false.
          use_t1 = .false.
-         if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+         if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 3",DECinfo%output)
       case(MODEL_RICC2)
          use_doubles = .false.
          use_t1 = .true.
-         if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
-         if (.not.present(t1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
-      case(MODEL_CCSD)
+         if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 4",DECinfo%output)
+         if (.not.present(t1)) call lsquit("cc_response_solver: wrong input 5",DECinfo%output)
+      case(MODEL_CCSD,MODEL_CC2)
          use_doubles = .true.
          use_t1 = .true.
-         if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
-         if (.not.present(t1)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
-         if (.not.present(bopt2)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
-         if (.not.present(t2)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
-         if (.not.present(aibj)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
+         if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 6",DECinfo%output)
+         if (.not.present(t1)) call lsquit("cc_response_solver: wrong input 7",DECinfo%output)
+         if (.not.present(bopt2)) call lsquit("cc_response_solver: wrong input 8",DECinfo%output)
+         if (.not.present(t2)) call lsquit("cc_response_solver: wrong input 9",DECinfo%output)
+         if (.not.present(aibj)) call lsquit("cc_response_solver: wrong input 10",DECinfo%output)
       case default
          call lsquit("cc_response_solver: unknown model",DECInfo%output)
       end select
@@ -236,7 +236,7 @@ contains
          non_linear = .true.
          use_doubles = .false.
          use_t1 = .true.
-      case(MODEL_CCSD)
+      case(MODEL_CCSD,MODEL_CC2)
          non_linear = .false.
          use_doubles = .true.
          use_t1 = .true.
@@ -945,6 +945,8 @@ contains
                select case (ccmodel)
                case (MODEL_CCSD)
                   call cc_jacobian_rhtr(mylsitem,Co,xv,yo,Cv,t2,b1(i),b2(i),Ab1(i),Ab2(i))
+               case (MODEL_CC2)
+                  call cc_jacobian_rhtr(mylsitem,Co,xv,yo,Cv,t2,b1(i),b2(i),Ab1(i),Ab2(i),eocc,evir)
                case (MODEL_MP2)
                   call cc_jacobian_rhtr(mylsitem,Co,Cv,Co,Cv,t2,b1(i),b2(i),Ab1(i),Ab2(i))
                case (MODEL_RICC2)
