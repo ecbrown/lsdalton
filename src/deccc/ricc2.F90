@@ -3094,8 +3094,8 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
                end if
 
 
-               ! Correlation energy (very expensive)
-               ! -----------------------------------
+               ! Correlation energy
+               ! ------------------
                if (job==2) then
                   pos2 = a + (i-1)*nv + (j-1)*bd*nv + (b-1)*bd*nv*no
                   ec1 = ec1 + (2.0_realk*t1(pos1,a)*t1(j,b) - t1(pos1,b)*t1(j,a))*w3(pos2)

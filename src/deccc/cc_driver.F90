@@ -361,7 +361,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
 
       case(MODEL_RICC2)
          ! for trans. moments calculation we first calculate the right eigenvectors
-         if (.not.DECinfo%ccresp%spectrum) DECinfo%ccresp%LHTR = .false.
+         if (DECinfo%ccresp%spectrum) DECinfo%ccresp%LHTR = .false.
          call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,exc, &
             & bopt1=x1f,t1=t1f,frag=frag,mol=mol,lofex_data=lofex_data)
 

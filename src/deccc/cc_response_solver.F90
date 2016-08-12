@@ -27,6 +27,7 @@ module cc_response_solver_module
    use array2_simple_operations
    use cc_tools_module
    use crop_tools_module
+   use ricc2_noddy_module
 
    public :: cc_response_solver_wrapper, cc_response_solver, print_cc_excit
    private
@@ -950,8 +951,13 @@ contains
                case (MODEL_MP2)
                   call cc_jacobian_rhtr(mylsitem,Co,Cv,Co,Cv,t2,b1(i),b2(i),Ab1(i),Ab2(i))
                case (MODEL_RICC2)
-                  call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,t1%p%p,b1(i)%p%p, &
-                     & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,refX,mylsitem,t1fock%p%p)
+                  if (DECinfo%HACK) then
+                    call get_ricc2_right_transfo_dbg(nb,no,nv,t1%p%p,b1(i)%p%p,Ab1(i)%p%p,refX, &
+                       & eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p,mylsitem)
+                  else
+                     call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,t1%p%p,b1(i)%p%p, &
+                        & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,refX,mylsitem,t1fock%p%p)
+                  end if
                case (MODEL_CCS)
                   call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,b1(i)%p%p,Co%p%p,Cv%p%p,mylsitem)
                case default

@@ -47,8 +47,301 @@ module ricc2_noddy_module
    public :: get_trans_mult_RHS_dbg_IJX
    public :: get_f2_matrix_dbg, get_f2_matrix_dbg_bis
    public :: get_ricc2_eta_density_matrix_dbg
+   public :: get_ricc2_right_transfo_dbg
 
 contains
+
+subroutine get_ricc2_right_transfo_dbg(nb,no,nv,t1,r1,s1,exc,eocc,evir,co,cv,xv,yo,lsit)
+   implicit none
+   integer, intent(in) :: nb, no, nv
+   real(realk), intent(in) :: t1(nv,no), r1(nv,no)
+   real(realk), intent(inout) :: s1(nv,no)
+   real(realk), intent(in) :: exc
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   real(realk), intent(in) :: co(nb,no), cv(nb,nv)
+   real(realk), intent(in) :: yo(nb,no), xv(nb,nv) ! transformed with t1
+   type(lsitem), intent(inout) :: lsit 
+
+   type(array2) :: aCo, aCv, aXv, aYo, axbarv, aybaro
+   type(array4) :: gao, goooo, gooov, goovo, goovv, gvvvv
+   type(array4) :: gvvov, gvvvo, govov, govvo, gvovo, gbar_vovo, atmp
+   real(realk), pointer :: t2(:,:,:,:), r2(:,:,:,:)
+   real(realk), pointer :: foo(:,:), fvv(:,:), fov(:,:), fvo(:,:)
+   real(realk), pointer :: Eoo(:,:), Evv(:,:), bfov(:,:)
+   real(realk) :: div, ec, nrm1, nrm2, nrm3
+   integer :: a,b,c,d,i,j,k,l,p
+
+   ! get AO integrals 
+   call get_full_eri(lsit,nb,gao)
+
+   aCo = array2_init([nb,no],Co)
+   aYo = array2_init([nb,no],yo)
+   aCv = array2_init([nb,nv],Cv)
+   aXv = array2_init([nb,nv],xv)
+
+   ! get all kind of MO integrals 
+   !goooo = get_gmo_simple(gao,aco,ayo,aco,ayo)
+   !goovo = get_gmo_simple(gao,aco,ayo,axv,ayo)
+   !gvvvv = get_gmo_simple(gao,axv,acv,axv,acv)
+   !gvvvo = get_gmo_simple(gao,axv,acv,axv,ayo)
+
+   gooov = get_gmo_simple(gao,aco,ayo,aco,acv)
+   goovv = get_gmo_simple(gao,aco,ayo,axv,acv)
+   gvvov = get_gmo_simple(gao,axv,acv,aco,acv)
+   govov = get_gmo_simple(gao,aco,acv,aco,acv)
+   govvo = get_gmo_simple(gao,aco,acv,axv,ayo)
+   gvovo = get_gmo_simple(gao,axv,ayo,axv,ayo)
+
+   ! get barred transfo matrices
+   axbarv = array2_init([nb,nv])
+   aybaro = array2_init([nb,no])
+   call array2_zero(axbarv)
+   call array2_zero(aybaro)
+   do i=1,no
+      do a=1,nv
+         do p=1,nb
+            axbarv%val(p,a) = axbarv%val(p,a) - co(p,i)*r1(a,i)
+         end do
+      end do
+   end do
+   do i=1,no
+      do a=1,nv
+         do p=1,nb
+            aybaro%val(p,i) = aybaro%val(p,i) + cv(p,a)*r1(a,i)
+         end do
+      end do
+   end do
+
+   ! get (vo|vo) barred integrals
+   gbar_vovo = get_gmo_simple(gao,axbarv,ayo,axv,ayo)
+   atmp = get_gmo_simple(gao,axv,aybaro,axv,ayo)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,axv,ayo,axbarv,ayo)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,axv,ayo,axv,aybaro)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   call array2_free(axbarv)
+   call array2_free(aybaro)
+
+   ! get t1-transformed fock matrix
+   call mem_alloc(foo,no,no)
+   call mem_alloc(fvv,nv,nv)
+   call mem_alloc(fov,no,nv)
+   call mem_alloc(fvo,nv,no)
+
+   foo = 0.0_realk
+   do i=1,no
+      foo(i,i) = foo(i,i) + eocc(i) 
+      do j=1,no
+         do c=1,nv
+            do k=1,no
+               foo(i,j) = foo(i,j) + (2.0_realk*gooov%val(i,j,k,c) - gooov%val(k,j,i,c))*t1(c,k)
+            end do
+         end do
+      end do
+   end do
+
+   fvv = 0.0_realk
+   do a=1,nv
+      fvv(a,a) = fvv(a,a) + evir(a) 
+      do b=1,nv
+         do c=1,nv
+            do k=1,no
+               fvv(a,b) = fvv(a,b) + (2.0_realk*gvvov%val(a,b,k,c) - gvvov%val(a,c,k,b))*t1(c,k)
+            end do
+         end do
+      end do
+   end do
+
+   fov = 0.0_realk
+   do i=1,no
+      do a=1,nv
+         do c=1,nv
+            do k=1,no
+               fov(i,a) = fov(i,a) + (2.0_realk*govov%val(i,a,k,c) - govov%val(i,c,k,a))*t1(c,k)
+            end do
+         end do
+      end do
+   end do
+
+   fvo = 0.0_realk
+   do a=1,nv
+      do i=1,no
+         fvo(a,i) = fvo(a,i) + (evir(a) - eocc(i))*t1(a,i)
+         do c=1,nv
+            do k=1,no
+               fvo(a,i) = fvo(a,i) + (2.0_realk*govvo%val(k,c,a,i) - goovv%val(k,i,a,c))*t1(c,k)
+            end do
+         end do
+      end do
+   end do
+
+   ! get doubles amplitudes (2C-E)
+   call mem_alloc(t2,nv,no,nv,no)
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b)
+               t2(a,i,b,j) = (2.0_realk*gvovo%val(a,i,b,j) - gvovo%val(a,j,b,i))/div
+            end do
+         end do
+      end do
+   end do
+
+   ! get E intermediates
+   call mem_alloc(Eoo,no,no)
+   call mem_alloc(Evv,nv,nv)
+   Eoo = 0.0_realk
+   do i=1,no
+      do j=1,no
+         Eoo(j,i) = Eoo(j,i) + foo(j,i)
+         do c=1,nv
+            do d=1,nv
+               do k=1,no
+                  Eoo(j,i) = Eoo(j,i) + t2(d,i,c,k)*govov%val(k,c,j,d)
+               end do
+            end do
+         end do
+      end do
+   end do
+
+   Evv = 0.0_realk
+   do a=1,nv
+      do b=1,nv
+         Evv(a,b) = Evv(a,b) + fvv(a,b)
+         do c=1,nv
+            do k=1,no
+               do l=1,no
+                  Evv(a,b) = Evv(a,b) - t2(a,l,c,k)*govov%val(k,c,l,b)
+               end do
+            end do
+         end do
+      end do
+   end do
+
+   ! 0 contrib: contract E intermediates with b1
+   s1 = 0.0_realk
+   do a=1,nv
+      do i=1,no
+         do b=1,nv
+            s1(a,i) = s1(a,i) + Evv(a,b)*r1(b,i)
+         end do
+      end do
+   end do
+   do a=1,nv
+      do i=1,no
+         do j=1,no
+            s1(a,i) = s1(a,i) - Eoo(j,i)*r1(a,j)
+         end do
+      end do
+   end do
+
+   ! get r2 vector (2C-E)
+   call mem_alloc(r2,nv,no,nv,no)
+   do i=1,no
+      do a=1,nv
+         do j=1,no
+            do b=1,nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b) + exc
+               r2(a,i,b,j) = (2.0_realk*gbar_vovo%val(a,i,b,j) - gbar_vovo%val(a,j,b,i))/div
+            end do
+         end do
+      end do
+   end do
+
+   ! get G term
+   do i=1,no
+      do a=1,nv
+         do c=1,nv
+            do d=1,nv
+               do k=1,no
+                  s1(a,i) = s1(a,i) + r2(d,i,c,k)*gvvov%val(a,d,k,c)
+               end do
+            end do
+         end do
+      end do
+   end do
+
+   ! get H term
+   do i=1,no
+      do a=1,nv
+         do c=1,nv
+            do k=1,no
+               do l=1,no
+                  s1(a,i) = s1(a,i) - r2(a,l,c,k)*gooov%val(l,i,k,c)
+               end do
+            end do
+         end do
+      end do
+   end do
+
+   ! get barred ov fock matrix
+   call mem_alloc(bfov,no,nv)
+   bfov = 0.0_realk
+   do i=1,no
+      do a=1,nv
+         do c=1,nv
+            do k=1,no
+               bfov(i,a) = bfov(i,a) + (2.0_realk*govov%val(i,a,k,c) - govov%val(i,c,k,a))*r1(c,k)
+            end do
+         end do
+      end do
+   end do
+
+   ! get I term
+   do i=1,no
+      do a=1,nv
+         do c=1,nv
+            do k=1,no
+               s1(a,i) = s1(a,i) + r2(a,i,c,k)*fov(k,c) + t2(a,i,c,k)*bfov(k,c)
+            end do
+         end do
+      end do
+   end do
+
+   ! get J term
+   do i=1,no
+      do a=1,nv
+         do c=1,nv
+            do k=1,no
+               s1(a,i) = s1(a,i) + (2.0_realk*govvo%val(k,c,a,i) - goovv%val(k,i,a,c))*r1(c,k)
+            end do
+         end do
+      end do
+   end do
+
+   call mem_dealloc(r2)
+   call mem_dealloc(t2)
+   call mem_dealloc(foo)
+   call mem_dealloc(fvv)
+   call mem_dealloc(fvo)
+   call mem_dealloc(fov)
+   call mem_dealloc(bfov)
+
+   call array4_free(gao)
+   !call array4_free(goooo)
+   call array4_free(gooov)
+   !call array4_free(goovo) 
+   call array4_free(goovv)
+   !call array4_free(gvvvv)
+   call array4_free(gvvov)
+   !call array4_free(gvvvo)
+   call array4_free(govov)
+   call array4_free(govvo)
+   call array4_free(gvovo)
+   call array4_free(gbar_vovo)
+
+   call array2_free(aco)
+   call array2_free(acv)
+   call array2_free(ayo)
+   call array2_free(axv)
+
+
+end subroutine get_ricc2_right_transfo_dbg
 
 subroutine get_ricc2_eta_density_matrix_dbg(nb,no,nv,nm,dens,t1,tbar1,r1, &
       & Co,Cv,xv,yo,eocc,evir,excit,lsit)
