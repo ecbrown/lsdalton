@@ -50,6 +50,7 @@ use orbital_operations
 use rpa_module
 use cc_tools_module
 use ricc2_module
+use ricc2_noddy_module
 use dec_tools_module
 
 
@@ -3891,8 +3892,13 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,m1%p%p, &
                & t1(use_i)%p%p,xo%p%p,yv%p%p,xv%p%p,yo%p%p,excit,mylsitem,t1fock%p%p)
          else
-            call get_ricc2_right_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,m1%p%p, &
-               & t1(use_i)%p%p,xo%p%p,yv%p%p,xv%p%p,yo%p%p,excit,mylsitem,t1fock%p%p)
+            if (DECinfo%HACK) then
+               call get_ricc2_right_transfo_dbg(nb,no,nv,m1%p%p,t1(use_i)%p%p,omega1(use_i)%p%p,excit, &
+                  & eocc,evir,xo%p%p,yv%p%p,xv%p%p,yo%p%p,mylsitem)
+            else
+               call get_ricc2_right_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,m1%p%p, &
+                  & t1(use_i)%p%p,xo%p%p,yv%p%p,xv%p%p,yo%p%p,excit,mylsitem,t1fock%p%p)
+            end if
          end if
 
          ! update excitation energy

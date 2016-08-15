@@ -588,20 +588,22 @@ contains
       type(tensor),intent(in), pointer, optional :: b1_prev(:)
 
       type(tensor), pointer :: bopt1tmp(:)
-      real(realk), pointer :: final_eival(:)
-      real(realk) :: dif, RefX
+      real(realk), pointer :: final_eival(:), Refx(:)
+      real(realk) :: dif
       integer :: i, iexc, macroiter, microiter
-      logical :: converged
+      logical, pointer :: converged(:)
 
 
       ! temporary tensor to save the optimized vectors
-      call mem_alloc(final_eival,nexc)
-      call mem_alloc(bopt1tmp,nexc)
-      do i=1,nexc
-         call tensor_minit(bopt1tmp(i),[nv,no],label='bopt1tmp')
-         call tensor_cp_data(bopt1(i),bopt1tmp(i))
-         final_eival(i) = eival(i) 
-      end do
+      !call mem_alloc(final_eival,nexc)
+      !call mem_alloc(bopt1tmp,nexc)
+      call mem_alloc(Refx,nexc)
+      call mem_alloc(converged,nexc)
+      !do i=1,nexc
+      !   call tensor_minit(bopt1tmp(i),[nv,no],label='bopt1tmp')
+      !   call tensor_cp_data(bopt1(i),bopt1tmp(i))
+      !   final_eival(i) = eival(i) 
+      !end do
 
 
       if (subdim/=nexc) call lsquit("non-linear Davidson solver require init subspace&
@@ -634,7 +636,7 @@ contains
 
       ! Loop over excitation energies
       ! -----------------------------
-      do iexc=nexc,1,-1
+      !do iexc=nexc,1,-1
 
          write(DECinfo%output,'(x,a)') '### ---------------------------------------------------------------'
          print '(x,a)', '### ---------------------------------------------------------------'
@@ -645,7 +647,7 @@ contains
          do macroiter=1,DECinfo%ccresp%macro_maxit
 
 
-            Refx = eival(iexc)
+            Refx = eival
 
             ! Solve eigenvalue problem for given freq
             ! ---------------------------------------
@@ -655,57 +657,63 @@ contains
 
             ! check convergence
             ! -----------------
-            dif = abs(Refx-eival(iexc))
-            write(DECinfo%output,'(x,a,3x,i3,8x,i3,10x,i3,4x,e13.6,5x,f11.8)') &
-               & '###',iexc,macroiter,microiter,dif,eival(iexc)
-            print '(x,a,3x,i3,8x,i3,10x,i3,4x,e13.6,5x,f11.8)', &
-               & '###',iexc,macroiter,microiter,dif,eival(iexc)
-            if (dif < DECinfo%ccresp%macrothr) then
-               converged = .true.
-               exit
-            end if
+            do iexc=1,nexc
+               dif = abs(Refx(iexc)-eival(iexc))
+               write(DECinfo%output,'(x,a,3x,i3,8x,i3,10x,i3,4x,e13.6,5x,f11.8)') &
+                  & '###',iexc,macroiter,microiter,dif,eival(iexc)
+               print '(x,a,3x,i3,8x,i3,10x,i3,4x,e13.6,5x,f11.8)', &
+                  & '###',iexc,macroiter,microiter,dif,eival(iexc)
+               if (dif < DECinfo%ccresp%macrothr) then
+                  converged(iexc) = .true.
+               end if
 
-            ! copy optimized vector to trial space
-            ! ------------------------------------
-            do i=nexc+1,subdim
-               call tensor_free(b1(i))
-               if (use_doubles) call tensor_free(b2(i))
+               ! copy optimized vector to trial space
+               ! ------------------------------------
+               do i=nexc+1,subdim
+                  call tensor_free(b1(i))
+                  if (use_doubles) call tensor_free(b2(i))
+               end do
+               do i=1,nexc
+                  call tensor_cp_data(bopt1(i),b1(i))
+               end do
+               subdim = nexc
             end do
-            do i=1,nexc
-               call tensor_cp_data(bopt1(i),b1(i))
-            end do
-            subdim = nexc
+
+            if (all(converged)) exit
 
 
          end do
 
          ! Check convergence
          ! -----------------
-         if (.not. converged) then
+         if (.not. all(converged)) then
             call lsquit("non_linear_davidson_solver did not converged!",DECinfo%output)
          end if
 
-         final_eival(iexc) = eival(iexc)
-         call tensor_cp_data(bopt1(iexc),bopt1tmp(iexc))
-         
-         ! start guess for next iter
-         ! -------------------------
-         if (.not.read_guess) then
-            do i=1,nexc
-               call tensor_cp_data(bopt1tmp(i),b1(i))
-               eival(i) = final_eival(i)
-            end do
-         end if
-      end do
+      call mem_dealloc(Refx)
+      call mem_dealloc(converged)
+      !   final_eival(iexc) = eival(iexc)
+      !   call tensor_cp_data(bopt1(iexc),bopt1tmp(iexc))
+      !   
+      !   ! start guess for next iter
+      !   ! -------------------------
+      !   if (.not.read_guess) then
+      !      do i=1,nexc
+      !         call tensor_cp_data(bopt1tmp(i),b1(i))
+      !         eival(i) = final_eival(i)
+      !      end do
+      !   end if
+      !end do
 
       ! copy back converged eigenvalues and eigenvectors
-      eival(1:nexc) = final_eival
-      call mem_dealloc(final_eival)
-      do iexc=1,nexc
-         call tensor_cp_data(bopt1tmp(iexc),bopt1(iexc))
-         call tensor_free(bopt1tmp(iexc))
-      end do
-      call mem_dealloc(bopt1tmp)
+      !eival(1:nexc) = final_eival
+      !call mem_dealloc(final_eival)
+      !do iexc=1,nexc
+      !   call tensor_cp_data(bopt1tmp(iexc),bopt1(iexc))
+      !   call tensor_free(bopt1tmp(iexc))
+      !end do
+      !call mem_dealloc(bopt1tmp)
+      !call mem_dealloc(Refx)
 
 
    end subroutine non_linear_davidson_ccsolver
@@ -767,9 +775,9 @@ contains
       !> part of singles in excitation vector
       real(realk), intent(inout), optional :: singlescomp(nexc)
       !> Reference excitation energy for effective Jacobian only
-      real(realk), intent(in), optional :: RefX
+      real(realk), intent(in), optional :: RefX(nexc)
 
-      real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc
+      real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc,excit
       real(realk) :: overlap,overtmp, thres, check_norm
       real(realk), pointer :: Arbig(:,:),alphaR(:,:),alphaL(:,:),Ar(:,:),alpha(:,:)
       real(realk), pointer :: res(:),lambdaREAL(:), lambdaIMAG(:), Sinv(:,:)
@@ -925,6 +933,13 @@ contains
          do i=Mold+1,M
             call tensor_sync_replicated_wrap(local,b1(i)) 
             call tensor_sync_replicated_wrap(local,Ab1(i)) 
+            if (non_linear) then
+               if (i<=nexc) then
+                  excit = eival(i)
+               else
+                  excit = 0.0_realk
+               end if
+            end if
 
             if(DECinfo%ccresp%Lhtr) then
                select case (ccmodel)
@@ -933,7 +948,7 @@ contains
                      & t1,t2,iajb,b1(i),b2(i),Ab1(i),Ab2(i),iter)
                case (MODEL_RICC2)
                   call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,t1%p%p,b1(i)%p%p, &
-                     & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,refX,mylsitem,t1fock%p%p)
+                     & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,excit,mylsitem,t1fock%p%p)
                case (MODEL_CCS)
                   call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,b1(i)%p%p,Co%p%p,Cv%p%p,mylsitem)
                case default
@@ -952,11 +967,11 @@ contains
                   call cc_jacobian_rhtr(mylsitem,Co,Cv,Co,Cv,t2,b1(i),b2(i),Ab1(i),Ab2(i))
                case (MODEL_RICC2)
                   if (DECinfo%HACK) then
-                    call get_ricc2_right_transfo_dbg(nb,no,nv,t1%p%p,b1(i)%p%p,Ab1(i)%p%p,refX, &
+                    call get_ricc2_right_transfo_dbg(nb,no,nv,t1%p%p,b1(i)%p%p,Ab1(i)%p%p,excit, &
                        & eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p,mylsitem)
                   else
                      call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,t1%p%p,b1(i)%p%p, &
-                        & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,refX,mylsitem,t1fock%p%p)
+                        & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,excit,mylsitem,t1fock%p%p)
                   end if
                case (MODEL_CCS)
                   call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,b1(i)%p%p,Co%p%p,Cv%p%p,mylsitem)
@@ -1176,7 +1191,7 @@ contains
 
             ! Check for convergence
             thres = DECinfo%ccresp%Thres
-            if (non_linear) thres = max(thres,abs(RefX-lambdaREAL(idx)))
+            if (non_linear) thres = max(thres,abs(RefX(idx)-lambdaREAL(idx)))
             conv(p) = (res(p)<thres) 
             if (pl>0) then
                write(*,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &

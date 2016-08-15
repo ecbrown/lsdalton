@@ -316,20 +316,24 @@ subroutine get_ricc2_right_transfo_dbg(nb,no,nv,t1,r1,s1,exc,eocc,evir,co,cv,xv,
 
    call mem_dealloc(r2)
    call mem_dealloc(t2)
+   call mem_dealloc(bfov)
+
+   call mem_dealloc(Eoo)
+   call mem_dealloc(Evv)
+
    call mem_dealloc(foo)
    call mem_dealloc(fvv)
    call mem_dealloc(fvo)
    call mem_dealloc(fov)
-   call mem_dealloc(bfov)
 
    call array4_free(gao)
    !call array4_free(goooo)
-   call array4_free(gooov)
    !call array4_free(goovo) 
-   call array4_free(goovv)
    !call array4_free(gvvvv)
-   call array4_free(gvvov)
    !call array4_free(gvvvo)
+   call array4_free(gooov)
+   call array4_free(goovv)
+   call array4_free(gvvov)
    call array4_free(govov)
    call array4_free(govvo)
    call array4_free(gvovo)
