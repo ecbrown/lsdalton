@@ -777,7 +777,7 @@ contains
       !> Reference excitation energy for effective Jacobian only
       real(realk), intent(in), optional :: RefX(nexc)
 
-      real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc,excit
+      real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc
       real(realk) :: overlap,overtmp, thres, check_norm
       real(realk), pointer :: Arbig(:,:),alphaR(:,:),alphaL(:,:),Ar(:,:),alpha(:,:)
       real(realk), pointer :: res(:),lambdaREAL(:), lambdaIMAG(:), Sinv(:,:)
@@ -883,11 +883,10 @@ contains
          end if
       end do
 
-      ! Set real part of reduced eigenvalue problem to guessed eigenvalues
-      call mem_alloc(lambdaREAL,M)
-      lambdaREAL = eival
       call mem_alloc(Arbig,maxnumeival,maxnumeival)
-
+      call mem_alloc(lambdaREAL,maxnumeival)
+      lambdaREAL = 0.0_realk
+      lambdaREAL(1:M) = eival
       if (pl>1) then
          tlabel = "JAC-TIME: Initialization"
          call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
@@ -908,8 +907,8 @@ contains
          write(DECinfo%output,'(1X,a)') 'JAC '
          write(DECinfo%output,'(1X,a)') 'JAC Start guess for eigenvalues'
          write(DECinfo%output,'(1X,a)') 'JAC ---------------------------'
-         do i=1,nexc
-            write(DECinfo%output,'(1X,a,i7,g20.10)') 'JAC ',i,lambdaREAL(i)
+         do i=1,M
+            write(DECinfo%output,'(1X,a,i7,g20.10)') 'JAC ',i,eival(i)
          end do
          write(DECinfo%output,'(1X,a)') 'JAC '
          write(DECinfo%output,'(1X,a)') 'JAC ********************************************************'
@@ -921,7 +920,6 @@ contains
 
       end if
       if (use_doubles) singlescomp = 0.0_realk
-      call mem_dealloc(lambdaREAL)
 
 
       Mold=0
@@ -933,13 +931,6 @@ contains
          do i=Mold+1,M
             call tensor_sync_replicated_wrap(local,b1(i)) 
             call tensor_sync_replicated_wrap(local,Ab1(i)) 
-            if (non_linear) then
-               if (i<=nexc) then
-                  excit = eival(i)
-               else
-                  excit = 0.0_realk
-               end if
-            end if
 
             if(DECinfo%ccresp%Lhtr) then
                select case (ccmodel)
@@ -948,7 +939,7 @@ contains
                      & t1,t2,iajb,b1(i),b2(i),Ab1(i),Ab2(i),iter)
                case (MODEL_RICC2)
                   call get_ricc2_left_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,t1%p%p,b1(i)%p%p, &
-                     & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,excit,mylsitem,t1fock%p%p)
+                     & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,lambdaREAL(i),mylsitem,t1fock%p%p)
                case (MODEL_CCS)
                   call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,b1(i)%p%p,Co%p%p,Cv%p%p,mylsitem)
                case default
@@ -967,11 +958,11 @@ contains
                   call cc_jacobian_rhtr(mylsitem,Co,Cv,Co,Cv,t2,b1(i),b2(i),Ab1(i),Ab2(i))
                case (MODEL_RICC2)
                   if (DECinfo%HACK) then
-                    call get_ricc2_right_transfo_dbg(nb,no,nv,t1%p%p,b1(i)%p%p,Ab1(i)%p%p,excit, &
+                    call get_ricc2_right_transfo_dbg(nb,no,nv,t1%p%p,b1(i)%p%p,Ab1(i)%p%p,lambdaREAL(i), &
                        & eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p,mylsitem)
                   else
                      call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,t1%p%p,b1(i)%p%p, &
-                        & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,excit,mylsitem,t1fock%p%p)
+                        & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,lambdaREAL(i),mylsitem,t1fock%p%p)
                   end if
                case (MODEL_CCS)
                   call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,b1(i)%p%p,Co%p%p,Cv%p%p,mylsitem)
@@ -1030,14 +1021,14 @@ contains
          ! but a warning is issued if the imaginary part is sizable.
          call mem_alloc(alphaR,M,M)
          call mem_alloc(alphaL,M,M)
-         call mem_alloc(lambdaREAL,M)
          call mem_alloc(lambdaIMAG,M)
-         call solve_nonsymmetric_eigenvalue_problem_unitoverlap(M,Ar,lambdaREAL,&
+         call solve_nonsymmetric_eigenvalue_problem_unitoverlap(M,Ar,lambdaREAL(1:M),&
             & lambdaIMAG,alphaR,alphaL)
          call mem_dealloc(Ar)
 
          ! Any imaginary eigenvalue component? Print a warning if this is the case.
-         call cc_eigenvalue_check(nexc,M,lambdaREAL,lambdaIMAG)
+         call cc_eigenvalue_check(nexc,M,lambdaREAL(1:M),lambdaIMAG)
+         call mem_dealloc(lambdaIMAG)
 
 
          ! NOTE: In general, for the Jacobian A we have:
@@ -1305,8 +1296,6 @@ contains
 
          ! Free stuff
          call mem_dealloc(alpha)
-         call mem_dealloc(lambdaREAL)
-         call mem_dealloc(lambdaIMAG)
 
 
          ! Are all eigenvalues converged?
@@ -1326,6 +1315,7 @@ contains
 
       ! deallocate stuff
       ! ----------------
+      call mem_dealloc(lambdaREAL)
       call mem_dealloc(Arbig)
       call tensor_free(btmp)
       call tensor_free(q1)
